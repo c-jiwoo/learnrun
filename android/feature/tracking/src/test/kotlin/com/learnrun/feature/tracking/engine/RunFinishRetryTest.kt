@@ -49,6 +49,11 @@ class RunFinishRetryTest {
             assertEquals(RunSessionState.FINISHING, h.store.row!!.state)
             assertEquals(FinishReason.USER, h.store.row!!.finishReason)
             assertFalse(h.engine.finished)
+            assertTrue(
+                h.holder.snapshot.value!!
+                    .finishSaveError is DomainError.Unavailable,
+            )
+            assertNull(h.holder.finishedRun.value)
 
             assertEquals(DomainResult.Success(Unit), h.engine.retryFinish())
             assertTrue(h.engine.finished)
@@ -69,7 +74,8 @@ class RunFinishRetryTest {
             runs.start(TrackingStarts.maintenance25Min())
             val h = EngineHarness(TrackingStarts.maintenance25Min(), backgroundScope, clock = clock, store = store)
             h.engine.begin()
-            h.replay(track, toSecond = 30)
+            // 10초 checkpoint 이후 7초의 진행분도 종료 확정 전에 저장해야 한다.
+            h.replay(track, toSecond = 37)
             h.engine.finish(FinishReason.USER)
             // 다시 시도하기 전에 프로세스가 죽었다.
             clock.advanceMs(60_000)
@@ -86,6 +92,9 @@ class RunFinishRetryTest {
 
             val record = runs.observe(TrackingStarts.RUN_ID).first()!!
             assertEquals(TrackingEndReason.USER, record.tracking.trackingEndReason)
+            assertEquals(37_000L, record.tracking.elapsedMs)
+            assertEquals(TrackReplaySource.DEFAULT_START.plusSeconds(37), record.tracking.endedAt)
+            assertTrue(record.tracking.routePoints.any { it.at > TrackReplaySource.DEFAULT_START.plusSeconds(30) })
             assertNull(store.active())
             // 한 번 확정한 run은 다시 확정하지 않고 행만 지운다.
             assertEquals(1, runs.records().count { !it.inProgress })

@@ -119,12 +119,13 @@ class RunCheckpointWriterTest {
         }
 
     @Test
-    fun `종료 값이 잘못돼 다시 해도 실패하면 세션 행을 지워 FINISHING에 갇히지 않는다`() =
+    fun `종료 검증이 실패해도 저장한 진행분과 복구 행을 남기고 수정된 값으로 확정한다`() =
         runTest {
             val runId = store.startRun()
             store.account.db
                 .runSessionDao()
                 .insert(store.session(runId).toEntity())
+            store.writer.checkpoint(store.session(runId, 10_000), store.patch(0..9))
             val noEnd =
                 TrackingResult(
                     store.runs
@@ -138,7 +139,28 @@ class RunCheckpointWriterTest {
 
             val error = (failed as DomainResult.Failure).error as DomainError.Validation
             assertEquals(ValidationCodes.REQUIRED, error.code)
-            // 같은 값으로 다시 확정해도 매번 실패하므로 행을 남기지 않는다. 새 달리기를 시작할 수 있다.
+            val pending = store.writer.active()!!
+            assertEquals(RunSessionState.FINISHING, pending.state)
+            // 실패한 종료 요청의 30초를 실제로 저장한 진행분인 것처럼 덮어쓰지 않는다.
+            assertEquals(10_000L, pending.elapsedMs)
+            assertEquals(9, pending.lastPointSeq)
+            assertEquals(
+                10_000L,
+                store.runs
+                    .observe(runId)
+                    .first()!!
+                    .tracking.elapsedMs,
+            )
+            assertTrue(
+                store.runs
+                    .observe(runId)
+                    .first()!!
+                    .inProgress,
+            )
+
+            assertEquals(DomainResult.Success(Unit), store.writer.finish(pending, store.finished(runId)))
+            assertNull(store.writer.active())
+            assertEquals(DomainResult.Success(Unit), store.writer.finish(pending, store.finished(runId)))
             assertNull(store.writer.active())
         }
 
