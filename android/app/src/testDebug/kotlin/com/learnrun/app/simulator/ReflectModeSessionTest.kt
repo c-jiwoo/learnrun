@@ -51,6 +51,9 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -80,6 +83,7 @@ class ReflectModeSessionTest {
     private lateinit var storage: SimulatorStorage
     private lateinit var stages: StageRepositoryImpl
     private lateinit var seeder: InitialDataSeeder
+    private lateinit var profiles: ProfileRepositoryImpl
     private lateinit var backup: OperationalBackup
     private lateinit var root: File
     private val controller = FakeController()
@@ -155,7 +159,7 @@ class ReflectModeSessionTest {
         // 측정 시작 조건은 동의 snapshot이 있어야 만든다(앱에서는 ConsentRepositoryImpl).
         val consents = InMemoryConsentRepository(account, clock, ids, emptyMap())
         stages = StageRepositoryImpl(provider, outbox, clock, StageRuleEngineImpl(), ids, consents = consents)
-        val profiles = ProfileRepositoryImpl(provider, outbox, clock, ids)
+        profiles = ProfileRepositoryImpl(provider, outbox, clock, ids)
         seeder = InitialDataSeeder(provider, outbox, profiles, stages)
         backup =
             OperationalBackup(
@@ -354,6 +358,39 @@ class ReflectModeSessionTest {
         val stage = runBlocking { stages.observe().first() }!!
         assertEquals(ladders[1], stage.ladderId)
         assertTrue(stage.assessmentId.toString() in ids("measurement_results"))
+    }
+
+    // 스테이지가 있는 계정의 주간 횟수가 시나리오와 다르면 시나리오 초기 상태를 만들 수 없다. 백업·계정 변경 없이 이유를 보이고 멈춘다.
+    @Test
+    fun `주간 횟수가 다르면 바꾸기 전에 멈춤`() {
+        val scenario = load("normal-run")
+        val session = session()
+        // 계정: 스테이지가 있고 주 2회다.
+        assertTrue(runBlocking { seeder.restore(scenario.withWeeklyFrequency(2)) } is DomainResult.Success)
+        val before = runBlocking { profiles.observe().first() }
+
+        runBlocking { session.start(scenario, speed = 60, options = reflect()) }
+
+        assertEquals(State.FAILED, session.status.value.state)
+        assertTrue(
+            session.status.value.message!!,
+            session.status.value.message!!
+                .contains("주 2회인데 시나리오는 주 3회"),
+        )
+        assertNull(backup.info(account))
+        assertTrue(controller.starts.isEmpty())
+        assertEquals(before, runBlocking { profiles.observe().first() })
+        assertEquals(1, count("measurement_results"))
+    }
+
+    private fun Scenario.withWeeklyFrequency(value: Int): Scenario {
+        val profile = initialData.getValue("profile").jsonObject
+        val inner = profile.getValue("profile").jsonObject
+        val fields = JsonObject(inner.getValue("fields").jsonObject + ("weeklyFrequency" to JsonPrimitive(value)))
+        return copy(
+            initialData =
+                JsonObject(initialData + ("profile" to JsonObject(profile + ("profile" to JsonObject(inner + ("fields" to fields)))))),
+        )
     }
 
     @Test

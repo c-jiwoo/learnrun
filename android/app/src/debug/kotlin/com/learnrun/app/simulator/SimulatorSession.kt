@@ -372,6 +372,8 @@ class SimulatorSession(
             } else {
                 shifted
             }
+        // 시나리오 초기 상태로 만들 수 없는 계정이면 백업·계정 변경 없이 멈춘다.
+        if (options.startState == StartState.SCENARIO) seeder.reflectBlocker(prepared)?.let { return failed(it) }
         when (val made = support.backup.create(userId, simulationId, options.overwriteBackup)) {
             is OperationalBackup.Outcome.Rejected -> return failed(made.message)
             is OperationalBackup.Outcome.Done -> Unit

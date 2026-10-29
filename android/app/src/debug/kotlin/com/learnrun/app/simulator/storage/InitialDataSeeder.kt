@@ -53,30 +53,40 @@ class InitialDataSeeder
         private val profiles: ProfileRepository,
         private val stages: StageRepository,
     ) {
+        /**
+         * 반영 모드로 운영 계정에 시나리오 초기 상태를 복원할 수 없는 이유. 없으면 null이다.
+         * 스테이지가 있는 계정은 주간 횟수를 예약으로만 바꾸므로(001 RESERVATION_REQUIRED) 시나리오와 다르면 복원할 수 없다.
+         * 세션이 백업 전에 부르므로, 막히면 백업도 계정 변경도 하지 않는다.
+         */
+        suspend fun reflectBlocker(scenario: Scenario): String? {
+            val target = (profile(scenario) as? DomainResult.Success)?.value?.weeklyFrequency ?: return null
+            if (stages.observe().first() == null) return null
+            val current = profiles.observe().first().weeklyFrequency
+            if (current == target) return null
+            return "계정은 주 ${current ?: "-"}회인데 시나리오는 주 ${target}회다. 스테이지가 있는 계정은 주간 횟수를 바로 바꿀 수 없어 " +
+                "시나리오 초기 상태로 만들 수 없다. 시작 상태를 \"지금 계정 상태\"로 바꿔 시작한다."
+        }
+
         suspend fun restore(scenario: Scenario): DomainResult<Unit> {
             val userId = databases.currentUserId() ?: return failure("account")
             val data = scenario.initialData
             val restoredAt = scenario.clock.startedAt.toInstant()
 
-            (data["profile"] as? JsonObject)?.let { json ->
-                val view =
-                    runCatching { NetworkJson.json.decodeFromJsonElement(ProfileViewDto.serializer(), json) }
-                        .getOrElse { return failure("profile") }
+            if (data["profile"] is JsonObject) {
                 val restored =
-                    when (val decoded = view.toDomain(accountHint = null, currentYear = scenario.clock.startedAt.year)) {
-                        is DomainResult.Success -> decoded.value.profile
+                    when (val decoded = profile(scenario)) {
+                        is DomainResult.Success -> decoded.value
                         is DomainResult.Failure -> return decoded
                     }
-                val patched = profiles.patch(restored.toPatch())
-                if (patched is DomainResult.Failure) {
-                    // 반영 모드로 스테이지가 있는 운영 계정에 복원하면 주간 횟수는 예약으로만 바뀐다(001 RESERVATION_REQUIRED).
-                    // 나머지 값만 덮어쓰고, 주간 횟수가 시나리오와 다르면 시나리오 초기 상태를 만들 수 없어 멈춘다.
-                    val error = patched.error as? DomainError.Validation
-                    if (error?.code != RESERVATION_REQUIRED || error.field != "weeklyFrequency") return patched
-                    profiles.patch(restored.toPatch().copy(weeklyFrequency = Patch.Keep)).let { if (it is DomainResult.Failure) return it }
-                    val current = profiles.observe().first().weeklyFrequency
-                    if (current != restored.weeklyFrequency) return failure("profile.weeklyFrequency")
+                // 스테이지가 있으면 주간 횟수는 예약으로만 바뀐다. 같은 값인지는 reflectBlocker가 먼저 확인한다.
+                val hasStage = stages.observe().first() != null
+                if (hasStage &&
+                    profiles.observe().first().weeklyFrequency != restored.weeklyFrequency
+                ) {
+                    return failure("profile.weeklyFrequency")
                 }
+                val patch = restored.toPatch().let { if (hasStage) it.copy(weeklyFrequency = Patch.Keep) else it }
+                profiles.patch(patch).let { if (it is DomainResult.Failure) return it }
             }
 
             val stage = data["stage"] as? JsonObject ?: return DomainResult.Success(Unit)
@@ -107,11 +117,18 @@ class InitialDataSeeder
             return DomainResult.Success(Unit)
         }
 
-        private fun failure(field: String): DomainResult<Nothing> = DomainResult.Failure(DomainError.Validation("initialData.$field"))
-
-        private companion object {
-            const val RESERVATION_REQUIRED = "RESERVATION_REQUIRED"
+        private fun profile(scenario: Scenario): DomainResult<UserProfile> {
+            val json = scenario.initialData["profile"] as? JsonObject ?: return failure("profile")
+            val view =
+                runCatching { NetworkJson.json.decodeFromJsonElement(ProfileViewDto.serializer(), json) }
+                    .getOrElse { return failure("profile") }
+            return when (val decoded = view.toDomain(accountHint = null, currentYear = scenario.clock.startedAt.year)) {
+                is DomainResult.Success -> DomainResult.Success(decoded.value.profile)
+                is DomainResult.Failure -> decoded
+            }
         }
+
+        private fun failure(field: String): DomainResult<Nothing> = DomainResult.Failure(DomainError.Validation("initialData.$field"))
 
         private fun UserProfile.toPatch(): ProfilePatch =
             ProfilePatch(
