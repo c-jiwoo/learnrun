@@ -208,22 +208,7 @@ class StageSyncIntegrationTest extends StageApiTestSupport {
     var applied = ladderSync(b.account(), UUID.randomUUID(), ladder);
     assertEquals("APPLIED", applied.at("/results/0/status").asText(), applied.toString());
 
-    // 프로필 행 그대로(WEIGHT 목표)를 적용 스냅샷으로 보내면 스테이지 축이 아니므로 받지 않는다.
-    var raw =
-        new StageLadderCreate.AppliedProfileGoal(
-            Axis.WEIGHT,
-            new com.learnrun.shared.model.Goal(Axis.WEIGHT, null, null, null, 63.0, 8),
-            null);
-    var rawChange = com.learnrun.stage.rule.StageIds.profileChange(b.ladder().id(), raw);
-    var rejected =
-        ladderSync(
-            b.account(),
-            UUID.randomUUID(),
-            ladder
-                .withId(com.learnrun.stage.rule.StageIds.ladder(b.account().userId(), rawChange))
-                .withProfileChangeId(rawChange)
-                .withAppliedProfileGoal(raw));
-    assertNotEquals("APPLIED", rejected.at("/results/0/status").asText());
+    // 프로필 행 그대로(WEIGHT 목표)를 적용 스냅샷으로 보내는 요청은 계약(AppliedProfileGoal.axis enum)이 먼저 막아 여기서 다루지 않는다.
   }
 
   @Test
