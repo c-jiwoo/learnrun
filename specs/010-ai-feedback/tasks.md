@@ -147,7 +147,7 @@ Epic: S15P31E104-208
 
 ### Tests for User Story 4 ⚠️
 
-- [x] T052 [P] [US4] 운영자 API 통합 테스트: 운영자 세션이 없거나 앱 토큰이면 016 계약에 따라 401, 표본 응답에 `reviewItemId`만 있고 userId·runId·날짜 없음, `UNSUITABLE`+hide 시 결과 `HIDDEN`·`hiddenAt`. 판정·감춤 이력 저장과 실패 시 롤백, 잠긴 요청의 추출 제외 검증 (server/src/test/java/com/learnrun/feedback/admin/FeedbackAdminIntegrationTest.java)
+- [x] T052 [P] [US4] 운영자 API 통합 테스트: 운영자 세션이 없거나 앱 토큰이면 016 계약에 따라 401 `OPERATOR_UNAUTHENTICATED`, 표본 응답에 `reviewItemId`만 있고 userId·runId·날짜 없음, `UNSUITABLE`+hide 시 결과 `HIDDEN`·`hiddenAt`. 판정·감춤 이력 저장과 실패 시 롤백, 잠긴 요청의 추출 제외 검증 (server/src/test/java/com/learnrun/feedback/admin/FeedbackAdminIntegrationTest.java)
 - [x] T053 [P] [US4] 일시 중지 테스트: `generationEnabled=false`면 trigger·worker 모두 `PAUSED`·호출 0, 재개 뒤에도 그 행은 `PAUSED`, 기동 시 동의 문구 버전과 `input-items-v1.json` 버전이 다르면 `INPUT_ITEMS_VERSION_MISMATCH`로 중지 (server/src/test/java/com/learnrun/feedback/admin/FeedbackPauseIntegrationTest.java)
 - [x] T054 [P] [US4] `FeedbackRetentionJob` 테스트: 91일 지난 행의 `inputSummary`·`rawResponse`·`validation`·표본 링크가 null/삭제되고 `purgeReason=RETENTION`, `feedback_results.sentences`는 유지. 잠긴 요청의 건너뛰기·재시도와 배치별 commit·부분 실패 경계 검증 (server/src/test/java/com/learnrun/feedback/retention/FeedbackRetentionJobTest.java, FeedbackPurgeBatchTest.java)
 - [x] T055 [P] [US4] FR-021 저장 필드 embedded PostgreSQL 테스트: `GENERATED`·`FAILED`·`REJECTED`·`TIMED_OUT` 요청에 `inputSummary`·`latencyMs`·`status`와 판정 기준 버전 `promptVersion`·`inputItemsVersion`·`validatorVersion`·`coachRulesVersion`을 남긴다. 성공은 문장이 있고 `failureReason=null`, 나머지는 문장이 비고 실패 사유가 있다. 새 템플릿으로 처리하는 이전 배포의 대기 요청도 실제 사용한 버전을 담는다 (server/src/test/java/com/learnrun/feedback/application/FeedbackStoredVersionsIntegrationTest.java)
@@ -155,7 +155,7 @@ Epic: S15P31E104-208
 
 ### Implementation for User Story 4
 
-- [x] T057 [US4] 운영자 인증: 016의 독립 운영자 세션·`learnrun.operator.subjects`·`ROLE_OPERATOR`를 재사용해 `/api/v1/admin/feedback/**` 보호. 앱 access token은 거부한다 (server/src/main/java/com/learnrun/admin/auth/AdminSecurityConfig.java, OperatorAuthorityIntegrationTest.java)
+- [x] T057 [US4] 운영자 인증: 016 운영자 JWT(tailnet 신원, 016 research R2)·`learnrun.operator.logins`(016 T054)·`ROLE_OPERATOR`를 재사용해 `/api/v1/admin/feedback/**` 보호. 010 전용 인증 설정은 두지 않는다. 앱 access token은 401로 거부한다 (server/src/main/java/com/learnrun/admin/auth/AdminSecurityConfig.java, OperatorAuthorityIntegrationTest.java)
 - [x] T058 [US4] `GET`·`PUT /admin/feedback/settings`와 `feedback_settings_history` 기록, trigger·worker의 `PAUSED` 처리 구현 (server/src/main/java/com/learnrun/feedback/admin/FeedbackSettingsController.java)
 - [x] T059 [US4] 기동 시 `input-items-v1.json`의 동의 문구 버전과 현재 effective 동의 문서 버전을 비교해 다르면 생성 중지·경고. 공통 `InputItemsVersionPolicy`를 사용하고, 재개는 `FeedbackSettingsService`에서 설정 행을 잠근 뒤 검사한다. 서비스 직접 호출과 worker 호출 직전에도 버전 불일치를 우회하지 못하게 한다 (server/src/main/java/com/learnrun/feedback/application/InputItemsVersionGuard.java, FeedbackSettingsService.java)
 - [x] T060 [US4] `POST /admin/feedback/samples`(기간 내 무작위 추출, 추출 시점 값 복사, `reviewerSubjectHash`)와 `PUT /admin/feedback/review-items/{id}`(판정·감춤) 구현. V35로 표본 메타데이터와 판정·감춤 수행자 해시 이력을 보존하고 잠긴 요청은 추출에서 제외한다 (server/src/main/java/com/learnrun/feedback/admin/FeedbackReviewController.java)
@@ -200,7 +200,7 @@ Epic: S15P31E104-208
 - **001 계약 1.1.0 사용 항목**
   - `FeedbackProvider` port 선언(시그니처는 contracts/feedback-provider.md, 구현·fake·`ConsentGate`·`feedback.provider`는 010): T008~T010, T013, T067
   - `Report.improvement`(009가 씀), `Tracking.fatigueEvaluation`(008이 씀), `CheckIn.painAreas`(005가 씀): T018, T024
-  - 운영자 인증(`ROLE_OPERATOR`)은 016의 독립 운영자 세션과 허용 목록을 재사용한다. 010 전용 인증 체인은 두지 않는다: T057
+  - 운영자 인증(`ROLE_OPERATOR`)은 016의 독립 운영자 세션과 허용 목록(016 research R2, tailnet 신원)을 재사용한다. 010 전용 인증 체인은 두지 않는다: T057
   - `Tracking.intervalSummary`(007이 씀): T006, T018, T024. clarify(2026-10-22)로 인터벌 run 입력에 넣는다.
 
 ### 다른 spec 연동(통합 때 확인할 것)
