@@ -23,12 +23,14 @@ import com.learnrun.core.designsystem.component.diorama.FirstRunScaffold
 import com.learnrun.core.designsystem.component.diorama.FirstRunScene
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.onboarding.GoalInput
 import com.learnrun.core.domain.onboarding.GoalInputValidator
 import com.learnrun.core.domain.onboarding.GoalValidationCode
 import com.learnrun.core.domain.onboarding.GoalViolation
 import com.learnrun.core.domain.onboarding.OnboardingRules
 import com.learnrun.core.domain.onboarding.port.HealthWeightReader
+import com.learnrun.core.domain.onboarding.port.WeightReading
 import com.learnrun.feature.onboarding.R
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -73,8 +75,8 @@ data class WeightGoalInput(
  * 체중 줄이기 입력(T067, spec US4 AS1~AS4, FR-009~013). 현재 체중은 꼭 받고 목표 체중·기간은 비워 둘 수 있다.
  * Health Connect 최근 체중이 30~200kg 안이면 기본값으로 채운다. 주당 감량이 1kg을 넘으면 한 번만 알리고 다시 누르면 저장한다.
  *
- * 체중 목표는 004 후속 설계 전까지 목표 화면·설정에 붙이지 않는다(US4 진입 조건). `HealthWeightReader`가 Hilt에 아직 없어
- * `@HiltViewModel`을 붙이지 않았고, 화면에 붙일 때(T068) 주입을 연결한다.
+ * 온보딩 목표 화면은 [GoalViewModel]이 같은 상태 함수([withCurrentKg]·[weightSubmission] 등)로 체중 입력을 들고 있다(T068).
+ * 이 ViewModel은 체중 입력만 따로 띄울 때 쓴다.
  */
 class WeightGoalViewModel(
     private val health: HealthWeightReader,
@@ -89,49 +91,84 @@ class WeightGoalViewModel(
 
     init {
         viewModelScope.launch {
-            val reading = health.latest()?.takeIf { it.weightKg in OnboardingRules.WEIGHT_KG }
-            _state.value =
-                WeightGoalUiState(
-                    loaded = true,
-                    currentKg = reading?.weightKg?.let(::kgText).orEmpty(),
-                    defaultMeasuredOn = reading?.measuredOn,
-                )
+            _state.value = WeightGoalUiState(loaded = true).withHealthDefault(health.latest())
         }
     }
 
-    fun changeCurrent(text: String) = edit { it.copy(currentKg = decimalText(text).take(KG_CHARS), defaultMeasuredOn = null) }
+    fun changeCurrent(text: String) = edit { it.withCurrentKg(text) }
 
-    fun changeTarget(text: String) = edit { it.copy(targetKg = decimalText(text).take(KG_CHARS)) }
+    fun changeTarget(text: String) = edit { it.withTargetKg(text) }
 
-    fun changePeriod(text: String) = edit { it.copy(periodWeeks = text.filter(Char::isDigit).take(PERIOD_DIGITS)) }
+    fun changePeriod(text: String) = edit { it.withPeriodWeeks(text) }
 
     fun submit() {
         val current = _state.value
         if (!current.loaded) return
-        val currentKg = current.currentKg.toDoubleOrNull()
-        val input = GoalInput(targetWeightKg = current.targetKg.toDoubleOrNull(), periodWeeks = current.periodWeeks.toIntOrNull())
-        val violations = current.unreadable().ifEmpty { GoalInputValidator.validate(Axis.WEIGHT, input, currentKg) }
-        if (violations.isNotEmpty()) {
-            _state.update { it.copy(violations = violations) }
-            return
+        when (val result = current.weightSubmission()) {
+            is WeightSubmission.Blocked -> _state.value = result.state
+            is WeightSubmission.Ready -> viewModelScope.launch { submittedInputs.send(result.input) }
         }
-        if (GoalInputValidator.weightLossWarning(input, currentKg) && !current.warningShown) {
-            _state.update { it.copy(warningShown = true) }
-            return
-        }
-        viewModelScope.launch { submittedInputs.send(WeightGoalInput(requireNotNull(currentKg), input)) }
     }
 
     private fun edit(change: (WeightGoalUiState) -> WeightGoalUiState) {
         if (!_state.value.loaded) return
-        // 값을 바꾸면 경고를 다시 보여 준다.
-        _state.update { change(it).copy(violations = emptyList(), warningShown = false) }
+        _state.update(change)
     }
+}
 
-    private companion object {
-        // 200.0까지 다섯 글자, 소수 둘째 자리를 넣어 단위 위반을 알리려고 한 글자 더 받는다.
-        const val KG_CHARS = 6
-        const val PERIOD_DIGITS = 2
+// 200.0까지 다섯 글자, 소수 둘째 자리를 넣어 단위 위반을 알리려고 한 글자 더 받는다.
+private const val KG_CHARS = 6
+private const val PERIOD_DIGITS = 2
+
+// 값을 바꾸면 위반 표시를 지우고 경고를 다시 보여 준다.
+internal fun WeightGoalUiState.withCurrentKg(text: String): WeightGoalUiState =
+    copy(currentKg = decimalText(text).take(KG_CHARS), defaultMeasuredOn = null, violations = emptyList(), warningShown = false)
+
+internal fun WeightGoalUiState.withTargetKg(text: String): WeightGoalUiState =
+    copy(targetKg = decimalText(text).take(KG_CHARS), violations = emptyList(), warningShown = false)
+
+internal fun WeightGoalUiState.withPeriodWeeks(text: String): WeightGoalUiState =
+    copy(periodWeeks = text.filter(Char::isDigit).take(PERIOD_DIGITS), violations = emptyList(), warningShown = false)
+
+/** 현재 체중 칸이 비어 있을 때만 Health Connect 최근 기록(30~200kg)으로 채운다(FR-011). */
+internal fun WeightGoalUiState.withHealthDefault(reading: WeightReading?): WeightGoalUiState {
+    val usable = reading?.takeIf { it.weightKg in OnboardingRules.WEIGHT_KG }
+    if (usable == null || currentKg.isNotBlank()) return this
+    return copy(currentKg = kgText(usable.weightKg), defaultMeasuredOn = usable.measuredOn)
+}
+
+/** 저장한 프로필 값(현재 체중·목표 체중·기간)으로 칸을 채운다. */
+internal fun WeightGoalUiState.withSaved(
+    currentWeightKg: Double?,
+    goal: Goal?,
+): WeightGoalUiState =
+    copy(
+        currentKg = currentWeightKg?.let(::kgText).orEmpty(),
+        targetKg = goal?.targetWeightKg?.let(::kgText).orEmpty(),
+        periodWeeks = goal?.periodWeeks?.toString().orEmpty(),
+        defaultMeasuredOn = null,
+    )
+
+/** 저장 버튼을 눌렀을 때의 결과. 위반이 있거나 처음 보는 경고면 [Blocked]의 상태를 보여 준다. */
+internal sealed interface WeightSubmission {
+    data class Blocked(
+        val state: WeightGoalUiState,
+    ) : WeightSubmission
+
+    data class Ready(
+        val input: WeightGoalInput,
+    ) : WeightSubmission
+}
+
+/** 검사(현재 체중 필수·범위·목표 체중 < 현재)를 하고, 주당 1kg 초과 감량이면 한 번만 경고한다. */
+internal fun WeightGoalUiState.weightSubmission(): WeightSubmission {
+    val currentKgValue = currentKg.toDoubleOrNull()
+    val input = GoalInput(targetWeightKg = targetKg.toDoubleOrNull(), periodWeeks = periodWeeks.toIntOrNull())
+    val violations = unreadable().ifEmpty { GoalInputValidator.validate(Axis.WEIGHT, input, currentKgValue) }
+    return when {
+        violations.isNotEmpty() -> WeightSubmission.Blocked(copy(violations = violations))
+        GoalInputValidator.weightLossWarning(input, currentKgValue) && !warningShown -> WeightSubmission.Blocked(copy(warningShown = true))
+        else -> WeightSubmission.Ready(WeightGoalInput(requireNotNull(currentKgValue), input))
     }
 }
 

@@ -24,9 +24,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,6 +46,7 @@ import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.onboarding.GoalChangePlanner
 import com.learnrun.core.domain.onboarding.GoalValidationCode
+import com.learnrun.core.domain.onboarding.GoalViolation
 import com.learnrun.core.domain.onboarding.OnboardingRules
 import com.learnrun.core.domain.onboarding.OnboardingStep
 import com.learnrun.feature.onboarding.OnboardingFrame
@@ -56,6 +54,7 @@ import com.learnrun.feature.onboarding.OnboardingHeading
 import com.learnrun.feature.onboarding.OnboardingNextButton
 import com.learnrun.feature.onboarding.OnboardingNotice
 import com.learnrun.feature.onboarding.R
+import java.time.LocalDate
 
 object GoalTestTags {
     const val DURATION_INPUT = "onboarding_goal_duration"
@@ -93,6 +92,9 @@ fun GoalRoute(
                 changeRecordMinutes = viewModel::changeRecordMinutes,
                 changeRecordSeconds = viewModel::changeRecordSeconds,
                 submit = viewModel::submit,
+                changeCurrentWeight = viewModel::changeCurrentWeight,
+                changeTargetWeight = viewModel::changeTargetWeight,
+                changePeriodWeeks = viewModel::changePeriodWeeks,
             ),
         onBack = onBack,
     )
@@ -106,6 +108,10 @@ class GoalActions(
     val changeRecordMinutes: (String) -> Unit,
     val changeRecordSeconds: (String) -> Unit,
     val submit: () -> Unit,
+    // 체중 줄이기 입력(US4). 설정처럼 체중 칸을 쓰지 않는 곳은 비워 둔다.
+    val changeCurrentWeight: (String) -> Unit = {},
+    val changeTargetWeight: (String) -> Unit = {},
+    val changePeriodWeeks: (String) -> Unit = {},
 )
 
 @Composable
@@ -115,9 +121,7 @@ fun GoalScreen(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
 ) {
-    // 체중 카드는 GoalViewModel이 아직 고르지 않아서(RUNNING_AXES) 이 화면 안에서만 고른 것처럼 보인다. 테스트용이다.
-    var weightPicked by rememberSaveable { mutableStateOf(false) }
-    val shownAxis = if (weightPicked) Axis.WEIGHT else state.axis
+    val shownAxis = state.axis
     val spacing = LearnRunTheme.spacing
     val motion = LearnRunTheme.motion
     OnboardingFrame(
@@ -136,10 +140,7 @@ fun GoalScreen(
             selected = shownAxis,
             recommended = state.recommendedAxis,
             enabled = state.loaded,
-            onSelect = { axis ->
-                weightPicked = axis == Axis.WEIGHT
-                if (axis != Axis.WEIGHT) actions.selectAxis(axis)
-            },
+            onSelect = actions.selectAxis,
             modifier = Modifier.enterUp(delayMillis = motion.staggerMillis),
         )
         AnimatedContent(
@@ -171,7 +172,16 @@ fun GoalScreen(
                 }
 
                 Axis.WEIGHT -> {
-                    Hint(R.string.onboarding_goal_weight_later)
+                    LearnRunCard(Modifier.fillMaxWidth()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+                            WeightGoalSection(
+                                state = state.weight,
+                                onCurrentChange = actions.changeCurrentWeight,
+                                onTargetChange = actions.changeTargetWeight,
+                                onPeriodChange = actions.changePeriodWeeks,
+                            )
+                        }
+                    }
                 }
 
                 null -> {
@@ -633,6 +643,62 @@ private fun GoalScreenRecordPreview() {
     LearnRunTheme {
         GoalScreen(
             state = GoalUiState(loaded = true, axis = Axis.RECORD, distanceKm = "5"),
+            actions = GoalActions({}, {}, {}, {}, {}, {}, {}),
+        )
+    }
+}
+
+@Preview(name = "목표 · 체중 줄이기 빈 칸", widthDp = 390, heightDp = 1200)
+@Composable
+private fun GoalScreenWeightPreview() {
+    LearnRunTheme {
+        GoalScreen(
+            state = GoalUiState(loaded = true, axis = Axis.WEIGHT),
+            actions = GoalActions({}, {}, {}, {}, {}, {}, {}),
+        )
+    }
+}
+
+@Preview(name = "목표 · 체중 줄이기 기본값과 경고", widthDp = 390, heightDp = 1200)
+@Composable
+private fun GoalScreenWeightWarningPreview() {
+    LearnRunTheme {
+        GoalScreen(
+            state =
+                GoalUiState(
+                    loaded = true,
+                    axis = Axis.WEIGHT,
+                    weight =
+                        WeightGoalUiState(
+                            loaded = true,
+                            currentKg = "69.8",
+                            targetKg = "60",
+                            periodWeeks = "4",
+                            defaultMeasuredOn = LocalDate.of(2026, 10, 28),
+                            warningShown = true,
+                        ),
+                ),
+            actions = GoalActions({}, {}, {}, {}, {}, {}, {}),
+        )
+    }
+}
+
+@Preview(name = "목표 · 체중 줄이기 현재 체중 누락", widthDp = 390, heightDp = 1200)
+@Composable
+private fun GoalScreenWeightErrorPreview() {
+    LearnRunTheme {
+        GoalScreen(
+            state =
+                GoalUiState(
+                    loaded = true,
+                    axis = Axis.WEIGHT,
+                    weight =
+                        WeightGoalUiState(
+                            loaded = true,
+                            targetKg = "63",
+                            violations = listOf(GoalViolation(GoalValidationCode.CURRENT_WEIGHT_REQUIRED, "currentWeightKg")),
+                        ),
+                ),
             actions = GoalActions({}, {}, {}, {}, {}, {}, {}),
         )
     }

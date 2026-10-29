@@ -15,6 +15,7 @@ import com.learnrun.core.domain.onboarding.GoalViolation
 import com.learnrun.core.domain.onboarding.OnboardingRepository
 import com.learnrun.core.domain.onboarding.OnboardingStep
 import com.learnrun.core.domain.onboarding.OnboardingStepInput
+import com.learnrun.core.domain.onboarding.port.HealthWeightReader
 import com.learnrun.core.domain.port.ProfileRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
@@ -27,11 +28,13 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
+import java.util.Optional
 import javax.inject.Inject
 
 /**
  * 목표 화면 입력. 텍스트 칸 값을 그대로 들고 있다가 저장할 때만 001 Goal 단위로 바꾼다.
  * [distanceKm]는 달리는 거리·기록 줄이기의 목표 거리(km), [recordMinutes]·[recordSeconds]는 기록 줄이기의 목표 기록이다.
+ * [weight]는 체중 줄이기의 현재 체중·목표 체중·기간 칸이다(US4).
  */
 data class GoalUiState(
     val loaded: Boolean = false,
@@ -44,11 +47,15 @@ data class GoalUiState(
     val violations: List<GoalViolation> = emptyList(),
     val saving: Boolean = false,
     val saveFailed: Boolean = false,
+    val weight: WeightGoalUiState = WeightGoalUiState(loaded = true),
 )
 
 /**
  * 온보딩 GOAL 단계(T041, research R3·R4·R8). 아직 이 단계를 저장하지 않았으면 경험별 추천 축을 미리 고르고,
- * 저장했으면 프로필 값을 보여 준다. 체중 목표는 달리기 스테이지 연결 설계 전까지 고를 수 없다.
+ * 저장했으면 프로필 값을 보여 준다. 체중 줄이기를 고르면 체중 입력(T067 [WeightGoalSection])을 붙이고 현재 체중을 함께 저장한다(T068).
+ * 스테이지는 체중 줄이기를 목표 없는 이어 달리는 시간 사다리로 진행한다(2026-10-29, 003·004 `ProfileStageTarget`).
+ *
+ * Health Connect 최근 체중은 [HealthWeightReader]가 Hilt에 연결돼 있을 때만 기본값으로 쓴다([OnboardingGoalModule]).
  */
 @HiltViewModel
 class GoalViewModel
@@ -56,6 +63,7 @@ class GoalViewModel
     constructor(
         private val onboarding: OnboardingRepository,
         private val profiles: ProfileRepository,
+        private val health: Optional<HealthWeightReader> = Optional.empty(),
     ) : ViewModel() {
         private val _state = MutableStateFlow(GoalUiState())
         val state: StateFlow<GoalUiState> = _state.asStateFlow()
@@ -70,11 +78,15 @@ class GoalViewModel
                 val recommended = DefaultRecommender.recommend(profile.experience ?: Experience.NEW).axis
                 val goalSaved = progress.lastSavedStep?.let { it >= OnboardingStep.GOAL } == true
                 _state.value =
-                    if (goalSaved && profile.axis in RUNNING_AXES) {
+                    if (goalSaved && profile.axis != null) {
                         GoalUiState(loaded = true, recommendedAxis = recommended).withProfile(profile)
                     } else {
                         GoalUiState(loaded = true, axis = recommended, recommendedAxis = recommended)
+                            .copy(weight = WeightGoalUiState(loaded = true).withSaved(profile.currentWeightKg, null))
                     }
+                // 기본값은 첫 화면을 띄운 뒤 읽는다. 연결·권한이 없으면 null이다.
+                val reading = health.orElse(null)?.latest()
+                _state.update { it.copy(weight = it.weight.withHealthDefault(reading)) }
             }
         }
 
@@ -90,19 +102,41 @@ class GoalViewModel
 
         fun changeRecordSeconds(text: String) = edit { it.withRecordSeconds(text) }
 
+        fun changeCurrentWeight(text: String) = edit { it.copy(weight = it.weight.withCurrentKg(text)) }
+
+        fun changeTargetWeight(text: String) = edit { it.copy(weight = it.weight.withTargetKg(text)) }
+
+        fun changePeriodWeeks(text: String) = edit { it.copy(weight = it.weight.withPeriodWeeks(text)) }
+
         fun submit() {
             val current = _state.value
             val axis = current.axis ?: return
             if (!current.loaded || current.saving) return
-            val input = current.toGoalInput()
-            val violations = current.goalViolations()
-            if (violations.isNotEmpty()) {
-                _state.update { it.copy(violations = violations) }
-                return
+            var input = current.toGoalInput()
+            var currentWeightKg: Double? = null
+            if (axis == Axis.WEIGHT) {
+                when (val result = current.weight.weightSubmission()) {
+                    is WeightSubmission.Blocked -> {
+                        _state.update { it.copy(weight = result.state) }
+                        return
+                    }
+
+                    is WeightSubmission.Ready -> {
+                        input = result.input.goal
+                        currentWeightKg = result.input.currentWeightKg
+                    }
+                }
+            } else {
+                val violations = current.goalViolations()
+                if (violations.isNotEmpty()) {
+                    _state.update { it.copy(violations = violations) }
+                    return
+                }
             }
             _state.update { it.copy(saving = true, saveFailed = false) }
             viewModelScope.launch {
-                val answer = OnboardingStepInput.GoalAnswer(axis, GoalProfileMapper.toPatch(axis, input), null, current.recommendedAxis)
+                val patch = GoalProfileMapper.toPatch(axis, input)
+                val answer = OnboardingStepInput.GoalAnswer(axis, patch, currentWeightKg, current.recommendedAxis)
                 val result = onboarding.saveStep(answer)
                 _state.update { it.copy(saving = false, saveFailed = result is DomainResult.Failure) }
                 if (result is DomainResult.Success) saved.send(OnboardingStep.GOAL)
@@ -115,7 +149,7 @@ class GoalViewModel
         }
 
         companion object {
-            /** 목표 화면에 보이는 축. 체중 줄이기는 후속 설계 전까지 빠진다(spec US2·US4). */
+            /** 달리기 기록 목표 축. 설정의 3칸 축 카드가 쓴다. 체중 줄이기는 설정에서 따로 보인다. */
             val RUNNING_AXES = listOf(Axis.DURATION, Axis.DISTANCE, Axis.RECORD)
         }
     }
@@ -127,7 +161,7 @@ private const val MINUTES_DIGITS = 3
 private const val SECONDS_DIGITS = 2
 private const val DISTANCE_CHARS = 7
 
-internal fun GoalUiState.withAxis(axis: Axis): GoalUiState = copy(axis = axis.takeIf { it in GoalViewModel.RUNNING_AXES } ?: this.axis)
+internal fun GoalUiState.withAxis(axis: Axis): GoalUiState = copy(axis = axis)
 
 internal fun GoalUiState.withDuration(text: String): GoalUiState = copy(durationMinutes = text.filter(Char::isDigit).take(MINUTES_DIGITS))
 
@@ -196,6 +230,7 @@ internal fun GoalUiState.withProfile(profile: UserProfile): GoalUiState {
     val recordSeconds = goal?.targetTimeMs?.div(1_000)
     return copy(
         axis = profile.axis,
+        weight = weight.withSaved(profile.currentWeightKg, goal?.takeIf { profile.axis == Axis.WEIGHT }),
         durationMinutes =
             goal
                 ?.durationMs
