@@ -155,6 +155,7 @@ Epic: S15P31E104-321
 - [x] T051 [US3] 공용 overlay에 완료 km 표시·구간 페이스 말풍선과 현재 말풍선 겹침 회피를 구현한다. 두 renderer에서 공유하고 결측 페이스가 다음 marker로 밀리지 않게 한다 (`android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/RunMapOverlay.kt`)
 - [x] T052 [US3] RunCards.kt의 ExpandedMap을 LiveRouteMap·실측 kilometers·공유 오류 상태·카메라 holder에 연결한다. 펼칠 때 FIT_ALL, 접을 때 FOLLOW로 바꾸고 RunDemo.kilometerPaces 필드와 가짜 값을 삭제한다 (`android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunCards.kt`, `android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunScreen.kt`, `android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunDemo.kt`)
 - [ ] T053 [US3] 두 renderer에서 quickstart 3절의 펼친 지도 시나리오를 확인한다. 큰 글꼴·좁은 화면에서도 전체 경로·1km 말풍선·업체 표기가 가리지 않고 모드 전이·gap 미연결·오류 전환 후 접기/펼치기가 유지되는지 기록한다 (`specs/017-run-map-kakao/verification.md`)
+- [x] T071 [US3] 경로가 한 점이거나 아주 짧을 때 카카오맵 전체 맞춤이 타일 없는 확대 수준까지 들어가 펼친 지도가 하얗게 보이는 문제를 고친다. 경로 폭이 약 170m보다 작으면 따라가기 확대 수준으로 가운데에 둔다. 실기기(Galaxy S25 Ultra)에서 제자리로 시작한 달리기의 펼친 지도에서 발견했다 (T049 변경) (`android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/map/KakaoRunMap.kt`)
 
 **Checkpoint**: 실제 지도와 fallback 모두 펼친 지도 조작·실측 km를 제공하고 각 User Story를 독립 검증할 수 있다.
 
