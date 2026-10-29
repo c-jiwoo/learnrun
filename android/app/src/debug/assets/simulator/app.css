@@ -58,3 +58,9 @@ h2 { font-size: 15px; margin: 0 0 8px; }
 .sections input[type=number], .sections input[type=text] { width: 64px; }
 .warn { color: var(--computed); font-size: 13px; }
 @media (max-width: 900px) { main { grid-template-columns: 1fr; } .map-panel { grid-row: auto; } }
+.judgement { width: 100%; border-collapse: collapse; font-size: 13px; }
+.judgement th, .judgement td { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--line); }
+.judgement .result-fail td { color: var(--error); }
+.judgement .result-not_evaluable td { color: var(--muted); }
+.judgement-passed { color: var(--true); font-weight: 600; }
+.judgement-failed { color: var(--error); font-weight: 600; }

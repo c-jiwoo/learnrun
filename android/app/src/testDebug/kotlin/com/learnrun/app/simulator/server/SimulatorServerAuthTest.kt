@@ -21,13 +21,18 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.io.File
 import java.net.ConnectException
 import java.net.Socket
 
 // T039: loopback 바인딩, 토큰 없는 조회·조작 거절, Host·Origin 검사, 새 세션이 이전 세션을 닫음, 끄면 토큰·소켓 폐기.
 // T061·T063: 인증한 소켓의 조작 명령은 처리기로 가고, 내보내기는 세션 키로만 받는다.
+// T084: 계약 1.1.0만 받고, 시나리오 목록·판정 조회와 서버를 켠 동안의 토큰 파일.
 class SimulatorServerAuthTest {
     private val stream = ObservationStream("sim-1", snapshotState = { JsonObject(mapOf("playback" to JsonPrimitive("PLAYING"))) })
+
+    // 서버가 보는 지금 실행. 새 실행이 시작되는 경우를 흉내 낼 때 바꾼다.
+    private var current: ObservationStream? = stream
     private val files = mapOf("index.html" to "<!doctype html>", "app.js" to "console.log(1)")
     private var processor: CommandProcessor? = null
     private var exported: JsonObject? = null
@@ -36,13 +41,18 @@ class SimulatorServerAuthTest {
             .createTempDirectory("courses")
             .toFile()
     private val courses = CourseStore(courseDir)
+    private var judged: JsonObject? = null
+    private val tokenFile = File(courseDir, "simulator/session-token")
     private val server =
         SimulatorServer(
             assets = { path -> files[path]?.byteInputStream() },
-            observations = { stream },
+            observations = { current },
             commands = { processor },
             exports = { id -> exported?.takeIf { id == "sim-1" } },
             courses = courses,
+            scenarios = { JsonArray(listOf(JsonObject(mapOf("name" to JsonPrimitive("normal-run"))))) },
+            judgements = { id -> judged?.takeIf { id == "sim-1" } },
+            tokenFile = tokenFile,
             port = 0,
             authTimeoutMs = 400,
         )
@@ -98,7 +108,7 @@ class SimulatorServerAuthTest {
 
     private fun authenticatedSocket(key: String): RawWebSocket =
         RawWebSocket(port).also {
-            it.send("""{"protocolVersion":"1.0.0","type":"auth","simulationId":null,"payload":{"sessionKey":"$key"}}""")
+            it.send("""{"protocolVersion":"1.1.0","type":"auth","simulationId":null,"payload":{"sessionKey":"$key"}}""")
         }
 
     @Test
@@ -169,7 +179,7 @@ class SimulatorServerAuthTest {
             assertTrue(silent.awaitClosed(), "인증 시간이 지나면 닫아야 한다")
         }
         RawWebSocket(port).use { wrong ->
-            wrong.send("""{"protocolVersion":"1.0.0","type":"runner.override","simulationId":"sim-1","payload":{}}""")
+            wrong.send("""{"protocolVersion":"1.1.0","type":"runner.override","simulationId":"sim-1","payload":{}}""")
             assertTrue(wrong.awaitClosed(), "인증 전 다른 메시지는 거절한다")
         }
         authenticatedSocket(key).use { socket ->
@@ -192,7 +202,7 @@ class SimulatorServerAuthTest {
         authenticatedSocket(sessionKey()).use { socket ->
             socket.receive()
             socket.receive()
-            val pause = """{"protocolVersion":"1.0.0","type":"playback.pause","simulationId":"sim-1","requestId":"r-1","payload":{}}"""
+            val pause = """{"protocolVersion":"1.1.0","type":"playback.pause","simulationId":"sim-1","requestId":"r-1","payload":{}}"""
             socket.send(pause)
             val none = Json.parseToJsonElement(socket.receive()!!).jsonObject
             assertEquals("command.result", none.getValue("type").jsonPrimitive.content)
@@ -221,7 +231,7 @@ class SimulatorServerAuthTest {
             socket.receive()
             val hill = CourseResources.text("hill").replace("\"name\": \"언덕 코스\"", "\"name\": \"내 언덕\"")
             socket.send(
-                """{"protocolVersion":"1.0.0","type":"course.save","simulationId":null,"requestId":"c-1","payload":{"course":$hill}}""",
+                """{"protocolVersion":"1.1.0","type":"course.save","simulationId":null,"requestId":"c-1","payload":{"course":$hill}}""",
             )
             val saved =
                 Json
@@ -243,7 +253,7 @@ class SimulatorServerAuthTest {
                 """{"courseId":"bad","revision":1,"name":"x","points":[{"lat":91,"lon":0,"altitudeMeters":0}],""" +
                     """"repeatCount":1,"sections":[]}"""
             socket.send(
-                """{"protocolVersion":"1.0.0","type":"course.save","simulationId":null,"requestId":"c-2","payload":{"course":$broken}}""",
+                """{"protocolVersion":"1.1.0","type":"course.save","simulationId":null,"requestId":"c-2","payload":{"course":$broken}}""",
             )
             val rejected =
                 Json
@@ -256,7 +266,7 @@ class SimulatorServerAuthTest {
 
             val big = "x".repeat(1024 * 1024)
             socket.send(
-                """{"protocolVersion":"1.0.0","type":"course.save","simulationId":null,"requestId":"c-3","payload":{"course":{"name":"$big"}}}""",
+                """{"protocolVersion":"1.1.0","type":"course.save","simulationId":null,"requestId":"c-3","payload":{"course":{"name":"$big"}}}""",
             )
             assertTrue(socket.receive()!!.contains("SIZE_LIMIT"))
         }
@@ -287,6 +297,87 @@ class SimulatorServerAuthTest {
         val reply = RawHttp.request(port, "GET", "/executions/sim-1/export", authorization = "Bearer $key")
         assertEquals(200, reply.status)
         assertEquals(exported, Json.parseToJsonElement(reply.body))
+    }
+
+    // 브라우저는 조작할 때만 보낸다. 서버 ping에 pong이 오면 소켓 읽기 시간 제한(5초)을 넘겨도 끊지 않는다.
+    @Test
+    fun `조용한 대시보드도 ping으로 이어 둔다`() {
+        open()
+        authenticatedSocket(sessionKey()).use { socket ->
+            socket.receive()
+            socket.receive()
+            val until = System.currentTimeMillis() + 6_500
+            while (System.currentTimeMillis() < until) assertNull(socket.receive(1_000))
+            assertFalse(socket.closed)
+        }
+    }
+
+    // 실행이 없을 때 붙은 대시보드도 새 실행이 시작되면 다시 붙어 그 실행을 본다. 1008로 닫으면 브라우저가 토큰을 다시 묻는다.
+    @Test
+    fun `새 실행이 시작되면 다른 실행을 보던 소켓을 다시 붙게 닫는다`() {
+        current = null
+        open()
+        val key = sessionKey()
+        authenticatedSocket(key).use { socket ->
+            // 실행이 없으면 구독하지 않아 아무것도 오지 않는다.
+            assertNull(socket.receive(300))
+
+            current = stream
+            server.follow(stream)
+
+            assertTrue(socket.awaitClosed(), "다른 실행을 보던 소켓은 닫혀야 한다")
+            assertEquals(1001, socket.closeCode)
+        }
+        authenticatedSocket(key).use { socket ->
+            val snapshot = Json.parseToJsonElement(socket.receive()!!).jsonObject
+            assertEquals("sim-1", snapshot.getValue("simulationId").jsonPrimitive.content)
+            socket.receive()
+
+            // 이미 그 실행을 보는 소켓은 그대로 둔다.
+            server.follow(stream)
+            assertNull(socket.receive(300))
+            assertFalse(socket.closed)
+        }
+    }
+
+    @Test
+    fun `계약 1_1_0만 받는다`() {
+        open()
+        authenticatedSocket(sessionKey()).use { socket ->
+            socket.receive()
+            socket.receive()
+            socket.send("""{"protocolVersion":"1.0.0","type":"playback.pause","simulationId":"sim-1","requestId":"r-1","payload":{}}""")
+            val reply = Json.parseToJsonElement(socket.receive()!!).jsonObject
+            assertTrue(reply.toString().contains("VERSION_UNSUPPORTED"))
+        }
+    }
+
+    @Test
+    fun `시나리오 목록과 판정 조회는 세션 키가 있어야 한다`() {
+        open()
+        val key = sessionKey()
+        assertEquals(401, RawHttp.request(port, "GET", "/scenarios").status)
+        val list = RawHttp.request(port, "GET", "/scenarios", authorization = "Bearer $key")
+        assertEquals(200, list.status)
+        assertTrue(list.body.contains("normal-run"))
+
+        val before = RawHttp.request(port, "GET", "/executions/sim-1/judgement", authorization = "Bearer $key")
+        assertEquals(404, before.status)
+        assertTrue(before.body.contains("NOT_JUDGED"))
+        judged = JsonObject(mapOf("status" to JsonPrimitive("PASSED")))
+        val after = RawHttp.request(port, "GET", "/executions/sim-1/judgement", authorization = "Bearer $key")
+        assertEquals(200, after.status)
+        assertTrue(after.body.contains("PASSED"))
+    }
+
+    // 연결 명령(FR-027)이 run-as로 읽는다. 서버를 켠 동안만 있다.
+    @Test
+    fun `서버를 켜면 토큰 파일이 생기고 끄면 지워진다`() {
+        assertFalse(tokenFile.exists())
+        open()
+        assertEquals(token, tokenFile.readText())
+        server.close()
+        assertFalse(tokenFile.exists())
     }
 
     @Test

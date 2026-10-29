@@ -81,10 +81,9 @@ class CheckInFlowTest {
     @Test
     fun `오늘 목표와 주간 회차가 보이고 피로도 미선택은 안내한다`() {
         show()
-        composeRule.onNodeWithText("이번 주 1번째", substring = true).assertIsDisplayed()
+        // 맨 위에는 단계만 있고, 회차는 오늘의 달리기 카드에, 목표·목표 페이스는 그 안 단계 선택(slot)에 있다.
+        composeRule.onNodeWithText("이번 주 1번째 달리기").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("선택 MAINTENANCE").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("목표 페이스", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("이어 달리기", substring = true).assertIsDisplayed()
         composeRule.onNodeWithTag("checkin_pain_no").performScrollTo().performClick()
         composeRule.onNodeWithTag("checkin_confirm").performScrollTo().performClick()
         composeRule.onNodeWithText("피로도를 골라 주세요").assertIsDisplayed()

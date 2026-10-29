@@ -32,18 +32,18 @@ fun SimulationResult.toJson(startedAt: Instant): JsonObject =
             "transition" to
                 JsonObject(
                     events
-                        .groupBy { (_, event) -> event::class.simpleName ?: "Unknown" }
+                        .groupBy { it.type }
                         .toSortedMap()
-                        .mapValues { (_, list) -> JsonArray(list.map { (atMs, _) -> JsonPrimitive(atMs) }) },
+                        .mapValues { (_, list) -> JsonArray(list.map { JsonPrimitive(it.atMs) }) },
                 ),
             "events" to
                 JsonArray(
-                    events.map { (atMs, event) ->
+                    events.map {
                         JsonObject(
                             mapOf(
-                                "atMs" to JsonPrimitive(atMs),
-                                "type" to JsonPrimitive(event::class.simpleName),
-                                "detail" to JsonPrimitive(event.toString()),
+                                "atMs" to JsonPrimitive(it.atMs),
+                                "type" to JsonPrimitive(it.type),
+                                "detail" to JsonPrimitive(it.detail),
                             ),
                         )
                     },

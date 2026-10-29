@@ -26,6 +26,7 @@ const RANGE_MS: Record<Exclude<LogRange, "custom">, number> = {
 const REQUEST_ID = /^[A-Za-z0-9._-]{1,64}$/;
 /** UserLogContextFilter의 HMAC 앞 16자(hex). */
 const USER_HASH = /^[0-9a-f]{16}$/;
+const USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CONTROL = /[\u0000-\u001f\u007f]/;
 const NANOS = /^\d{1,20}$/;
 const KST_LOCAL = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
@@ -33,12 +34,18 @@ const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
+export function isUserId(value: string | undefined): value is string {
+  return value !== undefined && USER_ID.test(value);
+}
+
 /** URL query를 정리한 값. 폼 기본값으로도 쓴다. 형식 검사는 planLogQuery가 한다. */
 export type LogFilters = {
   service: LogService;
   level?: LogLevel;
   requestId?: string;
   userHash?: string;
+  /** 유저 ID(UUID). 화면이 유저 상세 API로 userHash를 받아 바꿔 넣는다. 조회문에는 들어가지 않는다. */
+  userId?: string;
   q?: string;
   range: LogRange;
   from?: string;
@@ -46,7 +53,7 @@ export type LogFilters = {
   before?: string;
 };
 
-export type LogFilterField = "requestId" | "userHash" | "q" | "range";
+export type LogFilterField = "requestId" | "userHash" | "userId" | "q" | "range";
 
 export type LogQueryPlan =
   | { ok: true; query: string; startNs: string; endNs: string; limit: number }
@@ -65,6 +72,7 @@ export function parseLogFilters(params: SearchParams): LogFilters {
     level: pick(LOG_LEVELS, first(params.level)),
     requestId: first(params.requestId),
     userHash: first(params.userHash),
+    userId: first(params.userId),
     q: first(params.q),
     range: pick(LOG_RANGES, first(params.range)) ?? "1h",
     from: first(params.from),
@@ -122,6 +130,9 @@ export function planLogQuery(filters: LogFilters, nowMs: number): LogQueryPlan {
   }
   if (filters.userHash && !USER_HASH.test(filters.userHash)) {
     errors.userHash = "유저 해시는 소문자 hex 16자예요.";
+  }
+  if (filters.userId && !USER_ID.test(filters.userId)) {
+    errors.userId = "유저 ID는 UUID 형식이에요.";
   }
   if (filters.q && (filters.q.length > LOG_SEARCH_MAX || CONTROL.test(filters.q))) {
     errors.q = `검색어는 줄바꿈 없이 ${LOG_SEARCH_MAX}자 이하로 적어 주세요.`;

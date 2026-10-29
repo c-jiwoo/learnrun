@@ -147,7 +147,7 @@ Epic: S15P31E104-111
 
 ## Phase 6: User Story 4 - 체중 줄이기를 목표로 고르고 체중을 넣는다 (Priority: P2) (S15P31E104-117)
 
-**진입 조건**: 004에서 체중 목표의 달리기 단계 연결 방식을 후속 설계하기 전에는 선택지·설정에 WEIGHT를 노출하지 않는다. 그 전에는 노출과 무관한 검사 규칙(T057~T060·T063~T065)과 어디에도 붙이지 않은 체중 입력 화면(T062·T067)만 만든다. 체중 저장(T061·T066)은 011 T005, 목표 화면 연결(T068)은 004 후속 설계를 기다린다.
+**진입 조건**: 2026-10-29 결정으로 충족했다. 체중 줄이기는 프로필에 그대로 저장하고 003·004가 프로필 → 스테이지 경계에서 목표 없는 이어 달리는 시간 사다리로 해석한다(003 T075·T076, 004 T093~T096). 이제 목표 화면(T068)과 완료 조건(T100·T101)에 WEIGHT를 연결한다.
 
 **Goal**: 체중 줄이기 축에서 현재 체중·목표 체중·기간을 받고, Health Connect 최근 체중을 기본값으로 보여 주며, 체중은 011 `WeightRecordRepository.addManual(input, ONBOARDING)`로 저장한다(프로필 현재 체중은 011이 함께 갱신)
 
@@ -169,7 +169,10 @@ Epic: S15P31E104-111
 - [x] T065 [US4] 서버 `GoalInputPolicy`에 같은 WEIGHT 규칙과 `currentWeightKg` 30~200kg·0.1kg 검사를 더한다 (server/src/main/java/com/learnrun/onboarding/GoalInputPolicy.java)
 - [x] T066 [US4] `OnboardingRepositoryImpl.saveStep(GOAL)`에서 WEIGHT 입력이면 같은 Room 트랜잭션 안에서 011 `WeightRecordRepository.addManual(input, ONBOARDING)`을 호출한다(research R10) (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingRepositoryImpl.kt)
 - [x] T067 [US4] 체중 입력 화면을 만든다. 현재 체중(0.1kg)·목표 체중·기간(주), `HealthWeightReader.latest()` 기본값과 날짜, 30~200kg 밖이면 기본값 미사용, "무리한 목표일 수 있어요" 한 번 경고. 식단·칼로리 질문과 의료·영양 진단 문구를 넣지 않는다(FR-013). 목표 화면·설정에는 붙이지 않고, `HealthWeightReader`가 Hilt에 아직 없어 `WeightGoalViewModel`은 T068에서 주입을 연결한다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/goal/WeightGoalSection.kt)
-- [ ] T068 [US4] `GoalViewModel`·`GoalScreen`에서 WEIGHT 선택 시 체중 입력을 붙이고 체중 입력을 `saveStep(GOAL, ...)`에 함께 넘긴다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/goal/GoalViewModel.kt, android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/goal/GoalScreen.kt)
+- [x] T068 [US4] `GoalViewModel`·`GoalScreen`에서 WEIGHT 선택 시 체중 입력을 붙이고 체중 입력을 `saveStep(GOAL, ...)`에 함께 넘긴다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/goal/GoalViewModel.kt, android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/goal/GoalScreen.kt)
+- [x] T100 [US4] 완료 테스트를 2026-10-29 결정에 맞춘다: 앱 `OnboardingCompleteTest`는 WEIGHT + 현재 체중이면 완료, 현재 체중이 없으면 `ONBOARDING_INCOMPLETE(currentWeightKg)`, 서버 `OnboardingCompletionTest`는 WEIGHT 프로필 `COMPLETED`가 200(T047 변경) (android/core/data/src/test/kotlin/com/learnrun/core/data/onboarding/OnboardingCompleteTest.kt, server/src/test/java/com/learnrun/onboarding/OnboardingCompletionTest.java)
+- [x] T101 [US4] 완료 조건에서 WEIGHT 거절(`GOAL_AXIS_UNAVAILABLE`)을 없애고 앱은 WEIGHT면 현재 체중을 필수로 본다. 서버는 422 분기만 없애고 체중 검사는 더하지 않는다. 상수·enum은 이전 호환용으로 남긴다(T053·T054 변경) (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingRepositoryImpl.kt, server/src/main/java/com/learnrun/onboarding/OnboardingProgressService.java)
+- [x] T102 [US4] `GoalScreenTest`에 WEIGHT 선택 시 체중 입력이 보이고 현재 체중과 함께 저장되는 경우를 더한다. 체중 카드를 눌러도 선택되지 않던 기존 단언을 바꾼다(T037·T062 변경) (android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/goal/GoalScreenTest.kt)
 
 **Checkpoint**: 체중 줄이기 목표를 워치 없이 저장·검증할 수 있다
 
@@ -177,7 +180,7 @@ Epic: S15P31E104-111
 
 ## Phase 7: User Story 5 - 나중에 목표와 주간 빈도를 바꾼다 (Priority: P2) (S15P31E104-118)
 
-**진입 조건**: 이 phase의 WEIGHT 변경 경로(T070·T073·T075·T079)는 US4와 체중 목표의 달리기 단계 연결 방식이 정해진 뒤 구현한다. 그 전에는 설정에서 WEIGHT를 선택지로 노출하지 않는다.
+**진입 조건**: WEIGHT 변경 경로(T070·T073·T075·T079)는 US4와 2026-10-29 결정(체중 줄이기 → 목표 없는 이어 달리는 시간 사다리) 뒤 구현한다. 설정에서 WEIGHT를 고를 수 있게 하고 요약은 "체중 줄이기 · 목표 OOkg"로 보인다(T079·T103).
 
 **Goal**: 설정에서 축·목표 값·주간 빈도를 바꾸면 스테이지 전에는 즉시, 스테이지가 있으면 다음 주 월요일 적용 예약으로 저장하고, 대기 중 예약을 보여 주고 취소할 수 있게 한다. 이미 예약된 재측정 교체의 취소 판단은 004, 재선택 안내 화면은 003 스토리 3이 맡는다(FR-022)
 
@@ -198,7 +201,7 @@ Epic: S15P31E104-111
 - [x] T076 [P] [US5] `RecordGoalSuggestion`을 구현한다. 입력은 마지막 유효 `MeasurementResult`와 목표 거리이고, 001 계약 1.1.0 `estimatedTargetTimeMs`를 그대로 쓰며 예상 기록을 다시 계산하지 않는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/RecordGoalSuggestion.kt)
 - [x] T077 [US5] `GoalSettingsViewModel`을 만든다. 현재 프로필·`StageState`·대기 예약·마지막 유효 측정을 관찰하고, `GoalInputValidator` 검사 후 `GoalSettingsRepository.apply`, 예약 취소를 처리한다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/GoalSettingsViewModel.kt)
 - [x] T078 [US5] `GoalSettingsScreen`에 편집(축·목표 값·주간 빈도), 월요일 적용 안내, 대기 예약과 적용일, 취소 버튼을 더한다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/GoalSettingsScreen.kt)
-- [ ] T079 [US5] 설정에서 WEIGHT로 바꿀 때 현재 체중이 없으면 스토리 4의 `WeightGoalSection`으로 체중을 먼저 받고 `GoalSettingsRepository.apply`에 함께 넘긴다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/GoalSettingsScreen.kt)
+- [x] T079 [US5] 설정에서 WEIGHT로 바꿀 때 현재 체중이 없으면 스토리 4의 `WeightGoalSection`으로 체중을 먼저 받고 `GoalSettingsRepository.apply`에 함께 넘긴다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/GoalSettingsScreen.kt)
 - [x] T080 [US5] 설정에서 RECORD 목표 기록을 비우면 `RecordGoalSuggestion` 결과를 목표 기록 자리에 추천값으로 보여 주고, 사용자가 고를 때만 입력에 넣는다. 스테이지 전 즉시 적용과 예약 경로 모두 같다. `GoalSettingsUiState.recordSuggestionMs`(T077)와 `GoalEditor`의 추천 칩(T078)으로 구현했다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/GoalSettingsScreen.kt)
 - [x] T081 [US5] 서버 `GoalInputPolicy`를 001 `foundation:sync`의 목표 변경 예약 저장 전에 호출한다. T094 `GoalChangeRangePolicy`(`FoundationSyncHook`)가 이미 하므로 새 코드는 없다 (server/src/main/java/com/learnrun/onboarding/GoalInputPolicy.java)
 - [x] T095 [P] [US5] `GoalChangePlannerTest`를 FR-018 개정(2026-10-21)에 맞춘다: 스테이지가 있어도 축·목표 값·목표 거리는 즉시 patch, 주간 빈도만 `WEEKLY_FREQUENCY` 예약, 대기 `AXIS`·`GOAL` 예약은 함께 취소, 한 번 저장에 patch와 주간 빈도 예약이 같이 담김, 목표 값 비우기는 patch(`goal=null`)로 허용 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/GoalChangePlannerTest.kt)
@@ -206,6 +209,7 @@ Epic: S15P31E104-111
 - [x] T097 [US5] `GoalSettingsRepositoryImpl.apply`가 patch·취소·예약을 한 Room 트랜잭션으로 적용하게 고치고 Room 테스트를 맞춘다. 001 T153 전에는 스테이지 있는 계정의 축·목표 patch가 로컬 422라 해당 테스트는 `@Ignore`로 둔다 (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/GoalSettingsRepositoryImpl.kt, android/core/data/src/test/kotlin/com/learnrun/core/data/onboarding/GoalSettingsRepositoryImplTest.kt)
 - [x] T098 [US5] 설정 화면·ViewModel을 고친다: 축·목표 예약 표시와 묶음 취소를 빼고 주간 빈도 예약만 보여 주며, 스테이지가 있으면 "주간 빈도는 다음 주 월요일부터 적용돼요"(AS1)를 보여 준다. 저장 결과 안내도 바로 적용·주간 빈도 예약을 나눠 보여 준다. UI 테스트를 맞춘다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/, android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/settings/GoalSettingsScreenTest.kt)
 - [x] T099 [US5] 서버 `GoalChangeReservationPolicyTest`를 001 T153·T156 반영 뒤 기준으로 고친다: 스테이지 있는 계정의 `PATCH /me/profile {axis, goal}`은 범위 안이면 200·범위 밖이면 422 `GoalValidationCode`, `{weeklyFrequency}`는 422 `RESERVATION_REQUIRED` (server/src/test/java/com/learnrun/onboarding/GoalChangeReservationPolicyTest.java)
+- [x] T103 [US5] 설정 UI·Room 테스트에 WEIGHT 변경을 더한다: 설정에서 체중 줄이기를 고를 수 있고 현재 체중이 없으면 체중 입력을 먼저 받으며, `GoalSettingsRepositoryImpl.apply`가 체중 입력이 있으면 `addManual(input, GOAL_CHANGE)`를 같은 트랜잭션에서 부른다. 설정 요약은 "체중 줄이기 · 목표 OOkg"(T070·T073 변경) (android/core/data/src/test/kotlin/com/learnrun/core/data/onboarding/GoalSettingsRepositoryImplTest.kt, android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/settings/GoalSettingsScreenTest.kt)
 
 **Checkpoint**: 축·목표 값은 바로 바뀌고, 주간 빈도는 스테이지가 있으면 다음 주 월요일 예약으로 저장되며 예약을 취소할 수 있다(T095~T099는 001 T153·T156 뒤 완료)
 

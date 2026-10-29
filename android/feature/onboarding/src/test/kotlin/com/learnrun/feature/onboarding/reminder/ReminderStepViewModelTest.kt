@@ -54,7 +54,17 @@ class ReminderStepViewModelTest {
         }
 
     @Test
-    fun `체중 줄이기 축이면 목표 단계로 보낸다`() =
+    fun `체중 줄이기인데 현재 체중이 없으면 목표 단계로 보낸다`() =
+        runTest {
+            val viewModel = ReminderStepViewModel(rejecting(DomainError.Validation("ONBOARDING_INCOMPLETE", "currentWeightKg")))
+
+            viewModel.onDone()
+
+            assertEquals(OnboardingStep.GOAL, viewModel.backToStep.first())
+        }
+
+    @Test
+    fun `이전 서버의 축 거절도 목표 단계로 보낸다`() =
         runTest {
             val viewModel = ReminderStepViewModel(rejecting(DomainError.Validation("GOAL_AXIS_UNAVAILABLE", "axis")))
 

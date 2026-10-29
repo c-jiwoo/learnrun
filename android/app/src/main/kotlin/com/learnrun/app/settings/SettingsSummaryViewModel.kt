@@ -6,6 +6,7 @@ import com.learnrun.core.data.auth.AuthRepositoryImpl
 import com.learnrun.core.domain.engagement.NotificationSettingsRepository
 import com.learnrun.core.domain.engagement.NotificationSettingsView
 import com.learnrun.core.domain.engagement.XpRepository
+import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.stage.TodayRunPlanReader
@@ -51,6 +52,8 @@ class SettingsSummaryViewModel
                     stage = stage,
                     totalXp = totalXp,
                     goalMinutes = profile?.goal?.durationMs?.let { (it / MS_PER_MINUTE).toInt() },
+                    weightLoss = profile?.axis == Axis.WEIGHT,
+                    targetWeightKg = profile?.goal?.targetWeightKg?.takeIf { profile.axis == Axis.WEIGHT },
                     weeklyFrequency = profile?.weeklyFrequency,
                     reminder = reminder?.let { RunReminderSettings(it.enabled, it.time, it.days.map(DayOfWeek::of).toSet()) },
                 )

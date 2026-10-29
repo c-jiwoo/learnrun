@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   buildLogQl,
   escapeLogQlString,
+  isUserId,
   kstLocalToMs,
   parseLogFilters,
   parseLokiStreams,
@@ -32,6 +33,26 @@ describe("parseLogFilters", () => {
     const filters = parseLogFilters({ level: ["WARN", "ERROR"], requestId: "  abc  " });
     assert.equal(filters.level, "WARN");
     assert.equal(filters.requestId, "abc");
+  });
+});
+
+describe("userId", () => {
+  it("URL query에서 읽고 조회문에는 넣지 않는다", () => {
+    const filters = parseLogFilters({ userId: " 7f1c2a9e-0000-4000-8000-000000000001 " });
+    assert.equal(filters.userId, "7f1c2a9e-0000-4000-8000-000000000001");
+    assert.equal(buildLogQl(filters), '{service="server"}');
+  });
+
+  it("UUID가 아니면 조회하지 않고 형식 안내", () => {
+    const plan = planLogQuery(parseLogFilters({ userId: 'x"} | json' }), NOW);
+    assert.equal(plan.ok, false);
+    if (!plan.ok) assert.equal(plan.errors.userId, "유저 ID는 UUID 형식이에요.");
+  });
+
+  it("isUserId는 UUID만 받는다", () => {
+    assert.equal(isUserId("7F1C2A9E-0000-4000-8000-000000000001"), true);
+    assert.equal(isUserId("0123456789abcdef"), false);
+    assert.equal(isUserId(undefined), false);
   });
 });
 

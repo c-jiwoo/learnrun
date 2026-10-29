@@ -1,5 +1,6 @@
 package com.learnrun.core.data.stage
 
+import android.database.sqlite.SQLiteException
 import androidx.room.withTransaction
 import com.learnrun.core.data.db.RunFixtures
 import com.learnrun.core.data.db.mapper.toAggregate
@@ -34,12 +35,14 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -53,6 +56,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -592,6 +596,61 @@ class JudgementObserverTest {
             store(run)
             assertEquals(JudgementStatus.NOT_APPLICABLE, awaitFinal(run.id).judgement.status)
             assertEquals(1, judgementWrites(run.id))
+        }
+
+    @Test
+    fun `닫힌 뒤 다시 열린 이전 DB의 관찰 오류도 다음 계정 관찰로 넘긴다`() =
+        runBlocking {
+            seed()
+            val previous = account.db
+            val failed = CompletableDeferred<Unit>()
+            // 관찰자를 한 스레드에서 돌려, 그 스레드의 다음 작업을 기다리면 catch 경계 처리가 끝난 것으로 볼 수 있게 한다.
+            val executor = Executors.newSingleThreadExecutor()
+            val dispatcher = executor.asCoroutineDispatcher()
+            val local = CoroutineScope(SupervisorJob() + dispatcher + CoroutineExceptionHandler { _, cause -> failures.add(cause) })
+            try {
+                // 이전 DB에서만 저장을 Unavailable로 돌려 재시도 대기로 들어가게 한다.
+                val unavailable =
+                    object : StageRepository by repository {
+                        override suspend fun finalizeJudgement(
+                            runId: Id,
+                            result: StageDecision,
+                        ): DomainResult<Unit> =
+                            if (account.databases.currentOrNull() === previous) {
+                                DomainResult.Failure(DomainError.Unavailable())
+                            } else {
+                                repository.finalizeJudgement(runId, result)
+                            }
+                    }
+                val applier =
+                    JudgementApplier(account.databases, engine, unavailable, clock, local) { millis ->
+                        if (account.databases.currentOrNull() === previous && !failed.isCompleted) {
+                            // provider가 이전 DB를 닫고 새 계정을 게시하기 전 구간이다. in-memory Room은 close 뒤
+                            // 남은 쿼리가 DB를 다시 열 수 있어 isOpen이 true인 상태를 고정한다.
+                            previous.close()
+                            previous.openHelper.writableDatabase
+                            check(previous.isOpen)
+                            failed.complete(Unit)
+                            throw SQLiteException("Connection pool is closed")
+                        }
+                        delay(millis)
+                    }
+                store(stageRun(100))
+                applier.install()
+                withTimeout(10_000) { failed.await() }
+                // catch 경계는 오류를 던진 스레드에서 바로 돈다. 그 스레드가 비면 경계가 current를 본 뒤다.
+                // 그 전에 계정을 바꾸면 이전 코드도 current 변경으로 오류를 버려 회귀를 잡지 못한다.
+                withContext(dispatcher) {}
+                assertSame(previous, account.databases.currentOrNull())
+                val nextUser = RunFixtures.runId(902)
+                account.databases.open(nextUser)
+                val run = assessment(100).copy(userId = nextUser)
+                store(run)
+                assertEquals(JudgementStatus.NOT_APPLICABLE, awaitFinal(run.id).judgement.status)
+            } finally {
+                local.coroutineContext[kotlinx.coroutines.Job]!!.cancelAndJoin()
+                executor.shutdown()
+            }
         }
 
     private fun applier(writer: StageRepository = repository) = JudgementApplier(account.databases, engine, writer, clock, scope)

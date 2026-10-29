@@ -1,6 +1,12 @@
 package com.learnrun.app.simulator.server
 
+import com.learnrun.app.simulator.judge.ComparisonMode
+import com.learnrun.app.simulator.judge.ExecutionJudge
+import com.learnrun.app.simulator.judge.ExecutionJudgement
+import com.learnrun.core.domain.model.run.FatigueSignal
+import com.learnrun.core.domain.tracking.GuidanceRequest
 import com.learnrun.core.domain.tracking.GuidanceResult
+import com.learnrun.core.domain.tracking.GuidanceTicket
 import com.learnrun.core.domain.tracking.RunEvent
 import com.learnrun.core.domain.tracking.RunSessionSnapshot
 import com.learnrun.core.simulator.event.EventSchedule
@@ -28,9 +34,11 @@ data class PlaybackView(
  * - source.changed: 예약 이벤트 시작·만료와 그때의 GPS·워치·배터리 상태.
  * - engine.changed: 앱 엔진 snapshot(RunSessionSnapshot)의 관찰 값. 공급한 입력과 구분한다.
  * - run.event: 엔진 이벤트와 저장된 달리기 명령의 결과.
- * - coaching.decision: 음성 큐가 말했거나 건너뛴 결과. 실제 발화 여부를 따로 둔다.
+ * - coaching.decision: 음성 요청(REQUESTED, 요청 시각)과 큐가 말했거나 건너뛴 결과. 모두 phraseKey를 단다. 실제 발화 여부를 따로 둔다.
+ * - fatigue.signal: 달리는 동안 008이 열고 닫은 피로 신호.
  * - command.result: 웹 조작 명령의 응답(T061).
  * - execution.finished: 완료·중단·실패와 마지막 sequence.
+ * - execution.judged: 기대 결과 판정(web-protocol 8절). execution.finished 뒤에 한 번 온다.
  * 같은 가상 시각 안의 순서는 order로 매긴다.
  */
 class ObservationPublisher(
@@ -39,6 +47,8 @@ class ObservationPublisher(
     private val playback: () -> PlaybackView,
     private val runSnapshot: () -> RunSessionSnapshot?,
     sink: (ObservationEvent) -> Unit,
+    private val comparison: ComparisonMode = ComparisonMode.Enabled,
+    private val origin: String = ORIGIN_APP,
 ) {
     private val lock = Any()
     private var lastAtMs = -1L
@@ -47,6 +57,10 @@ class ObservationPublisher(
     private var errorPosition: JsonElement = JsonNull
     private var sources: JsonElement = JsonNull
     private val suppliedRoute = mutableListOf<JsonElement>()
+
+    // 음성 요청 번호 → phraseKey. 결과에도 같은 키를 단다.
+    private val phraseKeys = mutableMapOf<Long, String>()
+    private var judgement: JsonElement = JsonNull
 
     val stream = ObservationStream(simulationId, snapshotState = ::snapshot, sink = sink)
 
@@ -125,6 +139,28 @@ class ObservationPublisher(
         payload: JsonObject,
     ) = synchronized(lock) { publish(COMMAND_RESULT, atMs, payload) }
 
+    /** 음성 요청. 판정의 coaching은 이 요청 시각으로 센다(JVM harness와 같다). */
+    fun coachingRequest(
+        atMs: Long,
+        ticket: GuidanceTicket,
+        request: GuidanceRequest,
+    ) = synchronized(lock) {
+        phraseKeys[ticket.id] = request.phraseKey
+        publish(
+            ExecutionJudge.COACHING,
+            atMs,
+            JsonObject(
+                mapOf(
+                    "outcome" to JsonPrimitive(ExecutionJudge.REQUESTED),
+                    "phraseKey" to JsonPrimitive(request.phraseKey),
+                    "source" to JsonPrimitive(request.source.name),
+                    "args" to JsonObject(request.args.toSortedMap().mapValues { (_, value) -> JsonPrimitive(value) }),
+                    "ticket" to JsonPrimitive(ticket.id),
+                ),
+            ),
+        )
+    }
+
     fun coaching(
         atMs: Long,
         result: GuidanceResult,
@@ -134,7 +170,35 @@ class ObservationPublisher(
                 is GuidanceResult.Spoken -> mapOf("outcome" to JsonPrimitive("SPOKEN"), "text" to JsonPrimitive(result.text))
                 is GuidanceResult.Skipped -> mapOf("outcome" to JsonPrimitive("SKIPPED"), "reason" to JsonPrimitive(result.reason.name))
             }
-        publish("coaching.decision", atMs, JsonObject(payload + ("ticket" to JsonPrimitive(result.ticket.id))))
+        val key = phraseKeys[result.ticket.id]?.let(::JsonPrimitive) ?: JsonNull
+        publish(ExecutionJudge.COACHING, atMs, JsonObject(payload + ("ticket" to JsonPrimitive(result.ticket.id)) + ("phraseKey" to key)))
+    }
+
+    /** 008 피로 신호를 열거나 닫았다. */
+    fun fatigue(
+        atMs: Long,
+        signal: FatigueSignal,
+    ) = synchronized(lock) {
+        publish(
+            ExecutionJudge.FATIGUE,
+            atMs,
+            JsonObject(
+                mapOf(
+                    "kind" to JsonPrimitive(signal.kind.name),
+                    "causes" to JsonArray(signal.causes.map(::JsonPrimitive)),
+                    "closed" to JsonPrimitive(signal.endedAt != null),
+                ),
+            ),
+        )
+    }
+
+    /** 판정 결과. snapshot에도 남긴다. */
+    fun judged(
+        atMs: Long,
+        result: ExecutionJudgement,
+    ) = synchronized(lock) {
+        judgement = ExecutionJudge.toJson(result)
+        publish(JUDGED, atMs, judgement)
     }
 
     fun finished(
@@ -202,6 +266,12 @@ class ObservationPublisher(
                 "position" to JsonObject(mapOf("true" to truePosition, "error" to errorPosition)),
                 "suppliedRoute" to JsonArray(suppliedRoute.toList()),
                 "sources" to sources,
+                // 저장 공간·시작 상태는 반영 모드(US5) 전까지 TEST·SCENARIO다.
+                "storageMode" to JsonPrimitive("TEST"),
+                "startState" to JsonPrimitive("SCENARIO"),
+                "origin" to JsonPrimitive(origin),
+                "comparison" to ExecutionJudge.toJson(comparison),
+                "judgement" to judgement,
             ),
         )
     }
@@ -269,6 +339,9 @@ class ObservationPublisher(
 
     companion object {
         const val COMMAND_RESULT = "command.result"
+        const val JUDGED = "execution.judged"
+        const val ORIGIN_APP = "APP"
+        const val ORIGIN_WEB = "WEB"
     }
 
     private fun latLon(

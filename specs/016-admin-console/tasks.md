@@ -164,6 +164,7 @@ Epic: S15P31E104-287
   - 2026-10-28 리뷰 반영: `br-observability`는 16자라 리눅스 인터페이스 이름 한도(15자)를 넘어 bridge 이름 고정을 빼고, ufw를 docker 대역(`172.16.0.0/12`)에서 `100.117.255.125:8081`만 여는 규칙으로 바꿨다. Prometheus가 어느 docker 네트워크로 나가도 걸린다.
 - [x] T059 quickstart를 지금 구현과 맞춘다: 본인 계정 409 제거(T056), Loki 검색을 `{service="server"} | json | requestId="<값>"`으로(T051), 배포 명령에 `admin-web.env`·`postgres-exporter.env`·운영자 login·공유 비밀값 순서 반영(T042와 같은 절차) (specs/016-admin-console/quickstart.md)
 - [x] T069 Grafana 메모리 한도를 256m에서 384m로 올리고 기동 때 내장 플러그인 설치를 끈다(`GF_PLUGINS_PREINSTALL_DISABLED`). 256m에서 기동 중 두 번 OOM 재시작했다(2026-10-28, research R8 값 변경) (T025 변경) (infra/observability/compose.yaml)
+- [x] T087 Grafana 메모리 한도를 384m에서 512m로 올린다. T044 개발 서버 확인에서 평소 사용량이 318/384MiB(83%)였다. 개발 서버에는 `docker update --memory 512m --memory-swap 1024m`로 먼저 적용했다(2026-10-29, research R8 값 변경) (T069 변경) (infra/observability/compose.yaml, infra/README.md)
 
 ---
 
@@ -185,6 +186,11 @@ Epic: S15P31E104-287
 - [x] T079 [P] [US5] 문서: `infra/observability/README.md`에 access 로그 필드와 LogQL 예시, 감사 로그 화면의 종류 필터에 `VIEW_ACTIVITY` 라벨 (infra/observability/README.md, web/features/admin/audit/audit-page.tsx)
 - [x] T080 [US5] U5 리뷰 반영: spec US5 시나리오 4에서 세션 폐기를 빼고 이유를 적는다. research R14의 정렬 키(`sort_key`)·친구 요청 항목을 구현과 맞춘다 (T074 변경) (specs/016-admin-console/spec.md, specs/016-admin-console/research.md)
 - [x] T081 [US5] U5 리뷰 반영: 활동 조회가 실패해도 유저 상세는 그대로 두고 활동 섹션에만 오류를 보인다. 표 rowKey를 페이지·순번으로 바꿔 겹치지 않게 한다 (T078 변경) (web/features/admin/users/user-activity.tsx)
+- [x] T082 [US5] spec Clarifications·US5 시나리오 2·FR-034, research R14에 유저 상세 최근 로그와 로그 화면 유저 ID 필터를 적는다 (T075 변경) (specs/016-admin-console/spec.md, specs/016-admin-console/research.md) (S15P31E104-344)
+- [x] T083 [US5] 로그 조회 모듈에 `userId` 필터(UUID 형식 검사, URL query 유지)와 단위 테스트 (T061 변경) (web/features/admin/observability/logs-query.ts, web/features/admin/observability/logs-query.test.ts) (S15P31E104-344)
+- [x] T084 [US5] 로그 화면: "유저 ID" 칸, 유저 ID면 유저 상세 API로 해시를 받아 거르고(없는 유저는 안내) 유저 상세 링크를 보인다. 펼친 줄에 "이 유저 로그만 보기" (T066 변경) (web/features/admin/logs/logs-page.tsx) (S15P31E104-344)
+- [x] T085 [US5] 유저 상세 로그 섹션에 최근 24시간 로그 50줄(시각·수준·메시지) 표, Loki 오류는 섹션 안 안내 (T077 변경) (web/features/admin/users/user-logs.tsx, web/features/admin/users/user-detail.tsx) (S15P31E104-344)
+- [x] T086 [US5] U5 변경 리뷰 반영: 유저 ID로 거른 뒤 더 보기·처음으로 링크는 받은 해시로 넘겨 유저 조회·VIEW_USER 감사가 페이지마다 반복되지 않게 하고, salt가 고정되지 않았으면 로그 화면에도 안내한다 (T084 변경) (web/features/admin/logs/logs-page.tsx) (S15P31E104-344)
 
 **Checkpoint**: 유저 상세에서 그 유저의 수집 정보·활동·API 요청 로그를 서버·DB 접속 없이 본다.
 

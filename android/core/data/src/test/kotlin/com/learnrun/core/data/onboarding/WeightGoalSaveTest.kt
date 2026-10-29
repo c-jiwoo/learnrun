@@ -205,6 +205,24 @@ class WeightGoalSaveTest {
         }
 
     @Test
+    fun `GOAL 단계를 같은 체중으로 다시 저장하면 체중 기록을 더 만들지 않고 체중이 바뀌면 만든다`() =
+        runTest {
+            val ids = SeededIdGenerator(6204)
+            val outbox = OutboxWriter(ids)
+            val realWeights = WeightRecordRepositoryImpl(account.databases, outbox, clock, ids)
+            repository = OnboardingRepositoryImpl(account.databases, outbox, NotStartedApi, clock, realWeights)
+            saveThroughRunAnswer()
+
+            assertTrue(repository.saveStep(weightAnswer(70.2)).getOrNull() != null)
+            assertTrue(repository.saveStep(weightAnswer(70.2)).getOrNull() != null)
+            assertEquals(1, realWeights.observeAll().first().size)
+
+            assertTrue(repository.saveStep(weightAnswer(71.0)).getOrNull() != null)
+            assertEquals(2, realWeights.observeAll().first().size)
+            assertEquals(71.0, profile().currentWeightKg!!, 0.0)
+        }
+
+    @Test
     fun `실제 체중 저장 뒤 진행 상태 쓰기가 실패하면 기존 프로필 진행 원본 outbox를 모두 보존한다`() =
         runTest {
             val ids = SeededIdGenerator(6203)

@@ -8,6 +8,8 @@ import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.stage.StageState
+import com.learnrun.core.domain.onboarding.GoalValidationCode
+import com.learnrun.core.domain.onboarding.GoalViolation
 import com.learnrun.core.domain.port.GoalChangeInput
 import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
@@ -69,6 +71,70 @@ class GoalSettingsViewModelTest {
             .pending
             .single { it.field == field }
             .id
+
+    @Test
+    fun `체중 줄이기로 바꾸면 현재 체중을 먼저 받고 함께 저장한다`() =
+        runTest {
+            given()
+            val vm = GoalSettingsViewModel(settings, clock)
+            vm.selectAxis(Axis.WEIGHT)
+            vm.changeTargetWeight("63")
+
+            vm.submit()
+            assertEquals(
+                listOf(GoalViolation(GoalValidationCode.CURRENT_WEIGHT_REQUIRED, "currentWeightKg")),
+                vm.state.value.goal.weight.violations,
+            )
+            assertTrue(settings.applied.isEmpty())
+
+            vm.changeCurrentWeight("70")
+            vm.submit()
+
+            val profile = profiles.observe().first()
+            assertEquals(Axis.WEIGHT, profile.axis)
+            assertEquals(Goal(Axis.WEIGHT, targetWeightKg = 63.0), profile.goal)
+            assertEquals(listOf(70.0), settings.weights)
+            assertEquals(GoalSettingsSaved.Applied, vm.state.value.saved)
+        }
+
+    @Test
+    fun `프로필과 같은 현재 체중이면 체중 기록을 또 만들지 않는다`() =
+        runTest {
+            given()
+            profiles.patch(ProfilePatch(currentWeightKg = Patch.Set(70.0)))
+            val vm = GoalSettingsViewModel(settings, clock)
+            vm.selectAxis(Axis.WEIGHT)
+
+            assertEquals("70", vm.state.value.goal.weight.currentKg)
+            vm.submit()
+
+            assertEquals(Axis.WEIGHT, profiles.observe().first().axis)
+            assertTrue(settings.weights.isEmpty())
+        }
+
+    @Test
+    fun `체중 줄이기를 유지하고 현재 체중만 바꿔도 체중을 저장하고 적용됐다고 알린다`() =
+        runTest {
+            given()
+            profiles.patch(
+                ProfilePatch(
+                    axis = Patch.Set(Axis.WEIGHT),
+                    goal = Patch.Set(Goal(Axis.WEIGHT, targetWeightKg = 63.0)),
+                    currentWeightKg = Patch.Set(70.0),
+                ),
+            )
+            val vm = GoalSettingsViewModel(settings, clock)
+
+            vm.changeCurrentWeight("71")
+            vm.submit()
+
+            val profile = profiles.observe().first()
+            assertEquals(Axis.WEIGHT, profile.axis)
+            assertEquals(Goal(Axis.WEIGHT, targetWeightKg = 63.0), profile.goal)
+            assertEquals(71.0, profile.currentWeightKg)
+            assertEquals(listOf(71.0), settings.weights)
+            assertEquals(GoalSettingsSaved.Applied, vm.state.value.saved)
+        }
 
     @Test
     fun `주간 빈도 예약을 취소해도 편집 중인 목표를 유지하고 다시 예약하지 않는다`() =
