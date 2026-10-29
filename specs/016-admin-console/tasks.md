@@ -164,6 +164,7 @@ Epic: S15P31E104-287
   - 2026-10-28 리뷰 반영: `br-observability`는 16자라 리눅스 인터페이스 이름 한도(15자)를 넘어 bridge 이름 고정을 빼고, ufw를 docker 대역(`172.16.0.0/12`)에서 `100.117.255.125:8081`만 여는 규칙으로 바꿨다. Prometheus가 어느 docker 네트워크로 나가도 걸린다.
 - [x] T059 quickstart를 지금 구현과 맞춘다: 본인 계정 409 제거(T056), Loki 검색을 `{service="server"} | json | requestId="<값>"`으로(T051), 배포 명령에 `admin-web.env`·`postgres-exporter.env`·운영자 login·공유 비밀값 순서 반영(T042와 같은 절차) (specs/016-admin-console/quickstart.md)
 - [x] T069 Grafana 메모리 한도를 256m에서 384m로 올리고 기동 때 내장 플러그인 설치를 끈다(`GF_PLUGINS_PREINSTALL_DISABLED`). 256m에서 기동 중 두 번 OOM 재시작했다(2026-10-28, research R8 값 변경) (T025 변경) (infra/observability/compose.yaml)
+- [x] T087 Grafana 메모리 한도를 384m에서 512m로 올린다. T044 개발 서버 확인에서 평소 사용량이 318/384MiB(83%)였다. 개발 서버에는 `docker update --memory 512m --memory-swap 1024m`로 먼저 적용했다(2026-10-29, research R8 값 변경) (T069 변경) (infra/observability/compose.yaml, infra/README.md)
 
 ---
 
