@@ -85,7 +85,7 @@ Phase 0 미정 사항은 위 결정으로 닫았다. 라이브러리 Android 호
 
 ## 10. 결과 판정(US4, FR-025·026)
 
-- **Decision**: 실행이 끝나거나 중단되면 앱이 그 실행의 결과 JSON을 만들고 기존 `AssertionEvaluator`로 시나리오 `expected.assertions`를 판정한다. 결과 JSON 생성기는 지금 `app/src/testDebug`의 `SimulationResultJson`을 `app/src/debug`로 옮겨 JVM 테스트와 앱이 같은 코드를 쓴다. record는 테스트 저장 공간(반영 모드면 운영 공간)의 종료 확정 기록, coaching·transition은 실행 로그의 coaching.decision·run.event, fatigue는 008 평가 기록에서 읽는다. 판정은 실행 로그에 `execution.judged`로 남기고 앱 화면과 대시보드가 같은 값을 보인다. 테스트 저장 공간은 실행을 정리할 때 닫히므로(`release`) 기록·평가는 정리 직전에 모으고, 판정 계산만 정리 뒤 비동기로 한다.
+- **Decision**: 실행이 끝나거나 중단되면 앱이 그 실행의 결과 JSON을 만들고 기존 `AssertionEvaluator`로 시나리오 `expected.assertions`를 판정한다. 결과 JSON 생성기는 지금 `app/src/testDebug`의 `SimulationResultJson`을 `app/src/debug`로 옮겨 JVM 테스트와 앱이 같은 코드를 쓴다. record는 테스트 저장 공간(반영 모드면 운영 공간)의 종료 확정 기록, coaching·transition은 실행 로그의 coaching.decision·run.event, fatigue는 008 평가 기록에서 읽는다. 판정은 실행 로그에 `execution.judged`로 남기고 앱 화면과 대시보드가 같은 값을 보인다. 테스트 저장 공간은 실행을 정리할 때 닫히므로(`release`) 종료 기록은 정리 직전에 읽고, 실행 로그도 정리 때 닫히므로 판정은 그 전에 끝내 `execution.judged`를 남긴다. coaching은 음성 큐가 받은 요청(`VoiceGuidanceQueue.requests`, 관찰만 하는 seam), fatigue는 달리는 동안의 `@FatigueSignals`를 실행 로그에 남겨 JVM harness와 같은 기준으로 센다. 종료 기록의 fatigueSignals는 008이 종료 뒤 보충해 판정 시점에는 비어 있을 수 있다.
 - **Rationale**: 기본 6종의 assertion target은 record·coaching·transition·fatigue 네 가지이고, 모두 앱에 이미 있는 데이터다. 판정 규칙을 새로 만들지 않고 JVM과 같은 evaluator·결과 형식을 쓰면 SC-010의 "로그를 손으로 대조한 결과와 100% 같음"을 같은 코드로 보장한다. 판정은 표시일 뿐 FR-008의 앱 재생 동일성 범위를 넓히지 않는다.
 - **Alternatives considered**: 웹에서 로그를 받아 JS로 판정하면 JVM evaluator와 규칙이 두 벌이 된다. 판정을 PC 스크립트로만 제공하면 현장에서 앱 화면만 보는 경우에 쓸 수 없다.
 

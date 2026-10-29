@@ -10,16 +10,21 @@ import com.learnrun.app.simulator.storage.ExecutionLogStore
 import com.learnrun.app.simulator.storage.InitialDataSeeder
 import com.learnrun.app.simulator.storage.SimulatorStorage
 import com.learnrun.core.data.db.UserDatabaseProvider
+import com.learnrun.core.domain.model.run.FatigueSignal
+import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.core.domain.tracking.RunSessionController
 import com.learnrun.core.domain.tracking.RunSessionReader
 import com.learnrun.core.domain.tracking.VoiceGuidance
+import com.learnrun.feature.tracking.audio.VoiceGuidanceQueue
+import com.learnrun.feature.tracking.di.FatigueSignals
 import com.learnrun.feature.tracking.engine.RunSessionControllerImpl
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.FileNotFoundException
@@ -48,6 +53,9 @@ object SimulatorModule {
         logs: ExecutionLogStore,
         @ApplicationContext context: Context,
         recoveryCheck: RunSessionControllerImpl,
+        voiceQueue: VoiceGuidanceQueue,
+        @FatigueSignals fatigueSignals: SharedFlow<FatigueSignal>,
+        runs: RunRepository,
     ): SimulatorSession =
         SimulatorSession(
             storage,
@@ -60,6 +68,9 @@ object SimulatorModule {
             logs,
             recovery = SimulatorRecovery(File(context.filesDir, "simulator")),
             checkRecovery = recoveryCheck::checkRecovery,
+            voiceRequests = voiceQueue.requests,
+            fatigueSignals = fatigueSignals,
+            runs = runs,
         )
 
     /** 다음 실행에 쓸 코스(T070). 웹에서 저장하고 앱 화면에서 실행할 때 고른다. */

@@ -99,7 +99,7 @@ InputEnvelope는 source(PHONE/WATCH/SIMULATOR), channel, sampleIndex, measuredAt
 | firstMismatch | FAIL 중 가상 시각(atMs)이 가장 이른 항목의 {atMs, id, path, expected, actual}. 없으면 null. |
 | judgedAtVirtualMs | 판정에 쓴 마지막 가상 시각. 중단·실패 실행은 그 시각까지만 판정한다. |
 
-NOT_EVALUABLE은 실패가 아니다. atMs가 judgedAtVirtualMs보다 늦거나, path가 결과에 없거나, 반영 모드에서 주 단위 집계에 의존하는 항목이다. 판정 입력(종료 확정 기록, 008 평가 기록)은 실행을 정리하기 직전, 아직 그 실행의 저장 공간이 열려 있을 때 결과 JSON으로 모은다. 실행 로그의 coaching.decision·run.event는 파일에서 읽으므로 정리 뒤에도 된다. assertion 판정 계산은 정리 뒤 비동기로 하며 실행 상태 전이(COMPLETED/STOPPED/FAILED)와 운영 저장 공간 복귀를 늦추지 않는다. 모으기가 실패하면 판정은 NOT_EVALUABLE 사유와 함께 남고 실행 결과는 바꾸지 않는다. 결과는 실행 로그의 `execution.judged` 이벤트와 앱 화면 상태에 같은 값으로 남는다.
+NOT_EVALUABLE은 실패가 아니다. atMs가 judgedAtVirtualMs보다 늦거나, path가 결과에 없거나, 반영 모드에서 주 단위 집계에 의존하는 항목이다. 판정 입력은 실행 로그의 run.event·coaching.decision(REQUESTED)·fatigue.signal과 종료 확정 기록이다. 종료 기록은 실행을 정리하기 직전, 아직 그 실행의 저장 공간이 열려 있을 때 실제 2초 제한으로 읽는다. 008 신호는 종료 뒤 따로 보충되므로 기록이 아니라 달리는 동안 남긴 fatigue.signal로 센다. 판정 계산은 JSON 비교라 가벼워 execution.finished 뒤, 실행 로그를 닫기 전에 함께 해서 execution.judged를 로그에 남긴다. 실행 상태 전이(COMPLETED/STOPPED/FAILED)와 운영 저장 공간 복귀를 눈에 띄게 늦추지 않는다. 모으기가 실패하면 판정은 NOT_EVALUABLE 사유와 함께 남고 실행 결과는 바꾸지 않는다. 결과는 실행 로그의 `execution.judged` 이벤트와 앱 화면 상태에 같은 값으로 남는다.
 
 ## 8. ReflectRun — 반영 모드 준비
 

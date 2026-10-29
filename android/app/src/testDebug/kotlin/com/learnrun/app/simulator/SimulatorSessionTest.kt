@@ -257,7 +257,10 @@ class SimulatorSessionTest {
         val id = session.status.value.simulationId!!
         val lines = ExecutionLogStore(logRoot).lines(id)
         assertTrue(lines.any { it.contains("\"type\":\"input.batch\"") })
-        assertTrue(lines.last().contains("\"type\":\"execution.finished\"") && lines.last().contains("STOPPED"))
+        val finished = lines.indexOfLast { it.contains("\"type\":\"execution.finished\"") }
+        assertTrue(lines[finished].contains("STOPPED"))
+        // 판정은 종료 뒤 한 번, 로그를 닫기 전에 남는다(T089).
+        assertTrue(lines.last().contains("\"type\":\"execution.judged\"") && finished == lines.lastIndex - 1)
     }
 
     // 시작 조건이 다르면 앱 run과 입력을 시작하지 않고 FAILED다.
