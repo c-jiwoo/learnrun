@@ -51,6 +51,8 @@
 
 ## 화면 조각 — IntervalRunPanel
 
-`@Composable IntervalRunPanel(view: IntervalView)` — 006 달리기 화면이 `snapshot.policyView`가 `IntervalView`이면 기본 큰 숫자 영역 대신 꽂는다.
+`@Composable IntervalRunPanel(view: IntervalView)` — 앱(`RunPolicySlot`)이 006 달리기 화면 `policySlot`에 꽂는다. 006 화면은 `snapshot.policyView`가 `IntervalView`이면 이 패널을 남은 시간 카드 자리에 그리고, 페이스 카드와 보조 지표 카드(다음 구간 한 줄 포함)는 006이 그린다. 멈춤 중에도 006 멈춤 카드 대신 이 패널을 유지한다. 배치 규칙은 006 [run-session.md](../../006-run-tracking-coach/contracts/run-session.md)의 "화면 — 정책 slot 배치"를 따른다.
+
+패널은 구간 이름·구간 남은 시간·빠른 구간 기준 n/N·오늘 구간 띠·전체 남은 시간·목표 심박(있으면)을 보인다. 빠른 구간 목표 페이스 범위는 패널이 아니라 006 페이스 카드가 `targetPace`로 보인다. 조정 표시와 종료 제안 카드는 패널 안에 둔다.
 
 `IntervalView`: `kind`, `label`, `remainingMs`(구간), `index`/`total`(빠른 구간 기준 "1/6"), `targetPace`(FAST만), `targetHeartRate`(있으면), `totalRemainingMs`, `adjusted`(조정 표시), `finishSuggested`(종료 제안 카드).
