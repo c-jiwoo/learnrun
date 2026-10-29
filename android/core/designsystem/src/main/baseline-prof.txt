@@ -1,0 +1,4 @@
+# T091: 디오라마 홈 첫 프레임은 섬 생성(islandModel)·섬 path 만들기·홈 구성 코드가 처음 도는 비용이 크다.
+# 이 모듈 코드를 설치 때 미리 컴파일해 첫 프레임을 인터프리터로 돌지 않게 한다. 실기기 생성 프로필로 바꾸기 전 수동 규칙이다.
+HSPLcom/learnrun/core/designsystem/**;->**(**)**
+Lcom/learnrun/core/designsystem/**;

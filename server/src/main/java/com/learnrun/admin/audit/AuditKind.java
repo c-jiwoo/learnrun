@@ -4,6 +4,7 @@ package com.learnrun.admin.audit;
 public enum AuditKind {
   SEARCH,
   VIEW_USER,
+  VIEW_ACTIVITY,
   REVOKE_SESSIONS,
   REQUEST_DELETION
 }

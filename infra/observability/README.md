@@ -34,7 +34,8 @@ Loki 라벨은 `service`(server·server-candidate), `stream`(stdout·stderr), `l
 - 주요 필드: `@timestamp`, `level`, `logger_name`, `thread_name`, `message`, `stack_trace`, MDC 값(`requestId`, `userHash`).
 - `requestId`: 요청마다 하나. 들어온 `X-Request-Id`가 `[A-Za-z0-9._-]{1,64}`이면 그 값을 쓰고, 아니면 서버가 만든다(32자 hex). 응답 헤더 `X-Request-Id`와 오류 응답 본문 `traceId`도 같은 값이다(`TraceIdFilter`).
 - `userHash`: 인증된 요청만. userId 원문 대신 `HMAC-SHA256(salt, userId)` 앞 16자(hex)다(`UserLogContextFilter`). salt는 `server.env`의 `LEARNRUN_LOG_USER_HASH_SALT`이고, 비어 있으면 기동마다 임의 salt를 써서 재시작 뒤에는 같은 사용자도 해시가 바뀐다. salt를 바꾸면 이전 로그와 이어서 볼 수 없다.
-  - 특정 사용자의 로그를 찾을 때는 서버에서 같은 salt로 해시를 계산한다. salt는 로그·Grafana에 넣지 않는다.
+  - 특정 사용자의 로그는 어드민 유저 상세의 "이 유저 로그 보기"로 찾는다. 서버가 같은 salt로 해시를 계산해 내려 준다(016 FR-034). salt는 로그·Grafana에 넣지 않는다.
+- access 로그: 요청마다 응답 뒤 한 줄(logger `com.learnrun.access`, INFO). 메시지는 `GET /api/v1/runs/{runId} 200 12ms`이고 같은 값이 `method`·`route`·`status`·`durationMs` 필드에 있다. `route`는 매칭된 route 틀이고 handler가 없으면(인증 실패 등) `UNMATCHED`다. 원문 경로·query·본문·헤더는 남기지 않고 `/actuator/**`는 남기지 않는다(`AccessLogFilter`, 016 FR-033).
 
 ## 마스킹 규칙
 
@@ -98,6 +99,7 @@ docker run --rm --label learnrun_service=server --log-opt labels=learnrun_servic
 {service="server", level="ERROR"}                       # 오류만
 {service="server"} | json | requestId="<X-Request-Id>"  # 요청 하나 따라가기
 {service="server"} | json | userHash="<16자 해시>"        # 한 사용자(해시)의 요청
+{service="server"} | json | logger_name="com.learnrun.access" | status >= 500  # 5xx 요청만
 {service=~"server.*"} |= "배포"                           # 후보 컨테이너 포함 문자열 검색
 ```
 

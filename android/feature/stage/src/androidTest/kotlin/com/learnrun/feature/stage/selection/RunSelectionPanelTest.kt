@@ -13,6 +13,8 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -206,7 +208,9 @@ class RunSelectionPanelTest {
         composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("도전 대상: 7단계")
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("24분")
         composeRule.onNodeWithTag("stage_selection_picker").assertDoesNotExist()
-        composeRule.onNodeWithText("인터벌").assertDoesNotExist()
+        // 기록 도전에서는 인터벌 칸을 끌 수 없는 칸으로만 남긴다(누를 수 있는 스위치 없음).
+        composeRule.onNodeWithTag("stage_selection_interval").assertDoesNotExist()
+        composeRule.onNode(hasText("인터벌") and hasClickAction()).assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_maintenance").performClick()
         composeRule.runOnIdle { assertEquals(RunSelection(RunSlotKind.MAINTENANCE), selection.value) }
         composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("6단계", substring = true)

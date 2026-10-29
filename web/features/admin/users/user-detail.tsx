@@ -1,11 +1,11 @@
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { Badge, Card, DataTable, EmptyState, type Column } from "@/components/ui";
+import { Badge, ButtonLink, Card, DataTable, EmptyState, type Column } from "@/components/ui";
 import { AdminApiError, adminFetch } from "../api/admin-fetch";
 import { formatDate, formatDateTime, formatKm } from "../format";
 import { StatusBadge } from "./status-badge";
 import { UserActions } from "./user-actions";
-import type { UserDetail as Detail } from "./types";
+import type { CollectedKind, UserDetail as Detail } from "./types";
 
 const CONSENT_LABELS: Record<string, string> = {
   AI_FEEDBACK: "AI 피드백",
@@ -13,6 +13,42 @@ const CONSENT_LABELS: Record<string, string> = {
 };
 
 type ConsentRow = Detail["consents"][number];
+type CollectedRow = Detail["collected"][number];
+type DeviceRow = Detail["devices"][number];
+
+const COLLECTED_LABELS: Record<CollectedKind, string> = {
+  AUTH_SESSION: "로그인 세션(활성)",
+  RUN: "달리기",
+  CHECK_IN: "체크인",
+  MEASUREMENT: "측정",
+  WEIGHT_RECORD: "체중 기록",
+  FEEDBACK_REQUEST: "AI 피드백 요청",
+  FRIEND_REQUEST: "친구 요청",
+  GOAL_CHANGE: "목표 변경",
+  XP_AWARD: "XP 적립",
+};
+
+const collectedColumns: Column<CollectedRow>[] = [
+  { key: "kind", header: "항목", render: (row) => COLLECTED_LABELS[row.kind] ?? row.kind },
+  {
+    key: "count",
+    header: "건수",
+    align: "end",
+    render: (row) => <span className="font-number">{row.count.toLocaleString("ko-KR")}</span>,
+  },
+  {
+    key: "lastCollectedAt",
+    header: "마지막 수집",
+    render: (row) => formatDateTime(row.lastCollectedAt),
+  },
+];
+
+const deviceColumns: Column<DeviceRow>[] = [
+  { key: "platform", header: "플랫폼", render: (row) => row.platform },
+  { key: "appVersion", header: "앱 버전", render: (row) => row.appVersion },
+  { key: "registeredAt", header: "등록", render: (row) => formatDateTime(row.registeredAt) },
+  { key: "lastSeenAt", header: "마지막 접속", render: (row) => formatDateTime(row.lastSeenAt) },
+];
 
 const consentColumns: Column<ConsentRow>[] = [
   { key: "kind", header: "항목", render: (row) => CONSENT_LABELS[row.kind] ?? row.kind },
@@ -45,7 +81,30 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** 유저 상세(spec US1 시나리오 4). 생년월일·경로 좌표는 서버가 내려 주지 않는다. */
+/** 이 유저의 서버 로그로 가는 바로가기(spec FR-034). 로그 화면은 유저 해시를 그대로 필터로 받는다. */
+function LogLink({ userHash, stable }: { userHash: string; stable: boolean }) {
+  const params = new URLSearchParams({ range: "24h", userHash });
+  return (
+    <div className="flex flex-col gap-md">
+      <div className="flex items-center justify-between gap-lg">
+        <dl>
+          <Fact label="유저 해시">{userHash}</Fact>
+        </dl>
+        <ButtonLink href={`/admin/logs?${params.toString()}`} variant="secondary">
+          이 유저 로그 보기
+        </ButtonLink>
+      </div>
+      {stable ? null : (
+        <p className="text-caption text-warning-text">
+          서버 salt가 고정되지 않아 재시작하면 해시가 바뀌어요. 지금 기동 이후 로그만 찾을 수
+          있어요.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** 유저 상세(spec US1 시나리오 4, US5). 생년월일·경로 좌표·push 토큰·값 원본은 서버가 내려 주지 않는다. */
 export async function UserDetail({ userId }: { userId: string }) {
   let user: Detail;
   try {
@@ -76,6 +135,10 @@ export async function UserDetail({ userId }: { userId: string }) {
           <Fact label="탈퇴 요청">{formatDateTime(user.deletionRequestedAt)}</Fact>
           <Fact label="삭제 예정일">{formatDate(user.purgeAt)}</Fact>
         </dl>
+      </Section>
+
+      <Section title="로그">
+        <LogLink userHash={user.logUserHash} stable={user.logUserHashStable} />
       </Section>
 
       <Section title="동의">
@@ -120,6 +183,27 @@ export async function UserDetail({ userId }: { userId: string }) {
           <dl>
             <Fact label="친구 수">{user.friendCount}명</Fact>
           </dl>
+        </Section>
+      </div>
+
+      <div className="grid grid-cols-2 gap-xl">
+        <Section title="수집 정보">
+          <DataTable
+            caption="수집 정보"
+            columns={collectedColumns}
+            rows={user.collected}
+            rowKey={(row) => row.kind}
+            empty={<EmptyState title="수집한 데이터가 없어요" />}
+          />
+        </Section>
+        <Section title="기기">
+          <DataTable
+            caption="기기"
+            columns={deviceColumns}
+            rows={user.devices}
+            rowKey={(row) => `${row.platform}-${row.registeredAt}`}
+            empty={<EmptyState title="등록된 기기가 없어요" />}
+          />
         </Section>
       </div>
     </div>

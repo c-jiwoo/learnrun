@@ -45,6 +45,7 @@ import com.learnrun.core.domain.port.StageDecision
 import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.core.domain.port.StageRuleEngine
 import com.learnrun.core.domain.port.StartRequest
+import com.learnrun.core.domain.stage.ProfileStageTarget
 import com.learnrun.core.domain.stage.SelectionPolicy
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.RunSlotKind
@@ -197,12 +198,14 @@ class StageRepositoryImpl(
                 val base =
                     request.startSnapshot ?: run {
                         val input = profile ?: return@transact validationFailure("STAGE_NOT_READY")
-                        val axis = input.axis ?: return@transact validationFailure("STAGE_NOT_READY")
+                        // 체중 줄이기 프로필은 목표 없는 이어 달리는 시간으로 시작한다(ProfileStageTarget).
+                        val target = ProfileStageTarget.of(input) ?: return@transact validationFailure("STAGE_NOT_READY")
+                        val axis = target.axis
                         val consent = consents?.snapshotAtStart() ?: return@transact DomainResult.Failure(DomainError.Unavailable())
                         RunStartSnapshot(
                             runId = request.runId ?: idGenerator.newId(),
                             axis = axis,
-                            targetDistanceMeters = if (axis == Axis.RECORD) input.targetDistanceMeters else null,
+                            targetDistanceMeters = if (axis == Axis.RECORD) target.targetDistanceMeters else null,
                             ladderId = null,
                             currentStageNumber = null,
                             selectedStageNumber = null,

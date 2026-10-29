@@ -1,5 +1,6 @@
 package com.learnrun.admin.users;
 
+import com.learnrun.shared.logging.UserIdHasher;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -28,6 +29,7 @@ public class AdminUserQuery {
 
   private final NamedParameterJdbcTemplate jdbc;
   private final Clock clock;
+  private final UserIdHasher hasher;
 
   /** q가 UUID면 id 완전 일치, 아니면 닉네임 부분 일치(대소문자 무시). 가입일 최신순. */
   public UserRowView.Page search(@Nullable String q, @Nullable String status, int page) {
@@ -68,6 +70,15 @@ public class AdminUserQuery {
     return new UserRowView.Page(hasNext ? rows.subList(0, PAGE_SIZE) : rows, page, hasNext);
   }
 
+  public boolean exists(UUID userId) {
+    Boolean found =
+        jdbc.queryForObject(
+            "SELECT EXISTS (SELECT 1 FROM users WHERE id = :userId)",
+            new MapSqlParameterSource("userId", userId),
+            Boolean.class);
+    return Boolean.TRUE.equals(found);
+  }
+
   public Optional<UserDetailView> detail(UUID userId) {
     MapSqlParameterSource id = new MapSqlParameterSource("userId", userId);
     List<UserDetailView> found =
@@ -89,7 +100,11 @@ public class AdminUserQuery {
                     stage(id),
                     runs(id),
                     engagement(id),
-                    friendCount(id)));
+                    friendCount(id),
+                    hasher.hash(userId),
+                    hasher.isStable(),
+                    collected(id),
+                    devices(id)));
     return found.stream().findFirst();
   }
 
@@ -187,6 +202,62 @@ public class AdminUserQuery {
             id,
             Integer.class);
     return count == null ? 0 : count;
+  }
+
+  /** 종류별 건수와 마지막 수집 시각(FR-035). 각 표의 user_id 인덱스로 유저 한 명 범위만 읽는다. 순서는 화면에 보이는 순서다. */
+  private List<UserDetailView.Collected> collected(MapSqlParameterSource id) {
+    MapSqlParameterSource params =
+        new MapSqlParameterSource(id.getValues()).addValue("now", Timestamp.from(clock.instant()));
+    return jdbc.query(
+        """
+        SELECT 1 AS ord, 'AUTH_SESSION' AS kind,
+               count(*) FILTER (WHERE revoked_at IS NULL AND expires_at > :now) AS n,
+               max(created_at) AS last_at
+        FROM auth_sessions WHERE user_id = :userId
+        UNION ALL
+        SELECT 2, 'RUN', count(*), max(started_at) FROM runs WHERE user_id = :userId
+        UNION ALL
+        SELECT 3, 'CHECK_IN', count(*), max(c.recorded_at)
+        FROM check_ins c JOIN runs r ON r.id = c.run_id WHERE r.user_id = :userId
+        UNION ALL
+        SELECT 4, 'MEASUREMENT', count(*), max(measured_at)
+        FROM measurement_results WHERE user_id = :userId
+        UNION ALL
+        SELECT 5, 'WEIGHT_RECORD', count(*), max(created_at)
+        FROM weight_records WHERE user_id = :userId
+        UNION ALL
+        SELECT 6, 'FEEDBACK_REQUEST', count(*), max(created_at)
+        FROM feedback_requests WHERE user_id = :userId
+        UNION ALL
+        SELECT 7, 'FRIEND_REQUEST', count(*), max(created_at)
+        FROM friend_requests WHERE requester_id = :userId OR addressee_id = :userId
+        UNION ALL
+        SELECT 8, 'GOAL_CHANGE', count(*), max(changed_at)
+        FROM goal_change_reservations WHERE user_id = :userId
+        UNION ALL
+        SELECT 9, 'XP_AWARD', count(*), max(earned_at) FROM xp_awards WHERE user_id = :userId
+        ORDER BY ord
+        """,
+        params,
+        (rs, i) ->
+            new UserDetailView.Collected(
+                rs.getString("kind"), rs.getInt("n"), instant(rs, "last_at")));
+  }
+
+  /** fcm_token은 고르지 않는다. */
+  private List<UserDetailView.Device> devices(MapSqlParameterSource id) {
+    return jdbc.query(
+        """
+        SELECT platform, app_version, registered_at, last_seen_at
+        FROM push_devices WHERE user_id = :userId ORDER BY last_seen_at DESC
+        """,
+        id,
+        (rs, i) ->
+            new UserDetailView.Device(
+                rs.getString("platform"),
+                rs.getString("app_version"),
+                instant(rs, "registered_at"),
+                instant(rs, "last_seen_at")));
   }
 
   record Week(LocalDate weekStart, @Nullable Boolean success, String state, String zoneId) {}
