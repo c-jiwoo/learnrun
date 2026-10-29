@@ -178,6 +178,31 @@ Epic: S15P31E104-321
 
 ---
 
+## Phase 7: User Story 4 - 측정이 무효로 끝나도 실제로 달린 길을 지도에서 본다 (Priority: P2) (S15P31E104-336)
+
+**Goal**: 측정 무효 결과 화면(003)의 지도를 저장된 실제 경로로 바꾼다. 카카오맵을 쓸 수 있으면 카카오맵, 아니면 지도 배경 없는 경로다(FR-020·FR-022).
+
+**Independent Test**: 경로 점이 있는 무효 측정 샘플로 결과 화면을 열어 실제 경로와 사유·"다시 재기"가 함께 보이면 통과.
+
+- [ ] T064 [P] [US4] 무효 결과 화면 지도 슬롯 테스트 작성: 슬롯이 있으면 가상 지도·가짜 튄 경로 대신 슬롯을 그리고 사유 타일·제목·"다시 재기"는 그대로, 슬롯이 없으면(화면 미리보기·테스트) 기존 그림을 쓴다 (`android/feature/assessment/src/test/kotlin/com/learnrun/feature/assessment/result/InvalidResultMapTest.kt`)
+- [ ] T065 [US4] InvalidResultScreen·AssessmentResultScreen·AssessmentNavGraph에 run 경로 지도 슬롯을 더하고, feature:assessment는 다른 feature를 참조하지 않게 한다 (`android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/result/InvalidResultScreen.kt`, `android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/AssessmentNavGraph.kt`)
+- [ ] T066 [US4] app에서 무효 측정 run의 저장 경로를 읽어 009 경로 지도(카카오맵·RouteCanvas)로 그리는 슬롯을 연결한다. 경로가 없으면 경로 없음 상태를 그린다 (`android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt`)
+
+---
+
+## Phase 8: User Story 5 - 출발 전에 내 위치를 실제 지도에서 확인한다 (Priority: P2) (S15P31E104-337)
+
+**Goal**: 출발 전 지도 카드(005)에 GPS로 잡은 지금 위치를 카카오맵 위에 보여 준다. 카카오맵을 못 쓰면 지도 배경 없이 같은 표시를 그린다(FR-021·FR-022).
+
+**Independent Test**: GPS 상태·위치 샘플로 준비 화면을 열어 잡힘이면 그 위치에 핀, 찾는 중이면 찾는 중 표시, 권한 없음·꺼짐·워치만이면 표시 없음이면 통과.
+
+- [ ] T067 [P] [US5] 출발 전 지도 상태 테스트 작성: GPS 읽기 값의 마지막 위치를 화면 상태로 넘기고, 위치 전·권한 없음·꺼짐·워치만이면 위치를 넘기지 않는다. 지도 카드는 슬롯이 있으면 슬롯을 그리고 날씨 칩·GPS 태그는 그대로다 (`android/feature/prerun/src/test/kotlin/com/learnrun/feature/prerun/PreRunMapLocationTest.kt`)
+- [ ] T068 [US5] PreRun 화면 상태에 지금 위치를 더하고 PreRunMapCard에 지도 슬롯을 연결한다. feature:prerun은 tracking을 참조하지 않는다 (`android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/`)
+- [ ] T069 [US5] app에서 달리는 중 지도 진입점(LiveRouteMap, 카카오맵·대체 화면)으로 출발 전 지도 슬롯을 그린다. 경로 없이 지금 위치 핀만 보인다 (`android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt`, `android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/map/`)
+- [ ] T070 [US5] 실기기에서 출발 전 지도 카드와 측정 무효 결과 지도를 카카오맵으로 확인하고 결과를 기록한다 (`specs/017-run-map-kakao/verification.md`)
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase 의존성
