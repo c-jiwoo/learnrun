@@ -20,4 +20,7 @@ RUN mkdir -p ${ANDROID_HOME}/cmdline-tools \
  && { yes || true; } | ${ANDROID_HOME}/cmdline-tools/latest/bin/android --sdk=${ANDROID_HOME} sdk install ${ANDROID_PACKAGES} > /dev/null \
  && chown -R jenkins:jenkins ${ANDROID_HOME}
 
+# 볼륨을 붙일 폴더를 jenkins 소유로 미리 만든다. 없으면 Docker가 root 소유로 만들어 Gradle이 캐시를 못 쓴다.
+RUN mkdir -p /home/jenkins/.gradle /home/jenkins/agent && chown jenkins:jenkins /home/jenkins/.gradle /home/jenkins/agent
+
 USER jenkins
