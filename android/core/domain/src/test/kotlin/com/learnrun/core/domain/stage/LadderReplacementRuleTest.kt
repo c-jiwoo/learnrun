@@ -297,6 +297,34 @@ class LadderReplacementRuleTest {
     }
 
     @Test
+    fun `목표 시간이 있던 사용자가 체중 줄이기로 바꾸면 목표 없는 시간 사다리로 교체한다`() {
+        val saved = ladder()
+        val weight = profile(Axis.WEIGHT, Goal(Axis.WEIGHT, targetWeightKg = 63.0, periodWeeks = 8))
+        val result = prepare(state(saved), saved, weight)
+        val applied = AppliedProfileGoal(Axis.DURATION, null, null)
+        assertEquals(Axis.DURATION, result.ladder?.axis)
+        assertEquals(applied, result.ladder?.appliedProfileGoal)
+        assertEquals(LadderIds.profileChangeId(saved.id, applied), result.ladder?.profileChangeId)
+        assertEquals(LadderReplacementReason.GOAL_CHANGE, result.replacement?.reason)
+        assertEquals(weight, result.effectiveProfile)
+        assertReplacement(state(saved), result)
+    }
+
+    @Test
+    fun `목표 없는 시간 사다리와 체중 줄이기 사이는 교체하지 않는다`() {
+        val noGoal = profile(Axis.DURATION, null)
+        val saved = ladder(noGoal)
+        val weight = profile(Axis.WEIGHT, Goal(Axis.WEIGHT, targetWeightKg = 63.0))
+        val pending = reservation(noGoal)
+        val result = prepare(state(saved), saved, weight, listOf(pending))
+        assertNoReplacement(result)
+        assertEquals(listOf(pending), result.reservations)
+        assertFalse(result.reselectionRequired)
+        assertEquals(ReservationCheck.Keep, rule.checkReservation(pending, Axis.DURATION, null, null))
+        assertEquals(ReservationCheck.Cancel, rule.checkReservation(pending, Axis.WEIGHT, null, null))
+    }
+
+    @Test
     fun `RECORD goal null은 거리 전용 canonical 목표와 같아서 교체나 취소가 없다`() {
         val raw = profile(Axis.RECORD, null, 5_000.0)
         val normalized = raw.copy(goal = Goal(Axis.RECORD, distanceMeters = 5_000.0))

@@ -69,6 +69,8 @@ class OnboardingGateNavigationTest {
                     },
                     onboardingCompleted = source,
                     onboardingGraph = graph,
+                    // 이 테스트는 gate만 검증한다. 실제 012 연결은 OnboardingExternalIntegrationTest에서 검증한다.
+                    onboardingReminder = { _, onSkip -> ReminderPlaceholder(onSkip = onSkip) },
                 )
             }
         }
@@ -160,7 +162,7 @@ class OnboardingGateNavigationTest {
     }
 
     @Test
-    fun `012 전에는 알림 단계에 건너뛰기만 있는 자리 표시를 넘긴다`() {
+    fun `알림 slot의 건너뛰기 결과를 온보딩 graph에 전달한다`() {
         show()
 
         composeRule.onNodeWithTag(OnboardingGateTestTags.REMINDER_SKIP).performClick()

@@ -3,7 +3,6 @@ package com.learnrun.feature.report.route
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -15,9 +14,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.kakao.vectormap.KakaoMap
 import com.kakao.vectormap.KakaoMapReadyCallback
 import com.kakao.vectormap.LatLng
@@ -36,6 +32,7 @@ import com.kakao.vectormap.route.RouteLineStyles
 import com.learnrun.core.designsystem.route.RouteCoordinate
 import com.learnrun.core.designsystem.route.RouteMapData
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.map.MapViewLifecycleEffect
 import com.learnrun.feature.report.R
 
 object KakaoRouteMapTestTags {
@@ -57,7 +54,7 @@ private data class KakaoRouteStyle(
 
 /**
  * 카카오맵 SDK v2 위에 경로 선(RouteLine), 끊긴 구간(다른 색 선), 출발·도착 라벨을 그리고 카메라를 경로 경계 상자에 맞춘다(T084).
- * `MapView`는 화면 생명주기에 맞춰 resume·pause하고 화면을 떠나면 finish한다.
+ * `MapView`는 화면 생명주기에 맞춰 resume·pause하고 화면을 떠나면 finish한다(core:map `MapViewLifecycleEffect`).
  * 경로 좌표는 SDK 안에서만 쓰고 서버·로그로 보내지 않는다. 지도 타일 요청에는 보이는 영역이 실려 카카오로 간다(research 5절, 001 결정 대기).
  * 초기화·인증이 실패하면 [onMapError]를 불러 [RouteMap]이 RouteCanvas로 바꾼다.
  */
@@ -68,7 +65,6 @@ fun KakaoRouteMap(
     onMapError: () -> Unit,
 ) {
     val context = LocalContext.current
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val currentOnMapError by rememberUpdatedState(onMapError)
     val colors = LearnRunTheme.colors
     val sizes = LearnRunTheme.sizes
@@ -90,21 +86,7 @@ fun KakaoRouteMap(
             )
         }
     val mapView = remember { MapView(context) }
-    DisposableEffect(lifecycle, mapView) {
-        val observer =
-            LifecycleEventObserver { _, event ->
-                when (event) {
-                    Lifecycle.Event.ON_RESUME -> mapView.resume()
-                    Lifecycle.Event.ON_PAUSE -> mapView.pause()
-                    else -> Unit
-                }
-            }
-        lifecycle.addObserver(observer)
-        onDispose {
-            lifecycle.removeObserver(observer)
-            mapView.finish()
-        }
-    }
+    MapViewLifecycleEffect(mapView)
     AndroidView(
         modifier =
             modifier

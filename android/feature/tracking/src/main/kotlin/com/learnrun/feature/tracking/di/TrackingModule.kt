@@ -6,6 +6,7 @@ import com.learnrun.core.domain.coach.CoachPhraseSources
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.port.PhraseRegistry
+import com.learnrun.core.domain.tracking.LiveRouteReader
 import com.learnrun.core.domain.tracking.MetronomeRequests
 import com.learnrun.core.domain.tracking.MonotonicClock
 import com.learnrun.core.domain.tracking.RunPolicy
@@ -144,6 +145,10 @@ object TrackingModule {
 abstract class TrackingBindings {
     @Binds
     abstract fun runSessionReader(holder: ActiveRunSessionHolder): RunSessionReader
+
+    // 017 달리기 화면 지도. RunSessionReader와 같은 holder 인스턴스다.
+    @Binds
+    abstract fun liveRouteReader(holder: ActiveRunSessionHolder): LiveRouteReader
 
     @Binds
     abstract fun voiceGuidance(queue: VoiceGuidanceQueue): VoiceGuidance

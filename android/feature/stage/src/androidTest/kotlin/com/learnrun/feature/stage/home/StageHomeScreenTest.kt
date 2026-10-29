@@ -2,6 +2,7 @@ package com.learnrun.feature.stage.home
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.learnrun.core.designsystem.theme.LearnRunTheme
@@ -147,7 +149,7 @@ class StageHomeScreenTest {
     fun offscreenGuidanceIsNotMarkedUntilItsTextIsVisible() {
         var marks = 0
         composeRule.setContent {
-            Box(Modifier.height(200.dp)) {
+            BelowWindow {
                 StageHomeScreen(
                     readyPlan().copy(lowerStageSuggestion = true),
                     lockedContent = {},
@@ -157,6 +159,7 @@ class StageHomeScreenTest {
             }
         }
         composeRule.runOnIdle { assertEquals(0, marks) }
+        bringHomeIntoWindow()
         composeRule.onNodeWithTag("stage_lower_suggestion").performScrollTo().assertIsDisplayed()
         composeRule.waitForIdle()
         composeRule.runOnIdle { assertEquals(1, marks) }
@@ -170,7 +173,7 @@ class StageHomeScreenTest {
         var cancelled = 0
         val callback = mutableStateOf<suspend (TodayRunPlan) -> Unit>({ oldCalls++ })
         composeRule.setContent {
-            Box(Modifier.height(200.dp)) {
+            BelowWindow {
                 StageHomeScreen(
                     readyPlan().copy(lowerStageSuggestion = true),
                     lockedContent = {},
@@ -190,6 +193,7 @@ class StageHomeScreenTest {
                 }
             }
         }
+        bringHomeIntoWindow()
         composeRule.onNodeWithTag("stage_lower_suggestion").performScrollTo().assertIsDisplayed()
         composeRule.waitForIdle()
         composeRule.runOnIdle {
@@ -201,12 +205,13 @@ class StageHomeScreenTest {
         composeRule.runOnIdle { assertEquals(1, cancelled) }
     }
 
+    // stage_axis·stage_current_goal은 누를 수 있는 요약 카드 안 글이라 카드 semantics에 합쳐진다. unmerged tree에서 찾는다.
     @Test
     fun readyShowsCurrentStageAxisProgressAndNextMaintenanceGoalOnOneScreen() {
         show(readyPlan())
 
         composeRule.onNodeWithTag("stage_current_stage").assertIsDisplayed().assertTextContains("5", substring = true)
-        composeRule.onNodeWithTag("stage_axis").assertIsDisplayed().assertTextContains("시간", substring = true)
+        composeRule.onNodeWithTag("stage_axis", useUnmergedTree = true).assertIsDisplayed().assertTextContains("시간", substring = true)
         openSheet("stage_node_current")
         composeRule.onNodeWithTag("stage_weekly_progress").assertIsDisplayed().assertTextContains("1번째", substring = true)
         composeRule.onNodeWithTag("stage_next_kind").assertIsDisplayed().assertTextContains("기록 유지", substring = true)
@@ -232,7 +237,7 @@ class StageHomeScreenTest {
                 )
             }
         }
-        composeRule.onNodeWithTag("stage_current_goal").assertTextContains("20", substring = true)
+        composeRule.onNodeWithTag("stage_current_goal", useUnmergedTree = true).assertTextContains("20", substring = true)
         openSheet("stage_node_current")
         composeRule.onNodeWithTag("stage_weekly_progress").assertTextContains("1번째", substring = true)
         composeRule.onNodeWithTag("stage_next_kind").assertTextContains("기록 유지", substring = true)
@@ -242,7 +247,7 @@ class StageHomeScreenTest {
         composeRule.runOnIdle { plan.value = readyPlan(completedRuns = 2).copy(version = 2L) }
 
         composeRule.onNodeWithTag("stage_current_stage").assertIsDisplayed().assertTextContains("5", substring = true)
-        composeRule.onNodeWithTag("stage_axis").assertIsDisplayed().assertTextContains("시간", substring = true)
+        composeRule.onNodeWithTag("stage_axis", useUnmergedTree = true).assertIsDisplayed().assertTextContains("시간", substring = true)
         // 이번 주 세 번째 회차는 기록 도전을 권하므로 6단계 섬에서 시트를 연다.
         openSheet("stage_node_next")
         composeRule.onNodeWithTag("stage_weekly_progress").assertIsDisplayed().assertTextContains("3번째", substring = true)
@@ -253,7 +258,7 @@ class StageHomeScreenTest {
             .assertTextContains("22", substring = true)
             .assertTextContains("분", substring = true)
         composeRule.onNodeWithText("테스트 잠금 내용").assertDoesNotExist()
-        composeRule.onNodeWithTag("stage_current_goal").assertTextContains("20", substring = true)
+        composeRule.onNodeWithTag("stage_current_goal", useUnmergedTree = true).assertTextContains("20", substring = true)
         assertNoUnitText()
     }
 
@@ -294,7 +299,7 @@ class StageHomeScreenTest {
             ),
         )
 
-        composeRule.onNodeWithTag("stage_axis").assertTextContains("거리", substring = true)
+        composeRule.onNodeWithTag("stage_axis", useUnmergedTree = true).assertTextContains("거리", substring = true)
         openSheet("stage_node_next")
         composeRule.onNodeWithTag("stage_next_goal").assertTextContains("3.3km", substring = true)
     }
@@ -317,7 +322,7 @@ class StageHomeScreenTest {
         )
 
         // 요약 줄은 거리와 시간을 나눠 보여 주고, 시트는 두 값을 함께 쓴다.
-        composeRule.onNodeWithTag("stage_current_goal").assertTextContains("32분", substring = true)
+        composeRule.onNodeWithTag("stage_current_goal", useUnmergedTree = true).assertTextContains("32분", substring = true)
         openSheet("stage_node_next")
         composeRule.onNodeWithTag("stage_next_goal").assertTextContains("5km · 31분 20초", substring = true)
     }
@@ -465,6 +470,20 @@ class StageHomeScreenTest {
         assertNoUnitText()
     }
 
+    // 새 홈은 아래 안내를 화면 바닥에 붙여 두어 작은 높이에서도 바로 보인다. 홈을 창 밖에 두었다가 bringHomeIntoWindow로 들여와 안내 글이 처음에는 보이지 않게 한다.
+    private val homeInWindow = mutableStateOf(false)
+
+    @Composable
+    private fun BelowWindow(content: @Composable () -> Unit) {
+        Box(Modifier.height(HOME_HEIGHT).offset { IntOffset(0, if (homeInWindow.value) 0 else BELOW_WINDOW.roundToPx()) }) {
+            content()
+        }
+    }
+
+    private fun bringHomeIntoWindow() {
+        composeRule.runOnIdle { homeInWindow.value = true }
+    }
+
     // 홈 출발·회차 안내는 섬 노드를 눌러 연 단계 시트 안에 있다.
     private fun openSheet(nodeTag: String) {
         composeRule.onNodeWithTag(nodeTag).performClick()
@@ -521,5 +540,11 @@ class StageHomeScreenTest {
             challenge = ChallengeAvailability.Available(targetStage = 6, goal = challengeGoal, paceRange = paceRange),
             intervalStyle = IntervalStyle.STANDARD,
         )
+    }
+
+    private companion object {
+        // 어떤 기기 창보다 긴 여백
+        val BELOW_WINDOW = 3_000.dp
+        val HOME_HEIGHT = 480.dp
     }
 }

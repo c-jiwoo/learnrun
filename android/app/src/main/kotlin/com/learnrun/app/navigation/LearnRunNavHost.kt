@@ -70,6 +70,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.learnrun.app.AppFeatureFlags
 import com.learnrun.app.R
+import com.learnrun.app.map.PreRunLocationMap
 import com.learnrun.app.settings.SettingsGroup
 import com.learnrun.app.settings.SettingsItem
 import com.learnrun.app.settings.SettingsScreen
@@ -305,6 +306,8 @@ fun LearnRunNavHost(
     accountScreen: (@Composable (SettingsItem, onBack: () -> Unit) -> Unit)? = null,
     consentSettings: (@Composable (onBack: () -> Unit) -> Unit)? = null,
     assessment: AssessmentRepository? = null,
+    // 017 US4 측정 무효 결과 지도. 끝난 run의 저장 경로를 카카오맵(못 쓰면 지도 배경 없는 경로)으로 그린다. null이면 가상 지도다.
+    assessmentRouteMap: (@Composable (runId: Id, modifier: Modifier) -> Unit)? = null,
     stages: StageRepository? = null,
     runScreen: (@Composable (onFinished: (runId: String) -> Unit) -> Unit)? = null,
     voiceGuideSettings: (@Composable (onBack: () -> Unit) -> Unit)? = null,
@@ -365,6 +368,13 @@ fun LearnRunNavHost(
     },
     onOpenRecordGraph: ((Id) -> Unit)? = null,
     onboardingGraph: OnboardingGraph? = null,
+    onboardingReminder: @Composable (onDone: () -> Unit, onSkip: () -> Unit) -> Unit = { onDone, onSkip ->
+        com.learnrun.feature.engagement.onboarding.RunReminderPrompt(
+            viewModel = hiltViewModel(),
+            onDone = onDone,
+            onSkip = onSkip,
+        )
+    },
     onboardingCompleted: Flow<Boolean>? = null,
     // 014 친구 화면과 링크로 받은 친구 코드. friendsEnabled가 꺼져 있으면 쓰지 않는다.
     friends: FriendsScreens? = null,
@@ -503,12 +513,12 @@ fun LearnRunNavHost(
                 }
             }
             // 002 온보딩(T154). 마치면 권한 설명 → 배터리 안내 → 005 첫 측정 시작 순서로 간다(FR-006). 온보딩으로는 돌아오지 않는다.
-            // 알림 단계는 012 RunReminderPrompt가 들어오기 전까지 건너뛰기만 있는 자리 표시다. 첫 실행 흐름이라 하단 탭은 숨긴다.
+            // 012 RunReminderPrompt가 알림 설정을 저장하고, 002는 onDone·onSkip 결과로 온보딩을 완료한다. 첫 실행 흐름이라 하단 탭은 숨긴다.
             if (onboardingGraph != null) {
                 onboardingGraph(
                     this,
                     navController,
-                    { _, onSkip -> ReminderPlaceholder(onSkip = onSkip) },
+                    onboardingReminder,
                     {
                         navController.navigate(LearnRunRoutes.PERMISSION) {
                             popUpTo(LearnRunRoutes.ONBOARDING) { inclusive = true }
@@ -1065,6 +1075,7 @@ fun LearnRunNavHost(
                                 launchSingleTop = true
                             }
                         },
+                        runRouteMap = assessmentRouteMap,
                     ),
             )
             // 스위치 항목(자동 일시정지·음성 안내·달리기 알림)은 메인에서 바로 바꿔 따로 route가 없다. 음성 안내 화면은 예전 route를 남겨 둔다.
@@ -1436,6 +1447,8 @@ private fun PreRunStart(
                 },
                 intervalSection = { IntervalPlanSection(plan = it) },
                 assessmentGuide = { FirstAssessmentGuideCard(plan = it) },
+                // 017 US5: 출발 전 지도에 지금 위치를 카카오맵(못 쓰면 지도 배경 없는 화면)으로 보인다.
+                map = { dot, tag, description, location, mapModifier -> PreRunLocationMap(dot, tag, description, location, mapModifier) },
             ),
         onBack = leave,
         onPermission = { kind ->

@@ -1,11 +1,11 @@
-package com.learnrun.feature.report.route
+package com.learnrun.core.map
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-// T082: 플래그와 키, 기기 ABI에 따라 KakaoMapSdk.init을 부르는지 본다. 실제 SDK 대신 기록용 람다를 넘긴다.
+// 009 T082·017 T005: 플래그와 키, 기기 ABI에 따라 KakaoMapSdk.init을 부르는지 본다. 실제 SDK 대신 기록용 람다를 넘긴다.
 class KakaoMapInitializerTest {
     private val armAbis = listOf("arm64-v8a", "armeabi-v7a")
     private val calls = mutableListOf<String>()

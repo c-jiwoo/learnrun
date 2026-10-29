@@ -108,6 +108,8 @@ dependencies {
     implementation(project(":core:domain"))
     implementation(project(":core:data"))
     implementation(project(":core:designsystem"))
+    // 017 카카오맵 SDK 초기화(KakaoMapInitializer)를 앱 시작 때 부른다.
+    implementation(project(":core:map"))
     implementation(project(":feature:foundation"))
     implementation(project(":feature:onboarding"))
     implementation(project(":feature:assessment"))

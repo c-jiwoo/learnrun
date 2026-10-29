@@ -45,7 +45,7 @@ type LineChartProps = {
   empty?: string;
 };
 
-// SVG 좌표계. 화면 크기는 CSS(w-full, h-admin-chart)가 정하고 선 두께는 non-scaling-stroke로 2px를 지킨다.
+// SVG 좌표계. 화면 크기는 CSS(y축 숫자 옆 남는 폭, h-admin-chart)가 정하고 선 두께는 non-scaling-stroke로 2px를 지킨다.
 const WIDTH = 1000;
 const HEIGHT = 100;
 
@@ -100,7 +100,7 @@ export function LineChart({
   return (
     <figure className="flex flex-col gap-sm">
       <div className="flex gap-sm">
-        <div className="flex flex-col justify-between text-right font-number text-caption text-text-secondary tabular-nums">
+        <div className="flex shrink-0 flex-col justify-between text-right font-number text-caption text-text-secondary tabular-nums">
           <span>{formatValue(top)}</span>
           <span>{formatValue(0)}</span>
         </div>
@@ -109,7 +109,7 @@ export function LineChart({
           preserveAspectRatio="none"
           role="img"
           aria-label={title}
-          className="h-admin-chart w-full overflow-visible"
+          className="h-admin-chart min-w-0 flex-1 overflow-visible"
         >
           <line
             x1={0}

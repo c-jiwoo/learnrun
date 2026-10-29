@@ -451,6 +451,21 @@ class ObserveTodayRunPlanTest {
         }
 
     @Test
+    fun `체중 줄이기 프로필도 온보딩 완료 뒤 첫 측정 잠금으로 간다`() =
+        runTest {
+            val weight =
+                sample().profile.copy(
+                    axis = Axis.WEIGHT,
+                    goal = Goal(Axis.WEIGHT, targetWeightKg = 63.0),
+                    targetDistanceMeters = null,
+                    currentWeightKg = 70.0,
+                )
+            account.db.userProfileDao().upsert(weight.toEntity(null, null))
+            completeOnboarding()
+            assertLocked(reader().first(), StageReadiness.NEEDS_FIRST_ASSESSMENT)
+        }
+
+    @Test
     fun `복원한 유효 스테이지는 과거 온보딩 행 없이 열리지만 빈도는 만들지 않는다`() =
         runTest {
             val sample = seed()

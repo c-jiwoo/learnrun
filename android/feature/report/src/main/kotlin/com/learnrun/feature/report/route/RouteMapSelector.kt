@@ -9,7 +9,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.learnrun.core.designsystem.route.RouteCanvas
 import com.learnrun.core.designsystem.route.RouteMapData
-import com.learnrun.feature.report.BuildConfig
+import com.learnrun.core.map.KakaoMapAvailability
+import com.learnrun.core.map.KakaoMapConfig
+import com.learnrun.core.map.KakaoMapInitializer
 
 /** 경로 지도를 무엇으로 그릴지. */
 enum class RouteMapKind {
@@ -29,19 +31,14 @@ object RouteMapSelector {
         sdkInitialized: Boolean,
         abis: List<String>,
     ): RouteMapKind =
-        when {
-            !enabled -> RouteMapKind.CANVAS
-            appKey.isBlank() -> RouteMapKind.CANVAS
-            abis.none { it in KakaoMapInitializer.SUPPORTED_ABIS } -> RouteMapKind.CANVAS
-            !sdkInitialized -> RouteMapKind.CANVAS
-            else -> RouteMapKind.KAKAO
-        }
+        // 조건은 달리기 화면(017)과 같이 쓰도록 core:map에 있다.
+        if (KakaoMapAvailability.usable(enabled, appKey, sdkInitialized, abis)) RouteMapKind.KAKAO else RouteMapKind.CANVAS
 
     /** 이 빌드·기기의 선택. JVM 테스트와 x86_64 에뮬레이터는 항상 CANVAS다. */
     fun current(): RouteMapKind =
         choose(
-            enabled = BuildConfig.KAKAO_MAP_ENABLED,
-            appKey = BuildConfig.KAKAO_NATIVE_APP_KEY,
+            enabled = KakaoMapConfig.enabled,
+            appKey = KakaoMapConfig.appKey,
             sdkInitialized = KakaoMapInitializer.isInitialized,
             abis = Build.SUPPORTED_ABIS?.toList().orEmpty(),
         )
