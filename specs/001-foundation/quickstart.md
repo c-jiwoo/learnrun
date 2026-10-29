@@ -53,6 +53,8 @@ cd android
 ./gradlew :app:installServerDebug -Plearnrun.apiBaseUrl=http://10.0.2.2:8080/api/v1/
 ```
 
+로컬 서버는 http라 debug 빌드만 `10.0.2.2`·`localhost`·`127.0.0.1`의 cleartext를 허용한다(`android/app/src/debug/res/xml/debug_network_security_config.xml`). 다른 주소의 http와 release·benchmark 빌드의 http는 막힌다. 실기기는 `adb reverse tcp:8080 tcp:8080` 뒤 `-Plearnrun.apiBaseUrl=http://127.0.0.1:8080/api/v1/`로 설치한다. 로컬 서버에서 Google 로그인까지 하려면 서버 `LEARNRUN_GOOGLE_CLIENT_IDS`에 `learnrun.googleServerClientId`와 같은 Web client ID를 준다.
+
 `fakeDebug`는 Room + FakeFoundationApi, `serverDebug`는 Room + Retrofit adapter다. 두 variant 모두 `core/fixtures`의 debug 메뉴로 샘플을 넣을 수 있다.
 
 ## 3. 자동 테스트
