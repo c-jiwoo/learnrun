@@ -72,6 +72,7 @@ internal fun KakaoRunMap(
     // 카메라가 움직일 때마다 올려 지도 좌표 → 화면 좌표를 다시 구한다.
     var cameraMoves by remember { mutableIntStateOf(0) }
     val lines = remember { KakaoRouteLines() }
+    val shift = remember { CameraShift() }
 
     BoxWithConstraints(modifier) {
         val description = runMapDescription(args.contentDescription, args.dot)
@@ -95,7 +96,11 @@ internal fun KakaoRunMap(
                         },
                         object : KakaoMapReadyCallback() {
                             override fun onMapReady(kakaoMap: KakaoMap) {
-                                kakaoMap.setOnCameraMoveEndListener { _, _, _ -> cameraMoves += 1 }
+                                kakaoMap.setOnCameraMoveEndListener { movedMap, _, _ ->
+                                    // 첫 이동이 끝난 뒤에야 화면 좌표가 새 카메라 기준이라, 가운데 맞춤 보정은 여기서 한다(T072).
+                                    shift.apply(movedMap)
+                                    cameraMoves += 1
+                                }
                                 // 손동작으로 움직이면 따라가기를 멈춘다. 코드로 옮긴 카메라는 GestureType.Unknown으로 온다(구현 때 2.15.2에서 확인).
                                 kakaoMap.setOnCameraMoveStartListener { _, gesture ->
                                     if (gesture !=
@@ -136,7 +141,7 @@ internal fun KakaoRunMap(
             ready ?: return@LaunchedEffect
             when (args.mode) {
                 LiveRouteCameraMode.FOLLOW -> {
-                    current?.let { ready.centerInView(it.latLng(), FOLLOW_ZOOM, view) }
+                    current?.let { ready.centerInView(it.latLng(), FOLLOW_ZOOM, view, shift) }
                 }
 
                 LiveRouteCameraMode.FIT_ALL -> {
@@ -145,13 +150,13 @@ internal fun KakaoRunMap(
                         // 경로가 한 점이거나 아주 짧으면 맞출 상자가 없어 SDK가 타일 없는 확대 수준까지 들어간다(T071).
                         // 그때는 따라가기와 같은 확대 수준으로 가운데에 둔다.
                         if (it.north - it.south < MIN_FIT_SPAN_DEGREES && it.east - it.west < MIN_FIT_SPAN_DEGREES) {
-                            ready.centerInView(center, FOLLOW_ZOOM, view)
+                            ready.centerInView(center, FOLLOW_ZOOM, view, shift)
                         } else {
-                            // 가려지는 위아래 높이만큼 여백을 잡아 맞춘 뒤, 경로 가운데를 가려지지 않는 영역 가운데로 옮긴다.
+                            // 가려지는 위아래 높이만큼 여백을 잡아 맞춘다. 맞춘 경로 가운데는 이동이 끝난 뒤 가려지지 않는 영역 가운데로 옮긴다.
                             val corners = arrayOf(LatLng.from(it.south, it.west), LatLng.from(it.north, it.east))
                             val padding = maxOf(padPx.side, (padPx.top + padPx.bottom) / 2)
+                            shift.request(view)
                             ready.moveCamera(CameraUpdateFactory.fitMapPoints(corners, padding))
-                            ready.centerInView(center, zoom = null, view)
                         }
                     }
                 }
@@ -231,19 +236,34 @@ private data class KakaoView(
 }
 
 /**
- * [target]을 가려지지 않는 영역 가운데에 둔다(T072). 먼저 지도 가운데로 옮긴 뒤, 원하는 자리와의 차이만큼
- * 화면 좌표로 카메라를 한 번 더 옮긴다. [zoom]이 null이면 지금 확대 수준을 그대로 둔다.
+ * 가운데 맞춤 보정. [target]을 지도 가운데로 옮긴 뒤(첫 이동), 카메라 이동이 끝나면 [apply]가 원하는 자리와의 차이만큼
+ * 화면 좌표로 한 번 더 옮긴다. moveCamera 직후에는 화면 좌표가 이전 카메라 기준이라 바로 계산하면 엉뚱한 곳으로 간다(T072).
  */
+private class CameraShift {
+    private var pending: KakaoView? = null
+
+    fun request(view: KakaoView) {
+        pending = view.takeIf { it.centerX != it.width / 2 || it.centerY != it.height / 2 }
+    }
+
+    fun apply(map: KakaoMap) {
+        val view = pending ?: return
+        pending = null
+        val dx = view.centerX - view.width / 2
+        val dy = view.centerY - view.height / 2
+        map.fromScreenPoint(view.width / 2 - dx, view.height / 2 - dy)?.let { map.moveCamera(CameraUpdateFactory.newCenterPosition(it)) }
+    }
+}
+
+/** [target]을 가려지지 않는 영역 가운데에 둔다(T072). [zoom]이 null이면 지금 확대 수준을 그대로 둔다. */
 private fun KakaoMap.centerInView(
     target: LatLng,
     zoom: Int?,
     view: KakaoView,
+    shift: CameraShift,
 ) {
+    shift.request(view)
     moveCamera(if (zoom != null) CameraUpdateFactory.newCenterPosition(target, zoom) else CameraUpdateFactory.newCenterPosition(target))
-    val dx = view.centerX - view.width / 2
-    val dy = view.centerY - view.height / 2
-    if (dx == 0 && dy == 0) return
-    fromScreenPoint(view.width / 2 - dx, view.height / 2 - dy)?.let { moveCamera(CameraUpdateFactory.newCenterPosition(it)) }
 }
 
 /** 카카오맵 경로 선 색·굵기(px). DESIGN.md 페이스·GPS 색 토큰에서 만든다. */
