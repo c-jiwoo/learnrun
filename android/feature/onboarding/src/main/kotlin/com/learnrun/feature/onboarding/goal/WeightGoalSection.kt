@@ -77,6 +77,7 @@ data class WeightGoalInput(
  *
  * 온보딩 목표 화면은 [GoalViewModel]이 같은 상태 함수([withCurrentKg]·[weightSubmission] 등)로 체중 입력을 들고 있다(T068).
  * 이 ViewModel은 체중 입력만 따로 띄울 때 쓴다.
+ * `HealthWeightReader`의 실제 바인딩은 T085에서 연결했다.
  */
 class WeightGoalViewModel(
     private val health: HealthWeightReader,

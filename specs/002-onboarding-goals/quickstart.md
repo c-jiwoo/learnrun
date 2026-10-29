@@ -1,6 +1,6 @@
 # Quickstart: 002 온보딩 검증
 
-준비물·서버 실행·variant 설치는 [001 quickstart](../001-foundation/quickstart.md) §1~2와 같다. 데이터 규칙은 [data-model.md](data-model.md), 계약은 [contracts/](contracts/)를 기준으로 한다. 013·011·012 구현 없이 `core/fixtures`의 fake port로 모든 시나리오를 돌린다.
+준비물·서버 실행·variant 설치는 [001 quickstart](../001-foundation/quickstart.md) §1~2와 같다. 데이터 규칙은 [data-model.md](data-model.md), 계약은 [contracts/](contracts/)를 기준으로 한다. 단위 테스트는 `core/fixtures`의 fake port를 쓰고, 실제 011·012 저장소와 002의 연결은 아래 통합 테스트로 검증한다. OS 권한·알람·외부 서버는 테스트에서 대역을 쓴다.
 
 ## 1. 자동 테스트
 
@@ -10,10 +10,14 @@ cd android
 ./gradlew :core:domain:test --tests 'com.learnrun.core.domain.onboarding.*'
 
 # 진행 상태 Room 저장·이어 가기·outbox
-./gradlew :core:data:testFakeDebugUnitTest --tests '*Onboarding*'
+./gradlew :core:data:testFakeDebugUnitTest --tests '*Onboarding*' --tests '*WeightGoalSaveTest'
+
+# 실제 002·012 저장소, Room, 앱 내비게이션과 알림 slot 연결(JVM·Robolectric)
+./gradlew :app:testFakeDebugUnitTest --tests '*OnboardingExternalIntegrationTest' --tests '*OnboardingGateNavigationTest'
+./gradlew :app:testServerDebugUnitTest --tests '*OnboardingExternalIntegrationTest' --tests '*OnboardingGateNavigationTest'
 
 # 화면 흐름 (에뮬레이터 필요)
-./gradlew :feature:onboarding:connectedFakeDebugAndroidTest
+./gradlew :feature:onboarding:connectedDebugAndroidTest
 
 cd ../server
 # GoalInputPolicy, /me/onboarding, 예약 생성 검사 (Testcontainers)

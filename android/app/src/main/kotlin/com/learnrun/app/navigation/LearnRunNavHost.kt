@@ -341,6 +341,13 @@ fun LearnRunNavHost(
     },
     onOpenRecordGraph: ((Id) -> Unit)? = null,
     onboardingGraph: OnboardingGraph? = null,
+    onboardingReminder: @Composable (onDone: () -> Unit, onSkip: () -> Unit) -> Unit = { onDone, onSkip ->
+        com.learnrun.feature.engagement.onboarding.RunReminderPrompt(
+            viewModel = hiltViewModel(),
+            onDone = onDone,
+            onSkip = onSkip,
+        )
+    },
     onboardingCompleted: Flow<Boolean>? = null,
     // 014 친구 화면과 링크로 받은 친구 코드. friendsEnabled가 꺼져 있으면 쓰지 않는다.
     friends: FriendsScreens? = null,
@@ -466,12 +473,12 @@ fun LearnRunNavHost(
                 }
             }
             // 002 온보딩(T154). 마치면 권한 설명 → 배터리 안내 → 005 첫 측정 시작 순서로 간다(FR-006). 온보딩으로는 돌아오지 않는다.
-            // 알림 단계는 012 RunReminderPrompt가 들어오기 전까지 건너뛰기만 있는 자리 표시다. 첫 실행 흐름이라 하단 탭은 숨긴다.
+            // 012 RunReminderPrompt가 알림 설정을 저장하고, 002는 onDone·onSkip 결과로 온보딩을 완료한다. 첫 실행 흐름이라 하단 탭은 숨긴다.
             if (onboardingGraph != null) {
                 onboardingGraph(
                     this,
                     navController,
-                    { _, onSkip -> ReminderPlaceholder(onSkip = onSkip) },
+                    onboardingReminder,
                     {
                         navController.navigate(LearnRunRoutes.PERMISSION) {
                             popUpTo(LearnRunRoutes.ONBOARDING) { inclusive = true }
