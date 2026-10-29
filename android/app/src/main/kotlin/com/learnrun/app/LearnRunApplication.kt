@@ -17,6 +17,7 @@ import com.learnrun.core.data.report.RecordCardImageStartup
 import com.learnrun.core.data.report.UploadHoldStartup
 import com.learnrun.core.data.stage.JudgementApplier
 import com.learnrun.core.data.sync.ConnectivitySyncTrigger
+import com.learnrun.core.data.sync.OutboxSyncTrigger
 import com.learnrun.core.data.watch.GmsWatchMessageChannel
 import com.learnrun.core.data.watch.WatchAccountDeletionCoordinator
 import com.learnrun.core.data.watch.WatchAvailabilityObserver
@@ -45,6 +46,10 @@ class LearnRunApplication :
     // 연결이 돌아오면 네트워크 오류 backoff를 기다리지 않고 바로 보낸다(SC-006).
     @Inject
     lateinit var connectivitySyncTrigger: ConnectivitySyncTrigger
+
+    // 온보딩·프로필·체중·stage 등 outbox에 쓴 로컬 변경을 다음 앱 실행까지 미루지 않고 보낸다(001 T188).
+    @Inject
+    lateinit var outboxSyncTrigger: OutboxSyncTrigger
 
     // 003: 시작 강도·교체를 고르기 전에 축·목표가 바뀌면 같은 측정값으로 제안을 다시 만든다(FR-002).
     @Inject
@@ -127,6 +132,7 @@ class LearnRunApplication :
         runCompletedSubscriber.install()
         activityTracker.install(this)
         connectivitySyncTrigger.install()
+        outboxSyncTrigger.install()
         pendingProposalRefresher.install()
         judgementApplier.install()
         uploadHoldStartup.install()

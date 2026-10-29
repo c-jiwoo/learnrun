@@ -70,6 +70,10 @@ interface OutboxDao {
     @Query("SELECT COUNT(*) FROM outbox")
     fun observeCount(): Flow<Int>
 
+    /** 새 행이 생겼는지 보려고 쓴다([com.learnrun.core.data.sync.OutboxSyncTrigger]). Room이 커밋 뒤에만 다시 읽는다. */
+    @Query("SELECT mutation_id FROM outbox")
+    fun observeMutationIds(): Flow<List<String>>
+
     @Query("SELECT COUNT(*) FROM outbox WHERE state = 'CONFLICT'")
     fun observeConflictCount(): Flow<Int>
 
