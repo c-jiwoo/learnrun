@@ -185,7 +185,7 @@ Epic: S15P31E104-234
 
 Phase 7~9는 2026-10-29 spec 갱신(US4·US5, FR-024 수정·FR-025~035, SC-010~014)으로 더했다. 태스크 ID는 이미 쓰인 T078~T080 다음인 T081부터 쓴다. 전제: S15P31E104-340(MR !310: 시뮬레이터 화면 세션 복원·본 앱 달리기 차단·러너 값 변경 표시·대시보드 재접속과 ping·닫힌 로그 쓰기 수정)이 dev에 머지돼 있다. fake flavor 반영 모드의 신뢰는 S15P31E104-342(가짜 서버 상태 저장)에 기댄다.
 
-## Phase 7: User Story 4 - 현장 테스트에서 결과 판정과 연결을 바로 한다 (Priority: P2)
+## Phase 7: User Story 4 - 현장 테스트에서 결과 판정과 연결을 바로 한다 (Priority: P2) (S15P31E104-348)
 
 **Goal**: 실행이 끝나면 기대 결과를 항목별로 판정해 앱과 웹에 보이고, PC 명령 하나로 대시보드에 접속하며, 웹에서 시나리오를 골라 실행을 시작·중단한다.
 
@@ -193,7 +193,7 @@ Phase 7~9는 2026-10-29 spec 갱신(US4·US5, FR-024 수정·FR-025~035, SC-010~
 
 ### Tests for User Story 4
 
-- [ ] T081 [P] [US4] 결과 판정 테스트: 모두 통과면 PASSED, 하나라도 실패면 FAILED와 가장 이른 atMs의 firstMismatch, 중단 실행은 마지막 가상 시각 뒤 항목과 결과에 없는 path를 NOT_EVALUABLE로(실패로 세지 않음), comparison=DISABLED면 NOT_COMPARED와 reasons, assertions가 비면 NO_ASSERTIONS (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/judge/ExecutionJudgeTest.kt)
+- [x] T081 [P] [US4] 결과 판정 테스트: 모두 통과면 PASSED, 하나라도 실패면 FAILED와 가장 이른 atMs의 firstMismatch, 중단 실행은 마지막 가상 시각 뒤 항목과 결과에 없는 path를 NOT_EVALUABLE로(실패로 세지 않음), comparison=DISABLED면 NOT_COMPARED와 reasons, assertions가 비면 NO_ASSERTIONS (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/judge/ExecutionJudgeTest.kt)
 - [ ] T082 [P] [US4] 판정 일치 테스트: harness로 기본 시나리오를 실행해 앱 경로(실행 로그·저장 기록에서 결과 JSON 조립)의 판정이 JVM 결과 JSON으로 `AssertionEvaluator`를 돌린 판정과 항목별로 100% 같다(SC-010) (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/judge/JudgementParityTest.kt)
 - [ ] T083 [P] [US4] 웹 실행 명령 테스트: `execution.start`는 READY·COMPLETED·STOPPED·FAILED에서만, 실행 중 INVALID_STATE, 로그인 전 NOT_SIGNED_IN, 본 앱 달리기 중 APP_RUN_ACTIVE, 모르는 이름 UNKNOWN_SCENARIO. 웹에서 시작한 실행은 storageMode=TEST·시나리오 러너 값이고 origin=WEB. `execution.stop`은 PLAYING·PAUSED에서만. 두 명령의 command.result는 누적 로그에 없고 보낸 소켓에만 온다 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/server/ExecutionCommandTest.kt)
 - [ ] T084 [P] [US4] 서버 1.1.0 테스트: protocolVersion 1.1.0만 받고 1.0.0은 VERSION_UNSUPPORTED, `GET /scenarios` 목록, `GET /executions/{id}/judgement`는 판정 전 404 NOT_JUDGED·판정 뒤 ExecutionJudgement, 서버를 켜면 토큰 파일이 생기고 끄면 지워진다 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/server/SimulatorServerAuthTest.kt)
@@ -218,7 +218,7 @@ Phase 7~9는 2026-10-29 spec 갱신(US4·US5, FR-024 수정·FR-025~035, SC-010~
 
 ---
 
-## Phase 8: User Story 5 - 시뮬레이터 기록을 본 앱에 반영한다 (Priority: P3)
+## Phase 8: User Story 5 - 시뮬레이터 기록을 본 앱에 반영한다 (Priority: P3) (S15P31E104-349)
 
 **Goal**: 실행 전에 저장 공간을 "본 앱에 반영"으로 고르면 백업 뒤 운영 계정에 기록하고, 본 앱 기록·결과·스테이지·연속 기록에서 확인한 뒤 되돌린다. 측정 전 계정에서 첫 측정 시나리오로 첫 측정 이후 흐름까지 이어 본다.
 
@@ -249,7 +249,7 @@ Phase 7~9는 2026-10-29 spec 갱신(US4·US5, FR-024 수정·FR-025~035, SC-010~
 
 ---
 
-## Phase 9: Polish (US4·US5)
+## Phase 9: Polish (US4·US5) (S15P31E104-350)
 
 **Purpose**: 새 기능의 릴리스 제외와 실기기 확인. Phase 6의 미완료 T074~T077과는 따로 한다.
 
