@@ -57,6 +57,9 @@ class AssessmentNavigation(
     val toMeasurementStart: () -> Unit,
     // 시작 강도·교체를 고른 뒤 → 스테이지 홈
     val onFinished: () -> Unit,
+    // 무효 측정 결과 지도(017 US4). app이 이 run의 저장 경로를 카카오맵(못 쓰면 지도 배경 없는 경로)으로 그린다.
+    // null이면 지금처럼 가상 지도를 그린다(화면 뼈대 테스트).
+    val runRouteMap: (@Composable (runId: Id, modifier: Modifier) -> Unit)? = null,
 )
 
 /**
@@ -78,6 +81,7 @@ fun NavGraphBuilder.assessmentGraph(
                 viewModel = viewModel(key = "assessment-result-$runId") { AssessmentResultViewModel(repository, runId) },
                 onProposal = navigation.toProposal,
                 onRetry = navigation.toMeasurementStart,
+                routeMap = navigation.runRouteMap?.let { map -> { modifier -> map(runId, modifier) } },
             )
         }
     }

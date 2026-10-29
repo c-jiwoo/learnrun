@@ -68,6 +68,7 @@ fun AssessmentResultRoute(
     viewModel: AssessmentResultViewModel,
     onProposal: (Id) -> Unit,
     onRetry: () -> Unit,
+    routeMap: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val proposal by viewModel.proposal.collectAsStateWithLifecycle()
@@ -78,6 +79,7 @@ fun AssessmentResultRoute(
         onNext = viewModel::onNext,
         onRetry = onRetry,
         onRetrySave = viewModel::retryInvalidSave,
+        routeMap = routeMap,
     )
 }
 
@@ -90,6 +92,7 @@ fun AssessmentResultScreen(
     onRetrySave: () -> Unit,
     modifier: Modifier = Modifier,
     onClose: (() -> Unit)? = null,
+    routeMap: (@Composable (Modifier) -> Unit)? = null,
 ) {
     when (state) {
         AssessmentResultUiState.Loading -> {
@@ -122,6 +125,7 @@ fun AssessmentResultScreen(
                 onRetry = if (state.saveFailed) onRetrySave else onRetry,
                 modifier = modifier,
                 onClose = onClose,
+                routeMap = routeMap,
             )
         }
     }
