@@ -173,6 +173,7 @@ class RunEngine(
 
     // finish·retryFinish는 음성 대기·저장에서 suspend한다. 한 스레드라도 그 사이 다른 호출이 끼어들지 않게 묶는다.
     private val finishLock = Mutex()
+    private var finishSaveError: DomainError? = null
 
     /** 종료 확정까지 끝났으면 true. */
     var finished: Boolean = false
@@ -585,7 +586,11 @@ class RunEngine(
 
     private suspend fun finishLocked(requested: FinishReason): DomainResult<Unit> {
         if (finished) return DomainResult.Success(Unit)
-        if (finalTracking != null) return persist()
+        if (finalTracking != null) {
+            // 첫 FINISH 전송이 끊김으로 실패했을 수 있다. 저장 재시도도 같은 종료 의도를 워치에 다시 알린다.
+            emit(RunEvent.Finishing(finishReason ?: requested))
+            return persist()
+        }
         val reason = finishReason ?: requested
         finishReason = reason
         pendingFinish = null
@@ -597,6 +602,8 @@ class RunEngine(
         emit(RunEvent.Finishing(reason))
         publish(sampleAt(nowNanos))
         awaitVoiceStarted()
+        // 최종 요약 검증·확정이 실패해도 마지막 10초 이후의 유효한 진행분은 복구할 수 있게 먼저 쓴다.
+        checkpoint(nowNanos)
         finalTracking = buildFinal(reason, nowNanos)
         return persist()
     }
@@ -644,7 +651,9 @@ class RunEngine(
     private suspend fun persist(): DomainResult<Unit> {
         val tracking = finalTracking ?: return DomainResult.Success(Unit)
         val reason = finishReason ?: FinishReason.USER
-        session = sessionRecord(now()).copy(state = RunSessionState.FINISHING, finishReason = reason)
+        session = session.copy(state = RunSessionState.FINISHING, finishReason = reason)
+        finishSaveError = null
+        publish(sampleAt(now()))
         // 009 짧은 기록은 사용자가 보관할지 답할 때까지 서버 전송을 보류한다. 종료 tracking과 한 트랜잭션에 쓴다(FR-006).
         val holdUpload = ShortRunPolicy.shouldHold(context.kind, tracking)
         // Room 예외도 저장 실패로 보고 FINISHING으로 남겨 다시 시도한다(FR-004).
@@ -655,6 +664,9 @@ class RunEngine(
             // 시작 실패는 시작한 쪽이 실패로 받는다. 결과 화면으로 보내지 않는다.
             if (reason != FinishReason.START_FAILED) holder.markFinished(context.runId)
             holder.clear()
+        } else if (result is DomainResult.Failure) {
+            finishSaveError = result.error
+            publish(sampleAt(now()))
         }
         return result
     }
@@ -891,6 +903,7 @@ class RunEngine(
             policyState = policy.encodeState(policyState),
             paceCoachState = paceCoach.encode(),
             ruleVersion = config.version,
+            finishReason = finishReason,
         )
 
     // ---------- 화면·샘플 ----------
@@ -952,6 +965,7 @@ class RunEngine(
                 watchStartFailed = watchStartFailed,
                 watchDisconnected = cadence.watchDisconnected,
                 watchStatus = cadence.watchStatus,
+                finishSaveError = finishSaveError,
             ),
         )
     }

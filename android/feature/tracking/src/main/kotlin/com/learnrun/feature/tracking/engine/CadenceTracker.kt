@@ -10,6 +10,7 @@ import com.learnrun.core.domain.tracking.CadenceCalculator
 import com.learnrun.core.domain.tracking.StepReading
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.domain.tracking.WatchLiveSample
+import com.learnrun.core.domain.watch.HeartRatePolicy
 import com.learnrun.core.domain.watch.WatchStatus
 import java.time.Instant
 
@@ -91,8 +92,8 @@ internal class CadenceTracker(
         if (source != CadenceSource.WATCH) return
         val nanos = sample.elapsedRealtimeNanos
         // null은 이번 이벤트에 없는 항목이다. 다른 센서의 최신값과 측정 시각은 유지한다.
-        if (sample.heartRateBpm != null && (latestHeartRate == null || nanos > latestHeartRate!!.elapsedRealtimeNanos)) {
-            latestHeartRate = sample
+        if ((sample.heartRateBpm ?: 0) > 0 && (latestHeartRate == null || nanos > latestHeartRate!!.elapsedRealtimeNanos)) {
+            latestHeartRate = sample.copy(trusted = HeartRatePolicy.isTrusted(sample.heartRateBpm, sample.trusted))
         }
         if (sample.cadenceSpm != null && (latestCadence == null || nanos > latestCadence!!.elapsedRealtimeNanos)) latestCadence = sample
     }

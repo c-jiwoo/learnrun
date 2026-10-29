@@ -57,6 +57,7 @@ class RunFinishSyncTest {
     @Test fun `종료 저장 실패에는 요청하지 않고 성공한 재시도에서만 요청한다`() =
         runTest {
             val id = store.startRun()
+            assertEquals(DomainResult.Success(Unit), store.writer.checkpoint(store.session(id), null))
             store.account.failOn("outbox")
             assertTrue(store.writer.finish(store.session(id), store.finished(id)) is DomainResult.Failure)
             assertEquals(emptyList<SyncReason>(), store.sync.reasons)
