@@ -15,6 +15,7 @@ import com.learnrun.app.simulator.SimulatorSession.RunOptions
 import com.learnrun.app.simulator.SimulatorSession.StartState
 import com.learnrun.app.simulator.SimulatorSession.StorageMode
 import com.learnrun.app.simulator.di.SimulatorServerFactory
+import com.learnrun.app.simulator.hasStage
 import com.learnrun.app.simulator.judge.ComparisonMode
 import com.learnrun.app.simulator.judge.ComparisonReason
 import com.learnrun.app.simulator.server.SimulatorServer
@@ -160,6 +161,7 @@ class SimulatorViewModel
                     backupCreatedAt = local.backup?.createdAt?.let(BACKUP_TIME::format),
                     backupAvailable = local.backup?.state == OperationalBackup.State.AVAILABLE,
                     backupMessage = local.backupMessage,
+                    scenarioHasStage = local.scenario?.let(::hasStage) == true,
                     notCompared = notCompared(local, prepared != null),
                     dialog = local.dialog,
                 )

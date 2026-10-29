@@ -81,6 +81,8 @@ data class SimulatorUiState(
     val backupCreatedAt: String? = null,
     val backupAvailable: Boolean = false,
     val backupMessage: String? = null,
+    // 고른 시나리오의 initialData에 스테이지가 있다. 시나리오 초기 상태로 반영하면 서버가 그 스테이지를 거절한다.
+    val scenarioHasStage: Boolean = false,
     // 실행 전에 알려 줄 비교하지 않을 이유(러너 값 변경·준비 코스 사용·지금 계정 상태).
     val notCompared: List<ComparisonReason> = emptyList(),
     val dialog: SimulatorDialog? = null,
@@ -167,6 +169,7 @@ object SimulatorTestTags {
     const val START_CURRENT = "simulator_start_current"
     const val RESTORE = "simulator_restore"
     const val NOT_COMPARED = "simulator_not_compared"
+    const val STAGE_WARNING = "simulator_stage_warning"
 
     fun scenario(name: String) = "simulator_scenario_$name"
 }
@@ -482,6 +485,19 @@ private fun StorageCard(
                 style = typography.bodySmall,
                 color = colors.cautionText,
             )
+            if (state.startState == StartState.SCENARIO && state.scenarioHasStage) {
+                Text(
+                    text =
+                        if (state.serverFlavor) {
+                            "이 시나리오의 스테이지는 서버 규칙을 거친 값이 아니라 서버가 거절한다. 서버 빌드에서는 이 조합으로 시작하지 않는다. 지금 계정 상태를 고른다."
+                        } else {
+                            "이 시나리오의 스테이지는 서버 규칙을 거친 값이 아니라 가짜 서버 동기화가 막힌다. 본 앱 화면만 확인하고 되돌리기로 돌아간다."
+                        },
+                    style = typography.bodySmall,
+                    color = colors.cautionText,
+                    modifier = Modifier.testTag(SimulatorTestTags.STAGE_WARNING),
+                )
+            }
         }
         state.backupCreatedAt?.let { createdAt ->
             Text(
