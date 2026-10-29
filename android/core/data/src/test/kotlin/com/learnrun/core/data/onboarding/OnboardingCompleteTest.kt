@@ -28,6 +28,7 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -38,8 +39,7 @@ import org.robolectric.annotation.Config
 import retrofit2.Response
 import java.time.Duration
 
-// T047. 완료 조건(data-model 2절, FR-024·SC-002): 경험·맞춤 질문 답·달리기 스테이지 축·주간 빈도, RECORD면 목표 거리.
-// WEIGHT 축은 체중 목표 후속 설계 전까지 완료할 수 없다(GOAL_AXIS_UNAVAILABLE).
+// T047·T100. 완료 조건(data-model 2절, FR-024·SC-002): 경험·맞춤 질문 답·축·주간 빈도, RECORD면 목표 거리, WEIGHT면 현재 체중.
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class OnboardingCompleteTest {
@@ -156,15 +156,22 @@ class OnboardingCompleteTest {
         }
 
     @Test
-    fun `체중 줄이기 축으로는 아직 완료할 수 없다`() =
+    fun `체중 줄이기는 현재 체중이 있으면 완료한다`() =
         runTest {
-            givenProfile(complete.copy(axis = Axis.WEIGHT, goal = null, currentWeightKg = 70.0))
+            givenProfile(complete.copy(axis = Axis.WEIGHT, goal = Goal(Axis.WEIGHT, targetWeightKg = 63.0), currentWeightKg = 70.0))
             givenReminderSaved()
 
-            assertEquals(
-                DomainError.Validation(OnboardingRepositoryImpl.GOAL_AXIS_UNAVAILABLE, "axis"),
-                repository.complete().errorOrNull(),
-            )
+            assertNull(repository.complete().errorOrNull())
+            assertNotNull(progress().completedAt)
+        }
+
+    @Test
+    fun `체중 줄이기인데 현재 체중이 없으면 완료하지 않는다`() =
+        runTest {
+            givenProfile(complete.copy(axis = Axis.WEIGHT, goal = null, currentWeightKg = null))
+            givenReminderSaved()
+
+            assertEquals(incomplete("currentWeightKg"), repository.complete().errorOrNull())
             assertNull(progress().completedAt)
         }
 

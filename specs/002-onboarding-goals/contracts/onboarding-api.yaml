@@ -31,8 +31,9 @@ paths:
         completedAt은 lastSavedStep=COMPLETED일 때만 넣을 수 있고 아니면 400이다.
         COMPLETED 저장은 프로필에 experience, continuousRunAnswerMinutes, axis, weeklyFrequency가 있고
         RECORD면 targetDistanceMeters가 있어야 하며 아니면 422 ONBOARDING_INCOMPLETE다.
-        현재 달리기 스테이지 축은 DURATION·DISTANCE·RECORD뿐이다. WEIGHT 프로필로 COMPLETED를
-        요청하면 422 GOAL_AXIS_UNAVAILABLE이며, 체중 목표와 달리기 단계의 연결은 후속 설계한다.
+        WEIGHT 프로필도 COMPLETED로 저장할 수 있다(2026-10-29). 스테이지는 WEIGHT를 목표 없는 DURATION으로
+        해석한다. 서버는 현재 체중을 검사하지 않고 앱이 완료 전에 확인한다. GOAL_AXIS_UNAVAILABLE은 이전 서버 응답
+        호환용으로 enum에만 남긴다.
         프로필 단계 값이 함께 바뀐 경우 클라이언트는 PATCH /me/profile을 먼저 보낸다(outbox 순서).
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/OnboardingProgressMutation'}}}}
       responses:

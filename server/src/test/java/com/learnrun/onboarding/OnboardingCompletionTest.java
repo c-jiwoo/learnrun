@@ -22,8 +22,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 /**
  * T047: {@code PUT /me/onboarding}의 COMPLETED 저장 조건(data-model 2절, FR-024·SC-002). 프로필에 경험·맞춤 질문
- * 답·달리기 스테이지 축·주간 빈도가 있어야 하고, RECORD면 목표 거리도 있어야 한다(422 ONBOARDING_INCOMPLETE). WEIGHT 축은 체중 목표 후속
- * 설계 전까지 완료할 수 없다(422 GOAL_AXIS_UNAVAILABLE). Docker 없이 도는 embedded PostgreSQL 기반이다.
+ * 답·축·주간 빈도가 있어야 하고, RECORD면 목표 거리도 있어야 한다(422 ONBOARDING_INCOMPLETE). WEIGHT 축도 완료할 수 있고 현재 체중은
+ * 서버가 검사하지 않는다(2026-10-29, T100). Docker 없이 도는 embedded PostgreSQL 기반이다.
  */
 class OnboardingCompletionTest extends EmbeddedPostgresSpringTest {
   private static final String ONBOARDING = API + "/me/onboarding";
@@ -82,14 +82,29 @@ class OnboardingCompletionTest extends EmbeddedPostgresSpringTest {
   }
 
   @Test
-  @DisplayName("체중 줄이기 축으로는 아직 완료할 수 없다")
-  void rejectsWeightAxis() {
+  @DisplayName("체중 줄이기 축도 완료한다")
+  void completesWithWeightAxis() {
     Map<String, Object> fields = required();
     fields.put("axis", "WEIGHT");
     fields.put("currentWeightKg", 70.0);
     patchProfile(fields);
 
-    assertRejected(putCompleted(), "GOAL_AXIS_UNAVAILABLE", "axis");
+    MvcResult result = putCompleted();
+
+    assertEquals(200, result.getResponse().getStatus(), body(result));
+    assertEquals("COMPLETED", json(result).get("lastSavedStep").asText());
+  }
+
+  @Test
+  @DisplayName("체중 줄이기의 현재 체중은 서버가 검사하지 않는다")
+  void completesWithWeightAxisWithoutCurrentWeight() {
+    Map<String, Object> fields = required();
+    fields.put("axis", "WEIGHT");
+    patchProfile(fields);
+
+    MvcResult result = putCompleted();
+
+    assertEquals(200, result.getResponse().getStatus(), body(result));
   }
 
   // 순서상 주간 빈도가 마지막이라 001 잠금(주간 빈도가 있으면 축·목표 PATCH 금지)에 걸리지 않게 한 번에 보낸다.
