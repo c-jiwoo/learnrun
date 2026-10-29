@@ -53,4 +53,5 @@
     <string name="chart_cursor_no_value">값 없음</string>
     <!-- 상단 바(LearnRunTopBar) 뒤로 버튼 -->
     <string name="top_bar_back">뒤로</string>
+    <string name="heart_rate_sparse">심박이 드문드문 들어왔어요</string>
 </resources>

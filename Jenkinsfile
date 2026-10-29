@@ -21,8 +21,167 @@ import groovy.json.JsonOutput
 @groovy.transform.Field String builtValue = ''
 // 실패한 단계 이름. MR 실패 댓글에 쓴다.
 @groovy.transform.Field List failedStages = []
+// 검사할 Android 모듈. null이면 전체를 검사한다(androidScope).
+@groovy.transform.Field List androidModules = null
 // Mattermost 알림에 쓰는 MR 작성자. 트리거한 사람(`/jenkins`를 단 사람)과 다를 수 있어 GitLab에서 직접 읽는다.
 @groovy.transform.Field String mrAuthor = ''
+
+// 모듈마다 그 모듈을 쓰는 모듈 목록. 각 build.gradle.kts의 project(":...")를 읽는다(test 의존 포함).
+def androidUsers() {
+    def out = sh(returnStdout: true, script: '''cd android && grep -oE 'project\\(":[^"]+"\\)' */build.gradle.kts */*/build.gradle.kts || true''').trim()
+    def users = [:]
+    for (line in out.split('\n')) {
+        def i = line.indexOf('/build.gradle.kts:')
+        if (i < 0) {
+            continue
+        }
+        def user = ':' + line.substring(0, i).replace('/', ':')
+        def dep = line.substring(line.indexOf('"') + 1, line.lastIndexOf('"'))
+        if (dep == user) {
+            continue
+        }
+        if (!users.containsKey(dep)) {
+            users[dep] = []
+        }
+        if (!users[dep].contains(user)) {
+            users[dep] << user
+        }
+    }
+    return users
+}
+
+// MR이 android 모듈의 src만 바꿨으면 그 모듈과, 그 모듈을 (간접으로라도) 쓰는 모듈만 검사한다.
+// 예: :core:data는 :app·:wear만 쓰고, feature는 :app만 쓴다. :core:domain·:core:fixtures는 거의 모든 모듈이 써서 전체를 검사한다.
+// 빌드 설정·lockfile·shared·Jenkinsfile을 건드리면 전체를 검사한다.
+def androidScope(List paths) {
+    if (!isMr()) {
+        return null
+    }
+    def mods = []
+    for (p in paths) {
+        if (p.startsWith('shared/') || p == 'Jenkinsfile') {
+            return null
+        }
+        if (!p.startsWith('android/')) {
+            continue
+        }
+        def parts = p.split('/')
+        String mod = null
+        if (parts.length > 3 && ['feature', 'core'].contains(parts[1]) && parts[3] == 'src') {
+            mod = ':' + parts[1] + ':' + parts[2]
+        } else if (parts.length > 2 && ['app', 'wear', 'prototype'].contains(parts[1]) && parts[2] == 'src') {
+            mod = ':' + parts[1]
+        }
+        if (mod == null) {
+            return null
+        }
+        if (!mods.contains(mod)) {
+            mods << mod
+        }
+    }
+    def users = androidUsers()
+    def i = 0
+    while (i < mods.size()) {
+        for (u in (users[mods[i]] ?: [])) {
+            if (!mods.contains(u)) {
+                mods << u
+            }
+        }
+        i++
+    }
+    if (mods.contains(':core:domain') || mods.contains(':core:fixtures')) {
+        return null
+    }
+    // benchmark는 전체 검사에서도 돌리지 않는다.
+    mods.remove(':benchmark')
+    return mods
+}
+
+// Android 검사를 가벼운 것부터 단계별 Gradle 실행으로 나눈다. 한 번에 돌리면 lint·Robolectric 테스트·컴파일이 겹쳐
+// 메모리 피크가 커진다. lint는 변형 하나(flavor가 있으면 fakeDebug)만 본다.
+def androidPhases(List mods) {
+    if (mods == null) {
+        return [
+            ['코드 스타일', 'ktlintCheck checkCoachPhrases'],
+            ['단위 테스트', ':core:domain:test :core:fixtures:test testFakeDebugUnitTest testDebugUnitTest'],
+            ['lint', 'lintFakeDebug lintDebug :core:domain:lintJvm :core:fixtures:lintJvm :core:simulator:lintJvm'],
+            ['APK', ':app:assembleFakeDebug :wear:assembleFakeDebug'],
+        ]
+    }
+    def style = []
+    def tests = []
+    def lint = []
+    def apk = []
+    for (m in mods) {
+        style << "${m}:ktlintCheck"
+        if (m == ':core:simulator') {
+            // JVM 모듈. 전체 검사와 같이 lint만 돌린다.
+            lint << "${m}:lintJvm"
+            continue
+        }
+        def variant = [':app', ':wear', ':core:data'].contains(m) ? 'FakeDebug' : 'Debug'
+        tests << "${m}:test${variant}UnitTest"
+        lint << "${m}:lint${variant}"
+        if (m == ':app' || m == ':wear') {
+            apk << "${m}:assembleFakeDebug"
+        }
+    }
+    def phases = [['코드 스타일', style.join(' ') + ' checkCoachPhrases']]
+    if (tests) {
+        phases << ['단위 테스트', tests.join(' ')]
+    }
+    phases << ['lint', lint.join(' ')]
+    if (apk) {
+        phases << ['APK', apk.join(' ')]
+    }
+    return phases
+}
+
+// 노트북 agent(라벨 android)가 붙어 있는지 본다. 20초 안에 executor를 못 받으면 없는 것으로 보고 EC2에서 빌드한다.
+def androidAgentReady() {
+    try {
+        timeout(time: 20, unit: 'SECONDS') {
+            node('android') {
+                echo "Android는 ${env.NODE_NAME}에서 빌드한다."
+            }
+        }
+        return true
+    } catch (e) {
+        echo '노트북 agent가 없어 EC2에서 Android를 빌드한다.'
+        return false
+    }
+}
+
+// agent workspace에 이 빌드와 같은 소스를 만든다. MR이면 컨트롤러가 합친 것과 같은 대상 커밋을 합친다.
+def checkoutForAndroid() {
+    checkout([$class: 'GitSCM',
+        branches: [[name: env.GIT_COMMIT]],
+        userRemoteConfigs: [[name: 'origin', url: 'https://lab.ssafy.com/s15-final/S15P31E104.git',
+                             credentialsId: 'gitlab-clone', refspec: '+refs/heads/*:refs/remotes/origin/*']]])
+    if (isMr() && env.TARGET_SHA) {
+        sh "git -c user.name=jenkins -c user.email=jenkins@localhost merge --no-edit --no-ff ${env.TARGET_SHA}"
+    }
+}
+
+// Android 검사 단계를 차례로 돈다. 출력은 실패 댓글(commentFailure)에 쓰려고 build-android.log에도 남긴다.
+def androidBuild(String gradleArgs) {
+    sh 'rm -f build-android.log'
+    dir('android') {
+        for (phase in androidPhases(androidModules)) {
+            sh """#!/bin/bash
+                set -eo pipefail
+                echo "== Android ${phase[0]}" | tee -a ../build-android.log
+                ./gradlew ${gradleArgs} ${phase[1]} 2>&1 | tee -a ../build-android.log
+            """
+        }
+        if (isDevPush) {
+            sh "./gradlew ${gradleArgs} :app:assembleServerDebug :wear:assembleServerDebug"
+        }
+    }
+    if (isDevPush) {
+        archiveArtifacts artifacts: 'android/app/build/outputs/apk/**/*.apk, android/wear/build/outputs/apk/**/*.apk', fingerprint: true
+    }
+}
 
 def readBuilt(String file) {
     return sh(script: "cat '${file}' 2>/dev/null || true", returnStdout: true).trim()
@@ -40,6 +199,8 @@ def changedFiles() {
         def targetSha = sh(script: "git rev-parse origin/${target}", returnStdout: true).trim()
         builtFile = "/var/jenkins_home/learnrun-built/mr-${env.gitlabMergeRequestIid}"
         builtValue = "${env.GIT_COMMIT} ${targetSha}"
+        // Android를 노트북 agent에서 빌드할 때 같은 대상 커밋을 합친다.
+        env.TARGET_SHA = targetSha
         if (readBuilt(builtFile) == builtValue) {
             skipBuild = true
             return ''
@@ -252,8 +413,9 @@ pipeline {
                         runServer = both || paths.any { it.startsWith('server/') }
                         // web/은 shared/를 쓰지 않는다. Jenkinsfile이 바뀌면 이 단계도 같이 돌려 본다.
                         runWeb = paths.any { it.startsWith('web/') || it == 'Jenkinsfile' }
+                        androidModules = androidScope(paths)
                     }
-                    echo "android=${runAndroid}, server=${runServer}, web=${runWeb}, devPush=${isDevPush}"
+                    echo "android=${runAndroid}, server=${runServer}, web=${runWeb}, devPush=${isDevPush}, androidModules=${androidModules ?: '전체'}"
                     if (!skipBuild) {
                         notifyMattermost('STARTED')
                     }
@@ -266,21 +428,36 @@ pipeline {
             // Android·Server·Web을 순서대로 돈다. 병렬로 돌리면 Android Gradle(4GB)·Kotlin daemon과 서버 Gradle·테스트 JVM이
             // 겹쳐 EC2 메모리를 넘겼다(2026-10-28 OOM 세 번). 앞 단계가 실패하면 뒤 단계는 건너뛴다.
             stages {
+                // 노트북 agent(9~18시 켜 둠)가 있으면 거기서 제한 없이 돈다. 없으면 EC2에서 동시 작업을 2개로 줄이고
+                // Kotlin을 Gradle daemon 안에서 컴파일한다. EC2(15GB)에서 Android만으로 Jenkins 9g를 넘겨 OOM이 났다(2026-10-28).
                 stage('Android') {
                     when { expression { runAndroid } }
                     steps {
-                        dir('android') {
-                            // 출력은 실패 댓글(commentFailure)에 쓰려고 build-android.log에도 남긴다.
-                            // checkCoachPhrases는 경로 없이 이름으로 불러 :core:domain(문구 검사)과 :app·:wear(규칙 사본 검사)가 모두 돈다.
-                            sh '''#!/bin/bash
-                                set -eo pipefail
-                                ./gradlew lint ktlintCheck checkCoachPhrases \
-                                    :core:domain:test :core:fixtures:test testFakeDebugUnitTest testDebugUnitTest \
-                                    :app:assembleFakeDebug :wear:assembleFakeDebug 2>&1 | tee ../build-android.log
-                            '''
-                            script {
-                                if (isDevPush) {
-                                    sh './gradlew :app:assembleServerDebug :wear:assembleServerDebug'
+                        script {
+                            if (androidAgentReady()) {
+                                try {
+                                    node('android') {
+                                        try {
+                                            checkoutForAndroid()
+                                            // 노트북(22스레드, 컨테이너 16GB): 테스트 JVM을 모듈마다 4개, 동시에 최대 8개까지 띄운다.
+                                            androidBuild('--max-workers=8 -Plearnrun.testForks=4')
+                                        } finally {
+                                            junit allowEmptyResults: true, testResults: 'android/**/build/test-results/**/TEST-*.xml'
+                                            stash name: 'android-log', includes: 'build-android.log', allowEmpty: true
+                                        }
+                                    }
+                                } finally {
+                                    unstash 'android-log'
+                                }
+                            } else {
+                                try {
+                                    androidBuild('--max-workers=2 -Pkotlin.compiler.execution.strategy=in-process')
+                                } finally {
+                                    junit allowEmptyResults: true, testResults: 'android/**/build/test-results/**/TEST-*.xml'
+                                    // 다음 Server 단계와 메모리가 겹치지 않게 idletimeout(10분)을 기다리지 않고 daemon을 바로 내린다.
+                                    dir('android') {
+                                        sh './gradlew --stop || true'
+                                    }
                                 }
                             }
                         }
@@ -288,20 +465,6 @@ pipeline {
                     post {
                         failure {
                             script { failedStages << 'Android' }
-                        }
-                        always {
-                            junit allowEmptyResults: true, testResults: 'android/**/build/test-results/**/TEST-*.xml'
-                            // 다음 Server 단계와 메모리가 겹치지 않게 idletimeout(10분)을 기다리지 않고 daemon을 바로 내린다.
-                            dir('android') {
-                                sh './gradlew --stop || true'
-                            }
-                        }
-                        success {
-                            script {
-                                if (isDevPush) {
-                                    archiveArtifacts artifacts: 'android/app/build/outputs/apk/**/*.apk, android/wear/build/outputs/apk/**/*.apk', fingerprint: true
-                                }
-                            }
                         }
                     }
                 }

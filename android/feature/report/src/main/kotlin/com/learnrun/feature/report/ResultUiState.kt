@@ -27,6 +27,7 @@ import com.learnrun.core.domain.report.slot.IntervalSectionModel
 import com.learnrun.core.domain.report.slot.ResultSlot
 import com.learnrun.core.domain.report.slot.SlotModel
 import com.learnrun.core.domain.report.slot.XpBadge
+import com.learnrun.core.domain.watch.HeartRatePolicy
 import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.usecase.MilestoneForRun
 import kotlin.math.floor
@@ -72,6 +73,7 @@ sealed interface ResultUiState {
         val card: CardContent? = null,
         // 머리 디오라마에 쓸 달리기 종류·단계·목표. 없으면 섬 없이 하늘만 그린다.
         val hero: ResultHero? = null,
+        val heartRateSparse: Boolean = false,
     ) : ResultUiState {
         val interval: IntervalSectionModel? get() = slots[ResultSlot.INTERVAL] as? IntervalSectionModel
         val fatigue: FatigueSectionModel? get() = slots[ResultSlot.FATIGUE] as? FatigueSectionModel
@@ -242,6 +244,7 @@ object ResultUiStateFactory {
             finalize = finalize,
             card = CardContentBuilder.build(record, comparisonText = null),
             hero = hero(record),
+            heartRateSparse = HeartRatePolicy.hasSparseSamples(record.tracking.heartRateSamples.orEmpty()),
         )
     }
 

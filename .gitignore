@@ -6,6 +6,7 @@ __pycache__/
 infra/jenkins/jenkins.env
 infra/dev-server/server.env
 infra/observability/observability.env
+infra/jenkins/agent/agent.env
 infra/observability/postgres-exporter.env
 infra/admin-web/admin-web.env
 

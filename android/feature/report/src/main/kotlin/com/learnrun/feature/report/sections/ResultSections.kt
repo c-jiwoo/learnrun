@@ -110,6 +110,7 @@ fun FatigueSlotSection(
 fun AiFeedbackSlotSection(
     slot: AiFeedbackSlot?,
     modifier: Modifier = Modifier,
+    onHelpful: (() -> Unit)? = null,
 ) {
     when (slot?.state) {
         null, AiFeedbackState.HIDDEN, AiFeedbackState.EXPIRED, AiFeedbackState.CONSENT_OFF -> {
@@ -148,6 +149,11 @@ fun AiFeedbackSlotSection(
                         verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm),
                     ) {
                         slot.sentences.forEach { SectionBody(it) }
+                        LearnRunTextButton(
+                            text = stringResource(R.string.report_ai_helpful),
+                            onClick = { onHelpful?.invoke() },
+                            enabled = !slot.helpful && slot.feedbackId != null && onHelpful != null,
+                        )
                     }
                 }
             }

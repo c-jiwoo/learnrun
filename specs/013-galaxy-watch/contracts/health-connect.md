@@ -11,11 +11,13 @@
 
 ## 2. 심박 보충
 
-- 완료 기록의 빈 심박 구간만 조회한다.
-- 종료 뒤 10분 동안 새 값을 기다리고, 이후 값은 다음 앱 실행 또는 worker에서 다시 확인한다.
+- 완료 기록의 시작~종료 구간 심박을 읽고, 그중 빈 심박 구간에 해당하는 값만 반영한다.
+- 종료 직후·10분 뒤 worker·다음 앱 실행 때 새 값을 확인한다. 기간이나 전체 건수 제한으로 대상을 버리지 않는다. 한 페이지 50건씩 모든 로컬 기록을 keyset으로 탐색해 누락된 대상을 찾아낸다.
+- 공백이 남은 기록 ID는 계정별 `PendingHeartRateBackfillStore`에 영속 보관한다. 새 값 없음·일부 보충·권한 거절·조회 실패는 대기에 남기고, 최신 기록의 공백이 모두 메워졌거나 기록이 없어졌을 때만 제거한다. 조회 도중 계정이 바뀌면 저장을 중단한다.
+- 오래된 심박의 실제 조회 가능 범위는 Health Connect의 권한·원본 보관 상태를 따른다. 읽을 수 없으면 공백과 대기를 유지하며 임의 표본으로 채우지 않는다.
 - 기존 watch 앱 샘플과 겹치면 watch 값을 유지한다.
 - 보충 샘플 출처는 `HEALTH_CONNECT`이며 케이던스는 보충하지 않는다.
-- 종료 기록 보충은 001 `TrackingSupplement`의 심박 보충 타입을 통해 저장한다. 현재 구현에는 이 타입이 없으므로 013 US3가 계약·저장 구현·회귀 테스트를 함께 추가한다.
+- 종료 기록 보충은 001 `TrackingSupplement.HeartRate`를 통해 저장한다. 최신 워치·서버 샘플과 다시 병합하고 이미 저장한 값을 보존한다.
 - 기록 자체의 완료와 결과 표시는 Health Connect 응답을 기다리지 않는다.
 
 ## 3. 체중 가져오기
@@ -30,4 +32,4 @@
 
 - 외부 동기화와 AI 전달은 001 동의 snapshot을 따른다.
 - watch 연결 해제만으로 기존 심박·체중을 삭제하지 않는다.
-- 계정 삭제 때 phone 저장값과 보충 동기화 토큰(`HealthConnectSyncStore.clear`)을 제거한다. 호출 연결은 T047 계정 삭제 정리에서 한다. watch 보관값은 [watch-transfer.md](watch-transfer.md)의 계정 삭제 요청·ACK 재시도 계약으로 제거한다.
+- 계정 삭제 때 phone 저장값과 보충 동기화 토큰(`HealthConnectSyncStore.clear`)·심박 보충 대기 ID(`PendingHeartRateBackfillStore.clear`)을 제거한다. 호출 연결은 T047 계정 삭제 정리에서 한다. watch 보관값은 [watch-transfer.md](watch-transfer.md)의 계정 삭제 요청·ACK 재시도 계약으로 제거한다.

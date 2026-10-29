@@ -18,6 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunTag
+import com.learnrun.core.designsystem.component.LearnRunTagTone
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.model.PhonePosition
@@ -165,6 +167,13 @@ fun PreRunScreen(
                         onAutoPause,
                         autoPauseEnabled,
                     )
+                    if (state.watchBatteryLow) {
+                        LearnRunTag(
+                            text = stringResource(R.string.prerun_watch_battery_low),
+                            tone = LearnRunTagTone.WARNING,
+                            modifier = Modifier.padding(top = spacing.sm),
+                        )
+                    }
                 }
             }
         }

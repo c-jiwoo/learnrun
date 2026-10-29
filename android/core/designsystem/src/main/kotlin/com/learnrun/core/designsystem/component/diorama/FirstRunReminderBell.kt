@@ -109,7 +109,7 @@ private fun BellBubble(text: String) {
 @Composable
 private fun FirstRunReminderBellPreview() {
     LearnRunTheme {
-        FirstRunScaffold(scene = FirstRunScene.REMINDER, bottomBar = {}) {
+        FirstRunScaffold(scene = FirstRunScene.REMINDER) {
             FirstRunReminderBell("오전 7:00") { FirstRunHeading("달릴 날 아침에\n알려 드릴까요?") }
         }
     }
