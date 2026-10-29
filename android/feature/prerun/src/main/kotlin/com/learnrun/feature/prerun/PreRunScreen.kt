@@ -1,5 +1,6 @@
 package com.learnrun.feature.prerun
 
+import android.content.pm.ApplicationInfo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.learnrun.core.designsystem.component.LearnRunCard
@@ -82,6 +84,8 @@ fun PreRunScreen(
 ) {
     val spacing = LearnRunTheme.spacing
     val runMode = remember { BringIntoViewRequester() }
+    val context = LocalContext.current
+    val debuggable = remember(context) { context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 }
     Column(
         modifier =
             modifier
@@ -106,7 +110,7 @@ fun PreRunScreen(
         }
         state.error?.let { error ->
             Text(
-                errorMessage(error),
+                preRunErrorMessage(error, showCode = debuggable),
                 content.padding(top = spacing.md).testTag("prerun_error"),
                 color = LearnRunTheme.colors.cautionText,
                 style = LearnRunTheme.typography.labelSmall,
@@ -196,7 +200,11 @@ fun PreRunScreen(
     }
 }
 
-private fun errorMessage(error: DomainError): String {
+/** [showCode]면(debug 빌드) 매핑하지 않은 오류의 기본 문구 뒤에 오류 종류와 코드를 붙여 원인을 바로 볼 수 있게 한다(S15P31E104-342). */
+internal fun preRunErrorMessage(
+    error: DomainError,
+    showCode: Boolean,
+): String {
     val validation = error as? DomainError.Validation
     return when {
         validation?.code == PreRunValidator.CHECK_IN_EXPIRED -> {
@@ -228,7 +236,17 @@ private fun errorMessage(error: DomainError): String {
         }
 
         else -> {
-            "준비 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요"
+            "준비 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요" + if (showCode) " (${error.debugCode()})" else ""
         }
     }
 }
+
+private fun DomainError.debugCode(): String =
+    when (this) {
+        is DomainError.Validation -> "VALIDATION $code" + (field?.let { " · $it" } ?: "")
+        is DomainError.Conflict -> "CONFLICT $code"
+        is DomainError.ConsentRequired -> "CONSENT_REQUIRED $kind"
+        is DomainError.Unavailable -> "UNAVAILABLE"
+        DomainError.Offline -> "OFFLINE"
+        DomainError.Unauthenticated -> "UNAUTHENTICATED"
+    }

@@ -2,7 +2,8 @@
 <!-- debug 빌드에만 합쳐진다. 운영 빌드에는 샘플 주입 화면이 없다. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <application>
+    <!-- 로컬 서버(http://10.0.2.2:8080 등) cleartext 허용. main manifest에는 networkSecurityConfig가 없어 debug에만 붙는다. -->
+    <application android:networkSecurityConfig="@xml/debug_network_security_config">
         <!-- debug에는 런처 항목이 여럿이라 getLaunchIntentForPackage가 아래 debug 화면을 먼저 고른다. 그 함수는 INFO category를
              LAUNCHER보다 먼저 찾으므로 MainActivity에만 붙여, 알림(006 달리기·012 리마인더·014 친구)을 누르면 본 앱이 열리게 한다. -->
         <activity

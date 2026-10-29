@@ -1,5 +1,6 @@
 package com.learnrun.core.data.onboarding.di
 
+import com.learnrun.core.data.network.FakeServerStore
 import com.learnrun.core.data.onboarding.remote.FakeOnboardingApi
 import com.learnrun.core.data.onboarding.remote.OnboardingApi
 import com.learnrun.core.domain.common.Clock
@@ -15,5 +16,8 @@ import javax.inject.Singleton
 object OnboardingApiModule {
     @Provides
     @Singleton
-    fun onboardingApi(clock: Clock): OnboardingApi = FakeOnboardingApi(clock)
+    fun onboardingApi(
+        clock: Clock,
+        store: FakeServerStore,
+    ): OnboardingApi = FakeOnboardingApi(clock, store = store)
 }
