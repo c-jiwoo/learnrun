@@ -69,7 +69,7 @@ class CommandProcessorTest {
         processor.handle(
             Json
                 .parseToJsonElement(
-                    """{"protocolVersion":"1.0.0","type":"$type","simulationId":"$simulationId","requestId":"$requestId","payload":$payload}""",
+                    """{"protocolVersion":"1.1.0","type":"$type","simulationId":"$simulationId","requestId":"$requestId","payload":$payload}""",
                 ).jsonObject,
         )
 
