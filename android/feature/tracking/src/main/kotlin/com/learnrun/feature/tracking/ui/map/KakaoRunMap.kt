@@ -58,11 +58,13 @@ import kotlin.math.PI
 internal fun KakaoRunMap(
     args: LiveRouteMapArgs,
     onMapError: () -> Unit,
+    onUserMove: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
     val currentOnMapError by rememberUpdatedState(onMapError)
+    val currentOnUserMove by rememberUpdatedState(onUserMove)
     val style = rememberKakaoRouteStyle()
     val mapView = remember { MapView(context) }
     var map by remember { mutableStateOf<KakaoMap?>(null) }
@@ -94,6 +96,14 @@ internal fun KakaoRunMap(
                         object : KakaoMapReadyCallback() {
                             override fun onMapReady(kakaoMap: KakaoMap) {
                                 kakaoMap.setOnCameraMoveEndListener { _, _, _ -> cameraMoves += 1 }
+                                // 손동작으로 움직이면 따라가기를 멈춘다. 코드로 옮긴 카메라는 GestureType.Unknown으로 온다(구현 때 2.15.2에서 확인).
+                                kakaoMap.setOnCameraMoveStartListener { _, gesture ->
+                                    if (gesture !=
+                                        GestureType.Unknown
+                                    ) {
+                                        currentOnUserMove()
+                                    }
+                                }
                                 map = kakaoMap
                             }
                         },
@@ -191,7 +201,9 @@ internal fun KakaoRunMap(
 }
 
 /** 달리기 화면이 카카오맵을 쓸 수 있을 때 넘기는 렌더러. */
-internal val kakaoRunMapRenderer: KakaoRunMapRenderer = { args, onMapError, modifier -> KakaoRunMap(args, onMapError, modifier) }
+internal val kakaoRunMapRenderer: KakaoRunMapRenderer = { args, onMapError, onUserMove, modifier ->
+    KakaoRunMap(args, onMapError, onUserMove, modifier)
+}
 
 private data class KakaoPadding(
     val side: Int,
