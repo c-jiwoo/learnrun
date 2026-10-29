@@ -19,6 +19,7 @@ import com.learnrun.app.foundation.AccountDestination
 import com.learnrun.app.foundation.FoundationDependencies
 import com.learnrun.app.foundation.SessionGateViewModel
 import com.learnrun.app.foundation.SignupDestination
+import com.learnrun.app.map.RecordedRouteMap
 import com.learnrun.app.navigation.FriendsScreens
 import com.learnrun.app.navigation.LearnRunNavHost
 import com.learnrun.app.navigation.LearnRunOnboardingGraph
@@ -39,6 +40,7 @@ import com.learnrun.core.domain.friends.PendingFriendCodeStore
 import com.learnrun.core.domain.onboarding.OnboardingRepository
 import com.learnrun.core.domain.port.ConsentRepository
 import com.learnrun.core.domain.port.PermissionStateProvider
+import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
 import com.learnrun.core.domain.prerun.PreRunGpsMonitor
@@ -96,6 +98,10 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var assessment: AssessmentRepository
+
+    // 017 측정 무효 결과 지도가 끝난 run의 저장 경로를 읽는다.
+    @Inject
+    lateinit var runs: RunRepository
 
     @Inject
     lateinit var stages: StageRepository
@@ -276,6 +282,7 @@ class MainActivity : ComponentActivity() {
                                 },
                                 // 009 지표 그래프. runId는 nav 인자라 hiltViewModel의 SavedStateHandle로 들어간다.
                                 metricsScreen = { _, onBack -> MetricDetailRoute(viewModel = hiltViewModel(), onBack = onBack) },
+                                assessmentRouteMap = { runId, mapModifier -> RecordedRouteMap(runs, runId, mapModifier) },
                                 voiceGuideSettings = { onBack -> VoiceGuidanceSettingsRoute(voiceGuidance, onBack = onBack) },
                                 voiceGuidance = voiceGuidance,
                                 homeTopBar = { HomeEngagementBarRoute(viewModel = hiltViewModel()) },
