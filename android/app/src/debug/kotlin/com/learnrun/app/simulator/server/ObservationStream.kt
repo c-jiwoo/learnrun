@@ -74,6 +74,9 @@ class ObservationStream(
     /** 종류가 [type]인 이벤트의 payload를 쌓인 순서대로. */
     fun payloads(type: String): List<JsonElement> = synchronized(lock) { events.filter { it.type == type }.map { it.payload } }
 
+    /** 종류가 [types]에 드는 이벤트를 쌓인 순서대로. */
+    fun ofTypes(types: Set<String>): List<ObservationEvent> = synchronized(lock) { events.filter { it.type in types } }
+
     fun subscribe(client: ObservationClient): Subscription {
         val subscription: Subscription
         val boundary: Long
