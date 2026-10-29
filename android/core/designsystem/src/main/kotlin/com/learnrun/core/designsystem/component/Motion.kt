@@ -156,7 +156,8 @@ fun Modifier.pulseRing(
             animationSpec = infiniteRepeatable(tween(motion.pulsePeriodMillis, easing = motion.enter.easing), RepeatMode.Restart),
             label = "pulseRingProgress",
         )
-        drawBehind {
+        // 링은 매 프레임 다시 그린다. 자기 layer를 둬서 바깥 layer(홈의 섬 그림 등)를 프레임마다 다시 기록하지 않게 한다.
+        graphicsLayer().drawBehind {
             val strokePx = stroke.toPx()
             val radius = size.minDimension / 2 + inset.toPx() + motion.pulseSpread.toPx() * progress - strokePx / 2
             drawCircle(color, radius, alpha = 1f - progress, style = Stroke(strokePx))

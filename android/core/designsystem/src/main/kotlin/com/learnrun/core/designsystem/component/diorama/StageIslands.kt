@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.semantics.contentDescription
@@ -193,12 +194,11 @@ fun StageIslands(
         }
         val showLabels = selected == null
         Box(Modifier.fillMaxSize().floating()) {
-            Canvas(Modifier.fillMaxSize()) {
+            // 섬 그림(수백 개 path)은 자기 layer에 한 번만 기록한다. 끌어올림(dy)은 layer 이동으로만 반영해
+            // 노드 링 같은 이웃의 다시 그리기나 끌어올림 애니메이션이 섬 path를 다시 기록하지 않게 한다.
+            Canvas(Modifier.fillMaxSize().graphicsLayer { translationY = dy.dp.toPx() }) {
                 val px = density
-                withTransform({
-                    translate(top = dy * px)
-                    scale(px, px, pivot = Offset.Zero)
-                }) { drawIslandShapes(scene.shapes) }
+                withTransform({ scale(px, px, pivot = Offset.Zero) }) { drawIslandShapes(scene.shapes) }
             }
             Layout(
                 modifier = Modifier.fillMaxSize(),
