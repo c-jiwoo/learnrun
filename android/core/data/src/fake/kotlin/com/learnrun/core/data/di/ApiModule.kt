@@ -1,9 +1,11 @@
 package com.learnrun.core.data.di
 
+import android.content.Context
 import com.learnrun.core.data.auth.FakeGoogleCredentialAdapter
 import com.learnrun.core.data.auth.GoogleCredentialAdapter
 import com.learnrun.core.data.auth.TokenStore
 import com.learnrun.core.data.network.FakeFoundationApi
+import com.learnrun.core.data.network.FakeServerStore
 import com.learnrun.core.data.network.FoundationApi
 import com.learnrun.core.data.sync.SessionRefresher
 import com.learnrun.core.data.sync.TokenStoreSessionRefresher
@@ -11,7 +13,9 @@ import com.learnrun.core.domain.common.Clock
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import java.io.File
 import javax.inject.Provider
 import javax.inject.Singleton
 
@@ -19,10 +23,20 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object ApiModule {
-    // 처음 로그인하면 가입 단계를 거치게 신규 계정 상태로 시작한다.
+    // 가짜 서버 상태는 앱을 다시 켜도 남게 앱 files에 저장한다(S15P31E104-342).
     @Provides
     @Singleton
-    fun foundationApi(clock: Clock): FoundationApi = FakeFoundationApi(clock).apply { requireSignup() }
+    fun fakeServerStore(
+        @ApplicationContext context: Context,
+    ): FakeServerStore = FakeServerStore(File(context.filesDir, FakeServerStore.DIRECTORY))
+
+    // 저장된 상태가 없으면(처음 실행·앱 데이터 삭제 뒤) 가입 단계를 거치게 신규 계정 상태로 시작한다.
+    @Provides
+    @Singleton
+    fun foundationApi(
+        clock: Clock,
+        store: FakeServerStore,
+    ): FoundationApi = FakeFoundationApi(clock, store = store).apply { if (!restored) requireSignup() }
 
     @Provides
     @Singleton

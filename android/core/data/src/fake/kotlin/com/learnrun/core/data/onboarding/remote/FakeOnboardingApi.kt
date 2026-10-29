@@ -1,11 +1,13 @@
 package com.learnrun.core.data.onboarding.remote
 
+import com.learnrun.core.data.network.FakeServerStore
 import com.learnrun.core.data.network.NetworkJson
 import com.learnrun.core.data.network.dto.ErrorBodyDto
 import com.learnrun.core.data.network.dto.ErrorDto
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.SystemClock
 import com.learnrun.core.domain.onboarding.OnboardingStep
+import kotlinx.serialization.Serializable
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Protocol
 import okhttp3.Request
@@ -19,14 +21,35 @@ import java.util.UUID
  * - baseRevision이 다르면 409 REVISION_CONFLICT, 같은 mutationId에 다른 본문이면 409 MUTATION_CONFLICT
  * - lastSavedStep 감소는 409 ONBOARDING_STEP_DECREASED, COMPLETED 이후 변경은 409 ONBOARDING_ALREADY_COMPLETED
  * 프로필 필수 값 검사(422 ONBOARDING_INCOMPLETE)는 프로필을 모르는 fake라 하지 않는다.
+ * [store]가 있으면 저장한 진행 상태와 mutation 결과를 파일에 남기고 만들 때 읽어 온다(S15P31E104-342).
  */
 class FakeOnboardingApi(
     private val clock: Clock = SystemClock,
     val userId: UUID = UUID.fromString("00000000-0000-4000-8000-000000000001"),
+    private val store: FakeServerStore? = null,
 ) : OnboardingApi {
+    @Serializable
+    private data class StoredMutation(
+        val sent: OnboardingProgressMutationDto,
+        val response: OnboardingProgressDto,
+    )
+
+    @Serializable
+    private data class StoredState(
+        val stored: OnboardingProgressDto?,
+        val mutations: List<StoredMutation>,
+    )
+
     private val lock = Any()
     private var stored: OnboardingProgressDto? = null
     private val mutations = mutableMapOf<UUID, Pair<OnboardingProgressMutationDto, OnboardingProgressDto>>()
+
+    init {
+        store?.read(STORE_NAME, StoredState.serializer())?.let { state ->
+            stored = state.stored
+            state.mutations.forEach { mutations[it.sent.mutationId] = it.sent to it.response }
+        }
+    }
 
     /** 다음 PUT 한 번을 [code]·[errorCode]로 실패시킨다. */
     private var nextFailure: Pair<Int, String>? = null
@@ -72,6 +95,16 @@ class FakeOnboardingApi(
                 }
             stored = next
             mutations[body.mutationId] = body to next
+            store?.write(
+                STORE_NAME,
+                StoredState.serializer(),
+                StoredState(
+                    next,
+                    mutations.values.map { (sent, response) ->
+                        StoredMutation(sent, response)
+                    },
+                ),
+            )
             Response.success(next)
         }
 
@@ -111,6 +144,7 @@ class FakeOnboardingApi(
     }
 
     private companion object {
+        const val STORE_NAME = "onboarding"
         val JSON = "application/json".toMediaType()
     }
 }
