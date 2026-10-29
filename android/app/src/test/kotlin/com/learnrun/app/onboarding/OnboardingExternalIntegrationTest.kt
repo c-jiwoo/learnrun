@@ -1,18 +1,18 @@
 package com.learnrun.app.onboarding
 
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.learnrun.app.R
 import com.learnrun.app.navigation.LearnRunNavHost
 import com.learnrun.app.navigation.LearnRunRoutes
 import com.learnrun.app.navigation.OnboardingGraph
@@ -170,6 +170,8 @@ class OnboardingExternalIntegrationTest {
     private fun show() {
         val step = ReminderStepViewModel(onboarding)
         val prompt = RunReminderPromptViewModel(notifications)
+        // 012 기본 시간은 오전 7시다(RunReminderPromptTest `제목은 spec 문구이고 처음에는 꺼짐 요일 미선택 오전 7시다`).
+        // 기본값과 다른 시간이 그대로 저장되는지 보려고 ViewModel에 19시를 미리 넣는다. 시간 선택 대화상자는 거치지 않는다.
         prompt.setTime(LocalTime.of(19, 0))
         val completed = onboarding.observeCompleted()
         val graph: OnboardingGraph = { _, content, completed ->
@@ -202,9 +204,17 @@ class OnboardingExternalIntegrationTest {
 
     private fun click(tag: String) = compose.onNodeWithTag(tag).performScrollTo().performClick()
 
-    // 다음·건너뛰기는 스크롤 영역 밖 하단에 고정된 CTA다. Robolectric에서 건너뛰기 링크의 글자 폭이 거의 0으로 잡혀
-    // 터치 주입이 닿지 않아 클릭 동작을 직접 호출한다. 터치 자체는 012 RunReminderPromptTest가 본다.
-    private fun clickCta(tag: String) = compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
+    // 다음·건너뛰기는 스크롤 영역 밖 하단에 고정된 CTA라 스크롤 없이 터치한다.
+    // 로그인 상태로 시작하면 온보딩 게이트가 STAGE에서 온보딩으로 보내며 "온보딩을 마쳐요" 스낵바를 띄우는데, 이 스낵바가
+    // 하단(건너뛰기 링크 자리)을 덮어 터치를 가로챈다. 스낵바가 사라진 뒤 누른다.
+    // 건너뛰기 링크 폭이 4px로 잡히는 건 Robolectric 글꼴에 한글 글리프 폭이 거의 0이라서이고(다른 한글 텍스트도 같다), 터치는 중앙을 눌러 상관없다.
+    private fun clickCta(tag: String) {
+        val gateMessage = compose.activity.getString(R.string.onboarding_gate_message)
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithText(gateMessage).fetchSemanticsNodes().isEmpty()
+        }
+        compose.onNodeWithTag(tag).performClick()
+    }
 
     private fun awaitCompletion() {
         // Room의 IO 작업 뒤 ViewModel이 받는 Android main looper 콜백까지 처리한다.
@@ -216,8 +226,9 @@ class OnboardingExternalIntegrationTest {
         }
     }
 
-    @Test fun `알림을 켜고 매일 19시에 저장하면 실제 저장소에 한 번 쓰고 온보딩을 마친다`() {
-        // 시간 선택 UI 자체는 012 테스트가 검증한다. 이 테스트는 실제 저장과 002 완료 연결을 검증한다.
+    @Test fun `알림을 켜고 매일을 골라 다음을 누르면 ViewModel 시간 그대로 실제 저장소에 한 번 쓰고 온보딩을 마친다`() {
+        // 범위는 실제 저장과 002 완료 연결이다. 시간은 show()에서 ViewModel에 19시로 넣었고 시간 선택 UI는 거치지 않는다.
+        // 012 기본 시간(오전 7시)은 feature/engagement RunReminderPromptTest가 본다.
         permissionGranted = false
         show()
         click(RunReminderPromptTestTags.TOGGLE)
