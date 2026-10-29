@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -74,10 +75,12 @@ import com.learnrun.core.domain.tracking.RecoveryDecision
 import com.learnrun.core.domain.tracking.Remaining
 import com.learnrun.core.domain.tracking.RunSessionSnapshot
 import com.learnrun.core.domain.tracking.RunSessionState
+import com.learnrun.core.map.KakaoMapAvailability
 import com.learnrun.feature.tracking.R
 import com.learnrun.feature.tracking.ui.map.KakaoRunMapRenderer
 import com.learnrun.feature.tracking.ui.map.LiveRouteMap
 import com.learnrun.feature.tracking.ui.map.LiveRouteMapArgs
+import com.learnrun.feature.tracking.ui.map.kakaoRunMapRenderer
 import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -137,6 +140,8 @@ fun RunRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    // 카카오맵은 플래그·앱 키·SDK 초기화·ARM 기기가 모두 맞을 때만 쓴다(009 research 5절). release는 001 결정 전까지 늘 대체 화면이다.
+    val kakaoMap: KakaoRunMapRenderer? = remember { kakaoRunMapRenderer.takeIf { KakaoMapAvailability.current() } }
     LaunchedEffect(viewModel) {
         viewModel.finished.collect {
             onFinished(it)
@@ -157,6 +162,7 @@ fun RunRoute(
             context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         },
         assessmentSlot = assessmentSlot,
+        kakaoMap = kakaoMap,
         onMapError = viewModel::onMapError,
     )
 }

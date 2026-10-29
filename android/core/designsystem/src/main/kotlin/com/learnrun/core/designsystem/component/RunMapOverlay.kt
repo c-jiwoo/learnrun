@@ -134,7 +134,7 @@ private const val KM_MARK_TEXT = 8f
 
 /** 지도 화면 설명 뒤에 GPS 상태 문장을 붙인다. 위치를 모르면(NONE) 붙이지 않는다. */
 @Composable
-internal fun runMapDescription(
+fun runMapDescription(
     contentDescription: String,
     dot: RunMapDot,
 ): String {

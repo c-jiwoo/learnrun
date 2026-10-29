@@ -93,18 +93,19 @@ Epic: S15P31E104-321
 
 ### Tests for User Story 1
 
-- [ ] T028 [P] [US1] LiveRouteMap 계약 테스트 작성: 동일 LiveRouteMapData·dot·tag·padding이 renderer 대역에 그대로 전달되고 runId가 다른 snapshot·경로는 조합되지 않으며 접근성 설명 뒤 GPS 상태 문장이 붙고 좌표는 노출되지 않아야 한다 (`android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/ui/map/LiveRouteMapTest.kt`)
+- [x] T028 [P] [US1] LiveRouteMap 계약 테스트 작성: 동일 LiveRouteMapData·dot·tag·padding이 renderer 대역에 그대로 전달되고 runId가 다른 snapshot·경로는 조합되지 않으며 접근성 설명 뒤 GPS 상태 문장이 붙고 좌표는 노출되지 않아야 한다 (`android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/ui/map/LiveRouteMapTest.kt`)
 - [ ] T029 [P] [US1] 화면 생명주기 테스트 작성: ON_PAUSE 이후 Compose draw·overlay 애니메이션·SDK 갱신 호출이 0회이고 엔진 기록은 계속된다. ON_RESUME에서 누적 경로·최신 상태를 반영하고 dispose 시 정리한다 (`android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/ui/map/LiveRouteMapLifecycleTest.kt`)
-- [ ] T030 [P] [US1] 경로 청크 테스트 작성: 500점 경계·연속 청크 경계 점 공유·gap 미연결·색/weak/km 경계 보존, 일반 append 때 마지막 청크만 재구성, 소급 gap은 해당 청크만 무효화·복원은 전체 재구성한다 (`android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/ui/map/LiveRouteChunksTest.kt`)
+- [x] T030 [P] [US1] 경로 청크 테스트 작성: 500점 경계·연속 청크 경계 점 공유·gap 미연결·색/weak/km 경계 보존, 일반 append 때 마지막 청크만 재구성, 소급 gap은 해당 청크만 무효화·복원은 전체 재구성한다 (`android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/ui/map/LiveRouteChunksTest.kt`)
 
 ### Implementation for User Story 1
 
 - [ ] T031 [US1] Figma MCP get_design_context·get_screenshot으로 248:2·249:2를 확인한 뒤 `### 달리기`에 가상 시안과의 차이인 실제 지도·배경 없는 실제 경로·GPS 끊김 회색 점을 적는다. 확인 전에는 시안 차이를 확정해 쓰지 않는다 (`docs/design/screens.md`)
-- [ ] T032 [US1] KakaoRunMap의 RouteLine 경로 렌더링을 구현한다. 500점 청크의 완료 부분을 고정하고 마지막 청크만 갱신하며 gap은 잇지 않는다. 갱신·제거·색 span·점선은 research 5절의 확인 필요 항목을 구현 때 2.15.2 문서로 검증한 방식으로 연결한다 (`android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/map/KakaoRunMap.kt`, `android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/map/LiveRouteChunks.kt`)
-- [ ] T033 [US1] 공용 점·태그·말풍선을 Compose overlay로 올리고 작은 지도 FOLLOW를 구현한다. 카드 밖 영역 중심에 현재 점을 두고 제스처를 끄며 업체 로고·저작권이 가리지 않게 한다. 좌표→화면 변환·listener·비대칭 여백·제스처 차단·로고 위치는 research 6절의 확인 필요 항목을 2.15.2 문서로 검증한다 (`android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/map/KakaoRunMap.kt`)
-- [ ] T034 [US1] 계약 3절의 LiveRouteMap 진입점을 만들고 renderer 대역 주입·접근성·생명주기를 연결한다. ON_PAUSE에서 그리기·애니메이션·SDK 갱신을 멈추고 ON_RESUME에서 최신 경로를 반영한다 (`android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/map/LiveRouteMap.kt`)
-- [ ] T035 [US1] RunScreen에서 LiveRouteReader를 구독하고 snapshot과 runId가 일치할 때만 변환해 작은 지도에 전달한다. 첫 점 전 SEARCH·권한 없음 NONE·현재 말풍선을 유지하고 거리로 가상 경로를 만들지 않는다 (`android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunScreen.kt`)
+- [x] T032 [US1] KakaoRunMap의 RouteLine 경로 렌더링을 구현한다. 500점 청크의 완료 부분을 고정하고 마지막 청크만 갱신하며 gap은 잇지 않는다. 갱신·제거·색 span·점선은 research 5절의 확인 필요 항목을 구현 때 2.15.2 문서로 검증한 방식으로 연결한다 (`android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/map/KakaoRunMap.kt`, `android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/map/LiveRouteChunks.kt`)
+- [x] T033 [US1] 공용 점·태그·말풍선을 Compose overlay로 올리고 작은 지도 FOLLOW를 구현한다. 카드 밖 영역 중심에 현재 점을 두고 제스처를 끄며 업체 로고·저작권이 가리지 않게 한다. 좌표→화면 변환·listener·비대칭 여백·제스처 차단·로고 위치는 research 6절의 확인 필요 항목을 2.15.2 문서로 검증한다 (`android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/map/KakaoRunMap.kt`)
+- [x] T034 [US1] 계약 3절의 LiveRouteMap 진입점을 만들고 renderer 대역 주입·접근성·생명주기를 연결한다. ON_PAUSE에서 그리기·애니메이션·SDK 갱신을 멈추고 ON_RESUME에서 최신 경로를 반영한다 (`android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/map/LiveRouteMap.kt`)
+- [x] T035 [US1] RunScreen에서 LiveRouteReader를 구독하고 snapshot과 runId가 일치할 때만 변환해 작은 지도에 전달한다. 첫 점 전 SEARCH·권한 없음 NONE·현재 말풍선을 유지하고 거리로 가상 경로를 만들지 않는다 (`android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunScreen.kt`)
 - [ ] T036 [US1] quickstart 3·4절대로 ARM 실기기에서 실제 도로·하천변 수동 검증을 한다. 정상 경로 정합·끊김 연결선 0개(SC-006), 새 점 1초 이내 반영(SC-001), 상태·말풍선·접근성(SC-007), 작은 지도 제스처 차단·업체 표기·화면 off/on 결과를 남긴다 (`specs/017-run-map-kakao/verification.md`)
+- [x] T063 [US1] 펼친 지도처럼 화면이 이미 RESUMED일 때 MapView.start 전에 resume을 불러 NullPointerException이 나는 문제를 고친다. 생명주기 연결을 AndroidView 뒤로 옮긴다. 에뮬레이터(arm64 설치)에서 펼친 지도에 경로·지금 위치가 안 보이던 원인이다 (T033 변경) (`android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/map/KakaoRunMap.kt`)
 
 **Checkpoint**: 로컬 debug의 작은 실제 지도만으로 US1을 검증할 수 있다. release용 MVP는 다음 US2를 포함한다.
 
