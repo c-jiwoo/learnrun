@@ -19,6 +19,7 @@ import com.learnrun.core.domain.tracking.RunSessionRecord
 import com.learnrun.core.domain.tracking.RunSessionState
 import com.learnrun.core.domain.tracking.RunWarnings
 import com.learnrun.core.fixtures.fake.FixedClock
+import com.learnrun.core.fixtures.fake.RecordingSyncCoordinator
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.fixtures.tracking.TrackReplaySource
 import com.learnrun.core.fixtures.tracking.TrackingStarts
@@ -34,7 +35,8 @@ class TrackingStore(
     val ids = SeededIdGenerator(6)
     val outbox = OutboxWriter(ids)
     val runs = RunRepositoryImpl(account.databases, outbox, clock, ids, RunCompletionNotifier(), account.consents(outbox, clock, ids))
-    val writer = RunCheckpointWriter(account.databases, runs)
+    val sync = RecordingSyncCoordinator()
+    val writer = RunCheckpointWriter(account.databases, runs, sync)
 
     suspend fun startRun(runId: RunId = TrackingStarts.RUN_ID): RunId {
         val started = runs.start(TrackingStarts.maintenance25Min(runId = runId).copy(startedAt = null))

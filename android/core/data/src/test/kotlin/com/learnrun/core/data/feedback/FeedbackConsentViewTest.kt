@@ -1,10 +1,12 @@
 package com.learnrun.core.data.feedback
 
 import com.learnrun.core.data.repository.TestAccount
+import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.consent.ConsentStatus
 import com.learnrun.core.domain.port.FeedbackView
 import com.learnrun.core.fixtures.fake.FixedClock
+import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -48,6 +50,7 @@ class FeedbackConsentViewTest {
                 consents = consents,
                 clock = clock,
                 scope = CoroutineScope(UnconfinedTestDispatcher()),
+                outbox = OutboxWriter(SeededIdGenerator(10066)),
             )
     }
 

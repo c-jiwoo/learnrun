@@ -1,0 +1,23 @@
+# 노트북 Android 빌드 agent. agent.env에 JENKINS_SECRET을 두고 `docker compose up -d --build`.
+# EC2 Jenkins(tailnet 100.117.255.125:8081)에 WebSocket으로 붙는다. 노트북은 Tailscale에 로그인돼 있어야 한다.
+services:
+  android-agent:
+    build: .
+    image: learnrun-android-agent
+    restart: unless-stopped
+    env_file: agent.env
+    environment:
+      JENKINS_URL: http://100.117.255.125:8081/jenkins/
+      JENKINS_AGENT_NAME: android-laptop
+      JENKINS_WEB_SOCKET: "true"
+      JENKINS_AGENT_WORKDIR: /home/jenkins/agent
+    # 노트북에서 개발 작업과 같이 쓰므로 빌드가 메모리를 다 가져가지 않게 묶는다.
+    mem_limit: 16g
+    memswap_limit: 16g
+    volumes:
+      - agent-work:/home/jenkins/agent
+      - gradle-home:/home/jenkins/.gradle
+
+volumes:
+  agent-work:
+  gradle-home:

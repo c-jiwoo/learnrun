@@ -81,10 +81,13 @@ enum class TrackingSupplementGroup {
 
     // 013: heartRateSamples. 기존 표본을 두고 더하기만 하므로 여러 번 보충할 수 있다.
     HEART_RATE,
+
+    // 013: cadenceSamples. 워치가 끊긴 동안 잰 값을 다시 보내므로 기존 표본을 두고 더하기만 해서 여러 번 보충할 수 있다.
+    CADENCE,
     ;
 
     /** true면 한 번만이 아니라 기존 값을 지키고 더하는 보충을 계속 받는다. */
-    val appendOnly: Boolean get() = this == HEART_RATE
+    val appendOnly: Boolean get() = this == HEART_RATE || this == CADENCE
 }
 
 /**

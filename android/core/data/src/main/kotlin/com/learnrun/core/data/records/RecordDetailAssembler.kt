@@ -11,6 +11,7 @@ import com.learnrun.core.domain.records.RecordDetail
 import com.learnrun.core.domain.records.RecordXpEntry
 import com.learnrun.core.domain.records.RunCadenceSummary
 import com.learnrun.core.domain.records.TargetDistanceState
+import com.learnrun.core.domain.watch.HeartRatePolicy
 
 /** 소유 spec의 저장값만 조합한다. 판정·칼로리·보상 계산은 호출하지 않는다. */
 class RecordDetailAssembler {
@@ -62,6 +63,7 @@ class RecordDetailAssembler {
             assessment = assessment,
             notUploaded = run.syncState != SyncState.SYNCED,
             xpAvailable = xpEntries != null,
+            heartRateSparse = HeartRatePolicy.hasSparseSamples(tracking.heartRateSamples.orEmpty()),
         )
     }
 }

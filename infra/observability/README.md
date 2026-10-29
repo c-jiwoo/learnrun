@@ -1,6 +1,6 @@
 # 개발 서버 로그 검색 (Loki + Grafana)
 
-EC2 개발 서버의 Spring Boot 로그를 tailnet 안의 Grafana에서 검색한다(Jira S15P31E104-285). 웹 페이지를 따로 만들지 않고 Grafana Explore를 쓴다.
+EC2 개발 서버의 Spring Boot 로그를 tailnet 안의 Grafana에서 검색한다(Jira S15P31E104-285). 2026-10-28부터 운영자는 어드민 웹 "로그"·"지표" 화면(`https://k15e104.tail27f35d.ts.net/admin/logs`, 016 research R13)에서 본다. 어드민 웹 서버가 이 compose 네트워크로 Loki·Prometheus를 읽고, Grafana Explore는 세부 조사용으로 남는다.
 
 ```text
 server 컨테이너 ─ stdout(한 줄 JSON, LogRedactor 적용) ─ Docker json-file

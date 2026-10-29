@@ -16,6 +16,7 @@ import com.learnrun.core.data.feedback.DefaultFeedbackRepository
 import com.learnrun.core.data.feedback.FeedbackApi
 import com.learnrun.core.data.feedback.FeedbackEntity
 import com.learnrun.core.data.feedback.FeedbackStatusCode
+import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.engagement.XpRules
@@ -321,6 +322,7 @@ class ReportSlotsIntegrationTest {
                     consents = consents,
                     clock = h.clock,
                     scope = scope,
+                    outbox = OutboxWriter(SeededIdGenerator(10066)),
                 )
             val aiSource: AiFeedbackSource = FeedbackAiSource(feedback, consents, h.clock)
 
