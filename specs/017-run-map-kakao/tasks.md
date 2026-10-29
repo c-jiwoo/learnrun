@@ -99,7 +99,7 @@ Epic: S15P31E104-321
 
 ### Implementation for User Story 1
 
-- [ ] T031 [US1] Figma MCP get_design_context·get_screenshot으로 248:2·249:2를 확인한 뒤 `### 달리기`에 가상 시안과의 차이인 실제 지도·배경 없는 실제 경로·GPS 끊김 회색 점을 적는다. 확인 전에는 시안 차이를 확정해 쓰지 않는다 (`docs/design/screens.md`)
+- [x] T031 [US1] Figma MCP get_design_context·get_screenshot으로 248:2·249:2를 확인한 뒤 `### 달리기`에 가상 시안과의 차이인 실제 지도·배경 없는 실제 경로·GPS 끊김 회색 점을 적는다. 확인 전에는 시안 차이를 확정해 쓰지 않는다 (`docs/design/screens.md`) (U3 브랜치 T047 커밋에서 함께 기록)
 - [x] T032 [US1] KakaoRunMap의 RouteLine 경로 렌더링을 구현한다. 500점 청크의 완료 부분을 고정하고 마지막 청크만 갱신하며 gap은 잇지 않는다. 갱신·제거·색 span·점선은 research 5절의 확인 필요 항목을 구현 때 2.15.2 문서로 검증한 방식으로 연결한다 (`android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/map/KakaoRunMap.kt`, `android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/map/LiveRouteChunks.kt`)
 - [x] T033 [US1] 공용 점·태그·말풍선을 Compose overlay로 올리고 작은 지도 FOLLOW를 구현한다. 카드 밖 영역 중심에 현재 점을 두고 제스처를 끄며 업체 로고·저작권이 가리지 않게 한다. 좌표→화면 변환·listener·비대칭 여백·제스처 차단·로고 위치는 research 6절의 확인 필요 항목을 2.15.2 문서로 검증한다 (`android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/map/KakaoRunMap.kt`)
 - [x] T034 [US1] 계약 3절의 LiveRouteMap 진입점을 만들고 renderer 대역 주입·접근성·생명주기를 연결한다. ON_PAUSE에서 그리기·애니메이션·SDK 갱신을 멈추고 ON_RESUME에서 최신 경로를 반영한다 (`android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/map/LiveRouteMap.kt`)
@@ -147,7 +147,7 @@ Epic: S15P31E104-321
 
 ### Implementation for User Story 3
 
-- [ ] T047 [US3] Figma MCP get_design_context·get_screenshot으로 227:2를 확인하고 `### 달리기`에 실제 경로 전체 맞춤·실측 1km 말풍선·fallback과 시안의 차이를 기록한다 (`docs/design/screens.md`)
+- [x] T047 [US3] Figma MCP get_design_context·get_screenshot으로 227:2를 확인하고 `### 달리기`에 실제 경로 전체 맞춤·실측 1km 말풍선·fallback과 시안의 차이를 기록한다 (`docs/design/screens.md`)
 - [x] T048 [US3] 화면 state/작은 holder에 FOLLOW·FREE·FIT_ALL과 내 위치 강조 전이를 구현한다. 카메라 객체를 ViewModel에 넣지 않고 화면 off/on에 모드를 유지한다 (`android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/map/LiveRouteCameraState.kt`)
 - [x] T049 [US3] KakaoRunMap에 CameraUpdateFactory.fitMapPoints 기반 전체 맞춤·직접 움직임·내 위치 복귀를 연결한다. 흐린 띠·시트·옆 여백과 업체 표기를 반영하고 비대칭 여백·좌표 변환·사용자 제스처 구분은 research 6절의 확인 필요 항목을 2.15.2 문서로 확인한다 (`android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/map/KakaoRunMap.kt`)
 - [x] T050 [P] [US3] fallback 투영에 FIT_ALL·FREE·FOLLOW, 끌기·확대와 내 위치 정확도 원 강조를 연결한다. 실제 accuracy 값을 바꾸지 않고 SDK 지도와 같은 padding·새 점 처리 규칙을 적용한다 (`android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/LiveRouteTrack.kt`, `android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/RunMap.kt`)
