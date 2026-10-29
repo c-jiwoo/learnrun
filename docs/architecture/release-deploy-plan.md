@@ -1,6 +1,8 @@
-# 배포 시점 통제 계획 (2026-10-28 결정, 미적용)
+# 배포 시점 통제 계획 (2026-10-28 결정, Jenkins 변경 준비됨)
 
-서버는 EC2 한 대뿐이고, 그 서버가 개발 서버이면서 `learn-run.run`으로 공개돼 있다. 지금은 dev에 머지될 때마다 Jenkins가 자동 배포한다. 서버를 나누기 전까지 **배포 시점만 사람이 정하도록** 바꾼다. 이 문서는 계획이고 아직 적용하지 않았다(001 T190).
+서버는 EC2 한 대뿐이고, 그 서버가 개발 서버이면서 `learn-run.run`으로 공개돼 있다. 지금은 dev에 머지될 때마다 Jenkins가 자동 배포한다. 서버를 나누기 전까지 **배포 시점만 사람이 정하도록** 바꾼다(001 T190).
+
+2026-10-29: Jenkinsfile·casc 변경을 `001-foundation/p1`에 올렸다. 머지·casc 다시 읽기·GitLab webhook 설정 전까지는 지금처럼 dev 머지마다 배포된다. 아래 "적용 내용"에 계획과 다르게 한 점을 적었다.
 
 ## 지금 상태
 
@@ -50,9 +52,45 @@
 
 1. 팀 공지: 언제부터 dev 머지가 바로 배포되지 않는지, 릴리스 MR을 누가 언제 만드는지 정한다.
 2. main을 현재 dev로 맞춘다(dev → main MR, 첫 태그).
-3. Jenkinsfile·casc 변경 MR → 머지 → EC2에서 casc 다시 읽기.
+3. Jenkinsfile·casc 변경 MR → 머지 → EC2에서 casc 다시 읽기. GitLab webhook의 Push events 브랜치 필터가 `dev`만이면 `main`을 더한다(`infra/README.md` GitLab 연결). Jenkinsfile은 dev에서 읽으므로 머지 즉시 dev push는 배포를 멈춘다.
 4. dev push 빌드가 배포하지 않는지, main 머지가 배포하는지 한 번씩 확인한다.
 5. EC2를 하나 더 받을 수 있으면 2안으로 넘어간다(개발 서버 `dev.learn-run.run`, 운영 `learn-run.run`).
+
+## 적용 내용 (T190)
+
+| 항목 | 바꾼 것 |
+| --- | --- |
+| 배포 | Jenkinsfile `배포` 단계(옛 `개발 서버 배포`)는 `main` push이고 `server/`·`shared/`가 바뀌었을 때만 돈다. dev push는 배포하지 않는다 |
+| 트리거 | casc `includeBranchesSpec('dev,main')`. 릴리스 MR(dev → main)·hotfix MR도 MR 빌드가 돌고, main 머지가 push 빌드(배포)를 일으킨다 |
+| 성공 기록 | push 빌드의 "마지막으로 성공한 커밋"을 브랜치별로 둔다(`learnrun-built/dev`, `learnrun-built/main`). dev 기록은 그대로 이어 쓴다 |
+| 배포 겹침 | `flock`과 `/var/jenkins_home/learnrun-deployed`의 "더 새 커밋이 이미 배포됐으면 건너뜀"은 그대로 |
+| 알림 | 성공 알림 문구 "개발 서버 배포 완료" → "배포 완료(<태그 또는 커밋 8자리>)" |
+
+계획과 다르게 한 점:
+
+- **dev push도 serverDebug APK를 남긴다.** 계획은 "dev push는 검사만"이었지만, 팀원이 실기기에서 dev 최신을 받아 보는 데 쓰고 공개 서버 배포와는 상관이 없어서 남겼다. main push도 같은 APK를 남긴다(릴리스 시점 APK).
+- **알림 이름은 태그가 이미 달린 경우에만 태그다.** 태그는 머지 뒤 사람이 달기 때문에 대개 빌드가 시작될 때는 없다. 그때는 커밋 앞 8자리를 쓴다.
+- **문서 4번 중 브랜치 규칙(`AGENTS.md`·git-naming skill의 `release`·`hotfix`)은 이번에 고치지 않았다.** hotfix 브랜치는 `origin/main`에서 만드는데, `.githooks/pre-push`가 모든 작업 브랜치에 `origin/dev` 최신을 요구해서 지금 훅으로는 push가 막힌다. 훅과 규칙을 같이 바꿔야 해서 따로 한다. 릴리스 MR은 소스가 `dev`라 지금 규칙으로도 만들 수 있다.
+
+### 되돌리기
+
+계획의 `deploy.sh <이전 태그 커밋>`은 그 커밋 이미지(`learnrun-server:<commit>`)가 서버에 남아 있을 때만 된다. `deploy.sh`는 배포가 끝나면 `current`·`previous`·방금 올린 tag만 남기고 지운다.
+
+1. 바로 전 버전으로: `previous`를 다른 tag로 붙여 배포한다. `deploy.sh previous`는 안 된다(스크립트가 먼저 `current`를 `previous`로 덮어써서 그대로 남는다).
+   ```bash
+   cd /home/ubuntu/workspace/S15P31E104/infra/dev-server
+   docker tag learnrun-server:previous learnrun-server:rollback && ./deploy.sh rollback
+   ```
+2. 그보다 앞 버전이나 이미지가 없을 때: main에서 hotfix MR로 문제 커밋을 revert해 머지한다. 새 main 커밋이라 Jenkins가 보통 배포처럼 올린다.
+
+DB 마이그레이션은 어느 쪽이든 되돌아가지 않는다.
+
+## 적용 뒤 기록
+
+| 확인 | Jenkins 빌드 | 결과 |
+| --- | --- | --- |
+| dev push가 배포하지 않음 |  |  |
+| main 머지가 배포함 |  |  |
 
 ## 정할 것
 

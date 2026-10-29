@@ -89,7 +89,7 @@ docker logs learnrun-server-1 2>&1 | grep 'DEM 타일'   # "DEM 타일 N개를 �
 
 ## GitLab 연결
 
-- Webhook: `https://k15e104.p.ssafy.io/jenkins/project/learnrun`, Secret token은 `jenkins.env`의 `GITLAB_WEBHOOK_SECRET`, Push events(`dev`)·Merge request events를 켠다.
+- Webhook: `https://k15e104.p.ssafy.io/jenkins/project/learnrun`, Secret token은 `jenkins.env`의 `GITLAB_WEBHOOK_SECRET`, Push events(`dev`, `main`)·Merge request events를 켠다. main push는 배포용이다(`docs/architecture/release-deploy-plan.md`).
 - 상태 이름은 `jenkins/build`다. 프로젝트 설정 "Pipelines must succeed"는 켜지 않는다(2026-10-26 결정). 머지 전에 이 상태가 성공인지 확인한다.
 
 ## Jenkins 설정 바꾸기
@@ -277,10 +277,14 @@ grep -E '서버 메모리 여유' /home/ubuntu/workspace/S15P31E104/infra/watchd
 
 ## 배포와 되돌리기
 
-`dev`에 머지되고 `server/`(또는 `shared/`)가 바뀌었으면 Jenkins가 `learnrun-server:<commit>` 이미지를 만들고 `dev-server/deploy.sh`로 올린다. 새 이미지는 먼저 후보 컨테이너(127.0.0.1:18080)로 띄워 health(`GET /api/v1/consent-documents`)를 보고, 2분 안에 안 뜨면 후보만 지우고 지금 서버는 그대로 둔다. 통과했을 때만 `current`로 바꾸고, 교체 뒤에 실패하면 `previous`로 되돌린다. 손으로 특정 버전으로 돌릴 때도 같은 스크립트를 쓴다.
+`main`에 머지되고(dev → main 릴리스 MR, hotfix MR) `server/`(또는 `shared/`)가 바뀌었으면 Jenkins가 `learnrun-server:<commit>` 이미지를 만들고 `dev-server/deploy.sh`로 올린다. 새 이미지는 먼저 후보 컨테이너(127.0.0.1:18080)로 띄워 health(`GET /api/v1/consent-documents`)를 보고, 2분 안에 안 뜨면 후보만 지우고 지금 서버는 그대로 둔다. 통과했을 때만 `current`로 바꾸고, 교체 뒤에 실패하면 `previous`로 되돌린다. 손으로 특정 버전으로 돌릴 때도 같은 스크립트를 쓴다.
 
 - 후보도 같은 DB를 쓰므로 Flyway 마이그레이션은 후보가 먼저 적용한다. 실패한 이미지가 적용한 마이그레이션은 되돌리지 않는다.
 
+- dev 머지는 배포하지 않는다. 릴리스 흐름과 되돌리는 방법은 `docs/architecture/release-deploy-plan.md`.
+
 ```bash
 cd /home/ubuntu/workspace/S15P31E104/infra/dev-server && ./deploy.sh <commit>
+# 이미지는 current·previous·마지막 tag만 남는다. 바로 전 버전으로 돌릴 때(deploy.sh previous는 안 된다):
+docker tag learnrun-server:previous learnrun-server:rollback && ./deploy.sh rollback
 ```

@@ -98,7 +98,7 @@ Jira Task = U가 아닌 phase = P다.
 강제 장치는 다음과 같다.
 
 - GitLab 보호 브랜치에서 `main`·`dev` 직접 push와 force push를 막는다.
-- GitLab merge method는 "Merge commit"이다. MR 빌드(Jenkins)가 최신 `dev`를 workspace에서 합쳐 검사하므로, MR을 올린 뒤 `dev`가 바뀌어도 충돌이 없으면 다시 합치지 않고 머지한다. 빌드 뒤 들어온 변경과의 조합은 머지 후 `dev` push 빌드가 확인하고, 실패하면 배포하지 않는다.
+- GitLab merge method는 "Merge commit"이다. MR 빌드(Jenkins)가 최신 `dev`를 workspace에서 합쳐 검사하므로, MR을 올린 뒤 `dev`가 바뀌어도 충돌이 없으면 다시 합치지 않고 머지한다. 빌드 뒤 들어온 변경과의 조합은 머지 후 `dev` push 빌드가 확인한다. 배포는 `dev` → `main` 릴리스 MR을 머지할 때만 한다(`docs/architecture/release-deploy-plan.md`).
 - `.githooks/pre-push`는 `main`·`dev` 직접 push와 `origin/dev`보다 뒤처진 작업 브랜치의 push를 막는다.
 - `scripts/gitlab_mr.py`는 MR을 만들기 전에 대상 브랜치의 최신 이력이 내 브랜치에 들어 있는지 검사한다.
 

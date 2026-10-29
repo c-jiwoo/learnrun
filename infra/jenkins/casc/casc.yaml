@@ -91,7 +91,7 @@ jobs:
         throw new IllegalStateException('GITLAB_WEBHOOK_SECRET이 비어 있다. jenkins.env를 채운다.')
       }
       pipelineJob('learnrun') {
-        description('GitLab MR 생성·갱신과 dev push를 받아 바뀐 모듈만 빌드한다. 정의는 Jenkinsfile.')
+        description('GitLab MR(dev·main 대상) 생성·갱신과 dev·main push를 받아 바뀐 모듈만 빌드한다. main push만 배포한다. 정의는 Jenkinsfile.')
         properties {
           gitLabConnection {
             gitLabConnection('lab-ssafy')
@@ -116,7 +116,8 @@ jobs:
                 skipWorkInProgressMergeRequest(true)
                 setBuildDescription(true)
                 branchFilterType('NameBasedFilter')
-                includeBranchesSpec('dev')
+                // MR은 대상 브랜치, push는 push된 브랜치로 거른다. main은 릴리스·hotfix MR과 그 머지(배포)용이다(T190).
+                includeBranchesSpec('dev,main')
                 excludeBranchesSpec('')
                 secretToken(webhookSecret)
                 pendingBuildName('jenkins/build')

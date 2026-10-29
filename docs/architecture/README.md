@@ -95,7 +95,7 @@
 | <img src="images/logos/dv-postgresql.svg" width="18"> **PostgreSQL** | 서버 DB. 달리기 기록은 섹션별 JSON 칸 | 시간은 모두 UTC |
 | <img src="images/logos/si-flyway.svg" width="18"> **Flyway** | DB 구조 변경 SQL을 순서대로 적용 | 배포가 실패해도 되돌아가지 않는다 |
 | <img src="images/logos/dv-nginx.svg" width="18"> **nginx** | 서버 앞의 입구 | 관리자 API는 외부에서 404가 정상 |
-| <img src="images/logos/dv-jenkins.svg" width="18"> **Jenkins** | 빌드·테스트·배포 자동화 | dev 머지 때 서버 자동 배포, 실기기용 APK 생성 |
+| <img src="images/logos/dv-jenkins.svg" width="18"> **Jenkins** | 빌드·테스트·배포 자동화 | main 머지(릴리스) 때 서버 배포, 실기기용 APK 생성 |
 | <img src="images/logos/si-tailscale.svg" width="18"> **Tailscale** | 팀원만 들어가는 VPN | 운영 도구는 모두 이걸 켜야 열린다 |
 | <img src="images/logos/dv-grafana.svg" width="18"> **Grafana · Loki · Prometheus** | 서버 로그·지표 대시보드 | 로그 14일 보관, 장애 경보는 Mattermost |
 | <img src="images/logos/dv-nextjs.svg" width="18"> **관리자 웹** | 운영자용 웹 화면 | 조회만 해도 감사 로그에 남는다 |
@@ -333,7 +333,7 @@ debug 빌드에서 Android Studio의 Database Inspector로 연다. 파일은 계
 공개된 문은 22·80·443뿐이다. 서버의 상태 확인 창구(:8081)는 어디에도 공개하지 않고, Prometheus만 안쪽에서 가져간다.
 
 - **서버 배포:**
-  - dev에 머지되면 Jenkins가 새 서버를 옆에 띄워 확인한 뒤 바꾼다.
+  - main에 머지되면(dev → main 릴리스 MR) Jenkins가 새 서버를 옆에 띄워 확인한 뒤 바꾼다.
   - 실패하면 기존 서버가 계속 돈다. 바꾼 뒤 문제가 생기면 이전 버전으로 되돌린다.
 - **배포 확인:** 관리자 웹의 시스템 화면에 지금 떠 있는 서버 버전(커밋)이 나온다.
 - **주의:** 새 서버도 같은 DB를 쓴다. DB 구조 변경은 배포가 실패해도 되돌아가지 않는다.
