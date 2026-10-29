@@ -82,6 +82,10 @@
    docker tag learnrun-server:previous learnrun-server:rollback && ./deploy.sh rollback
    ```
 2. 그보다 앞 버전이나 이미지가 없을 때: main에서 hotfix MR로 문제 커밋을 revert해 머지한다. 새 main 커밋이라 Jenkins가 보통 배포처럼 올린다.
+3. 1번으로 손으로 되돌렸으면 Jenkins의 배포 기록을 지운다. 그대로 두면 `learnrun-deployed`가 되돌리기 전 커밋을 가리켜, 그 커밋 이하를 다시 빌드할 때 "더 새 커밋이 이미 배포됨"으로 판단해 배포를 건너뛴다.
+   ```bash
+   docker exec jenkins rm -f /var/jenkins_home/learnrun-deployed
+   ```
 
 DB 마이그레이션은 어느 쪽이든 되돌아가지 않는다.
 

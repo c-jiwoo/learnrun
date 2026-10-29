@@ -402,8 +402,9 @@ pipeline {
                 script {
                     def scmVars = checkout([$class: 'GitSCM',
                         branches: [[name: "origin/${env.gitlabSourceBranch ?: 'dev'}"]],
+                        // 태그도 받아야 배포 알림에 릴리스 태그(vYYYY.MM.DD)가 나온다.
                         userRemoteConfigs: [[name: 'origin', url: 'https://lab.ssafy.com/s15-final/S15P31E104.git',
-                                             credentialsId: 'gitlab-clone', refspec: '+refs/heads/*:refs/remotes/origin/*']]])
+                                             credentialsId: 'gitlab-clone', refspec: '+refs/heads/*:refs/remotes/origin/* +refs/tags/*:refs/tags/*']]])
                     env.GIT_COMMIT = scmVars.GIT_COMMIT
                     // 이전 빌드의 Gradle 출력이 실패 댓글에, lint 결과가 경고 집계에 섞이지 않게 지운다.
                     sh 'rm -f build-android.log build-server.log build-web.log'
