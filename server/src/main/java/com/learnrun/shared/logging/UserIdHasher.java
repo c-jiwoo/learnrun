@@ -19,6 +19,7 @@ public final class UserIdHasher {
   private static final int LENGTH = 16;
 
   private final SecretKeySpec key;
+  private final boolean stable;
 
   public UserIdHasher(String salt) {
     byte[] bytes;
@@ -29,6 +30,12 @@ public final class UserIdHasher {
       bytes = salt.getBytes(StandardCharsets.UTF_8);
     }
     this.key = new SecretKeySpec(bytes, ALGORITHM);
+    this.stable = salt != null && !salt.isBlank();
+  }
+
+  /** salt가 설정돼 재시작해도 같은 사용자의 해시가 같으면 true. */
+  public boolean isStable() {
+    return stable;
   }
 
   public String hash(UUID userId) {
