@@ -81,6 +81,8 @@ import java.util.UUID
  * 기다린 뒤 실제 [realMsPerSecond](기본 100ms, instrumentation 인자 `realMsPerSecond`)만큼 쉰다. 그래서 26분이 3~4분에 끝난다.
  * TTS 발화만 실제 시간이 걸려 안내 시작 시각(`voiceLogs.at`)이 전환보다 가상 수십 초 늦을 수 있다. 전환 안내는 만료가 없어 개수는 그대로다.
  * 발화 시각 차이는 실기기 T041이 잰다.
+ * 006 voice-guidance 계약상 voiceLogs에는 TTS가 실제로 재생을 시작한 `Spoken`만 남는다. 그래서 기기에 한국어 TTS 음성이 있어야 한다.
+ * 오프라인 한국어 음성이 없고 네트워크도 없는 에뮬레이터는 Google TTS 합성이 실패해 0회가 되므로, 시작 직후 한 문장을 말해 보고 안 되면 바로 실패시킨다.
  *
  * 위치는 GPX 대신 006 재생 fixture([TrackReplaySource.legs])로 계획 구간마다 페이스를 바꾼 1Hz 점을 만들고 가상 시각을 찍어 넣는다.
  * 워밍업·쿨다운은 스테이지 범위 가운데, 빠른 구간은 빠른 목표 가운데, 회복은 스테이지 범위 느린 쪽보다 60초/km 느리게 달린다.
@@ -117,6 +119,7 @@ class IntervalEmulatorRunTest {
     private val pumpScope = CoroutineScope(Dispatchers.Default)
     private var pump: Job? = null
     private var virtual: VirtualRun? = null
+    private var ttsSpeaks: Boolean? = null
     private val marker = File(run.context.filesDir, "t040-recovery.properties")
     private val realMsPerSecond =
         InstrumentationRegistry.getArguments().getString("realMsPerSecond")?.toLongOrNull() ?: DEFAULT_REAL_MS_PER_SECOND
@@ -138,6 +141,8 @@ class IntervalEmulatorRunTest {
     fun fullIntervalWithScreenOffLogsTransitions() =
         runBlocking<Unit> {
             val (runId, v) = startInterval()
+            // 006 계약상 voiceLogs에는 실제로 재생을 시작한 Spoken만 남는다. 기기에서 한국어 TTS가 소리를 못 내면 26분을 돌려도 0회라 먼저 멈춘다.
+            assertTrue(NO_KOREAN_TTS, ttsSpeaks == true)
             val plan = v.plan
             val endSecond = plan.totalPlannedMs / SECOND_MS + TAIL_SECONDS
 
@@ -263,6 +268,8 @@ class IntervalEmulatorRunTest {
             assertEquals(checkpointSecond * SECOND_MS, prompt.elapsedMs)
             assertEquals(gapMs, prompt.gapMs)
             assertTrue(controller.recover(RecoveryDecision.RESUME) is DomainResult.Success)
+            // 이어 가며 FGS가 올라온 뒤라 오디오 포커스를 받을 수 있다.
+            ttsSpeaks = probeKoreanTts()
             run.shell("input keyevent KEYCODE_SLEEP")
 
             // (3) 같은 구간·같은 남은 시간에서 재개. 이동 시간은 저장 값 그대로, 경과 시간은 공백만큼 늘어난다.
@@ -302,7 +309,8 @@ class IntervalEmulatorRunTest {
             val summary = requireNotNull(tracking.intervalSummary)
             assertEquals(true, summary.completed)
             assertEquals(summary.plannedWorkSegments, summary.finishedWorkSegments)
-            assertTransitionsLogged(saved)
+            // 복구 검증의 본체는 위다. 한국어 TTS가 없는 기기면 전환 안내 개수는 로그로만 남긴다.
+            if (ttsSpeaks == true) assertTransitionsLogged(saved) else Log.w(TAG, "$NO_KOREAN_TTS 전환 안내 개수는 보지 않는다")
             marker.delete()
         }
 
@@ -330,6 +338,7 @@ class IntervalEmulatorRunTest {
         v.install()
         // 시작 버튼을 누를 때처럼 앱이 최상단이어야 첫 안내의 오디오 포커스를 받는다(Android 15).
         run.showApp()
+        ttsSpeaks = probeKoreanTts()
         val runId = run.start(request)
         run.awaitSnapshot { it.runId == runId && it.state == RunSessionState.RUNNING }
         run.shell("input keyevent KEYCODE_SLEEP")
@@ -425,6 +434,17 @@ class IntervalEmulatorRunTest {
                 },
             ruleVersion = "t040",
         )
+    }
+
+    /**
+     * 앱과 같은 TTS 출력으로 한국어 한 문장을 말해 보고 재생이 시작되면 true. 음성 큐는 TTS가 재생을 시작한 안내만 voiceLogs에 넘긴다.
+     * 오프라인 한국어 음성이 없고 네트워크도 없는 에뮬레이터는 Google TTS가 합성 오류(-7·-4)를 내 false다.
+     */
+    private suspend fun probeKoreanTts(): Boolean {
+        var started = false
+        val outcome = withTimeoutOrNull(TTS_PROBE_MS) { run.graph.ttsVoiceOutput().speak(TTS_PROBE_TEXT) { started = true } }
+        Log.i(TAG, "tts probe started=$started outcome=$outcome")
+        return started
     }
 
     private fun recoveryEnabled() {
@@ -571,6 +591,11 @@ class IntervalEmulatorRunTest {
         const val SLACK_MS = 10_000L
 
         const val MIN_TRANSITIONS = 14
+        const val TTS_PROBE_MS = 15_000L
+        const val TTS_PROBE_TEXT = "음성 안내를 확인해요"
+        const val NO_KOREAN_TTS =
+            "이 기기에서 한국어 TTS가 재생을 시작하지 못했다. 006 계약상 Spoken만 voiceLogs에 남으므로 전환 안내를 셀 수 없다. " +
+                "TTS 설정에서 한국어 음성을 내려받거나 네트워크가 되는 기기에서 돌린다(logcat GoogleTTSServiceImpl 확인)."
         val TRANSITION_KEYS =
             setOf(
                 IntervalPhrases.WARMUP,
