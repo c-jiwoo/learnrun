@@ -1,6 +1,7 @@
 package com.learnrun.core.data.repository
 
 import android.content.Context
+import android.database.sqlite.SQLiteException
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import app.cash.turbine.test
@@ -77,6 +78,46 @@ class AccountDatabaseAccessTest {
                     assertEquals("locked", awaitItem())
                     databases.open(first)
                     assertEquals("query bug", awaitError().message)
+                }
+        }
+
+    @Test
+    fun `이전 DB에서 난 SQLiteException도 삼키고 다음 계정 값을 이어서 낸다`() =
+        runTest {
+            databases
+                .observeAccount(flowOf("locked")) { db, userId ->
+                    flow {
+                        emit("open:$userId")
+                        // 닫힌 DB에 닿은 조회는 시점에 따라 SQLException 계열로 끝난다(S15P31E104-351).
+                        withContext(NonCancellable) {
+                            databases.current.first { it?.database !== db }
+                            throw SQLiteException("Connection pool is closed")
+                        }
+                    }
+                }.test {
+                    assertEquals("locked", awaitItem())
+                    databases.open(first)
+                    assertEquals("open:$first", awaitItem())
+                    databases.open(second)
+                    assertEquals("open:$second", awaitItem())
+                    databases.lock()
+                    assertEquals("locked", awaitItem())
+                    cancelAndIgnoreRemainingEvents()
+                }
+        }
+
+    @Test
+    fun `열려 있는 DB의 SQLiteException은 그대로 알린다`() =
+        runTest {
+            databases
+                .observeAccount(flowOf("locked")) { _, _ ->
+                    flow<String> { throw SQLiteException("disk I/O error") }
+                }.test {
+                    assertEquals("locked", awaitItem())
+                    databases.open(first)
+                    val error = awaitError()
+                    assertTrue(error is SQLiteException)
+                    assertEquals("disk I/O error", error.message)
                 }
         }
 

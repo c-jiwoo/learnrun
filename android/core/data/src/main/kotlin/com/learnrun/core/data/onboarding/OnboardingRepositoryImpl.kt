@@ -271,22 +271,26 @@ class OnboardingRepositoryImpl
             /** contracts/onboarding-api.yaml. 완료에 필요한 프로필 값이 없다. */
             const val ONBOARDING_INCOMPLETE = "ONBOARDING_INCOMPLETE"
 
-            /** WEIGHT 축은 체중 목표의 달리기 단계 연결 설계 전까지 완료할 수 없다. */
+            /**
+             * 이전 서버가 WEIGHT 완료를 거절하던 코드. 2026-10-29부터 쓰지 않지만 이미 받은 응답(outbox 거절)을 해석하려고 남긴다.
+             */
             const val GOAL_AXIS_UNAVAILABLE = "GOAL_AXIS_UNAVAILABLE"
 
             private const val RESTORE_TIMEOUT_MS = 3_000L
-            private val RUNNING_AXES = setOf(Axis.DURATION, Axis.DISTANCE, Axis.RECORD)
 
-            /** 완료 조건(FR-024, SC-002). 첫 번째로 비어 있는 필드를 돌려준다. */
+            /**
+             * 완료 조건(FR-024, SC-002). 첫 번째로 비어 있는 필드를 돌려준다.
+             * 체중 줄이기는 스테이지에서 목표 없는 이어 달리는 시간으로 진행하므로 축으로 막지 않고 현재 체중만 더 본다(앱만 검사).
+             */
             private fun completionViolation(profile: UserProfile): DomainResult.Failure? {
                 val missing =
                     when {
                         profile.experience == null -> "experience"
                         profile.continuousRunAnswerMinutes == null -> "continuousRunAnswerMinutes"
                         profile.axis == null -> "axis"
-                        profile.axis !in RUNNING_AXES -> return validationFailure(GOAL_AXIS_UNAVAILABLE, "axis")
                         profile.weeklyFrequency == null -> "weeklyFrequency"
                         profile.axis == Axis.RECORD && profile.targetDistanceMeters == null -> "targetDistanceMeters"
+                        profile.axis == Axis.WEIGHT && profile.currentWeightKg == null -> "currentWeightKg"
                         else -> return null
                     }
                 return validationFailure(ONBOARDING_INCOMPLETE, missing)

@@ -72,7 +72,7 @@ class ReminderStepViewModel
                 when (field) {
                     "experience" -> OnboardingStep.EXPERIENCE
                     "continuousRunAnswerMinutes" -> OnboardingStep.RUN_ANSWER
-                    "axis", "targetDistanceMeters" -> OnboardingStep.GOAL
+                    "axis", "targetDistanceMeters", "currentWeightKg" -> OnboardingStep.GOAL
                     "weeklyFrequency" -> OnboardingStep.WEEKLY_FREQUENCY
                     else -> null
                 }

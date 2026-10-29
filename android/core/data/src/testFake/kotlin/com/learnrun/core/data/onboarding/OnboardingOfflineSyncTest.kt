@@ -419,7 +419,7 @@ class OnboardingOfflineSyncTest {
 
     @Test fun `422 field가 없으면 경험 단계부터 다시 확인한다`() = assertCompletionRejection(null, OnboardingStep.EXPERIENCE)
 
-    @Test fun `422 지원하지 않는 축도 완료를 되돌리고 행을 삭제한다`() = assertCompletionRejection("axis", OnboardingStep.GOAL, "GOAL_AXIS_UNAVAILABLE")
+    @Test fun `이전 서버의 축 거절도 완료를 되돌리고 행을 삭제한다`() = assertCompletionRejection("axis", OnboardingStep.GOAL, "GOAL_AXIS_UNAVAILABLE")
 
     private fun assertCompletionRejection(
         field: String?,
