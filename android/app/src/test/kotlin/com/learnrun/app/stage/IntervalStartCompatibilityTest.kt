@@ -27,6 +27,7 @@ import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.fixtures.fake.FakePermissionStateProvider
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.InMemoryConsentRepository
+import com.learnrun.core.fixtures.fake.RecordingSyncCoordinator
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.fixtures.interval.IntervalSamples
 import com.learnrun.core.fixtures.tracking.TrackingStarts
@@ -111,7 +112,7 @@ class IntervalStartCompatibilityTest {
             val consents = InMemoryConsentRepository(userId, clock, ids, emptyMap())
             stages = StageRepositoryImpl(databases, outbox, clock, StageRuleEngineImpl(), ids, consents)
             runs = RunRepositoryImpl(databases, outbox, clock, ids, RunCompletionNotifier(), consents)
-            store = RunCheckpointWriter(databases, runs)
+            store = RunCheckpointWriter(databases, runs, RecordingSyncCoordinator())
             val voice =
                 VoiceGuidanceQueue(
                     InMemoryPhraseRegistry(),

@@ -12,6 +12,7 @@ import com.learnrun.core.domain.watch.DeleteAccountData
 import com.learnrun.core.domain.watch.WatchCommandApplier
 import com.learnrun.core.domain.watch.WatchMessage
 import com.learnrun.core.domain.watch.WatchRunRecordAck
+import com.learnrun.wear.run.PhoneWatchDisplay
 import com.learnrun.wear.run.WearHaptic
 import com.learnrun.wear.run.WearRunController
 import com.learnrun.wear.run.WearRunDevice
@@ -33,6 +34,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
@@ -61,6 +63,7 @@ class WearWatchRuntime private constructor(
     private val buffer = BufferedWatchSampleStore(File(appContext.filesDir, BufferedWatchSampleStore.FILE_NAME))
     private val retry = WearRetrySender(outbox, buffer)
     private val sender = WearLiveSender(retry)
+    val phoneWatchDisplay = PhoneWatchDisplay(SystemClock::elapsedRealtimeNanos)
     private val queue = Channel<WatchMessage>(Channel.UNLIMITED)
     private val measurement = StreamingMeasurement()
     private val prepStore = StoredWatchPrepStore(appContext.filesDir)
@@ -163,6 +166,8 @@ class WearWatchRuntime private constructor(
 
         override fun speeds(): Flow<Pair<Long, Double>> = sensor.speeds()
 
+        override fun hasLocationPermission(): Boolean = WearStatusPublisher.hasLocationPermission(appContext)
+
         override suspend fun prepare() = sensor.prepare()
 
         override suspend fun start() = sensor.startStandalone()
@@ -221,8 +226,18 @@ class WearWatchRuntime private constructor(
             val runId = checkNotNull(applier.runId)
             streaming?.cancel()
             streamingRunId = runId
+            phoneWatchDisplay.start()
             // 센서가 첫 값을 내기 전에 구독을 마친다.
-            streaming = scope.launch(start = CoroutineStart.UNDISPATCHED) { sender.stream(runId, sensor.samples()) }
+            streaming =
+                scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    launch {
+                        while (isActive) {
+                            delay(1_000)
+                            phoneWatchDisplay.tick()
+                        }
+                    }
+                    sender.stream(runId, sensor.samples().onEach(phoneWatchDisplay::sample))
+                }
             try {
                 sensor.start()
             } catch (e: Exception) {
@@ -232,9 +247,15 @@ class WearWatchRuntime private constructor(
             foreground = startForeground()
         }
 
-        override suspend fun pause() = sensor.pause()
+        override suspend fun pause() {
+            sensor.pause()
+            phoneWatchDisplay.pause(true)
+        }
 
-        override suspend fun resume() = sensor.resume()
+        override suspend fun resume() {
+            sensor.resume()
+            phoneWatchDisplay.pause(false)
+        }
 
         override suspend fun end() {
             try {
@@ -258,6 +279,7 @@ class WearWatchRuntime private constructor(
             streaming?.cancel()
             streaming = null
             streamingRunId = null
+            phoneWatchDisplay.finish()
             scope.launch { if (retry.hasPending()) retry.flushQuietly() }
             if (foreground) WearExerciseService.stop(appContext)
             foreground = false

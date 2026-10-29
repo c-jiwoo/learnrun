@@ -259,14 +259,14 @@ Epic: S15P31E104-217
 
 **Purpose**: fake를 실제 port로 바꾸고 다른 spec과의 통합, 회귀 묶음, 문구 점검, 검증 기록을 마친다.
 
-- [ ] T096 T007 fake를 004·009·010·012·003의 실제 port 구현으로 바꿔 바인딩하고 임시 interface를 지운다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/di/RecordsDataModule.kt)
-- [ ] T097 [P] 009 연동 통합 테스트: 결과 화면 진입 `markSeen(RESULT_SCREEN)`, 이정표 축하 1회 뒤 `celebratedAt`, 카드 비교 문구가 `ComparisonPhraseFormatter`와 같은지 (android/app/src/androidTest/kotlin/com/learnrun/app/records/RecordsReportIntegrationTest.kt)
-- [ ] T098 [P] 001 전체 복원·워치 전송 통합 테스트: 실제 001 `RunRepository`가 전체 복원에서 `RunCompleted(origin = SYNC_RESTORE)`를 내면 `RESTORE` 열람 표시로 "새 결과" 없음·이정표 생성 0건, 워치 전송(`WATCH_TRANSFER`)이면 "새 결과"와 이정표 평가 (android/core/data/src/test/kotlin/com/learnrun/core/data/records/RecordsRestoreIntegrationTest.kt)
-- [ ] T099 [P] 002·013 체중 입력 경로 통합 테스트: 002 온보딩·목표 변경은 `addManual(..., ONBOARDING / GOAL_CHANGE)` 한 번으로 체중 기록과 프로필 `currentWeightKg`가 같은 트랜잭션에 저장되고 002 쪽 직접 profile patch는 0건, 013 `upsertFromHealthConnect` 결과가 추이와 프로필에 반영 (android/app/src/androidTest/kotlin/com/learnrun/app/records/WeightEntryIntegrationTest.kt)
-- [ ] T100 [P] SC-008 회귀 묶음: 단계·사다리·체중·시간대 변경, 워치 지연 전송, 같은 run 재전송 뒤 과거 목표·소속 주·칼로리 불변, 집계·축하 중복 0건 (android/core/data/src/test/kotlin/com/learnrun/core/data/records/RecordsImmutabilityTest.kt)
-- [ ] T101 [P] 화면 문구를 점검한다. spec 문구("목표 페이스로 달린 시간", "아직 올라가지 않음", "측정 안 됨", "추정") 사용, 의료·영양 진단 표현과 "익명" 표현 없음, 차트 접근성 설명 (android/feature/records/src/main/res/values/strings.xml)
-- [ ] T102 [P] SC-005 사용자 테스트용으로 fakeDebug에서 `WEEK_4_OF_3` fixture를 여는 debug 진입점을 둔다 (android/feature/records/src/debug/kotlin/com/learnrun/feature/records/RecordsDebugSeed.kt)
-- [ ] T103 quickstart.md 명령 네 개를 모두 실행하고 시나리오별 통과·실패와 실행 환경을 결과 기록 파일로 남긴다. 실패 0건이 완료 조건이다 (specs/011-my-records/verification.md)
+- [x] T096 T007 fake를 004·009·010·012·003의 실제 port 구현으로 바꿔 바인딩하고 임시 interface를 지운다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/di/RecordsDataModule.kt)
+- [x] T097 [P] 009 연동 통합 테스트: 결과 화면 진입 `markSeen(RESULT_SCREEN)`, 이정표 축하 1회 뒤 `celebratedAt`, 카드 비교 문구가 `ComparisonPhraseFormatter`와 같은지 (android/app/src/androidTest/kotlin/com/learnrun/app/records/RecordsReportIntegrationTest.kt)
+- [x] T098 [P] 001 전체 복원·워치 전송 통합 테스트: 실제 001 `RunRepository`가 전체 복원에서 `RunCompleted(origin = SYNC_RESTORE)`를 내면 `RESTORE` 열람 표시로 "새 결과" 없음·이정표 생성 0건, 워치 전송(`WATCH_TRANSFER`)이면 "새 결과"와 이정표 평가 (android/core/data/src/test/kotlin/com/learnrun/core/data/records/RunCompletedSubscriberTest.kt, DistanceMilestoneRepositoryTest.kt)
+- [x] T099 [P] 002·013의 현행 체중 저장 계약을 통합 검증한다. 002 체중 목표 초안 저장은 `addManual(..., ONBOARDING)` 한 번으로 체중·프로필·목표·진행 상태를 같은 트랜잭션에 쓰고 현재 체중을 직접 patch하지 않는다. 013 실제 가져오기는 추이·프로필에 반영하고 원본·직접 입력 우선·재시도를 보존한다. `GOAL_CHANGE`는 011 저장 입구를 검증하며, 실제 목표 변경 UI 연동은 002 T079의 후속 체중 목표 제공 뒤 확인한다. P1에 체중 목표를 추가하지 않는다 (android/core/data/src/test/kotlin/com/learnrun/core/data/onboarding/WeightGoalSaveTest.kt, health/HealthWeightImportCoordinatorTest.kt, records/WeightRecordRepositoryTest.kt)
+- [x] T100 [P] SC-008 회귀 묶음: 단계·사다리·체중·시간대 변경, 워치 지연 전송, 같은 run 재전송 뒤 과거 목표·소속 주·칼로리 불변, 집계·축하 중복 0건 (android/core/data/src/test/kotlin/com/learnrun/core/data/records/RecordsImmutabilityTest.kt)
+- [x] T101 [P] 화면 문구를 점검한다. spec 문구("목표 페이스로 달린 시간", "아직 올라가지 않음", "측정 안 됨", "추정") 사용, 의료·영양 진단 표현과 "익명" 표현 없음, 차트 접근성 설명. 현재 화면과 선행 체중 UI 원본을 대조했고 문구 변경은 필요 없었다 (android/feature/records/src/main/res/values/strings.xml)
+- [x] T102 [P] SC-005 사용자 테스트용으로 fakeDebug에서 `WEEK_4_OF_3` fixture를 여는 debug 진입점을 둔다. 실제 기록 화면·메모리 Room·004 주간 안내를 앱에서 조립하며, 중립적인 이름의 별도 프로세스에서 연다. 진입점 준비와 실제 사용자 테스트는 구분한다 (android/app/src/fakeDebug/kotlin/com/learnrun/app/records/RecordsDebugActivity.kt)
+- [x] T103 quickstart.md 명령 네 개를 모두 실행하고 시나리오별 통과·실패와 실행 환경을 결과 기록 파일로 남긴다. 실패 0건이 완료 조건이다 (specs/011-my-records/verification.md)
 
 ---
 

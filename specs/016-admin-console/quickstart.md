@@ -5,11 +5,10 @@
 ## 준비
 
 - tailnet에 연결된 노트북. `tailscale status`에 `k15e104`가 보여야 한다.
-- 운영자로 쓸 Google 계정의 subject(`sub`). 어드민 로그인 화면에서 "운영자 권한이 없어요"를 받으면 서버 로그에 `operator sign-in rejected subjectHash=...`만 남는다. subject 원본은 Google OAuth Playground나 `https://oauth2.googleapis.com/tokeninfo?id_token=...`으로 확인한다.
-- Google Cloud Console의 Web client(001 P9)에 승인된 JavaScript 원본 `https://k15e104.tail27f35d.ts.net`을 추가한다.
-- 서버 `/srv/learnrun-env/server.env`에 다음을 넣는다.
-  - `LEARNRUN_OPERATOR_SUBJECTS=<sub1>,<sub2>`
-  - `LEARNRUN_GOOGLE_CLIENT_IDS`에 Web client id가 들어 있는지 확인한다.
+- 운영자로 쓸 tailnet 계정의 로그인 이메일. `tailscale status --json | jq -r '.User[].LoginName'`으로 tailnet 계정 목록을 본다. 허용 목록 밖 계정으로 들어가면 서버 로그에는 `operator sign-in rejected loginHash=...`만 남는다.
+- 서버 `infra/dev-server/server.env`에 다음을 넣는다.
+  - `LEARNRUN_OPERATOR_LOGINS=<login1>,<login2>`
+  - `LEARNRUN_OPERATOR_WEB_SECRET=<임의 값>`(`openssl rand -hex 32`). `infra/admin-web/admin-web.env`의 `ADMIN_WEB_SECRET`과 같은 값이다.
 
 ## 1. 로컬 서버 테스트
 
@@ -18,34 +17,31 @@ cd server
 ./gradlew spotlessCheck test --tests 'com.learnrun.admin.*'
 ```
 
-- 운영자 인증: 허용 목록 밖 계정 403, 앱 access token으로 운영자 API 401, 운영자 JWT로 앱 API 401, 로그아웃 뒤 401, 허용 목록에서 뺀 뒤 401
+- 운영자 인증: 공유 비밀값 없음·다름 401, 허용 목록 밖 계정 403, 대소문자만 다른 login 허용, 앱 access token으로 운영자 API 401, 운영자 JWT로 앱 API 401, 로그아웃 뒤 401, 허용 목록에서 뺀 뒤 401
 - 감사 로그: 상세 조회 1건, 조치 성공·실패 각 1건, 감사 기록 실패 시 조치 롤백
-- 조치: 세션 강제 만료 뒤 앱 refresh 401, 탈퇴 처리 뒤 `DELETION_PENDING`·`purgeAt` = 요청 + 30일, 본인 계정 409, 이미 탈퇴 대기 409
+- 조치: 세션 강제 만료 뒤 앱 refresh 401, 탈퇴 처리 뒤 `DELETION_PENDING`·`purgeAt` = 요청 + 30일, 이미 탈퇴 대기 409(본인 계정 금지는 없다. T056)
 - 계약: 모든 응답이 contracts/openapi.yaml을 통과하고 `birth`, `provider`, `routePoints` 문자열이 응답에 없다
 
 ## 2. 로컬 어드민 웹
 
 ```bash
 cd web
-cp .env.example .env.local   # ADMIN_CONSOLE_ENABLED=true, ADMIN_API_BASE_URL=http://localhost:8080, ADMIN_ALLOWED_ORIGIN=localhost:3000, NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID=...
+cp .env.example .env.local   # ADMIN_CONSOLE_ENABLED=true, ADMIN_API_BASE_URL=http://localhost:8080, ADMIN_ALLOWED_ORIGIN=localhost:3000, ADMIN_WEB_SECRET=<서버와 같은 값>, ADMIN_DEV_OPERATOR_LOGIN=<허용 목록의 login>
 pnpm install && pnpm dev     # http://localhost:3000/admin
 pnpm lint && pnpm typecheck && pnpm format:check && pnpm build
 ```
 
 - `ADMIN_CONSOLE_ENABLED`를 빼고 띄우면 `/admin`이 404인지 본다.
-- 로그인 없이 `/admin/users`에 들어가면 `/admin/login`으로 간다.
+- 쿠키 없이 `/admin/users`에 들어가면 `ADMIN_DEV_OPERATOR_LOGIN`으로 바로 들어가진다. 값을 비우면 "tailnet 계정을 확인하지 못했어요" 안내가 나온다.
 
 ## 3. 개발 서버 배포
 
-```bash
-# EC2, /home/ubuntu/workspace/S15P31E104/infra
-git pull
-sudo nginx -t && sudo systemctl reload nginx                 # /api/v1/admin/ 차단 반영
-cd observability && cp observability.env.example observability.env  # Grafana 비밀번호, Mattermost webhook, postgres-exporter DSN
-docker compose -p observability up -d
-cd ../admin-web && docker compose -p admin-web up -d --build
-sudo tailscale serve --bg --https=443 http://127.0.0.1:3100
-```
+절차와 명령은 `infra/README.md`가 원본이다. 순서만 적는다.
+
+1. `git pull` 뒤 `sudo nginx -t && sudo systemctl reload nginx`(`/api/v1/admin/` 404 반영).
+2. "로그 검색(observability)" → "지표·알림(016 US2)": `LEARNRUN_LOG_USER_HASH_SALT`, `observability.env`(Grafana 비밀번호·Mattermost webhook), `pg_monitor` 계정과 `postgres-exporter.env`, `infra/observability`에서 `docker compose up -d`(project 이름은 compose의 `learnrun-observability`. `-p`를 붙이지 않는다).
+3. "Jenkins 지표(ufw)": docker 대역(`172.16.0.0/12`)에서 Jenkins 8081을 여는 ufw 규칙.
+4. "어드민 웹(016)": 공유 비밀값(`LEARNRUN_OPERATOR_WEB_SECRET` = `ADMIN_WEB_SECRET`), `LEARNRUN_OPERATOR_LOGINS`, 서버 재기동, `docker compose --env-file admin-web.env up -d --build`, `sudo tailscale serve --bg --https=443 http://127.0.0.1:3100`.
 
 ## 4. 접근 경계 확인 (SC-001, SC-002)
 
@@ -61,8 +57,8 @@ curl -s -o /dev/null -w '%{http_code}\n' https://k15e104.tail27f35d.ts.net/admin
 
 ## 5. 어드민 시나리오 (US1·US3·US4)
 
-1. `https://k15e104.tail27f35d.ts.net/admin`에서 허용 목록 밖 계정으로 로그인 → "운영자 권한이 없어요".
-2. 운영자 계정으로 로그인 → 첫 화면 지표가 보이고, 실패한 지표 칸만 "불러오지 못했어요"다.
+1. 허용 목록 밖 tailnet 계정 기기에서 `https://k15e104.tail27f35d.ts.net/admin` → "운영자 권한이 없어요".
+2. 허용 목록의 tailnet 계정 기기에서 같은 주소 → 로그인 화면 없이 첫 화면 지표가 보이고, 사이드바에 tailnet 로그인 이메일이 보이고, 실패한 지표 칸만 "불러오지 못했어요"다.
 3. 시험 유저 닉네임 2자로 검색 → 상세 → 생년월일·좌표가 없는지 본다.
 4. 시험 유저 앱을 두 기기에서 로그인해 둔 뒤 세션 강제 만료 → 두 기기 모두 재로그인. 조치 버튼이 "Invalid Server Actions request" 없이 동작하는지(tailscale serve 뒤 origin 검사, research R3)도 여기서 본다.
 5. 탈퇴 처리(사유·닉네임 입력) → 상세가 탈퇴 대기와 삭제 예정일을 보여 준다.
@@ -72,7 +68,30 @@ curl -s -o /dev/null -w '%{http_code}\n' https://k15e104.tail27f35d.ts.net/admin
 ## 6. 관측 시나리오 (US2)
 
 1. `http://k15e104:3001`에 Grafana 관리자 계정으로 로그인한다.
-2. 앱 API에 일부러 404 요청을 보내고 응답 `traceId`를 복사한다. Explore → Loki에서 `{container="learnrun-server-1"} | traceId="<값>"`로 1분 안에 찾는다.
-3. 대시보드 "Learn Run / API", "Host", "PostgreSQL"에 최근 24시간 값이 있다.
+2. 앱 API에 일부러 404 요청을 보내고 응답 `traceId`(= 응답 헤더 `X-Request-Id`)를 복사한다. Explore → Loki에서 `{service="server"} | json | requestId="<값>"`로 1분 안에 찾는다(T051).
+3. 대시보드 "Learn Run / API", "Host", "PostgreSQL", "Logs"에 최근 24시간 값이 있고, Prometheus targets 다섯 개(learnrun-server·node·postgres·jenkins·prometheus)가 모두 `up`이다.
 4. Alerting에서 서버 다운 규칙의 임계를 잠깐 낮추거나 `docker stop learnrun-server-1`(개발 서버, 팀에 알리고)로 Mattermost 알림과 회복 알림을 확인한다.
 5. `docker stats --no-stream`에서 관측 컨테이너가 각 mem limit 안에 있다.
+
+## 7. 어드민 웹 로그·지표 (US2 변경, 2026-10-28)
+
+로컬(저장소 없이 화면만): `web/.env.local`의 `LOKI_URL`·`PROMETHEUS_URL`을 비워 두거나 닿지 않는 주소로 두고 `pnpm dev` → `/admin/logs`·`/admin/metrics`가 "로그 서버에 연결할 수 없어요"·"지표 서버에 연결할 수 없어요"를 보이고, `/admin/users`는 그대로 동작한다. 순수 함수는 `pnpm test`로 본다.
+
+개발 서버(관측 스택과 어드민 웹이 떠 있을 때):
+
+1. `docker network inspect learnrun-observability_default -f '{{range .Containers}}{{.Name}} {{end}}'`에 `admin-web-admin-web-1`이 있다. EC2에서 `ss -ltnp | grep -E ':(3100|9090)\b'`에 Loki·Prometheus가 없다(어드민 웹 `127.0.0.1:3100`만).
+2. 앱 API에 일부러 404 요청을 보내고 응답 `X-Request-Id`를 복사한다. 어드민 웹 "로그"에서 그 값을 추적 ID 칸에 넣으면 1분 안에 그 요청 줄이 나오고, 줄을 펼치면 JSON 전체가 보인다.
+3. 수준 ERROR, 기간 24시간으로 거른다. 100줄이 넘으면 "더 보기"로 이어진다.
+4. 검색어에 `"} | line_format "x`처럼 따옴표·괄호를 넣어도 오류 없이 "조건에 맞는 로그가 없어요"이거나 그 글자가 든 줄만 나온다. 추적 ID에 공백을 넣으면 형식 안내가 나온다.
+5. "지표"에서 요청/분·5xx 비율·응답 시간·CPU·메모리·디스크·DB 연결·DB 크기·수준별 로그 수 차트가 최근 24시간으로 보이고, 알림 세 개가 "정상"이다. `docker stop learnrun-server-1`(팀에 알리고) 뒤 몇 분 안에 "API 서버 응답 없음"이 대기 → 발생으로 바뀐다(Grafana 알림 수신은 6-4).
+6. `docker stop learnrun-observability-loki-1` 뒤 "로그"가 "로그 서버에 연결할 수 없어요", 지표 화면의 수준별 로그 수 패널만 "불러오지 못했어요"이고 다른 패널·유저 화면은 그대로다. 다시 `docker start`.
+7. 쿠키를 지우고(또는 다른 브라우저 프로필로) `/admin/logs`를 열면 tailnet 로그인부터 거친다. 운영자 허용 목록에서 빠진 계정은 로그가 보이지 않는다.
+## 결과
+
+### 2026-10-28 11:20 KST, 개발 서버(관측 스택 기동)
+
+- `infra/observability`를 띄우고 `observability.env`·`postgres-exporter.env`(`learnrun_monitor`, `pg_monitor`)·`LEARNRUN_LOG_USER_HASH_SALT`를 채웠다. 서버를 json-logs·`learnrun_service` 라벨로 다시 띄웠다.
+- Loki: `{service="server"}` 로그가 들어온다.
+- Grafana: 대시보드 4개(API·Host·Logs·PostgreSQL), 알림 규칙 3개가 provisioning됐다. 첫 기동 때 메모리 한도 256MB를 넘어 한 번 OOM 재시작했고, 한도는 그대로 두기로 했다.
+- Prometheus targets: learnrun-server·node·postgres·prometheus `up`, jenkins `down`(`context deadline exceeded`). 원인은 docker bridge → Tailscale IP:8081 연결을 ufw가 버리는 것이고 T058로 고쳤다. EC2에서 `infra/README.md` "Jenkins 지표(ufw)"를 적용한 뒤 다시 확인한다.
+- 어드민 웹 컨테이너는 `127.0.0.1:3100`에 떠 있다. `tailscale serve` 상태, 4~6절(접근 경계·어드민 시나리오·알림 수신·`docker stats`)은 아직 확인하지 않았다(T044).

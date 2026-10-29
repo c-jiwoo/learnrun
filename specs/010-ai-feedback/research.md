@@ -60,7 +60,7 @@ offline 철회는 001 SyncCoordinator가 동의 outbox를 run보다 먼저 보�
 
 ## R4. 입력 항목과 동의 문구 맞추기(FR-008)
 
-- **Decision**: `input-items-v1.json`에 입력 항목 목록과 대응하는 `AI_FEEDBACK` 동의 문구 버전을 함께 적는다. 서버 기동 시 현재 effective 동의 문서 버전과 항목 파일의 버전이 다르면 피드백 생성을 `PAUSED`로 시작하고 경고한다. 항목을 늘리면 001 동의 문구 버전도 올린다. clarify(2026-10-22)로 인터벌 항목이 처음부터 들어가므로, 001 `AI_FEEDBACK` 동의 문구에 인터벌 결과 항목이 들어간 버전이 생길 때까지 외부 전송을 막는다. 버전 비교만으로는 막지 못하므로(항목 파일과 현재 문구가 둘 다 `1.0.0`) 항목 파일의 `pendingConsentUpdate`에 항목이 남아 있고 provider가 외부 전송(`gms`)이면 `InputItemsPendingConsentGuard`가 기동 때 `generationEnabled=false`, `reason=INPUT_ITEMS_PENDING_CONSENT`로 바꾸고, worker도 호출 직전 같은 조건이면 `PAUSED`로 끝낸다. fake provider는 외부로 보내지 않으므로 막지 않는다. 001이 문구를 올리면 항목 파일의 `consentTextVersion`을 그 버전으로 바꾸고 `pendingConsentUpdate`를 지운다(tasks T073·T074).
+- **Decision**: `input-items-v1.json`에 입력 항목 목록과 대응하는 `AI_FEEDBACK` 동의 문구 버전을 함께 적는다. 서버 기동 시 현재 effective 동의 문서 버전과 항목 파일의 버전이 다르면 피드백 생성을 `PAUSED`로 시작하고 경고한다. 항목을 늘리면 001 동의 문구 버전도 올린다. clarify(2026-10-22)로 인터벌 항목이 처음부터 들어가므로, 001 `AI_FEEDBACK` 동의 문구에 인터벌 결과 항목이 들어간 버전이 생길 때까지 외부 전송을 막는다. 버전 비교만으로는 막지 못하므로(항목 파일과 현재 문구가 둘 다 `1.0.0`) 항목 파일의 `pendingConsentUpdate`에 항목이 남아 있고 provider가 외부 전송(`gms`)이면 `InputItemsPendingConsentGuard`가 기동 때 `generationEnabled=false`, `reason=INPUT_ITEMS_PENDING_CONSENT`로 바꾸고, worker도 호출 직전 같은 조건이면 `PAUSED`로 끝낸다. fake provider는 외부로 보내지 않으므로 막지 않는다. 001이 문구를 올리면 항목 파일의 `consentTextVersion`을 그 버전으로 바꾸고 `pendingConsentUpdate`를 지운다(tasks T073·T074). **반영(2026-10-28, S15P31E104-279)**: 001 `AI_FEEDBACK` 1.1.0(V36)이 실제 입력 31개 항목을 모두 '보내는 항목'으로 적었다. 1.0.0이 빠뜨렸던 인터벌 결과뿐 아니라 스테이지 단계, 목표 범위 안 시간 비율, 통증 부위, 피로 신호, 러닝 경험, 심박 변화·과강도 시간, 다음 달리기 코칭 기준도 넣었다. 항목 파일은 `consentTextVersion: 1.1.0`이고 `pendingConsentUpdate`를 지웠다. 버전 불일치 차단(`InputItemsVersionPolicy`)과 대기 항목 가드는 그대로 두어, 다음에 항목을 늘릴 때 같은 방식으로 막는다.
 - **Rationale**: 항목과 고지가 어긋난 채로 전송하는 상황을 배포 단계에서 막는다.
 - **Alternatives considered**: 문서 리뷰만으로 맞추는 방식은 누락을 막지 못한다.
 
@@ -89,6 +89,18 @@ GMS가 JSON 모드를 지원하는지는 R10의 확인 항목이다. 지원하�
 
 - **Rationale**: FR-009~FR-013을 결정적으로 검사할 수 있는 규칙으로 바꿨다. 다시 생성하지 않는 이유는 8초 안에 두 번 생성할 여유가 없고, GMS quota가 확인되지 않았기 때문이다.
 - **Alternatives considered**: 두 번째 LLM으로 검사하는 방식은 비용·지연이 두 배이고 결과도 비결정적이다. 금지 문자열만 보는 방식은 숫자·행동 불일치를 못 잡는다.
+
+### 5단계 코치 규칙: 앱·서버 일관성(S15P31E104-280)
+
+- **비교 결과(2026-10-28, dev `ce747366`)**
+  - 규칙 원본은 양쪽 모두 `shared/coach/coach-rules.json` 1.0.0 하나다. 서버는 `processResources`로 resource에 넣고 `CoachRulesTest`가 바이트·SHA-256 일치를 본다. 앱은 `checkCoachPhrases`가 phone·watch 사본의 버전·SHA-256을 확인한다. 실행 중에 양쪽 버전이 같은지는 따로 확인하지 않고 같은 커밋에서 빌드하는 것에 기댄다.
+  - 서버 `CoachRuleCheck`는 앱 `DefaultCoachPhraseRuleChecker`의 세 규칙(표시명 외 이름, 해요체, 금지 표현)을 옮긴 별도 구현이다. 판정 기준은 같지만 출력이 다르다. 앱은 위반을 모두 종류별로 내고, 서버는 첫 위반 하나를 `COACH_RULE`과 상세(`NAME_MISMATCH`·`SPEECH_LEVEL_MISMATCH`·`FORBIDDEN_EXPRESSION:<표현>`)로 낸다.
+  - 버그 1건을 고쳤다. 서버 Java 문자열의 `"\s+"`는 Java 15부터 공백 한 칸(U+0020)으로 해석돼 탭·줄바꿈을 공백으로 보지 않았다. 그래서 `약을\t드세요` 같은 금지 표현을 놓치고 `잘했다.\t좋아요`를 한 문장으로 봐 해요체로 통과시켰다. Java 소스에서 `"\\s"`로 고쳐 앱과 같게 했다.
+  - 검사 대상이 다르다. 앱은 빌드·테스트 때 등록된 정적 문구(자리표시자 포함)를 채널별로 보고, 서버는 실행 중 AI가 만든 1~2문장을 본다. 앱 `CoachChannel`에는 `AI_FEEDBACK`이 없고, 서버 검사는 숫자 예외·음성 규칙이 없는 앱 `NOTIFICATION` 채널과 같은 범위다.
+- **Decision**: 언어가 다른 두 구현을 하나로 합치지 않는다. 001은 서버 공용 검사기를 따로 두지 않는다. 대신 001 규칙 원본과 함께 앱·서버 공용 판정 사례 `shared/coach/coach-phrase-cases.json`(`schemaVersion`, `rulesVersion`)을 유지하고, 앱 `CoachPhraseCasesParityTest`(NOTIFICATION 채널)와 서버 `CoachRuleCheckParityTest`가 같은 사례를 읽어 판정이 같은지 확인한다. 앱은 기대 위반 종류를 모두, 서버는 검사 순서(이름 → 해요체 → 금지 표현)의 첫 위반을 비교한다. 사례의 `rulesVersion`이 규칙 원본 버전과 다르면 두 테스트가 모두 실패해 규칙을 바꿀 때 사례도 함께 고치게 한다.
+- **회귀 검증 범위**: 정상 해요체(물음표·'죠'·끝 이모지·쉼표와 숫자·소수점 `1.5km`), 이름 절과 '코치'를 붙인 다른 이름(공백·탭·줄바꿈 변형), 합쇼체·해라체·반말과 공백·탭·줄바꿈·NBSP 문장 경계, 금지 표현 14개 전부와 공백 두 칸·탭·줄바꿈·띄어쓰기 없는 변형. 한쪽에만 있는 규칙은 비교에서 뺀다: 앱의 음성 문장 수·글자 수·TTS 길이·화면 숫자 예외, 서버의 NFC 정규화·60자·한글 비율·통증 원인·숫자·행동 검사.
+- **Rationale**: Kotlin과 Java 구현을 하나로 만들려면 공용 모듈이나 JVM 라이브러리 배포가 필요한데, 서버가 앱 모듈에 기대게 되거나 빌드가 무거워진다. 012 XP 규칙(`shared/engagement/xp-rule-cases.json`)처럼 사례 파일을 함께 쓰면 각자 구현을 두고도 판정 차이를 테스트에서 바로 잡을 수 있다. 이번 비교에서 찾은 정규식 버그도 이 사례의 탭·줄바꿈 변형으로 다시 생기지 않게 막는다.
+- **Alternatives considered**: 서버가 앱 `core:domain`을 의존해 같은 클래스를 쓰는 방식은 Android 모듈 구조를 서버 빌드에 끌어들인다. 규칙을 문장 패턴 DSL로 원본에 적어 양쪽이 해석하는 방식은 지금 규칙 세 개에 비해 과하다.
 
 허용 숫자 집합: 입력의 모든 수치를 화면에 쓰는 표현으로 바꿔 만든다. 시간은 분 단위 정수(내림·반올림 둘 다), 거리는 km 소수 1자리와 정수, 비율은 % 정수, 페이스는 분:초와 분, 심박 드리프트는 % 정수, 단계 번호·순번·구간 번호·문장에 흔한 `1`, `2`(구간 서수)는 허용한다. 한글 수사("세 번째")는 지시문으로 숫자 사용을 요구하고, 놓친 경우는 표본 검토(US4)가 잡는다.
 
@@ -137,13 +149,19 @@ GMS가 JSON 모드를 지원하는지는 R10의 확인 항목이다. 지원하�
 
 ## R10. GMS provider 확인 항목과 임시 기본값
 
-| 항목 | 임시 기본값 | 확인 후 할 일 |
-| --- | --- | --- |
-| 모델 이름·endpoint·인증 방식 | **확인 필요(후속)**. `feedback.provider=fake`가 기본이고 `gms` adapter는 설정이 모두 채워졌을 때만 켠다. credential은 서버 환경 변수로만 받는다. | 확정되면 `GmsFeedbackProvider` 설정값만 채운다. port 계약은 바꾸지 않는다. |
-| rate limit·quota·비용 | **확인 필요(후속)**. worker 동시 실행 2, 초당 1회(token bucket), 일일 상한 없음을 설정 기본값으로 둔다. | 공식 한도의 70%로 설정한다. |
-| 입력 보관·학습 사용·국외 처리 | **확인 필요(후속, 001 research 9와 같은 항목)**. 법무 확인 전에는 운영 환경에서 외부 호출을 켜지 않는다. | 국외 이전 고지가 필요하면 001 동의 문구 버전을 올리고 R4 파일도 올린다. |
-| JSON 응답 모드·한국어 품질·응답 시간 | **확인 필요(후속)**. 지시문 JSON + 파싱 실패 탈락. | p95 응답 시간이 8초를 넘으면 SC-001을 못 맞추므로 모델 교체나 출력 길이 축소를 검토한다. |
+| 항목 | 확인 결과(2026-10-28, S15P31E104-281) | 근거 | 설정·다음 할 일 |
+| --- | --- | --- | --- |
+| endpoint·인증 | **확인됨**. SSAFY GMS는 원 공급자 API 앞에 경로를 붙인 프록시다. OpenAI 모델은 `https://gms.ssafy.io/gmsapi/api.openai.com/v1`을 base URL로 쓰고 Chat Completions(`/chat/completions`)·Responses(`/responses`)를 그대로 받는다. 인증은 `Authorization: Bearer <GMS 키>`이며 키는 외부에 노출하지 않는다. | GMS 공식 가이드 `https://gms.ssafy.io/api/v1/guides`, `https://gms.ssafy.io/api/v1/guides/gpt-4o-mini`. 2026-10-28 실제 호출로도 확인했다(아래 동작 확인). | `feedback.gms.base-url` 기본값을 이 주소로 둔다. 키는 `LEARNRUN_FEEDBACK_GMS_API_KEY` 환경 변수로만 받는다. |
+| 요청 형식 | **확인됨**. "기존 AI API와 동일한 파라미터와 Body"를 쓰고 OpenAI 모델의 세부 파라미터·응답 형식은 OpenAI 공식 문서와 같다. 가이드 예시는 Chat Completions에 `developer`·`user` role을 쓴다. | 같은 가이드 | T067 adapter는 OpenAI Chat Completions 형식(system 또는 developer + user 메시지, temperature 0.3, 출력 200토큰)으로 보낸다. 계약은 바꾸지 않는다. |
+| 모델 | **목록 확인, 선택은 미정**. 가이드에 gpt-4o-mini, gpt-4.1-mini, gpt-5 계열 등이 올라 있고 목록은 수시로 바뀐다. 큰 모델·pro 모델은 크레딧 소모가 크고 응답이 길다는 경고가 있다. | 같은 가이드 | 한 줄 피드백은 짧은 한국어 출력이라 소형 모델(gpt-4o-mini 또는 gpt-4.1-mini)을 후보로 둔다. 실제 호출로 한국어 품질·p95 지연(8초 안, SC-001)을 본 뒤 `LEARNRUN_FEEDBACK_GMS_MODEL`로 정한다. 기본값은 비워 둔다. |
+| JSON 응답 모드 | **미확인**. GMS 문서에 `response_format`(json_object·json_schema) 언급은 없고, "OpenAI와 같은 파라미터"라는 설명으로 통과할 것이라 추정만 할 수 있다. | 같은 가이드(언급 없음) | 확인 전까지 지금처럼 지시문으로 JSON을 요청하고 파싱 실패는 `FORMAT`으로 탈락시킨다(R5). 실제 호출로 `json_schema`(`{sentences, nextAction}`)를 확인하면 adapter에서만 켠다. |
+| rate limit·quota·비용 | **일부 확인**. 분당 요청·토큰 한도는 공개되지 않았다. 키마다 크레딧과 만료 시각이 있고 `GET https://gms.ssafy.io/gmsapi/key-info`로 총량·사용량·잔량·만료 시각(KST)을 볼 수 있다. 팀 키는 총 1,372,000 크레딧, 만료 2026-12-11 23:00 KST다(2026-10-28 조회). 크레딧 단위와 집계 시점은 공개되지 않았다. 23토큰 호출 뒤에도 사용량이 0으로 보여, 소량은 반올림되거나 늦게 집계되는 것으로 보인다. | 같은 가이드(Quickstart) | 공식 한도가 없어 "공식 한도의 70%"를 계산할 수 없다. 지금 초안 값(worker 동시 실행 2, 초당 1회, 일일 상한 없음)을 유지하고, 운영 전에 키의 크레딧 양·만료일과 한도를 SSAFY 운영 측에 확인한다. 키 만료(2026-12-11)는 운영 위험이라 출시 일정과 비교하고, 만료 전 키 갱신 절차를 운영 문서에 남긴다. |
+| 입력 보관·학습 사용·국외 처리 | **미확인**. 가이드 어디에도 보관 기간·로그·학습 사용·국외 이전 문구가 없다. endpoint 경로(`/gmsapi/api.openai.com/...`)로 보아 요청은 원 공급자(미국 OpenAI 등)로 넘어가 국외에서 처리될 것으로 추정된다. | 가이드(언급 없음), endpoint 구조로 추정 | SSAFY 운영 측 확인이 필요하다(001 research 9와 같은 항목). 확인 전에는 운영 환경에서 외부 호출을 켜지 않는다. 국외 처리가 맞으면 001 동의 문구의 수신자·국외 이전 고지를 바꾸고 R4 파일 버전도 올린다(S15P31E104-279와 함께 본다). |
+| 한국어 품질·응답 시간 | **미확인**. | - | 모델 후보로 실제 호출을 해 봐야 한다. p95가 8초를 넘으면 SC-001을 못 맞추므로 모델 교체나 출력 길이 축소를 검토한다. |
 
+- **동작 확인(2026-10-28)**: 팀 GMS 키로 최소 호출을 했다. `key-info`는 HTTP 200(0.1초)이었다. gpt-4o-mini Chat Completions 1회(개인정보 없는 고정 문장 "'확인'이라는 한 단어로만 답해 주세요.", `max_tokens` 10, temperature 0)는 HTTP 200, 1.78초, 실제 모델 `gpt-4o-mini-2024-07-18`, 토큰 입력 21·출력 2로 "확인"이라고 답했다. endpoint·Bearer 인증·OpenAI 형식 요청이 그대로 동작한다. JSON 응답 모드·한국어 해요체 품질·응답 시간 분포는 이 호출로 확인하지 않았다. 키 값은 저장소·문서·로그에 남기지 않는다.
+- **운영 활성화 조건**: 위 표의 미확인 항목 중 보관·학습 사용·국외 처리(법무·운영 확인)와 JSON 응답 모드·모델 품질(실제 호출 확인)이 끝나기 전에는 `feedback.provider=fake`를 유지한다. 지금 코드에서는 GMS 설정이 모두 채워져도 adapter(T067)가 없어 `FeedbackProviderConfig`가 fake를 고른다(`FeedbackProviderConfigTest`). provider와 별개로, 입력 항목 파일이 현재 `AI_FEEDBACK` 동의 문구와 맞지 않으면 기동 가드와 worker가 피드백 생성을 멈춘다(R4). T067 adapter가 들어오면 이 문장을 고친다.
+- **공개 자료로 확인하지 못한 항목**: rate limit, 크레딧 양, 보관·학습 사용·국외 처리는 공개 문서가 없다. 다른 SSAFY 팀 저장소의 "하루 200회" 같은 값은 그 팀이 정한 자체 상한이지 GMS 한도가 아니다.
 - **Rationale**: 001 research 7·9가 GMS 세부 값을 010으로 넘겼다. 임의 모델·quota를 추정하지 않고 adapter 설정으로 격리한다.
 - **Alternatives considered**: 공급자 비교(spec Assumptions)는 GMS가 사용자 확정 선택이므로 port 뒤 교체 가능성만 남긴다.
 

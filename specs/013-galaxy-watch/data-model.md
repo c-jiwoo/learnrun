@@ -25,6 +25,7 @@
 | `healthConnectHeartRate` | phone의 Health Connect 심박 읽기 권한 |
 | `healthConnectWeight` | phone의 Health Connect 체중 읽기 권한 |
 | `lastConnectedAt` | 마지막 연결 시각 |
+| `batteryPercent` | 선택한 워치가 마지막으로 보고한 배터리 잔량(0~100), 미보고·알 수 없음은 null |
 
 두 개 이상이면 마지막으로 연결한 지원 워치를 활성 node로 사용한다.
 
@@ -124,7 +125,7 @@ DeleteAccountData(deletionRequestId, protocolVersion)
 | `sourceTried` | watch retry, Health Connect 시도 상태 |
 | `resolved` | 보충 완료 여부 |
 
-병합 우선순위는 `WATCH_LIVE`/watch 재전송 > `HEALTH_CONNECT`다. 같은 시각(1초 안)에 겹치면 워치 값이 `HEALTH_CONNECT` 표본을 대체하고, 001 심박 보충 묶음의 append-only 검증도 이 대체만 허용한다. 케이던스 공백은 다른 출처로 채우지 않는다.
+병합 우선순위는 `WATCH_LIVE`/watch 재전송 > `HEALTH_CONNECT`다. 같은 시각(1초 안)에 겹치면 워치 값이 `HEALTH_CONNECT` 표본을 대체하고, 001 심박 보충 묶음의 append-only 검증도 이 대체만 허용한다. 케이던스 공백은 워치 재전송 값으로만 채우고 다른 출처로 채우지 않는다. 재전송 케이던스는 006이 남기는 간격(5초)을 지켜 기존 표본에서 그 간격 안에 있는 값은 넣지 않고, 001 케이던스 보충 묶음(`CADENCE`)으로 저장한다. 이 묶음도 기존 표본을 두고 더하기만 한다.
 
 ## 10. HealthWeightImport
 
@@ -159,6 +160,8 @@ PREPARED → RECORDING ↔ PAUSED → COMPLETED → TRANSFER_PENDING → TRANSFE
 
 - 모든 WATCH 기록은 005가 준 ID와 004가 만든 snapshot을 사용한다.
 - 유효한 오늘의 준비값이 없으면 기록 상태로 전이하지 않으며 013이 ID나 snapshot을 자체 생성하지 않는다.
+- 준비값 하나로는 기록을 한 번만 시작한다. 같은 `runId`로 시작한 적이 있으면 원본이 전송 뒤 삭제됐거나 손상돼 정리됐어도, 앱을 다시 켜거나 같은 준비 메시지를 다시 받아도 시작을 막는다. 센서 시작이 실패해 기록이 진행되지 않은 경우에만 다시 시도할 수 있다.
+- 시작한 `runId`는 원본과 별도로 사용 표시를 남긴다. 사용 표시는 원본 삭제 뒤에도 유지하고 계정 삭제 때 원본과 함께 지운다.
 - 전송 실패는 `TRANSFER_PENDING`을 유지한다.
 - phone의 001 저장 성공 확인 뒤에만 `TRANSFERRED`로 바꾸고 원본을 삭제할 수 있다.
 

@@ -7,6 +7,13 @@
 
 공중에 뜬 3D 섬, 두꺼운 아랫단(lip)이 있는 흰 toy 카드, 3D 키캡 버튼과 Jua 제목을 쓴다. 화면 구성은 spec과 시안을 함께 따르되 다르면 spec을 우선한다. 화면 노드와 확인할 차이는 [화면 대응표](docs/design/screens.md)에 적는다.
 
+## Wear OS 예외 (013)
+
+- `android/wear`는 작은 원형 화면과 Wear OS 터치 영역에 맞춰 Wear Compose Material 3의 `MaterialTheme`, `AppScaffold`, `Button`, `Text`를 사용한다. 휴대폰용 디오라마 키캡과 `LearnRunTheme`를 워치에 강제하지 않는다.
+- 워치의 색·타이포그래피·버튼 모양은 Wear `MaterialTheme` 기본 토큰을 우선한다. 현재 WearRunScreen의 가로 12dp·세로 8dp 바깥 여백, 8dp 본문 간격, 4dp 보조 항목 간격은 워치 전용 기준으로 허용한다. 새 크기·간격이 필요하면 이 문서에 먼저 정의하고 공용 워치 토큰으로 모은다.
+- 같은 워치 UI를 여러 화면에서 쓰면 wear 모듈 안의 공용 컴포넌트로 묶는다. 휴대폰의 005·009·011과 워치 설정 화면은 아래 공용 UI·테마 토큰 규칙을 계속 따른다.
+- 워치 시안·실기기 확인 여부와 spec 우선으로 달라진 내용은 `docs/design/screens.md`에 남긴다.
+
 ## 공용 UI 우선
 
 - feature 화면은 Material 컴포넌트(`Button`, `Card`, `Switch` 등)나 `Modifier`로 공용 UI 모양을 직접 만들지 않고 `core/designsystem`의 `LearnRun*` 컴포넌트를 쓴다.
@@ -19,28 +26,39 @@
 | `LearnRunPrimaryButton` / `LearnRunSecondaryButton` / `LearnRunTextButton` | 주요·보조·텍스트 버튼 | 있음. 디오라마 키캡 스타일로 바꿔야 함 |
 | `LearnRunConfirmDialog` / `LearnRunAlertDialog` | 확인·안내 다이얼로그 | 있음 |
 | `SyncStatusBanner` | 동기화·오프라인 배너 | 있음 |
-| `LearnRunCard` | toy 카드 | 있음. 퍼지는 그림자는 아직 없음 |
-| `LearnRunKeycapButton` | 주요·보조·위험 키캡 | 만들 것 |
-| `LearnRunControlButton` | 달리기 원형 조작: 기본·음소거·메트로놈 토글·재생/일시정지·길게 눌러 종료 | 만들 것 |
-| `LearnRunChoiceGroup` / `LearnRunChoiceButton` | 세그먼트·키 선택 | 있음. 단일 선택과 복수 선택 지원 |
-| `LearnRunToggle` | 켜짐·꺼짐 토글 | 있음 |
-| `LearnRunTag` | 상태 태그 | 있음. 아랫단(lip)은 아직 없음 |
-| `LearnRunSheet` | 하단 시트 | 만들 것 |
-| `LearnRunTopBar` | 뒤로·제목 | 있음 |
-| `LearnRunTextField` | 한 줄 입력칸: 비어 있음·입력함·오류·비활성 | 있음(014 친구 코드). 시안 없음 |
-| `LearnRunListRow` | 목록 한 줄: 제목·보조 문구·끝 버튼 | 있음(014 친구 목록). 시안 없음 |
-| `LearnRunEmptyState` | 빈 목록 안내와 버튼 하나 | 있음(014 친구 목록). 시안 없음 |
-| `LearnRunNavIsland` | 하단 메뉴 아일랜드: 홈·기록·설정 | 만들 것 |
-| `StageNode` | 단계 노드: 완료·깃발·현재·기록 도전·잠김 | 만들 것 |
-| `ZoneEmblem` | 지형 엠블럼 | 만들 것 |
-| `PaceGauge` | 느림·범위·빠름 게이지 | 만들 것 |
-| `RunMap` | 경로 지도·GPS 상태색을 쓰는 내 위치 마커 | 만들 것 |
-| `Island` | 단계별 섬. 단계 번호를 시드로 사용 | 만들 것 |
+| `LearnRunCard` | toy 카드 | 있음 |
+| `LearnRunNumberKeys` | 큰 숫자와 짧은 라벨 키 한 줄에서 하나 고르기(기록 상세 체감 강도 1~5) | 있음 |
+| `LearnRunInsetTile` / `LearnRunCardSegment` | 카드 안 옅은 숫자 칸(얇은 lip), 여러 줄을 한 카드처럼 잇는 위·가운데·아래 조각 | 있음 |
+| `LearnRunKeycapButton` | 주요·보조·위험 키캡 | 있음 |
+| `LearnRunControlButton` / `LearnRunControlToggle` / `LearnRunPlayButton` / `LearnRunHoldButton` / `LearnRunControlDock` | 달리기 원형 조작: 기본·음소거·메트로놈 토글·재생/일시정지·길게 눌러 종료, 흰 알약 조작 독 | 있음 |
+| `LearnRunSegmented` | 세그먼트·키 선택 | 있음 |
+| `LearnRunToggle` | 켜짐·꺼짐 토글 | 만들 것 |
+| `LearnRunSwitch` | 켜짐·꺼짐 스위치: 주요 그라데이션 홈·회색 오목 홈, 흰 손잡이 | 있음 |
+| `LearnRunTag` | 상태 태그 | 있음 |
+| `LearnRunSheet` | 하단 시트 | 있음 |
+| `LearnRunTopBar` / `LearnRunRoundIconButton` | 뒤로·제목, 원형 아이콘 키 | 있음 |
+| `LearnRunNavIsland` | 하단 메뉴 아일랜드: 홈·기록·설정 | 있음 |
+| `SettingsKey` | 설정 그룹 머리·권한 행의 색 아이콘 키 | 있음 |
+| `LearnRunSettingsCard` / `LearnRunSettingsRow` / `LearnRunSettingsGroupHeader` | 설정 행 묶음 카드, 행, 그룹 머리 | 있음 |
+| `LearnRunTextLink` | 글자만 있는 링크 버튼 | 있음 |
+| `StageNode` | 단계 노드: 완료·깃발·현재·기록 도전·잠김 | 있음 |
+| `ZoneEmblem` | 지형 엠블럼 | 있음 |
+| `LearnRunPaceGauge` / `LearnRunPaceTag` | 느림·범위·빠름 게이지, 페이스 상태 태그 | 있음 |
+| `RunMap` | 경로 지도·GPS 상태색을 쓰는 내 위치 마커. `scenery = CITY_GRID`는 출발 전 카드용 도심 격자(경로 없음) | 있음 |
+| `Island` | 단계별 섬. 단계 번호를 시드로 사용 | 있음 |
+| `StageIslands` / `ZoneSky` | 홈 디오라마: 지난·지금·다음 단계 섬과 하늘길, 노드·이름표·추천 알약 / 지형 하늘 바탕 | 있음 |
+| `WeekFlags` | 이번 주 깃발 칸 | 있음 |
+| `LearnRunStepProgress` | 첫 실행 진행 막대와 단계 수 알약 | 있음 |
+| `LearnRunChoiceCard` / `LearnRunChoiceRow` / `LearnRunRadioMark` / `LearnRunCheckBox` / `LearnRunChoiceChip` | 하나만 고르는 선택 카드·줄, 라디오·체크 표시, 작은 선택 칩 | 있음 |
+| `LearnRunTextField` | 한 줄 입력 칸: 쉴 때 오목, 초점이면 테두리·lip·바깥 링 | 있음 |
+| `LearnRunSquareKey` | 아이콘만 있는 네모 키캡(주간 빈도 −/+) | 있음 |
+| `LearnRunIconTile` | 그라데이션 아이콘 타일(권한·배터리 안내) | 있음 |
+| `FirstRunScaffold` / `FirstRunHeading` / `FirstRunSceneArt` / `MiniIslandTile` | 첫 실행 화면 틀(하늘·디오라마·진행 막대·CTA), Jua 제목, 화면별 도시 섬 소품, 지형 미니 섬 타일 | 있음 |
 
 ## 커스텀 테마(LearnRunTheme)
 
 - 앱을 `LearnRunTheme { }`로 감싼다. 화면에서는 `LearnRunTheme` 토큰을 직접 읽는다.
-- 색·글자·간격·반경·크기·그림자는 테마 한 곳에 모은다. 화면 코드에 hex 색이나 크기 숫자를 직접 쓰지 않는다.
+- 색·글자·간격·반경·크기·그림자·모션은 테마 한 곳에 모은다. 화면 코드에 hex 색이나 크기 숫자를 직접 쓰지 않는다.
 - 없는 값은 문서 → 코드(`LearnRun*.kt`) 순서로 추가한다. `LearnRunTokensTest` 대비 테스트를 통과해야 한다.
 - 크기·간격·반경은 dp, 글자 크기는 sp로 쓴다.
 - `MaterialTheme`에도 같은 색과 글꼴을 연결해 두었다. 공용 컴포넌트 내부에서 Material을 쓸 때도 같은 테마를 따른다.
@@ -55,6 +73,7 @@ LearnRunTheme {
     val cardShape = LearnRunTheme.shapes.card
     val keycap = LearnRunTheme.elevation.key
     val iconSize = LearnRunTheme.sizes.icon
+    val enterSpec = LearnRunTheme.motion.enter.tween<Float>()
     val zone = LearnRunTheme.zones.forStage(stage)
     // 공용 UI에 필요한 토큰과 화면 상태를 전달한다.
 }
@@ -78,6 +97,41 @@ LearnRunTheme {
 | `cardLip` | #DCE2F1 |
 | `keyLip` | #D5DCEF |
 | `inverseSurface` | #141A2E |
+| `line` | #141A2E, 알파 8% |
+| `keyDisabled` | #DDE2EE |
+| `keyDisabledLip` | #C5CCDC |
+| `scrim` | #141A2E, 알파 42% |
+| `scrimSpotlight` | #141A2E, 알파 48% |
+| `glass` | #FFFFFF, 알파 82% |
+| `glassLip` | #CDD6EC, 알파 95% |
+| `thumbLip` | #141A2E, 알파 16% |
+
+`scrim`은 시트 뒤 어둠막, `scrimSpotlight`는 홈에서 섬 둘레만 밝히는 어둠막의 가장자리 색, `glass`·`glassLip`은 하단 메뉴 아일랜드의 반투명 면과 lip, `thumbLip`은 스위치 손잡이 아래 lip이다.
+
+### 선택·입력
+
+| 토큰 | 값 |
+| --- | --- |
+| `selectedSurface` | #F5F3FF |
+| `selectedLip` | #4B3FD0 |
+| `controlBorder` | #C9D0EA |
+| `focusLip` | #C9C2FF |
+| `focusRing` | #6C5CFF, 알파 10% |
+| `progressDone` | #9DB0FF |
+| `progressDoneLip` | #7686E0 |
+
+고른 선택 카드는 `selectedSurface` 면에 `primary.mid` 테두리와 `selectedLip`을 쓴다. 고르지 않은 라디오·체크 칸 테두리는 `controlBorder`다. 입력 칸에 초점이 가면 `primary.mid` 테두리, `focusLip`, 바깥 `focusRing`을 두른다. 진행 막대의 지난 칸은 `progressDone`·`progressDoneLip`, 지금 칸은 `primary`·`primaryLip`, 남은 칸은 `glass`·`glassLip`이다.
+
+### 아이콘 타일
+
+| 토큰 | start → end | lip |
+| --- | --- | --- |
+| `tileBlue` | #6C8BFF → #3D5AFE | #2F33B8 |
+| `tileGreen` | #4CC38A → #2F9E5B | #1F7A44 |
+| `tileViolet` | #A07CFF → #7C4DFF | #5B2FD6 |
+| `tileAmber` | #FFC65C → #E09A2B | #A9701A |
+
+권한·배터리 안내의 아이콘 타일이다. 흰 아이콘(`onAccent`)을 올린다.
 
 ### 글자
 
@@ -96,6 +150,7 @@ LearnRunTheme {
 | `primary.start` → `primary.end` | #5C76FF → #7C4DFF |
 | `primaryLip` | #2F33B8 |
 | `primaryText` | #2E46D8 |
+| `infoText` | #2E3A7A |
 | `accentText` | #5B2FD6 |
 
 ### 위험·주의
@@ -104,7 +159,13 @@ LearnRunTheme {
 | --- | --- |
 | `danger.start` → `danger.end` | #FF7A68 → #E5483A |
 | `dangerLip` | #A8281D |
+| `destructive.start` → `destructive.end` | #E8693C → #C8461C |
+| `destructiveLip` | #8F2F12 |
 | `cautionText` | #B8461A |
+| `cautionBackground` | #FFE3DB |
+| `cautionLip` | #F2C4B8 |
+| `cautionSurface` | #FFF3EC |
+| `cautionFill` | #FF6B4A, 알파 0.18 |
 
 ### 상태
 
@@ -112,9 +173,15 @@ LearnRunTheme {
 | --- | --- |
 | `success` | #1DB97A |
 | `successText` | #17714A |
+| `successBackground` | #EAF7EF |
+| `successLip` | #C9EAD6 |
 | `warning` | #E0A21E |
 | `warningText` | #8A4E0E |
 | `warningBackground` | #FFF4E0 |
+| `warningLip` | #F3DDB4 |
+| `noticeBackground` | #FFF8EA (달리기 노란 안내 카드 면) |
+| `noticeLip` | #F0D59D (달리기 노란 안내 카드 lip) |
+| `paused` | #A3ACC2 |
 
 ### 페이스
 
@@ -137,6 +204,10 @@ LearnRunTheme {
 | `intervalFast` | #7C4DFF |
 | `intervalEasy` | #6F8CFF |
 | `intervalWarmup` | #9AA6C4 |
+| `intervalFastDone` / `intervalFastTodo` | #9C7BFF / #DCD0FF |
+| `intervalEasyDone` / `intervalEasyTodo` | #8CC377 / #D3E9C6 |
+| `intervalWarmupDone` / `intervalWarmupTodo` | #B5C2DE / #DFE5F2 |
+| `intervalCurrentTodo` | #C9D2FF |
 
 ### GPS 마커
 
@@ -146,9 +217,11 @@ LearnRunTheme {
 | `gpsWeak` | #E0A21E |
 | `gpsLost` | #8A92A6 |
 
-`primary.brush()`와 `danger.brush()`는 왼쪽 위에서 오른쪽 아래로 잇는다. 그라데이션을 못 쓰는 곳은 두 끝색의 RGB 평균인 `mid`를 쓴다. 밝은 바탕의 강조 글자는 `primaryText`·`accentText`를 쓴다.
+`primary.brush()`·`danger.brush()`·`destructive.brush()`는 왼쪽 위에서 오른쪽 아래로 잇는다. 그라데이션을 못 쓰는 곳은 두 끝색의 RGB 평균인 `mid`를 쓴다. 밝은 바탕의 강조 글자는 `primaryText`·`accentText`를 쓴다. 설정 안내(`LearnRunSettingsNote`)처럼 옅은 파랑 면 위 긴 안내 글자는 `infoText`를 쓴다.
 
 `paceSlow`는 느림, `paceInRange`는 범위 안, `paceFast`는 빠름이다. 선·글자·배경을 구분하고 색과 라벨을 함께 쓴다. GPS 마커는 잡힘(`gpsGood`) 파랑, 약함(`gpsWeak`) 주황, 끊김(`gpsLost`) 회색이다. GPS 마커의 회색은 끊김에만 쓴다.
+
+`caution*`은 달리기 종료·위치 끊김처럼 되돌리기 어려운 동작의 연한 면(`cautionBackground`), 흰 키의 lip(`cautionLip`), 길게 누르는 동안 차오르는 채움(`cautionFill`)이다. `cautionSurface`는 알림 권한 꺼짐 띠·계정 삭제 확인 줄처럼 주의 글자를 얹는 아주 옅은 면이다. `destructive*`는 계정 삭제 최종 확인 키(`LearnRunKeycapStyle.DESTRUCTIVE`)의 면과 lip이고, 퍼지는 그림자는 `cautionFill`이다. `paused`는 멈춘 동안의 진행 막대와 신호 대기 중 흐린 숫자다. `interval*Done`·`*Todo`는 달리기 화면 인터벌 구간 띠의 지난 구간·남은 구간 색이고, 지금 구간은 `paceInRange.line`으로 채우고 남은 몫을 `intervalCurrentTodo`로 둔다.
 
 ### 글자 대비
 
@@ -180,17 +253,25 @@ LearnRunTheme {
 
 | 토큰 | 글꼴 | 굵기 | 크기(sp) | 줄 높이(sp) | 자간(em) |
 | --- | --- | --- | --- | --- | --- |
+| `countdown` | Jua | Regular(400) | 112 | 112 | -0.01 |
 | `display` | Jua | Regular(400) | 32 | 38 | -0.01 |
+| `headlineLarge` | Jua | Regular(400) | 27 | 32 | -0.01 |
 | `headline` | Jua | Regular(400) | 23 | 27 | -0.01 |
+| `headlineSmall` | Jua | Regular(400) | 19 | 22 | -0.01 |
 | `title` | Noto Sans KR | Bold(700) | 16 | 16 × 1.35 | 기본값 |
 | `body` | Noto Sans KR | Normal(400) | 15 | 15 × 1.45 | 기본값 |
 | `bodySmall` | Noto Sans KR | Normal(400) | 13 | 13 × 1.45 | 기본값 |
 | `label` | Noto Sans KR | Bold(700) | 14 | 14 × 1.3 | 기본값 |
+| `labelSmall` | Noto Sans KR | Bold(700) | 12 | 12 × 1.3 | 기본값 |
 | `caption` | Noto Sans KR | Normal(400) | 12 | 12 × 1.45 | 기본값 |
 | `micro` | Noto Sans KR | Bold(700) | 11 | 11 × 1.3 | 기본값 |
 | `numberHero` | Manrope | ExtraBold(800) | 64 | 64 | -0.05 |
+| `numberBig` | Manrope | ExtraBold(800) | 48 | 48 | -0.05 |
 | `numberLarge` | Manrope | ExtraBold(800) | 40 | 40 | -0.05 |
+| `numberTitle` | Manrope | ExtraBold(800) | 30 | 30 | -0.04 |
+| `numberCard` | Manrope | ExtraBold(800) | 24 | 24 | -0.04 |
 | `numberMedium` | Manrope | ExtraBold(800) | 20 | 20 | -0.04 |
+| `numberStat` | Manrope | ExtraBold(800) | 18 | 18 | -0.04 |
 | `numberSmall` | Manrope | ExtraBold(800) | 14 | 14 | -0.04 |
 
 - `number*`는 모두 Manrope 800과 `fontFeatureSettings = "tnum"`을 쓴다. 시간·거리·페이스가 바뀔 때 숫자 폭을 고정한다.
@@ -214,6 +295,7 @@ LearnRunTheme {
 | `screenHorizontal` | 16 |
 | `section` | 14 |
 | `cardPadding` | 18 |
+| `segmentInset` | 5 |
 
 ## 반경
 
@@ -227,9 +309,16 @@ LearnRunTheme {
 | `segment` | RoundedCornerShape(20.dp) |
 | `segmentOption` | RoundedCornerShape(15.dp) |
 | `inset` | RoundedCornerShape(18.dp) |
+| `swatch` | RoundedCornerShape(7.dp) |
 | `badge` | RoundedCornerShape(10.dp) |
 | `pill` | RoundedCornerShape(percent = 50) |
 | `circle` | CircleShape |
+| `choice` | RoundedCornerShape(22.dp) |
+| `field` | RoundedCornerShape(20.dp) |
+| `squareKey` | RoundedCornerShape(20.dp) |
+| `iconTile` | RoundedCornerShape(16.dp) |
+| `checkbox` | RoundedCornerShape(10.dp) |
+| `iconKey` | RoundedCornerShape(percent = 34), 크기에 비례 |
 
 ## 크기
 
@@ -243,8 +332,52 @@ LearnRunTheme {
 | `roundButton` | 44 |
 | `controlButton` | 52 |
 | `playButton` | 72 |
+| `playIcon` | 30 |
+| `holdRingStroke` | 4 |
+| `runMap` | 300 |
+| `gaugeHeight` | 16 |
+| `gaugeMarkerWidth` | 8 |
+| `gaugeMarkerHeight` | 30 |
+| `gaugeMarkerBorder` | 2 |
 | `icon` | 20 |
 | `controlIcon` | 22 |
+| `iconSmall` | 14 |
+| `segmentOption` | 46 |
+| `swatch` | 22 |
+| `statusDot` | 8 |
+| `stepDot` | 10 |
+| `stepDotActive` | 28 |
+| `countdownRing` | 196 |
+| `mapPreview` | 240 |
+| `switchWidth` | 54 |
+| `switchHeight` | 34 |
+| `switchThumb` | 28 |
+| `navItemHeight` | 52 |
+| `navIslandPadding` | 7 |
+| `sheetHandleWidth` | 44 |
+| `sheetHandleHeight` | 5 |
+| `progressBar` | 8 |
+| `radio` | 26 |
+| `checkbox` | 30 |
+| `field` | 58 |
+| `iconTile` | 46 |
+| `choiceTile` | 60 |
+| `squareKey` | 60 |
+| `selectionBorder` | 2 |
+| `fieldBorder` | 1.5 |
+| `focusRing` | 6 |
+| `iconKey` | 32 |
+| `settingsRow` | 58 |
+| `avatar` | 64 |
+| `settingsHeader` | 176 |
+| `settingsObject` | 160 |
+| `settingsObjectLarge` | 168 |
+| `settingsObjectSmall` | 132 |
+| `runProgressBar` | 12 |
+| `voiceBadge` | 26 |
+| `noticeIcon` | 30 |
+| `noticeTile` | 38 |
+| `intervalSwatch` | 26 |
 | `stepBadge` | 30 |
 | `routeMapHeight` | 200 |
 | `routeLine` | 4 |
@@ -252,12 +385,17 @@ LearnRunTheme {
 | `chartHeight` | 200 |
 | `chartStroke` | 2 |
 | `chartMarker` | 8 |
+| `recordScene` | 230 |
+| `recordHero` | 300 |
+| `recordBlock` | 56 |
 
-`roundButton`의 보이는 크기는 44dp지만 터치 영역은 `touchTarget` 이상으로 확보한다. 순서 목록의 번호 칸은 `stepBadge` 크기에 `shapes.badge`를 쓴다.
+하단 메뉴 아일랜드는 항목(`navItemHeight`) 둘레에 `navIslandPadding`만큼 여백을 둬 66dp 높이가 된다. `roundButton`의 보이는 크기는 44dp지만 터치 영역은 `touchTarget` 이상으로 확보한다. 순서 목록의 번호 칸은 `stepBadge` 크기에 `shapes.badge`를 쓴다.
 
 경로 지도(`RouteCanvas`·카카오맵)는 블록 높이 `routeMapHeight`, 경로 선 두께 `routeLine`, 출발·도착 점 지름 `routeMarker`를 쓴다. 색은 새로 만들지 않고 경로 선 `gpsGood`, 끊긴 구간 `gpsLost`(점선), 출발 `success`, 도착 `primaryLip`, 바탕 `surfaceSunken`을 쓴다.
 
 공용 차트는 기본 높이 `chartHeight`, 선·0 막대 두께 `chartStroke`, 점 지름 `chartMarker`를 쓴다. 축은 `chartStroke`의 절반 두께이며, 축 여백은 `spacing.lg`, 막대 사이 간격은 `spacing.sm`이다. 축 글자는 `typography.caption`·`colors.textSecondary`, 바탕은 `colors.surface`, 축 선은 `colors.textSecondary`를 쓴다. 계열 색은 기존 `primaryText`·`accentText`·`successText`·`cautionText`를 재사용한다. 점 모양(원·사각형·마름모)과 각 점의 설명으로 출처를 구분한다.
+
+009 AI 피드백은 010 계약의 최대 2문장·각 60자와 `LearnRunTextButton` 하나를 현재 화면 폭·글꼴 배율로 미리 측정한 높이를 대기·완료 상태에 똑같이 쓴다. 고정 dp 값을 임의로 추가하지 않는다. `typography.body`, `spacing.sm`, `spacing.cardPadding`, 기존 `LearnRunCard`·`LearnRunTextButton`을 쓰고 문구가 유난히 많이 줄바꿈되면 카드 안에서 스크롤한다. 이 높이는 상태 전환 동안 고정되며 화면 폭·접근성 글꼴 설정이 바뀌면 다시 측정한다(S15P31E104-277).
 
 009 지표 그래프(`SyncedMetricCharts`)는 같은 차트를 지표별로 위아래로 쌓고, 차트 사이 간격 `spacing.md`, 제목과 차트 사이 `spacing.xs`를 쓴다. 제목은 `typography.label`·`textPrimary`, 커서 시각의 값은 `typography.label`·`textStrong`, 커서 시각 안내는 `typography.caption`·`textSecondary`다. 세로 커서는 `textPrimary` 색에 `chartStroke` 두께다. 값이 없는 지표는 차트 대신 `surface` 바탕에 `spacing.lg` 안쪽 여백으로 "없음"을 쓴다.
 
@@ -273,6 +411,11 @@ LearnRunTheme {
 | `INTERVAL_FAST` | `intervalFast` | 인터벌 빠른 구간 |
 | `INTERVAL_EASY` | `intervalEasy` | 인터벌 회복 구간 |
 
+`avatar`는 설정 프로필 카드·프로필 화면의 이니셜 아바타다. 설정 하위 화면 머리 소품은 권한 소품까지 모두 높이 `settingsHeader` 칸 가운데에 `settingsObject` 크기로 세우고, 계정 삭제 시트의 휴지통은 `settingsObjectLarge`로 그리고 그 칸 높이는 `settingsObjectSmall`에 `spacing.xxs`를 더한다.
+
+`recordScene`은 기록 탭 누적 거리 카드의 그림 칸 높이, `recordHero`는 기록 상세 위쪽 섬 칸 높이, `recordBlock`은 기록 탭 이번 주 카드의 달린 날 블록 크기다.
+
+`playIcon`은 재생 키 안 아이콘, `holdRingStroke`는 길게 눌러 종료 키 둘레의 진행 링 두께다. `runMap`은 달리는 중 화면 위쪽 지도 높이다. `gaugeHeight`·`gaugeMarker*`는 페이스 게이지 막대와 지금 위치 표시(흰 테두리 두께 포함)다.
 ## 웹 어드민(016)
 
 tailnet 전용 어드민 웹(`web/app/(console)/admin`)은 Figma 시안 없이 위 토큰으로 만든다. 데스크톱 브라우저(1280px 이상)만 지원한다. 웹 토큰은 `web/app/globals.css`의 `@theme`에 같은 이름(kebab-case)으로 옮긴다.
@@ -285,10 +428,15 @@ tailnet 전용 어드민 웹(`web/app/(console)/admin`)은 Figma 시안 없이 �
 | `adminDialog` | 480px | 확인 다이얼로그 폭 |
 | `successBackground` | #DDF5EA | 성공 배지 바탕 |
 | `dangerBackground` | #FDE7E3 | 실패 배지 바탕 |
+| `adminChart` | 160px | 지표 화면 선 차트 그림 영역 높이 |
+| `fontMono` | `ui-monospace, SFMono-Regular, Menlo, Consolas, monospace` | 로그 화면에서 펼친 JSON 원문. 앱에는 쓰지 않는다 |
 
 - 바탕은 `screen`, 메뉴와 카드·표는 `surface`, 표 머리줄은 `surfaceSunken`, 구분선은 `cardLip`이다. 카드·표 바깥 반경은 `inset`, 배지는 `badge`다.
 - 표는 키캡 그림자 없이 `card` 그림자만 쓴다. 숫자 열은 `font-number`로 오른쪽 정렬한다.
 - 배지 색: 정상·성공은 `successText` on `successBackground`, 탈퇴 대기·주의는 `warningText` on `warningBackground`, 실패는 `cautionText` on `dangerBackground`, 그 밖은 `textStrong` on `surfaceSunken`이다.
+- 선 차트(웹 `LineChart`): 선 두께 2, 면 채우기 없음, 바탕은 `surface` 카드, 기준선·위쪽 선은 `cardLip`, 축 글자는 `textSecondary`의 `caption`. 계열이 둘 이상이면 범례(색 표시 + 이름 + 지금 값)를 둔다. 값·시각은 hover 툴팁으로 보인다.
+  - 범주형 계열 색은 이 순서로 고정한다: `primary.start` → `warningText` → `success`. 넷째 계열은 만들지 않는다(패널을 나눈다). dataviz 팔레트 검사(밝기·채도·색약 구분)를 통과한 조합이다.
+  - 로그 수준은 상태 색이다: ERROR `danger.end`, WARN `warning`, INFO `primary.start`, DEBUG·TRACE·기타 `textDisabled`. 수준 배지는 ERROR 실패, WARN 주의, 그 밖은 기본 배지다.
 - 메뉴 현재 항목은 `primaryText` on `surfaceTint`다. 버튼은 웹 공용 `Button`(주요·보조·위험)을 쓴다. 위험 버튼은 `danger.start` → `danger.end` 면에 `primary`와 같은 lip 두께(5→2)로 `dangerLip`을 쓰고, 퍼지는 그림자는 넣지 않는다(웹 토큰 `shadow-danger`, `shadow-danger-pressed`).
 
 ## 그림자·키캡
@@ -300,8 +448,22 @@ tailnet 전용 어드민 웹(`web/app/(console)/admin`)은 Figma 시안 없이 �
 | `card` | 5 | 5 | 0x21243060 | 34 | 18 |
 | `key` | 4 | 1 | 0x1A243060 | 22 | 10 |
 | `primary` | 5 | 2 | 0x523D5AFE | 26 | 16 |
+| `option` | 3 | 1 | 0x1A243060 | 12 | 6 |
+| `optionPrimary` | 3 | 1 | 0x473D5AFE | 12 | 6 |
+| `tag` | 3 | 3 | 0x1F243060 | 16 | 8 |
+| `switchTrack` | 2 | 2 | 0x00000000 | 0 | 0 |
+| `switchThumb` | 3 | 3 | 0x1F141A2E | 8 | 4 |
+| `navIsland` | 5 | 5 | 0x33141E3C | 34 | 18 |
+| `sheet` | 6 | 6 | 0x38141E3C | 40 | -18 |
+| `mark` | 2 | 2 | 0x00000000 | 0 | 0 |
+| `choice` | 5 | 2 | 0x17243060 | 22 | 12 |
+| `choiceSelected` | 2 | 2 | 0x2E3D5AFE | 14 | 6 |
+| `fieldFocus` | 4 | 4 | 0x00000000 | 0 | 0 |
+| `iconKey` | 3 | 3 | 0x00000000 | 0 | 0 |
 
-면 아래에 같은 모양의 lip 색을 깔고 그 아래에 퍼지는 그림자를 둔다. 카드에는 `colors.cardLip`, 보조 키에는 `colors.keyLip`, 주요·위험 키에는 `colors.primaryLip`·`colors.dangerLip`을 쓴다. 누르면 lip을 `pressedLip`으로 줄이고 면을 그 차이만큼 내린다. 카드의 lip은 누르기 전후가 같다.
+스위치 홈(`switchTrack`)의 lip은 홈 안쪽에 그린다. 켜짐은 아래쪽에 `primaryLip`, 꺼짐은 위쪽에 `line`을 깔아 오목하게 보이게 한다. 손잡이는 `switchThumb`와 `thumbLip`을 쓴다. 하단 메뉴 아일랜드는 `navIsland`와 `glassLip`을 쓰고, 화면 아래에 붙는 시트(`sheet`)는 lip(`keyLip`)과 그림자를 위로 올린다. 설정 그룹 머리의 색 아이콘 키(`iconKey`)는 퍼지는 그림자 없이 lip만 둔다. 주요 색 키는 `primary`·`primaryLip`을 쓰고, 회색·주황·하늘·초록·보라 키의 면과 lip은 설정 소품과 같은 그림 색이라 `SettingsKey.kt` 안에 둔다.
+
+면 아래에 같은 모양의 lip 색을 깔고 그 아래에 퍼지는 그림자를 둔다. 카드에는 `colors.cardLip`, 보조 키에는 `colors.keyLip`, 주요·위험·삭제 확인 키에는 `colors.primaryLip`·`colors.dangerLip`·`colors.destructiveLip`을 쓴다. 비활성 키는 `colors.keyDisabled` 면에 `colors.keyDisabledLip`을 깐다. 세그먼트에서 고른 칸은 `option`(흰 키)·`optionPrimary`(주요 키)를, 상태 태그는 `tag`와 톤별 lip(`successLip`·`warningLip`·`keyLip`)을 쓴다. 누르면 lip을 `pressedLip`으로 줄이고 면을 그 차이만큼 내린다. 카드의 lip은 누르기 전후가 같다.
 
 ## 아이콘
 
@@ -311,7 +473,31 @@ tailnet 전용 어드민 웹(`web/app/(console)/admin`)은 Figma 시안 없이 �
 
 ## 모션
 
-- 화면 진입은 0.35초 동안 아래에서 위로 올라오며 페이드한다.
-- 키캡은 lip 변화와 면 이동으로 눌림을 표현한다. 축소 효과를 함께 쓰면 기존 기준인 0.97배를 적용한다.
-- 모션 값은 현재 `LearnRunDimens`에 없다. 구현할 때 공용 토큰으로 추가하고 화면별로 하드코딩하지 않는다.
+`LearnRunTheme.motion`을 쓴다. 길이·이징은 `MotionToken`으로 묶여 있고 `motion.medium.tween<Float>()`처럼 애니메이션 spec으로 넘긴다. 이징은 CSS `cubic-bezier` 값이다.
+
+| 토큰 | 길이(ms) | 이징 | 쓰는 곳 |
+| --- | --- | --- | --- |
+| `enter` | 350 | (0.05, 0.7, 0.1, 1) | 화면 진입, 시트 올라옴 |
+| `exit` | 200 | (0.3, 0, 0.8, 0.15) | 시트 내려감, 사라지는 요소 |
+| `short` | 150 | (0.2, 0, 0, 1) | 색·글자색 바뀜, 선택 표시 |
+| `medium` | 250 | (0.2, 0, 0, 1) | 스위치 손잡이, 세그먼트 칸 이동, 진행 막대 채움 |
+| `press` | 100 | (0.2, 0, 0, 1) | 키캡 눌림(lip, 축소) |
+
+| 토큰 | 값 | 쓰는 곳 |
+| --- | --- | --- |
+| `pressScale` | 0.97 | 키캡을 누를 때 축소 배율 |
+| `enterOffset` | 24dp | 화면 진입 때 아래에서 올라오는 거리 |
+| `staggerMillis` | 60ms | 진입 요소를 순서대로 띄울 때 하나당 지연 |
+| `floatAmplitude` | 4dp | 섬이 위아래로 떠 있는 폭 |
+| `floatPeriodMillis` | 3600ms | 섬이 한 번 오르내리는 시간 |
+| `pulsePeriodMillis` | 1600ms | 현재 노드 링이 한 번 퍼지는 시간 |
+| `pulseSpread` | 10dp | 맥동 링이 퍼지는 거리 |
+| `pulseWidth` | 3dp | 맥동 링 선 두께 |
+
+- 화면 진입은 0.35초(`enter`) 동안 `enterOffset`만큼 아래에서 위로 올라오며 페이드한다. `Modifier.enterUp()`, 여러 요소는 `StaggeredColumn`을 쓴다.
+- 키캡은 lip 변화와 면 이동으로 눌림을 표현하고, 주요·보조 버튼(`LearnRunKeycapButton`)은 `pressScale`(0.97배) 축소를 함께 쓴다.
+- 섬처럼 떠 있는 그림은 `Modifier.floating()`, 현재 단계 노드는 `Modifier.pulseRing()`, 진행 값은 `animatedProgress()`를 쓴다(`component/Motion.kt`).
+- 시트는 어둠막이 페이드하고 시트가 아래에서 올라온다(`LearnRunSheet`의 `visible`). 스위치·세그먼트·선택 카드·단계 진행 막대는 컴포넌트 안에서 전환 애니메이션을 한다.
+- 모션 값은 화면별로 하드코딩하지 않고 위 토큰을 쓴다. 없는 값은 이 표와 `LearnRunMotion.kt`에 먼저 추가한다.
 - 과한 애니메이션은 쓰지 않는다. 달리는 중 숫자와 상태를 읽는 데 방해가 되지 않게 한다.
+- 시스템 '애니메이션 삭제' 설정은 Compose 기본 동작을 따른다(길이가 0이 되어 바로 끝 상태로 간다).

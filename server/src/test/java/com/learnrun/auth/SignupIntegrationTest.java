@@ -110,7 +110,8 @@ class SignupIntegrationTest extends EmbeddedPostgresSpringTest {
   @Test
   @DisplayName("User·Profile·AI_FEEDBACK 동의를 함께 만든다")
   void createsUserProfileAndConsent() {
-    JsonNode pair = signedUp(newSubject(), signup("러너", "1990-03-07", true, false, "1.0.0"));
+    JsonNode pair =
+        signedUp(newSubject(), signup("러너", "1990-03-07", true, false, AI_CONSENT_VERSION));
     UUID userId = UUID.fromString(pair.get("userId").asText());
 
     assertEquals(1, count("users", userId));
@@ -121,7 +122,7 @@ class SignupIntegrationTest extends EmbeddedPostgresSpringTest {
             userId);
     assertEquals(List.of("AI_FEEDBACK"), consents.stream().map(it -> it.get("kind")).toList());
     assertEquals(1, consents.size());
-    assertEquals("1.0.0", consents.get(0).get("text_version"));
+    assertEquals(AI_CONSENT_VERSION, consents.get(0).get("text_version"));
     OffsetDateTime createdAt =
         jdbc.queryForObject(
             "SELECT created_at FROM users WHERE id = ?", OffsetDateTime.class, userId);
@@ -131,7 +132,8 @@ class SignupIntegrationTest extends EmbeddedPostgresSpringTest {
   @Test
   @DisplayName("TRAINING에 동의하면 동의 행을 하나 더 만든다")
   void trainingConsentAddsRow() {
-    JsonNode pair = signedUp(newSubject(), signup("러너", "1990-03-07", true, true, "1.0.0"));
+    JsonNode pair =
+        signedUp(newSubject(), signup("러너", "1990-03-07", true, true, AI_CONSENT_VERSION));
 
     List<String> kinds =
         jdbc.queryForList(
@@ -144,7 +146,8 @@ class SignupIntegrationTest extends EmbeddedPostgresSpringTest {
   @Test
   @DisplayName("AI 피드백 동의가 없으면 계정을 만들지 않는다")
   void aiConsentRequired() {
-    MvcResult result = signIn("google-no-ai", signup("러너", "1990-03-07", false, false, "1.0.0"));
+    MvcResult result =
+        signIn("google-no-ai", signup("러너", "1990-03-07", false, false, AI_CONSENT_VERSION));
 
     assertEquals(422, result.getResponse().getStatus());
     assertEquals("CONSENT_REQUIRED", errorCode(result));
@@ -167,7 +170,8 @@ class SignupIntegrationTest extends EmbeddedPostgresSpringTest {
   void sameSubjectLogsIn() {
     JsonNode first = signedUp("google-same", signup());
 
-    MvcResult second = signIn("google-same", signup("다른이름", "1990-03-07", true, false, "1.0.0"));
+    MvcResult second =
+        signIn("google-same", signup("다른이름", "1990-03-07", true, false, AI_CONSENT_VERSION));
 
     assertEquals(200, second.getResponse().getStatus());
     assertEquals(first.get("userId").asText(), json(second).get("userId").asText());
@@ -198,7 +202,8 @@ class SignupIntegrationTest extends EmbeddedPostgresSpringTest {
 
     JsonNode pair =
         signedUp(
-            newSubject(), signup("  " + decomposed + "   킴 ", "1990-03-07", true, false, "1.0.0"));
+            newSubject(),
+            signup("  " + decomposed + "   킴 ", "1990-03-07", true, false, AI_CONSENT_VERSION));
 
     String stored =
         jdbc.queryForObject(
@@ -211,7 +216,8 @@ class SignupIntegrationTest extends EmbeddedPostgresSpringTest {
   @Test
   @DisplayName("정리한 닉네임이 2자 미만이면 400이다")
   void shortNicknameRejected() {
-    MvcResult result = signIn("google-short", signup(" 가  ", "1990-03-07", true, false, "1.0.0"));
+    MvcResult result =
+        signIn("google-short", signup(" 가  ", "1990-03-07", true, false, AI_CONSENT_VERSION));
 
     assertEquals(400, result.getResponse().getStatus());
     assertEquals(0, count("users"));
@@ -298,7 +304,7 @@ class SignupIntegrationTest extends EmbeddedPostgresSpringTest {
   }
 
   private Map<String, Object> signupBorn(String birthDate) {
-    return signup("러너", birthDate, true, false, "1.0.0");
+    return signup("러너", birthDate, true, false, AI_CONSENT_VERSION);
   }
 
   private static String newSubject() {

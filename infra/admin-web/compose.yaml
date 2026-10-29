@@ -4,6 +4,8 @@
 #   docker compose -p admin-web --env-file admin-web.env up -d --build
 #   sudo tailscale serve --bg --https=443 http://127.0.0.1:3100
 # 운영자 API는 learnrun_default 네트워크의 server:8080으로 부른다. 공개 nginx는 /api/v1/admin/을 막는다.
+# 로그·지표 화면은 관측 compose 네트워크(learnrun-observability_default)의 loki:3100·prometheus:9090을 읽는다(research R13).
+# 그래서 infra/observability를 먼저 띄워야 한다. Loki·Prometheus 포트는 publish하지 않는다.
 name: admin-web
 
 services:
@@ -12,21 +14,29 @@ services:
       context: ../../web
       args:
         ADMIN_ALLOWED_ORIGIN: ${ADMIN_ALLOWED_ORIGIN:-k15e104.tail27f35d.ts.net}
-        NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID:?Google Web client ID가 필요하다}
     image: learnrun-admin-web
     restart: unless-stopped
     environment:
       ADMIN_CONSOLE_ENABLED: "true"
       ADMIN_API_BASE_URL: http://server:8080
       ADMIN_ALLOWED_ORIGIN: ${ADMIN_ALLOWED_ORIGIN:-k15e104.tail27f35d.ts.net}
+      ADMIN_WEB_SECRET: ${ADMIN_WEB_SECRET:?서버 LEARNRUN_OPERATOR_WEB_SECRET과 같은 값이 필요하다}
+      LOKI_URL: http://loki:3100
+      PROMETHEUS_URL: http://prometheus:9090
       TZ: Asia/Seoul
     mem_limit: 256m
     ports:
       - "127.0.0.1:3100:3000"
     networks:
       - learnrun
+      - observability
 
 networks:
   learnrun:
     name: learnrun_default
+    external: true
+  # 관측 compose(name: learnrun-observability)의 기본 네트워크. 이 네트워크에는 레포가 버전을 고정한 관측 컨테이너만 둔다
+  # (어드민 웹 포트에 닿는 컨테이너는 Tailscale-User-Login 헤더를 위조할 수 있다. research R2·R13).
+  observability:
+    name: learnrun-observability_default
     external: true

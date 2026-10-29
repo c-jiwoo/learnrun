@@ -66,10 +66,10 @@ class ConsentHistoryIntegrationTest extends EmbeddedPostgresIntegrationTest {
   @DisplayName("같은 종류·버전의 활성 동의는 하나뿐이라 다시 보내도 같은 행을 준다")
   void sameActiveConsentIsReturned() throws Exception {
     TestAccount account = createAccount();
-    JsonNode first = json(record(account, ConsentKind.AI_FEEDBACK, ConsentSamples.SEED_VERSION));
+    JsonNode first = json(record(account, ConsentKind.AI_FEEDBACK, ConsentSamples.AI_VERSION));
     clock.advance(Duration.ofMinutes(1));
 
-    JsonNode second = json(record(account, ConsentKind.AI_FEEDBACK, ConsentSamples.SEED_VERSION));
+    JsonNode second = json(record(account, ConsentKind.AI_FEEDBACK, ConsentSamples.AI_VERSION));
 
     assertEquals(first, second);
     assertEquals(1, activeRows(account, ConsentKind.AI_FEEDBACK));
@@ -89,7 +89,7 @@ class ConsentHistoryIntegrationTest extends EmbeddedPostgresIntegrationTest {
                       new ConsentCreate(
                           UUID.randomUUID(),
                           ConsentKind.AI_FEEDBACK,
-                          ConsentSamples.SEED_VERSION,
+                          ConsentSamples.AI_VERSION,
                           null)));
       List<ConsentRecord> results = concurrently(tasks);
 
@@ -122,14 +122,14 @@ class ConsentHistoryIntegrationTest extends EmbeddedPostgresIntegrationTest {
   void reconsentAddsNewRow() throws Exception {
     TestAccount account = createAccount();
     String first =
-        json(record(account, ConsentKind.AI_FEEDBACK, ConsentSamples.SEED_VERSION))
+        json(record(account, ConsentKind.AI_FEEDBACK, ConsentSamples.AI_VERSION))
             .get("id")
             .asText();
     clock.advance(Duration.ofMinutes(1));
     withdraw(account, first, clock.getNow(), UUID.randomUUID());
     clock.advance(Duration.ofMinutes(1));
 
-    JsonNode renewed = json(record(account, ConsentKind.AI_FEEDBACK, ConsentSamples.SEED_VERSION));
+    JsonNode renewed = json(record(account, ConsentKind.AI_FEEDBACK, ConsentSamples.AI_VERSION));
 
     assertNotEquals(first, renewed.get("id").asText());
     assertEquals(clock.getNow(), Instant.parse(renewed.get("agreedAt").asText()));
@@ -148,11 +148,11 @@ class ConsentHistoryIntegrationTest extends EmbeddedPostgresIntegrationTest {
   void newDocumentRequiresReconsent() throws Exception {
     TestAccount account = createAccount();
     String old =
-        json(record(account, ConsentKind.AI_FEEDBACK, ConsentSamples.SEED_VERSION))
+        json(record(account, ConsentKind.AI_FEEDBACK, ConsentSamples.AI_VERSION))
             .get("id")
             .asText();
     ConsentSamples.insertDocument(
-        jdbc, ConsentKind.AI_FEEDBACK, "1.1.0", clock.getNow().plusSeconds(60));
+        jdbc, ConsentKind.AI_FEEDBACK, "1.2.0", clock.getNow().plusSeconds(60));
     assertEquals(
         "GRANTED",
         effective(json(get(account, CONSENTS)), ConsentKind.AI_FEEDBACK).get("status").asText(),
@@ -163,17 +163,17 @@ class ConsentHistoryIntegrationTest extends EmbeddedPostgresIntegrationTest {
     assertEquals("RECONSENT_REQUIRED", required.get("status").asText());
     assertEquals(old, required.get("consentId").asText());
 
-    MvcResult stale = record(account, ConsentKind.AI_FEEDBACK, ConsentSamples.SEED_VERSION);
+    MvcResult stale = record(account, ConsentKind.AI_FEEDBACK, ConsentSamples.AI_VERSION);
     assertEquals(409, stale.getResponse().getStatus());
     assertEquals("CONSENT_VERSION_CHANGED", json(stale).get("error").get("code").asText());
     assertEquals(
-        "1.1.0", json(stale).get("error").get("details").get("currentTextVersion").asText());
+        "1.2.0", json(stale).get("error").get("details").get("currentTextVersion").asText());
 
-    JsonNode renewed = json(record(account, ConsentKind.AI_FEEDBACK, "1.1.0"));
+    JsonNode renewed = json(record(account, ConsentKind.AI_FEEDBACK, "1.2.0"));
     assertNotEquals(old, renewed.get("id").asText());
     JsonNode view = json(get(account, CONSENTS));
     assertEquals(
-        List.of("1.0.0", "1.1.0"),
+        List.of("1.1.0", "1.2.0"),
         list(view.get("records")).stream().map(it -> it.get("textVersion").asText()).toList());
     assertTrue(view.get("records").get(0).get("withdrawnAt").isNull(), "이전 버전 행은 지우거나 바꾸지 않는다");
     assertEquals(renewed.get("id"), effective(view, ConsentKind.AI_FEEDBACK).get("consentId"));
@@ -190,7 +190,7 @@ class ConsentHistoryIntegrationTest extends EmbeddedPostgresIntegrationTest {
             account.userId(),
             ConsentKind.AI_FEEDBACK,
             agreedAt,
-            ConsentSamples.SEED_VERSION,
+            ConsentSamples.AI_VERSION,
             null);
     UUID future =
         ConsentSamples.insertConsent(
@@ -235,7 +235,7 @@ class ConsentHistoryIntegrationTest extends EmbeddedPostgresIntegrationTest {
   void consentWithdrawnIsPublishedOnce() throws Exception {
     TestAccount account = createAccount();
     String id =
-        json(record(account, ConsentKind.AI_FEEDBACK, ConsentSamples.SEED_VERSION))
+        json(record(account, ConsentKind.AI_FEEDBACK, ConsentSamples.AI_VERSION))
             .get("id")
             .asText();
     clock.advance(Duration.ofMinutes(1));

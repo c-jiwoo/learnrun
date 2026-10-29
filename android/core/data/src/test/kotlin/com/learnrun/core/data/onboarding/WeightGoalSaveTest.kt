@@ -11,6 +11,7 @@ import com.learnrun.core.data.records.WeightRecordRepositoryImpl
 import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.DomainError
+import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.errorOrNull
 import com.learnrun.core.domain.common.getOrNull
@@ -204,24 +205,44 @@ class WeightGoalSaveTest {
         }
 
     @Test
-    fun `실제 체중 저장 뒤 진행 상태 쓰기가 실패하면 체중 기록 프로필 outbox가 모두 롤백된다`() =
+    fun `실제 체중 저장 뒤 진행 상태 쓰기가 실패하면 기존 프로필 진행 원본 outbox를 모두 보존한다`() =
         runTest {
             val ids = SeededIdGenerator(6203)
             val outbox = OutboxWriter(ids)
             val realWeights = WeightRecordRepositoryImpl(account.databases, outbox, clock, ids)
-            repository = OnboardingRepositoryImpl(account.databases, outbox, NotStartedApi, clock, realWeights)
+            var weightSaved = false
+            val observedWeights =
+                object : WeightRecordRepository by realWeights {
+                    override suspend fun addManual(
+                        input: ManualWeightInput,
+                        entryPoint: WeightEntryPoint,
+                    ) = realWeights.addManual(input, entryPoint).also { weightSaved = it is DomainResult.Success }
+                }
+            repository = OnboardingRepositoryImpl(account.databases, outbox, NotStartedApi, clock, observedWeights)
             saveThroughRunAnswer()
-            val before = account.outbox()
-            account.failOn("onboarding_progress", condition = "NEW.last_saved_step = 'GOAL'")
+            assertTrue(
+                realWeights.addManual(
+                    ManualWeightInput(clock.now().minusSeconds(86_400), clock.zoneId(), 72.0),
+                    WeightEntryPoint.RECORDS,
+                ) is DomainResult.Success,
+            )
+            val profileBefore = profile()
+            val progressBefore = progress()
+            val weightsBefore = realWeights.observeAll().first()
+            val outboxBefore = account.outbox()
+            account.failOn("onboarding_progress", "UPDATE")
+            try {
+                val result = repository.saveStep(weightAnswer(70.2))
 
-            assertTrue(repository.saveStep(weightAnswer(70.2)).errorOrNull() != null)
-
-            assertTrue(realWeights.observeAll().first().isEmpty())
-            assertNull(profile().currentWeightKg)
-            assertNull(profile().axis)
-            assertNull(profile().goal)
-            assertEquals(OnboardingStep.RUN_ANSWER, progress().lastSavedStep)
-            assertEquals(before, account.outbox())
+                assertTrue(weightSaved)
+                assertEquals(DomainError.Unavailable(), result.errorOrNull())
+                assertEquals(profileBefore, profile())
+                assertEquals(progressBefore, progress())
+                assertEquals(weightsBefore, realWeights.observeAll().first())
+                assertEquals(outboxBefore, account.outbox())
+            } finally {
+                account.clearFailures("onboarding_progress", "UPDATE")
+            }
         }
 
     @Test

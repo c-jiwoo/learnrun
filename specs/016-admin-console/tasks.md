@@ -55,7 +55,12 @@ Epic: S15P31E104-287
 
 - [x] T048 P2 리뷰 반영: Google ID token 검증을 트랜잭션 밖으로 빼고 challenge 소비·세션 생성만 `OperatorSessionService.signIn`에서 묶는다(T009 변경). 세션 Route Handler는 잘못된 본문 400·서버 연결 실패 502, 쿠키를 지우는 `expired` GET은 `Sec-Fetch-Site`가 다른 사이트면 403(T014 변경) (server/src/main/java/com/learnrun/admin/auth/OperatorAuthController.java, server/src/main/java/com/learnrun/admin/auth/OperatorSessionService.java, web/app/(console)/admin/api/session/route.ts, web/app/(console)/admin/api/session/expired/route.ts)
 
-**Checkpoint**: 로컬에서 운영자 계정으로 로그인하면 빈 첫 화면과 사이드바가 보이고, 허용 목록 밖 계정은 안내 화면에 머문다. 웹 검사 네 개가 통과한다.
+- [x] T054 운영자 로그인을 tailnet 신원으로 바꾼다(research R2 2026-10-28): `OperatorProperties`를 `logins`(소문자·빈 값 버림)·`webSecret`·`sessionTtl`로, `OperatorSessionService.signIn(login)`(허용 목록·세션·토큰, 거절은 `loginHash`만 로그), `POST /admin/auth/tailnet`(`X-Admin-Web-Secret` 상수 시간 비교, 비었거나 다르면 401), `AdminSecurityConfig` permitAll 경로 교체, `OperatorSignInRequest`를 `{login}`으로. `application.yml`·`server.env.example`은 `LEARNRUN_OPERATOR_LOGINS`·`LEARNRUN_OPERATOR_WEB_SECRET` (T008·T009 변경) (server/src/main/java/com/learnrun/admin/auth/, server/src/main/resources/application.yml, infra/dev-server/server.env.example) (S15P31E104-295)
+- [x] T055 운영자 인증 테스트를 tailnet 로그인으로 바꾼다: 허용 login 200(대소문자 무시)과 `subject_hash`=login SHA-256, 허용 목록 밖 403, 비밀값 없음·다름 401, 앱 토큰 401, 운영자 토큰으로 앱 401, 만료·로그아웃·허용 목록 제거 401, `OperatorPropertiesTest`, 계약 통과 (T010 변경) (server/src/test/java/com/learnrun/admin/AdminApiTest.java, server/src/test/java/com/learnrun/admin/auth/, server/src/test/resources/application-test.yml) (S15P31E104-295)
+- [x] T056 본인 계정 조치 금지(`SELF_ACTION_FORBIDDEN`)를 뺀다. 운영자와 앱 계정을 이을 식별자가 없다(spec FR-024) (T037·T038 변경) (server/src/main/java/com/learnrun/admin/users/AdminUserActionService.java, server/src/main/java/com/learnrun/admin/AdminErrorCodes.java, server/src/test/java/com/learnrun/admin/users/AdminUserActionIntegrationTest.java) (S15P31E104-295)
+- [x] T057 어드민 웹 로그인을 tailnet 신원으로 바꾼다: `GET /admin/api/session`이 `Tailscale-User-Login`(production이 아니면 `ADMIN_DEV_OPERATOR_LOGIN`)과 `ADMIN_WEB_SECRET`으로 서버 로그인 뒤 쿠키를 쓰고 `/admin`으로, 실패하면 `/admin/login?error=...`로 보낸다. `proxy.ts`는 쿠키 없는 요청을 이 경로로 rewrite한다. 로그인 화면은 Google 버튼 대신 안내(만료·권한 없음·신원 없음·서버 연결 실패·로그아웃)와 "다시 들어가기"만 둔다. Google 스크립트·타입, `NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID`를 지우고 `.env.example`·Dockerfile·compose·`admin-web.env.example`을 맞춘다 (T013·T014·T016·T017 변경) (web/app/(console)/admin/api/session/route.ts, web/proxy.ts, web/features/admin/login/, web/features/admin/shell/logout-button.tsx, web/.env.example, web/Dockerfile, infra/admin-web/) (S15P31E104-295)
+
+**Checkpoint**: 로컬에서 허용 목록의 login으로 들어가면 빈 첫 화면과 사이드바가 보이고, 허용 목록 밖 계정은 안내 화면에 머문다. 웹 검사 네 개가 통과한다.
 
 ---
 
@@ -79,7 +84,7 @@ Epic: S15P31E104-287
 
 ## Phase 4: User Story 2 - 운영자가 서버 로그와 지표를 본다 (Priority: P2) (S15P31E104-291)
 
-**Goal**: tailnet에서 Grafana로 로그 검색, 기본 대시보드, 알림을 쓴다.
+**Goal**: tailnet에서 로그 검색, 기본 지표, 알림을 쓴다. 2026-10-28부터 로그·지표는 어드민 웹 화면에서 보고 Grafana는 알림 발송에 쓴다.
 
 **Independent Test**: quickstart 6. 어드민 웹 없이 관측 스택만으로 traceId 로그 검색·대시보드·알림을 확인한다.
 
@@ -95,7 +100,19 @@ Epic: S15P31E104-287
 
 - [x] T051 [US2] dev에 먼저 들어온 로그 검색 구성(S15P31E104-285: Alloy가 docker socket 없이 json-file 로그를 읽고, 서버는 JSON 로그·`requestId`·`userHash`, Loki 14일)과 합친다. 로그 쪽(Loki·Alloy·Grafana Loki 데이터소스, 로그 형식)은 dev 것을 쓰고 016의 Loki·Alloy 설정과 traceId 로그 패턴은 뺀다. 같은 compose에 Prometheus·node-exporter·postgres-exporter(별도 env 파일)를 더하고, cAdvisor는 privileged·docker 경로가 필요해 dev의 "docker socket 쓰지 않음" 결정과 맞지 않아 뺀다. Logs 대시보드는 `{service=~"server.*"} | json | requestId`로 바꾼다 (T025·T026·T027·T028 변경) (infra/observability/compose.yaml, infra/observability/prometheus/prometheus.yml, infra/observability/grafana/, infra/README.md, server/src/main/resources/application.yml)
 
-**Checkpoint**: `docker compose config`, `promtool check config`, `alloy fmt`가 통과하고 quickstart 6이 된다.
+2026-10-28 변경: 운영자가 Grafana에 따로 들어가지 않고 어드민 웹 "로그"·"지표" 화면에서 본다(spec Clarifications 2026-10-28, FR-030~FR-032, research R13, contracts/observability.md). 이 묶음은 Phase 2(운영자 세션·셸) 뒤에 한다. ID는 016 브랜치 `016-admin-console/p7`(MR !256)이 쓴 T058·T059 다음부터다.
+
+- [x] T060 [US2] spec·plan·research(R13)·contracts(`observability.md`)·quickstart 7을 로그·지표 어드민 화면으로 고친다 (T028 변경) (specs/016-admin-console/) (S15P31E104-305)
+- [x] T061 [US2] 로그 조회 순수 모듈과 단위 테스트: 입력 검사(서비스·수준 허용 목록, requestId·userHash 형식, 검색어 길이·제어 문자, 기간 14일·시작<끝, KST 사용자 지정), LogQL 조립과 escape(따옴표·역슬래시·`}`·`|`·백틱), Loki 응답 → 줄 변환(JSON·평문·정렬), 화면 마스킹(JWT·Bearer). `pnpm test`(node:test) 추가 (T028 변경) (web/features/admin/observability/logs-query.ts, web/features/admin/observability/logs-query.test.ts, web/features/admin/observability/redact.ts, web/package.json, web/tsconfig.json) (S15P31E104-305)
+- [x] T062 [US2] 지표 순수 모듈과 단위 테스트: 기간·step 계산, 패널 PromQL 목록(Grafana 대시보드와 같은 식), matrix 결과 → 계열(NaN·Inf 제외, 마지막 값), Loki 수준별 건수 매핑, rules 응답 → 알림 상태(정상·대기·발생, 없는 규칙) (T028·T029 변경) (web/features/admin/observability/metrics-query.ts, web/features/admin/observability/metrics-query.test.ts) (S15P31E104-305)
+- [x] T063 [US2] 서버 전용 Loki·Prometheus 클라이언트: `server-only`, env `LOKI_URL`·`PROMETHEUS_URL`(기본 compose 주소), GET만, 10초 timeout, 연결 실패·5xx·`status != success`는 `ObservabilityUnavailableError`, 조회 전 `adminFetch("/me")`로 운영자 확인. `.env.example`에 두 env (web/features/admin/observability/loki-client.ts, web/features/admin/observability/prometheus-client.ts, web/features/admin/observability/require-operator.ts, web/.env.example) (S15P31E104-305)
+- [x] T064 [US2] Prometheus 알림 규칙: Grafana 규칙 세 개와 같은 조건·지속 시간의 alerting rule(발송 없음), `prometheus.yml`의 `rule_files`, 두 파일 머리에 서로를 적는다 (T029 변경) (infra/observability/prometheus/rules/alerts.yml, infra/observability/prometheus/prometheus.yml, infra/observability/grafana/provisioning/alerting/rules.yaml) (S15P31E104-305)
+- [x] T065 [US2] 차트 공용 UI: DESIGN.md "웹 어드민"에 차트(높이·계열 색 순서·수준 색)와 로그 JSON 글꼴 토큰을 먼저 적고 `globals.css`에 옮긴 뒤, SVG `LineChart`(Server Component, 범례·점 툴팁·빈 데이터·y축 최대값)를 만든다 (T005·T015 변경) (DESIGN.md, web/app/globals.css, web/components/ui/line-chart.tsx, web/components/ui/index.ts) (S15P31E104-305)
+- [x] T066 [US2] 로그 화면: 필터 한 줄(기간·사용자 지정·서비스·수준·추적 ID·유저 해시·검색어, URL query), `DataTable`(시각 KST·수준 배지·logger·메시지, 펼치면 JSON), "더 보기", 불러오는 중·빈 결과·형식 오류·"로그 서버에 연결할 수 없어요" (web/app/(console)/admin/(shell)/logs/page.tsx, web/features/admin/logs/) (S15P31E104-305)
+- [x] T067 [US2] 지표 화면: 기간 선택, 알림 상태 카드 세 개, 패널(요청/분·5xx 비율·응답 시간 p50·p95, CPU·메모리·디스크, DB 연결·크기, 수준별 로그 수)과 지금 값, 패널별 실패·"지표 서버에 연결할 수 없어요" (web/app/(console)/admin/(shell)/metrics/page.tsx, web/features/admin/metrics/) (S15P31E104-305)
+- [x] T068 [US2] 메뉴에 "로그"·"지표"를 더하고 시스템 화면 Grafana 바로가기를 알림 설정용 보조 링크로 낮춘다. `infra/admin-web/compose.yaml`이 관측 네트워크(`learnrun-observability_default`)에 external로 붙고 `LOKI_URL`·`PROMETHEUS_URL`을 넘긴다. `infra/README.md`·`infra/observability/README.md`·`docs/design/screens.md`를 맞춘다 (T016·T017·T035 변경) (web/features/admin/shell/admin-shell.tsx, web/features/admin/system/system-page.tsx, infra/admin-web/compose.yaml, infra/README.md, infra/observability/README.md, docs/design/screens.md) (S15P31E104-305)
+
+**Checkpoint**: `docker compose config`, `promtool check config`, `alloy fmt`가 통과하고 quickstart 6이 된다. 어드민 웹은 `pnpm test`·`lint`·`typecheck`·`format:check`·`build`가 통과하고 quickstart 7이 된다.
 
 ---
 
@@ -139,10 +156,14 @@ Epic: S15P31E104-287
 
 ## Phase 7: Polish & Cross-Cutting Concerns (S15P31E104-294)
 
-- [ ] T042 [P] 운영 문서: `infra/README.md`에 관측 스택·어드민 웹 행 추가, 처음 한 번 절차(observability env, `pg_monitor` 계정, `tailscale serve`, Google Web client origin 등록, 운영자 subject 추가 방법), 메모리 확인과 R11 이전 절차 (infra/README.md)
-- [ ] T043 [P] Jenkins 웹 검사: `web/` 변경 시 `pnpm install --frozen-lockfile && pnpm lint && pnpm typecheck && pnpm format:check && pnpm build` 단계 추가, web README의 "Jenkins는 아직 web/을 빌드하지 않는다" 문구 수정 (Jenkinsfile, web/README.md)
+- [x] T042 [P] 운영 문서: `infra/README.md`에 관측 스택·어드민 웹 행 추가, 처음 한 번 절차(observability env, `pg_monitor` 계정, `tailscale serve`, 운영자 login 추가와 공유 비밀값 만들기), 메모리 확인과 R11 이전 절차 (infra/README.md)
+- [x] T043 [P] Jenkins 웹 검사: `web/` 변경 시 `pnpm install --frozen-lockfile && pnpm lint && pnpm typecheck && pnpm format:check && pnpm build` 단계 추가, web README의 "Jenkins는 아직 web/을 빌드하지 않는다" 문구 수정 (Jenkinsfile, web/README.md)
 - [ ] T044 quickstart 전체를 개발 서버에서 돌리고 결과(접근 경계 curl, 알림 수신, `docker stats`)를 quickstart 끝에 날짜와 함께 기록. 실패 항목은 새 체크박스로 추가 (specs/016-admin-console/quickstart.md)
 - [ ] T045 [P] 010 담당과 운영자 인증 정리: 010 research R11·tasks T052·T057·contracts가 016 운영자 JWT(`AdminSecurityConfig`)를 쓰도록 바꾸는 내용을 정리해 010 담당에게 전달하고, 010 문서 수정 MR 링크를 이 줄에 적는다. 010 US4 구현 전에 끝낸다 (specs/016-admin-console/research.md)
+- [x] T058 Jenkins 지표가 `down`(2026-10-28 EC2, `context deadline exceeded`)인 것을 고친다. Prometheus 컨테이너가 docker bridge에서 Tailscale IP:8081로 보내는 연결을 ufw(`default deny incoming`, `tailscale0`만 허용)가 버린다. 관측 compose 기본 네트워크 bridge 이름을 `br-observability`로 고정하고 ufw에 그 bridge에서 `100.117.255.125:8081`만 여는 규칙을 문서로 남긴다(FR-012, T027 변경) (infra/observability/compose.yaml, infra/observability/prometheus/prometheus.yml, infra/README.md)
+  - 2026-10-28 리뷰 반영: `br-observability`는 16자라 리눅스 인터페이스 이름 한도(15자)를 넘어 bridge 이름 고정을 빼고, ufw를 docker 대역(`172.16.0.0/12`)에서 `100.117.255.125:8081`만 여는 규칙으로 바꿨다. Prometheus가 어느 docker 네트워크로 나가도 걸린다.
+- [x] T059 quickstart를 지금 구현과 맞춘다: 본인 계정 409 제거(T056), Loki 검색을 `{service="server"} | json | requestId="<값>"`으로(T051), 배포 명령에 `admin-web.env`·`postgres-exporter.env`·운영자 login·공유 비밀값 순서 반영(T042와 같은 절차) (specs/016-admin-console/quickstart.md)
+- [x] T069 Grafana 메모리 한도를 256m에서 384m로 올리고 기동 때 내장 플러그인 설치를 끈다(`GF_PLUGINS_PREINSTALL_DISABLED`). 256m에서 기동 중 두 번 OOM 재시작했다(2026-10-28, research R8 값 변경) (T025 변경) (infra/observability/compose.yaml)
 
 ---
 
@@ -151,7 +172,7 @@ Epic: S15P31E104-287
 ### Phase Dependencies
 
 - **Setup(Phase 1)** → **Foundational(Phase 2)** → US1·US3·US4
-- **US2(Phase 4)**: Setup만 있으면 된다. 운영자 인증과 무관해 Phase 2와 나란히 할 수 있다
+- **US2(Phase 4)**: 관측 스택(T023~T029, T050·T051)은 Setup만 있으면 된다. 운영자 인증과 무관해 Phase 2와 나란히 할 수 있다. 어드민 웹 로그·지표 화면(T060~T068)은 Phase 2 뒤다
 - **US3(Phase 5)**: Foundational 뒤. US1과 독립
 - **US4(Phase 6)**: Foundational 뒤. 화면 T040은 US1 상세 화면(T022) 뒤
 - **Polish(Phase 7)**: 원하는 User Story가 끝난 뒤. T044는 전부 끝난 뒤

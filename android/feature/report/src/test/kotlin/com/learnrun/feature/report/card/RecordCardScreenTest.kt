@@ -10,6 +10,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -67,7 +69,13 @@ class RecordCardScreenTest {
     private val runs = MutableStateFlow<RunRecord?>(record(report = report(ratio = 0.889)))
     private val cards = FakeRecordCards()
     private val images = FakeCardImages()
-    private val phrase = ComparisonPhrase(targetKey = "eiffel", text = "에펠탑 높이 12개만큼 달렸어요")
+    private val phrase =
+        ComparisonPhrase(
+            targetKey = "eiffel",
+            ratio = 12.0,
+            form = com.learnrun.core.domain.records.ComparisonForm.MULTIPLE_INT,
+            displayValue = "에펠탑 높이 12개만큼 달렸어요",
+        )
     private var phrases = listOf(phrase)
 
     private val runRepository: RunRepository =
@@ -84,7 +92,7 @@ class RecordCardScreenTest {
                 targetKey: String,
             ): DomainResult<Unit> = DomainResult.Success(Unit)
 
-            override fun observeCumulative(): Flow<CumulativeDistanceCard> = flowOf(CumulativeDistanceCard(4_000.0))
+            override fun observeCumulative(): Flow<CumulativeDistanceCard> = flowOf(CumulativeDistanceCard(4_000.0, listOf(phrase), false))
 
             override fun phrasesFor(
                 totalMeters: Double,
@@ -189,22 +197,27 @@ class RecordCardScreenTest {
     }
 
     @Test
-    fun `비교 문구 넣기를 켜면 카드에 011 문구가 더해지고 그 문구로 저장한다`() {
+    fun `비교 문구를 켜면 카드에 011 문구가 더해지고 그 문구로 저장한다`() {
         val vm = viewModel()
         host(vm, pickAnswer = "content://media/picker/0/photo/1")
 
         composeRule.onNodeWithTag(RecordCardTestTags.PICK).performScrollTo().performClick()
-        composeRule.onAllNodesWithText(phrase.text).assertCountEquals(0)
-        composeRule.onNodeWithText("비교 문구 넣기").performScrollTo().performClick()
-        composeRule.onNodeWithText(phrase.text).assertExists()
-        composeRule.onNodeWithText("비교 문구 빼기").assertExists()
+        composeRule.onAllNodesWithText(phrase.displayValue).assertCountEquals(0)
+        // 비교 문구 줄은 스위치다.
+        composeRule
+            .onNodeWithTag(RecordCardTestTags.COMPARISON)
+            .assertIsOff()
+            .performScrollTo()
+            .performClick()
+        composeRule.onNodeWithText(phrase.displayValue).assertExists()
+        composeRule.onNodeWithTag(RecordCardTestTags.COMPARISON).assertIsOn()
 
         drawFrame()
         composeRule.onNodeWithTag(RecordCardTestTags.SHARE).performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) { cards.cards.value.isNotEmpty() }
 
         assertEquals(
-            phrase.text,
+            phrase.displayValue,
             cards.cards.value
                 .single()
                 .content.comparisonText,

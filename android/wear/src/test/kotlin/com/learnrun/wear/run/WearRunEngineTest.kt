@@ -21,6 +21,7 @@ import com.learnrun.wear.sensor.WearSensorSample
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.Duration
@@ -59,7 +60,8 @@ class WearRunEngineTest {
                 onLocation(next.copy(elapsedRealtimeNanos = next.elapsedRealtimeNanos + nanosOffset))
                 next = if (fixes.hasNext()) fixes.next() else null
             }
-            onSample(WearSensorSample(nowNanos, 150, 170.0, trusted = true))
+            onSample(WearSensorSample(nowNanos, 150, null, trusted = true))
+            onSample(WearSensorSample(nowNanos, null, 170.0, trusted = true))
             onTick(s, tick(nowNanos))
         }
     }
@@ -178,5 +180,116 @@ class WearRunEngineTest {
         assertEquals(1, tracking.segments.count { it.kind == TrackSegmentKind.APP_GAP })
         assertEquals(tracking.splits.map { it.index }, tracking.splits.map { it.index }.distinct())
         assertFalse(tracking.pauses.any { it.endedAt == null })
+    }
+
+    @Test
+    fun `별도 심박과 케이던스는 어느 순서로 와도 화면과 기록에 함께 남는다`() {
+        for (heartRateFirst in listOf(true, false)) {
+            val engine = engine()
+            engine.onSample(WearSensorSample(0, null, 170.0, trusted = true))
+            engine.tick(0)
+            val heartRate = WearSensorSample(4 * second, 150, null, trusted = true)
+            val cadence = WearSensorSample(5 * second, null, 176.0, trusted = true)
+            val events = if (heartRateFirst) listOf(heartRate, cadence) else listOf(cadence, heartRate)
+            events.forEach(engine::onSample)
+            engine.tick(5 * second)
+
+            assertEquals(150, engine.snapshot.heartRateBpm)
+            assertEquals(176.0, engine.snapshot.cadenceSpm)
+            assertEquals(
+                startedAt.plusSeconds(4),
+                engine
+                    .current()
+                    .heartRateSamples!!
+                    .single()
+                    .at,
+            )
+            assertEquals(
+                176.0,
+                engine
+                    .current()
+                    .cadenceSamples
+                    .single()
+                    .spm,
+            )
+        }
+    }
+
+    @Test
+    fun `tick 사이에 심박이 여러 번 와도 최신 측정값 하나만 한 번 저장한다`() {
+        val engine = engine()
+        engine.onSample(WearSensorSample(3 * second, 152, null, trusted = true))
+        engine.onSample(WearSensorSample(second, 150, null, trusted = true))
+        val untrusted = WearSensorSample(2 * second, 250, null, trusted = false)
+        engine.onSample(untrusted)
+        engine.onSample(untrusted)
+        engine.onSample(WearSensorSample(3 * second, null, 176.0, trusted = true))
+        engine.tick(3 * second)
+        engine.onSample(untrusted)
+        engine.tick(4 * second)
+
+        val recorded = engine.current().heartRateSamples!!
+        assertEquals(listOf(152), recorded.map { it.bpm })
+        assertEquals(listOf(startedAt.plusSeconds(3)), recorded.map { it.at })
+        assertEquals(listOf(true), recorded.map { it.trusted })
+        assertEquals(152, engine.snapshot.heartRateBpm)
+    }
+
+    @Test
+    fun `각 센서의 최신 측정 시각으로 화면 값의 만료를 따로 판단한다`() {
+        val engine = engine()
+        engine.onSample(WearSensorSample(0, 150, 170.0, trusted = true))
+        engine.tick(0)
+        engine.onSample(WearSensorSample(4 * second, null, 176.0, trusted = true))
+        engine.tick(6 * second)
+        assertNull(engine.snapshot.heartRateBpm)
+        assertEquals(176.0, engine.snapshot.cadenceSpm)
+
+        engine.onSample(WearSensorSample(9 * second, 152, null, trusted = true))
+        engine.tick(10 * second)
+        assertEquals(152, engine.snapshot.heartRateBpm)
+        assertNull(engine.snapshot.cadenceSpm)
+        assertEquals(listOf(150, 152), engine.current().heartRateSamples!!.map { it.bpm })
+    }
+
+    @Test
+    fun `과거 이벤트를 나중에 받아도 최신 화면 값이 되돌아가지 않는다`() {
+        val engine = engine()
+        engine.onSample(WearSensorSample(5 * second, 152, 176.0, trusted = true))
+        engine.onSample(WearSensorSample(second, 150, 170.0, trusted = true))
+        engine.tick(5 * second)
+        assertEquals(152, engine.snapshot.heartRateBpm)
+        assertEquals(176.0, engine.snapshot.cadenceSpm)
+        assertEquals(listOf(152), engine.current().heartRateSamples!!.map { it.bpm })
+    }
+
+    @Test
+    fun `미래 심박은 해당 시각에 저장하고 30초 넘게 늦은 심박은 제외한다`() {
+        val engine = engine()
+        engine.onSample(WearSensorSample(10 * second, 150, null, trusted = true))
+        engine.tick(5 * second)
+        assertNull(engine.snapshot.heartRateBpm)
+        assertTrue(engine.current().heartRateSamples!!.isEmpty())
+        engine.tick(10 * second)
+        assertEquals(150, engine.snapshot.heartRateBpm)
+        assertEquals(1, engine.current().heartRateSamples!!.size)
+
+        engine.onSample(WearSensorSample(11 * second, 152, null, trusted = true))
+        engine.tick(42 * second)
+        assertNull(engine.snapshot.heartRateBpm)
+        assertEquals(listOf(150), engine.current().heartRateSamples!!.map { it.bpm })
+    }
+
+    @Test
+    fun `다음 tick 전에 종료해도 마지막 심박을 저장한다`() {
+        val engine = engine()
+        engine.tick(second)
+        engine.onSample(WearSensorSample(second + second / 2, 150, null, trusted = false))
+
+        val tracking = engine.finish(2 * second, FinishReason.USER)
+
+        assertEquals(150, tracking.heartRateSamples!!.single().bpm)
+        assertEquals(startedAt.plusMillis(1_500), tracking.heartRateSamples!!.single().at)
+        assertFalse(tracking.heartRateSamples!!.single().trusted)
     }
 }

@@ -141,6 +141,27 @@ class OnboardingGateNavigationTest {
     }
 
     @Test
+    fun `첫 실행 흐름에서는 하단 탭을 숨기고 홈에 들어가면 다시 보여 준다`() {
+        show(signedIn = false)
+        val settingsTab = NavigationTestTags.tab(TopLevelDestination.SETTINGS)
+
+        composeRule.onNodeWithTag(SIGNUP).performClick()
+        composeRule.onNodeWithTag(COMPLETE).assertIsDisplayed()
+        composeRule.onNodeWithTag(settingsTab).assertDoesNotExist()
+
+        composeRule.runOnIdle { completed.value = true }
+        composeRule.onNodeWithTag(COMPLETE).performClick()
+        composeRule.runOnIdle { assertEquals(LearnRunRoutes.PERMISSION, route()) }
+        composeRule.onNodeWithTag(settingsTab).assertDoesNotExist()
+
+        composeRule.runOnIdle { navController.navigate(LearnRunRoutes.BATTERY_GUIDE) }
+        composeRule.onNodeWithTag(settingsTab).assertDoesNotExist()
+
+        composeRule.runOnIdle { navController.navigate(LearnRunRoutes.STAGE) }
+        composeRule.onNodeWithTag(settingsTab).assertIsDisplayed()
+    }
+
+    @Test
     fun `알림 slot의 건너뛰기 결과를 온보딩 graph에 전달한다`() {
         show()
 

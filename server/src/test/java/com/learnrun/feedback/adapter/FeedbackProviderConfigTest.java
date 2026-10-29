@@ -1,13 +1,14 @@
 package com.learnrun.feedback.adapter;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnrun.feedback.FeedbackProperties;
 import com.learnrun.feedback.adapter.fake.FakeFeedbackProvider;
+import com.learnrun.feedback.adapter.gms.GmsFeedbackProvider;
 import com.learnrun.feedback.input.InputItemsConfig;
 import com.learnrun.feedback.input.InputItemsFile;
 import com.learnrun.feedback.port.FeedbackProvider;
@@ -53,7 +54,7 @@ class FeedbackProviderConfigTest {
   }
 
   @Test
-  void gms_adapter가_들어오기_전에는_gms_값이_있어도_외부로_보내지_않는다() {
+  void 현재_입력_항목이_동의_문구에_모두_반영됐으면_gms_값이_있을_때_gms를_쓴다() {
     runner
         .withPropertyValues(
             "learnrun.feedback.provider=gms",
@@ -63,7 +64,7 @@ class FeedbackProviderConfigTest {
         .run(
             context ->
                 assertInstanceOf(
-                    FakeFeedbackProvider.class, context.getBean(FeedbackProvider.class)));
+                    GmsFeedbackProvider.class, context.getBean(FeedbackProvider.class)));
   }
 
   @Test
@@ -87,17 +88,20 @@ class FeedbackProviderConfigTest {
     assertEquals(
         FeedbackProviderConfig.Choice.FAKE_PENDING_CONSENT_ITEMS,
         FeedbackProviderConfig.choose(gms, pending));
-    assertEquals(
-        FeedbackProviderConfig.Choice.FAKE_GMS_ADAPTER_MISSING,
-        FeedbackProviderConfig.choose(gms, clean));
+    assertEquals(FeedbackProviderConfig.Choice.GMS, FeedbackProviderConfig.choose(gms, clean));
+    assertInstanceOf(
+        GmsFeedbackProvider.class,
+        new FeedbackProviderConfig().feedbackProvider(gms, clean, TestObjectMapper.instance));
     assertEquals(
         FeedbackProviderConfig.Choice.FAKE_GMS_NOT_CONFIGURED,
         FeedbackProviderConfig.choose(properties("learnrun.feedback.provider=gms"), clean));
   }
 
   @Test
-  void 지금_입력_항목_파일은_동의_문구_반영_대기_항목이_있다() {
-    assertTrue(InputItemsFile.load(TestObjectMapper.instance).hasPendingConsentItems());
+  void 지금_입력_항목_파일은_001_동의_문구_1_1_0에_맞춰_반영_대기_항목이_없다() {
+    InputItemsFile items = InputItemsFile.load(TestObjectMapper.instance);
+    assertFalse(items.hasPendingConsentItems());
+    assertEquals("1.1.0", items.consentTextVersion());
   }
 
   @Test

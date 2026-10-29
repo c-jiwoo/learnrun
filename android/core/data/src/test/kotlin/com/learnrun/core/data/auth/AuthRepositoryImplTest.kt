@@ -48,6 +48,7 @@ import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.data.sync.SessionRefresher
 import com.learnrun.core.data.sync.SyncCoordinatorImpl
 import com.learnrun.core.data.sync.SyncScheduler
+import com.learnrun.core.data.watch.PendingHeartRateBackfillStore
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.errorOrNull
@@ -114,7 +115,13 @@ class AuthRepositoryImplTest {
     private lateinit var auth: AuthRepositoryImpl
     private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var credentialClears = 0
+
+    // null이면 nonce를 붙인 token을 준다.
+    private var nextIdToken: GoogleIdTokenResult? = null
     private val deletionHookCalls = mutableListOf<Id?>()
+    private val pendingHeartRate = PendingHeartRateBackfillStore()
+    private val logoutHookCalls = mutableListOf<String>()
+    private var failLogoutHook = false
 
     // Keystore는 Robolectric에서 돌지 않아 그대로 두는 cipher로 바꾼다.
     private val cipher =
@@ -157,14 +164,22 @@ class AuthRepositoryImplTest {
                 restore = restore,
                 credentials =
                     object : GoogleCredentialAdapter {
-                        override suspend fun requestIdToken(nonce: String) = GoogleIdTokenResult.Obtained("google-id-token:$nonce")
+                        override suspend fun requestIdToken(nonce: String): GoogleIdTokenResult =
+                            nextIdToken ?: GoogleIdTokenResult.Obtained("google-id-token:$nonce")
 
                         override suspend fun clearCredentialState() {
                             credentialClears += 1
                         }
                     },
                 scope = backgroundScope,
-                deletionHooks = listOf(AccountDeletionHook { deletionHookCalls += it }),
+                deletionHooks = listOf(AccountDeletionHook { deletionHookCalls += it }, pendingHeartRate),
+                logoutHooks =
+                    listOf(
+                        LogoutHook { userId ->
+                            logoutHookCalls += "$userId token=${tokenStore.read() != null} serverLogout=${"logout" in api.calls}"
+                            if (failLogoutHook) error("hook failed")
+                        },
+                    ),
             )
     }
 
@@ -276,7 +291,34 @@ class AuthRepositoryImplTest {
             assertEquals(USER_A, databases.currentUserId())
             assertEquals(pending, outboxCount())
             assertFalse("logout" in api.calls)
+            assertTrue(logoutHookCalls.isEmpty())
             assertEquals(0, credentialClears)
+        }
+
+    @Test
+    fun `로그아웃 훅은 서버 session과 토큰을 지우기 전에 그 계정으로 불린다`() =
+        runTest {
+            signIn()
+
+            assertEquals(DomainResult.Success(Unit), auth.logout(UnsyncedPolicy.KEEP_LOCAL))
+
+            assertEquals(listOf("$USER_A token=true serverLogout=false"), logoutHookCalls)
+            assertTrue("logout" in api.calls)
+            assertNull(tokenStore.read())
+        }
+
+    @Test
+    fun `로그아웃 훅이 실패해도 로그아웃한다`() =
+        runTest {
+            signIn()
+            failLogoutHook = true
+
+            assertEquals(DomainResult.Success(Unit), auth.logout(UnsyncedPolicy.KEEP_LOCAL))
+
+            assertEquals(1, logoutHookCalls.size)
+            assertTrue("logout" in api.calls)
+            assertNull(tokenStore.read())
+            assertNull(auth.observeSession().first())
         }
 
     @Test
@@ -311,6 +353,8 @@ class AuthRepositoryImplTest {
             signIn()
             finishedRun()
             assertTrue(outboxCount() > 0)
+            pendingHeartRate.add(USER_A, RepositoryFixtures.WATCH_RUN_ID)
+            pendingHeartRate.add(USER_B, RepositoryFixtures.WATCH_RUN_ID)
 
             val challenge = auth.requestDeletion().getOrNull()!!
             val receipt = auth.confirmDeletion(challenge.confirmationToken).getOrNull()!!
@@ -324,6 +368,9 @@ class AuthRepositoryImplTest {
             assertEquals(1, credentialClears)
             // 기기 기록을 지운 뒤 다른 spec의 정리 훅을 지운 계정 id로 부른다(013 T047).
             assertEquals(listOf<Id?>(USER_A), deletionHookCalls)
+            // 013 심박 보충 대기 ID는 지운 계정 것만 비운다.
+            assertTrue(pendingHeartRate.ids(USER_A).isEmpty())
+            assertEquals(setOf(RepositoryFixtures.WATCH_RUN_ID), pendingHeartRate.ids(USER_B))
 
             databases.open(USER_A)
             assertEquals(0, outboxCount())
@@ -496,12 +543,48 @@ class AuthRepositoryImplTest {
         }
 
     @Test
+    fun `지금 계정의 users 행은 로그인 전에는 null이고 로그인하면 그 계정 값이다`() =
+        runTest {
+            assertNull(auth.observeCurrentUser().first())
+
+            signIn()
+
+            val user = auth.observeCurrentUser().first { it != null }!!
+            assertEquals(USER_A, user.id)
+            assertEquals(
+                databases
+                    .require()
+                    .userDao()
+                    .get(USER_A.toString())
+                    ?.nickname,
+                user.nickname,
+            )
+        }
+
+    @Test
     fun `네트워크가 없으면 로그인 전에 Offline으로 끝나고 계정 DB를 열지 않는다`() =
         runTest {
             api.offline = true
 
             assertEquals(DomainError.Offline, auth.requestGoogleCredential().errorOrNull())
             assertNull(databases.current.value)
+            assertNull(tokenStore.read())
+        }
+
+    @Test
+    fun `Google 계정이 없으면 GOOGLE_NO_ACCOUNT, 닫으면 GOOGLE_CANCELLED로 구분한다`() =
+        runTest {
+            nextIdToken = GoogleIdTokenResult.NoAccount
+            assertEquals(
+                DomainError.Conflict(AuthRepositoryImpl.GOOGLE_NO_ACCOUNT),
+                auth.requestGoogleCredential().errorOrNull(),
+            )
+
+            nextIdToken = GoogleIdTokenResult.Cancelled
+            assertEquals(
+                DomainError.Conflict(AuthRepositoryImpl.GOOGLE_CANCELLED),
+                auth.requestGoogleCredential().errorOrNull(),
+            )
             assertNull(tokenStore.read())
         }
 

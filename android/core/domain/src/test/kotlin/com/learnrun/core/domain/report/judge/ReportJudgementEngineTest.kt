@@ -74,6 +74,22 @@ class ReportJudgementEngineTest {
     }
 
     @Test
+    fun `목표를 채운 뒤 계속 달린 기록은 goalCompletedAt까지만 판정한다`() {
+        // 7분 범위 안에서 목표를 채우고 5분 더 느리게 달렸다. 전체로 보면 7/12라 미통과지만 목표까지는 모두 범위 안이다.
+        val whole = track(minutes(*DoubleArray(7) { IN }, *DoubleArray(5) { SLOW }))
+        val goalAt = RUN_START.plusSeconds(7 * 60)
+
+        val judged = evaluate(RunKind.MAINTENANCE, whole.copy(completed = true, goalCompletedAt = goalAt))
+        val unlimited = evaluate(RunKind.MAINTENANCE, whole)
+
+        assertEquals(1.0, judged.inRangeTimeRatio!!, 1e-12)
+        assertEquals(420_000L, judged.judgedMs)
+        assertEquals(true, judged.passed)
+        assertEquals(7.0 / 12, unlimited.inRangeTimeRatio!!, 1e-12)
+        assertEquals(false, unlimited.passed)
+    }
+
+    @Test
     fun `통과 기준은 규칙 값으로 바꿀 수 있다`() {
         val strict = ReportJudgementEngine(clock, ReportRules(passRatio = 0.9))
         val sample = ReportGoldenSamples.of(ReportGoldenSampleId.G01_IN_RANGE_88)

@@ -61,6 +61,32 @@ class RunEngineCadenceTest {
         }
 
     @Test
+    fun `분리된 워치 이벤트에서 tick마다 최신 심박을 저장하고 종료 직전 심박도 저장한다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val h = EngineHarness(TrackingStarts.maintenance25Min(mode = RunMode.PHONE_WATCH), backgroundScope)
+            h.engine.begin()
+            h.replay(track, toSecond = 20) { second ->
+                val now = second * EngineHarness.SECOND
+                h.engine.onWatch(WatchLiveSample(now - EngineHarness.SECOND / 2, null, 150))
+                h.engine.onWatch(WatchLiveSample(now, null, 152, trusted = false))
+                h.engine.onWatch(WatchLiveSample(now, 176.0, null))
+            }
+            h.clock.advanceMs(500)
+            h.engine.onWatch(WatchLiveSample(h.clock.elapsedRealtimeNanos(), null, 154))
+            h.engine.finish(FinishReason.USER)
+
+            val tracking = h.store.finished.single()
+            val heartRates = tracking.heartRateSamples!!
+            assertEquals(21, heartRates.size)
+            assertTrue(heartRates.dropLast(1).all { it.bpm == 152 && !it.trusted })
+            assertEquals(TrackReplaySource.DEFAULT_START.plusMillis(1_000), heartRates.first().at)
+            assertEquals(TrackReplaySource.DEFAULT_START.plusMillis(20_500), heartRates.last().at)
+            assertEquals(154, heartRates.last().bpm)
+            assertTrue(tracking.cadenceSamples.isNotEmpty())
+            assertTrue(tracking.cadenceSamples.all { it.source == CadenceSource.WATCH && it.spm == 176.0 })
+        }
+
+    @Test
     fun `휴대폰만인데 센서·권한이 없으면 한 번 알리고 케이던스 없이 기록하며 이어 달려도 다시 알리지 않는다`() =
         runTest(UnconfinedTestDispatcher()) {
             val h = EngineHarness(TrackingStarts.maintenance25Min(), backgroundScope, phoneCadenceAvailable = false)
@@ -68,6 +94,8 @@ class RunEngineCadenceTest {
             h.replay(track, toSecond = 60)
 
             assertEquals(listOf(TrackingPhrases.CADENCE_UNAVAILABLE), h.voice.requests.map { it.phraseKey })
+            // 첫 snapshot 전에 요청하면 실제 큐가 NO_SESSION으로 버려 한 번도 들리지 않는다(T081 에뮬레이터에서 발견).
+            assertEquals(emptyList<String>(), h.voice.withoutSession.map { it.phraseKey })
             assertEquals(
                 true,
                 h.holder.snapshot.value!!

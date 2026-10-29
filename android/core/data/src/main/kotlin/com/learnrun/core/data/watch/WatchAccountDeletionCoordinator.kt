@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -25,6 +26,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Duration
 import java.util.logging.Logger
 
@@ -45,6 +47,8 @@ fun interface WatchNodeOutbox {
  * - 워치가 꺼져 있거나 보내지 못하면 tombstone을 `PENDING`으로 두고 재연결마다, 그리고 30초부터 두 배씩 10분까지 늦춰 같은 ID로 다시 보낸다.
  * - 워치가 같은 ID로 ACK하면 그때만 tombstone을 지운다. 다른 ID의 ACK는 무시한다.
  * - tombstone이 있는 동안만 연결 상태를 구독한다. 없을 때는 폴링을 켜지 않는다.
+ * - 앱 프로세스가 없어도 재시도하도록 tombstone 유무를 [onPendingChanged]로 알린다. app이 이 값으로 주기 작업을 예약·취소하고,
+ *   작업은 [retryInBackground]를 부른다. 프로세스가 없어 ACK를 놓쳐도 워치는 같은 ID에 같은 결과로 다시 ACK한다.
  */
 class WatchAccountDeletionCoordinator(
     private val store: PendingWatchDeletionStore,
@@ -56,6 +60,7 @@ class WatchAccountDeletionCoordinator(
     private val reconnects: Flow<Unit>,
     private val clock: Clock,
     private val scope: CoroutineScope,
+    private val onPendingChanged: (Boolean) -> Unit = {},
     private val ids: IdGenerator = RandomIdGenerator,
     private val firstRetry: Duration = FIRST_RETRY,
     private val maxRetry: Duration = MAX_RETRY,
@@ -67,6 +72,14 @@ class WatchAccountDeletionCoordinator(
     private val pendingState = MutableStateFlow(hasPending())
 
     fun hasPending(): Boolean = store.all().any { it.state == WatchDeletionState.PENDING }
+
+    /** 앱 프로세스 밖에서 깨운 주기 작업이 부른다. 다시 보내고 [ackWait]까지 ACK를 기다린다. 남은 tombstone이 없으면 true다. */
+    suspend fun retryInBackground(ackWait: Duration): Boolean {
+        if (!hasPending()) return true
+        guarded { flush(force = true) }
+        withTimeoutOrNull(ackWait.toMillis()) { pendingState.first { !it } }
+        return !hasPending()
+    }
 
     /** 001 계정 삭제가 확정되고 기기 기록을 지운 뒤 부른다. */
     suspend fun onAccountDeleted() {
@@ -132,6 +145,9 @@ class WatchAccountDeletionCoordinator(
                 true
             }.filterIsInstance<AccountDeletionAck>()
             .onEach { ack -> guarded { onAck(ack) } }
+            .launchIn(scope)
+        pendingState
+            .onEach { pending -> guarded { onPendingChanged(pending) } }
             .launchIn(scope)
         pendingState
             .flatMapLatest { pending -> if (pending) reconnects else emptyFlow() }

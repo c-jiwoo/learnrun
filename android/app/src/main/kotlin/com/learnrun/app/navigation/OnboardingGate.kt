@@ -30,7 +30,7 @@ typealias OnboardingGraph = NavGraphBuilder.(
 
 /** 앱이 쓰는 002 온보딩 graph(T154). 화면이 hiltViewModel을 써서 Hilt 없이 그리는 테스트는 넘기지 않는다. */
 val LearnRunOnboardingGraph: OnboardingGraph = { navController, reminderContent, onCompleted ->
-    onboardingGraph(navController, reminderContent, onCompleted)
+    onboardingGraph(navController, onCompleted = onCompleted, reminderContent = reminderContent)
 }
 
 object OnboardingGateTestTags {

@@ -4,13 +4,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
@@ -80,6 +84,19 @@ class RecordsListDetailTest {
     }
 
     @Test
+    fun `심박 수집 간격 안내는 상세 데이터 변경을 반영한다`() {
+        val detail = mutableStateOf(detailOf(fixture(RecordsScenario.DETAIL_EQUALS)).copy(heartRateSparse = true))
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) {
+                RecordDetailScreen(RecordDetailState(detail.value, loading = false), {}, {}, {}, {}, {})
+            }
+        }
+        visible("심박이 드문드문 들어왔어요")
+        compose.runOnIdle { detail.value = detail.value.copy(heartRateSparse = false) }
+        compose.onNodeWithText("심박이 드문드문 들어왔어요").assertDoesNotExist()
+    }
+
+    @Test
     fun `LIST_ORDER badges and row click preserve exact saved record id`() {
         val fixture = fixture(RecordsScenario.LIST_ORDER)
         val source =
@@ -105,9 +122,9 @@ class RecordsListDetailTest {
                 )
             }
         }
+        compose.onNodeWithTag("records_home").performScrollToNode(hasTestTag("record_${rows.first().runId}"))
         compose
             .onNodeWithTag("record_${rows.first().runId}")
-            .performScrollTo()
             .assertIsDisplayed()
             .performClick()
         assertEquals(rows.first().runId, opened)
@@ -150,16 +167,18 @@ class RecordsListDetailTest {
                 }
             }
         }
-        compose.onNodeWithTag("record_${run.id}").performScrollTo().performClick()
-        visible("3 적당해요")
-        compose.onNodeWithText("3 적당해요").performClick()
+        compose.onNodeWithTag("records_home").performScrollToNode(hasTestTag("record_${run.id}"))
+        compose.onNodeWithTag("record_${run.id}").performClick()
+        visible("적당해요")
+        compose.onNodeWithText("적당해요").performClick()
         compose.runOnIdle {
             assertEquals(run.id to 3, written)
             assertEquals(run.judgement, repository.detail.value!!.judgement)
             assertEquals(run.start, repository.detail.value!!.startConditions)
         }
-        compose.onNodeWithText("뒤로").performScrollTo().performClick()
-        compose.onNodeWithTag("record_${run.id}").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("뒤로").performScrollTo().performClick()
+        compose.onNodeWithTag("records_home").performScrollToNode(hasTestTag("record_${run.id}"))
+        compose.onNodeWithTag("record_${run.id}").assertIsDisplayed()
         compose.onNodeWithText("새 결과").assertDoesNotExist()
         compose.runOnIdle { assertEquals(setOf(run.id), seen.ids.value) }
     }
@@ -187,12 +206,17 @@ class RecordsListDetailTest {
     fun `REWARD_HEADER displays actual four of three and optional reward absence`() {
         var header by mutableStateOf(RecordsHeaderState(4, 3, RecordsRewards(RecordsScenarios.OWNER, 1_240, 3, 5)))
         compose.setContent { LearnRunTheme(darkTheme = false) { RecordsHeader(header) } }
-        compose.onNodeWithText("이번 주 4/3회 완료").assertIsDisplayed()
-        compose.onNodeWithText("누적 XP 1240XP").assertIsDisplayed()
-        compose.onNodeWithText("현재 연속 3주 · 최고 연속 5주").assertIsDisplayed()
+        compose.onNodeWithText("4/3").assertIsDisplayed()
+        compose.onNodeWithText("이번 주 완료").assertIsDisplayed()
+        compose.onNodeWithText("1,240").assertIsDisplayed()
+        compose.onNodeWithText("누적 XP").assertIsDisplayed()
+        compose.onNodeWithText("3주").assertIsDisplayed()
+        compose.onNodeWithText("연속 · 최고 5주").assertIsDisplayed()
         compose.runOnIdle { header = header.copy(rewards = null) }
-        compose.onNodeWithText("누적 XP 정보 없음").assertIsDisplayed()
-        compose.onNodeWithText("이번 주 4/3회 완료").assertIsDisplayed()
+        compose.onNodeWithText("1,240").assertDoesNotExist()
+        compose.onAllNodesWithText("정보 없음").assertCountEquals(2)
+        compose.onNodeWithText("연속 · 최고 정보 없음").assertIsDisplayed()
+        compose.onNodeWithText("4/3").assertIsDisplayed()
     }
 
     @Test
@@ -219,7 +243,7 @@ class RecordsListDetailTest {
         visible("측정 결과 확인")
         compose.onNodeWithText("측정 결과 확인").performClick()
         assertEquals(detail.runId, opened)
-        compose.onNodeWithText("3 적당해요").assertDoesNotExist()
+        compose.onNodeWithText("적당해요").assertDoesNotExist()
     }
 
     @Test
@@ -242,7 +266,7 @@ class RecordsListDetailTest {
             }
         }
         visible("측정 체감 강도 ${measurement.perceivedExertion}")
-        compose.onNodeWithText("3 적당해요").assertDoesNotExist()
+        compose.onNodeWithText("적당해요").assertDoesNotExist()
     }
 
     @Test
@@ -252,7 +276,8 @@ class RecordsListDetailTest {
         showDetail(detail, graph = { opened = it })
         visible("35:00")
         visible("30:00")
-        visible("칼로리 추정 ${String.format(java.util.Locale.KOREA, "%.1f kcal", detail.calories.kcal)}")
+        visible("칼로리 추정")
+        visible(String.format(java.util.Locale.KOREA, "%.1f kcal", detail.calories.kcal))
         compose.onNodeWithTag("record_open_graph").performScrollTo().performClick()
         assertEquals(detail.runId, opened)
     }
@@ -351,10 +376,10 @@ class RecordsListDetailTest {
         visible("측정 결과에서 이어 하기")
         compose.onNodeWithText("측정 결과에서 이어 하기").performClick()
         assertEquals(base.runId, opened)
-        compose.onNodeWithText("3 적당해요").assertDoesNotExist()
+        compose.onNodeWithText("적당해요").assertDoesNotExist()
         compose.runOnIdle { detail = base.copy(assessment = RecordAssessment(MeasurementType.FIRST, false, "GPS 신호 부족", null)) }
         compose.onNodeWithText("측정 결과에서 이어 하기").assertDoesNotExist()
-        compose.onNodeWithText("3 적당해요").assertDoesNotExist()
+        compose.onNodeWithText("적당해요").assertDoesNotExist()
         assertEquals(0, writes)
     }
 }

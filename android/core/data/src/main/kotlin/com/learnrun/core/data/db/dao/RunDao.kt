@@ -44,6 +44,21 @@ abstract class RunDao {
     @Query("SELECT * FROM runs WHERE id = :id")
     abstract suspend fun getRun(id: String): RunEntity?
 
+    /** 충돌 복구의 승급 근거만 읽는다. tracking·report 하위 표 전체는 불러오지 않는다. */
+    @Query(
+        """
+        SELECT * FROM runs
+        WHERE user_id = :userId AND start_ladder_id = :ladderId
+          AND start_challenge_stage_number = :stageNumber AND finalized_at = :finalizedAt
+        """,
+    )
+    abstract suspend fun promotionEvidence(
+        userId: String,
+        ladderId: String,
+        stageNumber: Int,
+        finalizedAt: Instant,
+    ): List<RunEntity>
+
     @Transaction
     @Query("SELECT * FROM runs WHERE id = :id")
     abstract suspend fun getAggregate(id: String): RunAggregate?
@@ -198,6 +213,154 @@ abstract class RunDao {
         deleteFatigueEvaluation(runId)
         aggregate.fatigueEvaluation?.let { insertFatigueEvaluation(it) }
     }
+
+    /**
+     * 진행 중 tracking 추가 저장의 기준 aggregate(S15P31E104-296). 경로 점·케이던스·심박은 이번에 넣을 seq 범위와
+     * 그 바로 앞뒤 행만 읽는다. 나머지 하위 표는 작아서 모두 읽는다. 범위가 null이면 그 시계열은 읽지 않는다.
+     */
+    @Transaction
+    open suspend fun getAppendBase(
+        id: String,
+        routeSeqs: IntRange?,
+        cadenceSeqs: IntRange?,
+        heartRateSeqs: IntRange?,
+    ): RunAggregate? {
+        val run = getRun(id) ?: return null
+        return RunAggregate(
+            run = run,
+            checkIn = getCheckIn(id),
+            routePoints = routeSeqs?.let { routePointsAround(id, it.first, it.last) }.orEmpty(),
+            splits = getSplits(id),
+            cadenceSamples = cadenceSeqs?.let { cadenceSamplesAround(id, it.first, it.last) }.orEmpty(),
+            heartRateSamples = heartRateSeqs?.let { heartRateSamplesAround(id, it.first, it.last) }.orEmpty(),
+            pauses = getPauses(id),
+            weather = getWeather(id),
+            segments = getSegments(id),
+            signals = getSignals(id),
+            voiceLogs = getVoiceLogs(id),
+            intervals = getIntervals(id),
+            calorieEstimate = getCalorieEstimate(id),
+            targetDistanceMeasurement = getTargetDistanceMeasurement(id),
+            intervalSummary = getIntervalSummary(id),
+            intervalAdjustments = getIntervalAdjustments(id),
+            fatigueEvaluation = getFatigueEvaluation(id),
+            elevationProfile = getElevationProfile(id),
+        )
+    }
+
+    /**
+     * 진행 중 tracking patch를 저장한다. [aggregate]는 [getAppendBase]에 patch를 합친 값이다.
+     * 경로 점·케이던스·심박은 든 행만 seq 기준으로 덮어쓰고, 나머지 tracking 하위 표는 통째로 바꾼다.
+     * 저장 비용이 누적 점 수에 비례하지 않게 하려는 것이라 report 하위 표와 피로 판정은 건드리지 않는다.
+     */
+    @Transaction
+    open suspend fun appendTracking(aggregate: RunAggregate) {
+        val runId = aggregate.run.id
+        upsertRun(aggregate.run)
+        insertRoutePoints(aggregate.routePoints)
+        insertCadenceSamples(aggregate.cadenceSamples)
+        insertHeartRateSamples(aggregate.heartRateSamples)
+        deleteSplits(runId)
+        insertSplits(aggregate.splits)
+        deletePauses(runId)
+        insertPauses(aggregate.pauses)
+        deleteWeather(runId)
+        insertWeather(aggregate.weather)
+        deleteSegments(runId)
+        insertSegments(aggregate.segments)
+        deleteSignals(runId)
+        insertSignals(aggregate.signals)
+        deleteVoiceLogs(runId)
+        insertVoiceLogs(aggregate.voiceLogs)
+        deleteIntervals(runId)
+        insertIntervals(aggregate.intervals)
+        deleteIntervalSummary(runId)
+        aggregate.intervalSummary?.let { insertIntervalSummary(it) }
+        deleteIntervalAdjustments(runId)
+        insertIntervalAdjustments(aggregate.intervalAdjustments)
+    }
+
+    // 범위 앞뒤 한 행까지 읽어 seq 순서 검증이 저장된 이웃과도 이어지게 한다.
+    @Query(
+        """
+        SELECT * FROM run_route_points WHERE run_id = :runId
+          AND seq >= IFNULL((SELECT MAX(seq) FROM run_route_points WHERE run_id = :runId AND seq < :from), :from)
+          AND seq <= IFNULL((SELECT MIN(seq) FROM run_route_points WHERE run_id = :runId AND seq > :to), :to)
+        """,
+    )
+    abstract suspend fun routePointsAround(
+        runId: String,
+        from: Int,
+        to: Int,
+    ): List<RunRoutePointEntity>
+
+    @Query(
+        """
+        SELECT * FROM run_cadence_samples WHERE run_id = :runId
+          AND seq >= IFNULL((SELECT MAX(seq) FROM run_cadence_samples WHERE run_id = :runId AND seq < :from), :from)
+          AND seq <= IFNULL((SELECT MIN(seq) FROM run_cadence_samples WHERE run_id = :runId AND seq > :to), :to)
+        """,
+    )
+    abstract suspend fun cadenceSamplesAround(
+        runId: String,
+        from: Int,
+        to: Int,
+    ): List<RunCadenceSampleEntity>
+
+    @Query(
+        """
+        SELECT * FROM run_heart_rate_samples WHERE run_id = :runId
+          AND seq >= IFNULL((SELECT MAX(seq) FROM run_heart_rate_samples WHERE run_id = :runId AND seq < :from), :from)
+          AND seq <= IFNULL((SELECT MIN(seq) FROM run_heart_rate_samples WHERE run_id = :runId AND seq > :to), :to)
+        """,
+    )
+    abstract suspend fun heartRateSamplesAround(
+        runId: String,
+        from: Int,
+        to: Int,
+    ): List<RunHeartRateSampleEntity>
+
+    @Query("SELECT * FROM check_ins WHERE run_id = :runId")
+    abstract suspend fun getCheckIn(runId: String): CheckInEntity?
+
+    @Query("SELECT * FROM run_splits WHERE run_id = :runId")
+    abstract suspend fun getSplits(runId: String): List<RunSplitEntity>
+
+    @Query("SELECT * FROM run_pauses WHERE run_id = :runId")
+    abstract suspend fun getPauses(runId: String): List<RunPauseEntity>
+
+    @Query("SELECT * FROM run_weather WHERE run_id = :runId")
+    abstract suspend fun getWeather(runId: String): List<RunWeatherEntity>
+
+    @Query("SELECT * FROM run_segments WHERE run_id = :runId")
+    abstract suspend fun getSegments(runId: String): List<RunSegmentEntity>
+
+    @Query("SELECT * FROM run_signals WHERE run_id = :runId")
+    abstract suspend fun getSignals(runId: String): List<RunSignalEntity>
+
+    @Query("SELECT * FROM run_voice_logs WHERE run_id = :runId")
+    abstract suspend fun getVoiceLogs(runId: String): List<RunVoiceLogEntity>
+
+    @Query("SELECT * FROM run_intervals WHERE run_id = :runId")
+    abstract suspend fun getIntervals(runId: String): List<RunIntervalEntity>
+
+    @Query("SELECT * FROM run_calorie_estimates WHERE run_id = :runId")
+    abstract suspend fun getCalorieEstimate(runId: String): RunCalorieEstimateEntity?
+
+    @Query("SELECT * FROM run_target_distance_measurements WHERE run_id = :runId")
+    abstract suspend fun getTargetDistanceMeasurement(runId: String): RunTargetDistanceMeasurementEntity?
+
+    @Query("SELECT * FROM run_interval_summaries WHERE run_id = :runId")
+    abstract suspend fun getIntervalSummary(runId: String): RunIntervalSummaryEntity?
+
+    @Query("SELECT * FROM run_interval_adjustments WHERE run_id = :runId")
+    abstract suspend fun getIntervalAdjustments(runId: String): List<RunIntervalAdjustmentEntity>
+
+    @Query("SELECT * FROM run_fatigue_evaluations WHERE run_id = :runId")
+    abstract suspend fun getFatigueEvaluation(runId: String): RunFatigueEvaluationEntity?
+
+    @Query("SELECT * FROM run_elevation_profiles WHERE run_id = :runId")
+    abstract suspend fun getElevationProfile(runId: String): RunElevationProfileEntity?
 
     /** report 하위 표(칼로리·목표 거리 실측·1.1.0 고도 프로필)만 바꾼다. */
     @Transaction

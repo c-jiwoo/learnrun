@@ -34,12 +34,17 @@ import com.learnrun.core.simulator.scenario.Recovery
 import com.learnrun.core.simulator.scenario.Scenario
 import com.learnrun.core.simulator.scenario.ScenarioParseResult
 import com.learnrun.core.simulator.scenario.ScenarioResources
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -130,10 +135,12 @@ class SimulatorSessionTest {
 
     private fun load(name: String): Scenario = (ScenarioResources.load(name) as ScenarioParseResult.Valid).scenario
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     private fun session(
         scenario: Scenario,
         recovery: SimulatorRecovery? = null,
         checkpointAtMs: Long? = null,
+        dispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1),
     ): SimulatorSession {
         val clock = FixedClock(scenario.clock.startedAt.toInstant(), scenario.clock.zoneId)
         val ids = SeededIdGenerator(41)
@@ -170,6 +177,7 @@ class SimulatorSessionTest {
                         )
                 }
             },
+            dispatcher = dispatcher,
         )
     }
 
@@ -294,6 +302,26 @@ class SimulatorSessionTest {
         assertTrue(first in ExecutionLogStore(logRoot).archived())
         runBlocking { session.stop() }
         awaitState(session, State.STOPPED)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `구독 작업이 대기 중이어도 재시작 직후 종료 이벤트를 받는다`() {
+        val scheduler = TestCoroutineScheduler()
+        val session = session(load("normal-run"), dispatcher = StandardTestDispatcher(scheduler))
+        session.enable()
+
+        repeat(2) {
+            runBlocking { session.start(load("normal-run"), speed = 60) }
+            // 세션 작업을 아직 실행하지 않아도 controller에 명령하기 전에 구독은 준비돼야 한다.
+            assertEquals(1, controller.reader.events.subscriptionCount.value)
+            runBlocking { session.stop() }
+            scheduler.runCurrent()
+            assertEquals(State.STOPPED, session.status.value.state)
+            assertNull(SwitchableTrackingInputs.current())
+            assertTrue(!storage.transmissionBlocked())
+            assertEquals(0, controller.reader.events.subscriptionCount.value)
+        }
     }
 
     // T062·T063: 웹 정지 중 입력은 재개 때 시간이 가기 전에 적용하고, 내보내면 그 시각으로 새 revision에 들어간다.

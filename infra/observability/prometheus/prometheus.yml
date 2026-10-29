@@ -5,6 +5,11 @@ global:
   external_labels:
     host: k15e104
 
+# 알림 상태만 계산한다(발송 없음, alerting 블록 없음). 어드민 웹 지표 화면이 읽는다(research R13).
+# 폴더째 mount라 git pull 뒤 docker compose restart prometheus로 반영한다.
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
 scrape_configs:
   # API 서버 관리 포트. compose에서 publish하지 않고 learnrun_default 네트워크로만 닿는다(FR-016).
   - job_name: learnrun-server
@@ -20,7 +25,9 @@ scrape_configs:
     static_configs:
       - targets: ["postgres-exporter:9187"]
 
-  # Jenkins prometheus 플러그인(infra/jenkins/plugins.txt). Jenkins는 host network라 Tailscale IP로 붙는다.
+  # Jenkins prometheus 플러그인(infra/jenkins/plugins.txt). Jenkins는 host network로 Tailscale IP에서만 듣는다.
+  # 이 연결은 docker bridge에서 호스트로 들어가므로 ufw에 docker 대역(172.16.0.0/12)에서 8081을 여는 규칙이 있어야 한다(infra/README.md "Jenkins 지표(ufw)").
+  # 규칙이 없으면 패킷이 버려져 "context deadline exceeded"로 down이 된다(infra/README.md).
   - job_name: jenkins
     metrics_path: /jenkins/prometheus/
     static_configs:

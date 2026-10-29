@@ -19,6 +19,7 @@ internal class FakeFeedbackRepository(
     val opened = mutableListOf<Instant>()
     val shown = mutableListOf<Instant>()
     val pollingUntil = mutableListOf<Instant>()
+    val pollingJobs = mutableListOf<Job>()
 
     override fun observe(runId: RunId): Flow<FeedbackView> = views
 
@@ -30,7 +31,7 @@ internal class FakeFeedbackRepository(
         scope: CoroutineScope,
     ): Job {
         pollingUntil += until
-        return Job()
+        return Job().also { pollingJobs += it }
     }
 
     override suspend fun markResultOpened(

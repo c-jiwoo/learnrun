@@ -1,0 +1,286 @@
+package com.learnrun.stage;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.learnrun.run.*;
+import com.learnrun.shared.model.*;
+import com.learnrun.stage.ladder.*;
+import com.learnrun.stage.rule.*;
+import com.learnrun.stage.weekly.*;
+import com.learnrun.support.*;
+import java.nio.file.Path;
+import java.time.*;
+import java.util.*;
+import lombok.SneakyThrows;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+
+abstract class StageApiTestSupport extends ApiIntegrationTest {
+  static final String LADDERS = "/api/v1/me/stage-ladders";
+  static final String GUIDES = "/api/v1/me/weekly-run-guides";
+  static final Instant APPLIED = Instant.parse("2026-10-12T02:00:00Z");
+  static final Instant RUN_START = APPLIED.plusSeconds(60);
+  static final Instant RUN_END = RUN_START.plusSeconds(1800);
+  static final LocalDate WEEK = LocalDate.parse("2026-10-12");
+  static final Goal GOAL = new Goal(Axis.DURATION, 60000L, null, null, null, null);
+  static final PaceRange PACE = new PaceRange(345, 375);
+  final OpenApiContractValidator stageContract =
+      new OpenApiContractValidator(
+          Path.of(
+              System.getProperty(
+                  "learnrun.stage.openapi.path",
+                  "../specs/004-stage-progression/contracts/stage-api.yaml")));
+
+  @SneakyThrows
+  JsonNode json(MvcResult result) {
+    return objectMapper.readTree(result.getResponse().getContentAsString());
+  }
+
+  @SneakyThrows
+  MvcResult stageCall(
+      TestAccount account, String method, String path, Object body, boolean validRequest) {
+    var builder =
+        MockMvcRequestBuilders.request(org.springframework.http.HttpMethod.valueOf(method), path);
+    if (account != null) builder.header("Authorization", "Bearer " + account.accessToken());
+    if (body != null)
+      builder
+          .contentType(MediaType.APPLICATION_JSON)
+          .content(objectMapper.writeValueAsString(body));
+    var result = mockMvc.perform(builder).andReturn();
+    if (validRequest) stageContract.assertValid(result);
+    else stageContract.assertValidResponse(result);
+    return result;
+  }
+
+  JsonNode ladderSync(TestAccount account, UUID mutation, StageLadderCreate... ladders) {
+    var result =
+        stageCall(
+            account,
+            "POST",
+            LADDERS + ":sync",
+            new StageLadderService.Request(mutation, List.of(ladders)),
+            true);
+    assertEquals(200, result.getResponse().getStatus(), json(result).toString());
+    return json(result);
+  }
+
+  JsonNode guideSync(TestAccount account, UUID mutation, WeeklyRunGuideUpsert... guides) {
+    var result =
+        stageCall(
+            account,
+            "POST",
+            GUIDES + ":sync",
+            new WeeklyRunGuideService.Request(mutation, List.of(guides)),
+            true);
+    assertEquals(200, result.getResponse().getStatus());
+    return json(result);
+  }
+
+  record Bootstrap(
+      TestAccount account,
+      UUID assessmentRun,
+      MeasurementResult measurement,
+      LadderReservation reservation,
+      StageLadderCreate ladder,
+      StageState stage) {}
+
+  /** assessment run → 측정·AWAITING → 사다리 → APPLIED+StageState. 001 전이는 그대로 사용한다. */
+  Bootstrap prepare(TestAccount account) {
+    return prepare(account, true);
+  }
+
+  Bootstrap prepare(TestAccount account, boolean storePrerequisites) {
+    UUID run = UUID.randomUUID();
+    var start =
+        RunSamples.start(RunKind.ASSESSMENT)
+            .withAxis(Axis.DURATION)
+            .withTargetDistanceMeters(null)
+            .withLadderId(null)
+            .withCurrentStageNumber(null)
+            .withSelectedStageNumber(null)
+            .withChallengeStageNumber(null)
+            .withChallengeGoal(null)
+            .withTargetPace(null)
+            .withGoalSnapshot(
+                new GoalSnapshot(
+                    GoalSnapshotKind.ASSESSMENT,
+                    null,
+                    null,
+                    null,
+                    MeasurementConfiguration.COMFORTABLE,
+                    1200000L));
+    assertRunApplied(account, run, "start", start);
+    assertRunApplied(account, run, "tracking", RunSamples.tracking());
+    MeasurementResult m =
+        FoundationSamples.measurement(run)
+            .withAxis(Axis.DURATION)
+            .withGoal(GOAL)
+            .withEstimatedTargetTimeMs(null);
+    LadderReservation r =
+        FoundationSamples.awaiting(m.id())
+            .withAxis(Axis.DURATION)
+            .withGoal(GOAL)
+            .withRecommendedFirstGoal(GOAL)
+            .withRecommendedPace(PACE);
+    if (storePrerequisites) {
+      var prepared =
+          post(
+              account,
+              "/api/v1/me/foundation:sync",
+              FoundationSamples.mutation(0)
+                  .withMeasurements(List.of(m))
+                  .withLadderReservations(List.of(r)));
+      assertEquals(200, prepared.getResponse().getStatus());
+    }
+    UUID ladder = StageIds.ladder(account.userId(), r.id());
+    var l =
+        new StageLadderCreate(
+            ladder,
+            Axis.DURATION,
+            null,
+            StageLadderCreate.Source.FIRST_ASSESSMENT,
+            r.id(),
+            null,
+            null,
+            null,
+            run,
+            m.id(),
+            1,
+            GOAL,
+            PACE,
+            30,
+            StageRules.VERSION,
+            APPLIED,
+            APPLIED);
+    var stage =
+        new StageState(
+            1,
+            APPLIED,
+            Axis.DURATION,
+            GOAL,
+            StageRules.next(GOAL),
+            PACE,
+            ladder,
+            1,
+            GOAL,
+            m.id(),
+            0,
+            WEEK);
+    return new Bootstrap(account, run, m, r, l, stage);
+  }
+
+  Bootstrap bootstrap() {
+    var b = prepare(createAccount());
+    assertEquals(
+        "APPLIED",
+        ladderSync(b.account(), UUID.randomUUID(), b.ladder()).at("/results/0/status").asText());
+    var r = FoundationSamples.applied(b.reservation(), b.ladder().id(), 1, APPLIED);
+    var result =
+        post(
+            b.account(),
+            "/api/v1/me/foundation:sync",
+            FoundationSamples.mutation(1).withLadderReservations(List.of(r)).withStage(b.stage()));
+    assertEquals(200, result.getResponse().getStatus(), json(result).toString());
+    return b;
+  }
+
+  JsonNode runSync(TestAccount account, UUID id, String section, Object value) {
+    var batch = RunSamples.batch(objectMapper, RunSamples.item(objectMapper, id, section, value));
+    var result = post(account, "/api/v1/me/runs:sync", batch);
+    assertEquals(200, result.getResponse().getStatus());
+    return json(result);
+  }
+
+  void assertRunApplied(TestAccount account, UUID id, String section, Object value) {
+    var result = runSync(account, id, section, value);
+    assertEquals("APPLIED", result.at("/results/0/status").asText(), result.toString());
+  }
+
+  RunStart start(Bootstrap b, RunKind kind) {
+    var target = StageRules.select(b.ladder(), 1, kind, null, false);
+    return RunSamples.start(kind)
+        .withStartedAt(RUN_START)
+        .withCheckIn(null)
+        .withAxis(Axis.DURATION)
+        .withTargetDistanceMeters(null)
+        .withLadderId(b.ladder().id())
+        .withCurrentStageNumber(1)
+        .withSelectedStageNumber(1)
+        .withChallengeStageNumber(target.challengeStageNumber())
+        .withChallengeGoal(target.challengeGoal())
+        .withTargetPace(target.paceRange())
+        .withGoalSnapshot(
+            new GoalSnapshot(
+                GoalSnapshotKind.STAGE,
+                target.goal(),
+                b.ladder().id(),
+                kind == RunKind.CHALLENGE ? 2 : 1,
+                null,
+                null));
+  }
+
+  UUID recognized(Bootstrap b, RunKind kind) {
+    UUID id = UUID.randomUUID();
+    assertRunApplied(b.account(), id, "start", start(b, kind));
+    assertRunApplied(b.account(), id, "tracking", tracking(true));
+    assertRunApplied(
+        b.account(),
+        id,
+        "judgement",
+        new Judgement(JudgementStatus.NOT_APPLICABLE, RUN_END.plusSeconds(30), false, true));
+    return id;
+  }
+
+  WeeklyRunGuideUpsert guide(UUID... ids) {
+    return new WeeklyRunGuideUpsert(
+        WEEK, "Asia/Seoul", 3, Axis.DURATION, StageRules.slots(3), List.of(ids), null);
+  }
+
+  Tracking tracking(boolean completed) {
+    return new Tracking(
+        RUN_END,
+        1800000,
+        1790000,
+        1790000L,
+        completed,
+        5000,
+        358.0,
+        List.of(),
+        List.of(),
+        List.of(),
+        List.of(),
+        null,
+        List.of(),
+        List.of(),
+        null,
+        List.of(),
+        List.of(),
+        null,
+        TrackingEndReason.USER,
+        List.of(),
+        completed,
+        completed ? RUN_END.minusSeconds(10) : null,
+        true,
+        "006-1",
+        null,
+        null);
+  }
+
+  Report report(boolean passed) {
+    return new Report(
+        null,
+        passed ? 0.82 : 0.5,
+        null,
+        passed,
+        null,
+        null,
+        null,
+        "report-1.0.0",
+        null,
+        null,
+        null,
+        null);
+  }
+}

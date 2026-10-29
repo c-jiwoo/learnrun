@@ -68,7 +68,7 @@ class NavigationShellTest {
             }
 
     @Test
-    fun `MVP1 하단 탭은 스테이지·나의 기록·설정 세 개다`() {
+    fun `MVP1 하단 탭은 홈·기록·설정 세 개다`() {
         setShell()
 
         assertEquals(
@@ -107,7 +107,9 @@ class NavigationShellTest {
 
         composeRule.onNodeWithTag(NavigationTestTags.STAGE_HOME).assertIsDisplayed()
         composeRule.onNodeWithText("현재 5단계").assertIsDisplayed()
-        composeRule.onNodeWithText("이번 주 0/3").assertIsDisplayed()
+        // 이번 주 몇 번째 회차인지는 섬을 눌러 연 단계 시트에서 본다.
+        composeRule.onNodeWithTag("stage_node_current").performClick()
+        composeRule.onNodeWithText("이번 주 1번째").assertIsDisplayed()
         composeRule.onNodeWithTag(NavigationTestTags.STAGE_LOCKED).assertDoesNotExist()
     }
 

@@ -62,7 +62,7 @@ abstract class TrainingTestSupport extends ApiIntegrationTest {
   void trainingCleanup() {
     clearTraining();
     jdbc.execute("DELETE FROM users");
-    jdbc.update("DELETE FROM consent_documents WHERE text_version <> '1.0.0'");
+    jdbc.update(ConsentSamples.MIGRATION_SEEDS_ONLY);
   }
 
   private void clearTraining() {
