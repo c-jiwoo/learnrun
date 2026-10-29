@@ -1,4 +1,6 @@
-# 웹↔앱 계약 1.0.0
+# 웹↔앱 계약 1.1.0
+
+1~7절은 1.0.0 내용이고, 8절이 2026-10-29에 더한 1.1.0 변경이다.
 
 로컬 HTTP + WebSocket JSON 계약이다. 전용 서버는 debug 앱에서 명시적으로 켠 동안만 존재한다. 이 계약의 명령은 시뮬레이터 입력·재생 제어·다음 코스 준비에 한정한다.
 
@@ -43,7 +45,7 @@ protocolVersion 불일치는 VERSION_UNSUPPORTED. 웹은 연결이 끊긴 뒤 �
 
 courseId는 영문·숫자·-·_만 허용하며 64자 이하다. course.save의 command.result는 실행 로그(누적 이벤트)에 쌓지 않고 명령을 보낸 소켓에만 보낸다. 저장 성공(APPLIED) 응답에는 정규화한 course(다시 계산한 totalDistanceMeters와 고도 누락 등 warnings 포함)를 넣는다. 거절 오류 path는 $.payload.course... 형식이다. 앱에서 개발자가 실행 전에 '웹에서 준비한 코스 사용'을 켠 경우에만 마지막으로 저장한 코스를 쓴다. 실행 중인 코스는 별도 복사본으로 유지한다.
 
-US1에는 조회 기능만 제공하고 앱에서 배속·정지를 조작한다. 위 조작 API는 US2/US3 구현 단계에 맞춰 capabilities로 활성화한다. 비활성 명령은 FEATURE_UNAVAILABLE로 거절한다. 초기 러너 프로필 선택·시나리오 선택·새 실행 시작/중단은 앱에서 한다. RUN_COMMAND, 앱 시작/종료·스테이지/인터벌 선택·샘플 주입·화면 이동·강제 종료는 웹 명령 목록에 없다.
+US1에는 조회 기능만 제공하고 앱에서 배속·정지를 조작한다. 위 조작 API는 US2/US3 구현 단계에 맞춰 capabilities로 활성화한다. 비활성 명령은 FEATURE_UNAVAILABLE로 거절한다. 초기 러너 프로필 선택은 앱에서 한다. 시나리오 선택과 새 실행 시작·중단은 1.1.0부터 웹에서도 할 수 있다(8절). RUN_COMMAND, 앱 시작/종료·스테이지/인터벌 선택·샘플 주입·화면 이동·강제 종료는 웹 명령 목록에 없다.
 
 입력 명령 atMs 생략은 현재 가상 시각의 다음 적용 경계다. 과거 시각은 PAST_TIME, 끝 이후는 OUT_OF_RANGE. 즉시 입력 변경은 기존 샘플 시각 grid를 추가/삭제하지 않고 다음 샘플에 반영한다. 앱에서 실시간 조작하는 실행은 inputIntervalMs≤1000으로 제한하며 초과하면 준비 단계에서 거절한다. 긴 간격은 조작 없는 JVM 입력 검증에만 사용한다. PAUSED 입력은 QUEUED로 응답하고 실제 시각을 아직 확정하지 않는다. playback 명령은 가상 시간 정지 중에도 즉시 처리한다.
 
@@ -78,3 +80,45 @@ command.result에는 requestId, status(QUEUED/APPLIED/REJECTED), receivedOrdinal
 ## 7. 대기 명령
 
 시뮬레이터 정지 중 받은 입력 명령은 QUEUED로 응답하고, 재개 직후 시간 진행 전에 접수 순서대로 적용한 뒤 APPLIED를 보낸다. 실행 종료 등으로 적용할 수 없으면 REJECTED/EXECUTION_ENDED로 마감하고 일부만 적용하지 않는다. 자동 입력과 예약 발생은 명령이 아니므로 command.result를 만들지 않는다.
+
+---
+
+## 8. 1.1.0 변경(2026-10-29, US4·US5)
+
+protocolVersion을 `1.1.0`으로 올린다. 대시보드 assets와 서버는 같은 debug 빌드로 배포되므로 서버는 `1.1.0`만 받고 다른 값은 VERSION_UNSUPPORTED다. 1~7절의 1.0.0 내용은 아래 추가·변경 외에는 그대로다. S15P31E104-340에서 정한 연결 유지 규칙도 여기에 적는다.
+
+### 연결 유지·새 실행
+
+- 서버는 인증한 소켓에 실제 2초마다 WS ping을 보낸다. 브라우저 pong으로 소켓 읽기 시간 제한(5초)에 걸리지 않게 한다.
+- 새 실행이 시작되면 다른 실행을 보던 인증 소켓을 1001(GoingAway)로 닫는다. 클라이언트는 1008이 아닌 종료면 같은 세션 키로 다시 붙고 새 실행의 snapshot을 받는다. 1008은 세션 교체·인증 실패이며 토큰을 다시 받는다.
+
+### 토큰 전달(FR-027)
+
+- 서버를 켠 동안 앱은 토큰을 앱 전용 저장소 `files/simulator/session-token`에 쓴다. 서버를 끄면 지운다.
+- 대시보드는 진입 주소의 fragment `#token=<토큰>`이 있으면 그 값으로 `POST /session`을 보내고, 성공·실패와 관계없이 `history.replaceState`로 fragment를 지운다. fragment는 HTTP 요청에 실리지 않으므로 1절의 "토큰을 query·로그·localStorage에 넣지 않는다"를 지킨다.
+
+### 추가 경로
+
+| 경로 | 용도 |
+| --- | --- |
+| GET /scenarios | 앱에 들어 있는 시나리오 목록 `{scenarios:[{name, scenarioId, revision, initialSpeed, capabilities}]}`. 세션 키 필수. |
+| GET /executions/{id}/judgement | 그 실행의 ExecutionJudgement([data-model §7](../data-model.md)). 판정 전이면 404 NOT_JUDGED. 세션 키 필수. |
+
+### 추가 명령
+
+| type | payload | 허용 상태·적용 |
+| --- | --- | --- |
+| execution.start | scenario(GET /scenarios의 name), speed=1/10/60 | READY·COMPLETED·STOPPED·FAILED에서만. 앱의 실행 시작과 같은 검사·준비를 거친다. 저장 공간은 항상 TEST, 러너 값은 시나리오 그대로다. simulationId는 null. |
+| execution.stop | 빈 객체 | PLAYING·PAUSED에서만. 앱의 중단과 같다. simulationId는 현재 실행. |
+
+두 명령의 command.result는 course.save처럼 누적 로그에 쌓지 않고 보낸 소켓에만 보낸다. APPLIED는 준비를 시작했다(start)·중단을 요청했다(stop)는 뜻이고, 준비 실패는 실행 상태 FAILED와 message로 따로 보인다. 추가 거절 코드: `NOT_SIGNED_IN`(로그인한 계정 없음), `APP_RUN_ACTIVE`(본 앱 달리기 진행 중), `UNKNOWN_SCENARIO`. 실행 중 start는 `INVALID_STATE`다. 저장 공간 선택·반영 모드·되돌리기·러너 시작 값 편집은 웹 명령에 없다.
+
+### 추가·변경 관찰
+
+| type | payload 내용 |
+| --- | --- |
+| snapshot | 기존 필드에 storageMode(TEST/REFLECT), startState, origin(APP/WEB), comparison(ENABLED 또는 DISABLED와 reasons), judgement(없으면 null)를 더한다. |
+| coaching.decision | 기존 필드에 phraseKey를 더한다. 판정의 coaching target이 phraseKey로 묶이기 때문이다. |
+| execution.judged | ExecutionJudgement 전체. execution.finished 뒤에 한 번 온다. comparison=DISABLED면 status=NOT_COMPARED와 reasons. |
+
+대시보드는 상태 카드에 저장 공간(REFLECT면 경고 색)과 판정 요약, 항목별 표와 최초 불일치를 보인다. 판정 표의 값은 결과 JSON을 그대로 보여 주며 웹에서 다시 계산하지 않는다.
