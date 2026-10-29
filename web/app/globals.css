@@ -114,6 +114,9 @@
   --spacing-admin-content: 1200px;
   --spacing-admin-row: 48px;
   --spacing-admin-dialog: 480px;
+  --spacing-admin-chart: 160px;
+  /* 로그 JSON 원문(DESIGN.md fontMono). */
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /* 그림자·키캡: 면 아래 lip 한 겹과 퍼지는 그림자. 누르면 lip이 줄어든 만큼(key-press) 면을 내린다. */
   --spacing-key-press: 3px;

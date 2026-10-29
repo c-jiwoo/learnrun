@@ -650,7 +650,7 @@ public class RunPayloadValidator {
 
   /**
    * tracking 전이. completed·goalCompletedAt은 한 번 정해지면 바뀌지 않는다. 종료된 run은 바뀐 필드가 보충 묶음 하나 안에 있고 그 묶음을
-   * 아직 보충하지 않았을 때만 받는다(data-model 16절). 심박 묶음은 기존 표본을 지키고 더하는 변경을 여러 번 받는다.
+   * 아직 보충하지 않았을 때만 받는다(data-model 16절). 심박·케이던스 묶음은 기존 표본을 지키고 더하는 변경을 여러 번 받는다.
    */
   public TrackingChange checkTrackingChange(
       @Nullable Tracking before, Tracking after, Set<SupplementGroup> supplemented) {
@@ -690,10 +690,15 @@ public class RunPayloadValidator {
           Map.of("fields", List.of("intervals")));
     }
     if (group.appendOnly()) {
-      if (!keepsAll(before.heartRateSamples(), after.heartRateSamples())) {
+      boolean cadence = group == SupplementGroup.CADENCE;
+      boolean kept =
+          cadence
+              ? keepsAllCadence(before.cadenceSamples(), after.cadenceSamples())
+              : keepsAll(before.heartRateSamples(), after.heartRateSamples());
+      if (!kept) {
         throw conflict(
             "SUPPLEMENT_NOT_APPEND_ONLY",
-            "이미 저장된 심박은 바꾸거나 지울 수 없어요.",
+            cadence ? "이미 저장된 케이던스는 바꾸거나 지울 수 없어요." : "이미 저장된 심박은 바꾸거나 지울 수 없어요.",
             Map.of("group", group.name()));
       }
     } else if (supplemented.contains(group)) {
@@ -739,6 +744,22 @@ public class RunPayloadValidator {
         continue;
       }
       if (!replacedByWatch(sample, watchTimes)) return false;
+    }
+    return true;
+  }
+
+  /** after가 before의 케이던스 표본을 모두 같은 값으로 갖고 있는지. seq는 시각 순으로 다시 매길 수 있어 보지 않는다. */
+  private static boolean keepsAllCadence(
+      @Nullable List<CadenceSample> before, @Nullable List<CadenceSample> after) {
+    Map<List<Object>, Integer> remaining = new HashMap<>();
+    for (CadenceSample sample : after == null ? List.<CadenceSample>of() : after) {
+      remaining.merge(List.of(sample.at(), sample.spm(), sample.source()), 1, Integer::sum);
+    }
+    for (CadenceSample sample : before == null ? List.<CadenceSample>of() : before) {
+      List<Object> identity = List.of(sample.at(), sample.spm(), sample.source());
+      Integer count = remaining.get(identity);
+      if (count == null || count == 0) return false;
+      remaining.put(identity, count - 1);
     }
     return true;
   }

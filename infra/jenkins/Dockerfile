@@ -1,4 +1,4 @@
-# Jenkins controller. 빌드도 이 컨테이너에서 돈다(agent 없음).
+# Jenkins controller. 빌드도 이 컨테이너에서 돈다. Android는 노트북 agent가 붙어 있으면 거기서 돈다(infra/jenkins/agent/, 같은 SDK 패키지).
 # - JDK 21: 서버 빌드와 Android Gradle 실행에 같이 쓴다.
 # - Docker CLI: 호스트 Docker socket으로 Testcontainers와 서버 이미지 빌드·배포를 한다.
 # - Android SDK: compileSdk 플랫폼·build-tools·platform-tools.
@@ -31,9 +31,9 @@ RUN curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | gpg -
 ENV ANDROID_HOME=/opt/android-sdk
 ENV ANDROID_SDK_ROOT=/opt/android-sdk
 # compileSdk 37은 패키지 이름이 platforms/android-37.0이고 새 cmdline-tools의 android CLI로 받는다.
-# compileSdk를 올리면 아래 패키지도 같이 맞춘다.
+# compileSdk를 올리면 아래 패키지도 같이 맞춘다. build-tools 36은 AGP가 기본으로 요구해 없으면 빌드 때마다 받는다.
 ARG ANDROID_CMDLINE_TOOLS=https://dl.google.com/android/repository/commandlinetools-linux-16111833_latest.zip
-ARG ANDROID_PACKAGES="platforms/android-37.0 build-tools/37.0.0 platform-tools"
+ARG ANDROID_PACKAGES="platforms/android-37.0 build-tools/37.0.0 build-tools/36.0.0 platform-tools"
 RUN mkdir -p ${ANDROID_HOME}/cmdline-tools \
  && curl -fsSL ${ANDROID_CMDLINE_TOOLS} -o /tmp/cmdline-tools.zip \
  && unzip -q /tmp/cmdline-tools.zip -d ${ANDROID_HOME}/cmdline-tools \

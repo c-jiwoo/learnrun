@@ -119,6 +119,7 @@ Epic: S15P31E104-180
 - [x] T047 [US1] FR-037 닫기 동작 구현: `FINISH`·`NOTIFICATION`은 `popUpTo(stage)`, `RECORDS`는 `popBackStack()`, `ASSESSMENT`는 003 route (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/navigation/ReportNavigation.kt`)
 
 - [x] T091 [US1] AI 미동의 상태를 감춤·피드백 없음과 구분하고 010의 기존 동의 안내를 결과 화면에 연결한다. 설정 열기는 앱의 개인정보·동의로 이동한다. 상태 매핑·반응 미생성·블록 순서·실제 설정 이동을 테스트한다 (T043·T045·T047 변경) (S15P31E104-276)
+- [x] T093 [US1] 목표를 채운 뒤 계속 달린 기록은 `goalCompletedAt`까지의 경로로만 범위 안 시간 비율을 계산한다(006 FR-025, spec FR-003). 이후 구간이 비율을 바꾸지 않는지 판정 엔진 테스트로 확인한다 (T035 변경) (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/judge/ReportJudgementEngine.kt`) (S15P31E104-301)
 
 **Checkpoint**: 샘플 기록으로 판정 값이 손계산과 일치하고 결과 화면 블록이 순서대로 보인다. 확정 `gapSplits`가 한 번만 쓰이고 004가 `passed`를 읽을 수 있다. 경로 지도는 카카오맵 플래그가 꺼져 있거나 키가 없으면 `RouteCanvas`로 그려지고, 짧은 기록은 사용자가 답할 때까지 서버로 나가지 않는다. DEM은 로컬 서버·Testcontainers로 확인한다.
 
@@ -321,3 +322,8 @@ UI:     T042 RouteMapRenderer·RouteCanvas, T043 sections/ → T084 KakaoRouteMa
 3. US5 기록 카드
 4. Polish → 성능 벤치마크(SC-001 종료·"워치만", SC-006), 문구 검사, 다른 spec 실제 연동, 검증 기록
 5. EC2 지급 뒤 Phase 9(T089)로 DEM 데이터 적재·배포·실서버 확인
+
+### 완료 후 버그 보완 (S15P31E104-330)
+
+- T025·T039 보완: 서버도 `shared/rules/report-rules.json`의 `recordChallengeRequiresTargetTime`을 읽는다. 기본값 true에서는 기존 목표 기록 조건을 유지하고, false에서는 앱과 같이 비율만 검사한다. 설정이 없거나 boolean이 아니면 서버 기동을 중단한다.
+- 검증: `ReportTargetTimeRuleTest` 13개, `ReportRulesParityTest` 2개, `ReportConsistencyValidatorTest` 8개 통과. true·false 분기, 목표 기록 경계·누락, 잘못된 설정, 패키징된 공통 설정을 확인했고 `spotlessCheck`도 통과했다. 앱↔서버 실제 동기화와 CI 검증은 별도다.

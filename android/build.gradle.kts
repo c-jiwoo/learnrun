@@ -47,6 +47,14 @@ subprojects {
     }
 }
 
+// 모듈 안 단위 테스트를 JVM 여러 개로 나눠 돈다. 기본 1이고, 코어가 많은 Jenkins 노트북 agent는 -Plearnrun.testForks=N으로 늘린다.
+// 동시에 뜨는 테스트 JVM 수는 --max-workers를 넘지 않는다.
+val testForks = providers.gradleProperty("learnrun.testForks").orNull?.toIntOrNull() ?: 1
+
+subprojects {
+    tasks.withType<Test>().configureEach { maxParallelForks = testForks }
+}
+
 // feature 모듈은 core:domain port와 core:designsystem만 쓴다.
 // Retrofit·OkHttp·Room을 직접 쓰거나 core:data·다른 feature 모듈을 참조하면 빌드를 실패시킨다.
 val forbiddenFeatureGroups = setOf("com.squareup.retrofit2", "com.squareup.okhttp3", "androidx.room")

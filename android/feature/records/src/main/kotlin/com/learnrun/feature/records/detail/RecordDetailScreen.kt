@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -27,6 +28,8 @@ import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
 import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
 import com.learnrun.core.designsystem.component.LearnRunSoftIconTile
 import com.learnrun.core.designsystem.component.LearnRunStatusPillTone
+import com.learnrun.core.designsystem.component.LearnRunTag
+import com.learnrun.core.designsystem.component.LearnRunTagTone
 import com.learnrun.core.designsystem.component.LearnRunTextButton
 import com.learnrun.core.designsystem.component.diorama.Island
 import com.learnrun.core.designsystem.component.floating
@@ -185,6 +188,12 @@ private fun DetailContent(
     val spacing = LearnRunTheme.spacing
     val start = detail.startConditions
     HeaderCard(detail)
+    if (detail.heartRateSparse) {
+        LearnRunTag(
+            text = stringResource(DesignR.string.heart_rate_sparse),
+            tone = LearnRunTagTone.WARNING,
+        )
+    }
     LearnRunCard(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
         MetricRow("거리" to distanceText(detail.distanceMeters), "총 시간" to durationText(detail.elapsedMs))
         MetricRow("평균 페이스" to paceText(detail.averagePaceSecPerKm), "이동 시간" to durationText(detail.movingMs), accentFirst = true)
