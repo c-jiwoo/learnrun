@@ -196,7 +196,7 @@ Epic: S15P31E104-321
 
 **Independent Test**: GPS 상태·위치 샘플로 준비 화면을 열어 잡힘이면 그 위치에 핀, 찾는 중이면 찾는 중 표시, 권한 없음·꺼짐·워치만이면 표시 없음이면 통과.
 
-- [ ] T067 [P] [US5] 출발 전 지도 상태 테스트 작성: GPS 읽기 값의 마지막 위치를 화면 상태로 넘기고, 위치 전·권한 없음·꺼짐·워치만이면 위치를 넘기지 않는다. 지도 카드는 슬롯이 있으면 슬롯을 그리고 날씨 칩·GPS 태그는 그대로다 (`android/feature/prerun/src/test/kotlin/com/learnrun/feature/prerun/PreRunMapLocationTest.kt`)
+- [x] T067 [P] [US5] 출발 전 지도 상태 테스트 작성: GPS 읽기 값의 마지막 위치를 화면 상태로 넘기고, 위치 전·권한 없음·꺼짐·워치만이면 위치를 넘기지 않는다. 지도 카드는 슬롯이 있으면 슬롯을 그리고 날씨 칩·GPS 태그는 그대로다 (`android/feature/prerun/src/test/kotlin/com/learnrun/feature/prerun/PreRunMapLocationTest.kt`)
 - [ ] T068 [US5] PreRun 화면 상태에 지금 위치를 더하고 PreRunMapCard에 지도 슬롯을 연결한다. feature:prerun은 tracking을 참조하지 않는다 (`android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/`)
 - [ ] T069 [US5] app에서 달리는 중 지도 진입점(LiveRouteMap, 카카오맵·대체 화면)으로 출발 전 지도 슬롯을 그린다. 경로 없이 지금 위치 핀만 보인다 (`android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt`, `android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/map/`)
 - [ ] T070 [US5] 실기기에서 출발 전 지도 카드와 측정 무효 결과 지도를 카카오맵으로 확인하고 결과를 기록한다 (`specs/017-run-map-kakao/verification.md`)
