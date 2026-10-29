@@ -5,6 +5,7 @@
 - 노트북: Galaxy Book(Core Ultra 9 185H, RAM 64GB), Docker Desktop(WSL2)
 - 이미지: `jenkins/inbound-agent:latest-jdk21` + EC2 Jenkins와 같은 Android SDK 패키지(`Dockerfile`). 노트북 개발 환경과 섞이지 않는다.
 - 메모리 한도 16GB. 작업 폴더와 Gradle 캐시는 볼륨(`agent-work`, `gradle-home`)이라 다시 만들어도 남는다.
+- `gradle-home` 볼륨은 agent 컨테이너만 쓴다. 빌드 시간을 재려고 같은 이미지로 컨테이너를 따로 띄울 때 이 볼륨을 붙이면, 컨테이너끼리 Gradle 캐시 잠금을 풀지 못해 Jenkins 빌드가 `Gradle could not start your build`(`FileWatchingFilter`, `journal-1.lock` 대기 시간 초과)로 실패한다(2026-10-29 #401~#407). 측정용 컨테이너에는 `-v learnrun-measure-gradle:/home/jenkins/.gradle`처럼 다른 볼륨을 붙인다.
 - 접속: 컨테이너가 tailnet으로 `http://100.117.255.125:8081/jenkins/`에 WebSocket으로 붙는다. 노트북 Tailscale이 켜져 있어야 한다. EC2 포트를 새로 열지 않는다.
 
 ## 띄우기
