@@ -23,8 +23,8 @@ import com.learnrun.core.data.watch.WatchAccountDeletionCoordinator
 import com.learnrun.core.data.watch.WatchAvailabilityObserver
 import com.learnrun.core.data.watch.WatchRecordImporter
 import com.learnrun.core.data.watch.WatchRetryCollector
+import com.learnrun.core.map.KakaoMapInitializer
 import com.learnrun.feature.fatigue.FatigueSession
-import com.learnrun.feature.report.route.KakaoMapInitializer
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -151,7 +151,7 @@ class LearnRunApplication :
         watchAccountDeletionCoordinator.install()
         friendNotifications.ensureChannel()
         pushTokenRegistrar.install(CoroutineScope(SupervisorJob() + Dispatchers.IO))
-        // 009: 카카오맵 플래그가 켜져 있고 앱 키가 있을 때만 SDK를 초기화한다. release는 플래그가 false로 고정이다(research 5절).
+        // 009·017: 카카오맵 플래그가 켜져 있고 앱 키가 있을 때만 SDK를 초기화한다. release는 플래그가 false로 고정이다(research 5절).
         KakaoMapInitializer.initialize(this)
     }
 

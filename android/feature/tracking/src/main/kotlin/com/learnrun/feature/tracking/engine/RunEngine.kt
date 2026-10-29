@@ -25,9 +25,17 @@ import com.learnrun.core.domain.tracking.ContinuousMovingTracker
 import com.learnrun.core.domain.tracking.EngineTick
 import com.learnrun.core.domain.tracking.ExcludedReason
 import com.learnrun.core.domain.tracking.FinishReason
+import com.learnrun.core.domain.tracking.Geo
 import com.learnrun.core.domain.tracking.GuidanceRequest
 import com.learnrun.core.domain.tracking.GuidanceSource
 import com.learnrun.core.domain.tracking.HeadwindDetector
+import com.learnrun.core.domain.tracking.LiveGpsState
+import com.learnrun.core.domain.tracking.LiveRoute
+import com.learnrun.core.domain.tracking.LiveRouteCurrent
+import com.learnrun.core.domain.tracking.LiveRouteGap
+import com.learnrun.core.domain.tracking.LiveRouteGapKind
+import com.learnrun.core.domain.tracking.LiveRouteKilometer
+import com.learnrun.core.domain.tracking.LiveRoutePoint
 import com.learnrun.core.domain.tracking.LocationAvailability
 import com.learnrun.core.domain.tracking.LocationFilter
 import com.learnrun.core.domain.tracking.LocationFix
@@ -133,6 +141,16 @@ class RunEngine(
     private var savedSplits = allSplits.size
     private val unsavedLogs = mutableListOf<VoiceLog>()
 
+    // 달리기 화면 지도용 경로(017). 저장한 점과 같은 순서이고 원본 routePoints는 바꾸지 않는다.
+    // 복원한 점은 저장 당시 페이스 상태를 모르므로 기본 경로색으로 그린다(017 data-model 5절).
+    private val livePoints = restored?.let { LiveRouteRestore.points(it.routePoints, config) }.orEmpty().toMutableList()
+    private val liveKilometers = restored?.let { LiveRouteRestore.kilometers(it, livePoints, config) }.orEmpty().toMutableList()
+    private var liveHeading: Double? = null
+
+    // 진행 방향을 잰 기준점. 여기서 충분히 멀어졌을 때만 방향을 바꾼다.
+    private var headingAnchor: LiveRoutePoint? = null
+    private var publishedCurrent: LiveRouteCurrent? = null
+
     private var lastFix: LocationFix? = null
     private var lastMotion: MotionDetector.Result? = null
     private var emaSpeed: Double? = null
@@ -187,6 +205,7 @@ class RunEngine(
         filter.begin(now())
         // 음성 큐는 snapshot이 있어야 진행 중 run으로 보고 요청을 받는다. 안내보다 먼저 낸다.
         publish(sampleAt(now()))
+        publishRoute()
         announceCadenceUnavailable()
         // 생성 때 Started로 받은 정책 안내(007 워밍업 등)를 FGS가 올라온 지금 요청한다. 생성자에서는 상태만 받아 두었다.
         decision.voice.forEach { voice.request(it) }
@@ -220,6 +239,7 @@ class RunEngine(
         state = if (pauseKind != null) RunSessionState.PAUSED else RunSessionState.RUNNING
         emit(RunEvent.Started(context.runId))
         publish(sampleAt(nowNanos))
+        publishRoute()
         checkpoint(nowNanos)
     }
 
@@ -235,7 +255,12 @@ class RunEngine(
         val altitude = altitudeOf(fix)
         routePoints +=
             RoutePoint(routePoints.size, wallAt(fix.elapsedRealtimeNanos), fix.latitude, fix.longitude, altitude, fix.accuracyMeters)
-        if (!outcome.counted || state != RunSessionState.RUNNING) return
+        addLivePoint(fix)
+        // 거리에서 뺀 점(정확도 나쁨·멈춤)도 지도에는 그린다.
+        if (!outcome.counted || state != RunSessionState.RUNNING) {
+            publishRoute()
+            return
+        }
         distanceMeters += outcome.distanceMeters
         splits.add(distanceMeters, movingMs).forEach { onSplit(it) }
         altitude?.let {
@@ -247,6 +272,7 @@ class RunEngine(
             .add(HeadwindDetector.Point(wallAt(fix.elapsedRealtimeNanos), fix.latitude, fix.longitude, distanceMeters))
             .forEach { onHeadwind(it) }
         checkDistanceGoal(fix.elapsedRealtimeNanos)
+        publishRoute()
     }
 
     fun onPressure(reading: PressureAltitude) {
@@ -323,6 +349,8 @@ class RunEngine(
         val sample = measured.copy(policyTag = decision.policyTag, paceState = paceState())
         holder.emit(sample)
         publish(sample)
+        // 멈춤·일시정지는 tick에서 바뀐다. 지금 위치 표시(방향·GPS 상태)가 달라졌을 때만 경로를 다시 낸다.
+        if (liveCurrent() != publishedCurrent) publishRoute()
         if (autoPauseChanged || nowNanos - lastCheckpointNanos >= config.checkpointIntervalMs * NANOS_PER_MS) checkpoint(nowNanos)
         pendingFinish?.let { finish(it) }
     }
@@ -495,6 +523,8 @@ class RunEngine(
                 emitAndDecide(RunEvent.SignalRecovered)
             }
         }
+        // 위치 없이 tick에서 열린 신호 불량도 지도에 바로 보인다.
+        publishRoute()
     }
 
     // ---------- 명령 ----------
@@ -693,6 +723,7 @@ class RunEngine(
 
     private fun onSplit(split: Split) {
         allSplits += split
+        livePoints.lastOrNull()?.let { liveKilometers += LiveRouteKilometer(split.index + 1, it, split.paceSecPerKm) }
         val gapless = segments.none { it.kind == TrackSegmentKind.SIGNAL_LOST || it.kind == TrackSegmentKind.APP_GAP }
         emitAndDecide(RunEvent.SplitCompleted(split.index, split.paceSecPerKm, gapless))
         announceSplit(split)
@@ -919,6 +950,72 @@ class RunEngine(
         )
     }
 
+    // ---------- 지도 경로(017) ----------
+
+    private fun addLivePoint(fix: LocationFix) {
+        val weak = fix.accuracyMeters > config.maxAccuracyMeters
+        val point =
+            LiveRoutePoint(
+                latitude = fix.latitude,
+                longitude = fix.longitude,
+                accuracyMeters = fix.accuracyMeters,
+                atEpochMs = wallAt(fix.elapsedRealtimeNanos).toEpochMilli(),
+                paceState = paceState(),
+                policyTag = decision.policyTag,
+                weak = weak,
+            )
+        // 진행 방향은 정확한 점이 기준점에서 충분히 멀어졌을 때만 바꾼다. 제자리 흔들림으로 부채꼴이 돌지 않게 한다.
+        if (!weak) {
+            val anchor = headingAnchor
+            if (anchor == null) {
+                headingAnchor = point
+            } else if (Geo.distanceMeters(anchor.latitude, anchor.longitude, point.latitude, point.longitude) >= HEADING_MIN_METERS) {
+                liveHeading = Geo.bearingDegrees(anchor.latitude, anchor.longitude, point.latitude, point.longitude)
+                headingAnchor = point
+            }
+        }
+        livePoints += point
+    }
+
+    private fun publishRoute() {
+        if (finished) return
+        val current = liveCurrent()
+        publishedCurrent = current
+        holder.publishRoute(
+            LiveRoute(
+                runId = context.runId,
+                points = livePoints.toList(),
+                gaps = liveGaps(),
+                kilometers = liveKilometers.toList(),
+                current = current,
+            ),
+        )
+    }
+
+    private fun liveCurrent(): LiveRouteCurrent {
+        val last = livePoints.lastOrNull()
+        val gps =
+            when {
+                last == null -> LiveGpsState.SEARCH
+                filter.signalLost -> LiveGpsState.LOST
+                last.weak -> LiveGpsState.WEAK
+                else -> LiveGpsState.AVAILABLE
+            }
+        val moving = gps == LiveGpsState.AVAILABLE && state == RunSessionState.RUNNING && !motion.stopped
+        return LiveRouteCurrent(last, liveHeading.takeIf { moving }, gps)
+    }
+
+    private fun liveGaps(): List<LiveRouteGap> =
+        segments.mapNotNull { segment ->
+            val kind =
+                when (segment.kind) {
+                    TrackSegmentKind.SIGNAL_LOST -> LiveRouteGapKind.SIGNAL_LOST
+                    TrackSegmentKind.APP_GAP -> LiveRouteGapKind.APP_GAP
+                    else -> return@mapNotNull null
+                }
+            LiveRouteGap(kind, segment.startedAt.toEpochMilli(), segment.endedAt?.toEpochMilli())
+        }
+
     private fun excludedReason(): ExcludedReason? =
         when {
             pauseKind == PauseKind.MANUAL -> ExcludedReason.PAUSED_MANUAL
@@ -1022,5 +1119,8 @@ class RunEngine(
 
         // 맞바람·배터리 안내 우선순위(contracts/voice-guidance.md).
         const val LOW_PRIORITY = 4
+
+        // 지도 진행 방향을 바꿀 최소 이동 거리(m). GPS 흔들림보다 크게 둔다.
+        const val HEADING_MIN_METERS = 3.0
     }
 }

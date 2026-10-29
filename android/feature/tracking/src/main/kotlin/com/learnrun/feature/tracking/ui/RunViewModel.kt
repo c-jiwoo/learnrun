@@ -2,7 +2,11 @@ package com.learnrun.feature.tracking.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.learnrun.core.designsystem.route.LiveRouteMapData
 import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.tracking.LiveRoute
+import com.learnrun.core.domain.tracking.LiveRouteCurrent
+import com.learnrun.core.domain.tracking.LiveRouteReader
 import com.learnrun.core.domain.tracking.RecoveryDecision
 import com.learnrun.core.domain.tracking.RecoveryPrompt
 import com.learnrun.core.domain.tracking.RunSessionSnapshot
@@ -10,13 +14,19 @@ import com.learnrun.feature.tracking.audio.MetronomeController
 import com.learnrun.feature.tracking.engine.ActiveRunSessionHolder
 import com.learnrun.feature.tracking.engine.RunSessionControllerImpl
 import com.learnrun.feature.tracking.service.RunNotification
+import com.learnrun.feature.tracking.ui.map.LiveRouteMapFailures
+import com.learnrun.feature.tracking.ui.map.LiveRouteMapper
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -30,6 +40,11 @@ data class RunUiState(
     val metronomeSuggested: Boolean = false,
     // 위치 서비스가 꺼져 기록을 멈췄으면 true(FR-008). 엔진 이벤트(LocationUnavailable) 연결 전이라 아직 화면 미리보기에서만 켠다.
     val locationLost: Boolean = false,
+    // 지도에 그릴 실제 경로와 지금 위치(017). snapshot과 같은 run의 경로만 담는다.
+    val route: LiveRouteMapData = LiveRouteMapData.EMPTY,
+    val routeCurrent: LiveRouteCurrent? = null,
+    // 이번 run에 카카오맵 오류가 나 대체 화면으로 바꿨으면 true(017 FR-011). run이 끝날 때까지 유지한다.
+    val mapFailed: Boolean = false,
 )
 
 enum class RunNotice {
@@ -52,20 +67,35 @@ class RunViewModel
         private val controller: RunSessionControllerImpl,
         private val notification: RunNotification,
         private val metronome: MetronomeController,
+        private val routes: LiveRouteReader,
+        private val mapFailures: LiveRouteMapFailures,
     ) : ViewModel() {
         private val dismissed = MutableStateFlow<Set<RunNotice>>(emptySet())
 
         /** 확정했지만 아직 결과 화면으로 보내지 않은 run. 구독 전에 끝났어도 다시 준다. 보낸 뒤 [onFinishedShown]을 부른다. */
         val finished: Flow<RunId> = reader.finishedRun.filterNotNull()
 
+        // 같은 run의 경로만 지도 모델로 바꾼다. 긴 달리기에서도 메인 스레드를 막지 않게 Default에서 바꾼다.
+        private val route: Flow<Pair<LiveRouteMapData, LiveRouteCurrent?>> =
+            combine(reader.snapshot, routes.liveRoute, ::routeOfRun)
+                .distinctUntilChanged()
+                .map { LiveRouteMapper.map(it) to it?.current }
+                .flowOn(Dispatchers.Default)
+
         val state: StateFlow<RunUiState> =
             combine(
-                reader.snapshot,
-                controller.observeRecovery(),
-                dismissed,
-                metronome.suggestion,
-            ) { snapshot, recovery, closed, suggested ->
-                RunUiState(snapshot, recovery, notices(snapshot) - closed, suggested)
+                combine(
+                    reader.snapshot,
+                    controller.observeRecovery(),
+                    dismissed,
+                    metronome.suggestion,
+                ) { snapshot, recovery, closed, suggested ->
+                    RunUiState(snapshot, recovery, notices(snapshot) - closed, suggested)
+                },
+                route,
+                mapFailures.failedRun,
+            ) { base, (mapData, current), failedRun ->
+                base.copy(route = mapData, routeCurrent = current, mapFailed = failedRun != null && failedRun == base.snapshot?.runId)
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), RunUiState())
 
         init {
@@ -73,6 +103,13 @@ class RunViewModel
         }
 
         fun onFinishedShown(runId: RunId) = reader.consumeFinished(runId)
+
+        /** 카카오맵 오류. 이번 run이 끝날 때까지 지도 자리를 대체 화면으로 그린다. 기록·코칭은 그대로다. */
+        fun onMapError() {
+            reader.snapshot.value
+                ?.runId
+                ?.let(mapFailures::markFailed)
+        }
 
         fun pause() = launch { controller.pause() }
 
@@ -108,3 +145,9 @@ class RunViewModel
             const val STOP_TIMEOUT_MS = 5_000L
         }
     }
+
+/** 지금 화면의 run과 같은 run의 경로만 지도에 넘긴다(017 T035). 지난 run의 경로를 새 달리기 위에 그리지 않는다. */
+internal fun routeOfRun(
+    snapshot: RunSessionSnapshot?,
+    route: LiveRoute?,
+): LiveRoute? = route?.takeIf { snapshot != null && it.runId == snapshot.runId }
