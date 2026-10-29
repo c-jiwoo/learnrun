@@ -1,5 +1,6 @@
 package com.learnrun.core.data.stage.usecase
 
+import android.database.SQLException
 import androidx.room.withTransaction
 import com.learnrun.core.data.db.LearnRunDatabase
 import com.learnrun.core.data.db.UserDatabaseProvider
@@ -96,10 +97,10 @@ class ObserveTodayRunPlan
                         }.catch { cause ->
                             currentCoroutineContext().ensureActive()
                             // provider는 DB를 닫은 뒤 current를 바꾼다. 게시 전 닫힌 DB 오류도 이전 관찰에서만 버린다.
+                            // 닫힌 DB 쿼리는 시점에 따라 IllegalStateException이나 SQLException으로 끝난다.
+                            // in-memory Room은 close 뒤 남은 쿼리가 DB를 다시 열 수 있으니 isOpen 대신 close 호출 여부를 본다.
                             // 열린 현재 DB의 오류는 화면 경계가 재시도하고, 취소는 그대로 전파한다.
-                            if (cause is CancellationException || cause !is IllegalStateException ||
-                                db.isOpen
-                            ) {
+                            if (cause is CancellationException || !cause.isClosedDatabaseError() || !db.isClosed()) {
                                 throw cause
                             }
                             // close와 새 계정 게시 사이만 기다린다. 새 DB 생성 실패로 current가 남으면
@@ -227,6 +228,10 @@ class ObserveTodayRunPlan
             const val CLOSED_DATABASE_WAIT_MS = 2_000L
         }
     }
+
+private fun LearnRunDatabase.isClosed(): Boolean = isCloseRequested || !isOpen
+
+private fun Throwable.isClosedDatabaseError(): Boolean = this is IllegalStateException || this is SQLException
 
 // 체중 줄이기도 목표 없는 이어 달리는 시간 사다리로 진행하므로 축만 있으면 된다(ProfileStageTarget).
 private fun UserProfile.hasStageInputs(year: Int): Boolean =

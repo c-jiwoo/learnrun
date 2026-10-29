@@ -89,7 +89,7 @@ class JudgementApplier(
                         }.catch { cause ->
                             currentCoroutineContext().ensureActive()
                             if (cause is CancellationException ||
-                                (databases.current.value === opened && opened.database.isOpen)
+                                (databases.current.value === opened && opened.database.isOpen && !opened.database.isCloseRequested)
                             ) {
                                 throw cause
                             }

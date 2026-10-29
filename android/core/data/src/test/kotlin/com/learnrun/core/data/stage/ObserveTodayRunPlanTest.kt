@@ -2,6 +2,7 @@ package com.learnrun.core.data.stage
 
 import android.content.Context
 import android.content.Intent
+import android.database.sqlite.SQLiteException
 import android.os.Looper
 import androidx.room.Room
 import androidx.room.withTransaction
@@ -67,6 +68,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -1059,6 +1061,75 @@ class ObserveTodayRunPlanTest {
         }
 
     @Test
+    fun `닫힌 이전 DB의 SQLException도 current 교체 전 도착하면 버리고 새 계정을 관찰한다`() =
+        assertClosedDatabaseSqlErrorWaitsForNextAccount(reopenAfterClose = false)
+
+    @Test
+    fun `닫힌 이전 DB가 남은 쿼리로 다시 열려도 그 SQLException은 버린다`() = assertClosedDatabaseSqlErrorWaitsForNextAccount(reopenAfterClose = true)
+
+    /** 계정 전환 중 닫힌 이전 DB의 관찰이 SQLException으로 끝나는 상황(S15P31E104-351)을 고정한다. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun assertClosedDatabaseSqlErrorWaitsForNextAccount(reopenAfterClose: Boolean) =
+        runTest {
+            seed()
+            val previousDb = account.db
+            val failObservation = CompletableDeferred<Unit>()
+            val stoppedTicker = CompletableDeferred<Unit>()
+            val source =
+                ObserveTodayRunPlan(
+                    account.databases,
+                    clock,
+                    StageRuleEngineImpl(),
+                    OutboxWriter(SeededIdGenerator(29)),
+                    ClockTicker(context, clock) {
+                        if (account.databases.current.value
+                                ?.database === previousDb
+                        ) {
+                            try {
+                                failObservation.await()
+                                // UserDatabaseProvider.open이 새 계정을 게시하기 전에 이전 DB를 닫은 구간이다.
+                                previousDb.close()
+                                if (reopenAfterClose) {
+                                    // in-memory Room은 close 뒤 남은 쿼리가 DB를 다시 열 수 있다. isOpen이 true인 상태를 고정한다.
+                                    previousDb.openHelper.writableDatabase
+                                }
+                                throw SQLiteException("no such table: stage_states")
+                            } finally {
+                                stoppedTicker.complete(Unit)
+                            }
+                        } else {
+                            awaitCancellation()
+                        }
+                    },
+                )
+            source().test {
+                val first = awaitItem()
+                assertEquals(StageReadiness.READY, first.readiness)
+                // 첫 구독의 중복 평가가 끝나야 close가 진행 중 트랜잭션을 끊지 않는다. 그래야 경계에 닿는 오류가 이 SQLException 하나다.
+                settle()
+                failObservation.complete(Unit)
+                stoppedTicker.await()
+                runCurrent()
+                expectNoEvents()
+                assertTrue(previousDb.isCloseRequested)
+                assertEquals(reopenAfterClose, previousDb.isOpen)
+                assertSame(previousDb, account.databases.currentOrNull())
+                val other = Id(UUID.fromString("bbbbbbbb-bbbb-4bbb-8bbb-000000000002"))
+                account.databases.open(other)
+                assertLocked(awaitItem(), StageReadiness.NEEDS_ONBOARDING)
+                seed()
+                val next = awaitItem()
+                assertEquals(StageReadiness.READY, next.readiness)
+                assertNotEquals(first.ladderId, next.ladderId)
+                account.databases.lock()
+                assertLocked(awaitItem(), StageReadiness.NEEDS_ONBOARDING)
+            }
+        }
+
+    /** Room 트랜잭션 스레드의 작업이 끝나도록 실제 시간으로 잠시 기다린다. */
+    private suspend fun settle() = withContext(Dispatchers.Default) { delay(CLOSED_DATABASE_ERROR_SETTLE_MS) }
+
+    @Test
     @OptIn(ExperimentalCoroutinesApi::class)
     fun `새 DB 생성이 실패해 닫힌 current가 남으면 원래 오류를 제한 시간 뒤 전파한다`() =
         runTest {
@@ -1358,3 +1429,5 @@ class ObserveTodayRunPlanTest {
         assertEquals(TodayRunPlan(plan.version, readiness), plan)
     }
 }
+
+private const val CLOSED_DATABASE_ERROR_SETTLE_MS = 300L

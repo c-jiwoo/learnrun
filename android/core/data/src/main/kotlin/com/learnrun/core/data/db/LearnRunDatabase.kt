@@ -204,6 +204,20 @@ import com.learnrun.core.data.tracking.RunSessionEntity
 )
 @TypeConverters(Converters::class)
 abstract class LearnRunDatabase : RoomDatabase() {
+    @Volatile
+    private var closeRequested = false
+
+    /**
+     * [close]가 한 번이라도 불렸는지. 계정 전환 때 닫은 이전 DB의 관찰 오류를 가를 때 쓴다.
+     * in-memory Room은 close 뒤 남은 관찰 쿼리가 DB를 다시 열 수 있어 [isOpen]만으로는 판단이 흔들린다.
+     */
+    val isCloseRequested: Boolean get() = closeRequested
+
+    override fun close() {
+        closeRequested = true
+        super.close()
+    }
+
     abstract fun distanceMilestoneDao(): DistanceMilestoneDao
 
     abstract fun userDao(): UserDao
