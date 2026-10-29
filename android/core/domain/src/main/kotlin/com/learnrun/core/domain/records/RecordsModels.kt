@@ -239,6 +239,7 @@ data class RecordDetail(
     val assessment: RecordAssessment?,
     val notUploaded: Boolean,
     val xpAvailable: Boolean = false,
+    val heartRateSparse: Boolean = false,
 )
 
 data class SplitPaceAverage(

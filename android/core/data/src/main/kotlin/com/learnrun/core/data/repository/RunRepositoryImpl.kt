@@ -39,6 +39,7 @@ import com.learnrun.core.domain.port.StartRequest
 import com.learnrun.core.domain.port.TrackingPatch
 import com.learnrun.core.domain.port.TrackingResult
 import com.learnrun.core.domain.port.TrackingSupplement
+import com.learnrun.core.domain.watch.WatchCadenceMerge
 import com.learnrun.core.domain.watch.WatchSampleMerge
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -284,6 +285,12 @@ class RunRepositoryImpl
                         validationFailure(ValidationCodes.NOT_ALLOWED, "heartRateSamples")
                     }
 
+                    // 케이던스 묶음도 저장된 표본을 바꾸거나 지울 수 없다.
+                    supplement is TrackingSupplement.Cadence &&
+                        !WatchCadenceMerge.keepsAll(run.tracking.cadenceSamples, supplement.cadenceSamples) -> {
+                        validationFailure(ValidationCodes.NOT_ALLOWED, "cadenceSamples")
+                    }
+
                     // 007 심박 재계산은 구간별 inHeartRateRangeRatio만 바꿀 수 있다.
                     supplement is TrackingSupplement.HeartRate && !supplement.keepsIntervals(run.tracking.intervals) -> {
                         validationFailure(ValidationCodes.NOT_ALLOWED, "intervals")
@@ -344,6 +351,17 @@ class RunRepositoryImpl
                                         heartRateSamples = supplement.heartRateSamples,
                                         intervals = supplement.intervals ?: run.tracking.intervals,
                                     ),
+                                supplementedGroups = groups,
+                            ),
+                        sections = setOf(RunSection.TRACKING),
+                    )
+                }
+
+                is TrackingSupplement.Cadence -> {
+                    Change(
+                        record =
+                            run.copy(
+                                tracking = run.tracking.copy(cadenceSamples = supplement.cadenceSamples),
                                 supplementedGroups = groups,
                             ),
                         sections = setOf(RunSection.TRACKING),

@@ -84,6 +84,19 @@ class RecordsListDetailTest {
     }
 
     @Test
+    fun `심박 수집 간격 안내는 상세 데이터 변경을 반영한다`() {
+        val detail = mutableStateOf(detailOf(fixture(RecordsScenario.DETAIL_EQUALS)).copy(heartRateSparse = true))
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) {
+                RecordDetailScreen(RecordDetailState(detail.value, loading = false), {}, {}, {}, {}, {})
+            }
+        }
+        visible("심박이 드문드문 들어왔어요")
+        compose.runOnIdle { detail.value = detail.value.copy(heartRateSparse = false) }
+        compose.onNodeWithText("심박이 드문드문 들어왔어요").assertDoesNotExist()
+    }
+
+    @Test
     fun `LIST_ORDER badges and row click preserve exact saved record id`() {
         val fixture = fixture(RecordsScenario.LIST_ORDER)
         val source =

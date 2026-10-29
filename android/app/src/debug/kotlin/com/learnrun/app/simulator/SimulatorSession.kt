@@ -28,9 +28,12 @@ import com.learnrun.core.simulator.scenario.Scenario
 import com.learnrun.core.simulator.scenario.ScenarioExporter
 import com.learnrun.core.simulator.scenario.ScenarioParser
 import com.learnrun.core.simulator.time.VirtualTimeline
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -68,6 +71,7 @@ import kotlinx.coroutines.Dispatchers as CoroutineDispatchers
  * - 끝나면(완료·중단·실패) 가상 입력을 걷고 운영 저장 공간으로 돌아간다. 관찰 스트림과 실행 로그는 남겨 웹에서 결과를 볼 수 있다.
  * - 강제 종료 뒤에는 [recover]로 끊긴 실행의 저장 공간을 다시 열고 006 복구 선택을 기다린다(T064, [SimulatorRecovery]).
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class SimulatorSession(
     private val storage: SimulatorStorage,
     private val seeder: InitialDataSeeder,
@@ -81,6 +85,7 @@ class SimulatorSession(
     private val recovery: SimulatorRecovery? = null,
     /** 006 복구 판단(`RunSessionControllerImpl.checkRecovery`). 테스트 저장 공간에 들어간 뒤 부른다. */
     private val checkRecovery: suspend () -> Unit = {},
+    private val dispatcher: CoroutineDispatcher = CoroutineDispatchers.Default.limitedParallelism(1),
 ) {
     enum class State { DISABLED, READY, PREPARING, RECOVERY_WAIT, PLAYING, PAUSED, COMPLETED, STOPPED, FAILED }
 
@@ -115,8 +120,6 @@ class SimulatorSession(
         @Volatile var recovering: Boolean = false
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private val dispatcher = CoroutineDispatchers.Default.limitedParallelism(1)
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val mutex = Mutex()
     private val statusFlow = MutableStateFlow(Status(State.DISABLED))
@@ -427,7 +430,8 @@ class SimulatorSession(
 
     private fun observe(run: Active) {
         run.jobs +=
-            scope.launch {
+            // controller가 즉시 Started·Finished를 보내도 놓치지 않게 구독 등록까지 여기서 끝낸다.
+            scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 reader.events.collect { event ->
                     run.publisher.runEvent(run.timeline.nowMs, event)
                     if (event is RunEvent.Finished) finished(run)
@@ -522,18 +526,22 @@ class SimulatorSession(
         if (controller.finish(FinishReason.USER) is DomainResult.Failure) abort(run, "앱 달리기를 끝내지 못했다")
     }
 
-    private suspend fun finished(run: Active) {
-        val state = if (run.stopping) State.STOPPED else State.COMPLETED
-        run.publisher.finished(run.timeline.nowMs, state.name, null)
-        close(run)
-        recovery?.clear()
-        statusFlow.update { it.copy(state = state, virtualAtMs = run.timeline.nowMs) }
-    }
+    private suspend fun finished(run: Active) =
+        withContext(NonCancellable) {
+            if (active !== run) return@withContext
+            val state = if (run.stopping) State.STOPPED else State.COMPLETED
+            run.publisher.finished(run.timeline.nowMs, state.name, null)
+            // close는 이 이벤트 구독 작업도 취소한다. 저장 공간 복귀와 최종 상태 갱신은 끝까지 수행한다.
+            close(run)
+            recovery?.clear()
+            statusFlow.update { it.copy(state = state, virtualAtMs = run.timeline.nowMs) }
+        }
 
     private suspend fun abort(
         run: Active,
         message: String,
-    ) {
+    ) = withContext(NonCancellable) {
+        if (active !== run) return@withContext
         runCatching { controller.finish(FinishReason.USER) }
         runCatching { run.publisher.finished(run.timeline.nowMs, State.FAILED.name, message) }
         close(run)
