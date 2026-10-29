@@ -2,6 +2,7 @@ package com.learnrun.core.data.stage
 
 import android.content.Context
 import android.content.Intent
+import android.database.sqlite.SQLiteException
 import android.os.Looper
 import androidx.room.Room
 import androidx.room.withTransaction
@@ -95,6 +96,7 @@ import java.time.ZoneId
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -1053,6 +1055,91 @@ class ObserveTodayRunPlanTest {
                 assertEquals(StageReadiness.READY, next.readiness)
                 assertNotEquals(first.ladderId, next.ladderId)
                 assertTrue(next.judgementPendingRunIds.isEmpty())
+                account.databases.lock()
+                assertLocked(awaitItem(), StageReadiness.NEEDS_ONBOARDING)
+            }
+        }
+
+    @Test
+    fun `닫힌 이전 DB의 SQLException도 current 교체 전 도착하면 버리고 새 계정을 관찰한다`() =
+        assertClosedDatabaseSqlErrorWaitsForNextAccount(reopenAfterClose = false)
+
+    @Test
+    fun `닫힌 이전 DB가 남은 쿼리로 다시 열려도 그 SQLException은 버린다`() = assertClosedDatabaseSqlErrorWaitsForNextAccount(reopenAfterClose = true)
+
+    /** 계정 전환 중 닫힌 이전 DB의 관찰이 SQLException으로 끝나는 상황(S15P31E104-351)을 고정한다. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun assertClosedDatabaseSqlErrorWaitsForNextAccount(reopenAfterClose: Boolean) =
+        runTest {
+            seed()
+            val previousDb = account.db
+            val failObservation = CompletableDeferred<Unit>()
+            val stoppedTicker = CompletableDeferred<Unit>()
+            val prepared = AtomicInteger()
+            val secondEvaluation = CompletableDeferred<Unit>()
+            val rules = StageRuleEngineImpl()
+            val engine =
+                object : StageRuleEngine by rules {
+                    override fun prepare(
+                        state: StageState?,
+                        reservations: List<LadderReservation>,
+                        clock: Clock,
+                        weekly: WeeklyPreparationContext,
+                    ): StartDecision {
+                        if (prepared.incrementAndGet() == 2) secondEvaluation.complete(Unit)
+                        return rules.prepare(state, reservations, clock, weekly)
+                    }
+                }
+            val source =
+                ObserveTodayRunPlan(
+                    account.databases,
+                    clock,
+                    engine,
+                    OutboxWriter(SeededIdGenerator(29)),
+                    ClockTicker(context, clock) {
+                        if (account.databases.current.value
+                                ?.database === previousDb
+                        ) {
+                            try {
+                                failObservation.await()
+                                // UserDatabaseProvider.open이 새 계정을 게시하기 전에 이전 DB를 닫은 구간이다.
+                                previousDb.close()
+                                if (reopenAfterClose) {
+                                    // in-memory Room은 close 뒤 남은 쿼리가 DB를 다시 열 수 있다. isOpen이 true인 상태를 고정한다.
+                                    previousDb.openHelper.writableDatabase
+                                }
+                                throw SQLiteException("no such table: stage_states")
+                            } finally {
+                                stoppedTicker.complete(Unit)
+                            }
+                        } else {
+                            awaitCancellation()
+                        }
+                    },
+                )
+            source().test {
+                val first = awaitItem()
+                assertEquals(StageReadiness.READY, first.readiness)
+                // 첫 구독은 평가가 두 번 돈다(같은 값이라 distinctUntilChanged가 두 번째를 거른다).
+                // 두 번째 평가 트랜잭션이 끝나야 close가 진행 중 트랜잭션을 끊지 않아, 경계에 닿는 오류가 이 SQLException 하나다.
+                // Room 쓰기 트랜잭션은 한 번에 하나라 빈 트랜잭션이 끝나면 앞선 평가 트랜잭션도 끝난 것이다.
+                secondEvaluation.await()
+                previousDb.withTransaction {}
+                runCurrent()
+                failObservation.complete(Unit)
+                stoppedTicker.await()
+                runCurrent()
+                expectNoEvents()
+                assertTrue(previousDb.isClosedOrClosing)
+                assertEquals(reopenAfterClose, previousDb.isOpen)
+                assertSame(previousDb, account.databases.currentOrNull())
+                val other = Id(UUID.fromString("bbbbbbbb-bbbb-4bbb-8bbb-000000000002"))
+                account.databases.open(other)
+                assertLocked(awaitItem(), StageReadiness.NEEDS_ONBOARDING)
+                seed()
+                val next = awaitItem()
+                assertEquals(StageReadiness.READY, next.readiness)
+                assertNotEquals(first.ladderId, next.ladderId)
                 account.databases.lock()
                 assertLocked(awaitItem(), StageReadiness.NEEDS_ONBOARDING)
             }
