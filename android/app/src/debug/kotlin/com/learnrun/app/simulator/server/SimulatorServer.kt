@@ -32,7 +32,7 @@ import java.util.concurrent.TimeUnit
  *
  * - 정적 shell·vendor는 debug assets `simulator/` 아래에서 준다. 경로 traversal은 거절한다.
  * - `POST /session`에 앱 화면의 토큰을 내면 세션 키를 준다. 조회 API는 `Authorization: Bearer <세션 키>`가 있어야 한다.
- * - `GET /ws`는 Origin을 보고 upgrade한 뒤 첫 메시지 auth를 5초 안에 받아야 한다. 인증 뒤 관찰 스트림을 구독한다.
+ * - `GET /ws`는 Origin을 보고 upgrade한 뒤 첫 메시지 auth를 5초 안에 받아야 한다. 인증 뒤 관찰 스트림을 구독하고, 새 실행이 시작되면 [follow]로 다시 붙게 한다.
  * - 인증한 소켓의 조작 명령은 [CommandProcessor]로 넘긴다. 응답은 command.result로 관찰 스트림에 쌓여 구독한 소켓에 간다.
  * - `GET /executions/{id}/export`는 조작 이력을 합친 새 시나리오와 결과를 준다(T063).
  * - 코스 명령(course.save)은 실행과 무관해 [CourseCommands]가 받고 응답을 보낸 소켓에만 준다. `GET /courses`는 기본·저장 코스를 준다(T070).
@@ -57,7 +57,7 @@ class SimulatorServer(
     private val courseStore = courses
     private val courseCommands = courses?.let(::CourseCommands)
     private val sockets = ConcurrentHashMap.newKeySet<Socket>()
-    private val timers = Executors.newSingleThreadScheduledExecutor { Thread(it, "simulator-ws-auth").apply { isDaemon = true } }
+    private val timers = Executors.newSingleThreadScheduledExecutor { Thread(it, "simulator-ws-timer").apply { isDaemon = true } }
 
     val access = SimulatorAccess(port = { listeningPort }, onSessionReplaced = ::closeSockets)
 
@@ -68,8 +68,12 @@ class SimulatorServer(
         } catch (e: BindException) {
             throw PortInUseException(e)
         }
+        // 소켓 읽기는 SOCKET_READ_TIMEOUT(5초) 동안 받은 게 없으면 끊긴다. 브라우저는 조작할 때만 보내므로 ping으로 pong을 받아 이어 둔다.
+        timers.scheduleWithFixedDelay(::keepAlive, PING_INTERVAL_MS, PING_INTERVAL_MS, TimeUnit.MILLISECONDS)
         return access.issueToken()
     }
+
+    private fun keepAlive() = sockets.toList().forEach { it.keepAlive() }
 
     /** 소켓을 닫고 토큰·세션을 버린다. */
     fun close() {
@@ -77,6 +81,16 @@ class SimulatorServer(
         closeSockets()
         stop()
         timers.shutdownNow()
+    }
+
+    /**
+     * 새 실행이 시작되면 다른 실행을 보던 인증 소켓을 닫는다. 구독은 인증 때만 하므로, 실행 전에 붙은 대시보드는 그대로 두면
+     * 새 실행 id를 몰라 명령을 보내지 못한다. 정책 위반(1008)이 아닌 코드로 닫아 브라우저가 같은 세션 키로 다시 붙게 한다.
+     */
+    fun follow(stream: ObservationStream?) {
+        if (stream == null) return
+        // 앱 메인 스레드에서 부르므로 소켓 쓰기는 서버 타이머 스레드에서 한다. 서버를 끈 뒤면 할 일이 없다.
+        runCatching { timers.execute { sockets.toList().forEach { it.follow(stream) } } }
     }
 
     private fun closeSockets() {
@@ -200,6 +214,9 @@ class SimulatorServer(
         private var timeout: ScheduledFuture<*>? = null
         private var subscription: ObservationStream.Subscription? = null
 
+        // 인증 때 구독한 실행. 실행이 없을 때 붙었으면 null이다.
+        @Volatile private var watching: ObservationStream? = null
+
         override fun onOpen() {
             sockets += this
             timeout = timers.schedule({ if (!authenticated) closeQuietly("인증 시간이 지났다") }, authTimeoutMs, TimeUnit.MILLISECONDS)
@@ -224,7 +241,10 @@ class SimulatorServer(
                 }
                 authenticated = true
                 timeout?.cancel(false)
-                observations()?.let { subscription = it.subscribe(this) }
+                observations()?.let {
+                    watching = it
+                    subscription = it.subscribe(this)
+                }
                 return
             }
             if (type?.startsWith("course.") == true) {
@@ -294,10 +314,30 @@ class SimulatorServer(
                 false
             }
 
-        override fun close() = closeQuietly("관찰 스트림이 구독을 끊었다")
+        // 이 소켓을 닫기 시작했다. 구독을 정리하며 다시 불리는 close가 처음 정한 종료 코드를 바꾸지 않게 한다.
+        @Volatile private var closing = false
 
-        fun closeQuietly(reason: String) {
-            runCatching { close(WebSocketFrame.CloseCode.PolicyViolation, reason, false) }
+        override fun close() {
+            if (!closing) closeQuietly("관찰 스트림이 구독을 끊었다")
+        }
+
+        fun follow(stream: ObservationStream) {
+            if (!authenticated || stream === watching) return
+            closeWith(WebSocketFrame.CloseCode.GoingAway, "새 실행이 시작돼 다시 연결한다")
+        }
+
+        fun keepAlive() {
+            if (authenticated && !closing) runCatching { ping(PING_PAYLOAD) }
+        }
+
+        fun closeQuietly(reason: String) = closeWith(WebSocketFrame.CloseCode.PolicyViolation, reason)
+
+        private fun closeWith(
+            code: WebSocketFrame.CloseCode,
+            reason: String,
+        ) {
+            closing = true
+            runCatching { close(code, reason, false) }
             cleanUp()
         }
 
@@ -354,6 +394,8 @@ class SimulatorServer(
         const val LOOPBACK = "127.0.0.1"
         const val PORT = 18765
         const val AUTH_TIMEOUT_MS = 5_000L
+        private const val PING_INTERVAL_MS = 2_000L
+        private val PING_PAYLOAD = byteArrayOf()
         private const val MAX_BODY_BYTES = 4 * 1024
         private const val MAX_FRAME_BYTES = CourseValidator.MAX_BYTES
         private val SAFE_PATH = Regex("[A-Za-z0-9._/-]{1,200}")
