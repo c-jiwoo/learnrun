@@ -373,7 +373,12 @@ class SimulatorSession(
                 shifted
             }
         // 시나리오 초기 상태로 만들 수 없는 계정이면 백업·계정 변경 없이 멈춘다.
-        if (options.startState == StartState.SCENARIO) seeder.reflectBlocker(prepared)?.let { return failed(it) }
+        if (options.startState == StartState.SCENARIO) {
+            // 시나리오의 스테이지는 서버 규칙(사다리 예약 등)을 거친 값이 아니라 서버가 사다리를 거절하고 뒤 기록도 막힌다(research §14).
+            // fake 빌드는 화면 확인 뒤 되돌리기로 정리할 수 있지만, server 빌드는 실제 서버에 거절된 기록이 남아 시작하지 않는다.
+            if (support.serverFlavor && hasStage(scenario)) return failed(SERVER_STAGE_SCENARIO)
+            seeder.reflectBlocker(prepared)?.let { return failed(it) }
+        }
         when (val made = support.backup.create(userId, simulationId, options.overwriteBackup)) {
             is OperationalBackup.Outcome.Rejected -> return failed(made.message)
             is OperationalBackup.Outcome.Done -> Unit
@@ -915,6 +920,8 @@ class SimulatorSession(
         private const val READ_MS = 2_000L
         private val RESTARTABLE = setOf(State.READY, State.COMPLETED, State.STOPPED, State.FAILED)
 
+        const val SERVER_STAGE_SCENARIO =
+            "서버 빌드에서는 스테이지가 든 시나리오를 시나리오 초기 상태로 반영하지 않는다. 서버가 그 스테이지를 거절한다. 시작 상태를 \"지금 계정 상태\"로 바꿔 시작한다."
         const val SERVER_TRANSFER_UNCONFIRMED = "서버 빌드에서 본 앱에 반영하면 서버 계정까지 전송된다. 전송을 확인한 뒤 시작한다."
         private const val RESTORE_HINT = "백업은 남아 있어 되돌리기로 반영 전 상태로 돌아갈 수 있다"
 
@@ -925,6 +932,9 @@ class SimulatorSession(
         private val ENDED_STATE = State.COMPLETED.name
     }
 }
+
+/** initialData에 스테이지가 들어 있다. 반영 모드로 복원하면 서버 규칙을 거치지 않은 스테이지가 된다. */
+fun hasStage(scenario: Scenario): Boolean = scenario.initialData["stage"] is JsonObject
 
 private fun ComparisonMode.with(reason: ComparisonReason): ComparisonMode =
     when (this) {

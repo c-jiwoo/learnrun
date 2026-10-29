@@ -310,7 +310,7 @@ class ReflectModeSessionTest {
     @Test
     fun `server 빌드 전송 확인`() {
         serverFlavor = true
-        val scenario = load("normal-run")
+        val scenario = load("first-assessment")
         val session = session()
 
         runBlocking { session.start(scenario, speed = 60, options = reflect()) }
@@ -321,6 +321,24 @@ class ReflectModeSessionTest {
         assertEquals(session.status.value.message, State.PLAYING, session.status.value.state)
         runBlocking { session.stop() }
         awaitState(session, State.STOPPED)
+    }
+
+    // 시나리오의 스테이지는 서버 규칙을 거친 값이 아니라 서버가 사다리를 거절한다. server 빌드는 백업 전에 멈춘다.
+    @Test
+    fun `server 빌드는 스테이지 시나리오 거절`() {
+        serverFlavor = true
+        val session = session()
+
+        runBlocking { session.start(load("normal-run"), speed = 60, options = reflect(acknowledged = true)) }
+
+        assertEquals(State.FAILED, session.status.value.state)
+        assertTrue(
+            session.status.value.message!!,
+            session.status.value.message!!
+                .contains("지금 계정 상태"),
+        )
+        assertNull(backup.info(account))
+        assertTrue(controller.starts.isEmpty())
     }
 
     @Test
