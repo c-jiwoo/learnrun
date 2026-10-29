@@ -113,6 +113,30 @@ class GoalSettingsViewModelTest {
         }
 
     @Test
+    fun `체중 줄이기를 유지하고 현재 체중만 바꿔도 체중을 저장하고 적용됐다고 알린다`() =
+        runTest {
+            given()
+            profiles.patch(
+                ProfilePatch(
+                    axis = Patch.Set(Axis.WEIGHT),
+                    goal = Patch.Set(Goal(Axis.WEIGHT, targetWeightKg = 63.0)),
+                    currentWeightKg = Patch.Set(70.0),
+                ),
+            )
+            val vm = GoalSettingsViewModel(settings, clock)
+
+            vm.changeCurrentWeight("71")
+            vm.submit()
+
+            val profile = profiles.observe().first()
+            assertEquals(Axis.WEIGHT, profile.axis)
+            assertEquals(Goal(Axis.WEIGHT, targetWeightKg = 63.0), profile.goal)
+            assertEquals(71.0, profile.currentWeightKg)
+            assertEquals(listOf(71.0), settings.weights)
+            assertEquals(GoalSettingsSaved.Applied, vm.state.value.saved)
+        }
+
+    @Test
     fun `주간 빈도 예약을 취소해도 편집 중인 목표를 유지하고 다시 예약하지 않는다`() =
         runTest {
             given(GoalChangeValue.WeeklyFrequency(3))

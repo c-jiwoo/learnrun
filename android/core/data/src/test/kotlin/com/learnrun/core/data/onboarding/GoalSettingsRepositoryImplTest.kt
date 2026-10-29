@@ -24,6 +24,7 @@ import com.learnrun.core.domain.onboarding.GoalChangePlanner
 import com.learnrun.core.domain.onboarding.GoalEdit
 import com.learnrun.core.domain.onboarding.GoalInput
 import com.learnrun.core.domain.port.GoalChangeInput
+import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.domain.records.WeightEntryPoint
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
@@ -152,6 +153,25 @@ class GoalSettingsRepositoryImplTest {
             assertEquals(70.0, storedProfile().currentWeightKg)
             val record = weights.observeAll().first().single()
             assertEquals(70.0, record.weightKg, 0.0)
+            assertEquals(WeightEntryPoint.GOAL_CHANGE, record.entryPoint)
+        }
+
+    @Test
+    fun `체중 줄이기를 유지하고 현재 체중만 바꾸면 빈 patch와 함께 체중 기록 한 건만 저장한다`() =
+        runTest {
+            val weightGoal = Goal(Axis.WEIGHT, targetWeightKg = 63.0)
+            given(completed.copy(axis = Axis.WEIGHT, goal = weightGoal, currentWeightKg = 70.0))
+            val plan = plan(GoalEdit(Axis.WEIGHT, GoalInput(targetWeightKg = 63.0), weeklyFrequency = 2))
+            // 스테이지가 있어 목표·빈도 변경이 없는 빈 예약 계획이 나온다. 체중이 있으면 ViewModel은 이 계획도 apply로 넘긴다.
+            assertTrue((plan as GoalChangePlan.Reserve).isEmpty)
+
+            assertEquals(Unit, repository.apply(plan, currentWeightKg = 71.0).getOrNull())
+
+            assertEquals(Axis.WEIGHT, storedProfile().axis)
+            assertEquals(weightGoal, storedProfile().goal)
+            assertEquals(71.0, storedProfile().currentWeightKg)
+            val record = weights.observeAll().first().single()
+            assertEquals(71.0, record.weightKg, 0.0)
             assertEquals(WeightEntryPoint.GOAL_CHANGE, record.entryPoint)
         }
 

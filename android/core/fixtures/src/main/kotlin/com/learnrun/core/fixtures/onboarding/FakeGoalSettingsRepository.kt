@@ -42,7 +42,8 @@ class FakeGoalSettingsRepository(
         plan: GoalChangePlan,
         currentWeightKg: Double?,
     ): DomainResult<Unit> {
-        if (currentWeightKg != null) {
+        // 실제 구현처럼 거절된 계획이면 체중도 쓰지 않는다.
+        if (currentWeightKg != null && plan !is GoalChangePlan.Rejected) {
             (profiles.patch(ProfilePatch(currentWeightKg = Patch.Set(currentWeightKg))) as? DomainResult.Failure)?.let { return it }
         }
         val result =
