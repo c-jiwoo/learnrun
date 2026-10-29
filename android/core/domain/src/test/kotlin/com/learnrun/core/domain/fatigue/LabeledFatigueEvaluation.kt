@@ -88,7 +88,10 @@ internal object LabeledFatigueEvaluation {
 
     private val json = Json { prettyPrint = true }
 
-    /** JSON 한 개를 읽는다. 형식이 틀리면 파일 이름을 붙여 [IllegalArgumentException]을 던진다. */
+    /**
+     * JSON 한 개를 읽는다. 형식이 틀리면 파일 이름을 붙여 [IllegalArgumentException]을 던진다.
+     * kotlinx `.boolean`·`.int` 등은 타입이 틀리면 [IllegalStateException]을 던지므로 이것도 함께 감싼다.
+     */
     fun parse(
         fileName: String,
         text: String,
@@ -97,6 +100,8 @@ internal object LabeledFatigueEvaluation {
             parseObject(fileName, Json.parseToJsonElement(text).jsonObject)
         } catch (e: IllegalArgumentException) {
             throw IllegalArgumentException("$fileName: ${e.message}", e)
+        } catch (e: IllegalStateException) {
+            throw IllegalArgumentException("$fileName: 값 형식이 틀림 (${e.message})", e)
         } catch (e: NoSuchElementException) {
             throw IllegalArgumentException("$fileName: 필수 키 없음 (${e.message})", e)
         } catch (e: DateTimeParseException) {
@@ -243,7 +248,7 @@ internal object LabeledFatigueEvaluation {
         return LabeledFatigueRecord(
             fileName = fileName,
             runId = runId,
-            fatigueExpected = root.getValue("fatigueExpected").jsonPrimitive.boolean,
+            fatigueExpected = root.strictBoolean("fatigueExpected"),
             labeledBy = labeledBy,
             labeledAt = Instant.parse(root.text("labeledAt")),
             context = context,
@@ -360,6 +365,13 @@ internal object LabeledFatigueEvaluation {
         }
 
     private fun JsonObject.text(key: String): String = getValue(key).jsonPrimitive.content
+
+    // 정답 라벨은 문자열 "true"도 받지 않고 JSON boolean만 받는다.
+    private fun JsonObject.strictBoolean(key: String): Boolean {
+        val value = getValue(key).jsonPrimitive
+        require(!value.isString) { "${key}는 JSON boolean이어야 함 (${value.content})" }
+        return value.boolean
+    }
 
     // 키가 없거나 null이면 null.
     private fun JsonObject.nullable(key: String): JsonElement? = get(key)?.takeUnless { it is JsonNull }

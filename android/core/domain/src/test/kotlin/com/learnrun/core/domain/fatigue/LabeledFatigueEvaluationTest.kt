@@ -174,6 +174,10 @@ class LabeledFatigueEvaluationTest {
                 "not-monotonic.json" to minimalJson(frameTimes = listOf("2026-10-01T00:00:10Z", "2026-10-01T00:00:05Z")),
                 "no-frames.json" to minimalJson(frameTimes = emptyList()),
                 "steady-with-segments.json" to minimalJson(segments = """[{"kind":"FAST","startedAt":"2026-10-01T00:00:00Z"}]"""),
+                "label-string.json" to minimalJson().replace(""""fatigueExpected":true""", """"fatigueExpected":"true""""),
+                "label-word.json" to minimalJson().replace(""""fatigueExpected":true""", """"fatigueExpected":"yes""""),
+                "label-number.json" to minimalJson().replace(""""fatigueExpected":true""", """"fatigueExpected":1"""),
+                "bpm-string.json" to minimalJson().replace(""""bpm":150""", """"bpm":"fast""""),
             )
 
         cases.forEach { (name, json) ->
