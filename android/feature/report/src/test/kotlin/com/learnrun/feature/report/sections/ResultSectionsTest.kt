@@ -1,10 +1,29 @@
 package com.learnrun.feature.report.sections
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.report.slot.AiFeedbackSlot
 import com.learnrun.core.domain.report.slot.AiFeedbackState
@@ -17,15 +36,19 @@ import com.learnrun.core.domain.report.slot.XpBadge
 import com.learnrun.feature.report.ResultFixtures
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 // T043: 자리 렌더러. 모델이 null이면 블록을 그리지 않고, 있으면 계약(contracts/screen-slots.md)대로 그린다.
+// AI 자리 높이는 실제 글자 폭·줄바꿈·글꼴 배율로 재야 하므로 실제 글꼴 측정을 쓰는 NATIVE 그래픽 모드로 돌린다.
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = android.app.Application::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ResultSectionsTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
@@ -97,10 +120,126 @@ class ResultSectionsTest {
     }
 
     @Test
-    fun `AI 자리 WAITING은 작은 대기 표시만 둔다`() {
+    fun `AI 도움 버튼을 누르면 반응을 전달하고 저장 후 비활성화한다`() {
+        var calls = 0
+        val helpful = mutableStateOf(false)
+        show {
+            AiFeedbackSlotSection(
+                AiFeedbackSlot(AiFeedbackState.READY, listOf("잘 달렸어요."), ResultFixtures.RUN_ID, helpful.value),
+                onHelpful = {
+                    calls++
+                    helpful.value = true
+                },
+            )
+        }
+        composeRule.onNodeWithText("도움이 됐어요").performClick().assertIsNotEnabled()
+        assertEquals(1, calls)
+    }
+
+    @Test
+    fun `AI 자리 WAITING은 예약한 카드 안에 대기 표시를 둔다`() {
         show { AiFeedbackSlotSection(AiFeedbackSlot(AiFeedbackState.WAITING, emptyList(), null)) }
 
         composeRule.onNodeWithText("한 줄 피드백을 기다리고 있어요.").assertExists()
+    }
+
+    @Test
+    fun `AI 대기와 한 문장 두 문장 완료는 높이와 다음 항목 위치가 같다`() = assertStableAiLayout(320.dp, 1f)
+
+    @Test
+    fun `좁은 화면에서도 AI 완료로 바뀔 때 다음 항목이 밀리지 않는다`() = assertStableAiLayout(280.dp, 1f)
+
+    @Test
+    fun `큰 글씨에서도 AI 완료로 바뀔 때 다음 항목이 밀리지 않는다`() = assertStableAiLayout(320.dp, 2f)
+
+    @Test
+    fun `좁은 화면 큰 글씨에서 띄어 쓴 최대 길이 두 문장도 높이를 유지하고 스크롤 없이 다 보인다`() {
+        val sentences = listOf("달리기를 ".repeat(15).take(60), "페이스를 ".repeat(15).take(60))
+        val slot = mutableStateOf(AiFeedbackSlot(AiFeedbackState.WAITING, emptyList(), null))
+        showAi(slot, 280.dp, mutableStateOf(2f))
+        val waiting = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
+
+        composeRule.runOnIdle { slot.value = AiFeedbackSlot(AiFeedbackState.READY, sentences, null) }
+
+        val card = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
+        assertEquals(waiting, card)
+        assertTrue(composeRule.onNodeWithText(sentences.last()).getUnclippedBoundsInRoot().bottom <= card.bottom)
+    }
+
+    // 2배 글씨에서는 카드가 기본 테스트 창보다 커서 창을 늘려 카드 전체가 보이게 한다.
+    @Test
+    @Config(qualifiers = "h1600dp")
+    fun `예약 높이를 넘는 내용은 높이를 바꾸지 않고 카드 안에서 마지막 줄까지 스크롤된다`() {
+        val sentences = listOf("달".repeat(180), "끝까지 보이는 마지막 문장이에요")
+        val slot = mutableStateOf(AiFeedbackSlot(AiFeedbackState.WAITING, emptyList(), null))
+        showAi(slot, 280.dp, mutableStateOf(2f))
+        val waiting = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
+        val after = composeRule.onNodeWithTag("after_ai").getUnclippedBoundsInRoot().top
+
+        composeRule.runOnIdle { slot.value = AiFeedbackSlot(AiFeedbackState.READY, sentences, null) }
+        assertTrue(composeRule.onNodeWithText(sentences.last()).getUnclippedBoundsInRoot().top > waiting.bottom)
+        composeRule.onNodeWithText(sentences.last()).performScrollTo().assertIsDisplayed()
+
+        assertEquals(waiting, composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot())
+        assertEquals(after, composeRule.onNodeWithTag("after_ai").getUnclippedBoundsInRoot().top)
+    }
+
+    @Test
+    fun `글꼴 배율이 바뀌면 예약 높이를 다시 재고 대기와 완료 높이는 계속 같다`() {
+        val slot = mutableStateOf(AiFeedbackSlot(AiFeedbackState.WAITING, emptyList(), null))
+        val fontScale = mutableStateOf(1f)
+        showAi(slot, 320.dp, fontScale)
+        val small = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
+
+        composeRule.runOnIdle { fontScale.value = 2f }
+        val large = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
+        assertTrue(large.bottom - large.top > small.bottom - small.top)
+
+        composeRule.runOnIdle { slot.value = AiFeedbackSlot(AiFeedbackState.READY, listOf("잘 달렸어요."), null) }
+        assertEquals(large, composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot())
+    }
+
+    private fun showAi(
+        slot: MutableState<AiFeedbackSlot>,
+        width: Dp,
+        fontScale: MutableState<Float>,
+    ) {
+        show {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale.value)) {
+                // 결과 화면처럼 세로 스크롤 안에 둬서 테스트 창 높이가 예약 높이를 자르지 않게 한다.
+                Column(Modifier.requiredWidth(width).verticalScroll(rememberScrollState())) {
+                    AiFeedbackSlotSection(slot.value)
+                    Text("다음 항목", Modifier.testTag("after_ai"))
+                }
+            }
+        }
+    }
+
+    private fun assertStableAiLayout(
+        width: Dp,
+        fontScale: Float,
+    ) {
+        val slot = mutableStateOf(AiFeedbackSlot(AiFeedbackState.WAITING, emptyList(), null))
+        show {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                Column(Modifier.requiredWidth(width)) {
+                    AiFeedbackSlotSection(slot.value)
+                    Text("다음 항목", Modifier.testTag("after_ai"))
+                }
+            }
+        }
+        val waiting = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
+        val after = composeRule.onNodeWithTag("after_ai").getUnclippedBoundsInRoot().top
+        for (sentences in listOf(listOf("잘 달렸어요."), listOf("달".repeat(60), "림".repeat(60)))) {
+            composeRule.runOnIdle { slot.value = AiFeedbackSlot(AiFeedbackState.READY, sentences, null) }
+            assertEquals(waiting, composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot())
+            assertEquals(after, composeRule.onNodeWithTag("after_ai").getUnclippedBoundsInRoot().top)
+            sentences.forEach { composeRule.onNodeWithText(it).assertExists() }
+        }
+        composeRule.runOnIdle { slot.value = AiFeedbackSlot(AiFeedbackState.EXPIRED, emptyList(), null) }
+        composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).assertDoesNotExist()
     }
 
     @Test

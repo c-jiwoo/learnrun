@@ -1,11 +1,16 @@
 package com.learnrun.core.data.records
 
 import android.content.Context
+import androidx.room.Room
+import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
+import com.learnrun.core.data.db.LearnRunDatabase
 import com.learnrun.core.data.db.UserDatabaseProvider
+import com.learnrun.core.data.prerun.room.PRE_RUN_MIGRATION_2_3
+import com.learnrun.core.data.stage.room.StageMigrations
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Id
@@ -30,6 +35,64 @@ import java.util.UUID
 @Config(sdk = [36])
 class RecordsMigrationTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
+
+    @Test
+    fun `RECORDS_MIGRATION_15_16 preserves original tables and adds only empty milestone storage`() =
+        runTest {
+            val userId = Id(UUID.randomUUID())
+            val provider = migrationProvider()
+            val schema = JSONObject(File("schemas/com.learnrun.core.data.db.LearnRunDatabase/15.json").readText()).getJSONObject("database")
+            val tables =
+                schema.getJSONArray("entities").let { rows ->
+                    (0 until rows.length()).map { rows.getJSONObject(it).getString("tableName") }
+                }
+            try {
+                val before =
+                    oldDatabase(UserDatabaseProvider.fileName(userId), schema).use { helper ->
+                        val old = helper.writableDatabase
+                        seed(old, userId.toString())
+                        old.execSQL(
+                            """
+                            INSERT INTO user_profiles (user_id, default_run_mode, auto_pause, notification_days,
+                                watch_connected, friend_notification_public, friend_notification_receive, friend_share_prompted_at)
+                            VALUES (?, 'PHONE', 1, '[]', 0, 1, 0, 1792368000000)
+                            """.trimIndent(),
+                            arrayOf(userId.toString()),
+                        )
+                        old.execSQL(
+                            "INSERT INTO friends (peer_id, nickname, since) VALUES ('old-friend', 'runner', 1792368000000)",
+                        )
+                        old.execSQL(
+                            "INSERT INTO friend_sync_state (id, last_synced_at, friend_limit) VALUES (1, 1792368000001, 50)",
+                        )
+                        old.execSQL("INSERT INTO run_result_views VALUES ('old-run', 1792368000000, 'RECORD_DETAIL')")
+                        old.execSQL("INSERT INTO run_completion_origins VALUES ('old-run', 'LOCAL_FINISH')")
+                        old.execSQL(
+                            """
+                            INSERT INTO weight_records (id, user_id, measured_at, zone_id, local_date, weight_kg,
+                                source, entry_point, created_at, sync_state)
+                            VALUES ('old-weight', ?, 1792368000000, 'Asia/Seoul', '2026-10-19', 70.2,
+                                'MANUAL', 'RECORDS', 1792368000000, 'PENDING')
+                            """.trimIndent(),
+                            arrayOf(userId.toString()),
+                        )
+                        snapshot(old, tables)
+                    }
+                val db = provider.open(userId)
+                assertEquals(17, db.openHelper.writableDatabase.version)
+                assertEquals(before, snapshot(db.openHelper.readableDatabase, tables))
+                assertEquals(emptyList<String>(), db.distanceMilestoneDao().keys(userId.toString()))
+                assertTrue(
+                    snapshot(db.openHelper.readableDatabase, listOf("distance_milestones", "milestone_completions"))
+                        .values
+                        .all { it.isEmpty() },
+                )
+                provider.lock()
+                assertEquals(before, snapshot(provider.open(userId).openHelper.writableDatabase, tables))
+            } finally {
+                provider.delete(userId)
+            }
+        }
 
     @Test
     fun `RECORDS_MIGRATION_12_13 preserves rows and first seen`() =
@@ -63,7 +126,7 @@ class RecordsMigrationTest {
                         snapshot(old, tables)
                     }
                 val db = provider.open(userId)
-                assertEquals(15, db.openHelper.readableDatabase.version)
+                assertEquals(17, db.openHelper.readableDatabase.version)
                 assertEquals(before, snapshot(db.openHelper.readableDatabase, tables))
                 assertEquals(null, db.runCompletionOriginDao().get("old-run"))
                 assertEquals(null, db.runResultViewDao().get(userId.toString(), "old-run"))
@@ -133,7 +196,7 @@ class RecordsMigrationTest {
                     }
                 val db = provider.open(userId)
                 val sqlite = db.openHelper.writableDatabase
-                assertEquals(15, sqlite.version)
+                assertEquals(17, sqlite.version)
                 assertEquals(before, snapshot(sqlite, tables))
                 assertEquals(listOf("old-run"), db.completedRecordsDao().getAll(userId.toString()).map { it.run.id })
                 val projected = CadenceSummaryProjector(db).refresh(userId.toString(), "old-run")!!
@@ -167,6 +230,23 @@ class RecordsMigrationTest {
             } finally {
                 provider.delete(userId)
             }
+        }
+
+    // 이전 스키마 fixture와 같은 rollback journal을 쓴다. Robolectric의 첫 Room open에서
+    // WAL로 전환하다 실패하는 경로를 피하고, 실제 Room migration과 데이터 보존을 검증한다.
+    private fun migrationProvider(): UserDatabaseProvider =
+        UserDatabaseProvider(context) { ctx, name ->
+            Room
+                .databaseBuilder(ctx, LearnRunDatabase::class.java, name)
+                .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
+                .addMigrations(
+                    PRE_RUN_MIGRATION_2_3,
+                    StageMigrations.MIGRATION_4_5,
+                    StageMigrations.MIGRATION_8_9,
+                    RecordsMigrations.MIGRATION_10_11,
+                    RecordsMigrations.MIGRATION_11_12,
+                    RecordsMigrations.MIGRATION_12_13,
+                ).build()
         }
 
     private fun oldDatabase(

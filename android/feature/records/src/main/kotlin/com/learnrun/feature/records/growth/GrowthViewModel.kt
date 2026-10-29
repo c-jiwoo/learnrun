@@ -1,0 +1,82 @@
+package com.learnrun.feature.records.growth
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.records.GrowthView
+import com.learnrun.core.domain.records.RecordsReadRepository
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transform
+import kotlinx.coroutines.flow.update
+
+data class GrowthState(
+    val view: GrowthView? = null,
+    val failed: Boolean = false,
+)
+
+private data class GrowthSelection(
+    val axis: Axis? = null,
+    val distance: Double? = null,
+    val attempt: Int = 0,
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class GrowthViewModel(
+    records: RecordsReadRepository,
+) : ViewModel() {
+    private val selection = MutableStateFlow(GrowthSelection())
+
+    // null 선택은 저장소가 적용 중인 사다리를 기준으로 정한다. 조회로 사다리를 갱신하지 않는다.
+    val state =
+        selection
+            .flatMapLatest { selected ->
+                flow { emitAll(records.observeGrowth(selected.axis, selected.distance)) }
+                    .transform { view ->
+                        when {
+                            selected.axis != null && selected.axis !in view.availableAxes -> {
+                                selection.update { it.copy(axis = null, distance = null) }
+                            }
+
+                            selected.distance != null && selected.distance !in view.availableTargetDistancesMeters -> {
+                                selection.update { it.copy(distance = null) }
+                            }
+
+                            else -> {
+                                emit(GrowthState(view))
+                            }
+                        }
+                    }.catch { emit(GrowthState(failed = true)) }
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GrowthState())
+
+    fun selectAxis(axis: Axis) {
+        if (axis != Axis.WEIGHT && axis in
+            state.value.view
+                ?.availableAxes
+                .orEmpty()
+        ) {
+            val sameAxis = state.value.view?.axis == axis
+            selection.update { it.copy(axis = axis, distance = it.distance.takeIf { sameAxis }) }
+        }
+    }
+
+    fun selectTargetDistance(distance: Double) {
+        if (state.value.view?.axis == Axis.RECORD && distance in
+            state.value.view
+                ?.availableTargetDistancesMeters
+                .orEmpty()
+        ) {
+            selection.update { it.copy(axis = Axis.RECORD, distance = distance) }
+        }
+    }
+
+    fun retry() {
+        selection.update { it.copy(attempt = it.attempt + 1) }
+    }
+}

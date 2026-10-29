@@ -106,6 +106,17 @@ class ResultViewModelTest {
     private val runs = MutableStateFlow<RunRecord?>(record())
     private val holds = FakeHolds()
     private val ai = MutableStateFlow(AiFeedbackSlot.HIDDEN)
+    private var helpfulCalls = 0
+    private val aiSource =
+        object : AiFeedbackSource {
+            override fun observe(runId: RunId): Flow<AiFeedbackSlot> = ai
+
+            override suspend fun markHelpful(runId: RunId): DomainResult<Unit> {
+                helpfulCalls++
+                ai.value = ai.value.copy(helpful = true)
+                return DomainResult.Success(Unit)
+            }
+        }
 
     private val runRepository: RunRepository =
         object : RunRepository by InMemoryRunRepository(
@@ -236,7 +247,7 @@ class ResultViewModelTest {
                         details = details,
                         holds = holds,
                         fatigueSource = FatigueSectionSource.None,
-                        aiFeedbackSource = AiFeedbackSource { ai },
+                        aiFeedbackSource = aiSource,
                         xpSource = XpSource.None,
                         rules = ReportRuleSet.Default,
                         backgroundScope = background,
@@ -255,6 +266,19 @@ class ResultViewModelTest {
     }
 
     private fun ResultViewModel.ready(): ResultUiState.Ready = uiState.value as ResultUiState.Ready
+
+    @Test
+    fun `AI 도움 반응은 표시된 문장에만 전달하고 이미 저장되면 보내지 않는다`() =
+        runTest(dispatcher) {
+            val vm = viewModel()
+            vm.markAiFeedbackHelpful()
+            assertEquals(0, helpfulCalls)
+            ai.value = AiFeedbackSlot(AiFeedbackState.READY, listOf("잘 달렸어요."), ResultFixtures.RUN_ID)
+            vm.markAiFeedbackHelpful()
+            vm.markAiFeedbackHelpful()
+            assertEquals(1, helpfulCalls)
+            assertTrue(vm.ready().aiFeedback!!.helpful)
+        }
 
     @Test
     fun `일반 기록은 report passed로 통과를 보이고 비율을 내림 정수로 보인다`() =
@@ -561,6 +585,54 @@ class ResultViewModelTest {
 
             assertEquals(listOf("han-river-bridge", "namsan"), milestones.marked)
             // 이번 화면에서는 보인 축하를 그대로 둔다.
+            assertEquals("namsan", vm.ready().celebration?.targetKey)
+        }
+
+    @Test
+    fun `첫 조회가 비어 있어도 나중에 생성된 이정표를 축하한다`() =
+        runTest(dispatcher) {
+            val vm = viewModel()
+            advanceUntilIdle()
+            assertNull(vm.ready().celebration)
+
+            milestones.rows.value = listOf(milestone("namsan", 10_000.0))
+            advanceUntilIdle()
+
+            assertEquals("namsan", vm.ready().celebration?.targetKey)
+            assertTrue(milestones.marked.isEmpty())
+            vm.onCelebrationShown()
+            advanceUntilIdle()
+            assertEquals(listOf("namsan"), milestones.marked)
+            assertEquals("namsan", vm.ready().celebration?.targetKey)
+            vm.onCelebrationShown()
+            advanceUntilIdle()
+            assertEquals(listOf("namsan"), milestones.marked)
+
+            store.clear()
+            assertNull(viewModel().ready().celebration)
+        }
+
+    @Test
+    fun `짧은 기록을 보관한 뒤 생성된 이정표도 축하한다`() =
+        runTest(dispatcher) {
+            runs.value = shortRun
+            holds.held.value = true
+            val vm = viewModel()
+            advanceUntilIdle()
+            assertNull(vm.ready().celebration)
+            assertEquals(ShortRunNotice.ASK, vm.ready().header.shortRun)
+
+            vm.keep()
+            advanceUntilIdle()
+            assertEquals(listOf(ResultFixtures.RUN_ID), holds.released)
+            // 실제 Room HOLD 경로처럼 보관 선택 후 완료 처리에서 이정표가 도착한다.
+            milestones.rows.value = listOf(milestone("namsan", 10_000.0))
+            advanceUntilIdle()
+
+            assertEquals("namsan", vm.ready().celebration?.targetKey)
+            vm.onCelebrationShown()
+            advanceUntilIdle()
+            assertEquals(listOf("namsan"), milestones.marked)
             assertEquals("namsan", vm.ready().celebration?.targetKey)
         }
 
@@ -1017,10 +1089,12 @@ class ResultViewModelTest {
             targetKey: String,
         ): DomainResult<Unit> {
             marked += targetKey
+            rows.value = rows.value.map { if (it.targetKey == targetKey) it.copy(celebratedAt = Instant.EPOCH) else it }
             return DomainResult.Success(Unit)
         }
 
-        override fun observeCumulative(): Flow<CumulativeDistanceCard> = flowOf(CumulativeDistanceCard(totalMeters = 0.0))
+        override fun observeCumulative(): Flow<CumulativeDistanceCard> =
+            flowOf(CumulativeDistanceCard(totalMeters = 0.0, phrases = emptyList(), emptyGuide = true))
 
         override fun phrasesFor(
             totalMeters: Double,

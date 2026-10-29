@@ -27,6 +27,7 @@ import com.learnrun.core.domain.watch.WatchMeasurementStarter
 import com.learnrun.core.fixtures.fake.FakePermissionStateProvider
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.InMemoryConsentRepository
+import com.learnrun.core.fixtures.fake.RecordingSyncCoordinator
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.fixtures.interval.IntervalSamples
 import com.learnrun.core.fixtures.tracking.TrackingStarts
@@ -89,7 +90,7 @@ class RunControllerHarness(
         val consents = InMemoryConsentRepository(userId, clock, ids, emptyMap())
         stages = StageRepositoryImpl(databases, outbox, clock, StageRuleEngineImpl(), ids, consents)
         runs = RunRepositoryImpl(databases, outbox, clock, ids, RunCompletionNotifier(), consents)
-        store = RunCheckpointWriter(databases, runs)
+        store = RunCheckpointWriter(databases, runs, RecordingSyncCoordinator())
         voice =
             VoiceGuidanceQueue(
                 InMemoryPhraseRegistry(),

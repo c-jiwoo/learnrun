@@ -33,7 +33,7 @@ class SplitEvennessIndicatorTest {
     }
 
     @Test
-    fun `G03 들쭉날쭉한 구간은 통과로 보이고 지표만 들쭉날쭉이다`() {
+    fun `G03_들쭉날쭉한_구간은_통과로_보이고_지표만_들쭉날쭉이다`() {
         val expected = ReportGoldenSamples.of(ReportGoldenSampleId.G03_UNEVEN_SPLITS).expected
         show(ready(record(report = report(ratio = expected.inRangeTimeRatio, cv = expected.splitPaceCv, passed = expected.passed))))
 
@@ -44,7 +44,7 @@ class SplitEvennessIndicatorTest {
     }
 
     @Test
-    fun `완주 구간 2개 미만이면 지표 줄이 없고 점수로 바꾼 값도 없다`() {
+    fun `완주_구간_2개_미만이면_지표_줄이_없고_점수로_바꾼_값도_없다`() {
         show(ready(record(report = report(ratio = 0.88, cv = null, passed = true))))
 
         composeRule.onAllNodesWithText("구간 페이스 고르기").assertCountEquals(0)
@@ -53,14 +53,14 @@ class SplitEvennessIndicatorTest {
     }
 
     @Test
-    fun `인터벌 기록은 변동계수가 있어도 지표 줄이 없다`() {
+    fun `인터벌_기록은_변동계수가_있어도_지표_줄이_없다`() {
         show(ready(ResultFixtures.intervalRecord(cv = 0.0817)))
 
         composeRule.onAllNodesWithText("구간 페이스 고르기").assertCountEquals(0)
     }
 
     @Test
-    fun `고름 정도는 report-rules 경계로 나눈다`() {
+    fun `고름_정도는_report-rules_경계로_나눈다`() {
         assertEquals(SplitEvennessLine(3, SplitEvenness.EVEN), ResultUiStateFactory.evenness(0.039))
         assertEquals(SplitEvennessLine(4, SplitEvenness.NORMAL), ResultUiStateFactory.evenness(0.04))
         assertEquals(SplitEvennessLine(7, SplitEvenness.NORMAL), ResultUiStateFactory.evenness(0.0799))

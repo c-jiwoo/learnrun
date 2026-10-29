@@ -57,7 +57,7 @@ class SessionGateNavigationTest {
         composeRule.onNodeWithTag(SIGNUP).performClick()
         composeRule.runOnIdle { signedIn = true }
         composeRule.onNodeWithTag(NavigationTestTags.PLACEHOLDER).assertIsDisplayed()
-        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.SETTINGS)).assertIsDisplayed()
+        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.SETTINGS)).assertDoesNotExist()
 
         composeRule.runOnIdle { signedIn = false }
         composeRule.onNodeWithTag(SIGNUP).assertIsDisplayed()

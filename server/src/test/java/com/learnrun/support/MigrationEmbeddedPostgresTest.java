@@ -9,7 +9,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 import javax.sql.DataSource;
 import org.flywaydb.core.api.output.MigrateResult;
 import org.junit.jupiter.api.DisplayName;
@@ -57,21 +56,34 @@ class MigrationEmbeddedPostgresTest {
   }
 
   @Test
-  @DisplayName("동의 문구 seed는 종류별 1_0_0이고 AI 피드백만 가입 필수다")
+  @DisplayName("동의 문구 seed는 종류별 1_0_0과 AI 피드백 1_1_0이고 AI 피드백만 가입 필수이며 효력은 AI 1_1_0이다")
   void consentSeed() {
     JdbcTemplate jdbc = new JdbcTemplate(EmbeddedPostgresSupport.migratedDatabase());
 
     List<Map<String, Object>> rows =
         jdbc.queryForList(
-            "SELECT kind, text_version, required_for_signup FROM consent_documents ORDER BY kind");
+            "SELECT kind, text_version, required_for_signup FROM consent_documents"
+                + " ORDER BY kind, text_version");
 
     assertEquals(
-        List.of("AI_FEEDBACK", "TRAINING"), rows.stream().map(it -> it.get("kind")).toList());
+        List.of("AI_FEEDBACK:1.0.0:true", "AI_FEEDBACK:1.1.0:true", "TRAINING:1.0.0:false"),
+        rows.stream()
+            .map(
+                it ->
+                    it.get("kind")
+                        + ":"
+                        + it.get("text_version")
+                        + ":"
+                        + it.get("required_for_signup"))
+            .toList());
+    // 1.1.0은 1.0.0과 같은 시각에 발효해 시각이 같으면 버전이 높은 행이 효력을 갖는다(S15P31E104-279).
     assertEquals(
-        List.of(true, false), rows.stream().map(it -> it.get("required_for_signup")).toList());
-    assertEquals(
-        Set.of("1.0.0"),
-        rows.stream().map(it -> it.get("text_version")).collect(Collectors.toSet()));
+        Set.of("1.1.0", "1.0.0"),
+        Set.copyOf(
+            jdbc.queryForList(
+                "SELECT DISTINCT ON (kind) text_version FROM consent_documents"
+                    + " ORDER BY kind, effective_at DESC, text_version DESC",
+                String.class)));
   }
 
   @Test

@@ -12,15 +12,20 @@ enum class WatchStatus {
 
 interface WatchStatusProvider {
     fun observe(): Flow<WatchStatus>
+    fun observeBatteryPercent(): Flow<Int?> = flowOf(null)
 }
 ```
 
 - `observe()`는 구독 시점의 최신 상태와 이후 변경을 제공한다.
+- `observeBatteryPercent()`는 선택한 연결 워치가 마지막으로 보고한 0~100 잔량을 제공한다. 연결 끊김·미보고·잘못된 값은 null이며 0%로 바꾸지 않는다.
+- 상태 DataItem `/learnrun/watch/status`에 선택 키 `batteryPercent: Int`를 추가한다. 구형 워치의 키 누락은 허용하고 기존 명령 메시지 버전은 유지한다. 워치는 화면 복귀·권한 변경 때 상태를 올린다. 배터리 방송은 첫 sticky 수신과 유효 잔량 변경 때만 상태를 올린다.
+- 워치의 일시적인 잔량 조회 실패·범위 밖 값은 현재 프로세스의 마지막 유효 잔량을 유지한다. 유효값을 한 번도 얻지 못했다면 키를 생략한다. Application과 Activity는 같은 발행 인스턴스를 사용하며, 프로세스 재시작 후에는 이전 프로세스의 잔량을 복원하지 않는다.
+- 005의 WATCH 선택에서만 20% 미만이면 “워치 배터리가 부족해요”를 표시한다. 시작을 차단하지 않으며 PHONE·PHONE_WATCH와 알 수 없는 잔량에서는 이 안내를 표시하지 않는다. 잔량은 마지막 보고값이며 지속적인 통신이나 실시간 갱신을 보장하지 않는다.
 - 005는 이 상태로 `PHONE_WATCH`와 `WATCH`의 선택 가능 여부와 잠금 문구를 결정한다.
 - `UserProfile.watchConnected`는 저장된 연결 이력이며 이 Flow를 대신하지 않는다.
 - 실제 기기 탐색, 앱 설치 확인, 권한 조회는 후속 013 adapter 책임이다.
 
-## 2. 워치 준비 전달
+## 2. WATCH 준비 전달
 
 ```kotlin
 interface WatchPrepSender {
@@ -39,15 +44,15 @@ interface WatchPrepSender {
 - 성공은 워치 쪽이 준비 정보를 인수해 보관할 수 있게 된 상태를 뜻한다. 실제 달리기 시작 완료를 뜻하지 않는다.
 - `DomainResult.Failure`이면 005는 draft를 유지하고 기본 달리기 방식을 갱신하지 않는다.
 - 실제 Wear OS 전송과 재시도 정책은 후속 013 adapter에서 정한다.
-- 모든 WATCH 시작은 이 sender로 전달한 오늘의 유효한 request·snapshot을 사용한다. 준비값이 없거나 오래됐으면 워치 시작을 막고 휴대폰에서 다시 준비하도록 안내하며, 013은 `runId`나 snapshot을 자체 생성하지 않는다.
+- 모든 WATCH 시작은 이 sender로 전달한 오늘의 유효한 request·snapshot을 사용한다. 준비값이 없거나 오래됐거나 이미 그 `runId`로 시작했으면 워치 시작을 막고 휴대폰에서 다시 준비하도록 안내하며, 013은 `runId`나 snapshot을 자체 생성하지 않는다.
 
 ## 3. 기존 계약과의 관계
 
 | 소유 spec | 계약 | 013 사용 방식 |
 | --- | --- | --- |
-| 001 | `StartRequest`, `RunStartSnapshot`, `DomainResult` | 005가 넣은 동일 `runId`를 유지한 채 그대로 재사용 |
+| 001 | `StartRequest`, `RunStartSnapshot`, `DomainResult` | WATCH는 005, PHONE_WATCH는 시작 확인 단계에서 확정한 `runId`를 그대로 재사용 |
 | 004 | `StageRepository.prepareStart` | 005가 먼저 호출하고 결과 snapshot을 전달 |
-| 005 | `PreRunStartRequestFactory`, `SendToWatch` | `runId` 사전 발급, 요청·snapshot 조립과 전달 순서 소유 |
+| 005 | `PreRunStartRequestFactory`, `SendToWatch` | WATCH `runId` 사전 발급, 요청·snapshot 조립과 전달 순서 소유 |
 | 006 | `RunStartRequest` | 정책 입력까지 포함한 최종 요청 wrapper 재사용 |
 | 007 | `WATCH` 인터벌 금지 | 005가 sender 호출 전에 차단 |
 
@@ -57,3 +62,10 @@ interface WatchPrepSender {
 - sender Fake는 호출 순서와 각 호출의 요청·snapshot을 조회할 수 있다.
 - sender Fake는 다음 결과를 성공 또는 임의 `DomainResult.Failure`로 설정할 수 있다.
 - Fake에는 시간 지연, 실제 연결, 직렬화, 재시도를 넣지 않는다.
+
+## 5. PHONE_WATCH 시작 확인
+
+- 005는 선택한 방식의 `RunStartRequest`를 006 시작 흐름으로 넘긴다. 이 단계의 `runId`는 null일 수 있다.
+- 휴대폰의 013 `PhoneWatchSessionBridge.confirm`은 요청 ID가 있으면 유지하고, 없으면 워치 시작 명령 전에 한 번 발급한다. 확정한 ID를 `WatchStartDecision.request`로 006에 반환한다.
+- 006은 이 ID로 004 시작 조건을 준비하고 001에 저장한다. 워치 확인 실패로 PHONE으로 전환해도 ID를 유지한다.
+- 2절의 사전 발급·완료 snapshot 검증·누락 시 시작 차단은 WATCH 준비 전달에 적용한다. PHONE_WATCH가 WATCH 준비 snapshot을 생성하거나 재사용하지 않는다.

@@ -9,7 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.learnrun.core.designsystem.component.LearnRunCard
-import com.learnrun.core.designsystem.component.LearnRunSheet
+import com.learnrun.core.designsystem.component.LearnRunModalSheet
 import com.learnrun.core.designsystem.component.LearnRunTextButton
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Id
@@ -27,7 +27,7 @@ fun AlbumDaySheet(
     onDetail: (Id) -> Unit,
     onOriginal: (RecordCard) -> Unit,
 ) {
-    LearnRunSheet(onDismiss) {
+    LearnRunModalSheet(onDismissRequest = onDismiss) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md)) {
             Text(state.date.toString(), style = LearnRunTheme.typography.title)
             when {

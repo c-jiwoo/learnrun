@@ -3,6 +3,7 @@ package com.learnrun.feature.report
 import com.learnrun.core.designsystem.route.RouteMapData
 import com.learnrun.core.designsystem.route.RouteSample
 import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.ImprovementKind
 import com.learnrun.core.domain.model.run.JudgementStatus
@@ -26,6 +27,7 @@ import com.learnrun.core.domain.report.slot.IntervalSectionModel
 import com.learnrun.core.domain.report.slot.ResultSlot
 import com.learnrun.core.domain.report.slot.SlotModel
 import com.learnrun.core.domain.report.slot.XpBadge
+import com.learnrun.core.domain.watch.HeartRatePolicy
 import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.usecase.MilestoneForRun
 import kotlin.math.floor
@@ -69,6 +71,9 @@ sealed interface ResultUiState {
         val celebration: MilestoneForRun? = null,
         // 오늘의 한 장 자동 카드에 얹을 값(US5). 비교 문구는 넣지 않는다.
         val card: CardContent? = null,
+        // 머리 디오라마에 쓸 달리기 종류·단계·목표. 없으면 섬 없이 하늘만 그린다.
+        val hero: ResultHero? = null,
+        val heartRateSparse: Boolean = false,
     ) : ResultUiState {
         val interval: IntervalSectionModel? get() = slots[ResultSlot.INTERVAL] as? IntervalSectionModel
         val fatigue: FatigueSectionModel? get() = slots[ResultSlot.FATIGUE] as? FatigueSectionModel
@@ -76,6 +81,18 @@ sealed interface ResultUiState {
         val xp: XpBadge? get() = slots[ResultSlot.XP] as? XpBadge
     }
 }
+
+/**
+ * 결과 화면 머리(디오라마)에 보일 시작 조건. 저장된 시작 조건을 그대로 옮기며 판정에는 쓰지 않는다.
+ * [stage]는 기록 도전이면 도전 단계, 아니면 고른 단계다. [goalMinutes]·[goalMeters]는 둘 중 하나만 있다.
+ */
+data class ResultHero(
+    val kind: RunKind,
+    val stage: Int?,
+    val goalMinutes: Int? = null,
+    val goalMeters: Double? = null,
+    val targetPace: PaceRange? = null,
+)
 
 /** 종료 처리 진행 상태(contracts/result-values.md 계산 진입점). */
 enum class FinalizeStatus {
@@ -226,6 +243,21 @@ object ResultUiStateFactory {
             asksPerceivedExertion = record.report != null,
             finalize = finalize,
             card = CardContentBuilder.build(record, comparisonText = null),
+            hero = hero(record),
+            heartRateSparse = HeartRatePolicy.hasSparseSamples(record.tracking.heartRateSamples.orEmpty()),
+        )
+    }
+
+    private fun hero(record: RunRecord): ResultHero {
+        val start = record.start
+        val challenge = record.kind == RunKind.CHALLENGE
+        val goal = (if (challenge) start.challengeGoal else null) ?: record.goalSnapshot.goal
+        return ResultHero(
+            kind = record.kind,
+            stage = if (challenge) start.challengeStageNumber else start.selectedStageNumber ?: start.currentStageNumber,
+            goalMinutes = goal?.durationMs?.let { (it / MS_PER_MINUTE).toInt() },
+            goalMeters = if (goal?.durationMs == null) goal?.distanceMeters ?: start.targetDistanceMeters else null,
+            targetPace = start.targetPace,
         )
     }
 
@@ -402,6 +434,8 @@ object ResultUiStateFactory {
     private fun floorPercent(ratio: Double): Int = floor(ratio * PERCENT + EPSILON).toInt()
 
     private const val PERCENT = 100
+
+    private const val MS_PER_MINUTE = 60_000L
 
     // 0.70 × 100 = 69.999…처럼 부동소수 오차로 한 칸 내려가지 않게 한다.
     private const val EPSILON = 1e-9

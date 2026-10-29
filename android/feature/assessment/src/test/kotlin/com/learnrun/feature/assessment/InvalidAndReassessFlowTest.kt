@@ -44,9 +44,37 @@ class InvalidAndReassessFlowTest {
     ) {
         composeRule.setContent {
             LearnRunTheme(darkTheme = false) {
-                AssessmentResultScreen(state = state, onExertionSelected = {}, onNext = {}, onRetry = onRetry)
+                AssessmentResultScreen(state = state, onExertionSelected = {}, onNext = {}, onRetry = onRetry, onRetrySave = {})
             }
         }
+    }
+
+    @Test
+    fun failedSaveRetriesStorageInsteadOfStartingAnotherMeasurement() {
+        var starts = 0
+        var saves = 0
+        composeRule.setContent {
+            LearnRunTheme(darkTheme = false) {
+                AssessmentResultScreen(
+                    state =
+                        AssessmentResultUiState.Invalid(
+                            InvalidReason.SHORT_DISTANCE,
+                            InvalidAdvice(1, InvalidReason.SHORT_DISTANCE, false, InvalidTip.RUN_FARTHER),
+                            saveFailed = true,
+                        ),
+                    onExertionSelected = {},
+                    onNext = {},
+                    onRetry = { starts++ },
+                    onRetrySave = { saves++ },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("지금은 저장하지 못했어요", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("저장 다시 시도").performScrollTo().performClick()
+        assertEquals(1, saves)
+        assertEquals(0, starts)
+        composeRule.onNodeWithText("다시 재기").assertDoesNotExist()
     }
 
     @Test
@@ -61,7 +89,7 @@ class InvalidAndReassessFlowTest {
         )
 
         composeRule.onNodeWithText("달린 시간이 3분이 안 돼요").assertIsDisplayed()
-        composeRule.onNodeWithText("3분 이상 달려요", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("3분 이상 달려요", substring = true).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("얼마나 힘들었나요?").assertDoesNotExist()
         composeRule.onNodeWithText("다음").assertDoesNotExist()
         composeRule.onNodeWithTag(InvalidResultTestTags.RETRY).performScrollTo().performClick()
@@ -77,7 +105,7 @@ class InvalidAndReassessFlowTest {
             ),
         )
 
-        composeRule.onNodeWithText("신호가 좋은 곳에서 다시 재 봐요").assertIsDisplayed()
+        composeRule.onNodeWithText("하늘이 트인 공원이나 강변에서 달려요").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -89,7 +117,7 @@ class InvalidAndReassessFlowTest {
             ),
         )
 
-        composeRule.onNodeWithText("3번 이어서", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("3번 이어서", substring = true).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("걷기는 멈춤이 아니에요", substring = true).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("달리기 1분·걷기 1분", substring = true).performScrollTo().assertIsDisplayed()
     }

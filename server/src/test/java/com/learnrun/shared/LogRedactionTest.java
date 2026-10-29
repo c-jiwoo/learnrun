@@ -12,6 +12,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.OutputStreamAppender;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.learnrun.run.RunSamples;
+import com.learnrun.shared.logging.UserIdHasher;
 import com.learnrun.support.EmbeddedPostgresSpringTest;
 import com.learnrun.support.TestGoogleTokens;
 import java.io.ByteArrayOutputStream;
@@ -27,6 +28,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.logging.logback.StructuredLogEncoder;
 import org.springframework.lang.Nullable;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
@@ -37,13 +40,23 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
  *
  * <p>로그는 logback-spring.xml이 등록한 변환 규칙({@code %msg}·{@code %wEx} → LogRedactor)을 그대로 쓰는 appender로
  * 받는다. 운영 기본 INFO보다 넓게 보려고 검사하는 동안 root를 DEBUG로 내린다.
+ *
+ * <p>EC2 컨테이너가 쓰는 JSON 한 줄 로그(logstash 형식 + {@code RedactingJsonMembersCustomizer})도 같은 이벤트를 받아 같은
+ * 기준으로 본다. 심박·체중·예외 메시지 경로와 requestId·userHash MDC가 붙는지도 함께 본다.
  */
 class LogRedactionTest extends EmbeddedPostgresSpringTest {
   private final ByteArrayOutputStream output = new ByteArrayOutputStream();
+  private final ByteArrayOutputStream jsonOutput = new ByteArrayOutputStream();
   private OutputStreamAppender<ILoggingEvent> appender;
+  private OutputStreamAppender<ILoggingEvent> jsonAppender;
+  @Autowired private UserIdHasher userIdHasher;
   @Nullable private Level previousLevel;
 
   private record Row(String table, String row) {}
+
+  // 다른 숫자와 겹치지 않게 드문 값을 쓴다.
+  private static final int HEART_RATE = 187;
+  private static final String WEIGHT = "73.6";
 
   private static Logger root() {
     return (Logger) LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
@@ -61,16 +74,31 @@ class LogRedactionTest extends EmbeddedPostgresSpringTest {
     appender.setEncoder(encoder);
     appender.setOutputStream(output);
     appender.start();
+    // logback-spring.xml의 json-logs 프로필과 같은 encoder. Spring
+    // Environment(logging.structured.json.customizer)를 읽는다.
+    StructuredLogEncoder jsonEncoder = new StructuredLogEncoder();
+    jsonEncoder.setContext(context);
+    jsonEncoder.setFormat("logstash");
+    jsonEncoder.setCharset(StandardCharsets.UTF_8);
+    jsonEncoder.start();
+    jsonAppender = new OutputStreamAppender<>();
+    jsonAppender.setContext(context);
+    jsonAppender.setEncoder(jsonEncoder);
+    jsonAppender.setOutputStream(jsonOutput);
+    jsonAppender.start();
     previousLevel = root().getLevel();
     root().setLevel(Level.DEBUG);
     root().addAppender(appender);
+    root().addAppender(jsonAppender);
   }
 
   @AfterEach
   void detachAppender() {
     root().detachAppender(appender);
+    root().detachAppender(jsonAppender);
     root().setLevel(previousLevel);
     appender.stop();
+    jsonAppender.stop();
   }
 
   @Test
@@ -85,7 +113,7 @@ class LogRedactionTest extends EmbeddedPostgresSpringTest {
     Map<String, Object> signUpBody = new LinkedHashMap<>();
     signUpBody.put("challengeId", challenge.get("challengeId").asText());
     signUpBody.put("idToken", idToken);
-    signUpBody.put("signup", signup("러너", birthDate, true, false, "1.0.0"));
+    signUpBody.put("signup", signup("러너", birthDate, true, false, AI_CONSENT_VERSION));
     MvcResult signUp = call(MockMvcRequestBuilders.post(API + "/auth/google"), signUpBody);
     assertEquals(200, signUp.getResponse().getStatus(), signUp.getResponse().getContentAsString());
     JsonNode first = json(signUp);
@@ -120,13 +148,24 @@ class LogRedactionTest extends EmbeddedPostgresSpringTest {
     assertEquals(401, refresh(login.get("refreshToken").asText()).getResponse().getStatus());
 
     // 출력 단계 거르기가 실제 설정에 붙어 있는지: 코드가 실수로 값을 넘겨도 지워져야 한다.
-    LoggerFactory.getLogger(LogRedactionTest.class)
-        .info(
-            "실수로 남긴 값 refreshToken={} birthDate={} at {}, {}",
-            refreshed.get("refreshToken").asText(),
-            birthDate,
-            37.5665,
-            126.978);
+    org.slf4j.Logger log = LoggerFactory.getLogger(LogRedactionTest.class);
+    log.info(
+        "실수로 남긴 값 refreshToken={} birthDate={} at {}, {} heartRate={} weightKg={}",
+        refreshed.get("refreshToken").asText(),
+        birthDate,
+        37.5665,
+        126.978,
+        HEART_RATE,
+        WEIGHT);
+    // 예외 메시지·stack trace 경로도 같은 규칙을 거친다.
+    log.warn(
+        "예외 경로",
+        new IllegalStateException(
+            "refreshToken="
+                + refreshed.get("refreshToken").asText()
+                + " {\"routePoints\":[{\"lat\":37.5666,\"lng\":126.9781}],\"bpm\":"
+                + HEART_RATE
+                + "}"));
 
     Map<String, String> secrets = new LinkedHashMap<>();
     secrets.put("Google ID token", idToken);
@@ -139,13 +178,23 @@ class LogRedactionTest extends EmbeddedPostgresSpringTest {
     List<String> birth = List.of(birthDate, "19900307", "1990.03.07", "1990/03/07");
     List<String> coordinates = List.of("37.5665", "126.978", "37.5666", "126.9781");
 
-    String logs = output.toString(StandardCharsets.UTF_8);
-    assertTrue(
-        logs.contains("POST") || logs.contains("/auth/google"), "DEBUG 로그가 비어 있으면 검사가 의미 없다");
-    assertTrue(logs.contains("[REDACTED]"), "테스트가 남긴 민감 값이 지워진 흔적이 없다");
-    secrets.forEach((name, value) -> assertFalse(logs.contains(value), "로그에 " + name + " 평문이 있다"));
-    birth.forEach(it -> assertFalse(logs.contains(it), "로그에 생년월일 원문 " + it + " 이 있다"));
-    coordinates.forEach(it -> assertFalse(logs.contains(it), "로그에 좌표 " + it + " 이 있다"));
+    assertTrue(sync.getResponse().getHeader("X-Request-Id") != null, "응답에 X-Request-Id가 없다");
+
+    String patternLogs = output.toString(StandardCharsets.UTF_8);
+    String jsonLogs = jsonOutput.toString(StandardCharsets.UTF_8);
+    for (String logs : List.of(patternLogs, jsonLogs)) {
+      assertTrue(
+          logs.contains("POST") || logs.contains("/auth/google"), "DEBUG 로그가 비어 있으면 검사가 의미 없다");
+      assertTrue(logs.contains("[REDACTED]"), "테스트가 남긴 민감 값이 지워진 흔적이 없다");
+      assertTrue(logs.contains("예외 경로"), "예외 로그가 없으면 예외 경로 검사가 의미 없다");
+      secrets.forEach(
+          (name, value) -> assertFalse(logs.contains(value), "로그에 " + name + " 평문이 있다"));
+      birth.forEach(it -> assertFalse(logs.contains(it), "로그에 생년월일 원문 " + it + " 이 있다"));
+      coordinates.forEach(it -> assertFalse(logs.contains(it), "로그에 좌표 " + it + " 이 있다"));
+      List.of("heartRate=" + HEART_RATE, "weightKg=" + WEIGHT, "\"bpm\":" + HEART_RATE)
+          .forEach(it -> assertFalse(logs.contains(it), "로그에 건강 값 " + it + " 이 있다"));
+    }
+    assertJsonLines(jsonLogs);
 
     List<Row> rows = allRows();
     for (Row r : rows) {
@@ -166,7 +215,28 @@ class LogRedactionTest extends EmbeddedPostgresSpringTest {
     assertTrue(tracking != null && tracking.contains("37.5665"), "tracking 저장이 안 됐으면 좌표 검사가 의미 없다");
 
     assertAccountHintKeepsOnlyPrefix(first.get("accountHint").asText(), rows);
-    assertFalse(logs.contains(first.get("accountHint").asText()), "로그에 accountHint가 있다");
+    String hint = first.get("accountHint").asText();
+    assertFalse(patternLogs.contains(hint), "로그에 accountHint가 있다");
+    assertFalse(jsonLogs.contains(hint), "JSON 로그에 accountHint가 있다");
+  }
+
+  /** JSON 출력은 한 줄에 객체 하나이고, 요청 처리 중 로그에는 requestId가, 인증된 요청 로그에는 userId 대신 userHash가 붙는다. */
+  private void assertJsonLines(String jsonLogs) throws Exception {
+    UUID userId = jdbc.queryForObject("SELECT id FROM users", UUID.class);
+    String userHash = userIdHasher.hash(userId);
+    boolean requestId = false;
+    boolean hashed = false;
+    for (String line : jsonLogs.split("\n")) {
+      if (line.isBlank()) {
+        continue;
+      }
+      JsonNode node = objectMapper.readTree(line);
+      assertTrue(node.has("message") && node.has("level"), line);
+      requestId |= node.path("requestId").asText().matches("^[0-9a-f]{32}$");
+      hashed |= userHash.equals(node.path("userHash").asText());
+    }
+    assertTrue(requestId, "요청 중 로그에 requestId가 없다");
+    assertTrue(hashed, "인증된 요청 로그에 userHash가 없다");
   }
 
   /**

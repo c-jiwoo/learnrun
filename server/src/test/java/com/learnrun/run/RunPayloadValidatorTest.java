@@ -268,6 +268,98 @@ class RunPayloadValidatorTest {
   }
 
   @Test
+  @DisplayName("종료된 run의 케이던스 묶음은 기존 표본을 지키고 더하는 변경을 여러 번 받는다")
+  void cadenceSupplementIsAppendOnlyAndRepeatable() {
+    CadenceSample live =
+        new CadenceSample(0, Instant.parse("2026-11-02T03:01:00Z"), 170.0, CadenceSource.WATCH);
+    CadenceSample retried =
+        new CadenceSample(0, Instant.parse("2026-11-02T03:00:30Z"), 168.0, CadenceSource.WATCH);
+    Tracking before = RunSamples.tracking().withCadenceSamples(List.of(live));
+    // 시각 순으로 seq를 다시 매긴다.
+    Tracking added =
+        before.withCadenceSamples(
+            List.of(retried, new CadenceSample(1, live.at(), live.spm(), live.source())));
+
+    assertEquals(
+        new TrackingChange.Supplemented(SupplementGroup.CADENCE),
+        validator.checkTrackingChange(before, added, Set.of()));
+    assertEquals(
+        new TrackingChange.Supplemented(SupplementGroup.CADENCE),
+        validator.checkTrackingChange(before, added, Set.of(SupplementGroup.CADENCE)));
+
+    ConflictException replaced =
+        assertThrows(
+            ConflictException.class,
+            () ->
+                validator.checkTrackingChange(
+                    before, before.withCadenceSamples(List.of(retried)), Set.of()));
+    assertEquals("SUPPLEMENT_NOT_APPEND_ONLY", replaced.getDetails().get("reason"));
+    assertEquals("CADENCE", replaced.getDetails().get("group"));
+  }
+
+  @Test
+  @DisplayName("심박 묶음은 구간의 심박 범위 비율만 바뀐 intervals를 같이 받는다(007 FR-021)")
+  void heartRateSupplementAcceptsIntervalHeartRateRatioOnly() {
+    HeartRateSample live =
+        new HeartRateSample(
+            0, Instant.parse("2026-11-02T03:01:00Z"), 140, true, HeartRateSource.WATCH_LIVE);
+    HeartRateSample filled =
+        new HeartRateSample(
+            0, Instant.parse("2026-11-02T03:00:30Z"), 135, true, HeartRateSource.HEALTH_CONNECT);
+    Interval fast =
+        new Interval(
+            1,
+            IntervalKind.FAST,
+            60_000,
+            RunSamples.PACE,
+            150,
+            170,
+            false,
+            null,
+            Instant.parse("2026-11-02T03:00:00Z"),
+            Instant.parse("2026-11-02T03:01:00Z"),
+            60_000L,
+            330.0,
+            0.8,
+            null,
+            false,
+            null);
+    Tracking before =
+        RunSamples.tracking().withHeartRateSamples(List.of(live)).withIntervals(List.of(fast));
+    Tracking recalculated =
+        before
+            .withHeartRateSamples(List.of(filled, withSeq(live, 1)))
+            .withIntervals(List.of(fast.withInHeartRateRangeRatio(0.75)));
+
+    assertEquals(
+        new TrackingChange.Supplemented(SupplementGroup.HEART_RATE),
+        validator.checkTrackingChange(before, recalculated, Set.of(SupplementGroup.HEART_RATE)));
+    // 표본을 먼저 보충한 뒤 비율만 따로 바꿔도 같은 묶음이다.
+    assertEquals(
+        new TrackingChange.Supplemented(SupplementGroup.HEART_RATE),
+        validator.checkTrackingChange(
+            before,
+            before.withIntervals(List.of(fast.withInHeartRateRangeRatio(0.75))),
+            Set.of(SupplementGroup.HEART_RATE)));
+
+    ConflictException pace =
+        assertThrows(
+            ConflictException.class,
+            () ->
+                validator.checkTrackingChange(
+                    before,
+                    recalculated.withIntervals(
+                        List.of(fast.withInHeartRateRangeRatio(0.75).withInRangeTimeRatio(0.9))),
+                    Set.of()));
+    assertEquals("TRACKING_FINALIZED", pace.getDetails().get("reason"));
+    ConflictException removed =
+        assertThrows(
+            ConflictException.class,
+            () -> validator.checkTrackingChange(before, before.withIntervals(List.of()), Set.of()));
+    assertEquals("TRACKING_FINALIZED", removed.getDetails().get("reason"));
+  }
+
+  @Test
   @DisplayName("1초 안에 워치 값이 들어온 Health Connect 표본은 빠질 수 있다")
   void watchValueReplacesHealthConnectSample() {
     HeartRateSample filled =

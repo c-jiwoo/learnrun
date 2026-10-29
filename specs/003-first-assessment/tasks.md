@@ -150,12 +150,27 @@ Epic: S15P31E104-96
 **Purpose**: golden 출력의 서버 수용, 다른 spec 연동 확인, 지표 확인
 
 - [x] T061 [P] golden fixture 출력 전체를 `foundation:sync`로 보내 모두 수용되고 `GET /me/foundation` 값이 Room과 같은지 서버 테스트를 쓴다(quickstart 4-4·4-5) (server/src/test/java/com/learnrun/assessment/GoldenSyncAcceptanceTest.java)
-- [ ] T062 005가 측정 모드 시작 화면에 `AssessmentPlanFactory.create`·`AssessmentStartMapper`·`FirstAssessmentGuideCard(plan)`를 붙이고 워치 단독 모드를 막는지 확인하는 통합 테스트를 쓴다. 카드를 붙이는 구현은 005 몫이다(005 구현 뒤) (android/app/src/androidTest/kotlin/com/learnrun/app/assessment/AssessmentPreRunIntegrationTest.kt)
-- [ ] T063 006 추적 루프가 `AssessmentEndPolicy`·`AssessmentHud`·cue를 쓰고, 종료 후 `assessment/result/{runId}`로 넘어가는지 통합 테스트를 쓴다(006 구현 뒤) (android/feature/tracking/src/androidTest/kotlin/com/learnrun/feature/tracking/AssessmentTrackingIntegrationTest.kt)
-- [ ] T064 004 실제 `LadderRules`·`LadderReplacementRule`로 바꿔 golden 테스트를 다시 돌리고, `prepareStart`가 `RESERVED` 적용 전 `checkReservation`을 부르고 시작 단계 번호를 확정하는지 확인한다(quickstart 3-7, 3-10, 004 구현 뒤) (android/core/data/src/test/kotlin/com/learnrun/core/data/assessment/ReservationApplyIntegrationTest.kt)
-- [ ] T065 004 홈에 `StageLockedContent`가 들어가 첫 유효 측정 전 사용자 100%에게 잠금이 보이는지 UI test로 확인한다(SC-004, 004 구현 뒤) (android/feature/stage/src/androidTest/kotlin/com/learnrun/feature/stage/StageLockedTest.kt)
+- [x] T062 005가 측정 모드 시작 화면에 `AssessmentPlanFactory.create`·`AssessmentStartMapper`·`FirstAssessmentGuideCard(plan)`를 붙이고 워치 단독 모드를 막는지 확인하는 통합 테스트를 쓴다. 카드를 붙이는 구현은 005 몫이다(005 구현 뒤) (android/app/src/test/kotlin/com/learnrun/app/navigation/PreRunAssessmentNavigationTest.kt, android/feature/prerun/src/test/kotlin/com/learnrun/feature/prerun/usecase/PreRunStartRequestFactoryTest.kt, android/feature/prerun/src/test/kotlin/com/learnrun/feature/prerun/RunModeSectionTest.kt) (S15P31E104-273)
+- [x] T063 006 추적 루프가 `AssessmentEndPolicy`·`AssessmentHud`·cue를 쓰고, 종료 후 009 결과 화면을 거쳐 같은 runId의 `assessment/result/{runId}`로 넘어가는지 통합 테스트를 쓴다(006 구현 뒤) (android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/engine/AssessmentTrackingIntegrationTest.kt, android/app/src/test/kotlin/com/learnrun/app/navigation/AssessmentStartIntegrationTest.kt, AssessmentRunSlotTest.kt, AssessmentFinishNavigationTest.kt) (S15P31E104-273)
+- [x] T064 004 실제 `LadderRules`·`LadderReplacementRule`로 바꿔 golden 테스트를 다시 돌리고, `prepareStart`가 `RESERVED` 적용 전 `checkReservation`을 부르고 시작 단계 번호를 확정하는지 확인한다(quickstart 3-7, 3-10, 004 구현 뒤) (android/core/data/src/test/kotlin/com/learnrun/core/data/assessment/ReservationApplyIntegrationTest.kt) (S15P31E104-273)
+- [x] T065 004 홈에 `StageLockedContent`가 들어가 첫 유효 측정 전 사용자 100%에게 잠금이 보이는지 UI test로 확인한다(SC-004, 004 구현 뒤) (android/app/src/test/kotlin/com/learnrun/app/navigation/StageHomeNavigationTest.kt, android/core/data/src/test/kotlin/com/learnrun/core/data/stage/ObserveTodayRunPlanTest.kt) (S15P31E104-273)
 - [x] T066 [P] SC-001·SC-003 집계 SQL을 서버 테스트 데이터로 실행해 확인한다 (server/src/test/java/com/learnrun/assessment/AssessmentMetricsQueryTest.java)
 - [x] T067 quickstart.md의 자동 테스트와 시나리오 표를 `fakeDebug`·`serverDebug`에서 돌리고 결과(통과·실패·보류 사유)를 기록한다 (specs/003-first-assessment/verification.md)
+
+### 2026-10-27 구현 검토 후 버그 수정
+
+- [x] T069 측정 진행 화면에 기존 `AssessmentHud`와 단일 탭 종료를 연결하고 일반 달리기의 길게 누르기 종료를 보존한다. 구간 갱신·종료 처리 중 중복 요청 방지 회귀 테스트를 추가한다 (T029 연결 누락 수정) (android/app/src/main/kotlin/com/learnrun/app/MainActivity.kt, android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunScreen.kt, android/app/src/test/kotlin/com/learnrun/app/navigation/AssessmentRunSlotTest.kt) (S15P31E104-266)
+- [x] T071 무효 측정 저장 실패를 표시하고 새 측정이 아닌 저장 재시도를 제공한다. 저장 성공 뒤 이력 기반 안내를 계산하며 저장 실패·재시도·기저장 결과 재진입을 검증한다 (T055 오류 처리 수정) (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/result/, android/feature/assessment/src/test/kotlin/com/learnrun/feature/assessment/) (S15P31E104-268)
+
+- [x] T070 체감 강도 저장 전 목표가 바뀌면 현재 목표로 사다리를 제안하되 측정값은 시작 당시 조건을 유지한다. 선택 직전 목표 유효성을 004 공용 규칙으로 검사하고 첫 사다리 생성과 같은 트랜잭션에 묶는다. 축·목표 거리 변경·오래된 제안 선택 회귀 테스트를 추가한다 (T039·T040 보완) (android/core/data/src/main/kotlin/com/learnrun/core/data/assessment/AssessmentRepositoryImpl.kt, android/core/data/src/test/kotlin/com/learnrun/core/data/assessment/AssessmentRepositoryFirstTest.kt) (S15P31E104-267)
+
+- [x] T072 T070 리뷰 보완: 규칙·프로필·축 누락 시 선택을 차단하고 기록 목표 거리 변경·주간 빈도 변경·재측정 목표 변경·첫 사다리 저장 롤백·이전 체중 목표 예외를 회귀 테스트로 검증한다. 기존 golden 출력은 유지한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/assessment/, android/core/data/src/test/kotlin/com/learnrun/core/data/assessment/) (S15P31E104-267)
+
+- [x] T073 T071 리뷰 보완: 저장 재시도 콜백 `onRetrySave`를 필수 인자로 바꾸고 기존 호출부를 명시적으로 연결한다. 저장 실패 화면에서 저장 재시도만 실행되고 새 측정으로 넘어가지 않는 회귀 테스트를 다시 확인한다 (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/result/AssessmentResultScreen.kt, android/feature/assessment/src/test/kotlin/com/learnrun/feature/assessment/) (S15P31E104-268)
+
+- [x] T074 T071 추가 회귀 검증: 저장 실패 후 재시도에서 `evaluate`가 실패하면 `Missing` 상태로 전환하고 저장을 추가 호출하지 않는지 검증한다 (android/feature/assessment/src/test/kotlin/com/learnrun/feature/assessment/result/AssessmentResultViewModelTest.kt) (S15P31E104-268)
+
+이 항목들은 기존 명세의 구현 버그를 추적한다. T062~T065 전체 통합 검증 완료를 대신하지 않는다.
 
 ---
 
@@ -169,6 +184,8 @@ Epic: S15P31E104-96
 - **US2 (P1)**: `MeasurementCalculator`(US1 T026)의 결과를 입력으로 쓰지만 golden 표본의 측정값을 직접 넣어 따로 검증할 수 있다.
 - **US3 (P2)**: US2의 `ReservationPolicy`·`AssessmentRepositoryImpl`·제안 화면을 확장한다. 같은 파일이라 US2 뒤에 한다.
 - **Polish (Phase 6)**: T062는 005, T063은 006, T064·T065는 004 구현 뒤.
+
+2026-10-27: dev에 반영된 004·005·006을 대상으로 T062~T065 자동 통합 검증을 완료했다(S15P31E104-273). 실행 범위와 수동 검증 제외 사항은 [verification.md](verification.md)의 해당 날짜 기록을 따른다. 아래 협의 표의 2026-10-20 보류 내용은 당시 기록이다.
 
 ### 다른 spec 의존
 

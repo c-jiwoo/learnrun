@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
@@ -12,6 +13,17 @@ import java.time.Instant
 interface FeedbackDao {
     @Upsert
     suspend fun upsertResult(result: FeedbackEntity)
+
+    /** 응답 역전을 막도록 revision 확인과 저장을 묶는다. 운영자 감춤은 해제하지 않는 계약이다. */
+    @Transaction
+    suspend fun upsertResultIfNewer(result: FeedbackEntity) {
+        val current = getResult(result.runId)
+        if (current != null) {
+            if (result.revision <= current.revision) return
+            if (current.status == FeedbackStatusCode.HIDDEN && result.status != FeedbackStatusCode.HIDDEN) return
+        }
+        upsertResult(result)
+    }
 
     @Query("SELECT * FROM feedback_results WHERE run_id = :runId")
     suspend fun getResult(runId: String): FeedbackEntity?
@@ -28,6 +40,15 @@ interface FeedbackDao {
     /** 처음 들어올 때만 행을 만든다. 이미 있으면 그대로 둔다. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertReactionIfAbsent(reaction: FeedbackReactionEntity): Long
+
+    @Upsert
+    suspend fun upsertReaction(reaction: FeedbackReactionEntity)
+
+    @Query("UPDATE feedback_reactions SET result_opened_at = :at WHERE run_id = :runId AND result_opened_at IS NULL")
+    suspend fun markResultOpened(
+        runId: String,
+        at: Instant,
+    ): Int
 
     /** 결과 화면에서 문장이 처음 보인 시각만 남긴다. 바꾼 행 수를 돌려준다. */
     @Query(
@@ -59,4 +80,7 @@ interface FeedbackDao {
     /** 이 run의 보낼 영역이 모두 서버에 반영됐는지(001 sync ack). 결과 화면 polling은 이 값이 true가 된 뒤에 시작한다(research R9). */
     @Query("SELECT EXISTS(SELECT 1 FROM runs WHERE id = :runId AND sync_state = 'SYNCED')")
     fun observeRunSynced(runId: String): Flow<Boolean>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM runs WHERE id = :runId AND sync_state = 'SYNCED')")
+    suspend fun isRunSynced(runId: String): Boolean
 }

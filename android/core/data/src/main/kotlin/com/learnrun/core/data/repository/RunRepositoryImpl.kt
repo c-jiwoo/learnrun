@@ -39,6 +39,7 @@ import com.learnrun.core.domain.port.StartRequest
 import com.learnrun.core.domain.port.TrackingPatch
 import com.learnrun.core.domain.port.TrackingResult
 import com.learnrun.core.domain.port.TrackingSupplement
+import com.learnrun.core.domain.watch.WatchCadenceMerge
 import com.learnrun.core.domain.watch.WatchSampleMerge
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -48,6 +49,8 @@ import javax.inject.Inject
 
 /**
  * Room run 저장소(T047~T049). 모든 쓰기는 한 Room 트랜잭션에서 run과 영역별 outbox를 같이 저장한다.
+ * 진행 중 [appendTracking]은 보낼 행이 남았다는 표시만 처음 한 번 두고 payload는 다시 쓰지 않는다.
+ * 그 tracking은 종료 전에 보내지 않으므로 [finish]가 전체 snapshot으로 채운다.
  * 영역(start·tracking·report·judgement)마다 local revision을 올리고 outbox 행에 그 값을 남긴다.
  */
 class RunRepositoryImpl
@@ -139,11 +142,24 @@ class RunRepositoryImpl
             id: RunId,
             patch: TrackingPatch,
         ): DomainResult<Unit> =
-            update(id) { run, _ ->
-                if (!run.inProgress) {
-                    validationFailure(ValidationCodes.NOT_ALLOWED, "tracking.endedAt")
-                } else {
-                    DomainResult.Success(Change(run.copy(tracking = run.tracking.merge(patch)), setOf(RunSection.TRACKING)))
+            databases.write { db, _ ->
+                db.transact {
+                    // 006은 몇 초마다 부른다. 저장 비용이 누적 점 수에 비례하지 않게 큰 시계열은 이번 seq 범위와 앞뒤 행만 읽고
+                    // 든 행만 덮어쓴다(S15P31E104-296). 검증은 그 범위로 해도 저장된 행은 이미 검증된 값이라 결과가 같다.
+                    val base =
+                        db.runDao().getAppendBase(
+                            id.toString(),
+                            patch.routePoints.seqRange { it.seq },
+                            patch.cadenceSamples.seqRange { it.seq },
+                            patch.heartRateSamples.seqRange { it.seq },
+                        ) ?: return@transact runNotFound()
+                    val run = base.toDomain()
+                    if (!run.inProgress) return@transact validationFailure(ValidationCodes.NOT_ALLOWED, "tracking.endedAt")
+                    run.copy(tracking = run.tracking.merge(patch), syncState = SyncState.PENDING).validate().map { record ->
+                        val sync = base.run.sync.bump(RunSection.TRACKING)
+                        db.runDao().appendTracking(record.toAggregate(sync))
+                        outbox.pendingRun(db, record, RunSection.TRACKING, sync.localRevision(RunSection.TRACKING))
+                    }
                 }
             }
 
@@ -269,6 +285,17 @@ class RunRepositoryImpl
                         validationFailure(ValidationCodes.NOT_ALLOWED, "heartRateSamples")
                     }
 
+                    // 케이던스 묶음도 저장된 표본을 바꾸거나 지울 수 없다.
+                    supplement is TrackingSupplement.Cadence &&
+                        !WatchCadenceMerge.keepsAll(run.tracking.cadenceSamples, supplement.cadenceSamples) -> {
+                        validationFailure(ValidationCodes.NOT_ALLOWED, "cadenceSamples")
+                    }
+
+                    // 007 심박 재계산은 구간별 inHeartRateRangeRatio만 바꿀 수 있다.
+                    supplement is TrackingSupplement.HeartRate && !supplement.keepsIntervals(run.tracking.intervals) -> {
+                        validationFailure(ValidationCodes.NOT_ALLOWED, "intervals")
+                    }
+
                     else -> {
                         DomainResult.Success(supplemented(run, supplement))
                     }
@@ -319,7 +346,22 @@ class RunRepositoryImpl
                     Change(
                         record =
                             run.copy(
-                                tracking = run.tracking.copy(heartRateSamples = supplement.heartRateSamples),
+                                tracking =
+                                    run.tracking.copy(
+                                        heartRateSamples = supplement.heartRateSamples,
+                                        intervals = supplement.intervals ?: run.tracking.intervals,
+                                    ),
+                                supplementedGroups = groups,
+                            ),
+                        sections = setOf(RunSection.TRACKING),
+                    )
+                }
+
+                is TrackingSupplement.Cadence -> {
+                    Change(
+                        record =
+                            run.copy(
+                                tracking = run.tracking.copy(cadenceSamples = supplement.cadenceSamples),
                                 supplementedGroups = groups,
                             ),
                         sections = setOf(RunSection.TRACKING),
@@ -432,6 +474,8 @@ private fun Tracking.merge(patch: TrackingPatch): Tracking =
         trackingRuleVersion = patch.trackingRuleVersion ?: trackingRuleVersion,
         intervalSummary = patch.intervalSummary ?: intervalSummary,
     )
+
+private fun <T> List<T>.seqRange(seq: (T) -> Int): IntRange? = if (isEmpty()) null else minOf(seq)..maxOf(seq)
 
 private fun <T, K> upsert(
     current: List<T>,

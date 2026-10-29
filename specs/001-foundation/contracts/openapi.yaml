@@ -17,7 +17,14 @@ info:
     null·빈 목록으로 읽는다.
     ProfileFields.watchConnected(2026-10-23, 013)는 PATCH에서만 받는 선택 필드라 run contractVersion은
     바꾸지 않는다.
+    1.2.0(2026-10-26, 014)은 UserProfile에 선택 필드 friendNotificationReceive·friendSharePromptedAt을
+    더한 minor 개정이다(research 11절). profile 필드라 run contractVersion은 바꾸지 않는다.
+    같은 1.2.0(2026-10-28, 006)에서 Tracking.trackingEndReason에 PAUSE_TIMEOUT(일시정지 방치 자동 종료)을
+    더했다. 기존 값의 뜻은 그대로라 run contractVersion은 바꾸지 않는다. 1.1.0 서버는 이 값을 400으로 거절하므로
+    서버를 먼저 배포한다. 1.1.0 앱은 이 값을 모르는 enum으로 읽어 그 run을 로컬에 반영하지 않는다.
 servers:
+  - url: https://learn-run.run/api/v1
+    description: 개발 서버(EC2)
   - url: http://localhost:8080/api/v1
     description: 로컬 개발
 security:
@@ -540,6 +547,9 @@ components:
         1.1.0 선택 필드(segments~fatigueEvaluation)가 없으면 null·빈 목록으로 읽는다.
         1.1.0 종료(endedAt 있음) 뒤에는 보충 묶음 gapSplits(009, gapSource는 Report에 저장)와
         fatigueSignals+fatigueEvaluation(008)만 묶음별로 한 번 바꿀 수 있다. 두 번째 변경과 묶음 밖 필드 변경은 409다.
+        예외로 심박 묶음 heartRateSamples(013)는 기존 표본을 지키고 더하는 변경을 여러 번 받고, 같은 묶음에서
+        intervals는 inHeartRateRangeRatio(007 심박 재계산)만 바꿀 수 있다. 케이던스 묶음 cadenceSamples(013 워치 재전송)도
+        기존 표본을 지키고 더하는 변경을 여러 번 받는다.
       properties:
         endedAt: {type: [string, 'null'], format: date-time}
         elapsedMs: {type: integer, minimum: 0}
@@ -561,8 +571,8 @@ components:
         intervals: {type: [array, 'null'], items: {$ref: '#/components/schemas/Interval'}}
         trackingEndReason:
           type: [string, 'null']
-          enum: [USER, GOAL, SAFETY_LIMIT, STOP, APP_EXIT, PERMISSION_REVOKED, LOCATION_OFF, START_FAILED, null]
-          description: 1.1.0에서 코드 목록을 고정했다(006). 진행 중이면 null.
+          enum: [USER, GOAL, SAFETY_LIMIT, STOP, APP_EXIT, PERMISSION_REVOKED, LOCATION_OFF, START_FAILED, PAUSE_TIMEOUT, null]
+          description: 1.1.0에서 코드 목록을 고정했다(006). (1.2.0) PAUSE_TIMEOUT은 일시정지 방치 자동 종료다(006 FR-032). 진행 중이면 null.
         segments:
           type: array
           items: {$ref: '#/components/schemas/TrackSegment'}

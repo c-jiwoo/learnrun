@@ -49,7 +49,7 @@
 
 ## R5. 공유 링크와 앱 미설치
 
-- **Decision**: 공유 링크는 `https://k15e104.p.ssafy.io/f/{code}`다(도메인은 운영 도메인이 정해지면 바꾼다). nginx가 `/f/`에 정적 안내 페이지를, `/.well-known/assetlinks.json`에 App Links 검증 파일을 내준다(`infra/nginx/`). 앱은 이 경로의 App Link와 `learnrun://friend?code=` custom scheme을 함께 받는다.
+- **Decision**: 공유 링크는 `https://learn-run.run/f/{code}`다(2026-10-27 서비스 도메인 learn-run.run으로 바꿈, 001 T182). nginx `/f/`·assetlinks는 `infra/nginx/learnrun-domain.conf`에 둔다. nginx가 `/f/`에 정적 안내 페이지를, `/.well-known/assetlinks.json`에 App Links 검증 파일을 내준다(`infra/nginx/`). 앱은 이 경로의 App Link와 `learnrun://friend?code=` custom scheme을 함께 받는다.
   - 앱이 있고 App Link 검증이 됐으면 링크가 바로 앱의 "친구 요청" 화면을 연다.
   - 검증이 안 됐거나 브라우저에서 열리면 안내 페이지가 코드를 크게 보여 주고 "앱에서 열기"(`intent://friend?code=...#Intent;scheme=learnrun;package=...;S.browser_fallback_url=...;end`)와 "코드 복사"를 둔다.
   - 앱이 없으면 fallback으로 설치 안내로 간다. Play 배포 뒤에는 Play 스토어 URL에 `referrer=friend_code%3D{code}`를 붙이고, 앱이 첫 실행 때 Play Install Referrer API로 코드를 읽어 `PendingFriendCodeStore`에 넣는다.

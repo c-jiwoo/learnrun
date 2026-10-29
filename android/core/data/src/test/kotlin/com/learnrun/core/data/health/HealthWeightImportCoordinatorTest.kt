@@ -1,7 +1,10 @@
 package com.learnrun.core.data.health
 
+import androidx.test.core.app.ApplicationProvider
 import com.learnrun.core.data.records.WeightRecordRepositoryImpl
+import com.learnrun.core.data.records.WeightTrendReader
 import com.learnrun.core.data.repository.TestAccount
+import com.learnrun.core.data.stage.ClockTicker
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
@@ -11,6 +14,7 @@ import com.learnrun.core.domain.records.HealthConnectWeight
 import com.learnrun.core.domain.records.ManualWeightInput
 import com.learnrun.core.domain.records.WeightEntryPoint
 import com.learnrun.core.domain.records.WeightRecordRepository
+import com.learnrun.core.domain.records.WeightRecordSource
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import kotlinx.coroutines.flow.first
@@ -24,6 +28,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.UUID
@@ -85,6 +90,15 @@ class HealthWeightImportCoordinatorTest {
 
             assertEquals(listOf(70.2, 69.8), records.observeAll().first().map { it.weightKg })
             assertEquals(69.8, currentWeight())
+            val trend =
+                WeightTrendReader(
+                    account.databases,
+                    clock,
+                    ClockTicker(ApplicationProvider.getApplicationContext(), clock),
+                ).observe().first()
+            assertEquals(listOf(LocalDate.of(2026, 10, 22), LocalDate.of(2026, 10, 23)), trend.points.map { it.localDate })
+            assertEquals(listOf(70.2, 69.8), trend.points.map { it.weightKg })
+            assertEquals(listOf(WeightRecordSource.HEALTH_CONNECT, WeightRecordSource.HEALTH_CONNECT), trend.points.map { it.source })
             assertEquals("t1", store.weightToken(owner))
             assertEquals(listOf<String?>(null), reader.tokens)
         }
@@ -124,6 +138,25 @@ class HealthWeightImportCoordinatorTest {
 
             assertEquals(listOf(70.5, 70.1), records.observeAll().first().map { it.weightKg })
             assertEquals(70.5, currentWeight())
+            val trend =
+                WeightTrendReader(
+                    account.databases,
+                    clock,
+                    ClockTicker(ApplicationProvider.getApplicationContext(), clock),
+                ).observe().first()
+            assertEquals(1, trend.points.size)
+            val point = trend.points.single()
+            assertEquals(LocalDate.of(2026, 10, 23), point.localDate)
+            assertEquals(70.5, point.weightKg)
+            assertEquals(WeightRecordSource.MANUAL, point.source)
+            assertEquals(
+                records
+                    .observeAll()
+                    .first()
+                    .single { it.source == WeightRecordSource.MANUAL }
+                    .id,
+                point.recordId,
+            )
         }
 
     @Test

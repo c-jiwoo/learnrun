@@ -78,6 +78,14 @@ class AssessmentResultViewModel(
         }
     }
 
+    /** 무효 결과 저장만 다시 시도한다. 새 측정으로 이동해 미저장 결과를 숨기지 않는다. */
+    fun retryInvalidSave() {
+        val current = mutableState.value as? AssessmentResultUiState.Invalid ?: return
+        if (!current.saveFailed) return
+        mutableState.value = AssessmentResultUiState.Loading
+        viewModelScope.launch { load() }
+    }
+
     private suspend fun load() {
         val outcome =
             when (val evaluated = repository.evaluate(runId)) {
@@ -87,7 +95,16 @@ class AssessmentResultViewModel(
         val computation = outcome.computation
         if (!computation.valid) {
             // 무효 측정은 체감 강도 없이 종료 즉시 저장한다(research R11). 이미 저장했으면 그 값을 쓴다.
-            if (outcome.saved == null) repository.saveInvalid(runId)
+            if (outcome.saved == null && repository.saveInvalid(runId) is DomainResult.Failure) {
+                mutableState.value =
+                    AssessmentResultUiState.Invalid(
+                        reason = computation.invalidReason,
+                        advice = InvalidStreakAdvisor.single(computation.invalidReason),
+                        firstMeasurement = outcome.type == MeasurementType.FIRST,
+                        saveFailed = true,
+                    )
+                return
+            }
             val advice =
                 InvalidStreakAdvisor.advise(repository.observeHistory().first()) ?: InvalidStreakAdvisor.single(computation.invalidReason)
             mutableState.value =
@@ -105,6 +122,7 @@ class AssessmentResultViewModel(
                 comfortablePaceSecPerKm = computation.comfortablePaceSecPerKm,
                 selectedExertion = outcome.saved?.perceivedExertion,
                 saving = false,
+                firstMeasurement = outcome.type == MeasurementType.FIRST,
             )
     }
 }

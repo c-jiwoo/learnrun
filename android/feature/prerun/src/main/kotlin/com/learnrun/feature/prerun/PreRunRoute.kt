@@ -37,7 +37,7 @@ object PreRunRoute {
 /**
  * 다른 feature 화면 조각을 받는 자리(prerun-handoff §6). feature/prerun은 다른 feature 모듈을 참조하지 않고 app 모듈이 채운다.
  * - [selectionPanel]: 004 `RunSelectionPanel`. 스테이지 모드
- * - [intervalSection]: 007 `IntervalPlanSection`. 선택 종류가 INTERVAL일 때
+ * - [intervalSection]: 007 `IntervalPlanSection`. 선택 종류가 INTERVAL일 때 오늘의 달리기 카드 안에 들어가므로 카드 틀 없이 그린다
  * - [assessmentGuide]: 003 `FirstAssessmentGuideCard`. 측정 모드, 화면 맨 위
  */
 data class PreRunSlots(

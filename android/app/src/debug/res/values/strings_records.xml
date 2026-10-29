@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 화면 프로토타입 갤러리의 011 기록 탭 묶음(RealScreenRecords) -->
+    <string name="debug_screens_group_records">011 기록</string>
+    <string name="debug_screens_records_home">기록 탭</string>
+    <string name="debug_screens_records_detail">기록 상세</string>
+    <string name="debug_screens_records_album">러닝 앨범</string>
+</resources>

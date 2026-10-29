@@ -57,6 +57,21 @@ class OutboxWriter
             }
         }
 
+        /**
+         * 진행 중 run 영역에 보내지 않은 행이 없을 때만 [run]처럼 만든다. 있으면 payload를 다시 쓰지 않는다(S15P31E104-296).
+         * 진행 중 tracking은 종료 전까지 보내지 않고 종료 때 [run]이 전체 snapshot으로 바꿔 쓰므로, 저장마다 전체를 직렬화할 필요가 없다.
+         * 이 행은 sync·병합에서 아직 보낼 로컬 변경이 있다는 표시로 쓰인다.
+         */
+        suspend fun pendingRun(
+            db: LearnRunDatabase,
+            record: RunRecord,
+            section: RunSection,
+            localRevision: Long,
+        ) {
+            if (db.outboxDao().unsent(record.id.toString(), OutboxKind.RUN, OutboxSections.of(section)) != null) return
+            run(db, record, section, localRevision)
+        }
+
         suspend fun profile(
             db: LearnRunDatabase,
             userId: Id,

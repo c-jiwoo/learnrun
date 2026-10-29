@@ -7,6 +7,7 @@ import com.learnrun.core.data.db.entity.OutboxKind
 import com.learnrun.core.data.db.entity.SyncCursorEntity
 import com.learnrun.core.data.network.FakeFoundationApi
 import com.learnrun.core.data.network.FoundationApi
+import com.learnrun.core.data.network.dto.BatchItemResultDto
 import com.learnrun.core.data.network.dto.BatchResultDto
 import com.learnrun.core.data.network.dto.ConsentCreateDto
 import com.learnrun.core.data.network.dto.ConsentRecordDto
@@ -19,6 +20,13 @@ import com.learnrun.core.data.network.dto.RefreshRequestDto
 import com.learnrun.core.data.network.dto.RunBatchDto
 import com.learnrun.core.data.network.dto.RunPageDto
 import com.learnrun.core.data.network.dto.RunSection
+import com.learnrun.core.data.records.DistanceMilestoneRepositoryImpl
+import com.learnrun.core.data.records.MilestoneApi
+import com.learnrun.core.data.records.MilestoneBatchDto
+import com.learnrun.core.data.records.MilestoneDto
+import com.learnrun.core.data.records.MilestoneOnRunCompleted
+import com.learnrun.core.data.records.MilestonePageDto
+import com.learnrun.core.data.records.RecordsSyncAdapter
 import com.learnrun.core.data.repository.ConsentRepositoryImpl
 import com.learnrun.core.data.repository.ProfileRepositoryImpl
 import com.learnrun.core.data.repository.RepositoryFixtures
@@ -26,6 +34,7 @@ import com.learnrun.core.data.repository.RunCompletionNotifier
 import com.learnrun.core.data.repository.RunRepositoryImpl
 import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.domain.common.DomainError
+import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.GoalChangeValue
 import com.learnrun.core.domain.model.Id
@@ -33,6 +42,7 @@ import com.learnrun.core.domain.model.consent.ConsentKind
 import com.learnrun.core.domain.model.run.GapSource
 import com.learnrun.core.domain.model.run.Split
 import com.learnrun.core.domain.model.run.SyncState
+import com.learnrun.core.domain.port.CompletionOrigin
 import com.learnrun.core.domain.port.GoalChangeInput
 import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
@@ -41,11 +51,14 @@ import com.learnrun.core.domain.port.SyncReason
 import com.learnrun.core.domain.port.TrackingSupplement
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
@@ -96,6 +109,7 @@ class SyncCoordinatorTest {
         scope: CoroutineScope = CoroutineScope(SupervisorJob()),
         syncScheduler: SyncScheduler = scheduler,
         registered: Set<RegisteredMutation<*>> = emptySet(),
+        afterPassSteps: Set<SyncStep> = emptySet(),
     ) = SyncCoordinatorImpl(
         databases = account.databases,
         api = api,
@@ -105,7 +119,284 @@ class SyncCoordinatorTest {
         scope = scope,
         backoff = SyncBackoff(random = Random(1)),
         registered = registered,
+        afterPassSteps = afterPassSteps,
     )
+
+    @Test
+    fun `MILESTONE sync step sends after run batch and does not send queued weights through foundation`() =
+        runTest {
+            finishedRun()
+            MilestoneOnRunCompleted(account.databases, clock, ids).apply(
+                account.databases.current.value!!,
+                runId.toString(),
+                CompletionOrigin.LOCAL_FINISH,
+            )
+            val pending = account.outbox().filter { it.kind == OutboxKind.MILESTONE }
+            assertTrue(pending.isNotEmpty())
+            val weightId = ids.newId().toString()
+            account.db.outboxDao().insert(
+                OutboxEntity(
+                    weightId,
+                    account.userId.toString(),
+                    ids.newId().toString(),
+                    OutboxKind.WEIGHT,
+                    "create",
+                    0,
+                    1,
+                    "{}",
+                    SyncState.PENDING,
+                    0,
+                    null,
+                    null,
+                ),
+            )
+            val sent = mutableListOf<UUID>()
+            val serverRows = mutableListOf<MilestoneDto>()
+            val milestoneApi =
+                object : MilestoneApi {
+                    override suspend fun sync(body: MilestoneBatchDto): Response<BatchResultDto> {
+                        assertTrue("syncRuns" in api.calls)
+                        assertEquals(0, account.db.outboxDao().countByKind(OutboxKind.RUN))
+                        val item = body.items.single()
+                        sent += item.mutationId
+                        val create = item.create!!
+                        serverRows +=
+                            MilestoneDto(
+                                create.id,
+                                create.targetKey,
+                                create.catalogVersion,
+                                create.runId,
+                                create.cumulativeBeforeMeters,
+                                create.cumulativeAfterMeters,
+                                create.reachedAt,
+                                null,
+                                1,
+                                clock.now(),
+                            )
+                        return Response.success(
+                            BatchResultDto(
+                                listOf(
+                                    BatchItemResultDto(item.mutationId, create.id, "APPLIED", 1, null, clock.now(), null),
+                                ),
+                            ),
+                        )
+                    }
+
+                    override suspend fun list(
+                        cursor: String?,
+                        limit: Int,
+                    ): Response<MilestonePageDto> = Response.success(MilestonePageDto(serverRows.toList(), "done", false))
+                }
+            coordinator(afterPassSteps = setOf(RecordsSyncAdapter(account.databases, milestoneApi, clock, scheduler))).syncNow()
+            assertEquals(pending.map { UUID.fromString(it.mutationId) }, sent)
+            assertEquals(listOf(weightId), account.outbox().map { it.mutationId })
+        }
+
+    @Test
+    fun `MILESTONE completion after adapter returns retains follow-up and delivers run before milestone`() =
+        runTest { milestoneCommittedAfterAdapter(celebration = false) }
+
+    @Test
+    fun `MILESTONE first celebration after adapter returns retains follow-up and duplicate does not schedule`() =
+        runTest { milestoneCommittedAfterAdapter(celebration = true) }
+
+    private suspend fun milestoneCommittedAfterAdapter(celebration: Boolean) =
+        coroutineScope {
+            // 실행 중인 immediate KEEP는 흡수되지만 양수 지연의 retry 작업은 따로 남는다.
+            val retained = mutableListOf<Id>()
+            var running = true
+            val keepingScheduler =
+                object : SyncScheduler {
+                    override fun enqueue(
+                        userId: Id,
+                        delay: Duration,
+                    ) {
+                        if (!delay.isZero || !running) retained += userId
+                    }
+
+                    override fun cancel(userId: Id) = Unit
+                }
+            val producer = MilestoneOnRunCompleted(account.databases, clock, ids, keepingScheduler)
+            val repository = DistanceMilestoneRepositoryImpl(account.databases, clock, ids, scheduler = keepingScheduler)
+            val opened = account.databases.current.value!!
+            if (celebration) {
+                finishedRun()
+                producer.apply(opened, runId.toString(), CompletionOrigin.LOCAL_FINISH)
+                retained.clear()
+            }
+            val serverRows = mutableListOf<MilestoneDto>()
+            val sentActions = mutableListOf<String>()
+            val milestoneApi =
+                object : MilestoneApi {
+                    override suspend fun sync(body: MilestoneBatchDto): Response<BatchResultDto> {
+                        assertTrue("syncRuns" in api.calls)
+                        assertEquals(0, account.db.outboxDao().countByKind(OutboxKind.RUN))
+                        val item = body.items.single()
+                        sentActions += item.action
+                        val row =
+                            item.create?.let {
+                                MilestoneDto(
+                                    it.id,
+                                    it.targetKey,
+                                    it.catalogVersion,
+                                    it.runId,
+                                    it.cumulativeBeforeMeters,
+                                    it.cumulativeAfterMeters,
+                                    it.reachedAt,
+                                    null,
+                                    1,
+                                    clock.now(),
+                                ).also(serverRows::add)
+                            } ?: serverRows.single { it.targetKey == item.targetKey }.let {
+                                it
+                                    .copy(celebratedAt = it.celebratedAt ?: item.celebratedAt, revision = it.revision + 1)
+                                    .also { updated -> serverRows[serverRows.indexOf(it)] = updated }
+                            }
+                        return Response.success(
+                            BatchResultDto(
+                                listOf(BatchItemResultDto(item.mutationId, row.id, "APPLIED", row.revision, null, clock.now(), null)),
+                            ),
+                        )
+                    }
+
+                    override suspend fun list(
+                        cursor: String?,
+                        limit: Int,
+                    ): Response<MilestonePageDto> = Response.success(MilestonePageDto(serverRows.toList(), "done", false))
+                }
+            val adapterReturned = CompletableDeferred<Unit>()
+            val continuePass = CompletableDeferred<Unit>()
+            val adapter = RecordsSyncAdapter(account.databases, milestoneApi, clock, keepingScheduler)
+            val following =
+                object : SyncStep {
+                    override suspend fun run(
+                        db: LearnRunDatabase,
+                        userId: Id,
+                    ) {
+                        adapterReturned.complete(Unit)
+                        continuePass.await()
+                    }
+                }
+            val coordinator = coordinator(syncScheduler = keepingScheduler, afterPassSteps = linkedSetOf(adapter, following))
+            val pass = launch { coordinator.syncNow() }
+            adapterReturned.await()
+            assertTrue(account.outbox().isEmpty())
+            if (celebration) {
+                val key = serverRows.first().targetKey
+                assertEquals(DomainResult.Success(Unit), repository.markCelebrated(runId, key))
+                val scheduledOnce = retained.toList()
+                assertEquals(listOf(account.userId), scheduledOnce)
+                repository.markCelebrated(runId, key)
+                assertEquals(scheduledOnce, retained)
+            } else {
+                finishedRun()
+                producer.apply(opened, runId.toString(), CompletionOrigin.LOCAL_FINISH)
+                assertEquals(listOf(account.userId), retained)
+                producer.apply(opened, runId.toString(), CompletionOrigin.LOCAL_FINISH)
+                assertEquals(listOf(account.userId), retained)
+            }
+            assertTrue(account.outbox().any { it.kind == OutboxKind.MILESTONE && it.state == SyncState.PENDING })
+            continuePass.complete(Unit)
+            pass.join()
+            running = false
+            assertEquals(listOf(account.userId), retained)
+            coordinator.syncFor(retained.removeAt(0))
+            assertTrue(account.outbox().isEmpty())
+            assertTrue(sentActions.contains(if (celebration) "MARK_CELEBRATED" else "CREATE"))
+            if (celebration) assertTrue(serverRows.any { it.celebratedAt != null })
+        }
+
+    @Test
+    fun `WEIGHT late manual and HC producers retain followup through real coordinator`() =
+        runTest {
+            for (healthConnect in listOf(false, true)) {
+                coroutineScope {
+                    var running = true
+                    val retained = mutableListOf<Id>()
+                    val keepingScheduler =
+                        object : SyncScheduler {
+                            override fun enqueue(
+                                userId: Id,
+                                delay: Duration,
+                            ) {
+                                if (!delay.isZero || !running) retained += userId
+                            }
+
+                            override fun cancel(userId: Id) = Unit
+                        }
+                    val weights =
+                        com.learnrun.core.data.records.WeightRecordRepositoryImpl(
+                            account.databases,
+                            OutboxWriter(ids),
+                            clock,
+                            ids,
+                            keepingScheduler,
+                        )
+                    val weightApi =
+                        com.learnrun.core.data.records
+                            .FakeWeightApi(account.databases, clock)
+                    val delegate =
+                        com.learnrun.core.data.records.WeightRecordsSync(
+                            account.databases,
+                            weightApi,
+                            clock,
+                            keepingScheduler,
+                            com.learnrun.core.data.records
+                                .WeightCurrentProfileUpdater(OutboxWriter(ids)),
+                        )
+                    val milestones =
+                        object : MilestoneApi {
+                            override suspend fun sync(body: MilestoneBatchDto): Response<BatchResultDto> = error("no milestones")
+
+                            override suspend fun list(
+                                cursor: String?,
+                                limit: Int,
+                            ): Response<MilestonePageDto> = Response.success(MilestonePageDto(emptyList(), "0", false))
+                        }
+                    val returned = CompletableDeferred<Unit>()
+                    val continuePass = CompletableDeferred<Unit>()
+                    val following =
+                        object : SyncStep {
+                            override suspend fun run(
+                                db: LearnRunDatabase,
+                                userId: Id,
+                            ) {
+                                returned.complete(Unit)
+                                continuePass.await()
+                            }
+                        }
+                    val adapter = RecordsSyncAdapter(account.databases, milestones, clock, keepingScheduler, delegate)
+                    val coordinator = coordinator(syncScheduler = keepingScheduler, afterPassSteps = linkedSetOf(adapter, following))
+                    val pass = launch { coordinator.syncNow() }
+                    returned.await()
+                    val hc =
+                        com.learnrun.core.domain.records
+                            .HealthConnectWeight("late-hc", clock.now(), null, 70.123)
+                    if (healthConnect) {
+                        weights.upsertFromHealthConnect(listOf(hc))
+                    } else {
+                        weights.addManual(
+                            com.learnrun.core.domain.records
+                                .ManualWeightInput(clock.now(), clock.zoneId(), 70.2),
+                            com.learnrun.core.domain.records.WeightEntryPoint.RECORDS,
+                        )
+                    }
+                    assertTrue(retained.isNotEmpty())
+                    assertTrue(account.outbox().any { it.kind == OutboxKind.WEIGHT })
+                    val scheduled = retained.toList()
+                    if (healthConnect) {
+                        weights.upsertFromHealthConnect(listOf(hc))
+                        assertEquals(scheduled, retained)
+                    }
+                    continuePass.complete(Unit)
+                    pass.join()
+                    running = false
+                    coordinator.syncFor(retained.first())
+                    assertTrue(account.outbox().none { it.kind == OutboxKind.WEIGHT || it.kind == OutboxKind.PROFILE })
+                    assertTrue(weights.observeAll().first().all { it.syncState == SyncState.SYNCED })
+                }
+            }
+        }
 
     private suspend fun finishedRun() {
         runs.start(RepositoryFixtures.maintenanceStart(runId = runId))
@@ -512,6 +803,60 @@ class SyncCoordinatorTest {
     // T152: 다른 spec이 등록한 mutation 종류
 
     @Test
+    fun `선행 기록을 기다리는 등록 mutation은 시도 횟수를 올리지 않고 나중에 전송한다`() =
+        runTest {
+            val waiting = FakeRegistered("waiting", SyncOrderAnchor.Kind(OutboxKind.RUN), api.calls, ready = false)
+            OutboxWriter(ids).registered(account.db, account.userId, runId, waiting.type) { "$it" }
+            finishedRun()
+            val sync = coordinator(registered = setOf(waiting))
+            sync.syncNow()
+            assertEquals(listOf("syncRuns"), api.calls)
+            assertEquals(0, account.outbox().single().attempts)
+            assertEquals(SyncState.PENDING, account.outbox().single().state)
+            waiting.ready = true
+            sync.syncNow()
+            assertEquals(listOf("syncRuns", "waiting"), api.calls)
+            assertTrue(account.outbox().isEmpty())
+        }
+
+    @Test
+    fun `run 뒤 반응은 batch가 성공한 뒤 보내고 준비 중 응답은 재시도한다`() =
+        runTest {
+            val reaction =
+                FakeRegistered(
+                    "feedback-reaction",
+                    SyncOrderAnchor.Kind(OutboxKind.RUN),
+                    api.calls,
+                    status = 409,
+                    errorCode = "FEEDBACK_NOT_READY",
+                )
+            OutboxWriter(ids).registered(account.db, account.userId, runId, reaction.type) { id -> "$id" }
+            finishedRun()
+
+            coordinator(registered = setOf(reaction)).syncNow()
+
+            assertEquals(listOf("syncRuns", "feedback-reaction"), api.calls)
+            val row = account.outbox().single()
+            assertEquals(SyncState.RETRY, row.state)
+            assertEquals("RETRY:FEEDBACK_NOT_READY", row.lastError)
+            assertEquals(0, account.db.outboxDao().countByKind(OutboxKind.RUN))
+        }
+
+    @Test
+    fun `run 전송이 실패하면 뒤의 반응을 먼저 보내지 않는다`() =
+        runTest {
+            val reaction = FakeRegistered("feedback-reaction", SyncOrderAnchor.Kind(OutboxKind.RUN), api.calls)
+            OutboxWriter(ids).registered(account.db, account.userId, runId, reaction.type) { id -> "$id" }
+            finishedRun()
+            fake.failNext(FakeFoundationApi.Endpoint.SYNC_RUNS, FakeFoundationApi.Failure.Timeout)
+
+            coordinator(registered = setOf(reaction)).syncNow()
+
+            assertEquals(listOf("syncRuns"), api.calls)
+            assertTrue(reaction.acked.isEmpty())
+        }
+
+    @Test
     fun `등록한 종류는 지정한 종류 바로 뒤에 보낸다`() =
         runTest {
             val afterConsent = FakeRegistered("fake-after-consent", SyncOrderAnchor.Kind(OutboxKind.CONSENT), api.calls)
@@ -798,8 +1143,16 @@ private class FakeRegistered(
     private val calls: MutableList<String>,
     private val status: Int? = null,
     private val prepareError: Exception? = null,
+    private val errorCode: String? = null,
+    var ready: Boolean = true,
 ) : RegisteredMutation<String>() {
     val acked = mutableListOf<String>()
+
+    override suspend fun isReady(
+        db: LearnRunDatabase,
+        userId: Id,
+        row: OutboxEntity,
+    ): Boolean = ready
 
     override suspend fun prepare(
         db: LearnRunDatabase,
@@ -809,7 +1162,12 @@ private class FakeRegistered(
         prepareError?.let { throw it }
         return {
             calls += type
-            status?.let { Response.error(it, "{}".toResponseBody()) } ?: Response.success(row.payload)
+            val error =
+                """
+                {"error":{"code":"${errorCode ?: "UNAVAILABLE"}",
+                "message":"test","traceId":"test","details":{}}}
+                """.trimIndent()
+            status?.let { Response.error(it, error.toResponseBody()) } ?: Response.success(row.payload)
         }
     }
 

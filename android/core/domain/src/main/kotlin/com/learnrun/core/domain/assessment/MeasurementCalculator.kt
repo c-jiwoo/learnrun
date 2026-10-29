@@ -139,7 +139,8 @@ object MeasurementCalculator {
 
     private fun endReasonOf(reason: TrackingEndReason?): MeasurementEndReason =
         when (reason) {
-            TrackingEndReason.USER, null -> MeasurementEndReason.USER
+            // 일시정지를 오래 두어 끝난 것도 사용자가 멈춘 것으로 본다. 1.2.0 전에는 USER로 저장됐다.
+            TrackingEndReason.USER, TrackingEndReason.PAUSE_TIMEOUT, null -> MeasurementEndReason.USER
 
             TrackingEndReason.GOAL -> MeasurementEndReason.GOAL
 

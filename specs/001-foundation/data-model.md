@@ -32,7 +32,7 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 | createdAt, deletionRequestedAt | Instant, Instant? | 가입 성공 트랜잭션 시각. 삭제 요청은 되돌리지 않는다. |
 | status, purgeAt | `ACTIVE/DELETION_PENDING`, Instant? | 요청 즉시 DELETION_PENDING·session 폐기, purgeAt = 요청 + 30일(FR-004). |
 | ageVerifiedAt, ageVerifiedOn | Instant, LocalDate | 서버 만 14세 검사 통과 증거. 입력 birthDate는 가입 검증 후 폐기한다(FR-005). |
-| accountHint | String | (1.1.0) 서버가 계정마다 만든 무작위 값의 SHA-256 앞 16자(hex). 로그인 응답(`TokenPair.accountHint`)으로 받아 기기에 보관한다. 012 계정 삭제 FCM 메시지 대조용으로 더했으나 2026-10-22 012가 서버 푸시(FCM)를 빼서 지금은 읽는 곳이 없다. 하위 호환을 위해 계약·저장은 그대로 두고 지우지 않는다. 계정 식별자로 쓰지 않는다. |
+| accountHint | String | (1.1.0) 서버가 계정마다 만든 무작위 값의 SHA-256 앞 16자(hex). 로그인 응답(`TokenPair.accountHint`)으로 받아 기기에 보관한다. 012 계정 삭제 FCM 메시지 대조용으로 더했으나 2026-10-22 012가 서버 푸시(FCM)를 뺐고, 지금은 014 친구 push가 읽는다. 서버가 FCM data에 받는 사람의 accountHint를 넣고, 앱은 기기에 보관한 값과 다르면(로그아웃·계정 전환 뒤 늦게 온 메시지) 표시하지 않는다(014 contracts/fcm-messages.md). 계정 식별자로 쓰지 않는다. |
 
 삭제 완료는 행 제거로 표현한다. 30일 내 Google subject 재가입·복구를 막는다. 보관 데이터는 서비스 조회에서 격리하며 기간 종료 시 원본·복제본·개인 로그·백업 복원 절차까지 삭제 정책을 적용한다. 011의 가명 학습 데이터는 별도 보관 정책과 철회 규칙을 따른다. 로그인 실패·가입 취소는 User를 만들지 않는다.
 
@@ -49,7 +49,9 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 | defaultRunMode, defaultPhonePosition | RunMode, PhonePosition? | 달리기 방식 기본 PHONE. (1.1.0) 휴대폰 위치는 첫 사용자 null이고 출발에 성공하면 005가 채운다. |
 | autoPause | Boolean | 초기 true. 동작은 005가 정한다. |
 | notificationTime, notificationDays | LocalTime?, Set<Int> | ISO 요일 1~7, 중복 금지. 알림 선택 시 시간·요일을 함께 저장한다. 켜짐 여부는 012 소유다. |
-| watchConnected, friendNotificationPublic | Boolean, Boolean | 초기 false. watchConnected는 사용자가 워치를 연결했는지 남긴 이력이며 현재 연결 상태(013 `WatchStatus`)를 대신하지 않는다. 013이 연결·해제 때 PATCH로 바꾼다. 친구 공개는 MVP2다. |
+| watchConnected, friendNotificationPublic | Boolean, Boolean | 초기 false. watchConnected는 사용자가 워치를 연결했는지 남긴 이력이며 현재 연결 상태(013 `WatchStatus`)를 대신하지 않는다. 013이 연결·해제 때 PATCH로 바꾼다. friendNotificationPublic은 014 "내 달리기 알리기"다(MVP2). |
+| friendNotificationReceive | Boolean | (1.2.0, 014) "친구 달리기 알림 받기". 초기 true. 서버 열 `friend_notification_receive boolean NOT NULL DEFAULT true`. 1.1.0 클라이언트가 PATCH에 넣지 않으면 유지한다. |
+| friendSharePromptedAt | Instant? | (1.2.0, 014) 첫 친구 질문에 답한 시각. 초기 null. 한 번 채우면 null로 되돌리지 않고, PATCH의 명시적 null은 무시한다. |
 
 주간 빈도는 스테이지 상태가 생긴 뒤 직접 덮어쓰지 않고 목표 변경 예약으로 보낸다(PATCH는 422 RESERVATION_REQUIRED). 축·목표 값·목표 거리는 스테이지 유무와 관계없이 PATCH로 바로 바꾼다(002 FR-018 개정, 2026-10-21). 닉네임·체중 등 즉시 적용 필드는 서버 수신 순서의 필드별 last-write다. PATCH의 필드 생략은 유지, nullable 필드의 명시적 null은 삭제다. profile 복원 응답에는 User.nickname과 stage·예약·이력을 함께 포함한다.
 
@@ -106,7 +108,7 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 | voiceLogs | List<VoiceLog> | `{at, phraseKey:String, text:String, triggerSignalId:Id?, metronomeRequested:Boolean, ruleVersion:String}`. 코치 검사 통과 문구만 사용. |
 | recommendation | Recommendation? | `{kind:MAINTENANCE/CHALLENGE/NONE, reason:String?, userChoice:String?, chosenAt:Instant?}`. 추천과 실제 선택을 분리해 보존한다. |
 | intervals | List<Interval>? | 순서·종류·예정 시간·목표 페이스/심박·조정 전 목표·실제 시작/끝·이동 시간·평균 페이스·범위 내 비율·심박 비율·판정 제외 사유. 상세 값은 007 소유, 비율 0~1. (1.1.0) `excludedReason` 코드: `PAUSED`, `SIGNAL_LOST`, `STOPPED_EXCLUDED`, `APP_GAP`, `UNFINISHED`. |
-| trackingEndReason | `USER/GOAL/SAFETY_LIMIT/STOP/APP_EXIT/PERMISSION_REVOKED/LOCATION_OFF/START_FAILED`? | 006의 종료·권한 회수·앱 종료 사유. 권한 회수 흔적을 보존한다. (1.1.0) 코드 목록을 고정했다. 진행 중 null. |
+| trackingEndReason | `USER/GOAL/SAFETY_LIMIT/STOP/APP_EXIT/PERMISSION_REVOKED/LOCATION_OFF/START_FAILED/PAUSE_TIMEOUT`? | 006의 종료·권한 회수·앱 종료 사유. 권한 회수 흔적을 보존한다. (1.1.0) 코드 목록을 고정했다. (1.2.0, 006) 일시정지를 오래 두어 자동 종료한 `PAUSE_TIMEOUT`(006 FR-032)을 더했다. 그 전 기록은 `USER`로 남아 있다. 진행 중 null. |
 | segments | List<TrackSegment> | (1.1.0) 신호 끊김·멈춤(판정 제외)·맞바람·앱 공백 구간(`SIGNAL_LOST/STOPPED_EXCLUDED/HEADWIND/APP_GAP`, 시작·끝 시각). 006만 쓰고 008·009는 읽기만 한다. 일시정지는 `pauses`에 두고 `Pause.kind`에 값을 더하지 않는다. 17절. |
 | completed, goalCompletedAt | Boolean?, Instant? | (1.1.0) 006 FR-039 축별 완료 여부(인터벌은 007 기준, 측정은 null)와 목표를 처음 채운 시각. 종료 뒤 바뀌지 않는다. 004 인정·012 XP 조건이 읽는다. |
 | cadenceValid, trackingRuleVersion | Boolean?, String? | (1.1.0) 케이던스를 판정에 쓸 수 있는지, 006 추적 규칙 버전. |
@@ -196,7 +198,7 @@ API 28에서 별도 동작 권한, API 32 이하 알림 runtime 권한처럼 OS�
 
 필드: `id:Id`, `userId:Id`, `kind:AI_FEEDBACK/TRAINING`, `textVersion:String`, `agreedAt:Instant`, `withdrawnAt:Instant?`, `withdrawalObservedAt:Instant?`, `serverReceivedAt:Instant`. 서버 수신 시각과 사용자가 철회한 기기 시각을 구분한다. withdrawnAt은 서버가 인정한 효력 시각이다. offline 철회가 있으면 전송 허용을 보수적으로 차단한다. agreedAt은 기기 동의 시각(1.1.0 `agreedObservedAt`)과 서버 수신 시각 중 이른 쪽이되 문구 발효 시각·같은 종류 이전 동의 시각보다 앞당기지 않고, 기기 시각이 없으면 서버 수신 시각이다. 그래서 offline 재동의 뒤 시작한 run도 허용된다.
 
-이력 전이는 `미동의 → 동의 행 추가 → 철회 시각 기록`, 재동의는 새 id다. 같은 종류·버전의 활성 행은 최대 하나. 새 버전 발효 시 이전 행을 삭제하지 않고 effective 상태를 `RECONSENT_REQUIRED`로 해석한다. 최신 버전 동의 전까지 외부 사용을 막되 앱은 계속 쓴다. 신규 가입은 AI_FEEDBACK 동의와 계정 생성을 원자적으로 저장한다. TRAINING 거절은 가입을 막지 않는다. 시작 snapshot 참조 + 서버 이력으로 목적별 허용을 계산하며 조회 때 과거 run의 동의 참조를 바꾸지 않는다.
+이력 전이는 `미동의 → 동의 행 추가 → 철회 시각 기록`, 재동의는 새 id다. 같은 종류·버전의 활성 행은 최대 하나. 새 버전 발효 시 이전 행을 삭제하지 않고 effective 상태를 `RECONSENT_REQUIRED`로 해석한다. 문서는 발효 시각이 가장 늦은 행이 효력을 갖고, 시각이 같으면 버전이 높은 행이 효력을 갖는다. `AI_FEEDBACK` 1.1.0(V36, S15P31E104-279)은 010 입력 항목을 모두 적은 출시 문구로, 출시 전이라 1.0.0과 같은 발효 시각을 써서 처음부터 효력을 갖는다. 출시 뒤 문구를 바꿀 때는 배포 시각 이후로 발효 시각을 둔다. 최신 버전 동의 전까지 외부 사용을 막되 앱은 계속 쓴다. 신규 가입은 AI_FEEDBACK 동의와 계정 생성을 원자적으로 저장한다. TRAINING 거절은 가입을 막지 않는다. 시작 snapshot 참조 + 서버 이력으로 목적별 허용을 계산하며 조회 때 과거 run의 동의 참조를 바꾸지 않는다.
 
 id 교체: `ConsentCreate`(openapi)에는 client id가 없어 서버가 새 id를 준다. 앱은 ack를 받은 Room 트랜잭션에서 로컬 동의 행과 남은 철회 요청을 서버 id로 옮기고, 한 번도 보내지 않은(PENDING·attempts 0) run start의 `aiConsentId`·`trainingConsentId`도 바꾼다. 한 번이라도 보낸 start는 서버가 이미 받았을 수 있어 바꾸지 않는다(시작 조건 불변, 6절). 서버는 ack 전 로컬 id처럼 이 계정 이력에 없는 동의 id를 참조한 start를 거절하지 않고 저장하되, 그 run의 해당 용도 전송은 허용하지 않는다(`ConsentPolicyService`, 사유 `CONSENT_UNKNOWN`). 참조한 동의의 종류가 필드와 다를 때만 422 `CONSENT_REFERENCE_INVALID`다.
 
@@ -206,7 +208,7 @@ id 교체: `ConsentCreate`(openapi)에는 client id가 없어 서버가 새 id�
 
 필드: `version:String`, `displayName:String`, `speechLevel:HAEYO`, `maxSentencesPerUtterance:Int=1`, `maxSpeechDurationMs:Long=3000`, `textWarningLength:Int=20`, `forbiddenExpressions:List<String>`, `safeStopPhrase:String`.
 
-표시명은 디자인 확정 전 `코치`, 안전 문구는 `멈추고 쉬어요`다. 질환명·원인 단정·의료 판단은 금지한다. 정적 문구와 AI 출력 모두 같은 규칙 버전을 남긴다. 음성 3초는 글자 수가 아닌 TTS 실측으로 통과시킨다. 010의 1~2문장 화면 출력도 문장별 규칙을 지키며 한 번의 음성 발화는 한 문장이다.
+표시명은 디자인 확정 전 `코치`, 안전 문구는 `멈추고 쉬어요`다. 질환명·원인 단정·의료 판단은 금지한다. 정적 문구와 AI 출력 모두 같은 규칙 버전을 남긴다. 음성 3초는 글자 수가 아닌 TTS 실측으로 통과시킨다. 010의 1~2문장 화면 출력도 문장별 규칙을 지키며 한 번의 음성 발화는 한 문장이다. 앱 `CoachPhraseRuleChecker`와 010 서버 `CoachRuleCheck`의 판정 일치는 같은 폴더의 공용 사례 `shared/coach/coach-phrase-cases.json`으로 양쪽 테스트에서 확인한다. 규칙 버전을 올리면 사례의 `rulesVersion`도 함께 올린다(S15P31E104-280).
 
 ## 16. 저장·전송 보조 모델과 상태 전이
 
@@ -224,7 +226,7 @@ Key Entities의 `달리기 기록 식별·시작 조건`과 `달리기 기록`�
 
 (1.1.0) 완료 이벤트: `RunRepository`는 run 완료를 Room에 커밋한 뒤 `RunCompleted(runId, origin)`을 Flow로 한 번 낸다. origin은 `LOCAL_FINISH`(이 기기에서 종료), `WATCH_TRANSFER`(워치만 달리기를 넘겨받아 저장), `SYNC_RESTORE`(로그인 뒤 전체 복원·다른 기기 변경분 수신으로 완료된 run을 처음 저장)다. 커밋이 실패하면 내지 않는다. 011 등 소비자는 runId로 중복을 걸러야 한다. 서버는 run 영역 반영 커밋 뒤 `RunAreaApplied(userId, runId, section, revision)`, 동의 철회 커밋 뒤 `ConsentWithdrawn(userId, consentId, kind, withdrawnAt)`, 계정 삭제 요청 커밋 뒤 `AccountDeletionRequested(userId, requestedAt)`를 Spring `ApplicationEvent`로 발행한다. 같은 mutationId 재전송(DUPLICATE)은 다시 발행하지 않는다.
 
-서버 batch는 항목별 트랜잭션이다. `start`는 최초 생성만, `tracking`은 기록 장치, `report`는 009, `judgement`는 004가 작성한다. 서버는 revision과 상태 전이·권한을 검증한다. 확정 snapshot·판정을 덮어쓰는 재전송은 거절하고 미확정 보충만 허용한다. (1.1.0) `endedAt`이 있는 run의 tracking은 종료 뒤 보충 묶음만 바꿀 수 있다: 009 `gapSplits`+`gapSource`(`Report.gapSource`), 008 `fatigueSignals`+`fatigueEvaluation`, 013 `heartRateSamples`(심박 공백 보충). Android는 `RunRepository.supplementTracking(id, TrackingSupplement)`으로만 쓰고, 서버는 바뀐 필드가 한 묶음 안에 있고 그 묶음을 아직 보충하지 않았을 때만 받아 묶음별 적용 여부를 run에 남긴다. 같은 묶음 두 번째 변경과 묶음 밖 필드 변경은 409다. 예외로 013 심박 묶음은 Health Connect 값이 늦게 들어오므로(종료 직후·10분 뒤·다음 앱 실행) 기존 표본을 그대로 두고 새 표본만 더하는 변경을 여러 번 받는다. 기존 표본을 바꾸거나 지우면 409다. 단, 워치 값(`WATCH_LIVE`·`WATCH_RETRY`)이 1초 안에 들어온 `HEALTH_CONNECT` 표본은 그 값으로 대체할 수 있다(013 FR-020). 재시도에서 확정 결과를 지우지 않는다. 다른 기기의 같은 run 수정 충돌은 원문을 로컬에 보존하고 최신 서버 값과 병합한다.
+서버 batch는 항목별 트랜잭션이다. `start`는 최초 생성만, `tracking`은 기록 장치, `report`는 009, `judgement`는 004가 작성한다. 서버는 revision과 상태 전이·권한을 검증한다. 확정 snapshot·판정을 덮어쓰는 재전송은 거절하고 미확정 보충만 허용한다. (1.1.0) `endedAt`이 있는 run의 tracking은 종료 뒤 보충 묶음만 바꿀 수 있다: 009 `gapSplits`+`gapSource`(`Report.gapSource`), 008 `fatigueSignals`+`fatigueEvaluation`, 013 `heartRateSamples`(심박 공백 보충)와 007이 그 심박으로 다시 계산한 `intervals[].inHeartRateRangeRatio`, 013 `cadenceSamples`(케이던스 공백 보충). Android는 `RunRepository.supplementTracking(id, TrackingSupplement)`으로만 쓰고, 서버는 바뀐 필드가 한 묶음 안에 있고 그 묶음을 아직 보충하지 않았을 때만 받아 묶음별 적용 여부를 run에 남긴다. 같은 묶음 두 번째 변경과 묶음 밖 필드 변경은 409다. 예외로 013 심박 묶음은 Health Connect 값이 늦게 들어오므로(종료 직후·10분 뒤·다음 앱 실행) 기존 표본을 그대로 두고 새 표본만 더하는 변경을 여러 번 받는다. 기존 표본을 바꾸거나 지우면 409다. 같은 묶음의 `intervals`는 개수·순서와 `inHeartRateRangeRatio` 밖의 값이 그대로여야 하고, 다른 값이 바뀌면 409(`TRACKING_FINALIZED`)다. 단, 워치 값(`WATCH_LIVE`·`WATCH_RETRY`)이 1초 안에 들어온 `HEALTH_CONNECT` 표본은 그 값으로 대체할 수 있다(013 FR-020). 013 케이던스 묶음도 워치가 끊긴 동안 잰 값을 다시 연결될 때 보내므로 기존 표본을 그대로 두고 새 표본만 더하는 변경을 여러 번 받는다. 기존 표본을 바꾸거나 지우면 409다. 재시도에서 확정 결과를 지우지 않는다. 다른 기기의 같은 run 수정 충돌은 원문을 로컬에 보존하고 최신 서버 값과 병합한다.
 
 (T179) 미종료 run 만료: 009 짧은 기록 "버리기"처럼 기기에서 지운 run은 서버에 시작 영역만 남는다. 서버 `RunExpiryJob`이 매시(UTC, `learnrun.run-expiry.cron`) `ended_at IS NULL AND expired_at IS NULL AND started_at < now - 24h`(`learnrun.run-expiry.after`)인 run에 `expired_at`을 쓰고 revision을 올려 change_log(RUN)를 남긴다. 행은 지우지 않는다. 만료된 run에 `endedAt`이 있는 tracking이 오면 평소처럼 받고 `expired_at`을 비운다(오프라인으로 늦게 온 기록 보호). 다른 영역 규칙은 그대로다. Android `InitialRestore`·`ChangePuller`는 `expiredAt != null && endedAt == null`인 run을 받으면, 그 run의 보내지 않은 outbox 행이 없고 이 기기에서 진행 중인 세션이 아닐 때 로컬 run과 딸린 행을 지운다. 보낼 행이 있으면 두고, 전송 뒤 서버가 만료를 푼다(T180).
 

@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.map
 class FakeAssessmentRepository : AssessmentRepository {
     var outcome: DomainResult<AssessmentOutcome> = DomainResult.Failure(DomainError.Conflict("RUN_NOT_FOUND"))
     var saveValidResult: DomainResult<LadderReservation> = DomainResult.Failure(DomainError.Unavailable())
+    var saveInvalidResult: DomainResult<MeasurementResult> = DomainResult.Failure(DomainError.Unavailable())
     var chooseResult: DomainResult<Unit> = DomainResult.Success(Unit)
     var reproposeResult: DomainResult<LadderReservation> = DomainResult.Failure(DomainError.Unavailable())
     val pending = MutableStateFlow<PendingAssessment?>(null)
@@ -36,7 +37,7 @@ class FakeAssessmentRepository : AssessmentRepository {
 
     override suspend fun saveInvalid(runId: RunId): DomainResult<MeasurementResult> {
         savedInvalid += runId
-        return DomainResult.Failure(DomainError.Unavailable())
+        return saveInvalidResult
     }
 
     override suspend fun saveValid(

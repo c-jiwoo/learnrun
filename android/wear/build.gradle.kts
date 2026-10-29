@@ -38,6 +38,16 @@ android {
         }
     }
 
+    // phone 앱과 같은 팀 공용 debug 키. Data Layer는 phone과 watch 서명이 같아야 통신한다.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = rootProject.file("keystore/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true

@@ -84,7 +84,7 @@ Epic: S15P31E104-208
 - [x] T033 [US1] `FeedbackPoller` 구현: 결과 화면이 보이는 동안 1초 간격 조회, 최종 상태·`resultOpenedAt+8초`·화면 이탈 중 먼저 오는 조건에서 종료 (android/core/data/src/main/kotlin/com/learnrun/core/data/feedback/FeedbackPoller.kt)
 - [x] T034 [US1] `FeedbackAiSource` 구현(009 `AiFeedbackSource`): 결과 화면 진입 때 `markResultOpened`로 처음 진입 시각을 받고 polling 시작, `resultOpenedAt+8초` 안에 받은 `Ready`만 `READY`로 내고 `markShownOnResult` 호출, 8초가 지나면 `EXPIRED`로 접고 polling 중단, 다시 열면 `shownOnResultAt`이 있는 run만 `READY`. 화면은 009 `AiFeedbackSlotSection`이 그린다 (android/feature/feedback/src/main/kotlin/com/learnrun/feature/feedback/FeedbackAiSource.kt)
 - [x] T035 [P] [US1] `AiFeedbackDetailSection` 구현: `Ready`면 문장만 표시, 재열람으로 요청하지 않음 (android/feature/feedback/src/main/kotlin/com/learnrun/feature/feedback/AiFeedbackDetailSection.kt)
-- [x] T036 [US1] 009 결과 화면에 `FeedbackAiSource`를 끼운다: 009 `ResultScreenModule`의 `AiFeedbackSource.Hidden` 기본값을 빼고(009 주석이 010 구현으로 바꾸라고 정함) `feature/feedback` Hilt 모듈이 binding을 내며 app이 `:feature:feedback`을 의존한다. 011 기록 상세는 아직 없어 `AiFeedbackDetailSection`은 미리보기와 테스트로만 확인한다 (android/feature/feedback/src/main/kotlin/com/learnrun/feature/feedback/di/FeedbackModule.kt)
+- [x] T036 [US1] 009 결과 화면에 `FeedbackAiSource`를 끼운다: 009 `ResultScreenModule`의 `AiFeedbackSource.Hidden` 기본값을 빼고(009 주석이 010 구현으로 바꾸라고 정함) `feature/feedback` Hilt 모듈이 binding을 내며 app이 `:feature:feedback`을 의존한다. 011 기록 상세도 `RecordsReadRepositoryImpl`에서 `FeedbackRepository.observe`를 받아 자체 `FeedbackContent`로 표시한다 (android/feature/feedback/src/main/kotlin/com/learnrun/feature/feedback/di/FeedbackModule.kt)
 
 **Checkpoint**: 동의 사용자의 정상 응답 경로가 서버·앱 양쪽에서 동작한다
 
@@ -147,20 +147,20 @@ Epic: S15P31E104-208
 
 ### Tests for User Story 4 ⚠️
 
-- [ ] T052 [P] [US4] 운영자 API 통합 테스트: `ROLE_OPERATOR` 없으면 403, 표본 응답에 `reviewItemId`만 있고 userId·runId·날짜 없음, `UNSUITABLE`+hide 시 결과 `HIDDEN`·`hiddenAt` (server/src/test/java/com/learnrun/feedback/admin/FeedbackAdminIntegrationTest.java)
-- [ ] T053 [P] [US4] 일시 중지 테스트: `generationEnabled=false`면 trigger·worker 모두 `PAUSED`·호출 0, 재개 뒤에도 그 행은 `PAUSED`, 기동 시 동의 문구 버전과 `input-items-v1.json` 버전이 다르면 `INPUT_ITEMS_VERSION_MISMATCH`로 중지 (server/src/test/java/com/learnrun/feedback/admin/FeedbackPauseIntegrationTest.java)
-- [ ] T054 [P] [US4] `FeedbackRetentionJob` 테스트: 91일 지난 행의 `inputSummary`·`rawResponse`·`validation`·표본 링크가 null/삭제되고 `purgeReason=RETENTION`, `feedback_results.sentences`는 유지 (server/src/test/java/com/learnrun/feedback/retention/FeedbackRetentionJobTest.java)
-- [ ] T055 [P] [US4] FR-021 저장 필드 Testcontainers 테스트: `GENERATED`·`FAILED`·`REJECTED`·`TIMED_OUT` 요청 행마다 문장(결과)·`inputSummary`·`latencyMs`·`status`·`failureReason`과 판정 기준 버전 `promptVersion`·`inputItemsVersion`·`validatorVersion`·`coachRulesVersion`이 비어 있지 않게 저장되고, 활성 버전을 바꾼 뒤 만든 행은 새 버전을 담는다 (server/src/test/java/com/learnrun/feedback/application/FeedbackStoredVersionsIntegrationTest.java)
-- [ ] T056 [P] [US4] 앱 `HIDDEN` 처리 테스트: `FakeFeedbackApi` 감춤 시나리오에서 `HIDDEN` 수신 시 Room `sentences`가 비고 `Empty(HIDDEN)`을 내보내며, 결과 화면·011 상세 모두 빈 자리 (android/core/data/src/test/kotlin/com/learnrun/core/data/feedback/FeedbackHiddenTest.kt)
+- [x] T052 [P] [US4] 운영자 API 통합 테스트: 운영자 세션이 없거나 앱 토큰이면 016 계약에 따라 401, 표본 응답에 `reviewItemId`만 있고 userId·runId·날짜 없음, `UNSUITABLE`+hide 시 결과 `HIDDEN`·`hiddenAt`. 판정·감춤 이력 저장과 실패 시 롤백, 잠긴 요청의 추출 제외 검증 (server/src/test/java/com/learnrun/feedback/admin/FeedbackAdminIntegrationTest.java)
+- [x] T053 [P] [US4] 일시 중지 테스트: `generationEnabled=false`면 trigger·worker 모두 `PAUSED`·호출 0, 재개 뒤에도 그 행은 `PAUSED`, 기동 시 동의 문구 버전과 `input-items-v1.json` 버전이 다르면 `INPUT_ITEMS_VERSION_MISMATCH`로 중지 (server/src/test/java/com/learnrun/feedback/admin/FeedbackPauseIntegrationTest.java)
+- [x] T054 [P] [US4] `FeedbackRetentionJob` 테스트: 91일 지난 행의 `inputSummary`·`rawResponse`·`validation`·표본 링크가 null/삭제되고 `purgeReason=RETENTION`, `feedback_results.sentences`는 유지. 잠긴 요청의 건너뛰기·재시도와 배치별 commit·부분 실패 경계 검증 (server/src/test/java/com/learnrun/feedback/retention/FeedbackRetentionJobTest.java, FeedbackPurgeBatchTest.java)
+- [x] T055 [P] [US4] FR-021 저장 필드 embedded PostgreSQL 테스트: `GENERATED`·`FAILED`·`REJECTED`·`TIMED_OUT` 요청에 `inputSummary`·`latencyMs`·`status`와 판정 기준 버전 `promptVersion`·`inputItemsVersion`·`validatorVersion`·`coachRulesVersion`을 남긴다. 성공은 문장이 있고 `failureReason=null`, 나머지는 문장이 비고 실패 사유가 있다. 새 템플릿으로 처리하는 이전 배포의 대기 요청도 실제 사용한 버전을 담는다 (server/src/test/java/com/learnrun/feedback/application/FeedbackStoredVersionsIntegrationTest.java)
+- [x] T056 [P] [US4] 앱 `HIDDEN` 처리 테스트: `FakeFeedbackApi` 감춤 시나리오에서 `HIDDEN` 수신 시 Room `sentences`가 비고 `Empty(HIDDEN)`을 내보내며, 결과 화면·011 상세 모두 빈 자리 (android/core/data/src/testFake/kotlin/com/learnrun/core/data/feedback/FeedbackHiddenTest.kt, android/feature/feedback/src/test/kotlin/com/learnrun/feature/feedback/AiFeedbackSlotEmptyStateTest.kt, 009 ResultSectionsTest, 011 RecordsListDetailTest)
 
 ### Implementation for User Story 4
 
-- [ ] T057 [US4] 운영자 인증: 001 Google 로그인 계정 중 `operator.subjects` 목록에 `ROLE_OPERATOR` 부여, `/api/v1/admin/feedback/**` 보호 (server/src/main/java/com/learnrun/feedback/admin/OperatorAuthorityConfig.java)
-- [ ] T058 [US4] `GET`·`PUT /admin/feedback/settings`와 `feedback_settings_history` 기록, trigger·worker의 `PAUSED` 처리 구현 (server/src/main/java/com/learnrun/feedback/admin/FeedbackSettingsController.java)
-- [ ] T059 [US4] 기동 시 `input-items-v1.json`의 동의 문구 버전과 현재 effective 동의 문서 버전을 비교해 다르면 생성 중지·경고 (server/src/main/java/com/learnrun/feedback/application/InputItemsVersionGuard.java)
-- [ ] T060 [US4] `POST /admin/feedback/samples`(기간 내 무작위 추출, 추출 시점 값 복사, `reviewerSubjectHash`)와 `PUT /admin/feedback/review-items/{id}`(판정·감춤) 구현 (server/src/main/java/com/learnrun/feedback/admin/FeedbackReviewController.java)
-- [ ] T061 [US4] `FeedbackRetentionJob`에 90일 정리 추가(T072의 매시 실행·`FeedbackPurgeService` 재사용): 90일 지난 요청의 입력 요약·응답 원문·검사 상세·표본 링크 정리, `purgedAt`·`purgeReason=RETENTION` 기록 (server/src/main/java/com/learnrun/feedback/retention/FeedbackRetentionJob.java)
-- [ ] T062 [US4] 앱 `HIDDEN` 처리 구현: 증분 조회·polling에서 `HIDDEN`을 받으면 Room `sentences`를 지우고 `Empty(HIDDEN)`으로 변환해 결과 화면·011 상세 모두 빈 자리로 바꾼다 (android/core/data/src/main/kotlin/com/learnrun/core/data/feedback/DefaultFeedbackRepository.kt)
+- [x] T057 [US4] 운영자 인증: 016의 독립 운영자 세션·`learnrun.operator.subjects`·`ROLE_OPERATOR`를 재사용해 `/api/v1/admin/feedback/**` 보호. 앱 access token은 거부한다 (server/src/main/java/com/learnrun/admin/auth/AdminSecurityConfig.java, OperatorAuthorityIntegrationTest.java)
+- [x] T058 [US4] `GET`·`PUT /admin/feedback/settings`와 `feedback_settings_history` 기록, trigger·worker의 `PAUSED` 처리 구현 (server/src/main/java/com/learnrun/feedback/admin/FeedbackSettingsController.java)
+- [x] T059 [US4] 기동 시 `input-items-v1.json`의 동의 문구 버전과 현재 effective 동의 문서 버전을 비교해 다르면 생성 중지·경고. 공통 `InputItemsVersionPolicy`를 사용하고, 재개는 `FeedbackSettingsService`에서 설정 행을 잠근 뒤 검사한다. 서비스 직접 호출과 worker 호출 직전에도 버전 불일치를 우회하지 못하게 한다 (server/src/main/java/com/learnrun/feedback/application/InputItemsVersionGuard.java, FeedbackSettingsService.java)
+- [x] T060 [US4] `POST /admin/feedback/samples`(기간 내 무작위 추출, 추출 시점 값 복사, `reviewerSubjectHash`)와 `PUT /admin/feedback/review-items/{id}`(판정·감춤) 구현. V35로 표본 메타데이터와 판정·감춤 수행자 해시 이력을 보존하고 잠긴 요청은 추출에서 제외한다 (server/src/main/java/com/learnrun/feedback/admin/FeedbackReviewController.java)
+- [x] T061 [US4] `FeedbackRetentionJob`에 90일 정리 추가(T072의 매시 실행·`FeedbackPurgeService` 재사용): 90일 지난 요청의 입력 요약·응답 원문·검사 상세·표본 링크 정리, `purgedAt`·`purgeReason=RETENTION` 기록. 최대 200건씩 별도 트랜잭션으로 커밋하고 잠긴 행은 다음 실행에 재시도한다. 호출 중 정리가 겹쳐도 worker가 민감 컬럼을 다시 채우지 않는다 (server/src/main/java/com/learnrun/feedback/retention/FeedbackRetentionJob.java)
+- [x] T062 [US4] 앱 `HIDDEN` 처리 구현: 증분 조회·polling에서 `HIDDEN`을 받으면 Room `sentences`를 지우고 `Empty(HIDDEN)`으로 변환해 결과 화면·011 상세 모두 빈 자리로 바꾼다. 조회·보강 요청·증분 동기화의 응답이 뒤집혀도 서버 revision 비교와 저장을 한 트랜잭션에서 처리해 과거 응답과 감춤 해제를 막는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/feedback/DefaultFeedbackRepository.kt, FeedbackDao.kt, android/core/data/src/test/kotlin/com/learnrun/core/data/feedback/FeedbackResultOrderingTest.kt)
 
 **Checkpoint**: 운영 점검·감춤·일시 중지·버전 기록·보관 정리가 동작한다
 
@@ -170,14 +170,15 @@ Epic: S15P31E104-208
 
 **Purpose**: SC-001·SC-007 측정, GMS adapter(플래그 뒤), 계정 삭제 연동, 전체 검증
 
-- [ ] T063 [P] 반응 서버 통합 테스트: 필드별 첫 non-null 유지, `resultOpenedAt`은 상태와 관계없이 저장, 요청 행이 없으면 409 `FEEDBACK_NOT_READY`, `GENERATED`가 아닌데 `shownOnResultAt`·`helpfulAt`이면 422 `NOT_GENERATED`, `shownOnResultAt` 없이 `helpfulAt`만 오면 422 `NOT_SHOWN_ON_RESULT` (server/src/test/java/com/learnrun/feedback/api/FeedbackReactionIntegrationTest.java)
-- [ ] T064 [P] 앱 반응 테스트: 결과 화면 진입 때 `markResultOpened` 1회(`ConsentOff`·`NOT_APPLICABLE`이면 0회), 문장 첫 노출 때 `markShownOnResult` 1회, 버튼 두 번 눌러도 `helpfulAt` 하나, 각 mutation이 outbox에 쌓임, 011 상세에서는 반응을 만들지 않음 (android/feature/feedback/src/test/kotlin/com/learnrun/feature/feedback/FeedbackReactionTest.kt)
-- [ ] T065 "도움이 됐어요" 반응 서버 구현: `PUT /me/runs/{runId}/feedback/reaction` 필드별 첫 non-null 유지와 T063의 409·422 규칙 (server/src/main/java/com/learnrun/feedback/api/FeedbackReactionController.java)
-- [ ] T066 앱 반응 구현: AI 자리 진입 때 `markResultOpened`, 결과 화면 첫 노출 때 `markShownOnResult`, 버튼 누르면 `markHelpful`, 001 outbox로 전송, 두 번 눌러도 값 하나 (android/feature/feedback/src/main/kotlin/com/learnrun/feature/feedback/AiFeedbackSlotViewModel.kt)
-- [ ] T067 `GmsFeedbackProvider` 구현: chat completion 형태(system·user 메시지, temperature 0.3, 최대 출력 200 토큰 초안), 동시 실행 2·초당 1회 limiter, credential은 환경 변수에서만 읽음. `feedback.provider=gms`와 설정이 모두 채워졌을 때만 켜지며 모델·endpoint·rate limit·보관 정책 확인 전까지 운영 설정에서 끈 상태로 둔다. T008 계약 테스트를 MockWebServer로 통과 (server/src/main/java/com/learnrun/feedback/adapter/gms/GmsFeedbackProvider.java)
-- [ ] T068 [P] 001 계정 삭제 절차에 `feedback_*` 테이블과 Room `feedback_results`·`feedback_reactions` 삭제 포함 (server/src/main/java/com/learnrun/feedback/application/FeedbackAccountDeletionHandler.java)
-- [ ] T069 [P] 지표 조회 SQL 작성: SC-001 결과 화면 진입부터 문장 표시까지(`shownOnResultAt - resultOpenedAt ≤ 8초`) 비율과 보조 지표(서버 기준 `displayOnResult` 비율, 서버 반영 지연), SC-004 `UNSUITABLE` 비율, SC-007 `helpfulAt`/`shownOnResultAt` (server/src/main/resources/feedback/metrics.sql)
-- [ ] T070 quickstart 1~29 시나리오를 fake provider로 실행하고 시나리오별 결과·확인 일시·실패 원인을 결과 기록 파일로 남긴다 (specs/010-ai-feedback/verification.md)
+- [x] T063 [P] 반응 서버 통합 테스트: 필드별 첫 non-null 유지, `resultOpenedAt`은 상태와 관계없이 저장, 요청 행이 없으면 409 `FEEDBACK_NOT_READY`, `GENERATED`가 아닌데 `shownOnResultAt`·`helpfulAt`이면 422 `NOT_GENERATED`, `shownOnResultAt` 없이 `helpfulAt`만 오면 422 `NOT_SHOWN_ON_RESULT` (server/src/test/java/com/learnrun/feedback/api/FeedbackReactionIntegrationTest.java)
+- [x] T064 [P] 앱 반응 테스트: 결과 화면 진입 때 `markResultOpened` 1회(`ConsentOff`·`NOT_APPLICABLE`이면 0회), 문장 첫 노출 때 `markShownOnResult` 1회, 버튼 두 번 눌러도 `helpfulAt` 하나, 각 mutation이 outbox에 쌓임, 011 상세에서는 반응을 만들지 않음 (android/feature/feedback/src/test/kotlin/com/learnrun/feature/feedback/FeedbackReactionTest.kt)
+- [x] T065 "도움이 됐어요" 반응 서버 구현: `PUT /me/runs/{runId}/feedback/reaction` 필드별 첫 non-null 유지와 T063의 409·422 규칙 (server/src/main/java/com/learnrun/feedback/api/FeedbackReactionController.java)
+- [x] T066 앱 반응 구현: AI 자리 진입 때 `markResultOpened`, 결과 화면 첫 노출 때 `markShownOnResult`, 버튼 누르면 `markHelpful`, 001 outbox로 전송, 두 번 눌러도 값 하나. 기존 009 `ResultViewModel`·AI 카드와 010 `FeedbackAiSource`·`FeedbackReactionMutation`을 연결한다 (android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultViewModel.kt, android/feature/feedback/src/main/kotlin/com/learnrun/feature/feedback/FeedbackAiSource.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/feedback/FeedbackReactionMutation.kt)
+- [x] T067 `GmsFeedbackProvider` 구현: chat completion 형태(system·user 메시지, temperature 0.3, 최대 출력 200 토큰 초안), 동시 실행 2·초당 1회 limiter, credential은 환경 변수에서만 읽음. `feedback.provider=gms`와 설정이 모두 채워졌을 때만 켜지며 모델·endpoint·rate limit·보관 정책 확인 전까지 운영 설정에서 끈 상태로 둔다. T008 계약 테스트를 MockWebServer로 통과 (server/src/main/java/com/learnrun/feedback/adapter/gms/GmsFeedbackProvider.java)
+- [x] T068 [P] 001 계정 삭제 절차에 `feedback_*` 테이블과 Room `feedback_results`·`feedback_reactions` 삭제 포함. 서버는 `AccountPurgeJob`·FK cascade, 앱은 `UserDatabaseProvider.delete`로 기존 계정별 DB 삭제를 사용한다. 별도 handler는 중복 추가하지 않는다 (server/src/test/java/com/learnrun/feedback/FeedbackAccountDeletionIntegrationTest.java, android/core/data/src/test/kotlin/com/learnrun/core/data/feedback/FeedbackAccountStorageTest.kt)
+- [x] T069 [P] 지표 조회 SQL 작성: SC-001 결과 화면 진입부터 문장 표시까지(`shownOnResultAt - resultOpenedAt ≤ 8초`) 비율과 보조 지표(서버 기준 `displayOnResult` 비율, 서버 반영 지연), SC-004 `UNSUITABLE` 비율, SC-007 `helpfulAt`/`shownOnResultAt` (server/src/main/resources/feedback/metrics.sql)
+- [x] T070 quickstart 1~29 시나리오를 fake provider로 실행하고 시나리오별 결과·확인 일시·실패 원인을 결과 기록 파일로 남긴다 (specs/010-ai-feedback/verification.md)
+- [ ] T075 T070에서 실제 달리기·기기 상태가 필요해 남긴 quickstart 12번(비행기 모드로 종료 뒤 복구), 22번(무효 측정에서 요청 행·AI 자리 없음), 28번(결과 화면 "도움이 됐어요" 버튼으로 보낸 `helpfulAt` 왕복·두 번 눌러도 값 하나)을 기기와 로컬 서버로 확인해 결과 기록 파일에 남긴다. 종료 뒤 sync 요청 누락 수정 뒤 진행 (specs/010-ai-feedback/verification.md)
 
 ---
 
@@ -199,14 +200,14 @@ Epic: S15P31E104-208
 - **001 계약 1.1.0 사용 항목**
   - `FeedbackProvider` port 선언(시그니처는 contracts/feedback-provider.md, 구현·fake·`ConsentGate`·`feedback.provider`는 010): T008~T010, T013, T067
   - `Report.improvement`(009가 씀), `Tracking.fatigueEvaluation`(008이 씀), `CheckIn.painAreas`(005가 씀): T018, T024
-  - 운영자 인증(`ROLE_OPERATOR`)은 010 안에서 설정 기반으로 시작하고, 001 인증 체계로 옮길 필요가 생기면 001에 추가 요청한다: T057
+  - 운영자 인증(`ROLE_OPERATOR`)은 016의 독립 운영자 세션과 허용 목록을 재사용한다. 010 전용 인증 체인은 두지 않는다: T057
   - `Tracking.intervalSummary`(007이 씀): T006, T018, T024. clarify(2026-10-22)로 인터벌 run 입력에 넣는다.
 
 ### 다른 spec 연동(통합 때 확인할 것)
 
 010만 고치고 다른 spec 파일은 건드리지 않았다. 아래는 통합할 때 해당 spec 담당과 맞춰야 하는 항목이다.
 
-- **001 동의 문구 버전(인터벌 항목)**: clarify(2026-10-22)로 인터벌 결과(빠른 구간 평균 달성률·통과·계획/끝낸 구간 수·완료)를 입력에 넣는다. 001 `AI_FEEDBACK` 동의 문구(V5 seed `1.0.0`)에는 이 항목 설명이 없으므로 001이 문구를 고치고 버전을 올려야 한다(spec FR-008, research R4). 그 전까지 `input-items-v1.json`의 `consentTextVersion`은 `1.0.0`으로 두되 항목 파일에 `pendingConsentUpdate`로 표시하고, 운영 환경에서는 001 문구 반영 전에 생성을 켜지 않는다. 001 담당 확인 필요.
+- **001 동의 문구 버전(인터벌 항목)**: clarify(2026-10-22)로 인터벌 결과(빠른 구간 평균 달성률·통과·계획/끝낸 구간 수·완료)를 입력에 넣는다. 001 `AI_FEEDBACK` 동의 문구(V5 seed `1.0.0`)에는 이 항목 설명이 없으므로 001이 문구를 고치고 버전을 올려야 한다(spec FR-008, research R4). 그 전까지 `input-items-v1.json`의 `consentTextVersion`은 `1.0.0`으로 두되 항목 파일에 `pendingConsentUpdate`로 표시하고, 운영 환경에서는 001 문구 반영 전에 생성을 켜지 않는다. **반영 완료(S15P31E104-279)**: 001이 V36으로 `AI_FEEDBACK` 1.1.0을 더해 실제 입력 항목을 모두 적었고, 항목 파일을 `1.1.0`으로 올리고 `pendingConsentUpdate`를 지웠다(research R4). 남은 운영 조건은 GMS 보관·국외 처리 확인(research R10)이다.
 - **001 Flyway 번호**: 010 tasks 초안의 `V010_1__feedback.sql`은 Flyway가 10.1로 읽어 dev에 이미 있는 V22·V23보다 앞선다. 기존 DB에서는 out-of-order로 검증에 실패하므로 정수 다음 번호(V24)를 쓴다. 여러 spec이 동시에 migration을 추가하면 같은 번호가 겹칠 수 있으니, 번호 배정 규칙(예: spec별 대역)을 001과 정해야 한다.
 - **001 동의 철회 이벤트(철회 정리)**: `FeedbackPurgeService`(T072)가 001이 이미 발행하는 `ConsentWithdrawn(userId, consentId, kind, withdrawnAt)`(001 T071·T122)을 받아 그 동의 행에 묶인 요청만 정리하고, 매시 job은 001 `consent_records`의 `withdrawn_at`을 읽어 놓친 것을 다시 훑는다. 001 표를 쓰지는 않는다. 이벤트 발행 시점(커밋 뒤)이 바뀌면 001 담당과 맞춘다.
 - **001 계정 삭제**: 001 `AccountPurgeJob`은 `users` 행을 지우고 사용자 소유 표를 FK cascade로 지운다. V24의 사용자 소유 표(`feedback_requests`·`feedback_results`·`feedback_reactions`)는 `runs (id, user_id)` 복합 FK cascade로 함께 지워지고, `feedback_review_links`도 요청 삭제로 따라 지워진다(T004 테스트). 계정 식별자가 없는 `feedback_review_items`는 V24 트리거(`feedback_requests_delete_review_items`)가 요청 삭제 직전 함께 지운다(!106 리뷰 반영). 보관·철회 정리는 링크와 항목 입력 요약만 지워 판정 기록은 남긴다.
@@ -215,12 +216,12 @@ Epic: S15P31E104-208
 - **Room DB version**: 010은 처음 Room을 6→7로 올렸지만, dev에 009 U1이 먼저 7(`run_upload_holds`)을 넣어 병합 때 겹쳤다. 009의 7을 그대로 두고 010을 7→8(AutoMigration, `feedback_results`·`feedback_reactions`)로 다시 올렸다. 다른 spec이 같은 시기에 8을 쓰면 나중에 합치는 쪽이 다음 번호로 올린다. `LearnRunDatabaseMigrationTest`(androidTest)는 에뮬레이터가 없어 컴파일만 확인했고, JVM 테스트 `StageMigrationsTest`(004)에 7→8 케이스를 더해 앱 builder로 실제 migration을 확인했다. 이 테스트와 `RunSessionsSchemaTest`(006)는 최종 DB version을 숫자로 검사해 version을 올릴 때마다 함께 고쳐야 한다(009가 6·7로 올릴 때와 같은 방식, T015).
 - **007 인터벌 요약 값**: 010은 `tracking.intervalSummary`의 `fastAverageRatio`·`passed`·`finishedWorkSegments`·`plannedWorkSegments`·`completed`를 그대로 읽는다. 007이 종료 시 이 값을 채우지 않으면 인터벌 run 입력이 null로 나간다.
 - **009 AI 자리 모델**: 009 U1이 `core/domain/report/slot`에 `AiFeedbackSource`(`observe(runId): Flow<AiFeedbackSlot>`)와 `AiFeedbackSlot`·`AiFeedbackState`를 두고 기본값 `Hidden`을 쓴다. 010 US1(T032·T034)은 `FeedbackRepository`를 이 자리 모델로 바꾸는 구현을 009 결과 화면에 넣는 방식으로 연결한다. 로딩 표시·8초 뒤 접힘 상태가 009 `AiFeedbackState`에 있는지 009 담당과 맞춘다.
-- **009 AI 자리 렌더링(US1에서 확인)**: 009 `AiFeedbackSlotSection`은 `WAITING`을 작은 대기 문구 한 줄로, `READY`를 카드로 그려 두 상태의 높이가 다르다. 010 spec FR-016(기다리는 동안 문장 2개·60자 기준 고정 높이, 도착해도 아래 항목이 밀리지 않음)을 지키려면 009가 `WAITING`·`READY`를 같은 높이 자리로 그려야 한다. 010은 009 화면 코드를 고치지 않았다. 동의 안내(`ConsentOff`, US3)를 나타낼 상태도 009 `AiFeedbackState`에 없어 US3 때 009와 맞춘다.
+- **009 AI 자리 렌더링(S15P31E104-277)**: 009 `AiFeedbackSlotSection`은 `WAITING`·`READY`를 같은 카드로 그린다. 최대 2문장·각 60자와 반응 버튼을 현재 폭·글꼴 배율로 미리 측정해 고정 높이를 확보하며, 문장이 도착해도 아래 항목이 밀리지 않는다(FR-016). 8초 경과·실패 상태에서는 접는다. 미동의 안내 연결은 별도 이슈 S15P31E104-276을 따른다.
 - **009 결과 화면 AI 자리**: AI 자리는 기다리는 동안 고정 높이 로딩 표시를 두고, 8초가 지나거나 실패하면 오류 문구 없이 접힌다(spec FR-016). 접힐 때 아래 항목이 한 번 위로 올라오므로 009 화면 배치와 스크린샷 테스트 기준을 맞춘다.
-- **001 코치 규칙 검사기(서버)**: research R6 5단계는 001 `CoachPhraseRuleChecker`를 쓰라고 했지만 서버에는 001 규칙 파일 로더(`CoachRules`)만 있고 검사기는 앱(`DefaultCoachPhraseRuleChecker`)에만 있다. 010은 001 코드를 고치지 않고 앱 검사기의 텍스트 규칙(표시명·해요체·금지 표현)을 `feedback/validation/CoachRuleCheck`로 옮겼다(T043). 001이 규칙을 바꾸면 두 구현을 함께 고쳐야 하므로, 서버 공용 검사기를 001이 둘지 001 담당과 정한다.
-- **009 동의 안내 자리(US3)**: `FeedbackView.ConsentOff`면 결과 화면 AI 자리에 010 `AiFeedbackConsentNotice`(안내 한 줄 + 설정 링크)를 그려야 한다(spec FR-016·FR-018). 009 `AiFeedbackState`에 이 상태가 없어 010 `FeedbackAiSource`는 지금 `HIDDEN`을 낸다. 009가 상태(예: `CONSENT_OFF`)를 더하고 그 상태에서 이 컴포넌트를 그리며, 링크는 001 설정 > 개인정보·동의 화면 경로로 보내야 한다. 안내 줄도 AI 자리와 같은 높이로 둘지 009 화면 기준과 맞춘다.
+- **001 코치 규칙 검사기(서버)**: research R6 5단계는 001 `CoachPhraseRuleChecker`를 쓰라고 했지만 서버에는 001 규칙 파일 로더(`CoachRules`)만 있고 검사기는 앱(`DefaultCoachPhraseRuleChecker`)에만 있다. 010은 001 코드를 고치지 않고 앱 검사기의 텍스트 규칙(표시명·해요체·금지 표현)을 `feedback/validation/CoachRuleCheck`로 옮겼다(T043). 001이 규칙을 바꾸면 두 구현을 함께 고쳐야 한다. S15P31E104-280에서 서버 공용 검사기를 001이 따로 두지 않고, 두 구현이 공용 사례 `shared/coach/coach-phrase-cases.json`을 함께 통과하는 방식으로 정했다(research R6 결정). 규칙·검사 로직을 바꿀 때는 이 사례를 먼저 늘린다.
+- **009 동의 안내 자리(S15P31E104-276)**: `FeedbackView.ConsentOff`는 `FeedbackAiSource`에서 별도 `CONSENT_OFF`로 변환한다. app이 `ResultScreenSlots.aiFeedbackConsentNotice`에 기존 010 `AiFeedbackConsentNotice`와 개인정보·동의 설정 이동을 연결한다(FR-016·FR-018). 미동의 안내는 로딩·완료 카드가 아닌 안내 한 줄과 링크이며, 진입·노출 반응과 polling은 만들지 않는다. 안내는 지금 AI 동의가 꺼져 있을 때만 보이고, 동의를 켜고 돌아오면 자리를 감춘다. 기다리는 중 미동의가 되면 polling을 멈춘다. 무효 측정·운영자 감춤에는 이 안내를 표시하지 않는다.
 - **005 통증 부위**: 통증 원인 검사(`pain-cause-lexicon-v1.json`, T043)의 부위 단어는 005 `PainArea`(무릎·발목·발바닥·정강이·종아리·허벅지·허리)를 포함한다. 005가 부위를 늘리면 lexicon도 같이 늘린다.
-- **011 기록 상세**: 결과 화면 진입 8초 뒤 도착한 문장은 011 상세에서만 보인다(spec FR-014). 011 상세에 `AiFeedbackDetailSection(view)`을 끼울 자리가 필요하고, 011 ViewModel이 `FeedbackRepository.observe(runId)`를 모아 넘긴다(상세는 요청·polling·반응 기록을 하지 않는다).
+- **011 기록 상세**: `RecordsReadRepositoryImpl`이 `FeedbackRepository.observe(runId)`를 모아 넘기고, `RecordDetailScreen`의 `FeedbackContent`가 Ready·Waiting·ConsentOff·Empty를 표시한다. `Empty(HIDDEN)`이면 제목과 문장을 그리지 않는다. 별도 컴포넌트를 추가로 끼울 필요는 없으며, 상세는 요청·polling·반응 기록을 하지 않는다. 실제 화면의 Ready→HIDDEN 전환은 `RecordsListDetailTest`로 확인한다.
 
 ### Within Each User Story
 

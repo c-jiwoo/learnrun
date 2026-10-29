@@ -28,6 +28,8 @@ data class RunUiState(
     val notices: Set<RunNotice> = emptySet(),
     // 008 요청을 켜지 않고 제안만 했으면 true(FR-028).
     val metronomeSuggested: Boolean = false,
+    // 위치 서비스가 꺼져 기록을 멈췄으면 true(FR-008). 엔진 이벤트(LocationUnavailable) 연결 전이라 아직 화면 미리보기에서만 켠다.
+    val locationLost: Boolean = false,
 )
 
 enum class RunNotice {
@@ -76,7 +78,7 @@ class RunViewModel
 
         fun resume() = launch { controller.resume() }
 
-        /** 길게 누르기(1.5초)를 마쳤을 때만 부른다. */
+        /** 일반 달리기는 길게 누르기(1.5초), 측정은 전용 종료 버튼에서 부른다. */
         fun finish() = launch { controller.finish() }
 
         fun recover(decision: RecoveryDecision) = launch { controller.recover(decision) }

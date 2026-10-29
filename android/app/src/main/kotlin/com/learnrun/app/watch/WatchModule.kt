@@ -13,6 +13,7 @@ import com.learnrun.core.data.health.HealthWeightImportCoordinator
 import com.learnrun.core.data.health.WeightImportOutcome
 import com.learnrun.core.data.watch.GmsWatchDataLayerClient
 import com.learnrun.core.data.watch.GmsWatchMessageChannel
+import com.learnrun.core.data.watch.PendingHeartRateBackfillStore
 import com.learnrun.core.data.watch.PendingWatchDeletionStore
 import com.learnrun.core.data.watch.PhoneWatchConnection
 import com.learnrun.core.data.watch.PhoneWatchPrepSender
@@ -202,30 +203,59 @@ abstract class WatchModule {
             runs: RunRepository,
             healthConnect: HealthConnectPermissionStore,
             notifications: HeartRateBackfillNotifications,
-            clock: Clock,
+            pending: PendingHeartRateBackfillStore,
+            databases: UserDatabaseProvider,
             writer: WatchHeartRateWriter,
         ): WatchBackfillCoordinator =
-            WatchBackfillCoordinator(runs, HealthConnectHeartRateReader(context), healthConnect, notifications, clock, writer = writer)
+            WatchBackfillCoordinator(
+                runs,
+                HealthConnectHeartRateReader(context),
+                healthConnect,
+                notifications,
+                pending,
+                databases::currentUserId,
+                writer,
+            )
 
-        // 계정 DB가 열릴 때와 기록이 끝날 때 심박 공백 보충을 건다(T026). LearnRunApplication이 install한다.
+        @Provides
+        @Singleton
+        fun pendingHeartRateBackfillStore(
+            @ApplicationContext context: Context,
+        ): PendingHeartRateBackfillStore =
+            PendingHeartRateBackfillStore(context.getSharedPreferences(PendingHeartRateBackfillStore.PREFS_NAME, Context.MODE_PRIVATE))
+
+        @Provides
+        @IntoSet
+        fun pendingHeartRateDeletionHook(pending: PendingHeartRateBackfillStore): AccountDeletionHook = pending
+
+        // 앱이 화면에 나온 횟수를 센다. 체중 가져오기와 심박 보충을 앱을 열 때마다 건다(FR-018·FR-027). LearnRunApplication이 install한다.
+        @Provides
+        @Singleton
+        fun appOpenTracker(): AppOpenTracker = AppOpenTracker()
+
+        // 앱을 열 때와 기록이 끝날 때 심박 공백 보충을 건다(T026). LearnRunApplication이 install한다.
         @Provides
         @Singleton
         fun watchBackfillStartup(
             @ApplicationContext context: Context,
             databases: UserDatabaseProvider,
+            appOpens: AppOpenTracker,
             runs: RunRepository,
             coordinator: WatchBackfillCoordinator,
+            permissions: HealthConnectPermissionStore,
             retry: WatchRetryCollector,
         ): WatchBackfillStartup =
             WatchBackfillStartup(
                 accounts = databases.current.map { it?.userId },
+                opens = appOpens.opens,
+                refreshGate = AppOpenSyncGate { permissions.refresh().heartRate },
                 completions = runs.completedEvents,
                 // 워치 재전송 값을 먼저 넣은 뒤 남은 공백만 Health Connect로 채운다(FR-020).
                 backfill = {
                     retry.settle(it)
                     coordinator.backfill(it)
                 },
-                backfillRecent = { coordinator.backfillRecent().values.none { outcome -> outcome.retryLater } },
+                backfillRecent = { coordinator.backfillRecent() },
                 scheduleRetry = { WatchSyncWorker.enqueue(context, it) },
                 scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
             )
@@ -314,6 +344,7 @@ abstract class WatchModule {
         @Provides
         @Singleton
         fun watchAccountDeletionCoordinator(
+            @ApplicationContext context: Context,
             store: PendingWatchDeletionStore,
             channel: GmsWatchMessageChannel,
             links: WatchLinkStore,
@@ -340,6 +371,10 @@ abstract class WatchModule {
                         .map { },
                 clock = clock,
                 scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+                // 앱 프로세스가 없어도 다시 보내도록 남은 요청이 있는 동안만 주기 작업을 둔다.
+                onPendingChanged = { pending ->
+                    if (pending) WatchDeletionRetryWorker.schedule(context) else WatchDeletionRetryWorker.cancel(context)
+                },
                 ids = ids,
             )
 
@@ -374,6 +409,7 @@ abstract class WatchModule {
             records: Optional<WeightRecordRepository>,
             permissions: HealthConnectPermissionStore,
             clock: Clock,
+            appOpens: AppOpenTracker,
         ): HealthConnectStartupSync {
             val reader = HealthConnectWeightReader(context, clock)
             val coordinator =
@@ -382,6 +418,8 @@ abstract class WatchModule {
                     .orElse(null)
             return HealthConnectStartupSync(
                 accounts = databases.current.map { it?.userId },
+                opens = appOpens.opens,
+                refreshGate = AppOpenSyncGate { permissions.refresh().weight },
                 importWeights = { userId ->
                     if (coordinator == null) {
                         logger.info("011 체중 기록 저장소가 아직 없어 Health Connect 체중을 가져오지 않는다")

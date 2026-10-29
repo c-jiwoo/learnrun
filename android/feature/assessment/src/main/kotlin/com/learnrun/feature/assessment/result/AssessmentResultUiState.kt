@@ -17,6 +17,7 @@ sealed interface AssessmentResultUiState {
         val selectedExertion: Int?,
         val saving: Boolean,
         val problem: ResultProblem? = null,
+        val firstMeasurement: Boolean = true,
     ) : AssessmentResultUiState
 
     /** 무효 측정. 체감 강도를 묻지 않고 이유와 해결 방법, "다시 재기"만 준다(FR-017). [advice]로 연속 무효를 강조한다(FR-021). */
@@ -24,5 +25,7 @@ sealed interface AssessmentResultUiState {
         val reason: InvalidReason?,
         val advice: InvalidAdvice,
         val firstMeasurement: Boolean = true,
+        // true면 새 측정이 아니라 현재 결과의 저장을 다시 시도한다. 연속 무효 집계는 저장 성공 뒤에만 쓴다.
+        val saveFailed: Boolean = false,
     ) : AssessmentResultUiState
 }

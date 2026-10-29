@@ -40,7 +40,7 @@ Epic: S15P31E104-111
 - [x] T007 [P] 013 소유 `HealthWeightReader`의 사용 계약을 contracts/android-interfaces.md대로 정의한다. 011 `WeightRecordRepository`는 011이 선언한 port를 그대로 쓰고 002에 따로 두지 않는다. 013이 다른 signature를 정했으면 그쪽을 따른다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/port/HealthWeightReader.kt)
 - [x] T008 [P] `FakeHealthWeightReader`(주입 값, 호출 수 기록)를 만든다. `FakeWeightRecordRepository`는 T091, `FakeReminderPrompt`는 T090으로 나눴다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/onboarding/FakeHealthWeightReader.kt)
 - [x] T090 [P] 알림 단계 slot 대역 `FakeReminderPrompt`(`onDone`·`onSkip` 버튼만 있음)를 만든다. Compose 컴포넌트라 순수 JVM인 `core/fixtures` 대신 화면 테스트 소스에 둔다 (android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/FakeReminderPrompt.kt)
-- [ ] T091 [P] `FakeWeightRecordRepository`(`addManual` 호출·`entryPoint` 기록, 실패 주입)를 만든다. 011 T005가 `core/domain/records/WeightRecordRepository.kt` port를 정의한 뒤 한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/onboarding/FakeWeightRecordRepository.kt)
+- [x] T091 [P] `FakeWeightRecordRepository`(`addManual` 호출·`entryPoint` 기록, 실패 주입)를 만든다. 011 T005가 `core/domain/records/WeightRecordRepository.kt` port를 정의한 뒤 한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/onboarding/FakeWeightRecordRepository.kt)
 - [x] T009 [P] 단계별 중단 상태와 축별 입력 표본을 담은 `OnboardingFixtures` 뼈대를 만든다. `goalInputCases`는 각 Story에서 채운다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/onboarding/OnboardingFixtures.kt)
 - [x] T010 [P] 진행 상태 전이 규칙(`lastSavedStep` 감소 금지, 재진입 = 다음 단계, `COMPLETED` 이후 불변) 단위 테스트를 쓴다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/OnboardingProgressTransitionTest.kt)
 - [x] T011 진행 상태 전이 함수(`advance`, `resumeStep`)를 구현한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/OnboardingProgress.kt)
@@ -111,7 +111,7 @@ Epic: S15P31E104-111
 - [x] T043 [US2] 서버 `GoalInputPolicy`를 앱 `GoalInputValidator`와 같은 규칙으로 구현한다. 001 `PATCH /me/profile`에 연결하는 일은 T093에서 한다 (server/src/main/java/com/learnrun/onboarding/GoalInputPolicy.java)
 - [x] T044 [US2] 설정 "목표·주간 빈도"의 읽기 전용 화면을 만들어 저장한 축·값을 보여 준다(AS6). 편집은 스토리 5에서 더한다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/GoalSettingsScreen.kt)
 - [x] T045 [US2] 001 `LearnRunNavHost.kt`의 설정 항목 분기에 `SettingsItem.GOAL`(001이 만든 "목표·주간 빈도", route `settings/goal`) → `GoalSettingsRoute`를 연결한다. 001 `SettingsScreen.kt`에는 이미 항목이 있어 고치지 않는다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
-- [ ] T093 [US2] 001 T156(`PATCH /me/profile` 저장 전 목표 범위 검사 연결)가 들어오면 `GoalInputPolicy` 연결을 확인하고, 위반 시 422와 `details.code`·`details.field`를 주는지 통합 테스트를 쓴다 (server/src/main/java/com/learnrun/onboarding/GoalInputPolicy.java, server/src/test/java/com/learnrun/onboarding/GoalInputPolicyIntegrationTest.java)
+- [x] T093 [US2] 001 T156(`PATCH /me/profile` 저장 전 목표 범위 검사 연결)가 들어오면 `GoalInputPolicy` 연결을 확인하고, 위반 시 422와 `details.code`·`details.field`를 주는지 통합 테스트를 쓴다 (server/src/main/java/com/learnrun/onboarding/GoalInputPolicy.java, server/src/test/java/com/learnrun/onboarding/GoalInputPolicyIntegrationTest.java)
 - [x] T094 [US2] 001 `FoundationSyncHook`으로 `POST /me/foundation:sync`에 새로 들어오는 목표 변경 예약(`GOAL` 필드, PENDING)의 새 목표 값을 `GoalInputPolicy`로 검사하고 위반이면 422(`details.code`·`details.field`)로 거절한다. 001 코드는 고치지 않는다(research R8, 003 `MeasurementValidationPolicy`와 같은 방식) (server/src/main/java/com/learnrun/onboarding/GoalChangeRangePolicy.java, server/src/test/java/com/learnrun/onboarding/GoalChangeRangeValidationTest.java)
 
 **Checkpoint**: 세 가지 축의 목표가 범위 검사를 거쳐 저장되고 설정에서 같은 값이 보인다
@@ -159,7 +159,7 @@ Epic: S15P31E104-111
 - [x] T058 [P] [US4] `GoalInputValidator` WEIGHT 규칙과 `weightLossWarning`(주당 1kg 초과, 목표 체중·기간이 모두 있을 때만) 테스트를 쓴다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/WeightGoalValidatorTest.kt)
 - [x] T059 [P] [US4] `GoalProfileMapperTest`에 WEIGHT 표본(목표 체중만, 기간만, 둘 다 → `goal`의 해당 필드만 채움, 둘 다 비움 → `goal=null`, `currentWeightKg`는 patch에 넣지 않음)을 더한다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/GoalProfileMapperTest.kt)
 - [x] T060 [P] [US4] 서버 `GoalInputPolicy`의 WEIGHT 규칙과 프로필 `currentWeightKg` 범위 검사 테스트를 쓴다 (server/src/test/java/com/learnrun/onboarding/WeightGoalPolicyTest.java)
-- [ ] T061 [P] [US4] Room in-memory 테스트를 쓴다: `saveStep(GOAL, WEIGHT)`가 fake `WeightRecordRepository.addManual(input, ONBOARDING)`을 한 번 부르고 `goal`·진행 상태와 같은 트랜잭션에서 쓰는지, 002가 `currentWeightKg`를 직접 patch하지 않는지, `addManual` 실패 시 목표·진행 상태도 저장되지 않는지 (android/core/data/src/test/kotlin/com/learnrun/core/data/onboarding/WeightGoalSaveTest.kt)
+- [x] T061 [P] [US4] Room in-memory 테스트를 쓴다: `saveStep(GOAL, WEIGHT)`가 fake `WeightRecordRepository.addManual(input, ONBOARDING)`을 한 번 부르고 `goal`·진행 상태와 같은 트랜잭션에서 쓰는지, 002가 `currentWeightKg`를 직접 patch하지 않는지, `addManual` 실패 시 목표·진행 상태도 저장되지 않는지 (android/core/data/src/test/kotlin/com/learnrun/core/data/onboarding/WeightGoalSaveTest.kt)
 - [x] T062 [P] [US4] 체중 입력 화면 Compose UI test를 쓴다: fake `HealthWeightReader` 69.8kg 기본값·날짜 표시, 25kg이면 기본값 없음, 경고 한 번 후 저장, 목표 체중만 넣고 저장 (android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/goal/WeightGoalScreenTest.kt)
 
 ### Implementation for User Story 4
@@ -167,7 +167,7 @@ Epic: S15P31E104-111
 - [x] T063 [US4] `GoalInputValidator`에 WEIGHT 규칙과 `weightLossWarning`을 구현한다. 목표 체중과 기간은 각각 선택이다(FR-010, research R4) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/GoalInputValidator.kt)
 - [x] T064 [US4] `GoalProfileMapper`에 WEIGHT 변환을 더한다. 목표 체중·기간 중 있는 값만 `goal`에 넣고 현재 체중은 patch에 넣지 않는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/GoalProfileMapper.kt)
 - [x] T065 [US4] 서버 `GoalInputPolicy`에 같은 WEIGHT 규칙과 `currentWeightKg` 30~200kg·0.1kg 검사를 더한다 (server/src/main/java/com/learnrun/onboarding/GoalInputPolicy.java)
-- [ ] T066 [US4] `OnboardingRepositoryImpl.saveStep(GOAL)`에서 WEIGHT 입력이면 같은 Room 트랜잭션 안에서 011 `WeightRecordRepository.addManual(input, ONBOARDING)`을 호출한다(research R10) (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingRepositoryImpl.kt)
+- [x] T066 [US4] `OnboardingRepositoryImpl.saveStep(GOAL)`에서 WEIGHT 입력이면 같은 Room 트랜잭션 안에서 011 `WeightRecordRepository.addManual(input, ONBOARDING)`을 호출한다(research R10) (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingRepositoryImpl.kt)
 - [x] T067 [US4] 체중 입력 화면을 만든다. 현재 체중(0.1kg)·목표 체중·기간(주), `HealthWeightReader.latest()` 기본값과 날짜, 30~200kg 밖이면 기본값 미사용, "무리한 목표일 수 있어요" 한 번 경고. 식단·칼로리 질문과 의료·영양 진단 문구를 넣지 않는다(FR-013). 목표 화면·설정에는 붙이지 않고, `HealthWeightReader`가 Hilt에 아직 없어 `WeightGoalViewModel`은 T068에서 주입을 연결한다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/goal/WeightGoalSection.kt)
 - [ ] T068 [US4] `GoalViewModel`·`GoalScreen`에서 WEIGHT 선택 시 체중 입력을 붙이고 체중 입력을 `saveStep(GOAL, ...)`에 함께 넘긴다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/goal/GoalViewModel.kt, android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/goal/GoalScreen.kt)
 
@@ -216,7 +216,7 @@ Epic: S15P31E104-111
 **Purpose**: Story를 가로지르는 이어 가기·offline·복원 검증, 실제 011·012·013 연동, 지표 확인
 
 - [x] T082 [P] 온보딩 도중 강제 종료 후 재실행 시 마지막 저장 단계의 다음 화면에서 이어 가는 Compose UI test를 쓴다(SC-006, quickstart 6-1) (android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/OnboardingResumeTest.kt)
-- [ ] T083 [P] 비행기 모드로 전체 온보딩 후 네트워크 복구 시 `GET /me/profile`·`GET /me/onboarding` 값이 Room과 같은지, 재설치 후 온보딩이 다시 뜨지 않는지 검증한다(quickstart 6-3·6-4) (android/core/data/src/test/kotlin/com/learnrun/core/data/onboarding/OnboardingOfflineSyncTest.kt)
+- [x] T083 [P] 비행기 모드로 전체 온보딩 후 네트워크 복구 시 `GET /me/profile`·`GET /me/onboarding` 값이 Room과 같은지, 재설치 후 온보딩이 다시 뜨지 않는지 검증한다(quickstart 6-3·6-4) (android/core/data/src/testFake/kotlin/com/learnrun/core/data/onboarding/OnboardingOfflineSyncTest.kt)
 - [x] T084 [P] 클라이언트·서버 `goalInputCases` 결과가 같은지 한 번에 확인하는 Gradle 검증을 묶는다(SC-004). 공용 표에 `codes`를 두고 앱·서버 상수·계약 enum과 같은지, 표본에서 모두 쓰이는지 보며, 한 번에 돌리는 명령은 quickstart 1절에 적는다 (server/src/test/java/com/learnrun/onboarding/GoalInputParityTest.java)
 - [ ] T085 011·013 구현이 들어오면 fake 대신 실제 `WeightRecordRepository`·`HealthWeightReader`를 Hilt에 연결하고, 012 구현이 들어오면 `LearnRunNavHost.kt`의 자리 표시를 실제 `RunReminderPrompt`로 바꾼다 (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingDataModule.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 - [ ] T086 실제 011·012 구현으로 통합 테스트를 쓴다: 온보딩 체중 저장 뒤 프로필 `currentWeightKg`가 011 repository로 바뀜, 알림 단계에서 "매일 19:00" 켜기는 `NotificationSettingsRepository.save` 한 번, 건너뛰기는 저장 없음(quickstart 3-4·3-5·4-1) (android/app/src/androidTest/kotlin/com/learnrun/app/onboarding/OnboardingExternalIntegrationTest.kt)

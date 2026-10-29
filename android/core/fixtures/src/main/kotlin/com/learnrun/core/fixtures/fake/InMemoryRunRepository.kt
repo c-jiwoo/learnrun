@@ -26,6 +26,7 @@ import com.learnrun.core.domain.port.StartRequest
 import com.learnrun.core.domain.port.TrackingPatch
 import com.learnrun.core.domain.port.TrackingResult
 import com.learnrun.core.domain.port.TrackingSupplement
+import com.learnrun.core.domain.watch.WatchCadenceMerge
 import com.learnrun.core.domain.watch.WatchSampleMerge
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -195,6 +196,14 @@ class InMemoryRunRepository(
         ) {
             return validationFailure(ValidationCodes.NOT_ALLOWED, "heartRateSamples")
         }
+        if (supplement is TrackingSupplement.HeartRate && !supplement.keepsIntervals(run.tracking.intervals)) {
+            return validationFailure(ValidationCodes.NOT_ALLOWED, "intervals")
+        }
+        if (supplement is TrackingSupplement.Cadence &&
+            !WatchCadenceMerge.keepsAll(run.tracking.cadenceSamples, supplement.cadenceSamples)
+        ) {
+            return validationFailure(ValidationCodes.NOT_ALLOWED, "cadenceSamples")
+        }
         val updated =
             when (supplement) {
                 is TrackingSupplement.Gap -> {
@@ -215,7 +224,17 @@ class InMemoryRunRepository(
                 }
 
                 is TrackingSupplement.HeartRate -> {
-                    run.copy(tracking = run.tracking.copy(heartRateSamples = supplement.heartRateSamples))
+                    run.copy(
+                        tracking =
+                            run.tracking.copy(
+                                heartRateSamples = supplement.heartRateSamples,
+                                intervals = supplement.intervals ?: run.tracking.intervals,
+                            ),
+                    )
+                }
+
+                is TrackingSupplement.Cadence -> {
+                    run.copy(tracking = run.tracking.copy(cadenceSamples = supplement.cadenceSamples))
                 }
             }
         return save(updated.copy(supplementedGroups = run.supplementedGroups + supplement.group, syncState = SyncState.PENDING))

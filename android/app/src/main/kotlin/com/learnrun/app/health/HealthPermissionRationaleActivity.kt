@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.learnrun.app.R
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunTopBar
@@ -62,7 +63,7 @@ private fun HealthPermissionRationale(onBack: () -> Unit) {
                 .padding(horizontal = spacing.screenHorizontal, vertical = spacing.sm),
         verticalArrangement = Arrangement.spacedBy(spacing.section),
     ) {
-        LearnRunTopBar(title = stringResource(R.string.health_rationale_title), onBack = onBack)
+        LearnRunTopBar(title = stringResource(R.string.health_rationale_title), onBack = onBack, horizontalPadding = 0.dp)
         Text(text = stringResource(R.string.health_rationale_intro), style = LearnRunTheme.typography.body, color = colors.textStrong)
         SECTIONS.forEach { (title, body) -> RationaleCard(title = title, body = body) }
     }

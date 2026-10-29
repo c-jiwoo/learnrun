@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 화면 갤러리 009·010 결과 묶음 -->
+    <string name="debug_screens_group_report">009·010 결과</string>
+    <string name="debug_screens_result">달리기 결과</string>
+    <string name="debug_screens_metrics">지표 그래프</string>
+    <string name="debug_screens_record_card">인증하기</string>
+</resources>

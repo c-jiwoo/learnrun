@@ -79,6 +79,8 @@ WorkManager는 네트워크 조건이 있는 one-time unique work로 예약한�
 - **Rationale**: 6절 버전 규칙상 필드 삭제·개명은 major다. 이름만 바꾸면 기존 이름을 읽는 쪽(004·011·013 등)과 1.0.0 payload가 함께 깨진다. 단위도 sec/km 변동 폭에서 0~1 변동계수로 바뀌어 같은 필드에 넣으면 저장된 값의 뜻이 달라진다. 새 필드로 두면 1.0.0 기록은 `splitPaceCv=null`로 읽히고 값의 뜻이 섞이지 않는다. 구현 전이라 Room은 1.1.0을 포함한 schema 1로 시작하고, 서버는 1.1.0 열을 별도 Flyway migration으로 더해 계약 버전과 migration을 1:1로 맞춘다.
 - **Alternatives considered**: 2.0.0 major로 개명하는 안은 `/api/v2` 병행과 영향 spec 전체 수정이 필요해 제외했다. 각 spec이 자기 Room 표에만 두는 안은 다른 기기 복원(FR-003)과 서버 판정에서 값이 사라져 제외했다. `Pause.kind`에 멈춤·맞바람·앱 공백을 더하는 안은 기존 enum 의미가 바뀌어 `Tracking.segments` 하나로 모았다.
 
+1.2.0(2026-10-26, 014): `UserProfile`에 선택 필드 `friendNotificationReceive`(기본 true)와 `friendSharePromptedAt`(한 번 채우면 null로 되돌리지 않음)을 더했다. 같은 minor 규칙이라 OpenAPI `required`에 넣지 않고, 서버는 1.1.0 클라이언트가 두 필드를 보내지 않으면 값을 유지한다(014 data-model 7절).
+
 영향 spec: 002(Goal), 003(Goal·`estimatedTargetTimeMs`·`selectLadder`), 004(`challengeGoal`·`completed`·`selectLadder`), 005(`painAreas`·`autoPause`·`defaultPhonePosition`), 006(`segments`·`completed` 등·`trackingEndReason`·진행 중 tracking 보류), 007(`intervalSummary`·`excludedReason`), 008(`fatigueEvaluation`), 009(`splitPaceCv`·`improvement`·`gapSource`·`elevationProfile`), 010(`FeedbackProvider` 시그니처·서버 이벤트), 011(`RunCompleted`·`estimatedTargetTimeMs`), 012(`accountHint`·`completed`·서버 이벤트), 013(`WATCH_TRANSFER`).
 
 ## 12. CI/CD
@@ -94,6 +96,7 @@ WorkManager는 네트워크 조건이 있는 one-time unique work로 예약한�
 - **EC2 구성(2026-10-22 사용자 결정)**: EC2(`k15e104.p.ssafy.io`, Ubuntu 24.04)를 받아 아래처럼 구성한다.
   - nginx와 Tailscale은 호스트에 직접 설치하고, Jenkins와 개발 서버(PostgreSQL 16 + API)는 Docker로 띄운다.
   - Docker는 ufw를 거치지 않고 포트를 열기 때문에 기본 publish 주소를 `127.0.0.1`로 둔다(`/etc/docker/daemon.json`의 `"ip"`). 공개 경로는 nginx HTTPS의 `/api/`(API 서버)와 GitLab webhook 수신 경로(`/jenkins/project/`)뿐이다. ufw는 공개 인터페이스에 22·80·443만 연다.
+  - 서비스 도메인(2026-10-27 사용자 결정): 가비아에서 산 `learn-run.run`을 같은 EC2에 붙인다. 앱 API는 `https://learn-run.run/api/v1/`(서버 경로 규칙 그대로), 친구 공유 링크는 `https://learn-run.run/f/{code}`다. `www`는 apex로 301. SSAFY 주소는 SSH·GitLab webhook·CI 정적 파일용으로 유지하고 `/api/`도 계속 연다. 하위 도메인 `api.`는 인증서·DNS·nginx 설정이 하나씩 늘고 서버 경로 규칙을 바꿔야 해 쓰지 않는다.
   - SSH는 SSAFY가 준 주소(`k15e104.p.ssafy.io:22`)로 접속한다. Tailscale(호스트 이름 `k15e104`)은 관리 콘솔 전용이다. Jenkins UI(8081), PostgreSQL(5432)과 앞으로 붙일 Redis·Grafana 같은 관리 콘솔은 tailnet에서만 열고 공개 nginx에는 올리지 않는다. ufw는 `tailscale0`으로 들어오는 접속을 허용하고, Docker 컨테이너의 관리 포트는 Tailscale IP에만 publish한다. GitLab(lab.ssafy.com)은 tailnet 밖이라 webhook 경로만 공개한다. 인증서는 certbot webroot로 받고 갱신 뒤 nginx를 reload한다.
   - 설정은 저장소 `infra/`(`nginx/`, `jenkins/`, `dev-server/`)와 `server/Dockerfile`, `Jenkinsfile`에서 관리한다. 서버는 `/home/ubuntu/workspace/S15P31E104` clone에서 `git pull`만 하고, 서버에서 직접 채우는 건 env 파일(`infra/jenkins/jenkins.env`, `infra/dev-server/server.env`, 커밋하지 않음)뿐이다.
   - Jenkins는 `dev` 기준으로 돈다. `dev` 대상 MR(생성·갱신)과 `dev` push에만 trigger를 걸고, MR은 소스 브랜치에 최신 `dev`를 workspace 안에서 합친 결과로 빌드한다(push하지 않음).

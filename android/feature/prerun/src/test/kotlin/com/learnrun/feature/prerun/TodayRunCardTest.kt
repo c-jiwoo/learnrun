@@ -1,5 +1,6 @@
 package com.learnrun.feature.prerun
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -14,6 +15,7 @@ import com.learnrun.core.fixtures.SampleScenario
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.fixtures.prerun.PreRunPlans
+import com.learnrun.feature.prerun.section.PreRunHeader
 import com.learnrun.feature.prerun.section.TodayRunCard
 import org.junit.Rule
 import org.junit.Test
@@ -23,7 +25,7 @@ import org.robolectric.annotation.Config
 import java.time.Instant
 import java.time.ZoneId
 
-/** 004가 제공한 목표의 단위와 예약 교체 미리보기를 확인한다. */
+/** 004가 제공한 목표의 단위(헤더)와 예약 교체 미리보기(카드)를 확인한다. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class TodayRunCardTest {
@@ -41,14 +43,18 @@ class TodayRunCardTest {
     ) {
         composeRule.setContent {
             LearnRunTheme(darkTheme = false) {
-                TodayRunCard(
+                val state =
                     PreRunState(
                         PreRunScreenMode.STAGE,
                         todayPlan = plan.copy(pendingReplacement = replacement),
                         resolvedTarget = target.copy(axis = goal.axis, goal = goal),
                         weekOrdinal = 1,
-                    ),
-                ) {}
+                    )
+                // 목표·회차·페이스는 헤더가, 예약 교체 안내는 카드가 보여 준다.
+                Column {
+                    PreRunHeader(state, onBack = {})
+                    TodayRunCard(state) {}
+                }
             }
         }
     }
@@ -56,15 +62,15 @@ class TodayRunCardTest {
     @Test
     fun `거리 목표는 소수 킬로미터를 잘라내지 않는다`() {
         show(Goal(Axis.DISTANCE, distanceMeters = 1500.0))
-        composeRule.onNodeWithText("1.5km 달리기").assertIsDisplayed()
-        composeRule.onNodeWithText("이번 주 1번째").assertIsDisplayed()
+        composeRule.onNodeWithText("1.5km 달리기", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("이번 주 1번째", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("목표 페이스", substring = true).assertIsDisplayed()
     }
 
     @Test
     fun `기록 목표는 거리와 목표 시간을 함께 표시한다`() {
         show(Goal(Axis.RECORD, distanceMeters = 5000.0, targetTimeMs = 1_500_000L))
-        composeRule.onNodeWithText("5km · 목표 25:00").assertIsDisplayed()
+        composeRule.onNodeWithText("5km · 목표 25:00", substring = true).assertIsDisplayed()
     }
 
     @Test

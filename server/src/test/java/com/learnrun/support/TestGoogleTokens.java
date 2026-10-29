@@ -38,7 +38,6 @@ public final class TestGoogleTokens {
     return idToken(subject, nonce, issuedAt, Duration.ofHours(1), CLIENT_ID, ISSUER, key);
   }
 
-  @SneakyThrows
   public static String idToken(
       String subject,
       @Nullable String nonce,
@@ -47,6 +46,25 @@ public final class TestGoogleTokens {
       String audience,
       String issuer,
       RSAKey signingKey) {
+    return idToken(subject, nonce, issuedAt, ttl, audience, issuer, signingKey, null);
+  }
+
+  /** email claim을 넣은 ID token. 016 운영자 로그인 테스트가 쓴다. */
+  public static String idTokenWithEmail(
+      String subject, @Nullable String nonce, Instant issuedAt, String email) {
+    return idToken(subject, nonce, issuedAt, Duration.ofHours(1), CLIENT_ID, ISSUER, key, email);
+  }
+
+  @SneakyThrows
+  private static String idToken(
+      String subject,
+      @Nullable String nonce,
+      Instant issuedAt,
+      Duration ttl,
+      String audience,
+      String issuer,
+      RSAKey signingKey,
+      @Nullable String email) {
     JWTClaimsSet.Builder claims =
         new JWTClaimsSet.Builder()
             .issuer(issuer)
@@ -56,6 +74,9 @@ public final class TestGoogleTokens {
             .expirationTime(Date.from(issuedAt.plus(ttl)));
     if (nonce != null) {
       claims.claim("nonce", nonce);
+    }
+    if (email != null) {
+      claims.claim("email", email);
     }
     SignedJWT jwt =
         new SignedJWT(

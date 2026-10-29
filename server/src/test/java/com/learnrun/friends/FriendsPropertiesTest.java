@@ -1,7 +1,9 @@
 package com.learnrun.friends;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import java.util.Map;
@@ -25,7 +27,22 @@ class FriendsPropertiesTest {
         new FriendsProperties.CodeMissRate(10, Duration.ofHours(1)), properties.codeMissRate());
     assertEquals("0 0 4 * * *", properties.expiryJob().cron());
     assertEquals(Duration.ofDays(30), properties.expiryJob().retention());
-    assertEquals("https://k15e104.p.ssafy.io/f/ABCD2345", properties.shareUrl("ABCD2345"));
+    assertEquals("https://learn-run.run/f/ABCD2345", properties.shareUrl("ABCD2345"));
+    assertEquals(FriendsProperties.PushProvider.LOG, properties.push().provider());
+    assertFalse(properties.push().fcmReady());
+  }
+
+  @Test
+  void push는_fcm이고_service_account가_있을_때만_보낼_준비가_된다() {
+    assertFalse(bind(Map.of("learnrun.friends.push.provider", "fcm")).push().fcmReady());
+    FriendsProperties.Push push =
+        bind(Map.of(
+                "learnrun.friends.push.provider", "fcm",
+                "learnrun.friends.push.credentials", "secret-json"))
+            .push();
+    assertTrue(push.fcmReady());
+    assertFalse(push.toString().contains("secret-json"));
+    assertThrows(BindException.class, () -> bind(Map.of("learnrun.friends.push.provider", "apns")));
   }
 
   @Test
@@ -50,7 +67,7 @@ class FriendsPropertiesTest {
         BindException.class, () -> bind(Map.of("learnrun.friends.request-rate.limit", "0")));
     assertThrows(
         BindException.class,
-        () -> bind(Map.of("learnrun.friends.share-base-url", "https://k15e104.p.ssafy.io/f")));
+        () -> bind(Map.of("learnrun.friends.share-base-url", "https://learn-run.run/f")));
   }
 
   private static FriendsProperties bind(Map<String, String> values) {

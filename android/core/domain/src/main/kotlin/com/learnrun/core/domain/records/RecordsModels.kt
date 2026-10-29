@@ -239,6 +239,7 @@ data class RecordDetail(
     val assessment: RecordAssessment?,
     val notUploaded: Boolean,
     val xpAvailable: Boolean = false,
+    val heartRateSparse: Boolean = false,
 )
 
 data class SplitPaceAverage(
@@ -314,6 +315,8 @@ data class GrowthPoint(
     val challengeGoal: Goal?,
     val promotionApplied: Boolean,
     val estimateSourceDistanceMeters: Double?,
+    val localDate: LocalDate? = null,
+    val zoneId: ZoneId? = null,
 ) {
     val metric: GrowthMetric get() = seriesKey.metric
 }

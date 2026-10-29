@@ -1,10 +1,14 @@
 package com.learnrun.core.data.feedback
 
+import android.util.Log
+import androidx.room.withTransaction
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.db.entity.SyncCursorEntity
+import com.learnrun.core.data.network.NetworkJson
 import com.learnrun.core.data.network.apiCall
 import com.learnrun.core.data.repository.observeAccount
 import com.learnrun.core.data.repository.write
+import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
@@ -14,6 +18,7 @@ import com.learnrun.core.domain.port.ConsentRepository
 import com.learnrun.core.domain.port.FeedbackRepository
 import com.learnrun.core.domain.port.FeedbackView
 import com.learnrun.core.domain.port.SyncCoordinator
+import com.learnrun.core.domain.port.SyncReason
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -28,18 +33,19 @@ import java.util.UUID
 
 /**
  * 010 FeedbackRepository 구현(T032). 화면은 Room만 읽고, 서버 상태는 결과 화면 polling·보강 요청·증분 조회로 Room에 채운다.
- * 증분 조회는 001 [SyncCoordinator]의 마지막 성공 시각이 바뀔 때 이어서 부른다(001 동기화 코드는 고치지 않는다).
- * 반응(진입·노출·도움이 됐어요)은 기기에 먼저 남기고, 서버 전송(outbox)은 T066이 더한다.
+ * 증분 조회는 001 [SyncCoordinator]의 마지막 성공 시각이 바뀔 때 이어서 부른다.
+ * 반응(진입·노출·도움이 됐어요)과 outbox는 같은 Room 트랜잭션에 기록한다.
  * 서버 상태를 받기 전이라도 시작 snapshot에 AI 동의 참조가 없거나 지금 기기의 AI 피드백 동의가 GRANTED가 아니면 기다리지 않고
  * [FeedbackView.ConsentOff]를 낸다(T049). 이미 받은 서버 결과는 동의를 바꿔도 그대로 보여 준다(철회 전 문장 유지, spec US3-1).
  */
 class DefaultFeedbackRepository(
     private val databases: UserDatabaseProvider,
     private val api: FeedbackApi,
-    syncCoordinator: SyncCoordinator,
+    private val syncCoordinator: SyncCoordinator,
     private val consents: ConsentRepository,
     private val clock: Clock,
     scope: CoroutineScope,
+    private val outbox: OutboxWriter,
 ) : FeedbackRepository {
     private val poller = FeedbackPoller(api, clock, store = { store(it) })
 
@@ -97,11 +103,7 @@ class DefaultFeedbackRepository(
         at: Instant,
     ): Instant {
         val stored =
-            databases.write { db, _ ->
-                val dao = db.feedbackDao()
-                dao.insertReactionIfAbsent(FeedbackReactionEntity(runId.toString(), at, null, null))
-                DomainResult.Success(dao.getReaction(runId.toString())?.resultOpenedAt)
-            }
+            recordReaction(runId, at, ReactionKind.OPENED)
         return (stored as? DomainResult.Success)?.value ?: at
     }
 
@@ -109,17 +111,69 @@ class DefaultFeedbackRepository(
         runId: RunId,
         at: Instant,
     ) {
-        databases.write { db, _ -> DomainResult.Success(db.feedbackDao().markShownOnResult(runId.toString(), at)) }
+        recordReaction(runId, at, ReactionKind.SHOWN)
     }
 
     override suspend fun markHelpful(
         runId: RunId,
         at: Instant,
     ): DomainResult<Unit> =
-        databases.write { db, _ ->
-            db.feedbackDao().markHelpful(runId.toString(), at)
-            DomainResult.Success(Unit)
+        when (val result = recordReaction(runId, at, ReactionKind.HELPFUL)) {
+            is DomainResult.Success -> DomainResult.Success(Unit)
+            is DomainResult.Failure -> result
         }
+
+    private suspend fun recordReaction(
+        runId: RunId,
+        at: Instant,
+        kind: ReactionKind,
+    ): DomainResult<Instant?> {
+        val result =
+            databases.write { db, user ->
+                db.withTransaction {
+                    val dao = db.feedbackDao()
+                    val id = runId.toString()
+                    if (!dao.runExists(id)) return@withTransaction DomainResult.Failure(DomainError.Validation("RUN_NOT_FOUND"))
+                    val changed =
+                        when (kind) {
+                            ReactionKind.OPENED -> {
+                                val inserted = dao.insertReactionIfAbsent(FeedbackReactionEntity(id, at, null, null)) != -1L
+                                inserted || dao.markResultOpened(id, at) > 0
+                            }
+
+                            ReactionKind.SHOWN -> {
+                                dao.markShownOnResult(id, at) > 0
+                            }
+
+                            ReactionKind.HELPFUL -> {
+                                dao.markHelpful(id, at) > 0
+                            }
+                        }
+                    val current = dao.getReaction(id)
+                    if (kind == ReactionKind.HELPFUL && current?.shownOnResultAt == null) {
+                        return@withTransaction DomainResult.Failure(DomainError.Validation("NOT_SHOWN_ON_RESULT"))
+                    }
+                    if (changed && current != null) {
+                        outbox.registered(db, user, runId, FeedbackReactionMutation.TYPE) { mutation ->
+                            NetworkJson.json.encodeToString(
+                                FeedbackReactionPutDto.serializer(),
+                                FeedbackReactionPutDto(mutation.value, current.resultOpenedAt, current.shownOnResultAt, current.helpfulAt),
+                            )
+                        }
+                    }
+                    DomainResult.Success(current?.resultOpenedAt)
+                }
+            }
+        if (result is DomainResult.Success) {
+            syncCoordinator.requestSync(SyncReason.LOCAL_CHANGE)
+        } else {
+            // 진입·노출 API는 반환 오류가 없으므로 기록 손실을 진단할 수 있게 종류만 남긴다.
+            Log.w("FeedbackRepository", "피드백 반응을 저장하지 못했어요: $kind")
+        }
+        return result
+    }
+
+    private enum class ReactionKind { OPENED, SHOWN, HELPFUL }
 
     override suspend fun syncChanges(): DomainResult<Unit> {
         val userId = databases.currentUserId() ?: return DomainResult.Failure(DomainError.Unauthenticated)
@@ -162,7 +216,7 @@ class DefaultFeedbackRepository(
             databases.write { db, _ ->
                 val dao = db.feedbackDao()
                 val exists = dao.runExists(entity.runId)
-                if (exists) dao.upsertResult(entity)
+                if (exists) dao.upsertResultIfNewer(entity)
                 DomainResult.Success(exists)
             }
         return (stored as? DomainResult.Success)?.value ?: false

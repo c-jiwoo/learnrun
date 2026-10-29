@@ -6,17 +6,23 @@ import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.run.CadenceSample
+import com.learnrun.core.domain.model.run.CadenceSource
 import com.learnrun.core.domain.model.run.FatigueEvaluation
 import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.model.run.FatigueSignalKind
 import com.learnrun.core.domain.model.run.GapSource
 import com.learnrun.core.domain.model.run.HeartRateSample
 import com.learnrun.core.domain.model.run.HeartRateSource
+import com.learnrun.core.domain.model.run.Interval
+import com.learnrun.core.domain.model.run.IntervalKind
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.Split
 import com.learnrun.core.domain.model.run.TrackingSupplementGroup
 import com.learnrun.core.domain.port.TrackingPatch
 import com.learnrun.core.domain.port.TrackingSupplement
+import com.learnrun.core.domain.watch.CadenceReading
+import com.learnrun.core.domain.watch.WatchCadenceMerge
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import kotlinx.coroutines.flow.first
@@ -317,6 +323,90 @@ class RunTrackingSupplementTest {
 
             assertEquals(DomainResult.Failure(DomainError.Validation(ValidationCodes.NOT_ALLOWED, "heartRateSamples")), replaced)
             assertEquals(kept, stored().tracking.heartRateSamples)
+        }
+
+    @Test
+    fun `케이던스 보충은 기존 표본을 두고 더하는 변경을 여러 번 받고 바꾸거나 지우는 변경은 거절한다`() =
+        runTest {
+            finishedRun()
+            val existing = stored().tracking.cadenceSamples
+            // 저장된 표본과 5초 넘게 떨어진 시각이어야 새 표본으로 들어간다.
+            val retriedAt = (existing.maxOfOrNull { it.at } ?: RunFixtures.START).plusSeconds(60)
+            val retried = CadenceSample(0, retriedAt, 171.0, CadenceSource.WATCH)
+            val first = WatchCadenceMerge.addWatchRetry(existing, listOf(CadenceReading(retried.at, retried.spm)))
+            assertEquals(existing.size + 1, first.size)
+            assertEquals(DomainResult.Success(Unit), repository.supplementTracking(runId, TrackingSupplement.Cadence(first)))
+            assertEquals(DomainResult.Success(Unit), repository.supplementTracking(runId, TrackingSupplement.Cadence(first)))
+
+            val after = stored()
+            assertEquals(first, after.tracking.cadenceSamples)
+            assertEquals(setOf(TrackingSupplementGroup.CADENCE), after.supplementedGroups)
+
+            val dropped = repository.supplementTracking(runId, TrackingSupplement.Cadence(existing))
+            assertEquals(DomainResult.Failure(DomainError.Validation(ValidationCodes.NOT_ALLOWED, "cadenceSamples")), dropped)
+            assertEquals(first, stored().tracking.cadenceSamples)
+        }
+
+    private val fastInterval =
+        Interval(
+            index = 1,
+            kind = IntervalKind.FAST,
+            plannedMs = 60_000,
+            targetPace = null,
+            targetHeartRateMin = 150,
+            targetHeartRateMax = 170,
+            adjusted = false,
+            originalTargetPace = null,
+            startedAt = RunFixtures.START.plusSeconds(60),
+            endedAt = RunFixtures.START.plusSeconds(120),
+            movingMs = 60_000,
+            averagePaceSecPerKm = 330.0,
+            inRangeTimeRatio = 0.8,
+            inHeartRateRangeRatio = null,
+            excluded = false,
+            excludedReason = null,
+        )
+
+    private suspend fun finishedIntervalRun() {
+        startRun()
+        val finished = RepositoryFixtures.finished()
+        repository.finish(runId, finished.copy(tracking = finished.tracking.copy(intervals = listOf(fastInterval))))
+    }
+
+    @Test
+    fun `심박 보충은 구간 심박 범위 비율만 바뀐 intervals를 같이 저장한다`() =
+        runTest {
+            finishedIntervalRun()
+            val samples = listOf(heartRate(0, 60, HeartRateSource.WATCH_RETRY))
+            repository.supplementTracking(runId, TrackingSupplement.HeartRate(samples))
+
+            val recalculated = listOf(fastInterval.copy(inHeartRateRangeRatio = 0.75))
+            assertEquals(
+                DomainResult.Success(Unit),
+                repository.supplementTracking(runId, TrackingSupplement.HeartRate(samples, intervals = recalculated)),
+            )
+
+            assertEquals(recalculated, stored().tracking.intervals)
+            assertEquals(samples, stored().tracking.heartRateSamples)
+            assertTrue(account.outbox().any { it.section == "tracking" && it.payload.contains("\"inHeartRateRangeRatio\":0.75") })
+        }
+
+    @Test
+    fun `심박 보충의 intervals가 심박 범위 비율 밖의 값을 바꾸면 거절한다`() =
+        runTest {
+            finishedIntervalRun()
+            val samples = listOf(heartRate(0, 60, HeartRateSource.WATCH_RETRY))
+
+            val changed =
+                repository.supplementTracking(
+                    runId,
+                    TrackingSupplement.HeartRate(samples, intervals = listOf(fastInterval.copy(inRangeTimeRatio = 0.9))),
+                )
+            val dropped = repository.supplementTracking(runId, TrackingSupplement.HeartRate(samples, intervals = emptyList()))
+
+            assertEquals(DomainResult.Failure(DomainError.Validation(ValidationCodes.NOT_ALLOWED, "intervals")), changed)
+            assertEquals(DomainResult.Failure(DomainError.Validation(ValidationCodes.NOT_ALLOWED, "intervals")), dropped)
+            assertEquals(listOf(fastInterval), stored().tracking.intervals)
         }
 
     @Test

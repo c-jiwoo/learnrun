@@ -200,10 +200,32 @@ sealed interface TrackingSupplement {
     /**
      * 013 심박 공백 보충. [heartRateSamples]는 보충 뒤 전체 목록이며 기존 표본을 모두 같은 값으로 가져야 한다(seq는 다시 매겨도 된다).
      * 늦게 들어오는 Health Connect 값 때문에 여러 번 보충할 수 있다.
+     * [intervals]는 007이 보충된 심박으로 다시 계산한 구간 전체 목록이다. 저장된 구간과 `inHeartRateRangeRatio`만 다를 수 있고,
+     * null이면 구간은 그대로 둔다(007 FR-021).
      */
     data class HeartRate(
         val heartRateSamples: List<HeartRateSample>,
+        val intervals: List<Interval>? = null,
     ) : TrackingSupplement {
         override val group get() = TrackingSupplementGroup.HEART_RATE
+
+        /** [intervals]가 없거나, [stored]와 개수·순서가 같고 `inHeartRateRangeRatio` 밖의 값이 모두 같은지. */
+        fun keepsIntervals(stored: List<Interval>?): Boolean {
+            val updated = intervals ?: return true
+            if (stored == null || stored.size != updated.size) return false
+            return stored.zip(updated).all { (before, after) ->
+                before.copy(inHeartRateRangeRatio = null) == after.copy(inHeartRateRangeRatio = null)
+            }
+        }
+    }
+
+    /**
+     * 013 케이던스 공백 보충. [cadenceSamples]는 보충 뒤 전체 목록이며 기존 표본을 모두 같은 값으로 가져야 한다(seq는 다시 매겨도 된다).
+     * 워치가 끊긴 동안 잰 값을 다시 연결될 때마다 보내므로 여러 번 보충할 수 있다.
+     */
+    data class Cadence(
+        val cadenceSamples: List<CadenceSample>,
+    ) : TrackingSupplement {
+        override val group get() = TrackingSupplementGroup.CADENCE
     }
 }
