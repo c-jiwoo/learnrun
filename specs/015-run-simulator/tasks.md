@@ -243,7 +243,7 @@ Phase 7~9는 2026-10-29 spec 갱신(US4·US5, FR-024 수정·FR-025~035, SC-010~
 - [ ] T109 [P] [US5] 대시보드 상태 카드에 storageMode(REFLECT는 경고 색)·startState·origin 표시 (android/app/src/debug/assets/simulator/status.js)
 - [x] T110 [US5] S15P31E104-342 머지 뒤: fake flavor 가짜 서버 상태 파일을 `OperationalBackup`의 추가 백업 대상으로 등록하고 함께 되돌린다. 머지 전에는 반영 모드 화면에 "사용 중 앱을 재시작하지 않는다" 안내를 둔다 (android/app/src/debug/kotlin/com/learnrun/app/simulator/storage/OperationalBackup.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/di/SimulatorModule.kt)
 - [x] T113 [P] [US5] 반영 모드 복구 테스트: REFLECT 실행 중 강제 종료를 흉내 낸 뒤 recover하면 테스트 저장 공간에 들어가지 않고 운영 DB에서 RECOVERY_WAIT, marker의 옮긴 clock으로 재개하며 백업이 남아 있다 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/ReflectModeSessionTest.kt)
-- [ ] T114 [US5] 복구 marker에 storageMode·startState·옮긴 clock을 저장하고, REFLECT 복구는 `storage.enter` 없이 운영 DB에서 진행한다 (android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulatorRecovery.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulatorSession.kt)
+- [x] T114 [US5] 복구 marker에 storageMode·startState·옮긴 clock을 저장하고, REFLECT 복구는 `storage.enter` 없이 운영 DB에서 진행한다 (android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulatorRecovery.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulatorSession.kt)
 
 **Checkpoint**: 테스트 저장 공간 기본값은 그대로이고, 반영 모드는 백업·되돌리기와 함께 본 앱 화면에서 확인된다.
 
