@@ -16,8 +16,10 @@ import com.learnrun.core.domain.onboarding.OnboardingRepository
 import com.learnrun.core.domain.onboarding.OnboardingStep
 import com.learnrun.core.domain.onboarding.OnboardingStepInput
 import com.learnrun.core.domain.onboarding.port.HealthWeightReader
+import com.learnrun.core.domain.onboarding.port.WeightReading
 import com.learnrun.core.domain.port.ProfileRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -84,8 +86,8 @@ class GoalViewModel
                         GoalUiState(loaded = true, axis = recommended, recommendedAxis = recommended)
                             .copy(weight = WeightGoalUiState(loaded = true).withSaved(profile.currentWeightKg, null))
                     }
-                // 기본값은 첫 화면을 띄운 뒤 읽는다. 연결·권한이 없으면 null이다.
-                val reading = health.orElse(null)?.latest()
+                // 기본값은 첫 화면을 띄운 뒤 읽는다. 연결·권한이 없거나 읽다 실패하면 null이다.
+                val reading = health.orElse(null)?.let { reader -> readLatestOrNull(reader) }
                 _state.update { it.copy(weight = it.weight.withHealthDefault(reading)) }
             }
         }
@@ -143,6 +145,12 @@ class GoalViewModel
             }
         }
 
+        // Health Connect 읽기가 실패해도 기본값만 건너뛰고 화면은 그대로 띄운다. 취소는 다시 던진다.
+        private suspend fun readLatestOrNull(reader: HealthWeightReader): WeightReading? =
+            runCatching { reader.latest() }
+                .onFailure { if (it is CancellationException) throw it }
+                .getOrNull()
+
         private fun edit(change: (GoalUiState) -> GoalUiState) {
             if (!_state.value.loaded) return
             _state.update { change(it).copy(violations = emptyList(), saveFailed = false) }
@@ -161,7 +169,9 @@ private const val MINUTES_DIGITS = 3
 private const val SECONDS_DIGITS = 2
 private const val DISTANCE_CHARS = 7
 
-internal fun GoalUiState.withAxis(axis: Axis): GoalUiState = copy(axis = axis)
+/** 축을 바꾸면 체중 칸의 위반·경고 표시를 지운다. 다시 체중 줄이기로 오면 경고를 처음부터 보여 준다. */
+internal fun GoalUiState.withAxis(axis: Axis): GoalUiState =
+    copy(axis = axis, weight = weight.copy(violations = emptyList(), warningShown = false))
 
 internal fun GoalUiState.withDuration(text: String): GoalUiState = copy(durationMinutes = text.filter(Char::isDigit).take(MINUTES_DIGITS))
 

@@ -7,6 +7,7 @@ import com.learnrun.core.domain.onboarding.GoalValidationCode
 import com.learnrun.core.domain.onboarding.GoalViolation
 import com.learnrun.core.domain.onboarding.OnboardingStep
 import com.learnrun.core.domain.onboarding.OnboardingStepInput
+import com.learnrun.core.domain.onboarding.port.HealthWeightReader
 import com.learnrun.core.domain.onboarding.port.WeightReading
 import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
@@ -24,6 +25,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -255,5 +258,42 @@ class GoalViewModelTest {
             assertEquals("70", state.weight.currentKg)
             assertEquals("63", state.weight.targetKg)
             assertEquals("8", state.weight.periodWeeks)
+        }
+
+    @Test
+    fun `Health Connect 읽기가 실패해도 화면을 띄우고 기본값만 비운다`() =
+        runTest {
+            profiles.patch(ProfilePatch(experience = Patch.Set(Experience.NEW)))
+            val failing =
+                object : HealthWeightReader {
+                    override suspend fun latest(): WeightReading? = throw IllegalStateException("Health Connect unavailable")
+                }
+
+            val state = GoalViewModel(onboarding, profiles, Optional.of(failing)).state.value
+
+            assertTrue(state.loaded)
+            assertEquals("", state.weight.currentKg)
+            assertNull(state.weight.defaultMeasuredOn)
+        }
+
+    @Test
+    fun `축을 바꿨다가 체중 줄이기로 돌아오면 위반과 경고를 다시 보여 준다`() =
+        runTest {
+            val viewModel = viewModel()
+            viewModel.selectAxis(Axis.WEIGHT)
+            viewModel.changeCurrentWeight("70")
+            viewModel.changeTargetWeight("60")
+            viewModel.changePeriodWeeks("4")
+            viewModel.submit()
+            assertTrue(viewModel.state.value.weight.warningShown)
+
+            viewModel.selectAxis(Axis.DURATION)
+            assertFalse(viewModel.state.value.weight.warningShown)
+            assertEquals(emptyList<GoalViolation>(), viewModel.state.value.weight.violations)
+
+            viewModel.selectAxis(Axis.WEIGHT)
+            viewModel.submit()
+            assertTrue(viewModel.state.value.weight.warningShown)
+            assertEquals(emptyList<OnboardingStepInput>(), onboarding.saved)
         }
 }
