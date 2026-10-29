@@ -11,7 +11,7 @@ Epic: S15P31E104-287
 ## Format: `[ID] [P?] [Story] Description`
 
 - **[P]**: 다른 파일을 건드리고 앞 task에 의존하지 않아 병렬로 할 수 있다
-- **[Story]**: User Story phase의 task에만 붙인다(US1~US4)
+- **[Story]**: User Story phase의 task에만 붙인다(US1~US5)
 - 경로는 plan의 Project Structure를 따른다
 
 ---
@@ -167,6 +167,27 @@ Epic: S15P31E104-287
 
 ---
 
+## Phase 8: User Story 5 - 운영자가 유저 한 명의 수집 정보·활동·로그를 본다 (Priority: P2) (S15P31E104-339)
+
+**Goal**: 앱 API 요청 access 로그, 유저 상세의 로그 바로가기·수집 정보·활동 타임라인(research R14).
+
+**Independent Test**: spec US5 Independent Test. 시험 유저로 앱 요청을 보낸 뒤 유저 상세에서 수집 정보·타임라인·로그 바로가기를 확인한다.
+
+- [ ] T070 [P] [US5] `AccessLogFilter`: 요청마다 응답 뒤 INFO 한 줄(method·route 틀·status·durationMs, MDC requestId·userHash). `/actuator/**` 제외, 원문 경로·query·본문·헤더 없음. `UserLogContextConfig`에서 `UserLogContextFilter` 다음 순서로 등록 (server/src/main/java/com/learnrun/shared/logging/AccessLogFilter.java, server/src/main/java/com/learnrun/auth/UserLogContextConfig.java)
+- [ ] T071 [US5] T070 테스트: 인증 요청이면 route 틀·status·userHash가 남고, 원문 path 변수·query 값이 남지 않으며, actuator는 남지 않는다 (server/src/test/java/com/learnrun/shared/logging/AccessLogFilterTest.java)
+- [ ] T072 [P] [US5] `V38__admin_audit_view_activity.sql`: `admin_audit_log.kind` CHECK에 `VIEW_ACTIVITY` 추가, `AuditKind.VIEW_ACTIVITY` (server/src/main/resources/db/migration/V38__admin_audit_view_activity.sql, server/src/main/java/com/learnrun/admin/audit/AuditKind.java)
+- [ ] T073 [US5] 유저 상세에 `logUserHash`·`logUserHashStable`·`collected`·`devices` 추가. push 토큰·값 원본은 읽지 않는다 (server/src/main/java/com/learnrun/admin/users/AdminUserQuery.java, server/src/main/java/com/learnrun/admin/users/UserDetailView.java, server/src/main/java/com/learnrun/admin/users/AdminUserService.java)
+- [ ] T074 [US5] 활동 타임라인 `GET /admin/users/{userId}/activity?page=`: 원천 테이블 UNION ALL, 최신순 50건, `VIEW_ACTIVITY` 감사(같은 트랜잭션), 없는 유저 404 (server/src/main/java/com/learnrun/admin/users/AdminActivityQuery.java, server/src/main/java/com/learnrun/admin/users/AdminUserController.java, server/src/main/java/com/learnrun/admin/users/AdminUserService.java)
+- [ ] T075 [US5] 계약: openapi에 UserDetail 새 필드, `ActivityPage`·`ActivityEvent`, `/admin/users/{userId}/activity`, AuditKind `VIEW_ACTIVITY` (specs/016-admin-console/contracts/openapi.yaml)
+- [ ] T076 [US5] T073·T074 통합 테스트: 수집 정보 건수가 직접 센 값과 같고, 응답에 fcm 토큰·체중 값이 없으며, 타임라인이 최신순·페이지 경계를 지키고, 조회마다 `VIEW_ACTIVITY`가 남는다 (server/src/test/java/com/learnrun/admin/users/AdminUserActivityIntegrationTest.java)
+- [ ] T077 [US5] 유저 상세 화면: "로그" 섹션(유저 해시, "이 유저 로그 보기" → `/admin/logs?range=24h&userHash=`, salt 고정 안 됐으면 안내), "수집 정보" 표, "기기" 표 (web/features/admin/users/user-detail.tsx, web/features/admin/users/types.ts)
+- [ ] T078 [US5] 활동 타임라인 화면: 유저 상세 아래 표(시각·종류 배지·설명), 페이지 이동, 불러오는 중·빈 결과·오류 상태 (web/features/admin/users/user-activity.tsx, web/app/(console)/admin/(shell)/users/[userId]/page.tsx)
+- [ ] T079 [P] [US5] 문서: `infra/observability/README.md`에 access 로그 필드와 LogQL 예시, 감사 로그 화면의 종류 필터에 `VIEW_ACTIVITY` 라벨 (infra/observability/README.md, web/features/admin/audit/audit-page.tsx)
+
+**Checkpoint**: 유저 상세에서 그 유저의 수집 정보·활동·API 요청 로그를 서버·DB 접속 없이 본다.
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
@@ -175,6 +196,7 @@ Epic: S15P31E104-287
 - **US2(Phase 4)**: 관측 스택(T023~T029, T050·T051)은 Setup만 있으면 된다. 운영자 인증과 무관해 Phase 2와 나란히 할 수 있다. 어드민 웹 로그·지표 화면(T060~T068)은 Phase 2 뒤다
 - **US3(Phase 5)**: Foundational 뒤. US1과 독립
 - **US4(Phase 6)**: Foundational 뒤. 화면 T040은 US1 상세 화면(T022) 뒤
+- **US5(Phase 8)**: US1(유저 상세 T018~T022) 뒤. access 로그(T070·T071)는 다른 task와 독립
 - **Polish(Phase 7)**: 원하는 User Story가 끝난 뒤. T044는 전부 끝난 뒤
 
 ### 다른 spec 연동(통합 때 확인할 것)
