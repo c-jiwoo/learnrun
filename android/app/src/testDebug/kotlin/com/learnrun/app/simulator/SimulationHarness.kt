@@ -277,7 +277,7 @@ class SimulationHarness(
         SimulationResult(
             inputDigest = InputGenerator.digest(generatedInputs),
             samples = samples.toList(),
-            events = events.toList(),
+            events = events.map { (atMs, event) -> ResultEvent(atMs, event::class.simpleName ?: "Unknown", event.toString()) },
             fatigue = fatigueSignals.map { (at, signal) -> FatigueEvent(at, signal.kind.name, signal.causes, signal.endedAt != null) },
             coaching =
                 coaching.map { (at, request) ->
@@ -375,35 +375,3 @@ class SimulationHarness(
         private const val NANOS_PER_MS = 1_000_000L
     }
 }
-
-data class CoachingDecision(
-    val atMs: Long,
-    val phraseKey: String,
-    val source: String,
-    val args: Map<String, String>,
-)
-
-data class SpokenLog(
-    val atMs: Long,
-    val phraseKey: String,
-    val text: String,
-)
-
-/** 008이 연 신호와 닫은 신호. 열고 닫을 때마다 한 줄이다. */
-data class FatigueEvent(
-    val atMs: Long,
-    val kind: String,
-    val causes: List<String>,
-    val closed: Boolean,
-)
-
-data class SimulationResult(
-    val inputDigest: String,
-    val fatigue: List<FatigueEvent>,
-    val samples: List<RunSample>,
-    val events: List<Pair<Long, RunEvent>>,
-    val coaching: List<CoachingDecision>,
-    val voiceLogs: List<SpokenLog>,
-    /** 001 TrackingDto JSON. 종료 확정이 없으면 null이다. */
-    val finished: String?,
-)
