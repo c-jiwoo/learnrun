@@ -104,6 +104,7 @@ object RunScreenTags {
     const val VOICE = "run_voice"
     const val MAP_HANDLE = "run_map_handle"
     const val MAP_EXPANDED = "run_map_expanded"
+    const val MAP_LOCATE = "run_map_locate"
     const val PAUSED_CARD = "run_paused_card"
     const val GOAL_CARD = "run_goal_card"
     const val GOAL_FINISH = "run_goal_finish"
@@ -226,7 +227,14 @@ fun RunScreen(
                 label = "runView",
             ) { current ->
                 if (current == RunView.MAP) {
-                    ExpandedMap(snapshot, values, onCollapse = { panel = RunPanel.LIVE })
+                    ExpandedMap(
+                        state,
+                        snapshot,
+                        values,
+                        onCollapse = { panel = RunPanel.LIVE },
+                        kakaoMap = kakaoMap,
+                        onMapError = onMapError,
+                    )
                 } else {
                     RunBody(
                         state = state,
