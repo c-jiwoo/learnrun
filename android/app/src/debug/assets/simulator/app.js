@@ -4,10 +4,12 @@
 // - (simulationId, sequence)로 중복을 버린다. snapshot을 화면 상태의 기준으로 쓰고 과거 로그로 현재 상태를 되돌리지 않는다.
 // - 끊기면 잠시 뒤 다시 붙어 전체 누적 로그를 다시 받는다. 응답을 못 받은 명령은 다시 보내지 않는다.
 // - 조작 명령(T065)은 requestId를 붙여 보내기만 한다. 결과는 command.result로 온다.
+// - 계약 1.1.0(T094): 연결 명령(scripts/simulator_connect.py)이 연 주소의 #token= 으로 바로 세션을 열고 주소에서 지운다.
+//   fragment는 서버로 가는 요청에 실리지 않는다. 실행 시작·중단(execution.*)은 sendExecution으로 보낸다.
 'use strict';
 
 const Sim = (() => {
-  const PROTOCOL = '1.0.0';
+  const PROTOCOL = '1.1.0';
   const panels = [];
   let sessionKey = null;
   let socket = null;
@@ -117,21 +119,30 @@ const Sim = (() => {
     el.textContent = error || '';
   }
 
+  async function login(token) {
+    try {
+      sessionKey = await openSession(token);
+      $('login').hidden = true;
+      $('dashboard').hidden = false;
+      each('shown');
+      connect();
+    } catch (error) {
+      showLogin(error.message);
+    }
+  }
+
   function start() {
     $('login-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const input = $('token');
-      try {
-        sessionKey = await openSession(input.value.trim());
-        input.value = '';
-        $('login').hidden = true;
-        $('dashboard').hidden = false;
-        each('shown');
-        connect();
-      } catch (error) {
-        showLogin(error.message);
-      }
+      const token = input.value.trim();
+      input.value = '';
+      await login(token);
     });
+    // 연결 명령이 넘긴 토큰. 성공·실패와 관계없이 주소에서 먼저 지운다.
+    const match = /^#token=([A-Za-z0-9_-]+)$/.exec(location.hash);
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    if (match) login(match[1]);
   }
 
   /** 조작 명령을 보낸다. 연결이 없으면 보내지 않고 null이다. 끊겨도 다시 보내지 않는다. */
@@ -147,6 +158,17 @@ const Sim = (() => {
     if (!socket || socket.readyState !== WebSocket.OPEN) return null;
     const requestId = crypto.randomUUID();
     socket.send(JSON.stringify({ protocolVersion: PROTOCOL, type, simulationId: null, requestId, payload }));
+    return requestId;
+  }
+
+  /**
+   * 실행 시작·중단(execution.start·stop). 시작은 실행이 없어도 보내므로 simulationId 없이 보낸다.
+   * 응답은 스트림에 쌓이지 않고 message로 온다. 연결이 없으면 null이다.
+   */
+  function sendExecution(type, payload) {
+    if (!socket || socket.readyState !== WebSocket.OPEN) return null;
+    const requestId = crypto.randomUUID();
+    socket.send(JSON.stringify({ protocolVersion: PROTOCOL, type, simulationId: type === 'execution.stop' ? simulationId : null, requestId, payload }));
     return requestId;
   }
 
@@ -192,6 +214,7 @@ const Sim = (() => {
     register,
     send,
     sendCourse,
+    sendExecution,
     fetchJson,
     exportExecution,
     formatTime,
