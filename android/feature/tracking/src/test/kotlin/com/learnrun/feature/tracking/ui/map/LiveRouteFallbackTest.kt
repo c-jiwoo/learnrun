@@ -51,7 +51,7 @@ class LiveRouteFallbackTest {
     private var kakaoCalls = 0
     private var received: LiveRouteMapArgs? = null
 
-    private val failingKakao: KakaoRunMapRenderer = { a, onMapError, modifier ->
+    private val failingKakao: KakaoRunMapRenderer = { a, onMapError, _, modifier ->
         kakaoCalls += 1
         received = a
         Box(modifier.size(10.dp))

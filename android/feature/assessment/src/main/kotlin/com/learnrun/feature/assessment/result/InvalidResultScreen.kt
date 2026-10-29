@@ -51,6 +51,7 @@ object InvalidResultTestTags {
     const val RETRY = "assessment_invalid_retry"
     const val EMPHASIS = "assessment_invalid_emphasis"
     const val CLOSE = "assessment_invalid_close"
+    const val ROUTE_MAP = "assessment_invalid_route_map"
 }
 
 // 원본 지도는 390×300이다.
@@ -62,7 +63,8 @@ private const val ICON_TILT = -6f
 /**
  * 무효 측정 결과(FR-017·021, research R6·R12). 체감 강도를 묻지 않고 이유·해결 방법과 "다시 재기"만 준다.
  * 마지막 유효 측정 뒤 3회 이상 이어지면 반복된 사유의 해결 방법을 강조한다. [onClose]가 있으면 왼쪽 위 닫기 키를 보인다.
- * 신호가 약했던 기록은 지도에 튄 경로를 보여 준다(경로는 [AssessmentDemo] 테스트용 값).
+ * [routeMap]이 있으면 이 측정에서 실제로 달린 길을 그린다(017 US4, 카카오맵 또는 지도 배경 없는 경로).
+ * 없으면(화면 뼈대 테스트·미리보기) 가상 지도를 그리고, 신호가 약했던 기록은 튄 경로를 보여 준다(경로는 [AssessmentDemo] 테스트용 값).
  */
 @Composable
 fun InvalidResultScreen(
@@ -70,6 +72,7 @@ fun InvalidResultScreen(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     onClose: (() -> Unit)? = null,
+    routeMap: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
@@ -88,7 +91,9 @@ fun InvalidResultScreen(
         },
     ) {
         Box(Modifier.fillMaxWidth()) {
-            if (state.reason == InvalidReason.POOR_GPS) {
+            if (routeMap != null) {
+                routeMap(Modifier.fillMaxWidth().aspectRatio(MAP_ASPECT).testTag(InvalidResultTestTags.ROUTE_MAP))
+            } else if (state.reason == InvalidReason.POOR_GPS) {
                 val track = AssessmentDemo.jumpyTrack
                 RunMapJumpTrack(
                     track = track,

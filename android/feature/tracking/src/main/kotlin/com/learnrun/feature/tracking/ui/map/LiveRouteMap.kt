@@ -38,8 +38,9 @@ data class LiveRouteMapArgs(
     override fun toString(): String = "LiveRouteMapArgs(route=$route, dot=$dot, mode=$mode)"
 }
 
-/** 카카오맵 렌더러. 지도를 띄운 뒤 SDK 오류가 나면 `onMapError`를 부른다. */
-typealias KakaoRunMapRenderer = @Composable (args: LiveRouteMapArgs, onMapError: () -> Unit, modifier: Modifier) -> Unit
+/** 카카오맵 렌더러. 지도를 띄운 뒤 SDK 오류가 나면 `onMapError`를, 사용자가 손으로 지도를 움직이면 `onUserMove`를 부른다. */
+typealias KakaoRunMapRenderer =
+    @Composable (args: LiveRouteMapArgs, onMapError: () -> Unit, onUserMove: () -> Unit, modifier: Modifier) -> Unit
 
 /**
  * 달리는 중 지도 진입점(017 contracts 3절). 카카오맵을 쓸 수 있고 이번 run에 지도 오류가 없었으면 [kakao]로,
@@ -48,6 +49,7 @@ typealias KakaoRunMapRenderer = @Composable (args: LiveRouteMapArgs, onMapError:
  *
  * @param kakao null이면(키·플래그가 없거나 SDK를 쓸 수 없는 기기) 항상 대체 화면이다.
  * @param mapFailed 이번 run에 지도 오류가 이미 났는지. 화면 밖([LiveRouteMapFailures])에서 들고 있다.
+ * @param onUserMove 펼친 지도에서 손으로 지도를 움직였다. 대체 화면은 움직인 화면을, 카카오맵은 null을 넘긴다(카메라는 SDK가 들고 있다).
  */
 @Composable
 fun LiveRouteMap(
@@ -56,9 +58,10 @@ fun LiveRouteMap(
     mapFailed: Boolean,
     onMapError: () -> Unit,
     modifier: Modifier = Modifier,
+    onUserMove: (LiveRouteFreeView?) -> Unit = {},
 ) {
     if (kakao != null && !mapFailed) {
-        kakao(args, onMapError, modifier.testTag(LiveRouteMapTestTags.KAKAO))
+        kakao(args, onMapError, { onUserMove(null) }, modifier.testTag(LiveRouteMapTestTags.KAKAO))
         return
     }
     LiveRouteTrackMap(
@@ -74,6 +77,7 @@ fun LiveRouteMap(
         tagPlacement = args.tagPlacement,
         showHeading = args.showHeading,
         freeView = args.freeView,
+        onFreeViewChange = if (args.gesturesEnabled) onUserMove else null,
         modifier = modifier.testTag(LiveRouteMapTestTags.TRACK),
     )
 }

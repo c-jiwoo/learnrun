@@ -59,7 +59,7 @@ class LiveRouteMapTest {
             LearnRunTheme {
                 LiveRouteMap(
                     args = args,
-                    kakao = { a, _, modifier ->
+                    kakao = { a, _, _, modifier ->
                         received = a
                         Box(modifier)
                     },

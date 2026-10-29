@@ -16,6 +16,7 @@ import com.learnrun.core.domain.prerun.PreRunPhrases
 import com.learnrun.core.domain.prerun.model.PermissionCardKind
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.TodayRunPlan
+import com.learnrun.feature.prerun.section.PreRunMapSlot
 
 /** 시작 화면 진입 경로(prerun-handoff §1). route 문자열은 app 모듈 `LearnRunRoutes`가 갖는다. */
 sealed interface PreRunEntry {
@@ -44,6 +45,8 @@ data class PreRunSlots(
     val selectionPanel: @Composable (plan: TodayRunPlan, selection: RunSelection, onSelectionChange: (RunSelection) -> Unit) -> Unit,
     val intervalSection: @Composable (plan: IntervalPlan) -> Unit,
     val assessmentGuide: @Composable (plan: AssessmentPlan) -> Unit,
+    // 017 US5 출발 전 지도. app이 지금 위치를 카카오맵(못 쓰면 지도 배경 없는 화면)에 그린다. null이면 가상 격자 지도다.
+    val map: PreRunMapSlot? = null,
 )
 
 /** app 모듈이 등록하는 시작 화면 destination. [viewModel]은 app이 진입 경로와 port로 만들어 넘긴다. */
@@ -67,6 +70,7 @@ fun PreRunDestination(
     val gpsJumpNotice by viewModel.gpsJumpNotice.collectAsStateWithLifecycle()
     val watchSent by viewModel.watchSent.collectAsStateWithLifecycle()
     val autoPauseEnabled by viewModel.autoPauseEnabled.collectAsStateWithLifecycle()
+    val mapLocation by viewModel.mapLocation.collectAsStateWithLifecycle()
     PreRunScreen(
         state = state,
         slots = slots,
@@ -88,6 +92,7 @@ fun PreRunDestination(
         onWatchSettings = onWatchSettings,
         watchSent = watchSent,
         autoPauseEnabled = autoPauseEnabled,
+        mapLocation = mapLocation,
     )
     if (painNotice) LearnRunAlertDialog("오늘은 가볍게 가요", PreRunPhrases.text(PreRunPhrases.PAIN_NOTICE), "확인", viewModel::dismissPainNotice)
     // 두 안내가 겹치면 통증 안내를 먼저 보여 준다.
