@@ -43,6 +43,7 @@ import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.core.domain.stage.LadderReplacementRule
 import com.learnrun.core.domain.stage.LadderRules
+import com.learnrun.core.domain.stage.ProfileStageTarget
 import com.learnrun.core.domain.stage.ReservationCheck
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -158,11 +159,12 @@ class AssessmentRepositoryImpl(
                     val computation = MeasurementCalculator.compute(run, plan)
                     if (!computation.valid) return@transact validationFailure(ValidationCodes.NOT_ALLOWED, "valid")
                     // 측정값은 시작 당시 조건으로 계산하되, 선택할 사다리는 지금 적용 중인 목표로 제안한다.
+                    // 체중 줄이기 프로필은 ProfileStageTarget대로 목표 없는 이어 달리는 시간 사다리를 제안한다.
                     val profile = db.userProfileDao().get(userId.toString())?.toDomain()
-                    val axis = profile?.axis ?: plan.axis
-                    if (axis == Axis.WEIGHT) return@transact validationFailure(ValidationCodes.NOT_ALLOWED, "axis")
-                    val goal = if (profile?.axis != null) AssessmentPlanFactory.goalOf(profile) else plan.goal
-                    val target = if (profile?.axis != null) profile.targetDistanceMeters else plan.targetDistanceMeters
+                    val stageTarget = profile?.let { ProfileStageTarget.of(it) }
+                    val axis = stageTarget?.axis ?: plan.axis
+                    val goal = if (profile != null && stageTarget != null) AssessmentPlanFactory.goalOf(profile) else plan.goal
+                    val target = if (stageTarget != null) stageTarget.targetDistanceMeters else plan.targetDistanceMeters
                     val writer = ProposalWriter(outbox, ids, rules)
                     measurement(run, userId, type, computation, perceivedExertion, invalidReason = null).validate().flatMap { measurement ->
                         writer.create(userId, measurement, axis, goal, target).validate().map { proposal ->
@@ -212,13 +214,13 @@ class AssessmentRepositoryImpl(
                 val profile =
                     db.userProfileDao().get(userId.toString())?.toDomain()
                         ?: return@transact validationFailure(ValidationCodes.REQUIRED, "profile")
-                val effectiveAxis = profile.axis ?: return@transact validationFailure(ValidationCodes.REQUIRED, "axis")
+                val stageTarget = ProfileStageTarget.of(profile) ?: return@transact validationFailure(ValidationCodes.REQUIRED, "axis")
                 val check =
                     rule.checkReservation(
                         reservation,
-                        effectiveAxis,
+                        stageTarget.axis,
                         AssessmentPlanFactory.goalOf(profile),
-                        profile.targetDistanceMeters,
+                        stageTarget.targetDistanceMeters,
                     )
                 if (check == ReservationCheck.Cancel) {
                     return@transact DomainResult.Failure(DomainError.Conflict(ASSESSMENT_PROPOSAL_STALE))
@@ -257,10 +259,10 @@ class AssessmentRepositoryImpl(
                     db.stageDao().getMeasurement(cancelled.measurementId.toString())?.toDomain()
                         ?: return@transact DomainResult.Failure(DomainError.Conflict(MEASUREMENT_NOT_FOUND))
                 // 지금 적용 중인 축·목표로 다시 계산한다. 프로필에 축이 없으면 취소된 제안의 값을 그대로 쓴다.
-                val axis = profile.axis ?: cancelled.axis
-                if (axis == Axis.WEIGHT) return@transact validationFailure(ValidationCodes.NOT_ALLOWED, "axis")
-                val goal = if (profile.axis != null) AssessmentPlanFactory.goalOf(profile) else cancelled.goal
-                val target = if (profile.axis != null) profile.targetDistanceMeters else cancelled.goal?.distanceMeters
+                val stageTarget = ProfileStageTarget.of(profile)
+                val axis = stageTarget?.axis ?: cancelled.axis
+                val goal = if (stageTarget != null) AssessmentPlanFactory.goalOf(profile) else cancelled.goal
+                val target = if (stageTarget != null) stageTarget.targetDistanceMeters else cancelled.goal?.distanceMeters
                 writer.create(userId, measurement, axis, goal, target).validate().map { proposal ->
                     writer.save(db, userId, proposal.id, ReservationPolicy.onNewProposal(reservations, proposal))
                     proposal
