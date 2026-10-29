@@ -177,7 +177,7 @@ class ObservationStream(
     }
 
     companion object {
-        const val PROTOCOL_VERSION = "1.0.0"
+        const val PROTOCOL_VERSION = "1.1.0"
         const val SNAPSHOT = "snapshot"
         const val REPLAY_COMPLETE = "replay.complete"
         const val MAX_PAGE = 1_000

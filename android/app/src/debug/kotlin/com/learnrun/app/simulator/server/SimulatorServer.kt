@@ -19,6 +19,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.net.BindException
@@ -49,6 +50,14 @@ class SimulatorServer(
     host: String = LOOPBACK,
     port: Int = PORT,
     private val authTimeoutMs: Long = AUTH_TIMEOUT_MS,
+    /** 앱에 든 시나리오 목록(GET /scenarios). */
+    private val scenarios: () -> JsonArray = { JsonArray(emptyList()) },
+    /** 실행 id의 판정(GET /executions/{id}/judgement). 판정 전이면 null이다. */
+    private val judgements: (String) -> JsonObject? = { null },
+    /** 웹 실행 시작·중단(execution.start·stop). 없으면 FEATURE_UNAVAILABLE이다. */
+    private val executions: WebExecutionControl? = null,
+    /** 서버를 켠 동안 토큰을 적어 두는 앱 전용 파일. 연결 명령(scripts/simulator_connect.py)이 run-as로 읽는다. */
+    private val tokenFile: File? = null,
 ) : NanoWSD(host, port) {
     class PortInUseException(
         cause: IOException,
@@ -70,13 +79,19 @@ class SimulatorServer(
         }
         // 소켓 읽기는 SOCKET_READ_TIMEOUT(5초) 동안 받은 게 없으면 끊긴다. 브라우저는 조작할 때만 보내므로 ping으로 pong을 받아 이어 둔다.
         timers.scheduleWithFixedDelay(::keepAlive, PING_INTERVAL_MS, PING_INTERVAL_MS, TimeUnit.MILLISECONDS)
-        return access.issueToken()
+        val token = access.issueToken()
+        tokenFile?.let { file ->
+            file.parentFile?.mkdirs()
+            file.writeText(token)
+        }
+        return token
     }
 
     private fun keepAlive() = sockets.toList().forEach { it.keepAlive() }
 
     /** 소켓을 닫고 토큰·세션을 버린다. */
     fun close() {
+        tokenFile?.delete()
         access.revoke()
         closeSockets()
         stop()
@@ -114,6 +129,7 @@ class SimulatorServer(
             session.method == Method.POST && uri == "/session" -> openSession(session)
             session.method == Method.GET && uri.startsWith("/executions/") -> execution(session)
             session.method == Method.GET && uri == "/courses" -> courseList(session)
+            session.method == Method.GET && uri == "/scenarios" -> scenarioList(session)
             else -> error(Response.Status.NOT_FOUND, "NOT_FOUND", "없는 경로")
         }
     }
@@ -140,6 +156,10 @@ class SimulatorServer(
         val parts = session.uri.removePrefix("/executions/").split('/')
         if (parts.size != 2) return error(Response.Status.NOT_FOUND, "NOT_FOUND", "없는 경로")
         val (id, action) = parts
+        if (action == "judgement") {
+            val judged = judgements(id) ?: return error(Response.Status.NOT_FOUND, "NOT_JUDGED", "실행 $id 는 아직 판정하지 않았다")
+            return json(Response.Status.OK, judged)
+        }
         val stream = observations()
         if (stream == null || stream.simulationId != id) return error(Response.Status.NOT_FOUND, "RUN_NOT_FOUND", "실행 $id 를 찾지 못했다")
         return when (action) {
@@ -170,6 +190,11 @@ class SimulatorServer(
                 error(Response.Status.NOT_FOUND, "NOT_FOUND", "없는 경로")
             }
         }
+    }
+
+    private fun scenarioList(session: IHTTPSession): Response {
+        if (!access.isAuthorized(session.headers["authorization"])) return error(Response.Status.UNAUTHORIZED, "UNAUTHORIZED", "세션 키가 없다")
+        return json(Response.Status.OK, JsonObject(mapOf("scenarios" to scenarios())))
     }
 
     // 기본 코스 3종과 저장한 코스, 다음 실행에 쓸 준비 코스 id.
@@ -229,7 +254,7 @@ class SimulatorServer(
             }
             val body = runCatching { Json.parseToJsonElement(message.textPayload).jsonObject }.getOrNull()
             if (body == null || body["protocolVersion"]?.jsonPrimitive?.contentOrNull != ObservationStream.PROTOCOL_VERSION) {
-                reject("VERSION_UNSUPPORTED", "protocolVersion이 1.0.0이 아니다")
+                reject("VERSION_UNSUPPORTED", "protocolVersion이 ${ObservationStream.PROTOCOL_VERSION}이 아니다")
                 return
             }
             val type = body["type"]?.jsonPrimitive?.contentOrNull
@@ -244,6 +269,43 @@ class SimulatorServer(
                 observations()?.let {
                     watching = it
                     subscription = it.subscribe(this)
+                }
+                return
+            }
+            // 웹 실행 시작·중단. 응답은 누적 로그에 쌓지 않고 보낸 소켓에만 보낸다(course.save와 같다).
+            if (type == EXECUTION_START || type == EXECUTION_STOP) {
+                val control = executions ?: return reject("FEATURE_UNAVAILABLE", "웹 실행을 지원하지 않는다", body["requestId"])
+                val payload = body["payload"] as? JsonObject
+                val outcome =
+                    if (type == EXECUTION_STOP) {
+                        control.stop()
+                    } else {
+                        val name = (payload?.get("scenario") as? JsonPrimitive)?.contentOrNull
+                        val speed = (payload?.get("speed") as? JsonPrimitive)?.contentOrNull?.toIntOrNull()
+                        if (name == null || speed == null) {
+                            WebExecutionControl.Outcome.Rejected("INVALID_VALUE", "scenario와 speed가 필요하다")
+                        } else {
+                            control.start(name, speed)
+                        }
+                    }
+                when (outcome) {
+                    WebExecutionControl.Outcome.Applied -> {
+                        deliver(
+                            resultMessage(
+                                JsonObject(
+                                    mapOf(
+                                        "requestId" to (body["requestId"] ?: JsonNull),
+                                        "status" to JsonPrimitive("APPLIED"),
+                                        "errors" to JsonArray(emptyList()),
+                                    ),
+                                ),
+                            ),
+                        )
+                    }
+
+                    is WebExecutionControl.Outcome.Rejected -> {
+                        reject(outcome.code, outcome.message, body["requestId"])
+                    }
                 }
                 return
             }
@@ -394,6 +456,8 @@ class SimulatorServer(
         const val LOOPBACK = "127.0.0.1"
         const val PORT = 18765
         const val AUTH_TIMEOUT_MS = 5_000L
+        const val EXECUTION_START = "execution.start"
+        const val EXECUTION_STOP = "execution.stop"
         private const val PING_INTERVAL_MS = 2_000L
         private val PING_PAYLOAD = byteArrayOf()
         private const val MAX_BODY_BYTES = 4 * 1024
