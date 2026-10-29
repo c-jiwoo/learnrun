@@ -185,7 +185,7 @@ Epic: S15P31E104-234
 
 Phase 7~9는 2026-10-29 spec 갱신(US4·US5, FR-024 수정·FR-025~035, SC-010~014)으로 더했다. 태스크 ID는 이미 쓰인 T078~T080 다음인 T081부터 쓴다. 전제: S15P31E104-340(MR !310: 시뮬레이터 화면 세션 복원·본 앱 달리기 차단·러너 값 변경 표시·대시보드 재접속과 ping·닫힌 로그 쓰기 수정)이 dev에 머지돼 있다. fake flavor 반영 모드의 신뢰는 S15P31E104-342(가짜 서버 상태 저장)에 기댄다.
 
-## Phase 7: User Story 4 - 현장 테스트에서 결과 판정과 연결을 바로 한다 (Priority: P2)
+## Phase 7: User Story 4 - 현장 테스트에서 결과 판정과 연결을 바로 한다 (Priority: P2) (S15P31E104-348)
 
 **Goal**: 실행이 끝나면 기대 결과를 항목별로 판정해 앱과 웹에 보이고, PC 명령 하나로 대시보드에 접속하며, 웹에서 시나리오를 골라 실행을 시작·중단한다.
 
@@ -193,32 +193,32 @@ Phase 7~9는 2026-10-29 spec 갱신(US4·US5, FR-024 수정·FR-025~035, SC-010~
 
 ### Tests for User Story 4
 
-- [ ] T081 [P] [US4] 결과 판정 테스트: 모두 통과면 PASSED, 하나라도 실패면 FAILED와 가장 이른 atMs의 firstMismatch, 중단 실행은 마지막 가상 시각 뒤 항목과 결과에 없는 path를 NOT_EVALUABLE로(실패로 세지 않음), comparison=DISABLED면 NOT_COMPARED와 reasons, assertions가 비면 NO_ASSERTIONS (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/judge/ExecutionJudgeTest.kt)
-- [ ] T082 [P] [US4] 판정 일치 테스트: harness로 기본 시나리오를 실행해 앱 경로(실행 로그·저장 기록에서 결과 JSON 조립)의 판정이 JVM 결과 JSON으로 `AssertionEvaluator`를 돌린 판정과 항목별로 100% 같다(SC-010) (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/judge/JudgementParityTest.kt)
-- [ ] T083 [P] [US4] 웹 실행 명령 테스트: `execution.start`는 READY·COMPLETED·STOPPED·FAILED에서만, 실행 중 INVALID_STATE, 로그인 전 NOT_SIGNED_IN, 본 앱 달리기 중 APP_RUN_ACTIVE, 모르는 이름 UNKNOWN_SCENARIO. 웹에서 시작한 실행은 storageMode=TEST·시나리오 러너 값이고 origin=WEB. `execution.stop`은 PLAYING·PAUSED에서만. 두 명령의 command.result는 누적 로그에 없고 보낸 소켓에만 온다 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/server/ExecutionCommandTest.kt)
-- [ ] T084 [P] [US4] 서버 1.1.0 테스트: protocolVersion 1.1.0만 받고 1.0.0은 VERSION_UNSUPPORTED, `GET /scenarios` 목록, `GET /executions/{id}/judgement`는 판정 전 404 NOT_JUDGED·판정 뒤 ExecutionJudgement, 서버를 켜면 토큰 파일이 생기고 끄면 지워진다 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/server/SimulatorServerAuthTest.kt)
-- [ ] T085 [P] [US4] 연결 스크립트 테스트: 가짜 adb로 기기 0·1·2대, 서버 꺼짐(토큰 파일 없음), 패키지 자동 선택(`com.learnrun.fake`·`com.learnrun`)과 `--package`, 열리는 주소가 `http://127.0.0.1:18765/#token=…`이고 표준 출력에 토큰이 없음 (scripts/tests/test_simulator_connect.py)
+- [x] T081 [P] [US4] 결과 판정 테스트: 모두 통과면 PASSED, 하나라도 실패면 FAILED와 가장 이른 atMs의 firstMismatch, 중단 실행은 마지막 가상 시각 뒤 항목과 결과에 없는 path를 NOT_EVALUABLE로(실패로 세지 않음), comparison=DISABLED면 NOT_COMPARED와 reasons, assertions가 비면 NO_ASSERTIONS (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/judge/ExecutionJudgeTest.kt)
+- [x] T082 [P] [US4] 판정 일치 테스트: harness로 기본 시나리오를 실행해 앱 경로(실행 로그·저장 기록에서 결과 JSON 조립)의 판정이 JVM 결과 JSON으로 `AssertionEvaluator`를 돌린 판정과 항목별로 100% 같다(SC-010) (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/judge/JudgementParityTest.kt)
+- [x] T083 [P] [US4] 웹 실행 명령 테스트: `execution.start`는 READY·COMPLETED·STOPPED·FAILED에서만, 실행 중 INVALID_STATE, 로그인 전 NOT_SIGNED_IN, 본 앱 달리기 중 APP_RUN_ACTIVE, 모르는 이름 UNKNOWN_SCENARIO. 웹에서 시작한 실행은 storageMode=TEST·시나리오 러너 값이고 origin=WEB. `execution.stop`은 PLAYING·PAUSED에서만. 두 명령의 command.result는 누적 로그에 없고 보낸 소켓에만 온다 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/server/ExecutionCommandTest.kt)
+- [x] T084 [P] [US4] 서버 1.1.0 테스트: protocolVersion 1.1.0만 받고 1.0.0은 VERSION_UNSUPPORTED, `GET /scenarios` 목록, `GET /executions/{id}/judgement`는 판정 전 404 NOT_JUDGED·판정 뒤 ExecutionJudgement, 서버를 켜면 토큰 파일이 생기고 끄면 지워진다 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/server/SimulatorServerAuthTest.kt)
+- [x] T085 [P] [US4] 연결 스크립트 테스트: 가짜 adb로 기기 0·1·2대, 서버 꺼짐(토큰 파일 없음), 패키지 자동 선택(`com.learnrun.fake`·`com.learnrun`)과 `--package`, 열리는 주소가 `http://127.0.0.1:18765/#token=…`이고 표준 출력에 토큰이 없음 (scripts/tests/test_simulator_connect.py)
 
 ### Implementation for User Story 4
 
-- [ ] T086 [US4] `SimulationResultJson`과 그 입력 모델 `SimulationResult`(지금 testDebug `SimulationHarness.kt`)를 debug 소스셋으로 옮겨 앱과 JVM 테스트가 같은 결과 모델·JSON 생성기를 쓰게 한다. harness는 옮긴 모델을 만들고, 기존 testDebug 테스트가 그대로 통과해야 한다 (android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulationResult.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulationResultJson.kt, android/app/src/testDebug/kotlin/com/learnrun/app/simulator/SimulationHarness.kt)
-- [ ] T087 [US4] 관찰 발행 확장: coaching.decision에 phraseKey, 새 이벤트 `execution.judged`, snapshot에 storageMode·startState·origin·comparison·judgement (web-protocol 8절) (android/app/src/debug/kotlin/com/learnrun/app/simulator/server/ObservationPublisher.kt)
-- [ ] T088 [US4] 실행 시작 때 비교 여부 기록: 러너 값이 시나리오와 다르면 RUNNER_EDITED(바뀐 항목), 준비 코스를 쓰면 PREPARED_COURSE로 comparison=DISABLED를 실행에 남긴다 (android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulatorSession.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/ui/SimulatorActivity.kt)
-- [ ] T089 [US4] `ExecutionJudge`: 실행 정리(`close`/`release`) 직전에 종료 확정 기록·008 평가 기록을 모아 결과 입력을 만들고, 정리 뒤 실행 로그(coaching.decision·run.event)와 합쳐 `AssertionEvaluator`로 비동기 판정해 `execution.judged`와 세션 상태에 남긴다. 모으기 실패는 NOT_EVALUABLE 사유로 남기고, 판정 실패가 실행 상태·저장 공간 복귀를 늦추거나 바꾸지 않는다 (android/app/src/debug/kotlin/com/learnrun/app/simulator/judge/ExecutionJudge.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulatorSession.kt)
-- [ ] T090 [US4] `docs/design/screens.md`의 015 시뮬레이터 화면 항목에 판정 카드·웹 실행 요소를 적고 필요한 토큰이 `DESIGN.md`에 있는지 확인 (docs/design/screens.md)
-- [ ] T091 [US4] 앱 판정 카드: 판정 요약(PASSED/FAILED/PARTIAL/NOT_COMPARED/NO_ASSERTIONS), 항목별 결과, 최초 불일치(가상 시각·항목·기대·실제), NOT_COMPARED 이유와 바꾼 항목. 실행 전 비교 안 함 표시는 T108이 맡는다. `core/designsystem` 컴포넌트와 `LearnRunTheme` 토큰만 쓴다 (android/app/src/debug/kotlin/com/learnrun/app/simulator/ui/SimulatorScreen.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/ui/SimulatorActivity.kt)
-- [ ] T092 [US4] 서버 1.1.0: protocolVersion 올림, `GET /scenarios`·`GET /executions/{id}/judgement`, 서버를 켠 동안 토큰을 `files/simulator/session-token`에 쓰고 끌 때 지운다 (android/app/src/debug/kotlin/com/learnrun/app/simulator/server/SimulatorServer.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/di/SimulatorModule.kt)
-- [ ] T093 [US4] `execution.start`·`execution.stop`: 서버 스레드에서 받아 앱 버튼과 같은 `SimulatorSession.start/stop`을 세션 스레드에서 부른다. 웹 시작은 TEST 저장 공간·시나리오 러너 값·origin=WEB. 거절 코드는 web-protocol 8절 (android/app/src/debug/kotlin/com/learnrun/app/simulator/server/SimulatorServer.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulatorSession.kt)
-- [ ] T094 [P] [US4] 대시보드 1.1.0 연결: protocolVersion 1.1.0, 진입 주소의 `#token=`으로 세션을 열고 성공·실패와 관계없이 `history.replaceState`로 지운다 (android/app/src/debug/assets/simulator/app.js)
-- [ ] T095 [P] [US4] 대시보드 판정 패널: execution.judged·snapshot.judgement를 받아 요약·항목 표·최초 불일치를 보인다. 웹에서 다시 계산하지 않는다 (android/app/src/debug/assets/simulator/judgement.js, android/app/src/debug/assets/simulator/index.html)
-- [ ] T096 [P] [US4] 대시보드 실행 패널: `GET /scenarios`로 시나리오·배속을 고르고 실행 시작·중단, 거절 이유 표시. 저장 공간 선택·러너 편집은 넣지 않는다 (android/app/src/debug/assets/simulator/execution.js, android/app/src/debug/assets/simulator/index.html)
-- [ ] T097 [P] [US4] 연결 명령 `simulator_connect.py`(Python 3 표준 라이브러리): 기기 하나 확인 → `adb forward tcp:18765 tcp:18765` → `adb exec-out run-as <package> cat files/simulator/session-token` → 기본 브라우저로 `#token=` 주소 열기. 토큰은 출력하지 않고, 실패는 이유를 보이고 0이 아닌 코드로 끝낸다 (scripts/simulator_connect.py)
+- [x] T086 [US4] `SimulationResultJson`과 그 입력 모델 `SimulationResult`(지금 testDebug `SimulationHarness.kt`)를 debug 소스셋으로 옮겨 앱과 JVM 테스트가 같은 결과 모델·JSON 생성기를 쓰게 한다. harness는 옮긴 모델을 만들고, 기존 testDebug 테스트가 그대로 통과해야 한다 (android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulationResult.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulationResultJson.kt, android/app/src/testDebug/kotlin/com/learnrun/app/simulator/SimulationHarness.kt)
+- [x] T087 [US4] 관찰 발행 확장: coaching.decision에 phraseKey, 새 이벤트 `execution.judged`, snapshot에 storageMode·startState·origin·comparison·judgement (web-protocol 8절) (android/app/src/debug/kotlin/com/learnrun/app/simulator/server/ObservationPublisher.kt)
+- [x] T088 [US4] 실행 시작 때 비교 여부 기록: 러너 값이 시나리오와 다르면 RUNNER_EDITED(바뀐 항목), 준비 코스를 쓰면 PREPARED_COURSE로 comparison=DISABLED를 실행에 남긴다 (android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulatorSession.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/ui/SimulatorActivity.kt)
+- [x] T089 [US4] `ExecutionJudge`: 실행 로그의 run.event·coaching.decision(REQUESTED)·fatigue.signal과, 실행 정리(`close`/`release`) 직전에 2초 제한으로 읽은 종료 확정 기록으로 결과 JSON을 조립해 `AssertionEvaluator`로 판정하고, 로그를 닫기 전에 `execution.judged`와 세션 상태에 남긴다. 기록을 못 읽으면 record 항목이 NOT_EVALUABLE이고, 판정 실패가 실행 상태·저장 공간 복귀를 바꾸지 않는다 (android/app/src/debug/kotlin/com/learnrun/app/simulator/judge/ExecutionJudge.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulatorSession.kt)
+- [x] T090 [US4] `docs/design/screens.md`의 015 시뮬레이터 화면 항목에 판정 카드·웹 실행 요소를 적고 필요한 토큰이 `DESIGN.md`에 있는지 확인 (docs/design/screens.md)
+- [x] T091 [US4] 앱 판정 카드: 판정 요약(PASSED/FAILED/PARTIAL/NOT_COMPARED/NO_ASSERTIONS), 항목별 결과, 최초 불일치(가상 시각·항목·기대·실제), NOT_COMPARED 이유와 바꾼 항목. 실행 전 비교 안 함 표시는 T108이 맡는다. `core/designsystem` 컴포넌트와 `LearnRunTheme` 토큰만 쓴다 (android/app/src/debug/kotlin/com/learnrun/app/simulator/ui/SimulatorScreen.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/ui/SimulatorActivity.kt)
+- [x] T092 [US4] 서버 1.1.0: protocolVersion 올림, `GET /scenarios`·`GET /executions/{id}/judgement`, 서버를 켠 동안 토큰을 `files/simulator/session-token`에 쓰고 끌 때 지운다 (android/app/src/debug/kotlin/com/learnrun/app/simulator/server/SimulatorServer.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/di/SimulatorModule.kt)
+- [x] T093 [US4] `execution.start`·`execution.stop`: 서버 스레드에서 받아 앱 버튼과 같은 `SimulatorSession.start/stop`을 세션 스레드에서 부른다. 웹 시작은 TEST 저장 공간·시나리오 러너 값·origin=WEB. 거절 코드는 web-protocol 8절 (android/app/src/debug/kotlin/com/learnrun/app/simulator/server/SimulatorServer.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulatorSession.kt)
+- [x] T094 [P] [US4] 대시보드 1.1.0 연결: protocolVersion 1.1.0, 진입 주소의 `#token=`으로 세션을 열고 성공·실패와 관계없이 `history.replaceState`로 지운다 (android/app/src/debug/assets/simulator/app.js)
+- [x] T095 [P] [US4] 대시보드 판정 패널: execution.judged·snapshot.judgement를 받아 요약·항목 표·최초 불일치를 보인다. 웹에서 다시 계산하지 않는다 (android/app/src/debug/assets/simulator/judgement.js, android/app/src/debug/assets/simulator/index.html)
+- [x] T096 [P] [US4] 대시보드 실행 패널: `GET /scenarios`로 시나리오·배속을 고르고 실행 시작·중단, 거절 이유 표시. 저장 공간 선택·러너 편집은 넣지 않는다 (android/app/src/debug/assets/simulator/execution.js, android/app/src/debug/assets/simulator/index.html)
+- [x] T097 [P] [US4] 연결 명령 `simulator_connect.py`(Python 3 표준 라이브러리): 기기 하나 확인 → `adb forward tcp:18765 tcp:18765` → `adb exec-out run-as <package> cat files/simulator/session-token` → 기본 브라우저로 `#token=` 주소 열기. 토큰은 출력하지 않고, 실패는 이유를 보이고 0이 아닌 코드로 끝낸다 (scripts/simulator_connect.py)
 
 **Checkpoint**: US4만으로 현장에서 판정 확인·접속·웹 실행이 된다. US1~US3 동작은 그대로다.
 
 ---
 
-## Phase 8: User Story 5 - 시뮬레이터 기록을 본 앱에 반영한다 (Priority: P3)
+## Phase 8: User Story 5 - 시뮬레이터 기록을 본 앱에 반영한다 (Priority: P3) (S15P31E104-349)
 
 **Goal**: 실행 전에 저장 공간을 "본 앱에 반영"으로 고르면 백업 뒤 운영 계정에 기록하고, 본 앱 기록·결과·스테이지·연속 기록에서 확인한 뒤 되돌린다. 측정 전 계정에서 첫 측정 시나리오로 첫 측정 이후 흐름까지 이어 본다.
 
@@ -249,7 +249,7 @@ Phase 7~9는 2026-10-29 spec 갱신(US4·US5, FR-024 수정·FR-025~035, SC-010~
 
 ---
 
-## Phase 9: Polish (US4·US5)
+## Phase 9: Polish (US4·US5) (S15P31E104-350)
 
 **Purpose**: 새 기능의 릴리스 제외와 실기기 확인. Phase 6의 미완료 T074~T077과는 따로 한다.
 

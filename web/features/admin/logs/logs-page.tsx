@@ -14,9 +14,12 @@ import {
   type BadgeTone,
   type Column,
 } from "@/components/ui";
+import { AdminApiError, adminFetch } from "../api/admin-fetch";
 import { formatLogTime } from "../format";
 import { ObservabilityError, queryLogs, requireOperator } from "../observability";
+import type { UserDetail } from "../users/types";
 import {
+  isUserId,
   LOG_LEVELS,
   LOG_PAGE_SIZE,
   LOG_SEARCH_MAX,
@@ -57,7 +60,7 @@ function toParams(filters: LogFilters, before?: string) {
     if (filters.to) params.set("to", filters.to);
   }
   if (filters.service !== "server") params.set("service", filters.service);
-  for (const key of ["level", "requestId", "userHash", "q"] as const) {
+  for (const key of ["level", "requestId", "userHash", "userId", "q"] as const) {
     const value = filters[key];
     if (value) params.set(key, value);
   }
@@ -111,6 +114,14 @@ const columns: Column<LogEntry>[] = [
               이 요청 로그만 보기
             </Link>
           ) : null}
+          {row.userHash ? (
+            <Link
+              href={`/admin/logs?range=24h&userHash=${encodeURIComponent(row.userHash)}`}
+              className="self-start text-label text-primary-text hover:underline"
+            >
+              이 유저 로그만 보기
+            </Link>
+          ) : null}
           <pre className="max-w-full overflow-x-auto rounded-inset bg-surface-sunken p-md font-mono text-caption break-all whitespace-pre-wrap text-text-strong">
             {row.detail}
           </pre>
@@ -151,7 +162,7 @@ function Filters({ filters, plan }: { filters: LogFilters; plan: LogQueryPlan })
           options={LOG_SERVICES.map((value) => ({ value, label: SERVICE_LABELS[value] }))}
         />
       </div>
-      <div className="grid grid-cols-4 items-start gap-md">
+      <div className="grid grid-cols-5 items-start gap-md">
         <SelectField
           label="수준"
           name="level"
@@ -176,6 +187,14 @@ function Filters({ filters, plan }: { filters: LogFilters; plan: LogQueryPlan })
           defaultValue={filters.userHash}
           error={errors.userHash}
           maxLength={16}
+        />
+        <TextField
+          label="유저 ID"
+          name="userId"
+          placeholder="UUID. 넣으면 유저 해시 대신 써요"
+          defaultValue={filters.userId}
+          error={errors.userId}
+          maxLength={36}
         />
         <TextField
           label="검색어"
@@ -265,14 +284,64 @@ function prepare(filters: LogFilters) {
   return { plan, shown };
 }
 
+type FilteredUser = { userId: string; nickname: string; hashStable: boolean };
+
+/**
+ * 유저 ID로 거르면 유저 상세 API로 로그 해시를 받는다. 유저 열람이라 서버가 감사 로그에 VIEW_USER로 남긴다(spec FR-034).
+ * 해시를 받으면 유저 해시 칸보다 우선한다.
+ */
+async function resolveUser(filters: LogFilters) {
+  if (!isUserId(filters.userId)) return { resolved: filters };
+  try {
+    const user = await adminFetch<UserDetail>(`/users/${encodeURIComponent(filters.userId)}`);
+    return {
+      resolved: { ...filters, userHash: user.logUserHash },
+      user: {
+        userId: user.userId,
+        nickname: user.nickname,
+        hashStable: user.logUserHashStable,
+      } satisfies FilteredUser,
+    };
+  } catch (error) {
+    if (error instanceof AdminApiError && (error.status === 404 || error.status === 400)) {
+      return { resolved: filters, userError: "찾는 유저가 없어요." };
+    }
+    throw error;
+  }
+}
+
 async function Content({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const filters = parseLogFilters(await searchParams);
-  const { plan, shown } = prepare(filters);
+  const { resolved, user, userError } = await resolveUser(filters);
+  const prepared = prepare(resolved);
+  const plan: LogQueryPlan = userError
+    ? { ok: false, errors: { userId: userError } }
+    : prepared.plan;
+  const shown = prepared.shown;
+  // 더 보기·처음으로 링크는 받은 해시로 넘긴다. userId를 남기면 페이지마다 유저 조회와 VIEW_USER 감사가 반복된다.
+  const paging: LogFilters = user ? { ...resolved, userId: undefined } : filters;
   return (
     <>
       <Filters filters={shown} plan={plan} />
+      {user ? (
+        <p className="text-body-small text-text-secondary">
+          <Link
+            href={`/admin/users/${encodeURIComponent(user.userId)}`}
+            className="text-primary-text hover:underline"
+          >
+            {user.nickname}
+          </Link>{" "}
+          유저의 로그만 보여 줘요.
+          {user.hashStable ? null : (
+            <span className="block text-caption text-warning-text">
+              서버 salt가 고정되지 않아 재시작하면 해시가 바뀌어요. 지금 기동 이후 로그만 찾을 수
+              있어요.
+            </span>
+          )}
+        </p>
+      ) : null}
       <Suspense key={JSON.stringify(filters)} fallback={<LoadingState />}>
-        <Entries filters={filters} plan={plan} />
+        <Entries filters={paging} plan={plan} />
       </Suspense>
     </>
   );

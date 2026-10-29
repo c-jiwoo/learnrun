@@ -33,7 +33,7 @@ class ExecutionLogStore(
 
         /**
          * 닫은 뒤에 온 이벤트는 버린다. 종료 명령의 결과는 controller.finish가 돌아온 뒤에 오는데, 그 전에 달리기가 끝나
-         * 실행을 정리하며 로그를 닫는다. 로그는 execution.finished로 끝나고, 닫힌 파일에 쓰다 앱이 죽지 않게 한다.
+         * 실행을 정리하며 로그를 닫는다. 로그는 execution.finished(판정이 있으면 이어서 execution.judged)로 끝나고, 닫힌 파일에 쓰다 앱이 죽지 않게 한다.
          */
         @Synchronized
         fun append(event: ObservationEvent) {

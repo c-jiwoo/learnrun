@@ -89,6 +89,11 @@ class VoiceGuidanceQueue(
 
     override val results: SharedFlow<GuidanceResult> = resultFlow.asSharedFlow()
 
+    private val requestFlow = MutableSharedFlow<Pair<GuidanceTicket, GuidanceRequest>>(extraBufferCapacity = RESULT_BUFFER)
+
+    /** 받은 요청과 번호. 같은 요청의 결과보다 먼저 나온다. 015 시뮬레이터가 코칭 판정에 쓴다(관찰만 하고 큐 동작은 바꾸지 않는다). */
+    val requests: SharedFlow<Pair<GuidanceTicket, GuidanceRequest>> = requestFlow.asSharedFlow()
+
     /** TTS가 소리를 내는 동안 true. 메트로놈이 gain을 낮추는 데 쓴다(FR-027). */
     val speaking: StateFlow<Boolean> = speakingFlow.asStateFlow()
 
@@ -109,6 +114,7 @@ class VoiceGuidanceQueue(
 
     override fun request(original: GuidanceRequest): GuidanceTicket {
         val ticket = synchronized(lock) { GuidanceTicket(nextTicket++) }
+        requestFlow.tryEmit(ticket to original)
         val req = replaceFirstKilometerOverload(original)
         val rejected =
             when {

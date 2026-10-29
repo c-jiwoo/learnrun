@@ -97,7 +97,7 @@ class ObservationStreamTest {
         assertEquals(listOf(1L, 2L, 3L, 4L, 5L), client.sequences)
         // 모든 이벤트에 봉투 필드가 있다.
         client.messages.filter { it.containsKey("sequence") }.forEach {
-            assertEquals("1.0.0", it.getValue("protocolVersion").jsonPrimitive.content)
+            assertEquals("1.1.0", it.getValue("protocolVersion").jsonPrimitive.content)
             assertEquals("sim-1", it.getValue("simulationId").jsonPrimitive.content)
             assertTrue(it.containsKey("virtualAtMs") && it.containsKey("order"))
         }

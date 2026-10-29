@@ -12,6 +12,8 @@ import androidx.lifecycle.viewModelScope
 import com.learnrun.app.BuildConfig
 import com.learnrun.app.simulator.SimulatorSession
 import com.learnrun.app.simulator.di.SimulatorServerFactory
+import com.learnrun.app.simulator.judge.ComparisonMode
+import com.learnrun.app.simulator.judge.ComparisonReason
 import com.learnrun.app.simulator.server.SimulatorServer
 import com.learnrun.app.simulator.storage.CourseStore
 import com.learnrun.core.data.auth.AuthRepositoryImpl
@@ -125,6 +127,7 @@ class SimulatorViewModel
                     virtualAtMs = status.virtualAtMs,
                     endAtMs = status.endAtMs ?: local.scenario?.endAtMs,
                     message = status.message,
+                    judgement = status.judgement,
                     runState = run?.state?.name,
                     runDistanceMeters = run?.distanceMeters,
                     serverOn = local.serverToken != null,
@@ -268,7 +271,29 @@ class SimulatorViewModel
             val run = if (current.usePreparedCourse) courses.applyTo(edited) else edited
             // 조작 이력 내보내기는 원본 JSON에 적용한 명령을 합친다.
             val source = current.selected?.let { Json.parseToJsonElement(ScenarioResources.text(it)).jsonObject }
-            viewModelScope.launch { session.start(run, current.speed, source) }
+            val comparison = comparison(scenario.runner.toDraft(), runner, current.usePreparedCourse)
+            viewModelScope.launch { session.start(run, current.speed, source, comparison) }
+        }
+
+        // 시나리오와 다르게 시작한 실행은 기대 결과와 비교하지 않는다(FR-026).
+        private fun comparison(
+            scenario: RunnerDraft,
+            runner: RunnerDraft,
+            preparedCourse: Boolean,
+        ): ComparisonMode {
+            val fields =
+                buildList {
+                    if (runner.fitness != scenario.fitness) add("fitness")
+                    if (runner.basePaceSecPerKm != scenario.basePaceSecPerKm) add("basePaceSecPerKm")
+                    if (runner.maxHeartRateBpm != scenario.maxHeartRateBpm) add("maxHeartRateBpm")
+                    if (runner.baseCadenceSpm != scenario.baseCadenceSpm) add("baseCadenceSpm")
+                }
+            val reasons =
+                buildList {
+                    if (fields.isNotEmpty()) add(ComparisonReason.RunnerEdited(fields))
+                    if (preparedCourse) add(ComparisonReason.PreparedCourse)
+                }
+            return if (reasons.isEmpty()) ComparisonMode.Enabled else ComparisonMode.Disabled(reasons)
         }
 
         override fun usePreparedCourse(on: Boolean) = local.update { it.copy(usePreparedCourse = on) }
