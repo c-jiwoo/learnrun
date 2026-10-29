@@ -16,6 +16,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import com.learnrun.app.simulator.SimulatorSession.State
+import com.learnrun.app.simulator.judge.ComparisonMode
+import com.learnrun.app.simulator.judge.ComparisonReason
+import com.learnrun.app.simulator.judge.ExecutionJudgement
+import com.learnrun.app.simulator.judge.ItemResult
+import com.learnrun.app.simulator.judge.JudgementStatus
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunChoiceButton
 import com.learnrun.core.designsystem.component.LearnRunChoiceGroup
@@ -60,6 +65,8 @@ data class SimulatorUiState(
     val usePreparedCourse: Boolean = false,
     // 로그인한 계정이 있다. 확인 전에는 null이다. 테스트 공간은 그 계정으로 연다.
     val signedIn: Boolean? = null,
+    // 끝난 실행의 기대 결과 판정(FR-025). 판정 전이면 null이다.
+    val judgement: ExecutionJudgement? = null,
 ) {
     val running: Boolean get() = playback == State.PLAYING || playback == State.PAUSED
 
@@ -122,6 +129,7 @@ object SimulatorTestTags {
     const val RUNNER_CHANGES = "simulator_runner_changes"
     const val RUNNER_RESET = "simulator_runner_reset"
     const val FINISH_APP_RUN = "simulator_finish_app_run"
+    const val JUDGEMENT = "simulator_judgement"
 
     fun scenario(name: String) = "simulator_scenario_$name"
 }
@@ -318,6 +326,8 @@ fun SimulatorScreen(
             }
         }
 
+        state.judgement?.let { JudgementCard(it) }
+
         LearnRunCard {
             LearnRunToggle(label = "웹 대시보드 서버", checked = state.serverOn, onCheckedChange = actions::setServer)
             if (state.serverOn && state.serverToken != null) {
@@ -356,6 +366,67 @@ private fun Adjuster(
         LearnRunSecondaryButton(text = "+", onClick = plus, enabled = enabled, modifier = Modifier.weight(0.5f))
     }
 }
+
+// 끝난 실행의 기대 결과 판정. 실행 전 비교 안 함 표시는 러너 카드가 맡는다.
+@Composable
+private fun JudgementCard(judgement: ExecutionJudgement) {
+    val colors = LearnRunTheme.colors
+    val typography = LearnRunTheme.typography
+    val time = LocalTimeFormatter.current
+    LearnRunCard(modifier = Modifier.testTag(SimulatorTestTags.JUDGEMENT)) {
+        Text(text = "결과 판정 · ${judgement.status.label()}", style = typography.title, color = colors.textPrimary)
+        when (val comparison = judgement.comparison) {
+            is ComparisonMode.Disabled -> {
+                Text(
+                    text = "기대 결과와 비교하지 않았다: ${comparison.reasons.joinToString { it.label() }}",
+                    style = typography.bodySmall,
+                    color = colors.textSecondary,
+                )
+            }
+
+            ComparisonMode.Enabled -> {
+                judgement.firstMismatch?.let {
+                    Text(
+                        text = "최초 불일치 ${time.elapsed(it.atMs)} · ${it.id} · 기대 ${it.expected} · 실제 ${it.actual}",
+                        style = typography.bodySmall,
+                        color = colors.cautionText,
+                    )
+                }
+                judgement.items.forEach { item ->
+                    Text(
+                        text =
+                            "${item.result.label()} ${item.id}" +
+                                (item.reason?.takeIf { item.result != ItemResult.PASS }?.let { " · $it" } ?: ""),
+                        style = typography.bodySmall,
+                        color = if (item.result == ItemResult.FAIL) colors.cautionText else colors.textSecondary,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun JudgementStatus.label(): String =
+    when (this) {
+        JudgementStatus.PASSED -> "모두 통과"
+        JudgementStatus.FAILED -> "실패 있음"
+        JudgementStatus.PARTIAL -> "일부 판정 불가"
+        JudgementStatus.NOT_COMPARED -> "비교 안 함"
+        JudgementStatus.NO_ASSERTIONS -> "기대 결과 없음"
+    }
+
+private fun ItemResult.label(): String =
+    when (this) {
+        ItemResult.PASS -> "통과"
+        ItemResult.FAIL -> "실패"
+        ItemResult.NOT_EVALUABLE -> "판정 불가"
+    }
+
+private fun ComparisonReason.label(): String =
+    when (this) {
+        is ComparisonReason.RunnerEdited -> "러너 값 변경(${fields.joinToString()})"
+        ComparisonReason.PreparedCourse -> "준비 코스 사용"
+    }
 
 // 시나리오 값과 다른 러너 시작 값. "항목 시나리오 → 지금" 형식이다.
 private fun runnerChanges(
