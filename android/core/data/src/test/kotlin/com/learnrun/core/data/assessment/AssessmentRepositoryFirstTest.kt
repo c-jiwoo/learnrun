@@ -277,21 +277,28 @@ class AssessmentRepositoryFirstTest {
         }
 
     @Test
-    fun `현재 프로필이 이전 체중 목표이면 추천 저장을 거절해도 종료 run은 보존한다`() =
+    fun `현재 프로필이 체중 줄이기면 목표 없는 이어 달리는 시간 사다리를 제안한다`() =
         runTest {
             val run = insertRun(AssessmentFixtures.USER_8MIN.spec)
-            val profile = UserProfile.initial(account.userId).copy(axis = Axis.WEIGHT, goal = Goal(Axis.WEIGHT, targetWeightKg = 63.0))
+            val profile =
+                UserProfile.initial(account.userId).copy(
+                    axis = Axis.WEIGHT,
+                    goal = Goal(Axis.WEIGHT, targetWeightKg = 63.0, periodWeeks = 8),
+                    currentWeightKg = 70.0,
+                    weeklyFrequency = 3,
+                )
             account.db.userProfileDao().upsert(profile.toEntity(null, null))
-            val before = account.outbox()
 
-            assertEquals(
-                DomainResult.Failure(DomainError.Validation(ValidationCodes.NOT_ALLOWED, "axis")),
-                repository.saveValid(run.id, 3),
-            )
-            assertNotNull(account.db.runDao().getAggregate(run.id.toString()))
-            assertNull(account.db.stageDao().getMeasurementByRun(run.id.toString()))
-            assertTrue(stages.observeReservations().first().isEmpty())
-            assertEquals(before, account.outbox())
+            val proposal = repository.saveValid(run.id, 3).getOrNull()!!
+
+            assertEquals(Axis.DURATION, proposal.axis)
+            assertNull(proposal.goal)
+            assertEquals(LadderReservationStatus.AWAITING_SELECTION, proposal.status)
+            assertNotNull(account.db.stageDao().getMeasurementByRun(run.id.toString()))
+            assertEquals(listOf(proposal), stages.observeReservations().first())
+
+            assertEquals(DomainResult.Success(Unit), repository.choose(proposal.id, LadderChoice.DEFAULT))
+            assertEquals(Axis.DURATION, stages.observe().first()!!.axis)
         }
 
     @Test

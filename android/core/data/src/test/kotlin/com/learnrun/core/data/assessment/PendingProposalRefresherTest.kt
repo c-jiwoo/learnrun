@@ -133,13 +133,28 @@ class PendingProposalRefresherTest {
         }
 
     @Test
-    fun `프로필이 체중 목표로 바뀌면 이전 제안을 취소하고 새 사다리는 만들지 않는다`() =
+    fun `목표 없는 시간 축 제안은 체중 줄이기로 바뀌어도 그대로 둔다`() =
         runTest {
             val old = savedProposal()
+            val weight = Goal(Axis.WEIGHT, targetWeightKg = 63.0)
 
-            assertEquals(DomainResult.Success(null), refresher.refresh(profile(Axis.WEIGHT, Goal(Axis.WEIGHT, targetWeightKg = 63.0))))
-            val reservations = stages.observeReservations().first()
-            assertEquals(LadderReservationStatus.CANCELLED, reservations.single { it.id == old.id }.status)
-            assertNull(reservations.firstOrNull { it.status == LadderReservationStatus.AWAITING_SELECTION })
+            assertEquals(DomainResult.Success(null), refresher.refresh(profile(Axis.WEIGHT, weight)))
+            assertEquals(listOf(old), stages.observeReservations().first())
+        }
+
+    @Test
+    fun `목표 시간이 있던 제안은 체중 줄이기로 바뀌면 목표 없는 시간 축 제안으로 바꾼다`() =
+        runTest {
+            savedProposal()
+            val withGoal = refresher.refresh(profile(Axis.DURATION, Goal(Axis.DURATION, durationMs = 1_800_000))).getOrNull()!!
+
+            val renewed = refresher.refresh(profile(Axis.WEIGHT, Goal(Axis.WEIGHT, targetWeightKg = 63.0))).getOrNull()!!
+
+            val byId = stages.observeReservations().first().associateBy { it.id }
+            assertEquals(LadderReservationStatus.CANCELLED, byId.getValue(withGoal.id).status)
+            assertEquals(LadderReservationStatus.AWAITING_SELECTION, byId.getValue(renewed.id).status)
+            assertEquals(withGoal.measurementId, renewed.measurementId)
+            assertEquals(Axis.DURATION, renewed.axis)
+            assertNull(renewed.goal)
         }
 }
