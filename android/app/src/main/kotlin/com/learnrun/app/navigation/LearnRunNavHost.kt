@@ -216,6 +216,10 @@ object LearnRunRoutes {
     fun runResult(runId: String) = ReportRoutes.result(runId, ReportEntry.FINISH)
 
     fun settingsItem(item: SettingsItem) = "$SETTINGS/${item.routeSegment}"
+
+    // 하단 탭을 숨기는 화면. 가입 → 온보딩 → 권한 → 배터리 안내까지의 첫 실행 흐름과 달리는 중이다.
+    // 홈에 들어간 뒤 설정에서 여는 권한·배터리 화면(settings/...)은 탭을 그대로 둔다.
+    val NO_BOTTOM_BAR = setOf(SIGNUP, ONBOARDING, PERMISSION, BATTERY_GUIDE, RUN)
 }
 
 // FR-026 하단 탭. MVP1은 앞의 세 개, 친구(014)는 MVP2 플래그로 연다.
@@ -409,12 +413,14 @@ fun LearnRunNavHost(
             )
         }
     val startDestination = remember { if (signedIn) LearnRunRoutes.STAGE else LearnRunRoutes.SIGNUP }
-    val currentRoute =
+    val currentDestination =
         navController
             .currentBackStackEntryAsState()
             .value
             ?.destination
-            ?.route
+    val currentRoute = currentDestination?.route
+    // 온보딩 graph 안의 단계는 상위 graph route로 판단한다.
+    val hideBottomBar = currentDestination?.hierarchy?.any { it.route in LearnRunRoutes.NO_BOTTOM_BAR } == true
     val snackbarHostState = remember { SnackbarHostState() }
     // 로그아웃 동안에는 null을 모아 이전 계정 값을 지운다. 다시 로그인하면 새 계정 값이 올 때까지 게이트가 돌지 않는다.
     val completedFlow = remember(onboardingCompleted, signedIn) { onboardingCompleted?.takeIf { signedIn } ?: flowOf(null) }
@@ -439,9 +445,9 @@ fun LearnRunNavHost(
     Scaffold(
         modifier = modifier,
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        // 달리는 중에는 하단 탭으로 화면을 벗어나지 않게 탭을 숨긴다.
+        // 첫 실행 흐름과 달리는 중에는 하단 탭으로 화면을 벗어나지 않게 탭을 숨긴다.
         bottomBar = {
-            if (currentRoute != LearnRunRoutes.SIGNUP && currentRoute != LearnRunRoutes.RUN) {
+            if (!hideBottomBar) {
                 LearnRunBottomBar(tabs = tabs, navController = navController)
             }
         },
@@ -460,7 +466,7 @@ fun LearnRunNavHost(
                 }
             }
             // 002 온보딩(T154). 마치면 권한 설명 → 배터리 안내 → 005 첫 측정 시작 순서로 간다(FR-006). 온보딩으로는 돌아오지 않는다.
-            // 알림 단계는 012 RunReminderPrompt가 들어오기 전까지 건너뛰기만 있는 자리 표시다. 하단 탭은 그대로 두어 설정으로 갈 수 있게 한다.
+            // 알림 단계는 012 RunReminderPrompt가 들어오기 전까지 건너뛰기만 있는 자리 표시다. 첫 실행 흐름이라 하단 탭은 숨긴다.
             if (onboardingGraph != null) {
                 onboardingGraph(
                     this,
@@ -1281,6 +1287,7 @@ private fun PreRunStart(
         }
     // production은 013의 실제 연결 상태를 주입한다. 테스트 등 port가 없는 진입만 미페어링으로 본다.
     val watchFlow = remember(watchStatus) { watchStatus?.observe() ?: flowOf(WatchStatus.NOT_PAIRED) }
+    val watchBattery = remember(watchStatus) { watchStatus?.observeBatteryPercent() ?: flowOf(null) }
     val viewModel =
         viewModel(key = "prerun-$accountId") {
             PreRunViewModel(
@@ -1291,6 +1298,7 @@ private fun PreRunStart(
                     stages = stageFlow,
                     heartRateBasis = intervalHeartRateBasis,
                     watchStatuses = watchFlow,
+                    watchBattery = watchBattery,
                 ),
                 if (accountId != null && drafts != null) PreRunDraftSession(accountId, entry, drafts, clock, ids) else null,
                 startRun = if (controller != null && drafts != null) StartRun(controller, drafts, profiles) else null,

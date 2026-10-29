@@ -1,6 +1,7 @@
 package com.learnrun.core.data.feedback
 
 import com.learnrun.core.data.repository.TestAccount
+import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.port.FeedbackEmptyReason
@@ -10,6 +11,7 @@ import com.learnrun.core.domain.port.SyncPhase
 import com.learnrun.core.domain.port.SyncReason
 import com.learnrun.core.domain.port.SyncStatus
 import com.learnrun.core.fixtures.fake.FixedClock
+import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -57,6 +59,7 @@ class DefaultFeedbackRepositoryTest {
                 consents = StubConsentRepository(),
                 clock = clock,
                 scope = CoroutineScope(UnconfinedTestDispatcher()),
+                outbox = OutboxWriter(SeededIdGenerator(10066)),
             )
     }
 

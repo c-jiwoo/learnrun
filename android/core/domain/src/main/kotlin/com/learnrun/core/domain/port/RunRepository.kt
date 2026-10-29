@@ -218,4 +218,14 @@ sealed interface TrackingSupplement {
             }
         }
     }
+
+    /**
+     * 013 케이던스 공백 보충. [cadenceSamples]는 보충 뒤 전체 목록이며 기존 표본을 모두 같은 값으로 가져야 한다(seq는 다시 매겨도 된다).
+     * 워치가 끊긴 동안 잰 값을 다시 연결될 때마다 보내므로 여러 번 보충할 수 있다.
+     */
+    data class Cadence(
+        val cadenceSamples: List<CadenceSample>,
+    ) : TrackingSupplement {
+        override val group get() = TrackingSupplementGroup.CADENCE
+    }
 }

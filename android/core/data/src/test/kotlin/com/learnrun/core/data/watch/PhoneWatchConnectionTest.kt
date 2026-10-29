@@ -44,6 +44,31 @@ class PhoneWatchConnectionTest {
     }
 
     @Test
+    fun `배터리 보고 변경을 전달하고 구형 보고와 연결 끊김은 null로 알린다`() =
+        runTest {
+            links.setLinked(true)
+            client.nodes = listOf(WatchNode(NODE, "Watch"))
+            client.appNodes = setOf(NODE)
+            client.reports = listOf(report().copy(batteryPercent = 19))
+            val connection = connection()
+            connection.observeBatteryPercent().test {
+                while (awaitItem() != 19) { }
+                client.reports = listOf(report().copy(batteryPercent = 20))
+                client.changed()
+                assertEquals(20, awaitItem())
+                client.reports = listOf(report())
+                client.changed()
+                assertEquals(null, awaitItem())
+                client.reports = listOf(report().copy(batteryPercent = 19))
+                client.changed()
+                assertEquals(19, awaitItem())
+                client.nodes = emptyList()
+                client.changed()
+                assertEquals(null, awaitItem())
+            }
+        }
+
+    @Test
     fun `워치가 없으면 NOT_PAIRED를 먼저 보낸다`() =
         runTest {
             connection().observe().test {

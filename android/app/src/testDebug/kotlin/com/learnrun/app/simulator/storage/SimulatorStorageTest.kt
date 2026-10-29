@@ -19,7 +19,7 @@ import java.util.UUID
 // T015: 시뮬레이터 실행은 운영 계정 DB와 다른 테스트 공간에서 돌고, 끝나면 운영 공간으로 돌아온다.
 // 공간별 outbox 분리와 전송 차단 자체는 core:data StorageSpaceTest가 본다.
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [36], application = android.app.Application::class)
 class SimulatorStorageTest {
     private val context get() = RuntimeEnvironment.getApplication()
     private val user = Id(UUID.fromString("aaaaaaaa-1111-4aaa-8aaa-000000000001"))

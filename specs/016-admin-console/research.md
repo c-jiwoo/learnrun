@@ -9,6 +9,7 @@ spec의 요구를 지금 레포 구조(origin/dev, 2026-10-27) 위에서 어떻�
   - Grafana는 기존 Jenkins처럼 Tailscale IP에만 publish한다(`100.117.255.125:3001`). Loki·Prometheus·exporter는 publish하지 않고 docker 네트워크 안에서만 쓴다.
   - 공개 nginx 세 설정(`learnrun-http.conf`, `learnrun.conf`, `learnrun-domain.conf`)에 `location ^~ /api/v1/admin/ { return 404; }`를 `/api/`보다 먼저 둔다.
   - 어드민 웹은 브라우저가 아니라 Next 서버에서 `http://server:8080`(docker 네트워크 `learnrun_default`)으로 운영자 API를 부른다. 브라우저에는 운영자 API 주소가 나가지 않는다.
+  - 2026-10-28: 어드민 웹 컨테이너는 관측 compose 기본 네트워크(`learnrun-observability_default`)에도 external로 붙어 `loki:3100`·`prometheus:9090`을 읽는다. Loki·Prometheus는 여전히 publish하지 않는다(R13).
 - **Rationale**: `infra/README.md`의 기존 경계(ufw는 public 22·80·443만, Docker 기본 publish 주소 127.0.0.1, 관리 포트는 Tailscale IP)를 그대로 따른다. 쿠키가 `Secure`라 어드민 웹에는 HTTPS가 필요하고, 운영자 신원 헤더(`Tailscale-User-Login`, R2)도 `tailscale serve`를 거쳐야 붙는다. `tailscale serve`는 tailnet 인증서를 자동으로 붙이고 tailnet 밖에서는 이름도 풀리지 않는다.
 - **Alternatives considered**: 어드민 웹을 Tailscale IP에 http로 publish하면 Secure 쿠키를 쓸 수 없고 운영자 신원 헤더도 붙지 않는다. 공개 nginx에 `allow 100.64.0.0/10; deny all;`로 붙이는 방법은 공개 443을 거치므로 설정 실수 한 번에 밖으로 열린다. Tailscale Funnel은 공개 노출이라 제외했다.
 
@@ -121,3 +122,42 @@ spec의 요구를 지금 레포 구조(origin/dev, 2026-10-27) 위에서 어떻�
 
 - 운영 경로: 010 운영 API는 공개 nginx에서 404이고 운영자 토큰은 어드민 웹 쿠키(`lr_admin`, httpOnly)에만 있다. 지금 어드민 웹에는 010 화면이 없어서, 운영자가 010 기능(일시 중지·표본·판정)을 쓰려면 어드민 웹에 화면을 더하거나(010 또는 016 후속 task) EC2 안에서 공유 비밀값으로 `/api/v1/admin/auth/tailnet`을 직접 불러 토큰을 받아야 한다. 뒤의 방법은 tailnet 신원 확인을 건너뛰므로 운영 절차로 두지 않는 것을 권한다. 010 담당과 어느 쪽으로 할지 정한다.
 - 개발 DB의 `feedback_settings_history` 등에 R2 이전(Google subject 해시)으로 남은 수행자 해시는 tailnet login 해시와 이어지지 않는다. 개발 데이터라 그대로 둔다.
+## R13. 로그·지표를 어드민 웹 안에서 본다(2026-10-28, US2 변경)
+
+운영자가 Grafana에 따로 로그인하지 않고 어드민 웹 "로그"·"지표" 화면에서 본다. Grafana는 알림 발송(R10)과 세부 조사용으로 남긴다(tasks T060~T068).
+
+- **Decision: 조회 경로**
+  - 어드민 웹 Next 서버(Server Component, `import "server-only"`)만 Loki·Prometheus HTTP API를 부른다. 주소는 env `LOKI_URL`(기본 `http://loki:3100`)·`PROMETHEUS_URL`(기본 `http://prometheus:9090`)이고 `NEXT_PUBLIC_`을 붙이지 않아 브라우저 번들에 들어가지 않는다. 브라우저는 조회 결과를 그린 HTML만 받는다. 조회문(LogQL·PromQL)도 서버 코드에만 있다.
+  - 쓰는 API는 읽기 전용 GET 넷이다: Loki `/loki/api/v1/query_range`(로그 줄·수준별 건수), Prometheus `/api/v1/query`·`/api/v1/query_range`(지표), `/api/v1/rules?type=alert`(알림 상태). 요청마다 10초 timeout을 둔다.
+  - 네트워크: `infra/admin-web/compose.yaml`이 `learnrun_default`에 더해 관측 compose 기본 네트워크 `learnrun-observability_default`에 external로 붙는다. Loki·Prometheus 포트는 계속 publish하지 않는다. 관측 스택을 먼저 띄워야 어드민 웹이 뜬다.
+  - R2의 신뢰 경계("어드민 웹 포트에 닿는 네트워크에는 신뢰하는 컨테이너만 둔다")는 관측 네트워크에도 적용된다. 관측 네트워크에는 레포가 버전을 고정한 Loki·Alloy·Grafana·Prometheus·exporter만 있다. 다른 컨테이너를 이 네트워크에 붙이지 않는다.
+- **Decision: 인증·감사**
+  - 로그·지표 화면은 셸(사이드바)과 별개로, 저장소를 조회하기 전에 `adminFetch("/me")`로 운영자 세션을 서버에서 확인한다. proxy는 쿠키가 있는지만 보므로 이 확인 없이 Loki를 부르면 위조 쿠키로도 로그가 보인다. 401이면 다른 화면과 같이 다시 들어가기로 보낸다(spec FR-031).
+  - 감사 로그는 남기지 않는다(spec Clarifications 2026-10-28). 감사 대상은 유저 데이터 열람·조치이고, 로그는 수집 전에 마스킹되며 유저는 `userHash`(salt를 모르면 되돌릴 수 없음)로만 나온다. 감사 종류를 늘리면 migration CHECK·계약·감사 화면이 함께 바뀌는데 막는 위험이 없다.
+- **Decision: 로그 조회문 조립(LogQL 주입 방지)**
+  - 운영자는 조회문을 직접 쓰지 못하고 정해진 칸만 채운다. 서버가 `{service="<서비스>", level="<수준>"} [| json | requestId="..."] [|~ "(?i)<검색어>"]`를 조립한다.
+  - 서비스(`server`·`server-candidate`), 수준(`ERROR`·`WARN`·`INFO`·`DEBUG`·`TRACE`)은 허용 목록 값만 받는다. `requestId`는 서버 규칙과 같은 `[A-Za-z0-9._-]{1,64}`, `userHash`는 `[0-9a-f]{16}`만 받고 아니면 조회하지 않고 형식 안내를 보인다.
+  - 검색어는 200자 이하, 줄바꿈 등 제어 문자는 거절한다. 정규식 메타 문자를 escape한 뒤(대소문자 무시 `(?i)`) LogQL 문자열 규칙대로 `\`와 `"`를 escape한다. 문자열 밖으로 나갈 수 있는 문자가 없으므로 파이프·selector를 덧붙일 수 없다. 단위 테스트가 따옴표·역슬래시·`}`·`|`·백틱을 넣어 확인한다.
+  - `requestId`·`userHash` 칸이 없으면 `| json`을 붙이지 않는다(JSON이 아닌 줄의 파싱 오류를 피한다). 줄의 JSON 해석은 어드민 웹 서버가 한다.
+- **Decision: 기간·페이지**
+  - 기간은 15분·1시간(기본)·6시간·24시간·사용자 지정(KST `datetime-local` 두 칸)이다. 시작이 지금 - 14일(Loki `retention_period`·`max_query_lookback`)보다 앞서거나 끝보다 늦으면 조회하지 않고 안내한다.
+  - 최신순(`direction=backward`) 100줄씩이고 "더 보기"는 마지막 줄의 나노초 시각을 `before`로 넘겨 그 시각 전까지 다시 읽는다. Loki의 `end`는 그 시각을 포함하지 않아 같은 나노초에 찍힌 줄이 있으면 빠질 수 있다(서버 로그 시각은 밀리초라 같은 밀리초 줄이 100줄 경계에 걸릴 때만 생긴다). 운영자가 범위를 좁혀 다시 찾을 수 있어 받아들인다.
+  - 화면: 표(시각 KST·수준 배지·logger·메시지), 메시지 칸의 `<details>`를 펼치면 JSON 전체. 기존 `DataTable`을 그대로 쓰고 클라이언트 JS 없이 동작한다.
+- **Decision: 화면 마스킹**
+  - 서버 `LogRedactor`와 Alloy가 이미 거른다. 어드민 웹은 그 앞에서 찍힌 평문 줄에 대비해 화면에 내보내기 전에 JWT 모양(`eyJ….….…`)과 `Bearer <값>`만 `[REDACTED]`로 한 번 더 바꾼다(Alloy 규칙과 같은 패턴). 그 밖의 규칙을 복사하지 않는다(원본은 `LogRedactor` 하나).
+- **Decision: 지표 화면**
+  - 기간은 1시간·6시간·24시간(기본)·7일이다. 보관 15일 안이다. step은 기간을 약 120칸으로 나눈 값(최소 30초 = scrape 간격)이다.
+  - 패널(Grafana 대시보드 4개의 핵심): API 요청/분, 5xx 비율, 응답 시간 p50·p95 / CPU 사용률, 메모리 사용률, 루트 디스크 사용률 / PostgreSQL 연결 수, DB 크기 / 수준별 로그 수(Loki `count_over_time`). 조회문은 Grafana 대시보드 JSON과 같다. 지금 값은 각 시계열의 마지막 값을 숫자로 함께 보인다.
+  - 패널마다 따로 조회하고, 하나가 실패하면 그 패널만 "불러오지 못했어요"다(FR-019·FR-032와 같은 원칙). Prometheus·Loki에 아예 닿지 못하면 화면 위에 "지표 서버에 연결할 수 없어요"·"로그 서버에 연결할 수 없어요"를 한 번 보인다.
+- **Decision: 알림 상태는 Prometheus 규칙에서 읽는다**
+  - Grafana 알림 규칙 세 개(R10)와 같은 조건·지속 시간을 `infra/observability/prometheus/rules/alerts.yml`에 Prometheus alerting rule로 두고 `rule_files`로 읽는다. Prometheus에는 Alertmanager를 붙이지 않아 발송은 하지 않고 상태(`inactive`·`pending`·`firing`)만 계산한다. 어드민 웹은 `/api/v1/rules?type=alert`를 읽어 "정상·대기·발생"으로 보인다. Mattermost 발송은 계속 Grafana가 한다.
+  - 두 파일의 조건이 어긋나지 않게 각 파일 머리에 서로를 적고, 바꿀 때 같은 MR에서 둘 다 고친다.
+- **Decision: 차트**
+  - web에는 차트 라이브러리가 없다. 선 차트 하나만 필요해서 라이브러리를 더하지 않고 SVG로 그리는 `components/ui/line-chart.tsx`를 만든다. Server Component라 클라이언트 JS가 없고, 색·글자·간격은 DESIGN.md 토큰 클래스만 쓴다. 점마다 SVG `<title>`로 시각·값 툴팁을 붙이고, 2개 이상 시계열이면 범례를 둔다.
+  - 계열 색: 범주형은 `primary-start` → `warning-text` → `success` 순서로 고정한다(dataviz 검증 스크립트로 색약 구분 통과). 로그 수준은 상태 색(ERROR `danger-end`, WARN `warning`, INFO `primary-start`, 그 밖 `text-disabled`)을 쓴다.
+- **Decision: 메뉴·시스템 화면**
+  - 사이드바: 현황·유저·감사 로그·로그·지표·시스템. 시스템 화면은 로그·지표 화면 링크를 앞에 두고, Grafana 바로가기는 "알림 설정·세부 조사용" 보조 링크로 낮춘다. 서버 `SystemInfo.grafanaUrl`은 그대로 쓴다(계약 변경 없음).
+- **Decision: 테스트**
+  - 조회문 조립·입력 검사·기간 계산·결과 변환·화면 마스킹은 import 없는 순수 TypeScript 모듈로 두고 Node 내장 `node:test`(Node 22.6+ type stripping)로 `pnpm test`에서 돌린다. 새 devDependency가 없다. 화면은 `pnpm build`와 로컬 확인으로 본다.
+- **Rationale**: 운영자 관문이 어드민 웹 하나가 되고(운영자 세션·tailnet 신원), Grafana 관리자 계정을 운영자마다 나눠 줄 필요가 없다. 조회는 서버 쪽 고정 조회문이라 저장소를 브라우저나 tailnet에 열지 않아도 된다. 알림 상태를 Prometheus에서 읽으면 어드민 웹이 Grafana 비밀값(서비스 계정 토큰)을 들고 있지 않아도 된다.
+- **Alternatives considered**: Grafana 패널을 iframe으로 넣으면 Grafana 익명 접근이나 운영자별 Grafana 로그인이 필요하다. Grafana 알림 API(`/api/prometheus/grafana/api/v1/rules`)로 상태를 읽으면 발송 기준과 같은 값이지만 서비스 계정 토큰을 만들어 어드민 웹에 넣어야 하고 Grafana가 멈추면 상태도 못 본다. Grafana 규칙을 Prometheus `ALERTS`를 보게 바꾸면 정의는 하나가 되지만 동작 중인 발송 규칙(T029)을 다시 검증해야 해서 이번에는 미룬다. uPlot·Recharts 같은 차트 라이브러리는 클라이언트 번들과 색 지정(JS 문자열 hex)이 필요하다. 브라우저가 Loki·Prometheus를 직접 부르는 방식은 두 포트를 tailnet에 열어야 하고 임의 조회를 막을 수 없다.
