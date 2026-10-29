@@ -11,13 +11,13 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.IdGenerator
 import com.learnrun.core.domain.common.flatMap
 import com.learnrun.core.domain.common.map
-import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.stage.LadderReplacementRule
 import com.learnrun.core.domain.stage.LadderRules
+import com.learnrun.core.domain.stage.ProfileStageTarget
 import com.learnrun.core.domain.stage.ReservationCheck
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChangedBy
@@ -53,7 +53,9 @@ class PendingProposalRefresher(
         val rules = ladderRules ?: return DomainResult.Success(null)
         val rule = replacementRule ?: return DomainResult.Success(null)
         val current = profile ?: profiles.observe().first()
-        val axis = current.axis ?: return DomainResult.Success(null)
+        // 체중 줄이기는 ProfileStageTarget대로 목표 없는 이어 달리는 시간으로 비교·재제안한다.
+        val stageTarget = ProfileStageTarget.of(current) ?: return DomainResult.Success(null)
+        val axis = stageTarget.axis
         val goal = AssessmentPlanFactory.goalOf(current)
         val writer = ProposalWriter(outbox, ids, rules)
         return databases.write { db, userId ->
@@ -62,20 +64,14 @@ class PendingProposalRefresher(
                 val pending =
                     reservations.lastOrNull { it.status == LadderReservationStatus.AWAITING_SELECTION }
                         ?: return@transact DomainResult.Success(null)
-                if (axis == Axis.WEIGHT) {
-                    return@transact ReservationPolicy.onProposalOutdated(reservations, pending.id).map { cancelled ->
-                        saveFoundationRows(db, outbox, userId, cancelled.id, listOf(cancelled))
-                        null
-                    }
-                }
-                if (rule.checkReservation(pending, axis, goal, current.targetDistanceMeters) == ReservationCheck.Keep) {
+                if (rule.checkReservation(pending, axis, goal, stageTarget.targetDistanceMeters) == ReservationCheck.Keep) {
                     return@transact DomainResult.Success(null)
                 }
                 val measurement =
                     db.stageDao().getMeasurement(pending.measurementId.toString())?.toDomain()
                         ?: return@transact DomainResult.Success(null)
                 ReservationPolicy.onProposalOutdated(reservations, pending.id).flatMap { cancelled ->
-                    writer.create(userId, measurement, axis, goal, current.targetDistanceMeters).validate().map { renewed ->
+                    writer.create(userId, measurement, axis, goal, stageTarget.targetDistanceMeters).validate().map { renewed ->
                         val updated = reservations.map { if (it.id == cancelled.id) cancelled else it }
                         val rows = listOf(cancelled) + ReservationPolicy.onNewProposal(updated, renewed)
                         writer.save(db, userId, renewed.id, rows)

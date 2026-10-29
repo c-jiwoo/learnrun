@@ -169,6 +169,8 @@ Epic: S15P31E104-96
 - [x] T073 T071 리뷰 보완: 저장 재시도 콜백 `onRetrySave`를 필수 인자로 바꾸고 기존 호출부를 명시적으로 연결한다. 저장 실패 화면에서 저장 재시도만 실행되고 새 측정으로 넘어가지 않는 회귀 테스트를 다시 확인한다 (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/result/AssessmentResultScreen.kt, android/feature/assessment/src/test/kotlin/com/learnrun/feature/assessment/) (S15P31E104-268)
 
 - [x] T074 T071 추가 회귀 검증: 저장 실패 후 재시도에서 `evaluate`가 실패하면 `Missing` 상태로 전환하고 저장을 추가 호출하지 않는지 검증한다 (android/feature/assessment/src/test/kotlin/com/learnrun/feature/assessment/result/AssessmentResultViewModelTest.kt) (S15P31E104-268)
+- [x] T075 [P] WEIGHT 프로필을 이어 달리는 시간·목표 없음으로 해석하는 `ProfileStageTarget`을 만들고 `AssessmentPlanFactory`가 이를 써서 계획한다. 과거 WEIGHT run 거절은 유지(T015·T022 변경) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/) (S15P31E104-335)
+- [x] T076 측정 저장·선택·재선택과 대기 제안 갱신이 프로필 축을 `ProfileStageTarget`으로 읽게 한다. 과거 `start.axis=WEIGHT` run 거절은 유지한다(T040·T068 변경) (android/core/data/src/main/kotlin/com/learnrun/core/data/assessment/AssessmentRepositoryImpl.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/assessment/PendingProposalRefresher.kt, android/core/data/src/test/kotlin/com/learnrun/core/data/assessment/) (S15P31E104-335)
 
 이 항목들은 기존 명세의 구현 버그를 추적한다. T062~T065 전체 통합 검증 완료를 대신하지 않는다.
 
