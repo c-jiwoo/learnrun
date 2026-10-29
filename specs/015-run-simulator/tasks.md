@@ -212,7 +212,7 @@ Phase 7~9는 2026-10-29 spec 갱신(US4·US5, FR-024 수정·FR-025~035, SC-010~
 - [x] T094 [P] [US4] 대시보드 1.1.0 연결: protocolVersion 1.1.0, 진입 주소의 `#token=`으로 세션을 열고 성공·실패와 관계없이 `history.replaceState`로 지운다 (android/app/src/debug/assets/simulator/app.js)
 - [x] T095 [P] [US4] 대시보드 판정 패널: execution.judged·snapshot.judgement를 받아 요약·항목 표·최초 불일치를 보인다. 웹에서 다시 계산하지 않는다 (android/app/src/debug/assets/simulator/judgement.js, android/app/src/debug/assets/simulator/index.html)
 - [x] T096 [P] [US4] 대시보드 실행 패널: `GET /scenarios`로 시나리오·배속을 고르고 실행 시작·중단, 거절 이유 표시. 저장 공간 선택·러너 편집은 넣지 않는다 (android/app/src/debug/assets/simulator/execution.js, android/app/src/debug/assets/simulator/index.html)
-- [ ] T097 [P] [US4] 연결 명령 `simulator_connect.py`(Python 3 표준 라이브러리): 기기 하나 확인 → `adb forward tcp:18765 tcp:18765` → `adb exec-out run-as <package> cat files/simulator/session-token` → 기본 브라우저로 `#token=` 주소 열기. 토큰은 출력하지 않고, 실패는 이유를 보이고 0이 아닌 코드로 끝낸다 (scripts/simulator_connect.py)
+- [x] T097 [P] [US4] 연결 명령 `simulator_connect.py`(Python 3 표준 라이브러리): 기기 하나 확인 → `adb forward tcp:18765 tcp:18765` → `adb exec-out run-as <package> cat files/simulator/session-token` → 기본 브라우저로 `#token=` 주소 열기. 토큰은 출력하지 않고, 실패는 이유를 보이고 0이 아닌 코드로 끝낸다 (scripts/simulator_connect.py)
 
 **Checkpoint**: US4만으로 현장에서 판정 확인·접속·웹 실행이 된다. US1~US3 동작은 그대로다.
 
