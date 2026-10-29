@@ -79,7 +79,25 @@ Android 명령은 의존성을 준비한 뒤 `--offline`을 붙여 실행했다.
 
 세 모듈의 `ktlintCheck`도 통과했다. 통과 개수는 각 모듈 `build/test-results/<task>/TEST-*.xml`에서 집계했다.
 
-T086의 앱 연결 검증은 `app/src/test/.../OnboardingExternalIntegrationTest.kt`에 뒀다. CI에서 양쪽 variant를 반복 실행하기 위해 JVM·Robolectric으로 실제 002·012 저장소와 Room·Compose·내비게이션을 연결했다. 매일 19:00 저장 한 번, 알림 권한 거절 후 완료, 건너뛰기 때 저장 없음, 요일 미선택 때 미완료를 확인한다. 실제 011 체중 저장·후속 쓰기 실패 시 전체 롤백은 `core/data/src/test/.../WeightGoalSaveTest.kt`가 검증한다.
+### 2026-10-29 재실행(MR !295 리뷰 반영 후)
+
+기준: `origin/dev` `b24a3006b`를 p8 브랜치에 merge한 `624925786`에, 하단 고정 CTA 클릭 수정(`c323ad59e`)과 리뷰 반영 커밋(`23d132a79`)을 올린 상태. 2026-10-29 KST, WSL(Linux)에서 실행했다. JUnit XML 시작 시각은 11:47:26~11:51:51이고 실패·오류·건너뜀은 0개다.
+
+```bash
+# android/
+./gradlew --max-workers=4 -Pkotlin.daemon.jvmargs=-Xmx3g :app:ktlintCheck :app:testFakeDebugUnitTest :core:data:testFakeDebugUnitTest --console=plain
+```
+
+| 범위 | 통과 |
+| --- | ---: |
+| `:app:testFakeDebugUnitTest` 전체 | 241 |
+| 그중 `OnboardingExternalIntegrationTest`·`OnboardingGateNavigationTest` | 11 |
+| `:core:data:testFakeDebugUnitTest` 전체 | 1118 |
+| 그중 `*Onboarding*Test`·`WeightGoalSaveTest` | 73 |
+
+`:app:ktlintCheck`도 통과했다. 이번에는 위 명령만 다시 돌렸다. `core/domain`·`feature/onboarding`·`serverDebug` variant·서버 테스트는 다시 돌리지 않았으므로 위 2026-10-28 결과가 마지막 실행 결과다.
+
+T086의 앱 연결 검증은 `app/src/test/.../OnboardingExternalIntegrationTest.kt`에 뒀다. CI에서 양쪽 variant를 반복 실행하기 위해 JVM·Robolectric으로 실제 002·012 저장소와 Room·Compose·내비게이션을 연결했다. ViewModel에 넣은 19:00과 매일 요일로 한 번 저장, 알림 권한 거절 후 완료, 건너뛰기 때 저장 없음, 요일 미선택 때 미완료를 확인한다. 시간 선택 대화상자는 거치지 않으며, 012 기본 시간(오전 7시)은 `feature/engagement` `RunReminderPromptTest`가 본다. 다음·건너뛰기는 터치(`performClick`)로 누른다. 로그인 상태에서 게이트가 띄우는 "온보딩을 마쳐요" 스낵바가 하단 CTA 자리를 덮어 터치를 가로채므로, 스낵바가 사라진 뒤 누른다. 실제 011 체중 저장·후속 쓰기 실패 시 전체 롤백은 `core/data/src/test/.../WeightGoalSaveTest.kt`가 검증한다.
 
 ### 문구 검토(T088)
 
@@ -87,4 +105,4 @@ T086의 앱 연결 검증은 `app/src/test/.../OnboardingExternalIntegrationTest
 
 ### 남은 전체 검증(T089)
 
-실제 기기의 비행기 모드 전환·앱 재설치·실행 중인 서버와의 통신, Health Connect 실기기 권한과 기록 조회, OS 알림 발송은 이번 JVM 통합 검증 범위 밖이다. T068·T079의 체중 목표 화면은 설계 대기 상태다. 자동 테스트 성공을 이 시나리오들의 성공으로 처리하지 않으며 T089는 미완료로 유지한다.
+실제 기기의 비행기 모드 전환·앱 재설치·실행 중인 서버와의 통신, Health Connect 실기기 권한과 기록 조회, OS 알림 발송, 알림 단계 건너뛰기 링크 터치(게이트 스낵바가 떠 있을 때 포함)는 이번 JVM 통합 검증 범위 밖이다. T068·T079의 체중 목표 화면은 설계 대기 상태다. 자동 테스트 성공을 이 시나리오들의 성공으로 처리하지 않으며 T089는 미완료로 유지한다.
