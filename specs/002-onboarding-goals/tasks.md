@@ -172,7 +172,7 @@ Epic: S15P31E104-111
 - [x] T068 [US4] `GoalViewModel`·`GoalScreen`에서 WEIGHT 선택 시 체중 입력을 붙이고 체중 입력을 `saveStep(GOAL, ...)`에 함께 넘긴다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/goal/GoalViewModel.kt, android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/goal/GoalScreen.kt)
 - [x] T100 [US4] 완료 테스트를 2026-10-29 결정에 맞춘다: 앱 `OnboardingCompleteTest`는 WEIGHT + 현재 체중이면 완료, 현재 체중이 없으면 `ONBOARDING_INCOMPLETE(currentWeightKg)`, 서버 `OnboardingCompletionTest`는 WEIGHT 프로필 `COMPLETED`가 200(T047 변경) (android/core/data/src/test/kotlin/com/learnrun/core/data/onboarding/OnboardingCompleteTest.kt, server/src/test/java/com/learnrun/onboarding/OnboardingCompletionTest.java)
 - [x] T101 [US4] 완료 조건에서 WEIGHT 거절(`GOAL_AXIS_UNAVAILABLE`)을 없애고 앱은 WEIGHT면 현재 체중을 필수로 본다. 서버는 422 분기만 없애고 체중 검사는 더하지 않는다. 상수·enum은 이전 호환용으로 남긴다(T053·T054 변경) (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingRepositoryImpl.kt, server/src/main/java/com/learnrun/onboarding/OnboardingProgressService.java)
-- [ ] T102 [US4] `GoalScreenTest`에 WEIGHT 선택 시 체중 입력이 보이고 현재 체중과 함께 저장되는 경우를 더한다. 체중 카드를 눌러도 선택되지 않던 기존 단언을 바꾼다(T037·T062 변경) (android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/goal/GoalScreenTest.kt)
+- [x] T102 [US4] `GoalScreenTest`에 WEIGHT 선택 시 체중 입력이 보이고 현재 체중과 함께 저장되는 경우를 더한다. 체중 카드를 눌러도 선택되지 않던 기존 단언을 바꾼다(T037·T062 변경) (android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/goal/GoalScreenTest.kt)
 
 **Checkpoint**: 체중 줄이기 목표를 워치 없이 저장·검증할 수 있다
 
