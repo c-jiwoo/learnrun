@@ -393,4 +393,30 @@ class ReflectModeSessionTest {
         assertEquals(State.FAILED, session.status.value.state)
         assertTrue(controller.starts.isEmpty())
     }
+
+    // T113: 반영 실행이 강제 종료로 끊기면 운영 DB에서 그대로 복구 선택을 기다리고, 시계는 표식의 옮긴 시계를 쓴다.
+    @Test
+    fun `반영 복구`() {
+        val scenario = load("normal-run").copy(recovery = Recovery(600_000))
+        val recovery = SimulatorRecovery(File(root, "recovery"))
+        val first = session(recovery)
+        runBlocking { first.start(scenario, speed = 60, options = reflect()) }
+        val marker = recovery.pending()!!
+        val shiftedStart = marker.clock!!.startedAt.toInstant()
+        // 강제 종료를 흉내 낸다. 세션은 정리하지 않고 새 세션이 표식을 읽는다.
+        SwitchableTrackingInputs.clear()
+        runBlocking { databases.lock() }
+
+        val session = session(recovery) { shiftedStart.plusMillis(599_000) }
+        runBlocking { session.recover(scenario, speed = 60) }
+
+        assertEquals(session.status.value.message, State.RECOVERY_WAIT, session.status.value.state)
+        assertEquals(StorageMode.REFLECT, session.status.value.storageMode)
+        assertNull(storage.currentNamespace)
+        assertEquals(shiftedStart.plusMillis(600_000), SwitchableTrackingInputs.current()!!.clock.now())
+        assertEquals(OperationalBackup.State.AVAILABLE, backup.info(account)?.state)
+
+        runBlocking { session.decideRecovery(RecoveryDecision.FINISH) }
+        assertEquals(State.STOPPED, session.status.value.state)
+    }
 }
