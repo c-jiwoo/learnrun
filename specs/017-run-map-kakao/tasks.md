@@ -163,7 +163,7 @@ Epic: S15P31E104-321
 
 **Purpose**: 좌표 보호·성능·화면 꺼짐 배터리·시뮬레이터·009 회귀를 검증하고 001 결정 요청을 넘긴다.
 
-- [ ] T054 [P] SC-004 좌표 로그 검사 테스트 작성: 정상·fallback·지도 오류·화면 꺼짐·이어 달리기의 Log/Timber·예외 출력과 semantics에서 직접/중첩 좌표가 0건인지 확인한다. 실패 메시지도 좌표 대신 인덱스·개수로 남긴다 (`android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/ui/map/LiveRoutePrivacyTest.kt`)
+- [x] T054 [P] SC-004 좌표 로그 검사 테스트 작성: 정상·fallback·지도 오류·화면 꺼짐·이어 달리기의 Log/Timber·예외 출력과 semantics에서 직접/중첩 좌표가 0건인지 확인한다. 실패 메시지도 좌표 대신 인덱스·개수로 남긴다 (`android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/ui/map/LiveRoutePrivacyTest.kt`)
 - [ ] T055 [P] 2시간 7,200점과 이후 1Hz 입력용 실기기 Compose 성능 계측을 작성한다. quickstart 5절대로 draw·Android 프레임 trace·입력→반영·오류→fallback·조작 지연, SDK 전달 점 수·청크 재구성을 재고 SC-001·002·003 임계값을 검사한다. 2시간 파생 시나리오의 endAtMs·조기 FINISH·목표·반복 횟수도 맞춘다 (`android/feature/tracking/src/androidTest/kotlin/com/learnrun/feature/tracking/ui/map/LiveRouteMapPerformanceTest.kt`, `android/core/simulator/src/main/resources/scenarios/live-route-two-hours.json`)
 - [ ] T056 T055를 같은 ARM 로컬 debug 기기에서 Kakao on/fallback 각각 실행한다. 7,200점 이후 최소 5분 1Hz와 지도·달리기 조작을 수행해 멎음 1초 이상·조작 지연 1초 초과 0건(SC-002), 중앙값·P90·최댓값, 청크 비용·복원 비용·원본 보존을 기록한다 (`specs/017-run-map-kakao/verification.md`)
 - [x] T057 015 normal-run·gps-outage·interval-run을 실제 RunEngine→holder→화면 연결로 재생한다. 같은 seed·clock으로 두 renderer와 지도 없는 기록의 거리·시간·코칭·조작을 비교하고 weak/LOST·열린/닫힌 gap·인터벌 색·복원 결과를 남긴다 (`android/core/simulator/src/main/resources/scenarios/normal-run.json`, `android/core/simulator/src/main/resources/scenarios/gps-outage.json`, `android/core/simulator/src/main/resources/scenarios/interval-run.json`, `specs/017-run-map-kakao/verification.md`)
