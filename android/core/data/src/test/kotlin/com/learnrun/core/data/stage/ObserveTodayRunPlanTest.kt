@@ -68,7 +68,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -97,6 +96,7 @@ import java.time.ZoneId
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -1075,11 +1075,26 @@ class ObserveTodayRunPlanTest {
             val previousDb = account.db
             val failObservation = CompletableDeferred<Unit>()
             val stoppedTicker = CompletableDeferred<Unit>()
+            val prepared = AtomicInteger()
+            val secondEvaluation = CompletableDeferred<Unit>()
+            val rules = StageRuleEngineImpl()
+            val engine =
+                object : StageRuleEngine by rules {
+                    override fun prepare(
+                        state: StageState?,
+                        reservations: List<LadderReservation>,
+                        clock: Clock,
+                        weekly: WeeklyPreparationContext,
+                    ): StartDecision {
+                        if (prepared.incrementAndGet() == 2) secondEvaluation.complete(Unit)
+                        return rules.prepare(state, reservations, clock, weekly)
+                    }
+                }
             val source =
                 ObserveTodayRunPlan(
                     account.databases,
                     clock,
-                    StageRuleEngineImpl(),
+                    engine,
                     OutboxWriter(SeededIdGenerator(29)),
                     ClockTicker(context, clock) {
                         if (account.databases.current.value
@@ -1105,13 +1120,17 @@ class ObserveTodayRunPlanTest {
             source().test {
                 val first = awaitItem()
                 assertEquals(StageReadiness.READY, first.readiness)
-                // 첫 구독의 중복 평가가 끝나야 close가 진행 중 트랜잭션을 끊지 않는다. 그래야 경계에 닿는 오류가 이 SQLException 하나다.
-                settle()
+                // 첫 구독은 평가가 두 번 돈다(같은 값이라 distinctUntilChanged가 두 번째를 거른다).
+                // 두 번째 평가 트랜잭션이 끝나야 close가 진행 중 트랜잭션을 끊지 않아, 경계에 닿는 오류가 이 SQLException 하나다.
+                // Room 쓰기 트랜잭션은 한 번에 하나라 빈 트랜잭션이 끝나면 앞선 평가 트랜잭션도 끝난 것이다.
+                secondEvaluation.await()
+                previousDb.withTransaction {}
+                runCurrent()
                 failObservation.complete(Unit)
                 stoppedTicker.await()
                 runCurrent()
                 expectNoEvents()
-                assertTrue(previousDb.isCloseRequested)
+                assertTrue(previousDb.isClosedOrClosing)
                 assertEquals(reopenAfterClose, previousDb.isOpen)
                 assertSame(previousDb, account.databases.currentOrNull())
                 val other = Id(UUID.fromString("bbbbbbbb-bbbb-4bbb-8bbb-000000000002"))
@@ -1125,9 +1144,6 @@ class ObserveTodayRunPlanTest {
                 assertLocked(awaitItem(), StageReadiness.NEEDS_ONBOARDING)
             }
         }
-
-    /** Room 트랜잭션 스레드의 작업이 끝나도록 실제 시간으로 잠시 기다린다. */
-    private suspend fun settle() = withContext(Dispatchers.Default) { delay(CLOSED_DATABASE_ERROR_SETTLE_MS) }
 
     @Test
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -1429,5 +1445,3 @@ class ObserveTodayRunPlanTest {
         assertEquals(TodayRunPlan(plan.version, readiness), plan)
     }
 }
-
-private const val CLOSED_DATABASE_ERROR_SETTLE_MS = 300L
