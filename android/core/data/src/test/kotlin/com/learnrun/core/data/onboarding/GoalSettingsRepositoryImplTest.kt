@@ -3,6 +3,7 @@ package com.learnrun.core.data.onboarding
 import com.learnrun.core.data.db.RunFixtures
 import com.learnrun.core.data.db.mapper.toDomain
 import com.learnrun.core.data.db.mapper.toEntity
+import com.learnrun.core.data.records.WeightRecordRepositoryImpl
 import com.learnrun.core.data.repository.ProfileRepositoryImpl
 import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.data.sync.OutboxWriter
@@ -23,6 +24,7 @@ import com.learnrun.core.domain.onboarding.GoalChangePlanner
 import com.learnrun.core.domain.onboarding.GoalEdit
 import com.learnrun.core.domain.onboarding.GoalInput
 import com.learnrun.core.domain.port.GoalChangeInput
+import com.learnrun.core.domain.records.WeightEntryPoint
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import kotlinx.coroutines.flow.first
@@ -51,6 +53,7 @@ class GoalSettingsRepositoryImplTest {
     private val nextMonday = LocalDate.of(2026, 10, 26)
     private lateinit var account: TestAccount
     private lateinit var profiles: ProfileRepositoryImpl
+    private lateinit var weights: WeightRecordRepositoryImpl
     private lateinit var repository: GoalSettingsRepositoryImpl
 
     private val thirtyMinutes = Duration.ofMinutes(30).toMillis()
@@ -84,7 +87,8 @@ class GoalSettingsRepositoryImplTest {
     fun setUp() {
         account = TestAccount.open()
         profiles = ProfileRepositoryImpl(account.databases, OutboxWriter(SeededIdGenerator(3)), clock, SeededIdGenerator(7))
-        repository = GoalSettingsRepositoryImpl(account.databases, profiles)
+        weights = WeightRecordRepositoryImpl(account.databases, OutboxWriter(SeededIdGenerator(5)), clock, SeededIdGenerator(9))
+        repository = GoalSettingsRepositoryImpl(account.databases, profiles, weights, clock)
     }
 
     @After
@@ -133,6 +137,34 @@ class GoalSettingsRepositoryImplTest {
                     .isEmpty(),
             )
             assertEquals(before, storedStage())
+        }
+
+    @Test
+    fun `체중 줄이기로 바꾸며 받은 현재 체중은 GOAL_CHANGE 체중 기록과 함께 저장한다`() =
+        runTest {
+            given()
+            val edit = GoalEdit(Axis.WEIGHT, GoalInput(targetWeightKg = 63.0), weeklyFrequency = 2)
+
+            assertEquals(Unit, repository.apply(plan(edit), currentWeightKg = 70.0).getOrNull())
+
+            assertEquals(Axis.WEIGHT, storedProfile().axis)
+            assertEquals(Goal(Axis.WEIGHT, targetWeightKg = 63.0), storedProfile().goal)
+            assertEquals(70.0, storedProfile().currentWeightKg)
+            val record = weights.observeAll().first().single()
+            assertEquals(70.0, record.weightKg, 0.0)
+            assertEquals(WeightEntryPoint.GOAL_CHANGE, record.entryPoint)
+        }
+
+    @Test
+    fun `체중 기록 저장이 실패하면 목표도 바꾸지 않는다`() =
+        runTest {
+            given()
+            val edit = GoalEdit(Axis.WEIGHT, GoalInput(targetWeightKg = 63.0), weeklyFrequency = 2)
+
+            assertTrue(repository.apply(plan(edit), currentWeightKg = 250.0).errorOrNull() is DomainError.Validation)
+
+            assertEquals(Axis.DURATION, storedProfile().axis)
+            assertTrue(weights.observeAll().first().isEmpty())
         }
 
     @Test

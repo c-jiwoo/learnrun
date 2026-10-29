@@ -10,6 +10,8 @@ import com.learnrun.core.domain.model.stage.StageState
 import com.learnrun.core.domain.onboarding.GoalChangePlan
 import com.learnrun.core.domain.onboarding.GoalSettingsRepository
 import com.learnrun.core.domain.onboarding.GoalSettingsSnapshot
+import com.learnrun.core.domain.port.Patch
+import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.fixtures.fake.InMemoryProfileRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,12 +30,21 @@ class FakeGoalSettingsRepository(
 
     val applied: List<GoalChangePlan> get() = plans.toList()
 
+    /** WEIGHT로 바꾸며 함께 받은 현재 체중. 실제 구현은 011 `addManual(..., GOAL_CHANGE)`로 저장한다. */
+    val weights = mutableListOf<Double>()
+
     override fun observe(): Flow<GoalSettingsSnapshot> =
         combine(profiles.observe(), stage, profiles.goalChangeReservations, lastValidMeasurement) { profile, stage, reservations, last ->
             GoalSettingsSnapshot(profile, stage, reservations.filter { it.status == GoalChangeStatus.PENDING }, last)
         }
 
-    override suspend fun apply(plan: GoalChangePlan): DomainResult<Unit> {
+    override suspend fun apply(
+        plan: GoalChangePlan,
+        currentWeightKg: Double?,
+    ): DomainResult<Unit> {
+        if (currentWeightKg != null) {
+            (profiles.patch(ProfilePatch(currentWeightKg = Patch.Set(currentWeightKg))) as? DomainResult.Failure)?.let { return it }
+        }
         val result =
             when (plan) {
                 is GoalChangePlan.ImmediatePatch -> {
@@ -52,7 +63,10 @@ class FakeGoalSettingsRepository(
                     DomainResult.Failure(DomainError.Validation(plan.violation.code, plan.violation.field))
                 }
             }
-        if (result is DomainResult.Success) plans += plan
+        if (result is DomainResult.Success) {
+            plans += plan
+            currentWeightKg?.let(weights::add)
+        }
         return result
     }
 
