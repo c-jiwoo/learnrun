@@ -45,11 +45,18 @@ class FakeOnboardingApi(
     private val mutations = mutableMapOf<UUID, Pair<OnboardingProgressMutationDto, OnboardingProgressDto>>()
 
     init {
-        store?.read(STORE_NAME, StoredState.serializer())?.let { state ->
-            stored = state.stored
-            state.mutations.forEach { mutations[it.sent.mutationId] = it.sent to it.response }
-        }
+        reload()
     }
+
+    /** [store] 파일을 다시 읽어 메모리 상태를 바꾼다. 015 반영 모드 되돌리기 뒤에도 부른다. 파일이 없으면 그대로 둔다. */
+    fun reload() =
+        synchronized(lock) {
+            store?.read(STORE_NAME, StoredState.serializer())?.let { state ->
+                stored = state.stored
+                mutations.clear()
+                state.mutations.forEach { mutations[it.sent.mutationId] = it.sent to it.response }
+            }
+        }
 
     /** 다음 PUT 한 번을 [code]·[errorCode]로 실패시킨다. */
     private var nextFailure: Pair<Int, String>? = null
@@ -144,7 +151,7 @@ class FakeOnboardingApi(
     }
 
     private companion object {
-        const val STORE_NAME = "onboarding"
+        const val STORE_NAME = FakeServerStore.ONBOARDING
         val JSON = "application/json".toMediaType()
     }
 }

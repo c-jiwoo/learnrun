@@ -220,4 +220,32 @@ class FakeServerStoreTest {
                     .status,
             )
         }
+
+    @Test
+    fun `reload는 바뀐 저장 파일로 메모리 상태를 바꾼다`() =
+        runTest {
+            val running = FakeFoundationApi(clock, store = store())
+            running.patchProfile(patch("weeklyFrequency" to JsonPrimitive(2)))
+            val backup = File(dir, "foundation.json").readText()
+            running.patchProfile(patch("weeklyFrequency" to JsonPrimitive(4)))
+
+            // 015 반영 모드 되돌리기처럼 파일만 이전 내용으로 바꾼다.
+            File(dir, "foundation.json").writeText(backup)
+            running.reload()
+
+            assertEquals(
+                2,
+                running
+                    .getProfile()
+                    .body()!!
+                    .profile.fields.weeklyFrequency,
+            )
+            assertEquals(
+                1,
+                running
+                    .getProfile()
+                    .body()!!
+                    .profile.revision,
+            )
+        }
 }
