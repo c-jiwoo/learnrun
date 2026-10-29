@@ -14,7 +14,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** contracts/openapi.yaml searchUsers·getUserDetail·revokeUserSessions·requestUserDeletion. */
+/**
+ * contracts/openapi.yaml
+ * searchUsers·getUserDetail·listUserActivity·revokeUserSessions·requestUserDeletion.
+ */
 @RestController
 @RequestMapping(AdminSecurityConfig.ADMIN_API + "/users")
 @RequiredArgsConstructor
@@ -35,6 +38,14 @@ public class AdminUserController {
   public UserDetailView detail(
       @AuthenticationPrincipal AuthenticatedOperator operator, @PathVariable UUID userId) {
     return users.detail(operator, userId);
+  }
+
+  @GetMapping("/{userId}/activity")
+  public AdminActivityQuery.Page activity(
+      @AuthenticationPrincipal AuthenticatedOperator operator,
+      @PathVariable UUID userId,
+      @RequestParam(defaultValue = "0") int page) {
+    return users.activity(operator, userId, page);
   }
 
   @PostMapping("/{userId}:revoke-sessions")
