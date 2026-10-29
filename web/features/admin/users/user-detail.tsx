@@ -1,10 +1,19 @@
 import { notFound } from "next/navigation";
-import type { ReactNode } from "react";
-import { Badge, ButtonLink, Card, DataTable, EmptyState, type Column } from "@/components/ui";
+import { Suspense, type ReactNode } from "react";
+import {
+  Badge,
+  ButtonLink,
+  Card,
+  DataTable,
+  EmptyState,
+  LoadingState,
+  type Column,
+} from "@/components/ui";
 import { AdminApiError, adminFetch } from "../api/admin-fetch";
 import { formatDate, formatDateTime, formatKm } from "../format";
 import { StatusBadge } from "./status-badge";
 import { UserActions } from "./user-actions";
+import { USER_LOG_LIMIT, UserLogs } from "./user-logs";
 import type { CollectedKind, UserDetail as Detail } from "./types";
 
 const CONSENT_LABELS: Record<string, string> = {
@@ -81,7 +90,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** 이 유저의 서버 로그로 가는 바로가기(spec FR-034). 로그 화면은 유저 해시를 그대로 필터로 받는다. */
+/** 이 유저의 최근 서버 로그와 로그 화면 바로가기(spec FR-034). 로그 화면은 유저 해시를 그대로 필터로 받는다. */
 function LogLink({ userHash, stable }: { userHash: string; stable: boolean }) {
   const params = new URLSearchParams({ range: "24h", userHash });
   return (
@@ -91,7 +100,7 @@ function LogLink({ userHash, stable }: { userHash: string; stable: boolean }) {
           <Fact label="유저 해시">{userHash}</Fact>
         </dl>
         <ButtonLink href={`/admin/logs?${params.toString()}`} variant="secondary">
-          이 유저 로그 보기
+          이 유저 로그 전체 보기
         </ButtonLink>
       </div>
       {stable ? null : (
@@ -100,6 +109,13 @@ function LogLink({ userHash, stable }: { userHash: string; stable: boolean }) {
           있어요.
         </p>
       )}
+      <p className="text-caption text-text-secondary">
+        최근 24시간 로그를 최신순 {USER_LOG_LIMIT}줄까지 보여 줘요. 더 보려면 이 유저 로그 전체
+        보기를 눌러 주세요.
+      </p>
+      <Suspense fallback={<LoadingState />}>
+        <UserLogs userHash={userHash} />
+      </Suspense>
     </div>
   );
 }
