@@ -181,7 +181,7 @@ Epic: S15P31E104-287
 - [x] T075 [US5] 계약: openapi에 UserDetail 새 필드, `ActivityPage`·`ActivityEvent`, `/admin/users/{userId}/activity`, AuditKind `VIEW_ACTIVITY` (specs/016-admin-console/contracts/openapi.yaml)
 - [x] T076 [US5] T073·T074 통합 테스트: 수집 정보 건수가 직접 센 값과 같고, 응답에 fcm 토큰·체중 값이 없으며, 타임라인이 최신순·페이지 경계를 지키고, 조회마다 `VIEW_ACTIVITY`가 남는다 (server/src/test/java/com/learnrun/admin/users/AdminUserActivityIntegrationTest.java)
 - [x] T077 [US5] 유저 상세 화면: "로그" 섹션(유저 해시, "이 유저 로그 보기" → `/admin/logs?range=24h&userHash=`, salt 고정 안 됐으면 안내), "수집 정보" 표, "기기" 표 (web/features/admin/users/user-detail.tsx, web/features/admin/users/types.ts)
-- [ ] T078 [US5] 활동 타임라인 화면: 유저 상세 아래 표(시각·종류 배지·설명), 페이지 이동, 불러오는 중·빈 결과·오류 상태 (web/features/admin/users/user-activity.tsx, web/app/(console)/admin/(shell)/users/[userId]/page.tsx)
+- [x] T078 [US5] 활동 타임라인 화면: 유저 상세 아래 표(시각·종류 배지·설명), 페이지 이동, 불러오는 중·빈 결과·오류 상태 (web/features/admin/users/user-activity.tsx, web/app/(console)/admin/(shell)/users/[userId]/page.tsx)
 - [ ] T079 [P] [US5] 문서: `infra/observability/README.md`에 access 로그 필드와 LogQL 예시, 감사 로그 화면의 종류 필터에 `VIEW_ACTIVITY` 라벨 (infra/observability/README.md, web/features/admin/audit/audit-page.tsx)
 
 **Checkpoint**: 유저 상세에서 그 유저의 수집 정보·활동·API 요청 로그를 서버·DB 접속 없이 본다.
