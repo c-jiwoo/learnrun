@@ -461,7 +461,8 @@ pipeline {
                                             // agent workspace에 남은 지난 lint 결과를 stash하지 않게 먼저 지운다. 컨트롤러 것은 '체크아웃'에서 지운다.
                                             clearLintReports()
                                             checkoutForAndroid()
-                                            androidBuild('')
+                                            // 노트북(22스레드, 컨테이너 16GB): 테스트 JVM을 모듈마다 4개, 동시에 최대 8개까지 띄운다.
+                                            androidBuild('--max-workers=8 -Plearnrun.testForks=4')
                                         } finally {
                                             junit allowEmptyResults: true, testResults: 'android/**/build/test-results/**/TEST-*.xml'
                                             stash name: 'android-log', includes: 'build-android.log', allowEmpty: true
