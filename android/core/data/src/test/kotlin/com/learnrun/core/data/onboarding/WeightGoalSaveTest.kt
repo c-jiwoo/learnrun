@@ -177,9 +177,37 @@ class WeightGoalSaveTest {
         }
 
     @Test
-    fun `실제 체중 저장 뒤 진행 상태 쓰기가 실패하면 기존 프로필 진행 원본 outbox를 모두 보존한다`() =
+    fun `실제 011 저장소로 체중 기록과 현재 체중 목표 진행 상태를 함께 저장한다`() =
         runTest {
             val ids = SeededIdGenerator(6202)
+            val outbox = OutboxWriter(ids)
+            val realWeights = WeightRecordRepositoryImpl(account.databases, outbox, clock, ids)
+            repository = OnboardingRepositoryImpl(account.databases, outbox, NotStartedApi, clock, realWeights)
+            saveThroughRunAnswer()
+
+            assertTrue(repository.saveStep(weightAnswer(70.2)).getOrNull() != null)
+
+            assertEquals(1, realWeights.observeAll().first().size)
+            assertEquals(
+                70.2,
+                realWeights
+                    .observeAll()
+                    .first()
+                    .single()
+                    .weightKg,
+                0.0,
+            )
+            assertEquals(70.2, profile().currentWeightKg!!, 0.0)
+            assertEquals(weightGoal, profile().toDomain().goal)
+            assertEquals(OnboardingStep.GOAL, progress().lastSavedStep)
+            // 현재 체중 patch는 011이 만든 한 행뿐이다. 002 직접 쓰기 금지는 위 fake 테스트로도 검증한다.
+            assertEquals(1, profileOutboxPayloads().count { "currentWeightKg" in it })
+        }
+
+    @Test
+    fun `실제 체중 저장 뒤 진행 상태 쓰기가 실패하면 기존 프로필 진행 원본 outbox를 모두 보존한다`() =
+        runTest {
+            val ids = SeededIdGenerator(6203)
             val outbox = OutboxWriter(ids)
             val realWeights = WeightRecordRepositoryImpl(account.databases, outbox, clock, ids)
             var weightSaved = false
