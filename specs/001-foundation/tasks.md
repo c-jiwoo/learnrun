@@ -350,7 +350,7 @@ Epic: S15P31E104-82
 - [x] T184 Android client 등록용 SHA-1을 팀 공용 debug 키 하나로 맞춘다 (T183 변경): `android/keystore/debug.keystore`를 두고 `:app`·`:wear`의 `signingConfigs.debug`가 이 파일을 쓰게 해, 팀원 PC·Jenkins 빌드와 wear 앱이 같은 SHA-1로 서명되게 한다 (android/app/build.gradle.kts, android/wear/build.gradle.kts) (S15P31E104-95)
 - [x] T151 로그·DB 민감 정보 검사 테스트(`LogRedactionTest`)를 Java로 옮기고, 서버 Kotlin plugin을 빼고 `server/src/**/*.kt`가 0개인지 확인한다 (T132 변경) (server/src/test/java/com/learnrun/shared/LogRedactionTest.java) (S15P31E104-109)
 - [x] T193 debug 빌드에만 network security config를 넣어 `10.0.2.2`·`localhost`·`127.0.0.1` cleartext를 허용한다. 에뮬레이터 `serverDebug`가 로컬 서버(`http://10.0.2.2:8080`)에 붙지 못했다. release·benchmark에는 넣지 않는다 (android/app/src/debug/, specs/001-foundation/quickstart.md) (S15P31E104-352)
-- [ ] T194 로컬 서버용 access JWT를 발급하는 `scripts/dev_token.py`를 만든다. 로컬 DB에 테스트 사용자·세션 행을 넣고 `LEARNRUN_JWT_SIGNING_KEY`로 서버 `JwtService`와 같은 HS256·claim으로 서명한다. 다른 spec quickstart의 `$TOKEN`·`$DEV_TOKEN` 발급 방법이 없었다 (scripts/dev_token.py, specs/001-foundation/quickstart.md) (S15P31E104-352)
+- [x] T194 로컬 서버용 access JWT를 발급하는 `scripts/dev_token.py`를 만든다. 로컬 DB에 테스트 사용자·세션 행을 넣고 `LEARNRUN_JWT_SIGNING_KEY`로 서버 `JwtService`와 같은 HS256·claim으로 서명한다. 다른 spec quickstart의 `$TOKEN`·`$DEV_TOKEN` 발급 방법이 없었다 (scripts/dev_token.py, specs/001-foundation/quickstart.md) (S15P31E104-352)
 
 ---
 
