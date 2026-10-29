@@ -183,6 +183,8 @@ class SimulatorSession(
         speed: Int,
         source: JsonObject? = null,
         comparison: ComparisonMode = ComparisonMode.Enabled,
+        // 누가 시작했는지(APP/WEB). 웹 시작은 WebExecutionControl을 거친다.
+        origin: String = ObservationPublisher.ORIGIN_APP,
     ): Status =
         mutex.withLock {
             val current = statusFlow.value.state
@@ -196,7 +198,7 @@ class SimulatorSession(
             val simulationId = UUID.randomUUID().toString()
             statusFlow.value = Status(State.PREPARING, simulationId, scenario.name, speed, 0, scenario.endAtMs, comparison = comparison)
             try {
-                prepare(scenario, source, simulationId, speed, comparison)
+                prepare(scenario, source, simulationId, speed, comparison, origin)
             } catch (e: Exception) {
                 fail("준비하지 못했다: ${e.message}")
             }
@@ -209,6 +211,7 @@ class SimulatorSession(
         simulationId: String,
         speed: Int,
         comparison: ComparisonMode,
+        origin: String,
     ) {
         // 앱에서 실시간 조작하는 실행은 1초 이하 간격만 받는다(web-protocol 3절).
         if (scenario.inputIntervalMs > MAX_APP_INTERVAL_MS) return fail("앱 재생은 inputIntervalMs ${MAX_APP_INTERVAL_MS}ms 이하만 된다")
@@ -226,7 +229,17 @@ class SimulatorSession(
                 is DomainResult.Failure -> return fail("시작 조건을 읽지 못했다: ${decoded.error}")
             }
         // 시작 전에 가상 입력·시계를 설치해 앱 run이 시나리오 시작 시각에 시작하게 한다.
-        val run = build(scenario, source, simulationId, speed, record.mode == RunMode.PHONE_WATCH, startAtMs = 0, comparison = comparison)
+        val run =
+            build(
+                scenario,
+                source,
+                simulationId,
+                speed,
+                record.mode == RunMode.PHONE_WATCH,
+                startAtMs = 0,
+                comparison = comparison,
+                origin = origin,
+            )
 
         val request = SimulatorStart.startRequest(scenario, record, runId)
         val policyInput =
@@ -272,6 +285,7 @@ class SimulatorSession(
         watchEnabled: Boolean,
         startAtMs: Long,
         comparison: ComparisonMode = ComparisonMode.Enabled,
+        origin: String = ObservationPublisher.ORIGIN_APP,
     ): Active {
         val timeline = VirtualTimeline(scenario.clock, startAtMs = startAtMs, initialSpeed = speed)
         val generator = InputGenerator(scenario, watchEnabled)
@@ -287,6 +301,7 @@ class SimulatorSession(
                 runSnapshot = { reader.snapshot.value },
                 sink = log::append,
                 comparison = comparison,
+                origin = origin,
             )
         val run = Active(scenario, source, simulationId, timeline, publisher, log, watchEnabled, control, comparison)
         run.commands =
