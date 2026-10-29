@@ -1,5 +1,6 @@
 package com.learnrun.core.data.db
 
+import android.database.SQLException
 import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
@@ -208,10 +209,10 @@ abstract class LearnRunDatabase : RoomDatabase() {
     private var closeRequested = false
 
     /**
-     * [close]가 한 번이라도 불렸는지. 계정 전환 때 닫은 이전 DB의 관찰 오류를 가를 때 쓴다.
-     * in-memory Room은 close 뒤 남은 관찰 쿼리가 DB를 다시 열 수 있어 [isOpen]만으로는 판단이 흔들린다.
+     * 닫혔거나 [close]가 불린 DB인지. 계정 전환 때 닫은 이전 DB의 관찰 오류를 가를 때 쓴다.
+     * in-memory Room은 close 뒤 남은 쿼리(롤백 등)가 DB를 다시 열 수 있어 [isOpen]만으로는 판단이 흔들린다.
      */
-    val isCloseRequested: Boolean get() = closeRequested
+    val isClosedOrClosing: Boolean get() = closeRequested || !isOpen
 
     override fun close() {
         closeRequested = true
@@ -286,3 +287,6 @@ abstract class LearnRunDatabase : RoomDatabase() {
 
     abstract fun friendDao(): FriendDao
 }
+
+/** 닫힌 DB에 닿은 쿼리가 끝나는 예외인지. 시점에 따라 IllegalStateException이나 SQLException(SQLiteException 포함)이다. */
+internal fun Throwable.isClosedDatabaseError(): Boolean = this is IllegalStateException || this is SQLException
