@@ -284,7 +284,7 @@ function prepare(filters: LogFilters) {
   return { plan, shown };
 }
 
-type FilteredUser = { userId: string; nickname: string };
+type FilteredUser = { userId: string; nickname: string; hashStable: boolean };
 
 /**
  * 유저 ID로 거르면 유저 상세 API로 로그 해시를 받는다. 유저 열람이라 서버가 감사 로그에 VIEW_USER로 남긴다(spec FR-034).
@@ -296,7 +296,11 @@ async function resolveUser(filters: LogFilters) {
     const user = await adminFetch<UserDetail>(`/users/${encodeURIComponent(filters.userId)}`);
     return {
       resolved: { ...filters, userHash: user.logUserHash },
-      user: { userId: user.userId, nickname: user.nickname } satisfies FilteredUser,
+      user: {
+        userId: user.userId,
+        nickname: user.nickname,
+        hashStable: user.logUserHashStable,
+      } satisfies FilteredUser,
     };
   } catch (error) {
     if (error instanceof AdminApiError && (error.status === 404 || error.status === 400)) {
@@ -314,6 +318,8 @@ async function Content({ searchParams }: { searchParams: Promise<SearchParams> }
     ? { ok: false, errors: { userId: userError } }
     : prepared.plan;
   const shown = prepared.shown;
+  // 더 보기·처음으로 링크는 받은 해시로 넘긴다. userId를 남기면 페이지마다 유저 조회와 VIEW_USER 감사가 반복된다.
+  const paging: LogFilters = user ? { ...resolved, userId: undefined } : filters;
   return (
     <>
       <Filters filters={shown} plan={plan} />
@@ -326,10 +332,16 @@ async function Content({ searchParams }: { searchParams: Promise<SearchParams> }
             {user.nickname}
           </Link>{" "}
           유저의 로그만 보여 줘요.
+          {user.hashStable ? null : (
+            <span className="block text-caption text-warning-text">
+              서버 salt가 고정되지 않아 재시작하면 해시가 바뀌어요. 지금 기동 이후 로그만 찾을 수
+              있어요.
+            </span>
+          )}
         </p>
       ) : null}
       <Suspense key={JSON.stringify(filters)} fallback={<LoadingState />}>
-        <Entries filters={filters} plan={plan} />
+        <Entries filters={paging} plan={plan} />
       </Suspense>
     </>
   );

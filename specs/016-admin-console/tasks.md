@@ -189,6 +189,7 @@ Epic: S15P31E104-287
 - [x] T083 [US5] 로그 조회 모듈에 `userId` 필터(UUID 형식 검사, URL query 유지)와 단위 테스트 (T061 변경) (web/features/admin/observability/logs-query.ts, web/features/admin/observability/logs-query.test.ts) (S15P31E104-344)
 - [x] T084 [US5] 로그 화면: "유저 ID" 칸, 유저 ID면 유저 상세 API로 해시를 받아 거르고(없는 유저는 안내) 유저 상세 링크를 보인다. 펼친 줄에 "이 유저 로그만 보기" (T066 변경) (web/features/admin/logs/logs-page.tsx) (S15P31E104-344)
 - [x] T085 [US5] 유저 상세 로그 섹션에 최근 24시간 로그 50줄(시각·수준·메시지) 표, Loki 오류는 섹션 안 안내 (T077 변경) (web/features/admin/users/user-logs.tsx, web/features/admin/users/user-detail.tsx) (S15P31E104-344)
+- [x] T086 [US5] U5 변경 리뷰 반영: 유저 ID로 거른 뒤 더 보기·처음으로 링크는 받은 해시로 넘겨 유저 조회·VIEW_USER 감사가 페이지마다 반복되지 않게 하고, salt가 고정되지 않았으면 로그 화면에도 안내한다 (T084 변경) (web/features/admin/logs/logs-page.tsx) (S15P31E104-344)
 
 **Checkpoint**: 유저 상세에서 그 유저의 수집 정보·활동·API 요청 로그를 서버·DB 접속 없이 본다.
 
