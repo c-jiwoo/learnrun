@@ -75,6 +75,9 @@ import com.learnrun.core.domain.tracking.Remaining
 import com.learnrun.core.domain.tracking.RunSessionSnapshot
 import com.learnrun.core.domain.tracking.RunSessionState
 import com.learnrun.feature.tracking.R
+import com.learnrun.feature.tracking.ui.map.KakaoRunMapRenderer
+import com.learnrun.feature.tracking.ui.map.LiveRouteMap
+import com.learnrun.feature.tracking.ui.map.LiveRouteMapArgs
 import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -154,6 +157,7 @@ fun RunRoute(
             context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         },
         assessmentSlot = assessmentSlot,
+        onMapError = viewModel::onMapError,
     )
 }
 
@@ -187,6 +191,8 @@ fun RunScreen(
     initialPanel: RunPanel = RunPanel.LIVE,
     initialCoachingMuted: Boolean = false,
     assessmentSlot: (@Composable (AssessmentHudState, onStop: () -> Unit) -> Unit)? = null,
+    kakaoMap: KakaoRunMapRenderer? = null,
+    onMapError: () -> Unit = {},
 ) {
     val values = extras ?: RunDemo.extras
     var panel by rememberSaveable { mutableStateOf(initialPanel) }
@@ -228,6 +234,8 @@ fun RunScreen(
                         gaugeSlot = gaugeSlot,
                         extraSlot = extraSlot,
                         assessmentContent = assessment?.let { hud -> { assessmentSlot?.invoke(hud, stopAssessment) } },
+                        kakaoMap = kakaoMap,
+                        onMapError = onMapError,
                     )
                 }
             }
@@ -319,13 +327,15 @@ private fun RunBody(
     gaugeSlot: @Composable (RunSessionSnapshot) -> Unit,
     extraSlot: @Composable (RunSessionSnapshot) -> Unit,
     assessmentContent: (@Composable () -> Unit)?,
+    kakaoMap: KakaoRunMapRenderer?,
+    onMapError: () -> Unit,
 ) {
     val spacing = LearnRunTheme.spacing
     val sizes = LearnRunTheme.sizes
     val streak = streakOf(snapshot, values)
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Box {
-            RunMapHeader(snapshot, streak, view)
+            RunMapHeader(state, snapshot, streak, view, kakaoMap, onMapError)
             Column(
                 // 첫 카드가 지도 아래쪽 흐린 띠에 살짝 걸치게 올린다.
                 modifier =
@@ -441,12 +451,15 @@ private fun LiveCards(
 /** 지금까지 달린 경로와 지금 위치. 점 색과 말풍선으로 달리는 중·멈춤·GPS 약함·목표 달성을 구분한다. */
 @Composable
 private fun RunMapHeader(
+    state: RunUiState,
     snapshot: RunSessionSnapshot,
     streak: Streak?,
     view: RunView,
+    kakaoMap: KakaoRunMapRenderer?,
+    onMapError: () -> Unit,
 ) {
-    // 경로(017 LiveRouteReader)는 US1에서 연결한다. 그 전에는 snapshot의 신호 불량만 본다.
-    val dot = runMapDot(snapshot, current = null, locationLost = view == RunView.LOST)
+    val current = state.routeCurrent
+    val dot = runMapDot(snapshot, current, locationLost = view == RunView.LOST)
     val moving = clock(streak?.currentMs ?: snapshot.movingMs)
     val tag =
         when {
@@ -475,13 +488,19 @@ private fun RunMapHeader(
                 stringResource(R.string.run_map_now, moving)
             }
         }
-    val meters = snapshot.distanceMeters.roundToInt()
-    RunMap(
-        meters = meters,
-        dot = dot,
-        contentDescription = stringResource(R.string.run_map_description, km(snapshot.distanceMeters)),
-        tag = tag,
-        route = if (snapshot.kind == RunKind.INTERVAL) RunMapRoute.INTERVAL else RunMapRoute.OUT_AND_BACK,
+    // 실제로 달린 길과 지금 위치(017). 거리만으로 가상 경로를 만들지 않는다.
+    LiveRouteMap(
+        args =
+            LiveRouteMapArgs(
+                route = state.route,
+                dot = dot,
+                tag = tag,
+                contentDescription = stringResource(R.string.run_map_description, km(snapshot.distanceMeters)),
+                showHeading = runMapShowsHeading(dot, current),
+            ),
+        kakao = kakaoMap,
+        mapFailed = state.mapFailed,
+        onMapError = onMapError,
         modifier = Modifier.fillMaxWidth().height(LearnRunTheme.sizes.runMap),
     )
 }
