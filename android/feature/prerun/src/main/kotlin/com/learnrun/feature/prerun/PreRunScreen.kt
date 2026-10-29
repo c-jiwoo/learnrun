@@ -29,10 +29,12 @@ import com.learnrun.core.domain.prerun.model.PermissionCardKind
 import com.learnrun.core.domain.prerun.model.PreRunScreenMode
 import com.learnrun.core.domain.prerun.model.PreRunState
 import com.learnrun.core.domain.stage.model.RunSelection
+import com.learnrun.core.domain.tracking.LocationFix
 import com.learnrun.feature.prerun.section.CheckInSection
 import com.learnrun.feature.prerun.section.GpsStartBar
 import com.learnrun.feature.prerun.section.PreRunHeader
 import com.learnrun.feature.prerun.section.PreRunMapCard
+import com.learnrun.feature.prerun.section.PreRunMapSlot
 import com.learnrun.feature.prerun.section.RunModeSummary
 import com.learnrun.feature.prerun.section.TodayRunCard
 
@@ -74,6 +76,7 @@ fun PreRunScreen(
     onAutoPause: (Boolean) -> Unit = {},
     watchSent: Boolean = false,
     autoPauseEnabled: Boolean = true,
+    mapLocation: LocationFix? = null,
 ) {
     val spacing = LearnRunTheme.spacing
     val runMode = remember { BringIntoViewRequester() }
@@ -121,7 +124,13 @@ fun PreRunScreen(
                 Column(Modifier.testTag(PreRunTestTags.ASSESSMENT_GUIDE)) { slots.assessmentGuide(it) }
             }
             // 시안은 지도와 첫 카드 사이를 카드 사이보다 조금 넓게(lg) 둔다.
-            PreRunMapCard(state.weather, state.gps, Modifier.padding(bottom = spacing.lg - spacing.section).testTag(PreRunTestTags.MAP))
+            PreRunMapCard(
+                state.weather,
+                state.gps,
+                Modifier.padding(bottom = spacing.lg - spacing.section).testTag(PreRunTestTags.MAP),
+                location = mapLocation,
+                map = slots.map,
+            )
             if (stage) {
                 TodayRunCard(
                     state,
