@@ -161,7 +161,7 @@ object ExecutionJudge {
     ): JudgedItem {
         val expected = assertion.value
         if (assertion.atMs > judgedAtMs) {
-            return JudgedItem(assertion.id, ItemResult.NOT_EVALUABLE, expected, null, "실행이 ${assertion.atMs}ms까지 가지 않았다")
+            return JudgedItem(assertion.id, ItemResult.NOT_EVALUABLE, expected, null, "실행이 가상 시각 ${clock(assertion.atMs)}까지 가지 않았다")
         }
         val root = result[AssertionEvaluator.targetKey(assertion.target)]
         if (root == null || root is JsonNull) {
@@ -277,4 +277,13 @@ object ExecutionJudge {
             ?.mapValues { (_, value) -> value.jsonPrimitive.content }
             ?.toSortedMap()
             .orEmpty()
+
+    // 판정 이유는 앱과 웹이 그대로 보이므로 가상 시각을 화면과 같은 m:ss(1시간 넘으면 h:mm:ss)로 쓴다.
+    private fun clock(atMs: Long): String {
+        val total = atMs / 1_000
+        val (h, m, s) = Triple(total / 3_600, total % 3_600 / 60, total % 60)
+
+        fun two(value: Long) = value.toString().padStart(2, '0')
+        return if (h > 0) "$h:${two(m)}:${two(s)}" else "$m:${two(s)}"
+    }
 }

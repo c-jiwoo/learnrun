@@ -424,8 +424,18 @@ private fun ItemResult.label(): String =
 
 private fun ComparisonReason.label(): String =
     when (this) {
-        is ComparisonReason.RunnerEdited -> "러너 값 변경(${fields.joinToString()})"
+        is ComparisonReason.RunnerEdited -> "러너 값 변경(${fields.joinToString { runnerFieldLabel(it) }})"
         ComparisonReason.PreparedCourse -> "준비 코스 사용"
+    }
+
+// RunnerEdited.fields는 웹 계약 값이라 그대로 두고, 화면에는 러너 카드와 같은 이름으로 보인다.
+private fun runnerFieldLabel(field: String): String =
+    when (field) {
+        "fitness" -> "체력"
+        "basePaceSecPerKm" -> "평소 페이스"
+        "maxHeartRateBpm" -> "최대 심박"
+        "baseCadenceSpm" -> "케이던스"
+        else -> field
     }
 
 // 시나리오 값과 다른 러너 시작 값. "항목 시나리오 → 지금" 형식이다.

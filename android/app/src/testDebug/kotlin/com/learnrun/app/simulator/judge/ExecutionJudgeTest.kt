@@ -71,6 +71,7 @@ class ExecutionJudgeTest {
         assertEquals(listOf(ItemResult.NOT_EVALUABLE, ItemResult.NOT_EVALUABLE, ItemResult.PASS), judgement.items.map { it.result })
         assertEquals(JudgementStatus.PARTIAL, judgement.status)
         assertNull(judgement.firstMismatch)
+        assertEquals("실행이 가상 시각 26:00까지 가지 않았다", judgement.items.first().reason)
     }
 
     @Test

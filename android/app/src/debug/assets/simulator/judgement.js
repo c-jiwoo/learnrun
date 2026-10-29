@@ -14,6 +14,7 @@
   };
   const RESULT = { PASS: '통과', FAIL: '실패', NOT_EVALUABLE: '판정 불가' };
   const REASON = { RUNNER_EDITED: '러너 값 변경', PREPARED_COURSE: '준비 코스 사용' };
+  const FIELD = { fitness: '체력', basePaceSecPerKm: '평소 페이스', maxHeartRateBpm: '최대 심박', baseCadenceSpm: '케이던스' };
 
   const text = (value) => (value === null || value === undefined ? '-' : typeof value === 'string' ? value : JSON.stringify(value));
 
@@ -29,7 +30,7 @@
 
   function reasons(comparison) {
     return (comparison && comparison.reasons ? comparison.reasons : [])
-      .map((r) => (REASON[r.code] || r.code) + (r.fields && r.fields.length ? '(' + r.fields.join(', ') + ')' : ''))
+      .map((r) => (REASON[r.code] || r.code) + (r.fields && r.fields.length ? '(' + r.fields.map((f) => FIELD[f] || f).join(', ') + ')' : ''))
       .join(', ');
   }
 
