@@ -234,7 +234,7 @@ components:
     Id: {type: string, format: uuid}
     Instant: {type: string, format: date-time}
     Axis: {type: string, enum: [DURATION, DISTANCE, RECORD, WEIGHT]}
-    StageAxis: {type: string, enum: [DURATION, DISTANCE, RECORD], description: 달리기 스테이지에서 쓰는 축. WEIGHT 목표는 프로필과 체중 기록에만 사용한다.}
+    StageAxis: {type: string, enum: [DURATION, DISTANCE, RECORD], description: 달리기 스테이지에서 쓰는 축. 프로필 WEIGHT 목표는 프로필과 체중 기록에 남기고 스테이지에서는 목표 없는 DURATION으로 해석한다(appliedProfileGoal도 DURATION·goal null).}
     Error:
       type: object
       required: [error]
