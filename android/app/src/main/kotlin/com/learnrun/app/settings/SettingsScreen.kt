@@ -391,7 +391,12 @@ private fun SettingsItem.value(values: SettingsSummary): Pair<AnnotatedString, C
             when {
                 values.weightLoss -> {
                     values.targetWeightKg?.let {
-                        plain(stringResource(R.string.settings_value_goal_weight_target, BigDecimal.valueOf(it).stripTrailingZeros().toPlainString()))
+                        plain(
+                            stringResource(
+                                R.string.settings_value_goal_weight_target,
+                                BigDecimal.valueOf(it).stripTrailingZeros().toPlainString(),
+                            ),
+                        )
                     } ?: plain(stringResource(R.string.settings_value_goal_weight))
                 }
 
