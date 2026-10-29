@@ -9,7 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.learnrun.core.designsystem.route.RouteCanvas
 import com.learnrun.core.designsystem.route.RouteMapData
-import com.learnrun.feature.report.BuildConfig
+import com.learnrun.core.map.KakaoMapConfig
 
 /** 경로 지도를 무엇으로 그릴지. */
 enum class RouteMapKind {
@@ -40,8 +40,8 @@ object RouteMapSelector {
     /** 이 빌드·기기의 선택. JVM 테스트와 x86_64 에뮬레이터는 항상 CANVAS다. */
     fun current(): RouteMapKind =
         choose(
-            enabled = BuildConfig.KAKAO_MAP_ENABLED,
-            appKey = BuildConfig.KAKAO_NATIVE_APP_KEY,
+            enabled = KakaoMapConfig.enabled,
+            appKey = KakaoMapConfig.appKey,
             sdkInitialized = KakaoMapInitializer.isInitialized,
             abis = Build.SUPPORTED_ABIS?.toList().orEmpty(),
         )

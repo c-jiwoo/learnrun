@@ -37,10 +37,10 @@ Epic: S15P31E104-321
 
 **Purpose**: 009의 SDK 설정 소유권을 새 `:core:map` 모듈로 옮기고 소비 모듈을 연결한다.
 
-- [ ] T001 Android library `:core:map` 골격과 namespace `com.learnrun.core.map`을 만들고 settings에 등록한다. 기존 Android·Kotlin·JUnit5 설정과 SDK 2.15.2 version catalog를 사용한다 (`android/core/map/build.gradle.kts`, `android/settings.gradle.kts`)
-- [ ] T002 report의 `KAKAO_NATIVE_APP_KEY`·`KAKAO_MAP_ENABLED` BuildConfig, kakao-maps 의존성, consumer 규칙, release 단위 테스트 활성화·패키지 필터를 core:map으로 옮긴다. Gradle property 우선·키 기본 빈 값·플래그 기본 false·release false/빈 키 고정을 유지하고 SDK 타입을 사용하는 소비 모듈까지 의존성이 전달되게 한다 (`android/core/map/build.gradle.kts`, `android/core/map/consumer-rules.pro`, `android/feature/report/build.gradle.kts`, `android/feature/report/consumer-rules.pro`)
-- [ ] T003 report·tracking·app에 core:map 의존성을 연결한다. tracking에서 report를 참조하지 않고 designsystem에는 SDK를 넣지 않는다 (`android/feature/report/build.gradle.kts`, `android/feature/tracking/build.gradle.kts`, `android/app/build.gradle.kts`)
-- [ ] T004 현재 레포의 모듈별 dependency locking을 따라 core:map lockfile을 생성하고 의존성 이동으로 달라진 lockfile을 갱신한다. 009 T082의 SDK 2.15.2 고정을 유지하고 무관한 버전 변경이 없는지 확인한다 (`android/core/map/gradle.lockfile`, `android/feature/report/gradle.lockfile`, `android/feature/tracking/gradle.lockfile`, `android/app/gradle.lockfile`)
+- [x] T001 Android library `:core:map` 골격과 namespace `com.learnrun.core.map`을 만들고 settings에 등록한다. 기존 Android·Kotlin·JUnit5 설정과 SDK 2.15.2 version catalog를 사용한다 (`android/core/map/build.gradle.kts`, `android/settings.gradle.kts`)
+- [x] T002 report의 `KAKAO_NATIVE_APP_KEY`·`KAKAO_MAP_ENABLED` BuildConfig, kakao-maps 의존성, consumer 규칙, release 단위 테스트 활성화·패키지 필터를 core:map으로 옮긴다. Gradle property 우선·키 기본 빈 값·플래그 기본 false·release false/빈 키 고정을 유지하고 SDK 타입을 사용하는 소비 모듈까지 의존성이 전달되게 한다 (`android/core/map/build.gradle.kts`, `android/core/map/consumer-rules.pro`, `android/feature/report/build.gradle.kts`, `android/feature/report/consumer-rules.pro`)
+- [x] T003 report·tracking·app에 core:map 의존성을 연결한다. tracking에서 report를 참조하지 않고 designsystem에는 SDK를 넣지 않는다 (`android/feature/report/build.gradle.kts`, `android/feature/tracking/build.gradle.kts`, `android/app/build.gradle.kts`)
+- [x] T004 현재 레포의 모듈별 dependency locking을 따라 core:map lockfile을 생성하고 의존성 이동으로 달라진 lockfile을 갱신한다. 009 T082의 SDK 2.15.2 고정을 유지하고 무관한 버전 변경이 없는지 확인한다 (`android/core/map/gradle.lockfile`, `android/feature/report/gradle.lockfile`, `android/feature/tracking/gradle.lockfile`, `android/app/gradle.lockfile`)
 
 **Checkpoint**: SDK 설정·키·release 차단의 소유 모듈이 하나이고 소비 모듈의 의존성이 연결됐다.
 
