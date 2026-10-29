@@ -105,6 +105,7 @@ Epic: S15P31E104-321
 - [x] T034 [US1] 계약 3절의 LiveRouteMap 진입점을 만들고 renderer 대역 주입·접근성·생명주기를 연결한다. ON_PAUSE에서 그리기·애니메이션·SDK 갱신을 멈추고 ON_RESUME에서 최신 경로를 반영한다 (`android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/map/LiveRouteMap.kt`)
 - [x] T035 [US1] RunScreen에서 LiveRouteReader를 구독하고 snapshot과 runId가 일치할 때만 변환해 작은 지도에 전달한다. 첫 점 전 SEARCH·권한 없음 NONE·현재 말풍선을 유지하고 거리로 가상 경로를 만들지 않는다 (`android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunScreen.kt`)
 - [ ] T036 [US1] quickstart 3·4절대로 ARM 실기기에서 실제 도로·하천변 수동 검증을 한다. 정상 경로 정합·끊김 연결선 0개(SC-006), 새 점 1초 이내 반영(SC-001), 상태·말풍선·접근성(SC-007), 작은 지도 제스처 차단·업체 표기·화면 off/on 결과를 남긴다 (`specs/017-run-map-kakao/verification.md`)
+- [x] T063 [US1] 펼친 지도처럼 화면이 이미 RESUMED일 때 MapView.start 전에 resume을 불러 NullPointerException이 나는 문제를 고친다. 생명주기 연결을 AndroidView 뒤로 옮긴다. 에뮬레이터(arm64 설치)에서 펼친 지도에 경로·지금 위치가 안 보이던 원인이다 (T033 변경) (`android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/map/KakaoRunMap.kt`)
 
 **Checkpoint**: 로컬 debug의 작은 실제 지도만으로 US1을 검증할 수 있다. release용 MVP는 다음 US2를 포함한다.
 
