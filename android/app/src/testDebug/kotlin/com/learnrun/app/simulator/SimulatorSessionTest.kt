@@ -2,6 +2,7 @@ package com.learnrun.app.simulator
 
 import com.learnrun.app.simulator.SimulatorSession.State
 import com.learnrun.app.simulator.server.ObservationEvent
+import com.learnrun.app.simulator.server.ObservationPublisher
 import com.learnrun.app.simulator.storage.ExecutionLogStore
 import com.learnrun.app.simulator.storage.InitialDataSeeder
 import com.learnrun.app.simulator.storage.SimulatorStorage
@@ -257,7 +258,10 @@ class SimulatorSessionTest {
         val id = session.status.value.simulationId!!
         val lines = ExecutionLogStore(logRoot).lines(id)
         assertTrue(lines.any { it.contains("\"type\":\"input.batch\"") })
-        assertTrue(lines.last().contains("\"type\":\"execution.finished\"") && lines.last().contains("STOPPED"))
+        val finished = lines.indexOfLast { it.contains("\"type\":\"execution.finished\"") }
+        assertTrue(lines[finished].contains("STOPPED"))
+        // 판정은 종료 뒤 한 번, 로그를 닫기 전에 남는다(T089).
+        assertTrue(lines.last().contains("\"type\":\"execution.judged\"") && finished == lines.lastIndex - 1)
     }
 
     // 시작 조건이 다르면 앱 run과 입력을 시작하지 않고 FAILED다.
@@ -356,7 +360,7 @@ class SimulatorSessionTest {
         ) = commands.handle(
             Json
                 .parseToJsonElement(
-                    """{"protocolVersion":"1.0.0","type":"$type","simulationId":"$id","requestId":"$requestId","payload":$payload}""",
+                    """{"protocolVersion":"1.1.0","type":"$type","simulationId":"$id","requestId":"$requestId","payload":$payload}""",
                 ).jsonObject,
         )
 
@@ -473,6 +477,24 @@ class SimulatorSessionTest {
         assertNull(SwitchableTrackingInputs.current())
         assertTrue(ExecutionLogStore(logRoot).lines(session.status.value.simulationId!!).none { it.contains("\"type\":\"input.batch\"") })
         assertNull(recovery.pending())
+    }
+
+    // T083: 웹에서 시작한 실행은 테스트 저장 공간을 쓰고 snapshot에 origin=WEB이 남는다.
+    @Test
+    fun `웹 시작 실행은 origin이 WEB이다`() {
+        val scenario = load("normal-run")
+        val session = session(scenario)
+        session.enable()
+
+        runBlocking { session.start(scenario, speed = 60, origin = ObservationPublisher.ORIGIN_WEB) }
+
+        assertEquals(session.status.value.message, State.PLAYING, session.status.value.state)
+        assertTrue(storage.transmissionBlocked())
+        val (snapshot, _) = session.stream.value!!.snapshot()
+        assertEquals("WEB", snapshot.getValue("origin").jsonPrimitive.content)
+        assertEquals("TEST", snapshot.getValue("storageMode").jsonPrimitive.content)
+        runBlocking { session.stop() }
+        awaitState(session, State.STOPPED)
     }
 
     // 본 앱 달리기가 진행 중이면 그 달리기의 DB를 닫지 않도록 저장 공간을 바꾸기 전에 멈춘다. 끝내면 다시 시작할 수 있다.
