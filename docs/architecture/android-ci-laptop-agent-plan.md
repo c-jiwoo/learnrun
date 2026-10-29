@@ -26,7 +26,7 @@ GitLab MR ─▶ EC2 Jenkins(controller) ─┬─ 노트북 agent 있음 ─▶
   - 노트북에서는 메모리 제한 옵션 없이 돈다(workers 기본, Kotlin daemon 사용). 단계 분리와 바뀐 모듈만 검사는 그대로다.
 - **노트북 컨테이너**(`infra/jenkins/agent/`):
   - 이미지: `jenkins/inbound-agent:latest-jdk21` + EC2 Jenkins 이미지와 같은 Android SDK 패키지(`platforms/android-37.0`, `build-tools/37.0.0`·`36.0.0`, `platform-tools`). compileSdk를 올리면 두 Dockerfile을 같이 맞춘다.
-  - `compose.yaml`: `restart: unless-stopped`, 메모리 한도 16GB(`mem_limit`·`memswap_limit`), 작업 폴더·Gradle 캐시는 볼륨(`agent-work`, `gradle-home`)이라 컨테이너를 다시 만들어도 남는다. 노트북 개발용 `~/.gradle`과 섞이지 않는다.
+  - `compose.yaml`: `restart: unless-stopped`, 메모리 한도 16GB(`mem_limit`·`memswap_limit`), 작업 폴더·Gradle 캐시는 볼륨(`agent-work`, `gradle-cache`)이라 컨테이너를 다시 만들어도 남는다. 노트북 개발용 `~/.gradle`과 섞이지 않는다.
   - secret은 `agent.env`(`JENKINS_SECRET`)에만 둔다. git에 올리지 않는다.
 - **시간대**: 따로 스케줄을 두지 않는다. Docker Desktop이 떠 있고 agent가 붙어 있으면 쓰고, 빌드에 쓰지 않을 때는 `docker compose stop`.
 

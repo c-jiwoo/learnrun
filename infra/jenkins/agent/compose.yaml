@@ -16,8 +16,8 @@ services:
     memswap_limit: 16g
     volumes:
       - agent-work:/home/jenkins/agent
-      - gradle-home:/home/jenkins/.gradle
+      - gradle-cache:/home/jenkins/.gradle
 
 volumes:
   agent-work:
-  gradle-home:
+  gradle-cache:
