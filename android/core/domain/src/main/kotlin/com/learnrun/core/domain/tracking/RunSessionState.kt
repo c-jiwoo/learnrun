@@ -7,6 +7,7 @@ import com.learnrun.core.domain.model.run.CadenceSource
 import com.learnrun.core.domain.model.run.PauseKind
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.TrackingEndReason
+import com.learnrun.core.domain.watch.WatchStatus
 import java.time.Instant
 
 // 진행 중 달리기 상태 타입(contracts/run-session.md). PauseKind·TrackSegmentKind·TrackingEndReason은 001 계약 1.1.0 타입(model.run)을 그대로 쓴다.
@@ -125,8 +126,10 @@ data class RunSessionSnapshot(
     val suggestFinish: Boolean = false,
     // 휴대폰+워치로 눌렀지만 워치 시작 확인이 없어 휴대폰만으로 시작했으면 true. 화면에 한 번 알린다(013 FR-012).
     val watchStartFailed: Boolean = false,
-    // 휴대폰+워치로 달리는 중 워치 값이 끊겼으면 true. 다시 이어져도 유지해 화면에 한 번만 알린다(013 FR-019).
+    // 휴대폰+워치의 실제 연결 불가가 유예 시간을 넘겼으면 true. 재연결 뒤에도 한 번 안내한 이력은 유지한다.
     val watchDisconnected: Boolean = false,
+    // PHONE_WATCH의 실제 연결 상태. 센서 신선도와 별개이며 미조회·다른 방식이면 null이다.
+    val watchStatus: WatchStatus? = null,
 )
 
 /** 지난 이벤트를 다시 주지 않는다. 놓치면 안 되는 값은 snapshot에도 있다. */

@@ -10,6 +10,7 @@ import com.learnrun.core.domain.tracking.CadenceCalculator
 import com.learnrun.core.domain.tracking.StepReading
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.domain.tracking.WatchLiveSample
+import com.learnrun.core.domain.watch.WatchStatus
 import java.time.Instant
 
 /**
@@ -46,7 +47,6 @@ internal class CadenceTracker(
     private var lastSteps: Double? = null
     private var latestHeartRate: WatchLiveSample? = null
     private var latestCadence: WatchLiveSample? = null
-    private var lastWatchNanos: Long? = null
     private var lastHeartRateNanos: Long? = null
     private var nextCadenceNanos: Long? = null
 
@@ -55,7 +55,16 @@ internal class CadenceTracker(
     var currentHeartRate: Int? = null
         private set
 
-    /** 달리는 중 워치 값이 [TrackingRuleConfig.watchLinkLostMs] 넘게 끊겼으면 true. 다시 이어져도 유지해 안내를 한 번만 한다(013 FR-019). */
+    var watchStatus: WatchStatus? = null
+        private set
+
+    fun onWatchStatus(status: WatchStatus) {
+        if (source != CadenceSource.WATCH) return
+        if (watchStatus != status) watchLinkSinceNanos = null
+        watchStatus = status
+    }
+
+    /** 실제 연결 불가 상태가 [TrackingRuleConfig.watchLinkLostMs] 넘게 이어지면 실행당 한 번 안내한다. */
     var watchDisconnected = false
         private set
 
@@ -81,7 +90,6 @@ internal class CadenceTracker(
     fun onWatch(sample: WatchLiveSample) {
         if (source != CadenceSource.WATCH) return
         val nanos = sample.elapsedRealtimeNanos
-        lastWatchNanos = maxOf(lastWatchNanos ?: nanos, nanos)
         // null은 이번 이벤트에 없는 항목이다. 다른 센서의 최신값과 측정 시각은 유지한다.
         if (sample.heartRateBpm != null && (latestHeartRate == null || nanos > latestHeartRate!!.elapsedRealtimeNanos)) {
             latestHeartRate = sample
@@ -89,19 +97,17 @@ internal class CadenceTracker(
         if (sample.cadenceSpm != null && (latestCadence == null || nanos > latestCadence!!.elapsedRealtimeNanos)) latestCadence = sample
     }
 
-    // 사용자가 멈춘 동안은 워치도 측정을 멈추므로 값이 없어도 끊김이 아니다. GPS 신호 불량·자동 일시정지 중에는 그대로 센다.
-    // 끊긴 구간의 케이던스·심박은 비워 둔다(FR-019).
+    // 센서 측정 시각은 연결 판정에 쓰지 않는다. 수동 일시정지 중에는 안내 유예 시간을 세지 않는다.
     private fun trackWatchLink(
         nowNanos: Long,
         watchPaused: Boolean,
     ) {
-        if (watchPaused) {
+        if (watchPaused || (watchStatus != WatchStatus.DISCONNECTED && watchStatus != WatchStatus.NOT_PAIRED)) {
             watchLinkSinceNanos = null
             return
         }
         val since = watchLinkSinceNanos ?: nowNanos.also { watchLinkSinceNanos = it }
-        val lastSeen = maxOf(since, lastWatchNanos ?: since)
-        if (nowNanos - lastSeen > config.watchLinkLostMs * NANOS_PER_MS) watchDisconnected = true
+        if (nowNanos - since > config.watchLinkLostMs * NANOS_PER_MS) watchDisconnected = true
     }
 
     /**

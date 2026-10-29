@@ -9,6 +9,8 @@ import com.learnrun.core.domain.engagement.XpRepository
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.stage.TodayRunPlanReader
+import com.learnrun.core.domain.watch.WatchStatus
+import com.learnrun.core.domain.watch.WatchStatusProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -23,7 +25,7 @@ import javax.inject.Inject
 
 /**
  * 설정 메인의 계정 카드와 행 값(FR-027). 계정 DB·스테이지·XP·프로필·알림 설정에서 읽는다.
- * 마지막 측정일·워치·Health Connect·권한·배터리·동의 수는 아직 이 화면으로 넘기는 저장소가 없어 null로 두고 화면에서 비운다.
+ * 워치는 005와 같은 현재 연결 상태를 읽는다. 마지막 측정일·Health Connect·권한·배터리·동의 수는 아직 null이다.
  */
 @HiltViewModel
 class SettingsSummaryViewModel
@@ -34,6 +36,7 @@ class SettingsSummaryViewModel
         xp: XpRepository,
         profiles: ProfileRepository,
         notifications: NotificationSettingsRepository,
+        watch: WatchStatusProvider,
     ) : ViewModel() {
         val summary: StateFlow<SettingsSummary> =
             combine(
@@ -51,7 +54,8 @@ class SettingsSummaryViewModel
                     weeklyFrequency = profile?.weeklyFrequency,
                     reminder = reminder?.let { RunReminderSettings(it.enabled, it.time, it.days.map(DayOfWeek::of).toSet()) },
                 )
-            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SettingsSummary())
+            }.withWatchConnection(watch)
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SettingsSummary())
 
         private companion object {
             const val MS_PER_MINUTE = 60_000L
@@ -61,3 +65,8 @@ class SettingsSummaryViewModel
 
 // 하나를 아직 못 읽거나 읽다 실패해도 나머지 값은 먼저 보이게 null로 시작한다.
 private fun <T> Flow<T?>.orNullOnStart(): Flow<T?> = onStart { emit(null) }.catch { emit(null) }
+
+internal fun Flow<SettingsSummary>.withWatchConnection(watch: WatchStatusProvider): Flow<SettingsSummary> =
+    combine(this, watch.observe().map<WatchStatus, WatchStatus?> { it }.orNullOnStart()) { summary, status ->
+        summary.copy(watchConnected = status?.let { it == WatchStatus.CONNECTED })
+    }

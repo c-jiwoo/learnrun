@@ -25,6 +25,7 @@ import com.learnrun.core.domain.tracking.RecoveryPrompt
 import com.learnrun.core.domain.tracking.Remaining
 import com.learnrun.core.domain.tracking.RunSessionSnapshot
 import com.learnrun.core.domain.tracking.RunSessionState
+import com.learnrun.core.domain.watch.WatchStatus
 import com.learnrun.core.fixtures.tracking.TrackReplaySource
 import com.learnrun.core.fixtures.tracking.TrackingStarts
 import org.junit.Assert.assertEquals
@@ -91,6 +92,21 @@ class RunScreenTest {
                 onSetMetronome = { metronome += it },
             )
         }
+    }
+
+    @Test
+    fun `심박이 오래돼도 연결된 워치를 없음으로 표시하지 않고 실제 끊김과 권한은 구별한다`() {
+        val companion = running.copy(mode = RunMode.PHONE_WATCH, heartRateBpm = null, watchStatus = WatchStatus.CONNECTED)
+        show(RunUiState(companion))
+        compose.onNodeWithText("심박 · 최근 심박 없음").assertExists()
+        compose.onNodeWithText("심박 · 워치 없음").assertDoesNotExist()
+
+        show(RunUiState(companion.copy(watchStatus = WatchStatus.DISCONNECTED)))
+        compose.onNodeWithText("심박 · 워치 연결 끊김").assertExists()
+        show(RunUiState(companion.copy(watchStatus = WatchStatus.NO_PERMISSION)))
+        compose.onNodeWithText("심박 · 워치 권한 필요").assertExists()
+        show(RunUiState(running))
+        compose.onNodeWithText("심박 · 워치 없음").assertExists()
     }
 
     @Test
