@@ -197,7 +197,7 @@ Phase 7~9는 2026-10-29 spec 갱신(US4·US5, FR-024 수정·FR-025~035, SC-010~
 - [x] T082 [P] [US4] 판정 일치 테스트: harness로 기본 시나리오를 실행해 앱 경로(실행 로그·저장 기록에서 결과 JSON 조립)의 판정이 JVM 결과 JSON으로 `AssertionEvaluator`를 돌린 판정과 항목별로 100% 같다(SC-010) (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/judge/JudgementParityTest.kt)
 - [x] T083 [P] [US4] 웹 실행 명령 테스트: `execution.start`는 READY·COMPLETED·STOPPED·FAILED에서만, 실행 중 INVALID_STATE, 로그인 전 NOT_SIGNED_IN, 본 앱 달리기 중 APP_RUN_ACTIVE, 모르는 이름 UNKNOWN_SCENARIO. 웹에서 시작한 실행은 storageMode=TEST·시나리오 러너 값이고 origin=WEB. `execution.stop`은 PLAYING·PAUSED에서만. 두 명령의 command.result는 누적 로그에 없고 보낸 소켓에만 온다 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/server/ExecutionCommandTest.kt)
 - [x] T084 [P] [US4] 서버 1.1.0 테스트: protocolVersion 1.1.0만 받고 1.0.0은 VERSION_UNSUPPORTED, `GET /scenarios` 목록, `GET /executions/{id}/judgement`는 판정 전 404 NOT_JUDGED·판정 뒤 ExecutionJudgement, 서버를 켜면 토큰 파일이 생기고 끄면 지워진다 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/server/SimulatorServerAuthTest.kt)
-- [ ] T085 [P] [US4] 연결 스크립트 테스트: 가짜 adb로 기기 0·1·2대, 서버 꺼짐(토큰 파일 없음), 패키지 자동 선택(`com.learnrun.fake`·`com.learnrun`)과 `--package`, 열리는 주소가 `http://127.0.0.1:18765/#token=…`이고 표준 출력에 토큰이 없음 (scripts/tests/test_simulator_connect.py)
+- [x] T085 [P] [US4] 연결 스크립트 테스트: 가짜 adb로 기기 0·1·2대, 서버 꺼짐(토큰 파일 없음), 패키지 자동 선택(`com.learnrun.fake`·`com.learnrun`)과 `--package`, 열리는 주소가 `http://127.0.0.1:18765/#token=…`이고 표준 출력에 토큰이 없음 (scripts/tests/test_simulator_connect.py)
 
 ### Implementation for User Story 4
 
