@@ -186,6 +186,20 @@ def androidBuild(String gradleArgs) {
     }
 }
 
+// 지난 빌드의 lint 결과가 이번 경고 집계(recordIssues)에 섞이지 않게 지운다. 이번에 lint를 돈 모듈 것만 다시 생긴다.
+def clearLintReports() {
+    sh "find android -path '*/build/reports/lint-results-*.xml' -delete 2>/dev/null || true"
+}
+
+// 노트북 agent에서 stash 전에 끝났으면(checkout 실패 등) stash가 없다. 원래 오류를 가리지 않게 넘어간다.
+def unstashIfAny(String name) {
+    try {
+        unstash name
+    } catch (e) {
+        echo "stash ${name}가 없어 건너뛴다."
+    }
+}
+
 def readBuilt(String file) {
     return sh(script: "cat '${file}' 2>/dev/null || true", returnStdout: true).trim()
 }
@@ -391,8 +405,9 @@ pipeline {
                         userRemoteConfigs: [[name: 'origin', url: 'https://lab.ssafy.com/s15-final/S15P31E104.git',
                                              credentialsId: 'gitlab-clone', refspec: '+refs/heads/*:refs/remotes/origin/*']]])
                     env.GIT_COMMIT = scmVars.GIT_COMMIT
-                    // 이전 빌드의 Gradle 출력이 실패 댓글에 섞이지 않게 지운다.
+                    // 이전 빌드의 Gradle 출력이 실패 댓글에, lint 결과가 경고 집계에 섞이지 않게 지운다.
                     sh 'rm -f build-android.log build-server.log build-web.log'
+                    clearLintReports()
                 }
             }
         }
@@ -443,15 +458,20 @@ pipeline {
                                 try {
                                     node('android') {
                                         try {
+                                            // agent workspace에 남은 지난 lint 결과를 stash하지 않게 먼저 지운다. 컨트롤러 것은 '체크아웃'에서 지운다.
+                                            clearLintReports()
                                             checkoutForAndroid()
                                             androidBuild('')
                                         } finally {
                                             junit allowEmptyResults: true, testResults: 'android/**/build/test-results/**/TEST-*.xml'
                                             stash name: 'android-log', includes: 'build-android.log', allowEmpty: true
+                                            // 경고 집계(recordIssues)는 컨트롤러 workspace에서 lint 결과를 읽는다.
+                                            stash name: 'android-lint', includes: 'android/**/build/reports/lint-results-*.xml', allowEmpty: true
                                         }
                                     }
                                 } finally {
-                                    unstash 'android-log'
+                                    unstashIfAny('android-log')
+                                    unstashIfAny('android-lint')
                                 }
                             } else {
                                 try {
