@@ -39,7 +39,8 @@ public class GoalChangeRangePolicy implements FoundationSyncHook {
         continue;
       }
       Goal goal = readGoal(change);
-      // 체중 목표는 즉시 patch로 바꾸고 예약을 만들지 않는다(FR-018 개정, 스테이지는 목표 없는 DURATION으로 해석). 현재 체중이 예약에 없어 검사하지 않는다.
+      // 체중 목표는 즉시 patch로 바꾸고 예약을 만들지 않는다(FR-018 개정, 스테이지는 목표 없는 DURATION으로 해석). 현재 체중이 예약에 없어 검사하지
+      // 않는다.
       if (goal.axis() == Axis.WEIGHT) {
         continue;
       }

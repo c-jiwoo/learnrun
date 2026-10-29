@@ -25,9 +25,9 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>lastSavedStep 감소는 409 ONBOARDING_STEP_DECREASED, COMPLETED 이후 변경은 409
  *       ONBOARDING_ALREADY_COMPLETED다.
  *   <li>runAnswerChoice=UNKNOWN은 프로필 experience=NEW일 때만 받는다(422 RUN_ANSWER_INVALID, research R2).
- *   <li>COMPLETED는 프로필에 경험·맞춤 질문 답·축·주간 빈도(RECORD면 목표 거리)가 있어야 저장한다(422
- *       ONBOARDING_INCOMPLETE). WEIGHT 축도 완료할 수 있다(2026-10-29, 스테이지는 목표 없는 DURATION으로 해석). WEIGHT의 현재
- *       체중은 앱이 확인하고 서버는 검사하지 않는다.
+ *   <li>COMPLETED는 프로필에 경험·맞춤 질문 답·축·주간 빈도(RECORD면 목표 거리)가 있어야 저장한다(422 ONBOARDING_INCOMPLETE).
+ *       WEIGHT 축도 완료할 수 있다(2026-10-29, 스테이지는 목표 없는 DURATION으로 해석). WEIGHT의 현재 체중은 앱이 확인하고 서버는 검사하지
+ *       않는다.
  * </ul>
  *
  * <p>001 change log에는 온보딩 종류가 없어 기록하지 않는다. 다른 기기는 GET으로 복원한다(research R1).
@@ -40,8 +40,10 @@ public class OnboardingProgressService {
   public static final String ALREADY_COMPLETED = "ONBOARDING_ALREADY_COMPLETED";
   public static final String RUN_ANSWER_INVALID = "RUN_ANSWER_INVALID";
   public static final String ONBOARDING_INCOMPLETE = "ONBOARDING_INCOMPLETE";
+
   /** 이전 서버가 WEIGHT 완료를 거절하던 코드. 지금은 내지 않고 계약 enum 호환용으로만 남긴다. */
   public static final String GOAL_AXIS_UNAVAILABLE = "GOAL_AXIS_UNAVAILABLE";
+
   private static final int WEEKLY_FREQUENCY_MIN = 2;
   private static final int WEEKLY_FREQUENCY_MAX = 5;
 
