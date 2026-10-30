@@ -6,6 +6,7 @@ import com.learnrun.core.domain.model.GoalChangeReservation
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.port.AuthRepository
+import com.learnrun.core.domain.port.DataResetReceipt
 import com.learnrun.core.domain.port.DeletionChallenge
 import com.learnrun.core.domain.port.DeletionReceipt
 import com.learnrun.core.domain.port.GoalChangeInput
@@ -187,6 +188,81 @@ class AccountViewModelTest {
         assertTrue(auth.confirmedTokens.isEmpty())
     }
 
+    @Test
+    fun `기록 초기화는 두 번 확인하고 체크한 뒤에만 확정하고 성공하면 온보딩 이동 신호를 낸다`() {
+        val vm = viewModel()
+
+        vm.startDataReset()
+        assertEquals(DataResetStep.FIRST_CONFIRM, vm.state.value.dataResetStep)
+        assertEquals(0, auth.resetRequests)
+
+        vm.confirmDataResetFirst()
+        assertEquals(DataResetStep.FINAL_CONFIRM, vm.state.value.dataResetStep)
+        assertEquals(1, auth.resetRequests)
+
+        // 체크하기 전에는 확정하지 않는다.
+        vm.confirmDataResetFinal()
+        assertTrue(auth.resetTokens.isEmpty())
+
+        vm.acknowledgeDataReset(true)
+        vm.confirmDataResetFinal()
+        assertEquals(listOf("reset-token"), auth.resetTokens)
+        assertNull(vm.state.value.dataResetStep)
+        assertTrue(vm.state.value.dataResetCompleted)
+        // 계정 삭제 토큰은 쓰지 않는다.
+        assertTrue(auth.confirmedTokens.isEmpty())
+
+        vm.onDataResetHandled()
+        assertEquals(false, vm.state.value.dataResetCompleted)
+    }
+
+    @Test
+    fun `오프라인이면 기록 초기화 첫 확인에서 멈추고 연결 안내를 보인다`() {
+        auth.resetRequestFailure = DomainError.Offline
+        val vm = viewModel()
+
+        vm.startDataReset()
+        vm.confirmDataResetFirst()
+
+        assertNull(vm.state.value.dataResetStep)
+        assertEquals(AccountProblem.OFFLINE, vm.state.value.problem)
+        assertTrue(auth.resetTokens.isEmpty())
+    }
+
+    @Test
+    fun `기록 초기화 확정이 실패하면 처음 확인부터 다시 하고 완료 신호를 내지 않는다`() {
+        auth.resetConfirmFailure = DomainError.Validation("DATA_RESET_CONFIRMATION_INVALID")
+        val vm = viewModel()
+
+        vm.startDataReset()
+        vm.confirmDataResetFirst()
+        vm.acknowledgeDataReset(true)
+        vm.confirmDataResetFinal()
+
+        assertNull(vm.state.value.dataResetStep)
+        assertEquals(AccountProblem.UNKNOWN, vm.state.value.problem)
+        assertEquals(false, vm.state.value.dataResetCompleted)
+
+        // 다시 시작하면 체크가 풀려 있고 새 확인 토큰을 받는다.
+        vm.startDataReset()
+        assertEquals(false, vm.state.value.dataResetAcknowledged)
+        vm.confirmDataResetFirst()
+        assertEquals(2, auth.resetRequests)
+    }
+
+    @Test
+    fun `기록 초기화 두 번째 확인에서 취소하면 초기화하지 않는다`() {
+        val vm = viewModel()
+
+        vm.startDataReset()
+        vm.confirmDataResetFirst()
+        vm.acknowledgeDataReset(true)
+        vm.dismissDataReset()
+
+        assertNull(vm.state.value.dataResetStep)
+        assertTrue(auth.resetTokens.isEmpty())
+    }
+
     private class FakeSync : SyncCoordinator {
         val status = MutableStateFlow(SyncStatus(SyncPhase.IDLE, 0, null, null))
 
@@ -216,6 +292,10 @@ class AccountViewModelTest {
         var logoutFailure: DomainError? = null
         var deletionRequests = 0
         val confirmedTokens = mutableListOf<String>()
+        var resetRequests = 0
+        val resetTokens = mutableListOf<String>()
+        var resetRequestFailure: DomainError? = null
+        var resetConfirmFailure: DomainError? = null
 
         override fun observeSession(): Flow<Session?> = flowOf(Session(USER_ID, null))
 
@@ -241,6 +321,18 @@ class AccountViewModelTest {
         override suspend fun confirmDeletion(token: String): DomainResult<DeletionReceipt> {
             confirmedTokens += token
             return DomainResult.Success(DeletionReceipt(Instant.EPOCH, Instant.EPOCH))
+        }
+
+        override suspend fun requestDataReset(): DomainResult<DeletionChallenge> {
+            resetRequests += 1
+            resetRequestFailure?.let { return DomainResult.Failure(it) }
+            return DomainResult.Success(DeletionChallenge("reset-token", Instant.EPOCH))
+        }
+
+        override suspend fun confirmDataReset(token: String): DomainResult<DataResetReceipt> {
+            resetConfirmFailure?.let { return DomainResult.Failure(it) }
+            resetTokens += token
+            return DomainResult.Success(DataResetReceipt(Instant.EPOCH))
         }
     }
 

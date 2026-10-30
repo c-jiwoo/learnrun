@@ -365,7 +365,7 @@ Epic: S15P31E104-82
 - [x] T195 [P] [US7] 기록 초기화 서버 통합 테스트를 쓴다: 계정 열이 있는 모든 표에 행을 넣고 초기화한 뒤 `information_schema`로 찾은 표에서 남김 목록(`users`·`consent_records`·`auth_sessions`·`deletion_challenges`·`admin_audit_log`·기본값 `user_profiles`) 밖 행 0건, 닉네임·나이 확인·동의·감사 기록 그대로, 프로필 기본값, `data_reset_at`, 요청한 session family 유지·다른 session 폐기, 친구 상대 쪽 행 삭제, 다른 계정 데이터 그대로, 삭제 token으로 초기화 불가·초기화 token으로 삭제 불가, 만료·재사용 token 422, 로그인 응답 `dataResetAt` (server/src/test/java/com/learnrun/profile/AccountResetIntegrationTest.java)
 - [x] T196 [P] [US7] 기록 초기화 endpoint 계약 테스트를 더한다: `POST /me/data-reset-challenges` 201, `POST /me/data-reset` 200·헤더 없음 400·잘못된 token 422, `TokenPair.dataResetAt` (server/src/test/java/com/learnrun/auth/AuthContractTest.java)
 - [x] T197 [P] [US7] `AuthRepositoryImpl` 기록 초기화 테스트를 쓴다: 서버 성공 뒤에만 계정 DB 삭제·작업 취소·`AccountDeletionHook` 호출·같은 session으로 빈 DB 열기, 실패·오프라인이면 아무것도 지우지 않음, 로그인 응답 `dataResetAt`이 기기 값과 다르면 잠가 둔 DB 삭제, 진행 중 표시가 남은 채 앱을 다시 열면 DB 삭제 (android/core/data/src/test/kotlin/com/learnrun/core/data/auth/AuthRepositoryImplTest.kt)
-- [ ] T198 [P] [US7] `AccountViewModel` 기록 초기화 테스트를 쓴다: 두 단계 진행, 체크 전 확정 불가, 오프라인·만료 시 안내와 처음 확인부터, 성공하면 온보딩 이동 신호 (android/feature/foundation/src/test/kotlin/com/learnrun/feature/foundation/account/AccountViewModelTest.kt)
+- [x] T198 [P] [US7] `AccountViewModel` 기록 초기화 테스트를 쓴다: 두 단계 진행, 체크 전 확정 불가, 오프라인·만료 시 안내와 처음 확인부터, 성공하면 온보딩 이동 신호 (android/feature/foundation/src/test/kotlin/com/learnrun/feature/foundation/account/AccountViewModelTest.kt)
 
 ### Implementation for User Story 7
 
