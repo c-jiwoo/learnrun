@@ -163,7 +163,7 @@ public class RunSyncService {
     if (m.baseRevision() != current) {
       throw new ConflictException(
           ErrorCodes.REVISION_CONFLICT,
-          "달리기 기록이 먼저 바뀌었어요. 다시 받아서 합쳐 주세요.",
+          "러닝 기록이 먼저 바뀌었어요. 다시 받아서 합쳐 주세요.",
           details("section", payload.section().getWire(), "currentRevision", current));
     }
     RunStart start = read(run.getStartSnapshot(), RunStart.class);
@@ -206,7 +206,7 @@ public class RunSyncService {
     if (m.baseRevision() != 0L) {
       throw new ConflictException(
           ErrorCodes.REVISION_CONFLICT,
-          "아직 서버에 없는 달리기 기록이에요.",
+          "아직 서버에 없는 러닝 기록이에요.",
           details("section", RunSection.START.getWire(), "currentRevision", 0));
     }
     RunStart start = payload.value();
@@ -430,6 +430,6 @@ public class RunSyncService {
 
   private static ApiException notFound() {
     return new ApiException(
-        HttpStatus.NOT_FOUND, ErrorCodes.NOT_FOUND, "달리기 기록을 찾을 수 없어요.", Map.of());
+        HttpStatus.NOT_FOUND, ErrorCodes.NOT_FOUND, "러닝 기록을 찾을 수 없어요.", Map.of());
   }
 }
