@@ -82,6 +82,11 @@ credentials:
               id: "mattermost-webhook"
               scope: GLOBAL
               secret: "${MATTERMOST_WEBHOOK_URL}"
+          # dev push APK에 넣는 카카오맵 네이티브 앱 키(debug 빌드용).
+          - string:
+              id: "kakao-native-app-key"
+              scope: GLOBAL
+              secret: "${KAKAO_NATIVE_APP_KEY}"
 
 jobs:
   - script: |

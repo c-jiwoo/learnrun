@@ -95,6 +95,7 @@ docker logs learnrun-server-1 2>&1 | grep 'DEM 타일'   # "DEM 타일 N개를 �
 ## Jenkins 설정 바꾸기
 
 - `jenkins/casc/casc.yaml`(job·trigger·credential): 서버에서 `git pull` 뒤 재시작 없이 반영한다. 돌고 있는 빌드는 끊기지 않는다.
+  - credential 값은 `jenkins.env`에서 읽는다. `jenkins.env`에 값을 새로 넣거나 바꾸면 컨테이너를 다시 만들어야(`docker compose up -d`) 환경 변수가 들어간다. reload만으로는 안 된다. 순서는 아래 이미지 재생성과 같이 quietDown부터 한다.
 
 ```bash
 P=$(grep ^JENKINS_ADMIN_PASSWORD= jenkins/jenkins.env | cut -d= -f2-)
