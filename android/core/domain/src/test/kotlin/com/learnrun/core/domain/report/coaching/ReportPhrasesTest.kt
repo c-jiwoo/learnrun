@@ -41,7 +41,7 @@ class ReportPhrasesTest {
         assertEquals("처음엔 조금 천천히 가요", ReportPhrases.text("report.fix.fast"))
         assertEquals("목표 페이스에 조금 더 머물러 봐요", ReportPhrases.text("report.fix.slow"))
         assertEquals("지금처럼 달려요", ReportPhrases.text("report.fix.none"))
-        assertEquals("다음 달리기에서 기록 도전해 볼까요?", ReportPhrases.text(ReportPhrases.RECOMMEND_CHALLENGE))
+        assertEquals("다음 러닝에서 기록 도전해 볼까요?", ReportPhrases.text(ReportPhrases.RECOMMEND_CHALLENGE))
     }
 
     @Test
