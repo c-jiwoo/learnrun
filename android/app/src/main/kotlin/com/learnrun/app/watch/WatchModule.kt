@@ -87,9 +87,7 @@ abstract class WatchModule {
     @Binds
     abstract fun watchSettingsController(impl: CoordinatorWatchSettingsController): WatchSettingsController
 
-    // 006이 휴대폰+워치 기록을 만들기 전에 워치 시작을 확인한다(T018).
-    @Binds
-    abstract fun watchMeasurementStarter(impl: PhoneWatchSessionBridge): WatchMeasurementStarter
+    // 006이 휴대폰+워치 기록을 만들기 전에 워치 시작을 확인한다(T018). 바인딩은 빌드 타입별 WatchLiveDataModule에 있다.
 
     // 011 체중 기록 저장소. 011 Foundational이 바인딩하기 전까지는 비어 있고, 그동안 Health Connect 체중은 가져오지 않는다(US4).
     @BindsOptionalOf

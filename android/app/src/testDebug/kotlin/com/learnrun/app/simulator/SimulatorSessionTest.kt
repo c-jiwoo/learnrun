@@ -190,6 +190,8 @@ class SimulatorSessionTest {
                 }
             },
             dispatcher = dispatcher,
+            // 가짜 controller는 엔진이 없어 가상 대기를 걸지 않는다.
+            engineWaiterMs = 0,
         )
     }
 
