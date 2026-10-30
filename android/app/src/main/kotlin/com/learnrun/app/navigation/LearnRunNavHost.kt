@@ -58,6 +58,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -1243,13 +1244,7 @@ private fun LearnRunBottomBar(
         LearnRunNavIsland(
             items = items,
             selectedIndex = selectedIndex,
-            onSelect = { index ->
-                navController.navigate(tabs[index].route) {
-                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                    launchSingleTop = true
-                    restoreState = true
-                }
-            },
+            onSelect = { index -> navController.navigateToTab(tabs[index]) },
             modifier =
                 Modifier
                     .onSizeChanged { onMeasured(with(density) { it.height.toDp() }) }
@@ -1258,6 +1253,19 @@ private fun LearnRunBottomBar(
                     .padding(horizontal = LearnRunTheme.spacing.xl)
                     .padding(top = LearnRunTheme.spacing.sm, bottom = LearnRunTheme.spacing.xxl),
         )
+    }
+}
+
+/**
+ * 하단 탭 이동. 다른 탭은 저장해 둔 화면을 되살린다.
+ * 홈(STAGE)은 시작 화면이라 pop되지 않고, 그 위에 쌓였던 화면(009 결과 등)이 홈 id로 저장된다.
+ * 홈 탭에서 그 상태를 되살리면 결과 화면이 다시 올라와 홈으로 갈 수 없으므로 홈은 되살리지 않는다.
+ */
+internal fun NavController.navigateToTab(tab: TopLevelDestination) {
+    navigate(tab.route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = tab != TopLevelDestination.STAGE
     }
 }
 
