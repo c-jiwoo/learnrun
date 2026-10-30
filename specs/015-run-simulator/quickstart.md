@@ -176,3 +176,20 @@ python scripts/simulator_connect.py --package com.learnrun.fake
 
   잘못된 runner.fatigue payload(curve 없이 보냄) 20회는 57ms 안에 필드별 이유와 함께 REJECTED였다.
 - SC-005(참고): 배속마다 실제 10초 일시정지를 10회 했다. 멈춘 동안 받은 input.batch 0건, 가상 시각 진행 0ms(1x·10x·60x 모두).
+
+#### 접근 차단(T075)
+
+PC에서 `adb forward tcp:18765 tcp:18765`로 붙어 curl로 확인했다.
+
+| 시도 | 결과 |
+| --- | --- |
+| 잘못된 토큰으로 `POST /session` | 401 |
+| 외부 Origin(`http://evil.example`)으로 `POST /session` | 403 |
+| 다른 Host(`192.168.0.10:18765`)로 `GET /` | 403 |
+| 세션 키 없이 `GET /scenarios` | 401 |
+| 올바른 세션 키 + 외부 Origin으로 `GET /scenarios` | 403 |
+| 서버를 끈 뒤 `GET /` | 연결 실패, 토큰 파일 삭제됨 |
+| 서버를 다시 켠 뒤 이전 세션 키로 `GET /scenarios` | 401 |
+| 기기 listener | `127.0.0.1:18765`(`::ffff:127.0.0.1`)에서만 LISTEN, 기기 다른 주소에는 열지 않음 |
+
+조회·조작 성공 0건이다. 다른 PC에서의 접속은 기기 listener가 loopback이라 시도하지 않았다. 테스트 저장 공간 실행 앞뒤 운영 DB 기록·측정·스테이지·outbox 개수와 값이 같았다(T112). 릴리스 누출 검사는 통과했다(T111).
