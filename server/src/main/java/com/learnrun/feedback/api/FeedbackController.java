@@ -49,7 +49,7 @@ public class FeedbackController {
       case RUN_NOT_FOUND ->
           throw new ApiException(HttpStatus.NOT_FOUND, "RUN_NOT_FOUND", "기록을 찾을 수 없어요.");
       case REPORT_NOT_SYNCED ->
-          throw new ApiException(HttpStatus.CONFLICT, "REPORT_NOT_SYNCED", "달리기 결과가 아직 서버에 없어요.");
+          throw new ApiException(HttpStatus.CONFLICT, "REPORT_NOT_SYNCED", "러닝 결과가 아직 서버에 없어요.");
       case NOT_APPLICABLE ->
           throw new ApiException(
               HttpStatus.UNPROCESSABLE_ENTITY, "NOT_APPLICABLE", "이 기록에는 AI 피드백을 만들지 않아요.");

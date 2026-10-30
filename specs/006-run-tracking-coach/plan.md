@@ -1,4 +1,4 @@
-# Implementation Plan: 달리기 중 — 기록·페이스 코칭·메트로놈
+# Implementation Plan: 러닝 중 — 기록·페이스 코칭·메트로놈
 
 **Branch**: `docs/S15P31E104-73` | **Date**: 2026-10-19 | **Spec**: [spec.md](spec.md)
 
@@ -6,7 +6,7 @@
 
 ## Summary
 
-006은 시작 버튼부터 종료까지 휴대폰에서 도는 달리기 엔진이다. 위치 타입 foreground service 안에서 FusedLocationProvider 1Hz 위치, 걸음 센서, 워치(013) 실시간 값을 받아 거리·이동 시간·페이스·케이던스를 계산하고, TextToSpeech 음성 안내와 AudioTrack 메트로놈을 낸다. 10초마다 Room에 중간 저장해 앱이 죽어도 이어 달리기와 003 측정의 20초 규칙을 처리한다. 종료하면 001 `RunRecord`의 tracking 영역을 확정하고 FR-038 최대 연속 이동 시간, FR-039 축별 완료 여부를 남겨 004·009로 넘긴다.
+006은 시작 버튼부터 종료까지 휴대폰에서 도는 러닝 엔진이다. 위치 타입 foreground service 안에서 FusedLocationProvider 1Hz 위치, 걸음 센서, 워치(013) 실시간 값을 받아 거리·이동 시간·페이스·케이던스를 계산하고, TextToSpeech 음성 안내와 AudioTrack 메트로놈을 낸다. 10초마다 Room에 중간 저장해 앱이 죽어도 이어 달리기와 003 측정의 20초 규칙을 처리한다. 종료하면 001 `RunRecord`의 tracking 영역을 확정하고 FR-038 최대 연속 이동 시간, FR-039 축별 완료 여부를 남겨 004·009로 넘긴다.
 
 판정 규칙(위치 필터, 자동 일시정지, 연속 이동, 케이던스 유효성, GAP, 맞바람)은 순수 Kotlin으로 `core/domain/tracking`에 두어 워치 단독 기록(013 FR-023)이 같은 기준을 쓰게 한다. GAP 계산식은 `gap/GapCalculator` 하나다. 006은 달리는 중 기기 고도로 `LiveGap`을 1Hz 샘플에 담고 종료 때 잠정 `gapSplits`를 쓰며, 009가 결과 확정 때 DEM 고도로 같은 계산식을 불러 확정값으로 바꾼다. 멈춤·맞바람·신호 불량·앱 공백 구간(`segments`)은 006만 쓴다. 003 측정·007 인터벌은 `RunPolicy` 확장점으로 엔진에 붙고(시작 저장은 `initialRecord`), 008은 1Hz 샘플·음성 요청 API·메트로놈 요청으로 엔진을 쓰고 `SharedFlow<FatigueSignal>`을 공개해 엔진이 구독한다. 시작 버튼 연결은 005가 맡는다.
 
@@ -31,7 +31,7 @@
 **Project Type**: 001 monorepo의 `android/feature/tracking` + `android/core/domain/tracking`. 서버 엔드포인트 추가 없음.
 
 **Performance Goals**:
-- 60분 화면 끔 달리기에서 기록 끊김 0건(SC-001), 배터리 소모 15% 이하(SC-006, 초안)
+- 60분 화면 끔 러닝에서 기록 끊김 0건(SC-001), 배터리 소모 15% 이하(SC-006, 초안)
 - 위치 1Hz 수신, 배치 지연 없음(`maxUpdateDelay 0`). 2시간 7,200점, 6시간 21,600점까지 메모리 안에서 처리
 - 중간 저장 10초 주기, 1회 쓰기 p95 50ms 이하. 강제 종료 시 잃는 기록 10초 이내(SC-007)
 - 페이스 상태 판정 확정 뒤 5초 안 발화 비율 90% 이상(SC-003). TTS 엔진은 서비스 시작 때 미리 초기화. 기다리는 사이 상태가 바뀌어 버린 안내는 계산에서 빼고, 7초 넘게 밀려 버린 안내는 실패로 센다

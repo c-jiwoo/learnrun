@@ -21,15 +21,15 @@ object FriendPhrases : PhraseSource {
 
     val NOTIFICATION: Map<String, String> =
         linkedMapOf(
-            RUN_FINISHED_TODAY to "${NICKNAME}님이 오늘 ${MINUTES}분 달리기를 끝냈어요",
-            RUN_FINISHED to "${NICKNAME}님이 ${MINUTES}분 달리기를 끝냈어요",
+            RUN_FINISHED_TODAY to "${NICKNAME}님이 오늘 ${MINUTES}분 러닝을 끝냈어요",
+            RUN_FINISHED to "${NICKNAME}님이 ${MINUTES}분 러닝을 끝냈어요",
             REQUEST_RECEIVED to "${NICKNAME}님이 친구 요청을 보냈어요",
             REQUEST_ACCEPTED to "${NICKNAME}님과 친구가 됐어요",
         )
 
     val SCREEN: Map<String, String> =
         linkedMapOf(
-            SHARE_PROMPT to "달리기를 끝내면 친구에게 알릴까요?",
+            SHARE_PROMPT to "러닝을 끝내면 친구에게 알릴까요?",
         )
 
     override fun registerTo(registry: PhraseRegistry) {

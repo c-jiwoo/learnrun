@@ -8,7 +8,7 @@
 
 | 필드 | 타입 | 의미 |
 | --- | --- | --- |
-| runId | RunId | snapshot과 경로가 같은 달리기인지 확인하는 키 |
+| runId | RunId | snapshot과 경로가 같은 러닝인지 확인하는 키 |
 | points | List<LiveRoutePoint> | 엔진이 저장한 순서의 불변 경로 점 |
 | gaps | List<LiveRouteGap> | SIGNAL_LOST·APP_GAP 시간 범위 |
 | kilometers | List<LiveRouteKilometer> | 완료한 1km 구간의 위치·페이스 |
@@ -34,7 +34,7 @@ data class LiveRoutePoint(
 
 - lat/lon은 유한한 위경도(-90~90, -180~180), 정확도는 유한한 0 이상 값이다. 기존 엔진이 저장한 점을 투영하며 지도에서 별도의 위치 채택 판정을 하지 않는다.
 - weak는 저장 당시 `accuracyMeters > config.maxAccuracyMeters`다. 현재 기본값은 20m이고 20m와 같으면 weak가 아니다. weak 점은 저장하되 거리에서 제외하는 006 규칙을 유지한다.
-- paceState는 저장 당시 006의 확정 상태, policyTag는 당시 정책 표시다. 007은 WARMUP:0·FAST:n·RECOVERY:n·COOLDOWN:0·AFTER 등을 쓰므로 접두 구간과 회차를 보존한다.
+- paceState는 저장 당시 006의 확정 상태, policyTag는 당시 정책 표시다. 007은 WARMUP:0·FAST:n·RECOVERY:n·COOLDOWN:0·AFTER 등을 쓰므로 접두 구간과 러닝을 보존한다.
 - 점의 상태는 기록 당시 값이다. 나중에 현재 페이스가 바뀌어도 지난 점 전체를 새 색으로 덮지 않는다. 목표 페이스가 없으면 paceState를 임의로 만들지 않는다.
 - 표시용 정렬·투영은 복사본에서 한다. 원본 좌표·순서·거리·페이스는 수정하지 않는다.
 
@@ -85,7 +85,7 @@ data class LiveRoutePoint(
 
 1. 인접 점 a, b는 `b.atEpochMs - a.atEpochMs > 10_000`이거나 gap과 겹치면 다른 조각이다. 닫힌 gap의 겹침 판정은 RouteMapData.from과 같은 `a.atEpochMs < gap.end && gap.start < b.atEpochMs`다. 열린 gap은 end를 무한대로 취급한다. 정확히 10초이고 gap이 없으면 시간 차만으로 끊지 않는다.
 2. gap 앞뒤는 실선·점선 모두 그리지 않는다. 연속 weak 점 사이의 선만 점선이며 gap이 weak보다 우선한다. 정상↔weak 경계의 선은 해당 점 상태를 기준으로 나눠 정상 구간까지 점선이 번지지 않게 한다.
-3. 색 span은 점의 paceState(IN_RANGE/FAST/SLOW)를 따른다. 007 policyTag가 있는 구간은 WARMUP/FAST/RECOVERY/COOLDOWN 의미색을 우선한다. 목표 페이스가 없는 일반 달리기·미확인 상태는 기본 경로색이다. AFTER·알 수 없는 태그는 임의 구간색을 만들지 않는다.
+3. 색 span은 점의 paceState(IN_RANGE/FAST/SLOW)를 따른다. 007 policyTag가 있는 구간은 WARMUP/FAST/RECOVERY/COOLDOWN 의미색을 우선한다. 목표 페이스가 없는 일반 러닝·미확인 상태는 기본 경로색이다. AFTER·알 수 없는 태그는 임의 구간색을 만들지 않는다.
 4. 실제 색은 LearnRunTheme의 페이스·인터벌 토큰으로 정한다. 없는 토큰은 구현 전에 DESIGN.md에 추가한다. hex·UI 크기 숫자를 화면 코드에 넣지 않는다.
 5. 빈 경로는 찾는 중 안내만, 한 점은 점만 표시한다. 선이나 가짜 km를 만들지 않는다. 축척 계산의 폭·높이가 0이어도 안전하게 처리한다.
 6. 최초에는 원본 점을 축약하지 않는다. 향후 표시 축약을 하더라도 gap·색 경계·weak 경계·km·현재 위치는 보존하고 원본은 건드리지 않는다.

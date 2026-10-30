@@ -139,7 +139,7 @@ class ResultScreenTest {
         composeRule.onNodeWithText("판정 중").assertExists()
         composeRule.onNodeWithText("계산 중").assertExists()
         composeRule.onAllNodesWithText("통과").assertCountEquals(0)
-        composeRule.onAllNodesWithText("미통과").assertCountEquals(0)
+        composeRule.onAllNodesWithText("실패").assertCountEquals(0)
     }
 
     @Test

@@ -33,7 +33,7 @@ class ReminderPreviewBuilderTest {
         assertEquals(listOf(tuesday), asked)
         assertEquals(tuesday, preview.fireDate)
         assertEquals(LocalTime.of(19, 0), preview.fireTime)
-        assertEquals("오늘은 기록 도전 달리기 날이에요", preview.title)
+        assertEquals("오늘은 기록 도전 러닝 날이에요", preview.title)
         assertEquals("한 달 전 오늘은 2.1km를 15분 달렸어요", preview.body)
     }
 
@@ -41,7 +41,7 @@ class ReminderPreviewBuilderTest {
     fun `돌아보기가 없으면 본문은 null이다`() {
         val preview = ReminderPreviewBuilder.build(ReminderPlan(fireAt, null), { RunKindOfDay.MAINTENANCE }, { null })!!
 
-        assertEquals("오늘은 기록 유지 달리기 날이에요", preview.title)
+        assertEquals("오늘은 기록 유지 러닝 날이에요", preview.title)
         assertNull(preview.body)
     }
 

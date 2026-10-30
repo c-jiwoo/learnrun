@@ -80,7 +80,7 @@ class AssessmentNavGraphTest {
 
         composeRule.onNodeWithText("적당해요", substring = true).performScrollTo().performClick()
         composeRule.onNodeWithTag(AssessmentResultTestTags.NEXT).performScrollTo().performClick()
-        composeRule.onNodeWithText("이 단계로 시작").performScrollTo().performClick()
+        composeRule.onNodeWithText("이 스테이지로 시작").performScrollTo().performClick()
         composeRule.waitForIdle()
 
         assertEquals(listOf(runId to 3), repository.savedValid)
