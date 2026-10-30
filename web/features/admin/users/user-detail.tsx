@@ -27,7 +27,7 @@ type DeviceRow = Detail["devices"][number];
 
 const COLLECTED_LABELS: Record<CollectedKind, string> = {
   AUTH_SESSION: "로그인 세션(활성)",
-  RUN: "달리기",
+  RUN: "러닝",
   CHECK_IN: "체크인",
   MEASUREMENT: "측정",
   WEIGHT_RECORD: "체중 기록",
@@ -171,7 +171,7 @@ export async function UserDetail({ userId }: { userId: string }) {
         <Section title="스테이지">
           {user.stage ? (
             <dl className="grid grid-cols-3 gap-lg">
-              <Fact label="현재 단계">{user.stage.currentStageNumber}단계</Fact>
+              <Fact label="현재 스테이지">스테이지 {user.stage.currentStageNumber}</Fact>
               <Fact label="목표 축">{user.stage.axis}</Fact>
               <Fact label="도달">{formatDate(user.stage.reachedAt)}</Fact>
             </dl>
@@ -179,7 +179,7 @@ export async function UserDetail({ userId }: { userId: string }) {
             <p className="text-body text-text-secondary">아직 첫 측정 전이에요.</p>
           )}
         </Section>
-        <Section title="달리기">
+        <Section title="러닝">
           <dl className="grid grid-cols-3 gap-lg">
             <Fact label="전체·완료">
               {user.runs.count}회 · {user.runs.completedCount}회
@@ -188,10 +188,10 @@ export async function UserDetail({ userId }: { userId: string }) {
             <Fact label="최근 시작">{formatDateTime(user.runs.lastStartedAt)}</Fact>
           </dl>
         </Section>
-        <Section title="스트릭·XP">
+        <Section title="연속 기록·XP">
           <dl className="grid grid-cols-3 gap-lg">
-            <Fact label="현재 스트릭">{user.engagement.currentStreak}주</Fact>
-            <Fact label="최고 스트릭">{user.engagement.bestStreak}주</Fact>
+            <Fact label="현재 연속 기록">{user.engagement.currentStreak}주</Fact>
+            <Fact label="최고 연속 기록">{user.engagement.bestStreak}주</Fact>
             <Fact label="누적 XP">{user.engagement.totalXp.toLocaleString("ko-KR")}</Fact>
           </dl>
         </Section>
