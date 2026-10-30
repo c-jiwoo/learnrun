@@ -113,7 +113,7 @@ fun GoalSettingsRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     if (!state.loaded) return
-    val today = remember { LocalDate.now(ZoneId.systemDefault()) }
+    val today = remember(viewModel) { viewModel.today() }
     GoalSettingsScreen(
         state = state,
         goalActions =

@@ -8,7 +8,6 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Experience
@@ -25,6 +24,7 @@ import com.learnrun.feature.onboarding.FakeReminderLabels
 import com.learnrun.feature.onboarding.FakeReminderPrompt
 import com.learnrun.feature.onboarding.reminder.ReminderRoute
 import com.learnrun.feature.onboarding.reminder.ReminderStepViewModel
+import com.learnrun.feature.onboarding.scrollToIfNeeded
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -66,7 +66,7 @@ class FrequencyAndReminderTest {
         }
     }
 
-    private fun tag(tag: String) = composeRule.onNodeWithTag(tag).performScrollTo()
+    private fun tag(tag: String) = composeRule.onNodeWithTag(tag).scrollToIfNeeded()
 
     @Test
     fun newRunnerStartsAtTwoAndCannotGoLower() {
