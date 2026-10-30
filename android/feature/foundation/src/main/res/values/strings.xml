@@ -148,7 +148,6 @@
     <string name="account_ok">확인</string>
     <!-- 권한 설명 (US2 AS1, FR-006). 권한마다 쓰임새를 한두 문장으로 쓴다. -->
     <string name="permission_explain_title">달리기를 기록하려면\n세 가지 권한이 필요해요</string>
-    <string name="permission_explain_message">계속을 누르면 휴대폰이 하나씩 물어봐요.</string>
     <string name="permission_location_title">위치</string>
     <string name="permission_location_body">거리와 페이스를 재요. 화면을 꺼도 기록되도록 두 번에 나눠 허용해 주세요.</string>
     <string name="permission_activity_title">동작·피트니스</string>
@@ -158,10 +157,7 @@
     <string name="permission_continue">계속</string>
     <string name="permission_required">필수</string>
     <string name="permission_optional">선택</string>
-    <string name="permission_location_while_in_use">앱 사용 중</string>
-    <string name="permission_location_always">항상 허용</string>
     <string name="permission_back">이전 단계로</string>
-    <string name="permission_ready_progress">출발 준비 %1$d / %2$d</string>
 
     <!-- 백그라운드 위치 (FR-007) -->
     <string name="permission_background_title">화면이 꺼져도 기록하려면</string>
