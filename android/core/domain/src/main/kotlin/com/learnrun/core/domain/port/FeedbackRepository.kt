@@ -57,6 +57,12 @@ interface FeedbackRepository {
         at: Instant,
     ): DomainResult<Unit>
 
+    /**
+     * 011 상세를 열 때 부른다. 서버에 반영된 동의 run인데 결과가 아직 없거나 진행 중이면 서버 상태를 한 번 받아 Room에 쓴다. 결과 화면 polling이
+     * 한도에 끝난 뒤 생성된 문장을 앱 재시작 없이 받기 위해서다. 같은 run은 짧은 간격 안에 다시 묻지 않는다(010 research R9, 2026-10-30).
+     */
+    suspend fun refreshPending(runId: RunId) {}
+
     /** `GET /me/feedback?cursor` 증분 조회로 Room을 채운다. 001 SyncCoordinator가 run 동기화 뒤에 부른다. */
     suspend fun syncChanges(): DomainResult<Unit>
 }

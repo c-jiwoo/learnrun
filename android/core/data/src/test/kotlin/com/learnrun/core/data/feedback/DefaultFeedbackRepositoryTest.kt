@@ -101,6 +101,72 @@ class DefaultFeedbackRepositoryTest {
         }
 
     @Test
+    fun `상세를 열 때 반영된 run의 결과가 없으면 한 번 받아 오고 30초 안에는 다시 묻지 않는다`() =
+        runTest {
+            markSynced(runId.toString())
+            api.getResponse = view("GENERATED", listOf("늦게 왔어요."))
+
+            repository.refreshPending(runId)
+            repository.refreshPending(runId)
+
+            assertEquals(1, api.getCalls)
+            assertEquals(listOf("늦게 왔어요."), (repository.observe(runId).first() as FeedbackView.Ready).sentences)
+            // 이미 최종 상태면 30초가 지나도 묻지 않는다.
+            clock.advance(java.time.Duration.ofSeconds(31))
+            repository.refreshPending(runId)
+            assertEquals(1, api.getCalls)
+        }
+
+    @Test
+    fun `진행 중이면 30초가 지난 뒤 다시 받아 온다`() =
+        runTest {
+            markSynced(runId.toString())
+            account.db.feedbackDao().upsertResult(entity(FeedbackStatusCode.REQUESTING))
+
+            repository.refreshPending(runId)
+            clock.advance(java.time.Duration.ofSeconds(10))
+            repository.refreshPending(runId)
+            clock.advance(java.time.Duration.ofSeconds(21))
+            repository.refreshPending(runId)
+
+            assertEquals(2, api.getCalls)
+        }
+
+    @Test
+    fun `반영 전이거나 무효 측정이거나 동의 참조가 없는 run은 상세를 열어도 묻지 않는다`() =
+        runTest {
+            repository.refreshPending(runId)
+            val invalid = Id(UUID.fromString("bbbbbbbb-bbbb-4bbb-8bbb-000000000003"))
+            FeedbackTestRuns.insert(account, invalid.toString())
+            FeedbackTestRuns.insertMeasurement(account, invalid.toString(), valid = false)
+            markSynced(invalid.toString())
+            repository.refreshPending(invalid)
+            val noConsent = Id(UUID.fromString("bbbbbbbb-bbbb-4bbb-8bbb-000000000004"))
+            FeedbackTestRuns.insert(account, noConsent.toString(), aiConsentId = null)
+            markSynced(noConsent.toString())
+            repository.refreshPending(noConsent)
+
+            assertEquals(0, api.getCalls)
+        }
+
+    @Test
+    fun `증분 조회 뒤 하루 안에 끝난 결과 없는 run을 최근 3개까지만 받아 온다`() =
+        runTest {
+            val ids = (5..8).map { Id(UUID.fromString("bbbbbbbb-bbbb-4bbb-8bbb-00000000000$it")) }
+            ids.forEachIndexed { i, id ->
+                FeedbackTestRuns.insert(account, id.toString())
+                markSynced(id.toString(), endedAt = clock.now().minusSeconds(60L * (i + 1)))
+            }
+            // 이미 생성된 run과 하루가 넘은 run(setUp의 runId)은 받지 않는다.
+            markSynced(runId.toString())
+            api.pages += FeedbackPageDto(emptyList(), "c1", false)
+
+            repository.syncChanges()
+
+            assertEquals(ids.take(3).map { UUID.fromString(it.toString()) }, api.gets)
+        }
+
+    @Test
     fun `기기 측정 결과가 무효면 서버 응답 없이 NOT_APPLICABLE이다`() =
         runTest {
             FeedbackTestRuns.insertMeasurement(account, runId.toString(), valid = false)
@@ -200,6 +266,15 @@ class DefaultFeedbackRepositoryTest {
             assertEquals(listOf<String?>(null), api.cursors)
         }
 
+    private fun markSynced(
+        id: String,
+        endedAt: Instant? = null,
+    ) {
+        val ended = endedAt?.let { ", ended_at = ${it.toEpochMilli()}" } ?: ""
+        account.db.openHelper.writableDatabase
+            .execSQL("UPDATE runs SET sync_state = 'SYNCED'$ended WHERE id = '$id'")
+    }
+
     private fun view(
         status: String,
         sentences: List<String> = emptyList(),
@@ -232,12 +307,15 @@ class DefaultFeedbackRepositoryTest {
         var ensureCalls = 0
         var getCalls = 0
         var ensureResponse: FeedbackViewDto? = null
+        var getResponse: FeedbackViewDto? = null
+        val gets = mutableListOf<UUID>()
         val pages = ArrayDeque<FeedbackPageDto>()
         val cursors = mutableListOf<String?>()
 
         override suspend fun getRunFeedback(runId: UUID): Response<FeedbackViewDto> {
             getCalls++
-            return Response.error(404, "{}".toResponseBody())
+            gets += runId
+            return getResponse?.let { Response.success(it) } ?: Response.error(404, "{}".toResponseBody())
         }
 
         override suspend fun ensureRunFeedback(runId: UUID): Response<FeedbackViewDto> {

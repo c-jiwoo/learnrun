@@ -58,8 +58,12 @@ class RecordsImmutabilityTest {
                         FeedbackRepository::class.java.classLoader,
                         arrayOf(FeedbackRepository::class.java),
                     ) { _, method, _ ->
-                        check(method.name.substringBefore('-') == "observe") { "Records must only observe feedback" }
-                        flowOf(FeedbackView.Waiting)
+                        // 상세 진입 때 늦게 생성된 피드백을 다시 받는 일(010 refreshPending)은 피드백 캐시만 채우고 기록 값은 바꾸지 않는다.
+                        when (method.name.substringBefore('-')) {
+                            "observe" -> flowOf(FeedbackView.Waiting)
+                            "refreshPending" -> Unit
+                            else -> error("Records must only observe feedback")
+                        }
                     } as FeedbackRepository
                 val records = RecordsReadRepositoryImpl(account.databases, feedback, Optional.empty())
                 val detail = records.observeDetail(original.id).first()!!
