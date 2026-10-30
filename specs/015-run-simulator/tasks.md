@@ -254,7 +254,7 @@ Phase 7~9는 2026-10-29 spec 갱신(US4·US5, FR-024 수정·FR-025~035, SC-010~
 **Purpose**: 새 기능의 릴리스 제외와 실기기 확인. Phase 6의 미완료 T074~T077과는 따로 한다.
 
 - [x] T111 T073 누출 검사 task가 새 클래스(judge·OperationalBackup·ScenarioClockShift)와 first-assessment.json·새 assets를 release에서 잡는지 확인하고, 빠지면 검사 대상에 넣는다 (android/app/build.gradle.kts)
-- [ ] T112 quickstart 7·8절을 실기기·에뮬레이터에서 실행하고 SC-010~014 결과(PASS/FAIL/미검증)와 반영 모드 실행의 저장 공간·시작 상태·Δ를 결과 기록 절에 남긴다 (specs/015-run-simulator/quickstart.md)
+- [x] T112 quickstart 7·8절을 실기기·에뮬레이터에서 실행하고 SC-010~014 결과(PASS/FAIL/미검증)와 반영 모드 실행의 저장 공간·시작 상태·Δ를 결과 기록 절에 남긴다 (specs/015-run-simulator/quickstart.md)
 
 ---
 
