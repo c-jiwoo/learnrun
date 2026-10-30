@@ -39,7 +39,6 @@
     <string name="onboarding_goal_howto_duration">단계마다 쉬지 않고 달리는 시간을 조금씩 늘려요.</string>
     <string name="onboarding_goal_howto_distance">단계마다 한 번에 달리는 거리를 조금씩 늘려요.</string>
     <string name="onboarding_goal_howto_record">거리를 정해 두고 단계마다 기록을 조금씩 줄여요.</string>
-    <string name="onboarding_goal_howto_weight">단계마다 쉬지 않고 달리는 시간을 늘리며 목표 체중에 다가가요.</string>
     <string name="onboarding_goal_optional">선택</string>
     <string name="onboarding_goal_duration_title">목표 시간</string>
     <string name="onboarding_goal_duration_placeholder">예: 30</string>
@@ -137,8 +136,6 @@
     <string name="settings_goal_axis_distance_note">정한 거리까지 달리기</string>
     <string name="settings_goal_axis_record">기록 줄이기</string>
     <string name="settings_goal_axis_record_note">같은 거리를 더 빨리</string>
-    <string name="settings_goal_axis_weight">체중</string>
-    <string name="settings_goal_axis_weight_note">꾸준히 달려 몸 가볍게</string>
     <string name="settings_goal_duration_title">목표 시간</string>
     <string name="settings_goal_duration_note">%1$d~%2$d분, %3$d분 단위</string>
     <string name="settings_goal_duration_decrease">%1$d분 줄이기</string>
@@ -171,8 +168,6 @@
     <string name="settings_goal_record_suggestion">예상 기록 %1$d:%2$02d 쓰기</string>
     <string name="settings_goal_unit_minutes">분</string>
     <string name="settings_goal_unit_km">km</string>
-    <string name="settings_goal_unit_kg">kg</string>
     <string name="settings_goal_weight">체중 줄이기</string>
     <string name="settings_goal_weight_target">체중 줄이기 · 목표 %1$skg</string>
-    <string name="settings_goal_weight_title">체중</string>
 </resources>

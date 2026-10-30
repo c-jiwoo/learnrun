@@ -68,36 +68,8 @@ class GoalScreenTest {
 
         tag(GoalTestTags.axis(Axis.DISTANCE)).assertIsSelected()
         // 체중 카드는 Figma 208대로 보이지만 경험별 추천으로 미리 고르지는 않는다.
-        tag(GoalTestTags.axis(Axis.WEIGHT)).assertIsNotSelected()
-    }
-
-    @Test
-    fun weightShowsWeightInputAndSavesCurrentWeight() {
-        setGoal(Experience.NEW)
-
-        tag(GoalTestTags.axis(Axis.WEIGHT)).performClick()
-        tag(GoalTestTags.axis(Axis.WEIGHT)).assertIsSelected()
-        tag(WeightGoalTestTags.CURRENT).performTextInput("70")
-        tag(WeightGoalTestTags.TARGET).performTextInput("63")
-        tag(GoalTestTags.NEXT).performClick()
-        composeRule.waitUntil { nextCount == 1 }
-
-        val saved = savedGoal()
-        assertEquals(Axis.WEIGHT, saved.axis)
-        assertEquals(70.0, saved.currentWeightKg)
-        assertEquals(Patch.Set(Goal(Axis.WEIGHT, targetWeightKg = 63.0)), saved.goal.goal)
-    }
-
-    @Test
-    fun weightWithoutCurrentWeightIsNotSaved() {
-        setGoal(Experience.NEW)
-
-        tag(GoalTestTags.axis(Axis.WEIGHT)).performClick()
-        tag(GoalTestTags.NEXT).performClick()
-
-        tag(WeightGoalTestTags.ERROR).assertIsDisplayed().assertTextContains(string(R.string.onboarding_weight_error_required))
-        assertEquals(0, nextCount)
-        assertEquals(emptyList<OnboardingStepInput>(), onboarding.saved)
+        // 체중 줄이기는 목표로 고르지 않는다(2026-10-30).
+        composeRule.onNodeWithTag(GoalTestTags.axis(Axis.WEIGHT)).assertDoesNotExist()
     }
 
     @Test

@@ -48,7 +48,6 @@ import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.onboarding.GoalChangePlanner
 import com.learnrun.core.domain.onboarding.GoalValidationCode
-import com.learnrun.core.domain.onboarding.GoalViolation
 import com.learnrun.core.domain.onboarding.OnboardingRules
 import com.learnrun.core.domain.onboarding.OnboardingStep
 import com.learnrun.feature.onboarding.OnboardingFrame
@@ -56,7 +55,6 @@ import com.learnrun.feature.onboarding.OnboardingHeading
 import com.learnrun.feature.onboarding.OnboardingNextButton
 import com.learnrun.feature.onboarding.OnboardingNotice
 import com.learnrun.feature.onboarding.R
-import java.time.LocalDate
 import com.learnrun.core.designsystem.R as DesignR
 
 object GoalTestTags {
@@ -95,9 +93,6 @@ fun GoalRoute(
                 changeRecordMinutes = viewModel::changeRecordMinutes,
                 changeRecordSeconds = viewModel::changeRecordSeconds,
                 submit = viewModel::submit,
-                changeCurrentWeight = viewModel::changeCurrentWeight,
-                changeTargetWeight = viewModel::changeTargetWeight,
-                changePeriodWeeks = viewModel::changePeriodWeeks,
             ),
         onBack = onBack,
     )
@@ -111,10 +106,6 @@ class GoalActions(
     val changeRecordMinutes: (String) -> Unit,
     val changeRecordSeconds: (String) -> Unit,
     val submit: () -> Unit,
-    // 체중 줄이기 입력(US4). 설정처럼 체중 칸을 쓰지 않는 곳은 비워 둔다.
-    val changeCurrentWeight: (String) -> Unit = {},
-    val changeTargetWeight: (String) -> Unit = {},
-    val changePeriodWeeks: (String) -> Unit = {},
 )
 
 @Composable
@@ -198,26 +189,14 @@ private fun GoalAxisInput(
             }
         }
 
-        Axis.WEIGHT -> {
-            LearnRunCard(Modifier.fillMaxWidth()) {
-                Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
-                    WeightGoalSection(
-                        state = state.weight,
-                        onCurrentChange = actions.changeCurrentWeight,
-                        onTargetChange = actions.changeTargetWeight,
-                        onPeriodChange = actions.changePeriodWeeks,
-                    )
-                }
-            }
-        }
-
-        null -> {
+        // 체중 줄이기는 목표로 고르지 않는다.
+        Axis.WEIGHT, null -> {
             GoalError(state)
         }
     }
 }
 
-/** 온보딩 목표 축 카드 2×2. 시간·거리·기록 줄이기·체중 줄이기 순서다. */
+/** 온보딩 목표 축 카드. 시간·거리·기록 줄이기를 한 줄에 놓는다. 체중 줄이기는 고르지 않는다(2026-10-30). */
 @Composable
 private fun OnboardingGoalAxes(
     selected: Axis?,
@@ -227,7 +206,7 @@ private fun OnboardingGoalAxes(
 ) {
     val spacing = LearnRunTheme.spacing
     Column(modifier = modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
-        ONBOARDING_AXES.chunked(ONBOARDING_AXIS_COLUMNS).forEach { row ->
+        GoalViewModel.RUNNING_AXES.chunked(ONBOARDING_AXIS_COLUMNS).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 row.forEach { axis ->
                     OnboardingAxisCard(
@@ -561,11 +540,8 @@ private val SHOWN_DISTANCE_PRESETS = OnboardingRules.DISTANCE_PRESETS_METERS.fil
 // 목표 축 카드는 두 칸씩 놓는다.
 private const val AXIS_COLUMNS = 2
 
-// 온보딩 목표 카드는 두 칸씩 놓는다. 네 칸을 한 줄에 두면 "기록 줄이기"가 들어가지 않는다.
-private const val ONBOARDING_AXIS_COLUMNS = 2
-
-// 온보딩 목표 카드 순서.
-private val ONBOARDING_AXES = listOf(Axis.DURATION, Axis.DISTANCE, Axis.RECORD, Axis.WEIGHT)
+// 온보딩 목표 카드는 시간·거리·기록 줄이기 세 개를 한 줄에 놓는다.
+private const val ONBOARDING_AXIS_COLUMNS = 3
 
 // 축 아이콘은 설정 목표 화면과 같다.
 @DrawableRes
@@ -602,7 +578,7 @@ private fun Axis.howTo(): Int =
         Axis.DURATION -> R.string.onboarding_goal_howto_duration
         Axis.DISTANCE -> R.string.onboarding_goal_howto_distance
         Axis.RECORD -> R.string.onboarding_goal_howto_record
-        Axis.WEIGHT -> R.string.onboarding_goal_howto_weight
+        Axis.WEIGHT -> R.string.onboarding_goal_axis_weight
     }
 
 @StringRes
@@ -653,62 +629,6 @@ private fun GoalScreenRecordPreview() {
     LearnRunTheme {
         GoalScreen(
             state = GoalUiState(loaded = true, axis = Axis.RECORD, distanceKm = "5"),
-            actions = GoalActions({}, {}, {}, {}, {}, {}, {}),
-        )
-    }
-}
-
-@Preview(name = "목표 · 체중 줄이기 빈 칸", widthDp = 390, heightDp = 1200)
-@Composable
-private fun GoalScreenWeightPreview() {
-    LearnRunTheme {
-        GoalScreen(
-            state = GoalUiState(loaded = true, axis = Axis.WEIGHT),
-            actions = GoalActions({}, {}, {}, {}, {}, {}, {}),
-        )
-    }
-}
-
-@Preview(name = "목표 · 체중 줄이기 기본값과 경고", widthDp = 390, heightDp = 1200)
-@Composable
-private fun GoalScreenWeightWarningPreview() {
-    LearnRunTheme {
-        GoalScreen(
-            state =
-                GoalUiState(
-                    loaded = true,
-                    axis = Axis.WEIGHT,
-                    weight =
-                        WeightGoalUiState(
-                            loaded = true,
-                            currentKg = "69.8",
-                            targetKg = "60",
-                            periodWeeks = "4",
-                            defaultMeasuredOn = LocalDate.of(2026, 10, 28),
-                            warningShown = true,
-                        ),
-                ),
-            actions = GoalActions({}, {}, {}, {}, {}, {}, {}),
-        )
-    }
-}
-
-@Preview(name = "목표 · 체중 줄이기 현재 체중 누락", widthDp = 390, heightDp = 1200)
-@Composable
-private fun GoalScreenWeightErrorPreview() {
-    LearnRunTheme {
-        GoalScreen(
-            state =
-                GoalUiState(
-                    loaded = true,
-                    axis = Axis.WEIGHT,
-                    weight =
-                        WeightGoalUiState(
-                            loaded = true,
-                            targetKg = "63",
-                            violations = listOf(GoalViolation(GoalValidationCode.CURRENT_WEIGHT_REQUIRED, "currentWeightKg")),
-                        ),
-                ),
             actions = GoalActions({}, {}, {}, {}, {}, {}, {}),
         )
     }
