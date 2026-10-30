@@ -15,6 +15,7 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.consent.ConsentKind
 import com.learnrun.core.domain.port.ConsentRepository
+import com.learnrun.core.domain.port.FeedbackEmptyReason
 import com.learnrun.core.domain.port.FeedbackRepository
 import com.learnrun.core.domain.port.FeedbackView
 import com.learnrun.core.domain.port.SyncCoordinator
@@ -69,11 +70,26 @@ class DefaultFeedbackRepository(
                     dao.observeReaction(id),
                     dao.observeRunWithoutAiConsent(id),
                     consents.observeEffective().map { it.isGranted(ConsentKind.AI_FEEDBACK) },
-                ) { result, reaction, withoutConsentRef, granted ->
+                    dao.observeInvalidMeasurement(id),
+                ) { result, reaction, withoutConsentRef, granted, invalidMeasurement ->
                     val view = toView(result, reaction)
-                    if (view == FeedbackView.Waiting && (withoutConsentRef || !granted)) FeedbackView.ConsentOff else view
+                    when {
+                        // 무효 측정은 서버가 요청을 만들지 않으므로 서버 응답을 기다리지 않는다(spec Clarifications 2026-10-30).
+                        invalidMeasurement -> FeedbackView.Empty(FeedbackEmptyReason.NOT_APPLICABLE)
+
+                        view == FeedbackView.Waiting && (withoutConsentRef || !granted) -> FeedbackView.ConsentOff
+
+                        else -> view
+                    }
                 }
             }.distinctUntilChanged()
+
+    override suspend fun opensOnResultScreen(runId: RunId): Boolean =
+        databases
+            .currentOrNull()
+            ?.feedbackDao()
+            ?.isAssessmentRun(runId.toString())
+            ?.not() ?: true
 
     override suspend fun request(runId: RunId): DomainResult<Unit> =
         when (val result = apiCall { api.ensureRunFeedback(UUID.fromString(runId.toString())) }) {

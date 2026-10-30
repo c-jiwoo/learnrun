@@ -29,6 +29,13 @@ class FeedbackReactionMutation
             row: OutboxEntity,
         ): Boolean = !db.runUploadHoldDao().exists(row.entityId) && db.feedbackDao().isRunSynced(row.entityId)
 
+        // 무효 측정은 서버가 요청 행을 지우므로 계속 409다. 이전 버전이 쌓은 반응 행은 보내지 않고 지운다.
+        override suspend fun isObsolete(
+            db: LearnRunDatabase,
+            userId: Id,
+            row: OutboxEntity,
+        ): Boolean = db.feedbackDao().isInvalidMeasurement(row.entityId)
+
         override suspend fun prepare(
             db: LearnRunDatabase,
             userId: Id,
