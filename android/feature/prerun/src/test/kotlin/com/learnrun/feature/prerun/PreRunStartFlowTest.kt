@@ -712,9 +712,10 @@ class PreRunStartFlowTest {
         }
 
     @Test
-    fun `휴대폰 시작 응답이 오지 않아도 뒤로 가기는 시작을 취소하고 나간다`() =
+    fun `휴대폰 시작 중에는 뒤로 가기로 시작을 취소하지 않고 시작이 끝나면 달리기 화면으로 간다`() =
         runTest {
-            val vm = viewModel(startController = delayedController(CompletableDeferred()))
+            val gate = CompletableDeferred<Unit>()
+            val vm = viewModel(startController = delayedController(gate))
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
             vm.checkIn()
             runCurrent()
@@ -723,9 +724,14 @@ class PreRunStartFlowTest {
             var left = 0
             vm.leave { left++ }
             runCurrent()
-            assertEquals(1, left)
-            assertTrue(controller.startRequests.isEmpty())
+            // 006이 run을 저장한 뒤 취소되면 활성 run이 남으므로 시작 중에는 나가지 않는다.
+            assertEquals(0, left)
             assertTrue(navigation.tryReceive().isFailure)
+            gate.complete(Unit)
+            runCurrent()
+            assertEquals(1, controller.startRequests.size)
+            assertNotNull(navigation.tryReceive().getOrNull())
+            assertEquals(0, left)
         }
 
     @Test

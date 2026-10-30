@@ -361,18 +361,20 @@ class PreRunViewModel(
     // 초안 정리에 실패해도 화면에 가두지 않는다. 남은 초안은 30분 만료와 다음 진입 때의 정리 규칙이 처리한다.
     // 워치로 보낸 뒤에는 초안이 이미 완료 처리됐으므로 정리를 기다리지 않고 바로 나간다.
     // 나가기는 정리를 기다리지 않는다. Room·초안 잠금이 멈춰도 뒤로 가기·"홈으로"가 먹어야 한다(S15P31E104-382).
-    // 진행 중인 시작·워치 전달은 취소하고, 정리는 ViewModel이 해제돼도 끝나도록 별도 scope에서 돌린다.
+    // 진행 중인 워치 전달은 취소하고, 정리는 ViewModel이 해제돼도 끝나도록 별도 scope에서 돌린다.
+    // 휴대폰 시작은 006이 run을 저장한 뒤 취소되면 활성 run이 남으므로 끝날 때까지 나가지 않는다(워치 확인·위치 등록 각 10초 안).
     // 헤더 뒤로·시스템 뒤로·"홈으로"가 겹쳐도 화면은 한 번만 나간다.
     fun leave(onLeft: () -> Unit) {
-        if (left) return
+        if (left || phoneStartJob?.isActive == true) return
         left = true
-        startJob?.cancel()
+        sendJob?.cancel()
         onLeft()
         session?.let { cleanupScope.launch { it.leave() } }
     }
 
     private var left = false
-    private var startJob: Job? = null
+    private var phoneStartJob: Job? = null
+    private var sendJob: Job? = null
 
     fun start() {
         if (left || mutablePainNotice.value) return
@@ -384,7 +386,7 @@ class PreRunViewModel(
         val drafts = session ?: return
         val consumer = startRun ?: return
         starting.value = true
-        startJob =
+        phoneStartJob =
             viewModelScope.launch {
                 var leaving = false
                 try {
@@ -450,7 +452,7 @@ class PreRunViewModel(
         val drafts = session ?: return
         val sender = sendToWatch ?: return
         starting.value = true
-        startJob =
+        sendJob =
             viewModelScope.launch {
                 try {
                     commandError.value = null
