@@ -924,7 +924,13 @@ class SyncCoordinatorTest {
 
             coordinator(registered = setOf(reaction)).syncNow()
 
-            assertEquals(SyncState.SYNCED, account.db.runDao().getRun(runId.toString())!!.syncState)
+            assertEquals(
+                SyncState.SYNCED,
+                account.db
+                    .runDao()
+                    .getRun(runId.toString())!!
+                    .syncState,
+            )
             assertEquals(listOf("feedback-reaction"), account.outbox().map { it.section })
         }
 
@@ -941,7 +947,13 @@ class SyncCoordinatorTest {
 
             sync.syncNow()
 
-            assertEquals(SyncState.SYNCED, account.db.runDao().getRun(runId.toString())!!.syncState)
+            assertEquals(
+                SyncState.SYNCED,
+                account.db
+                    .runDao()
+                    .getRun(runId.toString())!!
+                    .syncState,
+            )
         }
 
     @Test
