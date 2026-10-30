@@ -215,6 +215,7 @@
 - debug 갤러리의 210:2는 002 화면 틀 대신 첫 실행 틀(`FirstRunScaffold`·`FirstRunReminderBell`)에 012 `RunReminderPromptForm`·`RunReminderPromptActions`를 넣어 그린다.
 - 가입 거절 다이얼로그는 버튼 test tag 때문에 Material `AlertDialog`를 유지했다. 제목 크기는 `headline`(23sp)을 쓴다.
 - 가입 동의의 선택 항목(학습 활용)은 시안의 체크 칸 대신 스위치를 쓴다. 접근성 역할이 스위치라서 모양도 맞췄다.
+- 닉네임 단계(204:2)는 입력 카드 아래 여정 안내 카드를 넣지 않는다. 닉네임은 디오라마 팻말로만 보여 준다(2026-10-30, S15P31E104-361).
 
 ### 측정 결과
 
