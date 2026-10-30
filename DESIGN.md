@@ -20,6 +20,7 @@
 - 없으면 designsystem에 먼저 추가하고 상태별 `@Preview`를 붙인 뒤 쓴다.
 - 화면 전용 장식(섬·지도 등)만 feature에 둔다. 두 화면 이상에서 쓰면 designsystem으로 올린다.
 - 아래의 만들 것은 제안 Composable 이름이다.
+- 스낵바는 앱 Scaffold 한 곳의 Material `SnackbarHost`로 띄운다. 하단 탭이 있는 화면은 화면 아래에, 하단 탭을 숨긴 첫 실행·달리기 전 화면은 "다음"·"건너뛰기" 같은 CTA가 아래에 고정돼 있으므로 상태 표시줄 아래 위쪽에 띄워 CTA를 가리지 않는다.
 
 | 이름(제안 Composable 이름) | 시안의 요소 | 상태 |
 | --- | --- | --- |
