@@ -16,6 +16,7 @@ import com.learnrun.core.domain.watch.WatchRunRecordAck
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.logging.Logger
 
 /** 워치가 phone에 메시지를 보내는 통로. 실제 구현은 Data Layer 송신이다. */
 fun interface WearPhoneOutbox {
@@ -39,6 +40,7 @@ interface WearMeasurement {
  * - 명령은 [WatchCommandApplier]로 적용하고 APPLIED일 때만 센서를 조작한다. DUPLICATE·REJECTED는 센서를 건드리지 않는다.
  * - 처리 결과는 commandSeq별 ACK로 바로 답한다. 같은 명령이 다시 와도 같은 seq로 DUPLICATE를 답한다.
  * - 센서 시작이 실패하면 시작을 되돌리고 REJECTED로 답한다. phone은 확인을 못 받아 10초 뒤 PHONE으로 바꾼다.
+ * - 준비값(US6)은 저장한 뒤에만 ACK하고 [onPrepStored]로 열린 화면을 다시 계산한다. 저장·검증 실패는 이유를 남기고 ACK하지 않는다.
  * - 시각 보정 요청에는 받은 시각을 남겨 바로 답한다.
  * - phone의 packet 누적 ACK는 [onPacketAck]으로 넘겨 재전송 버퍼를 비운다(US3). 기록 저장 ACK는 [onRecordAck]으로 넘긴다(US6).
  * - 계정 삭제 요청은 [onDeleteAccount]에 넘기고 돌려준 ACK만 답한다(T047). 연결되지 않았거나 지우지 못하면 답하지 않는다.
@@ -56,6 +58,7 @@ class WearMessageRouter(
     private val prepReceiver: WatchPrepReceiver? = null,
     private val onRecordAck: suspend (WatchRunRecordAck) -> Unit = {},
     private val onDeleteAccount: suspend (DeleteAccountData) -> AccountDeletionAck? = { null },
+    private val onPrepStored: suspend () -> Unit = {},
 ) {
     // 시작이 끝나기 전에 일시정지가 오는 식으로 명령이 겹치지 않게 적용과 센서 조작을 한 번에 하나씩 한다.
     private val mutex = Mutex()
@@ -67,8 +70,15 @@ class WearMessageRouter(
                 is WatchPrepEnvelope -> {
                     val result = checkNotNull(prepReceiver) { "워치 준비 저장소가 연결되지 않았다" }.receive(message)
                     when (result) {
-                        is DomainResult.Success -> reply(result.value)
-                        is DomainResult.Failure -> error("워치 준비 보관 실패: ${result.error}")
+                        is DomainResult.Success -> {
+                            reply(result.value)
+                            onPrepStored()
+                        }
+
+                        // 거절 응답이 프로토콜에 없어 ACK를 보내지 않는다. 휴대폰은 10초 안에 ACK를 못 받아 전달 실패로 본다.
+                        is DomainResult.Failure -> {
+                            logger.warning("워치 준비 보관 거절 runId=${message.snapshot.runId.value} error=${result.error}")
+                        }
                     }
                 }
 
@@ -132,4 +142,8 @@ class WearMessageRouter(
             WatchRunCommandType.RESUME -> resume()
             WatchRunCommandType.FINISH -> end()
         }
+
+    private companion object {
+        val logger: Logger = Logger.getLogger(WearMessageRouter::class.java.name)
+    }
 }

@@ -1,6 +1,7 @@
 package com.learnrun.wear.sensor
 
 import android.content.Context
+import android.util.Log
 import androidx.health.services.client.ExerciseUpdateCallback
 import androidx.health.services.client.HealthServices
 import androidx.health.services.client.data.Availability
@@ -44,7 +45,12 @@ data class WearSensorSample(
 /** 워치 GPS 상태(013 US6-2). 005와 같은 기준으로 위치가 잡혀야 시작 버튼이 켜진다. */
 enum class WearGpsState {
     SEARCHING,
+
+    // 60초 넘게 찾고 있다(005 FR-020). 센서는 내지 않고 시작 화면 controller가 SEARCHING을 바꿔 낸다.
+    SEARCHING_SLOW,
     READY,
+
+    // GPS를 쓸 수 없거나 준비 등록이 실패했다. 화면을 다시 열면 준비를 다시 띄운다.
     UNAVAILABLE,
 }
 
@@ -67,6 +73,10 @@ class WearExerciseSensor(
     private val speedUpdates = MutableSharedFlow<Pair<Long, Double>>(extraBufferCapacity = SAMPLE_BUFFER)
     private val gps = MutableStateFlow(WearGpsState.SEARCHING)
 
+    // 마지막 위치의 정확도가 기준 안이었는지. 정확도를 모르면 null이다. 준비 때마다 지운다.
+    @Volatile
+    private var lastFixAccurate: Boolean? = null
+
     /** 위치가 잡히는 동안 참이면 시작할 수 있다. 정확도 기준은 [TrackingRuleConfig.maxAccuracyMeters]와 같다. */
     val gpsState: StateFlow<WearGpsState> = gps.asStateFlow()
 
@@ -76,7 +86,12 @@ class WearExerciseSensor(
                 toSamples(update).forEach { updates.tryEmit(it) }
                 toSpeeds(update).forEach { speedUpdates.tryEmit(it) }
                 toFixes(update).forEach { fix ->
-                    if (fix.accuracyMeters <= TrackingRuleConfig.DEFAULT.maxAccuracyMeters) gps.value = WearGpsState.READY
+                    // 정확도를 아는 위치만 판정에 쓴다. 기준 밖이면 잡힌 것으로 보지 않는다(013 FR-022, 005와 같은 기준).
+                    if (fix.accuracyMeters != UNKNOWN_ACCURACY_METERS) {
+                        val accurate = fix.accuracyMeters <= TrackingRuleConfig.DEFAULT.maxAccuracyMeters
+                        lastFixAccurate = accurate
+                        gps.value = if (accurate) WearGpsState.READY else WearGpsState.SEARCHING
+                    }
                     fixes.tryEmit(fix)
                 }
             }
@@ -85,18 +100,32 @@ class WearExerciseSensor(
 
             override fun onRegistered() = Unit
 
-            override fun onRegistrationFailed(throwable: Throwable) = Unit
+            // 콜백 등록이 실패하면 GPS 상태가 오지 않는다. 찾는 중으로 멈춰 있지 않게 쓸 수 없음으로 바꾼다.
+            override fun onRegistrationFailed(throwable: Throwable) {
+                Log.w(TAG, "운동 콜백 등록 실패: ${throwable.javaClass.simpleName}: ${throwable.message}")
+                gps.value = WearGpsState.UNAVAILABLE
+            }
 
             override fun onAvailabilityChanged(
                 dataType: DataType<*, *>,
                 availability: Availability,
             ) {
                 if (dataType != DataType.LOCATION || availability !is LocationAvailability) return
+                Log.i(TAG, "watch_location_availability availability=$availability")
                 gps.value =
                     when (availability) {
-                        LocationAvailability.ACQUIRED_TETHERED, LocationAvailability.ACQUIRED_UNTETHERED -> WearGpsState.READY
-                        LocationAvailability.UNAVAILABLE, LocationAvailability.NO_GNSS -> WearGpsState.UNAVAILABLE
-                        else -> WearGpsState.SEARCHING
+                        // 준비 단계에는 위치 값이 오지 않아 정확도를 모른다. 받은 위치가 기준 밖이었으면 아직 잡힌 것으로 보지 않는다.
+                        LocationAvailability.ACQUIRED_TETHERED, LocationAvailability.ACQUIRED_UNTETHERED -> {
+                            if (lastFixAccurate == false) WearGpsState.SEARCHING else WearGpsState.READY
+                        }
+
+                        LocationAvailability.UNAVAILABLE, LocationAvailability.NO_GNSS -> {
+                            WearGpsState.UNAVAILABLE
+                        }
+
+                        else -> {
+                            WearGpsState.SEARCHING
+                        }
                     }
             }
         }
@@ -113,11 +142,20 @@ class WearExerciseSensor(
     /** WATCH 단독 측정의 Doppler 속도(단조 시각 ns, m/s). 멈춤·재개 판정에 쓴다. */
     fun speeds(): Flow<Pair<Long, Double>> = speedUpdates.asSharedFlow()
 
-    /** 시작 전에 GPS를 미리 잡는다(US6-1). 실패해도 시작을 막지 않고 [gpsState]만 SEARCHING으로 둔다. */
+    /**
+     * 시작 전에 GPS를 미리 잡는다(US6-1). 실패하면 [gpsState]를 UNAVAILABLE로 바꾸고 예외를 그대로 던진다.
+     * 휴대폰+워치 측정이 같은 콜백을 가져갔다가 끝내면 준비 상태도 사라지므로 다시 불러야 한다.
+     */
     suspend fun prepare() {
         gps.value = WearGpsState.SEARCHING
-        client.setUpdateCallback(callback)
-        client.prepareExerciseAsync(WarmUpConfig(ExerciseType.RUNNING, setOf(DataType.LOCATION))).await()
+        lastFixAccurate = null
+        try {
+            client.setUpdateCallback(callback)
+            client.prepareExerciseAsync(WarmUpConfig(ExerciseType.RUNNING, setOf(DataType.LOCATION))).await()
+        } catch (e: Exception) {
+            gps.value = WearGpsState.UNAVAILABLE
+            throw e
+        }
     }
 
     /** WATCH 단독 측정 시작. GPS와 속도를 함께 받는다. */
@@ -159,6 +197,7 @@ class WearExerciseSensor(
     }
 
     private companion object {
+        const val TAG = "WearExerciseSensor"
         const val SAMPLE_BUFFER = 256
 
         // Health Services LocationData.ALTITUDE_UNAVAILABLE과 같은 값. companion이 internal이라 직접 쓴다.

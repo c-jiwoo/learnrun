@@ -11,6 +11,7 @@
     <string name="run_location_needed">워치만 달리려면 워치의 위치 권한이 필요해요</string>
     <string name="run_location_allow">위치 권한 허용</string>
     <string name="run_gps_searching">GPS를 찾고 있어요</string>
+    <string name="run_gps_slow">GPS를 찾고 있어요. 하늘이 보이는 곳으로 나가 보세요</string>
     <string name="run_gps_ready">GPS가 잡혔어요</string>
     <string name="run_gps_unavailable">GPS를 쓸 수 없어요. 하늘이 보이는 곳으로 가 주세요</string>
     <string name="run_start">시작</string>

@@ -60,17 +60,38 @@ class WearMessageRouterTest {
             val store = PrepStore().apply { fail = true }
             val prep = WatchScenarios.watchPrep()
             val receiver = WatchPrepReceiver(store, FixedClock(WatchScenarios.STARTED_AT, ZoneId.of("Asia/Seoul")))
-            val withPrep = WearMessageRouter(applier, measurement, outbox, WearClockSync { now }, { now }, prepReceiver = receiver)
-            var failed = false
-            try {
-                withPrep.onMessage(WatchPrepEnvelope(prep.request, prep.snapshot, WatchScenarios.STARTED_AT))
-            } catch (_: IllegalStateException) {
-                failed = true
-            }
-            assertTrue(failed)
+            var stored = 0
+            val withPrep =
+                WearMessageRouter(applier, measurement, outbox, WearClockSync { now }, { now }, prepReceiver = receiver, onPrepStored = {
+                    stored++
+                })
+            withPrep.onMessage(WatchPrepEnvelope(prep.request, prep.snapshot, WatchScenarios.STARTED_AT))
             assertTrue(outbox.sent.isEmpty())
+            assertEquals(0, stored)
             withPrep.onMessage(WatchClockPing(7))
             assertEquals(1, outbox.sent.size)
+        }
+
+    @Test fun `준비값을 저장하면 ACK 뒤 화면을 다시 계산하게 알린다`() =
+        runTest {
+            val store = PrepStore()
+            val prep = WatchScenarios.watchPrep()
+            val receiver = WatchPrepReceiver(store, FixedClock(WatchScenarios.STARTED_AT, ZoneId.of("Asia/Seoul")))
+            val order = mutableListOf<String>()
+            val acking =
+                WearMessageRouter(
+                    applier,
+                    measurement,
+                    { order += "ack" },
+                    WearClockSync { now },
+                    { now },
+                    prepReceiver = receiver,
+                    onPrepStored = { order += "stored" },
+                )
+
+            acking.onMessage(WatchPrepEnvelope(prep.request, prep.snapshot, WatchScenarios.STARTED_AT))
+
+            assertEquals(listOf("ack", "stored"), order)
         }
 
     private class PrepStore : WatchPrepStore {

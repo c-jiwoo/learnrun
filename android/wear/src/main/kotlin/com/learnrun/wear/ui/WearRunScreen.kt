@@ -135,6 +135,7 @@ private fun Ready(
     val message =
         when (gps) {
             WearGpsState.SEARCHING -> R.string.run_gps_searching
+            WearGpsState.SEARCHING_SLOW -> R.string.run_gps_slow
             WearGpsState.READY -> R.string.run_gps_ready
             WearGpsState.UNAVAILABLE -> R.string.run_gps_unavailable
         }

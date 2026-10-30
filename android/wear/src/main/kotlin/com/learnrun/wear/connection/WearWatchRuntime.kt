@@ -48,7 +48,8 @@ import com.learnrun.core.domain.common.SystemClock as DomainSystemClock
  * - 받은 메시지는 [receive]로 큐에 넣고 도착 순서대로 하나씩 처리한다.
  * - 측정을 시작하면 송신을 먼저 구독하고 센서를 시작한다. 센서가 시작된 뒤에만 foreground service를 띄운다.
  *   서비스를 띄울 수 없으면(백그라운드 시작 제한) 측정은 계속하고 서비스 없이 보낸다.
- * - 종료하면 센서를 멈추고 송신과 서비스를 내린다.
+ * - 종료하면 센서를 멈추고 송신과 서비스를 내린다. 같은 운동 세션을 쓰는 워치만 GPS 준비는 측정 동안 멈췄다가 끝나면 다시 띄운다.
+ * - foreground service는 휴대폰+워치 측정(심박), 워치만 달리기(심박·위치), GPS 준비(위치)가 함께 쓴다.
  * - 보낸 packet은 phone ACK까지 버퍼에 남긴다. phone 메시지를 받을 때, [RETRY_INTERVAL_MS]마다, 측정을 끝낼 때 남은 packet을
  *   다시 보낸다(US3). 측정 중인 run은 보내기에 실패한 packet만 다시 보내 이미 phone에 간 packet을 반복 전송하지 않는다.
  *   측정이 끝난 뒤 한 묶음을 다 보냈으면 다음 묶음은 [RETRY_BURST_INTERVAL_MS] 뒤에 이어 보낸다.
@@ -72,6 +73,7 @@ class WearWatchRuntime private constructor(
     private val runStore = StoredWatchRunStore(File(appContext.filesDir, StoredWatchRunStore.DIRECTORY))
     private val transfer = WearRunTransferSender(outbox, runStore, DomainSystemClock)
     private val haptics = WearHaptics(appContext)
+    private val foreground = ForegroundHolder()
 
     // 계정 삭제 요청으로 준비값·실시간 버퍼·미전송 WATCH 기록을 지운다(T047).
     // 지운 뒤 화면을 다시 계산해 지워진 기록 요약이 남지 않게 한다.
@@ -109,6 +111,8 @@ class WearWatchRuntime private constructor(
                 transfer.onAck(ack)
                 runController.onTransferred()
             },
+            // 워치만 준비값을 받으면 열린 화면이 바로 시작 화면(또는 권한 안내)으로 바뀌고 GPS 준비를 띄운다.
+            onPrepStored = { runController.refresh() },
         )
 
     init {
@@ -184,14 +188,51 @@ class WearWatchRuntime private constructor(
         override fun vibrate(haptic: WearHaptic) = haptics.vibrate(haptic)
 
         override fun keepAlive(on: Boolean) {
-            if (on) {
-                try {
-                    WearExerciseService.start(appContext)
-                } catch (_: Exception) {
-                    Unit
-                }
+            foreground.hold(ForegroundUse.STANDALONE_RUN, on)
+        }
+
+        override fun keepLocating(on: Boolean) {
+            foreground.hold(ForegroundUse.GPS_PREPARE, on)
+        }
+    }
+
+    /** foreground service를 쓰는 이유. 이유마다 필요한 서비스 종류를 합쳐 한 서비스로 띄운다. */
+    private enum class ForegroundUse(
+        val types: Int,
+    ) {
+        PHONE_MEASUREMENT(WearExerciseService.TYPE_HEALTH),
+        STANDALONE_RUN(WearExerciseService.TYPE_HEALTH or WearExerciseService.TYPE_LOCATION),
+        GPS_PREPARE(WearExerciseService.TYPE_LOCATION),
+    }
+
+    // 측정·GPS 준비가 겹쳐도 서비스는 하나다. 마지막 이유가 빠질 때만 내린다.
+    private inner class ForegroundHolder {
+        private val uses = mutableSetOf<ForegroundUse>()
+        private var startedTypes = 0
+
+        /** 서비스를 띄우거나 종류를 바꿨으면 true다. 백그라운드 시작 제한으로 못 띄우면 false다. */
+        @Synchronized
+        fun hold(
+            use: ForegroundUse,
+            on: Boolean,
+        ): Boolean {
+            if (on) uses += use else uses -= use
+            val types = uses.fold(0) { acc, it -> acc or it.types }
+            if (types == startedTypes) return types != 0
+            return if (types == 0) {
+                WearExerciseService.stop(appContext, startedTypes)
+                startedTypes = 0
+                false
             } else {
-                WearExerciseService.stop(appContext)
+                try {
+                    WearExerciseService.start(appContext, types)
+                    startedTypes = types
+                    true
+                } catch (e: Exception) {
+                    // 서비스가 없어도 측정·준비는 이어 간다. 화면이 꺼지면 OS가 프로세스를 줄일 수 있다.
+                    Log.w(TAG, "foreground service 시작 실패 use=$use types=$types: ${e.javaClass.simpleName}")
+                    startedTypes != 0
+                }
             }
         }
     }
@@ -217,7 +258,6 @@ class WearWatchRuntime private constructor(
     private inner class StreamingMeasurement : WearMeasurement {
         private var streaming: Job? = null
         private var streamingRunId: RunId? = null
-        private var foreground = false
 
         /** 지금 측정을 보내는 run. 없으면 null이다. */
         val streamingRun: RunId?
@@ -239,13 +279,15 @@ class WearWatchRuntime private constructor(
                     }
                     sender.stream(runId, sensor.samples().onEach(phoneWatchDisplay::sample))
                 }
+            // 같은 운동 세션을 쓰는 워치만 GPS 준비를 먼저 멈춘다. 같은 번호의 워치만 준비값은 쓴 것으로 지운다.
+            runController.onPhoneMeasurement(active = true, runId = runId)
             try {
                 sensor.start()
             } catch (e: Exception) {
                 stopStreaming()
                 throw e
             }
-            foreground = startForeground()
+            foreground.hold(ForegroundUse.PHONE_MEASUREMENT, true)
         }
 
         override suspend fun pause() {
@@ -266,28 +308,20 @@ class WearWatchRuntime private constructor(
             }
         }
 
-        private fun startForeground(): Boolean =
-            try {
-                WearExerciseService.start(appContext)
-                true
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                false
-            }
-
-        private fun stopStreaming() {
+        private suspend fun stopStreaming() {
             streaming?.cancel()
             streaming = null
             streamingRunId = null
             phoneWatchDisplay.finish()
             scope.launch { if (retry.hasPending()) retry.flushQuietly() }
-            if (foreground) WearExerciseService.stop(appContext)
-            foreground = false
+            foreground.hold(ForegroundUse.PHONE_MEASUREMENT, false)
+            // 측정이 운동 세션을 끝내 GPS 준비 상태도 사라졌다. 남은 워치만 준비값이 있으면 다시 준비한다.
+            runController.onPhoneMeasurement(active = false)
         }
     }
 
     companion object {
+        private const val TAG = "WearWatchRuntime"
         private val logger = Logger.getLogger(WearWatchRuntime::class.java.name)
         private const val RETRY_INTERVAL_MS = 30_000L
 

@@ -18,12 +18,16 @@ import com.learnrun.wear.sensor.WearSensorSample
 import com.learnrun.wear.storage.StoredWatchRunStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -99,6 +103,9 @@ interface WearRunDevice {
     fun vibrate(haptic: WearHaptic)
 
     fun keepAlive(on: Boolean)
+
+    /** GPS 준비 동안 화면이 꺼져도 위치를 계속 받도록 프로세스를 붙든다. */
+    fun keepLocating(on: Boolean)
 }
 
 /**
@@ -133,9 +140,11 @@ class WearRunController(
     private var active: StoredWatchRun? = null
     private var loop: Job? = null
     private var prepareJob: Job? = null
+    private var prepareFailed = false
+    private var phoneMeasuring = false
     private var lastCheckpointNanos = 0L
 
-    /** 화면이 열릴 때마다 부른다. */
+    /** 화면이 열릴 때와 휴대폰에서 준비값을 받아 저장했을 때 부른다. */
     suspend fun refresh() = mutex.withLock { recompute() }
 
     private suspend fun recompute() {
@@ -158,7 +167,9 @@ class WearRunController(
                 stateFlow.value = WearRunUiState.NeedsLocation(pendingTransfers)
                 return
             }
-            stateFlow.value = WearRunUiState.Ready(loaded.value, device.gpsState.value, pendingTransfers)
+            // 준비 중이면 준비 Job이 낸 값(60초 안내 포함)을 그대로 둔다. 새 준비값을 받아도 GPS 상태는 이어진다.
+            val shown = (stateFlow.value as? WearRunUiState.Ready)?.gps?.takeIf { prepareJob?.isActive == true }
+            stateFlow.value = WearRunUiState.Ready(loaded.value, shown ?: device.gpsState.value, pendingTransfers)
             ensurePreparing()
         } else {
             stopPreparing()
@@ -168,25 +179,55 @@ class WearRunController(
         }
     }
 
-    // GPS 준비는 한 번만 띄운다. 화면을 여닫아도 쌓이지 않고, 시작·종료 때 끝낸다.
+    // GPS 준비 Job은 하나만 둔다. 준비 중이면 화면을 여닫아도 쌓이지 않고, 시작·종료 때 끝낸다.
+    // 준비가 실패했거나 GPS를 쓸 수 없다고 나오면 다음 화면 계산 때 다시 준비한다.
+    // 휴대폰+워치 측정 중에는 같은 운동 세션을 쓰므로 준비하지 않고, 측정이 끝나면 [onPhoneMeasurement]가 다시 띄운다.
+    @OptIn(ExperimentalCoroutinesApi::class)
     private fun ensurePreparing() {
-        if (prepareJob?.isActive == true) return
+        if (phoneMeasuring) return
+        if (prepareJob?.isActive == true && !prepareFailed && device.gpsState.value != WearGpsState.UNAVAILABLE) return
+        prepareJob?.cancel()
+        prepareFailed = false
         prepareJob =
             scope.launch {
+                device.keepLocating(true)
                 try {
-                    device.prepare()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    logger.warning("워치 GPS 준비 실패: ${e.javaClass.simpleName}")
-                }
-                device.gpsState.collect { gps ->
-                    mutex.withLock {
-                        val current = stateFlow.value
-                        if (current is WearRunUiState.Ready) stateFlow.value = current.copy(gps = gps)
+                    try {
+                        device.prepare()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        logger.warning("워치 GPS 준비 실패: ${e.javaClass.simpleName}: ${e.message}")
+                        mutex.withLock {
+                            prepareFailed = true
+                            showGps(WearGpsState.UNAVAILABLE)
+                        }
+                        return@launch
                     }
+                    // 60초 넘게 찾기만 하면 하늘이 보이는 곳으로 안내한다(005 FR-020). 다시 찾기 시작하면 60초를 새로 잰다.
+                    device.gpsState
+                        .flatMapLatest { gps ->
+                            if (gps != WearGpsState.SEARCHING) {
+                                flowOf(gps)
+                            } else {
+                                flow {
+                                    emit(WearGpsState.SEARCHING)
+                                    delay(GPS_SLOW_MS)
+                                    emit(WearGpsState.SEARCHING_SLOW)
+                                }
+                            }
+                        }.collect { gps -> mutex.withLock { showGps(gps) } }
+                } finally {
+                    // 새 준비 Job으로 바뀌었으면 그 Job이 위치 유지를 이어 쓴다.
+                    val self = coroutineContext[Job]
+                    if (prepareJob == null || prepareJob === self) device.keepLocating(false)
                 }
             }
+    }
+
+    private fun showGps(gps: WearGpsState) {
+        val current = stateFlow.value
+        if (current is WearRunUiState.Ready) stateFlow.value = current.copy(gps = gps)
     }
 
     private fun stopPreparing() {
@@ -194,11 +235,29 @@ class WearRunController(
         prepareJob = null
     }
 
+    /**
+     * 휴대폰+워치 측정을 시작([active]=true)하거나 끝냈다. 같은 운동 세션·콜백을 쓰므로 측정 중에는 GPS 준비를 멈추고,
+     * 끝나면 화면을 다시 계산해 남은 워치만 준비값으로 GPS 준비를 다시 띄운다.
+     * 측정한 [runId]가 저장된 준비값과 같으면 그 준비값은 이미 쓴 것이라 지운다.
+     */
+    suspend fun onPhoneMeasurement(
+        active: Boolean,
+        runId: RunId? = null,
+    ) = mutex.withLock {
+        phoneMeasuring = active
+        if (runId != null) {
+            val discarded = prepReceiver.discard(runId)
+            if (discarded is DomainResult.Failure) logger.warning("쓴 워치 준비값 삭제 실패: ${discarded.error}")
+        }
+        if (active) stopPreparing()
+        recompute()
+    }
+
     /** GPS가 잡힌 준비 상태에서만 시작한다. */
     suspend fun start(): DomainResult<RunId> =
         mutex.withLock {
             val current = stateFlow.value as? WearRunUiState.Ready ?: return@withLock DomainResult.Failure(DomainError.Unavailable())
-            if (current.gps != WearGpsState.READY) return@withLock DomainResult.Failure(DomainError.Unavailable())
+            if (phoneMeasuring || current.gps != WearGpsState.READY) return@withLock DomainResult.Failure(DomainError.Unavailable())
             val envelope = current.prep
             val startedAt = clock.now()
             // 준비값의 날짜를 시작 시각으로 다시 확인한다. 자정을 넘겼으면 막는다.
@@ -363,6 +422,9 @@ class WearRunController(
 
     private companion object {
         const val TICK_MS = 1_000L
+
+        // 005 FR-020과 같은 60초.
+        const val GPS_SLOW_MS = 60_000L
         const val NANOS_PER_MS = 1_000_000L
         val logger: Logger = Logger.getLogger(WearRunController::class.java.name)
     }

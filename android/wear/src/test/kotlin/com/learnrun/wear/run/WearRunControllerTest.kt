@@ -162,9 +162,163 @@ class WearRunControllerTest {
             val ready = controller.state.value as WearRunUiState.Ready
             assertEquals(1, ready.pendingTransfers)
             assertEquals(1, device.prepared)
-            // 화면을 여닫아도 GPS 준비는 한 번만 띄운다.
+            // 준비가 이어지는 동안에는 화면을 여닫아도 GPS 준비를 쌓지 않는다.
             controller.refresh()
             runCurrent()
+            assertEquals(1, device.prepared)
+            assertEquals(listOf(true), device.locating)
+        }
+
+    @Test
+    fun `화면이 열린 채 준비값을 받으면 바로 시작 화면으로 바뀌고 GPS 준비를 띄운다`() =
+        runTest {
+            val device = device()
+            val controller = controller(device)
+            controller.refresh()
+            assertEquals(WearRunUiState.NoPrep(), controller.state.value)
+
+            // router가 저장한 뒤 onPrepStored로 refresh를 부른다.
+            assertTrue(WatchPrepReceiver(prepStore, clock).receive(envelope()) is DomainResult.Success)
+            controller.refresh()
+            runCurrent()
+
+            assertEquals(envelope(), (controller.state.value as WearRunUiState.Ready).prep)
+            assertEquals(1, device.prepared)
+        }
+
+    @Test
+    fun `새 번호의 준비값이 오면 옛 준비값 대신 새 준비값으로 시작한다`() =
+        runTest {
+            prepStore.saved = envelope()
+            val device = device().also { it.gps.value = WearGpsState.READY }
+            val controller = controller(device)
+            controller.refresh()
+            runCurrent()
+
+            val newer = envelope(WatchScenarios.OTHER_RUN_ID).copy(sentAt = startedAt)
+            assertTrue(WatchPrepReceiver(prepStore, clock).receive(newer) is DomainResult.Success)
+            // 늦게 도착한 옛 준비값은 새 준비값을 덮지 않는다.
+            assertTrue(WatchPrepReceiver(prepStore, clock).receive(envelope()) is DomainResult.Failure)
+            controller.refresh()
+            runCurrent()
+
+            assertEquals(WatchScenarios.OTHER_RUN_ID, (controller.state.value as WearRunUiState.Ready).prep.snapshot.runId)
+            assertEquals(1, device.prepared)
+            assertTrue(controller.start() is DomainResult.Success)
+            assertNotNull(store.get(WatchScenarios.OTHER_RUN_ID))
+            controller.finish()
+        }
+
+    @Test
+    fun `GPS 준비가 실패하면 쓸 수 없음으로 보이고 화면을 다시 열면 다시 준비한다`() =
+        runTest {
+            prepStore.saved = envelope()
+            val device = device().also { it.failPrepare = true }
+            val controller = controller(device)
+            controller.refresh()
+            runCurrent()
+
+            assertEquals(WearGpsState.UNAVAILABLE, (controller.state.value as WearRunUiState.Ready).gps)
+            assertEquals(listOf(true, false), device.locating)
+            assertTrue(controller.start() is DomainResult.Failure)
+
+            device.failPrepare = false
+            controller.refresh()
+            runCurrent()
+            assertEquals(2, device.prepared)
+            device.gps.value = WearGpsState.READY
+            runCurrent()
+            assertEquals(WearGpsState.READY, (controller.state.value as WearRunUiState.Ready).gps)
+        }
+
+    @Test
+    fun `준비 중 GPS를 쓸 수 없다고 나오면 화면을 다시 열 때 다시 준비한다`() =
+        runTest {
+            prepStore.saved = envelope()
+            val device = device()
+            val controller = controller(device)
+            controller.refresh()
+            runCurrent()
+
+            device.gps.value = WearGpsState.UNAVAILABLE
+            runCurrent()
+            assertEquals(WearGpsState.UNAVAILABLE, (controller.state.value as WearRunUiState.Ready).gps)
+
+            controller.refresh()
+            runCurrent()
+            assertEquals(2, device.prepared)
+        }
+
+    @Test
+    fun `60초 넘게 찾기만 하면 하늘이 보이는 곳 안내로 바꾸고 잡히면 시작할 수 있다`() =
+        runTest {
+            prepStore.saved = envelope()
+            val device = device()
+            val controller = controller(device)
+            controller.refresh()
+            runCurrent()
+
+            advanceTimeBy(59_000)
+            runCurrent()
+            assertEquals(WearGpsState.SEARCHING, (controller.state.value as WearRunUiState.Ready).gps)
+            advanceTimeBy(1_500)
+            runCurrent()
+            assertEquals(WearGpsState.SEARCHING_SLOW, (controller.state.value as WearRunUiState.Ready).gps)
+            // 화면을 다시 열어도 안내가 찾는 중으로 돌아가지 않는다.
+            controller.refresh()
+            runCurrent()
+            assertEquals(WearGpsState.SEARCHING_SLOW, (controller.state.value as WearRunUiState.Ready).gps)
+            assertTrue(controller.start() is DomainResult.Failure)
+
+            device.gps.value = WearGpsState.READY
+            runCurrent()
+            assertTrue(controller.start() is DomainResult.Success)
+            controller.finish()
+        }
+
+    @Test
+    fun `휴대폰+워치 측정 동안 GPS 준비를 멈추고 끝나면 다시 준비한다`() =
+        runTest {
+            prepStore.saved = envelope()
+            val device = device().also { it.gps.value = WearGpsState.READY }
+            val controller = controller(device)
+            controller.refresh()
+            runCurrent()
+            assertEquals(1, device.prepared)
+
+            controller.onPhoneMeasurement(active = true, runId = WatchScenarios.OTHER_RUN_ID)
+            runCurrent()
+            // 측정 중에는 다시 열어도 준비하지 않고 워치만 시작도 막는다.
+            controller.refresh()
+            runCurrent()
+            assertEquals(1, device.prepared)
+            assertEquals(listOf(true, false), device.locating)
+            assertTrue(controller.start() is DomainResult.Failure)
+
+            controller.onPhoneMeasurement(active = false)
+            runCurrent()
+
+            assertEquals(2, device.prepared)
+            assertEquals(envelope(), (controller.state.value as WearRunUiState.Ready).prep)
+            assertTrue(controller.start() is DomainResult.Success)
+            controller.finish()
+        }
+
+    @Test
+    fun `휴대폰+워치 측정이 같은 번호를 쓰면 그 준비값은 지운다`() =
+        runTest {
+            prepStore.saved = envelope()
+            val device = device()
+            val controller = controller(device)
+            controller.refresh()
+            runCurrent()
+
+            controller.onPhoneMeasurement(active = true, runId = WatchScenarios.RUN_ID)
+            controller.onPhoneMeasurement(active = false)
+            runCurrent()
+
+            assertNull(prepStore.saved)
+            assertEquals(WearRunUiState.NoPrep(), controller.state.value)
             assertEquals(1, device.prepared)
         }
 
@@ -387,7 +541,9 @@ class WearRunControllerTest {
         var prepared = 0
         var started = 0
         var failStart = false
+        var failPrepare = false
         val keepAlive = mutableListOf<Boolean>()
+        val locating = mutableListOf<Boolean>()
         val haptics = mutableListOf<WearHaptic>()
 
         override val gpsState: StateFlow<WearGpsState> get() = gps
@@ -402,6 +558,10 @@ class WearRunControllerTest {
 
         override suspend fun prepare() {
             prepared++
+            if (failPrepare) {
+                gps.value = WearGpsState.UNAVAILABLE
+                error("prepare rejected")
+            }
         }
 
         override suspend fun start() {
@@ -423,6 +583,10 @@ class WearRunControllerTest {
 
         override fun keepAlive(on: Boolean) {
             keepAlive += on
+        }
+
+        override fun keepLocating(on: Boolean) {
+            locating += on
         }
     }
 }
