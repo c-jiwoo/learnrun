@@ -70,11 +70,10 @@ class CheckInFlowTest {
     }
 
     @Test
-    fun `필수 응답을 마치고 다음을 누르면 달리기 방식 구역으로 이동한다`() {
+    fun `필수 응답을 마치면 다음을 누르지 않아도 달리기 방식 구역으로 이동한다`() {
         show()
         composeRule.onNodeWithTag("checkin_pain_no").performScrollTo().performClick()
         composeRule.onNodeWithTag("checkin_fatigue_2").performScrollTo().performClick()
-        composeRule.onNodeWithTag("checkin_confirm").performScrollTo().performClick()
         composeRule.onNodeWithTag(PreRunTestTags.RUN_MODE).assertIsDisplayed()
     }
 
@@ -120,8 +119,8 @@ class CheckInFlowTest {
             .performScrollTo()
             .performClick()
             .assertIsOn()
+        // 피로도까지 고르면 "다음" 없이 확인되고 통증 안내가 뜬다.
         composeRule.onNodeWithTag("checkin_fatigue_3").performScrollTo().performClick()
-        composeRule.onNodeWithTag("checkin_confirm").performScrollTo().performClick()
         composeRule.onNodeWithText(PreRunPhrases.text(PreRunPhrases.PAIN_NOTICE)).assertIsDisplayed()
         composeRule.onNodeWithText("확인").performClick()
         composeRule.onNodeWithTag("checkin_confirm").performScrollTo().performClick()
