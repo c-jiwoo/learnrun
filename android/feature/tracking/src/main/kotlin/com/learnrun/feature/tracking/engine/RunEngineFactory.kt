@@ -1,6 +1,7 @@
 package com.learnrun.feature.tracking.engine
 
 import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.tracking.LocationUpdates
@@ -15,6 +16,7 @@ import com.learnrun.core.domain.tracking.StepReadings
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.domain.tracking.WatchLiveData
 import com.learnrun.core.domain.tracking.WeatherUpdates
+import com.learnrun.core.domain.watch.WatchStatusProvider
 import com.learnrun.feature.tracking.audio.PauseTonePlayer
 import com.learnrun.feature.tracking.audio.TtsVoiceOutput
 import com.learnrun.feature.tracking.audio.VoiceGuidanceQueue
@@ -46,6 +48,7 @@ class RunEngineFactory
         private val fatigueSignals: Flow<@JvmSuppressWildcards FatigueSignal>,
         private val waiter: RunWaiter = RunWaiter.REAL,
         private val weatherUpdates: WeatherUpdates = WeatherUpdates.NONE,
+        private val watchStatus: Optional<WatchStatusProvider> = Optional.empty(),
     ) {
         @OptIn(ExperimentalCoroutinesApi::class)
         fun create(
@@ -88,6 +91,12 @@ class RunEngineFactory
                 watch = watch.orElse(null)?.samples(context.runId) ?: emptyFlow(),
                 waiter = waiter,
                 weather = weatherUpdates.updates(),
+                watchStatus =
+                    if (context.mode == RunMode.PHONE_WATCH) {
+                        watchStatus.orElse(null)?.observe() ?: emptyFlow()
+                    } else {
+                        emptyFlow()
+                    },
             )
         }
 
