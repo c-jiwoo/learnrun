@@ -144,3 +144,35 @@ python scripts/simulator_connect.py --package com.learnrun.fake
 ## 결과 기록
 
 각 실행에 시나리오 revision/hash·seed·앱/규칙/생성기 버전·기기/API·배속·실제 소요 시간·입력 digest·최종 sequence·첫 불일치·SAMPLE/통합 구분을 남긴다. 반영 모드 실행은 저장 공간·시작 상태·Δ도 남긴다. SC-001~014 각각 PASS/FAIL/미검증을 기록한다. 6종의 기대 항목이 모두 비교되고 의존 기능이 실제 연결된 뒤에만 SC-009를 PASS로 바꾼다.
+### 2026-10-30 Phase 6 재검증(T074·T075·T077)
+
+환경은 위와 같다(에뮬레이터 learnrun31 API 31, fakeDebug 0.1.0, 시나리오 revision 1·seed 1). **실기기가 없어 에뮬레이터에서 측정했다. 실기기 결과는 미검증이다.** 웹 측정은 대시보드와 같은 순서(`POST /session` → `/ws` auth → 새 실행 때 다시 접속)로 붙는 측정용 클라이언트(Node 24 WebSocket, 레포 밖)로 PC에서 쟀다. 시간은 PC가 메시지를 받은 시각 기준이다.
+
+#### 성능(T074)
+
+- SC-001: late-fatigue(30분)를 60x로 실행하면 시작부터 재생 완료까지 34.6초, 판정 표시까지 약 2.3초 더 걸렸다(2026-10-30 T112 실행). 1분 이내.
+- SC-003: late-fatigue를 웹에서 1x로 시작해 20초, 10x로 20초, 60x로 25초 받았다.
+
+  | 배속 | 받은 메시지 | 최대 간격 |
+  | --- | --- | --- |
+  | 1x | 41 | 1,076ms |
+  | 10x | 400 | 148ms |
+  | 60x | 2,071 | 98ms |
+
+  sequence 누락은 0건이다(`command.result` 포함). 1x는 입력 주기가 1초라 전달 지연만큼 1초를 넘는다(76ms 초과).
+- SC-004: late-fatigue 10x 실행 중 명령 9종을 20회씩 보냈다(앞 명령의 결과를 받은 뒤 다음 명령). 모두 APPLIED였고, 보낸 뒤 `command.result`까지 최대 55ms, 그다음 input.batch까지 최대 126ms였다(일시정지는 입력이 멈추므로 제외).
+
+  | 명령 | 결과 최대 | 다음 입력 최대 |
+  | --- | --- | --- |
+  | runner.override | 55ms | 117ms |
+  | runner.movement | 53ms | 108ms |
+  | runner.fatigue | 56ms | 114ms |
+  | source.battery | 51ms | 126ms |
+  | source.outage | 52ms | 118ms |
+  | source.restore | 51ms | 106ms |
+  | playback.speed | 49ms | 105ms |
+  | playback.pause | 53ms | - |
+  | playback.resume | 55ms | 106ms |
+
+  잘못된 runner.fatigue payload(curve 없이 보냄) 20회는 57ms 안에 필드별 이유와 함께 REJECTED였다.
+- SC-005(참고): 배속마다 실제 10초 일시정지를 10회 했다. 멈춘 동안 받은 input.batch 0건, 가상 시각 진행 0ms(1x·10x·60x 모두).
