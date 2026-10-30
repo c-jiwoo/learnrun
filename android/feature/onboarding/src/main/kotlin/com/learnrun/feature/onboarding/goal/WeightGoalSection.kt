@@ -234,7 +234,14 @@ fun WeightGoalSection(
     onPeriodChange: (String) -> Unit,
 ) {
     val colors = LearnRunTheme.colors
-    WeightField(state.currentKg, onCurrentChange, R.string.onboarding_weight_current, WeightGoalTestTags.CURRENT, decimal = true)
+    WeightField(
+        state.currentKg,
+        onCurrentChange,
+        R.string.onboarding_weight_current,
+        R.string.onboarding_weight_current_placeholder,
+        WeightGoalTestTags.CURRENT,
+        decimal = true,
+    )
     state.defaultMeasuredOn?.let { date ->
         Text(
             text = stringResource(R.string.onboarding_weight_default_date, date.monthValue, date.dayOfMonth),
@@ -243,8 +250,22 @@ fun WeightGoalSection(
             modifier = Modifier.testTag(WeightGoalTestTags.DEFAULT_DATE),
         )
     }
-    WeightField(state.targetKg, onTargetChange, R.string.onboarding_weight_target, WeightGoalTestTags.TARGET, decimal = true)
-    WeightField(state.periodWeeks, onPeriodChange, R.string.onboarding_weight_period, WeightGoalTestTags.PERIOD, decimal = false)
+    WeightField(
+        state.targetKg,
+        onTargetChange,
+        R.string.onboarding_weight_target,
+        R.string.onboarding_weight_target_placeholder,
+        WeightGoalTestTags.TARGET,
+        decimal = true,
+    )
+    WeightField(
+        state.periodWeeks,
+        onPeriodChange,
+        R.string.onboarding_weight_period,
+        R.string.onboarding_weight_period_placeholder,
+        WeightGoalTestTags.PERIOD,
+        decimal = false,
+    )
     Text(
         text = stringResource(R.string.onboarding_weight_hint),
         style = LearnRunTheme.typography.caption,
@@ -273,6 +294,7 @@ private fun WeightField(
     value: String,
     onChange: (String) -> Unit,
     @StringRes label: Int,
+    @StringRes placeholder: Int,
     tag: String,
     decimal: Boolean,
 ) {
@@ -280,6 +302,7 @@ private fun WeightField(
         value = value,
         onValueChange = onChange,
         label = stringResource(label),
+        placeholder = stringResource(placeholder),
         keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
         modifier = Modifier.fillMaxWidth().testTag(tag),
     )

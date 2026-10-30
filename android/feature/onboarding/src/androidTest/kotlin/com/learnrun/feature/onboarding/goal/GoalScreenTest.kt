@@ -160,17 +160,18 @@ class GoalScreenTest {
     }
 
     @Test
-    fun recordTimeIsSavedFromMinutesAndSeconds() {
+    fun recordTimeIsSavedFromMinutes() {
         setGoal(Experience.PAST)
 
         tag(GoalTestTags.axis(Axis.RECORD)).performClick()
         tag(GoalTestTags.preset(5_000.0)).performClick()
         tag(GoalTestTags.RECORD_MINUTES).performTextInput("28")
-        tag(GoalTestTags.RECORD_SECONDS).performTextInput("30")
         tag(GoalTestTags.NEXT).performClick()
         composeRule.waitUntil { nextCount == 1 }
 
-        val expected = Duration.ofMinutes(28).plusSeconds(30).toMillis()
+        // 온보딩은 초 칸 없이 분만 받는다.
+        composeRule.onNodeWithTag(GoalTestTags.RECORD_SECONDS).assertDoesNotExist()
+        val expected = Duration.ofMinutes(28).toMillis()
         assertEquals(Patch.Set(Goal(Axis.RECORD, distanceMeters = 5_000.0, targetTimeMs = expected)), savedGoal().goal.goal)
     }
 
