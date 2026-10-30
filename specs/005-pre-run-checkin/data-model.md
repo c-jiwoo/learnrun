@@ -31,7 +31,7 @@
 | painNoticeShownAt, windNoticeShownAt, gpsJumpNoticeShownAt | Instant? | 안내 한 번 노출(SC-005) |
 | createdAt, updatedAt | Instant | Clock 주입 |
 
-만료: `checkInCompletedAt + 30분 < now`이면 읽을 때 행을 지우고 새 draft로 시작한다(FR-009). 체크인 전 draft는 화면을 떠나면 버린다. ASSESSMENT draft는 체크인이 없으므로 화면을 떠나면 버린다.
+만료: `checkInCompletedAt + 30분 < now`이면 읽을 때 행을 지우고 새 draft로 시작한다(FR-009). 체크인 전 draft는 화면을 떠나면 버린다. ASSESSMENT draft는 체크인이 없으므로 화면을 떠나면 버린다. 단, 강풍·GPS 안내를 이미 보였으면 답과 선택만 비우고 `windNoticeShownAt`·`gpsJumpNoticeShownAt`은 남겨 재진입 때 다시 띄우지 않는다(SC-005). 체크인 전 draft는 `updatedAt + 30분 < now`이면 읽을 때 지운다.
 
 상태 전이:
 
