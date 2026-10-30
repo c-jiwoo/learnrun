@@ -11,6 +11,8 @@ import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.CadenceSource
 import com.learnrun.core.domain.model.run.HeartRateSource
+import com.learnrun.core.domain.tracking.RunSessionState
+import com.learnrun.core.domain.tracking.RunStartRequest
 import com.learnrun.core.domain.watch.WatchClockPing
 import com.learnrun.core.domain.watch.WatchClockPong
 import com.learnrun.core.domain.watch.WatchCommandApplier
@@ -19,6 +21,7 @@ import com.learnrun.core.domain.watch.WatchMessage
 import com.learnrun.core.domain.watch.WatchRunCommand
 import com.learnrun.core.domain.watch.WatchRunCommandType
 import com.learnrun.core.fixtures.fake.InMemoryProfileRepository
+import com.learnrun.core.fixtures.tracking.TrackingStarts
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -33,6 +36,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -67,6 +71,70 @@ class PhoneWatchLiveRunTest {
         }
 
     @Test(timeout = 60_000)
+    fun `측정 시작의 결측 심박 뒤에도 저장하고 종료 저장 실패 중 워치는 멈추며 재시도로 확정한다`() =
+        runBlocking {
+            val live = WatchLiveDataSource(watch)
+            val profiles = InMemoryProfileRepository(userId, harness.clock, harness.ids)
+            val bridge = PhoneWatchSessionBridge(watch, watch, live, profiles, harness.ids, harness.monotonic::elapsedRealtimeNanos)
+            bridge.start(harness.holder, scope)
+            val controller = harness.controller(starter = bridge, watchLive = live)
+            val request =
+                TrackingStarts.firstAssessment(startedAt = harness.clock.now()).copy(
+                    mode = RunMode.PHONE_WATCH,
+                    phonePosition = null,
+                )
+            val started = controller.start(RunStartRequest(request))
+            assertTrue("측정 시작 실패: $started", started is DomainResult.Success)
+            val runId = requireNotNull(started.getOrNull())
+            // 실제 D1 입력처럼 시작 직후 결측 심박부터 보낸다. seq·케이던스 처리는 유지한다.
+            for ((seq, bpm) in listOf(0, -1, 29, 231).withIndex()) {
+                watch.sample(runId, seq.toLong(), bpm)
+                delay(1_200)
+            }
+            withTimeout(10_000) { harness.holder.snapshot.first { it?.heartRateBpm == 231 } }
+            val db = harness.databases.require()
+            db.openHelper.writableDatabase.execSQL(
+                "CREATE TRIGGER fail_finish BEFORE UPDATE OF ended_at ON runs WHEN NEW.ended_at IS NOT NULL " +
+                    "BEGIN SELECT RAISE(ABORT, 'finish unavailable'); END",
+            )
+            try {
+                assertTrue(controller.finish() is DomainResult.Failure)
+                withTimeout(10_000) { while (WatchRunCommandType.FINISH !in watch.commands) delay(50) }
+                assertEquals(
+                    RunSessionState.FINISHING,
+                    harness.holder.snapshot.value!!
+                        .state,
+                )
+                assertTrue(
+                    harness.holder.snapshot.value!!
+                        .finishSaveError != null,
+                )
+                assertNull(harness.holder.finishedRun.value)
+                val recovery = db.runSessionDao().active()!!
+                val pending = harness.runs.observe(runId).first()!!
+                assertTrue(pending.inProgress)
+                assertEquals(recovery.elapsedMs, pending.tracking.elapsedMs)
+                assertTrue(pending.tracking.elapsedMs >= 4_000L)
+                assertEquals(listOf(29, 231), pending.tracking.heartRateSamples!!.map { it.bpm })
+                assertTrue(pending.tracking.heartRateSamples!!.all { !it.trusted })
+                val sentBeforeReattach = watch.commands.count { it == WatchRunCommandType.FINISH }
+                bridge.reattach(runId)
+                assertTrue(watch.commands.count { it == WatchRunCommandType.FINISH } > sentBeforeReattach)
+                db.openHelper.writableDatabase.execSQL("DROP TRIGGER fail_finish")
+
+                assertEquals(DomainResult.Success(Unit), controller.finish())
+                withTimeout(10_000) { harness.holder.finishedRun.first { it == runId } }
+                val saved = harness.runs.observe(runId).first()!!
+                assertFalse(saved.inProgress)
+                assertEquals(pending.tracking.elapsedMs, saved.tracking.elapsedMs)
+                assertEquals(pending.tracking.heartRateSamples, saved.tracking.heartRateSamples)
+                assertNull(db.runSessionDao().active())
+            } finally {
+                db.openHelper.writableDatabase.execSQL("DROP TRIGGER IF EXISTS fail_finish")
+            }
+        }
+
+    @Test(timeout = 60_000)
     fun `휴대폰+워치로 달리면 워치 심박·케이던스가 실시간으로 들어오고 기록에 남는다`() =
         runBlocking {
             val live = WatchLiveDataSource(watch)
@@ -95,13 +163,16 @@ class PhoneWatchLiveRunTest {
 
             assertEquals(DomainResult.Success(Unit), controller.finish())
             streaming.cancel()
-            withTimeout(10_000) { while (WatchRunCommandType.FINISH !in watch.commands) delay(50) }
+            withTimeout(10_000) { bridge.activeRun.first { it == null } }
 
             val saved = harness.runs.observe(runId).first()!!
             val heartRates = requireNotNull(saved.tracking.heartRateSamples)
             assertTrue("심박이 저장되지 않았다", heartRates.isNotEmpty())
             assertTrue(heartRates.all { it.source == HeartRateSource.WATCH_LIVE && it.trusted })
-            assertEquals(listOf(WatchRunCommandType.START_MEASUREMENT, WatchRunCommandType.FINISH), watch.commands)
+            assertEquals(
+                listOf(WatchRunCommandType.START_MEASUREMENT, WatchRunCommandType.FINISH, WatchRunCommandType.FINISH),
+                watch.commands,
+            )
         }
 
     /** phone 송수신을 함께 흉내 내는 워치. 시각 보정에 같은 시계로 답하고 명령은 실제 적용 규칙으로 ACK한다. */
@@ -125,6 +196,15 @@ class PhoneWatchLiveRunTest {
                 else -> Unit
             }
             return DomainResult.Success(Unit)
+        }
+
+        suspend fun sample(
+            runId: Id,
+            seq: Long,
+            bpm: Int,
+        ) {
+            withTimeout(10_000) { inbox.subscriptionCount.first { it > 0 } }
+            inbox.emit(WatchLivePacket(runId, seq, now(), cadenceSpm = 172.0, heartRateBpm = bpm, trusted = true))
         }
 
         // 1초마다 심박·케이던스 한 묶음. 워치 시각은 phone과 같은 시계라 보정값은 0에 가깝다.

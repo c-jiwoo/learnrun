@@ -1,5 +1,6 @@
 package com.learnrun.core.domain.tracking
 
+import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.RunMode
@@ -127,6 +128,8 @@ data class RunSessionSnapshot(
     val watchStartFailed: Boolean = false,
     // 휴대폰+워치로 달리는 중 워치 값이 끊겼으면 true. 다시 이어져도 유지해 화면에 한 번만 알린다(013 FR-019).
     val watchDisconnected: Boolean = false,
+    // 종료 저장 실패. FINISHING에서도 화면을 다시 붙여 오류와 재시도를 보여 준다.
+    val finishSaveError: DomainError? = null,
 )
 
 /** 지난 이벤트를 다시 주지 않는다. 놓치면 안 되는 값은 snapshot에도 있다. */

@@ -198,8 +198,8 @@ class WearRunEngine(
     fun onSample(sample: WearSensorSample) {
         val nanos = sample.elapsedRealtimeNanos
         // Health Services는 심박과 케이던스를 별도 이벤트로 보낸다.
-        if (sample.heartRateBpm != null && (latestHeartRate == null || nanos > latestHeartRate!!.elapsedRealtimeNanos)) {
-            latestHeartRate = sample
+        if ((sample.heartRateBpm ?: 0) > 0 && (latestHeartRate == null || nanos > latestHeartRate!!.elapsedRealtimeNanos)) {
+            latestHeartRate = sample.copy(trusted = HeartRatePolicy.isTrusted(sample.heartRateBpm, sample.trusted))
         }
         if (sample.cadenceSpm != null && (latestCadence == null || nanos > latestCadence!!.elapsedRealtimeNanos)) latestCadence = sample
     }
