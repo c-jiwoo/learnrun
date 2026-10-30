@@ -234,7 +234,7 @@ class MainActivity : ComponentActivity() {
                                 stageAccountId = currentAccountId,
                                 signedIn = isSignedIn,
                                 signupScreen = { onFinished -> SignupDestination(foundation, onFinished) },
-                                accountScreen = { item, onBack -> AccountDestination(foundation, item, onBack) },
+                                accountScreen = { item, onBack, onDataReset -> AccountDestination(foundation, item, onBack, onDataReset) },
                                 permissionStateProvider = permissionStateProvider,
                                 consentSettings = { onBack ->
                                     ConsentSettingsRoute(consents = consents, sync = foundation.sync, onBack = onBack)
