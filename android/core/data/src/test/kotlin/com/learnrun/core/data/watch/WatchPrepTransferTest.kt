@@ -225,6 +225,36 @@ class WatchPrepTransferTest {
             assertEquals(envelope, store.saved)
         }
 
+    @Test fun `늦게 도착한 옛 준비값은 나중에 보낸 다른 번호의 준비값을 덮지 않는다`() =
+        runTest {
+            val store = MemoryStore()
+            val receiver = WatchPrepReceiver(store, clock)
+            val newer = WatchScenarios.watchPrep(WatchScenarios.OTHER_RUN_ID)
+            val newerEnvelope = WatchPrepEnvelope(newer.request, newer.snapshot, clock.now())
+            receiver.receive(newerEnvelope)
+
+            val older = envelope.copy(sentAt = clock.now().minusSeconds(60))
+            assertTrue(receiver.receive(older) is DomainResult.Failure)
+            assertEquals(newerEnvelope, store.saved)
+
+            // 나중에 보낸 다른 번호는 바꿔 저장한다.
+            val latest = envelope.copy(sentAt = clock.now().plusSeconds(60))
+            assertEquals(WatchPrepAck(prep.snapshot.runId), receiver.receive(latest).getOrNull())
+            assertEquals(latest, store.saved)
+        }
+
+    @Test fun `다른 경로에서 쓴 번호의 준비값만 지운다`() =
+        runTest {
+            val store = MemoryStore()
+            val receiver = WatchPrepReceiver(store, clock)
+            receiver.receive(envelope)
+
+            assertEquals(DomainResult.Success(Unit), receiver.discard(WatchScenarios.OTHER_RUN_ID))
+            assertEquals(envelope, store.saved)
+            assertEquals(DomainResult.Success(Unit), receiver.discard(prep.snapshot.runId))
+            assertNull(store.saved)
+        }
+
     private fun roundTrip(message: WatchMessage) =
         requireNotNull(WatchMessageCodec.decode(requireNotNull(WatchMessageCodec.encode(message))))
 
