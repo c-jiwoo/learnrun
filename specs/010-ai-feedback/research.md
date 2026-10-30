@@ -8,7 +8,7 @@
 - **Rationale**: FR-002는 결과가 저장되고 서버에 반영된 뒤 요청하라고 한다. 고칠 점·추천·범위 안 시간 비율이 `report`에 있으므로 `start`·`tracking`만 반영된 시점에는 입력을 만들 수 없다. 001의 커밋 뒤 이벤트 계약을 따르고, 피드백 요청 생성 실패가 run 동기화 트랜잭션을 되돌리지 않게 분리한다. 요청 누락은 앱 보강 경로로 복구한다.
 - **Alternatives considered**: 앱이 동기화 ack 뒤에 요청하는 방식은 앱이 꺼지면 요청이 빠진다. message broker(Kafka·RabbitMQ)는 단일 서버 규모에서 운영 부담만 늘린다.
 
-`report` 반영 시 `perceivedExertion`이 아직 null일 수 있다(체감 강도 입력이 결과 화면 맨 아래에 있다). 입력을 기다리면 8초 안에 보여 줄 수 없으므로 null인 채로 보낸다. 체감 강도가 나중에 들어와도 피드백을 다시 만들지 않는다(FR-003).
+`report` 반영 시 `perceivedExertion`이 아직 null일 수 있다(체감 강도 입력이 결과 화면 맨 아래에 있다). 입력을 기다리면 15초 안에 보여 줄 수 없으므로 null인 채로 보낸다. 체감 강도가 나중에 들어와도 피드백을 다시 만들지 않는다(FR-003).
 
 무효 측정은 행을 만들지 않는다. 판단은 같은 run의 `MeasurementResult.valid`로 하며, 측정 결과가 아직 서버에 없으면 `PENDING`(worker가 집지 않음)으로 두고 foundation sync에서 측정 결과가 들어올 때 다시 판정한다.
 
@@ -87,7 +87,7 @@ GMS가 JSON 모드를 지원하는지는 R10의 확인 항목이다. 지원하�
 | 7 | 숫자 일치 | 문장의 모든 숫자가 입력에서 만든 허용 숫자 집합에 있어야 한다 | `NUMBER_MISMATCH` |
 | 8 | 행동 일치 | 아래 행동 충돌표에 걸리면 탈락 | `ACTION_MISMATCH` |
 
-- **Rationale**: FR-009~FR-013을 결정적으로 검사할 수 있는 규칙으로 바꿨다. 다시 생성하지 않는 이유는 8초 안에 두 번 생성할 여유가 없고, GMS quota가 확인되지 않았기 때문이다.
+- **Rationale**: FR-009~FR-013을 결정적으로 검사할 수 있는 규칙으로 바꿨다. 다시 생성하지 않는 이유는 15초 안에 두 번 생성할 여유가 없고, GMS quota가 확인되지 않았기 때문이다.
 - **Alternatives considered**: 두 번째 LLM으로 검사하는 방식은 비용·지연이 두 배이고 결과도 비결정적이다. 금지 문자열만 보는 방식은 숫자·행동 불일치를 못 잡는다.
 
 ### 5단계 코치 규칙: 앱·서버 일관성(S15P31E104-280)
@@ -131,10 +131,10 @@ GMS가 JSON 모드를 지원하는지는 R10의 확인 항목이다. 지원하�
 
 ## R7. 시간 한도·재시도·결과 화면 표시
 
-- **Decision**: 시도별 hard timeout 20초(초안), 결과 화면 표시 한도 8초(spec 초안 값)를 분리한다. 표시 한도는 **앱이 결과 화면에 들어온 시각(`resultOpenedAt`)부터** 센다(spec Clarifications 2026-10-22). 앱은 `resultOpenedAt + 8초` 안에 `GENERATED`를 받으면 문장을 띄우고 그 시각을 `shownOnResultAt`으로 남긴다. 그때까지 못 받으면 자리를 접고, 그 뒤 도착한 문장은 011 상세에서만 보인다. 결과 화면을 다시 열면 `shownOnResultAt`이 있는 run만 문장을 다시 보여 준다(US2-5). 재시도는 1회(spec 초안 값)이며 대상은 timeout·연결 오류·5xx·429다. 429는 `Retry-After`가 남은 hard timeout 안이면 기다리고, 아니면 바로 실패로 본다. 4xx(429 제외)는 재시도하지 않는다. 최종 상태는 두 시도 모두 timeout이면 `TIMED_OUT`, 그 외 실패면 `FAILED`다. 서버의 `displayOnResult`(`latencyMs ≤ 8000`)는 원인 분석용 보조 지표로만 남기고 표시 판단에 쓰지 않는다.
-- **Rationale**: US2-1은 늦게 도착한 문장을 011에서 보여 주라고 하므로 8초에서 연결을 끊으면 안 된다. 사용자가 체감하는 시간은 결과 화면 진입부터라서 FR-014와 SC-001을 같은 기준으로 맞췄다. 서버 반영이 늦어 요청이 늦게 나가도 결과 화면에서 문장이 한참 뒤 튀어나오지 않는다. 재열람 때 같은 판단이 나오도록 처음 띄운 시각(`shownOnResultAt`)을 기준으로 삼는다.
-- **Alternatives considered**: 8초에서 요청을 취소하면 늦은 문장을 잃는다. 첫 요청 시각(`firstSentAt`) 기준은 동기화가 늦을 때 화면 진입 수십 초 뒤에도 문장이 뜰 수 있어 clarify에서 버렸다.
-- **측정 달리기(2026-10-30 결정)**: 측정(`ASSESSMENT`) run은 009 결과 화면이 곧바로 003 측정 결과 화면으로 넘기고, 003 화면에는 AI 자리가 없다. 서버 worker도 측정 결과(`measurement_results`, 체감 강도 입력 뒤 저장)가 서버에 올라올 때까지 그 요청을 집지 않으므로(T029) 결과 화면 진입 8초 안에 문장이 올 수 없다. 그래서 측정 run은 결과 화면 8초 기준을 쓰지 않는다. 앱은 측정 run에 `resultOpenedAt`·`shownOnResultAt`과 결과 화면 polling을 만들지 않고, 유효 측정의 문장은 011 상세(증분 조회)에서만 보인다. SC-001 분모에서도 빠진다(`resultOpenedAt`이 없으므로 R13 집계식 그대로). 기기에 저장된 측정 결과가 무효면 서버 응답을 기다리지 않고 `NOT_APPLICABLE`로 본다(spec Edge Cases). 검토한 다른 방법: 8초 기준점을 측정 결과 저장 시각으로 옮기는 안은 003 측정 결과 화면에 AI 자리를 새로 그려야 해서(003 화면 소유) 이번 범위에서 뺐다. 003에 자리를 두기로 하면 그때 기준점을 측정 결과 저장 시각으로 잡는다.
+- **Decision**: 시도별 hard timeout 20초(초안), 결과 화면 표시 한도 15초(spec 초안 값, 2026-10-30 8초에서 늘림)를 분리한다. 표시 한도는 **앱이 결과 화면에 들어온 시각(`resultOpenedAt`)부터** 센다(spec Clarifications 2026-10-22). 앱은 `resultOpenedAt + 15초` 안에 `GENERATED`를 받으면 문장을 띄우고 그 시각을 `shownOnResultAt`으로 남긴다. 그때까지 못 받으면 자리를 접고, 그 뒤 도착한 문장은 011 상세에서만 보인다. 결과 화면을 다시 열면 `shownOnResultAt`이 있는 run만 문장을 다시 보여 준다(US2-5). 재시도는 1회(spec 초안 값)이며 대상은 timeout·연결 오류·5xx·429다. 429는 `Retry-After`가 남은 hard timeout 안이면 기다리고, 아니면 바로 실패로 본다. 4xx(429 제외)는 재시도하지 않는다. 최종 상태는 두 시도 모두 timeout이면 `TIMED_OUT`, 그 외 실패면 `FAILED`다. 서버의 `displayOnResult`(`latencyMs ≤ 8000`)는 원인 분석용 보조 지표로만 남기고 표시 판단에 쓰지 않는다.
+- **Rationale**: US2-1은 늦게 도착한 문장을 011에서 보여 주라고 하므로 15초에서 연결을 끊으면 안 된다. 사용자가 체감하는 시간은 결과 화면 진입부터라서 FR-014와 SC-001을 같은 기준으로 맞췄다. 서버 반영이 늦어 요청이 늦게 나가도 결과 화면에서 문장이 한참 뒤 튀어나오지 않는다. 재열람 때 같은 판단이 나오도록 처음 띄운 시각(`shownOnResultAt`)을 기준으로 삼는다.
+- **Alternatives considered**: 15초에서 요청을 취소하면 늦은 문장을 잃는다. 첫 요청 시각(`firstSentAt`) 기준은 동기화가 늦을 때 화면 진입 수십 초 뒤에도 문장이 뜰 수 있어 clarify에서 버렸다.
+- **측정 달리기(2026-10-30 결정)**: 측정(`ASSESSMENT`) run은 009 결과 화면이 곧바로 003 측정 결과 화면으로 넘기고, 003 화면에는 AI 자리가 없다. 서버 worker도 측정 결과(`measurement_results`, 체감 강도 입력 뒤 저장)가 서버에 올라올 때까지 그 요청을 집지 않으므로(T029) 결과 화면 진입 15초 안에 문장이 올 수 없다. 그래서 측정 run은 결과 화면 15초 기준을 쓰지 않는다. 앱은 측정 run에 `resultOpenedAt`·`shownOnResultAt`과 결과 화면 polling을 만들지 않고, 유효 측정의 문장은 011 상세(증분 조회)에서만 보인다. SC-001 분모에서도 빠진다(`resultOpenedAt`이 없으므로 R13 집계식 그대로). 기기에 저장된 측정 결과가 무효면 서버 응답을 기다리지 않고 `NOT_APPLICABLE`로 본다(spec Edge Cases). 검토한 다른 방법: 15초 기준점을 측정 결과 저장 시각으로 옮기는 안은 003 측정 결과 화면에 AI 자리를 새로 그려야 해서(003 화면 소유) 이번 범위에서 뺐다. 003에 자리를 두기로 하면 그때 기준점을 측정 결과 저장 시각으로 잡는다.
 
 ## R8. 멱등과 worker 복구
 
@@ -144,9 +144,10 @@ GMS가 JSON 모드를 지원하는지는 R10의 확인 항목이다. 지원하�
 
 ## R9. 앱으로 결과 전달
 
-- **Decision**: FCM을 쓰지 않는다. 결과 화면(009)에 AI 자리가 보이는 동안만 `GET /me/runs/{runId}/feedback`을 1초 간격으로 부른다. 종료 조건은 최종 상태 수신, `resultOpenedAt + 8초` 경과, 화면 이탈 중 먼저 오는 것이다. 8초가 지나면 AI 자리를 접고 polling을 멈춘다. run이 아직 서버에 반영되지 않았으면 polling하지 않고 `SyncCoordinator` ack를 기다린다. "반영"은 그 run의 run 영역(start·tracking·report·judgement) outbox 행이 모두 ack된 상태다. 같은 run을 `entityId`로 쓰는 다른 종류 행(010 반응)이 남아 있어도 run은 `SYNCED`가 된다(2026-10-30, 반응 행이 run을 `PENDING`에 묶어 polling이 시작되지 않던 문제 수정). 그 밖의 시점에는 011 상세 진입, 앱 시작 증분 동기화(`GET /me/feedback?cursor`)로 Room을 채운다.
+- **Decision**: FCM을 쓰지 않는다. 결과 화면(009)에 AI 자리가 보이는 동안만 `GET /me/runs/{runId}/feedback`을 1초 간격으로 부른다(한도 15초라 결과 화면 하나에 최대 15회 남짓). 종료 조건은 최종 상태 수신, `resultOpenedAt + 15초` 경과, 화면 이탈 중 먼저 오는 것이다. 15초가 지나면 AI 자리를 접고 polling을 멈춘다. run이 아직 서버에 반영되지 않았으면 polling하지 않고 `SyncCoordinator` ack를 기다린다. "반영"은 그 run의 run 영역(start·tracking·report·judgement) outbox 행이 모두 ack된 상태다. 같은 run을 `entityId`로 쓰는 다른 종류 행(010 반응)이 남아 있어도 run은 `SYNCED`가 된다(2026-10-30, 반응 행이 run을 `PENDING`에 묶어 polling이 시작되지 않던 문제 수정). 그 밖의 시점에는 011 상세 진입, 앱 시작 증분 동기화(`GET /me/feedback?cursor`)로 Room을 채운다.
 - **Rationale**: 피드백은 사용자에게 알리는 알림이 아니라 열려 있는 화면을 채우는 데이터다. 길어야 10초 남짓의 polling이 FCM token 관리·전달 지연보다 단순하다. 화면이 닫힌 뒤 도착한 문장은 011에서 열 때 받아도 FR-004를 만족한다.
-- **Alternatives considered**: FCM data message는 token 등록(012 담당)과 Doze 지연이 끼고, 화면이 떠 있을 때의 8초 경험을 더 좋게 만들지 못한다. long polling은 Spring MVC thread를 오래 잡고 이득이 작다. SSE·WebSocket은 이 기능 하나에는 과하다.
+- **늦게 온 결과 다시 받기(2026-10-30)**: 결과 화면 polling이 한도(15초)에 끝나면 그 뒤 생성된 결과는 증분 조회(`GET /me/feedback?cursor`)가 다음 동기화 때 받지만, 동기화가 다시 돌 때까지(실측에서는 앱 재시작까지) 011 상세에 대기 문구가 남았다. 그래서 (1) 011 상세를 열 때 그 run의 결과가 없거나 `PENDING`·`REQUESTING`이면 `GET /me/runs/{runId}/feedback`을 한 번 부르고, (2) 증분 조회 뒤 끝난 지 24시간 안의 동기화된 동의 run 중 결과가 없거나 진행 중인 최근 3개를 같은 방식으로 한 번씩 받는다. 같은 run은 30초 안에 다시 묻지 않는다(기기 메모리 기준). 측정 무효 run과 AI 동의 참조가 없는 run은 묻지 않는다. 증분 조회만으로 충분하지 않은 이유는 그사이 동기화가 돌지 않으면 받을 기회가 없기 때문이다.
+- **Alternatives considered**: FCM data message는 token 등록(012 담당)과 Doze 지연이 끼고, 화면이 떠 있을 때의 15초 경험을 더 좋게 만들지 못한다. long polling은 Spring MVC thread를 오래 잡고 이득이 작다. SSE·WebSocket은 이 기능 하나에는 과하다.
 
 ## R10. GMS provider 확인 항목과 임시 기본값
 
@@ -154,11 +155,11 @@ GMS가 JSON 모드를 지원하는지는 R10의 확인 항목이다. 지원하�
 | --- | --- | --- | --- |
 | endpoint·인증 | **확인됨**. SSAFY GMS는 원 공급자 API 앞에 경로를 붙인 프록시다. OpenAI 모델은 `https://gms.ssafy.io/gmsapi/api.openai.com/v1` 아래 Chat Completions(`/chat/completions`)·Responses(`/responses`)를 그대로 받는다. 인증은 `Authorization: Bearer <GMS 키>`이며 키는 외부에 노출하지 않는다. | GMS 공식 가이드 `https://gms.ssafy.io/api/v1/guides`, `https://gms.ssafy.io/api/v1/guides/gpt-4o-mini`. 2026-10-28 실제 호출로도 확인했다(아래 동작 확인). | **2026-10-30 변경**: `feedback.gms.base-url`은 전체 POST endpoint이고 기본값은 `https://gms.ssafy.io/gmsapi/api.openai.com/v1/responses`다. 전에는 기본값이 `.../v1`에서 끝나 adapter가 경로 없이 POST해 호출이 실패했다. 키는 `LEARNRUN_FEEDBACK_GMS_API_KEY` 환경 변수로만 받는다. |
 | 요청 형식 | **확인됨, 2026-10-30 Responses API로 변경**. 팀이 실제로 쓰는 호출은 `POST .../v1/responses`에 `{"model":"gpt-6-luna","input":"..."}`다. OpenAI Responses API와 같은 파라미터를 받는다. | 같은 가이드, 팀 사용 예(2026-10-30) | adapter는 Responses 형식으로 보낸다: `model`, `instructions`(지시문 = `RenderedPrompt.system`), `input`(입력 요약 = `RenderedPrompt.user`), `max_output_tokens` 1000(추론 모델은 추론 토큰도 여기에 넣는다). 응답은 `output[]` 중 `type=message`의 `content[]`에서 `type=output_text`인 `text`를 순서대로 이어 붙여 `ProviderOutputParser`에 넘긴다. `temperature`는 추론 모델이 받지 않을 수 있어 보내지 않는다. 계약(port)은 바꾸지 않는다. |
-| 모델 | **목록 확인, 팀 사용 모델 `gpt-6-luna`(2026-10-30)**. 가이드 목록은 수시로 바뀐다. 큰 모델·pro 모델은 크레딧 소모가 크고 응답이 길다는 경고가 있다. | 같은 가이드, 팀 사용 예 | 코드 기본값은 비워 두고 서버 환경 변수 `LEARNRUN_FEEDBACK_GMS_MODEL=gpt-6-luna`로 정한다(`infra/dev-server/server.env.example` 주석). 한국어 품질·p95 지연(8초 안, SC-001)은 켠 뒤 지표로 본다. |
+| 모델 | **목록 확인, 팀 사용 모델 `gpt-6-luna`(2026-10-30)**. 가이드 목록은 수시로 바뀐다. 큰 모델·pro 모델은 크레딧 소모가 크고 응답이 길다는 경고가 있다. | 같은 가이드, 팀 사용 예 | 코드 기본값은 비워 두고 서버 환경 변수 `LEARNRUN_FEEDBACK_GMS_MODEL=gpt-6-luna`로 정한다(`infra/dev-server/server.env.example` 주석). 한국어 품질·p95 지연(15초 안, SC-001)은 켠 뒤 지표로 본다. |
 | JSON 응답 모드 | **미확인**. GMS 문서에 Responses API의 `text.format`(json_object·json_schema) 언급은 없다. | 같은 가이드(언급 없음) | 확인 전까지 지시문으로 JSON을 요청하고 파싱 실패는 `FORMAT`으로 탈락시킨다(R5). `text.format`은 지원하지 않는 모델이 400을 돌려주면 피드백 전체가 `FAILED`가 되므로 보내지 않는다. 실제 호출로 확인하면 adapter에서만 켠다. |
 | rate limit·quota·비용 | **일부 확인**. 분당 요청·토큰 한도는 공개되지 않았다. 키마다 크레딧과 만료 시각이 있고 `GET https://gms.ssafy.io/gmsapi/key-info`로 총량·사용량·잔량·만료 시각(KST)을 볼 수 있다. 팀 키는 총 1,372,000 크레딧, 만료 2026-12-11 23:00 KST다(2026-10-28 조회). 크레딧 단위와 집계 시점은 공개되지 않았다. 23토큰 호출 뒤에도 사용량이 0으로 보여, 소량은 반올림되거나 늦게 집계되는 것으로 보인다. | 같은 가이드(Quickstart) | 공식 한도가 없어 "공식 한도의 70%"를 계산할 수 없다. 지금 초안 값(worker 동시 실행 2, 초당 1회, 일일 상한 없음)을 유지하고, 운영 전에 키의 크레딧 양·만료일과 한도를 SSAFY 운영 측에 확인한다. 키 만료(2026-12-11)는 운영 위험이라 출시 일정과 비교하고, 만료 전 키 갱신 절차를 운영 문서에 남긴다. |
 | 입력 보관·학습 사용·국외 처리 | **미확인**. 가이드 어디에도 보관 기간·로그·학습 사용·국외 이전 문구가 없다. endpoint 경로(`/gmsapi/api.openai.com/...`)로 보아 요청은 원 공급자(미국 OpenAI 등)로 넘어가 국외에서 처리될 것으로 추정된다. | 가이드(언급 없음), endpoint 구조로 추정 | SSAFY 운영 측 확인이 필요하다(001 research 9와 같은 항목). 확인 전에는 운영 환경에서 외부 호출을 켜지 않는다. 국외 처리가 맞으면 001 동의 문구의 수신자·국외 이전 고지를 바꾸고 R4 파일 버전도 올린다(S15P31E104-279와 함께 본다). |
-| 한국어 품질·응답 시간 | **미확인**. | - | 모델 후보로 실제 호출을 해 봐야 한다. p95가 8초를 넘으면 SC-001을 못 맞추므로 모델 교체나 출력 길이 축소를 검토한다. |
+| 한국어 품질·응답 시간 | **미확인**. | - | 모델 후보로 실제 호출을 해 봐야 한다. p95가 15초를 넘으면 SC-001을 못 맞추므로 모델 교체나 출력 길이 축소를 검토한다. |
 
 - **동작 확인(2026-10-28)**: 팀 GMS 키로 최소 호출을 했다. `key-info`는 HTTP 200(0.1초)이었다. gpt-4o-mini Chat Completions 1회(개인정보 없는 고정 문장 "'확인'이라는 한 단어로만 답해 주세요.", `max_tokens` 10, temperature 0)는 HTTP 200, 1.78초, 실제 모델 `gpt-4o-mini-2024-07-18`, 토큰 입력 21·출력 2로 "확인"이라고 답했다. endpoint·Bearer 인증·OpenAI 형식 요청이 그대로 동작한다. JSON 응답 모드·한국어 해요체 품질·응답 시간 분포는 이 호출로 확인하지 않았다. 키 값은 저장소·문서·로그에 남기지 않는다.
 - **운영 활성화 조건**: 위 표의 미확인 항목 중 보관·학습 사용·국외 처리(법무·운영 확인)와 JSON 응답 모드·모델 품질(실제 호출 확인)이 끝나기 전에는 `feedback.provider=fake`를 유지한다. `LEARNRUN_FEEDBACK_PROVIDER=gms`와 `LEARNRUN_FEEDBACK_GMS_MODEL`·`LEARNRUN_FEEDBACK_GMS_API_KEY`가 모두 있어야 `FeedbackProviderConfig`가 GMS adapter를 고르고, 하나라도 비면 기동 경고 뒤 fake를 쓴다(`FeedbackProviderConfigTest`). provider와 별개로, 입력 항목 파일이 현재 `AI_FEEDBACK` 동의 문구와 맞지 않으면 기동 가드와 worker가 피드백 생성을 멈춘다(R4). 개발 서버에서 켜는 일은 사람이 서버 `server.env`에 값을 넣어 한다(레포에 키를 두지 않는다).
@@ -184,7 +185,7 @@ GMS가 JSON 모드를 지원하는지는 R10의 확인 항목이다. 지원하�
 
 ## R13. "도움이 됐어요" 측정(SC-007)
 
-- **Decision**: 009 AI 자리에 "도움이 됐어요" 버튼 하나를 둔다. 앱은 동의 상태 run의 AI 자리가 결과 화면에 처음 들어온 시각(`resultOpenedAt`), 문장이 결과 화면에 처음 보인 시각(`shownOnResultAt`), 버튼을 누른 시각(`helpfulAt`)을 `feedback_reactions`에 저장하고 outbox로 `PUT /me/runs/{runId}/feedback/reaction`에 올린다. 한 번 누르면 되돌리지 않는다(초안). SC-007은 `helpfulAt != null` 수 ÷ `shownOnResultAt != null` 수다. 011 상세에서만 본 문장은 분모에 넣지 않는다. SC-001은 `resultOpenedAt != null`인 run 중 `shownOnResultAt - resultOpenedAt ≤ 8초`인 비율이다. 8초 전에 화면을 나가 문장을 못 본 run도 분모에 넣는다(보수적 집계, 초안).
+- **Decision**: 009 AI 자리에 "도움이 됐어요" 버튼 하나를 둔다. 앱은 동의 상태 run의 AI 자리가 결과 화면에 처음 들어온 시각(`resultOpenedAt`), 문장이 결과 화면에 처음 보인 시각(`shownOnResultAt`), 버튼을 누른 시각(`helpfulAt`)을 `feedback_reactions`에 저장하고 outbox로 `PUT /me/runs/{runId}/feedback/reaction`에 올린다. 한 번 누르면 되돌리지 않는다(초안). SC-007은 `helpfulAt != null` 수 ÷ `shownOnResultAt != null` 수다. 011 상세에서만 본 문장은 분모에 넣지 않는다. SC-001은 `resultOpenedAt != null`인 run 중 `shownOnResultAt - resultOpenedAt ≤ 15초`인 비율이다. 15초 전에 화면을 나가 문장을 못 본 run도 분모에 넣는다(보수적 집계, 초안).
 - **Rationale**: SC-007은 "결과 화면에서 문장을 본 사용자 중" 비율이라 노출 기록이 분모로 필요하다. SC-001은 결과 화면 진입 시각이 있어야 체감 시간을 잴 수 있다. offline에서도 잃지 않도록 001 outbox를 탄다. 서버에 요청 행이 아직 없으면 409 `FEEDBACK_NOT_READY`로 거절하고, 앱은 그 반응 행만 따로 늦춰 다시 보낸다(행 단위 대기). 이 대기는 계정의 다른 outbox 전송을 막지 않는다. 8번 넘게 거절되면 그 반응은 버린다(2026-10-30). 측정 run은 결과 화면에 AI 자리가 없어 반응을 만들지 않는다(R7). 무효 측정 run에 이미 쌓인 반응 행은 보내지 않고 지운다(서버가 요청 행을 지우므로 영원히 409다).
 - **Alternatives considered**: 좋아요·싫어요 두 버튼은 spec에 없는 UI다. 외부 analytics SDK는 건강 관련 문맥을 제3자에게 보내게 되어 제외했다.
 
@@ -192,7 +193,7 @@ GMS가 JSON 모드를 지원하는지는 R10의 확인 항목이다. 지원하�
 
 | 값 | 초안 | 위치 |
 | --- | --- | --- |
-| 결과 화면 표시 한도 | 8초(결과 화면 진입부터) | 앱 설정 `FeedbackConfig.displayDeadline`. 서버 `feedback.display-deadline`은 보조 지표 `displayOnResult` 계산에만 쓴다 |
+| 결과 화면 표시 한도 | 15초(결과 화면 진입부터) | 앱 설정 `FeedbackConfig.displayDeadline`. 서버 `feedback.display-deadline`은 보조 지표 `displayOnResult` 계산에만 쓴다 |
 | 시도별 hard timeout | 20초 | `feedback.gms.timeout` |
 | 재시도 | 1회 | `feedback.max-attempts=2` |
 | 문장 수·길이 | 1~2개, 각 60자 | validator 설정 |

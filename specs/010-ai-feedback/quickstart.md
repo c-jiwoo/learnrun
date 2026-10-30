@@ -32,7 +32,7 @@ cd ../android
 | 5 | US1-5, FR-012 | 고칠 점 VARIATION, 추천 MAINTENANCE | `OK(["다음엔 한 단계 올려 도전해 봐요."], CHALLENGE)` | 상태·사유 | `REJECTED`, `ACTION_MISMATCH`. 결과 화면은 고칠 점만 |
 | 6 | US1-6, FR-004 | 1과 같음, 결과 화면을 바로 닫음 | `SLOW(3000)` | 011 상세 | 3초 뒤 상세에 같은 문장. 재열람 시 `feedback_requests` 행 수 1 그대로 |
 | 7 | US1-7, FR-016 | 1과 같음 | `SLOW(2000)` | 결과 화면 스크린샷 비교(도착 전·후) | 고칠 점·체감 강도 입력의 y 좌표가 같다 |
-| 8 | US2-1, FR-014 | `MAINTENANCE` | `SLOW(12000)` | 결과 화면, 011 상세 | 결과 화면 진입 8초 동안 로딩 표시, 8초에 오류 문구 없이 자리 접힘·polling 종료. 생성 후 `GENERATED`(보조 지표 `displayOnResult=false`), `shownOnResultAt` 없음, 011에서만 보임. 결과 화면을 다시 열어도 문장 없음 |
+| 8 | US2-1, FR-014 | `MAINTENANCE` | `SLOW(17000)` | 결과 화면, 011 상세 | 결과 화면 진입 15초 동안 로딩 표시, 15초에 오류 문구 없이 자리 접힘·polling 종료. 생성 후 `GENERATED`(보조 지표 `displayOnResult=false`), `shownOnResultAt` 없음, 011에서만 보임. 결과 화면을 다시 열어도 문장 없음 |
 | 9 | US2-2, FR-015 | `MAINTENANCE` | `ERROR(HTTP_5XX)`, `ERROR(HTTP_5XX)` | 상태 | `attempts=2`, `FAILED`, `failureReason=HTTP_5XX`. 사용자 오류 메시지 없음 |
 | 10 | US2-2 | `MAINTENANCE` | `ERROR(HTTP_5XX)`, `OK([...])` | 상태 | 두 번째 시도에서 `GENERATED` |
 | 11 | R7 | `MAINTENANCE` | `SLOW(25000)`, `SLOW(25000)` | 상태 | `TIMED_OUT` |
@@ -56,7 +56,7 @@ cd ../android
 | 29 | R4 | 동의 문구 버전만 올린 서버 설정 | – | 서버 재기동 | `generationEnabled=false`, `reason=INPUT_ITEMS_VERSION_MISMATCH` |
 | 30 | US1-8, FR-006 | `INTERVAL`(계획 6, 끝낸 5, 빠른 구간 평균 0.75, 통과) | `OK(["빠른 구간을 평균 75% 지켰어요."], MAINTENANCE)` | input_summary | `intervalFastAverageRatio=0.75`, `intervalPassed=true`, `intervalFinishedSegments=5`, `intervalPlannedSegments=6`, `intervalCompleted=true`. 인터벌이 아닌 샘플은 다섯 값 모두 null. `judgeable=false` 인터벌 샘플은 `intervalFastAverageRatio`·`intervalPassed`가 null이고 문장에 달성 여부가 없다(있으면 `NUMBER_MISMATCH`·`ACTION_MISMATCH`로 탈락) |
 | 31 | US3-5, FR-023, SC-008 | 1의 결과가 있는 계정 | – | `AI_FEEDBACK` 철회 → `FeedbackRetentionJob` 수동 실행 | 그 계정 요청의 `inputSummary`·`rawResponse`·`validation`·표본 링크 null/삭제, `purgeReason=CONSENT_WITHDRAWN`. `feedback_results.sentences`·상태 유지. 다른 계정 행은 그대로 |
-| 32 | US2-3, FR-014 | `OFFLINE_PENDING`, 결과 화면 진입 20초 뒤 sync | `OK` 300ms | 결과 화면 | 진입 8초에 자리 접힘. 그 뒤 생성된 문장은 결과 화면에 뜨지 않고 011에서만 보임 |
+| 32 | US2-3, FR-014 | `OFFLINE_PENDING`, 결과 화면 진입 20초 뒤 sync | `OK` 300ms | 결과 화면 | 진입 15초에 자리 접힘. 그 뒤 생성된 문장은 결과 화면에 뜨지 않고 011에서만 보임 |
 | 33 | US3-5, FR-023 | 31과 같은 계정이 철회 뒤 재동의하고 새 run을 끝냄 | `OK` | 정리 실행 | 철회한 동의 행에 묶인 옛 요청만 `CONSENT_WITHDRAWN`으로 정리, 재동의 뒤 새 동의 행으로 만든 요청의 `inputSummary`는 남음 |
 | 34 | FR-008, R4 | 아무 샘플, provider=`gms` 설정, `pendingConsentUpdate`가 남은 항목 파일 | – | 서버 기동 뒤 달리기 | `generationEnabled=false`, `reason=INPUT_ITEMS_PENDING_CONSENT`, 외부 호출 0, 요청 `PAUSED` |
 
@@ -98,7 +98,7 @@ cd server
 
 ## 지표 확인
 
-- SC-001: `resultOpenedAt`이 있는 run 중 `shownOnResultAt - resultOpenedAt ≤ 8초` 비율(결과 화면 진입부터 문장 표시까지). 원인 분석용으로 서버 기준 `displayOnResult=true` 비율과 서버 반영 지연(`feedback_requests.createdAt - run 종료`)을 따로 본다.
+- SC-001: `resultOpenedAt`이 있는 run 중 `shownOnResultAt - resultOpenedAt ≤ 15초` 비율(결과 화면 진입부터 문장 표시까지). 원인 분석용으로 서버 기준 `displayOnResult=true` 비율과 서버 반영 지연(`feedback_requests.createdAt - run 종료`)을 따로 본다.
 - SC-004: 운영 표본 50건의 `UNSUITABLE` 비율 ≤ 5%.
 - SC-005: 8·9·11·13 시나리오에서 결과 화면의 다른 항목이 모두 정상인지 Compose UI test로 확인.
 - SC-007: `helpfulAt` 수 ÷ `shownOnResultAt` 수.
