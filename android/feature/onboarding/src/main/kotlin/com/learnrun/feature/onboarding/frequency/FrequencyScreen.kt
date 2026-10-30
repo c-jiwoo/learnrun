@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,15 +19,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.component.LearnRunCard
-import com.learnrun.core.designsystem.component.LearnRunChoiceChip
 import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
-import com.learnrun.core.designsystem.component.LearnRunSoftIconTile
 import com.learnrun.core.designsystem.component.LearnRunSquareKey
 import com.learnrun.core.designsystem.component.diorama.FirstRunScene
 import com.learnrun.core.designsystem.component.enterUp
@@ -111,21 +105,6 @@ fun FrequencyScreen(
                     tags = FrequencyTestTags.stepper,
                     unit = stringResource(R.string.onboarding_frequency_times),
                 )
-                // 고를 수 있는 범위 눈금. 숫자는 −/+로만 바꾸고 눈금은 보여 주기만 한다.
-                Row(
-                    modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
-                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-                ) {
-                    range.forEach { n ->
-                        LearnRunChoiceChip(
-                            text = n.toString(),
-                            selected = n == state.count,
-                            onClick = null,
-                            numeric = true,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
                 Text(
                     text = stringResource(R.string.onboarding_frequency_range, range.first, range.last),
                     style = LearnRunTheme.typography.caption,
@@ -133,49 +112,8 @@ fun FrequencyScreen(
                 )
             }
         }
-        FlagsNote(count = state.count, modifier = Modifier.enterUp(delayMillis = LearnRunTheme.motion.staggerMillis * 2))
         if (state.saveFailed) {
             OnboardingNotice(stringResource(R.string.onboarding_save_failed))
-        }
-    }
-}
-
-/** 주간 빈도만큼 이번 주 깃발을 모은다는 안내 카드(Figma 209). 요일은 정하지 않는다. */
-@Composable
-private fun FlagsNote(
-    count: Int,
-    modifier: Modifier = Modifier,
-) {
-    val colors = LearnRunTheme.colors
-    val spacing = LearnRunTheme.spacing
-    LearnRunCard(modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.section)) {
-        Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalAlignment = Alignment.CenterVertically) {
-                LearnRunSoftIconTile(
-                    icon = DesignR.drawable.ic_lucide_flag,
-                    background = colors.cautionBackground,
-                    lip = colors.cautionLip,
-                    tint = colors.danger.end,
-                )
-                Text(
-                    text = stringResource(R.string.onboarding_frequency_flags_title, count),
-                    style = LearnRunTheme.typography.label,
-                    color = colors.textPrimary,
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    painter = painterResource(DesignR.drawable.ic_lucide_flag),
-                    contentDescription = null,
-                    tint = colors.primaryText,
-                    modifier = Modifier.size(LearnRunTheme.sizes.iconSmall),
-                )
-                Text(
-                    text = stringResource(R.string.onboarding_frequency_flags_body),
-                    style = LearnRunTheme.typography.caption,
-                    color = colors.textStrong,
-                )
-            }
         }
     }
 }

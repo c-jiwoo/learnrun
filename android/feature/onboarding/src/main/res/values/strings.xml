@@ -89,8 +89,6 @@
     <string name="onboarding_frequency_unit">주 %1$d회</string>
     <string name="onboarding_frequency_times">회</string>
     <string name="onboarding_frequency_range">%1$d번에서 %2$d번 사이로 정할 수 있어요</string>
-    <string name="onboarding_frequency_flags_title">이번 주에 깃발 %1$d개를 모아요</string>
-    <string name="onboarding_frequency_flags_body">요일은 정하지 않아요. 그 주 안에 편한 날 달리면 돼요.</string>
     <string name="onboarding_frequency_decrease">한 번 줄이기</string>
     <string name="onboarding_frequency_increase">한 번 늘리기</string>
     <string name="onboarding_complete_failed">온보딩을 마치지 못했어요. 다시 눌러 주세요</string>
