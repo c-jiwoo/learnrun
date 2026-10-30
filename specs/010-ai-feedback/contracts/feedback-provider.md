@@ -74,11 +74,11 @@ POST https://gms.ssafy.io/gmsapi/api.openai.com/v1/responses
 Authorization: Bearer <LEARNRUN_FEEDBACK_GMS_API_KEY>
 Content-Type: application/json
 
-{"model": "<feedback.gms.model>", "instructions": "<RenderedPrompt.system>", "input": "<RenderedPrompt.user>", "max_output_tokens": 200}
+{"model": "<feedback.gms.model>", "instructions": "<RenderedPrompt.system>", "input": "<RenderedPrompt.user>", "max_output_tokens": 1000}
 ```
 
 - 응답은 `output[]` 가운데 `type`이 `message`인 항목의 `content[]`에서 `type`이 `output_text`인 `text`를 순서대로 이어 붙여 원문(`rawText`)으로 삼고 `ProviderOutputParser`에 넘긴다. `output_text`가 하나도 없으면(오류 envelope·거절 등) 응답 본문 전체를 원문으로 두고 `parsed=null`로 돌려 validator가 `FORMAT`으로 탈락시킨다.
-- `temperature`·`text.format`(JSON 모드)은 보내지 않는다. 추론 모델은 `temperature`를 거절할 수 있고, JSON 모드는 GMS에서 확인되지 않았다(R10). 지원을 확인하면 adapter 안에서만 바꾼다.
+- `max_output_tokens`는 1000이다. 추론 모델은 추론 토큰도 이 상한에 넣으므로 문장 두 개보다 넉넉히 둔다(문장 길이는 validator가 본다). `temperature`·`text.format`(JSON 모드)은 보내지 않는다. 추론 모델은 `temperature`를 거절할 수 있고, JSON 모드는 GMS에서 확인되지 않았다(R10). 지원을 확인하면 adapter 안에서만 바꾼다.
 - 리다이렉트는 따르지 않고 HTTPS만 허용한다(localhost 계약 테스트만 HTTP 허용).
 - 동시 실행 수와 초당 호출 수를 넘는 요청은 adapter 앞의 limiter가 대기시키고, 대기가 hard timeout을 넘으면 `Failure(UNAVAILABLE)`로 본다.
 - 운영 값은 레포에 두지 않는다. 서버 `server.env`에 `LEARNRUN_FEEDBACK_PROVIDER=gms`, `LEARNRUN_FEEDBACK_GMS_MODEL=gpt-6-luna`, `LEARNRUN_FEEDBACK_GMS_API_KEY=<키>`를 넣어야 켜지고, 모델·키 중 하나라도 비면 기동 경고 뒤 fake를 쓴다.
