@@ -89,7 +89,7 @@ DEM 조회가 실패하면 행이 없고 고도 그래프는 "없음"이다.
 | --- | --- | --- |
 | `id`, `runId`, `userId` | Id, Id, Id | |
 | `kind` | `PHOTO` / `AUTO` | 기록당 `AUTO` 최대 1개, `PHOTO` 최대 1개(새로 만들면 교체). 앨범은 `PHOTO`가 있으면 그것을 보인다. |
-| `stageNumber?` | Int | 시작 조건의 선택 단계. 측정은 null. |
+| `stageNumber?` | Int | 시작 조건의 선택 스테이지. 측정은 null. |
 | `elapsedMs` | Long | 달린 시간 표시값. |
 | `inRangeRatioPercent?` | Int | 비율 내림 정수. 비율이 null이면 카드에서 그 줄을 뺀다. |
 | `comparisonText?` | String | 011 RC-07 문구. 사용자가 켰을 때만. |
@@ -102,7 +102,7 @@ DEM 조회가 실패하면 행이 없고 고도 그래프는 "없음"이다.
 
 ## 4. 비교 대상 축하 이력
 
-따로 저장하지 않는다. spec의 "비교 대상 축하 이력"은 011의 **누적 거리 이정표**(`DistanceMilestone`, 011 data-model 2절)와 같은 사실이라 그 엔티티 하나를 쓴다. 011이 대상·처음 넘은 달리기를 정해 행을 만들고, 009는 축하를 보인 뒤 `celebratedAt`만 채운다. 서버 반영은 011의 `POST /me/distance-milestones:sync`(`MARK_CELEBRATED`)로 하며, 서버는 `celebratedAt`이 이미 있으면 기존 값을 유지하고 `DUPLICATE`를 돌려준다.
+따로 저장하지 않는다. spec의 "비교 대상 축하 이력"은 011의 **누적 거리 이정표**(`DistanceMilestone`, 011 data-model 2절)와 같은 사실이라 그 엔티티 하나를 쓴다. 011이 대상·처음 넘은 러닝을 정해 행을 만들고, 009는 축하를 보인 뒤 `celebratedAt`만 채운다. 서버 반영은 011의 `POST /me/distance-milestones:sync`(`MARK_CELEBRATED`)로 하며, 서버는 `celebratedAt`이 이미 있으면 기존 값을 유지하고 `DUPLICATE`를 돌려준다.
 
 ## 5. 짧은 기록 전송 보류 — UploadHold
 

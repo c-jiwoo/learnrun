@@ -37,30 +37,30 @@ fakeDebug 앱의 debug 샘플 주입과 Clock 조작(T087)으로 확인했다. �
 | 순서 | 결과 | 확인 방법·메모 |
 | --- | --- | --- |
 | 1 | 통과 | 기기. 잠금 화면 문구와 "측정 시작" → 첫 측정 안내 화면. 기록·설정 탭 열림 |
-| 2 | 통과 | 기기. 현재 5단계, 이어 달리는 시간, 이번 주 0/3, 다음 기록 유지 18분 |
-| 3 | 통과 | 기기. 첫 회차를 기록 도전으로 바꾸면 "도전 대상: 6단계 · 20분" |
-| 4 | 통과 | 기기. 현재 6단계·2/3, 세 번째 기본 도전 7단계 24분, 유지로 바꾸면 22분 |
+| 2 | 통과 | 기기. 현재 스테이지 5, 이어 달리는 시간, 이번 주 0/3, 다음 기록 유지 18분 |
+| 3 | 통과 | 기기. 첫 러닝을 기록 도전으로 바꾸면 "도전 대상: 스테이지 6 · 20분" |
+| 4 | 통과 | 기기. 현재 스테이지 6·2/3, 세 번째 기본 도전 스테이지 7 24분, 유지로 바꾸면 22분 |
 | 5 | 자동 검증으로 대체 | 샘플 주입이 기존 상태에 이어 붙지 않아 기기에서 재현할 수 없다. `ExtraRunJudgementTest`의 네 번째·다섯 번째 도전 각각 승급 사례로 주당 제한 없음 확인 |
-| 6 | 통과 | 기기. 낮은 단계 선택에서 5단계 20분 선택, 현재 6 유지, 다시 들어오면 기본 6단계 |
+| 6 | 통과 | 기기. 낮은 스테이지 선택에서 스테이지 5 20분 선택, 현재 6 유지, 다시 들어오면 기본 스테이지 6 |
 | 7 | 자동 검증으로 대체 | `ExtraRunJudgementPersistenceTest` "네 번째 도전 통과를 저장하면 관찰 중인 계획은 승급한 4대3과 다음 기록 유지를 내보낸다" |
 | 8 | 자동 검증으로 대체 | `ExtraRunJudgementTest`·`ExtraRunJudgementPersistenceTest`의 재측정 제외 사례(완료 수·사다리·기존 기록 유지) |
-| 9 | 통과 | 기기. 현재 5단계, "판정 중", 시작 화면에서 유지·도전 모두 선택 가능 |
+| 9 | 통과 | 기기. 현재 스테이지 5, "판정 중", 시작 화면에서 유지·도전 모두 선택 가능 |
 | 10 | 자동 검증으로 대체 | `StageCompletionIntegrationTest.delayedPass`. 실제 종료 → PENDING → 실제 report 저장 → 자동 승급(T088). T089 `reportReflection`도 같은 경로를 화면까지 측정 |
-| 11 | 통과 | 기기. 인터벌을 켠 회차를 기록 도전으로 바꾸면 인터벌 해제, 6단계 22분, 돌아오면 다시 기본 선택 |
+| 11 | 통과 | 기기. 인터벌을 켠 러닝을 기록 도전으로 바꾸면 인터벌 해제, 스테이지 6 22분, 돌아오면 다시 기본 선택 |
 | 12 | 자동 검증으로 대체 | `RunSelectionPanelTest.defaultChallengeAllowsIntervalOnlyAfterChoosingMaintenance`, `intervalPickerKeepsKindAndLowerRecordPaceThenChallengeClearsInterval` |
 | 13 | 자동 검증으로 대체 | `StageCompletionIntegrationTest.intervalCompletion`, `IntervalJudgementPersistenceTest`. 유지 1회 인정, 승급 없음 |
-| 14 | 통과 | 기기(`STAGE_MAX_LADDER`). 현재 30단계, "최고 단계에 도달했어요", 시작 화면 도전 자리에 "실력 재기", 유지·인터벌 선택 가능 |
-| 15 | 통과 | 기기(`STAGE_LOWER_SELECTION`, 도달 2026-10-10 토요일). 10-19(세 번째 주)는 제안 없음, 10-26·11-02(네 번째 주 이후)는 "오늘은 낮은 단계로 달려 볼까요?" 표시, 다른 탭에 갔다 오면 다시 나오지 않음. 현재 6단계 유지 |
+| 14 | 통과 | 기기(`STAGE_MAX_LADDER`). 현재 스테이지 30, "최고 스테이지에 도달했어요", 시작 화면 도전 자리에 "실력 재기", 유지·인터벌 선택 가능 |
+| 15 | 통과 | 기기(`STAGE_LOWER_SELECTION`, 도달 2026-10-10 토요일). 10-19(세 번째 주)는 제안 없음, 10-26·11-02(네 번째 주 이후)는 "오늘은 낮은 스테이지로 달려 볼까요?" 표시, 다른 탭에 갔다 오면 다시 나오지 않음. 현재 스테이지 6 유지 |
 
 ### 4. 월요일·시간대 경계
 
 | 조작 | 결과 | 확인 방법·메모 |
 | --- | --- | --- |
-| 2/3 상태에서 다음 월요일 00:00 | 통과 | 기기. 0/3, 현재 6단계 유지 |
-| 일요일 23:50 출발·월요일 00:20 종료 도전 통과 | 자동 검증으로 대체 | `WeekBoundaryTest` "일요일 출발 도전은 월요일 종료해도 지난주에 세고 판정 시각에 승급한다"(T086). debug 메뉴로는 달리기 시각을 정할 수 없다 |
+| 2/3 상태에서 다음 월요일 00:00 | 통과 | 기기. 0/3, 현재 스테이지 6 유지 |
+| 일요일 23:50 출발·월요일 00:20 종료 도전 통과 | 자동 검증으로 대체 | `WeekBoundaryTest` "일요일 출발 도전은 월요일 종료해도 지난주에 세고 판정 시각에 승급한다"(T086). debug 메뉴로는 러닝 시각을 정할 수 없다 |
 | 수요일 주간 빈도 3→4 | 통과 | 기기. 수요일 저장 후 이번 주 0/3 유지, 다음 월요일 0/4. `WeekBoundaryTest`도 통과 |
 | Asia/Seoul → America/Los_Angeles | 통과 | 기기. 월요일 0/3에서 LA로 바꾸면 이전 주 2/3이 다시 표시되고 저장된 run의 소속 주는 그대로 |
-| `STAGE_GOAL_CHANGE_IMMEDIATE` | 통과 | 기기. 현재 7단계 달리는 거리 3.1km, 이번 주 2/3 유지. 교체 이력 사유 GOAL_CHANGE는 `StageReplacementPrepareTest`(§1 실행분)로 확인 |
+| `STAGE_GOAL_CHANGE_IMMEDIATE` | 통과 | 기기. 현재 스테이지 7 달리는 거리 3.1km, 이번 주 2/3 유지. 교체 이력 사유 GOAL_CHANGE는 `StageReplacementPrepareTest`(§1 실행분)로 확인 |
 | RESERVED 재측정 예약 + WATCH 출발 | 자동 검증으로 대체 | `WatchOnlyPrepareStartTest`의 WATCH 교체 적용, 같은 draft 재전달 시 교체 이력·outbox 증가 없음 |
 
 ### T089: 화면 반영 시간
@@ -102,13 +102,21 @@ gradlew.bat test --tests com.learnrun.stage.* --rerun-tasks
 dev에 새 홈 화면(디오라마 섬 지도, !243)이 들어와 `feature/stage` 화면 코드가 크게 바뀌었다. 이 브랜치는 `feature/stage`를 바꾸지 않는다(dev와 차이 없음).
 
 - 1절 594건, Room 연동 268건, 앱 연동 12건, `:feature:stage:testDebugUnitTest` 14건, 2절 서버 139건 모두 다시 통과. ktlint 통과.
-- 기기: fakeDebug에서 `STAGE_SECOND_RUN_CHALLENGE_PASS`를 넣으면 새 홈에 현재 6단계 22분, 7단계 "오늘 추천" 기록 도전 24분이 나오고, 현재 단계 시트에 "이번 주 2회 완료, 목표 3회", 세 번째 7단계 기록 도전 추천이 나온다. 세션 종료 후 원래 계정으로 복원.
+- 기기: fakeDebug에서 `STAGE_SECOND_RUN_CHALLENGE_PASS`를 넣으면 새 홈에 현재 스테이지 6 22분, 스테이지 7 "오늘 추천" 기록 도전 24분이 나오고, 현재 스테이지 시트에 "이번 주 2회 완료, 목표 3회", 세 번째 스테이지 7 기록 도전 추천이 나온다. 세션 종료 후 원래 계정으로 복원.
 - `:feature:stage:connectedDebugAndroidTest`: 35건 중 8건 실패(`StageHomeScreenTest` 6건, `RunSelectionPanelTest` 2건). 새 홈에서 태그 위치·구성이 바뀐 것이 원인이고, dev 자체의 `feature/stage`와 같은 코드이므로 이 브랜치에서 생긴 실패가 아니다. T091로 남긴다.
-- T089: 새 홈은 주간 진행·다음 달리기를 하단 시트로 옮겨서 benchmark의 화면 필드 확인을 홈 첫 화면에 있는 `stage_current_stage`·`stage_axis`·`stage_current_goal`로 바꿨다. 주간·다음 달리기 값은 Activity의 계획 검사에서 그대로 확인한다.
+- T089: 새 홈은 주간 진행·다음 러닝을 하단 시트로 옮겨서 benchmark의 화면 필드 확인을 홈 첫 화면에 있는 `stage_current_stage`·`stage_axis`·`stage_current_goal`로 바꿨다. 주간·다음 러닝 값은 Activity의 계획 검사에서 그대로 확인한다.
   - 첫 화면 `[272, 276, 286, 356, 384, 232, 295, 422, 275, 383]`ms, 중앙값 286, P90 384. **300ms 초과.**
   - report 반영 `[326, 315, 308, 375, 308, 314, 315, 271, 314, 313]`ms, 중앙값 314, P90 326. 1초 기준 통과.
   - 리뷰 반영 뒤 같은 조건으로 다시 잰 값은 첫 화면 중앙값 453·P90 642, report 반영 중앙값 450·P90 530이다. 호스트 부하에 따라 편차가 크며, 첫 화면 초과·report 반영 통과라는 결과는 같다.
   - 구간을 나눠 보면 Room 조회→ViewModel 방출은 18~88ms로 병합 전과 같은 수준이다. 측정 구간의 프레임 수가 병합 전 2~3개에서 37~46개로 늘었고, 첫 프레임 CPU 시간이 270~350ms, 이후 프레임도 50ms 안팎으로 계속 다시 그린다. 새 홈 화면의 구성·그리기 비용이며 쿼리·인덱스 문제가 아니어서 T089 범위(쿼리·인덱스 조정)에서는 바꿀 것이 없다. 300ms 기준은 낮추지 않았고, 새 홈 화면 성능 개선은 T091로 남긴다.
+
+### T091 실기기 측정 (2026-10-30)
+
+- 기기: Galaxy S24+(SM-S926N), Android 17(API 37), 충전 중. 기준 `origin/dev` `d7e722f6`(T091 홈 개선·화면 테스트 정비·baseline profile 포함). serverBenchmark 앱과 `:benchmark`를 `am instrument`로 실행했다(10:20~10:22 KST).
+- 처음 실행은 0건이었다. `StageBenchmarkActivity`의 "스테이지 열기" 버튼이 상태 표시줄 아래에 그려져 실기기에서 터치가 시스템으로 갔다. 측정 화면이 시스템 바를 피해 그리게 고친 뒤 다시 쟀다.
+- `StageBenchmark.firstFrame`: `[94, 93, 101, 106, 108, 102, 101, 101, 87, 103]`ms, 중앙값 101, P90 106. **300ms 통과.**
+- `StageBenchmark.reportReflection`: `[81, 82, 105, 91, 75, 87, 76, 81, 83, 81]`ms, 중앙값 81, P90 91. 1초 통과.
+- `:feature:stage:connectedDebugAndroidTest`: 이 기기에서는 45건 중 43건이 테스트 시작 전에 `NoSuchMethodException: android.hardware.input.InputManager.getInstance`로 멈췄다. Espresso가 Android 17에서 없어진 API를 불러서이며 화면 단언까지 가지 못했다. API 35 에뮬레이터에서 다시 돌려야 T091을 끝낼 수 있다.
 
 ### 남은 것
 

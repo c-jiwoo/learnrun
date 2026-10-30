@@ -2,7 +2,7 @@
 
 **Branch**: `docs/S15P31E104-73` | **Date**: 2026-10-19 | **Spec**: [spec.md](spec.md)
 
-**Input**: `specs/001-foundation/spec.md`의 2026-10-19 공통 계약 개정까지 반영한다. 2026-10-22에 EC2 구성(완료된 Phase 1 변경, research 12절)을 더했다. 공통 계약은 1.1.0이다(002~012 요청을 선택 필드로 더한 minor 개정, [research.md](research.md) 11절).
+**Input**: `specs/001-foundation/spec.md`의 2026-10-19 공통 계약 개정까지 반영한다. 2026-10-22에 EC2 구성(완료된 Phase 1 변경, research 12절)을 더했다. 공통 계약은 1.1.0이다(002~012 요청을 선택 필드로 더한 minor 개정, [research.md](research.md) 11절). 2026-10-30에 US7 기록 초기화를 더했다. 서버 `profile/AccountResetService`·`POST /me/data-reset-challenges`·`POST /me/data-reset`, `users.data_reset_at`·`deletion_challenges.purpose` migration, 앱 `AuthRepository.requestDataReset`·`confirmDataReset`과 설정 > 프로필 확인 시트를 쓴다(research 4절, data-model 18절).
 
 ## Summary
 
@@ -22,7 +22,7 @@
 
 **Target Platform**: phone minSdk 28, compileSdk/targetSdk 37(Android 17 안정판). Galaxy Watch는 Wear OS 3 이상(API 30 이상)을 초기 지원 범위로 두고 SDK 호환성을 별도 검증한다. Health Connect는 phone에서 provider·설치·권한을 검사한다. iOS는 MVP1 범위 밖이다. 서버는 Linux/JDK 21이다.
 
-**CI/CD**: Jenkins(EC2)에서 돌리고 GitLab CI는 쓰지 않는다. `dev` 대상 MR 생성·갱신 때는 소스 브랜치에 최신 `dev`를 합친 결과에서 바뀐 모듈(`android/`, `server/`, `shared/`·`Jenkinsfile` 변경 시 둘 다)만 빌드·테스트하고, `dev` 머지 때 바뀐 모듈을 빌드해 서버는 EC2 개발 서버에 배포(health 실패 시 이전 이미지 유지), 앱은 APK를 Jenkins artifact로 보관한다. 결과는 GitLab commit status로 MR에 표시하고 Mattermost로 알린다. EC2는 nginx·Tailscale을 호스트에 두고 Jenkins·개발 서버(PostgreSQL + API)를 Docker로 띄운다. 공개는 `/api/`와 GitLab webhook 경로뿐이고 Jenkins UI·DB 같은 관리 콘솔은 Tailscale로만 들어가며, 설정은 저장소 `infra/`에서 관리하고 서버는 pull만 한다([research.md](research.md) 12절).
+**CI/CD**: Jenkins(EC2)에서 돌리고 GitLab CI는 쓰지 않는다. `dev` 대상 MR 생성·갱신 때는 소스 브랜치에 최신 `dev`를 합친 결과에서 바뀐 모듈(`android/`, `server/`, `shared/`·`Jenkinsfile` 변경 시 둘 다)만 빌드·테스트하고, `dev` 머지 때 바뀐 모듈을 빌드해 서버는 EC2 개발 서버에 배포(health 실패 시 이전 이미지 유지), 앱은 APK를 Jenkins artifact로 보관한다. 결과는 GitLab commit status로 MR에 표시하고 Mattermost로 알린다. EC2는 nginx·Tailscale을 호스트에 두고 Jenkins·개발 서버(PostgreSQL + API)를 Docker로 띄운다. 공개는 `/api/`와 GitLab webhook 경로뿐이고 Jenkins UI·DB 같은 어드민 콘솔은 Tailscale로만 들어가며, 설정은 저장소 `infra/`에서 관리하고 서버는 pull만 한다([research.md](research.md) 12절).
 
 **Project Type**: Android phone·watch + REST API monorepo. MVVM + 단방향 상태 흐름. `ViewModel → use case/repository → Room`으로 읽고 동기화 결과도 Room을 거쳐 UI에 전달한다. feature에서 Retrofit·DAO를 직접 호출하지 않는다.
 
@@ -118,4 +118,4 @@ infra/                            # EC2 설정(서버는 pull만 한다)
 
 **Structure Decision**: `core/domain`은 Android·Room·Spring에 의존하지 않는다. `scoring`은 범위 안 시간 비율과 변동 폭 계산이며 삭제된 점수·별을 복원하지 않는다. 서버는 Android 모듈을 가져오지 않고 OpenAPI와 공통 fixture로 의미 일치를 검증한다. `core/data`의 플랫폼 adapter를 주입하며 watch에서 phone 전용 Health Connect를 호출하지 않는다.
 
-서버 없이 Room + fake API로 온보딩·목표 예약·stage 규칙·준비·추적·인터벌·피로 감지·리포트·기록 조회·XP·권한 안내·코치 검사·watch 전달을 개발할 수 있다. 실제 Google 검증, 다중 기기 복원, refresh 회전·삭제 차단, 동의 최종 집행, GMS 연동은 서버가 필요하다. MVP1(001~013)은 FCM을 쓰지 않는다. 012 달리기 알림은 로컬 알람이고(012 research R6·R13), FCM은 014(MVP2) 친구 알림이 쓸 때 014가 정한다. fake는 같은 repository 계약을 구현하며 운영 보장을 대신하지 않는다. 홈·탭·설정 그룹은 FR-026/027 그대로 구성하고 첫 유효 측정 전에는 stage를 생성하지 않은 잠금 화면을 보여 준다.
+서버 없이 Room + fake API로 온보딩·목표 예약·stage 규칙·준비·추적·인터벌·피로 감지·리포트·기록 조회·XP·권한 안내·코치 검사·watch 전달을 개발할 수 있다. 실제 Google 검증, 다중 기기 복원, refresh 회전·삭제 차단, 동의 최종 집행, GMS 연동은 서버가 필요하다. MVP1(001~013)은 FCM을 쓰지 않는다. 012 러닝 알림은 로컬 알람이고(012 research R6·R13), FCM은 014(MVP2) 친구 알림이 쓸 때 014가 정한다. fake는 같은 repository 계약을 구현하며 운영 보장을 대신하지 않는다. 홈·탭·설정 그룹은 FR-026/027 그대로 구성하고 첫 유효 측정 전에는 stage를 생성하지 않은 잠금 화면을 보여 준다.

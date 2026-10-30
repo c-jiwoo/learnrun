@@ -1,4 +1,4 @@
-# Implementation Plan: 인터벌 달리기
+# Implementation Plan: 인터벌 러닝
 
 **Branch**: `docs/S15P31E104-73` | **Date**: 2026-10-19 | **Spec**: [spec.md](spec.md)
 
@@ -6,7 +6,7 @@
 
 ## Summary
 
-007은 006 달리기 엔진 위에서 도는 인터벌 정책이다. 시작 전에는 004가 정한 종류·선택 단계와 001 프로필·스테이지 값으로 구간 구성(워밍업 5분, 1분 빠르게 + 2분 천천히 6회, 쿨다운 3분)을 만들어 005 시작 화면의 인터벌 구역에 보여 준다. 달리는 중에는 006의 `RunPolicy` 확장점으로 이동 시간 기준 구간 타이머를 돌리고, 구간마다 목표 페이스 범위를 006 페이스 안내에 넘기고, 전환 10초 전 예고와 전환 안내를 006 음성 큐에 요청한다. 008 피로·과강도 신호로 다음 빠른 구간 목표를 늦추거나 바로 회복 구간으로 바꾼다. 끝나면 구간별 목표 범위 머문 시간 비율, 빠른·회복 평균 달성률, 완료·통과를 계산해 001 `intervals`와 인터벌 요약으로 남기고, 009 결과 화면의 인터벌 섹션에 보여 준다.
+007은 006 러닝 엔진 위에서 도는 인터벌 정책이다. 시작 전에는 004가 정한 종류·선택 스테이지와 001 프로필·스테이지 값으로 구간 구성(워밍업 5분, 1분 빠르게 + 2분 천천히 6회, 쿨다운 3분)을 만들어 005 시작 화면의 인터벌 구역에 보여 준다. 달리는 중에는 006의 `RunPolicy` 확장점으로 이동 시간 기준 구간 타이머를 돌리고, 구간마다 목표 페이스 범위를 006 페이스 안내에 넘기고, 전환 10초 전 예고와 전환 안내를 006 음성 큐에 요청한다. 008 피로·과강도 신호로 다음 빠른 구간 목표를 늦추거나 바로 회복 구간으로 바꾼다. 끝나면 구간별 목표 범위 머문 시간 비율, 빠른·회복 평균 달성률, 완료·통과를 계산해 001 `intervals`와 인터벌 요약으로 남기고, 009 결과 화면의 인터벌 섹션에 보여 준다.
 
 구성·판정 규칙은 순수 Kotlin(`core/domain/interval`)으로 두어 샘플만으로 재계산할 수 있게 한다. 화면 조각(005 구역, 006 패널, 009 섹션)은 `feature/interval`에 두고 앱이 각 화면의 slot에 꽂는다.
 
@@ -86,7 +86,7 @@ android/
 └── feature/interval/src/
     ├── main/kotlin/com/learnrun/feature/interval/
     │   ├── plan/IntervalPlanSection.kt      # 005 시작 화면 인터벌 구역 slot에 들어가는 구성 표시
-    │   ├── run/IntervalRunPanel.kt          # 006 달리기 화면 구간 표시
+    │   ├── run/IntervalRunPanel.kt          # 006 러닝 화면 구간 표시
     │   ├── run/IntervalSegmentsTracker.kt   # IntervalSegmentsReader 구현(006 snapshot의 IntervalView로 갱신)
     │   ├── result/IntervalResultSection.kt  # 009 결과 화면 인터벌 섹션
     │   ├── IntervalHeartRateRecalculator.kt # 013 심박 보충 뒤 재계산

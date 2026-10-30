@@ -63,7 +63,7 @@ async function Metrics() {
         ))}
       </section>
       <section className="flex flex-col gap-md" aria-label="012 지표">
-        <h2 className="text-title text-text-primary">알림·스트릭 지표(012, 최근 4주)</h2>
+        <h2 className="text-title text-text-primary">알림·연속 기록 지표(012, 최근 4주)</h2>
         <div className="grid grid-cols-4 gap-xl">
           {engagement.map((metric) => (
             <MetricCard key={metric.key} metric={metric} />

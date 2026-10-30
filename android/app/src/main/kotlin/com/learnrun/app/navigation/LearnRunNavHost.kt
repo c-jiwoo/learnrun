@@ -58,6 +58,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -281,6 +282,7 @@ object NavigationTestTags {
 // 가입·계정 화면은 Hilt 그래프가 필요해 MainActivity가 signupScreen·accountScreen으로 넘긴다.
 // permissionStateProvider: Hilt 그래프의 port. 없으면(화면 뼈대 테스트) 권한 화면 대신 자리 표시 화면을 그린다.
 // accountScreen·consentSettings·voiceGuideSettings는 뒤로 키가 부를 onBack(이전 화면으로)을 받는다.
+// accountScreen의 onDataReset은 기록 초기화(001 US7)를 마친 뒤 부른다. 쌓인 화면을 비우고 온보딩 첫 화면으로 보낸다.
 // consentSettings: 설정 "개인정보·동의" 화면(US5). Hilt 없이 그리는 테스트는 넘기지 않아 자리 표시 화면이 된다.
 // assessment: 003 측정 결과·제안 저장소. 없으면(화면 뼈대 테스트) 측정 화면 대신 자리 표시 화면을 그린다.
 // stages: 001 스테이지 저장소. 003 재선택 안내가 사다리 예약을 읽는다.
@@ -302,7 +304,7 @@ fun LearnRunNavHost(
     navController: NavHostController = rememberNavController(),
     signedIn: Boolean = true,
     signupScreen: @Composable (onFinished: (newAccount: Boolean) -> Unit) -> Unit = {},
-    accountScreen: (@Composable (SettingsItem, onBack: () -> Unit) -> Unit)? = null,
+    accountScreen: (@Composable (SettingsItem, onBack: () -> Unit, onDataReset: () -> Unit) -> Unit)? = null,
     consentSettings: (@Composable (onBack: () -> Unit) -> Unit)? = null,
     assessment: AssessmentRepository? = null,
     // 017 US4 측정 무효 결과 지도. 끝난 run의 저장 경로를 카카오맵(못 쓰면 지도 배경 없는 경로)으로 그린다. null이면 가상 지도다.
@@ -938,7 +940,7 @@ fun LearnRunNavHost(
                                     launchSingleTop = true
                                 }
                             },
-                            onBack = { navController.popBackStack() },
+                            onBack = { navController.popBackOrStage() },
                             onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
                             modifier = Modifier.testTag("run_start_stage"),
                         )
@@ -970,7 +972,7 @@ fun LearnRunNavHost(
                             launchSingleTop = true
                         }
                     },
-                    onBack = { navController.popBackStack() },
+                    onBack = { navController.popBackOrStage() },
                     onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
                     modifier = Modifier.testTag("run_start_assessment_first"),
                 )
@@ -1000,7 +1002,7 @@ fun LearnRunNavHost(
                             launchSingleTop = true
                         }
                     },
-                    onBack = { navController.popBackStack() },
+                    onBack = { navController.popBackOrStage() },
                     onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
                     modifier = Modifier.testTag("run_start_assessment_reassessment"),
                 )
@@ -1082,9 +1084,13 @@ fun LearnRunNavHost(
                 composable(LearnRunRoutes.settingsItem(item)) {
                     val onBack: () -> Unit = { navController.popBackStack() }
                     when {
-                        // 계정은 프로필 화면 하나에서 닉네임·로그아웃·계정 삭제를 한다(디자인 177~180).
+                        // 계정은 프로필 화면 하나에서 닉네임·로그아웃·기록 초기화·계정 삭제를 한다(디자인 177~180).
                         accountScreen != null && item.group == SettingsGroup.ACCOUNT -> {
-                            accountScreen(item, onBack)
+                            accountScreen(item, onBack) {
+                                navController.navigate(LearnRunRoutes.ONBOARDING) {
+                                    popUpTo(navController.graph.findStartDestination().id) { inclusive = true }
+                                }
+                            }
                         }
 
                         item == SettingsItem.CONSENT && consentSettings != null -> {
@@ -1235,13 +1241,7 @@ private fun LearnRunBottomBar(
         LearnRunNavIsland(
             items = items,
             selectedIndex = selectedIndex,
-            onSelect = { index ->
-                navController.navigate(tabs[index].route) {
-                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                    launchSingleTop = true
-                    restoreState = true
-                }
-            },
+            onSelect = { index -> navController.navigateToTab(tabs[index]) },
             modifier =
                 Modifier
                     .onSizeChanged { onMeasured(with(density) { it.height.toDp() }) }
@@ -1250,6 +1250,19 @@ private fun LearnRunBottomBar(
                     .padding(horizontal = LearnRunTheme.spacing.xl)
                     .padding(top = LearnRunTheme.spacing.sm, bottom = LearnRunTheme.spacing.xxl),
         )
+    }
+}
+
+/**
+ * 하단 탭 이동. 다른 탭은 저장해 둔 화면을 되살린다.
+ * 홈(STAGE)은 시작 화면이라 pop되지 않고, 그 위에 쌓였던 화면(009 결과 등)이 홈 id로 저장된다.
+ * 홈 탭에서 그 상태를 되살리면 결과 화면이 다시 올라와 홈으로 갈 수 없으므로 홈은 되살리지 않는다.
+ */
+internal fun NavController.navigateToTab(tab: TopLevelDestination) {
+    navigate(tab.route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = tab != TopLevelDestination.STAGE
     }
 }
 
@@ -1510,5 +1523,20 @@ private fun DestinationPlaceholder(
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/**
+ * 시작 화면(005)의 뒤로. 첫 실행 흐름(가입 → 온보딩 → 권한 → 배터리 안내 → 측정 모드)은 앞 화면을 모두 지우고 오므로
+ * 뒤에 화면이 없을 수 있다. 그때 popBackStack()만 부르면 백스택이 비어 버리므로 스테이지 홈으로 보낸다.
+ */
+internal fun NavController.popBackOrStage() {
+    if (previousBackStackEntry != null) {
+        popBackStack()
+    } else {
+        navigate(LearnRunRoutes.STAGE) {
+            popUpTo(graph.id) { inclusive = true }
+            launchSingleTop = true
+        }
     }
 }

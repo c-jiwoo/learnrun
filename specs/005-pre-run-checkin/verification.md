@@ -17,7 +17,7 @@ P8 전체 완료를 뜻하는 문서가 아니다. 자동 검증, 외부 구현 
 | --- | --- | --- |
 | 1. 순수 규칙 | PASS | GPS 준비·잠금·PHONE 위치 필수·날씨 규칙과 코치 문구를 자동 검증했다. domain 전체 중 피로 라벨 데이터 없는 평가 1개는 SKIP이다. |
 | 2. 날씨 서버 | PASS | `test --tests 'com.learnrun.weather.*' bootJar` 성공. 4개 클래스 19개 테스트, 실패·오류 0건. 실제 인증키로 서버 endpoint를 호출한 결과는 아니다. |
-| 3. 화면 시나리오 | 자동 검증·APK·린트 PASS / 기기 확인 대기 | 시작 화면 12개·측정 안내 2개·실제 controller와 Room 2개를 포함한 app 전체 97개가 통과했다. phone·watch APK와 린트도 통과했다. 기기 설치와 실제 워치만 전달은 미실행이다. |
+| 3. 화면 시나리오 | 자동 검증·APK·린트 PASS / 에뮬레이터 일부 PASS·FAIL 1·미실행 남음(2026-10-30) | 시작 화면 12개·측정 안내 2개·실제 controller와 Room 2개를 포함한 app 전체 97개가 통과했다. phone·watch APK와 린트도 통과했다. 2026-10-30 에뮬레이터(API 36)에서 PASS 14·대체 5·FAIL 1(21 강풍 안내 반복)·미실행 13(워치·GPS 없음·20/40분 재진입 등). 표는 아래 "T066: quickstart 전체 실행"에 있다. |
 
 ### 실행 명령
 
@@ -100,7 +100,7 @@ cd android
 - `PreRunMetric` 태그로 로컬 로그를 남긴다. 계정 식별자·좌표·통증/피로도 답변은 포함하지 않는다.
 - `SelectionReady.elapsedMs`: 로컬 준비 상태가 처음 나온 때부터 체크인·방식 필수값이 처음 갖춰질 때까지. GPS 준비 여부와 무관하게 종료하고 화면 밖 시간은 제외한다. 이후 GPS를 기다리는 시간은 더하지 않는다.
 - `Started`: 실제 시작 또는 워치 전달 성공 때 초기 프로필 기본값과 방식·PHONE 위치가 같은지 한 번 기록한다. 실패·중복 시작은 기록하지 않는다.
-- 로그를 추가한 것만으로 SC-001 평균 30초·SC-006 80%를 달성했다고 판정하지 않는다. 두 번째 달리기 이후 사용자 표본과 운영 집계는 별도 확인해야 한다. 외부 분석 서버·업로드는 추가하지 않는다.
+- 로그를 추가한 것만으로 SC-001 평균 30초·SC-006 80%를 달성했다고 판정하지 않는다. 두 번째 러닝 이후 사용자 표본과 운영 집계는 별도 확인해야 한다. 외부 분석 서버·업로드는 추가하지 않는다.
 
 ## 완료 처리하지 않는 항목
 
@@ -114,10 +114,67 @@ cd android
 
 자동 검증 결과를 기록해도 quickstart 3절의 기기 설치·실제 워치·GPS 수동 시나리오가 모두 끝난 것은 아니다. 이 부분을 실행하기 전에는 T066과 P8 Jira 이슈를 완료 처리하지 않는다.
 
+#### 2026-10-30 실행(에뮬레이터)
+
+기준 dev `4b880c144`. 확인 일시 2026-10-30 10:45~11:17 KST. 에뮬레이터 `learnrun_s25plus`(API 36, `-gpu host`)에 fakeDebug, 측정 모드 일부는 같은 날 010 확인 때 serverDebug(로컬 서버)에서 봤다. quickstart가 말하는 debug 메뉴의 `FakeLocationUpdates`·`FakeWeatherApi`·워치 상태 선택은 dev에 없어(C5) 위치는 `adb emu geo fix`(속도 포함), 위치 서비스는 `cmd location set-location-enabled`, 오프라인은 비행기 모드, 스테이지 상태는 "LR 샘플 주입"의 `STAGE_WEEK_3X_FRESH`(현재 스테이지 5)로 대신했다.
+
+1·2절 자동 테스트(WSL, `--max-workers=4`):
+
+| 명령 | 통과 | 실패 | 건너뜀 |
+| --- | ---: | ---: | ---: |
+| `:core:domain:test --tests "com.learnrun.core.domain.prerun.*"` | 31 | 0 | 0 |
+| `:feature:prerun:testDebugUnitTest` | 129 | 0 | 0 |
+| `:app:testFakeDebugUnitTest` | 292 | 0 | 0 |
+| `:core:designsystem:testDebugUnitTest` | 53 | 0 | 0 |
+| `:app:assembleFakeDebug` | 성공 | - | - |
+| 서버 `test --tests "com.learnrun.weather.*"`(Docker 컨테이너) | 19 | 0 | 0 |
+| 로컬 서버 `GET /weather/wind?lat=37.57&lon=126.98`(dev_token 토큰) | - | - | 503 `WEATHER_UNAVAILABLE`. 기상청 서비스 키가 없어 기대 결과(200)는 확인하지 못했다 |
+
+3절 화면 시나리오:
+
+| 순서 | 결과(PASS/FAIL/대체/미실행) | 방법(기기·대체 수단) | 메모 |
+| --- | --- | --- | --- |
+| 1 | PASS | fakeDebug, 샘플 스테이지 5 | 종류(기록 유지·기록 도전·인터벌)·목표 18분·페이스 6'24"~7'41"·"이번 주 1번째 러닝"가 첫 화면에 보인다 |
+| 2 | PASS | fakeDebug | 통증 없음·피로도 2 → "답했어요", 저장된 run의 `check_ins`에 `pain=0, fatigue=2` |
+| 3 | 대체 | fakeDebug | 통증 있음 → 부위 목록 펼침, 무릎·종아리 복수 선택 확인. 부위 선택 뒤 안내 문구는 화면에서 찾지 못했다 |
+| 4 | 미실행 | - | 20분/40분 대기·시계 변경을 하지 않았다 |
+| 5 | PASS | fakeDebug, 샘플 현재 스테이지 5 | 스테이지 4 기록 유지로 출발 → run `kind=MAINTENANCE`, `start_selected_stage_number=4`, `start_current_stage_number=5`, `goal_snapshot_goal_duration_ms=960000`(스테이지 4 16분). 러닝 화면 연속 구간 카드는 "목표 22:00"을 보였다(아래 발견 사항) |
+| 6 | PASS | fakeDebug·serverDebug 새 계정 | 측정 모드: 맨 위 "첫 측정 안내" 카드, 체크인·종류 선택·인터벌 구역 없음, 방식 → GPS 바 |
+| 6-1 | 대체 | 002 T089 확인 | 온보딩 완료 직후 측정 모드로 간다. 온보딩 미완료 진입·시작 강도 미저장 분기는 따로 보지 않았다 |
+| 6-2 | PASS | fakeDebug | 인터벌 → "빠르게 1분 + 천천히 2분 × 6" 구역 펼침, 기록 도전으로 바꾸면 사라짐. 출발 요청 `policy`는 보지 않았다 |
+| 7 | PASS | serverDebug 새 계정 | 워치 미연결·위치 기본값 없음: 주머니·암밴드·손 펼침, 기본 선택 없음, "두는 곳에 따라 케이던스 값이 달라져요" |
+| 7-1 | PASS | serverDebug | 주머니 선택 뒤 출발 → run `phone_position=POCKET` |
+| 8 | PASS | fakeDebug·serverDebug | 지난 기록이 주머니인 계정: "휴대폰만 · 주머니 · 자동 일시정지 켜짐" 한 줄과 "바꾸기" |
+| 9 | 미실행 | - | 손 선택 출발은 하지 않았다 |
+| 10·11·11-1·12·13-1·13-2·14 | 미실행 | - | 워치 CONNECTED·NO_PERMISSION·DISCONNECTED는 에뮬레이터로 만들 수 없다(4-C 실제 워치 세션) |
+| 15·17 | 미실행 | - | 에뮬레이터 GNSS는 새 위치를 넣지 않아도 마지막 fix를 계속 내보내 "GPS 없음"이 안 된다. 위치 넣기를 멈추고 65초 기다려도 "잡혔어요" 유지 |
+| 16 | 대체 | `adb emu geo fix`(정확도 조절 불가) | 위치를 넣으면 "GPS 잡혔어요"·"바로 출발하면 첫 100~200m 기록이 튈 수 있어요" 한 번 |
+| 18 | PASS(위치 서비스) / 미실행(권한 NONE) | `cmd location set-location-enabled false` | 시작 자리에 "위치 서비스를 켜야 시작할 수 있어요"와 "위치 설정 열기", 다시 켜면 GPS 다시 잡힘. 권한 회수는 프로세스를 죽여 따로 보지 않았다 |
+| 19 | PASS | `dumpsys location` | 시작 화면에서 뒤로 가면 gps `ProviderRequest[OFF]` |
+| 20 | PASS | fakeDebug fake 날씨 | "서풍 3.2 m/s", "오전 1:00 서풍 5.0 · 오전 2:00 서풍 4.1", "출처: 기상청" |
+| 21 | FAIL | fakeDebug | 강풍 안내 "바람이 강해요"가 시작 화면에 들어갈 때마다(재진입 2회 모두) 다시 뜬다. 기대는 이 준비에서 한 번 |
+| 22 | PASS | fakeDebug | 출발한 run의 `run_weather`가 화면과 같은 3개 값(3.2/270°, 5.0/280°, 4.1/290°) |
+| 23 | 대체 | serverDebug·로컬 서버(기상청 키 없음 → 503) | "날씨를 못 가져왔어요"가 보이고 출발 가능. run.weather 빈 목록은 보지 않았다 |
+| 24 | 미실행 | - | fakeDebug 날씨는 fake라 비행기 모드 영향을 받지 않아 "받아 둔 값 표시"를 구분할 수 없다 |
+| 25 | PASS | fakeDebug 새 설치 | 자동 일시정지 켜짐 |
+| 26 | PASS | fakeDebug | 설정에서 끄면(`auto_pause=0`) 시작 화면 요약 "자동 일시정지 꺼짐" |
+| 27 | 대체 | fakeDebug | 켜진 상태로 출발한 run `auto_pause=1`. 시작 화면에서 켜는 경로는 보지 않았다 |
+| 27-1 | 미실행 | - | 워치 필요 |
+
+`adb logcat -s PreRunMetric`: `SelectionReady(elapsedMs=47788)`·`Started(modeKeptDefault=true, phonePositionKeptDefault=true)` 등이 남는다.
+
+발견 사항(고치지 않았다):
+
+- 21: 강풍 안내가 재진입마다 다시 뜬다(SC-005).
+- 5: 스테이지 4 기록 유지(16분)로 출발했는데 러닝 화면 연속 구간 카드가 "목표 22:00", "15분 11초만 더"를 보이고, 시작 30초 뒤 "최고 연속 06:49"처럼 실제보다 긴 연속 시간을 보인다. 저장된 목표는 16분이다(010 T075 기록의 3번과 같은 현상).
+- 결과 화면에서 하단 "홈" 탭을 눌러도 이동하지 않는다. 시스템 뒤로로만 나간다.
+
+T066은 미실행·실패 항목이 남아 완료하지 않는다.
+
 ## 중간 실패와 보완
 
 - 실제 Room을 직접 쓰는 app JVM 테스트에 기존 Room 의존성을 명시하고 Gradle이 app 잠금 파일을 재생성했다. 라이브러리 버전은 바꾸지 않았다.
-- 도전 fixture의 필수 도전 단계, 실제 004 계획 조회에 필요한 사다리의 `appliedProfileGoal`을 보완했다. 운영의 필수값 검사는 완화하지 않았다.
+- 도전 fixture의 필수 도전 스테이지, 실제 004 계획 조회에 필요한 사다리의 `appliedProfileGoal`을 보완했다. 운영의 필수값 검사는 완화하지 않았다.
 - JUnit 함수 반환형과 비동기 오류·재시도 활성화·GPS 구독 해제 확인 순서를 보완했다. 타임아웃을 늘리거나 실패 검사를 삭제하지 않고 상태 전이를 기다린다.
 - 위 실패 뒤 `StartRunIntegrationTest` 2개가 실패·오류 0건으로 재실행됐다. 중간 실패한 실행은 최종 성공 건수에 합산하지 않는다.
 - 최종 코드 대조에서 PHONE_WATCH 인터벌의 심박 기준이 기본 null Flow로 남는 연결 누락을 찾았다. 생년 없음·있음의 화면/시작 테스트 2개로 먼저 실패를 재현했다. 005에 공식을 추가하지 않고 app 조립 지점에서 013 `HeartRatePolicy`로 007 입력을 채우도록 보완했다. 별도 주입 기준은 덮어쓰지 않는다.

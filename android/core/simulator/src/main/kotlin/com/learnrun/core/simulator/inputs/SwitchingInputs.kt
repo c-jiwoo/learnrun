@@ -10,12 +10,15 @@ import com.learnrun.core.domain.tracking.LocationUpdates
 import com.learnrun.core.domain.tracking.MonotonicClock
 import com.learnrun.core.domain.tracking.PressureAltitude
 import com.learnrun.core.domain.tracking.PressureReadings
+import com.learnrun.core.domain.tracking.RunStartRequest
 import com.learnrun.core.domain.tracking.RunWaiter
 import com.learnrun.core.domain.tracking.StepReading
 import com.learnrun.core.domain.tracking.StepReadings
 import com.learnrun.core.domain.tracking.WatchLiveData
 import com.learnrun.core.domain.tracking.WatchLiveSample
 import com.learnrun.core.domain.tracking.WeatherUpdates
+import com.learnrun.core.domain.watch.WatchMeasurementStarter
+import com.learnrun.core.domain.watch.WatchStartDecision
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
@@ -109,4 +112,24 @@ class SwitchingWatchLiveData(
 ) : WatchLiveData {
     override fun samples(runId: RunId): Flow<WatchLiveSample> =
         switching({ real?.samples(runId) ?: emptyFlow() }, { it.watch.samples(runId) })
+}
+
+/**
+ * 013 워치 시작 확인(T116, SC-009). 실제 워치가 없으면 013은 PHONE으로 바꾼 결정을 돌려주므로, 시뮬레이터가 가상 입력을
+ * 설치한 동안만 확인 없이 PHONE_WATCH 그대로 시작하게 한다. 가상 워치 값은 [SwitchingWatchLiveData]가 공급한다.
+ * 그동안 abort·reattach는 실제 워치에 보내지 않는다. 평소에는 [real]을 그대로 부른다.
+ */
+class SwitchingWatchMeasurementStarter(
+    private val real: WatchMeasurementStarter,
+) : WatchMeasurementStarter {
+    override suspend fun confirm(request: RunStartRequest): WatchStartDecision =
+        if (SwitchableTrackingInputs.current() != null) WatchStartDecision(request, fellBack = false) else real.confirm(request)
+
+    override suspend fun abort(runId: RunId) {
+        if (SwitchableTrackingInputs.current() == null) real.abort(runId)
+    }
+
+    override suspend fun reattach(runId: RunId) {
+        if (SwitchableTrackingInputs.current() == null) real.reattach(runId)
+    }
 }

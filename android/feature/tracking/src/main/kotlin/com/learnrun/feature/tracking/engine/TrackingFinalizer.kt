@@ -53,7 +53,7 @@ object TrackingFinalizer {
             pauses = pauses,
             weather = base.weather.ifEmpty { context.weather },
             trackingEndReason = reason.toEndReason(),
-            segments = segments,
+            segments = segments.inStorageOrder(),
             completed =
                 CompletionEvaluator.evaluate(
                     context.kind,

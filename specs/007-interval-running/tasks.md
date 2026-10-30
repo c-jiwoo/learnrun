@@ -1,6 +1,6 @@
 Epic: S15P31E104-136
 
-# Tasks: 인터벌 달리기
+# Tasks: 인터벌 러닝
 
 **Input**: `specs/007-interval-running/`의 spec.md, plan.md, research.md, data-model.md, contracts/, quickstart.md
 
@@ -54,10 +54,10 @@ Epic: S15P31E104-136
 
 ### Tests for User Story 1
 
-- [x] T007 [P] [US1] `IntervalPlanner` 테스트: A는 기본 구성·빠른 목표 6:30~7:00·회복 null, B는 `WALK_RUN` 라벨 "달리기"/"걷기"·달리기 목표는 스테이지 범위 그대로, C는 빠른 152~171bpm·회복 114~133bpm, 빠른 쪽 180초/km 하한, `selectedKind≠INTERVAL`이면 `NOT_INTERVAL`, `mode=WATCH`면 `WATCH_ONLY_NOT_ALLOWED`, 같은 입력 같은 결과 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/interval/IntervalPlannerTest.kt)
+- [x] T007 [P] [US1] `IntervalPlanner` 테스트: A는 기본 구성·빠른 목표 6:30~7:00·회복 null, B는 `WALK_RUN` 라벨 "러닝"/"걷기"·러닝 목표는 스테이지 범위 그대로, C는 빠른 152~171bpm·회복 114~133bpm, 빠른 쪽 180초/km 하한, `selectedKind≠INTERVAL`이면 `NOT_INTERVAL`, `mode=WATCH`면 `WATCH_ONLY_NOT_ALLOWED`, 같은 입력 같은 결과 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/interval/IntervalPlannerTest.kt)
 - [x] T008 [P] [US1] `IntervalPlanSection` Compose UI 테스트: 첫 줄에 빠른 구간 횟수, 워밍업·쿨다운 길이, "빠르게 1분 + 천천히 2분 × 6"(B는 "달리기 1분 + 걷기 2분 × 6"), 회복 "천천히 또는 걷기", C는 구간별 bpm과 추정 표시, 버튼 없음 (android/feature/interval/src/test/kotlin/com/learnrun/feature/interval/plan/IntervalPlanSectionTest.kt)
 - [x] T009 [P] [US1] 시작 보충값 테스트: `IntervalPolicy.initialRecord`가 계획 `intervals` 14개(실제 값 null, 첫 구간 워밍업)와 `intervalSummary` 구성 정보(variant·source·stageTargetPace·심박 기준, 결과 값 null)를 돌려주고, `initialState`는 워밍업 ACTIVE·`currentIndex=0` (android/core/domain/src/test/kotlin/com/learnrun/core/domain/interval/IntervalInitialRecordTest.kt)
-- [x] T010 [P] [US1] 인터벌 선택 해제 테스트(FR-007): 기록 도전 기본 회차에서 선택 종류를 기록 유지 → 인터벌로 바꾸면 `build`가 구성을 만들고(`source=USER_SELECTED`), 다시 기록 도전으로 바꾸면 `NOT_INTERVAL`로 구성이 없으며, 인터벌 예정 회차(`source=PLACEMENT`)에서도 기록 도전이면 구성이 없음. 판단은 이번에 선택한 종류로만 한다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/interval/IntervalSelectionTest.kt)
+- [x] T010 [P] [US1] 인터벌 선택 해제 테스트(FR-007): 기록 도전이 기본인 러닝에서 선택 종류를 기록 유지 → 인터벌로 바꾸면 `build`가 구성을 만들고(`source=USER_SELECTED`), 다시 기록 도전으로 바꾸면 `NOT_INTERVAL`로 구성이 없으며, 인터벌 예정 러닝(`source=PLACEMENT`)에서도 기록 도전이면 구성이 없음. 판단은 이번에 선택한 종류로만 한다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/interval/IntervalSelectionTest.kt)
 
 ### Implementation for User Story 1
 
@@ -91,7 +91,7 @@ Epic: S15P31E104-136
 - [x] T022 [P] [US2] `SegmentJudge`: 구간 안 매초 `PaceSecond`(초별 시각·페이스, 007 domain 타입)와 001 `Tracking`의 `pauses`·`segments`·`heartRateSamples`로 제외 사유 초를 뺀 판정 초 기준 범위 비율·심박 비율, 판정 초 50% 미만 구간 제외와 사유(정해진 순서의 첫 번째) 계산. 013 심박 보충 재계산이 같은 함수를 쓰게 공개 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/SegmentJudge.kt)
 - [x] T023 [P] [US2] `IntervalSummaryCalculator`: 끝난 구간 수(DONE·CUT) / 계획된 빠른·회복 구간 수로 완료, 빠른·회복 단순 평균, 끝난 빠른 구간 기준 judgeable, passed (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalSummaryCalculator.kt)
 - [x] T024 [US2] `IntervalPolicy.finalize`: 진행 중 구간 `UNFINISHED`, 001 `Interval` 실제 필드(시각·이동 시간·평균 페이스·비율·제외)와 `intervalSummary` 결과, `tracking.completed`에 같은 완료 값 반환(006이 저장). 001 계약 1.1.0의 `intervalSummary`와 `Interval.excludedReason` 코드 목록 필요 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalPolicy.kt)
-- [x] T025 [P] [US2] `IntervalRunPanel` 컴포저블: 006 달리기 화면이 `policyView`가 `IntervalView`일 때 큰 숫자 영역 대신 꽂는 조각 (android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/run/IntervalRunPanel.kt)
+- [x] T025 [P] [US2] `IntervalRunPanel` 컴포저블: 006 러닝 화면이 `policyView`가 `IntervalView`일 때 큰 숫자 영역 대신 꽂는 조각 (android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/run/IntervalRunPanel.kt)
 
 **Checkpoint**: P1 Story 두 개로 인터벌 한 번을 구성·실행·판정·저장할 수 있다.
 
@@ -142,12 +142,12 @@ Epic: S15P31E104-136
 
 **Purpose**: 005·006·008·009·013 연동 확인, 에뮬레이터·실기기 검증, 사용자 테스트
 
-- [x] T035 시작 연동 확인 테스트: 005 시작 화면에서 인터벌을 고르면 `IntervalPlanSection`이 펼쳐지고, 기록 도전으로 바꾸면 접히며 plan이 버려지는지, 시작 버튼이 `RunSessionController.start(policy=INTERVAL, policyInput=plan)`을 불러 계획 `intervals`·`intervalSummary`가 run과 함께 저장되는지, 인터벌 예정 회차에서 기록 도전을 고르면 `kind=CHALLENGE`·인터벌 없이 시작하는지 확인. 연결 코드는 005가 만든다 (android/app/src/androidTest/kotlin/com/learnrun/app/interval/IntervalStartWiringTest.kt)
-- [x] T036 006 달리기 화면 `policyView` slot에 `IntervalRunPanel`, 009 결과 화면 인터벌 자리에 `IntervalResultSection` 연결, 009 그래프 띠가 `intervals` 시작·끝과 일치하는지 확인 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
+- [x] T035 시작 연동 확인 테스트: 005 시작 화면에서 인터벌을 고르면 `IntervalPlanSection`이 펼쳐지고, 기록 도전으로 바꾸면 접히며 plan이 버려지는지, 시작 버튼이 `RunSessionController.start(policy=INTERVAL, policyInput=plan)`을 불러 계획 `intervals`·`intervalSummary`가 run과 함께 저장되는지, 인터벌 예정 러닝에서 기록 도전을 고르면 `kind=CHALLENGE`·인터벌 없이 시작하는지 확인. 연결 코드는 005가 만든다 (android/app/src/androidTest/kotlin/com/learnrun/app/interval/IntervalStartWiringTest.kt)
+- [x] T036 006 러닝 화면 `policyView` slot에 `IntervalRunPanel`, 009 결과 화면 인터벌 자리에 `IntervalResultSection` 연결, 009 그래프 띠가 `intervals` 시작·끝과 일치하는지 확인 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 - [x] T037 013 심박 보충 완료 이벤트를 `IntervalHeartRateRecalculator`에 fake 대신 연결. 008 신호는 006 엔진이 `onExternalSignal`로 넘기므로 007이 따로 구독하지 않는다 (android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/di/IntervalModule.kt)
 - [x] T038 001 계약 1.1.0 반영 확인: `intervalSummary`·`IntervalAdjustment`·`Interval.excludedReason` 코드가 Room ↔ OpenAPI 매핑에서 그대로 오가는지 계약 테스트 (android/feature/interval/src/test/kotlin/com/learnrun/feature/interval/IntervalOutputContractTest.kt)
-- [x] T039 [P] 통합 테스트: 실제 006 엔진 + 008 fake `SharedFlow<FatigueSignal>`으로 같은 tick의 전환·008·페이스 요청이 전환 → 008 → 페이스 순서로 재생되고 재생 중 페이스 안내가 끊김, 완료한 인터벌을 004가 기록 유지 1회로 인정하고 현재 단계는 그대로. feature 모듈끼리 의존하지 않도록 `app` 모듈에 둔다 (android/app/src/androidTest/kotlin/com/learnrun/app/interval/IntervalEngineIntegrationTest.kt)
-- [ ] T040 에뮬레이터 검증: GPX 재생으로 26분 인터벌 전체를 화면 끈 상태로 실행, 전환 안내 14회 이상이 `voiceLogs`에 남음, 앱 강제 종료 후 이어 가면 같은 구간·남은 시간에서 재개되고 공백은 `APP_GAP` 제외 (android/app/src/androidTest/kotlin/com/learnrun/app/interval/IntervalEmulatorRunTest.kt)
+- [x] T039 [P] 통합 테스트: 실제 006 엔진 + 008 fake `SharedFlow<FatigueSignal>`으로 같은 tick의 전환·008·페이스 요청이 전환 → 008 → 페이스 순서로 재생되고 재생 중 페이스 안내가 끊김, 완료한 인터벌을 004가 기록 유지 1회로 인정하고 현재 스테이지는 그대로. feature 모듈끼리 의존하지 않도록 `app` 모듈에 둔다 (android/app/src/androidTest/kotlin/com/learnrun/app/interval/IntervalEngineIntegrationTest.kt)
+- [x] T040 에뮬레이터 검증: GPX 재생으로 26분 인터벌 전체를 화면 끈 상태로 실행, 전환 안내 14회 이상이 `voiceLogs`에 남음, 앱 강제 종료 후 이어 가면 같은 구간·남은 시간에서 재개되고 공백은 `APP_GAP` 제외 (android/app/src/androidTest/kotlin/com/learnrun/app/interval/IntervalEmulatorRunTest.kt)
 - [ ] T041 실기기 전환 시각 측정: Galaxy·이어폰·음악 재생 상태로 인터벌 5회 녹음, `intervals.startedAt`과 녹음상 발화 시작 차이 ±2초 안 비율 95% 이상 확인. 못 넘으면 고정 전환 문구 미리 합성 방식으로 다시 측정 (specs/007-interval-running/field-test-results.md)
 - [ ] T042 [P] 실기기 워치 끊김: 휴대폰+워치로 달리다 워치 연결을 3분 끊었다 다시 연결, 페이스 판정 계속·끊긴 구간 심박이 013 보충 뒤 채워지는지 확인 (specs/007-interval-running/field-test-results.md)
 - [ ] T043 [P] 사용자 테스트: 구역을 본 직후 "오늘 몇 번 빠르게 달리나요?" 정답률 80% 이상, 처음 달려요 사용자 걷기·달리기 인터벌 완료율 80% 이상, 결과 화면 인터벌 섹션 열람률 90% 이상(화면 이벤트 로그) (specs/007-interval-running/field-test-results.md)
@@ -181,18 +181,18 @@ Epic: S15P31E104-136
 
 ### Polish 남은 확인 (2026-10-21)
 
-- T036: 006 달리기 화면 slot 연결은 끝났다(`app` `RunPolicySlot`). 남은 것은 두 가지다. 009 결과 화면에 `IntervalResultSection`을 연결하는 일(009 머지 뒤)과, 계약대로 패널이 006 `RunScreen`의 큰 숫자 영역을 대신하게 하는 일이다. 지금은 큰 숫자 아래에 그려지고, 이 배치는 006 화면 쪽에서 고친다. (2026-10-27) 009 결과 화면 연결은 앱 `ResultSlots`(LearnRunNavHost.kt)로 모으고 `IntervalResultSlotTest`로 007 섹션이 그려지는지와 그래프 빠른·회복 띠가 `intervals` 시작·끝과 같은지 확인했다. 큰 숫자 영역 배치는 006 계약에 없는 규칙이라 T046으로 옮겼다.
-- T039: 테스트는 기기 없이 돌아서 `android/app/src/test/kotlin/com/learnrun/app/interval/IntervalEngineIntegrationTest.kt`(JVM)에 두었다. 같은 tick 순서, 재생 중 끊김, 완료·조정 저장, 일시정지 구간 판정은 확인했다. 004 "기록 유지 1회 인정"은 004 `JudgementRule`이 구현돼 같은 테스트에서 저장된 run을 판정해 확인했다(인정 1회, 승급 없음, 현재 단계 그대로).
-- T035 (2026-10-27): 기기 없이 돌아서 `android/app/src/test/kotlin/com/learnrun/app/interval/IntervalStartWiringTest.kt`(Robolectric)에 두었다. 실제 앱 NavHost로 펼침·접힘·시작 요청(`INTERVAL` 정책·계획)과 인터벌 예정 회차의 도전 전환을 보고, 저장할 계획 구간·요약은 006이 시작 때 부르는 `IntervalPolicy.initialRecord`로 확인한다. 실제 Room 저장 경로는 005 `StartRunIntegrationTest`가 본다.
+- T036: 006 러닝 화면 slot 연결은 끝났다(`app` `RunPolicySlot`). 남은 것은 두 가지다. 009 결과 화면에 `IntervalResultSection`을 연결하는 일(009 머지 뒤)과, 계약대로 패널이 006 `RunScreen`의 큰 숫자 영역을 대신하게 하는 일이다. 지금은 큰 숫자 아래에 그려지고, 이 배치는 006 화면 쪽에서 고친다. (2026-10-27) 009 결과 화면 연결은 앱 `ResultSlots`(LearnRunNavHost.kt)로 모으고 `IntervalResultSlotTest`로 007 섹션이 그려지는지와 그래프 빠른·회복 띠가 `intervals` 시작·끝과 같은지 확인했다. 큰 숫자 영역 배치는 006 계약에 없는 규칙이라 T046으로 옮겼다.
+- T039: 테스트는 기기 없이 돌아서 `android/app/src/test/kotlin/com/learnrun/app/interval/IntervalEngineIntegrationTest.kt`(JVM)에 두었다. 같은 tick 순서, 재생 중 끊김, 완료·조정 저장, 일시정지 구간 판정은 확인했다. 004 "기록 유지 1회 인정"은 004 `JudgementRule`이 구현돼 같은 테스트에서 저장된 run을 판정해 확인했다(인정 1회, 승급 없음, 현재 스테이지 그대로).
+- T035 (2026-10-27): 기기 없이 돌아서 `android/app/src/test/kotlin/com/learnrun/app/interval/IntervalStartWiringTest.kt`(Robolectric)에 두었다. 실제 앱 NavHost로 펼침·접힘·시작 요청(`INTERVAL` 정책·계획)과 인터벌 예정 러닝의 도전 전환을 보고, 저장할 계획 구간·요약은 006이 시작 때 부르는 `IntervalPolicy.initialRecord`로 확인한다. 실제 Room 저장 경로는 005 `StartRunIntegrationTest`가 본다.
 - T037 (2026-10-27): 001 심박 보충 묶음이 구간 심박 비율 변경을 받게 한 뒤(T044) 013 알림을 008과 같이 받게 하고(T045), `IntervalHeartRateBackfillListener`가 알림마다 `IntervalHeartRateRecalculator.recalculateWithRetry`를 불러 `RepositoryIntervalHeartRateWriter`로 저장한다. 앱 시작 때 `LearnRunApplication`에서 `install()`한다. 알림이 유실되면(프로세스 종료 등) 그 기록은 다시 계산하지 않는다.
 - T046 (2026-10-29): 문서를 코드에 맞췄다. 10/27 하이파이 디자인 뒤 006 `RunScreen`은 인터벌이면 `policySlot` 구간 카드를 남은 시간 카드 자리에 그리고, 페이스 카드와 다음 구간 한 줄이 붙은 보조 지표 카드를 이어 그린다. 멈춤 중에도 멈춤 카드 대신 이 구성을 쓴다. 006 `contracts/run-session.md`(1.3.0)에 "화면 — 정책 slot 배치"를 추가하고 007 `contracts/interval-plan.md`의 "큰 숫자 영역 대신"을 이 배치로 고쳤다. 코드는 바꾸지 않았다.
 - T038: Room ↔ OpenAPI 매핑이 `core:data`에 있어서 테스트를 `android/core/data/src/test/kotlin/com/learnrun/core/data/interval/IntervalOutputContractTest.kt`에 두었다.
 
 ### 다른 spec 연동
 
-- 004: 인터벌 선택 가능 여부·출처·선택 단계 목표 페이스, 완료 인터벌의 기록 유지 1회 인정. 그 전에는 샘플 입력(T004)으로 검증.
+- 004: 인터벌 선택 가능 여부·출처·선택 스테이지 목표 페이스, 완료 인터벌의 기록 유지 1회 인정. 그 전에는 샘플 입력(T004)으로 검증.
 - 005: 시작 화면 ViewModel이 `IntervalPlanner.build`(T011)로 plan을 만들어 slot `IntervalPlanSection`(T012)에 넘기고, `PreRunStartRequestFactory`가 `IntervalPlan`과 `INTERVAL` 정책을 담아 006 `RunSessionController.start`를 부른다. 연결은 005가 하고 007은 T035로 확인한다.
-- 006: 엔진·음성 큐·달리기 화면 slot·`initialRecord` 시작 저장. 그 전에는 `FakeRunEngine`.
+- 006: 엔진·음성 큐·러닝 화면 slot·`initialRecord` 시작 저장. 그 전에는 `FakeRunEngine`.
 - 008: 실시간 신호는 006 엔진이 구독해 `onExternalSignal`로 넘긴다. 008은 `IntervalSegmentsReader.current`(T021)를 구독한다. 그 전에는 `IntervalSamples` 신호 주입(T004).
 - 009: 결과 화면 slot과 `report.passed` 복사(T036).
 - 012: XP·연속 기록은 012가 001 `Tracking.completed`로 센다. 007이 따로 넘기지 않는다.
@@ -246,4 +246,4 @@ T025 IntervalRunPanel.kt
 
 - [x] T044 001 계약의 013 심박 보충 묶음(`HEART_RATE`)이 `intervals`의 `inHeartRateRangeRatio`만 바뀐 변경도 받게 한다. 다른 구간 값이 바뀌면 거절. 서버 `SupplementGroup`·`RunPayloadValidator`, Android `TrackingSupplement.HeartRate.intervals`·`RunRepositoryImpl`·`ConflictMerger`, 001 `data-model.md`·`openapi.yaml` 설명을 같이 고친다. 지금은 종료 뒤 `intervals` 변경이 `TRACKING_FINALIZED`로 막혀 T037을 연결할 수 없다 per FR-021 (missing) (server/src/main/java/com/learnrun/run/SupplementGroup.java, android/core/data/src/main/kotlin/com/learnrun/core/data/repository/RunRepositoryImpl.kt)
 - [x] T045 013 `HeartRateBackfillNotifications`를 여러 소비자가 같이 받게 바꾼다. 지금은 단일 소비자 `Channel`이라 007이 구독하면 008 `HeartRateBackfillListener`와 이벤트를 나눠 갖는다 per FR-021 (partial) (android/core/data/src/main/kotlin/com/learnrun/core/data/fatigue/HeartRateBackfillNotificationsImpl.kt)
-- [x] T046 계약(`contracts/interval-plan.md`)은 `IntervalRunPanel`을 006 달리기 화면의 큰 숫자 영역 대신 꽂는다고 하지만 006 `RunScreen`은 큰 숫자 아래에 slot을 그리고 006 계약에는 이 규칙이 없다. 006 담당과 정한 뒤 006 계약·화면이나 007 계약 중 하나를 맞춘다 per FR-009 (contradicts) (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunScreen.kt)
+- [x] T046 계약(`contracts/interval-plan.md`)은 `IntervalRunPanel`을 006 러닝 화면의 큰 숫자 영역 대신 꽂는다고 하지만 006 `RunScreen`은 큰 숫자 아래에 slot을 그리고 006 계약에는 이 규칙이 없다. 006 담당과 정한 뒤 006 계약·화면이나 007 계약 중 하나를 맞춘다 per FR-009 (contradicts) (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunScreen.kt)

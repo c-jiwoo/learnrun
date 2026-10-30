@@ -30,7 +30,7 @@
 | `LearnRunNumberKeys` | 큰 숫자와 짧은 라벨 키 한 줄에서 하나 고르기(기록 상세 체감 강도 1~5) | 있음 |
 | `LearnRunInsetTile` / `LearnRunCardSegment` | 카드 안 옅은 숫자 칸(얇은 lip), 여러 줄을 한 카드처럼 잇는 위·가운데·아래 조각 | 있음 |
 | `LearnRunKeycapButton` | 주요·보조·위험 키캡 | 있음 |
-| `LearnRunControlButton` / `LearnRunControlToggle` / `LearnRunPlayButton` / `LearnRunHoldButton` / `LearnRunControlDock` | 달리기 원형 조작: 기본·음소거·메트로놈 토글·재생/일시정지·길게 눌러 종료, 흰 알약 조작 독 | 있음 |
+| `LearnRunControlButton` / `LearnRunControlToggle` / `LearnRunPlayButton` / `LearnRunHoldButton` / `LearnRunControlDock` | 러닝 원형 조작: 기본·음소거·메트로놈 토글·재생/일시정지·길게 눌러 종료, 흰 알약 조작 독 | 있음 |
 | `LearnRunSegmented` | 세그먼트·키 선택 | 있음 |
 | `LearnRunToggle` | 켜짐·꺼짐 토글 | 만들 것 |
 | `LearnRunSwitch` | 켜짐·꺼짐 스위치: 주요 그라데이션 홈·회색 오목 홈, 흰 손잡이 | 있음 |
@@ -41,12 +41,12 @@
 | `SettingsKey` | 설정 그룹 머리·권한 행의 색 아이콘 키 | 있음 |
 | `LearnRunSettingsCard` / `LearnRunSettingsRow` / `LearnRunSettingsGroupHeader` | 설정 행 묶음 카드, 행, 그룹 머리 | 있음 |
 | `LearnRunTextLink` | 글자만 있는 링크 버튼 | 있음 |
-| `StageNode` | 단계 노드: 완료·깃발·현재·기록 도전·잠김 | 있음 |
+| `StageNode` | 스테이지 노드: 완료·깃발·현재·기록 도전·잠김 | 있음 |
 | `ZoneEmblem` | 지형 엠블럼 | 있음 |
 | `LearnRunPaceGauge` / `LearnRunPaceTag` | 느림·범위·빠름 게이지, 페이스 상태 태그 | 있음 |
 | `RunMap` | 경로 지도·GPS 상태색을 쓰는 내 위치 마커. `scenery = CITY_GRID`는 출발 전 카드용 도심 격자(경로 없음) | 있음 |
-| `Island` | 단계별 섬. 단계 번호를 시드로 사용 | 있음 |
-| `StageIslands` / `ZoneSky` | 홈 디오라마: 지난·지금·다음 단계 섬과 하늘길, 노드·이름표·추천 알약 / 지형 하늘 바탕 | 있음 |
+| `Island` | 스테이지별 섬. 스테이지 번호를 시드로 사용 | 있음 |
+| `StageIslands` / `ZoneSky` | 홈 디오라마: 지난·지금·다음 스테이지 섬과 하늘길, 노드·이름표·추천 알약 / 지형 하늘 바탕 | 있음 |
 | `WeekFlags` | 이번 주 깃발 칸 | 있음 |
 | `LearnRunStepProgress` | 첫 실행 진행 막대와 단계 수 알약 | 있음 |
 | `LearnRunChoiceCard` / `LearnRunChoiceRow` / `LearnRunRadioMark` / `LearnRunCheckBox` / `LearnRunChoiceChip` | 하나만 고르는 선택 카드·줄, 라디오·체크 표시, 작은 선택 칩 | 있음 |
@@ -54,6 +54,7 @@
 | `LearnRunSquareKey` | 아이콘만 있는 네모 키캡(주간 빈도 −/+) | 있음 |
 | `LearnRunIconTile` | 그라데이션 아이콘 타일(권한·배터리 안내) | 있음 |
 | `FirstRunScaffold` / `FirstRunHeading` / `FirstRunSceneArt` / `MiniIslandTile` | 첫 실행 화면 틀(하늘·디오라마·진행 막대·CTA), Jua 제목, 화면별 도시 섬 소품, 지형 미니 섬 타일 | 있음 |
+| `TerrainLoginScaffold` / `TerrainPullback` | 로그인 첫 화면 틀(지형 넘기기 배경·아래로 흐려지는 바탕·왼쪽 위 로고·아래 내용), 지형 카드 10장이 넘어가며 지형 복장 러너가 달리는 배경 | 있음 |
 
 ## 커스텀 테마(LearnRunTheme)
 
@@ -106,7 +107,7 @@ LearnRunTheme {
 | `glassLip` | #CDD6EC, 알파 95% |
 | `thumbLip` | #141A2E, 알파 16% |
 
-`scrim`은 시트 뒤 어둠막, `scrimSpotlight`는 홈 잠긴 지형 안내에서 섬 둘레만 밝히는 어둠막의 가장자리 색(홈 단계 시트는 어둠막을 쓰지 않는다), `glass`·`glassLip`은 하단 메뉴 아일랜드의 반투명 면과 lip, `thumbLip`은 스위치 손잡이 아래 lip이다.
+`scrim`은 시트 뒤 어둠막, `scrimSpotlight`는 홈 잠긴 지형 안내에서 섬 둘레만 밝히는 어둠막의 가장자리 색(홈 스테이지 시트는 어둠막을 쓰지 않는다), `glass`·`glassLip`은 하단 메뉴 아일랜드의 반투명 면과 lip, `thumbLip`은 스위치 손잡이 아래 lip이다.
 
 ### 선택·입력
 
@@ -179,8 +180,8 @@ LearnRunTheme {
 | `warningText` | #8A4E0E |
 | `warningBackground` | #FFF4E0 |
 | `warningLip` | #F3DDB4 |
-| `noticeBackground` | #FFF8EA (달리기 노란 안내 카드 면) |
-| `noticeLip` | #F0D59D (달리기 노란 안내 카드 lip) |
+| `noticeBackground` | #FFF8EA (러닝 노란 안내 카드 면) |
+| `noticeLip` | #F0D59D (러닝 노란 안내 카드 lip) |
 | `paused` | #A3ACC2 |
 
 ### 페이스
@@ -221,7 +222,7 @@ LearnRunTheme {
 
 `paceSlow`는 느림, `paceInRange`는 범위 안, `paceFast`는 빠름이다. 선·글자·배경을 구분하고 색과 라벨을 함께 쓴다. GPS 마커는 잡힘(`gpsGood`) 파랑, 약함(`gpsWeak`) 주황, 끊김(`gpsLost`) 회색이다. GPS 마커의 회색은 끊김에만 쓴다.
 
-`caution*`은 달리기 종료·위치 끊김처럼 되돌리기 어려운 동작의 연한 면(`cautionBackground`), 흰 키의 lip(`cautionLip`), 길게 누르는 동안 차오르는 채움(`cautionFill`)이다. `cautionSurface`는 알림 권한 꺼짐 띠·계정 삭제 확인 줄처럼 주의 글자를 얹는 아주 옅은 면이다. `destructive*`는 계정 삭제 최종 확인 키(`LearnRunKeycapStyle.DESTRUCTIVE`)의 면과 lip이고, 퍼지는 그림자는 `cautionFill`이다. `paused`는 멈춘 동안의 진행 막대와 신호 대기 중 흐린 숫자다. `interval*Done`·`*Todo`는 달리기 화면 인터벌 구간 띠의 지난 구간·남은 구간 색이고, 지금 구간은 `paceInRange.line`으로 채우고 남은 몫을 `intervalCurrentTodo`로 둔다.
+`caution*`은 러닝 종료·위치 끊김처럼 되돌리기 어려운 동작의 연한 면(`cautionBackground`), 흰 키의 lip(`cautionLip`), 길게 누르는 동안 차오르는 채움(`cautionFill`)이다. `cautionSurface`는 알림 권한 꺼짐 띠·탈퇴 확인 줄처럼 주의 글자를 얹는 아주 옅은 면이다. `destructive*`는 탈퇴 최종 확인 키(`LearnRunKeycapStyle.DESTRUCTIVE`)의 면과 lip이고, 퍼지는 그림자는 `cautionFill`이다. `paused`는 멈춘 동안의 진행 막대와 신호 대기 중 흐린 숫자다. `interval*Done`·`*Todo`는 러닝 화면 인터벌 구간 띠의 지난 구간·남은 구간 색이고, 지금 구간은 `paceInRange.line`으로 채우고 남은 몫을 `intervalCurrentTodo`로 둔다.
 
 ### 글자 대비
 
@@ -232,7 +233,7 @@ LearnRunTheme {
 
 ## 지형 10종
 
-`LearnRunTheme.zones.all` 순서다. `forStage(n)`은 지형마다 3단계씩 배정하고 범위를 벗어나면 첫 지형 또는 마지막 지형으로 제한한다. `skyBrush()`는 `skyTop` → `skyMiddle` → `skyHorizon`의 세로 그라데이션이다.
+`LearnRunTheme.zones.all` 순서다. `forStage(n)`은 지형마다 스테이지 3씩 배정하고 범위를 벗어나면 첫 지형 또는 마지막 지형으로 제한한다. `skyBrush()`는 `skyTop` → `skyMiddle` → `skyHorizon`의 세로 그라데이션이다.
 
 | name | skyTop / skyMiddle / skyHorizon | ground | accent | islandTop / islandLip / islandSoil / islandRock | onSky |
 | --- | --- | --- | --- | --- | --- |
@@ -253,6 +254,7 @@ LearnRunTheme {
 
 | 토큰 | 글꼴 | 굵기 | 크기(sp) | 줄 높이(sp) | 자간(em) |
 | --- | --- | --- | --- | --- | --- |
+| `brand` | Fredoka | Bold(700) | 46 | 46 | -0.02 |
 | `countdown` | Jua | Regular(400) | 112 | 112 | -0.01 |
 | `display` | Jua | Regular(400) | 32 | 38 | -0.01 |
 | `headlineLarge` | Jua | Regular(400) | 27 | 32 | -0.01 |
@@ -275,6 +277,7 @@ LearnRunTheme {
 | `numberSmall` | Manrope | ExtraBold(800) | 14 | 14 | -0.04 |
 
 - `number*`는 모두 Manrope 800과 `fontFeatureSettings = "tnum"`을 쓴다. 시간·거리·페이스가 바뀔 때 숫자 폭을 고정한다.
+- `brand`는 로그인 화면의 영문 서비스 이름 "Learn Run"에만 쓴다. 로고 글자처럼 둥근 Fredoka를 `skewX = -0.12`(약 7°)로 앞으로 기울이고, "Run"만 `primary.start`로 칠한다.
 - 글자는 11sp 미만으로 줄이지 않는다.
 - 글꼴은 `android/core/designsystem/src/main/res/font/`의 `jua_regular.ttf`, `noto_sans_kr_variable.ttf`, `manrope_variable.ttf`다.
 - 라이선스는 `android/core/designsystem/src/main/assets/font_licenses/`, 출처는 같은 디렉터리의 `sources.json`에 둔다.
@@ -411,7 +414,7 @@ LearnRunTheme {
 | `INTERVAL_FAST` | `intervalFast` | 인터벌 빠른 구간 |
 | `INTERVAL_EASY` | `intervalEasy` | 인터벌 회복 구간 |
 
-`avatar`는 설정 프로필 카드·프로필 화면의 이니셜 아바타다. 설정 하위 화면 머리 소품은 권한 소품까지 모두 높이 `settingsHeader` 칸 가운데에 `settingsObject` 크기로 세우고, 계정 삭제 시트의 휴지통은 `settingsObjectLarge`로 그리고 그 칸 높이는 `settingsObjectSmall`에 `spacing.xxs`를 더한다.
+`avatar`는 설정 프로필 카드·프로필 화면의 이니셜 아바타다. 설정 하위 화면 머리 소품은 권한 소품까지 모두 높이 `settingsHeader` 칸 가운데에 `settingsObject` 크기로 세우고, 탈퇴 시트의 휴지통은 `settingsObjectLarge`로 그리고 그 칸 높이는 `settingsObjectSmall`에 `spacing.xxs`를 더한다.
 
 `recordScene`은 기록 탭 누적 거리 카드의 그림 칸 높이, `recordHero`는 기록 상세 위쪽 섬 칸 높이, `recordBlock`은 기록 탭 이번 주 카드의 달린 날 블록 크기다.
 
@@ -468,7 +471,7 @@ tailnet 전용 어드민 웹(`web/app/(console)/admin`)은 Figma 시안 없이 �
 ## 아이콘
 
 - lucide만 쓰고 이모지는 쓰지 않는다.
-- 선 두께는 2를 기준으로 한다. 기본 크기는 `sizes.icon`(20dp), 달리기 조작 아이콘은 `sizes.controlIcon`(22dp)이다.
+- 선 두께는 2를 기준으로 한다. 기본 크기는 `sizes.icon`(20dp), 러닝 조작 아이콘은 `sizes.controlIcon`(22dp)이다.
 - 선 두께처럼 아직 코드 토큰이 없는 값은 공용 컴포넌트를 만들 때 토큰으로 추가한다. 화면에 숫자를 직접 넣지 않는다.
 
 ## 모션
@@ -496,7 +499,8 @@ tailnet 전용 어드민 웹(`web/app/(console)/admin`)은 Figma 시안 없이 �
 
 - 화면 진입은 0.35초(`enter`) 동안 `enterOffset`만큼 아래에서 위로 올라오며 페이드한다. `Modifier.enterUp()`, 여러 요소는 `StaggeredColumn`을 쓴다.
 - 키캡은 lip 변화와 면 이동으로 눌림을 표현하고, 주요·보조 버튼(`LearnRunKeycapButton`)은 `pressScale`(0.97배) 축소를 함께 쓴다.
-- 섬처럼 떠 있는 그림은 `Modifier.floating()`, 현재 단계 노드는 `Modifier.pulseRing()`, 진행 값은 `animatedProgress()`를 쓴다(`component/Motion.kt`).
+- 섬처럼 떠 있는 그림은 `Modifier.floating()`, 현재 스테이지 노드는 `Modifier.pulseRing()`, 진행 값은 `animatedProgress()`를 쓴다(`component/Motion.kt`).
+- 로그인 첫 화면의 지형 넘기기(`TerrainPullback`)는 그림 안 움직임이라 위 토큰 대신 컴포넌트 안 상수를 쓴다. 지형 카드 10장이 2.4초씩 앞에 섰다가 마지막 0.34초에 왼쪽 아래 모서리를 축으로 -30° 돌며 빠지고, 패럴랙스는 먼 겹 24초·중간 8초·가까운 겹 3초에 한 칸씩 흐른다. 러너 한 걸음은 0.6초(우주 3초·0.5g)다. 모든 주기는 24초를 나누어떨어지게 맞춰 한 바퀴 돌 때 끊기지 않는다.
 - 시트는 어둠막이 페이드하고 시트가 아래에서 올라온다(`LearnRunSheet`의 `visible`). 스위치·세그먼트·선택 카드·단계 진행 막대는 컴포넌트 안에서 전환 애니메이션을 한다.
 - 모션 값은 화면별로 하드코딩하지 않고 위 토큰을 쓴다. 없는 값은 이 표와 `LearnRunMotion.kt`에 먼저 추가한다.
 - 과한 애니메이션은 쓰지 않는다. 달리는 중 숫자와 상태를 읽는 데 방해가 되지 않게 한다.

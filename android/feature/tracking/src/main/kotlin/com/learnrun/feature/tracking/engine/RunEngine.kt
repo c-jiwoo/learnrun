@@ -870,7 +870,7 @@ class RunEngine(
                 heartRateSamples = cadence.unsavedHeartRates(cadenceUpTo),
                 pauses = pauses.toList(),
                 voiceLogs = unsavedLogs.subList(0, logsUpTo).toList(),
-                segments = segments.toList(),
+                segments = segments.inStorageOrder(),
                 goalCompletedAt = goalCompletedAt,
                 cadenceValid = cadence.valid,
                 trackingRuleVersion = config.version,

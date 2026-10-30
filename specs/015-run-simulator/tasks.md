@@ -79,7 +79,7 @@ Epic: S15P31E104-234
 
 ---
 
-## Phase 3: User Story 1 - 시나리오로 가상 달리기를 재생하고 웹에서 본다 (Priority: P1) 🎯 MVP (S15P31E104-237)
+## Phase 3: User Story 1 - 시나리오로 가상 러닝을 재생하고 웹에서 본다 (Priority: P1) 🎯 MVP (S15P31E104-237)
 
 **Goal**: 앱에서 시나리오를 골라 1x·10x·60x로 재생·일시정지하고, PC 브라우저에서 지도·차트·상태·로그를 읽기 전용으로 본다. 같은 시나리오를 JVM 자동 테스트로 돌려 결과까지 100% 같게 비교한다.
 
@@ -107,13 +107,13 @@ Epic: S15P31E104-234
 - [x] T043 [US1] 실행 로그 파일 저장: simulationId별 append-only 기록, 저장 공간 부족은 FAILED, 새 실행 때 이전 결과 보관 후 초기 데이터 복원 (android/app/src/debug/kotlin/com/learnrun/app/simulator/storage/ExecutionLogStore.kt)
 - [x] T044 [US1] debug Hilt 모듈: 세션·입력 다리·저장소·서버 바인딩 (android/app/src/debug/kotlin/com/learnrun/app/simulator/di/SimulatorModule.kt)
 - [x] T045 [US1] `docs/design/screens.md`에 015 debug 시뮬레이터 화면(Figma 노드 없음, 기존 debug 화면처럼 designsystem 컴포넌트만 사용)을 기록하고 필요한 토큰이 `DESIGN.md`에 있는지 확인 (docs/design/screens.md)
-- [x] T046 [US1] 시뮬레이터 조작 화면과 debug 진입점: 시나리오 선택, 시작 전 가상 러너 체력 preset 선택과 기본값(평소 페이스·최대 심박·케이던스) 편집(FR-014), 실행 시작·중단, 1x·10x·60x, 일시정지·재개, 재생 상태와 달리기 상태 분리 표시, 웹 서버 켜기·끄기와 접속 토큰 표시. `core/designsystem` 컴포넌트와 `LearnRunTheme` 토큰만 쓴다 (android/app/src/debug/kotlin/com/learnrun/app/simulator/ui/SimulatorScreen.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/ui/SimulatorActivity.kt, android/app/src/debug/AndroidManifest.xml)
+- [x] T046 [US1] 시뮬레이터 조작 화면과 debug 진입점: 시나리오 선택, 시작 전 가상 러너 체력 preset 선택과 기본값(평소 페이스·최대 심박·케이던스) 편집(FR-014), 실행 시작·중단, 1x·10x·60x, 일시정지·재개, 재생 상태와 러닝 상태 분리 표시, 웹 서버 켜기·끄기와 접속 토큰 표시. `core/designsystem` 컴포넌트와 `LearnRunTheme` 토큰만 쓴다 (android/app/src/debug/kotlin/com/learnrun/app/simulator/ui/SimulatorScreen.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/ui/SimulatorActivity.kt, android/app/src/debug/AndroidManifest.xml)
 - [x] T047 [US1] 로컬 서버: `127.0.0.1:18765` NanoHTTPD+WebSocket, 정적 assets 제공(경로 traversal 거절), `POST /session`(토큰 확인 후 세션 키), WS 첫 auth, 포트 충돌 오류 표시 (android/app/src/debug/kotlin/com/learnrun/app/simulator/server/SimulatorServer.kt)
 - [x] T048 [US1] 관찰 스트림: snapshot·input.batch·engine.changed·run.event·coaching.decision·source.changed·execution.finished 발행, sequence·virtualAtMs·order 부여, 재접속 replay, `GET /executions/{id}/snapshot`·`/events` (android/app/src/debug/kotlin/com/learnrun/app/simulator/server/ObservationStream.kt)
 - [x] T049 [US1] 대시보드 shell: 토큰 입력과 세션 열기, WS 연결·재접속, snapshot 기준 상태와 누적 로그 복원, 미사용·SAMPLE 표시 (android/app/src/debug/assets/simulator/index.html, android/app/src/debug/assets/simulator/app.js)
 - [x] T050 [P] [US1] 대시보드 지도: 코스·실제 위치·오차 위치·앱 기록 경로를 구분하고 GPS 공백은 잇지 않는다. OSM 타일 실패에도 경로는 보인다 (android/app/src/debug/assets/simulator/map.js)
 - [x] T051 [P] [US1] 대시보드 차트: 가상 시간축의 페이스·심박, 공급 값과 앱 계산 값 범례 분리, null은 0이 아닌 공백 (android/app/src/debug/assets/simulator/charts.js)
-- [x] T052 [P] [US1] 대시보드 상태·로그 패널: 시나리오·seed·재생 상태·배속·가상 경과 시간, 달리기·구간·인터벌·피로·워치 상태, 가상 시각순 누적 이벤트 로그 (android/app/src/debug/assets/simulator/status.js)
+- [x] T052 [P] [US1] 대시보드 상태·로그 패널: 시나리오·seed·재생 상태·배속·가상 경과 시간, 러닝·구간·인터벌·피로·워치 상태, 가상 시각순 누적 이벤트 로그 (android/app/src/debug/assets/simulator/status.js)
 
 **Checkpoint**: US1만으로 앱 재생·배속·일시정지·웹 관찰·JVM 재현성 검증이 된다.
 
@@ -143,6 +143,9 @@ Epic: S15P31E104-234
 - [x] T063 [US2] 조작 이력을 새 scenario revision으로 내보내기와 `GET /executions/{id}/export` (android/core/simulator/src/main/kotlin/com/learnrun/core/simulator/scenario/ScenarioExporter.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/server/ObservationStream.kt) (S15P31E104-261)
 - [x] T064 [US2] 강제 종료 뒤 재실행 흐름: RECOVERY_WAIT에서 006 복구 선택을 기다리고, RESUME이면 새 simulationId로 시나리오 `recovery.resumeAtMs`부터 공급, FINISH면 공급하지 않음. 시뮬레이터 상태·checkpoint를 대신 복원하지 않는다 (android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulatorRecovery.kt) (S15P31E104-261)
 - [x] T065 [US2] 대시보드 조작 패널: 페이스·심박·케이던스 지정·자동 복귀, 피로 곡선, 달리기·걷기·멈춤, GPS·워치 끊김과 복구, 배터리, 배속·일시정지, 명령 결과와 거절 이유 표시, 연결이 끊긴 명령은 자동 재전송하지 않고 재접속 후 누적 로그에서 결과 확인 (android/app/src/debug/assets/simulator/controls.js) (S15P31E104-261)
+- [x] T115 [P] [US2] 시뮬레이터 실행 중 휴대폰+워치 시나리오가 휴대폰 방식으로 바뀌지 않는지 보는 테스트: 가상 입력을 설치한 동안 워치 시작 확인이 PHONE_WATCH 그대로 시작을 허용하고, 설치 전·해제 뒤에는 실제 013 확인을 그대로 부른다 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/SimulatorWatchStartTest.kt) (S15P31E104-368)
+- [x] T116 [US2] debug 전환형 워치 시작 확인: `SwitchableTrackingInputs`가 설치된 동안만 013 `WatchStarter.confirm`을 가상 확인으로 대신하고 abort는 아무것도 하지 않는다. 평소에는 실제 013 구현을 그대로 쓴다 (android/app/src/debug/kotlin/com/learnrun/app/watch/) (S15P31E104-368)
+- [x] T117 [US2] 에뮬레이터에서 watch-reconnect를 앱으로 재생해 판정 PASS를 확인하고 quickstart 결과 기록의 SC-006·009를 갱신한다 (T054 변경) (specs/015-run-simulator/quickstart.md) (S15P31E104-368)
 
 **Checkpoint**: US1·US2가 각각 독립적으로 동작한다.
 
@@ -180,10 +183,12 @@ Epic: S15P31E104-234
 - [x] T075 접근 차단 실기기 확인: 서버를 켜지 않은 상태, 끈 뒤 기존 연결, 잘못된 토큰, 외부 Origin의 조회·조작 성공 0건, 테스트 기록의 운영 목록·outbox·서버 전송 0건 (specs/015-run-simulator/quickstart.md) (S15P31E104-263)
 - [x] T076 앱 재생 재현성 instrumentation test: 같은 시나리오를 1x·10x·60x로 각각 재생해 실행 로그의 공급 입력 digest가 모두 같은지 확인(FR-008·SC-002 앱 부분) (android/app/src/androidTestDebug/kotlin/com/learnrun/app/simulator/AppReplayInputDigestTest.kt) (S15P31E104-263)
 - [x] T077 quickstart.md 전 절차를 실행하고 SC-001~009 결과(PASS/FAIL/미검증, SAMPLE 구분)를 결과 기록 절에 남긴다 (specs/015-run-simulator/quickstart.md) (S15P31E104-263)
+- [ ] T118 SC-003의 1x 판정을 입력 주기(1초)+0.2초 기준으로 다시 기록한다 (T077 변경) (specs/015-run-simulator/quickstart.md) (S15P31E104-369)
+- [ ] T119 실기기에서 성능(SC-001·003·004)과 접근 차단(SC-008)을 다시 측정해 에뮬레이터 결과와 함께 기록한다 (T074·T075 변경) (specs/015-run-simulator/quickstart.md) (S15P31E104-369)
 
 ---
 
-Phase 7~9는 2026-10-29 spec 갱신(US4·US5, FR-024 수정·FR-025~035, SC-010~014)으로 더했다. 태스크 ID는 이미 쓰인 T078~T080 다음인 T081부터 쓴다. 전제: S15P31E104-340(MR !310: 시뮬레이터 화면 세션 복원·본 앱 달리기 차단·러너 값 변경 표시·대시보드 재접속과 ping·닫힌 로그 쓰기 수정)이 dev에 머지돼 있다. fake flavor 반영 모드의 신뢰는 S15P31E104-342(가짜 서버 상태 저장)에 기댄다.
+Phase 7~9는 2026-10-29 spec 갱신(US4·US5, FR-024 수정·FR-025~035, SC-010~014)으로 더했다. 태스크 ID는 이미 쓰인 T078~T080 다음인 T081부터 쓴다. 전제: S15P31E104-340(MR !310: 시뮬레이터 화면 세션 복원·본 앱 러닝 차단·러너 값 변경 표시·대시보드 재접속과 ping·닫힌 로그 쓰기 수정)이 dev에 머지돼 있다. fake flavor 반영 모드의 신뢰는 S15P31E104-342(가짜 서버 상태 저장)에 기댄다.
 
 ## Phase 7: User Story 4 - 현장 테스트에서 결과 판정과 연결을 바로 한다 (Priority: P2) (S15P31E104-348)
 
@@ -195,7 +200,7 @@ Phase 7~9는 2026-10-29 spec 갱신(US4·US5, FR-024 수정·FR-025~035, SC-010~
 
 - [x] T081 [P] [US4] 결과 판정 테스트: 모두 통과면 PASSED, 하나라도 실패면 FAILED와 가장 이른 atMs의 firstMismatch, 중단 실행은 마지막 가상 시각 뒤 항목과 결과에 없는 path를 NOT_EVALUABLE로(실패로 세지 않음), comparison=DISABLED면 NOT_COMPARED와 reasons, assertions가 비면 NO_ASSERTIONS (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/judge/ExecutionJudgeTest.kt)
 - [x] T082 [P] [US4] 판정 일치 테스트: harness로 기본 시나리오를 실행해 앱 경로(실행 로그·저장 기록에서 결과 JSON 조립)의 판정이 JVM 결과 JSON으로 `AssertionEvaluator`를 돌린 판정과 항목별로 100% 같다(SC-010) (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/judge/JudgementParityTest.kt)
-- [x] T083 [P] [US4] 웹 실행 명령 테스트: `execution.start`는 READY·COMPLETED·STOPPED·FAILED에서만, 실행 중 INVALID_STATE, 로그인 전 NOT_SIGNED_IN, 본 앱 달리기 중 APP_RUN_ACTIVE, 모르는 이름 UNKNOWN_SCENARIO. 웹에서 시작한 실행은 storageMode=TEST·시나리오 러너 값이고 origin=WEB. `execution.stop`은 PLAYING·PAUSED에서만. 두 명령의 command.result는 누적 로그에 없고 보낸 소켓에만 온다 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/server/ExecutionCommandTest.kt)
+- [x] T083 [P] [US4] 웹 실행 명령 테스트: `execution.start`는 READY·COMPLETED·STOPPED·FAILED에서만, 실행 중 INVALID_STATE, 로그인 전 NOT_SIGNED_IN, 본 앱 러닝 중 APP_RUN_ACTIVE, 모르는 이름 UNKNOWN_SCENARIO. 웹에서 시작한 실행은 storageMode=TEST·시나리오 러너 값이고 origin=WEB. `execution.stop`은 PLAYING·PAUSED에서만. 두 명령의 command.result는 누적 로그에 없고 보낸 소켓에만 온다 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/server/ExecutionCommandTest.kt)
 - [x] T084 [P] [US4] 서버 1.1.0 테스트: protocolVersion 1.1.0만 받고 1.0.0은 VERSION_UNSUPPORTED, `GET /scenarios` 목록, `GET /executions/{id}/judgement`는 판정 전 404 NOT_JUDGED·판정 뒤 ExecutionJudgement, 서버를 켜면 토큰 파일이 생기고 끄면 지워진다 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/server/SimulatorServerAuthTest.kt)
 - [x] T085 [P] [US4] 연결 스크립트 테스트: 가짜 adb로 기기 0·1·2대, 서버 꺼짐(토큰 파일 없음), 패키지 자동 선택(`com.learnrun.fake`·`com.learnrun`)과 `--package`, 열리는 주소가 `http://127.0.0.1:18765/#token=…`이고 표준 출력에 토큰이 없음 (scripts/tests/test_simulator_connect.py)
 
@@ -227,15 +232,15 @@ Phase 7~9는 2026-10-29 spec 갱신(US4·US5, FR-024 수정·FR-025~035, SC-010~
 ### Tests for User Story 5
 
 - [x] T098 [P] [US5] 시각 이동 테스트: startedAt' = T − endAtMs, monotonicOrigin' = elapsedRealtime(T) − endAtMs와 음수면 거절, bootCount는 기기 값. SCENARIO 시작 상태에서 initialData의 시각이 같은 Δ만큼 옮겨지고 localDate·belongingWeek가 zoneId로 다시 계산되며 events·expected의 atMs와 원본 시나리오는 그대로 (android/core/simulator/src/test/kotlin/com/learnrun/core/simulator/scenario/ScenarioClockShiftTest.kt)
-- [x] T099 [P] [US5] 백업·되돌리기 테스트: 계정 DB·-wal·-shm과 backup.json 생성, 되돌린 뒤 DB 내용이 백업과 같음, Room 스키마 버전이 다르면 거절, 계정마다 하나이고 덮어쓰기는 확인 플래그가 있어야 함, 시뮬레이터 실행·본 앱 달리기 중 거절, 복사 도중 실패하면 원래 파일 유지, 되돌린 뒤 `UserDatabaseProvider.current`가 새 DB로 다시 나옴 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/storage/OperationalBackupTest.kt)
-- [x] T100 [P] [US5] 반영 모드 세션 테스트: REFLECT는 테스트 저장 공간에 들어가지 않고 전송을 막지 않음, 백업이 seed보다 먼저, 백업 실패면 시작 안 함, SCENARIO는 옮긴 initialData 복원·시작 조건 비교·판정, CURRENT_ACCOUNT는 seed·시작 조건 비교를 건너뛰고 comparison=DISABLED(CURRENT_ACCOUNT), server flavor는 전송 확인 없으면 거절, 백업 뒤 단계 실패는 FAILED이고 자동으로 되돌리지 않음, 같은 시나리오를 SCENARIO로 두 번 반영해도 기록·측정이 새 ID로 따로 쌓이고 기존 달리기 기록은 지워지지 않음 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/ReflectModeSessionTest.kt)
+- [x] T099 [P] [US5] 백업·되돌리기 테스트: 계정 DB·-wal·-shm과 backup.json 생성, 되돌린 뒤 DB 내용이 백업과 같음, Room 스키마 버전이 다르면 거절, 계정마다 하나이고 덮어쓰기는 확인 플래그가 있어야 함, 시뮬레이터 실행·본 앱 러닝 중 거절, 복사 도중 실패하면 원래 파일 유지, 되돌린 뒤 `UserDatabaseProvider.current`가 새 DB로 다시 나옴 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/storage/OperationalBackupTest.kt)
+- [x] T100 [P] [US5] 반영 모드 세션 테스트: REFLECT는 테스트 저장 공간에 들어가지 않고 전송을 막지 않음, 백업이 seed보다 먼저, 백업 실패면 시작 안 함, SCENARIO는 옮긴 initialData 복원·시작 조건 비교·판정, CURRENT_ACCOUNT는 seed·시작 조건 비교를 건너뛰고 comparison=DISABLED(CURRENT_ACCOUNT), server flavor는 전송 확인 없으면 거절, 백업 뒤 단계 실패는 FAILED이고 자동으로 되돌리지 않음, 같은 시나리오를 SCENARIO로 두 번 반영해도 기록·측정이 새 ID로 따로 쌓이고 기존 러닝 기록은 지워지지 않음 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/ReflectModeSessionTest.kt)
 - [x] T101 [P] [US5] 첫 측정 시나리오 테스트: first-assessment.json이 파서를 통과하고, 측정 전 상태에서 harness로 실행하면 003 규칙의 유효 측정과 기대 결과를 만족한다. 기본 6종 집계에는 들어가지 않는다 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/BuiltInScenarioTest.kt)
 
 ### Implementation for User Story 5
 
 - [x] T102 [US5] `ScenarioClockShift`: 시나리오 사본의 clock과 initialData 시각을 Δ만큼 옮기고 날짜 파생 값을 다시 계산한다. 원본은 바꾸지 않는다 (android/core/simulator/src/main/kotlin/com/learnrun/core/simulator/scenario/ScenarioClockShift.kt)
 - [x] T103 [US5] `OperationalBackup`: 계정 DB를 닫고 파일과 backup.json(계정·시각·실행·앱 버전·Room 스키마 버전)을 `files/simulator/backups/<userId>/`에 복사, 되돌리기는 임시 사본으로 바꾼 뒤 다시 연다. 추가 백업 대상 파일을 받을 수 있게 둔다 (android/app/src/debug/kotlin/com/learnrun/app/simulator/storage/OperationalBackup.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/di/SimulatorModule.kt)
-- [x] T104 [US5] 반영 모드 실행 준비: storageMode·startState 잠금, data-model 8절 순서(본 앱 달리기·실행 확인 → server 전송 확인 → 백업 덮어쓰기 확인 → 백업 → SCENARIO면 옮긴 initialData 복원 → 가상 입력 → 앱 run 시작), REFLECT는 `SimulatorStorage.enter`를 건너뛴다. SCENARIO면 initialData의 기록·측정·사다리·예약 ID를 실행마다 새 ID로 바꾸고 참조 ID를 같은 대응표로 맞춰 복원한다(research §14) (android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulatorSession.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/storage/InitialDataSeeder.kt)
+- [x] T104 [US5] 반영 모드 실행 준비: storageMode·startState 잠금, data-model 8절 순서(본 앱 러닝·실행 확인 → server 전송 확인 → 백업 덮어쓰기 확인 → 백업 → SCENARIO면 옮긴 initialData 복원 → 가상 입력 → 앱 run 시작), REFLECT는 `SimulatorStorage.enter`를 건너뛴다. SCENARIO면 initialData의 기록·측정·사다리·예약 ID를 실행마다 새 ID로 바꾸고 참조 ID를 같은 대응표로 맞춰 복원한다(research §14) (android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulatorSession.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/storage/InitialDataSeeder.kt)
 - [x] T105 [US5] "지금 계정 상태" 시작 요청: 시나리오 kind에 맞는 앱의 기존 시작 준비 경로로 요청을 만든다. ASSESSMENT는 003 측정 계획, MAINTENANCE·CHALLENGE·INTERVAL은 004/005 오늘 계획과 체크인(시나리오 initialData.checkIn, 없으면 통증 없음·피로 3) (android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulatorStart.kt)
 - [x] T106 [P] [US5] 첫 측정 시나리오 리소스 `first-assessment.json`: kind=ASSESSMENT, profile만 있고 stage=null, 편한 페이스로 003 최소 측정 시간을 넘긴 뒤 종료. 기대 결과는 003 규칙과 기존 fixture로 리뷰해 정한다 (android/core/simulator/src/main/resources/scenarios/first-assessment.json)
 - [x] T107 [US5] `docs/design/screens.md`의 015 시뮬레이터 화면 항목에 저장 공간·시작 상태 선택, 확인 다이얼로그, 되돌리기 요소를 적는다 (docs/design/screens.md)

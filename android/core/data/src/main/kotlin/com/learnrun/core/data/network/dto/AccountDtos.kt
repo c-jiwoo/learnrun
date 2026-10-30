@@ -19,6 +19,7 @@ import com.learnrun.core.domain.model.consent.ConsentRecord
 import com.learnrun.core.domain.model.consent.ConsentState
 import com.learnrun.core.domain.model.consent.ConsentStatus
 import com.learnrun.core.domain.model.consent.EffectiveConsent
+import com.learnrun.core.domain.port.DataResetReceipt
 import com.learnrun.core.domain.port.DeletionChallenge
 import com.learnrun.core.domain.port.DeletionReceipt
 import com.learnrun.core.domain.port.Patch
@@ -89,6 +90,10 @@ data class TokenPairDto(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(NEVER)
     val accountHint: String? = null,
+    // 001 US7 마지막 기록 초기화 시각. 초기화한 적이 없거나 이전 서버면 없다.
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(NEVER)
+    val dataResetAt: Instant? = null,
 ) {
     override fun toString(): String =
         "TokenPairDto(accessToken=***, refreshToken=***, tokenType=$tokenType, expiresIn=$expiresIn, userId=$userId)"
@@ -110,6 +115,11 @@ class DeletionChallengeDto(
 }
 
 @Serializable
+data class DataResetReceiptDto(
+    val resetAt: Instant,
+)
+
+@Serializable
 data class DeletionReceiptDto(
     val deletionRequestedAt: Instant,
     val purgeAt: Instant,
@@ -124,6 +134,10 @@ data class UserDto(
     val createdAt: Instant,
     val deletionRequestedAt: Instant?,
     val status: String,
+    // 001 US7 마지막 기록 초기화 시각(FR-036). 이전 서버 응답에는 없다.
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(NEVER)
+    val dataResetAt: Instant? = null,
 )
 
 @Serializable
@@ -268,6 +282,8 @@ fun SignupInput.toDto(): SignupDto =
 fun DeletionChallengeDto.toDomain(): DeletionChallenge = DeletionChallenge(confirmationToken, expiresAt)
 
 fun DeletionReceiptDto.toDomain(): DeletionReceipt = DeletionReceipt(deletionRequestedAt, purgeAt)
+
+fun DataResetReceiptDto.toDomain(): DataResetReceipt = DataResetReceipt(resetAt)
 
 /** [accountHint]는 로그인 응답, [purgeAt]은 삭제 응답에서 받아 둔 값이다. */
 fun UserDto.toDomain(
