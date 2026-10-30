@@ -4,6 +4,7 @@ import kotlinx.serialization.KSerializer
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * fake flavor 가짜 서버 상태를 앱 파일에 저장한다(S15P31E104-342).
@@ -36,6 +37,18 @@ class FakeServerStore(
     }
 
     private fun file(name: String) = File(directory, "$name.json")
+
+    private val resetListeners = CopyOnWriteArrayList<suspend () -> Unit>()
+
+    /** 001 US7 기록 초기화 때 비울 다른 fake 서버(온보딩·스테이지)가 등록한다. */
+    fun onDataReset(listener: suspend () -> Unit) {
+        resetListeners += listener
+    }
+
+    /** FakeFoundationApi.resetData가 부른다. 등록한 fake 서버가 자기 계정 상태를 비우고 파일에 남긴다. */
+    suspend fun dataReset() {
+        resetListeners.forEach { it() }
+    }
 
     companion object {
         /** 앱 files 아래 폴더 이름. */

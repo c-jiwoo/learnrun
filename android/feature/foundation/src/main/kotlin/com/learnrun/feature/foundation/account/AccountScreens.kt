@@ -26,6 +26,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -84,6 +85,10 @@ object AccountTestTags {
     const val LOGOUT_ONLY = "account_delete_logout_only"
     const val DELETE_ACKNOWLEDGE = "account_delete_acknowledge"
     const val DELETE_CONFIRM = "account_delete_confirm"
+    const val RESET = "account_reset"
+    const val RESET_CONTINUE = "account_reset_continue"
+    const val RESET_ACKNOWLEDGE = "account_reset_acknowledge"
+    const val RESET_CONFIRM = "account_reset_confirm"
 }
 
 // 계정 삭제 확인은 두 단계다(FR-004).
@@ -93,8 +98,9 @@ private val deletionFacts =
     listOf(R.string.account_delete_fact_data, R.string.account_delete_fact_login, R.string.account_delete_fact_purge)
 
 /**
- * 설정 > 프로필(FR-002·FR-004, 디자인 177~180). 닉네임·체중·로그인 계정과 로그아웃·계정 삭제를 한 화면에 둔다.
- * 닉네임은 키보드 완료나 "저장"으로 저장한다. 로그아웃과 계정 삭제 확인은 이 화면 위 시트로 올린다.
+ * 설정 > 프로필(FR-002·FR-004·FR-030, 디자인 177~180). 닉네임·체중·로그인 계정과 로그아웃·기록 초기화·계정 삭제를 한 화면에 둔다.
+ * 닉네임은 키보드 완료나 "저장"으로 저장한다. 로그아웃·기록 초기화·계정 삭제 확인은 이 화면 위 시트로 올린다.
+ * 기록 초기화를 마치면 [onDataReset]을 한 번 부른다. app이 온보딩 첫 화면으로 보낸다.
  * 닉네임·단계·체중은 [AccountViewModel]이 받은 계정 값이다. 값이 없으면(측정 전 단계, 체중 기록 없음) 그 자리를 비운다.
  * 체중 입력은 아직 저장하지 않는 화면 안 상태다.
  */
@@ -103,8 +109,15 @@ fun ProfileScreen(
     viewModel: AccountViewModel,
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    onDataReset: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(state.dataResetCompleted) {
+        if (state.dataResetCompleted) {
+            viewModel.onDataResetHandled()
+            onDataReset()
+        }
+    }
     LearnRunSettingsPage(
         title = stringResource(R.string.profile_title),
         onBack = onBack,
@@ -112,6 +125,7 @@ fun ProfileScreen(
         modifier = modifier,
         overlay = {
             LogoutSheets(state, viewModel)
+            DataResetSheets(state, viewModel)
             DeletionSheets(state, viewModel)
         },
     ) {
@@ -138,6 +152,15 @@ fun ProfileScreen(
                 enabled = !state.busy,
                 onClick = viewModel::requestLogout,
                 tag = AccountTestTags.LOGOUT,
+            )
+            ActionRow(
+                text = R.string.account_reset_button,
+                icon = DesignR.drawable.ic_lucide_rotate_ccw,
+                color = LearnRunTheme.colors.textPrimary,
+                iconTint = LearnRunTheme.colors.cautionText,
+                enabled = !state.busy,
+                onClick = viewModel::startDataReset,
+                tag = AccountTestTags.RESET,
             )
             ActionRow(
                 text = R.string.account_delete_button,
@@ -523,7 +546,12 @@ private fun DeletionSheets(
                 DeletionStepLabel(step = 2, modifier = Modifier.padding(top = spacing.xxs))
                 SheetTitle(R.string.account_delete_final_title, Modifier.padding(top = spacing.sm))
                 DeletionFacts()
-                AcknowledgeRow(checked = state.deletionAcknowledged, onChange = viewModel::acknowledgeDeletion)
+                AcknowledgeRow(
+                    checked = state.deletionAcknowledged,
+                    onChange = viewModel::acknowledgeDeletion,
+                    text = R.string.account_delete_acknowledge,
+                    tag = AccountTestTags.DELETE_ACKNOWLEDGE,
+                )
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(top = spacing.lg),
                     // 주요 키가 원본보다 조금 높아 키 사이를 좁혀 아래 취소 키 자리를 맞춘다.
@@ -568,9 +596,11 @@ private fun DeletionFacts() {
 }
 
 @Composable
-private fun AcknowledgeRow(
+internal fun AcknowledgeRow(
     checked: Boolean,
     onChange: (Boolean) -> Unit,
+    @StringRes text: Int,
+    tag: String,
 ) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
@@ -584,18 +614,18 @@ private fun AcknowledgeRow(
                 .background(colors.cautionSurface)
                 .toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange)
                 .padding(horizontal = spacing.section)
-                .testTag(AccountTestTags.DELETE_ACKNOWLEDGE),
+                .testTag(tag),
         horizontalArrangement = Arrangement.spacedBy(spacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         LearnRunCheckBox(checked = checked)
-        Text(text = stringResource(R.string.account_delete_acknowledge), style = LearnRunTheme.typography.label, color = colors.warningText)
+        Text(text = stringResource(text), style = LearnRunTheme.typography.label, color = colors.warningText)
     }
 }
 
 /** 프로필 위에 올리는 확인 시트. 뒤로 가기와 어둠막 누르기는 [onDismiss]로 닫는다. */
 @Composable
-private fun AccountSheet(
+internal fun AccountSheet(
     visible: Boolean,
     onDismiss: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
@@ -625,7 +655,7 @@ private fun DeletionStepLabel(
 }
 
 @Composable
-private fun SheetTitle(
+internal fun SheetTitle(
     @StringRes title: Int,
     modifier: Modifier = Modifier,
 ) {
@@ -638,7 +668,7 @@ private fun SheetTitle(
 }
 
 @Composable
-private fun SheetMessage(
+internal fun SheetMessage(
     @StringRes message: Int,
 ) {
     Text(
@@ -651,7 +681,7 @@ private fun SheetMessage(
 }
 
 @Composable
-private fun SheetButtons(content: @Composable ColumnScope.() -> Unit) {
+internal fun SheetButtons(content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = LearnRunTheme.spacing.xl),
         verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md),
