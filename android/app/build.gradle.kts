@@ -182,6 +182,8 @@ dependencies {
 // - serverReleaseRuntimeClasspath에 core:simulator·core:fixtures·NanoHTTPD가 없다.
 // - release APK의 DEX에 시뮬레이터 패키지·NanoHTTPD 클래스가 없고, assets·Java 리소스에 simulator assets·scenarios·courses가 없다.
 // - manifest에 시뮬레이터 Activity가 없다.
+// 015 T111: US4·US5에서 더한 judge·storage(OperationalBackup)·ui 클래스와 fakeDebug 백업 모듈은 app simulator 패키지,
+// ScenarioClockShift는 core simulator 패키지, first-assessment.json은 scenarios/, 새 대시보드 파일은 assets/simulator/라 같은 표식으로 잡힌다.
 abstract class VerifySimulatorExcludedTask : DefaultTask() {
     @get:Input
     abstract val runtimeRoot: Property<org.gradle.api.artifacts.result.ResolvedComponentResult>
