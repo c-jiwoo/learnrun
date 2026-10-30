@@ -18,12 +18,20 @@
 
 발견 사항(010 범위 밖 포함, 고치지 않았다):
 
-1. 무효 측정 결과 화면도 `feedback-reaction` outbox 행(`resultOpenedAt`)을 만든다. 서버는 무효 측정에 요청을 만들지 않아(`NOT_APPLICABLE`) 이 행은 계속 409 `FEEDBACK_NOT_READY` → RETRY다. `SyncCoordinatorImpl`은 RETRY 행의 `nextAttemptAt` 전에는 전송 전체를 멈추므로, 무효 측정 한 번 뒤 같은 계정의 모든 동기화가 backoff(6회째 약 7분, 7회째 약 21분)만큼 막힌다. 비행기 모드 끄기·켜기(CONNECTIVITY_RESTORED)와 앱 재시작으로도 풀리지 않았다. backoff가 지난 한 번의 라운드에서 다른 행은 보냈지만 이 행은 다시 RETRY가 됐다.
-2. 1단계 기록 유지를 끝내면 앱이 보내는 `foundation:sync`(stage `weeklyCompletedRuns=1`, `belongingWeek=2026-10-26`)와 `stage-guide`(`recognizedRunIds`=그 run)가 run report·judgement보다 먼저 가서 422(`INVALID_TRANSITION`, `STAGE_RULE_VIOLATION`)로 CONFLICT가 되고, 그 뒤 run 행이 전송되지 않는다. 온라인·오프라인 종료 두 번 모두 같았다. 에뮬레이터 시간대가 GMT(`zoneId=GMT`)인 영향인지는 확인하지 못했다.
+1. (`4b880c144` 기준, 아래 재확인에서 해소) 무효 측정 결과 화면도 `feedback-reaction` outbox 행(`resultOpenedAt`)을 만든다. 서버는 무효 측정에 요청을 만들지 않아(`NOT_APPLICABLE`) 이 행은 계속 409 `FEEDBACK_NOT_READY` → RETRY다. `SyncCoordinatorImpl`은 RETRY 행의 `nextAttemptAt` 전에는 전송 전체를 멈추므로, 무효 측정 한 번 뒤 같은 계정의 모든 동기화가 backoff(6회째 약 7분, 7회째 약 21분)만큼 막힌다. 비행기 모드 끄기·켜기(CONNECTIVITY_RESTORED)와 앱 재시작으로도 풀리지 않았다. backoff가 지난 한 번의 라운드에서 다른 행은 보냈지만 이 행은 다시 RETRY가 됐다.
+2. 1단계 기록 유지를 끝내면 앱이 보내는 `foundation:sync`(stage `weeklyCompletedRuns=1`)가 422 `INVALID_TRANSITION`으로 CONFLICT가 되고, `stage-guide`(`recognizedRunIds`=그 run)도 `STAGE_RULE_VIOLATION`으로 CONFLICT가 된 뒤 run tracking·judgement·report 행이 전송되지 않는다. 온라인·오프라인 종료 모두 같았다. 같은 payload를 서버 현재 revision으로 다시 보내 본 이유는 `details.reason=STAGE_REACHED_AT`("단계가 그대로면 도달 시각도 그대로예요")다. 서버 `stage_states.reached_at`은 `02:53:12.25548`(마이크로초)인데 앱은 같은 단계의 `reachedAt`을 `02:53:12.255Z`(밀리초)로 보낸다. 시각 정밀도 차이로 "도달 시각이 바뀌었다"고 판정되는 것으로 보인다(001·004 범위).
 3. 달리기 화면의 연속 구간 카드가 1단계(3분) 목표인데 "목표 22분 연속", "이어 달린 시간 19:13"(시작 10초 뒤)처럼 실제와 다른 값을 보이고, 3분이 지나면 "22:00 달성"이 뜬다. 남은 시간(02:48)과 결과 판정은 3분 기준으로 맞다.
 4. `WatchSyncWorker` 생성 실패(`Could not create Worker com.learnrun.app.watch.WatchSyncWorker`)가 logcat에 반복된다.
 
-T075는 12 실패, 28 미실행이라 미완료로 둔다.
+### 최신 dev 재확인(11:47~12:03 KST)
+
+위 확인 뒤 !329(T079 반응 409 행만 대기, T080 반응 행이 남은 run도 SYNCED)와 T081(측정 run은 반응·조회를 만들지 않음)이 dev에 들어와(11:03 KST 머지), dev `ef5c7982f`로 serverDebug·서버를 다시 빌드해 새 계정으로 확인했다.
+
+- 22: 무효 측정 결과에서 feedback-reaction 행이 생기지 않고 outbox가 바로 비었다. 이어 잰 유효 측정은 요청 `GENERATED`. 발견 사항 1은 이 수정으로 재현되지 않는다.
+- 28: 온라인으로 1단계를 끝내도 발견 사항 2가 그대로라(`FOUNDATION sync CONFLICT(INVALID_TRANSITION)`, run report 미전송) 결과 화면에 코치 한마디 자리가 없다. 미실행 유지.
+- 12: 같은 원인으로 막혀 다시 하지 않았다.
+
+T075는 12 실패, 28 미실행이라 미완료로 둔다. 발견 사항 2(stage `reachedAt` 정밀도)를 고친 뒤 12·28을 다시 해야 한다.
 
 ## 2026-10-28 P7 — T070 quickstart 1~29 실행
 
