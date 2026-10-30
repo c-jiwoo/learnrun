@@ -65,7 +65,7 @@
 
 ## 8. 칼로리
 
-- **Decision**: `MetCalorieEstimator`(001 `CalorieEstimator` 구현, 011과 공유)는 평균 이동 속도(거리 ÷ 이동 시간, GAP 아님)로 MET를 고르고 `kcal = MET × 시작 당시 체중(kg) × 이동 시간(h)`로 계산한다. MET 표는 Compendium of Physical Activities 2011의 걷기·러닝 값(예: 6.4km/h 걷기 5.0, 8.0km/h 러닝 8.3, 9.7km/h 9.8, 11.3km/h 11.0, 12.9km/h 11.8, 16.1km/h 14.5)을 속도 사이 선형 보간하고 양 끝은 고정한다. 6.4km/h 미만은 걷기 표, 이상은 러닝 표다. 버전 `met-1.0.0`. **확인 필요(후속: 009·011)**: 2024 개정판 값과 대조. 임시 기본값은 2011 값이다. 체중이 없으면 001 시작 조건의 기본 65kg과 `weightSource=DEFAULT`를 그대로 쓴다.
+- **Decision**: `MetCalorieEstimator`(001 `CalorieEstimator` 구현, 011과 공유)는 평균 이동 속도(거리 ÷ 이동 시간, GAP 아님)로 MET를 고르고 `kcal = MET × 시작 당시 체중(kg) × 이동 시간(h)`로 계산한다. MET 표는 Compendium of Physical Activities 2011의 걷기·달리기 값(예: 6.4km/h 걷기 5.0, 8.0km/h 러닝 8.3, 9.7km/h 9.8, 11.3km/h 11.0, 12.9km/h 11.8, 16.1km/h 14.5)을 속도 사이 선형 보간하고 양 끝은 고정한다. 6.4km/h 미만은 걷기 표, 이상은 러닝 표다. 버전 `met-1.0.0`. **확인 필요(후속: 009·011)**: 2024 개정판 값과 대조. 임시 기본값은 2011 값이다. 체중이 없으면 001 시작 조건의 기본 65kg과 `weightSource=DEFAULT`를 그대로 쓴다.
 - **Rationale**: FR-010, 011 FR-004. 001 `CalorieEstimate`가 평균 페이스 하나만 저장하므로 계산 근거와 결과가 일치한다.
 - **Alternatives considered**: 1분 창별 MET 합산은 더 정확하지만 001 근거 필드로 재현할 수 없다. 심박 기반 식은 워치 없는 사용자에게 쓸 수 없다.
 

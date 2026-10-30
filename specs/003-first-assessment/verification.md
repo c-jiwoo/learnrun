@@ -114,7 +114,7 @@ quickstart 1절 명령을 이 저장소 구성에 맞춰 돌렸다. 서버는 Ja
 | 1-8 | 통과 | `AssessmentStopWithoutAutoPauseTest` 켜짐·꺼짐 같은 결과 |
 | 1-9 | 통과 | SHORT_STOP_10S 버틴 시간 15분-10초 |
 | 1-10 | 통과 | APP_GAP_15S 이어 측정, APP_GAP_40S 공백 시작에서 `APP_EXIT`·유효 판정 |
-| 1-11 | 통과 | WALK_RUN_STOP_IN_WALK, 편한 페이스는 러닝 구간만 |
+| 1-11 | 통과 | WALK_RUN_STOP_IN_WALK, 편한 페이스는 달리기 구간만 |
 | 1-12 | 일부 | 잠금 문구·측정 시작 버튼은 `AssessmentEntryUiTest`·app `NavigationShellTest`. 004 홈 안에서의 표시는 T065 보류 |
 | 1-13 | 통과 | `AssessmentGoalSnapshotSyncTest`(서버) |
 

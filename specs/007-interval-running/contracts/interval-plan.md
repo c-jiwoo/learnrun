@@ -12,7 +12,7 @@
 | --- | --- | --- | --- |
 | selectedKind | RunKind | 005(004 선택 범위 안) | `INTERVAL`만 허용. 그 외 `Validation(NOT_INTERVAL)`. |
 | source | `PLACEMENT / USER_SELECTED` | 004 | 이번 러닝 기본 배치가 인터벌이면 PLACEMENT. |
-| experience | `NEW / PAST / CURRENT` | 001 프로필 | NEW면 걷기·러닝 구성. 러닝 구간 목표는 `stageTargetPace` 그대로(−30초/km 적용 안 함). |
+| experience | `NEW / PAST / CURRENT` | 001 프로필 | NEW면 걷기·달리기 구성. 달리기 구간 목표는 `stageTargetPace` 그대로(−30초/km 적용 안 함). |
 | selectedStageNumber, stageTargetPace | Int, PaceRange | 004(`StageRepository`) | 낮은 스테이지를 골랐으면 그 스테이지 범위(004 FR-028). |
 | mode | RunMode | 005 | `WATCH`면 `Validation(WATCH_ONLY_NOT_ALLOWED)`. |
 | heartRateBasis | `{maxHeartRate, estimated}`? | 013 | `PHONE_WATCH`일 때 필수, 아니면 null. |
@@ -31,7 +31,7 @@
 ```
 
 - 005 화면이 종류 `INTERVAL`을 고르면 종류 선택 아래 slot(`intervalSection`)에 이 구역을 펼친다. 상태(plan)는 005 ViewModel이 `IntervalPlanner.build`로 만들어 넘긴다. 이 구역은 버튼을 갖지 않는다. 시작은 005의 단일 시작 버튼이다(FR-001).
-- 보여 줄 것: 워밍업 길이, "빠르게 1분 + 천천히 2분 × 6"(걷기·러닝은 "러닝 1분 + 걷기 2분 × 6"), 쿨다운 길이, 빠른 구간 목표 페이스 범위, 회복 구간 "천천히 또는 걷기", 휴대폰+워치면 구간별 목표 심박(bpm 범위, 추정이면 "추정" 표시). 오늘 몇 번 빠르게 달리는지를 첫 줄에 둔다(SC-002).
+- 보여 줄 것: 워밍업 길이, "빠르게 1분 + 천천히 2분 × 6"(걷기·달리기은 "달리기 1분 + 걷기 2분 × 6"), 쿨다운 길이, 빠른 구간 목표 페이스 범위, 회복 구간 "천천히 또는 걷기", 휴대폰+워치면 구간별 목표 심박(bpm 범위, 추정이면 "추정" 표시). 오늘 몇 번 빠르게 달리는지를 첫 줄에 둔다(SC-002).
 - 005가 종류를 `CHALLENGE`로 바꾸면 구역을 접고 plan을 버린다. `IntervalPlanner.build`도 `INTERVAL`이 아닌 종류는 `NOT_INTERVAL`로 거절하므로 시작 요청에 인터벌 정책이 들어가지 않는다. 다시 `MAINTENANCE`→`INTERVAL`로 오면 새로 만든다(FR-007).
 - 러닝 방식이 `WATCH`로 바뀌는 것은 005 FR-015가 먼저 막는다.
 

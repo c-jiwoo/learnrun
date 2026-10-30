@@ -175,7 +175,7 @@ spec의 "검토용 확인 사례" 표 각 행은 위 시나리오로 검증한�
 | 일요일 시작·월요일 수신, 이후 변경 | `SUNDAY_WATCH_LATE`, `KCAL_FROZEN` |
 | 3km 측정 예상, 5km 실측, 4km 미완주 | `RECORD_SPLIT` |
 | 측정 10분, 도전 10·휴식 5·10 | `DURATION_SPLIT` |
-| 혼합 10분, 러닝 전용 12분, 교체 | `CONFIG_SPLIT` |
+| 혼합 10분, 달리기 전용 12분, 교체 | `CONFIG_SPLIT` |
 | 측정점 하나, 버틴 시간·구성 결측 | `SINGLE_POINT`, `MISSING_INFO` |
 | 월 17일, 하루 2회, 지난달 1일 | `ALBUM_17`, `ALBUM_TWO_RUNS` |
 | 3km÷0.33km, 0km, 10배 초과 | `PHRASE_EIFFEL`, `ZERO`, `FALLBACK_NEAREST` |
