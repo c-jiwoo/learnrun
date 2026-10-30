@@ -219,6 +219,8 @@ class SyncCoordinatorImpl(
         try {
             db.outboxDao().recoverSyncing()
             db.runDao().recoverSyncing()
+            // 이전 버전은 등록 종류 행이 남은 run을 SYNCED로 바꾸지 않았다. run 영역 행이 모두 ack된 run을 되돌린다.
+            db.runDao().markSyncedWithoutRunOutbox()
             // 차단이 풀려야 로그인할 수 있으므로 로그인·사용자 재시도 때만 차단 표시를 지우고 다시 보내 본다.
             if (reason == SyncReason.LOGIN || reason == SyncReason.MANUAL) db.outboxDao().clearBlocked()
             var rounds = 0
@@ -920,8 +922,9 @@ class SyncCoordinatorImpl(
         // 009 "버리기"가 run을 지운 뒤 늦게 온 ack다. 서버 값을 반영할 run이 없으므로 행만 지우고 끝낸다.
         val run = dao.getRun(row.entityId) ?: return
         val section = requireNotNull(OutboxSections.runSection(row.section))
-        val left = db.outboxDao().listByEntity(row.entityId)
-        // ack 받은 revision보다 로컬이 앞서면(남은 행이 있으면) SYNCED가 아니다.
+        // ack 받은 revision보다 로컬이 앞서면(남은 run 영역 행이 있으면) SYNCED가 아니다. 같은 run을 entityId로 쓰는 등록 종류 행
+        // (010 반응)은 run 영역이 아니라 세지 않는다(ChangePuller와 같은 기준). 세면 반응이 run을 기다리고 run이 반응을 기다려 둘 다 멈춘다.
+        val left = db.outboxDao().listByEntity(row.entityId).filter { it.kind == OutboxKind.RUN }
         val syncState =
             when {
                 left.isEmpty() -> SyncState.SYNCED

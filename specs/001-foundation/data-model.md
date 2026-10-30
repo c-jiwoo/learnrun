@@ -222,7 +222,7 @@ Key Entities의 `달리기 기록 식별·시작 조건`과 `달리기 기록`�
 | `auth_sessions` / PostgreSQL | session id·user id·refresh hash·family id·만료·폐기 시각. refresh 재사용은 family 전체 폐기. |
 | `change_log` / PostgreSQL | userId·changeSeq·entityId·revision·종류. 계정별 직렬 증가를 커밋과 묶어 cursor 누락을 막는다. |
 
-`PENDING → SYNCING → SYNCED`; 재시도 가능 오류는 RETRY→SYNCING, revision 충돌은 CONFLICT→병합 후 새 mutation의 PENDING. 프로세스 종료 후 SYNCING은 PENDING으로 복구한다. ack 받은 revision보다 로컬이 앞서면 SYNCED로 표시하지 않는다. outbox 삭제는 ack 반영과 같은 트랜잭션에서만 한다. (1.1.0) 진행 중(`endedAt == null`) run의 tracking mutation은 보내지 않고 보류한다. start mutation은 그대로 보낸다.
+`PENDING → SYNCING → SYNCED`; 재시도 가능 오류는 RETRY→SYNCING, revision 충돌은 CONFLICT→병합 후 새 mutation의 PENDING. 프로세스 종료 후 SYNCING은 PENDING으로 복구한다. ack 받은 revision보다 로컬이 앞서면 SYNCED로 표시하지 않는다. 이때 남은 행은 run 영역(`kind=RUN`) 행만 센다. 같은 run을 `entityId`로 쓰는 등록 종류 행(010 반응)이 남아 있어도 run은 SYNCED다(010 T080, 2026-10-30). outbox 삭제는 ack 반영과 같은 트랜잭션에서만 한다. (1.1.0) 진행 중(`endedAt == null`) run의 tracking mutation은 보내지 않고 보류한다. start mutation은 그대로 보낸다.
 
 (1.1.0) 완료 이벤트: `RunRepository`는 run 완료를 Room에 커밋한 뒤 `RunCompleted(runId, origin)`을 Flow로 한 번 낸다. origin은 `LOCAL_FINISH`(이 기기에서 종료), `WATCH_TRANSFER`(워치만 달리기를 넘겨받아 저장), `SYNC_RESTORE`(로그인 뒤 전체 복원·다른 기기 변경분 수신으로 완료된 run을 처음 저장)다. 커밋이 실패하면 내지 않는다. 011 등 소비자는 runId로 중복을 걸러야 한다. 서버는 run 영역 반영 커밋 뒤 `RunAreaApplied(userId, runId, section, revision)`, 동의 철회 커밋 뒤 `ConsentWithdrawn(userId, consentId, kind, withdrawnAt)`, 계정 삭제 요청 커밋 뒤 `AccountDeletionRequested(userId, requestedAt)`를 Spring `ApplicationEvent`로 발행한다. 같은 mutationId 재전송(DUPLICATE)은 다시 발행하지 않는다.
 

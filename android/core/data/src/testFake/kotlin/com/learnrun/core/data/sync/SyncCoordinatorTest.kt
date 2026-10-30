@@ -916,6 +916,35 @@ class SyncCoordinatorTest {
         }
 
     @Test
+    fun `같은 run에 등록 종류 행이 남아도 run 영역이 모두 반영되면 SYNCED다`() =
+        runTest {
+            val reaction = FakeRegistered("feedback-reaction", SyncOrderAnchor.Kind(OutboxKind.RUN), api.calls, ready = false)
+            OutboxWriter(ids).registered(account.db, account.userId, runId, reaction.type) { id -> "$id" }
+            finishedRun()
+
+            coordinator(registered = setOf(reaction)).syncNow()
+
+            assertEquals(SyncState.SYNCED, account.db.runDao().getRun(runId.toString())!!.syncState)
+            assertEquals(listOf("feedback-reaction"), account.outbox().map { it.section })
+        }
+
+    @Test
+    fun `등록 종류 행 때문에 PENDING에 묶였던 run은 다음 전송에서 SYNCED로 되돌린다`() =
+        runTest {
+            val reaction = FakeRegistered("feedback-reaction", SyncOrderAnchor.Kind(OutboxKind.RUN), api.calls, ready = false)
+            finishedRun()
+            val sync = coordinator(registered = setOf(reaction))
+            sync.syncNow()
+            // 이전 버전이 남긴 상태: run 영역은 모두 ack됐는데 반응 행 때문에 PENDING.
+            OutboxWriter(ids).registered(account.db, account.userId, runId, reaction.type) { id -> "$id" }
+            account.db.runDao().updateSyncState(runId.toString(), SyncState.PENDING)
+
+            sync.syncNow()
+
+            assertEquals(SyncState.SYNCED, account.db.runDao().getRun(runId.toString())!!.syncState)
+        }
+
+    @Test
     fun `run 전송이 실패하면 뒤의 반응을 먼저 보내지 않는다`() =
         runTest {
             val reaction = FakeRegistered("feedback-reaction", SyncOrderAnchor.Kind(OutboxKind.RUN), api.calls)
