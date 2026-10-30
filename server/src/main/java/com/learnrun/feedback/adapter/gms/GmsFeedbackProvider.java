@@ -30,12 +30,15 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.lang.Nullable;
 
 /**
- * T067 chat-completion 초안 adapter. base-url은 전체 POST endpoint다. Bearer 인증·응답 envelope는 운영 GMS 문서와
- * 대조하기 전까지 임시 계약이며, 기본 provider는 fake로 유지한다. 재시도·동의·저장은 worker가 맡는다. 리다이렉트는 credential 유출을 막기 위해
- * 따르지 않는다.
+ * GMS OpenAI Responses API adapter(T067·T077, contracts/feedback-provider.md). base-url은 전체 POST
+ * endpoint ({@code .../v1/responses})다. 요청은 {@code model}·{@code instructions}(지시문)·{@code
+ * input}(입력 요약)·{@code max_output_tokens}이고, 응답은 {@code output[]}의 message {@code content[]}에서
+ * {@code output_text}를 이어 붙여 파싱한다. 재시도·동의·저장은 worker가 맡는다. 리다이렉트는 credential 유출을 막기 위해 따르지 않는다.
  */
 @Slf4j
 public final class GmsFeedbackProvider implements FeedbackProvider {
+  // 추론 모델은 추론 토큰도 이 상한에 넣으므로 문장 두 개(200토큰 안팎)보다 넉넉히 둔다. 길이는 validator가 따로 본다.
+  private static final int MAX_OUTPUT_TOKENS = 1000;
   private final FeedbackProperties.Gms config;
   private final ObjectMapper mapper;
   private final ProviderOutputParser parser;
@@ -90,11 +93,10 @@ public final class GmsFeedbackProvider implements FeedbackProvider {
       if (!safeEndpoint(endpoint)) return failed(FailureKind.UNAVAILABLE, null, started);
       var body = mapper.createObjectNode();
       body.put("model", config.model());
-      body.put("temperature", 0.3);
-      body.put("max_tokens", 200);
-      var messages = body.putArray("messages");
-      messages.addObject().put("role", "system").put("content", request.prompt().system());
-      messages.addObject().put("role", "user").put("content", request.prompt().user());
+      body.put("instructions", request.prompt().system());
+      body.put("input", request.prompt().user());
+      // temperature는 추론 모델이 거절할 수 있어 보내지 않는다(research R10).
+      body.put("max_output_tokens", MAX_OUTPUT_TOKENS);
       long left = remaining(deadline);
       if (left == 0) return failed(FailureKind.UNAVAILABLE, null, started);
       HttpRequest http =
@@ -122,14 +124,10 @@ public final class GmsFeedbackProvider implements FeedbackProvider {
       } catch (IOException malformed) {
         return new Success(response.body(), null, config.model(), elapsed(started));
       }
-      JsonNode content =
-          envelope == null
-              ? null
-              : envelope.path("choices").path(0).path("message").path("content");
-      String raw = content != null && content.isTextual() ? content.textValue() : response.body();
-      // envelope 오류를 모델 문장 JSON으로 오인하지 않는다.
-      var parsed = content != null && content.isTextual() ? parser.parse(raw) : null;
-      return new Success(raw, parsed, config.model(), elapsed(started));
+      String text = outputText(envelope);
+      // output_text가 없으면(오류 envelope·거절) 본문을 모델 문장 JSON으로 오인하지 않고 원문만 남긴다.
+      if (text == null) return new Success(response.body(), null, config.model(), elapsed(started));
+      return new Success(text, parser.parse(text), config.model(), elapsed(started));
     } catch (TimeoutException e) {
       return failed(FailureKind.TIMEOUT, null, started);
     } catch (ExecutionException e) {
@@ -146,6 +144,27 @@ public final class GmsFeedbackProvider implements FeedbackProvider {
       if (pending != null && !pending.isDone()) pending.cancel(true);
       if (acquired) permits.release();
     }
+  }
+
+  /**
+   * Responses 응답의 {@code output[type=message].content[type=output_text].text}를 순서대로 잇는다. 없으면 null.
+   */
+  @Nullable
+  static String outputText(@Nullable JsonNode envelope) {
+    if (envelope == null) return null;
+    StringBuilder text = new StringBuilder();
+    boolean found = false;
+    for (JsonNode item : envelope.path("output")) {
+      if (!"message".equals(item.path("type").asText())) continue;
+      for (JsonNode part : item.path("content")) {
+        JsonNode value = part.path("text");
+        if ("output_text".equals(part.path("type").asText()) && value.isTextual()) {
+          text.append(value.textValue());
+          found = true;
+        }
+      }
+    }
+    return found ? text.toString() : null;
   }
 
   private boolean awaitRate(long deadline) throws InterruptedException {

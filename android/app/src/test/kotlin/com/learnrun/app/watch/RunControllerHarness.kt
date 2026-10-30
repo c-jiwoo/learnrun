@@ -14,6 +14,7 @@ import com.learnrun.core.domain.interval.IntervalPolicy
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.port.PermissionStateProvider
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.domain.tracking.LocationAvailability
 import com.learnrun.core.domain.tracking.LocationFix
@@ -136,6 +137,7 @@ class RunControllerHarness(
         starter: WatchMeasurementStarter? = null,
         watchLive: WatchLiveData? = null,
         locations: LocationUpdates? = null,
+        permissions: PermissionStateProvider = FakePermissionStateProvider(clock),
     ): RunSessionControllerImpl {
         val factory =
             RunEngineFactory(
@@ -170,12 +172,13 @@ class RunControllerHarness(
             store,
             mapOf("INTERVAL" to IntervalPolicy, "STAGE" to StageRunPolicy, "ASSESSMENT" to AssessmentPolicyModule.assessmentPolicy()),
             factory,
-            FakePermissionStateProvider(clock),
+            permissions,
             clock,
             monotonic,
             config,
             metronome,
             scope,
+            holder,
             Optional.ofNullable(starter),
         )
     }

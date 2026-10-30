@@ -9,6 +9,7 @@ import com.learnrun.core.domain.model.run.PauseKind
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.tracking.RunEvent
 import com.learnrun.core.domain.tracking.RunSessionReader
+import com.learnrun.core.domain.tracking.RunSessionState
 import com.learnrun.core.domain.tracking.RunStartRequest
 import com.learnrun.core.domain.watch.WatchClock
 import com.learnrun.core.domain.watch.WatchClockPing
@@ -69,6 +70,7 @@ class PhoneWatchSessionBridge(
     private val onClockSynced: (RunId, WatchClockSync) -> Unit = { _, _ -> },
 ) : WatchMeasurementStarter {
     private val sequencer = WatchCommandSequencer()
+    private var sessionReader: RunSessionReader? = null
 
     private val measuring = MutableStateFlow<RunId?>(null)
 
@@ -130,6 +132,11 @@ class PhoneWatchSessionBridge(
             live.open(runId, clock)
             onClockSynced(runId, clock)
         }
+        // 다시 붙는 동안 종료 의도가 이미 나왔어도 측정을 다시 이어 가지 않는다.
+        val snapshot = sessionReader?.snapshot?.value
+        if (watchRun == runId && snapshot?.runId == runId && snapshot.state == RunSessionState.FINISHING) {
+            outbox.sendQuietly(sequencer.next(runId, WatchRunCommandType.FINISH))
+        }
     }
 
     /** app 시작 때 한 번 부른다. 006 이벤트를 보고 확인한 run의 명령을 워치에 보낸다. */
@@ -137,6 +144,7 @@ class PhoneWatchSessionBridge(
         reader: RunSessionReader,
         scope: CoroutineScope,
     ) {
+        sessionReader = reader
         reader.events
             .onEach { event ->
                 val runId = watchRun ?: return@onEach
@@ -153,6 +161,11 @@ class PhoneWatchSessionBridge(
                             watchPaused = false
                             outbox.sendQuietly(sequencer.next(runId, WatchRunCommandType.RESUME))
                         }
+                    }
+
+                    is RunEvent.Finishing -> {
+                        // 저장 성공과 무관하게 획득부터 멈춘다. 수신·재전송 버퍼는 확정까지 유지하고 ACK는 저장소가 맡는다.
+                        outbox.sendQuietly(sequencer.next(runId, WatchRunCommandType.FINISH))
                     }
 
                     is RunEvent.Finished -> {

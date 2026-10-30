@@ -106,7 +106,7 @@ LearnRunTheme {
 | `glassLip` | #CDD6EC, 알파 95% |
 | `thumbLip` | #141A2E, 알파 16% |
 
-`scrim`은 시트 뒤 어둠막, `scrimSpotlight`는 홈에서 섬 둘레만 밝히는 어둠막의 가장자리 색, `glass`·`glassLip`은 하단 메뉴 아일랜드의 반투명 면과 lip, `thumbLip`은 스위치 손잡이 아래 lip이다.
+`scrim`은 시트 뒤 어둠막, `scrimSpotlight`는 홈 잠긴 지형 안내에서 섬 둘레만 밝히는 어둠막의 가장자리 색(홈 단계 시트는 어둠막을 쓰지 않는다), `glass`·`glassLip`은 하단 메뉴 아일랜드의 반투명 면과 lip, `thumbLip`은 스위치 손잡이 아래 lip이다.
 
 ### 선택·입력
 

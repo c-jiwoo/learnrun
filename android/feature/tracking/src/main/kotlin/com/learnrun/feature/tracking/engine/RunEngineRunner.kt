@@ -13,6 +13,7 @@ import com.learnrun.core.domain.tracking.RunSessionState
 import com.learnrun.core.domain.tracking.RunWaiter
 import com.learnrun.core.domain.tracking.StepReading
 import com.learnrun.core.domain.tracking.WatchLiveSample
+import com.learnrun.core.domain.watch.WatchStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -46,6 +47,7 @@ class RunEngineRunner(
     // 1초 tick·wake·종료 저장 재시도 대기. 운영은 실제 시간, 015 시뮬레이터는 가상 시간을 넣는다.
     private val waiter: RunWaiter = RunWaiter.REAL,
     private val weather: Flow<List<WeatherHour>> = emptyFlow(),
+    private val watchStatus: Flow<WatchStatus> = emptyFlow(),
 ) {
     private var job: Job? = null
     private val locationRegistered = CompletableDeferred<Boolean>()
@@ -81,6 +83,7 @@ class RunEngineRunner(
                 launch { pressure.catch { }.collect { engine.onPressure(it) } }
                 launch { steps.catch { }.collect { engine.onSteps(it) } }
                 launch { watch.catch { }.collect { engine.onWatch(it) } }
+                launch { watchStatus.catch { }.collect { engine.onWatchStatus(it) } }
                 launch { weather.catch { }.collect { engine.onWeather(it) } }
                 launch { fatigueSignals.catch { }.collect { engine.onFatigueSignal(it) } }
                 var retry = 0

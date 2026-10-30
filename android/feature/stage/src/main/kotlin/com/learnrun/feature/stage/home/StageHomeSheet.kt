@@ -8,9 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -23,8 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -62,7 +58,7 @@ private enum class SheetKind { CURRENT, CHALLENGE, LOWER }
 /**
  * 단계 시트. 누른 섬 단계의 회차 종류·목표·페이스와 그 회차의 규칙, 이번 주 몇 번째인지를 보이고 출발 버튼을 둔다.
  * 지금 단계는 기록 유지, 바로 위 단계는 기록 도전, 지난 단계는 가볍게 달리는 기록 유지다. 출발은 모두 [onStartRun]으로 간다.
- * 시트 전체 높이를 [onMeasured]로 알려 섬을 시트 위로 끌어올리게 한다. 원본 홈 4안 단계 시트다.
+ * 원본 홈 4안 단계 시트다.
  */
 @Composable
 internal fun StageSheet(
@@ -72,23 +68,10 @@ internal fun StageSheet(
     onClose: () -> Unit,
     onStartRun: () -> Unit,
     onOpenStage: (Int) -> Unit,
-    onMeasured: (Int) -> Unit,
     scrim: (DrawScope.(Color) -> Unit)? = null,
 ) {
-    val spacing = LearnRunTheme.spacing
-    val density = LocalDensity.current
-    // 시트 안 여백(손잡이 줄과 아래 여백, 내비게이션 막대)만큼을 내용 높이에 더해 시트 전체 높이를 낸다.
-    val chrome =
-        with(density) {
-            (spacing.md + LearnRunTheme.sizes.sheetHandleHeight + spacing.section + spacing.xxl).roundToPx() +
-                WindowInsets.navigationBars.getBottom(this)
-        }
     LearnRunSheet(visible = visible, onDismissRequest = onClose, modifier = Modifier.testTag("stage_sheet"), scrim = scrim) {
-        Column(
-            Modifier
-                .verticalScroll(rememberScrollState())
-                .onSizeChanged { onMeasured(it.height + chrome) },
-        ) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
             SheetContent(plan, stage, onClose, onStartRun, onOpenStage)
         }
     }
