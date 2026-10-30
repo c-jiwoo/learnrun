@@ -18,8 +18,10 @@
 | `RecordsBenchmark.list500FirstPageWithinOneSecond` | 통과 | 첫 페이지 1초 이내(값 로그는 다음 실행에서 지워짐) |
 | `RecordsBenchmark.summary500CardsWithinOneSecond` | 통과 | `[178, 119, 146, 143, 137]`ms |
 
-- T078 판정: `timeToFullDisplay`는 판정 줄이 그려진 프레임에서 부르는 `reportFullyDrawn`까지 시간이고, 10회 모두 3초 안이다(중앙값·P90 모두 통과). 그래서 T078을 끝냈다.
-- 남은 문제: UiAutomator가 11회 중 2~3회는 앱이 이미 그린 판정 줄을 10초 동안 찾지 못한다(같은 반복의 `timeToFullDisplay`는 2.3초 이하). 화면이 늦은 것이 아니라 접근성 트리 읽기가 불안정한 것으로 보이며, 원인은 확인하지 못했다. 이 때문에 `ReportBenchmark` 단언은 아직 실패한다.
+- T078 판정: `timeToFullDisplay`는 판정 줄이 그려진 프레임에서 부르는 `reportFullyDrawn`까지 시간이고, 10회 모두 3초 안이다(중앙값·P90 모두 통과). 사용자 결정(2026-10-30)으로 이 값을 기준으로 T078을 닫았다.
+- 이 판정이 덮지 못하는 것:
+  - 경로·요약·고칠 점까지 그려진 시점은 앱 측정값에 들어 있지 않다. UiAutomator로 블록이 있는지만 확인했고 시간은 재지 않았다.
+  - `ReportBenchmark` 단언은 아직 실패한다. UiAutomator 판정 줄 대기가 11회 중 2~3회 10,000ms(시간 초과)이고, `finishToResult`에는 3,170ms도 있다. 같은 반복의 `timeToFullDisplay`는 2.3초 이하라 접근성 트리 읽기가 늦거나 놓치는 쪽으로 보지만 원인은 확인하지 못했다. 판정 줄이 실제로 늦게 보였을 가능성은 화면 녹화나 `FrameTimingMetric`으로 교차 확인해야 배제된다.
 - T081은 에뮬레이터 API 28·37 `connectedDebugAndroidTest`·서버 테스트·`curl` 조회가 남아 있어 열어 둔다.
 
 ## AI 대기·완료 높이 통일 — S15P31E104-277 (2026-10-28)

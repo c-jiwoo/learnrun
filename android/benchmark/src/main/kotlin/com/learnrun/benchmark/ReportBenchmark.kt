@@ -12,6 +12,7 @@ import androidx.benchmark.macro.junit4.MacrobenchmarkRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -122,7 +123,11 @@ class ReportBenchmark {
     private fun MacrobenchmarkScope.scrollTo(tag: String): Boolean {
         repeat(SCROLL_ATTEMPTS) {
             if (device.hasObject(By.res(tag))) return true
-            runCatching { device.findObject(By.res(TAG_SCREEN))?.scrollUntil(Direction.DOWN, Until.findObject(By.res(tag))) }
+            try {
+                device.findObject(By.res(TAG_SCREEN))?.scrollUntil(Direction.DOWN, Until.findObject(By.res(tag)))
+            } catch (_: StaleObjectException) {
+                // 다음 반복에서 화면을 다시 찾는다.
+            }
         }
         return device.hasObject(By.res(tag))
     }
