@@ -15,15 +15,15 @@
   2. `endedAt`이 없으면 판정하지 않는다(다음 TRACKING 반영 때 다시 본다).
   3. `now - endedAt > 6시간`이면 `SKIPPED_LATE`. 그날 묶음을 쓰지 않는다(spec FR-015).
   4. `tracking.movingMs < 5분`이면 `SKIPPED_SHORT`. 그날 묶음을 쓰지 않는다(spec FR-014).
-  5. 달린 사람의 `friendNotificationPublic=false`면 `SKIPPED_PRIVATE`. 묶음을 쓰지 않는다. 공개 여부는 달리기 시각이 아니라 판정 시각 값으로 본다.
+  5. 달린 사람의 `friendNotificationPublic=false`면 `SKIPPED_PRIVATE`. 묶음을 쓰지 않는다. 공개 여부는 러닝 시각이 아니라 판정 시각 값으로 본다.
   6. `(runnerId, start.localDate)` 묶음이 이미 있으면 `SKIPPED_DAY_USED`.
   7. 위를 모두 통과하면 묶음 행을 만들고(`friend_run_daily`, PK 충돌이면 6번으로 처리) `SENT`. 수신자가 0명이어도 묶음은 쓴다.
-- 날짜는 001 RunStartSnapshot의 `localDate`(시작 시각을 시작 당시 `zoneId`로 바꾼 날짜)를 쓴다. 자정을 넘긴 달리기도 시작 날짜에 속한다.
+- 날짜는 001 RunStartSnapshot의 `localDate`(시작 시각을 시작 당시 `zoneId`로 바꾼 날짜)를 쓴다. 자정을 넘긴 러닝도 시작 날짜에 속한다.
 - "오늘" 표기: `now`를 run의 `zoneId`로 바꾼 날짜가 `localDate`와 같으면 `friend.run_finished.today`, 다르면 `friend.run_finished` 문구를 쓴다.
 - 달린 시간: `round(movingMs / 60000)` 분(half-up). 5분 하한이 있어 0분은 나오지 않는다.
 - 수신자: 달린 사람과 친구 관계이고, 수신자 `friendNotificationReceive=true`이며, 어느 방향으로도 차단이 없고, 계정이 `ACTIVE`인 사용자. 수신자의 OS 알림 권한은 서버가 알 수 없으므로 앱이 받은 뒤 권한이 없으면 표시하지 않는다.
 - **Rationale**: spec FR-013~FR-015와 clarify 2·3번 결정을 그대로 옮겼다. 같은 run의 TRACKING이 보충(001 `supplementTracking`)으로 여러 번 반영되므로 run 단위 판정 기록이 있어야 "처음엔 비공개였다가 나중에 공개로 바꾼 뒤 보충 반영"에서 뒤늦게 알림이 가는 일이 없다. 판정 결과 코드는 SC-002~SC-005 확인에도 쓴다.
-- **Alternatives considered**: 묶음을 받는 사람 단위 `(runner, recipient, date)`로 두는 안은 수신 설정을 껐다 켠 사람이 같은 날 두 번째 달리기 알림을 받게 돼 "그날 첫 달리기만" 규칙과 어긋난다. 비공개 판정도 묶음을 쓰게 하는 안은 아침에 공개를 켜기 전 달린 기록 때문에 그날 전체가 막혀 사용자 기대와 다르다.
+- **Alternatives considered**: 묶음을 받는 사람 단위 `(runner, recipient, date)`로 두는 안은 수신 설정을 껐다 켠 사람이 같은 날 두 번째 러닝 알림을 받게 돼 "그날 첫 러닝만" 규칙과 어긋난다. 비공개 판정도 묶음을 쓰게 하는 안은 아침에 공개를 켜기 전 달린 기록 때문에 그날 전체가 막혀 사용자 기대와 다르다.
 
 ## R3. push 전송 수단(014 소유)
 
@@ -97,7 +97,7 @@
 - **Decision**: 두 설정을 001 사용자 프로필에 둔다(spec FR-021). 001 공통 계약 1.2.0 minor로 `UserProfile`에 선택 필드 `friendNotificationReceive: Boolean`(기본 true)과 `friendSharePromptedAt: Instant?`를 더하고, 기존 `PATCH /me/profile`과 profile outbox로 저장한다. 첫 친구 질문은 앱의 순수 함수 `FriendSharePromptPolicy`가 정한다. `friendSharePromptedAt == null && 친구 수 ≥ 1 && friendNotificationPublic == false`면 묻고, 답하면 `friendSharePromptedAt`을 채운다(켜기를 고르면 공개도 함께 켠다). 이미 공개가 켜져 있으면 묻지 않고 시각만 채운다.
   - 수락한 사람은 수락 성공 직후 묻는다.
   - 요청한 사람은 수락 push를 누르거나 친구 화면을 다음에 열 때 묻는다.
-- **spec 반영**: spec FR-020·US3 시나리오 2는 "첫 친구 요청을 수락한 직후"만 적고 있어, 요청한 쪽이 첫 친구를 얻는 경우를 더했다. 요청한 쪽에 묻지 않으면 기본값이 꺼짐이라 요청한 사람의 달리기는 친구에게 알려질 길이 설정 화면밖에 없다.
+- **spec 반영**: spec FR-020·US3 시나리오 2는 "첫 친구 요청을 수락한 직후"만 적고 있어, 요청한 쪽이 첫 친구를 얻는 경우를 더했다. 요청한 쪽에 묻지 않으면 기본값이 꺼짐이라 요청한 사람의 러닝은 친구에게 알려질 길이 설정 화면밖에 없다.
 - **Rationale**: profile은 이미 오프라인 저장·다른 기기 복원·필드별 last-write가 있어 설정을 따로 동기화할 필요가 없다. 질문 여부도 profile에 있어야 다른 기기에서 다시 묻지 않는다.
 - **Alternatives considered**: 014 전용 `friend_settings` 표는 FR-021 "001 사용자 프로필에 저장"과 어긋나고 동기화 경로가 하나 더 생긴다. 서버가 수락 응답에 "질문할 것"을 내려주는 안은 요청한 쪽 기기에 알릴 방법이 없다.
 
@@ -107,9 +107,9 @@
 - **Rationale**: 요청·수락은 코드 검증, 상한, 차단 같은 서버 판단이 결과를 정한다. outbox로 미뤄 두면 "요청 보냄"을 보여 준 뒤 나중에 실패를 알려야 해서 화면이 사실과 달라진다. 친구 목록은 최대 50명이라 통째로 받아도 작다.
 - **Alternatives considered**: 변경분 cursor 동기화(001 `changeSeq`)는 50명 규모에 비해 과하다.
 
-## R11. 계정 삭제
+## R11. 탈퇴
 
-- **Decision**: `AccountDeletionRequested`를 `FriendAccountDeletionHandler`(AFTER_COMMIT)가 받아 그 사용자의 `friendships`, `friend_requests`(양방향), `friend_blocks`(양방향), `friend_codes`와 `push_devices`를 바로 지운다(삭제 대기 계정의 기기로 친구 알림이 가지 않게). 30일 뒤 `AccountPurgeJob`의 `users` 삭제는 FK `ON DELETE CASCADE`로 남은 행(`friend_run_checks`, `friend_run_daily`)을 지운다. 012가 계획했던 계정 삭제 FCM 메시지(`ACCOUNT_DELETED`)는 두지 않는다. 앱은 다음 API 호출의 401/403에서 001 절차대로 정리한다. 모든 친구 조회와 알림 수신자 조회는 `users.status = 'ACTIVE'`만 본다.
+- **Decision**: `AccountDeletionRequested`를 `FriendAccountDeletionHandler`(AFTER_COMMIT)가 받아 그 사용자의 `friendships`, `friend_requests`(양방향), `friend_blocks`(양방향), `friend_codes`와 `push_devices`를 바로 지운다(삭제 대기 계정의 기기로 친구 알림이 가지 않게). 30일 뒤 `AccountPurgeJob`의 `users` 삭제는 FK `ON DELETE CASCADE`로 남은 행(`friend_run_checks`, `friend_run_daily`)을 지운다. 012가 계획했던 탈퇴 FCM 메시지(`ACCOUNT_DELETED`)는 두지 않는다. 앱은 다음 API 호출의 401/403에서 001 절차대로 정리한다. 모든 친구 조회와 알림 수신자 조회는 `users.status = 'ACTIVE'`만 본다.
 - **Rationale**: spec FR-024는 삭제된 사용자가 상대 목록에서 사라져야 한다고 한다. 001은 삭제 요청 즉시 로그인을 막고 복구가 없으므로 30일을 기다릴 이유가 없다. 이벤트 처리가 실패해도 `ACTIVE` 조건 때문에 목록과 알림에서는 빠진다.
 - **Alternatives considered**: purge 때 cascade로만 지우는 안은 30일 동안 상대 목록에 남는다.
 
@@ -137,7 +137,7 @@
 
 - **Decision**:
   - 순수 단위 테스트: `FriendRunNotificationPolicy`(경계 5분, 6시간, 자정, 시간대, 같은 날 두 번째, 보충 재반영), `FriendCodeGenerator`(문자 집합·길이·정규화), `FriendSharePromptPolicy`.
-  - 서버 Testcontainers: 요청 응답 표(R8) 전부, 맞요청 동시 실행(두 스레드), 상한 경계 49/50, 차단 뒤 요청·알림 차단, 만료 시점 전후, 계정 삭제 이벤트 뒤 상대 목록, `RunAreaApplied` → `push.provider=log` payload 확인.
+  - 서버 Testcontainers: 요청 응답 표(R8) 전부, 맞요청 동시 실행(두 스레드), 상한 경계 49/50, 차단 뒤 요청·알림 차단, 만료 시점 전후, 탈퇴 이벤트 뒤 상대 목록, `RunAreaApplied` → `push.provider=log` payload 확인.
   - Android: Room in-memory로 `FriendRepositoryImpl` 캐시 교체, fake flavor `FakeFriendsApi`로 두 계정 흐름, `FriendPushHandler`의 계정 대조·수신 설정·권한 분기를 Robolectric으로, 친구 화면 Compose UI test.
   - 계약: `FakeFriendsApi`와 서버 응답을 같은 JSON fixture로 검사한다(001 OpenAPI 계약 검사).
   - push(R3): `FcmSender`는 Firebase Admin SDK 호출을 감싼 transport를 fake로 바꿔 data·priority·ttl·collapse, `UNREGISTERED`·`INVALID_ARGUMENT` 행 삭제, `UNAVAILABLE`·`INTERNAL` 재시도를 검사한다. push device API는 서버 계약 테스트로, `PushTokenRegistrar`·`LearnRunMessagingService`는 Robolectric으로 확인한다. 실제 전송은 Firebase 프로젝트가 생긴 뒤 실기기 두 대로 확인한다.
