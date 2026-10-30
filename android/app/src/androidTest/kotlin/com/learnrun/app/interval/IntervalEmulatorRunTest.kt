@@ -544,10 +544,25 @@ class IntervalEmulatorRunTest {
             target: Long,
             onSecond: (Long) -> Unit = {},
         ) {
+            awaitRunnerScheduled()
             while (second < target) {
                 step(strict = true)
                 onSecond(second)
             }
+        }
+
+        private var runnerScheduled = false
+
+        /**
+         * 006 runner는 PREPARING 동안 실제 1초 `delay`로 상태를 보다가 RUNNING이 된 뒤에야 가상 대기(`waiter.delay`)로 다음 tick을 예약한다.
+         * 그 전에 가상 시간을 1초 넘기면 첫 tick 예약이 2초로 밀려 1초 tick이 없다. 그래서 첫 진행 전에 runner가 가상 deadline을
+         * 걸 때까지 실제 시간으로 기다린다. 음성 큐의 모으기 대기도 deadline이라, runner가 PREPARING 확인 주기(1초)를 지나도록 함께 기다린다.
+         */
+        private suspend fun awaitRunnerScheduled() {
+            if (runnerScheduled) return
+            delay(RUNNER_SETTLE_MS)
+            withTimeout(RUNNER_SETTLE_MS) { while (timeline.nextDeadlineMs() == null) delay(50) }
+            runnerScheduled = true
         }
 
         fun pumpAsync(until: Long?): Job =
@@ -610,6 +625,9 @@ class IntervalEmulatorRunTest {
         const val NANOS_PER_SECOND = 1_000_000_000L
         const val DEFAULT_REAL_MS_PER_SECOND = 100L
         const val TICK_WAIT_MS = 2_000L
+
+        // runner PREPARING 확인 주기(실제 1초)에 여유를 둔 값.
+        const val RUNNER_SETTLE_MS = 1_500L
 
         // 계획(26분) 뒤 30초 더 달리고 끝낸다. 쿨다운 끝 안내가 재생될 시간이다.
         const val TAIL_SECONDS = 30L
