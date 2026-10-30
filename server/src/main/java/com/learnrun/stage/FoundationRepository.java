@@ -11,6 +11,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -463,7 +464,8 @@ public class FoundationRepository {
   @Nullable
   private static Instant instant(ResultSet rs, String column) throws SQLException {
     OffsetDateTime value = rs.getObject(column, OffsetDateTime.class);
-    return value == null ? null : value.toInstant();
+    // 계약 정밀도(밀리초)보다 길게 저장된 이전 행도 앱이 보내는 밀리초 값과 같게 비교한다.
+    return value == null ? null : value.toInstant().truncatedTo(ChronoUnit.MILLIS);
   }
 
   @Nullable

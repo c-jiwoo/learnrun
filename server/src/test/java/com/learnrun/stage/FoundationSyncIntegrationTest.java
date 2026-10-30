@@ -166,6 +166,52 @@ class FoundationSyncIntegrationTest extends PostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("도달 시각은 밀리초로 비교해 마이크로초가 섞인 값도 같은 stage로 본다")
+  void stageReachedAtComparesInMillis() {
+    TestAccount account = createAccount();
+    MeasurementResult m = measurement(insertRun(account.userId()));
+    LadderReservation reservation =
+        StageRegressionFixtures.awaiting(m.id(), LadderBoundary.INITIAL_SELECTION);
+    sync(
+        account,
+        mutation(0).withMeasurements(List.of(m)).withLadderReservations(List.of(reservation)));
+    UUID ladderId = com.learnrun.stage.rule.StageIds.ladder(account.userId(), reservation.id());
+    var ladder =
+        StageRegressionFixtures.seedLadder(
+            jdbc,
+            objectMapper,
+            account.userId(),
+            m,
+            reservation,
+            ladderId,
+            1,
+            FoundationSamples.SELECTED_AT);
+    StageState stage = StageRegressionFixtures.state(ladder, m.id());
+
+    // Android 14+ Instant.now()처럼 밀리초 아래 자리가 붙어 와도 밀리초로 잘라 저장한다.
+    sync(
+        account,
+        mutation(1)
+            .withStage(stage.withReachedAt(stage.reachedAt().plusNanos(480_123)))
+            .withLadderReservations(List.of(applied(reservation, ladderId))));
+    assertEquals(
+        stage.reachedAt(),
+        jdbc.queryForObject(
+                "SELECT reached_at FROM stage_states WHERE user_id = ?",
+                java.time.OffsetDateTime.class,
+                account.userId())
+            .toInstant());
+
+    // 수정 전에 마이크로초로 저장된 행도 앱이 Room(epoch millis)에서 다시 보낸 값과 같게 본다.
+    jdbc.update(
+        "UPDATE stage_states SET reached_at = reached_at + interval '480 microseconds'"
+            + " WHERE user_id = ?",
+        account.userId());
+    MvcResult resent = post(account, SYNC, mutation(2).withStage(stage));
+    assertEquals(200, resent.getResponse().getStatus(), json(resent).path("error").toString());
+  }
+
+  @Test
   @DisplayName("stage만 따로 만들거나 판정 없이 승급할 수 없다")
   void stageNeedsLadderAndJudgedPromotion() {
     TestAccount account = createAccount();
