@@ -121,7 +121,7 @@ class ReminderAlarmRobolectricTest {
             val notification = shadowOf(context.getSystemService(NotificationManager::class.java)).allNotifications.single()
             assertEquals(0, notification.actions?.size ?: 0)
             val shadowNotification = shadowOf(notification)
-            assertEquals("오늘은 기록 유지 달리기 날이에요", shadowNotification.contentTitle)
+            assertEquals("오늘은 기록 유지 러닝 날이에요", shadowNotification.contentTitle)
             assertEquals("한 달 전 오늘은 3.2km를 20분 달렸어요", shadowNotification.contentText)
             val opened = shadowOf(notification.contentIntent).savedIntent
             assertEquals(true, opened.getBooleanExtra(ReminderNotifications.EXTRA_OPEN_PRERUN, false))

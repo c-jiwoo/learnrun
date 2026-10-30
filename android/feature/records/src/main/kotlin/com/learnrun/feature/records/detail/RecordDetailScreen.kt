@@ -226,7 +226,7 @@ private fun DetailContent(
             "목표 페이스로 달린 시간 ${report?.inRangeTimeRatio?.let { "${InRangeRatioCalculator.displayPercent(it)}%" } ?: "측정 안 됨"}",
         )
         RecordsMessage(judgementText(detail.judgement.status))
-        RecordsMessage("저장된 통과 ${report?.passed?.let { if (it) "통과" else "미통과" } ?: "정보 없음"}")
+        RecordsMessage("저장된 통과 ${report?.passed?.let { if (it) "통과" else "실패" } ?: "정보 없음"}")
         RecordsMessage(if (detail.judgement.promotionApplied) "승급 반영됨" else "승급 반영 안 됨")
         detail.targetDistance?.let { target ->
             val value =
@@ -240,7 +240,7 @@ private fun DetailContent(
         detail.durationAxis?.let { duration ->
             RecordsMessage("전체 이동 ${durationText(duration.movingMs)}")
             RecordsMessage("최대 연속 ${duration.maxContinuousMovingMs?.let(::durationText) ?: "정보 없음"}")
-            RecordsMessage("연속 시간 목표 ${duration.durationGoalAchieved?.let { if (it) "달성" else "미달" } ?: "정보 없음"}")
+            RecordsMessage("연속 시간 ${duration.durationGoalAchieved?.let { if (it) "통과" else "실패" } ?: "정보 없음"}")
         }
     }
     when {
@@ -280,7 +280,7 @@ private fun HeaderCard(detail: RecordDetail) {
             color = colors.textStrong,
         )
         Text(
-            listOfNotNull(kindText(detail.kind), stage?.let { "${it}단계" }).joinToString(" · "),
+            listOfNotNull(kindText(detail.kind), stage?.let { "스테이지 $it" }).joinToString(" · "),
             style = LearnRunTheme.typography.headline,
             color = colors.textPrimary,
             modifier = Modifier.semantics { heading() },
@@ -405,7 +405,7 @@ private fun XpCard(detail: RecordDetail) {
     }
 }
 
-private fun stageText(stage: Int?): String = stage?.let { "${it}단계" } ?: "정보 없음"
+private fun stageText(stage: Int?): String = stage?.let { "스테이지 $it" } ?: "정보 없음"
 
 @Composable
 private fun MetricRow(

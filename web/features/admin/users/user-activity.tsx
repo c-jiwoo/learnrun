@@ -19,7 +19,7 @@ const KINDS: Record<ActivityKind, { label: string; tone: BadgeTone }> = {
   SIGNED_IN: { label: "로그인", tone: "neutral" },
   CONSENT_AGREED: { label: "동의", tone: "neutral" },
   CONSENT_WITHDRAWN: { label: "동의 철회", tone: "warning" },
-  RUN_STARTED: { label: "달리기", tone: "neutral" },
+  RUN_STARTED: { label: "러닝", tone: "neutral" },
   MEASUREMENT: { label: "측정", tone: "neutral" },
   CHECK_IN: { label: "체크인", tone: "neutral" },
   WEIGHT_RECORDED: { label: "체중 기록", tone: "neutral" },

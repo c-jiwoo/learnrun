@@ -110,7 +110,7 @@ class FriendPushHandlerTest {
 
             val shown = notifications.allNotifications.single()
             assertEquals(FriendNotificationPublisher.CHANNEL_ID, shown.channelId)
-            assertEquals("민지님이 오늘 32분 달리기를 끝냈어요", shown.extras.getCharSequence("android.text").toString())
+            assertEquals("민지님이 오늘 32분 러닝을 끝냈어요", shown.extras.getCharSequence("android.text").toString())
             val tap = shadowOf(shown.contentIntent).savedIntent
             assertEquals(FriendNotificationPublisher.DESTINATION_FRIENDS, tap.getStringExtra(FriendNotificationPublisher.EXTRA_DESTINATION))
             assertNull(tap.data)
@@ -134,7 +134,7 @@ class FriendPushHandlerTest {
 
             assertEquals(2, notifications.allNotifications.size)
             assertEquals(
-                setOf("민지님이 40분 달리기를 끝냈어요", "서준님이 오늘 32분 달리기를 끝냈어요"),
+                setOf("민지님이 40분 러닝을 끝냈어요", "서준님이 오늘 32분 러닝을 끝냈어요"),
                 notifications.allNotifications.map { it.extras.getCharSequence("android.text").toString() }.toSet(),
             )
         }

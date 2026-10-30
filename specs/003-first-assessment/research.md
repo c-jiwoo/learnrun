@@ -4,7 +4,7 @@
 
 ## R1. 측정 진행의 역할 분담
 
-- **Decision**: 005 측정 모드 시작 화면이 GPS 대기·달리기 방식 선택을 하고 `RunRepository.start`로 `kind=ASSESSMENT` run을 만든다. 006이 추적·중간 저장·자동 일시정지·TTS를 맡는다. 003은 `AssessmentPlanFactory.create(profile, type, clock)`로 만든 `AssessmentPlan`을 005에 넘기고, 006은 위치 갱신마다 `AssessmentEndPolicy.evaluate(plan, liveState)`를 호출해 종료·음성 이벤트를 받는다. 종료 뒤 003이 `MeasurementCalculator`로 결과를 계산한다.
+- **Decision**: 005 측정 모드 시작 화면이 GPS 대기·러닝 방식 선택을 하고 `RunRepository.start`로 `kind=ASSESSMENT` run을 만든다. 006이 추적·중간 저장·자동 일시정지·TTS를 맡는다. 003은 `AssessmentPlanFactory.create(profile, type, clock)`로 만든 `AssessmentPlan`을 005에 넘기고, 006은 위치 갱신마다 `AssessmentEndPolicy.evaluate(plan, liveState)`를 호출해 종료·음성 이벤트를 받는다. 종료 뒤 003이 `MeasurementCalculator`로 결과를 계산한다.
 - **Rationale**: 추적 로직을 003에 복제하지 않으면서 측정 규칙은 한 곳에 둔다. 순수 함수라 006 없이 fixture로 검증한다.
 - **Alternatives considered**: 측정 전용 추적 서비스는 006 FR-005·007·029와 중복된다. 006 안에 측정 규칙을 넣으면 003 변경이 006 배포에 묶인다.
 
@@ -27,7 +27,7 @@
 
   안전 상한은 NEW 30분, 그 외 90분이고 `safetyLimitMs`에 넣는다. 시간 목표는 쉬지 않고 버틴 시간(R4)으로, 거리 목표는 누적 거리로, 안전 상한은 경과 시간으로 판단한다.
 - **Rationale**: FR-002는 시작 때 축·목표·상한을 고정한다. 재측정도 시작 시점에 적용 중인 값을 쓴다.
-- **001 계약 1.1.0**: `GoalSnapshot.goal`은 nullable이고 `Goal` 하위 필드(RECORD `targetTimeMs`, WEIGHT `targetWeightKg`·`periodWeeks`)는 선택이다. 목표가 없거나 일부만 있는 달리기 기록과 과거 WEIGHT 측정 run·결과도 서버 `POST /me/runs:sync`·`foundation:sync`에서 받아야 한다. 신규 측정 계획은 달리기 스테이지 세 축만 쓰고 WEIGHT 프로필은 목표 없는 DURATION으로 해석한다. 과거 WEIGHT run의 사다리 제안은 만들지 않는다.
+- **001 계약 1.1.0**: `GoalSnapshot.goal`은 nullable이고 `Goal` 하위 필드(RECORD `targetTimeMs`, WEIGHT `targetWeightKg`·`periodWeeks`)는 선택이다. 목표가 없거나 일부만 있는 러닝 기록과 과거 WEIGHT 측정 run·결과도 서버 `POST /me/runs:sync`·`foundation:sync`에서 받아야 한다. 신규 측정 계획은 러닝 스테이지 세 축만 쓰고 WEIGHT 프로필은 목표 없는 DURATION으로 해석한다. 과거 WEIGHT run의 사다리 제안은 만들지 않는다.
 - **Alternatives considered**: 목표가 없을 때 안전 상한을 시간 목표로 넣는 방식은 목표 도달과 안전 상한 종료 사유를 구분하지 못한다.
 
 ## R4. 멈춤 판정과 쉬지 않고 버틴 시간
@@ -39,7 +39,7 @@
 
 ## R5. 앱 종료 공백과 권한 회수
 
-- **Decision**: 006 FR-005의 10초 중간 저장을 그대로 쓴다. 앱이 꺼진 공백은 006이 001 계약 1.1.0 `Tracking.segments`에 `APP_GAP` 구간으로 남기고 003은 이 구간을 읽는다. 다시 열었을 때 공백이 20초 이하이면 이어서 재고, 쉬지 않고 버틴 시간의 연속은 끊지 않되 공백 시간 자체는 이동 시간·버틴 시간에 더하지 않는다(일반 달리기의 FR-038 연속 구간을 끊는 006 규칙과 다른 측정 전용 규칙). 20초를 넘으면 마지막 중간 저장 시각에 끝내고 `endReason=APP_EXIT`로 남긴 뒤 유효 기준으로 판정한다. 위치 권한 회수는 `endReason=PERMISSION_REVOKED`, 무조건 무효다.
+- **Decision**: 006 FR-005의 10초 중간 저장을 그대로 쓴다. 앱이 꺼진 공백은 006이 001 계약 1.1.0 `Tracking.segments`에 `APP_GAP` 구간으로 남기고 003은 이 구간을 읽는다. 다시 열었을 때 공백이 20초 이하이면 이어서 재고, 쉬지 않고 버틴 시간의 연속은 끊지 않되 공백 시간 자체는 이동 시간·버틴 시간에 더하지 않는다(일반 러닝의 FR-038 연속 구간을 끊는 006 규칙과 다른 측정 전용 규칙). 20초를 넘으면 마지막 중간 저장 시각에 끝내고 `endReason=APP_EXIT`로 남긴 뒤 유효 기준으로 판정한다. 위치 권한 회수는 `endReason=PERMISSION_REVOKED`, 무조건 무효다.
 - **Rationale**: 003 FR-009·Edge Case와 006 FR-005의 문구가 같다.
 - **Alternatives considered**: 공백 동안 거리를 보간하는 방식은 006 FR-007(임의로 메우지 않음)과 어긋난다.
 
@@ -63,10 +63,10 @@
 - **Decision**: `COMFORTABLE`은 이동 시간 ÷ 거리(초/km). `WALK_RUN`은 R2 일정의 달리기 구간에 속한 이동 시간과 거리만 쓴다. 거리 0이면 null(유효 측정은 300m 이상이라 실제로는 값이 있다). GAP 보정은 하지 않는다.
 - **Rationale**: FR-008과 Assumptions(GAP 미적용 초안).
 - **확인 필요(후속: 003 clarify, checklist 후보 3)**: 편한 페이스에 GAP를 적용할지. 확정 전까지 미적용.
-- **Alternatives considered**: 전체 평균(걷기 포함)은 NEW 사용자의 달리기 페이스를 과소평가한다.
+- **Alternatives considered**: 전체 평균(걷기 포함)은 NEW 사용자의 러닝 페이스를 과소평가한다.
 - **예상 기록 저장**: RECORD 축 유효 측정에서 측정 거리가 목표 거리보다 짧으면 `ExpectedRecord`(편한 페이스 × 목표 거리 km, 초 단위 올림)를 001 계약 1.1.0 `MeasurementResult.estimatedTargetTimeMs`에 측정 때 저장한다. 목표 거리에 닿은 측정은 009 목표 거리 실측 기록을 쓰므로 null이다(spec Edge Case). 다른 축·무효 측정도 null이다. 011과 002 설정 화면은 이 값을 다시 계산하지 않고 읽는다. `LadderRecommender`의 RECORD 기본값도 같은 `ExpectedRecord`를 쓴다.
 
-## R8. 첫 단계 추천 계산
+## R8. 시작 스테이지 추천 계산
 
 - **Decision**: `LadderRecommender`가 아래 순서로 계산한다. 증가분·범위는 `LadderRules`(004 FR-007·FR-010)에서 읽는다. `LadderRules`는 003이 `core/domain/stage`에 interface로 선언하고 004가 구현한다. 003 테스트는 같은 interface의 `FakeLadderRules`를 쓰고 `LadderRecommender`는 fixture에 의존하지 않는다.
   1. 기본값: DURATION은 `sustainedMs × 0.8`, DISTANCE는 `distanceMeters × 0.8`, RECORD는 `comfortablePace × 목표 거리 km × 1.05`. WEIGHT는 사다리 추천 대상이 아니다.
@@ -84,22 +84,22 @@
 
 - **Decision**: 001 `LadderReservation`을 다음처럼 쓴다.
   - 유효 측정 + 체감 강도 저장 시 `AWAITING_SELECTION` 생성. 첫 측정은 `boundary=INITIAL_SELECTION`, 재측정은 `NEXT_STAGE_RUN`.
-  - 첫 측정 선택(`DEFAULT`/`EASIER`): `selectLadder`가 같은 트랜잭션에서 `StageState`(현재 1단계)를 만들고 `APPLIED`.
+  - 첫 측정 선택(`DEFAULT`/`EASIER`): `selectLadder`가 같은 트랜잭션에서 `StageState`(현재 스테이지 1)을 만들고 `APPLIED`.
   - 재측정 "새로 짜기": `RESERVED`. 기존 `RESERVED`는 `CANCELLED`(마지막 선택만 적용).
   - 재측정 "지금 스테이지 유지": `choice=KEEP`, `KEPT`. 기존 `RESERVED`는 `CANCELLED`. 001 목표 변경 예약은 건드리지 않는다.
   - 새 유효 측정으로 새 `AWAITING_SELECTION`이 생기면 같은 사용자의 이전 `AWAITING_SELECTION`은 `CANCELLED`. 기존 `RESERVED`는 새 결과에서 무언가를 고를 때까지 유지한다.
   - 무효 측정은 예약을 만들거나 바꾸지 않는다.
   - 선택 전 적용 중인 축·목표 값이 바뀌면(첫 사다리 확정 전 즉시 변경, 재측정 결과 선택 전 월요일 적용) 기존 `AWAITING_SELECTION`을 `CANCELLED`하고 같은 `measurementId`로 새 제안을 만든다. 값이 바뀌었는지는 004 `LadderReplacementRule.checkReservation`으로 판단한다.
-  - `RESERVED` 적용은 004가 다음 스테이지 달리기 출발 트랜잭션(`StageRepository.prepareStart`)에서 한다. 적용할 축·목표 값이 추천 당시와 다르면 취소한다(004 FR-033). 이 판단은 004 `LadderReplacementRule.checkReservation`(`Keep`/`Cancel`)이 소유하고 003은 같은 함수를 부른다. 003은 같은 판단을 따로 구현하지 않는다. 주간 빈도만 바뀐 경우는 유지한다.
+  - `RESERVED` 적용은 004가 다음 스테이지 러닝 출발 트랜잭션(`StageRepository.prepareStart`)에서 한다. 적용할 축·목표 값이 추천 당시와 다르면 취소한다(004 FR-033). 이 판단은 004 `LadderReplacementRule.checkReservation`(`Keep`/`Cancel`)이 소유하고 003은 같은 함수를 부른다. 003은 같은 판단을 따로 구현하지 않는다. 주간 빈도만 바뀐 경우는 유지한다.
   - 취소 뒤 재선택 안내는 003이 만든다. 004 `TodayRunPlan.reselectionRequired`가 true면 app 모듈이 003 `ReselectionNotice`를 스테이지 홈에 넣고, 사용자가 "다시 고르기"를 누르면 003이 취소된 예약의 측정값과 지금 적용 중인 목표로 새 `AWAITING_SELECTION`을 만들어 제안 화면으로 보낸다.
 - **Rationale**: FR-019·FR-020과 001 data-model §10의 전이를 그대로 따른다.
-- **Alternatives considered**: 축·목표 변경 예약이 생기는 순간 바로 취소하면, 예약 적용일 전에 시작하는 달리기에서 쓸 수 있는 교체까지 사라진다.
+- **Alternatives considered**: 축·목표 변경 예약이 생기는 순간 바로 취소하면, 예약 적용일 전에 시작하는 러닝에서 쓸 수 있는 교체까지 사라진다.
 
-## R10. 시작 단계 번호
+## R10. 시작 스테이지 번호
 
-- **Decision**: 첫 측정은 1. 재측정은 예약 시 `startStageNumber=null`로 두고, 004가 적용 시점의 실제 도달한 현재 단계 +1로 확정한다(FR-020). 실패한 도전 대상 번호와 같은 경계의 기존 승급은 더하지 않는다.
+- **Decision**: 첫 측정은 1. 재측정은 예약 시 `startStageNumber=null`로 두고, 004가 적용 시점의 실제 도달한 현재 스테이지 +1로 확정한다(FR-020). 실패한 도전 대상 번호와 같은 경계의 기존 승급은 더하지 않는다.
 - **Rationale**: 적용 전 승급이 있으면 번호가 바뀐다.
-- **Alternatives considered**: 예약 시 번호 확정은 AS9(8단계 실패 후 9단계 시작)와 승급 후 적용의 경우를 함께 만족하지 못한다.
+- **Alternatives considered**: 예약 시 번호 확정은 AS9(스테이지 8 실패 후 스테이지 9 시작)와 승급 후 적용의 경우를 함께 만족하지 못한다.
 
 ## R11. 체감 강도 입력 전 앱 종료
 

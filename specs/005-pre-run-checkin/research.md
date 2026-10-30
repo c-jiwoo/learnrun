@@ -51,7 +51,7 @@ READY에서 조건을 벗어나도 10초 동안은 READY를 유지하고, 10초 
 
 ## 6. 기본값 저장 시점
 
-- **Decision**: 자동 일시정지는 토글 즉시 `ProfileRepository.patch`(FR-031)하고 이번 값은 시작 요청 `autoPause`로 run에 남긴다. 달리기 방식·휴대폰 위치는 출발(또는 워치로 보내기)에 성공했을 때 patch한다.
+- **Decision**: 자동 일시정지는 토글 즉시 `ProfileRepository.patch`(FR-031)하고 이번 값은 시작 요청 `autoPause`로 run에 남긴다. 러닝 방식·휴대폰 위치는 출발(또는 워치로 보내기)에 성공했을 때 patch한다.
 - **Rationale**: 준비만 하고 취소한 값이 다음 기본값을 바꾸지 않게 한다. spec US2-3·FR-013의 "출발에 성공했을 때"와 같다.
 
 ## 7. 접힘 요약과 펼침 조건
@@ -59,7 +59,7 @@ READY에서 조건을 벗어나도 10초 동안은 READY를 유지하고, 10초 
 - **Decision**: 방식·휴대폰 위치·자동 일시정지는 "휴대폰만 · 주머니 · 자동 일시정지 켜짐"처럼 한 줄로 접는다. 아래 중 하나면 펼친 채로 연다.
   1. 휴대폰 위치를 한 번도 고른 적이 없다(`UserProfile.defaultPhonePosition == null`, 001 계약 1.1.0).
   2. 기본 방식이 지금 잠겨 있다: 워치만인데 인터벌·측정, 워치 방식인데 워치가 "권한 없음"·"끊김"·미연결.
-- **Decision**: 유효 달리기 방식이 PHONE이고 `defaultPhonePosition`과 draft의 `phonePosition`이 모두 null이면 임의의 위치를 선택하지 않는다. 사용자가 주머니·암밴드·손 중 하나를 고를 때까지 `primaryAction`의 시작 버튼을 비활성화하고, `PreRunStartRequestFactory`도 위치 없는 PHONE 요청을 만들지 않는다.
+- **Decision**: 유효 러닝 방식이 PHONE이고 `defaultPhonePosition`과 draft의 `phonePosition`이 모두 null이면 임의의 위치를 선택하지 않는다. 사용자가 주머니·암밴드·손 중 하나를 고를 때까지 `primaryAction`의 시작 버튼을 비활성화하고, `PreRunStartRequestFactory`도 위치 없는 PHONE 요청을 만들지 않는다.
 - **Rationale**: FR-002는 처음 사용자와 워치만 잠금만 예로 들지만, 기본값이 잠겼으면 어차피 다시 골라야 한다. 같은 규칙으로 묶었다. 화면과 요청 생성 경계에서 같은 조건을 확인해야 UI를 우회해도 SC-003을 지킬 수 있다.
 - **Alternatives considered**: 처음 사용자에게 HAND를 임의 기본값으로 넣는 방식은 실제 소지 위치와 다른 케이던스 기준을 기록할 수 있어 제외했다.
 
@@ -103,11 +103,11 @@ READY에서 조건을 벗어나도 10초 동안은 READY를 유지하고, 10초 
 | --- | --- | --- |
 | 휴대폰 위치 "기본 선택 없음" | US2-1은 처음 사용자에게 기본 선택이 없고, FR-002·FR-012는 PHONE의 휴대폰 위치를 필수로 둔다. | 001 계약 1.1.0에서 `UserProfile.defaultPhonePosition`은 nullable로 유지한다. null이면 선택 없이 펼치고 Start를 비활성화하며, 요청 팩토리도 PHONE + null을 거부한다. 휴대폰 위치 이력 조회나 임의 기본값은 쓰지 않는다. |
 | 통증 부위 복수 선택 | FR-005·US1-3은 여러 부위를 고른다. | 001 계약 1.1.0 `CheckIn.painAreas: List<String>`에 §9 순서로 넣는다. 기존 `painArea`는 쓰지 않는다. |
-| 자동 일시정지의 run 기록 | FR-031은 이번 달리기에 반영하라고 하고 009는 "자동 일시정지를 꺼 둔 기록"을 구분한다. | 001 계약 1.1.0 `RunStart.autoPause`에 시작 요청 값을 저장한다. |
+| 자동 일시정지의 run 기록 | FR-031은 이번 러닝에 반영하라고 하고 009는 "자동 일시정지를 꺼 둔 기록"을 구분한다. | 001 계약 1.1.0 `RunStart.autoPause`에 시작 요청 값을 저장한다. |
 | 자동 일시정지 담당 | 001 data-model은 "동작은 005가 정한다", 005 Assumptions는 "멈춤 감지 기준은 006"이라고 한다. | 005는 켜짐/꺼짐 값만, 감지 기준은 006으로 본다. |
 | 위치 서비스 꺼짐 | 001 PermissionState에 위치 서비스 상태가 없다. | 006 `LocationUpdates.availability()`(§2). |
 | 워치만과 위치 권한 카드 | FR-021은 "시작 화면"에서 시작 버튼 자리에 권한 카드를 두지만, 워치만은 휴대폰에서 시작하지 않는다. | 워치만은 휴대폰 위치 권한으로 막지 않는다(§8). 날씨는 위치가 없으면 실패 처리. |
-| 워치만 + 재측정 교체 예약 | 004는 예약을 "다음 스테이지 달리기 출발" 때 적용하는데, 워치만은 휴대폰이 출발 시점을 모른다. | 005가 runId를 발급한 요청으로 004 `prepareStart`(mode = WATCH)를 불러 교체를 적용하고 교체 반영 snapshot을 보낸다(§8, FR-016). |
+| 워치만 + 재측정 교체 예약 | 004는 예약을 "다음 스테이지 러닝 출발" 때 적용하는데, 워치만은 휴대폰이 출발 시점을 모른다. | 005가 runId를 발급한 요청으로 004 `prepareStart`(mode = WATCH)를 불러 교체를 적용하고 교체 반영 snapshot을 보낸다(§8, FR-016). |
 | GPS 상태 "불가" | Key Entities에 GPS 상태 "불가"가 있으나 FR에 정의가 없다. | `PERMISSION_REQUIRED`·`LOCATION_OFF`를 "불가"로 본다. |
 
 ## 12. 시작 요청 조립과 화면 slot
@@ -116,7 +116,7 @@ READY에서 조건을 벗어나도 10초 동안은 READY를 유지하고, 10초 
 - **Rationale**: 중간 타입(`PreRunHandoff`)과 adapter(`RunLauncher`)를 없애 006 계약 하나로 시작 경로를 맞춘다. feature 모듈끼리 직접 참조하지 않아 004 ↔ 005 사이 모듈 순환이 생기지 않는다(001 화면 이동 규칙).
 - **Alternatives considered**: feature/prerun이 feature/stage·assessment·interval에 직접 의존하면 004 홈이 005 route로 이동할 때 순환이 생긴다.
 
-자동 일시정지 설정 항목은 feature/prerun의 `AutoPauseSettingItem` composable이고, app 모듈 `SettingsScreen`이 001 설정 뼈대의 "목표·달리기" 그룹에 넣는다.
+자동 일시정지 설정 항목은 feature/prerun의 `AutoPauseSettingItem` composable이고, app 모듈 `SettingsScreen`이 001 설정 뼈대의 "목표·러닝" 그룹에 넣는다.
 
 ## 13. 다른 spec 구현과 맞춘 점 (2026-10-21)
 

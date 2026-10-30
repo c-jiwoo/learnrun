@@ -82,7 +82,7 @@ cd ../server
 | 4-4 | AS3, FR-012 | 현재 70, 목표 72 | `TARGET_WEIGHT_NOT_LOWER`, 저장 안 됨 |
 | 4-5 | AS4 | 현재 70, 목표 60, 기간 4주 | 주당 2.5kg → 경고 한 번, 저장 허용 |
 | 4-6 | FR-010, research R4 | 목표 체중 65만 넣고 기간 비움 | 저장, `goal={WEIGHT, targetWeightKg=65, periodWeeks=null}`(001 계약 1.1.0) |
-| 4-7 | AS5 | WEIGHT 프로필(현재 체중 70)로 온보딩 완료 후 첫 측정·사다리 선택. 현재 체중 없는 WEIGHT 프로필로 완료 시도 | 완료 성공, 측정은 DURATION·`goal` null, 사다리는 목표 없는 DURATION. 홈은 이어 달리기 n단계. 현재 체중 없으면 앱이 `ONBOARDING_INCOMPLETE(currentWeightKg)`로 막음(서버는 체중 검사 없음, `GOAL_AXIS_UNAVAILABLE`도 내지 않음) |
+| 4-7 | AS5 | WEIGHT 프로필(현재 체중 70)로 온보딩 완료 후 첫 측정·사다리 선택. 현재 체중 없는 WEIGHT 프로필로 완료 시도 | 완료 성공, 측정은 DURATION·`goal` null, 사다리는 목표 없는 DURATION. 홈은 이어 달리기 스테이지 n. 현재 체중 없으면 앱이 `ONBOARDING_INCOMPLETE(currentWeightKg)`로 막음(서버는 체중 검사 없음, `GOAL_AXIS_UNAVAILABLE`도 내지 않음) |
 | 4-8 | FR-013 | 체중 화면·경고 문구 검토 | 식단·섭취 칼로리 질문 없음, 의료·영양 진단 표현 없음 |
 
 ### US5 목표·주간 빈도 변경
@@ -93,7 +93,7 @@ cd ../server
 | --- | --- | --- | --- |
 | 5-1 | AS1 | 설정 "목표·주간 빈도"(stage 있는 계정) | 현재 값과 "주간 빈도는 다음 주 월요일부터 적용돼요" |
 | 5-2 | AS2, FR-018 | stage 있는 계정에서 축 DISTANCE → DURATION 저장 | 프로필 축·목표 바로 변경, `AXIS`·`GOAL` 예약 없음, 대기 중이던 `AXIS`·`GOAL` 예약은 `CANCELLED` |
-| 5-3 | AS3, SC-005 | 5-2 뒤 004 처리(004 기준) | 끝낸 달리기 수·XP 감소 0. 사다리·이번 주 배치 처리는 004 quickstart를 따른다 |
+| 5-3 | AS3, SC-005 | 5-2 뒤 004 처리(004 기준) | 끝낸 러닝 수·XP 감소 0. 사다리·이번 주 배치 처리는 004 quickstart를 따른다 |
 | 5-4 | AS4, FR-020 | 주간 빈도 3 → 4 | `WEEKLY_FREQUENCY` 예약, 이번 주 배치 그대로 |
 | 5-5 | AS5, FR-019 | stage 없는 계정(`INVALID_ASSESSMENT` fixture)에서 축 변경 | 예약 없이 프로필 즉시 수정, stage 화면 잠금 유지 |
 | 5-6 | AS6 | 체중 없는 계정에서 WEIGHT로 변경. 목표 30분 DURATION 사다리가 있는 계정에서 WEIGHT로 변경 | 체중 입력을 먼저 받음, `addManual(..., GOAL_CHANGE)` 한 건과 계획 적용이 한 트랜잭션. 설정 요약은 "체중 줄이기 · 목표 63kg"(목표 체중 없으면 "체중 줄이기"). 다음 조회에서 목표 없는 시간 사다리로 GOAL_CHANGE 교체(목표 없는 DURATION이었으면 교체 없음) |
