@@ -133,13 +133,14 @@ class WearRunController(
     private var active: StoredWatchRun? = null
     private var loop: Job? = null
     private var prepareJob: Job? = null
+    private var phoneWatchActive = false
     private var lastCheckpointNanos = 0L
 
     /** 화면이 열릴 때마다 부른다. */
     suspend fun refresh() = mutex.withLock { recompute() }
 
     private suspend fun recompute() {
-        if (engine != null) return
+        if (engine != null || phoneWatchActive) return
         recovery.pending()?.let { pending ->
             val prompt = recovery.prompt(pending)
             if (prompt != null) {
@@ -193,6 +194,27 @@ class WearRunController(
         prepareJob?.cancel()
         prepareJob = null
     }
+
+    /** PHONE_WATCH 화면 뒤에 이전 WATCH 준비가 남지 않게 영구 준비값과 화면 상태를 함께 비운다. */
+    suspend fun enterPhoneWatch(): DomainResult<Unit> =
+        mutex.withLock {
+            if (engine != null) return@withLock DomainResult.Failure(DomainError.Conflict("WATCH_RUN_ACTIVE"))
+            val cleared = prepReceiver.invalidate()
+            if (cleared is DomainResult.Failure) return@withLock cleared
+            stopPreparing()
+            phoneWatchActive = true
+            stateFlow.value = WearRunUiState.NoPrep(pendingTransfers())
+            DomainResult.Success(Unit)
+        }
+
+    /** PHONE_WATCH 종료·시작 실패 뒤에는 재전송 대기 기록을 보존한 채 휴대폰 조작 안내로 돌아간다. */
+    suspend fun leavePhoneWatch() =
+        mutex.withLock {
+            phoneWatchActive = false
+            stateFlow.value = WearRunUiState.NoPrep(pendingTransfers())
+        }
+
+    private fun pendingTransfers(): Int = store.list().count { it.tracking.endedAt != null && !it.rejected }
 
     /** GPS가 잡힌 준비 상태에서만 시작한다. */
     suspend fun start(): DomainResult<RunId> =

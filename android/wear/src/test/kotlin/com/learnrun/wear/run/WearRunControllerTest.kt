@@ -363,8 +363,81 @@ class WearRunControllerTest {
             assertFalse(controller.isRunning)
         }
 
+    @Test
+    fun `휴대폰과 함께 시작하면 이전 준비를 비우고 종료와 재진입에도 GPS 준비가 남지 않는다`() =
+        runTest {
+            prepStore.saved = envelope(runId = Id(UUID.randomUUID()))
+            store.save(completed())
+            val device = device()
+            val controller = controller(device)
+            controller.refresh()
+            runCurrent()
+            assertTrue(controller.state.value is WearRunUiState.Ready)
+
+            assertTrue(controller.enterPhoneWatch() is DomainResult.Success)
+            assertNull(prepStore.saved)
+            assertEquals(WearRunUiState.NoPrep(1), controller.state.value)
+            device.gps.value = WearGpsState.READY
+            runCurrent()
+            controller.refresh()
+            controller.onTransferred()
+            assertEquals(WearRunUiState.NoPrep(1), controller.state.value)
+            assertNotNull(store.get(WatchScenarios.RUN_ID))
+
+            controller.leavePhoneWatch()
+            assertEquals(WearRunUiState.NoPrep(1), controller.state.value)
+            val reopened = controller(device)
+            reopened.refresh()
+            assertFalse(reopened.state.value is WearRunUiState.Ready)
+            assertEquals(1, device.prepared)
+        }
+
+    @Test
+    fun `휴대폰과 함께 종료한 뒤 새 준비를 받으면 새 시작 화면으로 전환된다`() =
+        runTest {
+            val device = device()
+            val controller = controller(device)
+            controller.enterPhoneWatch()
+            controller.leavePhoneWatch()
+            val fresh = envelope(runId = Id(UUID.randomUUID()))
+            assertTrue(WatchPrepReceiver(prepStore, clock).receive(fresh) is DomainResult.Success)
+            controller.refresh()
+            runCurrent()
+            assertEquals(fresh, (controller.state.value as WearRunUiState.Ready).prep)
+        }
+
+    @Test
+    fun `준비 삭제가 실패하면 휴대폰과 함께 모드로 전환하지 않는다`() =
+        runTest {
+            val prep = envelope()
+            prepStore.saved = prep
+            val controller = controller(device())
+            controller.refresh()
+            runCurrent()
+            prepStore.failClear = true
+            assertTrue(controller.enterPhoneWatch() is DomainResult.Failure)
+            assertEquals(prep, prepStore.saved)
+            assertTrue(controller.state.value is WearRunUiState.Ready)
+        }
+
+    @Test
+    fun `워치 단독 기록 중 휴대폰과 함께 시작을 받아도 진행 중 기록을 건드리지 않는다`() =
+        runTest {
+            prepStore.saved = envelope()
+            val controller = controller(device().apply { gps.value = WearGpsState.READY })
+            controller.refresh()
+            runCurrent()
+            assertTrue(controller.start() is DomainResult.Success)
+            assertTrue(controller.enterPhoneWatch() is DomainResult.Failure)
+            assertTrue(controller.isRunning)
+            assertTrue(controller.state.value is WearRunUiState.Running)
+            assertNotNull(prepStore.saved)
+            controller.finish()
+        }
+
     private class FakePrepStore : WatchPrepStore {
         var saved: WatchPrepEnvelope? = null
+        var failClear = false
 
         override suspend fun read(): DomainResult<WatchPrepEnvelope?> = DomainResult.Success(saved)
 
@@ -374,6 +447,12 @@ class WearRunControllerTest {
         }
 
         override suspend fun clear(): DomainResult<Unit> {
+            if (failClear) {
+                return DomainResult.Failure(
+                    com.learnrun.core.domain.common.DomainError
+                        .Unavailable(),
+                )
+            }
             saved = null
             return DomainResult.Success(Unit)
         }

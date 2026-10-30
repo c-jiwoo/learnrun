@@ -7,6 +7,7 @@ import com.learnrun.core.data.watch.StoredWatchPrepStore
 import com.learnrun.core.data.watch.WatchLatencyTrace
 import com.learnrun.core.data.watch.WatchPrepReceiver
 import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.tracking.LocationFix
 import com.learnrun.core.domain.watch.DeleteAccountData
@@ -233,6 +234,7 @@ class WearWatchRuntime private constructor(
             get() = streamingRunId.takeIf { streaming?.isActive == true }
 
         override suspend fun start() {
+            check(runController.enterPhoneWatch() is DomainResult.Success) { "기존 워치 준비를 정리하지 못했다" }
             val runId = checkNotNull(applier.runId)
             streaming?.cancel()
             streamingRunId = runId
@@ -285,10 +287,11 @@ class WearWatchRuntime private constructor(
                 false
             }
 
-        private fun stopStreaming() {
+        private suspend fun stopStreaming() {
             streaming?.cancel()
             streaming = null
             streamingRunId = null
+            runController.leavePhoneWatch()
             phoneWatchDisplay.finish()
             scope.launch { if (retry.hasPending()) retry.flushQuietly() }
             if (foreground) WearExerciseService.stop(appContext)
