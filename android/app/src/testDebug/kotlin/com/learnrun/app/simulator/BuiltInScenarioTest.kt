@@ -1,5 +1,9 @@
 package com.learnrun.app.simulator
 
+import com.learnrun.core.domain.assessment.AssessmentPlanFactory
+import com.learnrun.core.domain.assessment.MeasurementCalculator
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.model.stage.MeasurementEndReason
 import com.learnrun.core.simulator.result.AssertionEvaluator
 import com.learnrun.core.simulator.scenario.Capability
 import com.learnrun.core.simulator.scenario.Scenario
@@ -59,6 +63,12 @@ import org.robolectric.annotation.Config
  *   재연결 때 한꺼번에 온 60개 중 가장 최근 값만 엔진에 남아 1,559 − 60 = 1,499개다. 밀린 값은 013 종료 뒤 보충(WATCH_RETRY)이 채우는데 harness는 돌리지 않는다.
  * - heart-rate-value·heart-rate-source: 기본 심박 150bpm을 워치 실시간 값으로 받는다.
  * 013 수신·중복 제거·보충 경계는 harness가 거치지 않아 watch 기능은 SAMPLE이다.
+ *
+ * first-assessment(T101, 측정 전 계정의 첫 측정. 목표 30분 DURATION, COMFORTABLE, 7:15/km로 15분 뒤 종료 명령. 기본 6종 집계 밖)
+ * 003 측정 정책(AssessmentRunPolicy): 시작 안내를 한 번 하고, 006 목표 달성·km 안내는 끈다. 목표 30분·20초 멈춤 전에 사용자가 끝낸다.
+ * - end-by-user·no-pause: 15:00 종료 명령, 늘 달리는 페이스.
+ * - start-cue-once: assessment.start 한 번. no-goal-reached·no-stopped-cue·no-split-cue: 15분 < 30분, 멈춤 없음, SPLIT_KM 꺼짐.
+ * - 유효 측정: MeasurementCalculator로 이동 15분 ≥ 3분, 거리 약 2.07km ≥ 300m라 valid, 종료 이유 USER.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = android.app.Application::class)
@@ -105,4 +115,25 @@ class BuiltInScenarioTest {
 
     @Test
     fun `watch-reconnect 기대 결과`() = verify("watch-reconnect")
+
+    @Test
+    fun `first-assessment 기대 결과와 003 유효 측정`() {
+        val scenario = load("first-assessment")
+        verify("first-assessment")
+        val harness = SimulationHarness(scenario).run()
+        val start = (SimulatorStart.record(scenario, harness.runId, SimulationHarness.USER_ID) as DomainResult.Success).value
+        val record = start.copy(tracking = harness.store.finished.single())
+
+        val measurement = MeasurementCalculator.compute(record, AssessmentPlanFactory.fromStart(record.goalSnapshot, record.start))
+
+        assertTrue("$measurement", measurement.valid)
+        assertEquals(MeasurementEndReason.USER, measurement.endReason)
+        assertEquals(15 * 60_000L, measurement.sustainedMs)
+    }
+
+    @Test
+    fun `첫 측정 시나리오는 기본 6종 집계에 들어가지 않는다`() {
+        assertTrue("first-assessment" !in ScenarioResources.NAMES)
+        assertTrue("first-assessment" in ScenarioResources.available())
+    }
 }

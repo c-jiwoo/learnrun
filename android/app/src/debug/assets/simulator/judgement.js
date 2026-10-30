@@ -13,7 +13,7 @@
     NO_ASSERTIONS: '기대 결과 없음',
   };
   const RESULT = { PASS: '통과', FAIL: '실패', NOT_EVALUABLE: '판정 불가' };
-  const REASON = { RUNNER_EDITED: '러너 값 변경', PREPARED_COURSE: '준비 코스 사용' };
+  const REASON = { RUNNER_EDITED: '러너 값 변경', PREPARED_COURSE: '준비 코스 사용', CURRENT_ACCOUNT: '지금 계정 상태로 시작' };
   const FIELD = { fitness: '체력', basePaceSecPerKm: '평소 페이스', maxHeartRateBpm: '최대 심박', baseCadenceSpm: '케이던스' };
 
   const text = (value) => (value === null || value === undefined ? '-' : typeof value === 'string' ? value : JSON.stringify(value));

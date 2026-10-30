@@ -79,7 +79,16 @@ class FakeStageApi(
     private val mutex = Mutex()
 
     init {
-        store?.read(STORE_NAME, StoredState.serializer())?.accounts?.forEach { stored ->
+        restore()
+    }
+
+    /** [store] 파일을 다시 읽어 메모리 상태를 바꾼다. 015 반영 모드 되돌리기 뒤에 부른다. 파일이 없으면 그대로 둔다. */
+    suspend fun reload() = mutex.withLock { restore() }
+
+    private fun restore() {
+        val state = store?.read(STORE_NAME, StoredState.serializer()) ?: return
+        accounts.clear()
+        state.accounts.forEach { stored ->
             val account = account(Id(stored.userId))
             stored.ladders.forEach { account.ladders[it.id] = it }
             stored.guides.forEach { account.guides[it.weekStart] = it }
@@ -455,6 +464,6 @@ class FakeStageApi(
         )
 
     private companion object {
-        const val STORE_NAME = "stage"
+        const val STORE_NAME = FakeServerStore.STAGE
     }
 }
