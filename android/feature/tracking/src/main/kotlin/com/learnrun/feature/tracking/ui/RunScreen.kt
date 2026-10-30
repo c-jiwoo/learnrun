@@ -66,6 +66,7 @@ import com.learnrun.core.domain.assessment.model.AssessmentHudState
 import com.learnrun.core.domain.interval.IntervalView
 import com.learnrun.core.domain.interval.SegmentKind
 import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.PauseKind
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.tracking.MetronomeView
@@ -75,6 +76,7 @@ import com.learnrun.core.domain.tracking.RecoveryDecision
 import com.learnrun.core.domain.tracking.Remaining
 import com.learnrun.core.domain.tracking.RunSessionSnapshot
 import com.learnrun.core.domain.tracking.RunSessionState
+import com.learnrun.core.domain.watch.WatchStatus
 import com.learnrun.core.map.KakaoMapAvailability
 import com.learnrun.feature.tracking.R
 import com.learnrun.feature.tracking.ui.map.KakaoRunMapRenderer
@@ -802,7 +804,18 @@ private fun heartRate(snapshot: RunSessionSnapshot): Stat {
     return if (bpm != null) {
         Stat(stringResource(R.string.run_heart_rate), bpm.toString(), RunScreenTags.HEART_RATE)
     } else {
-        Stat(stringResource(R.string.run_heart_rate_none), null, RunScreenTags.HEART_RATE, dim = true)
+        val label =
+            if (snapshot.mode != RunMode.PHONE_WATCH) {
+                R.string.run_heart_rate_none
+            } else {
+                when (snapshot.watchStatus) {
+                    WatchStatus.DISCONNECTED -> R.string.run_heart_rate_disconnected
+                    WatchStatus.NOT_PAIRED -> R.string.run_heart_rate_none
+                    WatchStatus.NO_PERMISSION -> R.string.run_heart_rate_permission
+                    else -> R.string.run_heart_rate_waiting
+                }
+            }
+        Stat(stringResource(label), null, RunScreenTags.HEART_RATE, dim = true)
     }
 }
 
