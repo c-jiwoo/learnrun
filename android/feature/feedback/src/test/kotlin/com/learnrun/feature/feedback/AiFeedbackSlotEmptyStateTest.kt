@@ -17,7 +17,7 @@ import java.time.ZoneId
 import java.util.UUID
 
 /**
- * T041: 실패·시간 초과·검사 탈락·일시 중지·감춤과 진입 8초 경과는 오류 문구 없이 자리를 접는다(FR-016, US2). 접힌 자리는 문장 없는
+ * T041: 실패·시간 초과·검사 탈락·일시 중지·감춤과 진입 15초 경과는 오류 문구 없이 자리를 접는다(FR-016, US2). 접힌 자리는 문장 없는
  * `EXPIRED`이고 009 `AiFeedbackSlotSection`은 이 상태에서 아무것도 그리지 않는다. 기다리는 동안 고정 높이 로딩 표시와 다른 항목의
  * y 좌표 유지는 009가 AI 자리를 그리므로 009 화면 테스트 몫이다(tasks.md 다른 spec 연동).
  */
@@ -82,13 +82,13 @@ class AiFeedbackSlotEmptyStateTest {
         }
 
     @Test
-    fun `진입 8초가 지나면 문장 없이 접는다`() =
+    fun `진입 15초가 지나면 문장 없이 접는다`() =
         runTest {
             val repository = FakeFeedbackRepository(FeedbackView.Waiting)
 
             FeedbackAiSource(repository, FakeAiConsent(), clock).observe(runId).test {
                 assertEquals(AiFeedbackState.WAITING, awaitItem().state)
-                advanceTimeBy(7_999)
+                advanceTimeBy(14_999)
                 expectNoEvents()
                 advanceTimeBy(2)
                 assertEquals(folded, awaitItem())

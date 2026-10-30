@@ -22,14 +22,14 @@ import java.util.UUID
 
 /**
  * T040: 결과 화면 polling. run이 서버에 반영되기 전에는 부르지 않고 sync ack 뒤 시작한다. 1초 간격으로 받고, 최종 상태를 받거나 결과 화면 진입
- * 8초가 지나면 멈춘다. 요청 행이 아직 없어 404가 오면 다음 차례에 다시 본다. 8초 뒤 도착한 문장을 결과 화면에 그리지 않는 판단은
+ * 15초가 지나면 멈춘다. 요청 행이 아직 없어 404가 오면 다음 차례에 다시 본다. 15초 뒤 도착한 문장을 결과 화면에 그리지 않는 판단은
  * FeedbackAiSource 몫이다(feature/feedback FeedbackAiSourceTest).
  */
 class FeedbackPollerTest {
     private val openedAt = Instant.parse("2026-10-22T06:30:00Z")
     private val clock = FixedClock(openedAt, ZoneId.of("Asia/Seoul"))
     private val runId = Id(UUID.fromString("bbbbbbbb-bbbb-4bbb-8bbb-000000000001"))
-    private val until = openedAt.plusSeconds(8)
+    private val until = openedAt.plusSeconds(15)
     private val api = ScriptedApi()
     private val stored = mutableListOf<String>()
     private val poller = FeedbackPoller(api, clock, store = { stored += it.status })
@@ -47,14 +47,14 @@ class FeedbackPollerTest {
         }
 
     @Test
-    fun `결과 화면 진입 8초가 지나면 최종 상태가 아니어도 멈춘다`() =
+    fun `결과 화면 진입 15초가 지나면 최종 상태가 아니어도 멈춘다`() =
         runTest {
             repeat(20) { api.responses.add(view("REQUESTING")) }
 
             poller.poll(runId, until, MutableStateFlow(true))
 
-            assertEquals(8, api.calls.size)
-            assertTrue(currentTime <= 8_000L, "8초를 넘겨 기다렸다: $currentTime")
+            assertEquals(15, api.calls.size)
+            assertTrue(currentTime <= 15_000L, "15초를 넘겨 기다렸다: $currentTime")
         }
 
     @Test
@@ -75,7 +75,7 @@ class FeedbackPollerTest {
             val synced = MutableStateFlow(false)
 
             val job = launch { poller.poll(runId, until, synced) }
-            advanceTimeBy(5_000)
+            advanceTimeBy(12_000)
             runCurrent()
             assertEquals(0, api.calls.size)
 
@@ -83,21 +83,21 @@ class FeedbackPollerTest {
             advanceUntilIdle()
             job.join()
 
-            // 5초에 ack가 와서 5·6·7초에 세 번 받고 8초에 멈춘다.
-            assertEquals(listOf(5_000L, 6_000L, 7_000L), api.calls)
+            // 12초에 ack가 와서 12·13·14초에 세 번 받고 15초에 멈춘다.
+            assertEquals(listOf(12_000L, 13_000L, 14_000L), api.calls)
         }
 
     @Test
-    fun `8초 안에 반영되지 않으면 한 번도 부르지 않는다`() =
+    fun `15초 안에 반영되지 않으면 한 번도 부르지 않는다`() =
         runTest {
             poller.poll(runId, until, MutableStateFlow(false))
 
             assertEquals(0, api.calls.size)
-            assertTrue(currentTime <= 8_000L)
+            assertTrue(currentTime <= 15_000L)
         }
 
     @Test
-    fun `이미 8초가 지났으면 바로 끝난다`() =
+    fun `이미 15초가 지났으면 바로 끝난다`() =
         runTest {
             poller.poll(runId, openedAt.minusSeconds(1), MutableStateFlow(true))
 

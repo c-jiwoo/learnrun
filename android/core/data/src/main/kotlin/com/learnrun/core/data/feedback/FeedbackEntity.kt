@@ -24,7 +24,7 @@ enum class FeedbackStatusCode {
  * 010 피드백 결과(data-model 2절). 서버 `GET /me/runs/{runId}/feedback`·증분 조회로 받은 값을 그대로 둔다. run 1:0..1이고 run 행이 지워지면
  * 같이 지워진다. HIDDEN이면 문장을 지운다.
  *
- * @property displayOnResult 서버 보조 지표(생성 지연 8초 이내). 결과 화면 표시 판단에는 쓰지 않는다.
+ * @property displayOnResult 서버 보조 지표(생성 지연 15초 이내). 결과 화면 표시 판단에는 쓰지 않는다.
  */
 @Entity(
     tableName = "feedback_results",
@@ -45,7 +45,7 @@ data class FeedbackEntity(
  * 010 반응(data-model 3절). 동의 상태 run의 AI 자리가 결과 화면에 처음 들어올 때 만든다. 각 시각은 처음 값만 남고 바꾸지 않는다. 서버로는 001
  * outbox로 보낸다.
  *
- * @property resultOpenedAt 결과 화면 8초 표시 한도와 SC-001의 시작점
+ * @property resultOpenedAt 결과 화면 15초 표시 한도와 SC-001의 시작점
  */
 @Entity(
     tableName = "feedback_reactions",

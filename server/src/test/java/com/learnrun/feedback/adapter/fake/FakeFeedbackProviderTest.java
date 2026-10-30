@@ -61,7 +61,7 @@ class FakeFeedbackProviderTest {
   @Test
   void timeout보다_긴_지연은_timeout까지만_기다리고_TIMEOUT이다() {
     provider.enqueue(
-        FakeScript.slow(Duration.ofSeconds(25)), FakeScript.slow(Duration.ofSeconds(12)));
+        FakeScript.slow(Duration.ofSeconds(25)), FakeScript.slow(Duration.ofSeconds(17)));
 
     ProviderOutcome timedOut = provider.generate(request("느림"));
     ProviderOutcome late = provider.generate(request("늦음"));
@@ -69,10 +69,10 @@ class FakeFeedbackProviderTest {
     ProviderOutcome.Failure failure = assertInstanceOf(ProviderOutcome.Failure.class, timedOut);
     assertEquals(FailureKind.TIMEOUT, failure.kind());
     assertEquals(TIMEOUT, failure.latency());
-    // 8초보다 늦어도 timeout 안이면 성공이다(늦은 도착 검증용).
+    // 15초보다 늦어도 timeout 안이면 성공이다(늦은 도착 검증용).
     assertEquals(
-        Duration.ofSeconds(12), assertInstanceOf(ProviderOutcome.Success.class, late).latency());
-    assertEquals(List.of(TIMEOUT, Duration.ofSeconds(12)), slept);
+        Duration.ofSeconds(17), assertInstanceOf(ProviderOutcome.Success.class, late).latency());
+    assertEquals(List.of(TIMEOUT, Duration.ofSeconds(17)), slept);
   }
 
   @Test

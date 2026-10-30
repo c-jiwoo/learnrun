@@ -6,10 +6,10 @@
 -- 단말 시계가 거꾸로 간 음수 구간은 성공으로 세지 않고 별도로 센다.
 SELECT count(*) AS opened_count,
        count(*) FILTER (WHERE shown_on_result_at >= result_opened_at
-                          AND shown_on_result_at <= result_opened_at + interval '8 seconds') AS within_8s_count,
+                          AND shown_on_result_at <= result_opened_at + interval '15 seconds') AS within_15s_count,
        count(*) FILTER (WHERE shown_on_result_at >= result_opened_at
-                          AND shown_on_result_at <= result_opened_at + interval '8 seconds')::numeric
-           / NULLIF(count(*), 0) AS within_8s_ratio,
+                          AND shown_on_result_at <= result_opened_at + interval '15 seconds')::numeric
+           / NULLIF(count(*), 0) AS within_15s_ratio,
        count(*) FILTER (WHERE shown_on_result_at < result_opened_at) AS invalid_clock_count
 FROM feedback_reactions
 WHERE result_opened_at IS NOT NULL;
@@ -37,7 +37,7 @@ WHERE verdict IS NOT NULL;
 -- 보조 지표: 서버 생성 지연 기준이며 SC-001의 실제 화면 노출 비율을 대신하지 않는다.
 -- 감춤 등 최종 상태를 포함한 요청 전체를 분모로 삼는다.
 SELECT count(*) AS result_count,
-       count(*) FILTER (WHERE status = 'GENERATED' AND display_on_result) AS server_within_8s_count,
+       count(*) FILTER (WHERE status = 'GENERATED' AND display_on_result) AS server_within_15s_count,
        count(*) FILTER (WHERE status = 'GENERATED' AND display_on_result)::numeric
            / NULLIF(count(*), 0) AS server_display_ratio
 FROM feedback_results;
