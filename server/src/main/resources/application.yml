@@ -99,10 +99,11 @@ learnrun:
       script: ""
       # 받은 prompt(입력 요약 포함)를 메모리에 남길지. 테스트에서만 켠다.
       record-prompts: false
-    # endpoint·인증·요청 형식은 GMS 공식 가이드로 확인했다(research R10, S15P31E104-281). 모델·JSON 모드·rate limit·보관·국외 처리는
-    # 확인 전이라 model과 api-key는 비워 두고, 비어 있으면 gms를 켜지 않는다. credential은 환경 변수로만 받는다.
+    # OpenAI Responses API(research R10). base-url은 전체 POST endpoint다. model과 api-key는 비워 두고, 비어 있으면 gms를 켜지 않는다.
+    # 켜려면 서버 환경 변수에 LEARNRUN_FEEDBACK_PROVIDER=gms, LEARNRUN_FEEDBACK_GMS_MODEL, LEARNRUN_FEEDBACK_GMS_API_KEY를 넣는다.
+    # credential은 환경 변수로만 받는다.
     gms:
-      base-url: ${LEARNRUN_FEEDBACK_GMS_BASE_URL:https://gms.ssafy.io/gmsapi/api.openai.com/v1}
+      base-url: ${LEARNRUN_FEEDBACK_GMS_BASE_URL:https://gms.ssafy.io/gmsapi/api.openai.com/v1/responses}
       model: ${LEARNRUN_FEEDBACK_GMS_MODEL:}
       api-key: ${LEARNRUN_FEEDBACK_GMS_API_KEY:}
       timeout: 20s

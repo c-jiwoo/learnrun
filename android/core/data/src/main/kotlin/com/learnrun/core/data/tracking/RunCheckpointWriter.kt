@@ -61,39 +61,46 @@ class RunCheckpointWriter
             result: TrackingResult,
             holdUpload: Boolean,
         ): DomainResult<Unit> {
+            val opened = databases.current.value ?: return DomainResult.Failure(DomainError.Unauthenticated)
             val finished = runs.finish(session.runId, result, holdUpload = holdUpload)
             val error = (finished as? DomainResult.Failure)?.error
+            // finish가 suspend한 사이 계정이 바뀌었으면 새 계정의 복구 행을 건드리지 않는다.
+            if (databases.current.value !== opened) return DomainResult.Failure(DomainError.Unauthenticated)
             // 종료 tracking·outbox 커밋 뒤 요청한다. 저장 후 프로세스가 종료된 복구 경로도 남은 행을 전송한다.
             // 짧은 기록의 hold는 sync 쪽에서 계속 적용하며 세션 정리 실패가 전송 요청을 막지는 않는다.
             if (error == null || error.isAlreadyFinished()) sync.requestSync(SyncReason.RUN_FINISHED)
             // 이미 확정된 run(지난번에 확정 뒤 행 삭제 전에 죽은 경우)은 행만 지운다.
-            // 다시 해도 같은 값이면 매번 실패하는 오류(값 검증 실패, run 없음)도 행을 지워 FINISHING에 갇히지 않게 한다.
-            // 이때 run은 마지막 중간 저장까지 남고, 실패는 그대로 돌려준다.
-            if (error == null || error.isAlreadyFinished() || !error.isRetryable()) {
+            if (error == null || error.isAlreadyFinished()) {
                 val deleted =
                     databases.write { db, _ ->
+                        if (db !== opened.database) return@write DomainResult.Failure(DomainError.Unauthenticated)
                         db.runSessionDao().delete(session.runId.toString())
                         DomainResult.Success(Unit)
                     }
-                return if (error == null || error.isAlreadyFinished()) deleted else finished
+                return deleted
             }
-            // 저장소가 잠시 안 되면 FINISHING으로 남겨 다음 실행 때 다시 확정한다(FR-004).
+            // 검증 실패도 복구 대상을 지우지 않는다. 실제 저장한 진행분·seq를 유지하고 종료 의도만 남긴다.
+            // 엔진이 종료 전에 시도한 checkpoint까지 실패했다면 그 전 저장 지점으로 복구한다.
             databases.write { db, _ ->
-                db.runSessionDao().upsert(session.copy(state = RunSessionState.FINISHING).toEntity())
-                DomainResult.Success(Unit)
+                if (db !== opened.database) return@write DomainResult.Failure(DomainError.Unauthenticated)
+                db.transact {
+                    val dao = db.runSessionDao()
+                    dao.get(session.runId.toString())?.let { stored ->
+                        dao.upsert(
+                            stored
+                                .toDomain()
+                                .copy(state = RunSessionState.FINISHING, finishReason = stored.finishReason ?: session.finishReason)
+                                .toEntity(),
+                        )
+                    }
+                    DomainResult.Success(Unit)
+                }
             }
             return finished
         }
 
         private fun DomainError.isAlreadyFinished(): Boolean =
             this is DomainError.Validation && code == ValidationCodes.NOT_ALLOWED && field == "tracking.endedAt"
-
-        /** 저장소·계정 상태가 바뀌면 풀리는 오류만 다시 시도한다. 값 검증 실패와 run 없음(Conflict)은 다시 해도 같다. */
-        private fun DomainError.isRetryable(): Boolean =
-            when (this) {
-                is DomainError.Unavailable, DomainError.Offline, DomainError.Unauthenticated, is DomainError.ConsentRequired -> true
-                is DomainError.Validation, is DomainError.Conflict -> false
-            }
 
         /** 저장된 seq 뒤의 항목만 남긴다. 일시정지·구간·음성 로그·split은 001이 키로 갱신하므로 그대로 넘긴다. */
         private fun onlyAdded(

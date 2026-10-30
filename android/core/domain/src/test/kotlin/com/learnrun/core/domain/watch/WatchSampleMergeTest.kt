@@ -81,6 +81,21 @@ class WatchSampleMergeTest {
     @Nested
     inner class Merge {
         @Test
+        fun `측정 실패는 기존 Health Connect 값을 대체하지 않고 양수 이상치는 두 보충 경로에서 보존한다`() {
+            val existing = listOf(sample(10, HeartRateSource.HEALTH_CONNECT))
+            val readings = listOf(reading(10, 0), reading(20, -1), reading(30, 1), reading(40, 29), reading(50, 231))
+            val retry = WatchSampleMerge.addWatchRetry(existing, readings)
+            val health = WatchSampleMerge.addHealthConnect(existing, readings, start, end)
+
+            for (merged in listOf(retry, health)) {
+                assertEquals(listOf(130, 1, 29, 231), merged.map { it.bpm })
+                assertTrue(merged.first().trusted)
+                assertTrue(merged.drop(1).all { !it.trusted })
+                assertTrue(merged.all { it.validate() is com.learnrun.core.domain.common.DomainResult.Success })
+            }
+        }
+
+        @Test
         fun `동기화 병합은 양쪽 표본의 중복 개수를 보존하고 반복해도 늘지 않는다`() {
             val sample = live(0).single()
             val server = listOf(sample, sample.copy(seq = 1))
