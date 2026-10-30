@@ -36,9 +36,11 @@ interface WatchMessageInbox {
  * - 006이 [open]보다 먼저 구독해도 등록을 기다렸다가 낸다.
  * - 시작 확인이 없어 PHONE으로 바꾸거나 run이 끝나면 [close]로 닫는다. 그 뒤 Flow는 끝나고 늦은 packet은 버린다.
  * - 메시지 Flow가 실패해도(연결 끊김) 006 Flow를 실패로 끝내지 않는다. 닫힐 때까지 샘플만 오지 않는다.
+ * - 처음 반영한 packet마다 [trace]에 수신 시점을 남긴다(실기기 지연 측정, T052). 중복 seq는 남기지 않는다.
  */
 class WatchLiveDataSource(
     private val inbox: WatchMessageInbox,
+    private val trace: WatchLatencyTrace = WatchLatencyTrace.None,
 ) : WatchLiveData {
     // 닫을 때 [open]을 바꾼 새 값을 넣어야 StateFlow가 같은 값으로 보지 않고 구독자에게 알린다.
     private data class Entry(
@@ -53,6 +55,7 @@ class WatchLiveDataSource(
         clock: WatchClockSync,
     ) {
         runs.update { it + (runId to Entry(WatchLiveReceiver(runId, clock))) }
+        trace.opened(runId, clock)
     }
 
     fun close(runId: RunId) {
@@ -75,7 +78,13 @@ class WatchLiveDataSource(
             val closed: Flow<Event> = runs.filter { it[runId]?.open == false }.map { Event.Closed }
             merge(packets, closed)
                 .takeWhile { it is Event.Packet }
-                .collect { event -> entry.receiver.receive((event as Event.Packet).packet)?.let { emit(it) } }
+                .collect { event ->
+                    val packet = (event as Event.Packet).packet
+                    entry.receiver.receive(packet)?.let { sample ->
+                        trace.received(runId, packet.seq, sample.elapsedRealtimeNanos)
+                        emit(sample)
+                    }
+                }
         }
 
     private sealed interface Event {

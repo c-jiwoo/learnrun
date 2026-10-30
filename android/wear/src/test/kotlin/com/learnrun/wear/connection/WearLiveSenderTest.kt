@@ -1,6 +1,8 @@
 package com.learnrun.wear.connection
 
+import com.learnrun.core.data.watch.WatchLatencyTrace
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.watch.WatchLivePacket
 import com.learnrun.core.domain.watch.WatchMessage
 import com.learnrun.core.domain.watch.WatchPacketAck
@@ -36,6 +38,27 @@ class WearLiveSenderTest {
             WearLiveSender(restarted).stream(runId, flowOf(sample(2), sample(3)))
 
             assertEquals(listOf(0L, 1L, 2L, 3L), sentSeqs())
+        }
+
+    @Test
+    fun `보낸 packet마다 지연 측정 기록에 seq와 워치 표본 시각을 남긴다`() =
+        runTest {
+            val sent = mutableListOf<Pair<Long, Long>>()
+            val trace =
+                object : WatchLatencyTrace {
+                    override fun sent(
+                        runId: RunId,
+                        seq: Long,
+                        sampleNanos: Long,
+                    ) {
+                        sent += seq to sampleNanos
+                    }
+                }
+            val retry = WearRetrySender(outbox, BufferedWatchSampleStore(File(dir, BufferedWatchSampleStore.FILE_NAME)))
+
+            WearLiveSender(retry, trace).stream(runId, flowOf(sample(4), sample(5)))
+
+            assertEquals(listOf(0L to 4_000_000_000L, 1L to 5_000_000_000L), sent)
         }
 
     private class FakeOutbox : WearPhoneOutbox {

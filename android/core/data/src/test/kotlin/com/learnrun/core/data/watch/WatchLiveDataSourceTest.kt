@@ -2,6 +2,7 @@ package com.learnrun.core.data.watch
 
 import app.cash.turbine.test
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.tracking.WatchLiveSample
 import com.learnrun.core.domain.watch.WatchClockSync
 import com.learnrun.core.domain.watch.WatchCommandAck
@@ -67,6 +68,24 @@ class WatchLiveDataSourceTest {
                 assertEquals(99 * second, awaitItem().elapsedRealtimeNanos)
                 expectNoEvents()
             }
+        }
+
+    @Test
+    fun `처음 반영한 packet만 지연 측정 기록에 seq와 보정 시각을 남긴다`() =
+        runTest {
+            val trace = RecordingTrace()
+            val traced = WatchLiveDataSource(inbox, trace)
+            traced.open(runId, clock)
+
+            traced.samples(runId).test {
+                inbox.send(packet(1))
+                inbox.send(packet(1))
+                inbox.send(packet(2))
+                awaitItem()
+                awaitItem()
+            }
+
+            assertEquals(listOf("open $runId ${3 * second}", "recv $runId 1 ${98 * second}", "recv $runId 2 ${99 * second}"), trace.lines)
         }
 
     @Test
@@ -137,6 +156,25 @@ class WatchLiveDataSourceTest {
                 awaitComplete()
             }
         }
+
+    private class RecordingTrace : WatchLatencyTrace {
+        val lines = mutableListOf<String>()
+
+        override fun opened(
+            runId: RunId,
+            clock: WatchClockSync,
+        ) {
+            lines += "open $runId ${clock.offsetNanos}"
+        }
+
+        override fun received(
+            runId: RunId,
+            seq: Long,
+            phoneSampleNanos: Long,
+        ) {
+            lines += "recv $runId $seq $phoneSampleNanos"
+        }
+    }
 
     private class FakeInbox : WatchMessageInbox {
         private val messages = MutableSharedFlow<WatchMessage>(extraBufferCapacity = 16)
