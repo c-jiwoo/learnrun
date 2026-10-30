@@ -55,6 +55,9 @@ class FakeRunSessionStore(
     // 지정하면 Room 오류처럼 예외를 던진다.
     var checkpointError: Throwable? = null
     var finishError: Throwable? = null
+
+    // 저장(Room 쓰기)이 suspend한 사이 같은 엔진 스레드에서 끼어드는 입력을 흉내 낸다. 저장 기록을 남기기 전에 부른다.
+    var duringCheckpoint: (suspend () -> Unit)? = null
     private val flow = MutableStateFlow<RunSessionRecord?>(null)
 
     override suspend fun active(): RunSessionRecord? = row
@@ -66,6 +69,7 @@ class FakeRunSessionStore(
         patch: TrackingPatch?,
     ): DomainResult<Unit> {
         checkpointError?.let { throw it }
+        duringCheckpoint?.invoke()
         checkpoints += session to patch
         patch?.let { runs?.appendTracking(session.runId, it) }
         row = session
