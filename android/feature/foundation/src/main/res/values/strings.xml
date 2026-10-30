@@ -54,9 +54,6 @@
     <string name="signup_nickname_error_length">닉네임은 2~12자로 정해 주세요.</string>
     <string name="signup_nickname_help">2~12자 · 다른 사람과 같아도 괜찮아요</string>
     <string name="signup_nickname_count">%1$d / %2$d</string>
-    <string name="signup_nickname_journey_title">%1$s님의 여정은 도시에서 시작해요</string>
-    <string name="signup_nickname_journey_title_blank">여정은 도시에서 시작해요</string>
-    <string name="signup_nickname_journey_body">실력을 재면 출발 단계가 정해지고, 단계를 넘을 때마다 강변·숲·바다로 이어져요.</string>
 
     <string name="signup_birth_title">생년월일을 알려 주세요</string>
     <string name="signup_birth_message">만 14세 이상만 가입할 수 있어요. 나이 확인에만 쓰고 생년월일은 저장하지 않아요.</string>

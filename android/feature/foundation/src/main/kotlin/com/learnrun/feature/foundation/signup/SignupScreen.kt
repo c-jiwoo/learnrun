@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.KeyboardOptions
@@ -24,7 +23,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
@@ -45,7 +43,6 @@ import com.learnrun.core.designsystem.component.LearnRunTextField
 import com.learnrun.core.designsystem.component.LearnRunTextLink
 import com.learnrun.core.designsystem.component.diorama.FirstRunScaffold
 import com.learnrun.core.designsystem.component.diorama.FirstRunScene
-import com.learnrun.core.designsystem.component.diorama.MiniIslandTile
 import com.learnrun.core.designsystem.component.enterUp
 import com.learnrun.core.designsystem.theme.IconTileColors
 import com.learnrun.core.designsystem.theme.LearnRunTheme
@@ -257,43 +254,7 @@ private fun NicknameStep(
                 )
             }
         }
-        JourneyCard(state.nickname.trim(), Modifier.enterUp(delayMillis = LearnRunTheme.motion.staggerMillis))
         SignupStatus(state, onRetry = actions.retry)
-    }
-}
-
-/** 닉네임 아래 여정 안내: 도시 미니 섬과 "{닉네임}님의 여정은 도시에서 시작해요". */
-@Composable
-private fun JourneyCard(
-    nickname: String,
-    modifier: Modifier = Modifier,
-) {
-    val colors = LearnRunTheme.colors
-    val spacing = LearnRunTheme.spacing
-    LearnRunCard(
-        modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(start = spacing.md, end = spacing.lg, top = spacing.section, bottom = spacing.section),
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalAlignment = Alignment.CenterVertically) {
-            MiniIslandTile(zone = 0, modifier = Modifier.size(LearnRunTheme.sizes.choiceTile).clip(LearnRunTheme.shapes.key))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
-                Text(
-                    text =
-                        if (nickname.isEmpty()) {
-                            stringResource(R.string.signup_nickname_journey_title_blank)
-                        } else {
-                            stringResource(R.string.signup_nickname_journey_title, nickname)
-                        },
-                    style = LearnRunTheme.typography.label,
-                    color = colors.textPrimary,
-                )
-                Text(
-                    text = stringResource(R.string.signup_nickname_journey_body),
-                    style = LearnRunTheme.typography.caption,
-                    color = colors.textSecondary,
-                )
-            }
-        }
     }
 }
 
