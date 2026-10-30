@@ -9,9 +9,9 @@ import com.fasterxml.jackson.databind.deser.ContextualDeserializer;
 import com.fasterxml.jackson.databind.deser.std.StdDeserializer;
 import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.fasterxml.jackson.datatype.jsr310.deser.InstantDeserializer;
+import com.learnrun.shared.time.ContractInstants;
 import java.io.IOException;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -42,7 +42,7 @@ public class MillisInstantConfig {
     @Override
     public Instant deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
       Instant value = (Instant) delegate.deserialize(p, ctxt);
-      return value == null ? null : value.truncatedTo(ChronoUnit.MILLIS);
+      return ContractInstants.millis(value);
     }
 
     @Override
