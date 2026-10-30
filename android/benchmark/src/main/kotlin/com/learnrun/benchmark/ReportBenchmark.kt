@@ -103,11 +103,10 @@ class ReportBenchmark {
                 return@measureRepeated
             }
             timings += shown
-            if (!device.hasObject(By.res(TAG_ROUTE))) problems += "${iteration}회차: 경로 블록이 없어요"
-            if (!device.hasObject(By.res(TAG_SUMMARY))) problems += "${iteration}회차: 요약 블록이 없어요"
-            // 고칠 점은 같은 상태에서 그려지지만 화면 아래에 있어 시간을 잰 뒤 내려서 확인한다.
-            val improvement = device.findObject(By.res(TAG_SCREEN))?.scrollUntil(Direction.DOWN, Until.findObject(By.res(TAG_IMPROVEMENT)))
-            if (improvement == null) problems += "${iteration}회차: 고칠 점 블록이 없어요"
+            // 경로·요약·고칠 점은 판정 줄과 같은 상태에서 그려진다. 화면 높이에 따라 아래에 있을 수 있어 시간을 잰 뒤 내려서 확인한다.
+            if (!scrollTo(TAG_ROUTE)) problems += "${iteration}회차: 경로 블록이 없어요"
+            if (!scrollTo(TAG_SUMMARY)) problems += "${iteration}회차: 요약 블록이 없어요"
+            if (!scrollTo(TAG_IMPROVEMENT)) problems += "${iteration}회차: 고칠 점 블록이 없어요"
         }
         val sorted = timings.sorted()
         val median = percentile(sorted, 50)
@@ -119,9 +118,19 @@ class ReportBenchmark {
         assertTrue("P90 ${p90}ms가 3초를 넘었어요", p90 <= RESULT_LIMIT_MS)
     }
 
+    // [tag] 블록이 보일 때까지 결과 화면을 내린다. 내리는 동안 화면이 다시 그려져 목록 객체가 바뀌면 다시 찾는다.
+    private fun MacrobenchmarkScope.scrollTo(tag: String): Boolean {
+        repeat(SCROLL_ATTEMPTS) {
+            if (device.hasObject(By.res(tag))) return true
+            runCatching { device.findObject(By.res(TAG_SCREEN))?.scrollUntil(Direction.DOWN, Until.findObject(By.res(tag))) }
+        }
+        return device.hasObject(By.res(tag))
+    }
+
     // [started]부터 판정 줄이 보일 때까지 걸린 ms. [WAIT_TIMEOUT_MS] 안에 안 보이면 null.
     private fun MacrobenchmarkScope.awaitVerdict(started: Long): Long? {
-        val verdict = By.res(TAG_VERDICT).text(VERDICT_TEXT)
+        // 판정 줄 태그는 묶음에 붙고 "통과"·"미통과" 글자는 그 안의 Text에 있다.
+        val verdict = By.res(TAG_VERDICT).hasDescendant(By.text(VERDICT_TEXT))
         while (SystemClock.uptimeMillis() - started < WAIT_TIMEOUT_MS) {
             if (device.hasObject(verdict)) return SystemClock.uptimeMillis() - started
             SystemClock.sleep(POLL_MS)
@@ -155,6 +164,7 @@ class ReportBenchmark {
         const val ITERATIONS = 10
         const val WAIT_TIMEOUT_MS = 10_000L
         const val POLL_MS = 50L
+        const val SCROLL_ATTEMPTS = 3
         const val RESULT_LIMIT_MS = 3_000L
         const val LOG_TAG = "ReportBenchmark"
         const val EDGE_PX = 8
