@@ -28,6 +28,7 @@ import com.learnrun.core.domain.watch.HeartRatePolicy
 import com.learnrun.wear.connection.WearMeasurement
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +38,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.logging.Logger
 import kotlin.coroutines.resume
@@ -218,7 +220,7 @@ class WearExerciseSensor internal constructor(
             client.startExercise(config)
         } catch (e: Exception) {
             // 시작하지 못하면 콜백을 남겨 두지 않는다.
-            client.clearUpdateCallbackAsync(callback)
+            clearCallback()
             throw e
         }
     }
@@ -266,7 +268,7 @@ class WearExerciseSensor internal constructor(
         } catch (e: Exception) {
             logger.warning("남은 운동 종료 실패: ${e.javaClass.name}: ${e.message}")
         } finally {
-            client.clearUpdateCallbackAsync(ending)
+            clearCallback(ending)
         }
     }
 
@@ -300,7 +302,7 @@ class WearExerciseSensor internal constructor(
         } finally {
             endedSignal = null
             updates.tryEmit(SensorEvent.SessionEnded)
-            client.clearUpdateCallbackAsync(callback)
+            clearCallback()
         }
     }
 
@@ -310,7 +312,18 @@ class WearExerciseSensor internal constructor(
             client.endExercise()
         } finally {
             updates.tryEmit(SensorEvent.SessionEnded)
-            client.clearUpdateCallbackAsync(callback)
+            clearCallback()
+        }
+    }
+
+    // 콜백 해제가 끝날 때까지 기다린다. 늦게 끝난 해제가 바로 뒤의 GPS 준비가 단 같은 콜백을 지우지 않게 한다.
+    private suspend fun clearCallback(target: ExerciseUpdateCallback = callback) {
+        try {
+            withContext(NonCancellable) {
+                withTimeoutOrNull(CLEAR_WAIT_MS) { client.clearUpdateCallbackAsync(target).await() }
+            }
+        } catch (e: Exception) {
+            logger.warning("운동 콜백 해제 실패: ${e.javaClass.simpleName}")
         }
     }
 
@@ -333,6 +346,7 @@ class WearExerciseSensor internal constructor(
 
         // phone은 시작 확인을 10초 기다린다. 다시 시작할 시간을 남긴다.
         const val LINGERING_END_WAIT_MS = 3_000L
+        const val CLEAR_WAIT_MS = 2_000L
 
         // Health Services LocationData.ALTITUDE_UNAVAILABLE과 같은 값. companion이 internal이라 직접 쓴다.
         const val ALTITUDE_UNAVAILABLE = Double.MAX_VALUE

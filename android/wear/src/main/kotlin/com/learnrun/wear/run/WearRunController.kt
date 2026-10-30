@@ -218,9 +218,8 @@ class WearRunController(
                             }
                         }.collect { gps -> mutex.withLock { showGps(gps) } }
                 } finally {
-                    // 새 준비 Job으로 바뀌었으면 그 Job이 위치 유지를 이어 쓴다.
-                    val self = coroutineContext[Job]
-                    if (prepareJob == null || prepareJob === self) device.keepLocating(false)
+                    // 준비 Job마다 잡은 만큼 놓는다. 새 Job이 먼저 잡았어도 사용 수로 세므로 위치 유지는 이어진다.
+                    device.keepLocating(false)
                 }
             }
     }
@@ -238,20 +237,21 @@ class WearRunController(
     /**
      * 휴대폰+워치 측정을 시작([active]=true)하거나 끝냈다. 같은 운동 세션·콜백을 쓰므로 측정 중에는 GPS 준비를 멈추고,
      * 끝나면 화면을 다시 계산해 남은 워치만 준비값으로 GPS 준비를 다시 띄운다.
-     * 측정한 [runId]가 저장된 준비값과 같으면 그 준비값은 이미 쓴 것이라 지운다.
      */
-    suspend fun onPhoneMeasurement(
-        active: Boolean,
-        runId: RunId? = null,
-    ) = mutex.withLock {
-        phoneMeasuring = active
-        if (runId != null) {
+    suspend fun onPhoneMeasurement(active: Boolean) =
+        mutex.withLock {
+            phoneMeasuring = active
+            if (active) stopPreparing()
+            recompute()
+        }
+
+    /** 휴대폰+워치 측정이 [runId]로 시작됐다. 저장된 준비값이 같은 번호면 이미 쓴 것이라 지운다. 다른 번호면 그대로 둔다. */
+    suspend fun discardUsedPrep(runId: RunId) =
+        mutex.withLock {
             val discarded = prepReceiver.discard(runId)
             if (discarded is DomainResult.Failure) logger.warning("쓴 워치 준비값 삭제 실패: ${discarded.error}")
+            recompute()
         }
-        if (active) stopPreparing()
-        recompute()
-    }
 
     /** GPS가 잡힌 준비 상태에서만 시작한다. */
     suspend fun start(): DomainResult<RunId> =
