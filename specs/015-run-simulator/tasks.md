@@ -176,10 +176,10 @@ Epic: S15P31E104-234
 **Purpose**: 릴리스 제외 확인, 실기기 성능 측정, 문서 정리
 
 - [x] T073 릴리스 누출 검사 task: `serverReleaseRuntimeClasspath`에 core:simulator·fixtures·NanoHTTPD가 없고, release APK의 DEX·assets·manifest에 시뮬레이터 패키지·Activity·scenarios·simulator assets가 없는지 확인하는 Gradle task를 추가하고 MR 전에 실행한다. 레포에 CI 설정이 아직 없으므로 CI 연결은 범위 밖이다 (android/app/build.gradle.kts) (S15P31E104-263)
-- [ ] T074 실기기 성능 측정: 30분 시나리오 60x가 결과 확인까지 1분 이내(SC-001), 배속별 웹 갱신 1초 이내·누적 이벤트 누락 0건(SC-003), 명령 종류별 20회 반영 1초 이내(SC-004)를 측정해 기록 (specs/015-run-simulator/quickstart.md) (S15P31E104-263)
-- [ ] T075 접근 차단 실기기 확인: 서버를 켜지 않은 상태, 끈 뒤 기존 연결, 잘못된 토큰, 외부 Origin의 조회·조작 성공 0건, 테스트 기록의 운영 목록·outbox·서버 전송 0건 (specs/015-run-simulator/quickstart.md) (S15P31E104-263)
-- [ ] T076 앱 재생 재현성 instrumentation test: 같은 시나리오를 1x·10x·60x로 각각 재생해 실행 로그의 공급 입력 digest가 모두 같은지 확인(FR-008·SC-002 앱 부분) (android/app/src/androidTestDebug/kotlin/com/learnrun/app/simulator/AppReplayInputDigestTest.kt) (S15P31E104-263)
-- [ ] T077 quickstart.md 전 절차를 실행하고 SC-001~009 결과(PASS/FAIL/미검증, SAMPLE 구분)를 결과 기록 절에 남긴다 (specs/015-run-simulator/quickstart.md) (S15P31E104-263)
+- [x] T074 실기기 성능 측정: 30분 시나리오 60x가 결과 확인까지 1분 이내(SC-001), 배속별 웹 갱신 1초 이내·누적 이벤트 누락 0건(SC-003), 명령 종류별 20회 반영 1초 이내(SC-004)를 측정해 기록 (specs/015-run-simulator/quickstart.md) (S15P31E104-263)
+- [x] T075 접근 차단 실기기 확인: 서버를 켜지 않은 상태, 끈 뒤 기존 연결, 잘못된 토큰, 외부 Origin의 조회·조작 성공 0건, 테스트 기록의 운영 목록·outbox·서버 전송 0건 (specs/015-run-simulator/quickstart.md) (S15P31E104-263)
+- [x] T076 앱 재생 재현성 instrumentation test: 같은 시나리오를 1x·10x·60x로 각각 재생해 실행 로그의 공급 입력 digest가 모두 같은지 확인(FR-008·SC-002 앱 부분) (android/app/src/androidTestDebug/kotlin/com/learnrun/app/simulator/AppReplayInputDigestTest.kt) (S15P31E104-263)
+- [x] T077 quickstart.md 전 절차를 실행하고 SC-001~009 결과(PASS/FAIL/미검증, SAMPLE 구분)를 결과 기록 절에 남긴다 (specs/015-run-simulator/quickstart.md) (S15P31E104-263)
 
 ---
 
