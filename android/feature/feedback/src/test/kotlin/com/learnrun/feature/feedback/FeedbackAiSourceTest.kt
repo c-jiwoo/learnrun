@@ -45,6 +45,22 @@ class FeedbackAiSourceTest {
         }
 
     @Test
+    fun `측정 run은 결과 화면에 AI 자리가 없어 진입과 노출 및 polling을 남기지 않는다`() =
+        runTest {
+            val repository = FakeFeedbackRepository(FeedbackView.Waiting, opensOnResult = false)
+            FeedbackAiSource(repository, FakeAiConsent(), clock).observe(runId).map { it.state }.test {
+                assertEquals(AiFeedbackState.HIDDEN, awaitItem())
+                repository.views.value = ready
+                advanceTimeBy(10_000)
+                expectNoEvents()
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(emptyList<Instant>(), repository.opened)
+            assertEquals(emptyList<Instant>(), repository.shown)
+            assertEquals(emptyList<Instant>(), repository.pollingUntil)
+        }
+
+    @Test
     fun `미동의 안내 중 설정에서 동의를 켜고 돌아오면 안내를 접고 문장이 와도 결과 화면에는 띄우지 않는다`() =
         runTest {
             // 철회 중 시작한 run은 다시 동의해도 저장소가 계속 ConsentOff를 낸다. 안내는 지금 동의 상태로 접는다.

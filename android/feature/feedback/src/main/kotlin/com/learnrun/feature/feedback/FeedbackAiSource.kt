@@ -10,6 +10,7 @@ import com.learnrun.core.domain.port.FeedbackView
 import com.learnrun.core.domain.report.slot.AiFeedbackSlot
 import com.learnrun.core.domain.report.slot.AiFeedbackSource
 import com.learnrun.core.domain.report.slot.AiFeedbackState
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,7 +28,7 @@ import javax.inject.Inject
  * 다시 열면 이미 띄운 run만 문장을 보여 준다. polling과 8초 타이머는 화면이 이 flow를 모으는 동안만 돈다. 화면은 009 `AiFeedbackSlotSection`이 그린다.
  * 미동의로 연 자리는 진입·노출·polling을 만들지 않는다. 안내는 지금 AI 피드백 동의가 꺼져 있을 때만 보이고(spec FR-018),
  * 설정에서 동의를 켜고 돌아오면 접는다. 그 run에는 소급 요청이 없고(spec FR-019) 나중에 생긴 문장은 011 상세에서 본다.
- * 기다리는 중 미동의가 되면 polling을 바로 멈춘다.
+ * 기다리는 중 미동의가 되면 polling을 바로 멈춘다. 측정 run은 결과 화면에 AI 자리가 없어 아무것도 만들지 않는다.
  */
 class FeedbackAiSource
     @Inject
@@ -40,6 +41,11 @@ class FeedbackAiSource
 
         override fun observe(runId: RunId): Flow<AiFeedbackSlot> =
             channelFlow {
+                // 측정 run은 003 화면이 결과를 보여 주고 AI 자리가 없다. 진입·노출 기록과 polling을 만들지 않는다(spec Clarifications 2026-10-30).
+                if (!repository.opensOnResultScreen(runId)) {
+                    send(AiFeedbackSlot.HIDDEN)
+                    awaitCancellation()
+                }
                 val first = repository.observe(runId).first()
                 // 미동의 run은 안내만 보이고 반응·polling은 만들지 않는다. 무효 측정은 자리 자체가 없다.
                 if (first.hidesSlot()) {
