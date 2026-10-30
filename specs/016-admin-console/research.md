@@ -59,7 +59,7 @@ spec의 요구를 지금 레포 구조(origin/dev, 2026-10-27) 위에서 어떻�
 
 ## R7. 현황 지표: 012 `metrics.sql`을 그대로 실행
 
-- **Decision**: 기본 숫자(가입자, 탈퇴 대기, 활성 유저, 달리기 수)는 `AdminDashboardService`의 SQL로 센다. 한국 시간 기준이며, 활성 유저는 `runs.started_at`을 `Asia/Seoul` 날짜로 바꿔 그 기간에 들어가는 유저다(spec FR-017). 012 지표는 `classpath:engagement/metrics.sql`을 `-- [SC-...]` 머리줄로 나누고 `:'from'::date`·`:'to'::date`를 바인딩 변수로 바꿔 실행한다. 기간은 최근 4주(오늘 포함 28일)다. 화면에는 SC-003-a 정시 도착 비율, SC-003-b·c·d 위반 건수, SC-004 `lift_pct`, SC-005 `continued_pct`를 보인다. 지표마다 따로 실행하고 실패하면 그 칸만 `status=ERROR`, `value=null`로 둔다(FR-019).
+- **Decision**: 기본 숫자(가입자, 탈퇴 대기, 활성 유저, 러닝 수)는 `AdminDashboardService`의 SQL로 센다. 한국 시간 기준이며, 활성 유저는 `runs.started_at`을 `Asia/Seoul` 날짜로 바꿔 그 기간에 들어가는 유저다(spec FR-017). 012 지표는 `classpath:engagement/metrics.sql`을 `-- [SC-...]` 머리줄로 나누고 `:'from'::date`·`:'to'::date`를 바인딩 변수로 바꿔 실행한다. 기간은 최근 4주(오늘 포함 28일)다. 화면에는 SC-003-a 정시 도착 비율, SC-003-b·c·d 위반 건수, SC-004 `lift_pct`, SC-005 `continued_pct`를 보인다. 지표마다 따로 실행하고 실패하면 그 칸만 `status=ERROR`, `value=null`로 둔다(FR-019).
 - **Rationale**: 012와 정의가 같아야 한다(FR-018). SQL을 복사하면 둘이 어긋난다. `EngagementMetricsSqlTest`가 이미 이 파일을 실행해 본다.
 - **Alternatives considered**: Grafana PostgreSQL datasource로 같은 SQL을 돌리는 방법은 Grafana가 운영 DB 읽기 계정을 가져야 하고 감사 로그 밖에서 유저 데이터를 볼 수 있게 된다.
 

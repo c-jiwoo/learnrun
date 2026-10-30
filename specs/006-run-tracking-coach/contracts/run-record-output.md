@@ -1,4 +1,4 @@
-# 달리기 기록 출력 계약 1.1.0
+# 러닝 기록 출력 계약 1.1.0
 
 006이 종료 때 확정하는 001 `RunRecord` tracking 영역의 의미와, 이를 읽는 004·008·009·011·012·003이 믿어도 되는 보장을 적는다. 필드 정의는 001 계약 1.1.0([data-model.md](../../001-foundation/data-model.md) 5절, [openapi.yaml](../../001-foundation/contracts/openapi.yaml) `Tracking`)을 따른다. 서버 엔드포인트는 추가하지 않는다. tracking 영역은 001 `POST /me/runs:sync`로 올라간다.
 

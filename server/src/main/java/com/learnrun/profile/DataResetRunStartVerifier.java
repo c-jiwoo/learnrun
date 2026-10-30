@@ -37,7 +37,7 @@ public class DataResetRunStartVerifier implements RunStartVerifier {
     if (resetAt != null && start.startedAt().plus(CLOCK_TOLERANCE).isBefore(resetAt)) {
       throw new BusinessRuleException(
           ErrorCodes.DATA_RESET_STALE,
-          "기록을 초기화하기 전에 시작한 달리기라 반영하지 않았어요.",
+          "기록을 초기화하기 전에 시작한 러닝이라 반영하지 않았어요.",
           Map.of("dataResetAt", resetAt.toString()));
     }
   }

@@ -51,7 +51,7 @@ Epic: S15P31E104-190
 - [X] T008 [P] `MinuteMetricWindows` 테스트 작성: 009 `MinutePaceSeries` 창 경계에 같은 출처 케이던스 평균·심박 평균을 붙이고, `STOPPED_EXCLUDED`·일시정지 창은 빠지고 `SIGNAL_LOST`에서 창이 끊기며, `dropped` 프레임이 든 창은 판정에서 빠지고, 최근 10분 창만 유지 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/window/MinuteMetricWindowsTest.kt`)
 - [X] T009 [P] 시작 후 3분 제외, 3:00~8:00 창 5개로 평균 케이던스·GAP 페이스·변동 폭 기준을 잡고 8분 전에는 기준 없음을 돌려주는지 테스트 작성 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/baseline/BaselineTrackerTest.kt`)
 - [X] T010 [P] 지속 시간 충족·30초 이하 거짓 끼임 허용·30초 이하 참 버림·60초 거짓이면 종료(`endedAt` = 거짓 시작 시각)·민감 기준 절반·GAP 없음 2배 규칙 테스트 작성 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/detect/PersistenceGateTest.kt`)
-- [X] T011 [P] `FatigueContextLoader` 테스트 작성: 이번 체크인 통증·피로도, 직전 종료 기록 체감 강도(비어 있으면 민감 조건에서 뺌), 직전 스테이지 달리기(`MAINTENANCE`·`CHALLENGE`) `passed`, `experience`, `birthYear`를 출발 때 한 번 읽어 `FatigueContext`로 고정 (`android/feature/fatigue/src/test/kotlin/com/learnrun/feature/fatigue/FatigueContextLoaderTest.kt`)
+- [X] T011 [P] `FatigueContextLoader` 테스트 작성: 이번 체크인 통증·피로도, 직전 종료 기록 체감 강도(비어 있으면 민감 조건에서 뺌), 직전 스테이지 러닝(`MAINTENANCE`·`CHALLENGE`) `passed`, `experience`, `birthYear`를 출발 때 한 번 읽어 `FatigueContext`로 고정 (`android/feature/fatigue/src/test/kotlin/com/learnrun/feature/fatigue/FatigueContextLoaderTest.kt`)
 - [X] T012 `FatigueRuleSet` 구현과 JSON 생성 결과 연결 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/FatigueRuleSet.kt`)
 - [X] T013 [P] `LiveRunFrame`, `FatigueContext`, `SignalUpdate`, `MinuteMetric` 타입 정의. `FatigueEvaluation`(data-model 3절)은 001 `model.run.FatigueEvaluation`을 그대로 쓴다 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/FatigueInputs.kt`)
 - [X] T014 [P] 공개 계약 정의: `FatigueSignalSource`(`events: SharedFlow<FatigueSignal>`, `observe(runId): StateFlow<SignalSnapshot>`), `FatigueFinalizer` port(`suspend fun finish(runId): DomainResult<FatigueEvaluation>`), `CoachingDecision`·`CoachingPriority` (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/FatigueContracts.kt`)
@@ -91,7 +91,7 @@ Epic: S15P31E104-190
 
 - [X] T030 [P] [US1] 케이던스 하락·페이스 저하 detector 구현. 원인 `CADENCE_DROP`·`PACE_SLOWDOWN`, evidence 키 `baselineCadenceSpm`·`cadenceAtDetectSpm`·`cadenceRatio`·`baselineGapPaceSecPerKm`·`gapPaceAtDetectSecPerKm`·`paceRatio`·`gapAvailable` (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/detect/CadenceDropDetector.kt`)
 - [X] T031 [P] [US1] 페이스 흔들림 detector 구현. 창 사이 두 변화가 바닥값보다 크고 방향이 반대일 때만 흔들림. 원인 `PACE_UNSTABLE`, evidence `baselinePaceRangeSecPerKm`·`recentPaceRangeSecPerKm`·`rangeRatio` (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/detect/PaceInstabilityDetector.kt`)
-- [X] T032 [US1] `FatigueEngine`에 두 detector 연결. 판정은 1분 창이 끝날 때 창 단위로 하고 창 시작 시각을 신호 시각으로 쓴다. 같은 종류 신호가 열려 있으면 원인을 그 신호에 병합·정렬, 출발 때 고정한 민감 기준(체크인 통증·피로도 4~5, 직전 체감 4~5, 직전 스테이지 미통과) 적용, GAP 없는 창에서 원 페이스·지속 2배 적용 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/FatigueEngine.kt`)
+- [X] T032 [US1] `FatigueEngine`에 두 detector 연결. 판정은 1분 창이 끝날 때 창 단위로 하고 창 시작 시각을 신호 시각으로 쓴다. 같은 종류 신호가 열려 있으면 원인을 그 신호에 병합·정렬, 출발 때 고정한 민감 기준(체크인 통증·피로도 4~5, 직전 체감 4~5, 직전 스테이지 실패) 적용, GAP 없는 창에서 원 페이스·지속 2배 적용 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/FatigueEngine.kt`)
 - [X] T033 [US1] `FatigueEngine`에 인터벌 구간 입력 추가. 실시간은 007 `ActiveSegment`, 재생은 001 `intervals`. 종류별 초반 기준(같은 종류 구간 첫 2분), 전환 앞뒤 15초 제외 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/FatigueEngine.kt`)
 - [X] T034 [US1] 종료 계산 순수 함수 구현. 열린 신호 닫기, `laterCadenceSpm`·`laterGapPaceSecPerKm` 확정, 이동 10분 미만 `TOO_SHORT`·유효 페이스 창 없음 `NO_PACE_DATA`로 `evaluated=false`, `sensitiveReasons`·`cadenceAvailable`·`gapAvailable` 채우기 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/finalize/FatigueFinalCalculator.kt`)
 - [X] T035 [US1] `FatigueFinalizer` 구현: 009 `FinalizeRunResultUseCase`가 부르는 `finish(runId)`. 저장된 신호를 읽어 `FatigueFinalCalculator`로 확정하고 `fatigueSignals`·`fatigueEvaluation`을 001 `RunRepository.supplementTracking(runId, TrackingSupplement.Fatigue(fatigueSignals, fatigueEvaluation))` 한 번으로 쓴다(`FatigueEvaluationRepository` 경유, 001은 이 묶음을 종료 뒤 한 번만 받는다). 이미 저장됐으면 그 값을 돌려준다 (`android/feature/fatigue/src/main/kotlin/com/learnrun/feature/fatigue/FatigueFinalizerImpl.kt`)
@@ -105,7 +105,7 @@ Epic: S15P31E104-190
 
 ## Phase 4: User Story 2 - 상태에 맞춰 코치가 짧게 말한다 (Priority: P1) (S15P31E104-194)
 
-**Goal**: 006 진행 중 달리기를 구독해 실시간으로 판정하고, 신호에 맞춰 006 `VoiceGuidance`·`MetronomeRequests`에 요청하며, 신호 이벤트를 `SharedFlow`로 공개한다.
+**Goal**: 006 진행 중 러닝을 구독해 실시간으로 판정하고, 신호에 맞춰 006 `VoiceGuidance`·`MetronomeRequests`에 요청하며, 신호 이벤트를 `SharedFlow`로 공개한다.
 
 **Independent Test**: fake `RunSessionReader`에 1Hz 샘플을 흘리고 `FakeVoiceGuidance`로 요청 문구·`source`·`triggerSignalId`·메트로놈 요청·`Spoken` 시각이 quickstart US2 표대로 나오면 통과.
 
@@ -120,7 +120,7 @@ Epic: S15P31E104-190
 
 - [X] T040 [P] [US2] `fatigue.cadence`·`fatigue.unstable`·`fatigue.overload`·`fatigue.walk`·`fatigue.stop` 문구를 `FatiguePhrases`(`PhraseSource`)에 등록하고 `CoachPhraseSources.ALL`에 더해 `checkCoachPhrases` 검사 대상에 넣기. `shared/coach/coach-rules.json`은 규칙 원본이라 문구를 넣지 않는다 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/FatiguePhrases.kt`, `android/core/domain/src/main/kotlin/com/learnrun/core/domain/coach/CoachPhraseSources.kt`)
 - [X] T041 [US2] 코칭 정책 구현 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/coaching/CoachingPolicy.kt`)
-- [X] T042 [P] [US2] 신호 feed 구현: `FatigueSignalSource`의 `events: SharedFlow<FatigueSignal>`(열림·닫힘, replay 0, buffer 16)와 `observe(runId): StateFlow<SignalSnapshot>`(`signals`, `hasFatigueOrOverload`), 달리기 종료 때 닫기 (`android/feature/fatigue/src/main/kotlin/com/learnrun/feature/fatigue/FatigueSignalFeed.kt`)
+- [X] T042 [P] [US2] 신호 feed 구현: `FatigueSignalSource`의 `events: SharedFlow<FatigueSignal>`(열림·닫힘, replay 0, buffer 16)와 `observe(runId): StateFlow<SignalSnapshot>`(`signals`, `hasFatigueOrOverload`), 러닝 종료 때 닫기 (`android/feature/fatigue/src/main/kotlin/com/learnrun/feature/fatigue/FatigueSignalFeed.kt`)
 - [X] T043 [US2] 실시간 세션 구현: `RunSessionReader.events`·`snapshot`·`samples`와 `IntervalSegmentsReader.current` 구독, `LiveFrameAssembler`로 5초 tick, 신호를 feed와 `appendTracking`으로 내보냄, `VoiceGuidance.request`·`results` 처리와 `MetronomeRequests.requestOn`, 프로세스 재시작 뒤 중간 저장 기록 재생으로 복원, `finish()`는 구독 해제·메모리 정리만, "워치만"이면 세션을 만들지 않음 (`android/feature/fatigue/src/main/kotlin/com/learnrun/feature/fatigue/FatigueSession.kt`)
 - [X] T044 [US2] Hilt 모듈로 `FatigueSession`(앱 시작 때 `RunSessionReader.events` 구독)·`FatigueSignalSource`·`FatigueFinalizer`·`FatigueContextLoader`·`FatigueRuleSet`·`FatigueEvaluationRepository` 바인딩 (`android/feature/fatigue/src/main/kotlin/com/learnrun/feature/fatigue/di/FatigueModule.kt`)
 

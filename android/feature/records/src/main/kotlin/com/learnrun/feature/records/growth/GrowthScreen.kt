@@ -297,8 +297,8 @@ private fun GrowthSeriesCard(series: GrowthSeries) {
 private fun PointDetails(point: GrowthPoint) {
     RecordsMessage(savedStartText(point))
     RecordsMessage("저장된 값 · ${valueText(point)}")
-    RecordsMessage("당시 현재 ${point.stageNumbers?.current ?: "정보 없음"}단계 · 선택 ${point.stageNumbers?.selected ?: "정보 없음"}단계")
-    RecordsMessage("도전 대상 ${point.stageNumbers?.challenge ?: "정보 없음"}단계")
+    RecordsMessage("당시 현재 스테이지 ${point.stageNumbers?.current ?: "정보 없음"} · 선택 스테이지 ${point.stageNumbers?.selected ?: "정보 없음"}")
+    RecordsMessage("도전 대상 스테이지 ${point.stageNumbers?.challenge ?: "정보 없음"}")
     RecordsMessage("당시 목표 ${goalText(point.goal)}")
     RecordsMessage("도전 목표 ${goalText(point.challengeGoal)}")
     RecordsMessage("${judgementText(point.judgementState)} · 승급 반영 ${if (point.promotionApplied) "됨" else "안 됨"}")

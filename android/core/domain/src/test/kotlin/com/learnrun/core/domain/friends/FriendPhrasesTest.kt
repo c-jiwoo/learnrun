@@ -9,8 +9,8 @@ import org.junit.jupiter.api.Test
 class FriendPhrasesTest {
     @Test
     fun `알림 원형에 닉네임과 분을 채운다`() {
-        assertEquals("민지님이 오늘 32분 달리기를 끝냈어요", FriendPhrases.notificationText(FriendPhrases.RUN_FINISHED_TODAY, "민지", 32))
-        assertEquals("민지님이 5분 달리기를 끝냈어요", FriendPhrases.notificationText(FriendPhrases.RUN_FINISHED, "민지", 5))
+        assertEquals("민지님이 오늘 32분 러닝을 끝냈어요", FriendPhrases.notificationText(FriendPhrases.RUN_FINISHED_TODAY, "민지", 32))
+        assertEquals("민지님이 5분 러닝을 끝냈어요", FriendPhrases.notificationText(FriendPhrases.RUN_FINISHED, "민지", 5))
         assertEquals("서준님이 친구 요청을 보냈어요", FriendPhrases.notificationText(FriendPhrases.REQUEST_RECEIVED, "서준", null))
         assertEquals("서준님과 친구가 됐어요", FriendPhrases.notificationText(FriendPhrases.REQUEST_ACCEPTED, "서준", null))
     }
