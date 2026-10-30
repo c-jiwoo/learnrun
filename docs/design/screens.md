@@ -215,6 +215,8 @@
 - debug 갤러리의 210:2는 002 화면 틀 대신 첫 실행 틀(`FirstRunScaffold`·`FirstRunReminderBell`)에 012 `RunReminderPromptForm`·`RunReminderPromptActions`를 넣어 그린다.
 - 가입 거절 다이얼로그는 버튼 test tag 때문에 Material `AlertDialog`를 유지했다. 제목 크기는 `headline`(23sp)을 쓴다.
 - 가입 동의의 선택 항목(학습 활용)은 시안의 체크 칸 대신 스위치를 쓴다. 접근성 역할이 스위치라서 모양도 맞췄다.
+- 온보딩 질문 화면과 권한 설명 화면은 CTA를 화면 아래에 고정하지 않고 내용 끝에 둔다. 내용이 길면 스크롤 마지막에, 짧으면 화면 맨 아래에 붙는다(`FirstRunScaffold(bottomBarInScroll = true)`, 2026-10-30, S15P31E104-362).
+- 권한 설명(211:2)은 "계속을 누르면 휴대폰이 하나씩 물어봐요" 설명, 위치 카드의 "앱 사용 중 > 항상 허용" 칩, 머리의 "출발 준비 n / 2" 알약을 넣지 않는다. 배터리 안내도 같은 머리라 알약이 없다(S15P31E104-362).
 
 ### 측정 결과
 
