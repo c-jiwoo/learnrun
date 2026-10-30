@@ -23,6 +23,7 @@ import com.learnrun.core.domain.tracking.LocationFix
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.domain.watch.HeartRatePolicy
 import com.learnrun.wear.connection.WearMeasurement
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,6 +31,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.math.roundToInt
@@ -164,7 +167,7 @@ class WearExerciseSensor(
         try {
             client.startExercise(exerciseConfig(standalone = true) { client.getCapabilitiesAsync().await() })
         } catch (e: Exception) {
-            client.clearUpdateCallbackAsync(callback)
+            clearCallback()
             throw e
         }
     }
@@ -175,7 +178,7 @@ class WearExerciseSensor(
             client.startExercise(exerciseConfig(standalone = false) { client.getCapabilitiesAsync().await() })
         } catch (e: Exception) {
             // 시작하지 못하면 콜백을 남겨 두지 않는다. 실패는 router가 REJECTED로 phone에 알린다.
-            client.clearUpdateCallbackAsync(callback)
+            clearCallback()
             throw e
         }
     }
@@ -192,13 +195,25 @@ class WearExerciseSensor(
         try {
             client.endExercise()
         } finally {
-            client.clearUpdateCallbackAsync(callback)
+            clearCallback()
+        }
+    }
+
+    // 콜백 해제가 끝날 때까지 기다린다. 늦게 끝난 해제가 바로 뒤의 GPS 준비가 단 같은 콜백을 지우지 않게 한다.
+    private suspend fun clearCallback() {
+        try {
+            withContext(NonCancellable) {
+                withTimeoutOrNull(CLEAR_WAIT_MS) { client.clearUpdateCallbackAsync(callback).await() }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "운동 콜백 해제 실패: ${e.javaClass.simpleName}")
         }
     }
 
     private companion object {
         const val TAG = "WearExerciseSensor"
         const val SAMPLE_BUFFER = 256
+        const val CLEAR_WAIT_MS = 2_000L
 
         // Health Services LocationData.ALTITUDE_UNAVAILABLE과 같은 값. companion이 internal이라 직접 쓴다.
         const val ALTITUDE_UNAVAILABLE = Double.MAX_VALUE

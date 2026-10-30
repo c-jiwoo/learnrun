@@ -286,7 +286,8 @@ class WearRunControllerTest {
             runCurrent()
             assertEquals(1, device.prepared)
 
-            controller.onPhoneMeasurement(active = true, runId = WatchScenarios.OTHER_RUN_ID)
+            controller.onPhoneMeasurement(active = true)
+            controller.discardUsedPrep(WatchScenarios.OTHER_RUN_ID)
             runCurrent()
             // 측정 중에는 다시 열어도 준비하지 않고 워치만 시작도 막는다.
             controller.refresh()
@@ -313,7 +314,10 @@ class WearRunControllerTest {
             controller.refresh()
             runCurrent()
 
-            controller.onPhoneMeasurement(active = true, runId = WatchScenarios.RUN_ID)
+            controller.onPhoneMeasurement(active = true)
+            // 시작이 성공하기 전에는 준비값을 지우지 않는다.
+            assertEquals(envelope(), prepStore.saved)
+            controller.discardUsedPrep(WatchScenarios.RUN_ID)
             controller.onPhoneMeasurement(active = false)
             runCurrent()
 
