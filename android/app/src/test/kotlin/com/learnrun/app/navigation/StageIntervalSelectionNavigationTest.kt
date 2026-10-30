@@ -1,6 +1,7 @@
 package com.learnrun.app.navigation
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.assertContentDescriptionContains
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import com.learnrun.core.designsystem.theme.LearnRunTheme
@@ -54,11 +56,7 @@ class StageIntervalSelectionNavigationTest {
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("24분")
 
         composeRule.runOnUiThread { navController.popBackStack() }
-        // 돌아오면 출발을 누른 단계 시트가 그대로 열려 있다. 시트에서 이번 주 진행을 보고, 닫은 뒤 홈 섬 이름표에서 현재 단계를 본다.
-        composeRule
-            .onNodeWithTag("stage_weekly_progress")
-            .assertTextContains("1번째", substring = true)
-            .assertContentDescriptionContains("0회 완료, 목표 3회", substring = true)
+        // 돌아오면 출발을 누른 단계 시트가 그대로 열려 있다. 닫은 뒤 홈 섬 이름표에서 현재 단계를 본다.
         closeSheet()
         composeRule.onNodeWithTag("stage_current_stage").assertTextContains("현재 6단계")
         openStageStart()
@@ -104,12 +102,13 @@ class StageIntervalSelectionNavigationTest {
         if (composeRule.onAllNodesWithTag("stage_start_run").fetchSemanticsNodes().isEmpty()) {
             composeRule.onNodeWithTag("stage_node_current").performClick()
         }
-        composeRule.onNodeWithTag("stage_start_run").performScrollTo().performClick()
+        composeRule.onNodeWithTag("stage_start_run").performClick()
         composeRule.runOnIdle { assertEquals(LearnRunRoutes.STAGE_RUN_START, navController.currentDestination?.route) }
     }
 
+    // 시트에는 닫기 링크가 없다. 작은 화면에서는 시트가 화면 대부분을 덮으므로 시트의 닫기 동작(바깥 누르기·뒤로 키와 같다)으로 닫는다.
     private fun closeSheet() {
-        composeRule.onNodeWithText("닫기").performScrollTo().performClick()
+        composeRule.onNodeWithTag("stage_sheet").performSemanticsAction(SemanticsActions.Dismiss)
         composeRule.onNodeWithTag("stage_start_run").assertDoesNotExist()
     }
 

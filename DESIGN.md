@@ -107,7 +107,7 @@ LearnRunTheme {
 | `glassLip` | #CDD6EC, 알파 95% |
 | `thumbLip` | #141A2E, 알파 16% |
 
-`scrim`은 시트 뒤 어둠막, `scrimSpotlight`는 홈 잠긴 지형 안내에서 섬 둘레만 밝히는 어둠막의 가장자리 색(홈 단계 시트는 어둠막을 쓰지 않는다), `glass`·`glassLip`은 하단 메뉴 아일랜드의 반투명 면과 lip, `thumbLip`은 스위치 손잡이 아래 lip이다.
+`scrim`은 시트 뒤 어둠막, `scrimSpotlight`는 섬 둘레만 밝히는 어둠막의 가장자리 색이다(홈은 잠긴 단계도 단계 시트로 보여 지금 이 색을 쓰는 화면은 없다), `glass`·`glassLip`은 하단 메뉴 아일랜드의 반투명 면과 lip, `thumbLip`은 스위치 손잡이 아래 lip이다.
 
 ### 선택·입력
 
@@ -496,11 +496,18 @@ tailnet 전용 어드민 웹(`web/app/(console)/admin`)은 Figma 시안 없이 �
 | `pulsePeriodMillis` | 1600ms | 현재 노드 링이 한 번 퍼지는 시간 |
 | `pulseSpread` | 10dp | 맥동 링이 퍼지는 거리 |
 | `pulseWidth` | 3dp | 맥동 링 선 두께 |
+| `stageSwipeDistance` | 150dp | 홈 섬을 끌어 한 단계 넘기는 거리 |
+| `stageFlingMillis` | 160ms | 손을 뗄 때 속도로 더 나아갈 거리를 내다보는 시간 |
+| `stageFlingMax` | 3 | 한 번 튕겨 넘어갈 수 있는 최대 단계 수 |
+| `stageEdgeResistance` | 0.3 | 1단계 앞·마지막 단계 뒤로 끌 때 따라오는 비율 |
+| `stageSnapDamping` / `stageSnapStiffness` | 0.82 / 300 | 단계에 맞춰 멈추는 스프링(감쇠비·강성) |
+| `labelEnterOffset` / `labelEnterScale` | 8dp / 0.9 | 섬 이름표·깃발·추천 알약이 떠오를 때 올라오는 거리와 시작 배율 |
 
 - 화면 진입은 0.35초(`enter`) 동안 `enterOffset`만큼 아래에서 위로 올라오며 페이드한다. `Modifier.enterUp()`, 여러 요소는 `StaggeredColumn`을 쓴다.
 - 키캡은 lip 변화와 면 이동으로 눌림을 표현하고, 주요·보조 버튼(`LearnRunKeycapButton`)은 `pressScale`(0.97배) 축소를 함께 쓴다.
 - 섬처럼 떠 있는 그림은 `Modifier.floating()`, 현재 단계 노드는 `Modifier.pulseRing()`, 진행 값은 `animatedProgress()`를 쓴다(`component/Motion.kt`).
 - 로그인 첫 화면의 지형 넘기기(`TerrainPullback`)는 그림 안 움직임이라 위 토큰 대신 컴포넌트 안 상수를 쓴다. 지형 카드 10장이 2.4초씩 앞에 섰다가 마지막 0.34초에 왼쪽 아래 모서리를 축으로 -30° 돌며 빠지고, 패럴랙스는 먼 겹 24초·중간 8초·가까운 겹 3초에 한 칸씩 흐른다. 러너 한 걸음은 0.6초(우주 3초·0.5g)다. 모든 주기는 24초를 나누어떨어지게 맞춰 한 바퀴 돌 때 끊기지 않는다.
+- 홈 섬은 왼쪽·아래로 끌면 다음 단계, 오른쪽·위로 끌면 지난 단계로 옮겨 간다. 처음 움직인 축 하나만 따르고, `stageSwipeDistance`마다 한 단계를 넘긴다. 손을 떼면 `stageSnapDamping`·`stageSnapStiffness` 스프링으로 가까운 단계에 멈추고, 단계를 넘을 때마다 짧은 진동을 준다. 멈추거나 시트를 닫으면 이름표·깃발·추천 알약이 지금 섬, 오른쪽 위 섬, 왼쪽 아래 섬 순서로 `staggerMillis`씩 늦게 `enter` 동안 떠오른다.
 - 시트는 어둠막이 페이드하고 시트가 아래에서 올라온다(`LearnRunSheet`의 `visible`). 스위치·세그먼트·선택 카드·단계 진행 막대는 컴포넌트 안에서 전환 애니메이션을 한다.
 - 모션 값은 화면별로 하드코딩하지 않고 위 토큰을 쓴다. 없는 값은 이 표와 `LearnRunMotion.kt`에 먼저 추가한다.
 - 과한 애니메이션은 쓰지 않는다. 달리는 중 숫자와 상태를 읽는 데 방해가 되지 않게 한다.

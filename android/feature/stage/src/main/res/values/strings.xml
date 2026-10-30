@@ -4,7 +4,6 @@
     <string name="stage_current_stage">현재 %1$d단계</string>
     <string name="stage_current_goal">현재 목표: %1$s</string>
     <string name="stage_weekly_progress">이번 주 %1$d/%2$d</string>
-    <string name="stage_weekly_progress_description">이번 주 %1$d회 완료, 목표 %2$d회</string>
     <string name="stage_judgement_pending">판정 중</string>
     <string name="stage_lower_suggestion">오늘은 낮은 단계로 달려 볼까요?</string>
     <string name="stage_next_run">다음 달리기</string>
