@@ -122,6 +122,15 @@ Robolectric 테스트는 `@Config(sdk = [36])`로 돈다. Robolectric 4.17이 SD
 | 1-7 | AS5 | 비행기 모드로 가입 시도 | 가입 불가 이유와 재시도 버튼. 서버·Room에 계정 없음 |
 | 1-8 | Edge | 닉네임·동의 화면에서 앱 강제 종료 후 재실행 | 닉네임 입력부터 다시 시작, 반쯤 만든 계정 없음 |
 
+### US7 기록 초기화
+
+| # | 대상 | 절차 | 기대 결과 |
+| --- | --- | --- | --- |
+| 7-1 | AS1·AS2, FR-030 | 기록·스테이지·체중이 있는 계정으로 설정 → 프로필 → 기록 초기화 | 첫 확인에 지워지는 것·남는 것이 보이고, 계속 → 두 번째 확인은 "모두 지워진다는 걸 확인했어요"를 체크해야 버튼이 켜짐 |
+| 7-2 | AS3, FR-031, SC-011 | 7-1에서 두 번째 확인까지 마침 | 온보딩 첫 화면. DB에서 그 계정의 runs·stage_states·weight_records·xp_awards·friendships·onboarding_progress 등 0행, `users`·`consent_records`는 그대로, `users.data_reset_at` 채워짐. 자동 검사는 `AccountResetIntegrationTest` |
+| 7-3 | AS4, FR-032·FR-034 | 같은 계정으로 두 기기 로그인 → 기기 A에서 초기화 | 기기 B는 다음 요청에서 로그인 화면. 다시 로그인하면 이전 기록이 보이지 않음 |
+| 7-4 | AS5, FR-033 | 비행기 모드로 첫 확인 시도 | "인터넷에 연결되어 있지 않아요" 안내, 서버·Room 그대로 |
+
 ### US2·US3 권한·배터리
 
 API 28, API 33, API 34 이상 에뮬레이터에서 각각 돌린다. 각 단계 뒤 `permission_states`와 `PermissionStateProvider.observe()` 값을 확인한다.
