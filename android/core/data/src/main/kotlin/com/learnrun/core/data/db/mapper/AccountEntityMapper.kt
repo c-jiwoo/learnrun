@@ -57,6 +57,8 @@ fun UserProfile.toEntity(
         friendNotificationPublic = friendNotificationPublic,
         friendNotificationReceive = friendNotificationReceive,
         friendSharePromptedAt = friendSharePromptedAt,
+        heightCm = heightCm,
+        sex = sex,
         revision = revision,
         updatedAt = updatedAt,
     )
@@ -81,6 +83,8 @@ fun UserProfileEntity.toDomain(): UserProfile =
         friendNotificationPublic = friendNotificationPublic,
         friendNotificationReceive = friendNotificationReceive,
         friendSharePromptedAt = friendSharePromptedAt,
+        heightCm = heightCm,
+        sex = sex,
     )
 
 fun GoalChangeReservation.toEntity(): GoalChangeReservationEntity =

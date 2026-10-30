@@ -55,6 +55,8 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>같은 mutationId 재전송은 MutationLedger가 원래 응답을 돌려준다.
  *   <li>{@code friendSharePromptedAt}(1.2.0)은 한 번 채우면 null로 되돌리지 않는다. 명시적 null은 무시한다(014 data-model
  *       7절).
+ *   <li>{@code heightCm}(1.3.0)은 100~250cm, 0.1cm 단위다. {@code sex}는 MALE·FEMALE·UNSPECIFIED이고 null은
+ *       아직 받지 않은 값이다.
  * </ul>
  */
 @Service
@@ -68,6 +70,10 @@ public class ProfileService {
   private static final Set<String> EXPERIENCES = Set.of("NEW", "PAST", "CURRENT");
   private static final Set<String> RUN_MODES = Set.of("PHONE", "PHONE_WATCH", "WATCH");
   private static final Set<String> PHONE_POSITIONS = Set.of("POCKET", "ARMBAND", "HAND");
+  private static final Set<String> SEXES = Set.of("MALE", "FEMALE", "UNSPECIFIED");
+  // 신장 범위(cm). 초안 값이며 Android UserProfile.HEIGHT_CM과 같다.
+  private static final BigDecimal HEIGHT_CM_MIN = BigDecimal.valueOf(100);
+  private static final BigDecimal HEIGHT_CM_MAX = BigDecimal.valueOf(250);
   private static final Set<String> AXES =
       Arrays.stream(Axis.values()).map(Axis::name).collect(Collectors.toUnmodifiableSet());
   private static final int WEEKLY_FREQUENCY_MIN = 2;
@@ -124,7 +130,7 @@ public class ProfileService {
                     goal = CAST(? AS jsonb), weekly_frequency = ?, current_weight_kg = ?, birth_year = ?,
                     default_run_mode = ?, default_phone_position = ?, auto_pause = ?, notification_time = ?,
                     notification_days = CAST(? AS smallint[]), friend_notification_public = ?,
-                    friend_notification_receive = ?, friend_share_prompted_at = ?,
+                    friend_notification_receive = ?, friend_share_prompted_at = ?, height_cm = ?, sex = ?,
                     watch_connected = COALESCE(CAST(? AS boolean), watch_connected),
                     revision = revision + 1, updated_at = ?
                 WHERE user_id = ?
@@ -155,6 +161,8 @@ public class ProfileService {
                 merged.friendSharePromptedAt() == null
                     ? null
                     : merged.friendSharePromptedAt().atOffset(ZoneOffset.UTC),
+                merged.heightCm() == null ? null : BigDecimal.valueOf(merged.heightCm()),
+                merged.sex(),
                 // ProfileFields가 아니라 Profile에 있는 값이라 merge에 넣지 않는다. 보내지 않으면 null로 두고 유지한다.
                 changes.get("watchConnected"),
                 now,
@@ -203,6 +211,7 @@ public class ProfileService {
     BigDecimal currentWeightKg = rs.getBigDecimal("current_weight_kg");
     LocalTime notificationTime = rs.getObject("notification_time", LocalTime.class);
     OffsetDateTime sharePromptedAt = rs.getObject("friend_share_prompted_at", OffsetDateTime.class);
+    BigDecimal heightCm = rs.getBigDecimal("height_cm");
     ProfileFields fields =
         new ProfileFields(
             nickname,
@@ -221,7 +230,9 @@ public class ProfileService {
             days,
             rs.getBoolean("friend_notification_public"),
             rs.getBoolean("friend_notification_receive"),
-            sharePromptedAt == null ? null : sharePromptedAt.toInstant());
+            sharePromptedAt == null ? null : sharePromptedAt.toInstant(),
+            heightCm == null ? null : heightCm.doubleValue(),
+            rs.getString("sex"));
     Profile profile =
         new Profile(
             user.id(),
@@ -275,6 +286,8 @@ public class ProfileService {
             case "notificationTime" -> value == null ? null : timeOf(value, name);
             case "notificationDays" -> days(required(name, node));
             case "friendSharePromptedAt" -> instantOf(value, name);
+            case "heightCm" -> value == null ? null : heightOf(value, name);
+            case "sex" -> value == null ? null : enumOf(value, name, SEXES);
             default -> throw new ValidationException("알 수 없는 프로필 필드예요.", Map.of("field", name));
           };
       changes.put(name, parsed);
@@ -300,7 +313,9 @@ public class ProfileService {
         pick(changes, "notificationDays", current.notificationDays()),
         pick(changes, "friendNotificationPublic", current.friendNotificationPublic()),
         pick(changes, "friendNotificationReceive", current.friendNotificationReceive()),
-        pick(changes, "friendSharePromptedAt", current.friendSharePromptedAt()));
+        pick(changes, "friendSharePromptedAt", current.friendSharePromptedAt()),
+        pick(changes, "heightCm", current.heightCm()),
+        pick(changes, "sex", current.sex()));
   }
 
   @SuppressWarnings("unchecked")
@@ -440,6 +455,19 @@ public class ProfileService {
   private static double positiveNumber(JsonNode node, String name) {
     if (node.isNumber() && Double.isFinite(node.asDouble()) && node.asDouble() > 0) {
       return node.asDouble();
+    }
+    throw invalid(name);
+  }
+
+  /** 100~250cm, 0.1cm 단위. 소수 둘째 자리 이하가 0이 아니면 거절한다. */
+  private static double heightOf(JsonNode node, String name) {
+    if (node.isNumber() && Double.isFinite(node.asDouble())) {
+      BigDecimal height = node.decimalValue().stripTrailingZeros();
+      if (height.scale() <= 1
+          && height.compareTo(HEIGHT_CM_MIN) >= 0
+          && height.compareTo(HEIGHT_CM_MAX) <= 0) {
+        return height.doubleValue();
+      }
     }
     throw invalid(name);
   }

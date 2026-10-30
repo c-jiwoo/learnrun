@@ -27,6 +27,7 @@ import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.GoalChangeValue
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PhonePosition
+import com.learnrun.core.domain.model.Sex
 import com.learnrun.core.domain.model.consent.ConsentKind
 import com.learnrun.core.domain.model.consent.ConsentStatus
 import com.learnrun.core.domain.model.run.SyncState
@@ -299,6 +300,70 @@ class DtoSerializationTest {
         assertEquals(setOf("friendNotificationReceive", "friendSharePromptedAt"), fields.keys)
         assertEquals(JsonPrimitive(false), fields["friendNotificationReceive"])
         assertEquals(JsonPrimitive("2026-10-26T01:02:03Z"), fields["friendSharePromptedAt"])
+    }
+
+    @Test
+    fun `프로필 1_3_0 신장·성별이 없으면 null로 읽는다`() {
+        val restored = json.decodeFromString<ProfileViewDto>(profileView(defaultPhonePosition = "null")).toDomain(null).getOrNull()!!
+
+        assertNull(restored.profile.heightCm)
+        assertNull(restored.profile.sex)
+    }
+
+    @Test
+    fun `프로필 1_3_0 신장·성별을 읽고 patch로 보낸다`() {
+        val withBody =
+            profileView(defaultPhonePosition = "null").replace(
+                "\"friendNotificationPublic\":false}",
+                "\"friendNotificationPublic\":false,\"heightCm\":172.5,\"sex\":\"UNSPECIFIED\"}",
+            )
+        val restored = json.decodeFromString<ProfileViewDto>(withBody).toDomain(null).getOrNull()!!
+
+        assertEquals(172.5, restored.profile.heightCm)
+        assertEquals(Sex.UNSPECIFIED, restored.profile.sex)
+
+        val dto =
+            ProfilePatch(heightCm = Patch.Set(180.3), sex = Patch.Set(Sex.FEMALE))
+                .toPatchDto(UUID.fromString("bbbbbbbb-bbbb-4bbb-8bbb-000000000015"))
+        val fields = json.encodeToJsonElement(dto).jsonObject["fields"]!!.jsonObject
+
+        assertEquals(setOf("heightCm", "sex"), fields.keys)
+        assertEquals(JsonPrimitive(180.3), fields["heightCm"])
+        assertEquals(JsonPrimitive("FEMALE"), fields["sex"])
+    }
+
+    @Test
+    fun `신장·성별 Set(null)은 삭제라 null로 보낸다`() {
+        val dto =
+            ProfilePatch(heightCm = Patch.Set(null), sex = Patch.Set(null))
+                .toPatchDto(UUID.fromString("bbbbbbbb-bbbb-4bbb-8bbb-000000000016"))
+        val fields = json.encodeToJsonElement(dto).jsonObject["fields"]!!.jsonObject
+
+        assertEquals(JsonNull, fields["heightCm"])
+        assertEquals(JsonNull, fields["sex"])
+    }
+
+    @Test
+    fun `모르는 성별 코드와 범위 밖 신장은 프로필 복원을 거절한다`() {
+        val unknownSex =
+            profileView(defaultPhonePosition = "null").replace(
+                "\"friendNotificationPublic\":false}",
+                "\"friendNotificationPublic\":false,\"sex\":\"OTHER\"}",
+            )
+        val tooTall =
+            profileView(defaultPhonePosition = "null").replace(
+                "\"friendNotificationPublic\":false}",
+                "\"friendNotificationPublic\":false,\"heightCm\":250.1}",
+            )
+
+        assertEquals(
+            DomainError.Validation(ValidationCodes.UNKNOWN_CODE, "profile.fields.sex"),
+            json.decodeFromString<ProfileViewDto>(unknownSex).toDomain(null).errorOrNull(),
+        )
+        assertEquals(
+            DomainError.Validation(ValidationCodes.OUT_OF_RANGE, "profile.fields.heightCm"),
+            json.decodeFromString<ProfileViewDto>(tooTall).toDomain(null).errorOrNull(),
+        )
     }
 
     @Test

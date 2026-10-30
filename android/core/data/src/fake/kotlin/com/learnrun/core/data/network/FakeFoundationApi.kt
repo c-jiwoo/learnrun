@@ -152,6 +152,8 @@ class FakeFoundationApi(
                     friendNotificationPublic = false,
                     friendNotificationReceive = true,
                     friendSharePromptedAt = null,
+                    heightCm = null,
+                    sex = null,
                 ),
             watchConnected = false,
             revision = 0,
