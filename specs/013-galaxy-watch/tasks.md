@@ -139,7 +139,7 @@ Epic: S15P31E104-166
 
 - [x] T032 [P] [US5] node·앱·운동 권한 변경을 관찰해 현재 상태를 즉시 갱신하고 재설치 뒤 권한을 다시 요구한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchAvailabilityObserver.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchPermissionCoordinator.kt)
 - [x] T033 [US5] 006 세션을 종료하지 않고 연결 끊김을 한 번 알리며 채우지 못한 심박 구간과 빈 케이던스를 확정한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/watch/PhoneWatchSessionBridge.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchBackfillCoordinator.kt)
-- [x] T034 [US5] 설정에 끊긴 워치 "연결 다시 확인" action을 더한다. 설치·권한 action과 005 방식 선택의 권한·끊김 잠금과 "설정으로 가기"는 US1·US2에서 이미 있어 그대로 둔다. app androidTest에는 Compose 테스트 의존성이 없어 UI 검증은 feature/foundation의 Robolectric Compose 테스트로 한다 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/watch/WatchSettingsScreen.kt, android/feature/foundation/src/test/kotlin/com/learnrun/feature/foundation/watch/WatchSettingsScreenTest.kt)
+- [x] T034 [US5] 설정에 끊긴 워치 "연결 다시 확인" action을 더한다. 설치·권한 action과 005 방식 선택의 권한·끊김 잠금과 "설정으로 가기"는 연결·실시간 Story에서 이미 만들어 있어 그대로 둔다. app androidTest에는 Compose 테스트 의존성이 없어 UI 검증은 feature/foundation의 Robolectric Compose 테스트로 한다 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/watch/WatchSettingsScreen.kt, android/feature/foundation/src/test/kotlin/com/learnrun/feature/foundation/watch/WatchSettingsScreenTest.kt)
 
 **Checkpoint**: watch 장애가 phone 달리기와 기존 기록을 손상시키지 않는다.
 
@@ -180,6 +180,7 @@ Epic: S15P31E104-166
 - [x] T047 계정 삭제 command를 run command와 분리하고 계정·건강정보를 포함하지 않는 phone tombstone 저장·재연결 재시도·ACK 제거와 watch 준비 정보·버퍼·미전송 기록 멱등 삭제를 구현한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/watch/PendingWatchDeletionStore.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchAccountDeletionCoordinator.kt, android/wear/src/main/kotlin/com/learnrun/wear/storage/WearAccountDeletionHandler.kt)
 - [ ] T048 갤럭시 워치4 이후 실기기로 연결 3분, PHONE_WATCH 지연·시각 오차, 3분 단절 복구, WATCH 400m×5바퀴, 60분 배터리, 전송 전 유실 0건을 측정한다 (specs/013-galaxy-watch/field-test-results.md)
 - [x] T049 quickstart 전체 명령과 US1~US6 및 오프라인 계정 삭제 시나리오를 실행하고 SC-001~SC-010 결과를 문서화한다 (specs/013-galaxy-watch/quickstart.md, specs/013-galaxy-watch/field-test-results.md)
+- [x] T052 실기기 PHONE_WATCH 지연을 재도록 워치 송신·phone 수신 시점을 debug 빌드 logcat `WatchLatency` 태그로 남기고 수집·계산 방법을 적는다 (android/wear/src/main/kotlin/com/learnrun/wear/connection/WearLiveSender.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchLiveDataSource.kt, specs/013-galaxy-watch/field-test-results.md)
 
 ---
 

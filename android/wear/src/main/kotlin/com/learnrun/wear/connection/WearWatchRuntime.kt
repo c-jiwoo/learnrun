@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import com.learnrun.core.data.watch.StoredWatchPrepStore
+import com.learnrun.core.data.watch.WatchLatencyTrace
 import com.learnrun.core.data.watch.WatchPrepReceiver
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.model.RunId
@@ -62,7 +63,7 @@ class WearWatchRuntime private constructor(
     private val outbox = GmsWearPhoneOutbox(appContext)
     private val buffer = BufferedWatchSampleStore(File(appContext.filesDir, BufferedWatchSampleStore.FILE_NAME))
     private val retry = WearRetrySender(outbox, buffer)
-    private val sender = WearLiveSender(retry)
+    private val sender = WearLiveSender(retry, WatchLatencyTrace.forBuild())
     val phoneWatchDisplay = PhoneWatchDisplay(SystemClock::elapsedRealtimeNanos)
     private val queue = Channel<WatchMessage>(Channel.UNLIMITED)
     private val measurement = StreamingMeasurement()
