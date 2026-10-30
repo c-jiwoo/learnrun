@@ -7,6 +7,7 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.map
 import com.learnrun.core.domain.common.validationFailure
+import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PhonePosition
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.UserProfile
@@ -19,6 +20,7 @@ import com.learnrun.core.domain.prerun.PreRunGpsReading
 import com.learnrun.core.domain.prerun.PreRunValidator
 import com.learnrun.core.domain.prerun.model.GpsStatus
 import com.learnrun.core.domain.prerun.model.PermissionCardKind
+import com.learnrun.core.domain.prerun.model.PreRunMode
 import com.learnrun.core.domain.prerun.model.PreRunPrimaryAction
 import com.learnrun.core.domain.prerun.model.PreRunState
 import com.learnrun.core.domain.prerun.model.WindForecast
@@ -206,6 +208,9 @@ class PreRunViewModel(
             value?.copy(runModeSummary = value.runModeSummary?.let { it.copy(expanded = it.expanded || open) })
         }.combine(mutableWatchSent) { value, sent ->
             if (sent) value?.copy(primaryAction = PreRunPrimaryAction.SendToWatch(false)) else value
+        }.combine(mutablePainNotice) { value, notice ->
+            // 통증 안내(FR-007)를 닫기 전에는 시작·전달을 열지 않는다.
+            if (notice) value?.copy(primaryAction = value.primaryAction.disabled()) else value
         }.combine(watchStartPending) { value, pending ->
             value?.copy(waitingForWatchStart = pending && value.runModeSummary?.mode == RunMode.PHONE_WATCH)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
@@ -286,11 +291,25 @@ class PreRunViewModel(
         }
     }
 
-    fun onPain(value: Boolean) = command { pain(value) }
+    fun onPain(value: Boolean) = checkInCommand { pain(value) }
 
-    fun onFatigue(value: Int) = command { fatigue(value) }
+    fun onFatigue(value: Int) = checkInCommand { fatigue(value) }
 
-    fun onPainArea(value: PainArea) = command { toggleArea(value) }
+    fun onPainArea(value: PainArea) = checkInCommand { toggleArea(value) }
+
+    // 통증·피로도를 모두 고르면 "다음" 없이 바로 체크인을 확인한다(005 US1 AS2). 통증 안내는 확인 결과로 그대로 띄운다.
+    private fun checkInCommand(action: suspend PreRunDraftSession.() -> DomainResult<Unit>) {
+        if (starting.value || mutableWatchSent.value) return
+        val drafts = session ?: return
+        viewModelScope.launch {
+            val result = drafts.action()
+            record(result)
+            if (result !is DomainResult.Success) return@launch
+            val draft = drafts.draft.value ?: return@launch
+            val answered = PreRunValidator.isCheckInComplete(draft.mode, draft.pain, draft.fatigue)
+            if (draft.mode == PreRunMode.STAGE && answered && draft.checkInCompletedAt == null) confirm(drafts)
+        }
+    }
 
     fun dismissPainNotice() {
         if (!mutablePainNotice.value) return
@@ -300,25 +319,44 @@ class PreRunViewModel(
 
     fun confirmCheckIn() {
         if (starting.value || mutablePainNotice.value || mutableWatchSent.value) return
-        session?.let {
-            viewModelScope.launch {
-                when (val result = it.confirm()) {
-                    is DomainResult.Failure -> {
-                        commandError.value = result.error
-                    }
+        session?.let { viewModelScope.launch { confirm(it, always = true) } }
+    }
 
-                    is DomainResult.Success -> {
-                        commandError.value = null
-                        mutablePainNotice.value = result.value
-                        if (!result.value) mutableCheckInAdvance.value += 1
-                    }
+    // 답을 고칠 때마다 자동 확인이 다시 돌므로, 다음 구역으로 넘기는 건 초안마다 처음 한 번만 한다. "다음"을 직접 누르면 늘 넘긴다.
+    private var advancedDraft: Id? = null
+
+    private suspend fun confirm(
+        drafts: PreRunDraftSession,
+        always: Boolean = false,
+    ) {
+        if (mutablePainNotice.value) return
+        when (val result = drafts.confirm()) {
+            is DomainResult.Failure -> {
+                commandError.value = result.error
+            }
+
+            is DomainResult.Success -> {
+                commandError.value = null
+                val draftId = drafts.draft.value?.draftId
+                // 겹친 확인이 false를 돌려줘도 이미 띄운 안내를 내리지 않는다.
+                if (result.value) {
+                    mutablePainNotice.value = true
+                } else if (always || draftId != advancedDraft) {
+                    mutableCheckInAdvance.value += 1
                 }
+                advancedDraft = draftId
             }
         }
     }
 
     // 초안 정리에 실패해도 화면에 가두지 않는다. 남은 초안은 30분 만료와 다음 진입 때의 정리 규칙이 처리한다.
+    // 워치로 보낸 뒤에는 초안이 이미 완료 처리됐으므로 정리를 기다리지 않고 바로 나간다.
     fun leave(onLeft: () -> Unit) {
+        if (mutableWatchSent.value) {
+            onLeft()
+            session?.let { viewModelScope.launch { record(it.leave()) } }
+            return
+        }
         if (starting.value) return
         viewModelScope.launch {
             record(session?.leave() ?: DomainResult.Success(Unit))
@@ -327,6 +365,7 @@ class PreRunViewModel(
     }
 
     fun start() {
+        if (mutablePainNotice.value) return
         if (state.value?.primaryAction is PreRunPrimaryAction.SendToWatch) {
             sendWatch()
             return
@@ -535,6 +574,13 @@ class PreRunViewModel(
         const val STOP_TIMEOUT_MS = 5_000L
     }
 }
+
+private fun PreRunPrimaryAction.disabled(): PreRunPrimaryAction =
+    when (this) {
+        is PreRunPrimaryAction.Start -> PreRunPrimaryAction.Start(false)
+        is PreRunPrimaryAction.SendToWatch -> PreRunPrimaryAction.SendToWatch(false)
+        is PreRunPrimaryAction.PermissionCard -> this
+    }
 
 /** 지도에 보일 위치. 권한·위치 서비스·워치만 상태에서는 마지막 위치가 남아 있어도 보이지 않는다(017 FR-021). */
 internal fun mapLocationOf(reading: PreRunGpsReading): LocationFix? =

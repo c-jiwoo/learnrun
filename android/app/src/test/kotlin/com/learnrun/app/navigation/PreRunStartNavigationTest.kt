@@ -273,6 +273,24 @@ class PreRunStartNavigationTest {
     }
 
     @Test
+    fun `워치로 보낸 뒤 홈으로 키는 준비 화면을 나간다`() {
+        show(watchOnly = true)
+        composeRule.onNodeWithText("워치로 보내기").performClick()
+        composeRule.onNodeWithTag("prerun_watch_sent_home").assertIsDisplayed().performClick()
+        composeRule.runOnIdle { org.junit.Assert.assertNotEquals(LearnRunRoutes.STAGE_RUN_START, nav.currentDestination?.route) }
+        assertEquals(1, watchSender.calls.size)
+    }
+
+    @Test
+    fun `워치로 보낸 뒤 시스템 뒤로 가기는 준비 화면을 나간다`() {
+        show(watchOnly = true)
+        composeRule.onNodeWithText("워치로 보내기").performClick()
+        composeRule.onNodeWithTag("prerun_watch_sent").assertIsDisplayed()
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.runOnIdle { org.junit.Assert.assertNotEquals(LearnRunRoutes.STAGE_RUN_START, nav.currentDestination?.route) }
+    }
+
+    @Test
     fun `위치 서비스 카드는 시스템 위치 설정을 열고 시작 요청을 보내지 않는다`() {
         gps.value = GpsStatus.LOCATION_OFF
         show()

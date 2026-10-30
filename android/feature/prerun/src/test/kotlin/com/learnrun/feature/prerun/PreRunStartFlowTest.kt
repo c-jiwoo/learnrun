@@ -123,11 +123,10 @@ class PreRunStartFlowTest {
         sendToWatch = watchSender,
     )
 
-    // 통증·피로도를 고르고 "다음"까지 누른다. 체크인 완료는 확인에서만 기록된다.
+    // 통증·피로도를 고른다. 두 답이 모두 차면 "다음" 없이 체크인을 확인한다.
     private fun PreRunViewModel.checkIn() {
         onPain(false)
         onFatigue(2)
-        confirmCheckIn()
     }
 
     private fun PreRunViewModel.enabled() = (state.value?.primaryAction as? PreRunPrimaryAction.Start)?.enabled == true
@@ -513,47 +512,118 @@ class PreRunStartFlowTest {
         }
 
     @Test
-    fun `통증이 있으면 다음을 눌러 안내를 거치기 전에는 시작할 수 없다`() =
+    fun `두 답을 모두 고르면 다음을 누르지 않아도 시작할 수 있고 한쪽만 고르면 막는다`() =
+        runTest {
+            val vm = viewModel()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+            runCurrent()
+            val advance = vm.checkInAdvance.value
+            vm.onPain(false)
+            runCurrent()
+            assertFalse(vm.enabled())
+            assertNull(repository.value?.checkInCompletedAt)
+            assertEquals(advance, vm.checkInAdvance.value)
+
+            vm.onFatigue(2)
+            runCurrent()
+            assertNotNull(repository.value?.checkInCompletedAt)
+            assertTrue(vm.enabled())
+            assertFalse(vm.painNotice.value)
+            assertEquals(advance + 1, vm.checkInAdvance.value)
+            vm.start()
+            runCurrent()
+            assertEquals(1, controller.startRequests.size)
+        }
+
+    @Test
+    fun `통증이 있으면 두 답을 고를 때 안내를 띄우고 닫기 전에는 시작할 수 없다`() =
         runTest {
             val vm = viewModel()
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
             vm.onPain(true)
+            runCurrent()
+            assertFalse(vm.painNotice.value)
+            assertFalse(vm.enabled())
+
             vm.onFatigue(3)
             runCurrent()
+            assertTrue(vm.painNotice.value)
+            assertNotNull(repository.value?.painNoticeShownAt)
             assertFalse(vm.enabled())
             vm.start()
             runCurrent()
             assertTrue(controller.startRequests.isEmpty())
-
+            // 안내가 떠 있는 동안 "다음"을 눌러도 안내를 건너뛰지 않는다.
             vm.confirmCheckIn()
             runCurrent()
             assertTrue(vm.painNotice.value)
-            assertNotNull(repository.value?.painNoticeShownAt)
+            assertFalse(vm.enabled())
+
             vm.dismissPainNotice()
             runCurrent()
             assertTrue(vm.enabled())
         }
 
     @Test
-    fun `확인한 뒤 답을 고치면 다시 확인할 때까지 시작을 막고 안내는 다시 띄우지 않는다`() =
+    fun `확인한 뒤 답을 고치면 자동으로 다시 확인하고 안내는 다시 띄우지 않는다`() =
         runTest {
             val vm = viewModel()
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
             vm.onPain(true)
             vm.onFatigue(3)
-            vm.confirmCheckIn()
+            runCurrent()
             vm.dismissPainNotice()
             runCurrent()
             assertTrue(vm.enabled())
+            val first = repository.value?.checkInCompletedAt
+            val advance = vm.checkInAdvance.value
 
+            clock.advance(Duration.ofMinutes(1))
             vm.onFatigue(4)
-            runCurrent()
-            assertFalse(vm.enabled())
-            assertNull(repository.value?.checkInCompletedAt)
-            vm.confirmCheckIn()
+            vm.onPainArea(com.learnrun.core.domain.prerun.PainArea.KNEE)
             runCurrent()
             assertFalse(vm.painNotice.value)
             assertTrue(vm.enabled())
+            assertEquals(4, repository.value?.fatigue)
+            assertEquals(clock.now(), repository.value?.checkInCompletedAt)
+            assertTrue(first != repository.value?.checkInCompletedAt)
+            // 같은 초안에서 답을 고칠 때는 화면을 다시 넘기지 않는다.
+            assertEquals(advance, vm.checkInAdvance.value)
+        }
+
+    @Test
+    fun `워치로 보낸 뒤에도 뒤로 가기와 홈으로는 바로 화면을 나간다`() =
+        runTest {
+            val sender = FakeWatchPrepSender(clock)
+            val stageStore = InMemoryStageRepository(owner, clock, InMemoryRunRepository(owner, clock, ids))
+            val stages =
+                object : StageRepository by stageStore {
+                    override suspend fun prepareStart(request: StartRequest): DomainResult<RunStartSnapshot> =
+                        DomainResult.Success(
+                            TrackingStarts.maintenance25Min(startedAt = clock.now()).startSnapshot!!.copy(runId = request.runId!!),
+                        )
+                }
+            val send = SendToWatch(stages, sender, repository, InMemoryProfileRepository(owner, clock, ids), ids)
+            val vm = viewModel(mode = RunMode.WATCH, watchStatus = WatchStatus.CONNECTED, watchSender = send)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+            vm.checkIn()
+            runCurrent()
+            vm.start()
+            runCurrent()
+            assertTrue(vm.watchSent.value)
+            assertFalse((vm.state.value!!.primaryAction as PreRunPrimaryAction.SendToWatch).enabled)
+            // 같은 준비를 다시 보내지 않는다.
+            vm.start()
+            runCurrent()
+            assertEquals(1, sender.calls.size)
+
+            repository.exitError = DomainError.Unavailable()
+            var left = 0
+            vm.leave { left++ }
+            assertEquals(1, left)
+            vm.leave { left++ }
+            runCurrent()
+            assertEquals(2, left)
         }
 
     @Test

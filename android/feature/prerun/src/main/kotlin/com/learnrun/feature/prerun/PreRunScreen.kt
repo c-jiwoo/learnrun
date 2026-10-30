@@ -27,7 +27,6 @@ import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.model.PhonePosition
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.prerun.PainArea
-import com.learnrun.core.domain.prerun.PreRunPhrases
 import com.learnrun.core.domain.prerun.PreRunValidator
 import com.learnrun.core.domain.prerun.model.PermissionCardKind
 import com.learnrun.core.domain.prerun.model.PreRunScreenMode
@@ -181,14 +180,6 @@ fun PreRunScreen(
                 }
             }
         }
-        if (watchSent) {
-            Text(
-                PreRunPhrases.text(PreRunPhrases.WATCH_START),
-                content.padding(top = spacing.sm).testTag("prerun_watch_sent"),
-                style = LearnRunTheme.typography.body,
-                color = LearnRunTheme.colors.textPrimary,
-            )
-        }
         GpsStartBar(
             state.gps,
             state.primaryAction,
@@ -196,6 +187,8 @@ fun PreRunScreen(
             onPrimaryAction,
             onPermission,
             waitingForWatchStart = state.waitingForWatchStart,
+            watchSent = watchSent,
+            onLeave = onBack,
         )
     }
 }

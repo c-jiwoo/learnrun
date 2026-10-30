@@ -32,12 +32,31 @@ fun GpsStartBar(
     onPermission: (PermissionCardKind) -> Unit,
     modifier: Modifier = Modifier,
     waitingForWatchStart: Boolean = false,
+    watchSent: Boolean = false,
+    onLeave: () -> Unit = {},
 ) {
     Column(
         modifier.fillMaxWidth().padding(horizontal = LearnRunTheme.spacing.xl, vertical = LearnRunTheme.spacing.lg),
         verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        // 워치로 보낸 뒤에는 휴대폰에서 할 일이 없다. 같은 준비를 다시 보내지 않고 화면을 나갈 키만 둔다(005 FR-013).
+        if (watchSent) {
+            Text(
+                PreRunPhrases.text(PreRunPhrases.WATCH_START),
+                Modifier.testTag("prerun_watch_sent"),
+                color = LearnRunTheme.colors.textPrimary,
+                style = LearnRunTheme.typography.body,
+                textAlign = TextAlign.Center,
+            )
+            LearnRunKeycapButton(
+                stringResource(R.string.prerun_watch_sent_home),
+                onLeave,
+                Modifier.testTag("prerun_watch_sent_home"),
+                leadingIcon = DesignR.drawable.ic_lucide_house,
+            )
+            return@Column
+        }
         if (waitingForWatchStart) {
             Text(
                 PreRunPhrases.text(PreRunPhrases.WATCH_START_WAIT),
@@ -115,5 +134,13 @@ private fun GpsSearchingPreview() {
 private fun GpsReadyPreview() {
     LearnRunTheme {
         GpsStartBar(GpsStatus.READY, PreRunPrimaryAction.Start(true), true, {}, {})
+    }
+}
+
+@Preview(name = "워치로 보낸 뒤", showBackground = true)
+@Composable
+private fun WatchSentPreview() {
+    LearnRunTheme {
+        GpsStartBar(GpsStatus.NOT_USED, PreRunPrimaryAction.SendToWatch(false), false, {}, {}, watchSent = true)
     }
 }
