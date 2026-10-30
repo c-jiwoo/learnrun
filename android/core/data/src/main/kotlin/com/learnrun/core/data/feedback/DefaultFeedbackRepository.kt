@@ -20,6 +20,7 @@ import com.learnrun.core.domain.port.FeedbackRepository
 import com.learnrun.core.domain.port.FeedbackView
 import com.learnrun.core.domain.port.SyncCoordinator
 import com.learnrun.core.domain.port.SyncReason
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -61,7 +62,8 @@ class DefaultFeedbackRepository(
                 .observeStatus()
                 .mapNotNull { it.lastSucceededAt }
                 .distinctUntilChanged()
-                .collect { syncChanges() }
+                // 계정 DB가 닫히는 중(로그아웃·계정 전환)이면 Room이 예외를 던진다. 다음 동기화 때 다시 받으므로 여기서 삼켜 scope 밖으로 새지 않게 한다.
+                .collect { quietly { syncChanges() } }
         }
     }
 
@@ -96,10 +98,22 @@ class DefaultFeedbackRepository(
             ?.isAssessmentRun(runId.toString())
             ?.not() ?: true
 
-    override suspend fun refreshPending(runId: RunId) {
-        val db = databases.currentOrNull() ?: return
-        val id = runId.toString()
-        if (db.feedbackDao().isAwaitingFeedback(id)) refreshOnce(id)
+    // 상세 화면 flow 안에서 부르므로 DB가 닫혀도 예외를 내지 않는다. 다음 진입이나 동기화 때 다시 받는다.
+    override suspend fun refreshPending(runId: RunId) =
+        quietly {
+            val db = databases.currentOrNull() ?: return@quietly
+            val id = runId.toString()
+            if (db.feedbackDao().isAwaitingFeedback(id)) refreshOnce(id)
+        }
+
+    private suspend fun quietly(block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("FeedbackRepository", "피드백을 다시 받지 못했어요: ${e.javaClass.simpleName}")
+        }
     }
 
     // 증분 조회 뒤, 끝난 지 얼마 안 된 run 가운데 결과가 아직 없는 몇 개만 다시 받는다. 동기화가 다시 돌지 않으면 받을 기회가 없어서다.
@@ -251,7 +265,7 @@ class DefaultFeedbackRepository(
             if (!page.hasMore || page.items.isEmpty()) break
             cursor = page.nextCursor
         }
-        refreshRecentPending()
+        quietly { refreshRecentPending() }
         return DomainResult.Success(Unit)
     }
 
