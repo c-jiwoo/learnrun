@@ -52,7 +52,7 @@ class StageSuggestionNavigationTest {
         composeRule.onNodeWithTag("stage_current_stage").assertTextContains("5", substring = true)
         composeRule.runOnIdle { assertEquals(1, marker.calls.size) }
 
-        // 출발은 지금 단계 섬을 눌러 연 단계 시트 안에 있다. 시트에서 이번 주 5번째 회차임을 함께 본다.
+        // 출발은 현재 스테이지 섬을 눌러 연 스테이지 시트 안에 있다.
         composeRule.onNodeWithTag("stage_node_current").performClick()
         composeRule.onNodeWithTag("stage_start_run").performClick()
         composeRule.onNodeWithTag("stage_selection_maintenance").assertIsSelected()

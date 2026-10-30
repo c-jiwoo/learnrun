@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -239,13 +241,14 @@ class StageHomeScreenTest {
         openSheet("stage_node_current")
         composeRule.onNodeWithTag("stage_next_kind").assertTextContains("기록 유지", substring = true)
         composeRule.onNodeWithTag("stage_next_goal").assertTextContains("20", substring = true)
-        composeRule.onNodeWithText("닫기").performClick()
+        // 시트에는 닫기 링크가 없어 시트의 닫기 동작(바깥 누르기·뒤로 키와 같다)으로 닫는다.
+        composeRule.onNodeWithTag("stage_sheet").performSemanticsAction(SemanticsActions.Dismiss)
 
         composeRule.runOnIdle { plan.value = readyPlan(completedRuns = 2).copy(version = 2L) }
 
         composeRule.onNodeWithTag("stage_current_stage").assertIsDisplayed().assertTextContains("5", substring = true)
         composeRule.onNodeWithTag("stage_axis", useUnmergedTree = true).assertIsDisplayed().assertTextContains("시간", substring = true)
-        // 이번 주 세 번째 회차는 기록 도전을 권하므로 6단계 섬에서 시트를 연다.
+        // 이번 주 세 번째 러닝은 기록 도전을 권하므로 스테이지 6 섬에서 시트를 연다.
         openSheet("stage_node_next")
         composeRule.onNodeWithTag("stage_next_kind").assertIsDisplayed().assertTextContains("기록 도전", substring = true)
         composeRule
