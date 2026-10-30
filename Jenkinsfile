@@ -164,22 +164,48 @@ def checkoutForAndroid() {
 }
 
 // Android 검사 단계를 차례로 돈다. 출력은 실패 댓글(commentFailure)에 쓰려고 build-android.log에도 남긴다.
+// dev push로 artifact에 남기는 APK에만 카카오맵 키를 넣는다. MR 검사(테스트·lint)는 키 없이 통과한다.
+// 키는 Groovy가 아니라 bash가 펼친다. sh는 #!/bin/bash로 시작해 -x가 없으므로 키가 든 명령줄이 콘솔이나 build-android.log에 찍히지 않는다.
 def androidBuild(String gradleArgs) {
     sh 'rm -f build-android.log'
+    def kakaoArgs = '-Plearnrun.kakaoMapEnabled=true "-Plearnrun.kakaoNativeAppKey=$KAKAO_NATIVE_APP_KEY"'
     dir('android') {
         for (phase in androidPhases(androidModules)) {
-            sh """#!/bin/bash
+            def kakao = isDevPush && phase[0] == 'APK'
+            def cmd = """#!/bin/bash
                 set -eo pipefail
                 echo "== Android ${phase[0]}" | tee -a ../build-android.log
-                ./gradlew ${gradleArgs} ${phase[1]} 2>&1 | tee -a ../build-android.log
+                ./gradlew ${gradleArgs} ${kakao ? kakaoArgs : ''} ${phase[1]} 2>&1 | tee -a ../build-android.log
             """
+            if (kakao) {
+                withKakaoMapKey { sh cmd }
+            } else {
+                sh cmd
+            }
         }
         if (isDevPush) {
-            sh "./gradlew ${gradleArgs} :app:assembleServerDebug :wear:assembleServerDebug"
+            withKakaoMapKey {
+                sh """#!/bin/bash
+                    set -eo pipefail
+                    ./gradlew ${gradleArgs} ${kakaoArgs} :app:assembleServerDebug :wear:assembleServerDebug
+                """
+            }
         }
     }
     if (isDevPush) {
         archiveArtifacts artifacts: 'android/app/build/outputs/apk/**/*.apk, android/wear/build/outputs/apk/**/*.apk', fingerprint: true
+    }
+}
+
+// 키가 비면 지도가 단색인 APK가 조용히 나오므로 빌드를 실패시킨다. androidBuild의 dir('android') 안에서 부른다.
+def withKakaoMapKey(Closure body) {
+    withCredentials([string(credentialsId: 'kakao-native-app-key', variable: 'KAKAO_NATIVE_APP_KEY')]) {
+        sh '''#!/bin/bash
+            [ -n "$KAKAO_NATIVE_APP_KEY" ] && exit 0
+            echo "kakao-native-app-key가 비어 있다. 서버 jenkins.env의 KAKAO_NATIVE_APP_KEY를 확인한다." | tee -a ../build-android.log
+            exit 1
+        '''
+        body()
     }
 }
 
