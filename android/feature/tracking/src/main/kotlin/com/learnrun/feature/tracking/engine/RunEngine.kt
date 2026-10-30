@@ -65,6 +65,7 @@ import com.learnrun.core.domain.tracking.WatchLiveSample
 import com.learnrun.core.domain.tracking.gap.AltitudeSmoother
 import com.learnrun.core.domain.tracking.gap.GapPoint
 import com.learnrun.core.domain.tracking.gap.LiveGapWindow
+import com.learnrun.core.domain.watch.WatchStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -297,6 +298,10 @@ class RunEngine(
     /** 013 워치 실시간 케이던스·심박. */
     fun onWatch(sample: WatchLiveSample) {
         cadence.onWatch(sample)
+    }
+
+    fun onWatchStatus(status: WatchStatus) {
+        cadence.onWatchStatus(status)
     }
 
     fun onFatigueSignal(signal: FatigueSignal) {
@@ -970,6 +975,7 @@ class RunEngine(
                 voiceUnavailable = voiceUnavailable(),
                 watchStartFailed = watchStartFailed,
                 watchDisconnected = cadence.watchDisconnected,
+                watchStatus = cadence.watchStatus,
                 finishSaveError = finishSaveError,
             ),
         )

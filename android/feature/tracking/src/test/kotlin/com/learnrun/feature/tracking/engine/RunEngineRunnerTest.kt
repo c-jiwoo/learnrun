@@ -2,11 +2,14 @@ package com.learnrun.feature.tracking.engine
 
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.TrackingEndReason
 import com.learnrun.core.domain.tracking.LocationAvailability
 import com.learnrun.core.domain.tracking.LocationFix
 import com.learnrun.core.domain.tracking.LocationUpdates
+import com.learnrun.core.domain.watch.WatchStatus
 import com.learnrun.core.fixtures.tracking.TrackingStarts
+import com.learnrun.core.fixtures.watch.FakeWatchStatusProvider
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -26,6 +29,70 @@ import org.junit.jupiter.api.Test
 // 입력 수집 예외와 FGS 시작 실패를 runner가 기록을 멈추지 않고 사유를 남겨 닫는지 본다(FR-004·FR-008).
 @OptIn(ExperimentalCoroutinesApi::class)
 class RunEngineRunnerTest {
+    @Test
+    fun `run 수명주기의 연결 Flow가 센서 없이도 snapshot에 끊김과 재연결을 전달한다`() =
+        runTest {
+            val h = EngineHarness(TrackingStarts.maintenance25Min(mode = RunMode.PHONE_WATCH), backgroundScope)
+            val watch = FakeWatchStatusProvider(WatchStatus.CONNECTED)
+            val runner =
+                RunEngineRunner(
+                    h.engine,
+                    object : LocationUpdates {
+                        override fun fixes(onRegistered: () -> Unit): Flow<LocationFix> =
+                            flow {
+                                onRegistered()
+                                awaitCancellation()
+                            }
+
+                        override fun availability(): Flow<LocationAvailability> = emptyFlow()
+                    },
+                    emptyFlow(),
+                    h.clock,
+                    StandardTestDispatcher(testScheduler),
+                    watchStatus = watch.observe(),
+                )
+            runner.launch(backgroundScope)
+            runCurrent()
+            runner.beginAfterLocationRegistered()
+            h.idle(40)
+            assertEquals(
+                WatchStatus.CONNECTED,
+                h.holder.snapshot.value!!
+                    .watchStatus,
+            )
+            assertFalse(
+                h.holder.snapshot.value!!
+                    .watchDisconnected,
+            )
+
+            watch.emit(WatchStatus.DISCONNECTED)
+            runCurrent()
+            h.idle(32)
+            assertEquals(
+                WatchStatus.DISCONNECTED,
+                h.holder.snapshot.value!!
+                    .watchStatus,
+            )
+            assertTrue(
+                h.holder.snapshot.value!!
+                    .watchDisconnected,
+            )
+
+            watch.emit(WatchStatus.CONNECTED)
+            runCurrent()
+            h.idle(1)
+            assertEquals(
+                WatchStatus.CONNECTED,
+                h.holder.snapshot.value!!
+                    .watchStatus,
+            )
+            assertTrue(
+                h.holder.snapshot.value!!
+                    .watchDisconnected,
+            )
+            runner.cancel()
+        }
+
     @Test
     fun `등록 완료 전에는 시작하지 않고 첫 fix 없이도 등록 후 시작한다`() =
         runTest {
