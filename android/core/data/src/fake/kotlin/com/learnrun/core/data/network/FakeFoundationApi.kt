@@ -281,6 +281,7 @@ class FakeFoundationApi(
             val now = clock.now()
             resetToken = null
             dataResetAt = now
+            user = user.copy(dataResetAt = now)
             runs.clear()
             runChangeSeqs.clear()
             appliedMutations.clear()

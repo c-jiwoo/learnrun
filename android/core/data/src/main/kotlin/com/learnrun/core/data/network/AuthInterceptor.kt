@@ -22,7 +22,8 @@ class AuthInterceptor(
         }
         val tokens = tokenStore.read() ?: return chain.proceed(request)
         val builder = request.newBuilder().header(AUTHORIZATION, "$BEARER${tokens.accessToken}")
-        if (resetMarkers != null && request.method !in READ_METHODS) {
+        // 초기화 시각을 모르는 동안(응답을 놓쳐 기기 DB만 지운 상태)은 보내지 않는다. 틀린 값으로 새 변경이 버려지지 않게 한다.
+        if (resetMarkers != null && request.method !in READ_METHODS && !resetMarkers.isResetAtUnknown(tokens.userId)) {
             builder.header(DATA_RESET_HEADER, resetMarkers.knownResetAt(tokens.userId)?.toString() ?: DATA_RESET_NONE)
         }
         return chain.proceed(builder.build())

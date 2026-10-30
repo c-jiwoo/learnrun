@@ -70,6 +70,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -479,6 +480,36 @@ class AuthRepositoryImplTest {
         }
 
     @Test
+    fun `서버가 초기화를 커밋했는데 응답을 놓치면 다시 열 때 기기 DB를 지우고 서버 초기화 시각을 받아 새 변경을 보낸다`(): Unit =
+        runBlocking {
+            signIn()
+            finishedRun()
+            val challenge = auth.requestDataReset().getOrNull()!!
+            api.loseResetResponse = true
+
+            assertEquals(DomainError.Offline, auth.confirmDataReset(challenge.confirmationToken).errorOrNull())
+            assertTrue(resetMarkers.isResetPending(USER_A))
+
+            // 앱을 다시 연다. 복원이 끝날 때까지는 초기화 시각을 몰라 헤더를 보내지 않는다.
+            databases.lock()
+            auth.resumeSession()
+            assertFalse(resetMarkers.isResetPending(USER_A))
+            assertEquals(0, outboxCount())
+            withTimeout(5_000) { auth.restoreStatus.first { it == RestoreStatus.Done } }
+            withTimeout(5_000) {
+                while (resetMarkers.isResetAtUnknown(USER_A)) delay(10)
+            }
+            assertEquals(RESET_AT, resetMarkers.knownResetAt(USER_A))
+
+            // 온보딩 뒤 새로 만든 기록은 서버가 받아 준다(헤더가 서버 값과 같다).
+            finishedRun(RunFixtures.runId(9))
+            val pending = outboxCount()
+            assertTrue(pending > 0)
+            auth.logout(UnsyncedPolicy.UPLOAD_FIRST)
+            assertTrue("syncRuns" in api.calls)
+        }
+
+    @Test
     fun `다른 기기에서 초기화했으면 로그인할 때 잠가 둔 DB·outbox를 지운다`() =
         runTest {
             signIn()
@@ -759,6 +790,9 @@ class AuthRepositoryImplTest {
         private var resetToken: String? = null
         var dataResetAt: Instant? = null
 
+        // 서버는 초기화를 커밋했지만 응답이 오지 않는 상황.
+        var loseResetResponse = false
+
         private fun <T> call(
             name: String,
             block: () -> Response<T>,
@@ -816,6 +850,8 @@ class AuthRepositoryImplTest {
                     error(422, "DATA_RESET_CONFIRMATION_INVALID")
                 } else {
                     runsByUser.remove(userId)
+                    dataResetAt = RESET_AT
+                    if (loseResetResponse) throw IOException("response lost")
                     Response.success(DataResetReceiptDto(RESET_AT))
                 }
             }
@@ -824,7 +860,7 @@ class AuthRepositoryImplTest {
             call("getProfile") {
                 Response.success(
                     ProfileViewDto(
-                        UserDto(userId, "GOOGLE", "러너01", RunFixtures.START, null, "ACTIVE"),
+                        UserDto(userId, "GOOGLE", "러너01", RunFixtures.START, null, "ACTIVE", dataResetAt),
                         ProfileDto(userId, profileFields(), watchConnected = false, revision = 3, updatedAt = RunFixtures.START),
                     ),
                 )

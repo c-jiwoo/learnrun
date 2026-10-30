@@ -112,6 +112,12 @@ class AuthClientTest {
             assertNull(server.takeRequest().headers[AuthInterceptor.DATA_RESET_HEADER])
             assertEquals(AuthInterceptor.DATA_RESET_NONE, server.takeRequest().headers[AuthInterceptor.DATA_RESET_HEADER])
             assertEquals("2026-10-30T01:02:03.456Z", server.takeRequest().headers[AuthInterceptor.DATA_RESET_HEADER])
+
+            // 응답을 놓쳐 서버 초기화 시각을 모르는 동안은 보내지 않는다.
+            markers.markResetAtUnknown(tokens.userId)
+            server.enqueue(json(201, deletionChallenge))
+            stamped.createDeletionChallenge()
+            assertNull(server.takeRequest().headers[AuthInterceptor.DATA_RESET_HEADER])
         }
 
     @Test

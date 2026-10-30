@@ -134,6 +134,10 @@ data class UserDto(
     val createdAt: Instant,
     val deletionRequestedAt: Instant?,
     val status: String,
+    // 001 US7 마지막 기록 초기화 시각(FR-036). 이전 서버 응답에는 없다.
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(NEVER)
+    val dataResetAt: Instant? = null,
 )
 
 @Serializable

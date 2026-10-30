@@ -273,7 +273,7 @@ Key Entities의 `달리기 기록 식별·시작 조건`과 `달리기 기록`�
 | `change_log`, `sync_mutations` | 001 | 지움 | changeSeq는 1부터 다시 시작한다. 이전 cursor를 가진 기기는 session이 폐기돼 다시 로그인하며, 로그인 때 기기 DB를 지운다 |
 | `auth_challenges`, `operator_sessions`, `feedback_review_samples`, `feedback_settings`, `feedback_settings_history`, `consent_documents` | 001·010·016 | 해당 없음 | 계정 식별자가 없다 |
 
-다시 올라오는 이전 변경(FR-036): 서버 `DataResetRunStartVerifier`가 run start의 `startedAt < users.data_reset_at`이면 항목 REJECTED(422 `DATA_RESET_STALE`)로 거절하고, 그 run의 다른 영역은 run이 없어 404다. `DataResetGuard`는 `/me/**` 변경 요청(초기화·삭제 확인 제외)의 `X-Data-Reset-At` 헤더가 `data_reset_at`(없으면 `none`)과 다르면 409 `DATA_RESET_STALE`로 거절한다. 헤더가 없는 이전 앱 요청은 검사하지 않는다. run start 검사는 계정 잠금 안에서 해 초기화와 순서가 섞이지 않는다.
+다시 올라오는 이전 변경(FR-036): 서버 `DataResetRunStartVerifier`가 `X-Data-Reset-At` 없이 온 run start의 `startedAt + 10분 < users.data_reset_at`이면 항목 REJECTED(422 `DATA_RESET_STALE`)로 거절하고(헤더를 보낸 요청은 시작 시각을 보지 않는다. 기기 시계 오차로 정상 run을 버리지 않기 위해서다), 그 run의 다른 영역은 run이 없어 404다. `DataResetGuard`는 `/me/**` 변경 요청(초기화·삭제 확인과 `DELETE /me` 제외)의 `X-Data-Reset-At` 헤더가 `data_reset_at`(없으면 `none`)과 다르면 409 `DATA_RESET_STALE`로 거절한다. 헤더가 없는 이전 앱 요청은 검사하지 않는다. run start 검사는 계정 잠금 안에서 해 초기화와 순서가 섞이지 않는다.
 
 앱(Room·기기 저장값):
 
@@ -284,5 +284,6 @@ Key Entities의 `달리기 기록 식별·시작 조건`과 `달리기 기록`�
 | `AccountDeletionHook`(013 Health Connect 동기화 토큰, 워치 기록 삭제 요청, 대기 중 심박 보충) | 계정 삭제와 같이 부른다 |
 | 토큰(`TokenStore`) | 남김. 현재 session을 그대로 쓴다 |
 | 기기 설정(권한 상태, 음성 안내, 워치 연결 정보, 015 시뮬레이터 저장 공간) | 남김. 계정 기록이 아니라 기기 설정이다 |
+| 초기화 시각 모름 표시(`DataResetMarkers`) | 진행 중 표시가 남은 채 앱을 다시 열어 기기 DB를 지우면 서버 초기화 시각을 모르므로 표시하고, 그동안 `X-Data-Reset-At`을 보내지 않는다. 초기 복원 뒤 `GET /me/profile`의 `user.dataResetAt`을 기억하면 지운다 |
 | 초기화 표시(`DataResetMarkers`) | 서버 요청 전 "진행 중"을 남기고, 기기 정리를 마치면 지운 뒤 서버의 `dataResetAt`을 계정별로 저장한다. 앱을 다시 열 때 "진행 중"이 남아 있으면 기기 DB를 먼저 지운다. 로그인 응답의 `dataResetAt`이 저장한 값과 다르면 잠가 둔 DB를 지운다 |
 

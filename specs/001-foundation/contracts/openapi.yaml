@@ -26,9 +26,12 @@ info:
     TokenPair.dataResetAt을 더했다. 경로·선택 필드 추가라 하위 호환이다.
     같은 날 FR-036: 앱은 계정 데이터를 바꾸는 me 요청(POST·PUT·PATCH·DELETE, 초기화·삭제 확인 제외)에
     선택 헤더 X-Data-Reset-At(기기 DB가 기준으로 삼은 dataResetAt, 초기화한 적이 없으면 none)을 보낸다.
+    초기화·삭제 확인(/me/data-reset-challenges, /me/data-reset, /me/deletion-challenges, DELETE /me)은 검사하지 않는다.
+    초기화 응답을 놓쳐 기기 DB를 지운 앱은 GET /me/profile의 user.dataResetAt을 받을 때까지 헤더를 보내지 않는다.
     서버의 마지막 초기화 시각과 다르면 409 DATA_RESET_STALE이고 앱은 그 outbox 행을 다시 보내지 않고 버린다.
     헤더가 없으면(이전 앱) 검사하지 않는다. runs:sync start는 헤더와 관계없이 startedAt이 dataResetAt보다 앞이면
-    항목 REJECTED(422 DATA_RESET_STALE)다.
+    항목 REJECTED(422 DATA_RESET_STALE)다. 단 헤더를 보낸 요청은 시작 시각을 비교하지 않고(헤더 검사로 충분), 헤더가 없는
+    요청만 startedAt + 10분 < dataResetAt일 때 거절한다(기기 시계 오차 허용).
 servers:
   - url: https://learn-run.run/api/v1
     description: 개발 서버(EC2)
@@ -299,7 +302,7 @@ components:
                 | 422 | AGE_RESTRICTED | `/auth/google` signup. 만 14세 미만 |
                 | 422 | CONSENT_REQUIRED | `/auth/google` signup. AI_FEEDBACK 동의 없음 |
                 | 422 | DELETION_CONFIRMATION_INVALID | `DELETE /me`. 확인 token이 없거나 만료·이미 사용됨 |
-                | 422 | DATA_RESET_STALE | runs:sync start 항목. startedAt이 마지막 기록 초기화 시각보다 앞. details.dataResetAt. 앱은 그 run의 outbox 행을 버린다 |
+                | 422 | DATA_RESET_STALE | runs:sync start 항목. X-Data-Reset-At 없이 보냈고 startedAt + 10분이 마지막 기록 초기화 시각보다 앞. details.dataResetAt. 앱은 그 run의 outbox 행을 버린다 |
                 | 422 | DATA_RESET_CONFIRMATION_INVALID | `POST /me/data-reset`. 확인 token이 없거나 만료·이미 사용됨 |
                 | 422 | RESERVATION_REQUIRED | `PATCH /me/profile`. 스테이지 상태가 생긴 뒤 주간 빈도 직접 변경. details.field |
                 | 422 | INVALID_TRANSITION | runs:sync 항목(details.reason `JUDGEMENT_NOT_APPLICABLE`·`PROMOTION_NOT_ALLOWED`), foundation:sync(details `id`·`reason`, 예: `STAGE_NUMBER`·`RESERVATION_TRANSITION`·`MEASUREMENT_IMMUTABLE`·`HISTORY_APPEND_ONLY`) |
@@ -406,6 +409,10 @@ components:
         createdAt: {$ref: '#/components/schemas/Instant'}
         deletionRequestedAt: {type: [string, 'null'], format: date-time}
         status: {type: string, enum: [ACTIVE, DELETION_PENDING]}
+        dataResetAt:
+          type: [string, 'null']
+          format: date-time
+          description: 2026-10-30(US7). 마지막 기록 초기화 시각. 초기화한 적이 없으면 null. 초기화 응답을 놓친 앱이 X-Data-Reset-At 기준을 다시 맞출 때 쓴다(FR-036).
     Goal:
       type: object
       additionalProperties: false

@@ -157,7 +157,11 @@ class AuthRepositoryImpl(
                 return@withLock null
             }
             // 초기화 응답을 받기 전에 앱이 꺼졌다. 지운 기록이 다시 올라가지 않게 기기 DB부터 지우고 서버 상태를 다시 받는다.
-            if (resetMarkers.isResetPending(tokens.userId)) wipeLocal(tokens.userId, runHooks = true)
+            if (resetMarkers.isResetPending(tokens.userId)) {
+                wipeLocal(tokens.userId, runHooks = true)
+                // 서버가 초기화했는지, 했다면 언제인지 모른다. 복원 뒤 서버 값을 받을 때까지 X-Data-Reset-At을 보내지 않는다.
+                resetMarkers.markResetAtUnknown(tokens.userId)
+            }
             databases.open(tokens.userId)
             restoreJob = scope.launch { resumeRestore(tokens.userId, tokens.accountHint) }
             Session(tokens.userId, tokens.accountHint)
@@ -171,8 +175,17 @@ class AuthRepositoryImpl(
             // 기다리는 사이 로그아웃·계정 전환이 있었으면 하지 않는다.
             if (databases.currentUserId() != userId) return
             if (restore.needsRestore(userId)) runRestore(userId, accountHint) else restoreState.value = RestoreStatus.Done
+            if (resetMarkers.isResetAtUnknown(userId)) learnResetAt(userId)
         }
         sync.requestSync(SyncReason.APP_FOREGROUND)
+    }
+
+    /** 서버의 마지막 초기화 시각을 `GET /me/profile`로 받아 기억한다(FR-036). 못 받으면 모름 표시를 두고 다음 실행 때 다시 받는다. */
+    private suspend fun learnResetAt(userId: Id) {
+        when (val result = apiCall { api.getProfile() }) {
+            is DomainResult.Success -> resetMarkers.rememberResetAt(userId, result.value.user.dataResetAt)
+            is DomainResult.Failure -> Unit
+        }
     }
 
     private suspend fun runRestore(
@@ -238,7 +251,7 @@ class AuthRepositoryImpl(
             val resetAt = pair.dataResetAt
             val staleAfterReset = resetAt != null && resetMarkers.knownResetAt(session.userId) != resetAt
             if (staleAfterReset || resetMarkers.isResetPending(session.userId)) wipeLocal(session.userId, runHooks = false)
-            resetAt?.let { resetMarkers.rememberResetAt(session.userId, it) }
+            resetMarkers.rememberResetAt(session.userId, resetAt)
             databases.open(session.userId)
             // 복원이 실패해도 로그인은 끝낸다. 마지막 쪽까지 못 받았으면 다음에 앱을 열 때 resumeSession이 이어 받는다.
             runRestore(session.userId, session.accountHint)
