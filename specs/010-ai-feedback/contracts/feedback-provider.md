@@ -66,11 +66,22 @@ public record ProviderOutput(
 
 ## GMS adapter
 
-- `GmsFeedbackProvider`는 위 계약의 운영 구현이다. endpoint(`https://gms.ssafy.io/gmsapi/api.openai.com/v1`)·인증(`Authorization: Bearer`)·요청 형식(OpenAI Chat Completions와 같음)은 GMS 공식 가이드로 확인했다. 모델 선택·JSON 모드 지원·rate limit·입력 보관·국외 처리는 아직 **확인 필요**이며([research.md](../research.md) R10), 확인 전에는 `feedback.provider=fake`가 기본이다.
-- 요청 형식은 OpenAI Chat Completions(`POST {base-url}/chat/completions`)다. `system`(또는 `developer`)·`user` 메시지 두 개, 낮은 temperature(초안 0.3), 최대 출력 토큰 제한(초안 200)을 쓴다. `response_format`은 실제 호출로 지원을 확인한 뒤에만 넣는다. 형식이 다르면 adapter 안에서만 바꾼다.
-- 동시 실행 수와 초당 호출 수를 넘는 요청은 adapter 앞의 limiter가 대기시키고, 대기가 hard timeout을 넘으면 `Failure(UNAVAILABLE)`로 본다.
+- `GmsFeedbackProvider`는 위 계약의 운영 구현이다. endpoint·인증(`Authorization: Bearer`)·요청 형식은 GMS 공식 가이드와 팀 사용 예로 확인했다. JSON 응답 모드·rate limit·입력 보관·국외 처리는 아직 **확인 필요**이며([research.md](../research.md) R10), 기본 provider는 `fake`다.
+- 요청은 OpenAI Responses API 형식이다(2026-10-30). `feedback.gms.base-url`은 **전체 POST endpoint**이고 기본값은 `https://gms.ssafy.io/gmsapi/api.openai.com/v1/responses`다.
 
-T067 구현 초안은 `gms.base-url`을 **전체 POST endpoint**로 읽고, `Authorization: Bearer` 인증과 `choices[0].message.content` 응답을 사용한다. 이는 실제 GMS 규격을 확인했다는 뜻이 아니다. 모델·인증·요청 형식은 R10 확인 후 adapter 안에서 맞춘다. 리다이렉트는 따르지 않으며 HTTPS만 허용한다(localhost 계약 테스트만 HTTP 허용). endpoint·model·credential의 운영 값은 레포에 추가하지 않는다. `LEARNRUN_FEEDBACK_PROVIDER=fake` 기본값과 미반영 동의 항목 차단을 유지하고, R10 확인 전에는 운영에서 `gms`로 바꾸지 않는다.
+```json
+POST https://gms.ssafy.io/gmsapi/api.openai.com/v1/responses
+Authorization: Bearer <LEARNRUN_FEEDBACK_GMS_API_KEY>
+Content-Type: application/json
+
+{"model": "<feedback.gms.model>", "instructions": "<RenderedPrompt.system>", "input": "<RenderedPrompt.user>", "max_output_tokens": 200}
+```
+
+- 응답은 `output[]` 가운데 `type`이 `message`인 항목의 `content[]`에서 `type`이 `output_text`인 `text`를 순서대로 이어 붙여 원문(`rawText`)으로 삼고 `ProviderOutputParser`에 넘긴다. `output_text`가 하나도 없으면(오류 envelope·거절 등) 응답 본문 전체를 원문으로 두고 `parsed=null`로 돌려 validator가 `FORMAT`으로 탈락시킨다.
+- `temperature`·`text.format`(JSON 모드)은 보내지 않는다. 추론 모델은 `temperature`를 거절할 수 있고, JSON 모드는 GMS에서 확인되지 않았다(R10). 지원을 확인하면 adapter 안에서만 바꾼다.
+- 리다이렉트는 따르지 않고 HTTPS만 허용한다(localhost 계약 테스트만 HTTP 허용).
+- 동시 실행 수와 초당 호출 수를 넘는 요청은 adapter 앞의 limiter가 대기시키고, 대기가 hard timeout을 넘으면 `Failure(UNAVAILABLE)`로 본다.
+- 운영 값은 레포에 두지 않는다. 서버 `server.env`에 `LEARNRUN_FEEDBACK_PROVIDER=gms`, `LEARNRUN_FEEDBACK_GMS_MODEL=gpt-6-luna`, `LEARNRUN_FEEDBACK_GMS_API_KEY=<키>`를 넣어야 켜지고, 모델·키 중 하나라도 비면 기동 경고 뒤 fake를 쓴다.
 
 ## Fake provider
 
