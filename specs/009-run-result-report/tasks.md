@@ -191,6 +191,8 @@ Epic: S15P31E104-180
 
 - [x] T094 [US4] 측정 공백 점선·일시정지 구분과 부드러운 곡선을 구현하고 경계·커서·심박 보충을 테스트 및 에뮬레이터로 확인한다 (`android/core/designsystem/`, `android/feature/report/`) (T064·T065·T066·T067 변경) (S15P31E104-386)
 
+- [x] T095 [US4] 페이스 표시 평균을 5초로 줄여 짧은 변화를 보존하고 1초 간격의 가속·감속 비교 표본을 추가해 검증한다 (`shared/rules/report-rules.json`, `android/core/domain/`, `android/app/src/debug/`) (T064·T094 변경) (S15P31E104-388)
+
 **Checkpoint**: 결과 화면과 011 상세에서 같은 그래프가 열린다.
 
 ---

@@ -61,7 +61,7 @@
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
 | `series` | Map<Metric, Series> | `Metric` = `PACE`, `GAP`, `CADENCE`, `ELEVATION`, `HEART_RATE`. 값이 없는 지표는 빠진다. |
-| `Series.display` | List<(at: Instant, value: Double)> | 페이스는 10초 이동 평균 후 LTTB 600점 이하. |
+| `Series.display` | List<(at: Instant, value: Double)> | 페이스는 5초 이동 평균 후 LTTB 600점 이하. |
 | `Series.raw` | List<(at: Instant, value: Double)> | 커서 값 조회용 원본. 심박은 `trusted` 샘플만. |
 | `Series.gaps` | List<TimeRange> | 값이 없는 구간(심박 끊김, `SIGNAL_LOST`·`APP_GAP`). 선을 끊는다. |
 | `bands` | List<Band> | `Band(kind, start, end)`. `kind` = `TARGET_RANGE`(페이스 차트 y 범위 띠), `FIRST_KM`, `AFTER_FATIGUE`, `HEADWIND`, `PAUSE`, `FAST`, `RECOVERY`. |

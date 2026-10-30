@@ -60,6 +60,7 @@ import com.learnrun.prototype.PrototypeScreen
 import java.time.Duration
 import java.time.Instant
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.sin
 
 // 009·010 결과. Figma 상태(233~239)는 시안에 보이는 숫자를 그대로 둔다: 기록 도전 6단계 22분, 목표 페이스 7'35"~8'05".
@@ -88,7 +89,7 @@ internal fun reportGroup() =
                     states =
                         listOf(
                             screenState("지표 그래프 (238:2)") { modifier -> Metrics(modifier) },
-                            screenState("측정 끊김·일시정지") { modifier -> Metrics(modifier, interruptedChartData, 237.0) },
+                            screenState("짧은 페이스 변화·끊김·정지") { modifier -> Metrics(modifier, interruptedChartData, 237.0) },
                         ),
                 ),
                 PrototypeScreen(
@@ -325,13 +326,15 @@ private val interruptedChartData: ChartData by lazy {
     val missing = TimeRange(chartStart.plusSeconds(230), chartStart.plusSeconds(243))
     chartData.copy(
         series =
-            chartData.series.mapValues { (metric, series) ->
+            Metric.entries.associateWith { metric ->
                 val gaps = if (metric == Metric.PACE || metric == Metric.GAP) listOf(missing) else emptyList()
+                // 1초마다 작은 변동과 5~15초 가속·감속을 포함하는 가상 데이터다.
                 val points =
-                    series.raw.filter { point ->
-                        point.at <= end && gaps.none { point.at > it.start && point.at < it.end }
-                    }
-                series.copy(display = points, raw = points, gaps = gaps)
+                    (0 until 600)
+                        .map { second ->
+                            ChartPoint(chartStart.plusSeconds(second.toLong()), realtimeMetricValue(metric, second.toDouble()))
+                        }.filter { point -> gaps.none { point.at > it.start && point.at < it.end } }
+                Series(metric, points, points, gaps)
             },
         bands =
             listOf(
@@ -340,6 +343,29 @@ private val interruptedChartData: ChartData by lazy {
             ),
         timeAxis = TimeRange(chartStart, end),
     )
+}
+
+private fun realtimeMetricValue(
+    metric: Metric,
+    second: Double,
+): Double {
+    fun pulse(
+        center: Double,
+        width: Double,
+        amount: Double,
+    ) = amount * (1.0 - abs(second - center) / width).coerceAtLeast(0.0)
+    val trend = 9 * sin(second / 70)
+    val variation = 4 * sin(second / 2.1) + 2 * sin(second / 0.85)
+    val changes =
+        pulse(76.0, 6.0, -28.0) + pulse(145.0, 8.0, 36.0) +
+            pulse(285.0, 5.0, -24.0) + pulse(470.0, 7.0, 32.0)
+    return when (metric) {
+        Metric.PACE -> 470 + trend + variation + changes
+        Metric.GAP -> 464 + trend * 0.7 + variation * 0.75 + changes * 0.8
+        Metric.CADENCE -> 168 - (trend + changes) * 0.13 + 1.2 * sin(second / 1.4)
+        Metric.ELEVATION -> 12 + 3 * sin(second / 65) + sin(second / 17)
+        Metric.HEART_RATE -> 145 + second / 60 + 1.5 * sin(second / 70) + 0.7 * sin(second / 2.5)
+    }
 }
 
 @Composable
@@ -351,7 +377,12 @@ private fun Metrics(
     // 14분 지점을 누른 채로 둔다.
     val cursor = rememberChartCursorState(initial = initialSeconds)
     MetricDetailScreen(
-        state = MetricDetailUiState.Ready(data, heartRateRecorded = true),
+        state =
+            MetricDetailUiState.Ready(
+                data,
+                heartRateRecorded = true,
+                sourceLabel = if (data === interruptedChartData) "가상 러닝 데이터 · 1초 간격 · 짧은 가속·감속 포함" else null,
+            ),
         onBack = {},
         cursor = cursor,
         modifier = modifier,

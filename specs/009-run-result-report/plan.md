@@ -79,7 +79,7 @@ android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/
 ├── calorie/MetCalorieEstimator.kt   # 001 CalorieEstimator 구현, 011과 공유
 ├── coaching/ImprovementSelector.kt  # 고칠 점 하나
 ├── coaching/RecommendationPolicy.kt # 기록 유지·기록 도전·제안 없음
-├── chart/ChartSeriesBuilder.kt      # 10초 평활화·LTTB 600점·배경 띠
+├── chart/ChartSeriesBuilder.kt      # 5초 평활화·LTTB 600점·배경 띠
 ├── ShortRunPolicy.kt                # 짧은 기록 전송 보류 여부(006 종료 처리가 부름)
 └── card/CardContentBuilder.kt       # 카드에 얹을 값, 위치 정보 차단
 android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/
@@ -119,3 +119,7 @@ server/src/test/resources/elevation/   # 샘플 GeoTIFF 타일(서울 일부·�
 ## US4 변경: 측정 공백·일시정지 (2026-10-30, S15P31E104-386)
 
 기존 Series.gaps와 PAUSE 띠를 조합해 지표별 표시 구간을 만든다. 겹치면 정지를 우선하고 정지 양쪽은 연결하지 않는다. 표시용 점선은 원본·커서 조회에 추가하지 않는다. 공용 차트에 구간 배경·점선·원인 안내를 추가하고, 정상 선은 범위를 넘지 않는 cubic 곡선을 선택적으로 적용한다. 기존 성장세 차트는 직선을 유지한다. 점선 양 끝값 없음, 정지 중첩, 지표별 신호 공백, 심박 보충을 매핑·UI 테스트로 검증한다. 원본과 저장 스키마는 변경하지 않는다. 헌법 확인: 변경 Task와 기존 Epic 연결, 사용자 승인 완료, 최신 origin/dev 기반 별도 브랜치, 기존 로컬 변경 보존.
+
+## US4 짧은 변화 보존 (2026-10-30, S15P31E104-388)
+
+페이스·GAP 표시 평균을 10초에서 5초로 줄인다. shared/rules/report-rules.json의 paceSmoothingMs를 유일한 기본값으로 유지하고 규칙 버전을 report-1.0.1로 올린다. 판정용 시간 창·통과 기준은 유지한다. demo 비교 표본은 1초 간격에 짧은 가속·감속과 작은 센서 변동을 포함하며 가짜 데이터임을 표시한다. 공용 곡선은 기존 측정점을 통과하며 별도 평균은 추가하지 않는다.

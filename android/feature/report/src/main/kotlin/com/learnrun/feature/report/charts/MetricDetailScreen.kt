@@ -50,6 +50,7 @@ sealed interface MetricDetailUiState {
     data class Ready(
         val data: ChartData,
         val heartRateRecorded: Boolean,
+        val sourceLabel: String? = null,
     ) : MetricDetailUiState
 }
 
@@ -109,6 +110,7 @@ fun MetricDetailScreen(
             }
 
             is MetricDetailUiState.Ready -> {
+                state.sourceLabel?.let { Text(it, style = LearnRunTheme.typography.caption, color = colors.textSecondary) }
                 MetricCharts(state, cursor)
             }
         }

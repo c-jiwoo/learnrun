@@ -61,9 +61,9 @@ class ReportRuleSetTest {
     }
 
     @Test
-    fun `버전은 report-1_0_0이다`() {
-        assertEquals("report-1.0.0", ReportRuleSet.Default.version)
-        assertEquals("report-1.0.0", ReportRuleSet.VERSION)
+    fun `버전은 report-1_0_1이다`() {
+        assertEquals("report-1.0.1", ReportRuleSet.Default.version)
+        assertEquals("report-1.0.1", ReportRuleSet.VERSION)
     }
 
     @Test
