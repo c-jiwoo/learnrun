@@ -2,6 +2,7 @@ package com.learnrun.core.data.di
 
 import com.learnrun.core.data.BuildConfig
 import com.learnrun.core.data.auth.CredentialManagerGoogleAdapter
+import com.learnrun.core.data.auth.DataResetMarkers
 import com.learnrun.core.data.auth.ForegroundActivityTracker
 import com.learnrun.core.data.auth.GoogleCredentialAdapter
 import com.learnrun.core.data.auth.TokenStore
@@ -32,12 +33,13 @@ object ApiModule {
         tokenStore: TokenStore,
         api: Provider<FoundationApi>,
         space: Optional<StorageSpace>,
+        resetMarkers: DataResetMarkers,
     ): OkHttpClient =
         OkHttpClient
             .Builder()
             // 015 시뮬레이터 테스트 공간에서는 어떤 요청도 운영 서버로 보내지 않는다.
             .addInterceptor(TransmissionBlockInterceptor(space.orElse(StorageSpace.DEFAULT)))
-            .addInterceptor(AuthInterceptor(tokenStore))
+            .addInterceptor(AuthInterceptor(tokenStore, resetMarkers))
             .authenticator(TokenRefreshAuthenticator(tokenStore, ApiTokenRefresher { api.get() }))
             .build()
 

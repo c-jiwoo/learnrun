@@ -21,6 +21,7 @@ import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.User
 import com.learnrun.core.domain.model.consent.ConsentKind
 import com.learnrun.core.domain.port.AuthRepository
+import com.learnrun.core.domain.port.DataResetReceipt
 import com.learnrun.core.domain.port.DeletionChallenge
 import com.learnrun.core.domain.port.DeletionReceipt
 import com.learnrun.core.domain.port.GoogleCredential
@@ -67,6 +68,8 @@ sealed interface RestoreStatus {
  *   잠근 DB·outbox는 같은 계정으로 다시 로그인해야 열린다.
  * - 삭제 확정: 서버가 받아 준 뒤 그 계정 작업을 취소하고 DB 파일(기록·outbox)을 지운다.
  * - 로그아웃·삭제가 끝나면 Credential Manager 상태를 지워 다음 로그인에서 다른 Google 계정을 고를 수 있게 한다.
+ * - 기록 초기화(US7): 서버가 지운 뒤 그 계정 DB·작업을 지우고 세션은 그대로 둔 채 빈 DB로 초기 복원한다. 로그인 응답의 `dataResetAt`이
+ *   기기에 기억한 값과 다르면 다른 기기에서 초기화한 것이라 잠가 둔 DB를 열기 전에 지운다([DataResetMarkers]).
  */
 class AuthRepositoryImpl(
     private val api: FoundationApi,
@@ -82,6 +85,8 @@ class AuthRepositoryImpl(
     private val deletionHooks: List<AccountDeletionHook> = emptyList(),
     // 로그아웃 때 토큰을 지우기 전에 서버의 기기별 값을 정리하는 다른 spec의 훅(014 T078).
     private val logoutHooks: List<LogoutHook> = emptyList(),
+    // 기록 초기화 진행 중 표시와 계정별 마지막 초기화 시각(US7).
+    private val resetMarkers: DataResetMarkers = InMemoryDataResetMarkers(),
 ) : AuthRepository {
     private val mutex = Mutex()
     private val restoreState = MutableStateFlow<RestoreStatus>(RestoreStatus.Idle)
@@ -151,6 +156,12 @@ class AuthRepositoryImpl(
                 databases.lock()
                 return@withLock null
             }
+            // 초기화 응답을 받기 전에 앱이 꺼졌다. 지운 기록이 다시 올라가지 않게 기기 DB부터 지우고 서버 상태를 다시 받는다.
+            if (resetMarkers.isResetPending(tokens.userId)) {
+                wipeLocal(tokens.userId, runHooks = true)
+                // 서버가 초기화했는지, 했다면 언제인지 모른다. 복원 뒤 서버 값을 받을 때까지 X-Data-Reset-At을 보내지 않는다.
+                resetMarkers.markResetAtUnknown(tokens.userId)
+            }
             databases.open(tokens.userId)
             restoreJob = scope.launch { resumeRestore(tokens.userId, tokens.accountHint) }
             Session(tokens.userId, tokens.accountHint)
@@ -164,8 +175,17 @@ class AuthRepositoryImpl(
             // 기다리는 사이 로그아웃·계정 전환이 있었으면 하지 않는다.
             if (databases.currentUserId() != userId) return
             if (restore.needsRestore(userId)) runRestore(userId, accountHint) else restoreState.value = RestoreStatus.Done
+            if (resetMarkers.isResetAtUnknown(userId)) learnResetAt(userId)
         }
         sync.requestSync(SyncReason.APP_FOREGROUND)
+    }
+
+    /** 서버의 마지막 초기화 시각을 `GET /me/profile`로 받아 기억한다(FR-036). 못 받으면 모름 표시를 두고 다음 실행 때 다시 받는다. */
+    private suspend fun learnResetAt(userId: Id) {
+        when (val result = apiCall { api.getProfile() }) {
+            is DomainResult.Success -> resetMarkers.rememberResetAt(userId, result.value.user.dataResetAt)
+            is DomainResult.Failure -> Unit
+        }
     }
 
     private suspend fun runRestore(
@@ -227,6 +247,11 @@ class AuthRepositoryImpl(
                 }
             // 인증이 필요한 복원 요청보다 먼저 토큰을 둔다.
             tokenStore.save(StoredTokens(pair.accessToken, pair.refreshToken, session.userId, session.accountHint))
+            // 다른 기기에서 기록을 초기화했으면(FR-034) 잠가 둔 이 계정 DB·outbox는 초기화 전 기록이다. 열기 전에 지운다.
+            val resetAt = pair.dataResetAt
+            val staleAfterReset = resetAt != null && resetMarkers.knownResetAt(session.userId) != resetAt
+            if (staleAfterReset || resetMarkers.isResetPending(session.userId)) wipeLocal(session.userId, runHooks = false)
+            resetMarkers.rememberResetAt(session.userId, resetAt)
             databases.open(session.userId)
             // 복원이 실패해도 로그인은 끝낸다. 마지막 쪽까지 못 받았으면 다음에 앱을 열 때 resumeSession이 이어 받는다.
             runRestore(session.userId, session.accountHint)
@@ -291,19 +316,74 @@ class AuthRepositoryImpl(
                 scheduler.cancel(it)
                 databases.delete(it)
             }
-            deletionHooks.forEach { hook ->
-                try {
-                    hook.onAccountDeleted(userId)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    logger.warning("계정 삭제 뒤 기기 저장값 정리 실패: ${e.javaClass.simpleName}")
-                }
-            }
+            runDeletionHooks(userId)
             tokenStore.clear()
             restoreState.value = RestoreStatus.Idle
             credentials.clearCredentialState()
             DomainResult.Success(receipt)
+        }
+    }
+
+    override suspend fun requestDataReset(): DomainResult<DeletionChallenge> =
+        when (val result = apiCall { api.createDataResetChallenge() }) {
+            is DomainResult.Failure -> result
+            is DomainResult.Success -> DomainResult.Success(result.value.toDomain())
+        }
+
+    /**
+     * 기록 초기화 확정(US7). 서버가 지운 뒤에만 이 기기 기록을 지우고, 세션은 그대로 둔 채 빈 계정 DB를 다시 열어 초기 복원을 한다.
+     * 보내기 전에 진행 중 표시를 남긴다. 응답을 받지 못하면(Offline) 서버가 지웠는지 알 수 없어 표시를 남겨 두고, 다음에 앱을 열 때 기기 DB를 지운다.
+     * 서버가 거절했으면 표시를 지우고 아무것도 지우지 않는다.
+     */
+    override suspend fun confirmDataReset(token: String): DomainResult<DataResetReceipt> {
+        stopRestore()
+        return mutex.withLock {
+            val tokens = tokenStore.read() ?: return@withLock DomainResult.Failure(DomainError.Unauthenticated)
+            val userId = tokens.userId
+            resetMarkers.beginReset(userId)
+            val receipt =
+                when (val result = apiCall { api.resetData(token) }) {
+                    is DomainResult.Failure -> {
+                        if (result.error != DomainError.Offline) resetMarkers.finishReset(userId)
+                        return@withLock result
+                    }
+
+                    is DomainResult.Success -> {
+                        result.value.toDomain()
+                    }
+                }
+            // 기기 DB를 지운 뒤에 새 초기화 시각을 기억한다. 그 전에 도는 동기화는 이전 시각을 헤더로 보내 서버가 거절한다(FR-036).
+            wipeLocal(userId, runHooks = true)
+            resetMarkers.rememberResetAt(userId, receipt.resetAt)
+            databases.open(userId)
+            // 복원이 실패해도 초기화는 끝났다. 다음에 앱을 열 때 resumeSession이 이어 받는다.
+            runRestore(userId, tokens.accountHint)
+            sync.requestSync(SyncReason.LOGIN)
+            DomainResult.Success(receipt)
+        }
+    }
+
+    /** 이 계정의 기기 기록(DB·outbox·cursor)과 예약 작업을 지우고 진행 중 표시를 지운다. 세션은 건드리지 않는다. */
+    private suspend fun wipeLocal(
+        userId: Id,
+        runHooks: Boolean,
+    ) {
+        scheduler.cancel(userId)
+        databases.delete(userId)
+        if (runHooks) runDeletionHooks(userId)
+        resetMarkers.finishReset(userId)
+        restoreState.value = RestoreStatus.Idle
+    }
+
+    private suspend fun runDeletionHooks(userId: Id?) {
+        deletionHooks.forEach { hook ->
+            try {
+                hook.onAccountDeleted(userId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.warning("계정 기록 정리 뒤 기기 저장값 정리 실패: ${e.javaClass.simpleName}")
+            }
         }
     }
 

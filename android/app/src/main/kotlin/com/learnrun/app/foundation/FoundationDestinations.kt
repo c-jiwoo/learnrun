@@ -139,13 +139,17 @@ fun SignupDestination(
     SignupRoute(viewModel = viewModel, onFinished = { onFinished(it == SignupResult.SIGNED_UP) })
 }
 
-/** 설정 계정 그룹 항목(T098). 프로필 화면에서 닉네임·로그아웃·계정 삭제를 한다. 계정 그룹이 아닌 항목은 그리지 않는다. */
+/**
+ * 설정 계정 그룹 항목(T098). 프로필 화면에서 닉네임·로그아웃·기록 초기화·계정 삭제를 한다. 계정 그룹이 아닌 항목은 그리지 않는다.
+ * 기록 초기화(001 US7)를 마치면 [onDataReset]으로 온보딩 첫 화면에 보낸다.
+ */
 @Composable
 fun AccountDestination(
     dependencies: FoundationDependencies,
     item: SettingsItem,
     onBack: () -> Unit,
+    onDataReset: () -> Unit = {},
 ) {
     val viewModel = viewModel { AccountViewModel(dependencies.auth, dependencies.profiles, dependencies.sync, dependencies.account) }
-    if (item == SettingsItem.PROFILE) ProfileScreen(viewModel, onBack = onBack)
+    if (item == SettingsItem.PROFILE) ProfileScreen(viewModel, onBack = onBack, onDataReset = onDataReset)
 }
