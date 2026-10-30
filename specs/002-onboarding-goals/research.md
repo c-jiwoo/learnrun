@@ -81,7 +81,7 @@
 - **Alternatives considered**: 002가 체중 기록 port를 따로 두고 프로필을 직접 patch하면 011 `CurrentWeightPolicy`(같은 날 여러 기록 등)와 결과가 갈린다. 002가 체중 기록 표를 직접 만들면 011과 원본이 갈린다.
 - **확인 필요(후속: 013)**: 013이 Health Connect 체중을 프로필에 반영할 때도 30~200kg 범위를 지키는지. 서버 `GoalInputPolicy`는 프로필 `currentWeightKg`에 같은 범위를 적용하므로 013이 범위 밖 값을 쓰면 422가 난다.
 
-## R11. 달리기 알림 단계
+## R11. 러닝 알림 단계
 
 - **Decision**: 온보딩 마지막 단계는 012 `RunReminderPrompt(onDone, onSkip)`을 그대로 넣는다. feature 모듈끼리 직접 참조하지 않으므로 `OnboardingNavGraph`는 알림 단계 composable slot만 열고, `app` 모듈 `LearnRunNavHost.kt`가 그 slot에 012 composable을 넘긴다. 시간 초깃값 07:00, 요일 미선택, "매일" 칩, 켤 때 시간·요일 하루 이상 검사, 저장(`NotificationSettingsRepository.save(enabled, time, days)`)은 모두 012가 한다. 002는 `onDone`이면 `reminderOutcome=ENABLED`, `onSkip`이면 `SKIPPED`로 진행 상태를 저장하고 온보딩을 완료한다. OS `POST_NOTIFICATIONS` 권한은 사용자가 "켜기"를 누를 때 012가 요청한다. 권한을 거절해도 온보딩 완료는 막지 않는다.
 - **Rationale**: FR-025·FR-026과 012 FR-020·FR-022. 알림 화면과 저장의 원본을 012 하나로 두면 온보딩과 설정 > 알림이 같은 검사·저장을 쓴다.

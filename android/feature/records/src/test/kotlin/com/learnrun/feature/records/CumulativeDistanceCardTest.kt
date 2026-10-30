@@ -53,13 +53,13 @@ class CumulativeDistanceCardTest {
         var retries = 0
         compose.setContent { LearnRunTheme { CumulativeDistanceCard(state, {}, { retries++ }) } }
         compose.onNodeWithText("누적 거리를 불러오고 있어요").assertIsDisplayed()
-        compose.onNodeWithText("첫 달리기를 하면 비교가 시작돼요").assertDoesNotExist()
+        compose.onNodeWithText("첫 러닝을 하면 비교가 시작돼요").assertDoesNotExist()
         compose.runOnIdle { state = CumulativeDistanceState(failed = true) }
         compose.onNodeWithText("누적 거리를 불러오지 못했어요").assertIsDisplayed()
         compose.onNodeWithText("다시 시도").performClick()
         assertEquals(1, retries)
         compose.runOnIdle { state = CumulativeDistanceState(DistanceCard(0.0, emptyList(), true)) }
-        compose.onNodeWithText("첫 달리기를 하면 비교가 시작돼요").assertIsDisplayed()
+        compose.onNodeWithText("첫 러닝을 하면 비교가 시작돼요").assertIsDisplayed()
         compose.onNodeWithText("0.00 km").assertDoesNotExist()
     }
 

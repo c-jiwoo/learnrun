@@ -10,7 +10,7 @@
     <string name="album_no_card">카드 없음</string>
     <string name="album_today">오늘</string>
     <string name="album_run_count">%1$d회</string>
-    <string name="album_run_number">달리기 %1$d</string>
+    <string name="album_run_number">러닝 %1$d</string>
     <string name="album_detail">기록 상세</string>
     <string name="album_original_photo">사진 카드 원본 보기</string>
     <string name="album_original_auto">자동 카드 원본 보기</string>

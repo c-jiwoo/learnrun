@@ -19,9 +19,9 @@ object ReminderPhrases : PhraseSource {
 
     val NOTIFICATION: Map<String, String> =
         linkedMapOf(
-            TITLE_MAINTENANCE to "오늘은 기록 유지 달리기 날이에요",
-            TITLE_CHALLENGE to "오늘은 기록 도전 달리기 날이에요",
-            TITLE_INTERVAL to "오늘은 인터벌 달리기 날이에요",
+            TITLE_MAINTENANCE to "오늘은 기록 유지 러닝 날이에요",
+            TITLE_CHALLENGE to "오늘은 기록 도전 러닝 날이에요",
+            TITLE_INTERVAL to "오늘은 인터벌 러닝 날이에요",
             LOOKBACK to "한 달 전 오늘은 {distance}km를 {minutes}분 달렸어요",
         )
 
