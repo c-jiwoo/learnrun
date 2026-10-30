@@ -52,7 +52,7 @@
 
 - 기기: 휴대폰 1대, 갤럭시 워치 1대. phone과 watch는 같은 build flavor(`fakeDebug` 또는 `serverDebug`)를 쓴다.
 - 워치 앱 설치·측정 권한·Health Connect 권한을 미리 허용한다. 배터리 최적화 제외 안내를 마친다.
-- 지연·시각 오차는 phone의 `WatchLiveDataSource` 수신 로그와 워치 `WearLiveSender` 송신 로그의 시각 차로 구한다.
+- 지연·시각 오차는 phone `WatchLiveDataSource` 수신 로그와 워치 `WearLiveSender` 송신 로그(logcat `WatchLatency` 태그, debug 빌드만)로 구한다. 형식과 계산 방법은 5.2절에 있다.
 
 ### 5.1 연결 3분 (SC-001)
 
@@ -61,6 +61,29 @@
 |  |  |  |  |  |  |
 
 ### 5.2 PHONE_WATCH 지연·시각 오차 10분 (SC-002·SC-003)
+
+debug 빌드(`fakeDebug`·`serverDebug`)만 logcat `WatchLatency` 태그에 남긴다. 심박·케이던스·좌표 값은 찍지 않고 runId·seq·시각만 찍는다. 시각은 각 기기의 단조 시각(elapsedRealtime) ms다.
+
+| 기기 | 줄 | 형식 | 뜻 |
+| --- | --- | --- | --- |
+| 워치 | `send` | `send run=<runId> seq=<n> sampleMs=<워치 표본 시각> sendMs=<워치 송신 시각> waitMs=<sendMs-sampleMs>` | 측정부터 Data Layer에 넘길 때까지 |
+| phone | `open` | `open run=<runId> offsetMs=<워치-phone 시각 차> rttMs=<시각 보정 왕복 지연>` | run 시작·재연결 때 한 번. 보정 오차 상한은 `rttMs/2` |
+| phone | `recv` | `recv run=<runId> seq=<n> sampleMs=<phone 시각으로 보정한 표본 시각> recvMs=<phone 수신 시각> delayMs=<recvMs-sampleMs>` | 처음 반영한 packet만. 중복 seq·닫힌 run은 남기지 않는다 |
+
+달리기 시작 전에 두 기기 logcat을 비우고 모은다.
+
+```bash
+adb -s <phone> logcat -c && adb -s <phone> logcat -s WatchLatency -v raw > phone.log
+adb -s <watch> logcat -c && adb -s <watch> logcat -s WatchLatency -v raw > watch.log
+```
+
+SC-002는 워치가 보낸 표본(`send` seq) 가운데 phone `recv`의 `delayMs`가 5,000 이하인 비율이다. 실시간으로 오지 않고 끊김 뒤 재전송으로만 들어온 표본은 `recv`가 없으므로 늦은 것으로 센다. 로그에 run이 여럿이면 `run=`으로 먼저 거른다.
+
+```bash
+python3 -c "import re;s={m for m in re.findall(r'^send .*seq=(\d+)',open('watch.log').read(),re.M)};d=dict(re.findall(r'^recv .*seq=(\d+) .*delayMs=(-?\d+)',open('phone.log').read(),re.M));ok=sum(1 for q in s if q in d and int(d[q])<=5000);print(f'표본 {len(s)}, 5초 안 {ok} ({100*ok/len(s):.1f}%)')"
+```
+
+`delayMs`에는 시각 보정 오차가 섞인다. SC-003은 `open` 줄의 `rttMs/2`(보정 오차 상한)에 경로 점 간격(1초)의 절반을 더한 값이 2,000ms 안인지로 본다. `rttMs/2`가 1,500ms를 넘는 run은 SC-003 미달로 적는다.
 
 | 날짜 | 심박 표본 수 | 5초 안 도착 비율(%) | 경로 점 시각과 2초 안 비율(%) | 통과(95% / 99%) | 메모 |
 | --- | --- | --- | --- | --- | --- |
