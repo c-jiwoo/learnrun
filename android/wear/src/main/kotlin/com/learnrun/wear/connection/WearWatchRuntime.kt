@@ -34,8 +34,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
@@ -69,6 +72,10 @@ class WearWatchRuntime private constructor(
     private val measurement = StreamingMeasurement()
     private val prepStore = StoredWatchPrepStore(appContext.filesDir)
     val prepReceiver = WatchPrepReceiver(prepStore, DomainSystemClock)
+    private val prepRevision = MutableStateFlow(0L)
+
+    /** 화면이 열려 있을 때만 관찰한다. 닫힌 동안의 수신도 다음 진입에서 최신 저장값을 읽게 한다. */
+    val preparationChanges: StateFlow<Long> = prepRevision.asStateFlow()
     private val runStore = StoredWatchRunStore(File(appContext.filesDir, StoredWatchRunStore.DIRECTORY))
     private val transfer = WearRunTransferSender(outbox, runStore, DomainSystemClock)
     private val haptics = WearHaptics(appContext)
@@ -104,6 +111,8 @@ class WearWatchRuntime private constructor(
             elapsedRealtimeNanos = SystemClock::elapsedRealtimeNanos,
             onPacketAck = retry::onAck,
             prepReceiver = prepReceiver,
+            canReceivePrep = { !runController.isRunning && phoneWatchDisplay.state.value == null },
+            onPrepStored = { prepRevision.update { it + 1 } },
             onDeleteAccount = deletion::handle,
             onRecordAck = { ack ->
                 transfer.onAck(ack)

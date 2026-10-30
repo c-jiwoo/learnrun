@@ -48,11 +48,26 @@ class WearMessageRouterTest {
             val prep = WatchScenarios.watchPrep()
             val envelope = WatchPrepEnvelope(prep.request, prep.snapshot, WatchScenarios.STARTED_AT)
             val receiver = WatchPrepReceiver(store, FixedClock(WatchScenarios.STARTED_AT, ZoneId.of("Asia/Seoul")))
-            val withPrep = WearMessageRouter(applier, measurement, outbox, WearClockSync { now }, { now }, prepReceiver = receiver)
+            var refreshes = 0
+            val withPrep =
+                WearMessageRouter(
+                    applier,
+                    measurement,
+                    outbox,
+                    WearClockSync { now },
+                    { now },
+                    prepReceiver = receiver,
+                    onPrepStored = {
+                        assertEquals(envelope, store.saved)
+                        assertTrue(outbox.sent.isEmpty())
+                        refreshes++
+                    },
+                )
             withPrep.onMessage(envelope)
             assertEquals(envelope, store.saved)
             assertEquals(listOf(WatchPrepAck(prep.snapshot.runId)), outbox.sent)
             assertTrue(measurement.calls.isEmpty())
+            assertEquals(1, refreshes)
         }
 
     @Test fun `보관 실패는 ACK하지 않고 다음 메시지를 처리할 수 있다`() =
@@ -71,6 +86,59 @@ class WearMessageRouterTest {
             assertTrue(outbox.sent.isEmpty())
             withPrep.onMessage(WatchClockPing(7))
             assertEquals(1, outbox.sent.size)
+        }
+
+    @Test
+    fun `측정 중 준비는 저장하지 않고 화면 갱신과 ACK도 보내지 않는다`() =
+        runTest {
+            val store = PrepStore()
+            val prep = WatchScenarios.watchPrep()
+            var changed = false
+            val receiver = WatchPrepReceiver(store, FixedClock(WatchScenarios.STARTED_AT, ZoneId.of("Asia/Seoul")))
+            val guarded =
+                WearMessageRouter(
+                    applier,
+                    measurement,
+                    outbox,
+                    WearClockSync { now },
+                    { now },
+                    prepReceiver = receiver,
+                    canReceivePrep = { false },
+                    onPrepStored = { changed = true },
+                )
+            var rejected = false
+            try {
+                guarded.onMessage(WatchPrepEnvelope(prep.request, prep.snapshot, WatchScenarios.STARTED_AT))
+            } catch (_: IllegalStateException) {
+                rejected = true
+            }
+            assertTrue(rejected)
+            assertEquals(null, store.saved)
+            assertTrue(outbox.sent.isEmpty())
+            assertEquals(false, changed)
+        }
+
+    @Test
+    fun `ACK 전송 실패에도 저장한 준비를 열린 화면에 알린다`() =
+        runTest {
+            val store = PrepStore()
+            val prep = WatchScenarios.watchPrep()
+            var changes = 0
+            outbox.failing = true
+            val receiver = WatchPrepReceiver(store, FixedClock(WatchScenarios.STARTED_AT, ZoneId.of("Asia/Seoul")))
+            val receiverRouter =
+                WearMessageRouter(
+                    applier,
+                    measurement,
+                    outbox,
+                    WearClockSync { now },
+                    { now },
+                    prepReceiver = receiver,
+                    onPrepStored = { changes++ },
+                )
+            receiverRouter.onMessage(WatchPrepEnvelope(prep.request, prep.snapshot, WatchScenarios.STARTED_AT))
+            assertEquals(1, changes)
+            assertTrue(store.saved != null)
         }
 
     private class PrepStore : WatchPrepStore {

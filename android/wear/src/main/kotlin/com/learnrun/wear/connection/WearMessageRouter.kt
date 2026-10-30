@@ -56,6 +56,8 @@ class WearMessageRouter(
     private val prepReceiver: WatchPrepReceiver? = null,
     private val onRecordAck: suspend (WatchRunRecordAck) -> Unit = {},
     private val onDeleteAccount: suspend (DeleteAccountData) -> AccountDeletionAck? = { null },
+    private val canReceivePrep: () -> Boolean = { true },
+    private val onPrepStored: () -> Unit = {},
 ) {
     // 시작이 끝나기 전에 일시정지가 오는 식으로 명령이 겹치지 않게 적용과 센서 조작을 한 번에 하나씩 한다.
     private val mutex = Mutex()
@@ -65,10 +67,17 @@ class WearMessageRouter(
         mutex.withLock {
             when (message) {
                 is WatchPrepEnvelope -> {
+                    check(canReceivePrep()) { "측정 중에는 새 워치 준비를 받지 않는다" }
                     val result = checkNotNull(prepReceiver) { "워치 준비 저장소가 연결되지 않았다" }.receive(message)
                     when (result) {
-                        is DomainResult.Success -> reply(result.value)
-                        is DomainResult.Failure -> error("워치 준비 보관 실패: ${result.error}")
+                        is DomainResult.Success -> {
+                            onPrepStored()
+                            reply(result.value)
+                        }
+
+                        is DomainResult.Failure -> {
+                            error("워치 준비 보관 실패: ${result.error}")
+                        }
                     }
                 }
 

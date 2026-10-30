@@ -10,7 +10,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.material3.MaterialTheme
 import com.learnrun.wear.connection.WearStatusPublisher
@@ -72,6 +74,14 @@ class WearMainActivity : ComponentActivity() {
                 }
             }
         }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                val runtime = WearWatchRuntime.get(this@WearMainActivity)
+                runtime.preparationChanges.collect {
+                    if (runtime.phoneWatchDisplay.state.value == null) runController.refresh()
+                }
+            }
+        }
     }
 
     private fun onAction(action: WearRunAction) {
@@ -111,14 +121,6 @@ class WearMainActivity : ComponentActivity() {
             locationSilentDenials = 0
         }
         statusPublisher.publish()
-        lifecycleScope.launch {
-            if (WearWatchRuntime
-                    .get(this@WearMainActivity)
-                    .phoneWatchDisplay.state.value == null
-            ) {
-                runController.refresh()
-            }
-        }
     }
 
     private companion object {
