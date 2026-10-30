@@ -61,6 +61,7 @@ import java.time.Duration
 import java.time.Instant
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.sin
 
 // 009·010 결과. Figma 상태(233~239)는 시안에 보이는 숫자를 그대로 둔다: 기록 도전 6단계 22분, 목표 페이스 7'35"~8'05".
@@ -89,7 +90,7 @@ internal fun reportGroup() =
                     states =
                         listOf(
                             screenState("지표 그래프 (238:2)") { modifier -> Metrics(modifier) },
-                            screenState("짧은 페이스 변화·끊김·정지") { modifier -> Metrics(modifier, interruptedChartData, 237.0) },
+                            screenState("고도 수준 곡선·끊김·정지") { modifier -> Metrics(modifier, interruptedChartData, 237.0) },
                         ),
                 ),
                 PrototypeScreen(
@@ -328,7 +329,7 @@ private val interruptedChartData: ChartData by lazy {
         series =
             Metric.entries.associateWith { metric ->
                 val gaps = if (metric == Metric.PACE || metric == Metric.GAP) listOf(missing) else emptyList()
-                // 1초마다 작은 변동과 5~15초 가속·감속을 포함하는 가상 데이터다.
+                // 1초 간격은 유지하되 고도와 비슷한 주기의 굴곡과 둥근 가속·감속을 넣는다.
                 val points =
                     (0 until 600)
                         .map { second ->
@@ -353,18 +354,21 @@ private fun realtimeMetricValue(
         center: Double,
         width: Double,
         amount: Double,
-    ) = amount * (1.0 - abs(second - center) / width).coerceAtLeast(0.0)
+    ): Double {
+        val distance = abs(second - center)
+        return if (distance >= width) 0.0 else amount * (1 + cos(PI * distance / width)) / 2
+    }
     val trend = 9 * sin(second / 70)
-    val variation = 4 * sin(second / 2.1) + 2 * sin(second / 0.85)
+    val variation = 3 * sin(second / 17) + 1.2 * sin(second / 8)
     val changes =
-        pulse(76.0, 6.0, -28.0) + pulse(145.0, 8.0, 36.0) +
-            pulse(285.0, 5.0, -24.0) + pulse(470.0, 7.0, 32.0)
+        pulse(76.0, 35.0, -14.0) + pulse(145.0, 40.0, 18.0) +
+            pulse(285.0, 35.0, -12.0) + pulse(470.0, 40.0, 16.0)
     return when (metric) {
         Metric.PACE -> 470 + trend + variation + changes
         Metric.GAP -> 464 + trend * 0.7 + variation * 0.75 + changes * 0.8
-        Metric.CADENCE -> 168 - (trend + changes) * 0.13 + 1.2 * sin(second / 1.4)
+        Metric.CADENCE -> 168 - (trend + changes) * 0.13 + 0.6 * sin(second / 17) + 0.25 * sin(second / 8)
         Metric.ELEVATION -> 12 + 3 * sin(second / 65) + sin(second / 17)
-        Metric.HEART_RATE -> 145 + second / 60 + 1.5 * sin(second / 70) + 0.7 * sin(second / 2.5)
+        Metric.HEART_RATE -> 145 + second / 60 + 1.5 * sin(second / 70) + 0.3 * sin(second / 17)
     }
 }
 
@@ -381,7 +385,7 @@ private fun Metrics(
             MetricDetailUiState.Ready(
                 data,
                 heartRateRecorded = true,
-                sourceLabel = if (data === interruptedChartData) "가상 러닝 데이터 · 1초 간격 · 짧은 가속·감속 포함" else null,
+                sourceLabel = if (data === interruptedChartData) "가상 러닝 데이터 · 1초 간격 · 고도 수준의 둥근 변화" else null,
             ),
         onBack = {},
         cursor = cursor,

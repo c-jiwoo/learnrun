@@ -193,6 +193,8 @@ Epic: S15P31E104-180
 
 - [x] T095 [US4] 페이스 표시 평균을 5초로 줄여 짧은 변화를 보존하고 1초 간격의 가속·감속 비교 표본을 추가해 검증한다 (`shared/rules/report-rules.json`, `android/core/domain/`, `android/app/src/debug/`) (T064·T094 변경) (S15P31E104-388)
 
+- [x] T096 [US4] 가상 비교 표본의 빠른 잔진동과 뾰족한 변화를 줄여 고도 수준의 둥근 굴곡으로 맞추되 1초 간격 샘플은 유지한다 (`android/app/src/debug/kotlin/com/learnrun/app/debug/RealScreenReport.kt`) (T095 변경) (S15P31E104-389)
+
 **Checkpoint**: 결과 화면과 011 상세에서 같은 그래프가 열린다.
 
 ---
