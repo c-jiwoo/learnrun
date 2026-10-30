@@ -32,6 +32,7 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 | createdAt, deletionRequestedAt | Instant, Instant? | 가입 성공 트랜잭션 시각. 삭제 요청은 되돌리지 않는다. |
 | status, purgeAt | `ACTIVE/DELETION_PENDING`, Instant? | 요청 즉시 DELETION_PENDING·session 폐기, purgeAt = 요청 + 30일(FR-004). |
 | ageVerifiedAt, ageVerifiedOn | Instant, LocalDate | 서버 만 14세 검사 통과 증거. 입력 birthDate는 가입 검증 후 폐기한다(FR-005). |
+| dataResetAt | Instant? | (2026-10-30, US7) 마지막 기록 초기화 시각. 초기화한 적이 없으면 null. 로그인 응답 `TokenPair.dataResetAt`으로 내보내 다른 기기가 잠가 둔 이전 DB를 지우게 한다(FR-034, 18절). |
 | accountHint | String | (1.1.0) 서버가 계정마다 만든 무작위 값의 SHA-256 앞 16자(hex). 로그인 응답(`TokenPair.accountHint`)으로 받아 기기에 보관한다. 012 계정 삭제 FCM 메시지 대조용으로 더했으나 2026-10-22 012가 서버 푸시(FCM)를 뺐고, 지금은 014 친구 push가 읽는다. 서버가 FCM data에 받는 사람의 accountHint를 넣고, 앱은 기기에 보관한 값과 다르면(로그아웃·계정 전환 뒤 늦게 온 메시지) 표시하지 않는다(014 contracts/fcm-messages.md). 계정 식별자로 쓰지 않는다. |
 
 삭제 완료는 행 제거로 표현한다. 30일 내 Google subject 재가입·복구를 막는다. 보관 데이터는 서비스 조회에서 격리하며 기간 종료 시 원본·복제본·개인 로그·백업 복원 절차까지 삭제 정책을 적용한다. 011의 가명 학습 데이터는 별도 보관 정책과 철회 규칙을 따른다. 로그인 실패·가입 취소는 User를 만들지 않는다.
@@ -246,3 +247,45 @@ Key Entities의 `달리기 기록 식별·시작 조건`과 `달리기 기록`�
 | `ElevationProfile` | `dataset:String`, `points:List<{distanceMeters:Double, elevationMeters:Double?}>`, `fetchedAt:Instant` | 009 작성. 10m 간격, 최대 4,000점. DEM 조회 실패면 null. Room `run_elevation_profiles`. |
 
 전체 1.1.0 추가 항목과 영향 spec은 spec.md Key Entities의 `공통 계약 개정: 2026-10-19 (1.1.0)`에 적었다.
+
+## 18. 기록 초기화 (2026-10-30, US7)
+
+계정 삭제(FR-004)와 달리 계정 행을 남기고 데이터만 가입 직후 상태로 되돌린다(FR-030~FR-035). 서버 `AccountResetService`가 `users` 행을 잠근 한 트랜잭션에서 지우고, 실패하면 아무것도 지우지 않는다. 확인은 계정 삭제의 `deletion_challenges`에 `purpose`(`DELETION`·`DATA_RESET`)를 더해 같은 방식(5분 일회성 token, 해시만 저장)으로 한다. 삭제용 token으로 초기화하거나 그 반대는 할 수 없다.
+
+아래 표는 Flyway V1~V38에서 계정 식별자를 가진 표 전부다(2026-10-30 기준). 015 시뮬레이터는 서버 표가 없고 앱의 별도 저장 공간만 쓴다. 새 migration이 사용자 소유 표를 더하면 이 표와 `AccountResetService`, `AccountResetIntegrationTest`의 허용 목록을 함께 고친다. 통합 테스트는 `information_schema`에서 계정 열(`user_id`·`requester_id`·`addressee_id`·`user_a`·`user_b`·`blocker_id`·`blocked_id`·`target_user_id`)을 가진 표를 모두 찾아 남김 목록 밖 표에 그 계정 행이 0건인지 본다.
+
+| 표 | 만든 spec | 초기화 | 비고 |
+| --- | --- | --- | --- |
+| `users` | 001 | 남김 | nickname·provider_subject·age_verified_*·account_hint 그대로, `data_reset_at`만 갱신 |
+| `consent_records` | 001 | 남김 | 가입 동의와 이후 철회·재동의 이력 |
+| `auth_sessions` | 001 | 일부 | 요청한 session의 family는 남기고 나머지는 `revoked_at`을 채운다 |
+| `deletion_challenges` | 001 | 남김 | 쓴 token은 `consumed_at`이 채워지고 만료 뒤 `AccountPurgeJob`이 지운다 |
+| `admin_audit_log` | 016 | 남김 | 운영자 감사 기록. FK 없이 `target_user_id`만 가진다 |
+| `user_profiles` | 001·002·014 | 기본값 | 행을 지우고 가입 때와 같은 기본 행(`user_id`, `updated_at`)을 다시 넣는다. revision은 0부터 |
+| `onboarding_progress` | 002 | 지움 | 행이 없으면 온보딩 처음부터 |
+| `runs` (+ `check_ins`, `run_calorie_estimates`, `run_target_distance_measurements` cascade) | 001 | 지움 | |
+| `measurement_results`, `ladder_reservations`, `goal_change_reservations`, `stage_states`, `ladder_replacement_history` | 001·003·004 | 지움 | FK에 cascade가 없는 표가 있어 참조하는 쪽부터 지운다 |
+| `stage_ladders`, `weekly_run_guides` | 004 | 지움 | |
+| `feedback_requests`, `feedback_results`, `feedback_reactions` | 010 | 지움 | `feedback_requests` 삭제 trigger가 연결된 품질 점검 표본(`feedback_review_items`·`feedback_review_links`·`feedback_review_history`)을 함께 지운다. 계정 삭제와 같다 |
+| `xp_awards`, `streak_weeks`, `streak_best`, `notification_settings`, `reminder_logs` | 012 | 지움 | `engagement_change_seq` sequence는 전역이라 그대로 |
+| `distance_milestone_streams`, `distance_milestones`, `distance_milestone_changes`, `weight_records` | 011 | 지움 | |
+| `training_link.pseudonym_links`(+ `pseudonym_run_links` cascade), `training_link.training_jobs`, `training.training_records` | 011 | 지움 | 이 계정 가명 키의 학습 기록까지 바로 지운다. 초기화 뒤 run은 새 가명 키로 다시 모은다 |
+| `friend_codes`, `friend_requests`, `friendships`, `friend_blocks` | 014 | 지움 | 요청·관계·차단은 이 계정이 어느 쪽이든 지운다 |
+| `friend_run_daily`, `friend_run_checks`, `push_devices` | 014 | 지움 | push 기기는 앱이 다음 실행 때 다시 등록한다 |
+| `change_log`, `sync_mutations` | 001 | 지움 | changeSeq는 1부터 다시 시작한다. 이전 cursor를 가진 기기는 session이 폐기돼 다시 로그인하며, 로그인 때 기기 DB를 지운다 |
+| `auth_challenges`, `operator_sessions`, `feedback_review_samples`, `feedback_settings`, `feedback_settings_history`, `consent_documents` | 001·010·016 | 해당 없음 | 계정 식별자가 없다 |
+
+다시 올라오는 이전 변경(FR-036): 서버 `DataResetRunStartVerifier`가 `X-Data-Reset-At` 없이 온 run start의 `startedAt + 10분 < users.data_reset_at`이면 항목 REJECTED(422 `DATA_RESET_STALE`)로 거절하고(헤더를 보낸 요청은 시작 시각을 보지 않는다. 기기 시계 오차로 정상 run을 버리지 않기 위해서다), 그 run의 다른 영역은 run이 없어 404다. `DataResetGuard`는 `/me/**` 변경 요청(초기화·삭제 확인과 `DELETE /me` 제외)의 `X-Data-Reset-At` 헤더가 `data_reset_at`(없으면 `none`)과 다르면 409 `DATA_RESET_STALE`로 거절한다. 헤더가 없는 이전 앱 요청은 검사하지 않는다. run start 검사는 계정 잠금 안에서 해 초기화와 순서가 섞이지 않는다.
+
+앱(Room·기기 저장값):
+
+| 대상 | 초기화 |
+| --- | --- |
+| 계정 DB 파일 `learnrun-<userId>.db`(기록·outbox·cursor 전부) | 지우고 빈 DB로 다시 열어 초기 복원(`InitialRestore`)을 돈다 |
+| 그 계정의 WorkManager 작업 | 취소 |
+| `AccountDeletionHook`(013 Health Connect 동기화 토큰, 워치 기록 삭제 요청, 대기 중 심박 보충) | 계정 삭제와 같이 부른다 |
+| 토큰(`TokenStore`) | 남김. 현재 session을 그대로 쓴다 |
+| 기기 설정(권한 상태, 음성 안내, 워치 연결 정보, 015 시뮬레이터 저장 공간) | 남김. 계정 기록이 아니라 기기 설정이다 |
+| 초기화 시각 모름 표시(`DataResetMarkers`) | 진행 중 표시가 남은 채 앱을 다시 열어 기기 DB를 지우면 서버 초기화 시각을 모르므로 표시하고, 그동안 `X-Data-Reset-At`을 보내지 않는다. 초기 복원 뒤 `GET /me/profile`의 `user.dataResetAt`을 기억하면 지운다 |
+| 초기화 표시(`DataResetMarkers`) | 서버 요청 전 "진행 중"을 남기고, 기기 정리를 마치면 지운 뒤 서버의 `dataResetAt`을 계정별로 저장한다. 앱을 다시 열 때 "진행 중"이 남아 있으면 기기 DB를 먼저 지운다. 로그인 응답의 `dataResetAt`이 저장한 값과 다르면 잠가 둔 DB를 지운다 |
+

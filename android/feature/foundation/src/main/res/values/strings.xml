@@ -150,6 +150,26 @@
     <string name="account_delete_confirm">계정 삭제</string>
     <string name="account_delete_step">계정 삭제 · %1$d/%2$d</string>
 
+    <string name="account_reset_button">기록 초기화</string>
+    <string name="account_reset_step">기록 초기화 · %1$d/%2$d</string>
+    <string name="account_reset_first_title">기록을 처음부터 다시 시작할까요?</string>
+    <string name="account_reset_first_message">계정은 그대로 두고 지금까지 쌓은 기록을 지워요. 지우고 나면 온보딩부터 다시 시작해요.</string>
+    <string name="account_reset_deleted_label">지워지는 것</string>
+    <string name="account_reset_deleted_runs">달리기 기록, 스테이지, 측정 결과</string>
+    <string name="account_reset_deleted_rewards">XP, 연속 기록, 주간 가이드</string>
+    <string name="account_reset_deleted_profile">목표, 체중 기록, 알림 설정, AI 피드백</string>
+    <string name="account_reset_deleted_friends">친구 목록, 친구 요청, 차단 목록</string>
+    <string name="account_reset_kept_label">남는 것</string>
+    <string name="account_reset_kept_account">로그인 계정과 닉네임</string>
+    <string name="account_reset_kept_consent">가입할 때 한 동의</string>
+    <string name="account_reset_pending">아직 올라가지 않은 기록 %1$d건도 함께 지워져요</string>
+    <string name="account_reset_continue">계속하기</string>
+    <string name="account_reset_final_title">정말 초기화할까요?</string>
+    <string name="account_reset_fact_undo">지운 기록은 되돌릴 수 없어요</string>
+    <string name="account_reset_fact_devices">다른 기기에서는 로그아웃돼요</string>
+    <string name="account_reset_fact_onboarding">초기화가 끝나면 온보딩 화면으로 이동해요</string>
+    <string name="account_reset_confirm">기록 초기화</string>
+
     <string name="account_cancel">취소</string>
     <string name="account_problem_title">진행하지 못했어요</string>
     <string name="account_problem_offline">인터넷에 연결되어 있지 않아요. 연결한 뒤 다시 시도해 주세요.</string>

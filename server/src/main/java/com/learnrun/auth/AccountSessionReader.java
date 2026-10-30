@@ -48,4 +48,15 @@ public class AccountSessionReader {
     }
     return SessionStatus.ACTIVE;
   }
+
+  /** 마지막 기록 초기화 시각(001 US7). 초기화한 적이 없으면 null이다. {@link DataResetGuard}가 쓴다. */
+  @Nullable
+  public java.time.Instant dataResetAt(java.util.UUID userId) {
+    List<OffsetDateTime> rows =
+        jdbc.query(
+            "SELECT data_reset_at FROM users WHERE id = ?",
+            (rs, rowNum) -> rs.getObject("data_reset_at", OffsetDateTime.class),
+            userId);
+    return rows.isEmpty() || rows.get(0) == null ? null : rows.get(0).toInstant();
+  }
 }

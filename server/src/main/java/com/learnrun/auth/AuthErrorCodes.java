@@ -11,6 +11,7 @@ public final class AuthErrorCodes {
   public static final String GOOGLE_TOKEN_INVALID = "GOOGLE_TOKEN_INVALID";
   public static final String REFRESH_REJECTED = "REFRESH_REJECTED";
   public static final String DELETION_CONFIRMATION_INVALID = "DELETION_CONFIRMATION_INVALID";
+  public static final String DATA_RESET_CONFIRMATION_INVALID = "DATA_RESET_CONFIRMATION_INVALID";
   public static final String RATE_LIMITED = "RATE_LIMITED";
 
   private AuthErrorCodes() {}

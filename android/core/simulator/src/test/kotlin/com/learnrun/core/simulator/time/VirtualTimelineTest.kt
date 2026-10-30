@@ -3,11 +3,15 @@ package com.learnrun.core.simulator.time
 import com.learnrun.core.simulator.scenario.ScenarioClock
 import com.learnrun.core.simulator.time.VirtualTimeline.Phase
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -16,6 +20,8 @@ import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneId
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
 
 // T019: 배속·도중 전환에서 deadline을 하나도 건너뛰지 않고, 일시정지 중에는 진행하지 않으며, 같은 시각 처리 순서가 고정된다.
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -167,5 +173,125 @@ class VirtualTimelineTest {
         assertEquals("done", finished)
         // 끝난 timeout의 deadline은 남지 않는다.
         assertNull(timeline.nextDeadlineMs())
+    }
+
+    // T117: 앱 재생은 엔진이 다른 스레드에서 돈다. 한 번에 여러 초를 진행해도 깨운 코루틴이 다음 대기를 걸 때까지 기다려 1초 tick을 빠뜨리지 않는다.
+    @Test
+    fun `다른 스레드의 1초 tick은 한 번에 여러 초를 진행해도 하나도 빠지지 않는다`() {
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            val timeline = VirtualTimeline(origin, wakeSettleMs = 2_000)
+            val ticks = CopyOnWriteArrayList<Long>()
+            val job =
+                CoroutineScope(executor.asCoroutineDispatcher()).launch {
+                    while (ticks.size < 10) {
+                        timeline.waiter.delay(1_000 - timeline.nowMs % 1_000)
+                        Thread.sleep(5) // 엔진 tick 처리 시간
+                        ticks += timeline.nowMs
+                    }
+                }
+            awaitDeadline(timeline)
+
+            timeline.advanceTo(10_000)
+
+            assertEquals((1..10).map { it * 1_000L }, ticks.toList())
+            runBlocking { withTimeout(2_000) { job.join() } }
+        } finally {
+            executor.shutdownNow()
+        }
+    }
+
+    @Test
+    fun `깨운 코루틴이 다음 대기를 걸지 않으면 상한 시간만 기다리고 진행한다`() {
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            val timeline = VirtualTimeline(origin, wakeSettleMs = 100)
+            val gate = CompletableDeferred<Unit>()
+            val job =
+                CoroutineScope(executor.asCoroutineDispatcher()).launch {
+                    timeline.waiter.delay(1_000)
+                    gate.await()
+                }
+            awaitDeadline(timeline)
+
+            val started = System.nanoTime()
+            timeline.advanceTo(5_000)
+            val tookMs = (System.nanoTime() - started) / 1_000_000
+
+            assertEquals(5_000L, timeline.nowMs)
+            assertTrue(tookMs in 100..1_500, "걸린 시간 ${tookMs}ms")
+            job.cancel()
+        } finally {
+            executor.shutdownNow()
+        }
+    }
+
+    @Test
+    fun `다른 스레드에 넘긴 입력은 처리를 마칠 때까지 같은 시각 tick보다 먼저 끝난다`() {
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            val timeline = VirtualTimeline(origin, wakeSettleMs = 2_000)
+            val handled = CopyOnWriteArrayList<Long>()
+            val seenAtTick = mutableListOf<Int>()
+            (1..5).forEach { second ->
+                timeline.schedule(second * 1_000L, Phase.INPUT) {
+                    val at = timeline.nowMs
+                    timeline.handOff(1)
+                    executor.execute {
+                        Thread.sleep(20) // 엔진이 입력을 처리하는 시간
+                        handled += at
+                        timeline.handled()
+                    }
+                }
+                timeline.schedule(second * 1_000L, Phase.TICK) { seenAtTick += handled.size }
+            }
+
+            timeline.advanceTo(5_000)
+
+            assertEquals(listOf(1, 2, 3, 4, 5), seenAtTick)
+        } finally {
+            executor.shutdownNow()
+        }
+    }
+
+    @Test
+    fun `처리 완료가 오지 않으면 상한 시간만 기다리고 상한이 0이면 기다리지 않는다`() {
+        val capped = VirtualTimeline(origin, wakeSettleMs = 100)
+        capped.schedule(1_000, Phase.INPUT) { capped.handOff(1) }
+        val started = System.nanoTime()
+        capped.advanceTo(2_000)
+        val tookMs = (System.nanoTime() - started) / 1_000_000
+        assertTrue(tookMs in 100..1_500, "걸린 시간 ${tookMs}ms")
+
+        val jvm = VirtualTimeline(origin)
+        jvm.schedule(1_000, Phase.INPUT) { jvm.handOff(1) }
+        val jvmStarted = System.nanoTime()
+        jvm.advanceTo(2_000)
+        assertTrue((System.nanoTime() - jvmStarted) / 1_000_000 < 100)
+    }
+
+    @Test
+    fun `가상 대기에 들어간 코루틴이 있는지 알려 주고 입력 deadline은 세지 않는다`() {
+        val dispatcher = StandardTestDispatcher()
+        val scope = TestScope(dispatcher)
+        val timeline = VirtualTimeline(origin, settle = { scope.runCurrent() })
+        timeline.schedule(500, Phase.INPUT) {}
+        assertTrue(!timeline.hasSleepingWaiter())
+
+        val job = scope.launch { timeline.waiter.delay(1_000) }
+        scope.runCurrent()
+        assertTrue(timeline.hasSleepingWaiter())
+
+        timeline.advanceTo(1_000)
+        assertTrue(!timeline.hasSleepingWaiter())
+        assertTrue(job.isCompleted)
+    }
+
+    private fun awaitDeadline(timeline: VirtualTimeline) {
+        val until = System.nanoTime() + 2_000_000_000L
+        while (timeline.nextDeadlineMs() == null) {
+            check(System.nanoTime() < until) { "대기가 등록되지 않았다" }
+            Thread.sleep(1)
+        }
     }
 }
