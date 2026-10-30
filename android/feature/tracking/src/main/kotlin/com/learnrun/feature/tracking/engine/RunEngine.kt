@@ -827,6 +827,12 @@ class RunEngine(
     private suspend fun checkpoint(nowNanos: Long) {
         autoPauseChanged = false
         drain()
+        // 저장은 suspend라 그 사이 같은 엔진 스레드에서 위치·걸음 입력이 더 쌓일 수 있다. 이번 patch에 넣은 곳까지만 저장됐다고 표시해야
+        // 그 입력이 다음 저장에 들어간다. 저장 뒤 크기로 옮기면 그 점은 저장되지 않고, 복구 뒤 seq(목록 크기)가 저장된 seq와 겹친다.
+        val pointsUpTo = routePoints.size
+        val splitsUpTo = allSplits.size
+        val cadenceUpTo = cadence.saveMark()
+        val logsUpTo = unsavedLogs.size
         val patch =
             TrackingPatch(
                 elapsedMs = elapsedMs,
@@ -836,12 +842,12 @@ class RunEngine(
                 distanceMeters = distanceMeters,
                 averagePaceSecPerKm = averagePace(),
                 stepCount = cadence.stepCount,
-                routePoints = routePoints.subList(savedPoints, routePoints.size).toList(),
-                splits = allSplits.subList(savedSplits, allSplits.size).toList(),
-                cadenceSamples = cadence.unsavedSamples(),
-                heartRateSamples = cadence.unsavedHeartRates(),
+                routePoints = routePoints.subList(savedPoints, pointsUpTo).toList(),
+                splits = allSplits.subList(savedSplits, splitsUpTo).toList(),
+                cadenceSamples = cadence.unsavedSamples(cadenceUpTo),
+                heartRateSamples = cadence.unsavedHeartRates(cadenceUpTo),
                 pauses = pauses.toList(),
-                voiceLogs = unsavedLogs.toList(),
+                voiceLogs = unsavedLogs.subList(0, logsUpTo).toList(),
                 segments = segments.toList(),
                 goalCompletedAt = goalCompletedAt,
                 cadenceValid = cadence.valid,
@@ -851,10 +857,10 @@ class RunEngine(
         // 실패하면(예외 포함) 저장 지점을 옮기지 않아 다음 tick에 같은 내용을 다시 쓴다.
         if (guarded { store.checkpoint(record, patch) } is DomainResult.Success) {
             session = record
-            savedPoints = routePoints.size
-            savedSplits = allSplits.size
-            cadence.markSaved()
-            unsavedLogs.clear()
+            savedPoints = pointsUpTo
+            savedSplits = splitsUpTo
+            cadence.markSaved(cadenceUpTo)
+            unsavedLogs.subList(0, logsUpTo).clear()
             lastCheckpointNanos = nowNanos
         }
     }
