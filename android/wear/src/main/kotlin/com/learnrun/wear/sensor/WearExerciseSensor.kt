@@ -5,7 +5,6 @@ import androidx.health.services.client.ExerciseUpdateCallback
 import androidx.health.services.client.HealthServices
 import androidx.health.services.client.data.Availability
 import androidx.health.services.client.data.DataType
-import androidx.health.services.client.data.ExerciseConfig
 import androidx.health.services.client.data.ExerciseLapSummary
 import androidx.health.services.client.data.ExerciseType
 import androidx.health.services.client.data.ExerciseUpdate
@@ -125,7 +124,7 @@ class WearExerciseSensor(
     suspend fun startStandalone() {
         client.setUpdateCallback(callback)
         try {
-            client.startExercise(STANDALONE_CONFIG)
+            client.startExercise(exerciseConfig(standalone = true) { client.getCapabilitiesAsync().await() })
         } catch (e: Exception) {
             client.clearUpdateCallbackAsync(callback)
             throw e
@@ -135,7 +134,7 @@ class WearExerciseSensor(
     override suspend fun start() {
         client.setUpdateCallback(callback)
         try {
-            client.startExercise(CONFIG)
+            client.startExercise(exerciseConfig(standalone = false) { client.getCapabilitiesAsync().await() })
         } catch (e: Exception) {
             // 시작하지 못하면 콜백을 남겨 두지 않는다. 실패는 router가 REJECTED로 phone에 알린다.
             client.clearUpdateCallbackAsync(callback)
@@ -165,14 +164,6 @@ class WearExerciseSensor(
         // Health Services LocationData.ALTITUDE_UNAVAILABLE과 같은 값. companion이 internal이라 직접 쓴다.
         const val ALTITUDE_UNAVAILABLE = Double.MAX_VALUE
         const val UNKNOWN_ACCURACY_METERS = 1_000.0
-
-        val STANDALONE_CONFIG: ExerciseConfig =
-            ExerciseConfig
-                .builder(ExerciseType.RUNNING)
-                .setDataTypes(setOf(DataType.HEART_RATE_BPM, DataType.STEPS_PER_MINUTE, DataType.LOCATION, DataType.SPEED))
-                .setIsAutoPauseAndResumeEnabled(false)
-                .setIsGpsEnabled(true)
-                .build()
 
         suspend fun <T> ListenableFuture<T>.await(): T =
             suspendCancellableCoroutine { continuation ->
@@ -207,14 +198,6 @@ class WearExerciseSensor(
         /** Doppler 속도. 위치와 다른 시각으로 오므로 따로 낸다. */
         fun toSpeeds(update: ExerciseUpdate): List<Pair<Long, Double>> =
             update.latestMetrics.getData(DataType.SPEED).map { it.nanos() to it.value.toDouble() }
-
-        val CONFIG: ExerciseConfig =
-            ExerciseConfig
-                .builder(ExerciseType.RUNNING)
-                .setDataTypes(setOf(DataType.HEART_RATE_BPM, DataType.STEPS_PER_MINUTE))
-                .setIsAutoPauseAndResumeEnabled(false)
-                .setIsGpsEnabled(false)
-                .build()
 
         val UNTRUSTED_STATUS =
             setOf(HeartRateAccuracy.SensorStatus.UNRELIABLE, HeartRateAccuracy.SensorStatus.NO_CONTACT)
