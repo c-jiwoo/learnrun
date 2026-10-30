@@ -24,6 +24,7 @@ import com.learnrun.core.data.watch.WatchBackfillCoordinator
 import com.learnrun.core.data.watch.WatchClockAnchor
 import com.learnrun.core.data.watch.WatchClockStore
 import com.learnrun.core.data.watch.WatchHeartRateWriter
+import com.learnrun.core.data.watch.WatchLatencyTrace
 import com.learnrun.core.data.watch.WatchLinkStore
 import com.learnrun.core.data.watch.WatchLiveDataSource
 import com.learnrun.core.data.watch.WatchPermissionCoordinator
@@ -163,7 +164,8 @@ abstract class WatchModule {
 
         @Provides
         @Singleton
-        fun watchLiveDataSource(channel: GmsWatchMessageChannel): WatchLiveDataSource = WatchLiveDataSource(channel)
+        fun watchLiveDataSource(channel: GmsWatchMessageChannel): WatchLiveDataSource =
+            WatchLiveDataSource(channel, WatchLatencyTrace.forBuild())
 
         @Provides
         @Singleton
