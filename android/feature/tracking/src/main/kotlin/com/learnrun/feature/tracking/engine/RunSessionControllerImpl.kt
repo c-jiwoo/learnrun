@@ -260,6 +260,9 @@ class RunSessionControllerImpl
                 } catch (e: CancellationException) {
                     closingRecoveryFlow.value = previous
                     throw e
+                } catch (_: Exception) {
+                    // Room 예외도 실패로 보여 줘야 재시도 버튼이 나온다. 저장 중 표시로 남기지 않는다.
+                    DomainResult.Failure(DomainError.Unavailable())
                 }
             when (result) {
                 is DomainResult.Failure -> {

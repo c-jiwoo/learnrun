@@ -167,6 +167,9 @@ class RunEngine(
     private var autoPauseChanged = false
     private var finalTracking: Tracking? = null
 
+    // 종료 직전 중간 저장이 실패했으면 그 시각. 재시도 때 먼저 다시 써야 확정 전에 죽어도 마지막 진행분까지 복구한다.
+    private var unsavedFinishNanos: Long? = null
+
     // 처음 종료를 시작한 사유. 재시도는 이 사유로 한다.
     private var finishReason: FinishReason? = session.finishReason
 
@@ -584,6 +587,7 @@ class RunEngine(
         if (finalTracking != null) {
             // 첫 FINISH 전송이 끊김으로 실패했을 수 있다. 저장 재시도도 같은 종료 의도를 워치에 다시 알린다.
             emit(RunEvent.Finishing(finishReason ?: requested))
+            unsavedFinishNanos?.let { if (checkpoint(it)) unsavedFinishNanos = null }
             return persist()
         }
         val reason = finishReason ?: requested
@@ -598,7 +602,7 @@ class RunEngine(
         publish(sampleAt(nowNanos))
         awaitVoiceStarted()
         // 최종 요약 검증·확정이 실패해도 마지막 10초 이후의 유효한 진행분은 복구할 수 있게 먼저 쓴다.
-        checkpoint(nowNanos)
+        if (!checkpoint(nowNanos)) unsavedFinishNanos = nowNanos
         finalTracking = buildFinal(reason, nowNanos)
         return persist()
     }
@@ -836,7 +840,8 @@ class RunEngine(
 
     // ---------- 저장 ----------
 
-    private suspend fun checkpoint(nowNanos: Long) {
+    /** 저장에 성공하면 true. */
+    private suspend fun checkpoint(nowNanos: Long): Boolean {
         autoPauseChanged = false
         drain()
         // 저장은 suspend라 그 사이 같은 엔진 스레드에서 위치·걸음 입력이 더 쌓일 수 있다. 이번 patch에 넣은 곳까지만 저장됐다고 표시해야
@@ -867,14 +872,14 @@ class RunEngine(
             )
         val record = sessionRecord(nowNanos)
         // 실패하면(예외 포함) 저장 지점을 옮기지 않아 다음 tick에 같은 내용을 다시 쓴다.
-        if (guarded { store.checkpoint(record, patch) } is DomainResult.Success) {
-            session = record
-            savedPoints = pointsUpTo
-            savedSplits = splitsUpTo
-            cadence.markSaved(cadenceUpTo)
-            unsavedLogs.subList(0, logsUpTo).clear()
-            lastCheckpointNanos = nowNanos
-        }
+        if (guarded { store.checkpoint(record, patch) } !is DomainResult.Success) return false
+        session = record
+        savedPoints = pointsUpTo
+        savedSplits = splitsUpTo
+        cadence.markSaved(cadenceUpTo)
+        unsavedLogs.subList(0, logsUpTo).clear()
+        lastCheckpointNanos = nowNanos
+        return true
     }
 
     private fun drain() {

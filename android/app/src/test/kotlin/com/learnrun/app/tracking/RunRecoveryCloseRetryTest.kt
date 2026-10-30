@@ -3,6 +3,7 @@ package com.learnrun.app.tracking
 import android.app.Application
 import com.learnrun.app.watch.RunControllerHarness
 import com.learnrun.core.data.tracking.RunCheckpointWriter
+import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.LocationPermission
@@ -64,6 +65,35 @@ class RunRecoveryCloseRetryTest {
 
     @Test(timeout = 30_000)
     fun `명시적 복구 FINISH 저장 실패도 계획을 유지하고 finish로 확정한다`() = verifyRetry(finishing = false)
+
+    @Test(timeout = 30_000)
+    fun `복구 확정 중 Room 예외가 나도 저장 중으로 멈추지 않고 재시도할 수 있는 실패로 남긴다`() =
+        runBlocking {
+            val startedAt = harness.clock.now().minusSeconds(90)
+            val request = TrackingStarts.maintenance25Min(startedAt = startedAt).copy(startedAt = startedAt)
+            assertTrue(harness.runs.start(request) is DomainResult.Success)
+            val runId = requireNotNull(request.runId)
+            val record = harness.runs.observe(runId).first()!!
+            val session =
+                RunSessions.fresh(RunContext.of(record), harness.clock, harness.monotonic, TrackingRuleConfig.DEFAULT).copy(
+                    state = RunSessionState.FINISHING,
+                    finishReason = FinishReason.USER,
+                )
+            val store = RunCheckpointWriter(harness.databases, harness.runs, RecordingSyncCoordinator())
+            assertEquals(DomainResult.Success(Unit), store.checkpoint(session, null))
+            val controller = harness.controller()
+            val db = harness.databases.require()
+            // run 조회가 SQLiteException을 던지게 한다. 복구 행(run_sessions)은 그대로 읽힌다.
+            db.openHelper.writableDatabase.execSQL("ALTER TABLE runs RENAME TO runs_hidden")
+            try {
+                controller.checkRecovery()
+
+                assertTrue(controller.closingRecovery.value?.error is DomainError.Unavailable)
+                assertEquals(RunSessionState.FINISHING, store.active()!!.state)
+            } finally {
+                db.openHelper.writableDatabase.execSQL("ALTER TABLE runs_hidden RENAME TO runs")
+            }
+        }
 
     private fun verifyRetry(finishing: Boolean) =
         runBlocking {
