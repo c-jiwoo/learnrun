@@ -13,7 +13,9 @@ import com.learnrun.core.domain.watch.WatchPrepEnvelope
 import com.learnrun.core.domain.watch.WatchRunCommand
 import com.learnrun.core.domain.watch.WatchRunCommandType
 import com.learnrun.core.domain.watch.WatchRunRecordAck
+import com.learnrun.wear.sensor.WearSensorSample
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.logging.Logger
@@ -32,6 +34,11 @@ interface WearMeasurement {
     suspend fun resume()
 
     suspend fun end()
+}
+
+/** 측정 세션 조작에 더해 측정 샘플을 낸다. 샘플 Flow는 세션이 끝나면 남은 샘플을 다 낸 뒤 끝난다. */
+interface WearSampleSource : WearMeasurement {
+    fun samples(): Flow<WearSensorSample>
 }
 
 /**

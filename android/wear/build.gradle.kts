@@ -65,12 +65,6 @@ android {
         buildConfig = true
         compose = true
     }
-
-    // Health Services 값 객체(SampleDataPoint·ExerciseConfig)가 기본 인자로 Bundle을 만든다. JVM 테스트에서 대역 운동 클라이언트로
-    // 센서 시작·종료 순서를 보려고 android.jar 스텁이 예외 대신 기본값을 돌려주게 한다.
-    testOptions {
-        unitTests.isReturnDefaultValues = true
-    }
 }
 
 androidComponents {

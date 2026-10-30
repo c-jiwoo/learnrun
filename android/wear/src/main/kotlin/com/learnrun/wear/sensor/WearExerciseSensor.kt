@@ -7,7 +7,6 @@ import androidx.health.services.client.ExerciseUpdateCallback
 import androidx.health.services.client.HealthServices
 import androidx.health.services.client.data.Availability
 import androidx.health.services.client.data.DataType
-import androidx.health.services.client.data.ExerciseConfig
 import androidx.health.services.client.data.ExerciseLapSummary
 import androidx.health.services.client.data.ExerciseTrackedStatus
 import androidx.health.services.client.data.ExerciseType
@@ -25,7 +24,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.learnrun.core.domain.tracking.LocationFix
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.domain.watch.HeartRatePolicy
-import com.learnrun.wear.connection.WearMeasurement
+import com.learnrun.wear.connection.WearSampleSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
@@ -79,9 +78,9 @@ enum class WearGpsState {
  */
 class WearExerciseSensor internal constructor(
     private val client: ExerciseClient,
-    // 테스트는 JVM에서 만들 수 있는 구성을 넘긴다. 없으면 기기 지원 범위를 보고 만든다.
-    private val configFor: (suspend (standalone: Boolean) -> ExerciseConfig)? = null,
-) : WearMeasurement {
+    // 운동 시작 호출. 테스트는 ExerciseConfig(JVM 스텁에 없는 Bundle을 씀)를 만들지 않도록 대역을 넘긴다.
+    private val startOverride: (suspend (standalone: Boolean) -> Unit)? = null,
+) : WearSampleSource {
     constructor(context: Context) : this(HealthServices.getClient(context.applicationContext).exerciseClient)
 
     // 샘플 사이에 세션 끝 표시를 같은 순서로 넣는다. 끝 표시 뒤 샘플 Flow가 끝난다.
@@ -89,6 +88,10 @@ class WearExerciseSensor internal constructor(
 
     @Volatile
     private var endedSignal: CompletableDeferred<Unit>? = null
+
+    // 우리가 시작한 운동(휴대폰+워치 또는 워치만)이 진행 중이다. 그동안은 시작 실패를 고치려고 운동을 끝내지 않는다.
+    @Volatile
+    private var sessionActive = false
     private val fixes = MutableSharedFlow<LocationFix>(extraBufferCapacity = SAMPLE_BUFFER)
     private val speedUpdates = MutableSharedFlow<Pair<Long, Double>>(extraBufferCapacity = SAMPLE_BUFFER)
     private val gps = MutableStateFlow(WearGpsState.SEARCHING)
@@ -168,7 +171,7 @@ class WearExerciseSensor internal constructor(
      * 구독자가 잠깐 늦어도 [EVENT_BUFFER]개까지는 버퍼에 남는다. 구독은 [start]보다 먼저 해야 한다.
      * [end]가 세션을 끝내면 그때까지 받은 샘플을 다 낸 뒤 Flow가 끝난다.
      */
-    fun samples(): Flow<WearSensorSample> =
+    override fun samples(): Flow<WearSensorSample> =
         updates
             .takeWhile { it is SensorEvent.Sample }
             .map { (it as SensorEvent.Sample).value }
@@ -207,6 +210,11 @@ class WearExerciseSensor internal constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (first: Exception) {
+            // 우리 운동이 이미 돌고 있으면(예: 워치만 달리기 중) 끝내지 않는다. 사용자의 기록을 지키려고 다시 시도하지 않는다.
+            if (sessionActive) {
+                logger.warning("운동 시작 실패, 진행 중인 우리 운동이 있어 다시 시도하지 않음 standalone=$standalone: ${first.javaClass.name}")
+                throw first
+            }
             logger.warning("운동 시작 실패, 한 번 다시 시도 standalone=$standalone: ${first.javaClass.name}: ${first.message}")
             endLingeringExercise()
             startSession(standalone)
@@ -216,13 +224,14 @@ class WearExerciseSensor internal constructor(
     private suspend fun startSession(standalone: Boolean) {
         client.setUpdateCallback(callback)
         try {
-            val config = configFor?.invoke(standalone) ?: exerciseConfig(standalone) { client.getCapabilitiesAsync().await() }
-            client.startExercise(config)
+            startOverride?.invoke(standalone)
+                ?: client.startExercise(exerciseConfig(standalone) { client.getCapabilitiesAsync().await() })
         } catch (e: Exception) {
             // 시작하지 못하면 콜백을 남겨 두지 않는다.
             clearCallback()
             throw e
         }
+        sessionActive = true
     }
 
     // 프로세스가 죽기 전에 시작한 우리 운동이 남아 있으면 새 운동을 시작하지 못할 수 있다. 끝남을 짧게 기다린 뒤 다시 시작한다.
@@ -301,6 +310,7 @@ class WearExerciseSensor internal constructor(
             if (withTimeoutOrNull(ENDED_WAIT_MS) { ended.await() } == null) logger.warning("운동 끝남 업데이트를 받지 못함")
         } finally {
             endedSignal = null
+            sessionActive = false
             updates.tryEmit(SensorEvent.SessionEnded)
             clearCallback()
         }
@@ -311,6 +321,7 @@ class WearExerciseSensor internal constructor(
         try {
             client.endExercise()
         } finally {
+            sessionActive = false
             updates.tryEmit(SensorEvent.SessionEnded)
             clearCallback()
         }
@@ -342,7 +353,9 @@ class WearExerciseSensor internal constructor(
         const val EVENT_BUFFER = 4_096
         const val SAMPLE_BUFFER = 256
         const val FLUSH_WAIT_MS = 2_000L
-        const val ENDED_WAIT_MS = 5_000L
+
+        // 끝남을 기다리는 동안 메시지 큐가 멈추므로 짧게 둔다. 못 받으면 마지막 묶음 일부를 잃을 수 있다.
+        const val ENDED_WAIT_MS = 3_000L
 
         // phone은 시작 확인을 10초 기다린다. 다시 시작할 시간을 남긴다.
         const val LINGERING_END_WAIT_MS = 3_000L
