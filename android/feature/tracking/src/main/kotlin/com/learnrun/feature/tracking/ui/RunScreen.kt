@@ -204,7 +204,7 @@ fun RunScreen(
     kakaoMap: KakaoRunMapRenderer? = null,
     onMapError: () -> Unit = {},
 ) {
-    val values = extras ?: RunDemo.extras
+    val values = runExtrasOf(state.snapshot, extras ?: RunDemo.extras)
     var panel by rememberSaveable { mutableStateOf(initialPanel) }
     var coachingMuted by rememberSaveable { mutableStateOf(initialCoachingMuted) }
     // 목표 도달 카드에서 "계속 달리기"를 눌렀으면 다시 띄우지 않는다.
@@ -575,9 +575,23 @@ internal fun streakOf(
 ): Streak? {
     if (snapshot.kind == RunKind.INTERVAL) return null
     val remaining = snapshot.remaining as? Remaining.Time ?: return null
-    // 시간 축 남은 시간은 지금 연속 구간 기준이다(Remaining). 목표에서 빼면 이어 달린 시간이다.
-    val current = (values.streakGoalMs - remaining.ms).coerceIn(0, values.streakGoalMs)
-    return Streak(values.streakSegment, values.streakGoalMs, current, maxOf(values.bestStreakMs ?: current, current))
+    val goal = snapshot.continuousGoalMs ?: values.streakGoalMs
+    // 엔진이 지금 연속 구간 값을 주면 그대로 쓴다. 없으면 시간 축 남은 시간(지금 연속 구간 기준)을 목표에서 빼 구한다.
+    val current = (snapshot.currentContinuousMs ?: (goal - remaining.ms)).coerceIn(0, goal)
+    val best = snapshot.maxContinuousMs ?: values.bestStreakMs
+    return Streak(values.streakSegment, goal, current, maxOf(best ?: current, current))
+}
+
+/**
+ * 연속 구간 목표·최고 연속은 엔진 snapshot 값을 먼저 쓴다. [RunDemo.extras]의 22분은 화면 뼈대용 값이라
+ * 실제 달리기 목표(GoalSnapshot)와 다르다.
+ */
+internal fun runExtrasOf(
+    snapshot: RunSessionSnapshot?,
+    base: RunExtras,
+): RunExtras {
+    val goal = snapshot?.continuousGoalMs ?: return base
+    return base.copy(streakGoalMs = goal, bestStreakMs = snapshot.maxContinuousMs ?: base.bestStreakMs)
 }
 
 /** 가장 크게 보여 줄 남은 값과 연속 구간 진행. 멈춤(판정 제외)이면 오른쪽에 상태 태그를 둔다. */
