@@ -32,7 +32,7 @@
 | revision, updatedAt, changeSeq | 001 서버 메타데이터 | 서버 발급. |
 | syncState | 001과 같은 enum | Room 전용. |
 
-- 상태 전이: 생성 뒤 값 변경·삭제 없음(append-only). 같은 HC 기록 재수신은 기존 행을 유지하고 새 행을 만들지 않는다(013 FR-029). 계정 삭제 때 001 purge로 지운다.
+- 상태 전이: 생성 뒤 값 변경·삭제 없음(append-only). 같은 HC 기록 재수신은 기존 행을 유지하고 새 행을 만들지 않는다(013 FR-029). 탈퇴 때 001 purge로 지운다.
 - 일별 대표값(`DailyWeight`)은 저장하지 않는 조회 값이다: `{localDate, weightKg, source, recordId}`. 같은 날 MANUAL 중 `measuredAt` 최신, 없으면 HEALTH_CONNECT 중 최신.
 - 프로필 반영: `WeightRecordRepository`가 체중 쓰기의 유일한 원본이다. 체중 기록 insert와 같은 `core/data` Room 트랜잭션에서 `CurrentWeightPolicy`가 전체 기록 중 최신 `localDate`의 일별 대표값을 001 `UserProfile.currentWeightKg` 후보로 정하고, 값이 다를 때만 프로필을 바꾸고 profile patch를 outbox에 넣는다. 002·013은 `currentWeightKg`를 직접 patch하지 않는다. 이미 시작한 run의 `RunStartSnapshot.weightKg`·칼로리는 바뀌지 않는다.
 
@@ -43,7 +43,7 @@
 | id, userId | Id, Id | |
 | targetKey | String | `ComparisonTarget.key`. `(userId, targetKey)` unique. |
 | catalogVersion | String | 만들 때의 catalog 버전. |
-| runId | Id | 처음 넘은 달리기. 같은 계정의 run만. |
+| runId | Id | 처음 넘은 러닝. 같은 계정의 run만. |
 | cumulativeBeforeMeters, cumulativeAfterMeters | Meters, Meters | before < targetDistance ≤ after. |
 | reachedAt | Instant | 이정표를 만든 시각. |
 | celebratedAt | Instant? | 009가 축하를 보여 준 시각. null → 값으로 한 번만. |
@@ -97,7 +97,7 @@
 
 001 RunRecord·start snapshot·report·judgement 값을 그대로 담는다. 추가 계산 없이 다음만 조합한다.
 
-- `startConditions`: 당시 축·현재 단계·선택 단계·도전 대상·목표(001 snapshot). 현재 stage로 바꾸지 않는다.
+- `startConditions`: 당시 축·현재 스테이지·선택 스테이지·도전 대상·목표(001 snapshot). 현재 stage로 바꾸지 않는다.
 - `distance`, `elapsedMs`, `movingMs`, `averagePace?`, `splits`(1km·잔여), `stepCount?`, `cadence?`(RunCadenceSummary, 없으면 "측정 안 됨"), `calories: {kcal?, weightSource}`("추정" 표시).
 - `durationAxis?`: 이어 달리는 시간 축이면 `{movingMs, maxContinuousMovingMs?, durationGoalAchieved?}`. 과거 null은 "정보 없음".
 - `inRangeTimeRatio?`("목표 페이스로 달린 시간"), `passed?`, `judgementStatus`, `promotionApplied`, `perceivedExertion?`.
@@ -117,7 +117,7 @@
 | splitPaces | List<`{index, paceSecPerKm, sampleCount}`> | 완성 구간이 있는 index만 |
 | weekStart | LocalDate | 현재 시간대 이번 주 월요일 |
 | dailyDistances | 7 × `{date, meters}` | belongingWeek = weekStart, 측정 포함, 없는 날 0 |
-| weeklyCompleted, weeklyTarget | Int?, Int? | 004 주간 달리기 안내. stage 없으면 null + 미완료 절차 안내 |
+| weeklyCompleted, weeklyTarget | Int?, Int? | 004 주간 러닝 안내. stage 없으면 null + 미완료 절차 안내 |
 | weeklyCaloriesKcal, caloriesMissingCount, defaultWeightUsed | Double, Int, Boolean | belongingWeek = weekStart |
 
 ### 7.4 성장 비교점 — GrowthPoint / GrowthSeries
@@ -181,13 +181,13 @@
 | supplementedAt | JSONB | 영역별(`start`, `tracking`, `report`, `judgement`, `heartRate`) 마지막 보충 시각. |
 | createdAt, updatedAt, expiresAt | Instant | expiresAt = createdAt + 2년. 보충으로 바꾸지 않는다. |
 
-- 금지 필드: userId, runId, 원본 사다리 식별자, 닉네임, 좌표·경로 점, 연락처, 사진, 원본 달리기의 절대 날짜·시각. DTO·테이블에 필드 자체가 없다. FR-039의 동의·생성·갱신·보충·만료 관리 시각은 보존한다.
-- 상태 전이: `없음 → ACTIVE`(생성) → 보충은 같은 행 update → `DELETED`(행 삭제: 철회·만료·계정 삭제). 삭제 뒤 같은 run 이벤트가 와도 현재 동의·계정 상태와 보관 만료 표식으로 재생성을 막는다.
-- 다음 달리기 연결: 같은 pseudonymKey 안에서 `sequenceIndex` 다음 기록. 삽입·삭제 때 앞 기록의 `nextRun`을 다시 계산한다. 다른 pseudonymKey(재동의 전후)와는 잇지 않는다.
+- 금지 필드: userId, runId, 원본 사다리 식별자, 닉네임, 좌표·경로 점, 연락처, 사진, 원본 러닝의 절대 날짜·시각. DTO·테이블에 필드 자체가 없다. FR-039의 동의·생성·갱신·보충·만료 관리 시각은 보존한다.
+- 상태 전이: `없음 → ACTIVE`(생성) → 보충은 같은 행 update → `DELETED`(행 삭제: 철회·만료·탈퇴). 삭제 뒤 같은 run 이벤트가 와도 현재 동의·계정 상태와 보관 만료 표식으로 재생성을 막는다.
+- 다음 러닝 연결: 같은 pseudonymKey 안에서 `sequenceIndex` 다음 기록. 삽입·삭제 때 앞 기록의 `nextRun`을 다시 계산한다. 다른 pseudonymKey(재동의 전후)와는 잇지 않는다.
 
 ## 9. 가명 대응표 — 서버 `training_link` schema
 
-`PseudonymLink`: `id`, `userId`, `trainingConsentId`(unique), `pseudonymKey`(unique), `createdAt`, `revokedAt?`, `purgeDueAt?`. 철회 반영 때 `revokedAt`, `purgeDueAt = 반영 시각 + 24h`. 계정 삭제는 `purgeDueAt = min(기존, 001 purgeAt)`.
+`PseudonymLink`: `id`, `userId`, `trainingConsentId`(unique), `pseudonymKey`(unique), `createdAt`, `revokedAt?`, `purgeDueAt?`. 철회 반영 때 `revokedAt`, `purgeDueAt = 반영 시각 + 24h`. 탈퇴는 `purgeDueAt = min(기존, 001 purgeAt)`.
 
 `PseudonymRunLink`: `runId`(unique), `pseudonymLinkId`, `sourceRefKey`(unique), `runStartedAt`. 다음 기록 연결 계산에만 쓰인다.
 
@@ -204,7 +204,7 @@
 
 | 데이터 | 소유 | 011 사용 |
 | --- | --- | --- |
-| 주간 달리기 안내(완료 수·주간 빈도) | 004 | 이번 주 N/M, 012와 같은 값 |
+| 주간 러닝 안내(완료 수·주간 빈도) | 004 | 이번 주 N/M, 012와 같은 값 |
 | 기록 카드(PHOTO/AUTO) | 009 | 앨범 칸 종류·원본 보기 |
 | 체감 강도 후속 수정 | 009(report 영역) | 상세에서 입력, 009 use case 호출 |
 | AI 피드백 상태·문장 | 010 | 상세 표시, 재요청 없음 |

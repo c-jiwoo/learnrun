@@ -4,7 +4,7 @@ Epic: S15P31E104-217
 
 **Input**: `specs/011-my-records/`의 spec.md, plan.md, research.md, data-model.md, contracts/(android-records.md, openapi.yaml), quickstart.md
 
-**Prerequisites**: 001 Setup·Foundational 완료(Gradle·서버 프로젝트, Room·outbox·cursor 동기화, `RunRepository`·`StageRepository`·`ProfileRepository`·`ConsentRepository`, `core/fixtures`의 `SampleRunGenerator`)와 001 계약 1.1.0(`RunCompleted(runId, origin)` Flow, 서버 `RunAreaApplied`·동의 철회·계정 삭제 `ApplicationEvent`, `MeasurementResult.estimatedTargetTimeMs`)
+**Prerequisites**: 001 Setup·Foundational 완료(Gradle·서버 프로젝트, Room·outbox·cursor 동기화, `RunRepository`·`StageRepository`·`ProfileRepository`·`ConsentRepository`, `core/fixtures`의 `SampleRunGenerator`)와 001 계약 1.1.0(`RunCompleted(runId, origin)` Flow, 서버 `RunAreaApplied`·동의 철회·탈퇴 `ApplicationEvent`, `MeasurementResult.estimatedTargetTimeMs`)
 
 **Tests**: quickstart.md의 시나리오 이름을 테스트 이름 접두어로 쓴다. SC-002·SC-003·SC-004·SC-006~SC-013이 "100% 일치"·"0건"을 요구하므로 각 phase의 테스트 task를 구현보다 먼저 두고, 먼저 실패하는 것을 확인한 뒤 구현한다.
 
@@ -63,9 +63,9 @@ Epic: S15P31E104-217
 
 ---
 
-## Phase 3: User Story 1 - 지난 달리기를 목록에서 찾아 자세히 본다 (Priority: P1) 🎯 MVP (S15P31E104-220)
+## Phase 3: User Story 1 - 지난 러닝을 목록에서 찾아 자세히 본다 (Priority: P1) 🎯 MVP (S15P31E104-220)
 
-**Goal**: 저장된 달리기를 최신순으로 보고, 하나를 열어 001 기록 값 그대로의 상세·그래프·체감 강도 후속 입력·늦은 피드백·보상 내역을 본다.
+**Goal**: 저장된 러닝을 최신순으로 보고, 하나를 열어 001 기록 값 그대로의 상세·그래프·체감 강도 후속 입력·늦은 피드백·보상 내역을 본다.
 
 **Independent Test**: `RecordsScenarios`의 run 5개로 최신순 목록, 상세 값 100% 일치(SC-002), "그래프 보기"로 009 그래프 destination 호출을 확인한다(quickstart §1).
 
@@ -86,7 +86,7 @@ Epic: S15P31E104-217
 - [x] T029 [US1] `RecordsReadRepository`의 `pagedList`·`observeDetail`을 구현한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsReadRepositoryImpl.kt)
 - [x] T030 [US1] 목록 화면·ViewModel을 만든다. "새 결과"·"아직 올라가지 않음" 배지, 측정 유효·무효 이유·선택, "실력 재기"로 003 재측정 진입, 기록이 없을 때 온보딩(002)·첫 측정(005 측정 모드 시작)·시작 강도 선택(003) 중 미완료 절차로 안내 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/list/RecordsListScreen.kt, RecordsListViewModel.kt)
 - [x] T031 [US1] 나의 기록 상단 보상 헤더를 만든다. 012 누적 XP·현재·최고 연속 기록과 004 이번 주 완료 수/N을 읽기만 한다 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/list/RecordsHeader.kt)
-- [x] T032 [US1] 상세 화면·ViewModel을 만든다. 거리·총 시간·이동 시간·평균 페이스·1km 구간 페이스·걸음 수·케이던스("측정 안 됨")·칼로리("추정"), 당시 현재·선택 단계와 목표, "목표 페이스로 달린 시간"·통과·"판정 중", 시간 축 전체 이동/최대 연속/달성, 피드백 상태, XP 적립 내역. 진입 때 `markSeen(runId, RECORD_DETAIL)`, "그래프 보기"는 009 `ReportRoutes.metrics(runId)` (android/feature/records/src/main/kotlin/com/learnrun/feature/records/detail/RecordDetailScreen.kt, RecordDetailViewModel.kt)
+- [x] T032 [US1] 상세 화면·ViewModel을 만든다. 거리·총 시간·이동 시간·평균 페이스·1km 구간 페이스·걸음 수·케이던스("측정 안 됨")·칼로리("추정"), 당시 현재·선택 스테이지와 목표, "목표 페이스로 달린 시간"·통과·"판정 중", 시간 축 전체 이동/최대 연속/달성, 피드백 상태, XP 적립 내역. 진입 때 `markSeen(runId, RECORD_DETAIL)`, "그래프 보기"는 009 `ReportRoutes.metrics(runId)` (android/feature/records/src/main/kotlin/com/learnrun/feature/records/detail/RecordDetailScreen.kt, RecordDetailViewModel.kt)
 - [x] T033 [US1] 체감 강도 후속 입력을 만든다. 009 `updatePerceivedExertion`만 호출하고 판정·승급·사다리 선택은 다시 계산하지 않는다. 무효 측정은 입력을 요구하지 않고, 유효 측정의 미완료 사다리 선택은 003으로 이어 준다 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/detail/PerceivedExertionInput.kt)
 
 **Checkpoint**: fakeDebug에서 목록·상세가 독립적으로 동작한다. 이 상태가 MVP다.
@@ -105,7 +105,7 @@ Epic: S15P31E104-217
 
 - [x] T034 [P] [US2] `SevenDaySummaryCalculator` 단위 테스트: `AGG_PACE`(7:40/km), `CADENCE_WEIGHTED`(약 173.3SPM, 모두 결측이면 null), `SPLIT_AVG`(완성 구간 ≥ 999.5m만, 잔여 제외), 분모 0이면 null, `NO_RECENT` (android/core/domain/src/test/kotlin/com/learnrun/core/domain/records/SevenDaySummaryCalculatorTest.kt)
 - [x] T035 [P] [US2] 주간 Room 테스트: `WINDOW_7D`(저장된 localDate 기준), `WEEK_BARS`, `WEEK_4_OF_3`(측정 거리는 요일별에 포함, 완료 수는 004 값), `SUNDAY_WATCH_LATE`(belongingWeek 유지), `DUP_RESEND`, `RECOGNIZED_INVARIANT`(004 완료 수 = `stageRunRecognized=true` 수) (android/core/data/src/test/kotlin/com/learnrun/core/data/records/WeeklySummaryDaoTest.kt)
-- [x] T036 [P] [US2] Compose UI 테스트: 요약 카드 값, "최근 7일 기록이 없어요", "측정 안 됨", "이번 주 4/3회 완료"와 현재 단계 분리 표시, stage 없을 때 첫 측정·시작 강도 선택 안내 (android/feature/records/src/androidTest/kotlin/com/learnrun/feature/records/WeeklySummaryTest.kt)
+- [x] T036 [P] [US2] Compose UI 테스트: 요약 카드 값, "최근 7일 기록이 없어요", "측정 안 됨", "이번 주 4/3회 완료"와 현재 스테이지 분리 표시, stage 없을 때 첫 측정·시작 강도 선택 안내 (android/feature/records/src/androidTest/kotlin/com/learnrun/feature/records/WeeklySummaryTest.kt)
 - [x] T037 [P] [US2] `SUMMARY_500` 성능 테스트: run 500개(최근 7일 포함)에서 화면 진입 뒤 최근 7일 카드·이번 주 카드 값이 모두 보일 때까지 1초 이내(plan Performance Goals) (android/benchmark/src/main/kotlin/com/learnrun/benchmark/RecordsBenchmark.kt)
 
 ### Implementation for User Story 2
@@ -135,8 +135,8 @@ Epic: S15P31E104-217
 - [x] T044 [US3] `GrowthSeriesBuilder`를 구현한다. `SeriesKey(axis, metric, targetDistanceMeters?, configuration?)`로 묶고 같은 key 안에서만 선을 잇는다. 유효 측정만, 도전은 `kind = CHALLENGE`만 점으로 만들고 `valueState`·`judgementState`·`isFirstValid`·`isLatestValid`를 채운다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/GrowthSeriesBuilder.kt)
 - [x] T045 [US3] 기록 줄이기 `RECORD_ESTIMATE` 점을 001 계약 1.1.0 `MeasurementResult.estimatedTargetTimeMs`(003이 측정 때 계산해 저장)로 만든다. 011은 다시 계산하지 않고, 값이 null이면(목표 거리 이상 측정, 필드 추가 전 기록) 점을 만들지 않는다. 측정 거리는 `estimateSourceDistanceMeters`에 담는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/GrowthSeriesBuilder.kt)
 - [x] T046 [US3] 성장 query와 `observeGrowth`를 구현한다. 유효 `measurement_results`(`estimatedTargetTimeMs` 포함), 도전 run snapshot·judgement, 009 `TargetDistanceMeasurement`, `ladder_replacement_history`를 읽고, 기본 축은 현재 `StageState.axis`, stage가 없으면 최근 유효 측정의 축을 쓴다. 프로필에 새 축·목표가 저장됐어도 사다리 갱신 전에는 기존 사다리 축을 쓴다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsDao.kt, RecordsReadRepositoryImpl.kt)
-- [x] T047 [US3] 성장세 화면·ViewModel을 만든다. 축·목표 거리 선택과 이전 축 보기, 계열별 `LineChart`, 시간 축은 측정 구성별 "측정 지속 시간"과 별도 영역 "도전 이동 시간", 점 상세(당시 현재·선택·도전 단계, 목표, 판정·승급 반영), 기록 부족·정보 부족·실측 완주 없음 안내 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/growth/GrowthScreen.kt, GrowthViewModel.kt)
-- [x] T048 [US3] 사다리 교체 이력 목록을 성장세 화면 아래에 붙인다(적용 주·시작 단계 번호, 교체 전 기록 보존) (android/feature/records/src/main/kotlin/com/learnrun/feature/records/growth/LadderHistoryList.kt)
+- [x] T047 [US3] 성장세 화면·ViewModel을 만든다. 축·목표 거리 선택과 이전 축 보기, 계열별 `LineChart`, 시간 축은 측정 구성별 "측정 지속 시간"과 별도 영역 "도전 이동 시간", 점 상세(당시 현재·선택·도전 스테이지, 목표, 판정·승급 반영), 기록 부족·정보 부족·실측 완주 없음 안내 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/growth/GrowthScreen.kt, GrowthViewModel.kt)
+- [x] T048 [US3] 사다리 교체 이력 목록을 성장세 화면 아래에 붙인다(적용 주·시작 스테이지 번호, 교체 전 기록 보존) (android/feature/records/src/main/kotlin/com/learnrun/feature/records/growth/LadderHistoryList.kt)
 
 **T046 완료 범위와 과거 호환 보류 (2026-10-27 사용자 승인)**: 현재 001 계약의 필수 측정 필드를 읽는 성장 조회를 T046의 완료 범위로 분리했다. 실제 Room 조회와 성장 계산 회귀를 확인했다. `configuration`·`sustainedMs`가 없는 과거 측정의 실제 저장소 연동은 후속 범위로 보류하며 **미구현·미검증**이다. 001 계약·schema는 바꾸지 않는다. FR-012의 결측 표시와 `MISSING_INFO` 순수 계산·화면 처리는 유지하지만, T046 완료가 과거 형식의 DB 호환을 보장하지 않는다. 근거·실행 결과는 [verification.md](verification.md)에 남겼다.
 
@@ -168,7 +168,7 @@ Epic: S15P31E104-217
 - [x] T059 [P] [US4] 서버 migration을 만든다(`(user_id, target_key)` unique, `run_id` FK, changeSeq) (server/src/main/resources/db/migration/V30__distance_milestones.sql)
 - [x] T060 [US4] 서버 이정표 API를 구현한다. `GET /me/distance-milestones`(cursor), `POST /me/distance-milestones:sync`(mutationId 멱등, CREATE first-wins·DUPLICATE, MARK_CELEBRATED 첫 값 유지, 없는 run은 422 RUN_NOT_SYNCED) (server/src/main/java/com/learnrun/milestone/DistanceMilestoneController.java, DistanceMilestoneService.java)
 - [x] T061 [US4] `RecordsSyncAdapter`에 이정표 outbox push와 cursor pull을 추가한다. 001 동기화 worker에 등록한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsSyncAdapter.kt)
-- [x] T062 [US4] 상단 누적 거리 카드를 만든다. 문구 1~2개, 카드를 누르거나 화면을 새로 열면 다른 대상, 0km면 "첫 달리기를 하면 비교가 시작돼요" (android/feature/records/src/main/kotlin/com/learnrun/feature/records/distance/CumulativeDistanceCard.kt)
+- [x] T062 [US4] 상단 누적 거리 카드를 만든다. 문구 1~2개, 카드를 누르거나 화면을 새로 열면 다른 대상, 0km면 "첫 러닝을 하면 비교가 시작돼요" (android/feature/records/src/main/kotlin/com/learnrun/feature/records/distance/CumulativeDistanceCard.kt)
 
 **Checkpoint**: 누적 거리 카드와 이정표가 동작한다. 009 결과 화면 축하는 이 phase 뒤에 실제 연동할 수 있다.
 
@@ -227,15 +227,15 @@ Epic: S15P31E104-217
 
 ## Phase 9: User Story 7 - 내 기록이 가명 처리돼 학습에 쓰인다 (Priority: P3) (S15P31E104-226)
 
-**Goal**: 서버에서 개인화 학습 동의 기간에 시작한 달리기만 가명 학습용 기록으로 만들고, 대응표는 분리하며, 철회 24시간·보관 2년·계정 삭제 규칙대로 지운다. 앱에는 API를 열지 않는다.
+**Goal**: 서버에서 개인화 학습 동의 기간에 시작한 러닝만 가명 학습용 기록으로 만들고, 대응표는 분리하며, 철회 24시간·보관 2년·탈퇴 규칙대로 지운다. 앱에는 API를 열지 않는다.
 
 **Independent Test**: quickstart §7의 Testcontainers 시나리오로 미동의·동의 전·철회 후 생성 0건(SC-006), 철회 24시간 안 삭제(SC-007), 중복 생성·복원·동의 기간 간 연결 0건(SC-011)을 확인한다.
 
 ### Tests for User Story 7
 
 - [x] T082 [P] [US7] 수집 테스트: 001 `RunAreaApplied` 이벤트 발행으로 시작해 `TR_CONSENTED`, `TR_NOT_CONSENTED`(AI 피드백만 동의), `TR_BEFORE_CONSENT`, `TR_VERSION_CHANGED`, `TR_RESEND_SUPPLEMENT`(같은 run 1개, 영역별 `supplementedAt`, 없는 값 null) (server/src/test/java/com/learnrun/training/TrainingCollectionTest.java)
-- [x] T083 [P] [US7] 개인정보 테스트: `TR_FIELDS`(userId·runId·원본 사다리 식별자·닉네임·좌표·연락처·사진·원본 달리기 날짜/시각 열과 JSON key 없음; FR-039 관리 시각은 보존), 학습 파이프라인 role로 `training_link` 조회 불가·`training` 쓰기 불가 (server/src/test/java/com/learnrun/training/TrainingPrivacyTest.java)
-- [x] T084 [P] [US7] 다음 달리기 연결 테스트: `TR_NEXT_LINK`(추천 응답과 실제 다음 선택 분리, 연결 불가면 null), `TR_NEXT_ORDER`(수신 순서가 아니라 시작 시각순) (server/src/test/java/com/learnrun/training/TrainingNextRunLinkTest.java)
+- [x] T083 [P] [US7] 개인정보 테스트: `TR_FIELDS`(userId·runId·원본 사다리 식별자·닉네임·좌표·연락처·사진·원본 러닝 날짜/시각 열과 JSON key 없음; FR-039 관리 시각은 보존), 학습 파이프라인 role로 `training_link` 조회 불가·`training` 쓰기 불가 (server/src/test/java/com/learnrun/training/TrainingPrivacyTest.java)
+- [x] T084 [P] [US7] 다음 러닝 연결 테스트: `TR_NEXT_LINK`(추천 응답과 실제 다음 선택 분리, 연결 불가면 null), `TR_NEXT_ORDER`(수신 순서가 아니라 시작 시각순) (server/src/test/java/com/learnrun/training/TrainingNextRunLinkTest.java)
 - [x] T085 [P] [US7] 삭제 테스트: 001 `ConsentWithdrawn`·`AccountDeletionRequested` 이벤트 발행으로 시작해 `TR_WITHDRAW`(purge 뒤 기록·링크 0건), `TR_WITHDRAW_LATE`, `TR_RECONSENT`(새 pseudonymKey, 소급 없음), `TR_EXPIRE`(보충해도 만료 연장 없음, 앞 기록 nextRun 제거), `TR_ACCOUNT_DELETE`(더 이른 기한), 개별 원본 삭제는 학습용 기록 유지 (server/src/test/java/com/learnrun/training/TrainingPurgeTest.java)
 - [x] T086 [P] [US7] `TR_FIELD_MAP` 항목별 매핑 테스트: FR-029 항목마다 출처 값이 학습용 기록 필드로 그대로 들어가는지 검사한다. 005 체크인(`start.checkIn`의 pain·painAreas·fatigue → `startConditions.checkIn`), 006 GAP(`tracking.gapSplits`·`gapSource` → `outcome.gapSplitPaces`), 006 날씨(`tracking.weather` → `environment.weather`, 시각 제외), 006 음성 기록(`voiceLogs.phraseKey` → `signals.voice`, 문장 원문 제외), 008 피로(`fatigueSignals`·`fatigueEvaluation` → `signals.fatigue`), 009 추천·응답(→ `recommendation`), 케이던스 요약. 출처 값이 없으면 null이고 0·실패·통증 없음으로 바꾸지 않는다 (server/src/test/java/com/learnrun/training/TrainingRecordMapperTest.java)
 
@@ -248,8 +248,8 @@ Epic: S15P31E104-217
 - [x] T091 [US7] `TrainingJobEnqueuer`를 만든다. 001 계약 1.1.0 서버가 run 영역(start·tracking·report·judgement) 반영 커밋 뒤 발행하는 `RunAreaApplied(userId, runId, section, revision)` `ApplicationEvent`를 `@TransactionalEventListener(phase = AFTER_COMMIT)`로 받아 새 트랜잭션에서 `training_jobs`에 runId를 넣는다. 같은 run의 대기 작업이 있으면 하나로 합친다 (server/src/main/java/com/learnrun/training/TrainingJobEnqueuer.java)
 - [x] T092 [US7] 1분 간격 `TrainingCollectorWorker`를 구현한다. 수집 조건을 다시 확인하고, (사용자, 학습 동의)마다 무작위 pseudonymKey, run마다 무작위 sourceRefKey를 만들어 upsert하며 영역별 `supplementedAt`을 남기고 `expiresAt = createdAt + 2년`은 바꾸지 않는다 (server/src/main/java/com/learnrun/training/TrainingCollectorWorker.java)
 - [x] T093 [US7] `NextRunLinker`를 구현한다. 같은 pseudonymKey 안에서 `runStartedAt` 순으로 `sequenceIndex`와 앞 기록의 `nextRun`(종류·현재·선택 단계·목표·결과)을 다시 계산하고, 다른 pseudonymKey와는 잇지 않는다 (server/src/main/java/com/learnrun/training/NextRunLinker.java)
-- [x] T094 [US7] `TrainingConsentListener`를 만든다. 001 계약 1.1.0 서버의 `ConsentWithdrawn`(kind가 개인화 학습일 때만)·`AccountDeletionRequested` `ApplicationEvent`를 `@TransactionalEventListener(phase = AFTER_COMMIT)`로 받아, 철회는 링크 `revokedAt`·`purgeDueAt = withdrawnAt + 24h`, 계정 삭제는 `purgeDueAt = min(기존, 001 purgeAt)`로 둔다. 이벤트 처리 전에도 T089가 매번 동의·계정 상태를 다시 보므로 생성·보충은 철회 커밋 즉시 막힌다 (server/src/main/java/com/learnrun/training/TrainingConsentListener.java)
-- [x] T095 [US7] 1시간 간격 `TrainingPurgeJob`을 구현한다. 철회된 링크(저장된 이력으로 확인한 철회 포함)는 다음 주기에 24시간 이내 삭제하고, 계정 삭제 링크는 `purgeDueAt`이 지나면 학습용 기록·run 링크·대응표를 삭제한다. 2년 만료 기록을 삭제하고 만료 기록을 건너 다음 달리기를 연결하지 않는다 (server/src/main/java/com/learnrun/training/TrainingPurgeJob.java)
+- [x] T094 [US7] `TrainingConsentListener`를 만든다. 001 계약 1.1.0 서버의 `ConsentWithdrawn`(kind가 개인화 학습일 때만)·`AccountDeletionRequested` `ApplicationEvent`를 `@TransactionalEventListener(phase = AFTER_COMMIT)`로 받아, 철회는 링크 `revokedAt`·`purgeDueAt = withdrawnAt + 24h`, 탈퇴는 `purgeDueAt = min(기존, 001 purgeAt)`로 둔다. 이벤트 처리 전에도 T089가 매번 동의·계정 상태를 다시 보므로 생성·보충은 철회 커밋 즉시 막힌다 (server/src/main/java/com/learnrun/training/TrainingConsentListener.java)
+- [x] T095 [US7] 1시간 간격 `TrainingPurgeJob`을 구현한다. 철회된 링크(저장된 이력으로 확인한 철회 포함)는 다음 주기에 24시간 이내 삭제하고, 탈퇴 링크는 `purgeDueAt`이 지나면 학습용 기록·run 링크·대응표를 삭제한다. 2년 만료 기록을 삭제하고 만료 기록을 건너 다음 러닝을 연결하지 않는다 (server/src/main/java/com/learnrun/training/TrainingPurgeJob.java)
 
 **Checkpoint**: 서버 학습용 기록 수집·삭제가 독립적으로 동작한다. 앱 코드에는 학습용 모델이 없다.
 
@@ -263,7 +263,7 @@ Epic: S15P31E104-217
 - [x] T097 [P] 009 연동 통합 테스트: 결과 화면 진입 `markSeen(RESULT_SCREEN)`, 이정표 축하 1회 뒤 `celebratedAt`, 카드 비교 문구가 `ComparisonPhraseFormatter`와 같은지 (android/app/src/androidTest/kotlin/com/learnrun/app/records/RecordsReportIntegrationTest.kt)
 - [x] T098 [P] 001 전체 복원·워치 전송 통합 테스트: 실제 001 `RunRepository`가 전체 복원에서 `RunCompleted(origin = SYNC_RESTORE)`를 내면 `RESTORE` 열람 표시로 "새 결과" 없음·이정표 생성 0건, 워치 전송(`WATCH_TRANSFER`)이면 "새 결과"와 이정표 평가 (android/core/data/src/test/kotlin/com/learnrun/core/data/records/RunCompletedSubscriberTest.kt, DistanceMilestoneRepositoryTest.kt)
 - [x] T099 [P] 002·013의 현행 체중 저장 계약을 통합 검증한다. 002 체중 목표 초안 저장은 `addManual(..., ONBOARDING)` 한 번으로 체중·프로필·목표·진행 상태를 같은 트랜잭션에 쓰고 현재 체중을 직접 patch하지 않는다. 013 실제 가져오기는 추이·프로필에 반영하고 원본·직접 입력 우선·재시도를 보존한다. `GOAL_CHANGE`는 011 저장 입구를 검증하며, 실제 목표 변경 UI 연동은 002 T079의 후속 체중 목표 제공 뒤 확인한다. P1에 체중 목표를 추가하지 않는다 (android/core/data/src/test/kotlin/com/learnrun/core/data/onboarding/WeightGoalSaveTest.kt, health/HealthWeightImportCoordinatorTest.kt, records/WeightRecordRepositoryTest.kt)
-- [x] T100 [P] SC-008 회귀 묶음: 단계·사다리·체중·시간대 변경, 워치 지연 전송, 같은 run 재전송 뒤 과거 목표·소속 주·칼로리 불변, 집계·축하 중복 0건 (android/core/data/src/test/kotlin/com/learnrun/core/data/records/RecordsImmutabilityTest.kt)
+- [x] T100 [P] SC-008 회귀 묶음: 스테이지·사다리·체중·시간대 변경, 워치 지연 전송, 같은 run 재전송 뒤 과거 목표·소속 주·칼로리 불변, 집계·축하 중복 0건 (android/core/data/src/test/kotlin/com/learnrun/core/data/records/RecordsImmutabilityTest.kt)
 - [x] T101 [P] 화면 문구를 점검한다. spec 문구("목표 페이스로 달린 시간", "아직 올라가지 않음", "측정 안 됨", "추정") 사용, 의료·영양 진단 표현과 "익명" 표현 없음, 차트 접근성 설명. 현재 화면과 선행 체중 UI 원본을 대조했고 문구 변경은 필요 없었다 (android/feature/records/src/main/res/values/strings.xml)
 - [x] T102 [P] SC-005 사용자 테스트용으로 fakeDebug에서 `WEEK_4_OF_3` fixture를 여는 debug 진입점을 둔다. 실제 기록 화면·메모리 Room·004 주간 안내를 앱에서 조립하며, 중립적인 이름의 별도 프로세스에서 연다. 진입점 준비와 실제 사용자 테스트는 구분한다 (android/app/src/fakeDebug/kotlin/com/learnrun/app/records/RecordsDebugActivity.kt)
 - [x] T103 quickstart.md 명령 네 개를 모두 실행하고 시나리오별 통과·실패와 실행 환경을 결과 기록 파일로 남긴다. 실패 0건이 완료 조건이다 (specs/011-my-records/verification.md)

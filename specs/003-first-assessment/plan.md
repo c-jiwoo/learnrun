@@ -6,11 +6,11 @@
 
 ## Summary
 
-온보딩을 마친 사용자의 첫 측정·재측정을 규칙으로 정의하고, 측정값으로 사용자별 사다리의 첫 단계 목표를 추천·선택하게 한다.
+온보딩을 마친 사용자의 첫 측정·재측정을 규칙으로 정의하고, 측정값으로 사용자별 사다리의 시작 스테이지 목표를 추천·선택하게 한다.
 
-- 측정 준비(GPS·달리기 방식)는 005 측정 모드 시작 화면, 위치·거리 추적은 006이 맡는다. 003은 그 위에 얹는 순수 규칙을 `core/domain/assessment`에 둔다. 측정 계획(구성·종료 목표·안전 상한·음성 일정), 종료 판정, 측정값·유효성 계산, 첫 단계 추천이다.
+- 측정 준비(GPS·러닝 방식)는 005 측정 모드 시작 화면, 위치·거리 추적은 006이 맡는다. 003은 그 위에 얹는 순수 규칙을 `core/domain/assessment`에 둔다. 측정 계획(구성·종료 목표·안전 상한·음성 일정), 종료 판정, 측정값·유효성 계산, 시작 스테이지 추천이다.
 - 측정값 계산은 001 `RunRecord`만 입력으로 받는 결정적 함수다. 006 없이 001 `SampleRunGenerator`의 `FIRST_VALID`·`INVALID_ASSESSMENT`와 003 fixture로 모든 시나리오를 검증한다(FR-010, SC-002).
-- 결과는 001 `MeasurementResult`(001 계약 1.1.0 `estimatedTargetTimeMs` 포함)와 `LadderReservation`에 저장한다. 목표가 없거나 일부만 있는 측정은 001 계약 1.1.0의 nullable `GoalSnapshot.goal`·선택 `Goal` 필드로 그대로 저장한다. 첫 측정은 선택 즉시 `StageRepository.selectLadder`로 첫 `StageState`를 만들고, 재측정은 예약만 하고 다음 스테이지 달리기 출발 때 004가 적용한다. 예약 유지·취소 판단(004 FR-033)은 004 `LadderReplacementRule.checkReservation`을 부르고, 취소 뒤 재선택 안내 화면은 003이 만든다.
+- 결과는 001 `MeasurementResult`(001 계약 1.1.0 `estimatedTargetTimeMs` 포함)와 `LadderReservation`에 저장한다. 목표가 없거나 일부만 있는 측정은 001 계약 1.1.0의 nullable `GoalSnapshot.goal`·선택 `Goal` 필드로 그대로 저장한다. 첫 측정은 선택 즉시 `StageRepository.selectLadder`로 첫 `StageState`를 만들고, 재측정은 예약만 하고 다음 스테이지 러닝 출발 때 004가 적용한다. 예약 유지·취소 판단(004 FR-033)은 004 `LadderReplacementRule.checkReservation`을 부르고, 취소 뒤 재선택 안내 화면은 003이 만든다.
 - 화면은 측정 결과(체감 강도·무효 안내)와 사다리 제안 화면, 005에 넣는 첫 측정 안내 카드, 006에 넣는 측정 HUD, 004 홈에 넣는 잠금 화면 내용과 재선택 안내다. 서버 REST는 001 계약으로 충분해 새로 만들지 않는다.
 
 ## Technical Context
@@ -41,7 +41,7 @@
 | --- | --- | --- | --- |
 | I. 컨텍스트 확인 | PASS | PASS | `AGENTS.md`, `CLAUDE.md`, `docs/conventions/jira.md`, 헌법, 001 plan 산출물, 003 spec·checklist와 002·004·005·006 관련 요구사항을 읽었다. |
 | II. spec·Jira 우선 | PASS | PASS | 코드·Jira는 바꾸지 않는다. 2026-10-19 분석 반영으로 고친 spec 문구(FR-009 앱 종료 공백, Key Entities 예상 기록)를 plan·research·tasks에 같이 맞췄다. |
-| III. 브랜치·통합 | PASS | PASS | `core.hooksPath=.githooks`. 통합 전 상위 최신 병합은 MR 단계에서 확인한다. |
+| III. 브랜치·통합 | PASS | PASS | `core.hooksPath=.githooks`. 통합 전 상위 최신 병합은 MR 스테이지에서 확인한다. |
 | IV. 이름·커밋·MR 단위 | PASS | PASS | 001~012 plan 단일 MR은 사용자 결정이며 구현 phase별 MR 규칙은 그대로다. |
 | V. 한국 개발자의 글 | PASS | PASS | 설명은 한국어, 타입·경로·enum은 English 식별자를 유지했다. |
 | 산출물 위치·범위 | PASS | PASS | `specs/003-first-assessment/` 안에만 썼다. 001 `MeasurementResult`·`LadderReservation`을 재정의하지 않고 채우는 규칙만 적었다. |
@@ -87,7 +87,7 @@ android/
 │   ├── AssessmentEndPolicy.kt               # 진행 중 종료 판정
 │   ├── MeasurementCalculator.kt             # 버틴 시간·거리·편한 페이스·유효성·예상 기록
 │   ├── ExpectedRecord.kt                    # 편한 페이스 × 목표 거리 예상 기록
-│   ├── LadderRecommender.kt                 # 첫 단계 목표·이유·페이스 범위
+│   ├── LadderRecommender.kt                 # 시작 스테이지 목표·이유·페이스 범위
 │   ├── ReservationPolicy.kt                 # 예약 생성·유지 선택 취소·무효 무시 전이
 │   ├── InvalidStreakAdvisor.kt              # 3회 연속 무효 안내
 │   ├── AssessmentPhrases.kt                 # 001 PhraseRegistry에 측정 phrase key 등록

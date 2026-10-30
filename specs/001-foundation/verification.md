@@ -41,9 +41,9 @@ API 28·33·34 에뮬레이터에서 돌려야 하는데 에뮬레이터가 없�
 | --- | --- | --- | --- |
 | 2-1 | 일부 | 설명 화면 → 위치 요청 흐름(`PermissionFlowViewModelTest`) | 화면 문구 표시. `PermissionFlowScreenTest`는 컴파일만 함 |
 | 2-2 | 일부 | 위치 허용 뒤 항상 허용 안내, API별 요청 권한(`PermissionFlowTest`, `PermissionsForTest`), API 28은 전경 위치만으로 `ALWAYS`(`AndroidPermissionStateProviderTest`) | OS 설정 이동 |
-| 2-3 | 일부 | 거절 안내·재요청·다음 단계 진행(`PermissionFlowViewModelTest`), 위치 NONE은 달리기 시작만 막음(`PermissionFlowTest`) | 기기 화면. 005 시작 화면 안내 카드는 005 담당 |
+| 2-3 | 일부 | 거절 안내·재요청·다음 단계 진행(`PermissionFlowViewModelTest`), 위치 NONE은 러닝 시작만 막음(`PermissionFlowTest`) | 기기 화면. 005 시작 화면 안내 카드는 005 담당 |
 | 2-4 | 일부 | 다시 묻지 않음이면 OS 설정으로 보냄, 복귀 시 재조회(`PermissionFlowTest`, `PermissionCanAskAgainTest`, `AndroidPermissionStateProviderTest`, `PermissionSettingsViewModelTest`) | 실제 OS 동작 |
-| 2-5 | 일부 | 동작 권한 거절은 달리기를 막지 않고 케이던스만 비움(`PermissionFlowTest`), `NO_CADENCE` fixture(`SampleRunGeneratorTest`) | 케이던스 미기록 안내 1회는 006 담당 |
+| 2-5 | 일부 | 동작 권한 거절은 러닝을 막지 않고 케이던스만 비움(`PermissionFlowTest`), `NO_CADENCE` fixture(`SampleRunGeneratorTest`) | 케이던스 미기록 안내 1회는 006 담당 |
 | 2-6 | 일부 | 알림 거절해도 배터리 안내로 감(`PermissionFlowViewModelTest`), API 32 이하 알림 단계 건너뜀(`PermissionFlowTest`, `AndroidPermissionStateProviderTest`) | 설정 화면 알림 불가 표시 |
 | 2-7 | 일부 | 일반·삼성 안내, 나중에 저장, 설정에서 다시 열림, 직접 제외 요청 intent 안 씀(`BatteryGuideViewModelTest`, `BatterySettingsLauncherTest`) | 실제 삼성 기기. `BatteryGuideTest`는 컴파일만 함 |
 | 2-8 | 일부 | 달리는 중 회수 이벤트 한 번, 프로세스가 죽은 사이 회수도 알림(`AndroidPermissionStateProviderTest`), `PERMISSION_REVOKED` fixture의 종료 사유(`SampleRunGeneratorTest`) | 006 연결 |

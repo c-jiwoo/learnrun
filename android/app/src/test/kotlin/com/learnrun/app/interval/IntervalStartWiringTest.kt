@@ -125,7 +125,7 @@ class IntervalStartWiringTest {
     }
 
     private fun startAndCapture(): RunStartRequest {
-        composeRule.onNodeWithText("달리기 시작").performClick()
+        composeRule.onNodeWithText("러닝 시작").performClick()
         composeRule.runOnIdle { assertEquals(LearnRunRoutes.RUN, nav.currentDestination?.route) }
         return controller.startRequests.single()
     }
