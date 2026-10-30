@@ -57,10 +57,14 @@ internal class FakeExerciseClient : ExerciseClient {
         return done()
     }
 
+    // 참이면 flush·콜백 해제가 끝나지 않는다(Health Services가 응답하지 않는 경우).
+    var hangFlush = false
+    var hangClear = false
+
     override fun flushAsync(): ListenableFuture<Void> {
         calls += "flush"
         onFlush()
-        return done()
+        return if (hangFlush) Never() else done()
     }
 
     override fun markLapAsync(): ListenableFuture<Void> = done()
@@ -84,7 +88,7 @@ internal class FakeExerciseClient : ExerciseClient {
     override fun clearUpdateCallbackAsync(callback: ExerciseUpdateCallback): ListenableFuture<Void> {
         calls += "clear"
         if (this.callback === callback) this.callback = null
-        return done()
+        return if (hangClear) Never() else done()
     }
 
     override fun addGoalToActiveExerciseAsync(exerciseGoal: ExerciseGoal<*>): ListenableFuture<Void> = done()
@@ -101,6 +105,26 @@ internal class FakeExerciseClient : ExerciseClient {
 
     @Suppress("UNCHECKED_CAST")
     private fun done(): ListenableFuture<Void> = Immediate<Void?>(null) as ListenableFuture<Void>
+
+    private class Never<T> : ListenableFuture<T> {
+        override fun addListener(
+            listener: Runnable,
+            executor: Executor,
+        ) = Unit
+
+        override fun cancel(mayInterruptIfRunning: Boolean) = true
+
+        override fun isCancelled() = false
+
+        override fun isDone() = false
+
+        override fun get(): T = error("끝나지 않는 future")
+
+        override fun get(
+            timeout: Long,
+            unit: TimeUnit,
+        ): T = get()
+    }
 
     private class Immediate<T>(
         private val value: T?,

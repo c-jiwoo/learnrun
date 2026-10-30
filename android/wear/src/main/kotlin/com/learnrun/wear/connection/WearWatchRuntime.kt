@@ -69,7 +69,7 @@ class WearWatchRuntime private constructor(
             sender = sender,
             display = phoneWatchDisplay,
             scope = scope,
-            standaloneRunning = { runController.isRunning },
+            standaloneRunning = { runController.isRunning || sensor.standaloneActive },
             onActive = { active -> runController.onPhoneMeasurement(active) },
             onStarted = { runId -> runController.discardUsedPrep(runId) },
             foreground =

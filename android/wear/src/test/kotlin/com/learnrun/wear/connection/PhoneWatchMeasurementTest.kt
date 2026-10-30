@@ -38,26 +38,47 @@ class PhoneWatchMeasurementTest {
     private var standaloneRunning = false
     private val active = mutableListOf<Boolean>()
 
-    // 앞 run의 packet은 Data Layer가 느린 것처럼 하나에 0.5초씩 걸린다.
+    // 앞 run의 packet은 Data Layer가 느린 것처럼 하나에 [packetDelayMs]씩 걸린다.
+    private var packetDelayMs = 500L
     private val outbox =
         WearPhoneOutbox { message ->
-            if (message is WatchLivePacket && message.runId == firstRun) delay(500)
+            if (message is WatchLivePacket && message.runId == firstRun) delay(packetDelayMs)
             sent += message
         }
+    private val buffer by lazy { BufferedWatchSampleStore(File(dir, BufferedWatchSampleStore.FILE_NAME)) }
 
-    private fun TestScope.router(): WearMessageRouter {
+    private fun TestScope.router(drainTimeoutMs: Long = 10_000): WearMessageRouter {
         val measurement =
             PhoneWatchMeasurement(
                 sensor = sensor,
                 currentRunId = { applier.runId },
-                sender = WearLiveSender(WearRetrySender(outbox, BufferedWatchSampleStore(File(dir, BufferedWatchSampleStore.FILE_NAME)))),
+                sender = WearLiveSender(WearRetrySender(outbox, buffer)),
                 display = PhoneWatchDisplay { testScheduler.currentTime * 1_000_000 },
                 scope = backgroundScope,
                 standaloneRunning = { standaloneRunning },
                 onActive = { active += it },
+                drainTimeoutMs = drainTimeoutMs,
             )
         return WearMessageRouter(applier, measurement, outbox, WearClockSync { 0 }, { 0 })
     }
+
+    @Test
+    fun `남은 샘플 전송이 시간을 넘겨 멈춰도 받은 샘플은 모두 재전송 버퍼에 남는다`() =
+        runTest {
+            packetDelayMs = 5_000
+            client.onEnd = { sensor.onEnded() }
+            val router = router(drainTimeoutMs = 1_000)
+            router.onMessage(WatchRunCommand(firstRun, 1, WatchRunCommandType.START_MEASUREMENT))
+            sensor.emitSamples((1L..5L).map { WearSensorSample(it * 1_000_000_000, 150, null, true) })
+
+            router.onMessage(WatchRunCommand(firstRun, 2, WatchRunCommandType.FINISH))
+            advanceTimeBy(1_500)
+            runCurrent()
+
+            // 전송은 하나도 못 끝냈지만 다섯 개 모두 버퍼에 있어 재전송이 보낸다.
+            assertTrue(sent.filterIsInstance<WatchLivePacket>().isEmpty())
+            assertEquals(listOf(0L, 1L, 2L, 3L, 4L), buffer.pending().filter { it.runId == firstRun }.map { it.seq })
+        }
 
     @Test
     fun `종료 직후 새 시작은 바로 적용하고 앞 run의 남은 샘플도 끝까지 보낸다`() =

@@ -39,7 +39,9 @@ interface PhoneWatchForeground {
  *   송신을 먼저 구독하고 [onActive]로 GPS 준비를 멈춘 뒤 서비스를 띄우고 센서를 시작한다. 서비스를 못 띄웠으면
  *   센서가 시작된 뒤 한 번 더 띄운다. 센서가 시작된 뒤에만 [onStarted]로 같은 번호의 준비값을 지운다.
  * - 종료: 센서가 밀린 값과 마지막 묶음까지 내고 샘플 Flow를 끝낼 때까지만 기다린다(직렬 큐 안).
- *   남은 샘플 송신(버퍼 저장·전송)은 큐 밖에서 [drainTimeoutMs]까지 이어 간다. 그래서 종료 직후 새 시작도 바로 처리한다.
+ *   남은 샘플 송신은 큐 밖에서 [drainTimeoutMs]까지 이어 간다. 그래서 종료 직후 새 시작도 바로 처리한다.
+ *   샘플은 받는 즉시 재전송 버퍼에 남기고([WearLiveSender]) 전송만 따로 하므로, 시간이 지나 전송을 멈춰도
+ *   버퍼에 남은 packet은 [flushRetry]와 주기 재전송이 보낸다.
  *   이어지는 송신은 그 run의 Job만 보고, 새 run의 송신·표시를 건드리지 않는다.
  * - phone은 종료 확인을 기다리지 않고, 늦게 온 packet은 끝난 기록에 보충한다(WatchRetryCollector).
  */
@@ -149,7 +151,8 @@ class PhoneWatchMeasurement(
             scope.launch(start = CoroutineStart.LAZY) {
                 try {
                     if (job != null && withTimeoutOrNull(drainTimeoutMs) { job.join() } == null) {
-                        logger.warning("종료 뒤 남은 샘플 송신이 ${drainTimeoutMs}ms 안에 끝나지 않아 멈춤 runId=$runId")
+                        // 받은 샘플은 이미 버퍼에 있다. 전송만 멈추고 아래 재전송에 넘긴다.
+                        logger.warning("종료 뒤 남은 샘플 전송이 ${drainTimeoutMs}ms 안에 끝나지 않아 재전송에 넘김 runId=$runId")
                         job.cancel()
                     }
                 } finally {
