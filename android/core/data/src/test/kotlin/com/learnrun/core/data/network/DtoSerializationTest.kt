@@ -4,6 +4,7 @@ import com.learnrun.core.data.db.RunFixtures
 import com.learnrun.core.data.network.dto.ConsentCreateDto
 import com.learnrun.core.data.network.dto.ConsentViewDto
 import com.learnrun.core.data.network.dto.FoundationStateDto
+import com.learnrun.core.data.network.dto.InstantSerializer
 import com.learnrun.core.data.network.dto.ProfileViewDto
 import com.learnrun.core.data.network.dto.RunBatchDto
 import com.learnrun.core.data.network.dto.RunDto
@@ -52,6 +53,16 @@ import java.util.UUID
 class DtoSerializationTest {
     private val json = NetworkJson.json
     private val userId = RunFixtures.USER_ID
+
+    @Test
+    fun `Instant는 밀리초로 잘라 보내 Room에 저장한 값과 같게 한다`() {
+        val micro = Instant.parse("2026-10-30T01:02:03.255480123Z")
+
+        val encoded = json.encodeToJsonElement(InstantSerializer, micro).jsonPrimitive.content
+
+        assertEquals("2026-10-30T01:02:03.255Z", encoded)
+        assertEquals(Instant.ofEpochMilli(micro.toEpochMilli()), json.decodeFromString(InstantSerializer, "\"$encoded\""))
+    }
 
     @Test
     fun `TokenPair 1_1_0 accountHint를 읽고 1_0_0 응답은 null로 읽는다`() {

@@ -106,3 +106,86 @@ T086의 앱 연결 검증은 `app/src/test/.../OnboardingExternalIntegrationTest
 ### 남은 전체 검증(T089)
 
 실제 기기의 비행기 모드 전환·앱 재설치·실행 중인 서버와의 통신, Health Connect 실기기 권한과 기록 조회, OS 알림 발송, 알림 단계 건너뛰기 링크 터치(게이트 스낵바가 떠 있을 때 포함)는 이번 JVM 통합 검증 범위 밖이다. T068·T079의 체중 목표 화면은 설계 대기 상태다. 자동 테스트 성공을 이 시나리오들의 성공으로 처리하지 않으며 T089는 미완료로 유지한다.
+
+## 2026-10-30: T089 quickstart 전체 실행
+
+기준 dev `4b880c144`(!295·!293 포함). 에뮬레이터 `learnrun_s25plus`(API 36, Google Play 이미지, `-gpu host`). fakeDebug와 serverDebug를 같은 에뮬레이터에서 돌렸다. serverDebug는 개발 서버 대신 로컬 서버(같은 커밋을 Docker `eclipse-temurin:21-jdk`에서 `bootJar`, PostgreSQL 16 컨테이너, `--spring.profiles.active=local`, fake feedback provider)에 `-Plearnrun.apiBaseUrl=http://10.0.2.2:8080/api/v1/`로 붙였다. 확인 일시 2026-10-30 09:05~10:00 KST.
+
+serverDebug 로그인: 에뮬레이터에 Google 계정이 없어 실제 Google 로그인을 못 했다. `scripts/dev_token.py`로 로컬 DB에 테스트 사용자(동의 포함, 프로필 빈 상태)와 세션을 만들고, 커밋하지 않은 임시 계측 테스트로 그 access 토큰을 앱 `TokenStore`(Keystore 암호화)에 넣어 로그인 상태를 만들었다. 가입 화면(닉네임·생년월일·동의)은 fakeDebug에서만 거쳤다. 서버 값은 로컬 psql로 확인했다.
+
+### 자동 테스트
+
+| 범위 | 통과 | 실패 | 건너뜀 |
+| --- | ---: | ---: | ---: |
+| core/domain 온보딩(`com.learnrun.core.domain.onboarding.*`, GoalInput 포함) | 126 | 0 | 0 |
+| core/data 온보딩·체중 fakeDebug(`*Onboarding*`, `*WeightGoalSaveTest`) | 75 | 0 | 0 |
+| app 통합 fakeDebug / serverDebug(`*OnboardingExternalIntegrationTest`, `*OnboardingGateNavigationTest`) | 11 / 11 | 0 / 0 | 0 / 0 |
+| feature/onboarding `connectedDebugAndroidTest`(API 36, `am instrument`) | 16 | 26 | 0 |
+| 서버 `com.learnrun.onboarding.*`(GoalInput* 71개 포함) | 113 | 0 | 0 |
+| SC-004 GoalInput 앱·서버 | 앱은 위 core/domain에 포함, 서버 `GoalInput*` 71 | 0 | 0 |
+
+- Gradle은 Windows 에뮬레이터를 직접 못 봐서 `:feature:onboarding:assembleDebugAndroidTest`로 만든 APK를 설치하고 `am instrument -w -r com.learnrun.feature.onboarding.test/androidx.test.runner.AndroidJUnitRunner`로 돌렸다.
+- 서버 테스트는 WSL에 Docker 소켓이 없어 Docker 컨테이너(비 root 사용자, 호스트 docker.sock)에서 `./gradlew test --tests 'com.learnrun.onboarding.*'`로 돌렸다. root로 돌리면 `EmbeddedPostgresSupport`의 initdb가 실패해 75건이 오류로 나온다(환경 문제, 코드 실패 아님).
+- 계측 테스트 실패 26건
+  - 24건: 하단 고정 CTA(`다음`·`저장` 등)에 `performScrollTo()`를 불러 `Semantic Node has no parent layout with a Scroll SemanticsAction`로 실패한다. `ExperienceFlowTest` 4, `GoalScreenTest` 7, `GoalSettingsScreenTest` 8, `WeightGoalScreenTest` 4, `FrequencyAndReminderTest` 1. 버튼이 스크롤 영역 밖 하단 고정으로 바뀐 뒤 계측 테스트를 고치지 않은 것으로 보인다.
+  - `GoalScreenTest#settingsShowSavedGoal`: `settings_goal_axis` 노드에서 '이어 달리는 시간' 텍스트를 찾지 못한다.
+  - `GoalSettingsScreenTest#showsCurrentValuesAndMondayNotice`: '시간' 부분 문자열을 찾지 못한다.
+
+### 시나리오
+
+| # | fakeDebug | serverDebug(로컬 서버) | 보류 사유·메모 |
+| --- | --- | --- | --- |
+| 1-1 | 통과 | 통과 | "달려 본 적 있어요?"와 세 선택지 |
+| 1-2 | 통과 | - | "꾸준히 달려요" 뒤 다섯 선택지, "잘 모르겠어요" 없음 |
+| 1-3 | 통과 | 통과 | `continuous_run_answer_minutes=0`, `run_answer_choice=UNKNOWN`(서버 `onboarding_progress`도 UNKNOWN) |
+| 1-4 | 통과 | 통과 | 경험·답 저장 후 목표 화면 |
+| 1-5 | 통과 | - | "하나를 골라야 다음으로 넘어갈 수 있어요" |
+| 2-1 | 통과 | 통과 | NEW·PAST → 시간(기본 추천), CURRENT → 거리 |
+| 2-2 | 통과 | 통과 | 5·125분 "10~120분 사이", 12분 "5분 단위" 안내로 저장 안 됨. 빈 값 저장 `goal=null`, 30분 저장(serverDebug 서버 `goal={"axis":"DURATION","durationMs":1800000}`) |
+| 2-3 | 부분 | 통과 | 온보딩 거리 프리셋은 동작. serverDebug에서 10km 프리셋 저장 → 서버 `distanceMeters=10000.0`. 하프(21097.5) 저장은 따로 하지 않았다. 설정 화면 거리 목표에는 프리셋이 없고 스테퍼만 있다 |
+| 2-4 | 통과 | - | RECORD 5km·목표 기록 비움 → `target_distance_meters=5000`, `goal_target_time_ms=null`. 거리 없이 다음 → "기록 줄이기는 목표 거리를 꼭 정해 주세요" |
+| 2-5 | 통과 | - | 9:00·80:00 → "1km당 2~15분" 안내, 30:00 저장(`goal_target_time_ms=1800000`) |
+| 2-6 | 통과 | - | 0.3·50km "1~42km 사이", 5.3km "0.5km 단위" 안내, 반올림 제안 없음 |
+| 2-7 | 부분 | - | WEIGHT 저장 뒤 설정 요약 "체중 줄이기 · 목표 60kg"으로 일치. 설정에서 DISTANCE·목표 없음으로 저장하면 운동 목표 요약 칸이 비고, 편집 화면 스테퍼는 "1 km"를 보이지만 저장 값은 `goal=null`이다(아래 발견 사항) |
+| 3-1 | 실패 | - | 기본값 NEW·PAST 2 / CURRENT 3은 맞다. 설명이 "처음이라면 3번을 권해요. 몸이 회복할 날이 하루씩 끼어요."로 고정이라 NEW 기본값 2와 어긋난다(quickstart 기대 "일주일에 몇 번 달릴지 정해요") |
+| 3-2 | 통과 | - | 2에서 −, 5에서 + 눌러도 값 유지, 버튼 비활성 표시 |
+| 3-3 | 통과 | 통과 | fakeDebug 4로 저장 → `weekly_frequency=4`, `notification_days=[]`, 알림 안내로 이동. serverDebug는 3으로 저장해 서버 `weekly_frequency=3` |
+| 3-4 | 통과 | 실패 | 건너뛰기 → `reminder_outcome=SKIPPED`, `completed_at` 기록, `notification_settings.enabled=0`, 다음 화면 권한 설명 → 배터리 안내 → 측정 모드 시작 화면(첫 측정 안내 카드). serverDebug에서 앱을 다시 열어 게이트 스낵바 "온보딩을 마쳐요"가 떠 있는 동안 "건너뛰기"를 터치하면 2회 모두 넘어가지 않았다(스낵바가 링크를 완전히 가린다). 스낵바가 사라진 뒤에는 넘어간다 |
+| 3-5 | 통과 | - | 초깃값 오전 7:00. 켬·오후 7:00·매일 → `notification_time=19:00`, `notification_days=[1..7]`, `reminder_outcome=ENABLED`, 주간 빈도 2와 무관 |
+| 3-6 | 통과 | - | 켬·요일 없음에서 "켜려면 요일을 하루 이상 골라 주세요", 다음을 눌러도 진행 안 됨. 끈 채 다음은 SKIPPED로 완료 |
+| 3-7 | 통과 | - | 알림 권한을 회수하고 켬·매일 → OS 권한 창에서 거절 → 온보딩 완료(`ENABLED`, 완료) |
+| 4-1 | 통과 | - | 체중 70 저장 → `weight_records` 70.0 `MANUAL/ONBOARDING` 한 건, 프로필 `current_weight_kg=70.0` |
+| 4-2 | 통과 | - | 빈 값 "현재 체중을 넣어 주세요", 29.9 "30~200kg 사이", 70.05 "0.1kg 단위" |
+| 4-3 | 보류 | - | 에뮬레이터에서 fake `HealthWeightReader` 값을 넣을 방법이 없다. 자동 테스트(`WeightGoalScreenTest`, 위 계측 실패에 포함)로만 본다 |
+| 4-4 | 통과 | - | 현재 70·목표 72 → "목표 체중은 현재 체중보다 작아야 해요" |
+| 4-5 | 통과 | - | 70→60·4주 → "무리한 목표일 수 있어요…" 한 번, 다시 누르면 저장(`goal_target_weight_kg=60`, `goal_period_weeks=4`) |
+| 4-6 | 통과 | - | 설정에서 현재 70·목표 65·기간 비움 저장 → `goal_axis=WEIGHT`, `goal_target_weight_kg=65`, `goal_period_weeks=null` |
+| 4-7 | 부분 | - | WEIGHT 프로필로 완료 후 측정 시작 화면에 "목표에 거리·시간이 없어 목표 도달 조건 없이 안전 상한까지 재요". 측정·사다리 생성까지는 돌리지 않았다. 현재 체중 없는 WEIGHT 완료 시도는 하지 않았다 |
+| 4-8 | 통과 | - | 체중 화면·경고 문구에 식단·섭취 칼로리·진단 표현 없음 |
+| 5-1 | 통과 | - | `FIRST_VALID` 샘플 공간: "목표는 바로 바뀌고, 주간 빈도는 다음 주 월요일(11월 2일)부터 적용돼요." |
+| 5-2 | 통과 | - | 같은 공간에서 RECORD → DURATION 저장 → 프로필 즉시 변경, AXIS·GOAL 예약 없음 |
+| 5-3 | 부분 | - | 5-2 뒤 run 수 1건 그대로. XP·사다리 처리는 004 범위라 보지 않았다 |
+| 5-4 | 통과 | - | 3 → 4 저장 → `goal_change_reservations` `WEEKLY_FREQUENCY 3→4 PENDING`, 프로필 3 유지. 예약 `effective_on`은 샘플 시계 기준 2026-10-26으로, 화면 문구(11월 2일, 실제 시계)와 다르다 |
+| 5-5 | 통과 | - | stage 없는 계정에서 WEIGHT → DISTANCE 저장 → 프로필 즉시, 예약 0건, 스테이지 잠금 유지 |
+| 5-6 | 부분 | - | 체중 없는 계정에서 WEIGHT 저장 시 "현재 체중을 넣어 주세요" 먼저, 체중 넣으면 `addManual(GOAL_CHANGE)` 한 건과 프로필 반영, 요약 "체중 줄이기 · 목표 65kg". 사다리 있는 계정의 GOAL_CHANGE 교체는 보지 않았다 |
+| 5-7 | 통과 | - | 4 예약 뒤 5로 재변경 → 이전 CANCELLED + 새 PENDING, 다시 3으로 저장 → 모두 CANCELLED, 프로필 3 유지 |
+| 5-8 | 자동 대체 | - | 고정 시각을 정할 debug Clock이 없다(C6). `ProfileGoalChange` 자동 테스트로 대체 |
+| 5-9 | 보류 | 보류 | 로컬 서버에 stage 있는 계정을 만들지 못했다(아래 010 기록의 동기화 막힘). 서버 통합 테스트(`com.learnrun.onboarding.*` 113건 통과)로 대체 |
+| 5-10 | 보류 | - | RECORD 5km 측정이 있는 샘플 계정을 만들지 못했다 |
+| 6-1 | 통과 | - | 목표 저장 직후 강제 종료 → 재실행 시 주간 빈도 화면(값 3)부터 |
+| 6-2 | 보류 | - | 온보딩 미완료면 앱이 바로 온보딩 화면으로 가서 홈·시작 화면으로 들어갈 경로를 찾지 못했다. 게이트 스낵바 "온보딩을 마쳐요"는 확인 |
+| 6-3 | - | 통과 | 비행기 모드로 경험~알림 건너뛰기까지 완료 → Room에 CURRENT·30·DISTANCE 10km·주 3·SKIPPED·완료, 서버는 빈 값. 복구 1분 뒤 서버 `user_profiles`·`onboarding_progress` 값이 Room과 같다 |
+| 6-4 | - | 통과 | 완료 계정 앱 삭제 → 재설치 → 같은 사용자 세션 주입 → 온보딩 없이 001 권한 안내로 이동 |
+| 6-5 | - | 통과 | `dev_token.py` 새 사용자로 `PUT /me/onboarding {lastSavedStep: COMPLETED}` → 422 `ONBOARDING_INCOMPLETE`(`details.field=experience`) |
+
+SC-001 참고: serverDebug 첫 계정은 서버 `started_at` 00:49:30 → `completed_at` 00:50:56(UTC), 약 1분 26초.
+
+### 발견 사항
+
+- 3-4: 앱을 다시 연 직후 알림 단계에서 게이트 스낵바가 "건너뛰기" 링크를 덮어 터치가 먹지 않는다. T086 JVM 테스트는 스낵바가 사라진 뒤 누르도록 맞췄으므로 이 상황은 자동 테스트가 잡지 못한다.
+- 3-1: 주간 빈도 설명 문구가 기본값과 관계없이 "처음이라면 3번을 권해요"다.
+- 2-7: 설정에서 거리 축을 목표 없이 저장하면 요약이 비고 편집 화면은 "1 km"를 보인다.
+- 계측 테스트 26건 실패(위 자동 테스트 절).
+- 측정 모드 시작 화면의 "뒤로" 버튼(온보딩 직후)은 눌러도 이동하지 않는다. 시스템 뒤로는 앱을 닫는다.
+
+T089는 실패 항목이 있어 미완료로 둔다.
