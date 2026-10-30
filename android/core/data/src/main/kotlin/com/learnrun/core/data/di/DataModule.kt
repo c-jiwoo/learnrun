@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import com.learnrun.core.data.auth.AccountDeletionHook
 import com.learnrun.core.data.auth.AuthRepositoryImpl
+import com.learnrun.core.data.auth.DataResetMarkers
 import com.learnrun.core.data.auth.ForegroundActivityTracker
 import com.learnrun.core.data.auth.GoogleCredentialAdapter
 import com.learnrun.core.data.auth.LogoutHook
@@ -203,7 +204,7 @@ object DataModule {
         credentials: GoogleCredentialAdapter,
         deletionHooks: Set<@JvmSuppressWildcards AccountDeletionHook>,
         logoutHooks: Set<@JvmSuppressWildcards LogoutHook>,
-        @ApplicationContext context: Context,
+        resetMarkers: DataResetMarkers,
     ): AuthRepositoryImpl =
         AuthRepositoryImpl(
             api,
@@ -216,11 +217,16 @@ object DataModule {
             CoroutineScope(SupervisorJob() + Dispatchers.IO),
             deletionHooks = deletionHooks.toList(),
             logoutHooks = logoutHooks.toList(),
-            resetMarkers =
-                SharedPrefsDataResetMarkers(
-                    context.getSharedPreferences(SharedPrefsDataResetMarkers.PREFS_NAME, Context.MODE_PRIVATE),
-                ),
+            resetMarkers = resetMarkers,
         )
+
+    // 기록 초기화 진행 중 표시·계정별 마지막 초기화 시각(001 US7). 계정 저장소와 서버 요청 헤더(AuthInterceptor)가 같이 쓴다.
+    @Provides
+    @Singleton
+    fun dataResetMarkers(
+        @ApplicationContext context: Context,
+    ): DataResetMarkers =
+        SharedPrefsDataResetMarkers(context.getSharedPreferences(SharedPrefsDataResetMarkers.PREFS_NAME, Context.MODE_PRIVATE))
 }
 
 @Module

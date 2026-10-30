@@ -339,8 +339,9 @@ class AuthRepositoryImpl(
                         result.value.toDomain()
                     }
                 }
-            resetMarkers.rememberResetAt(userId, receipt.resetAt)
+            // 기기 DB를 지운 뒤에 새 초기화 시각을 기억한다. 그 전에 도는 동기화는 이전 시각을 헤더로 보내 서버가 거절한다(FR-036).
             wipeLocal(userId, runHooks = true)
+            resetMarkers.rememberResetAt(userId, receipt.resetAt)
             databases.open(userId)
             // 복원이 실패해도 초기화는 끝났다. 다음에 앱을 열 때 resumeSession이 이어 받는다.
             runRestore(userId, tokens.accountHint)

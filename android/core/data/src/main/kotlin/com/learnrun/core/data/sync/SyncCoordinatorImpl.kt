@@ -985,6 +985,11 @@ class SyncCoordinatorImpl(
         result: PassResult,
     ) {
         val now = clock.now()
+        if (failure.kind == FailureKind.DISCARDED) {
+            rows.forEach { db.outboxDao().delete(it.mutationId) }
+            result.record(failure)
+            return
+        }
         rows.forEach { row ->
             val attempts = row.attempts + 1
             val (state, runState) =
@@ -995,6 +1000,8 @@ class SyncCoordinatorImpl(
                     FailureKind.AUTH, FailureKind.BLOCKED -> SyncState.PENDING to SyncState.PENDING
 
                     FailureKind.CONFLICT, FailureKind.REJECTED -> SyncState.CONFLICT to SyncState.CONFLICT
+
+                    FailureKind.DISCARDED -> error("위에서 처리한다")
                 }
             val next =
                 if (failure.kind == FailureKind.RETRY) {
@@ -1065,6 +1072,11 @@ class SyncCoordinatorImpl(
                 Failure(DomainError.Unauthenticated, FailureKind.BLOCKED, code)
             }
 
+            // 기록 초기화 이전 상태로 만든 변경(001 US7 FR-036). 다시 보내도 같고 곧 지울 기록이라 행을 버린다.
+            code == DATA_RESET_STALE -> {
+                Failure(DomainError.Conflict(code), FailureKind.DISCARDED, code)
+            }
+
             // 010 요청 행은 run 반영 뒤 준비될 수 있다. 사용자 충돌 해결 대상이 아니라 같은 mutation으로 재시도한다.
             status == HTTP_CONFLICT && code == "FEEDBACK_NOT_READY" -> {
                 Failure(DomainError.Unavailable(retryAfter), FailureKind.RETRY, code, retryAfter)
@@ -1098,6 +1110,9 @@ class SyncCoordinatorImpl(
         BLOCKED,
         CONFLICT,
         REJECTED,
+
+        // 서버가 기록 초기화 이전 변경이라 거절했다(DATA_RESET_STALE). 행을 지우고 이번 전송을 멈춘다.
+        DISCARDED,
     }
 
     private class Failure(
@@ -1161,6 +1176,10 @@ class SyncCoordinatorImpl(
                 FailureKind.CONFLICT, FailureKind.REJECTED -> {
                     actionRequired = true
                 }
+
+                FailureKind.DISCARDED -> {
+                    stopped = true
+                }
             }
         }
 
@@ -1222,6 +1241,7 @@ class SyncCoordinatorImpl(
         private const val LOCAL_ERROR = "LOCAL_APPLY_FAILED"
         private const val LOCAL_INVALID_ROW = "LOCAL_INVALID_ROW"
         private const val ACK_REJECTED = "ACK_APPLY_REJECTED"
+        private const val DATA_RESET_STALE = "DATA_RESET_STALE"
         private const val CURSOR_EXPIRED = "CURSOR_EXPIRED"
         private const val CONSENT_VERSION_CHANGED = "CONSENT_VERSION_CHANGED"
         private const val MAX_BATCH = 100
