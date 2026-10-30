@@ -82,7 +82,8 @@ import java.util.UUID
  * TTS 발화만 실제 시간이 걸려 안내 시작 시각(`voiceLogs.at`)이 전환보다 가상 수십 초 늦을 수 있다. 전환 안내는 만료가 없어 개수는 그대로다.
  * 발화 시각 차이는 실기기 T041이 잰다.
  * 006 voice-guidance 계약상 voiceLogs에는 TTS가 실제로 재생을 시작한 `Spoken`만 남는다. 그래서 기기에 한국어 TTS 음성이 있어야 한다.
- * 오프라인 한국어 음성이 없고 네트워크도 없는 에뮬레이터는 Google TTS 합성이 실패해 0회가 되므로, 시작 직후 한 문장을 말해 보고 안 되면 바로 실패시킨다.
+ * 오프라인 한국어 음성이 없고 네트워크도 없는 에뮬레이터는 Google TTS 합성이 실패해 0회가 되므로, 시작 직후 한 문장을 말해 보고,
+ * 안 되면 TTS 단언만 둔 `fullIntervalWithScreenOffLogsTransitions`를 원인 메시지와 함께 건너뛴다. 나머지 단언은 `fullIntervalWithScreenOffCompletes`가 본다.
  *
  * 위치는 GPX 대신 006 재생 fixture([TrackReplaySource.legs])로 계획 구간마다 페이스를 바꾼 1Hz 점을 만들고 가상 시각을 찍어 넣는다.
  * 워밍업·쿨다운은 스테이지 범위 가운데, 빠른 구간은 빠른 목표 가운데, 회복은 스테이지 범위 느린 쪽보다 60초/km 느리게 달린다.
@@ -96,9 +97,11 @@ import java.util.UUID
  * ```
  * T=com.learnrun.fake.test/androidx.test.runner.AndroidJUnitRunner
  * C=com.learnrun.app.interval.IntervalEmulatorRunTest
- * adb shell am instrument -w -e class $C#killDuringFastSegment -e intervalRecovery true $T   # 마지막에 프로세스가 죽는다
+ * adb shell am instrument -w -e class $C#killDuringFastSegment -e intervalRecovery true $T   # 의도대로 프로세스가 죽는다
  * adb shell am instrument -w -e class $C#resumeAfterKill -e intervalRecovery true $T
  * ```
+ * 1단계는 일부러 앱 프로세스를 죽이므로 `INSTRUMENTATION_RESULT: shortMsg=Process crashed.`로 끝나는 것이 정상이다(실패가 아니다).
+ * logcat `IntervalEmulatorRun`의 `kill runId=...` 줄이 있으면 1단계가 끝난 것이고, 성패는 2단계 `OK (1 test)`로 본다.
  * 1단계는 빠른 구간 2 가운데의 중간 저장 직후 5초를 더 달리고 `am force-stop`으로 죽인다. 2단계는 같은 가상 시계 원점에서
  * 죽은 시각 + [GAP_SECONDS]초로 시계를 두고 006 복구(`checkRecovery` → RESUME)로 이어 간 뒤 계획 끝까지 달린다.
  *
@@ -137,45 +140,46 @@ class IntervalEmulatorRunTest {
 
     // ---------- 26분 전체 ----------
 
+    /** TTS와 무관한 부분. 한국어 TTS가 없는 에뮬레이터에서도 돌고 결과가 드러난다. */
     @Test
-    fun fullIntervalWithScreenOffLogsTransitions() =
+    fun fullIntervalWithScreenOffCompletes() =
         runBlocking<Unit> {
-            val (runId, v) = startInterval()
-            // 006 계약상 voiceLogs에는 실제로 재생을 시작한 Spoken만 남는다. 기기에서 한국어 TTS가 소리를 못 내면 26분을 돌려도 0회라 먼저 멈춘다.
-            assertTrue(NO_KOREAN_TTS, ttsSpeaks == true)
-            val plan = v.plan
-            val endSecond = plan.totalPlannedMs / SECOND_MS + TAIL_SECONDS
+            val full = runFullInterval()
+            val plan = full.plan
 
-            // 빠른 구간 1 가운데에서 구간 카드·페이스 카드 값을 본다.
-            val fastProbe = startSecondOf(plan, FAST_1) + plan.segments[FAST_1].plannedMs / SECOND_MS / 2
-            var probed: RunSessionSnapshot? = null
-            v.advanceTo(endSecond) { second -> if (second == fastProbe) probed = snapshot() }
-            val saved = finishAndLoad(runId, v)
-
-            val probe = requireNotNull(probed) { "빠른 구간 1 snapshot이 없다" }
-            val card = probe.policyView as IntervalView
+            // 계약 1.3.0: 인터벌이면 구간 카드가 남은 시간 카드 자리다. 빠른 구간 1 가운데에서 카드 값과 페이스 카드 목표를 본다.
+            val card = full.fastProbe.policyView as IntervalView
             assertEquals(FAST_1, card.segmentIndex)
             assertEquals(SegmentKind.FAST, card.kind)
             assertEquals(1, card.index)
             assertEquals(plan.repetitions, card.total)
             assertTrue("남은 시간 ${card.remainingMs}", card.remainingMs in 1..plan.segments[FAST_1].plannedMs)
-            assertEquals(plan.segments[FAST_1].targetPace, probe.targetPace)
+            assertEquals(plan.segments[FAST_1].targetPace, full.fastProbe.targetPace)
 
             // (1) 계획 끝까지 진행하고 완료로 저장.
-            val tracking = saved.tracking
+            val tracking = full.saved.tracking
             val intervals = requireNotNull(tracking.intervals)
             val summary = requireNotNull(tracking.intervalSummary)
-            assertEquals(RunKind.INTERVAL, saved.kind)
+            assertEquals(RunKind.INTERVAL, full.saved.kind)
             assertEquals(TrackingEndReason.USER, tracking.trackingEndReason)
             assertEquals(plan.segments.size, intervals.size)
             intervals.forEach { assertNotNull("구간 ${it.index} 시작", it.startedAt) }
             assertEquals(true, summary.completed)
             assertEquals(true, tracking.completed)
             assertEquals(summary.plannedWorkSegments, summary.finishedWorkSegments)
-            assertTrue("화면 끈 동안 위치 ${tracking.routePoints.size}점", tracking.routePoints.size >= endSecond * 9 / 10)
+            assertTrue("화면 끈 동안 위치 ${tracking.routePoints.size}점", tracking.routePoints.size >= full.endSecond * 9 / 10)
+        }
 
+    /**
+     * TTS에 기대는 부분. 006 계약상 voiceLogs에는 실제로 재생을 시작한 Spoken만 남아서, 기기에서 한국어 TTS가 소리를 못 내면
+     * 26분을 돌려도 0회다. 그런 기기에서는 시작 직후 원인 메시지와 함께 건너뛴다.
+     */
+    @Test
+    fun fullIntervalWithScreenOffLogsTransitions() =
+        runBlocking<Unit> {
+            val full = runFullInterval(requireTts = true)
             // (2) 전환 안내 14회 이상.
-            assertTransitionsLogged(saved)
+            assertTransitionsLogged(full.saved)
         }
 
     // ---------- 강제 종료 복구(호스트가 두 단계로 실행) ----------
@@ -230,6 +234,7 @@ class IntervalEmulatorRunTest {
                 "kill runId=$runId checkpoint=${checkpointSecond}s remaining=${savedCard.remainingMs} " +
                     "kill=${killSecond}s remainingAtKill=${killed.remainingMs}",
             )
+            // 여기서 이 프로세스(테스트 포함)가 죽는다. instrumentation 결과는 의도대로 "Process crashed."다.
             run.shell("am force-stop ${run.context.packageName}")
             delay(30_000)
             error("프로세스가 죽지 않았다")
@@ -315,6 +320,26 @@ class IntervalEmulatorRunTest {
         }
 
     // ---------- 준비 ----------
+
+    private class FullRun(
+        val plan: IntervalPlan,
+        val endSecond: Long,
+        val fastProbe: RunSessionSnapshot,
+        val saved: RunRecord,
+    )
+
+    /** 26분 계획 + 30초를 화면 끈 채 달리고 끝낸다. [requireTts]면 한국어 TTS가 재생되지 않는 기기에서 시작 직후 건너뛴다. */
+    private suspend fun runFullInterval(requireTts: Boolean = false): FullRun {
+        val (runId, v) = startInterval()
+        if (requireTts) assumeTrue(NO_KOREAN_TTS, ttsSpeaks == true)
+        val plan = v.plan
+        val endSecond = plan.totalPlannedMs / SECOND_MS + TAIL_SECONDS
+        val fastProbe = startSecondOf(plan, FAST_1) + plan.segments[FAST_1].plannedMs / SECOND_MS / 2
+        var probed: RunSessionSnapshot? = null
+        v.advanceTo(endSecond) { second -> if (second == fastProbe) probed = snapshot() }
+        val saved = finishAndLoad(runId, v)
+        return FullRun(plan, endSecond, requireNotNull(probed) { "빠른 구간 1 snapshot이 없다" }, saved)
+    }
 
     /** 가상 시계 원점. 단조 시각을 초 단위로 맞춰 엔진 1초 tick이 가상 정수 초에 온다. */
     private fun newOrigin(): ScenarioClock {
@@ -520,27 +545,43 @@ class IntervalEmulatorRunTest {
             onSecond: (Long) -> Unit = {},
         ) {
             while (second < target) {
-                step()
+                step(strict = true)
                 onSecond(second)
             }
         }
 
         fun pumpAsync(until: Long?): Job =
             pumpScope.launch {
-                while (isActive && (until == null || second < until)) step()
+                // 종료·정리 중에는 snapshot이 사라지거나 늦을 수 있어 tick을 기다리기만 하고 실패시키지 않는다.
+                while (isActive && (until == null || second < until)) step(strict = false)
             }
 
-        private suspend fun step() {
+        /**
+         * [strict]면 그 초 tick이 [TICK_WAIT_MS] 안에 오지 않을 때 몇 초째인지 담아 바로 실패한다.
+         * 늦은 tick을 넘기면 가상 시간이 엔진을 앞질러 결과가 흐려진다.
+         */
+        private suspend fun step(strict: Boolean) {
             second += 1
             timeline.advanceTo(second * SECOND_MS)
             fixes.getOrNull(second.toInt())?.let { fix ->
                 run.location.emit(fix.copy(elapsedRealtimeNanos = timeline.monotonic.elapsedRealtimeNanos()))
             }
-            withTimeoutOrNull(TICK_WAIT_MS) {
-                run.graph
-                    .runSessionReader()
-                    .snapshot
-                    .first { it == null || it.elapsedMs >= second * SECOND_MS }
+            val ticked =
+                withTimeoutOrNull(TICK_WAIT_MS) {
+                    run.graph
+                        .runSessionReader()
+                        .snapshot
+                        .first { it == null || it.elapsedMs >= second * SECOND_MS }
+                    true
+                }
+            if (strict && ticked == null) {
+                val last =
+                    run.graph
+                        .runSessionReader()
+                        .snapshot.value
+                throw AssertionError(
+                    "가상 ${second}초 tick이 ${TICK_WAIT_MS}ms 안에 오지 않았다(snapshot elapsed=${last?.elapsedMs}, state=${last?.state})",
+                )
             }
             delay(realMsPerSecond)
         }
