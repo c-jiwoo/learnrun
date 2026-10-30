@@ -940,7 +940,7 @@ fun LearnRunNavHost(
                                     launchSingleTop = true
                                 }
                             },
-                            onBack = { navController.popBackStack() },
+                            onBack = { navController.popBackOrStage() },
                             onHome = { navController.goStageHome() },
                             onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
                             modifier = Modifier.testTag("run_start_stage"),
@@ -973,7 +973,7 @@ fun LearnRunNavHost(
                             launchSingleTop = true
                         }
                     },
-                    onBack = { navController.popBackStack() },
+                    onBack = { navController.popBackOrStage() },
                     onHome = { navController.goStageHome() },
                     onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
                     modifier = Modifier.testTag("run_start_assessment_first"),
@@ -1004,7 +1004,7 @@ fun LearnRunNavHost(
                             launchSingleTop = true
                         }
                     },
-                    onBack = { navController.popBackStack() },
+                    onBack = { navController.popBackOrStage() },
                     onHome = { navController.goStageHome() },
                     onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
                     modifier = Modifier.testTag("run_start_assessment_reassessment"),
@@ -1531,10 +1531,22 @@ private fun DestinationPlaceholder(
     }
 }
 
-// 005 워치 전달 뒤 "홈으로". 알림 등으로 다른 화면 위에 열렸어도 뒤에 쌓인 화면이 아니라 스테이지 홈으로 간다.
-private fun NavHostController.goStageHome() {
+/**
+ * 시작 화면(005)의 뒤로. 첫 실행 흐름(가입 → 온보딩 → 권한 → 배터리 안내 → 측정 모드)은 앞 화면을 모두 지우고 오므로
+ * 뒤에 화면이 없을 수 있다. 그때 popBackStack()만 부르면 백스택이 비어 버리므로 스테이지 홈으로 보낸다.
+ */
+internal fun NavController.popBackOrStage() {
+    if (previousBackStackEntry != null) {
+        popBackStack()
+    } else {
+        goStageHome()
+    }
+}
+
+// 005 워치 전달 뒤 "홈으로". 알림이나 첫 실행 흐름으로 열렸어도 뒤에 쌓인 화면을 모두 지우고 스테이지 홈만 남긴다.
+internal fun NavController.goStageHome() {
     navigate(LearnRunRoutes.STAGE) {
-        popUpTo(graph.findStartDestination().id)
+        popUpTo(graph.id) { inclusive = true }
         launchSingleTop = true
     }
 }
