@@ -1294,7 +1294,7 @@ private class TabSwitch {
 private val TopLevelDestination.rootRoute: String
     get() = if (this == TopLevelDestination.RECORDS) RecordsDestinations.LIST else route
 
-// 다른 탭으로 가면 그 탭에서 보던 화면을 되살린다.
+// 다른 탭으로 가면 navigateToTab 규칙을 따른다(홈은 되살리지 않는다).
 // 이미 고른 탭을 다시 누르면 그 탭 첫 화면으로 돌아가고, 첫 화면이면 아무것도 하지 않는다.
 private fun NavHostController.selectTab(
     tab: TopLevelDestination,
@@ -1304,11 +1304,7 @@ private fun NavHostController.selectTab(
     if (!reselected) {
         // 첫 화면이 아니라 하위 화면이 되살아나면 목적지가 달라 tabSwitch가 지워지고 crossfade한다.
         tabSwitch.start(tab.rootRoute)
-        navigate(tab.route) {
-            popUpTo(graph.findStartDestination().id) { saveState = true }
-            launchSingleTop = true
-            restoreState = true
-        }
+        navigateToTab(tab)
         return
     }
     if (currentDestination?.route == tab.rootRoute || popBackStack(tab.rootRoute, inclusive = false)) return
@@ -1316,6 +1312,19 @@ private fun NavHostController.selectTab(
     navigate(tab.rootRoute) {
         popUpTo(graph.findStartDestination().id)
         launchSingleTop = true
+    }
+}
+
+/**
+ * 하단 탭 이동. 다른 탭은 저장해 둔 화면을 되살린다.
+ * 홈(STAGE)은 시작 화면이라 pop되지 않고, 그 위에 쌓였던 화면(009 결과 등)이 홈 id로 저장된다.
+ * 홈 탭에서 그 상태를 되살리면 결과 화면이 다시 올라와 홈으로 갈 수 없으므로 홈은 되살리지 않는다.
+ */
+internal fun NavController.navigateToTab(tab: TopLevelDestination) {
+    navigate(tab.route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = tab != TopLevelDestination.STAGE
     }
 }
 
