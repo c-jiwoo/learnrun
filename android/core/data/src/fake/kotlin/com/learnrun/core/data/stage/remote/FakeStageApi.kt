@@ -80,6 +80,13 @@ class FakeStageApi(
 
     init {
         restore()
+        // 001 US7 기록 초기화. fake는 한 계정만 쓰므로 저장한 사다리·주간 가이드·영수증을 모두 비운다.
+        store?.onDataReset {
+            mutex.withLock {
+                accounts.clear()
+                persist()
+            }
+        }
     }
 
     /** [store] 파일을 다시 읽어 메모리 상태를 바꾼다. 015 반영 모드 되돌리기 뒤에 부른다. 파일이 없으면 그대로 둔다. */

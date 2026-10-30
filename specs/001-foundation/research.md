@@ -28,6 +28,8 @@ Health Connect SDK 자체는 API 26부터지만 실제 이용은 API 28 이상�
 - **Rationale**: 앱은 Google token을 자체 access token처럼 쓰지 않는다. 새 가입은 닉네임·생년월일·필수 동의를 한 트랜잭션으로 검증한 뒤 만든다. Google token이 생일을 제공한다고 가정하지 않는다. 만 나이는 입력 생년월일과 서버 날짜(Asia/Seoul)로 계산한다. 생년월일 원문은 저장하지 않고 확인 기준일·시각만 남기며 선택 프로필 `birthYear`와 분리한다. [Google 서버 검증 지침](https://developers.google.com/identity/sign-in/android/backend-auth)을 따른다.
 - **Alternatives considered**: Google token 직접 인증, Firebase Auth 의존, 생년만으로 만 나이를 계산하는 방식은 제외했다. 가입 전 계정은 저장하지 않고 짧은 challenge만 유지한다. 삭제는 UI 두 번 확인 + 일회성 confirmation token으로 확정하고 즉시 차단한 뒤 30일간 격리·삭제한다. 삭제 대기 중 복구는 없다.
 
+- **기록 초기화(2026-10-30, US7)**: 계정 삭제는 30일 동안 같은 Google 계정의 재가입을 막으므로, 계정 행을 남기고 데이터만 지우는 별도 기능으로 둔다. 확인은 계정 삭제의 일회성 token 표(`deletion_challenges`)에 `purpose`를 더해 재사용한다. 서버는 계정 잠금 한 트랜잭션에서 사용자 소유 표를 지우고 `users.data_reset_at`을 남긴다. 다른 기기 session은 폐기하고, 로그인 응답의 `dataResetAt`으로 잠가 둔 이전 DB를 지우게 한다. changeSeq·revision을 이어 가는 방법도 봤지만, 이전 DB·outbox를 가진 기기가 지운 기록을 다시 올리는 문제는 그대로라 기기 DB를 지우는 쪽을 골랐다. 지울 표 목록은 data-model 18절에 두고, 통합 테스트가 `information_schema`로 계정 열이 있는 표를 모두 찾아 빠진 표가 없는지 본다.
+
 ## 5. 동기화·충돌·시간
 
 - **Decision**: 시작 장치가 UUIDv4 `runId`를 한 번 만든다. watch→phone→server에서도 유지한다. Room run 변경과 outbox 추가는 한 트랜잭션이다. 같은 id는 갱신, 다른 id는 시작 시각이 같아도 보존한다. 서버가 `revision`, `updatedAt`, 단조 증가 `changeSeq`를 발급한다.

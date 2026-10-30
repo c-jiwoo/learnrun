@@ -473,6 +473,19 @@ class SyncCoordinatorTest {
         }
 
     @Test
+    fun `기록 초기화 이전 변경이라 서버가 DATA_RESET_STALE로 거절하면 다시 보내지 않고 outbox 행을 버린다`() =
+        runTest {
+            finishedRun()
+            assertTrue(account.outbox().isNotEmpty())
+            fake.failNext(FakeFoundationApi.Endpoint.SYNC_RUNS, FakeFoundationApi.Failure.Http(409, "DATA_RESET_STALE"))
+
+            coordinator().syncNow()
+
+            assertTrue(account.outbox().none { it.kind == OutboxKind.RUN })
+            assertNull(fake.storedRun(runId.value))
+        }
+
+    @Test
     fun `401이면 refresh를 한 번 하고 다시 보낸다`() =
         runTest {
             var refreshToken = fake.signInGoogle(GoogleSignInDto(UUID.randomUUID(), "id-token")).body()!!.refreshToken
