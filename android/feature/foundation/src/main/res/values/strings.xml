@@ -38,10 +38,10 @@
     <string name="reconsent_checking">동의 문구를 확인하고 있어요</string>
 
     <!-- 가입·로그인 (US1, T096) -->
-    <string name="signup_login_title">런런</string>
-    <string name="signup_login_tagline">도시에서 우주까지, 30단계 여정</string>
-    <string name="signup_login_headline">쉬지 않고 달리는 시간을\n한 단계씩 늘려 가요</string>
-    <string name="signup_login_message">한 번 실력을 재면 내게 맞는 출발 단계가 정해져요. 매주 정한 횟수만큼 달리면 다음 지형이 열려요.</string>
+    <string name="signup_login_brand_learn" translatable="false">Learn</string>
+    <string name="signup_login_brand_run" translatable="false">Run</string>
+    <string name="signup_login_scene">달리는 사람 뒤로 런런의 지형 열 곳이 도시부터 우주까지 차례로 지나가요</string>
+    <string name="signup_login_logo">Learn Run 로고</string>
     <string name="signup_login_google">Google로 계속하기</string>
     <string name="signup_login_age">만 14세 이상만 가입할 수 있어요</string>
     <string name="signup_back">이전</string>
@@ -54,9 +54,6 @@
     <string name="signup_nickname_error_length">닉네임은 2~12자로 정해 주세요.</string>
     <string name="signup_nickname_help">2~12자 · 다른 사람과 같아도 괜찮아요</string>
     <string name="signup_nickname_count">%1$d / %2$d</string>
-    <string name="signup_nickname_journey_title">%1$s님의 여정은 도시에서 시작해요</string>
-    <string name="signup_nickname_journey_title_blank">여정은 도시에서 시작해요</string>
-    <string name="signup_nickname_journey_body">실력을 재면 출발 단계가 정해지고, 단계를 넘을 때마다 강변·숲·바다로 이어져요.</string>
 
     <string name="signup_birth_title">생년월일을 알려 주세요</string>
     <string name="signup_birth_message">만 14세 이상만 가입할 수 있어요. 나이 확인에만 쓰고 생년월일은 저장하지 않아요.</string>
