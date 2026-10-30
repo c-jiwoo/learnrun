@@ -109,7 +109,7 @@ class NavigationShellTest {
         setShell(hasValidMeasurement = true)
 
         composeRule.onNodeWithTag(NavigationTestTags.STAGE_HOME).assertIsDisplayed()
-        composeRule.onNodeWithText("현재 5단계").assertIsDisplayed()
+        composeRule.onNodeWithText("현재 스테이지 5").assertIsDisplayed()
         // 이번 주 몇 번째 회차인지는 섬을 눌러 연 단계 시트에서 본다.
         composeRule.onNodeWithTag("stage_node_current").performClick()
         composeRule.onNodeWithText("이번 주 1번째").assertIsDisplayed()

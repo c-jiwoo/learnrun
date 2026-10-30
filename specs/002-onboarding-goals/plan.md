@@ -6,7 +6,7 @@
 
 ## Summary
 
-가입 직후 러닝 경험 → 맞춤 질문 → 목표 종류·값 → 주간 빈도 → 선택적 달리기 알림의 다섯 단계를 받아 001 사용자 프로필을 채우고, 설정에서 목표·주간 빈도를 바꾸는 흐름(SE-01)을 만든다.
+가입 직후 러닝 경험 → 맞춤 질문 → 목표 종류·값 → 주간 빈도 → 선택적 러닝 알림의 다섯 단계를 받아 001 사용자 프로필을 채우고, 설정에서 목표·주간 빈도를 바꾸는 흐름(SE-01)을 만든다.
 
 - 단계마다 Room에 먼저 저장하고 001 outbox로 서버에 반영한다. 중간에 나가면 마지막 저장 단계의 다음 화면부터 이어 간다. 이를 위해 이 spec의 엔티티인 `OnboardingProgress`를 둔다.
 - 경험별 기본 추천(축·주간 빈도)과 목표 값 범위·단위 검사는 `core/domain`의 순수 함수로 두고 서버에서도 같은 범위를 다시 검사한다.
@@ -82,7 +82,7 @@ android/
 ├── feature/onboarding/src/test/ · src/androidTest/
 ├── app/src/main/kotlin/com/learnrun/app/
 │   ├── navigation/LearnRunNavHost.kt      # 001 NavHost. 온보딩 graph, 알림 slot에 012 RunReminderPrompt, settings/goal route
-│   ├── navigation/OnboardingGate.kt       # 미완료면 달리기 진입을 온보딩으로 돌림
+│   ├── navigation/OnboardingGate.kt       # 미완료면 러닝 진입을 온보딩으로 돌림
 │   └── settings/SettingsScreen.kt         # 001 설정 화면. "목표·주간 빈도" 항목
 ├── core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/
 │   ├── OnboardingStep.kt / OnboardingProgress.kt

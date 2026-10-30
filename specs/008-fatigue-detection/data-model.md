@@ -10,7 +10,7 @@
 | --- | --- |
 | `id` | 신호를 열 때 `IdGenerator`로 발급. 재생 판정은 `runId + kind + startedAt` 기반 UUIDv5로 만들어 같은 기록을 다시 재생해도 같은 id다. |
 | `kind` | `FATIGUE`, `OVERLOAD`, `DRIFT`. |
-| `startedAt`, `endedAt?` | 조건이 참이 된 시각, 60초 이상 거짓이 된 시각(research 4절). 달리기 종료 때 열려 있으면 `endedAt = run.endedAt`. `DRIFT`는 뒤 절반 시작 시각·`run.endedAt`. |
+| `startedAt`, `endedAt?` | 조건이 참이 된 시각, 60초 이상 거짓이 된 시각(research 4절). 러닝 종료 때 열려 있으면 `endedAt = run.endedAt`. `DRIFT`는 뒤 절반 시작 시각·`run.endedAt`. |
 | `causes` | `CADENCE_DROP`, `PACE_SLOWDOWN`, `PACE_UNSTABLE`, `HR_OVER_LIMIT`, `HR_DRIFT` 중 1개 이상, 중복 없음, 위 순서로 정렬. `FATIGUE`는 앞 세 개만, `OVERLOAD`는 `HR_OVER_LIMIT`, `DRIFT`는 `HR_DRIFT`. 케이던스가 없는 기록에는 `CADENCE_DROP`이 없다(FR-009). |
 | `evidence` | 아래 키 표. 값은 유한한 Double, 단위는 키 접미사로 나타낸다. 비율은 0~∞의 배수(1.10 = 10% 느림). |
 | `sensitive` | 민감 기준 적용 여부(FR-008). 같은 기록의 모든 신호에 같은 값. |
@@ -27,11 +27,11 @@
 | `HR_OVER_LIMIT` | `hrLimitBpm`, `hrAtDetectBpm`, `overloadMs` |
 | `HR_DRIFT` | `firstHalfHrPerSpeed`, `secondHalfHrPerSpeed`, `decouplingPct`, `paceDiffPct`, `hrRisePct` |
 
-`later*`는 `startedAt`부터 `endedAt`까지 이동 시간 평균이며 달리기가 끝날 때 확정한다. 009의 "초반 172 → 후반 160 SPM"은 `baselineCadenceSpm` → `laterCadenceSpm`이다(SC-004 재계산 기준).
+`later*`는 `startedAt`부터 `endedAt`까지 이동 시간 평균이며 러닝이 끝날 때 확정한다. 009의 "초반 172 → 후반 160 SPM"은 `baselineCadenceSpm` → `laterCadenceSpm`이다(SC-004 재계산 기준).
 
 검증: `startedAt` ≥ 시작 후 3분 지점(이동 시간 기준), 일시정지·멈춤 구간 안에서 시작하지 않는다(SC-007). `endedAt` ≥ `startedAt`.
 
-상태 전이: `OPEN(endedAt=null) → CLOSED`. 닫힌 신호는 다시 열지 않고 새 신호를 만든다. 달리기가 끝나면 모든 신호가 CLOSED다.
+상태 전이: `OPEN(endedAt=null) → CLOSED`. 닫힌 신호는 다시 열지 않고 새 신호를 만든다. 러닝이 끝나면 모든 신호가 CLOSED다.
 
 ## 2. 코칭 발화 — 001 `VoiceLog`
 

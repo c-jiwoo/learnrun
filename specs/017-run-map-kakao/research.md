@@ -63,5 +63,5 @@
 ## 10. 검증과 성능 측정
 
 - **Decision**: JVM에서 LiveRoute 조립·발행·복원, 조각 분리·색 span·weak 점선·완료 km·dot mapping·renderer 선택·toString/로그를 검증한다. Robolectric/Compose에서는 상태별 fallback, 오류 후 지도만 교체, 접근성·나머지 조작 유지·run 단위 오류 유지를 확인한다. 실제 SDK는 ARM 실기기로 확인한다. 015 core/simulator와 app debug simulator의 normal-run·gps-outage·interval-run을 활용한다. 성능 방법은 실기기 Compose 계측으로 정한다.
-- **Rationale**: 기존 benchmark 변형은 release fallback을 쓰므로 SDK 성능 검증이 아니다. 로컬 debug ARM에서 7,200점·이후 1Hz 입력의 프레임·입력→반영 시간을 재고 같은 입력 fallback과 비교한다. 015로 SC-002와 신호 끊김을 재현하되 SC-006 실제 도로 정합은 실제 달리기로 확인한다. 배터리·계측 절차는 quickstart에 둔다.
-- **Alternatives considered**: JVM은 SDK 렌더링 증거가 아니다. 매번 2시간 직접 달리기만으로는 재현이 어렵다. Macrobenchmark 대신 Compose 계측을 택해 release 차단을 풀지 않고 두 renderer를 같은 조건으로 비교한다.
+- **Rationale**: 기존 benchmark 변형은 release fallback을 쓰므로 SDK 성능 검증이 아니다. 로컬 debug ARM에서 7,200점·이후 1Hz 입력의 프레임·입력→반영 시간을 재고 같은 입력 fallback과 비교한다. 015로 SC-002와 신호 끊김을 재현하되 SC-006 실제 도로 정합은 실제 러닝으로 확인한다. 배터리·계측 절차는 quickstart에 둔다.
+- **Alternatives considered**: JVM은 SDK 렌더링 증거가 아니다. 매번 2시간 직접 러닝만으로는 재현이 어렵다. Macrobenchmark 대신 Compose 계측을 택해 release 차단을 풀지 않고 두 renderer를 같은 조건으로 비교한다.

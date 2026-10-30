@@ -19,7 +19,7 @@
     <string name="friends_block">차단</string>
     <string name="friends_remove">삭제</string>
     <string name="friends_empty_title">아직 친구가 없어요</string>
-    <string name="friends_empty_body">친구 코드나 링크로 친구를 맺으면 친구가 달리기를 끝냈을 때 알려 드려요.</string>
+    <string name="friends_empty_body">친구 코드나 링크로 친구를 맺으면 친구가 러닝을 끝냈을 때 알려 드려요.</string>
     <string name="friends_remove_title">친구를 삭제할까요?</string>
     <string name="friends_remove_message">%1$s님이 내 친구 목록에서 사라져요. 상대에게는 알리지 않아요.</string>
     <string name="friends_block_title">차단할까요?</string>
@@ -55,9 +55,9 @@
     <string name="friends_reissue_message">지금 코드와 링크로는 더 이상 요청을 받을 수 없어요. 이미 맺은 친구와 요청은 그대로예요.</string>
     <string name="friends_reissue_confirm">다시 만들기</string>
     <string name="friends_reissued">새 코드를 만들었어요</string>
-    <string name="friends_settings_share_run">내 달리기 알리기</string>
-    <string name="friends_settings_share_run_body">달리기를 끝내면 친구에게 몇 분 달렸는지만 알려요</string>
-    <string name="friends_settings_receive">친구 달리기 알림 받기</string>
+    <string name="friends_settings_share_run">내 러닝 알리기</string>
+    <string name="friends_settings_share_run_body">러닝을 끝내면 친구에게 몇 분 달렸는지만 알려요</string>
+    <string name="friends_settings_receive">친구 러닝 알림 받기</string>
     <string name="friends_settings_receive_blocked">알림 권한이 없어 받을 수 없어요</string>
     <string name="friends_settings_open_os">알림 설정 열기</string>
     <!-- 첫 친구 질문(research R9). 질문 문구는 core:domain FriendPhrases.SHARE_PROMPT다. -->

@@ -79,7 +79,7 @@ fun CumulativeDistanceCard(
             }
 
             card.emptyGuide -> {
-                RecordsMessage("첫 달리기를 하면 비교가 시작돼요")
+                RecordsMessage("첫 러닝을 하면 비교가 시작돼요")
             }
 
             else -> {

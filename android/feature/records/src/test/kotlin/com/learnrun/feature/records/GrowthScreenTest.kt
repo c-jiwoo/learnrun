@@ -132,7 +132,7 @@ class GrowthScreenTest {
         chart(GrowthMetric.CHALLENGE_MOVING, points = 1, segments = 0)
         compose.onNodeWithText("도전 기록이 없어요").assertDoesNotExist()
         val history = source.ladderReplacements.single()
-        visible("적용 주 ${history.appliedWeek} · 시작 ${history.newStartStageNumber}단계")
+        visible("적용 주 ${history.appliedWeek} · 시작 스테이지 ${history.newStartStageNumber}")
         compose.onAllNodesWithText("두 배", substring = true).assertCountEquals(0)
         compose.onAllNodesWithText("쉬지 않고 달린 시간", substring = true).assertCountEquals(0)
         compose.onAllNodesWithText("실력 재기", substring = true).assertCountEquals(0)
@@ -187,9 +187,9 @@ class GrowthScreenTest {
         visible("저장된 값 · 미완주")
         visible("당시 목표 ${goalText(incomplete.goalSnapshot.goal)}")
         visible("도전 목표 ${goalText(incomplete.start.challengeGoal)}")
-        visible("당시 현재 ${incomplete.start.currentStageNumber}단계 · 선택 ${incomplete.start.selectedStageNumber}단계")
-        visible("도전 대상 ${incomplete.start.challengeStageNumber}단계")
-        visible("미통과 · 승급 반영 안 됨")
+        visible("당시 현재 스테이지 ${incomplete.start.currentStageNumber} · 선택 스테이지 ${incomplete.start.selectedStageNumber}")
+        visible("도전 대상 스테이지 ${incomplete.start.challengeStageNumber}")
+        visible("실패 · 승급 반영 안 됨")
     }
 
     @Test
@@ -329,7 +329,7 @@ class GrowthScreenTest {
         visible("통과 · 승급 반영 안 됨")
         visible("당시 목표 ${goalText(oldRun.goalSnapshot.goal)}")
         val history = bundle.ladderReplacements.single()
-        visible("적용 주 ${history.appliedWeek} · 시작 ${history.newStartStageNumber}단계")
+        visible("적용 주 ${history.appliedWeek} · 시작 스테이지 ${history.newStartStageNumber}")
     }
 
     @Test

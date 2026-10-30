@@ -11,7 +11,7 @@
 | `XpRepository` | `observeRunAward(runId): Flow<XpAward?>`, `observeTotal(): Flow<Int>`, `observeAwards(week: LocalDate?): Flow<List<XpAward>>` | 009 결과 "+N XP", 011 상단 누적·상세 적립 내역, 004 홈 상단 누적 XP |
 | `StreakRepository` | `observe(): Flow<StreakSummary>`, `evaluateNow(reason: EvaluateReason)`, `markGoalCardShown(week: LocalDate)` | 011 상단, 004 홈 상단·목표 달성 카드, 앱 시작·run 도착 hook |
 | `NotificationSettingsRepository` | `observe(): Flow<NotificationSettingsView>`, `save(enabled: Boolean, time: LocalTime?, days: Set<Int>): DomainResult<Unit>`, `refreshFromServer()` | 012 `RunReminderPrompt`(002 온보딩 마지막 단계에 들어감), 설정 화면, 앱 시작·foreground 복귀 |
-| `ReminderScheduler` | `reschedule(reason)`, `cancelAll()` | 설정 저장·부팅·시간대 변경·권한 변경·로그아웃·계정 삭제 |
+| `ReminderScheduler` | `reschedule(reason)`, `cancelAll()` | 설정 저장·부팅·시간대 변경·권한 변경·로그아웃·탈퇴 |
 
 ```text
 StreakSummary(currentStreak, bestStreak, thisWeekCompleted, thisWeekFrequency, thisWeekStart,
@@ -51,7 +51,7 @@ EvaluateReason = APP_START | RUN_FINALIZED | RUN_ARRIVED | DATE_CHANGED | RESTOR
 | port | signature | 제공 |
 | --- | --- | --- |
 | `WeeklyProgressReader` | `observeThisWeek(): Flow<WeeklyProgress?>`, `completedRuns(week: LocalDate): List<RunRef>`, `frequencyAt(week: LocalDate): Int?`, `firstCountingWeek(): LocalDate?` | 004. 인정 run 목록·주간 빈도 이력·첫 주. 안내가 없는 주나 로그아웃 상태의 진행·빈도는 null이다. 관련 기록 미수신 시 `RunRef.startedAt`은 null이며 runId는 유지한다. 012가 다시 계산하지 않는다. |
-| `NextRunKindReader` | `nextDefaultKind(today: LocalDate): RunKindOfDay?` | 004. MAINTENANCE/CHALLENGE/INTERVAL. 스테이지나 해당 주 guide가 없으면 null. 최고 단계의 기본 도전 회차는 기록 유지로 안내한다(004 FR-019). |
+| `NextRunKindReader` | `nextDefaultKind(today: LocalDate): RunKindOfDay?` | 004. MAINTENANCE/CHALLENGE/INTERVAL. 스테이지나 해당 주 guide가 없으면 null. 최고 스테이지의 기본 도전 러닝은 기록 유지로 안내한다(004 FR-019). |
 | `StageRepository.observe()` | 001 | 스테이지 존재 여부. |
 | `RunRepository.observePage(RunQuery)` | 001 | 오늘 시작한 run, 한 달 전 같은 날짜 run. |
 | `PermissionStateProvider.observe()` | 001 | 알림 권한. |
@@ -64,8 +64,8 @@ EvaluateReason = APP_START | RUN_FINALIZED | RUN_ARRIVED | DATE_CHANGED | RESTOR
 | --- | --- | --- |
 | `EngagementSummaryHeader()` | 011 상단 | 누적 XP, "이번 주 {완료}/{빈도}, 연속 {N}주", 최고 연속. |
 | `HomeEngagementBar()` | 004 홈 상단 slot | 누적 XP, "{N}주 연속". 011 상단과 같은 값(FR-005·FR-011). |
-| `WeeklyGoalCard(onDismiss)` | 004 홈 하단 slot | `goalCardPending`일 때만 그린다. "이번 주 목표를 채웠어요", "연속 {N}주가 됐어요", 알림 켜짐이면 "이번 주 달리기 알림은 쉬어요", {완료}/{빈도}. 처음 그릴 때 `markGoalCardShown`(FR-025). |
-| `RunReminderPrompt(onDone, onSkip)` | 002 온보딩 마지막 단계 | "달리기 알림을 받을까요?". 화면·저장·권한 요청은 012 소유. 아래 "002 연결 계약" 참고. |
+| `WeeklyGoalCard(onDismiss)` | 004 홈 하단 slot | `goalCardPending`일 때만 그린다. "이번 주 목표를 채웠어요", "연속 {N}주가 됐어요", 알림 켜짐이면 "이번 주 러닝 알림은 쉬어요", {완료}/{빈도}. 처음 그릴 때 `markGoalCardShown`(FR-025). |
+| `RunReminderPrompt(onDone, onSkip)` | 002 온보딩 마지막 단계 | "러닝 알림을 받을까요?". 화면·저장·권한 요청은 012 소유. 아래 "002 연결 계약" 참고. |
 | `NotificationSettingsScreen` | 설정 > 알림 | 켜짐·시간·요일·"다음 알림" 또는 차단 사유 안내, "정시에 받기" 링크, 켜짐일 때 "이렇게 와요" 미리보기(FR-021). 기기 선택 UI는 없다(FR-026). |
 
 ## 002 연결 계약 — 온보딩 마지막 알림 단계
@@ -75,7 +75,7 @@ EvaluateReason = APP_START | RUN_FINALIZED | RUN_ARRIVED | DATE_CHANGED | RESTOR
 | 항목 | 계약 |
 | --- | --- |
 | 위치 | `android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/onboarding/RunReminderPrompt.kt`. 002는 feature 모듈을 직접 참조하지 않고 app 모듈 `LearnRunNavHost.kt`의 온보딩 route에서 slot으로 받는다. |
-| 문구 | 제목 "달리기 알림을 받을까요?"(spec FR-020, 002 FR-025). 시안 210:2의 "달릴 날 아침에 알려 드릴까요?"는 쓰지 않는다(docs/design/screens.md). |
+| 문구 | 제목 "러닝 알림을 받을까요?"(spec FR-020, 002 FR-025). 시안 210:2의 "달릴 날 아침에 알려 드릴까요?"는 쓰지 않는다(docs/design/screens.md). |
 | 초기 상태 | 꺼짐, 요일 미선택, 시간 선택기 초깃값 07:00(저장 전 표시용, profile에 쓰지 않음), "매일" 칩 = 1~7 |
 | "켜기" | 요일이 비면 "최소 하루는 골라 주세요" 안내 후 저장 안 함. 요일이 있으면 API 33 이상에서 012가 `POST_NOTIFICATIONS`를 요청하고, 권한 결과와 관계없이 `NotificationSettingsRepository.save(enabled = true, time, days)`를 부른 뒤 성공하면 `onDone()`. 권한을 거절해도 켜짐으로 저장하고 설정 화면이 권한 안내를 보여 준다(research R8). |
 | "건너뛰기"·취소 | 아무것도 저장하지 않고 `onSkip()`. 서버에는 알림 설정 행이 없고 기본값(꺼짐)이 적용된다. |
@@ -86,11 +86,11 @@ EvaluateReason = APP_START | RUN_FINALIZED | RUN_ARRIVED | DATE_CHANGED | RESTOR
 
 | URI | 화면 |
 | --- | --- |
-| 런처 intent + extra `com.learnrun.engagement.OPEN_PRERUN` | 005 달리기 시작 화면. 돌아보기가 붙은 알림도 같다(FR-018). |
+| 런처 intent + extra `com.learnrun.engagement.OPEN_PRERUN` | 005 러닝 시작 화면. 돌아보기가 붙은 알림도 같다(FR-018). |
 
-006 진행 중 알림(`RunNotification.EXTRA_OPEN_RUN`)처럼 URI 딥링크를 두지 않고 MainActivity가 extra를 읽는다. 로그인 전이거나 진행 중 달리기가 있으면 시작 화면으로 옮기지 않는다.
+006 진행 중 알림(`RunNotification.EXTRA_OPEN_RUN`)처럼 URI 딥링크를 두지 않고 MainActivity가 extra를 읽는다. 로그인 전이거나 진행 중 러닝이 있으면 시작 화면으로 옮기지 않는다.
 
 ## Fake와 서버 경계
 
 - fakeDebug: `FakeEngagementApi`가 XP 확정을 run 동기화 직후 같은 규칙으로 흉내 내고, 다른 기기 저장은 debug 메뉴의 "다른 기기에서 저장" 버튼(서버 설정의 `notificationDeviceId`를 바꿈)으로 흉내 낸다. debug 메뉴에서 Clock을 옮겨 주 경계·알람을 검증한다.
-- 서버가 필요한 검증: XP 확정 유일성, 주 병합 검증, 알림 기기 전환 뒤 이전 기기 예약 정리(동기화), 계정 삭제 정리.
+- 서버가 필요한 검증: XP 확정 유일성, 주 병합 검증, 알림 기기 전환 뒤 이전 기기 예약 정리(동기화), 탈퇴 정리.

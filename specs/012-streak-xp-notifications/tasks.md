@@ -56,11 +56,11 @@ Epic: S15P31E104-241
 
 ---
 
-## Phase 3: User Story 1 - 스테이지 달리기를 끝내면 XP를 받는다 (Priority: P1) 🎯 MVP (S15P31E104-244)
+## Phase 3: User Story 1 - 스테이지 러닝을 끝내면 XP를 받는다 (Priority: P1) 🎯 MVP (S15P31E104-244)
 
 **Goal**: 종류별 완료 조건(001 계약 1.1.0 `Tracking.completed`)을 채운 run과 완료한 측정마다 XP를 한 번 적립하고, 결과 화면 "+N XP"와 홈 상단·011 상단 누적 XP로 보여 준다. 서버가 같은 규칙으로 runId당 한 번 확정한다.
 
-**Independent Test**: 샘플 여섯 개(유지 완료, 도전 통과, 도전 미통과 완료, 미완료, 주간 초과 추가 완료, 주간 초과 추가 미완료)를 저장하면 XP 행이 4개(10·20·10·10)만 생기고, offline 재전송·다른 기기 sync에도 runId당 1행이며, 홈 상단과 011 상단의 누적 XP가 같으면 통과(quickstart 1~9).
+**Independent Test**: 샘플 여섯 개(유지 완료, 도전 통과, 도전 실패 완료, 미완료, 주간 초과 추가 완료, 주간 초과 추가 미완료)를 저장하면 XP 행이 4개(10·20·10·10)만 생기고, offline 재전송·다른 기기 sync에도 runId당 1행이며, 홈 상단과 011 상단의 누적 XP가 같으면 통과(quickstart 1~9).
 
 ### Tests for User Story 1 ⚠️
 
@@ -103,7 +103,7 @@ Epic: S15P31E104-241
 - [x] T033 [P] [US2] `StreakEvaluator` 테스트: `RUN_FINALIZED` 처리가 끝나면 `streak_state.currentStreak`가 이미 늘어 있음, `PENDING_SERVER` 주는 다음 run sync 뒤 재전송, 새 기기 복원 시 서버 주 결과·best로 current 재계산 (FakeEngagementApi를 쓰므로 testFake source set) (android/core/data/src/testFake/kotlin/com/learnrun/core/data/engagement/StreakEvaluatorTest.kt)
 - [x] T034 [P] [US2] `StreakRepository` 목표 달성 카드 테스트: `goalCardPending`은 이번 주 성공이고 `goalCardShownWeek != thisWeekStart`일 때만 true, `markGoalCardShown` 뒤 같은 주 false, 네 번째 run에도 false, 다음 주 성공 때 다시 true (android/core/data/src/testFake/kotlin/com/learnrun/core/data/engagement/GoalCardStateTest.kt)
 - [x] T035 [P] [US2] 연속 기록 표시 Compose UI test(Robolectric): `EngagementSummaryHeader` "이번 주 {완료}/{빈도}, 연속 {N}주"와 최고 연속, `HomeEngagementBar` "{N}주 연속"이 같은 값, 완료 수는 `WeeklyProgressReader` fake 값 그대로(7일 필터로 줄지 않음), 빈도를 넘으면 4/3처럼 실제 수 표시 (android/feature/engagement/src/test/kotlin/com/learnrun/feature/engagement/StreakDisplayTest.kt)
-- [x] T036 [P] [US2] `WeeklyGoalCard` Compose UI test(Robolectric): `goalCardPending`일 때만 그림, "이번 주 목표를 채웠어요"·"연속 {N}주가 됐어요"·{완료}/{빈도}, 알림 켜짐이면 "이번 주 달리기 알림은 쉬어요"·꺼짐이면 없음, 처음 그릴 때 `markGoalCardShown` 1회, 닫기 동작 (android/feature/engagement/src/test/kotlin/com/learnrun/feature/engagement/WeeklyGoalCardTest.kt)
+- [x] T036 [P] [US2] `WeeklyGoalCard` Compose UI test(Robolectric): `goalCardPending`일 때만 그림, "이번 주 목표를 채웠어요"·"연속 {N}주가 됐어요"·{완료}/{빈도}, 알림 켜짐이면 "이번 주 러닝 알림은 쉬어요"·꺼짐이면 없음, 처음 그릴 때 `markGoalCardShown` 1회, 닫기 동작 (android/feature/engagement/src/test/kotlin/com/learnrun/feature/engagement/WeeklyGoalCardTest.kt)
 
 ### Implementation for User Story 2
 
@@ -122,7 +122,7 @@ Epic: S15P31E104-241
 
 ---
 
-## Phase 5: User Story 3 - 하루 한 번 달리기 알림을 받는다 (Priority: P2) (S15P31E104-246)
+## Phase 5: User Story 3 - 하루 한 번 러닝 알림을 받는다 (Priority: P2) (S15P31E104-246)
 
 **Goal**: 알림 기기에서 설정 시각에 알람이 울리면 발송 조건을 확인해 하루 최대 한 번 독려 알림을 보이고, 한 달 전 같은 날짜 기록이 있으면 돌아보기 문구를 붙인다. 알림 어디를 눌러도 005 시작 화면으로 간다(FR-018). 알람이 울릴 때마다 결과를 기록한다.
 
@@ -141,12 +141,12 @@ Epic: S15P31E104-241
 
 - [x] T052 [US3] `ReminderPlanner`(`next`·`decide`) 구현. "오늘 달렸다"는 `start.localDate`가 오늘인 run이 하나라도 있는 경우, 선택하지 않은 요일에 울리면 `SKIPPED_NOT_SELECTED_DAY` (android/core/domain/src/main/kotlin/com/learnrun/core/domain/engagement/ReminderPlanner.kt)
 - [x] T053 [P] [US3] `LookbackFinder.find(date, runsOn)` 구현: `minusMonths` 후 일(day) 비교, 여러 run이면 합계 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/engagement/LookbackFinder.kt)
-- [x] T054 [P] [US3] 알림 문구 고정 템플릿과 `run_reminder` 채널(이름 "달리기 알림", importance DEFAULT)을 앱 시작 때 생성 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/reminder/ReminderNotifications.kt)
+- [x] T054 [P] [US3] 알림 문구 고정 템플릿과 `run_reminder` 채널(이름 "러닝 알림", importance DEFAULT)을 앱 시작 때 생성 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/reminder/ReminderNotifications.kt)
 - [x] T055 [US3] `ReminderScheduler` 구현: 계정당 고정 requestCode, `canScheduleExactAlarms()`로 정확/부정확 선택, 꺼짐·권한 없음·알림 기기 아님이면 예약 안 함, `reminder_schedule`에 `blockedReason`·`nextDisplayAt` 기록 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/reminder/ReminderScheduler.kt)
 - [x] T056 [US3] `ReminderAlarmReceiver` 구현: `decide` 결과로 알림 표시 또는 skip, 004 `NextRunKindReader`로 종류 문구, 돌아보기가 있으면 본문에만 넣고 action button 없음, contentIntent는 `learnrun://prerun`, 울릴 때마다 `firedAt`을 담은 `reminder_logs` 한 행과 `lastSentOn` 갱신, 다음 예약 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/reminder/ReminderAlarmReceiver.kt)
 - [x] T057 [US3] `RescheduleReceiver` 구현: `BOOT_COMPLETED`·`TIMEZONE_CHANGED`·`TIME_SET`·`MY_PACKAGE_REPLACED`·정확한 알람 권한 변경 broadcast와 앱 복귀 때 다시 예약, manifest 등록 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/reminder/RescheduleReceiver.kt)
 - [x] T081 (T057 변경) `RescheduleReceiver`의 `@AndroidEntryPoint`를 빼고 Hilt Application일 때만 EntryPoint로 예약기를 꺼낸다. 시각·시간대 변경 broadcast가 Hilt가 아닌 Robolectric 테스트 Application에도 들어와 004 `ClockTickerTest`·`ObserveTodayRunPlanTest`가 깨졌다 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/reminder/RescheduleReceiver.kt)
-- [x] T058 [US3] 알림 진입 → 005 시작 화면 연결. 006 진행 중 알림처럼 URI 딥링크 대신 런처 intent extra(`ReminderNotifications.EXTRA_OPEN_PRERUN`)를 MainActivity가 받아 `openPreRunSignal`로 NavHost에 넘긴다. 로그인 전·진행 중 달리기가 있으면 움직이지 않는다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
+- [x] T058 [US3] 알림 진입 → 005 시작 화면 연결. 006 진행 중 알림처럼 URI 딥링크 대신 런처 intent extra(`ReminderNotifications.EXTRA_OPEN_PRERUN`)를 MainActivity가 받아 `openPreRunSignal`로 NavHost에 넘긴다. 로그인 전·진행 중 러닝이 있으면 움직이지 않는다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 - [x] T059 [US3] 서버 `POST /me/reminder-logs:sync`(append, PK userId·deviceId·localDate·firedAt)와 `notification_settings.lastSentOn` max 갱신 구현. 앱이 기록을 올리는 `ReminderLogSyncPart`(012 동기화 마지막 단계) 포함 (server/src/main/java/com/learnrun/engagement/notification/ReminderLogController.java)
 
 **Checkpoint**: 로컬 알람·발송 조건·돌아보기 문구·시작 화면 딥링크가 동작한다
@@ -165,7 +165,7 @@ Epic: S15P31E104-241
 - [x] T061 [P] [US4] `NotificationSettingsRepository` 테스트: `save` 켜는데 요일 없음 `DAYS_REQUIRED`·시간 없음 `TIME_REQUIRED`로 저장 안 함, Room·outbox 한 트랜잭션 후 `reschedule`, 저장한 기기가 `notificationDeviceId`, 변경 시 기존 예약 취소 후 새 예약 하나, 끄면 예약 취소, OS 권한 허용만으로 켜지지 않음, `refreshFromServer`에서 다른 기기가 알림 기기면 `cancelAll`·`NOT_NOTIFICATION_DEVICE`, 서버 `lastSentOn`이 오늘이면 새 알림 기기도 그날 보내지 않음 (FakeEngagementApi를 쓰므로 testFake source set) (android/core/data/src/testFake/kotlin/com/learnrun/core/data/engagement/NotificationSettingsRepositoryTest.kt)
 - [x] T062 [P] [US4] 통합 테스트(embedded PostgreSQL 16): `PUT /me/notification-settings`가 profile `notificationTime`·`notificationDays`와 `notification_settings`(`notificationDeviceId`)를 한 트랜잭션에 쓰고 profile revision은 올리지 않음(001 profile 동기화와 409가 나지 않게), 요일 없이 켜면 422 `DAYS_REQUIRED`, 저장한 적 없는 계정의 `GET`은 기본값(enabled=false), 두 기기가 차례로 저장하면 마지막 기기가 알림 기기 (server/src/test/java/com/learnrun/engagement/notification/NotificationSettingsIntegrationTest.java)
 - [x] T063 [P] [US4] 설정 화면 Compose UI test(Robolectric): 첫 진입 꺼짐·요일 미선택·07:00 표시만, "매일"이면 월~일 선택, "다음 알림: 화요일 19:00", 켜짐이면 "이렇게 와요" 미리보기·꺼짐이면 없음, 권한 없음·목표 달성 안내, 기기 선택 UI 없음 (android/feature/engagement/src/test/kotlin/com/learnrun/feature/engagement/NotificationSettingsScreenTest.kt)
-- [x] T064 [P] [US4] `RunReminderPrompt` Compose UI test(Robolectric, 002 연결 계약. 시안 210:2처럼 토글 + "다음"·"건너뛰기"이고 "다음"이 "켜기" 역할): 제목 "달리기 알림을 받을까요?", 초기 꺼짐·요일 미선택·07:00, "매일" 칩, 요일 없이 "켜기"면 안내·`save` 0회, "켜기"를 누르면 API 33+에서 `POST_NOTIFICATIONS` 요청 1회 후 허용·거절 모두 `save(true, 19:00, 1~7)` 1회와 `onDone`, 건너뛰기는 `save`·권한 요청 0회와 `onSkip` (android/feature/engagement/src/test/kotlin/com/learnrun/feature/engagement/RunReminderPromptTest.kt)
+- [x] T064 [P] [US4] `RunReminderPrompt` Compose UI test(Robolectric, 002 연결 계약. 시안 210:2처럼 토글 + "다음"·"건너뛰기"이고 "다음"이 "켜기" 역할): 제목 "러닝 알림을 받을까요?", 초기 꺼짐·요일 미선택·07:00, "매일" 칩, 요일 없이 "켜기"면 안내·`save` 0회, "켜기"를 누르면 API 33+에서 `POST_NOTIFICATIONS` 요청 1회 후 허용·거절 모두 `save(true, 19:00, 1~7)` 1회와 `onDone`, 건너뛰기는 `save`·권한 요청 0회와 `onSkip` (android/feature/engagement/src/test/kotlin/com/learnrun/feature/engagement/RunReminderPromptTest.kt)
 
 ### Implementation for User Story 4
 
@@ -173,7 +173,7 @@ Epic: S15P31E104-241
 - [x] T066 [US4] `ReminderPreviewBuilder.build` 구현: research R18, `ReminderPlanner.next`·`NextRunKindReader.nextDefaultKind(date)`·`LookbackFinder.find(date)`를 받아 제목·본문 생성 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/engagement/ReminderPreviewBuilder.kt)
 - [x] T067 [US4] `NotificationSettingsRepository` 구현: `observe`(다음 예정·차단 사유·정확한 알람 허용 여부·이 기기가 알림 기기인지·미리보기), `save(enabled, time, days)`(이 기기를 알림 기기로 저장), `refreshFromServer()`를 앱 시작·foreground 복귀·`EngagementSyncStep`에서 호출(앱 시작·foreground 복귀도 001 동기화 pass로 들어와 `NotificationSettingsSyncPart`가 부른다). 001 `ProfileRepository.patch`로 알림 필드를 바꾸지 않는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/DefaultNotificationSettingsRepository.kt)
 - [x] T068 [US4] `NotificationSettingsScreen`과 ViewModel 구현: 시안 182~185:2, 켜짐·시간(초깃값 07:00, 저장 전 profile에 쓰지 않음)·요일·"매일" 칩, 다음 알림 또는 차단 사유 안내, 켜짐일 때 "이렇게 와요" 미리보기(시안 183:2), "정시에 받기" 링크(`ACTION_REQUEST_SCHEDULE_EXACT_ALARM`), 켤 때 API 33+면 `POST_NOTIFICATIONS` 요청. 기기 선택 UI는 두지 않는다 (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/settings/NotificationSettingsScreen.kt)
-- [x] T069 [US4] 002가 온보딩 마지막 단계에 넣는 단독 composable `RunReminderPrompt(onDone, onSkip)`와 ViewModel 구현: 시안 210:2 배치, 제목은 spec 문구 "달리기 알림을 받을까요?", contracts/android-interfaces.md "002 연결 계약"대로 "켜기"에서 `POST_NOTIFICATIONS` 요청 후 `save(true, time, days)`와 `onDone`, 건너뛰기는 저장 없이 `onSkip`. 002 화면 파일은 건드리지 않는다 (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/onboarding/RunReminderPrompt.kt)
+- [x] T069 [US4] 002가 온보딩 마지막 단계에 넣는 단독 composable `RunReminderPrompt(onDone, onSkip)`와 ViewModel 구현: 시안 210:2 배치, 제목은 spec 문구 "러닝 알림을 받을까요?", contracts/android-interfaces.md "002 연결 계약"대로 "켜기"에서 `POST_NOTIFICATIONS` 요청 후 `save(true, time, days)`와 `onDone`, 건너뛰기는 저장 없이 `onSkip`. 002 화면 파일은 건드리지 않는다 (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/onboarding/RunReminderPrompt.kt)
 - [x] T070 [US4] app 모듈 route 연결: 001 설정 화면의 알림 항목에서 `NotificationSettingsScreen`으로 가는 route를 `LearnRunNavHost`에 추가한다. 온보딩 graph의 알림 slot에 `RunReminderPrompt`를 넘기는 일은 002가 같은 파일에서 한다. 홈 목표 달성 카드(T045)의 알림 켜짐 여부를 `NotificationSettingsRepository.observe()` 값으로 넘긴다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 - [x] T080 (T067 변경) `SyncCoordinator`가 012 동기화 단계를 거쳐 알림 설정 저장소를 다시 받는 Hilt 순환을 끊는다. Hilt 생성자는 `Provider<SyncCoordinator>`로 받아 동기화를 요청할 때 꺼낸다 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/DefaultNotificationSettingsRepository.kt)
 
@@ -183,12 +183,12 @@ Epic: S15P31E104-241
 
 ## Phase 7: Polish & Cross-Cutting Concerns (S15P31E104-248)
 
-**Purpose**: 계정 삭제·로그아웃 정리, 복원 조회, 001 주석 정리, 지표, 실기기 검증
+**Purpose**: 탈퇴·로그아웃 정리, 복원 조회, 001 주석 정리, 지표, 실기기 검증
 
 - [x] T071 [P] `GET /me/engagement`(누적 XP·최고 연속 기록·알림 설정) 구현. 앱 복원은 `XpAwardSyncPart`·`StreakSyncPart`·`NotificationSettingsSyncPart`가 같은 값을 받으므로 앱에서 따로 부르지 않는다(누적 XP는 로컬 적립 행의 합이라 요약 값으로 채울 수 없다, 2026-10-23 구현 결정) (server/src/main/java/com/learnrun/engagement/api/EngagementController.java)
-- [x] T072 계정 삭제 정리(서버): 012 테이블(`xp_awards`·`streak_weeks`·`streak_best`·`notification_settings`·`reminder_logs`) 삭제를 001 `DELETE /me` 절차에 포함. 001 `AccountPurgeJob`이 users 행을 지우면 012 표 5개가 FK `ON DELETE CASCADE`로 함께 지워지므로 handler는 두지 않고 통합 테스트로 확인한다(2026-10-23 구현 결정) (server/src/test/java/com/learnrun/engagement/EngagementAccountPurgeIntegrationTest.java)
-- [x] T073 앱 정리 흐름: 이 기기 계정 삭제 확정 때와 다른 기기의 API 401/403(001 로컬 정리)에서 `ReminderScheduler.cancelAll()`·표시 중 `run_reminder` 알림 제거, 로그아웃은 이 기기 예약만 취소. 세 경우 모두 001이 토큰을 지우므로 `TokenStore.tokens`가 비는 순간 한 번 처리하고, 로그아웃 때도 표시 중 알림을 내린다(서버 설정은 그대로 둔다) (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/EngagementSessionCleanup.kt)
-- [x] T074 [P] 001 코드 주석 정리: `accountHint`의 "012 계정 삭제 FCM 대조용" 주석을 001 data-model 1절 문구("지금은 읽는 곳이 없다, 하위 호환을 위해 둔다")로 바꾼다. 필드·동작은 바꾸지 않는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/db/entity/AccountEntities.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/model/User.kt)
+- [x] T072 탈퇴 정리(서버): 012 테이블(`xp_awards`·`streak_weeks`·`streak_best`·`notification_settings`·`reminder_logs`) 삭제를 001 `DELETE /me` 절차에 포함. 001 `AccountPurgeJob`이 users 행을 지우면 012 표 5개가 FK `ON DELETE CASCADE`로 함께 지워지므로 handler는 두지 않고 통합 테스트로 확인한다(2026-10-23 구현 결정) (server/src/test/java/com/learnrun/engagement/EngagementAccountPurgeIntegrationTest.java)
+- [x] T073 앱 정리 흐름: 이 기기 탈퇴 확정 때와 다른 기기의 API 401/403(001 로컬 정리)에서 `ReminderScheduler.cancelAll()`·표시 중 `run_reminder` 알림 제거, 로그아웃은 이 기기 예약만 취소. 세 경우 모두 001이 토큰을 지우므로 `TokenStore.tokens`가 비는 순간 한 번 처리하고, 로그아웃 때도 표시 중 알림을 내린다(서버 설정은 그대로 둔다) (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/EngagementSessionCleanup.kt)
+- [x] T074 [P] 001 코드 주석 정리: `accountHint`의 "012 탈퇴 FCM 대조용" 주석을 001 data-model 1절 문구("지금은 읽는 곳이 없다, 하위 호환을 위해 둔다")로 바꾼다. 필드·동작은 바꾸지 않는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/db/entity/AccountEntities.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/model/User.kt)
 - [x] T075 [P] 지표 조회 SQL 작성: SC-003 `postedAt - scheduledFor`를 `exact=true`는 5분, `exact=false`는 60분 기준으로 나눠 비율 계산, 같은 기기·날짜 SENT 2건 이상 0, 알림 기기 전환 뒤 이전 기기가 설정을 받은 다음의 SENT 0, SC-004 SENT 날짜 run 비율 대 알림 꺼진 사용자, SC-005 4주 연속 성공 직후 주 run 비율 (server/src/main/resources/engagement/metrics.sql)
 - [ ] T076 실기기 알람 검증: Android 14(정확한 알람 허용·거부)와 Android 12 기기에서 debug 메뉴 "다음 알람 즉시 실행"으로 quickstart 24~39를 확인하고 기기별 지연 분포를 결과 기록 파일에 남긴다 (specs/012-streak-xp-notifications/verification.md)
 - [ ] T077 quickstart 1~49(11a·12a·38a·43a 포함) 전체 시나리오를 실행하고 시나리오별 결과·확인 일시·실패 원인을 결과 기록 파일에 남긴다 (specs/012-streak-xp-notifications/verification.md)
@@ -274,4 +274,4 @@ T051 ReminderLogSyncIntegrationTest
 
 1. US1(XP) → US2(연속 기록·홈 카드)까지가 P1 범위다.
 2. US3(로컬 알람)과 US4(설정·미리보기·온보딩 알림 단계·알림 기기 전환)를 더한다. Firebase 설정은 필요 없다.
-3. Polish에서 계정 삭제 정리, 001 주석 정리, 실기기 알람 검증을 끝낸다.
+3. Polish에서 탈퇴 정리, 001 주석 정리, 실기기 알람 검증을 끝낸다.
