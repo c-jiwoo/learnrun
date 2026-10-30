@@ -23,6 +23,7 @@ phone은 `START_MEASUREMENT`, `PAUSE`, `RESUME`, `FINISH`를 `runId`와 `command
 - 시작 ACK가 10초 안에 없으면 같은 runId로 방식만 `PHONE`(위치는 프로필 기본값, 없으면 `POCKET`)으로 바꾼 요청을 돌려주고, 006은 그 요청으로 기록을 만들고 한 번 안내한다. 001 start 영역은 처음 저장한 뒤 바꾸지 않는다.
 - 전환한 run은 실시간 수신을 열지 않아 늦게 도착한 watch 샘플을 저장하지 않는다. 늦게 측정을 시작한 watch에는 `FINISH`를 보낸다.
 - 일시정지·재개는 사용자가 직접 누른 것(`PauseKind.MANUAL`)만 전달한다. 자동 일시정지는 워치 측정을 멈추지 않는다.
+- 종료 의도(`Finishing`)가 나오면 phone 저장 성공과 무관하게 `FINISH`로 워치 획득을 멈춘다. 이미 받은 값·미확인 packet은 보존하고, `Finished`는 저장 성공 뒤에만 낸다. 종료 저장 재시도나 재접속 뒤 같은 종료 의도를 전달해도 안전해야 한다.
 - 워치 확인 뒤 006이 기록을 만들지 못하거나 확인이 취소되면 `WatchMeasurementStarter.abort`로 워치에 `FINISH`를 보내고 수신을 닫는다.
 - 앱을 다시 띄워 이어 가는 run은 `reattach`로 시각 보정을 새로 하고 수신을 연다. 이어 가지 않고 닫는 run은 `abort`한다. 이전 실행의 run에 보내는 명령 번호는 phone 단조 시각(ms)보다 크게 해 워치가 지난 번호로 거절하지 않게 한다.
 - 워치는 받은 메시지를 도착 순서대로 하나씩 처리한다.
@@ -36,7 +37,7 @@ phone은 `START_MEASUREMENT`, `PAUSE`, `RESUME`, `FINISH`를 `runId`와 `command
 
 ## 4. 신뢰와 출처
 
-- 심박 30 미만·230 초과 또는 센서가 신뢰 불가로 표시한 값은 삭제하지 않고 `trusted=false`로 전달한다.
+- 0 이하 심박은 결측·측정 실패로 비우고, 양수 중 1~29·231 이상 또는 센서 신뢰 불가 값은 `trusted=false`로 보존한다(001 bpm >0). 심박이 비어도 packet seq·케이던스·저장 확인 후 ACK 처리는 이어 간다.
 - PHONE_WATCH 케이던스 출처는 항상 WATCH이며 phone 걸음 센서와 섞지 않는다.
 - 10초보다 넓은 심박 간격 표시는 저장된 기록을 기준으로 계산한다.
 

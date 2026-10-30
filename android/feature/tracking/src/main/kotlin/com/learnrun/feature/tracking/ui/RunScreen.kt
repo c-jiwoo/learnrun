@@ -113,6 +113,7 @@ object RunScreenTags {
     const val END_HOLD = "run_end_hold"
     const val LOCATION_LOST = "run_location_lost"
     const val GPS_BANNER = "run_gps_banner"
+    const val FINISH_RETRY = "run_finish_retry"
 }
 
 /** 화면 안에서만 바꾸는 보기. 엔진 상태와 따로 둔다. */
@@ -253,51 +254,68 @@ fun RunScreen(
                     )
                 }
             }
-            when (view) {
-                RunView.LIVE -> {
-                    ControlDock(
-                        snapshot = snapshot,
-                        coachingMuted = coachingMuted,
-                        onCoachingMuted = {
-                            coachingMuted = it
-                            onCoachingMutedChange(it)
-                        },
-                        onPause = onPause,
-                        onResume = onResume,
-                        onFinish = { if (needsEndConfirm(snapshot)) panel = RunPanel.END_CONFIRM else onFinish() },
-                        onSetMetronome = onSetMetronome,
-                        showFinish = assessment == null,
-                        modifier =
-                            Modifier
-                                .align(
-                                    Alignment.BottomCenter,
-                                ).navigationBarsPadding()
-                                .padding(bottom = LearnRunTheme.spacing.lg),
-                    )
-                }
+            if (snapshot.state != RunSessionState.FINISHING) {
+                when (view) {
+                    RunView.LIVE -> {
+                        ControlDock(
+                            snapshot = snapshot,
+                            coachingMuted = coachingMuted,
+                            onCoachingMuted = {
+                                coachingMuted = it
+                                onCoachingMutedChange(it)
+                            },
+                            onPause = onPause,
+                            onResume = onResume,
+                            onFinish = { if (needsEndConfirm(snapshot)) panel = RunPanel.END_CONFIRM else onFinish() },
+                            onSetMetronome = onSetMetronome,
+                            showFinish = assessment == null,
+                            modifier =
+                                Modifier
+                                    .align(
+                                        Alignment.BottomCenter,
+                                    ).navigationBarsPadding()
+                                    .padding(bottom = LearnRunTheme.spacing.lg),
+                        )
+                    }
 
-                RunView.GOAL -> {
-                    GoalActions(onFinish = onFinish, onContinue = { goalSeen = true }, modifier = Modifier.align(Alignment.BottomCenter))
-                }
+                    RunView.GOAL -> {
+                        GoalActions(
+                            onFinish = onFinish,
+                            onContinue = { goalSeen = true },
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                        )
+                    }
 
-                RunView.END -> {
-                    EndConfirmActions(
-                        onContinue = { panel = RunPanel.LIVE },
-                        onFinish = onFinish,
-                        modifier = Modifier.align(Alignment.BottomCenter),
-                    )
-                }
+                    RunView.END -> {
+                        EndConfirmActions(
+                            onContinue = { panel = RunPanel.LIVE },
+                            onFinish = onFinish,
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                        )
+                    }
 
-                RunView.LOST -> {
-                    LocationLostActions(
-                        onShowResult = onFinish,
-                        onOpenSettings = onOpenLocationSettings,
-                        modifier = Modifier.align(Alignment.BottomCenter),
-                    )
-                }
+                    RunView.LOST -> {
+                        LocationLostActions(
+                            onShowResult = onFinish,
+                            onOpenSettings = onOpenLocationSettings,
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                        )
+                    }
 
-                RunView.MAP -> {}
+                    RunView.MAP -> {}
+                }
             }
+        }
+        if (snapshot?.state == RunSessionState.FINISHING || state.closingRecovery != null) {
+            FinishSaveCard(
+                failed = state.finishSaveError != null,
+                onRetry = onFinish,
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(LearnRunTheme.spacing.lg),
+            )
         }
     }
     state.recovery?.let { prompt ->
@@ -312,6 +330,28 @@ fun RunScreen(
             // 뒤로가기·바깥 탭은 답이 아니다. 닫히지 않고 계속 묻는다. 답이 없으면 24시간 뒤 APP_EXIT로 닫는다(RunRecovery).
             onDismissRequest = {},
         )
+    }
+}
+
+@Composable
+private fun FinishSaveCard(
+    failed: Boolean,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LearnRunCard(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
+        Text(
+            text = stringResource(if (failed) R.string.run_finish_save_failed else R.string.run_finish_saving),
+            style = LearnRunTheme.typography.body,
+            color = LearnRunTheme.colors.textPrimary,
+        )
+        if (failed) {
+            LearnRunTextLink(
+                text = stringResource(R.string.run_finish_retry),
+                onClick = onRetry,
+                modifier = Modifier.testTag(RunScreenTags.FINISH_RETRY),
+            )
+        }
     }
 }
 

@@ -82,6 +82,12 @@ credentials:
               id: "mattermost-webhook"
               scope: GLOBAL
               secret: "${MATTERMOST_WEBHOOK_URL}"
+          # dev push APK에 넣는 카카오맵 네이티브 앱 키(debug 빌드용). 변수가 없어도 reload가 깨지지 않게 빈 값을 기본으로 두고,
+          # 빈 키로 APK를 만들지 않게 Jenkinsfile이 막는다.
+          - string:
+              id: "kakao-native-app-key"
+              scope: GLOBAL
+              secret: "${KAKAO_NATIVE_APP_KEY:-}"
 
 jobs:
   - script: |

@@ -117,6 +117,18 @@ class FeedbackReactionOutboxTest {
             assertEquals(false, mutation.isReady(account.db, account.userId, row))
         }
 
+    @Test
+    fun obsoleteOnlyForInvalidMeasurement() =
+        runTest {
+            repository().markResultOpened(run, now)
+            val row = account.outbox().single()
+            val mutation = FeedbackReactionMutation(FeedbackTestRuns.UnusedApi)
+            assertEquals(false, mutation.isObsolete(account.db, account.userId, row))
+            assertEquals(setOf("FEEDBACK_NOT_READY"), mutation.deferredErrorCodes)
+            FeedbackTestRuns.insertMeasurement(account, run.toString(), valid = false)
+            assertTrue(mutation.isObsolete(account.db, account.userId, row))
+        }
+
     private fun TestScope.repository() =
         DefaultFeedbackRepository(
             databases = account.databases,

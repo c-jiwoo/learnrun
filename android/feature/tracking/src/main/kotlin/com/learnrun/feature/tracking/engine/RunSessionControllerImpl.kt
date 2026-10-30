@@ -2,6 +2,7 @@ package com.learnrun.feature.tracking.engine
 
 import android.content.Context
 import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.flatMap
@@ -74,6 +75,7 @@ class RunSessionControllerImpl
         private val config: TrackingRuleConfig,
         private val metronome: MetronomeController,
         @TrackingScope private val scope: CoroutineScope,
+        private val holder: ActiveRunSessionHolder,
         private val watchStarter: Optional<WatchMeasurementStarter> = Optional.empty(),
     ) : RunSessionController {
         companion object {
@@ -88,6 +90,14 @@ class RunSessionControllerImpl
         private var runner: RunEngineRunner? = null
         private val recoveryPrompt = MutableStateFlow<RecoveryPrompt?>(null)
         private var pendingRecovery: RunRecovery.Plan.Ask? = null
+        private var pendingClose: RunRecovery.Plan.Close? = null
+
+        data class ClosingRecovery(
+            val error: DomainError? = null,
+        )
+
+        private val closingRecoveryFlow = MutableStateFlow<ClosingRecovery?>(null)
+        val closingRecovery = closingRecoveryFlow.asStateFlow()
         private val metronomeLink = MetronomeSessionLink(metronome)
 
         private val recovery: RunRecovery
@@ -100,6 +110,7 @@ class RunSessionControllerImpl
                 ) {
                     return@withLock validationFailure(ValidationCodes.NOT_ALLOWED, "runSession")
                 }
+                clearRecovery()
                 val decision = confirmWatch(request)
                 // 워치가 측정을 시작한 run. 기록을 만들지 못하면 워치를 멈춘다(013 FR-012).
                 val watchRun =
@@ -163,10 +174,12 @@ class RunSessionControllerImpl
 
         override suspend fun resume(): DomainResult<Unit> = command { resume() }
 
-        override suspend fun finish(reason: FinishReason): DomainResult<Unit> {
-            val current = activeRunner() ?: return validationFailure(ValidationCodes.NOT_ALLOWED, "runSession")
-            return current.onEngine { finish(reason) }
-        }
+        override suspend fun finish(reason: FinishReason): DomainResult<Unit> =
+            mutex.withLock {
+                activeRunner()?.let { return@withLock it.onEngine { finish(reason) } }
+                val plan = pendingClose ?: return@withLock validationFailure(ValidationCodes.NOT_ALLOWED, "runSession")
+                closeRecovery(plan)
+            }
 
         override suspend fun setMetronome(enabled: Boolean): DomainResult<Unit> {
             if (activeRunner() == null) return validationFailure(ValidationCodes.NOT_ALLOWED, "runSession")
@@ -177,11 +190,15 @@ class RunSessionControllerImpl
         override suspend fun recover(decision: RecoveryDecision): DomainResult<Unit> =
             mutex.withLock {
                 val plan = pendingRecovery ?: return@withLock validationFailure(ValidationCodes.NOT_ALLOWED, "recovery")
+                if (store.active()?.runId != plan.session.runId) {
+                    clearRecovery()
+                    return@withLock validationFailure(ValidationCodes.NOT_ALLOWED, "recovery")
+                }
                 pendingRecovery = null
                 recoveryPrompt.value = null
                 when (decision) {
                     RecoveryDecision.FINISH -> {
-                        recovery.close(plan.session, FinishReason.APP_EXIT).also { stopWatchOf(plan.session) }
+                        closeRecovery(RunRecovery.Plan.Close(plan.session, FinishReason.APP_EXIT))
                     }
 
                     RecoveryDecision.RESUME -> {
@@ -194,14 +211,21 @@ class RunSessionControllerImpl
         suspend fun checkRecovery() {
             mutex.withLock {
                 if (activeRunner() != null) return
+                // 화면 재생성으로 다시 확인해도 실패 안내와 원래 종료 이유를 유지한다.
+                pendingClose?.let {
+                    if (store.active()?.runId == it.session.runId) {
+                        if (closingRecoveryFlow.value == null) closeRecovery(it)
+                        return
+                    }
+                }
+                clearRecovery()
                 when (val plan = recovery.assess()) {
                     RunRecovery.Plan.None -> {
                         Unit
                     }
 
                     is RunRecovery.Plan.Close -> {
-                        recovery.close(plan.session, plan.reason)
-                        stopWatchOf(plan.session)
+                        closeRecovery(plan)
                     }
 
                     is RunRecovery.Plan.Ask -> {
@@ -213,6 +237,46 @@ class RunSessionControllerImpl
         }
 
         override fun observeRecovery(): Flow<RecoveryPrompt?> = recoveryPrompt.asStateFlow()
+
+        private fun clearRecovery() {
+            pendingRecovery = null
+            recoveryPrompt.value = null
+            pendingClose = null
+            closingRecoveryFlow.value = null
+        }
+
+        // mutex 안에서만 부른다. 러너 없이 마지막 저장 지점을 확정하고 기존 결과 전달 경로를 쓴다.
+        private suspend fun closeRecovery(plan: RunRecovery.Plan.Close): DomainResult<Unit> {
+            if (store.active()?.runId != plan.session.runId) {
+                clearRecovery()
+                return validationFailure(ValidationCodes.NOT_ALLOWED, "recovery")
+            }
+            pendingClose = plan
+            val previous = closingRecoveryFlow.value
+            closingRecoveryFlow.value = ClosingRecovery()
+            val result =
+                try {
+                    recovery.close(plan.session, plan.reason)
+                } catch (e: CancellationException) {
+                    closingRecoveryFlow.value = previous
+                    throw e
+                } catch (_: Exception) {
+                    // Room 예외도 실패로 보여 줘야 재시도 버튼이 나온다. 저장 중 표시로 남기지 않는다.
+                    DomainResult.Failure(DomainError.Unavailable())
+                }
+            when (result) {
+                is DomainResult.Failure -> {
+                    closingRecoveryFlow.value = ClosingRecovery(result.error)
+                }
+
+                is DomainResult.Success -> {
+                    if (plan.reason != FinishReason.START_FAILED) holder.markFinished(plan.session.runId)
+                    clearRecovery()
+                }
+            }
+            stopWatchOf(plan.session)
+            return result
+        }
 
         /** 서비스가 받은 배터리 잔량. */
         suspend fun onBatteryLevel(percent: Int) {
