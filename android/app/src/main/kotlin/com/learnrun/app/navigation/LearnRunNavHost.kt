@@ -58,6 +58,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -939,7 +940,7 @@ fun LearnRunNavHost(
                                     launchSingleTop = true
                                 }
                             },
-                            onBack = { navController.popBackStack() },
+                            onBack = { navController.popBackOrStage() },
                             onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
                             modifier = Modifier.testTag("run_start_stage"),
                         )
@@ -971,7 +972,7 @@ fun LearnRunNavHost(
                             launchSingleTop = true
                         }
                     },
-                    onBack = { navController.popBackStack() },
+                    onBack = { navController.popBackOrStage() },
                     onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
                     modifier = Modifier.testTag("run_start_assessment_first"),
                 )
@@ -1001,7 +1002,7 @@ fun LearnRunNavHost(
                             launchSingleTop = true
                         }
                     },
-                    onBack = { navController.popBackStack() },
+                    onBack = { navController.popBackOrStage() },
                     onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
                     modifier = Modifier.testTag("run_start_assessment_reassessment"),
                 )
@@ -1515,5 +1516,20 @@ private fun DestinationPlaceholder(
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/**
+ * 시작 화면(005)의 뒤로. 첫 실행 흐름(가입 → 온보딩 → 권한 → 배터리 안내 → 측정 모드)은 앞 화면을 모두 지우고 오므로
+ * 뒤에 화면이 없을 수 있다. 그때 popBackStack()만 부르면 백스택이 비어 버리므로 스테이지 홈으로 보낸다.
+ */
+internal fun NavController.popBackOrStage() {
+    if (previousBackStackEntry != null) {
+        popBackStack()
+    } else {
+        navigate(LearnRunRoutes.STAGE) {
+            popUpTo(graph.id) { inclusive = true }
+            launchSingleTop = true
+        }
     }
 }
