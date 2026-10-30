@@ -40,7 +40,7 @@ fun GpsStartBar(
         verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // 워치로 보낸 뒤에는 휴대폰에서 할 일이 없다. 같은 준비를 다시 보내지 않고 화면을 나갈 키만 둔다(005 FR-013).
+        // 워치로 보낸 뒤에는 휴대폰에서 할 일이 없다(005 US1 AS6). 같은 준비를 다시 보내지 않고 홈으로 나갈 키만 둔다.
         if (watchSent) {
             Text(
                 PreRunPhrases.text(PreRunPhrases.WATCH_START),

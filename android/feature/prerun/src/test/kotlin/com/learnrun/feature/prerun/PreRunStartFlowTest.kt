@@ -559,9 +559,19 @@ class PreRunStartFlowTest {
             assertTrue(vm.painNotice.value)
             assertFalse(vm.enabled())
 
+            val advance = vm.checkInAdvance.value
             vm.dismissPainNotice()
             runCurrent()
             assertTrue(vm.enabled())
+            // 자동 확인으로 뜬 안내는 닫아도 체크인 카드에 머물러 통증 부위를 고를 수 있다.
+            assertEquals(advance, vm.checkInAdvance.value)
+            vm.onPainArea(com.learnrun.core.domain.prerun.PainArea.KNEE)
+            runCurrent()
+            assertFalse(vm.painNotice.value)
+            assertTrue(vm.enabled())
+            vm.confirmCheckIn()
+            runCurrent()
+            assertEquals(advance + 1, vm.checkInAdvance.value)
         }
 
     @Test
@@ -621,9 +631,101 @@ class PreRunStartFlowTest {
             var left = 0
             vm.leave { left++ }
             assertEquals(1, left)
+            // 헤더 뒤로·시스템 뒤로·"홈으로"가 겹쳐도 한 번만 나간다.
             vm.leave { left++ }
             runCurrent()
-            assertEquals(2, left)
+            assertEquals(1, left)
+        }
+
+    private fun watchSender(sender: com.learnrun.core.domain.watch.WatchPrepSender): SendToWatch {
+        val stageStore = InMemoryStageRepository(owner, clock, InMemoryRunRepository(owner, clock, ids))
+        val stages =
+            object : StageRepository by stageStore {
+                override suspend fun prepareStart(request: StartRequest): DomainResult<RunStartSnapshot> =
+                    DomainResult.Success(
+                        TrackingStarts.maintenance25Min(startedAt = clock.now()).startSnapshot!!.copy(runId = request.runId!!),
+                    )
+            }
+        return SendToWatch(stages, sender, repository, InMemoryProfileRepository(owner, clock, ids), ids)
+    }
+
+    // 회귀(S15P31E104-382): origin/dev의 leave는 초안 정리가 끝난 뒤에야 onLeft를 불러, 정리가 멈추면 뒤로 가기가 먹지 않았다.
+    @Test
+    fun `워치로 보낸 뒤 초안 정리가 끝나지 않아도 뒤로 가기는 바로 나간다`() =
+        runTest {
+            val vm =
+                viewModel(mode = RunMode.WATCH, watchStatus = WatchStatus.CONNECTED, watchSender = watchSender(FakeWatchPrepSender(clock)))
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+            vm.checkIn()
+            runCurrent()
+            vm.start()
+            runCurrent()
+            assertTrue(vm.watchSent.value)
+            repository.exitHangs = true
+            var left = 0
+            vm.leave { left++ }
+            runCurrent()
+            assertEquals(1, left)
+        }
+
+    @Test
+    fun `워치 화면이 아니어도 초안 정리가 끝나지 않으면 뒤로 가기는 바로 나간다`() =
+        runTest {
+            val vm = viewModel()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+            runCurrent()
+            repository.exitHangs = true
+            var left = 0
+            vm.leave { left++ }
+            runCurrent()
+            assertEquals(1, left)
+        }
+
+    // 회귀: origin/dev의 leave는 전달·시작 중(starting)이면 아무 일 없이 돌아갔다.
+    @Test
+    fun `워치 전달이 끝나지 않아도 뒤로 가기는 전달을 취소하고 나간다`() =
+        runTest {
+            val hanging =
+                object : com.learnrun.core.domain.watch.WatchPrepSender {
+                    var calls = 0
+
+                    override suspend fun send(
+                        request: RunStartRequest,
+                        snapshot: RunStartSnapshot,
+                    ): DomainResult<Unit> {
+                        calls++
+                        awaitCancellation()
+                    }
+                }
+            val vm = viewModel(mode = RunMode.WATCH, watchStatus = WatchStatus.CONNECTED, watchSender = watchSender(hanging))
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+            vm.checkIn()
+            runCurrent()
+            vm.start()
+            runCurrent()
+            assertEquals(1, hanging.calls)
+            var left = 0
+            vm.leave { left++ }
+            runCurrent()
+            assertEquals(1, left)
+            assertFalse(vm.watchSent.value)
+        }
+
+    @Test
+    fun `휴대폰 시작 응답이 오지 않아도 뒤로 가기는 시작을 취소하고 나간다`() =
+        runTest {
+            val vm = viewModel(startController = delayedController(CompletableDeferred()))
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+            vm.checkIn()
+            runCurrent()
+            vm.start()
+            runCurrent()
+            var left = 0
+            vm.leave { left++ }
+            runCurrent()
+            assertEquals(1, left)
+            assertTrue(controller.startRequests.isEmpty())
+            assertTrue(navigation.tryReceive().isFailure)
         }
 
     @Test
@@ -652,7 +754,13 @@ class PreRunStartFlowTest {
 
         var exitError: DomainError? = null
 
-        override suspend fun discardOnExit(): DomainResult<Unit> = exitError?.let { DomainResult.Failure(it) } ?: DomainResult.Success(Unit)
+        // 기기에서 정리가 끝나지 않던 상황을 흉내 낸다. 설정하면 화면 이탈 정리가 영영 끝나지 않는다.
+        var exitHangs = false
+
+        override suspend fun discardOnExit(): DomainResult<Unit> {
+            if (exitHangs) awaitCancellation()
+            return exitError?.let { DomainResult.Failure(it) } ?: DomainResult.Success(Unit)
+        }
 
         override suspend fun complete(): DomainResult<Unit> {
             cleanupError?.let { return DomainResult.Failure(it) }

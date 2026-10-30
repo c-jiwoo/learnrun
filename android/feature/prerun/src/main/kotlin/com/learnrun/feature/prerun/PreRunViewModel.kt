@@ -32,7 +32,10 @@ import com.learnrun.feature.prerun.usecase.PreRunStartRequestFactory
 import com.learnrun.feature.prerun.usecase.PreRunStartSuccess
 import com.learnrun.feature.prerun.usecase.SendToWatch
 import com.learnrun.feature.prerun.usecase.StartRun
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
@@ -78,6 +81,8 @@ class PreRunViewModel(
     private val profileRepository: ProfileRepository? = null,
     onMetric: (PreRunMetric) -> Unit = {},
     elapsedRealtimeMs: () -> Long = { System.nanoTime() / 1_000_000L },
+    // 화면을 나간 뒤 초안 정리용. viewModelScope와 달리 onCleared에 취소되지 않는다.
+    private val cleanupScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
 ) : ViewModel() {
     private val metrics = PreRunMetrics(elapsedRealtimeMs, onMetric)
     private val gpsReading = MutableStateFlow(PreRunGpsReading(GpsStatus.SEARCHING))
@@ -314,8 +319,11 @@ class PreRunViewModel(
     fun dismissPainNotice() {
         if (!mutablePainNotice.value) return
         mutablePainNotice.value = false
-        mutableCheckInAdvance.value += 1
+        if (advanceAfterNotice) mutableCheckInAdvance.value += 1
     }
+
+    // 자동 확인으로 뜬 통증 안내는 닫아도 체크인 카드에 머물러 통증 부위를 고를 수 있게 한다. "다음"으로 뜬 안내만 닫을 때 넘긴다.
+    private var advanceAfterNotice = true
 
     fun confirmCheckIn() {
         if (starting.value || mutablePainNotice.value || mutableWatchSent.value) return
@@ -340,6 +348,7 @@ class PreRunViewModel(
                 val draftId = drafts.draft.value?.draftId
                 // 겹친 확인이 false를 돌려줘도 이미 띄운 안내를 내리지 않는다.
                 if (result.value) {
+                    advanceAfterNotice = always
                     mutablePainNotice.value = true
                 } else if (always || draftId != advancedDraft) {
                     mutableCheckInAdvance.value += 1
@@ -351,21 +360,22 @@ class PreRunViewModel(
 
     // 초안 정리에 실패해도 화면에 가두지 않는다. 남은 초안은 30분 만료와 다음 진입 때의 정리 규칙이 처리한다.
     // 워치로 보낸 뒤에는 초안이 이미 완료 처리됐으므로 정리를 기다리지 않고 바로 나간다.
+    // 나가기는 정리를 기다리지 않는다. Room·초안 잠금이 멈춰도 뒤로 가기·"홈으로"가 먹어야 한다(S15P31E104-382).
+    // 진행 중인 시작·워치 전달은 취소하고, 정리는 ViewModel이 해제돼도 끝나도록 별도 scope에서 돌린다.
+    // 헤더 뒤로·시스템 뒤로·"홈으로"가 겹쳐도 화면은 한 번만 나간다.
     fun leave(onLeft: () -> Unit) {
-        if (mutableWatchSent.value) {
-            onLeft()
-            session?.let { viewModelScope.launch { record(it.leave()) } }
-            return
-        }
-        if (starting.value) return
-        viewModelScope.launch {
-            record(session?.leave() ?: DomainResult.Success(Unit))
-            onLeft()
-        }
+        if (left) return
+        left = true
+        startJob?.cancel()
+        onLeft()
+        session?.let { cleanupScope.launch { it.leave() } }
     }
 
+    private var left = false
+    private var startJob: Job? = null
+
     fun start() {
-        if (mutablePainNotice.value) return
+        if (left || mutablePainNotice.value) return
         if (state.value?.primaryAction is PreRunPrimaryAction.SendToWatch) {
             sendWatch()
             return
@@ -374,60 +384,61 @@ class PreRunViewModel(
         val drafts = session ?: return
         val consumer = startRun ?: return
         starting.value = true
-        viewModelScope.launch {
-            var leaving = false
-            try {
-                commandError.value = null
-                val result: DomainResult<PreRunStartSuccess> =
-                    drafts.useDraft { draft ->
-                        val current = preparedState.value ?: return@useDraft validationFailure(ValidationCodes.REQUIRED, "state")
-                        val owner = profile.value ?: return@useDraft validationFailure(ValidationCodes.REQUIRED, "profile")
-                        when (val request = requests.create(draft, current, owner)) {
-                            is DomainResult.Failure -> {
-                                request
-                            }
+        startJob =
+            viewModelScope.launch {
+                var leaving = false
+                try {
+                    commandError.value = null
+                    val result: DomainResult<PreRunStartSuccess> =
+                        drafts.useDraft { draft ->
+                            val current = preparedState.value ?: return@useDraft validationFailure(ValidationCodes.REQUIRED, "state")
+                            val owner = profile.value ?: return@useDraft validationFailure(ValidationCodes.REQUIRED, "profile")
+                            when (val request = requests.create(draft, current, owner)) {
+                                is DomainResult.Failure -> {
+                                    request
+                                }
 
-                            is DomainResult.Success -> {
-                                watchStartPending.value = request.value.start.mode == RunMode.PHONE_WATCH
-                                gpsReading.value.lastFix?.let(onGpsQuality)
-                                consumer(draft.draftId, request.value)
-                                    .also { result ->
-                                        if (result is DomainResult.Success) {
-                                            metrics.started(
-                                                request.value.start.mode,
-                                                request.value.start.phonePosition,
-                                            )
+                                is DomainResult.Success -> {
+                                    watchStartPending.value = request.value.start.mode == RunMode.PHONE_WATCH
+                                    gpsReading.value.lastFix?.let(onGpsQuality)
+                                    consumer(draft.draftId, request.value)
+                                        .also { result ->
+                                            if (result is DomainResult.Success) {
+                                                metrics.started(
+                                                    request.value.start.mode,
+                                                    request.value.start.phonePosition,
+                                                )
+                                            }
                                         }
-                                    }
+                                }
+                            }
+                        }
+                    when (result) {
+                        is DomainResult.Success -> {
+                            gpsCollection?.cancel()
+                            leaving = true
+                            commandError.value = result.value.draftCleanupError
+                            onOpenRun(OpenPreRunSession(result.value.draftCleanupError, result.value.profileSaveError))
+                        }
+
+                        is DomainResult.Failure -> {
+                            commandError.value = result.error
+                            val error = result.error as? DomainError.Validation
+                            if (error?.code == PreRunValidator.CHECK_IN_EXPIRED) mutablePainNotice.value = false
+                            if (error?.code in setOf("SELECTION_STALE", "CHALLENGE_UNAVAILABLE", "STAGE_NOT_READY")) {
+                                refresh.value += 1
+                            } else if (error?.code == ValidationCodes.NOT_ALLOWED && error.field == "runSession") {
+                                leaving = true
+                                onOpenRun(OpenPreRunSession())
                             }
                         }
                     }
-                when (result) {
-                    is DomainResult.Success -> {
-                        gpsCollection?.cancel()
-                        leaving = true
-                        commandError.value = result.value.draftCleanupError
-                        onOpenRun(OpenPreRunSession(result.value.draftCleanupError, result.value.profileSaveError))
-                    }
-
-                    is DomainResult.Failure -> {
-                        commandError.value = result.error
-                        val error = result.error as? DomainError.Validation
-                        if (error?.code == PreRunValidator.CHECK_IN_EXPIRED) mutablePainNotice.value = false
-                        if (error?.code in setOf("SELECTION_STALE", "CHALLENGE_UNAVAILABLE", "STAGE_NOT_READY")) {
-                            refresh.value += 1
-                        } else if (error?.code == ValidationCodes.NOT_ALLOWED && error.field == "runSession") {
-                            leaving = true
-                            onOpenRun(OpenPreRunSession())
-                        }
-                    }
+                } finally {
+                    // starting은 성공 뒤 중복 출발 방지를 위해 유지하지만 대기 문구는 요청 종료와 함께 내린다.
+                    watchStartPending.value = false
+                    if (!leaving) starting.value = false
                 }
-            } finally {
-                // starting은 성공 뒤 중복 출발 방지를 위해 유지하지만 대기 문구는 요청 종료와 함께 내린다.
-                watchStartPending.value = false
-                if (!leaving) starting.value = false
             }
-        }
     }
 
     private fun sendWatch() {
@@ -439,47 +450,48 @@ class PreRunViewModel(
         val drafts = session ?: return
         val sender = sendToWatch ?: return
         starting.value = true
-        viewModelScope.launch {
-            try {
-                commandError.value = null
-                val result =
-                    drafts.useDraft { draft ->
-                        val current = preparedState.value ?: return@useDraft validationFailure(ValidationCodes.REQUIRED, "state")
-                        val owner = profile.value ?: return@useDraft validationFailure(ValidationCodes.REQUIRED, "profile")
-                        when (val request = requests.createForWatch(draft, current, owner)) {
-                            is DomainResult.Failure -> {
-                                request
-                            }
+        startJob =
+            viewModelScope.launch {
+                try {
+                    commandError.value = null
+                    val result =
+                        drafts.useDraft { draft ->
+                            val current = preparedState.value ?: return@useDraft validationFailure(ValidationCodes.REQUIRED, "state")
+                            val owner = profile.value ?: return@useDraft validationFailure(ValidationCodes.REQUIRED, "profile")
+                            when (val request = requests.createForWatch(draft, current, owner)) {
+                                is DomainResult.Failure -> {
+                                    request
+                                }
 
-                            is DomainResult.Success -> {
-                                sender(draft.draftId, request.value).also { result ->
-                                    if (result is DomainResult.Success) {
-                                        metrics.started(
-                                            request.value.start.mode,
-                                            request.value.start.phonePosition,
-                                        )
+                                is DomainResult.Success -> {
+                                    sender(draft.draftId, request.value).also { result ->
+                                        if (result is DomainResult.Success) {
+                                            metrics.started(
+                                                request.value.start.mode,
+                                                request.value.start.phonePosition,
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
-                when (result) {
-                    is DomainResult.Failure -> {
-                        commandError.value = result.error
-                        val code = (result.error as? DomainError.Validation)?.code
-                        if (code == PreRunValidator.CHECK_IN_EXPIRED) mutablePainNotice.value = false
-                        if (code in setOf("SELECTION_STALE", "CHALLENGE_UNAVAILABLE", "STAGE_NOT_READY")) refresh.value += 1
-                    }
+                    when (result) {
+                        is DomainResult.Failure -> {
+                            commandError.value = result.error
+                            val code = (result.error as? DomainError.Validation)?.code
+                            if (code == PreRunValidator.CHECK_IN_EXPIRED) mutablePainNotice.value = false
+                            if (code in setOf("SELECTION_STALE", "CHALLENGE_UNAVAILABLE", "STAGE_NOT_READY")) refresh.value += 1
+                        }
 
-                    is DomainResult.Success -> {
-                        mutableWatchSent.value = true
-                        commandError.value = result.value.profileSaveError ?: result.value.draftCleanupError
+                        is DomainResult.Success -> {
+                            mutableWatchSent.value = true
+                            commandError.value = result.value.profileSaveError ?: result.value.draftCleanupError
+                        }
                     }
+                } finally {
+                    starting.value = false
                 }
-            } finally {
-                starting.value = false
             }
-        }
     }
 
     fun resume() {

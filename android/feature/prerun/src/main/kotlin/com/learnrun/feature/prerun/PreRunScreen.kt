@@ -80,6 +80,7 @@ fun PreRunScreen(
     watchSent: Boolean = false,
     autoPauseEnabled: Boolean = true,
     mapLocation: LocationFix? = null,
+    onHome: () -> Unit = onBack,
 ) {
     val spacing = LearnRunTheme.spacing
     val runMode = remember { BringIntoViewRequester() }
@@ -188,7 +189,7 @@ fun PreRunScreen(
             onPermission,
             waitingForWatchStart = state.waitingForWatchStart,
             watchSent = watchSent,
-            onLeave = onBack,
+            onLeave = onHome,
         )
     }
 }

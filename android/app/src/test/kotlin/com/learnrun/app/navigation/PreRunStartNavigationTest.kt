@@ -103,6 +103,7 @@ class PreRunStartNavigationTest {
         mode: RunMode = if (watchOnly) RunMode.WATCH else RunMode.PHONE,
         watch: WatchStatusProvider? = if (watchOnly) FakeWatchStatusProvider(WatchStatus.CONNECTED) else null,
         birthYear: Int? = null,
+        openedFrom: String? = null,
     ) = runTest {
         profiles.patch(
             ProfilePatch(
@@ -136,6 +137,8 @@ class PreRunStartNavigationTest {
                 )
             }
         }
+        // 알림처럼 다른 화면 위에서 준비 화면을 여는 경우를 흉내 낸다.
+        openedFrom?.let { route -> composeRule.runOnUiThread { nav.navigate(route) } }
         composeRule.runOnUiThread { nav.navigate(LearnRunRoutes.STAGE_RUN_START) }
         composeRule.onNodeWithTag("checkin_pain_no").performScrollTo().performClick()
         composeRule.onNodeWithTag("checkin_fatigue_2").performScrollTo().performClick()
@@ -277,8 +280,19 @@ class PreRunStartNavigationTest {
         show(watchOnly = true)
         composeRule.onNodeWithText("워치로 보내기").performClick()
         composeRule.onNodeWithTag("prerun_watch_sent_home").assertIsDisplayed().performClick()
-        composeRule.runOnIdle { org.junit.Assert.assertNotEquals(LearnRunRoutes.STAGE_RUN_START, nav.currentDestination?.route) }
+        composeRule.runOnIdle { assertEquals(LearnRunRoutes.STAGE, nav.currentDestination?.route) }
         assertEquals(1, watchSender.calls.size)
+    }
+
+    @Test
+    fun `다른 화면 위에서 연 준비 화면도 워치로 보낸 뒤 홈으로 키는 스테이지 홈으로 간다`() {
+        show(watchOnly = true, openedFrom = LearnRunRoutes.SETTINGS)
+        composeRule.onNodeWithText("워치로 보내기").performClick()
+        composeRule.onNodeWithTag("prerun_watch_sent_home").performClick()
+        composeRule.runOnIdle {
+            assertEquals(LearnRunRoutes.STAGE, nav.currentDestination?.route)
+            assertNull(nav.currentBackStack.value.firstOrNull { it.destination.route == LearnRunRoutes.SETTINGS })
+        }
     }
 
     @Test

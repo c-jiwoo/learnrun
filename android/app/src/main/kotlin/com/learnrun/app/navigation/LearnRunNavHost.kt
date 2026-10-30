@@ -940,6 +940,7 @@ fun LearnRunNavHost(
                                 }
                             },
                             onBack = { navController.popBackStack() },
+                            onHome = { navController.goStageHome() },
                             onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
                             modifier = Modifier.testTag("run_start_stage"),
                         )
@@ -972,6 +973,7 @@ fun LearnRunNavHost(
                         }
                     },
                     onBack = { navController.popBackStack() },
+                    onHome = { navController.goStageHome() },
                     onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
                     modifier = Modifier.testTag("run_start_assessment_first"),
                 )
@@ -1002,6 +1004,7 @@ fun LearnRunNavHost(
                         }
                     },
                     onBack = { navController.popBackStack() },
+                    onHome = { navController.goStageHome() },
                     onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
                     modifier = Modifier.testTag("run_start_assessment_reassessment"),
                 )
@@ -1361,6 +1364,7 @@ private fun PreRunStart(
     onWatchSettings: () -> Unit,
     onOpenRun: () -> Unit,
     onBack: () -> Unit,
+    onHome: () -> Unit,
     onReassess: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1473,6 +1477,7 @@ private fun PreRunStart(
             }
         },
         onWatchSettings = onWatchSettings,
+        onHome = { viewModel.leave(onHome) },
         modifier = modifier,
     )
 }
@@ -1515,5 +1520,13 @@ private fun DestinationPlaceholder(
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+// 005 워치 전달 뒤 "홈으로". 알림 등으로 다른 화면 위에 열렸어도 뒤에 쌓인 화면이 아니라 스테이지 홈으로 간다.
+private fun NavHostController.goStageHome() {
+    navigate(LearnRunRoutes.STAGE) {
+        popUpTo(graph.findStartDestination().id)
+        launchSingleTop = true
     }
 }
