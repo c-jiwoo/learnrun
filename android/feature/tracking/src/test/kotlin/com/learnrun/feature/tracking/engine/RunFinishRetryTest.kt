@@ -101,6 +101,34 @@ class RunFinishRetryTest {
         }
 
     @Test
+    fun `종료 직전 중간 저장까지 실패하면 재시도 때 그 진행분부터 다시 쓴다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val h = EngineHarness(TrackingStarts.maintenance25Min(), backgroundScope)
+            h.engine.begin()
+            h.replay(track, toSecond = 37)
+            h.store.checkpointError = IllegalStateException("database is locked")
+            h.store.failFinish = 2
+
+            assertTrue(h.engine.finish(FinishReason.USER) is DomainResult.Failure)
+            // 저장소 장애 동안에는 마지막으로 성공한 30초 저장 지점만 남는다.
+            assertEquals(30_000L, h.store.row!!.elapsedMs)
+
+            h.store.checkpointError = null
+            assertTrue(h.engine.retryFinish() is DomainResult.Failure)
+            // 확정은 또 실패했지만 종료 시점 진행분은 복구 행에 남아, 여기서 프로세스가 죽어도 37초까지 복구한다.
+            assertEquals(37_000L, h.store.row!!.elapsedMs)
+            assertEquals(RunSessionState.FINISHING, h.store.row!!.state)
+
+            assertEquals(DomainResult.Success(Unit), h.engine.retryFinish())
+            assertEquals(
+                37_000L,
+                h.store.finished
+                    .single()
+                    .elapsedMs,
+            )
+        }
+
+    @Test
     fun `종료가 음성 대기 중일 때 retryFinish가 끼어들어도 사유를 바꾸지 않고 한 번만 확정한다`() =
         runTest(UnconfinedTestDispatcher()) {
             val gate = CompletableDeferred<Unit>()
