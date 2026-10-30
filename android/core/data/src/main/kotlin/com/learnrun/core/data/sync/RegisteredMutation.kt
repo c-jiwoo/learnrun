@@ -16,6 +16,8 @@ import retrofit2.Response
  * - 행은 [OutboxWriter.registered]로 넣는다. outbox `kind`는 [OutboxKind.REGISTERED], `section`은 [type]이다.
  * - [after] 종류 바로 뒤에 보낸다. 같은 종류 뒤에 여럿이 붙으면 [type] 이름 순서다. RUN 뒤는 run batch 전체를 보낸 뒤다.
  * - 401 갱신·실패 분류(RETRY·CONFLICT·REJECTED)·backoff·뒤 순서 멈춤은 001 종류와 같이 [SyncCoordinatorImpl]이 한다.
+ * - 예외로 [deferredErrorCodes]에 든 오류는 서버 쪽 선행 데이터가 아직 없다는 뜻이라 그 행만 늦춘다. 계정 전체 backoff(RETRY)를
+ *   만들지 않아 다른 행 전송을 막지 않는다. [maxDeferredAttempts]번 늦춰도 안 되면 행을 지운다.
  */
 abstract class RegisteredMutation<T : Any> {
     /** outbox `section`에 넣는 종류 이름. 등록한 종류끼리 겹치면 안 된다. */
@@ -29,6 +31,24 @@ abstract class RegisteredMutation<T : Any> {
         userId: Id,
         row: OutboxEntity,
     ): Boolean = true
+
+    /**
+     * 더 보낼 필요가 없어진 행인지. true면 보내지 않고 지운다(예: 서버가 대상 자체를 만들지 않는 기록).
+     */
+    open suspend fun isObsolete(
+        db: LearnRunDatabase,
+        userId: Id,
+        row: OutboxEntity,
+    ): Boolean = false
+
+    /**
+     * 서버가 "선행 데이터가 아직 없다"는 뜻으로 돌려주는 오류 코드. 이 코드를 받으면 그 행만 `PENDING`으로 두고 행의 `nextAttemptAt`
+     * (backoff)까지 건너뛴다. 다른 행 전송과 계정 backoff에는 영향을 주지 않는다.
+     */
+    open val deferredErrorCodes: Set<String> = emptySet()
+
+    /** [deferredErrorCodes]로 늦춘 횟수가 이 값에 닿으면 행을 지운다. */
+    open val maxDeferredAttempts: Int = DEFAULT_MAX_DEFERRED_ATTEMPTS
 
     /**
      * 행을 요청으로 바꾼다. payload를 못 읽으면 IllegalArgumentException(SerializationException 포함)을 던진다.
@@ -47,6 +67,11 @@ abstract class RegisteredMutation<T : Any> {
         row: OutboxEntity,
         body: T,
     )
+
+    companion object {
+        // 30초부터 두 배씩 늘려 8번이면 약 1시간 남짓 기다린 셈이다(SyncBackoff, jitter 포함).
+        const val DEFAULT_MAX_DEFERRED_ATTEMPTS = 8
+    }
 }
 
 /** 등록한 종류를 어느 종류 바로 뒤에 보낼지. */

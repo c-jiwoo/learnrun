@@ -75,11 +75,11 @@ public record FeedbackProperties(
       @DefaultValue("") String script, @DefaultValue("false") boolean recordPrompts) {}
 
   /**
-   * GMS 연결 값. endpoint는 GMS 가이드로 확인한 OpenAI 경로가 기본이고, 모델과 rate limit은 확인 전(research R10)이라 model은
-   * 비어 있는 것이 기본이다. apiKey는 환경 변수로만 받고 로그에 남기지 않는다.
+   * GMS 연결 값. baseUrl은 전체 POST endpoint이고 기본값은 GMS의 OpenAI Responses API 주소다(research R10). model은
+   * 서버 환경 변수로 정하므로 비어 있는 것이 기본이다. apiKey는 환경 변수로만 받고 로그에 남기지 않는다.
    */
   public record Gms(
-      @DefaultValue("https://gms.ssafy.io/gmsapi/api.openai.com/v1") String baseUrl,
+      @DefaultValue("https://gms.ssafy.io/gmsapi/api.openai.com/v1/responses") String baseUrl,
       @DefaultValue("") String model,
       @DefaultValue("") String apiKey,
       @DefaultValue("20s") Duration timeout,

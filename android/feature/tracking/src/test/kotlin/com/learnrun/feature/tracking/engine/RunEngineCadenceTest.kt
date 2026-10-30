@@ -1,5 +1,6 @@
 package com.learnrun.feature.tracking.engine
 
+import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.CadenceSource
 import com.learnrun.core.domain.model.run.HeartRateSource
@@ -22,6 +23,38 @@ import java.time.Duration
 @OptIn(ExperimentalCoroutinesApi::class)
 class RunEngineCadenceTest {
     private val track = TrackReplaySource.load(ReplayStream.TRACK_400M_5LAPS)
+
+    @Test
+    fun `직접 들어온 0 이하 심박은 checkpoint와 종료를 막지 않고 양수 이상치는 남긴다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val h = EngineHarness(TrackingStarts.firstAssessment().copy(mode = RunMode.PHONE_WATCH, phonePosition = null), backgroundScope)
+            h.engine.begin()
+            h.replay(track, toSecond = 12) { second ->
+                val bpm =
+                    when (second.toInt()) {
+                        1 -> 0
+                        2 -> -1
+                        3 -> 1
+                        4 -> 29
+                        5 -> 231
+                        else -> 150
+                    }
+                h.engine.onWatch(WatchLiveSample(second * EngineHarness.SECOND, 176.0, bpm))
+            }
+
+            assertEquals(DomainResult.Success(Unit), h.engine.finish(FinishReason.USER))
+            val tracking = h.store.finished.single()
+            assertEquals(DomainResult.Success(tracking), tracking.validate())
+            assertEquals(listOf(1, 29, 231), tracking.heartRateSamples!!.take(3).map { it.bpm })
+            assertTrue(tracking.heartRateSamples!!.take(3).all { !it.trusted })
+            assertTrue(tracking.heartRateSamples!!.all { it.bpm > 0 })
+            assertTrue(
+                h.store.checkpoints
+                    .flatMap { it.second?.heartRateSamples.orEmpty() }
+                    .all { it.bpm > 0 },
+            )
+            assertTrue(tracking.cadenceSamples.isNotEmpty())
+        }
 
     @Test
     fun `휴대폰만이면 걸음 센서로 5초마다 케이던스를 남기고 걸음 수를 센다`() =

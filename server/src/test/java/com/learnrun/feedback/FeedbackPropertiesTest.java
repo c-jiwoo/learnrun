@@ -24,7 +24,8 @@ class FeedbackPropertiesTest {
     assertEquals(Duration.ofDays(90), properties.retention().period());
     assertEquals("0 0 * * * *", properties.retention().cron());
     assertEquals(Duration.ofSeconds(20), properties.gms().timeout());
-    assertEquals("https://gms.ssafy.io/gmsapi/api.openai.com/v1", properties.gms().baseUrl());
+    assertEquals(
+        "https://gms.ssafy.io/gmsapi/api.openai.com/v1/responses", properties.gms().baseUrl());
     assertFalse(properties.gms().configured());
   }
 

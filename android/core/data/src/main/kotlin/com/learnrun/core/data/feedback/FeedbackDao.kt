@@ -77,6 +77,17 @@ interface FeedbackDao {
     @Query("SELECT EXISTS(SELECT 1 FROM runs WHERE id = :runId AND start_ai_consent_id IS NULL)")
     fun observeRunWithoutAiConsent(runId: String): Flow<Boolean>
 
+    /** 측정 run인지. 측정 결과는 003 화면이 보여 주고 009 결과 화면에는 AI 자리가 없다. */
+    @Query("SELECT EXISTS(SELECT 1 FROM runs WHERE id = :runId AND kind = 'ASSESSMENT')")
+    suspend fun isAssessmentRun(runId: String): Boolean
+
+    /** 기기에 저장된 이 run의 측정 결과가 무효인지. 무효 측정은 서버가 요청을 만들지 않는다(spec Edge Cases). */
+    @Query("SELECT EXISTS(SELECT 1 FROM measurement_results WHERE run_id = :runId AND valid = 0)")
+    fun observeInvalidMeasurement(runId: String): Flow<Boolean>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM measurement_results WHERE run_id = :runId AND valid = 0)")
+    suspend fun isInvalidMeasurement(runId: String): Boolean
+
     /** 이 run의 보낼 영역이 모두 서버에 반영됐는지(001 sync ack). 결과 화면 polling은 이 값이 true가 된 뒤에 시작한다(research R9). */
     @Query("SELECT EXISTS(SELECT 1 FROM runs WHERE id = :runId AND sync_state = 'SYNCED')")
     fun observeRunSynced(runId: String): Flow<Boolean>
