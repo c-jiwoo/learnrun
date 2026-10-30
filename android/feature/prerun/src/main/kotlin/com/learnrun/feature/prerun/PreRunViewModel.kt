@@ -81,7 +81,8 @@ class PreRunViewModel(
     private val profileRepository: ProfileRepository? = null,
     onMetric: (PreRunMetric) -> Unit = {},
     elapsedRealtimeMs: () -> Long = { System.nanoTime() / 1_000_000L },
-    // 화면을 나간 뒤 초안 정리용. viewModelScope와 달리 onCleared에 취소되지 않는다.
+    // 워치 전달과 화면을 나간 뒤 초안 정리용. onCleared에 취소되면 정리가 끊겨 초안·전달 결과가 어긋나므로 일부러 취소하지 않는다.
+    // ViewModel마다 하나이며 전달 1회·나가기 1회(left)에서만 쓰므로, 정리가 멈춰도 남는 작업은 화면당 최대 둘이다.
     private val cleanupScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
 ) : ViewModel() {
     private val metrics = PreRunMetrics(elapsedRealtimeMs, onMetric)
@@ -361,15 +362,21 @@ class PreRunViewModel(
     // 초안 정리에 실패해도 화면에 가두지 않는다. 남은 초안은 30분 만료와 다음 진입 때의 정리 규칙이 처리한다.
     // 워치로 보낸 뒤에는 초안이 이미 완료 처리됐으므로 정리를 기다리지 않고 바로 나간다.
     // 나가기는 정리를 기다리지 않는다. Room·초안 잠금이 멈춰도 뒤로 가기·"홈으로"가 먹어야 한다(S15P31E104-382).
-    // 진행 중인 워치 전달은 취소하고, 정리는 ViewModel이 해제돼도 끝나도록 별도 scope에서 돌린다.
+    // 진행 중인 워치 전달은 취소하지 않는다. 워치가 이미 준비를 받았을 수 있어, 전달(기본값 저장·초안 완료 포함)을 끝까지 둔 뒤
+    // 초안 정리를 이어서 돌린다. 둘 다 ViewModel이 해제돼도 끝나도록 [cleanupScope]에서 돌린다.
     // 휴대폰 시작은 006이 run을 저장한 뒤 취소되면 활성 run이 남으므로 끝날 때까지 나가지 않는다(워치 확인·위치 등록 각 10초 안).
     // 헤더 뒤로·시스템 뒤로·"홈으로"가 겹쳐도 화면은 한 번만 나간다.
     fun leave(onLeft: () -> Unit) {
         if (left || phoneStartJob?.isActive == true) return
         left = true
-        sendJob?.cancel()
         onLeft()
-        session?.let { cleanupScope.launch { it.leave() } }
+        val sending = sendJob
+        session?.let {
+            cleanupScope.launch {
+                sending?.join()
+                it.leave()
+            }
+        }
     }
 
     private var left = false
@@ -452,8 +459,9 @@ class PreRunViewModel(
         val drafts = session ?: return
         val sender = sendToWatch ?: return
         starting.value = true
+        // 화면을 나가도 전달 결과(기본값 저장·초안 완료)를 버리지 않도록 viewModelScope가 아닌 cleanupScope에서 돌린다.
         sendJob =
-            viewModelScope.launch {
+            cleanupScope.launch {
                 try {
                     commandError.value = null
                     val result =

@@ -41,6 +41,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -104,6 +105,8 @@ class PreRunStartFlowTest {
         onMetric: (PreRunMetric) -> Unit = {},
         nowMs: () -> Long = { 0L },
         watchSender: SendToWatch? = null,
+        // 정리가 실제로 도는지 보려면 테스트 scheduler에 묶인 scope를 넘긴다.
+        cleanup: kotlinx.coroutines.CoroutineScope? = null,
     ) = PreRunViewModel(
         PreRunRoute.stage(),
         ObservePreRunState(
@@ -121,6 +124,7 @@ class PreRunStartFlowTest {
         onMetric = onMetric,
         elapsedRealtimeMs = nowMs,
         sendToWatch = watchSender,
+        cleanupScope = cleanup ?: kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main.immediate),
     )
 
     // 통증·피로도를 고른다. 두 답이 모두 차면 "다음" 없이 체크인을 확인한다.
@@ -637,7 +641,10 @@ class PreRunStartFlowTest {
             assertEquals(1, left)
         }
 
-    private fun watchSender(sender: com.learnrun.core.domain.watch.WatchPrepSender): SendToWatch {
+    private fun watchSender(
+        sender: com.learnrun.core.domain.watch.WatchPrepSender,
+        profiles: InMemoryProfileRepository = InMemoryProfileRepository(owner, clock, ids),
+    ): SendToWatch {
         val stageStore = InMemoryStageRepository(owner, clock, InMemoryRunRepository(owner, clock, ids))
         val stages =
             object : StageRepository by stageStore {
@@ -646,7 +653,7 @@ class PreRunStartFlowTest {
                         TrackingStarts.maintenance25Min(startedAt = clock.now()).startSnapshot!!.copy(runId = request.runId!!),
                     )
             }
-        return SendToWatch(stages, sender, repository, InMemoryProfileRepository(owner, clock, ids), ids)
+        return SendToWatch(stages, sender, repository, profiles, ids)
     }
 
     // 회귀(S15P31E104-382): origin/dev의 leave는 초안 정리가 끝난 뒤에야 onLeft를 불러, 정리가 멈추면 뒤로 가기가 먹지 않았다.
@@ -682,33 +689,72 @@ class PreRunStartFlowTest {
         }
 
     // 회귀: origin/dev의 leave는 전달·시작 중(starting)이면 아무 일 없이 돌아갔다.
+    // 워치가 이미 준비를 받았을 수 있어 전달은 취소하지 않고 끝까지 둔 뒤 초안 정리를 이어서 돌린다.
     @Test
-    fun `워치 전달이 끝나지 않아도 뒤로 가기는 전달을 취소하고 나간다`() =
+    fun `워치 전달이 끝나지 않아도 뒤로 가기는 바로 나가고 전달은 끝까지 마친 뒤 정리한다`() =
         runTest {
-            val hanging =
+            val gate = CompletableDeferred<Unit>()
+            val waiting =
                 object : com.learnrun.core.domain.watch.WatchPrepSender {
                     var calls = 0
+                    var finished = 0
 
                     override suspend fun send(
                         request: RunStartRequest,
                         snapshot: RunStartSnapshot,
                     ): DomainResult<Unit> {
                         calls++
-                        awaitCancellation()
+                        gate.await()
+                        finished++
+                        return DomainResult.Success(Unit)
                     }
                 }
-            val vm = viewModel(mode = RunMode.WATCH, watchStatus = WatchStatus.CONNECTED, watchSender = watchSender(hanging))
+            val profiles = InMemoryProfileRepository(owner, clock, ids)
+            val vm =
+                viewModel(
+                    mode = RunMode.WATCH,
+                    watchStatus = WatchStatus.CONNECTED,
+                    watchSender = watchSender(waiting, profiles),
+                    cleanup = backgroundScope,
+                )
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
             vm.checkIn()
             runCurrent()
             vm.start()
             runCurrent()
-            assertEquals(1, hanging.calls)
+            assertEquals(1, waiting.calls)
             var left = 0
+            vm.leave { left++ }
+            assertEquals(1, left)
+            runCurrent()
+            // 정리는 전달이 끝날 때까지 기다린다.
+            assertEquals(0, repository.exitCalls)
+            assertNotNull(repository.value)
+
+            gate.complete(Unit)
+            runCurrent()
+            assertEquals(1, waiting.finished)
+            assertTrue(vm.watchSent.value)
+            assertNull(repository.value)
+            assertEquals(RunMode.WATCH, profiles.observe().first().defaultRunMode)
+            assertEquals(1, repository.exitCalls)
+        }
+
+    @Test
+    fun `나가면 초안 정리가 실제로 돌고 두 번 나가도 한 번만 정리한다`() =
+        runTest {
+            val vm = viewModel(cleanup = backgroundScope)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+            vm.onPain(false)
+            runCurrent()
+            assertNotNull(repository.value)
+            var left = 0
+            vm.leave { left++ }
             vm.leave { left++ }
             runCurrent()
             assertEquals(1, left)
-            assertFalse(vm.watchSent.value)
+            assertEquals(1, repository.exitCalls)
+            assertNull(repository.value)
         }
 
     @Test
@@ -763,9 +809,15 @@ class PreRunStartFlowTest {
         // 기기에서 정리가 끝나지 않던 상황을 흉내 낸다. 설정하면 화면 이탈 정리가 영영 끝나지 않는다.
         var exitHangs = false
 
+        var exitCalls = 0
+
+        // 실제 저장소처럼 체크인을 마치지 않은 초안만 지운다.
         override suspend fun discardOnExit(): DomainResult<Unit> {
+            exitCalls++
             if (exitHangs) awaitCancellation()
-            return exitError?.let { DomainResult.Failure(it) } ?: DomainResult.Success(Unit)
+            exitError?.let { return DomainResult.Failure(it) }
+            if (value?.checkInCompletedAt == null) value = null
+            return DomainResult.Success(Unit)
         }
 
         override suspend fun complete(): DomainResult<Unit> {
