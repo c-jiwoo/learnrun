@@ -6,7 +6,7 @@ Epic: S15P31E104-250
 
 **Prerequisites**: 001 Setup·Foundational 완료(Gradle·서버 프로젝트, Room·profile outbox, 서버 이벤트 `RunAreaApplied`·`AccountDeletionRequested`, `CoachPhraseRuleChecker`, `SampleRunGenerator`, 친구 탭·설정 그룹 placeholder와 `AppFeatureFlags.friendsEnabled`). 실제 FCM 전송(token 등록·`FcmSender`·앱 수신)은 014가 직접 만들고 Phase 6에서만 붙인다(research R3, 2026-10-26 개정: 012가 FCM을 뺐다). 그 전 phase는 FCM 없이 끝낼 수 있다.
 
-**Tests**: plan·quickstart가 정한 순수 규칙 단위 테스트, 서버 Testcontainers(요청 응답 표·동시성·상한·차단·만료·계정 삭제·알림 판정), OpenAPI 계약 테스트, Room in-memory·Robolectric·Compose UI test를 넣는다. 테스트 task는 같은 phase의 구현 task보다 앞에 둔다.
+**Tests**: plan·quickstart가 정한 순수 규칙 단위 테스트, 서버 Testcontainers(요청 응답 표·동시성·상한·차단·만료·탈퇴·알림 판정), OpenAPI 계약 테스트, Room in-memory·Robolectric·Compose UI test를 넣는다. 테스트 task는 같은 phase의 구현 task보다 앞에 둔다.
 
 **Push 원칙**: 서버는 `FriendPushPublisher` port 뒤에서 메시지를 보낸다. Phase 2의 기본 구현 `LoggingFriendPushPublisher`는 payload를 로그와 테스트용 메모리에 남기기만 한다. FCM으로 보내는 `FcmFriendPushPublisher`와 그 기반(`push_devices`, `FcmSender`)은 Phase 6에서 014가 만든다(research R3). 앱의 `FriendPushHandler`도 Phase 4에서 단독으로 만들고 테스트하며, FCM 수신 진입점 `LearnRunMessagingService`와 token 등록은 Phase 6에서 만든다.
 
@@ -65,7 +65,7 @@ Epic: S15P31E104-250
 - [x] T019 [P] [US1] 요청 흐름 통합 테스트(embedded PostgreSQL, 다른 친구 테스트와 같은 방식): research R8 표의 모든 행, 거절 뒤 보낸 사람 outgoing 유지·재요청 409, 만료(주입 Clock 30일+1분) 뒤 재요청 201, 받은 요청에서 차단한 경우 보낸 사람 화면이 거절과 같음, 거절한 쪽의 역요청 허용, 코드 재발급 뒤 이전 코드 404, 요청·수락 때 `LoggingFriendPushPublisher` 기록, 거절·삭제·차단 때 기록 없음 (server/src/test/java/com/learnrun/friends/request/FriendRequestFlowIntegrationTest.java)
 - [x] T020 [P] [US1] 동시성·상한 통합 테스트(embedded PostgreSQL): A→B와 B→A를 두 스레드로 동시에 보내 친구 1행, 친구 49/50 경계의 요청·수락, `PEER_FRIEND_LIMIT_REACHED` 뒤 요청 PENDING 유지 (server/src/test/java/com/learnrun/friends/request/FriendRequestConcurrencyTest.java)
 - [x] T021 [P] [US1] 차단·해제·삭제 통합 테스트(embedded PostgreSQL): 친구 차단 시 관계 삭제와 PENDING 정리(CANCELLED/REJECTED), 친구도 요청자도 아닌 peer 차단 404, 해제 뒤 관계 미복원, 삭제 뒤 재요청 가능, 차단 목록은 본인만 (server/src/test/java/com/learnrun/friends/relation/FriendBlockIntegrationTest.java)
-- [x] T022 [P] [US1] 계정 삭제·남용 통합 테스트(embedded PostgreSQL): `AccountDeletionRequested` 뒤 상대 목록·요청·차단 목록에서 즉시 사라짐, 삭제 대기 계정 코드 404, 24시간 21번째 요청·1시간 11번째 코드 조회 실패 429와 `Retry-After` (server/src/test/java/com/learnrun/friends/FriendAccountDeletionAndRateLimitTest.java)
+- [x] T022 [P] [US1] 탈퇴·남용 통합 테스트(embedded PostgreSQL): `AccountDeletionRequested` 뒤 상대 목록·요청·차단 목록에서 즉시 사라짐, 삭제 대기 계정 코드 404, 24시간 21번째 요청·1시간 11번째 코드 조회 실패 429와 `Retry-After` (server/src/test/java/com/learnrun/friends/FriendAccountDeletionAndRateLimitTest.java)
 - [x] T023 [P] [US1] OpenAPI 계약 테스트: contracts/openapi.yaml의 요청·응답 schema(`additionalProperties: false`)와 오류 code (server/src/test/java/com/learnrun/friends/api/FriendsContractTest.java)
 - [x] T024 [P] [US1] `FriendRepositoryImpl` 테스트(Room in-memory + `FakeFriendsApi`): `refresh` 통째 교체, 오프라인이면 캐시 유지·`DomainError.Offline`, 오류 code → `DomainError` 대응, reject 즉시 Room 삭제 (android/core/data/src/testFake/kotlin/com/learnrun/core/data/friends/FriendRepositoryImplTest.kt. `FakeFriendsApi`가 fake flavor 전용이라 testFake에 둔다)
 - [x] T025 [P] [US1] 링크 수신 테스트: `https://.../f/{code}`·`learnrun://friend?code=` 파싱, 형식 오류 버림, 7일 만료, `consume` 한 번만 (android/core/data/src/test/kotlin/com/learnrun/core/data/friends/PendingFriendCodeStoreTest.kt)
@@ -94,9 +94,9 @@ Epic: S15P31E104-250
 
 ---
 
-## Phase 4: User Story 2 - 친구가 달리기를 끝내면 알림을 받는다 (Priority: P1) (S15P31E104-254)
+## Phase 4: User Story 2 - 친구가 러닝을 끝내면 알림을 받는다 (Priority: P1) (S15P31E104-254)
 
-**Goal**: 공개를 켠 친구의 대상 달리기(5분 이상, 6시간 안 반영, 그날 첫 대상)를 수신을 켠 친구에게 닉네임·분만 담아 알린다.
+**Goal**: 공개를 켠 친구의 대상 러닝(5분 이상, 6시간 안 반영, 그날 첫 대상)를 수신을 켠 친구에게 닉네임·분만 담아 알린다.
 
 **Independent Test**: spec US2 Independent Test. quickstart 16~28을 `LoggingFriendPushPublisher` 기록과 앱 `FriendPushHandler` 단위 테스트로 확인한다.
 
@@ -121,7 +121,7 @@ Epic: S15P31E104-250
 
 ---
 
-## Phase 5: User Story 3 - 내 달리기를 알릴지, 친구 알림을 받을지 정한다 (Priority: P2) (S15P31E104-255)
+## Phase 5: User Story 3 - 내 러닝을 알릴지, 친구 알림을 받을지 정한다 (Priority: P2) (S15P31E104-255)
 
 **Goal**: 설정 > 친구에서 두 설정을 바꾸고, 첫 친구가 생기면 공개를 켤지 한 번 묻고, 알림 권한이 없으면 안내한다.
 
@@ -136,7 +136,7 @@ Epic: S15P31E104-250
 
 - [x] T056 [P] [US3] `FriendSharePromptPolicy` 구현(순수, research R9) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/friends/FriendSharePromptPolicy.kt)
 - [x] T057 [P] [US3] `friends` 채널 켜짐 여부를 읽는 port `FriendNotificationChannelState`(domain)와 `NotificationManagerCompat` 구현(data). 앱 복귀 때 다시 읽는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/friends/FriendNotificationChannelState.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/friends/AndroidFriendNotificationChannelState.kt)
-- [x] T058 [US3] `FriendSettingsScreen`에 "내 달리기 알리기"·"친구 달리기 알림 받기"(`LearnRunToggle`) 추가, 001 `PermissionState.notification`이 허용이 아니거나 채널이 꺼져 있으면 수신 항목 옆 "알림 권한이 없어 받을 수 없어요"와 OS 설정 이동 (android/feature/friends/src/main/kotlin/com/learnrun/feature/friends/settings/)
+- [x] T058 [US3] `FriendSettingsScreen`에 "내 러닝 알리기"·"친구 러닝 알림 받기"(`LearnRunToggle`) 추가, 001 `PermissionState.notification`이 허용이 아니거나 채널이 꺼져 있으면 수신 항목 옆 "알림 권한이 없어 받을 수 없어요"와 OS 설정 이동 (android/feature/friends/src/main/kotlin/com/learnrun/feature/friends/settings/)
 - [x] T059 [US3] `FirstFriendSharePrompt` 구현과 연결: `friend.share_prompt` 문구의 `LearnRunConfirmDialog`, 수락 성공 직후(T036)와 친구 탭 진입 `refresh` 뒤 `FriendSharePromptPolicy` 호출, 답을 한 번의 profile patch로 저장 (android/feature/friends/src/main/kotlin/com/learnrun/feature/friends/prompt/FirstFriendSharePrompt.kt, android/feature/friends/src/main/kotlin/com/learnrun/feature/friends/home/FriendsHomeViewModel.kt)
 - [x] T060 [US3] 설정 > 친구 Compose UI test: 기본값(알리기 꺼짐·받기 켜짐), 토글 저장, 권한 안내 표시, 첫 친구 질문 한 번만 (android/feature/friends/src/test/kotlin/com/learnrun/feature/friends/settings/FriendSettingsUiTest.kt)
 
@@ -160,7 +160,7 @@ Epic: S15P31E104-250
 - [x] T077 [P] 001 문서 정리(001 담당 확인 뒤): 012가 FCM을 빼며 "지금은 읽는 곳이 없다"고 적은 `accountHint`를 014 친구 push가 읽는다고 고친다 (specs/001-foundation/data-model.md, specs/001-foundation/spec.md)
 - [x] T078 로그아웃 직전 push 기기 삭제(001 담당 허락, 2026-10-28): 001 `AuthRepositoryImpl.logout`에 토큰을 지우기 전에 부르는 `LogoutHook`을 두고(`AccountDeletionHook`과 같은 multibinding), `PushTokenRegistrar`가 그 hook으로 `DELETE /me/push-devices/{deviceId}`를 보낸다. 실패해도 로그아웃은 계속하고, 기존 FCM token 삭제는 오프라인 대비로 남긴다 (android/core/data/src/main/kotlin/com/learnrun/core/data/auth/LogoutHook.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/auth/AuthRepositoryImpl.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/di/DataModule.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/friends/push/PushTokenRegistrar.kt)
 
-**Checkpoint**: 개발 서버 + 실기기 두 대로 요청·수락·달리기 알림이 실제로 온다(Firebase 프로젝트가 있을 때)
+**Checkpoint**: 개발 서버 + 실기기 두 대로 요청·수락·러닝 알림이 실제로 온다(Firebase 프로젝트가 있을 때)
 
 ---
 

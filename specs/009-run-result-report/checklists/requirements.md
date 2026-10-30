@@ -1,4 +1,4 @@
-# Specification Quality Checklist: 달리기 결과 리포트
+# Specification Quality Checklist: 러닝 결과 리포트
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2026-10-16
@@ -35,6 +35,6 @@
 - /speckit-clarify에서 먼저 확인할 가정:
   - (정리됨) 점수·별은 없앴다. 통과는 범위 안 시간 비율로만 정하고, 구간 페이스 변동은 "구간 페이스 고르기" 지표와 "고칠 점"에만 쓴다.
   - 윗 스테이지 도전 제안 기준(범위 안 비율 95%)과 억제 조건(체감 강도 4~5, 체크인 피로 4~5)의 숫자.
-  - 너무 짧은 달리기(0.5km·3분 미만)를 저장 여부를 물을지, 판정 없이 자동 저장할지.
+  - 너무 짧은 러닝(0.5km·3분 미만)를 저장 여부를 물을지, 판정 없이 자동 저장할지.
 
 - 2026-10-30 US4 변경 검토(S15P31E104-386): FR-025·FR-039와 수락 시나리오 8·9에 곡선 범위, 측정 공백·정지의 구분, 지표별 영향, 끝값 없음·중첩·커서 동작을 명시했다. 추가 확인이 필요한 항목은 없다.

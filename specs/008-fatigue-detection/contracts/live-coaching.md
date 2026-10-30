@@ -1,6 +1,6 @@
 # 008 달리는 중 계약 2.2.0
 
-006(진행 중 달리기·음성·메트로놈), 007(인터벌 구간·조정), 009(종료 처리·기록 도전 추천 억제)와 008이 주고받는 값이다. 008이 006·007 인터페이스에 맞춘다. 008 쪽 타입은 `core/domain/fatigue`에 둔 순수 Kotlin 공개 계약이며 아래 signature는 구현 코드가 아니다. 001 [android-interfaces.md](../../001-foundation/contracts/android-interfaces.md)의 의존 방향과 오류 표현을 따른다.
+006(진행 중 러닝·음성·메트로놈), 007(인터벌 구간·조정), 009(종료 처리·기록 도전 추천 억제)와 008이 주고받는 값이다. 008이 006·007 인터페이스에 맞춘다. 008 쪽 타입은 `core/domain/fatigue`에 둔 순수 Kotlin 공개 계약이며 아래 signature는 구현 코드가 아니다. 001 [android-interfaces.md](../../001-foundation/contracts/android-interfaces.md)의 의존 방향과 오류 표현을 따른다.
 
 1.0.0에서 바뀐 점: 006이 008에 프레임·구간 경계를 밀어 주던 방식(`FatigueSession.onFrame`, `onIntervalBoundary`, `CoachOutputPort`)과 `firstKmOverload`를 없앴다. 008이 006·007 Flow를 구독하고, 음성은 006 `VoiceGuidance`로 요청한다.
 
@@ -57,7 +57,7 @@
 | `Spoken(ticket, at, text)` | 신호 `spoken=true`. 90초 간격과 3회 상한은 `at` 기준으로 센다. `VoiceLog`는 006이 남긴다(`Spoken`만 로그). |
 | `Skipped(EXPIRED)` | 발화로 세지 않는다. 신호가 열려 있으면 다음 tick에 다시 평가한다. |
 | `Skipped(STALE / IN_CALL / FOCUS_DENIED / TTS_UNAVAILABLE)` | 발화로 세지 않는다. 같은 신호·문구는 결과 처리 시각부터 최소 90초 뒤에 재시도한다. 다른 신호·문구의 멈춤·과강도 안내는 이 대기로 막지 않는다. |
-| `Skipped(VOICE_DISABLED)` | 발화로 세지 않고 이번 달리기에서 같은 신호로 다시 요청하지 않는다. 판정·기록은 그대로 한다. |
+| `Skipped(VOICE_DISABLED)` | 발화로 세지 않고 이번 러닝에서 같은 신호로 다시 요청하지 않는다. 판정·기록은 그대로 한다. |
 | `Skipped(REPEAT_SUPPRESSED / NO_SESSION / UNKNOWN_PHRASE)` | 다시 요청하지 않는다. `UNKNOWN_PHRASE`는 테스트 실패로 본다. |
 
 처음 1km 과강도: 008은 거리와 관계없이 `fatigue.overload`를 요청한다. 거리 1km 전이면 006이 `pace.first_km_overload`("처음부터 너무 빨라요, 늦춰요")로 바꿔 재생하고 결과를 같은 ticket에 `Spoken`으로 돌려준다(006 FR-019, 008 FR-025). 008은 이 경우를 따로 처리하지 않는다.

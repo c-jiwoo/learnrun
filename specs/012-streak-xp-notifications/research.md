@@ -25,10 +25,10 @@ XP 표는 `shared/engagement/xp-rules.json`(version `1.0.0`) 하나를 앱·서�
 | ASSESSMENT | `MeasurementResult` 존재 + `endReason ∉ {APP_EXIT, PERMISSION_REVOKED}` | `ASSESSMENT_COMPLETE` 10 (FIRST·REASSESSMENT 모두, 유효·무효 무관) |
 | 그 외 | 완료 조건 미충족 | 행 없음 |
 
-- **Rationale**: 완료 여부는 006 FR-039·007 FR-012 기준으로 006·007이 001 계약 1.1.0 `Tracking.completed`에 저장하고, 012는 이 값과 run 종류만 보며 다시 계산하지 않는다. 004의 `stageRunRecognized`는 쓰지 않는다. 인정 여부는 교체 뒤 늦게 도착한 이전 사다리 기록처럼 완료했어도 거짓일 수 있는데, FR-001은 인정 여부로 XP를 제한하지 말라고 하기 때문이다(004 FR-016 근처의 "늦게 도착한 이전 사다리 기록도 완료면 완료로 본다"와 맞춤). `judgement` 최종을 기다리는 이유는 통과 보너스를 같은 행에서 함께 정하기 위해서다. 통과 보너스는 FR-002대로 `promotionApplied`가 true일 때만 준다. 지연 도착한 이전 사다리 통과는 `PASSED`여도 `promotionApplied=false`라 보너스가 없다. 행을 run당 하나로 두면 US1 Independent Test의 "적립 기록 네 개"(유지 완료·도전 통과·도전 미통과·주간 초과 추가 완료)와 맞고 FR-004의 "한 번만 적립"이 행 유일성으로 바로 표현된다.
+- **Rationale**: 완료 여부는 006 FR-039·007 FR-012 기준으로 006·007이 001 계약 1.1.0 `Tracking.completed`에 저장하고, 012는 이 값과 run 종류만 보며 다시 계산하지 않는다. 004의 `stageRunRecognized`는 쓰지 않는다. 인정 여부는 교체 뒤 늦게 도착한 이전 사다리 기록처럼 완료했어도 거짓일 수 있는데, FR-001은 인정 여부로 XP를 제한하지 말라고 하기 때문이다(004 FR-016 근처의 "늦게 도착한 이전 사다리 기록도 완료면 완료로 본다"와 맞춤). `judgement` 최종을 기다리는 이유는 통과 보너스를 같은 행에서 함께 정하기 위해서다. 통과 보너스는 FR-002대로 `promotionApplied`가 true일 때만 준다. 지연 도착한 이전 사다리 통과는 `PASSED`여도 `promotionApplied=false`라 보너스가 없다. 행을 run당 하나로 두면 US1 Independent Test의 "적립 기록 네 개"(유지 완료·도전 통과·도전 실패·주간 초과 추가 완료)와 맞고 FR-004의 "한 번만 적립"이 행 유일성으로 바로 표현된다.
 - **Alternatives considered**: 사유별 행(runId+reason unique)은 보너스가 완료보다 늦게 확정될 때 유리하지만, 001에서 `promotionApplied`는 판정 확정 트랜잭션에서 같이 정해지므로 늦게 붙을 일이 없다. 사유별 행이면 같은 테스트에서 행이 다섯 개가 되어 spec 문장과 어긋난다.
 
-판정이 `PENDING`이거나 `tracking.completed`가 null·false(측정 제외)면 만들지 않는다. 기록 삭제(제공될 경우)·사다리 교체·목표 변경은 XP 행을 지우지 않는다. `xp_awards.runId`는 FK cascade를 걸지 않는 참조다. 계정 삭제 때만 함께 지운다.
+판정이 `PENDING`이거나 `tracking.completed`가 null·false(측정 제외)면 만들지 않는다. 기록 삭제(제공될 경우)·사다리 교체·목표 변경은 XP 행을 지우지 않는다. `xp_awards.runId`는 FK cascade를 걸지 않는 참조다. 탈퇴 때만 함께 지운다.
 
 ## R3. 연속 기록을 어디서 계산하는가
 
@@ -65,12 +65,12 @@ XP 표는 `shared/engagement/xp-rules.json`(version `1.0.0`) 하나를 앱·서�
 
 | 알림·메시지 | 방식 | 이유 |
 | --- | --- | --- |
-| 하루 한 번 달리기 독려(+돌아보기) | 앱 로컬 `AlarmManager` 예약, 울린 순간 앱이 조건 확인 후 `NotificationManager` 표시 | 발송 조건(오늘 달렸는지, 이번 주 목표 달성, 스테이지 존재)이 아직 서버에 없는 offline 기록에 달려 있다. 네트워크 없이도 정해진 시각에 떠야 한다. |
+| 하루 한 번 러닝 독려(+돌아보기) | 앱 로컬 `AlarmManager` 예약, 울린 순간 앱이 조건 확인 후 `NotificationManager` 표시 | 발송 조건(오늘 달렸는지, 이번 주 목표 달성, 스테이지 존재)이 아직 서버에 없는 offline 기록에 달려 있다. 네트워크 없이도 정해진 시각에 떠야 한다. |
 | 알림 설정이 다른 기기에서 바뀜 | 서버 신호 없음. 각 기기가 다음 동기화·앱 실행 때 설정을 받아 자기가 알림 기기가 아니면 예약을 지운다(R9) | spec FR-026이 기기 사이를 바로 맞추는 서버 푸시를 두지 않기로 했다. |
-| 계정 삭제 | 서버 신호 없음. 삭제한 기기는 즉시, 다른 기기는 다음 API 호출의 401/403에서 정리(R15) | spec Edge Cases "다른 기기는 다음 동기화나 인증 실패 때 예약을 지운다". |
+| 탈퇴 | 서버 신호 없음. 삭제한 기기는 즉시, 다른 기기는 다음 API 호출의 401/403에서 정리(R15) | spec Edge Cases "다른 기기는 다음 동기화나 인증 실패 때 예약을 지운다". |
 | 친구 알림(014, MVP2) | 014가 정한다 | 012는 FCM token을 등록하지 않는다. |
 
-- **Rationale**: 001 plan이 FCM을 012의 전송 수단으로 정했지만, 독려 알림은 서버가 판단할 수 없는 로컬 상태에 달려 있어 서버 push가 맞지 않는다. 기기 사이 신호로 쓰던 FCM(설정 변경·계정 삭제)은 2026-10-22 clarify(FR-026)로 뺐다. 화면에 없는 기능을 위해 Firebase 프로젝트·service account·token 등록 API를 두지 않는다.
+- **Rationale**: 001 plan이 FCM을 012의 전송 수단으로 정했지만, 독려 알림은 서버가 판단할 수 없는 로컬 상태에 달려 있어 서버 push가 맞지 않는다. 기기 사이 신호로 쓰던 FCM(설정 변경·탈퇴)은 2026-10-22 clarify(FR-026)로 뺐다. 화면에 없는 기능을 위해 Firebase 프로젝트·service account·token 등록 API를 두지 않는다.
 - **Alternatives considered**: 서버가 정해진 시각에 FCM data message를 보내고 앱이 조건을 확인하는 방식은 네트워크·FCM 지연에 묶이고, 사용자에게 보이는 알림으로 이어지지 않는 high priority 메시지가 반복되면 FCM이 우선순위를 낮춘다. WorkManager는 실행 시각을 보장하지 않아(최소 지연만 보장) 5분 기준을 맞출 수 없다.
 
 ## R7. 정확한 알람 정책
@@ -92,7 +92,7 @@ XP 표는 `shared/engagement/xp-rules.json`(version `1.0.0`) 하나를 앱·서�
 - **Rationale**: 사용자의 의도(켜짐)와 OS 상태를 분리해 두면 권한을 나중에 허용했을 때 다시 설정하지 않아도 된다.
 - **Alternatives considered**: 권한 거절 시 설정을 꺼짐으로 되돌리는 방식은 사용자의 시간·요일 선택을 잃는다.
 
-채널: `run_reminder`(이름 "달리기 알림", importance DEFAULT)를 앱 시작 때 만든다. 001 권한 흐름의 알림 단계는 이미 결정된 상태면 건너뛴다.
+채널: `run_reminder`(이름 "러닝 알림", importance DEFAULT)를 앱 시작 때 만든다. 001 권한 흐름의 알림 단계는 이미 결정된 상태면 건너뛴다.
 
 ## R9. 계정당 하루 한 번 — 알림 기기 지정
 
@@ -117,10 +117,10 @@ XP 표는 `shared/engagement/xp-rules.json`(version `1.0.0`) 하나를 앱·서�
 | – | 모두 통과 | 표시, `SENT` |
 
   - "오늘 달렸다"는 Room run의 `start.localDate`가 오늘인 run이 하나라도 있는 경우다(초안).
-  - 문구: 제목 "오늘은 {기록 유지|기록 도전|인터벌} 달리기 날이에요"(004가 주는 다음 기본 종류), 본문은 돌아보기가 있을 때만 "한 달 전 오늘은 {거리}km를 {분}분 달렸어요". 문장마다 001 코치 규칙을 통과한 고정 템플릿이며 빌드 때 `CoachPhraseRuleChecker`로 검사한다.
-  - 누르기: 알림 어디를 눌러도 005 달리기 시작 화면(`learnrun://prerun`). action button은 두지 않는다(FR-018).
+  - 문구: 제목 "오늘은 {기록 유지|기록 도전|인터벌} 러닝 날이에요"(004가 주는 다음 기본 종류), 본문은 돌아보기가 있을 때만 "한 달 전 오늘은 {거리}km를 {분}분 달렸어요". 문장마다 001 코치 규칙을 통과한 고정 템플릿이며 빌드 때 `CoachPhraseRuleChecker`로 검사한다.
+  - 누르기: 알림 어디를 눌러도 005 러닝 시작 화면(`learnrun://prerun`). action button은 두지 않는다(FR-018).
 - **Rationale**: FR-013~FR-019. 알림은 위아래 영역을 따로 누를 수 없고, 시안(183:2)에도 버튼이 없어 2026-10-22 clarify로 돌아보기 이동을 뺐다. 진행 중이거나 짧게 끝낸 기록도 "오늘 달렸다"로 보아야 달리는 도중이나 직후에 독려 알림이 오지 않는다.
-- **Alternatives considered**: 완료한 스테이지 달리기만 "달렸다"로 보면 측정을 한 날이나 중단한 날에 알림이 온다.
+- **Alternatives considered**: 완료한 스테이지 러닝만 "달렸다"로 보면 측정을 한 날이나 중단한 날에 알림이 온다.
 
 ## R11. 돌아보기
 
@@ -140,7 +140,7 @@ XP 표는 `shared/engagement/xp-rules.json`(version `1.0.0`) 하나를 앱·서�
 - **Rationale**: 사용자에게 보이는 독려 알림은 로컬 알람이 만들고(R6), 기기 사이 신호는 spec FR-026이 두지 않기로 했다. 남는 용도가 없으니 Firebase 프로젝트·service account 발급(초안의 확인 필요 항목)도 012에서는 필요 없다.
 - **Alternatives considered**: 014(MVP2)가 쓸 수 있게 token 등록만 남기는 방식은 지금 쓰는 곳이 없는 API·표를 미리 만드는 것이라 뺐다. 014가 친구 알림을 만들 때 token 등록을 014 계약으로 정한다.
 
-**영향(2026-10-22 반영)**: 001 계약 1.1.0의 로그인 응답 `accountHint`와 앱 `users.account_hint`는 "012 계정 삭제 FCM 대조용"으로 더했고 이미 구현돼 있다. 하위 호환을 위해 지우지 않고, 001 spec·data-model·openapi·plan에 "지금은 읽는 곳이 없다"고 적었다. 코드 주석(`AccountEntities.kt` 등)은 012 tasks에서 고친다. FCM token 등록은 014 spec Assumptions로 넘겼고, 004 홈 slot 두 개는 004 `stage-interfaces.md` 7절에 더했다.
+**영향(2026-10-22 반영)**: 001 계약 1.1.0의 로그인 응답 `accountHint`와 앱 `users.account_hint`는 "012 탈퇴 FCM 대조용"으로 더했고 이미 구현돼 있다. 하위 호환을 위해 지우지 않고, 001 spec·data-model·openapi·plan에 "지금은 읽는 곳이 없다"고 적었다. 코드 주석(`AccountEntities.kt` 등)은 012 tasks에서 고친다. FCM token 등록은 014 spec Assumptions로 넘겼고, 004 홈 slot 두 개는 004 `stage-interfaces.md` 7절에 더했다.
 
 ## R14. 지표 수집
 
@@ -148,7 +148,7 @@ XP 표는 `shared/engagement/xp-rules.json`(version `1.0.0`) 하나를 앱·서�
 - **Rationale**: 알림 결과는 기기에서만 알 수 있으므로 로그를 올려야 서버에서 비율을 낼 수 있다. 건강 수치는 담지 않는다.
 - **Alternatives considered**: 외부 analytics SDK는 이 지표 하나 때문에 제3자 전송을 늘린다.
 
-## R15. 계정 삭제·로그아웃
+## R15. 탈퇴·로그아웃
 
 - **Decision**: 삭제 확정 시 이 기기는 즉시 알람 취소·Room 정리(001 절차)를 하고, 서버는 012 표를 001 삭제 절차에 포함해 지운다. 다른 기기는 다음 API 호출의 401/403에서 001 로컬 정리와 함께 `ReminderScheduler.cancelAll()`을 부른다. 그 전에 알람이 울리면 로컬 계정 상태가 아직 활성이라 한 번 갈 수 있으며, spec Edge Cases가 이를 허용한다. 로그아웃은 그 기기 예약만 취소한다.
 - **Rationale**: spec Edge Cases("다른 기기는 다음 동기화나 인증 실패 때 예약을 지운다")와 FR-026.
@@ -171,14 +171,14 @@ XP 표는 `shared/engagement/xp-rules.json`(version `1.0.0`) 하나를 앱·서�
 
 - **Decision**: 012가 `HomeEngagementBar`(누적 XP, "N주 연속")와 `WeeklyGoalCard`를 제공하고 004 `StageHomeScreen`이 slot으로 넣는다. 숫자는 011 상단과 같은 `XpRepository.observeTotal()`·`StreakRepository.observe()`를 읽는다(FR-005·FR-011).
   - 카드 표시 조건: `StreakSummary.thisWeekCompleted >= thisWeekFrequency`이고 `streak_state.goalCardShownWeek != thisWeekStart`.
-  - 카드를 처음 그린 순간 `goalCardShownWeek = thisWeekStart`를 저장한다. 닫기는 화면에서만 숨기고, 다시 홈에 와도 같은 주에는 띄우지 않는다. 주간 목표를 넘긴 추가 달리기로 다시 띄우지 않는다.
-  - 문구: 제목 "이번 주 목표를 채웠어요", 본문 "연속 {N}주가 됐어요"(FR-007로 늘어난 값). 알림이 켜져 있으면 "이번 주 달리기 알림은 쉬어요"를 붙인다. 진행 칩은 004 완료 수/주간 빈도.
+  - 카드를 처음 그린 순간 `goalCardShownWeek = thisWeekStart`를 저장한다. 닫기는 화면에서만 숨기고, 다시 홈에 와도 같은 주에는 띄우지 않는다. 주간 목표를 넘긴 추가 러닝으로 다시 띄우지 않는다.
+  - 문구: 제목 "이번 주 목표를 채웠어요", 본문 "연속 {N}주가 됐어요"(FR-007로 늘어난 값). 알림이 켜져 있으면 "이번 주 러닝 알림은 쉬어요"를 붙인다. 진행 칩은 004 완료 수/주간 빈도.
   - `goalCardShownWeek`는 Room 전용이다. 기기를 바꾸면 그 주에 한 번 더 보일 수 있다.
 - **Rationale**: spec FR-025, 시안 194:2. 홈은 004 소유 화면이라 012는 컴포넌트만 내놓는다. 표시 여부를 서버에 올릴 만큼의 이득은 없다.
 - **Alternatives considered**: 카드를 닫을 때만 기록하는 방식은 닫지 않고 앱을 나가면 다시 보여 "한 번만"을 어긴다. 서버 동기화는 새 필드·API가 필요하다.
 
 ## R18. 알림 미리보기 "이렇게 와요"
 
-- **Decision**: 순수 함수 `ReminderPreviewBuilder.build(plan, kindOn, lookbackOn)`가 `ReminderPlanner.next`의 다음 예정일을 받아 그날 보낼 제목·본문을 만든다. 제목의 달리기 종류는 004 `NextRunKindReader.nextDefaultKind(그 날짜)`, 본문은 `LookbackFinder.find(그 날짜)`가 있을 때만 붙인다. 문구 템플릿은 R10과 같고 `CoachPhraseRuleChecker`를 통과한 것만 쓴다. 설정 화면을 열 때와 설정을 바꿀 때 다시 계산한다. 꺼져 있거나 권한이 없거나 다음 예정이 없으면 미리보기를 그리지 않는다.
-- **Rationale**: spec FR-021, 시안 183:2. 발송 때와 같은 규칙을 쓰므로 미리보기와 실제 알림이 어긋나지 않는다. 004 다음 기본 종류는 그 사이 달리기로 바뀔 수 있어 "화면을 열 때 다시 계산"으로 충분하다.
+- **Decision**: 순수 함수 `ReminderPreviewBuilder.build(plan, kindOn, lookbackOn)`가 `ReminderPlanner.next`의 다음 예정일을 받아 그날 보낼 제목·본문을 만든다. 제목의 러닝 종류는 004 `NextRunKindReader.nextDefaultKind(그 날짜)`, 본문은 `LookbackFinder.find(그 날짜)`가 있을 때만 붙인다. 문구 템플릿은 R10과 같고 `CoachPhraseRuleChecker`를 통과한 것만 쓴다. 설정 화면을 열 때와 설정을 바꿀 때 다시 계산한다. 꺼져 있거나 권한이 없거나 다음 예정이 없으면 미리보기를 그리지 않는다.
+- **Rationale**: spec FR-021, 시안 183:2. 발송 때와 같은 규칙을 쓰므로 미리보기와 실제 알림이 어긋나지 않는다. 004 다음 기본 종류는 그 사이 러닝으로 바뀔 수 있어 "화면을 열 때 다시 계산"으로 충분하다.
 - **Alternatives considered**: 고정 예시 문구는 그날 실제 종류와 달라 사용자가 오해한다.

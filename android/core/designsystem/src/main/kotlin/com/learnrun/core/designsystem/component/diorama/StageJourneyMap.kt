@@ -455,11 +455,11 @@ private fun StageJourneyMapPreview() {
         val names = listOf("도시", "강변", "숲", "바다", "사막", "협곡", "설원", "설산", "하늘", "우주")
         StageJourneyMap(
             currentStage = 5,
-            zones = names.mapIndexed { z, name -> JourneyZoneText(name, "${z * 3 + 1}~${z * 3 + 3}단계", "잠김") },
+            zones = names.mapIndexed { z, name -> JourneyZoneText(name, "스테이지 ${z * 3 + 1}~${z * 3 + 3}", "잠김") },
             startLabel = "출발",
             pickText = "오늘 추천",
             modifier = Modifier.fillMaxWidth(),
-            label = { stage, _ -> Text("${stage}단계", style = LearnRunTheme.typography.micro) },
+            label = { stage, _ -> Text("스테이지 $stage", style = LearnRunTheme.typography.micro) },
         )
     }
 }

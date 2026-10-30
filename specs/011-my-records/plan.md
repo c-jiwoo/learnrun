@@ -6,7 +6,7 @@
 
 ## Summary
 
-011은 001에 저장된 달리기 기록·측정 결과·사다리 이력과 004·009·010·012·013의 결과를 읽어 나의 기록 탭을 만든다. 목록·상세, 최근 7일 요약과 이번 주 진행, 축별 성장세, 누적 거리 비교, 월별 4×4 앨범, 주간 칼로리·체중 추이를 보여 주고, 서버에서는 개인화 학습 동의 기간의 달리기만 가명 학습용 기록으로 쌓는다.
+011은 001에 저장된 러닝 기록·측정 결과·사다리 이력과 004·009·010·012·013의 결과를 읽어 나의 기록 탭을 만든다. 목록·상세, 최근 7일 요약과 이번 주 진행, 축별 성장세, 누적 거리 비교, 월별 4×4 앨범, 주간 칼로리·체중 추이를 보여 주고, 서버에서는 개인화 학습 동의 기간의 러닝만 가명 학습용 기록으로 쌓는다.
 
 화면 값은 모두 Room에서 계산한다. 통과·승급·인정·XP·칼로리는 각 소유 spec이 저장한 값을 읽기만 하고 다시 계산하지 않는다. 011이 새로 소유하는 저장 데이터는 체중 기록, 누적 거리 이정표, "새 결과" 열람 표시 세 가지와 서버 전용 학습용 기록·가명 대응표다. 체중 기록과 이정표는 001과 같은 outbox·cursor 방식으로 동기화한다. 학습용 기록은 run sync 뒤 서버 job이 만들며 앱에는 API를 열지 않는다. 그래프는 011이 Foundational에서 `core/designsystem/chart`에 만드는 Compose Canvas `LineChart`·`BarChart` 기본형으로 그린다. 009는 이 기본형을 재사용·확장해 `SyncedMetricCharts`를 만든다. 체중 쓰기는 `WeightRecordRepository.addManual(input, entryPoint)` 하나가 원본이며 `core/data` 트랜잭션 하나에서 체중 기록과 프로필 `currentWeightKg`를 함께 쓴다. 이정표·복원 열람 표시는 001 계약 1.1.0 `RunCompleted(runId, origin)` Flow를, 학습용 기록 수집·삭제는 001 서버 `RunAreaApplied`·`ConsentWithdrawn`·`AccountDeletionRequested` `ApplicationEvent`를 받는다.
 

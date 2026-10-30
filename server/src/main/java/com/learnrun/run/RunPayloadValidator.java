@@ -804,10 +804,10 @@ public class RunPayloadValidator {
     if (kind == RunKind.ASSESSMENT
         && after.status() != JudgementStatus.PENDING
         && after.status() != JudgementStatus.NOT_APPLICABLE) {
-      throw reject("JUDGEMENT_NOT_APPLICABLE", "측정 달리기는 판정 대상이 아니에요.");
+      throw reject("JUDGEMENT_NOT_APPLICABLE", "측정 러닝은 판정 대상이 아니에요.");
     }
     if (after.promotionApplied() && kind != RunKind.CHALLENGE) {
-      throw reject("PROMOTION_NOT_ALLOWED", "승급은 통과한 도전 달리기에만 반영해요.");
+      throw reject("PROMOTION_NOT_ALLOWED", "승급은 통과한 도전 러닝에만 반영해요.");
     }
     if (before == null || before.equals(after)) return;
     if (before.status() != JudgementStatus.PENDING
@@ -842,7 +842,7 @@ public class RunPayloadValidator {
 
   private static ValidationException fail(List<String> issues) {
     return new ValidationException(
-        "달리기 기록 값이 계약 규칙과 맞지 않아요.", Map.of("violations", List.copyOf(issues)));
+        "러닝 기록 값이 계약 규칙과 맞지 않아요.", Map.of("violations", List.copyOf(issues)));
   }
 
   @SneakyThrows

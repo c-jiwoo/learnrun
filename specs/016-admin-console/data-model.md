@@ -66,7 +66,7 @@ learnrun:
 | `consents[]` (`kind`, `textVersion`, `agreedAt`, `withdrawnAt`) | `consent_records`의 kind별 최신 행 |
 | `stage` (`currentStageNumber`, `axis`, `reachedAt`) | `stage_states`. 없으면 null(온보딩 전) |
 | `runs` (`count`, `completedCount`, `totalDistanceMeters`, `lastStartedAt`) | `runs`. 거리는 `(tracking->>'distanceMeters')::double precision`의 합, `completed IS TRUE`만 |
-| `engagement` (`currentStreak`, `bestStreak`, `totalXp`) | 현재 스트릭은 `streak_weeks`에서 마지막 닫힌 주부터 거꾸로 이어진 `success IS TRUE` 주 수, 최고는 `streak_best`, XP는 `xp_awards.amount` 합 |
+| `engagement` (`currentStreak`, `bestStreak`, `totalXp`) | 현재 연속 기록은 `streak_weeks`에서 마지막 닫힌 주부터 거꾸로 이어진 `success IS TRUE` 주 수, 최고는 `streak_best`, XP는 `xp_awards.amount` 합 |
 | `friendCount` | `friendships`에서 `user_a` 또는 `user_b`가 이 유저인 행 수 |
 
 내보내지 않는 것(FR-009): `users.provider_subject`, `age_verified_on`, `user_profiles.birth_year`, `runs.tracking`의 `routePoints` 등 좌표, 토큰·세션 hash.
