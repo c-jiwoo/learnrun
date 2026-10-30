@@ -144,6 +144,19 @@ class CadenceTrackerTest {
     }
 
     @Test
+    fun `실제 연결 상태를 한 번도 받지 못하면 센서 공백만으로 끊김이라고 하지 않는다`() {
+        // 상태 Flow가 실패해 WatchStatus가 없는 경우다. 화면 꺼짐 때 센서 배치 지연이 수십 초~수 분이라
+        // 센서 공백으로 대신 판정하면 연결된 워치를 끊겼다고 잘못 안내한다. 이때는 최근 심박 없음만 보인다.
+        val tracker = CadenceTracker(RunMode.PHONE_WATCH, phoneSensorAvailable = true, TrackingRuleConfig.DEFAULT, null, stepBase = null)
+        tracker.onWatch(WatchLiveSample(0, 176.0, 150))
+        for (s in 0L..300L) tracker.tick(s * second, start.plusSeconds(s), excluded = false)
+
+        assertEquals(null, tracker.watchStatus)
+        assertFalse(tracker.watchDisconnected)
+        assertEquals(null, tracker.currentHeartRate)
+    }
+
+    @Test
     fun `짧은 실제 끊김 뒤 재연결되면 이전 유예 시간을 이어 세지 않는다`() {
         val tracker = watchTracker()
         tracker.onWatchStatus(WatchStatus.DISCONNECTED)
