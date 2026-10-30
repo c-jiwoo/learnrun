@@ -144,7 +144,7 @@ Epic: S15P31E104-234
 - [x] T064 [US2] 강제 종료 뒤 재실행 흐름: RECOVERY_WAIT에서 006 복구 선택을 기다리고, RESUME이면 새 simulationId로 시나리오 `recovery.resumeAtMs`부터 공급, FINISH면 공급하지 않음. 시뮬레이터 상태·checkpoint를 대신 복원하지 않는다 (android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulatorRecovery.kt) (S15P31E104-261)
 - [x] T065 [US2] 대시보드 조작 패널: 페이스·심박·케이던스 지정·자동 복귀, 피로 곡선, 달리기·걷기·멈춤, GPS·워치 끊김과 복구, 배터리, 배속·일시정지, 명령 결과와 거절 이유 표시, 연결이 끊긴 명령은 자동 재전송하지 않고 재접속 후 누적 로그에서 결과 확인 (android/app/src/debug/assets/simulator/controls.js) (S15P31E104-261)
 - [x] T115 [P] [US2] 시뮬레이터 실행 중 휴대폰+워치 시나리오가 휴대폰 방식으로 바뀌지 않는지 보는 테스트: 가상 입력을 설치한 동안 워치 시작 확인이 PHONE_WATCH 그대로 시작을 허용하고, 설치 전·해제 뒤에는 실제 013 확인을 그대로 부른다 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/SimulatorWatchStartTest.kt) (S15P31E104-368)
-- [ ] T116 [US2] debug 전환형 워치 시작 확인: `SwitchableTrackingInputs`가 설치된 동안만 013 `WatchStarter.confirm`을 가상 확인으로 대신하고 abort는 아무것도 하지 않는다. 평소에는 실제 013 구현을 그대로 쓴다 (android/app/src/debug/kotlin/com/learnrun/app/watch/) (S15P31E104-368)
+- [x] T116 [US2] debug 전환형 워치 시작 확인: `SwitchableTrackingInputs`가 설치된 동안만 013 `WatchStarter.confirm`을 가상 확인으로 대신하고 abort는 아무것도 하지 않는다. 평소에는 실제 013 구현을 그대로 쓴다 (android/app/src/debug/kotlin/com/learnrun/app/watch/) (S15P31E104-368)
 - [ ] T117 [US2] 에뮬레이터에서 watch-reconnect를 앱으로 재생해 판정 PASS를 확인하고 quickstart 결과 기록의 SC-006·009를 갱신한다 (T054 변경) (specs/015-run-simulator/quickstart.md) (S15P31E104-368)
 
 **Checkpoint**: US1·US2가 각각 독립적으로 동작한다.
