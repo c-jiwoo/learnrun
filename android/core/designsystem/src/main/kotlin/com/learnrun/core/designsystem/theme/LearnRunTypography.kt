@@ -8,13 +8,15 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextGeometricTransform
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.learnrun.core.designsystem.R
 
-/** DESIGN.md `타이포그래피` 절의 글자 스타일. 제목은 Jua, 본문은 Noto Sans KR, 숫자는 Manrope다. */
+/** DESIGN.md `타이포그래피` 절의 글자 스타일. 제목은 Jua, 본문은 Noto Sans KR, 숫자는 Manrope, 영문 서비스 이름은 Fredoka다. */
 @Immutable
 data class LearnRunTypography(
+    val brand: TextStyle,
     val countdown: TextStyle,
     val display: TextStyle,
     val headlineLarge: TextStyle,
@@ -54,6 +56,8 @@ internal val ManropeFamily = FontFamily(variable(R.font.manrope_variable, FontWe
 
 internal val JuaFamily = FontFamily(Font(R.font.jua_regular, FontWeight.Normal))
 
+internal val FredokaFamily = FontFamily(variable(R.font.fredoka_variable, FontWeight.Bold))
+
 private fun noto(
     size: Int,
     weight: FontWeight,
@@ -75,6 +79,16 @@ private fun number(
 
 internal val DioramaTypography =
     LearnRunTypography(
+        // 로그인 화면의 "Learn Run". 로고 글자처럼 둥글고 굵은 Fredoka를 앞으로 7°쯤 기울인다.
+        brand =
+            TextStyle(
+                fontFamily = FredokaFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 46.sp,
+                lineHeight = 46.sp,
+                letterSpacing = (-0.02).em,
+                textGeometricTransform = TextGeometricTransform(skewX = -0.12f),
+            ),
         countdown = TextStyle(fontFamily = JuaFamily, fontSize = 112.sp, lineHeight = 112.sp, letterSpacing = (-0.01).em),
         display = TextStyle(fontFamily = JuaFamily, fontSize = 32.sp, lineHeight = 38.sp, letterSpacing = (-0.01).em),
         headlineLarge = TextStyle(fontFamily = JuaFamily, fontSize = 27.sp, lineHeight = 32.sp, letterSpacing = (-0.01).em),
