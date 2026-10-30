@@ -35,8 +35,8 @@ class ReminderCopyRuleTest {
 
     @Test
     fun `종류마다 제목이 하나씩 있다`() {
-        assertEquals("오늘은 기록 유지 달리기 날이에요", ReminderPhrases.title(com.learnrun.core.domain.stage.RunKindOfDay.MAINTENANCE))
-        assertEquals("오늘은 기록 도전 달리기 날이에요", ReminderPhrases.title(com.learnrun.core.domain.stage.RunKindOfDay.CHALLENGE))
-        assertEquals("오늘은 인터벌 달리기 날이에요", ReminderPhrases.title(com.learnrun.core.domain.stage.RunKindOfDay.INTERVAL))
+        assertEquals("오늘은 기록 유지 러닝 날이에요", ReminderPhrases.title(com.learnrun.core.domain.stage.RunKindOfDay.MAINTENANCE))
+        assertEquals("오늘은 기록 도전 러닝 날이에요", ReminderPhrases.title(com.learnrun.core.domain.stage.RunKindOfDay.CHALLENGE))
+        assertEquals("오늘은 인터벌 러닝 날이에요", ReminderPhrases.title(com.learnrun.core.domain.stage.RunKindOfDay.INTERVAL))
     }
 }

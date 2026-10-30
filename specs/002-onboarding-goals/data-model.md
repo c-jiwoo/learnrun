@@ -21,7 +21,7 @@
 
 ## 2. 온보딩 진행 상태 — OnboardingProgress (002 고유)
 
-저장: Room `onboarding_progress`, PostgreSQL `onboarding_progress`. PK/FK `userId`, User 1:1. 001 동기화 메타데이터(`revision`, `updatedAt`, `changeSeq`)를 붙인다. 계정 삭제 시 001 정책대로 함께 삭제한다.
+저장: Room `onboarding_progress`, PostgreSQL `onboarding_progress`. PK/FK `userId`, User 1:1. 001 동기화 메타데이터(`revision`, `updatedAt`, `changeSeq`)를 붙인다. 탈퇴 시 001 정책대로 함께 삭제한다.
 
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
@@ -60,7 +60,7 @@ null → EXPERIENCE → RUN_ANSWER → GOAL → WEEKLY_FREQUENCY → REMINDER �
 | 같은 항목 대기 예약이 있음 | 이전 예약 `PENDING → CANCELLED` 후 새 예약. 현재 값으로 되돌리면 취소만 |
 | 사용자가 취소 | `PENDING → CANCELLED` |
 
-`effectiveOn`은 변경 시점 `zoneId` 기준 다음 주 월요일이다. `PENDING → APPLIED` 전이와, 축·목표 값이 바뀐 뒤 사다리·이번 주 배치를 맞추는 일은 004가 맡는다. 이미 예약된 재측정 사다리 교체의 취소 판단은 004 `LadderReplacementRule`, 취소 뒤 재선택 안내는 003 US3이 맡는다(002 FR-022). 이미 끝난 달리기·XP·연속 기록은 어떤 경우에도 바꾸지 않는다(FR-021).
+`effectiveOn`은 변경 시점 `zoneId` 기준 다음 주 월요일이다. `PENDING → APPLIED` 전이와, 축·목표 값이 바뀐 뒤 사다리·이번 주 배치를 맞추는 일은 004가 맡는다. 이미 예약된 재측정 사다리 교체의 취소 판단은 004 `LadderReplacementRule`, 취소 뒤 재선택 안내는 003 US3이 맡는다(002 FR-022). 이미 끝난 러닝·XP·연속 기록은 어떤 경우에도 바꾸지 않는다(FR-021).
 
 ## 4. 다른 spec 소유 엔티티에 쓰는 값
 

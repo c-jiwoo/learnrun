@@ -88,7 +88,7 @@
     <string name="prerun_map_tag_me">내 위치</string>
     <string name="prerun_map_tag_start">출발</string>
 
-    <string name="prerun_start">달리기 시작</string>
+    <string name="prerun_start">러닝 시작</string>
     <string name="prerun_send_to_watch">워치로 보내기</string>
     <string name="prerun_status_wait_gps">GPS가 잡히면 시작할 수 있어요</string>
     <string name="prerun_status_ready">준비됐어요</string>
