@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnrun.shared.model.Axis;
 import com.learnrun.shared.model.Goal;
 import com.learnrun.shared.model.PaceRange;
+import com.learnrun.shared.time.ContractInstants;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -462,8 +463,7 @@ public class FoundationRepository {
 
   @Nullable
   private static Instant instant(ResultSet rs, String column) throws SQLException {
-    OffsetDateTime value = rs.getObject(column, OffsetDateTime.class);
-    return value == null ? null : value.toInstant();
+    return ContractInstants.read(rs, column);
   }
 
   @Nullable

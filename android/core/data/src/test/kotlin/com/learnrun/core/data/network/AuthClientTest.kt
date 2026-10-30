@@ -2,6 +2,7 @@ package com.learnrun.core.data.network
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.learnrun.core.data.auth.InMemoryDataResetMarkers
 import com.learnrun.core.data.auth.StoredTokens
 import com.learnrun.core.data.auth.TokenCipher
 import com.learnrun.core.data.auth.TokenStore
@@ -19,6 +20,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.time.Instant
 import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
@@ -72,6 +74,7 @@ class AuthClientTest {
         """{"accessToken":"access-2","refreshToken":"refresh-2","tokenType":"Bearer","expiresIn":900,
            "userId":"11111111-1111-4111-8111-111111111111"}"""
     private val foundation = """{"revision":1,"updatedAt":"2026-10-19T00:00:00Z","stage":null}"""
+    private val deletionChallenge = """{"confirmationToken":"t","expiresAt":"2026-10-19T00:05:00Z"}"""
     private val error401 = """{"error":{"code":"UNAUTHENTICATED","message":"x","traceId":"t","details":{}}}"""
 
     @Test
@@ -89,6 +92,33 @@ class AuthClientTest {
         tokenStore.clear()
         assertNull(tokenStore.read())
     }
+
+    @Test
+    fun `계정 데이터를 바꾸는 요청에만 기기의 기록 초기화 시각을 붙인다`() =
+        runTest {
+            tokenStore.save(tokens)
+            val markers = InMemoryDataResetMarkers()
+            val client = OkHttpClient.Builder().addInterceptor(AuthInterceptor(tokenStore, markers)).build()
+            val stamped = FoundationApi.create(server.url("/api/v1/").toString(), client)
+            server.enqueue(json(200, foundation))
+            server.enqueue(json(201, deletionChallenge))
+            server.enqueue(json(201, deletionChallenge))
+
+            stamped.getFoundation()
+            stamped.createDeletionChallenge()
+            markers.rememberResetAt(tokens.userId, Instant.parse("2026-10-30T01:02:03.456Z"))
+            stamped.createDeletionChallenge()
+
+            assertNull(server.takeRequest().headers[AuthInterceptor.DATA_RESET_HEADER])
+            assertEquals(AuthInterceptor.DATA_RESET_NONE, server.takeRequest().headers[AuthInterceptor.DATA_RESET_HEADER])
+            assertEquals("2026-10-30T01:02:03.456Z", server.takeRequest().headers[AuthInterceptor.DATA_RESET_HEADER])
+
+            // 응답을 놓쳐 서버 초기화 시각을 모르는 동안은 보내지 않는다.
+            markers.markResetAtUnknown(tokens.userId)
+            server.enqueue(json(201, deletionChallenge))
+            stamped.createDeletionChallenge()
+            assertNull(server.takeRequest().headers[AuthInterceptor.DATA_RESET_HEADER])
+        }
 
     @Test
     fun `인증 endpoint에는 access token을 붙이고 공개 endpoint에는 붙이지 않는다`() =

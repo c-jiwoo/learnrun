@@ -1,6 +1,8 @@
 package com.learnrun.auth;
 
+import java.time.Instant;
 import java.util.UUID;
+import org.springframework.lang.Nullable;
 
 /** openapi TokenPair. */
 public record TokenPair(
@@ -9,7 +11,9 @@ public record TokenPair(
     String tokenType,
     long expiresIn,
     UUID userId,
-    String accountHint) {
+    String accountHint,
+    // 001 US7 마지막 기록 초기화 시각. 초기화한 적이 없으면 null이다.
+    @Nullable Instant dataResetAt) {
   public static final String BEARER = "Bearer";
 
   @Override

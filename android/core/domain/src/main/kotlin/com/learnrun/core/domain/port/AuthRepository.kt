@@ -1,5 +1,6 @@
 package com.learnrun.core.domain.port
 
+import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.consent.ConsentKind
@@ -23,6 +24,15 @@ interface AuthRepository {
     suspend fun requestDeletion(): DomainResult<DeletionChallenge>
 
     suspend fun confirmDeletion(token: String): DomainResult<DeletionReceipt>
+
+    /** 기록 초기화 첫 확인(US7). 계정 삭제와 같은 일회성 확인 token을 받는다. UI 두 번째 확인 뒤 [confirmDataReset]을 부른다. */
+    suspend fun requestDataReset(): DomainResult<DeletionChallenge> = DomainResult.Failure(DomainError.Unavailable())
+
+    /**
+     * 기록 초기화 확정(US7, FR-031~FR-033). 서버가 지운 뒤에만 이 기기의 계정 기록·outbox·예약 작업을 지우고 같은 세션으로 빈 계정 DB를 다시 연다.
+     * 오프라인이나 서버 실패면 아무것도 지우지 않는다.
+     */
+    suspend fun confirmDataReset(token: String): DomainResult<DataResetReceipt> = DomainResult.Failure(DomainError.Unavailable())
 }
 
 data class Session(
@@ -68,4 +78,8 @@ class DeletionChallenge(
 data class DeletionReceipt(
     val deletionRequestedAt: Instant,
     val purgeAt: Instant,
+)
+
+data class DataResetReceipt(
+    val resetAt: Instant,
 )

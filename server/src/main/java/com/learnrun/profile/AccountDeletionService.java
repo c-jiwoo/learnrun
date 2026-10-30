@@ -62,6 +62,7 @@ public class AccountDeletionService {
             """
             UPDATE deletion_challenges SET consumed_at = ?
             WHERE user_id = ? AND token_hash = ? AND consumed_at IS NULL AND expires_at > ?
+              AND purpose = 'DELETION'
             """,
             now.atOffset(ZoneOffset.UTC),
             userId,
