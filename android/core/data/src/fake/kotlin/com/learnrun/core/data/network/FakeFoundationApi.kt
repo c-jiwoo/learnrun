@@ -409,7 +409,16 @@ class FakeFoundationApi(
         )
     }
 
+    /** [store] 파일을 다시 읽어 메모리 상태를 바꾼다. 015 반영 모드 되돌리기 뒤에 부른다. 파일이 없으면 그대로 둔다. */
+    fun reload() = synchronized(lock) { store?.read(STORE_NAME, StoredState.serializer())?.let(::restore) }
+
     private fun restore(state: StoredState) {
+        consents.clear()
+        consentResponses.clear()
+        profileMutations.clear()
+        runs.clear()
+        runChangeSeqs.clear()
+        appliedMutations.clear()
         accountExists = state.accountExists
         tokenSeq = state.tokenSeq
         currentRefreshToken = state.currentRefreshToken
@@ -632,7 +641,7 @@ class FakeFoundationApi(
     )
 
     private companion object {
-        const val STORE_NAME = "foundation"
+        const val STORE_NAME = FakeServerStore.FOUNDATION
         val READS =
             setOf(
                 Endpoint.CREATE_AUTH_CHALLENGE,

@@ -1,6 +1,7 @@
 // 015 대시보드 상태·로그 패널(T052, web-protocol 5절).
 // - 시나리오·seed·재생 상태·배속·가상 경과 시간, 앱 달리기 상태·거리·구간·인터벌·피로·워치 상태를 보인다.
 // - 쓰지 않는 기능은 미사용(UNUSED), 미구현 샘플 검증은 SAMPLE로 표시한다.
+// - 저장 공간(TEST·REFLECT)·시작 상태·시작한 곳을 보인다. 본 앱 반영(REFLECT)은 운영 계정에 기록하므로 경고 색이다(T109).
 // - 입력 묶음을 뺀 이벤트를 가상 시각·순서와 함께 누적 로그로 보인다. 재접속하면 전체 누적 로그를 다시 그린다.
 'use strict';
 
@@ -32,6 +33,17 @@
     return span;
   }
 
+  const STORAGE = { TEST: '테스트', REFLECT: '본 앱에 반영' };
+  const START = { SCENARIO: '시나리오 초기 상태', CURRENT_ACCOUNT: '지금 계정 상태' };
+  const ORIGIN = { APP: '앱', WEB: '웹' };
+
+  function storage(mode) {
+    const span = document.createElement('span');
+    span.textContent = STORAGE[mode] || text(mode);
+    if (mode === 'REFLECT') span.className = 'warn';
+    return span;
+  }
+
   function render() {
     const el = statusEl();
     el.replaceChildren();
@@ -43,6 +55,9 @@
     const playback = state.playback || {};
     const run = state.run || {};
     row(dl, 'seed', text(state.scenario && state.scenario.seed));
+    row(dl, '저장 공간', storage(state.storageMode));
+    row(dl, '시작 상태', START[state.startState] || text(state.startState));
+    row(dl, '시작한 곳', ORIGIN[state.origin] || text(state.origin));
     row(dl, '재생', text(playback.state) + ' · ' + text(playback.speed) + 'x');
     row(dl, '가상 시간', Sim.formatTime(playback.virtualAtMs || 0) + (state.scenario ? ' / ' + Sim.formatTime(state.scenario.endAtMs) : ''));
     row(dl, '앱 달리기', text(run.runState, '없음') + (run.pauseKind ? ' (' + run.pauseKind + ')' : '') + (run.signalLost ? ' · GPS 신호 없음' : ''));

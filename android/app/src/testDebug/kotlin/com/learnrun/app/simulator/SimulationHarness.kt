@@ -5,6 +5,8 @@ import com.learnrun.core.data.network.dto.ProfileViewDto
 import com.learnrun.core.data.network.dto.TrackingDto
 import com.learnrun.core.data.network.dto.toDomain
 import com.learnrun.core.data.network.dto.toDto
+import com.learnrun.core.domain.assessment.AssessmentPlanFactory
+import com.learnrun.core.domain.assessment.AssessmentRunPolicy
 import com.learnrun.core.domain.coach.CoachPhraseSources
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.interval.IntervalPolicy
@@ -12,6 +14,7 @@ import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.model.run.PauseKind
+import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.run.VoiceLog
 import com.learnrun.core.domain.port.Patch
@@ -157,6 +160,13 @@ class SimulationHarness(
             when (val input = SimulatorStart.policyInput(scenario, context.kind)) {
                 is DomainResult.Success -> input.value
                 is DomainResult.Failure -> error("시나리오 정책 입력을 읽지 못했다: ${input.error}")
+            }.let {
+                // 앱 엔진처럼 측정 계획은 저장된 시작값으로 만든다(RunContext.policyInput).
+                if (context.kind == RunKind.ASSESSMENT) {
+                    AssessmentRunPolicy.Input(AssessmentPlanFactory.fromStart(context.goalSnapshot, context.start))
+                } else {
+                    it
+                }
             }
         val policyState = policy.encodeState(policy.initialState(policyInput, context.start))
         engine =
@@ -294,7 +304,7 @@ class SimulationHarness(
         when (context.policy) {
             RunPolicyKey.STAGE -> StageRunPolicy
             RunPolicyKey.INTERVAL -> IntervalPolicy
-            RunPolicyKey.ASSESSMENT -> error("측정 정책(003)은 기본 시나리오에 없다")
+            RunPolicyKey.ASSESSMENT -> AssessmentRunPolicy
         }
 
     /** 세션 행과 중간 저장·종료 확정을 메모리에 남긴다. */

@@ -11,11 +11,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.learnrun.app.BuildConfig
 import com.learnrun.app.simulator.SimulatorSession
+import com.learnrun.app.simulator.SimulatorSession.RunOptions
+import com.learnrun.app.simulator.SimulatorSession.StartState
+import com.learnrun.app.simulator.SimulatorSession.StorageMode
 import com.learnrun.app.simulator.di.SimulatorServerFactory
+import com.learnrun.app.simulator.hasStage
 import com.learnrun.app.simulator.judge.ComparisonMode
 import com.learnrun.app.simulator.judge.ComparisonReason
 import com.learnrun.app.simulator.server.SimulatorServer
 import com.learnrun.app.simulator.storage.CourseStore
+import com.learnrun.app.simulator.storage.OperationalBackup
 import com.learnrun.core.data.auth.AuthRepositoryImpl
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.designsystem.theme.LearnRunTheme
@@ -35,6 +40,7 @@ import com.learnrun.core.simulator.scenario.ScenarioResources
 import com.learnrun.core.simulator.scenario.VirtualRunner
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -42,11 +48,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 
 /** 015 시뮬레이터 debug 진입점(T046). 앱 내비게이션을 건드리지 않으려고 별도 런처 항목으로 연다. */
@@ -109,6 +119,13 @@ class SimulatorViewModel
             val usePreparedCourse: Boolean = false,
             // 저장된 세션을 확인하기 전에는 null이다.
             val signedIn: Boolean? = null,
+            val storageMode: StorageMode = StorageMode.TEST,
+            val startState: StartState = StartState.SCENARIO,
+            val dialog: SimulatorDialog? = null,
+            // 확인 창에서 받은 답. 시작 한 번에만 쓴다.
+            val serverAcknowledged: Boolean = false,
+            val backup: OperationalBackup.Info? = null,
+            val backupMessage: String? = null,
         )
 
         private val local = MutableStateFlow(Local())
@@ -137,6 +154,16 @@ class SimulatorViewModel
                     preparedCourse = prepared,
                     usePreparedCourse = local.usePreparedCourse && prepared != null,
                     signedIn = local.signedIn,
+                    storageMode = local.storageMode,
+                    startState = local.startState,
+                    runStorageMode = status.storageMode,
+                    serverFlavor = SERVER_FLAVOR,
+                    backupCreatedAt = local.backup?.createdAt?.let(BACKUP_TIME::format),
+                    backupAvailable = local.backup?.state == OperationalBackup.State.AVAILABLE,
+                    backupMessage = local.backupMessage,
+                    scenarioHasStage = local.scenario?.let(::hasStage) == true,
+                    notCompared = notCompared(local, prepared != null),
+                    dialog = local.dialog,
                 )
             }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyState())
 
@@ -150,6 +177,10 @@ class SimulatorViewModel
             }
             // 실행 전에 붙은 대시보드도 새 실행을 보게 한다.
             viewModelScope.launch { session.stream.collect { stream -> server?.follow(stream) } }
+            // 반영 실행을 시작·종료하거나 계정이 바뀌면 백업 정보를 다시 읽는다.
+            viewModelScope.launch {
+                combine(session.status.map { it.state }, local.map { it.signedIn }) { _, _ -> }.collect { refreshBackup() }
+            }
             ScenarioResources.available().firstOrNull()?.let(::selectScenario)
         }
 
@@ -252,7 +283,9 @@ class SimulatorViewModel
             if (session.status.value.running) session.setSpeed(speed)
         }
 
-        override fun start() {
+        override fun start() = start(overwriteBackup = false)
+
+        private fun start(overwriteBackup: Boolean) {
             val current = local.value
             val scenario = current.scenario ?: return
             val runner = current.runner ?: return
@@ -269,10 +302,90 @@ class SimulatorViewModel
                 )
             // 웹에서 준비한 코스는 시작할 때의 사본만 쓴다. 실행 중 다시 저장해도 이 실행은 바뀌지 않는다.
             val run = if (current.usePreparedCourse) courses.applyTo(edited) else edited
+            // 반영 모드는 시작 전에 서버 전송과 이전 백업 덮어쓰기를 확인한다(FR-030·034).
+            val reflect = current.storageMode == StorageMode.REFLECT
+            if (reflect && SERVER_FLAVOR &&
+                !current.serverAcknowledged
+            ) {
+                return local.update { it.copy(dialog = SimulatorDialog.SERVER_TRANSFER) }
+            }
+            if (reflect && !overwriteBackup && current.backup?.state == OperationalBackup.State.AVAILABLE) {
+                return local.update { it.copy(dialog = SimulatorDialog.OVERWRITE_BACKUP) }
+            }
             // 조작 이력 내보내기는 원본 JSON에 적용한 명령을 합친다.
             val source = current.selected?.let { Json.parseToJsonElement(ScenarioResources.text(it)).jsonObject }
             val comparison = comparison(scenario.runner.toDraft(), runner, current.usePreparedCourse)
-            viewModelScope.launch { session.start(run, current.speed, source, comparison) }
+            val options =
+                RunOptions(
+                    storageMode = current.storageMode,
+                    startState = if (reflect) current.startState else StartState.SCENARIO,
+                    serverTransferAcknowledged = current.serverAcknowledged,
+                    overwriteBackup = overwriteBackup,
+                )
+            local.update { it.copy(serverAcknowledged = false, backupMessage = null) }
+            viewModelScope.launch {
+                session.start(run, current.speed, source, comparison, options = options)
+                refreshBackup()
+            }
+        }
+
+        override fun selectStorageMode(mode: StorageMode) = local.update { it.copy(storageMode = mode) }
+
+        override fun selectStartState(startState: StartState) = local.update { it.copy(startState = startState) }
+
+        override fun requestRestore() = local.update { it.copy(dialog = SimulatorDialog.RESTORE, backupMessage = null) }
+
+        override fun confirmDialog() {
+            val dialog = local.value.dialog ?: return
+            local.update { it.copy(dialog = null) }
+            when (dialog) {
+                SimulatorDialog.SERVER_TRANSFER -> {
+                    local.update { it.copy(serverAcknowledged = true) }
+                    start()
+                }
+
+                SimulatorDialog.OVERWRITE_BACKUP -> {
+                    start(overwriteBackup = true)
+                }
+
+                SimulatorDialog.RESTORE -> {
+                    viewModelScope.launch {
+                        val message =
+                            when (val result = session.restoreBackup()) {
+                                is OperationalBackup.Outcome.Done -> "반영 전 상태로 되돌렸다. 본 앱 화면을 다시 열면 바뀐 데이터가 보인다."
+                                is OperationalBackup.Outcome.Rejected -> result.message
+                            }
+                        local.update { it.copy(backupMessage = message) }
+                        refreshBackup()
+                    }
+                }
+            }
+        }
+
+        override fun dismissDialog() = local.update { it.copy(dialog = null, serverAcknowledged = false) }
+
+        private suspend fun refreshBackup() {
+            val info = withContext(Dispatchers.IO) { session.backupInfo() }
+            local.update { it.copy(backup = info) }
+        }
+
+        // 실행 전에 알려 주는 비교하지 않을 이유. 시작할 때 세션이 같은 이유로 판정을 끈다.
+        private fun notCompared(
+            local: Local,
+            preparedAvailable: Boolean,
+        ): List<ComparisonReason> {
+            val scenario = local.scenario ?: return emptyList()
+            val runner = local.runner ?: return emptyList()
+            val reasons =
+                (
+                    comparison(
+                        scenario.runner.toDraft(),
+                        runner,
+                        local.usePreparedCourse && preparedAvailable,
+                    ) as? ComparisonMode.Disabled
+                )?.reasons.orEmpty()
+            val current = local.storageMode == StorageMode.REFLECT && local.startState == StartState.CURRENT_ACCOUNT
+            return if (current) reasons + ComparisonReason.CurrentAccount else reasons
         }
 
         // 시나리오와 다르게 시작한 실행은 기대 결과와 비교하지 않는다(FR-026).
@@ -378,5 +491,7 @@ class SimulatorViewModel
             const val MIN_HEART_RATE = 100.0
             const val MIN_CADENCE = 60.0
             const val COURSE_REFRESH_MS = 2_000L
+            val SERVER_FLAVOR = BuildConfig.FLAVOR == "server"
+            val BACKUP_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("M월 d일 HH:mm").withZone(ZoneId.systemDefault())
         }
     }

@@ -15,7 +15,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import com.learnrun.app.simulator.SimulatorSession.StartState
 import com.learnrun.app.simulator.SimulatorSession.State
+import com.learnrun.app.simulator.SimulatorSession.StorageMode
 import com.learnrun.app.simulator.judge.ComparisonMode
 import com.learnrun.app.simulator.judge.ComparisonReason
 import com.learnrun.app.simulator.judge.ExecutionJudgement
@@ -24,6 +26,7 @@ import com.learnrun.app.simulator.judge.JudgementStatus
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunChoiceButton
 import com.learnrun.core.designsystem.component.LearnRunChoiceGroup
+import com.learnrun.core.designsystem.component.LearnRunConfirmDialog
 import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
 import com.learnrun.core.designsystem.component.LearnRunSecondaryButton
 import com.learnrun.core.designsystem.component.LearnRunToggle
@@ -67,6 +70,22 @@ data class SimulatorUiState(
     val signedIn: Boolean? = null,
     // 끝난 실행의 기대 결과 판정(FR-025). 판정 전이면 null이다.
     val judgement: ExecutionJudgement? = null,
+    // 다음 실행의 저장 공간과 반영 모드 시작 상태(T108). 실행 중에는 바꾸지 않는다.
+    val storageMode: StorageMode = StorageMode.TEST,
+    val startState: StartState = StartState.SCENARIO,
+    // 지금(또는 마지막) 실행의 저장 공간.
+    val runStorageMode: StorageMode = StorageMode.TEST,
+    // server flavor면 반영 때 서버 전송 확인을 받고 되돌리기 안내에 서버 기록이 남는다고 덧붙인다(FR-034).
+    val serverFlavor: Boolean = false,
+    // 지금 계정의 반영 전 백업 시각과 되돌릴 수 있는지. 백업이 없으면 null이다.
+    val backupCreatedAt: String? = null,
+    val backupAvailable: Boolean = false,
+    val backupMessage: String? = null,
+    // 고른 시나리오의 initialData에 스테이지가 있다. 시나리오 초기 상태로 반영하면 서버가 그 스테이지를 거절한다.
+    val scenarioHasStage: Boolean = false,
+    // 실행 전에 알려 줄 비교하지 않을 이유(러너 값 변경·준비 코스 사용·지금 계정 상태).
+    val notCompared: List<ComparisonReason> = emptyList(),
+    val dialog: SimulatorDialog? = null,
 ) {
     val running: Boolean get() = playback == State.PLAYING || playback == State.PAUSED
 
@@ -79,6 +98,9 @@ data class SimulatorUiState(
             !running && playback != State.PREPARING && playback != State.RECOVERY_WAIT && selectedScenario != null &&
                 scenarioError == null && signedIn == true && !appRunActive
 }
+
+/** 반영 모드 확인 창. 시작 전 서버 전송·백업 덮어쓰기와 되돌리기를 한 번 더 묻는다. */
+enum class SimulatorDialog { SERVER_TRANSFER, OVERWRITE_BACKUP, RESTORE }
 
 interface SimulatorActions {
     fun selectScenario(name: String)
@@ -114,6 +136,17 @@ interface SimulatorActions {
     fun setServer(on: Boolean)
 
     fun usePreparedCourse(on: Boolean)
+
+    fun selectStorageMode(mode: StorageMode)
+
+    fun selectStartState(startState: StartState)
+
+    /** 반영 전 백업으로 되돌린다. 확인 창을 먼저 연다. */
+    fun requestRestore()
+
+    fun confirmDialog()
+
+    fun dismissDialog()
 }
 
 object SimulatorTestTags {
@@ -130,6 +163,13 @@ object SimulatorTestTags {
     const val RUNNER_RESET = "simulator_runner_reset"
     const val FINISH_APP_RUN = "simulator_finish_app_run"
     const val JUDGEMENT = "simulator_judgement"
+    const val STORAGE_TEST = "simulator_storage_test"
+    const val STORAGE_REFLECT = "simulator_storage_reflect"
+    const val START_SCENARIO = "simulator_start_scenario"
+    const val START_CURRENT = "simulator_start_current"
+    const val RESTORE = "simulator_restore"
+    const val NOT_COMPARED = "simulator_not_compared"
+    const val STAGE_WARNING = "simulator_stage_warning"
 
     fun scenario(name: String) = "simulator_scenario_$name"
 }
@@ -235,6 +275,8 @@ fun SimulatorScreen(
             }
         }
 
+        StorageCard(state, actions)
+
         LearnRunCard {
             Text(text = "재생", style = typography.title, color = colors.textPrimary)
             LearnRunChoiceGroup {
@@ -261,7 +303,18 @@ fun SimulatorScreen(
                 color = colors.textSecondary,
                 modifier = Modifier.testTag(SimulatorTestTags.RUN_STATE),
             )
+            if (state.runStorageMode == StorageMode.REFLECT && (state.running || state.playback == State.RECOVERY_WAIT)) {
+                Text(text = "본 앱에 반영 중이다. 이 실행은 운영 계정에 기록된다.", style = typography.bodySmall, color = colors.cautionText)
+            }
             state.message?.let { Text(text = it, style = typography.bodySmall, color = colors.cautionText) }
+            if (!state.running && state.notCompared.isNotEmpty()) {
+                Text(
+                    text = "기대 결과와 비교하지 않는다: ${state.notCompared.joinToString { it.label() }}",
+                    style = typography.bodySmall,
+                    color = colors.textSecondary,
+                    modifier = Modifier.testTag(SimulatorTestTags.NOT_COMPARED),
+                )
+            }
             if (state.running) {
                 Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                     if (state.playback == State.PAUSED) {
@@ -327,6 +380,7 @@ fun SimulatorScreen(
         }
 
         state.judgement?.let { JudgementCard(it) }
+        state.dialog?.let { SimulatorConfirmDialog(it, state, actions) }
 
         LearnRunCard {
             LearnRunToggle(label = "웹 대시보드 서버", checked = state.serverOn, onCheckedChange = actions::setServer)
@@ -368,6 +422,144 @@ private fun Adjuster(
 }
 
 // 끝난 실행의 기대 결과 판정. 실행 전 비교 안 함 표시는 러너 카드가 맡는다.
+// 저장 공간·시작 상태 선택과 반영 전 백업 되돌리기(T108, FR-029~031·033).
+@Composable
+private fun StorageCard(
+    state: SimulatorUiState,
+    actions: SimulatorActions,
+) {
+    val colors = LearnRunTheme.colors
+    val typography = LearnRunTheme.typography
+    val locked = state.running || state.playback == State.PREPARING || state.playback == State.RECOVERY_WAIT
+    LearnRunCard {
+        Text(text = "저장 공간", style = typography.title, color = colors.textPrimary)
+        LearnRunChoiceGroup {
+            LearnRunChoiceButton(
+                text = "테스트(기본)",
+                selected = state.storageMode == StorageMode.TEST,
+                onClick = { actions.selectStorageMode(StorageMode.TEST) },
+                enabled = !locked,
+                modifier = Modifier.weight(1f).testTag(SimulatorTestTags.STORAGE_TEST),
+                accent = false,
+            )
+            LearnRunChoiceButton(
+                text = "본 앱에 반영",
+                selected = state.storageMode == StorageMode.REFLECT,
+                onClick = { actions.selectStorageMode(StorageMode.REFLECT) },
+                enabled = !locked,
+                modifier = Modifier.weight(1f).testTag(SimulatorTestTags.STORAGE_REFLECT),
+                accent = false,
+            )
+        }
+        if (state.storageMode == StorageMode.TEST) {
+            Text(text = "실행마다 따로 만든 저장 공간에 기록한다. 본 앱 기록에는 남지 않는다.", style = typography.caption, color = colors.textSecondary)
+        } else {
+            Text(text = "시작 상태", style = typography.label, color = colors.textPrimary)
+            LearnRunChoiceGroup {
+                LearnRunChoiceButton(
+                    text = "시나리오 초기 상태",
+                    selected = state.startState == StartState.SCENARIO,
+                    onClick = { actions.selectStartState(StartState.SCENARIO) },
+                    enabled = !locked,
+                    modifier = Modifier.weight(1f).testTag(SimulatorTestTags.START_SCENARIO),
+                    accent = false,
+                )
+                LearnRunChoiceButton(
+                    text = "지금 계정 상태",
+                    selected = state.startState == StartState.CURRENT_ACCOUNT,
+                    onClick = { actions.selectStartState(StartState.CURRENT_ACCOUNT) },
+                    enabled = !locked,
+                    modifier = Modifier.weight(1f).testTag(SimulatorTestTags.START_CURRENT),
+                    accent = false,
+                )
+            }
+            Text(
+                text =
+                    "운영 계정에 기록해 본 앱 기록·결과·스테이지 화면에 보인다. 시작 직전에 계정 데이터를 백업하고, 기록은 방금 끝난 달리기 시각으로 남는다." +
+                        if (state.startState == StartState.SCENARIO) {
+                            " 프로필·스테이지는 시나리오 값으로 바꾸고 기존 달리기 기록은 지우지 않는다."
+                        } else {
+                            " 지금 계정 그대로 시작해 시작 조건 검사와 기대 결과 비교를 하지 않는다."
+                        } +
+                        if (state.serverFlavor) " 서버 빌드라 기록이 서버 계정까지 전송된다." else "",
+                style = typography.bodySmall,
+                color = colors.cautionText,
+            )
+            if (state.startState == StartState.SCENARIO && state.scenarioHasStage) {
+                Text(
+                    text =
+                        if (state.serverFlavor) {
+                            "이 시나리오의 스테이지는 서버 규칙을 거친 값이 아니라 서버가 거절한다. 서버 빌드에서는 이 조합으로 시작하지 않는다. 지금 계정 상태를 고른다."
+                        } else {
+                            "이 시나리오의 스테이지는 서버 규칙을 거친 값이 아니라 가짜 서버 동기화가 막힌다. 본 앱 화면만 확인하고 되돌리기로 돌아간다."
+                        },
+                    style = typography.bodySmall,
+                    color = colors.cautionText,
+                    modifier = Modifier.testTag(SimulatorTestTags.STAGE_WARNING),
+                )
+            }
+        }
+        state.backupCreatedAt?.let { createdAt ->
+            Text(
+                text = "반영 전 백업 $createdAt" + if (state.backupAvailable) "" else " (되돌림)",
+                style = typography.bodySmall,
+                color = colors.textSecondary,
+            )
+            LearnRunSecondaryButton(
+                text = "반영 전 상태로 되돌리기",
+                onClick = actions::requestRestore,
+                enabled = state.backupAvailable && !locked && !state.appRunActive,
+                modifier = Modifier.fillMaxWidth().testTag(SimulatorTestTags.RESTORE),
+            )
+        }
+        state.backupMessage?.let { Text(text = it, style = typography.bodySmall, color = colors.textSecondary) }
+    }
+}
+
+@Composable
+private fun SimulatorConfirmDialog(
+    dialog: SimulatorDialog,
+    state: SimulatorUiState,
+    actions: SimulatorActions,
+) {
+    val serverNote = if (state.serverFlavor) " 되돌려도 서버의 기록은 남고, 다음 동기화 때 다시 내려올 수 있다." else ""
+    when (dialog) {
+        SimulatorDialog.SERVER_TRANSFER -> {
+            LearnRunConfirmDialog(
+                title = "서버 계정까지 전송한다",
+                message = "서버 빌드에서 본 앱에 반영하면 기록이 서버 계정까지 전송된다. 되돌리기는 이 기기 데이터만 되돌리고 서버 기록은 지우지 않는다.",
+                confirmText = "전송하고 시작",
+                dismissText = "취소",
+                onConfirm = actions::confirmDialog,
+                onDismiss = actions::dismissDialog,
+            )
+        }
+
+        SimulatorDialog.OVERWRITE_BACKUP -> {
+            LearnRunConfirmDialog(
+                title = "이전 백업을 덮어쓴다",
+                message = "${state.backupCreatedAt}에 만든 반영 전 백업이 남아 있다. 새로 반영하면 지금 상태로 백업을 바꾸고, 그 이전 상태로는 되돌릴 수 없다.",
+                confirmText = "덮어쓰고 시작",
+                dismissText = "취소",
+                onConfirm = actions::confirmDialog,
+                onDismiss = actions::dismissDialog,
+            )
+        }
+
+        SimulatorDialog.RESTORE -> {
+            LearnRunConfirmDialog(
+                title = "반영 전 상태로 되돌린다",
+                message = "${state.backupCreatedAt} 백업으로 계정 데이터를 되돌린다. 그 뒤에 생긴 기록·스테이지 변경은 사라진다.$serverNote",
+                confirmText = "되돌리기",
+                dismissText = "취소",
+                onConfirm = actions::confirmDialog,
+                onDismiss = actions::dismissDialog,
+                destructive = true,
+            )
+        }
+    }
+}
+
 @Composable
 private fun JudgementCard(judgement: ExecutionJudgement) {
     val colors = LearnRunTheme.colors
@@ -426,6 +618,7 @@ private fun ComparisonReason.label(): String =
     when (this) {
         is ComparisonReason.RunnerEdited -> "러너 값 변경(${fields.joinToString { runnerFieldLabel(it) }})"
         ComparisonReason.PreparedCourse -> "준비 코스 사용"
+        ComparisonReason.CurrentAccount -> "지금 계정 상태로 시작"
     }
 
 // RunnerEdited.fields는 웹 계약 값이라 그대로 두고, 화면에는 러너 카드와 같은 이름으로 보인다.

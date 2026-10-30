@@ -49,6 +49,9 @@ class ObservationPublisher(
     sink: (ObservationEvent) -> Unit,
     private val comparison: ComparisonMode = ComparisonMode.Enabled,
     private val origin: String = ORIGIN_APP,
+    // 저장 공간(TEST·REFLECT)과 시작 상태(SCENARIO·CURRENT_ACCOUNT). 웹 상태 카드가 그대로 보인다(T109).
+    private val storageMode: String = "TEST",
+    private val startState: String = "SCENARIO",
 ) {
     private val lock = Any()
     private var lastAtMs = -1L
@@ -267,8 +270,8 @@ class ObservationPublisher(
                 "suppliedRoute" to JsonArray(suppliedRoute.toList()),
                 "sources" to sources,
                 // 저장 공간·시작 상태는 반영 모드(US5) 전까지 TEST·SCENARIO다.
-                "storageMode" to JsonPrimitive("TEST"),
-                "startState" to JsonPrimitive("SCENARIO"),
+                "storageMode" to JsonPrimitive(storageMode),
+                "startState" to JsonPrimitive(startState),
                 "origin" to JsonPrimitive(origin),
                 "comparison" to ExecutionJudge.toJson(comparison),
                 "judgement" to judgement,
