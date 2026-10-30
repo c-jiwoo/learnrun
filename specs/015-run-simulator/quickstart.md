@@ -144,3 +144,98 @@ python scripts/simulator_connect.py --package com.learnrun.fake
 ## 결과 기록
 
 각 실행에 시나리오 revision/hash·seed·앱/규칙/생성기 버전·기기/API·배속·실제 소요 시간·입력 digest·최종 sequence·첫 불일치·SAMPLE/통합 구분을 남긴다. 반영 모드 실행은 저장 공간·시작 상태·Δ도 남긴다. SC-001~014 각각 PASS/FAIL/미검증을 기록한다. 6종의 기대 항목이 모두 비교되고 의존 기능이 실제 연결된 뒤에만 SC-009를 PASS로 바꾼다.
+### 2026-10-29~30 US4·US5(T112)
+
+환경: 에뮬레이터 learnrun31(API 31, Pixel, x86_64), fakeDebug 0.1.0, 시나리오 revision 1·seed 1·생성기 simulator-1·규칙 tracking-1, 60x. 실기기는 쓰지 않았다(실기기 미검증). 실제 소요 시간은 "실행 시작" 탭부터 화면에 재생 완료가 보일 때까지다.
+
+| 실행 | 저장 공간·시작 상태 | 실제 소요 | 최종 sequence | 판정 | 첫 불일치·비고 |
+| --- | --- | --- | --- | --- | --- |
+| normal-run | TEST | 31.3초 | 2077 | PASSED 8/8 | 없음 |
+| pace-excursion | TEST | 31.2초 | 2089 | PASSED | 없음 |
+| interval-run | TEST | 31.1초 | 2214 | PASSED 13/13 | 없음 |
+| late-fatigue | TEST | 34.6초 | 2394 | PASSED 6/6 | 없음 |
+| gps-outage | TEST | 30.9초 | 2073 | PASSED 8/8 | 없음 |
+| watch-reconnect | TEST | 31.0초 | 2078 | FAILED | 26:00 live-heart-rate-gap 기대 1499·실제 0. 연결된 워치가 없어 013 워치 시작 확인이 휴대폰 방식으로 바꿔 시작했다(기록 mode=PHONE). 가상 워치 입력 1,561건은 공급됐다. JVM 하네스는 통과 |
+| first-assessment | REFLECT·CURRENT_ACCOUNT | 21.4초 | 1237 | NOT_COMPARED(CURRENT_ACCOUNT) | Δ=9일 18:02:21, 기록 2026-10-30 |
+| normal-run ×2 | REFLECT·CURRENT_ACCOUNT | 36.5초·36.7초 | 2164·2157 | NOT_COMPARED(CURRENT_ACCOUNT) | Δ=9일 17:53:47·17:54:47, 기록 2026-10-30 |
+
+판정은 모든 실행에서 재생 완료가 보인 뒤 약 2.3초(화면 읽기 포함) 안에 앱에 보였다. 웹 판정·API(`/executions/{id}/judgement`)가 앱과 같은 것은 2026-10-29 normal-run에서 확인했다. 입력 digest는 앱 실행 로그에 남지 않아 이 표에는 없다(앱 재생 digest 비교는 T076).
+
+- SC-010: 기본 6종 중 5종 PASS(앱 판정 = JVM 기대). watch-reconnect는 FAIL. 원인은 시뮬레이터가 013 워치 시작 확인을 가상으로 대신하지 않아 연결된 워치가 없으면 휴대폰 방식으로 시작하는 것이다(후속 과제). 손 대조는 `JudgementParityTest`(JVM 경로 = 앱 경로 판정)로 대신했다.
+- SC-011: PASS. `scripts/simulator_connect.py` 한 번으로 브라우저가 열리고 토큰 입력 없이 접속됐다. 주소창에 `#token=`이 남지 않았고 스크립트 출력에 토큰이 없다(2026-10-29, 브라우저는 개발자가 확인).
+- SC-012: PASS. 반영한 유지 달리기 2건이 본 앱 기록·결과(통과, +10 XP)·스테이지·연속 기록 화면에 보이고 날짜는 실행한 날(2026-10-30)이다. 두 번째 반영 뒤에도 첫 기록은 바뀌지 않았다. 알려진 한계: 15분 첫 측정 직후 26분 normal-run을 반영하면 normal-run 시작 시각(23:53Z)이 첫 측정(00:02Z)보다 앞선다(research §14).
+- SC-013: PASS. 되돌린 뒤 계정 DB 61개 테이블 중 기록·측정·스테이지·사다리·outbox·프로필 등 58개가 백업과 같고, 나머지 3개는 DB를 다시 열 때 앱이 다시 계산한 파생 값(권한 관찰 시각, 알림 설정 수정 시각, 연속 기록 재계산 best_streak 0→1)이다. 가짜 서버 상태 파일 3개는 백업과 해시가 같다. TEST 실행 앞뒤 운영 DB 기록·측정·스테이지·outbox·프로필 개수와 값이 같다.
+- SC-014: PASS. 측정 전 계정에서 first-assessment 반영 → 본 앱 첫 측정 결과(15:00, 2.07km, 7'15") → 체감 강도 → "도시 1단계에서 출발해요" → 스테이지 홈(현재 1단계).
+- 8절 4번: 스테이지 없는 계정에서 normal-run을 시나리오 초기 상태로 반영하면 판정은 TEST와 같은 항목 결과(8/8 PASS)지만, 시나리오 스테이지가 서버 규칙을 거치지 않아 가짜 서버가 사다리를 STAGE_RULE_VIOLATION으로 거절하고 뒤 기록이 대기한다. 되돌리기로 모두 정리된다(2026-10-29, research §14).
+- 8절 6번 거절: 이전 백업 덮어쓰기 확인 창, 반영 실행 중 되돌리기·저장 공간 변경이 막히는 것을 기기에서 확인했다. 본 앱 달리기 중 시작·백업 실패·부팅 경과 부족은 단위 테스트(`ReflectModeSessionTest`·`OperationalBackupTest`·`ScenarioClockShiftTest`)로만 확인했다(기기 미검증).
+- 8절 7번 serverDebug 반영 모드: 미검증(개발 서버 테스트 계정 필요). 전송 확인·스테이지 시나리오 거절은 단위 테스트로 확인했다.
+- 8절 8번 반영 실행 강제 종료 뒤 복구: 기본 시나리오에 `recovery.resumeAtMs`가 없어 기기에서는 미검증. `ReflectModeSessionTest`(반영 복구)로 운영 DB에서 복구 대기·옮긴 시계·백업 유지를 확인했다.
+- 릴리스 누출: `:app:verifySimulatorExcludedFromRelease` 통과(APK 1개, runtime 구성요소 247개). release lint(lintVital)는 `com.kakao.maps.open:android:2.15.2` 의존성 잠금 문제로 실패해 빼고 돌렸다(시뮬레이터와 무관한 기존 문제).
+
+### 2026-10-30 Phase 6 재검증(T074·T075·T077)
+
+환경: 에뮬레이터 learnrun31(API 31, x86_64), fakeDebug 0.1.0, 시나리오 revision 1·seed 1·생성기 simulator-1·규칙 tracking-1. **실기기가 없어 에뮬레이터에서 측정했다. 실기기 결과는 미검증이다.** 웹 측정은 대시보드와 같은 순서(`POST /session` → `/ws` auth → 새 실행 때 다시 접속)로 붙는 측정용 클라이언트(Node 24 WebSocket, 레포 밖)로 PC에서 쟀다. 시간은 PC가 메시지를 받은 시각 기준이다.
+
+#### 성능(T074)
+
+- SC-001: late-fatigue(30분)를 60x로 실행하면 시작부터 재생 완료까지 34.6초, 판정 표시까지 약 2.3초 더 걸렸다(2026-10-30 Phase 9 T112 실행에서 측정). 1분 이내.
+- SC-003: late-fatigue를 웹에서 1x로 시작해 20초, 10x로 20초, 60x로 25초 받았다.
+
+  | 배속 | 받은 메시지 | 최대 간격 |
+  | --- | --- | --- |
+  | 1x | 41 | 1,076ms |
+  | 10x | 400 | 148ms |
+  | 60x | 2,071 | 98ms |
+
+  sequence 누락은 0건이다(`command.result` 포함). 1x는 입력 주기가 1초라 전달 지연만큼 1초를 넘는다(76ms 초과).
+- SC-004: late-fatigue 10x 실행 중 명령 9종을 20회씩 보냈다(앞 명령의 결과를 받은 뒤 다음 명령). 모두 APPLIED였고, 보낸 뒤 `command.result`까지 최대 55ms, 그다음 input.batch까지 최대 126ms였다(일시정지는 입력이 멈추므로 제외).
+
+  | 명령 | 결과 최대 | 다음 입력 최대 |
+  | --- | --- | --- |
+  | runner.override | 55ms | 117ms |
+  | runner.movement | 53ms | 108ms |
+  | runner.fatigue | 56ms | 114ms |
+  | source.battery | 51ms | 126ms |
+  | source.outage | 52ms | 118ms |
+  | source.restore | 51ms | 106ms |
+  | playback.speed | 49ms | 105ms |
+  | playback.pause | 53ms | - |
+  | playback.resume | 55ms | 106ms |
+
+  잘못된 runner.fatigue payload(curve 없이 보냄) 20회는 57ms 안에 필드별 이유와 함께 REJECTED였다.
+- SC-005(참고): 배속마다 실제 10초 일시정지를 10회 했다. 멈춘 동안 받은 input.batch 0건, 가상 시각 진행 0ms(1x·10x·60x 모두).
+
+#### 접근 차단(T075)
+
+PC에서 `adb forward tcp:18765 tcp:18765`로 붙어 curl로 확인했다.
+
+| 시도 | 결과 |
+| --- | --- |
+| 잘못된 토큰으로 `POST /session` | 401 |
+| 외부 Origin(`http://evil.example`)으로 `POST /session` | 403 |
+| 다른 Host(`192.168.0.10:18765`)로 `GET /` | 403 |
+| 세션 키 없이 `GET /scenarios` | 401 |
+| 올바른 세션 키 + 외부 Origin으로 `GET /scenarios` | 403 |
+| 서버를 끈 뒤 `GET /` | 연결 실패, 토큰 파일 삭제됨 |
+| 서버를 다시 켠 뒤 이전 세션 키로 `GET /scenarios` | 401 |
+| 기기 listener | `127.0.0.1:18765`(`::ffff:127.0.0.1`)에서만 LISTEN, 기기 다른 주소에는 열지 않음 |
+
+조회·조작 성공 0건이다. 다른 PC에서의 접속은 기기 listener가 loopback이라 시도하지 않았다. 테스트 저장 공간 실행 앞뒤 운영 DB 기록·측정·스테이지·outbox 개수와 값이 같았고, 릴리스 누출 검사(`:app:verifySimulatorExcludedFromRelease`)도 통과했다(Phase 9 T111·T112).
+
+#### SC-001~009(T077)
+
+1절 JVM 테스트: `:core:simulator:test`(115개), `:feature:tracking:testDebugUnitTest`(191개), `:app:testFakeDebugUnitTest --tests "com.learnrun.app.simulator.*"`(106개) 모두 통과(2026-10-30). 표의 검증 항목은 `ScenarioDeterminismTest`(10회 반복), `SimulatorPauseTest`, `RunnerControlTest`·`CommandProcessorTest`(명령 원자성), `ScenarioExporterTest`(이력), `SimulatorStorageTest`(새 실행), `InputGeneratorTest`·`EventScheduleTest`(장애 중첩), `BuiltInScenarioTest`(6종 기대 결과)가 맡는다. 3~6절은 에뮬레이터에서 일부만 했다.
+
+| SC | 결과 | 근거 |
+| --- | --- | --- |
+| SC-001 | PASS(에뮬레이터) | 30분 late-fatigue 60x 34.6초 + 판정 약 2.3초 |
+| SC-002 | 부분 PASS | 자동 테스트 10회 반복 PASS(`ScenarioDeterminismTest`). 앱은 normal-run 처음 가상 60초의 공급 입력이 1x·10x·60x에서 같음(`AppReplayInputDigestTest`, 에뮬레이터 1회). 앱 30분 전체·10회 반복은 하지 않음 |
+| SC-003 | FAIL(에뮬레이터) | 10x 148ms·60x 98ms·누락 0건은 기준 안. 1x 최대 1,076ms로 1초를 76ms 넘음(입력 주기 1초) |
+| SC-004 | PASS(에뮬레이터) | 명령 9종×20회 모두 적용, 결과 ≤55ms·다음 입력 ≤126ms, 거절도 57ms 안에 이유 표시 |
+| SC-005 | PASS | 에뮬레이터 배속별 10초×10회 정지 동안 입력 0·가상 시각 0. 재개 후 동일성은 `SimulatorPauseTest` |
+| SC-006 | FAIL | GPS 끊김: gps-outage 앱 판정 PASS, source.outage/restore 20회 적용. 워치: watch-reconnect 앱 재생에서 연결된 워치가 없으면 013 워치 시작 확인이 휴대폰 방식으로 바꿔 시작해 워치 입력이 쓰이지 않음(FAIL, JVM은 PASS). 배터리 부족: 명령 적용만 확인, 앱 반응 미검증. 강제 종료 복구: 기본 시나리오에 recovery가 없어 기기 미검증(`SimulatorSessionTest` 복구 PASS) |
+| SC-007 | 미검증(기기) | `CourseStoreTest`·`CourseValidatorTest`·`CourseResourcesTest`·`CourseTrackTest` PASS. 웹 GPX 가져오기·코스 저장 재로드는 기기에서 하지 않음 |
+| SC-008 | PASS(에뮬레이터) | 릴리스 누출 검사 통과, 접근 차단 8건 모두 거절(T075) |
+| SC-009 | 미통과 | 6종 모두 JVM에서 끝까지 실행·기대 결과 비교 PASS. 앱에서는 5종 PASS, watch-reconnect는 워치 시작 확인 때문에 FAIL이고 watch 기능은 SAMPLE이라 통합 완료로 보지 않음 |
+
+후속 과제: (1) 시뮬레이터 실행 동안 013 워치 시작 확인을 가상으로 대신해 watch-reconnect를 앱에서 재생(SC-006·009), (2) 1x 웹 갱신 간격 기준을 입력 주기와 맞출지 spec에서 정하기(SC-003), (3) 실기기 측정.

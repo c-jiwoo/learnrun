@@ -5,7 +5,6 @@ import androidx.health.services.client.ExerciseUpdateCallback
 import androidx.health.services.client.HealthServices
 import androidx.health.services.client.data.Availability
 import androidx.health.services.client.data.DataType
-import androidx.health.services.client.data.ExerciseConfig
 import androidx.health.services.client.data.ExerciseLapSummary
 import androidx.health.services.client.data.ExerciseType
 import androidx.health.services.client.data.ExerciseUpdate
@@ -55,7 +54,7 @@ enum class WearGpsState {
  * - PHONE_WATCH에서는 위치를 phone이 재므로 GPS를 켜지 않는다. 자동 일시정지도 phone 명령을 따른다.
  * - WATCH 단독(US6)은 [prepare]로 GPS를 먼저 잡고 [startStandalone]으로 위치·속도까지 받는다. 위치는 [locations]로 낸다.
  * - 심박과 케이던스는 서로 다른 시각에 들어오므로 데이터 포인트마다 샘플 하나를 낸다. 없는 값은 null이다.
- * - 센서가 신뢰 불가·접촉 없음으로 표시했거나 30~230bpm 밖이면 지우지 않고 trusted=false로 둔다(FR-013).
+ * - 0 이하 심박은 측정 실패로 비운다. 양수 중 센서 신뢰 불가·접촉 없음이거나 30~230bpm 밖이면 trusted=false로 남긴다(FR-013).
  * - 시작·일시정지·재개·종료는 phone 명령을 받은 router가 부른다.
  */
 class WearExerciseSensor(
@@ -125,7 +124,7 @@ class WearExerciseSensor(
     suspend fun startStandalone() {
         client.setUpdateCallback(callback)
         try {
-            client.startExercise(STANDALONE_CONFIG)
+            client.startExercise(exerciseConfig(standalone = true) { client.getCapabilitiesAsync().await() })
         } catch (e: Exception) {
             client.clearUpdateCallbackAsync(callback)
             throw e
@@ -135,7 +134,7 @@ class WearExerciseSensor(
     override suspend fun start() {
         client.setUpdateCallback(callback)
         try {
-            client.startExercise(CONFIG)
+            client.startExercise(exerciseConfig(standalone = false) { client.getCapabilitiesAsync().await() })
         } catch (e: Exception) {
             // 시작하지 못하면 콜백을 남겨 두지 않는다. 실패는 router가 REJECTED로 phone에 알린다.
             client.clearUpdateCallbackAsync(callback)
@@ -165,14 +164,6 @@ class WearExerciseSensor(
         // Health Services LocationData.ALTITUDE_UNAVAILABLE과 같은 값. companion이 internal이라 직접 쓴다.
         const val ALTITUDE_UNAVAILABLE = Double.MAX_VALUE
         const val UNKNOWN_ACCURACY_METERS = 1_000.0
-
-        val STANDALONE_CONFIG: ExerciseConfig =
-            ExerciseConfig
-                .builder(ExerciseType.RUNNING)
-                .setDataTypes(setOf(DataType.HEART_RATE_BPM, DataType.STEPS_PER_MINUTE, DataType.LOCATION, DataType.SPEED))
-                .setIsAutoPauseAndResumeEnabled(false)
-                .setIsGpsEnabled(true)
-                .build()
 
         suspend fun <T> ListenableFuture<T>.await(): T =
             suspendCancellableCoroutine { continuation ->
@@ -208,14 +199,6 @@ class WearExerciseSensor(
         fun toSpeeds(update: ExerciseUpdate): List<Pair<Long, Double>> =
             update.latestMetrics.getData(DataType.SPEED).map { it.nanos() to it.value.toDouble() }
 
-        val CONFIG: ExerciseConfig =
-            ExerciseConfig
-                .builder(ExerciseType.RUNNING)
-                .setDataTypes(setOf(DataType.HEART_RATE_BPM, DataType.STEPS_PER_MINUTE))
-                .setIsAutoPauseAndResumeEnabled(false)
-                .setIsGpsEnabled(false)
-                .build()
-
         val UNTRUSTED_STATUS =
             setOf(HeartRateAccuracy.SensorStatus.UNRELIABLE, HeartRateAccuracy.SensorStatus.NO_CONTACT)
 
@@ -224,7 +207,7 @@ class WearExerciseSensor(
                 update.latestMetrics.getData(DataType.HEART_RATE_BPM).map { point ->
                     val bpm = point.value.roundToInt()
                     val sensorTrusted = (point.accuracy as? HeartRateAccuracy)?.sensorStatus !in UNTRUSTED_STATUS
-                    WearSensorSample(point.nanos(), bpm, null, HeartRatePolicy.isTrusted(bpm, sensorTrusted))
+                    WearSensorSample(point.nanos(), bpm.takeIf { it > 0 }, null, HeartRatePolicy.isTrusted(bpm, sensorTrusted))
                 }
             val cadences =
                 update.latestMetrics.getData(DataType.STEPS_PER_MINUTE).map { point ->

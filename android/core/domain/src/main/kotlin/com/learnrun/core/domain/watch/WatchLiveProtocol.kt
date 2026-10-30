@@ -206,7 +206,7 @@ object WatchClock {
  *
  * - 다른 run, 이미 받은 seq, protocol major가 다르거나 seq·시각이 음수인 packet은 버린다.
  * - 늦게 도착한 앞 seq도 받는다. 시각은 packet의 워치 시각에서 구하므로 순서와 무관하다.
- * - 심박 범위 밖(0 포함)이나 워치가 신뢰 못 함으로 보낸 값은 지우지 않고 trusted=false로 낸다.
+ * - 0 이하 심박은 측정 실패로 보고 null로 낸다. 양수 범위 밖·센서 신뢰 불가 값은 trusted=false로 남긴다.
  * - [close] 뒤에는 아무것도 내지 않는다. 시작 확인이 없어 PHONE으로 바꾼 run의 늦은 샘플을 막는다.
  */
 class WatchLiveReceiver(
@@ -224,7 +224,7 @@ class WatchLiveReceiver(
         return WatchLiveSample(
             elapsedRealtimeNanos = clock.toPhoneNanos(packet.watchElapsedRealtimeNanos),
             cadenceSpm = packet.cadenceSpm,
-            heartRateBpm = packet.heartRateBpm,
+            heartRateBpm = packet.heartRateBpm?.takeIf { it > 0 },
             trusted = HeartRatePolicy.isTrusted(packet.heartRateBpm, sensorTrusted = packet.trusted),
         )
     }
@@ -234,7 +234,7 @@ class WatchLiveReceiver(
         closed = true
     }
 
-    // 심박 값은 신뢰 표시로만 다루므로 WatchLivePacket.validate()의 심박 하한은 보지 않는다.
+    // 심박 측정 실패도 packet seq·케이던스는 받아야 하므로 심박 하한은 여기서 검사하지 않는다.
     private fun wellFormed(packet: WatchLivePacket): Boolean =
         WatchProtocol.isCompatible(packet.protocolVersion) &&
             packet.seq >= 0 &&
