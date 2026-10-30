@@ -19,6 +19,7 @@ import com.learnrun.core.data.network.dto.ErrorDto
 import com.learnrun.core.data.network.dto.FoundationMutationDto
 import com.learnrun.core.data.network.dto.FoundationStateDto
 import com.learnrun.core.data.network.dto.GoogleSignInDto
+import com.learnrun.core.data.network.dto.InstantSerializer
 import com.learnrun.core.data.network.dto.JudgementDto
 import com.learnrun.core.data.network.dto.ProfileDto
 import com.learnrun.core.data.network.dto.ProfileFieldsDto
@@ -36,7 +37,6 @@ import com.learnrun.core.data.network.dto.SectionRevisionsDto
 import com.learnrun.core.data.network.dto.TokenPairDto
 import com.learnrun.core.data.network.dto.TrackingDto
 import com.learnrun.core.data.network.dto.UserDto
-import com.learnrun.core.data.network.dto.InstantSerializer
 import com.learnrun.core.data.network.dto.UuidSerializer
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.SystemClock
