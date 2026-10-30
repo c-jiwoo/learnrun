@@ -110,6 +110,25 @@ class WindNoticeOnceTest {
         }
 
     @Test
+    fun `체크인 전에 화면을 떠났다 다시 들어와도 다시 띄우지 않는다`() =
+        runTest {
+            drafts.keepNoticesOnlyOnExit = true
+            val first = open()
+            weather.value = strong()
+            first.dismissWindNotice()
+            first.onPain(false)
+
+            first.stop()
+            assertEquals(null, drafts.value?.pain)
+            first.resume()
+            assertFalse(first.windNotice.value)
+
+            val reopened = open()
+            assertFalse(reopened.windNotice.value)
+            assertEquals(1, drafts.noticeSaves)
+        }
+
+    @Test
     fun `새 초안에서는 다시 띄운다`() =
         runTest {
             open()
@@ -171,7 +190,21 @@ class WindNoticeOnceTest {
             return DomainResult.Success(Unit)
         }
 
-        override suspend fun discardOnExit(): DomainResult<Unit> = DomainResult.Success(Unit)
+        // true면 실제 저장소처럼 체크인 전 초안의 답·선택을 비우고 안내 기록만 남긴다.
+        var keepNoticesOnlyOnExit = false
+
+        override suspend fun discardOnExit(): DomainResult<Unit> {
+            val current = value
+            if (keepNoticesOnlyOnExit && current != null && current.checkInCompletedAt == null) {
+                value =
+                    if (current.windNoticeShownAt == null && current.gpsJumpNoticeShownAt == null) {
+                        null
+                    } else {
+                        current.copy(pain = null, painAreas = emptySet(), fatigue = null, selectionKind = null, selectionLowerStage = null)
+                    }
+            }
+            return DomainResult.Success(Unit)
+        }
 
         override suspend fun complete(): DomainResult<Unit> {
             value = null
