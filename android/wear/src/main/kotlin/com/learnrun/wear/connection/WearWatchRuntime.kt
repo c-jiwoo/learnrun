@@ -90,11 +90,25 @@ class WearWatchRuntime private constructor(
     private val haptics = WearHaptics(appContext)
 
     // 측정·GPS 준비가 겹쳐도 서비스는 하나다. 휴대폰+워치는 심박, 워치만 달리기는 심박·위치, GPS 준비는 위치 종류로 잡는다.
+    // 위치 종류는 앱이 보이는 동안만 띄울 수 있다(while-in-use). 화면이 꺼진 채 띄우면 startForeground가 거절돼 프로세스가 죽을 수 있어
+    // 화면이 안 보이고 워치만 기록도 없으면 위치 종류를 빼고 띄운다. 화면이 보이면 [onScreenVisible]이 빠진 종류를 다시 요청한다.
     private val foreground =
         ForegroundLeases(
-            start = { types -> WearExerciseService.start(appContext, types) },
+            start = { types ->
+                val allowed = if (screenVisible || runController.isRunning) types else types and WearExerciseService.TYPE_LOCATION.inv()
+                WearExerciseService.start(appContext, allowed)
+            },
             stop = { types -> WearExerciseService.stop(appContext, types) },
         )
+
+    @Volatile
+    private var screenVisible = false
+
+    /** 화면이 보이기 시작하면([visible]=true) 앞서 못 띄운 foreground service 종류를 다시 띄운다. */
+    fun onScreenVisible(visible: Boolean) {
+        screenVisible = visible
+        if (visible) foreground.ensureStarted()
+    }
 
     // 계정 삭제 요청으로 준비값·실시간 버퍼·미전송 WATCH 기록을 지운다(T047).
     // 지운 뒤 화면을 다시 계산해 지워진 기록 요약이 남지 않게 한다.

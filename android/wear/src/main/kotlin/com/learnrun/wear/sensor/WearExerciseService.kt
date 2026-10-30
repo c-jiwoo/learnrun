@@ -42,22 +42,33 @@ class WearExerciseService : Service() {
                 .setOngoing(true)
                 .build()
         // 중지 요청이어도 먼저 startForeground를 불러야 시작 제한 시간 예외가 나지 않는다.
-        val started = startForegroundWith(notification, intent?.getIntExtra(EXTRA_TYPES, TYPE_HEALTH) ?: TYPE_HEALTH)
+        val requested = intent?.getIntExtra(EXTRA_TYPES, TYPE_HEALTH) ?: TYPE_HEALTH
+        val started = startForegroundWith(notification, candidateTypes(requested))
+        // 요청한 종류가 모두 거절됐으면(예: 백그라운드에서 위치 종류) startForeground 계약을 지키려고 권한이 있는 다른 종류로
+        // 한 번 띄운 뒤 바로 내린다. 계약을 어기면 OS가 프로세스를 죽인다(ForegroundServiceDidNotStartInTimeException).
+        // 권한 있는 종류가 하나도 없으면 계약을 지킬 수 없지만, 호출 쪽([start])이 권한 있는 종류만 넘기므로 생기지 않는다.
+        val fallback =
+            if (started) {
+                false
+            } else {
+                val others = lastResortTypes(requested, hasLocation = hasAny(LOCATION_PERMISSIONS), hasHealth = hasAny(HEALTH_PERMISSIONS))
+                startForegroundWith(notification, others).also {
+                    Log.w(TAG, "요청한 foreground service 종류를 모두 거절당해 내림 types=$requested fallback=$it")
+                }
+            }
         if (!started || intent?.action == ACTION_STOP) {
-            // 어떤 종류로도 띄우지 못했으면 바로 내린다. 호출 쪽([start])이 권한 있는 종류만 넘기므로 여기까지 오는 일은 드물다.
-            // 이 경우 OS가 startForegroundService 계약 위반으로 볼 수 있어 실기기 확인이 필요하다.
-            if (started) ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            if (started || fallback) ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             stopSelf(startId)
         }
         return START_NOT_STICKY
     }
 
-    // 권한이 빠진 종류가 섞이면 startForeground가 예외를 던진다. 요청한 종류를 하나씩 줄여 가며 띄운다.
+    // 권한이 빠진 종류가 섞이면 startForeground가 예외를 던진다. 후보를 차례로 시도한다.
     private fun startForegroundWith(
         notification: android.app.Notification,
-        types: Int,
+        candidates: List<Int>,
     ): Boolean {
-        for (candidate in candidateTypes(types)) {
+        for (candidate in candidates) {
             try {
                 ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, candidate)
                 return true
@@ -65,7 +76,6 @@ class WearExerciseService : Service() {
                 Log.w(TAG, "foreground service 종류 거절 types=$candidate: ${e.javaClass.simpleName}")
             }
         }
-        Log.w(TAG, "foreground service를 어떤 종류로도 띄우지 못해 내림 types=$types")
         return false
     }
 
@@ -109,6 +119,13 @@ class WearExerciseService : Service() {
 
         /** 요청한 종류를 먼저 쓰고, 거절되면 그 안의 한 종류씩 시도한다. */
         internal fun candidateTypes(types: Int): List<Int> = listOf(types) + ALL_TYPES.filter { types and it != 0 && it != types }
+
+        /** 요청한 종류가 모두 거절됐을 때 계약만 지키려고 시도할, 요청에 없던 권한 있는 종류. */
+        internal fun lastResortTypes(
+            requested: Int,
+            hasLocation: Boolean,
+            hasHealth: Boolean,
+        ): List<Int> = ALL_TYPES.filter { requested and it == 0 && grantedTypes(it, hasLocation, hasHealth) != 0 }
 
         private val LOCATION_PERMISSIONS = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
 
