@@ -941,6 +941,7 @@ fun LearnRunNavHost(
                                 }
                             },
                             onBack = { navController.popBackOrStage() },
+                            onHome = { navController.goStageHome() },
                             onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
                             modifier = Modifier.testTag("run_start_stage"),
                         )
@@ -973,6 +974,7 @@ fun LearnRunNavHost(
                         }
                     },
                     onBack = { navController.popBackOrStage() },
+                    onHome = { navController.goStageHome() },
                     onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
                     modifier = Modifier.testTag("run_start_assessment_first"),
                 )
@@ -1003,6 +1005,7 @@ fun LearnRunNavHost(
                         }
                     },
                     onBack = { navController.popBackOrStage() },
+                    onHome = { navController.goStageHome() },
                     onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
                     modifier = Modifier.testTag("run_start_assessment_reassessment"),
                 )
@@ -1369,6 +1372,7 @@ private fun PreRunStart(
     onWatchSettings: () -> Unit,
     onOpenRun: () -> Unit,
     onBack: () -> Unit,
+    onHome: () -> Unit,
     onReassess: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1481,6 +1485,7 @@ private fun PreRunStart(
             }
         },
         onWatchSettings = onWatchSettings,
+        onHome = { viewModel.leave(onHome) },
         modifier = modifier,
     )
 }
@@ -1534,9 +1539,14 @@ internal fun NavController.popBackOrStage() {
     if (previousBackStackEntry != null) {
         popBackStack()
     } else {
-        navigate(LearnRunRoutes.STAGE) {
-            popUpTo(graph.id) { inclusive = true }
-            launchSingleTop = true
-        }
+        goStageHome()
+    }
+}
+
+// 005 워치 전달 뒤 "홈으로". 알림이나 첫 실행 흐름으로 열렸어도 뒤에 쌓인 화면을 모두 지우고 스테이지 홈만 남긴다.
+internal fun NavController.goStageHome() {
+    navigate(LearnRunRoutes.STAGE) {
+        popUpTo(graph.id) { inclusive = true }
+        launchSingleTop = true
     }
 }
