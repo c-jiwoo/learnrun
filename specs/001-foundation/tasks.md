@@ -223,6 +223,7 @@ Epic: S15P31E104-82
 - [x] T147 인증·가입·세션·계정 삭제·프로필 서버 코드와 테스트를 Java로 옮긴다. API·오류 코드·DB 그대로 (T083~T085·T088~T092 변경) (server/src/main/java/com/learnrun/auth/, server/src/main/java/com/learnrun/profile/, server/src/test/java/com/learnrun/auth/) (S15P31E104-105)
 - [x] T156 `PATCH /me/profile`이 저장 전에 002 목표 범위 검사를 부르게 한다. 축·목표·목표 거리를 바꿀 때만 검사하고 위반은 422 `details.code`·`details.field`다(002 T093) (T092 변경) (server/src/main/java/com/learnrun/profile/ProfileService.java) (S15P31E104-164)
 - [x] T195 [US1] 닉네임 단계에서 입력 카드 아래 여정 안내 카드("{닉네임}님의 여정은 도시에서 시작해요")를 뺀다. 닉네임은 디오라마 팻말로만 보여 준다 (T096 변경) (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/signup/SignupScreen.kt) (S15P31E104-361)
+- [x] T196 [US1] 로그인 단계를 지형 카드 10장이 넘어가며 카드마다 지형 복장 러너가 달리는 화면으로 바꾼다 (T096 변경) (android/feature/foundation/.../signup/) (S15P31E104-367)
 
 **Checkpoint**: `fakeDebug`로 가입·로그아웃·삭제가 되고, `serverDebug`로 quickstart 1-1·1-2·1-4~1-8이 통과한다. 1-3(재설치 복원)은 US4 서버 동기화 endpoint까지 끝나야 최종 확인된다.
 

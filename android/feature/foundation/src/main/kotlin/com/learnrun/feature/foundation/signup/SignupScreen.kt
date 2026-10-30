@@ -29,8 +29,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.component.LearnRunCard
@@ -43,6 +46,7 @@ import com.learnrun.core.designsystem.component.LearnRunTextField
 import com.learnrun.core.designsystem.component.LearnRunTextLink
 import com.learnrun.core.designsystem.component.diorama.FirstRunScaffold
 import com.learnrun.core.designsystem.component.diorama.FirstRunScene
+import com.learnrun.core.designsystem.component.diorama.TerrainLoginScaffold
 import com.learnrun.core.designsystem.component.enterUp
 import com.learnrun.core.designsystem.theme.IconTileColors
 import com.learnrun.core.designsystem.theme.LearnRunTheme
@@ -138,7 +142,7 @@ fun SignupContent(
     }
 }
 
-/** 로그인: 섬 10개 여정 아래 toy 카드에 앱 소개와 Google 키, 가입 나이 안내를 둔다. */
+/** 로그인: 지형 카드가 넘어가는 배경 아래에 영문 서비스 이름, Google 키, 가입 나이 안내만 둔다. */
 @Composable
 private fun LoginStep(
     state: SignupUiState,
@@ -147,58 +151,40 @@ private fun LoginStep(
 ) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
-    FirstRunScaffold(scene = FirstRunScene.JOURNEY, modifier = modifier) {
-        // 시안처럼 카드 윗단이 여정 장면 아래 끝에 조금 걸치게 올린다.
-        LearnRunCard(Modifier.offset(y = -spacing.md).fillMaxWidth().enterUp()) {
-            Column(verticalArrangement = Arrangement.spacedBy(spacing.xl)) {
-                Column(modifier = Modifier.testTag(SignupTestTags.LOGIN), verticalArrangement = Arrangement.spacedBy(spacing.lg)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalAlignment = Alignment.CenterVertically) {
-                        LearnRunIconTile(
-                            DesignR.drawable.ic_lucide_footprints,
-                            IconTileColors(colors.primary, colors.primaryLip),
-                            size = LearnRunTheme.sizes.controlButton,
-                        )
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.signup_login_title),
-                                style = LearnRunTheme.typography.display,
-                                color = colors.textPrimary,
-                                modifier = Modifier.semantics { heading() },
-                            )
-                            Text(
-                                text = stringResource(R.string.signup_login_tagline),
-                                style = LearnRunTheme.typography.labelSmall,
-                                color = colors.textSecondary,
-                            )
-                        }
-                    }
-                    Text(
-                        text = stringResource(R.string.signup_login_headline),
-                        style = LearnRunTheme.typography.headline,
-                        color = colors.textPrimary,
-                    )
-                    Text(
-                        text = stringResource(R.string.signup_login_message),
-                        style = LearnRunTheme.typography.bodySmall.copy(lineHeight = LearnRunTheme.typography.body.lineHeight),
-                        color = colors.textSecondary,
-                        modifier = Modifier.padding(top = spacing.xxs),
-                    )
-                }
-                LearnRunKeycapButton(
-                    text = stringResource(R.string.signup_login_google),
-                    onClick = actions.signInWithGoogle,
-                    style = LearnRunKeycapStyle.SECONDARY,
-                    enabled = !state.busy,
-                    modifier = Modifier.testTag(SignupTestTags.GOOGLE_BUTTON),
-                )
-                Text(
-                    text = stringResource(R.string.signup_login_age),
-                    style = LearnRunTheme.typography.caption,
-                    color = colors.textSecondary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+    TerrainLoginScaffold(
+        modifier = modifier,
+        sceneDescription = stringResource(R.string.signup_login_scene),
+        logoDescription = stringResource(R.string.signup_login_logo),
+    ) {
+        Column(modifier = Modifier.testTag(SignupTestTags.LOGIN), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+            val learn = stringResource(R.string.signup_login_brand_learn)
+            val run = stringResource(R.string.signup_login_brand_run)
+            Text(
+                text =
+                    buildAnnotatedString {
+                        append(learn)
+                        append(' ')
+                        withStyle(SpanStyle(color = colors.primary.start)) { append(run) }
+                    },
+                style = LearnRunTheme.typography.brand,
+                color = colors.textPrimary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(bottom = spacing.sm).semantics { heading() },
+            )
+            LearnRunKeycapButton(
+                text = stringResource(R.string.signup_login_google),
+                onClick = actions.signInWithGoogle,
+                style = LearnRunKeycapStyle.SECONDARY,
+                enabled = !state.busy,
+                modifier = Modifier.testTag(SignupTestTags.GOOGLE_BUTTON),
+            )
+            Text(
+                text = stringResource(R.string.signup_login_age),
+                style = LearnRunTheme.typography.caption,
+                color = colors.textSecondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
         SignupStatus(state, onRetry = actions.retry)
     }
