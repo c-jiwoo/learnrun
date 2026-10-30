@@ -110,6 +110,14 @@ dev에 새 홈 화면(디오라마 섬 지도, !243)이 들어와 `feature/stage
   - 리뷰 반영 뒤 같은 조건으로 다시 잰 값은 첫 화면 중앙값 453·P90 642, report 반영 중앙값 450·P90 530이다. 호스트 부하에 따라 편차가 크며, 첫 화면 초과·report 반영 통과라는 결과는 같다.
   - 구간을 나눠 보면 Room 조회→ViewModel 방출은 18~88ms로 병합 전과 같은 수준이다. 측정 구간의 프레임 수가 병합 전 2~3개에서 37~46개로 늘었고, 첫 프레임 CPU 시간이 270~350ms, 이후 프레임도 50ms 안팎으로 계속 다시 그린다. 새 홈 화면의 구성·그리기 비용이며 쿼리·인덱스 문제가 아니어서 T089 범위(쿼리·인덱스 조정)에서는 바꿀 것이 없다. 300ms 기준은 낮추지 않았고, 새 홈 화면 성능 개선은 T091로 남긴다.
 
+### T091 실기기 측정 (2026-10-30)
+
+- 기기: Galaxy S24+(SM-S926N), Android 17(API 37), 충전 중. 기준 `origin/dev` `d7e722f6`(T091 홈 개선·화면 테스트 정비·baseline profile 포함). serverBenchmark 앱과 `:benchmark`를 `am instrument`로 실행했다(10:20~10:22 KST).
+- 처음 실행은 0건이었다. `StageBenchmarkActivity`의 "스테이지 열기" 버튼이 상태 표시줄 아래에 그려져 실기기에서 터치가 시스템으로 갔다. 측정 화면이 시스템 바를 피해 그리게 고친 뒤 다시 쟀다.
+- `StageBenchmark.firstFrame`: `[94, 93, 101, 106, 108, 102, 101, 101, 87, 103]`ms, 중앙값 101, P90 106. **300ms 통과.**
+- `StageBenchmark.reportReflection`: `[81, 82, 105, 91, 75, 87, 76, 81, 83, 81]`ms, 중앙값 81, P90 91. 1초 통과.
+- `:feature:stage:connectedDebugAndroidTest`: 이 기기에서는 45건 중 43건이 테스트 시작 전에 `NoSuchMethodException: android.hardware.input.InputManager.getInstance`로 멈췄다. Espresso가 Android 17에서 없어진 API를 불러서이며 화면 단언까지 가지 못했다. API 35 에뮬레이터에서 다시 돌려야 T091을 끝낼 수 있다.
+
 ### 남은 것
 
 - 5절 SC-006(4주 승급률)은 운영 데이터 집계로 측정하며 앱 테스트 범위가 아니다.
