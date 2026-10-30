@@ -118,7 +118,7 @@ Robolectric 테스트는 `@Config(sdk = [36])`로 돈다. Robolectric 4.17이 SD
 | 1-3 | AS2, SC-002, FR-003 | 1-1 계정에 debug 메뉴로 `FIRST_VALID`, `MAINTENANCE` fixture 주입 → 동기화 완료 → 앱 삭제·재설치 → 같은 계정 로그인 | 닉네임·profile·stage·run 목록이 삭제 전과 필드 단위로 같음. `GET /me/profile`, `/me/foundation`, `/me/runs` 응답과 Room 값 비교 테스트 통과 |
 | 1-4 | AS3 | 설정 → 로그아웃 | 개인 데이터가 화면에서 사라지고 로그인 화면. refresh 재사용 시 401 |
 | 1-5 | Edge | `OFFLINE_PENDING` fixture로 미반영 기록을 만든 뒤 로그아웃 | "아직 올라가지 않은 기록이 있어요"와 올린 뒤 로그아웃·로컬 보관 선택. 보관 시 같은 계정 재로그인에서만 보임 |
-| 1-6 | AS4, FR-004 | 설정 → 계정 삭제 → 두 번 확인 | `status=DELETION_PENDING`, `purgeAt=요청+30일`, 모든 session 폐기. 같은 Google 계정 로그인·재가입 거절 |
+| 1-6 | AS4, FR-004 | 설정 → 탈퇴 → 두 번 확인 | `status=DELETION_PENDING`, `purgeAt=요청+30일`, 모든 session 폐기. 같은 Google 계정 로그인·재가입 거절 |
 | 1-7 | AS5 | 비행기 모드로 가입 시도 | 가입 불가 이유와 재시도 버튼. 서버·Room에 계정 없음 |
 | 1-8 | Edge | 닉네임·동의 화면에서 앱 강제 종료 후 재실행 | 닉네임 입력부터 다시 시작, 반쯤 만든 계정 없음 |
 
@@ -130,9 +130,9 @@ API 28, API 33, API 34 이상 에뮬레이터에서 각각 돌린다. 각 단계
 | --- | --- | --- | --- |
 | 2-1 | AS1, FR-006 | 온보딩 완료 직후 | 권한 설명 화면에 위치·동작·피트니스·알림 쓰임새가 한두 문장씩 보임 |
 | 2-2 | AS2, FR-007 | 계속 → 위치 허용 | 백그라운드 위치 안내 → OS 설정 순서. 허용 시 `location=ALWAYS` |
-| 2-3 | AS3, SC-004 | 위치 거절 | "위치가 없으면 달리기를 기록할 수 없어요", 재요청·OS 설정 버튼, 다음 단계 진행 가능. 005 시작 화면에서는 시작 버튼 자리에 권한 안내 카드 |
+| 2-3 | AS3, SC-004 | 위치 거절 | "위치가 없으면 러닝을 기록할 수 없어요", 재요청·OS 설정 버튼, 다음 단계 진행 가능. 005 시작 화면에서는 시작 버튼 자리에 권한 안내 카드 |
 | 2-4 | AS4, FR-010 | "다시 묻지 않음" 거절 후 재요청 | OS dialog 없이 설정 화면으로 이동, 복귀 시 상태 재조회 |
-| 2-5 | AS5, FR-008 | 동작 권한 거절 후 `NO_CADENCE` fixture 재생 | 달리기 허용, 케이던스 미기록 안내 1회, `cadenceSamples=[]` |
+| 2-5 | AS5, FR-008 | 동작 권한 거절 후 `NO_CADENCE` fixture 재생 | 러닝 허용, 케이던스 미기록 안내 1회, `cadenceSamples=[]` |
 | 2-6 | AS6, FR-009 | 알림 거절 | 배터리 안내로 이동. 설정에 알림 불가 표시. API 32 이하는 `notificationApplicable=false` |
 | 2-7 | US3 AS1~3 | 배터리 안내 → 나중에 → 설정 "기록이 끊겨요" | 일반 안내 + 삼성 기기면 삼성 절전 예외 절차, 건너뛰기 후 설정에서 다시 열림 |
 | 2-8 | Edge | `PERMISSION_REVOKED` fixture 또는 달리는 중 설정에서 위치 회수 | Flow로 006에 회수 이벤트 전달, run `trackingEndReason`에 흔적 보존 |
@@ -186,7 +186,7 @@ Doze·강제 중지 상태의 지연은 SC-006과 따로 기록한다(research �
 | E-1 | 외부 포트 | `sudo ufw status numbered`, `sudo ss -tlnp` | 공개 인터페이스는 22·80·443만 허용, `tailscale0`은 허용. API(8080)는 `127.0.0.1`, PostgreSQL(5432)은 Tailscale IP에만 publish된다 |
 | E-2 | HTTPS·프록시 | `curl -I http://k15e104.p.ssafy.io/`, `curl https://k15e104.p.ssafy.io/api/v1/consent-documents`, `curl -I https://k15e104.p.ssafy.io/jenkins/` | http는 https로 301. API는 200, 공개 `/jenkins/`는 404(webhook 경로만 열림) |
 | E-2c | 서비스 도메인 | `curl -I http://learn-run.run/`, `curl https://learn-run.run/api/v1/consent-documents`, `curl -I https://www.learn-run.run/api/v1/consent-documents`, `curl -I https://learn-run.run/jenkins/project/learnrun` | http는 https로 301, API는 200, www는 `https://learn-run.run/...`으로 301, `/jenkins/`는 404 |
-| E-2b | 관리 콘솔 | tailnet 기기에서 `http://k15e104:8081/jenkins/`, `psql -h k15e104 -U learnrun`. tailnet 밖에서 같은 주소 | tailnet에서는 Jenkins 로그인 화면과 DB 접속이 되고, 밖에서는 연결되지 않는다 |
+| E-2b | 어드민 콘솔 | tailnet 기기에서 `http://k15e104:8081/jenkins/`, `psql -h k15e104 -U learnrun`. tailnet 밖에서 같은 주소 | tailnet에서는 Jenkins 로그인 화면과 DB 접속이 되고, 밖에서는 연결되지 않는다 |
 | E-3 | MR 빌드(android만) | `android/`만 바꾼 `dev` 대상 MR을 연다 | MR에 `jenkins/build`가 `pending`→`running`→결과로 바뀌고, 로그에 `android=true, server=false`, 최신 `dev`를 합친 merge가 보인다. Mattermost에 결과가 온다 |
 | E-4 | MR 빌드(shared) | `shared/`를 바꾼 MR | Android·Server 단계가 둘 다 돈다 |
 | E-5 | 머지 차단 | 테스트가 실패하는 MR | `jenkins/build`가 failed로 MR에 표시되고 실패 댓글이 달린다(머지 차단은 팀 규칙, GitLab 설정은 켜지 않음) |

@@ -8,8 +8,8 @@
 | --- | --- |
 | T062 | 003 계획·시작 매퍼와 005 요청 팩토리, 첫 측정·재측정 안내 카드, 체크인 제외, PHONE·PHONE_WATCH 허용, WATCH 잠금 UI·요청 차단, GPS 미준비 차단 |
 | T063 | 006 RunEngine과 AssessmentRunPolicy의 구간별 HUD·cue, 목표·안전 상한·20초 정지·사용자 종료, 자동 일시정지 설정에 무관한 정지 종료. 실제 controller·Room의 측정 기록 저장과 종료 runId 발행, app 내비게이션의 `006 → 009 결과 → 003 체감 강도` runId 유지 |
-| T064 | 실제 DefaultLadderRules로 추천 golden 비교. AssessmentRepositoryImpl·StageRepositoryImpl·StageRuleEngineImpl·Room으로 예약 생성·출발 시 적용(8단계에서 새 사다리 9단계 시작)·이전 run·측정 이력·012 XP·연속 기록 보존·빈도만 변경 시 유지·축/목표 변경 시 취소 |
-| T065 | 실제 004 홈의 첫 측정 잠금·측정 시작 진입, 나의 기록·설정 탭 사용 후 잠금 유지와 일반 달리기 진입점 부재. 실제 Room 기반 TodayRunPlan의 유효 측정 전 준비 상태도 회귀 확인 |
+| T064 | 실제 DefaultLadderRules로 추천 golden 비교. AssessmentRepositoryImpl·StageRepositoryImpl·StageRuleEngineImpl·Room으로 예약 생성·출발 시 적용(스테이지 8에서 새 사다리 스테이지 9 시작)·이전 run·측정 이력·012 XP·연속 기록 보존·빈도만 변경 시 유지·축/목표 변경 시 취소 |
+| T065 | 실제 004 홈의 첫 측정 잠금·측정 시작 진입, 나의 기록·설정 탭 사용 후 잠금 유지와 일반 러닝 진입점 부재. 실제 Room 기반 TodayRunPlan의 유효 측정 전 준비 상태도 회귀 확인 |
 
 ### 실행 결과
 
@@ -64,11 +64,11 @@
 | 범위 | 결과 |
 | --- | --- |
 | `:app:testFakeDebugUnitTest` 중 `AssessmentRunSlotTest`, `PreRunAssessmentNavigationTest`, `IntervalRunSlotTest`, `AssessmentStartIntegrationTest` | 7개 통과. 실제 RunScreen과 AssessmentHud 연결, 구간 갱신, 단일 탭 종료, 종료 처리 중 중복 요청 차단, 기존 시작·인터벌 연결 확인 |
-| `:feature:tracking:testDebugUnitTest --tests '*RunScreenTest'` | 8개 통과. 일반 달리기 화면·종료 조작 회귀 확인 |
+| `:feature:tracking:testDebugUnitTest --tests '*RunScreenTest'` | 8개 통과. 일반 러닝 화면·종료 조작 회귀 확인 |
 
 - 위 자동 테스트는 총 15개이며 실패·오류·건너뜀은 없다. 화면 테스트는 Robolectric으로 실행했다.
 - 변경 코드의 ktlint와 tracking lint는 브랜치 분리 전 통합 상태에서 통과했다. tracking lint에 기존 `RunTrackingService.kt:96`의 `InlinedApi` 경고 1개가 있었다.
-- Figma MCP는 접근 권한 오류로 조회하지 못했다. 사용자가 제공한 `Learn Run (1).zip`의 측정 무효(217:2)·달리기 화면(221:2) PNG를 확인하고 기존 UI를 재사용했다. Figma 파일은 수정하지 않았으며 전체 화면의 시안 일치를 검증한 것은 아니다.
+- Figma MCP는 접근 권한 오류로 조회하지 못했다. 사용자가 제공한 `Learn Run (1).zip`의 측정 무효(217:2)·러닝 화면(221:2) PNG를 확인하고 기존 UI를 재사용했다. Figma 파일은 수정하지 않았으며 전체 화면의 시안 일치를 검증한 것은 아니다.
 - 실기기·에뮬레이터 수동 실행, 실제 서버 왕복, 원격 CI는 이번에 실행하지 않았다.
 - 기존 로컬 Gradle 변환 캐시 오류를 피하려고 임시 Gradle 사용자 홈과 별도 변환 캐시를 사용했다. 프로젝트 SDK·의존성 설정은 변경하지 않았다.
 
@@ -114,7 +114,7 @@ quickstart 1절 명령을 이 저장소 구성에 맞춰 돌렸다. 서버는 Ja
 | 1-8 | 통과 | `AssessmentStopWithoutAutoPauseTest` 켜짐·꺼짐 같은 결과 |
 | 1-9 | 통과 | SHORT_STOP_10S 버틴 시간 15분-10초 |
 | 1-10 | 통과 | APP_GAP_15S 이어 측정, APP_GAP_40S 공백 시작에서 `APP_EXIT`·유효 판정 |
-| 1-11 | 통과 | WALK_RUN_STOP_IN_WALK, 편한 페이스는 달리기 구간만 |
+| 1-11 | 통과 | WALK_RUN_STOP_IN_WALK, 편한 페이스는 러닝 구간만 |
 | 1-12 | 일부 | 잠금 문구·측정 시작 버튼은 `AssessmentEntryUiTest`·app `NavigationShellTest`. 004 홈 안에서의 표시는 T065 보류 |
 | 1-13 | 통과 | `AssessmentGoalSnapshotSyncTest`(서버) |
 
@@ -138,7 +138,7 @@ quickstart 1절 명령을 이 저장소 구성에 맞춰 돌렸다. 서버는 Ja
 | 3-4 | 통과 | `InvalidStreakAdvisorTest`, `InvalidAndReassessFlowTest` 강조 |
 | 3-5 | 통과 | app `ReassessEntryNavigationTest`(설정·나의 기록 → 측정 시작), 재측정 `type=REASSESSMENT`는 `AssessmentRepositoryReassessTest` |
 | 3-6 | 통과 | `InvalidAndReassessFlowTest` 재측정 제안, 선택 전 StageState 그대로 |
-| 3-7 | 일부 | 004 `prepareStart` 대역으로 9단계 적용·이력 보존 확인(`ReassessmentPreservesHistoryTest`). 004 실제 구현은 T064 보류, 012 XP·연속 기록은 협의 사항 27 |
+| 3-7 | 일부 | 004 `prepareStart` 대역으로 스테이지 9 적용·이력 보존 확인(`ReassessmentPreservesHistoryTest`). 004 실제 구현은 T064 보류, 012 XP·연속 기록은 협의 사항 27 |
 | 3-8·3-9·3-12 | 통과 | `ReservationPolicyReassessTest`, `AssessmentRepositoryReassessTest` |
 | 3-10 | 일부 | 취소 뒤 재선택 안내·"다시 고르기" → 새 제안은 `StageReselectionNavigationTest`·`AssessmentRepositoryReassessTest`. 004 `prepareStart`의 실제 취소는 T064 보류 |
 | 3-11 | 통과 | `ReservationPolicyFirstTest` Keep 유지 |

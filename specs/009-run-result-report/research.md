@@ -11,7 +11,7 @@
 ## 2. 1분 GAP 페이스와 범위 안 시간 비율
 
 - **Decision**: `core/domain/report/MinutePaceSeries`(009 소유, 008도 같이 씀)가 이동 시간 축으로 1분 창을 자른다. 입력은 경로 점, `pauses`, 001 1.1.0 `Tracking.segments`, 점 사이 GAP 거리(호출하는 쪽이 006 `GapCalculator`로 만든 값, 없으면 null)다. 자동·수동 일시정지와 `STOPPED_EXCLUDED`(006이 기록한 멈춤)는 빼고 시계를 멈춘다. `SIGNAL_LOST`·`APP_GAP`에서는 창을 끊고 그 구간을 어느 창에도 넣지 않는다. `HEADWIND`는 계산에 영향을 주지 않고 그래프 띠로만 쓴다. 창 페이스 = 창 이동 시간 ÷ 창 GAP 거리(GAP이 없으면 원 거리). 마지막 창은 실제 길이로 넣는다. 위치를 잃어 거리를 알 수 없는 창은 분자·분모 모두에서 뺀다. 비율 = 범위 안(`fast ≤ pace ≤ slow`) 창 시간 합 ÷ 판정 창 시간 합. 판정 창 시간 합이 0이면 비율·통과는 null이다. 저장은 0~1 Double 원값, 화면은 백분율을 **내림**한 정수로 보여 준다.
-- **Rationale**: FR-001 그대로다. 내림 표시는 69.6%를 "70% · 기준 70% 미통과"로 보이는 모순을 막는다. 창 단위 판정이라 손계산 표본(SC-002)을 만들기 쉽다. 멈춤·끊김을 `segments` 하나로 받으므로 `Pause.kind`에 새 값이 필요 없다.
+- **Rationale**: FR-001 그대로다. 내림 표시는 69.6%를 "70% · 기준 70% 실패"로 보이는 모순을 막는다. 창 단위 판정이라 손계산 표본(SC-002)을 만들기 쉽다. 멈춤·끊김을 `segments` 하나로 받으므로 `Pause.kind`에 새 값이 필요 없다.
 - **Alternatives considered**: 경로 점마다 순간 페이스로 시간 가중하면 GPS 노이즈에 민감하고 손계산이 어렵다. 1km 구간 단위는 해상도가 낮다. 008이 따로 1분 창을 만들면 리포트 숫자와 피로 판정이 어긋날 수 있다.
 
 ## 3. 구간 페이스 변동 폭
@@ -61,11 +61,11 @@
 
 - **Decision**: RECORD 축 기록(측정 포함)에서 경로 점의 누적 거리(006과 같은 `DistanceAccumulator`)가 목표 거리를 처음 넘는 두 점 사이를 시간 선형 보간해 `reachedAt`을 구하고, 그 시각까지의 이동 시간(일시정지·멈춤 제외)을 `movingMs`로 저장한다. 목표 거리를 못 채우면 행을 만들지 않는다. 종료 처리에서 한 번 계산하고 재열람 때 계산하지 않는다. "워치만"은 013이 수신 완료를 알린 뒤 계산한다.
 - **Rationale**: FR-034, 001 `TargetDistanceMeasurement`. 보간하지 않으면 경로 점 간격(1~5초)만큼 기록이 늘어난다.
-- **Alternatives considered**: 1km 구간 합으로 계산하면 목표 거리가 1km 배수가 아닐 때 틀린다. 전체 달리기 시간·예상 기록 대체는 spec이 금지한다.
+- **Alternatives considered**: 1km 구간 합으로 계산하면 목표 거리가 1km 배수가 아닐 때 틀린다. 전체 러닝 시간·예상 기록 대체는 spec이 금지한다.
 
 ## 8. 칼로리
 
-- **Decision**: `MetCalorieEstimator`(001 `CalorieEstimator` 구현, 011과 공유)는 평균 이동 속도(거리 ÷ 이동 시간, GAP 아님)로 MET를 고르고 `kcal = MET × 시작 당시 체중(kg) × 이동 시간(h)`로 계산한다. MET 표는 Compendium of Physical Activities 2011의 걷기·달리기 값(예: 6.4km/h 걷기 5.0, 8.0km/h 달리기 8.3, 9.7km/h 9.8, 11.3km/h 11.0, 12.9km/h 11.8, 16.1km/h 14.5)을 속도 사이 선형 보간하고 양 끝은 고정한다. 6.4km/h 미만은 걷기 표, 이상은 달리기 표다. 버전 `met-1.0.0`. **확인 필요(후속: 009·011)**: 2024 개정판 값과 대조. 임시 기본값은 2011 값이다. 체중이 없으면 001 시작 조건의 기본 65kg과 `weightSource=DEFAULT`를 그대로 쓴다.
+- **Decision**: `MetCalorieEstimator`(001 `CalorieEstimator` 구현, 011과 공유)는 평균 이동 속도(거리 ÷ 이동 시간, GAP 아님)로 MET를 고르고 `kcal = MET × 시작 당시 체중(kg) × 이동 시간(h)`로 계산한다. MET 표는 Compendium of Physical Activities 2011의 걷기·러닝 값(예: 6.4km/h 걷기 5.0, 8.0km/h 러닝 8.3, 9.7km/h 9.8, 11.3km/h 11.0, 12.9km/h 11.8, 16.1km/h 14.5)을 속도 사이 선형 보간하고 양 끝은 고정한다. 6.4km/h 미만은 걷기 표, 이상은 러닝 표다. 버전 `met-1.0.0`. **확인 필요(후속: 009·011)**: 2024 개정판 값과 대조. 임시 기본값은 2011 값이다. 체중이 없으면 001 시작 조건의 기본 65kg과 `weightSource=DEFAULT`를 그대로 쓴다.
 - **Rationale**: FR-010, 011 FR-004. 001 `CalorieEstimate`가 평균 페이스 하나만 저장하므로 계산 근거와 결과가 일치한다.
 - **Alternatives considered**: 1분 창별 MET 합산은 더 정확하지만 001 근거 필드로 재현할 수 없다. 심박 기반 식은 워치 없는 사용자에게 쓸 수 없다.
 
@@ -87,8 +87,8 @@
 
 ## 11. 비교 대상 축하
 
-- **Decision**: 넘어선 대상 계산과 저장은 011(RC-07, FR-019)의 누적 거리 이정표가 맡고, 009는 그 행의 `celebratedAt`만 쓴다. 이정표는 달리기를 처음 완료 저장한 기기에서만 만들어지므로 축하도 그 기기의 종료 직후 결과 화면에서만 띄우고 재열람에서는 띄우지 않는다. `celebratedAt`이 null인 행만 축하하고, 값을 채운 뒤 011 sync(`MARK_CELEBRATED`)로 서버에 보낸다. 서버는 처음 값만 남긴다.
-- **Rationale**: Edge Cases "두 기기에서 같은 달리기를 보더라도 두 번 축하하지 않는다"는 계정 단위 원본이 필요한데, 011 이정표가 이미 `(userId, targetKey)` unique와 first-wins 규칙을 가진다. 같은 사실을 두 표에 두지 않는다.
+- **Decision**: 넘어선 대상 계산과 저장은 011(RC-07, FR-019)의 누적 거리 이정표가 맡고, 009는 그 행의 `celebratedAt`만 쓴다. 이정표는 러닝을 처음 완료 저장한 기기에서만 만들어지므로 축하도 그 기기의 종료 직후 결과 화면에서만 띄우고 재열람에서는 띄우지 않는다. `celebratedAt`이 null인 행만 축하하고, 값을 채운 뒤 011 sync(`MARK_CELEBRATED`)로 서버에 보낸다. 서버는 처음 값만 남긴다.
+- **Rationale**: Edge Cases "두 기기에서 같은 러닝을 보더라도 두 번 축하하지 않는다"는 계정 단위 원본이 필요한데, 011 이정표가 이미 `(userId, targetKey)` unique와 first-wins 규칙을 가진다. 같은 사실을 두 표에 두지 않는다.
 - **Alternatives considered**: 009 전용 `milestone_celebrations` 표와 `PUT /me/milestone-celebrations/{targetId}` 선점 API는 011 이정표와 같은 데이터를 중복 저장해 버렸다. report 영역에 축하 여부를 넣으면 다른 기록 사이 중복을 서버가 막지 못한다.
 
 ## 12. 화면 이동·판정 중·짧은 기록
@@ -142,8 +142,8 @@
 ## 15. 짧은 기록 전송 보류 (2026-10-21 clarify)
 
 - **Decision**:
-  - 보류 대상: 006 종료 처리에서 `ShortRunPolicy.shouldHold(start, tracking, rules)`(`core/domain/report`, 009 소유)가 true인 기록. 조건은 FR-006과 같다: 거리 < 500m 또는 이동 < 3분, 004가 배치한 목표를 채운 스테이지 달리기(`tracking.completed == true`)가 아님, 측정(`ASSESSMENT`)이 아님, 종료 사유가 `START_FAILED`가 아님. 기준값은 `report-rules.json`의 `minDistanceMeters`·`minMovingMs`를 그대로 쓴다.
-  - 보류 방법: Room `run_upload_holds(runId PK, heldAt)` 표를 둔다. 006이 `RunRepository.finish`로 종료 tracking을 쓰는 같은 트랜잭션에서 이 행을 넣는다(001 `RunRepository.finish`에 `holdUpload: Boolean` 인자 추가, 기본 false). 트랜잭션을 나누면 그 사이에 `SyncWorker`가 tracking 행을 보낼 수 있어서다. 001 `SyncCoordinator`는 hold 행이 있는 run의 `START`를 뺀 영역 outbox 행(`TRACKING`·보충 묶음·`REPORT`·004 `JUDGEMENT`)을 보내지 않고 남겨 둔다. `START` 행은 달리기 시작 때 이미 보냈으므로 그대로다(001 1.1.0 규칙). 진행 중 tracking 행을 보내지 않는 기존 규칙과 같은 자리에 조건 하나를 더하는 것이다.
+  - 보류 대상: 006 종료 처리에서 `ShortRunPolicy.shouldHold(start, tracking, rules)`(`core/domain/report`, 009 소유)가 true인 기록. 조건은 FR-006과 같다: 거리 < 500m 또는 이동 < 3분, 004가 배치한 목표를 채운 스테이지 러닝(`tracking.completed == true`)가 아님, 측정(`ASSESSMENT`)이 아님, 종료 사유가 `START_FAILED`가 아님. 기준값은 `report-rules.json`의 `minDistanceMeters`·`minMovingMs`를 그대로 쓴다.
+  - 보류 방법: Room `run_upload_holds(runId PK, heldAt)` 표를 둔다. 006이 `RunRepository.finish`로 종료 tracking을 쓰는 같은 트랜잭션에서 이 행을 넣는다(001 `RunRepository.finish`에 `holdUpload: Boolean` 인자 추가, 기본 false). 트랜잭션을 나누면 그 사이에 `SyncWorker`가 tracking 행을 보낼 수 있어서다. 001 `SyncCoordinator`는 hold 행이 있는 run의 `START`를 뺀 영역 outbox 행(`TRACKING`·보충 묶음·`REPORT`·004 `JUDGEMENT`)을 보내지 않고 남겨 둔다. `START` 행은 러닝 시작 때 이미 보냈으므로 그대로다(001 1.1.0 규칙). 진행 중 tracking 행을 보내지 않는 기존 규칙과 같은 자리에 조건 하나를 더하는 것이다.
   - 풀기(전송): 아래 셋 중 먼저 오는 때에 hold 행을 지우고 sync를 깨운다. outbox 행은 그대로라 지우는 순간부터 평소처럼 나간다.
     1. "보관"을 고름: hold 행을 지운다. report(비율·통과 null, `TOO_SHORT`)는 종료 처리가 묻기 전에 이미 로컬에 썼으므로 그 outbox 행도 같이 나간다.
     2. 응답 없이 결과 화면을 나감: `ResultViewModel`이 화면 이탈(닫기·뒤로 가기, `onCleared`)에서 "보관"과 같은 처리를 한다.

@@ -27,7 +27,7 @@ docker compose -f compose.yaml up -d
 
 | # | spec 기준 | 샘플 | 확인 | 기대 결과 |
 | --- | --- | --- | --- | --- |
-| 1 | US1 Independent Test, SC-001 | `MAINTENANCE`(완료), `CHALLENGE_PASS`(승급 반영), `CHALLENGE_FAIL`(완료·미통과), 미완료 유지, 주간 초과 4번째 유지(완료), 주간 초과 5번째(미완료) | Room·서버 `xp_awards` | 행 4개. 금액 10, 20(10+보너스 10), 10, 10. 미완료 2건은 행 없음 |
+| 1 | US1 Independent Test, SC-001 | `MAINTENANCE`(완료), `CHALLENGE_PASS`(승급 반영), `CHALLENGE_FAIL`(완료·실패), 미완료 유지, 주간 초과 4번째 유지(완료), 주간 초과 5번째(미완료) | Room·서버 `xp_awards` | 행 4개. 금액 10, 20(10+보너스 10), 10, 10. 미완료 2건은 행 없음 |
 | 2 | US1-1, FR-005 | `MAINTENANCE` | 결과 화면 | 판정 확정 1초 안에 "+10 XP". offline에서도 보임(PROVISIONAL) |
 | 3 | US1-2 | `CHALLENGE_PASS` | lines | `CHALLENGE_COMPLETE` 10 + `CHALLENGE_PASS_BONUS` 10 |
 | 4 | FR-002 지연 판정 | `LADDER_REPLACED` 뒤 이전 사다리 통과(PASSED, `promotionApplied=false`) | lines | 보너스 없음, 완료 10만 |
@@ -45,7 +45,7 @@ docker compose -f compose.yaml up -d
 | 11 | US2-2 | 4주 연속 성공 후 2회 | 상태 | 주가 끝나기 전까지 current 4, 주가 끝나면 0, best 4 유지 |
 | 11a | US2-1, FR-007 | 연속 4주, 이번 주 2회 → 세 번째 인정 run 판정 확정 | 홈·011 상단, 009 결과 | 결과 화면을 닫고 홈·011에서 "연속 5주", best 5. 결과 화면에는 연속 기록 표시 없음. 일요일이 끝나도 6이 되지 않음 |
 | 12 | US2-3, FR-011 | 이번 주 2회 | 011 상단·홈 상단 | 011 "이번 주 2/3, 연속 N주", 홈 "N주 연속"과 누적 XP. 숫자가 004 화면 완료 수와 같다 |
-| 12a | US2-8, FR-025 | 이번 주 세 번째 인정 run 뒤 홈 | 목표 달성 카드 | 카드 한 번 표시(3/3, 연속 N주, 알림 켜짐이면 "이번 주 달리기 알림은 쉬어요"). 닫거나 앱을 나갔다 와도, 네 번째 run 뒤에도 그 주에는 다시 안 뜸. 다음 주 목표 달성 때 다시 뜸 |
+| 12a | US2-8, FR-025 | 이번 주 세 번째 인정 run 뒤 홈 | 목표 달성 카드 | 카드 한 번 표시(3/3, 연속 N주, 알림 켜짐이면 "이번 주 러닝 알림은 쉬어요"). 닫거나 앱을 나갔다 와도, 네 번째 run 뒤에도 그 주에는 다시 안 뜸. 다음 주 목표 달성 때 다시 뜸 |
 | 13 | US2-4, FR-010 | 도전 실패(인정)로 3회 | 주 결과 | success |
 | 14 | US2-5 | `LADDER_REPLACED` 주 포함 | 주 행 | 이전 주 결과·best 그대로 |
 | 15 | US2-6, FR-009 | 수요일에 빈도 3→4 예약 | 이번 주·다음 주 행 | 이번 주 `weeklyFrequency=3`, 다음 주 4 |
@@ -62,7 +62,7 @@ docker compose -f compose.yaml up -d
 
 | # | spec 기준 | 설정·상태 | 확인 | 기대 결과 |
 | --- | --- | --- | --- | --- |
-| 24 | US3-1, FR-014 | 월·수·금 07:00 켜짐, 권한 허용, 스테이지 있음, 수요일, 이번 주 1회 | 07:00 알림 | 제목 "오늘은 기록 유지 달리기 날이에요"(004 다음 기본 종류). `reminder_logs` SENT |
+| 24 | US3-1, FR-014 | 월·수·금 07:00 켜짐, 권한 허용, 스테이지 있음, 수요일, 이번 주 1회 | 07:00 알림 | 제목 "오늘은 기록 유지 러닝 날이에요"(004 다음 기본 종류). `reminder_logs` SENT |
 | 25 | US3-2 | 수요일 06:30 run 시작 | 07:00 | 알림 없음, `SKIPPED_RAN_TODAY` |
 | 26 | US3-3, FR-016 | 한 달 전 같은 날짜 3.2km run | 알림 본문 | "한 달 전 오늘은 3.2km를 {분}분 달렸어요". action button 없음 |
 | 27 | Edge(없는 날짜) | 오늘 3/31 | 알림 | 돌아보기 없음 |
@@ -78,14 +78,14 @@ docker compose -f compose.yaml up -d
 | 37 | SC-003 정확한 알람 | Android 14, 정확한 알람 허용 / 거부, Android 12 | 표시 지연 | 허용 기기(`exact=true`) 5분 이내, 거부 기기(`exact=false`) 60분 이내 |
 | 38 | FR-026, SC-003 | 기기 A에서 켬 → 기기 B에서 시간 변경 저장 → A를 foreground로 | 두 기기 예약 | 저장 직후 B만 예약. A는 복귀 때 설정을 받아 예약 취소(`NOT_NOTIFICATION_DEVICE`). 그 뒤 A에서 알림 0건 |
 | 38a | FR-026 Edge | 38에서 A를 열지 않고 A의 예약 시각이 B보다 먼저 옴 | A 알림 | A에서 한 번 갈 수 있음(spec이 허용). B는 서버 `lastSentOn`을 받았으면 그날 보내지 않음 |
-| 39 | Edge(계정 삭제) | 두 기기 로그인 상태에서 삭제 | 알람·logs | 삭제한 기기 즉시 취소, 다른 기기는 다음 API 호출의 401에서 취소 |
+| 39 | Edge(탈퇴) | 두 기기 로그인 상태에서 삭제 | 알람·logs | 삭제한 기기 즉시 취소, 다른 기기는 다음 API 호출의 401에서 취소 |
 
 ## 알림 설정
 
 | # | spec 기준 | 조작 | 기대 결과 |
 | --- | --- | --- | --- |
 | 40 | US4-1, FR-020 | 온보딩 주간 빈도 3 저장 후 알림 설정 첫 화면 | 꺼짐, 요일 미선택, 시간 07:00 표시만(저장 안 됨) |
-| 41 | US4-6 | 온보딩 "달리기 알림을 받을까요?"(002가 넣은 012 `RunReminderPrompt`) 건너뛰기 | 꺼짐 유지, 온보딩 완료. `save` 호출·`PUT /me/notification-settings` 요청 0건, 권한 요청 없음. `GET /me/notification-settings`는 기본값(enabled=false, 시간 null, 요일 빈 목록) |
+| 41 | US4-6 | 온보딩 "러닝 알림을 받을까요?"(002가 넣은 012 `RunReminderPrompt`) 건너뛰기 | 꺼짐 유지, 온보딩 완료. `save` 호출·`PUT /me/notification-settings` 요청 0건, 권한 요청 없음. `GET /me/notification-settings`는 기본값(enabled=false, 시간 null, 요일 빈 목록) |
 | 42 | US4-7 | "매일" + 19:00 저장 | days 1~7, 매일 19:00 예약. 요일 수를 빈도로 제한하지 않음 |
 | 43 | US4-2, FR-021 | 19:00, 화·목·토 저장 | "다음 알림: 화요일 19:00". "이렇게 와요"에 화요일 문구(004 그날 기본 종류, 한 달 전 같은 날짜 기록이 있으면 돌아보기) |
 | 43a | FR-021 | 꺼짐 / 권한 없음 | 미리보기 없음 |

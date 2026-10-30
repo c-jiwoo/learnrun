@@ -19,7 +19,7 @@
 
 | 인터페이스 | 주요 signature | 메모 |
 | --- | --- | --- |
-| `LadderRules` | `increment(axis): GoalStep`, `clamp(axis, goal: Goal, targetDistanceMeters: Meters?): Goal`, `nextStageGoal(axis, goal: Goal, targetDistanceMeters: Meters?): Goal?`(최고 단계면 null), `ruleVersion: String` | 003이 interface만 선언하고(`LadderRules.kt`) 004가 `StageRuleConfig`·`LadderCalculator`로 구현한다. `GoalStep`은 DURATION·RECORD는 ms, DISTANCE는 m이며 WEIGHT는 사다리 입력으로 받지 않는다. 003은 수치를 복제하지 않고 테스트는 `FakeLadderRules`로 한다 |
+| `LadderRules` | `increment(axis): GoalStep`, `clamp(axis, goal: Goal, targetDistanceMeters: Meters?): Goal`, `nextStageGoal(axis, goal: Goal, targetDistanceMeters: Meters?): Goal?`(최고 스테이지면 null), `ruleVersion: String` | 003이 interface만 선언하고(`LadderRules.kt`) 004가 `StageRuleConfig`·`LadderCalculator`로 구현한다. `GoalStep`은 DURATION·RECORD는 ms, DISTANCE는 m이며 WEIGHT는 사다리 입력으로 받지 않는다. 003은 수치를 복제하지 않고 테스트는 `FakeLadderRules`로 한다 |
 
 ## 003이 부르는 004 규칙
 
@@ -37,9 +37,9 @@
 
 | 컴포넌트 | 넣는 화면 | 내용 |
 | --- | --- | --- |
-| `FirstAssessmentGuideCard(plan)` | 005 측정 모드 시작 화면 상단 | 측정 방식("걷고 달리기를 번갈아 해요" / "편한 속도로 쉬지 않고 달려요"), 종료 조건 4가지, 안전 상한(30분/90분), 목표가 없으면 "목표 도달 조건 없이 안전 상한까지 재요" 안내, 첫 측정이면 "첫 측정을 해야 스테이지가 만들어져요". 스테이지 순서·목표 페이스 범위는 넣지 않는다(005 FR-001) |
+| `FirstAssessmentGuideCard(plan)` | 005 측정 모드 시작 화면 상단 | 측정 방식("걷고 러닝을 번갈아 해요" / "편한 속도로 쉬지 않고 달려요"), 종료 조건 4가지, 안전 상한(30분/90분), 목표가 없으면 "목표 도달 조건 없이 안전 상한까지 재요" 안내, 첫 측정이면 "첫 측정을 해야 스테이지가 만들어져요". 스테이지 순서·목표 페이스 범위는 넣지 않는다(005 FR-001) |
 | `StageLockedContent(onStart)` | 004 홈(첫 유효 측정 전) | "첫 측정 후 내 수준과 목표에 맞게 스테이지를 구성합니다"와 측정 시작 버튼. 버튼은 005 측정 모드 시작 화면으로 이동(FR-016). 유효 측정 뒤 선택 전이면 "이어서 시작 강도 고르기"로 003 제안 화면 이동 |
-| `AssessmentHud(state)` | 006 추적 화면(측정일 때) | 경과 시간·거리·현재 페이스·목표(또는 안전 상한)까지 남은 값, 걷기·달리기 구간, "더 이상 못 뛰겠어요" 버튼(FR-004·005) |
+| `AssessmentHud(state)` | 006 추적 화면(측정일 때) | 경과 시간·거리·현재 페이스·목표(또는 안전 상한)까지 남은 값, 걷기·러닝 구간, "더 이상 못 뛰겠어요" 버튼(FR-004·005) |
 | `ReselectionNotice(onReselect)` | 004 홈(`TodayRunPlan.reselectionRequired`가 true일 때 app 모듈이 넣음) | "목표가 바뀌어 예약한 새 사다리를 취소했어요. 바뀐 목표로 다시 골라요"와 "다시 고르기". 누르면 `repropose` 후 `assessment/recommend/{reservationId}`로 이동(FR-020, US3 AS8) |
 
 ## 내비게이션
@@ -48,12 +48,12 @@
 | --- | --- |
 | `assessment/result/{runId}` | 006 측정 종료 직후, 또는 앱 재실행 시 체감 강도 대기 run이 있을 때 |
 | `assessment/recommend/{reservationId}` | 체감 강도 저장 직후, 또는 `AWAITING_SELECTION`이 남아 있을 때 004 홈에서 |
-| `assessment/reassess` | 001 설정 화면(`SettingsScreen.kt`) "목표·달리기" 그룹의 "실력 재기", 011 나의 기록. route는 `LearnRunNavHost.kt`에 등록하고 005 측정 모드 시작 화면으로 이어 간다 |
+| `assessment/reassess` | 001 설정 화면(`SettingsScreen.kt`) "목표·러닝" 그룹의 "실력 재기", 011 나의 기록. route는 `LearnRunNavHost.kt`에 등록하고 005 측정 모드 시작 화면으로 이어 간다 |
 
 ## 다른 spec과의 약속
 
-- 006: 측정 run에서는 일반 달리기 완료·계속 달리기 규칙 대신 `EndDecision`을 따르고, 자동 일시정지 설정과 무관하게 `stoppedSinceMs`를 채운다.
+- 006: 측정 run에서는 일반 러닝 완료·계속 러닝 규칙 대신 `EndDecision`을 따르고, 자동 일시정지 설정과 무관하게 `stoppedSinceMs`를 채운다.
 - 009: 측정 run의 report `perceivedExertion`은 `MeasurementResult`와 같은 값을 쓴다. RECORD 축에서 목표 거리에 닿은 측정은 009가 목표 거리 실측 기록을 보충한다. 003은 그 값으로 추천을 바꾸지 않는다.
-- 004: 측정 run의 판정은 `NOT_APPLICABLE`. `RESERVED` 적용 시 004 `LadderReplacementRule.checkReservation`을 먼저 확인하고 시작 단계 번호를 확정한다. `LadderRules`를 구현한다. 스테이지 홈에 `StageLockedContent`와 `ReselectionNotice`를 넣을 slot을 둔다.
+- 004: 측정 run의 판정은 `NOT_APPLICABLE`. `RESERVED` 적용 시 004 `LadderReplacementRule.checkReservation`을 먼저 확인하고 시작 스테이지 번호를 확정한다. `LadderRules`를 구현한다. 스테이지 홈에 `StageLockedContent`와 `ReselectionNotice`를 넣을 slot을 둔다.
 - 005: 이 문서의 이름(`AssessmentPlanFactory.create`, `AssessmentPlan`, `AssessmentStartMapper`, `FirstAssessmentGuideCard(plan)`)을 그대로 쓰고, 안내 카드를 측정 모드 시작 화면에 붙이는 일은 005가 한다.
 - 012: 측정 완료 XP는 `MeasurementResult`가 저장된 run 기준으로 012가 준다. 무효 측정의 XP 여부는 012가 정한다.

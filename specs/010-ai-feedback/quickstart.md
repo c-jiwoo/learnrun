@@ -47,7 +47,7 @@ cd ../android
 | 20 | US3-3 | `RECONSENTED` | `OK` | 상태 | 재동의 뒤 시작한 run만 생성. 철회 기간 run에 소급 요청 0 |
 | 21 | R2 대기 중 철회 | `MAINTENANCE`, fake `SLOW` 전에 worker 정지 | – | 요청 생성 → 철회 → worker 재개 | 호출 직전 재확인에서 `NO_CONSENT`, 호출 0 |
 | 22 | Edge(측정) | `FIRST_VALID` / `INVALID_ASSESSMENT` | `OK` | input_summary·행 | 유효: 비율·통과·추천 null로 생성. 무효: 행 없음, 자리 미표시 |
-| 23 | FR-017 | 아무 샘플 | – | `PUT /admin/feedback/settings {generationEnabled:false}` 후 달리기 | `PAUSED`, 호출 0. 재개 뒤에도 그 행은 `PAUSED` |
+| 23 | FR-017 | 아무 샘플 | – | `PUT /admin/feedback/settings {generationEnabled:false}` 후 러닝 | `PAUSED`, 호출 0. 재개 뒤에도 그 행은 `PAUSED` |
 | 24 | US4-1, FR-021 | 1의 요청 | – | DB 조회 | 문장·입력 요약·`latencyMs`·상태·`promptVersion`·`validatorVersion`·`coachRulesVersion` 존재 |
 | 25 | US4-2, FR-022 | 10건 생성 | – | `POST /admin/feedback/samples {size:10}` | 응답에 userId·runId·날짜 없음, `reviewItemId`만 |
 | 26 | US4-3, FR-023 | 생성 시각을 91일 전으로 바꾼 행 | – | `FeedbackRetentionJob` 수동 실행 | `inputSummary`·`rawResponse`·`validation` null, `feedback_results.sentences` 유지 |
@@ -58,7 +58,7 @@ cd ../android
 | 31 | US3-5, FR-023, SC-008 | 1의 결과가 있는 계정 | – | `AI_FEEDBACK` 철회 → `FeedbackRetentionJob` 수동 실행 | 그 계정 요청의 `inputSummary`·`rawResponse`·`validation`·표본 링크 null/삭제, `purgeReason=CONSENT_WITHDRAWN`. `feedback_results.sentences`·상태 유지. 다른 계정 행은 그대로 |
 | 32 | US2-3, FR-014 | `OFFLINE_PENDING`, 결과 화면 진입 20초 뒤 sync | `OK` 300ms | 결과 화면 | 진입 8초에 자리 접힘. 그 뒤 생성된 문장은 결과 화면에 뜨지 않고 011에서만 보임 |
 | 33 | US3-5, FR-023 | 31과 같은 계정이 철회 뒤 재동의하고 새 run을 끝냄 | `OK` | 정리 실행 | 철회한 동의 행에 묶인 옛 요청만 `CONSENT_WITHDRAWN`으로 정리, 재동의 뒤 새 동의 행으로 만든 요청의 `inputSummary`는 남음 |
-| 34 | FR-008, R4 | 아무 샘플, provider=`gms` 설정, `pendingConsentUpdate`가 남은 항목 파일 | – | 서버 기동 뒤 달리기 | `generationEnabled=false`, `reason=INPUT_ITEMS_PENDING_CONSENT`, 외부 호출 0, 요청 `PAUSED` |
+| 34 | FR-008, R4 | 아무 샘플, provider=`gms` 설정, `pendingConsentUpdate`가 남은 항목 파일 | – | 서버 기동 뒤 러닝 | `generationEnabled=false`, `reason=INPUT_ITEMS_PENDING_CONSENT`, 외부 호출 0, 요청 `PAUSED` |
 
 ## 수동 API 확인 예
 
