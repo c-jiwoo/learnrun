@@ -31,6 +31,12 @@ interface FeedbackRepository {
     ): Job
 
     /**
+     * 009 결과 화면에 AI 자리가 있는 run인지. 측정(003) run은 009가 곧바로 003 측정 결과 화면으로 넘기고 그 화면에는 AI 자리가 없어
+     * false다. false면 결과 화면 진입·노출 기록과 polling을 만들지 않는다(010 spec Clarifications 2026-10-30).
+     */
+    suspend fun opensOnResultScreen(runId: RunId): Boolean = true
+
+    /**
      * 동의 상태 run의 AI 자리가 결과 화면에 들어왔음을 남긴다. 처음 한 번만 저장하고, 이미 있으면 바꾸지 않는다. 저장된(처음) 시각을 돌려주며
      * 호출한 쪽은 이 시각 + 8초까지만 기다린다. `ConsentOff`·`NOT_APPLICABLE`이면 부르지 않는다.
      */
