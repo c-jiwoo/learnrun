@@ -27,12 +27,19 @@ class WearMainActivity : ComponentActivity() {
     private val runController: WearRunController by lazy { WearWatchRuntime.get(this).runController }
 
     // phone 설정의 "워치에서 권한 허용"이 이 화면을 연다. 결과는 바로 phone에 올린다.
-    // 묻는 중에 딥링크가 또 와도 대화상자를 겹쳐 띄우지 않는다.
+    // 묻는 중에 딥링크가 또 와도 대화상자를 겹쳐 띄우지 않는다. 화면을 다시 만들면 저장하지 않고 false로 시작해
+    // 결과가 오지 않아도 계속 막히지 않는다.
     private var permissionPending = false
+    private var permissionRetried = false
     private val permissionRequest =
-        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
             permissionPending = false
             statusPublisher.publish()
+            // 다시 들어오면서 요청이 취소돼(빈 결과) 대화상자를 못 봤고 마지막 요청이 권한 딥링크면 한 번만 다시 묻는다.
+            if (result.isEmpty() && !permissionRetried && intent?.isPermissionDeepLink() == true) {
+                permissionRetried = true
+                requestExercisePermissionIfNeeded()
+            }
         }
 
     // 워치만 준비 화면의 "위치 권한 허용"이 묻는다. 거절해 다시 묻지 못하게 되면 다음 누름부터 앱 설정을 연다.
@@ -61,7 +68,6 @@ class WearMainActivity : ComponentActivity() {
         if (savedInstanceState != null) {
             locationBlocked = savedInstanceState.getBoolean(KEY_LOCATION_BLOCKED)
             locationSilentDenials = savedInstanceState.getInt(KEY_LOCATION_SILENT_DENIALS)
-            permissionPending = savedInstanceState.getBoolean(KEY_PERMISSION_PENDING)
         }
         if (savedInstanceState == null) requestExercisePermissionIfNeeded()
         setContent {
@@ -83,7 +89,10 @@ class WearMainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.isPermissionDeepLink()) requestExercisePermissionIfNeeded()
+        if (intent.isPermissionDeepLink()) {
+            permissionRetried = false
+            requestExercisePermissionIfNeeded()
+        }
     }
 
     private fun requestExercisePermissionIfNeeded() {
@@ -122,7 +131,6 @@ class WearMainActivity : ComponentActivity() {
         super.onSaveInstanceState(outState)
         outState.putBoolean(KEY_LOCATION_BLOCKED, locationBlocked)
         outState.putInt(KEY_LOCATION_SILENT_DENIALS, locationSilentDenials)
-        outState.putBoolean(KEY_PERMISSION_PENDING, permissionPending)
     }
 
     // OS 설정에서 권한을 바꾸고 돌아올 수 있어 화면 복귀마다 다시 올린다. 준비값·보관 기록도 다시 읽는다.
@@ -146,7 +154,6 @@ class WearMainActivity : ComponentActivity() {
     private companion object {
         const val KEY_LOCATION_BLOCKED = "location_blocked"
         const val KEY_LOCATION_SILENT_DENIALS = "location_silent_denials"
-        const val KEY_PERMISSION_PENDING = "permission_pending"
 
         // AndroidManifest의 권한 딥링크(learnrun://watch/permission)와 같은 값.
         const val DEEP_LINK_SCHEME = "learnrun"
