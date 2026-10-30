@@ -37,6 +37,9 @@ sealed interface ComparisonReason {
     ) : ComparisonReason
 
     data object PreparedCourse : ComparisonReason
+
+    /** 반영 모드에서 시나리오 초기 상태 대신 지금 계정 상태로 시작했다(FR-033). */
+    data object CurrentAccount : ComparisonReason
 }
 
 enum class JudgementStatus { PASSED, FAILED, PARTIAL, NOT_COMPARED, NO_ASSERTIONS }
@@ -259,6 +262,10 @@ object ExecutionJudge {
 
                                         ComparisonReason.PreparedCourse -> {
                                             JsonObject(mapOf("code" to JsonPrimitive("PREPARED_COURSE")))
+                                        }
+
+                                        ComparisonReason.CurrentAccount -> {
+                                            JsonObject(mapOf("code" to JsonPrimitive("CURRENT_ACCOUNT")))
                                         }
                                     }
                                 },

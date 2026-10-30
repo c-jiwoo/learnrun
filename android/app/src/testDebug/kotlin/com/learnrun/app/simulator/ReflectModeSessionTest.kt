@@ -1,0 +1,477 @@
+package com.learnrun.app.simulator
+
+import com.learnrun.app.simulator.SimulatorSession.RunOptions
+import com.learnrun.app.simulator.SimulatorSession.StartState
+import com.learnrun.app.simulator.SimulatorSession.State
+import com.learnrun.app.simulator.SimulatorSession.StorageMode
+import com.learnrun.app.simulator.judge.ComparisonMode
+import com.learnrun.app.simulator.judge.ComparisonReason
+import com.learnrun.app.simulator.judge.JudgementStatus
+import com.learnrun.app.simulator.storage.ExecutionLogStore
+import com.learnrun.app.simulator.storage.InitialDataSeeder
+import com.learnrun.app.simulator.storage.OperationalBackup
+import com.learnrun.app.simulator.storage.SimulatorStorage
+import com.learnrun.core.data.db.UserDatabaseProvider
+import com.learnrun.core.data.repository.ProfileRepositoryImpl
+import com.learnrun.core.data.repository.StageRepositoryImpl
+import com.learnrun.core.data.sync.OutboxWriter
+import com.learnrun.core.domain.common.DomainError
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.stage.StageRuleEngineImpl
+import com.learnrun.core.domain.stage.TodayRunPlanReader
+import com.learnrun.core.domain.stage.model.TodayRunPlan
+import com.learnrun.core.domain.tracking.FinishReason
+import com.learnrun.core.domain.tracking.GuidanceRequest
+import com.learnrun.core.domain.tracking.GuidanceResult
+import com.learnrun.core.domain.tracking.GuidanceTicket
+import com.learnrun.core.domain.tracking.RecoveryDecision
+import com.learnrun.core.domain.tracking.RecoveryPrompt
+import com.learnrun.core.domain.tracking.RunEvent
+import com.learnrun.core.domain.tracking.RunSample
+import com.learnrun.core.domain.tracking.RunSessionController
+import com.learnrun.core.domain.tracking.RunSessionReader
+import com.learnrun.core.domain.tracking.RunSessionSnapshot
+import com.learnrun.core.domain.tracking.RunStartRequest
+import com.learnrun.core.domain.tracking.VoiceGuidance
+import com.learnrun.core.fixtures.fake.FixedClock
+import com.learnrun.core.fixtures.fake.InMemoryConsentRepository
+import com.learnrun.core.fixtures.fake.SeededIdGenerator
+import com.learnrun.core.simulator.inputs.SwitchableTrackingInputs
+import com.learnrun.core.simulator.scenario.Recovery
+import com.learnrun.core.simulator.scenario.Scenario
+import com.learnrun.core.simulator.scenario.ScenarioParseResult
+import com.learnrun.core.simulator.scenario.ScenarioResources
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import java.io.File
+import java.time.Instant
+import java.time.LocalDate
+import java.util.UUID
+
+/**
+ * T100·T113: 반영 모드는 테스트 저장 공간 없이 운영 계정 DB에 기록하고, 시작 직전에 백업한다(data-model 8절, research §13~15).
+ * (Robolectric 임시 경로에 테스트 이름이 들어가 Windows 경로 길이를 넘지 않게 이름을 짧게 둔다.)
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = android.app.Application::class)
+class ReflectModeSessionTest {
+    private val context get() = RuntimeEnvironment.getApplication()
+    private val account = Id(UUID.fromString("00000000-0100-4000-8000-000000000001"))
+    private lateinit var databases: UserDatabaseProvider
+    private lateinit var storage: SimulatorStorage
+    private lateinit var stages: StageRepositoryImpl
+    private lateinit var seeder: InitialDataSeeder
+    private lateinit var profiles: ProfileRepositoryImpl
+    private lateinit var backup: OperationalBackup
+    private lateinit var root: File
+    private val controller = FakeController()
+    private var serverFlavor = false
+
+    // 2026-10-29 17:30 KST에 시작한다. 기기는 켠 지 1시간 됐다.
+    private val now = Instant.parse("2026-10-29T08:30:00Z")
+    private val elapsedNanos = 3_600_000_000_000L
+
+    private class FakeController : RunSessionController {
+        val reader = FakeReader()
+        val starts = mutableListOf<RunStartRequest>()
+        var clockAtStart: Instant? = null
+        var startFailure: DomainResult.Failure? = null
+        val prompt = MutableStateFlow<RecoveryPrompt?>(null)
+
+        override suspend fun start(request: RunStartRequest): DomainResult<RunId> {
+            starts += request
+            startFailure?.let { return it }
+            clockAtStart = SwitchableTrackingInputs.current()?.clock?.now()
+            reader.events.emit(RunEvent.Started(request.start.runId!!))
+            return DomainResult.Success(request.start.runId!!)
+        }
+
+        override suspend fun pause() = DomainResult.Success(Unit)
+
+        override suspend fun resume() = DomainResult.Success(Unit)
+
+        override suspend fun finish(reason: FinishReason): DomainResult<Unit> {
+            reader.events.emit(RunEvent.Finished(starts.lastOrNull()?.start?.runId ?: RunId(UUID.randomUUID())))
+            return DomainResult.Success(Unit)
+        }
+
+        override suspend fun setMetronome(enabled: Boolean) = DomainResult.Success(Unit)
+
+        override suspend fun recover(decision: RecoveryDecision): DomainResult<Unit> {
+            prompt.value = null
+            return DomainResult.Success(Unit)
+        }
+
+        override fun observeRecovery(): Flow<RecoveryPrompt?> = prompt
+    }
+
+    private class FakeReader : RunSessionReader {
+        override val snapshot = MutableStateFlow<RunSessionSnapshot?>(null)
+        override val events = MutableSharedFlow<RunEvent>(extraBufferCapacity = 64)
+        override val samples: SharedFlow<RunSample> = MutableSharedFlow()
+    }
+
+    private object NoVoice : VoiceGuidance {
+        override fun request(req: GuidanceRequest) = GuidanceTicket(0)
+
+        override val results: SharedFlow<GuidanceResult> = MutableSharedFlow()
+    }
+
+    private object NoPlan : TodayRunPlanReader {
+        override fun observe(): Flow<TodayRunPlan> = emptyFlow()
+    }
+
+    private fun load(name: String): Scenario = (ScenarioResources.load(name) as ScenarioParseResult.Valid).scenario
+
+    private fun session(
+        recovery: SimulatorRecovery? = null,
+        checkpointAt: () -> Instant? = { null },
+    ): SimulatorSession {
+        val clock = FixedClock(now, java.time.ZoneId.of("Asia/Seoul"))
+        val ids = SeededIdGenerator(100)
+        val outbox = OutboxWriter(ids)
+        lateinit var provider: UserDatabaseProvider
+        storage = SimulatorStorage(context) { provider }
+        provider = UserDatabaseProvider(context, storage).also { databases = it }
+        runBlocking { provider.openNow(account) }
+        // 측정 시작 조건은 동의 snapshot이 있어야 만든다(앱에서는 ConsentRepositoryImpl).
+        val consents = InMemoryConsentRepository(account, clock, ids, emptyMap())
+        stages = StageRepositoryImpl(provider, outbox, clock, StageRuleEngineImpl(), ids, consents = consents)
+        profiles = ProfileRepositoryImpl(provider, outbox, clock, ids)
+        seeder = InitialDataSeeder(provider, outbox, profiles, stages)
+        backup =
+            OperationalBackup(
+                databaseFile = { context.getDatabasePath(UserDatabaseProvider.fileName(it)) },
+                root = File(root, "backups"),
+                databases = provider,
+                extras = emptySet(),
+                schemaVersion = { 17 },
+                appVersion = "0.1.0",
+                busy = { null },
+            )
+        return SimulatorSession(
+            storage,
+            seeder,
+            provider,
+            stages,
+            controller,
+            controller.reader,
+            NoVoice,
+            ExecutionLogStore(File(root, "logs")),
+            { 0L },
+            recovery,
+            checkRecovery = {
+                checkpointAt()?.let {
+                    controller.prompt.value = RecoveryPrompt(RunId(UUID.randomUUID()), RunKind.MAINTENANCE, 1_000, 599_000, 1_500.0, it)
+                }
+            },
+            reflect =
+                SimulatorSession.ReflectSupport(
+                    backup = backup,
+                    serverFlavor = serverFlavor,
+                    now = { now },
+                    elapsedRealtimeNanos = { elapsedNanos },
+                    bootCount = { 9 },
+                    profiles = profiles,
+                    plans = NoPlan,
+                ),
+        ).also { it.enable() }
+    }
+
+    @Before
+    fun setUp() {
+        root = File(context.filesDir, "reflect-${UUID.randomUUID()}")
+        SwitchableTrackingInputs.clear()
+    }
+
+    @After
+    fun tearDown() =
+        runBlocking {
+            SwitchableTrackingInputs.clear()
+            if (::databases.isInitialized) databases.lock()
+            root.deleteRecursively()
+            context.databaseList().filter { it.contains(account.toString()) }.forEach { context.deleteDatabase(it) }
+        }
+
+    private fun reflect(
+        startState: StartState = StartState.SCENARIO,
+        acknowledged: Boolean = false,
+        overwrite: Boolean = false,
+    ) = RunOptions(StorageMode.REFLECT, startState, serverTransferAcknowledged = acknowledged, overwriteBackup = overwrite)
+
+    private fun awaitState(
+        session: SimulatorSession,
+        state: State,
+    ) {
+        val deadline = System.currentTimeMillis() + 5_000
+        while (session.status.value.state != state && System.currentTimeMillis() < deadline) Thread.sleep(20)
+        assertEquals(session.status.value.message, state, session.status.value.state)
+    }
+
+    private fun count(table: String): Int =
+        runBlocking { databases.require() }
+            .openHelper.readableDatabase
+            .query("SELECT COUNT(*) FROM $table")
+            .use {
+                it.moveToFirst()
+                it.getInt(0)
+            }
+
+    private fun ids(
+        table: String,
+        column: String = "id",
+    ): Set<String> =
+        runBlocking { databases.require() }
+            .openHelper.readableDatabase
+            .query("SELECT $column FROM $table")
+            .use { cursor -> buildSet { while (cursor.moveToNext()) add(cursor.getString(0)) } }
+
+    @Test
+    fun `반영 시작`() {
+        val scenario = load("normal-run")
+        val recovery = SimulatorRecovery(File(root, "recovery"))
+        val session = session(recovery)
+
+        runBlocking { session.start(scenario, speed = 60, options = reflect()) }
+
+        assertEquals(session.status.value.message, State.PLAYING, session.status.value.state)
+        assertEquals(StorageMode.REFLECT, session.status.value.storageMode)
+        // 테스트 저장 공간에 들어가지 않고 전송도 막지 않는다.
+        assertNull(storage.currentNamespace)
+        assertTrue(!storage.transmissionBlocked())
+        // 가상 시계는 시작 실제 시각에 끝나도록 옮겨져 앱 run도 그 시각에 시작한다.
+        val shiftedStart = now.minusMillis(scenario.endAtMs)
+        assertEquals(shiftedStart, controller.clockAtStart)
+        // 기록 날짜도 오늘(KST)이다.
+        assertEquals(
+            LocalDate.of(2026, 10, 29),
+            controller.starts
+                .single()
+                .start.startSnapshot!!
+                .localDate,
+        )
+        assertEquals(OperationalBackup.State.AVAILABLE, backup.info(account)?.state)
+        // 시나리오 초기 상태가 운영 DB에 복원됐다.
+        assertEquals(1, count("measurement_results"))
+        // 복구 표식에 저장 공간과 옮긴 시계가 남는다.
+        val marker = recovery.pending()!!
+        assertEquals(StorageMode.REFLECT, marker.storageMode)
+        assertEquals(StartState.SCENARIO, marker.startState)
+        assertEquals(shiftedStart, marker.clock!!.startedAt.toInstant())
+
+        runBlocking { session.stop() }
+        awaitState(session, State.STOPPED)
+        // 백업은 시드보다 먼저라 되돌리면 복원한 측정도 사라진다.
+        assertTrue(runBlocking { backup.restore(account) } is OperationalBackup.Outcome.Done)
+        assertEquals(0, count("measurement_results"))
+    }
+
+    @Test
+    fun `덮어쓰기 확인 없으면 거절`() {
+        val scenario = load("normal-run")
+        val session = session()
+        runBlocking { backup.create(account, "earlier", overwrite = false) }
+
+        runBlocking { session.start(scenario, speed = 60, options = reflect()) }
+
+        assertEquals(State.FAILED, session.status.value.state)
+        assertTrue(
+            session.status.value.message!!,
+            session.status.value.message!!
+                .contains("덮어쓸"),
+        )
+        assertTrue(controller.starts.isEmpty())
+        assertEquals("earlier", backup.info(account)?.simulationId)
+        assertEquals(0, count("measurement_results"))
+    }
+
+    @Test
+    fun `server 빌드 전송 확인`() {
+        serverFlavor = true
+        val scenario = load("first-assessment")
+        val session = session()
+
+        runBlocking { session.start(scenario, speed = 60, options = reflect()) }
+        assertEquals(State.FAILED, session.status.value.state)
+        assertNull(backup.info(account))
+
+        runBlocking { session.start(scenario, speed = 60, options = reflect(acknowledged = true)) }
+        assertEquals(session.status.value.message, State.PLAYING, session.status.value.state)
+        runBlocking { session.stop() }
+        awaitState(session, State.STOPPED)
+    }
+
+    // 시나리오의 스테이지는 서버 규칙을 거친 값이 아니라 서버가 사다리를 거절한다. server 빌드는 백업 전에 멈춘다.
+    @Test
+    fun `server 빌드는 스테이지 시나리오 거절`() {
+        serverFlavor = true
+        val session = session()
+
+        runBlocking { session.start(load("normal-run"), speed = 60, options = reflect(acknowledged = true)) }
+
+        assertEquals(State.FAILED, session.status.value.state)
+        assertTrue(
+            session.status.value.message!!,
+            session.status.value.message!!
+                .contains("지금 계정 상태"),
+        )
+        assertNull(backup.info(account))
+        assertTrue(controller.starts.isEmpty())
+    }
+
+    @Test
+    fun `백업 뒤 실패는 되돌리지 않음`() {
+        val scenario = load("normal-run")
+        val session = session()
+        controller.startFailure = DomainResult.Failure(DomainError.Unavailable())
+
+        runBlocking { session.start(scenario, speed = 60, options = reflect()) }
+
+        assertEquals(State.FAILED, session.status.value.state)
+        assertEquals(OperationalBackup.State.AVAILABLE, backup.info(account)?.state)
+        assertEquals(1, count("measurement_results"))
+    }
+
+    @Test
+    fun `두 번 반영하면 새 ID로 쌓임`() {
+        val scenario = load("normal-run")
+        val session = session()
+
+        runBlocking { session.start(scenario, speed = 60, options = reflect()) }
+        runBlocking { session.stop() }
+        awaitState(session, State.STOPPED)
+        runBlocking { session.start(scenario, speed = 60, options = reflect(overwrite = true)) }
+        runBlocking { session.stop() }
+        awaitState(session, State.STOPPED)
+
+        assertEquals(2, ids("measurement_results").size)
+        assertEquals(2, ids("stage_ladders").size)
+        val runs = controller.starts.map { it.start.runId }
+        assertEquals(2, runs.toSet().size)
+        // 시작 조건의 사다리는 그 실행에서 복원한 사다리다.
+        val ladders = controller.starts.map { it.start.startSnapshot!!.ladderId }
+        assertNotEquals(ladders[0], ladders[1])
+        val stage = runBlocking { stages.observe().first() }!!
+        assertEquals(ladders[1], stage.ladderId)
+        assertTrue(stage.assessmentId.toString() in ids("measurement_results"))
+    }
+
+    // 스테이지가 있는 계정의 주간 횟수가 시나리오와 다르면 시나리오 초기 상태를 만들 수 없다. 백업·계정 변경 없이 이유를 보이고 멈춘다.
+    @Test
+    fun `주간 횟수가 다르면 바꾸기 전에 멈춤`() {
+        val scenario = load("normal-run")
+        val session = session()
+        // 계정: 스테이지가 있고 주 2회다.
+        assertTrue(runBlocking { seeder.restore(scenario.withWeeklyFrequency(2)) } is DomainResult.Success)
+        val before = runBlocking { profiles.observe().first() }
+
+        runBlocking { session.start(scenario, speed = 60, options = reflect()) }
+
+        assertEquals(State.FAILED, session.status.value.state)
+        assertTrue(
+            session.status.value.message!!,
+            session.status.value.message!!
+                .contains("주 2회인데 시나리오는 주 3회"),
+        )
+        assertNull(backup.info(account))
+        assertTrue(controller.starts.isEmpty())
+        assertEquals(before, runBlocking { profiles.observe().first() })
+        assertEquals(1, count("measurement_results"))
+    }
+
+    private fun Scenario.withWeeklyFrequency(value: Int): Scenario {
+        val profile = initialData.getValue("profile").jsonObject
+        val inner = profile.getValue("profile").jsonObject
+        val fields = JsonObject(inner.getValue("fields").jsonObject + ("weeklyFrequency" to JsonPrimitive(value)))
+        return copy(
+            initialData =
+                JsonObject(initialData + ("profile" to JsonObject(profile + ("profile" to JsonObject(inner + ("fields" to fields)))))),
+        )
+    }
+
+    @Test
+    fun `지금 계정 상태로 첫 측정`() {
+        val scenario = load("first-assessment")
+        val session = session()
+        // 측정 전 계정: 프로필만 있다.
+        assertTrue(runBlocking { seeder.restore(scenario) } is DomainResult.Success)
+
+        runBlocking { session.start(scenario, speed = 60, options = reflect(StartState.CURRENT_ACCOUNT)) }
+
+        assertEquals(session.status.value.message, State.PLAYING, session.status.value.state)
+        val start = controller.starts.single().start
+        assertEquals(RunKind.ASSESSMENT, start.kind)
+        assertEquals(now.minusMillis(scenario.endAtMs), controller.clockAtStart)
+        assertEquals(LocalDate.of(2026, 10, 29), start.startSnapshot!!.localDate)
+        val comparison = session.status.value.comparison as ComparisonMode.Disabled
+        assertTrue(ComparisonReason.CurrentAccount in comparison.reasons)
+
+        runBlocking { session.stop() }
+        awaitState(session, State.STOPPED)
+        assertEquals(
+            JudgementStatus.NOT_COMPARED,
+            session.status.value.judgement
+                ?.status,
+        )
+    }
+
+    @Test
+    fun `지금 계정 상태는 반영 모드만`() {
+        val session = session()
+
+        runBlocking {
+            session.start(load("first-assessment"), speed = 60, options = RunOptions(StorageMode.TEST, StartState.CURRENT_ACCOUNT))
+        }
+
+        assertEquals(State.FAILED, session.status.value.state)
+        assertTrue(controller.starts.isEmpty())
+    }
+
+    // T113: 반영 실행이 강제 종료로 끊기면 운영 DB에서 그대로 복구 선택을 기다리고, 시계는 표식의 옮긴 시계를 쓴다.
+    @Test
+    fun `반영 복구`() {
+        val scenario = load("normal-run").copy(recovery = Recovery(600_000))
+        val recovery = SimulatorRecovery(File(root, "recovery"))
+        val first = session(recovery)
+        runBlocking { first.start(scenario, speed = 60, options = reflect()) }
+        val marker = recovery.pending()!!
+        val shiftedStart = marker.clock!!.startedAt.toInstant()
+        // 강제 종료를 흉내 낸다. 세션은 정리하지 않고 새 세션이 표식을 읽는다.
+        SwitchableTrackingInputs.clear()
+        runBlocking { databases.lock() }
+
+        val session = session(recovery) { shiftedStart.plusMillis(599_000) }
+        runBlocking { session.recover(scenario, speed = 60) }
+
+        assertEquals(session.status.value.message, State.RECOVERY_WAIT, session.status.value.state)
+        assertEquals(StorageMode.REFLECT, session.status.value.storageMode)
+        assertNull(storage.currentNamespace)
+        assertEquals(shiftedStart.plusMillis(600_000), SwitchableTrackingInputs.current()!!.clock.now())
+        assertEquals(OperationalBackup.State.AVAILABLE, backup.info(account)?.state)
+
+        runBlocking { session.decideRecovery(RecoveryDecision.FINISH) }
+        assertEquals(State.STOPPED, session.status.value.state)
+    }
+}

@@ -1,6 +1,10 @@
 package com.learnrun.app.simulator.di
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.os.SystemClock
+import android.provider.Settings
+import com.learnrun.app.BuildConfig
 import com.learnrun.app.simulator.SimulatorRecovery
 import com.learnrun.app.simulator.SimulatorSession
 import com.learnrun.app.simulator.executionLogRoot
@@ -11,12 +15,15 @@ import com.learnrun.app.simulator.server.WebExecutionControl
 import com.learnrun.app.simulator.storage.CourseStore
 import com.learnrun.app.simulator.storage.ExecutionLogStore
 import com.learnrun.app.simulator.storage.InitialDataSeeder
+import com.learnrun.app.simulator.storage.OperationalBackup
 import com.learnrun.app.simulator.storage.SimulatorStorage
 import com.learnrun.app.simulator.ui.AppBaseline
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.domain.model.run.FatigueSignal
+import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.port.StageRepository
+import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.tracking.RunSessionController
 import com.learnrun.core.domain.tracking.RunSessionReader
 import com.learnrun.core.domain.tracking.VoiceGuidance
@@ -30,6 +37,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.Multibinds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -43,6 +51,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import java.io.File
 import java.io.FileNotFoundException
+import java.time.Instant
 import javax.inject.Singleton
 
 /** 015 시뮬레이터 debug 바인딩(T044). 세션·저장소·로그는 앱 하나에 하나씩이고, 서버는 화면에서 켤 때마다 새로 만든다. */
@@ -71,6 +80,9 @@ object SimulatorModule {
         voiceQueue: VoiceGuidanceQueue,
         @FatigueSignals fatigueSignals: SharedFlow<FatigueSignal>,
         runs: RunRepository,
+        backup: OperationalBackup,
+        profiles: ProfileRepository,
+        plans: TodayRunPlanReader,
     ): SimulatorSession =
         SimulatorSession(
             storage,
@@ -86,6 +98,45 @@ object SimulatorModule {
             voiceRequests = voiceQueue.requests,
             fatigueSignals = fatigueSignals,
             runs = runs,
+            reflect =
+                SimulatorSession.ReflectSupport(
+                    backup = backup,
+                    serverFlavor = BuildConfig.FLAVOR == "server",
+                    now = Instant::now,
+                    elapsedRealtimeNanos = SystemClock::elapsedRealtimeNanos,
+                    bootCount = { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0) },
+                    profiles = profiles,
+                    plans = plans,
+                ),
+        )
+
+    /** 반영 모드 백업(T103). 시뮬레이터 실행 상태는 SimulatorSession이 막고, 여기서는 본 앱 달리기와 테스트 저장 공간만 본다. */
+    @Provides
+    @Singleton
+    fun operationalBackup(
+        @ApplicationContext context: Context,
+        databases: UserDatabaseProvider,
+        storage: SimulatorStorage,
+        reader: RunSessionReader,
+        extras: Set<@JvmSuppressWildcards OperationalBackup.Extra>,
+    ): OperationalBackup =
+        OperationalBackup(
+            databaseFile = { context.getDatabasePath(UserDatabaseProvider.fileName(it)) },
+            root = File(context.filesDir, "simulator/backups"),
+            databases = databases,
+            extras = extras,
+            schemaVersion = { user ->
+                val path = context.getDatabasePath(UserDatabaseProvider.fileName(user)).path
+                SQLiteDatabase.openDatabase(path, null, SQLiteDatabase.OPEN_READONLY).use { it.version }
+            },
+            appVersion = BuildConfig.VERSION_NAME,
+            busy = {
+                when {
+                    reader.snapshot.value != null -> "본 앱 달리기가 진행 중이다. 끝낸 뒤 다시 한다"
+                    storage.currentNamespace != null -> "시뮬레이터 테스트 저장 공간을 쓰는 중이다"
+                    else -> null
+                }
+            },
         )
 
     /** 다음 실행에 쓸 코스(T070). 웹에서 저장하고 앱 화면에서 실행할 때 고른다. */
@@ -176,6 +227,14 @@ object SimulatorModule {
                 }
             },
         )
+}
+
+/** 반영 모드 백업에 함께 넣을 DB 밖 파일. 기본은 없고 fake flavor가 가짜 서버 상태를 더한다(T110). */
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class OperationalBackupExtrasModule {
+    @Multibinds
+    abstract fun extras(): Set<OperationalBackup.Extra>
 }
 
 fun interface SimulatorServerFactory {

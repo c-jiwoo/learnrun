@@ -4,8 +4,11 @@ package com.learnrun.core.simulator.scenario
 object ScenarioResources {
     val NAMES = listOf("normal-run", "pace-excursion", "interval-run", "late-fatigue", "gps-outage", "watch-reconnect")
 
-    /** 아직 리소스가 없는 시나리오는 빼고 돌려준다. */
-    fun available(): List<String> = NAMES.filter { exists(it) }
+    /** 기본 6종 집계(SC-001·SC-010)에 넣지 않는 시나리오. first-assessment는 반영 모드로 첫 측정 흐름을 보는 용도다(T106). */
+    val EXTRA = listOf("first-assessment")
+
+    /** 앱 목록에 보일 시나리오. 아직 리소스가 없는 시나리오는 빼고 돌려준다. */
+    fun available(): List<String> = (NAMES + EXTRA).filter { exists(it) }
 
     fun exists(name: String): Boolean = javaClass.getResource(path(name)) != null
 
