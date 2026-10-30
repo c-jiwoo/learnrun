@@ -11,17 +11,18 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 import java.util.UUID
 
-/** 보낼 때는 UTC `Z`, 받을 때는 RFC3339 offset을 모두 받아 UTC로 바꾼다. */
+/** 보낼 때는 밀리초로 자른 UTC `Z`, 받을 때는 RFC3339 offset을 모두 받아 UTC로 바꾼다. 계약 시각 정밀도는 밀리초다. */
 object InstantSerializer : KSerializer<Instant> {
     override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("learnrun.Instant", PrimitiveKind.STRING)
 
     override fun serialize(
         encoder: Encoder,
         value: Instant,
-    ) = encoder.encodeString(DateTimeFormatter.ISO_INSTANT.format(value))
+    ) = encoder.encodeString(DateTimeFormatter.ISO_INSTANT.format(value.truncatedTo(ChronoUnit.MILLIS)))
 
     override fun deserialize(decoder: Decoder): Instant = OffsetDateTime.parse(decoder.decodeString()).toInstant()
 }
