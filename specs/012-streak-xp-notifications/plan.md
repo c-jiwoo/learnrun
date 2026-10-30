@@ -26,7 +26,7 @@ XP, 연속 기록, 하루 한 번 알림을 각각 다른 위치에서 계산한
 
 **Constraints**: offline-first(001 FR-019). XP는 깎지 않는다(FR-003). 주 경계는 저장된 `belongingWeek`(001 FR-025, 004 FR-027)를 그대로 쓰고 시간대 변경으로 옮기지 않는다. 연속 기록은 004 완료 결과를 읽고 012가 인정 여부를 다시 정하지 않는다. 알림은 계정당 하루 한 번이며, 놓친 알림을 몰아서 보내지 않는다. 알림 payload에 건강 수치·닉네임을 넣지 않는다. 기기 사이 알림 설정은 즉시 맞추지 않으며, 알림 기기가 바뀐 뒤 이전 기기가 동기화하기 전까지의 중복은 spec(FR-026)대로 감수한다.
 
-**Scale/Scope**: User Story 4개, FR-001~026, SC-001~006. 알림 종류는 달리기 독려(돌아보기 포함) 하나다. 친구 알림(014), 달리기 중 알림(006), 워치 결과 알림(009·013)은 범위 밖이다. FCM token 등록은 012에 두지 않으며 014가 필요할 때 직접 정한다.
+**Scale/Scope**: User Story 4개, FR-001~026, SC-001~006. 알림 종류는 러닝 독려(돌아보기 포함) 하나다. 친구 알림(014), 러닝 중 알림(006), 워치 결과 알림(009·013)은 범위 밖이다. FCM token 등록은 012에 두지 않으며 014가 필요할 때 직접 정한다.
 
 ## Constitution Check
 
@@ -98,7 +98,7 @@ server/src/main/resources/db/migration/V012_1__engagement.sql
 server/src/test/java/com/learnrun/engagement/
 ```
 
-**Structure Decision**: 규칙 세 개(`XpRules`, `StreakCalculator`, `ReminderPlanner`)는 `core/domain`의 순수 함수다. XP 표는 `shared/engagement/xp-rules.json` 하나를 앱·서버가 같이 읽고 fixture 계약 테스트로 결과 일치를 확인한다(001의 coach-rules와 같은 방식). 서버는 Android 모듈을 가져오지 않는다. 서버 없이(fakeDebug) XP·연속 기록·알림 예약·발송까지 모두 개발할 수 있고, 서버 XP 확정·기기 간 복원·알림 기기 전환·계정 삭제 정리만 실제 서버가 필요하다.
+**Structure Decision**: 규칙 세 개(`XpRules`, `StreakCalculator`, `ReminderPlanner`)는 `core/domain`의 순수 함수다. XP 표는 `shared/engagement/xp-rules.json` 하나를 앱·서버가 같이 읽고 fixture 계약 테스트로 결과 일치를 확인한다(001의 coach-rules와 같은 방식). 서버는 Android 모듈을 가져오지 않는다. 서버 없이(fakeDebug) XP·연속 기록·알림 예약·발송까지 모두 개발할 수 있고, 서버 XP 확정·기기 간 복원·알림 기기 전환·탈퇴 정리만 실제 서버가 필요하다.
 
 ## Complexity Tracking
 

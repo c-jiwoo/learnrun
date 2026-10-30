@@ -19,7 +19,7 @@
     <string name="interval_result_walk_average">걷기 구간 평균(참고)</string>
     <string name="interval_result_pass_label">통과 여부</string>
     <string name="interval_result_passed">통과</string>
-    <string name="interval_result_failed">미통과</string>
+    <string name="interval_result_failed">실패</string>
     <string name="interval_result_not_judged">판정 안 함</string>
     <string name="interval_result_unfinished_notice">끝낸 구간이 절반이 안 돼 통과를 판정하지 않았어요</string>
     <string name="interval_result_excluded_notice">판정 제외 구간이 많아 통과를 판정하지 않았어요</string>

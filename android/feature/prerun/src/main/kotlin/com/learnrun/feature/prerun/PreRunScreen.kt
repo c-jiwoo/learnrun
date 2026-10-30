@@ -214,15 +214,15 @@ internal fun preRunErrorMessage(
         }
 
         validation?.code in setOf("SELECTION_STALE", "CHALLENGE_UNAVAILABLE", "STAGE_NOT_READY") -> {
-            "달리기 계획이 바뀌었어요. 최신 목표를 확인한 뒤 다시 시작해 주세요"
+            "러닝 계획이 바뀌었어요. 최신 목표를 확인한 뒤 다시 시작해 주세요"
         }
 
         validation?.code in setOf("FOREGROUND_START_FAILED", "LOCATION_REGISTRATION_FAILED") -> {
-            "달리기를 시작하지 못했어요. 다시 시도해 주세요"
+            "러닝을 시작하지 못했어요. 다시 시도해 주세요"
         }
 
         validation?.code == "NOT_ALLOWED" && validation.field == "policy" -> {
-            "이 달리기의 시작 기능이 아직 준비되지 않았어요"
+            "이 러닝의 시작 기능이 아직 준비되지 않았어요"
         }
 
         error == DomainError.Offline -> {

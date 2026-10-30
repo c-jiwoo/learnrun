@@ -43,7 +43,7 @@ Epic: S15P31E104-82
   - 2026-10-26: GitLab 프로젝트 설정 "Pipelines must succeed"는 켜지 않기로 했다. 머지 차단은 팀 규칙으로 지킨다(FR-029 개정). 나머지(`jenkins/build` 상태·즉시 `pending`·Mattermost 알림)는 dev에 들어가 있다.
 - [x] T139 `dev` 머지 때 바뀐 모듈을 빌드해 서버는 EC2 개발 서버에 배포하고 앱은 APK를 Jenkins artifact로 보관한다. 빌드·배포 결과도 Mattermost로 알리고, 배포가 실패하면 이전 버전을 그대로 둔다(FR-028·FR-029) (Jenkinsfile, server 배포 설정) (S15P31E104-93)
 - [x] T144 서버 빌드를 Java로 바꾼다: `java`(release 21)·Lombok·Spotless를 넣고(Kotlin plugin은 이식이 끝나는 T151에서 뺀다), 앱 진입점과 단위 테스트를 Java로 옮긴다. ktlint 대신 `spotlessCheck` (T010·T012 변경) (server/build.gradle.kts, server/src/) (S15P31E104-103)
-- [x] T158 EC2 호스트를 구성한다: nginx·Tailscale·Docker를 호스트에 설치하고, Docker 기본 publish 주소를 `127.0.0.1`(`/etc/docker/daemon.json`)로 둔다. ufw는 공개 인터페이스에 22·80·443, `tailscale0`은 전부 허용한다(관리 콘솔은 Tailscale 전용, SSH는 SSAFY 주소). nginx는 80(certbot webroot·HTTPS 리다이렉트)과 443(`/api/`→127.0.0.1:8080, GitLab webhook 경로 `/jenkins/project/`→127.0.0.1:8081, 나머지 `/jenkins/`는 404)으로 나누고 certbot 갱신 뒤 reload한다. 서버는 `/srv/S15P31E104` clone에서 pull만 하고 처음 한 번 할 일을 문서로 남긴다(research 12절) (FR-028) (infra/nginx/learnrun-http.conf, infra/nginx/learnrun.conf, infra/README.md) (S15P31E104-216)
+- [x] T158 EC2 호스트를 구성한다: nginx·Tailscale·Docker를 호스트에 설치하고, Docker 기본 publish 주소를 `127.0.0.1`(`/etc/docker/daemon.json`)로 둔다. ufw는 공개 인터페이스에 22·80·443, `tailscale0`은 전부 허용한다(어드민 콘솔은 Tailscale 전용, SSH는 SSAFY 주소). nginx는 80(certbot webroot·HTTPS 리다이렉트)과 443(`/api/`→127.0.0.1:8080, GitLab webhook 경로 `/jenkins/project/`→127.0.0.1:8081, 나머지 `/jenkins/`는 404)으로 나누고 certbot 갱신 뒤 reload한다. 서버는 `/srv/S15P31E104` clone에서 pull만 하고 처음 한 번 할 일을 문서로 남긴다(research 12절) (FR-028) (infra/nginx/learnrun-http.conf, infra/nginx/learnrun.conf, infra/README.md) (S15P31E104-216)
 - [x] T159 Jenkins를 Docker로 띄운다: `jenkins/jenkins:lts-jdk21`에 Docker CLI·Android SDK(platform 37)·플러그인을 넣은 이미지, host network·8081(ufw로 tailnet에서만 접근)·`/jenkins` prefix·Docker socket, JCasC로 admin·GitLab connection(`lab-ssafy`)·credential(GitLab 토큰, Mattermost webhook)·`learnrun` pipeline job(`dev` 대상 MR과 `dev` push trigger, `pendingBuildName=jenkins/build`)을 둔다. 비밀값은 서버의 `jenkins.env`(커밋하지 않음)로만 받는다 (T158 다음) (FR-028·FR-029) (infra/jenkins/Dockerfile, infra/jenkins/plugins.txt, infra/jenkins/casc.yaml, infra/jenkins/compose.yaml, infra/jenkins/jenkins.env.example, .gitignore) (S15P31E104-216)
 - [x] T160 개발 서버를 Docker로 띄운다: `bootJar`를 담는 서버 이미지, PostgreSQL 16 + `learnrun-server:current` compose(API는 `127.0.0.1:8080`, PostgreSQL은 Tailscale IP:5432에만 publish), `learnrun-server:<commit>`을 `current`로 올리고 health(`GET /api/v1/consent-documents`)가 2분 안에 안 뜨면 `previous`로 되돌리는 배포 스크립트. 비밀값은 서버의 `server.env`(커밋하지 않음)로만 받는다 (T158 다음, T139가 사용) (FR-028) (server/Dockerfile, infra/dev-server/compose.yaml, infra/dev-server/deploy.sh, infra/dev-server/server.env.example) (S15P31E104-216)
 - [x] T161 서버 clone 위치를 `/srv/S15P31E104`에서 `/home/ubuntu/workspace/S15P31E104`로 옮긴다. 폴더를 그대로 옮기고(서버 env 파일 포함) nginx·Docker drop-in 심볼릭 링크와 두 compose를 새 위치에서 다시 올린 뒤 quickstart E-1·E-2·E-2b와 Jenkins 로그인을 확인한다 (T158 변경) (infra/README.md, infra/jenkins/compose.yaml, specs/001-foundation/research.md) (S15P31E104-216)
@@ -127,7 +127,7 @@ Epic: S15P31E104-82
 
 - [x] T042 [P] SyncCoordinator 테스트를 쓴다(FakeFoundationApi): 동의→profile/기반 상태→run 전송 순서, ack와 outbox 삭제·cursor 갱신이 한 트랜잭션, 프로세스 재시작 시 SYNCING→PENDING 복구, 401 refresh 1회·409 CONFLICT·422 수정 필요, ack보다 로컬 revision이 앞서면 SYNCED 아님, 1.1.0 `endedAt == null`인 run의 tracking mutation 보류(start는 전송) (android/core/data/src/test/kotlin/com/learnrun/core/data/sync/SyncCoordinatorTest.kt)
 - [x] T043 [P] Run·Profile repository 테스트를 쓴다: `RunRepository.start`가 UUID·시작 조건·outbox를 한 트랜잭션으로 저장, watch가 넘긴 runId는 새로 만들지 않음, 시작 snapshot 재저장 거절, `finish` 커밋 뒤 `RunCompleted(origin=LOCAL_FINISH)` 한 번·`WATCH_TRANSFER` origin 전달·커밋 실패 시 미발행, `ProfileRepository.reserveChange`의 동일 항목 재변경 시 이전 예약 취소 (android/core/data/src/test/kotlin/com/learnrun/core/data/repository/RunRepositoryImplTest.kt, android/core/data/src/test/kotlin/com/learnrun/core/data/repository/ProfileRepositoryImplTest.kt)
-- [x] T044 [P] `StageRepository.selectLadder` 테스트를 쓴다: 첫 측정 선택은 예약 `APPLIED`·첫 `StageState` 생성·outbox가 한 트랜잭션이고 실패하면 셋 다 없음, 최고 단계면 `challengeGoal=null`, 재측정 선택은 `RESERVED`(KEEP은 `KEPT`)만 바꾸고 `StageState`는 그대로, 같은 예약 재선택 거절 (android/core/data/src/test/kotlin/com/learnrun/core/data/repository/StageRepositoryImplTest.kt)
+- [x] T044 [P] `StageRepository.selectLadder` 테스트를 쓴다: 첫 측정 선택은 예약 `APPLIED`·첫 `StageState` 생성·outbox가 한 트랜잭션이고 실패하면 셋 다 없음, 최고 스테이지면 `challengeGoal=null`, 재측정 선택은 `RESERVED`(KEEP은 `KEPT`)만 바꾸고 `StageState`는 그대로, 같은 예약 재선택 거절 (android/core/data/src/test/kotlin/com/learnrun/core/data/repository/StageRepositoryImplTest.kt)
 - [x] T045 [P] `RunRepository.supplementTracking` 테스트를 쓴다: `endedAt` 뒤 `TrackingSupplement.Gap`(`gapSplits`+`gapSource`)과 `TrackingSupplement.Fatigue`(`fatigueSignals`+`fatigueEvaluation`)는 묶음별로 한 번만 저장되고 outbox가 같은 트랜잭션에 생김, 같은 묶음 두 번째 호출은 거절하고 저장값 유지, 진행 중 run 호출 거절, 묶음 밖 tracking 필드는 바뀌지 않음 (android/core/data/src/test/kotlin/com/learnrun/core/data/repository/RunTrackingSupplementTest.kt)
 - [x] T046 [P] `ProfileRepositoryImpl`(즉시 적용 필드 patch, 목표 변경 예약·취소, 월요일 적용)을 만든다 (android/core/data/src/main/kotlin/com/learnrun/core/data/repository/ProfileRepositoryImpl.kt)
 - [x] T047 [P] `RunRepositoryImpl`(start·appendTracking·finish·supplementReport, 영역별 localRevision, 1.1.0 필드 저장)을 만든다 (android/core/data/src/main/kotlin/com/learnrun/core/data/repository/RunRepositoryImpl.kt)
@@ -143,7 +143,7 @@ Epic: S15P31E104-82
 
 - [x] T055 [P] fixture 결정성 테스트를 쓴다: 같은 seed·clock·owner는 같은 id·수치·시각, 시나리오끼리 id 겹치지 않음, 모든 bundle이 data-model 1.1.0 검증 규칙을 통과 (android/core/fixtures/src/test/kotlin/com/learnrun/core/fixtures/SampleRunGeneratorTest.kt)
 - [x] T056 `SampleRunGenerator`·`SampleScenario`·`SampleBundle.seedInto` 뼈대와 측정 시나리오 `FIRST_VALID`, `INVALID_ASSESSMENT`를 만든다(측정은 `GoalSnapshot.goal=null`, RECORD 축이면 `estimatedTargetTimeMs`) (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/SampleRunGenerator.kt, android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/SampleScenario.kt)
-- [x] T057 스테이지 달리기 시나리오 `MAINTENANCE`, `CHALLENGE_PASS`, `CHALLENGE_FAIL`을 더한다(1.1.0 `completed`·`goalCompletedAt`·`segments`·`splitPaceCv`·`improvement` 채움) (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/scenario/StageRunScenarios.kt)
+- [x] T057 스테이지 러닝 시나리오 `MAINTENANCE`, `CHALLENGE_PASS`, `CHALLENGE_FAIL`을 더한다(1.1.0 `completed`·`goalCompletedAt`·`segments`·`splitPaceCv`·`improvement` 채움) (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/scenario/StageRunScenarios.kt)
 - [x] T058 시나리오 `INTERVAL`, `FATIGUE`, `HIGH_HEART_RATE`를 더한다(1.1.0 `intervalSummary`·`adjustments`·`fatigueEvaluation`·`STOPPED_EXCLUDED` 구간 채움) (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/scenario/IntervalFatigueScenarios.kt)
 - [x] T059 시나리오 `WATCH_ONLY`, `NO_CADENCE`, `PERMISSION_REVOKED`를 더한다(`cadenceValid=false`, `trackingEndReason` 코드, `SIGNAL_LOST`·`APP_GAP` 구간) (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/scenario/DeviceScenarios.kt)
 - [x] T060 시나리오 `NO_WEIGHT`, `TARGET_DISTANCE_REACHED`, `TARGET_DISTANCE_INCOMPLETE`, `WEEK_BOUNDARY`, `TIMEZONE_CHANGED`, `LADDER_REPLACED`를 더한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/scenario/CalendarScenarios.kt)
@@ -156,7 +156,7 @@ Epic: S15P31E104-82
 - [x] T064 [P] Compose 테마·색·타이포·공통 버튼/다이얼로그를 만든다 (android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/)
 - [x] T065 [P] 시각 표시 포맷터 테스트를 쓴다: UTC `Instant`를 사용자 시간대 날짜·시각으로 표시, 기기 시간대를 바꾸면 표시만 바뀌고 저장된 `localDate`·`belongingWeek`는 그대로, 경과 시간·페이스 표기 (android/core/designsystem/src/test/kotlin/com/learnrun/core/designsystem/format/TimeFormatterTest.kt)
 - [x] T066 시각 표시 포맷터(FR-022)를 만든다: 사용자 시간대로 날짜·시각·요일을 보여 주는 `TimeFormatter`와 경과 시간·페이스 표기. 모든 feature 화면이 이것을 쓴다 (android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/format/TimeFormatter.kt)
-- [x] T067 [P] 내비게이션·설정 뼈대 UI 테스트를 쓴다: 하단 탭 스테이지·나의 기록·설정 3개, 첫 유효 측정 전 잠긴 스테이지 홈, 설정 그룹 순서(계정→목표·달리기→알림→연결→권한·기록 안정성→개인정보·동의) (android/app/src/test/kotlin/com/learnrun/app/navigation/NavigationShellTest.kt)
+- [x] T067 [P] 내비게이션·설정 뼈대 UI 테스트를 쓴다: 하단 탭 스테이지·나의 기록·설정 3개, 첫 유효 측정 전 잠긴 스테이지 홈, 설정 그룹 순서(계정→목표·러닝→알림→연결→권한·기록 안정성→개인정보·동의) (android/app/src/test/kotlin/com/learnrun/app/navigation/NavigationShellTest.kt)
 - [x] T068 NavHost·하단 탭(FR-026)과 설정 화면 그룹 뼈대(FR-027)를 만든다. 각 항목은 담당 feature destination 자리만 두고 친구 탭·그룹은 MVP2 플래그로 숨긴다. feature 모듈끼리 직접 참조하지 않고 화면 이동은 app 모듈 route로 한다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt, android/app/src/main/kotlin/com/learnrun/app/settings/SettingsScreen.kt)
 
 ### 서버 공통 (server)
@@ -183,7 +183,7 @@ Epic: S15P31E104-82
 - [x] T152 다른 spec이 mutation 종류를 001 동기화 순서에 등록하는 지점을 만든다. 첫 사용처는 profile 바로 뒤에 보낼 002 온보딩 진행 상태다(002 T092) (T053 변경) (android/core/data/src/main/kotlin/com/learnrun/core/data/sync/SyncCoordinatorImpl.kt) (S15P31E104-133)
 - [x] T153 프로필 직접 변경(`PATCH /me/profile`) 잠금을 002 FR-018 개정(2026-10-21, 축·목표 값은 사다리 유무와 관계없이 바로 적용)에 맞춘다. 축·목표·목표 거리는 잠그지 않고, 주간 빈도만 해당 사용자 `stage_states`가 있을 때 422 RESERVATION_REQUIRED로 막는다(지금은 `weeklyFrequency` 저장 여부로 네 필드를 모두 막아, 온보딩에서 주간 빈도를 저장한 뒤 목표를 다시 저장하거나 설정에서 목표를 바꾸면 422가 난다). 서버 `ProfileService`와 앱 `ProfileRepositoryImpl`의 잠금 판단을 함께 바꾸고, 001 spec·data-model §3의 "축·목표는 예약으로만 바꾼다" 문장도 맞춘다. 스테이지 뒤 목표 변경의 유일한 경로가 PATCH가 되므로 T156(목표 범위 검사)과 함께 머지한다 (T046·T092 변경) (server/src/main/java/com/learnrun/profile/ProfileService.java, android/core/data/src/main/kotlin/com/learnrun/core/data/repository/ProfileRepositoryImpl.kt) (S15P31E104-133)
 - [x] T154 `LearnRunNavHost.kt`의 `onboarding` 자리 표시를 002 `onboardingGraph(navController, reminderContent, onCompleted)`로 바꾼다. `reminderContent`에는 012 구현 전까지 건너뛰기만 있는 자리 표시를 넘기고, `onCompleted`는 권한 설명 → 배터리 안내 → 측정 시작 순서(FR-006)로 보낸다. `app`이 `:feature:onboarding`에 이미 의존한다 (002 T022·T052·T055) (T068 변경) (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt) (S15P31E104-133)
-- [x] T157 `app` 내비게이션에 온보딩 진입 차단을 붙인다. 002 `OnboardingRepository.observeCompleted()`가 false면 stage 홈·측정 시작·달리기 시작 진입을 `onboarding`(`onboarding/resume`)으로 돌리고 "온보딩을 마쳐요"를 보여 준다(002 FR-024, 002 T056) (T068 변경) (android/app/src/main/kotlin/com/learnrun/app/navigation/OnboardingGate.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt) (S15P31E104-133)
+- [x] T157 `app` 내비게이션에 온보딩 진입 차단을 붙인다. 002 `OnboardingRepository.observeCompleted()`가 false면 stage 홈·측정 시작·러닝 시작 진입을 `onboarding`(`onboarding/resume`)으로 돌리고 "온보딩을 마쳐요"를 보여 준다(002 FR-024, 002 T056) (T068 변경) (android/app/src/main/kotlin/com/learnrun/app/navigation/OnboardingGate.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt) (S15P31E104-133)
 - [x] T155 WEIGHT를 스테이지 축에서 제외하고 프로필 목표는 보존한다. 스테이지 상태·예약·교체 이력의 Android·서버·OpenAPI 검증을 맞춘다 (T019·T082 변경) (S15P31E104-162)
 - [x] T164 재측정 KEEP 예약은 `selectedFirstGoal` 축 비교에서 뺀다(data-model 10절). Android·서버 검증과 회귀 테스트 (T155 변경) (LadderReservation.kt, FoundationPayloadValidator.java) (S15P31E104-230)
 - [x] T184 `TrackingEndReason`에 1.2.0 `PAUSE_TIMEOUT`(006 FR-032 일시정지 방치 자동 종료)을 더한다. openapi·data-model, Android enum과 006 `FinishReason` 매핑, 003 측정 종료 사유(USER로 봄), 서버 enum을 맞춘다 (T022·T076 변경) (TrackingSamples.kt, RunSessionState.kt, MeasurementCalculator.kt, TrackingEndReason.java) (S15P31E104-300)
@@ -195,7 +195,7 @@ Epic: S15P31E104-82
 
 ## Phase 3: User Story 1 - 계정을 만들고 어디서든 내 기록을 이어 본다 (Priority: P1) 🎯 MVP (S15P31E104-85)
 
-**Goal**: Google 계정으로 가입·로그인·로그아웃·계정 삭제를 하고, 재설치 뒤 같은 계정으로 닉네임·목표·스테이지·기록을 그대로 본다.
+**Goal**: Google 계정으로 가입·로그인·로그아웃·탈퇴를 하고, 재설치 뒤 같은 계정으로 닉네임·목표·스테이지·기록을 그대로 본다.
 
 **Independent Test**: quickstart US1 1-1~1-8. 가입 → 로그아웃·재로그인 → 재설치 후 로그인 → 탈퇴까지 돌려 같은 닉네임과 저장 데이터가 보이면 통과.
 
@@ -212,15 +212,15 @@ Epic: S15P31E104-82
 - [x] T088 [US1] Google ID token 검증기(서명·issuer·audience·expiry·challenge nonce)와 challenge 발급·만료 저장소를 만든다 (server/src/main/kotlin/com/learnrun/auth/GoogleIdTokenVerifier.kt, server/src/main/kotlin/com/learnrun/auth/AuthChallengeService.kt)
 - [x] T089 [US1] 가입·로그인 서비스를 만든다: 닉네임 NFC 정규화, 만 나이를 Asia/Seoul 서버 날짜로 계산하고 생년월일 원문은 버림, `ageVerifiedAt`·`ageVerifiedOn` 저장, User·Profile·AI_FEEDBACK 동의를 원자적으로 생성, 계정 생성 때 `accountHint` 원천 무작위 값 저장 (server/src/main/kotlin/com/learnrun/auth/SignupService.kt, server/src/main/kotlin/com/learnrun/auth/AgePolicy.kt)
 - [x] T090 [US1] access 15분·refresh 30일 발급, 매번 회전, refresh 해시 저장, 재사용 감지 시 family 폐기, 로그아웃을 만들고 `AuthController`에 연결한다. 로그인 응답에 `accountHint`(SHA-256 앞 16자)를 넣는다 (server/src/main/kotlin/com/learnrun/auth/SessionService.kt, server/src/main/kotlin/com/learnrun/auth/AuthController.kt)
-- [x] T091 [US1] 계정 삭제를 만든다: 일회성 confirmation token, 즉시 DELETION_PENDING·session 폐기, 커밋 뒤 `AccountDeletionRequested` 발행, 30일 뒤 개인 데이터 삭제 job, 대기 중 같은 subject 재가입 차단 (server/src/main/kotlin/com/learnrun/profile/AccountDeletionService.kt, server/src/main/kotlin/com/learnrun/profile/AccountPurgeJob.kt)
+- [x] T091 [US1] 탈퇴를 만든다: 일회성 confirmation token, 즉시 DELETION_PENDING·session 폐기, 커밋 뒤 `AccountDeletionRequested` 발행, 30일 뒤 개인 데이터 삭제 job, 대기 중 같은 subject 재가입 차단 (server/src/main/kotlin/com/learnrun/profile/AccountDeletionService.kt, server/src/main/kotlin/com/learnrun/profile/AccountPurgeJob.kt)
 - [x] T092 [US1] `GET·PATCH /me/profile`을 만든다: 필드 생략은 유지, 명시적 null은 삭제, 즉시 적용 필드는 서버 수신 순서 last-write, 축·목표·빈도는 예약으로만 변경, 1.1.0 `defaultPhonePosition` null 허용 (server/src/main/kotlin/com/learnrun/profile/ProfileController.kt, server/src/main/kotlin/com/learnrun/profile/ProfileService.kt)
 - [x] T093 [P] [US1] Credential Manager로 Google ID token을 받는 플랫폼 adapter를 만든다 (android/core/data/src/main/kotlin/com/learnrun/core/data/auth/GoogleCredentialAdapter.kt)
 - [x] T094 [US1] `AuthRepositoryImpl`을 만든다: signIn(가입 입력 포함, `accountHint` 보관), 계정별 DB 전환, 로그아웃 정책, 삭제 요청·확정 (android/core/data/src/main/kotlin/com/learnrun/core/data/auth/AuthRepositoryImpl.kt)
 - [x] T095 [US1] 로그인 뒤 서버 상태를 Room으로 받는 초기 복원을 만든다(`GET /me/profile`, `/me/foundation`, `/me/runs` 페이지 끝까지, cursor 저장). 완료된 run을 처음 저장하면 `RunCompleted(origin=SYNC_RESTORE)`를 낸다 (android/core/data/src/main/kotlin/com/learnrun/core/data/sync/InitialRestore.kt)
 - [x] T096 [US1] 로그인·닉네임·생년월일 입력 화면과 ViewModel을 만든다. 가입 중간 상태는 저장하지 않는다 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/signup/)
 - [x] T097 [US1] 가입 동의 단계를 만든다: `GET /consent-documents`의 현재 문구로 AI 피드백 외부 전송(필수)·학습 활용(선택)을 따로 받고 보내는 것/보내지 않는 것(위치 좌표·이름·연락처) 설명, 필수 거절 시 "다시 동의"·"가입 취소", 완료하면 002 온보딩 첫 화면 route로 이동 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/signup/SignupConsentStep.kt)
-- [x] T098 [US1] 설정 계정 그룹을 만든다: 닉네임 변경, 로그아웃(미반영 기록이 있으면 "아직 올라가지 않은 기록이 있어요"와 선택지), 계정 삭제 두 번 확인 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/account/)
-- [x] T147 인증·가입·세션·계정 삭제·프로필 서버 코드와 테스트를 Java로 옮긴다. API·오류 코드·DB 그대로 (T083~T085·T088~T092 변경) (server/src/main/java/com/learnrun/auth/, server/src/main/java/com/learnrun/profile/, server/src/test/java/com/learnrun/auth/) (S15P31E104-105)
+- [x] T098 [US1] 설정 계정 그룹을 만든다: 닉네임 변경, 로그아웃(미반영 기록이 있으면 "아직 올라가지 않은 기록이 있어요"와 선택지), 탈퇴 두 번 확인 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/account/)
+- [x] T147 인증·가입·세션·탈퇴·프로필 서버 코드와 테스트를 Java로 옮긴다. API·오류 코드·DB 그대로 (T083~T085·T088~T092 변경) (server/src/main/java/com/learnrun/auth/, server/src/main/java/com/learnrun/profile/, server/src/test/java/com/learnrun/auth/) (S15P31E104-105)
 - [x] T156 `PATCH /me/profile`이 저장 전에 002 목표 범위 검사를 부르게 한다. 축·목표·목표 거리를 바꿀 때만 검사하고 위반은 422 `details.code`·`details.field`다(002 T093) (T092 변경) (server/src/main/java/com/learnrun/profile/ProfileService.java) (S15P31E104-164)
 - [x] T195 [US1] 닉네임 단계에서 입력 카드 아래 여정 안내 카드("{닉네임}님의 여정은 도시에서 시작해요")를 뺀다. 닉네임은 디오라마 팻말로만 보여 준다 (T096 변경) (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/signup/SignupScreen.kt) (S15P31E104-361)
 - [x] T196 [US1] 로그인 단계를 지형 카드 10장이 넘어가며 카드마다 지형 복장 러너가 달리는 화면으로 바꾼다 (T096 변경) (android/feature/foundation/.../signup/) (S15P31E104-367)
@@ -239,14 +239,14 @@ Epic: S15P31E104-82
 
 - [x] T099 [P] [US2] 권한 흐름 단위 테스트를 쓴다: action 순서, `canRequest=false`면 `OpenAppSettings`, 비적용 권한(API 28 동작, API 32 이하 알림) 건너뜀, 위치 NONE이면 시작만 막음 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/permission/PermissionFlowTest.kt)
 - [x] T100 [P] [US2] Robolectric으로 OS 상태 매핑 테스트를 쓴다: API 28·33·34에서 `activityApplicable`·`notificationApplicable`, 설정 복귀 시 재조회, 실행 중 위치 회수 이벤트 (android/core/data/src/test/kotlin/com/learnrun/core/data/permission/AndroidPermissionStateProviderTest.kt)
-- [x] T101 [P] [US2] 권한 화면 Compose UI 테스트를 쓴다: 세 권한 쓰임새 문구, 위치 거절 안내("위치가 없으면 달리기를 기록할 수 없어요")·재요청·OS 설정 버튼·다음 단계 진행, 알림 거절 뒤 배터리 안내로 이동 (android/feature/foundation/src/androidTest/kotlin/com/learnrun/feature/foundation/permission/PermissionFlowScreenTest.kt)
+- [x] T101 [P] [US2] 권한 화면 Compose UI 테스트를 쓴다: 세 권한 쓰임새 문구, 위치 거절 안내("위치가 없으면 러닝을 기록할 수 없어요")·재요청·OS 설정 버튼·다음 단계 진행, 알림 거절 뒤 배터리 안내로 이동 (android/feature/foundation/src/androidTest/kotlin/com/learnrun/feature/foundation/permission/PermissionFlowScreenTest.kt)
 
 ### Implementation for User Story 2
 
 - [x] T102 [US2] 권한 다음 행동을 정하는 순수 규칙을 만든다(`RequestForegroundLocation`, `ExplainBackgroundLocation`, `OpenAppSettings`, `RequestActivity`, `RequestNotification`, `ShowBatteryGuide`) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/permission/PermissionFlow.kt)
-- [x] T103 [US2] `AndroidPermissionStateProvider`를 만든다: OS 버전별 요청 방식, `permission_states` 저장, 앱 복귀·설정 복귀·달리기 출발 때 refresh, 위치 회수를 Flow 이벤트로 전달 (android/core/data/src/main/kotlin/com/learnrun/core/data/permission/AndroidPermissionStateProvider.kt)
+- [x] T103 [US2] `AndroidPermissionStateProvider`를 만든다: OS 버전별 요청 방식, `permission_states` 저장, 앱 복귀·설정 복귀·러닝 출발 때 refresh, 위치 회수를 Flow 이벤트로 전달 (android/core/data/src/main/kotlin/com/learnrun/core/data/permission/AndroidPermissionStateProvider.kt)
 - [x] T104 [US2] 권한 설명 화면과 단계별 요청·거절 안내 UI를 만들고 Activity result 실행을 UI adapter로 둔다 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/permission/)
-- [x] T105 [US2] 설정 "권한·기록 안정성" 그룹에 권한 상태 행을 넣는다: 알림 거절 시 달리기 알림을 받을 수 없다는 표시, 위치·동작 상태와 OS 설정 링크 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/permission/PermissionSettingsSection.kt)
+- [x] T105 [US2] 설정 "권한·기록 안정성" 그룹에 권한 상태 행을 넣는다: 알림 거절 시 러닝 알림을 받을 수 없다는 표시, 위치·동작 상태와 OS 설정 링크 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/permission/PermissionSettingsSection.kt)
 
 **Checkpoint**: 005·006·012가 `PermissionStateProvider.observe()`로 권한 상태를 읽을 수 있다.
 
@@ -374,7 +374,7 @@ Epic: S15P31E104-82
 - [x] T199 [US7] migration을 더한다: `users.data_reset_at`, `deletion_challenges.purpose`(`DELETION`·`DATA_RESET`, 기존 행 `DELETION`) (server/src/main/resources/db/migration/V39__account_data_reset.sql)
 - [x] T200 [US7] `AccountResetService`와 endpoint를 만든다: 계정 잠금 한 트랜잭션에서 data-model 18절 표 순서로 지우고 프로필 기본 행을 다시 넣음, 요청 session family 밖 session 폐기, `data_reset_at` 기록, 삭제 challenge와 용도 분리, `TokenPair.dataResetAt` (server/src/main/java/com/learnrun/profile/AccountResetService.java, server/src/main/java/com/learnrun/profile/ProfileController.java, server/src/main/java/com/learnrun/auth/)
 - [x] T201 [US7] 앱 기록 초기화 흐름을 만든다: `FoundationApi`·DTO, `AuthRepository.requestDataReset`·`confirmDataReset`, `DataResetMarkers`(진행 중 표시·계정별 `dataResetAt`), 로그인·앱 재실행 때 이전 DB 삭제, fake 서버 초기화 (android/core/data/src/main/kotlin/com/learnrun/core/data/auth/, android/core/domain/src/main/kotlin/com/learnrun/core/domain/port/AuthRepository.kt, android/core/data/src/fake/kotlin/com/learnrun/core/data/)
-- [x] T202 [US7] 설정 > 프로필에 기록 초기화 행과 두 단계 확인 시트를 넣고 상태별 `@Preview`를 붙인다. 성공하면 온보딩 첫 화면으로 보낸다. Figma 화면이 없어 계정 삭제 시트 패턴을 따르고 `docs/design/screens.md`에 적는다 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/account/, android/app/src/main/kotlin/com/learnrun/app/, docs/design/screens.md)
+- [x] T202 [US7] 설정 > 프로필에 기록 초기화 행과 두 단계 확인 시트를 넣고 상태별 `@Preview`를 붙인다. 성공하면 온보딩 첫 화면으로 보낸다. Figma 화면이 없어 탈퇴 시트 패턴을 따르고 `docs/design/screens.md`에 적는다 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/account/, android/app/src/main/kotlin/com/learnrun/app/, docs/design/screens.md)
 
 - [x] T203 [US7] 초기화 뒤 이전 변경 거절 서버 통합 테스트를 쓴다: 초기화 전 run의 start·tracking·report를 다시 보내면 start는 422 `DATA_RESET_STALE`, 나머지는 404로 항목 거절되고 run·change_log가 다시 생기지 않음, `X-Data-Reset-At`이 이전 값인 변경 요청은 409 `DATA_RESET_STALE`·조회와 현재 값·헤더 없는 요청은 통과 (server/src/test/java/com/learnrun/profile/DataResetStaleWriteIntegrationTest.java)
 - [x] T204 [US7] 서버가 초기화 이전 변경을 거절하게 한다: run start 검증기(`startedAt < data_reset_at`), `/me/**` 변경 요청의 `X-Data-Reset-At` 검사, 오류 코드 `DATA_RESET_STALE`과 openapi 표 (server/src/main/java/com/learnrun/profile/DataResetRunStartVerifier.java, server/src/main/java/com/learnrun/auth/DataResetGuard.java, specs/001-foundation/contracts/openapi.yaml)
@@ -382,7 +382,7 @@ Epic: S15P31E104-82
 - [x] T206 [US7] 앱이 기기 초기화 시각을 헤더로 보내고 `DATA_RESET_STALE`이면 outbox 행을 버리게 한다. 새 `dataResetAt`은 기기 DB를 지운 뒤 기억한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/network/AuthInterceptor.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/sync/SyncCoordinatorImpl.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/auth/AuthRepositoryImpl.kt)
 
 - [x] T207 [US7] 초기화 응답을 놓친 기기가 다시 열 때 서버 초기화 시각을 받아 기억한다: 기억하기 전에는 `X-Data-Reset-At`을 보내지 않고, 초기 복원 뒤 `GET /me/profile`의 `user.dataResetAt`(서버 `UserView`에 추가)을 기억한다. 테스트: 서버 커밋 뒤 응답 유실 → 재실행 → 새 변경이 올라감 (android/core/data/src/main/kotlin/com/learnrun/core/data/auth/, server/src/main/java/com/learnrun/profile/UserView.java, android/core/data/src/test/kotlin/com/learnrun/core/data/auth/AuthRepositoryImplTest.kt)
-- [x] T208 [US7] `DELETE /me`를 초기화 헤더 검사에서 빼고, 헤더를 보낸 run start는 시작 시각을 비교하지 않으며 헤더 없는 요청만 10분 허용 오차로 비교한다. 테스트: 어긋난 헤더로도 계정 삭제, 헤더를 맞춘 요청의 이전 시각 run start 수용, 헤더 없는 9분 전 run 수용 (server/src/main/java/com/learnrun/auth/DataResetGuard.java, server/src/main/java/com/learnrun/profile/DataResetRunStartVerifier.java, server/src/test/java/com/learnrun/profile/DataResetStaleWriteIntegrationTest.java)
+- [x] T208 [US7] `DELETE /me`를 초기화 헤더 검사에서 빼고, 헤더를 보낸 run start는 시작 시각을 비교하지 않으며 헤더 없는 요청만 10분 허용 오차로 비교한다. 테스트: 어긋난 헤더로도 탈퇴, 헤더를 맞춘 요청의 이전 시각 run start 수용, 헤더 없는 9분 전 run 수용 (server/src/main/java/com/learnrun/auth/DataResetGuard.java, server/src/main/java/com/learnrun/profile/DataResetRunStartVerifier.java, server/src/test/java/com/learnrun/profile/DataResetStaleWriteIntegrationTest.java)
 
 **Checkpoint**: quickstart 7-1~7-5가 `serverDebug`에서 통과하고, 새 사용자 소유 표가 생기면 `AccountResetIntegrationTest`가 빠진 표를 알려 준다. 초기화 뒤 기기에 남은 이전 변경은 서버가 거절한다(FR-036).
 
@@ -398,7 +398,7 @@ Epic: S15P31E104-82
 - **US3 (Phase 7, P2)**: US2의 권한 흐름(T104) 다음 단계로 연결되며 T103와 같은 파일(T128)을 고친다.
 - **US6 (Phase 8, P3)**: Foundational 후 바로 가능. 코치 규칙 원본(T013)은 Setup, 검사기·`PhraseRegistry`·`checkCoachPhrases`(T028~T030)는 Foundational에 있어 006·008·010·012가 US6 전에도 쓸 수 있다.
 - **Polish (Phase 9)**: 원하는 Story가 끝난 뒤.
-- **US7 (Phase 10, P2)**: US1 계정 삭제(T091·T098)와 다른 spec의 사용자 소유 표가 모두 있어야 한다. 서버 T199 → T200, 앱 T201 → T202 순서이고 서버와 앱은 병렬로 할 수 있다.
+- **US7 (Phase 10, P2)**: US1 탈퇴(T091·T098)와 다른 spec의 사용자 소유 표가 모두 있어야 한다. 서버 T199 → T200, 앱 T201 → T202 순서이고 서버와 앱은 병렬로 할 수 있다.
 - **EC2·Jenkins(T137~T139, T158~T160)**: T158 → T159·T160(병렬) → T137 → T138 → T139(T160의 배포 스크립트 사용) 순서다. T140(P2)은 T137 뒤, T141·T143(P9)은 T159·T160 뒤에 한다.
 - **서버 Java 이식(T144~T151)**: P1 T144 → P2 T145·T146 → U1 T147·U4 T148·U6 T150(병렬) → U5 T149(U4 `RunStartVerifier` 다음) → P9 T151 순서로 phase별 MR을 낸다. 이식 중에는 Kotlin과 Java가 한 모듈에서 함께 컴파일되도록 Kotlin plugin을 두고, 모두 옮긴 T151에서 뺀다. 002~014의 서버 task는 T151까지 끝난 뒤 시작한다.
 
@@ -411,9 +411,9 @@ Epic: S15P31E104-82
 
 ### 다른 spec이 맡는 것
 
-- 케이던스 미기록 안내(FR-008, US2 AS5 "달리기는 되지만 케이던스가 기록되지 않는다는 점을 한 번 알린다")는 006이 달리기 시작·결과 화면에서 맡는다. 001은 권한 상태(`activity=DENIED`)만 제공한다.
+- 케이던스 미기록 안내(FR-008, US2 AS5 "러닝은 되지만 케이던스가 기록되지 않는다는 점을 한 번 알린다")는 006이 러닝 시작·결과 화면에서 맡는다. 001은 권한 상태(`activity=DENIED`)만 제공한다.
 - `FeedbackProvider` 구현·fake·동의 gate(`ConsentGate`)·설정 키·`FeedbackInput`과 그 직렬화 검사는 010이 맡는다. 001은 port 선언(T072)과 전송 허용 판단(T122)만 둔다.
-- 사다리 단계 계산(`StageRuleEngine.createInitialLadder` 실제 규칙)은 004가 구현한다. 001 `selectLadder`(T051)는 저장 트랜잭션만 맡는다.
+- 사다리 스테이지 계산(`StageRuleEngine.createInitialLadder` 실제 규칙)은 004가 구현한다. 001 `selectLadder`(T051)는 저장 트랜잭션만 맡는다.
 
 ### Phase 안 순서
 

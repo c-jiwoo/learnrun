@@ -144,7 +144,7 @@ class PreRunStartNavigationTest {
         composeRule.onNodeWithTag("checkin_fatigue_2").performScrollTo().performClick()
         composeRule.onNodeWithTag("checkin_confirm").performScrollTo().performClick()
         if (watchOnly || (gps.value == GpsStatus.READY && phonePosition != null)) {
-            composeRule.onNodeWithText(if (watchOnly) "워치로 보내기" else "달리기 시작").assertIsEnabled()
+            composeRule.onNodeWithText(if (watchOnly) "워치로 보내기" else "러닝 시작").assertIsEnabled()
         }
     }
 
@@ -161,11 +161,11 @@ class PreRunStartNavigationTest {
     fun `휴대폰 위치를 선택해도 GPS 준비 전에는 잠기고 준비 완료 후 선택값으로 시작한다`() {
         gps.value = GpsStatus.SEARCHING
         show(phonePosition = null)
-        composeRule.onNodeWithText("달리기 시작").assertIsNotEnabled()
+        composeRule.onNodeWithText("러닝 시작").assertIsNotEnabled()
         composeRule.onNodeWithTag("prerun_position_HAND").performScrollTo().performClick()
-        composeRule.onNodeWithText("달리기 시작").assertIsNotEnabled()
+        composeRule.onNodeWithText("러닝 시작").assertIsNotEnabled()
         composeRule.runOnIdle { gps.value = GpsStatus.READY }
-        composeRule.onNodeWithText("달리기 시작").assertIsEnabled().performClick()
+        composeRule.onNodeWithText("러닝 시작").assertIsEnabled().performClick()
         composeRule.runOnIdle { assertEquals(LearnRunRoutes.RUN, nav.currentDestination?.route) }
         val request = controller.startRequests.single()
         assertEquals(PhonePosition.HAND, request.start.phonePosition)
@@ -176,7 +176,7 @@ class PreRunStartNavigationTest {
         show(mode = RunMode.PHONE_WATCH, watch = FakeWatchStatusProvider(WatchStatus.CONNECTED))
         composeRule.onNodeWithTag("stage_selection_interval").performScrollTo().performClick()
         composeRule.onNodeWithTag(IntervalPlanSectionTestTags.SECTION).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("달리기 시작").performClick()
+        composeRule.onNodeWithText("러닝 시작").performClick()
         val plan = controller.startRequests.single().policyInput as IntervalPlan
         assertEquals(HeartRateBasis(190, true), plan.heartRateBasis)
     }
@@ -186,7 +186,7 @@ class PreRunStartNavigationTest {
         show(mode = RunMode.PHONE_WATCH, watch = FakeWatchStatusProvider(WatchStatus.CONNECTED), birthYear = 1998)
         composeRule.onNodeWithTag("stage_selection_interval").performScrollTo().performClick()
         composeRule.onNodeWithTag(IntervalPlanSectionTestTags.SECTION).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("달리기 시작").performClick()
+        composeRule.onNodeWithText("러닝 시작").performClick()
         val plan = controller.startRequests.single().policyInput as IntervalPlan
         assertEquals(HeartRateBasis(192, false), plan.heartRateBasis)
     }
@@ -202,9 +202,9 @@ class PreRunStartNavigationTest {
                 }
             }
         show(consumer, mode = RunMode.PHONE_WATCH, watch = FakeWatchStatusProvider(WatchStatus.CONNECTED))
-        composeRule.onNodeWithText("달리기 시작").performClick()
+        composeRule.onNodeWithText("러닝 시작").performClick()
         composeRule.onNodeWithText("워치 연결을 확인하고 있어요").assertIsDisplayed()
-        composeRule.onNodeWithText("달리기 시작").assertIsNotEnabled()
+        composeRule.onNodeWithText("러닝 시작").assertIsNotEnabled()
         composeRule.runOnUiThread { gate.complete(Unit) }
         composeRule.runOnIdle { assertEquals(LearnRunRoutes.RUN, nav.currentDestination?.route) }
         assertEquals(
@@ -225,7 +225,7 @@ class PreRunStartNavigationTest {
         val watch = FakeWatchStatusProvider(WatchStatus.CONNECTED)
         show(mode = RunMode.PHONE_WATCH, watch = watch)
         composeRule.runOnIdle { watch.emit(WatchStatus.DISCONNECTED) }
-        composeRule.onNodeWithText("달리기 시작").assertIsNotEnabled()
+        composeRule.onNodeWithText("러닝 시작").assertIsNotEnabled()
         assertEquals(0, controller.startRequests.size)
     }
 
@@ -236,7 +236,7 @@ class PreRunStartNavigationTest {
         composeRule.onNodeWithTag(IntervalPlanSectionTestTags.SECTION).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("stage_selection_challenge").performScrollTo().performClick()
         composeRule.onNodeWithTag(IntervalPlanSectionTestTags.SECTION).assertDoesNotExist()
-        composeRule.onNodeWithText("달리기 시작").performClick()
+        composeRule.onNodeWithText("러닝 시작").performClick()
         assertEquals(
             RunKind.CHALLENGE,
             controller.startRequests
@@ -250,7 +250,7 @@ class PreRunStartNavigationTest {
         show()
         composeRule.onNodeWithTag("stage_selection_interval").performScrollTo().performClick()
         composeRule.onNodeWithTag(IntervalPlanSectionTestTags.SECTION).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("달리기 시작").performClick()
+        composeRule.onNodeWithText("러닝 시작").performClick()
         val request = controller.startRequests.single()
         assertEquals(RunKind.INTERVAL, request.start.kind)
         org.junit.Assert.assertTrue(request.policyInput is IntervalPlan)
@@ -321,7 +321,7 @@ class PreRunStartNavigationTest {
     @Test
     fun `시작 버튼이 006 요청을 보내고 성공한 뒤 달리기 화면으로 이동한다`() {
         show()
-        composeRule.onNodeWithText("달리기 시작").performClick()
+        composeRule.onNodeWithText("러닝 시작").performClick()
         composeRule.runOnIdle { assertEquals(LearnRunRoutes.RUN, nav.currentDestination?.route) }
         assertEquals(1, controller.startRequests.size)
         assertEquals(
@@ -338,10 +338,10 @@ class PreRunStartNavigationTest {
     fun `서비스 시작 실패는 오류와 초안을 남기고 같은 버튼으로 재시도한다`() {
         controller.enqueueStartResult(DomainResult.Failure(DomainError.Validation("FOREGROUND_START_FAILED", "foregroundService")))
         show()
-        composeRule.onNodeWithText("달리기 시작").performClick()
-        composeRule.onNodeWithText("달리기를 시작하지 못했어요. 다시 시도해 주세요").assertIsDisplayed()
+        composeRule.onNodeWithText("러닝 시작").performClick()
+        composeRule.onNodeWithText("러닝을 시작하지 못했어요. 다시 시도해 주세요").assertIsDisplayed()
         assertNotNull(drafts.value)
-        composeRule.onNodeWithText("달리기 시작").assertIsEnabled().performClick()
+        composeRule.onNodeWithText("러닝 시작").assertIsEnabled().performClick()
         composeRule.runOnIdle { assertEquals(LearnRunRoutes.RUN, nav.currentDestination?.route) }
         assertEquals(2, controller.startRequests.size)
     }
@@ -358,7 +358,7 @@ class PreRunStartNavigationTest {
                 }
             }
         show(consumer)
-        composeRule.onNodeWithText("달리기 시작").performClick()
+        composeRule.onNodeWithText("러닝 시작").performClick()
         composeRule.runOnIdle { assertEquals(LearnRunRoutes.RUN, nav.currentDestination?.route) }
         composeRule.runOnUiThread { finishStart.complete(Unit) }
         composeRule.waitForIdle()

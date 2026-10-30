@@ -33,7 +33,7 @@ spec "친구 관계" 상태와 서버 표의 대응:
 | userId | Id FK `users` ON DELETE CASCADE | |
 | issuedAt, revokedAt | Instant, Instant? | `revokedAt IS NULL`인 행이 사용자당 최대 하나(partial unique index `(user_id) WHERE revoked_at IS NULL`). |
 
-상태: 없음 → 유효(첫 `GET /me/friends`) → 무효(`POST /me/friend-code:reissue`로 새 코드 발급과 같은 트랜잭션). 계정 삭제 이벤트에서 행을 지운다(R11). 이때는 재사용 금지보다 개인 데이터 삭제를 우선한다.
+상태: 없음 → 유효(첫 `GET /me/friends`) → 무효(`POST /me/friend-code:reissue`로 새 코드 발급과 같은 트랜잭션). 탈퇴 이벤트에서 행을 지운다(R11). 이때는 재사용 금지보다 개인 데이터 삭제를 우선한다.
 
 입력 정규화: 앞뒤 공백·중간 공백·하이픈 제거, 대문자 변환, 8자가 아니거나 집합 밖 문자가 있으면 400 `VALIDATION_FAILED`(조회 실패 횟수에 넣지 않는다).
 
@@ -118,8 +118,8 @@ spec "친구 관계" 상태와 서버 표의 대응:
 
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
-| friendNotificationPublic | Boolean | 기존 필드(1.0.0). "내 달리기 알리기". 기본 false |
-| friendNotificationReceive | Boolean | (1.2.0) "친구 달리기 알림 받기". 서버 열 `friend_notification_receive boolean NOT NULL DEFAULT true`. 1.1.0 클라이언트가 보내지 않으면 유지 |
+| friendNotificationPublic | Boolean | 기존 필드(1.0.0). "내 러닝 알리기". 기본 false |
+| friendNotificationReceive | Boolean | (1.2.0) "친구 러닝 알림 받기". 서버 열 `friend_notification_receive boolean NOT NULL DEFAULT true`. 1.1.0 클라이언트가 보내지 않으면 유지 |
 | friendSharePromptedAt | Instant? | (1.2.0) 첫 친구 질문에 답한 시각. 열 `friend_share_prompted_at timestamptz`. 한 번 채우면 null로 되돌리지 않는다(서버가 명시적 null을 무시) |
 
 - 저장은 001 `PATCH /me/profile`의 필드별 last-write와 profile outbox를 그대로 쓴다. 다른 기기에서 같은 값이 보인다(spec FR-021).
@@ -145,7 +145,7 @@ spec "친구 관계" 상태와 서버 표의 대응:
 
 - 읽기: 001 User(`nickname`, `status`, `accountHint`), UserProfile(위 3개 필드), RunRecord(`endedAt`, `tracking.movingMs`), RunStartSnapshot(`zoneId`, `localDate`), PermissionState(`deviceId`, `notification`, `notificationApplicable`), 서버 이벤트 `RunAreaApplied`·`AccountDeletionRequested`.
 - 쓰기: 001 UserProfile 7절 필드만. 그 밖의 001 엔티티는 쓰지 않는다.
-- 계정 삭제: research R11.
+- 탈퇴: research R11.
 - 012는 2026-10-22 clarify로 FCM token을 저장하지 않기로 해서(012 research R13) 014가 읽는 012 엔티티는 없다.
 
 ## 10. push 기기 — PushDevice (Phase 6)
@@ -160,5 +160,5 @@ spec "친구 관계" 상태와 서버 표의 대응:
 | appVersion | String | |
 | registeredAt, lastSeenAt | Instant, Instant | 등록할 때마다 `lastSeenAt` 갱신 |
 
-- 지우는 때: 로그아웃(`DELETE /me/push-devices/{deviceId}`), FCM `UNREGISTERED`·`INVALID_ARGUMENT` 응답, 계정 삭제 요청(research R11).
+- 지우는 때: 로그아웃(`DELETE /me/push-devices/{deviceId}`), FCM `UNREGISTERED`·`INVALID_ARGUMENT` 응답, 탈퇴 요청(research R11).
 - 받는 사람 조회: `FriendRecipientQuery`가 고른 사용자의 모든 행. 한 사람이 기기 여러 대면 기기마다 보낸다.

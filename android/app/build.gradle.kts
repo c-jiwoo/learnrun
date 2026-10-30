@@ -155,6 +155,8 @@ dependencies {
     ksp(libs.hilt.compiler)
     implementation(libs.androidx.hilt.navigation.compose)
     implementation(libs.androidx.hilt.work)
+    // @HiltWorker(WatchSyncWorker·WatchDeletionRetryWorker)를 HiltWorkerFactory 맵에 넣는 _HiltModule을 만든다.
+    ksp(libs.androidx.hilt.compiler)
     implementation(libs.work.runtime.ktx)
 
     testImplementation(platform(libs.junit5.bom))

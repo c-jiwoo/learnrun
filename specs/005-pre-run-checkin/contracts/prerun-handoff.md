@@ -13,7 +13,7 @@ PreRunRoute.stage()                                     // 스테이지 홈·알
 PreRunRoute.assessment(type: MeasurementType)           // FIRST | REASSESSMENT. 003 StageLockedContent, 003 재측정에서 진입
 ```
 
-`PreRunRoute`는 feature/prerun에 있고 app 모듈 `LearnRunNavHost`가 등록한다. 다른 feature 모듈은 이 route를 직접 참조하지 않고 app 모듈이 넘긴 콜백으로 이동한다. 진입 후 004 `TodayRunPlan.readiness`(`StageReadiness`)로 다시 분기한다(FR-004): `NEEDS_ONBOARDING` → 002, `NEEDS_FIRST_ASSESSMENT` → 측정 모드, `NEEDS_LADDER_SELECTION` → 003 결과 화면의 선택 단계.
+`PreRunRoute`는 feature/prerun에 있고 app 모듈 `LearnRunNavHost`가 등록한다. 다른 feature 모듈은 이 route를 직접 참조하지 않고 app 모듈이 넘긴 콜백으로 이동한다. 진입 후 004 `TodayRunPlan.readiness`(`StageReadiness`)로 다시 분기한다(FR-004): `NEEDS_ONBOARDING` → 002, `NEEDS_FIRST_ASSESSMENT` → 측정 모드, `NEEDS_LADDER_SELECTION` → 003 결과 화면의 선택 스테이지.
 
 app 모듈에는 005 화면이 들어오기 전부터 쓰던 route 문자열과 자리 화면이 있다. `PreRunRoute`는 이 문자열을 그대로 쓰고 자리 화면만 바꾼다.
 
@@ -29,7 +29,7 @@ app 모듈에는 005 화면이 들어오기 전부터 쓰던 route 문자열과 
 
 | 제공 | 계약(실제 위치) | 005가 쓰는 값 |
 | --- | --- | --- |
-| 004 | `TodayRunPlanReader.observe(): Flow<TodayRunPlan>`(core/domain `stage/TodayRunPlanReader.kt`, 구현 core/data `stage/usecase/ObserveTodayRunPlan`) | 종류·단계·목표·페이스·이번 주 회차(`completedRuns`), `version`, `pendingReplacement`, `judgementPendingRunIds`, `selectableStages` |
+| 004 | `TodayRunPlanReader.observe(): Flow<TodayRunPlan>`(core/domain `stage/TodayRunPlanReader.kt`, 구현 core/data `stage/usecase/ObserveTodayRunPlan`) | 종류·단계·목표·페이스·이번 주 러닝(`completedRuns`), `version`, `pendingReplacement`, `judgementPendingRunIds`, `selectableStages` |
 | 004 | `ResolveRunSelection()(plan, selection): DomainResult<ResolvedRunTarget>`(core/domain `stage/usecase/`) | 선택한 종류·단계의 목표와 페이스. 실패 코드는 `STAGE_NOT_READY`·`SELECTION_STALE` |
 | 004 | `StageRepository.prepareStart(request: StartRequest): DomainResult<RunStartSnapshot>` | 워치만 전달용 snapshot(재측정 교체 반영). 휴대폰 run은 006이 부른다 |
 | 004 | `RunSelectionPanel(plan, selection, onSelectionChange, onReassess, modifier)`(feature/stage `selection/`) | `selectionPanel` slot |
@@ -66,7 +66,7 @@ app 모듈에는 005 화면이 들어오기 전부터 쓰던 route 문자열과 
 | mode | RunMode | PHONE / PHONE_WATCH / WATCH |
 | phonePosition | PhonePosition? | PHONE이면 필수, PHONE_WATCH·WATCH면 null |
 | checkIn | CheckInInput? | `{pain, painAreas: List<String>, fatigue, recordedAt}`. `painAreas`는 `PainArea` 표시 순서. ASSESSMENT면 null. runId는 006·001이 저장할 때 붙인다 |
-| autoPause | Boolean | 이번 달리기 값. 001 계약 1.1.0 `RunStart.autoPause`로 저장된다 |
+| autoPause | Boolean | 이번 러닝 값. 001 계약 1.1.0 `RunStart.autoPause`로 저장된다 |
 | weather | List<WeatherHour> | 화면에 보인 값. 실패면 `[]` |
 | selection | RunSelection? | 004. ASSESSMENT면 null. `prepareStart`가 이 값으로 다시 해석한다 |
 | preparedPlanVersion | Long | 004 `TodayRunPlan.version`. ASSESSMENT면 기본값 0 |
@@ -98,7 +98,7 @@ app 모듈에는 005 화면이 들어오기 전부터 쓰던 route 문자열과 
 | --- | --- | --- |
 | 006 | `RunSessionController.start(request): DomainResult<RunId>` | PHONE_WATCH면 먼저 013의 워치 측정 시작 확인(최대 10초)으로 유효 방식을 확정한다. 이어 `StageRepository.prepareStart` → run 생성·정책 시작값 저장 → 엔진 → foreground service 순서로 처리한다. 005는 응답 대기 문구만 표시하고 타이머·fallback을 중복 구현하지 않는다(FR-033). 성공한 경우에만 draft를 지우고 선택한 방식·위치를 profile에 patch한다 |
 | 004 | `StageRepository.prepareStart(start with mode = WATCH, runId = 발급값): DomainResult<RunStartSnapshot>` | 워치만일 때 005가 직접 부른다. 휴대폰 run은 만들지 않지만 RESERVED 재측정 교체를 적용하고 snapshot을 저장한다. snapshot의 `runId`는 요청의 `runId`와 같다 |
-| 013 | `WatchPrepSender.send(request, snapshot): DomainResult<Unit>` | 워치에 준비값을 보관한다(013 FR-022·FR-036). 성공은 "워치가 보관했다"는 뜻이고 달리기 시작이 아니다. 성공하면 "워치에서 시작해 주세요" 표시, draft 삭제, 방식 patch |
+| 013 | `WatchPrepSender.send(request, snapshot): DomainResult<Unit>` | 워치에 준비값을 보관한다(013 FR-022·FR-036). 성공은 "워치가 보관했다"는 뜻이고 러닝 시작이 아니다. 성공하면 "워치에서 시작해 주세요" 표시, draft 삭제, 방식 patch |
 
 워치만 순서: `IdGenerator.newId()`로 runId 발급 → `request.start.runId`에 넣음 → `prepareStart(request.start)` → 같은 runId의 snapshot → `WatchPrepSender.send(request, snapshot)`. 013은 runId 누락(`REQUIRED`)·불일치(`MISMATCH`)·WATCH가 아닌 방식이나 ASSESSMENT·INTERVAL 종류(`NOT_ALLOWED`)를 보완하지 않고 거절한다. 실패하면 draft를 유지하고 기본 방식을 바꾸지 않는다.
 
@@ -109,7 +109,7 @@ GPS 인계는 006 RunSession 계약 1.2.0을 따른다. `start` 성공과 `Start
 | 출처 | 오류 | 005 처리 |
 | --- | --- | --- |
 | 004 | `Validation(SELECTION_STALE)`·`Validation(STAGE_NOT_READY)`·`Validation(CHALLENGE_UNAVAILABLE)` | 최신 `TodayRunPlan`을 다시 보여 주고 draft는 유지한다 |
-| 006 | `Validation(NOT_ALLOWED, "runSession")` | 진행 중 run이 있다. 006 달리기 화면으로 보낸다 |
+| 006 | `Validation(NOT_ALLOWED, "runSession")` | 진행 중 run이 있다. 006 러닝 화면으로 보낸다 |
 | 006 | `Validation(NOT_ALLOWED, "policy")` | 해당 종류의 `RunPolicy`가 등록되지 않았다. 시작 실패로 보여 주고 draft는 유지한다 |
 | 006 | `Validation(FOREGROUND_START_FAILED, "foregroundService")` | 006이 run을 START_FAILED로 닫았다. 다시 시작할 수 있게 draft를 유지한다 |
 | 006 | `Validation(LOCATION_REGISTRATION_FAILED, "location")` | 위치 요청 등록 실패·등록 전 구독 종료·시간 초과(5초씩 최대 두 번 대기). 006이 START_FAILED 종료를 처리하며, 005는 draft를 유지하고 재시도를 허용한다 |
@@ -137,7 +137,7 @@ feature/prerun은 다른 feature 모듈을 참조하지 않는다. `PreRunScreen
 | `intervalSection` | 007 `IntervalPlanSection(plan)` | 선택 종류가 INTERVAL. CHALLENGE로 바꾸면 접고 plan을 버린다 |
 | `assessmentGuide` | 003 `FirstAssessmentGuideCard(plan)` | 측정 모드, 화면 맨 위 |
 
-자동 일시정지 설정 항목 `AutoPauseSettingItem`은 feature/prerun이 composable로 제공하고, app 모듈 `SettingsScreen`이 001 설정 뼈대의 "목표·달리기" 그룹에 넣는다.
+자동 일시정지 설정 항목 `AutoPauseSettingItem`은 feature/prerun이 composable로 제공하고, app 모듈 `SettingsScreen`이 001 설정 뼈대의 "목표·러닝" 그룹에 넣는다.
 
 ## 7. 구현된 연동과 후속 확인 범위
 
