@@ -133,13 +133,27 @@ public class SessionService {
         Secrets.sha256Hex(refresh),
         now.atOffset(ZoneOffset.UTC),
         now.plus(REFRESH_TTL).atOffset(ZoneOffset.UTC));
-    String accountHint =
+    Account account =
         Objects.requireNonNull(
             jdbc.queryForObject(
-                "SELECT account_hint FROM users WHERE id = ?", String.class, userId));
+                "SELECT account_hint, data_reset_at FROM users WHERE id = ?",
+                (rs, rowNum) -> {
+                  OffsetDateTime resetAt = rs.getObject("data_reset_at", OffsetDateTime.class);
+                  return new Account(
+                      rs.getString("account_hint"), resetAt == null ? null : resetAt.toInstant());
+                },
+                userId));
     return new TokenPair(
-        access, refresh, TokenPair.BEARER, ACCESS_TTL.getSeconds(), userId, accountHint);
+        access,
+        refresh,
+        TokenPair.BEARER,
+        ACCESS_TTL.getSeconds(),
+        userId,
+        account.accountHint(),
+        account.dataResetAt());
   }
+
+  private record Account(String accountHint, @Nullable Instant dataResetAt) {}
 
   private Instant now() {
     return clock.instant().truncatedTo(ChronoUnit.MILLIS);

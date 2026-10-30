@@ -142,6 +142,46 @@ class AuthContractTest extends EmbeddedPostgresSpringTest {
   }
 
   @Test
+  @DisplayName("기록 초기화는 201 확인 token 뒤 200 DataResetReceipt를 돌려주고 로그인 응답에 dataResetAt이 생긴다")
+  void dataResetReturnsReceipt() {
+    String subject = "google-contract-reset";
+    JsonNode pair = signedUp(subject, signup());
+    String access = pair.get("accessToken").asText();
+    assertTrue(pair.get("dataResetAt").isNull());
+    MvcResult challenge = call(post(API + "/me/data-reset-challenges"), null, access, true);
+    assertEquals(201, challenge.getResponse().getStatus());
+    String token = json(challenge).get("confirmationToken").asText();
+
+    MvcResult result =
+        call(
+            post(API + "/me/data-reset").header("X-Reset-Confirmation", token), null, access, true);
+
+    assertEquals(200, result.getResponse().getStatus());
+    Instant resetAt = Instant.parse(json(result).get("resetAt").asText());
+    assertEquals(clock.instant(), resetAt);
+    JsonNode login = json(signIn(subject, null));
+    assertEquals(resetAt, Instant.parse(login.get("dataResetAt").asText()));
+  }
+
+  @Test
+  @DisplayName("기록 초기화에 확인 헤더가 없으면 400, 틀린 token이면 422다")
+  void dataResetRejectsMissingOrWrongToken() {
+    String access = signedUp().get("accessToken").asText();
+
+    MvcResult missing = call(post(API + "/me/data-reset"), null, access, true);
+    MvcResult wrong =
+        call(
+            post(API + "/me/data-reset").header("X-Reset-Confirmation", "wrong"),
+            null,
+            access,
+            true);
+
+    assertEquals(400, missing.getResponse().getStatus());
+    assertEquals(422, wrong.getResponse().getStatus());
+    assertEquals("DATA_RESET_CONFIRMATION_INVALID", errorCode(wrong));
+  }
+
+  @Test
   @DisplayName("GET me profile은 첫 사용자의 defaultPhonePosition을 null로 돌려준다")
   void firstProfile() {
     JsonNode pair = signedUp();

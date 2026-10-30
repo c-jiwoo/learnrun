@@ -34,9 +34,9 @@ class DistanceMilestoneMigrationTest extends PostgresIntegrationTest {
           .target("29")
           .load()
           .migrate();
-      jdbc.execute("INSERT INTO " + schema + ".users SELECT * FROM public.users");
-      jdbc.execute("INSERT INTO " + schema + ".runs SELECT * FROM public.runs");
-      jdbc.execute("INSERT INTO " + schema + ".user_profiles SELECT * FROM public.user_profiles");
+      copyFromPublic(schema, "users");
+      copyFromPublic(schema, "runs");
+      copyFromPublic(schema, "user_profiles");
       jdbc.update(
           "UPDATE "
               + schema
@@ -112,5 +112,32 @@ class DistanceMilestoneMigrationTest extends PostgresIntegrationTest {
     } finally {
       jdbc.execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
     }
+  }
+
+  /**
+   * V29까지 적용한 schema에 지금 public 행을 옮긴다. 뒤 migration이 더한 열(예: V39 users.data_reset_at)은 V29 표에 없으므로
+   * V29 표에 있는 열만 이름으로 골라 복사한다.
+   */
+  private void copyFromPublic(String schema, String table) {
+    String columns =
+        String.join(
+            ",",
+            jdbc.queryForList(
+                "SELECT column_name FROM information_schema.columns WHERE table_schema = ? AND table_name = ?"
+                    + " ORDER BY ordinal_position",
+                String.class,
+                schema,
+                table));
+    jdbc.execute(
+        "INSERT INTO "
+            + schema
+            + "."
+            + table
+            + " ("
+            + columns
+            + ") SELECT "
+            + columns
+            + " FROM public."
+            + table);
   }
 }

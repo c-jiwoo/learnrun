@@ -18,6 +18,7 @@ import com.learnrun.shared.error.ErrorCodes;
 import com.learnrun.shared.error.ErrorResponse;
 import com.learnrun.shared.error.ValidationException;
 import com.learnrun.shared.sync.MutationLedger;
+import com.learnrun.shared.time.ContractInstants;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Clock;
@@ -232,7 +233,6 @@ public class DistanceMilestoneService {
   }
 
   private static View view(ResultSet rs) throws SQLException {
-    OffsetDateTime celebrated = rs.getObject("celebrated_at", OffsetDateTime.class);
     return new View(
         rs.getObject("id", UUID.class),
         rs.getString("target_key"),
@@ -240,10 +240,10 @@ public class DistanceMilestoneService {
         rs.getObject("run_id", UUID.class),
         rs.getDouble("cumulative_before_meters"),
         rs.getDouble("cumulative_after_meters"),
-        rs.getObject("reached_at", OffsetDateTime.class).toInstant(),
-        celebrated == null ? null : celebrated.toInstant(),
+        ContractInstants.read(rs, "reached_at"),
+        ContractInstants.read(rs, "celebrated_at"),
         rs.getLong("revision"),
-        rs.getObject("updated_at", OffsetDateTime.class).toInstant());
+        ContractInstants.read(rs, "updated_at"));
   }
 
   @SneakyThrows
