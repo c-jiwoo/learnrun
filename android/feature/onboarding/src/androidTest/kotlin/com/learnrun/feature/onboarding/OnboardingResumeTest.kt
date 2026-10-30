@@ -6,7 +6,6 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
@@ -77,7 +76,7 @@ class OnboardingResumeTest {
 
         val viewModel = FrequencyViewModel(onboarding, profiles)
         composeRule.setContent { LearnRunTheme { FrequencyRoute(viewModel, onNext = {}) } }
-        composeRule.onNodeWithTag(FrequencyTestTags.COUNT).performScrollTo().assertTextEquals("2")
+        composeRule.onNodeWithTag(FrequencyTestTags.COUNT).scrollToIfNeeded().assertTextEquals("2")
     }
 
     @Test
@@ -92,8 +91,8 @@ class OnboardingResumeTest {
         // 주간 빈도에서 뒤로 가면 다시 만든 목표 화면이 저장한 값을 보여 준다.
         val viewModel = GoalViewModel(onboarding, profiles)
         composeRule.setContent { LearnRunTheme { GoalRoute(viewModel, onNext = {}) } }
-        composeRule.onNodeWithTag(GoalTestTags.axis(Axis.DURATION)).performScrollTo().assertIsSelected()
-        composeRule.onNodeWithTag(GoalTestTags.DURATION_INPUT).performScrollTo().assertTextContains("30")
+        composeRule.onNodeWithTag(GoalTestTags.axis(Axis.DURATION)).scrollToIfNeeded().assertIsSelected()
+        composeRule.onNodeWithTag(GoalTestTags.DURATION_INPUT).scrollToIfNeeded().assertTextContains("30")
     }
 
     @Test

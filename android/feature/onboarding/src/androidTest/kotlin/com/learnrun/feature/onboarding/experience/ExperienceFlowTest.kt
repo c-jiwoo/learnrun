@@ -9,7 +9,6 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Experience
@@ -23,6 +22,7 @@ import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.fixtures.onboarding.FakeOnboardingRepository
 import com.learnrun.core.fixtures.onboarding.OnboardingFixtures
 import com.learnrun.feature.onboarding.R
+import com.learnrun.feature.onboarding.scrollToIfNeeded
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -61,8 +61,8 @@ class ExperienceFlowTest {
         setExperience()
 
         composeRule.onNodeWithText(string(R.string.onboarding_experience_title)).assertIsDisplayed()
-        composeRule.onNodeWithTag(ExperienceTestTags.option(Experience.NEW)).performScrollTo().performClick()
-        composeRule.onNodeWithTag(ExperienceTestTags.option(Experience.CURRENT)).performScrollTo().performClick()
+        composeRule.onNodeWithTag(ExperienceTestTags.option(Experience.NEW)).scrollToIfNeeded().performClick()
+        composeRule.onNodeWithTag(ExperienceTestTags.option(Experience.CURRENT)).scrollToIfNeeded().performClick()
 
         composeRule.onNodeWithTag(ExperienceTestTags.option(Experience.CURRENT)).assertIsSelected()
         composeRule.onNodeWithTag(ExperienceTestTags.option(Experience.NEW)).assertIsNotSelected()
@@ -73,8 +73,8 @@ class ExperienceFlowTest {
     fun experienceSavesAndMovesOn() {
         setExperience()
 
-        composeRule.onNodeWithTag(ExperienceTestTags.option(Experience.PAST)).performScrollTo().performClick()
-        composeRule.onNodeWithTag(ExperienceTestTags.NEXT).performScrollTo().performClick()
+        composeRule.onNodeWithTag(ExperienceTestTags.option(Experience.PAST)).scrollToIfNeeded().performClick()
+        composeRule.onNodeWithTag(ExperienceTestTags.NEXT).scrollToIfNeeded().performClick()
         composeRule.waitUntil { nextCount == 1 }
 
         assertEquals(listOf(OnboardingStepInput.ExperienceAnswer(Experience.PAST)), onboarding.saved)
@@ -84,9 +84,9 @@ class ExperienceFlowTest {
     fun experienceWithoutChoiceAsksToChoose() {
         setExperience()
 
-        composeRule.onNodeWithTag(ExperienceTestTags.NEXT).performScrollTo().performClick()
+        composeRule.onNodeWithTag(ExperienceTestTags.NEXT).scrollToIfNeeded().performClick()
 
-        composeRule.onNodeWithTag(ExperienceTestTags.MISSING).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag(ExperienceTestTags.MISSING).scrollToIfNeeded().assertIsDisplayed()
         assertEquals(0, nextCount)
         assertEquals(emptyList<OnboardingStepInput>(), onboarding.saved)
     }
@@ -96,7 +96,7 @@ class ExperienceFlowTest {
         setRunAnswer(Experience.NEW)
 
         composeRule.onNodeWithText(string(R.string.onboarding_run_answer_title)).assertIsDisplayed()
-        RunAnswerChoice.entries.forEach { composeRule.onNodeWithTag(RunAnswerTestTags.option(it)).performScrollTo().assertIsDisplayed() }
+        RunAnswerChoice.entries.forEach { composeRule.onNodeWithTag(RunAnswerTestTags.option(it)).scrollToIfNeeded().assertIsDisplayed() }
     }
 
     @Test
@@ -104,7 +104,7 @@ class ExperienceFlowTest {
         setRunAnswer(Experience.CURRENT)
 
         (RunAnswerChoice.entries - RunAnswerChoice.UNKNOWN).forEach {
-            composeRule.onNodeWithTag(RunAnswerTestTags.option(it)).performScrollTo().assertIsDisplayed()
+            composeRule.onNodeWithTag(RunAnswerTestTags.option(it)).scrollToIfNeeded().assertIsDisplayed()
         }
         composeRule.onNodeWithTag(RunAnswerTestTags.option(RunAnswerChoice.UNKNOWN)).assertDoesNotExist()
     }
@@ -113,9 +113,9 @@ class ExperienceFlowTest {
     fun runAnswerWithoutChoiceAsksToChoose() {
         setRunAnswer(Experience.NEW)
 
-        composeRule.onNodeWithTag(RunAnswerTestTags.NEXT).performScrollTo().performClick()
+        composeRule.onNodeWithTag(RunAnswerTestTags.NEXT).scrollToIfNeeded().performClick()
 
-        composeRule.onNodeWithTag(RunAnswerTestTags.MISSING).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag(RunAnswerTestTags.MISSING).scrollToIfNeeded().assertIsDisplayed()
         assertEquals(0, nextCount)
     }
 
@@ -123,8 +123,8 @@ class ExperienceFlowTest {
     fun runAnswerSavesUnknownForNewRunnerAndMovesOn() {
         setRunAnswer(Experience.NEW)
 
-        composeRule.onNodeWithTag(RunAnswerTestTags.option(RunAnswerChoice.UNKNOWN)).performScrollTo().performClick()
-        composeRule.onNodeWithTag(RunAnswerTestTags.NEXT).performScrollTo().performClick()
+        composeRule.onNodeWithTag(RunAnswerTestTags.option(RunAnswerChoice.UNKNOWN)).scrollToIfNeeded().performClick()
+        composeRule.onNodeWithTag(RunAnswerTestTags.NEXT).scrollToIfNeeded().performClick()
         composeRule.waitUntil { nextCount == 1 }
 
         assertEquals(listOf(OnboardingStepInput.RunAnswer(RunAnswerChoice.UNKNOWN)), onboarding.saved)
