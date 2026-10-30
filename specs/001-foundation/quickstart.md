@@ -129,6 +129,7 @@ Robolectric 테스트는 `@Config(sdk = [36])`로 돈다. Robolectric 4.17이 SD
 | 7-1 | AS1·AS2, FR-030 | 기록·스테이지·체중이 있는 계정으로 설정 → 프로필 → 기록 초기화 | 첫 확인에 지워지는 것·남는 것이 보이고, 계속 → 두 번째 확인은 "모두 지워진다는 걸 확인했어요"를 체크해야 버튼이 켜짐 |
 | 7-2 | AS3, FR-031, SC-011 | 7-1에서 두 번째 확인까지 마침 | 온보딩 첫 화면. DB에서 그 계정의 runs·stage_states·weight_records·xp_awards·friendships·onboarding_progress 등 0행, `users`·`consent_records`는 그대로, `users.data_reset_at` 채워짐. 자동 검사는 `AccountResetIntegrationTest` |
 | 7-3 | AS4, FR-032·FR-034 | 같은 계정으로 두 기기 로그인 → 기기 A에서 초기화 | 기기 B는 다음 요청에서 로그인 화면. 다시 로그인하면 이전 기록이 보이지 않음 |
+| 7-5 | AS7, FR-036 | 초기화 직전 비행기 모드로 달리기를 하나 끝내 outbox에 두고 → 연결 뒤 초기화 → 서버 DB 확인 | 그 run이 서버에 생기지 않고, 앱 outbox에서도 사라짐. 자동 검사는 `DataResetStaleWriteIntegrationTest` |
 | 7-4 | AS5, FR-033 | 비행기 모드로 첫 확인 시도 | "인터넷에 연결되어 있지 않아요" 안내, 서버·Room 그대로 |
 
 ### US2·US3 권한·배터리

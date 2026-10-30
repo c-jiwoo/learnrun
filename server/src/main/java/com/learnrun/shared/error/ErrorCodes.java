@@ -13,6 +13,8 @@ public final class ErrorCodes {
   public static final String CONSENT_VERSION_CHANGED = "CONSENT_VERSION_CHANGED";
   public static final String CONSENT_REFERENCE_INVALID = "CONSENT_REFERENCE_INVALID";
   public static final String INTERNAL_ERROR = "INTERNAL_ERROR";
+  // 001 US7: 기록 초기화 이전 기기 상태로 만든 변경. 앱은 다시 보내지 않고 버린다.
+  public static final String DATA_RESET_STALE = "DATA_RESET_STALE";
 
   private ErrorCodes() {}
 }

@@ -273,6 +273,8 @@ Key Entities의 `달리기 기록 식별·시작 조건`과 `달리기 기록`�
 | `change_log`, `sync_mutations` | 001 | 지움 | changeSeq는 1부터 다시 시작한다. 이전 cursor를 가진 기기는 session이 폐기돼 다시 로그인하며, 로그인 때 기기 DB를 지운다 |
 | `auth_challenges`, `operator_sessions`, `feedback_review_samples`, `feedback_settings`, `feedback_settings_history`, `consent_documents` | 001·010·016 | 해당 없음 | 계정 식별자가 없다 |
 
+다시 올라오는 이전 변경(FR-036): 서버 `DataResetRunStartVerifier`가 run start의 `startedAt < users.data_reset_at`이면 항목 REJECTED(422 `DATA_RESET_STALE`)로 거절하고, 그 run의 다른 영역은 run이 없어 404다. `DataResetGuard`는 `/me/**` 변경 요청(초기화·삭제 확인 제외)의 `X-Data-Reset-At` 헤더가 `data_reset_at`(없으면 `none`)과 다르면 409 `DATA_RESET_STALE`로 거절한다. 헤더가 없는 이전 앱 요청은 검사하지 않는다. run start 검사는 계정 잠금 안에서 해 초기화와 순서가 섞이지 않는다.
+
 앱(Room·기기 저장값):
 
 | 대상 | 초기화 |
