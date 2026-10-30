@@ -109,8 +109,8 @@ class NavigationShellTest {
         setShell(hasValidMeasurement = true)
 
         composeRule.onNodeWithTag(NavigationTestTags.STAGE_HOME).assertIsDisplayed()
-        composeRule.onNodeWithText("현재 5단계").assertIsDisplayed()
-        // 섬을 누르면 그 단계 시트가 열린다.
+        composeRule.onNodeWithText("현재 스테이지 5").assertIsDisplayed()
+        // 섬을 누르면 그 스테이지 시트가 열린다.
         composeRule.onNodeWithTag("stage_node_current").performClick()
         composeRule.onNodeWithTag("stage_start_run").assertExists()
         composeRule.onNodeWithTag(NavigationTestTags.STAGE_LOCKED).assertDoesNotExist()

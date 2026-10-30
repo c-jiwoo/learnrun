@@ -36,7 +36,7 @@ internal fun judgementText(status: JudgementStatus): String =
     when (status) {
         JudgementStatus.PENDING -> "판정 중"
         JudgementStatus.PASSED -> "통과"
-        JudgementStatus.FAILED -> "미통과"
+        JudgementStatus.FAILED -> "실패"
         JudgementStatus.NOT_APPLICABLE -> "판정 대상 아님"
     }
 

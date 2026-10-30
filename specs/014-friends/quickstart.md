@@ -1,6 +1,6 @@
 # 014 검증 시나리오
 
-구현 후 아래 순서로 검증한다. 계정은 A·B·C 셋을 쓴다. 서버 테스트는 Testcontainers에서 seed로 만들고, 앱 검증은 fake flavor(`FakeFriendsApi`의 계정 전환)나 개발 서버에 가입한 테스트 계정으로 한다. 달리기 기록은 001 `SampleRunGenerator`(core/fixtures) 표본을 debug 앱에서 주입하고 일반 `runs:sync`로 올린다. 기준 시간대는 `Asia/Seoul`이다. 서버 시각은 테스트에서 주입 `Clock`으로 옮긴다.
+구현 후 아래 순서로 검증한다. 계정은 A·B·C 셋을 쓴다. 서버 테스트는 Testcontainers에서 seed로 만들고, 앱 검증은 fake flavor(`FakeFriendsApi`의 계정 전환)나 개발 서버에 가입한 테스트 계정으로 한다. 러닝 기록은 001 `SampleRunGenerator`(core/fixtures) 표본을 debug 앱에서 주입하고 일반 `runs:sync`로 올린다. 기준 시간대는 `Asia/Seoul`이다. 서버 시각은 테스트에서 주입 `Clock`으로 옮긴다.
 
 FCM 실제 전송은 Firebase 프로젝트·service account와 014 Phase 6(token 등록·`FcmSender`·`LearnRunMessagingService`, research R3)이 준비된 뒤에만 확인할 수 있다. 그 전에는 서버를 `learnrun.friends.push.provider=log`(기본)로 띄우고 로그의 payload로 확인한다.
 
@@ -40,12 +40,12 @@ docker compose -f compose.yaml up -d
 | 11 | Edge Cases 맞요청 | A→B, B→A를 두 스레드로 동시에 | 친구 관계 1행. 한쪽은 REQUESTED 다른 쪽은 BECAME_FRIENDS, 또는 순서대로 처리돼 결과적으로 친구 |
 | 12 | FR-009 | A가 코드 재발급 뒤 B가 이전 코드 입력 | 404 `FRIEND_CODE_NOT_FOUND`. 기존 친구는 그대로 |
 | 13 | US1-8, FR-010 | A의 링크를 앱 없는 기기에서 열기 / 앱 있는 기기에서 열기 | 안내 페이지(설치 안내·코드 복사) / 요청 화면에 코드가 채워짐. 로그인 전이면 로그인·온보딩 뒤 열림 |
-| 14 | FR-024, R11 | B가 계정 삭제 | A 목록·받은 요청·차단 목록에서 B가 즉시 사라짐. B의 코드로 요청하면 404 |
+| 14 | FR-024, R11 | B가 탈퇴 | A 목록·받은 요청·차단 목록에서 B가 즉시 사라짐. B의 코드로 요청하면 404 |
 | 15 | R12 | 한 계정이 24시간 안에 21번째 요청 / 없는 코드 11번 | 429 `RATE_LIMITED`, Retry-After |
 
 ## 친구 러닝 알림 (US2)
 
-A는 "내 달리기 알리기" 켜짐, B·C는 A의 친구이고 "친구 달리기 알림 받기" 켜짐이 기본 상태다.
+A는 "내 러닝 알리기" 켜짐, B·C는 A의 친구이고 "친구 러닝 알림 받기" 켜짐이 기본 상태다.
 
 | # | spec 기준 | 절차 | 기대 결과 |
 | --- | --- | --- | --- |
@@ -68,7 +68,7 @@ A는 "내 달리기 알리기" 켜짐, B·C는 A의 친구이고 "친구 달리�
 | # | spec 기준 | 절차 | 기대 결과 |
 | --- | --- | --- | --- |
 | 29 | US3-1, FR-019 | 새로 가입한 계정의 설정 > 친구 | 알리기 꺼짐, 받기 켜짐 |
-| 30 | US3-2, FR-020 | 첫 친구 요청을 수락 / 두 번째 친구 수락 | "달리기를 끝내면 친구에게 알릴까요?" 한 번 / 안 물음 |
+| 30 | US3-2, FR-020 | 첫 친구 요청을 수락 / 두 번째 친구 수락 | "러닝을 끝내면 친구에게 알릴까요?" 한 번 / 안 물음 |
 | 31 | US3-2, FR-020 | 요청한 쪽이 첫 친구를 얻은 뒤 수락 알림을 누르거나 친구 탭을 엶 | 한 번 물음 |
 | 32 | US3-3, US3-4 | 알리기·받기를 각각 끔 | 16번 절차에서 메시지가 안 감 |
 | 33 | US3-5, FR-022 | OS 알림 권한 거부 또는 `friends` 채널 끔 | 받기 항목 옆 "알림 권한이 없어 받을 수 없어요"와 설정 이동 |
@@ -82,9 +82,9 @@ A는 "내 달리기 알리기" 켜짐, B·C는 A의 친구이고 "친구 달리�
 | 36 | R3 | A가 로그인 | `PUT /me/push-devices/{deviceId}` 204, `push_devices` 1행. 응답·로그에 token 원문 없음 |
 | 37 | R3 | 같은 기기에서 B로 바꿔 로그인 | A 행이 지워지고 B 행만 남음(같은 token) |
 | 38 | R3 | A가 로그아웃 | `DELETE` 204, A 행 없음. 실패해도 로그아웃은 됨 |
-| 39 | R11 | A가 계정 삭제 | A의 `push_devices` 행이 바로 지워지고, A에게 가던 친구 알림이 더 가지 않음 |
+| 39 | R11 | A가 탈퇴 | A의 `push_devices` 행이 바로 지워지고, A에게 가던 친구 알림이 더 가지 않음 |
 | 40 | R3 실패 처리 | fake FCM transport가 `UNREGISTERED`를 돌려줌 / `UNAVAILABLE` 두 번 뒤 성공 | 그 행 삭제 / 세 번째 시도에서 전송, 원래 요청은 모두 성공 |
-| 41 | US2 실기기 | Firebase 프로젝트 준비 뒤 `push.provider=fcm`, 기기 두 대 | 요청·수락·달리기 알림이 실제로 오고, 탭하면 친구 탭이 열림 |
+| 41 | US2 실기기 | Firebase 프로젝트 준비 뒤 `push.provider=fcm`, 기기 두 대 | 요청·수락·러닝 알림이 실제로 오고, 탭하면 친구 탭이 열림 |
 
 ## 개인정보 (FR-023)
 

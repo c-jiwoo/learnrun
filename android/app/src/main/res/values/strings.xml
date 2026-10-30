@@ -14,27 +14,27 @@
 
     <string name="records_home_title">나의 기록</string>
     <string name="friends_home_title">친구</string>
-    <string name="run_title">달리기</string>
+    <string name="run_title">러닝</string>
     <!-- 002 온보딩 첫 화면 자리 -->
     <string name="onboarding_placeholder_title">온보딩</string>
     <!-- 온보딩을 마치지 않고 홈·달리기·측정 시작에 들어오면 온보딩으로 돌리며 보여 준다(002 FR-024) -->
     <string name="onboarding_gate_message">온보딩을 마쳐요</string>
     <!-- 012 달리기 알림 안내가 들어오기 전 온보딩 알림 단계 자리 -->
-    <string name="onboarding_reminder_placeholder_title">달리기 알림</string>
+    <string name="onboarding_reminder_placeholder_title">러닝 알림</string>
     <string name="onboarding_reminder_skip">건너뛰기</string>
     <string name="destination_placeholder_message">아직 준비 중인 화면이에요.</string>
 
     <!-- 설정 그룹 (FR-027). 순서는 SettingsGroup enum 순서를 따른다. -->
     <string name="settings_title">설정</string>
     <string name="settings_group_account">계정</string>
-    <string name="settings_group_goal_running">목표·달리기</string>
+    <string name="settings_group_goal_running">목표·러닝</string>
     <string name="settings_group_notification">알림</string>
     <string name="settings_group_connection">연결</string>
     <string name="settings_group_permission_reliability">권한·기록 안정성</string>
     <string name="settings_group_privacy_consent">개인정보·동의</string>
     <string name="settings_group_friends">친구</string>
 
-    <string name="settings_eyebrow">내 정보와 달리기 방식</string>
+    <string name="settings_eyebrow">내 정보와 러닝 방식</string>
     <string name="settings_version">런런 %1$s</string>
 
     <string name="settings_item_profile">프로필</string>
@@ -43,7 +43,7 @@
     <string name="settings_item_measurement">실력 재기</string>
     <string name="settings_item_auto_pause">자동 일시정지</string>
     <string name="settings_item_voice_guide">음성 안내</string>
-    <string name="settings_item_run_reminder">달리기 알림</string>
+    <string name="settings_item_run_reminder">러닝 알림</string>
     <string name="settings_item_notification">시간·요일</string>
     <string name="settings_item_watch">갤럭시 워치</string>
     <string name="settings_item_health_connect">Health Connect</string>
@@ -54,7 +54,7 @@
     <string name="settings_item_friends">친구 관리</string>
 
     <!-- 설정 메인 프로필 카드와 행 설명·현재 값 -->
-    <string name="settings_profile_place">%1$s · %2$d단계</string>
+    <string name="settings_profile_place">%1$s · 스테이지 %2$d</string>
     <string name="settings_profile_xp">누적 %1$s XP</string>
     <string name="settings_profile_hint">닉네임 · 체중 · 로그아웃</string>
     <string name="settings_desc_goal">지금 사다리 기준</string>
@@ -89,14 +89,14 @@
     <string name="health_rationale_title">Health Connect 사용 안내</string>
     <string name="health_rationale_intro">런런은 Health Connect에서 심박과 체중만 읽어요. 다른 건강 데이터는 읽거나 쓰지 않아요.</string>
     <string name="health_rationale_heart_rate_title">심박</string>
-    <string name="health_rationale_heart_rate_body">워치 연결이 끊겨 비어 있는 달리기 구간의 심박을 채우는 데만 써요. 달리기가 끝난 뒤 앱을 쓰지 않을 때도 10분 동안 다시 확인할 수 있게 백그라운드 읽기 권한을 함께 요청해요.</string>
+    <string name="health_rationale_heart_rate_body">워치 연결이 끊겨 비어 있는 러닝 구간의 심박을 채우는 데만 써요. 러닝이 끝난 뒤 앱을 쓰지 않을 때도 10분 동안 다시 확인할 수 있게 백그라운드 읽기 권한을 함께 요청해요.</string>
     <string name="health_rationale_weight_title">체중</string>
     <string name="health_rationale_weight_body">프로필의 현재 체중과 체중 추이에만 써요. 같은 날 직접 입력한 체중이 있으면 그 값을 먼저 써요.</string>
-    <string name="health_rationale_delete_title">연결 해제와 계정 삭제</string>
-    <string name="health_rationale_delete_body">워치 연결을 해제해도 이미 기록한 심박과 체중은 지우지 않아요. 계정을 삭제하면 휴대폰에 저장한 값과 Health Connect 동기화 기록을 지우고, 워치에 남은 기록도 다음에 연결될 때 지워요.</string>
+    <string name="health_rationale_delete_title">연결 해제와 탈퇴</string>
+    <string name="health_rationale_delete_body">워치 연결을 해제해도 이미 기록한 심박과 체중은 지우지 않아요. 탈퇴하면 휴대폰에 저장한 값과 Health Connect 동기화 기록을 지우고, 워치에 남은 기록도 다음에 연결될 때 지워요.</string>
     <!-- 013 워치만 기록 결과 알림(US6, FR-026) -->
-    <string name="watch_result_channel">워치 달리기 결과</string>
-    <string name="watch_result_title">워치 달리기 결과가 도착했어요</string>
+    <string name="watch_result_channel">워치 러닝 결과</string>
+    <string name="watch_result_title">워치 러닝 결과가 도착했어요</string>
     <string name="watch_result_body">눌러서 결과를 확인해 보세요</string>
     <string name="settings_value_goal_weight">체중 줄이기</string>
     <string name="settings_value_goal_weight_target">체중 줄이기 · 목표 %1$skg</string>

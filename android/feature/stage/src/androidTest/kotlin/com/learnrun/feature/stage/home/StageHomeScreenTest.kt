@@ -78,7 +78,7 @@ class StageHomeScreenTest {
             assertEquals(listOf(displayed), shown)
             plan.value = displayed.copy(version = 2L, lowerStageSuggestion = false)
         }
-        composeRule.onNodeWithText("오늘은 낮은 단계로 달려 볼까요?").assertIsDisplayed()
+        composeRule.onNodeWithText("오늘은 낮은 스테이지로 달려 볼까요?").assertIsDisplayed()
         composeRule.onNodeWithTag("stage_current_stage").assertTextContains("5", substring = true)
         openSheet("stage_node_current")
         composeRule.onNodeWithTag("stage_next_kind").assertTextContains("기록 유지", substring = true)
@@ -274,7 +274,7 @@ class StageHomeScreenTest {
         openSheet("stage_node_current")
         composeRule.onNodeWithTag("stage_next_kind").assertTextContains("기록 유지", substring = true)
         composeRule.onNodeWithTag("stage_next_goal").assertTextContains("120", substring = true)
-        composeRule.onNodeWithText("최고 단계에 도달했어요").assertIsDisplayed()
+        composeRule.onNodeWithText("최고 스테이지에 도달했어요").assertIsDisplayed()
         composeRule.onAllNodesWithText("31", substring = true).assertCountEquals(0)
     }
 
@@ -454,7 +454,7 @@ class StageHomeScreenTest {
             "stage_start_run",
             "stage_judgement_pending",
         ).forEach { composeRule.onNodeWithTag(it, useUnmergedTree = true).assertDoesNotExist() }
-        listOf("이어 달리는 시간", "기록 유지", "기록 도전", "달리기 시작", "측정 시작", "0/3").forEach {
+        listOf("이어 달리는 시간", "기록 유지", "기록 도전", "러닝 시작", "측정 시작", "0/3").forEach {
             composeRule.onAllNodesWithText(it, substring = true, useUnmergedTree = true).assertCountEquals(0)
         }
         composeRule.onAllNodes(hasClickAction(), useUnmergedTree = true).assertCountEquals(0)

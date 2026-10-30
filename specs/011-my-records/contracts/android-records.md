@@ -14,7 +14,7 @@
 | `ComparisonPhraseFormatter` (pure) | `format(totalMeters: Double, target: ComparisonTarget): ComparisonPhrase` | 009 기록 카드 문구와 011 상단 카드가 같은 결과를 낸다. |
 | `WeightPaceNoticeRepository` | `prepareNotice(): DomainResult<WeightPaceNoticeCandidate?>`, `markShown(candidate): DomainResult<Unit>` | 011 체중 안내. 준비는 이력을 쓰지 않으며 실제 표시 뒤 계정·주에 한 번 기록한다. |
 
-`observeWeightTrend()`는 체중 기록과 비교 결과만 돌려준다. 체중 추이 영역의 기본 접힘과 사용자의 펼침은 011 화면 상태에서 관리하며 달리기 스테이지 축으로 결정하지 않는다. 주간 칼로리는 체중 입력 여부와 관계없이 저장된 추정값을 표시한다.
+`observeWeightTrend()`는 체중 기록과 비교 결과만 돌려준다. 체중 추이 영역의 기본 접힘과 사용자의 펼침은 011 화면 상태에서 관리하며 러닝 스테이지 축으로 결정하지 않는다. 주간 칼로리는 체중 입력 여부와 관계없이 저장된 추정값을 표시한다.
 
 `WeightPaceNoticeCandidate`는 준비 당시 사용자·주 시작일·비교 결과를 담는다. 화면이 RESUMED 상태에서 안내를 실제로 배치한 첫 프레임 뒤 `markShown`을 호출한다. 표시 전에 이탈하거나 앱이 종료되면 이력을 쓰지 않아 재진입 시 다시 준비할 수 있다. 저장소는 현재 계정과 주를 다시 확인하고 기존 `weight_pace_notices`에 멱등 기록한다. 비교 기준과 Room 스키마는 바꾸지 않는다.
 
@@ -26,14 +26,14 @@
 - `addManual`의 `entryPoint`는 `ONBOARDING`(002 온보딩), `GOAL_CHANGE`(002 목표 변경), `RECORDS`(011 체중 화면) 중 하나다. `HEALTH_CONNECT`를 넘기면 `Validation`이다. HC 값의 entryPoint는 `upsertFromHealthConnect`가 넣는다.
 - `HealthConnectWeight = {externalRecordId: String, measuredAt: Instant, zoneOffset: ZoneOffset?, weightKg: Double}`. 30~200kg 밖이거나 측정 시각이 현재+300초를 초과하면 건너뛰고 `HcImportResult.skippedOutOfRange`로 센다. 같은 `externalRecordId`는 `skippedDuplicate`로 센다(013 FR-029·FR-030).
 - 구현(`core/data`)이 Room 트랜잭션 하나에서 체중 기록 insert + outbox 추가 + `CurrentWeightPolicy` 결과가 바뀔 때 프로필 `currentWeightKg` 갱신과 profile patch outbox까지 한 번에 쓴다. 중간에 실패하면 모두 롤백한다. 호출하는 쪽(002·013)은 이 port만 부르고 프로필 현재 체중을 따로 patch하거나 별도의 체중 저장 트랜잭션을 추가하지 않는다. 002의 목표·진행 상태 저장 트랜잭션 안에서 부를 때는 같은 Room 트랜잭션에 참여한다(002 Android 계약). feature 모듈은 트랜잭션을 열지 않는다.
-- 002의 후속 체중 목표 기능이 제공되면 온보딩은 프로필을 만든 뒤 체중 단계에서 `addManual(..., ONBOARDING)`을, 목표 변경은 `addManual(..., GOAL_CHANGE)`를 부른다. 현재 P1 달리기 목표 온보딩에는 체중 입력이 필수 아니다.
+- 002의 후속 체중 목표 기능이 제공되면 온보딩은 프로필을 만든 뒤 체중 단계에서 `addManual(..., ONBOARDING)`을, 목표 변경은 `addManual(..., GOAL_CHANGE)`를 부른다. 현재 P1 러닝 목표 온보딩에는 체중 입력이 필수 아니다.
 - 이미 시작한 run의 체중·칼로리에는 영향이 없다.
 
 ### 이정표·비교 문구 규칙
 
 - `MilestoneForRun = {targetKey, targetName, distanceMeters, celebratedAt: Instant?}`. 009는 `celebratedAt == null`인 항목만 축하하고, 화면에 보여 준 직후 `markCelebrated`를 부른다. 여러 개면 무엇을 보여 줄지는 009가 정하되 보여 주지 않은 항목도 `markCelebrated`해서 다시 뜨지 않게 한다.
 - 이정표 행은 011이 001 계약 1.1.0 `RunRepository`의 `RunCompleted(runId, origin)` Flow를 구독해, origin이 `LOCAL_FINISH`·`WATCH_TRANSFER`일 때만 만든다. `SYNC_RESTORE`(전체 복원)·cursor로 받은 run에는 생기지 않는다. 따라서 009가 결과 화면을 열 때 `observeForRun`이 빈 목록이면 축하하지 않는다.
-- `phrasesFor`는 최대 2개를 돌려준다. `previousFirstKey`를 넘기면 후보가 2개 이상일 때 그 대상을 첫 자리에 두지 않는다. 누적 0이면 빈 목록이며 화면이 "첫 달리기를 하면 비교가 시작돼요"를 쓴다.
+- `phrasesFor`는 최대 2개를 돌려준다. `previousFirstKey`를 넘기면 후보가 2개 이상일 때 그 대상을 첫 자리에 두지 않는다. 누적 0이면 빈 목록이며 화면이 "첫 러닝을 하면 비교가 시작돼요"를 쓴다.
 - 009 기록 카드의 "비교 문구 넣기"는 카드 만들 때의 `observeCumulative()` 값으로 문구를 고정해 카드에 저장한다. 카드 재열람 때 다시 고르지 않는 것은 009 소유다.
 - 009의 축하·카드는 별도 임시 저장소 대신 `core/domain/records`의 공유 port·타입을 사용한다. 카드 문장은 formatter의 `displayValue` 그대로 전달한다. 결과 화면이 열린 동안 늦게 생성된 이정표도 관찰하며, 한 번 표시한 배너와 축하 시각의 멱등성은 유지한다.
 

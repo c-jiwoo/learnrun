@@ -121,6 +121,51 @@ class PreRunDraftRepositoryTest {
         }
 
     @Test
+    fun `체크인 전 초안을 떠나도 강풍·GPS 안내 기록은 남기고 답과 선택은 비운다`() =
+        runTest {
+            val shownAt = clock.now()
+            repository.save(draft(checkInCompleted = false).copy(windNoticeShownAt = shownAt, gpsJumpNoticeShownAt = shownAt))
+
+            repository.discardOnExit()
+
+            val kept = requireNotNull(repository.get().getOrNull())
+            assertEquals(FIRST_DRAFT_ID, kept.draftId)
+            assertEquals(shownAt, kept.windNoticeShownAt)
+            assertEquals(shownAt, kept.gpsJumpNoticeShownAt)
+            assertNull(kept.selectionKind)
+            assertNull(kept.pain)
+            assertNull(kept.fatigue)
+            assertNull(kept.runMode)
+            assertNull(kept.phonePosition)
+            assertNull(kept.checkInCompletedAt)
+        }
+
+    @Test
+    fun `측정 초안도 떠날 때 강풍 안내 기록은 남긴다`() =
+        runTest {
+            repository.save(draft(mode = PreRunMode.ASSESSMENT, checkInCompleted = false).copy(windNoticeShownAt = clock.now()))
+
+            repository.discardOnExit()
+
+            assertEquals(clock.now(), repository.get().getOrNull()?.windNoticeShownAt)
+        }
+
+    @Test
+    fun `안내 기록만 남긴 초안은 떠난 뒤 30분이 지나면 읽을 때 삭제한다`() =
+        runTest {
+            repository.save(draft(checkInCompleted = false).copy(windNoticeShownAt = clock.now()))
+            repository.discardOnExit()
+            clock.advance(Duration.ofMinutes(30))
+
+            assertNotNull(repository.get().getOrNull())
+
+            clock.advance(Duration.ofMillis(1))
+
+            assertNull(repository.get().getOrNull())
+            assertNull(account.db.preRunDraftDao().get(account.userId.toString()))
+        }
+
+    @Test
     fun `체크인을 마친 스테이지 초안은 화면을 떠나도 유지한다`() =
         runTest {
             repository.save(draft(checkInCompleted = true))

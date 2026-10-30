@@ -19,7 +19,7 @@
 - **일부**: 규칙·상태 전이는 테스트로 봤지만 실제 워치·기기 화면·시간 실측은 못 봤다.
 - **미확인**: 확인할 환경이 없거나 담당 구현이 아직 `dev`에 없다.
 
-## 3. User Story와 오프라인 계정 삭제 시나리오 (quickstart 2절, T049)
+## 3. User Story와 오프라인 탈퇴 시나리오 (quickstart 2절, T049)
 
 | 시나리오 | 결과 | 확인한 것 (근거) | 못 본 것 |
 | --- | --- | --- | --- |
@@ -29,7 +29,7 @@
 | US4 체중 | 일부 | 원본 중복 제거·범위 제외·직접 입력 우선(`HealthWeightImportCoordinatorTest`, `HealthConnectStartupSyncTest`) | Health Connect 실제 데이터, 10초 반영 실측(SC-006) |
 | US5 워치 꺼짐·권한 회수 | 일부 | 안내 1회·phone 기록 유지·끊김 구간 유지(`WatchAvailabilityObserverTest`, `WatchFailurePolicyTest`, `PhoneWatchStartFallbackTest`) | 실기기에서 워치 전원 끄기·권한 회수 |
 | US6 WATCH 400m×5바퀴·전송 | 일부 | 재생 표본 400m×5바퀴 ±3%·복구(`WearRunEngineTest`), 전송 순서·ACK 전 보존·backoff·조각 전송(`WearRunTransferSenderTest`), 같은 runId로 001에 한 건 저장·재수신 시 새로 만들지 않음·version 불일치 REJECTED(`WatchRecordTransferTest`, app `WatchProtocolContractTest` 에뮬레이터), 미전송 기록 30개 재생 순서·중복·지연(`WatchLongRunTest` 에뮬레이터), 워치가 ACK 전까지 같은 기록을 재전송하고 ACK 뒤 원본 삭제(wear `WatchProtocolContractTest`, 컴파일만) | 실기기 400m 트랙(SC-008), 전송 전 유실 0건(SC-009), 60분 배터리(SC-010) |
-| 오프라인 계정 삭제 | 일부 | 삭제 확정 뒤 훅이 Health Connect 토큰과 tombstone을 남김(`AuthRepositoryImplTest`), 워치가 꺼져 있으면 tombstone이 프로세스 재시작 뒤에도 남고 재연결 때 같은 ID로 보내 ACK 뒤 지움, backoff 재전송, 다른 ID ACK 무시(`WatchAccountDeletionCoordinatorTest`, `WatchPrivacyTest` 에뮬레이터), 삭제 요청·tombstone에 계정 식별자·심박·체중 없음(`WatchPrivacyTest`), 삭제 ACK는 활성 워치가 아닌 node에서 와도 받음(`GmsWatchMessageChannelTest`), 워치가 같은 요청을 반복 수신해도 준비 정보·실시간 버퍼를 지운 상태로 같은 ID를 ACK하고 version 불일치는 무시(`WearAccountDeletionHandlerTest`, `WearMessageRouterTest`) | 워치 실기기 확인. wear `WatchAccountDeletionTest`(준비 정보·버퍼·미전송 기록 반복 삭제)는 컴파일만 했고 Wear OS 기기가 없어 실행하지 못했다. 단위 테스트(`WearAccountDeletionHandlerTest`)로 보관 기록 삭제까지 확인했다 |
+| 오프라인 탈퇴 | 일부 | 삭제 확정 뒤 훅이 Health Connect 토큰과 tombstone을 남김(`AuthRepositoryImplTest`), 워치가 꺼져 있으면 tombstone이 프로세스 재시작 뒤에도 남고 재연결 때 같은 ID로 보내 ACK 뒤 지움, backoff 재전송, 다른 ID ACK 무시(`WatchAccountDeletionCoordinatorTest`, `WatchPrivacyTest` 에뮬레이터), 삭제 요청·tombstone에 계정 식별자·심박·체중 없음(`WatchPrivacyTest`), 삭제 ACK는 활성 워치가 아닌 node에서 와도 받음(`GmsWatchMessageChannelTest`), 워치가 같은 요청을 반복 수신해도 준비 정보·실시간 버퍼를 지운 상태로 같은 ID를 ACK하고 version 불일치는 무시(`WearAccountDeletionHandlerTest`, `WearMessageRouterTest`) | 워치 실기기 확인. wear `WatchAccountDeletionTest`(준비 정보·버퍼·미전송 기록 반복 삭제)는 컴파일만 했고 Wear OS 기기가 없어 실행하지 못했다. 단위 테스트(`WearAccountDeletionHandlerTest`)로 보관 기록 삭제까지 확인했다 |
 
 ## 4. SC-001~SC-010
 
@@ -70,7 +70,7 @@ debug 빌드(`fakeDebug`·`serverDebug`)만 logcat `WatchLatency` 태그에 남�
 | phone | `open` | `open run=<runId> offsetMs=<워치-phone 시각 차> rttMs=<시각 보정 왕복 지연>` | run 시작·재연결 때 한 번. 보정 오차 상한은 `rttMs/2` |
 | phone | `recv` | `recv run=<runId> seq=<n> sampleMs=<phone 시각으로 보정한 표본 시각> recvMs=<phone 수신 시각> delayMs=<recvMs-sampleMs>` | 처음 반영한 packet만. 중복 seq·닫힌 run은 남기지 않는다 |
 
-달리기 시작 전에 두 기기 logcat을 비우고 모은다.
+러닝 시작 전에 두 기기 logcat을 비우고 모은다.
 
 ```bash
 adb -s <phone> logcat -c && adb -s <phone> logcat -s WatchLatency -v raw > phone.log
@@ -113,7 +113,7 @@ python3 -c "import re;s={m for m in re.findall(r'^send .*seq=(\d+)',open('watch.
 | --- | --- | --- | --- | --- | --- |
 |  |  |  |  |  |  |
 
-### 5.6 오프라인 계정 삭제 (quickstart 3절 6번)
+### 5.6 오프라인 탈퇴 (quickstart 3절 6번)
 
 워치를 꺼 둔 채 휴대폰에서 계정을 삭제하고, 워치를 켜 재연결한다.
 
@@ -123,13 +123,13 @@ python3 -c "import re;s={m for m in re.findall(r'^send .*seq=(\d+)',open('watch.
 
 ## 6. 어긋난 점과 남은 일
 
-- quickstart 1절의 `:core:fixtures:test`는 `FakeWatchContractsTest`가 계정 삭제 tombstone 전이까지 본다. 2절 명령은 그대로 맞다.
-- US6 머지 뒤 더한 것: 워치 계정 삭제가 미전송 WATCH 기록까지 지움(`StoredWatchRunStore.clear`), wear 계약 테스트의 기록 재전송, phone `WatchRecordImporter` 기반 001 저장 계약과 미전송 기록 30개 재생.
+- quickstart 1절의 `:core:fixtures:test`는 `FakeWatchContractsTest`가 탈퇴 tombstone 전이까지 본다. 2절 명령은 그대로 맞다.
+- US6 머지 뒤 더한 것: 워치 탈퇴가 미전송 WATCH 기록까지 지움(`StoredWatchRunStore.clear`), wear 계약 테스트의 기록 재전송, phone `WatchRecordImporter` 기반 001 저장 계약과 미전송 기록 30개 재생.
 - wear androidTest는 `:wear:assembleFakeDebugAndroidTest`로 컴파일만 확인했다. 이 환경에는 Wear OS 에뮬레이터·실기기가 없어 실행하지 못했다.
 - CI와 같은 명령(`./gradlew lint ktlintCheck checkCoachPhrases :core:domain:test :core:fixtures:test testFakeDebugUnitTest testDebugUnitTest :app:assembleFakeDebug :wear:assembleFakeDebug`)을 Windows에서 돌리면 feature/report `CardImageTest` 2건만 실패한다(Robolectric FileProvider 루트가 Windows 경로를 못 찾음, EXIF 처리). 013과 무관한 환경 문제로 이 브랜치 전에도 같은 2건이 실패했다.
 - 011 P2가 feature/prerun·tracking의 lock 범위를 CI가 해석하는 설정으로 맞춰 두어, 로컬에서 `:app:compileFakeDebugAndroidTestKotlin`·`:wear:assembleFakeDebugAndroidTest`를 돌리려면 그 두 lock을 `--write-locks`로 임시 확장해야 한다. CI 명령은 androidTest를 컴파일하지 않으므로 lock은 dev 그대로 두었다.
 - 휴대폰 에뮬레이터는 Wear OS 노드가 없어 `WatchProtocolContractTest`·`WatchPrivacyTest`는 Data Layer 대역(`FakeWatchDataLayer`)에 코덱 바이트를 거쳐 보낸다. 실제 `MessageClient` 송수신 콜백은 `GmsWatchMessageChannelTest`(Robolectric)로 본다.
-- 계정 삭제 요청은 휴대폰 앱 프로세스가 종료돼 있어도 tombstone이 남아 있는 동안 WorkManager 주기 작업(`WatchDeletionRetryWorker`, 15분)이 다시 보낸다(S15P31E104-308). 작업이 앱 프로세스를 띄워 ACK 수신을 다시 걸고 30초까지 기다린다. 그래서 재연결 직후가 아니라 최대 15분 뒤에 나갈 수 있다. 실기기에서 프로세스를 종료한 상태의 재전송은 아직 확인하지 않았다.
+- 탈퇴 요청은 휴대폰 앱 프로세스가 종료돼 있어도 tombstone이 남아 있는 동안 WorkManager 주기 작업(`WatchDeletionRetryWorker`, 15분)이 다시 보낸다(S15P31E104-308). 작업이 앱 프로세스를 띄워 ACK 수신을 다시 걸고 30초까지 기다린다. 그래서 재연결 직후가 아니라 최대 15분 뒤에 나갈 수 있다. 실기기에서 프로세스를 종료한 상태의 재전송은 아직 확인하지 않았다.
 - 삭제 요청 대상 워치는 지금 활성인 워치, 없으면 마지막으로 연결을 확인한 워치 하나다. 여러 워치를 번갈아 쓴 경우 나머지 워치의 보관값은 지우지 않는다(초안 제한).
 - 워치는 측정 중(PHONE_WATCH 송신 또는 WATCH 단독 기록)에 받은 삭제 요청을 미루고 답하지 않는다. 휴대폰이 다시 보내면 측정이 끝난 뒤 지운다.
 - `WatchLongRunTest`의 메모리 증가 기준(48MB)과 처리 시간 기준(60초)은 초안 값이다. 측정값은 1절 표와 logcat `WatchLongRunTest` 태그에 남는다.

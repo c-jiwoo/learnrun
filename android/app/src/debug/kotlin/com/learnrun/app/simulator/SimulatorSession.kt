@@ -121,6 +121,8 @@ class SimulatorSession(
     private val runs: RunRepository? = null,
     /** 반영 모드에 필요한 것. 없으면 반영 모드로 시작하지 않는다. */
     private val reflect: ReflectSupport? = null,
+    /** 시작한 엔진이 첫 가상 대기를 걸 때까지 기다리는 상한(실제 ms). 엔진 없는 테스트는 0이다. */
+    private val engineWaiterMs: Long = ENGINE_WAITER_MS,
 ) {
     enum class State { DISABLED, READY, PREPARING, RECOVERY_WAIT, PLAYING, PAUSED, COMPLETED, STOPPED, FAILED }
 
@@ -466,7 +468,7 @@ class SimulatorSession(
         origin: String = ObservationPublisher.ORIGIN_APP,
         options: RunOptions = RunOptions(),
     ): Active {
-        val timeline = VirtualTimeline(scenario.clock, startAtMs = startAtMs, initialSpeed = speed)
+        val timeline = VirtualTimeline(scenario.clock, startAtMs = startAtMs, initialSpeed = speed, wakeSettleMs = WAKE_SETTLE_MS)
         val generator = InputGenerator(scenario, watchEnabled)
         // 재개 시각 전 입력은 공급하지 않지만 러너 이동·예약 이벤트 상태는 그대로 쌓는다.
         while ((generator.nextTickMs() ?: Long.MAX_VALUE) < startAtMs) generator.step()
@@ -520,7 +522,21 @@ class SimulatorSession(
         run.bridge?.startSupply()
         // 실제 시간 기준점은 재생을 시작한 이 순간이다. 코루틴이 늦게 돌아도 그 사이 시간을 잃지 않는다.
         val playingSince = elapsedRealtimeMs()
-        run.jobs += scope.launch { tick(run, playingSince) }
+        run.jobs +=
+            scope.launch {
+                // 엔진을 기다렸으면 기다린 시간은 흘리지 않는다.
+                tick(run, if (awaitEngineWaiter(run)) elapsedRealtimeMs() else playingSince)
+            }
+    }
+
+    // 엔진 runner는 준비 중에 실제 시간으로 1초씩 쉰다. 첫 가상 대기를 걸기 전에 시간을 흘리면 60x에서 처음 수십 초의 tick이 빠진다.
+    // 기다렸으면 true다.
+    private suspend fun awaitEngineWaiter(run: Active): Boolean {
+        if (engineWaiterMs <= 0 || run.timeline.hasSleepingWaiter()) return false
+        withTimeoutOrNull(engineWaiterMs) {
+            while (!run.timeline.hasSleepingWaiter()) delay(WAITER_POLL_MS)
+        }
+        return true
     }
 
     /** 강제 종료로 끊긴 실행이 있으면 그 표식이다. */
@@ -908,6 +924,13 @@ class SimulatorSession(
 
     companion object {
         private const val TICK_MS = 50L
+
+        // 깨운 엔진 tick이 다음 1초 대기를 걸고 넘긴 입력을 다 처리할 때까지 진행을 미루는 상한(실제 시간). 넘기면 기다리지 않고 진행한다.
+        private const val WAKE_SETTLE_MS = 1_000L
+
+        // 시작한 엔진이 첫 가상 대기를 걸 때까지 기다리는 상한(실제 시간)과 확인 간격
+        private const val ENGINE_WAITER_MS = 3_000L
+        private const val WAITER_POLL_MS = 10L
         private const val MAX_APP_INTERVAL_MS = 1_000L
 
         // 앱 복구 화면에서 이어 가기를 골랐을 때 엔진 snapshot을 기다리는 실제 시간.

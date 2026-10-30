@@ -12,27 +12,27 @@
 
 ## 1. StageLadder (004 신규)
 
-사용자별·축별 단계 목록의 머리 정보. 단계 목표는 저장하지 않고 `LadderCalculator`로 계산한다.
+사용자별·축별 스테이지 목록의 머리 정보. 스테이지 목표는 저장하지 않고 `LadderCalculator`로 계산한다.
 
-저장: Room `stage_ladders`, PostgreSQL `stage_ladders`. User 1:N. 생성 후 불변(최고 단계 번호 포함).
+저장: Room `stage_ladders`, PostgreSQL `stage_ladders`. User 1:N. 생성 후 불변(최고 스테이지 번호 포함).
 
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
 | id | Id | UUIDv5(userId + 근거 id). research §2 |
 | userId | Id | 소유자 |
 | axis | StageAxis | 사다리 축. DURATION·DISTANCE·RECORD만 허용 |
-| targetDistanceMeters | Meters? | RECORD면 필수(>0), 그 외 null. 모든 단계에서 유지 |
+| targetDistanceMeters | Meters? | RECORD면 필수(>0), 그 외 null. 모든 스테이지에서 유지 |
 | source | `FIRST_ASSESSMENT` / `REASSESSMENT` / `GOAL_CHANGE` | 출발 목표 근거 |
 | ladderReservationId | Id? | FIRST_ASSESSMENT·REASSESSMENT면 필수 |
 | goalChangeReservationId | Id? | 기존 예약으로 만든 GOAL_CHANGE의 실제 예약 id. profileChangeId와 둘 중 하나만 사용 |
 | profileChangeId | Id? | 즉시 프로필 변경으로 만든 GOAL_CHANGE의 근거 id. 이전 사다리 id와 새 프로필 목표로 결정적으로 생성. 대기 예약 id가 아님 |
-| appliedProfileGoal | AppliedProfileGoal? | 적용한 프로필의 axis·goal(없을 수 있음)·targetDistanceMeters. 사다리 단계 목표와 구분한다. null은 이전 버전의 저장값으로, 참조 예약에서 근거를 복원 |
+| appliedProfileGoal | AppliedProfileGoal? | 적용한 프로필의 axis·goal(없을 수 있음)·targetDistanceMeters. 사다리 스테이지 목표와 구분한다. null은 이전 버전의 저장값으로, 참조 예약에서 근거를 복원 |
 | basisRunId | Id? | GOAL_CHANGE에서 쓴 근거 기록(최근 통과 도전 또는 측정 run). 측정 근거면 measurementId도 함께 |
 | basisMeasurementId | Id? | 근거가 측정이면 필수 |
 | firstStageNumber | Int | ≥1. FIRST_ASSESSMENT는 1, 교체는 적용 당시 current + 1 |
 | firstStageGoal | Goal | FR-010 범위 안. 축에 맞는 필드만(DURATION: durationMs, DISTANCE: distanceMeters, RECORD: distanceMeters + targetTimeMs). WEIGHT 사다리는 만들지 않음 |
 | firstPaceRange | PaceRange | 0 < fast ≤ slow |
-| maxStageNumber | Int | `firstStageNumber + 29`와 더 어려운 다음 목표가 없어지는 단계 중 먼저 오는 번호. 사다리 생성 시 계산해 저장 |
+| maxStageNumber | Int | `firstStageNumber + 29`와 더 어려운 다음 목표가 없어지는 스테이지 중 먼저 오는 번호. 사다리 생성 시 계산해 저장 |
 | ruleVersion | String | 생성 당시 `StageRuleConfig.ruleVersion` |
 | createdAt, appliedAt | Instant, Instant | 생성 시각, 실제 적용 시각(첫 측정은 선택 확정, 재측정은 출발, 목표 변경은 다음 조회·출발 준비) |
 | revision, updatedAt | Long, Instant | 서버 발급 |
@@ -46,19 +46,19 @@
 
 ### LadderStep (값 타입, 저장 안 함)
 
-`LadderCalculator.stepAt(ladder, n)`의 결과. `n ∈ [firstStageNumber, maxStageNumber]`이며 사다리당 단계 수는 1~30개다. 범위 밖 조회는 단계가 없다.
+`LadderCalculator.stepAt(ladder, n)`의 결과. `n ∈ [firstStageNumber, maxStageNumber]`이며 사다리당 스테이지 수는 1~30개다. 범위 밖 조회는 스테이지가 없다.
 
 | 필드 | 타입 | 계산 |
 | --- | --- | --- |
 | stageNumber | Int | n |
 | maintenanceGoal | Goal | 첫 목표 + (n − first) × 증가분, FR-010 범위로 자름 |
 | challengeGoal | Goal? | `stepAt(n+1).maintenanceGoal`. n = maxStageNumber면 null |
-| paceRange | PaceRange | RECORD: 중심 = 목표 기록 ÷ 목표 거리, 폭 = 첫 단계 폭. 그 외: firstPaceRange |
+| paceRange | PaceRange | RECORD: 중심 = 목표 기록 ÷ 목표 거리, 폭 = 시작 스테이지 폭. 그 외: firstPaceRange |
 | isMaxStage | Boolean | n == maxStageNumber |
 
 같은 사다리 안에서 `stepAt(n).challengeGoal == stepAt(n+1).maintenanceGoal`(FR-006).
 
-## 2. WeeklyRunGuide (004 신규, spec "주간 달리기 안내")
+## 2. WeeklyRunGuide (004 신규, spec "주간 러닝 안내")
 
 저장: Room `weekly_run_guides` + `weekly_run_guide_runs`, PostgreSQL `weekly_run_guides`(run 목록은 uuid[] 열). PK `(userId, weekStart)`.
 
@@ -77,7 +77,7 @@
 
 상태 전이: 행 생성(그 주 첫 평가) → `recognizedRunIds`에 runId 추가(판정 반영 때, 늦게 온 기록 포함) → 끝. 행 삭제·runId 제거는 없다. 서버 병합은 runId 합집합, `weeklyFrequency`·`slotKinds`·`axis`는 먼저 저장된 값을 유지한다.
 
-다음 회차의 기본 종류: `slotIndex = completedRuns + 1`. `slotIndex ≤ N`이면 `slotKinds[slotIndex−1]`, 넘으면 MAINTENANCE(research §10).
+다음 러닝의 기본 종류: `slotIndex = completedRuns + 1`. `slotIndex ≤ N`이면 `slotKinds[slotIndex−1]`, 넘으면 MAINTENANCE(research §10).
 
 ## 3. StageState 갱신 규칙 (001 §4)
 
@@ -87,20 +87,20 @@
 | 주 전환(월요일 평가) | weeklyCompletedRuns = 이번 주 guide의 completedRuns(보통 0), belongingWeek = 이번 주. current는 그대로(FR-005) |
 | 판정 반영: 인정 | run의 belongingWeek가 이번 주면 weeklyCompletedRuns 갱신 |
 | 판정 반영: 승급 | 조건(같은 ladderId, PASSED, challengeStageNumber > current)이면 current = challengeStageNumber, reachedAt = finalizedAt, goals·targetPace = `stepAt(current)`. 조건이 안 맞으면 변경 없음(FR-031) |
-| 사다리 교체 | ladderId·firstStageNumber·firstStageGoal = 새 사다리, current = firstStageNumber, reachedAt = appliedAt, goals = `stepAt(current)`. 재측정이면 assessmentId 갱신. 재측정 교체는 스테이지 달리기 출발과 워치만 전달의 `prepareStart`에서 적용한다 |
+| 사다리 교체 | ladderId·firstStageNumber·firstStageGoal = 새 사다리, current = firstStageNumber, reachedAt = appliedAt, goals = `stepAt(current)`. 재측정이면 assessmentId 갱신. 재측정 교체는 스테이지 러닝 출발과 워치만 전달의 `prepareStart`에서 적용한다 |
 
-최고 단계에서 `challengeGoal`은 null이다(001 계약 1.1.0, FR-010). current는 어떤 이벤트에서도 줄지 않는다. 사다리 교체는 번호가 current + 1이므로 역시 줄지 않는다.
+최고 스테이지에서 `challengeGoal`은 null이다(001 계약 1.1.0, FR-010). current는 어떤 이벤트에서도 줄지 않는다. 사다리 교체는 번호가 current + 1이므로 역시 줄지 않는다.
 
-## 4. 달리기별 선택 (값 타입, 저장 안 함)
+## 4. 러닝별 선택 (값 타입, 저장 안 함)
 
 ### RunSelection
 
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
-| kind | `MAINTENANCE` / `CHALLENGE` / `INTERVAL` | CHALLENGE는 최고 단계면 선택 불가(FR-010) |
+| kind | `MAINTENANCE` / `CHALLENGE` / `INTERVAL` | CHALLENGE는 최고 스테이지면 선택 불가(FR-010) |
 | stage | `Current` / `Lower(n)` | CHALLENGE는 항상 Current로 정규화. Lower(n)은 `firstStageNumber ≤ n < current`(FR-028) |
 
-INTERVAL을 고른 상태에서 CHALLENGE로 바꾸면 인터벌 선택과 구성 정보를 버린다(FR-023). 기본 선택은 매번 `stage = Current`이며 낮은 단계를 이어 쓰지 않는다(FR-029).
+INTERVAL을 고른 상태에서 CHALLENGE로 바꾸면 인터벌 선택과 구성 정보를 버린다(FR-023). 기본 선택은 매번 `stage = Current`이며 낮은 스테이지를 이어 쓰지 않는다(FR-029).
 
 ### ResolvedRunTarget
 
@@ -114,8 +114,8 @@ INTERVAL을 고른 상태에서 CHALLENGE로 바꾸면 인터벌 선택과 구�
 | currentStageNumber | Int | currentStageNumber |
 | selectedStageNumber | Int | selectedStageNumber(CHALLENGE면 current) |
 | challengeStageNumber, challengeGoal | Int?, Goal? | CHALLENGE만 current + 1과 그 목표 |
-| goal | Goal | goalSnapshot.goal(MAINTENANCE·INTERVAL = 선택 단계 유지 목표, CHALLENGE = 도전 목표) |
-| paceRange | PaceRange | targetPace(CHALLENGE면 대상 단계 범위) |
+| goal | Goal | goalSnapshot.goal(MAINTENANCE·INTERVAL = 선택 스테이지 유지 목표, CHALLENGE = 도전 목표) |
+| paceRange | PaceRange | targetPace(CHALLENGE면 대상 스테이지 범위) |
 | intervalStyle | `STANDARD` / `WALK_RUN` / null | INTERVAL만. profile.experience = NEW면 WALK_RUN(FR-024). 구성은 007 |
 
 ## 5. 판정 영역 작성 규칙 (001 §6 Judgement)
@@ -139,10 +139,10 @@ INTERVAL을 고른 상태에서 CHALLENGE로 바꾸면 인터벌 선택과 구�
 
 | 규칙 | FR |
 | --- | --- |
-| 단계 번호 ≥ 1, 교체 시작 번호 = 적용 직전 current + 1 | FR-005, FR-034 |
+| 스테이지 번호 ≥ 1, 교체 시작 번호 = 적용 직전 current + 1 | FR-005, FR-034 |
 | 목표 범위 1~120분 / 100m~42.195km / 최저 1초 | FR-010 |
-| 낮은 단계 = 현재 사다리 첫 단계 이상 current 이하 | FR-028, FR-014 |
-| 도전 대상 = current + 1, 최고 단계면 없음 | FR-019, FR-020 |
+| 낮은 스테이지 = 현재 사다리 시작 스테이지 이상 current 이하 | FR-028, FR-014 |
+| 도전 대상 = current + 1, 최고 스테이지면 없음 | FR-019, FR-020 |
 | 인터벌은 kind = MAINTENANCE 자리에서만, CHALLENGE와 동시 불가 | FR-023 |
 | 측정 run은 guide·승급에서 제외 | FR-017 |
 | 승급 조건: CHALLENGE + 완료 + report.passed + 같은 사다리 + 대상 > current | FR-011, FR-012, FR-021, FR-031 |

@@ -10,7 +10,7 @@
 
 - 오늘의 유효한 request·snapshot이 없으면 WATCH 시작을 막고 휴대폰 시작 화면에서 다시 준비하도록 안내한다.
 - request와 snapshot의 `runId`가 없거나 다르거나, snapshot 날짜가 watch 시작 시각을 snapshot의 `zoneId`로 바꾼 날짜와 다르면 저장·시작하지 않는다.
-- 013은 단계·목표·선택 가능 범위·`runId`·snapshot을 자체 생성하거나 수신 시점에 다시 계산하지 않는다.
+- 013은 스테이지·목표·선택 가능 범위·`runId`·snapshot을 자체 생성하거나 수신 시점에 다시 계산하지 않는다.
 
 ## 3. 완료 기록
 
@@ -34,9 +34,9 @@ phone은 001 `RunRepository.start`에 같은 `runId`와 snapshot을 넘기고 tr
 
 phone 저장 뒤 008 피로, 009 GAP·통과 판정, 004 주간 진행, 012 연속 기록을 snapshot의 소속 주 기준으로 실행한다. 복구 화면이나 측정 후 선택이 대기 중이면 그것을 먼저 보여 준 뒤 WATCH 결과를 연다.
 
-## 6. 계정 삭제
+## 6. 탈퇴
 
-- 계정 삭제는 run 제어 명령과 분리된 `DeleteAccountData(deletionRequestId, protocolVersion)`로 보낸다. `runId`와 `commandSeq`를 요구하지 않는다.
+- 탈퇴는 run 제어 명령과 분리된 `DeleteAccountData(deletionRequestId, protocolVersion)`로 보낸다. `runId`와 `commandSeq`를 요구하지 않는다.
 - phone은 삭제 요청 ID, 대상 watch node, 전송 상태, 다음 재시도 시각만 사용자 데이터와 분리된 기기 저장소에 보관한다. 계정 식별자·심박·체중은 tombstone에 넣지 않는다.
 - watch가 오프라인이면 phone은 요청을 `PENDING`으로 유지하고 재연결마다 같은 ID로 다시 보낸다.
 - phone 앱 프로세스가 종료돼 있어도 `PENDING`이 남아 있는 동안은 주기 작업(15분)으로 같은 ID를 다시 보낸다. 남은 요청이 없으면 주기 작업을 끈다.

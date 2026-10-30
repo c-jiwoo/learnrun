@@ -1330,7 +1330,7 @@ private fun PreviewLabel(
     stage: Int,
 ) {
     Text(
-        text = if (role == StageIslandRole.CURRENT) "현재 ${stage}단계" else "${stage}단계",
+        text = if (role == StageIslandRole.CURRENT) "현재 스테이지 $stage" else "스테이지 $stage",
         style = LearnRunTheme.typography.labelSmall,
     )
     Text(text = "${10 + 2 * stage}분", style = LearnRunTheme.typography.micro)

@@ -133,7 +133,7 @@ class ChallengeRecommendationIndependenceTest {
     @TestFactory
     fun `추천과 독립된 선택도 실제 다음 단계가 없는 최고 단계에서는 거절한다`(): List<DynamicTest> =
         listOf(
-            "사다리 30단계" to ladder(firstGoal(Axis.DURATION)),
+            "사다리 스테이지 30" to ladder(firstGoal(Axis.DURATION)),
             "시간 상한" to ladder(Goal(Axis.DURATION, durationMs = 7_200_000L)),
         ).map { (name, ladder) ->
             DynamicTest.dynamicTest(name) {
