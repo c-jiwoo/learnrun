@@ -1,4 +1,4 @@
-@file:UseSerializers(UuidSerializer::class)
+@file:UseSerializers(UuidSerializer::class, InstantSerializer::class)
 
 package com.learnrun.core.data.network
 
@@ -10,6 +10,7 @@ import com.learnrun.core.data.network.dto.ConsentDocumentDto
 import com.learnrun.core.data.network.dto.ConsentRecordDto
 import com.learnrun.core.data.network.dto.ConsentViewDto
 import com.learnrun.core.data.network.dto.ConsentWithdrawDto
+import com.learnrun.core.data.network.dto.DataResetReceiptDto
 import com.learnrun.core.data.network.dto.DeletionChallengeDto
 import com.learnrun.core.data.network.dto.DeletionReceiptDto
 import com.learnrun.core.data.network.dto.EffectiveConsentDto
@@ -35,6 +36,7 @@ import com.learnrun.core.data.network.dto.SectionRevisionsDto
 import com.learnrun.core.data.network.dto.TokenPairDto
 import com.learnrun.core.data.network.dto.TrackingDto
 import com.learnrun.core.data.network.dto.UserDto
+import com.learnrun.core.data.network.dto.InstantSerializer
 import com.learnrun.core.data.network.dto.UuidSerializer
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.SystemClock
@@ -85,6 +87,8 @@ class FakeFoundationApi(
         LOGOUT,
         CREATE_DELETION_CHALLENGE,
         DELETE_ACCOUNT,
+        CREATE_DATA_RESET_CHALLENGE,
+        RESET_DATA,
         GET_PROFILE,
         PATCH_PROFILE,
         GET_CONSENT_DOCUMENTS,
@@ -121,6 +125,8 @@ class FakeFoundationApi(
     private val runChangeSeqs = mutableMapOf<UUID, Long>()
     private var changeSeq = 0L
     private var deletionToken: String? = null
+    private var resetToken: String? = null
+    private var dataResetAt: Instant? = null
 
     private val documents =
         linkedMapOf(
@@ -133,26 +139,7 @@ class FakeFoundationApi(
     private var profile =
         ProfileDto(
             userId = userId,
-            fields =
-                ProfileFieldsDto(
-                    nickname = "러너",
-                    experience = null,
-                    continuousRunAnswerMinutes = null,
-                    axis = null,
-                    targetDistanceMeters = null,
-                    goal = null,
-                    weeklyFrequency = null,
-                    currentWeightKg = null,
-                    birthYear = null,
-                    defaultRunMode = "PHONE",
-                    defaultPhonePosition = null,
-                    autoPause = true,
-                    notificationTime = null,
-                    notificationDays = emptyList(),
-                    friendNotificationPublic = false,
-                    friendNotificationReceive = true,
-                    friendSharePromptedAt = null,
-                ),
+            fields = defaultProfileFields("러너"),
             watchConnected = false,
             revision = 0,
             updatedAt = Instant.EPOCH,
@@ -272,6 +259,36 @@ class FakeFoundationApi(
             currentRefreshToken = null
             user = user.copy(status = "DELETION_PENDING", deletionRequestedAt = now)
             Response.success(202, DeletionReceiptDto(now, now.plus(Duration.ofDays(30))))
+        }
+
+    override suspend fun createDataResetChallenge(): Response<DeletionChallengeDto> =
+        call(Endpoint.CREATE_DATA_RESET_CHALLENGE) {
+            val token = UUID.randomUUID().toString()
+            resetToken = token
+            Response.success(201, DeletionChallengeDto(token, clock.now().plusSeconds(300)))
+        }
+
+    /**
+     * 서버 AccountResetService처럼 계정·닉네임·동의는 남기고 기록·기반 상태·프로필 값을 지운다. 세션은 그대로다.
+     * 같은 fake 서버 파일을 쓰는 온보딩·스테이지 fake도 [FakeServerStore.dataReset]으로 비운다.
+     */
+    override suspend fun resetData(confirmationToken: String): Response<DataResetReceiptDto> =
+        resetFoundation(confirmationToken).also { if (it.isSuccessful) store?.dataReset() }
+
+    private fun resetFoundation(confirmationToken: String): Response<DataResetReceiptDto> =
+        call(Endpoint.RESET_DATA) {
+            if (confirmationToken != resetToken) return@call error(422, "DATA_RESET_CONFIRMATION_INVALID")
+            val now = clock.now()
+            resetToken = null
+            dataResetAt = now
+            runs.clear()
+            runChangeSeqs.clear()
+            appliedMutations.clear()
+            profileMutations.clear()
+            profile =
+                profile.copy(fields = defaultProfileFields(user.nickname), watchConnected = false, revision = 0, updatedAt = now)
+            foundation = FoundationStateDto(0, now, null)
+            Response.success(DataResetReceiptDto(now))
         }
 
     override suspend fun getProfile(): Response<ProfileViewDto> =
@@ -394,6 +411,7 @@ class FakeFoundationApi(
                 tokenSeq = tokenSeq,
                 currentRefreshToken = currentRefreshToken,
                 deletionToken = deletionToken,
+                dataResetAt = dataResetAt,
                 user = user,
                 profile = profile,
                 foundation = foundation,
@@ -423,6 +441,7 @@ class FakeFoundationApi(
         tokenSeq = state.tokenSeq
         currentRefreshToken = state.currentRefreshToken
         deletionToken = state.deletionToken
+        dataResetAt = state.dataResetAt
         user = state.user
         profile = state.profile
         foundation = state.foundation
@@ -441,7 +460,7 @@ class FakeFoundationApi(
         tokenSeq += 1
         val refresh = "fake-refresh-$tokenSeq"
         currentRefreshToken = refresh
-        return TokenPairDto("fake-access-$tokenSeq", refresh, "Bearer", 900, userId, accountHint)
+        return TokenPairDto("fake-access-$tokenSeq", refresh, "Bearer", 900, userId, accountHint, dataResetAt)
     }
 
     private fun addConsent(
@@ -627,6 +646,8 @@ class FakeFoundationApi(
         val tokenSeq: Int,
         val currentRefreshToken: String?,
         val deletionToken: String?,
+        // 001 US7. 이전 빌드가 저장한 파일에는 없다.
+        val dataResetAt: Instant? = null,
         val user: UserDto,
         val profile: ProfileDto,
         val foundation: FoundationStateDto,
@@ -642,6 +663,28 @@ class FakeFoundationApi(
 
     private companion object {
         const val STORE_NAME = FakeServerStore.FOUNDATION
+
+        fun defaultProfileFields(nickname: String) =
+            ProfileFieldsDto(
+                nickname = nickname,
+                experience = null,
+                continuousRunAnswerMinutes = null,
+                axis = null,
+                targetDistanceMeters = null,
+                goal = null,
+                weeklyFrequency = null,
+                currentWeightKg = null,
+                birthYear = null,
+                defaultRunMode = "PHONE",
+                defaultPhonePosition = null,
+                autoPause = true,
+                notificationTime = null,
+                notificationDays = emptyList(),
+                friendNotificationPublic = false,
+                friendNotificationReceive = true,
+                friendSharePromptedAt = null,
+            )
+
         val READS =
             setOf(
                 Endpoint.CREATE_AUTH_CHALLENGE,

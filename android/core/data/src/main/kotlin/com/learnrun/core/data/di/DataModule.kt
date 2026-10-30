@@ -7,6 +7,7 @@ import com.learnrun.core.data.auth.AuthRepositoryImpl
 import com.learnrun.core.data.auth.ForegroundActivityTracker
 import com.learnrun.core.data.auth.GoogleCredentialAdapter
 import com.learnrun.core.data.auth.LogoutHook
+import com.learnrun.core.data.auth.SharedPrefsDataResetMarkers
 import com.learnrun.core.data.auth.TokenStore
 import com.learnrun.core.data.db.StorageSpace
 import com.learnrun.core.data.db.UserDatabaseProvider
@@ -202,6 +203,7 @@ object DataModule {
         credentials: GoogleCredentialAdapter,
         deletionHooks: Set<@JvmSuppressWildcards AccountDeletionHook>,
         logoutHooks: Set<@JvmSuppressWildcards LogoutHook>,
+        @ApplicationContext context: Context,
     ): AuthRepositoryImpl =
         AuthRepositoryImpl(
             api,
@@ -214,6 +216,10 @@ object DataModule {
             CoroutineScope(SupervisorJob() + Dispatchers.IO),
             deletionHooks = deletionHooks.toList(),
             logoutHooks = logoutHooks.toList(),
+            resetMarkers =
+                SharedPrefsDataResetMarkers(
+                    context.getSharedPreferences(SharedPrefsDataResetMarkers.PREFS_NAME, Context.MODE_PRIVATE),
+                ),
         )
 }
 
