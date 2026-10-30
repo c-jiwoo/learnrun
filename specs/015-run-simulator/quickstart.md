@@ -144,3 +144,30 @@ python scripts/simulator_connect.py --package com.learnrun.fake
 ## 결과 기록
 
 각 실행에 시나리오 revision/hash·seed·앱/규칙/생성기 버전·기기/API·배속·실제 소요 시간·입력 digest·최종 sequence·첫 불일치·SAMPLE/통합 구분을 남긴다. 반영 모드 실행은 저장 공간·시작 상태·Δ도 남긴다. SC-001~014 각각 PASS/FAIL/미검증을 기록한다. 6종의 기대 항목이 모두 비교되고 의존 기능이 실제 연결된 뒤에만 SC-009를 PASS로 바꾼다.
+### 2026-10-29~30 US4·US5(T112)
+
+환경: 에뮬레이터 learnrun31(API 31, Pixel, x86_64), fakeDebug 0.1.0, 시나리오 revision 1·seed 1·생성기 simulator-1·규칙 tracking-1, 60x. 실기기는 쓰지 않았다(실기기 미검증). 실제 소요 시간은 "실행 시작" 탭부터 화면에 재생 완료가 보일 때까지다.
+
+| 실행 | 저장 공간·시작 상태 | 실제 소요 | 최종 sequence | 판정 | 첫 불일치·비고 |
+| --- | --- | --- | --- | --- | --- |
+| normal-run | TEST | 31.3초 | 2077 | PASSED 8/8 | 없음 |
+| pace-excursion | TEST | 31.2초 | 2089 | PASSED | 없음 |
+| interval-run | TEST | 31.1초 | 2214 | PASSED 13/13 | 없음 |
+| late-fatigue | TEST | 34.6초 | 2394 | PASSED 6/6 | 없음 |
+| gps-outage | TEST | 30.9초 | 2073 | PASSED 8/8 | 없음 |
+| watch-reconnect | TEST | 31.0초 | 2078 | FAILED | 26:00 live-heart-rate-gap 기대 1499·실제 0. 연결된 워치가 없어 013 워치 시작 확인이 휴대폰 방식으로 바꿔 시작했다(기록 mode=PHONE). 가상 워치 입력 1,561건은 공급됐다. JVM 하네스는 통과 |
+| first-assessment | REFLECT·CURRENT_ACCOUNT | 21.4초 | 1237 | NOT_COMPARED(CURRENT_ACCOUNT) | Δ=9일 18:02:21, 기록 2026-10-30 |
+| normal-run ×2 | REFLECT·CURRENT_ACCOUNT | 36.5초·36.7초 | 2164·2157 | NOT_COMPARED(CURRENT_ACCOUNT) | Δ=9일 17:53:47·17:54:47, 기록 2026-10-30 |
+
+판정은 모든 실행에서 재생 완료가 보인 뒤 약 2.3초(화면 읽기 포함) 안에 앱에 보였다. 웹 판정·API(`/executions/{id}/judgement`)가 앱과 같은 것은 2026-10-29 normal-run에서 확인했다. 입력 digest는 앱 실행 로그에 남지 않아 이 표에는 없다(앱 재생 digest 비교는 T076).
+
+- SC-010: 기본 6종 중 5종 PASS(앱 판정 = JVM 기대). watch-reconnect는 FAIL. 원인은 시뮬레이터가 013 워치 시작 확인을 가상으로 대신하지 않아 연결된 워치가 없으면 휴대폰 방식으로 시작하는 것이다(후속 과제). 손 대조는 `JudgementParityTest`(JVM 경로 = 앱 경로 판정)로 대신했다.
+- SC-011: PASS. `scripts/simulator_connect.py` 한 번으로 브라우저가 열리고 토큰 입력 없이 접속됐다. 주소창에 `#token=`이 남지 않았고 스크립트 출력에 토큰이 없다(2026-10-29, 브라우저는 개발자가 확인).
+- SC-012: PASS. 반영한 유지 달리기 2건이 본 앱 기록·결과(통과, +10 XP)·스테이지·연속 기록 화면에 보이고 날짜는 실행한 날(2026-10-30)이다. 두 번째 반영 뒤에도 첫 기록은 바뀌지 않았다. 알려진 한계: 15분 첫 측정 직후 26분 normal-run을 반영하면 normal-run 시작 시각(23:53Z)이 첫 측정(00:02Z)보다 앞선다(research §14).
+- SC-013: PASS. 되돌린 뒤 계정 DB 61개 테이블 중 기록·측정·스테이지·사다리·outbox·프로필 등 58개가 백업과 같고, 나머지 3개는 DB를 다시 열 때 앱이 다시 계산한 파생 값(권한 관찰 시각, 알림 설정 수정 시각, 연속 기록 재계산 best_streak 0→1)이다. 가짜 서버 상태 파일 3개는 백업과 해시가 같다. TEST 실행 앞뒤 운영 DB 기록·측정·스테이지·outbox·프로필 개수와 값이 같다.
+- SC-014: PASS. 측정 전 계정에서 first-assessment 반영 → 본 앱 첫 측정 결과(15:00, 2.07km, 7'15") → 체감 강도 → "도시 1단계에서 출발해요" → 스테이지 홈(현재 1단계).
+- 8절 4번: 스테이지 없는 계정에서 normal-run을 시나리오 초기 상태로 반영하면 판정은 TEST와 같은 항목 결과(8/8 PASS)지만, 시나리오 스테이지가 서버 규칙을 거치지 않아 가짜 서버가 사다리를 STAGE_RULE_VIOLATION으로 거절하고 뒤 기록이 대기한다. 되돌리기로 모두 정리된다(2026-10-29, research §14).
+- 8절 6번 거절: 이전 백업 덮어쓰기 확인 창, 반영 실행 중 되돌리기·저장 공간 변경이 막히는 것을 기기에서 확인했다. 본 앱 달리기 중 시작·백업 실패·부팅 경과 부족은 단위 테스트(`ReflectModeSessionTest`·`OperationalBackupTest`·`ScenarioClockShiftTest`)로만 확인했다(기기 미검증).
+- 8절 7번 serverDebug 반영 모드: 미검증(개발 서버 테스트 계정 필요). 전송 확인·스테이지 시나리오 거절은 단위 테스트로 확인했다.
+- 8절 8번 반영 실행 강제 종료 뒤 복구: 기본 시나리오에 `recovery.resumeAtMs`가 없어 기기에서는 미검증. `ReflectModeSessionTest`(반영 복구)로 운영 DB에서 복구 대기·옮긴 시계·백업 유지를 확인했다.
+- 릴리스 누출: `:app:verifySimulatorExcludedFromRelease` 통과(APK 1개, runtime 구성요소 247개). release lint(lintVital)는 `com.kakao.maps.open:android:2.15.2` 의존성 잠금 문제로 실패해 빼고 돌렸다(시뮬레이터와 무관한 기존 문제).

@@ -41,7 +41,7 @@ class GmsFeedbackProviderContractTest extends FeedbackProviderContractTest {
   @Override
   protected FeedbackProvider failingToConnect() {
     MockWebServer server = server();
-    String endpoint = server.url("/chat/completions").toString();
+    String endpoint = server.url("/v1/responses").toString();
     try {
       server.shutdown();
     } catch (IOException e) {
@@ -58,7 +58,7 @@ class GmsFeedbackProviderContractTest extends FeedbackProviderContractTest {
   protected GmsFeedbackProvider provider(MockResponse response) {
     MockWebServer server = server();
     server.enqueue(response);
-    return new GmsFeedbackProvider(config(server.url("/chat/completions").toString()), mapper);
+    return new GmsFeedbackProvider(config(server.url("/v1/responses").toString()), mapper);
   }
 
   protected MockWebServer server() {
@@ -79,8 +79,13 @@ class GmsFeedbackProviderContractTest extends FeedbackProviderContractTest {
 
   protected String envelope(String content) {
     var root = mapper.createObjectNode();
+    root.put("object", "response");
     root.put("model", "test-model");
-    root.putArray("choices").addObject().putObject("message").put("content", content);
+    var output = root.putArray("output");
+    // 추론 모델은 message 앞에 reasoning 항목을 둔다. adapter는 message의 output_text만 읽어야 한다.
+    output.addObject().put("type", "reasoning").putArray("summary");
+    var message = output.addObject().put("type", "message").put("role", "assistant");
+    message.putArray("content").addObject().put("type", "output_text").put("text", content);
     return root.toString();
   }
 }

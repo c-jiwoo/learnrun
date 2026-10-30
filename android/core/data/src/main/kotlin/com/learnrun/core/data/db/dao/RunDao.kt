@@ -161,6 +161,17 @@ abstract class RunDao {
         state: SyncState,
     )
 
+    /**
+     * run 영역 outbox 행은 모두 ack됐는데 등록 종류 행(010 반응)만 남아 PENDING에 묶인 run을 SYNCED로 되돌린다. 이전 버전의 ack 판정이
+     * 등록 종류 행까지 세어 생긴 상태다. run 영역 행이 하나라도 남았거나 등록 종류 행이 없는 run은 건드리지 않는다.
+     */
+    @Query(
+        "UPDATE runs SET sync_state = 'SYNCED' WHERE sync_state = 'PENDING' " +
+            "AND NOT EXISTS (SELECT 1 FROM outbox o WHERE o.entity_id = runs.id AND o.kind = 'RUN') " +
+            "AND EXISTS (SELECT 1 FROM outbox o WHERE o.entity_id = runs.id AND o.kind = 'REGISTERED')",
+    )
+    abstract suspend fun markSyncedWithoutRunOutbox(): Int
+
     /** 전송 중에 프로세스가 죽어 남은 SYNCING을 되돌린다(data-model 16절). */
     @Query("UPDATE runs SET sync_state = 'PENDING' WHERE sync_state = 'SYNCING'")
     abstract suspend fun recoverSyncing(): Int
