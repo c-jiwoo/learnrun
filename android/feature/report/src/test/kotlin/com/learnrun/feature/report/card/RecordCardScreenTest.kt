@@ -162,7 +162,7 @@ class RecordCardScreenTest {
         var auto: CardImage? = null
         host(viewModel(), pickAnswer = null, onAuto = { auto = it })
 
-        composeRule.onNodeWithText("3단계").assertExists()
+        composeRule.onNodeWithText("스테이지 3").assertExists()
         composeRule.onNodeWithText("30:00").assertExists()
         composeRule.onNodeWithText("목표 페이스로 달린 시간 88%").assertExists()
         listOf("37.5", "127.0", "러너", "경로", "출발", "도착").forEach {

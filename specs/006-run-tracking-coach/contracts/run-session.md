@@ -1,16 +1,16 @@
 # RunSession 계약 1.3.0
 
-1.3.0(2026-10-29): 006 달리기 화면이 `policyView`를 그리는 위치(정책 slot 배치)를 적는다. 인터페이스 타입은 바뀌지 않는다.
+1.3.0(2026-10-29): 006 러닝 화면이 `policyView`를 그리는 위치(정책 slot 배치)를 적는다. 인터페이스 타입은 바뀌지 않는다.
 
 1.2.0(2026-10-22): 005 US3 GPS 인계를 위해 시작 성공에 해당 추적 구독의 OS 위치 요청 등록 완료 확인을 포함한다. 요청·응답 타입은 유지한다.
 
-진행 중 달리기의 상태를 읽고 조작하는 `core/domain/tracking` 공개 인터페이스다. 007·008·013·003과 006 화면이 쓴다. 001 [android-interfaces.md](../../001-foundation/contracts/android-interfaces.md)의 표현 규칙(`Flow`, `suspend` + `DomainResult`, 주입한 `Clock`)을 따른다. 아래 signature는 계약이며 구현 코드가 아니다.
+진행 중 러닝의 상태를 읽고 조작하는 `core/domain/tracking` 공개 인터페이스다. 007·008·013·003과 006 화면이 쓴다. 001 [android-interfaces.md](../../001-foundation/contracts/android-interfaces.md)의 표현 규칙(`Flow`, `suspend` + `DomainResult`, 주입한 `Clock`)을 따른다. 아래 signature는 계약이며 구현 코드가 아니다.
 
 ## 읽기 — RunSessionReader
 
 | 멤버 | 타입 | 설명 |
 | --- | --- | --- |
-| `snapshot` | `StateFlow<RunSessionSnapshot?>` | 진행 중 달리기가 없으면 null. 1초마다, 그리고 상태가 바뀔 때 갱신한다. |
+| `snapshot` | `StateFlow<RunSessionSnapshot?>` | 진행 중 러닝이 없으면 null. 1초마다, 그리고 상태가 바뀔 때 갱신한다. |
 | `events` | `SharedFlow<RunEvent>` | 지난 이벤트를 다시 주지 않는다(replay 0). 놓치면 안 되는 값은 snapshot에도 있다. |
 | `samples` | `SharedFlow<RunSample>` | 채택한 1Hz 샘플. 008 판정 입력(008이 이 Flow를 받아 5초 묶음으로 바꾸는 어댑터를 만든다). buffer 120. 느린 구독자 때문에 buffer가 차면 그동안 들어온 새 샘플을 버리고, 다시 넣을 수 있게 되면 버린 개수를 `RunEvent.SamplesDropped`로 낸다(SharedFlow는 어느 구독자가 밀렸는지 알려 주지 않아 오래된 것부터 버리면서 버린 수를 셀 수 없다). |
 
@@ -91,14 +91,14 @@
 | `suggestFinish: Boolean` | 화면에 종료 제안 카드. 엔진은 종료하지 않는다(007 FR-026). |
 | `view: PolicyView?` | 화면 표시값. |
 | `wakeAtMovingMs: Long?` | 다음 1초 tick 전에 다시 불러야 할 이동 시간. 엔진은 `elapsedRealtime` 기준 coroutine 타이머로 그 시점에 `onTick`을 한 번 더 부른다. 007 구간 전환을 ±2초 안에 맞추는 데 쓴다. |
-| `disableCues: Set<TrackingCue>` | 이번 달리기에서 끌 006 기본 안내(`GOAL_COMPLETED` 등). 007은 인터벌 중 `GOAL_COMPLETED`를 끈다. |
+| `disableCues: Set<TrackingCue>` | 이번 러닝에서 끌 006 기본 안내(`GOAL_COMPLETED` 등). 007은 인터벌 중 `GOAL_COMPLETED`를 끈다. |
 | `state: PolicyState` | 다음 상태. 엔진이 중간 저장한다. |
 
 정책은 `RunSessionController`를 직접 부르지 않는다. 일시정지 동안 엔진은 `onTick`의 이동 시간을 늘리지 않으므로, 이동 시간 기준으로 동작하는 정책(007 구간 타이머)은 따로 멈출 필요가 없다.
 
 ## 화면 — 정책 slot 배치
 
-006 `RunScreen`은 `policySlot: @Composable (PolicyView) -> Unit`을 받고, 앱(`RunPolicySlot`)이 정책별 화면 조각을 꽂는다. 006은 다른 feature 모듈을 참조하지 않는다. 목표 달성(`GOAL`)·종료 확인(`END`)·위치 끊김(`LOST`) 화면이면 아래 카드 대신 그 화면 카드를 그린다. 측정 달리기(`policyView`가 `AssessmentHudState`이고 `assessmentSlot`이 있음)는 `policySlot`을 쓰지 않고 `assessmentSlot`과 보조 지표 카드를 그린다.
+006 `RunScreen`은 `policySlot: @Composable (PolicyView) -> Unit`을 받고, 앱(`RunPolicySlot`)이 정책별 화면 조각을 꽂는다. 006은 다른 feature 모듈을 참조하지 않는다. 목표 달성(`GOAL`)·종료 확인(`END`)·위치 끊김(`LOST`) 화면이면 아래 카드 대신 그 화면 카드를 그린다. 측정 러닝(`policyView`가 `AssessmentHudState`이고 `assessmentSlot`이 있음)는 `policySlot`을 쓰지 않고 `assessmentSlot`과 보조 지표 카드를 그린다.
 
 달리는 중·멈춤 카드는 위에서부터 다음 순서로 쌓는다.
 
@@ -108,7 +108,7 @@
 | 멈춤(`PAUSED`) | 멈춤 카드 → 멈춤 안내 → 멈춤 보조 지표(거리·평균 페이스·경과 시간). `policySlot`은 그리지 않는다 | 멈춤 카드를 쓰지 않고 `policySlot`(구간 카드) → 다음 구간 한 줄이 붙은 보조 지표. 페이스 카드만 뺀다 |
 
 - 인터벌이면 `policySlot`이 남은 시간 카드 자리를 대신한다. 남은 시간·몇 번째/전체·목표 심박은 구간 카드가 보이고, 빠른 구간 목표 페이스 범위는 006 페이스 카드가 `targetPace`로 보인다.
-- 지도 머리 말풍선은 멈춤·자동 멈춤·목표 달성·위치 끊김이 아니면 인터벌일 때 "구간 이름 n / N"(`IntervalView.label`·`index`·`total`)을, 아니면 지금 연속 시간을 보인다. 인터벌이면 음성 안내 말풍선을 지도 왼쪽 위에 둔다.
+- 지도 머리 말풍선은 멈춤·자동 일시정지·목표 달성·위치 끊김이 아니면 인터벌일 때 "구간 이름 n / N"(`IntervalView.label`·`index`·`total`)을, 아니면 지금 연속 시간을 보인다. 인터벌이면 음성 안내 말풍선을 지도 왼쪽 위에 둔다.
 
 ## 보장
 

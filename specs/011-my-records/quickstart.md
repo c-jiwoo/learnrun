@@ -32,7 +32,7 @@
 | `EMPTY_BEFORE_ASSESSMENT` | run 없음, stage 없음 | 첫 측정 안내와 005 측정 시작 경로. 온보딩 미완료면 002로 |
 | `NOT_UPLOADED` | syncState=PENDING인 run 1개 | "아직 올라가지 않음" 배지, 집계에는 1회 포함 |
 | `NEW_RESULT` | 워치에서 넘어온 run 1개, 열람 기록 없음 | "새 결과" 표시. 상세 1회 진입 후 사라짐. 전체 복원 run에는 표시 없음 |
-| `PAST_LOWER_STAGE` | snapshot current=6·selected=5, 현재 stage 8 | 상세에 당시 6단계·선택 5단계·당시 목표 |
+| `PAST_LOWER_STAGE` | snapshot current=6·selected=5, 현재 stage 8 | 상세에 당시 스테이지 6·선택 스테이지 5·당시 목표 |
 | `LATE_RPE` | perceivedExertion=null 도전 run(PASSED, promotionApplied=true) | 상세에서 3 입력 → report만 갱신, judgement·promotionApplied·사다리 불변 |
 | `LATE_FEEDBACK` | 010 상태 READY / HIDDEN / NOT_GENERATED | READY 문장만 표시, HIDDEN은 문장 없음, 재열람 시 request 호출 0회 |
 | `REWARD_HEADER` | 012 누적 1,240XP·연속 3주·최고 5주, 004 완료 4·N 3 | 상단 "4/3회 완료"와 012 값, 상세에 해당 run 적립 내역 |
@@ -56,9 +56,9 @@ Debug UI 측정은 병목 조사에만 쓰고 위 성능 판정과 구분한다.
 | `CADENCE_WEIGHTED` | 160SPM·10분, 180SPM·20분, 결측 10분 | 약 173.3SPM. 결측 0 대입 없음. 모두 결측이면 "측정 안 됨" |
 | `SPLIT_AVG` | 3.0km 기록, 1.4km 기록 | 1km 구간은 두 기록, 2·3km 구간은 3km 기록만. 0.4km 잔여 제외 |
 | `WEEK_BARS` | 월·수·금 run | 월·수·금만 막대, 나머지 0 |
-| `WEEK_4_OF_3` | N=3, 004 완료 4(낮은 단계·인터벌·추가 달리기 포함), 측정 1회 | "이번 주 4/3회 완료". 측정 거리는 요일별·누적 거리에 포함, 완료 수에는 없음 |
+| `WEEK_4_OF_3` | N=3, 004 완료 4(낮은 스테이지·인터벌·추가 러닝 포함), 측정 1회 | "이번 주 4/3회 완료". 측정 거리는 요일별·누적 거리에 포함, 완료 수에는 없음 |
 | `NO_RECENT` | 최근 7일 run 없음 | "최근 7일 기록이 없어요" |
-| `SUNDAY_WATCH_LATE` | 10-18(일) 23:30 시작 워치 run이 10-19에 도착, 이후 체중·단계 변경 | 10-12 주·10-18에 반영, 당시 목표·칼로리 유지(SC-008) |
+| `SUNDAY_WATCH_LATE` | 10-18(일) 23:30 시작 워치 run이 10-19에 도착, 이후 체중·스테이지 변경 | 10-12 주·10-18에 반영, 당시 목표·칼로리 유지(SC-008) |
 | `DUP_RESEND` | 같은 runId 2회 수신 + 같은 시각 다른 id 1개 | 실제 두 run만 합산·표시 |
 | `RECOGNIZED_INVARIANT` | 위 주간 fixture | 004 완료 수 = `stageRunRecognized=true` run 수 |
 | `SUMMARY_500` | run 500개(최근 7일 포함) | 화면 진입 뒤 최근 7일 카드·이번 주 카드 표시까지 1초 이내(plan Performance Goals) |
@@ -82,8 +82,8 @@ Debug UI 측정은 병목 조사에만 쓰고 위 성능 판정과 구분한다.
 | `MISSING_INFO` | 측정 configuration 또는 sustainedMs 결측 | 목록·상세에는 남고 비교 선에서 제외, 정보 부족 안내 |
 | `INVALID_REASSESS` | 무효 재측정 | 목록에 무효 이유, 비교 기준 불변 |
 | `KEEP_LADDER` | 유효 재측정 후 KEEP | 이전 점 유지, 새 측정 "최근 측정" |
-| `LOWER_STAGE_KEEP` | current 6에서 5단계 기록 유지 완료 | 성장 점 없음, 승급·도전 결과로 표시 안 함 |
-| `LATE_OLD_LADDER` | 교체 뒤 이전 사다리 도전 판정 도착 | 이전 기록 판정만 갱신, 새 사다리 단계·목표 불변 |
+| `LOWER_STAGE_KEEP` | current 6에서 스테이지 5 기록 유지 완료 | 성장 점 없음, 승급·도전 결과로 표시 안 함 |
+| `LATE_OLD_LADDER` | 교체 뒤 이전 사다리 도전 판정 도착 | 이전 기록 판정만 갱신, 새 사다리 스테이지·목표 불변 |
 | `AXIS_CHANGED` | 프로필에 새 축·목표를 저장한 직후, 004의 사다리 갱신 전 | 축·목표 예약은 새로 만들지 않는다. 성장세는 현재 사다리 축을 기본으로 쓰고, 다음 조회·출발 준비에서 사다리가 갱신되면 새 축을 기본으로 쓴다. 이전 축도 선택 가능 |
 
 ## 4. 누적 거리 비교 (US4, FR-015~020, SC-004)
@@ -100,7 +100,7 @@ Debug UI 측정은 병목 조사에만 쓰고 위 성능 판정과 구분한다.
 | `MILESTONE_RESTORE` | 서버 전체 복원으로 run 50km 수신(`RunCompleted` origin `SYNC_RESTORE`), 이정표 없음 | 이정표 생성 0건, `RESTORE` 열람 표시 |
 | `MILESTONE_ORIGIN` | 누적 40km에서 휴대폰으로 끝낸 3km run(`LOCAL_FINISH`), 같은 조건에서 워치에서 넘어온 3km run(`WATCH_TRANSFER`) | 각 경우 `FULL_MARATHON` 이정표 1개 |
 | `OTHER_USER` | 내 run 10km + 같은 기기 Room에 남은 다른 userId run 50km | 누적 10km, 다른 사용자 run으로 이정표·문구가 바뀌지 않음(FR-020) |
-| `ZERO` | 누적 0 | "첫 달리기를 하면 비교가 시작돼요" |
+| `ZERO` | 누적 0 | "첫 러닝을 하면 비교가 시작돼요" |
 
 ## 5. 앨범 (US5, FR-021~023, SC-009)
 
@@ -138,9 +138,9 @@ Debug UI 측정은 병목 조사에만 쓰고 위 성능 판정과 구분한다.
 | `TR_CONSENTED` | TRAINING 동의 후 시작한 run 1개 | 학습용 기록 1개, pseudonymKey·sourceRefKey 있음 |
 | `TR_NOT_CONSENTED` | TRAINING 미동의, AI_FEEDBACK만 동의 | 생성 0건(SC-006) |
 | `TR_BEFORE_CONSENT` | 동의 전에 시작한 run이 동의 후 도착 | 생성 0건 |
-| `TR_FIELDS` | 생성된 기록 | userId·runId·원본 사다리 식별자·닉네임·좌표·연락처·사진·원본 달리기 날짜/시각 열·키 없음(SC-006). FR-039 관리 시각은 보존. 학습 파이프라인 role로 `training_link` 조회·`training` 쓰기 불가 |
+| `TR_FIELDS` | 생성된 기록 | userId·runId·원본 사다리 식별자·닉네임·좌표·연락처·사진·원본 러닝 날짜/시각 열·키 없음(SC-006). FR-039 관리 시각은 보존. 학습 파이프라인 role로 `training_link` 조회·`training` 쓰기 불가 |
 | `TR_RESEND_SUPPLEMENT` | 같은 run 재전송, 이후 심박·체감 강도·판정 보충 | 기록 1개, `supplementedAt` 영역별 갱신, 없는 값은 null(SC-011) |
-| `TR_NEXT_LINK` | 도전 추천에 "알겠어요", 다음 run은 낮은 단계 유지 | 이전 기록 recommendation과 nextRun(kind·selectedStage) 따로 저장 |
+| `TR_NEXT_LINK` | 도전 추천에 "알겠어요", 다음 run은 낮은 스테이지 유지 | 이전 기록 recommendation과 nextRun(kind·selectedStage) 따로 저장 |
 | `TR_NEXT_ORDER` | run B(10-20)가 run A(10-21)보다 늦게 도착 | nextRun은 시작 시각순(B→A) |
 | `TR_WITHDRAW` | 기록 3개 후 철회 서버 반영 | 이후 생성·보충 0건, 24시간 안(purge job 실행 후) 기록·링크 0건(SC-007) |
 | `TR_WITHDRAW_LATE` | 철회 뒤 예전 run 재전송·보충 도착 | 생성·복원 0건(SC-011) |
@@ -148,7 +148,7 @@ Debug UI 측정은 병목 조사에만 쓰고 위 성능 판정과 구분한다.
 | `TR_VERSION_CHANGED` | TRAINING 문구 새 버전 발효, 재동의 전 run | 생성 0건 |
 | `TR_EXPIRE` | createdAt 2년 + 1일 경과(시계 이동) | 기록 삭제, 앞 기록 nextRun에서 제거. 보충이 있었어도 만료 연장 없음 |
 | `TR_FIELD_MAP` | 005 체크인(통증 2곳·피로), 006 GAP·날씨·음성 기록, 008 피로 신호·평가, 009 추천 응답이 모두 있는 run과 일부가 없는 run | 항목마다 학습용 기록 필드로 그대로 옮겨짐. 없는 값은 null이며 0·실패·통증 없음으로 바뀌지 않음(FR-029) |
-| `TR_ACCOUNT_DELETE` | 계정 삭제 요청 | 생성 즉시 중단, 001 purge(30일)에 함께 삭제. 철회가 먼저면 24시간 기한 |
+| `TR_ACCOUNT_DELETE` | 탈퇴 요청 | 생성 즉시 중단, 001 purge(30일)에 함께 삭제. 철회가 먼저면 24시간 기한 |
 
 ## 8. 동기화 API (contracts/openapi.yaml)
 
@@ -182,12 +182,12 @@ spec의 "검토용 확인 사례" 표 각 행은 위 시나리오로 검증한�
 | 직접 체중과 같은 날 늦은 HC | `WEIGHT_SAME_DAY` |
 | AI만 동의, 동의 전 시작, 철회 후 지연 | `TR_NOT_CONSENTED`, `TR_BEFORE_CONSENT`, `TR_WITHDRAW_LATE` |
 | 재전송·후속 결과, 철회·재동의 | `TR_RESEND_SUPPLEMENT`, `TR_WITHDRAW`, `TR_RECONSENT` |
-| 기록 줄이기 31분 목표, 실측 31:20, 비율 80% | `RECORD_CALCULATING` 이후 상태로 상세·성장세 확인: 실측·비율 보존, 미통과 표시 |
-| 같은 단계 두 도전 통과, 승급 반영 하나 | `REWARD_HEADER` 변형: 012 적립 내역을 그대로 표시, 조회로 지급 0건 |
+| 기록 줄이기 31분 목표, 실측 31:20, 비율 80% | `RECORD_CALCULATING` 이후 상태로 상세·성장세 확인: 실측·비율 보존, 실패 표시 |
+| 같은 스테이지 두 도전 통과, 승급 반영 하나 | `REWARD_HEADER` 변형: 012 적립 내역을 그대로 표시, 조회로 지급 0건 |
 | 지난주 워치 기록 7일 이내/경과 | `SUNDAY_WATCH_LATE` 변형: 원래 소속 주 유지, 연속 기록은 012 값 조회 |
 | N=3, 004 완료 4, 알림 켜짐 | `WEEK_4_OF_3`: 011·012 같은 4/3 |
-| 워치 전송 후 휴대폰 단계 변경 | `PAST_LOWER_STAGE` 변형: 013이 보존한 시작 조건 그대로 표시 |
-| 추천 "알겠어요" 후 낮은 단계 유지 | `TR_NEXT_LINK` |
+| 워치 전송 후 휴대폰 스테이지 변경 | `PAST_LOWER_STAGE` 변형: 013이 보존한 시작 조건 그대로 표시 |
+| 추천 "알겠어요" 후 낮은 스테이지 유지 | `TR_NEXT_LINK` |
 
 ## 사용성 지표
 

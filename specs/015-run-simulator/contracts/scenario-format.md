@@ -47,7 +47,7 @@ fatigueCurve는 enabled, startAtMs, durationMs, endPaceSecPerKm, endHeartRateBpm
 
 course는 courseId, revision, name, points, repeatCount, sections를 가진다. point는 lat[-90,90], lon[-180,180], altitudeMeters(유한수). 2~100,000점, 중복점만 있는 경로는 거절. repeatCount는 1~1000. 2회 이상은 첫 점과 끝 점 좌표가 같은 폐경로만 허용한다. totalDistanceMeters는 앱이 계산해 저장/응답한다. 클라이언트가 보내면 동일 정밀도로 맞아야 한다.
 
-section은 sectionId, fromMeters, toMeters, fromAltitudeMeters, toAltitudeMeters, windFromDegrees[0,360), windMps≥0, gpsErrorMeters≥0, gpsOutage(boolean). 0≤from<to≤한 바퀴 길이, 구간 중복 금지, 접한 고도 값 일치. 풍향은 바람이 불어오는 방위다. 고도는 구간 안에서 선형 보간하며 다른 항목은 상수다. 코스 끝은 STOP일 뿐 달리기 종료가 아니다.
+section은 sectionId, fromMeters, toMeters, fromAltitudeMeters, toAltitudeMeters, windFromDegrees[0,360), windMps≥0, gpsErrorMeters≥0, gpsOutage(boolean). 0≤from<to≤한 바퀴 길이, 구간 중복 금지, 접한 고도 값 일치. 풍향은 바람이 불어오는 방위다. 고도는 구간 안에서 선형 보간하며 다른 항목은 상수다. 코스 끝은 STOP일 뿐 러닝 종료가 아니다.
 
 ## 이벤트와 종료
 

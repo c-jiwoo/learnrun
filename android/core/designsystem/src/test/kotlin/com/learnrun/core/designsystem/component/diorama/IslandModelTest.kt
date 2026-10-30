@@ -24,7 +24,7 @@ class IslandModelTest {
     fun `단계 번호로 만든 섬은 원본 생성기와 같은 크기와 소품 배치를 갖는다`() {
         expected.forEach { e ->
             val model = islandModel(e.stage)
-            val label = "${e.stage}단계"
+            val label = "스테이지 ${e.stage}"
             assertEquals(e.w, model.w, TOLERANCE, "$label 크기")
             assertEquals(e.t, model.t, TOLERANCE, "$label 두께")
             assertEquals(e.pad.first, model.pad.x, TOLERANCE, "$label 받침대 x")

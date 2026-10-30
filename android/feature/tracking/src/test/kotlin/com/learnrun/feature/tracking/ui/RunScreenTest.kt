@@ -291,7 +291,7 @@ class RunScreenTest {
         compose.onNodeWithTag(RunScreenTags.MAP_HANDLE).performClick()
         compose.onNodeWithTag(RunScreenTags.MAP_EXPANDED).assertIsDisplayed()
 
-        compose.onNodeWithContentDescription("위로 올리면 달리기 화면으로 돌아가요").performClick()
+        compose.onNodeWithContentDescription("위로 올리면 러닝 화면으로 돌아가요").performClick()
         compose.onNodeWithTag(RunScreenTags.MAP_EXPANDED).assertDoesNotExist()
         compose.onNodeWithTag(RunScreenTags.REMAINING).assertIsDisplayed()
     }
