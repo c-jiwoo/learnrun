@@ -20,6 +20,9 @@ class FeedbackReactionMutation
         override val type: String = TYPE
         override val after: SyncOrderAnchor = SyncOrderAnchor.Kind(OutboxKind.RUN)
 
+        // 서버 요청 행이 아직 없다는 409. 이 반응만 늦추고 다른 전송은 막지 않는다. 계속 없으면 버린다(지표용 기록).
+        override val deferredErrorCodes: Set<String> = setOf(NOT_READY)
+
         override suspend fun isReady(
             db: LearnRunDatabase,
             userId: Id,
@@ -61,5 +64,6 @@ class FeedbackReactionMutation
 
         companion object {
             const val TYPE = "feedback-reaction"
+            const val NOT_READY = "FEEDBACK_NOT_READY"
         }
     }

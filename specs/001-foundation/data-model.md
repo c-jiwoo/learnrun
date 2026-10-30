@@ -216,7 +216,7 @@ Key Entities의 `달리기 기록 식별·시작 조건`과 `달리기 기록`�
 
 | 표·위치 | 필드·역할 |
 | --- | --- |
-| `outbox` / Room | `mutationId:Id`, `userId:Id`, `entityId:Id`, `kind`, `section`, `baseRevision:Long`, `localRevision:Long`, `payload`, `state`, `attempts:Int`, `nextAttemptAt:Instant?`, `lastError:String?`. run 저장과 원자적 추가. 다른 spec이 등록한 종류는 `kind=REGISTERED`, `section`=종류 이름이고 지정한 종류 바로 뒤에 보낸다(T152). |
+| `outbox` / Room | `mutationId:Id`, `userId:Id`, `entityId:Id`, `kind`, `section`, `baseRevision:Long`, `localRevision:Long`, `payload`, `state`, `attempts:Int`, `nextAttemptAt:Instant?`, `lastError:String?`. run 저장과 원자적 추가. 다른 spec이 등록한 종류는 `kind=REGISTERED`, `section`=종류 이름이고 지정한 종류 바로 뒤에 보낸다(T152). 등록 종류가 "선행 데이터 없음"으로 정한 오류 코드(`RegisteredMutation.deferredErrorCodes`, 예: 010 `FEEDBACK_NOT_READY`)는 그 행만 `PENDING`·`lastError=DEFERRED:<코드>`·행 `nextAttemptAt`(backoff)으로 늦추고, 계정 전체 backoff(RETRY)를 만들지 않아 다른 행 전송을 막지 않는다. `maxDeferredAttempts`(기본 8)를 넘거나 `isObsolete`가 true면 행을 지운다(010 T079, 2026-10-30). |
 | `sync_cursors` / Room | 계정·stream별 opaque cursor. 응답 반영과 cursor 갱신을 한 트랜잭션에 넣는다. |
 | `sync_mutations` / PostgreSQL | `(userId, mutationId)` unique, payload hash·처리 결과·ack. 같은 mutation 다른 body는 409. |
 | `auth_sessions` / PostgreSQL | session id·user id·refresh hash·family id·만료·폐기 시각. refresh 재사용은 family 전체 폐기. |
