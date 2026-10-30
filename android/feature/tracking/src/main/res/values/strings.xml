@@ -56,6 +56,9 @@
     <string name="run_cadence_target">케이던스 · 목표 %1$d</string>
     <string name="run_best_streak">최고 연속</string>
     <string name="run_heart_rate_none">심박 · 워치 없음</string>
+    <string name="run_heart_rate_waiting">심박 · 최근 심박 없음</string>
+    <string name="run_heart_rate_disconnected">심박 · 워치 연결 끊김</string>
+    <string name="run_heart_rate_permission">심박 · 워치 권한 필요</string>
     <string name="run_distance_paused">거리 · 멈춤</string>
     <string name="run_next_segment">다음 구간</string>
     <!-- 페이스 카드. 범위 밖이면 목표와의 차이를 초로 알려 준다. -->
