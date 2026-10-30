@@ -47,7 +47,7 @@ class GpsStartBarTest {
             )
         show()
         composeRule.onNodeWithText("체크인 시간이 지났어요. 다시 확인해 주세요").assertIsDisplayed()
-        composeRule.onNodeWithText("달리기 시작").assertIsNotEnabled()
+        composeRule.onNodeWithText("러닝 시작").assertIsNotEnabled()
     }
 
     private fun show() {

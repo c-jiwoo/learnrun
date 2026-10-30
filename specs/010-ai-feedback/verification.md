@@ -7,20 +7,20 @@
 준비에서 바꾼 것:
 
 - quickstart 준비 명령의 `fake-feedback` profile은 서버 코드에 없다(C3 확인). `FeedbackProviderConfig`가 `learnrun.feedback.provider` 기본값 fake로 `FakeFeedbackProvider`를 고르고, script가 비면 기본 응답("오늘도 끝까지 잘 달렸어요.")을 낸다. 그래서 `--spring.profiles.active=local`만 쓰고 script 파일은 넘기지 않았다. 외부 LLM 호출·운영 키는 쓰지 않았다.
-- 에뮬레이터에 Google 계정이 없어 실제 로그인 대신 `scripts/dev_token.py`로 로컬 사용자·세션을 만들고, 커밋하지 않은 임시 계측 테스트로 토큰을 앱 `TokenStore`에 넣었다. 계정마다 새 사용자로 온보딩 → 첫 측정 → 1단계 기록 유지를 했다.
+- 에뮬레이터에 Google 계정이 없어 실제 로그인 대신 `scripts/dev_token.py`로 로컬 사용자·세션을 만들고, 커밋하지 않은 임시 계측 테스트로 토큰을 앱 `TokenStore`에 넣었다. 계정마다 새 사용자로 온보딩 → 첫 측정 → 스테이지 1 기록 유지를 했다.
 - 위치는 `adb emu geo fix <lon> <lat> 30 10 <knots>`로 1초마다 넣었다. 속도(knots) 없이 넣으면 Doppler 속도가 0이라 측정이 20초 만에 "멈춤"으로 끝난다(`tracking_end_reason=STOP`). runbook A-2의 위치 루프는 속도를 넣지 않아 그대로 쓰면 유효 측정이 나오지 않는다.
 
 | # | 결과 | 확인 내용 |
 | --- | --- | --- |
-| 12 | 실패 | 1단계(3분) 기록 유지를 3분 50초 달린 뒤 비행기 모드 → 종료. 결과 화면에 AI 자리 없음, 1분 뒤 서버 `feedback_requests` 없음, 서버 로그에 `/feedback` GET 없음(여기까지 기대대로). 비행기 모드를 끄고 1분·5분 뒤에도 run `report`가 서버에 없고 요청 행도 없다. 앱 outbox: `RUN tracking RETRY(OFFLINE)`, `FOUNDATION sync CONFLICT(REJECTED:INVALID_TRANSITION)`, 나머지 RUN judgement·tracking·report·feedback-reaction이 PENDING에서 멈춤. 앱을 다시 열어도 그대로다 |
+| 12 | 실패 | 스테이지 1(3분) 기록 유지를 3분 50초 달린 뒤 비행기 모드 → 종료. 결과 화면에 AI 자리 없음, 1분 뒤 서버 `feedback_requests` 없음, 서버 로그에 `/feedback` GET 없음(여기까지 기대대로). 비행기 모드를 끄고 1분·5분 뒤에도 run `report`가 서버에 없고 요청 행도 없다. 앱 outbox: `RUN tracking RETRY(OFFLINE)`, `FOUNDATION sync CONFLICT(REJECTED:INVALID_TRANSITION)`, 나머지 RUN judgement·tracking·report·feedback-reaction이 PENDING에서 멈춤. 앱을 다시 열어도 그대로다 |
 | 22 | 통과(결함 동반) | 무효 측정 2건(속도 없는 위치로 둘 다 30초 안에 멈춤 종료, 3분 미만): 결과는 "측정이 인정되지 않았어요" 화면이고 AI 자리 없음, 서버 `feedback_requests` 행 없음. 이어 잰 유효 측정 run은 요청 행 `GENERATED`, `input_summary.runKind=ASSESSMENT`, `passed`·`recommendationKind`·`inRangeTimeRatio` null(`passed` 키는 있고 값 null). 다만 무효 측정 run의 feedback-reaction 행이 서버에서 409 `FEEDBACK_NOT_READY`를 받아 RETRY로 남고, 그 backoff 동안 같은 계정의 다른 outbox 행(유효 측정 run·FOUNDATION·사다리)이 전혀 전송되지 않았다(아래 발견 사항 1) |
-| 28 | 미실행 | 온라인으로 1단계를 끝낸 새 계정에서도 결과 화면에 코치 한마디 자리가 나오지 않았다. 종료 직후 outbox에 `FOUNDATION sync CONFLICT(INVALID_TRANSITION)`, `stage-guide CONFLICT(STAGE_RULE_VIOLATION)`가 생기고 run tracking·report·judgement가 PENDING에서 멈춰 서버에 report가 올라가지 않아 요청 행 자체가 없다. "도움이 됐어요"를 누를 화면이 없어 `helpfulAt` 왕복을 확인하지 못했다 |
+| 28 | 미실행 | 온라인으로 스테이지 1을 끝낸 새 계정에서도 결과 화면에 코치 한마디 자리가 나오지 않았다. 종료 직후 outbox에 `FOUNDATION sync CONFLICT(INVALID_TRANSITION)`, `stage-guide CONFLICT(STAGE_RULE_VIOLATION)`가 생기고 run tracking·report·judgement가 PENDING에서 멈춰 서버에 report가 올라가지 않아 요청 행 자체가 없다. "도움이 됐어요"를 누를 화면이 없어 `helpfulAt` 왕복을 확인하지 못했다 |
 
 발견 사항(010 범위 밖 포함, 고치지 않았다):
 
 1. (`4b880c144` 기준, 아래 재확인에서 해소) 무효 측정 결과 화면도 `feedback-reaction` outbox 행(`resultOpenedAt`)을 만든다. 서버는 무효 측정에 요청을 만들지 않아(`NOT_APPLICABLE`) 이 행은 계속 409 `FEEDBACK_NOT_READY` → RETRY다. `SyncCoordinatorImpl`은 RETRY 행의 `nextAttemptAt` 전에는 전송 전체를 멈추므로, 무효 측정 한 번 뒤 같은 계정의 모든 동기화가 backoff(6회째 약 7분, 7회째 약 21분)만큼 막힌다. 비행기 모드 끄기·켜기(CONNECTIVITY_RESTORED)와 앱 재시작으로도 풀리지 않았다. backoff가 지난 한 번의 라운드에서 다른 행은 보냈지만 이 행은 다시 RETRY가 됐다.
-2. 1단계 기록 유지를 끝내면 앱이 보내는 `foundation:sync`(stage `weeklyCompletedRuns=1`)가 422 `INVALID_TRANSITION`으로 CONFLICT가 되고, `stage-guide`(`recognizedRunIds`=그 run)도 `STAGE_RULE_VIOLATION`으로 CONFLICT가 된 뒤 run tracking·judgement·report 행이 전송되지 않는다. 온라인·오프라인 종료 모두 같았다. 같은 payload를 서버 현재 revision으로 다시 보내 본 이유는 `details.reason=STAGE_REACHED_AT`("단계가 그대로면 도달 시각도 그대로예요")다. 서버 `stage_states.reached_at`은 `02:53:12.25548`(마이크로초)인데 앱은 같은 단계의 `reachedAt`을 `02:53:12.255Z`(밀리초)로 보낸다. 시각 정밀도 차이로 "도달 시각이 바뀌었다"고 판정되는 것으로 보인다(001·004 범위).
-3. 달리기 화면의 연속 구간 카드가 1단계(3분) 목표인데 "목표 22분 연속", "이어 달린 시간 19:13"(시작 10초 뒤)처럼 실제와 다른 값을 보이고, 3분이 지나면 "22:00 달성"이 뜬다. 남은 시간(02:48)과 결과 판정은 3분 기준으로 맞다.
+2. 스테이지 1 기록 유지를 끝내면 앱이 보내는 `foundation:sync`(stage `weeklyCompletedRuns=1`)가 422 `INVALID_TRANSITION`으로 CONFLICT가 되고, `stage-guide`(`recognizedRunIds`=그 run)도 `STAGE_RULE_VIOLATION`으로 CONFLICT가 된 뒤 run tracking·judgement·report 행이 전송되지 않는다. 온라인·오프라인 종료 모두 같았다. 같은 payload를 서버 현재 revision으로 다시 보내 본 이유는 `details.reason=STAGE_REACHED_AT`("단계가 그대로면 도달 시각도 그대로예요")다. 서버 `stage_states.reached_at`은 `02:53:12.25548`(마이크로초)인데 앱은 같은 스테이지의 `reachedAt`을 `02:53:12.255Z`(밀리초)로 보낸다. 시각 정밀도 차이로 "도달 시각이 바뀌었다"고 판정되는 것으로 보인다(001·004 범위).
+3. 러닝 화면의 연속 구간 카드가 1단계(3분) 목표인데 "목표 22분 연속", "이어 달린 시간 19:13"(시작 10초 뒤)처럼 실제와 다른 값을 보이고, 3분이 지나면 "22:00 달성"이 뜬다. 남은 시간(02:48)과 결과 판정은 3분 기준으로 맞다.
 4. `WatchSyncWorker` 생성 실패(`Could not create Worker com.learnrun.app.watch.WatchSyncWorker`)가 logcat에 반복된다.
 
 ### 최신 dev 재확인(11:47~12:03 KST)
@@ -69,16 +69,16 @@ T075는 12 실패, 28 미실행이라 미완료로 둔다. 발견 사항 2(stage
 | 28 | 부분 | 반응 API: 표시 전 도움 422 `NOT_SHOWN_ON_RESULT`, 진입·표시·도움 저장, 도움 두 번에도 첫 값 유지, REJECTED에 표시 422 `NOT_GENERATED`. 에뮬레이터에서 진입·표시 시각 전송 확인. 앱 버튼으로 보낸 `helpfulAt` 왕복은 하지 않았다 |
 | 29 | 통과 | 동의 문서 버전을 바꾼 채 기동하면 `generationEnabled=false`, `INPUT_ITEMS_VERSION_MISMATCH`, 운영자 재개 409. 확인 뒤 문서를 지우고 생성을 다시 켰다 |
 
-26개 통과, 12·22·28번은 위 범위만 확인했다. 29개를 모두 실행하고 결과를 남겨 T070을 완료로 표시한다. 실제 달리기·기기 상태가 필요해 남긴 12번의 비행기 모드 전환, 22번의 무효 측정, 28번의 앱 버튼으로 보낸 `helpfulAt` 왕복은 후속 태스크 T075로 옮겼다. 종료 뒤 sync 요청 누락 수정 뒤에 확인한다. 확인용으로 DB에 바꾼 값(91일 전 시각, 임시 동의 문서)은 로컬 DB에만 있었고 문서는 지웠다. 프로젝트 파일은 바꾸지 않았다.
+26개 통과, 12·22·28번은 위 범위만 확인했다. 29개를 모두 실행하고 결과를 남겨 T070을 완료로 표시한다. 실제 러닝·기기 상태가 필요해 남긴 12번의 비행기 모드 전환, 22번의 무효 측정, 28번의 앱 버튼으로 보낸 `helpfulAt` 왕복은 후속 태스크 T075로 옮겼다. 종료 뒤 sync 요청 누락 수정 뒤에 확인한다. 확인용으로 DB에 바꾼 값(91일 전 시각, 임시 동의 문서)은 로컬 DB에만 있었고 문서는 지웠다. 프로젝트 파일은 바꾸지 않았다.
 
 ## 2026-10-28 P7 — T070 앱·로컬 서버 왕복
 
-로컬 PostgreSQL(compose)과 fake provider 서버(`--spring.profiles.active=local`)를 띄우고, 에뮬레이터(API 35)에 `serverDebug`를 `-Plearnrun.apiBaseUrl=http://10.0.2.2:8080/api/v1/`로 설치해 실제 Google 로그인·가입·첫 측정·1단계 달리기를 했다. 위치는 `adb emu geo fix`로 1초마다 넣었다. 확인 일시는 2026-10-28 14:30~15:56 KST.
+로컬 PostgreSQL(compose)과 fake provider 서버(`--spring.profiles.active=local`)를 띄우고, 에뮬레이터(API 35)에 `serverDebug`를 `-Plearnrun.apiBaseUrl=http://10.0.2.2:8080/api/v1/`로 설치해 실제 Google 로그인·가입·첫 측정·스테이지 1 러닝을 했다. 위치는 `adb emu geo fix`로 1초마다 넣었다. 확인 일시는 2026-10-28 14:30~15:56 KST.
 
 | # | 결과 | 근거 |
 | --- | --- | --- |
 | 1 | 통과 | 기본 fake 응답(300ms). 결과 화면 진입 2.4초 뒤 코치 한마디에 문장 표시, 서버 `GENERATED`·`displayOnResult=true`·`latencyMs=334`, `shownOnResultAt` 기록 |
-| 7 | 통과 | 같은 1단계 기록 화면에서 "코치 한마디" 제목과 "얼마나 힘들었나요?" 사이가 대기 카드일 때와 문장 카드일 때 모두 725px로 같았다 |
+| 7 | 통과 | 같은 스테이지 1 기록 화면에서 "코치 한마디" 제목과 "얼마나 힘들었나요?" 사이가 대기 카드일 때와 문장 카드일 때 모두 725px로 같았다 |
 | 8 | 통과 | `SLOW(12000)`. 진입 6초에 대기 카드, 9.7초에 오류 문구 없이 AI 줄만 접힘(고칠 점·러닝 제안·체감 강도 유지). 서버는 12초 뒤 `GENERATED`, 앱 동기화 뒤 기록 상세에만 문장이 보였다(사용자 확인) |
 | 13·14 | 부분 | 첫 측정 run이 샘플용 1번 응답("…92% 달렸어요")을 받아 `REJECTED`·`NUMBER_MISMATCH`. 실제 앱 기록의 숫자 검사는 확인했고 나머지 사유는 자동 검증 결과를 따른다 |
 | 22 | 부분 | 실제 첫 측정 run의 입력 요약에 `runKind=ASSESSMENT`, `passed`·`recommendationKind`·`inRangeTimeRatio`가 null. 서버 worker는 측정 결과가 올라온 뒤에만 집었다 |
@@ -89,7 +89,7 @@ T075는 12 실패, 28 미실행이라 미완료로 둔다. 발견 사항 2(stage
 
 - 로컬 서버(`http://10.0.2.2`)에 붙는 debug 빌드는 cleartext 허용 설정이 없어 로그인 전 challenge 호출이 `Offline`으로 실패한다. 확인 중에만 debug 전용 network security config를 넣었다가 되돌렸다.
 - debug 샘플 주입(`SampleInjectorScreen`)은 샘플을 DB에 넣지 않아 quickstart의 샘플 시나리오를 앱에서 고를 수 없다.
-- 첫 측정 단계 확정과 달리기 종료 뒤 outbox(FOUNDATION·stage·반응)가 쌓여도 다음 앱 재시작 전까지 `SyncWorker`가 돌지 않은 경우가 있었다.
+- 첫 측정 스테이지 확정과 러닝 종료 뒤 outbox(FOUNDATION·stage·반응)가 쌓여도 다음 앱 재시작 전까지 `SyncWorker`가 돌지 않은 경우가 있었다.
 - 결과 화면 진입부터 업로드·요청 생성까지 약 5.6초가 걸린 기록에서는 fake 지연 2초만으로 8초 표시 한도를 넘었다(문장은 상세에만 표시).
 - GPS를 이어 붙인 기록 중 일부에서 자동 일시정지와 연속 시간 표시가 실제와 달랐다. 입력 방식 영향으로 보고 판정하지 않았다.
 
@@ -182,7 +182,7 @@ T075는 12 실패, 28 미실행이라 미완료로 둔다. 발견 사항 2(stage
 - 010 전용 앱 JWT 보안 체인을 제거하고 016의 운영자 세션·허용 목록·principal을 재사용한다. 앱 access token과 폐기된 운영자 세션을 모두 거부하고 허용된 운영자 세션만 통과한다. 중복 보안 체인 우선순위와 설정 prefix 불일치도 없앴다.
 - 표본 추출은 `FOR UPDATE OF r SKIP LOCKED`로 다른 트랜잭션이 잠근 요청을 건너뛴다. 실제 PostgreSQL의 다른 스레드에서 요청을 잠근 상태로 추출이 기다리지 않고 끝나고, 해제 후 다음 추출에 포함되는지 확인했다.
 - 정리는 요청 ID 순으로 최대 200건씩 `REQUIRES_NEW` 트랜잭션에서 커밋한다. 외부 조정 메서드는 `NOT_SUPPORTED`여서 전체 정리를 한 트랜잭션으로 감싸지 않는다. 잠긴 만료 요청은 건너뛰고 다음 실행에 정리하는 실제 DB 테스트와, 트랜잭션 매니저 대역으로 배치별 커밋·다음 배치 실패 시 기존 커밋 보존을 확인하는 단위 테스트를 추가했다. 200건은 운영 초안이다.
-- V34에 추가 전용 `feedback_review_history`를 두고 수행자 해시·판정 시각·사유·메모·감춤 요청 여부를 기록한다. 재판정으로 과거 감춤 이력을 덮어쓰지 않는다. 이력 저장 실패 시 결과 감춤·판정 변경도 함께 롤백되는 실제 DB 테스트를 추가했다. 정리 후 익명 표본의 이력은 유지하고, 계정 연결이 남은 표본은 계정 삭제 시 함께 삭제되는지 각각 검증했다. 처음에 정리 후에도 계정 삭제로 익명 이력을 찾을 수 있다고 가정한 테스트는 실패했으며, 계정 연결을 다시 만들지 않고 기존 비식별 보관 계약에 맞춰 테스트를 분리했다.
+- V34에 추가 전용 `feedback_review_history`를 두고 수행자 해시·판정 시각·사유·메모·감춤 요청 여부를 기록한다. 재판정으로 과거 감춤 이력을 덮어쓰지 않는다. 이력 저장 실패 시 결과 감춤·판정 변경도 함께 롤백되는 실제 DB 테스트를 추가했다. 정리 후 익명 표본의 이력은 유지하고, 계정 연결이 남은 표본은 탈퇴 시 함께 삭제되는지 각각 검증했다. 처음에 정리 후에도 탈퇴로 익명 이력을 찾을 수 있다고 가정한 테스트는 실패했으며, 계정 연결을 다시 만들지 않고 기존 비식별 보관 계약에 맞춰 테스트를 분리했다.
 - 최종 선택 검증: `./gradlew spotlessApply spotlessCheck test --tests 'com.learnrun.feedback.*' --tests 'com.learnrun.admin.*' bootJar --no-daemon --max-workers=2 --console=plain --no-configuration-cache` 성공. **148개 통과, 실패·오류·건너뜀 0개**. 010과 새 016 인증·감사 기능을 함께 확인했다.
 - 전체 서버 회귀(`spotlessApply spotlessCheck test bootJar`, 동일 실행 옵션): 총 660개 중 **619개 통과, 4개 실패, 37개 건너뜀**. 실패는 이번 MR에서 변경하지 않은 dev의 `TrainingCollectionTest`·`TrainingNextRunLinkTest`·`TrainingPrivacyTest`·`TrainingPurgeTest` 초기화 오류다. `TrainingTestSupport` 정적 초기화에서 Docker 사용 가능 여부와 관계없이 `postgres.start()`를 호출하며, 현재 환경에서 `Previous attempts to find a Docker environment failed`가 발생했다. 테스트를 제외하거나 다른 spec의 코드를 고치지 않았다. 포맷 검사·컴파일·`bootJar`는 성공했고, 서버 전체 테스트 통과로 보고하지 않는다.
 - 이번 변경은 서버 코드이며 Android 코드 변경·재검증, 실기기·실제 GMS 호출은 포함하지 않는다.

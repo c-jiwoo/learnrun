@@ -162,7 +162,7 @@ public class DistanceMilestoneService {
               c.runId(),
               userId)
           .isEmpty()) {
-        throw new BusinessRuleException("RUN_NOT_SYNCED", "먼저 달리기 기록을 올려 주세요.");
+        throw new BusinessRuleException("RUN_NOT_SYNCED", "먼저 러닝 기록을 올려 주세요.");
       }
       // ledger가 커밋까지 계정을 잠근다. unique 충돌도 DB에서 처리해 먼저 저장된 대상을 유지한다.
       View existing = find(userId, c.targetKey());

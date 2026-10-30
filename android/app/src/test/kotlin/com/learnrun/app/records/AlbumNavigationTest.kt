@@ -122,7 +122,7 @@ class AlbumNavigationTest {
             owner = Id(UUID.randomUUID())
         }
         compose.onNodeWithText("러닝 앨범").assertIsDisplayed()
-        compose.onNodeWithText("달리기 1").assertDoesNotExist()
+        compose.onNodeWithText("러닝 1").assertDoesNotExist()
         compose.runOnIdle { assertEquals(listOf(first, second), seenIds) }
     }
 }

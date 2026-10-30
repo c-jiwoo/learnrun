@@ -313,7 +313,7 @@ class RecordsListDetailTest {
 
         visible("목표 페이스로 달린 시간 ${sample.expected.displayPercent}%")
         compose.onNodeWithText("목표 페이스로 달린 시간 70%").assertDoesNotExist()
-        visible("저장된 통과 미통과")
+        visible("저장된 통과 실패")
         visible("승급 반영 안 됨")
     }
 
@@ -321,7 +321,7 @@ class RecordsListDetailTest {
     fun `PAST_LOWER_STAGE uses historical six and five instead of current stage`() {
         val detail = detailOf(fixture(RecordsScenario.PAST_LOWER_STAGE))
         showDetail(detail)
-        visible("당시 현재 6단계 · 선택 5단계")
+        visible("당시 현재 스테이지 6 · 선택 스테이지 5")
         visible("시작 목표 ${goalText(detail.goalSnapshot.goal)}")
     }
 
@@ -331,7 +331,7 @@ class RecordsListDetailTest {
         showDetail(detail)
         visible("전체 이동 20:00")
         visible("최대 연속 10:00")
-        visible("연속 시간 목표 미달")
+        visible("연속 시간 실패")
     }
 
     @Test

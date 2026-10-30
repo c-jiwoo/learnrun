@@ -1,6 +1,6 @@
 Epic: S15P31E104-180
 
-# Tasks: 달리기 결과 리포트
+# Tasks: 러닝 결과 리포트
 
 **Input**: `specs/009-run-result-report/`의 spec.md, plan.md, research.md, data-model.md, contracts/, quickstart.md
 
@@ -67,7 +67,7 @@ Epic: S15P31E104-180
 
 ---
 
-## Phase 3: User Story 1 - 달리기를 끝내면 목표 페이스 유지 결과와 요약을 바로 본다 (Priority: P1) 🎯 MVP (S15P31E104-183)
+## Phase 3: User Story 1 - 러닝을 끝내면 목표 페이스 유지 결과와 요약을 바로 본다 (Priority: P1) 🎯 MVP (S15P31E104-183)
 
 **Goal**: 종료 직후 `gapSplits`를 확정하고 범위 안 시간 비율·구간 페이스 변동계수·통과·목표 거리 실측 기록·칼로리를 계산해 001 report 영역에 한 번 쓰고, 판정 줄·경로·요약·자리 블록을 FR-008 순서로 보여 준다.
 
@@ -146,7 +146,7 @@ Epic: S15P31E104-180
 
 ---
 
-## Phase 5: User Story 3 - 다음에 고칠 점 하나와 다음 달리기 추천을 받는다 (Priority: P1) (S15P31E104-185)
+## Phase 5: User Story 3 - 다음에 고칠 점 하나와 다음 러닝 추천을 받는다 (Priority: P1) (S15P31E104-185)
 
 **Goal**: 고칠 점을 정확히 하나 고르고, 기록 유지·기록 도전·제안 없음 추천과 "알겠어요" 응답을 저장한다.
 

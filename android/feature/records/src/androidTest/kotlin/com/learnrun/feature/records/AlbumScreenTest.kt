@@ -135,7 +135,7 @@ class AlbumScreenTest {
             compose.onNodeWithText("오늘").assertIsDisplayed()
             compose.onNodeWithText("2회").assertIsDisplayed()
             compose.onNodeWithTag("album_day_2026-10-23").performClick()
-            compose.onNodeWithText("달리기 1").assertIsDisplayed()
+            compose.onNodeWithText("러닝 1").assertIsDisplayed()
             compose.onAllNodesWithText("기록 상세")[0].performClick()
             compose.onAllNodesWithText("기록 상세")[1].performScrollTo().performClick()
             assertEquals(listOf(first, second), selected)
