@@ -1,6 +1,7 @@
 package com.learnrun.feature.stage.home
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -251,12 +253,18 @@ private fun HomeScene(
     var topHeight by remember { mutableIntStateOf(0) }
     var bottomHeight by remember { mutableIntStateOf(0) }
     var lockedHeight by remember { mutableIntStateOf(0) }
-    var sheetHeight by remember { mutableIntStateOf(0) }
+    var headerHeight by remember { mutableIntStateOf(0) }
     var anchor by remember { mutableStateOf<StageIslandAnchor?>(null) }
     // 시트가 닫히는 동안에도 내용을 그리도록 마지막 단계를 남긴다.
     var lastSheet by remember { mutableIntStateOf(current) }
     if (sheetStage != null) lastSheet = sheetStage
     // 지금 단계 주변이 아닌 단계(지도에서 고른 먼 지난 단계, 잠긴 단계)는 그 단계를 가운데 두고 본다.
+    val motion = LearnRunTheme.motion
+    val bannerAlpha by animateFloatAsState(
+        targetValue = if (sheetStage != null) 0f else 1f,
+        animationSpec = if (sheetStage != null) motion.exit.tween() else motion.enter.tween(),
+        label = "homeBanner",
+    )
     val focus = lockedStage ?: sheetStage?.takeIf { it < current - 1 || it > current + 1 }
     val center = focus ?: current
     val zones = LearnRunTheme.zones
@@ -297,7 +305,6 @@ private fun HomeScene(
                         else -> null
                     }
                 }
-            val sheetTop = fullHeight - with(density) { sheetHeight.toDp() }
             // 섬 띠 최소 높이를 남긴 나머지를 안내에 준다. 아주 작은 화면에서도 안내가 읽히게 화면의 일정 비율은 남긴다.
             val bottomMax =
                 (fullHeight - navInset - bandTop - StageIslandsDefaults.MinHeight - spacing.section)
@@ -333,7 +340,8 @@ private fun HomeScene(
                     },
                 pick = pick,
                 selected = selectedRole,
-                liftTo = if (selectedRole != null && sheetHeight > 0) sheetTop else Dp.Unspecified,
+                // 고른 섬은 XP·연속 헤더 바로 아래로 올린다. 헤더를 아직 못 쟀으면 제자리에 둔다.
+                selectedTop = if (headerHeight > 0) topPadding + with(density) { headerHeight.toDp() } + spacing.md else Dp.Unspecified,
                 ring = if (lockedStage != null) StageIslandRole.CURRENT else null,
                 contentDescription = stringResource(R.string.stage_home_islands_description, zones.forStage(center).name, center),
                 onNodeClick = { role -> onStageTap(center + roleOffset(role)) },
@@ -351,11 +359,14 @@ private fun HomeScene(
             ) {
                 // 012가 누적 XP·연속 주를 주면 그것을 쓰고, 없으면(테스트·debug 갤러리) 데모 값을 그린다.
                 // 시안 위 줄은 28dp 높이다. 아이콘(22dp) 위아래로 여백을 둬 요약 카드 위치를 맞춘다.
+                val header = Modifier.onSizeChanged { headerHeight = it.height }.padding(horizontal = spacing.xxl, vertical = spacing.xxs)
                 if (topBarContent != null) {
-                    Box(Modifier.padding(horizontal = spacing.xxl, vertical = spacing.xxs)) { topBarContent() }
+                    Box(header) { topBarContent() }
                 } else {
-                    HomeHeader(progress, dark, Modifier.padding(horizontal = spacing.xxl, vertical = spacing.xxs))
+                    HomeHeader(progress, dark, header)
                 }
+                // 단계 시트가 열리면 고른 섬이 이 자리로 올라오므로 요약 카드·오프라인 배너를 흐려 숨긴다.
+                // 자리는 그대로 둬 섬 띠가 다시 배치되지 않게 한다.
                 SummaryBanner(
                     plan = plan,
                     onClick = onOpenMap,
@@ -363,13 +374,19 @@ private fun HomeScene(
                         Modifier
                             .padding(horizontal = spacing.screenHorizontal)
                             .padding(top = spacing.section)
+                            .graphicsLayer { alpha = bannerAlpha }
                             .enterUp(),
                 )
                 if (offlinePendingUploads != null) {
                     OfflineBanner(
                         pending = offlinePendingUploads,
                         onDismiss = onDismissOffline,
-                        modifier = Modifier.padding(horizontal = spacing.screenHorizontal).padding(top = spacing.md).enterUp(),
+                        modifier =
+                            Modifier
+                                .padding(horizontal = spacing.screenHorizontal)
+                                .padding(top = spacing.md)
+                                .graphicsLayer { alpha = bannerAlpha }
+                                .enterUp(),
                     )
                 }
             }
@@ -432,7 +449,6 @@ private fun HomeScene(
                 )
             }
 
-            val spotlightScrim = LearnRunTheme.colors.scrimSpotlight
             StageSheet(
                 visible = sheetStage != null,
                 plan = plan,
@@ -440,9 +456,9 @@ private fun HomeScene(
                 onClose = onCloseSheet,
                 onStartRun = onStartRun,
                 onOpenStage = onStageTap,
-                onMeasured = { sheetHeight = it },
                 // 시안은 지금 단계 시트에서만 끌어올린 섬 아래를 밝힌다. 다른 시트는 고르게 어둡게 한다.
-                scrim = { _ -> drawSpotlight(anchor.takeIf { selectedRole == StageIslandRole.CURRENT }, spotlightScrim, SheetSpot) },
+                // 홈은 어둠막 없이 고른 섬만 남겨 보여 준다. 시트 바깥을 누르면 닫히는 동작은 그대로다.
+                scrim = {},
             )
         }
     }
@@ -520,9 +536,8 @@ private class Spot(
     val full: Float,
 )
 
-// 잠긴 지형 안내: 섬 아래 빛까지 넓게 밝힌다. 지금 단계 시트: 시트 위로 끌어올린 섬 아래쪽만 밝힌다(시안 캡처에 맞춘 범위).
+// 잠긴 지형 안내: 섬 아래 빛까지 넓게 밝힌다.
 private val LockedSpot = Spot(drop = 110, rx = 140f, ry = 170f, clear = 0.75f, full = 1f)
-private val SheetSpot = Spot(drop = 50, rx = 140f, ry = 90f, clear = 0.5f, full = 1f)
 
 /** 섬 이름표 글. 지금 단계는 "현재 N단계", 지형이 다른 이웃은 지형 이름을, 설산 꼭대기는 "정상"을 붙인다. */
 @Composable

@@ -20,11 +20,21 @@ class FeedbackReactionMutation
         override val type: String = TYPE
         override val after: SyncOrderAnchor = SyncOrderAnchor.Kind(OutboxKind.RUN)
 
+        // 서버 요청 행이 아직 없다는 409. 이 반응만 늦추고 다른 전송은 막지 않는다. 계속 없으면 버린다(지표용 기록).
+        override val deferredErrorCodes: Set<String> = setOf(NOT_READY)
+
         override suspend fun isReady(
             db: LearnRunDatabase,
             userId: Id,
             row: OutboxEntity,
         ): Boolean = !db.runUploadHoldDao().exists(row.entityId) && db.feedbackDao().isRunSynced(row.entityId)
+
+        // 무효 측정은 서버가 요청 행을 지우므로 계속 409다. 이전 버전이 쌓은 반응 행은 보내지 않고 지운다.
+        override suspend fun isObsolete(
+            db: LearnRunDatabase,
+            userId: Id,
+            row: OutboxEntity,
+        ): Boolean = db.feedbackDao().isInvalidMeasurement(row.entityId)
 
         override suspend fun prepare(
             db: LearnRunDatabase,
@@ -61,5 +71,6 @@ class FeedbackReactionMutation
 
         companion object {
             const val TYPE = "feedback-reaction"
+            const val NOT_READY = "FEEDBACK_NOT_READY"
         }
     }

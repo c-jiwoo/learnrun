@@ -14,6 +14,7 @@ import java.time.Instant
 internal class FakeFeedbackRepository(
     initial: FeedbackView,
     private val openedAt: Instant? = null,
+    private val opensOnResult: Boolean = true,
 ) : FeedbackRepository {
     val views = MutableStateFlow(initial)
     val opened = mutableListOf<Instant>()
@@ -22,6 +23,8 @@ internal class FakeFeedbackRepository(
     val pollingJobs = mutableListOf<Job>()
 
     override fun observe(runId: RunId): Flow<FeedbackView> = views
+
+    override suspend fun opensOnResultScreen(runId: RunId): Boolean = opensOnResult
 
     override suspend fun request(runId: RunId): DomainResult<Unit> = DomainResult.Success(Unit)
 

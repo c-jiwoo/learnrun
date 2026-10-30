@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.CadenceSource
 import com.learnrun.core.domain.model.run.RunKind
@@ -27,6 +28,7 @@ import com.learnrun.core.domain.tracking.RunSessionSnapshot
 import com.learnrun.core.domain.tracking.RunSessionState
 import com.learnrun.core.fixtures.tracking.TrackReplaySource
 import com.learnrun.core.fixtures.tracking.TrackingStarts
+import com.learnrun.feature.tracking.engine.RunSessionControllerImpl
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -91,6 +93,33 @@ class RunScreenTest {
                 onSetMetronome = { metronome += it },
             )
         }
+    }
+
+    @Test
+    fun `스냅샷 없는 복구 저장 실패도 재시도하고 저장 중에는 기다린다`() {
+        show(RunUiState(closingRecovery = RunSessionControllerImpl.ClosingRecovery(DomainError.Unavailable())))
+        compose.onNodeWithTag(RunScreenTags.FINISH_RETRY).assertIsDisplayed().performClick()
+        assertEquals(1, finished)
+
+        show(RunUiState(closingRecovery = RunSessionControllerImpl.ClosingRecovery()))
+        compose.onNodeWithTag(RunScreenTags.FINISH_RETRY).assertDoesNotExist()
+        compose.onNodeWithTag(RunScreenTags.FINISH).assertDoesNotExist()
+        compose.onNodeWithTag(RunScreenTags.PAUSE).assertDoesNotExist()
+        compose.onNodeWithTag(RunScreenTags.DISTANCE).assertDoesNotExist()
+    }
+
+    @Test
+    fun `종료 저장 실패는 측정 중 화면에서도 재시도하고 저장 중에는 중복 제출하지 않는다`() {
+        val finishing = running.copy(kind = RunKind.ASSESSMENT, state = RunSessionState.FINISHING)
+        show(RunUiState(finishing.copy(finishSaveError = DomainError.Unavailable())))
+        compose.onNodeWithTag(RunScreenTags.FINISH_RETRY).assertIsDisplayed().performClick()
+        assertEquals(1, finished)
+
+        show(RunUiState(finishing))
+        compose.onNodeWithTag(RunScreenTags.FINISH_RETRY).assertDoesNotExist()
+        compose.onNodeWithTag(RunScreenTags.FINISH).assertDoesNotExist()
+        compose.onNodeWithTag(RunScreenTags.PAUSE).assertDoesNotExist()
+        assertEquals(1, finished)
     }
 
     @Test
