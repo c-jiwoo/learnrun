@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.logging.Logger
 import com.learnrun.core.domain.common.SystemClock as DomainSystemClock
@@ -46,9 +47,9 @@ import com.learnrun.core.domain.common.SystemClock as DomainSystemClock
  * 워치 프로세스 하나에 하나만 두는 PHONE_WATCH 실행 묶음(013 T017). 메시지 수신 서비스와 화면이 같은 router를 쓴다.
  *
  * - 받은 메시지는 [receive]로 큐에 넣고 도착 순서대로 하나씩 처리한다.
- * - 측정을 시작하면 송신을 먼저 구독하고 센서를 시작한다. 센서가 시작된 뒤에만 foreground service를 띄운다.
+ * - 측정을 시작하면 송신을 먼저 구독하고 foreground service를 띄운 뒤 센서를 시작한다. 센서 시작이 실패하면 서비스를 내린다.
  *   서비스를 띄울 수 없으면(백그라운드 시작 제한) 측정은 계속하고 서비스 없이 보낸다.
- * - 종료하면 센서를 멈추고 송신과 서비스를 내린다. 같은 운동 세션을 쓰는 워치만 GPS 준비는 측정 동안 멈췄다가 끝나면 다시 띄운다.
+ * - 종료하면 센서가 마지막 묶음까지 낸 뒤 송신이 남은 샘플을 보낼 때까지 기다리고 송신과 서비스를 내린다. 같은 운동 세션을 쓰는 워치만 GPS 준비는 측정 동안 멈췄다가 끝나면 다시 띄운다.
  * - foreground service는 휴대폰+워치 측정(심박), 워치만 달리기(심박·위치), GPS 준비(위치)가 함께 쓴다.
  * - 보낸 packet은 phone ACK까지 버퍼에 남긴다. phone 메시지를 받을 때, [RETRY_INTERVAL_MS]마다, 측정을 끝낼 때 남은 packet을
  *   다시 보낸다(US3). 측정 중인 run은 보내기에 실패한 packet만 다시 보내 이미 phone에 간 packet을 반복 전송하지 않는다.
@@ -181,7 +182,7 @@ class WearWatchRuntime private constructor(
 
         override suspend fun resume() = sensor.resume()
 
-        override suspend fun end() = sensor.end()
+        override suspend fun end() = sensor.endStandalone()
 
         override fun elapsedRealtimeNanos(): Long = SystemClock.elapsedRealtimeNanos()
 
@@ -269,25 +270,32 @@ class WearWatchRuntime private constructor(
             streamingRunId = runId
             phoneWatchDisplay.start()
             // 센서가 첫 값을 내기 전에 구독을 마친다.
+            // 센서 Flow는 세션이 끝나면 끝나므로 송신 Job도 남은 샘플을 다 보낸 뒤 스스로 끝난다.
             streaming =
                 scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                    launch {
-                        while (isActive) {
-                            delay(1_000)
-                            phoneWatchDisplay.tick()
+                    val ticker =
+                        launch {
+                            while (isActive) {
+                                delay(1_000)
+                                phoneWatchDisplay.tick()
+                            }
                         }
+                    try {
+                        sender.stream(runId, sensor.samples().onEach(phoneWatchDisplay::sample))
+                    } finally {
+                        ticker.cancel()
                     }
-                    sender.stream(runId, sensor.samples().onEach(phoneWatchDisplay::sample))
                 }
             // 같은 운동 세션을 쓰는 워치만 GPS 준비를 먼저 멈춘다. 같은 번호의 워치만 준비값은 쓴 것으로 지운다.
             runController.onPhoneMeasurement(active = true, runId = runId)
+            // 화면이 꺼져도 시작 직후부터 프로세스가 살아 있도록 운동을 시작하기 전에 서비스를 띄운다.
+            foreground.hold(ForegroundUse.PHONE_MEASUREMENT, true)
             try {
                 sensor.start()
             } catch (e: Exception) {
                 stopStreaming()
                 throw e
             }
-            foreground.hold(ForegroundUse.PHONE_MEASUREMENT, true)
         }
 
         override suspend fun pause() {
@@ -300,10 +308,16 @@ class WearWatchRuntime private constructor(
             phoneWatchDisplay.pause(false)
         }
 
+        // 센서가 밀린 값과 마지막 묶음까지 내고 샘플 Flow를 끝낸다. 송신 Job이 그 샘플을 버퍼에 남기고 보낼 때까지 기다린 뒤 내린다.
+        // phone은 종료 확인을 기다리지 않고, 늦게 온 packet은 끝난 기록에 보충한다(WatchRetryCollector).
         override suspend fun end() {
+            val job = streaming
             try {
                 sensor.end()
             } finally {
+                if (job != null && withTimeoutOrNull(DRAIN_TIMEOUT_MS) { job.join() } == null) {
+                    Log.w(TAG, "종료 뒤 남은 샘플 송신이 ${DRAIN_TIMEOUT_MS}ms 안에 끝나지 않아 멈춤")
+                }
                 stopStreaming()
             }
         }
@@ -324,6 +338,9 @@ class WearWatchRuntime private constructor(
         private const val TAG = "WearWatchRuntime"
         private val logger = Logger.getLogger(WearWatchRuntime::class.java.name)
         private const val RETRY_INTERVAL_MS = 30_000L
+
+        // 종료 뒤 남은 샘플을 버퍼에 넣고 보내는 데 기다리는 최대 시간(초안 값). 넘으면 남은 packet은 재전송이 맡는다.
+        private const val DRAIN_TIMEOUT_MS = 10_000L
 
         /** 종료 뒤 가득 찬 묶음을 이어 보낼 때의 간격(초안 값). phone이 저장·ACK할 시간을 둔다. */
         private const val RETRY_BURST_INTERVAL_MS = 5_000L

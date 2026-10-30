@@ -39,7 +39,8 @@ interface WearMeasurement {
  *
  * - 명령은 [WatchCommandApplier]로 적용하고 APPLIED일 때만 센서를 조작한다. DUPLICATE·REJECTED는 센서를 건드리지 않는다.
  * - 처리 결과는 commandSeq별 ACK로 바로 답한다. 같은 명령이 다시 와도 같은 seq로 DUPLICATE를 답한다.
- * - 센서 시작이 실패하면 시작을 되돌리고 REJECTED로 답한다. phone은 확인을 못 받아 10초 뒤 PHONE으로 바꾼다.
+ * - 센서 시작이 실패하면(센서가 한 번 다시 시도한 뒤) 예외 종류를 남기고 시작을 되돌려 REJECTED로 답한다.
+ *   phone은 확인을 못 받아 10초 뒤 PHONE으로 바꾼다.
  * - 준비값(US6)은 저장한 뒤에만 ACK하고 [onPrepStored]로 열린 화면을 다시 계산한다. 저장·검증 실패는 이유를 남기고 ACK하지 않는다.
  * - 시각 보정 요청에는 받은 시각을 남겨 바로 답한다.
  * - phone의 packet 누적 ACK는 [onPacketAck]으로 넘겨 재전송 버퍼를 비운다(US3). 기록 저장 ACK는 [onRecordAck]으로 넘긴다(US6).
@@ -117,7 +118,8 @@ class WearMessageRouter(
                 ack
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                logger.warning("워치 명령 처리 실패 type=${command.type} seq=${command.commandSeq}: ${e.javaClass.name}: ${e.message}")
                 // 시작 실패는 되돌린다. 일시정지·재개·종료 실패는 phone 기록을 바꾸지 않으므로 적용한 것으로 답한다.
                 if (command.type != WatchRunCommandType.START_MEASUREMENT) return@let ack
                 applier.abortStart(command)

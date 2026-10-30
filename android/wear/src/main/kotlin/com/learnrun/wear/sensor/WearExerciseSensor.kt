@@ -1,12 +1,15 @@
 package com.learnrun.wear.sensor
 
+import android.annotation.SuppressLint
 import android.content.Context
-import android.util.Log
+import androidx.health.services.client.ExerciseClient
 import androidx.health.services.client.ExerciseUpdateCallback
 import androidx.health.services.client.HealthServices
 import androidx.health.services.client.data.Availability
 import androidx.health.services.client.data.DataType
+import androidx.health.services.client.data.ExerciseConfig
 import androidx.health.services.client.data.ExerciseLapSummary
+import androidx.health.services.client.data.ExerciseTrackedStatus
 import androidx.health.services.client.data.ExerciseType
 import androidx.health.services.client.data.ExerciseUpdate
 import androidx.health.services.client.data.HeartRateAccuracy
@@ -23,13 +26,19 @@ import com.learnrun.core.domain.tracking.LocationFix
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.domain.watch.HeartRatePolicy
 import com.learnrun.wear.connection.WearMeasurement
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.logging.Logger
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.math.roundToInt
@@ -62,13 +71,22 @@ enum class WearGpsState {
  * - 심박과 케이던스는 서로 다른 시각에 들어오므로 데이터 포인트마다 샘플 하나를 낸다. 없는 값은 null이다.
  * - 0 이하 심박은 측정 실패로 비운다. 양수 중 센서 신뢰 불가·접촉 없음이거나 30~230bpm 밖이면 trusted=false로 남긴다(FR-013).
  * - 시작·일시정지·재개·종료는 phone 명령을 받은 router가 부른다.
+ * - 시작이 실패하면 남아 있는 우리 운동 세션을 끝내고 한 번만 다시 시도한다. phone의 10초 확인 안에 끝나도록 기다림을 짧게 둔다.
+ * - 끝낼 때는 밀린 값을 내보내고([ExerciseClient.flushAsync]) 운동을 끝낸 뒤, 끝남(ENDED) 업데이트가 올 때까지 콜백을 남겨
+ *   마지막 묶음까지 받는다. 그 뒤 [samples]를 끝내 송신이 남은 값을 다 보내고 멈출 수 있게 한다.
  */
-class WearExerciseSensor(
-    context: Context,
+class WearExerciseSensor internal constructor(
+    private val client: ExerciseClient,
+    // 테스트는 JVM에서 만들 수 있는 구성을 넘긴다. 없으면 기기 지원 범위를 보고 만든다.
+    private val configFor: (suspend (standalone: Boolean) -> ExerciseConfig)? = null,
 ) : WearMeasurement {
-    private val client = HealthServices.getClient(context.applicationContext).exerciseClient
+    constructor(context: Context) : this(HealthServices.getClient(context.applicationContext).exerciseClient)
 
-    private val updates = MutableSharedFlow<WearSensorSample>(extraBufferCapacity = SAMPLE_BUFFER)
+    // 샘플 사이에 세션 끝 표시를 같은 순서로 넣는다. 끝 표시 뒤 샘플 Flow가 끝난다.
+    private val updates = MutableSharedFlow<SensorEvent>(extraBufferCapacity = EVENT_BUFFER)
+
+    @Volatile
+    private var endedSignal: CompletableDeferred<Unit>? = null
     private val fixes = MutableSharedFlow<LocationFix>(extraBufferCapacity = SAMPLE_BUFFER)
     private val speedUpdates = MutableSharedFlow<Pair<Long, Double>>(extraBufferCapacity = SAMPLE_BUFFER)
     private val gps = MutableStateFlow(WearGpsState.SEARCHING)
@@ -83,7 +101,7 @@ class WearExerciseSensor(
     private val callback =
         object : ExerciseUpdateCallback {
             override fun onExerciseUpdateReceived(update: ExerciseUpdate) {
-                toSamples(update).forEach { updates.tryEmit(it) }
+                emitSamples(toSamples(update))
                 toSpeeds(update).forEach { speedUpdates.tryEmit(it) }
                 toFixes(update).forEach { fix ->
                     // 정확도를 아는 위치만 판정에 쓴다. 기준 밖이면 잡힌 것으로 보지 않는다(013 FR-022, 005와 같은 기준).
@@ -94,6 +112,7 @@ class WearExerciseSensor(
                     }
                     fixes.tryEmit(fix)
                 }
+                if (update.exerciseStateInfo.state.isEnded) onEnded()
             }
 
             override fun onLapSummaryReceived(lapSummary: ExerciseLapSummary) = Unit
@@ -102,7 +121,7 @@ class WearExerciseSensor(
 
             // 콜백 등록이 실패하면 GPS 상태가 오지 않는다. 찾는 중으로 멈춰 있지 않게 쓸 수 없음으로 바꾼다.
             override fun onRegistrationFailed(throwable: Throwable) {
-                Log.w(TAG, "운동 콜백 등록 실패: ${throwable.javaClass.simpleName}: ${throwable.message}")
+                logger.warning("운동 콜백 등록 실패: ${throwable.javaClass.name}: ${throwable.message}")
                 gps.value = WearGpsState.UNAVAILABLE
             }
 
@@ -111,7 +130,7 @@ class WearExerciseSensor(
                 availability: Availability,
             ) {
                 if (dataType != DataType.LOCATION || availability !is LocationAvailability) return
-                Log.i(TAG, "watch_location_availability availability=$availability")
+                logger.info("watch_location_availability availability=$availability")
                 gps.value =
                     when (availability) {
                         // 준비 단계에는 위치 값이 오지 않아 정확도를 모른다. 받은 위치가 기준 밖이었으면 아직 잡힌 것으로 보지 않는다.
@@ -130,11 +149,27 @@ class WearExerciseSensor(
             }
         }
 
+    // 콜백이 받은 샘플을 낸다. JVM 테스트는 Health Services 값 객체를 만들 수 없어 이 함수로 바로 넣는다.
+    internal fun emitSamples(samples: List<WearSensorSample>) {
+        samples.forEach { sample ->
+            if (!updates.tryEmit(SensorEvent.Sample(sample))) logger.warning("센서 샘플 버퍼가 가득 차 버림")
+        }
+    }
+
+    // 끝남 업데이트는 마지막 묶음을 함께 싣는다. 샘플을 낸 뒤에 알려야 끝낸 쪽이 콜백을 너무 일찍 떼지 않는다.
+    internal fun onEnded() {
+        endedSignal?.complete(Unit)
+    }
+
     /**
      * 측정 중 샘플. 콜백은 [start]가 세션보다 먼저 등록하므로 첫 업데이트를 놓치지 않는다.
-     * 구독자가 잠깐 늦어도 [SAMPLE_BUFFER]개까지는 버퍼에 남는다. 구독은 [start]보다 먼저 해야 한다.
+     * 구독자가 잠깐 늦어도 [EVENT_BUFFER]개까지는 버퍼에 남는다. 구독은 [start]보다 먼저 해야 한다.
+     * [end]가 세션을 끝내면 그때까지 받은 샘플을 다 낸 뒤 Flow가 끝난다.
      */
-    fun samples(): Flow<WearSensorSample> = updates.asSharedFlow()
+    fun samples(): Flow<WearSensorSample> =
+        updates
+            .takeWhile { it is SensorEvent.Sample }
+            .map { (it as SensorEvent.Sample).value }
 
     /** WATCH 단독 측정의 위치. 시각은 워치 단조 시각이고 속도는 SPEED 값이 있을 때만 실린다. */
     fun locations(): Flow<LocationFix> = fixes.asSharedFlow()
@@ -159,24 +194,79 @@ class WearExerciseSensor(
     }
 
     /** WATCH 단독 측정 시작. GPS와 속도를 함께 받는다. */
-    suspend fun startStandalone() {
+    suspend fun startStandalone() = startWithRetry(standalone = true)
+
+    /** 휴대폰+워치 측정 시작. 실패하면 한 번 다시 시도하고 그래도 실패하면 예외를 던진다. router가 REJECTED로 phone에 알린다. */
+    override suspend fun start() = startWithRetry(standalone = false)
+
+    private suspend fun startWithRetry(standalone: Boolean) {
+        try {
+            startSession(standalone)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (first: Exception) {
+            logger.warning("운동 시작 실패, 한 번 다시 시도 standalone=$standalone: ${first.javaClass.name}: ${first.message}")
+            endLingeringExercise()
+            startSession(standalone)
+        }
+    }
+
+    private suspend fun startSession(standalone: Boolean) {
         client.setUpdateCallback(callback)
         try {
-            client.startExercise(exerciseConfig(standalone = true) { client.getCapabilitiesAsync().await() })
+            val config = configFor?.invoke(standalone) ?: exerciseConfig(standalone) { client.getCapabilitiesAsync().await() }
+            client.startExercise(config)
         } catch (e: Exception) {
+            // 시작하지 못하면 콜백을 남겨 두지 않는다.
             client.clearUpdateCallbackAsync(callback)
             throw e
         }
     }
 
-    override suspend fun start() {
-        client.setUpdateCallback(callback)
+    // 프로세스가 죽기 전에 시작한 우리 운동이 남아 있으면 새 운동을 시작하지 못할 수 있다. 끝남을 짧게 기다린 뒤 다시 시작한다.
+    // ExerciseTrackedStatus 상수는 공개 API인데 Kotlin companion으로 읽으면 lint가 RestrictedApi로 잘못 잡는다.
+    @SuppressLint("RestrictedApi")
+    private suspend fun endLingeringExercise() {
+        val status =
+            try {
+                client.getCurrentExerciseInfoAsync().await().exerciseTrackedStatus
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.warning("현재 운동 조회 실패: ${e.javaClass.name}")
+                return
+            }
+        logger.info("현재 운동 상태 trackedStatus=$status")
+        if (status != ExerciseTrackedStatus.OWNED_EXERCISE_IN_PROGRESS) return
+        // 남은 운동의 마지막 값이 새 측정 샘플로 나가지 않게 끝남만 보는 콜백을 따로 단다.
+        val ended = CompletableDeferred<Unit>()
+        val ending =
+            object : ExerciseUpdateCallback {
+                override fun onExerciseUpdateReceived(update: ExerciseUpdate) {
+                    if (update.exerciseStateInfo.state.isEnded) ended.complete(Unit)
+                }
+
+                override fun onLapSummaryReceived(lapSummary: ExerciseLapSummary) = Unit
+
+                override fun onRegistered() = Unit
+
+                override fun onRegistrationFailed(throwable: Throwable) = Unit
+
+                override fun onAvailabilityChanged(
+                    dataType: DataType<*, *>,
+                    availability: Availability,
+                ) = Unit
+            }
+        client.setUpdateCallback(ending)
         try {
-            client.startExercise(exerciseConfig(standalone = false) { client.getCapabilitiesAsync().await() })
-        } catch (e: Exception) {
-            // 시작하지 못하면 콜백을 남겨 두지 않는다. 실패는 router가 REJECTED로 phone에 알린다.
-            client.clearUpdateCallbackAsync(callback)
+            client.endExercise()
+            withTimeoutOrNull(LINGERING_END_WAIT_MS) { ended.await() } ?: logger.warning("남은 운동 끝남을 받지 못함")
+        } catch (e: CancellationException) {
             throw e
+        } catch (e: Exception) {
+            logger.warning("남은 운동 종료 실패: ${e.javaClass.name}: ${e.message}")
+        } finally {
+            client.clearUpdateCallbackAsync(ending)
         }
     }
 
@@ -188,17 +278,61 @@ class WearExerciseSensor(
         client.resumeExercise()
     }
 
+    /** 휴대폰+워치 측정 종료. 밀린 값과 끝남 업데이트의 마지막 묶음까지 [samples]로 낸 뒤 Flow를 끝낸다. */
     override suspend fun end() {
         try {
+            try {
+                val flushed =
+                    withTimeoutOrNull(FLUSH_WAIT_MS) {
+                        client.flushAsync().await()
+                        true
+                    }
+                if (flushed == null) logger.warning("운동 값 내보내기 시간 초과")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.warning("운동 값 내보내기 실패: ${e.javaClass.name}: ${e.message}")
+            }
+            val ended = CompletableDeferred<Unit>()
+            endedSignal = ended
             client.endExercise()
+            if (withTimeoutOrNull(ENDED_WAIT_MS) { ended.await() } == null) logger.warning("운동 끝남 업데이트를 받지 못함")
         } finally {
+            endedSignal = null
+            updates.tryEmit(SensorEvent.SessionEnded)
             client.clearUpdateCallbackAsync(callback)
         }
     }
 
+    /** 워치만 달리기 종료. 기록은 이미 확정했으므로 끝남 업데이트를 기다리지 않고 바로 콜백을 뗀다. */
+    suspend fun endStandalone() {
+        try {
+            client.endExercise()
+        } finally {
+            updates.tryEmit(SensorEvent.SessionEnded)
+            client.clearUpdateCallbackAsync(callback)
+        }
+    }
+
+    private sealed interface SensorEvent {
+        data class Sample(
+            val value: WearSensorSample,
+        ) : SensorEvent
+
+        data object SessionEnded : SensorEvent
+    }
+
     private companion object {
-        const val TAG = "WearExerciseSensor"
+        val logger: Logger = Logger.getLogger(WearExerciseSensor::class.java.name)
+
+        // 끝날 때 마지막 묶음(1분 넘는 심박·케이던스)이 한꺼번에 와도 버리지 않게 넉넉히 둔다.
+        const val EVENT_BUFFER = 4_096
         const val SAMPLE_BUFFER = 256
+        const val FLUSH_WAIT_MS = 2_000L
+        const val ENDED_WAIT_MS = 5_000L
+
+        // phone은 시작 확인을 10초 기다린다. 다시 시작할 시간을 남긴다.
+        const val LINGERING_END_WAIT_MS = 3_000L
 
         // Health Services LocationData.ALTITUDE_UNAVAILABLE과 같은 값. companion이 internal이라 직접 쓴다.
         const val ALTITUDE_UNAVAILABLE = Double.MAX_VALUE
