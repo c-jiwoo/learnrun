@@ -6,7 +6,7 @@
 
 ## Summary
 
-친구 관계와 친구 러닝 알림은 서버가 원본이고 판단도 서버가 한다. 친구 코드(8자, 헷갈리는 글자 제외)로 요청을 만들고, 수락하면 `friendships`에 쌍당 한 행을 남긴다. 거절·차단은 보낸 사람에게 응답 없는 요청과 똑같이 보이게 한다(research R8). 달리기 알림은 001 서버 이벤트 `RunAreaApplied(TRACKING)`를 커밋 뒤 비동기로 받아, 순수 함수 `FriendRunNotificationPolicy`가 판정한다. 판정 기준은 이동 시간 5분 이상, 종료 뒤 6시간 안 반영, 달린 사람 공개, 그날 첫 대상 달리기다. 통과하면 수신을 켠 친구에게 014가 소유한 FCM 경로(`push_devices` + `FcmSender`)로 data message를 보낸다. 앱은 001 코치 규칙을 통과한 `FriendPhrases` 원형에 닉네임과 분을 채워 표시한다. 친구 화면은 Room 캐시를 읽고, 쓰기는 온라인 전용이다. 두 설정은 001 UserProfile에 두고 기존 profile outbox로 저장한다(001 계약 1.2.0 minor). 공유 링크는 nginx 정적 안내 페이지와 App Link + custom scheme으로 연다.
+친구 관계와 친구 러닝 알림은 서버가 원본이고 판단도 서버가 한다. 친구 코드(8자, 헷갈리는 글자 제외)로 요청을 만들고, 수락하면 `friendships`에 쌍당 한 행을 남긴다. 거절·차단은 보낸 사람에게 응답 없는 요청과 똑같이 보이게 한다(research R8). 러닝 알림은 001 서버 이벤트 `RunAreaApplied(TRACKING)`를 커밋 뒤 비동기로 받아, 순수 함수 `FriendRunNotificationPolicy`가 판정한다. 판정 기준은 이동 시간 5분 이상, 종료 뒤 6시간 안 반영, 달린 사람 공개, 그날 첫 대상 러닝이다. 통과하면 수신을 켠 친구에게 014가 소유한 FCM 경로(`push_devices` + `FcmSender`)로 data message를 보낸다. 앱은 001 코치 규칙을 통과한 `FriendPhrases` 원형에 닉네임과 분을 채워 표시한다. 친구 화면은 Room 캐시를 읽고, 쓰기는 온라인 전용이다. 두 설정은 001 UserProfile에 두고 기존 profile outbox로 저장한다(001 계약 1.2.0 minor). 공유 링크는 nginx 정적 안내 페이지와 App Link + custom scheme으로 연다.
 
 ## Technical Context
 
@@ -16,7 +16,7 @@
 
 **Storage**: 서버 PostgreSQL `friend_codes`, `friend_requests`, `friendships`, `friend_blocks`, `friend_run_daily`, `friend_run_checks`와 001 `user_profiles`의 `friend_notification_receive`, `friend_share_prompted_at` 열(migration `V29__friends.sql`(작성 시점 V26, 013·012·001이 V26~V28을 먼저 써서 옮김)). 앱 Room(사용자별 DB) version 14 → 15(작성 시점 10 → 11에서 011·012 머지 뒤 옮김): `friend_code`, `friends`, `friend_requests`, `friend_blocks`, `friend_sync_state`(캐시, outbox 없음)와 `user_profiles` 두 열. 상세는 [data-model.md](data-model.md).
 
-**Testing**: 001 테스트 스택. `FriendRunNotificationPolicy`·`FriendCodeGenerator`·`FriendSharePromptPolicy`는 주입 Clock·ZoneId로 순수 단위 테스트한다. 서버 요청 응답 표, 맞요청 동시성, 상한 경계, 차단, 만료, 계정 삭제 이벤트, `RunAreaApplied` → `push.provider=log` payload는 Testcontainers로 확인한다. 앱은 Room in-memory, fake flavor `FakeFriendsApi`, Robolectric(`FriendPushHandler`·알림 채널), Compose UI test로 검증한다. `checkCoachPhrases`가 `FriendPhrases`를 검사한다.
+**Testing**: 001 테스트 스택. `FriendRunNotificationPolicy`·`FriendCodeGenerator`·`FriendSharePromptPolicy`는 주입 Clock·ZoneId로 순수 단위 테스트한다. 서버 요청 응답 표, 맞요청 동시성, 상한 경계, 차단, 만료, 탈퇴 이벤트, `RunAreaApplied` → `push.provider=log` payload는 Testcontainers로 확인한다. 앱은 Room in-memory, fake flavor `FakeFriendsApi`, Robolectric(`FriendPushHandler`·알림 채널), Compose UI test로 검증한다. `checkCoachPhrases`가 `FriendPhrases`를 검사한다.
 
 **Target Platform**: phone(minSdk 28, targetSdk 37). Android 13+ `POST_NOTIFICATIONS`는 001 권한 흐름을 그대로 쓴다. 워치에는 OS 알림 브리징으로만 보인다. 서버 Linux/JDK 21, 공유 링크는 nginx(EC2).
 
@@ -112,7 +112,7 @@ server/src/test/java/com/learnrun/friends/
 infra/nginx/       # /f/ 안내 페이지, /.well-known/assetlinks.json
 ```
 
-**Structure Decision**: 판정 규칙 두 개는 순수 함수다. 서버 쪽은 `FriendRunNotificationPolicy`, 앱 쪽은 `FriendSharePromptPolicy`다. 서버는 Android 모듈을 가져오지 않는다. 친구 관계 검사(요청·수락·차단·상한)는 서버에만 있고 앱은 결과 code로 문구만 고른다. 서버 없이(fake flavor) 친구 화면·요청 흐름·설정·첫 친구 질문·링크 수신·push 표시를 개발할 수 있다. 실제 서버가 필요한 것은 두 계정 사이의 요청·알림, 동시성, 계정 삭제 정리, FCM 전송이다. FCM 경로(token 등록·전송·수신)는 014 Phase 6에서 붙이고, Firebase 프로젝트가 생기기 전에는 `push.provider=log`로 둔다(research R3).
+**Structure Decision**: 판정 규칙 두 개는 순수 함수다. 서버 쪽은 `FriendRunNotificationPolicy`, 앱 쪽은 `FriendSharePromptPolicy`다. 서버는 Android 모듈을 가져오지 않는다. 친구 관계 검사(요청·수락·차단·상한)는 서버에만 있고 앱은 결과 code로 문구만 고른다. 서버 없이(fake flavor) 친구 화면·요청 흐름·설정·첫 친구 질문·링크 수신·push 표시를 개발할 수 있다. 실제 서버가 필요한 것은 두 계정 사이의 요청·알림, 동시성, 탈퇴 정리, FCM 전송이다. FCM 경로(token 등록·전송·수신)는 014 Phase 6에서 붙이고, Firebase 프로젝트가 생기기 전에는 `push.provider=log`로 둔다(research R3).
 
 다른 spec에 넘기는 변경:
 

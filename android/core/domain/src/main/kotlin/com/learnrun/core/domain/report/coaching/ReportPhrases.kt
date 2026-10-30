@@ -27,8 +27,8 @@ object ReportPhrases : PhraseSource {
             FIX_FAST to "처음엔 조금 천천히 가요",
             FIX_SLOW to "목표 페이스에 조금 더 머물러 봐요",
             FIX_NONE to "지금처럼 달려요",
-            RECOMMEND_CHALLENGE to "다음 달리기에서 기록 도전해 볼까요?",
-            RECOMMEND_MAINTENANCE to "다음 달리기도 기록 유지로 가요",
+            RECOMMEND_CHALLENGE to "다음 러닝에서 기록 도전해 볼까요?",
+            RECOMMEND_MAINTENANCE to "다음 러닝도 기록 유지로 가요",
         )
 
     fun text(phraseKey: String): String = SCREEN.getValue(phraseKey)

@@ -58,11 +58,11 @@ debug 메뉴에서 004 샘플(`STAGE_WEEK_3X_FRESH` 등), `FakeLocationUpdates`(
 
 | 순서 | 준비 | 조작 | 기대 결과 | 근거 |
 | --- | --- | --- | --- | --- |
-| 1 | 현재 5단계, 기록 유지 25분, 7:00~7:30 | 시작 화면 열기 | 종류·목표·페이스·"이번 주 1번째"가 첫 화면에 보임 | US1-1, FR-001 |
+| 1 | 현재 스테이지 5, 기록 유지 25분, 7:00~7:30 | 시작 화면 열기 | 종류·목표·페이스·"이번 주 1번째"가 첫 화면에 보임 | US1-1, FR-001 |
 | 2 | 1번 | 통증 없음, 피로도 2 | 체크인 저장, 방식 요약으로 이동 | US1-2 |
 | 3 | 1번 | 통증 있음 → 무릎·종아리 | 부위 목록 펼침, 복수 선택, 안내 문구 한 번, 진행 가능 | US1-3·4, FR-007 |
 | 4 | 3번 | 앱 종료 후 20분 뒤 재진입 / 40분 뒤 재진입 | 값 유지 / 처음부터 | US1-6 |
-| 5 | 현재 6단계 | 5단계 기록 유지 선택 → 시작 | 기록 시작 조건 kind=MAINTENANCE, selected=5, current=6, 목표는 5단계 | US1-8, FR-032 |
+| 5 | 현재 스테이지 6 | 스테이지 5 기록 유지 선택 → 시작 | 기록 시작 조건 kind=MAINTENANCE, selected=5, current=6, 목표는 스테이지 5 | US1-8, FR-032 |
 | 6 | 첫 측정 전 | 스테이지 잠금 화면의 측정 시작 | 측정 모드: 맨 위 003 `FirstAssessmentGuideCard`, 체크인·종류 선택·인터벌 구역 없음, 방식 → GPS로 진행 | US1-7, FR-001·002·003 |
 | 6-1 | 온보딩 미완료 / 첫 측정 전 / 측정 뒤 시작 강도 미저장 | 스테이지 시작 화면 진입 | 002로 이동 / 측정 모드 / 003 결과 화면 선택으로 이동 | FR-004 |
 | 6-2 | 기록 유지에서 인터벌 선택 | 시작 화면 | 007 인터벌 구역 펼침, 기록 도전으로 바꾸면 접힘, 출발 요청 `policy = INTERVAL` | US1-1, FR-032 |
@@ -92,7 +92,7 @@ debug 메뉴에서 004 샘플(`STAGE_WEEK_3X_FRESH` 등), `FakeLocationUpdates`(
 | 27 | 시작 화면에서 켬 | 출발 후 설정 확인 | run 시작 조건 autoPause=true, 설정도 켜짐 | US5-3, FR-031 |
 | 27-1 | 워치 CONNECTED, PHONE_WATCH, 체크인·GPS 준비 완료 | 시작 응답을 지연한 006 controller 대역으로 출발 | 응답 대기 중 "워치 연결을 확인하고 있어요", Start 비활성. 성공·실패·취소 후 문구 해제. PHONE·미연결로 유효 방식이 PHONE인 시작에는 표시하지 않음 | FR-033, T068 |
 
-27-1의 대역 테스트는 013 U2 병합 전에 실행할 수 있다. 실제 워치 측정 시작 확인·최대 10초 뒤 PHONE fallback·006 달리기 화면 안내는 013 U2 병합 후 실제 어댑터로 별도 확인하며, 005가 타이머나 fallback을 중복 구현하지 않는다.
+27-1의 대역 테스트는 013 U2 병합 전에 실행할 수 있다. 실제 워치 측정 시작 확인·최대 10초 뒤 PHONE fallback·006 러닝 화면 안내는 013 U2 병합 후 실제 어댑터로 별도 확인하며, 005가 타이머나 fallback을 중복 구현하지 않는다.
 
 ### US1 자동 검증 범위
 
@@ -166,8 +166,8 @@ cd android
 
 - `RunModePolicyTest`: 미페어링 PHONE 고정, 권한 없음·끊김의 워치 방식 잠금, 인터벌·측정의 WATCH 잠금, 위치 미선택 시 펼침을 검증한다. 잠긴 WATCH 기본값은 자동으로 다른 방식으로 바꾸지 않는다.
 - `RunModeSectionTest`·`PreRunRunModeFlowTest`: 실제 ViewModel·초안 세션과 013 `FakeWatchStatusProvider`를 연결해 위치 선택 전 시작 차단, 선택값 저장, 요약 펼침, PHONE_WATCH의 위치 숨김, 잠금 이유·설정 이동, WATCH에서 인터벌로 변경할 때 다시 선택하는 흐름을 검증한다. UI 테스트는 기기 없이 Robolectric에서 실행한다.
-- `StartRunPhonePositionDefaultTest`: 출발 성공 후에만 방식·위치를 patch하며, 실패·취소 시 기본값을 보존한다. PHONE_WATCH는 기존 휴대폰 위치 기본값을 지우지 않는다. 기본값 저장 실패는 이미 성공한 달리기의 재시작을 허용하지 않는다.
-- `SendToWatchTest`·`PreRunStartNavigationTest`: 휴대폰 GPS·위치 권한 없이 WATCH 요청을 만들고, 004 `prepareStart`의 같은 runId·교체 반영 snapshot을 013에 전달한다. 전송 재시도는 준비값이 같으면 같은 runId·snapshot을 사용한다. 성공 후 안내를 표시하며 006 시작이나 달리기 화면 이동은 하지 않는다.
+- `StartRunPhonePositionDefaultTest`: 출발 성공 후에만 방식·위치를 patch하며, 실패·취소 시 기본값을 보존한다. PHONE_WATCH는 기존 휴대폰 위치 기본값을 지우지 않는다. 기본값 저장 실패는 이미 성공한 러닝의 재시작을 허용하지 않는다.
+- `SendToWatchTest`·`PreRunStartNavigationTest`: 휴대폰 GPS·위치 권한 없이 WATCH 요청을 만들고, 004 `prepareStart`의 같은 runId·교체 반영 snapshot을 013에 전달한다. 전송 재시도는 준비값이 같으면 같은 runId·snapshot을 사용한다. 성공 후 안내를 표시하며 006 시작이나 러닝 화면 이동은 하지 않는다.
 - 실제 워치 연결·전송 어댑터는 013 후속 구현 범위다. app의 `preRunWatchStatus`·`preRunWatchSender` 주입 자리를 제공하고, 어댑터가 없으면 미페어링으로 처리한다. production에 Fake를 넣지 않는다. 실제 워치 전달은 013 구현 후 T061·T062에서 확인한다.
 - 휴대폰 GPS 감시는 US3의 `GpsFixMonitor`로 연결한다. UI 테스트의 READY 주입을 production 기본값으로 바꾸지 않는다. 자동 일시정지는 US2에서 현재 값을 요약하며, 설정 편집 연결은 US5에서 진행한다.
 
@@ -182,4 +182,4 @@ cd android
 - SC-005: 안내 3종 노출 기록이 draft당 최대 1회(강풍 안내는 재진입·재요청 뒤에도 한 번).
 - SC-001·SC-004·SC-006: 사용성 테스트와 운영 지표(체크인 완료까지 시간, 날씨 표시율, 방식 변경 없이 진행 비율)로 측정한다.
 
-P8의 `PreRunMetric` 로컬 로그에는 선택 완료 시간(`SelectionReady.elapsedMs`)과 시작 성공 때 기본값 유지 여부(`Started`)가 남는다. 선택 시간은 GPS 준비 여부를 무시하고 계산하며 화면 밖 시간을 뺀다. 실패·중복 출발에는 성공 이벤트를 남기지 않는다. `adb logcat -s PreRunMetric`으로 확인한다. 사용자 식별자·좌표·체크인 답변은 기록하지 않으며, 운영 수치 달성 여부와 두 번째 달리기 이후 표본 집계는 별도 검증한다. 전체 결과와 미실행 항목은 [verification.md](verification.md)에 둔다.
+P8의 `PreRunMetric` 로컬 로그에는 선택 완료 시간(`SelectionReady.elapsedMs`)과 시작 성공 때 기본값 유지 여부(`Started`)가 남는다. 선택 시간은 GPS 준비 여부를 무시하고 계산하며 화면 밖 시간을 뺀다. 실패·중복 출발에는 성공 이벤트를 남기지 않는다. `adb logcat -s PreRunMetric`으로 확인한다. 사용자 식별자·좌표·체크인 답변은 기록하지 않으며, 운영 수치 달성 여부와 두 번째 러닝 이후 표본 집계는 별도 검증한다. 전체 결과와 미실행 항목은 [verification.md](verification.md)에 둔다.

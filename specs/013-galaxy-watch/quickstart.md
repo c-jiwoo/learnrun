@@ -58,8 +58,8 @@ cd android
 ## 4. 완료 조건
 
 - 자동 테스트가 모두 통과한다.
-- 워치가 없거나 연결이 끊겨도 PHONE 달리기 기능이 실패하지 않는다.
+- 워치가 없거나 연결이 끊겨도 PHONE 러닝 기능이 실패하지 않는다.
 - 유효한 005 handoff가 없는 WATCH 시작은 차단되고 013이 ID·snapshot을 자체 생성하지 않는다.
-- 오프라인 계정 삭제 요청이 watch ACK까지 유지되고 재연결 뒤 완료된다.
+- 오프라인 탈퇴 요청이 watch ACK까지 유지되고 재연결 뒤 완료된다.
 - 미전송 WATCH 기록이 phone ACK 전까지 유실되지 않는다.
 - SC-001~SC-010 측정 결과를 `specs/013-galaxy-watch/field-test-results.md`에 기록한다.

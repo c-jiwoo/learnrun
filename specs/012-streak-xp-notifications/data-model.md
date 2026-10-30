@@ -4,7 +4,7 @@
 
 ## 1. XP 적립 기록 — XpAward
 
-저장: 앱 Room `xp_awards`, PostgreSQL `xp_awards`. run 1:0..1. append-only(계정 삭제 때만 제거).
+저장: 앱 Room `xp_awards`, PostgreSQL `xp_awards`. run 1:0..1. append-only(탈퇴 때만 제거).
 
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
@@ -133,4 +133,4 @@ PendingIntent requestCode는 계정당 하나로 고정해 중복 예약을 막�
 - 읽기: RunRecord `start.kind`·`start.localDate`·`start.belongingWeek`·`distanceMeters`·`movingMs`·`tracking.completed`(001 계약 1.1.0), Judgement `status`·`promotionApplied`, MeasurementResult `endReason`, UserProfile `weeklyFrequency`·`notificationTime`·`notificationDays`, GoalChangeReservation(주간 빈도 이력), LadderReservation `appliedWeek`, StageState 존재 여부, PermissionState `notification`.
 - 004 계산 결과(주간 완료 수·인정 run 목록·다음 기본 종류)는 004 port로 읽고 012가 다시 계산하지 않는다.
 - 쓰기: 001 profile의 알림 시간·요일은 012 설정 저장 트랜잭션에서만 함께 쓴다. 그 밖의 001 엔티티는 쓰지 않는다.
-- 계정 삭제(001 FR-004): 012의 모든 표를 삭제 절차에 포함하고 알람을 정리한다. 012는 FCM token을 저장하지 않는다(research R13).
+- 탈퇴(001 FR-004): 012의 모든 표를 삭제 절차에 포함하고 알람을 정리한다. 012는 FCM token을 저장하지 않는다(research R13).

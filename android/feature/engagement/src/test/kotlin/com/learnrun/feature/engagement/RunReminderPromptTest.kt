@@ -42,7 +42,7 @@ class RunReminderPromptTest {
     fun `제목은 spec 문구이고 처음에는 꺼짐 요일 미선택 오전 7시다`() {
         show()
 
-        composeRule.onNodeWithText("달리기 알림을 받을까요?").assertIsDisplayed()
+        composeRule.onNodeWithText("러닝 알림을 받을까요?").assertIsDisplayed()
         composeRule.onNodeWithText("오전 7:00").assertIsDisplayed()
     }
 
