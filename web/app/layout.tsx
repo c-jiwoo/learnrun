@@ -24,7 +24,7 @@ export const metadata: Metadata = {
     default: "런런 - Learn Run",
     template: "%s | 런런",
   },
-  description: "단계를 하나씩 올리며 꾸준히 달리게 돕는 러닝 코치 앱",
+  description: "스테이지를 하나씩 올리며 꾸준히 달리게 돕는 러닝 코치 앱",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

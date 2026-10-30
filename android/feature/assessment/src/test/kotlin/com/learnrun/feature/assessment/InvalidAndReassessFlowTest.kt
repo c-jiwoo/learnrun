@@ -138,7 +138,7 @@ class InvalidAndReassessFlowTest {
             )
         composeRule.setContent { LearnRunTheme(darkTheme = false) { LadderRecommendScreen(state = state, onChoose = { chosen += it }) } }
 
-        composeRule.onNodeWithText("선택 후 다음 달리기부터 적용", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("선택 후 다음 러닝부터 적용", substring = true).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("이어 달리는 시간 30분", substring = true).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag(LadderRecommendTestTags.DEFAULT).performScrollTo().performClick()
         composeRule.onNodeWithTag(LadderRecommendTestTags.EASIER).performScrollTo().performClick()
@@ -163,7 +163,7 @@ class InvalidAndReassessFlowTest {
         composeRule.setContent { LearnRunTheme(darkTheme = false) { LadderRecommendScreen(state = state, onChoose = {}) } }
 
         composeRule.onNodeWithTag(LadderRecommendTestTags.KEEP).assertDoesNotExist()
-        composeRule.onNodeWithText("선택 후 다음 달리기부터 적용", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("선택 후 다음 러닝부터 적용", substring = true).assertDoesNotExist()
     }
 
     @Test

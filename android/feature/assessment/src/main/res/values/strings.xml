@@ -50,10 +50,10 @@
     <string name="assessment_exertion_3">적당해요</string>
     <string name="assessment_exertion_4">힘들어요</string>
     <string name="assessment_exertion_5">한계예요</string>
-    <string name="assessment_result_next">출발 단계 보기</string>
+    <string name="assessment_result_next">시작 스테이지 보기</string>
     <string name="assessment_result_save_failed">지금은 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.</string>
     <string name="assessment_result_rules_unavailable">스테이지 규칙이 준비되면 시작 강도를 고를 수 있어요.</string>
-    <string name="assessment_result_goal_unavailable">이 측정은 스테이지 추천에 쓸 수 없어요. 달리기 목표를 바꾼 뒤 다시 측정해 주세요.</string>
+    <string name="assessment_result_goal_unavailable">이 측정은 스테이지 추천에 쓸 수 없어요. 러닝 목표를 바꾼 뒤 다시 측정해 주세요.</string>
     <string name="assessment_result_missing">측정 기록을 찾지 못했어요.</string>
     <!-- 무효 측정(FR-017) -->
     <string name="assessment_invalid_retry">다시 재기</string>
@@ -72,18 +72,18 @@
     <string name="assessment_invalid_streak">%1$d번 이어서 측정이 안 됐어요</string>
     <string name="assessment_invalid_locked">첫 유효 측정 전까지 스테이지는 잠겨 있어요.</string>
     <!-- 사다리 제안(US2 AS2~AS5, FR-012~014) -->
-    <string name="assessment_recommend_first_goal">추천 출발 단계</string>
+    <string name="assessment_recommend_first_goal">추천 시작 스테이지</string>
     <string name="assessment_recommend_pace">목표 페이스 %1$s ~ %2$s</string>
     <string name="assessment_recommend_pace_label">편한 페이스 범위</string>
     <string name="assessment_recommend_pace_range">%1$s ~ %2$s</string>
-    <string name="assessment_recommend_default">이 단계로 시작</string>
+    <string name="assessment_recommend_default">이 스테이지로 시작</string>
     <string name="assessment_recommend_easier">조금 쉽게 시작</string>
     <string name="assessment_recommend_unavailable">이 제안은 더 이상 고를 수 없어요.</string>
     <string name="assessment_recommend_failed">지금은 고르지 못했어요. 잠시 뒤 다시 눌러 주세요.</string>
     <!-- 재측정 제안(US3 AS4~AS7, FR-019) -->
     <string name="assessment_recommend_reassess_title">새 사다리 제안</string>
     <string name="assessment_recommend_apply">적용할 목표: %1$s</string>
-    <string name="assessment_recommend_apply_when">선택 후 다음 달리기부터 적용해요</string>
+    <string name="assessment_recommend_apply_when">선택 후 다음 러닝부터 적용해요</string>
     <string name="assessment_recommend_reassess_default">새로 짜기 · 기본으로 시작</string>
     <string name="assessment_recommend_reassess_easier">새로 짜기 · 조금 쉽게 · %1$s</string>
     <string name="assessment_recommend_keep">지금 스테이지 유지</string>
@@ -105,24 +105,24 @@
     <string name="assessment_result_headline_minutes">%1$d분 동안 쉬지 않고 달렸어요</string>
     <string name="assessment_result_headline_seconds">%1$d초 동안 쉬지 않고 달렸어요</string>
     <string name="assessment_required">필수</string>
-    <string name="assessment_result_exertion_note">체감 강도를 골라야 출발 단계를 추천할 수 있어요. 버틴 시간과 함께 봐요.</string>
+    <string name="assessment_result_exertion_note">체감 강도를 골라야 시작 스테이지를 추천할 수 있어요. 버틴 시간과 함께 봐요.</string>
     <string name="assessment_unit_km">km</string>
     <string name="assessment_back">이전 단계로</string>
     <string name="assessment_close">닫기</string>
     <string name="assessment_recommend_eyebrow">첫 측정 결과</string>
     <string name="assessment_recommend_reassess_eyebrow">실력 재기 결과</string>
     <!-- 지형 이름, 단계 -->
-    <string name="assessment_recommend_start_title">%1$s %2$d단계에서\n출발해요</string>
+    <string name="assessment_recommend_start_title">%1$s 스테이지 %2$d에서\n출발해요</string>
     <string name="assessment_recommend_next_zone">다음 지형 · %1$s</string>
     <string name="assessment_recommend_start_here">여기서 시작해요</string>
     <!-- 단계, 목표 한 줄 -->
-    <string name="assessment_stage_goal">%1$d단계 · %2$s</string>
+    <string name="assessment_stage_goal">스테이지 %1$d · %2$s</string>
     <string name="assessment_goal_duration_line">%1$s 이어 달리기</string>
     <string name="assessment_goal_distance_line">%1$s 달리기</string>
     <string name="assessment_recommend_pace_middle">가운데 %1$s</string>
     <!-- 조금 쉽게 시작 확인(216). 조사는 목표 값 끝소리에 맞춘 으로/로 -->
     <string name="assessment_easier_eyebrow">조금 쉽게 시작</string>
-    <string name="assessment_easier_title">%1$d단계를 %2$s%3$s\n시작해요</string>
+    <string name="assessment_easier_title">스테이지 %1$d을 %2$s%3$s\n시작해요</string>
     <string name="assessment_easier_fog">안개 너머는 달리며 열려요</string>
     <string name="assessment_easier_reduced">%1$s 줄였어요</string>
     <string name="assessment_easier_instead">기본 %1$s 대신 %2$s</string>
@@ -134,11 +134,11 @@
     <!-- 무효 측정 설명과 다시 잴 때 팁(217) -->
     <string name="assessment_invalid_jumps">위치가 튄 곳 %1$d번</string>
     <string name="assessment_invalid_map_jumps">지도 위 측정 기록. 강변 물가 길을 따라 달렸는데 위치가 %1$d번 강 건너와 주택가로 튀어 있어요</string>
-    <string name="assessment_invalid_detail_poor_gps">위치가 자주 튀어서 거리와 페이스를 믿기 어려워요. 이 기록으로는 출발 단계를 정하지 않아요.</string>
-    <string name="assessment_invalid_detail_short_time">3분은 달려야 실력을 잴 수 있어요. 이 기록으로는 출발 단계를 정하지 않아요.</string>
-    <string name="assessment_invalid_detail_short_distance">300m는 달려야 실력을 잴 수 있어요. 이 기록으로는 출발 단계를 정하지 않아요.</string>
-    <string name="assessment_invalid_detail_permission">위치를 받지 못해 거리와 페이스를 잴 수 없었어요. 이 기록으로는 출발 단계를 정하지 않아요.</string>
-    <string name="assessment_invalid_detail_unknown">기록이 모자라 실력을 잴 수 없었어요. 이 기록으로는 출발 단계를 정하지 않아요.</string>
+    <string name="assessment_invalid_detail_poor_gps">위치가 자주 튀어서 거리와 페이스를 믿기 어려워요. 이 기록으로는 시작 스테이지를 정하지 않아요.</string>
+    <string name="assessment_invalid_detail_short_time">3분은 달려야 실력을 잴 수 있어요. 이 기록으로는 시작 스테이지를 정하지 않아요.</string>
+    <string name="assessment_invalid_detail_short_distance">300m는 달려야 실력을 잴 수 있어요. 이 기록으로는 시작 스테이지를 정하지 않아요.</string>
+    <string name="assessment_invalid_detail_permission">위치를 받지 못해 거리와 페이스를 잴 수 없었어요. 이 기록으로는 시작 스테이지를 정하지 않아요.</string>
+    <string name="assessment_invalid_detail_unknown">기록이 모자라 실력을 잴 수 없었어요. 이 기록으로는 시작 스테이지를 정하지 않아요.</string>
     <string name="assessment_invalid_tips_title">다시 잴 때는 이렇게 해 보세요</string>
     <string name="assessment_invalid_tip_gps_fix">GPS를 찾았다는 표시가 뜬 뒤 출발해요</string>
     <string name="assessment_invalid_tip_phone_close">휴대폰은 가방보다 몸에 가까이 두세요</string>

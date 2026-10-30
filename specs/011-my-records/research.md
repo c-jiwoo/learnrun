@@ -34,7 +34,7 @@
 
 ## 6. 이번 주 진행과 측정 제외
 
-- **Decision**: "이번 주 N/M회 완료"는 004 "주간 달리기 안내"의 완료 수와 그 주의 주간 빈도를 그대로 읽는다. 요일별 거리는 `belongingWeek = 이번 주 월요일`인 모든 완료 기록(측정 포함)의 `distanceMeters`를 `localDate`별로 합친다. 테스트에서는 004 완료 수가 `stageRunRecognized = true`인 기록 수와 같은지 불변식으로 검사한다.
+- **Decision**: "이번 주 N/M회 완료"는 004 "주간 러닝 안내"의 완료 수와 그 주의 주간 빈도를 그대로 읽는다. 요일별 거리는 `belongingWeek = 이번 주 월요일`인 모든 완료 기록(측정 포함)의 `distanceMeters`를 `localDate`별로 합친다. 테스트에서는 004 완료 수가 `stageRunRecognized = true`인 기록 수와 같은지 불변식으로 검사한다.
 - **Rationale**: FR-009·FR-036은 004 값을 011·012가 같이 읽도록 정했다. 011이 따로 세면 012와 어긋날 수 있다.
 - **Alternatives considered**: `stageRunRecognized` 직접 집계는 Edge Case 문장과도 맞지만, 004의 주간 빈도 적용 시점(월요일 기준)을 다시 구현해야 해서 원본을 하나로 두는 쪽을 골랐다.
 
@@ -42,7 +42,7 @@
 
 - **Decision**: `GrowthSeriesBuilder`가 점을 `SeriesKey(axis, metric, targetDistanceMeters?, configuration?)`로 묶고, 같은 key 안에서만 선을 잇는다. metric은 `ASSESSMENT_SUSTAINED`(측정 지속 시간), `CHALLENGE_MOVING`(도전 이동 시간), `DISTANCE`, `RECORD_ACTUAL`(실측 완주), `RECORD_ESTIMATE`(예상)다.
   - 측정 점은 `MeasurementResult.valid = true`만 쓴다. 이어 달리는 시간 축은 `sustainedMs`와 `configuration`이 있어야 하고, 없으면 `excludedReason = MISSING_MEASUREMENT_INFO`로 목록에만 남긴다.
-  - 도전 점은 `kind = CHALLENGE` 기록만 쓴다. 기록 유지·인터벌·낮은 단계 유지는 넣지 않는다.
+  - 도전 점은 `kind = CHALLENGE` 기록만 쓴다. 기록 유지·인터벌·낮은 스테이지 유지는 넣지 않는다.
   - 기록 줄이기 실측은 `TargetDistanceMeasurement.movingMs`만 쓴다. report가 아직 없으면 `CALCULATING`("계산 중"), report는 있는데 실측 행이 없으면 `INCOMPLETE`(미완주)로 두고 선에 잇지 않는다.
   - `judgement.status = PENDING`이면 판정 표시를 "판정 중"으로 둔다. "계산 중"과 별개 필드다.
   - 축 선택 기본값은 현재 `StageState.axis`, stage가 없으면 최근 유효 측정의 축이다. 002가 프로필에 새 축·목표를 즉시 저장해도 사다리 갱신 전에는 기존 사다리 축을 쓴다. 004가 다음 조회·출발 준비에서 사다리를 갱신하면 새 축을 기본으로 쓴다.
@@ -61,7 +61,7 @@
   - 후보: `cum/10 ≤ target ≤ cum×10`. 후보가 없으면 `|target - cum|`이 가장 작은 대상 하나.
   - 표시: 후보를 섞어 최대 2개. 직전에 첫 번째로 보여 준 대상은 후보가 2개 이상일 때 첫 자리에서 뺀다. 난수는 주입한 `Random`으로 테스트에서 고정한다.
   - 문구: `r = cum/target`. `r ≥ 2` 정수 반올림, `1 ≤ r < 2` 소수 첫째 자리 반올림, `r < 1`은 정수 % 반올림 결과가 50이면 "절반", 33이면 "3분의 1", 나머지는 "N%".
-  - 누적 0이면 "첫 달리기를 하면 비교가 시작돼요".
+  - 누적 0이면 "첫 러닝을 하면 비교가 시작돼요".
 - **Rationale**: DEC-011-09로 표는 대략적인 초안이며 자주 바뀌지 않는다. 앱 상수면 offline에서도 같고 테스트로 SC-004 20개 표본을 고정할 수 있다. "정확히 절반·1/3"은 부동소수점으로 정확히 같기 어려워 정수 % 결과로 판정한다(임시 해석).
 - **Alternatives considered**: 서버 원격 설정은 MVP에 비해 과하다. 원격 갱신이 필요해지면 key를 유지한 채 catalog 버전만 올린다.
 
@@ -132,24 +132,24 @@
   2. `startedAt ≥ consent.agreedAt`
   3. 계정이 `ACTIVE`
   4. 해당 가명 링크가 철회·삭제 대기 상태가 아님
-  같은 run은 원본 참조 키 하나로 upsert하며 영역마다 `supplementedAt`을 남긴다. 다음 달리기 연결은 같은 가명 키 안에서 `startedAt` 순으로 다시 계산한다.
+  같은 run은 원본 참조 키 하나로 upsert하며 영역마다 `supplementedAt`을 남긴다. 다음 러닝 연결은 같은 가명 키 안에서 `startedAt` 순으로 다시 계산한다.
 - **Rationale**: FR-028·FR-039·DEC-011-03. 동의 판단은 서버 이력으로 하고 클라이언트 값만 믿지 않는다(001 research §7). job으로 분리해 sync 응답 시간을 늘리지 않는다.
 - **Alternatives considered**: 앱이 학습용 기록을 만들어 올리는 방식은 가명 처리 전 데이터를 앱 경계에서 다루게 되고 철회 집행이 어렵다. 일 단위 batch는 철회 직전 수집 경계가 흐려진다.
 
 ## 21. 학습용 기록 — 담는 값
 
-- **Decision**: FR-029 항목을 `startConditions`, `outcome`, `signals`, `recommendation`, `environment`, `nextRun` JSONB로 나눠 저장한다. 원본 달리기의 날짜·시각은 담지 않고 `sequenceIndex`(가명 키 안 순번), `dayOfWeek`, `startHourLocal`, `daysSincePrevious`만 둔다. FR-039의 동의·생성·갱신·보충·만료 관리 시각은 보존한다. 음성 안내는 `phraseKey`만, 피로 신호는 종류·원인 코드·근거 수치만 담는다. 심박은 평균·최대·드리프트 요약(있을 때)만 담는다.
+- **Decision**: FR-029 항목을 `startConditions`, `outcome`, `signals`, `recommendation`, `environment`, `nextRun` JSONB로 나눠 저장한다. 원본 러닝의 날짜·시각은 담지 않고 `sequenceIndex`(가명 키 안 순번), `dayOfWeek`, `startHourLocal`, `daysSincePrevious`만 둔다. FR-039의 동의·생성·갱신·보충·만료 관리 시각은 보존한다. 음성 안내는 `phraseKey`만, 피로 신호는 종류·원인 코드·근거 수치만 담는다. 심박은 평균·최대·드리프트 요약(있을 때)만 담는다.
   - 출처는 서버에 저장된 001 run 영역을 읽기만 한다: 005 체크인(`start.checkIn`의 pain·painAreas·fatigue), 006 GAP(`tracking.gapSplits`, 009가 확정하고 `gapSource` 표시)·날씨(`tracking.weather`)·음성 기록(`voiceLogs`), 008 피로(`fatigueSignals`, `fatigueEvaluation`), 009 추천 응답(report 영역). 항목별 매핑은 `TR_FIELD_MAP` 테스트로 고정한다.
 - **Rationale**: FR-030 금지 항목(식별자·닉네임·좌표·연락처·사진)을 DTO에 필드 자체가 없게 만든다. 001 research §7의 외부 전송 날짜 제외 규칙과 맞춘다. 학습에는 순서와 간격이면 충분하다.
 - **Alternatives considered**: 원본 run JSON 복사는 금지 항목이 섞일 위험이 크다. 심박 요약은 FR-029 목록에 없지만 US7.7·FR-039가 심박 보충을 말해 포함했다(spec 정합성 메모).
 
-## 22. 학습용 기록 — 철회·보관·계정 삭제
+## 22. 학습용 기록 — 철회·보관·탈퇴
 
 - **Decision**:
-  - 001 서버가 동의 철회·계정 삭제 커밋 뒤 발행하는 `ConsentWithdrawn`·`AccountDeletionRequested` `ApplicationEvent`를 011 `TrainingConsentListener`가 커밋 뒤(`AFTER_COMMIT`) 받는다. 수집 worker는 처리 때마다 동의·계정 상태를 다시 확인하므로 이벤트 처리 전에도 생성·보충은 막힌다.
+  - 001 서버가 동의 철회·탈퇴 커밋 뒤 발행하는 `ConsentWithdrawn`·`AccountDeletionRequested` `ApplicationEvent`를 011 `TrainingConsentListener`가 커밋 뒤(`AFTER_COMMIT`) 받는다. 수집 worker는 처리 때마다 동의·계정 상태를 다시 확인하므로 이벤트 처리 전에도 생성·보충은 막힌다.
   - 철회 이벤트를 받으면 해당 가명 링크에 `revokedAt`을 찍어 이후 생성·보충을 막는다. 1시간 간격 purge job이 `revokedAt`이 있는 링크의 학습용 기록·다음 기록 연결·대응표를 지운다. 기한은 서버 수신 후 24시간이다.
   - 보관 기간은 생성 후 2년(DEC-011-08 확정). `expiresAt = createdAt + 2y`이고 보충으로 늘리지 않는다. 만료 기록은 purge하고 다른 기록의 `nextRun` 연결에서도 뺀다.
-  - 계정 삭제 요청이 서버에 반영되면 즉시 생성을 멈추고, 001 purge(요청 + 30일)에 학습용 기록과 대응표를 포함한다. 철회와 겹치면 더 이른 기한을 쓴다.
+  - 탈퇴 요청이 서버에 반영되면 즉시 생성을 멈추고, 001 purge(요청 + 30일)에 학습용 기록과 대응표를 포함한다. 철회와 겹치면 더 이른 기한을 쓴다.
   - 개별 원본 삭제는 학습용 기록을 지우지 않는다(동의가 유효할 때).
 - **Rationale**: FR-031·FR-032·SC-007. offline 철회는 서버가 알 수 없으므로 앱은 001처럼 즉시 로컬 차단·전송 대기를 표시하고, 24시간은 서버 수신 시점부터 센다.
 - **Alternatives considered**: 철회 즉시 동기 삭제는 대량 기록에서 요청을 오래 붙잡는다. soft delete는 "삭제"로 보기 어렵다.

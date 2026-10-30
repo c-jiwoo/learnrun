@@ -6,7 +6,7 @@ Epic: S15P31E104-96
 
 **Prerequisites**: 001 Foundational(1.1.0 포함) 완료. 003이 쓰는 001 항목은 `RunRepository`, `StageRepository.saveAssessment`·`selectLadder`·`observeReservations`, `MeasurementResult`(`estimatedTargetTimeMs`)·`LadderReservation`·`StageState` 표, nullable `GoalSnapshot.goal`과 선택 `Goal` 하위 필드, `Tracking.segments`(`APP_GAP`), `SampleRunGenerator`, `PhraseRegistry`·`CoachPhraseRuleChecker`·`checkCoachPhrases`, `LearnRunNavHost.kt`·`SettingsScreen.kt`, 서버 `POST /me/runs:sync`·`POST /me/foundation:sync`다. 002 온보딩 프로필 값은 fixture로 대신한다.
 
-**Tests**: SC-002(같은 샘플 → 같은 측정값·같은 1단계 목표)와 FR-010을 위해 측정 계획·종료 판정·측정값·추천·예약 전이는 모두 `core/domain` JUnit5 golden fixture 테스트로 먼저 쓴다. 저장·복구는 Room in-memory, 화면은 Compose UI test, 서버 구조 검증은 Testcontainers, 음성 문구는 `checkCoachPhrases`. 테스트 task는 같은 phase의 구현 task보다 먼저 하고 실패를 확인한 뒤 구현한다.
+**Tests**: SC-002(같은 샘플 → 같은 측정값·같은 스테이지 1 목표)와 FR-010을 위해 측정 계획·종료 판정·측정값·추천·예약 전이는 모두 `core/domain` JUnit5 golden fixture 테스트로 먼저 쓴다. 저장·복구는 Room in-memory, 화면은 Compose UI test, 서버 구조 검증은 Testcontainers, 음성 문구는 `checkCoachPhrases`. 테스트 task는 같은 phase의 구현 task보다 먼저 하고 실패를 확인한 뒤 구현한다.
 
 **Organization**: User Story별로 묶었다. 005·006 없이 001 `SampleRunGenerator`(`FIRST_VALID`, `INVALID_ASSESSMENT`, `PERMISSION_REVOKED`)와 `AssessmentFixtures` 표본 run으로 각 Story를 검증한다. 004의 `LadderRules` 구현과 `LadderReplacementRule`은 fake로 대신한다.
 
@@ -50,7 +50,7 @@ Epic: S15P31E104-96
 
 ---
 
-## Phase 3: User Story 1 - 첫 달리기로 내 실력을 잰다 (Priority: P1) 🎯 MVP (S15P31E104-99)
+## Phase 3: User Story 1 - 첫 러닝으로 내 실력을 잰다 (Priority: P1) 🎯 MVP (S15P31E104-99)
 
 **Goal**: 경험에 맞는 측정 계획(구성·종료 목표·안전 상한·음성 일정)을 만들고, 진행 중 종료를 판정하고, 끝나면 버틴 시간·거리·편한 페이스·예상 기록과 유효성을 결정적으로 계산한다. 목표가 없는 측정 run도 서버가 받는지 확인하고, 첫 유효 측정 전 stage 화면 잠금과 측정 안내 카드·HUD를 제공한다
 
@@ -58,7 +58,7 @@ Epic: S15P31E104-96
 
 ### Tests for User Story 1
 
-- [x] T015 [P] [US1] `AssessmentPlanFactory` 테스트를 쓴다: NEW → `WALK_RUN`·30분, 그 외 `COMFORTABLE`·90분, 세 달리기 축의 종료 목표와 `goalSnapshot.goal`(DURATION·DISTANCE 값 없음 → null, RECORD 목표 기록 없음 → `{RECORD, distanceMeters}`), 신규 WEIGHT 측정 시작 거절, 1분/1분 segment 목록, 음성 cue 일정, stage 유무로 `FIRST`/`REASSESSMENT`, `WATCH` 모드 거절 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/assessment/AssessmentPlanFactoryTest.kt)
+- [x] T015 [P] [US1] `AssessmentPlanFactory` 테스트를 쓴다: NEW → `WALK_RUN`·30분, 그 외 `COMFORTABLE`·90분, 세 러닝 축의 종료 목표와 `goalSnapshot.goal`(DURATION·DISTANCE 값 없음 → null, RECORD 목표 기록 없음 → `{RECORD, distanceMeters}`), 신규 WEIGHT 측정 시작 거절, 1분/1분 segment 목록, 음성 cue 일정, stage 유무로 `FIRST`/`REASSESSMENT`, `WATCH` 모드 거절 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/assessment/AssessmentPlanFactoryTest.kt)
 - [x] T016 [P] [US1] `AssessmentEndPolicy` 테스트를 쓴다: USER, 20초 멈춤 시 멈춤 시작 시각으로 `STOP`, 시간 목표는 버틴 시간 기준·거리 목표는 누적 거리 기준 `GOAL`, 경과 시간 기준 `SAFETY_LIMIT`, 20초 미만 멈춤은 계속, `APP_GAP` 20초 이하 계속·초과 `APP_EXIT`, 권한 회수 `PERMISSION_REVOKED`, NEW 걷기 구간은 멈춤 아님 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/assessment/AssessmentEndPolicyTest.kt)
 - [x] T017 [P] [US1] 자동 일시정지 꺼짐 테스트를 쓴다: 12분 지점 25초 정지 표본을 `autoPause=false`와 `true`로 만들어 `AssessmentEndPolicy` 종료(`STOP`, 같은 `cutoffAt`)와 `MeasurementCalculator` 결과가 같은지(FR-006) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/assessment/AssessmentStopWithoutAutoPauseTest.kt)
 - [x] T018 [P] [US1] `AssessmentFixtures`에 quickstart US1 표본(8분 USER, 5km GOAL, 90분 SAFETY_LIMIT, 12분 지점 25초 정지(자동 일시정지 켜짐·꺼짐), 5분 지점 10초 정지 후 15분 USER, `APP_GAP` 15초·40초, NEW 걷기 중 25초 정지, RECORD 5km 목표에 3km 측정)과 기대 측정값을 채운다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/assessment/AssessmentFixtures.kt)
@@ -76,7 +76,7 @@ Epic: S15P31E104-96
 - [x] T027 [P] [US1] 측정 음성 phrase key(`assessment.start`, `assessment.segment.run`, `assessment.segment.walk`, `assessment.goal_reached`, `assessment.safety_limit`, `assessment.stopped`)를 001 `PhraseRegistry`에 등록하고 `checkCoachPhrases`를 통과시킨다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/assessment/AssessmentPhrases.kt)
 - [x] T028 [P] [US1] 005 측정 모드 시작 화면 상단에 들어갈 `FirstAssessmentGuideCard(plan)`를 만든다. 스테이지 순서·목표 페이스 범위는 넣지 않는다. 화면에 붙이는 일은 005가 한다 (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/guide/FirstAssessmentGuideCard.kt)
 - [x] T029 [P] [US1] 006 추적 화면에 넣을 `AssessmentHud`를 만든다. 경과·거리·현재 페이스·남은 값·걷기/달리기 구간과 "더 이상 못 뛰겠어요" 버튼 (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/hud/AssessmentHud.kt)
-- [x] T030 [P] [US1] 004 홈에 넣을 `StageLockedContent(onStart)`를 만든다. "첫 측정 후 내 수준과 목표에 맞게 스테이지를 구성합니다"와 측정 시작 버튼. 이동은 app 모듈 route 콜백으로 하고 자유 달리기 진입점은 두지 않는다 (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/locked/StageLockedContent.kt)
+- [x] T030 [P] [US1] 004 홈에 넣을 `StageLockedContent(onStart)`를 만든다. "첫 측정 후 내 수준과 목표에 맞게 스테이지를 구성합니다"와 측정 시작 버튼. 이동은 app 모듈 route 콜백으로 하고 자유 러닝 진입점은 두지 않는다 (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/locked/StageLockedContent.kt)
 
 **Checkpoint**: 표본 run만으로 측정 계획·종료·측정값·유효성이 재현되고, 목표 없는 측정을 서버가 받으며, 첫 측정 전 진입 화면 요소가 준비됐다
 
@@ -86,7 +86,7 @@ Epic: S15P31E104-96
 
 **Goal**: 유효 측정 뒤 체감 강도를 받고 1단계 목표·이유·페이스 범위를 추천하며, "기본으로 시작"/"조금 쉽게" 선택으로 첫 `StageState`를 만든다
 
-**Independent Test**: 세 달리기 축의 표본 측정값과 체감 강도로 추천값이 quickstart US2 2-2~2-5와 같고, 선택하면 `LadderReservation`이 `APPLIED`, `StageState`가 1단계로 생긴다. 2-6의 WEIGHT 목표로는 새 측정을 시작하거나 사다리를 추천·저장하지 않는다. 체감 강도 전 앱을 꺼도 같은 값으로 이어 간다
+**Independent Test**: 세 러닝 축의 표본 측정값과 체감 강도로 추천값이 quickstart US2 2-2~2-5와 같고, 선택하면 `LadderReservation`이 `APPLIED`, `StageState`가 1단계로 생긴다. 2-6의 WEIGHT 목표로는 새 측정을 시작하거나 사다리를 추천·저장하지 않는다. 체감 강도 전 앱을 꺼도 같은 값으로 이어 간다
 
 ### Tests for User Story 2
 
@@ -104,10 +104,10 @@ Epic: S15P31E104-96
 - [x] T039 [US2] `AssessmentRepositoryImpl`에 `observePending`, `saveValid`(`estimatedTargetTimeMs` 저장 포함), 첫 측정 `choose`(001 `selectLadder`로 `StageState` 생성), `observeHistory`를 구현한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/assessment/AssessmentRepositoryImpl.kt)
 - [x] T040 [US2] 선택 전 적용 중인 축·목표 값이 바뀌면 대기 예약을 취소하고 같은 측정값으로 새 제안을 만드는 관찰자를 구현한다. 바뀌었는지는 004 `LadderReplacementRule.checkReservation`으로 판단하고 같은 규칙을 003에 두지 않는다(FR-002, 002 FR-019) (android/core/data/src/main/kotlin/com/learnrun/core/data/assessment/PendingProposalRefresher.kt)
 - [x] T041 [US2] 측정 결과 화면과 ViewModel을 만든다. 세 측정값, 체감 강도 5단계(1 거뜬해요 ~ 5 한계예요), 선택 전 다음 막기, 재실행 시 체감 강도부터 (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/result/AssessmentResultScreen.kt, android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/result/AssessmentResultViewModel.kt)
-- [x] T042 [US2] 첫 측정 사다리 제안 화면과 ViewModel을 만든다. 1단계 목표·이유·페이스 범위, "기본으로 시작"/"조금 쉽게" (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/recommend/LadderRecommendScreen.kt, android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/recommend/LadderRecommendViewModel.kt)
+- [x] T042 [US2] 첫 측정 사다리 제안 화면과 ViewModel을 만든다. 스테이지 1 목표·이유·페이스 범위, "기본으로 시작"/"조금 쉽게" (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/recommend/LadderRecommendScreen.kt, android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/recommend/LadderRecommendViewModel.kt)
 - [x] T043 [US2] `StageLockedContent`에 유효 측정 뒤 선택 전 상태("이어서 시작 강도 고르기" → 제안 화면)를 더하고 `AssessmentNavGraph`에 결과·제안 화면을 연결한다 (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/locked/StageLockedContent.kt, android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/AssessmentNavGraph.kt)
 - [x] T044 [US2] 서버 `MeasurementValidationPolicy`에 `EXERTION_MISMATCH`, `FIRST_AFTER_STAGE`, `KEEP_NOT_ALLOWED` 검사를 더한다 (server/src/main/java/com/learnrun/assessment/MeasurementValidationPolicy.java)
-- [x] T068 [US2] WEIGHT 사다리 추천·golden 표본을 제거하고 거절 테스트를 추가한다. 신규 WEIGHT 측정 시작과 과거 run의 추천·재제안을 거절하고 결과 재개 후보에서도 제외한다. 세 달리기 축은 유지한다 (T008·T015·T031·T032·T037 변경) (S15P31E104-163)
+- [x] T068 [US2] WEIGHT 사다리 추천·golden 표본을 제거하고 거절 테스트를 추가한다. 신규 WEIGHT 측정 시작과 과거 run의 추천·재제안을 거절하고 결과 재개 후보에서도 제외한다. 세 러닝 축은 유지한다 (T008·T015·T031·T032·T037 변경) (S15P31E104-163)
 
 **Checkpoint**: 첫 측정부터 첫 `StageState` 생성까지 006·004 없이 동작한다
 
@@ -117,7 +117,7 @@ Epic: S15P31E104-96
 
 **Goal**: 무효 측정은 이유·해결 방법과 "다시 재기"만 보여 주고 3회 연속이면 사유별 안내를 강조한다. stage가 있으면 "실력 재기"로 재측정하고 "새로 짜기"(예약) 또는 "지금 스테이지 유지"를 고른다. 목표가 바뀌어 예약이 취소되면 다시 고르도록 안내한다
 
-**Independent Test**: 무효 표본은 체감 강도 없이 무효 안내만 나오고 잠금이 유지된다. 재측정 뒤 새로 짜기는 `RESERVED`, 유지는 `KEPT`이고 선택 전 stage가 바뀌지 않는다. 교체가 적용돼도 이전 달리기·XP·연속 기록·단계 기록은 그대로다. 목표 변경으로 취소되면 재선택 안내에서 새 제안으로 간다(quickstart US3 3-1~3-12)
+**Independent Test**: 무효 표본은 체감 강도 없이 무효 안내만 나오고 잠금이 유지된다. 재측정 뒤 새로 짜기는 `RESERVED`, 유지는 `KEPT`이고 선택 전 stage가 바뀌지 않는다. 교체가 적용돼도 이전 러닝·XP·연속 기록·단계 기록은 그대로다. 목표 변경으로 취소되면 재선택 안내에서 새 제안으로 간다(quickstart US3 3-1~3-12)
 
 ### Tests for User Story 3
 
@@ -125,9 +125,9 @@ Epic: S15P31E104-96
 - [x] T046 [P] [US3] `InvalidStreakAdvisor` 테스트를 쓴다: 마지막 유효 이후 무효 수, 3회 이상 강조, `POOR_GPS` 안내, STOP+시간·거리 부족이면 "걷기는 멈춤이 아니에요"와 1분/1분 권유, 구성은 바꾸지 않음 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/assessment/InvalidStreakAdvisorTest.kt)
 - [x] T047 [P] [US3] 재측정 예약 전이 테스트를 쓴다: 새로 짜기 `RESERVED`·이전 `RESERVED` 취소, 유지 `KEPT`·이전 `RESERVED` 취소, 무효·미선택은 기존 예약 유지, `startStageNumber=null`. 축·목표 불일치 취소는 004 판단이라 여기서 다루지 않는다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/assessment/ReservationPolicyReassessTest.kt)
 - [x] T048 [P] [US3] Room in-memory 테스트를 쓴다: `saveInvalid`가 종료 즉시 `valid=false`·체감 강도 null로 저장하고 예약을 만들거나 바꾸지 않음, 재측정 `choose`가 `StageState`를 덮어쓰지 않음, `repropose`가 취소된 예약의 `measurementId`와 지금 적용 중인 축·목표로 새 `AWAITING_SELECTION`을 만듦 (android/core/data/src/test/kotlin/com/learnrun/core/data/assessment/AssessmentRepositoryReassessTest.kt)
-- [x] T049 [P] [US3] FR-020 보존 테스트를 쓴다: 현재 8단계에서 새로 짜기 → 004 fake `prepareStart`로 `APPLIED`된 뒤에도 이전 run·단계 기록(001)과 012 fake의 XP·연속 기록 값이 그대로이고, 측정 결과가 이력에 남는지 (android/core/data/src/test/kotlin/com/learnrun/core/data/assessment/ReassessmentPreservesHistoryTest.kt)
+- [x] T049 [P] [US3] FR-020 보존 테스트를 쓴다: 현재 스테이지 8에서 새로 짜기 → 004 fake `prepareStart`로 `APPLIED`된 뒤에도 이전 run·스테이지 기록(001)과 012 fake의 XP·연속 기록 값이 그대로이고, 측정 결과가 이력에 남는지 (android/core/data/src/test/kotlin/com/learnrun/core/data/assessment/ReassessmentPreservesHistoryTest.kt)
 - [x] T050 [P] [US3] 서버 테스트를 쓴다: 422 `INVALID_REASON_MISMATCH`, `RESERVATION_TRANSITION_INVALID`, `INVALID_MEASUREMENT_RESERVATION` (server/src/test/java/com/learnrun/assessment/ReassessmentValidationTest.java)
-- [x] T051 [P] [US3] 무효 결과·재측정 제안·재선택 안내 Compose UI test를 쓴다: 무효 시 "다시 재기"만, `POOR_GPS` 문구, 3연속 강조, 재측정 제안의 적용 축·목표와 "선택 후 다음 달리기부터 적용", 새로 짜기(기본/조금 쉽게)·지금 스테이지 유지, `ReselectionNotice`의 "다시 고르기"가 새 제안 화면으로 이동 (android/feature/assessment/src/androidTest/kotlin/com/learnrun/feature/assessment/InvalidAndReassessFlowTest.kt)
+- [x] T051 [P] [US3] 무효 결과·재측정 제안·재선택 안내 Compose UI test를 쓴다: 무효 시 "다시 재기"만, `POOR_GPS` 문구, 3연속 강조, 재측정 제안의 적용 축·목표와 "선택 후 다음 러닝부터 적용", 새로 짜기(기본/조금 쉽게)·지금 스테이지 유지, `ReselectionNotice`의 "다시 고르기"가 새 제안 화면으로 이동 (android/feature/assessment/src/androidTest/kotlin/com/learnrun/feature/assessment/InvalidAndReassessFlowTest.kt)
 
 ### Implementation for User Story 3
 
@@ -135,9 +135,9 @@ Epic: S15P31E104-96
 - [x] T053 [US3] `ReservationPolicy`에 재측정 전이(예약 생성, 유지 선택 시 앞선 `RESERVED` 취소, 무효·미선택 무시)를 구현한다(research R9·R10) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/assessment/ReservationPolicy.kt)
 - [x] T054 [US3] `AssessmentRepositoryImpl`에 `saveInvalid`, 재측정 `choose`(`RESERVED`/`KEPT`, 이전 예약 취소), `repropose`를 구현한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/assessment/AssessmentRepositoryImpl.kt)
 - [x] T055 [US3] 무효 결과 화면을 만든다. 사유별 이유·해결 방법, "다시 재기"만, `InvalidAdvice` 강조 표시, 첫 유효 측정 전 잠금 유지 (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/result/InvalidResultScreen.kt)
-- [x] T056 [US3] 제안 화면에 재측정 모드를 더한다. 적용할 축·목표 값, "선택 후 다음 달리기부터 적용", 새로 짜기(기본/조금 쉽게)·지금 스테이지 유지 (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/recommend/LadderRecommendScreen.kt, android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/recommend/LadderRecommendViewModel.kt)
+- [x] T056 [US3] 제안 화면에 재측정 모드를 더한다. 적용할 축·목표 값, "선택 후 다음 러닝부터 적용", 새로 짜기(기본/조금 쉽게)·지금 스테이지 유지 (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/recommend/LadderRecommendScreen.kt, android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/recommend/LadderRecommendViewModel.kt)
 - [x] T057 [US3] `ReselectionNotice(onReselect)`와 ViewModel을 만든다. "목표가 바뀌어 예약한 새 사다리를 취소했어요. 바뀐 목표로 다시 골라요"와 "다시 고르기". 누르면 최근 취소된 재측정 예약으로 `repropose`를 부르고 `assessment/recommend/{reservationId}`로 보낸다(FR-020, AS8) (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/reselect/ReselectionNotice.kt, android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/reselect/ReselectionViewModel.kt)
-- [x] T058 [US3] `assessment/reassess` 진입을 만들고 001 설정 화면 "목표·달리기"의 "실력 재기"와 011 나의 기록 진입점을 `LearnRunNavHost.kt` route로 연결한다. 재측정 권유 알림은 만들지 않는다 (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/AssessmentNavGraph.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt, android/app/src/main/kotlin/com/learnrun/app/settings/SettingsScreen.kt)
+- [x] T058 [US3] `assessment/reassess` 진입을 만들고 001 설정 화면 "목표·러닝"의 "실력 재기"와 011 나의 기록 진입점을 `LearnRunNavHost.kt` route로 연결한다. 재측정 권유 알림은 만들지 않는다 (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/AssessmentNavGraph.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt, android/app/src/main/kotlin/com/learnrun/app/settings/SettingsScreen.kt)
 - [x] T059 [US3] `LearnRunNavHost.kt`에서 004 `TodayRunPlan.reselectionRequired`가 true일 때 스테이지 홈 slot에 `ReselectionNotice`를 넣는다. 004 slot이 없으면 004에 요청하고 그 전까지 자리 표시로 둔다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 - [x] T060 [US3] 서버 `MeasurementValidationPolicy`에 `INVALID_REASON_MISMATCH`, `RESERVATION_TRANSITION_INVALID`, `INVALID_MEASUREMENT_RESERVATION` 검사를 더한다 (server/src/main/java/com/learnrun/assessment/MeasurementValidationPolicy.java)
 - [x] T077 [US3] 무효 결과 화면에서 "측정이 인정되지 않았어요" 알약을 빼고 지도 높이(390:300 → 390:220)와 간격을 줄여 첫 화면에 "다시 재기"까지 보이게 한다 (T055 변경) (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/result/InvalidResultScreen.kt, InvalidResultMapTest.kt) (S15P31E104-365)
@@ -154,14 +154,14 @@ Epic: S15P31E104-96
 - [x] T061 [P] golden fixture 출력 전체를 `foundation:sync`로 보내 모두 수용되고 `GET /me/foundation` 값이 Room과 같은지 서버 테스트를 쓴다(quickstart 4-4·4-5) (server/src/test/java/com/learnrun/assessment/GoldenSyncAcceptanceTest.java)
 - [x] T062 005가 측정 모드 시작 화면에 `AssessmentPlanFactory.create`·`AssessmentStartMapper`·`FirstAssessmentGuideCard(plan)`를 붙이고 워치 단독 모드를 막는지 확인하는 통합 테스트를 쓴다. 카드를 붙이는 구현은 005 몫이다(005 구현 뒤) (android/app/src/test/kotlin/com/learnrun/app/navigation/PreRunAssessmentNavigationTest.kt, android/feature/prerun/src/test/kotlin/com/learnrun/feature/prerun/usecase/PreRunStartRequestFactoryTest.kt, android/feature/prerun/src/test/kotlin/com/learnrun/feature/prerun/RunModeSectionTest.kt) (S15P31E104-273)
 - [x] T063 006 추적 루프가 `AssessmentEndPolicy`·`AssessmentHud`·cue를 쓰고, 종료 후 009 결과 화면을 거쳐 같은 runId의 `assessment/result/{runId}`로 넘어가는지 통합 테스트를 쓴다(006 구현 뒤) (android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/engine/AssessmentTrackingIntegrationTest.kt, android/app/src/test/kotlin/com/learnrun/app/navigation/AssessmentStartIntegrationTest.kt, AssessmentRunSlotTest.kt, AssessmentFinishNavigationTest.kt) (S15P31E104-273)
-- [x] T064 004 실제 `LadderRules`·`LadderReplacementRule`로 바꿔 golden 테스트를 다시 돌리고, `prepareStart`가 `RESERVED` 적용 전 `checkReservation`을 부르고 시작 단계 번호를 확정하는지 확인한다(quickstart 3-7, 3-10, 004 구현 뒤) (android/core/data/src/test/kotlin/com/learnrun/core/data/assessment/ReservationApplyIntegrationTest.kt) (S15P31E104-273)
+- [x] T064 004 실제 `LadderRules`·`LadderReplacementRule`로 바꿔 golden 테스트를 다시 돌리고, `prepareStart`가 `RESERVED` 적용 전 `checkReservation`을 부르고 시작 스테이지 번호를 확정하는지 확인한다(quickstart 3-7, 3-10, 004 구현 뒤) (android/core/data/src/test/kotlin/com/learnrun/core/data/assessment/ReservationApplyIntegrationTest.kt) (S15P31E104-273)
 - [x] T065 004 홈에 `StageLockedContent`가 들어가 첫 유효 측정 전 사용자 100%에게 잠금이 보이는지 UI test로 확인한다(SC-004, 004 구현 뒤) (android/app/src/test/kotlin/com/learnrun/app/navigation/StageHomeNavigationTest.kt, android/core/data/src/test/kotlin/com/learnrun/core/data/stage/ObserveTodayRunPlanTest.kt) (S15P31E104-273)
 - [x] T066 [P] SC-001·SC-003 집계 SQL을 서버 테스트 데이터로 실행해 확인한다 (server/src/test/java/com/learnrun/assessment/AssessmentMetricsQueryTest.java)
 - [x] T067 quickstart.md의 자동 테스트와 시나리오 표를 `fakeDebug`·`serverDebug`에서 돌리고 결과(통과·실패·보류 사유)를 기록한다 (specs/003-first-assessment/verification.md)
 
 ### 2026-10-27 구현 검토 후 버그 수정
 
-- [x] T069 측정 진행 화면에 기존 `AssessmentHud`와 단일 탭 종료를 연결하고 일반 달리기의 길게 누르기 종료를 보존한다. 구간 갱신·종료 처리 중 중복 요청 방지 회귀 테스트를 추가한다 (T029 연결 누락 수정) (android/app/src/main/kotlin/com/learnrun/app/MainActivity.kt, android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunScreen.kt, android/app/src/test/kotlin/com/learnrun/app/navigation/AssessmentRunSlotTest.kt) (S15P31E104-266)
+- [x] T069 측정 진행 화면에 기존 `AssessmentHud`와 단일 탭 종료를 연결하고 일반 러닝의 길게 누르기 종료를 보존한다. 구간 갱신·종료 처리 중 중복 요청 방지 회귀 테스트를 추가한다 (T029 연결 누락 수정) (android/app/src/main/kotlin/com/learnrun/app/MainActivity.kt, android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunScreen.kt, android/app/src/test/kotlin/com/learnrun/app/navigation/AssessmentRunSlotTest.kt) (S15P31E104-266)
 - [x] T071 무효 측정 저장 실패를 표시하고 새 측정이 아닌 저장 재시도를 제공한다. 저장 성공 뒤 이력 기반 안내를 계산하며 저장 실패·재시도·기저장 결과 재진입을 검증한다 (T055 오류 처리 수정) (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/result/, android/feature/assessment/src/test/kotlin/com/learnrun/feature/assessment/) (S15P31E104-268)
 
 - [x] T070 체감 강도 저장 전 목표가 바뀌면 현재 목표로 사다리를 제안하되 측정값은 시작 당시 조건을 유지한다. 선택 직전 목표 유효성을 004 공용 규칙으로 검사하고 첫 사다리 생성과 같은 트랜잭션에 묶는다. 축·목표 거리 변경·오래된 제안 선택 회귀 테스트를 추가한다 (T039·T040 보완) (android/core/data/src/main/kotlin/com/learnrun/core/data/assessment/AssessmentRepositoryImpl.kt, android/core/data/src/test/kotlin/com/learnrun/core/data/assessment/AssessmentRepositoryFirstTest.kt) (S15P31E104-267)
@@ -194,7 +194,7 @@ Epic: S15P31E104-96
 ### 다른 spec 의존
 
 - **001 계약 1.1.0**: `GoalSnapshot.goal` nullable, `Goal` 하위 필드 선택, `MeasurementResult.estimatedTargetTimeMs`, `Tracking.segments`(`APP_GAP`), `RunStart.autoPause`. 003은 임시 표현을 두지 않고 이 개정을 그대로 쓴다. 서버 수용은 US1 T020에서 확인한다.
-- **004**: T007의 `LadderRules` interface를 구현하고(004 쪽 구현 파일은 interface와 다른 이름으로 둔다), FR-033 예약 유지·취소 판단 `LadderReplacementRule.checkReservation`을 제공한다. 그 전까지 T008 fake로 검증한다. `RESERVED` 적용과 시작 단계 번호 확정, `TodayRunPlan.reselectionRequired`와 스테이지 홈 slot은 004가 한다.
+- **004**: T007의 `LadderRules` interface를 구현하고(004 쪽 구현 파일은 interface와 다른 이름으로 둔다), FR-033 예약 유지·취소 판단 `LadderReplacementRule.checkReservation`을 제공한다. 그 전까지 T008 fake로 검증한다. `RESERVED` 적용과 시작 스테이지 번호 확정, `TodayRunPlan.reselectionRequired`와 스테이지 홈 slot은 004가 한다.
 - **005**: 이름은 003 계약(`AssessmentPlanFactory.create`, `AssessmentPlan`, `AssessmentStartMapper`, `FirstAssessmentGuideCard(plan)`)을 따르고 005가 맞춘다. 안내 카드를 측정 모드 시작 화면에 붙이는 일은 005가 하고 003은 T062로 확인만 한다.
 - **006**: 추적 루프·자동 일시정지와 무관한 멈춤 감지·`APP_GAP` 기록. 연동은 T063에서 확인한다. 신호 불량 수치는 006이 정하면 T026 기준을 바꾼다.
 - **002**: 첫 사다리 확정 전 축·목표 즉시 변경(T040)은 001 `ProfileRepository.observe()` 변경으로 감지하므로 002 구현 없이 fixture로 검증한다. 002 설정 화면은 T039가 저장한 `estimatedTargetTimeMs`를 읽는다.
@@ -272,7 +272,7 @@ Task: "T030 StageLockedContent (android/feature/assessment/.../locked/StageLocke
 | 15 | 001 | DESIGN.md의 색·간격·반경 토큰이 아직 `core:designsystem` 테마에 없다 | 색은 MaterialTheme, 간격·반경은 DESIGN.md 값을 `feature/assessment`의 `AssessmentDimens` 한 곳에 모았다. designsystem에 토큰이 생기면 옮긴다 | T028~T030, US2·US3 화면 |
 | 16 | 001 | 001 `StageRepository`에는 사다리 예약을 만들거나 취소하는 port가 없고 `saveAssessment`는 측정 결과만 저장한다 | 같은 `core:data` 모듈에서 StageDao·`OutboxWriter`로 측정 결과와 새 제안·이전 제안 취소를 한 트랜잭션·한 foundation 변경으로 쓴다(`ProposalWriter`). 001이 예약 저장 port를 둘지 협의 | T039, T040, T054 |
 | 17 | 004 | 첫 측정 "조금 쉽게"(FR-014)는 001 `selectLadder`가 004 `StageRuleEngine.createInitialLadder(reservation, choice)`에 맡긴다. 001 `FakeStageRuleEngine`은 `choice`를 보지 않고 추천 목표를 그대로 쓴다 | 003은 `LadderRecommender.easier(goal, axis, targetDistance, rules)`를 공개했다. 004 `createInitialLadder`는 EASIER일 때 이 함수로 목표를, `LadderRules.nextStageGoal`로 도전 목표를 만든다. 003 Room 테스트는 이렇게 하는 엔진 대역으로 확인한다 | T034, T039 |
-| 18 | 001·004 | 2026-10-20 변경 전에는 WEIGHT 거리 사다리 추천과 001 `Goal` 검증이 충돌했다 | 체중 목표는 001 프로필·측정 snapshot에 남기고 달리기 사다리에서는 제외한다. 003 FR-012·004 계약과 구현 경계를 수정했으며 과거 quickstart 2-6 결과는 verification.md에 보존했다 | T031, T037, T039 |
+| 18 | 001·004 | 2026-10-20 변경 전에는 WEIGHT 거리 사다리 추천과 001 `Goal` 검증이 충돌했다 | 체중 목표는 001 프로필·측정 snapshot에 남기고 러닝 사다리에서는 제외한다. 003 FR-012·004 계약과 구현 경계를 수정했으며 과거 quickstart 2-6 결과는 verification.md에 보존했다 | T031, T037, T039 |
 | 19 | 009 | data-model §1은 측정 run의 report `perceivedExertion`을 `MeasurementResult`와 같은 값으로 둔다 | 003은 run report를 쓰지 않는다. 009가 측정 run report를 만들 때 `MeasurementResult.perceivedExertion`을 복사한다 | T039 |
 | 20 | 디자인 | 체감 강도 토끼 표정 5단계 그림이 없고 DESIGN.md는 이모지를 쓰지 않는다 | 번호와 말(1 거뜬해요 ~ 5 한계예요)로 고르게 했다. 그림 자산이 정해지면 붙인다 | T041 |
 | 21 | 001·004 | app `MainActivity`가 스테이지 홈 잠금을 `hasValidMeasurement=false`로 고정해 두었다 | 001 `StageRepository.observe()`에 StageState가 있으면 잠금을 푼다. `LearnRunNavHost`에 `assessment` 인자를 더해 결과·제안 화면과 "이어서 시작 강도 고르기"를 연결했고, `LearnRunApplication`에서 `PendingProposalRefresher.install()`을 부른다. 004 홈이 생기면 잠금 판단을 004로 옮긴다 | T043, T040 |

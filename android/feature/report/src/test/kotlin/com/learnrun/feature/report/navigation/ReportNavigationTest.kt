@@ -83,7 +83,7 @@ class ReportNavigationTest {
         open(ReportRoutes.result("run-1"))
 
         composeRule.onNodeWithTag(ReportTestTags.RESULT_PLACEHOLDER).assertIsDisplayed()
-        composeRule.onNodeWithText("달리기 결과").assertIsDisplayed()
+        composeRule.onNodeWithText("러닝 결과").assertIsDisplayed()
     }
 
     @Test

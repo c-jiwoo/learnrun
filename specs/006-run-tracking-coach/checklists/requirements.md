@@ -1,4 +1,4 @@
-# Specification Quality Checklist: 달리기 중 — 기록·페이스 코칭·메트로놈
+# Specification Quality Checklist: 러닝 중 — 기록·페이스 코칭·메트로놈
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2026-10-16
@@ -32,4 +32,4 @@
 ## Notes
 
 - Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`
-- /speckit-clarify에서 확인할 만한 초안: (1) 자동 일시정지 멈춤·재개 기준(1.5km/h 5초, 3km/h 3초), (2) 케이던스 무효 기준(이동 시간 30% 이상이 120 미만·220 초과)과 메트로놈 기본값 170SPM, (3) 이어폰이 없을 때 스피커로 안내할지. 자유 달리기는 003 결정에 따라 MVP에서 제공하지 않는다.
+- /speckit-clarify에서 확인할 만한 초안: (1) 자동 일시정지 멈춤·재개 기준(1.5km/h 5초, 3km/h 3초), (2) 케이던스 무효 기준(이동 시간 30% 이상이 120 미만·220 초과)과 메트로놈 기본값 170SPM, (3) 이어폰이 없을 때 스피커로 안내할지. 자유 러닝은 003 결정에 따라 MVP에서 제공하지 않는다.

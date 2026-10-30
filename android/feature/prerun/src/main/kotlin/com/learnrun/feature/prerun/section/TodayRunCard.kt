@@ -53,7 +53,7 @@ fun TodayRunCard(
                 verticalArrangement = Arrangement.spacedBy(spacing.xxs),
             ) {
                 Text(
-                    "다음 달리기부터 ${it.newLadderStartStage}단계 목표로 바뀌어요",
+                    "다음 러닝부터 스테이지 ${it.newLadderStartStage} 목표로 바뀌어요",
                     style = LearnRunTheme.typography.label,
                     color = colors.primaryText,
                 )

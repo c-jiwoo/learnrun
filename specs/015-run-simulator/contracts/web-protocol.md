@@ -111,7 +111,7 @@ protocolVersion을 `1.1.0`으로 올린다. 대시보드 assets와 서버는 같
 | execution.start | scenario(GET /scenarios의 name), speed=1/10/60 | READY·COMPLETED·STOPPED·FAILED에서만. 앱의 실행 시작과 같은 검사·준비를 거친다. 저장 공간은 항상 TEST, 러너 값은 시나리오 그대로다. simulationId는 null. |
 | execution.stop | 빈 객체 | PLAYING·PAUSED에서만. 앱의 중단과 같다. simulationId는 현재 실행. |
 
-두 명령의 command.result는 course.save처럼 누적 로그에 쌓지 않고 보낸 소켓에만 보낸다. APPLIED는 준비를 시작했다(start)·중단을 요청했다(stop)는 뜻이고, 준비 실패는 실행 상태 FAILED와 message로 따로 보인다. 추가 거절 코드: `NOT_SIGNED_IN`(로그인한 계정 없음), `APP_RUN_ACTIVE`(본 앱 달리기 진행 중), `UNKNOWN_SCENARIO`. 실행 중 start는 `INVALID_STATE`다. 저장 공간 선택·반영 모드·되돌리기·러너 시작 값 편집은 웹 명령에 없다.
+두 명령의 command.result는 course.save처럼 누적 로그에 쌓지 않고 보낸 소켓에만 보낸다. APPLIED는 준비를 시작했다(start)·중단을 요청했다(stop)는 뜻이고, 준비 실패는 실행 상태 FAILED와 message로 따로 보인다. 추가 거절 코드: `NOT_SIGNED_IN`(로그인한 계정 없음), `APP_RUN_ACTIVE`(본 앱 러닝 진행 중), `UNKNOWN_SCENARIO`. 실행 중 start는 `INVALID_STATE`다. 저장 공간 선택·반영 모드·되돌리기·러너 시작 값 편집은 웹 명령에 없다.
 
 ### 추가·변경 관찰
 
