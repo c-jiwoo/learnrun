@@ -106,6 +106,8 @@ class WearMainActivity : ComponentActivity() {
     // OS 설정에서 권한을 바꾸고 돌아올 수 있어 화면 복귀마다 다시 올린다. 준비값·보관 기록도 다시 읽는다.
     override fun onResume() {
         super.onResume()
+        // 화면이 보이는 동안에만 위치 종류 foreground service를 띄울 수 있다. 앞서 못 띄운 종류를 다시 띄운다.
+        WearWatchRuntime.get(this).onScreenVisible(true)
         if (WearStatusPublisher.hasLocationPermission(this)) {
             locationBlocked = false
             locationSilentDenials = 0
@@ -119,6 +121,11 @@ class WearMainActivity : ComponentActivity() {
                 runController.refresh()
             }
         }
+    }
+
+    override fun onPause() {
+        WearWatchRuntime.get(this).onScreenVisible(false)
+        super.onPause()
     }
 
     private companion object {

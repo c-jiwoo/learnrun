@@ -32,9 +32,16 @@ class ForegroundLeases(
         apply()
     }
 
-    /** 앞서 못 띄웠으면 다시 띄운다. 지금 서비스가 떠 있으면 true다. */
+    /**
+     * 앞서 못 띄웠거나 일부 종류만 띄웠으면(백그라운드라 위치를 뺀 경우 등) 다시 요청한다. 지금 서비스가 떠 있으면 true다.
+     * 화면이 보일 때와 운동이 시작된 뒤 부른다.
+     */
     @Synchronized
-    fun ensureStarted(): Boolean = apply()
+    fun ensureStarted(): Boolean {
+        if (counts.isEmpty()) return false
+        requestedTypes = 0
+        return apply()
+    }
 
     private fun apply(): Boolean {
         val wanted = counts.keys.fold(0) { acc, it -> acc or it }
@@ -45,17 +52,20 @@ class ForegroundLeases(
             return false
         }
         if (wanted == requestedTypes && startedTypes != 0) return true
-        requestedTypes = wanted
-        try {
+        return try {
             val started = start(wanted)
             // 권한이 하나도 없어 못 띄웠으면 앞서 띄운 서비스도 내린다.
             if (started == 0 && startedTypes != 0) stop(startedTypes)
             startedTypes = started
+            requestedTypes = wanted
+            started != 0
         } catch (e: Exception) {
-            // 백그라운드 시작 제한 등. 서비스가 없어도 측정·준비는 이어 간다. 화면이 꺼지면 OS가 프로세스를 줄일 수 있다.
+            // 백그라운드 시작 제한 등. 요청하지 않은 것으로 되돌려 다음 apply·[ensureStarted]가 다시 시도하게 한다.
+            // 서비스가 없어도 측정·준비는 이어 간다. 화면이 꺼지면 OS가 프로세스를 줄일 수 있다.
             logger.warning("foreground service 시작 실패 types=$wanted: ${e.javaClass.simpleName}")
+            requestedTypes = 0
+            false
         }
-        return startedTypes != 0
     }
 
     private companion object {

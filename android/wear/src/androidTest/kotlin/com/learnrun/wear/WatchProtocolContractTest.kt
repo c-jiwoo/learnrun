@@ -134,7 +134,10 @@ class WatchProtocolContractTest {
     fun invalidHandoffIsRejectedWithoutStoring() =
         runBlocking {
             listOf(WatchScenarios.mismatchedRunId(), WatchScenarios.phoneWatchPrep(), WatchScenarios.intervalPrep()).forEach { prep ->
+                // 코덱이 거르든 수신기가 거르든 항목마다 ACK도 저장도 없어야 한다.
                 receiveFromPhone(envelope(prep))
+                assertTrue("$prep", sent.isEmpty())
+                assertNull("$prep", store.read().getOrNull())
             }
 
             assertTrue(sent.isEmpty())

@@ -45,8 +45,22 @@ class ForegroundLeasesTest {
         val retrying = ForegroundLeases(start = { if (blocked) error("background start not allowed") else it }, stop = {})
 
         assertFalse(retrying.acquire(health))
+        // 실패를 되돌려 두어 다음 사용 변화에서도 다시 시도한다.
+        assertFalse(retrying.acquire(health))
         blocked = false
         assertTrue(retrying.ensureStarted())
+        assertFalse(ForegroundLeases(start = { it }, stop = {}).ensureStarted())
+    }
+
+    @Test
+    fun `일부 종류만 띄웠으면 화면이 보일 때 빠진 종류를 다시 요청한다`() {
+        granted = { it and location.inv() }
+        leases.acquire(location or health)
+        granted = { it }
+
+        leases.ensureStarted()
+
+        assertEquals(listOf(health, health or location), started)
     }
 
     @Test
@@ -56,5 +70,9 @@ class ForegroundLeasesTest {
         assertEquals(health or location, WearExerciseService.grantedTypes(health or location, hasLocation = true, hasHealth = true))
         assertEquals(listOf(health or location, health, location), WearExerciseService.candidateTypes(health or location))
         assertEquals(listOf(health), WearExerciseService.candidateTypes(health))
+        // 위치 종류가 거절되면 계약을 지키려고 권한 있는 심박 종류로 한 번 띄운다.
+        assertEquals(listOf(health), WearExerciseService.lastResortTypes(location, hasLocation = true, hasHealth = true))
+        assertEquals(emptyList<Int>(), WearExerciseService.lastResortTypes(location, hasLocation = true, hasHealth = false))
+        assertEquals(emptyList<Int>(), WearExerciseService.lastResortTypes(health or location, hasLocation = true, hasHealth = true))
     }
 }
