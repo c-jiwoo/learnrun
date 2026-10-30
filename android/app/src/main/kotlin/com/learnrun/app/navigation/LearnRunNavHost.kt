@@ -8,9 +8,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -58,6 +62,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -503,6 +508,9 @@ fun LearnRunNavHost(
                     end = innerPadding.calculateEndPadding(layoutDirection),
                     bottom = if (underIsland) 0.dp else innerPadding.calculateBottomPadding(),
                 ),
+            // 탭 첫 화면끼리는 겹쳐 보이지 않게 바로 바꾼다. 나머지는 NavHost 기본 crossfade 그대로다.
+            enterTransition = { if (isTabRootSwitch()) EnterTransition.None else fadeIn(tween(NAV_FADE_MILLIS)) },
+            exitTransition = { if (isTabRootSwitch()) ExitTransition.None else fadeOut(tween(NAV_FADE_MILLIS)) },
         ) {
             composable(LearnRunRoutes.SIGNUP) {
                 signupScreen { newAccount ->
@@ -1240,13 +1248,7 @@ private fun LearnRunBottomBar(
         LearnRunNavIsland(
             items = items,
             selectedIndex = selectedIndex,
-            onSelect = { index ->
-                navController.navigate(tabs[index].route) {
-                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                    launchSingleTop = true
-                    restoreState = true
-                }
-            },
+            onSelect = { index -> navController.selectTab(tabs[index], reselected = index == selectedIndex) },
             modifier =
                 Modifier
                     .onSizeChanged { onMeasured(with(density) { it.height.toDp() }) }
@@ -1255,6 +1257,39 @@ private fun LearnRunBottomBar(
                     .padding(horizontal = LearnRunTheme.spacing.xl)
                     .padding(top = LearnRunTheme.spacing.sm, bottom = LearnRunTheme.spacing.xxl),
         )
+    }
+}
+
+// NavHost 기본 crossfade 길이(navigation-compose 기본값과 같다).
+private const val NAV_FADE_MILLIS = 700
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabRootSwitch(): Boolean =
+    initialState.destination.route in LearnRunRoutes.UNDER_NAV_ISLAND &&
+        targetState.destination.route in LearnRunRoutes.UNDER_NAV_ISLAND
+
+// 탭 첫 화면. 기록 탭은 nested graph라 graph route가 아니라 시작 화면 route다.
+private val TopLevelDestination.rootRoute: String
+    get() = if (this == TopLevelDestination.RECORDS) RecordsDestinations.LIST else route
+
+// 다른 탭으로 가면 그 탭에서 보던 화면을 되살린다.
+// 이미 고른 탭을 다시 누르면 그 탭 첫 화면으로 돌아가고, 첫 화면이면 아무것도 하지 않는다.
+private fun NavHostController.selectTab(
+    tab: TopLevelDestination,
+    reselected: Boolean,
+) {
+    if (!reselected) {
+        navigate(tab.route) {
+            popUpTo(graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+        return
+    }
+    if (currentDestination?.route == tab.rootRoute || popBackStack(tab.rootRoute, inclusive = false)) return
+    // 첫 화면이 back stack에 없으면(링크로 하위 화면만 연 경우) 첫 화면을 새로 연다.
+    navigate(tab.rootRoute) {
+        popUpTo(graph.findStartDestination().id)
+        launchSingleTop = true
     }
 }
 

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performClick
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
+import com.learnrun.app.settings.SettingsItem
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.feature.records.navigation.RecordsDestinations
 import com.learnrun.feature.records.navigation.recordsGraph
@@ -151,22 +152,56 @@ class RecordsNavigationTest {
     }
 
     @Test
-    fun `repeated records tab taps preserve detail without duplicating its back stack`() {
+    fun `reselecting records tab from detail pops back to list`() {
         setShell()
         openRecordsTab()
         navigate(RecordsDestinations.detail("run-123"))
 
-        repeat(2) { openRecordsTab() }
+        openRecordsTab()
 
-        assertRoute(RecordsDestinations.DETAIL)
-        composeRule.runOnIdle {
-            assertEquals("run-123", navController.currentBackStackEntry?.arguments?.getString(RecordsDestinations.RUN_ID))
-        }
-        assertRecordsSelected()
-        back()
         assertRoute(RecordsDestinations.LIST)
+        assertRecordsSelected()
+        composeRule.onNodeWithTag(NavigationTestTags.RECORDS_HOME).assertIsDisplayed()
         back()
         assertRoute(LearnRunRoutes.STAGE)
+    }
+
+    @Test
+    fun `reselecting records tab at list keeps the same entry`() {
+        setShell()
+        openRecordsTab()
+        val listEntryId = composeRule.runOnIdle { navController.currentBackStackEntry?.id }
+
+        repeat(3) { openRecordsTab() }
+
+        assertRoute(RecordsDestinations.LIST)
+        composeRule.runOnIdle { assertEquals(listEntryId, navController.currentBackStackEntry?.id) }
+    }
+
+    @Test
+    fun `reselecting settings tab from sub screen pops back to settings`() {
+        setShell()
+        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.SETTINGS)).performClick()
+        navigate(LearnRunRoutes.settingsItem(SettingsItem.GOAL))
+
+        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.SETTINGS)).performClick()
+        composeRule.waitForIdle()
+
+        assertRoute(LearnRunRoutes.SETTINGS)
+        back()
+        assertRoute(LearnRunRoutes.STAGE)
+    }
+
+    @Test
+    fun `reselecting stage tab at home keeps the same entry`() {
+        setShell()
+        val stageEntryId = composeRule.runOnIdle { navController.currentBackStackEntry?.id }
+
+        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.STAGE)).performClick()
+        composeRule.waitForIdle()
+
+        assertRoute(LearnRunRoutes.STAGE)
+        composeRule.runOnIdle { assertEquals(stageEntryId, navController.currentBackStackEntry?.id) }
     }
 
     @Test
