@@ -197,8 +197,14 @@ def androidBuild(String gradleArgs) {
     }
 }
 
+// 키가 비면 지도가 단색인 APK가 조용히 나오므로 빌드를 실패시킨다. androidBuild의 dir('android') 안에서 부른다.
 def withKakaoMapKey(Closure body) {
     withCredentials([string(credentialsId: 'kakao-native-app-key', variable: 'KAKAO_NATIVE_APP_KEY')]) {
+        sh '''#!/bin/bash
+            [ -n "$KAKAO_NATIVE_APP_KEY" ] && exit 0
+            echo "kakao-native-app-key가 비어 있다. 서버 jenkins.env의 KAKAO_NATIVE_APP_KEY를 확인한다." | tee -a ../build-android.log
+            exit 1
+        '''
         body()
     }
 }
