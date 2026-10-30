@@ -7,7 +7,6 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.learnrun.core.designsystem.theme.LearnRunTheme
@@ -15,6 +14,7 @@ import com.learnrun.core.domain.onboarding.GoalInput
 import com.learnrun.core.domain.onboarding.port.WeightReading
 import com.learnrun.core.fixtures.onboarding.FakeHealthWeightReader
 import com.learnrun.feature.onboarding.R
+import com.learnrun.feature.onboarding.scrollToIfNeeded
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -39,7 +39,7 @@ class WeightGoalScreenTest {
         composeRule.setContent { LearnRunTheme { WeightGoalRoute(viewModel, onSubmitted = { submitted += it }) } }
     }
 
-    private fun tag(tag: String) = composeRule.onNodeWithTag(tag).performScrollTo()
+    private fun tag(tag: String) = composeRule.onNodeWithTag(tag).scrollToIfNeeded()
 
     @Test
     fun healthConnectWeightIsDefaultWithDate() {
