@@ -374,7 +374,12 @@ Epic: S15P31E104-82
 - [x] T201 [US7] 앱 기록 초기화 흐름을 만든다: `FoundationApi`·DTO, `AuthRepository.requestDataReset`·`confirmDataReset`, `DataResetMarkers`(진행 중 표시·계정별 `dataResetAt`), 로그인·앱 재실행 때 이전 DB 삭제, fake 서버 초기화 (android/core/data/src/main/kotlin/com/learnrun/core/data/auth/, android/core/domain/src/main/kotlin/com/learnrun/core/domain/port/AuthRepository.kt, android/core/data/src/fake/kotlin/com/learnrun/core/data/)
 - [x] T202 [US7] 설정 > 프로필에 기록 초기화 행과 두 단계 확인 시트를 넣고 상태별 `@Preview`를 붙인다. 성공하면 온보딩 첫 화면으로 보낸다. Figma 화면이 없어 계정 삭제 시트 패턴을 따르고 `docs/design/screens.md`에 적는다 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/account/, android/app/src/main/kotlin/com/learnrun/app/, docs/design/screens.md)
 
-**Checkpoint**: quickstart 7-1~7-4가 `serverDebug`에서 통과하고, 새 사용자 소유 표가 생기면 `AccountResetIntegrationTest`가 빠진 표를 알려 준다.
+- [x] T203 [US7] 초기화 뒤 이전 변경 거절 서버 통합 테스트를 쓴다: 초기화 전 run의 start·tracking·report를 다시 보내면 start는 422 `DATA_RESET_STALE`, 나머지는 404로 항목 거절되고 run·change_log가 다시 생기지 않음, `X-Data-Reset-At`이 이전 값인 변경 요청은 409 `DATA_RESET_STALE`·조회와 현재 값·헤더 없는 요청은 통과 (server/src/test/java/com/learnrun/profile/DataResetStaleWriteIntegrationTest.java)
+- [ ] T204 [US7] 서버가 초기화 이전 변경을 거절하게 한다: run start 검증기(`startedAt < data_reset_at`), `/me/**` 변경 요청의 `X-Data-Reset-At` 검사, 오류 코드 `DATA_RESET_STALE`과 openapi 표 (server/src/main/java/com/learnrun/profile/DataResetRunStartVerifier.java, server/src/main/java/com/learnrun/auth/DataResetGuard.java, specs/001-foundation/contracts/openapi.yaml)
+- [ ] T205 [US7] 앱 테스트를 더한다: 변경 요청에만 `X-Data-Reset-At` 헤더(없으면 `none`), `DATA_RESET_STALE`이면 outbox 행을 버리고 다시 보내지 않음 (android/core/data/src/test/kotlin/com/learnrun/core/data/network/AuthClientTest.kt, android/core/data/src/testFake/kotlin/com/learnrun/core/data/sync/SyncCoordinatorTest.kt)
+- [ ] T206 [US7] 앱이 기기 초기화 시각을 헤더로 보내고 `DATA_RESET_STALE`이면 outbox 행을 버리게 한다. 새 `dataResetAt`은 기기 DB를 지운 뒤 기억한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/network/AuthInterceptor.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/sync/SyncCoordinatorImpl.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/auth/AuthRepositoryImpl.kt)
+
+**Checkpoint**: quickstart 7-1~7-5가 `serverDebug`에서 통과하고, 새 사용자 소유 표가 생기면 `AccountResetIntegrationTest`가 빠진 표를 알려 준다. 초기화 뒤 기기에 남은 이전 변경은 서버가 거절한다(FR-036).
 
 ---
 
