@@ -2,7 +2,7 @@
 
 001 [data-model.md](../001-foundation/data-model.md)의 `RunRecord`(5절)와 `RunStartSnapshot`(6절)을 그대로 쓴다. 여기서는 006이 만드는 로컬 상태, 001 필드에 쓰는 규칙, 001 계약에 더해야 할 필드만 적는다. 타입 표기(`Id`, `Instant`, `DurationMs`, `Meters`, `Pace`, `PaceRange`)는 001을 따른다.
 
-## 1. 진행 중 달리기 — RunSession
+## 1. 진행 중 러닝 — RunSession
 
 저장: Room `run_sessions`(로컬 전용, 동기화 안 함). PK/FK `runId` → `runs.id`. 휴대폰에 `state ∈ {PREPARING, RUNNING, PAUSED, FINISHING}`인 행은 최대 1개다. 종료 처리가 끝나면 행을 지운다.
 
@@ -17,13 +17,13 @@
 | lastCheckpointAt, lastCheckpointElapsedNanos | Instant, Long | 10초마다 갱신. 복구 공백 계산에 쓴다. |
 | elapsedMs, movingMs | DurationMs | 0 ≤ moving ≤ elapsed. AUTO·MANUAL 일시정지와 `APP_GAP`은 moving에서 뺀다. 자동 일시정지가 꺼져 있을 때의 `STOPPED_EXCLUDED`는 elapsed·moving 모두에 남고 판정에서만 빠진다. |
 | distanceMeters | Meters | 채택 점 거리 합. 신호 불량 구간은 메우지 않는다. |
-| currentContinuousMs, maxContinuousMovingMs | DurationMs, DurationMs? | 시간 축 스테이지 달리기만 값이 있다(FR-038). |
+| currentContinuousMs, maxContinuousMovingMs | DurationMs, DurationMs? | 시간 축 스테이지 러닝만 값이 있다(FR-038). |
 | durationGoalAchieved, goalCompletedAt | Boolean?, Instant? | 한 번 true·값이 들어가면 바뀌지 않는다. |
 | nextSplitIndex, lastPointSeq, lastCadenceSeq | Int | 다음 저장 위치. seq는 0부터, 중복 금지. |
 | stepCounterBase | Double? | 시작 시 `TYPE_STEP_COUNTER` 값. 센서·권한이 없으면 null. |
-| cadenceSource | `PHONE` / `WATCH`? | 한 달리기에서 바뀌지 않는다(FR-012). 케이던스를 못 재면 null. |
+| cadenceSource | `PHONE` / `WATCH`? | 한 러닝에서 바뀌지 않는다(FR-012). 케이던스를 못 재면 null. |
 | paceCoachState | JSON | 상태별 확정 시각, phraseKey별 마지막 발화 시각, 처음 1km 여부. 복구 뒤 60초 반복 금지를 이어 지키기 위해 저장한다. |
-| metronome | `{enabled, targetSpm, targetSource: RECENT/DEFAULT, userTurnedOff}` | targetSpm 120~220. userTurnedOff는 이번 달리기에서 사용자가 직접 끈 적이 있으면 true(FR-028). |
+| metronome | `{enabled, targetSpm, targetSource: RECENT/DEFAULT, userTurnedOff}` | targetSpm 120~220. userTurnedOff는 이번 러닝에서 사용자가 직접 끈 적이 있으면 true(FR-028). |
 | policyState | JSON? | `RunPolicy`가 소유. 007은 현재 구간 index·남은 시간·조정 횟수를 둔다. |
 | warnings | `{batteryLow:Boolean, pauseLong:Boolean, noCadence:Boolean}` | 한 번만 알리는 안내의 발화 여부. |
 | ruleVersion | String | `tracking-1`처럼 `TrackingRuleConfig` 버전. |
@@ -55,7 +55,7 @@ FINISHING ──tracking 확정·outbox 추가──▶ (행 삭제) ──▶ 0
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
 | seq | Int | 0부터, 시작 시각 순. |
-| kind | `SIGNAL_LOST` / `STOPPED_EXCLUDED` / `HEADWIND` / `APP_GAP` | 신호 불량(FR-007), 자동 일시정지 꺼짐 상태의 멈춤(FR-031), 맞바람(FR-035), 앱 종료 공백(FR-005). `APP_GAP`은 이동 시간·거리에 넣지 않는다. 일반 달리기에서는 연속 구간을 끊고, 측정에서 20초 이하면 연속을 끊지 않되 공백 시간은 연속 시간에 더하지 않는다. |
+| kind | `SIGNAL_LOST` / `STOPPED_EXCLUDED` / `HEADWIND` / `APP_GAP` | 신호 불량(FR-007), 자동 일시정지 꺼짐 상태의 멈춤(FR-031), 맞바람(FR-035), 앱 종료 공백(FR-005). `APP_GAP`은 이동 시간·거리에 넣지 않는다. 일반 러닝에서는 연속 구간을 끊고, 측정에서 20초 이하면 연속을 끊지 않되 공백 시간은 연속 시간에 더하지 않는다. |
 | startedAt, endedAt | Instant, Instant? | 시작 ≤ 끝. 종료 확정 때 열린 구간은 `endedAt`으로 닫는다. |
 | headingDegrees, headwindMps | Double?, Double? | HEADWIND만. 방위 [0,360), 맞바람 성분 ≥ 0. |
 | announced | Boolean | 이 구간에서 안내를 말했는지. HEADWIND는 3분 반복 금지로 false일 수 있다. |
@@ -75,10 +75,10 @@ FINISHING ──tracking 확정·outbox 추가──▶ (행 삭제) ──▶ 0
 | `pace.first_km` / `pace.first_km_overload` | 처음 1km는 참아요 / 처음부터 너무 빨라요, 늦춰요 | 3 | 60초 | 7초, 상태가 바뀌면 버림 |
 | `pace.fast` / `pace.in_range` / `pace.sway` | 조금 빨라요 / 목표 페이스예요 / 페이스를 고르게 가요 | 3 | 60초 | 7초, 상태가 바뀌면 버림 |
 | `split.km` | N킬로 구간 페이스와 남은 시간(거리) | 3 | — | 없음, 재생 직전 다시 만듦 |
-| `goal.completed` | 목표를 채웠어요 | 3 | 달리기당 1회 | 10초 |
-| `cadence.unavailable` | 케이던스는 기록되지 않아요 | 4 | 달리기당 1회 | 10초 |
+| `goal.completed` | 목표를 채웠어요 | 3 | 러닝당 1회 | 10초 |
+| `cadence.unavailable` | 케이던스는 기록되지 않아요 | 4 | 러닝당 1회 | 10초 |
 | `wind.headwind` | 맞바람 구간이에요 | 4 | 3분 | 10초 |
-| `battery.low` | 배터리 안내 | 4 | 달리기당 1회 | 10초 |
+| `battery.low` | 배터리 안내 | 4 | 러닝당 1회 | 10초 |
 | `metronome.cadence_drop` | 발걸음이 느려졌어요, 박자에 맞춰요 | 2(008 소유) | 008이 관리 | 008이 정함(신호 판정 뒤 10초) |
 
 자동 일시정지·재개 신호음은 음성이 아니라 로그에 남기지 않는다. 느림(`SLOW`)은 게이지에만 보이고 문구가 없다. `goalCompletedAt`이 생긴 뒤에는 `pace.*`·`split.km`을 요청하지 않는다(spec FR-018·025, 2026-10-20 clarify).
@@ -95,7 +95,7 @@ FINISHING ──tracking 확정·outbox 추가──▶ (행 삭제) ──▶ 0
 | --- | --- |
 | `endedAt` | FINISHING 진입 시각. APP_EXIT·PERMISSION_REVOKED는 마지막 저장 시각. |
 | `elapsedMs`, `movingMs` | RunSession 값. |
-| `maxContinuousMovingMs`, `durationGoalAchieved` | 시간 축 스테이지 달리기만. 그 외 null. |
+| `maxContinuousMovingMs`, `durationGoalAchieved` | 시간 축 스테이지 러닝만. 그 외 null. |
 | `distanceMeters`, `averagePaceSecPerKm` | 거리 0이거나 채택 점이 없으면 평균 페이스 null. |
 | `routePoints` | 수신한 모든 점(정확도 나쁜 점 포함). 거리 계산에서 뺀 점도 `accuracyMeters`로 알 수 있다. 버린 점(시간 역전·속도 초과)은 저장하지 않는다. |
 | `splits`, `gapSplits` | 1km + 마지막 잔여. `gapSplits`는 기기 고도로 계산한 잠정값이고 009가 DEM 고도로 같은 `GapCalculator`를 불러 덮어쓸 수 있다. GAP 계산 불가(고도 없음)면 `gapSplits=[]`. |

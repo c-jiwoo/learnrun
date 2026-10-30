@@ -27,11 +27,11 @@ offline 철회는 001 SyncCoordinator가 동의 outbox를 run보다 먼저 보�
 
 ## R3. 입력 요약 허용 목록
 
-- **Decision**: `FeedbackInput`은 아래 필드만 갖는 DTO다. 이 밖의 정보를 담을 필드 자체가 없다. 시각은 모두 달리기 시작 기준 offset(초)이다.
+- **Decision**: `FeedbackInput`은 아래 필드만 갖는 DTO다. 이 밖의 정보를 담을 필드 자체가 없다. 시각은 모두 러닝 시작 기준 offset(초)이다.
 
 | 그룹 | 필드 | 출처 |
 | --- | --- | --- |
-| 달리기 | `runKind`, `stageNumber`(선택 단계), `stageRunOrdinal`, `axis` | 001 start |
+| 러닝 | `runKind`, `stageNumber`(선택 스테이지), `stageRunOrdinal`, `axis` | 001 start |
 | 목표 | `goalDurationMs?`, `goalDistanceMeters?`, `goalTargetTimeMs?`, `targetPaceFastSecPerKm`, `targetPaceSlowSecPerKm` | 001 start(goal·targetPace) |
 | 수행 | `gapSplitPacesSecPerKm[]`, `cadenceAvgSpm?`, `cadenceEarlySpm?`, `cadenceLateSpm?`, `distanceMeters`, `movingMs` | 001 tracking |
 | 결과 | `inRangeTimeRatio?`, `passed?`, `perceivedExertion?` | 009 report |
@@ -60,7 +60,7 @@ offline 철회는 001 SyncCoordinator가 동의 outbox를 run보다 먼저 보�
 
 ## R4. 입력 항목과 동의 문구 맞추기(FR-008)
 
-- **Decision**: `input-items-v1.json`에 입력 항목 목록과 대응하는 `AI_FEEDBACK` 동의 문구 버전을 함께 적는다. 서버 기동 시 현재 effective 동의 문서 버전과 항목 파일의 버전이 다르면 피드백 생성을 `PAUSED`로 시작하고 경고한다. 항목을 늘리면 001 동의 문구 버전도 올린다. clarify(2026-10-22)로 인터벌 항목이 처음부터 들어가므로, 001 `AI_FEEDBACK` 동의 문구에 인터벌 결과 항목이 들어간 버전이 생길 때까지 외부 전송을 막는다. 버전 비교만으로는 막지 못하므로(항목 파일과 현재 문구가 둘 다 `1.0.0`) 항목 파일의 `pendingConsentUpdate`에 항목이 남아 있고 provider가 외부 전송(`gms`)이면 `InputItemsPendingConsentGuard`가 기동 때 `generationEnabled=false`, `reason=INPUT_ITEMS_PENDING_CONSENT`로 바꾸고, worker도 호출 직전 같은 조건이면 `PAUSED`로 끝낸다. fake provider는 외부로 보내지 않으므로 막지 않는다. 001이 문구를 올리면 항목 파일의 `consentTextVersion`을 그 버전으로 바꾸고 `pendingConsentUpdate`를 지운다(tasks T073·T074). **반영(2026-10-28, S15P31E104-279)**: 001 `AI_FEEDBACK` 1.1.0(V36)이 실제 입력 31개 항목을 모두 '보내는 항목'으로 적었다. 1.0.0이 빠뜨렸던 인터벌 결과뿐 아니라 스테이지 단계, 목표 범위 안 시간 비율, 통증 부위, 피로 신호, 러닝 경험, 심박 변화·과강도 시간, 다음 달리기 코칭 기준도 넣었다. 항목 파일은 `consentTextVersion: 1.1.0`이고 `pendingConsentUpdate`를 지웠다. 버전 불일치 차단(`InputItemsVersionPolicy`)과 대기 항목 가드는 그대로 두어, 다음에 항목을 늘릴 때 같은 방식으로 막는다.
+- **Decision**: `input-items-v1.json`에 입력 항목 목록과 대응하는 `AI_FEEDBACK` 동의 문구 버전을 함께 적는다. 서버 기동 시 현재 effective 동의 문서 버전과 항목 파일의 버전이 다르면 피드백 생성을 `PAUSED`로 시작하고 경고한다. 항목을 늘리면 001 동의 문구 버전도 올린다. clarify(2026-10-22)로 인터벌 항목이 처음부터 들어가므로, 001 `AI_FEEDBACK` 동의 문구에 인터벌 결과 항목이 들어간 버전이 생길 때까지 외부 전송을 막는다. 버전 비교만으로는 막지 못하므로(항목 파일과 현재 문구가 둘 다 `1.0.0`) 항목 파일의 `pendingConsentUpdate`에 항목이 남아 있고 provider가 외부 전송(`gms`)이면 `InputItemsPendingConsentGuard`가 기동 때 `generationEnabled=false`, `reason=INPUT_ITEMS_PENDING_CONSENT`로 바꾸고, worker도 호출 직전 같은 조건이면 `PAUSED`로 끝낸다. fake provider는 외부로 보내지 않으므로 막지 않는다. 001이 문구를 올리면 항목 파일의 `consentTextVersion`을 그 버전으로 바꾸고 `pendingConsentUpdate`를 지운다(tasks T073·T074). **반영(2026-10-28, S15P31E104-279)**: 001 `AI_FEEDBACK` 1.1.0(V36)이 실제 입력 31개 항목을 모두 '보내는 항목'으로 적었다. 1.0.0이 빠뜨렸던 인터벌 결과뿐 아니라 스테이지 단계, 목표 범위 안 시간 비율, 통증 부위, 피로 신호, 러닝 경험, 심박 변화·과강도 시간, 다음 러닝 코칭 기준도 넣었다. 항목 파일은 `consentTextVersion: 1.1.0`이고 `pendingConsentUpdate`를 지웠다. 버전 불일치 차단(`InputItemsVersionPolicy`)과 대기 항목 가드는 그대로 두어, 다음에 항목을 늘릴 때 같은 방식으로 막는다.
 - **Rationale**: 항목과 고지가 어긋난 채로 전송하는 상황을 배포 단계에서 막는다.
 - **Alternatives considered**: 문서 리뷰만으로 맞추는 방식은 누락을 막지 못한다.
 
@@ -108,8 +108,8 @@ GMS가 JSON 모드를 지원하는지는 R10의 확인 항목이다. 지원하�
 
 | 009 기준 | 문장에 나오면 탈락하는 행동 표현 |
 | --- | --- |
-| 추천 MAINTENANCE 또는 NONE | 기록 도전·단계 올리기 권유(`도전해`, `다음 단계`, `올려 봐요`) |
-| 추천 CHALLENGE | 쉬기·낮은 단계 권유(`낮은 단계`, `쉬어 가요`) |
+| 추천 MAINTENANCE 또는 NONE | 기록 도전·스테이지 올리기 권유(`도전해`, `다음 단계`, `올려 봐요`) |
+| 추천 CHALLENGE | 쉬기·낮은 스테이지 권유(`낮은 단계`, `쉬어 가요`) |
 | 고칠 점 FATIGUE·FAST | 속도 올리기 권유(`더 빠르게`, `속도를 올려`) |
 | 고칠 점 SLOW | 속도 낮추기 권유(`더 천천히`) |
 | 고칠 점 VARIATION | 구간마다 다르게 달리라는 권유(`후반에 올려`, `막판 스퍼트`) |
@@ -131,10 +131,10 @@ GMS가 JSON 모드를 지원하는지는 R10의 확인 항목이다. 지원하�
 
 ## R7. 시간 한도·재시도·결과 화면 표시
 
-- **Decision**: 시도별 hard timeout 20초(초안), 결과 화면 표시 한도 15초(spec 초안 값, 2026-10-30 8초에서 늘림)를 분리한다. 표시 한도는 **앱이 결과 화면에 들어온 시각(`resultOpenedAt`)부터** 센다(spec Clarifications 2026-10-22). 앱은 `resultOpenedAt + 15초` 안에 `GENERATED`를 받으면 문장을 띄우고 그 시각을 `shownOnResultAt`으로 남긴다. 그때까지 못 받으면 자리를 접고, 그 뒤 도착한 문장은 011 상세에서만 보인다. 결과 화면을 다시 열면 `shownOnResultAt`이 있는 run만 문장을 다시 보여 준다(US2-5). 재시도는 1회(spec 초안 값)이며 대상은 timeout·연결 오류·5xx·429다. 429는 `Retry-After`가 남은 hard timeout 안이면 기다리고, 아니면 바로 실패로 본다. 4xx(429 제외)는 재시도하지 않는다. 최종 상태는 두 시도 모두 timeout이면 `TIMED_OUT`, 그 외 실패면 `FAILED`다. 서버의 `displayOnResult`(`latencyMs ≤ 8000`)는 원인 분석용 보조 지표로만 남기고 표시 판단에 쓰지 않는다.
+- **Decision**: 시도별 hard timeout 20초(초안), 결과 화면 표시 한도 15초(spec 초안 값, 2026-10-30 8초에서 늘림)를 분리한다. 표시 한도는 **앱이 결과 화면에 들어온 시각(`resultOpenedAt`)부터** 센다(spec Clarifications 2026-10-22). 앱은 `resultOpenedAt + 15초` 안에 `GENERATED`를 받으면 문장을 띄우고 그 시각을 `shownOnResultAt`으로 남긴다. 그때까지 못 받으면 자리를 접고, 그 뒤 도착한 문장은 011 상세에서만 보인다. 결과 화면을 다시 열면 `shownOnResultAt`이 있는 run만 문장을 다시 보여 준다(US2-5). 재시도는 1회(spec 초안 값)이며 대상은 timeout·연결 오류·5xx·429다. 429는 `Retry-After`가 남은 hard timeout 안이면 기다리고, 아니면 바로 실패로 본다. 4xx(429 제외)는 재시도하지 않는다. 최종 상태는 두 시도 모두 timeout이면 `TIMED_OUT`, 그 외 실패면 `FAILED`다. 서버의 `displayOnResult`(`latencyMs ≤ 15000`)는 원인 분석용 보조 지표로만 남기고 표시 판단에 쓰지 않는다.
 - **Rationale**: US2-1은 늦게 도착한 문장을 011에서 보여 주라고 하므로 15초에서 연결을 끊으면 안 된다. 사용자가 체감하는 시간은 결과 화면 진입부터라서 FR-014와 SC-001을 같은 기준으로 맞췄다. 서버 반영이 늦어 요청이 늦게 나가도 결과 화면에서 문장이 한참 뒤 튀어나오지 않는다. 재열람 때 같은 판단이 나오도록 처음 띄운 시각(`shownOnResultAt`)을 기준으로 삼는다.
 - **Alternatives considered**: 15초에서 요청을 취소하면 늦은 문장을 잃는다. 첫 요청 시각(`firstSentAt`) 기준은 동기화가 늦을 때 화면 진입 수십 초 뒤에도 문장이 뜰 수 있어 clarify에서 버렸다.
-- **측정 달리기(2026-10-30 결정)**: 측정(`ASSESSMENT`) run은 009 결과 화면이 곧바로 003 측정 결과 화면으로 넘기고, 003 화면에는 AI 자리가 없다. 서버 worker도 측정 결과(`measurement_results`, 체감 강도 입력 뒤 저장)가 서버에 올라올 때까지 그 요청을 집지 않으므로(T029) 결과 화면 진입 15초 안에 문장이 올 수 없다. 그래서 측정 run은 결과 화면 15초 기준을 쓰지 않는다. 앱은 측정 run에 `resultOpenedAt`·`shownOnResultAt`과 결과 화면 polling을 만들지 않고, 유효 측정의 문장은 011 상세(증분 조회)에서만 보인다. SC-001 분모에서도 빠진다(`resultOpenedAt`이 없으므로 R13 집계식 그대로). 기기에 저장된 측정 결과가 무효면 서버 응답을 기다리지 않고 `NOT_APPLICABLE`로 본다(spec Edge Cases). 검토한 다른 방법: 15초 기준점을 측정 결과 저장 시각으로 옮기는 안은 003 측정 결과 화면에 AI 자리를 새로 그려야 해서(003 화면 소유) 이번 범위에서 뺐다. 003에 자리를 두기로 하면 그때 기준점을 측정 결과 저장 시각으로 잡는다.
+- **측정 러닝(2026-10-30 결정)**: 측정(`ASSESSMENT`) run은 009 결과 화면이 곧바로 003 측정 결과 화면으로 넘기고, 003 화면에는 AI 자리가 없다. 서버 worker도 측정 결과(`measurement_results`, 체감 강도 입력 뒤 저장)가 서버에 올라올 때까지 그 요청을 집지 않으므로(T029) 결과 화면 진입 15초 안에 문장이 올 수 없다. 그래서 측정 run은 결과 화면 15초 기준을 쓰지 않는다. 앱은 측정 run에 `resultOpenedAt`·`shownOnResultAt`과 결과 화면 polling을 만들지 않고, 유효 측정의 문장은 011 상세(증분 조회)에서만 보인다. SC-001 분모에서도 빠진다(`resultOpenedAt`이 없으므로 R13 집계식 그대로). 기기에 저장된 측정 결과가 무효면 서버 응답을 기다리지 않고 `NOT_APPLICABLE`로 본다(spec Edge Cases). 검토한 다른 방법: 15초 기준점을 측정 결과 저장 시각으로 옮기는 안은 003 측정 결과 화면에 AI 자리를 새로 그려야 해서(003 화면 소유) 이번 범위에서 뺐다. 003에 자리를 두기로 하면 그때 기준점을 측정 결과 저장 시각으로 잡는다.
 
 ## R8. 멱등과 worker 복구
 
@@ -179,7 +179,7 @@ GMS가 JSON 모드를 지원하는지는 R10의 확인 항목이다. 지원하�
 
 ## R12. 보관 기간
 
-- **Decision**: `FeedbackPurgeService`가 `feedback_requests`의 `inputSummary`, `rawResponse`, 검사 상세, 표본 대응표(`feedback_review_links`와 그 항목의 `inputSummary`)를 지운다. 대상은 민감 컬럼이 하나라도 남아 있는 행 중 (1) `createdAt`이 90일(spec 초안 값) 지난 행, (2) 요청의 `consentId`가 가리키는 `AI_FEEDBACK` 동의 행이 철회된(`withdrawnAt` 있음) 행이다(spec Clarifications 2026-10-22, 철회 후 24시간 안). 계정 단위가 아니라 그 동의 행에 묶인 요청만 지우므로, 철회 뒤 재동의하고 새 동의 행으로 만든 요청은 지우지 않는다. 실행은 001 `ConsentWithdrawn` 이벤트(001 T071·T122, 커밋 뒤)를 받아 바로 정리하고, 이벤트를 놓친 경우를 위해 `FeedbackRetentionJob`이 매시 같은 조건으로 다시 훑는다. 정리할 때 `purgedAt`·`purgeReason`은 처음 정리한 값을 유지한다(이미 `RETENTION`으로 정리된 행은 그대로 둔다). 철회 순간 외부 호출 중이던 요청은 worker가 응답을 저장하기 직전 `ConsentGate`를 다시 확인해 철회됐으면 `rawResponse`·`validation`·문장을 저장하지 않고 `NO_CONSENT`로 끝낸다. 정리가 밀리는지 보려고 미정리 철회 요청 수와 가장 오래된 철회 시각을 운영 지표로 둔다. 행 자체는 상태·버전·지연 통계용으로 남긴다. `feedback_results`의 문장은 run과 같은 수명이며 계정 삭제(001 FR-004) 때 함께 지운다. 재동의해도 지운 값은 되살리지 않는다.
+- **Decision**: `FeedbackPurgeService`가 `feedback_requests`의 `inputSummary`, `rawResponse`, 검사 상세, 표본 대응표(`feedback_review_links`와 그 항목의 `inputSummary`)를 지운다. 대상은 민감 컬럼이 하나라도 남아 있는 행 중 (1) `createdAt`이 90일(spec 초안 값) 지난 행, (2) 요청의 `consentId`가 가리키는 `AI_FEEDBACK` 동의 행이 철회된(`withdrawnAt` 있음) 행이다(spec Clarifications 2026-10-22, 철회 후 24시간 안). 계정 단위가 아니라 그 동의 행에 묶인 요청만 지우므로, 철회 뒤 재동의하고 새 동의 행으로 만든 요청은 지우지 않는다. 실행은 001 `ConsentWithdrawn` 이벤트(001 T071·T122, 커밋 뒤)를 받아 바로 정리하고, 이벤트를 놓친 경우를 위해 `FeedbackRetentionJob`이 매시 같은 조건으로 다시 훑는다. 정리할 때 `purgedAt`·`purgeReason`은 처음 정리한 값을 유지한다(이미 `RETENTION`으로 정리된 행은 그대로 둔다). 철회 순간 외부 호출 중이던 요청은 worker가 응답을 저장하기 직전 `ConsentGate`를 다시 확인해 철회됐으면 `rawResponse`·`validation`·문장을 저장하지 않고 `NO_CONSENT`로 끝낸다. 정리가 밀리는지 보려고 미정리 철회 요청 수와 가장 오래된 철회 시각을 운영 지표로 둔다. 행 자체는 상태·버전·지연 통계용으로 남긴다. `feedback_results`의 문장은 run과 같은 수명이며 탈퇴(001 FR-004) 때 함께 지운다. 재동의해도 지운 값은 되살리지 않는다.
 - **Rationale**: FR-023·SC-008. 운영 점검용 입력 요약은 동의를 근거로 모은 건강 정보라 철회하면 지운다. 이벤트로 바로 지우고 매시 재확인하므로 이벤트를 놓쳐도 철회 뒤 1시간 남짓에 지워져 24시간 기준을 넉넉히 지킨다. 계정 단위로 지우면 재동의 뒤 새 요청까지 지우게 되어 동의 행 단위로 잡았다. 사용자에게 보인 문장은 기록의 일부다.
 - **Alternatives considered**: 행 전체 삭제는 SC-001·SC-004 장기 추이를 잃는다.
 

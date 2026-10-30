@@ -96,7 +96,7 @@ class WeeklySummaryTest {
                 )
             }
         }
-        listOf("3.00 km", "23:00", "7:40/km", "173.3 SPM", "4/3회 완료", "현재 난이도 · 8단계").forEach {
+        listOf("3.00 km", "23:00", "7:40/km", "173.3 SPM", "4/3회 완료", "현재 스테이지 8").forEach {
             compose.onNodeWithText(it).performScrollTo().assertIsDisplayed()
         }
         compose
@@ -176,6 +176,6 @@ class WeeklySummaryTest {
         }
         compose.onNodeWithText("측정 결과에서 이어 하기").performScrollTo().performClick()
         assertEquals(entry, continued)
-        compose.onNodeWithText("현재 난이도 · 8단계").assertDoesNotExist()
+        compose.onNodeWithText("현재 스테이지 8").assertDoesNotExist()
     }
 }

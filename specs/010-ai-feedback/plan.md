@@ -6,7 +6,7 @@
 
 ## Summary
 
-달리기 기록의 `report` 영역(009)이 서버에 반영되면 커밋 뒤 이벤트를 받아 새 트랜잭션에서 피드백 요청 행을 runId당 하나 만든다. 비동기 worker가 동의를 다시 확인한 뒤 허용 항목만 담은 `FeedbackInput`을 `FeedbackProvider` port로 보낸다. 운영 provider는 GMS adapter(OpenAI Responses API 형식, research R10), 개발·테스트는 fake provider다. 돌아온 문장은 길이·한국어·코치 규칙(001 FR-023/024)·입력에 없는 숫자·009 고칠 점/추천과의 행동 일치를 서버가 검사하고, 하나라도 어긋나면 버린 뒤 상태만 남긴다. 앱은 결과 화면이 떠 있는 동안 짧은 polling으로 결과를 받아 Room에 저장하고, 009 결과 화면의 AI 자리와 011 상세가 Room을 읽는다. 측정(003) run은 결과 화면에 AI 자리가 없어 결과 화면 polling·진입 기록을 만들지 않고 011 상세에서만 문장을 보여 준다(spec Clarifications 2026-10-30, research R7). 결과 화면에 들어온 뒤 15초 안에 받은 문장만 결과 화면에 보이고(기다리는 동안 고정 높이 로딩 표시, 15초가 지나거나 실패하면 오류 문구 없이 자리를 접음), 늦은 문장은 011에서만 보인다. 인터벌 run은 007의 인터벌 요약 값도 입력에 넣는다. 동의를 철회하면 24시간 안에 그 사용자의 입력 요약·응답 원문을 지운다(spec Clarifications 2026-10-22). "도움이 됐어요" 반응은 결과 화면 진입·노출 시각과 함께 outbox로 올려 SC-001(진입부터 문장 표시까지)과 SC-007을 서버에서 계산한다.
+러닝 기록의 `report` 영역(009)이 서버에 반영되면 커밋 뒤 이벤트를 받아 새 트랜잭션에서 피드백 요청 행을 runId당 하나 만든다. 비동기 worker가 동의를 다시 확인한 뒤 허용 항목만 담은 `FeedbackInput`을 `FeedbackProvider` port로 보낸다. 운영 provider는 GMS adapter(OpenAI Responses API 형식, research R10), 개발·테스트는 fake provider다. 돌아온 문장은 길이·한국어·코치 규칙(001 FR-023/024)·입력에 없는 숫자·009 고칠 점/추천과의 행동 일치를 서버가 검사하고, 하나라도 어긋나면 버린 뒤 상태만 남긴다. 앱은 결과 화면이 떠 있는 동안 짧은 polling으로 결과를 받아 Room에 저장하고, 009 결과 화면의 AI 자리와 011 상세가 Room을 읽는다. 측정(003) run은 결과 화면에 AI 자리가 없어 결과 화면 polling·진입 기록을 만들지 않고 011 상세에서만 문장을 보여 준다(spec Clarifications 2026-10-30, research R7). 결과 화면에 들어온 뒤 15초 안에 받은 문장만 결과 화면에 보이고(기다리는 동안 고정 높이 로딩 표시, 15초가 지나거나 실패하면 오류 문구 없이 자리를 접음), 늦은 문장은 011에서만 보인다. 인터벌 run은 007의 인터벌 요약 값도 입력에 넣는다. 동의를 철회하면 24시간 안에 그 사용자의 입력 요약·응답 원문을 지운다(spec Clarifications 2026-10-22). "도움이 됐어요" 반응은 결과 화면 진입·노출 시각과 함께 outbox로 올려 SC-001(진입부터 문장 표시까지)과 SC-007을 서버에서 계산한다.
 
 ## Technical Context
 
@@ -24,7 +24,7 @@
 
 **Performance Goals**: SC-001 동의 사용자의 90% 이상이 결과 화면 진입부터 15초 안에 문장을 본다. 이 지표는 앱이 남긴 `resultOpenedAt`과 `shownOnResultAt`의 차이로 잰다. 결과 화면 표시 여부(`displayOnResult`)는 이와 별개로 서버가 첫 외부 요청 시각부터 생성 완료까지 15초 이내인지로 한 번 정한다([research.md](research.md) R7). 서버 반영 지연과 worker 대기는 원인 분석용 보조 지표로 따로 본다. worker 대기 시간 p95 1초 이내.
 
-**Constraints**: 외부 LLM 호출은 서버에서만(001 research 7). 동의는 run 시작 snapshot의 `aiConsentId` + 서버 이력 + 현재 문구 버전으로 판정하고 GMS 전송 직전에 한 번 더 확인한다. FR-007/001 FR-017에 따라 좌표·경로·이름·닉네임·연락처·계정 식별자·날짜를 담을 필드를 `FeedbackInput`에 두지 않는다. 시각은 달리기 시작 기준 offset으로만 보낸다. 실제 GMS 호출은 모델·endpoint·rate limit·보관 정책·국외 처리 확인 전까지 꺼 둔다([research.md](research.md) R10).
+**Constraints**: 외부 LLM 호출은 서버에서만(001 research 7). 동의는 run 시작 snapshot의 `aiConsentId` + 서버 이력 + 현재 문구 버전으로 판정하고 GMS 전송 직전에 한 번 더 확인한다. FR-007/001 FR-017에 따라 좌표·경로·이름·닉네임·연락처·계정 식별자·날짜를 담을 필드를 `FeedbackInput`에 두지 않는다. 시각은 러닝 시작 기준 offset으로만 보낸다. 실제 GMS 호출은 모델·endpoint·rate limit·보관 정책·국외 처리 확인 전까지 꺼 둔다([research.md](research.md) R10).
 
 **Scale/Scope**: User Story 4개, FR-001~024, SC-001~008. 단일 서버·단일 DB에서 worker 동시 실행 수와 초당 호출 수를 설정으로 제한한다. 시점 비교 코칭, 음성 재생, 자체 모델은 범위 밖이다.
 

@@ -216,7 +216,7 @@ public class StageRuleValidator {
                     user));
         if (foreign) throw violation("RUN_ACCOUNT");
         throw new com.learnrun.shared.error.BusinessRuleException(
-            "RUN_NOT_SYNCED", "달리기를 먼저 동기화해 주세요.", Map.of("runId", id.toString()));
+            "RUN_NOT_SYNCED", "러닝을 먼저 동기화해 주세요.", Map.of("runId", id.toString()));
       }
       if (r.start().kind() == RunKind.ASSESSMENT
           || !r.start().belongingWeek().equals(value.weekStart())

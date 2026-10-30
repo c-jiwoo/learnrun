@@ -196,7 +196,7 @@ fun RecordsListScreen(
             state.failed -> spaced { RecordsMessage("기록 안내를 불러오지 못했어요. 화면을 다시 열어 주세요") }
             records.loadState.refresh is LoadState.Loading && records.itemCount == 0 -> spaced { RecordsMessage("기록을 불러오고 있어요") }
             records.loadState.refresh is LoadState.Error -> spaced { RecordsRetry { records.retry() } }
-            records.itemCount == 0 && entry?.readiness == StageReadiness.READY -> spaced { RecordsMessage("아직 달리기 기록이 없어요") }
+            records.itemCount == 0 && entry?.readiness == StageReadiness.READY -> spaced { RecordsMessage("아직 러닝 기록이 없어요") }
         }
         if (records.itemCount > 0) recordRows(records, entry?.currentStageNumber, onOpenDetail)
         if (records.loadState.append is LoadState.Loading) spaced { RecordsMessage("기록을 더 불러오고 있어요") }
@@ -254,7 +254,7 @@ private fun LazyListScope.recordRows(
     item(key = "records_rows_top") {
         LearnRunCardSegment(LearnRunCardSegmentPosition.TOP, Modifier.fillMaxWidth()) {
             Text(
-                "지난 달리기",
+                "지난 러닝",
                 style = LearnRunTheme.typography.title,
                 color = LearnRunTheme.colors.textPrimary,
                 modifier = Modifier.padding(top = LearnRunTheme.spacing.cardPadding, bottom = LearnRunTheme.spacing.sm),
@@ -430,7 +430,7 @@ fun RecordsEmptyGuide(
             modifier = Modifier.fillMaxWidth(),
         )
         Text(
-            "먼저 실력을 재면 지금 몸에 맞는 1단계와 페이스 범위를 정해 드려요. 걷기를 섞어도 괜찮아요.",
+            "먼저 실력을 재면 지금 몸에 맞는 스테이지 1과 페이스 범위를 정해 드려요. 걷기를 섞어도 괜찮아요.",
             style = LearnRunTheme.typography.body,
             color = LearnRunTheme.colors.textSecondary,
             textAlign = TextAlign.Center,
