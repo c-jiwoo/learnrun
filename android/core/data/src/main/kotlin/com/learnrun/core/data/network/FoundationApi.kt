@@ -7,6 +7,7 @@ import com.learnrun.core.data.network.dto.ConsentDocumentDto
 import com.learnrun.core.data.network.dto.ConsentRecordDto
 import com.learnrun.core.data.network.dto.ConsentViewDto
 import com.learnrun.core.data.network.dto.ConsentWithdrawDto
+import com.learnrun.core.data.network.dto.DataResetReceiptDto
 import com.learnrun.core.data.network.dto.DeletionChallengeDto
 import com.learnrun.core.data.network.dto.DeletionReceiptDto
 import com.learnrun.core.data.network.dto.FoundationMutationDto
@@ -66,6 +67,15 @@ interface FoundationApi {
     suspend fun deleteAccount(
         @Header("X-Deletion-Confirmation") confirmationToken: String,
     ): Response<DeletionReceiptDto>
+
+    // 001 US7 기록 초기화. 확인 token은 계정 삭제와 같은 모양이지만 서로 섞어 쓸 수 없다.
+    @POST("me/data-reset-challenges")
+    suspend fun createDataResetChallenge(): Response<DeletionChallengeDto>
+
+    @POST("me/data-reset")
+    suspend fun resetData(
+        @Header("X-Reset-Confirmation") confirmationToken: String,
+    ): Response<DataResetReceiptDto>
 
     @GET("me/profile")
     suspend fun getProfile(): Response<ProfileViewDto>

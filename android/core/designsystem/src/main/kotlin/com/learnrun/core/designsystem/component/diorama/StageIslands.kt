@@ -18,7 +18,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +50,8 @@ import com.learnrun.core.designsystem.component.floating
 import com.learnrun.core.designsystem.component.keycap
 import com.learnrun.core.designsystem.theme.Keycap
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import java.util.Collections
+import java.util.IdentityHashMap
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -109,8 +113,8 @@ object StageIslandsDefaults {
 /**
  * 홈 디오라마. 화면 전체 크기로 깔고, [bandTop]~[bandBottom] 띠 안에 가운데 섬을 크게, 왼쪽 아래·오른쪽 위 섬을 작게 두어
  * 하늘길로 잇는다. 섬마다 받침대 위에 [StageNode]를 세우고 [label]을 이름표로 단다. 이름표 글자색은 [LocalContentColor]로 받는다.
- * [selected]가 있으면 그 노드가 [liftTo] 위로 오도록 장면 전체를 끌어올리고 이름표·추천 알약을 숨긴다(단계 시트).
- * 띠 위로 올라간 다른 노드도 숨겨 배너를 덮지 않게 한다. 섬 전체는 위아래로 천천히 떠 있다.
+ * [selected]가 있으면 그 섬만 남기고 화면 가로 가운데로 옮겨 노드 윗면이 [selectedTop]에 오게 한다(단계 시트).
+ * 다른 섬·하늘길·구름과 이름표·추천 알약은 흐리게 지운다. 섬 전체는 위아래로 천천히 떠 있다.
  * 원본은 홈 4안 화면 소스의 `L`(첫 화면)과 `lay`·`extent`(안내 카드가 있는 화면) 배치다.
  */
 @Composable
@@ -125,7 +129,7 @@ fun StageIslands(
     bandBottom: Dp = Dp.Unspecified,
     pick: StageIslandPick? = null,
     selected: StageIslandRole? = null,
-    liftTo: Dp = Dp.Unspecified,
+    selectedTop: Dp = Dp.Unspecified,
     ring: StageIslandRole? = null,
     contentDescription: String? = null,
     onNodeClick: ((StageIslandRole) -> Unit)? = null,
@@ -162,43 +166,66 @@ fun StageIslands(
                     currentStage,
                 )
             }
-        val lift =
-            if (selected != null && liftTo != Dp.Unspecified) {
-                scene.slots.firstOrNull { it.role == selected }?.let { slot ->
-                    val room =
-                        when (slot.state) {
-                            StageNodeState.CURRENT -> RING_ROOM
-                            StageNodeState.NEXT -> NEXT_ROOM
-                            else -> LIP_ROOM
-                        }
-                    val reach = NODE_DIAMETER.getValue(slot.state) * slot.nodeScale / 2 + room
-                    min(0.0, liftTo.value - LIFT_GAP - (slot.nodeCenter.y + reach))
-                } ?: 0.0
+        // 시트가 닫혀 제자리로 돌아가는 동안에도 고른 섬을 따로 그리도록 마지막으로 고른 섬을 남긴다.
+        var focused by remember { mutableStateOf<StageIslandRole?>(null) }
+        if (selected != null) focused = selected
+        val progress by animateFloatAsState(
+            targetValue = if (selected != null) 1f else 0f,
+            animationSpec = if (selected != null) motion.enter.tween() else motion.exit.tween(),
+            label = "islandFocus",
+            finishedListener = { if (it == 0f) focused = null },
+        )
+        val focusSlot = focused?.let { role -> scene.slots.firstOrNull { it.role == role } }
+        val move =
+            if (focusSlot != null && selectedTop != Dp.Unspecified) {
+                val room = if (focusSlot.state == StageNodeState.CURRENT) RING_ROOM else LIP_ROOM
+                val nodeTop = focusSlot.nodeCenter.y - NODE_DIAMETER.getValue(focusSlot.state) * focusSlot.nodeScale / 2 - room
+                val bounds = focusSlot.drawing.bounds()
+                GenPt(width / 2 - (bounds.left + bounds.right) / 2, selectedTop.value - min(nodeTop, bounds.top.toDouble()))
             } else {
-                0.0
+                GenPt(0.0, 0.0)
             }
-        val dy by animateFloatAsState(lift.toFloat(), motion.enter.tween(), label = "islandLift")
         if (onAnchor != null) {
             val anchorRole = selected ?: ring ?: StageIslandRole.CURRENT
             val slot = scene.slots.firstOrNull { it.role == anchorRole }
             val model = slot?.let { models[it.stage] }
             if (slot != null && model != null) {
+                val shift = if (slot === focusSlot && selected != null) move else GenPt(0.0, 0.0)
                 val anchor =
                     StageIslandAnchor(
-                        island = DpOffset(slot.drawing.center.x.dp, (slot.drawing.center.y + lift).dp),
-                        node = DpOffset(slot.nodeCenter.x.dp, (slot.nodeCenter.y + lift).dp),
+                        island = DpOffset((slot.drawing.center.x + shift.x).dp, (slot.drawing.center.y + shift.y).dp),
+                        node = DpOffset((slot.nodeCenter.x + shift.x).dp, (slot.nodeCenter.y + shift.y).dp),
                         width = (model.w * slot.unit).dp,
                     )
                 SideEffect { onAnchor(anchor) }
             }
         }
-        val showLabels = selected == null
+        val showLabels = focused == null
+        // 고른 섬은 따로 그리고, 나머지(다른 섬·하늘길·구름·빛)는 한 장으로 흐린다.
+        val rest =
+            remember(scene, focusSlot) {
+                focusSlot?.drawing?.shapes?.let { own ->
+                    val skip = Collections.newSetFromMap(IdentityHashMap<IslandShape, Boolean>()).apply { addAll(own) }
+                    scene.shapes.filterNot { it in skip }
+                } ?: scene.shapes
+            }
         Box(Modifier.fillMaxSize().floating()) {
-            // 섬 그림(수백 개 path)은 자기 layer에 한 번만 기록한다. 끌어올림(dy)은 layer 이동으로만 반영해
-            // 노드 링 같은 이웃의 다시 그리기나 끌어올림 애니메이션이 섬 path를 다시 기록하지 않게 한다.
-            Canvas(Modifier.fillMaxSize().graphicsLayer { translationY = dy.dp.toPx() }) {
+            // 섬 그림(수백 개 path)은 자기 layer에 한 번만 기록한다. 옮김·흐림은 layer 속성으로만 반영해
+            // 노드 링 같은 이웃의 다시 그리기나 옮기는 애니메이션이 섬 path를 다시 기록하지 않게 한다.
+            Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - progress }) {
                 val px = density
-                withTransform({ scale(px, px, pivot = Offset.Zero) }) { drawIslandShapes(scene.shapes) }
+                withTransform({ scale(px, px, pivot = Offset.Zero) }) { drawIslandShapes(rest) }
+            }
+            if (focusSlot != null) {
+                Canvas(
+                    Modifier.fillMaxSize().graphicsLayer {
+                        translationX = (move.x * progress).dp.toPx()
+                        translationY = (move.y * progress).dp.toPx()
+                    },
+                ) {
+                    val px = density
+                    withTransform({ scale(px, px, pivot = Offset.Zero) }) { drawIslandShapes(focusSlot.drawing.shapes) }
+                }
             }
             Layout(
                 modifier = Modifier.fillMaxSize(),
@@ -231,7 +258,6 @@ fun StageIslands(
                 val loose = Constraints(maxWidth = constraints.maxWidth, maxHeight = constraints.maxHeight)
                 val px = density.toDouble()
                 val widthDp = constraints.maxWidth / px
-                val shift = dy.toDouble()
                 val placeables = measurables.map { it.layoutId to it.measure(loose) }
                 layout(constraints.maxWidth, constraints.maxHeight) {
                     placeables.forEach { (id, placeable) ->
@@ -253,29 +279,32 @@ fun StageIslands(
                         val part = id as SlotPart
                         val slot = scene.slots.first { it.role == part.role }
                         val c = slot.nodeCenter
-                        val nodeTop = c.y + shift - NODE_DIAMETER.getValue(slot.state) * slot.nodeScale / 2
-                        // 끌어올린 장면에서 띠 위로 넘어간 노드는 배너를 덮지 않게 뺀다. 고른 노드는 남긴다.
-                        if (selected != null && part.role != selected && nodeTop < top) return@forEach
+                        val own = slot === focusSlot
+                        // 다 흐려진 다른 섬의 노드는 빼서 시트 뒤에서 눌리지 않게 한다.
+                        if (!own && progress >= 1f) return@forEach
+                        val sx = if (own) move.x * progress else 0.0
+                        val sy = if (own) move.y * progress else 0.0
+                        val fade = if (own) 1f else 1f - progress
+                        val put = { x: Double, y: Double ->
+                            placeable.placeWithLayer(((x + sx) * px).roundToInt(), ((y + sy) * px).roundToInt()) { alpha = fade }
+                        }
                         when (part.part) {
                             Part.NODE -> {
-                                placeable.place(((c.x - w / 2) * px).roundToInt(), ((c.y + shift - h / 2) * px).roundToInt())
+                                put(c.x - w / 2, c.y - h / 2)
                             }
 
                             Part.LABEL -> {
                                 val (x, y) = labelPosition(slot, w, layout)
-                                val clamped = x.coerceIn(EDGE, max(EDGE, widthDp - w - EDGE))
-                                placeable.place((clamped * px).roundToInt(), (y * px).roundToInt())
+                                put(x.coerceIn(EDGE, max(EDGE, widthDp - w - EDGE)), y)
                             }
 
                             Part.FLAG -> {
                                 val r = NODE_DIAMETER.getValue(slot.state) / 2
-                                val x = c.x + (r + FLAG_RIGHT) * slot.nodeScale - FLAG_BOX_WIDTH
-                                val y = c.y + shift - (r + FLAG_TOP) * slot.nodeScale
-                                placeable.place((x * px).roundToInt(), (y * px).roundToInt())
+                                put(c.x + (r + FLAG_RIGHT) * slot.nodeScale - FLAG_BOX_WIDTH, c.y - (r + FLAG_TOP) * slot.nodeScale)
                             }
 
                             Part.RING -> {
-                                placeable.place(((c.x - w / 2) * px).roundToInt(), ((c.y + shift - h / 2) * px).roundToInt())
+                                put(c.x - w / 2, c.y - h / 2)
                             }
                         }
                     }
@@ -610,13 +639,9 @@ private const val SIDE_MARGIN = 20.0
 private const val DECOR_BOTTOM_MARGIN = 10.0
 private const val OFFSCREEN = 14.0
 
-// 단계 시트가 열릴 때 고른 노드를 시트 위로 끌어올리는 여백(원본 heroDy): 노드 아래 고리·두께와 시트 사이 간격
+// 단계 시트가 열릴 때 고른 섬을 헤더 아래로 옮기며 노드 위에 남기는 여백: 지금 단계 노드의 고리, 나머지 노드의 테두리
 private const val RING_ROOM = 14.0
 private const val LIP_ROOM = 1.0
-
-// 기록 도전 시트(199:2)는 다음 단계 노드를 시트에서 조금 더 띄운다(시안 캡처 기준).
-private const val NEXT_ROOM = 12.0
-private const val LIFT_GAP = 30.0
 
 // 이름표·추천 알약 위치(원본 chips·tag 계산의 px)
 private const val PREV_LABEL_DX = 16.0

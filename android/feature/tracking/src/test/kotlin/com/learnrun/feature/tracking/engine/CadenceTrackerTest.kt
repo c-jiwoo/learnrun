@@ -4,6 +4,7 @@ import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.domain.tracking.WatchLiveSample
+import com.learnrun.core.domain.watch.WatchStatus
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -16,7 +17,9 @@ class CadenceTrackerTest {
     private val start = Instant.parse("2026-10-20T00:00:00Z")
 
     private fun watchTracker(restored: Tracking? = null) =
-        CadenceTracker(RunMode.PHONE_WATCH, phoneSensorAvailable = true, TrackingRuleConfig.DEFAULT, restored, stepBase = null)
+        CadenceTracker(RunMode.PHONE_WATCH, phoneSensorAvailable = true, TrackingRuleConfig.DEFAULT, restored, stepBase = null).apply {
+            onWatchStatus(WatchStatus.CONNECTED)
+        }
 
     /** [fromSecond]~[toSecond]초를 1초씩 tick한다. 매초 워치 값 [spm]·150bpm을 새로 보낸다. */
     private fun CadenceTracker.run(
@@ -59,28 +62,37 @@ class CadenceTrackerTest {
     }
 
     @Test
-    fun `워치 값이 30초 넘게 끊기면 끊김을 표시하고 다시 이어져도 유지한다`() {
+    fun `실제 연결이 30초 넘게 끊기면 표시하고 다시 이어져도 안내 이력은 유지한다`() {
         val tracker = watchTracker()
         tracker.run(1, 10, spm = 176.0, excluded = false)
         assertFalse(tracker.watchDisconnected)
+
+        tracker.onWatchStatus(WatchStatus.DISCONNECTED)
+        tracker.tick(10 * second, start.plusSeconds(10), excluded = false)
 
         for (s in 11L..40L) tracker.tick(s * second, start.plusSeconds(s), excluded = false)
         assertFalse(tracker.watchDisconnected)
         assertEquals(null, tracker.currentSpm)
         assertEquals(null, tracker.currentHeartRate)
 
+        // 보관·지연 샘플이 들어와도 실제 끊김을 재연결로 바꾸지 않는다.
+        tracker.onWatch(WatchLiveSample(40 * second, null, 151))
         tracker.tick(41 * second, start.plusSeconds(41), excluded = false)
         assertTrue(tracker.watchDisconnected)
 
+        tracker.onWatchStatus(WatchStatus.CONNECTED)
         tracker.run(42, 60, spm = 176.0, excluded = false)
         assertTrue(tracker.watchDisconnected)
+        assertEquals(WatchStatus.CONNECTED, tracker.watchStatus)
         assertEquals(150, tracker.currentHeartRate)
     }
 
     @Test
-    fun `GPS 신호 불량 중에도 워치 값이 끊기면 끊김으로 센다`() {
+    fun `GPS 신호 불량 중에도 실제 워치 연결 불가는 끊김으로 센다`() {
         val tracker = watchTracker()
         tracker.run(1, 10, spm = 176.0, excluded = false)
+        tracker.onWatchStatus(WatchStatus.DISCONNECTED)
+        tracker.tick(10 * second, start.plusSeconds(10), excluded = true)
 
         for (s in 11L..41L) tracker.tick(s * second, start.plusSeconds(s), excluded = true, watchPaused = false)
 
@@ -91,6 +103,7 @@ class CadenceTrackerTest {
     fun `사용자가 멈춘 동안 워치 값이 없어도 끊김으로 보지 않고 다시 달리면 새로 센다`() {
         val tracker = watchTracker()
         tracker.run(1, 10, spm = 176.0, excluded = false)
+        tracker.onWatchStatus(WatchStatus.DISCONNECTED)
 
         for (s in 11L..100L) tracker.tick(s * second, start.plusSeconds(s), excluded = true, watchPaused = true)
         assertFalse(tracker.watchDisconnected)
@@ -111,6 +124,52 @@ class CadenceTrackerTest {
         assertEquals(1, tracker.heartRateSamples!!.size)
         assertEquals(start.plusSeconds(1), tracker.heartRateSamples!!.single().at)
         assertEquals(null, tracker.currentHeartRate)
+    }
+
+    @Test
+    fun `Data Layer가 연결됐으면 39초 지연된 측정과 센서 공백은 연결 끊김이 아니다`() {
+        val tracker = watchTracker()
+        tracker.onWatchStatus(WatchStatus.CONNECTED)
+        tracker.onWatch(WatchLiveSample(0, 176.0, 150))
+        for (s in 0L..39L) tracker.tick(s * second, start.plusSeconds(s), excluded = false)
+        tracker.onWatch(WatchLiveSample(second, null, 152))
+        tracker.tick(40 * second, start.plusSeconds(40), excluded = false)
+
+        assertFalse(tracker.watchDisconnected)
+        assertEquals(null, tracker.currentHeartRate)
+        assertEquals(null, tracker.currentSpm)
+        tracker.onWatch(WatchLiveSample(41 * second, 178.0, 154))
+        tracker.tick(41 * second, start.plusSeconds(41), excluded = false)
+        assertEquals(154, tracker.currentHeartRate)
+    }
+
+    @Test
+    fun `실제 연결 상태를 한 번도 받지 못하면 센서 공백만으로 끊김이라고 하지 않는다`() {
+        // 상태 Flow가 실패해 WatchStatus가 없는 경우다. 화면 꺼짐 때 센서 배치 지연이 수십 초~수 분이라
+        // 센서 공백으로 대신 판정하면 연결된 워치를 끊겼다고 잘못 안내한다. 이때는 최근 심박 없음만 보인다.
+        val tracker = CadenceTracker(RunMode.PHONE_WATCH, phoneSensorAvailable = true, TrackingRuleConfig.DEFAULT, null, stepBase = null)
+        tracker.onWatch(WatchLiveSample(0, 176.0, 150))
+        for (s in 0L..300L) tracker.tick(s * second, start.plusSeconds(s), excluded = false)
+
+        assertEquals(null, tracker.watchStatus)
+        assertFalse(tracker.watchDisconnected)
+        assertEquals(null, tracker.currentHeartRate)
+    }
+
+    @Test
+    fun `짧은 실제 끊김 뒤 재연결되면 이전 유예 시간을 이어 세지 않는다`() {
+        val tracker = watchTracker()
+        tracker.onWatchStatus(WatchStatus.DISCONNECTED)
+        tracker.tick(0, start, excluded = false)
+        tracker.tick(29 * second, start.plusSeconds(29), excluded = false)
+        tracker.onWatchStatus(WatchStatus.CONNECTED)
+        tracker.tick(40 * second, start.plusSeconds(40), excluded = false)
+        tracker.onWatchStatus(WatchStatus.DISCONNECTED)
+        tracker.tick(41 * second, start.plusSeconds(41), excluded = false)
+        tracker.tick(70 * second, start.plusSeconds(70), excluded = false)
+        assertFalse(tracker.watchDisconnected)
+        tracker.tick(72 * second, start.plusSeconds(72), excluded = false)
+        assertTrue(tracker.watchDisconnected)
     }
 
     @Test

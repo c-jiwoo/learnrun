@@ -44,6 +44,21 @@ class WearRunEngineTest {
         startNanos: Long = 0,
     ) = WearRunEngine(prep, startedAt, startNanos)
 
+    @Test
+    fun `직접 센서 입력의 0 이하 심박은 비우고 양수 이상치는 종료 기록에 보존한다`() {
+        val engine = engine()
+        for ((index, bpm) in listOf(0, -1, 1, 29, 231).withIndex()) {
+            val nanos = (index + 1) * second
+            engine.onSample(WearSensorSample(nanos, bpm, 170.0, trusted = true))
+            engine.tick(nanos)
+        }
+        val tracking = engine.finish(6 * second, FinishReason.USER)
+
+        assertEquals(listOf(1, 29, 231), tracking.heartRateSamples!!.map { it.bpm })
+        assertTrue(tracking.heartRateSamples!!.all { !it.trusted })
+        assertTrue(tracking.validate() is com.learnrun.core.domain.common.DomainResult.Success)
+    }
+
     /** [track]을 1초씩 재생한다. 위치는 그 초까지 온 점을 넣고 심박·케이던스는 매초 하나씩 넣는다. */
     private fun WearRunEngine.replay(
         track: ReplayTrack,

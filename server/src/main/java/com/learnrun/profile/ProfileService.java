@@ -170,7 +170,7 @@ public class ProfileService {
     return jdbc
         .query(
             """
-            SELECT u.id, u.nickname, u.created_at, u.deletion_requested_at, u.status, p.*
+            SELECT u.id, u.nickname, u.created_at, u.deletion_requested_at, u.status, u.data_reset_at, p.*
             FROM users u JOIN user_profiles p ON p.user_id = u.id
             WHERE u.id = ?
             """,
@@ -185,6 +185,7 @@ public class ProfileService {
     String nickname = rs.getString("nickname");
     OffsetDateTime deletionRequestedAt =
         rs.getObject("deletion_requested_at", OffsetDateTime.class);
+    OffsetDateTime dataResetAt = rs.getObject("data_reset_at", OffsetDateTime.class);
     UserView user =
         new UserView(
             rs.getObject("id", UUID.class),
@@ -192,7 +193,8 @@ public class ProfileService {
             nickname,
             rs.getObject("created_at", OffsetDateTime.class).toInstant(),
             deletionRequestedAt == null ? null : deletionRequestedAt.toInstant(),
-            rs.getString("status"));
+            rs.getString("status"),
+            dataResetAt == null ? null : dataResetAt.toInstant());
     List<Integer> days =
         Arrays.stream((Object[]) rs.getArray("notification_days").getArray())
             .map(it -> ((Number) it).intValue())

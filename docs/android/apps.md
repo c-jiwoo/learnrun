@@ -41,6 +41,17 @@ sdk.dir=C:/Users/YOUR_USER/AppData/Local/Android/Sdk
 
 Gradle Wrapper는 [android/gradlew](../../android/gradlew)와 [android/gradlew.bat](../../android/gradlew.bat)을 쓴다. 아래 `./gradlew` 명령은 macOS·Linux용이며, PowerShell에서는 같은 인자를 `.\gradlew.bat` 뒤에 넣는다. Java 실행 경로는 Wrapper가 `JAVA_HOME` 또는 PATH에서 찾는다.
 
+### 카카오맵 키
+
+러닝 전 화면·달리는 중 화면·결과 화면의 지도는 카카오맵 SDK로 그린다. debug 빌드에서 실제 지도 타일을 보려면 `~/.gradle/gradle.properties`(Windows는 `C:\Users\YOUR_USER\.gradle\gradle.properties`)에 아래 두 줄을 넣는다. 키는 인프라 담당에게 받고, 저장소 파일에는 쓰지 않는다.
+
+```properties
+learnrun.kakaoMapEnabled=true
+learnrun.kakaoNativeAppKey=받은_네이티브_앱_키
+```
+
+이 파일은 모든 worktree에 적용되므로 `android/local.properties`보다 여기에 넣는다. 둘 중 하나라도 없으면 지도 대신 배경색 위에 경로만 그린다. release 빌드는 이 설정과 상관없이 카카오 지도를 쓰지 않는다. Jenkins는 dev push 때 만드는 APK에만 `kakao-native-app-key` credential로 키를 넣는다.
+
 ## LearnRun
 
 실제 앱 흐름을 확인할 때 연다. 진입점은 [MainActivity.kt](../../android/app/src/main/kotlin/com/learnrun/app/MainActivity.kt), 화면 연결은 [LearnRunNavHost.kt](../../android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)에 있다.

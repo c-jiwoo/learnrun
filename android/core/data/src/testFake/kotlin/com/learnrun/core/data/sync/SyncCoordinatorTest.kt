@@ -473,6 +473,19 @@ class SyncCoordinatorTest {
         }
 
     @Test
+    fun `기록 초기화 이전 변경이라 서버가 DATA_RESET_STALE로 거절하면 다시 보내지 않고 outbox 행을 버린다`() =
+        runTest {
+            finishedRun()
+            assertTrue(account.outbox().isNotEmpty())
+            fake.failNext(FakeFoundationApi.Endpoint.SYNC_RUNS, FakeFoundationApi.Failure.Http(409, "DATA_RESET_STALE"))
+
+            coordinator().syncNow()
+
+            assertTrue(account.outbox().none { it.kind == OutboxKind.RUN })
+            assertNull(fake.storedRun(runId.value))
+        }
+
+    @Test
     fun `401이면 refresh를 한 번 하고 다시 보낸다`() =
         runTest {
             var refreshToken = fake.signInGoogle(GoogleSignInDto(UUID.randomUUID(), "id-token")).body()!!.refreshToken
@@ -820,7 +833,7 @@ class SyncCoordinatorTest {
         }
 
     @Test
-    fun `run 뒤 반응은 batch가 성공한 뒤 보내고 준비 중 응답은 재시도한다`() =
+    fun `run 뒤 반응은 batch가 성공한 뒤 보내고 준비 중 응답은 그 행만 늦춘다`() =
         runTest {
             val reaction =
                 FakeRegistered(
@@ -829,17 +842,131 @@ class SyncCoordinatorTest {
                     api.calls,
                     status = 409,
                     errorCode = "FEEDBACK_NOT_READY",
+                    deferred = setOf("FEEDBACK_NOT_READY"),
                 )
+            OutboxWriter(ids).registered(account.db, account.userId, runId, reaction.type) { id -> "$id" }
+            finishedRun()
+            val sync = coordinator(registered = setOf(reaction))
+
+            sync.syncNow()
+
+            assertEquals(listOf("syncRuns", "feedback-reaction"), api.calls)
+            val row = account.outbox().single()
+            assertEquals(SyncState.PENDING, row.state)
+            assertEquals("DEFERRED:FEEDBACK_NOT_READY", row.lastError)
+            assertEquals(1, row.attempts)
+            assertTrue(row.nextAttemptAt!!.isAfter(clock.now()))
+            assertEquals(0, account.db.outboxDao().countByKind(OutboxKind.RUN))
+            // 계정 전체 대기(RETRY)가 아니라 동기화 상태도 재시도 예약이 아니다.
+            assertTrue(sync.observeStatus().first().phase != SyncPhase.RETRY_SCHEDULED)
+
+            // 시각이 되기 전에는 그 행만 건너뛴다.
+            sync.syncNow()
+            assertEquals(listOf("syncRuns", "feedback-reaction"), api.calls)
+        }
+
+    @Test
+    fun `늦춘 반응 행은 다음 기록 전송을 막지 않는다`() =
+        runTest {
+            val reaction =
+                FakeRegistered(
+                    "feedback-reaction",
+                    SyncOrderAnchor.Kind(OutboxKind.RUN),
+                    api.calls,
+                    status = 409,
+                    errorCode = "FEEDBACK_NOT_READY",
+                    deferred = setOf("FEEDBACK_NOT_READY"),
+                )
+            OutboxWriter(ids).registered(account.db, account.userId, runId, reaction.type) { id -> "$id" }
+            finishedRun()
+            val sync = coordinator(registered = setOf(reaction))
+            sync.syncNow()
+            api.calls.clear()
+
+            profiles.patch(ProfilePatch(weeklyFrequency = Patch.Set(3)))
+            sync.syncNow()
+
+            assertEquals(listOf("patchProfile"), api.calls)
+            assertEquals(listOf("feedback-reaction"), account.outbox().map { it.section })
+        }
+
+    @Test
+    fun `준비 중 응답이 정한 횟수를 넘으면 반응 행을 버린다`() =
+        runTest {
+            val reaction =
+                FakeRegistered(
+                    "feedback-reaction",
+                    SyncOrderAnchor.Kind(OutboxKind.RUN),
+                    api.calls,
+                    status = 409,
+                    errorCode = "FEEDBACK_NOT_READY",
+                    deferred = setOf("FEEDBACK_NOT_READY"),
+                )
+            OutboxWriter(ids).registered(account.db, account.userId, runId, reaction.type) { id -> "$id" }
+            finishedRun()
+            val sync = coordinator(registered = setOf(reaction))
+
+            repeat(RegisteredMutation.DEFAULT_MAX_DEFERRED_ATTEMPTS) {
+                sync.syncNow()
+                clock.advance(Duration.ofHours(2))
+            }
+
+            assertEquals(RegisteredMutation.DEFAULT_MAX_DEFERRED_ATTEMPTS, api.calls.count { it == "feedback-reaction" })
+            assertTrue(account.outbox().isEmpty())
+        }
+
+    @Test
+    fun `더 보낼 필요가 없는 등록 행은 보내지 않고 지운다`() =
+        runTest {
+            val reaction = FakeRegistered("feedback-reaction", SyncOrderAnchor.Kind(OutboxKind.RUN), api.calls, obsolete = true)
             OutboxWriter(ids).registered(account.db, account.userId, runId, reaction.type) { id -> "$id" }
             finishedRun()
 
             coordinator(registered = setOf(reaction)).syncNow()
 
-            assertEquals(listOf("syncRuns", "feedback-reaction"), api.calls)
-            val row = account.outbox().single()
-            assertEquals(SyncState.RETRY, row.state)
-            assertEquals("RETRY:FEEDBACK_NOT_READY", row.lastError)
-            assertEquals(0, account.db.outboxDao().countByKind(OutboxKind.RUN))
+            assertEquals(listOf("syncRuns"), api.calls)
+            assertTrue(account.outbox().isEmpty())
+        }
+
+    @Test
+    fun `같은 run에 등록 종류 행이 남아도 run 영역이 모두 반영되면 SYNCED다`() =
+        runTest {
+            val reaction = FakeRegistered("feedback-reaction", SyncOrderAnchor.Kind(OutboxKind.RUN), api.calls, ready = false)
+            OutboxWriter(ids).registered(account.db, account.userId, runId, reaction.type) { id -> "$id" }
+            finishedRun()
+
+            coordinator(registered = setOf(reaction)).syncNow()
+
+            assertEquals(
+                SyncState.SYNCED,
+                account.db
+                    .runDao()
+                    .getRun(runId.toString())!!
+                    .syncState,
+            )
+            assertEquals(listOf("feedback-reaction"), account.outbox().map { it.section })
+        }
+
+    @Test
+    fun `등록 종류 행 때문에 PENDING에 묶였던 run은 다음 전송에서 SYNCED로 되돌린다`() =
+        runTest {
+            val reaction = FakeRegistered("feedback-reaction", SyncOrderAnchor.Kind(OutboxKind.RUN), api.calls, ready = false)
+            finishedRun()
+            val sync = coordinator(registered = setOf(reaction))
+            sync.syncNow()
+            // 이전 버전이 남긴 상태: run 영역은 모두 ack됐는데 반응 행 때문에 PENDING.
+            OutboxWriter(ids).registered(account.db, account.userId, runId, reaction.type) { id -> "$id" }
+            account.db.runDao().updateSyncState(runId.toString(), SyncState.PENDING)
+
+            sync.syncNow()
+
+            assertEquals(
+                SyncState.SYNCED,
+                account.db
+                    .runDao()
+                    .getRun(runId.toString())!!
+                    .syncState,
+            )
         }
 
     @Test
@@ -1145,8 +1272,18 @@ private class FakeRegistered(
     private val prepareError: Exception? = null,
     private val errorCode: String? = null,
     var ready: Boolean = true,
+    private val deferred: Set<String> = emptySet(),
+    private val obsolete: Boolean = false,
 ) : RegisteredMutation<String>() {
     val acked = mutableListOf<String>()
+
+    override val deferredErrorCodes: Set<String> = deferred
+
+    override suspend fun isObsolete(
+        db: LearnRunDatabase,
+        userId: Id,
+        row: OutboxEntity,
+    ): Boolean = obsolete
 
     override suspend fun isReady(
         db: LearnRunDatabase,

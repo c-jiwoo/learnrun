@@ -2,7 +2,7 @@
 
 **Branch**: `docs/S15P31E104-73` | **Date**: 2026-10-19 | **Spec**: [spec.md](spec.md)
 
-**Input**: `specs/001-foundation/spec.md`의 2026-10-19 공통 계약 개정까지 반영한다. 2026-10-22에 EC2 구성(완료된 Phase 1 변경, research 12절)을 더했다. 공통 계약은 1.1.0이다(002~012 요청을 선택 필드로 더한 minor 개정, [research.md](research.md) 11절).
+**Input**: `specs/001-foundation/spec.md`의 2026-10-19 공통 계약 개정까지 반영한다. 2026-10-22에 EC2 구성(완료된 Phase 1 변경, research 12절)을 더했다. 공통 계약은 1.1.0이다(002~012 요청을 선택 필드로 더한 minor 개정, [research.md](research.md) 11절). 2026-10-30에 US7 기록 초기화를 더했다. 서버 `profile/AccountResetService`·`POST /me/data-reset-challenges`·`POST /me/data-reset`, `users.data_reset_at`·`deletion_challenges.purpose` migration, 앱 `AuthRepository.requestDataReset`·`confirmDataReset`과 설정 > 프로필 확인 시트를 쓴다(research 4절, data-model 18절).
 
 ## Summary
 

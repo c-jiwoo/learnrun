@@ -222,6 +222,8 @@ Epic: S15P31E104-82
 - [x] T098 [US1] 설정 계정 그룹을 만든다: 닉네임 변경, 로그아웃(미반영 기록이 있으면 "아직 올라가지 않은 기록이 있어요"와 선택지), 탈퇴 두 번 확인 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/account/)
 - [x] T147 인증·가입·세션·탈퇴·프로필 서버 코드와 테스트를 Java로 옮긴다. API·오류 코드·DB 그대로 (T083~T085·T088~T092 변경) (server/src/main/java/com/learnrun/auth/, server/src/main/java/com/learnrun/profile/, server/src/test/java/com/learnrun/auth/) (S15P31E104-105)
 - [x] T156 `PATCH /me/profile`이 저장 전에 002 목표 범위 검사를 부르게 한다. 축·목표·목표 거리를 바꿀 때만 검사하고 위반은 422 `details.code`·`details.field`다(002 T093) (T092 변경) (server/src/main/java/com/learnrun/profile/ProfileService.java) (S15P31E104-164)
+- [x] T195 [US1] 닉네임 단계에서 입력 카드 아래 여정 안내 카드("{닉네임}님의 여정은 도시에서 시작해요")를 뺀다. 닉네임은 디오라마 팻말로만 보여 준다 (T096 변경) (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/signup/SignupScreen.kt) (S15P31E104-361)
+- [x] T196 [US1] 로그인 단계를 지형 카드 10장이 넘어가며 카드마다 지형 복장 러너가 달리는 화면으로 바꾼다 (T096 변경) (android/feature/foundation/.../signup/) (S15P31E104-367)
 
 **Checkpoint**: `fakeDebug`로 가입·로그아웃·삭제가 되고, `serverDebug`로 quickstart 1-1·1-2·1-4~1-8이 통과한다. 1-3(재설치 복원)은 US4 서버 동기화 endpoint까지 끝나야 최종 확인된다.
 
@@ -354,6 +356,38 @@ Epic: S15P31E104-82
 
 ---
 
+## Phase 10: User Story 7 - 계정은 그대로 두고 기록을 처음부터 다시 시작한다 (Priority: P2) (S15P31E104-354)
+
+**Goal**: 계정·닉네임·나이 확인·동의 기록은 남기고 나머지 계정 데이터를 서버에서 바로 지운 뒤, 이 기기 기록도 지우고 온보딩부터 다시 시작한다. 다른 기기 session은 폐기하고 다시 로그인하면 이전 기기 DB를 지운다(FR-030~FR-035).
+
+**Independent Test**: quickstart US7 7-1~7-4. `AccountResetIntegrationTest`가 계정 열이 있는 모든 표에서 남김 목록 밖 행 0건(SC-011)을 확인하고, 앱에서 두 단계 확인 뒤 온보딩 첫 화면으로 가면 통과.
+
+### Tests for User Story 7
+
+- [x] T195 [P] [US7] 기록 초기화 서버 통합 테스트를 쓴다: 계정 열이 있는 모든 표에 행을 넣고 초기화한 뒤 `information_schema`로 찾은 표에서 남김 목록(`users`·`consent_records`·`auth_sessions`·`deletion_challenges`·`admin_audit_log`·기본값 `user_profiles`) 밖 행 0건, 닉네임·나이 확인·동의·감사 기록 그대로, 프로필 기본값, `data_reset_at`, 요청한 session family 유지·다른 session 폐기, 친구 상대 쪽 행 삭제, 다른 계정 데이터 그대로, 삭제 token으로 초기화 불가·초기화 token으로 삭제 불가, 만료·재사용 token 422, 로그인 응답 `dataResetAt` (server/src/test/java/com/learnrun/profile/AccountResetIntegrationTest.java)
+- [x] T196 [P] [US7] 기록 초기화 endpoint 계약 테스트를 더한다: `POST /me/data-reset-challenges` 201, `POST /me/data-reset` 200·헤더 없음 400·잘못된 token 422, `TokenPair.dataResetAt` (server/src/test/java/com/learnrun/auth/AuthContractTest.java)
+- [x] T197 [P] [US7] `AuthRepositoryImpl` 기록 초기화 테스트를 쓴다: 서버 성공 뒤에만 계정 DB 삭제·작업 취소·`AccountDeletionHook` 호출·같은 session으로 빈 DB 열기, 실패·오프라인이면 아무것도 지우지 않음, 로그인 응답 `dataResetAt`이 기기 값과 다르면 잠가 둔 DB 삭제, 진행 중 표시가 남은 채 앱을 다시 열면 DB 삭제 (android/core/data/src/test/kotlin/com/learnrun/core/data/auth/AuthRepositoryImplTest.kt)
+- [x] T198 [P] [US7] `AccountViewModel` 기록 초기화 테스트를 쓴다: 두 단계 진행, 체크 전 확정 불가, 오프라인·만료 시 안내와 처음 확인부터, 성공하면 온보딩 이동 신호 (android/feature/foundation/src/test/kotlin/com/learnrun/feature/foundation/account/AccountViewModelTest.kt)
+
+### Implementation for User Story 7
+
+- [x] T199 [US7] migration을 더한다: `users.data_reset_at`, `deletion_challenges.purpose`(`DELETION`·`DATA_RESET`, 기존 행 `DELETION`) (server/src/main/resources/db/migration/V39__account_data_reset.sql)
+- [x] T200 [US7] `AccountResetService`와 endpoint를 만든다: 계정 잠금 한 트랜잭션에서 data-model 18절 표 순서로 지우고 프로필 기본 행을 다시 넣음, 요청 session family 밖 session 폐기, `data_reset_at` 기록, 삭제 challenge와 용도 분리, `TokenPair.dataResetAt` (server/src/main/java/com/learnrun/profile/AccountResetService.java, server/src/main/java/com/learnrun/profile/ProfileController.java, server/src/main/java/com/learnrun/auth/)
+- [x] T201 [US7] 앱 기록 초기화 흐름을 만든다: `FoundationApi`·DTO, `AuthRepository.requestDataReset`·`confirmDataReset`, `DataResetMarkers`(진행 중 표시·계정별 `dataResetAt`), 로그인·앱 재실행 때 이전 DB 삭제, fake 서버 초기화 (android/core/data/src/main/kotlin/com/learnrun/core/data/auth/, android/core/domain/src/main/kotlin/com/learnrun/core/domain/port/AuthRepository.kt, android/core/data/src/fake/kotlin/com/learnrun/core/data/)
+- [x] T202 [US7] 설정 > 프로필에 기록 초기화 행과 두 단계 확인 시트를 넣고 상태별 `@Preview`를 붙인다. 성공하면 온보딩 첫 화면으로 보낸다. Figma 화면이 없어 탈퇴 시트 패턴을 따르고 `docs/design/screens.md`에 적는다 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/account/, android/app/src/main/kotlin/com/learnrun/app/, docs/design/screens.md)
+
+- [x] T203 [US7] 초기화 뒤 이전 변경 거절 서버 통합 테스트를 쓴다: 초기화 전 run의 start·tracking·report를 다시 보내면 start는 422 `DATA_RESET_STALE`, 나머지는 404로 항목 거절되고 run·change_log가 다시 생기지 않음, `X-Data-Reset-At`이 이전 값인 변경 요청은 409 `DATA_RESET_STALE`·조회와 현재 값·헤더 없는 요청은 통과 (server/src/test/java/com/learnrun/profile/DataResetStaleWriteIntegrationTest.java)
+- [x] T204 [US7] 서버가 초기화 이전 변경을 거절하게 한다: run start 검증기(`startedAt < data_reset_at`), `/me/**` 변경 요청의 `X-Data-Reset-At` 검사, 오류 코드 `DATA_RESET_STALE`과 openapi 표 (server/src/main/java/com/learnrun/profile/DataResetRunStartVerifier.java, server/src/main/java/com/learnrun/auth/DataResetGuard.java, specs/001-foundation/contracts/openapi.yaml)
+- [x] T205 [US7] 앱 테스트를 더한다: 변경 요청에만 `X-Data-Reset-At` 헤더(없으면 `none`), `DATA_RESET_STALE`이면 outbox 행을 버리고 다시 보내지 않음 (android/core/data/src/test/kotlin/com/learnrun/core/data/network/AuthClientTest.kt, android/core/data/src/testFake/kotlin/com/learnrun/core/data/sync/SyncCoordinatorTest.kt)
+- [x] T206 [US7] 앱이 기기 초기화 시각을 헤더로 보내고 `DATA_RESET_STALE`이면 outbox 행을 버리게 한다. 새 `dataResetAt`은 기기 DB를 지운 뒤 기억한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/network/AuthInterceptor.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/sync/SyncCoordinatorImpl.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/auth/AuthRepositoryImpl.kt)
+
+- [x] T207 [US7] 초기화 응답을 놓친 기기가 다시 열 때 서버 초기화 시각을 받아 기억한다: 기억하기 전에는 `X-Data-Reset-At`을 보내지 않고, 초기 복원 뒤 `GET /me/profile`의 `user.dataResetAt`(서버 `UserView`에 추가)을 기억한다. 테스트: 서버 커밋 뒤 응답 유실 → 재실행 → 새 변경이 올라감 (android/core/data/src/main/kotlin/com/learnrun/core/data/auth/, server/src/main/java/com/learnrun/profile/UserView.java, android/core/data/src/test/kotlin/com/learnrun/core/data/auth/AuthRepositoryImplTest.kt)
+- [x] T208 [US7] `DELETE /me`를 초기화 헤더 검사에서 빼고, 헤더를 보낸 run start는 시작 시각을 비교하지 않으며 헤더 없는 요청만 10분 허용 오차로 비교한다. 테스트: 어긋난 헤더로도 탈퇴, 헤더를 맞춘 요청의 이전 시각 run start 수용, 헤더 없는 9분 전 run 수용 (server/src/main/java/com/learnrun/auth/DataResetGuard.java, server/src/main/java/com/learnrun/profile/DataResetRunStartVerifier.java, server/src/test/java/com/learnrun/profile/DataResetStaleWriteIntegrationTest.java)
+
+**Checkpoint**: quickstart 7-1~7-5가 `serverDebug`에서 통과하고, 새 사용자 소유 표가 생기면 `AccountResetIntegrationTest`가 빠진 표를 알려 준다. 초기화 뒤 기기에 남은 이전 변경은 서버가 거절한다(FR-036).
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase 의존성
@@ -364,6 +398,7 @@ Epic: S15P31E104-82
 - **US3 (Phase 7, P2)**: US2의 권한 흐름(T104) 다음 단계로 연결되며 T103와 같은 파일(T128)을 고친다.
 - **US6 (Phase 8, P3)**: Foundational 후 바로 가능. 코치 규칙 원본(T013)은 Setup, 검사기·`PhraseRegistry`·`checkCoachPhrases`(T028~T030)는 Foundational에 있어 006·008·010·012가 US6 전에도 쓸 수 있다.
 - **Polish (Phase 9)**: 원하는 Story가 끝난 뒤.
+- **US7 (Phase 10, P2)**: US1 탈퇴(T091·T098)와 다른 spec의 사용자 소유 표가 모두 있어야 한다. 서버 T199 → T200, 앱 T201 → T202 순서이고 서버와 앱은 병렬로 할 수 있다.
 - **EC2·Jenkins(T137~T139, T158~T160)**: T158 → T159·T160(병렬) → T137 → T138 → T139(T160의 배포 스크립트 사용) 순서다. T140(P2)은 T137 뒤, T141·T143(P9)은 T159·T160 뒤에 한다.
 - **서버 Java 이식(T144~T151)**: P1 T144 → P2 T145·T146 → U1 T147·U4 T148·U6 T150(병렬) → U5 T149(U4 `RunStartVerifier` 다음) → P9 T151 순서로 phase별 MR을 낸다. 이식 중에는 Kotlin과 Java가 한 모듈에서 함께 컴파일되도록 Kotlin plugin을 두고, 모두 옮긴 T151에서 뺀다. 002~014의 서버 task는 T151까지 끝난 뒤 시작한다.
 

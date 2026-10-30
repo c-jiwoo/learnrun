@@ -17,6 +17,7 @@ import com.learnrun.core.data.network.dto.ConsentDocumentDto
 import com.learnrun.core.data.network.dto.ConsentRecordDto
 import com.learnrun.core.data.network.dto.ConsentViewDto
 import com.learnrun.core.data.network.dto.ConsentWithdrawDto
+import com.learnrun.core.data.network.dto.DataResetReceiptDto
 import com.learnrun.core.data.network.dto.DeletionChallengeDto
 import com.learnrun.core.data.network.dto.DeletionReceiptDto
 import com.learnrun.core.data.network.dto.EffectiveConsentDto
@@ -69,6 +70,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -95,6 +97,7 @@ import org.robolectric.annotation.Config
 import retrofit2.Response
 import java.io.IOException
 import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
@@ -121,6 +124,7 @@ class AuthRepositoryImplTest {
     private val deletionHookCalls = mutableListOf<Id?>()
     private val pendingHeartRate = PendingHeartRateBackfillStore()
     private val logoutHookCalls = mutableListOf<String>()
+    private val resetMarkers = InMemoryDataResetMarkers()
     private var failLogoutHook = false
 
     // Keystore는 Robolectric에서 돌지 않아 그대로 두는 cipher로 바꾼다.
@@ -180,6 +184,7 @@ class AuthRepositoryImplTest {
                             if (failLogoutHook) error("hook failed")
                         },
                     ),
+                resetMarkers = resetMarkers,
             )
     }
 
@@ -391,6 +396,140 @@ class AuthRepositoryImplTest {
             assertTrue(scheduler.cancelled.isEmpty())
             assertEquals(0, credentialClears)
             assertTrue(deletionHookCalls.isEmpty())
+        }
+
+    @Test
+    fun `기록 초기화는 서버가 지운 뒤 로컬 기록·작업을 지우고 같은 세션으로 빈 DB를 다시 연다`() =
+        runTest {
+            signIn()
+            finishedRun()
+            assertTrue(outboxCount() > 0)
+            pendingHeartRate.add(USER_A, RepositoryFixtures.WATCH_RUN_ID)
+
+            val challenge = auth.requestDataReset().getOrNull()!!
+            val receipt = auth.confirmDataReset(challenge.confirmationToken).getOrNull()!!
+
+            assertEquals(RESET_AT, receipt.resetAt)
+            assertTrue("resetData" in api.calls)
+            assertTrue(USER_A in scheduler.cancelled)
+            // 세션은 그대로이고 같은 계정의 빈 DB가 열려 있다.
+            assertEquals(Session(USER_A, HINT_A), auth.observeSession().first())
+            assertEquals(USER_A, databases.currentUserId())
+            assertEquals(0, outboxCount())
+            assertNull(runs.observe(RepositoryFixtures.WATCH_RUN_ID).first())
+            assertEquals(0, credentialClears)
+            assertEquals(listOf<Id?>(USER_A), deletionHookCalls)
+            assertTrue(pendingHeartRate.ids(USER_A).isEmpty())
+            assertFalse(resetMarkers.isResetPending(USER_A))
+            assertEquals(RESET_AT, resetMarkers.knownResetAt(USER_A))
+            // 초기 복원을 다시 돌려 서버 상태를 받았다.
+            assertFalse(restore.needsRestore(USER_A))
+        }
+
+    @Test
+    fun `기록 초기화를 서버가 거절하면 아무것도 지우지 않는다`() =
+        runTest {
+            signIn()
+            finishedRun()
+            auth.requestDataReset()
+
+            assertTrue(auth.confirmDataReset("wrong-token").errorOrNull() is DomainError.Validation)
+
+            assertTrue(outboxCount() > 0)
+            assertTrue(scheduler.cancelled.isEmpty())
+            assertTrue(deletionHookCalls.isEmpty())
+            assertFalse(resetMarkers.isResetPending(USER_A))
+            assertNull(resetMarkers.knownResetAt(USER_A))
+        }
+
+    @Test
+    fun `오프라인이면 기록 초기화 첫 확인이 실패하고 로컬 기록은 그대로다`() =
+        runTest {
+            signIn()
+            finishedRun()
+            api.offline = true
+
+            assertEquals(DomainError.Offline, auth.requestDataReset().errorOrNull())
+
+            api.offline = false
+            assertTrue(outboxCount() > 0)
+            assertTrue(scheduler.cancelled.isEmpty())
+        }
+
+    @Test
+    fun `초기화 응답을 받지 못한 채 앱을 다시 열면 기기 DB부터 지우고 서버 상태를 다시 받는다`() =
+        runTest {
+            signIn()
+            finishedRun()
+            val challenge = auth.requestDataReset().getOrNull()!!
+            api.offline = true
+
+            assertEquals(DomainError.Offline, auth.confirmDataReset(challenge.confirmationToken).errorOrNull())
+            // 서버가 지웠는지 알 수 없어 표시를 남기고 이번에는 지우지 않는다.
+            assertTrue(resetMarkers.isResetPending(USER_A))
+            assertTrue(outboxCount() > 0)
+
+            api.offline = false
+            databases.lock()
+            auth.resumeSession()
+
+            assertFalse(resetMarkers.isResetPending(USER_A))
+            assertEquals(USER_A, databases.currentUserId())
+            assertEquals(0, outboxCount())
+            assertNull(runs.observe(RepositoryFixtures.WATCH_RUN_ID).first())
+        }
+
+    @Test
+    fun `서버가 초기화를 커밋했는데 응답을 놓치면 다시 열 때 기기 DB를 지우고 서버 초기화 시각을 받아 새 변경을 보낸다`(): Unit =
+        runBlocking {
+            signIn()
+            finishedRun()
+            val challenge = auth.requestDataReset().getOrNull()!!
+            api.loseResetResponse = true
+
+            assertEquals(DomainError.Offline, auth.confirmDataReset(challenge.confirmationToken).errorOrNull())
+            assertTrue(resetMarkers.isResetPending(USER_A))
+
+            // 앱을 다시 연다. 복원이 끝날 때까지는 초기화 시각을 몰라 헤더를 보내지 않는다.
+            databases.lock()
+            auth.resumeSession()
+            assertFalse(resetMarkers.isResetPending(USER_A))
+            assertEquals(0, outboxCount())
+            withTimeout(5_000) { auth.restoreStatus.first { it == RestoreStatus.Done } }
+            withTimeout(5_000) {
+                while (resetMarkers.isResetAtUnknown(USER_A)) delay(10)
+            }
+            assertEquals(RESET_AT, resetMarkers.knownResetAt(USER_A))
+
+            // 온보딩 뒤 새로 만든 기록은 서버가 받아 준다(헤더가 서버 값과 같다).
+            finishedRun(RunFixtures.runId(9))
+            val pending = outboxCount()
+            assertTrue(pending > 0)
+            auth.logout(UnsyncedPolicy.UPLOAD_FIRST)
+            assertTrue("syncRuns" in api.calls)
+        }
+
+    @Test
+    fun `다른 기기에서 초기화했으면 로그인할 때 잠가 둔 DB·outbox를 지운다`() =
+        runTest {
+            signIn()
+            finishedRun()
+            assertEquals(DomainResult.Success(Unit), auth.logout(UnsyncedPolicy.KEEP_LOCAL))
+            assertTrue(dbFileExists(USER_A))
+
+            api.dataResetAt = RESET_AT
+            signIn()
+
+            assertEquals(USER_A, databases.currentUserId())
+            assertEquals(0, outboxCount())
+            assertNull(runs.observe(RepositoryFixtures.WATCH_RUN_ID).first())
+            assertEquals(RESET_AT, resetMarkers.knownResetAt(USER_A))
+
+            // 같은 초기화 시각으로 다시 로그인하면 그 뒤에 쌓은 기록은 지우지 않는다.
+            finishedRun()
+            auth.logout(UnsyncedPolicy.KEEP_LOCAL)
+            signIn()
+            assertTrue(outboxCount() > 0)
         }
 
     @Test
@@ -648,6 +787,11 @@ class AuthRepositoryImplTest {
         var runsGate: CompletableDeferred<Unit>? = null
         var lastSignIn: GoogleSignInDto? = null
         private var deletionToken: String? = null
+        private var resetToken: String? = null
+        var dataResetAt: Instant? = null
+
+        // 서버는 초기화를 커밋했지만 응답이 오지 않는 상황.
+        var loseResetResponse = false
 
         private fun <T> call(
             name: String,
@@ -669,7 +813,7 @@ class AuthRepositoryImplTest {
                 if (signupRequired && body.signup == null) {
                     error(409, AuthRepositoryImpl.SIGNUP_REQUIRED)
                 } else {
-                    Response.success(TokenPairDto("access-$userId", "refresh-$userId", "Bearer", 900, userId, accountHint))
+                    Response.success(TokenPairDto("access-$userId", "refresh-$userId", "Bearer", 900, userId, accountHint, dataResetAt))
                 }
             }
 
@@ -693,11 +837,30 @@ class AuthRepositoryImplTest {
                 }
             }
 
+        override suspend fun createDataResetChallenge(): Response<DeletionChallengeDto> =
+            call("createDataResetChallenge") {
+                val token = "reset-${UUID.randomUUID()}"
+                resetToken = token
+                Response.success(201, DeletionChallengeDto(token, RunFixtures.START.plusSeconds(300)))
+            }
+
+        override suspend fun resetData(confirmationToken: String): Response<DataResetReceiptDto> =
+            call("resetData") {
+                if (confirmationToken != resetToken) {
+                    error(422, "DATA_RESET_CONFIRMATION_INVALID")
+                } else {
+                    runsByUser.remove(userId)
+                    dataResetAt = RESET_AT
+                    if (loseResetResponse) throw IOException("response lost")
+                    Response.success(DataResetReceiptDto(RESET_AT))
+                }
+            }
+
         override suspend fun getProfile(): Response<ProfileViewDto> =
             call("getProfile") {
                 Response.success(
                     ProfileViewDto(
-                        UserDto(userId, "GOOGLE", "러너01", RunFixtures.START, null, "ACTIVE"),
+                        UserDto(userId, "GOOGLE", "러너01", RunFixtures.START, null, "ACTIVE", dataResetAt),
                         ProfileDto(userId, profileFields(), watchConnected = false, revision = 3, updatedAt = RunFixtures.START),
                     ),
                 )
@@ -808,5 +971,6 @@ class AuthRepositoryImplTest {
         const val HINT_B = "fedcba9876543210"
         val CHALLENGE_ID: UUID = UUID.fromString("55555555-5555-4555-8555-555555555555")
         val CONSENT_ID: UUID = UUID.fromString("66666666-6666-4666-8666-666666666666")
+        val RESET_AT: Instant = RunFixtures.START.plusSeconds(60)
     }
 }

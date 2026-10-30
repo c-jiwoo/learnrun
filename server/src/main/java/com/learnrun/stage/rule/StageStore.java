@@ -1,6 +1,7 @@
 package com.learnrun.stage.rule;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.learnrun.shared.time.ContractInstants;
 import com.learnrun.stage.ladder.*;
 import com.learnrun.stage.weekly.*;
 import java.sql.ResultSet;
@@ -178,8 +179,7 @@ public class StageStore {
   }
 
   private static Instant instant(ResultSet rs, String column) throws SQLException {
-    OffsetDateTime v = rs.getObject(column, OffsetDateTime.class);
-    return v == null ? null : v.toInstant();
+    return ContractInstants.read(rs, column);
   }
 
   private static OffsetDateTime offset(Instant value) {

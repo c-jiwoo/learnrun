@@ -127,6 +127,9 @@ class SyncBackoff(
  *   네트워크 오류(OFFLINE) 행뿐이다. 연결 복구는 [ConnectivitySyncTrigger]가 새 연결이 검증될 때 한 번만 보내므로
  *   연결된 채 Timeout이 반복되면 backoff를 그대로 지킨다(SC-006).
  * - payload를 못 읽는 행은 그 행만 REJECTED로 격리하고 다음 행을 보낸다.
+ * - 등록한 종류가 [RegisteredMutation.deferredErrorCodes]로 정한 "선행 데이터 없음" 응답은 그 행만 PENDING·행 nextAttemptAt으로
+ *   늦추고(DEFERRED) 다른 행은 계속 보낸다. RETRY가 아니라 계정 전체 backoff를 만들지 않는다. 정한 횟수를 넘으면 행을 지운다.
+ *   [RegisteredMutation.isObsolete]가 true인 행은 보내지 않고 지운다.
  * - 전송 중에 새 행이 생기면 [MAX_ROUNDS]까지 다시 돈다. 실행 중인 unique work(KEEP)는 새 예약을 받지 않기 때문이다.
  * - 진행 중(endedAt == null) run의 tracking 행은 보내지 않고 남겨 둔다(1.1.0). start는 그대로 보낸다.
  * - 009 짧은 기록 전송 보류(`run_upload_holds`) 행이 있는 run도 start만 보내고 나머지 영역 행은 남겨 둔다(009 research 15절).
@@ -216,6 +219,8 @@ class SyncCoordinatorImpl(
         try {
             db.outboxDao().recoverSyncing()
             db.runDao().recoverSyncing()
+            // 이전 버전은 등록 종류 행이 남은 run을 SYNCED로 바꾸지 않았다. run 영역 행이 모두 ack된 run을 되돌린다.
+            db.runDao().markSyncedWithoutRunOutbox()
             // 차단이 풀려야 로그인할 수 있으므로 로그인·사용자 재시도 때만 차단 표시를 지우고 다시 보내 본다.
             if (reason == SyncReason.LOGIN || reason == SyncReason.MANUAL) db.outboxDao().clearBlocked()
             var rounds = 0
@@ -292,7 +297,15 @@ class SyncCoordinatorImpl(
                     }
                     continue
                 }
-                if (slot is SingleSlot.Registered && !slot.mutation.isReady(db, userId, current)) continue
+                if (slot is SingleSlot.Registered) {
+                    // 행 단위로 늦춘 행(DEFERRED)은 그 행의 시각까지만 건너뛴다. 다른 행 전송은 막지 않는다.
+                    if (current.isDeferred(clock.now())) continue
+                    if (slot.mutation.isObsolete(db, userId, current)) {
+                        db.outboxDao().delete(current.mutationId)
+                        continue
+                    }
+                    if (!slot.mutation.isReady(db, userId, current)) continue
+                }
                 if (stageSync != null && current.kind == OutboxKind.FOUNDATION) {
                     decodeOrIsolate(db, current, result) {
                         NetworkJson.json.decodeFromString(FoundationMutationDto.serializer(), current.payload)
@@ -582,11 +595,40 @@ class SyncCoordinatorImpl(
                 return
             }
         val prepared = markSyncing(db, row)
-        handle(db, listOf(prepared), call(request), result) { body ->
+        val outcome = call(request)
+        if (outcome is Outcome.Failed && outcome.failure.code in mutation.deferredErrorCodes) {
+            defer(db, prepared, outcome.failure.code, mutation.maxDeferredAttempts)
+            return
+        }
+        handle(db, listOf(prepared), outcome, result) { body ->
             db.outboxDao().delete(prepared.mutationId)
             mutation.ack(db, userId, prepared, body)
         }
     }
+
+    /** 그 행만 늦춘다. PENDING으로 두고 행 nextAttemptAt을 backoff로 정한다. 횟수를 넘으면 지운다. 전송 결과(result)에는 남기지 않는다. */
+    private suspend fun defer(
+        db: LearnRunDatabase,
+        row: OutboxEntity,
+        code: String,
+        maxAttempts: Int,
+    ) {
+        val attempts = row.attempts + 1
+        if (attempts >= maxAttempts) {
+            db.outboxDao().delete(row.mutationId)
+            return
+        }
+        db.outboxDao().updateState(
+            mutationId = row.mutationId,
+            state = SyncState.PENDING,
+            attempts = attempts,
+            nextAttemptAt = clock.now().plus(backoff.delayFor(attempts, retryAfter = null)),
+            lastError = "$DEFERRED_PREFIX$code",
+        )
+    }
+
+    private fun OutboxEntity.isDeferred(now: Instant): Boolean =
+        state == SyncState.PENDING && lastError?.startsWith(DEFERRED_PREFIX) == true && nextAttemptAt?.isAfter(now) == true
 
     private suspend fun ackConsent(
         db: LearnRunDatabase,
@@ -880,8 +922,9 @@ class SyncCoordinatorImpl(
         // 009 "버리기"가 run을 지운 뒤 늦게 온 ack다. 서버 값을 반영할 run이 없으므로 행만 지우고 끝낸다.
         val run = dao.getRun(row.entityId) ?: return
         val section = requireNotNull(OutboxSections.runSection(row.section))
-        val left = db.outboxDao().listByEntity(row.entityId)
-        // ack 받은 revision보다 로컬이 앞서면(남은 행이 있으면) SYNCED가 아니다.
+        // ack 받은 revision보다 로컬이 앞서면(남은 run 영역 행이 있으면) SYNCED가 아니다. 같은 run을 entityId로 쓰는 등록 종류 행
+        // (010 반응)은 run 영역이 아니라 세지 않는다(ChangePuller와 같은 기준). 세면 반응이 run을 기다리고 run이 반응을 기다려 둘 다 멈춘다.
+        val left = db.outboxDao().listByEntity(row.entityId).filter { it.kind == OutboxKind.RUN }
         val syncState =
             when {
                 left.isEmpty() -> SyncState.SYNCED
@@ -985,6 +1028,11 @@ class SyncCoordinatorImpl(
         result: PassResult,
     ) {
         val now = clock.now()
+        if (failure.kind == FailureKind.DISCARDED) {
+            rows.forEach { db.outboxDao().delete(it.mutationId) }
+            result.record(failure)
+            return
+        }
         rows.forEach { row ->
             val attempts = row.attempts + 1
             val (state, runState) =
@@ -995,6 +1043,8 @@ class SyncCoordinatorImpl(
                     FailureKind.AUTH, FailureKind.BLOCKED -> SyncState.PENDING to SyncState.PENDING
 
                     FailureKind.CONFLICT, FailureKind.REJECTED -> SyncState.CONFLICT to SyncState.CONFLICT
+
+                    FailureKind.DISCARDED -> error("위에서 처리한다")
                 }
             val next =
                 if (failure.kind == FailureKind.RETRY) {
@@ -1065,9 +1115,9 @@ class SyncCoordinatorImpl(
                 Failure(DomainError.Unauthenticated, FailureKind.BLOCKED, code)
             }
 
-            // 010 요청 행은 run 반영 뒤 준비될 수 있다. 사용자 충돌 해결 대상이 아니라 같은 mutation으로 재시도한다.
-            status == HTTP_CONFLICT && code == "FEEDBACK_NOT_READY" -> {
-                Failure(DomainError.Unavailable(retryAfter), FailureKind.RETRY, code, retryAfter)
+            // 기록 초기화 이전 상태로 만든 변경(001 US7 FR-036). 다시 보내도 같고 곧 지울 기록이라 행을 버린다.
+            code == DATA_RESET_STALE -> {
+                Failure(DomainError.Conflict(code), FailureKind.DISCARDED, code)
             }
 
             status == HTTP_CONFLICT -> {
@@ -1098,6 +1148,9 @@ class SyncCoordinatorImpl(
         BLOCKED,
         CONFLICT,
         REJECTED,
+
+        // 서버가 기록 초기화 이전 변경이라 거절했다(DATA_RESET_STALE). 행을 지우고 이번 전송을 멈춘다.
+        DISCARDED,
     }
 
     private class Failure(
@@ -1161,6 +1214,10 @@ class SyncCoordinatorImpl(
                 FailureKind.CONFLICT, FailureKind.REJECTED -> {
                     actionRequired = true
                 }
+
+                FailureKind.DISCARDED -> {
+                    stopped = true
+                }
             }
         }
 
@@ -1219,9 +1276,11 @@ class SyncCoordinatorImpl(
         private const val OFFLINE_ERROR = "RETRY:$OFFLINE_CODE"
         private val SKIPS_OFFLINE_BACKOFF = setOf(SyncReason.MANUAL, SyncReason.CONNECTIVITY_RESTORED)
         private const val BLOCKED_PREFIX = "BLOCKED:"
+        private const val DEFERRED_PREFIX = "DEFERRED:"
         private const val LOCAL_ERROR = "LOCAL_APPLY_FAILED"
         private const val LOCAL_INVALID_ROW = "LOCAL_INVALID_ROW"
         private const val ACK_REJECTED = "ACK_APPLY_REJECTED"
+        private const val DATA_RESET_STALE = "DATA_RESET_STALE"
         private const val CURSOR_EXPIRED = "CURSOR_EXPIRED"
         private const val CONSENT_VERSION_CHANGED = "CONSENT_VERSION_CHANGED"
         private const val MAX_BATCH = 100

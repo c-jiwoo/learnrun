@@ -109,7 +109,7 @@ DeleteAccountData(deletionRequestId, protocolVersion)
 
 | 항목 | 규칙 |
 | --- | --- |
-| 신뢰 범위 | 30~230bpm 밖의 값은 삭제하지 않고 `trusted=false`로 남김 |
+| 신뢰 범위 | 0 이하는 결측·측정 실패로 제외. 양수 중 30~230bpm 밖의 값은 `trusted=false`로 남김(001 bpm >0) |
 | 드문 샘플 | 인접 샘플 간격이 10초를 넘으면 끊긴 구간으로 표시 |
 | 최대 심박 | 프로필 생년으로 계산한 나이가 있으면 `220 - 나이`, 없으면 190을 사용하고 추정값임을 표시 |
 | zone 경계 | spec.md FR-031의 최대 심박 대비 비율을 사용 |

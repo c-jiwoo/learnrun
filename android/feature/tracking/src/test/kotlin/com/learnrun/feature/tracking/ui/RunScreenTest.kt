@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.CadenceSource
 import com.learnrun.core.domain.model.run.RunKind
@@ -25,8 +26,10 @@ import com.learnrun.core.domain.tracking.RecoveryPrompt
 import com.learnrun.core.domain.tracking.Remaining
 import com.learnrun.core.domain.tracking.RunSessionSnapshot
 import com.learnrun.core.domain.tracking.RunSessionState
+import com.learnrun.core.domain.watch.WatchStatus
 import com.learnrun.core.fixtures.tracking.TrackReplaySource
 import com.learnrun.core.fixtures.tracking.TrackingStarts
+import com.learnrun.feature.tracking.engine.RunSessionControllerImpl
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -91,6 +94,48 @@ class RunScreenTest {
                 onSetMetronome = { metronome += it },
             )
         }
+    }
+
+    @Test
+    fun `심박이 오래돼도 연결된 워치를 없음으로 표시하지 않고 실제 끊김과 권한은 구별한다`() {
+        val companion = running.copy(mode = RunMode.PHONE_WATCH, heartRateBpm = null, watchStatus = WatchStatus.CONNECTED)
+        show(RunUiState(companion))
+        compose.onNodeWithText("심박 · 최근 심박 없음").assertExists()
+        compose.onNodeWithText("심박 · 워치 없음").assertDoesNotExist()
+
+        show(RunUiState(companion.copy(watchStatus = WatchStatus.DISCONNECTED)))
+        compose.onNodeWithText("심박 · 워치 연결 끊김").assertExists()
+        show(RunUiState(companion.copy(watchStatus = WatchStatus.NO_PERMISSION)))
+        compose.onNodeWithText("심박 · 워치 권한 필요").assertExists()
+        show(RunUiState(running))
+        compose.onNodeWithText("심박 · 워치 없음").assertExists()
+    }
+
+    @Test
+    fun `스냅샷 없는 복구 저장 실패도 재시도하고 저장 중에는 기다린다`() {
+        show(RunUiState(closingRecovery = RunSessionControllerImpl.ClosingRecovery(DomainError.Unavailable())))
+        compose.onNodeWithTag(RunScreenTags.FINISH_RETRY).assertIsDisplayed().performClick()
+        assertEquals(1, finished)
+
+        show(RunUiState(closingRecovery = RunSessionControllerImpl.ClosingRecovery()))
+        compose.onNodeWithTag(RunScreenTags.FINISH_RETRY).assertDoesNotExist()
+        compose.onNodeWithTag(RunScreenTags.FINISH).assertDoesNotExist()
+        compose.onNodeWithTag(RunScreenTags.PAUSE).assertDoesNotExist()
+        compose.onNodeWithTag(RunScreenTags.DISTANCE).assertDoesNotExist()
+    }
+
+    @Test
+    fun `종료 저장 실패는 측정 중 화면에서도 재시도하고 저장 중에는 중복 제출하지 않는다`() {
+        val finishing = running.copy(kind = RunKind.ASSESSMENT, state = RunSessionState.FINISHING)
+        show(RunUiState(finishing.copy(finishSaveError = DomainError.Unavailable())))
+        compose.onNodeWithTag(RunScreenTags.FINISH_RETRY).assertIsDisplayed().performClick()
+        assertEquals(1, finished)
+
+        show(RunUiState(finishing))
+        compose.onNodeWithTag(RunScreenTags.FINISH_RETRY).assertDoesNotExist()
+        compose.onNodeWithTag(RunScreenTags.FINISH).assertDoesNotExist()
+        compose.onNodeWithTag(RunScreenTags.PAUSE).assertDoesNotExist()
+        assertEquals(1, finished)
     }
 
     @Test

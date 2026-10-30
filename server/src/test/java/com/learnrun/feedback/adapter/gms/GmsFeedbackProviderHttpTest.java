@@ -27,7 +27,7 @@ class GmsFeedbackProviderHttpTest {
   private MockWebServer server;
   private static final String RESPONSE =
       """
-      {"choices":[{"message":{"content":"{\\\"sentences\\\":[\\\"잘 달렸어요.\\\"]}"}}]}
+      {"object":"response","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"{\\\"sentences\\\":[\\\"잘 달렸어요.\\\"]}"}]}]}
       """;
 
   @BeforeEach
@@ -42,26 +42,63 @@ class GmsFeedbackProviderHttpTest {
   }
 
   @Test
-  void 내부_식별자를_전송하지_않고_초안_메시지와_토큰_상한만_보낸다() throws Exception {
+  void 내부_식별자를_전송하지_않고_Responses_형식의_지시문과_입력만_보낸다() throws Exception {
     server.enqueue(new MockResponse().setBody(RESPONSE));
     ProviderRequest request = request(Duration.ofSeconds(3));
-    assertInstanceOf(ProviderOutcome.Success.class, provider(2, 1).generate(request));
+    ProviderOutcome.Success success =
+        assertInstanceOf(ProviderOutcome.Success.class, provider(2, 1).generate(request));
+    assertEquals(List.of("잘 달렸어요."), success.parsed().sentences());
     RecordedRequest sent = server.takeRequest(1, TimeUnit.SECONDS);
     assertNotNull(sent);
-    assertEquals("/chat/completions", sent.getPath());
+    assertEquals("POST", sent.getMethod());
+    assertEquals("/v1/responses", sent.getPath());
     assertEquals("Bearer test-key", sent.getHeader("Authorization"));
+    assertTrue(sent.getHeader("Content-Type").startsWith("application/json"));
     String raw = sent.getBody().readUtf8();
     var body = mapper.readTree(raw);
     assertEquals(4, body.size());
     assertEquals("test-model", body.get("model").asText());
-    assertEquals(0.3, body.get("temperature").asDouble());
-    assertEquals(200, body.get("max_tokens").asInt());
-    assertEquals(2, body.get("messages").size());
-    assertEquals("system", body.get("messages").get(0).get("role").asText());
-    assertEquals("user", body.get("messages").get(1).get("role").asText());
+    assertEquals("지시", body.get("instructions").asText());
+    assertEquals("요약", body.get("input").asText());
+    assertEquals(1000, body.get("max_output_tokens").asInt());
     assertFalse(raw.contains(request.requestId().toString()));
     assertFalse(raw.contains("test-key"));
     assertFalse(raw.contains("promptVersion"));
+  }
+
+  @Test
+  void message의_output_text를_순서대로_잇고_다른_항목은_읽지_않는다() {
+    server.enqueue(
+        new MockResponse()
+            .setBody(
+                """
+                {"object":"response","output":[
+                  {"type":"reasoning","summary":[{"type":"summary_text","text":"{\\"sentences\\":[\\"추론\\"]}"}]},
+                  {"type":"message","role":"assistant","content":[
+                    {"type":"output_text","text":"{\\"sentences\\":[\\"잘 "},
+                    {"type":"refusal","refusal":"x"},
+                    {"type":"output_text","text":"달렸어요.\\"],\\"nextAction\\":\\"NONE\\"}"}]}]}
+                """));
+    ProviderOutcome.Success success =
+        assertInstanceOf(
+            ProviderOutcome.Success.class, provider(2, 1).generate(request(Duration.ofSeconds(3))));
+    assertEquals("{\"sentences\":[\"잘 달렸어요.\"],\"nextAction\":\"NONE\"}", success.rawText());
+    assertEquals(List.of("잘 달렸어요."), success.parsed().sentences());
+    assertEquals("NONE", success.parsed().nextAction());
+  }
+
+  @Test
+  void output_text가_없으면_본문을_원문으로_두고_parsed는_null이다() {
+    String body =
+        """
+        {"object":"response","status":"incomplete","output":[{"type":"reasoning","summary":[]}]}
+        """;
+    server.enqueue(new MockResponse().setBody(body));
+    ProviderOutcome.Success success =
+        assertInstanceOf(
+            ProviderOutcome.Success.class, provider(2, 1).generate(request(Duration.ofSeconds(3))));
+    assertNull(success.parsed());
+    assertEquals(body, success.rawText());
   }
 
   @Test
@@ -122,7 +159,7 @@ class GmsFeedbackProviderHttpTest {
   private GmsFeedbackProvider provider(int concurrency, int rps) {
     return new GmsFeedbackProvider(
         new FeedbackProperties.Gms(
-            server.url("/chat/completions").toString(),
+            server.url("/v1/responses").toString(),
             "test-model",
             "test-key",
             Duration.ofSeconds(5),

@@ -46,6 +46,14 @@ class FakeOnboardingApi(
 
     init {
         reload()
+        // 001 US7 기록 초기화. 서버처럼 진행 상태를 지워 온보딩을 처음부터 다시 하게 한다.
+        store?.onDataReset {
+            synchronized(lock) {
+                stored = null
+                mutations.clear()
+                store.write(STORE_NAME, StoredState.serializer(), StoredState(null, emptyList()))
+            }
+        }
     }
 
     /** [store] 파일을 다시 읽어 메모리 상태를 바꾼다. 015 반영 모드 되돌리기 뒤에도 부른다. 파일이 없으면 그대로 둔다. */

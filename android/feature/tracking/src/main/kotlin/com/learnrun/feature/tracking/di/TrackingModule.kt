@@ -19,6 +19,7 @@ import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.domain.tracking.VoiceGuidance
 import com.learnrun.core.domain.tracking.WatchLiveData
 import com.learnrun.core.domain.watch.WatchMeasurementStarter
+import com.learnrun.core.domain.watch.WatchStatusProvider
 import com.learnrun.feature.tracking.audio.MetronomeController
 import com.learnrun.feature.tracking.audio.MetronomePlayer
 import com.learnrun.feature.tracking.audio.MetronomeSound
@@ -170,6 +171,9 @@ abstract class TrackingBindings {
     // 바인딩은 app의 빌드 타입별 WatchLiveDataModule에 있다. debug는 015 시뮬레이터 전환형으로 013 구현을 감싼다.
     @BindsOptionalOf
     abstract fun watchLiveData(): WatchLiveData
+
+    @BindsOptionalOf
+    abstract fun watchStatusProvider(): WatchStatusProvider
 
     // 013이 provide하면 휴대폰+워치 기록을 만들기 전에 워치 시작을 확인한다(013 FR-012).
     @BindsOptionalOf
