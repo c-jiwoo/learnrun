@@ -93,8 +93,8 @@ public class AdminDashboardService {
                     "SELECT count(*) FROM users WHERE status = 'DELETION_PENDING'", today, today)));
     metrics.add(activeUsers("users.activeToday", "오늘 활성 유저", today, today, now));
     metrics.add(activeUsers("users.active7d", "7일 활성 유저", weekFrom, today, now));
-    metrics.add(runs("runs.today", "오늘 달리기", today, today, now));
-    metrics.add(runs("runs.7d", "7일 달리기", weekFrom, today, now));
+    metrics.add(runs("runs.today", "오늘 러닝", today, today, now));
+    metrics.add(runs("runs.7d", "7일 러닝", weekFrom, today, now));
     metrics.add(
         metric(
             "sc003.onTimePct",
@@ -128,7 +128,7 @@ public class AdminDashboardService {
     metrics.add(
         metric(
             "sc004.liftPct",
-            "알림 받은 날 달리기 증가(SC-004, 20% 이상)",
+            "알림 받은 날 러닝 증가(SC-004, 20% 이상)",
             "percent",
             engagementFrom,
             today,

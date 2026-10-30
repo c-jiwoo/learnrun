@@ -101,7 +101,7 @@ cd android
 ```
 
 - 문구 검사: 음성 5개·섹션 11개를 실제 `coach-rules.json`으로 검사하고 전체 registry 등록도 확인한다.
-- 성능: 일반 달리기·긴 FAST 구간 각각 2시간, 5초 프레임 1,440개를 재생한다. 준비 실행 뒤 `step` 평균 ≤ 1ms,
+- 성능: 일반 러닝·긴 FAST 구간 각각 2시간, 5초 프레임 1,440개를 재생한다. 준비 실행 뒤 `step` 평균 ≤ 1ms,
   `MinutePaceSeries` 호출 포함, 최근 10분의 경계 창을 포함해 레인당 최대 11개인지 검사한다.
   결과는 `core/domain/build/reports/fatigue/performance.csv`에 쓴다. JVM 측정이며 기기 배터리 실측은 아니다.
 - 실제 연동 테스트는 `app/src/test/kotlin/com/learnrun/app/fatigue/`에 둔다.

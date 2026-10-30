@@ -58,7 +58,7 @@ Scenario 하나로 여러 SimulationExecution을 만든다. 명령 이력 저장
 | lastSequence, inputDigest | 누적 관찰 순서·정규화 입력 해시. |
 | result | 완료/실패/중단, 첫 불일치와 로그 위치. |
 
-DISABLED → READY(앱에서 켬) → PREPARING(검증·초기화) → PLAYING ↔ PAUSED → COMPLETED/STOPPED/FAILED. 새 실행은 READY에서 준비한다. 앱의 달리기 시작은 기존 화면/debug 도구로 수행하며 controller의 시작 성공을 확인한 뒤 공급한다. 준비 실패는 입력을 시작하지 않는다. 종료 시각에는 저장된 종료 명령을 기존 controller에 보내고 결과 저장 완료를 확인한다.
+DISABLED → READY(앱에서 켬) → PREPARING(검증·초기화) → PLAYING ↔ PAUSED → COMPLETED/STOPPED/FAILED. 새 실행은 READY에서 준비한다. 앱의 러닝 시작은 기존 화면/debug 도구로 수행하며 controller의 시작 성공을 확인한 뒤 공급한다. 준비 실패는 입력을 시작하지 않는다. 종료 시각에는 저장된 종료 명령을 기존 controller에 보내고 결과 저장 완료를 확인한다.
 
 프로세스 종료 시 해당 실행은 끝난다. 재실행은 RECOVERY_WAIT에서 006 복구 선택을 기다린다. RESUME 성공 후 새 simulationId로 재개 지점부터 공급하며 FINISH 선택이면 공급하지 않는다. 이전 시뮬레이터 메모리 상태는 복원하지 않는다. 현재 시나리오 prefix를 순수 계산해 재개 지점의 생성기 상태만 만들고, 과거 입력을 앱에 다시 밀어 넣지 않는다.
 
@@ -111,9 +111,9 @@ NOT_EVALUABLE은 실패가 아니다. atMs가 judgedAtVirtualMs보다 늦거나,
 | shiftedClock | startedAt' = 시작 실제 시각 − endAtMs, monotonicOrigin' = 시작 elapsedRealtime − endAtMs(음수면 거절), bootCount = 기기 값. |
 | shiftedInitialData | SCENARIO일 때만. initialData의 모든 시각을 Δ만큼 옮기고 날짜 파생 값(localDate·belongingWeek 등)을 zoneId로 다시 계산한 사본. 원본 시나리오는 바꾸지 않는다. |
 
-준비 순서: 본 앱 달리기·시뮬레이터 실행 없음 확인 → (server) 전송 확인 → 이전 백업 덮어쓰기 확인 → (SCENARIO) 시나리오 초기 상태를 만들 수 있는지 확인(스테이지가 있는 계정의 주간 횟수가 시나리오와 같아야 한다. server 빌드는 스테이지가 든 시나리오를 거절한다, research §14) → 백업 → (SCENARIO) 옮긴 initialData를 운영 DB에 복원 → 가상 입력 설치 → 앱 run 시작. 백업 뒤 단계가 실패하면 FAILED로 끝내고 되돌리기를 바로 제안한다. 자동으로 되돌리지 않는다.
+준비 순서: 본 앱 러닝·시뮬레이터 실행 없음 확인 → (server) 전송 확인 → 이전 백업 덮어쓰기 확인 → (SCENARIO) 시나리오 초기 상태를 만들 수 있는지 확인(스테이지가 있는 계정의 주간 횟수가 시나리오와 같아야 한다. server 빌드는 스테이지가 든 시나리오를 거절한다, research §14) → 백업 → (SCENARIO) 옮긴 initialData를 운영 DB에 복원 → 가상 입력 설치 → 앱 run 시작. 백업 뒤 단계가 실패하면 FAILED로 끝내고 되돌리기를 바로 제안한다. 자동으로 되돌리지 않는다.
 
-SCENARIO로 복원할 때 initialData의 기록·측정·사다리·예약 ID는 실행마다 새 ID로 바꾸고, 서로 참조하는 ID는 같은 대응표로 함께 바꾼다. 프로필·스테이지 상태는 시나리오 값으로 바꾸고 측정·사다리는 새 ID로 더한다. 기존 달리기 기록과 거기서 나온 연속 기록·XP는 지우지 않는다.
+SCENARIO로 복원할 때 initialData의 기록·측정·사다리·예약 ID는 실행마다 새 ID로 바꾸고, 서로 참조하는 ID는 같은 대응표로 함께 바꾼다. 프로필·스테이지 상태는 시나리오 값으로 바꾸고 측정·사다리는 새 ID로 더한다. 기존 러닝 기록과 거기서 나온 연속 기록·XP는 지우지 않는다.
 
 반영 모드 실행의 복구 marker에는 simulationId·scenarioId와 함께 storageMode=REFLECT, startState, 옮긴 clock(startedAt'·monotonicOrigin'·bootCount)을 남긴다. 재실행 뒤 REFLECT 복구는 테스트 저장 공간에 들어가지 않고 운영 계정 DB에서 006 복구 선택을 기다린다. 백업은 복구와 관계없이 남는다.
 

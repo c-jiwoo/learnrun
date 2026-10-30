@@ -2,7 +2,7 @@
 
 공통 타입과 저장 원칙은 [001 data-model](../001-foundation/data-model.md)을 따른다. 003은 새 영속 엔티티를 만들지 않는다. 001의 `RunRecord`(§5·§6), `MeasurementResult`(§9), `LadderReservation`(§10), `StageState`(§4)를 어떤 규칙으로 채우는지와, 저장하지 않는 도메인 값 객체만 정의한다.
 
-## 1. 측정 달리기 — RunRecord(001 §5·§6)
+## 1. 측정 러닝 — RunRecord(001 §5·§6)
 
 005가 `RunRepository.start`로 만들 때 003의 `AssessmentPlan`에서 아래 값을 채운다.
 
@@ -57,7 +57,7 @@
 첫 측정:  AWAITING_SELECTION ──선택(DEFAULT/EASIER)──▶ APPLIED
           AWAITING_SELECTION ──축·목표 즉시 변경 / 새 유효 측정──▶ CANCELLED
 
-재측정:   AWAITING_SELECTION ──새로 짜기(DEFAULT/EASIER)──▶ RESERVED ──다음 스테이지 달리기 출발(004)──▶ APPLIED
+재측정:   AWAITING_SELECTION ──새로 짜기(DEFAULT/EASIER)──▶ RESERVED ──다음 스테이지 러닝 출발(004)──▶ APPLIED
           AWAITING_SELECTION ──지금 스테이지 유지──▶ KEPT
           AWAITING_SELECTION ──적용 중인 축·목표 변경 / 새 유효 측정──▶ CANCELLED
           RESERVED ──새 결과에서 다시 선택(새로 짜기·유지)──▶ CANCELLED
@@ -70,7 +70,7 @@
 
 ## 4. 첫 스테이지 상태 — StageState(001 §4)
 
-첫 측정 선택 트랜잭션에서 001 `StageRepository.selectLadder`가 만든다. `currentStageNumber=1`, `firstStageNumber=1`, `firstStageGoal=maintenanceGoal=selectedFirstGoal`, `challengeGoal`은 004 `LadderRules`로 계산한 2단계 목표, `targetPace=recommendedPace`, `axis`는 예약의 축, `assessmentId`는 측정 결과 id, `ladderId`는 새 UUID, `weeklyCompletedRuns=0`, `belongingWeek`는 선택 시각이 속한 월요일. 사다리 단계 목록 자체는 004 소유다.
+첫 측정 선택 트랜잭션에서 001 `StageRepository.selectLadder`가 만든다. `currentStageNumber=1`, `firstStageNumber=1`, `firstStageGoal=maintenanceGoal=selectedFirstGoal`, `challengeGoal`은 004 `LadderRules`로 계산한 스테이지 2 목표, `targetPace=recommendedPace`, `axis`는 예약의 축, `assessmentId`는 측정 결과 id, `ladderId`는 새 UUID, `weeklyCompletedRuns=0`, `belongingWeek`는 선택 시각이 속한 월요일. 사다리 스테이지 목록 자체는 004 소유다.
 
 ## 5. 저장하지 않는 값 객체 (`core/domain/assessment`)
 

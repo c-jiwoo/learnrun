@@ -6,7 +6,7 @@
 
 | signature | 설명 |
 | --- | --- |
-| `fun request(req: GuidanceRequest): GuidanceTicket` | 큐에 넣고 바로 돌아온다. 진행 중 달리기가 없으면 `Rejected(NO_SESSION)`. |
+| `fun request(req: GuidanceRequest): GuidanceTicket` | 큐에 넣고 바로 돌아온다. 진행 중 러닝이 없으면 `Rejected(NO_SESSION)`. |
 | `val results: SharedFlow<GuidanceResult>` | 요청마다 결과 한 번. |
 
 `GuidanceRequest`
@@ -31,7 +31,7 @@
 
 ### 처음 1km 과강도 대체
 
-008은 과강도 신호가 나면 거리와 관계없이 `source=FATIGUE`, `phraseKey=fatigue.overload` 요청을 보낸다. 달리기 거리가 1km 미만이면 006이 그 요청을 `pace.first_km_overload`("처음부터 너무 빨라요, 늦춰요")로 바꿔 한 번 재생하고 `triggerSignalId`를 유지한다(006 FR-019, 008 FR-025). 008은 처음 1km 여부를 따로 판단하지 않는다. 1km 이후에는 `fatigue.overload`를 그대로 재생한다. 결과는 원래 ticket에 `Spoken`으로 돌아간다.
+008은 과강도 신호가 나면 거리와 관계없이 `source=FATIGUE`, `phraseKey=fatigue.overload` 요청을 보낸다. 러닝 거리가 1km 미만이면 006이 그 요청을 `pace.first_km_overload`("처음부터 너무 빨라요, 늦춰요")로 바꿔 한 번 재생하고 `triggerSignalId`를 유지한다(006 FR-019, 008 FR-025). 008은 처음 1km 여부를 따로 판단하지 않는다. 1km 이후에는 `fatigue.overload`를 그대로 재생한다. 결과는 원래 ticket에 `Spoken`으로 돌아간다.
 
 ### 재생 규칙
 
@@ -45,7 +45,7 @@
 
 | signature | 설명 |
 | --- | --- |
-| `fun requestOn(source: MetronomeSource, signalId: Id?): MetronomeOutcome` | 008 케이던스 하락(`FATIGUE`). 이미 켜져 있으면 `AlreadyOn`. 사용자가 이번 달리기에서 껐으면 `SuggestedOnly`(켜지 않음, 006 FR-028). 그 외 `TurnedOn(targetSpm)`. |
+| `fun requestOn(source: MetronomeSource, signalId: Id?): MetronomeOutcome` | 008 케이던스 하락(`FATIGUE`). 이미 켜져 있으면 `AlreadyOn`. 사용자가 이번 러닝에서 껐으면 `SuggestedOnly`(켜지 않음, 006 FR-028). 그 외 `TurnedOn(targetSpm)`. |
 | `val state: StateFlow<MetronomeState>` | `{enabled, targetSpm, targetSource, userTurnedOff}` |
 
 008은 `SuggestedOnly`일 때도 같은 문구를 요청한다. 006 화면은 메트로놈 켜기 제안을 보여 준다.

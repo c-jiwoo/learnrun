@@ -65,9 +65,9 @@ class TodayRunCardTest {
     @Test
     fun `헤더 제목은 단계만 보이고 카드에 이번 주 회차가 보인다`() {
         show(Goal(Axis.DISTANCE, distanceMeters = 1500.0))
-        composeRule.onNodeWithText("${target.selectedStageNumber}단계").assertIsDisplayed()
-        composeRule.onNodeWithText("${target.selectedStageNumber}단계 · ", substring = true).assertDoesNotExist()
-        composeRule.onNodeWithText("이번 주 1번째 달리기").assertIsDisplayed()
+        composeRule.onNodeWithText("스테이지 ${target.selectedStageNumber}").assertIsDisplayed()
+        composeRule.onNodeWithText("스테이지 ${target.selectedStageNumber} · ", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("이번 주 1번째 러닝").assertIsDisplayed()
     }
 
     // 목표·목표 페이스는 단계 선택(004 RunSelectionPanel)이 보여 준다. 여기서는 예약 교체 미리보기에 쓰는 목표 문구만 확인한다.
@@ -88,7 +88,7 @@ class TodayRunCardTest {
     fun `예약 교체의 단계 목표 페이스를 현재 목표와 구분해서 미리 보여준다`() {
         val replacement = PendingReplacement(3, Goal(Axis.DURATION, durationMs = 900_000L), target.paceRange)
         show(target.goal, replacement)
-        composeRule.onNodeWithText("다음 달리기부터 3단계 목표로 바뀌어요").assertIsDisplayed()
+        composeRule.onNodeWithText("다음 러닝부터 스테이지 3 목표로 바뀌어요").assertIsDisplayed()
         composeRule.onNodeWithText("새 목표 15:00 이어 달리기").assertIsDisplayed()
         composeRule.onNodeWithText("새 목표 페이스", substring = true).assertIsDisplayed()
     }

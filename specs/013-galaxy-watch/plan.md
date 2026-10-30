@@ -10,18 +10,18 @@ Wear OS 앱과 휴대폰 앱을 Data Layer로 연결해 워치 상태, 준비 �
 
 심박 공백이 남은 기록의 ID는 계정별로 보관하고, 다음 앱 실행 때 모든 기록을 keyset 페이지로 확인한다. 7일·50건 같은 전체 대상 제한을 두지 않으며, 일부 보충·권한 없음·값 없음·조회 실패는 대기로 남긴다.
 
-Health Connect는 실시간 수집 경로로 쓰지 않는다. 종료 뒤 심박 공백 보충과 체중 가져오기에만 사용한다. 워치가 없어도 휴대폰 달리기는 독립적으로 동작해야 한다.
+Health Connect는 실시간 수집 경로로 쓰지 않는다. 종료 뒤 심박 공백 보충과 체중 가져오기에만 사용한다. 워치가 없어도 휴대폰 러닝은 독립적으로 동작해야 한다.
 
 ## Technical Context
 
 - **Language/Version**: Kotlin 2.2.20, JDK 21, JVM target 17
 - **Primary Dependencies**: 기존 Hilt·Coroutines/Flow·Room·WorkManager·Compose, Wear Compose. Wear OS 통신과 센서는 공식 Data Layer·Health Services SDK, 휴대폰 보충 수집은 공식 Health Connect SDK를 사용하며 정확한 버전은 구현 시 compileSdk 37과 호환되는 버전으로 고정한다.
-- **Storage**: 휴대폰은 기존 001 `RunRecord`·프로필 저장소를 사용한다. 워치는 전송 전 기록, 준비 정보, 연결 끊김 버퍼와 전송 상태를 로컬에 보관한다. 계정 삭제 요청 ID와 ACK 상태는 사용자 데이터와 분리된 phone 기기 저장소에 둔다.
+- **Storage**: 휴대폰은 기존 001 `RunRecord`·프로필 저장소를 사용한다. 워치는 전송 전 기록, 준비 정보, 연결 끊김 버퍼와 전송 상태를 로컬에 보관한다. 탈퇴 요청 ID와 ACK 상태는 사용자 데이터와 분리된 phone 기기 저장소에 둔다.
 - **Testing**: JUnit 5, kotlinx-coroutines-test, Turbine, Robolectric/Compose UI 테스트, phone·wear instrumentation, fake Data Layer·Health Connect adapter, 실기기 현장 테스트
 - **Target Platform**: Android phone minSdk 28, Wear OS 앱 minSdk 30(갤럭시 워치4 이후)
 - **Project Type**: Android 멀티 모듈 phone + Wear OS 앱
 - **Performance Goals**: 실시간 샘플 95%가 측정 뒤 5초 안에 도착, 시각 보정 오차 2초 이내 99%, 앱 실행 뒤 체중 반영 10초 이내, 워치 단독 60분 배터리 소모 40% 이하
-- **Constraints**: 오프라인 기록 보존, 새 외부 서버 API 없음, 워치 부재 시 phone 기능 영향 없음, WATCH handoff의 ID·스냅샷 누락/불일치/날짜 불일치 차단, 오프라인 계정 삭제 요청의 ACK 기반 재시도, 체중은 정보로만 수집하고 목표·스테이지 축으로 제공하지 않음
+- **Constraints**: 오프라인 기록 보존, 새 외부 서버 API 없음, 워치 부재 시 phone 기능 영향 없음, WATCH handoff의 ID·스냅샷 누락/불일치/날짜 불일치 차단, 오프라인 탈퇴 요청의 ACK 기반 재시도, 체중은 정보로만 수집하고 목표·스테이지 축으로 제공하지 않음
 **Scale/Scope**: User Story 6개, FR-001~FR-036, SC-001~SC-010. 여러 미전송 기록을 시작 순서대로 재전송한다.
 
 ## Constitution Check
