@@ -6,13 +6,18 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.learnrun.app.settings.SettingsItem
 import com.learnrun.core.data.auth.AuthRepositoryImpl
+import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.map
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.consent.ConsentKind
+import com.learnrun.core.domain.port.Patch
+import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.SyncCoordinator
+import com.learnrun.core.domain.records.ManualWeightInput
+import com.learnrun.core.domain.records.WeightEntryPoint
 import com.learnrun.core.domain.records.WeightRecordRepository
 import com.learnrun.core.domain.records.WeightRecordSource
 import com.learnrun.core.domain.stage.TodayRunPlanReader
@@ -24,6 +29,7 @@ import com.learnrun.feature.foundation.signup.ConsentDocument
 import com.learnrun.feature.foundation.signup.ConsentDocumentSource
 import com.learnrun.feature.foundation.signup.CredentialRequestResult
 import com.learnrun.feature.foundation.signup.GoogleCredentialRequester
+import com.learnrun.feature.foundation.signup.SignupBodyWriter
 import com.learnrun.feature.foundation.signup.SignupResult
 import com.learnrun.feature.foundation.signup.SignupRoute
 import com.learnrun.feature.foundation.signup.SignupViewModel
@@ -51,7 +57,27 @@ class FoundationDependencies
         val sync: SyncCoordinator,
         private val weights: WeightRecordRepository,
         private val todayPlan: TodayRunPlanReader,
+        private val clock: Clock,
     ) {
+        /**
+         * 가입 때 받은 신체 정보(001 FR-005a)를 저장한다. 체중은 011 체중 기록 경로(ONBOARDING)로 넣어 프로필 현재 체중도 같이 바뀌게 하고,
+         * 신장·성별은 프로필에 바로 넣는다. 둘 중 하나가 실패하면 먼저 난 실패를 돌려준다.
+         */
+        val signupBody =
+            SignupBodyWriter { body ->
+                val weight =
+                    body.weightKg?.let { kg ->
+                        weights.addManual(ManualWeightInput(clock.now(), clock.zoneId(), kg), WeightEntryPoint.ONBOARDING).map { }
+                    } ?: DomainResult.Success(Unit)
+                val profile =
+                    if (body.heightCm == null && body.sex == null) {
+                        DomainResult.Success(Unit)
+                    } else {
+                        profiles.patch(ProfilePatch(heightCm = Patch.Set(body.heightCm), sex = Patch.Set(body.sex))).map { }
+                    }
+                if (weight is DomainResult.Failure) weight else profile
+            }
+
         /** 프로필 화면이 보여 주는 지금 계정 값. 하나를 아직 못 읽어도 나머지는 먼저 보이도록 각각 null로 시작한다. */
         val account: Flow<AccountSnapshot> =
             combine(
@@ -134,7 +160,12 @@ fun SignupDestination(
 ) {
     val viewModel =
         viewModel {
-            SignupViewModel(dependencies.auth, dependencies.credentialRequester, dependencies.consentDocuments)
+            SignupViewModel(
+                dependencies.auth,
+                dependencies.credentialRequester,
+                dependencies.consentDocuments,
+                bodyWriter = dependencies.signupBody,
+            )
         }
     SignupRoute(viewModel = viewModel, onFinished = { onFinished(it == SignupResult.SIGNED_UP) })
 }
