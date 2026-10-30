@@ -20,6 +20,7 @@ internal object FeedbackTestRuns {
         account: TestAccount,
         id: String,
         aiConsentId: String? = AI_CONSENT_ID,
+        kind: String = "MAINTENANCE",
     ) {
         val consent = aiConsentId?.let { "'$it'" } ?: "NULL"
         account.db.openHelper.writableDatabase.execSQL(
@@ -31,11 +32,27 @@ internal object FeedbackTestRuns {
                 elapsed_ms, moving_ms, distance_meters, heart_rate_collected, intervals_present, completed, judgement_status,
                 promotion_applied, contract_version, start_local_revision, tracking_local_revision, report_local_revision,
                 judgement_local_revision)
-            VALUES ('$id', '${account.userId}', 'MAINTENANCE', 'PHONE', 1792368000000, 'PENDING', '[]', 'STAGE',
+            VALUES ('$id', '${account.userId}', '$kind', 'PHONE', 1792368000000, 'PENDING', '[]', 'STAGE',
                 'ladder', 5, 'DURATION', 1200000, 'DURATION', 'ladder', 5, 5, 'Asia/Seoul',
                 '2026-10-20', '2026-10-19', 65, 'DEFAULT', $consent, 1792369200000,
                 1200000, 1200000, 3000, 0, 0, 1, 'PENDING',
                 0, '1.1.0', 1, 1, 0, 0)
+            """.trimIndent(),
+        )
+    }
+
+    /** 003 측정 결과 행(최소 열). 무효면 서버가 요청을 만들지 않는다. */
+    fun insertMeasurement(
+        account: TestAccount,
+        runId: String,
+        valid: Boolean,
+    ) {
+        account.db.openHelper.writableDatabase.execSQL(
+            """
+            INSERT INTO measurement_results (id, user_id, run_id, type, configuration, sustained_ms, distance_meters,
+                end_reason, valid, invalid_reason, measured_at, axis)
+            VALUES ('m-$runId', '${account.userId}', '$runId', 'FIRST', 'COMFORTABLE', 600000, 1500,
+                'USER', ${if (valid) 1 else 0}, ${if (valid) "NULL" else "'TOO_SHORT'"}, 1792369200000, 'DURATION')
             """.trimIndent(),
         )
     }

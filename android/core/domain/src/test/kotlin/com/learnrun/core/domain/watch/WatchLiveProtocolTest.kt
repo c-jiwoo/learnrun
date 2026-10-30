@@ -247,11 +247,15 @@ class WatchLiveProtocolTest {
         }
 
         @Test
-        fun `심박 0도 지우지 않고 신뢰 못 함으로 낸다`() {
-            val sample = receiver.receive(packet(1, heartRate = 0))
+        fun `0 이하 심박은 비우고 packet seq와 케이던스는 처리한다`() {
+            for ((index, bpm) in listOf(0, -1).withIndex()) {
+                val input = packet(index.toLong(), heartRate = bpm)
+                val sample = receiver.receive(input)!!
 
-            assertEquals(0, sample?.heartRateBpm)
-            assertEquals(false, sample?.trusted)
+                assertNull(sample.heartRateBpm)
+                assertEquals(input.cadenceSpm, sample.cadenceSpm)
+                assertNull(receiver.receive(input))
+            }
         }
 
         @Test

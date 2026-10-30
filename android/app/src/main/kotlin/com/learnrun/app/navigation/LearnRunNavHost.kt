@@ -9,10 +9,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -1225,13 +1224,14 @@ private fun LearnRunBottomBar(
                 labelTestTag = NavigationTestTags.BOTTOM_TAB,
             )
         }
-    // 홈에서 단계 시트·잠긴 단계 안내·전체 여정이 떠 있으면 메뉴를 내려 그 화면이 아래까지 덮게 한다.
+    // 홈에서 단계 시트·잠긴 단계 안내·전체 여정이 떠 있으면 메뉴를 숨겨 그 화면이 아래까지 덮게 한다.
+    // 메뉴는 홈 위 레이어라 내려가는 동안 올라오는 시트 위에 겹쳐 보이므로, 숨길 때는 움직임 없이 바로 뺀다.
     val covered = StageHomeChrome.coversBottomBar && currentDestination?.route == LearnRunRoutes.STAGE
     val motion = LearnRunTheme.motion
     AnimatedVisibility(
         visible = !covered,
         enter = slideInVertically(motion.enter.tween()) { it } + fadeIn(motion.enter.tween()),
-        exit = slideOutVertically(motion.exit.tween()) { it } + fadeOut(motion.exit.tween()),
+        exit = ExitTransition.None,
     ) {
         LearnRunNavIsland(
             items = items,

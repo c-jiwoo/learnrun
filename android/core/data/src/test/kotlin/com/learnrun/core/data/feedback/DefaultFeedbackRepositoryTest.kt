@@ -101,6 +101,29 @@ class DefaultFeedbackRepositoryTest {
         }
 
     @Test
+    fun `기기 측정 결과가 무효면 서버 응답 없이 NOT_APPLICABLE이다`() =
+        runTest {
+            FeedbackTestRuns.insertMeasurement(account, runId.toString(), valid = false)
+            assertEquals(FeedbackView.Empty(FeedbackEmptyReason.NOT_APPLICABLE), repository.observe(runId).first())
+        }
+
+    @Test
+    fun `유효 측정 결과는 평소처럼 서버 상태를 보인다`() =
+        runTest {
+            FeedbackTestRuns.insertMeasurement(account, runId.toString(), valid = true)
+            assertEquals(FeedbackView.Waiting, repository.observe(runId).first())
+        }
+
+    @Test
+    fun `측정 run은 결과 화면에 AI 자리가 없고 다른 run은 있다`() =
+        runTest {
+            val assessment = Id(UUID.fromString("bbbbbbbb-bbbb-4bbb-8bbb-000000000002"))
+            FeedbackTestRuns.insert(account, assessment.toString(), kind = "ASSESSMENT")
+            assertEquals(false, repository.opensOnResultScreen(assessment))
+            assertEquals(true, repository.opensOnResultScreen(runId))
+        }
+
+    @Test
     fun `결과 화면 진입 시각은 처음 값을 돌려주고 문장 노출과 도움이 됐어요가 Ready에 반영된다`() =
         runTest {
             account.db.feedbackDao().upsertResult(entity(FeedbackStatusCode.GENERATED, listOf("잘 달렸어요.")))

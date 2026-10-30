@@ -97,8 +97,8 @@ interface RunSessionStore {
 
     /**
      * 종료 확정(001 RunRepository.finish) 뒤 세션 행을 지운다. 이미 끝난 run이면 확정은 건너뛰고 행만 지운다.
-     * 저장소가 잠시 안 돼 실패하면 행을 FINISHING으로 남겨 다음 실행 때 다시 시도한다(FR-004).
-     * 다시 해도 같은 값이면 매번 실패하는 오류(Validation·Conflict)는 행을 지우고 실패를 돌려준다. run은 마지막 중간 저장까지 남는다.
+     * 실패하면 검증 실패도 포함해 행과 실제 저장한 진행분을 FINISHING으로 남기고 실패를 돌려준다(FR-004).
+     * 호출자는 종료 직전 진행분을 먼저 checkpoint한다. 이 쓰기도 실패하면 마지막으로 성공한 저장 지점까지만 복구할 수 있다.
      * [holdUpload]는 001 RunRepository.finish에 그대로 넘긴다(009 짧은 기록 전송 보류, 같은 트랜잭션).
      */
     suspend fun finish(

@@ -218,10 +218,11 @@ class MainActivity : ComponentActivity() {
                 // 화면 밖에서 끝나 아직 결과로 보내지 않은 run도 달리기 화면으로 데려가 결과로 넘긴다(FR-004).
                 val finishedRun by runReader.finishedRun.collectAsStateWithLifecycle()
                 val recovery by runController.observeRecovery().collectAsStateWithLifecycle(initialValue = null)
+                val closingRecovery by runController.closingRecovery.collectAsStateWithLifecycle()
                 val openRun by openRunSignal.collectAsStateWithLifecycle()
                 val openPreRun by openPreRunSignal.collectAsStateWithLifecycle()
                 LaunchedEffect(userId) { if (userId != null) runController.checkRecovery() }
-                val runRequested = runSnapshot != null || recovery != null || finishedRun != null
+                val runRequested = runSnapshot != null || recovery != null || closingRecovery != null || finishedRun != null
                 // 열린 계정의 온보딩 완료 여부. 계정이 바뀌면 같은 Flow가 새 계정 값을 낸다(002 FR-024).
                 val onboardingCompleted = remember { onboarding.observeCompleted() }
                 // 로그인 전후로 재동의 게이트 안팎을 옮겨도 NavHost 상태(가입 직후 온보딩 이동 등)가 그대로 남게 movableContent로 둔다.
