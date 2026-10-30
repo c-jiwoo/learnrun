@@ -54,4 +54,10 @@
     <!-- 상단 바(LearnRunTopBar) 뒤로 버튼 -->
     <string name="top_bar_back">뒤로</string>
     <string name="heart_rate_sparse">심박이 드문드문 들어왔어요</string>
+    <string name="chart_interruption_summary">%1$s–%2$s · %3$s · %4$d초</string>
+    <string name="chart_interruption_paused">일시정지</string>
+    <string name="chart_interruption_missing">측정 끊김</string>
+    <string name="chart_interruption_pause_hint">일시정지 · 측정값 없음. 멈춘 구간은 선으로 연결하지 않아요.</string>
+    <string name="chart_interruption_missing_hint">측정 끊김 · 측정값 없음. 점선은 측정값 없이 앞뒤를 연결한 표시예요.</string>
+    <string name="chart_interruption_select_hint">구간을 누르면 측정 상태를 확인할 수 있어요.</string>
 </resources>

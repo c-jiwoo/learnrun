@@ -28,7 +28,23 @@ data class LineChartSeries(
     val points: List<ChartPoint>,
     val connectPoints: Boolean = true,
     val color: ChartColor = ChartColor.PRIMARY,
+    val smooth: Boolean = false,
 )
+
+enum class ChartInterruptionKind { MISSING, PAUSED }
+
+/** 표시용 공백. bridge는 측정값이 아닌 연결선으로만 쓰고 커서 값에는 사용하지 않는다. */
+data class ChartInterruption(
+    val start: Double,
+    val end: Double,
+    val kind: ChartInterruptionKind,
+    val bridgeStart: ChartPoint? = null,
+    val bridgeEnd: ChartPoint? = null,
+) {
+    init {
+        require(start.isFinite() && end.isFinite() && start < end)
+    }
+}
 
 data class BarChartItem(
     val label: String,

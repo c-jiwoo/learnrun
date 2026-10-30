@@ -1,0 +1,89 @@
+package com.learnrun.feature.report.charts
+
+import com.learnrun.core.designsystem.chart.ChartInterruptionKind
+import com.learnrun.core.domain.report.chart.Band
+import com.learnrun.core.domain.report.chart.BandKind
+import com.learnrun.core.domain.report.chart.ChartData
+import com.learnrun.core.domain.report.chart.ChartPoint
+import com.learnrun.core.domain.report.chart.Metric
+import com.learnrun.core.domain.report.chart.Series
+import com.learnrun.core.domain.report.chart.TimeRange
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import java.time.Instant
+
+class MetricChartMappingTest {
+    private val start = Instant.parse("2026-10-30T00:00:00Z")
+
+    private fun at(seconds: Long) = start.plusSeconds(seconds)
+
+    private fun series(
+        metric: Metric = Metric.PACE,
+        gap: TimeRange? = TimeRange(at(20), at(40)),
+    ): Series {
+        val points = (0L..60L step 10).map { ChartPoint(at(it), 360.0 + it) }
+        return Series(metric, points, points, listOfNotNull(gap))
+    }
+
+    private fun data(
+        series: Series,
+        bands: List<Band> = emptyList(),
+    ) = ChartData(mapOf(series.metric to series), bands, TimeRange(start, at(60)))
+
+    @Test
+    fun `신호 공백은 점선만 연결하고 정상 지표와 원본 값은 유지한다`() {
+        val pace = series()
+        val data = data(pace)
+        val gap = data.interruptions(pace).single()
+        assertEquals(ChartInterruptionKind.MISSING, gap.kind)
+        assertEquals(20.0, gap.bridgeStart!!.x)
+        assertEquals(40.0, gap.bridgeEnd!!.x)
+        assertNull(pace.valueAt(at(30)))
+        assertEquals(7, pace.raw.size)
+        assertTrue(data.lineSeries(pace, "페이스").smooth)
+        assertFalse(data.lineSeries(pace, "페이스").points.any { it.x == 30.0 && it.y != null })
+        assertTrue(data.interruptions(series(Metric.CADENCE, null)).isEmpty())
+    }
+
+    @Test
+    fun `공백과 정지가 겹치면 정지를 우선하고 정지를 가로지르는 점선은 만들지 않는다`() {
+        val series = series()
+        val data = data(series, listOf(Band(BandKind.PAUSE, at(25), at(35))))
+        val ranges = data.interruptions(series)
+        assertEquals(
+            listOf(ChartInterruptionKind.MISSING, ChartInterruptionKind.PAUSED, ChartInterruptionKind.MISSING),
+            ranges.map { it.kind },
+        )
+        assertEquals(listOf(20.0 to 25.0, 25.0 to 35.0, 35.0 to 40.0), ranges.map { it.start to it.end })
+        assertTrue(ranges.all { it.bridgeStart == null && it.bridgeEnd == null })
+        assertFalse(data.lineSeries(series, "페이스").points.any { it.x == 30.0 && it.y != null })
+    }
+
+    @Test
+    fun `양 끝값이 없으면 구간 안내만 남기고 측정값을 보충하면 공백이 사라진다`() {
+        val points = listOf(ChartPoint(at(20), 360.0), ChartPoint(at(40), 370.0))
+        val partial = Series(Metric.HEART_RATE, points, points, emptyList())
+        val ranges = data(partial).interruptions(partial)
+        assertEquals(listOf(0.0 to 20.0, 40.0 to 60.0), ranges.map { it.start to it.end })
+        assertTrue(ranges.all { it.bridgeStart == null && it.bridgeEnd == null })
+        val missing = series()
+        assertEquals(1, data(missing).interruptions(missing).size)
+        val filled = missing.copy(gaps = emptyList())
+        assertTrue(data(filled).interruptions(filled).isEmpty())
+    }
+
+    @Test
+    fun `맞닿은 정지는 합치고 정지 중 샘플도 실선에서 제외한다`() {
+        val series = series(gap = null)
+        val data = data(series, listOf(Band(BandKind.PAUSE, at(10), at(20)), Band(BandKind.PAUSE, at(20), at(40))))
+        val gap = data.interruptions(series).single()
+        assertEquals(10.0, gap.start)
+        assertEquals(40.0, gap.end)
+        assertEquals(ChartInterruptionKind.PAUSED, gap.kind)
+        assertNull(gap.bridgeStart)
+        assertFalse(data.lineSeries(series, "페이스").points.any { it.x in listOf(20.0, 30.0) && it.y != null })
+    }
+}

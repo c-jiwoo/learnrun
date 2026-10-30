@@ -189,6 +189,8 @@ Epic: S15P31E104-180
 - [x] T066 [US4] 쌓인 차트와 공유 커서 구현: 확장한 `LineChart`를 지표별로 쌓고 지표별 y축, 누르기·끌기 위치를 `cursorAt` 하나로 공유, 선 `Path`는 데이터 변경 때만 생성, 커서는 `drawWithContent` 위 레이어만 다시 그림 (`android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/chart/SyncedMetricCharts.kt`)
 - [x] T067 [US4] "자세히 보기" 지표 그래프 화면 구현과 결과 화면·011 상세 진입 연결, Room 갱신 시 늦게 온 심박 구간만 다시 그림 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/charts/MetricDetailScreen.kt`)
 
+- [x] T094 [US4] 측정 공백 점선·일시정지 구분과 부드러운 곡선을 구현하고 경계·커서·심박 보충을 테스트 및 에뮬레이터로 확인한다 (`android/core/designsystem/`, `android/feature/report/`) (T064·T065·T066·T067 변경) (S15P31E104-386)
+
 **Checkpoint**: 결과 화면과 011 상세에서 같은 그래프가 열린다.
 
 ---

@@ -85,7 +85,11 @@ internal fun reportGroup() =
                 PrototypeScreen(
                     title = R.string.debug_screens_metrics,
                     figmaNodes = listOf("238:2"),
-                    states = listOf(screenState("지표 그래프 (238:2)") { modifier -> Metrics(modifier) }),
+                    states =
+                        listOf(
+                            screenState("지표 그래프 (238:2)") { modifier -> Metrics(modifier) },
+                            screenState("측정 끊김·일시정지") { modifier -> Metrics(modifier, interruptedChartData, 237.0) },
+                        ),
                 ),
                 PrototypeScreen(
                     title = R.string.debug_screens_record_card,
@@ -315,12 +319,39 @@ private val chartData: ChartData by lazy {
     )
 }
 
+// 신호 공백과 정지를 같은 화면에서 비교하는 debug 전용 표본. 저장된 기록은 바꾸지 않는다.
+private val interruptedChartData: ChartData by lazy {
+    val end = chartStart.plusSeconds(600)
+    val missing = TimeRange(chartStart.plusSeconds(230), chartStart.plusSeconds(243))
+    chartData.copy(
+        series =
+            chartData.series.mapValues { (metric, series) ->
+                val gaps = if (metric == Metric.PACE || metric == Metric.GAP) listOf(missing) else emptyList()
+                val points =
+                    series.raw.filter { point ->
+                        point.at <= end && gaps.none { point.at > it.start && point.at < it.end }
+                    }
+                series.copy(display = points, raw = points, gaps = gaps)
+            },
+        bands =
+            listOf(
+                Band(BandKind.TARGET_RANGE, chartStart, end, ValueRange(455.0, 485.0)),
+                Band(BandKind.PAUSE, chartStart.plusSeconds(360), chartStart.plusSeconds(390)),
+            ),
+        timeAxis = TimeRange(chartStart, end),
+    )
+}
+
 @Composable
-private fun Metrics(modifier: Modifier) {
+private fun Metrics(
+    modifier: Modifier,
+    data: ChartData = chartData,
+    initialSeconds: Double = 14.0 * 60,
+) {
     // 14분 지점을 누른 채로 둔다.
-    val cursor = rememberChartCursorState(initial = 14.0 * 60)
+    val cursor = rememberChartCursorState(initial = initialSeconds)
     MetricDetailScreen(
-        state = MetricDetailUiState.Ready(chartData, heartRateRecorded = true),
+        state = MetricDetailUiState.Ready(data, heartRateRecorded = true),
         onBack = {},
         cursor = cursor,
         modifier = modifier,

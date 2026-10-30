@@ -8,9 +8,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
@@ -189,5 +191,29 @@ class MetricDetailScreenTest {
         // 10~15분 빈 구간 30초 점 9개가 채워지고 끊겼던 선이 이어진다.
         assertEquals(before + 10, after)
         assertEquals(paceBefore, chart(Metric.PACE).fetchSemanticsNode().config[ChartSemantics.SegmentCount])
+    }
+
+    @Test
+    fun `측정 공백을 누르면 수치 대신 사유를 보이고 다른 지표 값은 유지한다`() {
+        show(MetricDetailUiState.Ready(data(), heartRateRecorded = true))
+        chart(Metric.HEART_RATE).performScrollTo()
+        val plot = chart(Metric.HEART_RATE).fetchSemanticsNode().config[ChartSemantics.PlotBounds]
+        chart(Metric.HEART_RATE).performTouchInput { click(Offset(plot.left + plot.width * 0.3f, plot.center.y)) }
+        compose.waitForIdle()
+        value(Metric.HEART_RATE).assertTextEquals("값 없음")
+        value(Metric.CADENCE).assertTextEquals("170 spm")
+        compose.onAllNodesWithText("측정 끊김 · 측정값 없음", substring = true, useUnmergedTree = true).assertCountEquals(1)
+    }
+
+    @Test
+    fun `일시정지 중에는 측정점이 남아 있어도 숫자 대신 정지 사유를 표시한다`() {
+        show(MetricDetailUiState.Ready(data(), heartRateRecorded = true))
+        chart(Metric.PACE).performScrollTo()
+        val plot = chart(Metric.PACE).fetchSemanticsNode().config[ChartSemantics.PlotBounds]
+        chart(Metric.PACE).performTouchInput { click(Offset(plot.left + plot.width * (30.5f / 40), plot.center.y)) }
+        compose.waitForIdle()
+        value(Metric.PACE).assertTextEquals("값 없음")
+        value(Metric.CADENCE).assertTextEquals("값 없음")
+        compose.onAllNodesWithText("일시정지 · 측정값 없음", substring = true, useUnmergedTree = true).assertCountEquals(5)
     }
 }

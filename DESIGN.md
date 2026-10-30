@@ -505,3 +505,7 @@ tailnet 전용 어드민 웹(`web/app/(console)/admin`)은 Figma 시안 없이 �
 - 모션 값은 화면별로 하드코딩하지 않고 위 토큰을 쓴다. 없는 값은 이 표와 `LearnRunMotion.kt`에 먼저 추가한다.
 - 과한 애니메이션은 쓰지 않는다. 달리는 중 숫자와 상태를 읽는 데 방해가 되지 않게 한다.
 - 시스템 '애니메이션 삭제' 설정은 Compose 기본 동작을 따른다(길이가 0이 되어 바로 끝 상태로 간다).
+
+### 그래프 측정 공백·정지 표현 (S15P31E104-386)
+
+정상 지표 선은 측정점 사이 범위를 넘지 않는 곡선으로 그린다. 측정 공백은 `ChartBandColor.CAUTION` 배경과 `colors.textSecondary` 점선을 쓰며, 점선 길이는 `spacing.sm`, 간격은 `spacing.xs`, 두께는 `sizes.chartStroke`다. 일시정지는 `ChartBandColor.MUTED` 배경과 기존 pause 아이콘을 쓰고 선은 연결하지 않는다. 구간 안내는 `typography.caption`, 아이콘은 `sizes.iconSmall`, 행 간격은 `spacing.xs`를 쓴다. 각 지표 아래에 구간 시각·지속 시간과 원인을 표시하고, 선택한 구간의 사유는 숫자 행 아래에 같은 본문 스타일로 표시한다. 점선은 실제 측정값이 아니며 한쪽 끝 측정값이 없거나 사이에 정지가 있으면 연결하지 않는다.

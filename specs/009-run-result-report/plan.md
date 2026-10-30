@@ -115,3 +115,7 @@ server/src/test/resources/elevation/   # 샘플 GeoTIFF 타일(서울 일부·�
 **Structure Decision**: 계산은 모두 `core/domain/report`의 순수 함수다. GAP 계산식은 006 `GapCalculator`를 부르고 따로 두지 않는다. 004·010·011은 `feature/report`를 import하지 않고 001 `RunRecord`와 `core/domain/report`의 공개 계약만 읽는다. 선·막대 기본형은 011이 `core/designsystem/chart`에 만들고, 009는 그 위에 `SyncedMetricCharts`를 만들며 경로 그림 인터페이스(`RouteMapRenderer`)와 fallback(`RouteCanvas`)도 011이 같이 쓰므로 `core/designsystem`에 두고, SDK 의존이 있는 `KakaoRouteMap`은 `feature/report`에 둬서 `core/designsystem`이 카카오 SDK에 의존하지 않게 한다. 종료 처리 순서(`FinalizeRunResultUseCase`)는 009가 소유하고, 확정 `gapSplits`를 한 번 쓴 뒤 008의 `FatigueFinalizer.finish(runId)`와 004의 `StageRepository.finalizeJudgement`를 port로 호출한다. 서버는 report 영역을 다시 계산하지 않고 `ReportConsistencyValidator`로 값 사이 관계(비율 ↔ 통과 ↔ 실측 기록 ↔ 목표 기록)만 검사해 어긋나면 422로 거절한다.
 
 짧은 기록 전송 보류는 006이 이미 dev에 머지된 종료 처리(`RunEngine`·`RunRecovery`)와 001 `RunRepository.finish`·`SyncCoordinator`를 고친다. 판정 규칙(`ShortRunPolicy`)은 009가 소유하고, 006은 종료 저장 트랜잭션에서 이 함수를 불러 hold 행을 함께 쓴다. 해제·버리기는 009 결과 화면과 앱 시작 처리가 맡는다([research.md](research.md) 15절).
+
+## US4 변경: 측정 공백·일시정지 (2026-10-30, S15P31E104-386)
+
+기존 Series.gaps와 PAUSE 띠를 조합해 지표별 표시 구간을 만든다. 겹치면 정지를 우선하고 정지 양쪽은 연결하지 않는다. 표시용 점선은 원본·커서 조회에 추가하지 않는다. 공용 차트에 구간 배경·점선·원인 안내를 추가하고, 정상 선은 범위를 넘지 않는 cubic 곡선을 선택적으로 적용한다. 기존 성장세 차트는 직선을 유지한다. 점선 양 끝값 없음, 정지 중첩, 지표별 신호 공백, 심박 보충을 매핑·UI 테스트로 검증한다. 원본과 저장 스키마는 변경하지 않는다. 헌법 확인: 변경 Task와 기존 Epic 연결, 사용자 승인 완료, 최신 origin/dev 기반 별도 브랜치, 기존 로컬 변경 보존.

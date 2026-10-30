@@ -178,16 +178,18 @@ private fun metricChart(
             }
         }
     val yBands = if (metric == Metric.PACE) data.paceBands() else emptyList()
-    return remember(series, data.timeAxis, yBands, title, format) {
+    val interruptions = remember(series, data.bands, data.timeAxis) { data.interruptions(series) }
+    return remember(series, data.timeAxis, yBands, interruptions, title, format) {
         SyncedMetricChart(
             key = metric.name,
             title = title,
-            series = series?.let { listOf(data.lineSeries(it, title).copy(color = metric.chartColor())) } ?: emptyList(),
+            series = series?.let { listOf(data.lineSeries(it, title, interruptions).copy(color = metric.chartColor())) } ?: emptyList(),
             contentDescription = graph,
             yAxis = ChartAxis(formatter = format),
             yBands = yBands,
             emptyText = none,
             accent = metric.chartColor(),
+            interruptions = interruptions,
             // 커서 값은 줄인 점이 아니라 원본에서 찾는다(FR-026).
             valueAt = { seconds -> series?.valueAt(data.instantAt(seconds))?.value?.let(format) },
         )
