@@ -13,10 +13,10 @@
     <string name="engagement_goal_card_flags">깃발 %1$d개 모았어요</string>
     <string name="engagement_goal_card_title">이번 주 목표를 채웠어요</string>
     <string name="engagement_goal_card_streak">연속 %1$d주가 됐어요</string>
-    <string name="engagement_goal_card_reminder_rest">이번 주 달리기 알림은 쉬어요</string>
+    <string name="engagement_goal_card_reminder_rest">이번 주 러닝 알림은 쉬어요</string>
     <string name="engagement_goal_card_dismiss">닫기</string>
     <!-- 알림 설정(012 FR-020·FR-021·FR-026, 시안 182~185:2). -->
-    <string name="engagement_reminder_title">달리기 알림</string>
+    <string name="engagement_reminder_title">러닝 알림</string>
     <string name="engagement_reminder_back">뒤로</string>
     <string name="engagement_reminder_off">꺼져 있어요. 켜면 고른 요일에 알려 드려요</string>
     <string name="engagement_reminder_next">다음 알림: %1$s</string>
@@ -41,7 +41,7 @@
     <string name="engagement_reminder_time_cancel">취소</string>
     <string name="engagement_reminder_save_failed">저장하지 못했어요. 다시 해 주세요</string>
     <!-- 온보딩 마지막 단계 달리기 알림(012 FR-020, 시안 210:2). 제목은 spec 문구다(docs/design/screens.md). -->
-    <string name="engagement_prompt_title">달리기 알림을 받을까요?</string>
+    <string name="engagement_prompt_title">러닝 알림을 받을까요?</string>
     <string name="engagement_prompt_body">고른 요일에 한 번만 알려 드려요. 설정에서 언제든 바꿀 수 있어요.</string>
     <string name="engagement_prompt_time">시간</string>
     <string name="engagement_prompt_days">요일</string>

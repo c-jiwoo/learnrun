@@ -9,8 +9,8 @@
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
 | variant | `DEFAULT` / `WALK_RUN` | `experience=NEW`면 WALK_RUN(FR-003). |
-| source | `PLACEMENT` / `USER_SELECTED` | 004 배치로 인터벌인 회차 / 기록 유지 자리에서 사용자가 고름. |
-| stageTargetPace | PaceRange | 이번 달리기 선택 단계의 범위. `RunStartSnapshot.targetPace`와 같다. |
+| source | `PLACEMENT` / `USER_SELECTED` | 004 배치로 인터벌인 러닝 / 기록 유지 자리에서 사용자가 고름. |
+| stageTargetPace | PaceRange | 이번 러닝 선택 스테이지의 범위. `RunStartSnapshot.targetPace`와 같다. |
 | heartRateBasis | `{maxHeartRate:Int, estimated:Boolean}`? | 휴대폰+워치만. 013 FR-031 값. |
 | segments | List<IntervalSegmentPlan> | 순서대로 1개 이상. 기본 14개. |
 | ruleVersion | String | `interval-1`. |
@@ -50,8 +50,8 @@
 PLANNED ──이전 구간 종료──▶ ACTIVE
 ACTIVE ──이동 시간이 계획 길이에 닿음──▶ DONE ──▶ 다음 구간 ACTIVE
 ACTIVE(FAST) ──008 과강도──▶ CUT ──▶ RECOVERY ACTIVE
-ACTIVE ──달리기 종료──▶ UNFINISHED
-PLANNED ──달리기 종료──▶ PLANNED (실제 값 null로 저장)
+ACTIVE ──러닝 종료──▶ UNFINISHED
+PLANNED ──러닝 종료──▶ PLANNED (실제 값 null로 저장)
 COOLDOWN DONE ──▶ 인터벌 끝, 기록은 사용자가 끝낼 때까지 계속(판정 밖)
 ```
 
@@ -73,7 +73,7 @@ COOLDOWN DONE ──▶ 인터벌 끝, 기록은 사용자가 끝낼 때까지 �
 
 ## 4. 인터벌 요약 — IntervalSummary (001 계약 1.1.0)
 
-저장: 001 1.1.0 `tracking.intervalSummary`(Room `run_interval_summaries`·`run_interval_adjustments`, 서버 tracking JSONB). 인터벌 달리기에만 있고 다른 종류는 null이다. 작성자는 휴대폰 tracking(종료 시 007 정책 `finalize`)이다.
+저장: 001 1.1.0 `tracking.intervalSummary`(Room `run_interval_summaries`·`run_interval_adjustments`, 서버 tracking JSONB). 인터벌 러닝에만 있고 다른 종류는 null이다. 작성자는 휴대폰 tracking(종료 시 007 정책 `finalize`)이다.
 
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |

@@ -66,7 +66,7 @@ feature는 `Ask`면 `friend.share_prompt` 문구의 `LearnRunConfirmDialog`를 �
 | --- | --- | --- |
 | `FriendsHomeScreen` | `friends`(탭) | 내 코드, "코드 복사"·"링크 공유"(OS 공유 시트), "친구 추가", 받은 요청(수락·거절·차단), 보낸 요청("요청 보냄"), 친구 목록(삭제·차단, 확인 dialog), 친구 수/상한. 친구 기록·스테이지는 보여 주지 않는다(spec FR-016·FR-023). |
 | `AddFriendScreen` | `friends/add?code={code}` | 코드 입력(8자, 자동 대문자), 결과 문구(research R8). 링크로 들어오면 코드가 채워져 있다. |
-| `FriendSettingsScreen` | `settings/friends` | "내 달리기 알리기", "친구 달리기 알림 받기"(`LearnRunToggle`), 알림 권한·채널이 꺼져 있으면 수신 항목 옆 안내와 OS 설정 이동(spec FR-022), "차단 목록", "친구 코드 다시 만들기"(확인 dialog). |
+| `FriendSettingsScreen` | `settings/friends` | "내 러닝 알리기", "친구 러닝 알림 받기"(`LearnRunToggle`), 알림 권한·채널이 꺼져 있으면 수신 항목 옆 안내와 OS 설정 이동(spec FR-022), "차단 목록", "친구 코드 다시 만들기"(확인 dialog). |
 | `BlockedPeersScreen` | `settings/friends/blocks` | 차단 목록, 해제(확인 dialog). |
 
 designsystem에 없는 공용 UI(텍스트 입력, 목록 행, 빈 상태)는 `core/designsystem`에 먼저 추가하고 상태별 `@Preview`를 붙인다(`AGENTS.md` 화면 규칙). 2026-10-23 기준 `docs/design/screens.md`에 친구 화면 Figma 노드가 없다. 화면 구현 phase 전에 디자인을 받아 `screens.md`에 노드를 적는다(확인 필요).

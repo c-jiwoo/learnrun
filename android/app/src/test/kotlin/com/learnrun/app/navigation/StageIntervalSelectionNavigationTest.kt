@@ -41,16 +41,16 @@ class StageIntervalSelectionNavigationTest {
         selectStage(5)
         composeRule.onNodeWithTag("stage_selection_interval").assertIsOn()
         composeRule.onNodeWithTag("stage_selection_maintenance").assertIsSelected()
-        composeRule.onNodeWithTag("stage_selection_current_stage").assertTextContains("현재 6단계")
+        composeRule.onNodeWithTag("stage_selection_current_stage").assertTextContains("현재 스테이지 6")
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("20분")
 
         toggleInterval(checked = false)
         composeRule.onNodeWithTag("stage_selection_interval").assertIsOff()
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 달리기: 5단계")
+        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 러닝: 스테이지 5")
         toggleInterval(checked = true)
         composeRule.onNodeWithTag("stage_selection_challenge").performScrollTo().performClick()
         composeRule.onNodeWithTag("stage_selection_interval").assertDoesNotExist()
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("도전 대상: 7단계")
+        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("도전 대상: 스테이지 7")
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("24분")
 
         composeRule.runOnUiThread { navController.popBackStack() }
@@ -60,17 +60,17 @@ class StageIntervalSelectionNavigationTest {
             .assertTextContains("1번째", substring = true)
             .assertContentDescriptionContains("0회 완료, 목표 3회", substring = true)
         closeSheet()
-        composeRule.onNodeWithTag("stage_current_stage").assertTextContains("현재 6단계")
+        composeRule.onNodeWithTag("stage_current_stage").assertTextContains("현재 스테이지 6")
         openStageStart()
         composeRule.onNodeWithTag("stage_selection_interval").assertIsOff()
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 달리기: 6단계")
+        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 러닝: 스테이지 6")
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("22분")
         toggleInterval(checked = true)
         selectStage(5)
         composeRule.runOnUiThread { navController.popBackStack() }
         openStageStart()
         composeRule.onNodeWithTag("stage_selection_interval").assertIsOff()
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 달리기: 6단계")
+        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 러닝: 스테이지 6")
     }
 
     @Test

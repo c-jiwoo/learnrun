@@ -1,6 +1,6 @@
 Epic: S15P31E104-139
 
-# Tasks: 달리기 전 준비 — 체크인·GPS·날씨
+# Tasks: 러닝 전 준비 — 체크인·GPS·날씨
 
 **Input**: `specs/005-pre-run-checkin/`의 spec.md, plan.md, research.md, data-model.md, contracts/, quickstart.md
 
@@ -54,16 +54,16 @@ Epic: S15P31E104-139
 
 ---
 
-## Phase 3: User Story 1 - 오늘의 달리기를 확인하고 체크인한다 (Priority: P1) 🎯 MVP (S15P31E104-145)
+## Phase 3: User Story 1 - 오늘의 러닝을 확인하고 체크인한다 (Priority: P1) 🎯 MVP (S15P31E104-145)
 
-**Goal**: 시작 화면에서 오늘의 달리기 종류·목표·페이스·이번 주 몇 번째인지 보여 주고, 종류·단계를 고르고(인터벌이면 007 구역을 펼치고), 통증·피로도 체크인을 받아 006 시작 요청에 넣는다. 측정 모드는 체크인 없이 003 안내 카드를 위에 둔다.
+**Goal**: 시작 화면에서 오늘의 러닝 종류·목표·페이스·이번 주 몇 번째인지 보여 주고, 종류·스테이지를 고르고(인터벌이면 007 구역을 펼치고), 통증·피로도 체크인을 받아 006 시작 요청에 넣는다. 측정 모드는 체크인 없이 003 안내 카드를 위에 둔다.
 
-**Independent Test**: 001 스테이지 상태 샘플(004 `STAGE_WEEK_3X_FRESH`)로 시작 화면을 열어 오늘의 달리기와 목표가 보이고, 체크인 두 문항을 답하면 001 체크인으로 `RunStartRequest`에 들어가는지 확인. 004·006 없이 fake만으로 검증한다
+**Independent Test**: 001 스테이지 상태 샘플(004 `STAGE_WEEK_3X_FRESH`)로 시작 화면을 열어 오늘의 러닝과 목표가 보이고, 체크인 두 문항을 답하면 001 체크인으로 `RunStartRequest`에 들어가는지 확인. 004·006 없이 fake만으로 검증한다
 
 ### Tests for User Story 1
 
 - [x] T014 [P] [US1] `PreRunValidator` 테스트: 통증·피로도 중 하나라도 없으면 진행 불가, 통증 있음·부위 없음·피로도 3이면 진행 가능, 통증 없음으로 바꾸면 부위 비움, 측정 모드는 필수 조건 미적용(FR-005, FR-006, Edge Cases) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/prerun/PreRunValidatorTest.kt)
-- [x] T015 [P] [US1] `PreRunStartRequestFactory` 테스트: 스테이지 요청에 checkIn(`CheckInInput`, `painAreas`를 정해진 순서의 목록으로)·selection·`preparedPlanVersion`이 들어가고 `policy`가 STAGE, 인터벌이면 `policy = INTERVAL`·`policyInput = IntervalPlan`, 측정 요청은 003 `AssessmentStartMapper` 결과(`goalSnapshot`)를 쓰고 `selection = null`·`checkIn = null`·`policy = ASSESSMENT`·`policyInput = NoPolicyInput`, 현재 6단계에서 5단계 유지 선택 시 `Lower(5)`로 넘어가 fake `prepareStart` 결과가 selected=5·current=6, 같은 draftId로 두 번 시작하지 않음(US1-8, FR-032, prerun-handoff 1.2.0 §3) (android/feature/prerun/src/test/kotlin/com/learnrun/feature/prerun/usecase/PreRunStartRequestFactoryTest.kt) 검증: 요청 필드·측정/인터벌 매핑·PHONE 위치/GPS 차단과 StartRun 중복 방지를 확인했다. 기존 InMemoryStageRepository는 그대로 두고 테스트 경계의 prepareStart만 실제 ResolveRunSelection으로 보완해 selected=5·current=6 snapshot을 검증한다. 실제 Room·006 연동은 Polish에서 확인한다.
+- [x] T015 [P] [US1] `PreRunStartRequestFactory` 테스트: 스테이지 요청에 checkIn(`CheckInInput`, `painAreas`를 정해진 순서의 목록으로)·selection·`preparedPlanVersion`이 들어가고 `policy`가 STAGE, 인터벌이면 `policy = INTERVAL`·`policyInput = IntervalPlan`, 측정 요청은 003 `AssessmentStartMapper` 결과(`goalSnapshot`)를 쓰고 `selection = null`·`checkIn = null`·`policy = ASSESSMENT`·`policyInput = NoPolicyInput`, 현재 스테이지 6에서 스테이지 5 유지 선택 시 `Lower(5)`로 넘어가 fake `prepareStart` 결과가 selected=5·current=6, 같은 draftId로 두 번 시작하지 않음(US1-8, FR-032, prerun-handoff 1.2.0 §3) (android/feature/prerun/src/test/kotlin/com/learnrun/feature/prerun/usecase/PreRunStartRequestFactoryTest.kt) 검증: 요청 필드·측정/인터벌 매핑·PHONE 위치/GPS 차단과 StartRun 중복 방지를 확인했다. 기존 InMemoryStageRepository는 그대로 두고 테스트 경계의 prepareStart만 실제 ResolveRunSelection으로 보완해 selected=5·current=6 snapshot을 검증한다. 실제 Room·006 연동은 Polish에서 확인한다.
 - [x] T016 [P] [US1] Compose UI test: 종류·목표·페이스·"이번 주 n번째"가 첫 화면에 보임, 통증 있음이면 부위 목록이 펼쳐지고 복수 선택, 통증 안내는 이 준비에서 한 번만, 피로도 없이 다음을 누르면 안내 후 막힘, 측정 모드는 맨 위 `assessmentGuide` slot·체크인과 종류 선택 없음(US1-1~5·7, SC-005) (android/feature/prerun/src/test/kotlin/com/learnrun/feature/prerun/CheckInFlowTest.kt) 기기 없이 Robolectric Compose 테스트로 검증한다. 측정 화면 숨김은 PreRunScreenSkeletonTest, 실제 안내 카드 상단 배치는 app의 PreRunAssessmentNavigationTest에서 함께 확인한다.
 - [x] T017 [P] [US1] `ObservePreRunState` 화면 분기 테스트: `NEEDS_ONBOARDING` → `REDIRECT_ONBOARDING`(002), 스테이지 진입인데 `NEEDS_FIRST_ASSESSMENT` → 측정 모드(FIRST), `NEEDS_LADDER_SELECTION` → `REDIRECT_LADDER_SELECTION`(003 결과 화면 선택), 스테이지 상태가 없어도 측정 진입은 측정 모드로 열림(FR-004) (android/feature/prerun/src/test/kotlin/com/learnrun/feature/prerun/usecase/ObservePreRunStateTest.kt)
 - [x] T018 [P] [US1] 측정 모드 인터벌 차단 테스트: 측정 모드에서는 종류 선택과 `intervalSection`이 없고, `PreRunStartRequestFactory`가 ASSESSMENT에 INTERVAL 정책을 붙이지 않으며 인터벌 구성을 만들지 않는다(FR-003) (android/feature/prerun/src/test/kotlin/com/learnrun/feature/prerun/PreRunScreenSkeletonTest.kt, android/feature/prerun/src/test/kotlin/com/learnrun/feature/prerun/usecase/PreRunStartRequestFactoryTest.kt)
@@ -72,15 +72,15 @@ Epic: S15P31E104-139
 
 - [x] T019 [US1] `PreRunValidator`를 구현한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/prerun/PreRunValidator.kt)
 - [x] T020 [US1] `ObservePreRunState`에 화면 분기(FR-004), `todayPlan`, `resolvedTarget`, `weekOrdinal = completedRuns + 1`, 측정 모드의 `assessmentPlan`(003 `AssessmentPlanFactory.create(profile, stage)`, 실패면 오류 표시)을 채운다. 004 계획은 `TodayRunPlanReader`로 받는다. T013 이후 측정 진입(`run-start/assessment/first`·`reassessment`)은 `assessmentPlan`이 비어 있어 003 안내 카드 없이 열리고, 이전 자리 화면의 "첫 측정 준비"·"재측정 준비" 제목도 없다. 이 task에서 plan을 채우면 카드가 화면 맨 위에 나온다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/ObservePreRunState.kt) 진행: 순수 상태 조립과 T017 테스트는 완료했다. 앱의 profile·stage flow 주입과 FIRST·REASSESSMENT 안내 카드 연결도 완료했다(T024). 온보딩·FIRST·사다리 선택 redirect와 오류 표시도 연결했다. 사다리 선택은 저장된 PendingAssessment가 있을 때만 결과 경로로 이동하고, 없으면 오류를 표시한다.
-- [x] T021 [US1] `TodayRunCard`에 종류·목표(시간·거리·목표 기록)·목표 페이스 범위·이번 주 회차와 재측정 교체 미리보기(`pendingReplacement`)를 보여 주고, `selectionPanel` slot에서 받은 종류·단계를 draft(`selectionKind`, `selectionLowerStage`)에 저장한다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/section/TodayRunCard.kt)
+- [x] T021 [US1] `TodayRunCard`에 종류·목표(시간·거리·목표 기록)·목표 페이스 범위·이번 주 러닝과 재측정 교체 미리보기(`pendingReplacement`)를 보여 주고, `selectionPanel` slot에서 받은 종류·단계를 draft(`selectionKind`, `selectionLowerStage`)에 저장한다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/section/TodayRunCard.kt)
 - [x] T022 [US1] app 모듈 `LearnRunNavHost`의 `selectionPanel` slot에 004 `RunSelectionPanel(plan, selection, onSelectionChange, onReassess)`을 넣고 `onReassess`는 003 재측정 route로 잇는다. 지금 `StageStartPlaceholder`가 하던 기본 선택 복원 처리는 005 ViewModel로 옮긴다. T013에서 slot 연결·`onReassess` 연결·선택 복원(무효 선택 비우기 포함)까지 끝났다. 고른 선택을 draft(`selectionKind`·`selectionLowerStage`)에서 복원하는 연결과 실제 앱의 재진입 테스트까지 완료했다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 - [x] T023 [US1] `CheckInSection`(통증 있음·없음, 부위 복수 선택, 피로도 1~5, 통증 안내 한 번)과 `SaveCheckIn` use case를 만든다. `checkInCompletedAt`과 `painNoticeShownAt`을 draft에 남긴다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/section/CheckInSection.kt, android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/SaveCheckIn.kt)
 - [x] T024 [US1] 측정 모드: 화면 맨 위 `assessmentGuide` slot에 003 `FirstAssessmentGuideCard(plan)`을 붙이고(app 모듈 slot 연결은 T013에서 끝남, 카드 내용 확인은 003이 한다) 체크인·종류 선택을 숨기며, 스테이지 순서와 목표 페이스 범위를 보여 주지 않는다(US1-7, FR-001, FR-002, FR-003). 화면 테스트에서는 측정 진입(FIRST·REASSESSMENT) 모두 안내 카드가 실제로 맨 위에 보이는지 확인한다(profile·stage port를 앱에서 주입해 두 진입 모두 검증함) (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/PreRunScreen.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
-- [x] T025 [US1] 인터벌 구역: 선택 종류가 INTERVAL이면 ViewModel이 007 `IntervalPlanner.build(IntervalPlanInput)`로 `IntervalPlan`을 만들어 `intervalSection` slot(007 `IntervalPlanSection(plan)`, app 모듈 slot 연결은 T013에서 끝남)에 넘기고, CHALLENGE로 바꾸면 plan을 버린다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/PreRunViewModel.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt) 완료: ViewModel이 관찰하는 ObservePreRunState에서 실제 IntervalPlanner를 호출한다. 선택 해석만 fake로 대체해 기본/사용자 선택 출처, 낮은 단계 페이스, 도전 전환 시 구성 제거, 워치 단독·심박 기준 누락 차단과 화면 slot을 검증했다. 실제 004 선택 UI·최종 출발 연동은 Phase 7 이후 Polish에서 확인한다.
+- [x] T025 [US1] 인터벌 구역: 선택 종류가 INTERVAL이면 ViewModel이 007 `IntervalPlanner.build(IntervalPlanInput)`로 `IntervalPlan`을 만들어 `intervalSection` slot(007 `IntervalPlanSection(plan)`, app 모듈 slot 연결은 T013에서 끝남)에 넘기고, CHALLENGE로 바꾸면 plan을 버린다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/PreRunViewModel.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt) 완료: ViewModel이 관찰하는 ObservePreRunState에서 실제 IntervalPlanner를 호출한다. 선택 해석만 fake로 대체해 기본/사용자 선택 출처, 낮은 스테이지 페이스, 도전 전환 시 구성 제거, 워치 단독·심박 기준 누락 차단과 화면 slot을 검증했다. 실제 004 선택 UI·최종 출발 연동은 Phase 7 이후 Polish에서 확인한다.
 - [x] T026 [US1] `PreRunStartRequestFactory`로 draft·004 선택·003 `AssessmentPlan`·007 `IntervalPlan`을 006 `RunStartRequest(start, policyInput)`로 묶는다(`start`의 kind·checkIn·selection·preparedPlanVersion·autoPause·weather, 측정은 003 `AssessmentStartMapper`). draftId는 요청에 넣지 않고 중복 시작 방지에만 쓴다(prerun-handoff 1.2.0 §3) (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/PreRunStartRequestFactory.kt)
 - [x] T027 [US1] `StartRun` use case: 006 `RunSessionController.start(request)` 성공이면 draft 삭제, `SELECTION_STALE`·`CHALLENGE_UNAVAILABLE`·`STAGE_NOT_READY`면 최신 `TodayRunPlan`을 다시 보여 주고 draft 유지, `NOT_ALLOWED`(runSession·policy)·`FOREGROUND_START_FAILED`면 실패를 보여 주고 draft 유지(prerun-handoff 1.2.0 §4). 측정 시작은 ASSESSMENT `RunPolicy` 어댑터(003 `AssessmentEndPolicy`를 006 `RunPolicy`로 감싼 것)가 등록돼야 실제로 동작하므로 그 전에는 fake로 검증한다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/StartRun.kt) 완료: ViewModel·시작 버튼·요청 팩토리·StartRun·006 port를 연결했다. 초안 명령과 시작을 직렬화하고, 계획 오류 시 재관찰, 시작 실패 시 보존·재시도, 진행 중 run 이동, 성공 후 삭제와 화면 이동, 삭제 실패의 성공 분리, 중복 클릭 차단을 검증했다. 006이 먼저 화면을 전환하는 경우도 앱 테스트로 확인했다. 실제 GPS 감시는 US3에서 연결하며 그 전에는 SEARCHING으로 시작을 막는다.
 
-**Checkpoint**: 시작 화면에서 오늘의 달리기 확인·선택·체크인을 끝내고 006 시작 요청을 만들 수 있다. MVP 시연 가능
+**Checkpoint**: 시작 화면에서 오늘의 러닝 확인·선택·체크인을 끝내고 006 시작 요청을 만들 수 있다. MVP 시연 가능
 
 **검증 범위(2026-10-22)**: US1 14개 task는 문서의 Independent Test대로 외부 선택 해석·GPS 준비·006 소비 측을 fake로 대체해 검증했다. 실제 앱의 출발 시연은 US2 위치 선택·US3 GPS 연결 이후 가능하며, 실제 인터벌 선택·시작과 측정 정책 등록은 아래 외부 선행 및 Polish T061·T062에서 확인한다. 005 구현 완료와 외부 통합 완료를 구분한다.
 
@@ -88,7 +88,7 @@ Epic: S15P31E104-139
 
 ## Phase 4: User Story 2 - 워치를 찰지, 휴대폰을 어디에 둘지 고른다 (Priority: P1) (S15P31E104-147)
 
-**Goal**: 워치 상태에 따라 달리기 방식을 고르고, 휴대폰만이면 휴대폰 위치를 받는다. 지난 값은 접힌 한 줄로 보여 주고, 인터벌·측정·워치 상태 때문에 기본값을 못 쓰거나 기본값이 없으면 펼친다. 워치만이면 GPS 대기 없이 004 교체가 반영된 목표를 워치로 넘긴다.
+**Goal**: 워치 상태에 따라 러닝 방식을 고르고, 휴대폰만이면 휴대폰 위치를 받는다. 지난 값은 접힌 한 줄로 보여 주고, 인터벌·측정·워치 상태 때문에 기본값을 못 쓰거나 기본값이 없으면 펼친다. 워치만이면 GPS 대기 없이 004 교체가 반영된 목표를 워치로 넘긴다.
 
 **Independent Test**: `defaultPhonePosition == null`인 PHONE 사용자는 위치를 고르기 전까지 시작 버튼이 비활성화되고, 주머니·암밴드·손 중 하나를 고르면 다른 시작 조건을 만족했을 때 활성화되는지 확인한다. 선택 후 출발하면 시작 요청에 같은 위치가 있고 다음 시작 화면에도 기본값으로 복원되면 통과. 워치 연결 fake로 "휴대폰+워치"를 고르면 휴대폰 위치 단계가 사라지고 요청 방식이 `PHONE_WATCH`면 통과
 
@@ -138,7 +138,7 @@ Epic: S15P31E104-139
 
 ## Phase 6: User Story 4 - 오늘 바람을 미리 안다 (Priority: P2) (S15P31E104-150)
 
-**Goal**: 서버가 기상청 초단기예보를 대신 받아 지금부터 3시간 풍속·풍향을 보여 주고, 강풍이면 한 번 안내한다. 받은 값은 달리기 기록에 넘기고, 실패해도 시작은 막지 않는다.
+**Goal**: 서버가 기상청 초단기예보를 대신 받아 지금부터 3시간 풍속·풍향을 보여 주고, 강풍이면 한 번 안내한다. 받은 값은 러닝 기록에 넘기고, 실패해도 시작은 막지 않는다.
 
 **Independent Test**: 시간별 풍속·풍향이 보이고, 5m/s 이상이면 안내가 한 번만 뜨며, 시작 요청의 `weather`에 같은 값이 들어 있으면 통과. FakeWeatherApi 실패에서 시작이 막히지 않는지 확인
 
@@ -167,7 +167,7 @@ Epic: S15P31E104-139
 
 ## Phase 7: User Story 5 - 자동 일시정지를 켜고 끈다 (Priority: P3) (S15P31E104-151)
 
-**Goal**: 설정 화면과 시작 화면에서 같은 001 프로필 값으로 자동 일시정지를 켜고 끄며, 시작 화면에서 바꾼 값을 이번 달리기 시작 조건(`autoPause`)과 프로필에 바로 반영한다.
+**Goal**: 설정 화면과 시작 화면에서 같은 001 프로필 값으로 자동 일시정지를 켜고 끄며, 시작 화면에서 바꾼 값을 이번 러닝 시작 조건(`autoPause`)과 프로필에 바로 반영한다.
 
 **Independent Test**: 설정에서 끄면 시작 화면도 꺼짐, 시작 화면에서 켜면 설정도 켜짐, 시작 요청 `autoPause`가 같은 값이면 통과
 
@@ -178,7 +178,7 @@ Epic: S15P31E104-139
 ### Implementation for User Story 5
 
 - [x] T059 [US5] `RunModeSummary`에 자동 일시정지 토글을 넣고 바꾸는 즉시 `ProfileRepository.patch`로 저장한다. 시작 요청에는 이번 값을 넣어 001 계약 1.1.0 `RunStart.autoPause`로 남긴다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/section/RunModeSummary.kt, android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/PreRunStartRequestFactory.kt)
-- [x] T060 [US5] 자동 일시정지 설정 항목 `AutoPauseSettingItem` composable을 feature/prerun에 만들고, app 모듈 `SettingsScreen`의 "목표·달리기" 그룹 자리에 넣는다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/settings/AutoPauseSettingItem.kt, android/app/src/main/kotlin/com/learnrun/app/settings/SettingsScreen.kt)
+- [x] T060 [US5] 자동 일시정지 설정 항목 `AutoPauseSettingItem` composable을 feature/prerun에 만들고, app 모듈 `SettingsScreen`의 "목표·러닝" 그룹 자리에 넣는다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/settings/AutoPauseSettingItem.kt, android/app/src/main/kotlin/com/learnrun/app/settings/SettingsScreen.kt)
 
 **Checkpoint**: 두 화면의 자동 일시정지 값이 항상 같다
 
@@ -233,7 +233,7 @@ Epic: S15P31E104-139
 005 task에서 001을 직접 고치지 않는다. 아래 1.1.0 항목을 전제로 구현한다.
 
 - `CheckIn.painAreas: List<String>`: 통증 부위를 목록으로 넣는다. 쉼표로 이은 임시 문자열은 쓰지 않는다(T004, T026).
-- `RunStart.autoPause: Boolean`: 이번 달리기의 자동 일시정지 값을 시작 조건에 저장한다(T059).
+- `RunStart.autoPause: Boolean`: 이번 러닝의 자동 일시정지 값을 시작 조건에 저장한다(T059).
 - `UserProfile.defaultPhonePosition` nullable: null이면 처음 사용자로 보고 기본 선택 없이 펼친다. 휴대폰 위치 이력 조회는 하지 않는다(T028, T031).
 
 1.1.0에 들어가지 않아 남은 후보: 001 `PermissionState`에 위치 서비스 상태가 없다. 별도 provider 대신 006 `LocationUpdates.availability()`를 쓴다(T040).
@@ -267,7 +267,7 @@ Android 담당: T048 → T049 → T050 → T054 → T055 → T056 → T057
 ### MVP First (User Story 1)
 
 1. Phase 1 Setup → Phase 2 Foundational
-2. Phase 3 US1: 오늘의 달리기 카드·선택·인터벌 구역·체크인·시작 요청
+2. Phase 3 US1: 오늘의 러닝 카드·선택·인터벌 구역·체크인·시작 요청
 3. 멈추고 확인: 004 샘플로 US1 Independent Test 통과
 
 ### Incremental Delivery

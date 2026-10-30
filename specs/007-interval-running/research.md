@@ -19,17 +19,17 @@
 | 항목 | 임시 기본값 | 근거 |
 | --- | --- | --- |
 | 기본 | 워밍업 5분 → (빠르게 1분 + 천천히 2분) × 6 → 쿨다운 3분, 총 26분 | spec 초안 |
-| 처음 달려요(`experience=NEW`) | 같은 길이, 빠른 구간 라벨 "달리기", 회복 구간 라벨 "걷기" | FR-003, 004 FR-024 |
+| 처음 달려요(`experience=NEW`) | 같은 길이, 빠른 구간 라벨 "러닝", 회복 구간 라벨 "걷기" | FR-003, 004 FR-024 |
 | 구성 변경 | 없음 | spec Assumptions(MVP1 범위 밖) |
 
 구간 길이·횟수는 004가 바꾸지 않는다. 004는 인터벌을 고를 수 있는지와 출처(배치·사용자 선택)만 넘긴다.
 
 ## 4. 구간 목표 페이스 (FR-004)
 
-- **Decision**: 빠른 구간 목표 = 이번 달리기 선택 단계의 목표 페이스 범위(`RunStartSnapshot.targetPace`)를 양쪽 모두 30초/km 당긴 범위. 폭은 같다(예: 7:00~7:30 → 6:30~7:00). 걷기·달리기 인터벌(`WALK_RUN`)의 달리기 구간은 당기지 않고 스테이지 범위 그대로 쓴다(spec Clarifications 2026-10-20). 결과 범위의 빠른 쪽이 3:00/km(180초)보다 빠르면 180초로 자른다.
+- **Decision**: 빠른 구간 목표 = 이번 러닝 선택 스테이지의 목표 페이스 범위(`RunStartSnapshot.targetPace`)를 양쪽 모두 30초/km 당긴 범위. 폭은 같다(예: 7:00~7:30 → 6:30~7:00). 걷기·달리기 인터벌(`WALK_RUN`)의 달리기 구간은 당기지 않고 스테이지 범위 그대로 쓴다(spec Clarifications 2026-10-20). 결과 범위의 빠른 쪽이 3:00/km(180초)보다 빠르면 180초로 자른다.
 - **회복 구간**: 목표 페이스 범위를 저장하지 않는다(`targetPace=null`, spec Key Entities "빠르게만"). 회복 달성률은 "스테이지 목표 범위의 빠른 쪽보다 빠르지 않게 달린 시간 비율"로 계산한다. 걷기는 항상 달성이다.
 - **워밍업·쿨다운**: 목표 없음, "편하게" 안내만, 판정하지 않는다.
-- **Rationale**: 낮은 단계를 고른 인터벌(004 FR-028)도 그 단계 범위를 기준으로 해야 한다. 회복 구간 상한이 없다는 spec 문장을 "느린 쪽 상한 없음"으로 읽고, 참고값인 회복 평균이 의미를 갖게 빠른 쪽 하한 하나만 둔다.
+- **Rationale**: 낮은 스테이지를 고른 인터벌(004 FR-028)도 그 스테이지 범위를 기준으로 해야 한다. 회복 구간 상한이 없다는 spec 문장을 "느린 쪽 상한 없음"으로 읽고, 참고값인 회복 평균이 의미를 갖게 빠른 쪽 하한 하나만 둔다.
 - **Alternatives considered**: 회복 달성률을 계산하지 않는 방식은 FR-015(회복 평균 표시)와 맞지 않는다. 처음 달려요에도 −30초를 적용하는 방식은 1분을 쉬지 않고 뛰는 것이 목표인 사용자에게 과하고 SC-007(완료 80%)을 해칠 수 있어 쓰지 않는다.
 
 ## 5. 심박 구간 (FR-005·FR-017)
@@ -62,7 +62,7 @@
   - 빠른 평균 = 판정 제외가 아닌 끝난 빠른 구간들의 범위 비율 단순 평균. 회복 평균도 같은 방식, 참고값.
   - 판정 가능 = 끝난 빠른 구간 중 제외 구간이 절반 미만이고 판정 가능한 빠른 구간이 1개 이상. 제외 판단은 끝난 구간만 본다.
   - 통과 = 판정 가능하고 빠른 평균 ≥ 70%. 판정 불가면 `passed=null`(완료만 남김).
-  - 미완료면 통과도 null이고 스테이지 달리기로 인정하지 않는다.
+  - 미완료면 통과도 null이고 스테이지 러닝으로 인정하지 않는다.
 - **Rationale**: 004 FR-025의 "기록 유지 1회 인정"은 완료로만 정하고, 통과는 기록용이다. 단순 평균은 결과 화면 막대와 평균이 같은 숫자에서 나오게 한다.
 - **Alternatives considered**: 시간 가중 평균은 과강도로 짧게 끝난 구간 영향이 작아지지만 막대 평균과 화면 숫자가 달라진다. 워밍업·쿨다운까지 세는 완료 기준은 쿨다운만 빠뜨려도 완료가 흔들려 제외했다.
 
@@ -113,7 +113,7 @@
 
 ## 12. 구성 저장 시점 (FR-006)
 
-- **Decision**: 시작 버튼을 누르면 006 `RunSessionController.start(policy=INTERVAL, policyInput=plan)`이 `IntervalPolicy.initialRecord(start)`를 불러 받은 `RecordSupplement`, 곧 계획된 `intervals`(실제 값은 null)와 `intervalSummary`의 구성 정보(종류·출처·심박 기준)를 001 `RunRepository.start`와 같은 Room 트랜잭션에 쓴다. `RunStart.kind=INTERVAL`, `goalSnapshot`은 선택 단계의 기록 유지 목표(STAGE)다.
+- **Decision**: 시작 버튼을 누르면 006 `RunSessionController.start(policy=INTERVAL, policyInput=plan)`이 `IntervalPolicy.initialRecord(start)`를 불러 받은 `RecordSupplement`, 곧 계획된 `intervals`(실제 값은 null)와 `intervalSummary`의 구성 정보(종류·출처·심박 기준)를 001 `RunRepository.start`와 같은 Room 트랜잭션에 쓴다. `RunStart.kind=INTERVAL`, `goalSnapshot`은 선택 스테이지의 기록 유지 목표(STAGE)다.
 - **Rationale**: 앱이 첫 tick 전에 죽어도 구성은 남아야 이어 달리기와 판정이 된다.
 
 ## 13. 심박 보충 뒤 재계산 (FR-021)
