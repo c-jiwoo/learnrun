@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="run_finish_saving">달리기를 종료하고 기록을 저장하고 있어요.</string>
-    <string name="run_finish_save_failed">달리기는 종료했지만 기록을 저장하지 못했어요. 저장 공간과 로그인 상태를 확인하고 다시 시도해 주세요.</string>
+    <string name="run_finish_saving">러닝을 종료하고 기록을 저장하고 있어요.</string>
+    <string name="run_finish_save_failed">러닝은 종료했지만 기록을 저장하지 못했어요. 저장 공간과 로그인 상태를 확인하고 다시 시도해 주세요.</string>
     <string name="run_finish_retry">저장 다시 시도</string>
     <!-- 진행 중 알림(006 research 1절, FR-001). 채널 이름은 설정 앱 알림 목록에 보인다. -->
-    <string name="tracking_channel_name">달리기 기록</string>
+    <string name="tracking_channel_name">러닝 기록</string>
     <string name="tracking_notification_title">달리는 중</string>
     <string name="tracking_notification_paused_title">일시정지했어요</string>
     <string name="tracking_notification_distance">%1$s km</string>
     <string name="tracking_action_pause">일시정지</string>
     <string name="tracking_action_resume">다시 달리기</string>
     <string name="tracking_action_finish">종료</string>
-    <string name="tracking_pause_long_title">달리기를 끝낼까요?</string>
+    <string name="tracking_pause_long_title">러닝을 종료할까요?</string>
     <string name="tracking_pause_long_text">30분째 멈춰 있어요. 이어서 달리거나 끝내요.</string>
     <!-- 달리기 화면(FR-002·FR-003). -->
     <string name="run_remaining_time">남은 시간</string>
@@ -44,7 +44,7 @@
     <string name="run_map_interval">%1$s %2$d / %3$d</string>
     <string name="run_map_expand">아래로 당기면 지도를 크게 볼 수 있어요</string>
     <string name="run_map_locate">내 위치로 지도 옮기기</string>
-    <string name="run_map_collapse">위로 올리면 달리기 화면으로 돌아가요</string>
+    <string name="run_map_collapse">위로 올리면 러닝 화면으로 돌아가요</string>
     <!-- 남은 시간 카드의 연속 구간 진행. -->
     <string name="run_streak_goal">연속 구간 %1$d · 목표 %2$d분 연속</string>
     <string name="run_streak_progress">이어 달린 시간 %1$s</string>
@@ -79,7 +79,7 @@
     <string name="run_gps_weak_title">GPS 신호가 약해요</string>
     <string name="run_gps_weak_body">거리는 메우지 않고, 이 구간은 판정에서 빼요</string>
     <!-- 일시정지 카드. -->
-    <string name="run_paused_manual">직접 멈춤</string>
+    <string name="run_paused_manual">직접 일시정지</string>
     <string name="run_paused_for">멈춘 지</string>
     <string name="run_paused_manual_title">잠깐 멈췄어요</string>
     <string name="run_paused_auto_title">멈춰서 기록도 멈췄어요</string>
@@ -99,12 +99,12 @@
     <!-- 목표 전 종료 확인. -->
     <string name="run_end_title">아직 목표 전이에요</string>
     <string name="run_end_body_prefix">"지금 끝내면 "</string>
-    <string name="run_end_body_emphasis">목표 미달</string>
+    <string name="run_end_body_emphasis">실패</string>
     <string name="run_end_body_suffix">로 저장돼요. 기록 도전은 %1$d분을 한 번에 이어 달려야 승급해요.</string>
     <string name="run_end_goal">목표 %1$s</string>
     <string name="run_end_left">%1$s만 더 이어 달리면 돼요</string>
-    <string name="run_end_status">확인하는 동안에도 기록은 이어져요. 목표 미달이면 이번 경험치는 없어요.</string>
-    <string name="run_end_hold">길게 눌러 끝내기</string>
+    <string name="run_end_status">확인하는 동안에도 기록은 이어져요. 실패하면 이번 XP는 없어요.</string>
+    <string name="run_end_hold">길게 눌러 종료</string>
     <string name="run_minutes_seconds">%1$d분 %2$d초</string>
     <string name="run_minutes">%1$d분</string>
     <string name="run_seconds">%1$d초</string>
@@ -112,13 +112,13 @@
     <string name="run_lost_title">위치를 잃어\n기록을 멈췄어요</string>
     <string name="run_lost_body">위치 서비스가 꺼졌어요. 그때까지 달린 기록은 저장했어요.</string>
     <string name="run_lost_moving">이동 시간</string>
-    <string name="run_lost_note">최고 연속이 %1$s이라 목표 %2$d분에 못 미쳐요. 이번 기록은 목표 미달로 저장돼요.</string>
+    <string name="run_lost_note">최고 연속이 %1$s이라 목표 %2$d분에 못 미쳐요. 이번 기록은 실패로 저장돼요.</string>
     <string name="run_lost_result">결과 보기</string>
     <string name="run_lost_settings">위치 설정 열기</string>
     <string name="run_recovery_title">이어서 달릴까요?</string>
     <string name="run_recovery_message">앱이 꺼진 동안은 기록하지 않았어요. %1$s km에서 이어 가요.</string>
     <string name="run_recovery_resume">이어 달리기</string>
-    <string name="run_recovery_finish">여기서 끝내기</string>
+    <string name="run_recovery_finish">여기서 종료</string>
     <string name="run_notice_notification">알림 권한이 꺼져 있어 진행 중 알림이 보이지 않아요. 기록은 계속돼요.</string>
     <string name="run_notice_cadence">케이던스는 기록되지 않아요.</string>
     <string name="run_notice_watch_start_failed">워치 측정을 시작하지 못했어요. 휴대폰으로 기록해요.</string>

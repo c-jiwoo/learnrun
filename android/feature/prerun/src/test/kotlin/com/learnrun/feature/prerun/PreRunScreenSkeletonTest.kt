@@ -68,7 +68,7 @@ class PreRunScreenSkeletonTest {
         composeRule.onNodeWithTag(PreRunTestTags.CHECK_IN).assertExists()
         composeRule.onNodeWithTag(PreRunTestTags.RUN_MODE).assertExists()
         composeRule.onNodeWithTag(PreRunTestTags.ASSESSMENT_GUIDE).assertDoesNotExist()
-        composeRule.onNodeWithText("달리기 시작").assertIsNotEnabled()
+        composeRule.onNodeWithText("러닝 시작").assertIsNotEnabled()
     }
 
     @Test

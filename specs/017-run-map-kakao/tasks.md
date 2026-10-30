@@ -111,7 +111,7 @@ Epic: S15P31E104-321
 
 ---
 
-## Phase 4: User Story 2 - 카카오맵을 쓸 수 없어도 달리기를 계속한다 (Priority: P1) (S15P31E104-325)
+## Phase 4: User Story 2 - 카카오맵을 쓸 수 없어도 러닝을 계속한다 (Priority: P1) (S15P31E104-325)
 
 **Goal**: 배경 없이 실제 경로를 그리고 SDK 사용 불가·오류 때 지도 자리만 바꾼다. 같은 run에서 오류 전환을 유지한다.
 
@@ -129,7 +129,7 @@ Epic: S15P31E104-321
 - [x] T041 [US2] RunMapJumpTrack에서 미터→화면 투영만 추출하고 실제 위경도→로컬 미터 변환과 안전한 빈 경로·한 점 처리를 구현한다. 원본 좌표를 바꾸지 않고 회전 시 방향 부채꼴에도 같은 변환을 적용한다 (`android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/RunMapJumpTrack.kt`, `android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/LiveRouteTrack.kt`)
 - [x] T042 [US2] RunMapScenery.BLANK와 실제 track 입력을 추가하고 조각·색·weak·현재 점·말풍선을 그린다. 출발 전·카운트다운·측정 무효 화면의 meters-only 모드는 유지한다. SEARCH·RUN·PAUSE·AUTO_PAUSE·WEAK·LOST·GOAL·NONE·빈 경로·한 점 Preview를 추가한다 (`android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/RunMap.kt`, `android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/RunMapScene.kt`)
 - [x] T043 [P] [US2] runId 단위 mapFailedForRun holder와 저장 가능한 화면 상태 연결을 구현한다. MapView·펼친 지도 내부 remember에 두지 않고 같은 run 복구에도 보존하며 새 run에서만 초기화한다 (`android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/map/LiveRouteMapState.kt`)
-- [x] T044 [US2] 공용 availability와 run latch로 LiveRouteMap renderer를 선택하고 RunScreen에서 작은/펼친 지도보다 위에 오류 상태를 둔다. onMapError는 지도만 fallback으로 바꾸고 타일 미수신은 전환 원인으로 삼지 않는다. 거리·시간·코칭·달리기 조작과 접근성은 유지한다 (`android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/map/LiveRouteMap.kt`, `android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunScreen.kt`)
+- [x] T044 [US2] 공용 availability와 run latch로 LiveRouteMap renderer를 선택하고 RunScreen에서 작은/펼친 지도보다 위에 오류 상태를 둔다. onMapError는 지도만 fallback으로 바꾸고 타일 미수신은 전환 원인으로 삼지 않는다. 거리·시간·코칭·러닝 조작과 접근성은 유지한다 (`android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/map/LiveRouteMap.kt`, `android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunScreen.kt`)
 
 **Checkpoint**: fallback만으로 US2를 검증할 수 있고 US1+US2의 P1 MVP가 완성됐다. 001 결정 전 release는 모두 이 fallback을 쓴다.
 
@@ -155,7 +155,7 @@ Epic: S15P31E104-321
 - [x] T051 [US3] 공용 overlay에 완료 km 표시·구간 페이스 말풍선과 현재 말풍선 겹침 회피를 구현한다. 두 renderer에서 공유하고 결측 페이스가 다음 marker로 밀리지 않게 한다 (`android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/RunMapOverlay.kt`)
 - [x] T052 [US3] RunCards.kt의 ExpandedMap을 LiveRouteMap·실측 kilometers·공유 오류 상태·카메라 holder에 연결한다. 펼칠 때 FIT_ALL, 접을 때 FOLLOW로 바꾸고 RunDemo.kilometerPaces 필드와 가짜 값을 삭제한다 (`android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunCards.kt`, `android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunScreen.kt`, `android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunDemo.kt`)
 - [ ] T053 [US3] 두 renderer에서 quickstart 3절의 펼친 지도 시나리오를 확인한다. 큰 글꼴·좁은 화면에서도 전체 경로·1km 말풍선·업체 표기가 가리지 않고 모드 전이·gap 미연결·오류 전환 후 접기/펼치기가 유지되는지 기록한다 (`specs/017-run-map-kakao/verification.md`)
-- [x] T071 [US3] 경로가 한 점이거나 아주 짧을 때 카카오맵 전체 맞춤이 타일 없는 확대 수준까지 들어가 펼친 지도가 하얗게 보이는 문제를 고친다. 경로 폭이 약 170m보다 작으면 따라가기 확대 수준으로 가운데에 둔다. 실기기(Galaxy S25 Ultra)에서 제자리로 시작한 달리기의 펼친 지도에서 발견했다 (T049 변경) (`android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/map/KakaoRunMap.kt`)
+- [x] T071 [US3] 경로가 한 점이거나 아주 짧을 때 카카오맵 전체 맞춤이 타일 없는 확대 수준까지 들어가 펼친 지도가 하얗게 보이는 문제를 고친다. 경로 폭이 약 170m보다 작으면 따라가기 확대 수준으로 가운데에 둔다. 실기기(Galaxy S25 Ultra)에서 제자리로 시작한 러닝의 펼친 지도에서 발견했다 (T049 변경) (`android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/map/KakaoRunMap.kt`)
 - [x] T072 [US3] 카카오맵 비대칭 여백(setPadding)이 기대한 대로 중심을 옮기지 않아, 펼친 지도에서 지금 위치가 아래 시트 밑에 그려지는 문제를 고친다. 여백 대신 화면 좌표로 카메라를 가려지지 않는 영역 가운데로 옮기고, 지금 위치는 늘 좌표→화면 변환으로 그린다. 실기기에서 발견했다 (T033·T049 변경) (`android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/map/KakaoRunMap.kt`)
 
 **Checkpoint**: 실제 지도와 fallback 모두 펼친 지도 조작·실측 km를 제공하고 각 User Story를 독립 검증할 수 있다.
@@ -168,11 +168,11 @@ Epic: S15P31E104-321
 
 - [x] T054 [P] SC-004 좌표 로그 검사 테스트 작성: 정상·fallback·지도 오류·화면 꺼짐·이어 달리기의 Log/Timber·예외 출력과 semantics에서 직접/중첩 좌표가 0건인지 확인한다. 실패 메시지도 좌표 대신 인덱스·개수로 남긴다 (`android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/ui/map/LiveRoutePrivacyTest.kt`)
 - [ ] T055 [P] 2시간 7,200점과 이후 1Hz 입력용 실기기 Compose 성능 계측을 작성한다. quickstart 5절대로 draw·Android 프레임 trace·입력→반영·오류→fallback·조작 지연, SDK 전달 점 수·청크 재구성을 재고 SC-001·002·003 임계값을 검사한다. 2시간 파생 시나리오의 endAtMs·조기 FINISH·목표·반복 횟수도 맞춘다 (`android/feature/tracking/src/androidTest/kotlin/com/learnrun/feature/tracking/ui/map/LiveRouteMapPerformanceTest.kt`, `android/core/simulator/src/main/resources/scenarios/live-route-two-hours.json`)
-- [ ] T056 T055를 같은 ARM 로컬 debug 기기에서 Kakao on/fallback 각각 실행한다. 7,200점 이후 최소 5분 1Hz와 지도·달리기 조작을 수행해 멎음 1초 이상·조작 지연 1초 초과 0건(SC-002), 중앙값·P90·최댓값, 청크 비용·복원 비용·원본 보존을 기록한다 (`specs/017-run-map-kakao/verification.md`)
+- [ ] T056 T055를 같은 ARM 로컬 debug 기기에서 Kakao on/fallback 각각 실행한다. 7,200점 이후 최소 5분 1Hz와 지도·러닝 조작을 수행해 멎음 1초 이상·조작 지연 1초 초과 0건(SC-002), 중앙값·P90·최댓값, 청크 비용·복원 비용·원본 보존을 기록한다 (`specs/017-run-map-kakao/verification.md`)
 - [x] T057 015 normal-run·gps-outage·interval-run을 실제 RunEngine→holder→화면 연결로 재생한다. 같은 seed·clock으로 두 renderer와 지도 없는 기록의 거리·시간·코칭·조작을 비교하고 weak/LOST·열린/닫힌 gap·인터벌 색·복원 결과를 남긴다 (`android/core/simulator/src/main/resources/scenarios/normal-run.json`, `android/core/simulator/src/main/resources/scenarios/gps-outage.json`, `android/core/simulator/src/main/resources/scenarios/interval-run.json`, `specs/017-run-map-kakao/verification.md`)
 - [ ] T058 quickstart 5절대로 화면을 끈 채 같은 기기·입력으로 60분 배터리를 지도 없는 기준과 비교한다(SC-005). 충전선을 빼고 조건을 맞춰 각각 최소 3회 번갈아 측정하며 Compose draw·overlay 애니메이션·SDK 렌더링 0회와 기록 지속을 확인한다. 소모량·편차·계측 한계를 기록하고 판단 불가면 미확인으로 남긴다 (`specs/017-run-map-kakao/verification.md`)
 - [ ] T059 quickstart 6절대로 정상·fallback·오류·화면 off·복원의 로그와 네트워크를 검사한다(SC-004). 우리 서버·지도 밖 요청의 좌표 0건, 지도 제공 측은 타일의 보이는 영역 외 위치 정보 0건인지 SDK 문서·실측으로 확인하고 암호화 등 미확인 항목을 구분해 기록한다 (`specs/017-run-map-kakao/verification.md`)
-- [x] T060 최종 009 결과 화면 회귀 검증을 수행한다. 공용 초기화·선택·release 차단·빈 경로·출발/도착·기존 gap 표현·오류 fallback이 그대로이며 달리기 종료→결과 화면도 정상인지 테스트·실기기로 확인한다 (`android/feature/report/src/test/kotlin/com/learnrun/feature/report/route/RouteMapSelectorTest.kt`, `specs/017-run-map-kakao/verification.md`)
+- [x] T060 최종 009 결과 화면 회귀 검증을 수행한다. 공용 초기화·선택·release 차단·빈 경로·출발/도착·기존 gap 표현·오류 fallback이 그대로이며 러닝 종료→결과 화면도 정상인지 테스트·실기기로 확인한다 (`android/feature/report/src/test/kotlin/com/learnrun/feature/report/route/RouteMapSelectorTest.kt`, `specs/017-run-map-kakao/verification.md`)
 - [ ] T061 001 담당에게 결정 요청을 넘긴다. 009의 정적 지도와 달리 실시간 추종으로 현재 위치 범위가 계속 전달되는 점, 타일 외 전송 확인 결과·처리 방침·동의 범위를 포함하고 결정 결과만 017 research 9절에 덧붙인다. 이번 작업에서 001 문서를 고치거나 release 차단을 해제하지 않는다 (`specs/017-run-map-kakao/research.md`)
 - [ ] T062 quickstart 전체 명령·화면 시나리오·수동/성능/배터리/개인정보 검증 기록을 마무리한다. 명령·일시·기기·빌드·seed·통과/실패 수·최대 지연·배터리 편차·001 결정과 남은 미확인 항목을 남기고 실행하지 못한 검증을 통과로 표시하지 않는다 (`specs/017-run-map-kakao/verification.md`)
 
@@ -220,7 +220,7 @@ Epic: S15P31E104-321
 ### 다른 spec·계약 의존
 
 - 006: 저장 점·위치 필터·split·중간 저장·복원·권한/서비스 중단을 따른다. 지도 때문에 기록 판정을 바꾸지 않는다.
-- 007: 저장 당시 policyTag의 접두 구간과 회차를 보존하고 인터벌 의미색으로 변환한다.
+- 007: 저장 당시 policyTag의 접두 구간과 러닝을 보존하고 인터벌 의미색으로 변환한다.
 - 009: SDK 버전·ABI·키·플래그·release 차단을 core:map으로 이동한다. 결과 지도 자체의 gap 표현은 변경하지 않는다.
 - 015: 기존 시나리오와 debug simulator로 실제 엔진 입력을 재현한다. 짧은 시나리오를 그대로 2시간 검증으로 취급하지 않는다.
 - 001: 타일 요청과 실시간 위치 범위 전달의 허용 여부는 담당 결정에 따른다. T061은 그 결과를 017 research 9절에만 기록한다.

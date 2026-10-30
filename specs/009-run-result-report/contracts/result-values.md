@@ -23,7 +23,7 @@
 | --- | --- | --- |
 | `passed` | Boolean? | 기록 도전 통과 판정의 유일한 근거(004 FR-011). 004는 다시 계산하지 않는다. |
 | `inRangeTimeRatio` | Double? | 표시·학습용. 004는 승급 조건으로 쓰지 않는다. |
-| `targetDistanceMeasurement` | TargetDistanceMeasurement? | RECORD 기록 도전에서 null이면 미통과(FR-035). |
+| `targetDistanceMeasurement` | TargetDistanceMeasurement? | RECORD 기록 도전에서 null이면 실패(FR-035). |
 | `durationGoalAchieved` | Boolean? | 006 값 복사. 004는 006 FR-039 완료 조건과 함께 본다. 통과와 섞지 않는다. |
 | `judgementSkippedReason` | enum? | `TOO_SHORT`면 004는 그 기록을 판정 대상에서 뺀다. 004가 배치한 목표를 채운 짧은 기록은 이 값이 null이다(FR-006). 짧은 기록은 사용자가 답할 때까지 서버 전송을 보류하고, "버리기"면 기록이 로컬에서 지워져 이 값을 읽을 기록 자체가 없다([../research.md](../research.md) 15절). |
 | `ruleVersion` | String | |
@@ -34,8 +34,8 @@
 | --- | --- | --- |
 | 없음 / `PENDING` | "판정 중" | "계산 중"(RECORD만) |
 | `PASSED` | 통과 | 값 |
-| `FAILED` | 미통과(불이익 표현 없음) | 값 또는 "목표 거리 미완주" |
-| `NOT_APPLICABLE` | 측정·짧은 기록: 비움 / 기록 유지: report `passed` 기준 통과·미통과 | 값 또는 비움 |
+| `FAILED` | 실패(불이익 표현 없음) | 값 또는 "목표 거리 미완주" |
+| `NOT_APPLICABLE` | 측정·짧은 기록: 비움 / 기록 유지: report `passed` 기준 통과·실패 | 값 또는 비움 |
 
 화면의 통과 표시는 기록 도전이면 004 `judgement.status`, 그 외에는 report `passed`를 쓴다.
 

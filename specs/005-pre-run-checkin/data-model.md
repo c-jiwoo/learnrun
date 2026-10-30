@@ -10,7 +10,7 @@
 | §13 PermissionState | 위치 권한 확인과 권한 카드 |
 | §4 StageState 등 | 직접 읽지 않고 004 `TodayRunPlan`을 통해 본다 |
 
-## 1. PreRunDraft (005 신규, spec "달리기 전 준비 상태")
+## 1. PreRunDraft (005 신규, spec "러닝 전 준비 상태")
 
 저장: Room `prerun_drafts`만. 사용자당 최대 한 행(PK `userId`). 서버에 올리지 않는다.
 
@@ -31,7 +31,7 @@
 | painNoticeShownAt, windNoticeShownAt, gpsJumpNoticeShownAt | Instant? | 안내 한 번 노출(SC-005) |
 | createdAt, updatedAt | Instant | Clock 주입 |
 
-만료: `checkInCompletedAt + 30분 < now`이면 읽을 때 행을 지우고 새 draft로 시작한다(FR-009). 체크인 전 draft는 화면을 떠나면 버린다. ASSESSMENT draft는 체크인이 없으므로 화면을 떠나면 버린다.
+만료: `checkInCompletedAt + 30분 < now`이면 읽을 때 행을 지우고 새 draft로 시작한다(FR-009). 체크인 전 draft는 화면을 떠나면 버린다. ASSESSMENT draft는 체크인이 없으므로 화면을 떠나면 버린다. 단, 강풍·GPS 안내를 이미 보였으면 답과 선택만 비우고 `windNoticeShownAt`·`gpsJumpNoticeShownAt`은 남겨 재진입 때 다시 띄우지 않는다(SC-005). 체크인 전 draft는 `updatedAt + 30분 < now`이면 읽을 때 지운다.
 
 상태 전이:
 
@@ -110,7 +110,7 @@ OPEN|CHECKED_IN → STARTED(run 시작 또는 워치 전달 성공, 삭제) → 
 | runMode | RunStart.mode | |
 | phonePosition | RunStart.phonePosition | PHONE이면 필수, 그 외 null(FR-012, FR-014) |
 | weather.hours | `StartRequest.weather` → Tracking.weather | 실패면 `[]`(FR-026) |
-| selection, todayPlan.version | `StartRequest.selection`·`preparedPlanVersion` → RunStart 단계·목표 필드 | 004 `prepareStart`가 최종 해석(워치만은 005가 직접 불러 교체 반영 snapshot을 워치로 보냄) |
+| selection, todayPlan.version | `StartRequest.selection`·`preparedPlanVersion` → RunStart 스테이지·목표 필드 | 004 `prepareStart`가 최종 해석(워치만은 005가 직접 불러 교체 반영 snapshot을 워치로 보냄) |
 | assessmentPlan | `StartRequest.goalSnapshot`(003 `AssessmentStartMapper`) | `policyInput`은 `NoPolicyInput` |
 | intervalPlan | `RunStartRequest.policyInput` | 006이 정책 시작 상태로 저장(007은 계획 `intervals`·`intervalSummary`). `policy`는 `start.kind`로 정해진다 |
 | 워치만 runId | `StartRequest.runId` = snapshot.runId | 005가 `IdGenerator`로 한 번 발급한다(013 contracts/watch-prerun.md §2). 휴대폰 run은 null로 두고 004가 발급한다 |

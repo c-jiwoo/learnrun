@@ -16,7 +16,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-// 003 T058: 설정 "목표·달리기"의 "실력 재기"와 나의 기록에서 재측정으로 들어가 005 측정 모드 시작 화면으로 이어 간다(FR-018).
+// 003 T058: 설정 "목표·러닝"의 "실력 재기"와 나의 기록에서 재측정으로 들어가 005 측정 모드 시작 화면으로 이어 간다(FR-018).
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = android.app.Application::class)
 class ReassessEntryNavigationTest {

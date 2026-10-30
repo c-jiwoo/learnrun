@@ -7,12 +7,16 @@ import com.learnrun.core.simulator.scenario.ScenarioClock
 import com.learnrun.core.simulator.scenario.ScenarioParser
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.time.Instant
 import java.time.ZoneId
 import java.util.PriorityQueue
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 import kotlin.coroutines.resume
 
 /**
@@ -24,12 +28,16 @@ import kotlin.coroutines.resume
  * 일시정지 중에는 진행하지 않고 대기 잔량을 그대로 둔다.
  *
  * [settle]은 deadline 하나를 처리한 뒤 부른다. JVM 테스트는 여기서 TestDispatcher를 비워 깨운 코루틴이 다음 deadline 전에 끝나게 한다.
+ * 앱 재생은 엔진이 다른 스레드에서 돌아 비울 수 없으므로 [wakeSettleMs]를 준다. [waiter]의 대기에서 깨운 코루틴이 다음 대기를
+ * 걸 때까지, 그리고 [handOff]로 넘긴 입력을 엔진이 다 처리할 때까지 최대 그 시간(실제 ms)만큼 다음 deadline을 미룬다.
+ * 그래서 한 번에 여러 초를 진행해도 엔진 1초 tick이 빠지지 않고, 같은 초의 입력이 tick보다 먼저 들어간다(T117).
  */
 class VirtualTimeline(
     private val origin: ScenarioClock,
     startAtMs: Long = 0,
     initialSpeed: Int = 1,
     private val settle: () -> Unit = {},
+    private val wakeSettleMs: Long = 0,
 ) {
     /** 같은 시각 안의 처리 순서. 이벤트·명령 → 입력 채널 → 엔진 tick/wake → 파생 처리·저장. */
     enum class Phase { EVENT, INPUT, TICK, DERIVED }
@@ -43,6 +51,7 @@ class VirtualTimeline(
         val phase: Phase,
         val sequence: Long,
         val action: () -> Unit,
+        val waiter: Boolean = false,
     ) {
         @Volatile
         var cancelled = false
@@ -52,6 +61,14 @@ class VirtualTimeline(
     private val queue =
         PriorityQueue<Deadline>(compareBy<Deadline> { it.atMs }.thenBy { it.phase.ordinal }.thenBy { it.sequence })
     private var nextSequence = 0L
+
+    // 대기에서 깨웠지만 아직 다음 대기를 걸지 않은 코루틴
+    private val wakeLock = ReentrantLock()
+    private val wokenChanged = wakeLock.newCondition()
+    private val woken = HashSet<Job>()
+
+    // 다른 스레드에 넘겼지만 아직 처리를 마치지 않은 입력 수
+    private var inFlight = 0
 
     @Volatile
     var nowMs: Long = startAtMs
@@ -76,11 +93,18 @@ class VirtualTimeline(
         atMs: Long,
         phase: Phase,
         action: () -> Unit,
+    ): Handle = schedule(atMs, phase, waiter = false, action)
+
+    private fun schedule(
+        atMs: Long,
+        phase: Phase,
+        waiter: Boolean,
+        action: () -> Unit,
     ): Handle {
         val deadline =
             synchronized(lock) {
                 require(atMs >= nowMs) { "지난 시각($atMs < $nowMs)에는 등록할 수 없다" }
-                Deadline(atMs, phase, nextSequence++, action).also { queue.add(it) }
+                Deadline(atMs, phase, nextSequence++, action, waiter).also { queue.add(it) }
             }
         return Handle { deadline.cancelled = true }
     }
@@ -112,6 +136,7 @@ class VirtualTimeline(
             if (next.cancelled) continue
             next.action()
             processed++
+            awaitSettled()
             settle()
             // deadline 처리 중 일시정지했으면 남은 deadline은 재개 뒤 처리한다.
             if (paused) return processed
@@ -126,6 +151,25 @@ class VirtualTimeline(
             queue.removeIf { it.cancelled }
             queue.peek()?.atMs
         }
+
+    /** 앱 재생: 입력 [count]건을 다른 스레드(엔진)에 넘겼다. 그만큼 [handled]가 불릴 때까지 다음 deadline을 미룬다. */
+    fun handOff(count: Int) {
+        if (count <= 0 || wakeSettleMs <= 0) return
+        wakeLock.withLock { inFlight += count }
+    }
+
+    /** 앱 재생: [handOff]로 넘긴 입력 하나를 처리했다. */
+    fun handled() {
+        if (wakeSettleMs <= 0) return
+        wakeLock.withLock {
+            // 상한을 넘겨 놓은 입력이 늦게 끝나도 음수로 내려가지 않는다.
+            inFlight = (inFlight - 1).coerceAtLeast(0)
+            if (inFlight == 0) wokenChanged.signalAll()
+        }
+    }
+
+    /** [waiter]의 대기에 들어가 깨우기를 기다리는 코루틴이 있다. 앱 재생은 엔진이 첫 대기를 걸 때까지 시간을 흘리지 않는 데 쓴다. */
+    fun hasSleepingWaiter(): Boolean = synchronized(lock) { queue.any { it.waiter && !it.cancelled } }
 
     fun instantAt(atMs: Long): Instant = origin.startedAt.toInstant().plusMillis(atMs)
 
@@ -148,9 +192,16 @@ class VirtualTimeline(
         object : RunWaiter {
             override suspend fun delay(ms: Long) {
                 if (ms <= 0) return
+                val job = currentCoroutineContext()[Job]
                 suspendCancellableCoroutine { continuation ->
-                    val handle = schedule(nowMs + ms, Phase.TICK) { continuation.resume(Unit) }
+                    val handle =
+                        schedule(nowMs + ms, Phase.TICK, waiter = true) {
+                            woke(job)
+                            continuation.resume(Unit)
+                        }
                     continuation.invokeOnCancellation { handle.cancel() }
+                    // 다음 deadline을 등록한 뒤에 빼야 진행기가 그 시각을 지나치지 않는다.
+                    asleep(job)
                 }
             }
 
@@ -159,6 +210,7 @@ class VirtualTimeline(
                 block: suspend CoroutineScope.() -> T,
             ): T? {
                 if (ms <= 0) return null
+                val job = currentCoroutineContext()[Job]
                 return coroutineScope {
                     var timedOut = false
                     val result = async { block() }
@@ -167,6 +219,7 @@ class VirtualTimeline(
                             timedOut = true
                             result.cancel(VirtualTimeout(ms))
                         }
+                    asleep(job)
                     try {
                         result.await()
                     } catch (e: CancellationException) {
@@ -178,11 +231,43 @@ class VirtualTimeline(
             }
         }
 
+    private fun woke(job: Job?) {
+        if (job == null || wakeSettleMs <= 0) return
+        wakeLock.withLock { woken += job }
+    }
+
+    private fun asleep(job: Job?) {
+        if (job == null || wakeSettleMs <= 0) return
+        wakeLock.withLock { if (woken.remove(job)) wokenChanged.signalAll() }
+    }
+
+    // 깨운 코루틴이 모두 다음 대기를 걸거나 끝나고 넘긴 입력을 다 처리할 때까지 기다린다. 상한을 넘기면 기다리던 것은 놓고 진행한다.
+    private fun awaitSettled() {
+        if (wakeSettleMs <= 0) return
+        val until = System.nanoTime() + wakeSettleMs * NANOS_PER_MS
+        wakeLock.withLock {
+            while (true) {
+                woken.removeAll { !it.isActive }
+                val left = until - System.nanoTime()
+                if (woken.isEmpty() && inFlight == 0) return
+                if (left <= 0) {
+                    woken.clear()
+                    inFlight = 0
+                    return
+                }
+                wokenChanged.awaitNanos(minOf(left, WAKE_POLL_NANOS))
+            }
+        }
+    }
+
     private class VirtualTimeout(
         ms: Long,
     ) : CancellationException("가상 시간 ${ms}ms timeout")
 
     private companion object {
         const val NANOS_PER_MS = 1_000_000L
+
+        // 끝난 코루틴은 알림 없이 빠지므로 이 간격으로 다시 확인한다.
+        const val WAKE_POLL_NANOS = 10_000_000L
     }
 }

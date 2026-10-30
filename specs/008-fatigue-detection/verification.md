@@ -40,7 +40,7 @@
 - T061: 팀 라벨 40개를 읽어 실제 엔진을 재생하고 기록별 FATIGUE 유무·재현율·거짓 신호율 CSV를 쓰는 평가 테스트와 입력 설명을 준비했다.
   자료가 없으면 SKIPPED, 자료 수·양성/음성 구성 오류나 기준 미달은 실패한다. 합성 fixture를 독립 라벨로 대신하지 않았다.
   팀 라벨 기록이 없어 재현율 ≥80%·거짓 신호율 ≤10%는 아직 검증하지 못했다.
-- T062: 일반 달리기·120분 FAST 구간 각각 1,440 tick. 평균 **0.032583ms / 0.011527ms**, 레인별 최근 창 최대 **11개**(10분 경계 창 포함).
+- T062: 일반 러닝·120분 FAST 구간 각각 1,440 tick. 평균 **0.032583ms / 0.011527ms**, 레인별 최근 창 최대 **11개**(10분 경계 창 포함).
   프레임 변환과 준비 실행은 시간 측정에서 제외했고, `step`의 `MinutePaceSeries` 호출은 포함했다. JVM 측정이며 기기 배터리·TTS 실측은 하지 않았다.
 - T063·T064: feature 간 의존을 추가하지 않도록 실제 연동 테스트를 `android/app/src/test/kotlin/com/learnrun/app/fatigue/`에 뒀다.
   실제 006 RunEngine·RunEngineRunner·ActiveRunSessionHolder·VoiceGuidanceQueue·MetronomeController,

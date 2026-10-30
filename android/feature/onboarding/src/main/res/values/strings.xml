@@ -14,7 +14,7 @@
     <string name="onboarding_experience_new">처음 달려요</string>
     <string name="onboarding_experience_past">가끔 달려요</string>
     <string name="onboarding_experience_current">꾸준히 달려요</string>
-    <string name="onboarding_experience_new_description">걷기는 익숙한데 달리기는 거의 안 해 봤어요</string>
+    <string name="onboarding_experience_new_description">걷기는 익숙한데 러닝은 거의 안 해 봤어요</string>
     <string name="onboarding_experience_past_description">한 달에 몇 번, 생각날 때 가볍게 달려요</string>
     <string name="onboarding_experience_current_description">일주일에 두 번 넘게 정해 두고 달려요</string>
 
@@ -96,7 +96,7 @@
     <!-- 알림 단계(Figma 210). 012 알림 화면이 붙기 전까지 쓰는 테스트용 화면이다. 설정은 저장하지 않는다 -->
     <string name="onboarding_reminder_title">달릴 날 아침에\n알려 드릴까요?</string>
     <string name="onboarding_reminder_description">고른 요일에 한 번만 알려 드려요. 설정에서 언제든 바꿀 수 있어요.</string>
-    <string name="onboarding_reminder_switch">달리기 알림</string>
+    <string name="onboarding_reminder_switch">러닝 알림</string>
     <string name="onboarding_reminder_time">시간</string>
     <string name="onboarding_reminder_time_value">%1$s %2$d:%3$02d</string>
     <string name="onboarding_reminder_am">오전</string>

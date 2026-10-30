@@ -35,7 +35,7 @@ class WeeklyGoalCardTest {
 
         composeRule.onNodeWithText("이번 주 목표를 채웠어요").assertIsDisplayed()
         composeRule.onNodeWithText("연속 5주가 됐어요").assertIsDisplayed()
-        composeRule.onNodeWithText("이번 주 달리기 알림은 쉬어요").assertIsDisplayed()
+        composeRule.onNodeWithText("이번 주 러닝 알림은 쉬어요").assertIsDisplayed()
         composeRule.onNodeWithText("3/3").assertIsDisplayed()
         composeRule.waitForIdle()
         assertEquals(listOf(week), shown)
@@ -45,7 +45,7 @@ class WeeklyGoalCardTest {
     fun `알림이 꺼져 있으면 쉰다는 안내를 붙이지 않는다`() {
         show(summary(pending = true), reminderEnabled = false)
 
-        composeRule.onNodeWithText("이번 주 달리기 알림은 쉬어요").assertDoesNotExist()
+        composeRule.onNodeWithText("이번 주 러닝 알림은 쉬어요").assertDoesNotExist()
     }
 
     @Test
