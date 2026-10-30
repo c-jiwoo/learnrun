@@ -1,12 +1,12 @@
 package com.learnrun.stage.rule;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.learnrun.shared.time.ContractInstants;
 import com.learnrun.stage.ladder.*;
 import com.learnrun.stage.weekly.*;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.*;
-import java.time.temporal.ChronoUnit;
 import java.util.*;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
@@ -179,9 +179,7 @@ public class StageStore {
   }
 
   private static Instant instant(ResultSet rs, String column) throws SQLException {
-    OffsetDateTime v = rs.getObject(column, OffsetDateTime.class);
-    // 계약 정밀도(밀리초)보다 길게 저장된 이전 행도 앱이 보내는 밀리초 값과 같게 비교한다.
-    return v == null ? null : v.toInstant().truncatedTo(ChronoUnit.MILLIS);
+    return ContractInstants.read(rs, column);
   }
 
   private static OffsetDateTime offset(Instant value) {

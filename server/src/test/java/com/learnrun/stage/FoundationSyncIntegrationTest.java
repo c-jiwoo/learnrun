@@ -212,6 +212,93 @@ class FoundationSyncIntegrationTest extends PostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("마이크로초로 저장된 측정·사다리 예약·사다리·stage 행에 밀리초 값을 다시 보내도 같은 값으로 본다")
+  void legacyMicrosecondRowsCompareInMillis() {
+    TestAccount account = createAccount();
+    MeasurementResult m = measurement(insertRun(account.userId()));
+    LadderReservation reservation =
+        StageRegressionFixtures.awaiting(m.id(), LadderBoundary.INITIAL_SELECTION);
+    sync(
+        account,
+        mutation(0).withMeasurements(List.of(m)).withLadderReservations(List.of(reservation)));
+    UUID ladderId = com.learnrun.stage.rule.StageIds.ladder(account.userId(), reservation.id());
+    var ladder =
+        StageRegressionFixtures.seedLadder(
+            jdbc,
+            objectMapper,
+            account.userId(),
+            m,
+            reservation,
+            ladderId,
+            1,
+            FoundationSamples.SELECTED_AT);
+    StageState stage = StageRegressionFixtures.state(ladder, m.id());
+    LadderReservation applied = applied(reservation, ladderId);
+    sync(account, mutation(1).withStage(stage).withLadderReservations(List.of(applied)));
+
+    // 수정 전 서버가 앱이 보낸 마이크로초 값을 그대로 저장한 상태를 만든다.
+    shiftMicros("measurement_results", account, "measured_at");
+    shiftMicros("ladder_reservations", account, "selected_at", "applied_at");
+    shiftMicros("stage_ladders", account, "created_at", "applied_at");
+    shiftMicros("stage_states", account, "reached_at");
+
+    // 앱은 Room(epoch millis)에서 읽은 같은 항목을 다시 보낸다.
+    MvcResult resent =
+        post(
+            account,
+            SYNC,
+            mutation(2)
+                .withStage(stage)
+                .withMeasurements(List.of(m))
+                .withLadderReservations(List.of(applied)));
+    assertEquals(200, resent.getResponse().getStatus(), json(resent).path("error").toString());
+  }
+
+  @Test
+  @DisplayName("run 판정 jsonb에 마이크로초 finalizedAt이 저장돼 있어도 밀리초 도달 시각으로 승급할 수 있다")
+  void promotionMatchesMicrosecondFinalizedAtInJsonb() {
+    TestAccount account = createAccount();
+    MeasurementResult m = measurement(insertRun(account.userId()));
+    var reservation = StageRegressionFixtures.awaiting(m.id(), LadderBoundary.INITIAL_SELECTION);
+    UUID ladderId = com.learnrun.stage.rule.StageIds.ladder(account.userId(), reservation.id());
+    var ladder =
+        StageRegressionFixtures.seedLadder(
+            jdbc,
+            objectMapper,
+            account.userId(),
+            m,
+            reservation,
+            ladderId,
+            1,
+            FoundationSamples.SELECTED_AT);
+    StageState stage = StageRegressionFixtures.state(ladder, m.id());
+    sync(
+        account,
+        mutation(0)
+            .withStage(stage)
+            .withMeasurements(List.of(m))
+            .withLadderReservations(List.of(applied(reservation, ladderId))));
+    Instant reachedAt = Instant.parse("2026-10-20T00:00:00.255Z");
+    StageState promoted =
+        stage
+            .withCurrentStageNumber(2)
+            .withReachedAt(reachedAt)
+            .withMaintenanceGoal(
+                com.learnrun.stage.rule.StageRules.step(ladder, 2).maintenanceGoal())
+            .withChallengeGoal(com.learnrun.stage.rule.StageRules.step(ladder, 2).challengeGoal())
+            .withTargetPace(com.learnrun.stage.rule.StageRules.step(ladder, 2).paceRange());
+    UUID run = seedPassedChallenge(account, ladder, ladderId, reachedAt);
+    jdbc.update(
+        "UPDATE runs SET judgement = jsonb_set(judgement, '{finalizedAt}',"
+            + " '\"2026-10-20T00:00:00.255480Z\"') WHERE id = ?",
+        run);
+
+    MvcResult result = post(account, SYNC, mutation(1).withStage(promoted));
+    assertEquals(200, result.getResponse().getStatus(), json(result).path("error").toString());
+    assertEquals(2, json(result).get("stage").get("currentStageNumber").asInt());
+  }
+
+  @Test
   @DisplayName("stage만 따로 만들거나 판정 없이 승급할 수 없다")
   void stageNeedsLadderAndJudgedPromotion() {
     TestAccount account = createAccount();
@@ -255,63 +342,7 @@ class FoundationSyncIntegrationTest extends PostgresIntegrationTest {
     assertEquals(
         "PROMOTION_NOT_JUDGED", json(arbitrary).get("error").get("details").get("reason").asText());
 
-    var endedAt = promoted.reachedAt().minusSeconds(20);
-    var startedAt = endedAt.minusSeconds(1800);
-    UUID promotedRun =
-        insertRun(
-            account.userId(),
-            "CHALLENGE",
-            startedAt,
-            "PASSED",
-            "{\"status\":\"PASSED\",\"promotionApplied\":true}",
-            2);
-    var target =
-        com.learnrun.stage.rule.StageRules.select(ladder, 1, RunKind.CHALLENGE, null, false);
-    var snapshot =
-        com.learnrun.run.RunSamples.start(RunKind.CHALLENGE, startedAt, null, 65.0)
-            .withLadderId(ladderId)
-            .withCurrentStageNumber(1)
-            .withSelectedStageNumber(1)
-            .withChallengeStageNumber(2)
-            .withChallengeGoal(target.goal())
-            .withTargetPace(target.paceRange())
-            .withGoalSnapshot(
-                new com.learnrun.run.GoalSnapshot(
-                    com.learnrun.run.GoalSnapshotKind.STAGE,
-                    target.goal(),
-                    ladderId,
-                    2,
-                    null,
-                    null));
-    jdbc.update(
-        "UPDATE runs SET start_snapshot=CAST(? AS jsonb), tracking=CAST(? AS jsonb), report=CAST(?"
-            + " AS jsonb), judgement=CAST(? AS jsonb), ended_at=?, completed=true WHERE id=?",
-        objectMapper.valueToTree(snapshot).toString(),
-        objectMapper.valueToTree(StageRegressionFixtures.completedTracking(endedAt)).toString(),
-        objectMapper
-            .valueToTree(
-                new com.learnrun.run.Report(
-                    null,
-                    0.82,
-                    null,
-                    true,
-                    null,
-                    new com.learnrun.run.TargetDistanceMeasurement(
-                        5000.0, 1_790_000, endedAt.minusSeconds(10), promoted.reachedAt(), "009-1"),
-                    null,
-                    "009-1",
-                    null,
-                    null,
-                    null,
-                    null))
-            .toString(),
-        objectMapper
-            .valueToTree(
-                new com.learnrun.run.Judgement(
-                    com.learnrun.run.JudgementStatus.PASSED, promoted.reachedAt(), true, true))
-            .toString(),
-        endedAt.atOffset(java.time.ZoneOffset.UTC),
-        promotedRun);
+    seedPassedChallenge(account, ladder, ladderId, promoted.reachedAt());
     assertEquals(
         2,
         sync(account, mutation(1).withStage(promoted))
@@ -490,6 +521,83 @@ class FoundationSyncIntegrationTest extends PostgresIntegrationTest {
     assertEquals(422, result.getResponse().getStatus());
     assertEquals("RUN_NOT_FOUND", json(result).get("error").get("details").get("reason").asText());
     assertTrue(json(get(other, FOUNDATION)).get("measurements").isEmpty());
+  }
+
+  /** 1→2단계 승급 근거가 되는 통과한 도전 run을 만든다. 판정 확정 시각이 승급 stage의 도달 시각이다. */
+  @SneakyThrows
+  private UUID seedPassedChallenge(
+      TestAccount account,
+      com.learnrun.stage.ladder.StageLadderCreate ladder,
+      UUID ladderId,
+      Instant finalizedAt) {
+    var endedAt = finalizedAt.minusSeconds(20);
+    var startedAt = endedAt.minusSeconds(1800);
+    UUID promotedRun =
+        insertRun(
+            account.userId(),
+            "CHALLENGE",
+            startedAt,
+            "PASSED",
+            "{\"status\":\"PASSED\",\"promotionApplied\":true}",
+            2);
+    var target =
+        com.learnrun.stage.rule.StageRules.select(ladder, 1, RunKind.CHALLENGE, null, false);
+    var snapshot =
+        com.learnrun.run.RunSamples.start(RunKind.CHALLENGE, startedAt, null, 65.0)
+            .withLadderId(ladderId)
+            .withCurrentStageNumber(1)
+            .withSelectedStageNumber(1)
+            .withChallengeStageNumber(2)
+            .withChallengeGoal(target.goal())
+            .withTargetPace(target.paceRange())
+            .withGoalSnapshot(
+                new com.learnrun.run.GoalSnapshot(
+                    com.learnrun.run.GoalSnapshotKind.STAGE,
+                    target.goal(),
+                    ladderId,
+                    2,
+                    null,
+                    null));
+    jdbc.update(
+        "UPDATE runs SET start_snapshot=CAST(? AS jsonb), tracking=CAST(? AS jsonb), report=CAST(?"
+            + " AS jsonb), judgement=CAST(? AS jsonb), ended_at=?, completed=true WHERE id=?",
+        objectMapper.valueToTree(snapshot).toString(),
+        objectMapper.valueToTree(StageRegressionFixtures.completedTracking(endedAt)).toString(),
+        objectMapper
+            .valueToTree(
+                new com.learnrun.run.Report(
+                    null,
+                    0.82,
+                    null,
+                    true,
+                    null,
+                    new com.learnrun.run.TargetDistanceMeasurement(
+                        5000.0, 1_790_000, endedAt.minusSeconds(10), finalizedAt, "009-1"),
+                    null,
+                    "009-1",
+                    null,
+                    null,
+                    null,
+                    null))
+            .toString(),
+        objectMapper
+            .valueToTree(
+                new com.learnrun.run.Judgement(
+                    com.learnrun.run.JudgementStatus.PASSED, finalizedAt, true, true))
+            .toString(),
+        endedAt.atOffset(java.time.ZoneOffset.UTC),
+        promotedRun);
+    return promotedRun;
+  }
+
+  private void shiftMicros(String table, TestAccount account, String... columns) {
+    String set =
+        java.util.Arrays.stream(columns)
+            .map(c -> c + " = " + c + " + interval '480 microseconds'")
+            .collect(java.util.stream.Collectors.joining(", "));
+    int rows =
+        jdbc.update("UPDATE " + table + " SET " + set + " WHERE user_id = ?", account.userId());
+    assertTrue(rows > 0, table);
   }
 
   @SneakyThrows
