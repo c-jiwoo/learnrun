@@ -1,5 +1,6 @@
 package com.learnrun.wear.connection
 
+import com.learnrun.core.data.watch.WatchLatencyTrace
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.watch.WatchLivePacket
 import com.learnrun.wear.sensor.WearSensorSample
@@ -12,9 +13,11 @@ import kotlinx.coroutines.flow.Flow
  *   이어 보내면 보관·ACK한 seq 다음부터 센다([WearRetrySender.nextSeq]). 0부터 다시 세면 phone이 중복으로 버린다.
  * - 시각은 워치 단조 시각 그대로 보내고 보정은 phone이 한다.
  * - 보관과 재전송은 [WearRetrySender]가 맡는다. 보내기가 실패해도(연결 끊김) 측정을 멈추지 않는다.
+ * - 보내기를 마친 packet마다 [trace]에 송신 시점을 남긴다(실기기 지연 측정, T052).
  */
 class WearLiveSender(
     private val sender: WearRetrySender,
+    private val trace: WatchLatencyTrace = WatchLatencyTrace.None,
 ) {
     suspend fun stream(
         runId: RunId,
@@ -22,16 +25,18 @@ class WearLiveSender(
     ) {
         var seq = sender.nextSeq(runId)
         samples.collect { sample ->
+            val packetSeq = seq++
             sender.send(
                 WatchLivePacket(
                     runId = runId,
-                    seq = seq++,
+                    seq = packetSeq,
                     watchElapsedRealtimeNanos = sample.elapsedRealtimeNanos,
                     cadenceSpm = sample.cadenceSpm,
                     heartRateBpm = sample.heartRateBpm,
                     trusted = sample.trusted,
                 ),
             )
+            trace.sent(runId, packetSeq, sample.elapsedRealtimeNanos)
         }
     }
 }

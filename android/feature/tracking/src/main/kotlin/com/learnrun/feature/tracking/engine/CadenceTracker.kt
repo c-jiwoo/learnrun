@@ -171,14 +171,24 @@ internal class CadenceTracker(
 
     val heartRateSamples: List<HeartRateSample>? get() = if (keepHeartRate) heartRates.toList() else null
 
-    fun unsavedSamples(): List<CadenceSample> = samples.subList(savedSamples, samples.size).toList()
+    /** 지금까지 쌓인 표본 수. 중간 저장이 patch에 넣은 범위를 [markSaved]에 그대로 넘긴다. */
+    fun saveMark(): SaveMark = SaveMark(samples.size, heartRates.size)
 
-    fun unsavedHeartRates(): List<HeartRateSample> = heartRates.subList(savedHeartRates, heartRates.size).toList()
+    fun unsavedSamples(upTo: SaveMark = saveMark()): List<CadenceSample> = samples.subList(savedSamples, upTo.samples).toList()
 
-    fun markSaved() {
-        savedSamples = samples.size
-        savedHeartRates = heartRates.size
+    fun unsavedHeartRates(upTo: SaveMark = saveMark()): List<HeartRateSample> =
+        heartRates.subList(savedHeartRates, upTo.heartRates).toList()
+
+    /** [upTo]까지 저장됐다. 저장하는 동안 더 쌓인 표본은 다음 저장에 들어간다. */
+    fun markSaved(upTo: SaveMark = saveMark()) {
+        savedSamples = upTo.samples
+        savedHeartRates = upTo.heartRates
     }
+
+    data class SaveMark(
+        val samples: Int,
+        val heartRates: Int,
+    )
 
     private companion object {
         const val NANOS_PER_MS = 1_000_000L
