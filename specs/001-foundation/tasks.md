@@ -382,7 +382,7 @@ Epic: S15P31E104-82
 - [x] T206 [US7] 앱이 기기 초기화 시각을 헤더로 보내고 `DATA_RESET_STALE`이면 outbox 행을 버리게 한다. 새 `dataResetAt`은 기기 DB를 지운 뒤 기억한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/network/AuthInterceptor.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/sync/SyncCoordinatorImpl.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/auth/AuthRepositoryImpl.kt)
 
 - [x] T207 [US7] 초기화 응답을 놓친 기기가 다시 열 때 서버 초기화 시각을 받아 기억한다: 기억하기 전에는 `X-Data-Reset-At`을 보내지 않고, 초기 복원 뒤 `GET /me/profile`의 `user.dataResetAt`(서버 `UserView`에 추가)을 기억한다. 테스트: 서버 커밋 뒤 응답 유실 → 재실행 → 새 변경이 올라감 (android/core/data/src/main/kotlin/com/learnrun/core/data/auth/, server/src/main/java/com/learnrun/profile/UserView.java, android/core/data/src/test/kotlin/com/learnrun/core/data/auth/AuthRepositoryImplTest.kt)
-- [ ] T208 [US7] `DELETE /me`를 초기화 헤더 검사에서 빼고, 헤더를 보낸 run start는 시작 시각을 비교하지 않으며 헤더 없는 요청만 10분 허용 오차로 비교한다. 테스트: 어긋난 헤더로도 계정 삭제, 헤더를 맞춘 요청의 이전 시각 run start 수용, 헤더 없는 9분 전 run 수용 (server/src/main/java/com/learnrun/auth/DataResetGuard.java, server/src/main/java/com/learnrun/profile/DataResetRunStartVerifier.java, server/src/test/java/com/learnrun/profile/DataResetStaleWriteIntegrationTest.java)
+- [x] T208 [US7] `DELETE /me`를 초기화 헤더 검사에서 빼고, 헤더를 보낸 run start는 시작 시각을 비교하지 않으며 헤더 없는 요청만 10분 허용 오차로 비교한다. 테스트: 어긋난 헤더로도 계정 삭제, 헤더를 맞춘 요청의 이전 시각 run start 수용, 헤더 없는 9분 전 run 수용 (server/src/main/java/com/learnrun/auth/DataResetGuard.java, server/src/main/java/com/learnrun/profile/DataResetRunStartVerifier.java, server/src/test/java/com/learnrun/profile/DataResetStaleWriteIntegrationTest.java)
 
 **Checkpoint**: quickstart 7-1~7-5가 `serverDebug`에서 통과하고, 새 사용자 소유 표가 생기면 `AccountResetIntegrationTest`가 빠진 표를 알려 준다. 초기화 뒤 기기에 남은 이전 변경은 서버가 거절한다(FR-036).
 

@@ -1,6 +1,7 @@
 package com.learnrun.profile;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -11,6 +12,7 @@ import com.learnrun.auth.DataResetGuard;
 import com.learnrun.run.RunSamples;
 import com.learnrun.support.EmbeddedPostgresSpringTest;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -103,6 +105,75 @@ class DataResetStaleWriteIntegrationTest extends EmbeddedPostgresSpringTest {
     assertEquals(200, read.getResponse().getStatus());
     assertEquals(200, current.getResponse().getStatus());
     assertEquals(200, legacy.getResponse().getStatus());
+  }
+
+  @Test
+  @DisplayName("헤더가 어긋나도 계정 삭제 확정은 받는다")
+  void deletionIgnoresResetHeader() {
+    JsonNode pair = signedUp("google-stale-delete", signup());
+    String access = pair.get("accessToken").asText();
+    reset(access);
+    String token =
+        json(call(post(API + "/me/deletion-challenges"), null, access, true))
+            .get("confirmationToken")
+            .asText();
+
+    MvcResult deleted =
+        call(
+            withHeader(delete(API + "/me"), DataResetGuard.NONE)
+                .header("X-Deletion-Confirmation", token),
+            null,
+            access,
+            true);
+
+    assertEquals(202, deleted.getResponse().getStatus());
+  }
+
+  @Test
+  @DisplayName("헤더를 서버 값과 맞춘 run start는 기기 시계가 느려 시작 시각이 앞서도 받는다")
+  void matchingHeaderSkipsStartedAtCheck() {
+    JsonNode pair = signedUp("google-stale-slow-clock", signup());
+    String access = pair.get("accessToken").asText();
+    String resetAt = json(reset(access)).get("resetAt").asText();
+
+    JsonNode result =
+        json(
+            call(
+                withHeader(post(RUNS), resetAt),
+                RunSamples.batch(
+                    objectMapper,
+                    RunSamples.item(objectMapper, UUID.randomUUID(), "start", RunSamples.start())),
+                access,
+                true));
+
+    assertEquals("APPLIED", result.get("results").get(0).get("status").asText(), result.toString());
+  }
+
+  @Test
+  @DisplayName("헤더 없는 이전 앱 요청은 초기화 10분 전까지의 시작은 받고 그보다 앞선 시작은 거절한다")
+  void legacyStartUsesClockTolerance() {
+    JsonNode pair = signedUp("google-stale-tolerance", signup());
+    String access = pair.get("accessToken").asText();
+    Instant resetAt = Instant.parse(json(reset(access)).get("resetAt").asText());
+
+    JsonNode near = sync(access, RunSamples.start(resetAt.minus(Duration.ofMinutes(9))));
+    JsonNode far = sync(access, RunSamples.start(resetAt.minus(Duration.ofMinutes(11))));
+
+    assertEquals("APPLIED", near.get("results").get(0).get("status").asText(), near.toString());
+    assertEquals("REJECTED", far.get("results").get(0).get("status").asText());
+    assertEquals(
+        "DATA_RESET_STALE",
+        far.get("results").get(0).get("error").get("error").get("code").asText());
+  }
+
+  private JsonNode sync(String access, Object start) {
+    return json(
+        call(
+            post(RUNS),
+            RunSamples.batch(
+                objectMapper, RunSamples.item(objectMapper, UUID.randomUUID(), "start", start)),
+            access,
+            true));
   }
 
   private MvcResult reset(String access) {

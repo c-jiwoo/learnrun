@@ -37,11 +37,12 @@ public class DataResetGuard implements HandlerInterceptor, WebMvcConfigurer {
 
   @Override
   public void addInterceptors(InterceptorRegistry registry) {
-    // 초기화·삭제 확인은 이전 상태와 관계없이 받아야 한다.
+    // 초기화·삭제 확인(DELETE /me 포함)은 이전 상태와 관계없이 받아야 한다. /me/**는 /me에도 맞는다.
     registry
         .addInterceptor(this)
         .addPathPatterns("/api/v1/me/**")
         .excludePathPatterns(
+            "/api/v1/me",
             "/api/v1/me/data-reset",
             "/api/v1/me/data-reset-challenges",
             "/api/v1/me/deletion-challenges");
