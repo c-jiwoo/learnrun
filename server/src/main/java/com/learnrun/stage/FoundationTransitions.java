@@ -113,10 +113,10 @@ public final class FoundationTransitions {
         continue;
       }
       if (refs.runKind(m.runId()) != RunKind.ASSESSMENT) {
-        throw reject(m.id(), "RUN_NOT_FOUND", "측정 결과의 측정 달리기를 먼저 동기화해야 해요.");
+        throw reject(m.id(), "RUN_NOT_FOUND", "측정 결과의 측정 러닝을 먼저 동기화해야 해요.");
       }
       if (usedRunIds.containsKey(m.runId())) {
-        throw reject(m.id(), "RUN_ALREADY_MEASURED", "한 측정 달리기에는 결과가 하나예요.");
+        throw reject(m.id(), "RUN_ALREADY_MEASURED", "한 측정 러닝에는 결과가 하나예요.");
       }
       if (m.valid() && (m.perceivedExertion() == null || m.invalidReason() != null)) {
         throw reject(m.id(), "MEASUREMENT_VALIDITY", "유효한 측정은 체감이 있고 무효 사유가 없어야 해요.");
@@ -397,7 +397,7 @@ public final class FoundationTransitions {
         continue;
       }
       if (h.newStartStageNumber() != h.previousLastStageNumber() + 1) {
-        throw reject(h.id(), "HISTORY_START_STAGE", "새 사다리는 이전 마지막 단계 다음 번호에서 시작해요.");
+        throw reject(h.id(), "HISTORY_START_STAGE", "새 사다리는 이전 마지막 스테이지 다음 번호에서 시작해요.");
       }
       if ((h.reason() == LadderReplacementReason.GOAL_CHANGE
               && (h.goalChangeReservationId() == null) == (h.profileChangeId() == null))
@@ -407,13 +407,13 @@ public final class FoundationTransitions {
       switch (h.reason()) {
         case REASSESSMENT -> {
           if (h.referenceRunId() == null || refs.runKind(h.referenceRunId()) == null) {
-            throw reject(h.id(), "HISTORY_REFERENCE", "재측정 교체에는 이 계정의 기준 달리기가 있어야 해요.");
+            throw reject(h.id(), "HISTORY_REFERENCE", "재측정 교체에는 이 계정의 기준 러닝이 있어야 해요.");
           }
         }
         case GOAL_CHANGE -> {
           if (h.profileChangeId() != null) {
             if (h.referenceRunId() == null || refs.runKind(h.referenceRunId()) == null) {
-              throw reject(h.id(), "HISTORY_REFERENCE", "프로필 변경 교체에는 이 계정의 기준 달리기가 있어야 해요.");
+              throw reject(h.id(), "HISTORY_REFERENCE", "프로필 변경 교체에는 이 계정의 기준 러닝이 있어야 해요.");
             }
             break;
           }
@@ -528,12 +528,12 @@ public final class FoundationTransitions {
     if (stage.firstStageNumber() != previous.firstStageNumber()
         || !stage.firstStageGoal().equals(previous.firstStageGoal())
         || !stage.assessmentId().equals(previous.assessmentId())) {
-      throw reject(anyId, "STAGE_LADDER_FIXED", "사다리를 바꾸지 않으면 첫 단계와 측정은 그대로예요.");
+      throw reject(anyId, "STAGE_LADDER_FIXED", "사다리를 바꾸지 않으면 시작 스테이지와 측정은 그대로예요.");
     }
     switch (stage.currentStageNumber() - previous.currentStageNumber()) {
       case 0 -> {
         if (!stage.reachedAt().equals(previous.reachedAt())) {
-          throw reject(anyId, "STAGE_REACHED_AT", "단계가 그대로면 도달 시각도 그대로예요.");
+          throw reject(anyId, "STAGE_REACHED_AT", "스테이지가 그대로면 도달 시각도 그대로예요.");
         }
       }
       case 1 -> {
@@ -545,7 +545,7 @@ public final class FoundationTransitions {
           throw reject(anyId, "STAGE_REACHED_AT", "승급 도달 시각이 이전보다 늦어야 해요.");
         }
       }
-      default -> throw reject(anyId, "STAGE_NUMBER", "스테이지는 한 단계씩만 오르고 내려가지 않아요.");
+      default -> throw reject(anyId, "STAGE_NUMBER", "스테이지는 한 번에 하나씩만 오르고 내려가지 않아요.");
     }
   }
 

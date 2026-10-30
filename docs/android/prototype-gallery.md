@@ -2,7 +2,7 @@
 
 ## 언제 쓰나
 
-로그인·측정·달리기를 직접 거치지 않고 특정 화면과 상태의 UI를 확인할 때 쓴다. 예를 들어 홈의 잠긴 단계, GPS를 찾는 시작 화면, 통과·미통과 결과를 목록에서 바로 열 수 있다.
+로그인·측정·러닝을 직접 거치지 않고 특정 화면과 상태의 UI를 확인할 때 쓴다. 예를 들어 홈의 잠긴 단계, GPS를 찾는 시작 화면, 통과·실패 결과를 목록에서 바로 열 수 있다.
 
 갤러리는 두 종류의 화면을 함께 보여 준다.
 
@@ -18,7 +18,7 @@
 3. 갤러리에서 기능 묶음과 화면을 찾고, 확인할 **상태 이름**을 누른다.
 4. 전체 화면으로 표시된 UI를 확인한다. 시스템 뒤로 가기로 목록에 돌아와 다른 상태를 고른다.
 
-[RealScreenCatalog.kt](../../android/app/src/debug/kotlin/com/learnrun/app/debug/RealScreenCatalog.kt)에 등록된 실제 화면 묶음은 첫 실행, 측정, 홈, 달리기 시작, 달리기, 결과, 설정, 기록이다. 갤러리 목록과 뒤로 가기는 [PrototypeGallery.kt](../../android/prototype/src/main/kotlin/com/learnrun/prototype/PrototypeGallery.kt)가 처리한다.
+[RealScreenCatalog.kt](../../android/app/src/debug/kotlin/com/learnrun/app/debug/RealScreenCatalog.kt)에 등록된 실제 화면 묶음은 첫 실행, 측정, 홈, 러닝 시작, 러닝, 결과, 설정, 기록이다. 갤러리 목록과 뒤로 가기는 [PrototypeGallery.kt](../../android/prototype/src/main/kotlin/com/learnrun/prototype/PrototypeGallery.kt)가 처리한다.
 
 실제 feature 컴포넌트를 쓰더라도 메인 앱 내비게이션이나 실제 계정 흐름을 실행하는 것은 아니다. 버튼은 화면별 샘플 상태를 바꾸거나 아무 동작도 하지 않을 수 있다. 단, **설정의 음성 안내는 실제 debug 앱과 같은 기기 설정을 읽고 쓴다**. 갤러리에서 바꾼 값이 앱에도 반영된다([RealScreenSettings.kt](../../android/app/src/debug/kotlin/com/learnrun/app/debug/RealScreenSettings.kt)).
 

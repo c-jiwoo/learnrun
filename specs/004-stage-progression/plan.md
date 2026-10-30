@@ -1,4 +1,4 @@
-# Implementation Plan: 스테이지 진행과 달리기 선택
+# Implementation Plan: 스테이지 진행과 러닝 선택
 
 **Branch**: `docs/S15P31E104-73` | **Date**: 2026-10-19 | **Spec**: [spec.md](spec.md)
 
@@ -6,15 +6,15 @@
 
 ## Summary
 
-004는 001의 스테이지 상태를 바꾸는 유일한 기능이다. 사다리 계산, 주간 기본 배치, 이번 달리기의 종류·단계 선택 범위, 판정 반영(승급·완료 수), 사다리 교체 적용을 `core/domain/stage`의 순수 Kotlin 규칙 엔진으로 만들고 phone·watch가 같은 코드를 쓴다. 화면(`feature/stage`)은 Room만 관찰한다.
+004는 001의 스테이지 상태를 바꾸는 유일한 기능이다. 사다리 계산, 주간 기본 배치, 이번 러닝의 종류·스테이지 선택 범위, 판정 반영(승급·완료 수), 사다리 교체 적용을 `core/domain/stage`의 순수 Kotlin 규칙 엔진으로 만들고 phone·watch가 같은 코드를 쓴다. 화면(`feature/stage`)은 Room만 관찰한다.
 
 핵심 설계는 세 가지다.
 
-1. **사다리는 머리 정보만 저장하고 단계 목표는 계산한다.** 첫 단계 번호·목표·페이스 범위와 `ruleVersion`을 고정한 `StageLadder`에서 n단계 목표를 함수로 만든다. 초안 증가분이 바뀌어도 기존 사다리는 자기 버전으로 재현한다(FR-026).
+1. **사다리는 머리 정보만 저장하고 스테이지 목표는 계산한다.** 시작 스테이지 번호·목표·페이스 범위와 `ruleVersion`을 고정한 `StageLadder`에서 스테이지 n 목표를 함수로 만든다. 초안 증가분이 바뀌어도 기존 사다리는 자기 버전으로 재현한다(FR-026).
 2. **월요일 경계는 예약 작업 없이 늦게 평가한다.** 주 전환과 주간 빈도 예약 적용을 주입한 `Clock`으로 화면 진입·출발·판정 시점에 계산한다. 같은 입력이면 어느 기기에서 계산해도 결과가 같다. 축·목표 값은 다음 조회·출발 준비에서 사다리에 반영하며, 월요일까지 미루지 않는다.
 3. **판정 반영은 runId 기준으로 한 번만 한다.** 009의 `report`와 006·007의 완료 결과가 Room에 들어오면 `JudgementApplier`가 판정·승급·완료 수를 한 로컬 트랜잭션으로 기록하고 001 outbox로 올린다.
 
-서버에는 사다리와 주간 달리기 안내의 복원·검증용 endpoint 4개만 더한다([contracts/stage-api.yaml](contracts/stage-api.yaml)). 판정과 스테이지 상태 자체는 001의 `runs:sync`(judgement 영역)와 `foundation:sync`를 그대로 쓴다.
+서버에는 사다리와 주간 러닝 안내의 복원·검증용 endpoint 4개만 더한다([contracts/stage-api.yaml](contracts/stage-api.yaml)). 판정과 스테이지 상태 자체는 001의 `runs:sync`(judgement 영역)와 `foundation:sync`를 그대로 쓴다.
 
 ## Technical Context
 
@@ -31,14 +31,14 @@
 **Project Type**: 001의 Android phone·watch + REST API monorepo.
 
 **004 전용 기술 요소**:
-- `StageRuleEngine`(001 port)의 구현과 하위 순수 함수: `LadderCalculator`, `WeeklyPlanner`, `SelectionPolicy`, `CompletionRule`, `JudgementRule`, `LadderReplacementRule`. 003이 읽는 `LadderRules`(증가분·범위·다음 단계 목표)와 FR-033 예약 유지 판단 `LadderReplacementRule.checkReservation`도 004가 제공한다.
+- `StageRuleEngine`(001 port)의 구현과 하위 순수 함수: `LadderCalculator`, `WeeklyPlanner`, `SelectionPolicy`, `CompletionRule`, `JudgementRule`, `LadderReplacementRule`. 003이 읽는 `LadderRules`(증가분·범위·다음 스테이지 목표)와 FR-033 예약 유지 판단 `LadderReplacementRule.checkReservation`도 004가 제공한다.
 - 월요일 경계: `WeekCalendar`(core/domain, 순수 함수)가 사용자 현재 시간대로 이번 주 월요일을 계산한다. 화면이 열려 있으면 core/data `ClockTicker.observeNow()`가 다음 자정과 `ACTION_TIME_CHANGED`·`ACTION_TIMEZONE_CHANGED`에서 다시 방출한다. WorkManager·AlarmManager 예약은 쓰지 않는다.
 - 판정 감시: `JudgementApplier`가 Room의 `judgementStatus = PENDING`이고 종료된 run을 Flow로 관찰한다. 앱 시작·sync 수신 직후에도 한 번 훑는다.
 - 서버 `com.learnrun.stage`: 같은 규칙을 Java로 따로 구현해 client가 보낸 승급·사다리·완료 수를 검증한다. Android 모듈을 가져오지 않는다(001 구조 결정).
 
 **Performance Goals**: SC-001 한 화면 표시는 Room 조회만으로 그리며 첫 프레임 300ms 이내(내부 목표). 판정 반영은 report 저장 뒤 1초 이내에 화면에 반영(SC-003 체감용 내부 목표). SC-005 재적용 일치율 100%, SC-006 4주 승급률 60%는 사용자 데이터로 측정한다.
 
-**Constraints**: offline-first(001 FR-019). 현재 단계는 절대 내려가지 않는다(FR-013, FR-031). 시작 조건은 출발 후 불변(001 FR-025). 사다리 교체 후 이전 기록·XP·연속 기록 재계산 금지(FR-017). 초안 수치는 [research.md](research.md)의 기본값을 `StageRuleConfig`에 모으고 `ruleVersion`으로 고정한다.
+**Constraints**: offline-first(001 FR-019). 현재 스테이지는 절대 내려가지 않는다(FR-013, FR-031). 시작 조건은 출발 후 불변(001 FR-025). 사다리 교체 후 이전 기록·XP·연속 기록 재계산 금지(FR-017). 초안 수치는 [research.md](research.md)의 기본값을 `StageRuleConfig`에 모으고 `ruleVersion`으로 고정한다.
 
 **Scale/Scope**: User Story 5개, FR-001~034, SC-001~007. 화면은 스테이지 홈(잠금 상태는 003 `StageLockedContent` slot)과 005 시작 화면에 넣는 선택 영역 컴포넌트다.
 
@@ -82,23 +82,23 @@ android/
 ├── core/domain/src/main/kotlin/com/learnrun/core/domain/stage/
 │   ├── StageRuleConfig.kt           # 초안 수치·ruleVersion
 │   ├── StageRuleEngineImpl.kt       # 001 StageRuleEngine 구현(prepare, applyJudgement, createInitialLadder(reservation, choice, weeklyFrequency, clock): InitialLadder)
-│   ├── LadderCalculator.kt          # n단계 목표·페이스·최고 단계
-│   ├── DefaultLadderRules.kt        # 003 `LadderRules` 구현. 003이 읽는 증가분·범위·다음 단계 목표
+│   ├── LadderCalculator.kt          # 스테이지 n 목표·페이스·최고 스테이지
+│   ├── DefaultLadderRules.kt        # 003 `LadderRules` 구현. 003이 읽는 증가분·범위·다음 스테이지 목표
 │   ├── LadderReplacementRule.kt     # 재측정·목표 변경 교체, 예약 유지 판단(FR-033), 시작 번호(FR-034)
 │   ├── WeekCalendar.kt              # 월요일 경계, 소속 주(순수 함수)
-│   ├── WeeklyPlanner.kt             # 회차별 기본 종류·인터벌 배치
-│   ├── SelectionPolicy.kt           # 종류·단계 선택 범위, 선택 해석
+│   ├── WeeklyPlanner.kt             # 러닝별 기본 종류·인터벌 배치
+│   ├── SelectionPolicy.kt           # 종류·스테이지 선택 범위, 선택 해석
 │   ├── CompletionRule.kt            # Tracking.completed 우선, 없으면 일반 축 계산·007 저장 요약 읽기
 │   ├── JudgementRule.kt             # 판정 상태·승급·인정
 │   ├── WeeklyProgressReader.kt      # 012가 읽는 주간 진행 port(구현은 core/data)
-│   ├── NextRunKindReader.kt         # 012가 읽는 다음 회차 기본 종류 port
+│   ├── NextRunKindReader.kt         # 012가 읽는 다음 러닝 기본 종류 port
 │   ├── usecase/ResolveRunSelection.kt  # 005·013이 쓰는 선택 해석(순수 함수)
 │   └── model/                       # StageLadder, LadderStep, WeeklyRunGuide, TodayRunPlan, RunSelection …
 ├── core/domain/src/test/kotlin/com/learnrun/core/domain/stage/   # golden case·property 테스트
 ├── core/data/src/main/kotlin/com/learnrun/core/data/repository/
 │   └── StageRepositoryImpl.kt       # 001 소유. 004는 prepareStart·finalizeJudgement 규칙 연결을 더한다(selectLadder는 001 구현)
 ├── core/data/src/main/kotlin/com/learnrun/core/data/stage/
-│   ├── usecase/ObserveTodayRunPlan.kt  # 005·013이 쓰는 오늘의 달리기 관찰(Room)
+│   ├── usecase/ObserveTodayRunPlan.kt  # 005·013이 쓰는 오늘의 러닝 관찰(Room)
 │   ├── WeeklyProgressReaderImpl.kt  # WeeklyProgressReader·NextRunKindReader 구현
 │   ├── ClockTicker.kt               # observeNow(): 자정·시간 변경 broadcast
 │   ├── WeeklyRunGuideRepositoryImpl.kt
@@ -107,7 +107,7 @@ android/
 │   └── remote/StageApi.kt           # stage-api.yaml Retrofit
 ├── core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/stage/   # 004 추가 시나리오
 └── feature/stage/src/main/kotlin/com/learnrun/feature/stage/
-    ├── home/                        # StageHomeScreen·ViewModel(주간/다음 달리기, 잠금은 lockedContent slot, 012 보상은 topBarContent·bottomCardContent slot)
+    ├── home/                        # StageHomeScreen·ViewModel(주간/다음 러닝, 잠금은 lockedContent slot, 012 보상은 topBarContent·bottomCardContent slot)
     ├── selection/                   # RunSelectionPanel(app 모듈이 005 시작 화면 slot에 꽂음)
     └── usecase/                     # MarkLowerStageSuggested(004 화면 전용)
 server/src/main/java/com/learnrun/stage/

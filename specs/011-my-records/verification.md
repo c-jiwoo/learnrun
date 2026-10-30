@@ -93,7 +93,7 @@ gradlew.bat :app:testFakeDebugUnitTest --tests *RecordsDebugEntryTest*
 
 ### T100: 과거 기록 불변성
 
-- 실제 Room의 `RecordsImmutabilityTest`는 현재 체중을 실제 체중 저장소로 바꾸고 프로필의 축·목표 상태, 현재 단계·사다리와 조회 시간대를 바꾼 뒤에도 기존 run의 시작 조건·목표·소속 날짜/주·칼로리와 조회 결과가 보존됨을 확인한다.
+- 실제 Room의 `RecordsImmutabilityTest`는 현재 체중을 실제 체중 저장소로 바꾸고 프로필의 축·목표 상태, 현재 스테이지·사다리와 조회 시간대를 바꾼 뒤에도 기존 run의 시작 조건·목표·소속 날짜/주·칼로리와 조회 결과가 보존됨을 확인한다.
 - 기존 `WeeklySummaryDaoTest`의 지연 워치·재전송·같은 시각 다른 id·가중 평균 Golden, `DistanceMilestoneRepositoryTest`의 원본 보존·중복 축하/outbox, `RecordDetailAssemblerTest`를 함께 사용한다. 새 임시 대역의 Kotlin inline 인자 메서드 처리 오류는 테스트에서 고쳤고 제품 피드백 API를 바꾸지 않았다.
 - core:data의 위 묶음과 복원 회귀를 합쳐 **39건 통과**했다. 앞서 실패한 실행을 이 코드의 통과 근거로 쓰지 않았다.
 
@@ -118,7 +118,7 @@ gradlew.bat :app:testFakeDebugUnitTest --tests *RecordsReportIntegrationTest*
 
 - 기준은 최신 dev `acd0f151`에 앞선 Phase 10 후속 여섯 커밋을 합친 `287fb5e9`다. !196·!203·!216이 병합된 조합에서 002·011·013의 관련 계약과 실제 호출 경로만 대조했다.
 - 002 FR-004·FR-010 및 Android 계약은 P1에 체중 목표를 노출하지 않으며 후속 체중 목표를 조건으로 둔다. 현재 `OnboardingRepositoryImpl`의 WEIGHT 초안 저장은 지원하지만 완료는 `GOAL_AXIS_UNAVAILABLE`로 거절한다. `GoalSettingsRepository`의 체중 인자·실제 GOAL_CHANGE UI 연결은 002 T079에 남아 있다. 이를 새로 구현하거나 완료됐다고 간주하지 않았다. T099 설명과 실제 테스트 위치를 이 현행 범위에 맞췄다.
-- `WeightGoalSaveTest`의 기존 ONBOARDING 1회 호출·트랜잭션·직접 currentWeight patch 없음·달리기 목표 체중 불필요·실제 동시 저장 회귀를 유지했다. 실제 011 저장 성공 뒤 `onboarding_progress` UPDATE 실패를 주입하는 사례 하나를 더해 기존 프로필·진행·체중 원본·outbox가 모두 보존됨을 확인했다.
+- `WeightGoalSaveTest`의 기존 ONBOARDING 1회 호출·트랜잭션·직접 currentWeight patch 없음·러닝 목표 체중 불필요·실제 동시 저장 회귀를 유지했다. 실제 011 저장 성공 뒤 `onboarding_progress` UPDATE 실패를 주입하는 사례 하나를 더해 기존 프로필·진행·체중 원본·outbox가 모두 보존됨을 확인했다.
 - `HealthWeightImportCoordinatorTest`의 기존 두 사례에 실제 `WeightTrendReader`를 연결했다. 013 가져오기 → 011 Room → 날짜·값·출처별 추이와 현재 체중 반영, 같은 날 직접 입력 대표값과 두 원본 보존을 확인했다. 중복 수신·실패 시 token 유지·재시도는 기존 사례를 재사용했다. 실제 Health Connect 제공자를 기기에서 읽은 검증은 아니다.
 - `WeightRecordRepositoryTest`는 ONBOARDING·GOAL_CHANGE·RECORDS 입구와 원자성·범위·중복을 검증한다. GOAL_CHANGE 저장 입구 통과를 실제 002 목표 변경 화면 연동 통과로 바꾸어 해석하지 않는다.
 - 011의 트랜잭션 설명은 002 목표·진행 저장의 바깥 트랜잭션에 참여하는 실제 계약을 명시했다. 현재 체중의 쓰기 소유자는 계속 011이고, 새 저장 방식이나 제품 규칙은 추가하지 않았다.
@@ -195,7 +195,7 @@ gradlew.bat test --tests com.learnrun.weight.* --tests com.learnrun.milestone.* 
 | 서버 체중: 범위·계정·중복·cursor·migration | WeightApiTest 9, WeightMigrationTest 1 |
 | 서버 이정표: 미수신 run·중복 생성·축하·복원·migration | DistanceMilestoneApiTest 7, DistanceMilestoneMigrationTest 1 |
 | 학습 수집·필드·결측·보충·동의·버전 | TrainingCollectionTest 8, TrainingConfigTest 1, TrainingRecordMapperTest 2 |
-| 학습 다음 기록 순서·철회·재동의·보관 만료·계정 삭제·권한 | TrainingNextRunLinkTest 2, TrainingPrivacyTest 2, TrainingPurgeTest 9 |
+| 학습 다음 기록 순서·철회·재동의·보관 만료·탈퇴·권한 | TrainingNextRunLinkTest 2, TrainingPrivacyTest 2, TrainingPurgeTest 9 |
 
 - 첫 기기 시도는 초기 부팅 중 package manager가 준비되지 않아 APK 설치에 실패했다. Gradle 종료 코드는 0이었지만 실제 테스트가 없었으므로 통과 근거에서 제외했다. 부팅 완료 뒤 재실행한 위 9건은 XML·실행 로그로 실제 수행과 실패·오류·건너뜀 0건을 확인했다.
 

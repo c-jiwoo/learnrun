@@ -44,7 +44,7 @@ public class RunConsentVerifier implements RunStartVerifier {
         details.put("field", field(kind));
         details.put("reason", denial.getCode());
         throw new BusinessRuleException(
-            ErrorCodes.CONSENT_REFERENCE_INVALID, "달리기 시작 기록의 동의 참조가 맞지 않아요.", details);
+            ErrorCodes.CONSENT_REFERENCE_INVALID, "러닝 시작 기록의 동의 참조가 맞지 않아요.", details);
       }
       log.info("run {} 시작 동의 참조 {}: {}", runId, field(kind), denial.getCode());
     }

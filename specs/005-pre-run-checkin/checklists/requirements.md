@@ -1,4 +1,4 @@
-# Specification Quality Checklist: 달리기 전 준비 — 체크인·GPS·날씨
+# Specification Quality Checklist: 러닝 전 준비 — 체크인·GPS·날씨
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2026-10-16

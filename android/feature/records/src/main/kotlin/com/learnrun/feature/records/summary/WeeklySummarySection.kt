@@ -207,7 +207,7 @@ private fun WeekCard(
             if (entry?.readiness == StageReadiness.READY) RecordsMessage("이번 주 진행 정보를 불러오지 못했어요")
         }
         entry?.currentStageNumber?.let {
-            Text("현재 난이도 · ${it}단계", style = LearnRunTheme.typography.caption, color = colors.textSecondary)
+            Text("현재 스테이지 $it", style = LearnRunTheme.typography.caption, color = colors.textSecondary)
         }
         if (showGuide && entry != null && (entry.pending != null || entry.readiness != StageReadiness.READY)) {
             RecordsEmptyGuide(entry) { onContinue(entry) }
