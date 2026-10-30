@@ -20,6 +20,7 @@ import com.learnrun.core.data.onboarding.toEntity
 import com.learnrun.core.data.stage.room.toEntity
 import com.learnrun.core.domain.assessment.AssessmentPlanFactory
 import com.learnrun.core.domain.assessment.AssessmentStartMapper
+import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.SystemClock
 import com.learnrun.core.domain.model.Id
@@ -343,12 +344,20 @@ class TrackingTestGraph(
         }
     }
 
-    private fun inputs(): SimulatedInputs =
+    /**
+     * 가상 위치·배터리 입력 묶음. 시계·대기는 기본이 실제 시간이고, 007 T040처럼 015 [com.learnrun.core.simulator.time.VirtualTimeline]의
+     * 시계·대기를 넘기면 26분 달리기를 실제로 기다리지 않고 돌릴 수 있다.
+     */
+    fun inputs(
+        clock: Clock = SystemClock,
+        monotonic: MonotonicClock = this.monotonic,
+        waiter: RunWaiter = RunWaiter.REAL,
+    ): SimulatedInputs =
         SimulatedInputs(
             location = location,
             monotonic = monotonic,
-            clock = SystemClock,
-            waiter = RunWaiter.REAL,
+            clock = clock,
+            waiter = waiter,
             steps =
                 object : StepReadings {
                     override val available = false
