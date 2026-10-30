@@ -146,6 +146,7 @@ class IntervalStartCompatibilityTest {
                     scope,
                 )
             tts = TtsVoiceOutput(context)
+            val holder = ActiveRunSessionHolder()
             val factory =
                 RunEngineFactory(
                     config,
@@ -153,7 +154,7 @@ class IntervalStartCompatibilityTest {
                     monotonic,
                     store,
                     voice,
-                    ActiveRunSessionHolder(),
+                    holder,
                     object : LocationUpdates {
                         override fun fixes(onRegistered: () -> Unit): Flow<LocationFix> =
                             kotlinx.coroutines.flow.flow {
@@ -190,6 +191,7 @@ class IntervalStartCompatibilityTest {
                     config,
                     metronome,
                     scope,
+                    holder,
                 )
         }
 

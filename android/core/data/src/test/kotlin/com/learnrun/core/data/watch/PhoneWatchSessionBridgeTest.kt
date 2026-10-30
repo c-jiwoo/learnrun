@@ -10,6 +10,7 @@ import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.PauseKind
 import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
+import com.learnrun.core.domain.tracking.FinishReason
 import com.learnrun.core.domain.tracking.RunEvent
 import com.learnrun.core.domain.tracking.RunSample
 import com.learnrun.core.domain.tracking.RunSessionReader
@@ -207,6 +208,40 @@ class PhoneWatchSessionBridgeTest {
                 watch.deliver(WatchLivePacket(runId, 0, 5_000_000_000L, 170.0, 140, trusted = true))
                 expectNoEvents()
             }
+        }
+
+    @Test
+    fun `저장이 실패해 Finished가 없어도 종료 의도로 워치를 멈추고 받은 샘플은 유지한다`() =
+        runTest {
+            val reader = FakeReader()
+            val bridge = bridge()
+            bridge.start(reader, backgroundScope)
+            val runId =
+                requireNotNull(
+                    bridge
+                        .confirm(request())
+                        .request.start.runId,
+                )
+
+            reader.emit(RunEvent.Finishing(FinishReason.USER))
+            runCurrent()
+
+            assertEquals(listOf(WatchRunCommandType.START_MEASUREMENT, WatchRunCommandType.FINISH), sentCommands)
+            assertEquals(runId, bridge.activeRun.value)
+            live.samples(runId).test {
+                watch.deliver(WatchLivePacket(runId, 0, 5_000_000_000L, 170.0, 150, trusted = true))
+                assertEquals(150, awaitItem().heartRateBpm)
+                // 저장 재시도는 같은 종료 의도를 다시 보내도 수신 버퍼를 닫지 않는다.
+                reader.emit(RunEvent.Finishing(FinishReason.USER))
+                runCurrent()
+                reader.emit(RunEvent.Finished(runId))
+                awaitComplete()
+            }
+            val count = sentCommands.size
+            reader.emit(RunEvent.Finished(runId))
+            runCurrent()
+            assertEquals(count, sentCommands.size)
+            assertEquals(null, bridge.activeRun.value)
         }
 
     @Test
