@@ -37,6 +37,12 @@ enum class DeletionStep {
     FINAL_CONFIRM,
 }
 
+/** 기록 초기화 두 단계 확인(US7). 첫 확인은 지워지는 것·남는 것, 두 번째는 되돌릴 수 없음을 체크받는다. */
+enum class DataResetStep {
+    FIRST_CONFIRM,
+    FINAL_CONFIRM,
+}
+
 enum class AccountProblem {
     OFFLINE,
     SERVER_UNAVAILABLE,
@@ -71,12 +77,18 @@ data class AccountUiState(
     val deletionStep: DeletionStep? = null,
     // 두 번째 삭제 확인의 "모두 지워진다는 걸 확인했어요". 체크해야 삭제 키가 켜진다.
     val deletionAcknowledged: Boolean = false,
+    val dataResetStep: DataResetStep? = null,
+    // 두 번째 초기화 확인의 "모두 지워진다는 걸 확인했어요". 체크해야 초기화 키가 켜진다.
+    val dataResetAcknowledged: Boolean = false,
+    // 초기화를 마쳤다. 화면이 온보딩으로 보낸 뒤 [AccountViewModel.onDataResetHandled]로 지운다.
+    val dataResetCompleted: Boolean = false,
     val problem: AccountProblem? = null,
 )
 
 /**
- * 설정 계정 그룹(T098, FR-002·FR-004): 닉네임 변경, 로그아웃, 계정 삭제.
- * 로그아웃·삭제가 끝나면 세션이 사라지고 app이 로그인 화면으로 보낸다.
+ * 설정 계정 그룹(T098, FR-002·FR-004): 닉네임 변경, 로그아웃, 계정 삭제, 기록 초기화(US7, FR-030).
+ * 로그아웃·삭제가 끝나면 세션이 사라지고 app이 로그인 화면으로 보낸다. 기록 초기화는 세션을 남기고 [AccountUiState.dataResetCompleted]로
+ * 화면이 온보딩으로 가게 한다.
  */
 class AccountViewModel(
     private val auth: AuthRepository,
@@ -89,6 +101,7 @@ class AccountViewModel(
 
     // 첫 확인 뒤 서버가 준 일회성 확인 토큰. 두 번째 확인에서만 쓴다.
     private var deletionChallenge: DeletionChallenge? = null
+    private var dataResetChallenge: DeletionChallenge? = null
 
     // 사용자가 닉네임 칸을 고치기 시작하면 저장된 닉네임이 다시 와도 입력을 덮지 않는다.
     private var nicknameEdited = false
@@ -201,6 +214,54 @@ class AccountViewModel(
         deletionChallenge = null
         mutableState.update { it.copy(deletionStep = null, deletionAcknowledged = false) }
     }
+
+    fun startDataReset() =
+        mutableState.update { it.copy(dataResetStep = DataResetStep.FIRST_CONFIRM, dataResetAcknowledged = false, problem = null) }
+
+    fun acknowledgeDataReset(value: Boolean) = mutableState.update { it.copy(dataResetAcknowledged = value) }
+
+    /** 첫 확인. 서버에서 확인 토큰을 받아 두고 두 번째 확인을 띄운다. 오프라인이면 여기서 멈춰 아무것도 지우지 않는다(FR-033). */
+    fun confirmDataResetFirst() {
+        launchAction {
+            when (val result = auth.requestDataReset()) {
+                is DomainResult.Success -> {
+                    dataResetChallenge = result.value
+                    mutableState.update { it.copy(dataResetStep = DataResetStep.FINAL_CONFIRM) }
+                }
+
+                is DomainResult.Failure -> {
+                    mutableState.update { it.copy(dataResetStep = null, problem = problemOf(result.error)) }
+                }
+            }
+        }
+    }
+
+    fun confirmDataResetFinal() {
+        if (!state.value.dataResetAcknowledged) return
+        val challenge = dataResetChallenge ?: return startDataReset()
+        launchAction {
+            dataResetChallenge = null
+            when (val result = auth.confirmDataReset(challenge.confirmationToken)) {
+                is DomainResult.Success -> {
+                    mutableState.update {
+                        it.copy(dataResetStep = null, dataResetAcknowledged = false, dataResetCompleted = true)
+                    }
+                }
+
+                // 확인 토큰이 만료됐을 수 있어 처음 확인부터 다시 받는다.
+                is DomainResult.Failure -> {
+                    mutableState.update { it.copy(dataResetStep = null, problem = problemOf(result.error)) }
+                }
+            }
+        }
+    }
+
+    fun dismissDataReset() {
+        dataResetChallenge = null
+        mutableState.update { it.copy(dataResetStep = null, dataResetAcknowledged = false) }
+    }
+
+    fun onDataResetHandled() = mutableState.update { it.copy(dataResetCompleted = false) }
 
     fun dismissProblem() = mutableState.update { it.copy(problem = null) }
 

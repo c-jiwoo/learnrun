@@ -282,6 +282,7 @@ object NavigationTestTags {
 // 가입·계정 화면은 Hilt 그래프가 필요해 MainActivity가 signupScreen·accountScreen으로 넘긴다.
 // permissionStateProvider: Hilt 그래프의 port. 없으면(화면 뼈대 테스트) 권한 화면 대신 자리 표시 화면을 그린다.
 // accountScreen·consentSettings·voiceGuideSettings는 뒤로 키가 부를 onBack(이전 화면으로)을 받는다.
+// accountScreen의 onDataReset은 기록 초기화(001 US7)를 마친 뒤 부른다. 쌓인 화면을 비우고 온보딩 첫 화면으로 보낸다.
 // consentSettings: 설정 "개인정보·동의" 화면(US5). Hilt 없이 그리는 테스트는 넘기지 않아 자리 표시 화면이 된다.
 // assessment: 003 측정 결과·제안 저장소. 없으면(화면 뼈대 테스트) 측정 화면 대신 자리 표시 화면을 그린다.
 // stages: 001 스테이지 저장소. 003 재선택 안내가 사다리 예약을 읽는다.
@@ -303,7 +304,7 @@ fun LearnRunNavHost(
     navController: NavHostController = rememberNavController(),
     signedIn: Boolean = true,
     signupScreen: @Composable (onFinished: (newAccount: Boolean) -> Unit) -> Unit = {},
-    accountScreen: (@Composable (SettingsItem, onBack: () -> Unit) -> Unit)? = null,
+    accountScreen: (@Composable (SettingsItem, onBack: () -> Unit, onDataReset: () -> Unit) -> Unit)? = null,
     consentSettings: (@Composable (onBack: () -> Unit) -> Unit)? = null,
     assessment: AssessmentRepository? = null,
     // 017 US4 측정 무효 결과 지도. 끝난 run의 저장 경로를 카카오맵(못 쓰면 지도 배경 없는 경로)으로 그린다. null이면 가상 지도다.
@@ -1083,9 +1084,13 @@ fun LearnRunNavHost(
                 composable(LearnRunRoutes.settingsItem(item)) {
                     val onBack: () -> Unit = { navController.popBackStack() }
                     when {
-                        // 계정은 프로필 화면 하나에서 닉네임·로그아웃·계정 삭제를 한다(디자인 177~180).
+                        // 계정은 프로필 화면 하나에서 닉네임·로그아웃·기록 초기화·계정 삭제를 한다(디자인 177~180).
                         accountScreen != null && item.group == SettingsGroup.ACCOUNT -> {
-                            accountScreen(item, onBack)
+                            accountScreen(item, onBack) {
+                                navController.navigate(LearnRunRoutes.ONBOARDING) {
+                                    popUpTo(navController.graph.findStartDestination().id) { inclusive = true }
+                                }
+                            }
                         }
 
                         item == SettingsItem.CONSENT && consentSettings != null -> {

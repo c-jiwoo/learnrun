@@ -115,6 +115,8 @@ internal fun settingsGroup(voiceGuidance: VoiceGuidanceSettings) =
                             account("로그아웃 시트 (178:2)", setup = { requestLogout() }),
                             account("미반영 기록 시트", pendingCount = 2, setup = { requestLogout() }),
                             account("계정 삭제 1/2 (179:2)", setup = { startDeletion() }),
+                            account("기록 초기화 1/2", pendingCount = 2, setup = { startDataReset() }),
+                            account("기록 초기화 2/2", setup = { confirmDataResetFirst() }),
                             account(
                                 "계정 삭제 2/2 (180:2)",
                                 setup = {
@@ -244,6 +246,9 @@ private object DebugAuth : AuthRepository {
 
     override suspend fun confirmDeletion(token: String): DomainResult<DeletionReceipt> =
         DomainResult.Success(DeletionReceipt(clock.now(), clock.now().plus(Duration.ofDays(PURGE_DAYS))))
+
+    override suspend fun requestDataReset(): DomainResult<DeletionChallenge> =
+        DomainResult.Success(DeletionChallenge("debug", clock.now().plus(Duration.ofMinutes(DELETION_TOKEN_MINUTES))))
 }
 
 private const val DELETION_TOKEN_MINUTES = 10L
