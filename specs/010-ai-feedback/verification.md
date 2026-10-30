@@ -1,5 +1,30 @@
 # 010 검증 결과
 
+## 2026-10-30 P7 — T075 quickstart 12·22·28 앱·로컬 서버 확인
+
+환경: 에뮬레이터 `learnrun_s25plus`(API 36, `-gpu host`), serverDebug(`-Plearnrun.apiBaseUrl=http://10.0.2.2:8080/api/v1/`, debug cleartext는 001 T193으로 dev에 있음), 로컬 PostgreSQL 16·서버 컨테이너(같은 커밋 `bootJar`, `--spring.profiles.active=local`, `LEARNRUN_FEEDBACK_PROVIDER=fake`). 기준 커밋 dev `4b880c144`(!293 T188 포함). 확인 일시 2026-10-30 09:58~11:01 KST.
+
+준비에서 바꾼 것:
+
+- quickstart 준비 명령의 `fake-feedback` profile은 서버 코드에 없다(C3 확인). `FeedbackProviderConfig`가 `learnrun.feedback.provider` 기본값 fake로 `FakeFeedbackProvider`를 고르고, script가 비면 기본 응답("오늘도 끝까지 잘 달렸어요.")을 낸다. 그래서 `--spring.profiles.active=local`만 쓰고 script 파일은 넘기지 않았다. 외부 LLM 호출·운영 키는 쓰지 않았다.
+- 에뮬레이터에 Google 계정이 없어 실제 로그인 대신 `scripts/dev_token.py`로 로컬 사용자·세션을 만들고, 커밋하지 않은 임시 계측 테스트로 토큰을 앱 `TokenStore`에 넣었다. 계정마다 새 사용자로 온보딩 → 첫 측정 → 1단계 기록 유지를 했다.
+- 위치는 `adb emu geo fix <lon> <lat> 30 10 <knots>`로 1초마다 넣었다. 속도(knots) 없이 넣으면 Doppler 속도가 0이라 측정이 20초 만에 "멈춤"으로 끝난다(`tracking_end_reason=STOP`). runbook A-2의 위치 루프는 속도를 넣지 않아 그대로 쓰면 유효 측정이 나오지 않는다.
+
+| # | 결과 | 확인 내용 |
+| --- | --- | --- |
+| 12 | 실패 | 1단계(3분) 기록 유지를 3분 50초 달린 뒤 비행기 모드 → 종료. 결과 화면에 AI 자리 없음, 1분 뒤 서버 `feedback_requests` 없음, 서버 로그에 `/feedback` GET 없음(여기까지 기대대로). 비행기 모드를 끄고 1분·5분 뒤에도 run `report`가 서버에 없고 요청 행도 없다. 앱 outbox: `RUN tracking RETRY(OFFLINE)`, `FOUNDATION sync CONFLICT(REJECTED:INVALID_TRANSITION)`, 나머지 RUN judgement·tracking·report·feedback-reaction이 PENDING에서 멈춤. 앱을 다시 열어도 그대로다 |
+| 22 | 통과(결함 동반) | 무효 측정 2건(속도 없는 위치로 둘 다 30초 안에 멈춤 종료, 3분 미만): 결과는 "측정이 인정되지 않았어요" 화면이고 AI 자리 없음, 서버 `feedback_requests` 행 없음. 이어 잰 유효 측정 run은 요청 행 `GENERATED`, `input_summary.runKind=ASSESSMENT`, `passed`·`recommendationKind`·`inRangeTimeRatio` null(`passed` 키는 있고 값 null). 다만 무효 측정 run의 feedback-reaction 행이 서버에서 409 `FEEDBACK_NOT_READY`를 받아 RETRY로 남고, 그 backoff 동안 같은 계정의 다른 outbox 행(유효 측정 run·FOUNDATION·사다리)이 전혀 전송되지 않았다(아래 발견 사항 1) |
+| 28 | 미실행 | 온라인으로 1단계를 끝낸 새 계정에서도 결과 화면에 코치 한마디 자리가 나오지 않았다. 종료 직후 outbox에 `FOUNDATION sync CONFLICT(INVALID_TRANSITION)`, `stage-guide CONFLICT(STAGE_RULE_VIOLATION)`가 생기고 run tracking·report·judgement가 PENDING에서 멈춰 서버에 report가 올라가지 않아 요청 행 자체가 없다. "도움이 됐어요"를 누를 화면이 없어 `helpfulAt` 왕복을 확인하지 못했다 |
+
+발견 사항(010 범위 밖 포함, 고치지 않았다):
+
+1. 무효 측정 결과 화면도 `feedback-reaction` outbox 행(`resultOpenedAt`)을 만든다. 서버는 무효 측정에 요청을 만들지 않아(`NOT_APPLICABLE`) 이 행은 계속 409 `FEEDBACK_NOT_READY` → RETRY다. `SyncCoordinatorImpl`은 RETRY 행의 `nextAttemptAt` 전에는 전송 전체를 멈추므로, 무효 측정 한 번 뒤 같은 계정의 모든 동기화가 backoff(6회째 약 7분, 7회째 약 21분)만큼 막힌다. 비행기 모드 끄기·켜기(CONNECTIVITY_RESTORED)와 앱 재시작으로도 풀리지 않았다. backoff가 지난 한 번의 라운드에서 다른 행은 보냈지만 이 행은 다시 RETRY가 됐다.
+2. 1단계 기록 유지를 끝내면 앱이 보내는 `foundation:sync`(stage `weeklyCompletedRuns=1`, `belongingWeek=2026-10-26`)와 `stage-guide`(`recognizedRunIds`=그 run)가 run report·judgement보다 먼저 가서 422(`INVALID_TRANSITION`, `STAGE_RULE_VIOLATION`)로 CONFLICT가 되고, 그 뒤 run 행이 전송되지 않는다. 온라인·오프라인 종료 두 번 모두 같았다. 에뮬레이터 시간대가 GMT(`zoneId=GMT`)인 영향인지는 확인하지 못했다.
+3. 달리기 화면의 연속 구간 카드가 1단계(3분) 목표인데 "목표 22분 연속", "이어 달린 시간 19:13"(시작 10초 뒤)처럼 실제와 다른 값을 보이고, 3분이 지나면 "22:00 달성"이 뜬다. 남은 시간(02:48)과 결과 판정은 3분 기준으로 맞다.
+4. `WatchSyncWorker` 생성 실패(`Could not create Worker com.learnrun.app.watch.WatchSyncWorker`)가 logcat에 반복된다.
+
+T075는 12 실패, 28 미실행이라 미완료로 둔다.
+
 ## 2026-10-28 P7 — T070 quickstart 1~29 실행
 
 로컬 PostgreSQL(compose)과 fake provider 서버(local profile, `fake.script`는 시나리오 순서대로 둔 응답 목록)를 띄우고 실행했다. 화면이 필요한 1·7·8·28번 일부는 아래 "앱·로컬 서버 왕복"의 에뮬레이터 결과를 쓰고, 나머지는 앱 sync와 같은 `POST /me/runs:sync`로 서버 테스트 표본(`RunSamples`: 5km 유지, 목표 페이스 비율 0.82, 추천 MAINTENANCE, 고칠 점 VARIATION)을 올린 뒤 API·DB로 확인했다. 토큰은 로컬 서버 서명 키로 실제 계정·세션에 맞춰 만들었고, 운영자 API는 로컬 전용 운영자 설정으로 로그인했다. 확인 일시는 2026-10-28 16:05~16:20 KST. 샘플 주입 화면(`SampleInjectorScreen`)은 DB에 넣지 않아(TODO) 쓰지 않았다.
