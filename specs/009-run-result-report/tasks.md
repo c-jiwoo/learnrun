@@ -195,6 +195,8 @@ Epic: S15P31E104-180
 
 - [x] T096 [US4] 가상 비교 표본의 빠른 잔진동과 뾰족한 변화를 줄여 고도 수준의 둥근 굴곡으로 맞추되 1초 간격 샘플은 유지한다 (`android/app/src/debug/kotlin/com/learnrun/app/debug/RealScreenReport.kt`) (T095 변경) (S15P31E104-389)
 
+- [x] T097 [US4] 실제 기록 표시선에 구간별 시간 가중 보정을 적용하고 원본·커서·공백 경계를 검증한다. 동일 실제 기록 전후 캡처와 데이터 처리 근거를 MR에 첨부한다 (`android/core/domain/`, `android/feature/report/`) (T094 변경) (S15P31E104-390)
+
 **Checkpoint**: 결과 화면과 011 상세에서 같은 그래프가 열린다.
 
 ---

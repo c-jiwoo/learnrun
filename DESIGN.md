@@ -509,3 +509,7 @@ tailnet 전용 어드민 웹(`web/app/(console)/admin`)은 Figma 시안 없이 �
 ### 그래프 측정 공백·정지 표현 (S15P31E104-386)
 
 정상 지표 선은 측정점 사이 범위를 넘지 않는 곡선으로 그린다. 측정 공백은 `ChartBandColor.CAUTION` 배경과 `colors.textSecondary` 점선을 쓰며, 점선 길이는 `spacing.sm`, 간격은 `spacing.xs`, 두께는 `sizes.chartStroke`다. 일시정지는 `ChartBandColor.MUTED` 배경과 기존 pause 아이콘을 쓰고 선은 연결하지 않는다. 구간 안내는 `typography.caption`, 아이콘은 `sizes.iconSmall`, 행 간격은 `spacing.xs`를 쓴다. 각 지표 아래에 구간 시각·지속 시간과 원인을 표시하고, 선택한 구간의 사유는 숫자 행 아래에 같은 본문 스타일로 표시한다. 점선은 실제 측정값이 아니며 한쪽 끝 측정값이 없거나 사이에 정지가 있으면 연결하지 않는다.
+
+### 실제 기록 곡선 표시 (S15P31E104-390)
+
+표시선은 ±15초 이웃 지표를 sigma 5초 Gaussian 시간 가중 평균으로 보정한다. 시간 표본 간격으로 가중해 불규칙한 표본 밀도의 영향을 줄이고, 공백·정지 경계에서 구간을 나눈다. 표본 시각과 점 수 상한은 유지하고 커서는 보정 전 지표를 읽는다. 안내 문구는 기존 typography.caption·colors.textSecondary·spacing 토큰을 사용한다.

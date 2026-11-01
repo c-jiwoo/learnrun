@@ -62,3 +62,13 @@
 
 - 기존 1초 간격·600점 미만은 유지하고, 페이스·GAP·케이던스·심박의 빠른 잔진동을 고도와 비슷한 주기로 줄였다. 가속·감속은 cosine 형태로 양 끝 기울기를 0으로 맞췄다. 실제 측정값·5초 표시 평균·공용 곡선 알고리즘은 유지했다.
 - app ktlintCheck와 assembleFakeDebug가 성공했다. debug 표본만 바뀌어 새 단위 테스트는 추가하지 않았다. emulator-5554에서 페이스와 고도를 비교해 둥근 굴곡과 측정 공백·정지 표현을 확인했다. 가상 표본임을 화면에 표시한다.
+
+## T097 실제 기록 표시선 보정 — 2026-11-01 (S15P31E104-390)
+
+- 실제 Room 기록을 여는 MetricDetailScreen의 공통 매핑에 적용했다. 가상 표본뿐 아니라 결과·내 기록 상세에서 같은 경로를 쓴다.
+- 처리 순서: 기존 5초 페이스 지표 계산 → 원본 raw 보존·LTTB 표시 시각 선정 → 측정 공백·일시정지 경계 분리 → 각 표시 시각에서 ±15초 원본 지표를 sigma 5초 Gaussian으로 시간 가중 평균 → 정상 구간 cubic 곡선 표시. 불규칙한 수집 간격은 이웃 시각 간격으로 가중하며, 점 수 상한 600과 표시 시각을 유지한다.
+- 표시값만 새 Series.display에 넣는다. 커서·요약·판정·저장에는 보정 전 지표를 쓴다. 화면에 선택 수치가 보정 전 값임을 안내한다. 측정 공백은 점선, 일시정지는 선을 잇지 않는 별도 상태다.
+- 최신 origin/dev f65479abc 병합 후 core:domain report 테스트 211개, feature:report Metric 테스트 14개, designsystem chart 테스트 17개, 합계 242개 실패·건너뜀 0. domain·designsystem·report·app ktlintCheck, domain lint·designsystem/report lintDebug·app lintFakeDebug, assembleFakeDebug 성공. 전체 저장소 테스트를 실행한 것은 아니다.
+- emulator-5554의 같은 10분 기록(거리 1.33km)을 업데이트 전후 실제 기록 경로로 열어 캡처했다. 원본 route 601개·cadence 107개·heart 0개·pause 0개·segment 1개의 전후 SHA-256이 같다: `905ad32d8aad1584d46ae3a035f8e4f3fd4454f44aebf3326699fd6b349915eb`. DB·좌표 원문은 첨부하지 않는다.
+- 전후 비교 기준은 가상 표본 조정까지 들어간 7667da1f2의 실제 기록 화면과 이번 표시선 보정 화면이다. 최초 선 보간 이전의 UI 비교로 해석하지 않는다. 실제 기록의 시작 저속 구간은 y축에 계속 포함되므로 가상 표본처럼 같은 진폭이 나오지는 않는다.
+- APK 사본을 기존 설치본의 로컬 debug 키로 서명해 업데이트했다. 앱 제거·데이터 초기화·저장소 서명 설정 변경은 하지 않았다. Figma MCP 미연결로 원본 픽셀 대조와 실기기 검증은 하지 않았다.

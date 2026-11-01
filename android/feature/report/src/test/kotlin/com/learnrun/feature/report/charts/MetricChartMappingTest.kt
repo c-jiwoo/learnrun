@@ -16,6 +16,22 @@ import org.junit.jupiter.api.Test
 import java.time.Instant
 
 class MetricChartMappingTest {
+    @Test
+    fun `실제 화면 매핑은 표시선만 보정하고 원본 커서와 공백 경계를 보존한다`() {
+        val points = (0L..60L).map { ChartPoint(at(it), if (it < 30) 360.0 + (it % 2) * 10 else 500.0) }
+        val source = Series(Metric.PACE, points, points, listOf(TimeRange(at(25), at(35))))
+        val data = data(source)
+        val rounded = data.roundedSeries(source)
+        org.junit.jupiter.api.Assertions
+            .assertSame(source.raw, rounded.raw)
+        assertEquals(source.valueAt(at(20)), rounded.valueAt(at(20)))
+        assertNull(rounded.valueAt(at(30)))
+        assertTrue(rounded.display.filter { it.at < at(25) }.all { it.value < 371.0 })
+        assertTrue(rounded.display.filter { it.at >= at(35) }.all { kotlin.math.abs(it.value - 500.0) < 1e-9 })
+        assertTrue(rounded.display.none { it.at > at(25) && it.at < at(35) })
+        assertTrue(rounded.display.single { it.at == at(20) }.value != source.raw.single { it.at == at(20) }.value)
+    }
+
     private val start = Instant.parse("2026-10-30T00:00:00Z")
 
     private fun at(seconds: Long) = start.plusSeconds(seconds)

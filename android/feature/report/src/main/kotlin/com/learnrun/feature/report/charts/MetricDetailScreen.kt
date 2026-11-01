@@ -127,6 +127,11 @@ private fun MetricCharts(
     val spacing = LearnRunTheme.spacing
     val time = LocalTimeFormatter.current
     val legend = data.legendKinds()
+    Text(
+        text = stringResource(R.string.report_metrics_display_smoothing),
+        style = LearnRunTheme.typography.caption,
+        color = LearnRunTheme.colors.textSecondary,
+    )
     if (legend.isNotEmpty()) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
             legend.forEach { kind ->
@@ -180,12 +185,13 @@ private fun metricChart(
             }
         }
     val yBands = if (metric == Metric.PACE) data.paceBands() else emptyList()
-    val interruptions = remember(series, data.bands, data.timeAxis) { data.interruptions(series) }
-    return remember(series, data.timeAxis, yBands, interruptions, title, format) {
+    val rounded = remember(series, data.bands, data.timeAxis) { series?.let { data.roundedSeries(it) } }
+    val interruptions = remember(rounded, data.bands, data.timeAxis) { data.interruptions(rounded) }
+    return remember(series, rounded, data.timeAxis, yBands, interruptions, title, format) {
         SyncedMetricChart(
             key = metric.name,
             title = title,
-            series = series?.let { listOf(data.lineSeries(it, title, interruptions).copy(color = metric.chartColor())) } ?: emptyList(),
+            series = rounded?.let { listOf(data.lineSeries(it, title, interruptions).copy(color = metric.chartColor())) } ?: emptyList(),
             contentDescription = graph,
             yAxis = ChartAxis(formatter = format),
             yBands = yBands,

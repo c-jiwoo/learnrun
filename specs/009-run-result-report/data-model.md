@@ -136,3 +136,7 @@ DEM 조회가 실패하면 행이 없고 고도 그래프는 "없음"이다.
 - 구간: tracking의 `pauses`, `segments`(`STOPPED_EXCLUDED`·`SIGNAL_LOST`·`APP_GAP`·`HEADWIND`). 멈춤·끊김·맞바람은 006이 기록하고 009는 읽기만 한다.
 - 쓰기: report 영역, `CalorieEstimate`, `TargetDistanceMeasurement`, `run_upload_holds`(해제·버리기. 만들기는 006 종료 저장). `RunRepository.supplementReport`로 쓰고 영역 revision은 001 규칙을 따른다. tracking의 확정 `gapSplits`는 종료 처리에서 한 번만 쓴다(유일한 writer, [contracts/gap-elevation.md](contracts/gap-elevation.md)).
 - 008의 `FatigueEvaluation`(`tracking.fatigueEvaluation`)과 007의 인터벌 결과는 읽기만 하고 다시 계산하지 않는다. `FatigueEvaluation`은 종료 처리에서 008 `FatigueFinalizer.finish(runId)`를 불러 얻는다.
+
+### 실제 화면의 표시 보정
+
+원본 Series.raw와 ChartSeriesBuilder의 시계열은 수정하지 않는다. UI 매핑에서 Series.display의 시각을 유지한 사본에만 시간 가중 보정값을 넣는다. 원본 지표는 커서와 판정·저장에 계속 사용한다. 표시 보정은 공백·일시정지 경계에서 분리하며 점 수를 늘리지 않는다.

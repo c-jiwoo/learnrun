@@ -10,6 +10,7 @@ import com.learnrun.core.designsystem.chart.LineChartSeries
 import com.learnrun.core.domain.report.chart.Band
 import com.learnrun.core.domain.report.chart.BandKind
 import com.learnrun.core.domain.report.chart.ChartData
+import com.learnrun.core.domain.report.chart.ChartDisplaySmoother
 import com.learnrun.core.domain.report.chart.ChartSeriesBuilder
 import com.learnrun.core.domain.report.chart.Series
 import com.learnrun.core.domain.report.chart.TimeRange
@@ -26,6 +27,12 @@ internal fun ChartData.instantAt(seconds: Double): Instant = timeAxis.start.plus
 
 /** 시간축. 시작과 끝이 같으면(기록이 거의 없음) 1초로 넓힌다. */
 internal fun ChartData.xRange(): ChartRange = ChartRange(0.0, maxOf(secondsAt(timeAxis.end), 1.0))
+
+/** 실제 기록과 가상 표본 모두 표시선만 보정한다. raw는 같은 객체를 유지해 커서 수치를 보존한다. */
+internal fun ChartData.roundedSeries(series: Series): Series {
+    val breaks = interruptions(series).map { TimeRange(instantAt(it.start), instantAt(it.end)) }
+    return series.copy(display = ChartDisplaySmoother.smooth(series, breaks))
+}
 
 /** 측정 공백과 일시정지를 분리한다. 겹치는 구간에서는 일시정지를 우선한다. */
 internal fun ChartData.interruptions(series: Series?): List<ChartInterruption> {
