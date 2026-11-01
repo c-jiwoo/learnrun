@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="report_metrics_full_pace_range">페이스·GAP 전체 범위</string>
+    <string name="report_metrics_focused_pace_hint">주로 달린 페이스 범위를 확대했어요. 축 밖의 값은 전체 범위를 켜서 볼 수 있어요. 선택한 수치는 그대로예요.</string>
     <string name="report_result_title">러닝 결과</string>
     <!-- 결과 화면을 붙이지 않은 그래프(테스트)의 자리 표시 화면 -->
     <string name="report_result_placeholder_message">결과 화면을 준비하고 있어요.</string>

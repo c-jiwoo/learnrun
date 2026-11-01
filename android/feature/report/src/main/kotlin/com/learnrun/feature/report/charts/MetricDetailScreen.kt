@@ -14,8 +14,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.testTag
@@ -25,10 +28,12 @@ import com.learnrun.core.designsystem.chart.ChartAxis
 import com.learnrun.core.designsystem.chart.ChartBandLegendItem
 import com.learnrun.core.designsystem.chart.ChartColor
 import com.learnrun.core.designsystem.chart.ChartCursorState
+import com.learnrun.core.designsystem.chart.ChartRange
 import com.learnrun.core.designsystem.chart.SyncedMetricChart
 import com.learnrun.core.designsystem.chart.SyncedMetricCharts
 import com.learnrun.core.designsystem.chart.rememberChartCursorState
 import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunToggle
 import com.learnrun.core.designsystem.component.LearnRunTopBar
 import com.learnrun.core.designsystem.format.LocalTimeFormatter
 import com.learnrun.core.designsystem.theme.LearnRunTheme
@@ -127,6 +132,27 @@ private fun MetricCharts(
     val spacing = LearnRunTheme.spacing
     val time = LocalTimeFormatter.current
     val legend = data.legendKinds()
+    var focusPace by rememberSaveable(data.timeAxis.start, data.timeAxis.end) { mutableStateOf(true) }
+    val paceRanges =
+        listOf(Metric.PACE, Metric.GAP).associateWith { metric ->
+            val source = data.series[metric]
+            remember(source, data.bands, data.timeAxis) { source?.let { data.paceViewport(data.roundedSeries(it)) } }
+        }
+    if (paceRanges.values.any { it != null }) {
+        LearnRunToggle(
+            label = stringResource(R.string.report_metrics_full_pace_range),
+            checked = !focusPace,
+            onCheckedChange = { focusPace = !it },
+            modifier = Modifier.testTag("report_pace_full_range"),
+        )
+        if (focusPace) {
+            Text(
+                stringResource(R.string.report_metrics_focused_pace_hint),
+                style = LearnRunTheme.typography.caption,
+                color = LearnRunTheme.colors.textSecondary,
+            )
+        }
+    }
     Text(
         text = stringResource(R.string.report_metrics_display_smoothing),
         style = LearnRunTheme.typography.caption,
@@ -144,7 +170,7 @@ private fun MetricCharts(
             addAll(listOf(Metric.PACE, Metric.GAP, Metric.CADENCE, Metric.ELEVATION))
             if (state.heartRateRecorded || data.series.containsKey(Metric.HEART_RATE)) add(Metric.HEART_RATE)
         }
-    val charts = metrics.map { metric -> metricChart(data, metric, data.series[metric]) }
+    val charts = metrics.map { metric -> metricChart(data, metric, data.series[metric], if (focusPace) paceRanges[metric] else null) }
     val currentData by rememberUpdatedState(data)
     val xFormatter = remember(time) { { seconds: Double -> time.elapsed((seconds.coerceAtLeast(0.0) * 1_000).roundToLong()) } }
     val xRange = remember(data.timeAxis) { data.xRange() }
@@ -167,6 +193,7 @@ private fun metricChart(
     data: ChartData,
     metric: Metric,
     series: Series?,
+    focusedRange: ChartRange?,
 ): SyncedMetricChart {
     val time = LocalTimeFormatter.current
     val title = stringResource(metric.titleRes())
@@ -187,13 +214,13 @@ private fun metricChart(
     val yBands = if (metric == Metric.PACE) data.paceBands() else emptyList()
     val rounded = remember(series, data.bands, data.timeAxis) { series?.let { data.roundedSeries(it) } }
     val interruptions = remember(rounded, data.bands, data.timeAxis) { data.interruptions(rounded) }
-    return remember(series, rounded, data.timeAxis, yBands, interruptions, title, format) {
+    return remember(series, rounded, data.timeAxis, yBands, interruptions, title, format, focusedRange) {
         SyncedMetricChart(
             key = metric.name,
             title = title,
             series = rounded?.let { listOf(data.lineSeries(it, title, interruptions).copy(color = metric.chartColor())) } ?: emptyList(),
             contentDescription = graph,
-            yAxis = ChartAxis(formatter = format),
+            yAxis = ChartAxis(range = focusedRange, formatter = format),
             yBands = yBands,
             emptyText = none,
             accent = metric.chartColor(),

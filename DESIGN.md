@@ -513,3 +513,7 @@ tailnet 전용 어드민 웹(`web/app/(console)/admin`)은 Figma 시안 없이 �
 ### 실제 기록 곡선 표시 (S15P31E104-390)
 
 표시선은 ±15초 이웃 지표를 sigma 5초 Gaussian 시간 가중 평균으로 보정한다. 시간 표본 간격으로 가중해 불규칙한 표본 밀도의 영향을 줄이고, 공백·정지 경계에서 구간을 나눈다. 표본 시각과 점 수 상한은 유지하고 커서는 보정 전 지표를 읽는다. 안내 문구는 기존 typography.caption·colors.textSecondary·spacing 토큰을 사용한다.
+
+### 페이스 축 확대
+
+페이스·GAP만 시간 가중 5~95 백분위와 최소 30초/km 폭·15% 여백으로 주요 범위를 정한다. 전체 범위가 주요 폭의 2배 이상 밖으로 벗어날 때 기본 확대한다. LearnRunToggle로 전체 범위를 전환하고 typography.caption·colors.textSecondary로 범위 밖 값이 있음을 안내한다. 원본 수치와 시간축은 유지한다.
