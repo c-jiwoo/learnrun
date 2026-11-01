@@ -25,9 +25,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.chart.ChartAxis
+import com.learnrun.core.designsystem.chart.ChartBandColor
+import com.learnrun.core.designsystem.chart.ChartBandLegend
 import com.learnrun.core.designsystem.chart.ChartBandLegendItem
 import com.learnrun.core.designsystem.chart.ChartColor
 import com.learnrun.core.designsystem.chart.ChartCursorState
+import com.learnrun.core.designsystem.chart.ChartInterruptionKind
 import com.learnrun.core.designsystem.chart.ChartRange
 import com.learnrun.core.designsystem.chart.SyncedMetricChart
 import com.learnrun.core.designsystem.chart.SyncedMetricCharts
@@ -211,20 +214,30 @@ private fun metricChart(
                 Metric.HEART_RATE -> { value -> heartFormat.format(value.roundToInt()) }
             }
         }
-    val yBands = if (metric == Metric.PACE) data.paceBands() else emptyList()
     val rounded = remember(series, data.bands, data.timeAxis) { series?.let { data.roundedSeries(it) } }
     val interruptions = remember(rounded, data.bands, data.timeAxis) { data.interruptions(rounded) }
-    return remember(series, rounded, data.timeAxis, yBands, interruptions, title, format, focusedRange) {
+    val kinds = data.legendKinds()
+    val bandLegend =
+        kinds.map { ChartBandLegend(it.bandColor(), stringResource(it.labelRes())) } +
+            buildList {
+                if (interruptions.any { it.kind == ChartInterruptionKind.MISSING }) {
+                    add(ChartBandLegend(ChartBandColor.CAUTION, stringResource(R.string.report_band_missing)))
+                }
+                if (BandKind.PAUSE !in kinds && interruptions.any { it.kind == ChartInterruptionKind.PAUSED }) {
+                    add(ChartBandLegend(ChartBandColor.MUTED, stringResource(R.string.report_band_pause)))
+                }
+            }
+    return remember(series, rounded, data.timeAxis, interruptions, title, format, focusedRange, bandLegend) {
         SyncedMetricChart(
             key = metric.name,
             title = title,
             series = rounded?.let { listOf(data.lineSeries(it, title, interruptions).copy(color = metric.chartColor())) } ?: emptyList(),
             contentDescription = graph,
             yAxis = ChartAxis(range = focusedRange, formatter = format),
-            yBands = yBands,
             emptyText = none,
             accent = metric.chartColor(),
             interruptions = interruptions,
+            bandLegend = bandLegend,
             // 커서 값은 줄인 점이 아니라 원본에서 찾는다(FR-026).
             valueAt = { seconds -> series?.valueAt(data.instantAt(seconds))?.value?.let(format) },
         )

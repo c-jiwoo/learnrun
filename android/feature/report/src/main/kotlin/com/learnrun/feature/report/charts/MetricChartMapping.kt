@@ -5,7 +5,6 @@ import com.learnrun.core.designsystem.chart.ChartInterruption
 import com.learnrun.core.designsystem.chart.ChartInterruptionKind
 import com.learnrun.core.designsystem.chart.ChartRange
 import com.learnrun.core.designsystem.chart.ChartXBand
-import com.learnrun.core.designsystem.chart.ChartYBand
 import com.learnrun.core.designsystem.chart.LineChartSeries
 import com.learnrun.core.domain.report.chart.Band
 import com.learnrun.core.domain.report.chart.BandKind
@@ -105,20 +104,20 @@ internal fun ChartData.lineSeries(
     return LineChartSeries(series.metric.name, label, (points + breaks).sortedBy { it.x }, smooth = true)
 }
 
-/** 모든 차트에 같이 칠하는 시간 구간 띠. 목표 페이스 범위는 y 범위 띠라 [paceBands]로 따로 준다. */
+/** 사용자 요청으로 처음 1km·목표 범위 배경은 숨기고 실제 상태의 시간 구간 띠만 표시한다. */
 internal fun ChartData.timeBands(): List<ChartXBand> =
     bands
-        .filter { it.kind != BandKind.TARGET_RANGE }
+        .filter { it.kind != BandKind.TARGET_RANGE && it.kind != BandKind.FIRST_KM }
         .map { ChartXBand(secondsAt(it.start), secondsAt(it.end), it.kind.bandColor()) }
 
-/** 페이스 차트의 목표 페이스 범위 띠. */
-internal fun ChartData.paceBands(): List<ChartYBand> =
-    bands
-        .filter { it.kind == BandKind.TARGET_RANGE }
-        .mapNotNull { band -> band.valueRange?.let { ChartYBand(it.min, it.max, band.kind.bandColor()) } }
-
 /** 범례에 보일 띠 종류. 기록에 있는 것만, [BandKind] 순서로. */
-internal fun ChartData.legendKinds(): List<BandKind> = bands.map(Band::kind).distinct().sortedBy { it.ordinal }
+internal fun ChartData.legendKinds(): List<BandKind> =
+    bands
+        .map(Band::kind)
+        .filter {
+            it != BandKind.TARGET_RANGE && it != BandKind.FIRST_KM
+        }.distinct()
+        .sortedBy { it.ordinal }
 
 /** DESIGN.md 차트 띠 표. */
 internal fun BandKind.bandColor(): ChartBandColor =

@@ -148,3 +148,7 @@ DEM 조회가 실패하면 행이 없고 고도 그래프는 "없음"이다.
 ### 페이스 표시 축 (T099)
 
 PaceChartViewport는 표시선에서 선택적인 ChartRange만 계산한다. Series.raw/display/gaps는 수정하지 않는다. 확대 여부는 화면의 저장 가능한 Boolean 상태이며 새 기록 시간축에서는 기본 확대다. 페이스·GAP만 대상이고, 전체 범위를 켜면 명시적 yRange를 해제해 기존 전체 min/max 축으로 돌아간다. 표시 축 밖 값도 커서로 조회되며 데이터에서 삭제하지 않는다.
+
+### 점선·배경 표시 (T100)
+
+SyncedMetricChart.bandLegend는 카드 안에 실제 표시하는 상태 띠의 색·이름을 담는 UI 모델이다. FIRST_KM·TARGET_RANGE는 ChartData.bands에 남기되 009의 timeBands/legendKinds와 y 배경에서 제외한다. 점선 bridge의 start/end/x/y는 유지하고 색·선 두께·대시 패턴만 바꾼다. Series와 커서·축 범위는 변경하지 않는다.

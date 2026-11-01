@@ -89,3 +89,10 @@
 - PaceChartViewportTest 5개 + 기존 Metric 테스트 14개 = 19개 실패·건너뜀 0. feature:report ktlintCheck·lintDebug, app lintFakeDebug, assembleFakeDebug 성공. 정상 지속 구간·원본 커서·다른 지표·공백을 보존하고 밀집 표본 수 대신 경과 시간으로 축을 계산함을 검증했다.
 - emulator-5554의 동일 10분·1.33km 실제 기록: 전체 범위는 6분45초~23분18초/km로 변화가 눌렸으나 확대 범위는 6분40초~8분27초/km로 굴곡이 읽힌다. 전체 범위 토글을 켜고 끄며 두 축이 왕복하고 측정 끊김 3:49–4:03 안내와 시간축이 유지되는 것을 확인했다. 확대 상태로 열어 두었다.
 - 같은 최신 APK·같은 기록에서 확대/전체 화면을 캡처했다. 원본 지표·센서·판정·저장 값을 변경하거나 가상의 굴곡을 추가하지 않았다. 전체 저장소 테스트·실기기·Figma 픽셀 대조는 하지 않았다.
+
+## T100 짧은 점선·배경 정리 — 2026-11-02 (S15P31E104-393)
+
+- 사용자가 요청한 실선 모양과 축은 그대로 두었다. SmoothChartPath·ChartDisplaySmoother·PaceChartViewport·ChartSeriesBuilder의 변경 없음도 diff로 확인했다. 점선 bridge의 양 끝 위치와 데이터는 유지하고 cautionText·3dp·Butt cap·길이 대응 패턴·surface 바탕선만 변경했다.
+- 처음 1km의 연한 회청색 세로 띠와 목표 페이스의 파란 가로 띠/범례를 009 표시 매핑에서 제거했다. 원본 Band·목표·계산은 유지했다. 측정 끊김/정지/피로/맞바람/인터벌 상태와 카드 내부 실제 상태 범례는 유지했다.
+- designsystem chart 18개 + report Metric/PaceChartViewport 20개 = 총 38개 실패·건너뜀 0. native pixel 테스트에서 짧은 연결선의 대비색과 대시-공백-대시가 보임을 검증했다. report UI 테스트는 y 배경 0·시간 띠의 처음1km 제외와 기존 상태 띠/커서를 확인했다. designsystem/report ktlintCheck·lintDebug, app lintFakeDebug, assembleFakeDebug 성공. 기기 instrumentation 전체·저장소 전체 테스트는 실행하지 않았다.
+- emulator-5554의 기존 10분·1.33km 실제 기록: 흰 plot 배경, 동일한 6분40초~8분27초/km 축·실선 굴곡, 3:49–4:03의 주황 점선과 노란 띠·14초 안내 확인. 앱 삭제/데이터 초기화 없이 업데이트 설치했고 새 화면을 열어 두었다.

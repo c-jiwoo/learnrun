@@ -151,15 +151,15 @@ class MetricDetailScreenTest {
     fun `띠는_기록_구간_목록_그대로_모든_차트에_칠하고_인터벌이면_빠른·회복_띠가_더해진다`() {
         show(MetricDetailUiState.Ready(data(), heartRateRecorded = true))
         // 처음 1km·피로·맞바람·일시정지 4개
-        chart(Metric.PACE).assert(SemanticsMatcher.expectValue(ChartSemantics.XBandCount, 4))
-        chart(Metric.PACE).assert(SemanticsMatcher.expectValue(ChartSemantics.YBandCount, 1))
+        chart(Metric.PACE).assert(SemanticsMatcher.expectValue(ChartSemantics.XBandCount, 3))
+        chart(Metric.PACE).assert(SemanticsMatcher.expectValue(ChartSemantics.YBandCount, 0))
         chart(Metric.CADENCE).assert(SemanticsMatcher.expectValue(ChartSemantics.YBandCount, 0))
         compose.onNodeWithTag(MetricDetailTestTags.band(BandKind.HEADWIND), useUnmergedTree = true).assertExists()
         compose.onNodeWithTag(MetricDetailTestTags.band(BandKind.FAST), useUnmergedTree = true).assertDoesNotExist()
 
         state = MetricDetailUiState.Ready(data(intervals = true), heartRateRecorded = true)
         compose.waitForIdle()
-        chart(Metric.PACE).assert(SemanticsMatcher.expectValue(ChartSemantics.XBandCount, 6))
+        chart(Metric.PACE).assert(SemanticsMatcher.expectValue(ChartSemantics.XBandCount, 5))
         compose.onNodeWithTag(MetricDetailTestTags.band(BandKind.FAST), useUnmergedTree = true).assertExists()
         compose.onNodeWithTag(MetricDetailTestTags.band(BandKind.RECOVERY), useUnmergedTree = true).assertExists()
     }

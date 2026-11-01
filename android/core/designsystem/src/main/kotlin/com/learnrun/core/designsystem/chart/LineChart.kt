@@ -143,24 +143,26 @@ fun LineChart(
         clipRect(plot.bounds.left - radius, plot.bounds.top - radius, plot.bounds.right + radius, plot.bounds.bottom + radius) {
             val stroke = Stroke(sizes.chartStroke.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
             cache.paths(plot).forEach { (color, path) -> drawPath(path, color.resolve(colors), style = stroke) }
-            val dash =
-                Stroke(
-                    sizes.chartStroke.toPx(),
-                    cap = StrokeCap.Round,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(spacing.sm.toPx(), spacing.xs.toPx())),
-                )
             interruptions.filter { it.kind == ChartInterruptionKind.MISSING }.forEach { interruption ->
                 val from = interruption.bridgeStart
                 val to = interruption.bridgeEnd
                 if (from?.y != null && to?.y != null) {
                     val a = plot.position(from.x, from.y)
                     val b = plot.position(to.x, to.y)
+                    val length = (b - a).getDistance()
+                    if (length <= 0f) return@forEach
+                    // 짧은 공백에도 대시 3개와 빈 간격 2개가 들어가도록 패턴을 줄인다.
+                    val dashLength = minOf(spacing.xs.toPx(), length / 5f)
+                    val width = sizes.chartGapStroke.toPx()
+                    val dash =
+                        Stroke(width, cap = StrokeCap.Butt, pathEffect = PathEffect.dashPathEffect(floatArrayOf(dashLength, dashLength)))
                     val path =
                         Path().apply {
                             moveTo(a.x, a.y)
                             lineTo(b.x, b.y)
                         }
-                    drawPath(path, colors.textSecondary, style = dash)
+                    drawPath(path, colors.surface, style = Stroke(width + spacing.xxs.toPx(), cap = StrokeCap.Butt))
+                    drawPath(path, colors.cautionText, style = dash)
                 }
             }
             if (!showMarkers) return@clipRect

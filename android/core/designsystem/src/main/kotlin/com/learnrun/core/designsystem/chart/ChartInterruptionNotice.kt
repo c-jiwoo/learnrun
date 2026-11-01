@@ -28,6 +28,7 @@ internal fun ChartInterruptionNotices(
 ) {
     interruptions.forEach { interruption ->
         val paused = interruption.kind == ChartInterruptionKind.PAUSED
+        val color = if (paused) LearnRunTheme.colors.textSecondary else LearnRunTheme.colors.cautionText
         Row(
             horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xs),
             verticalAlignment = Alignment.CenterVertically,
@@ -35,7 +36,7 @@ internal fun ChartInterruptionNotices(
             Icon(
                 painterResource(if (paused) R.drawable.ic_lucide_pause else R.drawable.ic_lucide_wifi_off),
                 contentDescription = null,
-                tint = LearnRunTheme.colors.textSecondary,
+                tint = color,
                 modifier = Modifier.size(LearnRunTheme.sizes.iconSmall),
             )
             Text(
@@ -47,7 +48,7 @@ internal fun ChartInterruptionNotices(
                     ceil(interruption.end - interruption.start).toInt(),
                 ),
                 style = LearnRunTheme.typography.caption,
-                color = LearnRunTheme.colors.textSecondary,
+                color = color,
             )
         }
     }

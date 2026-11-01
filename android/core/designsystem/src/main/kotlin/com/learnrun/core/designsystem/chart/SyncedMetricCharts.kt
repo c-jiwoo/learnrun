@@ -6,6 +6,8 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -61,6 +63,7 @@ data class SyncedMetricChart(
     val subtitle: String? = null,
     val accent: ChartColor? = null,
     val interruptions: List<ChartInterruption> = emptyList(),
+    val bandLegend: List<ChartBandLegend> = emptyList(),
     val valueAt: (Double) -> String?,
 ) {
     internal val hasValues: Boolean get() = series.any { line -> line.points.any { it.y != null } }
@@ -86,6 +89,7 @@ object SyncedMetricChartsTestTags {
  * - [chartHeight]는 차트 하나의 높이다. 기본은 `chartHeight`다.
  */
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 fun SyncedMetricCharts(
     charts: List<SyncedMetricChart>,
     xRange: ChartRange,
@@ -155,6 +159,14 @@ fun SyncedMetricCharts(
                             plotStart = plotStart,
                             interruptions = chart.interruptions,
                         ) { plot -> CursorInput(plot, cursor) }
+                        if (chart.bandLegend.isNotEmpty()) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                                verticalArrangement = Arrangement.spacedBy(spacing.xs),
+                            ) {
+                                chart.bandLegend.forEach { item -> ChartBandLegendItem(item.color, item.label) }
+                            }
+                        }
                         ChartInterruptionNotices(chart.interruptions, xFormatter)
                     } else {
                         Text(

@@ -17,6 +17,24 @@ import java.time.Instant
 
 class MetricChartMappingTest {
     @Test
+    fun `파란 배경과 범례만 숨기고 원본 구간과 실제 상태 띠는 보존한다`() {
+        val source = series()
+        val chart =
+            data(
+                source,
+                listOf(
+                    Band(BandKind.TARGET_RANGE, at(0), at(60)),
+                    Band(BandKind.FIRST_KM, at(0), at(40)),
+                    Band(BandKind.HEADWIND, at(10), at(20)),
+                ),
+            )
+        assertEquals(3, chart.bands.size)
+        assertEquals(1, chart.timeBands().size)
+        assertEquals(listOf(BandKind.HEADWIND), chart.legendKinds())
+        assertEquals(source.raw, chart.series.getValue(Metric.PACE).raw)
+    }
+
+    @Test
     fun `실제 화면 매핑은 표시선만 보정하고 원본 커서와 공백 경계를 보존한다`() {
         val points = (0L..60L).map { ChartPoint(at(it), if (it < 30) 360.0 + (it % 2) * 10 else 500.0) }
         val source = Series(Metric.PACE, points, points, listOf(TimeRange(at(25), at(35))))

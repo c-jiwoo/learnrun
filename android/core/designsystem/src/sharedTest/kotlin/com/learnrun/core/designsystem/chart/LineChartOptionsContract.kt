@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -27,6 +28,54 @@ abstract class LineChartOptionsContract {
         key: String,
         y: Double,
     ) = LineChartSeries(key, key, listOf(ChartPoint(0.0, y), ChartPoint(10.0, y)))
+
+    @Test
+    fun short_missing_bridge_has_contrast_and_visible_dash_gaps() {
+        var gapColor = Color.Unspecified
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) {
+                gapColor = LearnRunTheme.colors.cautionText
+                LineChart(
+                    series =
+                        listOf(
+                            LineChartSeries(
+                                "pace",
+                                "pace",
+                                listOf(
+                                    ChartPoint(0.0, 1.0),
+                                    ChartPoint(4.8, 1.0),
+                                    ChartPoint(5.0, null),
+                                    ChartPoint(5.2, 1.0),
+                                    ChartPoint(10.0, 1.0),
+                                ),
+                            ),
+                        ),
+                    contentDescription = "short gap",
+                    xAxis = ChartAxis(ChartRange(0.0, 10.0)),
+                    yAxis = ChartAxis(ChartRange(0.0, 2.0)),
+                    interruptions =
+                        listOf(
+                            ChartInterruption(4.8, 5.2, ChartInterruptionKind.MISSING, ChartPoint(4.8, 1.0), ChartPoint(5.2, 1.0)),
+                        ),
+                    showMarkers = false,
+                    modifier = Modifier.size(300.dp, 200.dp).testTag("chart"),
+                )
+            }
+        }
+        val node = compose.onNodeWithTag("chart")
+        val plot = node.fetchSemanticsNode().config[ChartSemantics.PlotBounds]
+        val pixels = node.captureToImage().toPixelMap()
+        val y = (plot.bottom - plot.height / 2).toInt()
+        val colored =
+            ((plot.left + plot.width * 0.48f).toInt()..(plot.left + plot.width * 0.52f).toInt()).map { x ->
+                val pixel = pixels[x, y]
+                kotlin.math.abs(pixel.red - gapColor.red) < 0.2f && kotlin.math.abs(pixel.green - gapColor.green) < 0.2f &&
+                    kotlin.math.abs(pixel.blue - gapColor.blue) < 0.2f
+            }
+        assertTrue("공백 연결선은 대비가 높은 색이어야 한다", colored.any { it })
+        assertTrue("짧은 연결선에도 대시 사이 빈 부분이 있어야 한다", colored.zipWithNext().any { (a, b) -> a && !b })
+        assertTrue("빈 부분 뒤 대시가 다시 보여야 한다", colored.zipWithNext().any { (a, b) -> !a && b })
+    }
 
     @Test
     fun x_and_y_bands_fill_the_background_under_the_line() {
