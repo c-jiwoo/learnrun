@@ -158,6 +158,17 @@ class WearWatchRuntime private constructor(
         }
     }
 
+    @Volatile
+    private var screenVisible = false
+
+    /**
+     * 워치 화면이 보이기 시작하거나 가려졌다. GPS 준비(위치 종류 서비스)는 보일 때만 시작한다.
+     * 보이기 시작하면 화면의 RESUMED 구독이 [WearRunController.refresh]를 불러 미뤄 둔 준비를 시작한다.
+     */
+    fun onScreenVisible(visible: Boolean) {
+        screenVisible = visible
+    }
+
     fun receive(message: WatchMessage) {
         queue.trySend(message)
         // phone에서 메시지가 왔으면 연결된 것이다. 끊긴 동안 남은 packet을 보낸다. 계정 삭제 요청은 지울 데이터라 보내지 않는다.
@@ -210,6 +221,8 @@ class WearWatchRuntime private constructor(
             val types = WearExerciseService.TYPE_HEALTH or WearExerciseService.TYPE_LOCATION
             if (on) foregroundLeases.acquire(types) else foregroundLeases.release(types)
         }
+
+        override fun isScreenVisible(): Boolean = screenVisible
 
         override suspend fun keepLocating(on: Boolean) {
             if (on) {

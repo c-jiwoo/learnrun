@@ -54,27 +54,24 @@ class WearExerciseService : Service() {
         if (intent?.getBooleanExtra(EXTRA_COUNTED, false) == true) pendingStarts.decrementAndGet()
         val hasLocation = hasAny(LOCATION_PERMISSIONS)
         val hasHealth = hasAny(HEALTH_PERMISSIONS)
-        val requested = grantedTypes(intent?.getIntExtra(EXTRA_TYPES, TYPE_HEALTH) ?: TYPE_HEALTH, hasLocation, hasHealth)
-        val promoted = startForegroundWith(notification, candidateTypes(requested))
-        if (promoted == 0) {
-            // 요청한 종류가 모두 거절됐다(예: 백그라운드의 위치 종류). startForegroundService 계약을 어기면 OS가 프로세스를 죽이므로
-            // 권한이 있는 다른 종류로 한 번 승격한 뒤 바로 내린다. 권한 있는 종류가 하나도 없으면 계약을 지킬 수 없지만,
-            // [startAndAwait]와 [stop]이 그럴 때 시작 요청을 보내지 않으므로 생기지 않는다.
-            val fallback = startForegroundWith(notification, lastResortTypes(requested, hasLocation, hasHealth))
-            android.util.Log.w("WearExerciseService", "운동 서비스 승격 실패 types=$requested fallback=$fallback")
+        val outcome =
+            promote(
+                requested = intent?.getIntExtra(EXTRA_TYPES, TYPE_HEALTH) ?: TYPE_HEALTH,
+                stopRequested = intent?.action == ACTION_STOP,
+                hasLocation = hasAny(LOCATION_PERMISSIONS),
+                hasHealth = hasAny(HEALTH_PERMISSIONS),
+                accepts = { types -> tryStartForeground(notification, types) },
+            )
+        if (outcome.ready) {
+            // 실제로 승격된 종류를 알린다. 일부만 승격됐으면 호출 쪽이 빠진 종류를 다음에 다시 요청한다.
+            receiver?.send(READY, Bundle().apply { putInt(EXTRA_PROMOTED, outcome.promoted) })
+        } else {
+            android.util.Log.w("WearExerciseService", "운동 서비스 승격 실패 fallback=${outcome.fallback}")
             receiver?.send(FAILED, null)
-            if (fallback != 0) ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-            running = false
-            stopSelf(startId)
-            return START_NOT_STICKY
         }
-        // 실제로 승격된 종류를 알린다. 일부만 승격됐으면 호출 쪽이 빠진 종류를 다음에 다시 요청한다.
-        receiver?.send(READY, Bundle().apply { putInt(EXTRA_PROMOTED, promoted) })
-        running = intent?.action != ACTION_STOP
-        if (intent?.action == ACTION_STOP) {
-            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-            stopSelf(startId)
-        }
+        running = outcome.running
+        if (outcome.stopForeground) ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        if (outcome.stopSelf) stopSelf(startId)
         return START_NOT_STICKY
     }
 
@@ -83,23 +80,73 @@ class WearExerciseService : Service() {
         super.onDestroy()
     }
 
-    // 권한이 빠진 종류가 섞이면 startForeground가 예외를 던진다. 후보를 차례로 시도하고 승격된 종류를 돌려준다(없으면 0).
-    private fun startForegroundWith(
+    // 권한이 빠진 종류면 startForeground가 예외를 던진다.
+    private fun tryStartForeground(
         notification: android.app.Notification,
-        candidates: List<Int>,
-    ): Int {
-        for (candidate in candidates) {
-            try {
-                ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, candidate)
-                return candidate
-            } catch (error: Exception) {
-                android.util.Log.w("WearExerciseService", "운동 서비스 종류 거절 types=$candidate: ${error.javaClass.simpleName}")
-            }
+        types: Int,
+    ): Boolean =
+        try {
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, types)
+            true
+        } catch (error: Exception) {
+            android.util.Log.w("WearExerciseService", "운동 서비스 종류 거절 types=$types: ${error.javaClass.simpleName}")
+            false
         }
-        return 0
-    }
+
+    /** [promote]의 결정. 기기 없이 테스트한다. */
+    internal data class Promotion(
+        val promoted: Int,
+        val fallback: Int,
+        val ready: Boolean,
+        val running: Boolean,
+        val stopForeground: Boolean,
+        val stopSelf: Boolean,
+    )
 
     companion object {
+        /**
+         * 시작 요청 하나를 어떻게 처리할지 정한다. [accepts]는 그 종류로 startForeground를 불러 성공했는지 돌려준다.
+         * - 권한 있는 요청 종류를 큰 묶음부터 시도해 승격되면 READY다. 중지 요청이면 승격한 뒤 바로 내린다.
+         * - 요청 종류가 모두 거절되면(예: 백그라운드의 위치 종류) startForeground 계약을 지키려고 권한 있는 다른 종류로
+         *   한 번 승격한 뒤 내리고 FAILED를 알린다.
+         * - 그 대체 승격까지 거절되면 계약을 지킬 수 없다. 호출 쪽이 권한 있는 종류만 요청하고([startAndAwait]·[stop]),
+         *   GPS 준비는 화면이 보일 때만 위치 종류를 요청해서 이 경우가 생기지 않게 막는다. 여기서는 방어로 내리기만 한다.
+         */
+        internal fun promote(
+            requested: Int,
+            stopRequested: Boolean,
+            hasLocation: Boolean,
+            hasHealth: Boolean,
+            accepts: (Int) -> Boolean,
+        ): Promotion {
+            val granted = grantedTypes(requested, hasLocation, hasHealth)
+            val promoted = candidateTypes(granted).firstOrNull(accepts) ?: 0
+            if (promoted != 0) {
+                return Promotion(
+                    promoted,
+                    0,
+                    ready = true,
+                    running = !stopRequested,
+                    stopForeground = stopRequested,
+                    stopSelf = stopRequested,
+                )
+            }
+            val fallback = lastResortTypes(granted, hasLocation, hasHealth).firstOrNull(accepts) ?: 0
+            return Promotion(0, fallback, ready = false, running = false, stopForeground = fallback != 0, stopSelf = true)
+        }
+
+        /** 중지할 때 시작 요청(STOP)을 보낼지, 바로 내릴지. 시작 요청을 보내면 서비스가 startForeground를 불러야 한다. */
+        internal fun stopWithStartRequest(
+            types: Int,
+            hasLocation: Boolean,
+            hasHealth: Boolean,
+            running: Boolean,
+            pendingStarts: Int,
+        ): Boolean {
+            val startable = grantedTypes(types, hasLocation, hasHealth) != 0 || lastResortTypes(types, hasLocation, hasHealth).isNotEmpty()
+            return startable && (running || pendingStarts > 0)
+        }
+
         private const val CHANNEL_ID = "learnrun_measuring"
         private const val NOTIFICATION_ID = 13
         private const val ACTION_STOP = "com.learnrun.wear.action.STOP_MEASURING"
@@ -215,10 +262,15 @@ class WearExerciseService : Service() {
             types: Int,
         ) {
             val intent = Intent(context, WearExerciseService::class.java).putExtra(EXTRA_TYPES, types)
-            val hasLocation = context.hasAny(LOCATION_PERMISSIONS)
-            val hasHealth = context.hasAny(HEALTH_PERMISSIONS)
-            val startable = grantedTypes(types, hasLocation, hasHealth) != 0 || lastResortTypes(types, hasLocation, hasHealth).isNotEmpty()
-            if (!startable || (!running && pendingStarts.get() == 0)) {
+            val withStart =
+                stopWithStartRequest(
+                    types,
+                    context.hasAny(LOCATION_PERMISSIONS),
+                    context.hasAny(HEALTH_PERMISSIONS),
+                    running,
+                    pendingStarts.get(),
+                )
+            if (!withStart) {
                 context.stopService(intent)
                 return
             }

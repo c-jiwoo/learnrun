@@ -118,6 +118,26 @@ class WearRunControllerTest {
         }
 
     @Test
+    fun `화면이 안 보일 때 받은 준비값은 위치 서비스를 잡지 않고 화면이 보이면 GPS 준비를 시작한다`() =
+        runTest {
+            prepStore.saved = envelope()
+            val device = device().apply { visible = false }
+            val controller = controller(device)
+
+            controller.refresh()
+            runCurrent()
+            assertTrue(controller.state.value is WearRunUiState.Ready)
+            assertEquals(0, device.prepared)
+            assertTrue(device.locating.isEmpty())
+
+            device.visible = true
+            controller.refresh()
+            runCurrent()
+            assertEquals(1, device.prepared)
+            assertEquals(listOf(true), device.locating)
+        }
+
+    @Test
     fun `준비 요청 중 위치를 끄고 실패하면 위치 꺼짐을 유지한다`() =
         runTest {
             prepStore.saved = envelope()
@@ -751,5 +771,9 @@ class WearRunControllerTest {
             if (on && failGpsService) error("service promotion failed")
             locating += on
         }
+
+        var visible = true
+
+        override fun isScreenVisible(): Boolean = visible
     }
 }
