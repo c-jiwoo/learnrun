@@ -120,7 +120,7 @@
     <string name="settings_goal_value">목표</string>
     <string name="settings_goal_weekly_frequency">주간 빈도</string>
     <string name="settings_goal_weekly_frequency_value">주 %1$d회</string>
-    <string name="settings_goal_none">정하지 않음</string>
+    <string name="settings_goal_none">목표 없음</string>
     <string name="settings_goal_minutes">%1$d분</string>
     <string name="settings_goal_record">%1$s · %2$d:%3$02d</string>
     <string name="settings_goal_record_without_time">%1$s · 목표 기록 없음</string>

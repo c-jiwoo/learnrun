@@ -358,17 +358,19 @@ private fun ValueCard(
 ) {
     when (goal.axis) {
         Axis.DURATION -> {
-            val minutes = goal.durationMinutes.toIntOrNull() ?: OnboardingRules.DURATION_MINUTES.first
+            // 비어 있으면 저장 값(목표 없음)대로 "목표 없음"을 보이고, +를 누르면 가장 짧은 시간부터 시작한다.
+            val minutes = goal.durationMinutes.toIntOrNull()
             val range = OnboardingRules.DURATION_MINUTES
+            val step = OnboardingRules.DURATION_STEP_MINUTES
             StepperCard(
                 title = stringResource(R.string.settings_goal_duration_title),
-                note = stringResource(R.string.settings_goal_duration_note, range.first, range.last, OnboardingRules.DURATION_STEP_MINUTES),
-                value = minutes.toString(),
+                note = stringResource(R.string.settings_goal_duration_note, range.first, range.last, step),
+                value = minutes?.toString(),
                 unit = stringResource(R.string.settings_goal_unit_minutes),
-                canDecrease = minutes > range.first,
-                canIncrease = minutes < range.last,
-                onDecrease = { actions.changeDuration((minutes - OnboardingRules.DURATION_STEP_MINUTES).coerceIn(range).toString()) },
-                onIncrease = { actions.changeDuration((minutes + OnboardingRules.DURATION_STEP_MINUTES).coerceIn(range).toString()) },
+                canDecrease = minutes != null && minutes > range.first,
+                canIncrease = minutes == null || minutes < range.last,
+                onDecrease = { minutes?.let { actions.changeDuration((it - step).coerceIn(range).toString()) } },
+                onIncrease = { actions.changeDuration((minutes?.plus(step) ?: range.first).coerceIn(range).toString()) },
                 decreaseLabel = stringResource(R.string.settings_goal_duration_decrease, OnboardingRules.DURATION_STEP_MINUTES),
                 increaseLabel = stringResource(R.string.settings_goal_duration_increase, OnboardingRules.DURATION_STEP_MINUTES),
             )
@@ -393,16 +395,17 @@ private fun DistanceCard(
 ) {
     val range = OnboardingRules.DISTANCE_RANGE_METERS
     val step = OnboardingRules.DISTANCE_STEP_METERS
-    val meters = goal.distanceKm.toDoubleOrNull()?.times(METERS_PER_KM) ?: range.start
+    // 비어 있으면 저장 값(목표 없음)대로 "목표 없음"을 보이고, +를 누르면 가장 짧은 거리부터 시작한다.
+    val meters = goal.distanceKm.toDoubleOrNull()?.times(METERS_PER_KM)
     StepperCard(
         title = stringResource(R.string.settings_goal_distance_title),
         note = stringResource(R.string.settings_goal_distance_note),
-        value = kmText(meters),
+        value = meters?.let(::kmText),
         unit = stringResource(R.string.settings_goal_unit_km),
-        canDecrease = meters > range.start,
-        canIncrease = meters < range.endInclusive,
-        onDecrease = { actions.choosePreset((meters - step).coerceIn(range)) },
-        onIncrease = { actions.choosePreset((meters + step).coerceIn(range)) },
+        canDecrease = meters != null && meters > range.start,
+        canIncrease = meters == null || meters < range.endInclusive,
+        onDecrease = { meters?.let { actions.choosePreset((it - step).coerceIn(range)) } },
+        onIncrease = { actions.choosePreset((meters?.plus(step) ?: range.start).coerceIn(range)) },
         decreaseLabel = stringResource(R.string.settings_goal_distance_decrease),
         increaseLabel = stringResource(R.string.settings_goal_distance_increase),
     )
@@ -446,12 +449,12 @@ private fun RecordTimeCard(
     }
 }
 
-/** 원본 목표 시간 카드. 왼쪽 제목·범위, 오른쪽 −·값·+ 키. 값이 바뀌면 숫자가 위아래로 넘어간다. */
+/** 원본 목표 시간 카드. 왼쪽 제목·범위, 오른쪽 −·값·+ 키. 값이 바뀌면 숫자가 위아래로 넘어간다. [value]가 null이면 "목표 없음"을 보인다. */
 @Composable
 private fun StepperCard(
     title: String,
     note: String,
-    value: String,
+    value: String?,
     unit: String,
     canDecrease: Boolean,
     canIncrease: Boolean,
@@ -485,14 +488,27 @@ private fun StepperCard(
                 verticalAlignment = Alignment.Bottom,
             ) {
                 AnimatedContent(targetState = value, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "goalValue") {
-                    Text(text = it, style = LearnRunTheme.typography.numberLarge.copy(fontSize = LearnRunTheme.typography.display.fontSize))
+                    if (it == null) {
+                        Text(
+                            text = stringResource(R.string.settings_goal_none),
+                            style = LearnRunTheme.typography.label,
+                            color = colors.textSecondary,
+                        )
+                    } else {
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text(
+                                text = it,
+                                style = LearnRunTheme.typography.numberLarge.copy(fontSize = LearnRunTheme.typography.display.fontSize),
+                            )
+                            Text(
+                                text = unit,
+                                style = LearnRunTheme.typography.label,
+                                color = colors.textPrimary,
+                                modifier = Modifier.padding(start = spacing.xxs / 2),
+                            )
+                        }
+                    }
                 }
-                Text(
-                    text = unit,
-                    style = LearnRunTheme.typography.label,
-                    color = colors.textPrimary,
-                    modifier = Modifier.padding(start = spacing.xxs / 2),
-                )
             }
             LearnRunRoundIconButton(
                 icon = DesignR.drawable.ic_lucide_plus,
@@ -691,9 +707,10 @@ private fun PendingChanges(
 private fun stopwatchOf(goal: GoalUiState): SettingsObjectKind.Stopwatch {
     val minutes = stringResource(R.string.settings_goal_unit_minutes)
     val km = stringResource(R.string.settings_goal_unit_km)
+    // 목표 값이 비어 있으면 단위도 비운다(단위만 떠 있지 않게).
     return when (goal.axis) {
-        Axis.DURATION -> SettingsObjectKind.Stopwatch(goal.durationMinutes, minutes)
-        Axis.DISTANCE, Axis.RECORD -> SettingsObjectKind.Stopwatch(goal.distanceKm, km)
+        Axis.DURATION -> SettingsObjectKind.Stopwatch(goal.durationMinutes, minutes.takeIf { goal.durationMinutes.isNotBlank() }.orEmpty())
+        Axis.DISTANCE, Axis.RECORD -> SettingsObjectKind.Stopwatch(goal.distanceKm, km.takeIf { goal.distanceKm.isNotBlank() }.orEmpty())
         Axis.WEIGHT, null -> SettingsObjectKind.Stopwatch("", "")
     }
 }
