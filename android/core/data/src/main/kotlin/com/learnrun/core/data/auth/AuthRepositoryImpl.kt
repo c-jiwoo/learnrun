@@ -100,7 +100,14 @@ class AuthRepositoryImpl(
     @Volatile
     private var pending: PendingChallenge? = null
 
+    /** 토큰 기준 세션. 계정 DB가 아직 안 열린 상태(앱이 꺼진 채 받은 푸시, FCM token 갱신)에서도 로그인 여부를 판단할 수 있다. */
     override fun observeSession(): Flow<Session?> =
+        tokenStore.tokens
+            .map { tokens -> tokens?.let { Session(it.userId, it.accountHint) } }
+            .distinctUntilChanged()
+
+    /** 토큰의 계정과 열린 계정 DB가 같을 때만 내보내는 세션. 화면 진입 게이트가 이전 계정 DB를 새 계정 화면에 붙이지 않게 쓴다. */
+    fun observeOpenedSession(): Flow<Session?> =
         kotlinx.coroutines.flow
             .combine(tokenStore.tokens, databases.current) { tokens, opened ->
                 tokens?.takeIf { opened?.userId == it.userId }?.let { Session(it.userId, it.accountHint) }
