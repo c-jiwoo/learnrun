@@ -38,7 +38,7 @@ import com.learnrun.core.designsystem.theme.LearnRunTheme
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
-/** 기존 띠 옆 배치를 유지하되 작은 차트의 clip과 별개로 안내를 표시한다. */
+/** 끊김 시점과 관계없이 선택한 그래프 영역의 중앙에 안내를 표시한다. */
 @Composable
 internal fun BoxScope.SelectedChartNotice(
     chart: SyncedMetricChart,
@@ -66,10 +66,17 @@ internal fun BoxScope.SelectedChartNotice(
             else -> R.string.chart_gap_connection_hint
         }
     val gap = with(LocalDensity.current) { LearnRunTheme.spacing.md.roundToPx() }
-    val bandStart = plot.position(maxOf(interruption.start, plot.xRange.min), plot.yRange.min).x.roundToInt()
-    val bandEnd = plot.position(minOf(interruption.end, plot.xRange.max), plot.yRange.min).x.roundToInt()
     Popup(
-        popupPositionProvider = NoticePosition(bandStart, bandEnd, plot.bounds.top.roundToInt(), gap),
+        popupPositionProvider =
+            NoticePosition(
+                IntOffset(
+                    plot.bounds.center.x
+                        .roundToInt(),
+                    plot.bounds.center.y
+                        .roundToInt(),
+                ),
+                gap,
+            ),
         onDismissRequest = cursor::clear,
         properties = PopupProperties(focusable = false),
     ) {
@@ -91,9 +98,7 @@ internal fun BoxScope.SelectedChartNotice(
 }
 
 internal data class NoticePosition(
-    val bandStart: Int,
-    val bandEnd: Int,
-    val top: Int,
+    val center: IntOffset,
     val gap: Int,
 ) : PopupPositionProvider {
     override fun calculatePosition(
@@ -101,15 +106,17 @@ internal data class NoticePosition(
         windowSize: IntSize,
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
-    ): IntOffset {
-        val after = anchorBounds.left + bandEnd + gap
-        val before = anchorBounds.left + bandStart - gap - popupContentSize.width
-        val preferred = if (after + popupContentSize.width <= windowSize.width - gap) after else before
-        return IntOffset(
-            preferred.coerceIn(gap, (windowSize.width - gap - popupContentSize.width).coerceAtLeast(gap)),
-            (anchorBounds.top + top).coerceIn(gap, (windowSize.height - gap - popupContentSize.height).coerceAtLeast(gap)),
+    ): IntOffset =
+        IntOffset(
+            (anchorBounds.left + center.x - popupContentSize.width / 2).coerceIn(
+                gap,
+                (windowSize.width - gap - popupContentSize.width).coerceAtLeast(gap),
+            ),
+            (anchorBounds.top + center.y - popupContentSize.height / 2).coerceIn(
+                gap,
+                (windowSize.height - gap - popupContentSize.height).coerceAtLeast(gap),
+            ),
         )
-    }
 }
 
 /** 그래프 선택 안내. 앱의 inset 반경·흰 면·작은 lip과 상태 아이콘을 재사용한다. */

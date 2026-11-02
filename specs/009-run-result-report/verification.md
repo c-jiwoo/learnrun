@@ -145,3 +145,9 @@
 - ChartNoticeDesignTest 2 + ChartWindowInteractionTest 4 + MetricDetailScreenTest 7 = 13개 통과, 실패·오류 0. 280dp 컨테이너·글꼴 1.5배에서 설명이 카드 안에 있고 닫기 영역이 48dp 이상임을 확인했다. 좌우 화면 끝·LTR/RTL의 위치 제한, 선택 단일 표시·닫기·차트 위치 불변·원본 수치·제스처를 검증했다.
 - designsystem/report ktlintCheck·lintDebug 성공(Android lint 오류 0, 기존 경고 유지). 저장소 전체 테스트·프레임 벤치마크는 실행하지 않았다.
 - assembleFakeDebug 성공. emulator-5554의 동일 10분·1.33km 실제 기록에서 GAP의 3:49–4:03 측정 끊김을 열어 새 흰 카드·노란 상태 아이콘·작은 닫기 키·문구 전체 표시를 확인했다. 닫기 키 동작 후 다시 열어 두었고 전후 캡처를 MR에 첨부했다. 기존 기록·앱 데이터는 업데이트 설치로 보존했다.
+
+## T104 선택 안내 그래프 중앙 고정 — 2026-11-02 (S15P31E104-400)
+
+- 안내 위치는 측정 끊김 시작·끝이나 선택 시각 대신 선택한 그래프 plot의 중심을 기준으로 계산한다. 그래프가 화면 위·아래 어디에 있든 해당 그래프 안의 가운데에 표시하며 전체 화면 중앙을 사용하지 않는다. T103 카드·아이콘·문구·닫기·큰 글씨 대응은 유지한다.
+- ChartNoticeDesignTest 2 + ChartWindowInteractionTest 4 + MetricDetailScreenTest 7 = 13개 통과. 서로 다른 화면 높이에 있는 그래프의 plot 중앙에 안내 중심이 맞는지 LTR/RTL로 단언했고, 큰 글씨·닫기·제스처 회귀도 확인했다. designsystem ktlintCheck·lintDebug, assembleFakeDebug 성공.
+- emulator-5554의 같은 실제 기록에서 페이스와 GAP를 각각 선택해 해당 plot 중앙에 뜨는 것을 캡처했다. 5분 창을 1:02–6:02로 이동해 끊김이 오른쪽으로 옮겨져도 GAP 안내는 그래프 중앙에 유지됨을 확인했다. 전체 화면 중앙 배치는 사용하지 않는다.

@@ -11,11 +11,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -58,18 +60,14 @@ class ChartNoticeDesignTest {
         compose.runOnIdle { assertTrue(closed) }
     }
 
-    @Test fun `edge selection stays within screen in both layout directions`() {
+    @Test fun `notice stays at selected graph center regardless of layout direction`() {
         for (direction in listOf(LayoutDirection.Ltr, LayoutDirection.Rtl)) {
-            for (band in listOf(5, 150, 310)) {
-                val pos =
-                    NoticePosition(
-                        band,
-                        band + 5,
-                        20,
-                        12,
-                    ).calculatePosition(IntRect(0, 600, 320, 750), IntSize(320, 800), direction, IntSize(240, 210))
-                assertTrue(pos.x >= 12 && pos.x + 240 <= 308)
-                assertTrue(pos.y >= 12 && pos.y + 210 <= 788)
+            for (top in listOf(100, 400, 600)) {
+                val anchor = IntRect(0, top, 320, top + 150)
+                val pos = NoticePosition(IntOffset(180, 75), 12).calculatePosition(anchor, IntSize(320, 1000), direction, IntSize(240, 100))
+                assertEquals(IntOffset(60, top + 25), pos)
+                assertEquals(anchor.left + 180, pos.x + 120)
+                assertEquals(anchor.top + 75, pos.y + 50)
             }
         }
     }

@@ -551,3 +551,7 @@ tailnet 전용 어드민 웹(`web/app/(console)/admin`)은 Figma 시안 없이 �
 지표 선택 안내는 surface 흰 면·shapes.inset(18dp)·cardLip·elevation.option을 쓰는 작은 카드로 표시한다. 최대 폭은 sizes.chartNoticeWidth(240dp), 바깥 안전 여백은 spacing.md, 안쪽 간격은 spacing.md다. 상태 아이콘은 iconSmall에 spacing.xs를 두른 swatch 타일이며 측정 끊김은 warningBackground·warningText, 일시정지는 surfaceSunken·textSecondary다. 제목은 labelSmall·textPrimary, 시간과 지속 시간은 caption·textSecondary, 짧은 설명은 caption이다. 닫기는 touchTarget을 확보하되 아이콘만 iconSmall로 보인다.
 
 선택한 띠 옆에 붙이는 기존 방향을 유지하며 화면 경계에서 위치를 보정한다. 작은 차트의 clip에 문구가 잘리지 않도록 별도 Popup 층에 표시하고 큰 글씨에서도 내용을 줄이지 않는다. 차트·다음 카드 위치와 데이터는 바뀌지 않는다.
+
+### 선택 안내 중앙 고정 (S15P31E104-400)
+
+측정 끊김·정지 안내는 끊김 시점과 무관하게 선택한 그래프 영역의 정중앙에 고정한다. T103의 흰 카드·아이콘·최대 폭·닫기·큰 글씨 대응은 유지한다. 기존 띠 옆 위치 선택은 제거하고 화면 안전 여백 spacing.md만 보장한다.
