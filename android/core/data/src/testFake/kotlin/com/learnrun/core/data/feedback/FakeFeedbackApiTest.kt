@@ -31,14 +31,14 @@ class FakeFeedbackApiTest {
         }
 
     @Test
-    fun `느린 시나리오는 12초 뒤 생성되고 보조 지표 displayOnResult는 false다`() =
+    fun `느린 시나리오는 17초 뒤 생성되고 보조 지표 displayOnResult는 false다`() =
         runTest {
             api.scenario = FakeFeedbackScenario.SLOW
             api.getRunFeedback(runId)
 
-            clock.advance(Duration.ofSeconds(8))
+            clock.advance(Duration.ofSeconds(15))
             assertEquals("PENDING", api.getRunFeedback(runId).body()?.status)
-            clock.advance(Duration.ofSeconds(4))
+            clock.advance(Duration.ofSeconds(2))
             val late = api.getRunFeedback(runId).body()!!
 
             assertEquals("GENERATED", late.status)

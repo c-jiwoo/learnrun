@@ -1,5 +1,5 @@
 {
-  "version": "report-1.0.0",
+  "version": "report-1.0.1",
   "passRatio": 0.70,
   "recordChallengeRequiresTargetTime": true,
   "largeVariationCv": 0.08,
@@ -12,7 +12,7 @@
   "suppressCheckInFatigueMin": 4,
   "minDistanceMeters": 500,
   "minMovingMs": 180000,
-  "paceSmoothingMs": 10000,
+  "paceSmoothingMs": 5000,
   "chartMaxPoints": 600,
   "defaultWeightKg": 65,
   "outOfRangeFixRatio": 0.10,

@@ -193,8 +193,8 @@ class GoalScreenTest {
         tag(GoalSettingsTestTags.axis(Axis.DURATION))
             .assertIsSelected()
             .assertTextContains(string(R.string.settings_goal_axis_duration), substring = true)
-        // 값 카드·주간 빈도 카드는 자식 글자를 합치지 않으므로 자식에서 찾는다. 주간 빈도는 고른 키로 보인다.
+        // 값 카드·주간 빈도 카드는 자식 글자를 합치지 않으므로 자식에서 찾는다. 주간 빈도는 스테퍼 숫자로 보인다.
         tag(GoalSettingsTestTags.VALUE).assertHasDescendantText("30")
-        tag(GoalSettingsTestTags.frequency(2)).assertIsSelected()
+        tag(GoalSettingsTestTags.frequencyStepper.count).assertTextContains("2", substring = true)
     }
 }

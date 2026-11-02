@@ -82,7 +82,7 @@ class WatchSettingsScreenTest {
         assertText("Health Connect 읽기 허용")
         composeRule.onNodeWithTag(WatchSettingsTestTags.CONNECT).assertIsEnabled()
 
-        composeRule.onNodeWithTag(WatchSettingsTestTags.CONNECT).performClick()
+        composeRule.onNodeWithTag(WatchSettingsTestTags.CONNECT).performScrollTo().performClick()
 
         assertEquals(listOf(WatchSettingsAction.Connect), actions)
     }
@@ -138,7 +138,7 @@ class WatchSettingsScreenTest {
         composeRule.onNodeWithTag(WatchSettingsTestTags.CONNECT).assertDoesNotExist()
         composeRule.onNodeWithTag(WatchSettingsTestTags.HEALTH_CONNECT_GUIDE).assertDoesNotExist()
 
-        composeRule.onNodeWithTag(WatchSettingsTestTags.DISCONNECT).performClick()
+        composeRule.onNodeWithTag(WatchSettingsTestTags.DISCONNECT).performScrollTo().performClick()
 
         assertEquals(listOf(WatchSettingsAction.Disconnect), actions)
     }

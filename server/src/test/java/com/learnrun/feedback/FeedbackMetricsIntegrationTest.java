@@ -15,14 +15,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ClassPathResource;
 
-/** 운영 SQL을 실제 PostgreSQL에서 실행해 분모·8초 경계·빈 표본을 확인한다. */
+/** 운영 SQL을 실제 PostgreSQL에서 실행해 분모·15초 경계·빈 표본을 확인한다. */
 class FeedbackMetricsIntegrationTest extends EmbeddedPostgresIntegrationTest {
   @Autowired RunSyncService runSync;
 
   @Test
   void 데이터가_없으면_비율은_null이고_표본은_부족하다() throws IOException {
     List<Map<String, Object>> metrics = metrics();
-    assertNull(metrics.get(0).get("within_8s_ratio"));
+    assertNull(metrics.get(0).get("within_15s_ratio"));
     assertNull(metrics.get(1).get("helpful_ratio"));
     assertNull(metrics.get(2).get("unsuitable_ratio"));
     assertEquals(false, metrics.get(2).get("sample_sufficient"));
@@ -31,7 +31,7 @@ class FeedbackMetricsIntegrationTest extends EmbeddedPostgresIntegrationTest {
   }
 
   @Test
-  void 여덟_초_경계와_실패_이탈_시계_오차를_구분한다() throws IOException {
+  void 열다섯_초_경계와_실패_이탈_시계_오차를_구분한다() throws IOException {
     var account = createAccount();
     var fixture = new FeedbackRunFixture(runSync, objectMapper, jdbc);
     UUID consent = fixture.consent(account);
@@ -50,7 +50,7 @@ class FeedbackMetricsIntegrationTest extends EmbeddedPostgresIntegrationTest {
           run,
           account.userId(),
           i,
-          new int[] {0, 8, 9, 0, -1}[i],
+          new int[] {0, 15, 16, 0, -1}[i],
           i);
       jdbc.update(
           """
@@ -72,8 +72,8 @@ class FeedbackMetricsIntegrationTest extends EmbeddedPostgresIntegrationTest {
     }
     List<Map<String, Object>> metrics = metrics();
     assertEquals(5L, metrics.get(0).get("opened_count"));
-    assertEquals(2L, metrics.get(0).get("within_8s_count"));
-    assertEquals(0.4, number(metrics.get(0), "within_8s_ratio"), 0.0001);
+    assertEquals(2L, metrics.get(0).get("within_15s_count"));
+    assertEquals(0.4, number(metrics.get(0), "within_15s_ratio"), 0.0001);
     assertEquals(1L, metrics.get(0).get("invalid_clock_count"));
     assertEquals(4L, metrics.get(1).get("shown_count"));
     assertEquals(0.25, number(metrics.get(1), "helpful_ratio"), 0.0001);
