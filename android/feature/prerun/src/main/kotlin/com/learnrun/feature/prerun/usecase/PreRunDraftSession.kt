@@ -198,7 +198,8 @@ class PreRunDraftSession(
         }
     }
 
-    // 체크인 완료는 [confirm]("다음")에서만 기록한다. 그래야 통증 안내(FR-007)를 거치지 않고 시작할 수 없다.
+    // 체크인 완료는 [confirm]에서만 기록한다. 그래야 통증 안내(FR-007)를 거치지 않고 시작할 수 없다.
+    // 화면은 두 답이 모두 차면 confirm을 자동으로 부르고, "다음"은 같은 확인을 직접 부른다.
     // 답을 고치면 완료를 지워 다시 확인하게 하고, 안내는 painNoticeShownAt으로 초안당 한 번만 띄운다.
     private suspend fun checkInEdit(change: (PreRunDraft) -> PreRunDraft): DomainResult<Unit> =
         edit { old ->

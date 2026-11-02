@@ -91,6 +91,10 @@ class RunEngineTest {
                 h.holder.snapshot.value!!
                     .remaining,
             )
+            // 달리기 화면 연속 구간 카드는 이 목표·지금 연속 값을 그대로 쓴다(테스트용 22분이 아니다).
+            val streak = h.holder.snapshot.value!!
+            assertEquals(60_000L, streak.continuousGoalMs)
+            assertEquals(20_000L, streak.currentContinuousMs)
             h.engine.pause()
             h.engine.resume()
             assertEquals(
@@ -125,6 +129,10 @@ class RunEngineTest {
                 h.holder.snapshot.value!!
                     .remaining as Remaining.Distance
             assertEquals(4_000.0, remaining.meters, 40.0)
+            assertNull(
+                h.holder.snapshot.value!!
+                    .continuousGoalMs,
+            )
             assertNull(
                 h.store.checkpoints
                     .last()

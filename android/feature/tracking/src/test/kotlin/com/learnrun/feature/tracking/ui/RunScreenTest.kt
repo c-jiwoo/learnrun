@@ -221,6 +221,62 @@ class RunScreenTest {
     }
 
     @Test
+    fun `연속 구간 카드는 엔진이 준 연속 목표와 이어 달린 시간을 쓴다`() {
+        // 6분 목표에서 17초 이어 달렸다. 테스트용 22분 목표로 보이면 이어 달린 시간이 16:17로 부풀었다.
+        show(
+            RunUiState(
+                running.copy(
+                    remaining = Remaining.Time(6 * 60_000L - 17_000),
+                    continuousGoalMs = 6 * 60_000L,
+                    currentContinuousMs = 17_000,
+                    maxContinuousMs = 17_000,
+                ),
+            ),
+        )
+
+        compose.onNodeWithText("연속 구간 1 · 목표 6분 연속").assertExists()
+        compose.onNodeWithText("이어 달린 시간 00:17").assertExists()
+        compose.onNodeWithText("연속 구간 1 · 목표 22분 연속").assertDoesNotExist()
+    }
+
+    @Test
+    fun `목표 도달 카드는 실제 연속 목표 시간을 달성 값으로 보인다`() {
+        show(
+            RunUiState(
+                running.copy(
+                    remaining = Remaining.Time(0),
+                    goalCompleted = true,
+                    continuousGoalMs = 6 * 60_000L,
+                    currentContinuousMs = 6 * 60_000L + 30_000,
+                    maxContinuousMs = 6 * 60_000L + 30_000,
+                ),
+            ),
+        )
+
+        compose.onNodeWithTag(RunScreenTags.GOAL_CARD).assertIsDisplayed()
+        compose.onNodeWithText("06:00").assertExists()
+        compose.onNodeWithText("22:00").assertDoesNotExist()
+    }
+
+    @Test
+    fun `streakOf는 엔진 값이 있으면 목표에서 남은 시간을 빼지 않는다`() {
+        val snapshot =
+            running.copy(
+                remaining = Remaining.Time(5 * 60_000L + 43_000),
+                continuousGoalMs = 6 * 60_000L,
+                currentContinuousMs = 17_000,
+                maxContinuousMs = 90_000,
+            )
+        val streak = streakOf(snapshot, runExtrasOf(snapshot, RunDemo.extras))!!
+
+        assertEquals(6 * 60_000L, streak.goalMs)
+        assertEquals(17_000L, streak.currentMs)
+        assertEquals(90_000L, streak.bestMs)
+        // 엔진 값이 없으면(화면 뼈대) 지금처럼 테스트용 값을 쓴다.
+        assertEquals(RunDemo.extras, runExtrasOf(running, RunDemo.extras))
+    }
+
+    @Test
     fun `코칭 음성을 끄면 키가 바뀌고 말풍선으로 알려 준다`() {
         show(RunUiState(running))
         compose.onNodeWithContentDescription("코칭 음성 끄기").performClick()

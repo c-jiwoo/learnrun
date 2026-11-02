@@ -58,6 +58,8 @@ fun PreRunDestination(
     modifier: Modifier = Modifier,
     onPermission: (PermissionCardKind) -> Unit = {},
     onWatchSettings: () -> Unit = {},
+    // 워치로 보낸 뒤 "홈으로". 알림으로 들어왔어도 스테이지 홈으로 가도록 app이 뒤로 가기와 따로 넘긴다.
+    onHome: () -> Unit = onBack,
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(viewModel, lifecycleOwner) {
@@ -93,6 +95,7 @@ fun PreRunDestination(
         watchSent = watchSent,
         autoPauseEnabled = autoPauseEnabled,
         mapLocation = mapLocation,
+        onHome = onHome,
     )
     if (painNotice) LearnRunAlertDialog("오늘은 가볍게 가요", PreRunPhrases.text(PreRunPhrases.PAIN_NOTICE), "확인", viewModel::dismissPainNotice)
     // 두 안내가 겹치면 통증 안내를 먼저 보여 준다.
