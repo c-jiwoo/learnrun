@@ -69,36 +69,8 @@ class GoalScreenTest {
 
         tag(GoalTestTags.axis(Axis.DISTANCE)).assertIsSelected()
         // 체중 카드는 Figma 208대로 보이지만 경험별 추천으로 미리 고르지는 않는다.
-        tag(GoalTestTags.axis(Axis.WEIGHT)).assertIsNotSelected()
-    }
-
-    @Test
-    fun weightShowsWeightInputAndSavesCurrentWeight() {
-        setGoal(Experience.NEW)
-
-        tag(GoalTestTags.axis(Axis.WEIGHT)).performClick()
-        tag(GoalTestTags.axis(Axis.WEIGHT)).assertIsSelected()
-        tag(WeightGoalTestTags.CURRENT).performTextInput("70")
-        tag(WeightGoalTestTags.TARGET).performTextInput("63")
-        tag(GoalTestTags.NEXT).performClick()
-        composeRule.waitUntil { nextCount == 1 }
-
-        val saved = savedGoal()
-        assertEquals(Axis.WEIGHT, saved.axis)
-        assertEquals(70.0, saved.currentWeightKg)
-        assertEquals(Patch.Set(Goal(Axis.WEIGHT, targetWeightKg = 63.0)), saved.goal.goal)
-    }
-
-    @Test
-    fun weightWithoutCurrentWeightIsNotSaved() {
-        setGoal(Experience.NEW)
-
-        tag(GoalTestTags.axis(Axis.WEIGHT)).performClick()
-        tag(GoalTestTags.NEXT).performClick()
-
-        tag(WeightGoalTestTags.ERROR).assertIsDisplayed().assertTextContains(string(R.string.onboarding_weight_error_required))
-        assertEquals(0, nextCount)
-        assertEquals(emptyList<OnboardingStepInput>(), onboarding.saved)
+        // 체중 줄이기는 목표로 고르지 않는다(2026-10-30).
+        composeRule.onNodeWithTag(GoalTestTags.axis(Axis.WEIGHT)).assertDoesNotExist()
     }
 
     @Test
@@ -161,17 +133,18 @@ class GoalScreenTest {
     }
 
     @Test
-    fun recordTimeIsSavedFromMinutesAndSeconds() {
+    fun recordTimeIsSavedFromMinutes() {
         setGoal(Experience.PAST)
 
         tag(GoalTestTags.axis(Axis.RECORD)).performClick()
         tag(GoalTestTags.preset(5_000.0)).performClick()
         tag(GoalTestTags.RECORD_MINUTES).performTextInput("28")
-        tag(GoalTestTags.RECORD_SECONDS).performTextInput("30")
         tag(GoalTestTags.NEXT).performClick()
         composeRule.waitUntil { nextCount == 1 }
 
-        val expected = Duration.ofMinutes(28).plusSeconds(30).toMillis()
+        // 온보딩은 초 칸 없이 분만 받는다.
+        composeRule.onNodeWithTag(GoalTestTags.RECORD_SECONDS).assertDoesNotExist()
+        val expected = Duration.ofMinutes(28).toMillis()
         assertEquals(Patch.Set(Goal(Axis.RECORD, distanceMeters = 5_000.0, targetTimeMs = expected)), savedGoal().goal.goal)
     }
 
@@ -193,8 +166,8 @@ class GoalScreenTest {
         tag(GoalSettingsTestTags.axis(Axis.DURATION))
             .assertIsSelected()
             .assertTextContains(string(R.string.settings_goal_axis_duration), substring = true)
-        // 값 카드·주간 빈도 카드는 자식 글자를 합치지 않으므로 자식에서 찾는다. 주간 빈도는 고른 키로 보인다.
+        // 값 카드·주간 빈도 카드는 자식 글자를 합치지 않으므로 자식에서 찾는다. 주간 빈도는 스테퍼 숫자로 보인다.
         tag(GoalSettingsTestTags.VALUE).assertHasDescendantText("30")
-        tag(GoalSettingsTestTags.frequency(2)).assertIsSelected()
+        tag(GoalSettingsTestTags.frequencyStepper.count).assertTextContains("2", substring = true)
     }
 }

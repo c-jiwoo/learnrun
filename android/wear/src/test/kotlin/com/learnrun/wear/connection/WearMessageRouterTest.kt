@@ -48,11 +48,26 @@ class WearMessageRouterTest {
             val prep = WatchScenarios.watchPrep()
             val envelope = WatchPrepEnvelope(prep.request, prep.snapshot, WatchScenarios.STARTED_AT)
             val receiver = WatchPrepReceiver(store, FixedClock(WatchScenarios.STARTED_AT, ZoneId.of("Asia/Seoul")))
-            val withPrep = WearMessageRouter(applier, measurement, outbox, WearClockSync { now }, { now }, prepReceiver = receiver)
+            var refreshes = 0
+            val withPrep =
+                WearMessageRouter(
+                    applier,
+                    measurement,
+                    outbox,
+                    WearClockSync { now },
+                    { now },
+                    prepReceiver = receiver,
+                    onPrepStored = {
+                        assertEquals(envelope, store.saved)
+                        assertTrue(outbox.sent.isEmpty())
+                        refreshes++
+                    },
+                )
             withPrep.onMessage(envelope)
             assertEquals(envelope, store.saved)
             assertEquals(listOf(WatchPrepAck(prep.snapshot.runId)), outbox.sent)
             assertTrue(measurement.calls.isEmpty())
+            assertEquals(1, refreshes)
         }
 
     @Test fun `보관 실패는 ACK하지 않고 다음 메시지를 처리할 수 있다`() =
@@ -60,38 +75,70 @@ class WearMessageRouterTest {
             val store = PrepStore().apply { fail = true }
             val prep = WatchScenarios.watchPrep()
             val receiver = WatchPrepReceiver(store, FixedClock(WatchScenarios.STARTED_AT, ZoneId.of("Asia/Seoul")))
-            var stored = 0
-            val withPrep =
-                WearMessageRouter(applier, measurement, outbox, WearClockSync { now }, { now }, prepReceiver = receiver, onPrepStored = {
-                    stored++
-                })
-            withPrep.onMessage(WatchPrepEnvelope(prep.request, prep.snapshot, WatchScenarios.STARTED_AT))
+            val withPrep = WearMessageRouter(applier, measurement, outbox, WearClockSync { now }, { now }, prepReceiver = receiver)
+            var failed = false
+            try {
+                withPrep.onMessage(WatchPrepEnvelope(prep.request, prep.snapshot, WatchScenarios.STARTED_AT))
+            } catch (_: IllegalStateException) {
+                failed = true
+            }
+            assertTrue(failed)
             assertTrue(outbox.sent.isEmpty())
-            assertEquals(0, stored)
             withPrep.onMessage(WatchClockPing(7))
             assertEquals(1, outbox.sent.size)
         }
 
-    @Test fun `준비값을 저장하면 ACK 뒤 화면을 다시 계산하게 알린다`() =
+    @Test
+    fun `측정 중 준비는 저장하지 않고 화면 갱신과 ACK도 보내지 않는다`() =
         runTest {
             val store = PrepStore()
             val prep = WatchScenarios.watchPrep()
+            var changed = false
             val receiver = WatchPrepReceiver(store, FixedClock(WatchScenarios.STARTED_AT, ZoneId.of("Asia/Seoul")))
-            val order = mutableListOf<String>()
-            val acking =
+            val guarded =
                 WearMessageRouter(
                     applier,
                     measurement,
-                    { order += "ack" },
+                    outbox,
                     WearClockSync { now },
                     { now },
                     prepReceiver = receiver,
-                    onPrepStored = { order += "stored" },
+                    canReceivePrep = { false },
+                    onPrepStored = { changed = true },
                 )
+            var rejected = false
+            try {
+                guarded.onMessage(WatchPrepEnvelope(prep.request, prep.snapshot, WatchScenarios.STARTED_AT))
+            } catch (_: IllegalStateException) {
+                rejected = true
+            }
+            assertTrue(rejected)
+            assertEquals(null, store.saved)
+            assertTrue(outbox.sent.isEmpty())
+            assertEquals(false, changed)
+        }
 
-            acking.onMessage(WatchPrepEnvelope(prep.request, prep.snapshot, WatchScenarios.STARTED_AT))
-
-            assertEquals(listOf("ack", "stored"), order)
+    @Test
+    fun `ACK 전송 실패에도 저장한 준비를 열린 화면에 알린다`() =
+        runTest {
+            val store = PrepStore()
+            val prep = WatchScenarios.watchPrep()
+            var changes = 0
+            outbox.failing = true
+            val receiver = WatchPrepReceiver(store, FixedClock(WatchScenarios.STARTED_AT, ZoneId.of("Asia/Seoul")))
+            val receiverRouter =
+                WearMessageRouter(
+                    applier,
+                    measurement,
+                    outbox,
+                    WearClockSync { now },
+                    { now },
+                    prepReceiver = receiver,
+                    onPrepStored = { changes++ },
+                )
+            receiverRouter.onMessage(WatchPrepEnvelope(prep.request, prep.snapshot, WatchScenarios.STARTED_AT))
+            assertEquals(1, changes)
+            assertTrue(store.saved != null)
         }
 
     private class PrepStore : WatchPrepStore {
@@ -165,11 +212,58 @@ class WearMessageRouterTest {
             assertEquals(WatchClockPong(phoneSentNanos = 7, watchReceivedNanos = 1_000, watchSentNanos = 1_000), outbox.sent.single())
         }
 
+    @Test
+    fun `실패 원인이 달라도 시작 실패는 REJECTED이고 다음 시작을 다시 처리한다`() =
+        runTest {
+            for (failure in WearStartFailure.entries) {
+                measurement.startError = WearStartException(failure, IllegalStateException())
+                router.onMessage(command(1, WatchRunCommandType.START_MEASUREMENT))
+                assertEquals(WatchMeasurementState.IDLE, applier.state)
+                assertEquals(
+                    WatchCommandResult.REJECTED,
+                    outbox.sent
+                        .filterIsInstance<WatchCommandAck>()
+                        .last()
+                        .result,
+                )
+            }
+            measurement.startError = null
+            router.onMessage(command(2, WatchRunCommandType.START_MEASUREMENT))
+            assertEquals(WatchMeasurementState.MEASURING, applier.state)
+        }
+
+    @Test
+    fun `시작 ACK 송신 결과를 알리되 ACK 실패가 측정을 실패로 되돌리지 않는다`() =
+        runTest {
+            val delivery = mutableListOf<Boolean>()
+            val replying =
+                WearMessageRouter(applier, measurement, outbox, WearClockSync { now }, { now }, onStartAckDelivered = {
+                    delivery +=
+                        it
+                })
+            outbox.failing = true
+            replying.onMessage(command(1, WatchRunCommandType.START_MEASUREMENT))
+            assertEquals(listOf(false), delivery)
+            assertEquals(WatchMeasurementState.MEASURING, applier.state)
+            outbox.failing = false
+            replying.onMessage(command(1, WatchRunCommandType.START_MEASUREMENT))
+            assertEquals(listOf(false, true), delivery)
+            assertEquals(listOf("start"), measurement.calls)
+        }
+
     private class FakeMeasurement : WearMeasurement {
+        var startError: Exception? = null
         val calls = mutableListOf<String>()
+        val maximums = mutableListOf<Int?>()
         var failStart = false
 
+        override suspend fun start(maxHeartRateBpm: Int?) {
+            maximums += maxHeartRateBpm
+            start()
+        }
+
         override suspend fun start() {
+            startError?.let { throw it }
             if (failStart) error("exercise unavailable")
             calls += "start"
         }
@@ -186,6 +280,33 @@ class WearMessageRouterTest {
             calls += "end"
         }
     }
+
+    @Test
+    fun `양수 아닌 최대 심박 명령은 거절하고 측정을 시작하지 않는다`() =
+        runTest {
+            router.onMessage(command(1, WatchRunCommandType.START_MEASUREMENT).copy(maxHeartRateBpm = 0))
+            assertTrue(measurement.maximums.isEmpty())
+            assertTrue(measurement.calls.isEmpty())
+            assertEquals(
+                WatchCommandResult.REJECTED,
+                outbox.sent
+                    .filterIsInstance<WatchCommandAck>()
+                    .single()
+                    .result,
+            )
+        }
+
+    @Test
+    fun `시작 명령의 최대 심박은 한 번 전달하고 중복 명령은 덮어쓰지 않는다`() =
+        runTest {
+            val first = command(1, WatchRunCommandType.START_MEASUREMENT).copy(maxHeartRateBpm = 195)
+            router.onMessage(first)
+            router.onMessage(first.copy(maxHeartRateBpm = 180))
+            assertEquals(listOf(195), measurement.maximums)
+            router.onMessage(command(2, WatchRunCommandType.FINISH))
+            router.onMessage(command(3, WatchRunCommandType.START_MEASUREMENT))
+            assertEquals(listOf(195, null), measurement.maximums)
+        }
 
     @Test
     fun `packet ACK는 답하지 않고 재전송 버퍼에 넘긴다`() =

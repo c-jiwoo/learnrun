@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,17 +22,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import com.learnrun.core.designsystem.component.LearnRunIconTile
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
 import com.learnrun.core.designsystem.component.LearnRunSheet
@@ -40,6 +46,7 @@ import com.learnrun.core.designsystem.component.LearnRunStatusPillTone
 import com.learnrun.core.designsystem.component.LearnRunTag
 import com.learnrun.core.designsystem.component.LearnRunTagTone
 import com.learnrun.core.designsystem.component.LearnRunTextLink
+import com.learnrun.core.designsystem.component.diorama.StageNodeState
 import com.learnrun.core.designsystem.component.diorama.ZoneEmblem
 import com.learnrun.core.designsystem.format.LocalTimeFormatter
 import com.learnrun.core.designsystem.theme.IconTileColors
@@ -57,7 +64,7 @@ private enum class SheetKind { CURRENT, CHALLENGE, LOWER }
 
 /**
  * 단계 시트. 누른 섬 단계의 회차 종류·목표·페이스와 그 회차의 규칙, 이번 주 몇 번째인지를 보이고 출발 버튼을 둔다.
- * 지금 단계는 기록 유지, 바로 위 단계는 기록 도전, 지난 단계는 가볍게 달리는 기록 유지다. 출발은 모두 [onStartRun]으로 간다.
+ * 지금 단계는 기록 유지, 바로 위 단계는 기록 도전, 지난 단계는 가볍게 달리는 기록 유지, 그 위 잠긴 단계는 열리는 조건을 보인다. 출발은 모두 [onStartRun]으로 간다.
  * 원본 홈 4안 단계 시트다.
  */
 @Composable
@@ -70,10 +77,88 @@ internal fun StageSheet(
     onOpenStage: (Int) -> Unit,
     scrim: (DrawScope.(Color) -> Unit)? = null,
 ) {
+    // 어느 단계를 열어도 시트 높이는 같다. 가장 긴 내용(기록 도전·잠긴 단계)이 스크롤 없이 들어가는 높이에 맞추고,
+    // 내용은 위에서부터 채운다. 화면보다 길면 그 안에서만 스크롤한다. 버튼은 늘 시트 아래에 둔다.
     LearnRunSheet(visible = visible, onDismissRequest = onClose, modifier = Modifier.testTag("stage_sheet"), scrim = scrim) {
-        Column(Modifier.verticalScroll(rememberScrollState())) {
-            SheetContent(plan, stage, onClose, onStartRun, onOpenStage)
+        val locked = plan.nodeState(stage) == StageNodeState.LOCKED
+        val current = plan.current()
+        val challenge = (current + 1).takeIf { plan.challenge is ChallengeAvailability.Available }
+        val lockedSample = (current + 2).takeIf { challenge != null && plan.nodeState(it) == StageNodeState.LOCKED }
+        SameHeightBody(
+            references =
+                listOfNotNull(
+                    challenge?.let { { SheetContent(plan, it, onOpenStage = {}) } },
+                    lockedSample?.let { { LockedStageBody(plan, it) } },
+                ),
+            // 가장 긴 내용 아래에 버튼 하나(높이와 버튼 위 간격)만큼 여유를 더 둔다.
+            extra = LearnRunTheme.sizes.primaryButtonHeight + LearnRunTheme.spacing.md,
+            modifier = Modifier.weight(1f, fill = false),
+        ) {
+            if (locked) LockedStageBody(plan, stage) else SheetContent(plan, stage, onOpenStage)
         }
+        SheetButton(plan, stage, locked, onStartRun, onOpenStage)
+    }
+}
+
+/**
+ * [content]를 [references] 가운데 가장 긴 것보다 [extra]만큼 높은 칸에 그린다. 참고 내용은 재기만 하고 그리지 않는다.
+ * [content]가 더 길거나 화면이 모자라면 칸 안에서 스크롤한다.
+ */
+@Composable
+private fun SameHeightBody(
+    references: List<@Composable ColumnScope.() -> Unit>,
+    extra: Dp,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    SubcomposeLayout(modifier) { constraints ->
+        val loose = Constraints(maxWidth = constraints.maxWidth)
+        val tallest =
+            references
+                .mapIndexed { index, reference ->
+                    subcompose("reference$index") { Column(Modifier.clearAndSetSemantics {}, content = reference) }
+                        .maxOfOrNull { it.measure(loose).height } ?: 0
+                }.maxOrNull() ?: 0
+        val natural =
+            subcompose("natural") { Column(Modifier.clearAndSetSemantics {}, content = content) }.maxOfOrNull { it.measure(loose).height }
+                ?: 0
+        val height = maxOf(tallest + extra.roundToPx(), natural).coerceAtMost(constraints.maxHeight)
+        val body =
+            subcompose("body") { Column(Modifier.verticalScroll(rememberScrollState()), content = content) }
+                .first()
+                .measure(Constraints.fixed(constraints.maxWidth, height))
+        layout(constraints.maxWidth, height) { body.place(0, 0) }
+    }
+}
+
+/** 시트 아래 버튼. 잠긴 단계는 지금 단계 바로 위 기록 도전 시트로 옮겨 가고, 나머지는 출발한다. */
+@Composable
+private fun SheetButton(
+    plan: TodayRunPlan,
+    stage: Int,
+    locked: Boolean,
+    onStartRun: () -> Unit,
+    onOpenStage: (Int) -> Unit,
+) {
+    val current = plan.current()
+    val modifier = Modifier.padding(top = LearnRunTheme.spacing.md)
+    if (locked) {
+        LearnRunKeycapButton(
+            text = stringResource(R.string.stage_home_locked_cta, current + 1),
+            onClick = { onOpenStage(current + 1) },
+            modifier = modifier,
+        )
+    } else {
+        LearnRunKeycapButton(
+            text =
+                when {
+                    stage > current -> stringResource(R.string.stage_home_sheet_start_challenge)
+                    stage == current -> stringResource(R.string.stage_home_sheet_start_current)
+                    else -> stringResource(R.string.stage_home_sheet_start_lower, stage)
+                },
+            onClick = onStartRun,
+            modifier = modifier.testTag("stage_start_run"),
+        )
     }
 }
 
@@ -81,8 +166,6 @@ internal fun StageSheet(
 private fun ColumnScope.SheetContent(
     plan: TodayRunPlan,
     stage: Int,
-    onClose: () -> Unit,
-    onStartRun: () -> Unit,
     onOpenStage: (Int) -> Unit,
 ) {
     val spacing = LearnRunTheme.spacing
@@ -99,7 +182,6 @@ private fun ColumnScope.SheetContent(
     val recommended = if (kind == SheetKind.CHALLENGE) challengeNext else kind == SheetKind.CURRENT && !challengeNext
     val goal = plan.goalFor(stage)
     val pace = plan.paceFor(stage)
-    val zoneName = LearnRunTheme.zones.forStage(stage).name
     val slot = requireNotNull(plan.nextSlotIndex)
     val goalColor =
         when (kind) {
@@ -133,7 +215,6 @@ private fun ColumnScope.SheetContent(
             stringResource(
                 if (kind == SheetKind.CURRENT) R.string.stage_home_sheet_label_current else R.string.stage_home_sheet_label,
                 stage,
-                zoneName,
             ),
             color = colors.textStrong,
             style = LearnRunTheme.typography.labelSmall,
@@ -186,109 +267,45 @@ private fun ColumnScope.SheetContent(
                     color = colors.primaryText,
                     style = LearnRunTheme.typography.numberSmall,
                 )
-                Text(
-                    stringResource(R.string.stage_home_sheet_pace_note),
-                    color = colors.textSecondary,
-                    style = LearnRunTheme.typography.caption,
-                )
             }
         }
-        ZoneEmblem(zone = zoneOf(stage), size = LearnRunTheme.sizes.controlButton)
     }
 
-    Text(
-        text =
-            when (kind) {
-                SheetKind.CURRENT -> {
-                    if (plan.maxReached()) {
-                        stringResource(
-                            R.string.stage_max_reached,
-                        )
-                    } else {
-                        stringResource(R.string.stage_home_sheet_current_desc)
-                    }
+    // 기록 도전은 아래 승급 조건이 설명을 대신한다.
+    val description =
+        when (kind) {
+            SheetKind.CURRENT -> {
+                if (plan.maxReached()) {
+                    stringResource(
+                        R.string.stage_max_reached,
+                    )
+                } else {
+                    stringResource(R.string.stage_home_sheet_current_desc)
                 }
+            }
 
-                SheetKind.CHALLENGE -> {
-                    stringResource(R.string.stage_home_sheet_next_desc, current, stage)
-                }
+            SheetKind.CHALLENGE -> {
+                null
+            }
 
-                SheetKind.LOWER -> {
-                    stringResource(R.string.stage_home_sheet_lower_desc, current)
-                }
-            },
-        color = colors.textPrimary,
-        style = LearnRunTheme.typography.body,
-        modifier = Modifier.padding(top = spacing.sm),
-    )
+            SheetKind.LOWER -> {
+                stringResource(R.string.stage_home_sheet_lower_desc, current)
+            }
+        }
+    if (description != null) {
+        Text(
+            text = description,
+            color = colors.textPrimary,
+            style = LearnRunTheme.typography.body,
+            modifier = Modifier.padding(top = spacing.sm),
+        )
+    }
 
     when (kind) {
         SheetKind.CURRENT -> if (challengeNext) RecommendLink(slot, current + 1) { onOpenStage(current + 1) }
         SheetKind.CHALLENGE -> ChallengeRules(goal = stageGoalText(goal))
         SheetKind.LOWER -> PassedNote(stage + 1)
     }
-
-    val xp = if (kind == SheetKind.CHALLENGE) HomeDemo.CHALLENGE_XP else HomeDemo.MAINTENANCE_XP
-    val completed = requireNotNull(plan.completedRuns)
-    val frequency = requireNotNull(plan.weeklyFrequency)
-    val progressDescription = stringResource(R.string.stage_weekly_progress_description, completed, frequency)
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(top = spacing.md),
-        horizontalArrangement = Arrangement.spacedBy(spacing.sm, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            buildAnnotatedString {
-                withStyle(
-                    LearnRunTheme.typography.numberSmall
-                        .toSpanStyle()
-                        .copy(color = colors.textPrimary),
-                ) { append(xp) }
-                append(" ")
-                append(stringResource(if (kind == SheetKind.CHALLENGE) R.string.stage_home_sheet_xp else R.string.stage_home_sheet_xp_done))
-            },
-            color = colors.textSecondary,
-            style = LearnRunTheme.typography.caption,
-        )
-        Dot()
-        Text(
-            stringResource(R.string.stage_home_sheet_slot, slot),
-            color = colors.textSecondary,
-            style = LearnRunTheme.typography.caption,
-            modifier = Modifier.testTag("stage_weekly_progress").semantics { contentDescription = progressDescription },
-        )
-        Dot()
-        Text(
-            stringResource(R.string.stage_home_sheet_pass_percent, HomeDemo.PASS_PERCENT),
-            color = colors.textSecondary,
-            style = LearnRunTheme.typography.caption,
-        )
-    }
-
-    LearnRunKeycapButton(
-        text =
-            when (kind) {
-                SheetKind.CURRENT -> stringResource(R.string.stage_home_sheet_start_current)
-                SheetKind.CHALLENGE -> stringResource(R.string.stage_home_sheet_start_challenge)
-                SheetKind.LOWER -> stringResource(R.string.stage_home_sheet_start_lower, stage)
-            },
-        onClick = onStartRun,
-        modifier = Modifier.padding(top = spacing.section).testTag("stage_start_run"),
-    )
-    Row(Modifier.fillMaxWidth().padding(top = spacing.xxs), horizontalArrangement = Arrangement.Center) {
-        if (kind == SheetKind.CHALLENGE) LearnRunTextLink(stringResource(R.string.stage_home_sheet_interval), onClick = onStartRun)
-        LearnRunTextLink(stringResource(R.string.stage_home_sheet_close), onClick = onClose, color = colors.textSecondary)
-    }
-}
-
-@Composable
-private fun Dot() {
-    Text(
-        stringResource(R.string.stage_home_sheet_separator),
-        color = LearnRunTheme.colors.textSecondary,
-        style = LearnRunTheme.typography.caption,
-        modifier = Modifier.clearAndSetSemantics {},
-    )
 }
 
 /** 옅은 회색 상자. 시트 안에서 규칙·안내를 묶는다. */
@@ -368,13 +385,18 @@ private fun RecommendLink(
 private fun ChallengeRules(goal: String) {
     val colors = LearnRunTheme.colors
     SoftPanel {
+        Text(
+            stringResource(R.string.stage_home_sheet_rules_title),
+            color = colors.textStrong,
+            style = LearnRunTheme.typography.labelSmall,
+            modifier = Modifier.semantics { heading() },
+        )
         RuleRow(DesignR.drawable.ic_lucide_timer, stringResource(R.string.stage_home_sheet_done_label)) {
             stringResource(R.string.stage_home_sheet_done_rule, goal + if (hasFinalConsonant(goal)) "을" else "를")
         }
         RuleRow(DesignR.drawable.ic_lucide_target, stringResource(R.string.stage_home_sheet_pass_label)) {
             stringResource(R.string.stage_home_sheet_pass_rule, HomeDemo.PASS_PERCENT)
         }
-        Text(stringResource(R.string.stage_home_sheet_rule_note), color = colors.textSecondary, style = LearnRunTheme.typography.caption)
     }
 }
 

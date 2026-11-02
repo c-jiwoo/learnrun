@@ -29,7 +29,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -41,6 +40,7 @@ import com.learnrun.app.BuildConfig
 import com.learnrun.app.R
 import com.learnrun.core.designsystem.component.LearnRunAvatar
 import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunPageHeading
 import com.learnrun.core.designsystem.component.LearnRunSettingsCard
 import com.learnrun.core.designsystem.component.LearnRunSettingsGroupHeader
 import com.learnrun.core.designsystem.component.LearnRunSettingsRow
@@ -50,6 +50,7 @@ import com.learnrun.core.designsystem.component.StaggeredColumn
 import com.learnrun.core.designsystem.component.diorama.SettingsKeyTone
 import com.learnrun.core.designsystem.component.settingsBackdrop
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.model.Axis
 import java.math.BigDecimal
 import java.text.NumberFormat
 import java.time.LocalTime
@@ -157,19 +158,7 @@ fun SettingsScreen(
                 .padding(horizontal = spacing.screenHorizontal)
                 .padding(top = spacing.xxl + spacing.xl + spacing.sm, bottom = spacing.xxl + LocalNavIslandInset.current),
     ) {
-        Column(Modifier.padding(horizontal = spacing.sm)) {
-            Text(
-                text = stringResource(R.string.settings_eyebrow),
-                style = LearnRunTheme.typography.labelSmall,
-                color = LearnRunTheme.colors.textStrong,
-            )
-            Text(
-                text = stringResource(R.string.settings_title),
-                style = LearnRunTheme.typography.display,
-                color = LearnRunTheme.colors.textPrimary,
-                modifier = Modifier.padding(top = spacing.xxs).semantics { heading() },
-            )
-        }
+        LearnRunPageHeading(eyebrow = stringResource(R.string.settings_eyebrow), title = stringResource(R.string.settings_title))
         StaggeredColumn(
             modifier = Modifier.fillMaxWidth().padding(top = spacing.xl + spacing.sm),
             // 원본 그룹 사이 간격은 22다.
@@ -378,6 +367,44 @@ private fun SettingsItem.description(
         }
     }
 
+/** 운동 목표 행 값. 시간·거리 목표가 비어 있으면 편집 화면과 같게 "목표 없음"을 쓴다. */
+@Composable
+private fun goalValue(values: SettingsSummary): String? {
+    fun km(meters: Double) =
+        BigDecimal
+            .valueOf(meters)
+            .movePointLeft(3)
+            .stripTrailingZeros()
+            .toPlainString()
+    return when {
+        values.weightLoss || values.goalAxis == Axis.WEIGHT -> {
+            values.targetWeightKg?.let {
+                stringResource(R.string.settings_value_goal_weight_target, BigDecimal.valueOf(it).stripTrailingZeros().toPlainString())
+            } ?: stringResource(R.string.settings_value_goal_weight)
+        }
+
+        values.goalAxis == Axis.DISTANCE -> {
+            values.goalDistanceMeters?.let { stringResource(R.string.settings_value_goal_distance, km(it)) }
+                ?: stringResource(R.string.settings_value_goal_distance_none)
+        }
+
+        values.goalAxis == Axis.RECORD -> {
+            values.goalDistanceMeters?.let { stringResource(R.string.settings_value_goal_record, km(it)) }
+                ?: stringResource(R.string.settings_value_goal_record_none)
+        }
+
+        values.goalAxis == Axis.DURATION -> {
+            values.goalMinutes?.let { stringResource(R.string.settings_value_goal, it) }
+                ?: stringResource(R.string.settings_value_goal_duration_none)
+        }
+
+        // 목표 종류를 아직 읽지 못했으면 시간 목표만 보인다.
+        else -> {
+            values.goalMinutes?.let { stringResource(R.string.settings_value_goal, it) }
+        }
+    }
+}
+
 /** 행 오른쪽 현재 값과 색. 없으면 null. */
 @Composable
 private fun SettingsItem.value(values: SettingsSummary): Pair<AnnotatedString, Color>? {
@@ -389,22 +416,7 @@ private fun SettingsItem.value(values: SettingsSummary): Pair<AnnotatedString, C
     ) = AnnotatedString(text) to color
     return when (this) {
         SettingsItem.GOAL -> {
-            when {
-                values.weightLoss -> {
-                    values.targetWeightKg?.let {
-                        plain(
-                            stringResource(
-                                R.string.settings_value_goal_weight_target,
-                                BigDecimal.valueOf(it).stripTrailingZeros().toPlainString(),
-                            ),
-                        )
-                    } ?: plain(stringResource(R.string.settings_value_goal_weight))
-                }
-
-                else -> {
-                    values.goalMinutes?.let { plain(stringResource(R.string.settings_value_goal, it)) }
-                }
-            }
+            goalValue(values)?.let { plain(it) }
         }
 
         SettingsItem.WEEKLY_FREQUENCY -> {

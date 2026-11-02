@@ -3,6 +3,7 @@ package com.learnrun.feature.stage.home
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -397,116 +398,95 @@ internal fun LowerStageSuggestion(
 }
 
 /**
- * 잠긴 단계 안내. 그 단계 지형 엠블럼과 이름, 열리는 조건, 지금 단계에서 그 단계까지 승급 칸, 기록 도전 보기 버튼.
- * 원본 홈 4안 잠긴 지형 안내 카드다.
+ * 잠긴 단계 안내. 그 단계 목표, 열리는 조건, 지금 단계에서 그 단계까지 승급 칸. 기록 도전 보기 버튼은 시트가 단다.
+ * 단계 시트 안에 그린다. 원본 홈 4안 잠긴 지형 안내 카드의 내용이다.
  */
 @Composable
-internal fun LockedStageGuide(
+internal fun ColumnScope.LockedStageBody(
     plan: TodayRunPlan,
     stage: Int,
-    onClose: () -> Unit,
-    onOpenChallenge: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val spacing = LearnRunTheme.spacing
     val colors = LearnRunTheme.colors
     val current = plan.current()
-    val zone = zoneOf(stage)
-    val zoneName = LearnRunTheme.zones.forStage(stage).name
     val goal = stageGoalText(plan.goalFor(stage))
     val left = stage - current
-    LearnRunCard(
-        modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(start = spacing.lg, end = spacing.lg, top = spacing.lg, bottom = spacing.lg),
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalAlignment = Alignment.CenterVertically) {
-            ZoneEmblem(zone = zone, size = LearnRunTheme.sizes.iconTile, lip = true, dim = true)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+            Text(
+                stringResource(R.string.stage_home_locked_eyebrow, goal),
+                color = colors.textSecondary,
+                style = LearnRunTheme.typography.labelSmall,
+                maxLines = 1,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    stringResource(
-                        if (stage == zoneFirstStage(zone)) R.string.stage_home_locked_eyebrow_first else R.string.stage_home_locked_eyebrow,
-                        zoneName,
-                        goal,
-                    ),
-                    color = colors.textSecondary,
-                    style = LearnRunTheme.typography.labelSmall,
-                    maxLines = 1,
+                    stringResource(R.string.stage_home_stage_number, stage),
+                    color = colors.textPrimary,
+                    style = LearnRunTheme.typography.headline,
+                    modifier = Modifier.semantics { heading() },
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        stringResource(R.string.stage_home_stage_number, stage),
-                        color = colors.textPrimary,
-                        style = LearnRunTheme.typography.headline,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    LearnRunStatusPill(
-                        stringResource(R.string.stage_home_locked_badge),
-                        tone = LearnRunStatusPillTone.GRAY,
-                        leadingIcon = DesignR.drawable.ic_lucide_lock,
-                    )
-                }
+                LearnRunStatusPill(
+                    stringResource(R.string.stage_home_locked_badge),
+                    tone = LearnRunStatusPillTone.GRAY,
+                    leadingIcon = DesignR.drawable.ic_lucide_lock,
+                )
             }
-            LearnRunSmallRoundIconButton(DesignR.drawable.ic_lucide_x, stringResource(R.string.stage_home_card_close), onClose)
+        }
+    }
+    Text(
+        if (left <= 2) {
+            stringResource(R.string.stage_home_locked_desc_next, current + 1, stage)
+        } else {
+            stringResource(R.string.stage_home_locked_desc, current + 1, stage)
+        },
+        color = colors.textPrimary,
+        style = LearnRunTheme.typography.body,
+        modifier = Modifier.padding(top = spacing.md),
+    )
+    val stepsDescription = stringResource(R.string.stage_home_locked_steps, current, current + 1, stage, left)
+    Column(
+        modifier =
+            Modifier
+                .padding(top = spacing.md)
+                .fillMaxWidth()
+                .clip(LearnRunTheme.shapes.choice)
+                .drawBehind { drawRect(colors.field) }
+                .padding(horizontal = spacing.lg, vertical = spacing.md)
+                .clearAndSetSemantics { contentDescription = stepsDescription },
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            StepSquare(current, StepStyle.CURRENT)
+            StepLine(Brush.horizontalGradient(listOf(colors.primary.end, colors.focusLip)))
+            StepSquare(current + 1, StepStyle.NEXT)
+            StepLine(SolidColor(colors.cardLip))
+            StepSquare(stage, StepStyle.LOCKED)
+        }
+        Row(Modifier.fillMaxWidth().padding(top = spacing.xs), horizontalArrangement = Arrangement.SpaceBetween) {
+            val small = LearnRunTheme.typography.micro
+            Text(
+                stringResource(R.string.stage_home_locked_now, stageGoalText(plan.goalFor(current))),
+                color = colors.textSecondary,
+                style = small,
+            )
+            Text(
+                stringResource(R.string.stage_home_locked_challenge, stageGoalText(plan.goalFor(current + 1))),
+                color = colors.textSecondary,
+                style = small,
+            )
+            Text(stringResource(R.string.stage_home_locked_target, stage, goal), color = colors.textSecondary, style = small)
         }
         Text(
-            if (left <= 2) {
-                stringResource(R.string.stage_home_locked_desc_next, current + 1, stage)
-            } else {
-                stringResource(R.string.stage_home_locked_desc, current + 1, stage)
+            buildAnnotatedString {
+                append(stringResource(R.string.stage_home_locked_left_prefix, stage))
+                withStyle(SpanStyle(color = colors.textPrimary, fontWeight = LearnRunTheme.typography.labelSmall.fontWeight)) {
+                    append(stringResource(R.string.stage_home_locked_left_count, left))
+                }
+                append(stringResource(R.string.stage_home_locked_left_suffix))
             },
-            color = colors.textPrimary,
-            style = LearnRunTheme.typography.body,
-            modifier = Modifier.padding(top = spacing.md),
-        )
-        val stepsDescription = stringResource(R.string.stage_home_locked_steps, current, current + 1, stage, left)
-        Column(
-            modifier =
-                Modifier
-                    .padding(top = spacing.md)
-                    .fillMaxWidth()
-                    .clip(LearnRunTheme.shapes.choice)
-                    .drawBehind { drawRect(colors.field) }
-                    .padding(horizontal = spacing.lg, vertical = spacing.md)
-                    .clearAndSetSemantics { contentDescription = stepsDescription },
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                StepSquare(current, StepStyle.CURRENT)
-                StepLine(Brush.horizontalGradient(listOf(colors.primary.end, colors.focusLip)))
-                StepSquare(current + 1, StepStyle.NEXT)
-                StepLine(SolidColor(colors.cardLip))
-                StepSquare(stage, StepStyle.LOCKED)
-            }
-            Row(Modifier.fillMaxWidth().padding(top = spacing.xs), horizontalArrangement = Arrangement.SpaceBetween) {
-                val small = LearnRunTheme.typography.micro
-                Text(
-                    stringResource(R.string.stage_home_locked_now, stageGoalText(plan.goalFor(current))),
-                    color = colors.textSecondary,
-                    style = small,
-                )
-                Text(
-                    stringResource(R.string.stage_home_locked_challenge, stageGoalText(plan.goalFor(current + 1))),
-                    color = colors.textSecondary,
-                    style = small,
-                )
-                Text(stringResource(R.string.stage_home_locked_target, zoneName, goal), color = colors.textSecondary, style = small)
-            }
-            Text(
-                buildAnnotatedString {
-                    append(stringResource(R.string.stage_home_locked_left_prefix, stage))
-                    withStyle(SpanStyle(color = colors.textPrimary, fontWeight = LearnRunTheme.typography.labelSmall.fontWeight)) {
-                        append(stringResource(R.string.stage_home_locked_left_count, left))
-                    }
-                    append(stringResource(R.string.stage_home_locked_left_suffix))
-                },
-                color = colors.textSecondary,
-                style = LearnRunTheme.typography.caption,
-                modifier = Modifier.padding(top = spacing.sm),
-            )
-        }
-        LearnRunKeycapButton(
-            text = stringResource(R.string.stage_home_locked_cta, current + 1),
-            onClick = onOpenChallenge,
-            modifier = Modifier.padding(top = spacing.section),
+            color = colors.textSecondary,
+            style = LearnRunTheme.typography.caption,
+            modifier = Modifier.padding(top = spacing.sm),
         )
     }
 }

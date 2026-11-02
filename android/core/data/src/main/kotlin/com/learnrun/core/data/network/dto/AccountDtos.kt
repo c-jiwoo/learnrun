@@ -11,6 +11,7 @@ import com.learnrun.core.domain.model.Experience
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PhonePosition
 import com.learnrun.core.domain.model.RunMode
+import com.learnrun.core.domain.model.Sex
 import com.learnrun.core.domain.model.User
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.UserStatus
@@ -161,6 +162,9 @@ data class ProfileFieldsDto(
     // 1.2.0(014) 선택 필드. 1.1.0 서버 응답에는 없으므로 기본값을 둔다.
     val friendNotificationReceive: Boolean = true,
     val friendSharePromptedAt: Instant? = null,
+    // 1.3.0 선택 필드. 이전 서버 응답에는 없으므로 null로 읽는다.
+    val heightCm: Double? = null,
+    val sex: String? = null,
 )
 
 @Serializable
@@ -340,6 +344,8 @@ fun ProfileViewDto.toDomain(
                     friendNotificationPublic = fields.friendNotificationPublic,
                     friendNotificationReceive = fields.friendNotificationReceive,
                     friendSharePromptedAt = fields.friendSharePromptedAt,
+                    heightCm = fields.heightCm,
+                    sex = codeOrNull<Sex>(fields.sex, "sex"),
                 ).let { valid(it.validate(currentYear)) }
             }
         RestoredProfile(user, restored, profile.revision, profile.updatedAt)
@@ -374,6 +380,8 @@ fun ProfilePatch.toPatchDto(mutationId: UUID): ProfilePatchDto {
     put("friendNotificationPublic", friendNotificationPublic, Boolean.serializer())
     put("friendNotificationReceive", friendNotificationReceive, Boolean.serializer())
     put("friendSharePromptedAt", friendSharePromptedAt, InstantSerializer)
+    put("heightCm", heightCm, Double.serializer().nullable)
+    put("sex", sex.map { it?.name }, String.serializer().nullable)
     // openapi에서는 ProfileFields로 보내지만 응답은 ProfileDto.watchConnected로 돌아온다.
     put("watchConnected", watchConnected, Boolean.serializer())
     return ProfilePatchDto(mutationId, JsonObject(fields))

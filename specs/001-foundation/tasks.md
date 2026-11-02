@@ -224,6 +224,8 @@ Epic: S15P31E104-82
 - [x] T156 `PATCH /me/profile`이 저장 전에 002 목표 범위 검사를 부르게 한다. 축·목표·목표 거리를 바꿀 때만 검사하고 위반은 422 `details.code`·`details.field`다(002 T093) (T092 변경) (server/src/main/java/com/learnrun/profile/ProfileService.java) (S15P31E104-164)
 - [x] T195 [US1] 닉네임 단계에서 입력 카드 아래 여정 안내 카드("{닉네임}님의 여정은 도시에서 시작해요")를 뺀다. 닉네임은 디오라마 팻말로만 보여 준다 (T096 변경) (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/signup/SignupScreen.kt) (S15P31E104-361)
 - [x] T196 [US1] 로그인 단계를 지형 카드 10장이 넘어가며 카드마다 지형 복장 러너가 달리는 화면으로 바꾼다 (T096 변경) (android/feature/foundation/.../signup/) (S15P31E104-367)
+- [x] T209 [US1] 프로필에 키(`heightCm`, 100~250cm·0.1cm)와 성별(`sex`, MALE·FEMALE·UNSPECIFIED)을 선택 필드로 더한다. 앱 모델·Room 18·DTO, 서버 `ProfileService`·Flyway, openapi `ProfileFields`, data-model을 함께 고친다(FR-005a) (T089·T096 변경) (android/core/, server/src/main/java/com/learnrun/profile/, specs/001-foundation/contracts/openapi.yaml) (S15P31E104-361)
+- [x] T210 [US1] 생년월일 단계에 체중·키·성별 선택 입력을 붙이고, 가입을 마치면 체중은 011 체중 기록(ONBOARDING)으로, 키·성별은 프로필로 저장한다. 동의 화면 "보내지 않는 것"에 키·체중·성별을 더한다(FR-005a) (T096·T097 변경) (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/signup/, android/app/src/main/kotlin/com/learnrun/app/foundation/FoundationDestinations.kt) (S15P31E104-361)
 
 **Checkpoint**: `fakeDebug`로 가입·로그아웃·삭제가 되고, `serverDebug`로 quickstart 1-1·1-2·1-4~1-8이 통과한다. 1-3(재설치 복원)은 US4 서버 동기화 endpoint까지 끝나야 최종 확인된다.
 
@@ -247,6 +249,8 @@ Epic: S15P31E104-82
 - [x] T103 [US2] `AndroidPermissionStateProvider`를 만든다: OS 버전별 요청 방식, `permission_states` 저장, 앱 복귀·설정 복귀·러닝 출발 때 refresh, 위치 회수를 Flow 이벤트로 전달 (android/core/data/src/main/kotlin/com/learnrun/core/data/permission/AndroidPermissionStateProvider.kt)
 - [x] T104 [US2] 권한 설명 화면과 단계별 요청·거절 안내 UI를 만들고 Activity result 실행을 UI adapter로 둔다 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/permission/)
 - [x] T105 [US2] 설정 "권한·기록 안정성" 그룹에 권한 상태 행을 넣는다: 알림 거절 시 러닝 알림을 받을 수 없다는 표시, 위치·동작 상태와 OS 설정 링크 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/permission/PermissionSettingsSection.kt)
+- [x] T211 [US2] 첫 실행 틀에 CTA를 내용 끝에 두고 같이 스크롤하는 `bottomBarInScroll`을 더하고 온보딩 질문 틀이 켠다 (T104 변경) (android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/diorama/FirstRunScaffold.kt, OnboardingFrame.kt) (S15P31E104-362)
+- [x] T212 [US2] 권한 설명 화면의 CTA를 내용 끝에 두고, "계속을 누르면 휴대폰이 하나씩 물어봐요" 설명, 위치 카드의 "앱 사용 중 > 항상 허용" 칩, 머리의 "출발 준비 n / 2" 알약을 뺀다. 배터리 안내도 같은 머리를 써서 알약이 함께 빠진다. 위치 두 단계 요청(FR-007)은 그대로다 (T104 변경) (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/permission/PermissionFlowScreen.kt, android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/battery/BatteryGuideScreen.kt) (S15P31E104-362)
 
 **Checkpoint**: 005·006·012가 `PermissionStateProvider.observe()`로 권한 상태를 읽을 수 있다.
 

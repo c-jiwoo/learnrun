@@ -32,6 +32,7 @@ import com.learnrun.core.domain.model.run.RunStartSnapshot
 import com.learnrun.core.domain.model.run.WeatherHour
 import com.learnrun.core.domain.model.stage.StageState
 import com.learnrun.core.domain.port.StartRequest
+import com.learnrun.core.domain.stage.model.ResolvedRunTarget
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.RunSlotKind
 import com.learnrun.core.domain.stage.model.StageReadiness
@@ -46,6 +47,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonPrimitive
 import java.time.Instant
@@ -201,10 +203,9 @@ object SimulatorStart {
                 }.map { RunStartRequest(it.copy(weather = weather), NoPolicyInput) }
         }
         val today = plan ?: return validationFailure(ValidationCodes.REQUIRED, "todayPlan")
-        if (today.readiness != StageReadiness.READY) return validationFailure(today.readiness.name, "readiness")
         val selection = RunSelection(RunSlotKind.valueOf(kind.name), StageSelection.Current)
         val target =
-            when (val resolved = ResolveRunSelection()(today, selection)) {
+            when (val resolved = currentAccountTarget(kind, today)) {
                 is DomainResult.Success -> resolved.value
                 is DomainResult.Failure -> return resolved
             }
@@ -254,6 +255,27 @@ object SimulatorStart {
             )
         return DomainResult.Success(RunStartRequest(start, policy))
     }
+
+    /**
+     * 지금 계정 상태에서 [kind] 달리기의 004 목표(현재 단계 목표, 기록 도전이면 바로 다음 단계 목표와 그 페이스).
+     * 앱 시작 준비 화면과 같이 오늘 계획을 [ResolveRunSelection]으로 해석한다. 측정은 오늘 계획을 쓰지 않아 대상이 아니다.
+     */
+    fun currentAccountTarget(
+        kind: RunKind,
+        plan: TodayRunPlan?,
+    ): DomainResult<ResolvedRunTarget> {
+        val today = plan ?: return validationFailure(ValidationCodes.REQUIRED, "todayPlan")
+        if (today.readiness != StageReadiness.READY) return validationFailure(today.readiness.name, "readiness")
+        return ResolveRunSelection()(today, RunSelection(RunSlotKind.valueOf(kind.name), StageSelection.Current))
+    }
+
+    /** 시나리오 시작 조건의 달리기 종류. 읽지 못하면 null이다. */
+    fun kind(scenario: Scenario): RunKind? =
+        ((scenario.initialData["startCondition"] as? JsonObject)?.get("start") as? JsonObject)
+            ?.get("kind")
+            ?.jsonPrimitive
+            ?.contentOrNull
+            ?.let { name -> RunKind.entries.firstOrNull { it.name == name } }
 
     /** 시나리오 initialData.checkIn(001 CheckIn). 없으면 통증 없음·피로 3이다. */
     fun checkIn(

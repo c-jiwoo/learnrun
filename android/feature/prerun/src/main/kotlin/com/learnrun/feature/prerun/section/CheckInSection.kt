@@ -57,7 +57,8 @@ fun CheckInSection(
                     Text(stringResource(R.string.start_answered), style = LearnRunTheme.typography.micro, color = colors.successText)
                 }
             }
-            // 답을 확인하고 달리기 방식으로 넘어간다. 필수 응답 검증은 ViewModel이 한다(FR-006).
+            // 두 답을 모두 고르면 ViewModel이 자동으로 확인한다. "다음"은 같은 확인을 다시 부르고 달리기 방식으로 넘긴다.
+            // 필수 응답 검증은 ViewModel이 한다(FR-006).
             TitleLink(
                 stringResource(R.string.start_check_in_next),
                 onConfirm,

@@ -33,18 +33,20 @@ class TokenRefreshAuthenticator(
         if (response.priorResponse != null) return null
         synchronized(lock) {
             val current = tokenStore.read() ?: return null
+            val owner = request.tag(StoredTokens::class.java)?.userId ?: return null
+            if (current.userId != owner) return null
             if (current.accessToken != sentToken) return request.withToken(current.accessToken)
             return when (val result = refresher.refresh(current.refreshToken)) {
                 is RefreshResult.Refreshed -> {
                     val pair = result.tokens
                     val renewed =
                         StoredTokens(pair.accessToken, pair.refreshToken, Id(pair.userId), pair.accountHint ?: current.accountHint)
-                    tokenStore.save(renewed)
+                    if (renewed.userId != owner || !tokenStore.replaceIfCurrent(current, renewed)) return null
                     request.withToken(renewed.accessToken)
                 }
 
                 RefreshResult.Rejected -> {
-                    tokenStore.clear()
+                    tokenStore.replaceIfCurrent(current, null)
                     null
                 }
 

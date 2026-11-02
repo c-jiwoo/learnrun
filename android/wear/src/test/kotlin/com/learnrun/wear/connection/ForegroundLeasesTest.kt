@@ -1,78 +1,118 @@
 package com.learnrun.wear.connection
 
-import com.learnrun.wear.sensor.WearExerciseService
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-/** foreground service 사용 수 세기와 권한별 종류 거르기. 서비스 자체 시작은 실기기에서 본다. */
+/** 384의 사용 수 규칙에 실제 시작 응답·실패·취소 경계를 더해 확인한다. 비트 값은 테스트용이다. */
 class ForegroundLeasesTest {
-    private val health = WearExerciseService.TYPE_HEALTH
-    private val location = WearExerciseService.TYPE_LOCATION
-    private val started = mutableListOf<Int>()
-    private val stopped = mutableListOf<Int>()
-    private var granted: (Int) -> Int = { it }
-    private val leases = ForegroundLeases(start = { types -> granted(types).also { started += it } }, stop = { stopped += it })
+    @Test
+    fun `해제 적용 실패는 종료를 막지 않고 다음 변경에서 남은 사용자를 복원한다`() =
+        runTest {
+            val starts = mutableListOf<Int>()
+            var fails = false
+            var stops = 0
+            val leases =
+                ForegroundLeases({
+                    starts += it
+                    if (fails) error("service update rejected")
+                }, { stops++ })
+            leases.acquire(1)
+            leases.acquire(2)
+            fails = true
+            leases.release(2)
+            fails = false
+            leases.acquire(1)
+            assertEquals(listOf(1, 3, 1, 1), starts)
+            leases.release(1)
+            assertEquals(0, stops)
+            leases.release(1)
+            assertEquals(1, stops)
+        }
 
     @Test
-    fun `같은 이유를 겹쳐 잡으면 모두 놓을 때까지 내리지 않는다`() {
-        leases.acquire(location)
-        leases.acquire(location)
-        leases.release(location)
-        assertTrue(stopped.isEmpty())
-
-        leases.release(location)
-        assertEquals(listOf(location), stopped)
-        // 잡은 적 없는 놓기는 무시한다.
-        leases.release(location)
-        assertEquals(listOf(location), stopped)
-    }
-
-    @Test
-    fun `이유가 더해지면 종류를 합쳐 다시 띄우고 하나가 빠지면 남은 종류로 바꾼다`() {
-        leases.acquire(health)
-        leases.acquire(location)
-        leases.release(health)
-
-        assertEquals(listOf(health, health or location, location), started)
-        assertTrue(stopped.isEmpty())
-    }
+    fun `여러 사용자가 잡은 서비스는 마지막 사용자가 놓을 때만 멈춘다`() =
+        runTest {
+            val starts = mutableListOf<Int>()
+            var stops = 0
+            val leases = ForegroundLeases({ starts += it }, { stops++ })
+            leases.acquire(1)
+            leases.acquire(1)
+            leases.acquire(2)
+            leases.release(1)
+            assertEquals(listOf(1, 3), starts)
+            leases.release(2)
+            assertEquals(listOf(1, 3, 1), starts)
+            assertEquals(0, stops)
+            leases.release(1)
+            assertEquals(1, stops)
+        }
 
     @Test
-    fun `시작이 막혔으면 다시 시도할 수 있다`() {
-        var blocked = true
-        val retrying = ForegroundLeases(start = { if (blocked) error("background start not allowed") else it }, stop = {})
-
-        assertFalse(retrying.acquire(health))
-        // 실패를 되돌려 두어 다음 사용 변화에서도 다시 시도한다.
-        assertFalse(retrying.acquire(health))
-        blocked = false
-        assertTrue(retrying.ensureStarted())
-        assertFalse(ForegroundLeases(start = { it }, stop = {}).ensureStarted())
-    }
-
-    @Test
-    fun `일부 종류만 띄웠으면 화면이 보일 때 빠진 종류를 다시 요청한다`() {
-        granted = { it and location.inv() }
-        leases.acquire(location or health)
-        granted = { it }
-
-        leases.ensureStarted()
-
-        assertEquals(listOf(health, health or location), started)
-    }
+    fun `서비스가 승격 응답을 하기 전에는 획득 성공을 반환하지 않는다`() =
+        runTest {
+            val ready = CompletableDeferred<Unit>()
+            val leases = ForegroundLeases({ ready.await() }, {})
+            val acquiring = async { leases.acquire(1) }
+            runCurrent()
+            assertFalse(acquiring.isCompleted)
+            ready.complete(Unit)
+            acquiring.await()
+            leases.release(1)
+        }
 
     @Test
-    fun `권한이 없는 종류는 빼고 남는 종류가 없으면 띄우지 않는다`() {
-        assertEquals(health, WearExerciseService.grantedTypes(health or location, hasLocation = false, hasHealth = true))
-        assertEquals(0, WearExerciseService.grantedTypes(location, hasLocation = false, hasHealth = true))
-        assertEquals(health or location, WearExerciseService.grantedTypes(health or location, hasLocation = true, hasHealth = true))
-        assertEquals(listOf(health or location, health, location), WearExerciseService.candidateTypes(health or location))
-        assertEquals(listOf(health), WearExerciseService.candidateTypes(health))
-        // 위치 종류가 거절되면 계약을 지키려고 권한 있는 심박 종류로 한 번 띄운다.
-        assertEquals(listOf(health), WearExerciseService.lastResortTypes(location, hasLocation = true, hasHealth = true))
-        assertEquals(emptyList<Int>(), WearExerciseService.lastResortTypes(location, hasLocation = true, hasHealth = false))
-        assertEquals(emptyList<Int>(), WearExerciseService.lastResortTypes(health or location, hasLocation = true, hasHealth = true))
-    }
+    fun `승격 실패는 사용 수를 되돌리고 재시도를 허용한다`() =
+        runTest {
+            var fails = true
+            var stops = 0
+            val leases = ForegroundLeases({ if (fails) error("denied") }, { stops++ })
+            assertTrue(runCatching { leases.acquire(1) }.isFailure)
+            assertEquals(1, stops)
+            fails = false
+            leases.acquire(1)
+            leases.release(1)
+            assertEquals(2, stops)
+        }
+
+    @Test
+    fun `추가 종류 승격 실패는 기존 사용자를 복원한다`() =
+        runTest {
+            val starts = mutableListOf<Int>()
+            var stops = 0
+            val leases =
+                ForegroundLeases({
+                    starts += it
+                    if (it == 3) error("location denied")
+                }, { stops++ })
+            leases.acquire(1)
+            assertTrue(runCatching { leases.acquire(2) }.isFailure)
+            assertEquals(listOf(1, 3, 1), starts)
+            assertEquals(0, stops)
+            leases.release(1)
+            assertEquals(1, stops)
+        }
+
+    @Test
+    fun `승격 대기 취소도 사용 수와 늦은 서비스 요청을 정리한다`() =
+        runTest {
+            val ready = CompletableDeferred<Unit>()
+            var stops = 0
+            val leases = ForegroundLeases({ ready.await() }, { stops++ })
+            val acquiring = async { leases.acquire(1) }
+            runCurrent()
+            acquiring.cancel()
+            acquiring.join()
+            assertTrue(acquiring.isCancelled)
+            assertEquals(1, stops)
+            ready.complete(Unit)
+            leases.acquire(1)
+            leases.release(1)
+            assertEquals(2, stops)
+        }
 }

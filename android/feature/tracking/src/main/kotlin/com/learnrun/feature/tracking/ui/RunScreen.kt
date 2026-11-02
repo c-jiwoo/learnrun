@@ -366,8 +366,9 @@ internal enum class RunView {
     LOST,
 }
 
-// 목표가 있는 기록 달리기에서 아직 목표를 채우지 않았으면 끝내기 전에 한 번 더 묻는다.
-private fun needsEndConfirm(snapshot: RunSessionSnapshot): Boolean =
+// 목표가 있는 달리기에서 아직 목표를 채우지 않았으면 끝내기 전에 한 번 더 묻는다(006 FR-040).
+// 첫 측정·재측정도 실수로 측정을 날리지 않게 묻는다. 인터벌은 007의 종료 규칙을 따라 묻지 않는다.
+internal fun needsEndConfirm(snapshot: RunSessionSnapshot): Boolean =
     snapshot.kind != RunKind.INTERVAL && snapshot.remaining != null && !snapshot.goalCompleted
 
 @Composable
@@ -408,7 +409,7 @@ private fun RunBody(
                     }
 
                     RunView.END -> {
-                        EndConfirmCard(streak, values)
+                        EndConfirmCard(snapshot, streak)
                     }
 
                     RunView.LOST -> {
@@ -490,7 +491,7 @@ private fun LiveCards(
     val paused = snapshot.state == RunSessionState.PAUSED
     if (paused && !interval) {
         PausedCard(snapshot, streak, values)
-        PausedNotice(snapshot, values)
+        PausedNotice(snapshot, streak, values)
         StatsCard(pausedStats(snapshot))
         return
     }
@@ -577,7 +578,10 @@ internal fun streakOf(
     val remaining = snapshot.remaining as? Remaining.Time ?: return null
     val goal = snapshot.continuousGoalMs ?: values.streakGoalMs
     // 엔진이 지금 연속 구간 값을 주면 그대로 쓴다. 없으면 시간 축 남은 시간(지금 연속 구간 기준)을 목표에서 빼 구한다.
-    val current = (snapshot.currentContinuousMs ?: (goal - remaining.ms)).coerceIn(0, goal)
+    // 남은 시간 0은 목표를 한 번 채웠다는 뜻이다. 그 뒤 일시정지·멈춤으로 구간이 끊겨도 달성은 취소되지 않으므로(FR-038)
+    // 진행 막대와 이어 달린 시간을 목표에 둔다. 0으로 돌리면 "남은 시간 00:00"과 빈 막대가 함께 보인다.
+    val current =
+        if (remaining.ms == 0L) goal else (snapshot.currentContinuousMs ?: (goal - remaining.ms)).coerceIn(0, goal)
     val best = snapshot.maxContinuousMs ?: values.bestStreakMs
     return Streak(values.streakSegment, goal, current, maxOf(best ?: current, current))
 }

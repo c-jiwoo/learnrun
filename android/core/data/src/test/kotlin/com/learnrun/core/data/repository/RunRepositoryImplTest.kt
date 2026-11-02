@@ -12,6 +12,8 @@ import com.learnrun.core.domain.model.run.RoutePoint
 import com.learnrun.core.domain.model.run.SyncState
 import com.learnrun.core.domain.port.CompletionOrigin
 import com.learnrun.core.domain.port.RunCompleted
+import com.learnrun.core.domain.port.RunKey
+import com.learnrun.core.domain.port.RunQuery
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import kotlinx.coroutines.flow.first
@@ -90,6 +92,28 @@ class RunRepositoryImplTest {
             assertNotNull(repository.observe(RepositoryFixtures.WATCH_RUN_ID).first())
             // id 생성기를 쓰지 않았으므로 첫 id가 그대로 남아 있다.
             assertEquals(SeededIdGenerator(43).newId(), ids.newId())
+        }
+
+    @Test
+    fun `열쇠 페이지는 기록 페이지와 같은 순서로 id와 시작 시각만 읽고 다음 페이지로 넘어간다`() =
+        runTest {
+            // 같은 시작 시각 두 건은 id 내림차순으로 이어진다.
+            val starts = listOf(RunFixtures.START, RunFixtures.START.plusSeconds(600), RunFixtures.START.plusSeconds(600))
+            starts.forEach { startedAt ->
+                val runId = ids.newId()
+                repository.start(RepositoryFixtures.maintenanceStart(runId = runId, startedAt = startedAt))
+            }
+            val first = RunQuery(limit = 2)
+
+            val keys = repository.observePageKeys(first).first()
+
+            assertEquals(repository.observePage(first).first().map { RunKey(it.id, it.startedAt) }, keys)
+            val next = first.copy(beforeStartedAt = keys.last().startedAt, beforeId = keys.last().id)
+            assertEquals(
+                repository.observePage(next).first().map { RunKey(it.id, it.startedAt) },
+                repository.observePageKeys(next).first(),
+            )
+            assertEquals(1, repository.observePageKeys(next).first().size)
         }
 
     @Test

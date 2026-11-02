@@ -24,8 +24,8 @@ import java.time.Duration
 import javax.inject.Inject
 
 /**
- * 009 결과 화면 AI 자리(T034). 자리가 처음 들어온 시각(`resultOpenedAt`)부터 8초 안에 받은 문장만 띄우고, 8초가 지나면 접는다(spec FR-014·FR-016).
- * 다시 열면 이미 띄운 run만 문장을 보여 준다. polling과 8초 타이머는 화면이 이 flow를 모으는 동안만 돈다. 화면은 009 `AiFeedbackSlotSection`이 그린다.
+ * 009 결과 화면 AI 자리(T034). 자리가 처음 들어온 시각(`resultOpenedAt`)부터 15초 안에 받은 문장만 띄우고, 15초가 지나면 접는다(spec FR-014·FR-016).
+ * 다시 열면 이미 띄운 run만 문장을 보여 준다. polling과 15초 타이머는 화면이 이 flow를 모으는 동안만 돈다. 화면은 009 `AiFeedbackSlotSection`이 그린다.
  * 미동의로 연 자리는 진입·노출·polling을 만들지 않는다. 안내는 지금 AI 피드백 동의가 꺼져 있을 때만 보이고(spec FR-018),
  * 설정에서 동의를 켜고 돌아오면 접는다. 그 run에는 소급 요청이 없고(spec FR-019) 나중에 생긴 문장은 011 상세에서 본다.
  * 기다리는 중 미동의가 되면 polling을 바로 멈춘다. 측정 run은 결과 화면에 AI 자리가 없어 아무것도 만들지 않는다.
@@ -104,6 +104,7 @@ class FeedbackAiSource
             this == FeedbackView.ConsentOff || (this is FeedbackView.Empty && reason == FeedbackEmptyReason.NOT_APPLICABLE)
 
         private companion object {
-            val RESULT_DISPLAY_LIMIT: Duration = Duration.ofSeconds(8)
+            // 2026-10-30 8초에서 늘렸다. 생성 지연 4.9~7.0초에 run 반영 약 1.8초를 더하면 8초를 넘는다(spec Clarifications).
+            val RESULT_DISPLAY_LIMIT: Duration = Duration.ofSeconds(15)
         }
     }

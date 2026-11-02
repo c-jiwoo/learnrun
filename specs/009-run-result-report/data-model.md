@@ -61,7 +61,7 @@
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
 | `series` | Map<Metric, Series> | `Metric` = `PACE`, `GAP`, `CADENCE`, `ELEVATION`, `HEART_RATE`. 값이 없는 지표는 빠진다. |
-| `Series.display` | List<(at: Instant, value: Double)> | 페이스는 10초 이동 평균 후 LTTB 600점 이하. |
+| `Series.display` | List<(at: Instant, value: Double)> | 페이스는 5초 이동 평균 후 LTTB 600점 이하. |
 | `Series.raw` | List<(at: Instant, value: Double)> | 커서 값 조회용 원본. 심박은 `trusted` 샘플만. |
 | `Series.gaps` | List<TimeRange> | 값이 없는 구간(심박 끊김, `SIGNAL_LOST`·`APP_GAP`). 선을 끊는다. |
 | `bands` | List<Band> | `Band(kind, start, end)`. `kind` = `TARGET_RANGE`(페이스 차트 y 범위 띠), `FIRST_KM`, `AFTER_FATIGUE`, `HEADWIND`, `PAUSE`, `FAST`, `RECOVERY`. |
@@ -136,3 +136,23 @@ DEM 조회가 실패하면 행이 없고 고도 그래프는 "없음"이다.
 - 구간: tracking의 `pauses`, `segments`(`STOPPED_EXCLUDED`·`SIGNAL_LOST`·`APP_GAP`·`HEADWIND`). 멈춤·끊김·맞바람은 006이 기록하고 009는 읽기만 한다.
 - 쓰기: report 영역, `CalorieEstimate`, `TargetDistanceMeasurement`, `run_upload_holds`(해제·버리기. 만들기는 006 종료 저장). `RunRepository.supplementReport`로 쓰고 영역 revision은 001 규칙을 따른다. tracking의 확정 `gapSplits`는 종료 처리에서 한 번만 쓴다(유일한 writer, [contracts/gap-elevation.md](contracts/gap-elevation.md)).
 - 008의 `FatigueEvaluation`(`tracking.fatigueEvaluation`)과 007의 인터벌 결과는 읽기만 하고 다시 계산하지 않는다. `FatigueEvaluation`은 종료 처리에서 008 `FatigueFinalizer.finish(runId)`를 불러 얻는다.
+
+### 실제 화면의 표시 보정
+
+원본 Series.raw와 ChartSeriesBuilder의 시계열은 수정하지 않는다. UI 매핑에서 Series.display의 시각을 유지한 사본에만 시간 가중 보정값을 넣는다. 원본 지표는 커서와 판정·저장에 계속 사용한다. 표시 보정은 공백·일시정지 경계에서 분리하며 점 수를 늘리지 않는다.
+
+### 결과 그래프의 유효 경로 (T098)
+
+저장 Tracking은 그대로 둔다. ChartRouteValidator가 저장 seq 순서로 LocationFilter에 입력해 counted 점만 가진 계산용 복사본을 만든다. 같은/역행 시각은 제외하고 기록된 정지·신호·앱 공백 경계에서 기준점을 분리한다. 경계를 가로지른 두 점만 남으면 계산용 SIGNAL_LOST 구간을 더해 그 사이 이동을 추측하지 않는다. 이 구간은 DB에 쓰지 않으며 화면의 원래 PAUSE 띠와 별개다. ChartSeriesBuilder만 이 복사본을 사용해 페이스·GAP·고도 거리축·첫 1km를 만든다. 심박·케이던스는 원래 센서 시리즈를 유지한다. Series.raw는 이 유효 경로로 계산한 지표이며, 기존 표시선 보정 전 커서 값이다. 짧은 불량점은 건너뛰어 유효점 사이를 계산하고 유효점 사이가 10초를 넘으면 기존 그래프 공백 처리를 쓴다.
+
+### 페이스 표시 축 (T099)
+
+PaceChartViewport는 표시선에서 선택적인 ChartRange만 계산한다. Series.raw/display/gaps는 수정하지 않는다. 확대 여부는 화면의 저장 가능한 Boolean 상태이며 새 기록 시간축에서는 기본 확대다. 페이스·GAP만 대상이고, 전체 범위를 켜면 명시적 yRange를 해제해 기존 전체 min/max 축으로 돌아간다. 표시 축 밖 값도 커서로 조회되며 데이터에서 삭제하지 않는다.
+
+### 점선·배경 표시 (T100)
+
+SyncedMetricChart.bandLegend는 카드 안에 실제 표시하는 상태 띠의 색·이름을 담는 UI 모델이다. FIRST_KM·TARGET_RANGE는 ChartData.bands에 남기되 009의 timeBands/legendKinds와 y 배경에서 제외한다. 점선 bridge의 start/end/x/y는 유지하고 색·선 두께·대시 패턴만 바꾼다. Series와 커서·축 범위는 변경하지 않는다.
+
+### 페이스 y축 방향 (T101)
+
+ChartAxis.reversed와 ChartPlot.yReversed는 저장하지 않는 표시 옵션이다. false는 기존 큰 값 위, true는 작은 값 위다. ChartRange는 min < max를 유지하고 position의 y 투영만 바꾼다. 확대/전체 범위 선택과 원본 Series·커서는 유지한다.

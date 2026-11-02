@@ -9,6 +9,7 @@ import com.learnrun.core.data.db.StorageSpace
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.db.entity.OutboxEntity
 import com.learnrun.core.data.db.entity.OutboxKind
+import com.learnrun.core.data.db.entity.OutboxRow
 import com.learnrun.core.data.db.entity.SyncCursorEntity
 import com.learnrun.core.data.db.entity.run.RunSyncColumns
 import com.learnrun.core.data.db.mapper.toDomain
@@ -255,7 +256,7 @@ class SyncCoordinatorImpl(
         result: PassResult,
     ): Int {
         // Phase 8 adapter 전까지 체중 mutation은 전송·격리·backoff 판단에서 제외한다.
-        val queued = db.outboxDao().listAll().filter { it.kind != OutboxKind.WEIGHT && it.kind != OutboxKind.MILESTONE }
+        val queued = db.outboxDao().listHeaders().filter { it.kind != OutboxKind.WEIGHT && it.kind != OutboxKind.MILESTONE }
         if (queued.any { it.lastError?.startsWith(BLOCKED_PREFIX) == true }) {
             result.hold(blocked = true)
             return 0
@@ -355,6 +356,13 @@ class SyncCoordinatorImpl(
         if (!result.stopped && stageSync != null && opened(db, userId)) {
             for (row in stageSync.guides(db, userId)) {
                 if (!row.isSendable()) continue
+                // 서버는 guide가 인정한 run의 판정이 먼저 있어야 받는다. 이 전송 중에 판정이 커밋됐으면 그 run 행을 먼저 보낸다.
+                // 못 보냈으면 guide를 다음 전송으로 미룬다. 먼저 보내면 422로 거절돼 다시 보내지 않는다.
+                val runIds = decodeOrIsolate(db, row, result) { stageSync.guideRunIds(row) } ?: continue
+                if (!sendPrerequisiteRuns(db, userId, runIds, result)) {
+                    result.awaitPrerequisite()
+                    break
+                }
                 sendStage(db, userId, row, result)
                 sent++
                 if (result.stopped) break
@@ -379,7 +387,7 @@ class SyncCoordinatorImpl(
         for (section in listOf(OutboxSections.START, OutboxSections.TRACKING, OutboxSections.REPORT, OutboxSections.JUDGEMENT)) {
             sendRuns(db, result) { it.entityId in ids && it.section == section }
             if (result.stopped || !opened(db, userId)) return false
-            if (db.outboxDao().listAll().any { it.kind == OutboxKind.RUN && it.entityId in ids && it.section == section }) return false
+            if (db.outboxDao().listHeaders().any { it.kind == OutboxKind.RUN && it.entityId in ids && it.section == section }) return false
         }
         return true
     }
@@ -403,7 +411,7 @@ class SyncCoordinatorImpl(
      * backoff만 건너뛴다. 서버 응답(429·5xx)으로 생긴 대기는 Retry-After가 섞여 있어 이때도 지킨다.
      */
     private fun backoffUntil(
-        rows: List<OutboxEntity>,
+        rows: List<OutboxRow>,
         reason: SyncReason,
     ): Instant? {
         val now = clock.now()
@@ -426,7 +434,7 @@ class SyncCoordinatorImpl(
             if (result.blocked) {
                 null
             } else {
-                runCatching { db.outboxDao().listAll() }
+                runCatching { db.outboxDao().listHeaders() }
                     .getOrDefault(emptyList())
                     .filter { it.kind != OutboxKind.WEIGHT }
                     .filter { it.state == SyncState.RETRY }
@@ -490,7 +498,7 @@ class SyncCoordinatorImpl(
             }
         }
         // 이번 전송에서 받은 409를 모두 병합해 보냈으면 더 확인할 것이 없다.
-        if (db.outboxDao().listAll().none { it.state == SyncState.CONFLICT }) result.clearConflict()
+        if (db.outboxDao().listHeaders().none { it.state == SyncState.CONFLICT }) result.clearConflict()
     }
 
     private suspend fun runAfterPassSteps(
@@ -627,7 +635,7 @@ class SyncCoordinatorImpl(
         )
     }
 
-    private fun OutboxEntity.isDeferred(now: Instant): Boolean =
+    private fun OutboxRow.isDeferred(now: Instant): Boolean =
         state == SyncState.PENDING && lastError?.startsWith(DEFERRED_PREFIX) == true && nextAttemptAt?.isAfter(now) == true
 
     private suspend fun ackConsent(
@@ -688,8 +696,8 @@ class SyncCoordinatorImpl(
         val json = NetworkJson.json
         val runs = db.runDao()
         val unsentStarts =
-            db.outboxDao().listAll().filter {
-                it.kind == OutboxKind.RUN && it.section == OutboxSections.START && it.state == SyncState.PENDING && it.attempts == 0
+            db.outboxDao().listBySection(OutboxSections.START).filter {
+                it.kind == OutboxKind.RUN && it.state == SyncState.PENDING && it.attempts == 0
             }
         for (row in unsentStarts) {
             // 못 읽는 start는 보낼 때 따로 격리하므로 여기서는 건너뛴다.
@@ -787,9 +795,10 @@ class SyncCoordinatorImpl(
     private suspend fun sendRuns(
         db: LearnRunDatabase,
         result: PassResult,
-        include: (OutboxEntity) -> Boolean = { true },
+        include: (OutboxRow) -> Boolean = { true },
     ): Int {
-        val rows = db.outboxDao().listAll().filter { it.kind == OutboxKind.RUN && include(it) }
+        // 고를 때는 본문 없이 읽고, 보낼 묶음만 본문까지 읽는다. run 본문은 기록 전체라 쌓인 행을 한꺼번에 읽지 않는다.
+        val rows = db.outboxDao().listHeaders().filter { it.kind == OutboxKind.RUN && include(it) }
         // hold 행은 006 종료 tracking과 한 트랜잭션에 생기므로 outbox를 읽은 뒤에 읽어야 종료 tracking 행만 보이는 틈이 없다.
         val held = db.runUploadHoldDao().heldRunIds().toSet()
         // 충돌한 영역은 병합 전까지 그 뒤 변경도 보내지 않는다.
@@ -814,7 +823,10 @@ class SyncCoordinatorImpl(
                     )
             }
         for (chunk in sendable.chunked(MAX_BATCH)) {
-            sendRunChunk(db, chunk, result)
+            // 전송은 [mutex] 안에서만 돌아 고른 뒤 다른 전송이 행을 바꾸지 않는다. ack 반영 등으로 상태가 바뀐 행은 다시 걸러 낸다.
+            val fresh = db.outboxDao().getAll(chunk.map { it.mutationId }).filter { it.isSendable() }
+            if (fresh.isEmpty()) continue
+            sendRunChunk(db, fresh, result)
             if (result.stopped) break
         }
         return sendable.size
@@ -1140,7 +1152,7 @@ class SyncCoordinatorImpl(
         }
 
     // backoff(nextAttemptAt)는 행마다 보지 않고 sendRound 앞에서 전송 전체를 멈춘다.
-    private fun OutboxEntity.isSendable(): Boolean = state == SyncState.PENDING || state == SyncState.RETRY
+    private fun OutboxRow.isSendable(): Boolean = state == SyncState.PENDING || state == SyncState.RETRY
 
     private enum class FailureKind {
         RETRY,
@@ -1295,23 +1307,23 @@ class SyncCoordinatorImpl(
 
 /** 한 행씩 보내는 순서의 한 칸. 001 종류이거나 다른 spec이 등록한 종류다. */
 private sealed interface SingleSlot {
-    fun matches(row: OutboxEntity): Boolean
+    fun matches(row: OutboxRow): Boolean
 
     /** run 행은 개별 전송하지 않고 기존 batch 전송을 이 위치에서 실행한다. */
     data object RunBatch : SingleSlot {
-        override fun matches(row: OutboxEntity) = false
+        override fun matches(row: OutboxRow) = false
     }
 
     data class Builtin(
         val kind: OutboxKind,
     ) : SingleSlot {
-        override fun matches(row: OutboxEntity) = row.kind == kind
+        override fun matches(row: OutboxRow) = row.kind == kind
     }
 
     data class Registered(
         val mutation: RegisteredMutation<*>,
     ) : SingleSlot {
-        override fun matches(row: OutboxEntity) = row.kind == OutboxKind.REGISTERED && row.section == mutation.type
+        override fun matches(row: OutboxRow) = row.kind == OutboxKind.REGISTERED && row.section == mutation.type
     }
 }
 
@@ -1339,11 +1351,19 @@ class TokenStoreSessionRefresher(
         val response = api().refreshSession(RefreshRequestDto(current.refreshToken))
         val tokens = response.body()
         if (!response.isSuccessful || tokens == null) {
-            if (response.code() == HTTP_UNAUTHORIZED) tokenStore.clear()
+            if (response.code() == HTTP_UNAUTHORIZED) tokenStore.replaceIfCurrent(current, null)
             return false
         }
-        tokenStore.save(StoredTokens(tokens.accessToken, tokens.refreshToken, Id(tokens.userId), tokens.accountHint ?: current.accountHint))
-        return true
+        if (Id(tokens.userId) != current.userId) return false
+        return tokenStore.replaceIfCurrent(
+            current,
+            StoredTokens(
+                tokens.accessToken,
+                tokens.refreshToken,
+                Id(tokens.userId),
+                tokens.accountHint ?: current.accountHint,
+            ),
+        )
     }
 
     private companion object {

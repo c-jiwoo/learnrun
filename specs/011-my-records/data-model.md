@@ -91,7 +91,19 @@
 
 ### 7.1 목록 항목 — RecordListItem
 
-`runId`, `startedAt`, `localDate`, `kind`, `distanceMeters`, `movingMs`, `isNewResult: Boolean`(RunResultView 없음), `notUploaded: Boolean`(syncState ≠ SYNCED), `assessment: {type: FIRST/REASSESSMENT, valid, invalidReason?, ladderChoice?}?`(측정일 때 MeasurementResult와 LadderReservation에서), `judgementBadge: PENDING/PASSED/FAILED/NOT_APPLICABLE?`.
+`runId`, `startedAt`, `localDate`, `kind`, `distanceMeters`, `movingMs`, `isNewResult: Boolean`(RunResultView 없음), `notUploaded: Boolean`(syncState ≠ SYNCED), `assessment: {type: FIRST/REASSESSMENT, valid, invalidReason?, ladderChoice?}?`(측정일 때 MeasurementResult와 LadderReservation에서), `verdict: PENDING/PASSED/FAILED?`.
+
+`verdict`는 결과 화면(009 `ResultHeader.verdict`)과 같은 기준으로 고른다(FR-034, DEC-011-10). 판정 규칙을 새로 만들지 않고 저장 값만 읽는다.
+
+| run 종류 | 읽는 값 | 표시 |
+| --- | --- | --- |
+| 공통 | report 없음(`report_rule_version` null) 또는 기록 도전의 004 판정 `PENDING` | `PENDING`("판정 중") |
+| 기록 도전 | 001 judgement.status(004) | `PASSED`("통과") / `FAILED`("실패") |
+| 기록 유지 | 009 `report.passed` | `PASSED` / `FAILED`, null이면 표시 없음 |
+| 인터벌 | 007 `run_interval_summaries.passed`(`IntervalSummary.passed`) | `PASSED` / `FAILED`, null이면 표시 없음 |
+| 측정 | 없음 | 표시 없음. 유효·무효와 선택은 `assessment`로 보인다 |
+
+004의 `NOT_APPLICABLE`은 표시 값으로 쓰지 않는다. "판정 대상 아님" 문구는 없다.
 
 ### 7.2 상세 — RecordDetail
 
@@ -101,6 +113,8 @@
 - `distance`, `elapsedMs`, `movingMs`, `averagePace?`, `splits`(1km·잔여), `stepCount?`, `cadence?`(RunCadenceSummary, 없으면 "측정 안 됨"), `calories: {kcal?, weightSource}`("추정" 표시).
 - `durationAxis?`: 이어 달리는 시간 축이면 `{movingMs, maxContinuousMovingMs?, durationGoalAchieved?}`. 과거 null은 "정보 없음".
 - `inRangeTimeRatio?`("목표 페이스로 달린 시간"), `passed?`, `judgementStatus`, `promotionApplied`, `perceivedExertion?`.
+- `verdict?`: 7.1과 같은 규칙으로 고른 판정. 상세 머리 배지와 판정 카드의 "판정" 줄에 쓴다. 인터벌은 001 tracking의 `intervalSummary.passed`를 읽는다.
+- 승급 줄: 004 판정과 섞지 않고 `promotionApplied`를 따로 보인다. 기록 도전은 "승급함"·"승급 안 함"(004 판정 `PENDING`이면 줄 없음), 그 밖의 run은 "승급 대상 아님"이다.
 - `targetDistance?`: `CALCULATING`(report 없음) / `MEASURED(movingMs)` / `INCOMPLETE`(report 있고 실측 행 없음).
 - `feedback`: 010 상태(`READY(text)` / `HIDDEN` / `NOT_GENERATED` / `PENDING`). 감춤 문장은 담지 않는다.
 - `xpEntries`: 012 해당 run 적립 내역.
@@ -131,7 +145,7 @@
 | localDate, zoneId | LocalDate?, ZoneId? | 시작 당시 snapshot의 날짜·시간대. 성장 그래프와 점 상세에서 현재 기기 시간대나 UTC 날짜로 바꾸지 않는다. 표시 근거가 없으면 정보 없음으로 둔다. |
 | value | Double? | ms 또는 m. null이면 valueState로 사유 표시 |
 | valueState | `VALUE` / `CALCULATING` / `INCOMPLETE` / `MISSING_MEASUREMENT_INFO` | VALUE만 선에 연결 |
-| judgementState | `PENDING`("판정 중") / `PASSED` / `FAILED` / `NOT_APPLICABLE` | 001 judgement 그대로 |
+| judgementState | `PENDING`("판정 중") / `PASSED` / `FAILED` / `NOT_APPLICABLE` | 001 judgement 그대로. 화면에서 `NOT_APPLICABLE`은 판정 문구 없이 승급 줄만 "승급 대상 아님"으로 보인다(DEC-011-10) |
 | isFirstValid, isLatestValid | Boolean, Boolean | 계열 안 최초·최근 유효 측정 |
 | ladderId, stageNumbers | Id?, `{current, selected, challenge}`? | 당시 snapshot |
 | estimateSourceDistanceMeters | Meters? | RECORD_ESTIMATE일 때 측정 거리. 값(`value`)은 001 계약 1.1.0 `MeasurementResult.estimatedTargetTimeMs`(003 저장)를 그대로 쓰고, null이면 점을 만들지 않는다 |

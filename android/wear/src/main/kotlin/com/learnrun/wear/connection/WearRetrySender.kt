@@ -34,17 +34,7 @@ class WearRetrySender(
     private var disconnected = false
 
     suspend fun send(packet: WatchLivePacket) {
-        store(packet)
-        transmit(packet)
-    }
-
-    /** 보내기 전에 버퍼에 남긴다. 이후 보내기가 취소·실패해도 측정이 끝난 뒤 재전송이 보낸다. */
-    fun store(packet: WatchLivePacket) {
         store.add(packet)
-    }
-
-    /** [store]로 남긴 packet을 보낸다. 실패하면 끊긴 것으로 보고 다시 보낼 목록에 넣는다. */
-    suspend fun transmit(packet: WatchLivePacket) {
         if (!trySend(packet)) {
             unsent += packet.key()
             disconnected = true

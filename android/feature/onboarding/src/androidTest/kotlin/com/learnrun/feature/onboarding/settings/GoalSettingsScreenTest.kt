@@ -2,14 +2,13 @@ package com.learnrun.feature.onboarding.settings
 
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
-import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.learnrun.core.designsystem.theme.LearnRunTheme
@@ -37,7 +36,6 @@ import com.learnrun.core.fixtures.onboarding.OnboardingFixtures
 import com.learnrun.feature.onboarding.R
 import com.learnrun.feature.onboarding.assertHasDescendantText
 import com.learnrun.feature.onboarding.goal.GoalTestTags
-import com.learnrun.feature.onboarding.goal.WeightGoalTestTags
 import com.learnrun.feature.onboarding.scrollToIfNeeded
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -53,9 +51,9 @@ import java.time.ZoneId
 import java.util.UUID
 
 // T073·T103. quickstart US5 5-1·5-2·5-4·5-5·5-6·5-7·5-10. 고정 clock 2026-10-21(수), 다음 주 월요일은 10월 26일이다.
-// WEIGHT 변경(5-6)은 현재 체중을 먼저 받고 함께 저장한다.
-// 빈 거리(1km부터)에서 0.5km씩 올려 5km로 만드는 횟수.
-private const val DISTANCE_STEPS_TO_5KM = 8
+// 체중 줄이기는 목표로 고르지 않는다(2026-10-30).
+// 빈 거리("목표 없음")에서 +로 1km를 넣고 0.5km씩 올려 5km로 만드는 횟수.
+private const val DISTANCE_STEPS_TO_5KM = 9
 
 @RunWith(AndroidJUnit4::class)
 class GoalSettingsScreenTest {
@@ -95,6 +93,7 @@ class GoalSettingsScreenTest {
         axis: Axis = Axis.DURATION,
         withStage: Boolean = true,
         reserved: List<GoalChangeValue> = emptyList(),
+        section: GoalSettingsSection? = null,
     ) {
         val profile = OnboardingFixtures.withGoal(UserProfile.initial(OnboardingFixtures.USER_ID), axis)
         runBlocking {
@@ -110,7 +109,7 @@ class GoalSettingsScreenTest {
         }
         if (withStage) settings.stage.value = stage
         val viewModel = GoalSettingsViewModel(settings, clock)
-        composeRule.setContent { LearnRunTheme { GoalSettingsRoute(viewModel) } }
+        composeRule.setContent { LearnRunTheme { GoalSettingsRoute(viewModel, section = section) } }
     }
 
     private fun pending() = runBlocking { settings.observe().first().pending }
@@ -122,29 +121,33 @@ class GoalSettingsScreenTest {
         open()
 
         tag(GoalSettingsTestTags.axis(Axis.DURATION)).assertTextContains(string(R.string.settings_goal_axis_duration), substring = true)
-        tag(GoalSettingsTestTags.frequency(3)).assertIsSelected()
+        tag(GoalSettingsTestTags.frequencyStepper.count).assertTextContains("3", substring = true)
         tag(GoalSettingsTestTags.NOTICE).assertTextContains("다음 주 월요일(10월 26일)", substring = true)
         tag(GoalSettingsTestTags.axis(Axis.DURATION)).assertIsSelected()
-        tag(GoalSettingsTestTags.axis(Axis.WEIGHT)).assertIsEnabled()
+        composeRule.onNodeWithTag(GoalSettingsTestTags.axis(Axis.WEIGHT)).assertDoesNotExist()
+        tag(GoalSettingsTestTags.AXIS_DESCRIPTION).assertTextEquals(string(R.string.settings_goal_axis_duration_note))
     }
 
     @Test
-    fun changingToWeightAsksCurrentWeightFirstAndSavesIt() {
-        open()
-        tag(GoalSettingsTestTags.axis(Axis.WEIGHT)).performClick()
-        tag(WeightGoalTestTags.TARGET).performTextInput("63")
-        tag(GoalSettingsTestTags.SAVE).performClick()
+    fun goalRowShowsOnlyGoalCards() {
+        open(section = GoalSettingsSection.GOAL)
 
-        tag(WeightGoalTestTags.ERROR).assertTextEquals(string(R.string.onboarding_weight_error_required))
-        assertEquals(Axis.DURATION, storedProfile().axis)
+        composeRule.onNodeWithText(string(R.string.settings_goal_title_goal)).assertExists()
+        tag(GoalSettingsTestTags.AXIS).assertExists()
+        tag(GoalSettingsTestTags.MEASUREMENT).assertExists()
+        composeRule.onNodeWithTag(GoalSettingsTestTags.WEEKLY_FREQUENCY).assertDoesNotExist()
+        composeRule.onNodeWithTag(GoalSettingsTestTags.NOTICE).assertDoesNotExist()
+    }
 
-        tag(WeightGoalTestTags.CURRENT).performTextInput("70")
-        tag(GoalSettingsTestTags.SAVE).performClick()
-        composeRule.waitUntil { storedProfile().axis == Axis.WEIGHT }
+    @Test
+    fun frequencyRowShowsOnlyFrequencyCards() {
+        open(section = GoalSettingsSection.WEEKLY_FREQUENCY)
 
-        assertEquals(Goal(Axis.WEIGHT, targetWeightKg = 63.0), storedProfile().goal)
-        assertEquals(listOf(70.0), settings.weights)
-        tag(GoalSettingsTestTags.SAVED).assertTextEquals(string(R.string.settings_goal_saved_applied))
+        composeRule.onNodeWithText(string(R.string.settings_goal_title_frequency)).assertExists()
+        tag(GoalSettingsTestTags.WEEKLY_FREQUENCY).assertTextContains("3", substring = true)
+        tag(GoalSettingsTestTags.NOTICE).assertTextContains("다음 주 월요일(10월 26일)", substring = true)
+        composeRule.onNodeWithTag(GoalSettingsTestTags.AXIS).assertDoesNotExist()
+        composeRule.onNodeWithTag(GoalSettingsTestTags.MEASUREMENT).assertDoesNotExist()
     }
 
     @Test
@@ -183,7 +186,7 @@ class GoalSettingsScreenTest {
     @Test
     fun changingOnlyFrequencyReservesItForNextMonday() {
         open()
-        tag(GoalSettingsTestTags.frequency(4)).performClick()
+        tag(GoalSettingsTestTags.frequencyStepper.plus).performClick()
         tag(GoalSettingsTestTags.SAVE).performClick()
         composeRule.waitUntil { pending().size == 1 }
         val frequency = pending().single()
@@ -206,7 +209,7 @@ class GoalSettingsScreenTest {
         open()
         tag(GoalSettingsTestTags.axis(Axis.DISTANCE)).performClick()
         repeat(DISTANCE_STEPS_TO_5KM) { tag(GoalSettingsTestTags.stepper.plus).performClick() }
-        tag(GoalSettingsTestTags.frequency(4)).performClick()
+        tag(GoalSettingsTestTags.frequencyStepper.plus).performClick()
         tag(GoalSettingsTestTags.SAVE).performClick()
         composeRule.waitUntil { storedProfile().axis == Axis.DISTANCE && pending().size == 1 }
         assertEquals(GoalChangeField.WEEKLY_FREQUENCY, pending().single().field)
@@ -225,7 +228,7 @@ class GoalSettingsScreenTest {
         open()
         tag(GoalSettingsTestTags.axis(Axis.DISTANCE)).performClick()
         repeat(DISTANCE_STEPS_TO_5KM) { tag(GoalSettingsTestTags.stepper.plus).performClick() }
-        tag(GoalSettingsTestTags.frequency(4)).performClick()
+        tag(GoalSettingsTestTags.frequencyStepper.plus).performClick()
         tag(GoalSettingsTestTags.SAVE).performClick()
         composeRule.waitUntil { pending().size == 1 }
         val frequency = pending().single()
@@ -237,13 +240,15 @@ class GoalSettingsScreenTest {
         tag(GoalSettingsTestTags.SAVED).assertTextEquals(string(R.string.settings_goal_saved_cancelled))
         // 예약만 취소되고 바로 적용한 5km 목표와 주간 빈도 3회는 그대로다.
         tag(GoalSettingsTestTags.stepper.count).assertHasDescendantText("5")
-        tag(GoalSettingsTestTags.frequency(3)).assertIsSelected()
+        tag(GoalSettingsTestTags.frequencyStepper.count).assertTextContains("3", substring = true)
     }
 
     @Test
     fun blankGoalWithStageIsSavedImmediately() {
         open()
         tag(GoalSettingsTestTags.axis(Axis.DISTANCE)).performClick()
+        // 저장할 값과 같게 스테퍼도 최솟값 대신 "목표 없음"을 보인다.
+        composeRule.onNodeWithText(string(R.string.settings_goal_none)).assertExists()
         tag(GoalSettingsTestTags.SAVE).performClick()
         composeRule.waitUntil { storedProfile().axis == Axis.DISTANCE }
         assertEquals(null, storedProfile().goal)
@@ -259,7 +264,7 @@ class GoalSettingsScreenTest {
         tag(GoalSettingsTestTags.NOTICE).assertTextEquals(string(R.string.settings_goal_notice_immediate))
         tag(GoalSettingsTestTags.axis(Axis.DISTANCE)).performClick()
         repeat(DISTANCE_STEPS_TO_5KM) { tag(GoalSettingsTestTags.stepper.plus).performClick() }
-        tag(GoalSettingsTestTags.frequency(4)).performClick()
+        tag(GoalSettingsTestTags.frequencyStepper.plus).performClick()
         tag(GoalSettingsTestTags.SAVE).performClick()
         composeRule.waitUntil { storedProfile().axis == Axis.DISTANCE }
 

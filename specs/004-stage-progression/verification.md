@@ -116,10 +116,15 @@ dev에 새 홈 화면(디오라마 섬 지도, !243)이 들어와 `feature/stage
 - 처음 실행은 0건이었다. `StageBenchmarkActivity`의 "스테이지 열기" 버튼이 상태 표시줄 아래에 그려져 실기기에서 터치가 시스템으로 갔다. 측정 화면이 시스템 바를 피해 그리게 고친 뒤 다시 쟀다.
 - `StageBenchmark.firstFrame`: `[94, 93, 101, 106, 108, 102, 101, 101, 87, 103]`ms, 중앙값 101, P90 106. **300ms 통과.**
 - `StageBenchmark.reportReflection`: `[81, 82, 105, 91, 75, 87, 76, 81, 83, 81]`ms, 중앙값 81, P90 91. 1초 통과.
-- `:feature:stage:connectedDebugAndroidTest`: 이 기기에서는 45건 중 43건이 테스트 시작 전에 `NoSuchMethodException: android.hardware.input.InputManager.getInstance`로 멈췄다. Espresso가 Android 17에서 없어진 API를 불러서이며 화면 단언까지 가지 못했다. API 35 에뮬레이터에서 다시 돌려야 T091을 끝낼 수 있다.
+- `:feature:stage:connectedDebugAndroidTest`: 이 기기에서는 45건 중 43건이 테스트 시작 전에 `NoSuchMethodException: android.hardware.input.InputManager.getInstance`로 멈췄다. Espresso가 Android 17에서 없어진 API를 불러서이며 화면 단언까지 가지 못했다. 아래 "T091 화면 테스트" 절에서 API 36 에뮬레이터로 다시 돌려 통과했다. 이 실행의 "45건"은 실행 보고에 찍힌 수이고, androidTest의 `@Test`는 43개다. 차이 2건이 어디서 왔는지는 확인하지 못했다.
+
+### T091 화면 테스트 (2026-10-30)
+
+- 에뮬레이터: Galaxy S25+ 설정, Android 16(API 36) `google_apis_playstore` x86_64, `-gpu host`, 애니메이션 배율 0. 기준 `origin/dev` `8219ab8e`(!337 포함).
+- `:feature:stage:assembleDebugAndroidTest`로 만든 테스트 APK를 `am instrument`로 실행했다(17:02~17:06 KST).
+- 결과: `OK (43 tests)`, 190초. `StageHomeScreenTest`·`RunSelectionPanelTest`를 포함한 `feature/stage` androidTest 43건이 모두 통과했다.
+- 실기기 첫 프레임(위 절)과 이 결과로 T091을 끝냈다.
 
 ### 남은 것
 
 - 5절 SC-006(4주 승급률)은 운영 데이터 집계로 측정하며 앱 테스트 범위가 아니다.
-- 새 홈 화면의 첫 프레임 300ms 초과와 `feature/stage` 화면 테스트 8건 실패는 `tasks.md` Phase 10의 T091로 이어서 처리한다(Jira S15P31E104-132).
-- 실기기 성능, 전체 CI는 MR 빌드에서 확인한다.

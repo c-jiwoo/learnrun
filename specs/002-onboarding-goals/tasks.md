@@ -113,6 +113,9 @@ Epic: S15P31E104-111
 - [x] T045 [US2] 001 `LearnRunNavHost.kt`의 설정 항목 분기에 `SettingsItem.GOAL`(001이 만든 "목표·주간 빈도", route `settings/goal`) → `GoalSettingsRoute`를 연결한다. 001 `SettingsScreen.kt`에는 이미 항목이 있어 고치지 않는다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 - [x] T093 [US2] 001 T156(`PATCH /me/profile` 저장 전 목표 범위 검사 연결)가 들어오면 `GoalInputPolicy` 연결을 확인하고, 위반 시 422와 `details.code`·`details.field`를 주는지 통합 테스트를 쓴다 (server/src/main/java/com/learnrun/onboarding/GoalInputPolicy.java, server/src/test/java/com/learnrun/onboarding/GoalInputPolicyIntegrationTest.java)
 - [x] T094 [US2] 001 `FoundationSyncHook`으로 `POST /me/foundation:sync`에 새로 들어오는 목표 변경 예약(`GOAL` 필드, PENDING)의 새 목표 값을 `GoalInputPolicy`로 검사하고 위반이면 422(`details.code`·`details.field`)로 거절한다. 001 코드는 고치지 않는다(research R8, 003 `MeasurementValidationPolicy`와 같은 방식) (server/src/main/java/com/learnrun/onboarding/GoalChangeRangePolicy.java, server/src/test/java/com/learnrun/onboarding/GoalChangeRangeValidationTest.java)
+- [x] T158 [US2] 목표 화면을 한 줄 세 칸 아이콘 카드(체중 제외, 고른 카드는 면 색·테두리로만 구분)로 바꾸고 "기본 추천" 태그·안내 문장을 빼고 고른 축 아래 설명 한 줄을 둔다 (T042 변경) (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/goal/GoalScreen.kt) (S15P31E104-363)
+- [x] T159 [US2] 목표 입력을 줄인다. 거리 프리셋은 5km·10km·하프·풀만 입력 칸 바로 아래에 두고, 기록 줄이기 목표 기록은 "목표 시간(분)" 한 칸으로 받으며(분을 고치면 저장돼 있던 초를 지운다), 입력 칸마다 예시 placeholder를 넣는다(FR-007·FR-008 변경) (T042 변경) (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/goal/GoalScreen.kt, android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/goal/WeightGoalSection.kt, android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/goal/GoalScreenTest.kt, specs/002-onboarding-goals/spec.md) (S15P31E104-363)
+- [x] T161 [US2] 체중 줄이기를 목표 종류에서 뺀다. 온보딩·설정 선택지와 체중 입력·Health Connect 기본값 읽기를 화면에서 지우고, 예전에 저장한 WEIGHT는 목표 값 없는 시간으로 보여 준다. 도메인·서버의 WEIGHT 처리는 예전 데이터 때문에 남긴다 (T068·T079 변경) (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/goal/, android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/) (S15P31E104-363)
 
 **Checkpoint**: 세 가지 축의 목표가 범위 검사를 거쳐 저장되고 설정에서 같은 값이 보인다
 
@@ -140,6 +143,7 @@ Epic: S15P31E104-111
 - [x] T054 [US3] 서버 `OnboardingProgressService`에 `COMPLETED` 저장 시 프로필 필수 값 검사(422 `ONBOARDING_INCOMPLETE`)를 더한다 (server/src/main/java/com/learnrun/onboarding/OnboardingProgressService.java)
 - [x] T055 [US3] 완료 뒤 `OnboardingCompleted` 이벤트를 한 번 내보내고, `LearnRunNavHost.kt`가 001 권한 설명 → 001 배터리 안내 → 005 측정 모드 시작 화면 순서로 보낸다. 002는 `ReminderStepViewModel.completed`를 한 번 내보내 graph의 `onCompleted`를 부르는 데까지 하고(T051), `onCompleted`의 이동 순서는 001 T154로 넘긴다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/OnboardingNavGraph.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 - [x] T056 [US3] `app` 모듈에서 `observeCompleted()`가 false면 stage 홈·측정 시작·러닝 시작 진입을 `onboarding/{resume}`으로 돌리고 "온보딩을 마쳐요"를 보여 준다(FR-024). 001 `app` 내비게이션 소유라 001 T157로 넘기고, 002는 `OnboardingRepository.observeCompleted()`를 제공한다(T053) (android/app/src/main/kotlin/com/learnrun/app/navigation/OnboardingGate.kt)
+- [x] T160 [US3] 주간 빈도 화면에서 2·3·4·5 눈금 줄과 "이번 주에 깃발 n개를 모아요" 카드를 빼고 −/+ 키와 범위 안내만 남긴다. 범위 2~5회는 그대로다 (T050 변경) (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/frequency/FrequencyScreen.kt) (S15P31E104-364)
 
 **Checkpoint**: 경험부터 알림 단계까지 온보딩 전체를 마칠 수 있고 미완료 사용자는 러닝을 시작하지 못한다(앱 graph 등록·완료 뒤 이동은 001 T154, 미완료 사용자 진입 차단은 001 T157이 끝나야 앱에서 확인된다)
 

@@ -24,9 +24,10 @@ import java.time.Instant
 data class WatchPrepEnvelope(
     val request: RunStartRequest,
     val snapshot: RunStartSnapshot,
-    // 전달 진단용이고 검증에 쓰지 않는다. 워치는 다른 번호의 준비값끼리 어느 쪽이 나중인지 가릴 때만 쓴다.
+    // 전달 진단용. 검증에 쓰지 않는다.
     val sentAt: Instant,
     override val protocolVersion: String = WatchProtocol.VERSION,
+    val ownerId: Id? = null,
 ) : WatchMessage {
     fun validate(): DomainResult<WatchPrepEnvelope> =
         validated {

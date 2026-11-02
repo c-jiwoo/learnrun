@@ -18,7 +18,7 @@ class FeedbackPropertiesTest {
     FeedbackProperties properties = bind(Map.of());
 
     assertEquals(FeedbackProperties.Provider.FAKE, properties.provider());
-    assertEquals(Duration.ofSeconds(8), properties.displayDeadline());
+    assertEquals(Duration.ofSeconds(15), properties.displayDeadline());
     assertEquals(2, properties.maxAttempts());
     assertEquals(Duration.ofSeconds(60), properties.worker().lease());
     assertEquals(Duration.ofDays(90), properties.retention().period());

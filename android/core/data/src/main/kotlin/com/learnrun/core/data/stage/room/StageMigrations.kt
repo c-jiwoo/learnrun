@@ -4,6 +4,21 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 object StageMigrations {
+    /**
+     * S15P31E104-405 수정 전에는 주간 안내가 인정한 run의 판정보다 먼저 가서 서버가 영구 거절했고, 그 행이 CONFLICT로 남아
+     * 같은 주의 새 안내 행을 막았다. 그 행만 한 번 지워 다음 동기화에서 현재 안내로 다시 만들어 보내게 한다.
+     * 정말 규칙에 맞지 않는 안내면 다시 거절돼 CONFLICT로 남는다.
+     */
+    val MIGRATION_18_19: Migration =
+        object : Migration(18, 19) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "DELETE FROM `outbox` WHERE `section` = 'stage-guide' AND `state` = 'CONFLICT' " +
+                        "AND `last_error` = 'REJECTED:STAGE_RULE_VIOLATION'",
+                )
+            }
+        }
+
     /** 기존 행은 근거 예약으로 복구하기 전까지 미확인(null)으로 둔다. */
     val MIGRATION_8_9: Migration =
         object : Migration(8, 9) {

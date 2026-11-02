@@ -56,8 +56,9 @@ class JudgementApplier(
             .launch {
                 databases.current.collectLatest { opened ->
                     if (opened == null) return@collectLatest
-                    // 값이 같은 내부 쓰기 알림은 새 작업이 아니다. 계정마다 입력 스냅샷을 따로 둔다.
-                    val inputs = mutableMapOf<String, JudgementInput>()
+                    // 값이 같은 내부 쓰기 알림은 새 작업이 아니다. 계정마다 입력 지문을 따로 둔다.
+                    // 입력에는 경로 점까지 든 기록 본문이 있어, 판정을 못 하고 남은 기록이 쌓이면 입력째 들고 있을 때 메모리를 다 쓴다.
+                    val inputs = mutableMapOf<String, Int>()
                     opened.database.invalidationTracker
                         .createFlow(
                             "runs",
@@ -111,7 +112,7 @@ class JudgementApplier(
 
     private suspend fun scanSafely(
         opened: OpenedDatabase,
-        inputs: MutableMap<String, JudgementInput>,
+        inputs: MutableMap<String, Int>,
     ): Set<String> =
         try {
             scanAccount(opened, inputs)
@@ -124,7 +125,7 @@ class JudgementApplier(
 
     private suspend fun scanAccount(
         opened: OpenedDatabase,
-        inputs: MutableMap<String, JudgementInput>,
+        inputs: MutableMap<String, Int>,
     ): Set<String> {
         var afterId: String? = null
         val retries = mutableSetOf<String>()
@@ -164,15 +165,17 @@ class JudgementApplier(
     private suspend fun process(
         opened: OpenedDatabase,
         id: String,
-        inputs: MutableMap<String, JudgementInput>? = null,
+        inputs: MutableMap<String, Int>? = null,
         retry: Boolean = false,
     ): Boolean {
         currentCoroutineContext().ensureActive()
         if (databases.current.value !== opened) return false
         return try {
             val input = readInput(opened, id)
-            if (!retry && inputs?.get(id) == input) return false
-            inputs?.set(id, input)
+            // 지문이 우연히 같으면 다음 입력 변경 때까지 다시 보지 않는다. 판정은 같은 입력이면 결과도 같다.
+            val fingerprint = input.hashCode()
+            if (!retry && inputs?.get(id) == fingerprint) return false
+            inputs?.set(id, fingerprint)
             val proposal = propose(input) ?: return false
             currentCoroutineContext().ensureActive()
             if (databases.current.value !== opened) return false

@@ -31,11 +31,9 @@
             android:name="com.google.android.wearable.standalone"
             android:value="false" />
 
-        <!-- phone의 권한 딥링크와 런처가 같은 화면을 여러 개 쌓지 않게 한 task에 하나만 둔다. 새 요청은 onNewIntent로 받는다. -->
         <activity
             android:name=".WearMainActivity"
-            android:exported="true"
-            android:launchMode="singleTask">
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
