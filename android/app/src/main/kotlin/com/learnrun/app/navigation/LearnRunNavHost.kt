@@ -235,7 +235,7 @@ object LearnRunRoutes {
 
     fun settingsItem(item: SettingsItem) = "$SETTINGS/${item.routeSegment}"
 
-    // 하단 탭을 숨기는 화면. 가입 → 온보딩 → 권한 → 배터리 안내까지의 첫 실행 흐름, 달리기 전 설정(005 시작 화면), 달리는 중이다.
+    // 하단 탭을 숨기는 화면. 가입 → 온보딩 → 권한 → 배터리 안내까지의 첫 실행 흐름, 달리기 전 설정(005 시작 화면), 달리는 중, 003 측정 결과(인정되지 않은 측정 포함)다.
     val NO_BOTTOM_BAR =
         setOf(
             SIGNUP,
@@ -247,6 +247,7 @@ object LearnRunRoutes {
             FIRST_ASSESSMENT_START,
             REASSESSMENT_START,
             RUN,
+            AssessmentRoutes.RESULT,
         )
 
     // 설정에서 한 단계 더 들어간 화면(settings/...)도 탭을 숨긴다. 설정 목록 자체는 탭을 둔다.

@@ -23,6 +23,7 @@ import com.learnrun.core.designsystem.R as DesignR
 
 /**
  * 온보딩 단계 화면 틀. 맨 위 디오라마 [scene]에 질문 진행 막대를 올리고, 아래에 [content]와 다음 키를 둔다.
+ * 다음 키는 내용 맨 끝에 두어 같이 스크롤하고, 내용이 짧으면 화면 맨 아래에 붙인다.
  * 진행 막대는 화면이 있는 단계([OnboardingRoutes.STEPS]) 가운데 [step]의 차례를 보여 준다. [onBack]이 있으면 막대 왼쪽에 뒤로 키를 둔다.
  */
 @Composable
@@ -56,6 +57,7 @@ internal fun OnboardingFrame(
             )
         },
         bottomBar = bottomBar,
+        bottomBarInScroll = true,
         content = content,
     )
 }
