@@ -25,6 +25,7 @@ import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.model.run.TrackingSupplementGroup
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.port.StageRepository
@@ -911,6 +912,8 @@ class SimulatorSession(
             if (active !== run) return@withContext
             val state = if (run.stopping) State.STOPPED else State.COMPLETED
             run.publisher.finished(run.timeline.nowMs, state.name, null)
+            // 009 결과 확정(GAP 저장)이 가상 입력을 걷기 전에 끝나야 DEM 대신 코스 고도로 계산된다(FR-038).
+            awaitGapStored(run)
             // 판정 입력(종료 기록)은 실행의 저장 공간을 닫기 전에 읽는다. 판정은 실행 로그에 남겨야 해서 로그를 닫기 전에 한다.
             val judgement = runCatching { judge(run) }.getOrNull()
             judgement?.let { run.publisher.judged(run.timeline.nowMs, it) }
@@ -919,6 +922,15 @@ class SimulatorSession(
             recovery?.clear()
             statusFlow.update { it.copy(state = state, virtualAtMs = run.timeline.nowMs, judgement = judgement) }
         }
+
+    // 종료 기록에 GAP 보충이 생길 때까지 기다린다. 기록 저장소가 없거나 상한을 넘기면 기다리지 않고 넘어간다.
+    private suspend fun awaitGapStored(run: Active) {
+        val id = run.runId ?: return
+        val repository = runs ?: return
+        withTimeoutOrNull(FINALIZE_WAIT_MS) {
+            repository.observe(id).first { it != null && TrackingSupplementGroup.GAP in it.supplementedGroups }
+        }
+    }
 
     // 시나리오 값 그대로의 실행만 판정한다. 종료 기록은 시간 제한 안에서 읽고, 못 읽으면 record 항목이 판정 불가가 된다.
     private suspend fun judge(run: Active): ExecutionJudgement {
@@ -995,6 +1007,9 @@ class SimulatorSession(
 
         // 판정용 종료 기록을 기다리는 실제 시간. 넘기면 record 항목은 판정 불가로 둔다.
         private const val JUDGE_READ_MS = 2_000L
+
+        // 009 결과 확정(GAP 저장)을 기다리는 실제 시간. DEM 조회를 건너뛰므로 보통 바로 끝난다.
+        private const val FINALIZE_WAIT_MS = 3_000L
 
         // 지금 계정 상태(프로필·스테이지·오늘 계획)를 읽는 실제 시간.
         private const val READ_MS = 2_000L
