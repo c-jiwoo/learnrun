@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -54,8 +55,8 @@ import java.util.UUID
 
 // T073·T103. quickstart US5 5-1·5-2·5-4·5-5·5-6·5-7·5-10. 고정 clock 2026-10-21(수), 다음 주 월요일은 10월 26일이다.
 // WEIGHT 변경(5-6)은 현재 체중을 먼저 받고 함께 저장한다.
-// 빈 거리(1km부터)에서 0.5km씩 올려 5km로 만드는 횟수.
-private const val DISTANCE_STEPS_TO_5KM = 8
+// 빈 거리("목표 없음")에서 +로 1km를 넣고 0.5km씩 올려 5km로 만드는 횟수.
+private const val DISTANCE_STEPS_TO_5KM = 9
 
 @RunWith(AndroidJUnit4::class)
 class GoalSettingsScreenTest {
@@ -244,6 +245,8 @@ class GoalSettingsScreenTest {
     fun blankGoalWithStageIsSavedImmediately() {
         open()
         tag(GoalSettingsTestTags.axis(Axis.DISTANCE)).performClick()
+        // 저장할 값과 같게 스테퍼도 최솟값 대신 "목표 없음"을 보인다.
+        composeRule.onNodeWithText(string(R.string.settings_goal_none)).assertExists()
         tag(GoalSettingsTestTags.SAVE).performClick()
         composeRule.waitUntil { storedProfile().axis == Axis.DISTANCE }
         assertEquals(null, storedProfile().goal)
