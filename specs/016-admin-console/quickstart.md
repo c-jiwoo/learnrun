@@ -63,7 +63,7 @@ curl -s -o /dev/null -w '%{http_code}\n' https://k15e104.tail27f35d.ts.net/admin
 4. 시험 유저 앱을 두 기기에서 로그인해 둔 뒤 세션 강제 만료 → 두 기기 모두 재로그인. 조치 버튼이 "Invalid Server Actions request" 없이 동작하는지(tailscale serve 뒤 origin 검사, research R3)도 여기서 본다.
 5. 탈퇴 처리(사유·닉네임 입력) → 상세가 탈퇴 대기와 삭제 예정일을 보여 준다.
 6. 감사 로그에서 대상 유저로 거른다 → 조회·세션 만료·탈퇴 처리가 사유와 함께 보인다.
-7. 시스템 정보의 커밋이 `docker inspect learnrun-server-1 --format '{{.Config.Image}}'`로 배포된 커밋과 같다.
+7. 시스템 정보의 커밋이 서버 컨테이너 env `LEARNRUN_BUILD_COMMIT` 값과 같다. 이미지 태그는 `current`라 커밋이 보이지 않는다. `docker inspect learnrun-server-1 -f '{{range .Config.Env}}{{println .}}{{end}}' | grep LEARNRUN_BUILD_COMMIT`로 본다.
 
 ## 6. 관측 시나리오 (US2)
 
