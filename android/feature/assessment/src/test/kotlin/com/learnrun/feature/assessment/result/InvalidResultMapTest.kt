@@ -46,7 +46,7 @@ class InvalidResultMapTest {
 
         // 슬롯이 받은 Modifier에 지도 자리 태그가 붙어 있다. 한 노드에 태그가 둘이면 앞의 것이 남는다.
         compose.onNodeWithTag(InvalidResultTestTags.ROUTE_MAP).assertExists()
-        compose.onNodeWithText("측정이 인정되지 않았어요").assertExists()
+        compose.onNodeWithText("달린 거리가 300m가 안 돼요").assertExists()
         compose.onNodeWithTag(InvalidResultTestTags.RETRY).assertExists()
         assertEquals(true, drawn > 0)
     }
