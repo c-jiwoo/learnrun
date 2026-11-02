@@ -4,7 +4,7 @@
 
 ## 상태 enum — FeedbackStatus
 
-| 값 | spec 상태 | 뜻 | 결과 화면 AI 자리(진입 8초 안 / 8초 뒤) |
+| 값 | spec 상태 | 뜻 | 결과 화면 AI 자리(진입 15초 안 / 15초 뒤) |
 | --- | --- | --- | --- |
 | `PENDING` | (대기) | 요청 행이 생겼고 아직 보내지 않음. 측정 결과를 기다리는 경우 포함 | 로딩 표시 / 접음 |
 | `REQUESTING` | (요청 중) | 외부 호출 중이거나 재시도 대기 | 로딩 표시 / 접음 |
@@ -16,7 +16,7 @@
 | `PAUSED` | 일시 중지 | 운영자 중지 중 생성 | 접음 |
 | `HIDDEN` | 감춤 | 운영자가 감춘 문장 | 접음 |
 
-로딩 표시는 문장 2개·60자 기준 고정 높이라 문장이 와도 아래 항목이 밀리지 않는다. 접을 때는 오류 문구를 띄우지 않는다. 어느 경우에도 다른 항목의 순서는 그대로다(FR-016, spec Clarifications 2026-10-22). 8초는 앱이 결과 화면에 들어온 시각(`resultOpenedAt`)부터 센다. 앱 Room에 행이 없거나 run이 아직 서버에 반영되지 않았으면 `PENDING`과 같게 다룬다. 단, 시작 snapshot의 `aiConsentId`가 null이거나 로컬 동의 상태가 `GRANTED`가 아니면 서버 응답 전이라도 동의 안내를 보여 준다.
+로딩 표시는 문장 2개·60자 기준 고정 높이라 문장이 와도 아래 항목이 밀리지 않는다. 접을 때는 오류 문구를 띄우지 않는다. 어느 경우에도 다른 항목의 순서는 그대로다(FR-016, spec Clarifications 2026-10-22). 15초는 앱이 결과 화면에 들어온 시각(`resultOpenedAt`)부터 센다. 앱 Room에 행이 없거나 run이 아직 서버에 반영되지 않았으면 `PENDING`과 같게 다룬다. 단, 시작 snapshot의 `aiConsentId`가 null이거나 로컬 동의 상태가 `GRANTED`가 아니면 서버 응답 전이라도 동의 안내를 보여 준다.
 
 ## 1. 피드백 요청 — FeedbackRequest
 
@@ -72,12 +72,12 @@
 | runId | Id | PK. |
 | status | FeedbackStatus | 요청 상태를 복사. `GENERATED → HIDDEN`만 결과 쪽에서 추가로 일어난다. |
 | sentences | List<String> | `GENERATED`·`HIDDEN`이면 1~2개, 각 60자 이하. 그 외 `[]`. |
-| displayOnResult | Boolean | 보조 지표. `GENERATED`이고 `latencyMs ≤ 8000`일 때만 true. 한 번 정하면 바꾸지 않는다. 결과 화면 표시 판단에는 쓰지 않는다(아래 검증). |
+| displayOnResult | Boolean | 보조 지표. `GENERATED`이고 `latencyMs ≤ 15000`일 때만 true. 한 번 정하면 바꾸지 않는다. 결과 화면 표시 판단에는 쓰지 않는다(아래 검증). |
 | requestedAt, generatedAt | Instant?, Instant? | `firstSentAt`, `completedAt` 복사. |
 | hiddenAt | Instant? | 감춘 시각. HIDDEN이면 필수. |
 | revision, updatedAt, changeSeq | Long, Instant, Long | 001 서버 메타데이터. 증분 조회용. |
 
-검증: 앱은 `HIDDEN`이면 문장을 표시하지 않고 Room에서도 `sentences`를 비운다. polling·증분 조회·보강 요청이 겹쳐도 기존 revision 이하인 응답은 저장하지 않으며, 조회와 저장은 한 트랜잭션으로 처리한다. 감춤은 되돌리지 않는 계약이므로 저장된 `HIDDEN`을 다른 상태로 덮지 않는다. 결과 화면은 `resultOpenedAt + 8초` 안에 받은 `GENERATED`만 보여 주고 그때 `shownOnResultAt`을 남긴다. 다시 열면 `shownOnResultAt`이 있는 run만 문장을 보여 준다. 011 상세는 `GENERATED` 전부를 보여 준다. 재열람은 요청을 만들지 않는다.
+검증: 앱은 `HIDDEN`이면 문장을 표시하지 않고 Room에서도 `sentences`를 비운다. polling·증분 조회·보강 요청이 겹쳐도 기존 revision 이하인 응답은 저장하지 않으며, 조회와 저장은 한 트랜잭션으로 처리한다. 감춤은 되돌리지 않는 계약이므로 저장된 `HIDDEN`을 다른 상태로 덮지 않는다. 결과 화면은 `resultOpenedAt + 15초` 안에 받은 `GENERATED`만 보여 주고 그때 `shownOnResultAt`을 남긴다. 다시 열면 `shownOnResultAt`이 있는 run만 문장을 보여 준다. 011 상세는 `GENERATED` 전부를 보여 준다. 재열람은 요청을 만들지 않는다.
 
 ## 3. 반응 — FeedbackReaction
 

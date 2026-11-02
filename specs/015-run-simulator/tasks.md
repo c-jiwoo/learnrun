@@ -183,8 +183,9 @@ Epic: S15P31E104-234
 - [x] T075 접근 차단 실기기 확인: 서버를 켜지 않은 상태, 끈 뒤 기존 연결, 잘못된 토큰, 외부 Origin의 조회·조작 성공 0건, 테스트 기록의 운영 목록·outbox·서버 전송 0건 (specs/015-run-simulator/quickstart.md) (S15P31E104-263)
 - [x] T076 앱 재생 재현성 instrumentation test: 같은 시나리오를 1x·10x·60x로 각각 재생해 실행 로그의 공급 입력 digest가 모두 같은지 확인(FR-008·SC-002 앱 부분) (android/app/src/androidTestDebug/kotlin/com/learnrun/app/simulator/AppReplayInputDigestTest.kt) (S15P31E104-263)
 - [x] T077 quickstart.md 전 절차를 실행하고 SC-001~009 결과(PASS/FAIL/미검증, SAMPLE 구분)를 결과 기록 절에 남긴다 (specs/015-run-simulator/quickstart.md) (S15P31E104-263)
-- [ ] T118 SC-003의 1x 판정을 입력 주기(1초)+0.2초 기준으로 다시 기록한다 (T077 변경) (specs/015-run-simulator/quickstart.md) (S15P31E104-369)
-- [ ] T119 실기기에서 성능(SC-001·003·004)과 접근 차단(SC-008)을 다시 측정해 에뮬레이터 결과와 함께 기록한다 (T074·T075 변경) (specs/015-run-simulator/quickstart.md) (S15P31E104-369)
+- [x] T120 앱 재생 진행기의 깨운 코루틴 상한(0.2초)과 입력 처리 상한(1초)을 나눠, 음성 안내 때 60x 웹 갱신이 1초 넘게 멈추지 않게 한다. T117 뒤 late-fatigue 60x 최대 간격이 1,049ms로 늘어 찾았다 (android/core/simulator/src/main/kotlin/com/learnrun/core/simulator/time/VirtualTimeline.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulatorSession.kt) (S15P31E104-369)
+- [x] T118 SC-003의 1x 판정을 입력 주기(1초)+0.2초 기준으로 다시 기록한다 (T077 변경) (specs/015-run-simulator/quickstart.md) (S15P31E104-369)
+- [x] T119 실기기에서 성능(SC-001·003·004)과 접근 차단(SC-008)을 다시 측정해 에뮬레이터 결과와 함께 기록한다 (T074·T075 변경) (specs/015-run-simulator/quickstart.md) (S15P31E104-369)
 
 ---
 
@@ -249,6 +250,10 @@ Phase 7~9는 2026-10-29 spec 갱신(US4·US5, FR-024 수정·FR-025~035, SC-010~
 - [x] T110 [US5] S15P31E104-342 머지 뒤: fake flavor 가짜 서버 상태 파일을 `OperationalBackup`의 추가 백업 대상으로 등록하고 함께 되돌린다. 머지 전에는 반영 모드 화면에 "사용 중 앱을 재시작하지 않는다" 안내를 둔다 (android/app/src/debug/kotlin/com/learnrun/app/simulator/storage/OperationalBackup.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/di/SimulatorModule.kt)
 - [x] T113 [P] [US5] 반영 모드 복구 테스트: REFLECT 실행 중 강제 종료를 흉내 낸 뒤 recover하면 테스트 저장 공간에 들어가지 않고 운영 DB에서 RECOVERY_WAIT, marker의 옮긴 clock으로 재개하며 백업이 남아 있다 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/ReflectModeSessionTest.kt)
 - [x] T114 [US5] 복구 marker에 storageMode·startState·옮긴 clock을 저장하고, REFLECT 복구는 `storage.enter` 없이 운영 DB에서 진행한다 (android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulatorRecovery.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulatorSession.kt)
+- [ ] T121 [P] [US5] 기록 도전·목표 페이스 맞춤 테스트: 도전 시작 조건, 도전 불가 거절, 대상 밖(TEST·SCENARIO·측정·인터벌) 제외, 맞춘 페이스 로그 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/ReflectModeSessionTest.kt) (T100 변경) (S15P31E104-401)
+- [ ] T122 [US5] `RunOptions`에 달리기 종류 선택(기록 유지·기록 도전)과 목표 페이스 맞춤을 더하고, CURRENT_ACCOUNT 시작에서 record kind를 고른 종류로 바꿔 004 시작 준비 경로로 요청을 만든다. 목표 페이스 맞춤이면 가상 입력을 설치하기 전에 오늘 계획에서 고른 종류의 목표 페이스 범위를 읽어 러너 평소 페이스를 가운데 값으로 바꾸고 실행 로그에 남긴다 (android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulatorSession.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulatorStart.kt) (T104·T105 변경) (S15P31E104-401)
+- [ ] T123 [US5] 시뮬레이터 화면: 반영 모드·지금 계정 상태이고 시나리오가 기록 유지일 때 달리기 종류(기록 유지·기록 도전) 선택과 "목표 페이스에 맞춤" 토글을 보이고, 실행 중에는 고른 종류와 맞춘 페이스를 표시한다. `docs/design/screens.md`의 015 시뮬레이터 항목도 고친다. `core/designsystem` 컴포넌트와 `LearnRunTheme` 토큰만 쓴다 (android/app/src/debug/kotlin/com/learnrun/app/simulator/ui/SimulatorScreen.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/ui/SimulatorActivity.kt, docs/design/screens.md) (T107·T108 변경) (S15P31E104-401)
+- [ ] T124 [US5] 실기기 serverDebug에서 스테이지가 있는 테스트 계정으로 normal-run을 "본 앱에 반영 + 지금 계정 상태 + 기록 도전 + 목표 페이스에 맞춤"으로 실행해 본 앱 기록 도전 통과와 스테이지 상승을 확인하고, quickstart 8절에 이 절차와 결과(SC-015), 2026-11-02 serverDebug 반영 확인 결과(8절 7번)를 적는다 (specs/015-run-simulator/quickstart.md) (T112 변경) (S15P31E104-401)
 
 **Checkpoint**: 테스트 저장 공간 기본값은 그대로이고, 반영 모드는 백업·되돌리기와 함께 본 앱 화면에서 확인된다.
 

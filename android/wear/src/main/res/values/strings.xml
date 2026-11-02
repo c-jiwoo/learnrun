@@ -1,6 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">LearnRun</string>
+    <string name="run_no_prep_title">휴대폰에서 달리기를 준비해 주세요</string>
+    <string name="run_exercise_permission_title">심박과 운동 측정\n권한이 필요해요</string>
+    <string name="run_exercise_permission_body">달리는 동안 심박을 재서 휴대폰에 보내요</string>
+    <string name="run_permission_allow">허용</string>
+    <string name="run_exercise_settings_body">허용 창이 뜨지 않으면 앱 설정에서 심박·운동 권한을 켜 주세요.</string>
+    <string name="run_exercise_settings_open">앱 설정 열기</string>
+    <string name="run_exercise_settings_dismiss">돌아가기</string>
+    <string name="run_phone_watch_title">휴대폰과 함께</string>
+    <string name="run_phone_paused">일시정지 중 · 휴대폰에서 다시 시작해 주세요</string>
+    <string name="run_heart_rate_unit">현재 심박 · bpm</string>
+    <string name="run_kind_challenge">도전</string>
+    <string name="run_kind_maintenance">기록 유지</string>
+    <string name="run_stage">%1$s · %2$d단계</string>
+    <string name="run_goal_minutes">%1$d분</string>
+    <string name="run_prepared_goal">준비된 달리기</string>
+    <string name="run_target_pace">목표 %1$s ~ %2$s</string>
+    <string name="run_recovery_saved">%1$s · %2$s까지 저장했어요</string>
+    <string name="run_remaining_label">남은 시간</string>
+    <string name="run_elapsed_label">시간</string>
+    <string name="run_distance_label">거리</string>
+    <string name="run_pace_label">페이스</string>
+    <string name="run_average_pace_label">평균 페이스</string>
+    <string name="run_heart_label">심박</string>
+    <string name="run_pace_waiting">페이스 확인 중</string>
+    <string name="run_auto_paused">자동 일시정지</string>
+    <string name="run_auto_resume_hint">움직이면 다시 기록해요</string>
+    <string name="run_start_failed_title">워치 측정을 시작하지 못했어요</string>
+    <string name="run_start_failed_permission">워치의 심박·운동 권한을 확인해 주세요</string>
+    <string name="run_start_failed_preparation">기존 워치 측정이나 준비 상태를 정리하지 못했어요</string>
+    <string name="run_start_failed_callback">센서 데이터 수신을 준비하지 못했어요</string>
+    <string name="run_start_failed_sensor">운동 측정 시작 요청이 완료되지 않았어요</string>
+    <string name="run_start_failed_service">백그라운드 측정 서비스를 시작하지 못했어요</string>
+    <string name="run_start_failed_phone_retry">휴대폰에서 진행 상태를 확인하고 다시 시도해 주세요</string>
+    <string name="run_start_failed_dismiss">확인</string>
+    <string name="run_start_ack_failed">휴대폰에 시작 확인을 보내지 못했어요</string>
     <!-- 휴대폰+워치 측정 중 알림(013 T017) -->
     <string name="measuring_channel">러닝 측정</string>
     <string name="measuring_title">휴대폰과 함께 심박을 재고 있어요</string>
@@ -18,8 +53,8 @@
     <string name="run_resume">재개</string>
     <string name="run_finish">종료</string>
     <string name="run_recovery_ask">이어서 달릴까요?</string>
-    <string name="run_recovery_continue">이어서</string>
-    <string name="run_recovery_discard">여기서 끝</string>
+    <string name="run_recovery_continue">이어서 달리기</string>
+    <string name="run_recovery_discard">여기서 끝내기</string>
     <string name="run_remaining_time">남은 시간 %1$s</string>
     <string name="run_remaining_distance">남은 거리 %1$s</string>
     <string name="run_goal_done">목표를 채웠어요</string>

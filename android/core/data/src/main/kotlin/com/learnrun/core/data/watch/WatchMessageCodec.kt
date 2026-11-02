@@ -90,6 +90,7 @@ object WatchMessageCodec {
             val commandSeq: Long,
             val command: WatchRunCommandType,
             override val protocolVersion: String,
+            val maxHeartRateBpm: Int? = null,
         ) : WireMessage
 
         @Serializable
@@ -190,7 +191,7 @@ object WatchMessageCodec {
             }
 
             is WatchRunCommand -> {
-                WireMessage.RunCommand(runId.toString(), commandSeq, type, protocolVersion)
+                WireMessage.RunCommand(runId.toString(), commandSeq, type, protocolVersion, maxHeartRateBpm)
             }
 
             is WatchCommandAck -> {
@@ -257,7 +258,7 @@ object WatchMessageCodec {
             }
 
             is WireMessage.RunCommand -> {
-                WatchRunCommand(id(runId), commandSeq, command, protocolVersion)
+                WatchRunCommand(id(runId), commandSeq, command, protocolVersion, maxHeartRateBpm)
             }
 
             is WireMessage.CommandAck -> {

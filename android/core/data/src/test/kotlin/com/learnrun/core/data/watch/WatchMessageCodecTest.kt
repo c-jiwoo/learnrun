@@ -50,6 +50,17 @@ class WatchMessageCodecTest {
     private val runId = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000217"))
 
     @Test
+    fun `선택적 최대 심박은 왕복하고 구버전 명령은 최대값 없이 읽힌다`() {
+        val command = WatchRunCommand(runId, 1, WatchRunCommandType.START_MEASUREMENT, maxHeartRateBpm = 195)
+        assertEquals(command, WatchMessageCodec.decode(WatchMessageCodec.encode(command)!!))
+        val legacy = """{"type":"runCommand","runId":"$runId","commandSeq":1,"command":"START_MEASUREMENT","protocolVersion":"1.0"}"""
+        assertEquals(
+            WatchRunCommand(runId, 1, WatchRunCommandType.START_MEASUREMENT, "1.0"),
+            WatchMessageCodec.decode(legacy.toByteArray()),
+        )
+    }
+
+    @Test
     fun `실시간 메시지는 보낸 그대로 읽힌다`() {
         val messages =
             listOf(

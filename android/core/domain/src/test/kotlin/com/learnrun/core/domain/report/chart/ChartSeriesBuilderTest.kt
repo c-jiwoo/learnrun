@@ -58,7 +58,7 @@ class ChartSeriesBuilderTest {
     // 평활화
 
     @Test
-    fun `페이스는 10초 이동 평균이다`() {
+    fun `페이스는 5초 이동 평균으로 짧은 변화를 보존한다`() {
         // 0~30초 360초/km, 30~60초 300초/km.
         val data = ChartSeriesBuilder.build(ChartRuns.run(tracking(listOf(Leg(30, 360.0), Leg(30, 300.0)))))
         val raw = data.series.getValue(Metric.PACE).raw
@@ -67,10 +67,21 @@ class ChartSeriesBuilderTest {
         assertEquals(at(1), raw.first().at)
         assertEquals(360.0, raw.single { it.at == at(5) }.value, 1e-6)
         assertEquals(360.0, raw.single { it.at == at(30) }.value, 1e-6)
-        // 35초: 26~30초 5칸은 360, 31~35초 5칸은 300. 10초 이동 시간 ÷ 그 사이 거리.
-        val expected = 10_000.0 / (5 * 1_000.0 / 360 + 5 * 1_000.0 / 300)
-        assertEquals(expected, raw.single { it.at == at(35) }.value, 1e-6)
-        assertEquals(300.0, raw.single { it.at == at(40) }.value, 1e-6)
+        // 32초: 28~30초 3칸은 360, 31~32초 2칸은 300. 5초 이동 시간 ÷ 거리.
+        val expected = 5_000.0 / (3 * 1_000.0 / 360 + 2 * 1_000.0 / 300)
+        assertEquals(expected, raw.single { it.at == at(32) }.value, 1e-6)
+        assertEquals(300.0, raw.single { it.at == at(35) }.value, 1e-6)
+    }
+
+    @Test
+    fun `5초 가속의 최고 변화와 복귀를 10초 평균보다 선명하게 보존한다`() {
+        val run = ChartRuns.run(tracking(listOf(Leg(30, 360.0), Leg(5, 300.0), Leg(30, 360.0))))
+        val current = ChartSeriesBuilder.build(run).series.getValue(Metric.PACE)
+        val previous = ChartSeriesBuilder.build(run, rules = ReportRules(paceSmoothingMs = 10_000)).series.getValue(Metric.PACE)
+        assertEquals(300.0, current.raw.single { it.at == at(35) }.value, 1e-6)
+        assertTrue(current.raw.single { it.at == at(35) }.value < previous.raw.single { it.at == at(35) }.value)
+        assertEquals(360.0, current.raw.single { it.at == at(40) }.value, 1e-6)
+        assertEquals(360.0, current.raw.single { it.at == at(30) }.value, 1e-6)
     }
 
     @Test

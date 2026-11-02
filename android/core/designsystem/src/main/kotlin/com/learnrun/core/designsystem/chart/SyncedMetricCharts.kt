@@ -6,6 +6,8 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,6 +41,20 @@ class ChartCursorState(
     initial: Double? = null,
 ) {
     var x: Double? by mutableStateOf(initial)
+    var activeKey: String? by mutableStateOf(null)
+
+    fun clear() {
+        x = null
+        activeKey = null
+    }
+
+    fun select(
+        value: Double,
+        key: String,
+    ) {
+        x = value
+        activeKey = key
+    }
 }
 
 @Composable
@@ -60,6 +76,8 @@ data class SyncedMetricChart(
     // 제목 옆 작은 설명(단위 등)과 제목 앞 색 점·커서 값 색. null이면 그리지 않거나 기본 색이다.
     val subtitle: String? = null,
     val accent: ChartColor? = null,
+    val interruptions: List<ChartInterruption> = emptyList(),
+    val bandLegend: List<ChartBandLegend> = emptyList(),
     val valueAt: (Double) -> String?,
 ) {
     internal val hasValues: Boolean get() = series.any { line -> line.points.any { it.y != null } }
@@ -85,6 +103,7 @@ object SyncedMetricChartsTestTags {
  * - [chartHeight]는 차트 하나의 높이다. 기본은 `chartHeight`다.
  */
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 fun SyncedMetricCharts(
     charts: List<SyncedMetricChart>,
     xRange: ChartRange,
@@ -94,6 +113,9 @@ fun SyncedMetricCharts(
     cursor: ChartCursorState = rememberChartCursorState(),
     container: @Composable (content: @Composable () -> Unit) -> Unit = { it() },
     chartHeight: Dp = LearnRunTheme.sizes.chartHeight,
+    timeWindow: ChartTimeWindow? = null,
+    onWindowMoved: () -> Unit = {},
+    selectionOnly: Boolean = false,
 ) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
@@ -114,13 +136,15 @@ fun SyncedMetricCharts(
     val xAxis = remember(xRange, xFormatter) { ChartAxis(xRange, xFormatter) }
     val cursorX = remember(cursor) { { cursor.x } }
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
-        container {
-            Text(
-                text = cursor.x?.let(xFormatter) ?: stringResource(R.string.chart_cursor_hint),
-                style = typography.caption,
-                color = colors.textSecondary,
-                modifier = Modifier.testTag(SyncedMetricChartsTestTags.CURSOR_TIME),
-            )
+        if (!selectionOnly) {
+            container {
+                Text(
+                    text = cursor.x?.let(xFormatter) ?: stringResource(R.string.chart_cursor_hint),
+                    style = typography.caption,
+                    color = colors.textSecondary,
+                    modifier = Modifier.testTag(SyncedMetricChartsTestTags.CURSOR_TIME),
+                )
+            }
         }
         charts.forEach { chart ->
             container {
@@ -136,8 +160,9 @@ fun SyncedMetricCharts(
                         Text(chart.title, style = typography.label, color = colors.textPrimary)
                         chart.subtitle?.let { Text(it, style = typography.caption, color = colors.textSecondary) }
                         Spacer(Modifier.weight(1f))
-                        if (chart.hasValues) CursorValue(chart, cursor)
+                        if (chart.hasValues) CursorValue(chart, cursor, selectionOnly)
                     }
+                    if (!selectionOnly) CursorInterruption(chart, cursor)
                     if (chart.hasValues) {
                         LineChart(
                             series = chart.series,
@@ -151,7 +176,24 @@ fun SyncedMetricCharts(
                             showMarkers = false,
                             describePoints = false,
                             plotStart = plotStart,
-                        ) { plot -> CursorInput(plot, cursor) }
+                            interruptions = chart.interruptions,
+                        ) { plot ->
+                            if (timeWindow == null) {
+                                CursorInput(plot, cursor)
+                            } else {
+                                ChartWindowInput(plot, chart, cursor, timeWindow, onWindowMoved)
+                            }
+                            if (selectionOnly) SelectedChartNotice(chart, cursor, plot, xFormatter)
+                        }
+                        if (!selectionOnly && chart.bandLegend.isNotEmpty()) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                                verticalArrangement = Arrangement.spacedBy(spacing.xs),
+                            ) {
+                                chart.bandLegend.forEach { item -> ChartBandLegendItem(item.color, item.label) }
+                            }
+                        }
+                        if (!selectionOnly) ChartInterruptionNotices(chart.interruptions, xFormatter)
                     } else {
                         Text(
                             text = chart.emptyText ?: stringResource(R.string.chart_empty),
@@ -176,10 +218,14 @@ fun SyncedMetricCharts(
 private fun CursorValue(
     chart: SyncedMetricChart,
     cursor: ChartCursorState,
+    selectionOnly: Boolean,
 ) {
     val x = cursor.x
     Text(
-        text = x?.let(chart.valueAt) ?: if (x == null) "" else stringResource(R.string.chart_cursor_no_value),
+        text =
+            x?.let { at ->
+                if (chart.interruptions.any { at > it.start && at < it.end }) null else chart.valueAt(at)
+            } ?: if (x == null) "" else stringResource(if (selectionOnly) R.string.chart_missing_dash else R.string.chart_cursor_no_value),
         // 색 점이 있는 차트는 값을 그 색으로 크게 쓴다.
         style = if (chart.accent != null) LearnRunTheme.typography.numberMedium else LearnRunTheme.typography.label,
         color = chart.accent?.resolve(LearnRunTheme.colors) ?: LearnRunTheme.colors.textStrong,
@@ -241,6 +287,53 @@ private fun SyncedMetricChartsPreview() {
             xFormatter = { "${it.toInt()}분" },
             xBands = listOf(ChartXBand(0.0, 6.0, ChartBandColor.NEUTRAL), ChartXBand(40.0, 60.0, ChartBandColor.FATIGUE)),
             cursor = rememberChartCursorState(20.0),
+        )
+    }
+}
+
+@Preview(name = "지표 · 측정 끊김·일시정지", widthDp = 390, heightDp = 600, showBackground = true)
+@Composable
+private fun InterruptedMetricChartPreview() {
+    LearnRunTheme {
+        val before = ChartPoint(20.0, 360.0)
+        val after = ChartPoint(40.0, 365.0)
+        val interruptions =
+            listOf(
+                ChartInterruption(20.0, 40.0, ChartInterruptionKind.MISSING, before, after),
+                ChartInterruption(70.0, 80.0, ChartInterruptionKind.PAUSED),
+            )
+        SyncedMetricCharts(
+            charts =
+                listOf(
+                    SyncedMetricChart(
+                        key = "pace",
+                        title = "페이스",
+                        contentDescription = "페이스 그래프",
+                        series =
+                            listOf(
+                                LineChartSeries(
+                                    "pace",
+                                    "페이스",
+                                    listOf(
+                                        ChartPoint(0.0, 355.0),
+                                        before,
+                                        ChartPoint(30.0, null),
+                                        after,
+                                        ChartPoint(70.0, 350.0),
+                                        ChartPoint(75.0, null),
+                                        ChartPoint(80.0, 355.0),
+                                        ChartPoint(100.0, 360.0),
+                                    ),
+                                    smooth = true,
+                                ),
+                            ),
+                        interruptions = interruptions,
+                        valueAt = { null },
+                    ),
+                ),
+            xRange = ChartRange(0.0, 100.0),
+            xFormatter = { "${it.toInt()}초" },
+            cursor = rememberChartCursorState(30.0),
         )
     }
 }

@@ -60,6 +60,8 @@ import com.learnrun.prototype.PrototypeScreen
 import java.time.Duration
 import java.time.Instant
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.sin
 
 // 009·010 결과. Figma 상태(233~239)는 시안에 보이는 숫자를 그대로 둔다: 기록 도전 6단계 22분, 목표 페이스 7'35"~8'05".
@@ -85,7 +87,12 @@ internal fun reportGroup() =
                 PrototypeScreen(
                     title = R.string.debug_screens_metrics,
                     figmaNodes = listOf("238:2"),
-                    states = listOf(screenState("지표 그래프 (238:2)") { modifier -> Metrics(modifier) }),
+                    states =
+                        listOf(
+                            screenState("지표 그래프 (238:2)") { modifier -> Metrics(modifier) },
+                            screenState("고도 수준 곡선·끊김·정지") { modifier -> Metrics(modifier, interruptedChartData, 237.0) },
+                            screenState("45분·시간 이동·끊김·정지") { modifier -> Metrics(modifier, longChartData) },
+                        ),
                 ),
                 PrototypeScreen(
                     title = R.string.debug_screens_record_card,
@@ -315,12 +322,97 @@ private val chartData: ChartData by lazy {
     )
 }
 
+// 신호 공백과 정지를 같은 화면에서 비교하는 debug 전용 표본. 저장된 기록은 바꾸지 않는다.
+private val interruptedChartData: ChartData by lazy {
+    val end = chartStart.plusSeconds(600)
+    val missing = TimeRange(chartStart.plusSeconds(230), chartStart.plusSeconds(243))
+    chartData.copy(
+        series =
+            Metric.entries.associateWith { metric ->
+                val gaps = if (metric == Metric.PACE || metric == Metric.GAP) listOf(missing) else emptyList()
+                // 1초 간격은 유지하되 고도와 비슷한 주기의 굴곡과 둥근 가속·감속을 넣는다.
+                val points =
+                    (0 until 600)
+                        .map { second ->
+                            ChartPoint(chartStart.plusSeconds(second.toLong()), realtimeMetricValue(metric, second.toDouble()))
+                        }.filter { point -> gaps.none { point.at > it.start && point.at < it.end } }
+                Series(metric, points, points, gaps)
+            },
+        bands =
+            listOf(
+                Band(BandKind.TARGET_RANGE, chartStart, end, ValueRange(455.0, 485.0)),
+                Band(BandKind.PAUSE, chartStart.plusSeconds(360), chartStart.plusSeconds(390)),
+            ),
+        timeAxis = TimeRange(chartStart, end),
+    )
+}
+
+// 긴 기록의 실제 화면 조작을 확인하는 debug 표본. 실제 기록과 같은 MetricDetailScreen을 쓴다.
+private val longChartData: ChartData by lazy {
+    val end = chartStart.plusSeconds(2700)
+    val missing = (0..4).map { TimeRange(chartStart.plusSeconds(it * 600L + 230), chartStart.plusSeconds(it * 600L + 243)) }
+    interruptedChartData.copy(
+        series =
+            Metric.entries.associateWith { metric ->
+                val gaps = if (metric in listOf(Metric.PACE, Metric.GAP, Metric.CADENCE)) missing else emptyList()
+                val points =
+                    (0..2700)
+                        .map { second ->
+                            ChartPoint(chartStart.plusSeconds(second.toLong()), realtimeMetricValue(metric, (second % 600).toDouble()))
+                        }.filter { point -> gaps.none { point.at > it.start && point.at < it.end } }
+                Series(metric, points, points, gaps)
+            },
+        bands = (0..3).map { Band(BandKind.PAUSE, chartStart.plusSeconds(it * 600L + 360), chartStart.plusSeconds(it * 600L + 390)) },
+        timeAxis = TimeRange(chartStart, end),
+    )
+}
+
+private fun realtimeMetricValue(
+    metric: Metric,
+    second: Double,
+): Double {
+    fun pulse(
+        center: Double,
+        width: Double,
+        amount: Double,
+    ): Double {
+        val distance = abs(second - center)
+        return if (distance >= width) 0.0 else amount * (1 + cos(PI * distance / width)) / 2
+    }
+    val trend = 9 * sin(second / 70)
+    val variation = 3 * sin(second / 17) + 1.2 * sin(second / 8)
+    val changes =
+        pulse(76.0, 35.0, -14.0) + pulse(145.0, 40.0, 18.0) +
+            pulse(285.0, 35.0, -12.0) + pulse(470.0, 40.0, 16.0)
+    return when (metric) {
+        Metric.PACE -> 470 + trend + variation + changes
+        Metric.GAP -> 464 + trend * 0.7 + variation * 0.75 + changes * 0.8
+        Metric.CADENCE -> 168 - (trend + changes) * 0.13 + 0.6 * sin(second / 17) + 0.25 * sin(second / 8)
+        Metric.ELEVATION -> 12 + 3 * sin(second / 65) + sin(second / 17)
+        Metric.HEART_RATE -> 145 + second / 60 + 1.5 * sin(second / 70) + 0.3 * sin(second / 17)
+    }
+}
+
 @Composable
-private fun Metrics(modifier: Modifier) {
+private fun Metrics(
+    modifier: Modifier,
+    data: ChartData = chartData,
+    initialSeconds: Double = 14.0 * 60,
+) {
     // 14분 지점을 누른 채로 둔다.
-    val cursor = rememberChartCursorState(initial = 14.0 * 60)
+    val cursor = rememberChartCursorState(initial = initialSeconds)
     MetricDetailScreen(
-        state = MetricDetailUiState.Ready(chartData, heartRateRecorded = true),
+        state =
+            MetricDetailUiState.Ready(
+                data,
+                heartRateRecorded = true,
+                sourceLabel =
+                    when {
+                        data === longChartData -> "45분 가상 러닝 · 시간 이동·측정 끊김·일시정지 확인용"
+                        data === interruptedChartData -> "가상 러닝 데이터 · 1초 간격 · 고도 수준의 둥근 변화"
+                        else -> null
+                    },
+            ),
         onBack = {},
         cursor = cursor,
         modifier = modifier,

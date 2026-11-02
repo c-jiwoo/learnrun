@@ -81,15 +81,15 @@ class NavigationShellTest {
     }
 
     @Test
-    fun `MVP2 플래그를 켜면 친구 탭이 네 번째로 붙는다`() {
+    fun `MVP2 플래그를 켜면 친구 탭이 설정 앞에 붙는다`() {
         setShell(flags = AppFeatureFlags(friendsEnabled = true))
 
         assertEquals(
             listOf(
                 string(R.string.tab_stage),
                 string(R.string.tab_records),
-                string(R.string.tab_settings),
                 string(R.string.tab_friends),
+                string(R.string.tab_settings),
             ),
             tabLabels(),
         )
@@ -110,9 +110,9 @@ class NavigationShellTest {
 
         composeRule.onNodeWithTag(NavigationTestTags.STAGE_HOME).assertIsDisplayed()
         composeRule.onNodeWithText("현재 스테이지 5").assertIsDisplayed()
-        // 이번 주 몇 번째 회차인지는 섬을 눌러 연 단계 시트에서 본다.
+        // 섬을 누르면 그 스테이지 시트가 열린다.
         composeRule.onNodeWithTag("stage_node_current").performClick()
-        composeRule.onNodeWithText("이번 주 1번째").assertIsDisplayed()
+        composeRule.onNodeWithTag("stage_start_run").assertExists()
         composeRule.onNodeWithTag(NavigationTestTags.STAGE_LOCKED).assertDoesNotExist()
     }
 
@@ -206,5 +206,19 @@ class NavigationShellTest {
         composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.RECORDS)).performClick()
 
         assertTrue(bounds(NavigationTestTags.RECORDS_REASSESS).bottom <= islandTop())
+    }
+
+    @Test
+    fun `설정 하위 화면에서는 하단 탭을 숨기고 설정 목록으로 돌아오면 다시 보여 준다`() {
+        setShell()
+
+        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.SETTINGS)).performClick()
+        composeRule.scrollAboveNavIsland(SettingsTestTags.item(SettingsItem.CONSENT)).performClick()
+
+        assertEquals(emptyList<String>(), tabLabels())
+
+        composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+
+        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.SETTINGS)).assertIsSelected()
     }
 }

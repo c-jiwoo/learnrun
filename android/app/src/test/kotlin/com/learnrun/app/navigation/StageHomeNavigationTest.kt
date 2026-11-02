@@ -71,7 +71,6 @@ class StageHomeNavigationTest {
         composeRule.runOnIdle { reader.publish(readyStagePlan()) }
         composeRule.onNodeWithTag("stage_current_stage").assertTextContains("5", substring = true)
         openSheet("stage_node_current")
-        composeRule.onNodeWithTag("stage_weekly_progress").assertTextContains("1번째", substring = true)
         composeRule.onNodeWithTag("stage_next_goal").assertTextContains("20", substring = true)
     }
 
@@ -84,7 +83,6 @@ class StageHomeNavigationTest {
         composeRule.onNodeWithTag("stage_current_stage").assertTextContains("6", substring = true)
         // 오늘 추천 회차(기록 도전) 섬을 눌러 단계 시트를 연다.
         openSheet("stage_node_next")
-        composeRule.onNodeWithTag("stage_weekly_progress").assertTextContains("3번째", substring = true)
         composeRule.onNodeWithTag("stage_next_kind").assertTextContains("기록 도전", substring = true)
         composeRule.onNodeWithTag("stage_next_goal").assertTextContains("24", substring = true)
     }
@@ -265,7 +263,7 @@ class StageHomeNavigationTest {
 
     private fun openStageStart() {
         if (composeRule.onAllNodesWithTag("stage_start_run").fetchSemanticsNodes().isEmpty()) openSheet("stage_node_current")
-        composeRule.onNodeWithTag("stage_start_run").performScrollTo().performClick()
+        composeRule.onNodeWithTag("stage_start_run").performClick()
     }
 
     private class Drafts : PreRunDraftRepository {
