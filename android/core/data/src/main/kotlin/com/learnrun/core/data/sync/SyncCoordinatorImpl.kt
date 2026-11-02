@@ -823,7 +823,10 @@ class SyncCoordinatorImpl(
                     )
             }
         for (chunk in sendable.chunked(MAX_BATCH)) {
-            sendRunChunk(db, db.outboxDao().getAll(chunk.map { it.mutationId }), result)
+            // 전송은 [mutex] 안에서만 돌아 고른 뒤 다른 전송이 행을 바꾸지 않는다. ack 반영 등으로 상태가 바뀐 행은 다시 걸러 낸다.
+            val fresh = db.outboxDao().getAll(chunk.map { it.mutationId }).filter { it.isSendable() }
+            if (fresh.isEmpty()) continue
+            sendRunChunk(db, fresh, result)
             if (result.stopped) break
         }
         return sendable.size

@@ -339,6 +339,36 @@ class JudgementObserverTest {
         }
 
     @Test
+    fun `판정하지 못한 기록은 입력 지문이 같으면 다시 보지 않고 입력이 바뀌면 다시 판정한다`() =
+        runBlocking {
+            seed()
+            val run = stageRun(100)
+            store(run)
+            val calls = AtomicInteger()
+            val wrapped =
+                object : StageRepository by repository {
+                    override suspend fun finalizeJudgement(
+                        runId: Id,
+                        result: StageDecision,
+                    ): DomainResult<Unit> {
+                        if (runId == RunFixtures.runId(999)) return repository.finalizeJudgement(runId, result)
+                        calls.incrementAndGet()
+                        return DomainResult.Failure(DomainError.Conflict("MISMATCH"))
+                    }
+                }
+            applier(wrapped).install()
+            marker()
+            assertEquals(1, calls.get())
+            // 입력 전체 대신 지문을 들고 있어도 같은 값의 쓰기는 새 작업이 아니다.
+            store(run)
+            marker()
+            assertEquals(1, calls.get())
+            store(run.copy(tracking = run.tracking.copy(distanceMeters = run.tracking.distanceMeters + 1.0)))
+            marker()
+            assertEquals(2, calls.get())
+        }
+
+    @Test
     fun `없는 사다리와 잘못 복원된 상태는 타이머 없이 실제 수정 알림을 기다린다`() =
         runBlocking {
             seed(ladder = false)
