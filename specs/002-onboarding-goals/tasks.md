@@ -143,6 +143,7 @@ Epic: S15P31E104-111
 - [x] T054 [US3] 서버 `OnboardingProgressService`에 `COMPLETED` 저장 시 프로필 필수 값 검사(422 `ONBOARDING_INCOMPLETE`)를 더한다 (server/src/main/java/com/learnrun/onboarding/OnboardingProgressService.java)
 - [x] T055 [US3] 완료 뒤 `OnboardingCompleted` 이벤트를 한 번 내보내고, `LearnRunNavHost.kt`가 001 권한 설명 → 001 배터리 안내 → 005 측정 모드 시작 화면 순서로 보낸다. 002는 `ReminderStepViewModel.completed`를 한 번 내보내 graph의 `onCompleted`를 부르는 데까지 하고(T051), `onCompleted`의 이동 순서는 001 T154로 넘긴다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/OnboardingNavGraph.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 - [x] T056 [US3] `app` 모듈에서 `observeCompleted()`가 false면 stage 홈·측정 시작·러닝 시작 진입을 `onboarding/{resume}`으로 돌리고 "온보딩을 마쳐요"를 보여 준다(FR-024). 001 `app` 내비게이션 소유라 001 T157로 넘기고, 002는 `OnboardingRepository.observeCompleted()`를 제공한다(T053) (android/app/src/main/kotlin/com/learnrun/app/navigation/OnboardingGate.kt)
+- [x] T160 [US3] 주간 빈도 화면에서 2·3·4·5 눈금 줄과 "이번 주에 깃발 n개를 모아요" 카드를 빼고 −/+ 키와 범위 안내만 남긴다. 범위 2~5회는 그대로다 (T050 변경) (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/frequency/FrequencyScreen.kt) (S15P31E104-364)
 
 **Checkpoint**: 경험부터 알림 단계까지 온보딩 전체를 마칠 수 있고 미완료 사용자는 러닝을 시작하지 못한다(앱 graph 등록·완료 뒤 이동은 001 T154, 미완료 사용자 진입 차단은 001 T157이 끝나야 앱에서 확인된다)
 
