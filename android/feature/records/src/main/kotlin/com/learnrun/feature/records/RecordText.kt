@@ -46,17 +46,18 @@ internal fun judgementTextRes(status: JudgementStatus): Int? =
     }
 
 /**
- * 004 승급 반영 결과의 승급 줄 문구(DEC-011-10). 기록 도전은 승급함·승급 안 함, 그 밖은 승급 대상 아님이다.
+ * 004 승급 반영 결과의 승급 줄 문구(DEC-011-10). 상세와 성장세가 같이 쓴다.
+ * 기록 도전은 승급함·승급 안 함, 그 밖의 run이나 004 판정이 `NOT_APPLICABLE`인 기록 도전은 승급 대상 아님이다.
  * 기록 도전의 004 판정이 대기 중이면 승급 여부가 정해지지 않았으므로 null이다.
  */
 @StringRes
 internal fun promotionTextRes(
-    challenge: Boolean,
+    kind: RunKind,
     status: JudgementStatus,
     promotionApplied: Boolean,
 ): Int? =
     when {
-        !challenge -> R.string.record_promotion_not_applicable
+        kind != RunKind.CHALLENGE || status == JudgementStatus.NOT_APPLICABLE -> R.string.record_promotion_not_applicable
         status == JudgementStatus.PENDING -> null
         promotionApplied -> R.string.record_promotion_applied
         else -> R.string.record_promotion_not_applied

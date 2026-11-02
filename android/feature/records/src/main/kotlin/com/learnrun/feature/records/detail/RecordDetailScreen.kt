@@ -228,7 +228,7 @@ private fun DetailContent(
             "목표 페이스로 달린 시간 ${report?.inRangeTimeRatio?.let { "${InRangeRatioCalculator.displayPercent(it)}%" } ?: "측정 안 됨"}",
         )
         detail.verdict?.let { RecordsMessage(stringResource(R.string.record_verdict_line, stringResource(verdictTextRes(it)))) }
-        promotionTextRes(detail.kind == RunKind.CHALLENGE, detail.judgement.status, detail.judgement.promotionApplied)?.let {
+        promotionTextRes(detail.kind, detail.judgement.status, detail.judgement.promotionApplied)?.let {
             RecordsMessage(stringResource(it))
         }
         detail.targetDistance?.let { target ->

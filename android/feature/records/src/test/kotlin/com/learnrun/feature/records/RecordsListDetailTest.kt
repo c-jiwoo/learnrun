@@ -357,6 +357,8 @@ class RecordsListDetailTest {
                     listOf("판정 실패", "승급 대상 아님"),
                 Triple(RunKind.CHALLENGE, JudgementStatus.PASSED to true, RecordVerdict.PASSED) to listOf("판정 통과", "승급함"),
                 Triple(RunKind.CHALLENGE, JudgementStatus.FAILED to false, RecordVerdict.FAILED) to listOf("판정 실패", "승급 안 함"),
+                // 판정 줄이 없는 기록 도전에는 "승급 안 함"을 보이지 않는다.
+                Triple(RunKind.CHALLENGE, JudgementStatus.NOT_APPLICABLE to false, null) to listOf("승급 대상 아님"),
                 Triple(RunKind.INTERVAL, JudgementStatus.NOT_APPLICABLE to false, RecordVerdict.PASSED) to
                     listOf("판정 통과", "승급 대상 아님"),
                 Triple(RunKind.ASSESSMENT, JudgementStatus.NOT_APPLICABLE to false, null) to listOf("승급 대상 아님"),
@@ -380,6 +382,7 @@ class RecordsListDetailTest {
             expected.forEach(::visible)
             if (verdict == null) compose.onNodeWithText("판정 ", substring = true).assertDoesNotExist()
             compose.onNodeWithText("판정 대상 아님").assertDoesNotExist()
+            if (verdict == null) compose.onNodeWithText("승급 안 함").assertDoesNotExist()
             compose.onNodeWithText("저장된 통과", substring = true).assertDoesNotExist()
         }
     }

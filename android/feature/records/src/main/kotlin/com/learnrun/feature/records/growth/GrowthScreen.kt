@@ -33,6 +33,7 @@ import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.JudgementStatus
+import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.stage.AssessmentConfiguration
 import com.learnrun.core.domain.records.GrowthMetric
 import com.learnrun.core.domain.records.GrowthPoint
@@ -306,8 +307,11 @@ private fun PointDetails(point: GrowthPoint) {
     RecordsMessage("도전 목표 ${goalText(point.challengeGoal)}")
     val judgement = judgementTextRes(point.judgementState)?.let { stringResource(it) }
     val promotion =
-        promotionTextRes(point.judgementState != JudgementStatus.NOT_APPLICABLE, point.judgementState, point.promotionApplied)
-            ?.let { stringResource(it) }
+        promotionTextRes(
+            if (point.judgementState == JudgementStatus.NOT_APPLICABLE) RunKind.ASSESSMENT else RunKind.CHALLENGE,
+            point.judgementState,
+            point.promotionApplied,
+        )?.let { stringResource(it) }
     RecordsMessage(listOfNotNull(judgement, promotion).joinToString(" · "))
 }
 
