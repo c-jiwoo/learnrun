@@ -1,6 +1,7 @@
 package com.learnrun.wear.run
 
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
+import com.learnrun.wear.connection.WearStartFailure
 import com.learnrun.wear.sensor.WearSensorSample
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -9,6 +10,31 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class PhoneWatchDisplayTest {
+    @Test
+    fun `시작 ACK 실패 안내가 켜져도 심박 게이지와 기준을 유지한다`() {
+        display.start(200)
+        display.sample(heartRate(0, 150))
+        display.startAckDelivered(false)
+        display.pause(true)
+        display.tick()
+        assertTrue(display.state.value!!.startAckFailed)
+        assertEquals(200, display.state.value!!.maxHeartRateBpm)
+        assertEquals(0.75f, display.state.value!!.heartRateProgress)
+    }
+
+    @Test
+    fun `시작 실패로 기준을 지우고 다음 시작은 실패 안내 없이 새 기준을 쓴다`() {
+        display.start(200)
+        display.sample(heartRate(0, 150))
+        display.fail(WearStartFailure.SENSOR_START)
+        assertNull(display.state.value)
+        display.start(180)
+        assertNull(display.failure.value)
+        assertNull(display.state.value!!.heartRateProgress)
+        assertEquals(180, display.state.value!!.maxHeartRateBpm)
+        assertFalse(display.state.value!!.startAckFailed)
+    }
+
     @Test
     fun `현재 심박으로 링을 갱신하고 오래된 심박은 링도 비운다`() {
         display.start(200)
@@ -46,6 +72,35 @@ class PhoneWatchDisplayTest {
 
     private val bpm: Int?
         get() = display.state.value!!.heartRateBpm
+
+    @Test
+    fun `시작 실패 이유는 준비 안내와 구분해 남고 새 시작 때 지운다`() {
+        display.start()
+        display.fail(WearStartFailure.CALLBACK_REGISTRATION)
+        assertNull(display.state.value)
+        assertEquals(WearStartFailure.CALLBACK_REGISTRATION, display.failure.value)
+        display.finish()
+        assertEquals(WearStartFailure.CALLBACK_REGISTRATION, display.failure.value)
+        display.clearFailure()
+        assertNull(display.failure.value)
+        display.fail(WearStartFailure.SENSOR_START)
+        display.start()
+        assertNull(display.failure.value)
+    }
+
+    @Test
+    fun `시작 ACK만 실패하면 측정 표시를 지우지 않고 경고를 유지한다`() {
+        display.start()
+        display.startAckDelivered(false)
+        display.sample(heartRate(0, 150))
+        assertTrue(display.state.value!!.startAckFailed)
+        assertEquals(150, bpm)
+        display.startAckDelivered(true)
+        assertFalse(display.state.value!!.startAckFailed)
+        display.finish()
+        display.startAckDelivered(false)
+        assertNull(display.state.value)
+    }
 
     @Test
     fun `측정을 시작하기 전 샘플은 표시하지 않는다`() {

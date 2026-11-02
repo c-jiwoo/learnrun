@@ -9,11 +9,14 @@
 
 ## Wear OS 예외 (013)
 
-- PHONE_WATCH 심박 게이지(396)는 `현재 심박 / 휴대폰에서 받은 최대 심박`을 0~100%로 제한해 표시한다. 결측·유효시간 만료·신뢰 불가 심박이나 최대값 누락이면 채움 없이 바탕 링만 보인다. `WearHeartRateRing`의 바탕 #343A50, 심박 #FF609C, 안쪽 여백 8dp·선 두께 5dp는 제공된 `Learn Run_watch.zip`의 잠정 토큰이다. 395 디자인 통합 시 기존 고정 분홍 링을 이 게이지로 교체하며 링을 중복으로 그리지 않는다. 과강도 색 변경·진동은 이 범위가 아니다.
+- PHONE_WATCH 심박 게이지(396)는 `현재 심박 / 휴대폰에서 받은 최대 심박`을 0~100%로 제한해 표시한다. 결측·유효시간 만료·신뢰 불가 심박이나 최대값 누락이면 채움 없이 바탕 링만 보인다. 395의 공용 `WearScreenFrame`과 `WearScreenTokens`로 한 번만 그린다. 과강도 색 변경·진동은 이 범위가 아니다.
+- `Learn Run_watch.zip`(2026-10-30)의 원형 시안은 Wear 전용 `WearScreenTokens`로 적용한다. 배경은 #242A40 → #080B16, 기본 글자는 #FFFFFF, 보조 글자는 #B8C0DC, 비활성 글자는 #858997, 표면은 #292D3D다. 주요 버튼은 #484FFF → #704BFF, 강조 페이스는 #8097FF, 심박·빠름은 #FF609C, GPS 잡힘은 #30D99A, GPS 대기는 #FFAD45, 링 바탕은 #343A50이다. 색은 PNG 참고값이며 Figma 원본 토큰 확인 전까지 잠정값이다.
+- 워치 시안 간격은 기존 4·8·12dp를 쓰고, 원형 화면의 안전 여백은 가로 24dp·세로 28dp, 링 안쪽 여백은 8dp·두께 5dp, 주요 키 너비는 콘텐츠의 80%·최소 높이 48dp, 조작 키와 터치 영역은 48dp, 아이콘은 24dp로 둔다. 제목은 14sp, 본문·보조는 최소 11sp, 큰 심박은 46sp, 러닝 시간은 38sp, 준비 목표·요약 거리는 32sp, 보조 수치는 16sp를 쓴다. 시안보다 읽기 쉬운 최소 글자 크기와 터치 영역을 우선하며 작은 화면은 세로 스크롤을 허용한다.
 
 - `android/wear`는 작은 원형 화면과 Wear OS 터치 영역에 맞춰 Wear Compose Material 3의 `MaterialTheme`, `AppScaffold`, `Button`, `Text`를 사용한다. 휴대폰용 디오라마 키캡과 `LearnRunTheme`를 워치에 강제하지 않는다.
-- 워치의 색·타이포그래피·버튼 모양은 Wear `MaterialTheme` 기본 토큰을 우선한다. 현재 WearRunScreen의 가로 12dp·세로 8dp 바깥 여백, 8dp 본문 간격, 4dp 보조 항목 간격은 워치 전용 기준으로 허용한다. 새 크기·간격이 필요하면 이 문서에 먼저 정의하고 공용 워치 토큰으로 모은다.
+- 시안 적용 화면은 위 `WearScreenTokens`를 쓰고, 아직 시안을 적용하지 않은 화면은 Wear `MaterialTheme` 기본 토큰을 쓴다. 새 크기·간격이 필요하면 이 문서에 먼저 정의하고 공용 워치 토큰으로 모은다.
 - 같은 워치 UI를 여러 화면에서 쓰면 wear 모듈 안의 공용 컴포넌트로 묶는다. 휴대폰의 005·009·011과 워치 설정 화면은 아래 공용 UI·테마 토큰 규칙을 계속 따른다.
+- 러닝·일시정지 화면은 공용 프레임의 고정 조작 영역에 48dp 버튼을 두고 남은 영역의 정보만 스크롤한다. 거리·페이스는 같은 너비의 두 열에 배치하고 심박은 별도 한 줄로 표시한다. 원형 안전 여백과 글자·조작 크기는 기존 워치 토큰을 유지한다.
 - 워치 시안·실기기 확인 여부와 spec 우선으로 달라진 내용은 `docs/design/screens.md`에 남긴다.
 
 ## 공용 UI 우선
@@ -110,7 +113,7 @@ LearnRunTheme {
 | `glassLip` | #CDD6EC, 알파 95% |
 | `thumbLip` | #141A2E, 알파 16% |
 
-`scrim`은 시트 뒤 어둠막, `scrimSpotlight`는 홈 잠긴 지형 안내에서 섬 둘레만 밝히는 어둠막의 가장자리 색(홈 스테이지 시트는 어둠막을 쓰지 않는다), `glass`·`glassLip`은 하단 메뉴 아일랜드의 반투명 면과 lip, `thumbLip`은 스위치 손잡이 아래 lip이다.
+`scrim`은 시트 뒤 어둠막, `scrimSpotlight`는 섬 둘레만 밝히는 어둠막의 가장자리 색이다(홈은 잠긴 스테이지도 스테이지 시트로 보여 지금 이 색을 쓰는 화면은 없다), `glass`·`glassLip`은 하단 메뉴 아일랜드의 반투명 면과 lip, `thumbLip`은 스위치 손잡이 아래 lip이다.
 
 ### 선택·입력
 
@@ -499,11 +502,18 @@ tailnet 전용 어드민 웹(`web/app/(console)/admin`)은 Figma 시안 없이 �
 | `pulsePeriodMillis` | 1600ms | 현재 노드 링이 한 번 퍼지는 시간 |
 | `pulseSpread` | 10dp | 맥동 링이 퍼지는 거리 |
 | `pulseWidth` | 3dp | 맥동 링 선 두께 |
+| `stageSwipeDistance` | 150dp | 홈 섬을 끌어 한 스테이지 넘기는 거리 |
+| `stageFlingMillis` | 160ms | 손을 뗄 때 속도로 더 나아갈 거리를 내다보는 시간 |
+| `stageFlingMax` | 3 | 한 번 튕겨 넘어갈 수 있는 최대 스테이지 수 |
+| `stageEdgeResistance` | 0.3 | 스테이지 1 앞·마지막 스테이지 뒤로 끌 때 따라오는 비율 |
+| `stageSnapDamping` / `stageSnapStiffness` | 0.82 / 300 | 스테이지에 맞춰 멈추는 스프링(감쇠비·강성) |
+| `labelEnterOffset` / `labelEnterScale` | 8dp / 0.9 | 섬 이름표·깃발·추천 알약이 떠오를 때 올라오는 거리와 시작 배율 |
 
 - 화면 진입은 0.35초(`enter`) 동안 `enterOffset`만큼 아래에서 위로 올라오며 페이드한다. `Modifier.enterUp()`, 여러 요소는 `StaggeredColumn`을 쓴다.
 - 키캡은 lip 변화와 면 이동으로 눌림을 표현하고, 주요·보조 버튼(`LearnRunKeycapButton`)은 `pressScale`(0.97배) 축소를 함께 쓴다.
 - 섬처럼 떠 있는 그림은 `Modifier.floating()`, 현재 스테이지 노드는 `Modifier.pulseRing()`, 진행 값은 `animatedProgress()`를 쓴다(`component/Motion.kt`).
 - 로그인 첫 화면의 지형 넘기기(`TerrainPullback`)는 그림 안 움직임이라 위 토큰 대신 컴포넌트 안 상수를 쓴다. 지형 카드 10장이 2.4초씩 앞에 섰다가 마지막 0.34초에 왼쪽 아래 모서리를 축으로 -30° 돌며 빠지고, 패럴랙스는 먼 겹 24초·중간 8초·가까운 겹 3초에 한 칸씩 흐른다. 러너 한 걸음은 0.6초(우주 3초·0.5g)다. 모든 주기는 24초를 나누어떨어지게 맞춰 한 바퀴 돌 때 끊기지 않는다.
+- 홈 섬은 왼쪽·아래로 끌면 다음 스테이지, 오른쪽·위로 끌면 지난 스테이지로 옮겨 간다. 처음 움직인 축 하나만 따르고, `stageSwipeDistance`마다 한 스테이지를 넘긴다. 손을 떼면 `stageSnapDamping`·`stageSnapStiffness` 스프링으로 가까운 스테이지에 멈추고, 스테이지를 넘을 때마다 짧은 진동을 준다. 멈추거나 시트를 닫으면 이름표·깃발·추천 알약이 지금 섬, 오른쪽 위 섬, 왼쪽 아래 섬 순서로 `staggerMillis`씩 늦게 `enter` 동안 떠오른다.
 - 시트는 어둠막이 페이드하고 시트가 아래에서 올라온다(`LearnRunSheet`의 `visible`). 스위치·세그먼트·선택 카드·단계 진행 막대는 컴포넌트 안에서 전환 애니메이션을 한다.
 - 모션 값은 화면별로 하드코딩하지 않고 위 토큰을 쓴다. 없는 값은 이 표와 `LearnRunMotion.kt`에 먼저 추가한다.
 - 과한 애니메이션은 쓰지 않는다. 달리는 중 숫자와 상태를 읽는 데 방해가 되지 않게 한다.

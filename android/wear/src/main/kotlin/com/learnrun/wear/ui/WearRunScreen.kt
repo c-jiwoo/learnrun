@@ -1,23 +1,24 @@
 package com.learnrun.wear.ui
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.wear.compose.material3.Button
-import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.Text
+import androidx.compose.ui.graphics.Color
+import com.learnrun.core.domain.model.run.PauseKind
+import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.tracking.PaceState
 import com.learnrun.core.domain.tracking.RunSessionState
+import com.learnrun.core.domain.watch.WatchPrepEnvelope
 import com.learnrun.wear.R
+import com.learnrun.wear.connection.WearStartFailure
 import com.learnrun.wear.run.WearRecoveryPrompt
 import com.learnrun.wear.run.WearRunSnapshot
 import com.learnrun.wear.run.WearRunUiState
@@ -40,112 +41,177 @@ sealed interface WearRunAction {
     data object Continue : WearRunAction
 
     data object Discard : WearRunAction
+
+    data object DismissStartFailure : WearRunAction
 }
 
-/** WATCH 단독 달리기·PHONE_WATCH 심박 화면. 상태를 표시하고 조작을 전달하며 측정·위험 판정은 하지 않는다. */
+/** WATCH·PHONE_WATCH 화면. 표시값은 준비 snapshot과 측정 상태만 사용하고 시안 예시값은 넣지 않는다. */
 @Composable
 fun WearRunScreen(
     state: WearRunUiState,
     onAction: (WearRunAction) -> Unit,
 ) {
-    Box(Modifier.fillMaxSize()) {
-        if (state is WearRunUiState.PhoneWatch) WearHeartRateRing(state.heartRateProgress)
-        Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            when (state) {
-                is WearRunUiState.PhoneWatch -> {
-                    Text(
-                        text = stringResource(R.string.measuring_title),
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Text(
-                        text = stringResource(R.string.run_heart_rate, state.heartRateBpm?.toString() ?: "--"),
-                        style = MaterialTheme.typography.displaySmall,
-                    )
-                    Text(
-                        text = stringResource(if (state.paused) R.string.run_pause else R.string.run_phone_controls),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
+    when (state) {
+        is WearRunUiState.PhoneWatch -> {
+            PhoneWatch(state)
+        }
 
-                is WearRunUiState.NeedsLocation -> {
-                    NeedsLocation(state.pendingTransfers, onAction)
-                }
+        is WearRunUiState.Running -> {
+            Running(state.snapshot, state.durationAxis, onAction)
+        }
 
-                is WearRunUiState.NoPrep -> {
-                    NoPrep(state.pendingTransfers)
-                }
+        else -> {
+            WearScreenFrame {
+                when (state) {
+                    is WearRunUiState.StartFailed -> {
+                        WearLabel(stringResource(R.string.run_start_failed_title), WearScreenTokens.title, WearScreenTokens.text)
+                        WearLabel(stringResource(startFailureMessage(state.reason)))
+                        WearLabel(stringResource(R.string.run_start_failed_phone_retry))
+                        WearActionButton(stringResource(R.string.run_start_failed_dismiss), { onAction(WearRunAction.DismissStartFailure) })
+                    }
 
-                is WearRunUiState.Ready -> {
-                    Ready(state.gps, state.pendingTransfers, onAction)
-                }
+                    is WearRunUiState.NeedsLocation -> {
+                        WearLabel(stringResource(R.string.run_location_needed), WearScreenTokens.title, WearScreenTokens.text)
+                        PendingTransfers(state.pendingTransfers)
+                        WearActionButton(stringResource(R.string.run_location_allow), { onAction(WearRunAction.AllowLocation) })
+                    }
 
-                is WearRunUiState.Recovery -> {
-                    Recovery(state.prompt, onAction)
-                }
+                    is WearRunUiState.NoPrep -> {
+                        WearLabel(stringResource(R.string.run_no_prep_title), WearScreenTokens.title, WearScreenTokens.text)
+                        WearLabel(stringResource(R.string.run_no_prep))
+                        PendingTransfers(state.pendingTransfers)
+                    }
 
-                is WearRunUiState.Running -> {
-                    Running(state.snapshot, state.durationAxis, onAction)
-                }
+                    is WearRunUiState.Ready -> {
+                        Ready(state.prep, state.gps, state.pendingTransfers, onAction)
+                    }
 
-                is WearRunUiState.Summary -> {
-                    Summary(state.tracking, state.rejected)
+                    is WearRunUiState.Recovery -> {
+                        Recovery(state.prompt, onAction)
+                    }
+
+                    is WearRunUiState.Summary -> {
+                        Summary(state.tracking, state.rejected)
+                    }
+
+                    else -> {
+                        Unit
+                    }
                 }
             }
         }
     }
 }
 
+/** OS 권한 대화상자를 닫았을 때도 다시 요청할 수 있는 워치 전용 안내다. */
 @Composable
-private fun NoPrep(pendingTransfers: Int) {
-    Text(text = stringResource(R.string.run_no_prep), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
-    PendingTransfers(pendingTransfers)
+fun WearExercisePermissionScreen(onAllow: () -> Unit) {
+    WearScreenFrame {
+        WearSymbol(R.drawable.ic_wear_heart, WearScreenTokens.heart)
+        WearLabel(stringResource(R.string.run_exercise_permission_title), WearScreenTokens.title, WearScreenTokens.text)
+        WearLabel(stringResource(R.string.run_exercise_permission_body))
+        Spacer(Modifier.height(WearScreenTokens.gap))
+        WearActionButton(stringResource(R.string.run_permission_allow), onAllow)
+    }
 }
 
+/** 재요청이 거절돼도 사용자가 선택할 때만 설정 앱을 연다. */
 @Composable
-private fun NeedsLocation(
-    pendingTransfers: Int,
-    onAction: (WearRunAction) -> Unit,
+fun WearExercisePermissionSettingsScreen(
+    onOpenSettings: () -> Unit,
+    onDismiss: () -> Unit,
 ) {
-    PendingTransfers(pendingTransfers)
-    Text(text = stringResource(R.string.run_location_needed), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
-    Button(onClick = { onAction(WearRunAction.AllowLocation) }, modifier = Modifier.padding(top = 8.dp)) {
-        Text(text = stringResource(R.string.run_location_allow))
+    WearScreenFrame {
+        WearSymbol(R.drawable.ic_wear_heart, WearScreenTokens.heart)
+        WearLabel(stringResource(R.string.run_exercise_permission_title), WearScreenTokens.title, WearScreenTokens.text)
+        WearLabel(stringResource(R.string.run_exercise_settings_body))
+        WearActionButton(stringResource(R.string.run_exercise_settings_open), onOpenSettings)
+        WearActionButton(stringResource(R.string.run_exercise_settings_dismiss), onDismiss, primary = false)
+    }
+}
+
+internal fun startFailureMessage(failure: WearStartFailure): Int =
+    when (failure) {
+        WearStartFailure.PERMISSION -> R.string.run_start_failed_permission
+        WearStartFailure.PREPARATION -> R.string.run_start_failed_preparation
+        WearStartFailure.CALLBACK_REGISTRATION -> R.string.run_start_failed_callback
+        WearStartFailure.SENSOR_START -> R.string.run_start_failed_sensor
+        WearStartFailure.FOREGROUND_SERVICE -> R.string.run_start_failed_service
+    }
+
+@Composable
+private fun PhoneWatch(state: WearRunUiState.PhoneWatch) {
+    // 기준이나 최신 심박이 없으면 채움 없이 바탕 링만 표시한다.
+    WearScreenFrame(progress = state.heartRateProgress ?: 0f, accent = WearScreenTokens.heart) {
+        Row(horizontalArrangement = Arrangement.spacedBy(WearScreenTokens.smallGap), verticalAlignment = Alignment.CenterVertically) {
+            WearSymbol(R.drawable.ic_wear_smartphone, WearScreenTokens.secondary)
+            WearLabel(stringResource(R.string.run_phone_watch_title))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(WearScreenTokens.smallGap), verticalAlignment = Alignment.CenterVertically) {
+            WearSymbol(R.drawable.ic_wear_heart, WearScreenTokens.heart)
+            WearLabel(state.heartRateBpm?.toString() ?: "--", WearScreenTokens.heartNumber, WearScreenTokens.text)
+        }
+        WearLabel(stringResource(R.string.run_heart_rate_unit))
+        Spacer(Modifier.height(WearScreenTokens.gap))
+        WearLabel(stringResource(if (state.paused) R.string.run_phone_paused else R.string.run_phone_controls))
+        if (state.startAckFailed) {
+            WearLabel(stringResource(R.string.run_start_ack_failed), color = WearScreenTokens.warning)
+        }
     }
 }
 
 @Composable
 private fun PendingTransfers(count: Int) {
     if (count > 0) {
-        Text(
-            text = stringResource(R.string.run_pending_transfers, count),
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(top = 4.dp),
-        )
+        WearLabel(stringResource(R.string.run_pending_transfers, count), modifier = Modifier.padding(top = WearScreenTokens.smallGap))
     }
 }
 
 @Composable
 private fun Ready(
+    prep: WatchPrepEnvelope,
     gps: WearGpsState,
     pendingTransfers: Int,
     onAction: (WearRunAction) -> Unit,
 ) {
-    PendingTransfers(pendingTransfers)
+    val goal = prep.snapshot.preparedGoalSnapshot ?: prep.request.start.goalSnapshot
+    val kind =
+        stringResource(
+            if (prep.request.start.kind ==
+                RunKind.CHALLENGE
+            ) {
+                R.string.run_kind_challenge
+            } else {
+                R.string.run_kind_maintenance
+            },
+        )
+    WearLabel(goal?.stageNumber?.let { stringResource(R.string.run_stage, kind, it) } ?: kind)
+    val duration = goal?.goal?.durationMs
+    val distance = goal?.goal?.distanceMeters ?: prep.snapshot.targetDistanceMeters
+    WearLabel(
+        when {
+            duration != null -> stringResource(R.string.run_goal_minutes, duration / 60_000)
+            distance != null -> formatDistance(distance)
+            else -> stringResource(R.string.run_prepared_goal)
+        },
+        WearScreenTokens.goal,
+        WearScreenTokens.text,
+    )
+    prep.snapshot.targetPace?.let { pace ->
+        WearLabel(
+            stringResource(R.string.run_target_pace, formatPace(pace.fastSecPerKm), formatPace(pace.slowSecPerKm)),
+            color = WearScreenTokens.pace,
+        )
+    }
     val message =
         when (gps) {
             WearGpsState.SEARCHING -> R.string.run_gps_searching
             WearGpsState.READY -> R.string.run_gps_ready
             WearGpsState.UNAVAILABLE -> R.string.run_gps_unavailable
         }
-    Text(text = stringResource(message), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
-    Button(onClick = { onAction(WearRunAction.Start) }, enabled = gps == WearGpsState.READY, modifier = Modifier.padding(top = 8.dp)) {
-        Text(text = stringResource(R.string.run_start))
-    }
+    WearLabel(stringResource(message), color = if (gps == WearGpsState.READY) WearScreenTokens.success else WearScreenTokens.warning)
+    WearActionButton(stringResource(R.string.run_start), { onAction(WearRunAction.Start) }, enabled = gps == WearGpsState.READY)
+    PendingTransfers(pendingTransfers)
 }
 
 @Composable
@@ -153,12 +219,11 @@ private fun Recovery(
     prompt: WearRecoveryPrompt,
     onAction: (WearRunAction) -> Unit,
 ) {
-    Text(text = stringResource(R.string.run_recovery_ask), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
-    Text(text = "${formatDistance(prompt.distanceMeters)} · ${formatElapsed(prompt.elapsedMs)}", style = MaterialTheme.typography.bodySmall)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-        Button(onClick = { onAction(WearRunAction.Continue) }) { Text(text = stringResource(R.string.run_recovery_continue)) }
-        Button(onClick = { onAction(WearRunAction.Discard) }) { Text(text = stringResource(R.string.run_recovery_discard)) }
-    }
+    WearSymbol(R.drawable.ic_wear_rotate, WearScreenTokens.pace)
+    WearLabel(stringResource(R.string.run_recovery_ask), WearScreenTokens.title, WearScreenTokens.text)
+    WearLabel(stringResource(R.string.run_recovery_saved, formatElapsed(prompt.elapsedMs), formatDistance(prompt.distanceMeters)))
+    WearActionButton(stringResource(R.string.run_recovery_continue), { onAction(WearRunAction.Continue) })
+    WearActionButton(stringResource(R.string.run_recovery_discard), { onAction(WearRunAction.Discard) }, primary = false)
 }
 
 @Composable
@@ -167,31 +232,100 @@ private fun Running(
     durationAxis: Boolean,
     onAction: (WearRunAction) -> Unit,
 ) {
-    Text(text = formatDistance(snapshot.distanceMeters), style = MaterialTheme.typography.displaySmall)
-    val remaining =
+    val paused = snapshot.state == RunSessionState.PAUSED
+    val accent =
         when {
-            snapshot.goalCompleted -> stringResource(R.string.run_goal_done)
-            durationAxis && snapshot.remainingMs != null -> stringResource(R.string.run_remaining_time, formatElapsed(snapshot.remainingMs))
-            snapshot.remainingMeters != null -> stringResource(R.string.run_remaining_distance, formatDistance(snapshot.remainingMeters))
-            else -> formatElapsed(snapshot.elapsedMs)
+            paused -> WearScreenTokens.disabled
+            snapshot.paceState == PaceState.FAST -> WearScreenTokens.heart
+            else -> WearScreenTokens.primaryStart
         }
-    Text(text = remaining, style = MaterialTheme.typography.bodySmall)
-    Text(
-        text = stringResource(R.string.run_pace, formatPace(snapshot.currentPaceSecPerKm), paceLabel(snapshot.paceState)),
-        style = MaterialTheme.typography.bodyMedium,
-    )
-    Text(
-        text = stringResource(R.string.run_heart_rate, snapshot.heartRateBpm?.toString() ?: "--"),
-        style = MaterialTheme.typography.bodyMedium,
-    )
-    if (snapshot.signalLost) Text(text = stringResource(R.string.run_signal_lost), style = MaterialTheme.typography.bodySmall)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-        if (snapshot.state == RunSessionState.PAUSED) {
-            Button(onClick = { onAction(WearRunAction.Resume) }) { Text(text = stringResource(R.string.run_resume)) }
+    WearScreenFrame(
+        progress = runProgress(snapshot, durationAxis),
+        accent = accent,
+        controls = { RunningControls(paused, onAction) },
+    ) {
+        if (paused) {
+            WearSymbol(R.drawable.ic_wear_pause, WearScreenTokens.warning)
+            WearLabel(
+                stringResource(
+                    if (snapshot.pauseKind ==
+                        PauseKind.AUTO
+                    ) {
+                        R.string.run_auto_paused
+                    } else {
+                        R.string.run_pause
+                    },
+                ),
+                WearScreenTokens.title,
+                WearScreenTokens.text,
+            )
+            WearLabel(formatElapsed(snapshot.elapsedMs), WearScreenTokens.goal, WearScreenTokens.disabled)
+            if (snapshot.pauseKind == PauseKind.AUTO) WearLabel(stringResource(R.string.run_auto_resume_hint))
         } else {
-            Button(onClick = { onAction(WearRunAction.Pause) }) { Text(text = stringResource(R.string.run_pause)) }
+            val remaining = if (durationAxis) snapshot.remainingMs else null
+            WearLabel(stringResource(if (remaining != null) R.string.run_remaining_label else R.string.run_elapsed_label))
+            WearLabel(formatElapsed(remaining ?: snapshot.elapsedMs), WearScreenTokens.timer, WearScreenTokens.text)
+            if (snapshot.goalCompleted) {
+                WearLabel(stringResource(R.string.run_goal_done), color = WearScreenTokens.success)
+            } else {
+                WearLabel(
+                    paceLabel(snapshot.paceState),
+                    color =
+                        if (snapshot.paceState ==
+                            PaceState.FAST
+                        ) {
+                            WearScreenTokens.heart
+                        } else {
+                            WearScreenTokens.pace
+                        },
+                )
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(WearScreenTokens.gap)) {
+                Metric(formatDistance(snapshot.distanceMeters), stringResource(R.string.run_distance_label), modifier = Modifier.weight(1f))
+                Metric(
+                    formatPace(snapshot.currentPaceSecPerKm),
+                    stringResource(R.string.run_pace_label),
+                    WearScreenTokens.pace,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            WearLabel(stringResource(R.string.run_heart_rate, snapshot.heartRateBpm?.toString() ?: "--"))
+            if (!durationAxis &&
+                snapshot.remainingMeters != null
+            ) {
+                WearLabel(stringResource(R.string.run_remaining_distance, formatDistance(snapshot.remainingMeters)))
+            }
         }
-        Button(onClick = { onAction(WearRunAction.Finish) }) { Text(text = stringResource(R.string.run_finish)) }
+        if (snapshot.signalLost) WearLabel(stringResource(R.string.run_signal_lost), color = WearScreenTokens.warning)
+    }
+}
+
+@Composable
+private fun RunningControls(
+    paused: Boolean,
+    onAction: (WearRunAction) -> Unit,
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(WearScreenTokens.gap)) {
+        WearControlButton(
+            icon = if (paused) R.drawable.ic_wear_play else R.drawable.ic_wear_pause,
+            label = stringResource(if (paused) R.string.run_resume else R.string.run_pause),
+            primary = true,
+            onClick = { onAction(if (paused) WearRunAction.Resume else WearRunAction.Pause) },
+        )
+        WearControlButton(R.drawable.ic_wear_stop, stringResource(R.string.run_finish), onClick = { onAction(WearRunAction.Finish) })
+    }
+}
+
+@Composable
+private fun Metric(
+    value: String,
+    label: String,
+    color: Color = WearScreenTokens.text,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        WearLabel(value, WearScreenTokens.number, color)
+        WearLabel(label)
     }
 }
 
@@ -200,18 +334,34 @@ private fun Summary(
     tracking: Tracking,
     rejected: Boolean,
 ) {
-    Text(text = formatDistance(tracking.distanceMeters), style = MaterialTheme.typography.displaySmall)
-    Text(text = formatElapsed(tracking.elapsedMs), style = MaterialTheme.typography.bodyMedium)
-    Text(
-        text = stringResource(R.string.run_summary_pace, formatPace(tracking.averagePaceSecPerKm)),
-        style = MaterialTheme.typography.bodyMedium,
+    WearSymbol(R.drawable.ic_wear_check, if (rejected) WearScreenTokens.warning else WearScreenTokens.success)
+    WearLabel(formatDistance(tracking.distanceMeters), WearScreenTokens.goal, WearScreenTokens.text)
+    Row(horizontalArrangement = Arrangement.spacedBy(WearScreenTokens.gap)) {
+        Metric(formatElapsed(tracking.elapsedMs), stringResource(R.string.run_elapsed_label))
+        Metric(formatPace(tracking.averagePaceSecPerKm), stringResource(R.string.run_average_pace_label), WearScreenTokens.pace)
+    }
+    WearLabel(
+        stringResource(if (rejected) R.string.run_summary_rejected else R.string.run_summary_pending),
+        modifier = Modifier.padding(top = WearScreenTokens.gap),
     )
-    Text(
-        text = stringResource(if (rejected) R.string.run_summary_rejected else R.string.run_summary_pending),
-        textAlign = TextAlign.Center,
-        style = MaterialTheme.typography.bodySmall,
-        modifier = Modifier.padding(top = 8.dp),
-    )
+}
+
+/** 목표가 없는 달리기에 가짜 진행률을 만들지 않는다. */
+internal fun runProgress(
+    snapshot: WearRunSnapshot,
+    durationAxis: Boolean,
+): Float? {
+    if (snapshot.goalCompleted) return 1f
+    if (durationAxis) {
+        val total = snapshot.targetDurationMs?.takeIf { it > 0 } ?: return null
+        val remaining = snapshot.remainingMs ?: return null
+        return (1.0 - remaining.toDouble() / total).toFloat().coerceIn(0f, 1f)
+    }
+    val remaining = snapshot.remainingMeters
+    if (remaining == null) return null
+    val done = snapshot.distanceMeters
+    val total = done + remaining
+    return if (total > 0) (done / total).toFloat().coerceIn(0f, 1f) else 0f
 }
 
 @Composable
@@ -220,13 +370,8 @@ private fun paceLabel(state: PaceState?): String =
         PaceState.FAST -> stringResource(R.string.run_pace_fast)
         PaceState.IN_RANGE -> stringResource(R.string.run_pace_in_range)
         PaceState.SLOW -> stringResource(R.string.run_pace_slow)
-        null -> ""
+        null -> stringResource(R.string.run_pace_waiting)
     }
-
-@Composable
-private fun stringResource(id: Int): String =
-    androidx.compose.ui.res
-        .stringResource(id)
 
 @Composable
 private fun stringResource(
@@ -239,13 +384,11 @@ private fun stringResource(
 internal fun formatDistance(meters: Double): String = String.format(Locale.KOREA, "%.2f km", meters / 1_000)
 
 internal fun formatElapsed(ms: Long): String {
-    val totalSeconds = ms / 1_000
+    val totalSeconds = ms.coerceAtLeast(0) / 1_000
     val hours = totalSeconds / 3_600
     val minutes = totalSeconds % 3_600 / 60
     val seconds = totalSeconds % 60
-    return if (hours >
-        0
-    ) {
+    return if (hours > 0) {
         String.format(Locale.KOREA, "%d:%02d:%02d", hours, minutes, seconds)
     } else {
         String.format(Locale.KOREA, "%02d:%02d", minutes, seconds)
@@ -253,7 +396,7 @@ internal fun formatElapsed(ms: Long): String {
 }
 
 internal fun formatPace(secPerKm: Double?): String {
-    if (secPerKm == null || secPerKm <= 0) return "--'--\""
+    if (secPerKm == null || !secPerKm.isFinite() || secPerKm <= 0) return "--'--\""
     val total = secPerKm.toInt()
     return String.format(Locale.KOREA, "%d'%02d\"", total / 60, total % 60)
 }

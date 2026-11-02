@@ -28,6 +28,9 @@ class WatchPrepReceiver(
 ) {
     private val mutex = Mutex()
 
+    /** 다른 달리기 방식으로 출발하면 이전 WATCH 준비를 다시 사용하지 않는다. 실제 달리기 기록은 지우지 않는다. */
+    suspend fun invalidate(): DomainResult<Unit> = mutex.withLock { store.clear() }
+
     suspend fun receive(envelope: WatchPrepEnvelope): DomainResult<WatchPrepAck> =
         mutex.withLock {
             val valid = envelope.validateForStart(clock.now())

@@ -468,7 +468,14 @@ class SimulatorSession(
         origin: String = ObservationPublisher.ORIGIN_APP,
         options: RunOptions = RunOptions(),
     ): Active {
-        val timeline = VirtualTimeline(scenario.clock, startAtMs = startAtMs, initialSpeed = speed, wakeSettleMs = WAKE_SETTLE_MS)
+        val timeline =
+            VirtualTimeline(
+                scenario.clock,
+                startAtMs = startAtMs,
+                initialSpeed = speed,
+                wakeSettleMs = WAKE_SETTLE_MS,
+                handOffSettleMs = HAND_OFF_SETTLE_MS,
+            )
         val generator = InputGenerator(scenario, watchEnabled)
         // 재개 시각 전 입력은 공급하지 않지만 러너 이동·예약 이벤트 상태는 그대로 쌓는다.
         while ((generator.nextTickMs() ?: Long.MAX_VALUE) < startAtMs) generator.step()
@@ -925,8 +932,10 @@ class SimulatorSession(
     companion object {
         private const val TICK_MS = 50L
 
-        // 깨운 엔진 tick이 다음 1초 대기를 걸고 넘긴 입력을 다 처리할 때까지 진행을 미루는 상한(실제 시간). 넘기면 기다리지 않고 진행한다.
-        private const val WAKE_SETTLE_MS = 1_000L
+        // 진행을 미루는 상한(실제 시간). 깨운 엔진 tick이 다음 1초 대기를 걸 때까지와 넘긴 입력을 엔진이 다 처리할 때까지다.
+        // 음성 큐는 깨운 뒤 TTS를 기다려 다시 대기로 돌아오지 않으므로 깨운 코루틴 상한은 짧게 둔다. 길면 그동안 웹 갱신이 멈춘다(T120).
+        private const val WAKE_SETTLE_MS = 200L
+        private const val HAND_OFF_SETTLE_MS = 1_000L
 
         // 시작한 엔진이 첫 가상 대기를 걸 때까지 기다리는 상한(실제 시간)과 확인 간격
         private const val ENGINE_WAITER_MS = 3_000L
