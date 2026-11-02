@@ -12,6 +12,7 @@ import com.learnrun.core.domain.tracking.FinishReason
 import com.learnrun.core.domain.tracking.LocationFix
 import com.learnrun.core.domain.tracking.RunSessionState
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
+import com.learnrun.core.domain.watch.HeartRatePolicy
 import com.learnrun.core.domain.watch.WatchPrepEnvelope
 import com.learnrun.wear.connection.WearStartFailure
 import com.learnrun.wear.sensor.WearGpsState
@@ -42,7 +43,12 @@ sealed interface WearRunUiState {
         val heartRateBpm: Int?,
         val paused: Boolean,
         val startAckFailed: Boolean = false,
-    ) : WearRunUiState
+        val maxHeartRateBpm: Int? = null,
+        val heartRateTrusted: Boolean = true,
+    ) : WearRunUiState {
+        val heartRateProgress: Float?
+            get() = HeartRatePolicy.gaugeProgress(heartRateBpm, maxHeartRateBpm, heartRateTrusted)
+    }
 
     /** 오늘의 유효한 준비값이 없거나 이미 사용했다. 휴대폰에서 다시 준비하도록 안내한다(US6-11). */
     data class NoPrep(

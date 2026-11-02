@@ -13,7 +13,19 @@ import com.learnrun.wear.run.WearRunUiState
 @Preview(device = "id:wearos_small_round", showSystemUi = true)
 @Composable
 private fun PhoneWatchPreview() {
-    MaterialTheme { WearRunScreen(WearRunUiState.PhoneWatch(152, false), {}) }
+    MaterialTheme { WearRunScreen(WearRunUiState.PhoneWatch(152, false, maxHeartRateBpm = 200), {}) }
+}
+
+@Preview(device = "id:wearos_small_round", showSystemUi = true)
+@Composable
+private fun PhoneWatchMissingHeartRatePreview() {
+    MaterialTheme { WearRunScreen(WearRunUiState.PhoneWatch(null, false, maxHeartRateBpm = 200), {}) }
+}
+
+@Preview(device = "id:wearos_small_round", showSystemUi = true)
+@Composable
+private fun PhoneWatchFullGaugePreview() {
+    MaterialTheme { WearRunScreen(WearRunUiState.PhoneWatch(210, false, maxHeartRateBpm = 200), {}) }
 }
 
 @Preview(device = "id:wearos_small_round", showSystemUi = true)

@@ -141,8 +141,8 @@ internal fun startFailureMessage(failure: WearStartFailure): Int =
 
 @Composable
 private fun PhoneWatch(state: WearRunUiState.PhoneWatch) {
-    // 이 링은 심박 영역·목표 달성률이 아닌 심박 측정 화면의 장식이다.
-    WearScreenFrame(progress = 1f, accent = WearScreenTokens.heart) {
+    // 기준이나 최신 심박이 없으면 채움 없이 바탕 링만 표시한다.
+    WearScreenFrame(progress = state.heartRateProgress ?: 0f, accent = WearScreenTokens.heart) {
         Row(horizontalArrangement = Arrangement.spacedBy(WearScreenTokens.smallGap), verticalAlignment = Alignment.CenterVertically) {
             WearSymbol(R.drawable.ic_wear_smartphone, WearScreenTokens.secondary)
             WearLabel(stringResource(R.string.run_phone_watch_title))

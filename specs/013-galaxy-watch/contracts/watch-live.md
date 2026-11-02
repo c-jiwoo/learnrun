@@ -19,6 +19,10 @@ interface WatchLiveData {
 
 phone은 `START_MEASUREMENT`, `PAUSE`, `RESUME`, `FINISH`를 `runId`와 `commandSeq`로 보낸다. watch는 같은 seq를 중복 적용하지 않고 처리 결과를 ACK한다.
 
+- protocol 1.1의 시작 명령에는 선택적 `maxHeartRateBpm: Int?`를 추가한다. phone은 프로필 생년과 현재 기기 연도로 `HeartRatePolicy`의 220−나이를 계산하며 생년이 없으면 기존 기본값 190을 보낸다. 생년 원본은 전송하지 않는다.
+- 구버전 phone이 최대값을 생략하면 watch는 게이지를 비운다. 구버전 watch는 새 필드를 무시하고 기존 측정을 계속한다. 양수 아닌 최대값은 명령 검증에서 거절한다.
+- 최대값은 새 시작 때만 교체하고 중복·거절된 명령은 표시 기준을 바꾸지 않는다. 워치는 최신 유효·신뢰 가능 심박으로 비율을 계산하고 0~1로 제한한다. 결측·만료 값은 링을 채우지 않는다. 최대값은 측정·기록·과강도 판정 기준을 변경하지 않는 표시용 값이다.
+
 - 006은 PHONE_WATCH 기록을 만들기 전에 013 `WatchMeasurementStarter.confirm`을 부른다. 013은 runId를 미리 발급하고 시각 보정·시작 명령을 보낸 뒤 ACK를 기다린다.
 - 시작 ACK가 10초 안에 없으면 같은 runId로 방식만 `PHONE`(위치는 프로필 기본값, 없으면 `POCKET`)으로 바꾼 요청을 돌려주고, 006은 그 요청으로 기록을 만들고 한 번 안내한다. 001 start 영역은 처음 저장한 뒤 바꾸지 않는다.
 - 전환한 run은 실시간 수신을 열지 않아 늦게 도착한 watch 샘플을 저장하지 않는다. 늦게 측정을 시작한 watch에는 `FINISH`를 보낸다.
