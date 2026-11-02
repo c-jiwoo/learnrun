@@ -224,10 +224,14 @@ class WearWatchRuntime private constructor(
             get() = streamingRunId.takeIf { streaming?.isActive == true }
 
         override suspend fun start() {
+            start(maxHeartRateBpm = null)
+        }
+
+        override suspend fun start(maxHeartRateBpm: Int?) {
             val runId = checkNotNull(applier.runId)
             streaming?.cancel()
             streamingRunId = runId
-            phoneWatchDisplay.start()
+            phoneWatchDisplay.start(maxHeartRateBpm)
             // 센서가 첫 값을 내기 전에 구독을 마친다.
             streaming =
                 scope.launch(start = CoroutineStart.UNDISPATCHED) {

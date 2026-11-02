@@ -72,6 +72,8 @@ phone은 연결 시 계산한 시각 오프셋으로 기존 `WatchLiveSample.ela
 
 각 명령은 `runId`, 증가하는 `commandSeq`, protocol version을 가진다. watch는 같은 명령을 중복 적용하지 않는다.
 
+protocol 1.1의 `START_MEASUREMENT`에는 선택적 `maxHeartRateBpm: Int?`(양수)를 포함한다. phone의 기존 나이 기반 정책으로 계산하며 생년 미입력 시 190이다. watch의 PHONE_WATCH 표시 상태는 이 최대값과 최신 심박의 신뢰 상태를 보관하고, `heartRateProgress`를 0~1 또는 결측(null)으로 계산한다. 종료·새 시작 때 이전 표시 기준을 버리고 구버전 명령에서 누락된 최대값을 임의로 복원하지 않는다.
+
 ## 6. WatchAccountCommand와 PendingWatchDeletion
 
 탈퇴는 특정 run의 수명주기와 무관하므로 `WatchRunCommand`와 분리한다.

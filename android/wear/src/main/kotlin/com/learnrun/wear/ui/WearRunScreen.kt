@@ -1,6 +1,7 @@
 package com.learnrun.wear.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,56 +42,59 @@ sealed interface WearRunAction {
     data object Discard : WearRunAction
 }
 
-/** WATCH 단독 달리기 화면(013 US6, T041). 상태마다 한 화면이다. */
+/** WATCH 단독 달리기·PHONE_WATCH 심박 화면. 상태를 표시하고 조작을 전달하며 측정·위험 판정은 하지 않는다. */
 @Composable
 fun WearRunScreen(
     state: WearRunUiState,
     onAction: (WearRunAction) -> Unit,
 ) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        when (state) {
-            is WearRunUiState.PhoneWatch -> {
-                Text(
-                    text = stringResource(R.string.measuring_title),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Text(
-                    text = stringResource(R.string.run_heart_rate, state.heartRateBpm?.toString() ?: "--"),
-                    style = MaterialTheme.typography.displaySmall,
-                )
-                Text(
-                    text = stringResource(if (state.paused) R.string.run_pause else R.string.run_phone_controls),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
+    Box(Modifier.fillMaxSize()) {
+        if (state is WearRunUiState.PhoneWatch) WearHeartRateRing(state.heartRateProgress)
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            when (state) {
+                is WearRunUiState.PhoneWatch -> {
+                    Text(
+                        text = stringResource(R.string.measuring_title),
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        text = stringResource(R.string.run_heart_rate, state.heartRateBpm?.toString() ?: "--"),
+                        style = MaterialTheme.typography.displaySmall,
+                    )
+                    Text(
+                        text = stringResource(if (state.paused) R.string.run_pause else R.string.run_phone_controls),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
 
-            is WearRunUiState.NeedsLocation -> {
-                NeedsLocation(state.pendingTransfers, onAction)
-            }
+                is WearRunUiState.NeedsLocation -> {
+                    NeedsLocation(state.pendingTransfers, onAction)
+                }
 
-            is WearRunUiState.NoPrep -> {
-                NoPrep(state.pendingTransfers)
-            }
+                is WearRunUiState.NoPrep -> {
+                    NoPrep(state.pendingTransfers)
+                }
 
-            is WearRunUiState.Ready -> {
-                Ready(state.gps, state.pendingTransfers, onAction)
-            }
+                is WearRunUiState.Ready -> {
+                    Ready(state.gps, state.pendingTransfers, onAction)
+                }
 
-            is WearRunUiState.Recovery -> {
-                Recovery(state.prompt, onAction)
-            }
+                is WearRunUiState.Recovery -> {
+                    Recovery(state.prompt, onAction)
+                }
 
-            is WearRunUiState.Running -> {
-                Running(state.snapshot, state.durationAxis, onAction)
-            }
+                is WearRunUiState.Running -> {
+                    Running(state.snapshot, state.durationAxis, onAction)
+                }
 
-            is WearRunUiState.Summary -> {
-                Summary(state.tracking, state.rejected)
+                is WearRunUiState.Summary -> {
+                    Summary(state.tracking, state.rejected)
+                }
             }
         }
     }

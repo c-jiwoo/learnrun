@@ -70,6 +70,7 @@ class PhoneWatchSessionBridgeTest {
             ids,
             elapsedRealtimeNanos = { currentTime * 1_000_000 },
             onClockSynced = { runId, _ -> synced += runId },
+            clock = clock,
         )
 
     private fun request(): RunStartRequest =
@@ -78,6 +79,29 @@ class PhoneWatchSessionBridgeTest {
         )
 
     private val sentCommands get() = watch.sent.filterIsInstance<WatchRunCommand>().map { it.type }
+
+    @Test
+    fun `시작 명령은 프로필 생년으로 계산한 최대 심박만 전송한다`() =
+        runTest {
+            profiles.patch(ProfilePatch(birthYear = Patch.Set(1986)))
+            assertFalse(bridge().confirm(request()).fellBack)
+            val start = watch.sent.filterIsInstance<WatchRunCommand>().single()
+            assertEquals(180, start.maxHeartRateBpm)
+        }
+
+    @Test
+    fun `생년이 없으면 기존 기본 최대 심박 190을 전송한다`() =
+        runTest {
+            profiles.patch(ProfilePatch(birthYear = Patch.Set(null)))
+            assertFalse(bridge().confirm(request()).fellBack)
+            assertEquals(
+                190,
+                watch.sent
+                    .filterIsInstance<WatchRunCommand>()
+                    .single()
+                    .maxHeartRateBpm,
+            )
+        }
 
     @Test
     @OptIn(ExperimentalCoroutinesApi::class)
