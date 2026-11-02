@@ -12,6 +12,7 @@ import com.learnrun.core.domain.records.GrowthView
 import com.learnrun.core.domain.records.RecordCalories
 import com.learnrun.core.domain.records.RecordDetail
 import com.learnrun.core.domain.records.RecordListItem
+import com.learnrun.core.domain.records.RecordVerdictRule
 import com.learnrun.core.domain.records.RecordsReadRepository
 import com.learnrun.core.domain.records.ResultSeenRepository
 import com.learnrun.core.domain.records.TargetDistanceState
@@ -56,6 +57,14 @@ internal fun detailOf(
             },
         report = run.report,
         judgement = run.judgement,
+        verdict =
+            RecordVerdictRule.verdict(
+                run.kind,
+                run.judgement.status,
+                run.report != null,
+                run.report?.passed,
+                run.tracking.intervalSummary?.passed,
+            ),
         targetDistance = if (run.start.axis == Axis.RECORD) TargetDistanceState.Calculating else null,
         feedback = fixture.feedback[run.id] ?: FeedbackView.Waiting,
         xpEntries = fixture.xpEntries[run.id].orEmpty(),
@@ -74,7 +83,7 @@ internal fun listItem(detail: RecordDetail): RecordListItem =
         true,
         detail.notUploaded,
         detail.assessment,
-        detail.judgement.status,
+        detail.verdict,
     )
 
 internal class UiRecordsRepository(

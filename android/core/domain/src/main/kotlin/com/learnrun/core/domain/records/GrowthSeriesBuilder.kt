@@ -203,6 +203,7 @@ class GrowthSeriesBuilder {
             if (metric == GrowthMetric.RECORD_ESTIMATE) measurement?.distanceMeters else null,
             localDate = run.start.localDate,
             zoneId = run.start.zoneId,
+            runKind = run.kind,
         )
     }
 }

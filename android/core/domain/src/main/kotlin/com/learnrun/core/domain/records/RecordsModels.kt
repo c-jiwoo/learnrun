@@ -169,7 +169,8 @@ data class RecordListItem(
     val isNewResult: Boolean,
     val notUploaded: Boolean,
     val assessment: RecordAssessment?,
-    val judgementBadge: JudgementStatus?,
+    /** 결과 화면과 같은 기준의 판정([RecordVerdictRule]). 측정이거나 값이 없으면 null이다. */
+    val verdict: RecordVerdict?,
 )
 
 data class RunCadenceSummary(
@@ -233,6 +234,8 @@ data class RecordDetail(
     val durationAxis: DurationAxisDetail?,
     val report: Report?,
     val judgement: Judgement,
+    /** 결과 화면과 같은 기준의 판정([RecordVerdictRule]). 머리 배지와 판정 줄에 쓴다. */
+    val verdict: RecordVerdict?,
     val targetDistance: TargetDistanceState?,
     val feedback: FeedbackView,
     val xpEntries: List<RecordXpEntry>,
@@ -317,6 +320,8 @@ data class GrowthPoint(
     val estimateSourceDistanceMeters: Double?,
     val localDate: LocalDate? = null,
     val zoneId: ZoneId? = null,
+    /** 원본 run 종류. 승급 줄은 판정 상태가 아니라 이 값으로 기록 도전 여부를 정한다(DEC-011-10). */
+    val runKind: RunKind,
 ) {
     val metric: GrowthMetric get() = seriesKey.metric
 }
