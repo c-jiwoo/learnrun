@@ -1,6 +1,7 @@
 package com.learnrun.wear.run
 
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
+import com.learnrun.wear.connection.WearStartFailure
 import com.learnrun.wear.sensor.WearSensorSample
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,12 +15,15 @@ class PhoneWatchDisplay(
 ) {
     private val mutable = MutableStateFlow<WearRunUiState.PhoneWatch?>(null)
     val state = mutable.asStateFlow()
+    private val startFailure = MutableStateFlow<WearStartFailure?>(null)
+    val failure = startFailure.asStateFlow()
     private var latest: WearSensorSample? = null
 
     @Synchronized
-    fun start() {
+    fun start(maxHeartRateBpm: Int? = null) {
+        startFailure.value = null
         latest = null
-        mutable.value = WearRunUiState.PhoneWatch(null, paused = false)
+        mutable.value = WearRunUiState.PhoneWatch(null, paused = false, maxHeartRateBpm = maxHeartRateBpm?.takeIf { it > 0 })
     }
 
     @Synchronized
@@ -40,7 +44,7 @@ class PhoneWatchDisplay(
                 ?.takeIf {
                     now - it.elapsedRealtimeNanos in 0..TrackingRuleConfig.DEFAULT.heartRateRecentMs * NANOS_PER_MS
                 }?.heartRateBpm
-        mutable.value = current.copy(heartRateBpm = bpm)
+        mutable.value = current.copy(heartRateBpm = bpm, heartRateTrusted = latest?.trusted == true)
     }
 
     @Synchronized
@@ -52,6 +56,22 @@ class PhoneWatchDisplay(
     fun finish() {
         latest = null
         mutable.value = null
+    }
+
+    @Synchronized
+    fun fail(reason: WearStartFailure) {
+        finish()
+        startFailure.value = reason
+    }
+
+    @Synchronized
+    fun clearFailure() {
+        startFailure.value = null
+    }
+
+    @Synchronized
+    fun startAckDelivered(delivered: Boolean) {
+        mutable.value = mutable.value?.copy(startAckFailed = !delivered)
     }
 
     private companion object {

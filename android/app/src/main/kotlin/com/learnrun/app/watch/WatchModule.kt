@@ -191,6 +191,7 @@ abstract class WatchModule {
                 profiles = profiles,
                 ids = ids,
                 elapsedRealtimeNanos = monotonic::elapsedRealtimeNanos,
+                clock = clock,
                 onClockSynced = { runId, sync ->
                     clocks.saveClock(runId, WatchClockAnchor(sync.offsetNanos, monotonic.elapsedRealtimeNanos(), clock.now()))
                 },

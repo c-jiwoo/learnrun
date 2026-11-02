@@ -1,7 +1,9 @@
 package com.learnrun.core.data.watch
 
+import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.IdGenerator
+import com.learnrun.core.domain.common.SystemClock
 import com.learnrun.core.domain.model.PhonePosition
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.RunMode
@@ -11,6 +13,7 @@ import com.learnrun.core.domain.tracking.RunEvent
 import com.learnrun.core.domain.tracking.RunSessionReader
 import com.learnrun.core.domain.tracking.RunSessionState
 import com.learnrun.core.domain.tracking.RunStartRequest
+import com.learnrun.core.domain.watch.HeartRatePolicy
 import com.learnrun.core.domain.watch.WatchClock
 import com.learnrun.core.domain.watch.WatchClockPing
 import com.learnrun.core.domain.watch.WatchClockPong
@@ -39,6 +42,8 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Duration
+import java.time.Year
+import java.util.logging.Logger
 
 /** phone이 워치에 메시지를 보내는 통로. 실제 구현은 Data Layer 송신이고, 테스트는 대역을 쓴다. */
 fun interface WatchMessageOutbox {
@@ -68,6 +73,7 @@ class PhoneWatchSessionBridge(
     private val elapsedRealtimeNanos: () -> Long,
     private val timeout: Duration = WatchMeasurementStarter.START_TIMEOUT,
     private val onClockSynced: (RunId, WatchClockSync) -> Unit = { _, _ -> },
+    private val clock: Clock = SystemClock,
 ) : WatchMeasurementStarter {
     private val sequencer = WatchCommandSequencer()
     private var sessionReader: RunSessionReader? = null
@@ -187,8 +193,11 @@ class PhoneWatchSessionBridge(
     private suspend fun handshake(runId: RunId): WatchClockSync? =
         try {
             coroutineScope {
-                val clock = syncClock() ?: return@coroutineScope null
-                val start = sequencer.next(runId, WatchRunCommandType.START_MEASUREMENT)
+                val sync = syncClock() ?: return@coroutineScope null
+                val start =
+                    sequencer.next(runId, WatchRunCommandType.START_MEASUREMENT).copy(
+                        maxHeartRateBpm = maxHeartRateForDisplay(),
+                    )
                 val registered = CompletableDeferred<Unit>()
                 val ack =
                     async(start = CoroutineStart.UNDISPATCHED) {
@@ -199,12 +208,25 @@ class PhoneWatchSessionBridge(
                     }
                 registered.await()
                 if (outbox.send(start) is DomainResult.Failure) return@coroutineScope null.also { ack.cancel() }
-                clock.takeIf { ack.await().result != WatchCommandResult.REJECTED }
+                sync.takeIf { ack.await().result != WatchCommandResult.REJECTED }
             }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             // 수신 Flow가 끝나거나 실패하면(연결 끊김) 확인하지 못한 것으로 본다.
+            null
+        }
+
+    /** 표시 기준을 읽지 못해도 정상 워치의 측정을 막지 않는다. 사용자 취소는 계속 전파한다. */
+    private suspend fun maxHeartRateForDisplay(): Int? =
+        try {
+            val profile = profiles.observe().first()
+            val year = Year.from(clock.now().atZone(clock.zoneId())).value
+            HeartRatePolicy.maxHeartRate(profile.birthYear, year).maxHeartRate.takeIf { it > 0 }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (error: Exception) {
+            logger.warning("워치 표시용 최대 심박 계산 실패: ${error.javaClass.simpleName}")
             null
         }
 
@@ -250,6 +272,7 @@ class PhoneWatchSessionBridge(
     }
 
     private companion object {
+        val logger: Logger = Logger.getLogger(PhoneWatchSessionBridge::class.java.name)
         const val NANOS_PER_MILLI = 1_000_000L
     }
 }

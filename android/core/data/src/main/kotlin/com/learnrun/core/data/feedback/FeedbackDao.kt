@@ -9,6 +9,12 @@ import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 
+// 결과를 다시 받아 볼 run 조건. runs r LEFT JOIN feedback_results f 기준이다.
+private const val AWAITING =
+    "r.sync_state = 'SYNCED' AND r.start_ai_consent_id IS NOT NULL " +
+        "AND (f.run_id IS NULL OR f.status IN ('PENDING', 'REQUESTING')) " +
+        "AND NOT EXISTS (SELECT 1 FROM measurement_results m WHERE m.run_id = r.id AND m.valid = 0)"
+
 @Dao
 interface FeedbackDao {
     @Upsert
@@ -76,6 +82,23 @@ interface FeedbackDao {
     /** 기기에 있는 이 run의 시작 snapshot에 AI 피드백 동의 참조가 없는지. 없으면 서버도 요청을 만들지 않는다(research R2). run 행이 없으면 false. */
     @Query("SELECT EXISTS(SELECT 1 FROM runs WHERE id = :runId AND start_ai_consent_id IS NULL)")
     fun observeRunWithoutAiConsent(runId: String): Flow<Boolean>
+
+    /**
+     * 결과를 다시 받아 볼 run. 서버에 반영됐고(SYNCED) 시작 snapshot에 AI 동의 참조가 있으며, 결과가 없거나 진행 중(PENDING·REQUESTING)이고
+     * 무효 측정이 아닌 run이다. [since] 뒤에 끝난 run만 최근 순으로 [limit]개까지.
+     */
+    @Query(
+        "SELECT r.id FROM runs r LEFT JOIN feedback_results f ON f.run_id = r.id " +
+            "WHERE $AWAITING AND r.ended_at IS NOT NULL AND r.ended_at >= :since " +
+            "ORDER BY r.ended_at DESC LIMIT :limit",
+    )
+    suspend fun listAwaitingFeedback(
+        since: Instant,
+        limit: Int,
+    ): List<String>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM runs r LEFT JOIN feedback_results f ON f.run_id = r.id WHERE r.id = :runId AND $AWAITING)")
+    suspend fun isAwaitingFeedback(runId: String): Boolean
 
     /** 측정 run인지. 측정 결과는 003 화면이 보여 주고 009 결과 화면에는 AI 자리가 없다. */
     @Query("SELECT EXISTS(SELECT 1 FROM runs WHERE id = :runId AND kind = 'ASSESSMENT')")

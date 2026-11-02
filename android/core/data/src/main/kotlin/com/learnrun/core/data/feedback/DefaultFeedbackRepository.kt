@@ -20,6 +20,7 @@ import com.learnrun.core.domain.port.FeedbackRepository
 import com.learnrun.core.domain.port.FeedbackView
 import com.learnrun.core.domain.port.SyncCoordinator
 import com.learnrun.core.domain.port.SyncReason
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -29,8 +30,11 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
+import java.time.Duration
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * 010 FeedbackRepository 구현(T032). 화면은 Room만 읽고, 서버 상태는 결과 화면 polling·보강 요청·증분 조회로 Room에 채운다.
@@ -50,13 +54,24 @@ class DefaultFeedbackRepository(
 ) : FeedbackRepository {
     private val poller = FeedbackPoller(api, clock, store = { store(it) })
 
+    // run별로 서버가 확정 응답(성공·4xx)을 준 마지막 재조회 시각. 같은 run을 짧은 간격으로 다시 묻지 않게 한다. 네트워크 오류·5xx는
+    // 기록하지 않아 바로 다시 물을 수 있다. 계정이 바뀌면 비운다(기기 메모리 기준, 프로세스가 다시 뜨면 비운다).
+    private val refreshedAt = ConcurrentHashMap<String, Instant>()
+
+    // 지금 조회 중인 run. 상세 진입과 동기화 뒤 재조회가 같은 run을 동시에 부르지 않게 한다.
+    private val refreshing: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    // refreshedAt이 어느 계정의 기록인지.
+    private val refreshOwner = AtomicReference<String?>(null)
+
     init {
         scope.launch {
             syncCoordinator
                 .observeStatus()
                 .mapNotNull { it.lastSucceededAt }
                 .distinctUntilChanged()
-                .collect { syncChanges() }
+                // 계정 DB가 닫히는 중(로그아웃·계정 전환)이면 Room이 예외를 던진다. 다음 동기화 때 다시 받으므로 여기서 삼켜 scope 밖으로 새지 않게 한다.
+                .collect { quietly { syncChanges() } }
         }
     }
 
@@ -90,6 +105,58 @@ class DefaultFeedbackRepository(
             ?.feedbackDao()
             ?.isAssessmentRun(runId.toString())
             ?.not() ?: true
+
+    // 상세 화면 flow 안에서 부르므로 DB가 닫혀도 예외를 내지 않는다. 다음 진입이나 동기화 때 다시 받는다.
+    override suspend fun refreshPending(runId: RunId) =
+        quietly {
+            val db = databases.currentOrNull() ?: return@quietly
+            val id = runId.toString()
+            if (db.feedbackDao().isAwaitingFeedback(id)) refreshOnce(id)
+        }
+
+    private suspend fun quietly(block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("FeedbackRepository", "피드백을 다시 받지 못했어요: ${e.javaClass.simpleName}")
+        }
+    }
+
+    // 증분 조회 뒤, 끝난 지 얼마 안 된 run 가운데 결과가 아직 없는 몇 개만 다시 받는다. 동기화가 다시 돌지 않으면 받을 기회가 없어서다.
+    private suspend fun refreshRecentPending() {
+        val db = databases.currentOrNull() ?: return
+        db
+            .feedbackDao()
+            .listAwaitingFeedback(clock.now().minus(RECENT_WINDOW), RECENT_LIMIT)
+            .forEach { refreshOnce(it) }
+    }
+
+    private suspend fun refreshOnce(runId: String) {
+        val owner = databases.currentUserId()?.toString() ?: return
+        if (refreshOwner.getAndSet(owner) != owner) refreshedAt.clear()
+        // 조회 중 표시를 먼저 원자적으로 잡고 간격을 본다. 앞선 호출은 표시를 풀기 전에 시각을 남기므로 뒤 호출이 그 시각을 본다.
+        if (!refreshing.add(runId)) return
+        try {
+            val now = clock.now()
+            refreshedAt.entries.removeIf { Duration.between(it.value, now) >= REFRESH_GAP }
+            if (refreshedAt.containsKey(runId)) return
+            val result = apiCall { api.getRunFeedback(UUID.fromString(runId)) }
+            if (result is DomainResult.Success) store(result.value)
+            if (result.isConfirmed()) refreshedAt[runId] = now
+        } finally {
+            refreshing.remove(runId)
+        }
+    }
+
+    // 서버가 판단을 내린 응답. 네트워크 오류·5xx·429·인증 만료는 일시적이라 간격을 걸지 않는다.
+    private fun DomainResult<*>.isConfirmed(): Boolean =
+        this is DomainResult.Success ||
+            (
+                this is DomainResult.Failure && error !is DomainError.Offline && error !is DomainError.Unavailable &&
+                    error != DomainError.Unauthenticated
+            )
 
     override suspend fun request(runId: RunId): DomainResult<Unit> =
         when (val result = apiCall { api.ensureRunFeedback(UUID.fromString(runId.toString())) }) {
@@ -219,9 +286,11 @@ class DefaultFeedbackRepository(
                 }
             }
             if (skipped) held = true
-            if (!page.hasMore || page.items.isEmpty()) return DomainResult.Success(Unit)
+            if (!page.hasMore || page.items.isEmpty()) break
             cursor = page.nextCursor
         }
+        quietly { refreshRecentPending() }
+        return DomainResult.Success(Unit)
     }
 
     // 이 기기에 run 행이 있을 때만 저장한다(feedback_results는 runs FK). run이 없으면 false를 돌려 증분 조회가 cursor를 붙잡게 한다.
@@ -240,5 +309,8 @@ class DefaultFeedbackRepository(
 
     private companion object {
         const val STREAM = "feedback"
+        val RECENT_WINDOW: Duration = Duration.ofHours(24)
+        const val RECENT_LIMIT = 3
+        val REFRESH_GAP: Duration = Duration.ofSeconds(30)
     }
 }

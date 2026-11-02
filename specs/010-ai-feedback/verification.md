@@ -1,5 +1,27 @@
 # 010 검증 결과
 
+## 2026-11-02 P7 — T075 quickstart 12·22·28 재실행
+
+환경: 에뮬레이터 `learnrun_s25plus`(API 36, Google Play 이미지, `-gpu host -dns-server 8.8.8.8,1.1.1.1`), serverDebug(`-Plearnrun.apiBaseUrl=http://10.0.2.2:8080/api/v1/`), 로컬 PostgreSQL 16·서버 컨테이너(같은 커밋 WSL `bootJar`를 Docker Desktop `eclipse-temurin:21-jdk`에서 `--spring.profiles.active=local`, `LEARNRUN_FEEDBACK_PROVIDER=fake`). 외부 LLM·개발 서버·운영 키는 쓰지 않았다.
+
+- 기준 커밋: 12·28은 dev `f6fcd9008`(Bug S15P31E104-371 stage 도달 시각 정밀도 수정 !341·!342, 반응 행 대기 !329·!345 포함). 22는 노트북 재부팅 뒤 dev `b3c2e36f2`(앞 커밋과 phone 앱 차이는 `WatchPrepReceiver.kt` 3줄·wear 모듈뿐)로 다시 빌드해 확인했다.
+- 확인 일시: 12·28 2026-11-02 10:16~10:44 KST, 22 11:00~11:08 KST.
+- 로그인: 에뮬레이터에 Google 계정이 없어 `scripts/dev_token.py`로 로컬 사용자·세션(동의 포함)을 만들고, 커밋하지 않은 임시 계측 테스트로 토큰을 앱 `TokenStore`에 넣었다. 계정마다 온보딩 → 첫 측정 → 스테이지 1 기록 유지를 앱에서 했다.
+- 위치: 1초마다 `adb emu geo fix <lon> <lat> 30 10 <knots>`(속도 포함)로 북쪽으로 이동시켰다.
+
+| # | 결과 | 확인 내용 |
+| --- | --- | --- |
+| 12 | 통과 | 스테이지 1(3분) 기록 유지를 4분 12초 달린 뒤 비행기 모드 → 길게 눌러 종료(10:32:09). 결과 화면에 코치 한마디 자리 없음. 1분 뒤(10:33:32) 그 run의 `feedback_requests` 0행, 서버 access 로그 2분 동안 요청 0건(`/feedback` GET 없음). 비행기 모드 해제(10:33:39) 3초 뒤 `foundation:sync`·`runs:sync`·`feedback/reaction` 200, 요청 행 `GENERATED`(`created_at` 10:33:42, `runKind=MAINTENANCE`). 2026-10-30에 막혔던 `FOUNDATION sync CONFLICT(INVALID_TRANSITION)`은 재현되지 않았다(`stage_states.reached_at`이 밀리초로 저장됨) |
+| 22 | 통과 | 새 계정 첫 측정을 17초 만에 "더 이상 못 뛰겠어요"로 끝냄 → "측정이 인정되지 않았어요"(3분 미만) 화면, 코치 한마디 자리 없음. 그 run의 `feedback_requests`·`feedback_reactions` 0행. 이어 "다시 재기"로 3분 37초 유효 측정 → 요청 `GENERATED`, `input_summary.runKind=ASSESSMENT`, `passed` 키는 있고 값 null, `recommendationKind`·`inRangeTimeRatio` null |
+| 28 | 통과 | 온라인으로 스테이지 1을 3분 49초 달리고 종료 → 결과 화면에 "오늘도 끝까지 잘 달렸어요."와 "도움이 됐어요". 비행기 모드 → "도움이 됐어요" 2번(첫 누름 뒤 버튼이 비활성 회색) → 비행기 모드 해제, 1분 뒤 `feedback_reactions` 한 행: `result_opened_at` 01:39:52.627Z, `shown_on_result_at` 01:39:55.042Z, `helpful_at` 01:40:36.164Z(첫 누름 시각 하나), `revision` 2. 이어 기록 탭 → 같은 run 상세(AI 피드백에 같은 문장) 열람 뒤 `updated_at`(01:41:37.157Z)·`revision` 2 그대로 |
+
+참고(010 범위 밖, 고치지 않았다):
+
+- 스테이지 1 기록 유지 두 번 모두 결과 화면은 "실패 · 이번엔 아쉽게 기준에 못 미쳤어요"(목표 페이스 시간 66%·0%)인데, 기록 탭 목록과 상세는 같은 run을 "판정 대상 아님"(상세에 "저장된 통과 실패", "승급 반영 안 됨")으로 보인다. 두 화면의 판정 표시가 다르다(004·009 확인 필요).
+- 2026-10-30 발견 사항 3(연속 구간 카드 "목표 22분")은 재현되지 않았다. 카드가 "연속 구간 1 · 목표 3분 연속"으로 나온다.
+
+T075는 12·22·28 모두 통과해 완료로 표시한다.
+
 ## 2026-10-30 P7 — T075 quickstart 12·22·28 앱·로컬 서버 확인
 
 환경: 에뮬레이터 `learnrun_s25plus`(API 36, `-gpu host`), serverDebug(`-Plearnrun.apiBaseUrl=http://10.0.2.2:8080/api/v1/`, debug cleartext는 001 T193으로 dev에 있음), 로컬 PostgreSQL 16·서버 컨테이너(같은 커밋 `bootJar`, `--spring.profiles.active=local`, `LEARNRUN_FEEDBACK_PROVIDER=fake`). 기준 커밋 dev `4b880c144`(!293 T188 포함). 확인 일시 2026-10-30 09:58~11:01 KST.

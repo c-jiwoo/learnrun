@@ -14,7 +14,7 @@ import java.util.UUID
 
 /**
  * 결과 화면이 보이는 동안 피드백 상태를 1초 간격으로 받는다(T033·T045, research R9). run이 아직 서버에 반영되지 않았으면 부르지 않고
- * sync ack([synced]가 true)를 기다린 뒤 시작한다. 최종 상태를 받거나 [until](결과 화면 진입 + 8초)이 지나면 멈추고, 화면을 나가면 부른 쪽이
+ * sync ack([synced]가 true)를 기다린 뒤 시작한다. 최종 상태를 받거나 [until](결과 화면 진입 + 15초)이 지나면 멈추고, 화면을 나가면 부른 쪽이
  * coroutine을 취소한다. 요청 행이 아직 없어 404가 오면 다음 차례에 다시 본다.
  */
 internal class FeedbackPoller(
