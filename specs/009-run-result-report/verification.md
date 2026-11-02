@@ -12,7 +12,7 @@
 | `:feature:tracking:testDebugUnitTest --tests "*ShortRunHold*"` | 같은 실행 | WSL JVM | 8건 통과 |
 | `:feature:report` androidTest | 10:24~10:28 | 에뮬레이터 API 36(google_apis_playstore x86_64) | 46건 통과(`OK (46 tests)`, 212초) |
 | `:feature:report` androidTest | 11:09~11:11 | 에뮬레이터 API 28(google_apis x86_64) | 46건 통과(`OK (46 tests)`, 112초) |
-| `:benchmark:connectedBenchmarkAndroidTest` | 10/30 | Galaxy S24+ API 37 | 위 "T078·T081 실기기 Macrobenchmark" 절. `ReportBenchmark` 단언 실패는 그대로 남아 있다 |
+| `:benchmark:connectedBenchmarkAndroidTest` | 10/30 10:09~11:04 | Galaxy S24+ API 37(기준 `d7e722f6`) | `watchOnlyToResult` `timeToFullDisplay` 10회 중앙값 2,189·최대 2,292ms, `finishToResult` 중앙값 2,118·최대 2,271ms(둘 다 3초 안). UiAutomator 단언은 실패: 판정 줄 대기 11회 중 `watchOnly` 3회·`finish` 2회 10,000ms. `dragCursor`는 두 번 중 한 번 `StaleObjectException`. `RecordsBenchmark` 2건 통과(요약 `[178, 119, 146, 143, 137]`ms) |
 | 서버 `test --tests "com.learnrun.elevation.*" --tests "*ReportConsistencyValidator*"` | 10:19~10:20 | WSL JVM, Testcontainers | 32건 중 30건 통과, 2건 건너뜀(`CopernicusTileReadTest`, 실제 타일 필요) |
 | 서버 `LEARNRUN_DEM_TEST_DIR=<dir> test --tests '*CopernicusTileReadTest'` | 10:30 | WSL JVM | 2건 통과. `fetch-dem.sh`로 N37_E126·N37_E127 타일을 받아 돌렸다 |
 
@@ -23,12 +23,13 @@
   - 빈 타일 폴더로 다시 띄우면 `503`, `error.code="ELEVATION_UNAVAILABLE"`.
   - 서버 로그에 좌표 문자열이 없다.
 
+- 벤치마크는 다시 재지 않았다. 10/30 측정 뒤 `cc0a789d`까지 결과 화면 쪽 main 코드 변경은 문구 2파일(`strings.xml`, `ReportPhrases.kt`, 4d352426e 용어 통일)뿐이라 측정값이 그대로 유효하다고 봤다.
 - 위 결과로 T081을 끝냈다. `ReportBenchmark` 단언 실패(UiAutomator 판정 줄 대기 시간 초과)는 T078 절에 적은 대로 남은 문제다.
 
 ### quickstart 표와 다른 것
 
-- API 37 대신 API 36에서 돌렸다. API 37(Android 17)에서는 Espresso가 없어진 `InputManager.getInstance`를 불러 테스트가 시작 전에 멈춘다(4-A 때 009 46건 전부, 004 T091도 같은 증상).
-- quickstart "서버" 절은 로컬 `local` profile도 테스트 샘플 타일을 쓴다고 적었지만, 샘플 타일(`DemSampleTiles`)은 테스트 코드에서만 만들고 `local` profile은 `LEARNRUN_ELEVATION_TILE_DIR`가 비면 타일 0개로 뜬다(모든 조회 503). 이번 `curl`은 실제 Copernicus 타일 두 장으로 확인했다.
+- API 37 대신 API 36에서 돌렸다. API 37(Android 17)에서는 Espresso가 없어진 `InputManager.getInstance`를 불러 테스트가 시작 전에 멈춘다(앞서 API 37 에뮬레이터에서 돌린 검증(4-A)에서 같은 테스트 46건이 모두 `NoSuchMethodException: android.hardware.input.InputManager.getInstance`로 실패했고, 004 T091 실기기 실행도 같은 증상이다. 004 `verification.md` "T091 실기기 측정" 절).
+- quickstart "서버" 절은 로컬 `local` profile도 테스트 샘플 타일을 쓴다고 적었지만, 샘플 타일(`DemSampleTiles`)은 테스트 코드에서만 만들고 `local` profile은 `LEARNRUN_ELEVATION_TILE_DIR`가 비면 타일 0개로 뜬다(모든 조회 503). 이번 `curl`은 실제 Copernicus 타일 두 장으로 확인했고, quickstart 문장도 이 MR에서 고쳤다.
 
 ## T078·T081 실기기 Macrobenchmark — 2026-10-30
 
