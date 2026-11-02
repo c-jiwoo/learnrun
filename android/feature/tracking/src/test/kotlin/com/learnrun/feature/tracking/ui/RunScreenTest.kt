@@ -259,6 +259,33 @@ class RunScreenTest {
     }
 
     @Test
+    fun `목표를 채운 뒤 일시정지로 구간이 끊겨도 달성 상태를 유지해 보인다`() {
+        // 6분을 채운 뒤 일시정지로 지금 구간이 0이 됐다. 엔진의 남은 시간은 달성 뒤 0이다.
+        val broken =
+            running.copy(
+                remaining = Remaining.Time(0),
+                goalCompleted = true,
+                continuousGoalMs = 6 * 60_000L,
+                currentContinuousMs = 0,
+                maxContinuousMs = 6 * 60_000L,
+            )
+        val streak = streakOf(broken, runExtrasOf(broken, RunDemo.extras))!!
+        assertEquals(6 * 60_000L, streak.currentMs)
+        assertEquals(6 * 60_000L, streak.bestMs)
+
+        // 목표 도달 카드는 실제 목표를 달성 값으로 보인다.
+        show(RunUiState(broken))
+        compose.onNodeWithTag(RunScreenTags.GOAL_CARD).assertIsDisplayed()
+        compose.onNodeWithText("06:00").assertExists()
+
+        // 계속 달리면 연속 구간 카드로 돌아오고, 이어 달린 시간이 0으로 돌아가지 않는다.
+        compose.onNodeWithText("계속 달리기").performClick()
+        compose.onNodeWithText("연속 구간 1 · 목표 6분 연속").assertExists()
+        compose.onNodeWithText("이어 달린 시간 06:00").assertExists()
+        compose.onNodeWithText("이어 달린 시간 00:00").assertDoesNotExist()
+    }
+
+    @Test
     fun `streakOf는 엔진 값이 있으면 목표에서 남은 시간을 빼지 않는다`() {
         val snapshot =
             running.copy(
