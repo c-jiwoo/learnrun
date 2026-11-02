@@ -84,7 +84,11 @@
     <string name="run_paused_manual_title">잠깐 멈췄어요</string>
     <string name="run_paused_auto_title">멈춰서 기록도 멈췄어요</string>
     <string name="run_paused_notice_title">다시 달리면 새 구간이에요</string>
-    <string name="run_paused_manual_notice">연속 구간 %1$d가 0분부터 다시 시작돼요. 기록 도전은 %2$d분을 한 번에 이어 달려야 승급해요.</string>
+    <string name="run_paused_manual_notice">연속 구간 %1$d가 0분부터 다시 시작돼요.</string>
+    <!-- 이어 달리는 시간 축의 연속 시간 조건. 러닝 종류별로 다르게 말한다(006 FR-040). -->
+    <string name="run_rule_challenge_streak">기록 도전은 %1$d분을 한 번에 이어 달려야 승급해요.</string>
+    <string name="run_rule_maintenance_streak">기록 유지는 %1$d분을 한 번에 이어 달려야 완료돼요.</string>
+    <string name="run_rule_challenge_no_promotion">이번 기록 도전으로는 승급하지 않아요.</string>
     <string name="run_paused_auto_notice">시속 3km 넘게 3초 달리면 알아서 다시 재요. 자동으로 멈춰도 연속 구간은 끊겨서, 연속 구간 %1$d가 0분부터 시작돼요.</string>
     <!-- 목표 도달 카드. -->
     <string name="run_goal_tag">목표 달성</string>
@@ -100,10 +104,11 @@
     <string name="run_end_title">아직 목표 전이에요</string>
     <string name="run_end_body_prefix">"지금 끝내면 "</string>
     <string name="run_end_body_emphasis">실패</string>
-    <string name="run_end_body_suffix">로 저장돼요. 기록 도전은 %1$d분을 한 번에 이어 달려야 승급해요.</string>
+    <string name="run_end_body_emphasis_maintenance">미완료</string>
+    <string name="run_end_body_suffix">로 저장돼요.</string>
     <string name="run_end_goal">목표 %1$s</string>
     <string name="run_end_left">%1$s만 더 이어 달리면 돼요</string>
-    <string name="run_end_status">확인하는 동안에도 기록은 이어져요. 실패하면 이번 XP는 없어요.</string>
+    <string name="run_end_status">확인하는 동안에도 기록은 이어져요. 목표 전에 끝내면 이번 XP는 없어요.</string>
     <string name="run_end_hold">길게 눌러 종료</string>
     <string name="run_minutes_seconds">%1$d분 %2$d초</string>
     <string name="run_minutes">%1$d분</string>

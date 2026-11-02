@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performTouchInput
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.CadenceSource
+import com.learnrun.core.domain.model.run.PauseKind
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.tracking.MetronomeView
 import com.learnrun.core.domain.tracking.PaceState
@@ -31,6 +32,8 @@ import com.learnrun.core.fixtures.tracking.TrackReplaySource
 import com.learnrun.core.fixtures.tracking.TrackingStarts
 import com.learnrun.feature.tracking.engine.RunSessionControllerImpl
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -388,5 +391,75 @@ class RunScreenTest {
 
         assertEquals(emptyList<RecoveryDecision>(), recovered)
         compose.onNodeWithText("이어서 달릴까요?").assertIsDisplayed()
+    }
+
+    // S15P31E104-409: 종료 확인·일시정지 안내 문구를 러닝 종류·축에 맞춘다(006 FR-040).
+    private fun showEndConfirm(snapshot: RunSessionSnapshot) {
+        compose.setContent {
+            RunScreen(
+                state = RunUiState(snapshot),
+                onPause = {},
+                onResume = {},
+                onFinish = { finished += 1 },
+                onRecover = {},
+                onDismissNotice = {},
+                onSetMetronome = {},
+                initialPanel = RunPanel.END_CONFIRM,
+            )
+        }
+        compose.onNodeWithTag(RunScreenTags.END_CONFIRM).assertIsDisplayed()
+    }
+
+    private val timeAxis = running.copy(remaining = Remaining.Time(10 * 60_000L), continuousGoalMs = 18 * 60_000L)
+
+    @Test
+    fun `기록 유지 종료 확인은 미완료와 기록 유지 연속 조건을 말하고 승급 문구를 쓰지 않는다`() {
+        showEndConfirm(timeAxis.copy(kind = RunKind.MAINTENANCE))
+
+        compose.onNodeWithText("지금 끝내면 미완료로 저장돼요. 기록 유지는 18분을 한 번에 이어 달려야 완료돼요.").assertExists()
+        compose.onNodeWithText("승급", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("최고 연속").assertExists()
+    }
+
+    @Test
+    fun `기록 도전 종료 확인은 실패와 승급 연속 조건을 말한다`() {
+        showEndConfirm(timeAxis.copy(kind = RunKind.CHALLENGE))
+
+        compose.onNodeWithText("지금 끝내면 실패로 저장돼요. 기록 도전은 18분을 한 번에 이어 달려야 승급해요.").assertExists()
+    }
+
+    @Test
+    fun `거리 축 종료 확인은 연속 시간 조건과 최고 연속 칸을 보여 주지 않는다`() {
+        showEndConfirm(running.copy(kind = RunKind.MAINTENANCE, remaining = Remaining.Distance(2_000.0)))
+        compose.onNodeWithText("지금 끝내면 미완료로 저장돼요.").assertExists()
+        compose.onNodeWithText("최고 연속").assertDoesNotExist()
+        compose.onNodeWithText("이어 달려야", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `거리 축 기록 도전 종료 확인은 승급하지 않는다고만 말한다`() {
+        showEndConfirm(running.copy(kind = RunKind.CHALLENGE, remaining = Remaining.Distance(2_000.0)))
+        compose.onNodeWithText("지금 끝내면 실패로 저장돼요. 이번 기록 도전으로는 승급하지 않아요.").assertExists()
+        compose.onNodeWithText("최고 연속").assertDoesNotExist()
+    }
+
+    @Test
+    fun `종료 확인은 목표 전 기록 유지·기록 도전에만 띄운다`() {
+        assertTrue(needsEndConfirm(timeAxis.copy(kind = RunKind.MAINTENANCE)))
+        assertTrue(needsEndConfirm(timeAxis.copy(kind = RunKind.CHALLENGE)))
+        assertFalse(needsEndConfirm(timeAxis.copy(kind = RunKind.INTERVAL)))
+        assertFalse(needsEndConfirm(timeAxis.copy(kind = RunKind.ASSESSMENT)))
+        assertFalse(needsEndConfirm(timeAxis.copy(kind = RunKind.MAINTENANCE, goalCompleted = true)))
+        assertFalse(needsEndConfirm(timeAxis.copy(kind = RunKind.MAINTENANCE, remaining = null)))
+    }
+
+    @Test
+    fun `기록 유지 수동 일시정지 안내는 기록 도전 승급 문구를 쓰지 않는다`() {
+        show(RunUiState(timeAxis.copy(kind = RunKind.MAINTENANCE, state = RunSessionState.PAUSED, pauseKind = PauseKind.MANUAL)))
+        compose.onNodeWithText("연속 구간 2가 0분부터 다시 시작돼요. 기록 유지는 18분을 한 번에 이어 달려야 완료돼요.").assertExists()
+        compose.onNodeWithText("승급", substring = true).assertDoesNotExist()
+
+        show(RunUiState(timeAxis.copy(kind = RunKind.CHALLENGE, state = RunSessionState.PAUSED, pauseKind = PauseKind.MANUAL)))
+        compose.onNodeWithText("연속 구간 2가 0분부터 다시 시작돼요. 기록 도전은 18분을 한 번에 이어 달려야 승급해요.").assertExists()
     }
 }

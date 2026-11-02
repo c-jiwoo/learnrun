@@ -137,20 +137,40 @@ internal fun PausedCard(
 @Composable
 internal fun PausedNotice(
     snapshot: RunSessionSnapshot,
+    streak: Streak?,
     values: RunExtras,
 ) {
     val next = values.streakSegment + 1
+    val body =
+        if (snapshot.pauseKind == PauseKind.AUTO) {
+            stringResource(R.string.run_paused_auto_notice, next)
+        } else {
+            listOfNotNull(stringResource(R.string.run_paused_manual_notice, next), streakRule(snapshot.kind, streak))
+                .joinToString(" ")
+        }
     LearnRunNoticeCard(
         // 아래 지표 카드와 한 묶음으로 보이지 않게 조금 더 띄운다.
         modifier = Modifier.padding(bottom = LearnRunTheme.spacing.xl),
         title = stringResource(R.string.run_paused_notice_title),
-        body =
-            if (snapshot.pauseKind == PauseKind.AUTO) {
-                stringResource(R.string.run_paused_auto_notice, next)
-            } else {
-                stringResource(R.string.run_paused_manual_notice, next, minutes(values.streakGoalMs))
-            },
+        body = body,
     )
+}
+
+/**
+ * 이어 달리는 시간 축의 연속 시간 조건 안내(006 FR-040). 기록 도전은 승급, 기록 유지는 완료 조건으로 말한다.
+ * 연속 시간 조건이 없는 거리 축([streak]이 null)이나 다른 종류는 null이다.
+ */
+@Composable
+private fun streakRule(
+    kind: RunKind,
+    streak: Streak?,
+): String? {
+    val goal = streak?.goalMs ?: return null
+    return when (kind) {
+        RunKind.CHALLENGE -> stringResource(R.string.run_rule_challenge_streak, minutes(goal))
+        RunKind.MAINTENANCE -> stringResource(R.string.run_rule_maintenance_streak, minutes(goal))
+        else -> null
+    }
 }
 
 /** 목표를 채운 순간의 카드(006 FR-025). 기록은 끝낼 때까지 이어진다. */
@@ -271,14 +291,18 @@ internal fun GoalActions(
 /** 목표 전에 종료를 길게 눌렀을 때 한 번 더 묻는 카드. 확인하는 동안에도 기록은 이어진다. */
 @Composable
 internal fun EndConfirmCard(
+    snapshot: RunSessionSnapshot,
     streak: Streak?,
-    values: RunExtras,
 ) {
     val colors = LearnRunTheme.colors
     val typography = LearnRunTheme.typography
     val spacing = LearnRunTheme.spacing
-    val goal = streak?.goalMs ?: values.streakGoalMs
-    val best = streak?.bestMs ?: 0L
+    val challenge = snapshot.kind == RunKind.CHALLENGE
+    // 기록 도전은 통과 못 하면 실패, 기록 유지는 목표 양을 못 채운 미완료로 저장된다(006 FR-039·FR-040).
+    val emphasis = stringResource(if (challenge) R.string.run_end_body_emphasis else R.string.run_end_body_emphasis_maintenance)
+    val rule =
+        streakRule(snapshot.kind, streak)
+            ?: if (challenge) stringResource(R.string.run_rule_challenge_no_promotion) else null
     LearnRunCard(
         modifier =
             Modifier
@@ -297,46 +321,56 @@ internal fun EndConfirmCard(
                 buildAnnotatedString {
                     append(stringResource(R.string.run_end_body_prefix))
                     withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = colors.paceSlow.text)) {
-                        append(stringResource(R.string.run_end_body_emphasis))
+                        append(emphasis)
                     }
-                    append(stringResource(R.string.run_end_body_suffix, minutes(goal)))
+                    append(stringResource(R.string.run_end_body_suffix))
+                    rule?.let { append(" $it") }
                 },
             color = colors.textStrong,
             style = typography.body,
             modifier = Modifier.padding(top = spacing.md),
         )
-        Column(
-            modifier =
-                Modifier
-                    .padding(top = spacing.section)
-                    .fillMaxWidth()
-                    .background(colors.keyDisabled, LearnRunTheme.shapes.inset)
-                    .padding(bottom = LearnRunTheme.elevation.option.lip)
-                    .background(colors.field, LearnRunTheme.shapes.inset)
-                    .padding(spacing.section),
-        ) {
-            Row(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = stringResource(R.string.run_best_streak),
-                    color = colors.textStrong,
-                    style = typography.labelSmall,
-                    modifier = Modifier.weight(1f),
+        // 거리 축은 연속 시간 조건이 없어(FR-038) 최고 연속 칸을 그리지 않는다.
+        if (streak != null) {
+            val goal = streak.goalMs
+            val best = streak.bestMs
+            Column(
+                modifier =
+                    Modifier
+                        .padding(top = spacing.section)
+                        .fillMaxWidth()
+                        .background(colors.keyDisabled, LearnRunTheme.shapes.inset)
+                        .padding(bottom = LearnRunTheme.elevation.option.lip)
+                        .background(colors.field, LearnRunTheme.shapes.inset)
+                        .padding(spacing.section),
+            ) {
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = stringResource(R.string.run_best_streak),
+                        color = colors.textStrong,
+                        style = typography.labelSmall,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = stringResource(R.string.run_end_goal, clock(goal)),
+                        color = colors.textSecondary,
+                        style = typography.labelSmall,
+                    )
+                }
+                NumberText(
+                    text = clock(best),
+                    color = colors.textPrimary,
+                    style = typography.numberLarge,
+                    modifier = Modifier.padding(top = spacing.xxs),
                 )
-                Text(text = stringResource(R.string.run_end_goal, clock(goal)), color = colors.textSecondary, style = typography.labelSmall)
+                LearnRunProgressBar(best.toFloat() / goal, Modifier.padding(top = spacing.md), track = colors.keyDisabled)
+                Text(
+                    text = stringResource(R.string.run_end_left, durationText(goal - best)),
+                    color = colors.primaryText,
+                    style = typography.labelSmall,
+                    modifier = Modifier.padding(top = spacing.xs),
+                )
             }
-            NumberText(
-                text = clock(best),
-                color = colors.textPrimary,
-                style = typography.numberLarge,
-                modifier = Modifier.padding(top = spacing.xxs),
-            )
-            LearnRunProgressBar(best.toFloat() / goal, Modifier.padding(top = spacing.md), track = colors.keyDisabled)
-            Text(
-                text = stringResource(R.string.run_end_left, durationText(goal - best)),
-                color = colors.primaryText,
-                style = typography.labelSmall,
-                modifier = Modifier.padding(top = spacing.xs),
-            )
         }
         Row(
             modifier = Modifier.padding(top = spacing.sm),
