@@ -9,9 +9,14 @@
 
 ## Wear OS 예외 (013)
 
+- PHONE_WATCH 심박 게이지(396)는 `현재 심박 / 휴대폰에서 받은 최대 심박`을 0~100%로 제한해 표시한다. 결측·유효시간 만료·신뢰 불가 심박이나 최대값 누락이면 채움 없이 바탕 링만 보인다. 395의 공용 `WearScreenFrame`과 `WearScreenTokens`로 한 번만 그린다. 과강도 색 변경·진동은 이 범위가 아니다.
+- `Learn Run_watch.zip`(2026-10-30)의 원형 시안은 Wear 전용 `WearScreenTokens`로 적용한다. 배경은 #242A40 → #080B16, 기본 글자는 #FFFFFF, 보조 글자는 #B8C0DC, 비활성 글자는 #858997, 표면은 #292D3D다. 주요 버튼은 #484FFF → #704BFF, 강조 페이스는 #8097FF, 심박·빠름은 #FF609C, GPS 잡힘은 #30D99A, GPS 대기는 #FFAD45, 링 바탕은 #343A50이다. 색은 PNG 참고값이며 Figma 원본 토큰 확인 전까지 잠정값이다.
+- 워치 시안 간격은 기존 4·8·12dp를 쓰고, 원형 화면의 안전 여백은 가로 24dp·세로 28dp, 링 안쪽 여백은 8dp·두께 5dp, 주요 키 너비는 콘텐츠의 80%·최소 높이 48dp, 조작 키와 터치 영역은 48dp, 아이콘은 24dp로 둔다. 제목은 14sp, 본문·보조는 최소 11sp, 큰 심박은 46sp, 러닝 시간은 38sp, 준비 목표·요약 거리는 32sp, 보조 수치는 16sp를 쓴다. 시안보다 읽기 쉬운 최소 글자 크기와 터치 영역을 우선하며 작은 화면은 세로 스크롤을 허용한다.
+
 - `android/wear`는 작은 원형 화면과 Wear OS 터치 영역에 맞춰 Wear Compose Material 3의 `MaterialTheme`, `AppScaffold`, `Button`, `Text`를 사용한다. 휴대폰용 디오라마 키캡과 `LearnRunTheme`를 워치에 강제하지 않는다.
-- 워치의 색·타이포그래피·버튼 모양은 Wear `MaterialTheme` 기본 토큰을 우선한다. 현재 WearRunScreen의 가로 12dp·세로 8dp 바깥 여백, 8dp 본문 간격, 4dp 보조 항목 간격은 워치 전용 기준으로 허용한다. 새 크기·간격이 필요하면 이 문서에 먼저 정의하고 공용 워치 토큰으로 모은다.
+- 시안 적용 화면은 위 `WearScreenTokens`를 쓰고, 아직 시안을 적용하지 않은 화면은 Wear `MaterialTheme` 기본 토큰을 쓴다. 새 크기·간격이 필요하면 이 문서에 먼저 정의하고 공용 워치 토큰으로 모은다.
 - 같은 워치 UI를 여러 화면에서 쓰면 wear 모듈 안의 공용 컴포넌트로 묶는다. 휴대폰의 005·009·011과 워치 설정 화면은 아래 공용 UI·테마 토큰 규칙을 계속 따른다.
+- 러닝·일시정지 화면은 공용 프레임의 고정 조작 영역에 48dp 버튼을 두고 남은 영역의 정보만 스크롤한다. 거리·페이스는 같은 너비의 두 열에 배치하고 심박은 별도 한 줄로 표시한다. 원형 안전 여백과 글자·조작 크기는 기존 워치 토큰을 유지한다.
 - 워치 시안·실기기 확인 여부와 spec 우선으로 달라진 내용은 `docs/design/screens.md`에 남긴다.
 
 ## 공용 UI 우선
@@ -108,7 +113,7 @@ LearnRunTheme {
 | `glassLip` | #CDD6EC, 알파 95% |
 | `thumbLip` | #141A2E, 알파 16% |
 
-`scrim`은 시트 뒤 어둠막, `scrimSpotlight`는 홈 잠긴 지형 안내에서 섬 둘레만 밝히는 어둠막의 가장자리 색(홈 스테이지 시트는 어둠막을 쓰지 않는다), `glass`·`glassLip`은 하단 메뉴 아일랜드의 반투명 면과 lip, `thumbLip`은 스위치 손잡이 아래 lip이다.
+`scrim`은 시트 뒤 어둠막, `scrimSpotlight`는 섬 둘레만 밝히는 어둠막의 가장자리 색이다(홈은 잠긴 스테이지도 스테이지 시트로 보여 지금 이 색을 쓰는 화면은 없다), `glass`·`glassLip`은 하단 메뉴 아일랜드의 반투명 면과 lip, `thumbLip`은 스위치 손잡이 아래 lip이다.
 
 ### 선택·입력
 
@@ -373,6 +378,7 @@ LearnRunTheme {
 | `iconKey` | 32 |
 | `settingsRow` | 58 |
 | `avatar` | 64 |
+| `avatarSmall` | 44 |
 | `settingsHeader` | 176 |
 | `settingsObject` | 160 |
 | `settingsObjectLarge` | 168 |
@@ -415,7 +421,7 @@ LearnRunTheme {
 | `INTERVAL_FAST` | `intervalFast` | 인터벌 빠른 구간 |
 | `INTERVAL_EASY` | `intervalEasy` | 인터벌 회복 구간 |
 
-`avatar`는 설정 프로필 카드·프로필 화면의 이니셜 아바타다. 설정 하위 화면 머리 소품은 권한 소품까지 모두 높이 `settingsHeader` 칸 가운데에 `settingsObject` 크기로 세우고, 탈퇴 시트의 휴지통은 `settingsObjectLarge`로 그리고 그 칸 높이는 `settingsObjectSmall`에 `spacing.xxs`를 더한다.
+`avatar`는 설정 프로필 카드·프로필 화면의 이니셜 아바타다. `avatarSmall`은 친구 목록·요청 행처럼 목록 행 앞에 두는 작은 이니셜 아바타다. 설정 하위 화면 머리 소품은 권한 소품까지 모두 높이 `settingsHeader` 칸 가운데에 `settingsObject` 크기로 세우고, 탈퇴 시트의 휴지통은 `settingsObjectLarge`로 그리고 그 칸 높이는 `settingsObjectSmall`에 `spacing.xxs`를 더한다.
 
 `recordScene`은 기록 탭 누적 거리 카드의 그림 칸 높이, `recordHero`는 기록 상세 위쪽 섬 칸 높이, `recordBlock`은 기록 탭 이번 주 카드의 달린 날 블록 크기다.
 
@@ -497,12 +503,65 @@ tailnet 전용 어드민 웹(`web/app/(console)/admin`)은 Figma 시안 없이 �
 | `pulsePeriodMillis` | 1600ms | 현재 노드 링이 한 번 퍼지는 시간 |
 | `pulseSpread` | 10dp | 맥동 링이 퍼지는 거리 |
 | `pulseWidth` | 3dp | 맥동 링 선 두께 |
+| `stageSwipeDistance` | 150dp | 홈 섬을 끌어 한 스테이지 넘기는 거리 |
+| `stageFlingMillis` | 160ms | 손을 뗄 때 속도로 더 나아갈 거리를 내다보는 시간 |
+| `stageFlingMax` | 3 | 한 번 튕겨 넘어갈 수 있는 최대 스테이지 수 |
+| `stageEdgeResistance` | 0.3 | 스테이지 1 앞·마지막 스테이지 뒤로 끌 때 따라오는 비율 |
+| `stageSnapDamping` / `stageSnapStiffness` | 0.82 / 300 | 스테이지에 맞춰 멈추는 스프링(감쇠비·강성) |
+| `labelEnterOffset` / `labelEnterScale` | 8dp / 0.9 | 섬 이름표·깃발·추천 알약이 떠오를 때 올라오는 거리와 시작 배율 |
 
 - 화면 진입은 0.35초(`enter`) 동안 `enterOffset`만큼 아래에서 위로 올라오며 페이드한다. `Modifier.enterUp()`, 여러 요소는 `StaggeredColumn`을 쓴다.
 - 키캡은 lip 변화와 면 이동으로 눌림을 표현하고, 주요·보조 버튼(`LearnRunKeycapButton`)은 `pressScale`(0.97배) 축소를 함께 쓴다.
 - 섬처럼 떠 있는 그림은 `Modifier.floating()`, 현재 스테이지 노드는 `Modifier.pulseRing()`, 진행 값은 `animatedProgress()`를 쓴다(`component/Motion.kt`).
 - 로그인 첫 화면의 지형 넘기기(`TerrainPullback`)는 그림 안 움직임이라 위 토큰 대신 컴포넌트 안 상수를 쓴다. 지형 카드 10장이 2.4초씩 앞에 섰다가 마지막 0.34초에 왼쪽 아래 모서리를 축으로 -30° 돌며 빠지고, 패럴랙스는 먼 겹 24초·중간 8초·가까운 겹 3초에 한 칸씩 흐른다. 러너 한 걸음은 0.6초(우주 3초·0.5g)다. 모든 주기는 24초를 나누어떨어지게 맞춰 한 바퀴 돌 때 끊기지 않는다.
+- 홈 섬은 왼쪽·아래로 끌면 다음 스테이지, 오른쪽·위로 끌면 지난 스테이지로 옮겨 간다. 처음 움직인 축 하나만 따르고, `stageSwipeDistance`마다 한 스테이지를 넘긴다. 손을 떼면 `stageSnapDamping`·`stageSnapStiffness` 스프링으로 가까운 스테이지에 멈추고, 스테이지를 넘을 때마다 짧은 진동을 준다. 멈추거나 시트를 닫으면 이름표·깃발·추천 알약이 지금 섬, 오른쪽 위 섬, 왼쪽 아래 섬 순서로 `staggerMillis`씩 늦게 `enter` 동안 떠오른다.
 - 시트는 어둠막이 페이드하고 시트가 아래에서 올라온다(`LearnRunSheet`의 `visible`). 스위치·세그먼트·선택 카드·단계 진행 막대는 컴포넌트 안에서 전환 애니메이션을 한다.
 - 모션 값은 화면별로 하드코딩하지 않고 위 토큰을 쓴다. 없는 값은 이 표와 `LearnRunMotion.kt`에 먼저 추가한다.
 - 과한 애니메이션은 쓰지 않는다. 달리는 중 숫자와 상태를 읽는 데 방해가 되지 않게 한다.
 - 시스템 '애니메이션 삭제' 설정은 Compose 기본 동작을 따른다(길이가 0이 되어 바로 끝 상태로 간다).
+
+### 그래프 측정 공백·정지 표현 (S15P31E104-386)
+
+정상 지표 선은 측정점 사이 범위를 넘지 않는 곡선으로 그린다. 측정 공백은 `ChartBandColor.CAUTION` 배경과 `colors.textSecondary` 점선을 쓰며, 점선 길이는 `spacing.sm`, 간격은 `spacing.xs`, 두께는 `sizes.chartStroke`다. 일시정지는 `ChartBandColor.MUTED` 배경과 기존 pause 아이콘을 쓰고 선은 연결하지 않는다. 구간 안내는 `typography.caption`, 아이콘은 `sizes.iconSmall`, 행 간격은 `spacing.xs`를 쓴다. 각 지표 아래에 구간 시각·지속 시간과 원인을 표시하고, 선택한 구간의 사유는 숫자 행 아래에 같은 본문 스타일로 표시한다. 점선은 실제 측정값이 아니며 한쪽 끝 측정값이 없거나 사이에 정지가 있으면 연결하지 않는다.
+
+### 실제 기록 곡선 표시 (S15P31E104-390)
+
+표시선은 ±15초 이웃 지표를 sigma 5초 Gaussian 시간 가중 평균으로 보정한다. 시간 표본 간격으로 가중해 불규칙한 표본 밀도의 영향을 줄이고, 공백·정지 경계에서 구간을 나눈다. 표본 시각과 점 수 상한은 유지하고 커서는 보정 전 지표를 읽는다. 안내 문구는 기존 typography.caption·colors.textSecondary·spacing 토큰을 사용한다.
+
+### 페이스 축 확대
+
+페이스·GAP만 시간 가중 5~95 백분위와 최소 30초/km 폭·15% 여백으로 주요 범위를 정한다. 전체 범위가 주요 폭의 2배 이상 밖으로 벗어날 때 기본 확대한다. LearnRunToggle로 전체 범위를 전환하고 typography.caption·colors.textSecondary로 범위 밖 값이 있음을 안내한다. 원본 수치와 시간축은 유지한다.
+
+### 짧은 측정 공백과 카드 범례
+
+측정 공백 연결선은 colors.cautionText·sizes.chartGapStroke(3dp)를 쓰고 surface 바탕선으로 배경과 분리한다. Butt cap으로 대시 간격이 메워지지 않게 하며 최대 spacing.xs, 짧은 구간은 길이/5로 줄여 3개 대시와 2개 공백이 보이게 한다. 데이터의 x 범위와 양 끝 값은 유지한다. 카드 안에는 실제 표시되는 띠 범례만 두고 목표 페이스는 가로 띠, 처음 1km는 세로 띠라고 설명한다. 측정 끊김은 점선 안내를 함께 표시하고 정지는 연결하지 않는다.
+
+사용자 요청에 따라 009 지표 카드에서는 FIRST_KM·TARGET_RANGE 배경과 해당 범례를 숨긴다. 계산 데이터와 다른 화면의 공용 색상은 유지한다. 측정 끊김·일시정지·피로·맞바람·인터벌 등 실제 상태 띠만 카드 내 범례와 함께 표시한다.
+
+### 페이스 축 방향
+
+페이스·GAP은 작은 초/km 값이 위에 오도록 y축 표시 방향만 반전한다. 기존 범위·여백·시간축·색·곡선·점선·공백·커서 수치는 유지한다. 확대/전체 범위 모두 같은 방향이고 케이던스·고도·심박·기타 차트는 기본 방향을 유지한다.
+
+### 지표 시간 이동·선택형 안내 (S15P31E104-397)
+
+사용자가 확인한 HTML에 맞춰 현재 시간 구간(typography.caption·textPrimary)과 5분·LearnRunSwitch·10분을 한 줄로 배치한다. 전체 범위 토글·상시 범례·구간 목록·도움말 줄은 제거한다. spacing.sm으로 구분하며 선택한 시간 단위만 primaryText로 강조한다. 모든 지표는 10분 기본 창을 공유하고 좌우 이동 중에도 전체 기록에서 계산한 y축을 유지한다. 보이는 구간의 표시점은 원본에서 다시 고르고 기존 Gaussian·단조 곡선을 유지한다.
+
+탭 또는 길게 누른 뒤 이동으로 값을 탐색한다. 측정 공백·일시정지를 선택하면 해당 차트 위에만 LearnRunCard로 시각·지속 시간·원인과 닫기 키를 겹쳐 표시한다. 차트·아래 카드 위치는 바뀌지 않는다. 선택 안내는 차트 폭의 82%를 사용하고 중복된 사유를 반복하지 않는다. 타이포·색·아이콘·간격은 기존 caption·textSecondary·cautionText·iconSmall·spacing.xs를 재사용한다. 측정값 없음은 표시용 `—`이며 0으로 채우지 않는다. 맨 앞·뒤 공백은 연결할 양 끝값이 없으면 점선을 그리지 않는다.
+
+### 선택 안내 카드 정돈 (S15P31E104-399)
+
+지표 선택 안내는 surface 흰 면·shapes.inset(18dp)·cardLip·elevation.option을 쓰는 작은 카드로 표시한다. 최대 폭은 sizes.chartNoticeWidth(240dp), 바깥 안전 여백은 spacing.md, 안쪽 간격은 spacing.md다. 상태 아이콘은 iconSmall에 spacing.xs를 두른 swatch 타일이며 측정 끊김은 warningBackground·warningText, 일시정지는 surfaceSunken·textSecondary다. 제목은 labelSmall·textPrimary, 시간과 지속 시간은 caption·textSecondary, 짧은 설명은 caption이다. 닫기는 touchTarget을 확보하되 아이콘만 iconSmall로 보인다.
+
+선택한 띠 옆에 붙이는 기존 방향을 유지하며 화면 경계에서 위치를 보정한다. 작은 차트의 clip에 문구가 잘리지 않도록 별도 Popup 층에 표시하고 큰 글씨에서도 내용을 줄이지 않는다. 차트·다음 카드 위치와 데이터는 바뀌지 않는다.
+
+### 선택 안내 중앙 고정 (S15P31E104-400)
+
+측정 끊김·정지 안내는 끊김 시점과 무관하게 선택한 그래프 영역의 정중앙에 고정한다. T103의 흰 카드·아이콘·최대 폭·닫기·큰 글씨 대응은 유지한다. 기존 띠 옆 위치 선택은 제거하고 화면 안전 여백 spacing.md만 보장한다.
+
+### 지표 선 경계 (S15P31E104-402)
+
+점 마커를 숨긴 지표 차트는 실선·곡선·점선을 plot 경계에 정확히 잘라 그린다. 마커 반지름만큼 넓힌 영역을 선 차트에 남기지 않는다. 축 범위·데이터·곡선 보간·선 두께는 유지한다. 마커가 있는 기존 공용 차트의 마커 여유 영역은 유지한다.
+
+### 측정 공백 안내와 연결 상태 (S15P31E104-404)
+
+측정 공백의 선택 안내는 렌더러와 같은 연결 가능 조건을 사용한다. 양 끝의 유효한 값이 있고 서로 다른 좌표일 때만 점선 안내를 쓴다. 점선이 없으면 원본 측정 범위를 기준으로 첫 측정 전·마지막 측정 후·연결하지 않는 중간 공백을 구분한다. 현재 표시 창의 시작·끝을 기록 시작·끝으로 해석하지 않는다. 기존 카드·중앙 배치·테마는 유지한다.

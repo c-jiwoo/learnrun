@@ -17,7 +17,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 public record FeedbackProperties(
     @DefaultValue("fake") Provider provider,
     @DefaultValue("feedback-v1") String promptVersion,
-    @DefaultValue("8s") Duration displayDeadline,
+    @DefaultValue("15s") Duration displayDeadline,
     @DefaultValue("2") int maxAttempts,
     @DefaultValue Worker worker,
     @DefaultValue Retention retention,

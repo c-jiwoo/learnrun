@@ -125,7 +125,7 @@ AI 미동의 기록은 010의 "설정에서 AI 피드백을 켤 수 있어요" �
 
 ## 서버
 
-서버 테스트는 001 `ApiIntegrationTest`(Testcontainers PostgreSQL 16, Docker가 없으면 embedded PostgreSQL)와 `server/src/test/resources/elevation/`의 샘플 GeoTIFF 타일로 돈다. 로컬 실행도 `local` profile에서 같은 샘플 타일을 쓴다. 한반도 전체 타일 적재·배포·실서버 확인은 EC2를 받은 뒤 한다(tasks Phase 9 T089).
+서버 테스트는 001 `ApiIntegrationTest`(Testcontainers PostgreSQL 16, Docker가 없으면 embedded PostgreSQL)와 `server/src/test/resources/elevation/`의 샘플 GeoTIFF 타일로 돈다. 샘플 타일은 테스트 코드(`DemSampleTiles`)가 만들 뿐 `local` profile에는 연결되지 않는다. 로컬 서버는 `LEARNRUN_ELEVATION_TILE_DIR`를 비우면 타일 0개로 떠서 모든 조회가 `503`이므로, `LAT_MIN=37 LAT_MAX=37 LON_MIN=126 LON_MAX=127 infra/dev-server/fetch-dem.sh <dir>`로 서울 부근 타일을 받아 그 폴더를 넘긴다. 한반도 전체 타일 적재·배포·실서버 확인은 EC2를 받은 뒤 한다(tasks Phase 9 T089).
 
 ```bash
 cd server

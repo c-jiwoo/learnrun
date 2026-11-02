@@ -10,6 +10,7 @@ import com.learnrun.core.data.db.mapper.toDomain
 import com.learnrun.core.data.repository.observeAccount
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.port.FeedbackRepository
 import com.learnrun.core.domain.records.AlbumPage
 import com.learnrun.core.domain.records.GrowthView
@@ -22,12 +23,14 @@ import com.learnrun.core.domain.records.RunCadenceSummary
 import com.learnrun.core.domain.records.WeeklySummary
 import com.learnrun.core.domain.records.WeightTrend
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import java.time.YearMonth
 import java.util.Optional
 import javax.inject.Inject
@@ -70,9 +73,16 @@ class RecordsReadRepositoryImpl
                             DetailSnapshot(aggregate.toDomain(), cadence, item.assessment())
                         }
                     }
-                combine(saved, feedback.observe(runId), xp.orElse(null)?.observeRunEntries(runId) ?: flowOf(null)) { stored, ai, entries ->
+                combine(saved, observeFeedback(runId), xp.orElse(null)?.observeRunEntries(runId) ?: flowOf(null)) { stored, ai, entries ->
                     stored?.let { RecordDetailAssembler().assemble(it.run, it.cadence, it.assessment, ai, entries) }
                 }.distinctUntilChanged()
+            }
+
+        // 상세를 열면 결과 화면 한도가 지나 생성된 문장을 한 번 다시 받아 온다(010 research R9). 조회가 끝나기를 기다리지 않고 Room을 그린다.
+        private fun observeFeedback(runId: RunId) =
+            channelFlow {
+                launch { feedback.refreshPending(runId) }
+                feedback.observe(runId).collect { send(it) }
             }
 
         override fun observeWeeklySummary(): Flow<WeeklySummary> =

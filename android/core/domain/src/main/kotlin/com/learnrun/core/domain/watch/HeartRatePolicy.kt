@@ -35,6 +35,16 @@ object HeartRatePolicy {
         sensorTrusted: Boolean = true,
     ): Boolean = sensorTrusted && (bpm == null || bpm in TRUSTED_BPM)
 
+    /** 표시 전용 비율. 결측·신뢰 불가 값은 채우지 않고 기준 최대치를 넘으면 링만 100%로 제한한다. */
+    fun gaugeProgress(
+        bpm: Int?,
+        maxHeartRateBpm: Int?,
+        sensorTrusted: Boolean = true,
+    ): Float? {
+        if (bpm == null || !isTrusted(bpm, sensorTrusted) || maxHeartRateBpm == null || maxHeartRateBpm <= 0) return null
+        return (bpm.toFloat() / maxHeartRateBpm).coerceIn(0f, 1f)
+    }
+
     /** 생년은 연도만 있어 올해 생일이 지났는지는 보지 않는다. */
     fun maxHeartRate(
         birthYear: Int?,

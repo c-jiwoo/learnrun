@@ -12,7 +12,9 @@ import com.learnrun.core.domain.tracking.FinishReason
 import com.learnrun.core.domain.tracking.LocationFix
 import com.learnrun.core.domain.tracking.RunSessionState
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
+import com.learnrun.core.domain.watch.HeartRatePolicy
 import com.learnrun.core.domain.watch.WatchPrepEnvelope
+import com.learnrun.wear.connection.WearStartFailure
 import com.learnrun.wear.sensor.WearGpsState
 import com.learnrun.wear.sensor.WearSensorSample
 import com.learnrun.wear.storage.StoredWatchRunStore
@@ -32,10 +34,21 @@ import java.util.logging.Logger
 
 /** 워치 화면 상태(013 US6). */
 sealed interface WearRunUiState {
+    /** PHONE_WATCH 시작 요청은 받았지만 완료하지 못했다. 준비 미수신과 구분한다. */
+    data class StartFailed(
+        val reason: WearStartFailure,
+    ) : WearRunUiState
+
     data class PhoneWatch(
         val heartRateBpm: Int?,
         val paused: Boolean,
-    ) : WearRunUiState
+        val startAckFailed: Boolean = false,
+        val maxHeartRateBpm: Int? = null,
+        val heartRateTrusted: Boolean = true,
+    ) : WearRunUiState {
+        val heartRateProgress: Float?
+            get() = HeartRatePolicy.gaugeProgress(heartRateBpm, maxHeartRateBpm, heartRateTrusted)
+    }
 
     /** 오늘의 유효한 준비값이 없거나 이미 사용했다. 휴대폰에서 다시 준비하도록 안내한다(US6-11). */
     data class NoPrep(
@@ -133,13 +146,14 @@ class WearRunController(
     private var active: StoredWatchRun? = null
     private var loop: Job? = null
     private var prepareJob: Job? = null
+    private var phoneWatchActive = false
     private var lastCheckpointNanos = 0L
 
     /** 화면이 열릴 때마다 부른다. */
     suspend fun refresh() = mutex.withLock { recompute() }
 
     private suspend fun recompute() {
-        if (engine != null) return
+        if (engine != null || phoneWatchActive) return
         recovery.pending()?.let { pending ->
             val prompt = recovery.prompt(pending)
             if (prompt != null) {
@@ -193,6 +207,29 @@ class WearRunController(
         prepareJob?.cancel()
         prepareJob = null
     }
+
+    /** PHONE_WATCH 화면 뒤에 이전 WATCH 준비가 남지 않게 영구 준비값과 화면 상태를 함께 비운다. */
+    suspend fun enterPhoneWatch(): DomainResult<Unit> =
+        mutex.withLock {
+            if (engine != null) return@withLock DomainResult.Failure(DomainError.Conflict("WATCH_RUN_ACTIVE"))
+            val cleared = prepReceiver.invalidate()
+            if (cleared is DomainResult.Failure) return@withLock cleared
+            val pending = pendingTransfers()
+            stopPreparing()
+            phoneWatchActive = true
+            stateFlow.value = WearRunUiState.NoPrep(pending)
+            DomainResult.Success(Unit)
+        }
+
+    /** PHONE_WATCH 종료·시작 실패 뒤에는 재전송 대기 기록을 보존한 채 휴대폰 조작 안내로 돌아간다. */
+    suspend fun leavePhoneWatch() =
+        mutex.withLock {
+            if (!phoneWatchActive || engine != null) return@withLock
+            phoneWatchActive = false
+            stateFlow.value = WearRunUiState.NoPrep(pendingTransfers())
+        }
+
+    private fun pendingTransfers(): Int = store.list().count { it.tracking.endedAt != null && !it.rejected }
 
     /** GPS가 잡힌 준비 상태에서만 시작한다. */
     suspend fun start(): DomainResult<RunId> =

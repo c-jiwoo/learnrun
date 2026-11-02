@@ -8,7 +8,11 @@ import com.learnrun.core.domain.port.FeedbackView
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -49,13 +53,19 @@ class FeedbackConsentViewTest {
                 syncCoordinator = FeedbackTestRuns.IdleSync(),
                 consents = consents,
                 clock = clock,
-                scope = CoroutineScope(UnconfinedTestDispatcher()),
+                scope = scope,
                 outbox = OutboxWriter(SeededIdGenerator(10066)),
             )
     }
 
+    // 저장소가 init에서 띄운 동기화 구독을 테스트마다 끝낸다. 남겨 두면 DB를 닫은 뒤 예외가 다음 테스트로 샌다.
+    private val scope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher())
+
     @After
-    fun tearDown() = account.close()
+    fun tearDown() {
+        runBlocking { scope.coroutineContext.job.cancelAndJoin() }
+        account.close()
+    }
 
     @Test
     fun `동의 참조가 있고 지금도 동의 중이면 서버 응답 전에는 Waiting이다`() =

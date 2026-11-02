@@ -44,6 +44,20 @@ data class LearnRunMotion(
     val pulsePeriodMillis: Int = 1600,
     val pulseSpread: Dp = 10.dp,
     val pulseWidth: Dp = 3.dp,
+    /** 홈 섬을 끌어 한 단계 넘기는 데 필요한 거리. */
+    val stageSwipeDistance: Dp = 150.dp,
+    /** 손을 뗄 때 속도로 더 나아갈 거리를 내다보는 시간. */
+    val stageFlingMillis: Int = 160,
+    /** 한 번 튕겨 넘어갈 수 있는 최대 단계 수. */
+    val stageFlingMax: Int = 3,
+    /** 1단계 앞·마지막 단계 뒤로 끌 때 따라오는 비율(고무줄 저항). */
+    val stageEdgeResistance: Float = 0.3f,
+    /** 단계에 맞춰 멈추는 스프링. 살짝 넘쳤다 돌아온다. */
+    val stageSnapDamping: Float = 0.82f,
+    val stageSnapStiffness: Float = 300f,
+    /** 섬 이름표·깃발·추천 알약이 떠오를 때 올라오는 거리와 시작 배율. */
+    val labelEnterOffset: Dp = 8.dp,
+    val labelEnterScale: Float = 0.9f,
 )
 
 internal val LocalLearnRunMotion = staticCompositionLocalOf { LearnRunMotion() }

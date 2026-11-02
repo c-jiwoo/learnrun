@@ -17,6 +17,8 @@
     <string name="stage_home_island_summit">정상 스테이지 %1$d</string>
     <string name="stage_home_island_challenge">기록 도전 %1$s</string>
     <string name="stage_home_islands_description">하늘에 떠 있는 %1$s 스테이지 %2$d 섬</string>
+    <string name="stage_home_browse_next">다음 스테이지 보기</string>
+    <string name="stage_home_browse_previous">지난 스테이지 보기</string>
 
     <!-- 섬 위 추천 알약 -->
     <string name="stage_home_pick_today">오늘 추천</string>
@@ -61,48 +63,39 @@
     <string name="stage_home_offline_pending">올릴 기록 %1$d개</string>
     <string name="stage_home_offline_body">러닝 기록은 연결되면 알아서 올려요</string>
 
-    <!-- 단계 시트 -->
+    <!-- 스테이지 시트 -->
     <string name="stage_home_sheet_lower_tag">지난 스테이지 · 기록 유지</string>
-    <string name="stage_home_sheet_label_current">스테이지 %1$d · %2$s · 현재 스테이지</string>
-    <string name="stage_home_sheet_label">스테이지 %1$d · %2$s</string>
+    <string name="stage_home_sheet_label_current">스테이지 %1$d · 현재 스테이지</string>
+    <string name="stage_home_sheet_label">스테이지 %1$d</string>
     <string name="stage_home_sheet_suffix">이어 달리기</string>
     <string name="stage_home_sheet_suffix_record">안에 달리기</string>
     <string name="stage_home_sheet_pace">페이스</string>
-    <string name="stage_home_sheet_pace_note">· 멈추지 않고 한 번에</string>
     <string name="stage_home_sheet_current_desc">지금 스테이지를 한 번 더 다져요. 끝까지 달리면 이번 주 횟수에 들어가요.</string>
-    <string name="stage_home_sheet_next_desc">지금 스테이지 %1$d 바로 다음이에요. 통과하면 다음 러닝부터 스테이지 %2$d에 올라가요.</string>
     <string name="stage_home_sheet_lower_desc">오늘은 가볍게 달려요. 낮은 스테이지로 달려도 현재 스테이지는 %1$d 그대로예요.</string>
     <string name="stage_home_sheet_recommend_prefix">이번 주 %1$d번째는 </string>
     <string name="stage_home_sheet_recommend_target">스테이지 %1$d 기록 도전</string>
     <string name="stage_home_sheet_recommend_suffix">을 추천해요</string>
+    <string name="stage_home_sheet_rules_title">승급 조건</string>
     <string name="stage_home_sheet_done_label">완료</string>
     <string name="stage_home_sheet_done_rule">\u0020· %1$s 멈추지 않고 이어 달리기</string>
     <string name="stage_home_sheet_pass_label">통과</string>
     <string name="stage_home_sheet_pass_rule">\u0020· 범위 안에서 달린 시간 %1$d%% 이상</string>
-    <string name="stage_home_sheet_rule_note">둘 다 채우면 승급해요. 못 채워도 지금 스테이지와 XP·연속 기록은 그대로예요.</string>
     <string name="stage_home_sheet_passed_on">%1$d월 %2$d일</string>
     <string name="stage_home_sheet_passed">에 통과하고 스테이지 %1$d에 올라갔어요.</string>
     <string name="stage_home_sheet_passed_note">끝까지 달리면 이번 주 횟수와 XP에 들어가요.</string>
-    <string name="stage_home_sheet_xp_done">XP 완료</string>
-    <string name="stage_home_sheet_xp">XP</string>
     <string name="stage_home_sheet_separator">·</string>
-    <string name="stage_home_sheet_slot">이번 주 %1$d번째</string>
-    <string name="stage_home_sheet_pass_percent">통과 기준 %1$d%%</string>
     <string name="stage_home_sheet_start_current">이 스테이지로 달리기</string>
     <string name="stage_home_sheet_start_challenge">기록 도전 준비</string>
     <string name="stage_home_sheet_start_lower">스테이지 %1$d에서 가볍게 달리기</string>
-    <string name="stage_home_sheet_interval">인터벌로 바꾸기</string>
-    <string name="stage_home_sheet_close">닫기</string>
 
-    <!-- 잠긴 단계 안내 -->
-    <string name="stage_home_locked_eyebrow_first">%1$s 지형 첫 섬 · 이어 달리기 %2$s</string>
-    <string name="stage_home_locked_eyebrow">%1$s 지형 · 이어 달리기 %2$s</string>
+    <!-- 잠긴 스테이지 안내 -->
+    <string name="stage_home_locked_eyebrow">이어 달리기 %1$s</string>
     <string name="stage_home_locked_badge">잠김</string>
     <string name="stage_home_locked_desc_next">스테이지 %1$d 기록 도전을 통과해 승급하면 스테이지 %2$d가 다음 기록 도전으로 열려요.</string>
     <string name="stage_home_locked_desc">스테이지 %1$d 기록 도전부터 차례로 승급하면 스테이지 %2$d가 열려요.</string>
     <string name="stage_home_locked_now">지금 · %1$s</string>
     <string name="stage_home_locked_challenge">기록 도전 %1$s</string>
-    <string name="stage_home_locked_target">%1$s · %2$s</string>
+    <string name="stage_home_locked_target">스테이지 %1$d · %2$s</string>
     <string name="stage_home_locked_left_prefix">스테이지 %1$d까지 </string>
     <string name="stage_home_locked_left_count">승급 %1$d번</string>
     <string name="stage_home_locked_left_suffix"> 남았어요</string>

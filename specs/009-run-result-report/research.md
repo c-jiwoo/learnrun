@@ -22,7 +22,7 @@
 
 ## 4. 지표 그래프
 
-- **Decision**: Compose Canvas로 직접 만든다. 선·막대 기본형(`LineChart`, `BarChart`)은 011이 자기 Foundational에서 `core/designsystem/chart`에 만들고, 009는 `LineChart`를 재사용·확장해 `core/designsystem/chart/SyncedMetricCharts`를 만든다. 009가 기본형에 더하는 것은 외부에서 주는 커서 시각, 시간 구간 배경 띠, y 범위 띠 옵션뿐이다. `SyncedMetricCharts`는 지표별 작은 차트를 세로로 쌓고, 끌기·누르기 위치를 시각 하나(`cursorAt`)로 올려 모든 차트가 공유한다. 선 `Path`는 데이터가 바뀔 때만 만들고, 커서는 `drawWithContent` 위 레이어에만 다시 그린다. 페이스는 10초 이동 평균 후 LTTB로 지표당 600점 이하로 줄이고, 커서 값은 원본 시계열에서 이진 탐색으로 찾는다. 배경 띠는 시각 구간 목록으로 그린다.
+- **Decision**: Compose Canvas로 직접 만든다. 선·막대 기본형(`LineChart`, `BarChart`)은 011이 자기 Foundational에서 `core/designsystem/chart`에 만들고, 009는 `LineChart`를 재사용·확장해 `core/designsystem/chart/SyncedMetricCharts`를 만든다. 009가 기본형에 더하는 것은 외부에서 주는 커서 시각, 시간 구간 배경 띠, y 범위 띠 옵션뿐이다. `SyncedMetricCharts`는 지표별 작은 차트를 세로로 쌓고, 끌기·누르기 위치를 시각 하나(`cursorAt`)로 올려 모든 차트가 공유한다. 선 `Path`는 데이터가 바뀔 때만 만들고, 커서는 `drawWithContent` 위 레이어에만 다시 그린다. 페이스는 5초 이동 평균 후 LTTB로 지표당 600점 이하로 줄이고, 커서 값은 원본 시계열에서 이진 탐색으로 찾는다. 배경 띠는 시각 구간 목록으로 그린다.
 - **Rationale**: 공유 커서·시간 구간 띠·지표별 y축이 핵심인데 Canvas면 모두 한 컴포넌트 안에서 해결된다. 지표당 600점이면 5개 차트를 그려도 프레임 예산 안에 든다(SC-006은 Macrobenchmark로 검증). 011 상세도 같은 컴포넌트를 쓴다(FR-028). 011 요약·성장세 화면이 P1이라 기본형이 009 그래프(P2)보다 먼저 필요하므로 011이 만든다.
 - **Alternatives considered**: Vico(Compose)는 단일 차트 marker는 좋지만 여러 차트의 커서 동기화와 x축 구간 띠를 decoration으로 따로 맞춰야 하고 버전 업에 API가 자주 바뀌었다. MPAndroidChart는 View 기반이고 유지보수가 멈췄다.
 
@@ -111,7 +111,7 @@
 | `challengeRecommendRatio` | 0.95 | spec |
 | `suppressRpeMin`, `suppressCheckInFatigueMin` | 4, 4 | spec |
 | `minDistanceMeters`, `minMovingMs` | 500, 180000 | spec |
-| `paceSmoothingMs`, `chartMaxPoints` | 10000, 600 | spec |
+| `paceSmoothingMs`, `chartMaxPoints` | 5000, 600 | spec (2026-10-30 짧은 변화 보존) |
 | `defaultWeightKg` | 65 | 001·spec |
 | `outOfRangeFixRatio` | 0.10 | plan 초안 |
 | `demTimeoutMs`, `demSampleSpacingMeters`, `demMaxPoints` | 1500, 10, 4000 | plan 초안 |

@@ -28,9 +28,10 @@ import kotlin.coroutines.resume
  * 일시정지 중에는 진행하지 않고 대기 잔량을 그대로 둔다.
  *
  * [settle]은 deadline 하나를 처리한 뒤 부른다. JVM 테스트는 여기서 TestDispatcher를 비워 깨운 코루틴이 다음 deadline 전에 끝나게 한다.
- * 앱 재생은 엔진이 다른 스레드에서 돌아 비울 수 없으므로 [wakeSettleMs]를 준다. [waiter]의 대기에서 깨운 코루틴이 다음 대기를
- * 걸 때까지, 그리고 [handOff]로 넘긴 입력을 엔진이 다 처리할 때까지 최대 그 시간(실제 ms)만큼 다음 deadline을 미룬다.
+ * 앱 재생은 엔진이 다른 스레드에서 돌아 비울 수 없으므로 상한(실제 ms)을 준다. [waiter]의 대기에서 깨운 코루틴이 다음 대기를
+ * 걸 때까지 최대 [wakeSettleMs], [handOff]로 넘긴 입력을 엔진이 다 처리할 때까지 최대 [handOffSettleMs]만큼 다음 deadline을 미룬다.
  * 그래서 한 번에 여러 초를 진행해도 엔진 1초 tick이 빠지지 않고, 같은 초의 입력이 tick보다 먼저 들어간다(T117).
+ * 음성 큐처럼 깨운 뒤 다시 대기로 돌아오지 않는 코루틴도 있어 [wakeSettleMs]는 짧게 둔다(T120).
  */
 class VirtualTimeline(
     private val origin: ScenarioClock,
@@ -38,6 +39,7 @@ class VirtualTimeline(
     initialSpeed: Int = 1,
     private val settle: () -> Unit = {},
     private val wakeSettleMs: Long = 0,
+    private val handOffSettleMs: Long = wakeSettleMs,
 ) {
     /** 같은 시각 안의 처리 순서. 이벤트·명령 → 입력 채널 → 엔진 tick/wake → 파생 처리·저장. */
     enum class Phase { EVENT, INPUT, TICK, DERIVED }
@@ -154,13 +156,13 @@ class VirtualTimeline(
 
     /** 앱 재생: 입력 [count]건을 다른 스레드(엔진)에 넘겼다. 그만큼 [handled]가 불릴 때까지 다음 deadline을 미룬다. */
     fun handOff(count: Int) {
-        if (count <= 0 || wakeSettleMs <= 0) return
+        if (count <= 0 || handOffSettleMs <= 0) return
         wakeLock.withLock { inFlight += count }
     }
 
     /** 앱 재생: [handOff]로 넘긴 입력 하나를 처리했다. */
     fun handled() {
-        if (wakeSettleMs <= 0) return
+        if (handOffSettleMs <= 0) return
         wakeLock.withLock {
             // 상한을 넘겨 놓은 입력이 늦게 끝나도 음수로 내려가지 않는다.
             inFlight = (inFlight - 1).coerceAtLeast(0)
@@ -243,19 +245,19 @@ class VirtualTimeline(
 
     // 깨운 코루틴이 모두 다음 대기를 걸거나 끝나고 넘긴 입력을 다 처리할 때까지 기다린다. 상한을 넘기면 기다리던 것은 놓고 진행한다.
     private fun awaitSettled() {
-        if (wakeSettleMs <= 0) return
-        val until = System.nanoTime() + wakeSettleMs * NANOS_PER_MS
+        if (wakeSettleMs <= 0 && handOffSettleMs <= 0) return
+        val start = System.nanoTime()
+        val wakeUntil = start + wakeSettleMs * NANOS_PER_MS
+        val handOffUntil = start + handOffSettleMs * NANOS_PER_MS
         wakeLock.withLock {
             while (true) {
                 woken.removeAll { !it.isActive }
-                val left = until - System.nanoTime()
+                val now = System.nanoTime()
+                if (now >= wakeUntil) woken.clear()
+                if (now >= handOffUntil) inFlight = 0
                 if (woken.isEmpty() && inFlight == 0) return
-                if (left <= 0) {
-                    woken.clear()
-                    inFlight = 0
-                    return
-                }
-                wokenChanged.awaitNanos(minOf(left, WAKE_POLL_NANOS))
+                val until = minOf(if (woken.isEmpty()) Long.MAX_VALUE else wakeUntil, if (inFlight == 0) Long.MAX_VALUE else handOffUntil)
+                wokenChanged.awaitNanos(minOf(until - now, WAKE_POLL_NANOS))
             }
         }
     }
