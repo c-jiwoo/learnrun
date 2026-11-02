@@ -27,6 +27,7 @@ import com.learnrun.wear.connection.WearStartException
 import com.learnrun.wear.connection.WearStartFailure
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,6 +35,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -76,7 +80,9 @@ class WearExerciseSensor internal constructor(
     /** 위치가 잡히는 동안 참이면 시작할 수 있다. 정확도 기준은 [TrackingRuleConfig.maxAccuracyMeters]와 같다. */
     val gpsState: StateFlow<WearGpsState> = gps.asStateFlow()
 
-    private var callback = createCallback()
+    // WATCH 준비와 PHONE_WATCH 시작도 같은 센서를 쓰므로 비동기 해제 완료까지 직렬화한다.
+    private val sessionMutex = Mutex()
+    private var callback: ExerciseUpdateCallback? = null
 
     private fun createCallback(registration: CompletableDeferred<Unit>? = null) =
         object : ExerciseUpdateCallback {
@@ -129,40 +135,48 @@ class WearExerciseSensor internal constructor(
     fun speeds(): Flow<Pair<Long, Double>> = speedUpdates.asSharedFlow()
 
     /** 시작 전에 GPS를 미리 잡는다(US6-1). 실패해도 시작을 막지 않고 [gpsState]만 SEARCHING으로 둔다. */
-    suspend fun prepare() {
-        gps.value = WearGpsState.SEARCHING
-        client.setUpdateCallback(callback)
-        client.prepareExerciseAsync(WarmUpConfig(ExerciseType.RUNNING, setOf(DataType.LOCATION))).await()
-    }
+    suspend fun prepare() =
+        sessionMutex.withLock {
+            gps.value = WearGpsState.SEARCHING
+            try {
+                registerCallback()
+                client.prepareExerciseAsync(WarmUpConfig(ExerciseType.RUNNING, setOf(DataType.LOCATION))).await()
+                Unit
+            } catch (error: Exception) {
+                clearAfterFailure(error)
+                throw error
+            }
+        }
 
     /** WATCH 단독 측정 시작. GPS와 속도를 함께 받는다. */
-    suspend fun startStandalone() {
-        client.setUpdateCallback(callback)
-        try {
-            client.startExercise(exerciseConfig(standalone = true) { client.getCapabilitiesAsync().await() })
-        } catch (e: Exception) {
-            client.clearUpdateCallbackAsync(callback)
-            throw e
+    suspend fun startStandalone() =
+        sessionMutex.withLock {
+            try {
+                registerCallback()
+                client.startExercise(exerciseConfig(standalone = true) { client.getCapabilitiesAsync().await() })
+            } catch (error: Exception) {
+                clearAfterFailure(error)
+                throw error
+            }
         }
-    }
 
-    override suspend fun start() {
-        try {
-            registerForStart()
-            client.startExercise(exerciseConfig(standalone = false) { client.getCapabilitiesAsync().await() })
-        } catch (e: Exception) {
-            // 시작하지 못하면 콜백을 남겨 두지 않는다. 실패는 router가 REJECTED로 phone에 알린다.
-            client.clearUpdateCallbackAsync(callback)
-            throw e
+    override suspend fun start() =
+        sessionMutex.withLock {
+            try {
+                registerForStart()
+                client.startExercise(exerciseConfig(standalone = false) { client.getCapabilitiesAsync().await() })
+            } catch (error: Exception) {
+                // 취소돼도 등록한 콜백의 해제 완료 전에는 다음 시작으로 넘어가지 않는다.
+                clearAfterFailure(error)
+                throw error
+            }
         }
-    }
 
     private suspend fun registerForStart() {
         val pending = CompletableDeferred<Unit>()
         // 각 요청의 콜백이 자기 응답만 완료하게 해 이전 요청의 늦은 응답을 재시도 성공으로 오판하지 않는다.
-        callback = createCallback(pending)
         try {
-            client.setUpdateCallback(callback)
+            registerCallback(pending)
             // 콜백 등록 확인용 잠정 상한이다. 센서·심박 측정 대기 시간이 아니다.
             if (withTimeoutOrNull(REGISTRATION_TIMEOUT_MS) {
                     pending.await()
@@ -183,19 +197,53 @@ class WearExerciseSensor internal constructor(
         }
     }
 
+    private suspend fun registerCallback(pending: CompletableDeferred<Unit>? = null) {
+        clearCallback()
+        val registered = createCallback(pending)
+        callback = registered
+        client.setUpdateCallback(registered)
+    }
+
+    private suspend fun clearCallback() {
+        val registered = callback ?: return
+        withContext(NonCancellable) {
+            // 해제가 멈춰도 시작·종료 호출을 무기한 점유하지 않는 잠정 상한이다.
+            val cleared =
+                withTimeoutOrNull(REGISTRATION_TIMEOUT_MS) {
+                    client.clearUpdateCallbackAsync(registered).await()
+                    true
+                }
+            check(cleared == true) { "운동 콜백 해제 확인 시간 초과" }
+            callback = null
+        }
+    }
+
+    private suspend fun clearAfterFailure(error: Exception) {
+        try {
+            clearCallback()
+        } catch (cleanupError: Exception) {
+            error.addSuppressed(cleanupError)
+            java.util.logging.Logger
+                .getLogger(WearExerciseSensor::class.java.name)
+                .warning("운동 콜백 해제 실패: ${cleanupError.javaClass.simpleName}")
+        }
+    }
+
     override suspend fun pause() {
-        client.pauseExercise()
+        sessionMutex.withLock { client.pauseExercise() }
     }
 
     override suspend fun resume() {
-        client.resumeExercise()
+        sessionMutex.withLock { client.resumeExercise() }
     }
 
     override suspend fun end() {
-        try {
-            client.endExercise()
-        } finally {
-            client.clearUpdateCallbackAsync(callback)
+        sessionMutex.withLock {
+            try {
+                client.endExercise()
+            } finally {
+                clearCallback()
+            }
         }
     }
 

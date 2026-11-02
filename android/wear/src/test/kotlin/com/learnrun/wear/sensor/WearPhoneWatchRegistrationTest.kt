@@ -10,8 +10,11 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.lang.reflect.Proxy
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 
@@ -21,7 +24,11 @@ class WearPhoneWatchRegistrationTest {
     private var acknowledge = true
     private var capabilityRequests = 0
     private var clears = 0
+    private var clearFuture: ListenableFuture<Void?>? = null
+    private var prepareFuture: ListenableFuture<Void?>? = null
+    private var ends = 0
     private val callbacks = mutableListOf<ExerciseUpdateCallback>()
+    private val clearedCallbacks = mutableListOf<ExerciseUpdateCallback>()
     private val client =
         Proxy.newProxyInstance(ExerciseClient::class.java.classLoader, arrayOf(ExerciseClient::class.java)) { _, method, args ->
             when (method.name) {
@@ -44,6 +51,16 @@ class WearPhoneWatchRegistrationTest {
 
                 "clearUpdateCallbackAsync" -> {
                     clears++
+                    clearedCallbacks += args!![0] as ExerciseUpdateCallback
+                    clearFuture ?: CompletedFuture()
+                }
+
+                "prepareExerciseAsync" -> {
+                    prepareFuture ?: CompletedFuture()
+                }
+
+                "endExerciseAsync" -> {
+                    ends++
                     CompletedFuture()
                 }
 
@@ -115,6 +132,121 @@ class WearPhoneWatchRegistrationTest {
             callbacks.last().onRegistrationFailed(IllegalStateException("new registration failed"))
             assertEquals(WearStartFailure.CALLBACK_REGISTRATION, (next.await() as WearStartException).stage)
         }
+
+    @Test
+    fun `시작 취소 뒤 콜백 해제가 끝나기 전에는 다음 시작을 등록하지 않는다`() =
+        runTest {
+            acknowledge = false
+            val cleared = PendingFuture()
+            clearFuture = cleared
+            val first = async { failure() }
+            runCurrent()
+            val registered = callbacks.single()
+            first.cancel()
+            val next = async { failure() }
+            runCurrent()
+            assertSame(registered, clearedCallbacks.single())
+            assertEquals(1, callbacks.size)
+            assertFalse(next.isCompleted)
+
+            clearFuture = null
+            cleared.complete()
+            runCurrent()
+            assertTrue(first.isCancelled)
+            assertEquals(2, callbacks.size)
+            callbacks.last().onRegistrationFailed(IllegalStateException("retry failed"))
+            assertEquals(WearStartFailure.CALLBACK_REGISTRATION, (next.await() as WearStartException).stage)
+            assertSame(callbacks.last(), clearedCallbacks.last())
+        }
+
+    @Test
+    fun `WATCH 준비를 취소한 뒤 이전 콜백 해제가 끝나야 PHONE_WATCH를 등록한다`() =
+        runTest {
+            prepareFuture = PendingFuture()
+            val cleared = PendingFuture()
+            clearFuture = cleared
+            val preparing = async { sensor.prepare() }
+            runCurrent()
+            val registered = callbacks.single()
+            preparing.cancel()
+            val next = async { failure() }
+            runCurrent()
+            assertSame(registered, clearedCallbacks.single())
+            assertEquals(1, callbacks.size)
+            assertEquals(0, capabilityRequests)
+
+            clearFuture = null
+            cleared.complete()
+            next.await()
+            assertTrue(preparing.isCancelled)
+            assertEquals(2, callbacks.size)
+            assertEquals(1, capabilityRequests)
+            assertSame(callbacks.last(), clearedCallbacks.last())
+        }
+
+    @Test
+    fun `종료는 진행 중인 시작과 콜백 정리가 끝날 때까지 기다린다`() =
+        runTest {
+            acknowledge = false
+            val starting = async { failure() }
+            runCurrent()
+            val ending = async { sensor.end() }
+            runCurrent()
+            assertEquals(0, ends)
+            callbacks.single().onRegistrationFailed(IllegalStateException("failed"))
+            starting.await()
+            ending.await()
+            assertEquals(1, ends)
+            assertEquals(1, clears)
+            assertSame(callbacks.single(), clearedCallbacks.single())
+        }
+
+    @Test
+    fun `해제 시간 초과 뒤에는 이전 콜백을 다시 해제한 뒤 재시도한다`() =
+        runTest {
+            registrationError = IllegalStateException("registration failed")
+            clearFuture = PendingFuture()
+            val error = failure()
+            assertEquals(WearStartFailure.CALLBACK_REGISTRATION, (error as WearStartException).stage)
+            assertTrue(error.suppressed.single() is IllegalStateException)
+            val registered = callbacks.single()
+
+            clearFuture = null
+            registrationError = null
+            assertFalse(failure() is WearStartException)
+            assertEquals(2, callbacks.size)
+            assertSame(registered, clearedCallbacks[0])
+            assertSame(registered, clearedCallbacks[1])
+            assertSame(callbacks.last(), clearedCallbacks[2])
+        }
+
+    private class PendingFuture : ListenableFuture<Void?> {
+        private val result = CompletableFuture<Void?>()
+
+        fun complete() {
+            result.complete(null)
+        }
+
+        override fun addListener(
+            listener: Runnable,
+            executor: Executor,
+        ) {
+            result.whenComplete { _, _ -> executor.execute(listener) }
+        }
+
+        override fun cancel(mayInterruptIfRunning: Boolean) = result.cancel(mayInterruptIfRunning)
+
+        override fun isCancelled() = result.isCancelled
+
+        override fun isDone() = result.isDone
+
+        override fun get(): Void? = result.get()
+
+        override fun get(
+            timeout: Long,
+            unit: TimeUnit,
+        ): Void? = result.get(timeout, unit)
+    }
 
     private class CompletedFuture : ListenableFuture<Void?> {
         override fun addListener(
