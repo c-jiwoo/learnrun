@@ -15,6 +15,7 @@ import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.JudgementStatus
+import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.stage.AssessmentConfiguration
 import com.learnrun.core.domain.records.GrowthMetric
 import com.learnrun.core.domain.records.GrowthPoint
@@ -62,6 +63,7 @@ class GrowthScreenTest {
                     if (metric == GrowthMetric.RECORD_ESTIMATE) 3_000.0 else null,
                     localDate = LocalDate.of(2026, 10, 20),
                     zoneId = ZoneId.of("Asia/Seoul"),
+                    runKind = RunKind.ASSESSMENT,
                 )
             },
             true,

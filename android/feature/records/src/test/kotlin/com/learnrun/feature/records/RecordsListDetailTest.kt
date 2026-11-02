@@ -31,6 +31,7 @@ import com.learnrun.core.domain.port.FeedbackView
 import com.learnrun.core.domain.port.TrackingResult
 import com.learnrun.core.domain.records.RecordAssessment
 import com.learnrun.core.domain.records.RecordDetail
+import com.learnrun.core.domain.records.RecordVerdict
 import com.learnrun.core.domain.records.TargetDistanceState
 import com.learnrun.core.domain.report.PerceivedExertionRule
 import com.learnrun.core.domain.report.ReportRecordMapper
@@ -130,6 +131,36 @@ class RecordsListDetailTest {
         assertEquals(rows.first().runId, opened)
         compose.onAllNodesWithText("새 결과", useUnmergedTree = true)[0].assertExists()
         compose.onAllNodesWithText("아직 올라가지 않음", useUnmergedTree = true)[0].assertExists()
+    }
+
+    @Test
+    fun `LIST_VERDICT badges use result screen wording and never show not applicable`() {
+        val base = listItem(detailOf(fixture(RecordsScenario.DETAIL_EQUALS))).copy(isNewResult = false, notUploaded = false)
+        val rows =
+            listOf(
+                RunKind.CHALLENGE to RecordVerdict.PASSED,
+                RunKind.MAINTENANCE to RecordVerdict.FAILED,
+                RunKind.INTERVAL to RecordVerdict.PENDING,
+                RunKind.ASSESSMENT to null,
+            ).mapIndexed { index, (kind, verdict) ->
+                base.copy(runId = Id(java.util.UUID(0, index + 1L)), kind = kind, verdict = verdict)
+            }
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) {
+                RecordsListScreen(
+                    RecordsListState(RecordsEntry(StageReadiness.READY)),
+                    flowOf(PagingData.from(rows)).collectAsLazyPagingItems(),
+                    {},
+                    {},
+                    {},
+                )
+            }
+        }
+        compose.onNodeWithTag("records_home").performScrollToNode(hasTestTag("record_${rows.last().runId}"))
+        compose.onAllNodesWithText("통과", useUnmergedTree = true).assertCountEquals(1)
+        compose.onAllNodesWithText("실패", useUnmergedTree = true).assertCountEquals(1)
+        compose.onAllNodesWithText("판정 중", useUnmergedTree = true).assertCountEquals(1)
+        compose.onAllNodesWithText("판정 대상 아님", useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test
@@ -289,7 +320,7 @@ class RecordsListDetailTest {
         visible("케이던스")
         visible("측정 안 됨")
         visible("목표 페이스로 달린 시간 82%")
-        visible("저장된 통과 통과")
+        visible("판정 통과")
     }
 
     @Test
@@ -313,8 +344,47 @@ class RecordsListDetailTest {
 
         visible("목표 페이스로 달린 시간 ${sample.expected.displayPercent}%")
         compose.onNodeWithText("목표 페이스로 달린 시간 70%").assertDoesNotExist()
-        visible("저장된 통과 실패")
-        visible("승급 반영 안 됨")
+        visible("판정 실패")
+        visible(if (sample.kind == RunKind.CHALLENGE) "승급 안 함" else "승급 대상 아님")
+    }
+
+    @Test
+    fun `DETAIL_VERDICT separates verdict line from promotion line for each run kind`() {
+        val base = detailOf(fixture())
+        val cases =
+            listOf(
+                Triple(RunKind.MAINTENANCE, JudgementStatus.NOT_APPLICABLE to false, RecordVerdict.FAILED) to
+                    listOf("판정 실패", "승급 대상 아님"),
+                Triple(RunKind.CHALLENGE, JudgementStatus.PASSED to true, RecordVerdict.PASSED) to listOf("판정 통과", "승급함"),
+                Triple(RunKind.CHALLENGE, JudgementStatus.FAILED to false, RecordVerdict.FAILED) to listOf("판정 실패", "승급 안 함"),
+                // 판정 줄이 없는 기록 도전에는 "승급 안 함"을 보이지 않는다.
+                Triple(RunKind.CHALLENGE, JudgementStatus.NOT_APPLICABLE to false, null) to listOf("승급 대상 아님"),
+                Triple(RunKind.INTERVAL, JudgementStatus.NOT_APPLICABLE to false, RecordVerdict.PASSED) to
+                    listOf("판정 통과", "승급 대상 아님"),
+                Triple(RunKind.ASSESSMENT, JudgementStatus.NOT_APPLICABLE to false, null) to listOf("승급 대상 아님"),
+            )
+        val detail = mutableStateOf(base)
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) {
+                RecordDetailScreen(RecordDetailState(detail.value, loading = false), {}, {}, {}, {}, {})
+            }
+        }
+        cases.forEach { (case, expected) ->
+            val (kind, judgement, verdict) = case
+            compose.runOnIdle {
+                detail.value =
+                    base.copy(
+                        kind = kind,
+                        judgement = base.judgement.copy(status = judgement.first, promotionApplied = judgement.second),
+                        verdict = verdict,
+                    )
+            }
+            expected.forEach(::visible)
+            if (verdict == null) compose.onNodeWithText("판정 ", substring = true).assertDoesNotExist()
+            compose.onNodeWithText("판정 대상 아님").assertDoesNotExist()
+            if (verdict == null) compose.onNodeWithText("승급 안 함").assertDoesNotExist()
+            compose.onNodeWithText("저장된 통과", substring = true).assertDoesNotExist()
+        }
     }
 
     @Test

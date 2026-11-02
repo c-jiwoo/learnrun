@@ -8,6 +8,7 @@ import com.learnrun.core.domain.records.DurationAxisDetail
 import com.learnrun.core.domain.records.RecordAssessment
 import com.learnrun.core.domain.records.RecordCalories
 import com.learnrun.core.domain.records.RecordDetail
+import com.learnrun.core.domain.records.RecordVerdictRule
 import com.learnrun.core.domain.records.RecordXpEntry
 import com.learnrun.core.domain.records.RunCadenceSummary
 import com.learnrun.core.domain.records.TargetDistanceState
@@ -57,6 +58,14 @@ class RecordDetailAssembler {
                 },
             report = report,
             judgement = run.judgement,
+            verdict =
+                RecordVerdictRule.verdict(
+                    kind = run.kind,
+                    judgementStatus = run.judgement.status,
+                    reportPresent = report != null,
+                    reportPassed = report?.passed,
+                    intervalPassed = tracking.intervalSummary?.passed,
+                ),
             targetDistance = targetDistance,
             feedback = feedback,
             xpEntries = xpEntries.orEmpty(),

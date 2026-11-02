@@ -12,9 +12,16 @@ import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.run.HeartRateSample
 import com.learnrun.core.domain.model.run.HeartRateSource
+import com.learnrun.core.domain.model.run.IntervalSource
+import com.learnrun.core.domain.model.run.IntervalSummary
+import com.learnrun.core.domain.model.run.IntervalVariant
+import com.learnrun.core.domain.model.run.JudgementStatus
+import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.TargetDistanceMeasurement
 import com.learnrun.core.domain.port.FeedbackEmptyReason
 import com.learnrun.core.domain.port.FeedbackRepository
@@ -22,6 +29,7 @@ import com.learnrun.core.domain.port.FeedbackView
 import com.learnrun.core.domain.port.SyncCoordinator
 import com.learnrun.core.domain.port.SyncPhase
 import com.learnrun.core.domain.port.SyncStatus
+import com.learnrun.core.domain.records.RecordVerdict
 import com.learnrun.core.domain.records.RecordXpReader
 import com.learnrun.core.domain.records.TargetDistanceState
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
@@ -102,6 +110,50 @@ class RecordDetailAssemblerTest {
         assertTrue(assembler.assemble(sparse, null, null, FeedbackView.Waiting, null).heartRateSparse)
         val filled = sparse.copy(tracking = sparse.tracking.copy(heartRateSamples = listOf(sample(0), sample(10), sample(20))))
         assertFalse(assembler.assemble(filled, null, null, FeedbackView.Waiting, null).heartRateSparse)
+    }
+
+    @Test fun `DETAIL_VERDICT reads the same basis as the result screen for each run kind`() {
+        val run =
+            RecordsScenarios
+                .generate(RecordsScenario.DETAIL_EQUALS)
+                .foundation.runs
+                .last { it.report != null }
+        val assembler = RecordDetailAssembler()
+
+        fun verdict(record: RunRecord) = assembler.assemble(record, null, null, FeedbackView.Waiting, null).verdict
+        val notApplicable = run.judgement.copy(status = JudgementStatus.NOT_APPLICABLE)
+        val maintenance = run.copy(kind = RunKind.MAINTENANCE, judgement = notApplicable, report = run.report!!.copy(passed = false))
+        assertEquals(RecordVerdict.FAILED, verdict(maintenance))
+        assertEquals(RecordVerdict.PENDING, verdict(maintenance.copy(report = null)))
+        val challenge = run.copy(kind = RunKind.CHALLENGE, judgement = run.judgement.copy(status = JudgementStatus.PASSED))
+        assertEquals(RecordVerdict.PASSED, verdict(challenge.copy(report = run.report!!.copy(passed = false))))
+        val summary =
+            IntervalSummary(
+                variant = IntervalVariant.DEFAULT,
+                source = IntervalSource.USER_SELECTED,
+                stageTargetPace = PaceRange(360.0, 420.0),
+                maxHeartRate = null,
+                maxHeartRateEstimated = null,
+                plannedWorkSegments = 6,
+                finishedWorkSegments = 6,
+                completed = true,
+                fastAverageRatio = 0.4,
+                recoveryAverageRatio = null,
+                judgeable = true,
+                passed = false,
+                adjustmentCount = 0,
+                adjustments = emptyList(),
+                finishSuggestedAt = null,
+                ruleVersion = "interval-1.0.0",
+            )
+        val interval =
+            maintenance.copy(
+                kind = RunKind.INTERVAL,
+                report = run.report!!.copy(passed = true),
+                tracking = run.tracking.copy(intervalSummary = summary),
+            )
+        assertEquals(RecordVerdict.FAILED, verdict(interval))
+        assertNull(verdict(maintenance.copy(kind = RunKind.ASSESSMENT)))
     }
 
     @Before fun setUp() {

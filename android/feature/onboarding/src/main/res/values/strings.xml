@@ -84,7 +84,7 @@
 
     <!-- US3 주간 빈도 (FR-014·015, 초안 2~5회) -->
     <string name="onboarding_frequency_title">일주일에 몇 번 달릴까요?</string>
-    <string name="onboarding_frequency_description">처음이라면 3번을 권해요. 몸이 회복할 날이 하루씩 끼어요.</string>
+    <string name="onboarding_frequency_description">일주일에 몇 번 달릴지 정해요.</string>
     <string name="onboarding_frequency_unit">주 %1$d회</string>
     <string name="onboarding_frequency_times">회</string>
     <string name="onboarding_frequency_range">%1$d번에서 %2$d번 사이로 정할 수 있어요</string>
