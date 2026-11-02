@@ -1351,11 +1351,19 @@ class TokenStoreSessionRefresher(
         val response = api().refreshSession(RefreshRequestDto(current.refreshToken))
         val tokens = response.body()
         if (!response.isSuccessful || tokens == null) {
-            if (response.code() == HTTP_UNAUTHORIZED) tokenStore.clear()
+            if (response.code() == HTTP_UNAUTHORIZED) tokenStore.replaceIfCurrent(current, null)
             return false
         }
-        tokenStore.save(StoredTokens(tokens.accessToken, tokens.refreshToken, Id(tokens.userId), tokens.accountHint ?: current.accountHint))
-        return true
+        if (Id(tokens.userId) != current.userId) return false
+        return tokenStore.replaceIfCurrent(
+            current,
+            StoredTokens(
+                tokens.accessToken,
+                tokens.refreshToken,
+                Id(tokens.userId),
+                tokens.accountHint ?: current.accountHint,
+            ),
+        )
     }
 
     private companion object {

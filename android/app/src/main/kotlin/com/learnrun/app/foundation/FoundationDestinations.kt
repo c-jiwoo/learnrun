@@ -137,12 +137,12 @@ class SessionGateViewModel
         private val resumed = MutableStateFlow(false)
 
         val signedIn: StateFlow<Boolean?> =
-            combine(resumed, auth.observeSession()) { ready, session -> if (ready) session != null else null }
+            combine(resumed, auth.observeOpenedSession()) { ready, session -> if (ready) session != null else null }
                 .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
         // 재동의 확인을 계정마다 다시 하도록 로그인한 계정을 같이 준다.
         val userId: StateFlow<Id?> =
-            combine(resumed, auth.observeSession()) { ready, session -> if (ready) session?.userId else null }
+            combine(resumed, auth.observeOpenedSession()) { ready, session -> if (ready) session?.userId else null }
                 .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
         init {

@@ -63,6 +63,41 @@ class SessionGateNavigationTest {
         composeRule.onNodeWithTag(SIGNUP).assertIsDisplayed()
     }
 
+    @Test
+    fun `로그아웃하면 기록 탭에 보관했던 이전 계정의 화면을 복원하지 않는다`() {
+        lateinit var nav: androidx.navigation.NavHostController
+        signedIn = true
+        composeRule.setContent {
+            nav = androidx.navigation.compose.rememberNavController()
+            LearnRunTheme(darkTheme = false) {
+                LearnRunNavHost(
+                    signedIn = signedIn,
+                    navController = nav,
+                    signupScreen = { finished ->
+                        Button(onClick = {
+                            signedIn = true
+                            finished(false)
+                        }, modifier = Modifier.testTag(SIGNUP)) { Text("로그인") }
+                    },
+                    accountScreen = { _, _, _ -> Text("이전 계정 화면", Modifier.testTag("previous-account")) },
+                )
+            }
+        }
+        composeRule.runOnIdle {
+            nav.navigate(LearnRunRoutes.RECORDS)
+            nav.navigate(LearnRunRoutes.settingsItem(com.learnrun.app.settings.SettingsItem.PROFILE))
+        }
+        composeRule.onNodeWithTag("previous-account").assertIsDisplayed()
+        composeRule.runOnIdle { nav.navigateToTab(TopLevelDestination.SETTINGS) }
+        composeRule.runOnIdle { signedIn = false }
+        composeRule.onNodeWithTag(SIGNUP).performClick()
+        composeRule.runOnIdle { nav.navigateToTab(TopLevelDestination.RECORDS) }
+        composeRule.onNodeWithTag("previous-account").assertDoesNotExist()
+        composeRule.runOnIdle {
+            org.junit.Assert.assertEquals(com.learnrun.feature.records.navigation.RecordsDestinations.LIST, nav.currentDestination?.route)
+        }
+    }
+
     private companion object {
         const val SIGNUP = "test_signup"
     }

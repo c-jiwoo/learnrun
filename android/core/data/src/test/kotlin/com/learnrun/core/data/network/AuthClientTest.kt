@@ -188,6 +188,48 @@ class AuthClientTest {
         }
 
     @Test
+    fun `다른 계정으로 바뀌면 이전 요청을 새 토큰으로 다시 보내지 않는다`() {
+        val sent = tokens
+        tokenStore.save(sent)
+        val request =
+            okhttp3.Request
+                .Builder()
+                .url("https://example.test/me/runs")
+                .header("Authorization", "Bearer ${sent.accessToken}")
+                .tag(StoredTokens::class.java, sent)
+                .build()
+        val response =
+            okhttp3.Response
+                .Builder()
+                .request(request)
+                .protocol(okhttp3.Protocol.HTTP_1_1)
+                .code(401)
+                .message("Unauthorized")
+                .build()
+        val other =
+            sent.copy(
+                userId =
+                    com.learnrun.core.domain.model
+                        .Id(java.util.UUID.randomUUID()),
+                accessToken = "other",
+            )
+        tokenStore.save(other)
+        val authenticator = TokenRefreshAuthenticator(tokenStore) { error("다른 계정은 갱신하면 안 된다") }
+        assertNull(authenticator.authenticate(null, response))
+        assertEquals(other, tokenStore.read())
+    }
+
+    @Test
+    fun `늦은 갱신 응답은 새 로그인 토큰을 덮어쓰지 않는다`() {
+        tokenStore.save(tokens)
+        val other = tokens.copy(accessToken = "new-login")
+        tokenStore.save(other)
+        assertFalse(tokenStore.replaceIfCurrent(tokens, tokens.copy(accessToken = "late")))
+        assertFalse(tokenStore.replaceIfCurrent(tokens, null))
+        assertEquals(other, tokenStore.read())
+    }
+
+    @Test
     fun `토큰이 없으면 401에 refresh하지 않는다`() =
         runTest {
             server.enqueue(json(401, error401))

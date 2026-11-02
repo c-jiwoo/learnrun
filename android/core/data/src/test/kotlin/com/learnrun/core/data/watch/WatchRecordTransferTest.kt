@@ -44,6 +44,18 @@ class WatchRecordTransferTest {
     private val imported = mutableListOf<RunId>()
     private val importer = WatchRecordImporter(runs) { imported += it }
 
+    @Test
+    fun `다른 계정이나 소유자가 없는 워치 기록은 저장하거나 ACK하지 않는다`() =
+        runTest {
+            val guarded = WatchRecordImporter(runs, accountId = { owner })
+            val foreign = record().let { it.copy(prep = it.prep.copy(ownerId = Id(UUID.randomUUID()))) }
+            assertTrue(guarded.import(foreign) is DomainResult.Failure)
+            assertTrue(guarded.import(record()) is DomainResult.Failure)
+            assertEquals(null, runs.observe(WatchScenarios.RUN_ID).first())
+            val own = record().let { it.copy(prep = it.prep.copy(ownerId = owner)) }
+            assertTrue(guarded.import(own) is DomainResult.Success)
+        }
+
     private fun prep(): WatchPrepEnvelope {
         val prep = WatchScenarios.watchPrep()
         return WatchPrepEnvelope(prep.request, prep.snapshot, startedAt.minusSeconds(30))
