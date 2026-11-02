@@ -29,7 +29,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -41,6 +40,7 @@ import com.learnrun.app.BuildConfig
 import com.learnrun.app.R
 import com.learnrun.core.designsystem.component.LearnRunAvatar
 import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunPageHeading
 import com.learnrun.core.designsystem.component.LearnRunSettingsCard
 import com.learnrun.core.designsystem.component.LearnRunSettingsGroupHeader
 import com.learnrun.core.designsystem.component.LearnRunSettingsRow
@@ -158,19 +158,7 @@ fun SettingsScreen(
                 .padding(horizontal = spacing.screenHorizontal)
                 .padding(top = spacing.xxl + spacing.xl + spacing.sm, bottom = spacing.xxl + LocalNavIslandInset.current),
     ) {
-        Column(Modifier.padding(horizontal = spacing.sm)) {
-            Text(
-                text = stringResource(R.string.settings_eyebrow),
-                style = LearnRunTheme.typography.labelSmall,
-                color = LearnRunTheme.colors.textStrong,
-            )
-            Text(
-                text = stringResource(R.string.settings_title),
-                style = LearnRunTheme.typography.display,
-                color = LearnRunTheme.colors.textPrimary,
-                modifier = Modifier.padding(top = spacing.xxs).semantics { heading() },
-            )
-        }
+        LearnRunPageHeading(eyebrow = stringResource(R.string.settings_eyebrow), title = stringResource(R.string.settings_title))
         StaggeredColumn(
             modifier = Modifier.fillMaxWidth().padding(top = spacing.xl + spacing.sm),
             // 원본 그룹 사이 간격은 22다.

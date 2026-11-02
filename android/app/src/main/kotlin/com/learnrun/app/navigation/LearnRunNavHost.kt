@@ -146,6 +146,7 @@ import com.learnrun.feature.interval.plan.IntervalPlanSection
 import com.learnrun.feature.interval.result.IntervalResultSection
 import com.learnrun.feature.interval.run.IntervalRunPanel
 import com.learnrun.feature.onboarding.settings.GoalSettingsRoute
+import com.learnrun.feature.onboarding.settings.GoalSettingsSection
 import com.learnrun.feature.prerun.PreRunDestination
 import com.learnrun.feature.prerun.PreRunEntry
 import com.learnrun.feature.prerun.PreRunRoute
@@ -235,7 +236,6 @@ object LearnRunRoutes {
     fun settingsItem(item: SettingsItem) = "$SETTINGS/${item.routeSegment}"
 
     // 하단 탭을 숨기는 화면. 가입 → 온보딩 → 권한 → 배터리 안내까지의 첫 실행 흐름, 달리기 전 설정(005 시작 화면), 달리는 중이다.
-    // 홈에 들어간 뒤 설정에서 여는 권한·배터리 화면(settings/...)은 탭을 그대로 둔다.
     val NO_BOTTOM_BAR =
         setOf(
             SIGNUP,
@@ -249,11 +249,14 @@ object LearnRunRoutes {
             RUN,
         )
 
+    // 설정에서 한 단계 더 들어간 화면(settings/...)도 탭을 숨긴다. 설정 목록 자체는 탭을 둔다.
+    fun hidesBottomBar(route: String?): Boolean = route in NO_BOTTOM_BAR || route?.startsWith("$SETTINGS/") == true
+
     // 하단 메뉴 아일랜드 아래까지 그리는 탭 첫 화면. 바탕을 화면 끝까지 칠하고 LocalNavIslandInset만큼만 피한다.
     val UNDER_NAV_ISLAND = setOf(STAGE, RecordsDestinations.LIST, SETTINGS, FRIENDS)
 }
 
-// FR-026 하단 탭. MVP1은 앞의 세 개, 친구(014)는 MVP2 플래그로 연다.
+// FR-026 하단 탭. 선언 순서가 탭 순서다. 친구(014)는 MVP2 플래그로 열고, 열면 설정 앞에 놓는다.
 enum class TopLevelDestination(
     val route: String,
     @param:StringRes val label: Int,
@@ -262,8 +265,8 @@ enum class TopLevelDestination(
 ) {
     STAGE(LearnRunRoutes.STAGE, R.string.tab_stage, R.drawable.ic_tab_stage),
     RECORDS(LearnRunRoutes.RECORDS, R.string.tab_records, R.drawable.ic_tab_records),
-    SETTINGS(LearnRunRoutes.SETTINGS, R.string.tab_settings, R.drawable.ic_tab_settings),
     FRIENDS(LearnRunRoutes.FRIENDS, R.string.tab_friends, R.drawable.ic_tab_friends, mvp2 = true),
+    SETTINGS(LearnRunRoutes.SETTINGS, R.string.tab_settings, R.drawable.ic_tab_settings),
 }
 
 fun visibleTopLevelDestinations(flags: AppFeatureFlags): List<TopLevelDestination> =
@@ -463,7 +466,7 @@ fun LearnRunNavHost(
             ?.destination
     val currentRoute = currentDestination?.route
     // 온보딩 graph 안의 단계는 상위 graph route로 판단한다.
-    val hideBottomBar = currentDestination?.hierarchy?.any { it.route in LearnRunRoutes.NO_BOTTOM_BAR } == true
+    val hideBottomBar = currentDestination?.hierarchy?.any { LearnRunRoutes.hidesBottomBar(it.route) } == true
     val snackbarHostState = remember { SnackbarHostState() }
     // 로그아웃 동안에는 null을 모아 이전 계정 값을 지운다. 다시 로그인하면 새 계정 값이 올 때까지 게이트가 돌지 않는다.
     val completedFlow = remember(onboardingCompleted, signedIn) { onboardingCompleted?.takeIf { signedIn } ?: flowOf(null) }
@@ -502,7 +505,7 @@ fun LearnRunNavHost(
     Scaffold(
         modifier = modifier,
         snackbarHost = { if (!hideBottomBar) SnackbarHost(snackbarHostState) },
-        // 첫 실행 흐름과 달리는 중에는 하단 탭으로 화면을 벗어나지 않게 탭을 숨긴다.
+        // 첫 실행 흐름·달리는 중·설정 하위 화면에서는 하단 탭을 숨긴다.
         bottomBar = {
             if (!hideBottomBar) {
                 LearnRunBottomBar(tabs = tabs, navController = navController, tabSwitch = tabSwitch, onMeasured = { islandInset = it })
@@ -1156,12 +1159,14 @@ fun LearnRunNavHost(
                             )
                         }
 
-                        // 002 설정 "목표·주간 빈도". 운동 목표와 주간 빈도 행이 같은 화면을 연다.
+                        // 002 설정 "운동 목표"·"주간 빈도". 두 행은 각자 자기 항목만 보이는 화면을 연다.
                         item == SettingsItem.GOAL || item == SettingsItem.WEEKLY_FREQUENCY -> {
                             GoalSettingsRoute(
                                 viewModel = hiltViewModel(),
                                 onBack = onBack,
                                 onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
+                                section =
+                                    if (item == SettingsItem.GOAL) GoalSettingsSection.GOAL else GoalSettingsSection.WEEKLY_FREQUENCY,
                             )
                         }
 
