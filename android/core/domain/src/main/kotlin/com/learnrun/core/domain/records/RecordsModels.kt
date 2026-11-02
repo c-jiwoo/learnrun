@@ -320,6 +320,8 @@ data class GrowthPoint(
     val estimateSourceDistanceMeters: Double?,
     val localDate: LocalDate? = null,
     val zoneId: ZoneId? = null,
+    /** 원본 run 종류. 승급 줄은 판정 상태가 아니라 이 값으로 기록 도전 여부를 정한다(DEC-011-10). */
+    val runKind: RunKind,
 ) {
     val metric: GrowthMetric get() = seriesKey.metric
 }

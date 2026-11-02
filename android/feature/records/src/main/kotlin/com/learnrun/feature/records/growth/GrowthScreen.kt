@@ -307,11 +307,7 @@ private fun PointDetails(point: GrowthPoint) {
     RecordsMessage("도전 목표 ${goalText(point.challengeGoal)}")
     val judgement = judgementTextRes(point.judgementState)?.let { stringResource(it) }
     val promotion =
-        promotionTextRes(
-            if (point.judgementState == JudgementStatus.NOT_APPLICABLE) RunKind.ASSESSMENT else RunKind.CHALLENGE,
-            point.judgementState,
-            point.promotionApplied,
-        )?.let { stringResource(it) }
+        promotionTextRes(point.runKind, point.judgementState, point.promotionApplied)?.let { stringResource(it) }
     RecordsMessage(listOfNotNull(judgement, promotion).joinToString(" · "))
 }
 
@@ -381,6 +377,7 @@ private fun previewDurationView(separated: Boolean = false): GrowthView {
             null,
             localDate = LocalDate.of(2026, 10, 20),
             zoneId = ZoneId.of("Asia/Seoul"),
+            runKind = RunKind.ASSESSMENT,
         )
     val series = listOf(GrowthSeries(key, listOf(first), true))
     val extra =

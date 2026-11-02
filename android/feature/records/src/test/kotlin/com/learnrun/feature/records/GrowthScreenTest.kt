@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performScrollTo
 import com.learnrun.core.designsystem.chart.ChartSemantics
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.records.GrowthMetric
@@ -136,6 +137,35 @@ class GrowthScreenTest {
         compose.onAllNodesWithText("두 배", substring = true).assertCountEquals(0)
         compose.onAllNodesWithText("쉬지 않고 달린 시간", substring = true).assertCountEquals(0)
         compose.onAllNodesWithText("실력 재기", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun `GROWTH_PROMOTION uses run kind not judgement state for promotion line`() {
+        val challenge =
+            RecordsScenarios
+                .generate(RecordsScenario.DURATION_SPLIT)
+                .foundation.runs
+                .single { it.kind == RunKind.CHALLENGE }
+        val moving = SeriesKey(Axis.DURATION, GrowthMetric.CHALLENGE_MOVING, null, null)
+        val base = growthPoint(challenge, moving, challenge.tracking.movingMs.toDouble())
+        val cases =
+            listOf(
+                base.copy(runKind = RunKind.CHALLENGE, judgementState = JudgementStatus.NOT_APPLICABLE, promotionApplied = false) to
+                    "승급 대상 아님",
+                base.copy(runKind = RunKind.MAINTENANCE, judgementState = JudgementStatus.FAILED, promotionApplied = false) to
+                    "실패 · 승급 대상 아님",
+                base.copy(runKind = RunKind.CHALLENGE, judgementState = JudgementStatus.PASSED, promotionApplied = true) to
+                    "통과 · 승급함",
+            )
+        val view = mutableStateOf(growthView(Axis.DURATION))
+        compose.setContent { LearnRunTheme { GrowthScreen(GrowthState(view.value), {}, {}, {}) } }
+        cases.forEach { (point, expected) ->
+            compose.runOnIdle { view.value = growthView(Axis.DURATION, listOf(GrowthSeries(moving, listOf(point), true))) }
+            compose.onNodeWithTag("growth_point_${point.sourceRunId}_${point.metric}").performScrollTo().performClick()
+            visible(expected)
+            compose.onNodeWithText("승급 안 함", substring = true).assertDoesNotExist()
+            compose.onNodeWithTag("growth_point_${point.sourceRunId}_${point.metric}").performScrollTo().performClick()
+        }
     }
 
     @Test
@@ -384,6 +414,7 @@ internal fun growthPoint(
     null,
     localDate = run.start.localDate,
     zoneId = run.start.zoneId,
+    runKind = run.kind,
 )
 
 internal fun growthView(
