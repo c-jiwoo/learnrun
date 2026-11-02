@@ -25,9 +25,10 @@ class WearStartException(
 /**
  * 준비 → 서비스 승격 확인 → 센서 시작을 모두 마쳐야 시작 성공이다.
  * 준비를 선점한 뒤 실패·취소하면 자원을 정리한다. 준비가 거절되면 다른 WATCH 측정을 건드리지 않는다.
+ * [prepare]는 자원 선점 직후 전달받은 콜백을 호출해야 하며, 이후 준비 단계가 실패해도 정리 대상이다.
  */
 internal class WearStartCoordinator(
-    private val prepare: suspend () -> Unit,
+    private val prepare: suspend (onAcquired: () -> Unit) -> Unit,
     private val startForeground: suspend () -> Unit,
     private val startSensors: suspend () -> Unit,
     private val cleanup: suspend () -> Unit,
@@ -39,8 +40,8 @@ internal class WearStartCoordinator(
         try {
             val completed =
                 withTimeoutOrNull(WatchMeasurementStarter.START_TIMEOUT.toMillis()) {
-                    prepare()
-                    prepared = true
+                    // 준비 전체의 성공보다 선점 시점에 정리 책임을 넘겨받는다.
+                    prepare { prepared = true }
                     stage = WearStartFailure.FOREGROUND_SERVICE
                     startForeground()
                     stage = WearStartFailure.SENSOR_START

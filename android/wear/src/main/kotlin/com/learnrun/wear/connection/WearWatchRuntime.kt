@@ -266,11 +266,12 @@ class WearWatchRuntime private constructor(
 
         override suspend fun start() = starter.start()
 
-        private suspend fun preparePhoneWatch() {
+        private suspend fun preparePhoneWatch(onAcquired: () -> Unit) {
             if (!WearStatusPublisher(appContext).hasExercisePermission()) {
                 throw SecurityException("워치 심박·운동 권한 없음")
             }
             check(runController.enterPhoneWatch() is DomainResult.Success) { "기존 워치 준비를 정리하지 못했다" }
+            onAcquired()
             val runId = checkNotNull(applier.runId)
             streaming?.cancel()
             streamingRunId = runId

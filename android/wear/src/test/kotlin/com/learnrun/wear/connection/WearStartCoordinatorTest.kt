@@ -12,15 +12,18 @@ class WearStartCoordinatorTest {
     private val calls = mutableListOf<String>()
     private var failure: WearStartFailure? = null
     private var prepareError: Exception? = null
+    private var acquiredPrepareError: Exception? = null
     private var serviceError: Exception? = null
     private var sensorError: Exception? = null
     private var cleanupError: Exception? = null
     private var hangSensors = false
     private val coordinator =
         WearStartCoordinator(
-            prepare = {
+            prepare = { onAcquired ->
                 calls += "prepare"
                 prepareError?.let { throw it }
+                onAcquired()
+                acquiredPrepareError?.let { throw it }
             },
             startForeground = {
                 calls += "service"
@@ -77,6 +80,28 @@ class WearStartCoordinatorTest {
             startFailure()
             assertEquals(WearStartFailure.FOREGROUND_SERVICE, failure)
             assertEquals(listOf("prepare", "service", "cleanup"), calls)
+        }
+
+    @Test
+    fun `준비 선점 뒤 실패하면 부분 자원을 정리하고 재시도를 허용한다`() =
+        runTest {
+            acquiredPrepareError = IllegalStateException("partial prepare")
+            assertEquals("partial prepare", startFailure().message)
+            assertEquals(WearStartFailure.PREPARATION, failure)
+            assertEquals(listOf("prepare", "cleanup"), calls)
+            acquiredPrepareError = null
+            calls.clear()
+            coordinator.start()
+            assertEquals(listOf("prepare", "service", "sensors"), calls)
+        }
+
+    @Test
+    fun `준비 선점 뒤 취소돼도 부분 자원을 정리한다`() =
+        runTest {
+            acquiredPrepareError = CancellationException("partial prepare cancelled")
+            assertTrue(startFailure() is CancellationException)
+            assertEquals(listOf("prepare", "cleanup"), calls)
+            assertEquals(null, failure)
         }
 
     @Test

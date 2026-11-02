@@ -208,9 +208,10 @@ class WearRunController(
             if (engine != null) return@withLock DomainResult.Failure(DomainError.Conflict("WATCH_RUN_ACTIVE"))
             val cleared = prepReceiver.invalidate()
             if (cleared is DomainResult.Failure) return@withLock cleared
+            val pending = pendingTransfers()
             stopPreparing()
             phoneWatchActive = true
-            stateFlow.value = WearRunUiState.NoPrep(pendingTransfers())
+            stateFlow.value = WearRunUiState.NoPrep(pending)
             DomainResult.Success(Unit)
         }
 
