@@ -9,7 +9,6 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -36,7 +35,9 @@ import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.fixtures.onboarding.FakeGoalSettingsRepository
 import com.learnrun.core.fixtures.onboarding.OnboardingFixtures
 import com.learnrun.feature.onboarding.R
+import com.learnrun.feature.onboarding.assertHasDescendantText
 import com.learnrun.feature.onboarding.goal.GoalTestTags
+import com.learnrun.feature.onboarding.scrollToIfNeeded
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -87,7 +88,7 @@ class GoalSettingsScreenTest {
         @StringRes id: Int,
     ) = composeRule.activity.getString(id)
 
-    private fun tag(tag: String) = composeRule.onNodeWithTag(tag).performScrollTo()
+    private fun tag(tag: String) = composeRule.onNodeWithTag(tag).scrollToIfNeeded()
 
     private fun open(
         axis: Axis = Axis.DURATION,
@@ -119,8 +120,8 @@ class GoalSettingsScreenTest {
     fun showsCurrentValuesAndMondayNotice() {
         open()
 
-        tag(GoalSettingsTestTags.AXIS).assertTextContains(string(R.string.settings_goal_axis_duration), substring = true)
-        tag(GoalSettingsTestTags.WEEKLY_FREQUENCY).assertTextContains("3", substring = true)
+        tag(GoalSettingsTestTags.axis(Axis.DURATION)).assertTextContains(string(R.string.settings_goal_axis_duration), substring = true)
+        tag(GoalSettingsTestTags.frequency(3)).assertIsSelected()
         tag(GoalSettingsTestTags.NOTICE).assertTextContains("다음 주 월요일(10월 26일)", substring = true)
         tag(GoalSettingsTestTags.axis(Axis.DURATION)).assertIsSelected()
         composeRule.onNodeWithTag(GoalSettingsTestTags.axis(Axis.WEIGHT)).assertDoesNotExist()
@@ -134,7 +135,7 @@ class GoalSettingsScreenTest {
         tag(GoalSettingsTestTags.SAVE).performClick()
         composeRule.waitUntil { storedProfile().axis == Axis.DISTANCE }
         assertTrue(pending().isEmpty())
-        tag(GoalSettingsTestTags.AXIS).assertTextContains(string(R.string.settings_goal_axis_distance), substring = true)
+        tag(GoalSettingsTestTags.axis(Axis.DISTANCE)).assertIsSelected()
         tag(GoalSettingsTestTags.SAVED).assertTextEquals(string(R.string.settings_goal_saved_applied))
     }
 
@@ -214,7 +215,9 @@ class GoalSettingsScreenTest {
         assertEquals(GoalChangeStatus.CANCELLED, cancelled.status)
         assertEquals(Axis.DISTANCE, storedProfile().axis)
         tag(GoalSettingsTestTags.SAVED).assertTextEquals(string(R.string.settings_goal_saved_cancelled))
-        tag(GoalSettingsTestTags.stepper.count).assertTextContains("3", substring = true)
+        // 예약만 취소되고 바로 적용한 5km 목표와 주간 빈도 3회는 그대로다.
+        tag(GoalSettingsTestTags.stepper.count).assertHasDescendantText("5")
+        tag(GoalSettingsTestTags.frequency(3)).assertIsSelected()
     }
 
     @Test

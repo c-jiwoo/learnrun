@@ -113,6 +113,9 @@ class GoalSettingsViewModel
             }
         }
 
+        /** 적용 시점 안내의 기준 날짜. 예약 날짜와 같은 [clock]으로 계산해 안내 문구와 실제 예약 날짜가 어긋나지 않게 한다. */
+        fun today(): LocalDate = clock.now().atZone(clock.zoneId()).toLocalDate()
+
         fun selectAxis(axis: Axis) = editGoal { it.withAxis(axis) }
 
         fun changeDuration(text: String) = editGoal { it.withDuration(text) }
