@@ -20,8 +20,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -269,6 +272,7 @@ fun visibleTopLevelDestinations(flags: AppFeatureFlags): List<TopLevelDestinatio
 object NavigationTestTags {
     const val BOTTOM_TAB = "bottom_tab_label"
     const val NAV_ISLAND = "nav_island"
+    const val TOP_SNACKBAR = "top_snackbar"
     const val STAGE_LOCKED = "stage_locked"
     const val STAGE_HOME = "stage_home"
     const val STAGE_RESELECT = "stage_reselect"
@@ -493,9 +497,11 @@ fun LearnRunNavHost(
         navController.addOnDestinationChangedListener(listener)
         onDispose { navController.removeOnDestinationChangedListener(listener) }
     }
+    // 하단 탭을 숨기는 첫 실행·달리기 전 화면은 "다음"·"건너뛰기" 같은 CTA가 화면 아래에 고정돼 있다.
+    // 스낵바가 그 위를 덮어 터치를 가로채지 않게 이 화면들에서는 상태 표시줄 아래 위쪽에 띄운다(DESIGN.md 공용 UI 우선).
     Scaffold(
         modifier = modifier,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { if (!hideBottomBar) SnackbarHost(snackbarHostState) },
         // 첫 실행 흐름과 달리는 중에는 하단 탭으로 화면을 벗어나지 않게 탭을 숨긴다.
         bottomBar = {
             if (!hideBottomBar) {
@@ -1170,6 +1176,18 @@ fun LearnRunNavHost(
                     }
                 }
             }
+        }
+        // Scaffold 본문은 왼쪽 위에 놓이므로 가로로만 가운데에 맞춘다.
+        if (hideBottomBar) {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .wrapContentWidth(Alignment.CenterHorizontally)
+                        .statusBarsPadding()
+                        .testTag(NavigationTestTags.TOP_SNACKBAR),
+            )
         }
     }
     if (graphUnavailable) {
