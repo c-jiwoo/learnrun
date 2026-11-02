@@ -1,6 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">LearnRun</string>
+    <string name="run_no_prep_title">휴대폰에서 달리기를 준비해 주세요</string>
+    <string name="run_exercise_permission_title">심박과 운동 측정\n권한이 필요해요</string>
+    <string name="run_exercise_permission_body">달리는 동안 심박을 재서 휴대폰에 보내요</string>
+    <string name="run_permission_allow">허용</string>
+    <string name="run_phone_watch_title">휴대폰과 함께</string>
+    <string name="run_phone_paused">일시정지 중 · 휴대폰에서 다시 시작해 주세요</string>
+    <string name="run_heart_rate_unit">현재 심박 · bpm</string>
+    <string name="run_kind_challenge">도전</string>
+    <string name="run_kind_maintenance">기록 유지</string>
+    <string name="run_stage">%1$s · %2$d단계</string>
+    <string name="run_goal_minutes">%1$d분</string>
+    <string name="run_prepared_goal">준비된 달리기</string>
+    <string name="run_target_pace">목표 %1$s ~ %2$s</string>
+    <string name="run_recovery_saved">%1$s · %2$s까지 저장했어요</string>
+    <string name="run_remaining_label">남은 시간</string>
+    <string name="run_elapsed_label">시간</string>
+    <string name="run_distance_label">거리</string>
+    <string name="run_pace_label">페이스</string>
+    <string name="run_average_pace_label">평균 페이스</string>
+    <string name="run_heart_label">심박</string>
+    <string name="run_pace_waiting">페이스 확인 중</string>
+    <string name="run_auto_paused">자동 일시정지</string>
+    <string name="run_auto_resume_hint">움직이면 다시 기록해요</string>
     <!-- 휴대폰+워치 측정 중 알림(013 T017) -->
     <string name="measuring_channel">러닝 측정</string>
     <string name="measuring_title">휴대폰과 함께 심박을 재고 있어요</string>
@@ -18,8 +41,8 @@
     <string name="run_resume">재개</string>
     <string name="run_finish">종료</string>
     <string name="run_recovery_ask">이어서 달릴까요?</string>
-    <string name="run_recovery_continue">이어서</string>
-    <string name="run_recovery_discard">여기서 끝</string>
+    <string name="run_recovery_continue">이어서 달리기</string>
+    <string name="run_recovery_discard">여기서 끝내기</string>
     <string name="run_remaining_time">남은 시간 %1$s</string>
     <string name="run_remaining_distance">남은 거리 %1$s</string>
     <string name="run_goal_done">목표를 채웠어요</string>

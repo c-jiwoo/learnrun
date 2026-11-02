@@ -10,12 +10,15 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.material3.MaterialTheme
 import com.learnrun.wear.connection.WearStatusPublisher
 import com.learnrun.wear.connection.WearWatchRuntime
 import com.learnrun.wear.run.WearRunController
+import com.learnrun.wear.ui.WearExercisePermissionScreen
 import com.learnrun.wear.ui.WearRunAction
 import com.learnrun.wear.ui.WearRunScreen
 import dagger.hilt.android.AndroidEntryPoint
@@ -25,10 +28,14 @@ import kotlinx.coroutines.launch
 class WearMainActivity : ComponentActivity() {
     private val statusPublisher get() = (application as WearApplication).statusPublisher
     private val runController: WearRunController by lazy { WearWatchRuntime.get(this).runController }
+    private var exerciseGranted by mutableStateOf(false)
 
     // phone 설정의 "워치에서 권한 허용"이 이 화면을 연다. 결과는 바로 phone에 올린다.
     private val permissionRequest =
-        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { statusPublisher.publish() }
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            exerciseGranted = statusPublisher.hasExercisePermission()
+            statusPublisher.publish()
+        }
 
     // 워치만 준비 화면의 "위치 권한 허용"이 묻는다. 거절해 다시 묻지 못하게 되면 다음 누름부터 앱 설정을 연다.
     // 허용하면 화면 복귀(onResume)의 refresh가 GPS 준비를 띄운다.
@@ -53,6 +60,7 @@ class WearMainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        exerciseGranted = statusPublisher.hasExercisePermission()
         if (savedInstanceState != null) {
             locationBlocked = savedInstanceState.getBoolean(KEY_LOCATION_BLOCKED)
             locationSilentDenials = savedInstanceState.getInt(KEY_LOCATION_SILENT_DENIALS)
@@ -68,7 +76,13 @@ class WearMainActivity : ComponentActivity() {
                         .get(this@WearMainActivity)
                         .phoneWatchDisplay.state
                         .collectAsState()
-                    WearRunScreen(state = phoneWatch ?: state, onAction = ::onAction)
+                    if (exerciseGranted) {
+                        WearRunScreen(state = phoneWatch ?: state, onAction = ::onAction)
+                    } else {
+                        WearExercisePermissionScreen {
+                            permissionRequest.launch(WearStatusPublisher.EXERCISE_PERMISSIONS.toTypedArray())
+                        }
+                    }
                 }
             }
         }
@@ -106,6 +120,7 @@ class WearMainActivity : ComponentActivity() {
     // OS 설정에서 권한을 바꾸고 돌아올 수 있어 화면 복귀마다 다시 올린다. 준비값·보관 기록도 다시 읽는다.
     override fun onResume() {
         super.onResume()
+        exerciseGranted = statusPublisher.hasExercisePermission()
         if (WearStatusPublisher.hasLocationPermission(this)) {
             locationBlocked = false
             locationSilentDenials = 0

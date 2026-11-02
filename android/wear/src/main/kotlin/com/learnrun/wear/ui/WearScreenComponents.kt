@@ -1,0 +1,179 @@
+package com.learnrun.wear.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.Text
+
+/** PNG 워치 시안의 공용 토큰. 휴대폰용 디오라마 UI와 측정 로직은 담당하지 않는다. */
+internal object WearScreenTokens {
+    val backgroundTop = Color(0xFF242A40)
+    val backgroundBottom = Color(0xFF080B16)
+    val text = Color.White
+    val secondary = Color(0xFFB8C0DC)
+    val disabled = Color(0xFF858997)
+    val surface = Color(0xFF292D3D)
+    val primaryStart = Color(0xFF484FFF)
+    val primaryEnd = Color(0xFF704BFF)
+    val pace = Color(0xFF8097FF)
+    val heart = Color(0xFFFF609C)
+    val success = Color(0xFF30D99A)
+    val warning = Color(0xFFFFAD45)
+    val ring = Color(0xFF343A50)
+    val gap = 8.dp
+    val smallGap = 4.dp
+    val horizontal = 24.dp
+    val vertical = 28.dp
+    val ringInset = 8.dp
+    val ringStroke = 5.dp
+    val buttonHeight = 48.dp
+    val buttonWidthFraction = 0.8f
+    val largeIcon = 24.dp
+    val title = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold)
+    val body = TextStyle(fontSize = 11.sp)
+    val number = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum")
+    val goal = TextStyle(fontSize = 32.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum")
+    val timer = TextStyle(fontSize = 38.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum")
+    val heartNumber = TextStyle(fontSize = 46.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum")
+}
+
+/** 원형 화면의 테두리와 콘텐츠를 분리해 스크롤해도 링은 화면에 고정한다. */
+@Composable
+internal fun WearScreenFrame(
+    progress: Float? = null,
+    accent: Color = WearScreenTokens.primaryStart,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Box(
+        Modifier.fillMaxSize().background(
+            Brush.linearGradient(listOf(WearScreenTokens.backgroundTop, WearScreenTokens.backgroundBottom)),
+        ),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (progress != null) {
+            Canvas(Modifier.fillMaxSize().padding(WearScreenTokens.ringInset)) {
+                val stroke = WearScreenTokens.ringStroke.toPx()
+                val diameter = size.minDimension - stroke
+                val origin = Offset((size.width - diameter) / 2, (size.height - diameter) / 2)
+                val arcSize = Size(diameter, diameter)
+                drawArc(WearScreenTokens.ring, -90f, 360f, false, origin, arcSize, style = Stroke(stroke))
+                if (progress > 0f) {
+                    drawArc(
+                        accent,
+                        -90f,
+                        progress.coerceIn(0f, 1f) * 360f,
+                        false,
+                        origin,
+                        arcSize,
+                        style = Stroke(stroke, cap = StrokeCap.Round),
+                    )
+                }
+            }
+        }
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = WearScreenTokens.horizontal, vertical = WearScreenTokens.vertical),
+            verticalArrangement = Arrangement.spacedBy(WearScreenTokens.smallGap, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            content = content,
+        )
+    }
+}
+
+@Composable
+internal fun WearLabel(
+    text: String,
+    style: TextStyle = WearScreenTokens.body,
+    color: Color = WearScreenTokens.secondary,
+    modifier: Modifier = Modifier,
+) {
+    Text(text, modifier = modifier, color = color, style = style, textAlign = TextAlign.Center)
+}
+
+@Composable
+internal fun WearActionButton(
+    label: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    primary: Boolean = true,
+) {
+    val background =
+        if (primary && enabled) {
+            Brush.linearGradient(listOf(WearScreenTokens.primaryStart, WearScreenTokens.primaryEnd))
+        } else {
+            Brush.linearGradient(listOf(WearScreenTokens.surface, WearScreenTokens.surface))
+        }
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier =
+            Modifier
+                .fillMaxWidth(WearScreenTokens.buttonWidthFraction)
+                .heightIn(min = WearScreenTokens.buttonHeight)
+                .background(background, CircleShape),
+        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, disabledContainerColor = Color.Transparent),
+    ) {
+        WearLabel(label, WearScreenTokens.title, if (enabled) WearScreenTokens.text else WearScreenTokens.disabled)
+    }
+}
+
+@Composable
+internal fun WearSymbol(
+    icon: Int,
+    tint: Color,
+) {
+    Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(WearScreenTokens.largeIcon))
+}
+
+@Composable
+internal fun WearControlButton(
+    icon: Int,
+    label: String,
+    primary: Boolean = false,
+    onClick: () -> Unit,
+) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier.size(WearScreenTokens.buttonHeight),
+        colors = ButtonDefaults.buttonColors(containerColor = if (primary) WearScreenTokens.primaryStart else WearScreenTokens.surface),
+    ) {
+        Icon(
+            painterResource(icon),
+            contentDescription = label,
+            tint = WearScreenTokens.text,
+            modifier = Modifier.size(WearScreenTokens.largeIcon),
+        )
+    }
+}
