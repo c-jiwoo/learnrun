@@ -31,6 +31,7 @@ import com.learnrun.core.domain.port.FeedbackView
 import com.learnrun.core.domain.port.TrackingResult
 import com.learnrun.core.domain.records.RecordAssessment
 import com.learnrun.core.domain.records.RecordDetail
+import com.learnrun.core.domain.records.RecordVerdict
 import com.learnrun.core.domain.records.TargetDistanceState
 import com.learnrun.core.domain.report.PerceivedExertionRule
 import com.learnrun.core.domain.report.ReportRecordMapper
@@ -130,6 +131,36 @@ class RecordsListDetailTest {
         assertEquals(rows.first().runId, opened)
         compose.onAllNodesWithText("새 결과", useUnmergedTree = true)[0].assertExists()
         compose.onAllNodesWithText("아직 올라가지 않음", useUnmergedTree = true)[0].assertExists()
+    }
+
+    @Test
+    fun `LIST_VERDICT badges use result screen wording and never show not applicable`() {
+        val base = listItem(detailOf(fixture(RecordsScenario.DETAIL_EQUALS))).copy(isNewResult = false, notUploaded = false)
+        val rows =
+            listOf(
+                RunKind.CHALLENGE to RecordVerdict.PASSED,
+                RunKind.MAINTENANCE to RecordVerdict.FAILED,
+                RunKind.INTERVAL to RecordVerdict.PENDING,
+                RunKind.ASSESSMENT to null,
+            ).mapIndexed { index, (kind, verdict) ->
+                base.copy(runId = Id(java.util.UUID(0, index + 1L)), kind = kind, verdict = verdict)
+            }
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) {
+                RecordsListScreen(
+                    RecordsListState(RecordsEntry(StageReadiness.READY)),
+                    flowOf(PagingData.from(rows)).collectAsLazyPagingItems(),
+                    {},
+                    {},
+                    {},
+                )
+            }
+        }
+        compose.onNodeWithTag("records_home").performScrollToNode(hasTestTag("record_${rows.last().runId}"))
+        compose.onAllNodesWithText("통과", useUnmergedTree = true).assertCountEquals(1)
+        compose.onAllNodesWithText("실패", useUnmergedTree = true).assertCountEquals(1)
+        compose.onAllNodesWithText("판정 중", useUnmergedTree = true).assertCountEquals(1)
+        compose.onAllNodesWithText("판정 대상 아님", useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test

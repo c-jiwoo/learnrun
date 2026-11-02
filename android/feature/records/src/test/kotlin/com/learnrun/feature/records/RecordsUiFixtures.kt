@@ -12,6 +12,7 @@ import com.learnrun.core.domain.records.GrowthView
 import com.learnrun.core.domain.records.RecordCalories
 import com.learnrun.core.domain.records.RecordDetail
 import com.learnrun.core.domain.records.RecordListItem
+import com.learnrun.core.domain.records.RecordVerdictRule
 import com.learnrun.core.domain.records.RecordsReadRepository
 import com.learnrun.core.domain.records.ResultSeenRepository
 import com.learnrun.core.domain.records.TargetDistanceState
@@ -74,7 +75,7 @@ internal fun listItem(detail: RecordDetail): RecordListItem =
         true,
         detail.notUploaded,
         detail.assessment,
-        detail.judgement.status,
+        RecordVerdictRule.verdict(detail.kind, detail.judgement.status, detail.report != null, detail.report?.passed, null),
     )
 
 internal class UiRecordsRepository(

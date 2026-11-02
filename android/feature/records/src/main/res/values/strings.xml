@@ -1,4 +1,8 @@
 <resources>
+    <!-- 결과 화면(009 report_verdict_*)과 같은 판정 문구다(011 FR-034, DEC-011-10). -->
+    <string name="record_verdict_passed">통과</string>
+    <string name="record_verdict_failed">실패</string>
+    <string name="record_verdict_pending">판정 중</string>
     <string name="album_title">러닝 앨범</string>
     <string name="album_back">뒤로</string>
     <string name="album_previous_month">이전 달</string>

@@ -20,6 +20,7 @@ import com.learnrun.core.domain.records.LocalDateRange
 import com.learnrun.core.domain.records.RecordCalories
 import com.learnrun.core.domain.records.RecordDetail
 import com.learnrun.core.domain.records.RecordListItem
+import com.learnrun.core.domain.records.RecordVerdict
 import com.learnrun.core.domain.records.RecordXpEntry
 import com.learnrun.core.domain.records.RecordXpReason
 import com.learnrun.core.domain.records.RunCadenceSummary
@@ -149,9 +150,9 @@ private fun id(n: Int) = Id(UUID.fromString("00000000-0000-4000-8000-%012d".form
 private fun sampleRows(): List<RecordListItem> {
     val rows =
         listOf(
-            Triple(LocalDate.of(2026, 10, 20), RunKind.MAINTENANCE, JudgementStatus.PASSED) to (2_560.0 to 1_204_000L),
-            Triple(LocalDate.of(2026, 10, 19), RunKind.MAINTENANCE, JudgementStatus.PASSED) to (2_530.0 to 1_202_000L),
-            Triple(LocalDate.of(2026, 10, 17), RunKind.CHALLENGE, JudgementStatus.PASSED) to (2_550.0 to 1_206_000L),
+            Triple(LocalDate.of(2026, 10, 20), RunKind.MAINTENANCE, RecordVerdict.PASSED) to (2_560.0 to 1_204_000L),
+            Triple(LocalDate.of(2026, 10, 19), RunKind.MAINTENANCE, RecordVerdict.PASSED) to (2_530.0 to 1_202_000L),
+            Triple(LocalDate.of(2026, 10, 17), RunKind.CHALLENGE, RecordVerdict.PASSED) to (2_550.0 to 1_206_000L),
         )
     return rows.mapIndexed { index, (meta, values) ->
         val (date, kind, judgement) = meta
@@ -165,7 +166,7 @@ private fun sampleRows(): List<RecordListItem> {
             isNewResult = false,
             notUploaded = false,
             assessment = null,
-            judgementBadge = judgement,
+            verdict = judgement,
         )
     }
 }

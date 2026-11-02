@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -63,13 +64,14 @@ import com.learnrun.feature.records.distance.CumulativeDistanceState
 import com.learnrun.feature.records.distance.CumulativeDistanceViewModel
 import com.learnrun.feature.records.distanceText
 import com.learnrun.feature.records.durationText
-import com.learnrun.feature.records.judgementText
 import com.learnrun.feature.records.kindText
 import com.learnrun.feature.records.recordsSky
 import com.learnrun.feature.records.recordsZone
 import com.learnrun.feature.records.summary.SummaryState
 import com.learnrun.feature.records.summary.SummaryViewModel
 import com.learnrun.feature.records.summary.WeeklySummarySection
+import com.learnrun.feature.records.verdictTextRes
+import com.learnrun.feature.records.verdictTone
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -317,7 +319,7 @@ private fun RecordRow(
                 color = colors.textPrimary,
                 textAlign = TextAlign.End,
             )
-            item.judgementBadge?.let { RecordBadge(judgementText(it), judgementTone(it)) }
+            item.verdict?.let { RecordBadge(stringResource(verdictTextRes(it)), verdictTone(it)) }
         }
     }
 }
