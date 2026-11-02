@@ -56,7 +56,6 @@
     <string name="assessment_result_goal_unavailable">이 측정은 스테이지 추천에 쓸 수 없어요. 러닝 목표를 바꾼 뒤 다시 측정해 주세요.</string>
     <string name="assessment_result_missing">측정 기록을 찾지 못했어요.</string>
     <!-- 무효 측정(FR-017) -->
-    <string name="assessment_invalid_title">측정이 인정되지 않았어요</string>
     <string name="assessment_invalid_retry">다시 재기</string>
     <string name="assessment_invalid_retry_save">저장 다시 시도</string>
     <string name="assessment_invalid_reason_permission">위치 권한이 꺼져 측정이 멈췄어요</string>

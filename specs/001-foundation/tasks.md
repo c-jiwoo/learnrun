@@ -247,6 +247,8 @@ Epic: S15P31E104-82
 - [x] T103 [US2] `AndroidPermissionStateProvider`를 만든다: OS 버전별 요청 방식, `permission_states` 저장, 앱 복귀·설정 복귀·러닝 출발 때 refresh, 위치 회수를 Flow 이벤트로 전달 (android/core/data/src/main/kotlin/com/learnrun/core/data/permission/AndroidPermissionStateProvider.kt)
 - [x] T104 [US2] 권한 설명 화면과 단계별 요청·거절 안내 UI를 만들고 Activity result 실행을 UI adapter로 둔다 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/permission/)
 - [x] T105 [US2] 설정 "권한·기록 안정성" 그룹에 권한 상태 행을 넣는다: 알림 거절 시 러닝 알림을 받을 수 없다는 표시, 위치·동작 상태와 OS 설정 링크 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/permission/PermissionSettingsSection.kt)
+- [x] T211 [US2] 첫 실행 틀에 CTA를 내용 끝에 두고 같이 스크롤하는 `bottomBarInScroll`을 더하고 온보딩 질문 틀이 켠다 (T104 변경) (android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/diorama/FirstRunScaffold.kt, OnboardingFrame.kt) (S15P31E104-362)
+- [x] T212 [US2] 권한 설명 화면의 CTA를 내용 끝에 두고, "계속을 누르면 휴대폰이 하나씩 물어봐요" 설명, 위치 카드의 "앱 사용 중 > 항상 허용" 칩, 머리의 "출발 준비 n / 2" 알약을 뺀다. 배터리 안내도 같은 머리를 써서 알약이 함께 빠진다. 위치 두 단계 요청(FR-007)은 그대로다 (T104 변경) (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/permission/PermissionFlowScreen.kt, android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/battery/BatteryGuideScreen.kt) (S15P31E104-362)
 
 **Checkpoint**: 005·006·012가 `PermissionStateProvider.observe()`로 권한 상태를 읽을 수 있다.
 
