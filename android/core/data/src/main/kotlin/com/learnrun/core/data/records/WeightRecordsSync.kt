@@ -43,7 +43,7 @@ class WeightRecordsSync
             val accountApi = (api as? AccountScopedWeightApi)?.forAccount(userId) ?: api
             val acknowledged = mutableMapOf<String, String>()
             try {
-                val queued = db.outboxDao().listAll().filter { it.userId == owner && it.kind == OutboxKind.WEIGHT }
+                val queued = db.outboxDao().listByKinds(listOf(OutboxKind.WEIGHT)).filter { it.userId == owner }
                 for (row in queued) {
                     if (!active()) return
                     if (row.state == SyncState.CONFLICT) continue
@@ -169,7 +169,7 @@ class WeightRecordsSync
                     }
                     databases.withOpened(opened) {
                         db.withTransaction {
-                            val pending = db.outboxDao().listAll().filter { it.userId == owner && it.kind == OutboxKind.WEIGHT }
+                            val pending = db.outboxDao().listByKinds(listOf(OutboxKind.WEIGHT)).filter { it.userId == owner }
                             for (dto in page.items) {
                                 check(dto.userId.toString() == owner) { "weight owner mismatch" }
                                 val dao = db.weightRecordDao()
@@ -217,8 +217,8 @@ class WeightRecordsSync
                     cursor = page.nextCursor
                     if (!page.hasMore) {
                         val followup =
-                            db.outboxDao().listAll().filter {
-                                it.userId == owner && it.kind in setOf(OutboxKind.WEIGHT, OutboxKind.PROFILE) &&
+                            db.outboxDao().listByKinds(listOf(OutboxKind.WEIGHT, OutboxKind.PROFILE)).filter {
+                                it.userId == owner &&
                                     it.state != SyncState.CONFLICT
                             }
                         // 즉시 KEEP에 흡수되지 않되 기존 Retry-After보다 먼저 반복 실행하지 않는다.

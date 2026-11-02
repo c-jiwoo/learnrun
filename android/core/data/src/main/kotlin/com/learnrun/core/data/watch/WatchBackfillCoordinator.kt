@@ -96,7 +96,8 @@ class WatchBackfillCoordinator(
         var query = RunQuery(limit = PAGE_SIZE)
         while (true) {
             if (owner() != account) return interrupted()
-            val page = runs.observePage(query).first()
+            // 기록 본문은 backfillFor가 한 건씩 읽는다. 페이지는 열쇠만 읽어 기록이 많아도 한꺼번에 올리지 않는다.
+            val page = runs.observePageKeys(query).first()
             if (owner() != account) return interrupted()
             for (run in page) {
                 if (owner() != account) return interrupted()
