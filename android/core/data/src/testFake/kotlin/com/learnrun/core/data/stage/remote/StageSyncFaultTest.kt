@@ -8,6 +8,7 @@ import com.learnrun.core.data.network.dto.ErrorBodyDto
 import com.learnrun.core.data.network.dto.ErrorDto
 import com.learnrun.core.data.network.dto.RunBatchDto
 import com.learnrun.core.data.network.dto.RunSection
+import com.learnrun.core.data.stage.room.StageMigrations
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.port.SyncReason
 import kotlinx.coroutines.CancellationException
@@ -139,6 +140,56 @@ class StageSyncFaultTest {
                     }
                 fixture.coordinator(overlapping).syncNow(SyncReason.MANUAL)
                 assertTrue(finalized)
+                fixture.assertSynchronized(number, 1)
+            } finally {
+                fixture.account.close()
+            }
+        }
+
+    // S15P31E104-410: -405 수정 전에 거절돼 CONFLICT로 남은 guide는 같은 주의 새 guide를 막는다. 18→19 migration이 지우면 다시 보낸다.
+    @Test
+    fun `guide rejected before the -405 fix is resent after the 18 to 19 migration`() =
+        runTest {
+            val fixture = StageSyncContractTest.Fixture(this)
+            try {
+                fixture.bootstrap()
+                val number = fixture.stateNumber()
+                val recognized = fixture.promote(finalize = false, kind = RunKind.MAINTENANCE)
+                fixture.coordinator().syncNow(SyncReason.MANUAL)
+                fixture.finalize(recognized)
+                val delegate = fixture.stageApi
+                val oldOrder =
+                    object : StageApi by delegate {
+                        override suspend fun syncWeeklyGuides(body: WeeklyRunGuideBatchDto): Response<BatchResultDto> =
+                            Response.success(
+                                BatchResultDto(
+                                    listOf(
+                                        BatchItemResultDto(
+                                            body.mutationId,
+                                            UUID.nameUUIDFromBytes(
+                                                "weekly-run-guide:${fixture.account.userId}:${body.items.single().weekStart}".toByteArray(
+                                                    Charsets.UTF_8,
+                                                ),
+                                            ),
+                                            "REJECTED",
+                                            null,
+                                            null,
+                                            null,
+                                            ErrorDto(ErrorBodyDto("STAGE_RULE_VIOLATION", "스테이지 규칙과 맞지 않아요.", "stage-test")),
+                                        ),
+                                    ),
+                                ),
+                            )
+                    }
+                fixture.coordinator(stageTransport = oldOrder).syncNow(SyncReason.MANUAL)
+                val stuck = fixture.account.outbox().single()
+                assertEquals(StageSyncHandler.GUIDE to "REJECTED:STAGE_RULE_VIOLATION", stuck.section to stuck.lastError)
+                // 막힌 행이 남아 있으면 정상 서버로 다시 동기화해도 그 주 guide가 올라가지 않는다.
+                fixture.coordinator().syncNow(SyncReason.MANUAL)
+                assertEquals(listOf(stuck.mutationId), fixture.account.outbox().map { it.mutationId })
+
+                StageMigrations.MIGRATION_18_19.migrate(fixture.account.db.openHelper.writableDatabase)
+                fixture.coordinator().syncNow(SyncReason.MANUAL)
                 fixture.assertSynchronized(number, 1)
             } finally {
                 fixture.account.close()

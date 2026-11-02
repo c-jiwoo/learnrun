@@ -86,7 +86,7 @@ class WeightPaceNoticeMigrationTest {
                         snapshot(old, tables, columns)
                     }
                 val db = provider.open(userId)
-                assertEquals(18, db.openHelper.writableDatabase.version)
+                assertEquals(19, db.openHelper.writableDatabase.version)
                 assertEquals(before, snapshot(db.openHelper.readableDatabase, tables, columns))
                 assertTrue(snapshot(db.openHelper.readableDatabase, listOf("weight_pace_notices")).values.single().isEmpty())
                 db.weightPaceNoticeDao().insert(
@@ -123,6 +123,7 @@ class WeightPaceNoticeMigrationTest {
                     RecordsMigrations.MIGRATION_10_11,
                     RecordsMigrations.MIGRATION_11_12,
                     RecordsMigrations.MIGRATION_12_13,
+                    StageMigrations.MIGRATION_18_19,
                 ).build()
         }
 
