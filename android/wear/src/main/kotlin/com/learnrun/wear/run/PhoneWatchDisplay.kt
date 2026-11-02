@@ -20,10 +20,10 @@ class PhoneWatchDisplay(
     private var latest: WearSensorSample? = null
 
     @Synchronized
-    fun start() {
+    fun start(maxHeartRateBpm: Int? = null) {
         startFailure.value = null
         latest = null
-        mutable.value = WearRunUiState.PhoneWatch(null, paused = false)
+        mutable.value = WearRunUiState.PhoneWatch(null, paused = false, maxHeartRateBpm = maxHeartRateBpm?.takeIf { it > 0 })
     }
 
     @Synchronized
@@ -44,7 +44,7 @@ class PhoneWatchDisplay(
                 ?.takeIf {
                     now - it.elapsedRealtimeNanos in 0..TrackingRuleConfig.DEFAULT.heartRateRecentMs * NANOS_PER_MS
                 }?.heartRateBpm
-        mutable.value = current.copy(heartRateBpm = bpm)
+        mutable.value = current.copy(heartRateBpm = bpm, heartRateTrusted = latest?.trusted == true)
     }
 
     @Synchronized

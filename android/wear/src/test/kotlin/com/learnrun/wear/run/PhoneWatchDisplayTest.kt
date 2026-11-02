@@ -10,6 +10,57 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class PhoneWatchDisplayTest {
+    @Test
+    fun `시작 ACK 실패 안내가 켜져도 심박 게이지와 기준을 유지한다`() {
+        display.start(200)
+        display.sample(heartRate(0, 150))
+        display.startAckDelivered(false)
+        display.pause(true)
+        display.tick()
+        assertTrue(display.state.value!!.startAckFailed)
+        assertEquals(200, display.state.value!!.maxHeartRateBpm)
+        assertEquals(0.75f, display.state.value!!.heartRateProgress)
+    }
+
+    @Test
+    fun `시작 실패로 기준을 지우고 다음 시작은 실패 안내 없이 새 기준을 쓴다`() {
+        display.start(200)
+        display.sample(heartRate(0, 150))
+        display.fail(WearStartFailure.SENSOR_START)
+        assertNull(display.state.value)
+        display.start(180)
+        assertNull(display.failure.value)
+        assertNull(display.state.value!!.heartRateProgress)
+        assertEquals(180, display.state.value!!.maxHeartRateBpm)
+        assertFalse(display.state.value!!.startAckFailed)
+    }
+
+    @Test
+    fun `현재 심박으로 링을 갱신하고 오래된 심박은 링도 비운다`() {
+        display.start(200)
+        assertNull(display.state.value!!.heartRateProgress)
+        display.sample(heartRate(0, 150))
+        assertEquals(0.75f, display.state.value!!.heartRateProgress)
+        display.pause(true)
+        assertEquals(0.75f, display.state.value!!.heartRateProgress)
+        now = recentNanos + 1
+        display.tick()
+        assertNull(display.state.value!!.heartRateProgress)
+        assertEquals(200, display.state.value!!.maxHeartRateBpm)
+    }
+
+    @Test
+    fun `신뢰 못 하는 심박은 링을 채우지 않고 새 시작은 이전 최대값을 지운다`() {
+        display.start(200)
+        display.sample(WearSensorSample(0, 150, null, false))
+        assertNull(display.state.value!!.heartRateProgress)
+        display.finish()
+        display.start()
+        display.sample(heartRate(0, 150))
+        assertNull(display.state.value!!.maxHeartRateBpm)
+        assertNull(display.state.value!!.heartRateProgress)
+    }
+
     private var now = 0L
     private val display = PhoneWatchDisplay { now }
     private val recentNanos = TrackingRuleConfig.DEFAULT.heartRateRecentMs * 1_000_000L

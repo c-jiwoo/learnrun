@@ -238,9 +238,9 @@ class WearWatchRuntime private constructor(
         val streamingRun: RunId?
             get() = streamingRunId.takeIf { streaming?.isActive == true }
 
-        private val starter =
+        private fun starter(maxHeartRateBpm: Int?) =
             WearStartCoordinator(
-                prepare = ::preparePhoneWatch,
+                prepare = { onAcquired -> preparePhoneWatch(onAcquired, maxHeartRateBpm) },
                 startForeground = {
                     foreground = true
                     WearExerciseService.startAndAwait(appContext)
@@ -264,9 +264,14 @@ class WearWatchRuntime private constructor(
                 },
             )
 
-        override suspend fun start() = starter.start()
+        override suspend fun start() = start(maxHeartRateBpm = null)
 
-        private suspend fun preparePhoneWatch(onAcquired: () -> Unit) {
+        override suspend fun start(maxHeartRateBpm: Int?) = starter(maxHeartRateBpm).start()
+
+        private suspend fun preparePhoneWatch(
+            onAcquired: () -> Unit,
+            maxHeartRateBpm: Int?,
+        ) {
             if (!WearStatusPublisher(appContext).hasExercisePermission()) {
                 throw SecurityException("워치 심박·운동 권한 없음")
             }
@@ -275,7 +280,7 @@ class WearWatchRuntime private constructor(
             val runId = checkNotNull(applier.runId)
             streaming?.cancel()
             streamingRunId = runId
-            phoneWatchDisplay.start()
+            phoneWatchDisplay.start(maxHeartRateBpm)
             // 센서가 첫 값을 내기 전에 구독을 마친다.
             streaming =
                 scope.launch(start = CoroutineStart.UNDISPATCHED) {

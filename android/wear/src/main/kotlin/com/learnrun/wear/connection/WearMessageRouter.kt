@@ -27,6 +27,9 @@ fun interface WearPhoneOutbox {
 interface WearMeasurement {
     suspend fun start()
 
+    /** 최대 심박 기준은 표시용이며 측정 시작 조건에는 영향을 주지 않는다. */
+    suspend fun start(maxHeartRateBpm: Int?) = start()
+
     suspend fun pause()
 
     suspend fun resume()
@@ -120,7 +123,7 @@ class WearMessageRouter(
         applier.apply(command).let { ack ->
             if (ack.result != WatchCommandResult.APPLIED) return@let ack
             try {
-                measurement.run(command.type)
+                measurement.run(command)
                 ack
             } catch (e: CancellationException) {
                 throw e
@@ -148,9 +151,9 @@ class WearMessageRouter(
         val logger: Logger = Logger.getLogger(WearMessageRouter::class.java.name)
     }
 
-    private suspend fun WearMeasurement.run(type: WatchRunCommandType) =
-        when (type) {
-            WatchRunCommandType.START_MEASUREMENT -> start()
+    private suspend fun WearMeasurement.run(command: WatchRunCommand) =
+        when (command.type) {
+            WatchRunCommandType.START_MEASUREMENT -> start(command.maxHeartRateBpm)
             WatchRunCommandType.PAUSE -> pause()
             WatchRunCommandType.RESUME -> resume()
             WatchRunCommandType.FINISH -> end()

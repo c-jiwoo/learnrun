@@ -7,9 +7,11 @@ import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PhonePosition
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.RunMode
+import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.run.PauseKind
 import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
+import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.tracking.FinishReason
 import com.learnrun.core.domain.tracking.RunEvent
 import com.learnrun.core.domain.tracking.RunSample
@@ -27,6 +29,7 @@ import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.InMemoryProfileRepository
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.fixtures.tracking.TrackingStarts
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -37,6 +40,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -46,6 +50,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.Instant
@@ -61,15 +66,16 @@ class PhoneWatchSessionBridgeTest {
 
     private val synced = mutableListOf<RunId>()
 
-    private fun TestScope.bridge() =
+    private fun TestScope.bridge(profileRepository: ProfileRepository = profiles) =
         PhoneWatchSessionBridge(
             watch,
             watch,
             live,
-            profiles,
+            profileRepository,
             ids,
             elapsedRealtimeNanos = { currentTime * 1_000_000 },
             onClockSynced = { runId, _ -> synced += runId },
+            clock = clock,
         )
 
     private fun request(): RunStartRequest =
@@ -78,6 +84,76 @@ class PhoneWatchSessionBridgeTest {
         )
 
     private val sentCommands get() = watch.sent.filterIsInstance<WatchRunCommand>().map { it.type }
+
+    @Test
+    fun `프로필 조회 오류는 최대값만 비우고 워치 측정을 시작한다`() =
+        runTest {
+            val unavailable =
+                object : ProfileRepository by profiles {
+                    override fun observe(): Flow<UserProfile> = flow { error("profile unavailable") }
+                }
+            val decision = bridge(unavailable).confirm(request())
+            assertFalse(decision.fellBack)
+            assertEquals(RunMode.PHONE_WATCH, decision.request.start.mode)
+            assertEquals(listOf(WatchRunCommandType.START_MEASUREMENT), sentCommands)
+            val start = watch.sent.filterIsInstance<WatchRunCommand>().single()
+            assertNull(start.maxHeartRateBpm)
+        }
+
+    @Test
+    fun `빈 프로필 Flow도 최대값 없이 워치 측정을 시작한다`() =
+        runTest {
+            val empty =
+                object : ProfileRepository by profiles {
+                    override fun observe(): Flow<UserProfile> = emptyFlow()
+                }
+            assertFalse(bridge(empty).confirm(request()).fellBack)
+            assertEquals(listOf(WatchRunCommandType.START_MEASUREMENT), sentCommands)
+            val start = watch.sent.filterIsInstance<WatchRunCommand>().single()
+            assertNull(start.maxHeartRateBpm)
+        }
+
+    @Test
+    fun `표시 기준 조회 취소는 삼키지 않고 시작 명령을 보내지 않는다`() =
+        runTest {
+            val cancelled =
+                object : ProfileRepository by profiles {
+                    override fun observe(): Flow<UserProfile> = flow { throw CancellationException("profile cancelled") }
+                }
+            val starting = async { bridge(cancelled).confirm(request()) }
+            var cancellation: CancellationException? = null
+            try {
+                starting.await()
+            } catch (error: CancellationException) {
+                cancellation = error
+            }
+            assertEquals("profile cancelled", cancellation?.message)
+            assertTrue(starting.isCancelled)
+            assertFalse(WatchRunCommandType.START_MEASUREMENT in sentCommands)
+        }
+
+    @Test
+    fun `시작 명령은 프로필 생년으로 계산한 최대 심박만 전송한다`() =
+        runTest {
+            profiles.patch(ProfilePatch(birthYear = Patch.Set(1986)))
+            assertFalse(bridge().confirm(request()).fellBack)
+            val start = watch.sent.filterIsInstance<WatchRunCommand>().single()
+            assertEquals(180, start.maxHeartRateBpm)
+        }
+
+    @Test
+    fun `생년이 없으면 기존 기본 최대 심박 190을 전송한다`() =
+        runTest {
+            profiles.patch(ProfilePatch(birthYear = Patch.Set(null)))
+            assertFalse(bridge().confirm(request()).fellBack)
+            assertEquals(
+                190,
+                watch.sent
+                    .filterIsInstance<WatchRunCommand>()
+                    .single()
+                    .maxHeartRateBpm,
+            )
+        }
 
     @Test
     @OptIn(ExperimentalCoroutinesApi::class)

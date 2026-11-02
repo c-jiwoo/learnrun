@@ -254,7 +254,13 @@ class WearMessageRouterTest {
     private class FakeMeasurement : WearMeasurement {
         var startError: Exception? = null
         val calls = mutableListOf<String>()
+        val maximums = mutableListOf<Int?>()
         var failStart = false
+
+        override suspend fun start(maxHeartRateBpm: Int?) {
+            maximums += maxHeartRateBpm
+            start()
+        }
 
         override suspend fun start() {
             startError?.let { throw it }
@@ -274,6 +280,33 @@ class WearMessageRouterTest {
             calls += "end"
         }
     }
+
+    @Test
+    fun `양수 아닌 최대 심박 명령은 거절하고 측정을 시작하지 않는다`() =
+        runTest {
+            router.onMessage(command(1, WatchRunCommandType.START_MEASUREMENT).copy(maxHeartRateBpm = 0))
+            assertTrue(measurement.maximums.isEmpty())
+            assertTrue(measurement.calls.isEmpty())
+            assertEquals(
+                WatchCommandResult.REJECTED,
+                outbox.sent
+                    .filterIsInstance<WatchCommandAck>()
+                    .single()
+                    .result,
+            )
+        }
+
+    @Test
+    fun `시작 명령의 최대 심박은 한 번 전달하고 중복 명령은 덮어쓰지 않는다`() =
+        runTest {
+            val first = command(1, WatchRunCommandType.START_MEASUREMENT).copy(maxHeartRateBpm = 195)
+            router.onMessage(first)
+            router.onMessage(first.copy(maxHeartRateBpm = 180))
+            assertEquals(listOf(195), measurement.maximums)
+            router.onMessage(command(2, WatchRunCommandType.FINISH))
+            router.onMessage(command(3, WatchRunCommandType.START_MEASUREMENT))
+            assertEquals(listOf(195, null), measurement.maximums)
+        }
 
     @Test
     fun `packet ACK는 답하지 않고 재전송 버퍼에 넘긴다`() =
