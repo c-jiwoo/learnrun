@@ -3,6 +3,7 @@ package com.learnrun.core.data.watch
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.getOrNull
+import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.CheckInInput
 import com.learnrun.core.domain.model.run.WeatherHour
 import com.learnrun.core.domain.stage.model.RunSelection
@@ -27,6 +28,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.time.ZoneId
+import java.util.UUID
 
 /** 전송·보관·ACK를 실제 codec으로 왕복시킨다. 센서나 Data Layer 라디오만 대역으로 바꾼다. */
 class WatchPrepTransferTest {
@@ -89,6 +91,43 @@ class WatchPrepTransferTest {
                 )
             assertEquals(DomainResult.Success(Unit), sender.send(prep.request, prep.snapshot))
             assertEquals(envelope, store.saved)
+        }
+
+    @Test fun `로그인한 계정이 있으면 보낸 준비값에 ownerId가 실린다`() =
+        runTest {
+            val owner = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000406"))
+            val inbox = MutableSharedFlow<WatchMessage>()
+            val sent = mutableListOf<WatchMessage>()
+            val sender =
+                PhoneWatchPrepSender(
+                    WatchMessageOutbox { message ->
+                        sent += roundTrip(message)
+                        inbox.emit(WatchPrepAck(prep.snapshot.runId))
+                        DomainResult.Success(Unit)
+                    },
+                    inbox.asInbox(),
+                    clock,
+                    accountId = { owner },
+                )
+            assertEquals(DomainResult.Success(Unit), sender.send(prep.request, prep.snapshot))
+            assertEquals(listOf<WatchMessage>(envelope.copy(ownerId = owner)), sent)
+        }
+
+    @Test fun `로그인한 계정이 없으면 보내지 않고 Unauthenticated로 실패한다`() =
+        runTest {
+            var sends = 0
+            val sender =
+                PhoneWatchPrepSender(
+                    WatchMessageOutbox {
+                        sends++
+                        DomainResult.Success(Unit)
+                    },
+                    MutableSharedFlow<WatchMessage>().asInbox(),
+                    clock,
+                    accountId = { null },
+                )
+            assertEquals(DomainResult.Failure(DomainError.Unauthenticated), sender.send(prep.request, prep.snapshot))
+            assertEquals(0, sends)
         }
 
     @Test fun `메시지 전송만 완료되고 ACK가 없으면 실패한다`() =

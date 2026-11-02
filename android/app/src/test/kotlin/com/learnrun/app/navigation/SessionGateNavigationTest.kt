@@ -93,7 +93,9 @@ class SessionGateNavigationTest {
         composeRule.onNodeWithTag(SIGNUP).performClick()
         composeRule.runOnIdle { nav.navigateToTab(TopLevelDestination.RECORDS) }
         composeRule.onNodeWithTag("previous-account").assertDoesNotExist()
-        composeRule.runOnIdle { org.junit.Assert.assertEquals(com.learnrun.feature.records.navigation.RecordsDestinations.LIST, nav.currentDestination?.route) }
+        composeRule.runOnIdle {
+            org.junit.Assert.assertEquals(com.learnrun.feature.records.navigation.RecordsDestinations.LIST, nav.currentDestination?.route)
+        }
     }
 
     private companion object {
