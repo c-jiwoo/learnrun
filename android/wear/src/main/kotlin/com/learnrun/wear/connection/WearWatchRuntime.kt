@@ -68,7 +68,7 @@ class WearWatchRuntime private constructor(
     private val foregroundLeases =
         ForegroundLeases(
             start = { types -> WearExerciseService.startAndAwait(appContext, types) },
-            stop = { WearExerciseService.stop(appContext) },
+            stop = { types -> WearExerciseService.stop(appContext, types) },
         )
     private val sensor = WearExerciseSensor(appContext)
     private val outbox = GmsWearPhoneOutbox(appContext)

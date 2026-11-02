@@ -14,11 +14,13 @@ import java.util.logging.Logger
  */
 internal class ForegroundLeases(
     private val start: suspend (types: Int) -> Unit,
-    private val stop: () -> Unit,
+    // 마지막으로 띄운 종류를 받는다. 중지 요청도 startForeground를 거치므로 권한이 있는 그 종류로 승격한 뒤 내려간다.
+    private val stop: (types: Int) -> Unit,
 ) {
     private val mutex = Mutex()
     private val counts = mutableMapOf<Int, Int>()
     private var confirmedTypes = 0
+    private var lastStartedTypes = 0
 
     suspend fun acquire(types: Int) =
         mutex.withLock {
@@ -65,11 +67,12 @@ internal class ForegroundLeases(
         val wanted = counts.keys.fold(0) { all, type -> all or type }
         if (wanted == 0) {
             confirmedTypes = 0
-            stop()
+            stop(lastStartedTypes)
         } else if (wanted != confirmedTypes) {
             confirmedTypes = 0
             start(wanted)
             confirmedTypes = wanted
+            lastStartedTypes = wanted
         }
     }
 }

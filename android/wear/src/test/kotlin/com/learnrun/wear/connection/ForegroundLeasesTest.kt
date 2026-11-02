@@ -1,5 +1,6 @@
 package com.learnrun.wear.connection
 
+import com.learnrun.wear.sensor.WearExerciseService
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runCurrent
@@ -115,4 +116,28 @@ class ForegroundLeasesTest {
             leases.release(1)
             assertEquals(2, stops)
         }
+
+    @Test
+    fun `중지는 마지막으로 띄운 종류로 요청한다`() =
+        runTest {
+            val stops = mutableListOf<Int>()
+            val leases = ForegroundLeases({}, { stops += it })
+            leases.acquire(WearExerciseService.TYPE_LOCATION)
+            leases.release(WearExerciseService.TYPE_LOCATION)
+
+            assertEquals(listOf(WearExerciseService.TYPE_LOCATION), stops)
+        }
+
+    @Test
+    fun `권한 없는 종류는 빼고 요청 종류가 모두 거절되면 권한 있는 다른 종류로 계약만 지킨다`() {
+        val health = WearExerciseService.TYPE_HEALTH
+        val location = WearExerciseService.TYPE_LOCATION
+        assertEquals(health, WearExerciseService.grantedTypes(health or location, hasLocation = false, hasHealth = true))
+        assertEquals(0, WearExerciseService.grantedTypes(health, hasLocation = true, hasHealth = false))
+        assertEquals(listOf(health or location, health, location), WearExerciseService.candidateTypes(health or location))
+        assertEquals(emptyList<Int>(), WearExerciseService.candidateTypes(0))
+        assertEquals(listOf(health), WearExerciseService.lastResortTypes(location, hasLocation = true, hasHealth = true))
+        assertEquals(emptyList<Int>(), WearExerciseService.lastResortTypes(location, hasLocation = true, hasHealth = false))
+        assertEquals(listOf(health, location), WearExerciseService.lastResortTypes(0, hasLocation = true, hasHealth = true))
+    }
 }

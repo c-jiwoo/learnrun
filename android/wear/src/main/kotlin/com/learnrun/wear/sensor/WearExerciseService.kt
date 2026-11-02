@@ -1,10 +1,12 @@
 package com.learnrun.wear.sensor
 
+import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Bundle
 import android.os.Handler
@@ -13,6 +15,7 @@ import android.os.Looper
 import android.os.ResultReceiver
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import com.learnrun.wear.R
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -47,21 +50,42 @@ class WearExerciseService : Service() {
                 .build()
         // 중지 요청이어도 먼저 startForeground를 불러야 시작 제한 시간 예외가 나지 않는다.
         val receiver = intent?.let { IntentCompat.getParcelableExtra(it, EXTRA_READY, ResultReceiver::class.java) }
-        try {
-            val types = intent?.getIntExtra(EXTRA_TYPES, TYPE_HEALTH) ?: TYPE_HEALTH
-            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, types)
-            receiver?.send(READY, null)
-        } catch (error: Exception) {
+        val hasLocation = hasAny(LOCATION_PERMISSIONS)
+        val hasHealth = hasAny(HEALTH_PERMISSIONS)
+        val requested = grantedTypes(intent?.getIntExtra(EXTRA_TYPES, TYPE_HEALTH) ?: TYPE_HEALTH, hasLocation, hasHealth)
+        if (!startForegroundWith(notification, candidateTypes(requested))) {
+            // 요청한 종류가 모두 거절됐다(예: 백그라운드의 위치 종류). startForegroundService 계약을 어기면 OS가 프로세스를 죽이므로
+            // 권한이 있는 다른 종류로 한 번 승격한 뒤 바로 내린다. 권한 있는 종류가 하나도 없으면 계약을 지킬 수 없지만,
+            // [startAndAwait]가 권한 있는 종류만 요청하므로 PHONE_WATCH·GPS 준비 경로에서는 생기지 않는다.
+            val fallback = startForegroundWith(notification, lastResortTypes(requested, hasLocation, hasHealth))
+            android.util.Log.w("WearExerciseService", "운동 서비스 승격 실패 types=$requested fallback=$fallback")
             receiver?.send(FAILED, null)
-            android.util.Log.e("WearExerciseService", "운동 서비스 승격 실패", error)
+            if (fallback) ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             stopSelf(startId)
             return START_NOT_STICKY
         }
+        receiver?.send(READY, null)
         if (intent?.action == ACTION_STOP) {
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             stopSelf(startId)
         }
         return START_NOT_STICKY
+    }
+
+    // 권한이 빠진 종류가 섞이면 startForeground가 예외를 던진다. 후보를 차례로 시도한다.
+    private fun startForegroundWith(
+        notification: android.app.Notification,
+        candidates: List<Int>,
+    ): Boolean {
+        for (candidate in candidates) {
+            try {
+                ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, candidate)
+                return true
+            } catch (error: Exception) {
+                android.util.Log.w("WearExerciseService", "운동 서비스 종류 거절 types=$candidate: ${error.javaClass.simpleName}")
+            }
+        }
+        return false
     }
 
     companion object {
@@ -82,11 +106,47 @@ class WearExerciseService : Service() {
             context.startForegroundService(Intent(context, WearExerciseService::class.java))
         }
 
+        /** 권한이 있는 종류만 남긴다. 위치 종류는 위치 권한, 심박 종류는 운동·심박 권한이 하나라도 있어야 띄울 수 있다. */
+        internal fun grantedTypes(
+            types: Int,
+            hasLocation: Boolean,
+            hasHealth: Boolean,
+        ): Int {
+            var granted = types
+            if (!hasLocation) granted = granted and TYPE_LOCATION.inv()
+            if (!hasHealth) granted = granted and TYPE_HEALTH.inv()
+            return granted
+        }
+
+        /** 요청한 종류를 먼저 쓰고, 거절되면 그 안의 한 종류씩 시도한다. */
+        internal fun candidateTypes(types: Int): List<Int> =
+            if (types == 0) emptyList() else listOf(types) + ALL_TYPES.filter { types and it != 0 && it != types }
+
+        /** 요청한 종류가 모두 거절됐을 때 계약만 지키려고 시도할, 요청에 없던 권한 있는 종류. */
+        internal fun lastResortTypes(
+            requested: Int,
+            hasLocation: Boolean,
+            hasHealth: Boolean,
+        ): List<Int> = ALL_TYPES.filter { requested and it == 0 && grantedTypes(it, hasLocation, hasHealth) != 0 }
+
+        private val ALL_TYPES = listOf(TYPE_HEALTH, TYPE_LOCATION)
+        private val LOCATION_PERMISSIONS = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+
+        // FOREGROUND_SERVICE_TYPE_HEALTH가 요구하는 권한 중 이 앱이 선언한 것(API 36부터 BODY_SENSORS 대신 READ_HEART_RATE).
+        private val HEALTH_PERMISSIONS =
+            listOf(Manifest.permission.ACTIVITY_RECOGNITION, Manifest.permission.BODY_SENSORS, "android.permission.health.READ_HEART_RATE")
+
+        private fun Context.hasAny(permissions: List<String>): Boolean =
+            permissions.any { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
+
         /** PHONE_WATCH는 서비스가 실제로 승격됐다는 응답까지 확인하고 성공을 알린다. 정리는 호출자가 소유한다. */
         suspend fun startAndAwait(
             context: Context,
-            types: Int = TYPE_HEALTH,
+            requested: Int = TYPE_HEALTH,
         ) {
+            // 권한이 없는 종류는 빼고 요청한다. 남는 종류가 없으면 서비스를 띄우지 않고 실패로 알린다.
+            val types = grantedTypes(requested, context.hasAny(LOCATION_PERMISSIONS), context.hasAny(HEALTH_PERMISSIONS))
+            check(types != 0) { "운동 서비스 종류에 필요한 권한 없음 requested=$requested" }
             val ready =
                 withTimeoutOrNull(START_TIMEOUT_MS) {
                     suspendCancellableCoroutine<Unit> { continuation ->
@@ -113,9 +173,15 @@ class WearExerciseService : Service() {
             check(ready == true) { "운동 서비스 승격 확인 시간 초과" }
         }
 
-        /** 시작 직후여도 안전하게 내리도록 서비스가 startForeground를 부른 뒤 스스로 멈추게 한다. */
-        fun stop(context: Context) {
-            val intent = Intent(context, WearExerciseService::class.java)
+        /**
+         * 시작 직후여도 안전하게 내리도록 서비스가 startForeground를 부른 뒤 스스로 멈추게 한다.
+         * [types]는 마지막으로 띄운 종류다. 심박 권한이 없는데 심박 종류로 승격하다 거절되지 않게 기본값을 쓰지 않는다.
+         */
+        fun stop(
+            context: Context,
+            types: Int,
+        ) {
+            val intent = Intent(context, WearExerciseService::class.java).putExtra(EXTRA_TYPES, types)
             try {
                 context.startForegroundService(intent.setAction(ACTION_STOP))
             } catch (_: IllegalStateException) {
