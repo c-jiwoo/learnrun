@@ -9,6 +9,7 @@ import com.learnrun.core.domain.model.GoalChangeValue
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PhonePosition
 import com.learnrun.core.domain.model.RunMode
+import com.learnrun.core.domain.model.Sex
 import com.learnrun.core.domain.model.UserProfile
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
@@ -55,6 +56,9 @@ data class ProfilePatch(
     // 1.2.0(014). 질문 시각은 null로 되돌리지 않으므로 null을 받지 않는다.
     val friendNotificationReceive: Patch<Boolean> = Patch.Keep,
     val friendSharePromptedAt: Patch<Instant> = Patch.Keep,
+    // 1.3.0. 신장·성별. null은 삭제다.
+    val heightCm: Patch<Double?> = Patch.Keep,
+    val sex: Patch<Sex?> = Patch.Keep,
     // 013이 워치 연결·해제 때만 쓴다. 연결 이력이며 현재 연결 상태는 013 WatchStatusProvider가 준다.
     val watchConnected: Patch<Boolean> = Patch.Keep,
 )
