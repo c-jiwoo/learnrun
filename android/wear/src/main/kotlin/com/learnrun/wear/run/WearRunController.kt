@@ -13,6 +13,7 @@ import com.learnrun.core.domain.tracking.LocationFix
 import com.learnrun.core.domain.tracking.RunSessionState
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.domain.watch.WatchPrepEnvelope
+import com.learnrun.wear.connection.WearStartFailure
 import com.learnrun.wear.sensor.WearGpsState
 import com.learnrun.wear.sensor.WearSensorSample
 import com.learnrun.wear.storage.StoredWatchRunStore
@@ -32,9 +33,15 @@ import java.util.logging.Logger
 
 /** 워치 화면 상태(013 US6). */
 sealed interface WearRunUiState {
+    /** PHONE_WATCH 시작 요청은 받았지만 완료하지 못했다. 준비 미수신과 구분한다. */
+    data class StartFailed(
+        val reason: WearStartFailure,
+    ) : WearRunUiState
+
     data class PhoneWatch(
         val heartRateBpm: Int?,
         val paused: Boolean,
+        val startAckFailed: Boolean = false,
     ) : WearRunUiState
 
     /** 오늘의 유효한 준비값이 없거나 이미 사용했다. 휴대폰에서 다시 준비하도록 안내한다(US6-11). */

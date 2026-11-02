@@ -1,6 +1,7 @@
 package com.learnrun.wear.sensor
 
 import android.content.Context
+import androidx.health.services.client.ExerciseClient
 import androidx.health.services.client.ExerciseUpdateCallback
 import androidx.health.services.client.HealthServices
 import androidx.health.services.client.data.Availability
@@ -22,6 +23,10 @@ import com.learnrun.core.domain.tracking.LocationFix
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.domain.watch.HeartRatePolicy
 import com.learnrun.wear.connection.WearMeasurement
+import com.learnrun.wear.connection.WearStartException
+import com.learnrun.wear.connection.WearStartFailure
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +34,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.math.roundToInt
@@ -57,10 +63,10 @@ enum class WearGpsState {
  * - 0 이하 심박은 측정 실패로 비운다. 양수 중 센서 신뢰 불가·접촉 없음이거나 30~230bpm 밖이면 trusted=false로 남긴다(FR-013).
  * - 시작·일시정지·재개·종료는 phone 명령을 받은 router가 부른다.
  */
-class WearExerciseSensor(
-    context: Context,
+class WearExerciseSensor internal constructor(
+    private val client: ExerciseClient,
 ) : WearMeasurement {
-    private val client = HealthServices.getClient(context.applicationContext).exerciseClient
+    constructor(context: Context) : this(HealthServices.getClient(context.applicationContext).exerciseClient)
 
     private val updates = MutableSharedFlow<WearSensorSample>(extraBufferCapacity = SAMPLE_BUFFER)
     private val fixes = MutableSharedFlow<LocationFix>(extraBufferCapacity = SAMPLE_BUFFER)
@@ -70,7 +76,9 @@ class WearExerciseSensor(
     /** 위치가 잡히는 동안 참이면 시작할 수 있다. 정확도 기준은 [TrackingRuleConfig.maxAccuracyMeters]와 같다. */
     val gpsState: StateFlow<WearGpsState> = gps.asStateFlow()
 
-    private val callback =
+    private var callback = createCallback()
+
+    private fun createCallback(registration: CompletableDeferred<Unit>? = null) =
         object : ExerciseUpdateCallback {
             override fun onExerciseUpdateReceived(update: ExerciseUpdate) {
                 toSamples(update).forEach { updates.tryEmit(it) }
@@ -83,9 +91,16 @@ class WearExerciseSensor(
 
             override fun onLapSummaryReceived(lapSummary: ExerciseLapSummary) = Unit
 
-            override fun onRegistered() = Unit
+            override fun onRegistered() {
+                registration?.complete(Unit)
+            }
 
-            override fun onRegistrationFailed(throwable: Throwable) = Unit
+            override fun onRegistrationFailed(throwable: Throwable) {
+                registration?.completeExceptionally(throwable)
+                java.util.logging.Logger
+                    .getLogger(WearExerciseSensor::class.java.name)
+                    .warning("운동 콜백 등록 실패: ${throwable.javaClass.simpleName}")
+            }
 
             override fun onAvailabilityChanged(
                 dataType: DataType<*, *>,
@@ -132,13 +147,39 @@ class WearExerciseSensor(
     }
 
     override suspend fun start() {
-        client.setUpdateCallback(callback)
         try {
+            registerForStart()
             client.startExercise(exerciseConfig(standalone = false) { client.getCapabilitiesAsync().await() })
         } catch (e: Exception) {
             // 시작하지 못하면 콜백을 남겨 두지 않는다. 실패는 router가 REJECTED로 phone에 알린다.
             client.clearUpdateCallbackAsync(callback)
             throw e
+        }
+    }
+
+    private suspend fun registerForStart() {
+        val pending = CompletableDeferred<Unit>()
+        // 각 요청의 콜백이 자기 응답만 완료하게 해 이전 요청의 늦은 응답을 재시도 성공으로 오판하지 않는다.
+        callback = createCallback(pending)
+        try {
+            client.setUpdateCallback(callback)
+            // 콜백 등록 확인용 잠정 상한이다. 센서·심박 측정 대기 시간이 아니다.
+            if (withTimeoutOrNull(REGISTRATION_TIMEOUT_MS) {
+                    pending.await()
+                    true
+                } != true
+            ) {
+                throw IllegalStateException("운동 콜백 등록 확인 시간 초과")
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            throw WearStartException(
+                if (error is SecurityException) WearStartFailure.PERMISSION else WearStartFailure.CALLBACK_REGISTRATION,
+                error,
+            )
+        } finally {
+            pending.cancel()
         }
     }
 
@@ -159,6 +200,7 @@ class WearExerciseSensor(
     }
 
     private companion object {
+        const val REGISTRATION_TIMEOUT_MS = 3_000L
         const val SAMPLE_BUFFER = 256
 
         // Health Services LocationData.ALTITUDE_UNAVAILABLE과 같은 값. companion이 internal이라 직접 쓴다.

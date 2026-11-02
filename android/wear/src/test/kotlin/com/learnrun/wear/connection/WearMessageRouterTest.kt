@@ -212,11 +212,52 @@ class WearMessageRouterTest {
             assertEquals(WatchClockPong(phoneSentNanos = 7, watchReceivedNanos = 1_000, watchSentNanos = 1_000), outbox.sent.single())
         }
 
+    @Test
+    fun `실패 원인이 달라도 시작 실패는 REJECTED이고 다음 시작을 다시 처리한다`() =
+        runTest {
+            for (failure in WearStartFailure.entries) {
+                measurement.startError = WearStartException(failure, IllegalStateException())
+                router.onMessage(command(1, WatchRunCommandType.START_MEASUREMENT))
+                assertEquals(WatchMeasurementState.IDLE, applier.state)
+                assertEquals(
+                    WatchCommandResult.REJECTED,
+                    outbox.sent
+                        .filterIsInstance<WatchCommandAck>()
+                        .last()
+                        .result,
+                )
+            }
+            measurement.startError = null
+            router.onMessage(command(2, WatchRunCommandType.START_MEASUREMENT))
+            assertEquals(WatchMeasurementState.MEASURING, applier.state)
+        }
+
+    @Test
+    fun `시작 ACK 송신 결과를 알리되 ACK 실패가 측정을 실패로 되돌리지 않는다`() =
+        runTest {
+            val delivery = mutableListOf<Boolean>()
+            val replying =
+                WearMessageRouter(applier, measurement, outbox, WearClockSync { now }, { now }, onStartAckDelivered = {
+                    delivery +=
+                        it
+                })
+            outbox.failing = true
+            replying.onMessage(command(1, WatchRunCommandType.START_MEASUREMENT))
+            assertEquals(listOf(false), delivery)
+            assertEquals(WatchMeasurementState.MEASURING, applier.state)
+            outbox.failing = false
+            replying.onMessage(command(1, WatchRunCommandType.START_MEASUREMENT))
+            assertEquals(listOf(false, true), delivery)
+            assertEquals(listOf("start"), measurement.calls)
+        }
+
     private class FakeMeasurement : WearMeasurement {
+        var startError: Exception? = null
         val calls = mutableListOf<String>()
         var failStart = false
 
         override suspend fun start() {
+            startError?.let { throw it }
             if (failStart) error("exercise unavailable")
             calls += "start"
         }

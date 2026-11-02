@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.logging.Logger
 import com.learnrun.core.domain.common.SystemClock as DomainSystemClock
@@ -50,8 +51,8 @@ import com.learnrun.core.domain.common.SystemClock as DomainSystemClock
  * 워치 프로세스 하나에 하나만 두는 PHONE_WATCH 실행 묶음(013 T017). 메시지 수신 서비스와 화면이 같은 router를 쓴다.
  *
  * - 받은 메시지는 [receive]로 큐에 넣고 도착 순서대로 하나씩 처리한다.
- * - 측정을 시작하면 송신을 먼저 구독하고 센서를 시작한다. 센서가 시작된 뒤에만 foreground service를 띄운다.
- *   서비스를 띄울 수 없으면(백그라운드 시작 제한) 측정은 계속하고 서비스 없이 보낸다.
+ * - PHONE_WATCH는 준비 정리·송신 구독·서비스 승격 확인·센서 시작을 모두 마친 뒤 ACK한다.
+ *   시작 실패는 자원을 정리하고 실패 화면에 남긴다. GPS 준비와 심박 신선도 정책은 여기서 바꾸지 않는다.
  * - 종료하면 센서를 멈추고 송신과 서비스를 내린다.
  * - 보낸 packet은 phone ACK까지 버퍼에 남긴다. phone 메시지를 받을 때, [RETRY_INTERVAL_MS]마다, 측정을 끝낼 때 남은 packet을
  *   다시 보낸다(US3). 측정 중인 run은 보내기에 실패한 packet만 다시 보내 이미 phone에 간 packet을 반복 전송하지 않는다.
@@ -113,7 +114,11 @@ class WearWatchRuntime private constructor(
             onPacketAck = retry::onAck,
             prepReceiver = prepReceiver,
             canReceivePrep = { !runController.isRunning && phoneWatchDisplay.state.value == null },
-            onPrepStored = { prepRevision.update { it + 1 } },
+            onPrepStored = {
+                phoneWatchDisplay.clearFailure()
+                prepRevision.update { it + 1 }
+            },
+            onStartAckDelivered = phoneWatchDisplay::startAckDelivered,
             onDeleteAccount = deletion::handle,
             onRecordAck = { ack ->
                 transfer.onAck(ack)
@@ -233,7 +238,38 @@ class WearWatchRuntime private constructor(
         val streamingRun: RunId?
             get() = streamingRunId.takeIf { streaming?.isActive == true }
 
-        override suspend fun start() {
+        private val starter =
+            WearStartCoordinator(
+                prepare = ::preparePhoneWatch,
+                startForeground = {
+                    foreground = true
+                    WearExerciseService.startAndAwait(appContext)
+                },
+                startSensors = sensor::start,
+                cleanup = {
+                    try {
+                        if (withTimeoutOrNull(SENSOR_CLEANUP_TIMEOUT_MS) {
+                                sensor.end()
+                                true
+                            } != true
+                        ) {
+                            logger.warning("시작 실패 후 센서 종료 확인 시간 초과")
+                        }
+                    } finally {
+                        stopStreaming()
+                    }
+                },
+                onFailure = { reason ->
+                    if (!runController.isRunning) phoneWatchDisplay.fail(reason)
+                },
+            )
+
+        override suspend fun start() = starter.start()
+
+        private suspend fun preparePhoneWatch() {
+            if (!WearStatusPublisher(appContext).hasExercisePermission()) {
+                throw SecurityException("워치 심박·운동 권한 없음")
+            }
             check(runController.enterPhoneWatch() is DomainResult.Success) { "기존 워치 준비를 정리하지 못했다" }
             val runId = checkNotNull(applier.runId)
             streaming?.cancel()
@@ -250,13 +286,6 @@ class WearWatchRuntime private constructor(
                     }
                     sender.stream(runId, sensor.samples().onEach(phoneWatchDisplay::sample))
                 }
-            try {
-                sensor.start()
-            } catch (e: Exception) {
-                stopStreaming()
-                throw e
-            }
-            foreground = startForeground()
         }
 
         override suspend fun pause() {
@@ -277,16 +306,6 @@ class WearWatchRuntime private constructor(
             }
         }
 
-        private fun startForeground(): Boolean =
-            try {
-                WearExerciseService.start(appContext)
-                true
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                false
-            }
-
         private suspend fun stopStreaming() {
             streaming?.cancel()
             streaming = null
@@ -302,6 +321,9 @@ class WearWatchRuntime private constructor(
     companion object {
         private val logger = Logger.getLogger(WearWatchRuntime::class.java.name)
         private const val RETRY_INTERVAL_MS = 30_000L
+
+        // 시작 실패 시 센서 정리 요청이 후속 FINISH·재시도를 영구히 막지 않게 하는 잠정 상한이다.
+        private const val SENSOR_CLEANUP_TIMEOUT_MS = 5_000L
 
         /** 종료 뒤 가득 찬 묶음을 이어 보낼 때의 간격(초안 값). phone이 저장·ACK할 시간을 둔다. */
         private const val RETRY_BURST_INTERVAL_MS = 5_000L
