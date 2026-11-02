@@ -41,6 +41,20 @@ class ChartCursorState(
     initial: Double? = null,
 ) {
     var x: Double? by mutableStateOf(initial)
+    var activeKey: String? by mutableStateOf(null)
+
+    fun clear() {
+        x = null
+        activeKey = null
+    }
+
+    fun select(
+        value: Double,
+        key: String,
+    ) {
+        x = value
+        activeKey = key
+    }
 }
 
 @Composable
@@ -99,6 +113,9 @@ fun SyncedMetricCharts(
     cursor: ChartCursorState = rememberChartCursorState(),
     container: @Composable (content: @Composable () -> Unit) -> Unit = { it() },
     chartHeight: Dp = LearnRunTheme.sizes.chartHeight,
+    timeWindow: ChartTimeWindow? = null,
+    onWindowMoved: () -> Unit = {},
+    selectionOnly: Boolean = false,
 ) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
@@ -119,13 +136,15 @@ fun SyncedMetricCharts(
     val xAxis = remember(xRange, xFormatter) { ChartAxis(xRange, xFormatter) }
     val cursorX = remember(cursor) { { cursor.x } }
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
-        container {
-            Text(
-                text = cursor.x?.let(xFormatter) ?: stringResource(R.string.chart_cursor_hint),
-                style = typography.caption,
-                color = colors.textSecondary,
-                modifier = Modifier.testTag(SyncedMetricChartsTestTags.CURSOR_TIME),
-            )
+        if (!selectionOnly) {
+            container {
+                Text(
+                    text = cursor.x?.let(xFormatter) ?: stringResource(R.string.chart_cursor_hint),
+                    style = typography.caption,
+                    color = colors.textSecondary,
+                    modifier = Modifier.testTag(SyncedMetricChartsTestTags.CURSOR_TIME),
+                )
+            }
         }
         charts.forEach { chart ->
             container {
@@ -141,9 +160,9 @@ fun SyncedMetricCharts(
                         Text(chart.title, style = typography.label, color = colors.textPrimary)
                         chart.subtitle?.let { Text(it, style = typography.caption, color = colors.textSecondary) }
                         Spacer(Modifier.weight(1f))
-                        if (chart.hasValues) CursorValue(chart, cursor)
+                        if (chart.hasValues) CursorValue(chart, cursor, selectionOnly)
                     }
-                    CursorInterruption(chart, cursor)
+                    if (!selectionOnly) CursorInterruption(chart, cursor)
                     if (chart.hasValues) {
                         LineChart(
                             series = chart.series,
@@ -158,8 +177,15 @@ fun SyncedMetricCharts(
                             describePoints = false,
                             plotStart = plotStart,
                             interruptions = chart.interruptions,
-                        ) { plot -> CursorInput(plot, cursor) }
-                        if (chart.bandLegend.isNotEmpty()) {
+                        ) { plot ->
+                            if (timeWindow == null) {
+                                CursorInput(plot, cursor)
+                            } else {
+                                ChartWindowInput(plot, chart, cursor, timeWindow, onWindowMoved)
+                            }
+                            if (selectionOnly) SelectedChartNotice(chart, cursor, xFormatter)
+                        }
+                        if (!selectionOnly && chart.bandLegend.isNotEmpty()) {
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(spacing.md),
                                 verticalArrangement = Arrangement.spacedBy(spacing.xs),
@@ -167,7 +193,7 @@ fun SyncedMetricCharts(
                                 chart.bandLegend.forEach { item -> ChartBandLegendItem(item.color, item.label) }
                             }
                         }
-                        ChartInterruptionNotices(chart.interruptions, xFormatter)
+                        if (!selectionOnly) ChartInterruptionNotices(chart.interruptions, xFormatter)
                     } else {
                         Text(
                             text = chart.emptyText ?: stringResource(R.string.chart_empty),
@@ -192,13 +218,14 @@ fun SyncedMetricCharts(
 private fun CursorValue(
     chart: SyncedMetricChart,
     cursor: ChartCursorState,
+    selectionOnly: Boolean,
 ) {
     val x = cursor.x
     Text(
         text =
             x?.let { at ->
                 if (chart.interruptions.any { at > it.start && at < it.end }) null else chart.valueAt(at)
-            } ?: if (x == null) "" else stringResource(R.string.chart_cursor_no_value),
+            } ?: if (x == null) "" else stringResource(if (selectionOnly) R.string.chart_missing_dash else R.string.chart_cursor_no_value),
         // 색 점이 있는 차트는 값을 그 색으로 크게 쓴다.
         style = if (chart.accent != null) LearnRunTheme.typography.numberMedium else LearnRunTheme.typography.label,
         color = chart.accent?.resolve(LearnRunTheme.colors) ?: LearnRunTheme.colors.textStrong,

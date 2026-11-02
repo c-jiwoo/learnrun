@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -116,6 +117,15 @@ class MetricDetailScreenTest {
 
     private fun value(metric: Metric) = compose.onNodeWithTag(SyncedMetricChartsTestTags.value(metric.name), useUnmergedTree = true)
 
+    private fun advanceWindows(count: Int) {
+        repeat(count) {
+            chart(Metric.PACE).performScrollTo()
+            val actions = compose.onNodeWithTag("chart_input_PACE", true).fetchSemanticsNode().config[SemanticsActions.CustomActions]
+            compose.runOnIdle { actions[1].action() }
+            compose.waitForIdle()
+        }
+    }
+
     @Test
     fun `지표마다 차트를 따로 위아래로 쌓고 한 차트에는 한 지표 선만 그린다`() {
         show(MetricDetailUiState.Ready(data(), heartRateRecorded = true))
@@ -140,11 +150,12 @@ class MetricDetailScreenTest {
     @Test
     fun `20분 지점을 누르면 커서 시각과 모든 지표 값이 함께 보인다`() {
         show(MetricDetailUiState.Ready(data(), heartRateRecorded = true))
+        advanceWindows(3)
         chart(Metric.PACE).performScrollTo()
         val plot = chart(Metric.PACE).fetchSemanticsNode().config[ChartSemantics.PlotBounds]
         chart(Metric.PACE).performTouchInput { click(Offset(plot.left + plot.width / 2, plot.center.y)) }
         compose.waitForIdle()
-        compose.onNodeWithTag(SyncedMetricChartsTestTags.CURSOR_TIME, useUnmergedTree = true).assertTextEquals("20:00")
+        compose.onNodeWithTag(SyncedMetricChartsTestTags.CURSOR_TIME, useUnmergedTree = true).assertTextEquals("선택 20:00")
         value(Metric.PACE).assertTextEquals("6'00\"")
         value(Metric.GAP).assertTextEquals("5'55\"")
         value(Metric.CADENCE).assertTextEquals("170 spm")
@@ -161,14 +172,14 @@ class MetricDetailScreenTest {
         chart(Metric.GAP).assert(SemanticsMatcher.expectValue(ChartSemantics.YReversed, true))
         chart(Metric.CADENCE).assert(SemanticsMatcher.expectValue(ChartSemantics.YReversed, false))
         chart(Metric.CADENCE).assert(SemanticsMatcher.expectValue(ChartSemantics.YBandCount, 0))
-        compose.onNodeWithTag(MetricDetailTestTags.band(BandKind.HEADWIND), useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(MetricDetailTestTags.band(BandKind.HEADWIND), useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithTag(MetricDetailTestTags.band(BandKind.FAST), useUnmergedTree = true).assertDoesNotExist()
 
         state = MetricDetailUiState.Ready(data(intervals = true), heartRateRecorded = true)
         compose.waitForIdle()
         chart(Metric.PACE).assert(SemanticsMatcher.expectValue(ChartSemantics.XBandCount, 5))
-        compose.onNodeWithTag(MetricDetailTestTags.band(BandKind.FAST), useUnmergedTree = true).assertExists()
-        compose.onNodeWithTag(MetricDetailTestTags.band(BandKind.RECOVERY), useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(MetricDetailTestTags.band(BandKind.FAST), useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag(MetricDetailTestTags.band(BandKind.RECOVERY), useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -184,6 +195,7 @@ class MetricDetailScreenTest {
     @Test
     fun `심박을 나중에 채우면 빈 구간이 이어지고 다른 지표는 그대로다`() {
         show(MetricDetailUiState.Ready(data(), heartRateRecorded = true))
+        advanceWindows(2)
         chart(Metric.HEART_RATE).performScrollTo()
         val before = chart(Metric.HEART_RATE).fetchSemanticsNode().config[ChartSemantics.SegmentCount]
         val paceBefore = chart(Metric.PACE).fetchSemanticsNode().config[ChartSemantics.SegmentCount]
@@ -199,24 +211,26 @@ class MetricDetailScreenTest {
     @Test
     fun `측정 공백을 누르면 수치 대신 사유를 보이고 다른 지표 값은 유지한다`() {
         show(MetricDetailUiState.Ready(data(), heartRateRecorded = true))
+        advanceWindows(2)
         chart(Metric.HEART_RATE).performScrollTo()
         val plot = chart(Metric.HEART_RATE).fetchSemanticsNode().config[ChartSemantics.PlotBounds]
         chart(Metric.HEART_RATE).performTouchInput { click(Offset(plot.left + plot.width * 0.3f, plot.center.y)) }
         compose.waitForIdle()
-        value(Metric.HEART_RATE).assertTextEquals("값 없음")
+        value(Metric.HEART_RATE).assertTextEquals("—")
         value(Metric.CADENCE).assertTextEquals("170 spm")
-        compose.onAllNodesWithText("측정 끊김 · 측정값 없음", substring = true, useUnmergedTree = true).assertCountEquals(1)
+        compose.onAllNodesWithText("점선은 측정값 없이", substring = true, useUnmergedTree = true).assertCountEquals(1)
     }
 
     @Test
     fun `일시정지 중에는 측정점이 남아 있어도 숫자 대신 정지 사유를 표시한다`() {
         show(MetricDetailUiState.Ready(data(), heartRateRecorded = true))
+        advanceWindows(6)
         chart(Metric.PACE).performScrollTo()
         val plot = chart(Metric.PACE).fetchSemanticsNode().config[ChartSemantics.PlotBounds]
-        chart(Metric.PACE).performTouchInput { click(Offset(plot.left + plot.width * (30.5f / 40), plot.center.y)) }
+        chart(Metric.PACE).performTouchInput { click(Offset(plot.left + plot.width * 0.05f, plot.center.y)) }
         compose.waitForIdle()
-        value(Metric.PACE).assertTextEquals("값 없음")
-        value(Metric.CADENCE).assertTextEquals("값 없음")
-        compose.onAllNodesWithText("일시정지 · 측정값 없음", substring = true, useUnmergedTree = true).assertCountEquals(5)
+        value(Metric.PACE).assertTextEquals("—")
+        value(Metric.CADENCE).assertTextEquals("—")
+        compose.onAllNodesWithText("달리기를 멈춘 구간이에요", substring = true, useUnmergedTree = true).assertCountEquals(1)
     }
 }

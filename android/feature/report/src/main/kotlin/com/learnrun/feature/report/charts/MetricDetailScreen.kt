@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,7 +15,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -25,25 +23,26 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.chart.ChartAxis
-import com.learnrun.core.designsystem.chart.ChartBandColor
-import com.learnrun.core.designsystem.chart.ChartBandLegend
-import com.learnrun.core.designsystem.chart.ChartBandLegendItem
 import com.learnrun.core.designsystem.chart.ChartColor
 import com.learnrun.core.designsystem.chart.ChartCursorState
-import com.learnrun.core.designsystem.chart.ChartInterruptionKind
 import com.learnrun.core.designsystem.chart.ChartRange
+import com.learnrun.core.designsystem.chart.ChartTimeControls
+import com.learnrun.core.designsystem.chart.ChartTimeWindow
 import com.learnrun.core.designsystem.chart.SyncedMetricChart
 import com.learnrun.core.designsystem.chart.SyncedMetricCharts
 import com.learnrun.core.designsystem.chart.rememberChartCursorState
+import com.learnrun.core.designsystem.component.LearnRunAlertDialog
 import com.learnrun.core.designsystem.component.LearnRunCard
-import com.learnrun.core.designsystem.component.LearnRunToggle
+import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
 import com.learnrun.core.designsystem.component.LearnRunTopBar
 import com.learnrun.core.designsystem.format.LocalTimeFormatter
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.report.chart.BandKind
 import com.learnrun.core.domain.report.chart.ChartData
+import com.learnrun.core.domain.report.chart.ChartWindowSeries
 import com.learnrun.core.domain.report.chart.Metric
 import com.learnrun.core.domain.report.chart.Series
+import com.learnrun.core.domain.report.chart.TimeRange
 import com.learnrun.feature.report.R
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
@@ -107,7 +106,27 @@ fun MetricDetailScreen(
                 .testTag(MetricDetailTestTags.SCREEN),
         verticalArrangement = Arrangement.spacedBy(spacing.lg),
     ) {
-        LearnRunTopBar(title = stringResource(R.string.report_metrics_title), onBack = onBack, horizontalPadding = spacing.xxs)
+        var showHelp by remember { mutableStateOf(false) }
+        LearnRunTopBar(
+            title = stringResource(R.string.report_metrics_title),
+            onBack = onBack,
+            horizontalPadding = spacing.xxs,
+            trailing = {
+                LearnRunRoundIconButton(
+                    com.learnrun.core.designsystem.R.drawable.ic_lucide_info,
+                    stringResource(R.string.report_metrics_help_title),
+                    { showHelp = true },
+                )
+            },
+        )
+        if (showHelp) {
+            LearnRunAlertDialog(
+                stringResource(R.string.report_metrics_help_title),
+                stringResource(R.string.report_metrics_help_message),
+                stringResource(R.string.report_metrics_help_close),
+                onConfirm = { showHelp = false },
+            )
+        }
         when (state) {
             MetricDetailUiState.Loading -> {
                 Text(stringResource(R.string.report_metrics_loading), style = LearnRunTheme.typography.body, color = colors.textSecondary)
@@ -132,56 +151,42 @@ private fun MetricCharts(
     cursor: ChartCursorState,
 ) {
     val data = state.data
-    val spacing = LearnRunTheme.spacing
     val time = LocalTimeFormatter.current
-    val legend = data.legendKinds()
-    var focusPace by rememberSaveable(data.timeAxis.start, data.timeAxis.end) { mutableStateOf(true) }
+    val fullRange = remember(data.timeAxis) { data.xRange() }
+    var minutes by rememberSaveable(data.timeAxis.start, data.timeAxis.end) { mutableStateOf(10) }
+    var start by rememberSaveable(data.timeAxis.start, data.timeAxis.end) { mutableStateOf(fullRange.min) }
+    val window = remember(fullRange) { ChartTimeWindow(fullRange, minutes, start) }
+    val visibleRange = window.range
     val paceRanges =
         listOf(Metric.PACE, Metric.GAP).associateWith { metric ->
             val source = data.series[metric]
             remember(source, data.bands, data.timeAxis) { source?.let { data.paceViewport(data.roundedSeries(it)) } }
         }
-    if (paceRanges.values.any { it != null }) {
-        LearnRunToggle(
-            label = stringResource(R.string.report_metrics_full_pace_range),
-            checked = !focusPace,
-            onCheckedChange = { focusPace = !it },
-            modifier = Modifier.testTag("report_pace_full_range"),
-        )
-        if (focusPace) {
-            Text(
-                stringResource(R.string.report_metrics_focused_pace_hint),
-                style = LearnRunTheme.typography.caption,
-                color = LearnRunTheme.colors.textSecondary,
-            )
-        }
-    }
-    Text(
-        text = stringResource(R.string.report_metrics_display_smoothing),
-        style = LearnRunTheme.typography.caption,
-        color = LearnRunTheme.colors.textSecondary,
+    val xFormatter = remember(time) { { seconds: Double -> time.elapsed((seconds.coerceAtLeast(0.0) * 1_000).roundToLong()) } }
+    ChartTimeControls(
+        rangeText = stringResource(R.string.report_metrics_time_range, xFormatter(visibleRange.min), xFormatter(visibleRange.max)),
+        tenMinutes = window.minutes == 10,
+        onTenMinutesChange = {
+            window.selectMinutes(if (it) 10 else 5)
+            minutes = window.minutes
+            start = window.start
+            cursor.clear()
+        },
     )
-    if (legend.isNotEmpty()) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-            legend.forEach { kind ->
-                ChartBandLegendItem(kind.bandColor(), stringResource(kind.labelRes()), Modifier.testTag(MetricDetailTestTags.band(kind)))
-            }
-        }
-    }
     val metrics =
         buildList {
             addAll(listOf(Metric.PACE, Metric.GAP, Metric.CADENCE, Metric.ELEVATION))
             if (state.heartRateRecorded || data.series.containsKey(Metric.HEART_RATE)) add(Metric.HEART_RATE)
         }
-    val charts = metrics.map { metric -> metricChart(data, metric, data.series[metric], if (focusPace) paceRanges[metric] else null) }
-    val currentData by rememberUpdatedState(data)
-    val xFormatter = remember(time) { { seconds: Double -> time.elapsed((seconds.coerceAtLeast(0.0) * 1_000).roundToLong()) } }
-    val xRange = remember(data.timeAxis) { data.xRange() }
-    val xBands = remember(data.bands, data.timeAxis) { currentData.timeBands() }
+    val charts = metrics.map { metric -> metricChart(data, metric, data.series[metric], paceRanges[metric], visibleRange) }
+    val xBands = remember(data.bands, data.timeAxis) { data.timeBands() }
     // 커서 시각 줄과 지표마다 흰 카드 하나씩.
     SyncedMetricCharts(
         charts = charts,
-        xRange = xRange,
+        xRange = visibleRange,
+        timeWindow = window,
+        onWindowMoved = { start = window.start },
+        selectionOnly = true,
         xFormatter = xFormatter,
         xBands = xBands,
         cursor = cursor,
@@ -197,6 +202,7 @@ private fun metricChart(
     metric: Metric,
     series: Series?,
     focusedRange: ChartRange?,
+    visibleRange: ChartRange,
 ): SyncedMetricChart {
     val time = LocalTimeFormatter.current
     val title = stringResource(metric.titleRes())
@@ -214,30 +220,41 @@ private fun metricChart(
                 Metric.HEART_RATE -> { value -> heartFormat.format(value.roundToInt()) }
             }
         }
-    val rounded = remember(series, data.bands, data.timeAxis) { series?.let { data.roundedSeries(it) } }
-    val interruptions = remember(rounded, data.bands, data.timeAxis) { data.interruptions(rounded) }
-    val kinds = data.legendKinds()
-    val bandLegend =
-        kinds.map { ChartBandLegend(it.bandColor(), stringResource(it.labelRes())) } +
-            buildList {
-                if (interruptions.any { it.kind == ChartInterruptionKind.MISSING }) {
-                    add(ChartBandLegend(ChartBandColor.CAUTION, stringResource(R.string.report_band_missing)))
-                }
-                if (BandKind.PAUSE !in kinds && interruptions.any { it.kind == ChartInterruptionKind.PAUSED }) {
-                    add(ChartBandLegend(ChartBandColor.MUTED, stringResource(R.string.report_band_pause)))
-                }
+    val breaks = remember(series, data.bands, data.timeAxis) { data.interruptions(series) }
+    val timeBreaks = remember(breaks, data.timeAxis) { breaks.map { TimeRange(data.instantAt(it.start), data.instantAt(it.end)) } }
+    val prepared = remember(series, timeBreaks) { series?.let { ChartWindowSeries.prepare(it, timeBreaks) } }
+    val rounded =
+        remember(prepared, visibleRange) {
+            prepared?.let {
+                ChartWindowSeries.visible(
+                    it,
+                    TimeRange(data.instantAt(visibleRange.min), data.instantAt(visibleRange.max)),
+                    timeBreaks,
+                )
             }
-    return remember(series, rounded, data.timeAxis, interruptions, title, format, focusedRange, bandLegend) {
+        }
+    val interruptions = remember(rounded, data.bands, data.timeAxis) { data.interruptions(rounded) }
+    // 자동 y축도 전체 기록에서 고정해 좌우 이동 중 크기가 달라지지 않는다.
+    val stableSource = remember(series, data.bands, data.timeAxis) { series?.let { data.roundedSeries(it) } }
+    val stableRange =
+        remember(stableSource, focusedRange) {
+            focusedRange ?: stableSource?.display?.map { it.value }?.takeIf { it.isNotEmpty() }?.let { values ->
+                val min = values.min()
+                val max = values.max()
+                val padding = if (min == max) maxOf(kotlin.math.abs(min) * 0.05, 1.0) else 0.0
+                ChartRange(min - padding, max + padding)
+            }
+        }
+    return remember(series, rounded, data.timeAxis, interruptions, title, format, stableRange) {
         SyncedMetricChart(
             key = metric.name,
             title = title,
             series = rounded?.let { listOf(data.lineSeries(it, title, interruptions).copy(color = metric.chartColor())) } ?: emptyList(),
             contentDescription = graph,
-            yAxis = ChartAxis(range = focusedRange, formatter = format, reversed = metric == Metric.PACE || metric == Metric.GAP),
+            yAxis = ChartAxis(range = stableRange, formatter = format, reversed = metric == Metric.PACE || metric == Metric.GAP),
             emptyText = none,
             accent = metric.chartColor(),
             interruptions = interruptions,
-            bandLegend = bandLegend,
             // 커서 값은 줄인 점이 아니라 원본에서 찾는다(FR-026).
             valueAt = { seconds -> series?.valueAt(data.instantAt(seconds))?.value?.let(format) },
         )

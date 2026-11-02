@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -112,6 +113,15 @@ class MetricDetailScreenTest {
 
     private fun value(metric: Metric) = compose.onNodeWithTag(SyncedMetricChartsTestTags.value(metric.name), useUnmergedTree = true)
 
+    private fun advanceWindows(count: Int) {
+        repeat(count) {
+            chart(Metric.PACE).performScrollTo()
+            val actions = compose.onNodeWithTag("chart_input_PACE", true).fetchSemanticsNode().config[SemanticsActions.CustomActions]
+            compose.runOnIdle { actions[1].action() }
+            compose.waitForIdle()
+        }
+    }
+
     @Test
     fun `지표마다_차트를_따로_위아래로_쌓고_한_차트에는_한_지표_선만_그린다`() {
         show(MetricDetailUiState.Ready(data(), heartRateRecorded = true))
@@ -136,11 +146,12 @@ class MetricDetailScreenTest {
     @Test
     fun `20분_지점을_누르면_커서_시각과_모든_지표_값이_함께_보인다`() {
         show(MetricDetailUiState.Ready(data(), heartRateRecorded = true))
+        advanceWindows(3)
         chart(Metric.PACE).performScrollTo()
         val plot = chart(Metric.PACE).fetchSemanticsNode().config[ChartSemantics.PlotBounds]
         chart(Metric.PACE).performTouchInput { click(Offset(plot.left + plot.width / 2, plot.center.y)) }
         compose.waitForIdle()
-        compose.onNodeWithTag(SyncedMetricChartsTestTags.CURSOR_TIME, useUnmergedTree = true).assertTextEquals("20:00")
+        compose.onNodeWithTag(SyncedMetricChartsTestTags.CURSOR_TIME, useUnmergedTree = true).assertTextEquals("선택 20:00")
         value(Metric.PACE).assertTextEquals("6'00\"")
         value(Metric.GAP).assertTextEquals("5'55\"")
         value(Metric.CADENCE).assertTextEquals("170 spm")
@@ -157,14 +168,14 @@ class MetricDetailScreenTest {
         chart(Metric.GAP).assert(SemanticsMatcher.expectValue(ChartSemantics.YReversed, true))
         chart(Metric.CADENCE).assert(SemanticsMatcher.expectValue(ChartSemantics.YReversed, false))
         chart(Metric.CADENCE).assert(SemanticsMatcher.expectValue(ChartSemantics.YBandCount, 0))
-        compose.onNodeWithTag(MetricDetailTestTags.band(BandKind.HEADWIND), useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(MetricDetailTestTags.band(BandKind.HEADWIND), useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithTag(MetricDetailTestTags.band(BandKind.FAST), useUnmergedTree = true).assertDoesNotExist()
 
         state = MetricDetailUiState.Ready(data(intervals = true), heartRateRecorded = true)
         compose.waitForIdle()
         chart(Metric.PACE).assert(SemanticsMatcher.expectValue(ChartSemantics.XBandCount, 5))
-        compose.onNodeWithTag(MetricDetailTestTags.band(BandKind.FAST), useUnmergedTree = true).assertExists()
-        compose.onNodeWithTag(MetricDetailTestTags.band(BandKind.RECOVERY), useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(MetricDetailTestTags.band(BandKind.FAST), useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag(MetricDetailTestTags.band(BandKind.RECOVERY), useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -180,6 +191,7 @@ class MetricDetailScreenTest {
     @Test
     fun `심박을_나중에_채우면_빈_구간이_이어지고_다른_지표는_그대로다`() {
         show(MetricDetailUiState.Ready(data(), heartRateRecorded = true))
+        advanceWindows(2)
         chart(Metric.HEART_RATE).performScrollTo()
         val before = chart(Metric.HEART_RATE).fetchSemanticsNode().config[ChartSemantics.SegmentCount]
         val paceBefore = chart(Metric.PACE).fetchSemanticsNode().config[ChartSemantics.SegmentCount]

@@ -127,3 +127,13 @@
 - designsystem chart 20개 + report Metric/PaceChartViewport 20개 = 총 40개 실패·건너뜀 0. geometry 테스트는 같은 범위·x·y 중심 대칭과 범위 밖 초기값이 아래로 나감을 확인했다. native pixel 테스트는 같은 계열 캐시에서 방향 변경 후 선과 y 띠의 재투영을 확인했다. 처음에는 띠 경계 픽셀을 읽어 표본을 띠 내부로 조정한 뒤 최종 대상을 재실행했다. report UI는 페이스/GAP true·케이던스 false와 기존 커서를 검증했다. designsystem/report ktlintCheck·lintDebug, app lintFakeDebug, assembleFakeDebug 성공.
 - emulator-5554의 동일 10분·1.33km 실제 기록: 확대 범위는 그대로 6분40초~8분27초/km이고 위 6분40초·가운데 7분34초·아래 8분27초로 표시된다. 전체 범위도 기존 6분45초~23분18초/km를 유지한 채 방향만 바뀐다. 흰 배경·주황 점선·14초 공백·케이던스 방향을 유지했다. 확대 상태를 열어 두었다.
 - 임의의 0 페이스 점은 넣지 않았다. 저장 값·판정·필터·평활화는 수정하지 않았고 앱 삭제·데이터 초기화도 하지 않았다. 전체 저장소 테스트·실기기 instrumentation·Figma 원본 대조는 하지 않았다.
+
+## T102 시간 창·선택형 안내 — 2026-11-02 (S15P31E104-397)
+
+- 사용자가 확인한 HTML을 실제 결과·기록 상세의 공통 MetricDetailScreen에 적용했다. 한 줄 5분·10분 LearnRunSwitch와 현재 시간 구간만 표시한다. 세로축 전체 범위 토글·상시 범례·상세 목록·커서 안내 카드는 제거하고, 사용법·보정 설명은 상단 정보 키에서 선택해서 연다.
+- 기본 10분(짧은 기록은 전체 길이) 창을 모든 지표가 공유한다. 가로 드래그는 시간 이동, 길게 누른 뒤 드래그는 원본 값 탐색, 세로 드래그는 화면 스크롤이다. 기간 변경·시간 이동은 선택을 해제한다. 짧은 공백의 터치 폭을 보장하고 선택한 카드에만 닫을 수 있는 안내를 겹쳐 표시한다. 숫자가 없으면 표시용 `—`를 쓰며 0을 원본에 넣지 않는다.
+- 원본 전체에서 기존 ±15초·sigma 5초 시간 가중 보정을 한 번 준비하고 보이는 구간에서 LTTB로 600점 이하를 다시 고른다. 창 경계 양쪽 이웃을 남기고 공백·일시정지를 넘지 않는다. 전체 기록에서 산출한 y축 범위와 반전 방향은 고정한다. 저장·거리·페이스 계산·판정은 변경하지 않는다.
+- ChartTimeWindow 2 + ChartWindowInteraction 4 + 기존 SyncedMetricCharts 2 + ChartWindowSeries 2 + ChartDisplaySmoother 6 + ChartSeriesBuilder 21 + MetricDetailScreen 7 + MetricChartMapping 6 = 50개, 실패·오류 0. 2시간 기록의 구간별 밀도·원본 동일 객체·공백·창 경계·양 끝 clamp, 선택 안내 단일 표시·닫기·위치 불변·스위치·가로/세로/길게 누르기를 검증했다. 안내 문구를 줄인 뒤 해당 상호작용 4개와 화면 7개를 재실행했다.
+- designsystem/domain/report/app ktlintCheck, designsystem/report lintDebug, assembleFakeDebug 성공. Android lint는 오류 0이며 기존 경고가 남아 있다. 전체 저장소 테스트·프레임 성능 벤치마크·실기기 instrumentation은 실행하지 않았다.
+- emulator-5554에서 기존 10분·1.33km 기록을 그대로 열어 기존 6분40초~8분27초/km 축·곡선·주황 점선·3:49–4:03 공백을 확인했다. 5분 전환 뒤 가로 이동하여 4:53–9:53을 표시하고 지표가 함께 이동했다. 별도 debug 45분 표본에서 25:40–35:40까지 이동함을 확인했다. 가상 공백은 실제 기록에 삽입하지 않았다.
+- 기존 설치는 로컬 debug 인증서를 써서 저장소 공용 키로 만든 APK의 업데이트가 처음 거절됐다. 공개 인증서 지문이 일치하는 로컬 debug 키로 APK 사본만 재서명해 `adb install -r`로 설치했다. 저장소 서명 설정·기존 기록·앱 데이터는 보존했다.

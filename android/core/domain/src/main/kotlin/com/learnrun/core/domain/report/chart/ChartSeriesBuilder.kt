@@ -257,7 +257,7 @@ object ChartSeriesBuilder {
     }
 
     /** 값 없는 구간으로 나눈 조각마다 점 수에 비례해 LTTB로 줄인다. 합계는 [maxPoints] 이하다. */
-    private fun downsample(
+    internal fun downsample(
         raw: List<ChartPoint>,
         gaps: List<TimeRange>,
         maxPoints: Int,

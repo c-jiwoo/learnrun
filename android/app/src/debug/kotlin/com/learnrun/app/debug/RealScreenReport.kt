@@ -91,6 +91,7 @@ internal fun reportGroup() =
                         listOf(
                             screenState("지표 그래프 (238:2)") { modifier -> Metrics(modifier) },
                             screenState("고도 수준 곡선·끊김·정지") { modifier -> Metrics(modifier, interruptedChartData, 237.0) },
+                            screenState("45분·시간 이동·끊김·정지") { modifier -> Metrics(modifier, longChartData) },
                         ),
                 ),
                 PrototypeScreen(
@@ -346,6 +347,26 @@ private val interruptedChartData: ChartData by lazy {
     )
 }
 
+// 긴 기록의 실제 화면 조작을 확인하는 debug 표본. 실제 기록과 같은 MetricDetailScreen을 쓴다.
+private val longChartData: ChartData by lazy {
+    val end = chartStart.plusSeconds(2700)
+    val missing = (0..4).map { TimeRange(chartStart.plusSeconds(it * 600L + 230), chartStart.plusSeconds(it * 600L + 243)) }
+    interruptedChartData.copy(
+        series =
+            Metric.entries.associateWith { metric ->
+                val gaps = if (metric in listOf(Metric.PACE, Metric.GAP, Metric.CADENCE)) missing else emptyList()
+                val points =
+                    (0..2700)
+                        .map { second ->
+                            ChartPoint(chartStart.plusSeconds(second.toLong()), realtimeMetricValue(metric, (second % 600).toDouble()))
+                        }.filter { point -> gaps.none { point.at > it.start && point.at < it.end } }
+                Series(metric, points, points, gaps)
+            },
+        bands = (0..3).map { Band(BandKind.PAUSE, chartStart.plusSeconds(it * 600L + 360), chartStart.plusSeconds(it * 600L + 390)) },
+        timeAxis = TimeRange(chartStart, end),
+    )
+}
+
 private fun realtimeMetricValue(
     metric: Metric,
     second: Double,
@@ -385,7 +406,12 @@ private fun Metrics(
             MetricDetailUiState.Ready(
                 data,
                 heartRateRecorded = true,
-                sourceLabel = if (data === interruptedChartData) "가상 러닝 데이터 · 1초 간격 · 고도 수준의 둥근 변화" else null,
+                sourceLabel =
+                    when {
+                        data === longChartData -> "45분 가상 러닝 · 시간 이동·측정 끊김·일시정지 확인용"
+                        data === interruptedChartData -> "가상 러닝 데이터 · 1초 간격 · 고도 수준의 둥근 변화"
+                        else -> null
+                    },
             ),
         onBack = {},
         cursor = cursor,

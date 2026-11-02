@@ -60,4 +60,17 @@
     <string name="chart_interruption_pause_hint">일시정지 · 측정값 없음. 멈춘 구간은 선으로 연결하지 않아요.</string>
     <string name="chart_interruption_missing_hint">측정 끊김 · 측정값 없음. 점선은 측정값 없이 앞뒤를 연결한 표시예요.</string>
     <string name="chart_interruption_select_hint">구간을 누르면 측정 상태를 확인할 수 있어요.</string>
+    <string name="chart_time_window_accessibility">표시 구간, 끄면 5분 켜면 10분</string>
+    <string name="chart_five_minutes">5분</string>
+    <string name="chart_ten_minutes">10분</string>
+    <string name="chart_missing_dash">—</string>
+    <string name="chart_selected_time">선택 %1$s</string>
+    <string name="chart_close_selection">선택 안내 닫기</string>
+    <string name="chart_leading_gap_hint">첫 측정값이 나오기 전 구간이에요.</string>
+    <string name="chart_trailing_gap_hint">마지막 측정값 이후 기록이 없는 구간이에요.</string>
+    <string name="chart_pan_backward">이전 시간 구간</string>
+    <string name="chart_pan_forward">다음 시간 구간</string>
+    <string name="chart_interruption_duration">%1$s–%2$s · %3$d초</string>
+    <string name="chart_gap_connection_hint">점선은 측정값 없이 앞뒤를 연결한 표시예요.</string>
+    <string name="chart_pause_connection_hint">달리기를 멈춘 구간이에요. 선은 연결하지 않아요.</string>
 </resources>
