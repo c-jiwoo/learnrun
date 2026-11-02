@@ -27,6 +27,12 @@ class ContinuousMovingTracker(
     val maxContinuousMovingMs: Long? get() = if (enabled) maxMs else null
     val goalAchieved: Boolean? get() = if (enabled) achieved else null
 
+    /** 한 번에 이어 달려야 하는 목표 시간. 시간 축이 아니면 null. 달리기 화면 연속 구간 카드가 쓴다. */
+    val continuousGoalMs: Long? get() = if (enabled) goalMs else null
+
+    /** 지금 연속 구간 이동 시간. 시간 축이 아니면 null. */
+    val currentContinuousMs: Long? get() = if (enabled) currentMs else null
+
     /** 이동 시간을 [ms]만큼 더한다. 이번에 처음 목표를 채웠으면 true. */
     fun add(ms: Long): Boolean {
         if (!enabled || ms <= 0) return false

@@ -9,7 +9,6 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.learnrun.core.designsystem.theme.LearnRunTheme
@@ -26,6 +25,8 @@ import com.learnrun.core.fixtures.onboarding.FakeGoalSettingsRepository
 import com.learnrun.core.fixtures.onboarding.FakeOnboardingRepository
 import com.learnrun.core.fixtures.onboarding.OnboardingFixtures
 import com.learnrun.feature.onboarding.R
+import com.learnrun.feature.onboarding.assertHasDescendantText
+import com.learnrun.feature.onboarding.scrollToIfNeeded
 import com.learnrun.feature.onboarding.settings.GoalSettingsRoute
 import com.learnrun.feature.onboarding.settings.GoalSettingsTestTags
 import com.learnrun.feature.onboarding.settings.GoalSettingsViewModel
@@ -58,7 +59,7 @@ class GoalScreenTest {
         composeRule.setContent { LearnRunTheme { GoalRoute(viewModel, onNext = { nextCount++ }) } }
     }
 
-    private fun tag(tag: String) = composeRule.onNodeWithTag(tag).performScrollTo()
+    private fun tag(tag: String) = composeRule.onNodeWithTag(tag).scrollToIfNeeded()
 
     private fun savedGoal(): OnboardingStepInput.GoalAnswer = onboarding.saved.single() as OnboardingStepInput.GoalAnswer
 
@@ -188,8 +189,12 @@ class GoalScreenTest {
         val viewModel = GoalSettingsViewModel(FakeGoalSettingsRepository(profiles), clock)
         composeRule.setContent { LearnRunTheme { GoalSettingsRoute(viewModel) } }
 
-        tag(GoalSettingsTestTags.AXIS).assertTextContains(string(R.string.onboarding_goal_axis_duration))
-        tag(GoalSettingsTestTags.VALUE).assertTextContains("30", substring = true)
-        tag(GoalSettingsTestTags.WEEKLY_FREQUENCY).assertTextContains("2", substring = true)
+        // 설정 화면(Figma 181)은 목표 종류 키에 짧은 이름("시간")을 쓴다. 지금 종류는 고른 키로 보인다.
+        tag(GoalSettingsTestTags.axis(Axis.DURATION))
+            .assertIsSelected()
+            .assertTextContains(string(R.string.settings_goal_axis_duration), substring = true)
+        // 값 카드·주간 빈도 카드는 자식 글자를 합치지 않으므로 자식에서 찾는다. 주간 빈도는 고른 키로 보인다.
+        tag(GoalSettingsTestTags.VALUE).assertHasDescendantText("30")
+        tag(GoalSettingsTestTags.frequency(2)).assertIsSelected()
     }
 }

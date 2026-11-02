@@ -8,7 +8,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
@@ -58,10 +60,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
+import androidx.navigation.compose.DefaultNavTransitions
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -482,13 +487,19 @@ fun LearnRunNavHost(
     // 탭에서 하위 화면으로 넘어가는 동안 나가는 탭 화면은 아일랜드 위에서 끝나므로 피할 높이가 없다.
     val tabInset = if (underIsland) islandInset else 0.dp
     val layoutDirection = LocalLayoutDirection.current
+    val tabSwitch = remember { TabSwitch() }
+    DisposableEffect(navController) {
+        val listener = NavController.OnDestinationChangedListener { _, destination, _ -> tabSwitch.onDestinationChanged(destination.route) }
+        navController.addOnDestinationChangedListener(listener)
+        onDispose { navController.removeOnDestinationChangedListener(listener) }
+    }
     Scaffold(
         modifier = modifier,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         // 첫 실행 흐름과 달리는 중에는 하단 탭으로 화면을 벗어나지 않게 탭을 숨긴다.
         bottomBar = {
             if (!hideBottomBar) {
-                LearnRunBottomBar(tabs = tabs, navController = navController, onMeasured = { islandInset = it })
+                LearnRunBottomBar(tabs = tabs, navController = navController, tabSwitch = tabSwitch, onMeasured = { islandInset = it })
             }
         },
     ) { innerPadding ->
@@ -503,6 +514,13 @@ fun LearnRunNavHost(
                     end = innerPadding.calculateEndPadding(layoutDirection),
                     bottom = if (underIsland) 0.dp else innerPadding.calculateBottomPadding(),
                 ),
+            // 하단 탭으로 탭 첫 화면끼리 바꿀 때만 겹쳐 보이지 않게 바로 바꾼다. 나머지는 NavHost 기본 crossfade 그대로다.
+            // 홈 탭으로 갈 때는 popUpTo로 홈까지 되돌아가는 pop이라 pop 전환에도 같은 조건을 건다.
+            // 뒤로 가기는 navigate를 거치지 않아 tabSwitch가 비어 있으므로 예전처럼 crossfade한다.
+            enterTransition = { if (tabSwitch.isInstant(this)) EnterTransition.None else DefaultNavTransitions.enterTransition(this) },
+            exitTransition = { if (tabSwitch.isInstant(this)) ExitTransition.None else DefaultNavTransitions.exitTransition(this) },
+            popEnterTransition = { if (tabSwitch.isInstant(this)) EnterTransition.None else DefaultNavTransitions.enterTransition(this) },
+            popExitTransition = { if (tabSwitch.isInstant(this)) ExitTransition.None else DefaultNavTransitions.exitTransition(this) },
         ) {
             composable(LearnRunRoutes.SIGNUP) {
                 signupScreen { newAccount ->
@@ -939,7 +957,8 @@ fun LearnRunNavHost(
                                     launchSingleTop = true
                                 }
                             },
-                            onBack = { navController.popBackStack() },
+                            onBack = { navController.popBackOrStage() },
+                            onHome = { navController.goStageHome() },
                             onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
                             modifier = Modifier.testTag("run_start_stage"),
                         )
@@ -971,7 +990,8 @@ fun LearnRunNavHost(
                             launchSingleTop = true
                         }
                     },
-                    onBack = { navController.popBackStack() },
+                    onBack = { navController.popBackOrStage() },
+                    onHome = { navController.goStageHome() },
                     onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
                     modifier = Modifier.testTag("run_start_assessment_first"),
                 )
@@ -1001,7 +1021,8 @@ fun LearnRunNavHost(
                             launchSingleTop = true
                         }
                     },
-                    onBack = { navController.popBackStack() },
+                    onBack = { navController.popBackOrStage() },
+                    onHome = { navController.goStageHome() },
                     onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
                     modifier = Modifier.testTag("run_start_assessment_reassessment"),
                 )
@@ -1206,6 +1227,7 @@ fun LearnRunNavHost(
 private fun LearnRunBottomBar(
     tabs: List<TopLevelDestination>,
     navController: NavHostController,
+    tabSwitch: TabSwitch,
     onMeasured: (Dp) -> Unit,
 ) {
     val density = LocalDensity.current
@@ -1240,13 +1262,7 @@ private fun LearnRunBottomBar(
         LearnRunNavIsland(
             items = items,
             selectedIndex = selectedIndex,
-            onSelect = { index ->
-                navController.navigate(tabs[index].route) {
-                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                    launchSingleTop = true
-                    restoreState = true
-                }
-            },
+            onSelect = { index -> navController.selectTab(tabs[index], reselected = index == selectedIndex, tabSwitch = tabSwitch) },
             modifier =
                 Modifier
                     .onSizeChanged { onMeasured(with(density) { it.height.toDp() }) }
@@ -1255,6 +1271,63 @@ private fun LearnRunBottomBar(
                     .padding(horizontal = LearnRunTheme.spacing.xl)
                     .padding(top = LearnRunTheme.spacing.sm, bottom = LearnRunTheme.spacing.xxl),
         )
+    }
+}
+
+// 하단 탭을 눌러 가려는 탭 첫 화면. 다른 화면으로 바뀌면(뒤로 가기·다른 이동) 바로 지워서 그 전환은 기본 crossfade를 쓴다.
+// NavHost는 다음 composition에서 전환을 고르므로 그때까지 값이 남아 있어야 한다. 그래서 효과가 아니라 목적지 변경으로 지운다.
+private class TabSwitch {
+    private var targetRoute: String? = null
+
+    fun start(route: String) {
+        targetRoute = route
+    }
+
+    fun onDestinationChanged(route: String?) {
+        if (route != targetRoute) targetRoute = null
+    }
+
+    fun isInstant(scope: AnimatedContentTransitionScope<NavBackStackEntry>): Boolean =
+        targetRoute != null &&
+            scope.targetState.destination.route == targetRoute &&
+            scope.initialState.destination.route in LearnRunRoutes.UNDER_NAV_ISLAND
+}
+
+// 탭 첫 화면. 기록 탭은 nested graph라 graph route가 아니라 시작 화면 route다.
+private val TopLevelDestination.rootRoute: String
+    get() = if (this == TopLevelDestination.RECORDS) RecordsDestinations.LIST else route
+
+// 다른 탭으로 가면 navigateToTab 규칙을 따른다(홈은 되살리지 않는다).
+// 이미 고른 탭을 다시 누르면 그 탭 첫 화면으로 돌아가고, 첫 화면이면 아무것도 하지 않는다.
+private fun NavHostController.selectTab(
+    tab: TopLevelDestination,
+    reselected: Boolean,
+    tabSwitch: TabSwitch,
+) {
+    if (!reselected) {
+        // 첫 화면이 아니라 하위 화면이 되살아나면 목적지가 달라 tabSwitch가 지워지고 crossfade한다.
+        tabSwitch.start(tab.rootRoute)
+        navigateToTab(tab)
+        return
+    }
+    if (currentDestination?.route == tab.rootRoute || popBackStack(tab.rootRoute, inclusive = false)) return
+    // 첫 화면이 back stack에 없으면(링크로 하위 화면만 연 경우) 첫 화면을 새로 연다.
+    navigate(tab.rootRoute) {
+        popUpTo(graph.findStartDestination().id)
+        launchSingleTop = true
+    }
+}
+
+/**
+ * 하단 탭 이동. 다른 탭은 저장해 둔 화면을 되살린다.
+ * 홈(STAGE)은 시작 화면이라 pop되지 않고, 그 위에 쌓였던 화면(009 결과 등)이 홈 id로 저장된다.
+ * 홈 탭에서 그 상태를 되살리면 결과 화면이 다시 올라와 홈으로 갈 수 없으므로 홈은 되살리지 않는다.
+ */
+internal fun NavController.navigateToTab(tab: TopLevelDestination) {
+    navigate(tab.route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = tab != TopLevelDestination.STAGE
     }
 }
 
@@ -1361,6 +1434,7 @@ private fun PreRunStart(
     onWatchSettings: () -> Unit,
     onOpenRun: () -> Unit,
     onBack: () -> Unit,
+    onHome: () -> Unit,
     onReassess: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1473,6 +1547,7 @@ private fun PreRunStart(
             }
         },
         onWatchSettings = onWatchSettings,
+        onHome = { viewModel.leave(onHome) },
         modifier = modifier,
     )
 }
@@ -1515,5 +1590,25 @@ private fun DestinationPlaceholder(
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/**
+ * 시작 화면(005)의 뒤로. 첫 실행 흐름(가입 → 온보딩 → 권한 → 배터리 안내 → 측정 모드)은 앞 화면을 모두 지우고 오므로
+ * 뒤에 화면이 없을 수 있다. 그때 popBackStack()만 부르면 백스택이 비어 버리므로 스테이지 홈으로 보낸다.
+ */
+internal fun NavController.popBackOrStage() {
+    if (previousBackStackEntry != null) {
+        popBackStack()
+    } else {
+        goStageHome()
+    }
+}
+
+// 005 워치 전달 뒤 "홈으로". 알림이나 첫 실행 흐름으로 열렸어도 뒤에 쌓인 화면을 모두 지우고 스테이지 홈만 남긴다.
+internal fun NavController.goStageHome() {
+    navigate(LearnRunRoutes.STAGE) {
+        popUpTo(graph.id) { inclusive = true }
+        launchSingleTop = true
     }
 }
