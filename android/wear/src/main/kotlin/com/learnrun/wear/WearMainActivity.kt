@@ -24,6 +24,8 @@ import com.learnrun.wear.run.WearRunUiState
 import com.learnrun.wear.ui.WearExercisePermissionScreen
 import com.learnrun.wear.ui.WearRunAction
 import com.learnrun.wear.ui.WearRunScreen
+import com.learnrun.wear.ui.requiresExercisePermission
+import com.learnrun.wear.ui.showExercisePermission
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 
@@ -84,12 +86,12 @@ class WearMainActivity : ComponentActivity() {
                         .phoneWatchDisplay.failure
                         .collectAsState()
                     val displayed = failure?.let { WearRunUiState.StartFailed(it) } ?: phoneWatch ?: state
-                    if (exerciseGranted) {
-                        WearRunScreen(state = displayed, onAction = ::onAction)
-                    } else {
+                    if (showExercisePermission(displayed, exerciseGranted)) {
                         WearExercisePermissionScreen {
                             permissionRequest.launch(WearStatusPublisher.EXERCISE_PERMISSIONS.toTypedArray())
                         }
+                    } else {
+                        WearRunScreen(state = displayed, onAction = ::onAction)
                     }
                 }
             }
@@ -105,6 +107,12 @@ class WearMainActivity : ComponentActivity() {
     }
 
     private fun onAction(action: WearRunAction) {
+        // 화면 복귀 뒤 권한이 바뀌어도 기록을 보는 것만으로 측정을 재개하지 않는다.
+        exerciseGranted = statusPublisher.hasExercisePermission()
+        if (action.requiresExercisePermission() && !exerciseGranted) {
+            permissionRequest.launch(WearStatusPublisher.EXERCISE_PERMISSIONS.toTypedArray())
+            return
+        }
         lifecycleScope.launch {
             when (action) {
                 WearRunAction.Start -> runController.start()
