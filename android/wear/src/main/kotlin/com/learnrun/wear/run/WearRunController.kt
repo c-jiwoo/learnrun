@@ -126,6 +126,12 @@ interface WearRunDevice {
     suspend fun keepAlive(on: Boolean)
 
     suspend fun keepLocating(on: Boolean)
+
+    /**
+     * 워치 화면이 보이는지. 위치 종류 foreground service는 앱이 보일 때만 띄울 수 있어(while-in-use), 안 보이면 GPS 준비를
+     * 시작하지 않고 화면이 다시 보일 때 [WearRunController.refresh]가 준비한다.
+     */
+    fun isScreenVisible(): Boolean = true
 }
 
 /**
@@ -211,6 +217,9 @@ class WearRunController(
             val currentGps = current?.gps
             val gps = if (preparation?.job?.isActive == true) currentGps ?: device.gpsState.value else WearGpsState.SEARCHING
             stateFlow.value = WearRunUiState.Ready(loaded.value, gps, pendingTransfers)
+            // 화면이 안 보이면(백그라운드에서 준비값을 받았거나 휴대폰+워치가 끝남) 위치 종류 서비스를 띄울 수 없어 준비를 미룬다.
+            // 이미 보일 때 띄운 준비는 그대로 둔다.
+            if (preparation?.job?.isActive != true && !device.isScreenVisible()) return
             ensurePreparing()
         } else {
             stopPreparing()
