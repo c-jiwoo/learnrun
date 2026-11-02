@@ -355,6 +355,13 @@ class SyncCoordinatorImpl(
         if (!result.stopped && stageSync != null && opened(db, userId)) {
             for (row in stageSync.guides(db, userId)) {
                 if (!row.isSendable()) continue
+                // 서버는 guide가 인정한 run의 판정이 먼저 있어야 받는다. 이 전송 중에 판정이 커밋됐으면 그 run 행을 먼저 보낸다.
+                // 못 보냈으면 guide를 다음 전송으로 미룬다. 먼저 보내면 422로 거절돼 다시 보내지 않는다.
+                val runIds = decodeOrIsolate(db, row, result) { stageSync.guideRunIds(row) } ?: continue
+                if (!sendPrerequisiteRuns(db, userId, runIds, result)) {
+                    result.awaitPrerequisite()
+                    break
+                }
                 sendStage(db, userId, row, result)
                 sent++
                 if (result.stopped) break
