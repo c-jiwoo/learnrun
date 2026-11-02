@@ -42,6 +42,82 @@ import java.util.UUID
 /** 013 US6: 화면 우선순위(복구 → 준비값 → 요약), 전송 대기 기록이 새 달리기를 막지 않음, 이어 가기·끝내기, 중간 저장, 완료 저장 복원. */
 class WearRunControllerTest {
     @Test
+    fun `실패 후 화면 갱신과 전송 완료는 재시도 없이 준비를 반복하지 않는다`() =
+        runTest {
+            prepStore.saved = envelope()
+            val device = device().apply { failPrepare = true }
+            val controller = controller(device)
+            controller.refresh()
+            runCurrent()
+            device.failPrepare = false
+            controller.refresh()
+            controller.onTransferred()
+            runCurrent()
+            assertEquals(1, device.prepared)
+            assertEquals(WearGpsState.FAILED, (controller.state.value as WearRunUiState.Ready).gps)
+            controller.retryPreparation()
+            runCurrent()
+            assertEquals(2, device.prepared)
+        }
+
+    @Test
+    fun `위치를 켜고 화면으로 복귀하면 준비를 시작한다`() =
+        runTest {
+            prepStore.saved = envelope()
+            val device = device().apply { locationEnabled = false }
+            val controller = controller(device)
+            controller.refresh()
+            device.locationEnabled = true
+            controller.refresh()
+            runCurrent()
+            assertEquals(1, device.prepared)
+            assertEquals(WearGpsState.SEARCHING, (controller.state.value as WearRunUiState.Ready).gps)
+        }
+
+    @Test
+    fun `측정 서비스 승격 실패는 준비 서비스를 해제하고 실패 기록을 폐기한다`() =
+        runTest {
+            prepStore.saved = envelope()
+            val device = device().apply { failKeepAlive = true }
+            val controller = controller(device)
+            controller.refresh()
+            runCurrent()
+            device.gps.value = WearGpsState.READY
+            runCurrent()
+            assertTrue(controller.start() is DomainResult.Failure)
+            assertEquals(listOf(true, false), device.locating)
+            assertTrue(device.keepAlive.isEmpty())
+            assertEquals(0, device.started)
+            assertFalse(controller.isRunning)
+            assertNull(store.get(WatchScenarios.RUN_ID))
+            assertEquals(WearGpsState.FAILED, (controller.state.value as WearRunUiState.Ready).gps)
+        }
+
+    @Test
+    fun `준비에서 측정으로 인계한 뒤 시작 취소는 양쪽 서비스를 놓는다`() =
+        runTest {
+            prepStore.saved = envelope()
+            val waiting = CompletableDeferred<Unit>()
+            val device = device().apply { startWait = waiting }
+            val controller = controller(device)
+            controller.refresh()
+            runCurrent()
+            device.gps.value = WearGpsState.READY
+            runCurrent()
+            val starting = async { controller.start() }
+            runCurrent()
+            assertEquals(0, device.ended)
+            assertEquals(listOf(true, false), device.locating)
+            assertEquals(listOf(true), device.keepAlive)
+            starting.cancel()
+            starting.join()
+            assertEquals(listOf(true, false), device.keepAlive)
+            assertEquals(1, device.ended)
+            assertFalse(controller.isRunning)
+            assertNull(store.get(WatchScenarios.RUN_ID))
+        }
+
+    @Test
     fun `준비 요청 중 위치를 끄고 실패하면 위치 꺼짐을 유지한다`() =
         runTest {
             prepStore.saved = envelope()
@@ -622,6 +698,8 @@ class WearRunControllerTest {
         var prepareWait: CompletableDeferred<Unit>? = null
         var started = 0
         var failStart = false
+        var failKeepAlive = false
+        var startWait: CompletableDeferred<Unit>? = null
         val keepAlive = mutableListOf<Boolean>()
         val locating = mutableListOf<Boolean>()
         val haptics = mutableListOf<WearHaptic>()
@@ -645,6 +723,7 @@ class WearRunControllerTest {
         }
 
         override suspend fun start() {
+            startWait?.await()
             if (failStart) error("sensor start rejected")
             started++
         }
@@ -664,6 +743,7 @@ class WearRunControllerTest {
         }
 
         override suspend fun keepAlive(on: Boolean) {
+            if (on && failKeepAlive) error("run service promotion failed")
             keepAlive += on
         }
 

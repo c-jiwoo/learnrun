@@ -12,6 +12,30 @@ import org.junit.jupiter.api.Test
 /** 384의 사용 수 규칙에 실제 시작 응답·실패·취소 경계를 더해 확인한다. 비트 값은 테스트용이다. */
 class ForegroundLeasesTest {
     @Test
+    fun `해제 적용 실패는 종료를 막지 않고 다음 변경에서 남은 사용자를 복원한다`() =
+        runTest {
+            val starts = mutableListOf<Int>()
+            var fails = false
+            var stops = 0
+            val leases =
+                ForegroundLeases({
+                    starts += it
+                    if (fails) error("service update rejected")
+                }, { stops++ })
+            leases.acquire(1)
+            leases.acquire(2)
+            fails = true
+            leases.release(2)
+            fails = false
+            leases.acquire(1)
+            assertEquals(listOf(1, 3, 1, 1), starts)
+            leases.release(1)
+            assertEquals(0, stops)
+            leases.release(1)
+            assertEquals(1, stops)
+        }
+
+    @Test
     fun `여러 사용자가 잡은 서비스는 마지막 사용자가 놓을 때만 멈춘다`() =
         runTest {
             val starts = mutableListOf<Int>()

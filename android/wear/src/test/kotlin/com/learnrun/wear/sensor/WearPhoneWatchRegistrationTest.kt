@@ -23,6 +23,19 @@ import java.util.concurrent.TimeUnit
 /** 콜백 등록 확인 전에는 운동 시작 요청을 진행하지 않는다. Health Services는 좁은 대역으로 대체한다. */
 class WearPhoneWatchRegistrationTest {
     @Test
+    fun `GPS 준비 취소는 실패 상태를 만들지 않고 콜백을 정리한다`() =
+        runTest {
+            prepareFuture = PendingFuture()
+            val preparing = async { sensor.prepare() }
+            runCurrent()
+            preparing.cancel()
+            preparing.join()
+            assertTrue(preparing.isCancelled)
+            assertEquals(WearGpsState.SEARCHING, sensor.gpsState.value)
+            assertEquals(1, clears)
+        }
+
+    @Test
     fun `GPS 준비 등록 실패는 탐색 중이 아닌 실패로 남는다`() =
         runTest {
             registrationError = IllegalStateException("registration failed")

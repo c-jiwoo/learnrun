@@ -90,13 +90,16 @@ class WearExerciseSensor internal constructor(
 
     // WATCH 준비와 PHONE_WATCH 시작도 같은 센서를 쓰므로 비동기 해제 완료까지 직렬화한다.
     private val sessionMutex = Mutex()
-    private var callback: ExerciseUpdateCallback? = null
+
+    @Volatile private var callback: ExerciseUpdateCallback? = null
 
     @Volatile private var preparingGps = false
 
     @Volatile private var preparationFailed = false
-    private var lastFixAccurate: Boolean? = null
-    private var receivedLocation = false
+
+    @Volatile private var lastFixAccurate: Boolean? = null
+
+    @Volatile private var receivedLocation = false
 
     private fun createCallback(registration: CompletableDeferred<Unit>? = null) =
         object : ExerciseUpdateCallback {
@@ -203,6 +206,9 @@ class WearExerciseSensor internal constructor(
                 check(accepted == true) { "GPS 준비 요청 확인 시간 초과" }
                 logger.info("watch_gps phase=prepare_accepted")
                 Unit
+            } catch (cancelled: CancellationException) {
+                clearAfterFailure(cancelled)
+                throw cancelled
             } catch (error: Exception) {
                 preparationFailed = true
                 gps.value = if (locationEnabled()) WearGpsState.FAILED else WearGpsState.LOCATION_OFF

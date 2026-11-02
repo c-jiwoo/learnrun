@@ -174,7 +174,7 @@ class WearRunController(
     /** 화면이 열릴 때마다 부른다. */
     suspend fun refresh() = mutex.withLock { recompute() }
 
-    private suspend fun recompute() {
+    private suspend fun recompute(retryFailed: Boolean = false) {
         if (engine != null || phoneWatchActive) return
         recovery.pending()?.let { pending ->
             val prompt = recovery.prompt(pending)
@@ -199,7 +199,12 @@ class WearRunController(
                 stateFlow.value = WearRunUiState.Ready(loaded.value, WearGpsState.LOCATION_OFF, pendingTransfers)
                 return
             }
-            val currentGps = (stateFlow.value as? WearRunUiState.Ready)?.gps
+            val current = stateFlow.value as? WearRunUiState.Ready
+            if (!retryFailed && current?.prep == loaded.value && current.gps == WearGpsState.FAILED) {
+                stateFlow.value = current.copy(pendingTransfers = pendingTransfers)
+                return
+            }
+            val currentGps = current?.gps
             val gps = if (preparation?.job?.isActive == true) currentGps ?: device.gpsState.value else WearGpsState.SEARCHING
             stateFlow.value = WearRunUiState.Ready(loaded.value, gps, pendingTransfers)
             ensurePreparing()
@@ -293,7 +298,7 @@ class WearRunController(
         mutex.withLock {
             if (engine == null && !phoneWatchActive) {
                 stopPreparing()
-                recompute()
+                recompute(retryFailed = true)
             }
         }
 

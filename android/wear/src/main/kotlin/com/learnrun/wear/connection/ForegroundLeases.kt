@@ -1,9 +1,11 @@
 package com.learnrun.wear.connection
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.logging.Logger
 
 /**
  * GPS 준비·WATCH·PHONE_WATCH가 공유하는 서비스의 사용 수와 확인된 종류를 관리한다.
@@ -43,7 +45,15 @@ internal class ForegroundLeases(
         mutex.withLock {
             if (types !in counts) return@withLock
             remove(types)
-            apply()
+            try {
+                apply()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                // 사용권은 해제한 채 유지한다. 다음 변경에서 실제 서비스 상태를 다시 확인한다.
+                confirmedTypes = 0
+                Logger.getLogger(ForegroundLeases::class.java.name).warning("워치 서비스 해제 적용 실패: ${error.javaClass.simpleName}")
+            }
         }
 
     private fun remove(types: Int) {
