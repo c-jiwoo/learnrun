@@ -9,10 +9,12 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -73,7 +75,8 @@ fun Modifier.settingsBackdrop(warm: Boolean = false): Modifier {
 
 /**
  * 설정 하위 화면 틀. 맨 위에 뒤로 키와 제목, 그 아래 머리 소품([headerObject]), 내용 카드를 쌓는다.
- * [onBack]이 null이면 뒤로 키 없이 제목만 둔다. [bottomBar]는 스크롤 밖 아래에 붙는 주요 버튼 자리이고,
+ * [onBack]이 null이면 뒤로 키 없이 제목만 둔다. [bottomBar]는 페이지 맨 아래 주요 버튼 자리로, 내용과 함께 스크롤된다.
+ * 내용이 짧으면 화면 아래 끝에 놓이고, 길면 내용 끝까지 스크롤해야 보인다.
  * [overlay]는 시트처럼 화면 전체를 덮는 맨 위 레이어다. [backButtonModifier]는 뒤로 키에 붙는다(test tag 등). 내용은 처음 그릴 때 아래에서 올라온다.
  */
 @Composable
@@ -90,14 +93,15 @@ fun LearnRunSettingsPage(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val spacing = LearnRunTheme.spacing
-    Box(modifier.fillMaxSize().settingsBackdrop(warm)) {
-        Column(Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier.fillMaxSize().settingsBackdrop(warm)) {
+        val viewportHeight = maxHeight
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            // 최소 높이를 화면 높이로 잡아, 내용이 짧을 때도 아래 버튼이 화면 끝에 놓이게 한다.
             Column(
                 modifier =
                     Modifier
-                        .weight(1f)
                         .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
+                        .heightIn(min = viewportHeight)
                         .padding(top = spacing.xxl + spacing.xl, bottom = spacing.xxl),
             ) {
                 LearnRunSettingsTitle(
@@ -119,10 +123,11 @@ fun LearnRunSettingsPage(
                     verticalArrangement = Arrangement.spacedBy(spacing.section),
                     content = content,
                 )
-            }
-            if (bottomBar != null) {
-                Box(Modifier.fillMaxWidth().padding(horizontal = spacing.xl).padding(top = spacing.sm, bottom = spacing.xxl)) {
-                    bottomBar()
+                if (bottomBar != null) {
+                    Spacer(Modifier.weight(1f))
+                    Box(Modifier.fillMaxWidth().padding(horizontal = spacing.xl).padding(top = spacing.section)) {
+                        bottomBar()
+                    }
                 }
             }
         }
@@ -274,24 +279,32 @@ fun LearnRunPill(
     )
 }
 
-/** 이니셜 아바타. 주요 그라데이션 원 키캡에 첫 글자를 쓴다. 장식이라 이름은 옆 글자로 따로 알린다. */
+/**
+ * 이니셜 아바타. 주요 그라데이션 원 키캡에 첫 글자를 쓴다. 장식이라 이름은 옆 글자로 따로 알린다.
+ * [compact]면 목록 행에 넣는 작은 크기(`avatarSmall`)로, 퍼지는 그림자 없이 lip만 둔다.
+ */
 @Composable
 fun LearnRunAvatar(
     initial: String,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     val colors = LearnRunTheme.colors
     val shape = LearnRunTheme.shapes.circle
     Box(
         modifier =
             modifier
-                .size(LearnRunTheme.sizes.avatar)
-                .keycap(shape, colors.primaryLip, LearnRunTheme.elevation.primary)
+                .size(if (compact) LearnRunTheme.sizes.avatarSmall else LearnRunTheme.sizes.avatar)
+                .keycap(shape, colors.primaryLip, if (compact) LearnRunTheme.elevation.iconKey else LearnRunTheme.elevation.primary)
                 .clip(shape)
                 .background(colors.primary.brush()),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text = initial, style = LearnRunTheme.typography.display, color = colors.onAccent)
+        Text(
+            text = initial,
+            style = if (compact) LearnRunTheme.typography.headlineSmall else LearnRunTheme.typography.display,
+            color = colors.onAccent,
+        )
     }
 }
 
