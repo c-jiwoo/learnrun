@@ -204,6 +204,14 @@ class StageSyncHandler
             return db.outboxDao().listAll().filter { it.section == GUIDE }
         }
 
+        /** guide가 인정한 run id. 서버는 이 run들의 판정이 먼저 저장돼 있어야 guide를 받는다. 본문을 못 읽으면 IllegalArgumentException이다. */
+        fun guideRunIds(row: OutboxEntity): Set<String> =
+            json
+                .decodeFromString(WeeklyRunGuideBatchDto.serializer(), row.payload)
+                .items
+                .flatMap { it.recognizedRunIds }
+                .mapTo(mutableSetOf()) { it.toString() }
+
         data class Ack(
             val ladders: List<StageLadderDto> = emptyList(),
             val guides: List<WeeklyRunGuideDto> = emptyList(),
