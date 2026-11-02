@@ -267,8 +267,7 @@ class AuthRepositoryImpl(
             val opened = databases.current.value
             if (opened != null && policy == UnsyncedPolicy.UPLOAD_FIRST) {
                 sync.syncFor(opened.userId)
-                val left = opened.database.outboxDao().listAll()
-                if (left.isNotEmpty()) {
+                if (opened.database.outboxDao().count() > 0) {
                     val error = sync.observeStatus().first().lastError ?: DomainError.Unavailable()
                     return@withLock DomainResult.Failure(error)
                 }

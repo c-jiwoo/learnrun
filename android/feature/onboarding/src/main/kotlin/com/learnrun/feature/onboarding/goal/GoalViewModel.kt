@@ -15,11 +15,8 @@ import com.learnrun.core.domain.onboarding.GoalViolation
 import com.learnrun.core.domain.onboarding.OnboardingRepository
 import com.learnrun.core.domain.onboarding.OnboardingStep
 import com.learnrun.core.domain.onboarding.OnboardingStepInput
-import com.learnrun.core.domain.onboarding.port.HealthWeightReader
-import com.learnrun.core.domain.onboarding.port.WeightReading
 import com.learnrun.core.domain.port.ProfileRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,13 +27,11 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
-import java.util.Optional
 import javax.inject.Inject
 
 /**
  * 목표 화면 입력. 텍스트 칸 값을 그대로 들고 있다가 저장할 때만 001 Goal 단위로 바꾼다.
  * [distanceKm]는 달리는 거리·기록 줄이기의 목표 거리(km), [recordMinutes]·[recordSeconds]는 기록 줄이기의 목표 기록이다.
- * [weight]는 체중 줄이기의 현재 체중·목표 체중·기간 칸이다(US4).
  */
 data class GoalUiState(
     val loaded: Boolean = false,
@@ -49,15 +44,12 @@ data class GoalUiState(
     val violations: List<GoalViolation> = emptyList(),
     val saving: Boolean = false,
     val saveFailed: Boolean = false,
-    val weight: WeightGoalUiState = WeightGoalUiState(loaded = true),
 )
 
 /**
  * 온보딩 GOAL 단계(T041, research R3·R4·R8). 아직 이 단계를 저장하지 않았으면 경험별 추천 축을 미리 고르고,
- * 저장했으면 프로필 값을 보여 준다. 체중 줄이기를 고르면 체중 입력(T067 [WeightGoalSection])을 붙이고 현재 체중을 함께 저장한다(T068).
- * 스테이지는 체중 줄이기를 목표 없는 이어 달리는 시간 사다리로 진행한다(2026-10-29, 003·004 `ProfileStageTarget`).
- *
- * Health Connect 최근 체중은 [HealthWeightReader]가 Hilt에 연결돼 있을 때만 기본값으로 쓴다([OnboardingGoalModule]).
+ * 저장했으면 프로필 값을 보여 준다. 체중 줄이기는 목표로 고르지 않는다(2026-10-30). 예전에 체중 줄이기를 저장한
+ * 사용자는 스테이지가 이미 목표 없는 이어 달리는 시간으로 진행하므로(003·004 `ProfileStageTarget`) 시간을 고른 것으로 보여 준다.
  */
 @HiltViewModel
 class GoalViewModel
@@ -65,7 +57,6 @@ class GoalViewModel
     constructor(
         private val onboarding: OnboardingRepository,
         private val profiles: ProfileRepository,
-        private val health: Optional<HealthWeightReader> = Optional.empty(),
     ) : ViewModel() {
         private val _state = MutableStateFlow(GoalUiState())
         val state: StateFlow<GoalUiState> = _state.asStateFlow()
@@ -84,11 +75,7 @@ class GoalViewModel
                         GoalUiState(loaded = true, recommendedAxis = recommended).withProfile(profile)
                     } else {
                         GoalUiState(loaded = true, axis = recommended, recommendedAxis = recommended)
-                            .copy(weight = WeightGoalUiState(loaded = true).withSaved(profile.currentWeightKg, null))
                     }
-                // 기본값은 첫 화면을 띄운 뒤 읽는다. 연결·권한이 없거나 읽다 실패하면 null이다.
-                val reading = health.orElse(null)?.let { reader -> readLatestOrNull(reader) }
-                _state.update { it.copy(weight = it.weight.withHealthDefault(reading)) }
             }
         }
 
@@ -104,52 +91,25 @@ class GoalViewModel
 
         fun changeRecordSeconds(text: String) = edit { it.withRecordSeconds(text) }
 
-        fun changeCurrentWeight(text: String) = edit { it.copy(weight = it.weight.withCurrentKg(text)) }
-
-        fun changeTargetWeight(text: String) = edit { it.copy(weight = it.weight.withTargetKg(text)) }
-
-        fun changePeriodWeeks(text: String) = edit { it.copy(weight = it.weight.withPeriodWeeks(text)) }
-
         fun submit() {
             val current = _state.value
             val axis = current.axis ?: return
             if (!current.loaded || current.saving) return
-            var input = current.toGoalInput()
-            var currentWeightKg: Double? = null
-            if (axis == Axis.WEIGHT) {
-                when (val result = current.weight.weightSubmission()) {
-                    is WeightSubmission.Blocked -> {
-                        _state.update { it.copy(weight = result.state) }
-                        return
-                    }
-
-                    is WeightSubmission.Ready -> {
-                        input = result.input.goal
-                        currentWeightKg = result.input.currentWeightKg
-                    }
-                }
-            } else {
-                val violations = current.goalViolations()
-                if (violations.isNotEmpty()) {
-                    _state.update { it.copy(violations = violations) }
-                    return
-                }
+            val violations = current.goalViolations()
+            if (violations.isNotEmpty()) {
+                _state.update { it.copy(violations = violations) }
+                return
             }
+            val input = current.toGoalInput()
             _state.update { it.copy(saving = true, saveFailed = false) }
             viewModelScope.launch {
                 val patch = GoalProfileMapper.toPatch(axis, input)
-                val answer = OnboardingStepInput.GoalAnswer(axis, patch, currentWeightKg, current.recommendedAxis)
+                val answer = OnboardingStepInput.GoalAnswer(axis, patch, null, current.recommendedAxis)
                 val result = onboarding.saveStep(answer)
                 _state.update { it.copy(saving = false, saveFailed = result is DomainResult.Failure) }
                 if (result is DomainResult.Success) saved.send(OnboardingStep.GOAL)
             }
         }
-
-        // Health Connect 읽기가 실패해도 기본값만 건너뛰고 화면은 그대로 띄운다. 취소는 다시 던진다.
-        private suspend fun readLatestOrNull(reader: HealthWeightReader): WeightReading? =
-            runCatching { reader.latest() }
-                .onFailure { if (it is CancellationException) throw it }
-                .getOrNull()
 
         private fun edit(change: (GoalUiState) -> GoalUiState) {
             if (!_state.value.loaded) return
@@ -157,7 +117,7 @@ class GoalViewModel
         }
 
         companion object {
-            /** 달리기 기록 목표 축. 설정의 3칸 축 카드가 쓴다. 체중 줄이기는 설정에서 따로 보인다. */
+            /** 고를 수 있는 목표 축. 온보딩·설정이 같이 쓴다. 체중 줄이기는 고르지 않는다(2026-10-30). */
             val RUNNING_AXES = listOf(Axis.DURATION, Axis.DISTANCE, Axis.RECORD)
         }
     }
@@ -169,9 +129,7 @@ private const val MINUTES_DIGITS = 3
 private const val SECONDS_DIGITS = 2
 private const val DISTANCE_CHARS = 7
 
-/** 축을 바꾸면 체중 칸의 위반·경고 표시를 지운다. 다시 체중 줄이기로 오면 경고를 처음부터 보여 준다. */
-internal fun GoalUiState.withAxis(axis: Axis): GoalUiState =
-    copy(axis = axis, weight = weight.copy(violations = emptyList(), warningShown = false))
+internal fun GoalUiState.withAxis(axis: Axis): GoalUiState = copy(axis = axis)
 
 internal fun GoalUiState.withDuration(text: String): GoalUiState = copy(durationMinutes = text.filter(Char::isDigit).take(MINUTES_DIGITS))
 
@@ -234,13 +192,14 @@ internal fun GoalUiState.toGoalInput(): GoalInput {
     }
 }
 
+/** 저장한 프로필을 화면 칸으로. 예전 체중 줄이기 목표는 목표 값 없는 시간으로 보여 준다. */
 internal fun GoalUiState.withProfile(profile: UserProfile): GoalUiState {
+    if (profile.axis == Axis.WEIGHT) return copy(axis = Axis.DURATION)
     val goal = profile.goal
     val distance = if (profile.axis == Axis.RECORD) profile.targetDistanceMeters else goal?.distanceMeters
     val recordSeconds = goal?.targetTimeMs?.div(1_000)
     return copy(
         axis = profile.axis,
-        weight = weight.withSaved(profile.currentWeightKg, goal?.takeIf { profile.axis == Axis.WEIGHT }),
         durationMinutes =
             goal
                 ?.durationMs

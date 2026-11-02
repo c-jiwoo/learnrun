@@ -7,6 +7,7 @@ import androidx.room.Query
 import androidx.room.Update
 import androidx.room.Upsert
 import com.learnrun.core.data.db.entity.OutboxEntity
+import com.learnrun.core.data.db.entity.OutboxHeader
 import com.learnrun.core.data.db.entity.OutboxKind
 import com.learnrun.core.data.db.entity.SyncCursorEntity
 import com.learnrun.core.domain.model.run.SyncState
@@ -25,9 +26,37 @@ interface OutboxDao {
     @Query("SELECT * FROM outbox WHERE entity_id = :entityId ORDER BY rowid")
     suspend fun listByEntity(entityId: String): List<OutboxEntity>
 
-    /** 넣은 순서대로 전체. 보낼지 말지는 SyncCoordinator가 상태·종류를 보고 정한다. */
+    /**
+     * 넣은 순서대로 전체. 본문까지 모두 읽으므로 테스트·소량 확인에만 쓴다.
+     * 앱 코드는 [listHeaders]·[listByKinds]·[listBySection]으로 필요한 만큼만 읽는다(run 본문은 한 행이 수백 KB).
+     */
     @Query("SELECT * FROM outbox ORDER BY rowid")
     suspend fun listAll(): List<OutboxEntity>
+
+    /** 넣은 순서대로 전체를 본문 없이. 보낼지 말지는 SyncCoordinator가 상태·종류를 보고 정한다. */
+    @Query(
+        """
+        SELECT mutation_id, user_id, entity_id, kind, section, base_revision, local_revision, state, attempts,
+          next_attempt_at, last_error
+        FROM outbox ORDER BY rowid
+        """,
+    )
+    suspend fun listHeaders(): List<OutboxHeader>
+
+    /** 넣은 순서대로 [kinds] 종류만 본문까지. */
+    @Query("SELECT * FROM outbox WHERE kind IN (:kinds) ORDER BY rowid")
+    suspend fun listByKinds(kinds: List<OutboxKind>): List<OutboxEntity>
+
+    /** 넣은 순서대로 [section] 영역만 본문까지. */
+    @Query("SELECT * FROM outbox WHERE section = :section ORDER BY rowid")
+    suspend fun listBySection(section: String): List<OutboxEntity>
+
+    /** [mutationIds] 행을 본문까지. 넣은 순서대로이고 없는 id는 빠진다. */
+    @Query("SELECT * FROM outbox WHERE mutation_id IN (:mutationIds) ORDER BY rowid")
+    suspend fun getAll(mutationIds: List<String>): List<OutboxEntity>
+
+    @Query("SELECT COUNT(*) FROM outbox")
+    suspend fun count(): Int
 
     @Query("SELECT COUNT(*) FROM outbox WHERE kind = :kind")
     suspend fun countByKind(kind: OutboxKind): Int

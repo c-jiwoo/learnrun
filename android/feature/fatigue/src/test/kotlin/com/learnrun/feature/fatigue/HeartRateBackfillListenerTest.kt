@@ -426,11 +426,11 @@ class HeartRateBackfillListenerTest {
                     }
 
                     // 두 번째 페이지 읽기만 한 번 실패한다(앱 시작 직후 DB 일시 오류).
-                    override fun observePage(
+                    override fun observePageKeys(
                         query: com.learnrun.core.domain.port.RunQuery,
-                    ): kotlinx.coroutines.flow.Flow<List<com.learnrun.core.domain.model.run.RunRecord>> {
+                    ): kotlinx.coroutines.flow.Flow<List<com.learnrun.core.domain.port.RunKey>> {
                         if (++pageReads == 2) throw IllegalStateException("db busy")
-                        return runs.observePage(query)
+                        return runs.observePageKeys(query)
                     }
                 }
             val notifications =

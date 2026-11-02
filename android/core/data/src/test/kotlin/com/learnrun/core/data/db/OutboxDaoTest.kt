@@ -127,6 +127,31 @@ class OutboxDaoTest {
         }
 
     @Test
+    fun `본문 없이 읽는 목록과 종류 영역 id별 목록은 넣은 순서를 지킨다`() =
+        runTest {
+            outboxDao.insert(mutation(3))
+            outboxDao.insert(mutation(1, kind = OutboxKind.WEIGHT))
+            outboxDao.insert(mutation(2, state = SyncState.CONFLICT).copy(section = "tracking"))
+            outboxDao.insert(mutation(4, kind = OutboxKind.PROFILE))
+
+            val headers = outboxDao.listHeaders()
+
+            assertEquals(listOf("3", "1", "2", "4"), headers.map { it.mutationId.takeLast(1) })
+            assertEquals(SyncState.CONFLICT, headers[2].state)
+            assertEquals("tracking", headers[2].section)
+            assertEquals(4, outboxDao.count())
+            assertEquals(
+                listOf("1", "4"),
+                outboxDao.listByKinds(listOf(OutboxKind.WEIGHT, OutboxKind.PROFILE)).map { it.mutationId.takeLast(1) },
+            )
+            assertEquals(listOf("2"), outboxDao.listBySection("tracking").map { it.mutationId.takeLast(1) })
+            // 없는 id는 빠지고, 요청 순서가 아니라 넣은 순서로 돌려준다.
+            val picked = outboxDao.getAll(listOf(mutation(4).mutationId, mutation(9).mutationId, mutation(3).mutationId))
+            assertEquals(listOf("3", "4"), picked.map { it.mutationId.takeLast(1) })
+            assertEquals(mutation(3).payload, picked.first().payload)
+        }
+
+    @Test
     fun `프로세스 재시작 때 SYNCING을 PENDING으로 되돌린다`() =
         runTest {
             outboxDao.insert(mutation(1, state = SyncState.SYNCING))

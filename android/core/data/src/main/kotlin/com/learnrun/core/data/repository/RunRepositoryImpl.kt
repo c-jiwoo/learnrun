@@ -7,6 +7,7 @@ import com.learnrun.core.data.db.entity.run.RunCompletionOriginEntity
 import com.learnrun.core.data.db.entity.run.RunSyncColumns
 import com.learnrun.core.data.db.mapper.toAggregate
 import com.learnrun.core.data.db.mapper.toDomain
+import com.learnrun.core.data.db.mapper.toId
 import com.learnrun.core.data.network.dto.RunSection
 import com.learnrun.core.data.report.RunUploadHoldEntity
 import com.learnrun.core.data.sync.OutboxWriter
@@ -33,6 +34,7 @@ import com.learnrun.core.domain.port.CompletionOrigin
 import com.learnrun.core.domain.port.ConsentRepository
 import com.learnrun.core.domain.port.ReportResult
 import com.learnrun.core.domain.port.RunCompleted
+import com.learnrun.core.domain.port.RunKey
 import com.learnrun.core.domain.port.RunQuery
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.port.StartRequest
@@ -84,6 +86,21 @@ class RunRepositoryImpl
                             query.limit,
                             query.beforeId?.toString(),
                         ).map { page -> page.map { it.toDomain() } }
+                }.distinctUntilChanged()
+
+        override fun observePageKeys(query: RunQuery): Flow<List<RunKey>> =
+            databases
+                .observeAccount(flowOf(emptyList())) { db, _ ->
+                    db
+                        .runDao()
+                        .observePageKeys(
+                            query.kinds.toList(),
+                            query.fromLocalDate,
+                            query.toLocalDate,
+                            query.beforeStartedAt,
+                            query.limit,
+                            query.beforeId?.toString(),
+                        ).map { page -> page.map { RunKey(it.id.toId(), it.startedAt) } }
                 }.distinctUntilChanged()
 
         override suspend fun start(request: StartRequest): DomainResult<RunId> {

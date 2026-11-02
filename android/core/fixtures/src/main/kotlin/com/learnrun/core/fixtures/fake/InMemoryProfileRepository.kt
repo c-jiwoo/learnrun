@@ -78,6 +78,8 @@ class InMemoryProfileRepository(
                 friendNotificationPublic = patch.friendNotificationPublic.or(current.friendNotificationPublic),
                 friendNotificationReceive = patch.friendNotificationReceive.or(current.friendNotificationReceive),
                 friendSharePromptedAt = (patch.friendSharePromptedAt as? Patch.Set)?.value ?: current.friendSharePromptedAt,
+                heightCm = patch.heightCm.or(current.heightCm),
+                sex = patch.sex.or(current.sex),
                 watchConnected = patch.watchConnected.or(current.watchConnected),
             )
         val result = updated.validate(RunCalendar.localDateOf(clock.now(), clock.zoneId()).year)

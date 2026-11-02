@@ -31,23 +31,19 @@
 
     <!-- US2 목표 (FR-004~008, research R8·R9 초안 범위). 체중 줄이기는 후속 설계 전까지 목표 화면에 보이지 않는다 -->
     <string name="onboarding_goal_title">무엇을 목표로 달릴까요?</string>
-    <string name="onboarding_goal_description">코치가 피드백할 때 이 목표를 기준으로 봐요. 나중에 바꿀 수 있어요.</string>
     <!-- 온보딩 목표 카드(Figma 208). 설정은 onboarding_goal_axis_* 이름을 그대로 쓴다 -->
     <string name="onboarding_goal_card_duration">시간</string>
     <string name="onboarding_goal_card_distance">거리</string>
     <string name="onboarding_goal_card_record">기록 줄이기</string>
-    <string name="onboarding_goal_card_weight">체중</string>
-    <string name="onboarding_goal_card_duration_description">정한 시간만큼 달리기</string>
-    <string name="onboarding_goal_card_distance_description">정한 거리까지 달리기</string>
-    <string name="onboarding_goal_card_record_description">같은 거리를 더 빨리</string>
-    <string name="onboarding_goal_card_weight_description">꾸준히 달려 몸 가볍게</string>
-    <string name="onboarding_goal_recommended">기본 추천</string>
+    <!-- 고른 목표 아래 설명. 고른 종류가 스테이지(004)에서 늘릴 축이 된다 -->
+    <string name="onboarding_goal_howto_duration">단계마다 쉬지 않고 달리는 시간을 조금씩 늘려요.</string>
+    <string name="onboarding_goal_howto_distance">단계마다 한 번에 달리는 거리를 조금씩 늘려요.</string>
+    <string name="onboarding_goal_howto_record">거리를 정해 두고 단계마다 기록을 조금씩 줄여요.</string>
     <string name="onboarding_goal_optional">선택</string>
     <string name="onboarding_goal_duration_title">목표 시간</string>
     <string name="onboarding_goal_duration_placeholder">예: 30</string>
     <string name="onboarding_goal_duration_unit">분</string>
     <string name="onboarding_goal_duration_help">10~120분, 5분 단위로 정해요. 비워도 돼요.</string>
-    <string name="onboarding_goal_weight_later">체중 목표는 다음 단계에서 정해요</string>
     <string name="onboarding_goal_axis_duration">이어 달리는 시간</string>
     <string name="onboarding_goal_axis_distance">달리는 거리</string>
     <string name="onboarding_goal_axis_record">기록 줄이기</string>
@@ -57,6 +53,9 @@
     <string name="onboarding_weight_default_date">%1$d월 %2$d일 기록이에요. 고칠 수 있어요</string>
     <string name="onboarding_weight_target">목표 체중(kg, 비워도 돼요)</string>
     <string name="onboarding_weight_period">기간(주, 비워도 돼요)</string>
+    <string name="onboarding_weight_current_placeholder">예: 70.5</string>
+    <string name="onboarding_weight_target_placeholder">예: 65</string>
+    <string name="onboarding_weight_period_placeholder">예: 12</string>
     <string name="onboarding_weight_hint">체중은 30~200kg, 0.1kg 단위로 넣어요. 기간은 4~24주예요</string>
     <string name="onboarding_weight_warning">무리한 목표일 수 있어요. 그대로 저장하려면 한 번 더 눌러 주세요</string>
     <string name="onboarding_weight_error_required">현재 체중을 넣어 주세요</string>
@@ -67,14 +66,14 @@
     <string name="onboarding_goal_duration_label">목표 시간(분)</string>
     <string name="onboarding_goal_duration_hint">10~120분, 5분 단위. 비워 둘 수 있어요</string>
     <string name="onboarding_goal_distance_label">목표 거리(km)</string>
+    <string name="onboarding_goal_distance_placeholder">예: 5</string>
     <string name="onboarding_goal_distance_hint">1~42km, 0.5km 단위. 비워 둘 수 있어요</string>
     <string name="onboarding_goal_distance_hint_required">기록을 줄일 거리예요. 1~42km, 0.5km 단위로 꼭 정해 주세요</string>
     <string name="onboarding_goal_preset_km">%1$skm</string>
     <string name="onboarding_goal_preset_half">하프</string>
     <string name="onboarding_goal_preset_full">풀</string>
-    <string name="onboarding_goal_record_label">목표 기록</string>
-    <string name="onboarding_goal_record_minutes">분</string>
-    <string name="onboarding_goal_record_seconds">초</string>
+    <string name="onboarding_goal_record_label">목표 시간(분)</string>
+    <string name="onboarding_goal_record_placeholder">예: 30</string>
     <string name="onboarding_goal_record_hint">비워 둘 수 있어요. 1km당 2~15분이 되도록 넣어 주세요</string>
     <string name="onboarding_goal_error_duration_range">이어 달리는 시간은 10~120분 사이로 넣어 주세요</string>
     <string name="onboarding_goal_error_duration_step">이어 달리는 시간은 5분 단위로 넣어 주세요</string>
@@ -85,7 +84,7 @@
 
     <!-- US3 주간 빈도 (FR-014·015, 초안 2~5회) -->
     <string name="onboarding_frequency_title">일주일에 몇 번 달릴까요?</string>
-    <string name="onboarding_frequency_description">처음이라면 3번을 권해요. 몸이 회복할 날이 하루씩 끼어요.</string>
+    <string name="onboarding_frequency_description">일주일에 몇 번 달릴지 정해요.</string>
     <string name="onboarding_frequency_unit">주 %1$d회</string>
     <string name="onboarding_frequency_times">회</string>
     <string name="onboarding_frequency_range">%1$d번에서 %2$d번 사이로 정할 수 있어요</string>
@@ -170,8 +169,6 @@
     <string name="settings_goal_record_suggestion">예상 기록 %1$d:%2$02d 쓰기</string>
     <string name="settings_goal_unit_minutes">분</string>
     <string name="settings_goal_unit_km">km</string>
-    <string name="settings_goal_unit_kg">kg</string>
     <string name="settings_goal_weight">체중 줄이기</string>
     <string name="settings_goal_weight_target">체중 줄이기 · 목표 %1$skg</string>
-    <string name="settings_goal_weight_title">체중</string>
 </resources>

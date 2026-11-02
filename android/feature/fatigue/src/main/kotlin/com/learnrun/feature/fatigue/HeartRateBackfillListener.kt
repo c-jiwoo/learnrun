@@ -85,15 +85,17 @@ class HeartRateBackfillListener
 
         // 앱 시작 때 한 번. 시작 시각이 같은 기록도 id 커서로 이어 모든 페이지를 확인한다.
         // 페이지를 읽다 예외가 나면 커서가 남아 다음 시도에서 그 지점부터 이어 읽는다.
+        // 페이지는 열쇠만 읽고 기록 본문은 한 건씩 읽는다. 본문 50건을 한꺼번에 올리면 기록이 많을 때 앱 시작이 메모리를 다 쓴다.
         private suspend fun reconcileStoredRuns() {
             while (true) {
                 val cursor = scan ?: return
                 val page =
                     runs
-                        .observePage(
+                        .observePageKeys(
                             RunQuery(beforeStartedAt = cursor.before, limit = PAGE_SIZE, beforeId = cursor.beforeId),
                         ).first()
-                for (run in page) {
+                for (key in page) {
+                    val run = runs.observe(key.id).first() ?: continue
                     if (run.inProgress || run.tracking.fatigueEvaluation == null) continue
                     process(run.id)
                 }

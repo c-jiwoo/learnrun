@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.HorizontalDivider
@@ -31,8 +30,6 @@ import androidx.compose.ui.res.stringResource
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
 import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
-import com.learnrun.core.designsystem.component.LearnRunTag
-import com.learnrun.core.designsystem.component.LearnRunTagTone
 import com.learnrun.core.designsystem.component.RunMap
 import com.learnrun.core.designsystem.component.RunMapDefaults
 import com.learnrun.core.designsystem.component.RunMapDot
@@ -54,8 +51,8 @@ object InvalidResultTestTags {
     const val ROUTE_MAP = "assessment_invalid_route_map"
 }
 
-// 원본 지도는 390×300이다.
-private const val MAP_ASPECT = 390f / 300f
+// 원본 지도는 390×300이다. 첫 화면에 "다시 재기"까지 보이도록 높이를 줄였다.
+private const val MAP_ASPECT = 390f / 220f
 
 // 지도 위 문제 아이콘 타일은 살짝 기울어 있다(원본 rotate(-6deg)).
 private const val ICON_TILT = -6f
@@ -126,10 +123,7 @@ fun InvalidResultScreen(
                 )
             }
         }
-        // 시안은 사유 알약을 지도 아래 끝에 조금 걸쳐 둔다.
-        Column(modifier = Modifier.offset(y = -spacing.xxs).padding(horizontal = spacing.xxl).enterUp()) {
-            LearnRunTag(text = stringResource(R.string.assessment_invalid_title), tone = LearnRunTagTone.WARNING)
-            Spacer(Modifier.height(spacing.xxs + spacing.xs))
+        Column(modifier = Modifier.padding(horizontal = spacing.xxl).enterUp()) {
             Text(text = reason, style = LearnRunTheme.typography.headlineLarge, color = colors.textPrimary)
             Spacer(Modifier.height(spacing.xxs + spacing.xs))
             Text(
@@ -146,7 +140,7 @@ fun InvalidResultScreen(
                 )
             }
         }
-        Spacer(Modifier.height(spacing.xxl + spacing.lg))
+        Spacer(Modifier.height(spacing.lg))
         val advice = state.advice
         LearnRunCard(
             modifier =
