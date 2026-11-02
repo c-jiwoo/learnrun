@@ -110,4 +110,23 @@ class WearScreenPresentationTest {
             assertFalse(action.requiresExercisePermission(), action.toString())
         }
     }
+
+    @Test
+    fun `사용자가 누른 권한 요청이 거절되면 설정 이동을 제안한다`() {
+        val denied = mapOf("heart" to false, "activity" to false)
+        assertTrue(offerExerciseSettings(userInitiated = true, granted = false, denied))
+        assertTrue(offerExerciseSettings(userInitiated = true, granted = false, mapOf("heart" to true, "activity" to false)))
+    }
+
+    @Test
+    fun `자동 요청 거절이나 요청 중단에는 설정 안내를 강제로 띄우지 않는다`() {
+        assertFalse(offerExerciseSettings(userInitiated = false, granted = false, mapOf("heart" to false)))
+        assertFalse(offerExerciseSettings(userInitiated = true, granted = false, emptyMap()))
+    }
+
+    @Test
+    fun `설정에서 권한을 허용하면 설정 안내 없이 측정 조작으로 돌아간다`() {
+        assertFalse(offerExerciseSettings(userInitiated = true, granted = true, mapOf("heart" to true, "activity" to true)))
+        assertFalse(offerExerciseSettings(userInitiated = true, granted = true, emptyMap()))
+    }
 }

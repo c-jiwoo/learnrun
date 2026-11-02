@@ -24,6 +24,12 @@ private fun PermissionPreview() {
 
 @Preview(device = "id:wearos_small_round", showSystemUi = true)
 @Composable
+private fun PermissionSettingsPreview() {
+    MaterialTheme { WearExercisePermissionSettingsScreen({}, {}) }
+}
+
+@Preview(device = "id:wearos_small_round", showSystemUi = true)
+@Composable
 private fun NoPreparationPreview() {
     MaterialTheme { WearRunScreen(WearRunUiState.NoPrep(), {}) }
 }

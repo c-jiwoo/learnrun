@@ -5,6 +5,9 @@
     <string name="run_exercise_permission_title">심박과 운동 측정\n권한이 필요해요</string>
     <string name="run_exercise_permission_body">달리는 동안 심박을 재서 휴대폰에 보내요</string>
     <string name="run_permission_allow">허용</string>
+    <string name="run_exercise_settings_body">허용 창이 뜨지 않으면 앱 설정에서 심박·운동 권한을 켜 주세요.</string>
+    <string name="run_exercise_settings_open">앱 설정 열기</string>
+    <string name="run_exercise_settings_dismiss">돌아가기</string>
     <string name="run_phone_watch_title">휴대폰과 함께</string>
     <string name="run_phone_paused">일시정지 중 · 휴대폰에서 다시 시작해 주세요</string>
     <string name="run_heart_rate_unit">현재 심박 · bpm</string>

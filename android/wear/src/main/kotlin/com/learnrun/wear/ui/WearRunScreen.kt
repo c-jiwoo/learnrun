@@ -115,6 +115,21 @@ fun WearExercisePermissionScreen(onAllow: () -> Unit) {
     }
 }
 
+/** 재요청이 거절돼도 사용자가 선택할 때만 설정 앱을 연다. */
+@Composable
+fun WearExercisePermissionSettingsScreen(
+    onOpenSettings: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    WearScreenFrame {
+        WearSymbol(R.drawable.ic_wear_heart, WearScreenTokens.heart)
+        WearLabel(stringResource(R.string.run_exercise_permission_title), WearScreenTokens.title, WearScreenTokens.text)
+        WearLabel(stringResource(R.string.run_exercise_settings_body))
+        WearActionButton(stringResource(R.string.run_exercise_settings_open), onOpenSettings)
+        WearActionButton(stringResource(R.string.run_exercise_settings_dismiss), onDismiss, primary = false)
+    }
+}
+
 internal fun startFailureMessage(failure: WearStartFailure): Int =
     when (failure) {
         WearStartFailure.PERMISSION -> R.string.run_start_failed_permission
