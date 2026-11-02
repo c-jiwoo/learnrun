@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performScrollTo
 import com.learnrun.core.designsystem.chart.ChartSemantics
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.records.GrowthMetric
@@ -139,6 +140,35 @@ class GrowthScreenTest {
     }
 
     @Test
+    fun `GROWTH_PROMOTION uses run kind not judgement state for promotion line`() {
+        val challenge =
+            RecordsScenarios
+                .generate(RecordsScenario.DURATION_SPLIT)
+                .foundation.runs
+                .single { it.kind == RunKind.CHALLENGE }
+        val moving = SeriesKey(Axis.DURATION, GrowthMetric.CHALLENGE_MOVING, null, null)
+        val base = growthPoint(challenge, moving, challenge.tracking.movingMs.toDouble())
+        val cases =
+            listOf(
+                base.copy(runKind = RunKind.CHALLENGE, judgementState = JudgementStatus.NOT_APPLICABLE, promotionApplied = false) to
+                    "승급 대상 아님",
+                base.copy(runKind = RunKind.MAINTENANCE, judgementState = JudgementStatus.FAILED, promotionApplied = false) to
+                    "실패 · 승급 대상 아님",
+                base.copy(runKind = RunKind.CHALLENGE, judgementState = JudgementStatus.PASSED, promotionApplied = true) to
+                    "통과 · 승급함",
+            )
+        val view = mutableStateOf(growthView(Axis.DURATION))
+        compose.setContent { LearnRunTheme { GrowthScreen(GrowthState(view.value), {}, {}, {}) } }
+        cases.forEach { (point, expected) ->
+            compose.runOnIdle { view.value = growthView(Axis.DURATION, listOf(GrowthSeries(moving, listOf(point), true))) }
+            compose.onNodeWithTag("growth_point_${point.sourceRunId}_${point.metric}").performScrollTo().performClick()
+            visible(expected)
+            compose.onNodeWithText("승급 안 함", substring = true).assertDoesNotExist()
+            compose.onNodeWithTag("growth_point_${point.sourceRunId}_${point.metric}").performScrollTo().performClick()
+        }
+    }
+
+    @Test
     fun `RECORD_SPLIT estimates never connect and failed incomplete run keeps saved details`() {
         val source = RecordsScenarios.generate(RecordsScenario.RECORD_SPLIT).foundation
         val actualKey = SeriesKey(Axis.RECORD, GrowthMetric.RECORD_ACTUAL, 5_000.0, null)
@@ -189,7 +219,7 @@ class GrowthScreenTest {
         visible("도전 목표 ${goalText(incomplete.start.challengeGoal)}")
         visible("당시 현재 스테이지 ${incomplete.start.currentStageNumber} · 선택 스테이지 ${incomplete.start.selectedStageNumber}")
         visible("도전 대상 스테이지 ${incomplete.start.challengeStageNumber}")
-        visible("실패 · 승급 반영 안 됨")
+        visible("실패 · 승급 안 함")
     }
 
     @Test
@@ -249,7 +279,7 @@ class GrowthScreenTest {
         chart(GrowthMetric.RECORD_ACTUAL, points = 0, segments = 0)
         compose.onNodeWithTag("growth_point_${pending.id}_${GrowthMetric.RECORD_ACTUAL}").performScrollTo().performClick()
         visible("저장된 값 · 계산 중")
-        visible("판정 중 · 승급 반영 안 됨")
+        visible("판정 중")
         visible("실측 완주 기록이 없어요")
     }
 
@@ -326,7 +356,7 @@ class GrowthScreenTest {
                 .copy(ladderHistory = bundle.ladderReplacements),
         )
         compose.onNodeWithTag("growth_point_${oldRun.id}_${GrowthMetric.CHALLENGE_MOVING}").performScrollTo().performClick()
-        visible("통과 · 승급 반영 안 됨")
+        visible("통과 · 승급 안 함")
         visible("당시 목표 ${goalText(oldRun.goalSnapshot.goal)}")
         val history = bundle.ladderReplacements.single()
         visible("적용 주 ${history.appliedWeek} · 시작 스테이지 ${history.newStartStageNumber}")
@@ -384,6 +414,7 @@ internal fun growthPoint(
     null,
     localDate = run.start.localDate,
     zoneId = run.start.zoneId,
+    runKind = run.kind,
 )
 
 internal fun growthView(

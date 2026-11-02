@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.chart.ChartAxis
@@ -32,6 +33,7 @@ import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.JudgementStatus
+import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.stage.AssessmentConfiguration
 import com.learnrun.core.domain.records.GrowthMetric
 import com.learnrun.core.domain.records.GrowthPoint
@@ -42,8 +44,9 @@ import com.learnrun.core.domain.records.SeriesKey
 import com.learnrun.feature.records.distanceText
 import com.learnrun.feature.records.durationText
 import com.learnrun.feature.records.goalText
-import com.learnrun.feature.records.judgementText
+import com.learnrun.feature.records.judgementTextRes
 import com.learnrun.feature.records.list.RecordsMessage
+import com.learnrun.feature.records.promotionTextRes
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -280,8 +283,9 @@ private fun GrowthSeriesCard(series: GrowthSeries) {
         )
         points.forEach { point ->
             val key = "${point.sourceRunId}_${point.measurementId}"
+            val judgement = judgementTextRes(point.judgementState)?.let { stringResource(it) }
             LearnRunTextButton(
-                "${savedDateText(point)} · ${pointLabel(point)} · ${valueText(point)} · ${judgementText(point.judgementState)}",
+                listOfNotNull(savedDateText(point), pointLabel(point), valueText(point), judgement).joinToString(" · "),
                 { selected = if (selected == key) null else key },
                 Modifier.testTag("growth_point_${point.sourceRunId}_${point.metric}"),
             )
@@ -301,7 +305,10 @@ private fun PointDetails(point: GrowthPoint) {
     RecordsMessage("도전 대상 스테이지 ${point.stageNumbers?.challenge ?: "정보 없음"}")
     RecordsMessage("당시 목표 ${goalText(point.goal)}")
     RecordsMessage("도전 목표 ${goalText(point.challengeGoal)}")
-    RecordsMessage("${judgementText(point.judgementState)} · 승급 반영 ${if (point.promotionApplied) "됨" else "안 됨"}")
+    val judgement = judgementTextRes(point.judgementState)?.let { stringResource(it) }
+    val promotion =
+        promotionTextRes(point.runKind, point.judgementState, point.promotionApplied)?.let { stringResource(it) }
+    RecordsMessage(listOfNotNull(judgement, promotion).joinToString(" · "))
 }
 
 @Composable
@@ -370,6 +377,7 @@ private fun previewDurationView(separated: Boolean = false): GrowthView {
             null,
             localDate = LocalDate.of(2026, 10, 20),
             zoneId = ZoneId.of("Asia/Seoul"),
+            runKind = RunKind.ASSESSMENT,
         )
     val series = listOf(GrowthSeries(key, listOf(first), true))
     val extra =
