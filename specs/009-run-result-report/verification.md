@@ -1,5 +1,26 @@
 # 009 검증 기록
 
+## 결과 화면 벤치마크 간헐 시간 초과 — S15P31E104-403 (2026-11-02)
+
+- 증상: `ReportBenchmark`에서 판정 줄 대기가 11회 중 1~3회 10,000ms로 끝났다(T078·T081 절).
+- 원인: UiAutomator 문제가 아니라 앱이 `OutOfMemoryError`로 죽었다(힙 한도 256MB). 시간 초과 회차의 화면은 홈이거나 "LearnRun이(가) 계속 중단됨"이었다.
+  - 벤치마크 계정은 서버에 로그인하지 않아 반복마다 넣은 기록이 동기화되지 않고 쌓였다(outbox 714행, 판정 대기 기록 124건 이상).
+  - 디버그 가능 빌드로 뜬 힙 덤프(로컬에서만 `isDebuggable`, 커밋 안 함) 기준 메모리를 쓴 곳:
+    - outbox 행 본문(run 기록 JSON, 한 행 약 240KB) 132MB. 동기화·스테이지·기록·체중 동기화가 `OutboxDao.listAll()`로 전체 행을 본문째 읽었다.
+    - 스테이지 판정(`JudgementApplier`)이 같은 입력 재처리를 막으려고 판정 대기 기록마다 입력 전체(경로 점 포함 기록 본문)를 들고 있었다. 경로 점 34만 개.
+  - 실제 사용자도 오래 오프라인이거나 전송·판정이 막혀 행이 쌓이면 같은 일이 난다.
+- 고친 것:
+  - outbox: 본문 없는 `listHeaders()`, 종류·영역별 `listByKinds`·`listBySection`, `getAll(ids)`, `count()`를 더했다. 앱 코드의 `listAll()` 19곳을 바꿨고, run 전송은 보낼 묶음(최대 batch)만 본문을 읽는다.
+  - `JudgementApplier`: 입력 대신 입력 지문(`hashCode`)을 둔다.
+  - 앱 시작 때 기록 전체를 훑는 워치 심박 보충(013)과 피로도 재계산(008)은 기록 본문 대신 열쇠(`RunRepository.observePageKeys`)로 페이지를 넘기고 본문은 한 건씩 읽는다.
+- 검증(Galaxy S24+ API 37, 같은 벤치마크 계정 데이터 그대로):
+  - 수정 전 15:25 실행: 3건 모두 실패, 앱 OOM 5회.
+  - 수정 뒤 15:42·15:49 두 번 실행: `ReportBenchmark` 3건 모두 통과, OOM 0회.
+    - `finishToResult` UiAutomator 중앙값 2,409·2,433ms, P90 2,459·2,536ms. `timeToFullDisplay` 중앙값 2,031·2,072ms.
+    - `watchOnlyToResult` UiAutomator 중앙값 2,390·2,422ms, P90 2,461·2,489ms. `timeToFullDisplay` 중앙값 2,028·2,072ms.
+  - 단위 테스트(최종 코드): `core:domain` 1,681건(1건 건너뜀), `core:data` 1,026건, `feature:fatigue` 44건 통과. 세 모듈 ktlintCheck와 `:app:compileServerDebugKotlin` 성공.
+- 남은 것: `dragCursor`의 `frameOverrunMs`가 P50 5.2~6.2ms, P99 13.7~14.5ms로 SC-006의 "0 이하"를 넘는다. 테스트는 이 값을 단언하지 않아 통과로 나온다. 이번 수정 범위가 아니라 따로 본다.
+
 ## T081 quickstart 전체 실행 — 2026-11-02
 
 - 기준 `origin/dev` `cc0a789d`. WSL에서 빌드하고 에뮬레이터는 Windows `emulator.exe`·`adb.exe`로 띄웠다(`-gpu host`, 애니메이션 배율 0).

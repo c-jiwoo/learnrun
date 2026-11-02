@@ -51,7 +51,7 @@ import java.time.ZoneId
 import java.util.UUID
 
 // T073·T103. quickstart US5 5-1·5-2·5-4·5-5·5-6·5-7·5-10. 고정 clock 2026-10-21(수), 다음 주 월요일은 10월 26일이다.
-// WEIGHT 변경(5-6)은 현재 체중을 먼저 받고 함께 저장한다.
+// 체중 줄이기는 목표로 고르지 않는다(2026-10-30).
 // 빈 거리("목표 없음")에서 +로 1km를 넣고 0.5km씩 올려 5km로 만드는 횟수.
 private const val DISTANCE_STEPS_TO_5KM = 9
 
