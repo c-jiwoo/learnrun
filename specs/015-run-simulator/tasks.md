@@ -185,7 +185,7 @@ Epic: S15P31E104-234
 - [x] T077 quickstart.md 전 절차를 실행하고 SC-001~009 결과(PASS/FAIL/미검증, SAMPLE 구분)를 결과 기록 절에 남긴다 (specs/015-run-simulator/quickstart.md) (S15P31E104-263)
 - [x] T120 앱 재생 진행기의 깨운 코루틴 상한(0.2초)과 입력 처리 상한(1초)을 나눠, 음성 안내 때 60x 웹 갱신이 1초 넘게 멈추지 않게 한다. T117 뒤 late-fatigue 60x 최대 간격이 1,049ms로 늘어 찾았다 (android/core/simulator/src/main/kotlin/com/learnrun/core/simulator/time/VirtualTimeline.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulatorSession.kt) (S15P31E104-369)
 - [x] T118 SC-003의 1x 판정을 입력 주기(1초)+0.2초 기준으로 다시 기록한다 (T077 변경) (specs/015-run-simulator/quickstart.md) (S15P31E104-369)
-- [ ] T119 실기기에서 성능(SC-001·003·004)과 접근 차단(SC-008)을 다시 측정해 에뮬레이터 결과와 함께 기록한다 (T074·T075 변경) (specs/015-run-simulator/quickstart.md) (S15P31E104-369)
+- [x] T119 실기기에서 성능(SC-001·003·004)과 접근 차단(SC-008)을 다시 측정해 에뮬레이터 결과와 함께 기록한다 (T074·T075 변경) (specs/015-run-simulator/quickstart.md) (S15P31E104-369)
 
 ---
 

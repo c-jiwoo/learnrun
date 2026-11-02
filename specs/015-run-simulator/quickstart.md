@@ -291,3 +291,58 @@ T120 뒤 기본 6종 앱 재생(60x, TEST)도 모두 PASSED였다: normal-run 32
 | --- | --- | --- |
 | SC-003 | PASS(에뮬레이터) | 1x 최대 1,079ms ≤ 1.2초, 10x 150ms·60x 239ms ≤ 1초, 누락 0건 |
 | SC-004 | PASS(에뮬레이터) | 명령 9종×20회 모두 적용, 결과 ≤256ms·다음 입력 ≤932ms. 다음 입력 시간이 기준에 가까워졌다 |
+
+### 2026-11-02 실기기 측정(T119)
+
+환경: Galaxy S24+(SM-S926N, Android 17·API 37, arm64-v8a), USB 연결·충전 중, fakeDebug 0.1.0(dev `f6fcd900`, T120 포함), 시나리오 revision 1·seed 1·생성기 simulator-1·규칙 tracking-1. 측정 방법은 Phase 6 재검증과 같다. PC에서 `adb forward tcp:18765 tcp:18765`로 붙고, 웹 측정은 대시보드와 같은 순서로 붙는 측정용 클라이언트(Node 24 WebSocket, 레포 밖)로 쟀다. 웹에서 시작한 실행은 모두 TEST 저장 공간이다. 시간은 PC가 메시지를 받은 시각 기준이다.
+
+#### 성능
+
+- SC-001: late-fatigue(30분)를 웹에서 60x로 3회 시작했다. `execution.start` 전송부터 `execution.finished`까지 31.7~31.9초, `execution.judged`까지 31.9~32.1초였고 판정은 모두 PASSED였다. 에뮬레이터(34.6초 + 판정 약 2.3초)보다 짧다.
+- SC-003: late-fatigue를 웹에서 1x로 시작해 1x 60초, 10x 20초, 60x 25초 받았다.
+
+  | 배속 | 받은 메시지 | 최대 간격 | p95 | 1초 초과 | 1.2초 초과 | 기준 | 에뮬레이터 최대 간격(T118) |
+  | --- | --- | --- | --- | --- | --- | --- | --- |
+  | 1x | 120 | 1,074ms | 1,061ms | 26 | 0 | 1.2초 | 1,079ms |
+  | 10x | 399 | 153ms | 112ms | 0 | 0 | 1초 | 150ms |
+  | 60x | 1,736 | 254ms | 56ms | 0 | 0 | 1초 | 239ms |
+
+  sequence 누락은 0건이다(마지막 sequence 2260). 같은 측정을 한 번 더 했을 때도 최대 간격은 1x 1,071ms·10x 156ms·60x 275ms였다. 그 회차에서 누락 2건이 나온 것은 측정 클라이언트가 실행 시작 직후 다시 받는 누적 로그를 구독 전에 놓친 것이라, 시작 전부터 구독하도록 고쳐 다시 쟀다.
+- SC-004: late-fatigue 10x 실행 중 명령 9종을 20회씩 보냈다(앞 명령의 결과를 받은 뒤 다음 명령). 모두 APPLIED였다.
+
+  | 명령 | 결과 최대 | 다음 입력 최대 |
+  | --- | --- | --- |
+  | runner.override | 251ms | 259ms |
+  | runner.movement | 75ms | 160ms |
+  | runner.fatigue | 75ms | 161ms |
+  | source.battery | 259ms | 264ms |
+  | source.outage | 74ms | 154ms |
+  | source.restore | 53ms | 157ms |
+  | playback.speed | 80ms | 172ms |
+  | playback.pause | 77ms | - |
+  | playback.resume | 56ms | 159ms |
+
+  잘못된 runner.fatigue payload(curve 없이 보냄) 20회는 90ms 안에 `$.payload.curve` 이유와 함께 REJECTED였다. 에뮬레이터 T120 뒤 측정(다음 입력 최대 932ms)보다 여유가 있다.
+
+#### 접근 차단
+
+| 시도 | 결과 |
+| --- | --- |
+| 잘못된 토큰으로 `POST /session` | 401 |
+| 외부 Origin(`http://evil.example`)으로 `POST /session` | 403 |
+| 다른 Host(`192.168.0.10:18765`)로 `GET /` | 403 |
+| 세션 키 없이 `GET /scenarios` | 401 |
+| 올바른 세션 키 + 외부 Origin으로 `GET /scenarios` | 403 |
+| 같은 Wi-Fi의 PC에서 기기 주소(`192.168.30.44:18765`)로 `GET /` | 연결 실패 |
+| 서버를 끈 뒤 `GET /` | 연결 실패, 토큰 파일 삭제됨 |
+| 서버를 다시 켠 뒤 이전 세션 키로 `GET /scenarios` | 401(새 토큰으로는 세션을 연다) |
+| 기기 listener | `[::ffff:127.0.0.1]:18765`에서만 LISTEN |
+
+조회·조작 성공은 0건이다. TEST 실행(late-fatigue 60x) 앞뒤로 운영 DB의 기록·측정·스테이지·outbox·프로필·경로·XP 행과 가짜 서버 상태 파일(foundation·onboarding) 해시가 같았다. 실행은 `learnrun-sim-…` DB에만 남았다.
+
+| SC | 결과 | 근거 |
+| --- | --- | --- |
+| SC-001 | PASS(실기기) | 30분 late-fatigue 60x 3회, 판정까지 31.9~32.1초 |
+| SC-003 | PASS(실기기) | 1x 최대 1,074ms ≤ 1.2초, 10x 153ms·60x 254ms ≤ 1초, 누락 0건 |
+| SC-004 | PASS(실기기) | 명령 9종×20회 모두 적용, 결과 ≤259ms·다음 입력 ≤264ms, 거절도 90ms 안에 이유 표시 |
+| SC-008 | PASS(실기기) | 접근 차단 9건 모두 실패, TEST 실행이 운영 DB·가짜 서버 상태를 바꾸지 않음. 릴리스 누출 검사는 Phase 9 T111 결과를 따른다 |
