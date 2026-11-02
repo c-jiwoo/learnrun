@@ -8,6 +8,7 @@ import com.learnrun.core.data.network.dto.ErrorBodyDto
 import com.learnrun.core.data.network.dto.ErrorDto
 import com.learnrun.core.data.network.dto.RunBatchDto
 import com.learnrun.core.data.network.dto.RunSection
+import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.port.SyncReason
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
@@ -105,6 +106,40 @@ class StageSyncFaultTest {
                 fixture.coordinator(concurrentDevice).syncNow(SyncReason.MANUAL)
                 assertTrue(conflicted)
                 fixture.assertSynchronized(3, 2)
+            } finally {
+                fixture.account.close()
+            }
+        }
+
+    // S15P31E104-405: run 배치를 보낸 뒤 판정이 커밋되면 같은 전송의 guide가 그 판정보다 먼저 가서 서버가 영구 거절했다.
+    @Test
+    fun `judgement committed after the run batch is sent before the guide that recognizes it`() =
+        runTest {
+            val fixture = StageSyncContractTest.Fixture(this)
+            try {
+                fixture.bootstrap()
+                val number = fixture.stateNumber()
+                // 서버에는 start·tracking·report까지만 있고 판정은 아직 없다.
+                val recognized = fixture.promote(finalize = false, kind = RunKind.MAINTENANCE)
+                fixture.coordinator().syncNow(SyncReason.MANUAL)
+                // 다른 run을 보내는 동안 앞 run의 판정이 커밋된다(결과 확정이 전송과 겹친 경우).
+                fixture.promote(finalize = false, kind = RunKind.MAINTENANCE)
+                val delegate = fixture.api
+                var finalized = false
+                val overlapping =
+                    object : FoundationApi by delegate {
+                        override suspend fun syncRuns(body: RunBatchDto): Response<BatchResultDto> {
+                            val reply = delegate.syncRuns(body)
+                            if (!finalized) {
+                                finalized = true
+                                fixture.finalize(recognized)
+                            }
+                            return reply
+                        }
+                    }
+                fixture.coordinator(overlapping).syncNow(SyncReason.MANUAL)
+                assertTrue(finalized)
+                fixture.assertSynchronized(number, 1)
             } finally {
                 fixture.account.close()
             }
