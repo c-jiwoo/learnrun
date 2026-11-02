@@ -12,7 +12,7 @@ import com.learnrun.core.domain.model.RunId
  * 필드를 지우거나 의미를 바꾸면 major를, 읽지 않아도 되는 필드를 더하면 minor를 올린다.
  */
 object WatchProtocol {
-    const val VERSION = "1.0"
+    const val VERSION = "1.1"
 
     private val FORMAT = Regex("^(\\d+)\\.(\\d+)$")
 
@@ -55,11 +55,14 @@ data class WatchRunCommand(
     val commandSeq: Long,
     val type: WatchRunCommandType,
     override val protocolVersion: String = WatchProtocol.VERSION,
+    // PHONE_WATCH 시작 때 phone이 계산한 표시 기준. 구버전에서 생략하면 게이지를 비운다.
+    val maxHeartRateBpm: Int? = null,
 ) : WatchMessage {
     fun validate(): DomainResult<WatchRunCommand> =
         validated {
             with(WatchProtocol) { protocolVersion(protocolVersion) }
             atLeast(commandSeq, 1, "commandSeq")
+            atLeast(maxHeartRateBpm, 1, "maxHeartRateBpm")
         }
 }
 

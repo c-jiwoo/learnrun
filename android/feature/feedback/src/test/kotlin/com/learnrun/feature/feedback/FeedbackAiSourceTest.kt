@@ -19,7 +19,7 @@ import java.time.ZoneId
 import java.util.UUID
 
 /**
- * T023: 009 결과 화면 AI 자리 상태. 진입 시각부터 8초 안에 받은 문장만 띄우고, 8초가 지나면 접는다(spec FR-014·FR-016). 다시 열면 이미 띄운 run만
+ * T023: 009 결과 화면 AI 자리 상태. 진입 시각부터 15초 안에 받은 문장만 띄우고, 15초가 지나면 접는다(spec FR-014·FR-016). 다시 열면 이미 띄운 run만
  * 문장을 보여 준다. 화면은 009 AiFeedbackSlotSection이 그린다.
  */
 class FeedbackAiSourceTest {
@@ -110,14 +110,15 @@ class FeedbackAiSourceTest {
         }
 
     @Test
-    fun `진입 8초 안에 문장이 오면 READY로 바꾸고 노출을 한 번 남긴다`() =
+    fun `진입 15초 안이면 9초에 온 문장도 READY로 바꾸고 노출을 한 번 남긴다`() =
         runTest {
             val repository = FakeFeedbackRepository(FeedbackView.Waiting)
             val source = FeedbackAiSource(repository, FakeAiConsent(), clock)
 
             source.observe(runId).map { it.state }.test {
                 assertEquals(AiFeedbackState.WAITING, awaitItem())
-                advanceTimeBy(3_000)
+                // 실측(2026-10-30): 생성 지연과 run 반영을 더해 진입 8.8초에 생성이 끝났다. 예전 8초 한도면 접혔다.
+                advanceTimeBy(9_000)
                 repository.views.value = ready
                 assertEquals(AiFeedbackState.READY, awaitItem())
                 advanceTimeBy(10_000)
@@ -126,18 +127,18 @@ class FeedbackAiSourceTest {
             }
             assertEquals(listOf(now), repository.opened)
             assertEquals(1, repository.shown.size)
-            assertEquals(listOf(now.plusSeconds(8)), repository.pollingUntil)
+            assertEquals(listOf(now.plusSeconds(15)), repository.pollingUntil)
         }
 
     @Test
-    fun `8초 동안 문장이 없으면 접고 그 뒤 도착한 문장은 띄우지 않는다`() =
+    fun `15초 동안 문장이 없으면 접고 그 뒤 도착한 문장은 띄우지 않는다`() =
         runTest {
             val repository = FakeFeedbackRepository(FeedbackView.Waiting)
             val source = FeedbackAiSource(repository, FakeAiConsent(), clock)
 
             source.observe(runId).map { it.state }.test {
                 assertEquals(AiFeedbackState.WAITING, awaitItem())
-                advanceTimeBy(8_001)
+                advanceTimeBy(15_001)
                 assertEquals(AiFeedbackState.EXPIRED, awaitItem())
                 repository.views.value = ready
                 expectNoEvents()

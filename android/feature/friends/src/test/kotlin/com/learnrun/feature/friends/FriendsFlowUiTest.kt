@@ -10,9 +10,11 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.SavedStateHandle
 import com.learnrun.core.designsystem.theme.LearnRunTheme
@@ -93,22 +95,26 @@ class FriendsFlowUiTest {
         }
 
         compose.onNodeWithTag(FriendsHomeTestTags.CODE).assertTextEquals("ABCD2345")
-        compose.onNodeWithText("받은 요청").assertExists()
-        compose.onNodeWithText("수락").performClick()
-        compose.onNodeWithTag(FriendsHomeTestTags.COUNT).assertTextEquals("친구 1/50명")
+        compose.onNodeWithText("요청").assertExists()
+        compose.onNodeWithText("새 요청 1개").assertExists()
+        compose.onNodeWithText("수락").performScrollTo().performClick()
+        compose.onNodeWithTag(FriendsHomeTestTags.COUNT).assertTextEquals("1/50명")
         compose.onNodeWithText("서준").assertExists()
 
-        compose.onNodeWithText("삭제").performClick()
+        // 친구별 동작은 더보기 시트에서 고르고 확인 dialog를 한 번 더 거친다.
+        compose.onNodeWithContentDescription("서준님 더보기").performScrollTo().performClick()
+        compose.onNodeWithText("친구 삭제").performClick()
         compose.onNodeWithText("친구를 삭제할까요?").assertExists()
-        compose.onAllNodesWithText("삭제")[1].performClick()
+        compose.onNodeWithText("삭제").performClick()
         compose.onNodeWithText("아직 친구가 없어요").assertExists()
 
         world.receive("서준")
-        compose.onNodeWithText("수락").performClick()
+        compose.onNodeWithText("수락").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("서준님 더보기").performScrollTo().performClick()
         compose.onNodeWithText("차단").performClick()
         compose.onNodeWithText("차단할까요?").assertExists()
-        compose.onAllNodesWithText("차단")[1].performClick()
-        compose.onNodeWithTag(FriendsHomeTestTags.COUNT).assertTextEquals("친구 0/50명")
+        compose.onNodeWithText("차단").performClick()
+        compose.onNodeWithTag(FriendsHomeTestTags.COUNT).assertTextEquals("0/50명")
         assertEquals(listOf("서준"), world.blocks.value.map { it.nickname })
 
         showBlocks = true

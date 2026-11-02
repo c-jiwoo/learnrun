@@ -42,7 +42,25 @@ fun LearnRunSettingsCard(
     )
 }
 
-/** 설정 그룹 머리. 색 아이콘 키와 그룹 이름을 나란히 둔다. */
+/** 탭 화면(설정·친구) 맨 위 머리말. 작은 설명 줄 아래에 큰 제목을 둔다. */
+@Composable
+fun LearnRunPageHeading(
+    eyebrow: String,
+    title: String,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.padding(horizontal = LearnRunTheme.spacing.sm)) {
+        Text(text = eyebrow, style = LearnRunTheme.typography.labelSmall, color = LearnRunTheme.colors.textStrong)
+        Text(
+            text = title,
+            style = LearnRunTheme.typography.display,
+            color = LearnRunTheme.colors.textPrimary,
+            modifier = Modifier.padding(top = LearnRunTheme.spacing.xxs).semantics { heading() },
+        )
+    }
+}
+
+/** 설정 그룹 머리. 색 아이콘 키와 그룹 이름을 나란히 두고, [trailing]은 오른쪽 끝(개수·태그) 자리다. */
 @Composable
 fun LearnRunSettingsGroupHeader(
     title: String,
@@ -50,6 +68,7 @@ fun LearnRunSettingsGroupHeader(
     tone: SettingsKeyTone,
     modifier: Modifier = Modifier,
     textModifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = modifier.fillMaxWidth().padding(horizontal = LearnRunTheme.spacing.xs),
@@ -61,8 +80,9 @@ fun LearnRunSettingsGroupHeader(
             text = title,
             style = LearnRunTheme.typography.label,
             color = LearnRunTheme.colors.textStrong,
-            modifier = textModifier.semantics { heading() },
+            modifier = textModifier.weight(1f).semantics { heading() },
         )
+        trailing?.invoke()
     }
 }
 
@@ -171,6 +191,31 @@ private fun LearnRunSettingsRowLeadingPreview() {
                 divider = true,
                 leading = { SettingsKey(R.drawable.ic_lucide_bell, SettingsKeyTone.ORANGE) },
             )
+        }
+    }
+}
+
+@Preview(name = "탭 화면 머리말")
+@Composable
+private fun LearnRunPageHeadingPreview() {
+    PreviewScreen { LearnRunPageHeading(eyebrow = "같이 달리는 사람들", title = "친구") }
+}
+
+@Preview(name = "그룹 머리 · 오른쪽 개수 · 작은 아바타 행")
+@Composable
+private fun LearnRunSettingsGroupTrailingPreview() {
+    PreviewScreen {
+        Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
+            LearnRunSettingsGroupHeader(
+                "친구 목록",
+                R.drawable.ic_lucide_users,
+                SettingsKeyTone.GREEN,
+                trailing = { Text("3/50명", style = LearnRunTheme.typography.labelSmall, color = LearnRunTheme.colors.textSecondary) },
+            )
+            LearnRunSettingsCard {
+                LearnRunSettingsRow("숲길산책", titleBold = true, leading = { LearnRunAvatar("숲", compact = true) })
+                LearnRunSettingsRow("바다보러가자", titleBold = true, divider = true, leading = { LearnRunAvatar("바", compact = true) })
+            }
         }
     }
 }

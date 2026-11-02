@@ -16,6 +16,7 @@ import com.learnrun.core.domain.watch.WatchRunRecordAck
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.logging.Logger
 
 /** 워치가 phone에 메시지를 보내는 통로. 실제 구현은 Data Layer 송신이다. */
 fun interface WearPhoneOutbox {
@@ -25,6 +26,9 @@ fun interface WearPhoneOutbox {
 /** 운동 측정 세션 조작. 실제 구현은 [com.learnrun.wear.sensor.WearExerciseSensor]다. */
 interface WearMeasurement {
     suspend fun start()
+
+    /** 최대 심박 기준은 표시용이며 측정 시작 조건에는 영향을 주지 않는다. */
+    suspend fun start(maxHeartRateBpm: Int?) = start()
 
     suspend fun pause()
 
@@ -56,6 +60,9 @@ class WearMessageRouter(
     private val prepReceiver: WatchPrepReceiver? = null,
     private val onRecordAck: suspend (WatchRunRecordAck) -> Unit = {},
     private val onDeleteAccount: suspend (DeleteAccountData) -> AccountDeletionAck? = { null },
+    private val canReceivePrep: () -> Boolean = { true },
+    private val onPrepStored: () -> Unit = {},
+    private val onStartAckDelivered: (Boolean) -> Unit = {},
 ) {
     // 시작이 끝나기 전에 일시정지가 오는 식으로 명령이 겹치지 않게 적용과 센서 조작을 한 번에 하나씩 한다.
     private val mutex = Mutex()
@@ -65,15 +72,28 @@ class WearMessageRouter(
         mutex.withLock {
             when (message) {
                 is WatchPrepEnvelope -> {
+                    check(canReceivePrep()) { "측정 중에는 새 워치 준비를 받지 않는다" }
                     val result = checkNotNull(prepReceiver) { "워치 준비 저장소가 연결되지 않았다" }.receive(message)
                     when (result) {
-                        is DomainResult.Success -> reply(result.value)
-                        is DomainResult.Failure -> error("워치 준비 보관 실패: ${result.error}")
+                        is DomainResult.Success -> {
+                            onPrepStored()
+                            reply(result.value)
+                        }
+
+                        is DomainResult.Failure -> {
+                            error("워치 준비 보관 실패: ${result.error}")
+                        }
                     }
                 }
 
                 is WatchRunCommand -> {
-                    reply(handle(message))
+                    logger.info("워치 명령 수신 type=${message.type} seq=${message.commandSeq}")
+                    val ack = handle(message)
+                    logger.info("워치 명령 처리 type=${message.type} result=${ack.result}")
+                    val delivered = reply(ack)
+                    if (message.type == WatchRunCommandType.START_MEASUREMENT && ack.result != WatchCommandResult.REJECTED) {
+                        onStartAckDelivered(delivered)
+                    }
                 }
 
                 is WatchClockPing -> {
@@ -103,11 +123,12 @@ class WearMessageRouter(
         applier.apply(command).let { ack ->
             if (ack.result != WatchCommandResult.APPLIED) return@let ack
             try {
-                measurement.run(command.type)
+                measurement.run(command)
                 ack
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                logger.warning("워치 명령 처리 실패 type=${command.type} cause=${error.javaClass.simpleName}")
                 // 시작 실패는 되돌린다. 일시정지·재개·종료 실패는 phone 기록을 바꾸지 않으므로 적용한 것으로 답한다.
                 if (command.type != WatchRunCommandType.START_MEASUREMENT) return@let ack
                 applier.abortStart(command)
@@ -115,19 +136,24 @@ class WearMessageRouter(
             }
         }
 
-    private suspend fun reply(message: WatchMessage) {
+    private suspend fun reply(message: WatchMessage): Boolean =
         try {
             outbox.send(message)
+            true
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
-            Unit
+        } catch (error: Exception) {
+            logger.warning("워치 응답 전송 실패 type=${message.javaClass.simpleName} cause=${error.javaClass.simpleName}")
+            false
         }
+
+    private companion object {
+        val logger: Logger = Logger.getLogger(WearMessageRouter::class.java.name)
     }
 
-    private suspend fun WearMeasurement.run(type: WatchRunCommandType) =
-        when (type) {
-            WatchRunCommandType.START_MEASUREMENT -> start()
+    private suspend fun WearMeasurement.run(command: WatchRunCommand) =
+        when (command.type) {
+            WatchRunCommandType.START_MEASUREMENT -> start(command.maxHeartRateBpm)
             WatchRunCommandType.PAUSE -> pause()
             WatchRunCommandType.RESUME -> resume()
             WatchRunCommandType.FINISH -> end()

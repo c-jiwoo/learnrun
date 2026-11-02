@@ -165,8 +165,8 @@ class FeedbackWorkerRetryTest extends EmbeddedPostgresIntegrationTest {
   }
 
   @Test
-  void 열두_초_걸려도_생성되고_보조_지표만_false다() {
-    fake.enqueue(FakeScript.slow(Duration.ofSeconds(12)));
+  void 십칠_초_걸려도_생성되고_보조_지표만_false다() {
+    fake.enqueue(FakeScript.slow(Duration.ofSeconds(17)));
 
     drain();
 

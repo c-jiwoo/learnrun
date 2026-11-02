@@ -2,7 +2,7 @@
 # 서버를 learnrun.feedback.fake.script=<이 파일 경로>로 띄우고 quickstart 표의 순서대로 달리기를 끝내면 # 번호의 응답을 받는다.
 # 형식은 FakeFeedbackProvider.readScript를 따른다: type OK·SLOW·ERROR·RAW, delayMs·retryAfterMs는 밀리초.
 
-# 1. US1-1, SC-001: 결과 화면 진입 8초 안에 문장
+# 1. US1-1, SC-001: 결과 화면 진입 15초 안에 문장
 - {type: OK, sentences: ["오늘 목표 페이스 안에서 92% 달렸어요."], nextAction: MAINTENANCE, delayMs: 300}
 # 2. US1-2: 피로 시작 시점만 사실대로
 - {type: OK, sentences: ["15분쯤부터 발걸음이 느려졌어요."], nextAction: PACE_EVEN, delayMs: 300}
@@ -14,8 +14,8 @@
 - {type: SLOW, delayMs: 3000}
 # 7. US1-7: 도착 전·후 다른 항목 위치 비교
 - {type: SLOW, delayMs: 2000}
-# 8. US2-1, FR-014: 진입 8초 뒤 도착 → 결과 화면 자리 접힘, 011에서만 보임
-- {type: SLOW, delayMs: 12000}
+# 8. US2-1, FR-014: 진입 15초 뒤 도착 → 결과 화면 자리 접힘, 011에서만 보임
+- {type: SLOW, delayMs: 17000}
 # 9. US2-2: 5xx 두 번 → FAILED
 - {type: ERROR, kind: HTTP_5XX}
 - {type: ERROR, kind: HTTP_5XX}

@@ -28,7 +28,33 @@ data class LineChartSeries(
     val points: List<ChartPoint>,
     val connectPoints: Boolean = true,
     val color: ChartColor = ChartColor.PRIMARY,
+    val smooth: Boolean = false,
 )
+
+enum class ChartInterruptionKind { MISSING, PAUSED }
+
+/** 원본 측정 범위에 대한 공백 위치. 화면 확대·이동이나 bridge 유무와 별개다. */
+enum class ChartGapPosition { LEADING, TRAILING, INTERNAL }
+
+/** 표시용 공백. bridge는 측정값이 아닌 연결선으로만 쓰고 커서 값에는 사용하지 않는다. */
+data class ChartInterruption(
+    val start: Double,
+    val end: Double,
+    val kind: ChartInterruptionKind,
+    val bridgeStart: ChartPoint? = null,
+    val bridgeEnd: ChartPoint? = null,
+    val gapPosition: ChartGapPosition = ChartGapPosition.INTERNAL,
+) {
+    init {
+        require(start.isFinite() && end.isFinite() && start < end)
+    }
+
+    /** 렌더러와 안내가 공유하는 조건. null y·동일 좌표에는 연결선을 만들지 않는다. */
+    val canDrawBridge: Boolean
+        get() =
+            kind == ChartInterruptionKind.MISSING && bridgeStart?.y != null && bridgeEnd?.y != null &&
+                (bridgeStart.x != bridgeEnd.x || bridgeStart.y != bridgeEnd.y)
+}
 
 data class BarChartItem(
     val label: String,
@@ -52,6 +78,8 @@ data class ChartRange(
 data class ChartAxis(
     val range: ChartRange? = null,
     val formatter: (Double) -> String = { it.toString() },
+    /** y축에서 작은 값을 위에 표시한다. 범위와 원본 값은 바꾸지 않는다. */
+    val reversed: Boolean = false,
 )
 
 /** 009가 커서 등을 얹을 때 쓰는 실제 plot 영역과 좌표 변환. 원점은 차트 왼쪽 위다. */
@@ -59,6 +87,7 @@ data class ChartPlot(
     val bounds: Rect,
     val xRange: ChartRange,
     val yRange: ChartRange,
+    val yReversed: Boolean = false,
 ) {
     fun position(
         x: Double,
@@ -66,7 +95,11 @@ data class ChartPlot(
     ): Offset =
         Offset(
             bounds.left + ((x - xRange.min) / (xRange.max - xRange.min) * bounds.width).toFloat(),
-            bounds.bottom - ((y - yRange.min) / (yRange.max - yRange.min) * bounds.height).toFloat(),
+            if (yReversed) {
+                bounds.top + ((y - yRange.min) / (yRange.max - yRange.min) * bounds.height).toFloat()
+            } else {
+                bounds.bottom - ((y - yRange.min) / (yRange.max - yRange.min) * bounds.height).toFloat()
+            },
         )
 }
 
@@ -99,6 +132,7 @@ data class ChartYBand(
 }
 
 object ChartSemantics {
+    val YReversed = SemanticsPropertyKey<Boolean>("ChartYReversed")
     val PointCount = SemanticsPropertyKey<Int>("ChartPointCount")
     val SegmentCount = SemanticsPropertyKey<Int>("ChartSegmentCount")
     val BarCount = SemanticsPropertyKey<Int>("ChartBarCount")

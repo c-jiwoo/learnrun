@@ -6,6 +6,24 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class ChartGeometryTest {
+    @Test
+    fun `반전 축은 범위와 x를 유지하고 모든 y를 같은 중심선에 대칭시킨다`() {
+        val range = ChartRange(400.0, 507.0)
+        val normal = ChartPlot(Rect(10f, 20f, 210f, 120f), ChartRange(0.0, 600.0), range)
+        val reversed = normal.copy(yReversed = true)
+        assertEquals(range, reversed.yRange)
+        assertEquals(20f, reversed.position(0.0, 400.0).y)
+        assertEquals(120f, reversed.position(0.0, 507.0).y)
+        // 표시 범위 밖의 출발 저속값도 데이터 변경 없이 아래쪽으로 나간다.
+        assertTrue(reversed.position(0.0, 1_400.0).y > reversed.bounds.bottom)
+        for (value in listOf(400.0, 430.0, 453.5, 480.0, 507.0, 1_400.0)) {
+            val a = normal.position(123.0, value)
+            val b = reversed.position(123.0, value)
+            assertEquals(a.x, b.x)
+            assertEquals(normal.bounds.top + normal.bounds.bottom, a.y + b.y, 0.001f)
+        }
+    }
+
     private val plot = ChartPlot(Rect(10f, 20f, 210f, 120f), ChartRange(0.0, 4.0), ChartRange(0.0, 10.0))
 
     @Test

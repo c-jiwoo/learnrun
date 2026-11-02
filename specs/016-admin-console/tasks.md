@@ -165,6 +165,8 @@ Epic: S15P31E104-287
 - [x] T059 quickstart를 지금 구현과 맞춘다: 본인 계정 409 제거(T056), Loki 검색을 `{service="server"} | json | requestId="<값>"`으로(T051), 배포 명령에 `admin-web.env`·`postgres-exporter.env`·운영자 login·공유 비밀값 순서 반영(T042와 같은 절차) (specs/016-admin-console/quickstart.md)
 - [x] T069 Grafana 메모리 한도를 256m에서 384m로 올리고 기동 때 내장 플러그인 설치를 끈다(`GF_PLUGINS_PREINSTALL_DISABLED`). 256m에서 기동 중 두 번 OOM 재시작했다(2026-10-28, research R8 값 변경) (T025 변경) (infra/observability/compose.yaml)
 - [x] T087 Grafana 메모리 한도를 384m에서 512m로 올린다. T044 개발 서버 확인에서 평소 사용량이 318/384MiB(83%)였다. 개발 서버에는 `docker update --memory 512m --memory-swap 1024m`로 먼저 적용했다(2026-10-29, research R8 값 변경) (T069 변경) (infra/observability/compose.yaml, infra/README.md)
+- [x] T088 quickstart 5-7의 커밋 확인 방법을 서버 컨테이너 env `LEARNRUN_BUILD_COMMIT`로 고친다. T044 개발 서버 확인에서 이미지 태그가 `current`라 `.Config.Image`로는 커밋이 보이지 않았다(2026-10-29) (T059 변경) (specs/016-admin-console/quickstart.md)
+- [x] T089 quickstart 6-2의 기대값을 "401(인증 먼저) + `X-Request-Id`로 Loki 조회"로 고친다. 앱 `SecurityConfig`는 열어 둔 경로 밖을 모두 인증 요구로 막아 없는 경로도 404 전에 401이 된다. T044 개발 서버 확인에서 확인했다(2026-10-29) (T059 변경) (specs/016-admin-console/quickstart.md)
 
 ---
 

@@ -79,7 +79,7 @@ android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/
 ├── calorie/MetCalorieEstimator.kt   # 001 CalorieEstimator 구현, 011과 공유
 ├── coaching/ImprovementSelector.kt  # 고칠 점 하나
 ├── coaching/RecommendationPolicy.kt # 기록 유지·기록 도전·제안 없음
-├── chart/ChartSeriesBuilder.kt      # 10초 평활화·LTTB 600점·배경 띠
+├── chart/ChartSeriesBuilder.kt      # 5초 평활화·LTTB 600점·배경 띠
 ├── ShortRunPolicy.kt                # 짧은 기록 전송 보류 여부(006 종료 처리가 부름)
 └── card/CardContentBuilder.kt       # 카드에 얹을 값, 위치 정보 차단
 android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/
@@ -115,3 +115,35 @@ server/src/test/resources/elevation/   # 샘플 GeoTIFF 타일(서울 일부·�
 **Structure Decision**: 계산은 모두 `core/domain/report`의 순수 함수다. GAP 계산식은 006 `GapCalculator`를 부르고 따로 두지 않는다. 004·010·011은 `feature/report`를 import하지 않고 001 `RunRecord`와 `core/domain/report`의 공개 계약만 읽는다. 선·막대 기본형은 011이 `core/designsystem/chart`에 만들고, 009는 그 위에 `SyncedMetricCharts`를 만들며 경로 그림 인터페이스(`RouteMapRenderer`)와 fallback(`RouteCanvas`)도 011이 같이 쓰므로 `core/designsystem`에 두고, SDK 의존이 있는 `KakaoRouteMap`은 `feature/report`에 둬서 `core/designsystem`이 카카오 SDK에 의존하지 않게 한다. 종료 처리 순서(`FinalizeRunResultUseCase`)는 009가 소유하고, 확정 `gapSplits`를 한 번 쓴 뒤 008의 `FatigueFinalizer.finish(runId)`와 004의 `StageRepository.finalizeJudgement`를 port로 호출한다. 서버는 report 영역을 다시 계산하지 않고 `ReportConsistencyValidator`로 값 사이 관계(비율 ↔ 통과 ↔ 실측 기록 ↔ 목표 기록)만 검사해 어긋나면 422로 거절한다.
 
 짧은 기록 전송 보류는 006이 이미 dev에 머지된 종료 처리(`RunEngine`·`RunRecovery`)와 001 `RunRepository.finish`·`SyncCoordinator`를 고친다. 판정 규칙(`ShortRunPolicy`)은 009가 소유하고, 006은 종료 저장 트랜잭션에서 이 함수를 불러 hold 행을 함께 쓴다. 해제·버리기는 009 결과 화면과 앱 시작 처리가 맡는다([research.md](research.md) 15절).
+
+## US4 변경: 측정 공백·일시정지 (2026-10-30, S15P31E104-386)
+
+기존 Series.gaps와 PAUSE 띠를 조합해 지표별 표시 구간을 만든다. 겹치면 정지를 우선하고 정지 양쪽은 연결하지 않는다. 표시용 점선은 원본·커서 조회에 추가하지 않는다. 공용 차트에 구간 배경·점선·원인 안내를 추가하고, 정상 선은 범위를 넘지 않는 cubic 곡선을 선택적으로 적용한다. 기존 성장세 차트는 직선을 유지한다. 점선 양 끝값 없음, 정지 중첩, 지표별 신호 공백, 심박 보충을 매핑·UI 테스트로 검증한다. 원본과 저장 스키마는 변경하지 않는다. 헌법 확인: 변경 Task와 기존 Epic 연결, 사용자 승인 완료, 최신 origin/dev 기반 별도 브랜치, 기존 로컬 변경 보존.
+
+## US4 짧은 변화 보존 (2026-10-30, S15P31E104-388)
+
+페이스·GAP 표시 평균을 10초에서 5초로 줄인다. shared/rules/report-rules.json의 paceSmoothingMs를 유일한 기본값으로 유지하고 규칙 버전을 report-1.0.1로 올린다. 판정용 시간 창·통과 기준은 유지한다. demo 비교 표본은 1초 간격에 짧은 가속·감속과 작은 센서 변동을 포함하며 가짜 데이터임을 표시한다. 공용 곡선은 기존 측정점을 통과하며 별도 평균은 추가하지 않는다.
+
+## 가상 표본의 곡선 기준 (S15P31E104-389)
+
+사용자 피드백에 따라 비교 표본의 초 단위 잔진동과 뾰족한 가속·감속을 줄인다. 고도와 비슷한 주기의 변화를 사용하고 가속·감속은 양 끝 기울기가 0인 cosine 구간으로 만든다. 1초 간격과 점 수, 공백·정지 구간은 유지한다. 실제 기록의 값·표시 평균과 공용 곡선 렌더러는 변경하지 않는다.
+
+## 실제 기록 표시선 보정 (S15P31E104-390)
+
+ChartSeriesBuilder의 원본 지표와 LTTB 표본 시각을 유지한다. 실제 기록 화면의 공용 매핑에서 원본 지표를 ±15초 범위, sigma 5초의 시간 가중 Gaussian 평균으로 보정해 표시값만 만든다. 불규칙한 표본 간격은 양 옆 시각의 중간점 기준 시간 가중치로 보정한다. 중복 시각은 표시 계산에서만 합치고 원본은 보존한다. 측정 공백·PAUSE 띠로 연속 조각을 나눠 보정하며 공백 안의 값은 제외한다. 표시 점 수는 기존 display 상한을 유지한다. 커서와 저장·판정 경로는 원본 지표를 계속 사용한다.
+
+## 결과 그래프 위치 유효성 (S15P31E104-391)
+
+ChartSeriesBuilder 전용 입력 경로에서 LocationFilter를 재사용한다. 저장 원본·실시간 엔진·공용 RouteTimeline의 판정 경로를 변경하지 않는다. 유효한 좌표로 페이스·GAP·고도 거리축·처음 1km 띠를 함께 계산하고, 센서 시리즈와 기존 곡선·점선·일시정지 UI는 유지한다. 중단 경계에서 필터 기준점을 분리하고 장시간 유효 위치 부재는 그래프 공백으로 표현한다.
+
+## 페이스 축 가독성 (S15P31E104-392)
+
+짧은 시작 저속값이 전체 y축을 지배하면 주요 변화만 읽기 어려워진다. 표시선의 시간 가중 5~95 백분위·최소 30초/km 폭·15% 여백으로 후보 축을 정하고 극단값이 후보 주요 폭의 2배 이상 밖에 있을 때만 확대한다. 시간 가중치에서 공백·정지를 제외하며 표본 수 20 미만/관측 30초 미만은 전체 범위를 쓴다. 공용 LearnRunToggle로 전체 범위를 복원하고 축 밖 값 안내를 표시한다. 원본 지표·커서·시간축·기존 곡선·측정 유효성 로직은 유지한다.
+
+## 점선 대비와 배경 정리 (S15P31E104-393)
+
+실선·축·유효 지표 계산은 유지하고 표현만 수정한다. 공백 연결선은 cautionText·3dp 전용 토큰과 surface 바탕선을 사용한다. Butt cap과 짧은 구간 길이에 맞춘 대시로 빈 간격을 확보한다. 처음 1km·목표 범위 배경/범례는 009 UI 매핑에서만 숨기고 계산 Band는 유지한다. 실제 상태 띠는 공용 ChartBandLegendItem으로 카드 안에 설명한다.
+
+## 페이스 y축 방향 (S15P31E104-394)
+
+ChartAxis.reversed의 기본값은 false다. 페이스·GAP만 true로 주고 ChartFrame→ChartPlot의 좌표 변환에서 y 방향을 반전한다. range.min/max, 시리즈 값, 곡선 계산, 확대 조건은 그대로다. 같은 변환이 눈금·실선·점선에 적용되며 케이던스·고도·심박·기타 차트는 기본 방향을 유지한다. y 띠는 변환된 두 경계의 min/max를 사용해 양의 높이로 그린다.
