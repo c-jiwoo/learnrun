@@ -339,6 +339,73 @@ class RunSyncIntegrationTest extends EmbeddedPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("411: 합쳐진 보충은 모두 커밋되고 잘못된 보충은 다른 묶음도 반영하지 않는다")
+  void coalescedSupplementsCommitAtomicallyAndAllowHeartRateRecalculation() throws Exception {
+    TestAccount account = createAccount();
+    UUID runId = UUID.randomUUID();
+    HeartRateSample live =
+        new HeartRateSample(0, STARTED_AT.plusSeconds(10), 140, true, HeartRateSource.WATCH_LIVE);
+    HeartRateSample retry =
+        new HeartRateSample(1, STARTED_AT.plusSeconds(60), 145, true, HeartRateSource.WATCH_RETRY);
+    CadenceSample cadence = new CadenceSample(0, live.at(), 170.0, CadenceSource.WATCH);
+    Tracking ended =
+        RunSamples.tracking()
+            .withHeartRateSamples(List.of(live))
+            .withCadenceSamples(List.of(cadence));
+    sync(
+        account,
+        item(objectMapper, runId, "start", RunSamples.start()),
+        item(objectMapper, runId, "tracking", ended));
+    Tracking supplement =
+        ended
+            .withHeartRateSamples(List.of(live, retry))
+            .withCadenceSamples(
+                List.of(cadence, new CadenceSample(1, retry.at(), 172.0, CadenceSource.WATCH)))
+            .withFatigueSignals(List.of(RunSamples.fatigueSignal()))
+            .withFatigueEvaluation(RunSamples.fatigueEvaluation());
+    JsonNode invalid =
+        single(
+            sync(
+                account,
+                item(
+                    objectMapper, runId, "tracking", supplement.withCadenceSamples(List.of()), 1)));
+    assertEquals("CONFLICT", invalid.get("status").asText());
+    assertEquals(List.of(), groups(runId));
+    assertEquals(
+        1L,
+        jdbc.queryForObject("SELECT tracking_revision FROM runs WHERE id = ?", Long.class, runId));
+
+    assertEquals(
+        "APPLIED",
+        single(sync(account, item(objectMapper, runId, "tracking", supplement, 1)))
+            .get("status")
+            .asText());
+    assertEquals(
+        List.of("CADENCE", "FATIGUE", "HEART_RATE"), groups(runId).stream().sorted().toList());
+    // 심박 보충이 먼저 ACK된 뒤 피로 재계산이 별도 요청으로 와도 받는다.
+    Tracking recalculated =
+        supplement.withFatigueEvaluation(
+            supplement
+                .fatigueEvaluation()
+                .withHrLimitBpm(180)
+                .withHrLimitSource(HrLimitSource.BIRTH_YEAR)
+                .withDecouplingPct(8.0)
+                .withDriftDetected(true)
+                .withOverloadTotalMs(0L));
+    assertEquals(
+        "APPLIED",
+        single(sync(account, item(objectMapper, runId, "tracking", recalculated, 2)))
+            .get("status")
+            .asText());
+    JsonNode stored = json(get(account, RUNS)).get("items").get(0);
+    assertEquals(3, stored.get("sectionRevisions").get("tracking").asInt());
+    assertEquals(2, stored.get("tracking").get("heartRateSamples").size());
+    assertEquals(2, stored.get("tracking").get("cadenceSamples").size());
+    assertEquals(
+        8.0, stored.get("tracking").get("fatigueEvaluation").get("decouplingPct").asDouble());
+  }
+
+  @Test
   @DisplayName("다른 계정의 run은 보충할 수 없고 같은 id로 시작할 수도 없다")
   void foreignRunCannotBeTouched() throws Exception {
     TestAccount owner = createAccount();

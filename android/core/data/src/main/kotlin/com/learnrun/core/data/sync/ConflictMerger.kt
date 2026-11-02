@@ -1,6 +1,7 @@
 package com.learnrun.core.data.sync
 
 import com.learnrun.core.data.network.dto.RunSection
+import com.learnrun.core.domain.model.run.FatigueSignalKind
 import com.learnrun.core.domain.model.run.Interval
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.Report
@@ -19,8 +20,7 @@ internal data class MergedRun(
 /**
  * 같은 run을 다른 기기가 먼저 바꿨을 때 로컬 원문과 최신 서버 값을 영역별로 합친다(data-model 16절, FR-020·FR-025).
  * - start: 처음 만든 시작 조건이 서버에 있으므로 서버 값을 쓴다.
- * - tracking: 종료된 tracking은 서버 값을 쓰고, 로컬에서만 보충한 묶음(GAP·FATIGUE)을 얹는다.
- *   서버에 이미 GAP 구간이나 FATIGUE 평가가 있으면 그 값이 확정이다. 서버는 묶음마다 한 번만 받는다(두 번째는 409).
+ * - tracking: 확정 측정값과 최초 피로 평가는 서버 값을 쓰고, 로컬 보충과 심박 기반 재계산만 얹는다.
  * - report: 서버에 있는 값은 확정으로 두고 서버가 비워 둔 필드만 로컬 값으로 채운다(미확정 보충만 허용).
  * - judgement: 서버가 확정했으면 서버 값, 서버가 미확정이고 로컬이 확정했으면 로컬 값이다.
  */
@@ -99,6 +99,18 @@ internal object ConflictMerger {
         // 케이던스 보충도 기기마다 따로 더할 수 있어 양쪽 표본을 합친다.
         if (TrackingSupplementGroup.CADENCE in local.supplementedGroups) {
             merged = merged.copy(cadenceSamples = WatchCadenceMerge.union(theirs.cadenceSamples, mine.cadenceSamples))
+        }
+        val serverEvaluation = theirs.fatigueEvaluation
+        val localEvaluation = mine.fatigueEvaluation
+        // 411: 같은 최초 평가·심박 집합으로 계산한 결과만 보존한다. 다른 기기 표본이 추가됐다면 오래된 재계산을 얹지 않는다.
+        if (TrackingSupplementGroup.HEART_RATE in local.supplementedGroups &&
+            serverEvaluation != null && localEvaluation != null && !mineHeartRates.isNullOrEmpty() &&
+            serverEvaluation.withHeartRateFrom(localEvaluation) == localEvaluation &&
+            merged.heartRateSamples == WatchSampleMerge.union(emptyList(), mineHeartRates) &&
+            theirs.fatigueSignals.filterNot { it.kind == FatigueSignalKind.DRIFT } ==
+            mine.fatigueSignals.filterNot { it.kind == FatigueSignalKind.DRIFT }
+        ) {
+            merged = merged.copy(fatigueEvaluation = localEvaluation, fatigueSignals = mine.fatigueSignals)
         }
         return merged to (merged != theirs)
     }

@@ -240,7 +240,7 @@ public class RunSyncService {
       }
       case TrackingChange.Replaced r -> {}
       case TrackingChange.Supplemented s -> {
-        groups.add(s.group());
+        groups.addAll(s.groups());
         run.setSupplementedGroups(groups.stream().map(Enum::name).sorted().toArray(String[]::new));
       }
     }

@@ -62,6 +62,15 @@ internal class ChangePuller(
     ): PullResult {
         val cursors = db.syncCursorDao()
         var cursor = cursors.get(userId.toString(), SyncCursorEntity.STREAM_RUNS)?.cursor
+        // 411: 서버 규칙 수정은 run revision을 올리지 않는다. 기존 cursor 뒤만 읽으면 거절됐던 기록을 영영 다시 병합하지 못한다.
+        // 이 오류가 남은 경우만 snapshot을 다시 읽고, 원문 행은 아래의 기존 병합 트랜잭션에서 교체한다.
+        if (db.outboxDao().listHeaders().any {
+                it.kind == OutboxKind.RUN && it.section == OutboxSections.TRACKING &&
+                    it.state == SyncState.CONFLICT && it.lastError == "CONFLICT:INVALID_TRANSITION"
+            }
+        ) {
+            cursor = null
+        }
         var restarted = false
         var resent = false
         // 반영하지 못한 run이 나온 뒤로는 cursor를 저장하지 않는다. 다음 pull이 그 페이지부터 다시 받는다.

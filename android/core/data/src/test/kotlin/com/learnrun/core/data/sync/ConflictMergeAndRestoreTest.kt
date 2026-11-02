@@ -39,6 +39,7 @@ import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.Split
 import com.learnrun.core.domain.model.run.SyncState
 import com.learnrun.core.domain.model.run.Tracking
+import com.learnrun.core.domain.model.run.TrackingSupplementGroup
 import com.learnrun.core.domain.port.CompletionOrigin
 import com.learnrun.core.domain.port.RunCompleted
 import com.learnrun.core.domain.port.TrackingSupplement
@@ -255,6 +256,91 @@ class ConflictMergeAndRestoreTest {
             assertEquals(listOf(0, 1), merged.map { it.seq })
             assertEquals(server.run(other.id.value).tracking, stored(other.id).tracking.toDto())
         }
+
+    @Test
+    fun `411 서버 revision이 그대로여도 이전에 거절된 tracking을 다시 읽고 병합해 전송한다`() =
+        runTest {
+            val other = maintenance()
+            server.put(other.toServerDto())
+            coordinator.syncNow()
+            val sample = HeartRateSample(0, other.startedAt.plusSeconds(60), 142, true, HeartRateSource.WATCH_RETRY)
+            runs.supplementTracking(other.id, TrackingSupplement.HeartRate(listOf(sample)))
+            val row = account.outbox().single()
+            account.db.outboxDao().update(
+                row.copy(state = SyncState.CONFLICT, attempts = 1, lastError = "CONFLICT:INVALID_TRANSITION"),
+            )
+            // cursor는 이미 이 run을 지났다. 서버 배포만으로는 run 변경분이 새로 생기지 않는다.
+            coordinator.syncNow()
+
+            assertTrue(account.outbox().isEmpty())
+            assertEquals(SyncState.SYNCED, stored(other.id).syncState)
+            assertEquals(listOf(sample), stored(other.id).tracking.heartRateSamples)
+            assertEquals(stored(other.id).tracking.toDto(), server.run(other.id.value).tracking)
+            assertNotEquals(
+                row.mutationId,
+                server.mutations
+                    .last()
+                    .mutationId
+                    .toString(),
+            )
+        }
+
+    @Test
+    fun `411 피로 재계산은 같은 최초 평가와 심박 집합일 때만 병합에서 보존한다`() {
+        val other = maintenance()
+        val evaluation = sample(SampleScenario.FATIGUE).mapNotNull { it.tracking.fatigueEvaluation }.first()
+        val live = HeartRateSample(0, other.startedAt.plusSeconds(60), 140, true, HeartRateSource.WATCH_LIVE)
+        val retry = HeartRateSample(1, other.startedAt.plusSeconds(120), 145, true, HeartRateSource.WATCH_RETRY)
+        val serverRecord = other.copy(tracking = other.tracking.copy(heartRateSamples = listOf(live), fatigueEvaluation = evaluation))
+        val recalculated = evaluation.copy(decouplingPct = 8.0, driftDetected = true)
+        val local =
+            serverRecord.copy(
+                tracking = serverRecord.tracking.copy(heartRateSamples = listOf(live, retry), fatigueEvaluation = recalculated),
+                supplementedGroups = setOf(TrackingSupplementGroup.HEART_RATE),
+            )
+        val merged = ConflictMerger.merge(local, serverRecord, setOf(RunSection.TRACKING))
+        assertEquals(recalculated, merged.record.tracking.fatigueEvaluation)
+        assertEquals(listOf(live, retry), merged.record.tracking.heartRateSamples)
+        assertTrue(RunSection.TRACKING in merged.resend)
+
+        val differentEvaluation =
+            local.copy(
+                tracking =
+                    local.tracking.copy(
+                        fatigueEvaluation = recalculated.copy(evaluatedAt = recalculated.evaluatedAt.plusSeconds(1)),
+                    ),
+            )
+        assertEquals(
+            evaluation,
+            ConflictMerger
+                .merge(
+                    differentEvaluation,
+                    serverRecord,
+                    setOf(RunSection.TRACKING),
+                ).record.tracking.fatigueEvaluation,
+        )
+
+        val newerServer =
+            serverRecord.copy(
+                tracking =
+                    serverRecord.tracking.copy(
+                        heartRateSamples =
+                            listOf(
+                                live,
+                                HeartRateSample(1, other.startedAt.plusSeconds(180), 148, true, HeartRateSource.WATCH_RETRY),
+                            ),
+                    ),
+            )
+        assertEquals(
+            evaluation,
+            ConflictMerger
+                .merge(
+                    local,
+                    newerServer,
+                    setOf(RunSection.TRACKING),
+                ).record.tracking.fatigueEvaluation,
+        )
+    }
 
     @Test
     fun `이 기기가 다시 계산한 구간 심박 비율은 다른 기기 심박 보충과 합쳐 서버에 다시 보낸다`() =
