@@ -1,6 +1,9 @@
 package com.learnrun.core.designsystem.component.diorama
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -16,8 +19,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -29,15 +34,18 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
@@ -49,7 +57,9 @@ import com.learnrun.core.designsystem.component.PreviewScreen
 import com.learnrun.core.designsystem.component.floating
 import com.learnrun.core.designsystem.component.keycap
 import com.learnrun.core.designsystem.theme.Keycap
+import com.learnrun.core.designsystem.theme.LearnRunMotion
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.designsystem.theme.ZonePalette
 import java.util.Collections
 import java.util.IdentityHashMap
 import kotlin.math.max
@@ -105,6 +115,18 @@ enum class StageIslandsLayout {
     FOCUS,
 }
 
+/**
+ * 섬을 끌어 한 단계 위를 가운데 둔 장면으로 옮겨 가는 중일 때의 도착 장면. [center]·[previous]·[next]가 도착 장면의 섬이고,
+ * [progress]는 0(지금 장면)~1(도착 장면) 사이 진행률이다. 매 프레임 바뀌므로 그리기·배치 단계에서만 읽는다.
+ */
+@Immutable
+class StageIslandsShift(
+    val center: StageIslandSpec,
+    val previous: StageIslandSpec?,
+    val next: StageIslandSpec?,
+    val progress: () -> Float,
+)
+
 object StageIslandsDefaults {
     /** 섬 세 개와 노드·이름표가 알아볼 만한 크기로 들어가는 가장 낮은 띠 높이. */
     val MinHeight: Dp = 200.dp
@@ -112,9 +134,11 @@ object StageIslandsDefaults {
 
 /**
  * 홈 디오라마. 화면 전체 크기로 깔고, [bandTop]~[bandBottom] 띠 안에 가운데 섬을 크게, 왼쪽 아래·오른쪽 위 섬을 작게 두어
- * 하늘길로 잇는다. 섬마다 받침대 위에 [StageNode]를 세우고 [label]을 이름표로 단다. 이름표 글자색은 [LocalContentColor]로 받는다.
+ * 하늘길로 잇는다. 섬마다 받침대 위에 [StageNode]를 세우고 [label]을 이름표로 단다([labeled]가 false인 자리는 달지 않는다). 이름표 글자색은 [LocalContentColor]로 받는다.
  * [selected]가 있으면 그 섬만 남기고 화면 가로 가운데로 옮겨 노드 윗면이 [selectedTop]에 오게 한다(단계 시트).
  * 다른 섬·하늘길·구름과 이름표·추천 알약은 흐리게 지운다. 섬 전체는 위아래로 천천히 떠 있다.
+ * [shift]가 있으면 섬마다 지금 자리에서 도착 장면의 자리로 진행률만큼 옮기고 키운다. 화면 밖으로 나가는 섬과 새로 들어오는 섬은
+ * 하늘길 바깥쪽에서 작아지며 흐려진다. 옮기는 동안에는 이름표·깃발·추천 알약을 그리지 않고 노드도 누를 수 없다.
  * 원본은 홈 4안 화면 소스의 `L`(첫 화면)과 `lay`·`extent`(안내 카드가 있는 화면) 배치다.
  */
 @Composable
@@ -131,10 +155,12 @@ fun StageIslands(
     selected: StageIslandRole? = null,
     selectedTop: Dp = Dp.Unspecified,
     ring: StageIslandRole? = null,
+    shift: StageIslandsShift? = null,
     contentDescription: String? = null,
     onNodeClick: ((StageIslandRole) -> Unit)? = null,
     nodeModifier: (StageIslandRole) -> Modifier = { Modifier },
     onAnchor: ((StageIslandAnchor) -> Unit)? = null,
+    labeled: (StageIslandRole) -> Boolean = { true },
     label: @Composable (role: StageIslandRole) -> Unit,
 ) {
     val islands =
@@ -153,19 +179,40 @@ fun StageIslands(
         val height = (if (constraints.hasBoundedHeight) maxHeight else StageIslandsDefaults.MinHeight).value.toDouble()
         val top = bandTop.value.toDouble()
         val bottom = if (bandBottom == Dp.Unspecified) height else bandBottom.value.toDouble()
+        // 끌어서 앞뒤로 오가면 같은 장면을 다시 쓰므로 최근 장면을 기억해 둔다. 섬 상태·깃발·화면 크기·배치가 모두 키다.
+        val cache = remember { SceneCache() }
+        val bandBottom = max(top + StageIslandsDefaults.MinHeight.value, bottom)
         val scene =
             remember(models, islands, width, top, bottom, layout, pickRole, currentStage) {
-                layoutIslands(
-                    islands,
-                    models,
-                    width,
-                    top,
-                    max(top + StageIslandsDefaults.MinHeight.value, bottom),
-                    layout,
-                    pickRole,
-                    currentStage,
-                )
+                cache.get(SceneKey(islands, width, top, bandBottom, layout, pickRole, currentStage)) {
+                    layoutIslands(islands, models, width, top, bandBottom, layout, pickRole, currentStage)
+                }
             }
+        if (shift != null) {
+            val target =
+                remember(shift.center, shift.previous, shift.next, width, top, bottom, layout, currentStage) {
+                    val arrival =
+                        buildList {
+                            shift.previous?.let { add(StageIslandRole.PREVIOUS to it) }
+                            add(StageIslandRole.CURRENT to shift.center)
+                            shift.next?.let { add(StageIslandRole.NEXT to it) }
+                        }
+                    cache.get(SceneKey(arrival, width, top, bandBottom, layout, null, currentStage)) {
+                        layoutIslands(
+                            arrival,
+                            arrival.associate { (_, spec) -> spec.stage to (models[spec.stage] ?: islandModel(spec.stage)) },
+                            width,
+                            top,
+                            bandBottom,
+                            layout,
+                            null,
+                            currentStage,
+                        )
+                    }
+                }
+            ShiftedIslands(scene, target, shift.progress)
+            return@BoxWithConstraints
+        }
         // 시트가 닫혀 제자리로 돌아가는 동안에도 고른 섬을 따로 그리도록 마지막으로 고른 섬을 남긴다.
         var focused by remember { mutableStateOf<StageIslandRole?>(null) }
         if (selected != null) focused = selected
@@ -201,6 +248,18 @@ fun StageIslands(
             }
         }
         val showLabels = focused == null
+        // 이름표·깃발·추천 알약은 정지 화면에 들어올 때(끌기를 멈추거나 시트를 닫을 때) 지금 섬부터 차례로 떠오른다.
+        val reveal = remember { Animatable(0f) }
+        val revealMillis = motion.enter.durationMillis + REVEAL_ORDER_MAX * motion.staggerMillis
+        LaunchedEffect(showLabels) {
+            if (showLabels) {
+                reveal.snapTo(0f)
+                reveal.animateTo(1f, tween(revealMillis, easing = LinearEasing))
+            } else {
+                reveal.snapTo(0f)
+            }
+        }
+        val labelOffset = with(LocalDensity.current) { motion.labelEnterOffset.toPx() }
         // 고른 섬은 따로 그리고, 나머지(다른 섬·하늘길·구름·빛)는 한 장으로 흐린다.
         val rest =
             remember(scene, focusSlot) {
@@ -238,7 +297,9 @@ fun StageIslands(
                             modifier = Modifier.layoutId(SlotPart(slot.role, Part.NODE)).then(nodeModifier(slot.role)),
                             onClick = onNodeClick?.let { click -> { click(slot.role) } },
                         )
-                        if (showLabels && !(layout == StageIslandsLayout.FOCUS && slot.role == StageIslandRole.PREVIOUS)) {
+                        if (showLabels && labeled(slot.role) &&
+                            !(layout == StageIslandsLayout.FOCUS && slot.role == StageIslandRole.PREVIOUS)
+                        ) {
                             IslandLabel(slot.state, Modifier.layoutId(SlotPart(slot.role, Part.LABEL))) { label(slot.role) }
                         }
                         if (slot.flags > 0) {
@@ -273,7 +334,11 @@ fun StageIslands(
                                 } else {
                                     max(EDGE, t.x - d * PICK_SIDE - w - PICK_GAP) to (t.y - d * PICK_SIDE - PICK_SIDE_DY)
                                 }
-                            placeable.place((x * px).roundToInt(), (y * px).roundToInt())
+                            val p = revealOf(reveal.value, slot.role, revealMillis, motion)
+                            placeable.placeWithLayer(
+                                (x * px).roundToInt(),
+                                (y * px).roundToInt(),
+                            ) { popIn(p, labelOffset, motion.labelEnterScale) }
                             return@forEach
                         }
                         val part = id as SlotPart
@@ -295,12 +360,23 @@ fun StageIslands(
 
                             Part.LABEL -> {
                                 val (x, y) = labelPosition(slot, w, layout)
-                                put(x.coerceIn(EDGE, max(EDGE, widthDp - w - EDGE)), y)
+                                val p = revealOf(reveal.value, slot.role, revealMillis, motion)
+                                placeable.placeWithLayer(
+                                    (x.coerceIn(EDGE, max(EDGE, widthDp - w - EDGE)) * px).roundToInt(),
+                                    (y * px).roundToInt(),
+                                ) { popIn(p, labelOffset, motion.labelEnterScale) }
                             }
 
                             Part.FLAG -> {
                                 val r = NODE_DIAMETER.getValue(slot.state) / 2
-                                put(c.x + (r + FLAG_RIGHT) * slot.nodeScale - FLAG_BOX_WIDTH, c.y - (r + FLAG_TOP) * slot.nodeScale)
+                                val x = c.x + (r + FLAG_RIGHT) * slot.nodeScale - FLAG_BOX_WIDTH
+                                val y = c.y - (r + FLAG_TOP) * slot.nodeScale
+                                // 시트가 열려 이름표를 숨기는 동안에는 깃발을 그대로 둔다.
+                                val p = if (showLabels) revealOf(reveal.value, slot.role, revealMillis, motion) else 1f
+                                placeable.placeWithLayer(((x + sx) * px).roundToInt(), ((y + sy) * px).roundToInt()) {
+                                    popIn(p, labelOffset, motion.labelEnterScale)
+                                    alpha *= fade
+                                }
                             }
 
                             Part.RING -> {
@@ -313,6 +389,228 @@ fun StageIslands(
         }
     }
 }
+
+/** 장면을 가르는 값 전부. 하나라도 다르면 다른 장면이다. */
+private data class SceneKey(
+    val islands: List<Pair<StageIslandRole, StageIslandSpec>>,
+    val width: Double,
+    val top: Double,
+    val bottom: Double,
+    val layout: StageIslandsLayout,
+    val pick: StageIslandRole?,
+    val currentStage: Int,
+)
+
+/** 최근에 만든 장면 몇 개. 오래 안 쓴 것부터 버려 메모리를 묶어 둔다. 그리기 스레드에서만 쓴다. */
+private class SceneCache {
+    private val scenes =
+        object : LinkedHashMap<SceneKey, IslandScene>(SCENE_CACHE_SIZE + 1, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<SceneKey, IslandScene>) = size > SCENE_CACHE_SIZE
+        }
+
+    fun get(
+        key: SceneKey,
+        build: () -> IslandScene,
+    ): IslandScene = scenes.getOrPut(key, build)
+}
+
+// 앞뒤 몇 단계를 오가는 동안 쓰는 장면 수(가운데 단계 하나당 정지·옮기는 중 장면이 하나씩)
+private const val SCENE_CACHE_SIZE = 8
+
+// 떠오르는 순서: 지금 섬, 오른쪽 위 섬, 왼쪽 아래 섬. 가장 늦은 순서 번호.
+private const val REVEAL_ORDER_MAX = 2
+
+private fun revealOrder(role: StageIslandRole) =
+    when (role) {
+        StageIslandRole.CURRENT -> 0
+        StageIslandRole.NEXT -> 1
+        StageIslandRole.PREVIOUS -> 2
+    }
+
+/** 전체 진행률 [t](0~1, 선형)에서 [role] 자리 요소의 진행률. 순서만큼 늦게 시작해 진입 이징으로 [LearnRunMotion.enter] 동안 나타난다. */
+private fun revealOf(
+    t: Float,
+    role: StageIslandRole,
+    totalMillis: Int,
+    motion: LearnRunMotion,
+): Float {
+    val elapsed = t * totalMillis - revealOrder(role) * motion.staggerMillis
+    return motion.enter.easing.transform((elapsed / motion.enter.durationMillis).coerceIn(0f, 1f))
+}
+
+/** 진행률 [p]만큼 아래에서 [offset]px 올라오며 [scale]배에서 원래 크기로 커지고 선명해진다. */
+private fun GraphicsLayerScope.popIn(
+    p: Float,
+    offset: Float,
+    scale: Float,
+) {
+    alpha = p
+    translationY = (1f - p) * offset
+    val k = scale + (1f - scale) * p
+    scaleX = k
+    scaleY = k
+}
+
+/** 옮기는 중 한 단계 섬의 자리: 그림 기준점, 크기, 노드 배율, 투명도. */
+private class IslandPose(
+    val anchor: GenPt,
+    val unit: Double,
+    val nodeScale: Double,
+    val alpha: Float,
+)
+
+/** 두 장면 사이에서 한 단계 섬이 움직이는 길. [versions]는 그릴 그림(지금 장면 것, 도착 장면 것 순서)이다. */
+private class ShiftTrack(
+    val stage: Int,
+    val versions: List<IslandSlot>,
+    val from: IslandPose,
+    val to: IslandPose,
+) {
+    val base = versions.first()
+
+    fun at(t: Float) =
+        IslandPose(
+            lerpPt(from.anchor, to.anchor, t.toDouble()),
+            from.unit + (to.unit - from.unit) * t,
+            from.nodeScale + (to.nodeScale - from.nodeScale) * t,
+            from.alpha + (to.alpha - from.alpha) * t,
+        )
+}
+
+private fun IslandSlot.pose() = IslandPose(anchor, unit, nodeScale.toDouble(), 1f)
+
+/** 장면 가장자리 섬([edge])보다 하늘길 바깥쪽으로 더 나가 작아지고 사라지는 자리. */
+private fun vanishPose(
+    edge: IslandSlot?,
+    center: IslandSlot,
+    fallback: IslandSlot,
+): IslandPose {
+    if (edge == null) return IslandPose(fallback.anchor, fallback.unit, fallback.nodeScale.toDouble(), 0f)
+    val dx = (edge.anchor.x - center.anchor.x) * VANISH_SHIFT
+    val dy = (edge.anchor.y - center.anchor.y) * VANISH_SHIFT
+    val away = GenPt(edge.anchor.x + dx, edge.anchor.y + dy)
+    return IslandPose(away, edge.unit * VANISH_SCALE, edge.nodeScale * VANISH_SCALE, 0f)
+}
+
+private fun shiftTracks(
+    from: IslandScene,
+    to: IslandScene,
+): List<ShiftTrack> {
+    val fromCenter = from.slots.first { it.role == StageIslandRole.CURRENT }
+    val toCenter = to.slots.first { it.role == StageIslandRole.CURRENT }
+    val stages = (from.slots + to.slots).map { it.stage }.distinct().sortedDescending()
+    return stages.map { stage ->
+        val a = from.slots.firstOrNull { it.stage == stage }
+        val b = to.slots.firstOrNull { it.stage == stage }
+        val exists = requireNotNull(a ?: b)
+        ShiftTrack(
+            stage,
+            listOfNotNull(a, b),
+            a?.pose() ?: vanishPose(from.slots.firstOrNull { it.role == StageIslandRole.NEXT }, fromCenter, exists),
+            b?.pose() ?: vanishPose(to.slots.firstOrNull { it.role == StageIslandRole.PREVIOUS }, toCenter, exists),
+        )
+    }
+}
+
+/** 장면에서 섬 그림을 뺀 나머지(구름·빛·하늘길·돌조각·행성). */
+private fun sceneDecor(scene: IslandScene): List<IslandShape> {
+    val own = Collections.newSetFromMap(IdentityHashMap<IslandShape, Boolean>())
+    scene.slots.forEach { own.addAll(it.drawing.shapes) }
+    return scene.shapes.filterNot { it in own }
+}
+
+/**
+ * [from] 장면에서 [to] 장면으로 [progress]만큼 옮겨 간 모습. 섬 그림은 섬마다 자기 layer에 한 번만 기록하고,
+ * 옮기기·키우기·흐리기는 layer 속성으로만 바꿔 끄는 동안 path를 다시 기록하지 않는다.
+ * 두 장면에 다 있는 섬은 지금 장면 그림 위에 도착 장면 그림(자세히 그린 정도가 다를 수 있다)을 진행률만큼 겹쳐 바꾼다.
+ */
+@Composable
+private fun ShiftedIslands(
+    from: IslandScene,
+    to: IslandScene,
+    progress: () -> Float,
+) {
+    val tracks = remember(from, to) { shiftTracks(from, to) }
+    val fromDecor = remember(from) { sceneDecor(from) }
+    val toDecor = remember(to) { sceneDecor(to) }
+    Box(Modifier.fillMaxSize().floating()) {
+        Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - progress().coerceIn(0f, 1f) }) {
+            val px = density
+            withTransform({ scale(px, px, pivot = Offset.Zero) }) { drawIslandShapes(fromDecor) }
+        }
+        Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = progress().coerceIn(0f, 1f) }) {
+            val px = density
+            withTransform({ scale(px, px, pivot = Offset.Zero) }) { drawIslandShapes(toDecor) }
+        }
+        tracks.forEach { track ->
+            track.versions.forEachIndexed { index, slot ->
+                key(track.stage, index) {
+                    Canvas(
+                        Modifier.fillMaxSize().graphicsLayer {
+                            val t = progress().coerceIn(0f, 1f)
+                            val pose = track.at(t)
+                            val k = (pose.unit / slot.unit).toFloat()
+                            transformOrigin = TransformOrigin(0f, 0f)
+                            scaleX = k
+                            scaleY = k
+                            translationX = (pose.anchor.x - k * slot.anchor.x).toFloat().dp.toPx()
+                            translationY = (pose.anchor.y - k * slot.anchor.y).toFloat().dp.toPx()
+                            // 두 번째 그림(도착 장면 것)은 진행률만큼 덮어 바꾼다.
+                            alpha = pose.alpha * if (index == 0) 1f else t * t * (3 - 2 * t)
+                        },
+                    ) {
+                        val px = density
+                        withTransform({ scale(px, px, pivot = Offset.Zero) }) { drawIslandShapes(slot.drawing.shapes) }
+                    }
+                }
+            }
+        }
+        Layout(
+            modifier = Modifier.fillMaxSize(),
+            content = {
+                tracks.forEach { track ->
+                    StageNode(
+                        stage = track.stage,
+                        state = track.base.state,
+                        scale = track.base.nodeScale,
+                        modifier = Modifier.layoutId(track.stage),
+                    )
+                }
+            },
+        ) { measurables, constraints ->
+            val loose = Constraints(maxWidth = constraints.maxWidth, maxHeight = constraints.maxHeight)
+            val px = density.toDouble()
+            val placeables = measurables.map { it.layoutId as Int to it.measure(loose) }
+            val t = progress().coerceIn(0f, 1f)
+            layout(constraints.maxWidth, constraints.maxHeight) {
+                placeables.forEach { (stage, placeable) ->
+                    val track = tracks.first { it.stage == stage }
+                    val base = track.base
+                    val pose = track.at(t)
+                    val k = pose.unit / base.unit
+                    // 노드는 섬 윗면 위에 서므로 윗면 점을 섬과 같이 옮기고, 노드 크기는 두 자리의 노드 배율 사이로 바꾼다.
+                    val topX = pose.anchor.x + k * (base.drawing.top.x - base.anchor.x)
+                    val topY = pose.anchor.y + k * (base.drawing.top.y - base.anchor.y)
+                    val diameter = NODE_DIAMETER.getValue(base.state) * pose.nodeScale
+                    val cy = topY - diameter / 2 + NODE_SINK
+                    val ratio = (pose.nodeScale / base.nodeScale).toFloat()
+                    placeable.placeWithLayer(
+                        ((topX * px) - placeable.width / 2.0).roundToInt(),
+                        ((cy * px) - placeable.height / 2.0).roundToInt(),
+                    ) {
+                        scaleX = ratio
+                        scaleY = ratio
+                        alpha = pose.alpha
+                    }
+                }
+            }
+        }
+    }
+}
+
+// 화면 밖으로 나가거나 들어오는 섬: 가장자리 섬에서 하늘길 바깥쪽으로 이만큼(가운데까지 거리의 배수) 더 가며 이만큼 작아진다.
+private const val VANISH_SHIFT = 0.7
+private const val VANISH_SCALE = 0.6
 
 private enum class Part { NODE, LABEL, FLAG, RING }
 
@@ -487,78 +785,94 @@ private fun FocusRing(
 /**
  * 지형 하늘 바탕. 지형 하늘색 세 단계 아래로 화면 바닥색을 잇고, 왼쪽 위에 햇빛(우주는 보랏빛)을 둔다. 우주는 별을 뿌린다.
  * 지형은 [stage]로 고른다. [bleedBottom]이면 바닥색을 아래로 더 칠해 하단 메뉴 뒤까지 하늘이 이어지게 한다.
+ * [blendStage]가 있으면 그 단계의 하늘을 [blend](0~1, 그리기 단계에서만 읽는다)만큼 위에 겹친다. 섬을 끌어 지형 경계를 넘을 때 쓴다.
  */
 @Composable
 fun ZoneSky(
     stage: Int,
     modifier: Modifier = Modifier,
     bleedBottom: Boolean = false,
+    blendStage: Int? = null,
+    blend: () -> Float = { 0f },
     content: @Composable BoxScope.() -> Unit,
 ) {
     val zones = LearnRunTheme.zones
     val palette = zones.forStage(stage)
-    val dark = palette == zones.all.last()
+    val other = blendStage?.let(zones::forStage)?.takeIf { it != palette }
     Box(
         modifier =
             modifier.drawBehind {
-                // 하단 메뉴 뒤까지 하늘이 이어지면 그라데이션을 메뉴 뒤 절반까지 늘린다(시안 바닥 하늘색에 맞춘 길이).
-                val bleed = if (bleedBottom) SKY_BLEED.dp.toPx() else 0f
-                val skyEnd = size.height + bleed / 2
-                val sky =
-                    if (dark) {
-                        Brush.verticalGradient(
-                            0f to palette.skyTop,
-                            0.48f to palette.skyMiddle,
-                            0.76f to palette.skyHorizon,
-                            1f to SKY_BOTTOM_DARK,
-                            endY = skyEnd,
-                        )
-                    } else {
-                        Brush.verticalGradient(
-                            0f to palette.skyTop,
-                            0.4f to palette.skyMiddle,
-                            0.7f to palette.skyHorizon,
-                            1f to SKY_BOTTOM_LIGHT,
-                            endY = skyEnd,
-                        )
-                    }
-                drawRect(sky, size = Size(size.width, size.height + bleed))
-                val glowCenter = Offset(GLOW_X.dp.toPx(), GLOW_Y.dp.toPx())
-                val glowRadius = GLOW_RADIUS.dp.toPx()
-                val glow =
-                    if (dark) {
-                        Brush.radialGradient(
-                            0f to SPACE_GLOW,
-                            0.3f to SPACE_GLOW.copy(alpha = 0.12f),
-                            0.56f to Color.Transparent,
-                            center = glowCenter,
-                            radius = glowRadius,
-                        )
-                    } else {
-                        // 시안 캡처에서 잰 햇빛 퍼짐: 가운데에서 멀어질수록 천천히 옅어진다.
-                        Brush.radialGradient(
-                            0f to SUN_GLOW.copy(alpha = 0.95f),
-                            0.2f to SUN_GLOW.copy(alpha = 0.72f),
-                            0.4f to SUN_GLOW.copy(alpha = 0.42f),
-                            0.56f to SUN_GLOW.copy(alpha = 0.27f),
-                            0.85f to Color.Transparent,
-                            center = glowCenter,
-                            radius = glowRadius,
-                        )
-                    }
-                drawCircle(glow, glowRadius, glowCenter)
-                if (dark) {
-                    val sx = size.width / DESIGN_WIDTH.dp.toPx()
-                    for (i in 0 until STAR_COUNT) {
-                        val x = ((i * 97 + 13) % DESIGN_WIDTH).dp.toPx() * sx
-                        val y = ((i * 53 + 7) % STAR_FIELD_HEIGHT).dp.toPx()
-                        val r = (0.6f + (i % 4) * 0.35f).dp.toPx()
-                        drawCircle(Color.White, r, Offset(x, y), alpha = 0.35f + (i % 5) * 0.12f)
-                    }
+                drawZoneSky(palette, palette == zones.all.last(), bleedBottom, 1f)
+                if (other != null) {
+                    val b = blend().coerceIn(0f, 1f)
+                    if (b > 0f) drawZoneSky(other, other == zones.all.last(), bleedBottom, b)
                 }
             },
         content = content,
     )
+}
+
+private fun DrawScope.drawZoneSky(
+    palette: ZonePalette,
+    dark: Boolean,
+    bleedBottom: Boolean,
+    alpha: Float,
+) {
+    // 하단 메뉴 뒤까지 하늘이 이어지면 그라데이션을 메뉴 뒤 절반까지 늘린다(시안 바닥 하늘색에 맞춘 길이).
+    val bleed = if (bleedBottom) SKY_BLEED.dp.toPx() else 0f
+    val skyEnd = size.height + bleed / 2
+    val sky =
+        if (dark) {
+            Brush.verticalGradient(
+                0f to palette.skyTop,
+                0.48f to palette.skyMiddle,
+                0.76f to palette.skyHorizon,
+                1f to SKY_BOTTOM_DARK,
+                endY = skyEnd,
+            )
+        } else {
+            Brush.verticalGradient(
+                0f to palette.skyTop,
+                0.4f to palette.skyMiddle,
+                0.7f to palette.skyHorizon,
+                1f to SKY_BOTTOM_LIGHT,
+                endY = skyEnd,
+            )
+        }
+    drawRect(sky, size = Size(size.width, size.height + bleed), alpha = alpha)
+    val glowCenter = Offset(GLOW_X.dp.toPx(), GLOW_Y.dp.toPx())
+    val glowRadius = GLOW_RADIUS.dp.toPx()
+    val glow =
+        if (dark) {
+            Brush.radialGradient(
+                0f to SPACE_GLOW,
+                0.3f to SPACE_GLOW.copy(alpha = 0.12f),
+                0.56f to Color.Transparent,
+                center = glowCenter,
+                radius = glowRadius,
+            )
+        } else {
+            // 시안 캡처에서 잰 햇빛 퍼짐: 가운데에서 멀어질수록 천천히 옅어진다.
+            Brush.radialGradient(
+                0f to SUN_GLOW.copy(alpha = 0.95f),
+                0.2f to SUN_GLOW.copy(alpha = 0.72f),
+                0.4f to SUN_GLOW.copy(alpha = 0.42f),
+                0.56f to SUN_GLOW.copy(alpha = 0.27f),
+                0.85f to Color.Transparent,
+                center = glowCenter,
+                radius = glowRadius,
+            )
+        }
+    drawCircle(glow, glowRadius, glowCenter, alpha = alpha)
+    if (dark) {
+        val sx = size.width / DESIGN_WIDTH.dp.toPx()
+        for (i in 0 until STAR_COUNT) {
+            val x = ((i * 97 + 13) % DESIGN_WIDTH).dp.toPx() * sx
+            val y = ((i * 53 + 7) % STAR_FIELD_HEIGHT).dp.toPx()
+            val r = (0.6f + (i % 4) * 0.35f).dp.toPx()
+            drawCircle(Color.White, r, Offset(x, y), alpha = (0.35f + (i % 5) * 0.12f) * alpha)
+        }
+    }
 }
 
 // ---- 배치 ----
@@ -572,6 +886,24 @@ internal class IslandSlot(
     val nodeCenter: GenPt,
     val nodeScale: Float,
     val unit: Double,
+    // 섬 그림의 기준점. 그림은 이 점을 중심으로 [unit]에 비례해 커지므로 다른 자리로 옮길 때 이 점과 [unit]으로 변환한다.
+    val anchor: GenPt,
+)
+
+/** 같은 섬을 ([dx], [dy])만큼 옮긴 사본. */
+internal fun IslandSlot.moved(
+    dx: Double,
+    dy: Double,
+) = IslandSlot(
+    role,
+    stage,
+    state,
+    flags,
+    drawing.moved(dx, dy),
+    GenPt(nodeCenter.x + dx, nodeCenter.y + dy),
+    nodeScale,
+    unit,
+    GenPt(anchor.x + dx, anchor.y + dy),
 )
 
 internal class IslandScene(
@@ -722,14 +1054,17 @@ private fun layoutIslands(
     val center = islands.first { it.first == StageIslandRole.CURRENT }.second
     val hasNext = islands.any { it.first == StageIslandRole.NEXT }
 
-    fun lay(
+    fun layAt(
         k: Double,
         m: (GenPt) -> GenPt,
+        centerShift: GenPt,
     ): List<IslandSlot> {
         val placed =
             islands.map { (role, spec) ->
                 val spot = spots.getValue(role)
-                Placed(role, spec, m(GenPt(spot.x, spot.y)), spot.a * k, spot)
+                val at = m(GenPt(spot.x, spot.y))
+                val shifted = if (role == StageIslandRole.CURRENT) GenPt(at.x + centerShift.x, at.y + centerShift.y) else at
+                Placed(role, spec, shifted, spot.a * k, spot)
             }
         return placed.map { q ->
             val model = models.getValue(q.spec.stage)
@@ -775,8 +1110,38 @@ private fun layoutIslands(
                 GenPt(drawing.top.x, drawing.top.y - d / 2 + NODE_SINK),
                 scale.toFloat(),
                 q.a,
+                q.at,
             )
         }
+    }
+
+    // 섬 그림 범위의 가운데. 지금 섬은 크고 바위가 아래로 길어 기준점보다 눈에 보이는 중심이 아래에 있다.
+    fun visualCenter(slot: IslandSlot): GenPt {
+        val bounds =
+            slot.drawing.shapes
+                .filter { it.measured }
+                .map { it.path.getBounds() }
+        return GenPt(
+            (bounds.minOf { it.left } + bounds.maxOf { it.right }) / 2.0,
+            (bounds.minOf { it.top } + bounds.maxOf { it.bottom }) / 2.0,
+        )
+    }
+
+    // 지난·다음 섬이 다 있으면 지금 섬의 눈에 보이는 중심을 두 섬 중심의 한가운데로 옮겨, 양쪽 섬까지 거리가 같아 보이게 한다.
+    // 지금 섬은 다시 생성하지 않고 그린 그림을 그대로 옮긴다(섬 위 길 방향은 옮기기 전 이웃 위치 기준이라 거의 같다).
+    fun lay(
+        k: Double,
+        m: (GenPt) -> GenPt,
+    ): List<IslandSlot> {
+        val first = layAt(k, m, GenPt(0.0, 0.0))
+        val prev = first.firstOrNull { it.role == StageIslandRole.PREVIOUS } ?: return first
+        val next = first.firstOrNull { it.role == StageIslandRole.NEXT } ?: return first
+        val c = visualCenter(first.first { it.role == StageIslandRole.CURRENT })
+        val p = visualCenter(prev)
+        val n = visualCenter(next)
+        val dx = (p.x + n.x) / 2 - c.x
+        val dy = (p.y + n.y) / 2 - c.y
+        return first.map { if (it.role == StageIslandRole.CURRENT) it.moved(dx, dy) else it }
     }
 
     // 그린 결과의 범위: 섬 모양, 노드 꼭대기, 추천 알약, 지금 단계 이름표 아래
@@ -802,6 +1167,7 @@ private fun layoutIslands(
     }
 
     val k: Double
+    var openSlots: List<IslandSlot>? = null
     val m: (GenPt) -> GenPt
     if (layout == StageIslandsLayout.OPEN) {
         // 띠가 낮아져도(오프라인 배너 등) 섬을 덜 줄인다. 넘치는 아래쪽은 하단 메뉴 뒤로 들어간다.
@@ -809,7 +1175,15 @@ private fun layoutIslands(
         k = minOf(width / (DESIGN_CENTER * 2), if (fit >= OPEN_FULL_SCALE) 1.0 else fit)
         // 시안(202:2)은 띠가 낮아져도 섬 사이 가로 간격은 그대로 두고 세로 간격과 섬 크기만 줄인다.
         val kx = minOf(width / (DESIGN_CENTER * 2), 1.0)
-        m = { p -> GenPt(width / 2 + (p.x - DESIGN_CENTER) * kx, bandTop + (p.y - OPEN_TOP) * k) }
+        val design = { p: GenPt -> GenPt(width / 2 + (p.x - DESIGN_CENTER) * kx, bandTop + (p.y - OPEN_TOP) * k) }
+        // 시안 자리는 섬이 띠 아래쪽에 몰려 있어, 아래 안내가 없으면 섬이 화면 아래로 쏠려 보인다.
+        // 섬 무리 전체(노드·추천 알약·지금 단계 이름표 포함)를 띠 세로 가운데에 두되, 가장 위 노드·추천 알약이 띠 위로 넘지 않게 한다.
+        val designed = lay(k, design)
+        val e = extent(designed)
+        val dy = max((bandTop + bandBottom) / 2 - (e[0] + e[1]) / 2, bandTop - e[0])
+        m = { p -> design(p).let { GenPt(it.x, it.y + dy) } }
+        // 섬은 다시 생성하지 않고 세로로만 옮긴다.
+        openSlots = designed.map { it.moved(0.0, dy) }
     } else if (layout == StageIslandsLayout.FOCUS) {
         k = minOf(width / (DESIGN_CENTER * 2), (bandBottom - bandTop) / FOCUS_HEIGHT)
         m = { p -> GenPt(width / 2 + (p.x - DESIGN_CENTER) * k, bandTop + (p.y - OPEN_TOP + FOCUS_DROP) * k) }
@@ -823,7 +1197,7 @@ private fun layoutIslands(
     }
     // 장식(구름·돌조각·행성)은 아래 안내 뒤로 숨지 않게 띠 아래쪽에서 멈춘다
     val md = { p: GenPt -> m(p).let { GenPt(it.x, min(it.y, bandBottom - DECOR_BOTTOM_MARGIN)) } }
-    val slots = lay(k, m)
+    val slots = openSlots ?: lay(k, m)
     val zone = models.getValue(center.stage).zone
     val dark = zone == SPACE_ZONE
     val shapes = mutableListOf<IslandShape>()

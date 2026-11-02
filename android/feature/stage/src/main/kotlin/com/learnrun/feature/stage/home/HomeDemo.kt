@@ -22,12 +22,6 @@ internal object HomeDemo {
     /** 첫 측정을 마치면 받는 XP. */
     const val FIRST_MEASUREMENT_XP = 10
 
-    /** 기록 유지·낮은 단계 회차를 끝까지 달리면 받는 XP. */
-    const val MAINTENANCE_XP = "+10"
-
-    /** 기록 도전 회차 XP 범위. */
-    const val CHALLENGE_XP = "+10~20"
-
     /** 기록 도전 통과 기준: 페이스 범위 안에서 달린 시간 비율(%). */
     const val PASS_PERCENT = 70
 

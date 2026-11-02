@@ -27,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -48,9 +49,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -68,6 +71,7 @@ import com.learnrun.core.designsystem.component.diorama.StageIslandSpec
 import com.learnrun.core.designsystem.component.diorama.StageIslands
 import com.learnrun.core.designsystem.component.diorama.StageIslandsDefaults
 import com.learnrun.core.designsystem.component.diorama.StageIslandsLayout
+import com.learnrun.core.designsystem.component.diorama.StageIslandsShift
 import com.learnrun.core.designsystem.component.diorama.StageNodeState
 import com.learnrun.core.designsystem.component.diorama.ZoneSky
 import com.learnrun.core.designsystem.component.enterUp
@@ -90,6 +94,7 @@ import java.text.NumberFormat
 import java.time.LocalDate
 import java.util.Locale
 import java.util.UUID
+import kotlin.math.floor
 import kotlin.math.max
 import com.learnrun.core.designsystem.R as DesignR
 
@@ -160,29 +165,35 @@ fun StageHomeScreen(
     val flags = weekFlags ?: HomeDemo.weekFlags
     val shownProgress = progress ?: HomeDemo.progress
     var sheetStage by rememberSaveable(current) { mutableStateOf<Int?>(null) }
-    var lockedStage by rememberSaveable(current) { mutableStateOf<Int?>(null) }
     var mapOpen by rememberSaveable { mutableStateOf(false) }
     var offlineDismissed by rememberSaveable { mutableStateOf(false) }
     val cardKind = homeCardKind(plan)
     var cardDismissed by rememberSaveable(cardKind, current, plan.weekStart) { mutableStateOf(false) }
     val card = cardKind?.takeUnless { cardDismissed }
+    // 끌어서 볼 수 있는 마지막 단계. 이어지는 사다리는 30단계를 넘을 수 있어 다음 단계까지는 늘 포함한다.
+    // 최고 단계에 닿아 다음 목표가 없으면 지금 단계까지다.
+    val upper = if (plan.challenge is ChallengeAvailability.Available) max(LAST_STAGE, current + 1) else current
+    val browser = rememberStageBrowser(current, upper)
+    val browsing by remember(browser) { derivedStateOf { browser.position != current.toFloat() } }
 
-    val openStage: (Int) -> Unit = { stage ->
-        if (plan.nodeState(stage) == StageNodeState.LOCKED) {
-            sheetStage = null
-            lockedStage = stage
+    // 단계를 고르면 그 단계를 가운데로 옮긴 뒤 시트를 연다. 이미 가운데 멈춰 있으면 바로 연다. 잠긴 단계도 같은 시트를 쓴다.
+    val selectStage: (Int) -> Unit = { stage ->
+        val target = stage.coerceIn(1, upper)
+        if (browser.position == target.toFloat()) {
+            sheetStage = target
         } else {
-            lockedStage = null
-            sheetStage = stage
+            sheetStage = null
+            browser.goTo(target) { sheetStage = target }
         }
     }
-    val covering = sheetStage != null || lockedStage != null || mapOpen
+    val covering = sheetStage != null || mapOpen
     DisposableEffect(covering) {
         StageHomeChrome.coversBottomBar = covering
         onDispose { StageHomeChrome.coversBottomBar = false }
     }
     HomeBackHandler(enabled = sheetStage != null) { sheetStage = null }
-    HomeBackHandler(enabled = lockedStage != null && sheetStage == null) { lockedStage = null }
+    // 다른 단계를 보는 중이면 뒤로 키로 지금 단계에 돌아온다.
+    HomeBackHandler(enabled = browsing && sheetStage == null && !mapOpen) { browser.goTo(current) }
 
     Box(modifier.fillMaxSize()) {
         HomeScene(
@@ -191,13 +202,13 @@ fun StageHomeScreen(
             progress = shownProgress,
             card = card,
             sheetStage = sheetStage,
-            lockedStage = lockedStage,
+            browser = browser,
             offlinePendingUploads = offlinePendingUploads?.takeUnless { offlineDismissed },
             isHomeVisible = isHomeVisible,
-            onStageTap = openStage,
-            onOpenMap = { mapOpen = true },
+            onStageTap = selectStage,
+            // 위 요약 카드: 다른 단계를 보는 중이면 지금 단계로 돌아가고, 지금 단계에 있으면 전체 여정을 연다.
+            onSummaryClick = { if (browsing) browser.goTo(current) else mapOpen = true },
             onCloseSheet = { sheetStage = null },
-            onCloseLocked = { lockedStage = null },
             onDismissCard = { cardDismissed = true },
             onDismissOffline = { offlineDismissed = true },
             onStartRun = onStartRun,
@@ -217,7 +228,9 @@ fun StageHomeScreen(
                 onBack = { mapOpen = false },
                 onStageTap = { stage ->
                     mapOpen = false
-                    openStage(stage)
+                    // 지도가 덮고 있는 동안 고른 단계로 바로 옮겨 두고 그 단계를 연다.
+                    browser.snapTo(stage)
+                    selectStage(stage)
                 },
                 modifier = Modifier.fillMaxSize(),
             )
@@ -232,13 +245,12 @@ private fun HomeScene(
     progress: HomeProgress,
     card: HomeCardKind?,
     sheetStage: Int?,
-    lockedStage: Int?,
+    browser: StageBrowser,
     offlinePendingUploads: Int?,
     isHomeVisible: Boolean,
     onStageTap: (Int) -> Unit,
-    onOpenMap: () -> Unit,
+    onSummaryClick: () -> Unit,
     onCloseSheet: () -> Unit,
-    onCloseLocked: () -> Unit,
     onDismissCard: () -> Unit,
     onDismissOffline: () -> Unit,
     onStartRun: () -> Unit,
@@ -252,21 +264,36 @@ private fun HomeScene(
     val density = LocalDensity.current
     var topHeight by remember { mutableIntStateOf(0) }
     var bottomHeight by remember { mutableIntStateOf(0) }
-    var lockedHeight by remember { mutableIntStateOf(0) }
     var headerHeight by remember { mutableIntStateOf(0) }
-    var anchor by remember { mutableStateOf<StageIslandAnchor?>(null) }
     // 시트가 닫히는 동안에도 내용을 그리도록 마지막 단계를 남긴다.
     var lastSheet by remember { mutableIntStateOf(current) }
     if (sheetStage != null) lastSheet = sheetStage
-    // 지금 단계 주변이 아닌 단계(지도에서 고른 먼 지난 단계, 잠긴 단계)는 그 단계를 가운데 두고 본다.
     val motion = LearnRunTheme.motion
     val bannerAlpha by animateFloatAsState(
         targetValue = if (sheetStage != null) 0f else 1f,
         animationSpec = if (sheetStage != null) motion.exit.tween() else motion.enter.tween(),
         label = "homeBanner",
     )
-    val focus = lockedStage ?: sheetStage?.takeIf { it < current - 1 || it > current + 1 }
-    val center = focus ?: current
+    // 끌어서 보는 단계: 지금 가운데 둔 단계(base)와 다음 단계 쪽으로 옮겨 간 정도. 단계를 넘을 때만 다시 그린다.
+    val upper = browser.upper
+    val base by remember(browser) { derivedStateOf { floor(browser.position).toInt().coerceIn(1, upper) } }
+    val moving by remember(browser) { derivedStateOf { browser.position != floor(browser.position) || browser.dragging } }
+    val center = base
+    val spec = { stage: Int -> islandSpec(plan, stage, flags) }
+    // 다음 단계 쪽으로 옮겨 가는 중이면 한 단계 위를 가운데 둔 장면이 도착점이다. 1단계 앞·마지막 단계 뒤는 고무줄로만 움직인다.
+    val shift =
+        remember(browser, base, upper, plan, flags) {
+            if (base < upper) {
+                StageIslandsShift(
+                    center = spec(base + 1),
+                    previous = spec(base),
+                    next = (base + 2).takeIf { it <= upper }?.let(spec),
+                    progress = { browser.position - base },
+                )
+            } else {
+                null
+            }
+        }.takeIf { moving && browser.position > base }
     val zones = LearnRunTheme.zones
     val dark = zones.forStage(current) == zones.all.last()
     // 상태 표시줄이 낮아도 시안처럼 화면 위 48dp(터치 높이)를 비우고 그 아래에 위 줄을 둔다.
@@ -280,16 +307,20 @@ private fun HomeScene(
     var bottomHasContent by remember { mutableStateOf(false) }
     val bottomPadding = spacing.sm + if (bottomHasContent) navInset else 0.dp
 
-    // 지도에서 고른 먼 단계·잠긴 단계를 가운데 둘 때는 하늘도 그 지형으로 바꾼다.
-    ZoneSky(stage = center, bleedBottom = true, modifier = Modifier.fillMaxSize()) {
+    // 가운데 둔 단계의 지형 하늘을 깔고, 지형 경계를 넘어 옮겨 가는 동안에는 다음 지형 하늘을 섞는다.
+    ZoneSky(
+        stage = center,
+        bleedBottom = true,
+        blendStage = shift?.center?.stage,
+        blend = { browser.position - base },
+        modifier = Modifier.fillMaxSize(),
+    ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val fullHeight = maxHeight
             // 오프라인 배너가 있으면 시안처럼 섬 띠를 배너 바로 아래에 붙인다.
             val bandTop = with(density) { topHeight.toDp() } + if (offlinePendingUploads != null) -spacing.xxs else spacing.xl
             val bottomBlock =
                 when {
-                    lockedStage != null -> with(density) { lockedHeight.toDp() } + LearnRunTheme.sizes.touchTarget + spacing.xs
-
                     // 아래 여백만 있고 안내가 없으면 섬을 띠 전체에 펼친다.
                     bottomHasContent -> with(density) { bottomHeight.toDp() }
 
@@ -309,28 +340,17 @@ private fun HomeScene(
             val bottomMax =
                 (fullHeight - navInset - bandTop - StageIslandsDefaults.MinHeight - spacing.section)
                     .coerceIn((fullHeight - navInset) * BOTTOM_MIN_FRACTION, (fullHeight - navInset) * BOTTOM_MAX_FRACTION)
-            val pick = if (focus == null) pickFor(plan, card) else null
+            // 추천 알약은 지금 단계를 보고 있고 멈춰 있을 때만 단다.
+            val pick = if (base == current && !moving) pickFor(plan, card) else null
+            val stepPx = with(density) { motion.stageSwipeDistance.toPx() }
+            val browseNext = stringResource(R.string.stage_home_browse_next)
+            val browsePrevious = stringResource(R.string.stage_home_browse_previous)
             StageIslands(
-                center = islandSpec(plan, center, flags),
-                previous = (center - 1).takeIf { it >= 1 }?.let { islandSpec(plan, it, flags) },
-                next =
-                    (center + 1)
-                        .takeIf {
-                            if (center ==
-                                current
-                            ) {
-                                plan.challenge is ChallengeAvailability.Available
-                            } else {
-                                it <= max(LAST_STAGE, current + 1)
-                            }
-                        }?.let { islandSpec(plan, it, flags) },
+                center = spec(center),
+                previous = (center - 1).takeIf { it >= 1 }?.let(spec),
+                next = (center + 1).takeIf { it <= upper }?.let(spec),
                 currentStage = current,
-                layout =
-                    when {
-                        lockedStage != null -> StageIslandsLayout.FOCUS
-                        fit -> StageIslandsLayout.FIT
-                        else -> StageIslandsLayout.OPEN
-                    },
+                layout = if (fit) StageIslandsLayout.FIT else StageIslandsLayout.OPEN,
                 bandTop = bandTop,
                 bandBottom =
                     when {
@@ -342,12 +362,34 @@ private fun HomeScene(
                 selected = selectedRole,
                 // 고른 섬은 XP·연속 헤더 바로 아래로 올린다. 헤더를 아직 못 쟀으면 제자리에 둔다.
                 selectedTop = if (headerHeight > 0) topPadding + with(density) { headerHeight.toDp() } + spacing.md else Dp.Unspecified,
-                ring = if (lockedStage != null) StageIslandRole.CURRENT else null,
+                shift = shift,
                 contentDescription = stringResource(R.string.stage_home_islands_description, zones.forStage(center).name, center),
                 onNodeClick = { role -> onStageTap(center + roleOffset(role)) },
                 nodeModifier = { role -> Modifier.testTag(nodeTag(center + roleOffset(role), current)) },
-                onAnchor = { anchor = it },
-                modifier = Modifier.fillMaxSize(),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        // 1단계 앞·마지막 단계 뒤로 넘친 만큼 장면 전체를 하늘길 방향(다음 단계는 오른쪽 위)으로 조금 민다.
+                        .graphicsLayer {
+                            val over = browser.position - browser.position.coerceIn(1f, upper.toFloat())
+                            translationX = -over * stepPx * PATH_X
+                            translationY = over * stepPx * PATH_Y
+                        }.stageSwipe(enabled = sheetStage == null, stepPx = stepPx, browser = browser)
+                        .semantics {
+                            customActions =
+                                listOfNotNull(
+                                    CustomAccessibilityAction(browseNext) {
+                                        browser.goTo(base + 1)
+                                        true
+                                    }.takeIf { base < upper },
+                                    CustomAccessibilityAction(browsePrevious) {
+                                        browser.goTo(base - 1)
+                                        true
+                                    }.takeIf { base > 1 },
+                                )
+                        },
+                // 이름표는 가운데 둔 단계에만 단다. 이웃 섬은 노드 숫자로 충분하다.
+                labeled = { it == StageIslandRole.CURRENT },
             ) { role -> IslandLabelText(plan, center + roleOffset(role), center) }
 
             Column(
@@ -369,7 +411,7 @@ private fun HomeScene(
                 // 자리는 그대로 둬 섬 띠가 다시 배치되지 않게 한다.
                 SummaryBanner(
                     plan = plan,
-                    onClick = onOpenMap,
+                    onClick = onSummaryClick,
                     modifier =
                         Modifier
                             .padding(horizontal = spacing.screenHorizontal)
@@ -408,45 +450,21 @@ private fun HomeScene(
                         .padding(bottom = bottomPadding),
                 verticalArrangement = Arrangement.spacedBy(spacing.md),
             ) {
-                if (lockedStage == null) {
-                    if (isHomeVisible) LowerStageSuggestion(plan, onLowerStageSuggestionShown)
-                    if (plan.reselectionRequired) reselectionContent?.invoke()
-                    // 이번 주 목표 달성은 012 카드가 있으면 그쪽이 그린다.
-                    if (card != null && !(card == HomeCardKind.WEEK_DONE && bottomCardContent != null)) {
-                        HomeStatusCard(
-                            kind = card,
-                            plan = plan,
-                            progress = progress,
-                            onDismiss = onDismissCard,
-                            onPickStage = onStageTap,
-                            onStartRun = onStartRun,
-                            modifier = Modifier.enterUp(),
-                        )
-                    }
-                    bottomCardContent?.invoke()
+                if (isHomeVisible) LowerStageSuggestion(plan, onLowerStageSuggestionShown)
+                if (plan.reselectionRequired) reselectionContent?.invoke()
+                // 이번 주 목표 달성은 012 카드가 있으면 그쪽이 그린다.
+                if (card != null && !(card == HomeCardKind.WEEK_DONE && bottomCardContent != null)) {
+                    HomeStatusCard(
+                        kind = card,
+                        plan = plan,
+                        progress = progress,
+                        onDismiss = onDismissCard,
+                        onPickStage = onStageTap,
+                        onStartRun = onStartRun,
+                        modifier = Modifier.enterUp(),
+                    )
                 }
-            }
-
-            if (lockedStage != null) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .spotlight(anchor, LearnRunTheme.colors.scrimSpotlight)
-                        .clickable(interactionSource = null, indication = null, onClick = onCloseLocked),
-                )
-                LockedStageGuide(
-                    plan = plan,
-                    stage = lockedStage,
-                    onClose = onCloseLocked,
-                    onOpenChallenge = { onStageTap(current + 1) },
-                    modifier =
-                        Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(horizontal = spacing.screenHorizontal)
-                            .padding(bottom = LearnRunTheme.sizes.touchTarget + spacing.xs)
-                            .onSizeChanged { lockedHeight = it.height }
-                            .enterUp(),
-                )
+                bottomCardContent?.invoke()
             }
 
             StageSheet(
@@ -456,13 +474,16 @@ private fun HomeScene(
                 onClose = onCloseSheet,
                 onStartRun = onStartRun,
                 onOpenStage = onStageTap,
-                // 시안은 지금 단계 시트에서만 끌어올린 섬 아래를 밝힌다. 다른 시트는 고르게 어둡게 한다.
                 // 홈은 어둠막 없이 고른 섬만 남겨 보여 준다. 시트 바깥을 누르면 닫히는 동작은 그대로다.
                 scrim = {},
             )
         }
     }
 }
+
+// 하늘길 방향(다음 단계 쪽, 오른쪽 위)의 단위 벡터. 끝에서 넘쳐 끌 때 장면을 이 반대 방향으로 민다.
+private const val PATH_X = 0.8f
+private const val PATH_Y = 0.6f
 
 // 아래 안내가 차지할 수 있는 화면 높이 비율(최대, 섬 띠를 남기려고 줄일 때의 최소)
 private const val BOTTOM_MAX_FRACTION = 0.6f
@@ -492,52 +513,6 @@ private fun islandSpec(
     stage: Int,
     flags: Map<Int, Int>,
 ) = StageIslandSpec(stage, plan.nodeState(stage), flags[stage] ?: 0)
-
-/** 고른 섬 둘레만 밝히는 어둠막. 섬 위치를 아직 모르면 고르게 어둡게 한다. 원본 잠긴 지형 안내의 radial-gradient. */
-private fun Modifier.spotlight(
-    anchor: StageIslandAnchor?,
-    color: Color,
-): Modifier = drawBehind { drawSpotlight(anchor, color, LockedSpot) }
-
-/** [anchor] 섬 윗면 가운데에서 [spot] 만큼 내려간 곳을 중심으로 타원 안쪽만 밝게 두고 나머지를 [color]로 덮는다. */
-private fun DrawScope.drawSpotlight(
-    anchor: StageIslandAnchor?,
-    color: Color,
-    spot: Spot,
-) {
-    if (anchor == null) {
-        drawRect(color)
-        return
-    }
-    val center = Offset(anchor.island.x.toPx(), (anchor.island.y + spot.drop.dp).toPx())
-    val rx = spot.rx.dp.toPx()
-    val sy = spot.ry / spot.rx
-    val brush =
-        Brush.radialGradient(
-            0f to Color.Transparent,
-            spot.clear to Color.Transparent,
-            spot.full to color,
-            center = center,
-            radius = rx,
-        )
-    // 원형 그라데이션을 세로로 눌러 타원으로 만든다. 눌린 뒤에도 화면 전체를 덮도록 사각형을 늘려 그린다.
-    withTransform({ scale(1f, sy, pivot = center) }) {
-        val top = center.y - center.y / sy
-        drawRect(brush, topLeft = Offset(0f, top), size = Size(size.width, size.height / sy))
-    }
-}
-
-/** 밝힐 타원: 섬 윗면 가운데에서 [drop] 아래가 중심, 반지름 [rx]×[ry], 반지름의 [clear]까지 투명하고 [full]에서 어둠막 색이 된다. */
-private class Spot(
-    val drop: Int,
-    val rx: Float,
-    val ry: Float,
-    val clear: Float,
-    val full: Float,
-)
-
-// 잠긴 지형 안내: 섬 아래 빛까지 넓게 밝힌다.
-private val LockedSpot = Spot(drop = 110, rx = 140f, ry = 170f, clear = 0.75f, full = 1f)
 
 /** 섬 이름표 글. 지금 단계는 "현재 N단계", 지형이 다른 이웃은 지형 이름을, 설산 꼭대기는 "정상"을 붙인다. */
 @Composable
