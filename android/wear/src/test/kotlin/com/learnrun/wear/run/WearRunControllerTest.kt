@@ -17,6 +17,8 @@ import com.learnrun.core.fixtures.watch.WatchScenarios
 import com.learnrun.wear.sensor.WearGpsState
 import com.learnrun.wear.sensor.WearSensorSample
 import com.learnrun.wear.storage.StoredWatchRunStore
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,6 +41,204 @@ import java.util.UUID
 
 /** 013 US6: 화면 우선순위(복구 → 준비값 → 요약), 전송 대기 기록이 새 달리기를 막지 않음, 이어 가기·끝내기, 중간 저장, 완료 저장 복원. */
 class WearRunControllerTest {
+    @Test
+    fun `실패 후 화면 갱신과 전송 완료는 재시도 없이 준비를 반복하지 않는다`() =
+        runTest {
+            prepStore.saved = envelope()
+            val device = device().apply { failPrepare = true }
+            val controller = controller(device)
+            controller.refresh()
+            runCurrent()
+            device.failPrepare = false
+            controller.refresh()
+            controller.onTransferred()
+            runCurrent()
+            assertEquals(1, device.prepared)
+            assertEquals(WearGpsState.FAILED, (controller.state.value as WearRunUiState.Ready).gps)
+            controller.retryPreparation()
+            runCurrent()
+            assertEquals(2, device.prepared)
+        }
+
+    @Test
+    fun `위치를 켜고 화면으로 복귀하면 준비를 시작한다`() =
+        runTest {
+            prepStore.saved = envelope()
+            val device = device().apply { locationEnabled = false }
+            val controller = controller(device)
+            controller.refresh()
+            device.locationEnabled = true
+            controller.refresh()
+            runCurrent()
+            assertEquals(1, device.prepared)
+            assertEquals(WearGpsState.SEARCHING, (controller.state.value as WearRunUiState.Ready).gps)
+        }
+
+    @Test
+    fun `측정 서비스 승격 실패는 준비 서비스를 해제하고 실패 기록을 폐기한다`() =
+        runTest {
+            prepStore.saved = envelope()
+            val device = device().apply { failKeepAlive = true }
+            val controller = controller(device)
+            controller.refresh()
+            runCurrent()
+            device.gps.value = WearGpsState.READY
+            runCurrent()
+            assertTrue(controller.start() is DomainResult.Failure)
+            assertEquals(listOf(true, false), device.locating)
+            assertTrue(device.keepAlive.isEmpty())
+            assertEquals(0, device.started)
+            assertFalse(controller.isRunning)
+            assertNull(store.get(WatchScenarios.RUN_ID))
+            assertEquals(WearGpsState.FAILED, (controller.state.value as WearRunUiState.Ready).gps)
+        }
+
+    @Test
+    fun `준비에서 측정으로 인계한 뒤 시작 취소는 양쪽 서비스를 놓는다`() =
+        runTest {
+            prepStore.saved = envelope()
+            val waiting = CompletableDeferred<Unit>()
+            val device = device().apply { startWait = waiting }
+            val controller = controller(device)
+            controller.refresh()
+            runCurrent()
+            device.gps.value = WearGpsState.READY
+            runCurrent()
+            val starting = async { controller.start() }
+            runCurrent()
+            assertEquals(0, device.ended)
+            assertEquals(listOf(true, false), device.locating)
+            assertEquals(listOf(true), device.keepAlive)
+            starting.cancel()
+            starting.join()
+            assertEquals(listOf(true, false), device.keepAlive)
+            assertEquals(1, device.ended)
+            assertFalse(controller.isRunning)
+            assertNull(store.get(WatchScenarios.RUN_ID))
+        }
+
+    @Test
+    fun `준비 요청 중 위치를 끄고 실패하면 위치 꺼짐을 유지한다`() =
+        runTest {
+            prepStore.saved = envelope()
+            val waiting = CompletableDeferred<Unit>()
+            val device =
+                device().apply {
+                    prepareWait = waiting
+                    failPrepare = true
+                }
+            val controller = controller(device)
+            controller.refresh()
+            runCurrent()
+            device.locationEnabled = false
+            waiting.complete(Unit)
+            runCurrent()
+            assertEquals(WearGpsState.LOCATION_OFF, (controller.state.value as WearRunUiState.Ready).gps)
+        }
+
+    @Test
+    fun `GPS 준비 실패는 자원을 놓고 명시적 재시도로 복구한다`() =
+        runTest {
+            prepStore.saved = envelope()
+            val device = device().apply { failPrepare = true }
+            val controller = controller(device)
+            controller.refresh()
+            runCurrent()
+            assertEquals(WearGpsState.FAILED, (controller.state.value as WearRunUiState.Ready).gps)
+            assertEquals(listOf(true, false), device.locating)
+            assertEquals(1, device.ended)
+            device.failPrepare = false
+            controller.retryPreparation()
+            runCurrent()
+            assertEquals(2, device.prepared)
+            assertEquals(WearGpsState.SEARCHING, (controller.state.value as WearRunUiState.Ready).gps)
+        }
+
+    @Test
+    fun `서비스 승격 실패는 GPS 준비를 호출하지 않는다`() =
+        runTest {
+            prepStore.saved = envelope()
+            val device = device().apply { failGpsService = true }
+            val controller = controller(device)
+            controller.refresh()
+            runCurrent()
+            assertEquals(0, device.prepared)
+            assertEquals(WearGpsState.FAILED, (controller.state.value as WearRunUiState.Ready).gps)
+        }
+
+    @Test
+    fun `위치가 꺼졌으면 준비하지 않고 켠 뒤 재시도한다`() =
+        runTest {
+            prepStore.saved = envelope()
+            val device = device().apply { locationEnabled = false }
+            val controller = controller(device)
+            controller.refresh()
+            assertEquals(WearGpsState.LOCATION_OFF, (controller.state.value as WearRunUiState.Ready).gps)
+            assertEquals(0, device.prepared)
+            device.locationEnabled = true
+            controller.retryPreparation()
+            runCurrent()
+            assertEquals(1, device.prepared)
+        }
+
+    @Test
+    fun `60초 GPS 탐색은 지연 안내로 바꾸고 수신되면 시작 가능해진다`() =
+        runTest {
+            prepStore.saved = envelope()
+            val device = device()
+            val controller = controller(device)
+            controller.refresh()
+            runCurrent()
+            advanceTimeBy(60_000)
+            runCurrent()
+            assertEquals(WearGpsState.SEARCHING_SLOW, (controller.state.value as WearRunUiState.Ready).gps)
+            assertTrue(controller.start() is DomainResult.Failure)
+            device.gps.value = WearGpsState.READY
+            runCurrent()
+            assertTrue(controller.start() is DomainResult.Success)
+            assertEquals(listOf(true, false), device.locating)
+            assertEquals(listOf(true), device.keepAlive)
+            controller.finish()
+        }
+
+    @Test
+    fun `대기 중인 GPS 준비를 취소 정리한 뒤 휴대폰과 함께로 전환한다`() =
+        runTest {
+            prepStore.saved = envelope()
+            val device = device().apply { prepareWait = CompletableDeferred() }
+            val controller = controller(device)
+            controller.refresh()
+            runCurrent()
+            val entering = async { controller.enterPhoneWatch() }
+            runCurrent()
+            assertTrue(entering.await() is DomainResult.Success)
+            assertEquals(1, device.ended)
+            assertEquals(listOf(true, false), device.locating)
+            assertTrue(controller.state.value is WearRunUiState.NoPrep)
+            controller.leavePhoneWatch()
+            controller.retryPreparation()
+            runCurrent()
+            assertTrue(controller.state.value is WearRunUiState.NoPrep)
+            assertEquals(1, device.prepared)
+        }
+
+    @Test
+    fun `등록 실패 상태는 GPS 준비 서비스를 정리하고 다시 준비할 수 있다`() =
+        runTest {
+            prepStore.saved = envelope()
+            val device = device()
+            val controller = controller(device)
+            controller.refresh()
+            runCurrent()
+            device.gps.value = WearGpsState.FAILED
+            runCurrent()
+            assertEquals(listOf(true, false), device.locating)
+            device.gps.value = WearGpsState.SEARCHING
+            controller.retryPreparation()
+            runCurrent()
+            assertEquals(2, device.prepared)
+        }
+
     @TempDir
     lateinit var dir: File
 
@@ -342,6 +542,8 @@ class WearRunControllerTest {
             assertFalse(controller.isRunning)
 
             device.failStart = false
+            controller.retryPreparation()
+            runCurrent()
             assertTrue(controller.start() is DomainResult.Success)
             assertTrue(controller.isRunning)
             controller.finish()
@@ -488,10 +690,18 @@ class WearRunControllerTest {
     ) : WearRunDevice {
         val gps = MutableStateFlow(WearGpsState.SEARCHING)
         var locationGranted = true
+        var locationEnabled = true
         var prepared = 0
+        var ended = 0
+        var failPrepare = false
+        var failGpsService = false
+        var prepareWait: CompletableDeferred<Unit>? = null
         var started = 0
         var failStart = false
+        var failKeepAlive = false
+        var startWait: CompletableDeferred<Unit>? = null
         val keepAlive = mutableListOf<Boolean>()
+        val locating = mutableListOf<Boolean>()
         val haptics = mutableListOf<WearHaptic>()
 
         override val gpsState: StateFlow<WearGpsState> get() = gps
@@ -504,11 +714,16 @@ class WearRunControllerTest {
 
         override fun hasLocationPermission(): Boolean = locationGranted
 
+        override fun isLocationEnabled(): Boolean = locationEnabled
+
         override suspend fun prepare() {
             prepared++
+            prepareWait?.await()
+            if (failPrepare) error("prepare failed")
         }
 
         override suspend fun start() {
+            startWait?.await()
             if (failStart) error("sensor start rejected")
             started++
         }
@@ -517,7 +732,9 @@ class WearRunControllerTest {
 
         override suspend fun resume() = Unit
 
-        override suspend fun end() = Unit
+        override suspend fun end() {
+            ended++
+        }
 
         override fun elapsedRealtimeNanos(): Long = nanos()
 
@@ -525,8 +742,14 @@ class WearRunControllerTest {
             haptics += haptic
         }
 
-        override fun keepAlive(on: Boolean) {
+        override suspend fun keepAlive(on: Boolean) {
+            if (on && failKeepAlive) error("run service promotion failed")
             keepAlive += on
+        }
+
+        override suspend fun keepLocating(on: Boolean) {
+            if (on && failGpsService) error("service promotion failed")
+            locating += on
         }
     }
 }
