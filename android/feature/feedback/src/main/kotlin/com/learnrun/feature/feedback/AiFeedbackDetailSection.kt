@@ -20,7 +20,7 @@ object AiFeedbackDetailTestTags {
 }
 
 /**
- * 011 기록 상세 AI 자리(T035). `Ready`면 결과 화면 8초와 상관없이 문장만 보여 주고, 버튼은 없다. 그 밖의 상태는 자리를 그리지 않는다.
+ * 011 기록 상세 AI 자리(T035). `Ready`면 결과 화면 15초와 상관없이 문장만 보여 주고, 버튼은 없다. 그 밖의 상태는 자리를 그리지 않는다.
  * 011 화면은 `FeedbackRepository.observe(runId)`를 모아 [view]로 넘긴다. 이 화면은 요청·polling·반응 기록을 하지 않는다(FR-003).
  */
 @Composable

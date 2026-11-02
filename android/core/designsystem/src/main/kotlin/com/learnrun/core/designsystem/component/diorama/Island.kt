@@ -103,6 +103,12 @@ internal class IslandShape(
     private val dashArray = dash
 
     fun faded(factor: Float) = IslandShape(path, fill, stroke, width, alpha * factor, dashArray, measured)
+
+    /** 같은 모양을 ([dx], [dy])만큼 옮긴 사본. 섬을 다시 생성하지 않고 자리만 바꿀 때 쓴다. */
+    fun moved(
+        dx: Float,
+        dy: Float,
+    ) = IslandShape(Path().apply { addPath(path, Offset(dx, dy)) }, fill, stroke, width, alpha, dashArray, measured)
 }
 
 /** 섬 하나를 그린 결과와, 노드·이름표·하늘길을 붙일 기준점(화면 좌표). */
@@ -114,6 +120,22 @@ internal class IslandDrawing(
     val entry: GenPt?,
     val exit: GenPt?,
 ) {
+    /** 그림 전체와 기준점을 ([dx], [dy])만큼 옮긴 사본. */
+    fun moved(
+        dx: Double,
+        dy: Double,
+    ): IslandDrawing {
+        fun GenPt.shift() = GenPt(x + dx, y + dy)
+        return IslandDrawing(
+            shapes.map { it.moved(dx.toFloat(), dy.toFloat()) },
+            center.shift(),
+            top.shift(),
+            padFront.shift(),
+            entry?.shift(),
+            exit?.shift(),
+        )
+    }
+
     fun bounds(): Rect {
         var rect: Rect? = null
         shapes.forEach { shape ->

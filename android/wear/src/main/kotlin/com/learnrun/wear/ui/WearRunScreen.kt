@@ -17,6 +17,7 @@ import com.learnrun.core.domain.tracking.PaceState
 import com.learnrun.core.domain.tracking.RunSessionState
 import com.learnrun.core.domain.watch.WatchPrepEnvelope
 import com.learnrun.wear.R
+import com.learnrun.wear.connection.WearStartFailure
 import com.learnrun.wear.run.WearRecoveryPrompt
 import com.learnrun.wear.run.WearRunSnapshot
 import com.learnrun.wear.run.WearRunUiState
@@ -39,6 +40,8 @@ sealed interface WearRunAction {
     data object Continue : WearRunAction
 
     data object Discard : WearRunAction
+
+    data object DismissStartFailure : WearRunAction
 }
 
 /** WATCH·PHONE_WATCH 화면. 표시값은 준비 snapshot과 측정 상태만 사용하고 시안 예시값은 넣지 않는다. */
@@ -59,6 +62,13 @@ fun WearRunScreen(
         else -> {
             WearScreenFrame {
                 when (state) {
+                    is WearRunUiState.StartFailed -> {
+                        WearLabel(stringResource(R.string.run_start_failed_title), WearScreenTokens.title, WearScreenTokens.text)
+                        WearLabel(stringResource(startFailureMessage(state.reason)))
+                        WearLabel(stringResource(R.string.run_start_failed_phone_retry))
+                        WearActionButton(stringResource(R.string.run_start_failed_dismiss), { onAction(WearRunAction.DismissStartFailure) })
+                    }
+
                     is WearRunUiState.NeedsLocation -> {
                         WearLabel(stringResource(R.string.run_location_needed), WearScreenTokens.title, WearScreenTokens.text)
                         PendingTransfers(state.pendingTransfers)
@@ -104,6 +114,15 @@ fun WearExercisePermissionScreen(onAllow: () -> Unit) {
     }
 }
 
+internal fun startFailureMessage(failure: WearStartFailure): Int =
+    when (failure) {
+        WearStartFailure.PERMISSION -> R.string.run_start_failed_permission
+        WearStartFailure.PREPARATION -> R.string.run_start_failed_preparation
+        WearStartFailure.CALLBACK_REGISTRATION -> R.string.run_start_failed_callback
+        WearStartFailure.SENSOR_START -> R.string.run_start_failed_sensor
+        WearStartFailure.FOREGROUND_SERVICE -> R.string.run_start_failed_service
+    }
+
 @Composable
 private fun PhoneWatch(state: WearRunUiState.PhoneWatch) {
     // 이 링은 심박 영역·목표 달성률이 아닌 심박 측정 화면의 장식이다.
@@ -119,6 +138,9 @@ private fun PhoneWatch(state: WearRunUiState.PhoneWatch) {
         WearLabel(stringResource(R.string.run_heart_rate_unit))
         Spacer(Modifier.height(WearScreenTokens.gap))
         WearLabel(stringResource(if (state.paused) R.string.run_phone_paused else R.string.run_phone_controls))
+        if (state.startAckFailed) {
+            WearLabel(stringResource(R.string.run_start_ack_failed), color = WearScreenTokens.warning)
+        }
     }
 }
 

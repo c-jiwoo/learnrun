@@ -90,7 +90,7 @@ Content-Type: application/json
 | script 항목 | 동작 |
 | --- | --- |
 | `OK(sentences, nextAction, delayMs=300)` | 지연 후 Success |
-| `SLOW(delayMs)` | delay 뒤 Success. 8초보다 길면 늦은 도착 검증, timeout보다 길면 TIMEOUT |
+| `SLOW(delayMs)` | delay 뒤 Success. 15초보다 길면 늦은 도착 검증, timeout보다 길면 TIMEOUT |
 | `ERROR(kind, retryAfterMs?)` | Failure |
 | `RAW(text)` | 파싱 실패·빈 응답·외국어 등 원문 그대로 |
 
