@@ -247,15 +247,15 @@ T089는 실패 항목이 있어 미완료로 둔다.
 | 2-1 | 통과(NEW·PAST) | NEW·PAST 모두 시간에 "기본 추천" |
 | 3-1 | 실패 | NEW·PAST 기본값 2인데 설명이 "처음이라면 3번을 권해요. 몸이 회복할 날이 하루씩 끼어요."(fakeDebug와 같음) |
 | 3-3 | 통과 | 3으로 저장 → 서버 `weekly_frequency=3` |
-| 3-4 | 통과 | 알림 단계에서 강제 종료 → 다시 열면 게이트 스낵바 "온보딩을 마쳐요"가 이제 화면 위쪽에 뜨고, 떠 있는 동안 아래 "건너뛰기"를 누르면 바로 권한 안내로 넘어간다(2026-10-30 실패 해소, !355 확인). 서버 `reminder_outcome=SKIPPED`, `completed_at` 기록 |
+| 3-4 | 통과(serverDebug) | 알림 단계에서 강제 종료 → 다시 열면 게이트 스낵바 "온보딩을 마쳐요"가 이제 화면 위쪽에 뜨고, 떠 있는 동안 아래 "건너뛰기"를 누르면 바로 권한 안내로 넘어간다(2026-10-30 실패 해소, !355 확인). 서버 `reminder_outcome=SKIPPED`, `completed_at` 기록 |
 | 4-1 | 통과 | WEIGHT·현재 70 → 서버 `user_profiles.axis=WEIGHT`, `goal=null`, `current_weight_kg=70.00`, `weight_records` 70 `MANUAL/ONBOARDING` 한 건 |
 | 4-7 | 일부 | WEIGHT 프로필 측정 모드 시작 화면 "목표에 거리·시간이 없어 목표 도달 조건 없이 안전 상한까지 재요". 측정은 30초만 달려 "측정이 인정되지 않았어요"로 끝냈고, 사다리 생성은 fakeDebug에서 봤다 |
-| 6-3 | 통과(온보딩 값) / 발견 1건 | 비행기 모드로 경험(가끔·10~20분)~목표(시간 30분)~주 3회~알림 켬·매일 07:00까지 완료 → Room에 모두 저장, 서버는 빈 값. 복구 1분 뒤 서버 `user_profiles`(PAST·10·DURATION·`{"axis":"DURATION","durationMs":1800000}`·3)와 `onboarding_progress`(COMPLETED·FROM_10_TO_20·ENABLED·완료)가 Room과 같다. 다만 알림 설정은 복구 직후 `PUT /me/notification-settings`가 422로 거절되고, 앱이 Room 알림을 꺼짐(`notification_settings.enabled=0`, 프로필 `notification_time=null`, `notification_days=[]`)으로 되돌렸다(아래 발견 사항) |
+| 6-3 | 일부(온보딩 값 통과, 알림 값 유실) | 비행기 모드로 경험(가끔·10~20분)~목표(시간 30분)~주 3회~알림 켬·매일 07:00까지 완료 → Room에 모두 저장, 서버는 빈 값. 복구 1분 뒤 서버 `user_profiles`(PAST·10·DURATION·`{"axis":"DURATION","durationMs":1800000}`·3)와 `onboarding_progress`(COMPLETED·FROM_10_TO_20·ENABLED·완료)가 Room과 같다. 다만 알림 설정은 복구 직후 `PUT /me/notification-settings`가 422로 거절되고, 앱이 Room 알림을 꺼짐(`notification_settings.enabled=0`, 프로필 `notification_time=null`, `notification_days=[]`)으로 되돌렸다(아래 발견 사항) |
 | 6-4 | 통과 | 완료 계정(4-1 사용자) 앱 삭제 → 재설치 → 같은 사용자 새 세션 주입 → 온보딩 없이 001 권한 안내로 이동 |
 
 ### 발견 사항(2026-11-02, 고치지 않음)
 
 - 3-1: 주간 빈도 설명이 기본값과 관계없이 "처음이라면 3번을 권해요"다(2026-10-30과 같음, 아직 고쳐지지 않았다).
-- 6-3 알림: 로컬 서버 `push_devices`에 이 에뮬레이터의 기기 행이 없고, 서버 `NotificationSettingsService`는 알림을 켤 때 기기 id가 없으면 `DEVICE_REQUIRED`(422)로 막는다. 422 본문은 로그에 남지 않아 오류 코드는 추정이다. 결과적으로 온보딩에서 켠 알림이 서버 거절 뒤 아무 안내 없이 꺼진다. 에뮬레이터에서 push 기기 등록이 안 되는 환경 문제일 수 있어 실기기에서 다시 봐야 한다(012 범위).
+- 6-3 알림: 로컬 서버 `push_devices`에 이 에뮬레이터의 기기 행이 없고, 서버 `NotificationSettingsService`는 알림을 켤 때 기기 id가 없으면 `DEVICE_REQUIRED`(422)로 막는다. 422 본문은 로그에 남지 않아 오류 코드는 추정이다. 결과적으로 온보딩에서 켠 알림이 서버 거절 뒤 아무 안내 없이 꺼진다. 에뮬레이터에서 push 기기 등록이 안 되는 환경 문제일 수 있어 실기기에서 다시 봐야 한다(012 범위). FR-026 기준으로는 실패다. 오류 코드와 상관없이 서버 거절 뒤 안내 없이 끄는 앱 동작 자체가 결함일 수 있으므로, 012 실기기 검증(T076·T077) 때 422 본문을 확인하고 재현되면 Bug로 만든다(인수 실기기 목록에 등록). 그전까지 T089 미완료 사유에 넣는다.
 
-2026-10-30에 실패였던 3-4·2-7·계측 테스트는 이번에 통과했다. 3-1이 남아 T089는 완료하지 않는다.
+2026-10-30에 실패였던 3-4·2-7·계측 테스트는 이번에 통과했다. 3-1(Bug S15P31E104-408, !385로 수정 중)과 6-3 알림 값 유실(실기기 확인 대기)이 남아 T089는 완료하지 않는다.
