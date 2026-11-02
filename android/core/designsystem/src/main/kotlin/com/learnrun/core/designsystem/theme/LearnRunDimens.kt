@@ -93,6 +93,7 @@ data class LearnRunSizeScale(
     val iconKey: Dp = 32.dp,
     val settingsRow: Dp = 58.dp,
     val avatar: Dp = 64.dp,
+    val avatarSmall: Dp = 44.dp,
     val settingsHeader: Dp = 176.dp,
     val settingsObject: Dp = 160.dp,
     val settingsObjectLarge: Dp = 168.dp,

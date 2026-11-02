@@ -117,6 +117,8 @@
 
     <!-- US2 AS6 설정 "목표·주간 빈도"(읽기 전용, 편집은 US5) -->
     <string name="settings_goal_title">목표·주간 빈도</string>
+    <string name="settings_goal_title_goal">운동 목표</string>
+    <string name="settings_goal_title_frequency">주간 빈도</string>
     <string name="settings_goal_axis">목표 종류</string>
     <string name="settings_goal_value">목표</string>
     <string name="settings_goal_weekly_frequency">주간 빈도</string>
@@ -127,6 +129,7 @@
     <string name="settings_goal_record_without_time">%1$s · 목표 기록 없음</string>
     <!-- US5 설정에서 바꾸기 (FR-017~020, research R5~R9) -->
     <string name="settings_goal_notice_reserve">목표는 바로 바뀌고, 주간 빈도는 %1$s부터 적용돼요.</string>
+    <string name="settings_goal_notice_reserve_frequency">바꾼 주간 빈도는 %1$s부터 적용돼요.</string>
     <string name="settings_goal_notice_reserve_date">다음 주 월요일(%1$d월 %2$d일)</string>
     <string name="settings_goal_back">설정으로 돌아가기</string>
     <string name="settings_goal_reserve">변경 예약하기</string>
@@ -137,8 +140,6 @@
     <string name="settings_goal_axis_distance_note">정한 거리까지 달리기</string>
     <string name="settings_goal_axis_record">기록 줄이기</string>
     <string name="settings_goal_axis_record_note">같은 거리를 더 빨리</string>
-    <string name="settings_goal_axis_weight">체중</string>
-    <string name="settings_goal_axis_weight_note">꾸준히 달려 몸 가볍게</string>
     <string name="settings_goal_duration_title">목표 시간</string>
     <string name="settings_goal_duration_note">%1$d~%2$d분, %3$d분 단위</string>
     <string name="settings_goal_duration_decrease">%1$d분 줄이기</string>

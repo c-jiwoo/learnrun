@@ -377,6 +377,7 @@ LearnRunTheme {
 | `iconKey` | 32 |
 | `settingsRow` | 58 |
 | `avatar` | 64 |
+| `avatarSmall` | 44 |
 | `settingsHeader` | 176 |
 | `settingsObject` | 160 |
 | `settingsObjectLarge` | 168 |
@@ -419,7 +420,7 @@ LearnRunTheme {
 | `INTERVAL_FAST` | `intervalFast` | 인터벌 빠른 구간 |
 | `INTERVAL_EASY` | `intervalEasy` | 인터벌 회복 구간 |
 
-`avatar`는 설정 프로필 카드·프로필 화면의 이니셜 아바타다. 설정 하위 화면 머리 소품은 권한 소품까지 모두 높이 `settingsHeader` 칸 가운데에 `settingsObject` 크기로 세우고, 탈퇴 시트의 휴지통은 `settingsObjectLarge`로 그리고 그 칸 높이는 `settingsObjectSmall`에 `spacing.xxs`를 더한다.
+`avatar`는 설정 프로필 카드·프로필 화면의 이니셜 아바타다. `avatarSmall`은 친구 목록·요청 행처럼 목록 행 앞에 두는 작은 이니셜 아바타다. 설정 하위 화면 머리 소품은 권한 소품까지 모두 높이 `settingsHeader` 칸 가운데에 `settingsObject` 크기로 세우고, 탈퇴 시트의 휴지통은 `settingsObjectLarge`로 그리고 그 칸 높이는 `settingsObjectSmall`에 `spacing.xxs`를 더한다.
 
 `recordScene`은 기록 탭 누적 거리 카드의 그림 칸 높이, `recordHero`는 기록 상세 위쪽 섬 칸 높이, `recordBlock`은 기록 탭 이번 주 카드의 달린 날 블록 크기다.
 
