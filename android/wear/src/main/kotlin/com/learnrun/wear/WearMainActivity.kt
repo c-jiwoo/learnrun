@@ -10,12 +10,15 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.material3.MaterialTheme
 import com.learnrun.wear.connection.WearStatusPublisher
 import com.learnrun.wear.connection.WearWatchRuntime
 import com.learnrun.wear.run.WearRunController
+import com.learnrun.wear.run.WearRunUiState
 import com.learnrun.wear.ui.WearRunAction
 import com.learnrun.wear.ui.WearRunScreen
 import dagger.hilt.android.AndroidEntryPoint
@@ -68,7 +71,20 @@ class WearMainActivity : ComponentActivity() {
                         .get(this@WearMainActivity)
                         .phoneWatchDisplay.state
                         .collectAsState()
-                    WearRunScreen(state = phoneWatch ?: state, onAction = ::onAction)
+                    val failure by WearWatchRuntime
+                        .get(this@WearMainActivity)
+                        .phoneWatchDisplay.failure
+                        .collectAsState()
+                    val displayed = failure?.let { WearRunUiState.StartFailed(it) } ?: phoneWatch ?: state
+                    WearRunScreen(state = displayed, onAction = ::onAction)
+                }
+            }
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                val runtime = WearWatchRuntime.get(this@WearMainActivity)
+                runtime.preparationChanges.collect {
+                    if (runtime.phoneWatchDisplay.state.value == null) runController.refresh()
                 }
             }
         }
@@ -84,6 +100,7 @@ class WearMainActivity : ComponentActivity() {
                 WearRunAction.Finish -> runController.finish()
                 WearRunAction.Continue -> runController.recover(continueRun = true)
                 WearRunAction.Discard -> runController.recover(continueRun = false)
+                WearRunAction.DismissStartFailure -> WearWatchRuntime.get(this@WearMainActivity).phoneWatchDisplay.clearFailure()
             }
         }
     }
@@ -111,14 +128,6 @@ class WearMainActivity : ComponentActivity() {
             locationSilentDenials = 0
         }
         statusPublisher.publish()
-        lifecycleScope.launch {
-            if (WearWatchRuntime
-                    .get(this@WearMainActivity)
-                    .phoneWatchDisplay.state.value == null
-            ) {
-                runController.refresh()
-            }
-        }
     }
 
     private companion object {
