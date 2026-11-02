@@ -233,7 +233,7 @@ private fun metricChart(
             title = title,
             series = rounded?.let { listOf(data.lineSeries(it, title, interruptions).copy(color = metric.chartColor())) } ?: emptyList(),
             contentDescription = graph,
-            yAxis = ChartAxis(range = focusedRange, formatter = format),
+            yAxis = ChartAxis(range = focusedRange, formatter = format, reversed = metric == Metric.PACE || metric == Metric.GAP),
             emptyText = none,
             accent = metric.chartColor(),
             interruptions = interruptions,

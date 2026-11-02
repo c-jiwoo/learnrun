@@ -143,3 +143,7 @@ ChartSeriesBuilder 전용 입력 경로에서 LocationFilter를 재사용한다.
 ## 점선 대비와 배경 정리 (S15P31E104-393)
 
 실선·축·유효 지표 계산은 유지하고 표현만 수정한다. 공백 연결선은 cautionText·3dp 전용 토큰과 surface 바탕선을 사용한다. Butt cap과 짧은 구간 길이에 맞춘 대시로 빈 간격을 확보한다. 처음 1km·목표 범위 배경/범례는 009 UI 매핑에서만 숨기고 계산 Band는 유지한다. 실제 상태 띠는 공용 ChartBandLegendItem으로 카드 안에 설명한다.
+
+## 페이스 y축 방향 (S15P31E104-394)
+
+ChartAxis.reversed의 기본값은 false다. 페이스·GAP만 true로 주고 ChartFrame→ChartPlot의 좌표 변환에서 y 방향을 반전한다. range.min/max, 시리즈 값, 곡선 계산, 확대 조건은 그대로다. 같은 변환이 눈금·실선·점선에 적용되며 케이던스·고도·심박·기타 차트는 기본 방향을 유지한다. y 띠는 변환된 두 경계의 min/max를 사용해 양의 높이로 그린다.

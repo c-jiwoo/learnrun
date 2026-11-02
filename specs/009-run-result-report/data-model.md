@@ -152,3 +152,7 @@ PaceChartViewport는 표시선에서 선택적인 ChartRange만 계산한다. Se
 ### 점선·배경 표시 (T100)
 
 SyncedMetricChart.bandLegend는 카드 안에 실제 표시하는 상태 띠의 색·이름을 담는 UI 모델이다. FIRST_KM·TARGET_RANGE는 ChartData.bands에 남기되 009의 timeBands/legendKinds와 y 배경에서 제외한다. 점선 bridge의 start/end/x/y는 유지하고 색·선 두께·대시 패턴만 바꾼다. Series와 커서·축 범위는 변경하지 않는다.
+
+### 페이스 y축 방향 (T101)
+
+ChartAxis.reversed와 ChartPlot.yReversed는 저장하지 않는 표시 옵션이다. false는 기존 큰 값 위, true는 작은 값 위다. ChartRange는 min < max를 유지하고 position의 y 투영만 바꾼다. 확대/전체 범위 선택과 원본 Series·커서는 유지한다.

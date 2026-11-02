@@ -153,6 +153,9 @@ class MetricDetailScreenTest {
         // 처음 1km·피로·맞바람·일시정지 4개
         chart(Metric.PACE).assert(SemanticsMatcher.expectValue(ChartSemantics.XBandCount, 3))
         chart(Metric.PACE).assert(SemanticsMatcher.expectValue(ChartSemantics.YBandCount, 0))
+        chart(Metric.PACE).assert(SemanticsMatcher.expectValue(ChartSemantics.YReversed, true))
+        chart(Metric.GAP).assert(SemanticsMatcher.expectValue(ChartSemantics.YReversed, true))
+        chart(Metric.CADENCE).assert(SemanticsMatcher.expectValue(ChartSemantics.YReversed, false))
         chart(Metric.CADENCE).assert(SemanticsMatcher.expectValue(ChartSemantics.YBandCount, 0))
         compose.onNodeWithTag(MetricDetailTestTags.band(BandKind.HEADWIND), useUnmergedTree = true).assertExists()
         compose.onNodeWithTag(MetricDetailTestTags.band(BandKind.FAST), useUnmergedTree = true).assertDoesNotExist()

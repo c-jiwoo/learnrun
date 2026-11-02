@@ -203,6 +203,8 @@ Epic: S15P31E104-180
 
 - [x] T100 [US4] 짧은 측정 공백의 점선을 강화하고 처음 1km·목표 페이스의 연한 파란 배경을 제거하며 실제 상태 띠의 카드 범례를 제공한다 (`android/core/designsystem/`, `android/feature/report/`) (T094·T067 변경) (S15P31E104-393)
 
+- [x] T101 [US4] 페이스·GAP의 y축 범위를 유지하고 작은 값이 위에 오도록 표시 방향만 반전한다. 지표·곡선·배경·점선·커서와 다른 지표 축은 유지한다 (`android/core/designsystem/`, `android/feature/report/`) (T099·T100 변경) (S15P31E104-394)
+
 **Checkpoint**: 결과 화면과 011 상세에서 같은 그래프가 열린다.
 
 ---

@@ -128,8 +128,10 @@ fun LineChart(
     ) { plot ->
         clipRect(plot.bounds.left, plot.bounds.top, plot.bounds.right, plot.bounds.bottom) {
             yBands.forEach { band ->
-                val top = plot.position(plot.xRange.min, band.max).y
-                val bottom = plot.position(plot.xRange.min, band.min).y
+                val first = plot.position(plot.xRange.min, band.max).y
+                val last = plot.position(plot.xRange.min, band.min).y
+                val top = minOf(first, last)
+                val bottom = maxOf(first, last)
                 drawRect(band.color.resolve(colors), Offset(plot.bounds.left, top), Size(plot.bounds.width, bottom - top))
             }
             allXBands.forEach { band ->

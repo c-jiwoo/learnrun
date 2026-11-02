@@ -96,3 +96,10 @@
 - 처음 1km의 연한 회청색 세로 띠와 목표 페이스의 파란 가로 띠/범례를 009 표시 매핑에서 제거했다. 원본 Band·목표·계산은 유지했다. 측정 끊김/정지/피로/맞바람/인터벌 상태와 카드 내부 실제 상태 범례는 유지했다.
 - designsystem chart 18개 + report Metric/PaceChartViewport 20개 = 총 38개 실패·건너뜀 0. native pixel 테스트에서 짧은 연결선의 대비색과 대시-공백-대시가 보임을 검증했다. report UI 테스트는 y 배경 0·시간 띠의 처음1km 제외와 기존 상태 띠/커서를 확인했다. designsystem/report ktlintCheck·lintDebug, app lintFakeDebug, assembleFakeDebug 성공. 기기 instrumentation 전체·저장소 전체 테스트는 실행하지 않았다.
 - emulator-5554의 기존 10분·1.33km 실제 기록: 흰 plot 배경, 동일한 6분40초~8분27초/km 축·실선 굴곡, 3:49–4:03의 주황 점선과 노란 띠·14초 안내 확인. 앱 삭제/데이터 초기화 없이 업데이트 설치했고 새 화면을 열어 두었다.
+
+## T101 페이스·GAP y축 반전 — 2026-11-02 (S15P31E104-394)
+
+- 범위와 원본 지표는 유지하고 ChartAxis.reversed→ChartPlot.yReversed로 y 투영만 반전했다. 페이스·GAP은 true, 나머지는 기본 false다. 눈금·실선·주황 점선이 함께 대칭이며, y 띠는 두 경계 좌표를 정렬해 그린다. 지표·곡선 보정·표시 축 산출·배경 필터 파일의 변경 없음도 diff로 확인했다.
+- designsystem chart 20개 + report Metric/PaceChartViewport 20개 = 총 40개 실패·건너뜀 0. geometry 테스트는 같은 범위·x·y 중심 대칭과 범위 밖 초기값이 아래로 나감을 확인했다. native pixel 테스트는 같은 계열 캐시에서 방향 변경 후 선과 y 띠의 재투영을 확인했다. 처음에는 띠 경계 픽셀을 읽어 표본을 띠 내부로 조정한 뒤 최종 대상을 재실행했다. report UI는 페이스/GAP true·케이던스 false와 기존 커서를 검증했다. designsystem/report ktlintCheck·lintDebug, app lintFakeDebug, assembleFakeDebug 성공.
+- emulator-5554의 동일 10분·1.33km 실제 기록: 확대 범위는 그대로 6분40초~8분27초/km이고 위 6분40초·가운데 7분34초·아래 8분27초로 표시된다. 전체 범위도 기존 6분45초~23분18초/km를 유지한 채 방향만 바뀐다. 흰 배경·주황 점선·14초 공백·케이던스 방향을 유지했다. 확대 상태를 열어 두었다.
+- 임의의 0 페이스 점은 넣지 않았다. 저장 값·판정·필터·평활화는 수정하지 않았고 앱 삭제·데이터 초기화도 하지 않았다. 전체 저장소 테스트·실기기 instrumentation·Figma 원본 대조는 하지 않았다.

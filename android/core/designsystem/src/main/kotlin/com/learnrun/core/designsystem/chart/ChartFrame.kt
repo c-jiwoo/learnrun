@@ -120,7 +120,7 @@ internal fun ChartFrame(
                 ),
         )
     val bottom = maxOf(padding, canvasSize.height - padding - (measuredX.maxOfOrNull { it.second.size.height } ?: 0) - gap)
-    val plot = ChartPlot(Rect(left, padding, right, bottom), xRange, yRange)
+    val plot = ChartPlot(Rect(left, padding, right, bottom), xRange, yRange, yReversed = yAxis.reversed)
     val emptyText = stringResource(R.string.chart_empty)
     Box(
         modifier =
@@ -133,6 +133,7 @@ internal fun ChartFrame(
                 .semantics(mergeDescendants = true) {
                     contentDescription = if (empty) "$description. $emptyText" else description
                     this[ChartSemantics.PlotBounds] = plot.bounds
+                    this[ChartSemantics.YReversed] = plot.yReversed
                     chartSemantics(plot)
                 },
     ) {

@@ -1,6 +1,7 @@
 package com.learnrun.core.designsystem.chart
 
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
@@ -21,6 +22,40 @@ import org.junit.Test
 
 /** 009 지표 그래프용 [LineChart] 옵션(T065): 배경 띠, 바깥 커서, 점 없는 긴 계열. 같은 계약을 Robolectric과 기기에서 확인한다. */
 abstract class LineChartOptionsContract {
+    @Test
+    fun reversed_axis_updates_cached_line_and_band_without_changing_values() {
+        val reversed = mutableStateOf(false)
+        val series = listOf(flat("pace", 1.0))
+        var surface = Color.Unspecified
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) {
+                surface = LearnRunTheme.colors.surface
+                LineChart(
+                    series = series,
+                    contentDescription = "axis direction",
+                    xAxis = ChartAxis(ChartRange(0.0, 10.0)),
+                    yAxis = ChartAxis(ChartRange(0.0, 4.0), reversed = reversed.value),
+                    yBands = listOf(ChartYBand(3.5, 4.0, ChartBandColor.TARGET)),
+                    showMarkers = false,
+                    modifier = Modifier.size(300.dp, 200.dp).testTag("chart"),
+                )
+            }
+        }
+        val node = compose.onNodeWithTag("chart")
+        val plot = node.fetchSemanticsNode().config[ChartSemantics.PlotBounds]
+        val x = (plot.left + plot.width * 0.75f).toInt()
+        val upperY = (plot.top + plot.height * 0.25f).toInt()
+        val lowerY = (plot.top + plot.height * 0.9375f).toInt()
+        assertEquals(surface, node.captureToImage().toPixelMap()[x, upperY])
+        compose.runOnIdle { reversed.value = true }
+        compose.waitForIdle()
+        node.assert(SemanticsMatcher.expectValue(ChartSemantics.YReversed, true))
+        val pixels = node.captureToImage().toPixelMap()
+        assertNotEquals("같은 계열 캐시의 선도 위쪽으로 이동해야 한다", surface, pixels[x, upperY])
+        assertNotEquals("반전된 y 띠는 아래에 그려져야 한다", surface, pixels[x, lowerY])
+        assertEquals(listOf(1.0, 1.0), series.single().points.map { it.y })
+    }
+
     @get:Rule
     val compose = createComposeRule()
 
