@@ -157,6 +157,10 @@ class WearRunController(
 
     /** WATCH 단독 기록 중이면 true다. 계정 삭제를 미룰 때 본다. */
     val isRunning: Boolean get() = engine != null
+
+    /** 강제 종료된 워치만 기록이 복구 질문을 기다리면 true다. 그 운동이 남아 있을 수 있어 휴대폰+워치 시작이 끝내지 않게 한다. */
+    fun hasPendingRecovery(): Boolean = recovery.pending() != null
+
     private var active: StoredWatchRun? = null
     private var loop: Job? = null
 

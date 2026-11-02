@@ -3,6 +3,7 @@ package com.learnrun.wear.sensor
 import android.annotation.SuppressLint
 import android.content.Context
 import android.location.LocationManager
+import android.os.SystemClock
 import androidx.health.services.client.ExerciseClient
 import androidx.health.services.client.ExerciseUpdateCallback
 import androidx.health.services.client.HealthServices
@@ -81,17 +82,27 @@ class WearExerciseSensor internal constructor(
     private val client: ExerciseClient,
     // 운동 시작 호출. JVM 테스트는 ExerciseConfig(스텁에 없는 Bundle을 씀)를 만들 수 없어 대역을 넘긴다.
     private val startOverride: (suspend (standalone: Boolean) -> Unit)? = null,
+    // 샘플과 같은 부팅 기준 단조 시각(ns). 시작 전에 찍힌 샘플을 거를 때 쓴다.
+    private val nowNanos: () -> Long = { Long.MIN_VALUE },
     private val locationEnabled: () -> Boolean = { true },
 ) : WearMeasurement {
     constructor(context: Context) : this(
         HealthServices.getClient(context.applicationContext).exerciseClient,
         locationEnabled = { context.getSystemService(LocationManager::class.java).isLocationEnabled },
+        nowNanos = SystemClock::elapsedRealtimeNanos,
     )
 
-    // 샘플 사이에 운동 끝 표시를 같은 순서로 넣는다. 끝 표시를 만나면 그 운동의 샘플 Flow가 끝난다.
+    /**
+     * 시작이 실패했을 때 남은 우리 운동을 끝내도 되는지. 런타임이 워치만 복구 질문이 남아 있으면 false를 돌려준다.
+     * 진행 중인지(sessionActive)는 메모리에만 있어 프로세스가 다시 뜬 뒤의 워치만 기록을 알 수 없기 때문이다.
+     */
+    @Volatile var canEndLingeringExercise: suspend () -> Boolean = { true }
+
+    // 샘플 사이에 운동 확인·끝 표시를 같은 순서로 넣는다. 구독자는 시작이 확인된 운동에만 묶이고 끝 표시에서 끝난다.
     private val updates = MutableSharedFlow<SensorEvent>(extraBufferCapacity = EVENT_BUFFER)
 
-    // 운동을 시작할 때마다 늘린다. 샘플에 붙여 앞 운동의 구독자가 다음 운동 샘플을 받지 않게 한다.
+    // 시작을 시도할 때마다 늘린다. 시작이 확인된 번호의 샘플만 구독자에게 간다.
+    // 콜백 등록 중이나 실패한 시도에 들어온 값(이전 프로세스가 남긴 운동 등)은 확인되지 않은 번호라 버려진다.
     @Volatile private var session = 0L
 
     // 우리가 시작한 운동(휴대폰+워치 또는 워치만)이 진행 중이다. 그동안은 시작 실패를 고치려고 운동을 끝내지 않는다.
@@ -213,28 +224,58 @@ class WearExerciseSensor internal constructor(
     /**
      * 측정 중 샘플. 콜백은 [start]가 세션보다 먼저 등록하므로 첫 업데이트를 놓치지 않는다.
      * 구독자가 잠깐 늦어도 [EVENT_BUFFER]개까지는 버퍼에 남는다. 구독은 [start]보다 먼저 해야 한다.
-     * [end]가 운동을 끝내면 그때까지 받은 샘플을 다 낸 뒤 Flow가 끝난다. 처음 받은 샘플의 운동만 내고,
-     * 끝 표시를 놓쳐도 다른 운동의 샘플이 오면 그 앞에서 끝난다.
+     *
+     * - 구독자는 구독 뒤 처음으로 시작이 확인된 운동에 묶인다. 확인 전에 온 샘플은 잠시 모았다가 그 운동 것만 낸다.
+     *   콜백 등록 중이나 실패한 시도에 들어온 값(이전 프로세스가 남긴 운동, 해제가 늦은 콜백의 끝남 묶음)은 버린다.
+     * - 시작을 요청한 시각보다 먼저 찍힌 샘플은 내지 않는다.
+     * - [end]가 운동을 끝내면 그때까지 받은 샘플을 다 낸 뒤 끝난다. 끝 표시를 놓쳐도 다음에 시작이 확인된 운동이
+     *   나타나면 그 앞에서 끝난다. 끝난 run의 송신이 다음 run 샘플을 앞 run 번호로 보내지 않게 하려는 것이다.
      */
     fun samples(): Flow<WearSensorSample> =
         flow {
             var owner: Long? = null
+            var since = Long.MIN_VALUE
+            val early = ArrayDeque<SensorEvent.Sample>()
             emitAll(
                 updates.transformWhile { event ->
+                    val bound = owner
                     when (event) {
                         SensorEvent.SessionEnded -> {
-                            false
+                            // 묶이기 전의 끝 표시는 앞 운동 것이다.
+                            bound == null
+                        }
+
+                        is SensorEvent.Confirmed -> {
+                            when {
+                                bound == null -> {
+                                    owner = event.session
+                                    since = event.startNanos
+                                    early
+                                        .filter { it.session == event.session && it.value.elapsedRealtimeNanos >= since }
+                                        .forEach { emit(it.value) }
+                                    early.clear()
+                                    true
+                                }
+
+                                event.session == bound -> {
+                                    true
+                                }
+
+                                else -> {
+                                    logger.warning("끝 표시 없이 다음 운동이 시작돼 앞 운동 샘플 구독을 끝냄")
+                                    false
+                                }
+                            }
                         }
 
                         is SensorEvent.Sample -> {
-                            val mine = owner ?: event.session.also { owner = it }
-                            if (event.session != mine) {
-                                logger.warning("끝 표시 없이 다음 운동 샘플이 와 앞 운동 샘플 구독을 끝냄")
-                                false
-                            } else {
+                            if (bound == null) {
+                                if (early.size >= EVENT_BUFFER) early.removeFirst()
+                                early.addLast(event)
+                            } else if (event.session == bound && event.value.elapsedRealtimeNanos >= since) {
                                 emit(event.value)
-                                true
                             }
+                            true
                         }
                     }
                 },
@@ -285,16 +326,28 @@ class WearExerciseSensor internal constructor(
      * PHONE_WATCH 측정 시작. 운동 시작 요청이 실패하면, 이전 프로세스가 남긴 우리 운동(OWNED)이 있고 지금 우리 운동이
      * 없을 때만 그 운동을 끝내고 한 번 다시 시도한다. 다른 앱의 운동이나 진행 중인 우리 운동은 건드리지 않는다.
      */
-    override suspend fun start() = sessionMutex.withLock { startWithRetry(standalone = false) }
+    override suspend fun start() = start(deadlineNanos = null)
 
-    private suspend fun startWithRetry(standalone: Boolean) {
+    /** [deadlineNanos](부팅 기준 ns)까지 다시 시도할 시간이 남지 않았으면 남은 운동을 끝내고 다시 시도하지 않는다. */
+    suspend fun start(deadlineNanos: Long?) = sessionMutex.withLock { startWithRetry(standalone = false, deadlineNanos) }
+
+    private suspend fun startWithRetry(
+        standalone: Boolean,
+        deadlineNanos: Long? = null,
+    ) {
         try {
             startOnce(standalone)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (first: Exception) {
             // 콜백 등록·권한 실패는 운동이 남아 있어서 생기는 실패가 아니다.
-            if (first is WearStartException || sessionActive || !endLingeringExercise()) throw first
+            if (first is WearStartException || sessionActive) throw first
+            if (deadlineNanos != null && nowNanos() + RETRY_BUDGET_NANOS > deadlineNanos) {
+                logger.warning("휴대폰 확인 시간 안에 다시 시작할 수 없어 다시 시도하지 않음")
+                throw first
+            }
+            // 워치만 복구 질문이 남아 있으면 그 운동이 사용자 기록일 수 있어 끝내지 않는다.
+            if (!canEndLingeringExercise() || !endLingeringExercise()) throw first
             logger.warning("남은 우리 운동을 끝내고 한 번 다시 시작 standalone=$standalone: ${first.javaClass.simpleName}")
             startOnce(standalone)
         }
@@ -305,10 +358,12 @@ class WearExerciseSensor internal constructor(
         preparationFailed = false
         try {
             registerForStart()
-            session++
+            val attempt = ++session
+            val startNanos = nowNanos()
             startOverride?.invoke(standalone)
                 ?: client.startExercise(exerciseConfig(standalone) { client.getCapabilitiesAsync().await() })
             sessionActive = true
+            if (!updates.tryEmit(SensorEvent.Confirmed(attempt, startNanos))) logger.warning("센서 버퍼가 가득 차 시작 확인 표시를 넣지 못함")
         } catch (error: Exception) {
             // 취소돼도 등록한 콜백의 해제 완료 전에는 다음 시작으로 넘어가지 않는다.
             clearAfterFailure(error)
@@ -352,8 +407,13 @@ class WearExerciseSensor internal constructor(
             }
         return try {
             client.setUpdateCallback(ending)
-            client.endExercise()
-            if (withTimeoutOrNull(ENDED_WAIT_MS) { ended.await() } == null) logger.warning("남은 운동 끝남을 받지 못함")
+            val completed =
+                withTimeoutOrNull(ENDED_WAIT_MS) {
+                    client.endExercise()
+                    ended.await()
+                    true
+                }
+            if (completed == null) logger.warning("남은 운동 종료 응답이나 끝남을 받지 못함")
             true
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -449,8 +509,14 @@ class WearExerciseSensor internal constructor(
                 flushQuietly()
                 val ended = CompletableDeferred<Unit>()
                 endedSignal = ended
-                client.endExercise()
-                if (withTimeoutOrNull(ENDED_WAIT_MS) { ended.await() } == null) logger.warning("운동 끝남 업데이트를 받지 못함")
+                // 종료 요청 응답과 끝남 업데이트를 합쳐 기다린다. 종료 요청이 응답하지 않아도 이 안에서 끝낸다.
+                val completed =
+                    withTimeoutOrNull(ENDED_WAIT_MS) {
+                        client.endExercise()
+                        ended.await()
+                        true
+                    }
+                if (completed == null) logger.warning("운동 종료 응답이나 끝남 업데이트를 받지 못함")
             } finally {
                 endedSignal = null
                 sessionActive = false
@@ -523,6 +589,10 @@ class WearExerciseSensor internal constructor(
         const val ENDED_WAIT_MS = 2_500L
         const val CLEAR_WAIT_MS = 1_000L
 
+        // 남은 운동을 끝내고 다시 시작하는 데 필요한 시간(끝남 대기·해제·등록 확인·시작 요청, 초안 값).
+        // 휴대폰의 시작 확인 10초 안에 이만큼 남지 않았으면 다시 시도하지 않는다.
+        const val RETRY_BUDGET_NANOS = (ENDED_WAIT_MS + CLEAR_WAIT_MS + REGISTRATION_TIMEOUT_MS + 1_000L) * 1_000_000L
+
         // Health Services LocationData.ALTITUDE_UNAVAILABLE과 같은 값. companion이 internal이라 직접 쓴다.
         const val ALTITUDE_UNAVAILABLE = Double.MAX_VALUE
         const val UNKNOWN_ACCURACY_METERS = 1_000.0
@@ -585,6 +655,12 @@ class WearExerciseSensor internal constructor(
         data class Sample(
             val value: WearSensorSample,
             val session: Long,
+        ) : SensorEvent
+
+        // 시작이 확인된 운동 번호와 시작을 요청한 시각(ns).
+        data class Confirmed(
+            val session: Long,
+            val startNanos: Long,
         ) : SensorEvent
 
         data object SessionEnded : SensorEvent

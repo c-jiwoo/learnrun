@@ -54,13 +54,16 @@ class WearRetrySender(
     }
 
     /** 남은 packet을 다시 보낸다. [streaming] run은 보내기에 실패했던 packet만 보낸다. 보낸 개수를 돌려준다. */
-    suspend fun flush(streaming: RunId? = null): Int =
+    suspend fun flush(streaming: RunId? = null): Int = flush(setOfNotNull(streaming))
+
+    /** [sending] run(측정 중이거나 끝난 뒤 남은 샘플을 아직 보내는 run)은 보내기에 실패했던 packet만 다시 보낸다. */
+    suspend fun flush(sending: Set<RunId>): Int =
         mutex.withLock {
             disconnected = false
             val runs =
                 store
                     .pending()
-                    .filter { it.runId != streaming || it.key() in unsent }
+                    .filter { it.runId !in sending || it.key() in unsent }
                     .groupBy { it.runId }
                     .values
                     .toList()
@@ -102,8 +105,13 @@ class WearRetrySender(
     suspend fun onPhoneMessage(
         message: WatchMessage,
         streaming: RunId? = null,
+    ) = onPhoneMessage(message, setOfNotNull(streaming))
+
+    suspend fun onPhoneMessage(
+        message: WatchMessage,
+        sending: Set<RunId>,
     ) {
-        if (message !is WatchPacketAck && hasPending()) flush(streaming)
+        if (message !is WatchPacketAck && hasPending()) flush(sending)
     }
 
     private suspend fun trySend(packet: WatchLivePacket): Boolean =

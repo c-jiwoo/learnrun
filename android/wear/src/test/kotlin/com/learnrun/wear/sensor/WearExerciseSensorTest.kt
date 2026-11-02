@@ -177,5 +177,53 @@ class WearExerciseSensorTest {
             assertEquals(samples(1), received)
         }
 
+    @Test
+    fun `등록하자마자 들어온 남은 운동 값은 버리고 다시 시작한 운동 값만 이번 측정으로 낸다`() =
+        runTest {
+            val received = mutableListOf<WearSensorSample>()
+            val subscriber = launch(start = CoroutineStart.UNDISPATCHED) { sensor.samples().collect { received += it } }
+            client.tracked = ExerciseTrackedStatus.OWNED_EXERCISE_IN_PROGRESS
+            client.startFailures = 1
+            // 이전 프로세스가 남긴 운동의 값이 콜백을 다는 즉시 들어온다.
+            client.onRegister = { sensor.emitSamples(samples(1, 2)) }
+
+            sensor.start()
+            client.onRegister = {}
+            sensor.emitSamples(samples(10, 11))
+            client.onEnd = { sensor.onEnded() }
+            sensor.end()
+            subscriber.join()
+
+            assertEquals(samples(10, 11), received)
+            assertEquals(listOf("start-failed", "info", "end", "start", "flush", "end"), client.calls.filter { it != "clear" })
+        }
+
+    @Test
+    fun `시작을 요청하기 전에 찍힌 샘플은 내지 않는다`() =
+        runTest {
+            val timed = client.newSensor(nowNanos = { 5_000_000_000 })
+            val received = mutableListOf<WearSensorSample>()
+            val subscriber = launch(start = CoroutineStart.UNDISPATCHED) { timed.samples().collect { received += it } }
+            timed.start()
+            timed.emitSamples(samples(3, 6))
+            client.onEnd = { timed.onEnded() }
+            timed.end()
+            subscriber.join()
+
+            assertEquals(samples(6), received)
+        }
+
+    @Test
+    fun `종료 요청이 응답하지 않아도 종료는 5초 안에 끝난다`() =
+        runTest {
+            sensor.start()
+            client.hangEnd = true
+            val before = testScheduler.currentTime
+
+            sensor.end()
+
+            assertTrue(testScheduler.currentTime - before <= 5_000, "종료 대기 ${testScheduler.currentTime - before}ms")
+        }
+
     private fun samples(vararg seconds: Long) = seconds.map { WearSensorSample(it * 1_000_000_000, 150, null, true) }
 }

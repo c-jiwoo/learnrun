@@ -69,11 +69,14 @@ class PhoneWatchStreamTest {
             assertTrue(testScheduler.currentTime < 1_000)
             assertEquals(secondRun, stream.streamingRun)
             assertTrue(stream.isBusy)
+            // 남은 샘플을 보내는 동안 앞 run도 보내는 중으로 보여 재전송이 버퍼 전체를 다시 보내지 않는다.
+            assertEquals(setOf(firstRun, secondRun), stream.sendingRuns)
 
             advanceTimeBy(5_000)
             runCurrent()
             assertEquals(listOf(0L, 1L, 2L, 3L, 4L), sent.seqs(firstRun))
             assertEquals(1, drained)
+            assertEquals(setOf(secondRun), stream.sendingRuns)
             // 새 run 샘플은 앞 run의 전송에 섞이지 않는다.
             sensor.emitSamples(samples(9))
             runCurrent()

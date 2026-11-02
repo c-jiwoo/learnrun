@@ -40,9 +40,19 @@ internal class PhoneWatchStream(
     val streamingRun: RunId?
         get() = runId.takeIf { streaming?.isActive == true }
 
+    // 끝났지만 남은 샘플을 아직 보내는 run.
+    private val draining = mutableSetOf<RunId>()
+
     /** 측정 중이거나 끝난 run의 남은 샘플을 아직 보내는 중이면 true다. 계정 삭제를 미룰 때 본다. */
     val isBusy: Boolean
         get() = streamingRun != null || synchronized(drains) { drains.any { it.isActive } }
+
+    /**
+     * 지금 보내는 중인 run(측정 중 + 끝난 뒤 남은 샘플 전송 중). 재전송은 이 run들의 packet 중 보내기에 실패한 것만 다시 보낸다.
+     * 남은 전송이 끝나면 빠지고, 그 뒤 재전송이 버퍼에 남은 packet을 모두 보낸다.
+     */
+    val sendingRuns: Set<RunId>
+        get() = synchronized(drains) { draining.toSet() } + setOfNotNull(streamingRun)
 
     fun start(
         run: RunId,
@@ -81,12 +91,14 @@ internal class PhoneWatchStream(
                         job.cancel()
                     }
                 } finally {
+                    if (run != null) synchronized(drains) { draining -= run }
                     quietly(afterDrain)
                 }
             }
         synchronized(drains) {
             drains.removeAll { !it.isActive }
             drains += drain
+            if (run != null) draining += run
         }
         drain.start()
     }

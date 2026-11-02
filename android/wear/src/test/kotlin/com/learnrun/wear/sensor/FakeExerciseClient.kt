@@ -41,7 +41,14 @@ internal class FakeExerciseClient : ExerciseClient {
         calls += "start"
     }
 
-    fun newSensor(): WearExerciseSensor = WearExerciseSensor(this, startOverride = { start() })
+    // 콜백 등록 직후 부른다. 이전 프로세스가 남긴 운동의 값이 등록하자마자 들어오는 경우를 흉내 낸다.
+    var onRegister: () -> Unit = {}
+
+    // 참이면 종료 요청이 응답하지 않는다.
+    var hangEnd = false
+
+    fun newSensor(nowNanos: () -> Long = { 0L }): WearExerciseSensor =
+        WearExerciseSensor(this, startOverride = { start() }, nowNanos = nowNanos)
 
     override fun prepareExerciseAsync(configuration: WarmUpConfig): ListenableFuture<Void> = done()
 
@@ -53,6 +60,7 @@ internal class FakeExerciseClient : ExerciseClient {
 
     override fun endExerciseAsync(): ListenableFuture<Void> {
         calls += "end"
+        if (hangEnd) return Never()
         onEnd()
         return done()
     }
@@ -78,6 +86,7 @@ internal class FakeExerciseClient : ExerciseClient {
         this.callback = callback
         // 센서는 등록 확인(onRegistered)을 받은 뒤에만 운동을 시작한다.
         callback.onRegistered()
+        onRegister()
     }
 
     override fun setUpdateCallback(

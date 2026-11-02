@@ -13,6 +13,7 @@ import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.tracking.LocationFix
 import com.learnrun.core.domain.watch.DeleteAccountData
 import com.learnrun.core.domain.watch.WatchCommandApplier
+import com.learnrun.core.domain.watch.WatchMeasurementStarter
 import com.learnrun.core.domain.watch.WatchMessage
 import com.learnrun.core.domain.watch.WatchRunRecordAck
 import com.learnrun.wear.run.PhoneWatchDisplay
@@ -130,6 +131,8 @@ class WearWatchRuntime private constructor(
         )
 
     init {
+        // 워치만 복구 질문이 남아 있으면 그 운동이 사용자 기록일 수 있어, 휴대폰+워치 시작 실패를 고치려고 끝내지 않는다.
+        sensor.canEndLingeringExercise = { !runController.hasPendingRecovery() }
         // 종료 후에도 미확인 packet은 다음 주기에 보낸다. 마지막 ACK나 연결이 끊겨도 다음 묶음을 전송할 수 있다.
         scope.launch {
             var interval = RETRY_INTERVAL_MS
@@ -222,11 +225,12 @@ class WearWatchRuntime private constructor(
     /** 보낸 packet 개수를 돌려준다. phone 메시지로 부른 재전송과 실패는 0이다. */
     private suspend fun WearRetrySender.flushQuietly(message: WatchMessage? = null): Int =
         try {
-            val streaming = measurement.streamingRun
+            // 측정 중이거나 끝난 뒤 남은 샘플을 아직 보내는 run은 실패한 packet만 다시 보내 버퍼 전체를 반복 전송하지 않는다.
+            val sending = measurement.sendingRuns
             if (message == null) {
-                flush(streaming)
+                flush(sending)
             } else {
-                onPhoneMessage(message, streaming)
+                onPhoneMessage(message, sending)
                 0
             }
         } catch (e: CancellationException) {
@@ -249,35 +253,45 @@ class WearWatchRuntime private constructor(
         val isBusy: Boolean
             get() = stream.isBusy
 
-        private fun starter(maxHeartRateBpm: Int?) =
-            WearStartCoordinator(
-                prepare = { onAcquired -> preparePhoneWatch(onAcquired, maxHeartRateBpm) },
-                startForeground = {
-                    foregroundLeases.acquire(WearExerciseService.TYPE_HEALTH)
-                    foreground = true
-                },
-                startSensors = sensor::start,
-                cleanup = {
-                    try {
-                        if (withTimeoutOrNull(SENSOR_CLEANUP_TIMEOUT_MS) {
-                                sensor.end()
-                                true
-                            } != true
-                        ) {
-                            logger.warning("시작 실패 후 센서 종료 확인 시간 초과")
-                        }
-                    } finally {
-                        stopStreaming()
+        val sendingRuns: Set<RunId>
+            get() = stream.sendingRuns
+
+        private fun starter(
+            maxHeartRateBpm: Int?,
+            deadlineNanos: Long,
+        ) = WearStartCoordinator(
+            prepare = { onAcquired -> preparePhoneWatch(onAcquired, maxHeartRateBpm) },
+            startForeground = {
+                foregroundLeases.acquire(WearExerciseService.TYPE_HEALTH)
+                foreground = true
+            },
+            startSensors = { sensor.start(deadlineNanos) },
+            cleanup = {
+                try {
+                    if (withTimeoutOrNull(SENSOR_CLEANUP_TIMEOUT_MS) {
+                            sensor.end()
+                            true
+                        } != true
+                    ) {
+                        logger.warning("시작 실패 후 센서 종료 확인 시간 초과")
                     }
-                },
-                onFailure = { reason ->
-                    if (!runController.isRunning) phoneWatchDisplay.fail(reason)
-                },
-            )
+                } finally {
+                    stopStreaming()
+                }
+            },
+            onFailure = { reason ->
+                if (!runController.isRunning) phoneWatchDisplay.fail(reason)
+            },
+        )
 
         override suspend fun start() = start(maxHeartRateBpm = null)
 
-        override suspend fun start(maxHeartRateBpm: Int?) = starter(maxHeartRateBpm).start()
+        // 휴대폰은 시작 확인을 10초 기다린다. 센서가 남은 운동을 끝내고 다시 시도할지 이 시한으로 정한다.
+        override suspend fun start(maxHeartRateBpm: Int?) =
+            starter(
+                maxHeartRateBpm,
+                SystemClock.elapsedRealtimeNanos() + WatchMeasurementStarter.START_TIMEOUT.toNanos(),
+            ).start()
 
         private suspend fun preparePhoneWatch(
             onAcquired: () -> Unit,
