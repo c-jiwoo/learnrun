@@ -1,8 +1,8 @@
 package com.learnrun.feature.onboarding.goal
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -27,26 +27,27 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunChoiceCard
 import com.learnrun.core.designsystem.component.LearnRunChoiceChip
+import com.learnrun.core.designsystem.component.LearnRunIconTile
 import com.learnrun.core.designsystem.component.LearnRunRadioMark
 import com.learnrun.core.designsystem.component.LearnRunTextField
 import com.learnrun.core.designsystem.component.LearnRunTextLink
 import com.learnrun.core.designsystem.component.diorama.FirstRunScene
 import com.learnrun.core.designsystem.component.diorama.MiniIslandTile
 import com.learnrun.core.designsystem.component.enterUp
+import com.learnrun.core.designsystem.theme.IconTileColors
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.onboarding.GoalChangePlanner
 import com.learnrun.core.domain.onboarding.GoalValidationCode
-import com.learnrun.core.domain.onboarding.GoalViolation
 import com.learnrun.core.domain.onboarding.OnboardingRules
 import com.learnrun.core.domain.onboarding.OnboardingStep
 import com.learnrun.feature.onboarding.OnboardingFrame
@@ -54,7 +55,7 @@ import com.learnrun.feature.onboarding.OnboardingHeading
 import com.learnrun.feature.onboarding.OnboardingNextButton
 import com.learnrun.feature.onboarding.OnboardingNotice
 import com.learnrun.feature.onboarding.R
-import java.time.LocalDate
+import com.learnrun.core.designsystem.R as DesignR
 
 object GoalTestTags {
     const val DURATION_INPUT = "onboarding_goal_duration"
@@ -92,9 +93,6 @@ fun GoalRoute(
                 changeRecordMinutes = viewModel::changeRecordMinutes,
                 changeRecordSeconds = viewModel::changeRecordSeconds,
                 submit = viewModel::submit,
-                changeCurrentWeight = viewModel::changeCurrentWeight,
-                changeTargetWeight = viewModel::changeTargetWeight,
-                changePeriodWeeks = viewModel::changePeriodWeeks,
             ),
         onBack = onBack,
     )
@@ -108,10 +106,6 @@ class GoalActions(
     val changeRecordMinutes: (String) -> Unit,
     val changeRecordSeconds: (String) -> Unit,
     val submit: () -> Unit,
-    // 체중 줄이기 입력(US4). 설정처럼 체중 칸을 쓰지 않는 곳은 비워 둔다.
-    val changeCurrentWeight: (String) -> Unit = {},
-    val changeTargetWeight: (String) -> Unit = {},
-    val changePeriodWeeks: (String) -> Unit = {},
 )
 
 @Composable
@@ -121,7 +115,6 @@ fun GoalScreen(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
 ) {
-    val shownAxis = state.axis
     val spacing = LearnRunTheme.spacing
     val motion = LearnRunTheme.motion
     OnboardingFrame(
@@ -131,62 +124,22 @@ fun GoalScreen(
         onBack = onBack,
         bottomBar = { OnboardingNextButton(enabled = state.loaded && !state.saving, tag = GoalTestTags.NEXT, onClick = actions.submit) },
     ) {
-        OnboardingHeading(
-            title = stringResource(R.string.onboarding_goal_title),
-            message = stringResource(R.string.onboarding_goal_description),
-            modifier = Modifier.enterUp(),
-        )
+        OnboardingHeading(title = stringResource(R.string.onboarding_goal_title), modifier = Modifier.enterUp())
         OnboardingGoalAxes(
-            selected = shownAxis,
-            recommended = state.recommendedAxis,
+            selected = state.axis,
             enabled = state.loaded,
             onSelect = actions.selectAxis,
             modifier = Modifier.enterUp(delayMillis = motion.staggerMillis),
         )
         AnimatedContent(
-            targetState = shownAxis,
+            targetState = state.axis,
             transitionSpec = { fadeIn(motion.medium.tween()) togetherWith fadeOut(motion.short.tween()) },
             label = "goalInput",
             modifier = Modifier.enterUp(delayMillis = motion.staggerMillis * 2),
         ) { axis ->
-            when (axis) {
-                Axis.DURATION -> {
-                    LearnRunCard(
-                        Modifier.padding(top = spacing.sm).fillMaxWidth(),
-                        contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.section),
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                            OnboardingDurationInput(state, actions)
-                            GoalError(state)
-                        }
-                    }
-                }
-
-                Axis.DISTANCE, Axis.RECORD -> {
-                    LearnRunCard(Modifier.fillMaxWidth()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
-                            GoalInputs(state, actions, recordSuggestionMs = null, onUseSuggestion = {})
-                            GoalError(state)
-                        }
-                    }
-                }
-
-                Axis.WEIGHT -> {
-                    LearnRunCard(Modifier.fillMaxWidth()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
-                            WeightGoalSection(
-                                state = state.weight,
-                                onCurrentChange = actions.changeCurrentWeight,
-                                onTargetChange = actions.changeTargetWeight,
-                                onPeriodChange = actions.changePeriodWeeks,
-                            )
-                        }
-                    }
-                }
-
-                null -> {
-                    GoalError(state)
-                }
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+                if (axis != null) AxisHowTo(axis)
+                GoalAxisInput(axis, state, actions)
             }
         }
         if (state.saveFailed) {
@@ -195,24 +148,70 @@ fun GoalScreen(
     }
 }
 
-/** 온보딩 목표 축 카드 2×2(Figma 208). 설정 화면은 [GoalEditor]의 3칸 카드를 그대로 쓴다. */
+/** 고른 축이 목표를 어떻게 이루는지 한 줄로 알려 준다. */
+@Composable
+private fun AxisHowTo(axis: Axis) {
+    Text(
+        text = stringResource(axis.howTo()),
+        style = LearnRunTheme.typography.bodySmall,
+        color = LearnRunTheme.colors.textSecondary,
+        modifier = Modifier.padding(horizontal = LearnRunTheme.spacing.sm),
+    )
+}
+
+/** 고른 축의 온보딩 입력 카드. */
+@Composable
+private fun GoalAxisInput(
+    axis: Axis?,
+    state: GoalUiState,
+    actions: GoalActions,
+) {
+    val spacing = LearnRunTheme.spacing
+    when (axis) {
+        Axis.DURATION -> {
+            LearnRunCard(
+                Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.section),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                    OnboardingDurationInput(state, actions)
+                    GoalError(state)
+                }
+            }
+        }
+
+        Axis.DISTANCE, Axis.RECORD -> {
+            LearnRunCard(Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+                    GoalInputs(state, actions, recordSuggestionMs = null, onUseSuggestion = {})
+                    GoalError(state)
+                }
+            }
+        }
+
+        // 체중 줄이기는 목표로 고르지 않는다.
+        Axis.WEIGHT, null -> {
+            GoalError(state)
+        }
+    }
+}
+
+/** 온보딩 목표 축 카드. 시간·거리·기록 줄이기를 한 줄에 놓는다. 체중 줄이기는 고르지 않는다(2026-10-30). */
 @Composable
 private fun OnboardingGoalAxes(
     selected: Axis?,
-    recommended: Axis,
     enabled: Boolean,
     onSelect: (Axis) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val spacing = LearnRunTheme.spacing
     Column(modifier = modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
-        ONBOARDING_AXES.chunked(AXIS_COLUMNS).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
+        GoalViewModel.RUNNING_AXES.chunked(ONBOARDING_AXIS_COLUMNS).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 row.forEach { axis ->
                     OnboardingAxisCard(
                         axis = axis,
                         selected = selected == axis,
-                        recommended = recommended == axis,
                         enabled = enabled,
                         onClick = { onSelect(axis) },
                         modifier = Modifier.weight(1f).testTag(GoalTestTags.axis(axis)),
@@ -223,19 +222,17 @@ private fun OnboardingGoalAxes(
     }
 }
 
-/** 축 카드 하나: 지형 하늘 머리(추천 태그·고름 표시)와 이름·설명. */
+/** 축 카드 하나: 축 아이콘 타일과 이름. 고른 카드는 [LearnRunChoiceCard]의 면 색과 테두리로만 구분한다. */
 @Composable
 private fun OnboardingAxisCard(
     axis: Axis,
     selected: Boolean,
-    recommended: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
-    val motion = LearnRunTheme.motion
     LearnRunChoiceCard(
         selected = selected,
         onClick = onClick,
@@ -243,53 +240,24 @@ private fun OnboardingAxisCard(
         modifier = modifier,
         contentPadding = PaddingValues(),
     ) {
-        Column {
-            Box {
-                MiniIslandTile(
-                    zone = axis.zone(),
-                    fullSky = true,
-                    modifier = Modifier.fillMaxWidth().height(LearnRunTheme.sizes.choiceTile),
-                )
-                if (recommended) {
-                    Text(
-                        text = stringResource(R.string.onboarding_goal_recommended),
-                        style = LearnRunTheme.typography.micro,
-                        color = colors.onAccent,
-                        modifier =
-                            Modifier
-                                .padding(spacing.sm)
-                                .clip(LearnRunTheme.shapes.pill)
-                                .background(colors.inverseSurface)
-                                .padding(horizontal = spacing.sm, vertical = spacing.xxs),
-                    )
-                }
-                // 고른 카드에만 체크 표시가 커지며 나타난다.
-                val mark by animateFloatAsState(if (selected) 1f else 0f, motion.short.tween(), label = "axisMark")
-                if (mark > 0f) {
-                    LearnRunRadioMark(
-                        selected = true,
-                        modifier =
-                            Modifier.align(Alignment.TopEnd).padding(spacing.sm).graphicsLayer {
-                                scaleX = mark
-                                scaleY = mark
-                                alpha = mark
-                            },
-                    )
-                }
-            }
-            Column(modifier = Modifier.padding(start = spacing.md, end = spacing.md, top = spacing.xs, bottom = spacing.xs)) {
-                Text(
-                    text = stringResource(axis.cardLabel()),
-                    style = LearnRunTheme.typography.title,
-                    color =
-                        when {
-                            !enabled -> colors.textDisabled
-                            selected -> colors.primaryText
-                            else -> colors.textPrimary
-                        },
-                )
-                Text(text = stringResource(axis.cardDescription()), style = LearnRunTheme.typography.caption, color = colors.textSecondary)
-            }
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.sm, vertical = spacing.md),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(spacing.sm),
+        ) {
+            LearnRunIconTile(icon = axis.icon(), colors = axis.tileColors())
+            Text(
+                text = stringResource(axis.cardLabel()),
+                style = LearnRunTheme.typography.label,
+                color =
+                    when {
+                        !enabled -> colors.textDisabled
+                        selected -> colors.primaryText
+                        else -> colors.textPrimary
+                    },
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+            )
         }
     }
 }
@@ -460,6 +428,7 @@ private fun DurationInput(
         value = state.durationMinutes,
         onChange = actions.changeDuration,
         label = R.string.onboarding_goal_duration_label,
+        placeholder = R.string.onboarding_goal_duration_placeholder,
         tag = GoalTestTags.DURATION_INPUT,
         modifier = Modifier.fillMaxWidth(),
     )
@@ -472,27 +441,31 @@ private fun DistanceInput(
     actions: GoalActions,
     required: Boolean,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm),
-    ) {
-        OnboardingRules.DISTANCE_PRESETS_METERS.forEach { meters ->
-            LearnRunChoiceChip(
-                text = presetLabel(meters),
-                selected = state.distanceKm == kmText(meters),
-                onClick = { actions.choosePreset(meters) },
-                modifier = Modifier.testTag(GoalTestTags.preset(meters)),
-            )
+    // 거리 프리셋은 입력 칸 바로 아래에 붙인다.
+    Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
+        NumberField(
+            value = state.distanceKm,
+            onChange = actions.changeDistance,
+            label = R.string.onboarding_goal_distance_label,
+            placeholder = R.string.onboarding_goal_distance_placeholder,
+            tag = GoalTestTags.DISTANCE_INPUT,
+            decimal = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm),
+        ) {
+            SHOWN_DISTANCE_PRESETS.forEach { meters ->
+                LearnRunChoiceChip(
+                    text = presetLabel(meters),
+                    selected = state.distanceKm == kmText(meters),
+                    onClick = { actions.choosePreset(meters) },
+                    modifier = Modifier.testTag(GoalTestTags.preset(meters)),
+                )
+            }
         }
     }
-    NumberField(
-        value = state.distanceKm,
-        onChange = actions.changeDistance,
-        label = R.string.onboarding_goal_distance_label,
-        tag = GoalTestTags.DISTANCE_INPUT,
-        decimal = true,
-        modifier = Modifier.fillMaxWidth(),
-    )
     Hint(if (required) R.string.onboarding_goal_distance_hint_required else R.string.onboarding_goal_distance_hint)
 }
 
@@ -503,30 +476,18 @@ private fun RecordTimeInput(
     suggestionMs: Long?,
     onUseSuggestion: () -> Unit,
 ) {
-    val colors = LearnRunTheme.colors
-    Text(text = stringResource(R.string.onboarding_goal_record_label), style = LearnRunTheme.typography.label, color = colors.textPrimary)
-    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
-        NumberField(
-            value = state.recordMinutes,
-            onChange = actions.changeRecordMinutes,
-            label = R.string.onboarding_goal_record_minutes,
-            tag = GoalTestTags.RECORD_MINUTES,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            text = ":",
-            style = LearnRunTheme.typography.numberMedium,
-            color = colors.textSecondary,
-            modifier = Modifier.padding(bottom = LearnRunTheme.spacing.lg),
-        )
-        NumberField(
-            value = state.recordSeconds,
-            onChange = actions.changeRecordSeconds,
-            label = R.string.onboarding_goal_record_seconds,
-            tag = GoalTestTags.RECORD_SECONDS,
-            modifier = Modifier.weight(1f),
-        )
-    }
+    // 목표 기록은 분 단위로만 받는다. 저장돼 있던 초는 분을 고치면 지운다.
+    NumberField(
+        value = state.recordMinutes,
+        onChange = {
+            actions.changeRecordMinutes(it)
+            actions.changeRecordSeconds("")
+        },
+        label = R.string.onboarding_goal_record_label,
+        placeholder = R.string.onboarding_goal_record_placeholder,
+        tag = GoalTestTags.RECORD_MINUTES,
+        modifier = Modifier.fillMaxWidth(),
+    )
     Hint(R.string.onboarding_goal_record_hint)
     suggestionMs?.let { ms ->
         val seconds = ms / 1_000
@@ -545,12 +506,14 @@ private fun NumberField(
     @StringRes label: Int,
     tag: String,
     modifier: Modifier = Modifier,
+    @StringRes placeholder: Int? = null,
     decimal: Boolean = false,
 ) {
     LearnRunTextField(
         value = value,
         onValueChange = onChange,
         label = stringResource(label),
+        placeholder = placeholder?.let { stringResource(it) },
         keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
         modifier = modifier.testTag(tag),
     )
@@ -571,11 +534,33 @@ private fun presetLabel(meters: Double): String =
         else -> stringResource(R.string.onboarding_goal_preset_km, kmText(meters))
     }
 
+// 거리 프리셋. 1km·3km는 목표로 고르기에 짧아 버튼에서 빼고, 직접 입력으로는 받는다.
+private val SHOWN_DISTANCE_PRESETS = OnboardingRules.DISTANCE_PRESETS_METERS.filter { it >= 5_000.0 }
+
 // 목표 축 카드는 두 칸씩 놓는다.
 private const val AXIS_COLUMNS = 2
 
-// 온보딩 목표 카드 순서(Figma 208). 체중은 화면에서만 고른다.
-private val ONBOARDING_AXES = listOf(Axis.DURATION, Axis.DISTANCE, Axis.RECORD, Axis.WEIGHT)
+// 온보딩 목표 카드는 시간·거리·기록 줄이기 세 개를 한 줄에 놓는다.
+private const val ONBOARDING_AXIS_COLUMNS = 3
+
+// 축 아이콘은 설정 목표 화면과 같다.
+@DrawableRes
+private fun Axis.icon(): Int =
+    when (this) {
+        Axis.DURATION -> DesignR.drawable.ic_lucide_timer
+        Axis.DISTANCE -> DesignR.drawable.ic_lucide_route
+        Axis.RECORD -> DesignR.drawable.ic_lucide_zap
+        Axis.WEIGHT -> DesignR.drawable.ic_lucide_scale
+    }
+
+@Composable
+private fun Axis.tileColors(): IconTileColors =
+    when (this) {
+        Axis.DURATION -> LearnRunTheme.colors.tileBlue
+        Axis.DISTANCE -> LearnRunTheme.colors.tileGreen
+        Axis.RECORD -> LearnRunTheme.colors.tileAmber
+        Axis.WEIGHT -> LearnRunTheme.colors.tileViolet
+    }
 
 @StringRes
 private fun Axis.cardLabel(): Int =
@@ -583,16 +568,17 @@ private fun Axis.cardLabel(): Int =
         Axis.DURATION -> R.string.onboarding_goal_card_duration
         Axis.DISTANCE -> R.string.onboarding_goal_card_distance
         Axis.RECORD -> R.string.onboarding_goal_card_record
-        Axis.WEIGHT -> R.string.onboarding_goal_card_weight
+        Axis.WEIGHT -> R.string.onboarding_goal_axis_weight
     }
 
+// 고른 축 아래 설명. 고른 축이 스테이지(004)에서 늘릴 축이 된다.
 @StringRes
-private fun Axis.cardDescription(): Int =
+private fun Axis.howTo(): Int =
     when (this) {
-        Axis.DURATION -> R.string.onboarding_goal_card_duration_description
-        Axis.DISTANCE -> R.string.onboarding_goal_card_distance_description
-        Axis.RECORD -> R.string.onboarding_goal_card_record_description
-        Axis.WEIGHT -> R.string.onboarding_goal_card_weight_description
+        Axis.DURATION -> R.string.onboarding_goal_howto_duration
+        Axis.DISTANCE -> R.string.onboarding_goal_howto_distance
+        Axis.RECORD -> R.string.onboarding_goal_howto_record
+        Axis.WEIGHT -> R.string.onboarding_goal_axis_weight
     }
 
 @StringRes
@@ -643,62 +629,6 @@ private fun GoalScreenRecordPreview() {
     LearnRunTheme {
         GoalScreen(
             state = GoalUiState(loaded = true, axis = Axis.RECORD, distanceKm = "5"),
-            actions = GoalActions({}, {}, {}, {}, {}, {}, {}),
-        )
-    }
-}
-
-@Preview(name = "목표 · 체중 줄이기 빈 칸", widthDp = 390, heightDp = 1200)
-@Composable
-private fun GoalScreenWeightPreview() {
-    LearnRunTheme {
-        GoalScreen(
-            state = GoalUiState(loaded = true, axis = Axis.WEIGHT),
-            actions = GoalActions({}, {}, {}, {}, {}, {}, {}),
-        )
-    }
-}
-
-@Preview(name = "목표 · 체중 줄이기 기본값과 경고", widthDp = 390, heightDp = 1200)
-@Composable
-private fun GoalScreenWeightWarningPreview() {
-    LearnRunTheme {
-        GoalScreen(
-            state =
-                GoalUiState(
-                    loaded = true,
-                    axis = Axis.WEIGHT,
-                    weight =
-                        WeightGoalUiState(
-                            loaded = true,
-                            currentKg = "69.8",
-                            targetKg = "60",
-                            periodWeeks = "4",
-                            defaultMeasuredOn = LocalDate.of(2026, 10, 28),
-                            warningShown = true,
-                        ),
-                ),
-            actions = GoalActions({}, {}, {}, {}, {}, {}, {}),
-        )
-    }
-}
-
-@Preview(name = "목표 · 체중 줄이기 현재 체중 누락", widthDp = 390, heightDp = 1200)
-@Composable
-private fun GoalScreenWeightErrorPreview() {
-    LearnRunTheme {
-        GoalScreen(
-            state =
-                GoalUiState(
-                    loaded = true,
-                    axis = Axis.WEIGHT,
-                    weight =
-                        WeightGoalUiState(
-                            loaded = true,
-                            targetKg = "63",
-                            violations = listOf(GoalViolation(GoalValidationCode.CURRENT_WEIGHT_REQUIRED, "currentWeightKg")),
-                        ),
-                ),
             actions = GoalActions({}, {}, {}, {}, {}, {}, {}),
         )
     }

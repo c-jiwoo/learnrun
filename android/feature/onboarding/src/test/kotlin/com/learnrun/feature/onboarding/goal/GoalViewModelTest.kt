@@ -7,14 +7,11 @@ import com.learnrun.core.domain.onboarding.GoalValidationCode
 import com.learnrun.core.domain.onboarding.GoalViolation
 import com.learnrun.core.domain.onboarding.OnboardingStep
 import com.learnrun.core.domain.onboarding.OnboardingStepInput
-import com.learnrun.core.domain.onboarding.port.HealthWeightReader
-import com.learnrun.core.domain.onboarding.port.WeightReading
 import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.InMemoryProfileRepository
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
-import com.learnrun.core.fixtures.onboarding.FakeHealthWeightReader
 import com.learnrun.core.fixtures.onboarding.FakeOnboardingRepository
 import com.learnrun.core.fixtures.onboarding.OnboardingFixtures
 import kotlinx.coroutines.Dispatchers
@@ -32,7 +29,6 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
 import java.time.ZoneId
-import java.util.Optional
 
 // 리뷰 반영: 숫자로 바꾸지 못하거나 너무 큰 입력이 '비움'으로 저장되지 않게 한다.
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -178,137 +174,20 @@ class GoalViewModelTest {
         }
 
     @Test
-    fun `체중 줄이기는 현재 체중 없이 저장하지 않는다`() =
-        runTest {
-            val viewModel = viewModel()
-            viewModel.selectAxis(Axis.WEIGHT)
-            viewModel.changeTargetWeight("63")
-
-            viewModel.submit()
-
-            assertEquals(
-                listOf(GoalViolation(GoalValidationCode.CURRENT_WEIGHT_REQUIRED, "currentWeightKg")),
-                viewModel.state.value.weight.violations,
-            )
-            assertEquals(emptyList<OnboardingStepInput>(), onboarding.saved)
-        }
-
-    @Test
-    fun `체중 줄이기는 현재 체중을 목표와 함께 저장한다`() =
-        runTest {
-            val viewModel = viewModel()
-            viewModel.selectAxis(Axis.WEIGHT)
-            viewModel.changeCurrentWeight("70")
-            viewModel.changeTargetWeight("63")
-
-            viewModel.submit()
-
-            val saved = onboarding.saved.single() as OnboardingStepInput.GoalAnswer
-            assertEquals(Axis.WEIGHT, saved.axis)
-            assertEquals(70.0, saved.currentWeightKg)
-            assertEquals(Patch.Set(Goal(Axis.WEIGHT, targetWeightKg = 63.0)), saved.goal.goal)
-        }
-
-    @Test
-    fun `주당 1kg 넘는 감량은 한 번 알리고 다시 누르면 저장한다`() =
-        runTest {
-            val viewModel = viewModel()
-            viewModel.selectAxis(Axis.WEIGHT)
-            viewModel.changeCurrentWeight("70")
-            viewModel.changeTargetWeight("60")
-            viewModel.changePeriodWeeks("4")
-
-            viewModel.submit()
-            assertTrue(viewModel.state.value.weight.warningShown)
-            assertEquals(emptyList<OnboardingStepInput>(), onboarding.saved)
-
-            viewModel.submit()
-            assertEquals(1, onboarding.saved.size)
-        }
-
-    @Test
-    fun `Health Connect 최근 체중을 현재 체중 기본값으로 채운다`() =
-        runTest {
-            profiles.patch(ProfilePatch(experience = Patch.Set(Experience.NEW)))
-            val reader = FakeHealthWeightReader(WeightReading(69.8, LocalDate.of(2026, 10, 28)))
-
-            val weight = GoalViewModel(onboarding, profiles, Optional.of(reader)).state.value.weight
-
-            assertEquals("69.8", weight.currentKg)
-            assertEquals(LocalDate.of(2026, 10, 28), weight.defaultMeasuredOn)
-        }
-
-    @Test
-    fun `저장한 체중 줄이기 값을 다시 열면 체중 칸을 채운다`() =
+    fun `예전에 체중 줄이기를 저장했으면 목표 값 없는 시간을 고른 것으로 보여 준다`() =
         runTest {
             profiles.patch(
                 ProfilePatch(
                     experience = Patch.Set(Experience.PAST),
                     axis = Patch.Set(Axis.WEIGHT),
-                    goal = Patch.Set(Goal(Axis.WEIGHT, targetWeightKg = 63.0, periodWeeks = 8)),
-                    currentWeightKg = Patch.Set(70.0),
+                    goal = Patch.Set(Goal(Axis.WEIGHT, targetWeightKg = 63.0)),
                 ),
             )
             val savedGoal = FakeOnboardingRepository(profiles, OnboardingFixtures.interruptedAt(OnboardingStep.GOAL).progress)
-            val reader = FakeHealthWeightReader(WeightReading(69.8, LocalDate.of(2026, 10, 28)))
 
-            val state = GoalViewModel(savedGoal, profiles, Optional.of(reader)).state.value
-
-            assertEquals(Axis.WEIGHT, state.axis)
-            assertEquals("70", state.weight.currentKg)
-            assertEquals("63", state.weight.targetKg)
-            assertEquals("8", state.weight.periodWeeks)
-            assertNull(state.weight.defaultMeasuredOn)
-        }
-
-    @Test
-    fun `목표 단계를 저장하기 전이라도 프로필 체중이 있으면 Health Connect 기본값보다 먼저 쓴다`() =
-        runTest {
-            profiles.patch(ProfilePatch(experience = Patch.Set(Experience.NEW), currentWeightKg = Patch.Set(70.0)))
-            val notSaved = FakeOnboardingRepository(profiles, OnboardingFixtures.interruptedAt(OnboardingStep.RUN_ANSWER).progress)
-            val reader = FakeHealthWeightReader(WeightReading(69.8, LocalDate.of(2026, 10, 28)))
-
-            val state = GoalViewModel(notSaved, profiles, Optional.of(reader)).state.value
+            val state = GoalViewModel(savedGoal, profiles).state.value
 
             assertEquals(Axis.DURATION, state.axis)
-            assertEquals("70", state.weight.currentKg)
-            assertNull(state.weight.defaultMeasuredOn)
-        }
-
-    @Test
-    fun `Health Connect 읽기가 실패해도 화면을 띄우고 기본값만 비운다`() =
-        runTest {
-            profiles.patch(ProfilePatch(experience = Patch.Set(Experience.NEW)))
-            val failing =
-                object : HealthWeightReader {
-                    override suspend fun latest(): WeightReading? = throw IllegalStateException("Health Connect unavailable")
-                }
-
-            val state = GoalViewModel(onboarding, profiles, Optional.of(failing)).state.value
-
-            assertTrue(state.loaded)
-            assertEquals("", state.weight.currentKg)
-            assertNull(state.weight.defaultMeasuredOn)
-        }
-
-    @Test
-    fun `축을 바꿨다가 체중 줄이기로 돌아오면 위반과 경고를 다시 보여 준다`() =
-        runTest {
-            val viewModel = viewModel()
-            viewModel.selectAxis(Axis.WEIGHT)
-            viewModel.changeCurrentWeight("70")
-            viewModel.changeTargetWeight("60")
-            viewModel.changePeriodWeeks("4")
-            viewModel.submit()
-            assertTrue(viewModel.state.value.weight.warningShown)
-
-            viewModel.selectAxis(Axis.DURATION)
-            assertFalse(viewModel.state.value.weight.warningShown)
-            assertEquals(emptyList<GoalViolation>(), viewModel.state.value.weight.violations)
-
-            viewModel.selectAxis(Axis.WEIGHT)
-            viewModel.submit()
-            assertTrue(viewModel.state.value.weight.warningShown)
-            assertEquals(emptyList<OnboardingStepInput>(), onboarding.saved)
+            assertEquals("", state.durationMinutes)
         }
 }
