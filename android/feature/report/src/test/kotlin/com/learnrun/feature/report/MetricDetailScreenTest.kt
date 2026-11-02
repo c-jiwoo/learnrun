@@ -231,6 +231,6 @@ class MetricDetailScreenTest {
         compose.waitForIdle()
         value(Metric.PACE).assertTextEquals("—")
         value(Metric.CADENCE).assertTextEquals("—")
-        compose.onAllNodesWithText("달리기를 멈춘 구간이에요", substring = true, useUnmergedTree = true).assertCountEquals(1)
+        compose.onAllNodesWithText("멈춘 구간은 선을 잇지 않아요", substring = true, useUnmergedTree = true).assertCountEquals(1)
     }
 }

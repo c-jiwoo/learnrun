@@ -541,3 +541,9 @@ tailnet 전용 어드민 웹(`web/app/(console)/admin`)은 Figma 시안 없이 �
 사용자가 확인한 HTML에 맞춰 현재 시간 구간(typography.caption·textPrimary)과 5분·LearnRunSwitch·10분을 한 줄로 배치한다. 전체 범위 토글·상시 범례·구간 목록·도움말 줄은 제거한다. spacing.sm으로 구분하며 선택한 시간 단위만 primaryText로 강조한다. 모든 지표는 10분 기본 창을 공유하고 좌우 이동 중에도 전체 기록에서 계산한 y축을 유지한다. 보이는 구간의 표시점은 원본에서 다시 고르고 기존 Gaussian·단조 곡선을 유지한다.
 
 탭 또는 길게 누른 뒤 이동으로 값을 탐색한다. 측정 공백·일시정지를 선택하면 해당 차트 위에만 LearnRunCard로 시각·지속 시간·원인과 닫기 키를 겹쳐 표시한다. 차트·아래 카드 위치는 바뀌지 않는다. 선택 안내는 차트 폭의 82%를 사용하고 중복된 사유를 반복하지 않는다. 타이포·색·아이콘·간격은 기존 caption·textSecondary·cautionText·iconSmall·spacing.xs를 재사용한다. 측정값 없음은 표시용 `—`이며 0으로 채우지 않는다. 맨 앞·뒤 공백은 연결할 양 끝값이 없으면 점선을 그리지 않는다.
+
+### 선택 안내 카드 정돈 (S15P31E104-399)
+
+지표 선택 안내는 surface 흰 면·shapes.inset(18dp)·cardLip·elevation.option을 쓰는 작은 카드로 표시한다. 최대 폭은 sizes.chartNoticeWidth(240dp), 바깥 안전 여백은 spacing.md, 안쪽 간격은 spacing.md다. 상태 아이콘은 iconSmall에 spacing.xs를 두른 swatch 타일이며 측정 끊김은 warningBackground·warningText, 일시정지는 surfaceSunken·textSecondary다. 제목은 labelSmall·textPrimary, 시간과 지속 시간은 caption·textSecondary, 짧은 설명은 caption이다. 닫기는 touchTarget을 확보하되 아이콘만 iconSmall로 보인다.
+
+선택한 띠 옆에 붙이는 기존 방향을 유지하며 화면 경계에서 위치를 보정한다. 작은 차트의 clip에 문구가 잘리지 않도록 별도 Popup 층에 표시하고 큰 글씨에서도 내용을 줄이지 않는다. 차트·다음 카드 위치와 데이터는 바뀌지 않는다.

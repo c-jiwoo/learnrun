@@ -137,3 +137,11 @@
 - designsystem/domain/report/app ktlintCheck, designsystem/report lintDebug, assembleFakeDebug 성공. Android lint는 오류 0이며 기존 경고가 남아 있다. 전체 저장소 테스트·프레임 성능 벤치마크·실기기 instrumentation은 실행하지 않았다.
 - emulator-5554에서 기존 10분·1.33km 기록을 그대로 열어 기존 6분40초~8분27초/km 축·곡선·주황 점선·3:49–4:03 공백을 확인했다. 5분 전환 뒤 가로 이동하여 4:53–9:53을 표시하고 지표가 함께 이동했다. 별도 debug 45분 표본에서 25:40–35:40까지 이동함을 확인했다. 가상 공백은 실제 기록에 삽입하지 않았다.
 - 기존 설치는 로컬 debug 인증서를 써서 저장소 공용 키로 만든 APK의 업데이트가 처음 거절됐다. 공개 인증서 지문이 일치하는 로컬 debug 키로 APK 사본만 재서명해 `adb install -r`로 설치했다. 저장소 서명 설정·기존 기록·앱 데이터는 보존했다.
+
+## T103 선택 안내 카드 디자인 — 2026-11-02 (S15P31E104-399)
+
+- 작업 시작 시 이미 있던 띠 옆 말풍선 배치·짧은 문구 수정 방향을 유지하고, surface 흰 면·inset 18dp 반경·cardLip·option 그림자·최대 240dp 폭으로 정리했다. 상태 아이콘은 노란/회색 작은 타일, 제목은 labelSmall, 시각·지속 시간과 설명은 caption으로 구분한다. 큰 X 대신 iconSmall을 쓰고 실제 닫기 영역은 touchTarget 48dp를 확보한다.
+- 차트 내부 clip에서 설명이 잘리지 않도록 Popup 층에 표시한다. 선택 띠 위치를 기준으로 좌우 공간을 고르고 화면 가장자리에서 보정한다. 차트 좌표·아래 카드·공백·원본 수치·곡선은 바꾸지 않는다. 정상·정지·큰 글씨 Preview를 추가했다.
+- ChartNoticeDesignTest 2 + ChartWindowInteractionTest 4 + MetricDetailScreenTest 7 = 13개 통과, 실패·오류 0. 280dp 컨테이너·글꼴 1.5배에서 설명이 카드 안에 있고 닫기 영역이 48dp 이상임을 확인했다. 좌우 화면 끝·LTR/RTL의 위치 제한, 선택 단일 표시·닫기·차트 위치 불변·원본 수치·제스처를 검증했다.
+- designsystem/report ktlintCheck·lintDebug 성공(Android lint 오류 0, 기존 경고 유지). 저장소 전체 테스트·프레임 벤치마크는 실행하지 않았다.
+- assembleFakeDebug 성공. emulator-5554의 동일 10분·1.33km 실제 기록에서 GAP의 3:49–4:03 측정 끊김을 열어 새 흰 카드·노란 상태 아이콘·작은 닫기 키·문구 전체 표시를 확인했다. 닫기 키 동작 후 다시 열어 두었고 전후 캡처를 MR에 첨부했다. 기존 기록·앱 데이터는 업데이트 설치로 보존했다.

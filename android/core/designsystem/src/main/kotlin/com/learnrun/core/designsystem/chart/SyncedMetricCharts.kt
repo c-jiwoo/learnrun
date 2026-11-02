@@ -183,7 +183,7 @@ fun SyncedMetricCharts(
                             } else {
                                 ChartWindowInput(plot, chart, cursor, timeWindow, onWindowMoved)
                             }
-                            if (selectionOnly) SelectedChartNotice(chart, cursor, xFormatter)
+                            if (selectionOnly) SelectedChartNotice(chart, cursor, plot, xFormatter)
                         }
                         if (!selectionOnly && chart.bandLegend.isNotEmpty()) {
                             FlowRow(
