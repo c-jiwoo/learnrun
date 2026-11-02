@@ -30,6 +30,9 @@ import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.run.FatigueNotEvaluatedReason
+import com.learnrun.core.domain.model.run.FatigueSignal
+import com.learnrun.core.domain.model.run.FatigueSignalKind
 import com.learnrun.core.domain.model.run.HeartRateSample
 import com.learnrun.core.domain.model.run.HeartRateSource
 import com.learnrun.core.domain.model.run.Judgement
@@ -39,6 +42,7 @@ import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.Split
 import com.learnrun.core.domain.model.run.SyncState
 import com.learnrun.core.domain.model.run.Tracking
+import com.learnrun.core.domain.model.run.TrackingSupplementGroup
 import com.learnrun.core.domain.port.CompletionOrigin
 import com.learnrun.core.domain.port.RunCompleted
 import com.learnrun.core.domain.port.TrackingSupplement
@@ -68,6 +72,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import retrofit2.Response
 import java.lang.reflect.Proxy
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
@@ -255,6 +260,168 @@ class ConflictMergeAndRestoreTest {
             assertEquals(listOf(0, 1), merged.map { it.seq })
             assertEquals(server.run(other.id.value).tracking, stored(other.id).tracking.toDto())
         }
+
+    @Test
+    fun `411 서버 revision이 그대로여도 이전에 거절된 tracking을 다시 읽고 병합해 전송한다`() =
+        runTest {
+            val other = maintenance()
+            server.put(other.toServerDto())
+            coordinator.syncNow()
+            val sample = HeartRateSample(0, other.startedAt.plusSeconds(60), 142, true, HeartRateSource.WATCH_RETRY)
+            runs.supplementTracking(other.id, TrackingSupplement.HeartRate(listOf(sample)))
+            val row = account.outbox().single()
+            account.db.outboxDao().update(
+                row.copy(state = SyncState.CONFLICT, attempts = 1, lastError = "CONFLICT:INVALID_TRANSITION"),
+            )
+            // cursor는 이미 이 run을 지났다. 서버 배포만으로는 run 변경분이 새로 생기지 않는다.
+            coordinator.syncNow()
+
+            assertTrue(account.outbox().isEmpty())
+            assertEquals(SyncState.SYNCED, stored(other.id).syncState)
+            assertEquals(listOf(sample), stored(other.id).tracking.heartRateSamples)
+            assertEquals(stored(other.id).tracking.toDto(), server.run(other.id.value).tracking)
+            assertNotEquals(
+                row.mutationId,
+                server.mutations
+                    .last()
+                    .mutationId
+                    .toString(),
+            )
+        }
+
+    @Test
+    fun `411 피로 재계산은 같은 최초 평가와 심박 집합일 때만 병합에서 보존한다`() {
+        val other = maintenance()
+        val evaluation = sample(SampleScenario.FATIGUE).mapNotNull { it.tracking.fatigueEvaluation }.first()
+        val live = HeartRateSample(0, other.startedAt.plusSeconds(60), 140, true, HeartRateSource.WATCH_LIVE)
+        val retry = HeartRateSample(1, other.startedAt.plusSeconds(120), 145, true, HeartRateSource.WATCH_RETRY)
+        val serverRecord = other.copy(tracking = other.tracking.copy(heartRateSamples = listOf(live), fatigueEvaluation = evaluation))
+        val recalculated = evaluation.copy(decouplingPct = 8.0, driftDetected = true)
+        val local =
+            serverRecord.copy(
+                tracking = serverRecord.tracking.copy(heartRateSamples = listOf(live, retry), fatigueEvaluation = recalculated),
+                supplementedGroups = setOf(TrackingSupplementGroup.HEART_RATE),
+            )
+        val merged = ConflictMerger.merge(local, serverRecord, setOf(RunSection.TRACKING))
+        assertEquals(recalculated, merged.record.tracking.fatigueEvaluation)
+        assertEquals(listOf(live, retry), merged.record.tracking.heartRateSamples)
+        assertTrue(RunSection.TRACKING in merged.resend)
+
+        val differentEvaluation =
+            local.copy(
+                tracking =
+                    local.tracking.copy(
+                        fatigueEvaluation = recalculated.copy(evaluatedAt = recalculated.evaluatedAt.plusSeconds(1)),
+                    ),
+            )
+        assertEquals(
+            evaluation,
+            ConflictMerger
+                .merge(
+                    differentEvaluation,
+                    serverRecord,
+                    setOf(RunSection.TRACKING),
+                ).record.tracking.fatigueEvaluation,
+        )
+
+        val newerServer =
+            serverRecord.copy(
+                tracking =
+                    serverRecord.tracking.copy(
+                        heartRateSamples =
+                            listOf(
+                                live,
+                                HeartRateSample(1, other.startedAt.plusSeconds(180), 148, true, HeartRateSource.WATCH_RETRY),
+                            ),
+                    ),
+            )
+        assertEquals(
+            evaluation,
+            ConflictMerger
+                .merge(
+                    local,
+                    newerServer,
+                    setOf(RunSection.TRACKING),
+                ).record.tracking.fatigueEvaluation,
+        )
+    }
+
+    @Test
+    fun `411 재거절된 새 mutation과 puller 재생성에도 전체 재조회는 한 시간 뒤에만 반복한다`() =
+        runTest {
+            val other = maintenance()
+            server.put(other.toServerDto())
+            coordinator.syncNow()
+            val fullReadsBefore = server.requestedCursors.count { it == null }
+            val sample = HeartRateSample(0, other.startedAt.plusSeconds(60), 142, true, HeartRateSource.WATCH_RETRY)
+            runs.supplementTracking(other.id, TrackingSupplement.HeartRate(listOf(sample)))
+            val originalId = account.outbox().single().mutationId
+            server.rejectTracking = true
+
+            coordinator.syncNow()
+
+            val rejected = account.outbox().single()
+            assertNotEquals(originalId, rejected.mutationId)
+            assertEquals("CONFLICT:INVALID_TRANSITION", rejected.lastError)
+            assertEquals(fullReadsBefore + 1, server.requestedCursors.count { it == null })
+            coordinator.syncNow()
+            val recreated = ChangePuller(OutboxWriter(ids), clock, RestoredRunListener {})
+            recreated.pull(account.db, account.userId) { cursor ->
+                RunPageResult.Loaded(requireNotNull(server.listRuns(cursor, 100).body()))
+            }
+            clock.advance(Duration.ofMinutes(59))
+            coordinator.syncNow()
+            assertEquals(fullReadsBefore + 1, server.requestedCursors.count { it == null })
+            assertEquals(rejected.mutationId, account.outbox().single().mutationId)
+
+            clock.advance(Duration.ofMinutes(1))
+            server.rejectTracking = false
+            coordinator.syncNow()
+            assertEquals(fullReadsBefore + 2, server.requestedCursors.count { it == null })
+            assertTrue(account.outbox().isEmpty())
+            assertEquals(SyncState.SYNCED, stored(other.id).syncState)
+        }
+
+    @Test
+    fun `411 미판정 평가의 심박 요약은 병합하되 로컬 DRIFT 신호는 얹지 않는다`() {
+        val other = maintenance()
+        val evaluation =
+            sample(SampleScenario.FATIGUE)
+                .mapNotNull { it.tracking.fatigueEvaluation }
+                .first()
+                .copy(evaluated = false, notEvaluatedReason = FatigueNotEvaluatedReason.TOO_SHORT)
+        val heartRate = HeartRateSample(0, other.startedAt.plusSeconds(60), 142, true, HeartRateSource.WATCH_RETRY)
+        val serverRecord =
+            other.copy(
+                tracking =
+                    other.tracking.copy(
+                        heartRateSamples = listOf(heartRate),
+                        fatigueEvaluation = evaluation,
+                        fatigueSignals = emptyList(),
+                    ),
+            )
+        val drift =
+            FatigueSignal(
+                Id(UUID.randomUUID()),
+                FatigueSignalKind.DRIFT,
+                other.startedAt.plusSeconds(60),
+                other.tracking.endedAt,
+                emptyList(),
+                emptyMap(),
+                false,
+                false,
+                evaluation.ruleVersion,
+            )
+        val recalculated = evaluation.copy(decouplingPct = 8.0, driftDetected = true)
+        val local =
+            serverRecord.copy(
+                tracking = serverRecord.tracking.copy(fatigueEvaluation = recalculated, fatigueSignals = listOf(drift)),
+                supplementedGroups = setOf(TrackingSupplementGroup.HEART_RATE),
+            )
+        val merged = ConflictMerger.merge(local, serverRecord, setOf(RunSection.TRACKING)).record
+        assertEquals(recalculated, merged.tracking.fatigueEvaluation)
+        assertEquals(serverRecord.tracking.fatigueSignals, merged.tracking.fatigueSignals)
+    }
 
     @Test
     fun `이 기기가 다시 계산한 구간 심박 비율은 다른 기기 심박 보충과 합쳐 서버에 다시 보낸다`() =
@@ -559,6 +726,8 @@ private class RunServerStub(
     private val seqs = mutableMapOf<UUID, Long>()
     private var changeSeq = 0L
     val mutations = mutableListOf<RunMutationDto>()
+    val requestedCursors = mutableListOf<String?>()
+    var rejectTracking = false
 
     // true면 변경분 조회가 빈 페이지를 준다(아직 못 받은 상황).
     var hideChanges = false
@@ -593,6 +762,7 @@ private class RunServerStub(
         cursor: String?,
         limit: Int?,
     ): Response<RunPageDto> {
+        requestedCursors += cursor
         if (expireCursors && cursor != null) {
             expireCursors = false
             val error = NetworkJson.json.encodeToString(ErrorDto.serializer(), error("CURSOR_EXPIRED"))
@@ -631,6 +801,9 @@ private class RunServerStub(
         existing ?: return result(item, null, "REJECTED", error("RUN_NOT_FOUND"))
         if (item.baseRevision != existing.sectionRevision(item.section)) {
             return result(item, existing, "CONFLICT", error("REVISION_CONFLICT"))
+        }
+        if (rejectTracking && item.section == RunSection.TRACKING) {
+            return result(item, existing, "CONFLICT", error("INVALID_TRANSITION"))
         }
         val updated =
             when (item.section) {

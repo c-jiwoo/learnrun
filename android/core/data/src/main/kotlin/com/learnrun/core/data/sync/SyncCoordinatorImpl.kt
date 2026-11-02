@@ -156,7 +156,7 @@ class SyncCoordinatorImpl(
     registered: Set<RegisteredMutation<*>> = emptySet(),
     private val stageSync: StageSyncHandler? = null,
 ) : SyncCoordinator {
-    private val puller = ChangePuller(outbox, restoredRuns)
+    private val puller = ChangePuller(outbox, clock, restoredRuns)
     private val singleOrder = singleOrder(registered)
     private val mutex = Mutex()
     private val state = MutableStateFlow(AccountState())

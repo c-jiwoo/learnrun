@@ -649,8 +649,8 @@ public class RunPayloadValidator {
   }
 
   /**
-   * tracking 전이. completed·goalCompletedAt은 한 번 정해지면 바뀌지 않는다. 종료된 run은 바뀐 필드가 보충 묶음 하나 안에 있고 그 묶음을
-   * 아직 보충하지 않았을 때만 받는다(data-model 16절). 심박·케이던스 묶음은 기존 표본을 지키고 더하는 변경을 여러 번 받는다.
+   * tracking 전이. 종료 뒤에도 outbox가 여러 보충을 한 snapshot으로 합칠 수 있어 묶음별로 검증하고 함께 반영한다. 확정 측정값은 보호하고,
+   * 심박·케이던스 추가와 심박 기반 피로 재계산만 반복해서 받는다(data-model 16절).
    */
   public TrackingChange checkTrackingChange(
       @Nullable Tracking before, Tracking after, Set<SupplementGroup> supplemented) {
@@ -668,20 +668,21 @@ public class RunPayloadValidator {
         changed.add(property.getName());
       }
     }
-    SupplementGroup group = null;
+    Set<SupplementGroup> groups = new HashSet<>();
+    Set<String> allowed = new HashSet<>();
     for (SupplementGroup candidate : SupplementGroup.values()) {
-      if (!changed.isEmpty() && candidate.fields().containsAll(changed)) {
-        group = candidate;
-        break;
+      allowed.addAll(candidate.fields());
+      if (candidate.fields().stream().anyMatch(changed::contains)) {
+        groups.add(candidate);
       }
     }
-    if (group == null) {
+    if (groups.isEmpty() || !allowed.containsAll(changed)) {
       throw conflict(
           "TRACKING_FINALIZED",
-          "종료된 기록은 보충 묶음 하나만 바꿀 수 있어요.",
+          "종료된 기록은 보충 항목만 바꿀 수 있어요.",
           Map.of("fields", changed.stream().sorted().toList()));
     }
-    if (group == SupplementGroup.HEART_RATE
+    if (groups.contains(SupplementGroup.HEART_RATE)
         && changed.contains("intervals")
         && !onlyHeartRateRatioChanged(before.intervals(), after.intervals())) {
       throw conflict(
@@ -689,22 +690,54 @@ public class RunPayloadValidator {
           "종료된 구간 기록은 심박 범위 비율만 바꿀 수 있어요.",
           Map.of("fields", List.of("intervals")));
     }
-    if (group.appendOnly()) {
-      boolean cadence = group == SupplementGroup.CADENCE;
-      boolean kept =
-          cadence
-              ? keepsAllCadence(before.cadenceSamples(), after.cadenceSamples())
-              : keepsAll(before.heartRateSamples(), after.heartRateSamples());
-      if (!kept) {
+    for (SupplementGroup group : groups) {
+      if (group.appendOnly()) {
+        boolean cadence = group == SupplementGroup.CADENCE;
+        boolean kept =
+            cadence
+                ? keepsAllCadence(before.cadenceSamples(), after.cadenceSamples())
+                : keepsAll(before.heartRateSamples(), after.heartRateSamples());
+        if (!kept) {
+          throw conflict(
+              "SUPPLEMENT_NOT_APPEND_ONLY",
+              cadence ? "이미 저장된 케이던스는 바꾸거나 지울 수 없어요." : "이미 저장된 심박은 바꾸거나 지울 수 없어요.",
+              Map.of("group", group.name()));
+        }
+      } else if (supplemented.contains(group)
+          && !(group == SupplementGroup.FATIGUE && onlyHeartRateFatigueChanged(before, after))) {
         throw conflict(
-            "SUPPLEMENT_NOT_APPEND_ONLY",
-            cadence ? "이미 저장된 케이던스는 바꾸거나 지울 수 없어요." : "이미 저장된 심박은 바꾸거나 지울 수 없어요.",
-            Map.of("group", group.name()));
+            "SUPPLEMENT_ALREADY_APPLIED", "이미 보충한 묶음이에요.", Map.of("group", group.name()));
       }
-    } else if (supplemented.contains(group)) {
-      throw conflict("SUPPLEMENT_ALREADY_APPLIED", "이미 보충한 묶음이에요.", Map.of("group", group.name()));
     }
-    return new TrackingChange.Supplemented(group);
+    return new TrackingChange.Supplemented(groups);
+  }
+
+  /** 008 심박 보충 후 재계산: 최초 평가의 비심박 항목과 FATIGUE·OVERLOAD 신호는 바꿀 수 없다. */
+  private static boolean onlyHeartRateFatigueChanged(Tracking before, Tracking after) {
+    FatigueEvaluation original = before.fatigueEvaluation();
+    FatigueEvaluation recalculated = after.fatigueEvaluation();
+    if (original == null
+        || recalculated == null
+        || after.heartRateSamples() == null
+        || after.heartRateSamples().isEmpty()) return false;
+    if (!original.evaluated() && !Objects.equals(before.fatigueSignals(), after.fatigueSignals())) {
+      return false;
+    }
+    FatigueEvaluation withHeartRate =
+        original
+            .withHrLimitBpm(recalculated.hrLimitBpm())
+            .withHrLimitSource(recalculated.hrLimitSource())
+            .withDecouplingPct(recalculated.decouplingPct())
+            .withDriftDetected(recalculated.driftDetected())
+            .withOverloadTotalMs(recalculated.overloadTotalMs());
+    return withHeartRate.equals(recalculated)
+        && nonDriftSignals(before.fatigueSignals()).equals(nonDriftSignals(after.fatigueSignals()));
+  }
+
+  private static List<FatigueSignal> nonDriftSignals(@Nullable List<FatigueSignal> signals) {
+    return signals == null
+        ? List.of()
+        : signals.stream().filter(signal -> signal.kind() != FatigueSignalKind.DRIFT).toList();
   }
 
   /** 007 심박 재계산: 구간 수·순서와 inHeartRateRangeRatio 밖의 값이 모두 같은지. */

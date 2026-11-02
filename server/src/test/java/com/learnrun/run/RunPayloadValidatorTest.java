@@ -200,7 +200,7 @@ class RunPayloadValidatorTest {
   }
 
   @Test
-  @DisplayName("종료된 run의 tracking은 보충 묶음 하나만 한 번 바꿀 수 있다")
+  @DisplayName("종료된 run은 보충 묶음을 함께 받고 일회성 묶음과 확정 측정값을 보호한다")
   void endedTrackingAcceptsOneSupplementGroupOnce() {
     Tracking before = RunSamples.tracking();
     Tracking gap = before.withGapSplits(List.of(RunSamples.split(0, 350_000)));
@@ -229,13 +229,152 @@ class RunPayloadValidatorTest {
             () ->
                 validator.checkTrackingChange(before, before.withDistanceMeters(5100.0), Set.of()));
     assertEquals("TRACKING_FINALIZED", outside.getDetails().get("reason"));
-    ConflictException mixed =
+    assertEquals(
+        new TrackingChange.Supplemented(Set.of(SupplementGroup.GAP, SupplementGroup.FATIGUE)),
+        validator.checkTrackingChange(
+            before, gap.withFatigueSignals(fatigue.fatigueSignals()), Set.of()));
+    ConflictException mixedAgain =
         assertThrows(
             ConflictException.class,
             () ->
                 validator.checkTrackingChange(
-                    before, gap.withFatigueSignals(fatigue.fatigueSignals()), Set.of()));
-    assertEquals("TRACKING_FINALIZED", mixed.getDetails().get("reason"));
+                    before,
+                    gap.withFatigueSignals(fatigue.fatigueSignals()),
+                    Set.of(SupplementGroup.GAP)));
+    assertEquals("SUPPLEMENT_ALREADY_APPLIED", mixedAgain.getDetails().get("reason"));
+  }
+
+  @Test
+  @DisplayName("411: 합쳐진 심박·케이던스·피로 보충을 받고 한 묶음이라도 잘못되면 거절한다")
+  void coalescedTrackingSupplementsAreValidatedIndividually() {
+    HeartRateSample live =
+        new HeartRateSample(
+            0, RunSamples.STARTED_AT.plusSeconds(30), 140, true, HeartRateSource.WATCH_LIVE);
+    HeartRateSample retry =
+        new HeartRateSample(
+            1, RunSamples.STARTED_AT.plusSeconds(60), 145, true, HeartRateSource.WATCH_RETRY);
+    CadenceSample cadence = new CadenceSample(0, live.at(), 170.0, CadenceSource.WATCH);
+    Tracking before =
+        RunSamples.tracking()
+            .withHeartRateSamples(List.of(live))
+            .withCadenceSamples(List.of(cadence));
+    Tracking after =
+        before
+            .withHeartRateSamples(List.of(live, retry))
+            .withCadenceSamples(
+                List.of(cadence, new CadenceSample(1, retry.at(), 172.0, CadenceSource.WATCH)))
+            .withFatigueSignals(List.of(RunSamples.fatigueSignal()))
+            .withFatigueEvaluation(RunSamples.fatigueEvaluation());
+    assertEquals(
+        new TrackingChange.Supplemented(
+            Set.of(SupplementGroup.HEART_RATE, SupplementGroup.CADENCE, SupplementGroup.FATIGUE)),
+        validator.checkTrackingChange(before, after, Set.of()));
+
+    ConflictException lostHeartRate =
+        assertThrows(
+            ConflictException.class,
+            () ->
+                validator.checkTrackingChange(
+                    before, after.withHeartRateSamples(List.of(retry)), Set.of()));
+    assertEquals("SUPPLEMENT_NOT_APPEND_ONLY", lostHeartRate.getDetails().get("reason"));
+    ConflictException lostCadence =
+        assertThrows(
+            ConflictException.class,
+            () ->
+                validator.checkTrackingChange(
+                    before, after.withCadenceSamples(List.of()), Set.of()));
+    assertEquals("SUPPLEMENT_NOT_APPEND_ONLY", lostCadence.getDetails().get("reason"));
+    ConflictException changedDistance =
+        assertThrows(
+            ConflictException.class,
+            () ->
+                validator.checkTrackingChange(before, after.withDistanceMeters(5100.0), Set.of()));
+    assertEquals("TRACKING_FINALIZED", changedDistance.getDetails().get("reason"));
+  }
+
+  @Test
+  @DisplayName("피로 재보충은 심박 요약과 DRIFT만 바꾸고 최초 평가·다른 신호는 유지한다")
+  void fatigueRecalculationOnlyChangesHeartRateDerivedValues() {
+    FatigueEvaluation evaluation = RunSamples.fatigueEvaluation();
+    FatigueSignal fatigue = RunSamples.fatigueSignal();
+    FatigueSignal drift =
+        new FatigueSignal(
+            UUID.randomUUID(),
+            FatigueSignalKind.DRIFT,
+            fatigue.startedAt(),
+            fatigue.endedAt(),
+            List.of("DECOUPLING"),
+            Map.of("decouplingPct", 8.0),
+            false,
+            false,
+            fatigue.ruleVersion());
+    Tracking before =
+        RunSamples.tracking()
+            .withFatigueEvaluation(evaluation)
+            .withFatigueSignals(List.of(fatigue))
+            .withHeartRateSamples(
+                List.of(
+                    new HeartRateSample(
+                        0,
+                        RunSamples.STARTED_AT.plusSeconds(60),
+                        145,
+                        true,
+                        HeartRateSource.WATCH_RETRY)));
+    Tracking after =
+        before
+            .withFatigueEvaluation(
+                evaluation
+                    .withHrLimitBpm(180)
+                    .withHrLimitSource(HrLimitSource.BIRTH_YEAR)
+                    .withDecouplingPct(8.0)
+                    .withDriftDetected(true)
+                    .withOverloadTotalMs(0L))
+            .withFatigueSignals(List.of(fatigue, drift));
+    Set<SupplementGroup> applied = Set.of(SupplementGroup.FATIGUE);
+    assertEquals(
+        new TrackingChange.Supplemented(SupplementGroup.FATIGUE),
+        validator.checkTrackingChange(before, after, applied));
+    assertEquals(
+        new TrackingChange.Supplemented(SupplementGroup.FATIGUE),
+        validator.checkTrackingChange(
+            after,
+            after
+                .withFatigueSignals(List.of(fatigue))
+                .withFatigueEvaluation(after.fatigueEvaluation().withDriftDetected(false)),
+            applied));
+
+    List<Tracking> invalid =
+        List.of(
+            after.withFatigueEvaluation(after.fatigueEvaluation().withSensitive(true)),
+            after.withFatigueEvaluation(
+                after.fatigueEvaluation().withEvaluatedAt(RunSamples.ENDED_AT)),
+            after.withFatigueEvaluation(null),
+            after.withFatigueSignals(List.of(drift)));
+    for (Tracking changed : invalid) {
+      ConflictException error =
+          assertThrows(
+              ConflictException.class,
+              () -> validator.checkTrackingChange(before, changed, applied));
+      assertEquals("SUPPLEMENT_ALREADY_APPLIED", error.getDetails().get("reason"));
+    }
+    Tracking withoutHeartRate = before.withHeartRateSamples(List.of());
+    ConflictException missingSamples =
+        assertThrows(
+            ConflictException.class,
+            () ->
+                validator.checkTrackingChange(
+                    withoutHeartRate, after.withHeartRateSamples(List.of()), applied));
+    assertEquals("SUPPLEMENT_ALREADY_APPLIED", missingSamples.getDetails().get("reason"));
+    FatigueEvaluation unevaluated =
+        evaluation.withEvaluated(false).withNotEvaluatedReason(NotEvaluatedReason.TOO_SHORT);
+    Tracking shortRun = before.withFatigueEvaluation(unevaluated);
+    ConflictException addedDrift =
+        assertThrows(
+            ConflictException.class,
+            () ->
+                validator.checkTrackingChange(
+                    shortRun, shortRun.withFatigueSignals(List.of(fatigue, drift)), applied));
+    assertEquals("SUPPLEMENT_ALREADY_APPLIED", addedDrift.getDetails().get("reason"));
   }
 
   @Test
