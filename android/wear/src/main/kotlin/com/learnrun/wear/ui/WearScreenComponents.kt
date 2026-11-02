@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -71,6 +73,7 @@ internal object WearScreenTokens {
 internal fun WearScreenFrame(
     progress: Float? = null,
     accent: Color = WearScreenTokens.primaryStart,
+    controls: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Box(
@@ -99,16 +102,33 @@ internal fun WearScreenFrame(
                 }
             }
         }
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = WearScreenTokens.horizontal, vertical = WearScreenTokens.vertical),
-            verticalArrangement = Arrangement.spacedBy(WearScreenTokens.smallGap, Alignment.CenterVertically),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            content = content,
-        )
+        if (controls != null) {
+            // 정보가 길어져도 조작부 높이를 먼저 확보해 스크롤 없이 누를 수 있게 한다.
+            Column(
+                modifier = Modifier.fillMaxSize().padding(horizontal = WearScreenTokens.horizontal, vertical = WearScreenTokens.vertical),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(WearScreenTokens.smallGap, Alignment.CenterVertically),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    content = content,
+                )
+                Spacer(Modifier.height(WearScreenTokens.gap))
+                controls()
+            }
+        } else {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = WearScreenTokens.horizontal, vertical = WearScreenTokens.vertical),
+                verticalArrangement = Arrangement.spacedBy(WearScreenTokens.smallGap, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                content = content,
+            )
+        }
     }
 }
 

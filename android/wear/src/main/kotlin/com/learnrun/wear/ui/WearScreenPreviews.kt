@@ -3,6 +3,10 @@ package com.learnrun.wear.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.wear.compose.material3.MaterialTheme
+import com.learnrun.core.domain.model.run.PauseKind
+import com.learnrun.core.domain.tracking.PaceState
+import com.learnrun.core.domain.tracking.RunSessionState
+import com.learnrun.wear.run.WearRunSnapshot
 import com.learnrun.wear.run.WearRunUiState
 
 /** 시안 확인용 예시. 실제 앱 상태나 센서 데이터에는 사용하지 않는다. */
@@ -35,3 +39,44 @@ private fun ButtonStatesPreview() {
         }
     }
 }
+
+@Preview(device = "id:wearos_small_round", showSystemUi = true)
+@Preview(device = "id:wearos_large_round", showSystemUi = true)
+@Composable
+private fun RunningPreview() {
+    MaterialTheme { WearRunScreen(WearRunUiState.Running(runningSnapshot(), durationAxis = false), {}) }
+}
+
+@Preview(device = "id:wearos_small_round", showSystemUi = true)
+@Preview(device = "id:wearos_large_round", showSystemUi = true)
+@Composable
+private fun PausedPreview() {
+    MaterialTheme {
+        WearRunScreen(
+            WearRunUiState.Running(
+                runningSnapshot().copy(state = RunSessionState.PAUSED, pauseKind = PauseKind.MANUAL),
+                durationAxis = false,
+            ),
+            {},
+        )
+    }
+}
+
+private fun runningSnapshot() =
+    WearRunSnapshot(
+        state = RunSessionState.RUNNING,
+        pauseKind = null,
+        elapsedMs = 575_000,
+        movingMs = 575_000,
+        distanceMeters = 1_250.0,
+        currentPaceSecPerKm = 455.0,
+        averagePaceSecPerKm = 460.0,
+        heartRateBpm = 152,
+        cadenceSpm = 170.0,
+        paceState = PaceState.FAST,
+        targetPace = null,
+        remainingMs = null,
+        remainingMeters = 750.0,
+        goalCompleted = false,
+        signalLost = true,
+    )

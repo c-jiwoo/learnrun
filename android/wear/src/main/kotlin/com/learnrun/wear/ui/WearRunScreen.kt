@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -223,7 +224,11 @@ private fun Running(
             snapshot.paceState == PaceState.FAST -> WearScreenTokens.heart
             else -> WearScreenTokens.primaryStart
         }
-    WearScreenFrame(progress = runProgress(snapshot, durationAxis), accent = accent) {
+    WearScreenFrame(
+        progress = runProgress(snapshot, durationAxis),
+        accent = accent,
+        controls = { RunningControls(paused, onAction) },
+    ) {
         if (paused) {
             WearSymbol(R.drawable.ic_wear_pause, WearScreenTokens.warning)
             WearLabel(
@@ -260,11 +265,16 @@ private fun Running(
                         },
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(WearScreenTokens.gap)) {
-                Metric(formatDistance(snapshot.distanceMeters), stringResource(R.string.run_distance_label))
-                Metric(formatPace(snapshot.currentPaceSecPerKm), stringResource(R.string.run_pace_label), WearScreenTokens.pace)
-                Metric(snapshot.heartRateBpm?.toString() ?: "--", stringResource(R.string.run_heart_label))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(WearScreenTokens.gap)) {
+                Metric(formatDistance(snapshot.distanceMeters), stringResource(R.string.run_distance_label), modifier = Modifier.weight(1f))
+                Metric(
+                    formatPace(snapshot.currentPaceSecPerKm),
+                    stringResource(R.string.run_pace_label),
+                    WearScreenTokens.pace,
+                    modifier = Modifier.weight(1f),
+                )
             }
+            WearLabel(stringResource(R.string.run_heart_rate, snapshot.heartRateBpm?.toString() ?: "--"))
             if (!durationAxis &&
                 snapshot.remainingMeters != null
             ) {
@@ -272,15 +282,22 @@ private fun Running(
             }
         }
         if (snapshot.signalLost) WearLabel(stringResource(R.string.run_signal_lost), color = WearScreenTokens.warning)
-        Row(horizontalArrangement = Arrangement.spacedBy(WearScreenTokens.gap)) {
-            WearControlButton(
-                icon = if (paused) R.drawable.ic_wear_play else R.drawable.ic_wear_pause,
-                label = stringResource(if (paused) R.string.run_resume else R.string.run_pause),
-                primary = true,
-                onClick = { onAction(if (paused) WearRunAction.Resume else WearRunAction.Pause) },
-            )
-            WearControlButton(R.drawable.ic_wear_stop, stringResource(R.string.run_finish), onClick = { onAction(WearRunAction.Finish) })
-        }
+    }
+}
+
+@Composable
+private fun RunningControls(
+    paused: Boolean,
+    onAction: (WearRunAction) -> Unit,
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(WearScreenTokens.gap)) {
+        WearControlButton(
+            icon = if (paused) R.drawable.ic_wear_play else R.drawable.ic_wear_pause,
+            label = stringResource(if (paused) R.string.run_resume else R.string.run_pause),
+            primary = true,
+            onClick = { onAction(if (paused) WearRunAction.Resume else WearRunAction.Pause) },
+        )
+        WearControlButton(R.drawable.ic_wear_stop, stringResource(R.string.run_finish), onClick = { onAction(WearRunAction.Finish) })
     }
 }
 
@@ -289,8 +306,9 @@ private fun Metric(
     value: String,
     label: String,
     color: Color = WearScreenTokens.text,
+    modifier: Modifier = Modifier,
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         WearLabel(value, WearScreenTokens.number, color)
         WearLabel(label)
     }
