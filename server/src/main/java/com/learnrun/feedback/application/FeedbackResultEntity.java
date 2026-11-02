@@ -43,7 +43,7 @@ public class FeedbackResultEntity {
   @Column(nullable = false)
   private List<String> sentences = List.of();
 
-  /** 보조 지표. 서버 생성 지연이 8초 이내였는지. 결과 화면 표시는 앱이 결과 화면 진입 시각으로 판단한다(research R7). */
+  /** 보조 지표. 서버 생성 지연이 15초 이내였는지. 결과 화면 표시는 앱이 결과 화면 진입 시각으로 판단한다(research R7). */
   @Column(name = "display_on_result", nullable = false)
   private boolean displayOnResult;
 

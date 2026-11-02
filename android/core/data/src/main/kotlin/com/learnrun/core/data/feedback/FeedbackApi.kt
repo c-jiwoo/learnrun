@@ -72,7 +72,7 @@ interface FeedbackApi {
 /**
  * openapi FeedbackView. status는 알 수 없는 값도 보존하려고 String으로 받는다(NetworkJson 규칙).
  *
- * @property displayOnResult 서버 보조 지표(생성 지연 8초 이내). 결과 화면 표시는 앱이 결과 화면 진입 시각으로 판단한다.
+ * @property displayOnResult 서버 보조 지표(생성 지연 15초 이내). 결과 화면 표시는 앱이 결과 화면 진입 시각으로 판단한다.
  */
 @Serializable
 data class FeedbackViewDto(

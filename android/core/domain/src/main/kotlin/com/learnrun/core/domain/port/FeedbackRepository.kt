@@ -11,7 +11,7 @@ import java.time.Instant
  * 010 AI 피드백 port(010 contracts/android-interfaces.md). 앱은 runId만 서버에 넘긴다. 001이 `observe`·`request`를 선언했고
  * 010이 나머지를 더했다. 009 결과 화면과 011 기록 상세가 쓴다.
  *
- * 결과 화면 표시 한도 8초는 AI 자리가 결과 화면에 처음 들어온 시각(`resultOpenedAt`)부터 센다(010 spec Clarifications 2026-10-22).
+ * 결과 화면 표시 한도 15초는 AI 자리가 결과 화면에 처음 들어온 시각(`resultOpenedAt`)부터 센다(010 spec Clarifications 2026-10-22).
  */
 interface FeedbackRepository {
     /** Room 결과·반응과 로컬 동의·run 동기화 상태를 합쳐 내보낸다. 행이 없으면 [FeedbackView.Waiting]. */
@@ -38,7 +38,7 @@ interface FeedbackRepository {
 
     /**
      * 동의 상태 run의 AI 자리가 결과 화면에 들어왔음을 남긴다. 처음 한 번만 저장하고, 이미 있으면 바꾸지 않는다. 저장된(처음) 시각을 돌려주며
-     * 호출한 쪽은 이 시각 + 8초까지만 기다린다. `ConsentOff`·`NOT_APPLICABLE`이면 부르지 않는다.
+     * 호출한 쪽은 이 시각 + 15초까지만 기다린다. `ConsentOff`·`NOT_APPLICABLE`이면 부르지 않는다.
      */
     suspend fun markResultOpened(
         runId: RunId,
@@ -57,6 +57,12 @@ interface FeedbackRepository {
         at: Instant,
     ): DomainResult<Unit>
 
+    /**
+     * 011 상세를 열 때 부른다. 서버에 반영된 동의 run인데 결과가 아직 없거나 진행 중이면 서버 상태를 한 번 받아 Room에 쓴다. 결과 화면 polling이
+     * 한도에 끝난 뒤 생성된 문장을 앱 재시작 없이 받기 위해서다. 같은 run은 짧은 간격 안에 다시 묻지 않는다(010 research R9, 2026-10-30).
+     */
+    suspend fun refreshPending(runId: RunId) {}
+
     /** `GET /me/feedback?cursor` 증분 조회로 Room을 채운다. 001 SyncCoordinator가 run 동기화 뒤에 부른다. */
     suspend fun syncChanges(): DomainResult<Unit>
 }
@@ -69,7 +75,7 @@ sealed interface FeedbackView {
     /**
      * 검사를 통과한 문장.
      *
-     * @property displayOnResult 서버 보조 지표(생성 지연 8초 이내). 결과 화면 표시 판단에는 쓰지 않는다.
+     * @property displayOnResult 서버 보조 지표(생성 지연 15초 이내). 결과 화면 표시 판단에는 쓰지 않는다.
      * @property shownOnResultAt 결과 화면에서 처음 보인 시각. 다시 열면 이 값이 있는 run만 결과 화면에 문장을 보여 준다.
      */
     data class Ready(
