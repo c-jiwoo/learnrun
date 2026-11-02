@@ -58,6 +58,8 @@ data class WearRunSnapshot(
     val remainingMeters: Double?,
     val goalCompleted: Boolean,
     val signalLost: Boolean,
+    // 진행 링은 누적 이동 시간이 아니라 남은 연속 달리기 목표의 비율로 그린다.
+    val targetDurationMs: Long? = null,
 )
 
 /**
@@ -158,6 +160,7 @@ class WearRunEngine(
                 remainingMeters = targetDistance?.let { (it - distanceMeters).coerceAtLeast(0.0) },
                 goalCompleted = goalCompletedAt != null,
                 signalLost = filter.signalLost,
+                targetDurationMs = goalSnapshot.goal?.durationMs,
             )
         }
 
