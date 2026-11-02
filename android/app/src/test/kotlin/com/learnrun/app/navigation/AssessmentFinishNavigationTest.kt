@@ -52,5 +52,7 @@ class AssessmentFinishNavigationTest {
             assertEquals(AssessmentRoutes.RESULT, nav.currentDestination?.route)
             assertEquals(id.toString(), nav.currentBackStackEntry?.arguments?.getString(AssessmentRoutes.RUN_ID))
         }
+        // 인정되지 않은 측정도 이 화면에서 보여 주므로 하단 탭으로 빠지지 않게 숨긴다.
+        compose.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.STAGE)).assertDoesNotExist()
     }
 }
