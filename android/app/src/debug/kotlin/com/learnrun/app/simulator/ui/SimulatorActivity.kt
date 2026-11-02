@@ -14,6 +14,7 @@ import com.learnrun.app.simulator.SimulatorSession
 import com.learnrun.app.simulator.SimulatorSession.RunOptions
 import com.learnrun.app.simulator.SimulatorSession.StartState
 import com.learnrun.app.simulator.SimulatorSession.StorageMode
+import com.learnrun.app.simulator.SimulatorStart
 import com.learnrun.app.simulator.di.SimulatorServerFactory
 import com.learnrun.app.simulator.hasStage
 import com.learnrun.app.simulator.judge.ComparisonMode
@@ -26,6 +27,7 @@ import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.fatigue.FatigueRuleSet
 import com.learnrun.core.domain.interval.IntervalRuleConfig
+import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.stage.StageRuleConfig
 import com.learnrun.core.domain.tracking.RecoveryDecision
 import com.learnrun.core.domain.tracking.RunSessionReader
@@ -121,6 +123,9 @@ class SimulatorViewModel
             val signedIn: Boolean? = null,
             val storageMode: StorageMode = StorageMode.TEST,
             val startState: StartState = StartState.SCENARIO,
+            // 지금 계정 상태에서 고른 기록 도전·목표 페이스 맞춤(FR-036·037).
+            val challenge: Boolean = false,
+            val matchTargetPace: Boolean = false,
             val dialog: SimulatorDialog? = null,
             // 확인 창에서 받은 답. 시작 한 번에만 쓴다.
             val serverAcknowledged: Boolean = false,
@@ -163,6 +168,11 @@ class SimulatorViewModel
                     backupMessage = local.backupMessage,
                     scenarioHasStage = local.scenario?.let(::hasStage) == true,
                     notCompared = notCompared(local, prepared != null),
+                    runKindChoosable = runKindChoosable(local),
+                    challenge = local.challenge,
+                    matchTargetPace = local.matchTargetPace,
+                    runKind = status.runKind,
+                    matchedPaceSecPerKm = status.matchedPaceSecPerKm,
                     dialog = local.dialog,
                 )
             }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyState())
@@ -321,6 +331,8 @@ class SimulatorViewModel
                     startState = if (reflect) current.startState else StartState.SCENARIO,
                     serverTransferAcknowledged = current.serverAcknowledged,
                     overwriteBackup = overwriteBackup,
+                    challenge = runKindChoosable(current) && current.challenge,
+                    matchTargetPace = runKindChoosable(current) && current.matchTargetPace,
                 )
             local.update { it.copy(serverAcknowledged = false, backupMessage = null) }
             viewModelScope.launch {
@@ -332,6 +344,16 @@ class SimulatorViewModel
         override fun selectStorageMode(mode: StorageMode) = local.update { it.copy(storageMode = mode) }
 
         override fun selectStartState(startState: StartState) = local.update { it.copy(startState = startState) }
+
+        override fun selectChallenge(challenge: Boolean) = local.update { it.copy(challenge = challenge) }
+
+        override fun matchTargetPace(on: Boolean) = local.update { it.copy(matchTargetPace = on) }
+
+        // 반영 모드·지금 계정 상태에서 기록 유지 시나리오만 달리기 종류와 목표 페이스 맞춤을 고른다(FR-036·037).
+        private fun runKindChoosable(local: Local): Boolean =
+            local.storageMode == StorageMode.REFLECT &&
+                local.startState == StartState.CURRENT_ACCOUNT &&
+                local.scenario?.let(SimulatorStart::kind) == RunKind.MAINTENANCE
 
         override fun requestRestore() = local.update { it.copy(dialog = SimulatorDialog.RESTORE, backupMessage = null) }
 
