@@ -32,6 +32,10 @@ sealed interface WearRunAction {
     /** 위치 권한을 요청한다. 다시 묻지 못하면 앱 설정을 연다. */
     data object AllowLocation : WearRunAction
 
+    data object OpenLocationSettings : WearRunAction
+
+    data object RetryGps : WearRunAction
+
     data object Pause : WearRunAction
 
     data object Resume : WearRunAction
@@ -206,11 +210,22 @@ private fun Ready(
     val message =
         when (gps) {
             WearGpsState.SEARCHING -> R.string.run_gps_searching
+            WearGpsState.SEARCHING_SLOW -> R.string.run_gps_slow
             WearGpsState.READY -> R.string.run_gps_ready
             WearGpsState.UNAVAILABLE -> R.string.run_gps_unavailable
+            WearGpsState.FAILED -> R.string.run_gps_failed
+            WearGpsState.LOCATION_OFF -> R.string.run_location_off
         }
     WearLabel(stringResource(message), color = if (gps == WearGpsState.READY) WearScreenTokens.success else WearScreenTokens.warning)
     WearActionButton(stringResource(R.string.run_start), { onAction(WearRunAction.Start) }, enabled = gps == WearGpsState.READY)
+    if (gps != WearGpsState.READY) {
+        val off = gps == WearGpsState.LOCATION_OFF
+        WearActionButton(
+            stringResource(if (off) R.string.run_location_settings else R.string.run_gps_retry),
+            { onAction(if (off) WearRunAction.OpenLocationSettings else WearRunAction.RetryGps) },
+            primary = false,
+        )
+    }
     PendingTransfers(pendingTransfers)
 }
 

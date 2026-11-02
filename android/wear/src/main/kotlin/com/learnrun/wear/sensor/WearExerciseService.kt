@@ -48,7 +48,8 @@ class WearExerciseService : Service() {
         // 중지 요청이어도 먼저 startForeground를 불러야 시작 제한 시간 예외가 나지 않는다.
         val receiver = intent?.let { IntentCompat.getParcelableExtra(it, EXTRA_READY, ResultReceiver::class.java) }
         try {
-            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH)
+            val types = intent?.getIntExtra(EXTRA_TYPES, TYPE_HEALTH) ?: TYPE_HEALTH
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, types)
             receiver?.send(READY, null)
         } catch (error: Exception) {
             receiver?.send(FAILED, null)
@@ -68,6 +69,9 @@ class WearExerciseService : Service() {
         private const val NOTIFICATION_ID = 13
         private const val ACTION_STOP = "com.learnrun.wear.action.STOP_MEASURING"
         private const val EXTRA_READY = "ready"
+        private const val EXTRA_TYPES = "foreground_types"
+        const val TYPE_HEALTH = ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH
+        const val TYPE_LOCATION = ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
         private const val READY = 1
         private const val FAILED = 2
 
@@ -79,7 +83,10 @@ class WearExerciseService : Service() {
         }
 
         /** PHONE_WATCH는 서비스가 실제로 승격됐다는 응답까지 확인하고 성공을 알린다. 정리는 호출자가 소유한다. */
-        suspend fun startAndAwait(context: Context) {
+        suspend fun startAndAwait(
+            context: Context,
+            types: Int = TYPE_HEALTH,
+        ) {
             val ready =
                 withTimeoutOrNull(START_TIMEOUT_MS) {
                     suspendCancellableCoroutine<Unit> { continuation ->
@@ -97,7 +104,9 @@ class WearExerciseService : Service() {
                                     }
                                 }
                             }
-                        context.startForegroundService(Intent(context, WearExerciseService::class.java).putExtra(EXTRA_READY, receiver))
+                        context.startForegroundService(
+                            Intent(context, WearExerciseService::class.java).putExtra(EXTRA_READY, receiver).putExtra(EXTRA_TYPES, types),
+                        )
                     }
                     true
                 }

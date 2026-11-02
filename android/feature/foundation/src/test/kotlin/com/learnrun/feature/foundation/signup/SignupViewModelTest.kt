@@ -4,6 +4,7 @@ import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.Sex
 import com.learnrun.core.domain.model.consent.ConsentKind
 import com.learnrun.core.domain.port.AuthRepository
 import com.learnrun.core.domain.port.DeletionChallenge
@@ -362,5 +363,77 @@ class SignupViewModelTest {
 
                 override fun zoneId(): ZoneId = ZoneId.of("UTC")
             }
+    }
+
+    @Test
+    fun `체중·키는 비워 둘 수 있고 범위 밖이면 다음 단계로 넘어가지 않는다`() {
+        val vm = viewModel()
+        vm.signInWithGoogle()
+        vm.onNicknameChange("러너01")
+        vm.submitNickname()
+        vm.onBirthDateChange("19950301")
+
+        vm.onWeightChange("29.9")
+        vm.onHeightChange("250.1")
+        vm.submitBirthDate()
+        assertEquals(setOf(BodyError.WEIGHT, BodyError.HEIGHT), vm.state.value.bodyErrors)
+        assertEquals(SignupStep.BIRTH_DATE, vm.state.value.step)
+
+        // 고치면 그 칸 오류만 지운다. 숫자와 소수 한 자리까지만 남긴다.
+        vm.onWeightChange("65.55kg")
+        assertEquals("65.5", vm.state.value.weightKg)
+        assertEquals(setOf(BodyError.HEIGHT), vm.state.value.bodyErrors)
+        vm.onHeightChange("")
+        vm.submitBirthDate()
+        assertEquals(SignupStep.CONSENT, vm.state.value.step)
+    }
+
+    @Test
+    fun `같은 성별을 다시 누르면 고른 것을 푼다`() {
+        val vm = viewModel()
+
+        vm.onSexChange(Sex.FEMALE)
+        assertEquals(Sex.FEMALE, vm.state.value.sex)
+        vm.onSexChange(Sex.FEMALE)
+        assertNull(vm.state.value.sex)
+    }
+
+    @Test
+    fun `가입을 마치면 입력한 신체 정보만 저장하고 저장에 실패해도 가입은 끝난다`() {
+        val saved = mutableListOf<SignupBody>()
+        val vm =
+            SignupViewModel(auth, credentials, documents, FIXED_CLOCK) { body ->
+                saved += body
+                DomainResult.Failure(DomainError.Offline)
+            }
+        vm.signInWithGoogle()
+        vm.onNicknameChange("러너01")
+        vm.submitNickname()
+        vm.onBirthDateChange("19950301")
+        vm.onWeightChange("65.5")
+        vm.onSexChange(Sex.UNSPECIFIED)
+        vm.submitBirthDate()
+        vm.setAiFeedbackAgreed(true)
+        vm.submitConsent()
+
+        assertEquals(SignupResult.SIGNED_UP, vm.state.value.finished)
+        assertEquals(listOf(SignupBody(weightKg = 65.5, heightCm = null, sex = Sex.UNSPECIFIED)), saved)
+    }
+
+    @Test
+    fun `신체 정보를 모두 비우면 저장하지 않는다`() {
+        val saved = mutableListOf<SignupBody>()
+        val vm =
+            SignupViewModel(auth, credentials, documents, FIXED_CLOCK) {
+                saved += it
+                DomainResult.Success(Unit)
+            }
+
+        vm.toConsentStep()
+        vm.setAiFeedbackAgreed(true)
+        vm.submitConsent()
+
+        assertEquals(SignupResult.SIGNED_UP, vm.state.value.finished)
+        assertTrue(saved.isEmpty())
     }
 }
