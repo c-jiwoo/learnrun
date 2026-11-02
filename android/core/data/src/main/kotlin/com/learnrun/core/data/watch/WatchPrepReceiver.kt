@@ -10,6 +10,8 @@ import com.learnrun.core.domain.watch.WatchPrepAck
 import com.learnrun.core.domain.watch.WatchPrepEnvelope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.time.Duration
+import java.util.logging.Logger
 
 /** 성공은 메모리 반영이 아니라 프로세스 재시작 후에도 읽을 수 있는 저장 완료를 뜻한다. */
 interface WatchPrepStore {
@@ -46,6 +48,12 @@ class WatchPrepReceiver(
                         (prior.request != envelope.request || prior.snapshot != envelope.snapshot)
                     ) {
                         validationFailure(ValidationCodes.MISMATCH, "request.start.runId")
+                    } else if (prior != null && isLateDelivery(prior, envelope)) {
+                        logger.warning(
+                            "늦게 도착한 옛 워치 준비값 거절 runId=${envelope.snapshot.runId} storedRunId=${prior.snapshot.runId} " +
+                                "earlierBySeconds=${Duration.between(envelope.sentAt, prior.sentAt).seconds}",
+                        )
+                        validationFailure(ValidationCodes.ORDER, "sentAt")
                     } else {
                         // 중복도 다시 영구 저장한 뒤 ACK한다. 이전 쓰기 실패의 메모리 값으로 성공 처리하지 않는다.
                         store.write(envelope).map { WatchPrepAck(envelope.snapshot.runId) }
@@ -54,6 +62,20 @@ class WatchPrepReceiver(
             }
         }
 
+    /**
+     * 늦게 도착한 옛 준비값이 휴대폰이 나중에 보낸 준비값을 덮지 않게 한다. 두 시각 모두 보낸 휴대폰 시계 값이다.
+     * 저장값이 이미 시작할 수 없거나(날짜 지남) 보낸 시각 차이가 [LATE_DELIVERY_WINDOW]보다 크면 시계 차이나 다른 휴대폰으로 보고
+     * 새로 받은 값을 받아들인다. Data Layer 메시지는 쌓아 두지 않으므로 몇 분 넘게 늦게 오는 일은 드물다.
+     */
+    private fun isLateDelivery(
+        prior: WatchPrepEnvelope,
+        incoming: WatchPrepEnvelope,
+    ): Boolean {
+        if (prior.snapshot.runId == incoming.snapshot.runId || !prior.sentAt.isAfter(incoming.sentAt)) return false
+        if (prior.validateForStart(clock.now()) is DomainResult.Failure) return false
+        return Duration.between(incoming.sentAt, prior.sentAt) <= LATE_DELIVERY_WINDOW
+    }
+
     /** 시작 화면에서 저장값을 읽을 때도 날짜를 검사한다. 날짜·runId를 새로 만들지 않는다. */
     suspend fun loadForStart(): DomainResult<WatchPrepEnvelope> =
         mutex.withLock {
@@ -61,4 +83,10 @@ class WatchPrepReceiver(
                 saved?.validateForStart(clock.now()) ?: validationFailure(ValidationCodes.REQUIRED, "watchPrep")
             }
         }
+
+    private companion object {
+        // 늦게 도착한 것으로 볼 보낸 시각 차이(초안 값). 넘으면 휴대폰 시계 차이나 다른 휴대폰으로 본다.
+        val LATE_DELIVERY_WINDOW: Duration = Duration.ofMinutes(5)
+        val logger: Logger = Logger.getLogger(WatchPrepReceiver::class.java.name)
+    }
 }

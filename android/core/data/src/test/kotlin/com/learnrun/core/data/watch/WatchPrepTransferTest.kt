@@ -264,6 +264,42 @@ class WatchPrepTransferTest {
             assertEquals(envelope, store.saved)
         }
 
+    @Test fun `늦게 도착한 옛 준비값은 나중에 보낸 다른 번호의 준비값을 덮지 않는다`() =
+        runTest {
+            val store = MemoryStore()
+            val receiver = WatchPrepReceiver(store, clock)
+            val newer = WatchScenarios.watchPrep(WatchScenarios.OTHER_RUN_ID)
+            val newerEnvelope = WatchPrepEnvelope(newer.request, newer.snapshot, clock.now())
+            receiver.receive(newerEnvelope)
+
+            val older = envelope.copy(sentAt = clock.now().minusSeconds(60))
+            assertTrue(receiver.receive(older) is DomainResult.Failure)
+            assertEquals(newerEnvelope, store.saved)
+
+            // 나중에 보낸 다른 번호는 바꿔 저장한다.
+            val latest = envelope.copy(sentAt = clock.now().plusSeconds(60))
+            assertEquals(WatchPrepAck(prep.snapshot.runId), receiver.receive(latest).getOrNull())
+            assertEquals(latest, store.saved)
+        }
+
+    @Test fun `보낸 시각 차이가 크거나 저장값이 이미 지난 날짜면 이른 시각의 준비값도 받는다`() =
+        runTest {
+            val store = MemoryStore()
+            val receiver = WatchPrepReceiver(store, clock)
+            val other = WatchScenarios.watchPrep(WatchScenarios.OTHER_RUN_ID)
+            // 다른 휴대폰이나 시계 차이: 저장값보다 10분 이르게 찍혀 와도 덮는다.
+            store.saved = WatchPrepEnvelope(other.request, other.snapshot, clock.now().plusSeconds(600))
+            val skewed = envelope.copy(sentAt = clock.now())
+            assertEquals(WatchPrepAck(prep.snapshot.runId), receiver.receive(skewed).getOrNull())
+            assertEquals(skewed, store.saved)
+
+            // 어제 준비값은 시작할 수 없으므로 보낸 시각이 늦어도 새 준비값을 막지 않는다.
+            val yesterday = WatchScenarios.watchPrep(WatchScenarios.OTHER_RUN_ID, clock.now().minusSeconds(86_400))
+            store.saved = WatchPrepEnvelope(yesterday.request, yesterday.snapshot, clock.now().plusSeconds(60))
+            assertEquals(WatchPrepAck(prep.snapshot.runId), receiver.receive(envelope).getOrNull())
+            assertEquals(envelope, store.saved)
+        }
+
     private fun roundTrip(message: WatchMessage) =
         requireNotNull(WatchMessageCodec.decode(requireNotNull(WatchMessageCodec.encode(message))))
 
