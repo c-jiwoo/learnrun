@@ -52,6 +52,7 @@ import com.learnrun.feature.foundation.consent.ConsentTestTags
 import com.learnrun.feature.foundation.permission.PermissionSettingsScreen
 import com.learnrun.feature.onboarding.goal.GoalUiState
 import com.learnrun.feature.onboarding.settings.GoalSettingsScreen
+import com.learnrun.feature.onboarding.settings.GoalSettingsSection
 import com.learnrun.feature.onboarding.settings.GoalSettingsUiState
 import com.learnrun.feature.tracking.settings.VoiceGuidanceSettings
 import com.learnrun.feature.tracking.settings.VoiceGuidanceSettingsRoute
@@ -130,7 +131,11 @@ internal fun settingsGroup(voiceGuidance: VoiceGuidanceSettings) =
                 PrototypeScreen(
                     title = R.string.debug_screens_goal_settings,
                     figmaNodes = listOf("181:2"),
-                    states = listOf(goalSettings("시간 40분 · 주 3회 (181:2)")),
+                    states =
+                        listOf(
+                            goalSettings("운동 목표 · 시간 40분 (181:2)", GoalSettingsSection.GOAL),
+                            goalSettings("주간 빈도 · 주 3회 (181:2)", GoalSettingsSection.WEEKLY_FREQUENCY),
+                        ),
                 ),
                 PrototypeScreen(
                     title = R.string.debug_screens_run_reminder,
@@ -350,40 +355,42 @@ private const val MS_PER_MINUTE = 60_000L
 private const val FIGMA_PACE_FAST = 405.0
 private const val FIGMA_PACE_SLOW = 435.0
 
-/** 목표·주간 빈도. 스테이지를 시작한 상태라 바꾸면 다음 주 월요일부터 적용된다. */
-private fun goalSettings(name: String) =
-    subScreen(name) { modifier, onBack ->
-        val profile =
-            OnboardingFixtures
-                .interruptedAt(OnboardingStep.COMPLETED)
-                .profile
-                .copy(
-                    axis = Axis.DURATION,
-                    goal = Goal(Axis.DURATION, durationMs = FIGMA_GOAL_MINUTES * MS_PER_MINUTE),
-                    weeklyFrequency = FIGMA_WEEKLY_FREQUENCY,
-                )
-        var state by remember {
-            mutableStateOf(
-                GoalSettingsUiState(
-                    snapshot = GoalSettingsSnapshot(profile, stage = figmaStage(), pending = emptyList(), lastValidMeasurement = null),
-                    goal = GoalUiState(loaded = true, axis = Axis.DURATION, durationMinutes = "$FIGMA_GOAL_MINUTES", distanceKm = "5"),
-                    weeklyFrequency = FIGMA_WEEKLY_FREQUENCY,
-                ),
+/** 운동 목표·주간 빈도. 스테이지를 시작한 상태라 주간 빈도는 바꾸면 다음 주 월요일부터 적용된다. */
+private fun goalSettings(
+    name: String,
+    section: GoalSettingsSection,
+) = subScreen(name) { modifier, onBack ->
+    val profile =
+        OnboardingFixtures
+            .interruptedAt(OnboardingStep.COMPLETED)
+            .profile
+            .copy(
+                axis = Axis.DURATION,
+                goal = Goal(Axis.DURATION, durationMs = FIGMA_GOAL_MINUTES * MS_PER_MINUTE),
+                weeklyFrequency = FIGMA_WEEKLY_FREQUENCY,
             )
-        }
-        GoalSettingsScreen(
-            state = state,
-            goalActions = goalActions(state.goal) { state = state.copy(goal = it) },
-            onUseSuggestion = {},
-            onDecrease = { state = state.copy(weeklyFrequency = state.weeklyFrequency - 1) },
-            onIncrease = { state = state.copy(weeklyFrequency = state.weeklyFrequency + 1) },
-            onCancel = {},
-            modifier = modifier,
-            onBack = onBack,
-            onSelectFrequency = { state = state.copy(weeklyFrequency = it) },
-            today = figmaToday,
+    var state by remember {
+        mutableStateOf(
+            GoalSettingsUiState(
+                snapshot = GoalSettingsSnapshot(profile, stage = figmaStage(), pending = emptyList(), lastValidMeasurement = null),
+                goal = GoalUiState(loaded = true, axis = Axis.DURATION, durationMinutes = "$FIGMA_GOAL_MINUTES", distanceKm = "5"),
+                weeklyFrequency = FIGMA_WEEKLY_FREQUENCY,
+            ),
         )
     }
+    GoalSettingsScreen(
+        state = state,
+        goalActions = goalActions(state.goal) { state = state.copy(goal = it) },
+        onUseSuggestion = {},
+        onDecrease = { state = state.copy(weeklyFrequency = state.weeklyFrequency - 1) },
+        onIncrease = { state = state.copy(weeklyFrequency = state.weeklyFrequency + 1) },
+        onCancel = {},
+        modifier = modifier,
+        onBack = onBack,
+        today = figmaToday,
+        section = section,
+    )
+}
 
 /** 5단계 시간 목표 스테이지. 설정 화면은 스테이지가 있는지만 본다. */
 private fun figmaStage(): StageState {

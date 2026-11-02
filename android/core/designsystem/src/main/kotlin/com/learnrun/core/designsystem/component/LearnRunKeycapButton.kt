@@ -46,7 +46,7 @@ enum class LearnRunKeycapStyle {
 
 /**
  * 디오라마 3D 키캡 버튼. 누르면 lip이 `pressedLip`으로 줄고 면이 그만큼 내려가며, 키 전체가 `motion.pressScale`로 살짝 줄어든다.
- * 주요·위험은 `primaryButtonHeight`, 보조는 `secondaryButtonHeight`를 쓴다.
+ * 주요·위험은 `primaryButtonHeight`, 보조는 `secondaryButtonHeight`를 쓴다. [compact]면 보조 키와 나란히 둘 수 있게 어느 스타일이든 `secondaryButtonHeight`를 쓴다.
  */
 @Composable
 fun LearnRunKeycapButton(
@@ -56,6 +56,7 @@ fun LearnRunKeycapButton(
     style: LearnRunKeycapStyle = LearnRunKeycapStyle.PRIMARY,
     enabled: Boolean = true,
     @DrawableRes leadingIcon: Int? = null,
+    compact: Boolean = false,
 ) {
     val colors = LearnRunTheme.colors
     val elevation = LearnRunTheme.elevation
@@ -103,7 +104,11 @@ fun LearnRunKeycapButton(
         }
     }
     val height =
-        if (style == LearnRunKeycapStyle.SECONDARY) LearnRunTheme.sizes.secondaryButtonHeight else LearnRunTheme.sizes.primaryButtonHeight
+        if (style == LearnRunKeycapStyle.SECONDARY || compact) {
+            LearnRunTheme.sizes.secondaryButtonHeight
+        } else {
+            LearnRunTheme.sizes.primaryButtonHeight
+        }
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val motion = LearnRunTheme.motion
@@ -174,4 +179,15 @@ private fun LearnRunKeycapButtonDangerPreview() {
 @Composable
 private fun LearnRunKeycapButtonDestructivePreview() {
     PreviewScreen { LearnRunKeycapButton("계정 삭제", onClick = {}, style = LearnRunKeycapStyle.DESTRUCTIVE) }
+}
+
+@Preview(name = "보조·주요 compact 나란히")
+@Composable
+private fun LearnRunKeycapButtonCompactPairPreview() {
+    PreviewScreen {
+        Row(horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
+            LearnRunKeycapButton("거절", onClick = {}, modifier = Modifier.weight(1f), style = LearnRunKeycapStyle.SECONDARY)
+            LearnRunKeycapButton("수락", onClick = {}, modifier = Modifier.weight(1f), compact = true)
+        }
+    }
 }

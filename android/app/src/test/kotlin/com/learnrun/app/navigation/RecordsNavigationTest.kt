@@ -184,14 +184,14 @@ class RecordsNavigationTest {
     }
 
     @Test
-    fun `reselecting settings tab from sub screen pops back to settings`() {
+    fun `settings sub screen hides tabs and back returns to settings`() {
         setShell()
         composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.SETTINGS)).performClick()
         navigate(LearnRunRoutes.settingsItem(SettingsItem.GOAL))
 
-        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.SETTINGS)).performClick()
-        composeRule.waitForIdle()
-
+        // 설정 하위 화면에서는 하단 탭을 숨기므로 뒤로 가기로 설정 목록에 돌아간다.
+        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.SETTINGS)).assertDoesNotExist()
+        back()
         assertRoute(LearnRunRoutes.SETTINGS)
         back()
         assertRoute(LearnRunRoutes.STAGE)
