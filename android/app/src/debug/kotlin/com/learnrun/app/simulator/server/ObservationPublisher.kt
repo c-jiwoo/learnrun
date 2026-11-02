@@ -136,6 +136,24 @@ class ObservationPublisher(
         )
     }
 
+    /** 지금 계정 상태에서 고른 달리기 종류와 목표 페이스에 맞춘 러너 평소 페이스(FR-036·037). 시작 전에 한 번 남긴다. */
+    fun startChoice(
+        kind: String,
+        basePaceSecPerKm: Double?,
+    ) = synchronized(lock) {
+        publish(
+            "run.event",
+            0,
+            JsonObject(
+                mapOf(
+                    "type" to JsonPrimitive("StartChoice"),
+                    "kind" to JsonPrimitive(kind),
+                    "basePaceSecPerKm" to (basePaceSecPerKm?.let(::JsonPrimitive) ?: JsonNull),
+                ),
+            ),
+        )
+    }
+
     /** 웹 조작 명령의 응답(command.result). 대기했다가 나중에 적용한 결과도 같은 requestId로 따로 쌓는다. */
     fun commandResult(
         atMs: Long,
