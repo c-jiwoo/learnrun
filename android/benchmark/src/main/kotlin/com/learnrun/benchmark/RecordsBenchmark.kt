@@ -68,7 +68,8 @@ class RecordsBenchmark {
             timings += marker.text.toLong()
             check(device.hasObject(By.res("records_seven_day_card"))) { "최근 7일 카드 없음" }
             check(device.hasObject(By.res("records_week_card"))) { "이번 주 카드 없음" }
-            check(device.hasObject(By.text(Pattern.compile("이번 주 [0-9]+/[0-9]+회 완료")))) { "004 진행 숫자 없음" }
+            // 이번 주 카드는 "이번 주" 제목과 "N/M회 완료" 값을 따로 그린다.
+            check(device.hasObject(By.text(Pattern.compile("[0-9]+/[0-9]+회 완료")))) { "004 진행 숫자 없음" }
             check(device.hasObject(By.text(Pattern.compile("[0-9]+\\.[0-9]{2} km")))) { "평균 거리 없음" }
             check(device.hasObject(By.text(Pattern.compile("[0-9]+:[0-9]{2}")))) { "평균 이동 시간 없음" }
         }
