@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -52,6 +53,7 @@ import com.learnrun.core.designsystem.component.RunNoteTone
 import com.learnrun.core.designsystem.component.RunPillTone
 import com.learnrun.core.designsystem.component.enterUp
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.assessment.AssessmentRules
 import com.learnrun.core.domain.model.run.PauseKind
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.tracking.Remaining
@@ -298,6 +300,8 @@ internal fun EndConfirmCard(
     val typography = LearnRunTheme.typography
     val spacing = LearnRunTheme.spacing
     val challenge = snapshot.kind == RunKind.CHALLENGE
+    // 첫 측정·재측정은 일찍 끝내도 여기까지 잰 값으로 저장하고 003 FR-009의 무효 기준으로만 판정한다. 승급·XP 문장은 쓰지 않는다.
+    val assessment = snapshot.kind == RunKind.ASSESSMENT
     // 기록 도전은 통과 못 하면 실패, 기록 유지는 목표 양을 못 채운 미완료로 저장된다(006 FR-039·FR-040).
     val emphasis = stringResource(if (challenge) R.string.run_end_body_emphasis else R.string.run_end_body_emphasis_maintenance)
     val rule =
@@ -318,20 +322,30 @@ internal fun EndConfirmCard(
         }
         Text(
             text =
-                buildAnnotatedString {
-                    append(stringResource(R.string.run_end_body_prefix))
-                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = colors.paceSlow.text)) {
-                        append(emphasis)
+                if (assessment) {
+                    AnnotatedString(
+                        stringResource(
+                            R.string.run_end_body_assessment,
+                            minutes(AssessmentRules.MIN_MOVING_MS),
+                            AssessmentRules.MIN_DISTANCE_METERS.toInt(),
+                        ),
+                    )
+                } else {
+                    buildAnnotatedString {
+                        append(stringResource(R.string.run_end_body_prefix))
+                        withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = colors.paceSlow.text)) {
+                            append(emphasis)
+                        }
+                        append(stringResource(R.string.run_end_body_suffix))
+                        rule?.let { append(" $it") }
                     }
-                    append(stringResource(R.string.run_end_body_suffix))
-                    rule?.let { append(" $it") }
                 },
             color = colors.textStrong,
             style = typography.body,
             modifier = Modifier.padding(top = spacing.md),
         )
-        // 거리 축은 연속 시간 조건이 없어(FR-038) 최고 연속 칸을 그리지 않는다.
-        if (streak != null) {
+        // 거리 축과 측정은 연속 시간 조건이 없어(FR-038) 최고 연속 칸을 그리지 않는다.
+        if (streak != null && !assessment) {
             val goal = streak.goalMs
             val best = streak.bestMs
             Column(
@@ -378,7 +392,11 @@ internal fun EndConfirmCard(
             horizontalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
             LiveDot()
-            Text(text = stringResource(R.string.run_end_status), color = colors.textSecondary, style = typography.caption)
+            Text(
+                text = stringResource(if (assessment) R.string.run_end_status_assessment else R.string.run_end_status),
+                color = colors.textSecondary,
+                style = typography.caption,
+            )
         }
     }
 }

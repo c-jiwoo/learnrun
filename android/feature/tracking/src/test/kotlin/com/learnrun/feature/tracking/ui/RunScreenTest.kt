@@ -444,13 +444,23 @@ class RunScreenTest {
     }
 
     @Test
-    fun `종료 확인은 목표 전 기록 유지·기록 도전에만 띄운다`() {
+    fun `종료 확인은 인터벌을 뺀 목표 전 달리기에 띄운다`() {
         assertTrue(needsEndConfirm(timeAxis.copy(kind = RunKind.MAINTENANCE)))
         assertTrue(needsEndConfirm(timeAxis.copy(kind = RunKind.CHALLENGE)))
+        assertTrue(needsEndConfirm(timeAxis.copy(kind = RunKind.ASSESSMENT)))
         assertFalse(needsEndConfirm(timeAxis.copy(kind = RunKind.INTERVAL)))
-        assertFalse(needsEndConfirm(timeAxis.copy(kind = RunKind.ASSESSMENT)))
         assertFalse(needsEndConfirm(timeAxis.copy(kind = RunKind.MAINTENANCE, goalCompleted = true)))
         assertFalse(needsEndConfirm(timeAxis.copy(kind = RunKind.MAINTENANCE, remaining = null)))
+    }
+
+    @Test
+    fun `측정 종료 확인은 여기까지 잰 값과 무효 기준만 말하고 승급·XP·최고 연속은 보여 주지 않는다`() {
+        showEndConfirm(timeAxis.copy(kind = RunKind.ASSESSMENT))
+        compose.onNodeWithText("지금 끝내면 여기까지 잰 값으로 측정이 끝나요. 이동 시간 3분, 거리 300m를 못 채우면 무효라 다시 재야 해요.").assertExists()
+        compose.onNodeWithText("확인하는 동안에도 기록은 이어져요.").assertExists()
+        compose.onNodeWithText("승급", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("XP", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("최고 연속").assertDoesNotExist()
     }
 
     @Test

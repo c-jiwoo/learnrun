@@ -106,6 +106,8 @@
     <string name="run_end_body_emphasis">실패</string>
     <string name="run_end_body_emphasis_maintenance">미완료</string>
     <string name="run_end_body_suffix">로 저장돼요.</string>
+    <string name="run_end_body_assessment">지금 끝내면 여기까지 잰 값으로 측정이 끝나요. 이동 시간 %1$d분, 거리 %2$dm를 못 채우면 무효라 다시 재야 해요.</string>
+    <string name="run_end_status_assessment">확인하는 동안에도 기록은 이어져요.</string>
     <string name="run_end_goal">목표 %1$s</string>
     <string name="run_end_left">%1$s만 더 이어 달리면 돼요</string>
     <string name="run_end_status">확인하는 동안에도 기록은 이어져요. 목표 전에 끝내면 이번 XP는 없어요.</string>

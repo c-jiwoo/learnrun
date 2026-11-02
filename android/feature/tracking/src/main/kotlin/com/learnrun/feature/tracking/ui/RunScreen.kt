@@ -366,12 +366,10 @@ internal enum class RunView {
     LOST,
 }
 
-// 기록 유지·기록 도전에서 아직 목표를 채우지 않았으면 끝내기 전에 한 번 더 묻는다(006 FR-040).
-// 인터벌은 007, 첫 측정·재측정은 003의 종료 규칙을 따르므로 묻지 않는다.
+// 목표가 있는 달리기에서 아직 목표를 채우지 않았으면 끝내기 전에 한 번 더 묻는다(006 FR-040).
+// 첫 측정·재측정도 실수로 측정을 날리지 않게 묻는다. 인터벌은 007의 종료 규칙을 따라 묻지 않는다.
 internal fun needsEndConfirm(snapshot: RunSessionSnapshot): Boolean =
-    (snapshot.kind == RunKind.MAINTENANCE || snapshot.kind == RunKind.CHALLENGE) &&
-        snapshot.remaining != null &&
-        !snapshot.goalCompleted
+    snapshot.kind != RunKind.INTERVAL && snapshot.remaining != null && !snapshot.goalCompleted
 
 @Composable
 private fun RunBody(
