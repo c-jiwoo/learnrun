@@ -29,9 +29,7 @@ import com.learnrun.wear.storage.WearAccountDeletionHandler
 import com.learnrun.wear.ui.WearHaptics
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -39,7 +37,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -54,7 +51,7 @@ import com.learnrun.core.domain.common.SystemClock as DomainSystemClock
  * - 받은 메시지는 [receive]로 큐에 넣고 도착 순서대로 하나씩 처리한다.
  * - PHONE_WATCH는 준비 정리·송신 구독·서비스 승격 확인·센서 시작을 모두 마친 뒤 ACK한다.
  *   시작 실패는 자원을 정리하고 실패 화면에 남긴다. GPS 준비와 심박 신선도 정책은 여기서 바꾸지 않는다.
- * - 종료하면 센서를 멈추고 송신과 서비스를 내린다.
+ * - 종료하면 센서가 마지막 묶음까지 낸 뒤(5초 안) 남은 샘플 전송은 큐 밖에서 이어 가고([PhoneWatchStream]), 끝나면 서비스를 내린다.
  * - 보낸 packet은 phone ACK까지 버퍼에 남긴다. phone 메시지를 받을 때, [RETRY_INTERVAL_MS]마다, 측정을 끝낼 때 남은 packet을
  *   다시 보낸다(US3). 측정 중인 run은 보내기에 실패한 packet만 다시 보내 이미 phone에 간 packet을 반복 전송하지 않는다.
  *   측정이 끝난 뒤 한 묶음을 다 보냈으면 다음 묶음은 [RETRY_BURST_INTERVAL_MS] 뒤에 이어 보낸다.
@@ -96,7 +93,7 @@ class WearWatchRuntime private constructor(
             prep = prepStore,
             buffer = buffer,
             clearRecords = { runStore.clear().also { runController.onTransferred() } },
-            isMeasuring = { measurement.streamingRun != null || runController.isRunning },
+            isMeasuring = { measurement.isBusy || runController.isRunning },
         )
 
     /** WATCH 단독 달리기(US6). 화면이 상태를 구독하고 조작을 넘긴다. */
@@ -200,7 +197,7 @@ class WearWatchRuntime private constructor(
 
         override suspend fun resume() = sensor.resume()
 
-        override suspend fun end() = sensor.end()
+        override suspend fun end() = sensor.endStandalone()
 
         override fun elapsedRealtimeNanos(): Long = SystemClock.elapsedRealtimeNanos()
 
@@ -241,13 +238,16 @@ class WearWatchRuntime private constructor(
 
     // 센서 세션 조작에 송신과 foreground service를 붙인다.
     private inner class StreamingMeasurement : WearMeasurement {
-        private var streaming: Job? = null
-        private var streamingRunId: RunId? = null
+        private val stream = PhoneWatchStream(scope, sender, phoneWatchDisplay)
         private var foreground = false
 
         /** 지금 측정을 보내는 run. 없으면 null이다. */
         val streamingRun: RunId?
-            get() = streamingRunId.takeIf { streaming?.isActive == true }
+            get() = stream.streamingRun
+
+        /** 측정 중이거나 끝난 run의 남은 샘플을 아직 보내는 중이면 true다. */
+        val isBusy: Boolean
+            get() = stream.isBusy
 
         private fun starter(maxHeartRateBpm: Int?) =
             WearStartCoordinator(
@@ -289,20 +289,9 @@ class WearWatchRuntime private constructor(
             check(runController.enterPhoneWatch() is DomainResult.Success) { "기존 워치 준비를 정리하지 못했다" }
             onAcquired()
             val runId = checkNotNull(applier.runId)
-            streaming?.cancel()
-            streamingRunId = runId
             phoneWatchDisplay.start(maxHeartRateBpm)
             // 센서가 첫 값을 내기 전에 구독을 마친다.
-            streaming =
-                scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                    launch {
-                        while (isActive) {
-                            delay(1_000)
-                            phoneWatchDisplay.tick()
-                        }
-                    }
-                    sender.stream(runId, sensor.samples().onEach(phoneWatchDisplay::sample))
-                }
+            stream.start(runId, sensor.samples())
         }
 
         override suspend fun pause() {
@@ -315,18 +304,27 @@ class WearWatchRuntime private constructor(
             phoneWatchDisplay.pause(false)
         }
 
+        // 센서가 밀린 값과 마지막 묶음까지 내고 샘플 Flow를 끝낸다(5초 안). 남은 샘플 전송은 큐 밖에서 이어 가므로
+        // 종료 직후 새 시작도 바로 처리한다. 서비스는 남은 전송이 끝난 뒤 내린다.
+        // phone은 종료 확인을 기다리지 않고, 늦게 온 packet은 끝난 기록에 보충한다(WatchRetryCollector).
         override suspend fun end() {
             try {
                 sensor.end()
             } finally {
-                stopStreaming()
+                val held = foreground
+                foreground = false
+                runController.leavePhoneWatch()
+                phoneWatchDisplay.finish()
+                stream.finish {
+                    if (retry.hasPending()) retry.flushQuietly()
+                    if (held) foregroundLeases.release(WearExerciseService.TYPE_HEALTH)
+                }
             }
         }
 
+        // 시작 실패 정리. 보낼 샘플이 없으므로 바로 내린다.
         private suspend fun stopStreaming() {
-            streaming?.cancel()
-            streaming = null
-            streamingRunId = null
+            stream.stopNow()
             runController.leavePhoneWatch()
             phoneWatchDisplay.finish()
             scope.launch { if (retry.hasPending()) retry.flushQuietly() }
