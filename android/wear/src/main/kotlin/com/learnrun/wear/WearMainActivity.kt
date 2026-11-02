@@ -169,6 +169,8 @@ class WearMainActivity : ComponentActivity() {
 
     // OS 설정에서 권한을 바꾸고 돌아올 수 있어 화면 복귀마다 다시 올린다. 준비값·보관 기록도 다시 읽는다.
     override fun onResume() {
+        // RESUMED 구독(preparationChanges)의 refresh보다 먼저 알린다. 화면이 보일 때만 GPS 준비를 시작한다.
+        WearWatchRuntime.get(this).onScreenVisible(true)
         super.onResume()
         exerciseGranted = statusPublisher.hasExercisePermission()
         if (exerciseGranted) exerciseSettingsOffered = false
@@ -177,6 +179,11 @@ class WearMainActivity : ComponentActivity() {
             locationSilentDenials = 0
         }
         statusPublisher.publish()
+    }
+
+    override fun onPause() {
+        WearWatchRuntime.get(this).onScreenVisible(false)
+        super.onPause()
     }
 
     private companion object {
