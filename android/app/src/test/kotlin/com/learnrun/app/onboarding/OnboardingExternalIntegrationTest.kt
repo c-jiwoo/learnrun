@@ -1,9 +1,10 @@
 package com.learnrun.app.onboarding
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.navigation.NavHostController
@@ -205,15 +206,15 @@ class OnboardingExternalIntegrationTest {
     private fun click(tag: String) = compose.onNodeWithTag(tag).performScrollTo().performClick()
 
     // 다음·건너뛰기는 스크롤 영역 밖 하단에 고정된 CTA라 스크롤 없이 터치한다.
-    // 로그인 상태로 시작하면 온보딩 게이트가 STAGE에서 온보딩으로 보내며 "온보딩을 마쳐요" 스낵바를 띄우는데, 이 스낵바가
-    // 하단(건너뛰기 링크 자리)을 덮어 터치를 가로챈다. 스낵바가 사라진 뒤 누른다.
+    // 로그인 상태로 시작하면 온보딩 게이트가 STAGE에서 온보딩으로 보내며 "온보딩을 마쳐요" 스낵바를 띄운다. 첫 실행 화면에서는 스낵바를
+    // 위쪽에 띄워 CTA를 가리지 않으므로(S15P31E104-374) 스낵바가 떠 있는 채로 누른다.
     // 건너뛰기 링크 폭이 4px로 잡히는 건 Robolectric 글꼴에 한글 글리프 폭이 거의 0이라서이고(다른 한글 텍스트도 같다), 터치는 중앙을 눌러 상관없다.
     private fun clickCta(tag: String) {
-        val gateMessage = compose.activity.getString(R.string.onboarding_gate_message)
-        compose.waitUntil(timeoutMillis = 10_000) {
-            compose.onAllNodesWithText(gateMessage).fetchSemanticsNodes().isEmpty()
-        }
         compose.onNodeWithTag(tag).performClick()
+    }
+
+    private fun assertGateMessageShown() {
+        compose.onNodeWithText(compose.activity.getString(R.string.onboarding_gate_message)).assertIsDisplayed()
     }
 
     private fun awaitCompletion() {
@@ -257,6 +258,8 @@ class OnboardingExternalIntegrationTest {
 
     @Test fun `건너뛰기는 알림 저장과 권한 요청 없이 완료한다`() {
         show()
+        // 게이트 안내가 떠 있는 동안 눌러도 건너뛰기가 먹어야 한다(002 verification 3-4).
+        assertGateMessageShown()
         clickCta(RunReminderPromptTestTags.SKIP)
         awaitCompletion()
         runBlocking {
