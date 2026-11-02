@@ -11,7 +11,10 @@ import androidx.compose.ui.test.performClick
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
+import com.learnrun.app.AppFeatureFlags
+import com.learnrun.app.settings.SettingsItem
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.feature.friends.navigation.FriendsRoutes
 import com.learnrun.feature.records.navigation.RecordsDestinations
 import com.learnrun.feature.records.navigation.recordsGraph
 import org.junit.Assert.assertEquals
@@ -22,6 +25,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.time.YearMonth
 
+// 몇 프레임만 흘린다. 기본 crossfade(700ms)는 아직 끝나지 않는다.
+private const val FRAMES_MILLIS = 100L
+
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = android.app.Application::class)
 class RecordsNavigationTest {
@@ -30,11 +36,11 @@ class RecordsNavigationTest {
 
     private lateinit var navController: NavHostController
 
-    private fun setShell() {
+    private fun setShell(flags: AppFeatureFlags = AppFeatureFlags()) {
         composeRule.setContent {
             navController = rememberNavController()
             LearnRunTheme(darkTheme = false) {
-                LearnRunNavHost(navController = navController)
+                LearnRunNavHost(navController = navController, featureFlags = flags)
             }
         }
     }
@@ -151,22 +157,128 @@ class RecordsNavigationTest {
     }
 
     @Test
-    fun `repeated records tab taps preserve detail without duplicating its back stack`() {
+    fun `reselecting records tab from detail pops back to list`() {
         setShell()
         openRecordsTab()
         navigate(RecordsDestinations.detail("run-123"))
 
-        repeat(2) { openRecordsTab() }
+        openRecordsTab()
 
-        assertRoute(RecordsDestinations.DETAIL)
-        composeRule.runOnIdle {
-            assertEquals("run-123", navController.currentBackStackEntry?.arguments?.getString(RecordsDestinations.RUN_ID))
-        }
+        assertRoute(RecordsDestinations.LIST)
         assertRecordsSelected()
+        composeRule.onNodeWithTag(NavigationTestTags.RECORDS_HOME).assertIsDisplayed()
         back()
+        assertRoute(LearnRunRoutes.STAGE)
+    }
+
+    @Test
+    fun `reselecting records tab at list keeps the same entry`() {
+        setShell()
+        openRecordsTab()
+        val listEntryId = composeRule.runOnIdle { navController.currentBackStackEntry?.id }
+
+        repeat(3) { openRecordsTab() }
+
+        assertRoute(RecordsDestinations.LIST)
+        composeRule.runOnIdle { assertEquals(listEntryId, navController.currentBackStackEntry?.id) }
+    }
+
+    @Test
+    fun `reselecting settings tab from sub screen pops back to settings`() {
+        setShell()
+        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.SETTINGS)).performClick()
+        navigate(LearnRunRoutes.settingsItem(SettingsItem.GOAL))
+
+        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.SETTINGS)).performClick()
+        composeRule.waitForIdle()
+
+        assertRoute(LearnRunRoutes.SETTINGS)
+        back()
+        assertRoute(LearnRunRoutes.STAGE)
+    }
+
+    @Test
+    fun `reselecting records tab from detail opened over stage opens list`() {
+        setShell()
+        navigate(RecordsDestinations.detail("run-123"))
+        assertRecordsSelected()
+
+        openRecordsTab()
+
         assertRoute(RecordsDestinations.LIST)
         back()
         assertRoute(LearnRunRoutes.STAGE)
+    }
+
+    @Test
+    fun `records list stays list after reselect and switching tabs`() {
+        setShell()
+        openRecordsTab()
+        navigate(RecordsDestinations.detail("run-123"))
+        openRecordsTab()
+
+        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.SETTINGS)).performClick()
+        composeRule.waitForIdle()
+        assertRoute(LearnRunRoutes.SETTINGS)
+        openRecordsTab()
+
+        assertRoute(RecordsDestinations.LIST)
+        back()
+        assertRoute(LearnRunRoutes.STAGE)
+    }
+
+    @Test
+    fun `reselecting friends tab from add screen opened over stage opens friends home`() {
+        setShell(flags = AppFeatureFlags(friendsEnabled = true))
+        navigate(FriendsRoutes.add("code-1"))
+        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.FRIENDS)).assertIsSelected()
+
+        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.FRIENDS)).performClick()
+        composeRule.waitForIdle()
+
+        assertRoute(LearnRunRoutes.FRIENDS)
+        composeRule.onNodeWithTag(NavigationTestTags.FRIENDS_HOME).assertIsDisplayed()
+        back()
+        assertRoute(LearnRunRoutes.STAGE)
+    }
+
+    @Test
+    fun `tab root switch is instant but back keeps crossfade`() {
+        setShell()
+        composeRule.mainClock.autoAdvance = false
+
+        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.RECORDS)).performClick()
+        composeRule.mainClock.advanceTimeBy(FRAMES_MILLIS)
+        composeRule.onNodeWithTag(NavigationTestTags.RECORDS_HOME).assertExists()
+        composeRule.onNodeWithTag(NavigationTestTags.STAGE_LOCKED).assertDoesNotExist()
+
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.mainClock.advanceTimeBy(FRAMES_MILLIS)
+        // 뒤로 가기는 기본 crossfade(700ms) 중이라 두 화면이 함께 있다.
+        composeRule.onNodeWithTag(NavigationTestTags.STAGE_LOCKED).assertExists()
+        composeRule.onNodeWithTag(NavigationTestTags.RECORDS_HOME).assertExists()
+
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.onNodeWithTag(NavigationTestTags.RECORDS_HOME).assertDoesNotExist()
+        // 홈 탭으로 돌아가는 것도 탭 선택이면 바로 바뀐다.
+        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.RECORDS)).performClick()
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.STAGE)).performClick()
+        composeRule.mainClock.advanceTimeBy(FRAMES_MILLIS)
+        composeRule.onNodeWithTag(NavigationTestTags.STAGE_LOCKED).assertExists()
+        composeRule.onNodeWithTag(NavigationTestTags.RECORDS_HOME).assertDoesNotExist()
+    }
+
+    @Test
+    fun `reselecting stage tab at home keeps the same entry`() {
+        setShell()
+        val stageEntryId = composeRule.runOnIdle { navController.currentBackStackEntry?.id }
+
+        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.STAGE)).performClick()
+        composeRule.waitForIdle()
+
+        assertRoute(LearnRunRoutes.STAGE)
+        composeRule.runOnIdle { assertEquals(stageEntryId, navController.currentBackStackEntry?.id) }
     }
 
     @Test

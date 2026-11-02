@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -92,7 +93,8 @@ class RecordsBenchmarkActivity : ComponentActivity() {
             var drawn = false
             setContent {
                 LearnRunTheme {
-                    Column(Modifier.semantics { testTagsAsResourceId = true }) {
+                    // 실기기는 앱이 시스템 바 아래까지 그려서, 위 끝 버튼을 누르면 상태 표시줄이 터치를 가져간다. 시스템 바를 피해 둔다.
+                    Column(Modifier.safeDrawingPadding().semantics { testTagsAsResourceId = true }) {
                         if (!entered) {
                             LearnRunPrimaryButton("기록 열기", {
                                 startedAt = SystemClock.elapsedRealtimeNanos()
