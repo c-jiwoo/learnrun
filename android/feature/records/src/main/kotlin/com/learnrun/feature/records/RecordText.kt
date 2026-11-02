@@ -1,5 +1,7 @@
 package com.learnrun.feature.records
 
+import androidx.annotation.StringRes
+import com.learnrun.core.designsystem.component.LearnRunStatusPillTone
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.run.JudgementStatus
@@ -7,6 +9,7 @@ import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.records.RecordAssessment
+import com.learnrun.core.domain.records.RecordVerdict
 import java.util.Locale
 import kotlin.math.roundToLong
 
@@ -32,12 +35,47 @@ internal fun kindText(kind: RunKind): String =
         RunKind.INTERVAL -> "인터벌"
     }
 
-internal fun judgementText(status: JudgementStatus): String =
+/** 004 판정 상태의 화면 문구. 기록 도전이 아니어서 판정이 없는(`NOT_APPLICABLE`) 경우는 null이다. */
+@StringRes
+internal fun judgementTextRes(status: JudgementStatus): Int? =
     when (status) {
-        JudgementStatus.PENDING -> "판정 중"
-        JudgementStatus.PASSED -> "통과"
-        JudgementStatus.FAILED -> "실패"
-        JudgementStatus.NOT_APPLICABLE -> "판정 대상 아님"
+        JudgementStatus.PENDING -> R.string.record_verdict_pending
+        JudgementStatus.PASSED -> R.string.record_verdict_passed
+        JudgementStatus.FAILED -> R.string.record_verdict_failed
+        JudgementStatus.NOT_APPLICABLE -> null
+    }
+
+/**
+ * 004 승급 반영 결과의 승급 줄 문구(DEC-011-10). 상세와 성장세가 같이 쓴다.
+ * 기록 도전은 승급함·승급 안 함, 그 밖의 run이나 004 판정이 `NOT_APPLICABLE`인 기록 도전은 승급 대상 아님이다.
+ * 기록 도전의 004 판정이 대기 중이면 승급 여부가 정해지지 않았으므로 null이다.
+ */
+@StringRes
+internal fun promotionTextRes(
+    kind: RunKind,
+    status: JudgementStatus,
+    promotionApplied: Boolean,
+): Int? =
+    when {
+        kind != RunKind.CHALLENGE || status == JudgementStatus.NOT_APPLICABLE -> R.string.record_promotion_not_applicable
+        status == JudgementStatus.PENDING -> null
+        promotionApplied -> R.string.record_promotion_applied
+        else -> R.string.record_promotion_not_applied
+    }
+
+@StringRes
+internal fun verdictTextRes(verdict: RecordVerdict): Int =
+    when (verdict) {
+        RecordVerdict.PASSED -> R.string.record_verdict_passed
+        RecordVerdict.FAILED -> R.string.record_verdict_failed
+        RecordVerdict.PENDING -> R.string.record_verdict_pending
+    }
+
+internal fun verdictTone(verdict: RecordVerdict): LearnRunStatusPillTone =
+    when (verdict) {
+        RecordVerdict.PASSED -> LearnRunStatusPillTone.BLUE
+        RecordVerdict.FAILED -> LearnRunStatusPillTone.GRAY
+        RecordVerdict.PENDING -> LearnRunStatusPillTone.AMBER
     }
 
 internal fun goalText(goal: Goal?): String =

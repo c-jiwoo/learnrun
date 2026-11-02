@@ -47,7 +47,42 @@ class WatchMessageCodecTest {
         assertEquals(ack, WatchMessageCodec.decode(WatchMessageCodec.encode(ack)!!))
     }
 
+    @Test
+    fun `준비값과 종료 기록의 ownerId는 있든 없든 왕복하고 필드가 없는 구버전은 소유자 없음으로 읽힌다`() {
+        val prep = WatchScenarios.watchPrep()
+        val startedAt = WatchScenarios.STARTED_AT
+        val owner = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000406"))
+        val tracking = Tracking.empty().copy(endedAt = startedAt.plusSeconds(600), elapsedMs = 600_000, trackingRuleVersion = "tracking-1")
+        listOf(owner, null).forEach { ownerId ->
+            val envelope = WatchPrepEnvelope(prep.request, prep.snapshot, startedAt.minusSeconds(30), ownerId = ownerId)
+            val record = WatchRunRecord(envelope, startedAt, tracking)
+            assertEquals(envelope, WatchMessageCodec.decode(WatchMessageCodec.encode(envelope)!!))
+            assertEquals(record, WatchMessageCodec.decode(WatchMessageCodec.encode(record)!!))
+            // 워치는 받은 준비값을 같은 codec으로 보관했다가 기록에 실어 돌려보낸다.
+            val stored = WatchMessageCodec.decode(WatchMessageCodec.encode(envelope)!!) as WatchPrepEnvelope
+            val resent = WatchMessageCodec.decode(WatchMessageCodec.encode(WatchRunRecord(stored, startedAt, tracking))!!) as WatchRunRecord
+            assertEquals(ownerId, resent.prep.ownerId)
+        }
+
+        val withOwner =
+            WatchRunRecord(WatchPrepEnvelope(prep.request, prep.snapshot, startedAt.minusSeconds(30), ownerId = owner), startedAt, tracking)
+        val legacy = WatchMessageCodec.encode(withOwner)!!.decodeToString().replace("\"ownerId\":\"$owner\",", "")
+        assertFalse(legacy.contains("ownerId"))
+        assertEquals(withOwner.copy(prep = withOwner.prep.copy(ownerId = null)), WatchMessageCodec.decode(legacy.toByteArray()))
+    }
+
     private val runId = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000217"))
+
+    @Test
+    fun `선택적 최대 심박은 왕복하고 구버전 명령은 최대값 없이 읽힌다`() {
+        val command = WatchRunCommand(runId, 1, WatchRunCommandType.START_MEASUREMENT, maxHeartRateBpm = 195)
+        assertEquals(command, WatchMessageCodec.decode(WatchMessageCodec.encode(command)!!))
+        val legacy = """{"type":"runCommand","runId":"$runId","commandSeq":1,"command":"START_MEASUREMENT","protocolVersion":"1.0"}"""
+        assertEquals(
+            WatchRunCommand(runId, 1, WatchRunCommandType.START_MEASUREMENT, "1.0"),
+            WatchMessageCodec.decode(legacy.toByteArray()),
+        )
+    }
 
     @Test
     fun `실시간 메시지는 보낸 그대로 읽힌다`() {

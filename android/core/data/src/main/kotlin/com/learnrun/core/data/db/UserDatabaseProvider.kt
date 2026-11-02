@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.UUID
 
 /**
  * 계정별 DB 파일을 열고 잠근다(data-model 16절).
@@ -75,6 +76,20 @@ class UserDatabaseProvider(
         }
     }
 
+    /** 이 기기에 DB 파일이 남아 있는 계정. 지금 저장 공간(운영·시뮬레이터)의 파일만 센다. */
+    fun storedAccounts(): Set<Id> {
+        val prefix = fileName(PLACEHOLDER, space.namespace()).removeSuffix("$PLACEHOLDER.db")
+        return appContext
+            .databaseList()
+            .asSequence()
+            .filter { it.startsWith(prefix) && it.endsWith(".db") }
+            .map { it.removePrefix(prefix).removeSuffix(".db") }
+            // 운영 접두사(learnrun-)는 시뮬레이터 파일(learnrun-sim-...)도 걸리므로 UUID 길이와 형식으로 거른다.
+            .filter { it.length == UUID_LENGTH }
+            .mapNotNull { runCatching { Id(UUID.fromString(it)) }.getOrNull() }
+            .toSet()
+    }
+
     /** 네트워크 응답 뒤 저장할 때 계정 교체·DB 닫기와 트랜잭션이 겹치지 않게 한다. */
     internal suspend fun <T : Any> withOpened(
         opened: OpenedDatabase,
@@ -106,6 +121,9 @@ class UserDatabaseProvider(
     )
 
     companion object {
+        private val PLACEHOLDER = Id(UUID(0, 0))
+        private const val UUID_LENGTH = 36
+
         fun fileName(
             userId: Id,
             namespace: String? = null,

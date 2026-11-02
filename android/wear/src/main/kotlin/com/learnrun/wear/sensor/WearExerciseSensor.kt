@@ -1,7 +1,8 @@
 package com.learnrun.wear.sensor
 
 import android.content.Context
-import android.util.Log
+import android.location.LocationManager
+import androidx.health.services.client.ExerciseClient
 import androidx.health.services.client.ExerciseUpdateCallback
 import androidx.health.services.client.HealthServices
 import androidx.health.services.client.data.Availability
@@ -23,6 +24,10 @@ import com.learnrun.core.domain.tracking.LocationFix
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.domain.watch.HeartRatePolicy
 import com.learnrun.wear.connection.WearMeasurement
+import com.learnrun.wear.connection.WearStartException
+import com.learnrun.wear.connection.WearStartFailure
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -31,6 +36,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
@@ -48,13 +55,11 @@ data class WearSensorSample(
 /** 워치 GPS 상태(013 US6-2). 005와 같은 기준으로 위치가 잡혀야 시작 버튼이 켜진다. */
 enum class WearGpsState {
     SEARCHING,
-
-    // 60초 넘게 찾고 있다(005 FR-020). 센서는 내지 않고 시작 화면 controller가 SEARCHING을 바꿔 낸다.
     SEARCHING_SLOW,
     READY,
-
-    // GPS를 쓸 수 없거나 준비 등록이 실패했다. 화면을 다시 열면 준비를 다시 띄운다.
     UNAVAILABLE,
+    FAILED,
+    LOCATION_OFF,
 }
 
 /**
@@ -66,31 +71,54 @@ enum class WearGpsState {
  * - 0 이하 심박은 측정 실패로 비운다. 양수 중 센서 신뢰 불가·접촉 없음이거나 30~230bpm 밖이면 trusted=false로 남긴다(FR-013).
  * - 시작·일시정지·재개·종료는 phone 명령을 받은 router가 부른다.
  */
-class WearExerciseSensor(
-    context: Context,
+class WearExerciseSensor internal constructor(
+    private val client: ExerciseClient,
+    private val locationEnabled: () -> Boolean = { true },
 ) : WearMeasurement {
-    private val client = HealthServices.getClient(context.applicationContext).exerciseClient
+    constructor(context: Context) : this(
+        HealthServices.getClient(context.applicationContext).exerciseClient,
+        { context.getSystemService(LocationManager::class.java).isLocationEnabled },
+    )
 
     private val updates = MutableSharedFlow<WearSensorSample>(extraBufferCapacity = SAMPLE_BUFFER)
     private val fixes = MutableSharedFlow<LocationFix>(extraBufferCapacity = SAMPLE_BUFFER)
     private val speedUpdates = MutableSharedFlow<Pair<Long, Double>>(extraBufferCapacity = SAMPLE_BUFFER)
     private val gps = MutableStateFlow(WearGpsState.SEARCHING)
 
-    // 마지막 위치의 정확도가 기준 안이었는지. 정확도를 모르면 null이다. 준비 때마다 지운다.
-    @Volatile
-    private var lastFixAccurate: Boolean? = null
-
     /** 위치가 잡히는 동안 참이면 시작할 수 있다. 정확도 기준은 [TrackingRuleConfig.maxAccuracyMeters]와 같다. */
     val gpsState: StateFlow<WearGpsState> = gps.asStateFlow()
 
-    private val callback =
+    // WATCH 준비와 PHONE_WATCH 시작도 같은 센서를 쓰므로 비동기 해제 완료까지 직렬화한다.
+    private val sessionMutex = Mutex()
+
+    @Volatile private var callback: ExerciseUpdateCallback? = null
+
+    @Volatile private var preparingGps = false
+
+    @Volatile private var preparationFailed = false
+
+    @Volatile private var lastFixAccurate: Boolean? = null
+
+    @Volatile private var receivedLocation = false
+
+    private fun createCallback(registration: CompletableDeferred<Unit>? = null) =
         object : ExerciseUpdateCallback {
             override fun onExerciseUpdateReceived(update: ExerciseUpdate) {
+                if (callback !== this) return
+                if (preparingGps && update.exerciseStateInfo.state.isEnded) {
+                    preparationFailed = true
+                    gps.value = WearGpsState.FAILED
+                    logger.warning("watch_gps phase=prepare_ended reason=${update.exerciseStateInfo.endReason}")
+                    return
+                }
                 toSamples(update).forEach { updates.tryEmit(it) }
                 toSpeeds(update).forEach { speedUpdates.tryEmit(it) }
                 toFixes(update).forEach { fix ->
-                    // 정확도를 아는 위치만 판정에 쓴다. 기준 밖이면 잡힌 것으로 보지 않는다(013 FR-022, 005와 같은 기준).
-                    if (fix.accuracyMeters != UNKNOWN_ACCURACY_METERS) {
+                    if (!receivedLocation) {
+                        logger.info("watch_gps phase=first_location accuracy=${fix.accuracyMeters}")
+                        receivedLocation = true
+                    }
+                    if (!preparationFailed && fix.accuracyMeters != UNKNOWN_ACCURACY_METERS) {
                         val accurate = fix.accuracyMeters <= TrackingRuleConfig.DEFAULT.maxAccuracyMeters
                         lastFixAccurate = accurate
                         gps.value = if (accurate) WearGpsState.READY else WearGpsState.SEARCHING
@@ -101,12 +129,21 @@ class WearExerciseSensor(
 
             override fun onLapSummaryReceived(lapSummary: ExerciseLapSummary) = Unit
 
-            override fun onRegistered() = Unit
+            override fun onRegistered() {
+                if (callback !== this) return
+                registration?.complete(Unit)
+            }
 
-            // 콜백 등록이 실패하면 GPS 상태가 오지 않는다. 찾는 중으로 멈춰 있지 않게 쓸 수 없음으로 바꾼다.
             override fun onRegistrationFailed(throwable: Throwable) {
-                Log.w(TAG, "운동 콜백 등록 실패: ${throwable.javaClass.simpleName}: ${throwable.message}")
-                gps.value = WearGpsState.UNAVAILABLE
+                if (callback !== this) return
+                if (preparingGps) {
+                    preparationFailed = true
+                    gps.value = WearGpsState.FAILED
+                }
+                registration?.completeExceptionally(throwable)
+                java.util.logging.Logger
+                    .getLogger(WearExerciseSensor::class.java.name)
+                    .warning("운동 콜백 등록 실패: ${throwable.javaClass.simpleName}")
             }
 
             override fun onAvailabilityChanged(
@@ -114,10 +151,14 @@ class WearExerciseSensor(
                 availability: Availability,
             ) {
                 if (dataType != DataType.LOCATION || availability !is LocationAvailability) return
-                Log.i(TAG, "watch_location_availability availability=$availability")
+                if (callback !== this || preparationFailed) return
+                logger.info("watch_gps phase=availability value=$availability")
+                if (!locationEnabled()) {
+                    gps.value = WearGpsState.LOCATION_OFF
+                    return
+                }
                 gps.value =
                     when (availability) {
-                        // 준비 단계에는 위치 값이 오지 않아 정확도를 모른다. 받은 위치가 기준 밖이었으면 아직 잡힌 것으로 보지 않는다.
                         LocationAvailability.ACQUIRED_TETHERED, LocationAvailability.ACQUIRED_UNTETHERED -> {
                             if (lastFixAccurate == false) WearGpsState.SEARCHING else WearGpsState.READY
                         }
@@ -145,75 +186,150 @@ class WearExerciseSensor(
     /** WATCH 단독 측정의 Doppler 속도(단조 시각 ns, m/s). 멈춤·재개 판정에 쓴다. */
     fun speeds(): Flow<Pair<Long, Double>> = speedUpdates.asSharedFlow()
 
-    /**
-     * 시작 전에 GPS를 미리 잡는다(US6-1). 실패하면 [gpsState]를 UNAVAILABLE로 바꾸고 예외를 그대로 던진다.
-     * 휴대폰+워치 측정이 같은 콜백을 가져갔다가 끝내면 준비 상태도 사라지므로 다시 불러야 한다.
-     */
-    suspend fun prepare() {
-        gps.value = WearGpsState.SEARCHING
-        lastFixAccurate = null
-        try {
-            client.setUpdateCallback(callback)
-            client.prepareExerciseAsync(WarmUpConfig(ExerciseType.RUNNING, setOf(DataType.LOCATION))).await()
-        } catch (e: Exception) {
-            gps.value = WearGpsState.UNAVAILABLE
-            throw e
+    /** 서비스 승격 뒤 호출한다. 등록·준비 요청 실패와 단순 GPS 탐색을 구분한다. */
+    suspend fun prepare() =
+        sessionMutex.withLock {
+            gps.value = WearGpsState.SEARCHING
+            preparingGps = true
+            preparationFailed = false
+            lastFixAccurate = null
+            receivedLocation = false
+            try {
+                check(locationEnabled()) { "워치 위치 기능이 꺼져 있다" }
+                registerForStart()
+                logger.info("watch_gps phase=callback_registered")
+                val accepted =
+                    withTimeoutOrNull(PREPARE_REQUEST_TIMEOUT_MS) {
+                        client.prepareExerciseAsync(WarmUpConfig(ExerciseType.RUNNING, setOf(DataType.LOCATION))).await()
+                        true
+                    }
+                check(accepted == true) { "GPS 준비 요청 확인 시간 초과" }
+                logger.info("watch_gps phase=prepare_accepted")
+                Unit
+            } catch (cancelled: CancellationException) {
+                clearAfterFailure(cancelled)
+                throw cancelled
+            } catch (error: Exception) {
+                preparationFailed = true
+                gps.value = if (locationEnabled()) WearGpsState.FAILED else WearGpsState.LOCATION_OFF
+                clearAfterFailure(error)
+                throw error
+            }
         }
-    }
 
     /** WATCH 단독 측정 시작. GPS와 속도를 함께 받는다. */
-    suspend fun startStandalone() {
-        client.setUpdateCallback(callback)
+    suspend fun startStandalone() =
+        sessionMutex.withLock {
+            preparingGps = false
+            preparationFailed = false
+            try {
+                registerForStart()
+                client.startExercise(exerciseConfig(standalone = true) { client.getCapabilitiesAsync().await() })
+            } catch (error: Exception) {
+                clearAfterFailure(error)
+                throw error
+            }
+        }
+
+    override suspend fun start() =
+        sessionMutex.withLock {
+            preparingGps = false
+            preparationFailed = false
+            try {
+                registerForStart()
+                client.startExercise(exerciseConfig(standalone = false) { client.getCapabilitiesAsync().await() })
+            } catch (error: Exception) {
+                // 취소돼도 등록한 콜백의 해제 완료 전에는 다음 시작으로 넘어가지 않는다.
+                clearAfterFailure(error)
+                throw error
+            }
+        }
+
+    private suspend fun registerForStart() {
+        val pending = CompletableDeferred<Unit>()
+        // 각 요청의 콜백이 자기 응답만 완료하게 해 이전 요청의 늦은 응답을 재시도 성공으로 오판하지 않는다.
         try {
-            client.startExercise(exerciseConfig(standalone = true) { client.getCapabilitiesAsync().await() })
-        } catch (e: Exception) {
-            clearCallback()
-            throw e
+            registerCallback(pending)
+            // 콜백 등록 확인용 잠정 상한이다. 센서·심박 측정 대기 시간이 아니다.
+            if (withTimeoutOrNull(REGISTRATION_TIMEOUT_MS) {
+                    pending.await()
+                    true
+                } != true
+            ) {
+                throw IllegalStateException("운동 콜백 등록 확인 시간 초과")
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            throw WearStartException(
+                if (error is SecurityException) WearStartFailure.PERMISSION else WearStartFailure.CALLBACK_REGISTRATION,
+                error,
+            )
+        } finally {
+            pending.cancel()
         }
     }
 
-    override suspend fun start() {
-        client.setUpdateCallback(callback)
+    private suspend fun registerCallback(pending: CompletableDeferred<Unit>? = null) {
+        clearCallback()
+        val registered = createCallback(pending)
+        callback = registered
+        client.setUpdateCallback(registered)
+    }
+
+    private suspend fun clearCallback() {
+        val registered = callback ?: return
+        withContext(NonCancellable) {
+            // 해제가 멈춰도 시작·종료 호출을 무기한 점유하지 않는 잠정 상한이다.
+            val cleared =
+                withTimeoutOrNull(REGISTRATION_TIMEOUT_MS) {
+                    client.clearUpdateCallbackAsync(registered).await()
+                    true
+                }
+            check(cleared == true) { "운동 콜백 해제 확인 시간 초과" }
+            callback = null
+        }
+    }
+
+    private suspend fun clearAfterFailure(error: Exception) {
         try {
-            client.startExercise(exerciseConfig(standalone = false) { client.getCapabilitiesAsync().await() })
-        } catch (e: Exception) {
-            // 시작하지 못하면 콜백을 남겨 두지 않는다. 실패는 router가 REJECTED로 phone에 알린다.
             clearCallback()
-            throw e
+        } catch (cleanupError: Exception) {
+            error.addSuppressed(cleanupError)
+            java.util.logging.Logger
+                .getLogger(WearExerciseSensor::class.java.name)
+                .warning("운동 콜백 해제 실패: ${cleanupError.javaClass.simpleName}")
         }
     }
 
     override suspend fun pause() {
-        client.pauseExercise()
+        sessionMutex.withLock { client.pauseExercise() }
     }
 
     override suspend fun resume() {
-        client.resumeExercise()
+        sessionMutex.withLock { client.resumeExercise() }
     }
 
     override suspend fun end() {
-        try {
-            client.endExercise()
-        } finally {
-            clearCallback()
-        }
-    }
-
-    // 콜백 해제가 끝날 때까지 기다린다. 늦게 끝난 해제가 바로 뒤의 GPS 준비가 단 같은 콜백을 지우지 않게 한다.
-    private suspend fun clearCallback() {
-        try {
-            withContext(NonCancellable) {
-                withTimeoutOrNull(CLEAR_WAIT_MS) { client.clearUpdateCallbackAsync(callback).await() }
+        sessionMutex.withLock {
+            preparingGps = false
+            try {
+                client.endExercise()
+            } finally {
+                clearCallback()
             }
-        } catch (e: Exception) {
-            Log.w(TAG, "운동 콜백 해제 실패: ${e.javaClass.simpleName}")
         }
     }
 
     private companion object {
-        const val TAG = "WearExerciseSensor"
+        val logger: java.util.logging.Logger =
+            java.util.logging.Logger
+                .getLogger(WearExerciseSensor::class.java.name)
+
+        // 기존 359에서 사용한 준비 API 응답 상한. GPS fix 대기 시간이 아니며 실기기 검증 후 조정한다.
+        const val PREPARE_REQUEST_TIMEOUT_MS = 15_000L
+        const val REGISTRATION_TIMEOUT_MS = 3_000L
         const val SAMPLE_BUFFER = 256
-        const val CLEAR_WAIT_MS = 2_000L
 
         // Health Services LocationData.ALTITUDE_UNAVAILABLE과 같은 값. companion이 internal이라 직접 쓴다.
         const val ALTITUDE_UNAVAILABLE = Double.MAX_VALUE

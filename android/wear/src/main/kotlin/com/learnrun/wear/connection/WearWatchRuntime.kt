@@ -1,12 +1,14 @@
 package com.learnrun.wear.connection
 
 import android.content.Context
+import android.location.LocationManager
 import android.os.SystemClock
 import android.util.Log
 import com.learnrun.core.data.watch.StoredWatchPrepStore
 import com.learnrun.core.data.watch.WatchLatencyTrace
 import com.learnrun.core.data.watch.WatchPrepReceiver
 import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.tracking.LocationFix
 import com.learnrun.core.domain.watch.DeleteAccountData
@@ -34,10 +36,14 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.logging.Logger
 import com.learnrun.core.domain.common.SystemClock as DomainSystemClock
@@ -46,10 +52,9 @@ import com.learnrun.core.domain.common.SystemClock as DomainSystemClock
  * 워치 프로세스 하나에 하나만 두는 PHONE_WATCH 실행 묶음(013 T017). 메시지 수신 서비스와 화면이 같은 router를 쓴다.
  *
  * - 받은 메시지는 [receive]로 큐에 넣고 도착 순서대로 하나씩 처리한다.
- * - 측정을 시작하면 송신을 먼저 구독하고 센서를 시작한다. 센서가 시작된 뒤에만 foreground service를 띄운다.
- *   서비스를 띄울 수 없으면(백그라운드 시작 제한) 측정은 계속하고 서비스 없이 보낸다.
- * - 종료하면 센서를 멈추고 송신과 서비스를 내린다. 같은 운동 세션을 쓰는 워치만 GPS 준비는 측정 동안 멈췄다가 끝나면 다시 띄운다.
- * - foreground service는 휴대폰+워치 측정(심박), 워치만 달리기(심박·위치), GPS 준비(위치)가 함께 쓴다.
+ * - PHONE_WATCH는 준비 정리·송신 구독·서비스 승격 확인·센서 시작을 모두 마친 뒤 ACK한다.
+ *   시작 실패는 자원을 정리하고 실패 화면에 남긴다. GPS 준비와 심박 신선도 정책은 여기서 바꾸지 않는다.
+ * - 종료하면 센서를 멈추고 송신과 서비스를 내린다.
  * - 보낸 packet은 phone ACK까지 버퍼에 남긴다. phone 메시지를 받을 때, [RETRY_INTERVAL_MS]마다, 측정을 끝낼 때 남은 packet을
  *   다시 보낸다(US3). 측정 중인 run은 보내기에 실패한 packet만 다시 보내 이미 phone에 간 packet을 반복 전송하지 않는다.
  *   측정이 끝난 뒤 한 묶음을 다 보냈으면 다음 묶음은 [RETRY_BURST_INTERVAL_MS] 뒤에 이어 보낸다.
@@ -60,6 +65,11 @@ class WearWatchRuntime private constructor(
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val applier = WatchCommandApplier()
+    private val foregroundLeases =
+        ForegroundLeases(
+            start = { types -> WearExerciseService.startAndAwait(appContext, types) },
+            stop = { WearExerciseService.stop(appContext) },
+        )
     private val sensor = WearExerciseSensor(appContext)
     private val outbox = GmsWearPhoneOutbox(appContext)
     private val buffer = BufferedWatchSampleStore(File(appContext.filesDir, BufferedWatchSampleStore.FILE_NAME))
@@ -70,30 +80,13 @@ class WearWatchRuntime private constructor(
     private val measurement = StreamingMeasurement()
     private val prepStore = StoredWatchPrepStore(appContext.filesDir)
     val prepReceiver = WatchPrepReceiver(prepStore, DomainSystemClock)
+    private val prepRevision = MutableStateFlow(0L)
+
+    /** 화면이 열려 있을 때만 관찰한다. 닫힌 동안의 수신도 다음 진입에서 최신 저장값을 읽게 한다. */
+    val preparationChanges: StateFlow<Long> = prepRevision.asStateFlow()
     private val runStore = StoredWatchRunStore(File(appContext.filesDir, StoredWatchRunStore.DIRECTORY))
     private val transfer = WearRunTransferSender(outbox, runStore, DomainSystemClock)
     private val haptics = WearHaptics(appContext)
-
-    // 측정·GPS 준비가 겹쳐도 서비스는 하나다. 휴대폰+워치는 심박, 워치만 달리기는 심박·위치, GPS 준비는 위치 종류로 잡는다.
-    // 위치 종류는 앱이 보이는 동안만 띄울 수 있다(while-in-use). 화면이 꺼진 채 띄우면 startForeground가 거절돼 프로세스가 죽을 수 있어
-    // 화면이 안 보이고 워치만 기록도 없으면 위치 종류를 빼고 띄운다. 화면이 보이면 [onScreenVisible]이 빠진 종류를 다시 요청한다.
-    private val foreground =
-        ForegroundLeases(
-            start = { types ->
-                val allowed = if (screenVisible || runController.isRunning) types else types and WearExerciseService.TYPE_LOCATION.inv()
-                WearExerciseService.start(appContext, allowed)
-            },
-            stop = { types -> WearExerciseService.stop(appContext, types) },
-        )
-
-    @Volatile
-    private var screenVisible = false
-
-    /** 화면이 보이기 시작하면([visible]=true) 앞서 못 띄운 foreground service 종류를 다시 띄운다. */
-    fun onScreenVisible(visible: Boolean) {
-        screenVisible = visible
-        if (visible) foreground.ensureStarted()
-    }
 
     // 계정 삭제 요청으로 준비값·실시간 버퍼·미전송 WATCH 기록을 지운다(T047).
     // 지운 뒤 화면을 다시 계산해 지워진 기록 요약이 남지 않게 한다.
@@ -126,13 +119,17 @@ class WearWatchRuntime private constructor(
             elapsedRealtimeNanos = SystemClock::elapsedRealtimeNanos,
             onPacketAck = retry::onAck,
             prepReceiver = prepReceiver,
+            canReceivePrep = { !runController.isRunning && phoneWatchDisplay.state.value == null },
+            onPrepStored = {
+                phoneWatchDisplay.clearFailure()
+                prepRevision.update { it + 1 }
+            },
+            onStartAckDelivered = phoneWatchDisplay::startAckDelivered,
             onDeleteAccount = deletion::handle,
             onRecordAck = { ack ->
                 transfer.onAck(ack)
                 runController.onTransferred()
             },
-            // 워치만 준비값을 받으면 열린 화면이 바로 시작 화면(또는 권한 안내)으로 바뀌고 GPS 준비를 띄운다.
-            onPrepStored = { runController.refresh() },
         )
 
     init {
@@ -193,6 +190,8 @@ class WearWatchRuntime private constructor(
 
         override fun hasLocationPermission(): Boolean = WearStatusPublisher.hasLocationPermission(appContext)
 
+        override fun isLocationEnabled(): Boolean = appContext.getSystemService(LocationManager::class.java).isLocationEnabled
+
         override suspend fun prepare() = sensor.prepare()
 
         override suspend fun start() = sensor.startStandalone()
@@ -207,14 +206,19 @@ class WearWatchRuntime private constructor(
 
         override fun vibrate(haptic: WearHaptic) = haptics.vibrate(haptic)
 
-        // 시작·종료 한 쌍마다 한 번씩 잡고 놓는다.
-        override fun keepAlive(on: Boolean) {
-            if (on) foreground.acquire(STANDALONE_RUN) else foreground.release(STANDALONE_RUN)
+        override suspend fun keepAlive(on: Boolean) {
+            val types = WearExerciseService.TYPE_HEALTH or WearExerciseService.TYPE_LOCATION
+            if (on) foregroundLeases.acquire(types) else foregroundLeases.release(types)
         }
 
-        // GPS 준비 Job마다 한 번씩 잡고 놓는다. 준비 Job이 바뀌는 사이에 겹쳐도 사용 수로 센다.
-        override fun keepLocating(on: Boolean) {
-            if (on) foreground.acquire(GPS_PREPARE) else foreground.release(GPS_PREPARE)
+        override suspend fun keepLocating(on: Boolean) {
+            if (on) {
+                foregroundLeases.acquire(
+                    WearExerciseService.TYPE_LOCATION,
+                )
+            } else {
+                foregroundLeases.release(WearExerciseService.TYPE_LOCATION)
+            }
         }
     }
 
@@ -239,17 +243,55 @@ class WearWatchRuntime private constructor(
     private inner class StreamingMeasurement : WearMeasurement {
         private var streaming: Job? = null
         private var streamingRunId: RunId? = null
-        private var foregroundHeld = false
+        private var foreground = false
 
         /** 지금 측정을 보내는 run. 없으면 null이다. */
         val streamingRun: RunId?
             get() = streamingRunId.takeIf { streaming?.isActive == true }
 
-        override suspend fun start() {
+        private fun starter(maxHeartRateBpm: Int?) =
+            WearStartCoordinator(
+                prepare = { onAcquired -> preparePhoneWatch(onAcquired, maxHeartRateBpm) },
+                startForeground = {
+                    foregroundLeases.acquire(WearExerciseService.TYPE_HEALTH)
+                    foreground = true
+                },
+                startSensors = sensor::start,
+                cleanup = {
+                    try {
+                        if (withTimeoutOrNull(SENSOR_CLEANUP_TIMEOUT_MS) {
+                                sensor.end()
+                                true
+                            } != true
+                        ) {
+                            logger.warning("시작 실패 후 센서 종료 확인 시간 초과")
+                        }
+                    } finally {
+                        stopStreaming()
+                    }
+                },
+                onFailure = { reason ->
+                    if (!runController.isRunning) phoneWatchDisplay.fail(reason)
+                },
+            )
+
+        override suspend fun start() = start(maxHeartRateBpm = null)
+
+        override suspend fun start(maxHeartRateBpm: Int?) = starter(maxHeartRateBpm).start()
+
+        private suspend fun preparePhoneWatch(
+            onAcquired: () -> Unit,
+            maxHeartRateBpm: Int?,
+        ) {
+            if (!WearStatusPublisher(appContext).hasExercisePermission()) {
+                throw SecurityException("워치 심박·운동 권한 없음")
+            }
+            check(runController.enterPhoneWatch() is DomainResult.Success) { "기존 워치 준비를 정리하지 못했다" }
+            onAcquired()
             val runId = checkNotNull(applier.runId)
             streaming?.cancel()
             streamingRunId = runId
-            phoneWatchDisplay.start()
+            phoneWatchDisplay.start(maxHeartRateBpm)
             // 센서가 첫 값을 내기 전에 구독을 마친다.
             streaming =
                 scope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -261,18 +303,6 @@ class WearWatchRuntime private constructor(
                     }
                     sender.stream(runId, sensor.samples().onEach(phoneWatchDisplay::sample))
                 }
-            // 같은 운동 세션을 쓰는 워치만 GPS 준비를 먼저 멈춘다.
-            runController.onPhoneMeasurement(active = true)
-            try {
-                sensor.start()
-            } catch (e: Exception) {
-                stopStreaming()
-                throw e
-            }
-            foreground.acquire(PHONE_MEASUREMENT)
-            foregroundHeld = true
-            // 측정이 실제로 시작된 뒤에만 같은 번호의 워치만 준비값을 쓴 것으로 지운다. 시작이 실패하면 준비값은 남는다.
-            runController.discardUsedPrep(runId)
         }
 
         override suspend fun pause() {
@@ -297,21 +327,21 @@ class WearWatchRuntime private constructor(
             streaming?.cancel()
             streaming = null
             streamingRunId = null
+            runController.leavePhoneWatch()
             phoneWatchDisplay.finish()
             scope.launch { if (retry.hasPending()) retry.flushQuietly() }
-            if (foregroundHeld) foreground.release(PHONE_MEASUREMENT)
-            foregroundHeld = false
-            // 측정이 운동 세션을 끝내 GPS 준비 상태도 사라졌다. 남은 워치만 준비값이 있으면 다시 준비한다.
-            runController.onPhoneMeasurement(active = false)
+            val held = foreground
+            foreground = false
+            if (held) foregroundLeases.release(WearExerciseService.TYPE_HEALTH)
         }
     }
 
     companion object {
-        private const val PHONE_MEASUREMENT = WearExerciseService.TYPE_HEALTH
-        private const val STANDALONE_RUN = WearExerciseService.TYPE_HEALTH or WearExerciseService.TYPE_LOCATION
-        private const val GPS_PREPARE = WearExerciseService.TYPE_LOCATION
         private val logger = Logger.getLogger(WearWatchRuntime::class.java.name)
         private const val RETRY_INTERVAL_MS = 30_000L
+
+        // 시작 실패 시 센서 정리 요청이 후속 FINISH·재시도를 영구히 막지 않게 하는 잠정 상한이다.
+        private const val SENSOR_CLEANUP_TIMEOUT_MS = 5_000L
 
         /** 종료 뒤 가득 찬 묶음을 이어 보낼 때의 간격(초안 값). phone이 저장·ACK할 시간을 둔다. */
         private const val RETRY_BURST_INTERVAL_MS = 5_000L

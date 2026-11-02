@@ -12,6 +12,24 @@ import org.junit.jupiter.api.Test
 import java.time.Instant
 
 class HeartRatePolicyTest {
+    @Test
+    fun `심박 게이지는 최대 심박 비율이고 초과 값은 100퍼센트로 제한한다`() {
+        assertEquals(0.75f, HeartRatePolicy.gaugeProgress(150, 200))
+        assertEquals(1f, HeartRatePolicy.gaugeProgress(200, 200))
+        assertEquals(1f, HeartRatePolicy.gaugeProgress(210, 200))
+    }
+
+    @Test
+    fun `심박이나 최대값이 없거나 신뢰 못 하면 게이지도 없다`() {
+        assertNull(HeartRatePolicy.gaugeProgress(null, 200))
+        assertNull(HeartRatePolicy.gaugeProgress(150, null))
+        assertNull(HeartRatePolicy.gaugeProgress(150, 0))
+        assertNull(HeartRatePolicy.gaugeProgress(150, -1))
+        assertNull(HeartRatePolicy.gaugeProgress(0, 200))
+        assertNull(HeartRatePolicy.gaugeProgress(250, 200))
+        assertNull(HeartRatePolicy.gaugeProgress(150, 200, sensorTrusted = false))
+    }
+
     private val second = 1_000_000_000L
 
     @Test

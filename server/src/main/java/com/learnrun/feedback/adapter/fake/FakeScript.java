@@ -22,7 +22,7 @@ public sealed interface FakeScript {
     }
   }
 
-  /** delay 뒤 기본 문장으로 정상 응답. 8초보다 길면 늦은 도착, timeout보다 길면 TIMEOUT. */
+  /** delay 뒤 기본 문장으로 정상 응답. 15초보다 길면 늦은 도착, timeout보다 길면 TIMEOUT. */
   record Slow(Duration delay) implements FakeScript {}
 
   /** 실패. 429면 retryAfter를 채운다. */

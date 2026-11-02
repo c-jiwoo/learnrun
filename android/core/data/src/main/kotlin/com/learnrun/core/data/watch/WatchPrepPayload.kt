@@ -45,6 +45,7 @@ internal object WatchPrepPayload {
         val start = envelope.request.start
         return obj(
             "sentAt" to value(envelope.sentAt),
+            "ownerId" to value(envelope.ownerId),
             "snapshot" to snapshot(envelope.snapshot),
             "start" to
                 obj(
@@ -136,6 +137,7 @@ internal object WatchPrepPayload {
             readSnapshot(payload.getValue("snapshot").jsonObject),
             Instant.parse(payload.requiredText("sentAt")),
             version,
+            payload.text("ownerId")?.let { Id(UUID.fromString(it)) },
         )
     }
 

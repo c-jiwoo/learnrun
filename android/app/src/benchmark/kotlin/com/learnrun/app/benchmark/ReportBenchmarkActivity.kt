@@ -24,10 +24,12 @@ import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PhonePosition
+import com.learnrun.core.domain.model.RunCalendar
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.GoalSnapshot
 import com.learnrun.core.domain.model.run.GoalSnapshotKind
 import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.run.RunStartSnapshot
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.port.StartRequest
 import com.learnrun.core.domain.port.TrackingResult
@@ -149,12 +151,7 @@ class ReportBenchmarkActivity : ComponentActivity() {
                     checkIn = null,
                     autoPause = true,
                     startedAt = startedAt,
-                    startSnapshot =
-                        ReportStarts.start(
-                            RunKind.MAINTENANCE,
-                            targetPace = ReportGoldenSamples.DEFAULT_TARGET_PACE,
-                            runId = runId,
-                        ),
+                    startSnapshot = startSnapshot(runId, startedAt),
                 ),
             )
         if (started is DomainResult.Failure) {
@@ -163,6 +160,17 @@ class ReportBenchmarkActivity : ComponentActivity() {
         }
         val finished = runs.finish(runId, TrackingResult(tracking))
         if (finished is DomainResult.Failure) Log.w(TAG, "벤치마크 기록 종료 저장 실패: ${finished.error}")
+    }
+
+    // 시작 저장은 시작 시각의 날짜와 시작 조건의 날짜가 같아야 받는다. 고정 시계 표본의 날짜를 실제 시작 시각 날짜로 바꾼다.
+    private fun startSnapshot(
+        runId: Id,
+        startedAt: Instant,
+    ): RunStartSnapshot {
+        val placement = RunCalendar.placementOf(startedAt, ReportGoldenSamples.ZONE)
+        return ReportStarts
+            .start(RunKind.MAINTENANCE, targetPace = ReportGoldenSamples.DEFAULT_TARGET_PACE, runId = runId)
+            .copy(localDate = placement.localDate, belongingWeek = placement.belongingWeek)
     }
 
     /** 벤치마크가 고르는 기록. "워치만"(013 수신 완료 뒤)은 결과 알림으로 연다. */

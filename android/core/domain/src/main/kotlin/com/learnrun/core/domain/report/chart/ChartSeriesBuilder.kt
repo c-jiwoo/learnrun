@@ -58,7 +58,8 @@ object ChartSeriesBuilder {
         rules: ReportRules = ReportRules(),
         trackingConfig: TrackingRuleConfig = TrackingRuleConfig.DEFAULT,
     ): ChartData {
-        val timeline = RouteTimeline.of(tracking.routePoints, tracking.pauses, tracking.segments)
+        val validated = ChartRouteValidator.validate(tracking, trackingConfig)
+        val timeline = RouteTimeline.of(validated.routePoints, validated.pauses, validated.segments)
         val cadence = tracking.cadenceSamples.sortedBy { it.seq }.map { ChartPoint(it.at, it.spm) }
         val heartRate =
             tracking.heartRateSamples
@@ -67,7 +68,7 @@ object ChartSeriesBuilder {
                 ?.map { ChartPoint(it.at, it.bpm.toDouble()) }
         val axis = timeAxis(tracking, startedAt, timeline, cadence, heartRate.orEmpty())
 
-        val positionGaps = positionGaps(tracking, timeline, axis.end)
+        val positionGaps = positionGaps(validated, timeline, axis.end)
         val series = mutableMapOf<Metric, Series>()
 
         fun put(
@@ -80,7 +81,7 @@ object ChartSeriesBuilder {
 
         put(Metric.PACE, smoothedPace(timeline, rules.paceSmoothingMs) { pair -> timeline.distanceMeters(pair) }, positionGaps)
 
-        val pointGap = FinalGapResolver.resolve(tracking, elevationProfile, trackingConfig).pointGapDistances
+        val pointGap = FinalGapResolver.resolve(validated, elevationProfile, trackingConfig).pointGapDistances
         if (pointGap != null) {
             val gapPace =
                 smoothedPace(timeline, rules.paceSmoothingMs) { pair ->
@@ -256,7 +257,7 @@ object ChartSeriesBuilder {
     }
 
     /** 값 없는 구간으로 나눈 조각마다 점 수에 비례해 LTTB로 줄인다. 합계는 [maxPoints] 이하다. */
-    private fun downsample(
+    internal fun downsample(
         raw: List<ChartPoint>,
         gaps: List<TimeRange>,
         maxPoints: Int,

@@ -6,12 +6,10 @@ import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.flatMap
 import com.learnrun.core.domain.common.map
 import com.learnrun.core.domain.common.validationFailure
-import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.watch.WatchPrepAck
 import com.learnrun.core.domain.watch.WatchPrepEnvelope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.time.Duration
 
 /** 성공은 메모리 반영이 아니라 프로세스 재시작 후에도 읽을 수 있는 저장 완료를 뜻한다. */
 interface WatchPrepStore {
@@ -30,6 +28,9 @@ class WatchPrepReceiver(
 ) {
     private val mutex = Mutex()
 
+    /** 다른 달리기 방식으로 출발하면 이전 WATCH 준비를 다시 사용하지 않는다. 실제 달리기 기록은 지우지 않는다. */
+    suspend fun invalidate(): DomainResult<Unit> = mutex.withLock { store.clear() }
+
     suspend fun receive(envelope: WatchPrepEnvelope): DomainResult<WatchPrepAck> =
         mutex.withLock {
             val valid = envelope.validateForStart(clock.now())
@@ -45,38 +46,11 @@ class WatchPrepReceiver(
                         (prior.request != envelope.request || prior.snapshot != envelope.snapshot)
                     ) {
                         validationFailure(ValidationCodes.MISMATCH, "request.start.runId")
-                    } else if (prior != null && isLateDelivery(prior, envelope)) {
-                        validationFailure(ValidationCodes.ORDER, "sentAt")
                     } else {
                         // 중복도 다시 영구 저장한 뒤 ACK한다. 이전 쓰기 실패의 메모리 값으로 성공 처리하지 않는다.
                         store.write(envelope).map { WatchPrepAck(envelope.snapshot.runId) }
                     }
                 }
-            }
-        }
-
-    /**
-     * 늦게 도착한 옛 준비값이 휴대폰이 나중에 보낸 준비값을 덮지 않게 한다. 두 시각 모두 보낸 휴대폰 시계 값이다.
-     * 저장값이 이미 시작할 수 없거나(날짜 지남) 보낸 시각 차이가 [LATE_DELIVERY_WINDOW]보다 크면 시계 차이나 다른 휴대폰으로 보고
-     * 새로 받은 값을 받아들인다. Data Layer 메시지는 쌓아 두지 않으므로 몇 분 넘게 늦게 오는 일은 드물다.
-     */
-    private fun isLateDelivery(
-        prior: WatchPrepEnvelope,
-        incoming: WatchPrepEnvelope,
-    ): Boolean {
-        if (prior.snapshot.runId == incoming.snapshot.runId || !prior.sentAt.isAfter(incoming.sentAt)) return false
-        if (prior.validateForStart(clock.now()) is DomainResult.Failure) return false
-        return Duration.between(incoming.sentAt, prior.sentAt) <= LATE_DELIVERY_WINDOW
-    }
-
-    /**
-     * [runId] 준비값을 다른 경로(휴대폰+워치 측정)에서 썼으면 지운다. 같은 번호로 워치만 기록을 또 만들지 않게 한다.
-     * 저장값이 다른 runId면 그대로 둔다.
-     */
-    suspend fun discard(runId: RunId): DomainResult<Unit> =
-        mutex.withLock {
-            store.read().flatMap { saved ->
-                if (saved?.snapshot?.runId == runId) store.clear() else DomainResult.Success(Unit)
             }
         }
 
@@ -87,9 +61,4 @@ class WatchPrepReceiver(
                 saved?.validateForStart(clock.now()) ?: validationFailure(ValidationCodes.REQUIRED, "watchPrep")
             }
         }
-
-    private companion object {
-        // 늦게 도착한 것으로 볼 보낸 시각 차이(초안 값). 넘으면 휴대폰 시계 차이나 다른 휴대폰으로 본다.
-        val LATE_DELIVERY_WINDOW: Duration = Duration.ofMinutes(5)
-    }
 }

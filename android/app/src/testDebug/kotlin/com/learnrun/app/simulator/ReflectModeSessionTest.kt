@@ -14,14 +14,22 @@ import com.learnrun.app.simulator.storage.SimulatorStorage
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.repository.ProfileRepositoryImpl
 import com.learnrun.core.data.repository.StageRepositoryImpl
+import com.learnrun.core.data.stage.StageDataModule
+import com.learnrun.core.data.stage.usecase.ObserveTodayRunPlan
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.model.run.TrackingSupplementGroup
+import com.learnrun.core.domain.port.RunRepository
+import com.learnrun.core.domain.report.PendingReportFinalizer
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.domain.stage.TodayRunPlanReader
+import com.learnrun.core.domain.stage.model.ChallengeAvailability
+import com.learnrun.core.domain.stage.model.RunSlotKind
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.core.domain.tracking.FinishReason
 import com.learnrun.core.domain.tracking.GuidanceRequest
@@ -38,6 +46,7 @@ import com.learnrun.core.domain.tracking.RunStartRequest
 import com.learnrun.core.domain.tracking.VoiceGuidance
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.InMemoryConsentRepository
+import com.learnrun.core.fixtures.fake.InMemoryRunRepository
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.simulator.inputs.SwitchableTrackingInputs
 import com.learnrun.core.simulator.scenario.Recovery
@@ -51,12 +60,16 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -147,6 +160,11 @@ class ReflectModeSessionTest {
 
     private fun session(
         recovery: SimulatorRecovery? = null,
+        // 오늘 계획을 계정 DB에서 실제로 계산한다. 기록 도전·목표 페이스 맞춤 테스트가 쓴다.
+        realPlans: Boolean = false,
+        // 판정·결과 확정 대기용 종료 기록 저장소. 없으면 기다리지 않는다.
+        runs: RunRepository? = null,
+        finalizer: PendingReportFinalizer? = null,
         checkpointAt: () -> Instant? = { null },
     ): SimulatorSession {
         val clock = FixedClock(now, java.time.ZoneId.of("Asia/Seoul"))
@@ -187,6 +205,8 @@ class ReflectModeSessionTest {
                     controller.prompt.value = RecoveryPrompt(RunId(UUID.randomUUID()), RunKind.MAINTENANCE, 1_000, 599_000, 1_500.0, it)
                 }
             },
+            runs = runs,
+            finalizer = finalizer,
             reflect =
                 SimulatorSession.ReflectSupport(
                     backup = backup,
@@ -195,10 +215,18 @@ class ReflectModeSessionTest {
                     elapsedRealtimeNanos = { elapsedNanos },
                     bootCount = { 9 },
                     profiles = profiles,
-                    plans = NoPlan,
+                    plans =
+                        if (realPlans) {
+                            ObserveTodayRunPlan(provider, clock, StageRuleEngineImpl(), outbox, StageDataModule.clockTicker(context, clock))
+                                .also { plans = it }
+                        } else {
+                            NoPlan
+                        },
                 ),
         ).also { it.enable() }
     }
+
+    private var plans: TodayRunPlanReader = NoPlan
 
     @Before
     fun setUp() {
@@ -219,7 +247,16 @@ class ReflectModeSessionTest {
         startState: StartState = StartState.SCENARIO,
         acknowledged: Boolean = false,
         overwrite: Boolean = false,
-    ) = RunOptions(StorageMode.REFLECT, startState, serverTransferAcknowledged = acknowledged, overwriteBackup = overwrite)
+        challenge: Boolean = false,
+        matchPace: Boolean = false,
+    ) = RunOptions(
+        StorageMode.REFLECT,
+        startState,
+        serverTransferAcknowledged = acknowledged,
+        overwriteBackup = overwrite,
+        challenge = challenge,
+        matchTargetPace = matchPace,
+    )
 
     private fun awaitState(
         session: SimulatorSession,
@@ -447,6 +484,156 @@ class ReflectModeSessionTest {
 
         assertEquals(State.FAILED, session.status.value.state)
         assertTrue(controller.starts.isEmpty())
+    }
+
+    // T121: 기록 유지 시나리오를 지금 계정 상태에서 기록 도전으로 달리면 004 도전 경로(바로 다음 단계 목표)로 시작한다(FR-036·037).
+    @Test
+    fun `기록 도전`() {
+        val scenario = load("normal-run")
+        val session = session(realPlans = true)
+        // 스테이지가 있는 계정을 만든다. 시나리오 초기 상태를 그대로 넣는다.
+        assertTrue(runBlocking { seeder.restore(scenario) } is DomainResult.Success)
+        val plan = runBlocking { plans.observe().first() }
+        val challenge = plan.challenge as ChallengeAvailability.Available
+
+        runBlocking {
+            session.start(
+                scenario,
+                speed = 60,
+                options = reflect(StartState.CURRENT_ACCOUNT, challenge = true, matchPace = true),
+            )
+        }
+
+        assertEquals(session.status.value.message, State.PLAYING, session.status.value.state)
+        val start = controller.starts.single().start
+        assertEquals(RunKind.CHALLENGE, start.kind)
+        assertEquals(RunSlotKind.CHALLENGE, start.selection!!.kind)
+        assertEquals(challenge.targetStage, start.startSnapshot!!.challengeStageNumber)
+        assertEquals(plan.currentStageNumber!! + 1, challenge.targetStage)
+        // 러너 평소 페이스는 도전 목표 페이스 범위 가운데다. 화면 상태와 실행 로그에 남는다.
+        val pace = (challenge.paceRange.fastSecPerKm + challenge.paceRange.slowSecPerKm) / 2
+        assertEquals(RunKind.CHALLENGE, session.status.value.runKind)
+        assertEquals(pace, session.status.value.matchedPaceSecPerKm!!, 0.0)
+        val choice = startChoice(session)
+        assertEquals("CHALLENGE", choice["kind"]!!.jsonPrimitive.content)
+        assertEquals(pace, choice["basePaceSecPerKm"]!!.jsonPrimitive.double, 0.0)
+
+        runBlocking { session.stop() }
+        awaitState(session, State.STOPPED)
+    }
+
+    @Test
+    fun `유지 페이스 맞춤`() {
+        val seeded = load("normal-run")
+        val session = session(realPlans = true)
+        assertTrue(runBlocking { seeder.restore(seeded) } is DomainResult.Success)
+        val maintenance = runBlocking { plans.observe().first() }.maintenance!!
+        // normal-run 러너는 시나리오 스테이지 목표 페이스로 달린다. 다른 페이스로 바꿔 두고 맞추는지 본다.
+        val scenario = seeded.copy(runner = seeded.runner.copy(basePaceSecPerKm = 600.0))
+
+        runBlocking { session.start(scenario, speed = 60, options = reflect(StartState.CURRENT_ACCOUNT, matchPace = true)) }
+
+        assertEquals(session.status.value.message, State.PLAYING, session.status.value.state)
+        assertEquals(
+            RunKind.MAINTENANCE,
+            controller.starts
+                .single()
+                .start.kind,
+        )
+        val pace = (maintenance.paceRange.fastSecPerKm + maintenance.paceRange.slowSecPerKm) / 2
+        assertNotEquals(600.0, pace, 0.0)
+        assertEquals(pace, session.status.value.matchedPaceSecPerKm!!, 0.0)
+        assertEquals(pace, startChoice(session)["basePaceSecPerKm"]!!.jsonPrimitive.double, 0.0)
+
+        runBlocking { session.stop() }
+        awaitState(session, State.STOPPED)
+    }
+
+    // 도전을 준비할 수 없는 계정은 백업도 만들지 않고 멈춘다.
+    @Test
+    fun `도전 불가`() {
+        val session = session(realPlans = true)
+        // 측정 전 계정: 프로필만 있고 스테이지가 없다.
+        assertTrue(runBlocking { seeder.restore(load("first-assessment")) } is DomainResult.Success)
+
+        runBlocking { session.start(load("normal-run"), speed = 60, options = reflect(StartState.CURRENT_ACCOUNT, challenge = true)) }
+
+        assertEquals(State.FAILED, session.status.value.state)
+        assertTrue(
+            session.status.value.message!!
+                .contains("CHALLENGE"),
+        )
+        assertTrue(controller.starts.isEmpty())
+        assertNull(backup.info(account))
+    }
+
+    @Test
+    fun `도전 대상 밖`() {
+        val session = session(realPlans = true)
+        val cases =
+            listOf(
+                // 테스트 저장 공간·시나리오 초기 상태는 시나리오 값을 그대로 쓴다.
+                load("normal-run") to RunOptions(StorageMode.TEST, challenge = true),
+                load("normal-run") to reflect(StartState.SCENARIO, challenge = true),
+                load("normal-run") to reflect(StartState.SCENARIO, matchPace = true),
+                // 측정·인터벌은 종류를 바꾸거나 페이스를 맞추지 않는다.
+                load("first-assessment") to reflect(StartState.CURRENT_ACCOUNT, matchPace = true),
+                load("interval-run") to reflect(StartState.CURRENT_ACCOUNT, challenge = true),
+                load("interval-run") to reflect(StartState.CURRENT_ACCOUNT, matchPace = true),
+            )
+        for ((scenario, options) in cases) {
+            runBlocking { session.start(scenario, speed = 60, options = options) }
+            assertEquals("${scenario.name} $options", State.FAILED, session.status.value.state)
+        }
+        assertTrue(controller.starts.isEmpty())
+        assertNull(backup.info(account))
+    }
+
+    private fun startChoice(session: SimulatorSession): JsonObject =
+        ExecutionLogStore(File(root, "logs"))
+            .lines(session.status.value.simulationId!!)
+            .map { Json.parseToJsonElement(it).jsonObject }
+            .single {
+                it["type"]!!.jsonPrimitive.content == "run.event" &&
+                    it["payload"]!!.jsonObject["type"]!!.jsonPrimitive.content == "StartChoice"
+            }.getValue("payload")
+            .jsonObject
+
+    // T125: 실행이 끝나면 009 결과 확정(GAP 저장)이 끝날 때까지 가상 입력을 걷지 않는다(FR-038).
+    @Test
+    fun `결과 확정 대기`() {
+        val scenario = load("normal-run")
+        val record = MutableStateFlow<RunRecord?>(null)
+        val runs =
+            object : RunRepository by InMemoryRunRepository(
+                account,
+                FixedClock(now, java.time.ZoneId.of("Asia/Seoul")),
+                SeededIdGenerator(200),
+            ) {
+                override fun observe(id: RunId): Flow<RunRecord?> = record
+            }
+        // 결과 화면이 열려 있지 않아도 세션이 확정을 시작한다. 그때 가상 입력이 아직 설치돼 있어야 DEM을 건너뛴다.
+        val finalized = mutableListOf<Pair<RunId, Boolean>>()
+        val finalizer = PendingReportFinalizer { id -> finalized += id to (SwitchableTrackingInputs.current() != null) }
+        val session = session(runs = runs, finalizer = finalizer)
+        runBlocking { session.start(scenario, speed = 60, options = reflect()) }
+        val runId =
+            controller.starts
+                .single()
+                .start.runId!!
+        val stored = (SimulatorStart.record(scenario, runId, account) as DomainResult.Success).value
+        record.value = stored
+
+        runBlocking { session.stop() }
+        // GAP를 저장하기 전에는 실행을 닫지 않아 가상 입력이 남아 있다.
+        Thread.sleep(300)
+        assertNotNull(SwitchableTrackingInputs.current())
+        assertEquals(State.PLAYING, session.status.value.state)
+        assertEquals(listOf(runId to true), finalized)
+
+        record.value = stored.copy(supplementedGroups = setOf(TrackingSupplementGroup.GAP))
+        awaitState(session, State.STOPPED)
+        assertNull(SwitchableTrackingInputs.current())
     }
 
     // T113: 반영 실행이 강제 종료로 끊기면 운영 DB에서 그대로 복구 선택을 기다리고, 시계는 표식의 옮긴 시계를 쓴다.

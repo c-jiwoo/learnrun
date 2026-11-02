@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Learn Run 001 공통 API
-  version: 1.1.0
+  version: 1.3.0
   description: >-
     FOUNDATION 계약. 업무 검증은 ../data-model.md를 함께 따른다. JSON camelCase,
     UTC RFC3339, UUID. me 경로는 JWT subject 계정에만 접근한다. 로컬 외에는 TLS 필수.
@@ -32,6 +32,8 @@ info:
     헤더가 없으면(이전 앱) 검사하지 않는다. runs:sync start는 헤더와 관계없이 startedAt이 dataResetAt보다 앞이면
     항목 REJECTED(422 DATA_RESET_STALE)다. 단 헤더를 보낸 요청은 시작 시각을 비교하지 않고(헤더 검사로 충분), 헤더가 없는
     요청만 startedAt + 10분 < dataResetAt일 때 거절한다(기기 시계 오차 허용).
+    1.3.0(2026-10-30, 001)은 UserProfile에 선택 필드 heightCm·sex를 더한 minor 개정이다(research 11절).
+    profile 필드라 run contractVersion은 바꾸지 않는다.
 servers:
   - url: https://learn-run.run/api/v1
     description: 개발 서버(EC2)
@@ -456,6 +458,8 @@ components:
         friendNotificationPublic: {type: boolean}
         friendNotificationReceive: {type: boolean, description: '(1.2.0, 014) "친구 달리기 알림 받기". 기본 true. 응답에는 항상 넣는다.'}
         friendSharePromptedAt: {anyOf: [{$ref: '#/components/schemas/Instant'}, {type: 'null'}], description: '(1.2.0, 014) 첫 친구 질문에 답한 시각. 한 번 채우면 null로 되돌리지 않고, PATCH의 명시적 null은 무시한다. 응답에는 항상 넣는다.'}
+        heightCm: {type: [number, 'null'], minimum: 100, maximum: 250, multipleOf: 0.1, description: '(1.3.0) 신장(cm). 0.1 단위 선택값이다. null은 아직 받지 않은 값이고 PATCH의 명시적 null은 삭제다.'}
+        sex: {type: [string, 'null'], enum: [MALE, FEMALE, UNSPECIFIED, null], description: '(1.3.0) 성별 선택값. null은 아직 받지 않은 값, UNSPECIFIED는 "선택 안 함"을 고른 값이다.'}
         watchConnected: {type: boolean, description: 'PATCH에서만 받는다. 013이 워치 연결·해제 때 보내고, 응답은 fields가 아니라 Profile.watchConnected에 담는다. null은 받지 않는다.'}
     Profile:
       type: object

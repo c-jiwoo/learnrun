@@ -33,6 +33,7 @@ import com.learnrun.core.designsystem.component.LearnRunToggle
 import com.learnrun.core.designsystem.format.LocalTimeFormatter
 import com.learnrun.core.designsystem.format.TimeFormatter
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.simulator.scenario.Fitness
 
 /** 가상 러너 시작 값. 체력 preset으로 채우고 항목별로 고칠 수 있다(FR-014). */
@@ -85,6 +86,13 @@ data class SimulatorUiState(
     val scenarioHasStage: Boolean = false,
     // 실행 전에 알려 줄 비교하지 않을 이유(러너 값 변경·준비 코스 사용·지금 계정 상태).
     val notCompared: List<ComparisonReason> = emptyList(),
+    // 반영 모드·지금 계정 상태이고 기록 유지 시나리오라 달리기 종류와 목표 페이스 맞춤을 고를 수 있다(FR-036·037).
+    val runKindChoosable: Boolean = false,
+    val challenge: Boolean = false,
+    val matchTargetPace: Boolean = false,
+    // 지금(또는 마지막) 실행의 달리기 종류와 목표 페이스에 맞춘 러너 평소 페이스.
+    val runKind: RunKind? = null,
+    val matchedPaceSecPerKm: Double? = null,
     val dialog: SimulatorDialog? = null,
 ) {
     val running: Boolean get() = playback == State.PLAYING || playback == State.PAUSED
@@ -141,6 +149,11 @@ interface SimulatorActions {
 
     fun selectStartState(startState: StartState)
 
+    /** 지금 계정 상태에서 기록 유지 시나리오를 기록 도전으로 달린다. */
+    fun selectChallenge(challenge: Boolean)
+
+    fun matchTargetPace(on: Boolean)
+
     /** 반영 전 백업으로 되돌린다. 확인 창을 먼저 연다. */
     fun requestRestore()
 
@@ -170,6 +183,10 @@ object SimulatorTestTags {
     const val RESTORE = "simulator_restore"
     const val NOT_COMPARED = "simulator_not_compared"
     const val STAGE_WARNING = "simulator_stage_warning"
+    const val KIND_MAINTENANCE = "simulator_kind_maintenance"
+    const val KIND_CHALLENGE = "simulator_kind_challenge"
+    const val MATCH_PACE = "simulator_match_pace"
+    const val RUN_CHOICE = "simulator_run_choice"
 
     fun scenario(name: String) = "simulator_scenario_$name"
 }
@@ -305,6 +322,16 @@ fun SimulatorScreen(
             )
             if (state.runStorageMode == StorageMode.REFLECT && (state.running || state.playback == State.RECOVERY_WAIT)) {
                 Text(text = "본 앱에 반영 중이다. 이 실행은 운영 계정에 기록된다.", style = typography.bodySmall, color = colors.cautionText)
+            }
+            if (state.running && (state.runKind == RunKind.CHALLENGE || state.matchedPaceSecPerKm != null)) {
+                Text(
+                    text =
+                        (if (state.runKind == RunKind.CHALLENGE) "기록 도전" else "기록 유지") +
+                            (state.matchedPaceSecPerKm?.let { " · 러너 평소 페이스 ${time.pace(it)}(목표 페이스 가운데)" } ?: ""),
+                    style = typography.bodySmall,
+                    color = colors.textSecondary,
+                    modifier = Modifier.testTag(SimulatorTestTags.RUN_CHOICE),
+                )
             }
             state.message?.let { Text(text = it, style = typography.bodySmall, color = colors.cautionText) }
             if (!state.running && state.notCompared.isNotEmpty()) {
@@ -496,6 +523,41 @@ private fun StorageCard(
                     style = typography.bodySmall,
                     color = colors.cautionText,
                     modifier = Modifier.testTag(SimulatorTestTags.STAGE_WARNING),
+                )
+            }
+            if (state.runKindChoosable) {
+                Text(text = "달리기 종류", style = typography.label, color = colors.textPrimary)
+                LearnRunChoiceGroup {
+                    LearnRunChoiceButton(
+                        text = "기록 유지",
+                        selected = !state.challenge,
+                        onClick = { actions.selectChallenge(false) },
+                        enabled = !locked,
+                        modifier = Modifier.weight(1f).testTag(SimulatorTestTags.KIND_MAINTENANCE),
+                        accent = false,
+                    )
+                    LearnRunChoiceButton(
+                        text = "기록 도전",
+                        selected = state.challenge,
+                        onClick = { actions.selectChallenge(true) },
+                        enabled = !locked,
+                        modifier = Modifier.weight(1f).testTag(SimulatorTestTags.KIND_CHALLENGE),
+                        accent = false,
+                    )
+                }
+                LearnRunToggle(
+                    label = "목표 페이스에 맞춤",
+                    checked = state.matchTargetPace,
+                    onCheckedChange = actions::matchTargetPace,
+                    enabled = !locked,
+                    modifier = Modifier.testTag(SimulatorTestTags.MATCH_PACE),
+                )
+                Text(
+                    text =
+                        (if (state.challenge) "현재 바로 다음 스테이지 목표로 기록 도전을 달린다. 통과하면 본 앱 스테이지가 오른다." else "현재 스테이지 목표로 기록 유지를 달린다.") +
+                            if (state.matchTargetPace) " 러너 평소 페이스를 이번 러닝 목표 페이스 범위 가운데로 바꾼다." else "",
+                    style = typography.caption,
+                    color = colors.textSecondary,
                 )
             }
         }

@@ -12,12 +12,18 @@ import com.learnrun.core.domain.port.SyncReason
 import com.learnrun.core.domain.port.SyncStatus
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -58,13 +64,19 @@ class DefaultFeedbackRepositoryTest {
                 syncCoordinator = sync,
                 consents = StubConsentRepository(),
                 clock = clock,
-                scope = CoroutineScope(UnconfinedTestDispatcher()),
+                scope = scope,
                 outbox = OutboxWriter(SeededIdGenerator(10066)),
             )
     }
 
+    // 저장소가 init에서 띄운 동기화 구독을 테스트마다 끝낸다. 남겨 두면 DB를 닫은 뒤 예외가 다음 테스트로 샌다.
+    private val scope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher())
+
     @After
-    fun tearDown() = account.close()
+    fun tearDown() {
+        runBlocking { scope.coroutineContext.job.cancelAndJoin() }
+        account.close()
+    }
 
     @Test
     fun `행이 없으면 Waiting이고 관찰만으로는 요청을 만들지 않는다`() =
@@ -98,6 +110,108 @@ class DefaultFeedbackRepositoryTest {
             assertEquals(FeedbackView.Empty(FeedbackEmptyReason.TIMED_OUT), repository.observe(runId).first())
             store.upsertResult(entity(FeedbackStatusCode.REQUESTING))
             assertEquals(FeedbackView.Waiting, repository.observe(runId).first())
+        }
+
+    @Test
+    fun `상세를 열 때 반영된 run의 결과가 없으면 한 번 받아 오고 30초 안에는 다시 묻지 않는다`() =
+        runTest {
+            markSynced(runId.toString())
+            api.getResponse = view("GENERATED", listOf("늦게 왔어요."))
+
+            repository.refreshPending(runId)
+            repository.refreshPending(runId)
+
+            assertEquals(1, api.getCalls)
+            assertEquals(listOf("늦게 왔어요."), (repository.observe(runId).first() as FeedbackView.Ready).sentences)
+            // 이미 최종 상태면 30초가 지나도 묻지 않는다.
+            clock.advance(java.time.Duration.ofSeconds(31))
+            repository.refreshPending(runId)
+            assertEquals(1, api.getCalls)
+        }
+
+    @Test
+    fun `진행 중이면 30초가 지난 뒤 다시 받아 온다`() =
+        runTest {
+            markSynced(runId.toString())
+            account.db.feedbackDao().upsertResult(entity(FeedbackStatusCode.REQUESTING))
+
+            repository.refreshPending(runId)
+            clock.advance(java.time.Duration.ofSeconds(10))
+            repository.refreshPending(runId)
+            clock.advance(java.time.Duration.ofSeconds(21))
+            repository.refreshPending(runId)
+
+            assertEquals(2, api.getCalls)
+        }
+
+    @Test
+    fun `서버 오류나 오프라인이면 간격을 걸지 않아 바로 다시 묻는다`() =
+        runTest {
+            markSynced(runId.toString())
+            api.getStatus = 503
+
+            repository.refreshPending(runId)
+            repository.refreshPending(runId)
+
+            assertEquals(2, api.getCalls)
+            // 서버가 판단한 응답(404: 요청 행 아직 없음)은 30초 간격을 건다.
+            api.getStatus = 404
+            repository.refreshPending(runId)
+            repository.refreshPending(runId)
+            assertEquals(3, api.getCalls)
+        }
+
+    @Test
+    fun `상세 진입과 동기화 뒤 재조회가 같은 run을 동시에 불러도 한 번만 묻는다`() =
+        runTest {
+            markSynced(runId.toString(), endedAt = clock.now().minusSeconds(60))
+            api.pages += FeedbackPageDto(emptyList(), "c1", false)
+            val gate = CompletableDeferred<Unit>()
+            api.getGate = gate
+
+            val detail = launch { repository.refreshPending(runId) }
+            val sync = launch { repository.syncChanges() }
+            // 첫 조회가 서버 응답을 기다리는 동안 동기화 뒤 재조회가 같은 run을 만난다. 조회 중이라 건너뛰고 끝나야 한다.
+            withContext(Dispatchers.Default) { withTimeout(5_000) { while (api.getCalls == 0 || !sync.isCompleted) delay(10) } }
+            gate.complete(Unit)
+            detail.join()
+            sync.join()
+
+            assertEquals(1, api.getCalls)
+        }
+
+    @Test
+    fun `반영 전이거나 무효 측정이거나 동의 참조가 없는 run은 상세를 열어도 묻지 않는다`() =
+        runTest {
+            repository.refreshPending(runId)
+            val invalid = Id(UUID.fromString("bbbbbbbb-bbbb-4bbb-8bbb-000000000003"))
+            FeedbackTestRuns.insert(account, invalid.toString())
+            FeedbackTestRuns.insertMeasurement(account, invalid.toString(), valid = false)
+            markSynced(invalid.toString())
+            repository.refreshPending(invalid)
+            val noConsent = Id(UUID.fromString("bbbbbbbb-bbbb-4bbb-8bbb-000000000004"))
+            FeedbackTestRuns.insert(account, noConsent.toString(), aiConsentId = null)
+            markSynced(noConsent.toString())
+            repository.refreshPending(noConsent)
+
+            assertEquals(0, api.getCalls)
+        }
+
+    @Test
+    fun `증분 조회 뒤 하루 안에 끝난 결과 없는 run을 최근 3개까지만 받아 온다`() =
+        runTest {
+            val ids = (5..8).map { Id(UUID.fromString("bbbbbbbb-bbbb-4bbb-8bbb-00000000000$it")) }
+            ids.forEachIndexed { i, id ->
+                FeedbackTestRuns.insert(account, id.toString())
+                markSynced(id.toString(), endedAt = clock.now().minusSeconds(60L * (i + 1)))
+            }
+            // 이미 생성된 run과 하루가 넘은 run(setUp의 runId)은 받지 않는다.
+            markSynced(runId.toString())
+            api.pages += FeedbackPageDto(emptyList(), "c1", false)
+
+            repository.syncChanges()
+
+            assertEquals(ids.take(3).map { UUID.fromString(it.toString()) }, api.gets)
         }
 
     @Test
@@ -200,6 +314,15 @@ class DefaultFeedbackRepositoryTest {
             assertEquals(listOf<String?>(null), api.cursors)
         }
 
+    private fun markSynced(
+        id: String,
+        endedAt: Instant? = null,
+    ) {
+        val ended = endedAt?.let { ", ended_at = ${it.toEpochMilli()}" } ?: ""
+        account.db.openHelper.writableDatabase
+            .execSQL("UPDATE runs SET sync_state = 'SYNCED'$ended WHERE id = '$id'")
+    }
+
     private fun view(
         status: String,
         sentences: List<String> = emptyList(),
@@ -232,12 +355,18 @@ class DefaultFeedbackRepositoryTest {
         var ensureCalls = 0
         var getCalls = 0
         var ensureResponse: FeedbackViewDto? = null
+        var getResponse: FeedbackViewDto? = null
+        var getStatus = 404
+        var getGate: CompletableDeferred<Unit>? = null
+        val gets = mutableListOf<UUID>()
         val pages = ArrayDeque<FeedbackPageDto>()
         val cursors = mutableListOf<String?>()
 
         override suspend fun getRunFeedback(runId: UUID): Response<FeedbackViewDto> {
             getCalls++
-            return Response.error(404, "{}".toResponseBody())
+            gets += runId
+            getGate?.await()
+            return getResponse?.let { Response.success(it) } ?: Response.error(getStatus, "{}".toResponseBody())
         }
 
         override suspend fun ensureRunFeedback(runId: UUID): Response<FeedbackViewDto> {

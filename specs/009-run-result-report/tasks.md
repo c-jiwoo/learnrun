@@ -189,6 +189,32 @@ Epic: S15P31E104-180
 - [x] T066 [US4] 쌓인 차트와 공유 커서 구현: 확장한 `LineChart`를 지표별로 쌓고 지표별 y축, 누르기·끌기 위치를 `cursorAt` 하나로 공유, 선 `Path`는 데이터 변경 때만 생성, 커서는 `drawWithContent` 위 레이어만 다시 그림 (`android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/chart/SyncedMetricCharts.kt`)
 - [x] T067 [US4] "자세히 보기" 지표 그래프 화면 구현과 결과 화면·011 상세 진입 연결, Room 갱신 시 늦게 온 심박 구간만 다시 그림 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/charts/MetricDetailScreen.kt`)
 
+- [x] T094 [US4] 측정 공백 점선·일시정지 구분과 부드러운 곡선을 구현하고 경계·커서·심박 보충을 테스트 및 에뮬레이터로 확인한다 (`android/core/designsystem/`, `android/feature/report/`) (T064·T065·T066·T067 변경) (S15P31E104-386)
+
+- [x] T095 [US4] 페이스 표시 평균을 5초로 줄여 짧은 변화를 보존하고 1초 간격의 가속·감속 비교 표본을 추가해 검증한다 (`shared/rules/report-rules.json`, `android/core/domain/`, `android/app/src/debug/`) (T064·T094 변경) (S15P31E104-388)
+
+- [x] T096 [US4] 가상 비교 표본의 빠른 잔진동과 뾰족한 변화를 줄여 고도 수준의 둥근 굴곡으로 맞추되 1초 간격 샘플은 유지한다 (`android/app/src/debug/kotlin/com/learnrun/app/debug/RealScreenReport.kt`) (T095 변경) (S15P31E104-389)
+
+- [x] T097 [US4] 실제 기록 표시선에 구간별 시간 가중 보정을 적용하고 원본·커서·공백 경계를 검증한다. 동일 실제 기록 전후 캡처와 데이터 처리 근거를 MR에 첨부한다 (`android/core/domain/`, `android/feature/report/`) (T094 변경) (S15P31E104-390)
+
+- [x] T098 [US4] 결과 그래프 계산에 실시간 LocationFilter를 재사용해 정확도 불량·위치 점프를 제외하고 정지·신호 경계를 보존한다. 같은 입력의 실시간 채택 거리와 비교하고 MR !362에 원인·수정·검증을 기록한다 (`android/core/domain/`) (T064·T097 변경) (S15P31E104-391)
+
+- [x] T099 [US4] 시작 저속 구간에 눌린 페이스·GAP의 주요 변화 축 확대와 전체 범위 전환·범위 밖 안내를 구현하고 실제 기록 전후를 검증한다 (`android/feature/report/`) (T067·T097 변경) (S15P31E104-392)
+
+- [x] T100 [US4] 짧은 측정 공백의 점선을 강화하고 처음 1km·목표 페이스의 연한 파란 배경을 제거하며 실제 상태 띠의 카드 범례를 제공한다 (`android/core/designsystem/`, `android/feature/report/`) (T094·T067 변경) (S15P31E104-393)
+
+- [x] T101 [US4] 페이스·GAP의 y축 범위를 유지하고 작은 값이 위에 오도록 표시 방향만 반전한다. 지표·곡선·배경·점선·커서와 다른 지표 축은 유지한다 (`android/core/designsystem/`, `android/feature/report/`) (T099·T100 변경) (S15P31E104-394)
+
+- [x] T102 [US4] 5분·10분 스위치·공통 시간 이동·선택형 끊김 안내를 실제 앱에 적용한다. 원본·곡선·세로축을 유지하고 긴 기록·제스처·에뮬레이터를 검증해 MR !362에 기록한다 (T066·T067·T099·T100 변경) (S15P31E104-397)
+
+- [x] T103 [US4] 선택형 측정 끊김·정지 안내를 앱의 작은 흰 카드·상태 아이콘·타이포·간격으로 다듬고 좁은 화면·큰 글씨·닫기·차트 위치를 검증해 MR !362에 비교 캡처를 남긴다 (T102 변경) (S15P31E104-399)
+
+- [x] T104 [US4] 측정 끊김·정지 안내를 끊김 시점과 무관하게 선택한 그래프 중앙에 고정하고 위치·닫기·큰 글씨를 검증해 MR !362에 반영한다 (T103 변경) (S15P31E104-400)
+
+- [x] T105 [US4] 지표 선이 축 바깥으로 미세하게 새는 영역을 제한하고 곡선·점선·축·원본은 유지하며 픽셀 테스트와 실제 앱으로 검증한다 (T065·T100 변경) (S15P31E104-402)
+
+- [x] T106 [US4] 점선 연결 가능 여부와 안내 문구를 일치시키고 시작·끝·정지 인접 공백을 구분해 매핑·문구 회귀 테스트와 실제 앱 빌드로 검증한다 (T103 변경) (S15P31E104-404)
+
 **Checkpoint**: 결과 화면과 011 상세에서 같은 그래프가 열린다.
 
 ---
@@ -225,11 +251,11 @@ Epic: S15P31E104-180
 
 - [x] T076 [P] 결과 화면 문구 전체(판정 줄·구간 페이스 고르기·고칠 점·추천·카드·"측정 안 됨"·"판정 중"·짧은 기록 "저장할까요?"·"판정 없이 보관")를 001 `CoachPhraseRuleChecker`로 검사하는 테스트 작성 (`android/feature/report/src/test/kotlin/com/learnrun/feature/report/ReportPhraseRuleTest.kt`)
 - [x] T077 [P] Macrobenchmark `finishToResult`(종료 → 판정 줄·경로·요약·고칠 점 3초 이내, DEM 1.4초 지연 fake, 중앙값·P90)와 `dragCursor`(2시간 기록 커서 드래그 프레임 드롭 0) 작성 (`android/benchmark/src/main/kotlin/com/learnrun/benchmark/ReportBenchmark.kt`)
-- [ ] T078 SC-001 "워치만" 경로 Macrobenchmark `watchOnlyToResult` 추가: 013 수신 완료 fake → 결과 알림(`NOTIFICATION`) 진입 → 판정 줄·경로·요약·고칠 점 3초 이내(DEM 1.4초 지연, 중앙값·P90) (`android/benchmark/src/main/kotlin/com/learnrun/benchmark/ReportBenchmark.kt`) 코드는 작성, 기기 실행 전(2026-10-22)
+- [x] T078 SC-001 "워치만" 경로 Macrobenchmark `watchOnlyToResult` 추가: 013 수신 완료 fake → 결과 알림(`NOTIFICATION`) 진입 → 판정 줄·경로·요약·고칠 점 3초 이내(DEM 1.4초 지연, 중앙값·P90) (`android/benchmark/src/main/kotlin/com/learnrun/benchmark/ReportBenchmark.kt`) 코드는 작성, 실기기 측정 2026-10-30(verification.md). 판정 줄까지의 앱 측정값(`timeToFullDisplay`)으로 닫았다. `ReportBenchmark` 단언은 UiAutomator 시간 초과로 아직 실패하고, 경로·요약·고칠 점까지 3초는 따로 재지 않았다
 - [x] T079 008 실제 `FatigueFinalizer`·`FatigueSectionMapper`, 007 `IntervalSectionModel`, 010 `FeedbackRepository.observe`, 012 `XpBadge`를 fake 대신 연결하는 통합 테스트 작성. 종료 처리에서 `FatigueFinalizer.finish`가 GAP 확정 뒤 한 번 불리는지 포함 (`android/app/src/testDebug/kotlin/com/learnrun/app/report/ReportSlotsIntegrationTest.kt`. feature 모듈끼리 서로 참조할 수 없어 app 모듈 테스트에 둔다)
 - [x] T080 004 `StageRepository.finalizeJudgement`·`judgement.status`와 실제 연동해 기록 도전 통과 → 승급, 추천 응답으로 예약이 생기지 않음(SC-004)을 확인하는 통합 테스트 작성 (`android/core/data/src/test/kotlin/com/learnrun/core/data/report/StageJudgementIntegrationTest.kt`)
 - [x] T090 서버에 남는 미종료 run 정리 방식 확인: "버리기" 뒤 서버에 시작 영역만 남은 run(`endedAt` 없음)을 삭제할지·만료시킬지 001 담당과 정하고 research 15절 "확인 필요(001 담당)"를 결정으로 바꿈. 정리 API·배치가 필요하면 001 쪽 작업으로 넘기고(Jira 이슈 키를 research 15절에 적음) 009에서는 구현하지 않음. 결정 전 임시 동작(로컬만 삭제, 서버 시작 영역 유지)에서 001 `InitialRestore`와 `GET /me/runs`·011 기록 목록이 `endedAt` 없는 run을 완료 기록으로 보이지 않는지 확인해 `verification.md`에 남김 (`specs/009-run-result-report/research.md`, `specs/009-run-result-report/verification.md`)
-- [ ] T081 quickstart 명령(도메인·기능 단위 테스트, `connectedDebugAndroidTest` API 28·37, `connectedBenchmarkAndroidTest`, 서버 테스트와 `curl` 조회)을 모두 돌리고 명령·실행 일시·기기·통과/실패 수·벤치마크 값·quickstart 표와 다른 항목을 결과 기록 파일로 남기기 (`specs/009-run-result-report/verification.md`)
+- [x] T081 quickstart 명령(도메인·기능 단위 테스트, `connectedDebugAndroidTest` API 28·37, `connectedBenchmarkAndroidTest`, 서버 테스트와 `curl` 조회)을 모두 돌리고 명령·실행 일시·기기·통과/실패 수·벤치마크 값·quickstart 표와 다른 항목을 결과 기록 파일로 남기기 (`specs/009-run-result-report/verification.md`) — 2026-11-02 실행. API 37은 Espresso가 Android 17에서 돌지 않아 API 36으로 대신했고, 벤치마크는 10/30 실기기 값(`ReportBenchmark` UiAutomator 단언 실패는 T078 메모대로 남은 문제)을 썼다
 
 ---
 

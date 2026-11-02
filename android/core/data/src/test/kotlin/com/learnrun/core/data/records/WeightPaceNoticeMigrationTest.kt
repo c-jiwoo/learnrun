@@ -47,6 +47,7 @@ class WeightPaceNoticeMigrationTest {
                 schema.getJSONArray("entities").let { rows ->
                     (0 until rows.length()).map { rows.getJSONObject(it).getString("tableName") }
                 }
+            val columns = oldColumns(schema)
             try {
                 val before =
                     oldDatabase(UserDatabaseProvider.fileName(userId), schema).use { helper ->
@@ -82,11 +83,11 @@ class WeightPaceNoticeMigrationTest {
                             arrayOf(userId.toString()),
                         )
                         old.execSQL("INSERT INTO milestone_completions VALUES ('old-run')")
-                        snapshot(old, tables)
+                        snapshot(old, tables, columns)
                     }
                 val db = provider.open(userId)
-                assertEquals(17, db.openHelper.writableDatabase.version)
-                assertEquals(before, snapshot(db.openHelper.readableDatabase, tables))
+                assertEquals(19, db.openHelper.writableDatabase.version)
+                assertEquals(before, snapshot(db.openHelper.readableDatabase, tables, columns))
                 assertTrue(snapshot(db.openHelper.readableDatabase, listOf("weight_pace_notices")).values.single().isEmpty())
                 db.weightPaceNoticeDao().insert(
                     WeightPaceNoticeEntity(
@@ -97,7 +98,7 @@ class WeightPaceNoticeMigrationTest {
                     ),
                 )
                 provider.lock()
-                assertEquals(before, snapshot(provider.open(userId).openHelper.writableDatabase, tables))
+                assertEquals(before, snapshot(provider.open(userId).openHelper.writableDatabase, tables, columns))
                 assertTrue(
                     provider
                         .require()
@@ -122,6 +123,7 @@ class WeightPaceNoticeMigrationTest {
                     RecordsMigrations.MIGRATION_10_11,
                     RecordsMigrations.MIGRATION_11_12,
                     RecordsMigrations.MIGRATION_12_13,
+                    StageMigrations.MIGRATION_18_19,
                 ).build()
         }
 
@@ -203,12 +205,24 @@ class WeightPaceNoticeMigrationTest {
         )
     }
 
+    // 이후 version에서 기존 표에 열이 늘 수 있어 이전 schema에 있던 열만 비교한다.
+    private fun oldColumns(schema: JSONObject): Map<String, List<String>> =
+        schema.getJSONArray("entities").let { rows ->
+            (0 until rows.length()).associate { i ->
+                val entity = rows.getJSONObject(i)
+                val fields = entity.getJSONArray("fields")
+                entity.getString("tableName") to (0 until fields.length()).map { fields.getJSONObject(it).getString("columnName") }
+            }
+        }
+
     private fun snapshot(
         db: SupportSQLiteDatabase,
         tables: List<String>,
+        columns: Map<String, List<String>> = emptyMap(),
     ): Map<String, List<List<String?>>> =
         tables.associateWith { table ->
-            db.query("SELECT * FROM `$table`").use { cursor ->
+            val selected = columns[table]?.joinToString { "`$it`" } ?: "*"
+            db.query("SELECT $selected FROM `$table`").use { cursor ->
                 assertTrue(cursor.columnCount > 0)
                 buildList {
                     while (cursor.moveToNext()) {

@@ -1,5 +1,6 @@
 package com.learnrun.core.data.db.dao
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -151,6 +152,28 @@ abstract class RunDao {
         limit: Int,
         beforeId: String? = null,
     ): Flow<List<RunAggregate>>
+
+    // observePage와 같은 조건·순서에서 열쇠만 읽는다. @Relation 본문을 읽지 않는다.
+    @Query(
+        """
+        SELECT id, started_at FROM runs
+        WHERE kind IN (:kinds)
+          AND (:fromLocalDate IS NULL OR start_local_date >= :fromLocalDate)
+          AND (:toLocalDate IS NULL OR start_local_date <= :toLocalDate)
+          AND (:beforeStartedAt IS NULL OR started_at < :beforeStartedAt
+            OR (started_at = :beforeStartedAt AND :beforeId IS NOT NULL AND id < :beforeId))
+        ORDER BY started_at DESC, id DESC
+        LIMIT :limit
+        """,
+    )
+    abstract fun observePageKeys(
+        kinds: List<RunKind>,
+        fromLocalDate: LocalDate?,
+        toLocalDate: LocalDate?,
+        beforeStartedAt: Instant?,
+        limit: Int,
+        beforeId: String? = null,
+    ): Flow<List<RunKeyRow>>
 
     @Query("DELETE FROM runs WHERE id = :id")
     abstract suspend fun deleteRun(id: String)
@@ -485,3 +508,8 @@ abstract class RunDao {
     @Query("DELETE FROM run_elevation_profiles WHERE run_id = :runId")
     abstract suspend fun deleteElevationProfile(runId: String)
 }
+
+data class RunKeyRow(
+    @ColumnInfo(name = "id") val id: String,
+    @ColumnInfo(name = "started_at") val startedAt: Instant,
+)

@@ -60,6 +60,19 @@
     <string name="signup_birth_label">생년월일 8자리 (예: 19950301)</string>
     <string name="signup_birth_error_invalid">날짜를 다시 확인해 주세요.</string>
     <string name="signup_birth_error_under_age">만 14세 미만은 가입할 수 없어요.</string>
+    <!-- 생년월일 단계 신체 정보(FR-005a). 모두 선택이고 개인화 스테이지 설계에 쓴다 -->
+    <string name="signup_body_title">몸 정보 · 선택</string>
+    <string name="signup_body_message">맞춤 단계를 짤 때 참고해요. 비워 둬도 가입할 수 있어요.</string>
+    <string name="signup_body_weight">체중(kg)</string>
+    <string name="signup_body_weight_placeholder">예: 65.5</string>
+    <string name="signup_body_height">키(cm)</string>
+    <string name="signup_body_height_placeholder">예: 170</string>
+    <string name="signup_body_weight_error">체중은 30~200kg, 0.1kg 단위로 넣어 주세요</string>
+    <string name="signup_body_height_error">키는 100~250cm, 0.1cm 단위로 넣어 주세요</string>
+    <string name="signup_body_sex">성별</string>
+    <string name="signup_body_sex_male">남</string>
+    <string name="signup_body_sex_female">여</string>
+    <string name="signup_body_sex_unspecified">선택 안 함</string>
 
     <!-- 가입 동의 (US5 AS1·AS2, T097) -->
     <string name="signup_consent_title">건강 정보는 이렇게 다뤄요</string>
@@ -81,7 +94,7 @@
     <string name="signup_consent_ai_title">AI 피드백용 건강 정보 외부 전송</string>
     <string name="signup_consent_ai_sends">심박수·페이스\n달린 시간·거리\n체감 강도·통증 부위</string>
     <string name="signup_consent_training_title">서비스 개선 학습에 활용</string>
-    <string name="signup_consent_not_sent">위치 좌표\n이름·닉네임\n연락처</string>
+    <string name="signup_consent_not_sent">위치 좌표\n이름·닉네임·연락처\n키·체중·성별</string>
     <string name="signup_consent_submit">동의하고 시작하기</string>
     <string name="signup_consent_rejected_title">AI 피드백 동의가 있어야 가입할 수 있어요</string>
     <string name="signup_consent_rejected_message">러닝마다 AI 코치 피드백을 드리려면 건강 정보를 외부로 보내야 해요. 동의하지 않으면 계정을 만들지 않아요.</string>
@@ -165,7 +178,6 @@
     <string name="account_ok">확인</string>
     <!-- 권한 설명 (US2 AS1, FR-006). 권한마다 쓰임새를 한두 문장으로 쓴다. -->
     <string name="permission_explain_title">러닝을 기록하려면\n세 가지 권한이 필요해요</string>
-    <string name="permission_explain_message">계속을 누르면 휴대폰이 하나씩 물어봐요.</string>
     <string name="permission_location_title">위치</string>
     <string name="permission_location_body">거리와 페이스를 재요. 화면을 꺼도 기록되도록 두 번에 나눠 허용해 주세요.</string>
     <string name="permission_activity_title">동작·피트니스</string>
@@ -175,10 +187,7 @@
     <string name="permission_continue">계속</string>
     <string name="permission_required">필수</string>
     <string name="permission_optional">선택</string>
-    <string name="permission_location_while_in_use">앱 사용 중</string>
-    <string name="permission_location_always">항상 허용</string>
     <string name="permission_back">이전 단계로</string>
-    <string name="permission_ready_progress">출발 준비 %1$d / %2$d</string>
 
     <!-- 백그라운드 위치 (FR-007) -->
     <string name="permission_background_title">화면이 꺼져도 기록하려면</string>

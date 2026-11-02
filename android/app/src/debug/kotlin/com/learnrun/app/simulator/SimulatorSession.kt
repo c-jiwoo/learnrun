@@ -25,9 +25,11 @@ import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.model.run.TrackingSupplementGroup
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.port.StageRepository
+import com.learnrun.core.domain.report.PendingReportFinalizer
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.tracking.FinishReason
 import com.learnrun.core.domain.tracking.GuidanceRequest
@@ -119,6 +121,8 @@ class SimulatorSession(
     private val fatigueSignals: Flow<FatigueSignal> = emptyFlow(),
     /** 판정용 종료 기록을 읽는다. 없으면 record 항목은 판정 불가다. */
     private val runs: RunRepository? = null,
+    /** 009 결과 확정. 결과 화면이 열려 있지 않아도 실행이 끝나면 가상 입력을 걷기 전에 부른다(FR-038). */
+    private val finalizer: PendingReportFinalizer? = null,
     /** 반영 모드에 필요한 것. 없으면 반영 모드로 시작하지 않는다. */
     private val reflect: ReflectSupport? = null,
     /** 시작한 엔진이 첫 가상 대기를 걸 때까지 기다리는 상한(실제 ms). 엔진 없는 테스트는 0이다. */
@@ -139,6 +143,10 @@ class SimulatorSession(
         val serverTransferAcknowledged: Boolean = false,
         // 되돌리지 않은 백업을 덮어써도 된다는 확인.
         val overwriteBackup: Boolean = false,
+        // 지금 계정 상태에서 기록 유지 시나리오를 기록 도전으로 달린다(FR-036).
+        val challenge: Boolean = false,
+        // 지금 계정 상태에서 러너 평소 페이스를 이번 러닝 목표 페이스 범위 가운데로 맞춘다(FR-037).
+        val matchTargetPace: Boolean = false,
     )
 
     class ReflectSupport(
@@ -164,9 +172,19 @@ class SimulatorSession(
         val judgement: ExecutionJudgement? = null,
         val storageMode: StorageMode = StorageMode.TEST,
         val startState: StartState = StartState.SCENARIO,
+        // 앱이 시작한 달리기 종류. 시작 조건을 읽기 전이면 null이다.
+        val runKind: RunKind? = null,
+        // 목표 페이스에 맞춰 바꾼 러너 평소 페이스(FR-037). 맞추지 않았으면 null이다.
+        val matchedPaceSecPerKm: Double? = null,
     ) {
         val running: Boolean get() = state == State.PLAYING || state == State.PAUSED
     }
+
+    // 지금 계정 상태에서 고른 달리기 종류와 맞춘 러너 평소 페이스. 고르지 않았으면 둘 다 null이다.
+    private class StartChoice(
+        val kind: RunKind? = null,
+        val paceSecPerKm: Double? = null,
+    )
 
     private class Active(
         val scenario: Scenario,
@@ -281,10 +299,13 @@ class SimulatorSession(
     ) {
         // 앱에서 실시간 조작하는 실행은 1초 이하 간격만 받는다(web-protocol 3절).
         if (scenario.inputIntervalMs > MAX_APP_INTERVAL_MS) return fail("앱 재생은 inputIntervalMs ${MAX_APP_INTERVAL_MS}ms 이하만 된다")
+        // 기록 도전·목표 페이스 맞춤은 백업 전에 확인한다. 준비할 수 없으면 계정 데이터를 건드리지 않고 멈춘다.
+        val choice = startChoice(scenario, options) ?: return
+        val chosen = choice.paceSecPerKm?.let { scenario.copy(runner = scenario.runner.copy(basePaceSecPerKm = it)) } ?: scenario
         val prepared =
             when (options.storageMode) {
                 StorageMode.REFLECT -> {
-                    prepareReflect(scenario, simulationId, options) ?: return
+                    prepareReflect(chosen, simulationId, options) ?: return
                 }
 
                 StorageMode.TEST -> {
@@ -301,9 +322,10 @@ class SimulatorSession(
         val runId = Id(UUID.randomUUID())
         val record =
             when (val decoded = SimulatorStart.record(prepared, runId, userId)) {
-                is DomainResult.Success -> decoded.value
+                is DomainResult.Success -> choice.kind?.let { decoded.value.copy(kind = it) } ?: decoded.value
                 is DomainResult.Failure -> return fail("시작 조건을 읽지 못했다: ${decoded.error}")
             }
+        statusFlow.update { it.copy(runKind = record.kind, matchedPaceSecPerKm = choice.paceSecPerKm) }
         // 시작 전에 가상 입력·시계를 설치해 앱 run이 시나리오 시작 시각에 시작하게 한다.
         val run =
             build(
@@ -317,6 +339,7 @@ class SimulatorSession(
                 origin = origin,
                 options = options,
             )
+        choice.kind?.let { run.publisher.startChoice(it.name, choice.paceSecPerKm) }
         val start =
             when (options.startState) {
                 StartState.SCENARIO -> scenarioStart(prepared, record, runId)
@@ -451,6 +474,35 @@ class SimulatorSession(
         }
     }
 
+    /**
+     * 지금 계정 상태에서 고른 달리기 종류와 목표 페이스 맞춤(FR-036·037). 고르지 않았으면 빈 선택이다.
+     * 반영 모드·지금 계정 상태·기록 유지(또는 기록 도전) 시나리오에서만 받는다. 기록 도전이거나 페이스를 맞추면
+     * 앱 시작 준비와 같이 오늘 계획을 해석해 목표를 미리 확인하고, 해석하지 못하면 이유를 남기고 null이다.
+     */
+    private suspend fun startChoice(
+        scenario: Scenario,
+        options: RunOptions,
+    ): StartChoice? {
+        if (!options.challenge && !options.matchTargetPace) return StartChoice()
+        if (options.storageMode != StorageMode.REFLECT || options.startState != StartState.CURRENT_ACCOUNT) {
+            return failed(CHOICE_CURRENT_ACCOUNT_ONLY)
+        }
+        val scenarioKind = SimulatorStart.kind(scenario)
+        if (scenarioKind != RunKind.MAINTENANCE && scenarioKind != RunKind.CHALLENGE) {
+            return failed("기록 도전·목표 페이스 맞춤은 기록 유지 시나리오에서만 고를 수 있다($scenarioKind)")
+        }
+        val kind = if (options.challenge) RunKind.CHALLENGE else scenarioKind
+        val support = reflect ?: return failed("이 빌드에서는 본 앱 반영 모드를 쓸 수 없다")
+        val plan = withTimeoutOrNull(READ_MS) { support.plans.observe().first() }
+        val target =
+            when (val resolved = SimulatorStart.currentAccountTarget(kind, plan)) {
+                is DomainResult.Success -> resolved.value
+                is DomainResult.Failure -> return failed("지금 계정 상태로 $kind 달리기를 준비하지 못했다: ${resolved.error}")
+            }
+        val pace = if (options.matchTargetPace) (target.paceRange.fastSecPerKm + target.paceRange.slowSecPerKm) / 2 else null
+        return StartChoice(kind, pace)
+    }
+
     private suspend fun <T> failed(message: String): T? {
         fail(message)
         return null
@@ -468,7 +520,14 @@ class SimulatorSession(
         origin: String = ObservationPublisher.ORIGIN_APP,
         options: RunOptions = RunOptions(),
     ): Active {
-        val timeline = VirtualTimeline(scenario.clock, startAtMs = startAtMs, initialSpeed = speed, wakeSettleMs = WAKE_SETTLE_MS)
+        val timeline =
+            VirtualTimeline(
+                scenario.clock,
+                startAtMs = startAtMs,
+                initialSpeed = speed,
+                wakeSettleMs = WAKE_SETTLE_MS,
+                handOffSettleMs = HAND_OFF_SETTLE_MS,
+            )
         val generator = InputGenerator(scenario, watchEnabled)
         // 재개 시각 전 입력은 공급하지 않지만 러너 이동·예약 이벤트 상태는 그대로 쌓는다.
         while ((generator.nextTickMs() ?: Long.MAX_VALUE) < startAtMs) generator.step()
@@ -856,6 +915,8 @@ class SimulatorSession(
             if (active !== run) return@withContext
             val state = if (run.stopping) State.STOPPED else State.COMPLETED
             run.publisher.finished(run.timeline.nowMs, state.name, null)
+            // 009 결과 확정(GAP 저장)이 가상 입력을 걷기 전에 끝나야 DEM 대신 코스 고도로 계산된다(FR-038).
+            awaitGapStored(run)
             // 판정 입력(종료 기록)은 실행의 저장 공간을 닫기 전에 읽는다. 판정은 실행 로그에 남겨야 해서 로그를 닫기 전에 한다.
             val judgement = runCatching { judge(run) }.getOrNull()
             judgement?.let { run.publisher.judged(run.timeline.nowMs, it) }
@@ -864,6 +925,18 @@ class SimulatorSession(
             recovery?.clear()
             statusFlow.update { it.copy(state = state, virtualAtMs = run.timeline.nowMs, judgement = judgement) }
         }
+
+    /**
+     * 009 결과 확정을 시작하고 종료 기록에 GAP 보충이 생길 때까지 기다린다. 결과 화면이 확정을 이미 시작했으면 그 처리를 함께 기다린다.
+     * 확정기·기록 저장소가 없거나 상한을 넘기면 기다리지 않고 넘어간다. 확정은 앱 범위에서 계속된다.
+     */
+    private suspend fun awaitGapStored(run: Active) {
+        val id = run.runId ?: return
+        withTimeoutOrNull(FINALIZE_WAIT_MS) {
+            finalizer?.let { runCatching { it.finalize(id) } }
+            runs?.observe(id)?.first { it != null && TrackingSupplementGroup.GAP in it.supplementedGroups }
+        }
+    }
 
     // 시나리오 값 그대로의 실행만 판정한다. 종료 기록은 시간 제한 안에서 읽고, 못 읽으면 record 항목이 판정 불가가 된다.
     private suspend fun judge(run: Active): ExecutionJudgement {
@@ -925,8 +998,10 @@ class SimulatorSession(
     companion object {
         private const val TICK_MS = 50L
 
-        // 깨운 엔진 tick이 다음 1초 대기를 걸고 넘긴 입력을 다 처리할 때까지 진행을 미루는 상한(실제 시간). 넘기면 기다리지 않고 진행한다.
-        private const val WAKE_SETTLE_MS = 1_000L
+        // 진행을 미루는 상한(실제 시간). 깨운 엔진 tick이 다음 1초 대기를 걸 때까지와 넘긴 입력을 엔진이 다 처리할 때까지다.
+        // 음성 큐는 깨운 뒤 TTS를 기다려 다시 대기로 돌아오지 않으므로 깨운 코루틴 상한은 짧게 둔다. 길면 그동안 웹 갱신이 멈춘다(T120).
+        private const val WAKE_SETTLE_MS = 200L
+        private const val HAND_OFF_SETTLE_MS = 1_000L
 
         // 시작한 엔진이 첫 가상 대기를 걸 때까지 기다리는 상한(실제 시간)과 확인 간격
         private const val ENGINE_WAITER_MS = 3_000L
@@ -939,6 +1014,9 @@ class SimulatorSession(
         // 판정용 종료 기록을 기다리는 실제 시간. 넘기면 record 항목은 판정 불가로 둔다.
         private const val JUDGE_READ_MS = 2_000L
 
+        // 009 결과 확정(GAP 저장)을 기다리는 실제 시간. DEM 조회를 건너뛰므로 보통 바로 끝난다.
+        private const val FINALIZE_WAIT_MS = 3_000L
+
         // 지금 계정 상태(프로필·스테이지·오늘 계획)를 읽는 실제 시간.
         private const val READ_MS = 2_000L
         private val RESTARTABLE = setOf(State.READY, State.COMPLETED, State.STOPPED, State.FAILED)
@@ -946,6 +1024,7 @@ class SimulatorSession(
         const val SERVER_STAGE_SCENARIO =
             "서버 빌드에서는 스테이지가 든 시나리오를 시나리오 초기 상태로 반영하지 않는다. 서버가 그 스테이지를 거절한다. 시작 상태를 \"지금 계정 상태\"로 바꿔 시작한다."
         const val SERVER_TRANSFER_UNCONFIRMED = "서버 빌드에서 본 앱에 반영하면 서버 계정까지 전송된다. 전송을 확인한 뒤 시작한다."
+        const val CHOICE_CURRENT_ACCOUNT_ONLY = "기록 도전·목표 페이스 맞춤은 본 앱에 반영하면서 지금 계정 상태로 시작할 때만 된다."
         private const val RESTORE_HINT = "백업은 남아 있어 되돌리기로 반영 전 상태로 돌아갈 수 있다"
 
         const val APP_RUN_ACTIVE = "본 앱 달리기가 진행 중이라 시작하지 않았다. 그 달리기를 끝낸 뒤 다시 시작한다."

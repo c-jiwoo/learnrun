@@ -12,6 +12,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 
+data class ChartBandLegend(
+    val color: ChartBandColor,
+    val label: String,
+)
+
 /** 배경 띠 범례 한 줄. 띠와 같은 색 칸(`sizes.icon`, `shapes.badge`)과 이름을 붙여 색만으로 구분하지 않게 한다. */
 @Composable
 fun ChartBandLegendItem(

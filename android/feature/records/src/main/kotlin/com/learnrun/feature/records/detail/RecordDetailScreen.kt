@@ -44,6 +44,7 @@ import com.learnrun.core.domain.records.RecordDetail
 import com.learnrun.core.domain.records.RecordXpReason
 import com.learnrun.core.domain.records.TargetDistanceState
 import com.learnrun.core.domain.report.judge.InRangeRatioCalculator
+import com.learnrun.feature.records.R
 import com.learnrun.feature.records.RecordStat
 import com.learnrun.feature.records.RecordsCardTitle
 import com.learnrun.feature.records.RecordsPaceTrack
@@ -53,15 +54,16 @@ import com.learnrun.feature.records.assessmentText
 import com.learnrun.feature.records.distanceText
 import com.learnrun.feature.records.durationText
 import com.learnrun.feature.records.goalText
-import com.learnrun.feature.records.judgementText
 import com.learnrun.feature.records.kindText
 import com.learnrun.feature.records.list.RecordBadge
 import com.learnrun.feature.records.list.RecordsMessage
 import com.learnrun.feature.records.list.dateText
-import com.learnrun.feature.records.list.judgementTone
 import com.learnrun.feature.records.paceText
+import com.learnrun.feature.records.promotionTextRes
 import com.learnrun.feature.records.recordsSky
 import com.learnrun.feature.records.recordsZone
+import com.learnrun.feature.records.verdictTextRes
+import com.learnrun.feature.records.verdictTone
 import java.util.Locale
 import kotlin.math.roundToInt
 import com.learnrun.core.designsystem.R as DesignR
@@ -225,9 +227,10 @@ private fun DetailContent(
         RecordsMessage(
             "목표 페이스로 달린 시간 ${report?.inRangeTimeRatio?.let { "${InRangeRatioCalculator.displayPercent(it)}%" } ?: "측정 안 됨"}",
         )
-        RecordsMessage(judgementText(detail.judgement.status))
-        RecordsMessage("저장된 통과 ${report?.passed?.let { if (it) "통과" else "실패" } ?: "정보 없음"}")
-        RecordsMessage(if (detail.judgement.promotionApplied) "승급 반영됨" else "승급 반영 안 됨")
+        detail.verdict?.let { RecordsMessage(stringResource(R.string.record_verdict_line, stringResource(verdictTextRes(it)))) }
+        promotionTextRes(detail.kind, detail.judgement.status, detail.judgement.promotionApplied)?.let {
+            RecordsMessage(stringResource(it))
+        }
         detail.targetDistance?.let { target ->
             val value =
                 when (target) {
@@ -286,7 +289,7 @@ private fun HeaderCard(detail: RecordDetail) {
             modifier = Modifier.semantics { heading() },
         )
         Row(Modifier.padding(vertical = spacing.xs), horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
-            RecordBadge(judgementText(detail.judgement.status), judgementTone(detail.judgement.status))
+            detail.verdict?.let { RecordBadge(stringResource(verdictTextRes(it)), verdictTone(it)) }
             if (detail.judgement.promotionApplied) RecordBadge("승급", LearnRunStatusPillTone.VIOLET)
             if (detail.notUploaded) RecordBadge("아직 올라가지 않음", LearnRunStatusPillTone.ORANGE)
         }

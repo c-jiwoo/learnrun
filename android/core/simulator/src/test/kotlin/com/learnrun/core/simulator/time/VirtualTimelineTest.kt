@@ -254,6 +254,44 @@ class VirtualTimelineTest {
         }
     }
 
+    // T120: 다시 대기로 돌아오지 않는 코루틴(음성 큐) 때문에 오래 멈추지 않게 깨운 코루틴 상한은 짧게 두고, 입력 처리 상한은 따로 둔다.
+    @Test
+    fun `입력 처리 상한은 깨운 코루틴 상한과 따로 적용한다`() {
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            val timeline = VirtualTimeline(origin, wakeSettleMs = 100, handOffSettleMs = 2_000)
+            val handled = CopyOnWriteArrayList<Long>()
+            val seenAtTick = mutableListOf<Int>()
+            timeline.schedule(1_000, Phase.INPUT) {
+                timeline.handOff(1)
+                executor.execute {
+                    Thread.sleep(300) // 깨운 코루틴 상한보다 오래 걸리는 입력 처리
+                    handled += 1_000
+                    timeline.handled()
+                }
+            }
+            timeline.schedule(1_000, Phase.TICK) { seenAtTick += handled.size }
+            val gate = CompletableDeferred<Unit>()
+            val job =
+                CoroutineScope(executor.asCoroutineDispatcher()).launch {
+                    timeline.waiter.delay(2_000)
+                    gate.await() // 다시 대기로 돌아오지 않는다
+                }
+            awaitDeadline(timeline)
+
+            val started = System.nanoTime()
+            timeline.advanceTo(3_000)
+            val tookMs = (System.nanoTime() - started) / 1_000_000
+
+            assertEquals(listOf(1), seenAtTick)
+            // 입력 300ms + 깨운 코루틴 상한 100ms 근처에서 끝난다. 2초를 기다리지 않는다.
+            assertTrue(tookMs in 350..1_500, "걸린 시간 ${tookMs}ms")
+            job.cancel()
+        } finally {
+            executor.shutdownNow()
+        }
+    }
+
     @Test
     fun `처리 완료가 오지 않으면 상한 시간만 기다리고 상한이 0이면 기다리지 않는다`() {
         val capped = VirtualTimeline(origin, wakeSettleMs = 100)

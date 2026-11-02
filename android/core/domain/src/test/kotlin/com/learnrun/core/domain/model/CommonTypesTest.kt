@@ -122,6 +122,31 @@ class CommonTypesTest {
         }
 
         @Test
+        fun `신장은 100~250cm·0_1 단위만 받고 null은 미입력이다`() {
+            assertNull(profile().heightCm)
+            listOf(100.0, 172.5, 250.0).forEach {
+                assertInstanceOf(DomainResult.Success::class.java, profile().copy(heightCm = it).validate(currentYear = 2026))
+            }
+            listOf(99.9, 250.1, 0.0).forEach {
+                assertEquals(ValidationCodes.OUT_OF_RANGE, profile().copy(heightCm = it).validate(currentYear = 2026).validationCode())
+            }
+            assertEquals("heightCm", profile().copy(heightCm = 99.9).validate(currentYear = 2026).validationField())
+            assertEquals(
+                ValidationCodes.INVALID_FORMAT,
+                profile().copy(heightCm = 170.05).validate(currentYear = 2026).validationCode(),
+            )
+            assertEquals(ValidationCodes.NOT_FINITE, profile().copy(heightCm = Double.NaN).validate(currentYear = 2026).validationCode())
+        }
+
+        @Test
+        fun `성별 null은 미입력이고 UNSPECIFIED는 고른 값이다`() {
+            assertNull(profile().sex)
+            Sex.entries.forEach {
+                assertInstanceOf(DomainResult.Success::class.java, profile().copy(sex = it).validate(currentYear = 2026))
+            }
+        }
+
+        @Test
         fun `달리기 답 0분은 null과 다른 유효한 값이다`() {
             assertInstanceOf(
                 DomainResult.Success::class.java,

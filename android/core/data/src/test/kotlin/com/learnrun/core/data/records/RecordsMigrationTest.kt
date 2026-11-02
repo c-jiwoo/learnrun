@@ -46,6 +46,7 @@ class RecordsMigrationTest {
                 schema.getJSONArray("entities").let { rows ->
                     (0 until rows.length()).map { rows.getJSONObject(it).getString("tableName") }
                 }
+            val columns = oldColumns(schema)
             try {
                 val before =
                     oldDatabase(UserDatabaseProvider.fileName(userId), schema).use { helper ->
@@ -76,11 +77,11 @@ class RecordsMigrationTest {
                             """.trimIndent(),
                             arrayOf(userId.toString()),
                         )
-                        snapshot(old, tables)
+                        snapshot(old, tables, columns)
                     }
                 val db = provider.open(userId)
-                assertEquals(17, db.openHelper.writableDatabase.version)
-                assertEquals(before, snapshot(db.openHelper.readableDatabase, tables))
+                assertEquals(19, db.openHelper.writableDatabase.version)
+                assertEquals(before, snapshot(db.openHelper.readableDatabase, tables, columns))
                 assertEquals(emptyList<String>(), db.distanceMilestoneDao().keys(userId.toString()))
                 assertTrue(
                     snapshot(db.openHelper.readableDatabase, listOf("distance_milestones", "milestone_completions"))
@@ -88,7 +89,7 @@ class RecordsMigrationTest {
                         .all { it.isEmpty() },
                 )
                 provider.lock()
-                assertEquals(before, snapshot(provider.open(userId).openHelper.writableDatabase, tables))
+                assertEquals(before, snapshot(provider.open(userId).openHelper.writableDatabase, tables, columns))
             } finally {
                 provider.delete(userId)
             }
@@ -106,6 +107,7 @@ class RecordsMigrationTest {
                 schema.getJSONArray("entities").let { rows ->
                     (0 until rows.length()).map { rows.getJSONObject(it).getString("tableName") }
                 }
+            val columns = oldColumns(schema)
             try {
                 val before =
                     oldDatabase(UserDatabaseProvider.fileName(userId), schema).use { helper ->
@@ -123,11 +125,11 @@ class RecordsMigrationTest {
                             """.trimIndent(),
                             arrayOf(userId.toString()),
                         )
-                        snapshot(old, tables)
+                        snapshot(old, tables, columns)
                     }
                 val db = provider.open(userId)
-                assertEquals(17, db.openHelper.readableDatabase.version)
-                assertEquals(before, snapshot(db.openHelper.readableDatabase, tables))
+                assertEquals(19, db.openHelper.readableDatabase.version)
+                assertEquals(before, snapshot(db.openHelper.readableDatabase, tables, columns))
                 assertEquals(null, db.runCompletionOriginDao().get("old-run"))
                 assertEquals(null, db.runResultViewDao().get(userId.toString(), "old-run"))
                 val first = Instant.parse("2026-10-23T12:00:00Z")
@@ -164,7 +166,7 @@ class RecordsMigrationTest {
                     com.learnrun.core.domain.port.CompletionOrigin.LOCAL_FINISH,
                     reopened.runCompletionOriginDao().get("old-run")?.origin,
                 )
-                assertEquals(before, snapshot(reopened.openHelper.readableDatabase, tables))
+                assertEquals(before, snapshot(reopened.openHelper.readableDatabase, tables, columns))
                 reopened.runDao().deleteRun("old-run")
                 assertEquals(null, reopened.runResultViewDao().get(userId.toString(), "old-run"))
                 assertEquals(null, reopened.runCompletionOriginDao().get("old-run"))
@@ -187,17 +189,18 @@ class RecordsMigrationTest {
                 schema.getJSONArray("entities").let { entities ->
                     (0 until entities.length()).map { entities.getJSONObject(it).getString("tableName") }
                 }
+            val columns = oldColumns(schema)
             try {
                 val before =
                     oldDatabase(name, schema).use { helper ->
                         val old = helper.writableDatabase
                         seed(old, userId.toString())
-                        snapshot(old, tables)
+                        snapshot(old, tables, columns)
                     }
                 val db = provider.open(userId)
                 val sqlite = db.openHelper.writableDatabase
-                assertEquals(17, sqlite.version)
-                assertEquals(before, snapshot(sqlite, tables))
+                assertEquals(19, sqlite.version)
+                assertEquals(before, snapshot(sqlite, tables, columns))
                 assertEquals(listOf("old-run"), db.completedRecordsDao().getAll(userId.toString()).map { it.run.id })
                 val projected = CadenceSummaryProjector(db).refresh(userId.toString(), "old-run")!!
                 assertEquals(160.0, projected.avgSpm, 0.0)
@@ -215,7 +218,7 @@ class RecordsMigrationTest {
                 provider.lock()
                 val reopened = provider.open(userId)
                 assertEquals(projected, reopened.runCadenceSummaryDao().getCurrent(userId.toString(), "old-run"))
-                assertEquals(before, snapshot(reopened.openHelper.readableDatabase, tables))
+                assertEquals(before, snapshot(reopened.openHelper.readableDatabase, tables, columns))
                 val ids = SeededIdGenerator(1117)
                 val clock = FixedClock(Instant.parse("2026-10-23T12:00:00Z"), ZoneId.of("Asia/Seoul"))
                 val weights = WeightRecordRepositoryImpl(provider, OutboxWriter(ids), clock, ids)
@@ -246,6 +249,7 @@ class RecordsMigrationTest {
                     RecordsMigrations.MIGRATION_10_11,
                     RecordsMigrations.MIGRATION_11_12,
                     RecordsMigrations.MIGRATION_12_13,
+                    StageMigrations.MIGRATION_18_19,
                 ).build()
         }
 
@@ -327,12 +331,24 @@ class RecordsMigrationTest {
         )
     }
 
+    // 이후 version에서 기존 표에 열이 늘 수 있어 이전 schema에 있던 열만 비교한다.
+    private fun oldColumns(schema: JSONObject): Map<String, List<String>> =
+        schema.getJSONArray("entities").let { rows ->
+            (0 until rows.length()).associate { i ->
+                val entity = rows.getJSONObject(i)
+                val fields = entity.getJSONArray("fields")
+                entity.getString("tableName") to (0 until fields.length()).map { fields.getJSONObject(it).getString("columnName") }
+            }
+        }
+
     private fun snapshot(
         db: SupportSQLiteDatabase,
         tables: List<String>,
+        columns: Map<String, List<String>> = emptyMap(),
     ): Map<String, List<List<String?>>> =
         tables.associateWith { table ->
-            db.query("SELECT * FROM `$table`").use { cursor ->
+            val selected = columns[table]?.joinToString { "`$it`" } ?: "*"
+            db.query("SELECT $selected FROM `$table`").use { cursor ->
                 assertTrue(cursor.columnCount > 0)
                 buildList {
                     while (cursor.moveToNext()) {

@@ -3,6 +3,7 @@ package com.learnrun.core.data.watch
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.getOrNull
+import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.CheckInInput
 import com.learnrun.core.domain.model.run.WeatherHour
 import com.learnrun.core.domain.stage.model.RunSelection
@@ -27,6 +28,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.time.ZoneId
+import java.util.UUID
 
 /** 전송·보관·ACK를 실제 codec으로 왕복시킨다. 센서나 Data Layer 라디오만 대역으로 바꾼다. */
 class WatchPrepTransferTest {
@@ -89,6 +91,43 @@ class WatchPrepTransferTest {
                 )
             assertEquals(DomainResult.Success(Unit), sender.send(prep.request, prep.snapshot))
             assertEquals(envelope, store.saved)
+        }
+
+    @Test fun `로그인한 계정이 있으면 보낸 준비값에 ownerId가 실린다`() =
+        runTest {
+            val owner = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000406"))
+            val inbox = MutableSharedFlow<WatchMessage>()
+            val sent = mutableListOf<WatchMessage>()
+            val sender =
+                PhoneWatchPrepSender(
+                    WatchMessageOutbox { message ->
+                        sent += roundTrip(message)
+                        inbox.emit(WatchPrepAck(prep.snapshot.runId))
+                        DomainResult.Success(Unit)
+                    },
+                    inbox.asInbox(),
+                    clock,
+                    accountId = { owner },
+                )
+            assertEquals(DomainResult.Success(Unit), sender.send(prep.request, prep.snapshot))
+            assertEquals(listOf<WatchMessage>(envelope.copy(ownerId = owner)), sent)
+        }
+
+    @Test fun `로그인한 계정이 없으면 보내지 않고 Unauthenticated로 실패한다`() =
+        runTest {
+            var sends = 0
+            val sender =
+                PhoneWatchPrepSender(
+                    WatchMessageOutbox {
+                        sends++
+                        DomainResult.Success(Unit)
+                    },
+                    MutableSharedFlow<WatchMessage>().asInbox(),
+                    clock,
+                    accountId = { null },
+                )
+            assertEquals(DomainResult.Failure(DomainError.Unauthenticated), sender.send(prep.request, prep.snapshot))
+            assertEquals(0, sends)
         }
 
     @Test fun `메시지 전송만 완료되고 ACK가 없으면 실패한다`() =
@@ -223,54 +262,6 @@ class WatchPrepTransferTest {
             val tomorrow = FixedClock(clock.now().plusSeconds(86_400), clock.zoneId())
             assertTrue(WatchPrepReceiver(store, tomorrow).loadForStart() is DomainResult.Failure)
             assertEquals(envelope, store.saved)
-        }
-
-    @Test fun `늦게 도착한 옛 준비값은 나중에 보낸 다른 번호의 준비값을 덮지 않는다`() =
-        runTest {
-            val store = MemoryStore()
-            val receiver = WatchPrepReceiver(store, clock)
-            val newer = WatchScenarios.watchPrep(WatchScenarios.OTHER_RUN_ID)
-            val newerEnvelope = WatchPrepEnvelope(newer.request, newer.snapshot, clock.now())
-            receiver.receive(newerEnvelope)
-
-            val older = envelope.copy(sentAt = clock.now().minusSeconds(60))
-            assertTrue(receiver.receive(older) is DomainResult.Failure)
-            assertEquals(newerEnvelope, store.saved)
-
-            // 나중에 보낸 다른 번호는 바꿔 저장한다.
-            val latest = envelope.copy(sentAt = clock.now().plusSeconds(60))
-            assertEquals(WatchPrepAck(prep.snapshot.runId), receiver.receive(latest).getOrNull())
-            assertEquals(latest, store.saved)
-        }
-
-    @Test fun `보낸 시각 차이가 크거나 저장값이 이미 지난 날짜면 이른 시각의 준비값도 받는다`() =
-        runTest {
-            val store = MemoryStore()
-            val receiver = WatchPrepReceiver(store, clock)
-            val other = WatchScenarios.watchPrep(WatchScenarios.OTHER_RUN_ID)
-            // 다른 휴대폰이나 시계 차이: 저장값보다 10분 이르게 찍혀 와도 덮는다.
-            store.saved = WatchPrepEnvelope(other.request, other.snapshot, clock.now().plusSeconds(600))
-            val skewed = envelope.copy(sentAt = clock.now())
-            assertEquals(WatchPrepAck(prep.snapshot.runId), receiver.receive(skewed).getOrNull())
-            assertEquals(skewed, store.saved)
-
-            // 어제 준비값은 시작할 수 없으므로 보낸 시각이 늦어도 새 준비값을 막지 않는다.
-            val yesterday = WatchScenarios.watchPrep(WatchScenarios.OTHER_RUN_ID, clock.now().minusSeconds(86_400))
-            store.saved = WatchPrepEnvelope(yesterday.request, yesterday.snapshot, clock.now().plusSeconds(60))
-            assertEquals(WatchPrepAck(prep.snapshot.runId), receiver.receive(envelope).getOrNull())
-            assertEquals(envelope, store.saved)
-        }
-
-    @Test fun `다른 경로에서 쓴 번호의 준비값만 지운다`() =
-        runTest {
-            val store = MemoryStore()
-            val receiver = WatchPrepReceiver(store, clock)
-            receiver.receive(envelope)
-
-            assertEquals(DomainResult.Success(Unit), receiver.discard(WatchScenarios.OTHER_RUN_ID))
-            assertEquals(envelope, store.saved)
-            assertEquals(DomainResult.Success(Unit), receiver.discard(prep.snapshot.runId))
-            assertNull(store.saved)
         }
 
     private fun roundTrip(message: WatchMessage) =

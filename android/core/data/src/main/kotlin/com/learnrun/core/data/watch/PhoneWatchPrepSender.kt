@@ -31,6 +31,7 @@ class PhoneWatchPrepSender(
     private val clock: Clock,
     // 준비 전달의 초기 대기값이다. 실제 기기 지연을 보고 조정할 수 있게 주입한다(측정 시작 10초와는 별개).
     private val timeout: Duration = Duration.ofSeconds(10),
+    private val accountId: (() -> com.learnrun.core.domain.model.Id?)? = null,
 ) : WatchPrepSender {
     private val mutex = Mutex()
 
@@ -43,7 +44,9 @@ class PhoneWatchPrepSender(
         snapshot: RunStartSnapshot,
     ): DomainResult<Unit> =
         mutex.withLock {
-            val envelope = WatchPrepEnvelope(request, snapshot, clock.now())
+            val owner = accountId?.invoke()
+            if (accountId != null && owner == null) return@withLock DomainResult.Failure(DomainError.Unauthenticated)
+            val envelope = WatchPrepEnvelope(request, snapshot, clock.now(), ownerId = owner)
             val validated = envelope.validateForStart(clock.now())
             if (validated is DomainResult.Failure) return@withLock validated
             if (request.policyInput != NoPolicyInput) return@withLock validationFailure(ValidationCodes.NOT_ALLOWED, "request.policyInput")
