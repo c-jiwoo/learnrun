@@ -18,9 +18,14 @@ import com.learnrun.core.fixtures.SampleScenario
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.fixtures.records.RecordsScenario
 import com.learnrun.core.fixtures.records.RecordsScenarios
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
@@ -109,6 +114,43 @@ class RecordsImmutabilityTest {
                 )
                 assertEquals(original.start.localDate, after.startConditions.localDate)
                 assertEquals(original.start.belongingWeek, after.startConditions.belongingWeek)
+            } finally {
+                account.close()
+            }
+        }
+
+    @Test fun `opening a record detail asks feedback to refresh once and keeps showing Room feedback`() =
+        runTest {
+            val fixture = RecordsScenarios.generate(RecordsScenario.SUNDAY_WATCH_LATE)
+            val account = TestAccount.open(RecordsScenarios.OWNER)
+            try {
+                account.db.seedRecords(fixture)
+                val original = fixture.foundation.runs.single()
+                val refreshed = mutableListOf<Any?>()
+                val feedback =
+                    Proxy.newProxyInstance(
+                        FeedbackRepository::class.java.classLoader,
+                        arrayOf(FeedbackRepository::class.java),
+                    ) { _, method, args ->
+                        when (method.name.substringBefore('-')) {
+                            "observe" -> flowOf(FeedbackView.Waiting)
+                            "refreshPending" -> refreshed.add(args?.firstOrNull()).let { Unit }
+                            else -> error("Records must only observe feedback")
+                        }
+                    } as FeedbackRepository
+                val records = RecordsReadRepositoryImpl(account.databases, feedback, Optional.empty())
+
+                val collecting = backgroundScope.launch { records.observeDetail(original.id).collect {} }
+                // 상세 내용은 Room을 다른 스레드에서 읽으므로 실제 시간으로 기다린다.
+                withContext(Dispatchers.Default) {
+                    withTimeout(5_000) { while (refreshed.isEmpty()) delay(10) }
+                    // 한 구독이 Room 변경마다 다시 부르지 않는지 잠시 더 본다.
+                    delay(300)
+                }
+                collecting.cancel()
+
+                // Id는 value class라 proxy에는 감싼 값이 넘어온다. 문자열로 비교한다.
+                assertEquals(listOf(original.id.toString()), refreshed.map { it.toString() })
             } finally {
                 account.close()
             }

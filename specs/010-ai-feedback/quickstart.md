@@ -98,7 +98,7 @@ cd server
 
 ## 지표 확인
 
-- SC-001: `resultOpenedAt`이 있는 run 중 `shownOnResultAt - resultOpenedAt ≤ 15초` 비율(결과 화면 진입부터 문장 표시까지). 원인 분석용으로 서버 기준 `displayOnResult=true` 비율과 서버 반영 지연(`feedback_requests.createdAt - run 종료`)을 따로 본다.
+- SC-001: `resultOpenedAt`이 있는 run 중 `shownOnResultAt - resultOpenedAt ≤ 15초` 비율(결과 화면 진입부터 문장 표시까지). 원인 분석용으로 서버 기준 `displayOnResult=true` 비율과 서버 반영 지연(`feedback_requests.createdAt - run 종료`)을 따로 본다. 한도는 2026-10-30(T084)부터 15초다. 서버 보조 지표 `displayOnResult`는 생성 때 한 번 정해져 그 전 행은 8초 기준이므로 전후 비교 때 배포 시각으로 나눈다(`metrics.sql` 주석).
 - SC-004: 운영 표본 50건의 `UNSUITABLE` 비율 ≤ 5%.
 - SC-005: 8·9·11·13 시나리오에서 결과 화면의 다른 항목이 모두 정상인지 Compose UI test로 확인.
 - SC-007: `helpfulAt` 수 ÷ `shownOnResultAt` 수.

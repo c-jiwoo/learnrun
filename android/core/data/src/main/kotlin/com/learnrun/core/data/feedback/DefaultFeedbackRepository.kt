@@ -34,6 +34,7 @@ import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * 010 FeedbackRepository 구현(T032). 화면은 Room만 읽고, 서버 상태는 결과 화면 polling·보강 요청·증분 조회로 Room에 채운다.
@@ -53,8 +54,15 @@ class DefaultFeedbackRepository(
 ) : FeedbackRepository {
     private val poller = FeedbackPoller(api, clock, store = { store(it) })
 
-    // run별 마지막 재조회 시각. 같은 run을 짧은 간격으로 다시 묻지 않게 한다(기기 메모리 기준, 프로세스가 다시 뜨면 비운다).
+    // run별로 서버가 확정 응답(성공·4xx)을 준 마지막 재조회 시각. 같은 run을 짧은 간격으로 다시 묻지 않게 한다. 네트워크 오류·5xx는
+    // 기록하지 않아 바로 다시 물을 수 있다. 계정이 바뀌면 비운다(기기 메모리 기준, 프로세스가 다시 뜨면 비운다).
     private val refreshedAt = ConcurrentHashMap<String, Instant>()
+
+    // 지금 조회 중인 run. 상세 진입과 동기화 뒤 재조회가 같은 run을 동시에 부르지 않게 한다.
+    private val refreshing: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    // refreshedAt이 어느 계정의 기록인지.
+    private val refreshOwner = AtomicReference<String?>(null)
 
     init {
         scope.launch {
@@ -126,13 +134,29 @@ class DefaultFeedbackRepository(
     }
 
     private suspend fun refreshOnce(runId: String) {
-        val now = clock.now()
-        val last = refreshedAt[runId]
-        if (last != null && Duration.between(last, now) < REFRESH_GAP) return
-        refreshedAt[runId] = now
-        val result = apiCall { api.getRunFeedback(UUID.fromString(runId)) }
-        if (result is DomainResult.Success) store(result.value)
+        val owner = databases.currentUserId()?.toString() ?: return
+        if (refreshOwner.getAndSet(owner) != owner) refreshedAt.clear()
+        // 조회 중 표시를 먼저 원자적으로 잡고 간격을 본다. 앞선 호출은 표시를 풀기 전에 시각을 남기므로 뒤 호출이 그 시각을 본다.
+        if (!refreshing.add(runId)) return
+        try {
+            val now = clock.now()
+            refreshedAt.entries.removeIf { Duration.between(it.value, now) >= REFRESH_GAP }
+            if (refreshedAt.containsKey(runId)) return
+            val result = apiCall { api.getRunFeedback(UUID.fromString(runId)) }
+            if (result is DomainResult.Success) store(result.value)
+            if (result.isConfirmed()) refreshedAt[runId] = now
+        } finally {
+            refreshing.remove(runId)
+        }
     }
+
+    // 서버가 판단을 내린 응답. 네트워크 오류·5xx·429·인증 만료는 일시적이라 간격을 걸지 않는다.
+    private fun DomainResult<*>.isConfirmed(): Boolean =
+        this is DomainResult.Success ||
+            (
+                this is DomainResult.Failure && error !is DomainError.Offline && error !is DomainError.Unavailable &&
+                    error != DomainError.Unauthenticated
+            )
 
     override suspend fun request(runId: RunId): DomainResult<Unit> =
         when (val result = apiCall { api.ensureRunFeedback(UUID.fromString(runId.toString())) }) {

@@ -12,6 +12,7 @@ import com.learnrun.core.domain.port.SyncReason
 import com.learnrun.core.domain.port.SyncStatus
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -140,6 +142,42 @@ class DefaultFeedbackRepositoryTest {
             repository.refreshPending(runId)
 
             assertEquals(2, api.getCalls)
+        }
+
+    @Test
+    fun `서버 오류나 오프라인이면 간격을 걸지 않아 바로 다시 묻는다`() =
+        runTest {
+            markSynced(runId.toString())
+            api.getStatus = 503
+
+            repository.refreshPending(runId)
+            repository.refreshPending(runId)
+
+            assertEquals(2, api.getCalls)
+            // 서버가 판단한 응답(404: 요청 행 아직 없음)은 30초 간격을 건다.
+            api.getStatus = 404
+            repository.refreshPending(runId)
+            repository.refreshPending(runId)
+            assertEquals(3, api.getCalls)
+        }
+
+    @Test
+    fun `상세 진입과 동기화 뒤 재조회가 같은 run을 동시에 불러도 한 번만 묻는다`() =
+        runTest {
+            markSynced(runId.toString(), endedAt = clock.now().minusSeconds(60))
+            api.pages += FeedbackPageDto(emptyList(), "c1", false)
+            val gate = CompletableDeferred<Unit>()
+            api.getGate = gate
+
+            val detail = launch { repository.refreshPending(runId) }
+            val sync = launch { repository.syncChanges() }
+            // 첫 조회가 서버 응답을 기다리는 동안 동기화 뒤 재조회가 같은 run을 만난다. 조회 중이라 건너뛰고 끝나야 한다.
+            withContext(Dispatchers.Default) { withTimeout(5_000) { while (api.getCalls == 0 || !sync.isCompleted) delay(10) } }
+            gate.complete(Unit)
+            detail.join()
+            sync.join()
+
+            assertEquals(1, api.getCalls)
         }
 
     @Test
@@ -318,6 +356,8 @@ class DefaultFeedbackRepositoryTest {
         var getCalls = 0
         var ensureResponse: FeedbackViewDto? = null
         var getResponse: FeedbackViewDto? = null
+        var getStatus = 404
+        var getGate: CompletableDeferred<Unit>? = null
         val gets = mutableListOf<UUID>()
         val pages = ArrayDeque<FeedbackPageDto>()
         val cursors = mutableListOf<String?>()
@@ -325,7 +365,8 @@ class DefaultFeedbackRepositoryTest {
         override suspend fun getRunFeedback(runId: UUID): Response<FeedbackViewDto> {
             getCalls++
             gets += runId
-            return getResponse?.let { Response.success(it) } ?: Response.error(404, "{}".toResponseBody())
+            getGate?.await()
+            return getResponse?.let { Response.success(it) } ?: Response.error(getStatus, "{}".toResponseBody())
         }
 
         override suspend fun ensureRunFeedback(runId: UUID): Response<FeedbackViewDto> {
