@@ -116,7 +116,7 @@ dev에 새 홈 화면(디오라마 섬 지도, !243)이 들어와 `feature/stage
 - 처음 실행은 0건이었다. `StageBenchmarkActivity`의 "스테이지 열기" 버튼이 상태 표시줄 아래에 그려져 실기기에서 터치가 시스템으로 갔다. 측정 화면이 시스템 바를 피해 그리게 고친 뒤 다시 쟀다.
 - `StageBenchmark.firstFrame`: `[94, 93, 101, 106, 108, 102, 101, 101, 87, 103]`ms, 중앙값 101, P90 106. **300ms 통과.**
 - `StageBenchmark.reportReflection`: `[81, 82, 105, 91, 75, 87, 76, 81, 83, 81]`ms, 중앙값 81, P90 91. 1초 통과.
-- `:feature:stage:connectedDebugAndroidTest`: 이 기기에서는 45건 중 43건이 테스트 시작 전에 `NoSuchMethodException: android.hardware.input.InputManager.getInstance`로 멈췄다. Espresso가 Android 17에서 없어진 API를 불러서이며 화면 단언까지 가지 못했다. API 35 에뮬레이터에서 다시 돌려야 T091을 끝낼 수 있다.
+- `:feature:stage:connectedDebugAndroidTest`: 이 기기에서는 45건 중 43건이 테스트 시작 전에 `NoSuchMethodException: android.hardware.input.InputManager.getInstance`로 멈췄다. Espresso가 Android 17에서 없어진 API를 불러서이며 화면 단언까지 가지 못했다. 아래 "T091 화면 테스트" 절에서 API 36 에뮬레이터로 다시 돌려 통과했다. 이 실행의 "45건"은 실행 보고에 찍힌 수이고, androidTest의 `@Test`는 43개다. 차이 2건이 어디서 왔는지는 확인하지 못했다.
 
 ### T091 화면 테스트 (2026-10-30)
 
