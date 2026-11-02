@@ -68,7 +68,7 @@ curl -s -o /dev/null -w '%{http_code}\n' https://k15e104.tail27f35d.ts.net/admin
 ## 6. 관측 시나리오 (US2)
 
 1. `http://k15e104:3001`에 Grafana 관리자 계정으로 로그인한다.
-2. 앱 API에 일부러 404 요청을 보내고 응답 `traceId`(= 응답 헤더 `X-Request-Id`)를 복사한다. Explore → Loki에서 `{service="server"} | json | requestId="<값>"`로 1분 안에 찾는다(T051).
+2. 앱 API의 없는 경로(예: `GET /api/v1/does-not-exist`)에 토큰 없이 요청한다. 앱 `SecurityConfig`가 열어 둔 경로 밖은 인증을 먼저 요구하므로 404가 아니라 401이 온다. 응답 `traceId`(= 응답 헤더 `X-Request-Id`)를 복사한다. Explore → Loki에서 `{service="server"} | json | requestId="<값>"`로 1분 안에 찾는다(T051).
 3. 대시보드 "Learn Run / API", "Host", "PostgreSQL", "Logs"에 최근 24시간 값이 있고, Prometheus targets 다섯 개(learnrun-server·node·postgres·jenkins·prometheus)가 모두 `up`이다.
 4. Alerting에서 서버 다운 규칙의 임계를 잠깐 낮추거나 `docker stop learnrun-server-1`(개발 서버, 팀에 알리고)로 Mattermost 알림과 회복 알림을 확인한다.
 5. `docker stats --no-stream`에서 관측 컨테이너가 각 mem limit 안에 있다.
