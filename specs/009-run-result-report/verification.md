@@ -1,5 +1,35 @@
 # 009 검증 기록
 
+## T081 quickstart 전체 실행 — 2026-11-02
+
+- 기준 `origin/dev` `cc0a789d`. WSL에서 빌드하고 에뮬레이터는 Windows `emulator.exe`·`adb.exe`로 띄웠다(`-gpu host`, 애니메이션 배율 0).
+
+| 명령 | 실행(KST) | 기기 | 결과 |
+| --- | --- | --- | --- |
+| `:core:domain:test --tests "com.learnrun.core.domain.report.*"` | 10:16~10:19 | WSL JVM | 185건 통과 |
+| `:feature:report:testDebugUnitTest` | 같은 실행 | WSL JVM | 191건 통과 |
+| `:core:data:testServerDebugUnitTest --tests "*UploadHold*"` | 같은 실행 | WSL JVM | 16건 통과 |
+| `:feature:tracking:testDebugUnitTest --tests "*ShortRunHold*"` | 같은 실행 | WSL JVM | 8건 통과 |
+| `:feature:report` androidTest | 10:24~10:28 | 에뮬레이터 API 36(google_apis_playstore x86_64) | 46건 통과(`OK (46 tests)`, 212초) |
+| `:feature:report` androidTest | 11:09~11:11 | 에뮬레이터 API 28(google_apis x86_64) | 46건 통과(`OK (46 tests)`, 112초) |
+| `:benchmark:connectedBenchmarkAndroidTest` | 10/30 | Galaxy S24+ API 37 | 위 "T078·T081 실기기 Macrobenchmark" 절. `ReportBenchmark` 단언 실패는 그대로 남아 있다 |
+| 서버 `test --tests "com.learnrun.elevation.*" --tests "*ReportConsistencyValidator*"` | 10:19~10:20 | WSL JVM, Testcontainers | 32건 중 30건 통과, 2건 건너뜀(`CopernicusTileReadTest`, 실제 타일 필요) |
+| 서버 `LEARNRUN_DEM_TEST_DIR=<dir> test --tests '*CopernicusTileReadTest'` | 10:30 | WSL JVM | 2건 통과. `fetch-dem.sh`로 N37_E126·N37_E127 타일을 받아 돌렸다 |
+
+- androidTest는 `connectedDebugAndroidTest` 대신 `assembleDebugAndroidTest`로 만든 테스트 APK를 `adb install` 뒤 `am instrument`로 돌렸다. WSL Gradle이 Windows 에뮬레이터를 직접 보지 못해서다.
+- `curl` 조회(10:33~10:36): `local` profile `bootRun`(별도 PostgreSQL 16 컨테이너, 토큰은 `scripts/dev_token.py`)으로 띄웠다.
+  - 서울(37.5665, 126.9780)과 바다(33.0, 125.0) 두 점: `200`, `dataset="copernicus-glo30"`, `[34.3, null]`.
+  - 4,000점 `200`, 4,001점 `400`, 토큰 없음 `401`.
+  - 빈 타일 폴더로 다시 띄우면 `503`, `error.code="ELEVATION_UNAVAILABLE"`.
+  - 서버 로그에 좌표 문자열이 없다.
+
+- 위 결과로 T081을 끝냈다. `ReportBenchmark` 단언 실패(UiAutomator 판정 줄 대기 시간 초과)는 T078 절에 적은 대로 남은 문제다.
+
+### quickstart 표와 다른 것
+
+- API 37 대신 API 36에서 돌렸다. API 37(Android 17)에서는 Espresso가 없어진 `InputManager.getInstance`를 불러 테스트가 시작 전에 멈춘다(4-A 때 009 46건 전부, 004 T091도 같은 증상).
+- quickstart "서버" 절은 로컬 `local` profile도 테스트 샘플 타일을 쓴다고 적었지만, 샘플 타일(`DemSampleTiles`)은 테스트 코드에서만 만들고 `local` profile은 `LEARNRUN_ELEVATION_TILE_DIR`가 비면 타일 0개로 뜬다(모든 조회 503). 이번 `curl`은 실제 Copernicus 타일 두 장으로 확인했다.
+
 ## T078·T081 실기기 Macrobenchmark — 2026-10-30
 
 - 기기: Galaxy S24+(SM-S926N), Android 17(API 37), 충전 중. 기준 `origin/dev` `d7e722f6`. 앱 `:app:assembleServerBenchmark`, 테스트 `:benchmark:assembleBenchmark`를 WSL에서 빌드하고 Windows `adb.exe`로 설치해 `am instrument`로 실행했다(10:09~11:04 KST).
@@ -22,7 +52,7 @@
 - 이 판정이 덮지 못하는 것:
   - 경로·요약·고칠 점까지 그려진 시점은 앱 측정값에 들어 있지 않다. UiAutomator로 블록이 있는지만 확인했고 시간은 재지 않았다.
   - `ReportBenchmark` 단언은 아직 실패한다. UiAutomator 판정 줄 대기가 11회 중 2~3회 10,000ms(시간 초과)이고, `finishToResult`에는 3,170ms도 있다. 같은 반복의 `timeToFullDisplay`는 2.3초 이하라 접근성 트리 읽기가 늦거나 놓치는 쪽으로 보지만 원인은 확인하지 못했다. 판정 줄이 실제로 늦게 보였을 가능성은 화면 녹화나 `FrameTimingMetric`으로 교차 확인해야 배제된다.
-- T081은 에뮬레이터 API 28·37 `connectedDebugAndroidTest`·서버 테스트·`curl` 조회가 남아 있어 열어 둔다.
+- T081의 나머지 명령은 위 "T081 quickstart 전체 실행" 절(2026-11-02)에서 돌렸다.
 
 ## AI 대기·완료 높이 통일 — S15P31E104-277 (2026-10-28)
 
