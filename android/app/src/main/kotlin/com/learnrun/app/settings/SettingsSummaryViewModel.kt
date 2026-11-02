@@ -51,7 +51,9 @@ class SettingsSummaryViewModel
                     nickname = nickname,
                     stage = stage,
                     totalXp = totalXp,
+                    goalAxis = profile?.axis,
                     goalMinutes = profile?.goal?.durationMs?.let { (it / MS_PER_MINUTE).toInt() },
+                    goalDistanceMeters = profile?.let(::goalDistanceMeters),
                     weightLoss = profile?.axis == Axis.WEIGHT,
                     targetWeightKg = profile?.goal?.targetWeightKg?.takeIf { profile.axis == Axis.WEIGHT },
                     weeklyFrequency = profile?.weeklyFrequency,
@@ -64,6 +66,14 @@ class SettingsSummaryViewModel
             const val MS_PER_MINUTE = 60_000L
             const val STOP_TIMEOUT_MS = 5_000L
         }
+    }
+
+// 거리 목표는 목표 거리, 기록 줄이기는 사다리 기준인 목표 거리다.
+private fun goalDistanceMeters(profile: UserProfile): Double? =
+    when (profile.axis) {
+        Axis.DISTANCE -> profile.goal?.distanceMeters
+        Axis.RECORD -> profile.targetDistanceMeters ?: profile.goal?.distanceMeters
+        else -> null
     }
 
 // 하나를 아직 못 읽거나 읽다 실패해도 나머지 값은 먼저 보이게 null로 시작한다.

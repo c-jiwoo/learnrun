@@ -1,5 +1,6 @@
 package com.learnrun.app.settings
 
+import com.learnrun.core.domain.model.Axis
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
@@ -12,7 +13,11 @@ data class SettingsSummary(
     val nickname: String? = null,
     val stage: Int? = null,
     val totalXp: Int? = null,
+    // 목표 종류. 시간·거리·기록 목표는 값이 없으면 "목표 없음"으로 보인다. null이면 [goalMinutes]만 본다.
+    val goalAxis: Axis? = null,
     val goalMinutes: Int? = null,
+    // 거리 목표의 거리, 기록 줄이기의 목표 거리.
+    val goalDistanceMeters: Double? = null,
     // 체중 줄이기 목표면 true. [targetWeightKg]가 있으면 "체중 줄이기 · 목표 OOkg"로 보인다.
     val weightLoss: Boolean = false,
     val targetWeightKg: Double? = null,
