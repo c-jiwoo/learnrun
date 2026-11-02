@@ -14,7 +14,7 @@ internal fun showExercisePermission(
         )
 
 internal fun WearRunAction.requiresExercisePermission(): Boolean =
-    this == WearRunAction.Start || this == WearRunAction.Continue || this == WearRunAction.Resume
+    this == WearRunAction.Start || this == WearRunAction.Continue || this == WearRunAction.Resume || this == WearRunAction.RetryGps
 
 /** 자동 요청이나 중단된 요청은 제외하고, 사용자가 요청했는데도 권한이 없으면 설정 이동을 제안한다. */
 internal fun offerExerciseSettings(

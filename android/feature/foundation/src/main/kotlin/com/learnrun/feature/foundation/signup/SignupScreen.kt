@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -37,6 +38,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunChoiceChip
 import com.learnrun.core.designsystem.component.LearnRunIconTile
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
 import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
@@ -50,6 +52,7 @@ import com.learnrun.core.designsystem.component.diorama.TerrainLoginScaffold
 import com.learnrun.core.designsystem.component.enterUp
 import com.learnrun.core.designsystem.theme.IconTileColors
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.model.Sex
 import com.learnrun.core.domain.model.User
 import com.learnrun.core.domain.model.consent.ConsentKind
 import com.learnrun.feature.foundation.R
@@ -64,11 +67,17 @@ object SignupTestTags {
     const val BIRTH_DATE = "signup_birth_date"
     const val BIRTH_DATE_FIELD = "signup_birth_date_field"
     const val BIRTH_DATE_ERROR = "signup_birth_date_error"
+    const val WEIGHT_FIELD = "signup_weight_field"
+    const val WEIGHT_ERROR = "signup_weight_error"
+    const val HEIGHT_FIELD = "signup_height_field"
+    const val HEIGHT_ERROR = "signup_height_error"
     const val NEXT = "signup_next"
     const val BACK = "signup_back"
     const val PROBLEM = "signup_problem"
     const val RETRY = "signup_retry"
     const val BUSY = "signup_busy"
+
+    fun sex(sex: Sex) = "signup_sex_${sex.name}"
 }
 
 // 진행 막대에 세는 가입 단계: 닉네임, 생년월일, 동의.
@@ -103,6 +112,9 @@ class SignupActions(
     val submitNickname: () -> Unit = {},
     val onBirthDateChange: (String) -> Unit = {},
     val submitBirthDate: () -> Unit = {},
+    val onWeightChange: (String) -> Unit = {},
+    val onHeightChange: (String) -> Unit = {},
+    val onSexChange: (Sex) -> Unit = {},
     val setAiFeedbackAgreed: (Boolean) -> Unit = {},
     val setTrainingAgreed: (Boolean) -> Unit = {},
     val submitConsent: () -> Unit = {},
@@ -119,6 +131,9 @@ private fun SignupViewModel.actions() =
         submitNickname = ::submitNickname,
         onBirthDateChange = ::onBirthDateChange,
         submitBirthDate = ::submitBirthDate,
+        onWeightChange = ::onWeightChange,
+        onHeightChange = ::onHeightChange,
+        onSexChange = ::onSexChange,
         setAiFeedbackAgreed = ::setAiFeedbackAgreed,
         setTrainingAgreed = ::setTrainingAgreed,
         submitConsent = ::submitConsent,
@@ -281,9 +296,103 @@ private fun BirthDateStep(
                 }
             }
         }
+        BodyCard(state, actions)
         SignupStatus(state, onRetry = actions.retry)
     }
 }
+
+/** 생년월일 아래 신체 정보 카드(FR-005a). 체중·신장·성별 모두 비워 둘 수 있다. */
+@Composable
+private fun BodyCard(
+    state: SignupUiState,
+    actions: SignupActions,
+) {
+    val spacing = LearnRunTheme.spacing
+    LearnRunCard(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.lg)) {
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+                Text(
+                    text = stringResource(R.string.signup_body_title),
+                    style = LearnRunTheme.typography.title,
+                    color = LearnRunTheme.colors.textPrimary,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Text(
+                    text = stringResource(R.string.signup_body_message),
+                    style = LearnRunTheme.typography.caption,
+                    color = LearnRunTheme.colors.textSecondary,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                BodyField(
+                    value = state.weightKg,
+                    onChange = actions.onWeightChange,
+                    label = R.string.signup_body_weight,
+                    placeholder = R.string.signup_body_weight_placeholder,
+                    isError = BodyError.WEIGHT in state.bodyErrors,
+                    tag = SignupTestTags.WEIGHT_FIELD,
+                    modifier = Modifier.weight(1f),
+                )
+                BodyField(
+                    value = state.heightCm,
+                    onChange = actions.onHeightChange,
+                    label = R.string.signup_body_height,
+                    placeholder = R.string.signup_body_height_placeholder,
+                    isError = BodyError.HEIGHT in state.bodyErrors,
+                    tag = SignupTestTags.HEIGHT_FIELD,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            if (BodyError.WEIGHT in state.bodyErrors) FieldError(R.string.signup_body_weight_error, tag = SignupTestTags.WEIGHT_ERROR)
+            if (BodyError.HEIGHT in state.bodyErrors) FieldError(R.string.signup_body_height_error, tag = SignupTestTags.HEIGHT_ERROR)
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                Text(
+                    text = stringResource(R.string.signup_body_sex),
+                    style = LearnRunTheme.typography.label,
+                    color = LearnRunTheme.colors.textPrimary,
+                )
+                Row(modifier = Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                    SEX_OPTIONS.forEach { (sex, label) ->
+                        LearnRunChoiceChip(
+                            text = stringResource(label),
+                            selected = state.sex == sex,
+                            onClick = { actions.onSexChange(sex) },
+                            modifier = Modifier.weight(1f).testTag(SignupTestTags.sex(sex)),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BodyField(
+    value: String,
+    onChange: (String) -> Unit,
+    @StringRes label: Int,
+    @StringRes placeholder: Int,
+    isError: Boolean,
+    tag: String,
+    modifier: Modifier = Modifier,
+) {
+    LearnRunTextField(
+        value = value,
+        onValueChange = onChange,
+        label = stringResource(label),
+        placeholder = stringResource(placeholder),
+        isError = isError,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        modifier = modifier.testTag(tag),
+    )
+}
+
+private val SEX_OPTIONS =
+    listOf(
+        Sex.MALE to R.string.signup_body_sex_male,
+        Sex.FEMALE to R.string.signup_body_sex_female,
+        Sex.UNSPECIFIED to R.string.signup_body_sex_unspecified,
+    )
 
 /** 카드 안 단계 제목(Jua)과 설명. [tag]는 단계가 보이는지 확인하는 test tag다. */
 @Composable

@@ -1,6 +1,7 @@
 package com.learnrun.wear.sensor
 
 import android.content.Context
+import android.location.LocationManager
 import androidx.health.services.client.ExerciseClient
 import androidx.health.services.client.ExerciseUpdateCallback
 import androidx.health.services.client.HealthServices
@@ -54,8 +55,11 @@ data class WearSensorSample(
 /** 워치 GPS 상태(013 US6-2). 005와 같은 기준으로 위치가 잡혀야 시작 버튼이 켜진다. */
 enum class WearGpsState {
     SEARCHING,
+    SEARCHING_SLOW,
     READY,
     UNAVAILABLE,
+    FAILED,
+    LOCATION_OFF,
 }
 
 /**
@@ -69,8 +73,12 @@ enum class WearGpsState {
  */
 class WearExerciseSensor internal constructor(
     private val client: ExerciseClient,
+    private val locationEnabled: () -> Boolean = { true },
 ) : WearMeasurement {
-    constructor(context: Context) : this(HealthServices.getClient(context.applicationContext).exerciseClient)
+    constructor(context: Context) : this(
+        HealthServices.getClient(context.applicationContext).exerciseClient,
+        { context.getSystemService(LocationManager::class.java).isLocationEnabled },
+    )
 
     private val updates = MutableSharedFlow<WearSensorSample>(extraBufferCapacity = SAMPLE_BUFFER)
     private val fixes = MutableSharedFlow<LocationFix>(extraBufferCapacity = SAMPLE_BUFFER)
@@ -82,15 +90,39 @@ class WearExerciseSensor internal constructor(
 
     // WATCH 준비와 PHONE_WATCH 시작도 같은 센서를 쓰므로 비동기 해제 완료까지 직렬화한다.
     private val sessionMutex = Mutex()
-    private var callback: ExerciseUpdateCallback? = null
+
+    @Volatile private var callback: ExerciseUpdateCallback? = null
+
+    @Volatile private var preparingGps = false
+
+    @Volatile private var preparationFailed = false
+
+    @Volatile private var lastFixAccurate: Boolean? = null
+
+    @Volatile private var receivedLocation = false
 
     private fun createCallback(registration: CompletableDeferred<Unit>? = null) =
         object : ExerciseUpdateCallback {
             override fun onExerciseUpdateReceived(update: ExerciseUpdate) {
+                if (callback !== this) return
+                if (preparingGps && update.exerciseStateInfo.state.isEnded) {
+                    preparationFailed = true
+                    gps.value = WearGpsState.FAILED
+                    logger.warning("watch_gps phase=prepare_ended reason=${update.exerciseStateInfo.endReason}")
+                    return
+                }
                 toSamples(update).forEach { updates.tryEmit(it) }
                 toSpeeds(update).forEach { speedUpdates.tryEmit(it) }
                 toFixes(update).forEach { fix ->
-                    if (fix.accuracyMeters <= TrackingRuleConfig.DEFAULT.maxAccuracyMeters) gps.value = WearGpsState.READY
+                    if (!receivedLocation) {
+                        logger.info("watch_gps phase=first_location accuracy=${fix.accuracyMeters}")
+                        receivedLocation = true
+                    }
+                    if (!preparationFailed && fix.accuracyMeters != UNKNOWN_ACCURACY_METERS) {
+                        val accurate = fix.accuracyMeters <= TrackingRuleConfig.DEFAULT.maxAccuracyMeters
+                        lastFixAccurate = accurate
+                        gps.value = if (accurate) WearGpsState.READY else WearGpsState.SEARCHING
+                    }
                     fixes.tryEmit(fix)
                 }
             }
@@ -98,10 +130,16 @@ class WearExerciseSensor internal constructor(
             override fun onLapSummaryReceived(lapSummary: ExerciseLapSummary) = Unit
 
             override fun onRegistered() {
+                if (callback !== this) return
                 registration?.complete(Unit)
             }
 
             override fun onRegistrationFailed(throwable: Throwable) {
+                if (callback !== this) return
+                if (preparingGps) {
+                    preparationFailed = true
+                    gps.value = WearGpsState.FAILED
+                }
                 registration?.completeExceptionally(throwable)
                 java.util.logging.Logger
                     .getLogger(WearExerciseSensor::class.java.name)
@@ -113,11 +151,25 @@ class WearExerciseSensor internal constructor(
                 availability: Availability,
             ) {
                 if (dataType != DataType.LOCATION || availability !is LocationAvailability) return
+                if (callback !== this || preparationFailed) return
+                logger.info("watch_gps phase=availability value=$availability")
+                if (!locationEnabled()) {
+                    gps.value = WearGpsState.LOCATION_OFF
+                    return
+                }
                 gps.value =
                     when (availability) {
-                        LocationAvailability.ACQUIRED_TETHERED, LocationAvailability.ACQUIRED_UNTETHERED -> WearGpsState.READY
-                        LocationAvailability.UNAVAILABLE, LocationAvailability.NO_GNSS -> WearGpsState.UNAVAILABLE
-                        else -> WearGpsState.SEARCHING
+                        LocationAvailability.ACQUIRED_TETHERED, LocationAvailability.ACQUIRED_UNTETHERED -> {
+                            if (lastFixAccurate == false) WearGpsState.SEARCHING else WearGpsState.READY
+                        }
+
+                        LocationAvailability.UNAVAILABLE, LocationAvailability.NO_GNSS -> {
+                            WearGpsState.UNAVAILABLE
+                        }
+
+                        else -> {
+                            WearGpsState.SEARCHING
+                        }
                     }
             }
         }
@@ -134,15 +186,32 @@ class WearExerciseSensor internal constructor(
     /** WATCH 단독 측정의 Doppler 속도(단조 시각 ns, m/s). 멈춤·재개 판정에 쓴다. */
     fun speeds(): Flow<Pair<Long, Double>> = speedUpdates.asSharedFlow()
 
-    /** 시작 전에 GPS를 미리 잡는다(US6-1). 실패해도 시작을 막지 않고 [gpsState]만 SEARCHING으로 둔다. */
+    /** 서비스 승격 뒤 호출한다. 등록·준비 요청 실패와 단순 GPS 탐색을 구분한다. */
     suspend fun prepare() =
         sessionMutex.withLock {
             gps.value = WearGpsState.SEARCHING
+            preparingGps = true
+            preparationFailed = false
+            lastFixAccurate = null
+            receivedLocation = false
             try {
-                registerCallback()
-                client.prepareExerciseAsync(WarmUpConfig(ExerciseType.RUNNING, setOf(DataType.LOCATION))).await()
+                check(locationEnabled()) { "워치 위치 기능이 꺼져 있다" }
+                registerForStart()
+                logger.info("watch_gps phase=callback_registered")
+                val accepted =
+                    withTimeoutOrNull(PREPARE_REQUEST_TIMEOUT_MS) {
+                        client.prepareExerciseAsync(WarmUpConfig(ExerciseType.RUNNING, setOf(DataType.LOCATION))).await()
+                        true
+                    }
+                check(accepted == true) { "GPS 준비 요청 확인 시간 초과" }
+                logger.info("watch_gps phase=prepare_accepted")
                 Unit
+            } catch (cancelled: CancellationException) {
+                clearAfterFailure(cancelled)
+                throw cancelled
             } catch (error: Exception) {
+                preparationFailed = true
+                gps.value = if (locationEnabled()) WearGpsState.FAILED else WearGpsState.LOCATION_OFF
                 clearAfterFailure(error)
                 throw error
             }
@@ -151,8 +220,10 @@ class WearExerciseSensor internal constructor(
     /** WATCH 단독 측정 시작. GPS와 속도를 함께 받는다. */
     suspend fun startStandalone() =
         sessionMutex.withLock {
+            preparingGps = false
+            preparationFailed = false
             try {
-                registerCallback()
+                registerForStart()
                 client.startExercise(exerciseConfig(standalone = true) { client.getCapabilitiesAsync().await() })
             } catch (error: Exception) {
                 clearAfterFailure(error)
@@ -162,6 +233,8 @@ class WearExerciseSensor internal constructor(
 
     override suspend fun start() =
         sessionMutex.withLock {
+            preparingGps = false
+            preparationFailed = false
             try {
                 registerForStart()
                 client.startExercise(exerciseConfig(standalone = false) { client.getCapabilitiesAsync().await() })
@@ -239,6 +312,7 @@ class WearExerciseSensor internal constructor(
 
     override suspend fun end() {
         sessionMutex.withLock {
+            preparingGps = false
             try {
                 client.endExercise()
             } finally {
@@ -248,6 +322,12 @@ class WearExerciseSensor internal constructor(
     }
 
     private companion object {
+        val logger: java.util.logging.Logger =
+            java.util.logging.Logger
+                .getLogger(WearExerciseSensor::class.java.name)
+
+        // 기존 359에서 사용한 준비 API 응답 상한. GPS fix 대기 시간이 아니며 실기기 검증 후 조정한다.
+        const val PREPARE_REQUEST_TIMEOUT_MS = 15_000L
         const val REGISTRATION_TIMEOUT_MS = 3_000L
         const val SAMPLE_BUFFER = 256
 
