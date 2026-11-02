@@ -75,14 +75,12 @@ fun BatteryGuideRoute(
     modifier: Modifier = Modifier,
     manufacturer: String = Build.MANUFACTURER,
     onBack: (() -> Unit)? = null,
-    firstRun: Boolean = true,
 ) {
     BatteryGuideRoute(
         viewModel = viewModel { BatteryGuideViewModel(provider, manufacturer) },
         onFinished = onFinished,
         modifier = modifier,
         onBack = onBack,
-        firstRun = firstRun,
     )
 }
 
@@ -93,7 +91,6 @@ fun BatteryGuideRoute(
     modifier: Modifier = Modifier,
     launcherFactory: @Composable () -> BatterySettingsLauncher = { rememberBatterySettingsLauncher() },
     onBack: (() -> Unit)? = null,
-    firstRun: Boolean = true,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val launcher by rememberUpdatedState(launcherFactory())
@@ -114,14 +111,13 @@ fun BatteryGuideRoute(
         onSkip = viewModel::onSkip,
         modifier = modifier,
         onBack = onBack,
-        firstRun = firstRun,
     )
 }
 
 /**
  * 배터리 안내 화면(Figma 212). 위에 설정 순서 3단계 카드, 삼성이면 절전 예외 앱 안내, 아래에 "설정으로 가기"와 "나중에"를 둔다.
  * "설정으로 가기"는 배터리 최적화 설정을 열고, 한 번 연 뒤에는 "설정했어요"로 바뀌어 [onDone]을 부른다.
- * 삼성 안내를 누르면 앱 정보(배터리 '제한 없음')를 연다. [firstRun]이면 머리에 "출발 준비 2 / 2"를 둔다.
+ * 삼성 안내를 누르면 앱 정보(배터리 '제한 없음')를 연다.
  */
 @Composable
 fun BatteryGuideScreen(
@@ -134,7 +130,6 @@ fun BatteryGuideScreen(
     onSkip: () -> Unit,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
-    firstRun: Boolean = true,
 ) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
@@ -143,7 +138,7 @@ fun BatteryGuideScreen(
     FirstRunScaffold(
         scene = FirstRunScene.BATTERY,
         modifier = modifier,
-        topBar = if (firstRun || onBack != null) readyTopBar(index = 1, onBack = onBack, showProgress = firstRun) else null,
+        topBar = onBack?.let { readyTopBar(onBack = it) },
         bottomBar = {
             AnimatedContent(targetState = opened, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "batteryCta") { done ->
                 if (done) {
@@ -281,7 +276,7 @@ private fun SamsungNote(
     }
 }
 
-@Preview(name = "삼성 · 출발 준비 2 / 2", widthDp = 390, heightDp = 844)
+@Preview(name = "삼성 · 첫 실행", widthDp = 390, heightDp = 844)
 @Composable
 private fun BatteryGuideScreenPreview() {
     LearnRunTheme {
@@ -310,7 +305,6 @@ private fun BatteryGuideUnavailablePreview() {
             onOpenAppDetails = {},
             onDone = {},
             onSkip = {},
-            firstRun = false,
         )
     }
 }
