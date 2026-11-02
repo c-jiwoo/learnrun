@@ -577,7 +577,10 @@ internal fun streakOf(
     val remaining = snapshot.remaining as? Remaining.Time ?: return null
     val goal = snapshot.continuousGoalMs ?: values.streakGoalMs
     // 엔진이 지금 연속 구간 값을 주면 그대로 쓴다. 없으면 시간 축 남은 시간(지금 연속 구간 기준)을 목표에서 빼 구한다.
-    val current = (snapshot.currentContinuousMs ?: (goal - remaining.ms)).coerceIn(0, goal)
+    // 남은 시간 0은 목표를 한 번 채웠다는 뜻이다. 그 뒤 일시정지·멈춤으로 구간이 끊겨도 달성은 취소되지 않으므로(FR-038)
+    // 진행 막대와 이어 달린 시간을 목표에 둔다. 0으로 돌리면 "남은 시간 00:00"과 빈 막대가 함께 보인다.
+    val current =
+        if (remaining.ms == 0L) goal else (snapshot.currentContinuousMs ?: (goal - remaining.ms)).coerceIn(0, goal)
     val best = snapshot.maxContinuousMs ?: values.bestStreakMs
     return Streak(values.streakSegment, goal, current, maxOf(best ?: current, current))
 }
