@@ -485,7 +485,13 @@ class ReflectModeSessionTest {
         val plan = runBlocking { plans.observe().first() }
         val challenge = plan.challenge as ChallengeAvailability.Available
 
-        runBlocking { session.start(scenario, speed = 60, options = reflect(StartState.CURRENT_ACCOUNT, challenge = true, matchPace = true)) }
+        runBlocking {
+            session.start(
+                scenario,
+                speed = 60,
+                options = reflect(StartState.CURRENT_ACCOUNT, challenge = true, matchPace = true),
+            )
+        }
 
         assertEquals(session.status.value.message, State.PLAYING, session.status.value.state)
         val start = controller.starts.single().start
@@ -517,7 +523,12 @@ class ReflectModeSessionTest {
         runBlocking { session.start(scenario, speed = 60, options = reflect(StartState.CURRENT_ACCOUNT, matchPace = true)) }
 
         assertEquals(session.status.value.message, State.PLAYING, session.status.value.state)
-        assertEquals(RunKind.MAINTENANCE, controller.starts.single().start.kind)
+        assertEquals(
+            RunKind.MAINTENANCE,
+            controller.starts
+                .single()
+                .start.kind,
+        )
         val pace = (maintenance.paceRange.fastSecPerKm + maintenance.paceRange.slowSecPerKm) / 2
         assertNotEquals(600.0, pace, 0.0)
         assertEquals(pace, session.status.value.matchedPaceSecPerKm!!, 0.0)
@@ -537,7 +548,10 @@ class ReflectModeSessionTest {
         runBlocking { session.start(load("normal-run"), speed = 60, options = reflect(StartState.CURRENT_ACCOUNT, challenge = true)) }
 
         assertEquals(State.FAILED, session.status.value.state)
-        assertTrue(session.status.value.message!!.contains("CHALLENGE"))
+        assertTrue(
+            session.status.value.message!!
+                .contains("CHALLENGE"),
+        )
         assertTrue(controller.starts.isEmpty())
         assertNull(backup.info(account))
     }
@@ -568,8 +582,10 @@ class ReflectModeSessionTest {
         ExecutionLogStore(File(root, "logs"))
             .lines(session.status.value.simulationId!!)
             .map { Json.parseToJsonElement(it).jsonObject }
-            .single { it["type"]!!.jsonPrimitive.content == "run.event" && it["payload"]!!.jsonObject["type"]!!.jsonPrimitive.content == "StartChoice" }
-            .getValue("payload")
+            .single {
+                it["type"]!!.jsonPrimitive.content == "run.event" &&
+                    it["payload"]!!.jsonObject["type"]!!.jsonPrimitive.content == "StartChoice"
+            }.getValue("payload")
             .jsonObject
 
     // T113: 반영 실행이 강제 종료로 끊기면 운영 DB에서 그대로 복구 선택을 기다리고, 시계는 표식의 옮긴 시계를 쓴다.
