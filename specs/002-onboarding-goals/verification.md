@@ -245,7 +245,7 @@ T089는 실패 항목이 있어 미완료로 둔다.
 | 1-1 | 통과 | 새 사용자 첫 화면 "달려 본 적 있어요?" |
 | 1-3 | 통과 | 처음 달려요 → "잘 모르겠어요"(목록 아래로 스크롤) → Room·서버 `experience=NEW`, `continuous_run_answer_minutes=0`, `run_answer_choice=UNKNOWN` |
 | 2-1 | 통과(NEW·PAST) | NEW·PAST 모두 시간에 "기본 추천" |
-| 3-1 | 실패 | NEW·PAST 기본값 2인데 설명이 "처음이라면 3번을 권해요. 몸이 회복할 날이 하루씩 끼어요."(fakeDebug와 같음). !385 뒤 재확인에서 통과(아래 "3-1 재확인") |
+| 3-1 | 실패 | NEW·PAST 기본값 2인데 설명이 "처음이라면 3번을 권해요. 몸이 회복할 날이 하루씩 끼어요."(fakeDebug와 같음). !385 뒤 fakeDebug 재확인에서 통과(아래 "3-1 재확인"), serverDebug는 다시 보지 않음(문구는 서버 값과 무관한 화면 리소스) |
 | 3-3 | 통과 | 3으로 저장 → 서버 `weekly_frequency=3` |
 | 3-4 | 통과(serverDebug) | 알림 단계에서 강제 종료 → 다시 열면 게이트 스낵바 "온보딩을 마쳐요"가 이제 화면 위쪽에 뜨고, 떠 있는 동안 아래 "건너뛰기"를 누르면 바로 권한 안내로 넘어간다(2026-10-30 실패 해소, !355 확인). 서버 `reminder_outcome=SKIPPED`, `completed_at` 기록 |
 | 4-1 | 통과 | WEIGHT·현재 70 → 서버 `user_profiles.axis=WEIGHT`, `goal=null`, `current_weight_kg=70.00`, `weight_records` 70 `MANUAL/ONBOARDING` 한 건 |
@@ -253,7 +253,7 @@ T089는 실패 항목이 있어 미완료로 둔다.
 | 6-3 | 일부(온보딩 값 통과, 알림 값 유실) | 비행기 모드로 경험(가끔·10~20분)~목표(시간 30분)~주 3회~알림 켬·매일 07:00까지 완료 → Room에 모두 저장, 서버는 빈 값. 복구 1분 뒤 서버 `user_profiles`(PAST·10·DURATION·`{"axis":"DURATION","durationMs":1800000}`·3)와 `onboarding_progress`(COMPLETED·FROM_10_TO_20·ENABLED·완료)가 Room과 같다. 다만 알림 설정은 복구 직후 `PUT /me/notification-settings`가 422로 거절되고, 앱이 Room 알림을 꺼짐(`notification_settings.enabled=0`, 프로필 `notification_time=null`, `notification_days=[]`)으로 되돌렸다(아래 발견 사항) |
 | 6-4 | 통과 | 완료 계정(4-1 사용자) 앱 삭제 → 재설치 → 같은 사용자 새 세션 주입 → 온보딩 없이 001 권한 안내로 이동 |
 
-### 발견 사항(2026-11-02, 고치지 않음)
+### 발견 사항(2026-11-02 재실행 당시, 이 MR에서는 고치지 않음)
 
 - 3-1: 주간 빈도 설명이 기본값과 관계없이 "처음이라면 3번을 권해요"다(2026-10-30과 같음, 아직 고쳐지지 않았다). Bug S15P31E104-408(!385)로 고쳐졌고 아래 재확인에서 통과했다.
 - 6-3 알림: 로컬 서버 `push_devices`에 이 에뮬레이터의 기기 행이 없고, 서버 `NotificationSettingsService`는 알림을 켤 때 기기 id가 없으면 `DEVICE_REQUIRED`(422)로 막는다. 422 본문은 로그에 남지 않아 오류 코드는 추정이다. 결과적으로 온보딩에서 켠 알림이 서버 거절 뒤 아무 안내 없이 꺼진다. 에뮬레이터에서 push 기기 등록이 안 되는 환경 문제일 수 있어 실기기에서 다시 봐야 한다(012 범위). FR-026 기준으로는 실패다. 오류 코드와 상관없이 서버 거절 뒤 안내 없이 끄는 앱 동작 자체가 결함일 수 있으므로, 012 실기기 검증(T076·T077) 때 422 본문을 확인하고 재현되면 Bug로 만든다(인수 실기기 목록에 등록). 그전까지 T089 미완료 사유에 넣는다.
