@@ -114,7 +114,7 @@ components:
       type: object
       additionalProperties: false
       required: [runId, status, sentences, displayOnResult, requestedAt, generatedAt, revision, updatedAt]
-      description: GENERATED가 아니면 sentences=[]이고 displayOnResult=false다. displayOnResult는 서버 생성 지연 8초 이내 여부(보조 지표)이며, 결과 화면 표시는 앱이 결과 화면 진입 시각부터 8초로 판단한다.
+      description: GENERATED가 아니면 sentences=[]이고 displayOnResult=false다. displayOnResult는 서버 생성 지연 15초 이내 여부(보조 지표)이며, 결과 화면 표시는 앱이 결과 화면 진입 시각부터 15초로 판단한다.
       properties:
         runId: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
         status: {$ref: '#/components/schemas/FeedbackStatus'}

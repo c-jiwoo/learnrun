@@ -19,7 +19,7 @@ enum class FakeFeedbackScenario {
     /** 300ms 뒤 문장 생성. */
     GENERATED,
 
-    /** 12초 뒤 생성. 결과 화면 진입 8초가 지나 결과 화면에는 안 뜨고 011 상세에서만 보인다. */
+    /** 17초 뒤 생성. 결과 화면 진입 15초가 지나 결과 화면에는 안 뜨고 011 상세에서만 보인다. */
     SLOW,
     FAILED,
     REJECTED,
@@ -143,7 +143,7 @@ class FakeFeedbackApi(
 
     private fun delayOf(chosen: FakeFeedbackScenario): Duration =
         when (chosen) {
-            FakeFeedbackScenario.SLOW -> Duration.ofSeconds(12)
+            FakeFeedbackScenario.SLOW -> Duration.ofSeconds(17)
             FakeFeedbackScenario.PAUSED, FakeFeedbackScenario.NOT_APPLICABLE -> Duration.ZERO
             in NO_CONSENT_SCENARIOS -> Duration.ZERO
             else -> Duration.ofMillis(300)
@@ -171,7 +171,7 @@ class FakeFeedbackApi(
 
     private companion object {
         val JSON = "application/json".toMediaType()
-        val DISPLAY_DEADLINE: Duration = Duration.ofSeconds(8)
+        val DISPLAY_DEADLINE: Duration = Duration.ofSeconds(15)
         val SENTENCES = listOf("오늘 목표 페이스 안에서 92% 달렸어요.")
         val GENERATING = setOf(FakeFeedbackScenario.GENERATED, FakeFeedbackScenario.SLOW, FakeFeedbackScenario.RECONSENTED)
         val NO_CONSENT_SCENARIOS =
