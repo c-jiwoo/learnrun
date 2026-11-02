@@ -22,6 +22,9 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.model.run.TrackingSupplementGroup
+import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.model.ChallengeAvailability
@@ -42,6 +45,7 @@ import com.learnrun.core.domain.tracking.RunStartRequest
 import com.learnrun.core.domain.tracking.VoiceGuidance
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.InMemoryConsentRepository
+import com.learnrun.core.fixtures.fake.InMemoryRunRepository
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.simulator.inputs.SwitchableTrackingInputs
 import com.learnrun.core.simulator.scenario.Recovery
@@ -64,6 +68,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -156,6 +161,8 @@ class ReflectModeSessionTest {
         recovery: SimulatorRecovery? = null,
         // 오늘 계획을 계정 DB에서 실제로 계산한다. 기록 도전·목표 페이스 맞춤 테스트가 쓴다.
         realPlans: Boolean = false,
+        // 판정·결과 확정 대기용 종료 기록 저장소. 없으면 기다리지 않는다.
+        runs: RunRepository? = null,
         checkpointAt: () -> Instant? = { null },
     ): SimulatorSession {
         val clock = FixedClock(now, java.time.ZoneId.of("Asia/Seoul"))
@@ -196,6 +203,7 @@ class ReflectModeSessionTest {
                     controller.prompt.value = RecoveryPrompt(RunId(UUID.randomUUID()), RunKind.MAINTENANCE, 1_000, 599_000, 1_500.0, it)
                 }
             },
+            runs = runs,
             reflect =
                 SimulatorSession.ReflectSupport(
                     backup = backup,
@@ -587,6 +595,39 @@ class ReflectModeSessionTest {
                     it["payload"]!!.jsonObject["type"]!!.jsonPrimitive.content == "StartChoice"
             }.getValue("payload")
             .jsonObject
+
+    // T125: 실행이 끝나면 009 결과 확정(GAP 저장)이 끝날 때까지 가상 입력을 걷지 않는다(FR-038).
+    @Test
+    fun `결과 확정 대기`() {
+        val scenario = load("normal-run")
+        val record = MutableStateFlow<RunRecord?>(null)
+        val runs =
+            object : RunRepository by InMemoryRunRepository(
+                account,
+                FixedClock(now, java.time.ZoneId.of("Asia/Seoul")),
+                SeededIdGenerator(200),
+            ) {
+                override fun observe(id: RunId): Flow<RunRecord?> = record
+            }
+        val session = session(runs = runs)
+        runBlocking { session.start(scenario, speed = 60, options = reflect()) }
+        val runId =
+            controller.starts
+                .single()
+                .start.runId!!
+        val stored = (SimulatorStart.record(scenario, runId, account) as DomainResult.Success).value
+        record.value = stored
+
+        runBlocking { session.stop() }
+        // GAP를 저장하기 전에는 실행을 닫지 않아 가상 입력이 남아 있다.
+        Thread.sleep(300)
+        assertNotNull(SwitchableTrackingInputs.current())
+        assertEquals(State.PLAYING, session.status.value.state)
+
+        record.value = stored.copy(supplementedGroups = setOf(TrackingSupplementGroup.GAP))
+        awaitState(session, State.STOPPED)
+        assertNull(SwitchableTrackingInputs.current())
+    }
 
     // T113: 반영 실행이 강제 종료로 끊기면 운영 DB에서 그대로 복구 선택을 기다리고, 시계는 표식의 옮긴 시계를 쓴다.
     @Test
