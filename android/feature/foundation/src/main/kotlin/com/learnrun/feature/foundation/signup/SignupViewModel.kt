@@ -6,6 +6,7 @@ import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.SystemClock
+import com.learnrun.core.domain.model.Sex
 import com.learnrun.core.domain.model.User
 import com.learnrun.core.domain.model.consent.ConsentKind
 import com.learnrun.core.domain.port.AuthRepository
@@ -59,6 +60,11 @@ data class SignupUiState(
     val nicknameError: NicknameError? = null,
     val birthDate: String = "",
     val birthDateError: BirthDateError? = null,
+    // 생년월일 단계에서 같이 받는 신체 정보(FR-005a). 모두 비워 둘 수 있다.
+    val weightKg: String = "",
+    val heightCm: String = "",
+    val sex: Sex? = null,
+    val bodyErrors: Set<BodyError> = emptySet(),
     val documents: List<ConsentDocument> = emptyList(),
     val aiFeedbackAgreed: Boolean = false,
     val trainingAgreed: Boolean = false,
@@ -69,6 +75,7 @@ data class SignupUiState(
 
 /**
  * 로그인 → 닉네임 → 생년월일 → 동의 → 가입(T096·T097). 생년월일은 만 14세 확인(FR-005)에만 쓰고 가입 요청에만 담는다.
+ * 생년월일 단계에서 받은 체중·신장·성별(선택, FR-005a)은 가입을 마친 뒤 [bodyWriter]로 저장한다. 저장에 실패해도 가입은 끝난 것으로 본다.
  * 가입 중간 상태는 메모리에만 둔다. 앱이 종료되면 처음(로그인)부터, 닉네임은 빈 값으로 다시 시작하고(spec Edge Cases)
  * 서버에는 마지막 단계에서 한 번에 보내므로 반쯤 만든 계정이 남지 않는다.
  */
@@ -77,6 +84,7 @@ class SignupViewModel(
     private val credentials: GoogleCredentialRequester,
     private val consentDocuments: ConsentDocumentSource,
     private val clock: Clock = SystemClock,
+    private val bodyWriter: SignupBodyWriter = SignupBodyWriter { DomainResult.Success(Unit) },
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(SignupUiState())
     val state: StateFlow<SignupUiState> = mutableState.asStateFlow()
@@ -125,6 +133,27 @@ class SignupViewModel(
      * 만 14세 미만은 가입할 수 없다(FR-005). 최종 판단은 서버가 Asia/Seoul 날짜로 하고,
      * 여기서는 같은 기준으로 먼저 알려 동의까지 갔다가 거절되는 일을 줄인다. 생년월일은 가입 요청에만 담고 저장하지 않는다.
      */
+    fun onWeightChange(value: String) =
+        mutableState.update {
+            it.copy(
+                weightKg = bodyNumberText(value),
+                bodyErrors =
+                    it.bodyErrors - BodyError.WEIGHT,
+            )
+        }
+
+    fun onHeightChange(value: String) =
+        mutableState.update {
+            it.copy(
+                heightCm = bodyNumberText(value),
+                bodyErrors =
+                    it.bodyErrors - BodyError.HEIGHT,
+            )
+        }
+
+    /** 같은 성별을 다시 누르면 고른 것을 푼다. */
+    fun onSexChange(value: Sex) = mutableState.update { it.copy(sex = value.takeIf { sex -> sex != it.sex }) }
+
     fun submitBirthDate() {
         val birthDate = parseBirthDate(state.value.birthDate)
         val today = clock.now().atZone(AGE_ZONE).toLocalDate()
@@ -134,8 +163,9 @@ class SignupViewModel(
                 Period.between(birthDate, today).years < MIN_AGE -> BirthDateError.UNDER_AGE
                 else -> null
             }
-        if (error != null) {
-            mutableState.update { it.copy(birthDateError = error) }
+        val bodyErrors = state.value.bodyErrors()
+        if (error != null || bodyErrors.isNotEmpty()) {
+            mutableState.update { it.copy(birthDateError = error, bodyErrors = bodyErrors) }
             return
         }
         mutableState.update { it.copy(step = SignupStep.CONSENT) }
@@ -181,8 +211,15 @@ class SignupViewModel(
             // 로그인 때 받은 challenge는 서버가 이미 썼으므로 새 credential로 보낸다.
             val credential = credential() ?: return@launchAction
             when (val result = auth.signIn(credential, input)) {
-                is DomainResult.Success -> mutableState.update { it.copy(finished = SignupResult.SIGNED_UP) }
-                is DomainResult.Failure -> onSignupFailed(result.error)
+                is DomainResult.Success -> {
+                    // 신체 정보는 선택이라 저장에 실패해도 가입을 되돌리지 않는다.
+                    current.body().takeUnless { it.isEmpty }?.let { bodyWriter.save(it) }
+                    mutableState.update { it.copy(finished = SignupResult.SIGNED_UP) }
+                }
+
+                is DomainResult.Failure -> {
+                    onSignupFailed(result.error)
+                }
             }
         }
     }
@@ -317,3 +354,16 @@ class SignupViewModel(
         val AGE_ZONE: ZoneId = ZoneId.of("Asia/Seoul")
     }
 }
+
+private fun SignupUiState.bodyErrors(): Set<BodyError> =
+    buildSet {
+        if (parseBodyNumber(weightKg, WEIGHT_RANGE_KG) == BodyNumber.Invalid) add(BodyError.WEIGHT)
+        if (parseBodyNumber(heightCm, HEIGHT_RANGE_CM) == BodyNumber.Invalid) add(BodyError.HEIGHT)
+    }
+
+private fun SignupUiState.body(): SignupBody =
+    SignupBody(
+        weightKg = (parseBodyNumber(weightKg, WEIGHT_RANGE_KG) as? BodyNumber.Value)?.value,
+        heightCm = (parseBodyNumber(heightCm, HEIGHT_RANGE_CM) as? BodyNumber.Value)?.value,
+        sex = sex,
+    )

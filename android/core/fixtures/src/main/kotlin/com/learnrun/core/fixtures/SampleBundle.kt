@@ -390,6 +390,8 @@ private fun UserProfile.toPatch(): ProfilePatch =
         friendNotificationPublic = Patch.Set(friendNotificationPublic),
         friendNotificationReceive = Patch.Set(friendNotificationReceive),
         friendSharePromptedAt = friendSharePromptedAt?.let { Patch.Set(it) } ?: Patch.Keep,
+        heightCm = Patch.Set(heightCm),
+        sex = Patch.Set(sex),
     )
 
 private fun com.learnrun.core.domain.model.run.Tracking.toPatch(): TrackingPatch =

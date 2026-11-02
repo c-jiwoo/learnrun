@@ -133,6 +133,8 @@ class WearMainActivity : ComponentActivity() {
             when (action) {
                 WearRunAction.Start -> runController.start()
                 WearRunAction.AllowLocation -> requestLocation()
+                WearRunAction.OpenLocationSettings -> startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                WearRunAction.RetryGps -> runController.retryPreparation()
                 WearRunAction.Pause -> runController.pause()
                 WearRunAction.Resume -> runController.resume()
                 WearRunAction.Finish -> runController.finish()

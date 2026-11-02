@@ -9,6 +9,7 @@ import org.springframework.lang.Nullable;
 /**
  * openapi ProfileFields. 응답에는 nullable 필드도 모두 넣는다(Profile.fields required). {@code
  * friendNotificationReceive}· {@code friendSharePromptedAt}은 1.2.0 선택 필드다(014 data-model 7절).
+ * {@code heightCm}·{@code sex}는 1.3.0 선택 필드다(data-model 2절).
  */
 public record ProfileFields(
     String nickname,
@@ -27,7 +28,9 @@ public record ProfileFields(
     List<Integer> notificationDays,
     boolean friendNotificationPublic,
     boolean friendNotificationReceive,
-    @Nullable Instant friendSharePromptedAt) {
+    @Nullable Instant friendSharePromptedAt,
+    @Nullable Double heightCm,
+    @Nullable String sex) {
   public ProfileFields {
     notificationDays = List.copyOf(notificationDays);
   }
