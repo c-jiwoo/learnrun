@@ -366,8 +366,9 @@ internal enum class RunView {
     LOST,
 }
 
-// 목표가 있는 기록 달리기에서 아직 목표를 채우지 않았으면 끝내기 전에 한 번 더 묻는다.
-private fun needsEndConfirm(snapshot: RunSessionSnapshot): Boolean =
+// 목표가 있는 달리기에서 아직 목표를 채우지 않았으면 끝내기 전에 한 번 더 묻는다(006 FR-040).
+// 첫 측정·재측정도 실수로 측정을 날리지 않게 묻는다. 인터벌은 007의 종료 규칙을 따라 묻지 않는다.
+internal fun needsEndConfirm(snapshot: RunSessionSnapshot): Boolean =
     snapshot.kind != RunKind.INTERVAL && snapshot.remaining != null && !snapshot.goalCompleted
 
 @Composable
@@ -408,7 +409,7 @@ private fun RunBody(
                     }
 
                     RunView.END -> {
-                        EndConfirmCard(streak, values)
+                        EndConfirmCard(snapshot, streak)
                     }
 
                     RunView.LOST -> {
@@ -490,7 +491,7 @@ private fun LiveCards(
     val paused = snapshot.state == RunSessionState.PAUSED
     if (paused && !interval) {
         PausedCard(snapshot, streak, values)
-        PausedNotice(snapshot, values)
+        PausedNotice(snapshot, streak, values)
         StatsCard(pausedStats(snapshot))
         return
     }
