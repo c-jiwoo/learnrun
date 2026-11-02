@@ -29,6 +29,7 @@ import com.learnrun.core.domain.model.run.TrackingSupplementGroup
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.port.StageRepository
+import com.learnrun.core.domain.report.PendingReportFinalizer
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.tracking.FinishReason
 import com.learnrun.core.domain.tracking.GuidanceRequest
@@ -120,6 +121,8 @@ class SimulatorSession(
     private val fatigueSignals: Flow<FatigueSignal> = emptyFlow(),
     /** 판정용 종료 기록을 읽는다. 없으면 record 항목은 판정 불가다. */
     private val runs: RunRepository? = null,
+    /** 009 결과 확정. 결과 화면이 열려 있지 않아도 실행이 끝나면 가상 입력을 걷기 전에 부른다(FR-038). */
+    private val finalizer: PendingReportFinalizer? = null,
     /** 반영 모드에 필요한 것. 없으면 반영 모드로 시작하지 않는다. */
     private val reflect: ReflectSupport? = null,
     /** 시작한 엔진이 첫 가상 대기를 걸 때까지 기다리는 상한(실제 ms). 엔진 없는 테스트는 0이다. */
@@ -923,12 +926,15 @@ class SimulatorSession(
             statusFlow.update { it.copy(state = state, virtualAtMs = run.timeline.nowMs, judgement = judgement) }
         }
 
-    // 종료 기록에 GAP 보충이 생길 때까지 기다린다. 기록 저장소가 없거나 상한을 넘기면 기다리지 않고 넘어간다.
+    /**
+     * 009 결과 확정을 시작하고 종료 기록에 GAP 보충이 생길 때까지 기다린다. 결과 화면이 확정을 이미 시작했으면 그 처리를 함께 기다린다.
+     * 확정기·기록 저장소가 없거나 상한을 넘기면 기다리지 않고 넘어간다. 확정은 앱 범위에서 계속된다.
+     */
     private suspend fun awaitGapStored(run: Active) {
         val id = run.runId ?: return
-        val repository = runs ?: return
         withTimeoutOrNull(FINALIZE_WAIT_MS) {
-            repository.observe(id).first { it != null && TrackingSupplementGroup.GAP in it.supplementedGroups }
+            finalizer?.let { runCatching { it.finalize(id) } }
+            runs?.observe(id)?.first { it != null && TrackingSupplementGroup.GAP in it.supplementedGroups }
         }
     }
 

@@ -25,6 +25,7 @@ import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.TrackingSupplementGroup
 import com.learnrun.core.domain.port.RunRepository
+import com.learnrun.core.domain.report.PendingReportFinalizer
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.model.ChallengeAvailability
@@ -163,6 +164,7 @@ class ReflectModeSessionTest {
         realPlans: Boolean = false,
         // 판정·결과 확정 대기용 종료 기록 저장소. 없으면 기다리지 않는다.
         runs: RunRepository? = null,
+        finalizer: PendingReportFinalizer? = null,
         checkpointAt: () -> Instant? = { null },
     ): SimulatorSession {
         val clock = FixedClock(now, java.time.ZoneId.of("Asia/Seoul"))
@@ -204,6 +206,7 @@ class ReflectModeSessionTest {
                 }
             },
             runs = runs,
+            finalizer = finalizer,
             reflect =
                 SimulatorSession.ReflectSupport(
                     backup = backup,
@@ -609,7 +612,10 @@ class ReflectModeSessionTest {
             ) {
                 override fun observe(id: RunId): Flow<RunRecord?> = record
             }
-        val session = session(runs = runs)
+        // 결과 화면이 열려 있지 않아도 세션이 확정을 시작한다. 그때 가상 입력이 아직 설치돼 있어야 DEM을 건너뛴다.
+        val finalized = mutableListOf<Pair<RunId, Boolean>>()
+        val finalizer = PendingReportFinalizer { id -> finalized += id to (SwitchableTrackingInputs.current() != null) }
+        val session = session(runs = runs, finalizer = finalizer)
         runBlocking { session.start(scenario, speed = 60, options = reflect()) }
         val runId =
             controller.starts
@@ -623,6 +629,7 @@ class ReflectModeSessionTest {
         Thread.sleep(300)
         assertNotNull(SwitchableTrackingInputs.current())
         assertEquals(State.PLAYING, session.status.value.state)
+        assertEquals(listOf(runId to true), finalized)
 
         record.value = stored.copy(supplementedGroups = setOf(TrackingSupplementGroup.GAP))
         awaitState(session, State.STOPPED)
