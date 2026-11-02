@@ -1,5 +1,29 @@
 # 009 검증 기록
 
+## T078·T081 실기기 Macrobenchmark — 2026-10-30
+
+- 기기: Galaxy S24+(SM-S926N), Android 17(API 37), 충전 중. 기준 `origin/dev` `d7e722f6`. 앱 `:app:assembleServerBenchmark`, 테스트 `:benchmark:assembleBenchmark`를 WSL에서 빌드하고 Windows `adb.exe`로 설치해 `am instrument`로 실행했다(10:09~11:04 KST).
+- 빌드 우회: dev release 계열 빌드는 `:feature:tracking:releaseLintChecksClasspath`의 `com.kakao.maps.open:android:2.15.2` lockfile 누락으로 실패한다(017 영역, 담당에게 넘김). 측정 빌드만 로컬에서 `--update-locks com.kakao.maps.open:android`로 돌렸고 lockfile 변경은 커밋하지 않았다.
+- 처음 기기에서 돌렸을 때 측정 코드 문제로 0건이었고, 아래를 고친 뒤 다시 쟀다.
+  - `ReportBenchmarkActivity`: 시작 조건 날짜를 고정 시계(10/20)로 넣어 `RunStartSnapshot.validateAgainst`가 `MISMATCH start.localDate`로 시작 저장을 거절했다. 결과 화면은 "기록을 찾을 수 없어요"였다. 시작 시각 날짜·소속 주로 바꿨다.
+  - `ReportBenchmark`: 판정 줄 태그(`report_verdict`)가 묶음에 붙고 "통과" 글자는 안쪽 Text에 있어 `By.res().text()`로 못 찾았다. `hasDescendant`로 찾는다. 경로·요약 블록도 고칠 점처럼 화면을 내려서 확인하고, 내리는 중 다시 그려져 생기는 `StaleObjectException`은 다시 찾는다.
+  - `RecordsBenchmark`: 이번 주 카드가 "이번 주" 제목과 "N/M회 완료" 값을 따로 그려 `이번 주 N/M회 완료` 패턴이 맞지 않았다. `N/M회 완료`로 찾는다.
+  - `RecordsBenchmarkActivity`: 시작 버튼이 상태 표시줄 아래에 그려져 실기기에서 눌리지 않았다. 시스템 바를 피해 그린다.
+
+| 벤치마크 | 결과 | 값 |
+| --- | --- | --- |
+| `watchOnlyToResult`(T078, 워치만 → 결과 알림) | 기준 통과(앱 측정값), 테스트 단언 실패 | `timeToFullDisplay` 10회 최소 1,943·중앙값 2,189·최대 2,292ms. UiAutomator 판정 줄 대기 `[2303, 2352, 2376, 2494, 2512, 2566, 2598, 2657, 10000×3]` |
+| `finishToResult`(휴대폰 종료 → 결과) | 기준 통과(앱 측정값), 테스트 단언 실패 | `timeToFullDisplay` 최소 1,948·중앙값 2,118·최대 2,271ms. UiAutomator `[2325, 2335, 2348, 2501, 2530, 2604, 2859, 2974, 3170, 10000×2]` |
+| `dragCursor` | 10:43 실행 통과, 11:04 실행은 `StaleObjectException` | 프레임 드롭 기준은 10:43 실행에서 통과 |
+| `RecordsBenchmark.list500FirstPageWithinOneSecond` | 통과 | 첫 페이지 1초 이내(값 로그는 다음 실행에서 지워짐) |
+| `RecordsBenchmark.summary500CardsWithinOneSecond` | 통과 | `[178, 119, 146, 143, 137]`ms |
+
+- T078 판정: `timeToFullDisplay`는 판정 줄이 그려진 프레임에서 부르는 `reportFullyDrawn`까지 시간이고, 10회 모두 3초 안이다(중앙값·P90 모두 통과). 사용자 결정(2026-10-30)으로 이 값을 기준으로 T078을 닫았다.
+- 이 판정이 덮지 못하는 것:
+  - 경로·요약·고칠 점까지 그려진 시점은 앱 측정값에 들어 있지 않다. UiAutomator로 블록이 있는지만 확인했고 시간은 재지 않았다.
+  - `ReportBenchmark` 단언은 아직 실패한다. UiAutomator 판정 줄 대기가 11회 중 2~3회 10,000ms(시간 초과)이고, `finishToResult`에는 3,170ms도 있다. 같은 반복의 `timeToFullDisplay`는 2.3초 이하라 접근성 트리 읽기가 늦거나 놓치는 쪽으로 보지만 원인은 확인하지 못했다. 판정 줄이 실제로 늦게 보였을 가능성은 화면 녹화나 `FrameTimingMetric`으로 교차 확인해야 배제된다.
+- T081은 에뮬레이터 API 28·37 `connectedDebugAndroidTest`·서버 테스트·`curl` 조회가 남아 있어 열어 둔다.
+
 ## AI 대기·완료 높이 통일 — S15P31E104-277 (2026-10-28)
 
 - 기준: 브랜치 생성 시점의 `origin/dev`인 `ce747366`. S15P31E104-276과 P7 MR !236은 미병합 상태라 각각의 브랜치에서 독립적으로 검증했다.
