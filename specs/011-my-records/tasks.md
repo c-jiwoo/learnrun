@@ -89,6 +89,12 @@ Epic: S15P31E104-217
 - [x] T032 [US1] 상세 화면·ViewModel을 만든다. 거리·총 시간·이동 시간·평균 페이스·1km 구간 페이스·걸음 수·케이던스("측정 안 됨")·칼로리("추정"), 당시 현재·선택 스테이지와 목표, "목표 페이스로 달린 시간"·통과·"판정 중", 시간 축 전체 이동/최대 연속/달성, 피드백 상태, XP 적립 내역. 진입 때 `markSeen(runId, RECORD_DETAIL)`, "그래프 보기"는 009 `ReportRoutes.metrics(runId)` (android/feature/records/src/main/kotlin/com/learnrun/feature/records/detail/RecordDetailScreen.kt, RecordDetailViewModel.kt)
 - [x] T033 [US1] 체감 강도 후속 입력을 만든다. 009 `updatePerceivedExertion`만 호출하고 판정·승급·사다리 선택은 다시 계산하지 않는다. 무효 측정은 입력을 요구하지 않고, 유효 측정의 미완료 사다리 선택은 003으로 이어 준다 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/detail/PerceivedExertionInput.kt)
 
+### 판정 표시 맞춤 (2026-11-02, DEC-011-10)
+
+- [ ] T104 [US1] 기록 탭 판정을 결과 화면 기준으로 고르는 규칙과 단위 테스트 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/RecordVerdict.kt) (S15P31E104-407)
+- [ ] T105 [US1] 목록 query가 007 인터벌 통과를 함께 읽어 `RecordListItem.verdict`를 채우고, 목록 배지를 통과·실패·판정 중으로 바꾼다. 기록 도전·유지·인터벌·측정별 Room 테스트와 UI 테스트를 더한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsDao.kt, android/feature/records/src/main/kotlin/com/learnrun/feature/records/list/RecordsListScreen.kt) (S15P31E104-407)
+- [ ] T106 [US1] 상세 머리 배지와 판정 줄을 `RecordDetail.verdict`로 바꾸고 004 승급 반영을 "승급함"·"승급 안 함"·"승급 대상 아님" 승급 줄로 분리한다. 성장세의 "판정 대상 아님"도 지우고 문구는 strings에 둔다. 종류별 UI 테스트를 더한다 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/detail/RecordDetailScreen.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordDetailAssembler.kt) (S15P31E104-407)
+
 **Checkpoint**: fakeDebug에서 목록·상세가 독립적으로 동작한다. 이 상태가 MVP다.
 
 **연결 확인 (2026-10-27)**: T031은 012의 실제 누적 XP·연속 기록과 004 주간 안내를 읽는다. T032는 012의 저장된 run별 XP를 `RecordXpReader`로 읽고, 009의 실제 `ReportRoutes.metrics(runId)`로 이동한다. Room 저장·보충·계정 전환과 상세→그래프→동일 상세 복귀를 검증했다. 실행 결과와 한계는 [verification.md](verification.md)에 남겼다.
