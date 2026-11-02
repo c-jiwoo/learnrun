@@ -9,6 +9,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -42,11 +43,28 @@ fun LineChart(
     showMarkers: Boolean = true,
     describePoints: Boolean = true,
     plotStart: Dp = 0.dp,
+    interruptions: List<ChartInterruption> = emptyList(),
     overlay: @Composable BoxScope.(ChartPlot) -> Unit = {},
 ) {
     require(series.map { it.key }.distinct().size == series.size) { "계열 key는 중복될 수 없다" }
     val colors = LearnRunTheme.colors
     val sizes = LearnRunTheme.sizes
+    val spacing = LearnRunTheme.spacing
+    val allXBands =
+        remember(xBands, interruptions) {
+            val remaining =
+                xBands.filterNot { band ->
+                    band.color == ChartBandColor.MUTED &&
+                        interruptions.any {
+                            it.kind == ChartInterruptionKind.PAUSED && it.start <= band.start && it.end >= band.end
+                        }
+                }
+            remaining +
+                interruptions.map { interruption ->
+                    val color = if (interruption.kind == ChartInterruptionKind.PAUSED) ChartBandColor.MUTED else ChartBandColor.CAUTION
+                    ChartXBand(interruption.start, interruption.end, color)
+                }
+        }
     val names = markerNames()
     val points = series.flatMap { it.points }.filter { it.y != null }
     val xRange = xAxis.range ?: chartRange(series.flatMap { it.points }.map { it.x })
@@ -82,7 +100,7 @@ fun LineChart(
             val geometry = cache.geometry(plot)
             this[ChartSemantics.PointCount] = geometry.points.size
             this[ChartSemantics.SegmentCount] = geometry.segments.size
-            this[ChartSemantics.XBandCount] = xBands.size
+            this[ChartSemantics.XBandCount] = allXBands.size
             this[ChartSemantics.YBandCount] = yBands.size
         },
         overlay = { plot ->
@@ -110,11 +128,13 @@ fun LineChart(
     ) { plot ->
         clipRect(plot.bounds.left, plot.bounds.top, plot.bounds.right, plot.bounds.bottom) {
             yBands.forEach { band ->
-                val top = plot.position(plot.xRange.min, band.max).y
-                val bottom = plot.position(plot.xRange.min, band.min).y
+                val first = plot.position(plot.xRange.min, band.max).y
+                val last = plot.position(plot.xRange.min, band.min).y
+                val top = minOf(first, last)
+                val bottom = maxOf(first, last)
                 drawRect(band.color.resolve(colors), Offset(plot.bounds.left, top), Size(plot.bounds.width, bottom - top))
             }
-            xBands.forEach { band ->
+            allXBands.forEach { band ->
                 val left = plot.position(band.start, plot.yRange.min).x
                 val right = plot.position(band.end, plot.yRange.min).x
                 drawRect(band.color.resolve(colors), Offset(left, plot.bounds.top), Size(right - left, plot.bounds.height))
@@ -122,9 +142,33 @@ fun LineChart(
         }
         val geometry = cache.geometry(plot)
         val radius = sizes.chartMarker.toPx() / 2
-        clipRect(plot.bounds.left - radius, plot.bounds.top - radius, plot.bounds.right + radius, plot.bounds.bottom + radius) {
+        // 지표 선에는 마커 여유 영역을 적용하지 않아 축 밖으로 선이 새지 않게 한다.
+        val overflow = if (showMarkers) radius else 0f
+        clipRect(plot.bounds.left - overflow, plot.bounds.top - overflow, plot.bounds.right + overflow, plot.bounds.bottom + overflow) {
             val stroke = Stroke(sizes.chartStroke.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
             cache.paths(plot).forEach { (color, path) -> drawPath(path, color.resolve(colors), style = stroke) }
+            interruptions.filter { it.canDrawBridge }.forEach { interruption ->
+                val from = interruption.bridgeStart
+                val to = interruption.bridgeEnd
+                if (from?.y != null && to?.y != null) {
+                    val a = plot.position(from.x, from.y)
+                    val b = plot.position(to.x, to.y)
+                    val length = (b - a).getDistance()
+                    if (length <= 0f) return@forEach
+                    // 짧은 공백에도 대시 3개와 빈 간격 2개가 들어가도록 패턴을 줄인다.
+                    val dashLength = minOf(spacing.xs.toPx(), length / 5f)
+                    val width = sizes.chartGapStroke.toPx()
+                    val dash =
+                        Stroke(width, cap = StrokeCap.Butt, pathEffect = PathEffect.dashPathEffect(floatArrayOf(dashLength, dashLength)))
+                    val path =
+                        Path().apply {
+                            moveTo(a.x, a.y)
+                            lineTo(b.x, b.y)
+                        }
+                    drawPath(path, colors.surface, style = Stroke(width + spacing.xxs.toPx(), cap = StrokeCap.Butt))
+                    drawPath(path, colors.cautionText, style = dash)
+                }
+            }
             if (!showMarkers) return@clipRect
             geometry.points.forEach { drawn ->
                 val center = drawn.position
@@ -177,18 +221,7 @@ private class LineCache(
     private fun update(plot: ChartPlot) {
         if (plot == this.plot) return
         geometry = lineGeometry(series, plot)
-        paths =
-            geometry.segments.groupBy { it.color }.map { (color, segments) ->
-                color to
-                    Path().apply {
-                        var last: Offset? = null
-                        segments.forEach {
-                            if (it.from != last) moveTo(it.from.x, it.from.y)
-                            lineTo(it.to.x, it.to.y)
-                            last = it.to
-                        }
-                    }
-            }
+        paths = chartPaths(series, plot)
         this.plot = plot
     }
 }

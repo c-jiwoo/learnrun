@@ -110,7 +110,9 @@ data class LearnRunSizeScale(
     val routeLine: Dp = 4.dp,
     val routeMarker: Dp = 12.dp,
     val chartHeight: Dp = 200.dp,
+    val chartNoticeWidth: Dp = 240.dp,
     val chartStroke: Dp = 2.dp,
+    val chartGapStroke: Dp = 3.dp,
     val chartMarker: Dp = 8.dp,
     // 011 기록: 누적 거리 그림 높이, 기록 상세 머리 섬 칸 높이, 이번 주 달린 날 블록 크기.
     val recordScene: Dp = 230.dp,

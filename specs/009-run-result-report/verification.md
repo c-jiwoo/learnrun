@@ -92,3 +92,108 @@
 
 - 남는 문제: 다른 기기·재설치 기기의 Room에 미종료 run 행이 계속 남는다. 화면에는 나오지 않지만 정리되지 않는다.
 - 결정(001 담당): 서버가 24시간 뒤 만료로 표시하고, 기기는 보낼 행이 없으면 로컬에서 지운다(001 T179·T180, S15P31E104-264). research 15절 참고.
+
+
+## T094 그래프 측정 공백·일시정지 구분 — 2026-10-30 (S15P31E104-386)
+
+- 기준: origin/dev `e6730f0a7`, 브랜치 `feat/S15P31E104-386`. 기존 로컬 설정·문서 변경은 보존하고 이번 커밋에서 제외했다.
+- 원본 Series와 저장 스키마는 유지한다. 공백·정지 구간은 별도 표시 모델로 나누며 정지가 겹치면 정지를 우선한다. 실제 측정점이 양쪽에 있을 때만 점선을 그린다. 정상 구간의 cubic 제어점은 양 끝 측정값 범위 안에 두고, 기본 성장세 차트는 직선을 유지한다.
+- 검증: `:core:designsystem:testDebugUnitTest --tests '*chart.*'`, `:feature:report:testDebugUnitTest --tests '*MetricChartMappingTest' --tests '*MetricDetailScreenTest'`, designsystem·report·app `ktlintCheck`, `:app:assembleFakeDebug` 성공. 테스트 합계: 28개, 실패 0개. 측정 공백·정지 중첩, 한쪽 끝값 없음, 정상 지표 유지, 심박 보충, 급격한 반전·불규칙한 간격의 곡선 범위와 커서 안내를 검증했다.
+- 에뮬레이터 `emulator-5554`: 기존 10분 기록에서 3:50–4:03 측정 끊김 13초를 확인했다. 3:53을 누르면 페이스·GAP은 값 없음·측정 끊김 사유, 케이던스는 167 spm을 표시했다.
+- debug 갤러리의 새 상태 `측정 끊김·일시정지`: 측정 공백 3:50–4:03, 일시정지 6:00–6:30을 함께 표시한다. 6:17을 누르면 값 없음·일시정지 사유, 회색 정지 띠와 pause 아이콘을 확인했다. 에뮬레이터에는 이 비교 화면을 열어 뒀다.
+- 기존 설치본과 저장소의 debug 서명이 달라 APK 사본을 기존 로컬 debug 키로 서명해 `adb install -r`로 설치했다. 앱 삭제·데이터 초기화 없이 테스트 기록을 보존했다. 빌드 설정과 저장소 keystore는 변경하지 않았다.
+- Figma MCP가 없어 238:2 원본 대조는 하지 못했다. 사용자 승인 내용·DESIGN.md·기존 차트를 기준으로 구현했다. 픽셀 일치·실기기·CI 검증은 하지 않았다.
+
+
+## T095 짧은 페이스 변화 보존 — 2026-10-30 (S15P31E104-388)
+
+- 표시용 paceSmoothingMs를 10,000ms에서 5,000ms로 줄이고 shared 규칙 버전을 report-1.0.1로 올렸다. 판정용 시간 창과 통과 기준은 유지한다. 기존 저장 기록은 수정하지 않으며 재열람 시 표시 시계열만 다시 만든다.
+- 곡선 자체는 측정점을 통과하는 기존 보간을 유지한다. 데이터가 완만했던 비교 표본은 1초 간격의 작은 변동과 짧은 가속·감속을 포함하도록 바꾸고 가상 데이터임을 화면에 표시한다. 실제 기록에 인위적인 변동은 추가하지 않는다.
+- core:domain의 report 패키지 전체와 feature:report의 Metric 테스트 218개가 통과했다. 5초 가속이 10초 평균보다 선명하게 유지되고 5초 후 원래 페이스로 복귀하는지 검증했다. domain·report·app ktlintCheck와 assembleFakeDebug도 성공했다.
+- emulator-5554에 기존 local debug 키로 APK 사본을 서명해 업데이트 설치했다. 기존 기록을 유지했고 갤러리의 '짧은 페이스 변화·끊김·정지'를 열어 큰 추세 사이 짧은 변화, 공백 점선과 정지 구간을 확인했다. 비교용 가상 데이터 화면을 열어 뒀다.
+- Figma MCP가 없어 238:2 원본 대조는 하지 못했다. 기존 토큰과 구조를 유지했다.
+
+## T096 고도 곡선 기준 가상 표본 — 2026-10-30 (S15P31E104-389)
+
+- 기존 1초 간격·600점 미만은 유지하고, 페이스·GAP·케이던스·심박의 빠른 잔진동을 고도와 비슷한 주기로 줄였다. 가속·감속은 cosine 형태로 양 끝 기울기를 0으로 맞췄다. 실제 측정값·5초 표시 평균·공용 곡선 알고리즘은 유지했다.
+- app ktlintCheck와 assembleFakeDebug가 성공했다. debug 표본만 바뀌어 새 단위 테스트는 추가하지 않았다. emulator-5554에서 페이스와 고도를 비교해 둥근 굴곡과 측정 공백·정지 표현을 확인했다. 가상 표본임을 화면에 표시한다.
+
+## T097 실제 기록 표시선 보정 — 2026-11-01 (S15P31E104-390)
+
+- 실제 Room 기록을 여는 MetricDetailScreen의 공통 매핑에 적용했다. 가상 표본뿐 아니라 결과·내 기록 상세에서 같은 경로를 쓴다.
+- 처리 순서: 기존 5초 페이스 지표 계산 → 원본 raw 보존·LTTB 표시 시각 선정 → 측정 공백·일시정지 경계 분리 → 각 표시 시각에서 ±15초 원본 지표를 sigma 5초 Gaussian으로 시간 가중 평균 → 정상 구간 cubic 곡선 표시. 불규칙한 수집 간격은 이웃 시각 간격으로 가중하며, 점 수 상한 600과 표시 시각을 유지한다.
+- 표시값만 새 Series.display에 넣는다. 커서·요약·판정·저장에는 보정 전 지표를 쓴다. 화면에 선택 수치가 보정 전 값임을 안내한다. 측정 공백은 점선, 일시정지는 선을 잇지 않는 별도 상태다.
+- 최신 origin/dev f65479abc 병합 후 core:domain report 테스트 211개, feature:report Metric 테스트 14개, designsystem chart 테스트 17개, 합계 242개 실패·건너뜀 0. domain·designsystem·report·app ktlintCheck, domain lint·designsystem/report lintDebug·app lintFakeDebug, assembleFakeDebug 성공. 전체 저장소 테스트를 실행한 것은 아니다.
+- emulator-5554의 같은 10분 기록(거리 1.33km)을 업데이트 전후 실제 기록 경로로 열어 캡처했다. 원본 route 601개·cadence 107개·heart 0개·pause 0개·segment 1개의 전후 SHA-256이 같다: `905ad32d8aad1584d46ae3a035f8e4f3fd4454f44aebf3326699fd6b349915eb`. DB·좌표 원문은 첨부하지 않는다.
+- 전후 비교 기준은 가상 표본 조정까지 들어간 7667da1f2의 실제 기록 화면과 이번 표시선 보정 화면이다. 최초 선 보간 이전의 UI 비교로 해석하지 않는다. 실제 기록의 시작 저속 구간은 y축에 계속 포함되므로 가상 표본처럼 같은 진폭이 나오지는 않는다.
+- APK 사본을 기존 설치본의 로컬 debug 키로 서명해 업데이트했다. 앱 제거·데이터 초기화·저장소 서명 설정 변경은 하지 않았다. Figma MCP 미연결로 원본 픽셀 대조와 실기기 검증은 하지 않았다.
+
+## T098 결과 그래프 GPS 유효성 — 2026-11-02 (S15P31E104-391)
+
+- 원인: RunEngine은 LocationFilter의 store/counted를 구분해 정확도 불량 점을 저장하되 누적 거리에서 제외했다. 결과 ChartSeriesBuilder는 저장 좌표를 바로 RouteTimeline에 넣어 해당 점을 거리로 다시 계산할 수 있었다.
+- 수정: ChartRouteValidator가 같은 LocationFilter와 TrackingRuleConfig를 재사용한 계산용 Tracking 복사본을 만든다. 정확도 불량·위치 점프·동일/역행 시각을 제외하고, 중단 경계에서 기준점을 분리한다. 유효점 사이가 10초를 넘거나 중단 경계를 가로질러 경계의 측정이 없으면 계산용 단절을 추가한다. 긴 공백의 거리는 페이스뿐 아니라 누적 거리에서도 제외한다.
+- 적용 범위: 그래프 페이스·GAP·고도 거리축·첫 1km 띠. 기존 UI·곡선 보정·센서 입력과 저장 원본·확정 요약·판정·실시간 코칭은 변경하지 않는다. Series.raw와 커서는 유효 경로로 계산한 지표를 사용하고 표시선 보정은 그 뒤에 적용한다.
+- 회귀: 0m→정확도 40m인 50m→6m를 실시간과 결과 모두 6m(333.33초/km)로 계산한다. 기존 단순 좌표 연결은 94m였다. 새 테스트 8개가 정확도 경계·위치 점프·긴 불량 구간 51m 미연결·신호/앱 공백·정지 복구·측정 없는 중단 경계·고도 거리축·첫 1km·원본 불변을 검증한다.
+- 최종 명령: core:domain test의 report 전체와 LocationFilterTest 226개, feature:report Metric 14개, 합계 240개 실패·건너뜀 0. domain/report ktlintCheck, domain lint, report lintDebug, app lintFakeDebug, assembleFakeDebug 성공. 전체 저장소 테스트는 실행하지 않았다.
+- emulator-5554 업데이트 설치 후 기존 10분·1.33km 실제 기록의 그래프 열림과 원본 측정 SHA-256 `905ad32d8aad1584d46ae3a035f8e4f3fd4454f44aebf3326699fd6b349915eb` 유지 확인. 유효점 기준 공백 안내는 3:50–4:03(13초)에서 3:49–4:03(14초)로 재산정됐다. 앱 삭제·데이터 초기화는 하지 않았다. 오류 재현 수치는 단위 테스트로 검증했으며 이 실제 기록 캡처를 94m 오류 재현 사례라고 주장하지 않는다.
+- 한계: 실시간은 기기 속도 EMA, 결과는 좌표 기반 지표여서 매 순간 숫자가 같지는 않다. 저장 기록에 Doppler 속도·원래 단조 시각이 없어 저장 시각·기록된 중단 구간으로 재구성한다. 기존 DEM 프로필·확정 판정은 재생성하지 않는다.
+
+## T099 페이스·GAP 주요 변화 축 — 2026-11-02 (S15P31E104-392)
+
+- 원인은 곡선 미적용이 아니라 시작 저속값을 포함한 전체 min/max y축이었다. 유효 지표와 곡선을 유지한 채 시간 가중 주요 범위를 선택적으로 확대하고, 축 밖 안내와 전체 범위 전환을 제공했다.
+- PaceChartViewportTest 5개 + 기존 Metric 테스트 14개 = 19개 실패·건너뜀 0. feature:report ktlintCheck·lintDebug, app lintFakeDebug, assembleFakeDebug 성공. 정상 지속 구간·원본 커서·다른 지표·공백을 보존하고 밀집 표본 수 대신 경과 시간으로 축을 계산함을 검증했다.
+- emulator-5554의 동일 10분·1.33km 실제 기록: 전체 범위는 6분45초~23분18초/km로 변화가 눌렸으나 확대 범위는 6분40초~8분27초/km로 굴곡이 읽힌다. 전체 범위 토글을 켜고 끄며 두 축이 왕복하고 측정 끊김 3:49–4:03 안내와 시간축이 유지되는 것을 확인했다. 확대 상태로 열어 두었다.
+- 같은 최신 APK·같은 기록에서 확대/전체 화면을 캡처했다. 원본 지표·센서·판정·저장 값을 변경하거나 가상의 굴곡을 추가하지 않았다. 전체 저장소 테스트·실기기·Figma 픽셀 대조는 하지 않았다.
+
+## T100 짧은 점선·배경 정리 — 2026-11-02 (S15P31E104-393)
+
+- 사용자가 요청한 실선 모양과 축은 그대로 두었다. SmoothChartPath·ChartDisplaySmoother·PaceChartViewport·ChartSeriesBuilder의 변경 없음도 diff로 확인했다. 점선 bridge의 양 끝 위치와 데이터는 유지하고 cautionText·3dp·Butt cap·길이 대응 패턴·surface 바탕선만 변경했다.
+- 처음 1km의 연한 회청색 세로 띠와 목표 페이스의 파란 가로 띠/범례를 009 표시 매핑에서 제거했다. 원본 Band·목표·계산은 유지했다. 측정 끊김/정지/피로/맞바람/인터벌 상태와 카드 내부 실제 상태 범례는 유지했다.
+- designsystem chart 18개 + report Metric/PaceChartViewport 20개 = 총 38개 실패·건너뜀 0. native pixel 테스트에서 짧은 연결선의 대비색과 대시-공백-대시가 보임을 검증했다. report UI 테스트는 y 배경 0·시간 띠의 처음1km 제외와 기존 상태 띠/커서를 확인했다. designsystem/report ktlintCheck·lintDebug, app lintFakeDebug, assembleFakeDebug 성공. 기기 instrumentation 전체·저장소 전체 테스트는 실행하지 않았다.
+- emulator-5554의 기존 10분·1.33km 실제 기록: 흰 plot 배경, 동일한 6분40초~8분27초/km 축·실선 굴곡, 3:49–4:03의 주황 점선과 노란 띠·14초 안내 확인. 앱 삭제/데이터 초기화 없이 업데이트 설치했고 새 화면을 열어 두었다.
+
+## T101 페이스·GAP y축 반전 — 2026-11-02 (S15P31E104-394)
+
+- 범위와 원본 지표는 유지하고 ChartAxis.reversed→ChartPlot.yReversed로 y 투영만 반전했다. 페이스·GAP은 true, 나머지는 기본 false다. 눈금·실선·주황 점선이 함께 대칭이며, y 띠는 두 경계 좌표를 정렬해 그린다. 지표·곡선 보정·표시 축 산출·배경 필터 파일의 변경 없음도 diff로 확인했다.
+- designsystem chart 20개 + report Metric/PaceChartViewport 20개 = 총 40개 실패·건너뜀 0. geometry 테스트는 같은 범위·x·y 중심 대칭과 범위 밖 초기값이 아래로 나감을 확인했다. native pixel 테스트는 같은 계열 캐시에서 방향 변경 후 선과 y 띠의 재투영을 확인했다. 처음에는 띠 경계 픽셀을 읽어 표본을 띠 내부로 조정한 뒤 최종 대상을 재실행했다. report UI는 페이스/GAP true·케이던스 false와 기존 커서를 검증했다. designsystem/report ktlintCheck·lintDebug, app lintFakeDebug, assembleFakeDebug 성공.
+- emulator-5554의 동일 10분·1.33km 실제 기록: 확대 범위는 그대로 6분40초~8분27초/km이고 위 6분40초·가운데 7분34초·아래 8분27초로 표시된다. 전체 범위도 기존 6분45초~23분18초/km를 유지한 채 방향만 바뀐다. 흰 배경·주황 점선·14초 공백·케이던스 방향을 유지했다. 확대 상태를 열어 두었다.
+- 임의의 0 페이스 점은 넣지 않았다. 저장 값·판정·필터·평활화는 수정하지 않았고 앱 삭제·데이터 초기화도 하지 않았다. 전체 저장소 테스트·실기기 instrumentation·Figma 원본 대조는 하지 않았다.
+
+## T102 시간 창·선택형 안내 — 2026-11-02 (S15P31E104-397)
+
+- 사용자가 확인한 HTML을 실제 결과·기록 상세의 공통 MetricDetailScreen에 적용했다. 한 줄 5분·10분 LearnRunSwitch와 현재 시간 구간만 표시한다. 세로축 전체 범위 토글·상시 범례·상세 목록·커서 안내 카드는 제거하고, 사용법·보정 설명은 상단 정보 키에서 선택해서 연다.
+- 기본 10분(짧은 기록은 전체 길이) 창을 모든 지표가 공유한다. 가로 드래그는 시간 이동, 길게 누른 뒤 드래그는 원본 값 탐색, 세로 드래그는 화면 스크롤이다. 기간 변경·시간 이동은 선택을 해제한다. 짧은 공백의 터치 폭을 보장하고 선택한 카드에만 닫을 수 있는 안내를 겹쳐 표시한다. 숫자가 없으면 표시용 `—`를 쓰며 0을 원본에 넣지 않는다.
+- 원본 전체에서 기존 ±15초·sigma 5초 시간 가중 보정을 한 번 준비하고 보이는 구간에서 LTTB로 600점 이하를 다시 고른다. 창 경계 양쪽 이웃을 남기고 공백·일시정지를 넘지 않는다. 전체 기록에서 산출한 y축 범위와 반전 방향은 고정한다. 저장·거리·페이스 계산·판정은 변경하지 않는다.
+- ChartTimeWindow 2 + ChartWindowInteraction 4 + 기존 SyncedMetricCharts 2 + ChartWindowSeries 2 + ChartDisplaySmoother 6 + ChartSeriesBuilder 21 + MetricDetailScreen 7 + MetricChartMapping 6 = 50개, 실패·오류 0. 2시간 기록의 구간별 밀도·원본 동일 객체·공백·창 경계·양 끝 clamp, 선택 안내 단일 표시·닫기·위치 불변·스위치·가로/세로/길게 누르기를 검증했다. 안내 문구를 줄인 뒤 해당 상호작용 4개와 화면 7개를 재실행했다.
+- designsystem/domain/report/app ktlintCheck, designsystem/report lintDebug, assembleFakeDebug 성공. Android lint는 오류 0이며 기존 경고가 남아 있다. 전체 저장소 테스트·프레임 성능 벤치마크·실기기 instrumentation은 실행하지 않았다.
+- emulator-5554에서 기존 10분·1.33km 기록을 그대로 열어 기존 6분40초~8분27초/km 축·곡선·주황 점선·3:49–4:03 공백을 확인했다. 5분 전환 뒤 가로 이동하여 4:53–9:53을 표시하고 지표가 함께 이동했다. 별도 debug 45분 표본에서 25:40–35:40까지 이동함을 확인했다. 가상 공백은 실제 기록에 삽입하지 않았다.
+- 기존 설치는 로컬 debug 인증서를 써서 저장소 공용 키로 만든 APK의 업데이트가 처음 거절됐다. 공개 인증서 지문이 일치하는 로컬 debug 키로 APK 사본만 재서명해 `adb install -r`로 설치했다. 저장소 서명 설정·기존 기록·앱 데이터는 보존했다.
+
+## T103 선택 안내 카드 디자인 — 2026-11-02 (S15P31E104-399)
+
+- 작업 시작 시 이미 있던 띠 옆 말풍선 배치·짧은 문구 수정 방향을 유지하고, surface 흰 면·inset 18dp 반경·cardLip·option 그림자·최대 240dp 폭으로 정리했다. 상태 아이콘은 노란/회색 작은 타일, 제목은 labelSmall, 시각·지속 시간과 설명은 caption으로 구분한다. 큰 X 대신 iconSmall을 쓰고 실제 닫기 영역은 touchTarget 48dp를 확보한다.
+- 차트 내부 clip에서 설명이 잘리지 않도록 Popup 층에 표시한다. 선택 띠 위치를 기준으로 좌우 공간을 고르고 화면 가장자리에서 보정한다. 차트 좌표·아래 카드·공백·원본 수치·곡선은 바꾸지 않는다. 정상·정지·큰 글씨 Preview를 추가했다.
+- ChartNoticeDesignTest 2 + ChartWindowInteractionTest 4 + MetricDetailScreenTest 7 = 13개 통과, 실패·오류 0. 280dp 컨테이너·글꼴 1.5배에서 설명이 카드 안에 있고 닫기 영역이 48dp 이상임을 확인했다. 좌우 화면 끝·LTR/RTL의 위치 제한, 선택 단일 표시·닫기·차트 위치 불변·원본 수치·제스처를 검증했다.
+- designsystem/report ktlintCheck·lintDebug 성공(Android lint 오류 0, 기존 경고 유지). 저장소 전체 테스트·프레임 벤치마크는 실행하지 않았다.
+- assembleFakeDebug 성공. emulator-5554의 동일 10분·1.33km 실제 기록에서 GAP의 3:49–4:03 측정 끊김을 열어 새 흰 카드·노란 상태 아이콘·작은 닫기 키·문구 전체 표시를 확인했다. 닫기 키 동작 후 다시 열어 두었고 전후 캡처를 MR에 첨부했다. 기존 기록·앱 데이터는 업데이트 설치로 보존했다.
+
+## T104 선택 안내 그래프 중앙 고정 — 2026-11-02 (S15P31E104-400)
+
+- 안내 위치는 측정 끊김 시작·끝이나 선택 시각 대신 선택한 그래프 plot의 중심을 기준으로 계산한다. 그래프가 화면 위·아래 어디에 있든 해당 그래프 안의 가운데에 표시하며 전체 화면 중앙을 사용하지 않는다. T103 카드·아이콘·문구·닫기·큰 글씨 대응은 유지한다.
+- ChartNoticeDesignTest 2 + ChartWindowInteractionTest 4 + MetricDetailScreenTest 7 = 13개 통과. 서로 다른 화면 높이에 있는 그래프의 plot 중앙에 안내 중심이 맞는지 LTR/RTL로 단언했고, 큰 글씨·닫기·제스처 회귀도 확인했다. designsystem ktlintCheck·lintDebug, assembleFakeDebug 성공.
+- emulator-5554의 같은 실제 기록에서 페이스와 GAP를 각각 선택해 해당 plot 중앙에 뜨는 것을 캡처했다. 5분 창을 1:02–6:02로 이동해 끊김이 오른쪽으로 옮겨져도 GAP 안내는 그래프 중앙에 유지됨을 확인했다. 전체 화면 중앙 배치는 사용하지 않는다.
+
+## T105 지표 선의 축 바깥 노출 제한 — 2026-11-02 (S15P31E104-402)
+
+- 원인은 마커 반지름만큼 확장한 clip 영역이 `showMarkers=false` 지표 그래프에도 적용된 것이었다. 점을 숨긴 차트는 plot 경계 그대로 실선·곡선·점선을 잘라 그리며 점을 표시하는 기존 공용 차트는 마커 여유를 유지한다. 데이터·축 범위·보간·선 두께는 바꾸지 않는다.
+- LineChartOptions 픽셀 테스트에 x/y 범위를 넘는 가로·세로 선을 넣어 네 경계 밖에 지표 색 픽셀이 없고 안쪽 선은 남는지 검증했다. LineChartOptions 6 + Charts 6 + SyncedMetricCharts 2 + ChartNoticeDesign 2 + ChartWindowInteraction 4 + MetricDetailScreen 7 = 27개 통과, 실패·오류 0. 기존 마커 표시·띠·점선·축 반전과 그래프 내 중앙 안내·닫기·원본 조회도 회귀 검증했다.
+- designsystem ktlintCheck·lintDebug, assembleFakeDebug 성공. emulator-5554에서 실제 기록의 5분 창(1:02–6:02)을 확인해 페이스·GAP·케이던스 선이 세로축 왼쪽으로 새지 않음을 확인했다. 저장 원본·앱 데이터는 유지했고 최종 APK를 업데이트 설치했다.
+
+## T106 점선 없는 공백의 안내 오류 — 2026-11-02 (S15P31E104-404)
+
+- 앞쪽 공백 이외의 MISSING을 모두 점선 문구로 표시하던 오류를 수정했다. 기존 매핑은 연결하지 않을 때 bridge 양 끝을 모두 null로 반환하므로 null만으로 시작·끝·정지 인접 공백을 구별할 수 없었다.
+- ChartGapPosition으로 원본 raw의 측정 시작·끝에 대한 공백 위치를 보존한다. 표시 창이 줄거나 정지로 공백이 나뉘어도 이 정보를 유지한다. ChartInterruption.canDrawBridge를 렌더러와 안내에서 함께 사용하며, 양쪽 유효한 값·서로 다른 좌표가 있을 때만 점선 문구를 사용한다.
+- 연결이 없으면 첫 측정 전·마지막 측정 후·선을 잇지 않는 중간 공백으로 안내를 구분한다. 기존 trailing 문구를 실제로 사용하고 정지는 우선한다. 카드 모양·그래프 중앙 위치·저장 원본·거리·페이스 계산은 변경하지 않는다.
+- ChartNoticeDesign 3 + ChartWindowInteraction 4 + LineChartOptions 6 + SyncedMetricCharts 2 + MetricChartMapping 9 + MetricDetailScreen 7 = 31개 통과, 실패·오류 0. UI는 연결 가능한 공백·앞/뒤 공백·정지 인접 중간 공백·한쪽만 있는 연결값·null y·같은 좌표·일시정지·위치 불명 공백 9가지의 실제 문구를 검증했다. 매핑 테스트는 뒤쪽 공백·정지로 나뉜 중간/뒤쪽 공백과 raw 기준 경계 보존을 검증한다.
+- designsystem/report ktlintCheck·lintDebug, assembleFakeDebug 성공. Android lint 오류 0이며 기존 경고는 유지한다. 실기기 instrumentation·전체 저장소 테스트는 실행하지 않았다.
+- emulator-5554에 기존 debug 인증서로 APK 사본을 재서명해 `adb install -r` 업데이트 설치했다. 저장소 서명 설정·기존 기록·앱 데이터는 유지했다. 뒤쪽/정지 인접 실패 상황은 가상 기록 삽입 대신 매핑과 실제 안내 컴포넌트 테스트로 검증했다.

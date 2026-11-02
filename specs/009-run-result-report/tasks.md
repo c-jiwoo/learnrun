@@ -189,6 +189,32 @@ Epic: S15P31E104-180
 - [x] T066 [US4] 쌓인 차트와 공유 커서 구현: 확장한 `LineChart`를 지표별로 쌓고 지표별 y축, 누르기·끌기 위치를 `cursorAt` 하나로 공유, 선 `Path`는 데이터 변경 때만 생성, 커서는 `drawWithContent` 위 레이어만 다시 그림 (`android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/chart/SyncedMetricCharts.kt`)
 - [x] T067 [US4] "자세히 보기" 지표 그래프 화면 구현과 결과 화면·011 상세 진입 연결, Room 갱신 시 늦게 온 심박 구간만 다시 그림 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/charts/MetricDetailScreen.kt`)
 
+- [x] T094 [US4] 측정 공백 점선·일시정지 구분과 부드러운 곡선을 구현하고 경계·커서·심박 보충을 테스트 및 에뮬레이터로 확인한다 (`android/core/designsystem/`, `android/feature/report/`) (T064·T065·T066·T067 변경) (S15P31E104-386)
+
+- [x] T095 [US4] 페이스 표시 평균을 5초로 줄여 짧은 변화를 보존하고 1초 간격의 가속·감속 비교 표본을 추가해 검증한다 (`shared/rules/report-rules.json`, `android/core/domain/`, `android/app/src/debug/`) (T064·T094 변경) (S15P31E104-388)
+
+- [x] T096 [US4] 가상 비교 표본의 빠른 잔진동과 뾰족한 변화를 줄여 고도 수준의 둥근 굴곡으로 맞추되 1초 간격 샘플은 유지한다 (`android/app/src/debug/kotlin/com/learnrun/app/debug/RealScreenReport.kt`) (T095 변경) (S15P31E104-389)
+
+- [x] T097 [US4] 실제 기록 표시선에 구간별 시간 가중 보정을 적용하고 원본·커서·공백 경계를 검증한다. 동일 실제 기록 전후 캡처와 데이터 처리 근거를 MR에 첨부한다 (`android/core/domain/`, `android/feature/report/`) (T094 변경) (S15P31E104-390)
+
+- [x] T098 [US4] 결과 그래프 계산에 실시간 LocationFilter를 재사용해 정확도 불량·위치 점프를 제외하고 정지·신호 경계를 보존한다. 같은 입력의 실시간 채택 거리와 비교하고 MR !362에 원인·수정·검증을 기록한다 (`android/core/domain/`) (T064·T097 변경) (S15P31E104-391)
+
+- [x] T099 [US4] 시작 저속 구간에 눌린 페이스·GAP의 주요 변화 축 확대와 전체 범위 전환·범위 밖 안내를 구현하고 실제 기록 전후를 검증한다 (`android/feature/report/`) (T067·T097 변경) (S15P31E104-392)
+
+- [x] T100 [US4] 짧은 측정 공백의 점선을 강화하고 처음 1km·목표 페이스의 연한 파란 배경을 제거하며 실제 상태 띠의 카드 범례를 제공한다 (`android/core/designsystem/`, `android/feature/report/`) (T094·T067 변경) (S15P31E104-393)
+
+- [x] T101 [US4] 페이스·GAP의 y축 범위를 유지하고 작은 값이 위에 오도록 표시 방향만 반전한다. 지표·곡선·배경·점선·커서와 다른 지표 축은 유지한다 (`android/core/designsystem/`, `android/feature/report/`) (T099·T100 변경) (S15P31E104-394)
+
+- [x] T102 [US4] 5분·10분 스위치·공통 시간 이동·선택형 끊김 안내를 실제 앱에 적용한다. 원본·곡선·세로축을 유지하고 긴 기록·제스처·에뮬레이터를 검증해 MR !362에 기록한다 (T066·T067·T099·T100 변경) (S15P31E104-397)
+
+- [x] T103 [US4] 선택형 측정 끊김·정지 안내를 앱의 작은 흰 카드·상태 아이콘·타이포·간격으로 다듬고 좁은 화면·큰 글씨·닫기·차트 위치를 검증해 MR !362에 비교 캡처를 남긴다 (T102 변경) (S15P31E104-399)
+
+- [x] T104 [US4] 측정 끊김·정지 안내를 끊김 시점과 무관하게 선택한 그래프 중앙에 고정하고 위치·닫기·큰 글씨를 검증해 MR !362에 반영한다 (T103 변경) (S15P31E104-400)
+
+- [x] T105 [US4] 지표 선이 축 바깥으로 미세하게 새는 영역을 제한하고 곡선·점선·축·원본은 유지하며 픽셀 테스트와 실제 앱으로 검증한다 (T065·T100 변경) (S15P31E104-402)
+
+- [x] T106 [US4] 점선 연결 가능 여부와 안내 문구를 일치시키고 시작·끝·정지 인접 공백을 구분해 매핑·문구 회귀 테스트와 실제 앱 빌드로 검증한다 (T103 변경) (S15P31E104-404)
+
 **Checkpoint**: 결과 화면과 011 상세에서 같은 그래프가 열린다.
 
 ---
