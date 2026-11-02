@@ -17,6 +17,7 @@ import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.tracking.PaceState
 import com.learnrun.core.domain.tracking.RunSessionState
 import com.learnrun.wear.R
+import com.learnrun.wear.connection.WearStartFailure
 import com.learnrun.wear.run.WearRecoveryPrompt
 import com.learnrun.wear.run.WearRunSnapshot
 import com.learnrun.wear.run.WearRunUiState
@@ -39,6 +40,8 @@ sealed interface WearRunAction {
     data object Continue : WearRunAction
 
     data object Discard : WearRunAction
+
+    data object DismissStartFailure : WearRunAction
 }
 
 /** WATCH 단독 달리기 화면(013 US6, T041). 상태마다 한 화면이다. */
@@ -67,6 +70,34 @@ fun WearRunScreen(
                     text = stringResource(if (state.paused) R.string.run_pause else R.string.run_phone_controls),
                     style = MaterialTheme.typography.bodySmall,
                 )
+                if (state.startAckFailed) {
+                    Text(
+                        text = stringResource(R.string.run_start_ack_failed),
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+
+            is WearRunUiState.StartFailed -> {
+                Text(
+                    text = stringResource(R.string.run_start_failed_title),
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    text = stringResource(startFailureMessage(state.reason)),
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Text(
+                    text = stringResource(R.string.run_start_failed_phone_retry),
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Button(onClick = { onAction(WearRunAction.DismissStartFailure) }, modifier = Modifier.padding(top = 8.dp)) {
+                    Text(text = stringResource(R.string.run_start_failed_dismiss))
+                }
             }
 
             is WearRunUiState.NeedsLocation -> {
@@ -101,6 +132,15 @@ private fun NoPrep(pendingTransfers: Int) {
     Text(text = stringResource(R.string.run_no_prep), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
     PendingTransfers(pendingTransfers)
 }
+
+internal fun startFailureMessage(failure: WearStartFailure): Int =
+    when (failure) {
+        WearStartFailure.PERMISSION -> R.string.run_start_failed_permission
+        WearStartFailure.PREPARATION -> R.string.run_start_failed_preparation
+        WearStartFailure.CALLBACK_REGISTRATION -> R.string.run_start_failed_callback
+        WearStartFailure.SENSOR_START -> R.string.run_start_failed_sensor
+        WearStartFailure.FOREGROUND_SERVICE -> R.string.run_start_failed_service
+    }
 
 @Composable
 private fun NeedsLocation(
