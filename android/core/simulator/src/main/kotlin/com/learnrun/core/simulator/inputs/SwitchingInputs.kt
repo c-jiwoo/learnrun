@@ -1,8 +1,13 @@
 package com.learnrun.core.simulator.inputs
 
 import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.common.DomainError
+import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.model.run.ElevationProfile
 import com.learnrun.core.domain.model.run.WeatherHour
+import com.learnrun.core.domain.report.elevation.ElevationRepository
+import com.learnrun.core.domain.report.elevation.ElevationSample
 import com.learnrun.core.domain.tracking.BatteryLevels
 import com.learnrun.core.domain.tracking.LocationAvailability
 import com.learnrun.core.domain.tracking.LocationFix
@@ -132,4 +137,15 @@ class SwitchingWatchMeasurementStarter(
     override suspend fun reattach(runId: RunId) {
         if (SwitchableTrackingInputs.current() == null) real.reattach(runId)
     }
+}
+
+/**
+ * 009 DEM 고도 조회(FR-038). 시뮬레이터가 가상 입력을 설치한 동안은 서버 DEM 대신 결과 없음을 돌려줘,
+ * 009가 공급한 GPS·기압 고도(시나리오 코스 고도)로 경사 보정 페이스를 계산하게 한다. 평소에는 [real]을 그대로 부른다.
+ */
+class SwitchingElevationRepository(
+    private val real: ElevationRepository,
+) : ElevationRepository {
+    override suspend fun lookup(samples: List<ElevationSample>): DomainResult<ElevationProfile> =
+        if (SwitchableTrackingInputs.current() != null) DomainResult.Failure(DomainError.Unavailable()) else real.lookup(samples)
 }

@@ -23,6 +23,7 @@ import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.port.StageRepository
+import com.learnrun.core.domain.report.PendingReportFinalizer
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.tracking.RunSessionController
 import com.learnrun.core.domain.tracking.RunSessionReader
@@ -80,6 +81,7 @@ object SimulatorModule {
         voiceQueue: VoiceGuidanceQueue,
         @FatigueSignals fatigueSignals: SharedFlow<FatigueSignal>,
         runs: RunRepository,
+        finalizer: PendingReportFinalizer,
         backup: OperationalBackup,
         profiles: ProfileRepository,
         plans: TodayRunPlanReader,
@@ -98,6 +100,7 @@ object SimulatorModule {
             voiceRequests = voiceQueue.requests,
             fatigueSignals = fatigueSignals,
             runs = runs,
+            finalizer = finalizer,
             reflect =
                 SimulatorSession.ReflectSupport(
                     backup = backup,

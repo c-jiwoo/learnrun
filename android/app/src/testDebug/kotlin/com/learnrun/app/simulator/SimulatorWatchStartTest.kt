@@ -4,35 +4,17 @@ import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.port.StartRequest
-import com.learnrun.core.domain.tracking.BatteryLevels
-import com.learnrun.core.domain.tracking.LocationAvailability
-import com.learnrun.core.domain.tracking.LocationFix
-import com.learnrun.core.domain.tracking.LocationUpdates
-import com.learnrun.core.domain.tracking.MonotonicClock
-import com.learnrun.core.domain.tracking.PressureAltitude
-import com.learnrun.core.domain.tracking.PressureReadings
 import com.learnrun.core.domain.tracking.RunStartRequest
-import com.learnrun.core.domain.tracking.RunWaiter
-import com.learnrun.core.domain.tracking.StepReading
-import com.learnrun.core.domain.tracking.StepReadings
-import com.learnrun.core.domain.tracking.WatchLiveData
-import com.learnrun.core.domain.tracking.WatchLiveSample
-import com.learnrun.core.domain.tracking.WeatherUpdates
 import com.learnrun.core.domain.watch.WatchMeasurementStarter
 import com.learnrun.core.domain.watch.WatchStartDecision
-import com.learnrun.core.fixtures.fake.FixedClock
-import com.learnrun.core.simulator.inputs.SimulatedInputs
 import com.learnrun.core.simulator.inputs.SwitchableTrackingInputs
 import com.learnrun.core.simulator.inputs.SwitchingWatchMeasurementStarter
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Test
 import java.time.Instant
-import java.time.ZoneOffset
 import java.util.UUID
 
 /**
@@ -81,7 +63,7 @@ class SimulatorWatchStartTest {
     @Test
     fun `가상 입력을 설치한 동안은 PHONE_WATCH 그대로 시작하고 013을 부르지 않는다`() =
         runBlocking {
-            SwitchableTrackingInputs.install(simulated())
+            SwitchableTrackingInputs.install(emptySimulatedInputs())
 
             val decision = starter.confirm(request)
             starter.abort(runId)
@@ -96,7 +78,7 @@ class SimulatorWatchStartTest {
     fun `설치 전과 해제 뒤에는 실제 013 확인을 그대로 부른다`() =
         runBlocking {
             val before = starter.confirm(request)
-            SwitchableTrackingInputs.install(simulated())
+            SwitchableTrackingInputs.install(emptySimulatedInputs())
             SwitchableTrackingInputs.clear()
             val after = starter.confirm(request)
             starter.abort(runId)
@@ -106,43 +88,4 @@ class SimulatorWatchStartTest {
             assertEquals(RunMode.PHONE, after.request.start.mode)
             assertEquals(listOf("confirm", "confirm", "abort", "reattach"), real.calls)
         }
-
-    private fun simulated() =
-        SimulatedInputs(
-            location =
-                object : LocationUpdates {
-                    override fun fixes(onRegistered: () -> Unit): Flow<LocationFix> = emptyFlow()
-
-                    override fun availability(): Flow<LocationAvailability> = emptyFlow()
-                },
-            monotonic =
-                object : MonotonicClock {
-                    override fun elapsedRealtimeNanos() = 0L
-
-                    override fun bootCount() = 1
-                },
-            clock = FixedClock(Instant.parse("2026-10-30T00:00:00Z"), ZoneOffset.UTC),
-            waiter = RunWaiter.REAL,
-            steps =
-                object : StepReadings {
-                    override val available = true
-
-                    override fun readings(): Flow<StepReading> = emptyFlow()
-                },
-            pressure =
-                object : PressureReadings {
-                    override val available = false
-
-                    override fun readings(): Flow<PressureAltitude> = emptyFlow()
-                },
-            battery =
-                object : BatteryLevels {
-                    override fun levels(): Flow<Int> = emptyFlow()
-                },
-            weather = WeatherUpdates.NONE,
-            watch =
-                object : WatchLiveData {
-                    override fun samples(runId: RunId): Flow<WatchLiveSample> = emptyFlow()
-                },
-        )
 }
