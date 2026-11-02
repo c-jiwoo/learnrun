@@ -224,6 +224,8 @@ Epic: S15P31E104-82
 - [x] T156 `PATCH /me/profile`이 저장 전에 002 목표 범위 검사를 부르게 한다. 축·목표·목표 거리를 바꿀 때만 검사하고 위반은 422 `details.code`·`details.field`다(002 T093) (T092 변경) (server/src/main/java/com/learnrun/profile/ProfileService.java) (S15P31E104-164)
 - [x] T195 [US1] 닉네임 단계에서 입력 카드 아래 여정 안내 카드("{닉네임}님의 여정은 도시에서 시작해요")를 뺀다. 닉네임은 디오라마 팻말로만 보여 준다 (T096 변경) (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/signup/SignupScreen.kt) (S15P31E104-361)
 - [x] T196 [US1] 로그인 단계를 지형 카드 10장이 넘어가며 카드마다 지형 복장 러너가 달리는 화면으로 바꾼다 (T096 변경) (android/feature/foundation/.../signup/) (S15P31E104-367)
+- [x] T209 [US1] 프로필에 키(`heightCm`, 100~250cm·0.1cm)와 성별(`sex`, MALE·FEMALE·UNSPECIFIED)을 선택 필드로 더한다. 앱 모델·Room 18·DTO, 서버 `ProfileService`·Flyway, openapi `ProfileFields`, data-model을 함께 고친다(FR-005a) (T089·T096 변경) (android/core/, server/src/main/java/com/learnrun/profile/, specs/001-foundation/contracts/openapi.yaml) (S15P31E104-361)
+- [x] T210 [US1] 생년월일 단계에 체중·키·성별 선택 입력을 붙이고, 가입을 마치면 체중은 011 체중 기록(ONBOARDING)으로, 키·성별은 프로필로 저장한다. 동의 화면 "보내지 않는 것"에 키·체중·성별을 더한다(FR-005a) (T096·T097 변경) (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/signup/, android/app/src/main/kotlin/com/learnrun/app/foundation/FoundationDestinations.kt) (S15P31E104-361)
 
 **Checkpoint**: `fakeDebug`로 가입·로그아웃·삭제가 되고, `serverDebug`로 quickstart 1-1·1-2·1-4~1-8이 통과한다. 1-3(재설치 복원)은 US4 서버 동기화 endpoint까지 끝나야 최종 확인된다.
 

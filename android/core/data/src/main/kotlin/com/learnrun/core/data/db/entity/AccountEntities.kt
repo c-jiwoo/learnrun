@@ -13,6 +13,7 @@ import com.learnrun.core.domain.model.GrantState
 import com.learnrun.core.domain.model.LocationPermission
 import com.learnrun.core.domain.model.PhonePosition
 import com.learnrun.core.domain.model.RunMode
+import com.learnrun.core.domain.model.Sex
 import com.learnrun.core.domain.model.UserStatus
 import com.learnrun.core.domain.model.consent.ConsentKind
 import java.time.Instant
@@ -57,6 +58,9 @@ data class UserProfileEntity(
     // 1.2.0(014). DB version 15에서 추가했다.
     @ColumnInfo(name = "friend_notification_receive", defaultValue = "1") val friendNotificationReceive: Boolean,
     @ColumnInfo(name = "friend_share_prompted_at") val friendSharePromptedAt: Instant?,
+    // 1.3.0. DB version 18에서 추가했다.
+    @ColumnInfo(name = "height_cm") val heightCm: Double? = null,
+    @ColumnInfo(name = "sex") val sex: Sex? = null,
     @ColumnInfo(name = "revision") val revision: Long?,
     @ColumnInfo(name = "updated_at") val updatedAt: Instant?,
 )
