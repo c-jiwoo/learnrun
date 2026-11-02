@@ -1,0 +1,94 @@
+package com.learnrun.wear.connection
+
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+/** 384의 사용 수 규칙에 실제 시작 응답·실패·취소 경계를 더해 확인한다. 비트 값은 테스트용이다. */
+class ForegroundLeasesTest {
+    @Test
+    fun `여러 사용자가 잡은 서비스는 마지막 사용자가 놓을 때만 멈춘다`() =
+        runTest {
+            val starts = mutableListOf<Int>()
+            var stops = 0
+            val leases = ForegroundLeases({ starts += it }, { stops++ })
+            leases.acquire(1)
+            leases.acquire(1)
+            leases.acquire(2)
+            leases.release(1)
+            assertEquals(listOf(1, 3), starts)
+            leases.release(2)
+            assertEquals(listOf(1, 3, 1), starts)
+            assertEquals(0, stops)
+            leases.release(1)
+            assertEquals(1, stops)
+        }
+
+    @Test
+    fun `서비스가 승격 응답을 하기 전에는 획득 성공을 반환하지 않는다`() =
+        runTest {
+            val ready = CompletableDeferred<Unit>()
+            val leases = ForegroundLeases({ ready.await() }, {})
+            val acquiring = async { leases.acquire(1) }
+            runCurrent()
+            assertFalse(acquiring.isCompleted)
+            ready.complete(Unit)
+            acquiring.await()
+            leases.release(1)
+        }
+
+    @Test
+    fun `승격 실패는 사용 수를 되돌리고 재시도를 허용한다`() =
+        runTest {
+            var fails = true
+            var stops = 0
+            val leases = ForegroundLeases({ if (fails) error("denied") }, { stops++ })
+            assertTrue(runCatching { leases.acquire(1) }.isFailure)
+            assertEquals(1, stops)
+            fails = false
+            leases.acquire(1)
+            leases.release(1)
+            assertEquals(2, stops)
+        }
+
+    @Test
+    fun `추가 종류 승격 실패는 기존 사용자를 복원한다`() =
+        runTest {
+            val starts = mutableListOf<Int>()
+            var stops = 0
+            val leases =
+                ForegroundLeases({
+                    starts += it
+                    if (it == 3) error("location denied")
+                }, { stops++ })
+            leases.acquire(1)
+            assertTrue(runCatching { leases.acquire(2) }.isFailure)
+            assertEquals(listOf(1, 3, 1), starts)
+            assertEquals(0, stops)
+            leases.release(1)
+            assertEquals(1, stops)
+        }
+
+    @Test
+    fun `승격 대기 취소도 사용 수와 늦은 서비스 요청을 정리한다`() =
+        runTest {
+            val ready = CompletableDeferred<Unit>()
+            var stops = 0
+            val leases = ForegroundLeases({ ready.await() }, { stops++ })
+            val acquiring = async { leases.acquire(1) }
+            runCurrent()
+            acquiring.cancel()
+            acquiring.join()
+            assertTrue(acquiring.isCancelled)
+            assertEquals(1, stops)
+            ready.complete(Unit)
+            leases.acquire(1)
+            leases.release(1)
+            assertEquals(2, stops)
+        }
+}
