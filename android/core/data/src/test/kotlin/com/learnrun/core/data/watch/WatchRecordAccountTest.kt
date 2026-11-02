@@ -52,14 +52,18 @@ class WatchRecordAccountTest {
     private val clock = FixedClock(startedAt.plusSeconds(3_600), ZoneId.of("Asia/Seoul"))
     private val runs = InMemoryRunRepository(owner, clock, SeededIdGenerator(406))
 
-    // 잠금만 보면 되므로 파일 없이 메모리 DB를 쓴다.
+    // 구버전 기록은 기기에 남은 계정 DB 파일 수로 판단하므로 파일 DB를 쓴다.
     private val databases =
-        UserDatabaseProvider(context) { ctx, _ ->
-            Room.inMemoryDatabaseBuilder(ctx, LearnRunDatabase::class.java).allowMainThreadQueries().build()
+        UserDatabaseProvider(context) { ctx, name ->
+            Room.databaseBuilder(ctx, LearnRunDatabase::class.java, name).allowMainThreadQueries().build()
         }
 
     @After
-    fun tearDown() = runTest { databases.lock() }
+    fun tearDown() =
+        runTest {
+            databases.lock()
+            listOf(owner, other).forEach { context.deleteDatabase(UserDatabaseProvider.fileName(it)) }
+        }
 
     private fun importer(repository: RunRepository = runs) =
         WatchRecordImporter(repository, accountId = databases::currentUserId, databases = databases)
@@ -103,6 +107,29 @@ class WatchRecordAccountTest {
             assertEquals(DomainResult.Failure(DomainError.Unauthenticated), importer.import(record(owner)))
             assertEquals(DomainResult.Failure(DomainError.Unauthenticated), importer.import(record(null)))
             assertNull(runs.observe(WatchScenarios.RUN_ID).first())
+        }
+
+    @Test
+    fun `기기 계정이 하나뿐이면 소유자 없는 구버전 기록을 그 계정에 저장한다`() =
+        runTest {
+            databases.openNow(owner)
+
+            assertEquals(setOf(owner), databases.storedAccounts())
+            assertEquals(saved(), importer().import(record(null)))
+            assertTrue(runs.observe(WatchScenarios.RUN_ID).first() != null)
+        }
+
+    @Test
+    fun `기기 계정이 여럿이면 소유자 없는 구버전 기록을 저장하지 않는다`() =
+        runTest {
+            databases.openNow(other)
+            databases.openNow(owner)
+
+            assertEquals(setOf(owner, other), databases.storedAccounts())
+            assertEquals(DomainResult.Failure(DomainError.Unauthenticated), importer().import(record(null)))
+            assertNull(runs.observe(WatchScenarios.RUN_ID).first())
+            // 소유자가 적힌 기록은 계정이 여럿이어도 그대로 받는다.
+            assertEquals(saved(), importer().import(record(owner)))
         }
 
     @Test
@@ -158,6 +185,7 @@ class WatchRecordAccountTest {
             runCurrent()
             assertTrue(sent.isEmpty())
 
+            // DB가 다시 열린 뒤 워치가 재전송하면 저장하고 ACK한다.
             databases.open(owner)
             inbox.tryEmit(record(owner))
             runCurrent()

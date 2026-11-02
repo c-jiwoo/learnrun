@@ -38,6 +38,8 @@ class WatchRecordImporter(
     private val runs: RunRepository,
     private val accountId: (() -> com.learnrun.core.domain.model.Id?)? = null,
     private val databases: com.learnrun.core.data.db.UserDatabaseProvider? = null,
+    // ownerId가 없는 구버전 기록(앱 업데이트 전에 받은 준비값)을 받아도 되는 계정. 기기에 계정이 하나뿐일 때만 그 계정이다.
+    private val legacyOwner: () -> com.learnrun.core.domain.model.Id? = { databases?.storedAccounts()?.singleOrNull() },
     private val onImported: suspend (RunId) -> Unit = {},
 ) {
     private val mutex = Mutex()
@@ -65,10 +67,7 @@ class WatchRecordImporter(
         }
 
     private suspend fun storeOpened(record: WatchRunRecord): Stored {
-        // 계정을 확인할 수 없는 구버전 기록도 다른 계정에 귀속시키지 않고 워치에 보관한다.
-        if (accountId != null && (record.prep.ownerId == null || record.prep.ownerId != accountId.invoke())) {
-            return Stored(DomainResult.Failure(DomainError.Unauthenticated))
-        }
+        if (accountId != null && !ownedByCurrent(record)) return Stored(DomainResult.Failure(DomainError.Unauthenticated))
         val valid = record.validate()
         if (valid is DomainResult.Failure) {
             logger.warning("워치 기록 거절: ${valid.error}")
@@ -88,6 +87,22 @@ class WatchRecordImporter(
         val finished = runs.finish(runId, TrackingResult(record.tracking), CompletionOrigin.WATCH_TRANSFER)
         if (finished is DomainResult.Failure) return Stored(finished)
         return Stored(DomainResult.Success(WatchRunRecordAck(runId, WatchRecordAckResult.SAVED)), runId)
+    }
+
+    /**
+     * 기록이 지금 열린 계정 것인지 본다. 아니면 ACK 없이 워치에 보관해 다른 계정에 넣지 않는다.
+     * ownerId가 없는 구버전 기록은 기기에 계정이 하나뿐이고 그 계정이 열려 있을 때만 받는다. 계정이 여럿이면 누구 것인지 알 수 없다.
+     */
+    private fun ownedByCurrent(record: WatchRunRecord): Boolean {
+        val current = accountId?.invoke() ?: return false
+        val owner = record.prep.ownerId
+        if (owner != null) {
+            if (owner != current) logger.warning("다른 계정의 워치 기록이라 저장하지 않고 워치에 보관한다: ${record.runId}")
+            return owner == current
+        }
+        val legacy = legacyOwner()
+        if (legacy != current) logger.warning("소유자 없는 구버전 워치 기록인데 기기 계정이 하나가 아니라 워치에 보관한다: ${record.runId}")
+        return legacy == current
     }
 
     private suspend fun afterImport(runId: RunId) {
