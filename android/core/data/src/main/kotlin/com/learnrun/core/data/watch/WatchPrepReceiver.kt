@@ -11,6 +11,7 @@ import com.learnrun.core.domain.watch.WatchPrepEnvelope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Duration
+import java.util.logging.Logger
 
 /** 성공은 메모리 반영이 아니라 프로세스 재시작 후에도 읽을 수 있는 저장 완료를 뜻한다. */
 interface WatchPrepStore {
@@ -48,6 +49,10 @@ class WatchPrepReceiver(
                     ) {
                         validationFailure(ValidationCodes.MISMATCH, "request.start.runId")
                     } else if (prior != null && isLateDelivery(prior, envelope)) {
+                        logger.warning(
+                            "늦게 도착한 옛 워치 준비값 거절 runId=${envelope.snapshot.runId} storedRunId=${prior.snapshot.runId} " +
+                                "earlierBySeconds=${Duration.between(envelope.sentAt, prior.sentAt).seconds}",
+                        )
                         validationFailure(ValidationCodes.ORDER, "sentAt")
                     } else {
                         // 중복도 다시 영구 저장한 뒤 ACK한다. 이전 쓰기 실패의 메모리 값으로 성공 처리하지 않는다.
@@ -82,5 +87,6 @@ class WatchPrepReceiver(
     private companion object {
         // 늦게 도착한 것으로 볼 보낸 시각 차이(초안 값). 넘으면 휴대폰 시계 차이나 다른 휴대폰으로 본다.
         val LATE_DELIVERY_WINDOW: Duration = Duration.ofMinutes(5)
+        val logger: Logger = Logger.getLogger(WatchPrepReceiver::class.java.name)
     }
 }

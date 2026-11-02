@@ -20,6 +20,7 @@ import androidx.core.content.IntentCompat
 import com.learnrun.wear.R
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -50,21 +51,26 @@ class WearExerciseService : Service() {
                 .build()
         // 중지 요청이어도 먼저 startForeground를 불러야 시작 제한 시간 예외가 나지 않는다.
         val receiver = intent?.let { IntentCompat.getParcelableExtra(it, EXTRA_READY, ResultReceiver::class.java) }
+        if (intent?.getBooleanExtra(EXTRA_COUNTED, false) == true) pendingStarts.decrementAndGet()
         val hasLocation = hasAny(LOCATION_PERMISSIONS)
         val hasHealth = hasAny(HEALTH_PERMISSIONS)
         val requested = grantedTypes(intent?.getIntExtra(EXTRA_TYPES, TYPE_HEALTH) ?: TYPE_HEALTH, hasLocation, hasHealth)
-        if (!startForegroundWith(notification, candidateTypes(requested))) {
+        val promoted = startForegroundWith(notification, candidateTypes(requested))
+        if (promoted == 0) {
             // 요청한 종류가 모두 거절됐다(예: 백그라운드의 위치 종류). startForegroundService 계약을 어기면 OS가 프로세스를 죽이므로
             // 권한이 있는 다른 종류로 한 번 승격한 뒤 바로 내린다. 권한 있는 종류가 하나도 없으면 계약을 지킬 수 없지만,
-            // [startAndAwait]가 권한 있는 종류만 요청하므로 PHONE_WATCH·GPS 준비 경로에서는 생기지 않는다.
+            // [startAndAwait]와 [stop]이 그럴 때 시작 요청을 보내지 않으므로 생기지 않는다.
             val fallback = startForegroundWith(notification, lastResortTypes(requested, hasLocation, hasHealth))
             android.util.Log.w("WearExerciseService", "운동 서비스 승격 실패 types=$requested fallback=$fallback")
             receiver?.send(FAILED, null)
-            if (fallback) ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            if (fallback != 0) ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            running = false
             stopSelf(startId)
             return START_NOT_STICKY
         }
-        receiver?.send(READY, null)
+        // 실제로 승격된 종류를 알린다. 일부만 승격됐으면 호출 쪽이 빠진 종류를 다음에 다시 요청한다.
+        receiver?.send(READY, Bundle().apply { putInt(EXTRA_PROMOTED, promoted) })
+        running = intent?.action != ACTION_STOP
         if (intent?.action == ACTION_STOP) {
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             stopSelf(startId)
@@ -72,20 +78,25 @@ class WearExerciseService : Service() {
         return START_NOT_STICKY
     }
 
-    // 권한이 빠진 종류가 섞이면 startForeground가 예외를 던진다. 후보를 차례로 시도한다.
+    override fun onDestroy() {
+        running = false
+        super.onDestroy()
+    }
+
+    // 권한이 빠진 종류가 섞이면 startForeground가 예외를 던진다. 후보를 차례로 시도하고 승격된 종류를 돌려준다(없으면 0).
     private fun startForegroundWith(
         notification: android.app.Notification,
         candidates: List<Int>,
-    ): Boolean {
+    ): Int {
         for (candidate in candidates) {
             try {
                 ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, candidate)
-                return true
+                return candidate
             } catch (error: Exception) {
                 android.util.Log.w("WearExerciseService", "운동 서비스 종류 거절 types=$candidate: ${error.javaClass.simpleName}")
             }
         }
-        return false
+        return 0
     }
 
     companion object {
@@ -98,6 +109,15 @@ class WearExerciseService : Service() {
         const val TYPE_LOCATION = ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
         private const val READY = 1
         private const val FAILED = 2
+        private const val EXTRA_PROMOTED = "promoted_types"
+
+        // 승격된 채 떠 있는지. 떠 있지 않으면 중지에 시작 요청을 보내지 않는다(startForeground 계약을 만들지 않는다).
+        @Volatile
+        private var running = false
+
+        // 보냈지만 아직 onStartCommand가 처리하지 않은 시작 요청 수.
+        private val pendingStarts = AtomicInteger(0)
+        private const val EXTRA_COUNTED = "counted_start"
 
         // 서비스 승격 확인용 잠정 상한이다. 013의 전체 시작 확인 상한 10초 안에서 기다린다.
         private const val START_TIMEOUT_MS = 5_000L
@@ -139,17 +159,20 @@ class WearExerciseService : Service() {
         private fun Context.hasAny(permissions: List<String>): Boolean =
             permissions.any { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
 
-        /** PHONE_WATCH는 서비스가 실제로 승격됐다는 응답까지 확인하고 성공을 알린다. 정리는 호출자가 소유한다. */
+        /**
+         * PHONE_WATCH는 서비스가 실제로 승격됐다는 응답까지 확인하고 성공을 알린다. 정리는 호출자가 소유한다.
+         * 실제로 승격된 종류를 돌려준다. 권한이 없는 종류는 빼고 요청한다.
+         */
         suspend fun startAndAwait(
             context: Context,
             requested: Int = TYPE_HEALTH,
-        ) {
-            // 권한이 없는 종류는 빼고 요청한다. 남는 종류가 없으면 서비스를 띄우지 않고 실패로 알린다.
+        ): Int {
+            // 남는 종류가 없으면 서비스를 띄우지 않고 실패로 알린다.
             val types = grantedTypes(requested, context.hasAny(LOCATION_PERMISSIONS), context.hasAny(HEALTH_PERMISSIONS))
             check(types != 0) { "운동 서비스 종류에 필요한 권한 없음 requested=$requested" }
-            val ready =
+            val promoted =
                 withTimeoutOrNull(START_TIMEOUT_MS) {
-                    suspendCancellableCoroutine<Unit> { continuation ->
+                    suspendCancellableCoroutine<Int> { continuation ->
                         val receiver =
                             object : ResultReceiver(Handler(Looper.getMainLooper())) {
                                 override fun onReceiveResult(
@@ -158,30 +181,47 @@ class WearExerciseService : Service() {
                                 ) {
                                     if (!continuation.isActive) return
                                     if (resultCode == READY) {
-                                        continuation.resume(Unit)
+                                        continuation.resume(resultData?.getInt(EXTRA_PROMOTED, types) ?: types)
                                     } else {
                                         continuation.resumeWithException(IllegalStateException("운동 서비스 승격 실패"))
                                     }
                                 }
                             }
-                        context.startForegroundService(
-                            Intent(context, WearExerciseService::class.java).putExtra(EXTRA_READY, receiver).putExtra(EXTRA_TYPES, types),
-                        )
+                        pendingStarts.incrementAndGet()
+                        try {
+                            context.startForegroundService(
+                                Intent(context, WearExerciseService::class.java)
+                                    .putExtra(EXTRA_READY, receiver)
+                                    .putExtra(EXTRA_TYPES, types)
+                                    .putExtra(EXTRA_COUNTED, true),
+                            )
+                        } catch (error: Exception) {
+                            pendingStarts.decrementAndGet()
+                            throw error
+                        }
                     }
-                    true
                 }
-            check(ready == true) { "운동 서비스 승격 확인 시간 초과" }
+            return checkNotNull(promoted) { "운동 서비스 승격 확인 시간 초과" }
         }
 
         /**
          * 시작 직후여도 안전하게 내리도록 서비스가 startForeground를 부른 뒤 스스로 멈추게 한다.
          * [types]는 마지막으로 띄운 종류다. 심박 권한이 없는데 심박 종류로 승격하다 거절되지 않게 기본값을 쓰지 않는다.
+         * 서비스가 떠 있지도, 시작 요청이 처리 중이지도 않거나 승격할 수 있는 종류가 없으면 시작 요청 대신 바로 내린다.
+         * 시작 요청을 보내면 startForeground를 불러야 하는데, 그럴 수 없으면 OS가 프로세스를 죽이기 때문이다.
          */
         fun stop(
             context: Context,
             types: Int,
         ) {
             val intent = Intent(context, WearExerciseService::class.java).putExtra(EXTRA_TYPES, types)
+            val hasLocation = context.hasAny(LOCATION_PERMISSIONS)
+            val hasHealth = context.hasAny(HEALTH_PERMISSIONS)
+            val startable = grantedTypes(types, hasLocation, hasHealth) != 0 || lastResortTypes(types, hasLocation, hasHealth).isNotEmpty()
+            if (!startable || (!running && pendingStarts.get() == 0)) {
+                context.stopService(intent)
+                return
+            }
             try {
                 context.startForegroundService(intent.setAction(ACTION_STOP))
             } catch (_: IllegalStateException) {
