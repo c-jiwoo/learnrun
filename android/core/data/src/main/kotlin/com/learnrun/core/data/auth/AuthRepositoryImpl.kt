@@ -101,9 +101,10 @@ class AuthRepositoryImpl(
     private var pending: PendingChallenge? = null
 
     override fun observeSession(): Flow<Session?> =
-        tokenStore.tokens
-            .map { tokens -> tokens?.let { Session(it.userId, it.accountHint) } }
-            .distinctUntilChanged()
+        kotlinx.coroutines.flow
+            .combine(tokenStore.tokens, databases.current) { tokens, opened ->
+                tokens?.takeIf { opened?.userId == it.userId }?.let { Session(it.userId, it.accountHint) }
+            }.distinctUntilChanged()
 
     /** 지금 열린 계정의 users 행(닉네임 등). 계정 DB가 닫혀 있거나 아직 행이 없으면 null이다. 설정 카드·프로필 화면이 읽는다. */
     fun observeCurrentUser(): Flow<User?> =

@@ -36,6 +36,8 @@ import java.util.logging.Logger
  */
 class WatchRecordImporter(
     private val runs: RunRepository,
+    private val accountId: (() -> com.learnrun.core.domain.model.Id?)? = null,
+    private val databases: com.learnrun.core.data.db.UserDatabaseProvider? = null,
     private val onImported: suspend (RunId) -> Unit = {},
 ) {
     private val mutex = Mutex()
@@ -56,26 +58,37 @@ class WatchRecordImporter(
     // 저장과 ACK 결정만 mutex 안에서 한다. 후처리(009 종료 처리)는 오래 걸릴 수 있어 밖에서 돌린다.
     private suspend fun store(record: WatchRunRecord): Stored =
         mutex.withLock {
-            val valid = record.validate()
-            if (valid is DomainResult.Failure) {
-                logger.warning("워치 기록 거절: ${valid.error}")
-                return@withLock Stored(DomainResult.Success(WatchRunRecordAck(record.runId, WatchRecordAckResult.REJECTED)))
-            }
-            val runId = record.runId
-            val existing = runs.observe(runId).first()
-            if (existing != null && existing.tracking.endedAt != null) {
-                // 저장 뒤 ACK 전에 끊긴 재수신. 종료 처리가 안 됐으면(report 없음) 후처리만 다시 건다.
-                val saved = DomainResult.Success(WatchRunRecordAck(runId, WatchRecordAckResult.SAVED))
-                return@withLock Stored(saved, runId.takeIf { existing.report == null })
-            }
-            if (existing == null) {
-                val started = runs.start(startRequest(record))
-                if (started is DomainResult.Failure) return@withLock Stored(started)
-            }
-            val finished = runs.finish(runId, TrackingResult(record.tracking), CompletionOrigin.WATCH_TRANSFER)
-            if (finished is DomainResult.Failure) return@withLock Stored(finished)
-            Stored(DomainResult.Success(WatchRunRecordAck(runId, WatchRecordAckResult.SAVED)), runId)
+            if (databases == null) return@withLock storeOpened(record)
+            val opened = databases.current.value ?: return@withLock Stored(DomainResult.Failure(DomainError.Unauthenticated))
+            databases.withOpened(opened) { storeOpened(record) }
+                ?: Stored(DomainResult.Failure(DomainError.Unauthenticated))
         }
+
+    private suspend fun storeOpened(record: WatchRunRecord): Stored {
+        // 계정을 확인할 수 없는 구버전 기록도 다른 계정에 귀속시키지 않고 워치에 보관한다.
+        if (accountId != null && (record.prep.ownerId == null || record.prep.ownerId != accountId.invoke())) {
+            return Stored(DomainResult.Failure(DomainError.Unauthenticated))
+        }
+        val valid = record.validate()
+        if (valid is DomainResult.Failure) {
+            logger.warning("워치 기록 거절: ${valid.error}")
+            return Stored(DomainResult.Success(WatchRunRecordAck(record.runId, WatchRecordAckResult.REJECTED)))
+        }
+        val runId = record.runId
+        val existing = runs.observe(runId).first()
+        if (existing != null && existing.tracking.endedAt != null) {
+            // 저장 뒤 ACK 전에 끊긴 재수신. 종료 처리가 안 됐으면(report 없음) 후처리만 다시 건다.
+            val saved = DomainResult.Success(WatchRunRecordAck(runId, WatchRecordAckResult.SAVED))
+            return Stored(saved, runId.takeIf { existing.report == null })
+        }
+        if (existing == null) {
+            val started = runs.start(startRequest(record))
+            if (started is DomainResult.Failure) return Stored(started)
+        }
+        val finished = runs.finish(runId, TrackingResult(record.tracking), CompletionOrigin.WATCH_TRANSFER)
+        if (finished is DomainResult.Failure) return Stored(finished)
+        return Stored(DomainResult.Success(WatchRunRecordAck(runId, WatchRecordAckResult.SAVED)), runId)
+    }
 
     private suspend fun afterImport(runId: RunId) {
         try {

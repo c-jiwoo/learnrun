@@ -72,6 +72,17 @@ class TokenStore(
         }
     }
 
+    /** 갱신 도중 계정이 바뀌면 늦은 응답을 버린다. */
+    fun replaceIfCurrent(
+        expected: StoredTokens,
+        replacement: StoredTokens?,
+    ): Boolean =
+        synchronized(lock) {
+            if (state.value !== expected) return@synchronized false
+            if (replacement == null) clear() else save(replacement)
+            true
+        }
+
     fun clear() {
         synchronized(lock) {
             prefs.edit().remove(KEY).commit()

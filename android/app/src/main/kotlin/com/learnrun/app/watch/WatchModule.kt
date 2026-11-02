@@ -105,7 +105,8 @@ abstract class WatchModule {
         fun watchPrepSender(
             channel: GmsWatchMessageChannel,
             clock: Clock,
-        ): WatchPrepSender = PhoneWatchPrepSender(channel, channel, clock)
+            databases: UserDatabaseProvider,
+        ): WatchPrepSender = PhoneWatchPrepSender(channel, channel, clock, accountId = databases::currentUserId)
 
         @Provides
         @Singleton
@@ -317,7 +318,9 @@ abstract class WatchModule {
         fun watchRecordImporter(
             runs: RunRepository,
             results: WatchResultCoordinator,
-        ): WatchRecordImporter = WatchRecordImporter(runs) { results.onImported(it) }
+            databases: UserDatabaseProvider,
+        ): WatchRecordImporter =
+            WatchRecordImporter(runs, accountId = databases::currentUserId, databases = databases) { results.onImported(it) }
 
         // 연결 의도가 있는 동안 화면 없이도 워치 상태 변화를 받고, 측정 중에는 폴링한다(US5 T032). LearnRunApplication이 install한다.
         @Provides
