@@ -457,6 +457,22 @@ class AuthRepositoryImplTest {
         }
 
     @Test
+    fun `계정 DB가 열리기 전에도 토큰 기준 세션을 내보내고 화면 게이트용 세션은 DB가 열린 뒤에 내보낸다`() =
+        runTest {
+            signIn()
+            // 앱 프로세스가 죽은 상태에서 푸시를 받은 상황. 토큰은 남아 있고 계정 DB는 아직 열리지 않았다.
+            databases.lock()
+
+            assertEquals(Session(USER_A, HINT_A), auth.observeSession().first())
+            assertNull(auth.observeOpenedSession().first())
+
+            auth.resumeSession()
+
+            assertEquals(Session(USER_A, HINT_A), auth.observeSession().first())
+            assertEquals(Session(USER_A, HINT_A), auth.observeOpenedSession().first())
+        }
+
+    @Test
     fun `초기화 응답을 받지 못한 채 앱을 다시 열면 기기 DB부터 지우고 서버 상태를 다시 받는다`() =
         runTest {
             signIn()

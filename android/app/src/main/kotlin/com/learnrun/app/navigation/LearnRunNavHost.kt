@@ -1239,6 +1239,10 @@ fun LearnRunNavHost(
     LaunchedEffect(signedIn) {
         // 처음부터 세션이 없으면 시작 화면이 이미 가입 화면이다. 그래프가 아직 없을 때(route null)도 건드리지 않는다.
         val route = navController.currentDestination?.route
+        if (!signedIn && route != null) {
+            // popUpTo는 현재 스택만 비운다. 다른 탭에 저장된 결과·상세 스택도 계정과 함께 버린다.
+            navController.clearSavedAccountStacks()
+        }
         if (!signedIn && route != null && route != LearnRunRoutes.SIGNUP) {
             navController.navigate(LearnRunRoutes.SIGNUP) {
                 popUpTo(navController.graph.id) { inclusive = true }
@@ -1340,6 +1344,17 @@ private fun NavHostController.selectTab(
         popUpTo(graph.findStartDestination().id)
         launchSingleTop = true
     }
+}
+
+/** 로그아웃 때 탭별로 보관한 결과·상세 화면과 ViewModel을 함께 버린다. */
+internal fun NavController.clearSavedAccountStacks() {
+    fun clear(graph: androidx.navigation.NavGraph) {
+        for (destination in graph) {
+            if (destination is androidx.navigation.NavGraph) clear(destination)
+            clearBackStack(destination.id)
+        }
+    }
+    clear(graph)
 }
 
 /**

@@ -27,6 +27,7 @@ data class WatchPrepEnvelope(
     // 전달 진단용. 검증에 쓰지 않는다.
     val sentAt: Instant,
     override val protocolVersion: String = WatchProtocol.VERSION,
+    val ownerId: Id? = null,
 ) : WatchMessage {
     fun validate(): DomainResult<WatchPrepEnvelope> =
         validated {
