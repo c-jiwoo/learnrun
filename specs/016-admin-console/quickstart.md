@@ -98,7 +98,7 @@ curl -s -o /dev/null -w '%{http_code}\n' https://k15e104.tail27f35d.ts.net/admin
 
 ## 2026-10-29 개발 서버 실행 결과(원격)
 
-2026-10-29 16:55~17:00 KST에 노트북(tailnet 연결)에서 원격으로 확인했다. 개발 서버에는 쓰기·설정 변경을 하지 않았다. 브라우저가 필요하거나 서버 컨테이너를 멈춰야 하는 항목은 실행하지 않았고 아래 "사람이 할 것"에 남긴다. 실패한 항목은 없다. 5-7의 커밋 확인 방법만 실제와 달라 T088로 본문을 고쳤다.
+2026-10-29 16:55~17:00 KST에 노트북(tailnet 연결)에서 원격으로 확인했다. 데이터·설정은 바꾸지 않았다. 단 5-2에서 운영자 세션이 1건 생겼다(2026-10-29 16:56 KST, 노트북 tailnet 계정). 같은 날 확인 뒤 T087로 Grafana에 `docker update --memory 512m --memory-swap 1024m`를 적용했다(6-5). 브라우저가 필요하거나 서버 컨테이너를 멈춰야 하는 항목은 실행하지 않았고 아래 "사람이 할 것"에 남긴다. 실패한 항목은 없다. 5-7의 커밋 확인 방법만 실제와 달라 T088로 본문을 고쳤다.
 
 ### 4. 접근 경계
 
@@ -125,7 +125,7 @@ curl -s -o /dev/null -w '%{http_code}\n' https://k15e104.tail27f35d.ts.net/admin
 | 항목 | 명령/방법 | 기대 | 실제 | 결과 |
 | --- | --- | --- | --- | --- |
 | 6-1 Grafana | `curl http://k15e104:3001/api/health`, 바인드 주소 | 200, tailnet IP에만 바인드 | 200, tailnet IP에만 바인드. 관리자 로그인은 미실행 | 통과 |
-| 6-2 요청 ID로 Loki 검색 | `GET https://learn-run.run/api/v1/does-not-exist`의 `X-Request-Id`로 Loki 조회 | 1분 안에 조회 | 응답은 404가 아니라 401이었지만 `X-Request-Id`는 붙었고, 약 30초 뒤 Loki에서 조회됐다 | 통과 |
+| 6-2 요청 ID로 Loki 검색 | `GET https://learn-run.run/api/v1/does-not-exist`의 `X-Request-Id`로 Loki 조회 | 1분 안에 조회 | 401(앱 `SecurityConfig`가 열어 둔 경로 밖은 모두 인증을 먼저 요구하는 의도된 동작)이고 `X-Request-Id`가 붙었다. 약 30초 뒤 Loki에서 조회됐다. 본문 기대값은 T089로 고침 | 통과 |
 | 6-3 Prometheus targets | Prometheus `up` 쿼리 | 다섯 개 모두 1 | postgres·jenkins·learnrun-server·prometheus·node 모두 1. 대시보드 24시간 값은 미실행 | 통과 |
 | 6-4 Mattermost 알림 | `docker stop learnrun-server-1` 뒤 발생·회복 알림 | 두 알림 수신 | 미실행(서버를 멈춰야 함). 참고로 10-28 15:05~15:19 KST에 `learnrun-5xx-ratio` 규칙이 local notifier로 22번 보낸 로그가 있다. 채널 수신 여부는 확인 필요 | 미실행 |
 | 6-5 메모리 | `docker stats --no-stream`, `docker inspect`의 RestartCount·OOMKilled | 각 한도 안 | 아래 표. 모두 restarts=0, OOMKilled=false | 통과 |
