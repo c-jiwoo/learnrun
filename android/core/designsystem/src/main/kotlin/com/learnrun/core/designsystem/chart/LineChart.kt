@@ -147,7 +147,7 @@ fun LineChart(
         clipRect(plot.bounds.left - overflow, plot.bounds.top - overflow, plot.bounds.right + overflow, plot.bounds.bottom + overflow) {
             val stroke = Stroke(sizes.chartStroke.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
             cache.paths(plot).forEach { (color, path) -> drawPath(path, color.resolve(colors), style = stroke) }
-            interruptions.filter { it.kind == ChartInterruptionKind.MISSING }.forEach { interruption ->
+            interruptions.filter { it.canDrawBridge }.forEach { interruption ->
                 val from = interruption.bridgeStart
                 val to = interruption.bridgeEnd
                 if (from?.y != null && to?.y != null) {

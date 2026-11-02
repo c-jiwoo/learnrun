@@ -1,5 +1,6 @@
 package com.learnrun.feature.report.charts
 
+import com.learnrun.core.designsystem.chart.ChartGapPosition
 import com.learnrun.core.designsystem.chart.ChartInterruptionKind
 import com.learnrun.core.domain.report.chart.Band
 import com.learnrun.core.domain.report.chart.BandKind
@@ -75,6 +76,8 @@ class MetricChartMappingTest {
         assertEquals(ChartInterruptionKind.MISSING, gap.kind)
         assertEquals(20.0, gap.bridgeStart!!.x)
         assertEquals(40.0, gap.bridgeEnd!!.x)
+        assertTrue(gap.canDrawBridge)
+        assertEquals(ChartGapPosition.INTERNAL, gap.gapPosition)
         assertNull(pace.valueAt(at(30)))
         assertEquals(7, pace.raw.size)
         assertTrue(data.lineSeries(pace, "페이스").smooth)
@@ -93,6 +96,7 @@ class MetricChartMappingTest {
         )
         assertEquals(listOf(20.0 to 25.0, 25.0 to 35.0, 35.0 to 40.0), ranges.map { it.start to it.end })
         assertTrue(ranges.all { it.bridgeStart == null && it.bridgeEnd == null })
+        assertTrue(ranges.none { it.canDrawBridge })
         assertFalse(data.lineSeries(series, "페이스").points.any { it.x == 30.0 && it.y != null })
     }
 
@@ -102,6 +106,8 @@ class MetricChartMappingTest {
         val partial = Series(Metric.HEART_RATE, points, points, emptyList())
         val ranges = data(partial).interruptions(partial)
         assertEquals(listOf(0.0 to 20.0, 40.0 to 60.0), ranges.map { it.start to it.end })
+        assertEquals(listOf(ChartGapPosition.LEADING, ChartGapPosition.TRAILING), ranges.map { it.gapPosition })
+        assertTrue(ranges.none { it.canDrawBridge })
         assertTrue(ranges.all { it.bridgeStart == null && it.bridgeEnd == null })
         val missing = series()
         assertEquals(1, data(missing).interruptions(missing).size)
@@ -119,5 +125,39 @@ class MetricChartMappingTest {
         assertEquals(ChartInterruptionKind.PAUSED, gap.kind)
         assertNull(gap.bridgeStart)
         assertFalse(data.lineSeries(series, "페이스").points.any { it.x in listOf(20.0, 30.0) && it.y != null })
+    }
+
+    @Test
+    fun `뒤쪽 공백은 표시 창의 점이 줄어도 원본 기준으로 보존한다`() {
+        val raw = listOf(ChartPoint(at(0), 360.0), ChartPoint(at(20), 365.0), ChartPoint(at(40), 370.0))
+        val source = Series(Metric.PACE, raw.take(2), raw, emptyList())
+        val missing = data(source).interruptions(source).single()
+        assertEquals(40.0 to 60.0, missing.start to missing.end)
+        assertEquals(ChartGapPosition.TRAILING, missing.gapPosition)
+        assertFalse(missing.canDrawBridge)
+        assertNull(missing.bridgeStart)
+        assertNull(missing.bridgeEnd)
+    }
+
+    @Test
+    fun `정지에 맞닿은 중간 공백은 앞뒤 값이 있어도 연결하지 않는다`() {
+        val source = series()
+        val ranges = data(source, listOf(Band(BandKind.PAUSE, at(25), at(35)))).interruptions(source)
+        val missing = ranges.filter { it.kind == ChartInterruptionKind.MISSING }
+        assertEquals(listOf(20.0 to 25.0, 35.0 to 40.0), missing.map { it.start to it.end })
+        assertTrue(missing.all { it.gapPosition == ChartGapPosition.INTERNAL })
+        assertTrue(missing.none { it.canDrawBridge })
+    }
+
+    @Test
+    fun `뒤쪽 공백이 정지로 나뉘어도 마지막 측정 후라는 정보는 유지한다`() {
+        val raw = listOf(ChartPoint(at(0), 360.0), ChartPoint(at(40), 370.0))
+        val source = Series(Metric.PACE, raw, raw, emptyList())
+        val missing =
+            data(source, listOf(Band(BandKind.PAUSE, at(45), at(50))))
+                .interruptions(source)
+                .filter { it.kind == ChartInterruptionKind.MISSING }
+        assertEquals(listOf(40.0 to 45.0, 50.0 to 60.0), missing.map { it.start to it.end })
+        assertTrue(missing.all { it.gapPosition == ChartGapPosition.TRAILING && !it.canDrawBridge })
     }
 }

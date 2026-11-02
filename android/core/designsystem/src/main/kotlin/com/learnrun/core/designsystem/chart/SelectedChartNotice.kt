@@ -59,12 +59,7 @@ internal fun BoxScope.SelectedChartNotice(
         return
     }
     val paused = interruption.kind == ChartInterruptionKind.PAUSED
-    val hint =
-        when {
-            paused -> R.string.chart_pause_connection_hint
-            interruption.start <= 0 && interruption.bridgeStart == null -> R.string.chart_leading_gap_hint
-            else -> R.string.chart_gap_connection_hint
-        }
+    val hint = interruption.hintRes()
     val gap = with(LocalDensity.current) { LearnRunTheme.spacing.md.roundToPx() }
     Popup(
         popupPositionProvider =
@@ -118,6 +113,16 @@ internal data class NoticePosition(
             ),
         )
 }
+
+/** 연결이 없는 공백은 점선 문구를 사용하지 않는다. 경계는 원본 측정 범위에서 전달받는다. */
+internal fun ChartInterruption.hintRes(): Int =
+    when {
+        kind == ChartInterruptionKind.PAUSED -> R.string.chart_pause_connection_hint
+        canDrawBridge -> R.string.chart_gap_connection_hint
+        gapPosition == ChartGapPosition.LEADING -> R.string.chart_leading_gap_hint
+        gapPosition == ChartGapPosition.TRAILING -> R.string.chart_trailing_gap_hint
+        else -> R.string.chart_unconnected_gap_hint
+    }
 
 /** 그래프 선택 안내. 앱의 inset 반경·흰 면·작은 lip과 상태 아이콘을 재사용한다. */
 @Composable

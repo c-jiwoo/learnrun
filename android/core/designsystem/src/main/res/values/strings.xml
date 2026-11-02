@@ -75,4 +75,5 @@
     <string name="chart_gap_connection_hint">점선은 측정값 없이 이은 선이에요</string>
     <string name="chart_pause_connection_hint">멈춘 구간은 선을 잇지 않아요</string>
     <string name="chart_notice_time">%1$s – %2$s · %3$d초</string>
+    <string name="chart_unconnected_gap_hint">측정값이 없어 선을 잇지 않은 구간이에요</string>
 </resources>

@@ -188,3 +188,12 @@
 - 원인은 마커 반지름만큼 확장한 clip 영역이 `showMarkers=false` 지표 그래프에도 적용된 것이었다. 점을 숨긴 차트는 plot 경계 그대로 실선·곡선·점선을 잘라 그리며 점을 표시하는 기존 공용 차트는 마커 여유를 유지한다. 데이터·축 범위·보간·선 두께는 바꾸지 않는다.
 - LineChartOptions 픽셀 테스트에 x/y 범위를 넘는 가로·세로 선을 넣어 네 경계 밖에 지표 색 픽셀이 없고 안쪽 선은 남는지 검증했다. LineChartOptions 6 + Charts 6 + SyncedMetricCharts 2 + ChartNoticeDesign 2 + ChartWindowInteraction 4 + MetricDetailScreen 7 = 27개 통과, 실패·오류 0. 기존 마커 표시·띠·점선·축 반전과 그래프 내 중앙 안내·닫기·원본 조회도 회귀 검증했다.
 - designsystem ktlintCheck·lintDebug, assembleFakeDebug 성공. emulator-5554에서 실제 기록의 5분 창(1:02–6:02)을 확인해 페이스·GAP·케이던스 선이 세로축 왼쪽으로 새지 않음을 확인했다. 저장 원본·앱 데이터는 유지했고 최종 APK를 업데이트 설치했다.
+
+## T106 점선 없는 공백의 안내 오류 — 2026-11-02 (S15P31E104-404)
+
+- 앞쪽 공백 이외의 MISSING을 모두 점선 문구로 표시하던 오류를 수정했다. 기존 매핑은 연결하지 않을 때 bridge 양 끝을 모두 null로 반환하므로 null만으로 시작·끝·정지 인접 공백을 구별할 수 없었다.
+- ChartGapPosition으로 원본 raw의 측정 시작·끝에 대한 공백 위치를 보존한다. 표시 창이 줄거나 정지로 공백이 나뉘어도 이 정보를 유지한다. ChartInterruption.canDrawBridge를 렌더러와 안내에서 함께 사용하며, 양쪽 유효한 값·서로 다른 좌표가 있을 때만 점선 문구를 사용한다.
+- 연결이 없으면 첫 측정 전·마지막 측정 후·선을 잇지 않는 중간 공백으로 안내를 구분한다. 기존 trailing 문구를 실제로 사용하고 정지는 우선한다. 카드 모양·그래프 중앙 위치·저장 원본·거리·페이스 계산은 변경하지 않는다.
+- ChartNoticeDesign 3 + ChartWindowInteraction 4 + LineChartOptions 6 + SyncedMetricCharts 2 + MetricChartMapping 9 + MetricDetailScreen 7 = 31개 통과, 실패·오류 0. UI는 연결 가능한 공백·앞/뒤 공백·정지 인접 중간 공백·한쪽만 있는 연결값·null y·같은 좌표·일시정지·위치 불명 공백 9가지의 실제 문구를 검증했다. 매핑 테스트는 뒤쪽 공백·정지로 나뉜 중간/뒤쪽 공백과 raw 기준 경계 보존을 검증한다.
+- designsystem/report ktlintCheck·lintDebug, assembleFakeDebug 성공. Android lint 오류 0이며 기존 경고는 유지한다. 실기기 instrumentation·전체 저장소 테스트는 실행하지 않았다.
+- emulator-5554에 기존 debug 인증서로 APK 사본을 재서명해 `adb install -r` 업데이트 설치했다. 저장소 서명 설정·기존 기록·앱 데이터는 유지했다. 뒤쪽/정지 인접 실패 상황은 가상 기록 삽입 대신 매핑과 실제 안내 컴포넌트 테스트로 검증했다.

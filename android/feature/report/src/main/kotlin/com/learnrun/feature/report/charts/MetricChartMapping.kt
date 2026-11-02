@@ -1,6 +1,7 @@
 package com.learnrun.feature.report.charts
 
 import com.learnrun.core.designsystem.chart.ChartBandColor
+import com.learnrun.core.designsystem.chart.ChartGapPosition
 import com.learnrun.core.designsystem.chart.ChartInterruption
 import com.learnrun.core.designsystem.chart.ChartInterruptionKind
 import com.learnrun.core.designsystem.chart.ChartRange
@@ -75,13 +76,21 @@ internal fun ChartData.interruptions(series: Series?): List<ChartInterruption> {
         }
     return ranges.map { range ->
         if (range.kind == ChartInterruptionKind.PAUSED) return@map range
+        val position =
+            when {
+                raw.isEmpty() -> ChartGapPosition.INTERNAL
+                range.end <= secondsAt(raw.first().at) -> ChartGapPosition.LEADING
+                range.start >= secondsAt(raw.last().at) -> ChartGapPosition.TRAILING
+                else -> ChartGapPosition.INTERNAL
+            }
+        val missing = range.copy(gapPosition = position)
         val before = points.lastOrNull { secondsAt(it.at) <= range.start }
         val after = points.firstOrNull { secondsAt(it.at) >= range.end }
         val crossesPause = before != null && after != null && pauses.any { it.start < after.at && it.end > before.at }
         if (before == null || after == null || crossesPause) {
-            range
+            missing
         } else {
-            range.copy(
+            missing.copy(
                 bridgeStart = LinePoint(secondsAt(before.at), before.value),
                 bridgeEnd = LinePoint(secondsAt(after.at), after.value),
             )

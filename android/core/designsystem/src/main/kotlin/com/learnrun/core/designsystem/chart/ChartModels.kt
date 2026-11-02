@@ -33,6 +33,9 @@ data class LineChartSeries(
 
 enum class ChartInterruptionKind { MISSING, PAUSED }
 
+/** 원본 측정 범위에 대한 공백 위치. 화면 확대·이동이나 bridge 유무와 별개다. */
+enum class ChartGapPosition { LEADING, TRAILING, INTERNAL }
+
 /** 표시용 공백. bridge는 측정값이 아닌 연결선으로만 쓰고 커서 값에는 사용하지 않는다. */
 data class ChartInterruption(
     val start: Double,
@@ -40,10 +43,17 @@ data class ChartInterruption(
     val kind: ChartInterruptionKind,
     val bridgeStart: ChartPoint? = null,
     val bridgeEnd: ChartPoint? = null,
+    val gapPosition: ChartGapPosition = ChartGapPosition.INTERNAL,
 ) {
     init {
         require(start.isFinite() && end.isFinite() && start < end)
     }
+
+    /** 렌더러와 안내가 공유하는 조건. null y·동일 좌표에는 연결선을 만들지 않는다. */
+    val canDrawBridge: Boolean
+        get() =
+            kind == ChartInterruptionKind.MISSING && bridgeStart?.y != null && bridgeEnd?.y != null &&
+                (bridgeStart.x != bridgeEnd.x || bridgeStart.y != bridgeEnd.y)
 }
 
 data class BarChartItem(
