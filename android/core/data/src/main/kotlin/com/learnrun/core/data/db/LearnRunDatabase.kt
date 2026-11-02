@@ -122,9 +122,10 @@ import com.learnrun.core.data.tracking.RunSessionEntity
  *   친구 캐시 friend_code·friends·friend_requests·friend_blocks·friend_sync_state 표 추가(AutoMigration).
  * - 16: 011 거리 이정표·완료 처리 표시 추가(표만 늘어 AutoMigration).
  * - 17: 011 주간 체중 안내 소비 표시 추가(표만 늘어 AutoMigration).
+ * - 18: 001 1.3.0 user_profiles에 height_cm·sex 열 추가(nullable 열만 늘어 AutoMigration).
  */
 @Database(
-    version = 17,
+    version = 18,
     exportSchema = true,
     views = [CompletedRecordView::class],
     autoMigrations = [
@@ -138,6 +139,7 @@ import com.learnrun.core.data.tracking.RunSessionEntity
         AutoMigration(from = 14, to = 15),
         AutoMigration(from = 15, to = 16),
         AutoMigration(from = 16, to = 17),
+        AutoMigration(from = 17, to = 18),
     ],
     entities = [
         UserEntity::class,

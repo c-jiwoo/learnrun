@@ -1,6 +1,7 @@
 package com.learnrun.wear.connection
 
 import android.content.Context
+import android.location.LocationManager
 import android.os.SystemClock
 import android.util.Log
 import com.learnrun.core.data.watch.StoredWatchPrepStore
@@ -64,6 +65,11 @@ class WearWatchRuntime private constructor(
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val applier = WatchCommandApplier()
+    private val foregroundLeases =
+        ForegroundLeases(
+            start = { types -> WearExerciseService.startAndAwait(appContext, types) },
+            stop = { WearExerciseService.stop(appContext) },
+        )
     private val sensor = WearExerciseSensor(appContext)
     private val outbox = GmsWearPhoneOutbox(appContext)
     private val buffer = BufferedWatchSampleStore(File(appContext.filesDir, BufferedWatchSampleStore.FILE_NAME))
@@ -184,6 +190,8 @@ class WearWatchRuntime private constructor(
 
         override fun hasLocationPermission(): Boolean = WearStatusPublisher.hasLocationPermission(appContext)
 
+        override fun isLocationEnabled(): Boolean = appContext.getSystemService(LocationManager::class.java).isLocationEnabled
+
         override suspend fun prepare() = sensor.prepare()
 
         override suspend fun start() = sensor.startStandalone()
@@ -198,15 +206,18 @@ class WearWatchRuntime private constructor(
 
         override fun vibrate(haptic: WearHaptic) = haptics.vibrate(haptic)
 
-        override fun keepAlive(on: Boolean) {
+        override suspend fun keepAlive(on: Boolean) {
+            val types = WearExerciseService.TYPE_HEALTH or WearExerciseService.TYPE_LOCATION
+            if (on) foregroundLeases.acquire(types) else foregroundLeases.release(types)
+        }
+
+        override suspend fun keepLocating(on: Boolean) {
             if (on) {
-                try {
-                    WearExerciseService.start(appContext)
-                } catch (_: Exception) {
-                    Unit
-                }
+                foregroundLeases.acquire(
+                    WearExerciseService.TYPE_LOCATION,
+                )
             } else {
-                WearExerciseService.stop(appContext)
+                foregroundLeases.release(WearExerciseService.TYPE_LOCATION)
             }
         }
     }
@@ -242,8 +253,8 @@ class WearWatchRuntime private constructor(
             WearStartCoordinator(
                 prepare = { onAcquired -> preparePhoneWatch(onAcquired, maxHeartRateBpm) },
                 startForeground = {
+                    foregroundLeases.acquire(WearExerciseService.TYPE_HEALTH)
                     foreground = true
-                    WearExerciseService.startAndAwait(appContext)
                 },
                 startSensors = sensor::start,
                 cleanup = {
@@ -319,8 +330,9 @@ class WearWatchRuntime private constructor(
             runController.leavePhoneWatch()
             phoneWatchDisplay.finish()
             scope.launch { if (retry.hasPending()) retry.flushQuietly() }
-            if (foreground) WearExerciseService.stop(appContext)
+            val held = foreground
             foreground = false
+            if (held) foregroundLeases.release(WearExerciseService.TYPE_HEALTH)
         }
     }
 

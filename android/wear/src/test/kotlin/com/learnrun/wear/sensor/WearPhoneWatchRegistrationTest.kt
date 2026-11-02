@@ -2,6 +2,8 @@ package com.learnrun.wear.sensor
 
 import androidx.health.services.client.ExerciseClient
 import androidx.health.services.client.ExerciseUpdateCallback
+import androidx.health.services.client.data.DataType
+import androidx.health.services.client.data.LocationAvailability
 import com.google.common.util.concurrent.ListenableFuture
 import com.learnrun.wear.connection.WearStartException
 import com.learnrun.wear.connection.WearStartFailure
@@ -20,6 +22,59 @@ import java.util.concurrent.TimeUnit
 
 /** 콜백 등록 확인 전에는 운동 시작 요청을 진행하지 않는다. Health Services는 좁은 대역으로 대체한다. */
 class WearPhoneWatchRegistrationTest {
+    @Test
+    fun `GPS 준비 취소는 실패 상태를 만들지 않고 콜백을 정리한다`() =
+        runTest {
+            prepareFuture = PendingFuture()
+            val preparing = async { sensor.prepare() }
+            runCurrent()
+            preparing.cancel()
+            preparing.join()
+            assertTrue(preparing.isCancelled)
+            assertEquals(WearGpsState.SEARCHING, sensor.gpsState.value)
+            assertEquals(1, clears)
+        }
+
+    @Test
+    fun `GPS 준비 등록 실패는 탐색 중이 아닌 실패로 남는다`() =
+        runTest {
+            registrationError = IllegalStateException("registration failed")
+            assertTrue(runCatching { sensor.prepare() }.isFailure)
+            assertEquals(WearGpsState.FAILED, sensor.gpsState.value)
+            callbacks.last().onAvailabilityChanged(DataType.LOCATION, LocationAvailability.ACQUIRED_UNTETHERED)
+            assertEquals(WearGpsState.FAILED, sensor.gpsState.value)
+        }
+
+    @Test
+    fun `GPS 재준비 뒤 이전 콜백의 늦은 가용 이벤트는 무시한다`() =
+        runTest {
+            sensor.prepare()
+            val old = callbacks.last()
+            sensor.prepare()
+            old.onAvailabilityChanged(DataType.LOCATION, LocationAvailability.ACQUIRED_UNTETHERED)
+            assertEquals(WearGpsState.SEARCHING, sensor.gpsState.value)
+            callbacks.last().onAvailabilityChanged(DataType.LOCATION, LocationAvailability.ACQUIRED_UNTETHERED)
+            assertEquals(WearGpsState.READY, sensor.gpsState.value)
+        }
+
+    @Test
+    fun `위치 기능이 꺼졌으면 GPS 콜백을 등록하지 않는다`() =
+        runTest {
+            val disabled = WearExerciseSensor(client) { false }
+            assertTrue(runCatching { disabled.prepare() }.isFailure)
+            assertEquals(WearGpsState.LOCATION_OFF, disabled.gpsState.value)
+            assertTrue(callbacks.isEmpty())
+        }
+
+    @Test
+    fun `GPS 준비 요청 무응답은 제한 시간 뒤 실패로 정리한다`() =
+        runTest {
+            prepareFuture = PendingFuture()
+            assertTrue(runCatching { sensor.prepare() }.isFailure)
+            assertEquals(WearGpsState.FAILED, sensor.gpsState.value)
+            assertEquals(1, clears)
+        }
+
     private var registrationError: Throwable? = null
     private var acknowledge = true
     private var capabilityRequests = 0
