@@ -40,12 +40,21 @@ class WearMainActivity : ComponentActivity() {
     private var exerciseRequestByUser = false
 
     // phone 설정의 "워치에서 권한 허용"이 이 화면을 연다. 결과는 바로 phone에 올린다.
+    // 묻는 중에 딥링크가 또 와도 대화상자를 겹쳐 띄우지 않는다. 저장하지 않아 화면을 다시 만들면 false로 시작한다.
+    private var permissionPending = false
+    private var permissionRetried = false
     private val permissionRequest =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+            permissionPending = false
             exerciseGranted = statusPublisher.hasExercisePermission()
             exerciseSettingsOffered = offerExerciseSettings(exerciseRequestByUser, exerciseGranted, result)
             exerciseRequestByUser = false
             statusPublisher.publish()
+            // 다시 들어오면서 요청이 취소돼(빈 결과) 대화상자를 못 봤고 마지막 요청이 권한 딥링크면 한 번만 다시 묻는다.
+            if (result.isEmpty() && !permissionRetried && !exerciseGranted && intent?.isPermissionDeepLink() == true) {
+                permissionRetried = true
+                launchExercisePermission()
+            }
         }
 
     // 워치만 준비 화면의 "위치 권한 허용"이 묻는다. 거절해 다시 묻지 못하게 되면 다음 누름부터 앱 설정을 연다.
@@ -78,9 +87,7 @@ class WearMainActivity : ComponentActivity() {
             locationBlocked = savedInstanceState.getBoolean(KEY_LOCATION_BLOCKED)
             locationSilentDenials = savedInstanceState.getInt(KEY_LOCATION_SILENT_DENIALS)
         }
-        if (savedInstanceState == null && !statusPublisher.hasExercisePermission()) {
-            permissionRequest.launch(WearStatusPublisher.EXERCISE_PERMISSIONS.toTypedArray())
-        }
+        if (savedInstanceState == null && !statusPublisher.hasExercisePermission()) launchExercisePermission()
         setContent {
             MaterialTheme {
                 AppScaffold {
@@ -147,8 +154,28 @@ class WearMainActivity : ComponentActivity() {
 
     private fun requestExercisePermission() {
         exerciseRequestByUser = true
+        launchExercisePermission()
+    }
+
+    // singleTask라 이미 떠 있으면 새 화면 대신 여기로 온다. 권한 딥링크면 빠진 권한을 다시 묻는다.
+    // 화면 상태는 이어서 불리는 onResume과 RESUMED 구독(preparationChanges)이 다시 계산한다.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.isPermissionDeepLink() && !statusPublisher.hasExercisePermission()) {
+            permissionRetried = false
+            launchExercisePermission()
+        }
+    }
+
+    private fun launchExercisePermission() {
+        if (permissionPending) return
+        permissionPending = true
         permissionRequest.launch(WearStatusPublisher.EXERCISE_PERMISSIONS.toTypedArray())
     }
+
+    private fun Intent.isPermissionDeepLink(): Boolean =
+        action == Intent.ACTION_VIEW && data?.scheme == DEEP_LINK_SCHEME && data?.host == DEEP_LINK_HOST
 
     private fun requestLocation() {
         if (locationBlocked) {
@@ -191,5 +218,9 @@ class WearMainActivity : ComponentActivity() {
         const val KEY_EXERCISE_REQUEST_BY_USER = "exercise_request_by_user"
         const val KEY_LOCATION_BLOCKED = "location_blocked"
         const val KEY_LOCATION_SILENT_DENIALS = "location_silent_denials"
+
+        // AndroidManifest의 권한 딥링크(learnrun://watch/permission)와 같은 값.
+        const val DEEP_LINK_SCHEME = "learnrun"
+        const val DEEP_LINK_HOST = "watch"
     }
 }
