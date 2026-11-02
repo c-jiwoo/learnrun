@@ -142,7 +142,9 @@ fun LineChart(
         }
         val geometry = cache.geometry(plot)
         val radius = sizes.chartMarker.toPx() / 2
-        clipRect(plot.bounds.left - radius, plot.bounds.top - radius, plot.bounds.right + radius, plot.bounds.bottom + radius) {
+        // 지표 선에는 마커 여유 영역을 적용하지 않아 축 밖으로 선이 새지 않게 한다.
+        val overflow = if (showMarkers) radius else 0f
+        clipRect(plot.bounds.left - overflow, plot.bounds.top - overflow, plot.bounds.right + overflow, plot.bounds.bottom + overflow) {
             val stroke = Stroke(sizes.chartStroke.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
             cache.paths(plot).forEach { (color, path) -> drawPath(path, color.resolve(colors), style = stroke) }
             interruptions.filter { it.kind == ChartInterruptionKind.MISSING }.forEach { interruption ->

@@ -23,6 +23,47 @@ import org.junit.Test
 /** 009 지표 그래프용 [LineChart] 옵션(T065): 배경 띠, 바깥 커서, 점 없는 긴 계열. 같은 계약을 Robolectric과 기기에서 확인한다. */
 abstract class LineChartOptionsContract {
     @Test
+    fun metric_lines_are_clipped_at_all_four_plot_edges() {
+        var lineColor = Color.Unspecified
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) {
+                lineColor = LearnRunTheme.colors.primaryText
+                LineChart(
+                    series =
+                        listOf(
+                            LineChartSeries("horizontal", "horizontal", listOf(ChartPoint(-1.0, 2.0), ChartPoint(11.0, 2.0))),
+                            LineChartSeries("vertical", "vertical", listOf(ChartPoint(5.0, -1.0), ChartPoint(5.0, 5.0))),
+                        ),
+                    contentDescription = "경계 확인",
+                    xAxis = ChartAxis(ChartRange(0.0, 10.0)),
+                    yAxis = ChartAxis(ChartRange(0.0, 4.0)),
+                    showMarkers = false,
+                    modifier = Modifier.size(300.dp, 200.dp).testTag("chart"),
+                )
+            }
+        }
+        val node = compose.onNodeWithTag("chart")
+        val plot = node.fetchSemanticsNode().config[ChartSemantics.PlotBounds]
+        val image = node.captureToImage().toPixelMap()
+
+        fun isLine(
+            x: Int,
+            y: Int,
+        ): Boolean {
+            val c = image[x, y]
+            return kotlin.math.abs(c.red - lineColor.red) < 0.1f && kotlin.math.abs(c.green - lineColor.green) < 0.1f &&
+                kotlin.math.abs(c.blue - lineColor.blue) < 0.1f
+        }
+        val x = plot.center.x.toInt()
+        val y = plot.center.y.toInt()
+        assertTrue("유효한 선은 plot 안에 남아야 한다", isLine(x, y))
+        assertTrue("세로축 왼쪽에는 선이 없어야 한다", !isLine((plot.left - 2).toInt(), y))
+        assertTrue("오른쪽 경계를 넘지 않아야 한다", !isLine((plot.right + 2).toInt(), y))
+        assertTrue("위 경계를 넘지 않아야 한다", !isLine(x, (plot.top - 2).toInt()))
+        assertTrue("가로축 아래에는 선이 없어야 한다", !isLine(x, (plot.bottom + 2).toInt()))
+    }
+
+    @Test
     fun reversed_axis_updates_cached_line_and_band_without_changing_values() {
         val reversed = mutableStateOf(false)
         val series = listOf(flat("pace", 1.0))

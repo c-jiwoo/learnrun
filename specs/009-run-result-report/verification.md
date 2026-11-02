@@ -151,3 +151,9 @@
 - 안내 위치는 측정 끊김 시작·끝이나 선택 시각 대신 선택한 그래프 plot의 중심을 기준으로 계산한다. 그래프가 화면 위·아래 어디에 있든 해당 그래프 안의 가운데에 표시하며 전체 화면 중앙을 사용하지 않는다. T103 카드·아이콘·문구·닫기·큰 글씨 대응은 유지한다.
 - ChartNoticeDesignTest 2 + ChartWindowInteractionTest 4 + MetricDetailScreenTest 7 = 13개 통과. 서로 다른 화면 높이에 있는 그래프의 plot 중앙에 안내 중심이 맞는지 LTR/RTL로 단언했고, 큰 글씨·닫기·제스처 회귀도 확인했다. designsystem ktlintCheck·lintDebug, assembleFakeDebug 성공.
 - emulator-5554의 같은 실제 기록에서 페이스와 GAP를 각각 선택해 해당 plot 중앙에 뜨는 것을 캡처했다. 5분 창을 1:02–6:02로 이동해 끊김이 오른쪽으로 옮겨져도 GAP 안내는 그래프 중앙에 유지됨을 확인했다. 전체 화면 중앙 배치는 사용하지 않는다.
+
+## T105 지표 선의 축 바깥 노출 제한 — 2026-11-02 (S15P31E104-402)
+
+- 원인은 마커 반지름만큼 확장한 clip 영역이 `showMarkers=false` 지표 그래프에도 적용된 것이었다. 점을 숨긴 차트는 plot 경계 그대로 실선·곡선·점선을 잘라 그리며 점을 표시하는 기존 공용 차트는 마커 여유를 유지한다. 데이터·축 범위·보간·선 두께는 바꾸지 않는다.
+- LineChartOptions 픽셀 테스트에 x/y 범위를 넘는 가로·세로 선을 넣어 네 경계 밖에 지표 색 픽셀이 없고 안쪽 선은 남는지 검증했다. LineChartOptions 6 + Charts 6 + SyncedMetricCharts 2 + ChartNoticeDesign 2 + ChartWindowInteraction 4 + MetricDetailScreen 7 = 27개 통과, 실패·오류 0. 기존 마커 표시·띠·점선·축 반전과 그래프 내 중앙 안내·닫기·원본 조회도 회귀 검증했다.
+- designsystem ktlintCheck·lintDebug, assembleFakeDebug 성공. emulator-5554에서 실제 기록의 5분 창(1:02–6:02)을 확인해 페이스·GAP·케이던스 선이 세로축 왼쪽으로 새지 않음을 확인했다. 저장 원본·앱 데이터는 유지했고 최종 APK를 업데이트 설치했다.
