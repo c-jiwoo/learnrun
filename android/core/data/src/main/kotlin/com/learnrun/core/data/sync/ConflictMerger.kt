@@ -110,7 +110,11 @@ internal object ConflictMerger {
             theirs.fatigueSignals.filterNot { it.kind == FatigueSignalKind.DRIFT } ==
             mine.fatigueSignals.filterNot { it.kind == FatigueSignalKind.DRIFT }
         ) {
-            merged = merged.copy(fatigueEvaluation = localEvaluation, fatigueSignals = mine.fatigueSignals)
+            merged =
+                merged.copy(
+                    fatigueEvaluation = localEvaluation,
+                    fatigueSignals = if (serverEvaluation.evaluated) mine.fatigueSignals else theirs.fatigueSignals,
+                )
         }
         return merged to (merged != theirs)
     }

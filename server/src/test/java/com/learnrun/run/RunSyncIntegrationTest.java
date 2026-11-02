@@ -403,6 +403,28 @@ class RunSyncIntegrationTest extends EmbeddedPostgresIntegrationTest {
     assertEquals(2, stored.get("tracking").get("cadenceSamples").size());
     assertEquals(
         8.0, stored.get("tracking").get("fatigueEvaluation").get("decouplingPct").asDouble());
+    List<String> storedGroups = groups(runId);
+    Tracking invalidRecalculation =
+        recalculated
+            .withHeartRateSamples(
+                List.of(
+                    live,
+                    retry,
+                    new HeartRateSample(
+                        2, STARTED_AT.plusSeconds(120), 148, true, HeartRateSource.WATCH_RETRY)))
+            .withFatigueEvaluation(
+                recalculated
+                    .fatigueEvaluation()
+                    .withEvaluatedAt(
+                        recalculated.fatigueEvaluation().evaluatedAt().plusSeconds(1)));
+    JsonNode rejected =
+        single(sync(account, item(objectMapper, runId, "tracking", invalidRecalculation, 3)));
+    assertEquals("CONFLICT", rejected.get("status").asText());
+    assertEquals(
+        "SUPPLEMENT_ALREADY_APPLIED",
+        rejected.get("error").get("error").get("details").get("reason").asText());
+    assertEquals(storedGroups, groups(runId));
+    assertEquals(stored, json(get(account, RUNS)).get("items").get(0));
   }
 
   @Test

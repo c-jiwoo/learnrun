@@ -11,11 +11,15 @@ import com.learnrun.core.data.network.dto.toDomain
 import com.learnrun.core.data.repository.bump
 import com.learnrun.core.data.repository.localRevision
 import com.learnrun.core.data.repository.transact
+import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.common.SystemClock
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.run.SyncState
+import java.time.Duration
+import java.time.Instant
 import com.learnrun.core.data.db.mapper.toDomain as toRecord
 
 /** 다른 기기에서 완료된 run을 처음 저장했을 때 부른다. RunRepositoryImpl.notifyRestoredCompleted를 잇는다. */
@@ -53,6 +57,7 @@ internal data class PullResult(
  */
 internal class ChangePuller(
     private val outbox: OutboxWriter,
+    private val clock: Clock = SystemClock,
     private val listener: RestoredRunListener,
 ) {
     suspend fun pull(
@@ -63,12 +68,30 @@ internal class ChangePuller(
         val cursors = db.syncCursorDao()
         var cursor = cursors.get(userId.toString(), SyncCursorEntity.STREAM_RUNS)?.cursor
         // 411: 서버 규칙 수정은 run revision을 올리지 않는다. 기존 cursor 뒤만 읽으면 거절됐던 기록을 영영 다시 병합하지 못한다.
-        // 이 오류가 남은 경우만 snapshot을 다시 읽고, 원문 행은 아래의 기존 병합 트랜잭션에서 교체한다.
-        if (db.outboxDao().listHeaders().any {
-                it.kind == OutboxKind.RUN && it.section == OutboxSections.TRACKING &&
-                    it.state == SyncState.CONFLICT && it.lastError == "CONFLICT:INVALID_TRANSITION"
+        // 재거절된 새 mutation도 같은 기록이므로 복구 시각은 outbox 행이 아닌 run별로 보관한다.
+        val recoveryStreams =
+            db
+                .outboxDao()
+                .listHeaders()
+                .filter {
+                    it.kind == OutboxKind.RUN && it.section == OutboxSections.TRACKING &&
+                        it.state == SyncState.CONFLICT && it.lastError == "CONFLICT:INVALID_TRANSITION"
+                }.map { "tracking-recovery:${it.entityId}" }
+                .distinct()
+        val now = clock.now()
+        val recoveryDue =
+            recoveryStreams.any { stream ->
+                val nextAttempt = cursors.get(userId.toString(), stream)?.cursor?.let(Instant::parse)
+                nextAttempt == null || !now.isBefore(nextAttempt)
             }
-        ) {
+        if (recoveryDue) {
+            db.transact {
+                // 전체 조회에 포함되는 현재 충돌 기록의 재조회 시각을 함께 남긴다.
+                recoveryStreams.forEach { stream ->
+                    cursors.upsert(SyncCursorEntity(userId.toString(), stream, now.plus(RECOVERY_COOLDOWN).toString(), null))
+                }
+                DomainResult.Success(Unit)
+            }
             cursor = null
         }
         var restarted = false
@@ -180,6 +203,8 @@ internal class ChangePuller(
     )
 
     private companion object {
+        // 전체 snapshot 재조회 비용을 제한하는 초기 운영값이다. 배포 후 복구 지연과 트래픽을 보고 조정한다.
+        val RECOVERY_COOLDOWN: Duration = Duration.ofHours(1)
         const val CONFLICT_PREFIX = "CONFLICT:"
         const val STREAM = SyncCursorEntity.STREAM_RUNS
     }
