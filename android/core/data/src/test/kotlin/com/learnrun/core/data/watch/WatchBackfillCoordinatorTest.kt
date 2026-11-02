@@ -12,6 +12,7 @@ import com.learnrun.core.domain.model.run.HeartRateSample
 import com.learnrun.core.domain.model.run.HeartRateSource
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.TrackingSupplementGroup
+import com.learnrun.core.domain.port.RunKey
 import com.learnrun.core.domain.port.RunQuery
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.watch.HeartRateReading
@@ -214,6 +215,37 @@ class WatchBackfillCoordinatorTest {
         }
 
     @Test
+    fun `전체 탐색은 기록 본문 목록을 읽지 않고 열쇠로 페이지를 넘긴다`() =
+        runTest {
+            val records = (0..50).map { watchRun(id = Id(UUID.randomUUID()), endedAt = clock.now().minus(Duration.ofDays(40))) }
+            var bodyPages = 0
+            val counting =
+                object : RunRepository by runs {
+                    // 기록이 많으면 본문 페이지(경로 점·표본 포함 50건)가 앱 시작 때 메모리를 다 쓴다(S15P31E104-403).
+                    override fun observePage(query: RunQuery): Flow<List<RunRecord>> {
+                        bodyPages++
+                        return runs.observePage(query)
+                    }
+
+                    override fun observePageKeys(query: RunQuery): Flow<List<RunKey>> = runs.observePageKeys(query)
+                }
+            val reader =
+                WatchBackfillCoordinator(
+                    counting,
+                    history,
+                    HealthConnectPermissionStore(permissionSource),
+                    notifications,
+                    pending,
+                    { activeOwner },
+                )
+
+            val outcomes = reader.backfillRecent().outcomes
+
+            assertEquals(records.map { it.id }.toSet(), outcomes.keys)
+            assertEquals(0, bodyPages)
+        }
+
+    @Test
     fun `값 없음 권한 거절 부분 보충은 대기에 남고 전부 채운 뒤에만 제거한다`() =
         runTest {
             val run = watchRun()
@@ -331,7 +363,7 @@ class WatchBackfillCoordinatorTest {
             pending.add(owner, run.id)
             val switched =
                 object : RunRepository by runs {
-                    override fun observePage(query: RunQuery): Flow<List<RunRecord>> =
+                    override fun observePageKeys(query: RunQuery): Flow<List<RunKey>> =
                         flow {
                             activeOwner = Id(UUID.randomUUID())
                             emit(emptyList())

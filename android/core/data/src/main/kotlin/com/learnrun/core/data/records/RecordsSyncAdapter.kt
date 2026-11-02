@@ -42,7 +42,7 @@ class RecordsSyncAdapter
 
             fun active() = databases.current.value === opened
             try {
-                val rows = db.outboxDao().listAll().filter { it.kind == OutboxKind.MILESTONE && it.userId == userId.toString() }
+                val rows = db.outboxDao().listByKinds(listOf(OutboxKind.MILESTONE)).filter { it.userId == userId.toString() }
                 for (row in rows) {
                     if (!active()) return
                     if (row.state == SyncState.CONFLICT) continue
@@ -98,8 +98,8 @@ class RecordsSyncAdapter
                         val pending =
                             db
                                 .outboxDao()
-                                .listAll()
-                                .filter { it.kind == OutboxKind.MILESTONE && it.userId == userId.toString() }
+                                .listByKinds(listOf(OutboxKind.MILESTONE))
+                                .filter { it.userId == userId.toString() }
                                 .map { NetworkJson.json.decodeFromString(MilestoneMutationDto.serializer(), it.payload) }
                         for (dto in page.items) {
                             val run = db.runDao().getRun(dto.runId.toString())
@@ -134,8 +134,8 @@ class RecordsSyncAdapter
                         // 새 행은 run 전송부터 다시 시작한다. 실행 중인 immediate KEEP과 다른
                         // retry 작업으로 예약해야 현재 worker가 끝나도 요청이 남는다.
                         val pending =
-                            db.outboxDao().listAll().any {
-                                it.kind == OutboxKind.MILESTONE && it.userId == userId.toString() && it.state != SyncState.CONFLICT
+                            db.outboxDao().listByKinds(listOf(OutboxKind.MILESTONE)).any {
+                                it.userId == userId.toString() && it.state != SyncState.CONFLICT
                             }
                         if (pending) {
                             scheduler.enqueue(userId, Duration.ofSeconds(1))

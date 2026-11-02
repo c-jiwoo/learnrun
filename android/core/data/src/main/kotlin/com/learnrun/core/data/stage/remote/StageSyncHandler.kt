@@ -150,8 +150,8 @@ class StageSyncHandler
                 } else {
                     db
                         .outboxDao()
-                        .listAll()
-                        .filter { it.kind == OutboxKind.RUN && it.section == OutboxSections.JUDGEMENT }
+                        .listBySection(OutboxSections.JUDGEMENT)
+                        .filter { it.kind == OutboxKind.RUN }
                         .mapNotNull { db.runDao().getRun(it.entityId) }
                         .filter {
                             it.start.ladderId == evidenceStage.ladderId.toString() &&
@@ -178,8 +178,7 @@ class StageSyncHandler
                 val queuedGuideIds =
                     db
                         .outboxDao()
-                        .listAll()
-                        .filter { it.section == GUIDE }
+                        .listBySection(GUIDE)
                         .mapTo(mutableSetOf()) { it.entityId }
                 for (aggregate in guides) {
                     val value = aggregate.toDomain().toUpsertDto()
@@ -201,7 +200,7 @@ class StageSyncHandler
                 }
                 DomainResult.Success(Unit)
             }
-            return db.outboxDao().listAll().filter { it.section == GUIDE }
+            return db.outboxDao().listBySection(GUIDE)
         }
 
         /** guide가 인정한 run id. 서버는 이 run들의 판정이 먼저 저장돼 있어야 guide를 받는다. 본문을 못 읽으면 IllegalArgumentException이다. */
@@ -330,7 +329,7 @@ class StageSyncHandler
                     val calculator =
                         com.learnrun.core.domain.stage
                             .LadderCalculator()
-                    for (pending in db.outboxDao().listAll().filter { it.kind == OutboxKind.FOUNDATION }) {
+                    for (pending in db.outboxDao().listByKinds(listOf(OutboxKind.FOUNDATION))) {
                         val delta = json.decodeFromString(FoundationMutationDto.serializer(), pending.payload)
                         val state = delta.stage?.takeIf { it.ladderId == wire.id } ?: continue
                         val canonicalNumber =
@@ -509,7 +508,7 @@ class StageSyncHandler
             foundation: FoundationStateDto,
         ) {
             val server = requireNotNull(foundation.stage)
-            for (pending in db.outboxDao().listAll().filter { it.kind == OutboxKind.FOUNDATION }) {
+            for (pending in db.outboxDao().listByKinds(listOf(OutboxKind.FOUNDATION))) {
                 val delta = json.decodeFromString(FoundationMutationDto.serializer(), pending.payload)
                 if (delta.stage?.ladderId != obsolete.id) continue
                 // 원래 선택과 진행 근거는 보존하고, 보내지 않은 상태 투영만 서버의 현재 사다리로 맞춘다.
@@ -554,7 +553,13 @@ class StageSyncHandler
             foundation: FoundationStateDto,
         ) {
             var previous = foundation.stage ?: return
-            val rows = db.outboxDao().listAll()
+            // 기반 상태 행과 사다리 영역 행만 쓴다. 본문이 큰 run 행은 읽지 않는다.
+            val rows =
+                (
+                    db.outboxDao().listByKinds(
+                        listOf(OutboxKind.FOUNDATION),
+                    ) + db.outboxDao().listBySection(LADDER)
+                ).distinctBy { it.mutationId }
             val calculator = LadderCalculator()
             val correctedStates = mutableMapOf<UUID, StageStateDto>()
             for (pending in rows.filter { it.kind == OutboxKind.FOUNDATION }) {

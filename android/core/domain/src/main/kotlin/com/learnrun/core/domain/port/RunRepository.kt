@@ -28,6 +28,7 @@ import com.learnrun.core.domain.model.run.VoiceLog
 import com.learnrun.core.domain.model.run.WeatherHour
 import com.learnrun.core.domain.stage.model.RunSelection
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import java.time.Instant
 import java.time.LocalDate
 
@@ -39,6 +40,12 @@ interface RunRepository {
     fun observe(id: RunId): Flow<RunRecord?>
 
     fun observePage(query: RunQuery): Flow<List<RunRecord>>
+
+    /**
+     * [observePage]와 같은 조건·순서로 기록의 id와 시작 시각만 읽는다. 경로 점·표본 같은 본문을 올리지 않아,
+     * 전체 기록을 훑는 쪽(워치 심박 보충 등)이 기록이 많아도 메모리를 쓰지 않는다.
+     */
+    fun observePageKeys(query: RunQuery): Flow<List<RunKey>> = observePage(query).map { page -> page.map { RunKey(it.id, it.startedAt) } }
 
     /**
      * 바깥 Room 트랜잭션 안에서 부를 수 있다. watch가 넘긴 runId는 새로 만들지 않는다.
@@ -117,6 +124,12 @@ data class StartRequest(
     val selection: RunSelection? = null,
     // 버전 차이만으로 유효한 Current 선택을 거절하지 않고 저장된 사다리로 다시 해석한다.
     val preparedPlanVersion: Long = 0,
+)
+
+/** [RunRepository.observePageKeys]가 돌려주는 기록 열쇠. 다음 페이지 기준([RunQuery.beforeStartedAt]·[RunQuery.beforeId])으로 쓴다. */
+data class RunKey(
+    val id: RunId,
+    val startedAt: Instant,
 )
 
 /** [RunRepository.observePage] 조건. startedAt 내림차순 keyset 페이지다. */
