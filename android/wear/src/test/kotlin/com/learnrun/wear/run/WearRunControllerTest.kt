@@ -404,6 +404,31 @@ class WearRunControllerTest {
             controller.refresh()
             runCurrent()
             assertEquals(fresh, (controller.state.value as WearRunUiState.Ready).prep)
+            val ready = controller.state.value
+            controller.leavePhoneWatch()
+            assertEquals(ready, controller.state.value)
+        }
+
+    @Test
+    fun `휴대폰과 함께 종료 정리가 잘못 호출돼도 워치 단독 기록 화면을 유지한다`() =
+        runTest {
+            prepStore.saved = envelope()
+            val controller = controller(device().apply { gps.value = WearGpsState.READY })
+            controller.refresh()
+            runCurrent()
+            assertTrue(controller.start() is DomainResult.Success)
+            val running = controller.state.value
+
+            controller.leavePhoneWatch()
+
+            assertEquals(running, controller.state.value)
+            assertTrue(controller.isRunning)
+            controller.pause()
+            val paused = controller.state.value
+            controller.leavePhoneWatch()
+            assertEquals(paused, controller.state.value)
+            assertTrue(controller.isRunning)
+            controller.finish()
         }
 
     @Test

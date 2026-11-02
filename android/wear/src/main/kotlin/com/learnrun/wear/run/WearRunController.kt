@@ -218,6 +218,7 @@ class WearRunController(
     /** PHONE_WATCH 종료·시작 실패 뒤에는 재전송 대기 기록을 보존한 채 휴대폰 조작 안내로 돌아간다. */
     suspend fun leavePhoneWatch() =
         mutex.withLock {
+            if (!phoneWatchActive || engine != null) return@withLock
             phoneWatchActive = false
             stateFlow.value = WearRunUiState.NoPrep(pendingTransfers())
         }
