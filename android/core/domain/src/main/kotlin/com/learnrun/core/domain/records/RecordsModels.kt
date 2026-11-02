@@ -234,6 +234,8 @@ data class RecordDetail(
     val durationAxis: DurationAxisDetail?,
     val report: Report?,
     val judgement: Judgement,
+    /** 결과 화면과 같은 기준의 판정([RecordVerdictRule]). 머리 배지와 판정 줄에 쓴다. */
+    val verdict: RecordVerdict?,
     val targetDistance: TargetDistanceState?,
     val feedback: FeedbackView,
     val xpEntries: List<RecordXpEntry>,

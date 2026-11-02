@@ -227,7 +227,8 @@ private fun sampleDetail(): RecordDetail {
         calories = RecordCalories(168.0, run.start.weightSource),
         durationAxis = null,
         report = run.report?.copy(perceivedExertion = 3),
-        judgement = run.judgement.copy(status = JudgementStatus.PASSED, promotionApplied = false),
+        judgement = run.judgement.copy(status = JudgementStatus.NOT_APPLICABLE, promotionApplied = false),
+        verdict = RecordVerdict.PASSED,
         targetDistance = null,
         feedback =
             FeedbackView.Ready(

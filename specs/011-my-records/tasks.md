@@ -93,7 +93,7 @@ Epic: S15P31E104-217
 
 - [x] T104 [US1] 기록 탭 판정을 결과 화면 기준으로 고르는 규칙과 단위 테스트 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/RecordVerdict.kt) (S15P31E104-407)
 - [x] T105 [US1] 목록 query가 007 인터벌 통과를 함께 읽어 `RecordListItem.verdict`를 채우고, 목록 배지를 통과·실패·판정 중으로 바꾼다. 기록 도전·유지·인터벌·측정별 Room 테스트와 UI 테스트를 더한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsDao.kt, android/feature/records/src/main/kotlin/com/learnrun/feature/records/list/RecordsListScreen.kt) (S15P31E104-407)
-- [ ] T106 [US1] 상세 머리 배지와 판정 줄을 `RecordDetail.verdict`로 바꾸고 004 승급 반영을 "승급함"·"승급 안 함"·"승급 대상 아님" 승급 줄로 분리한다. 성장세의 "판정 대상 아님"도 지우고 문구는 strings에 둔다. 종류별 UI 테스트를 더한다 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/detail/RecordDetailScreen.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordDetailAssembler.kt) (S15P31E104-407)
+- [x] T106 [US1] 상세 머리 배지와 판정 줄을 `RecordDetail.verdict`로 바꾸고 004 승급 반영을 "승급함"·"승급 안 함"·"승급 대상 아님" 승급 줄로 분리한다. 성장세의 "판정 대상 아님"도 지우고 문구는 strings에 둔다. 종류별 UI 테스트를 더한다 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/detail/RecordDetailScreen.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordDetailAssembler.kt) (S15P31E104-407)
 
 **Checkpoint**: fakeDebug에서 목록·상세가 독립적으로 동작한다. 이 상태가 MVP다.
 

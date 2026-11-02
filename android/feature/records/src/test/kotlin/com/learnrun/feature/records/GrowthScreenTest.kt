@@ -189,7 +189,7 @@ class GrowthScreenTest {
         visible("도전 목표 ${goalText(incomplete.start.challengeGoal)}")
         visible("당시 현재 스테이지 ${incomplete.start.currentStageNumber} · 선택 스테이지 ${incomplete.start.selectedStageNumber}")
         visible("도전 대상 스테이지 ${incomplete.start.challengeStageNumber}")
-        visible("실패 · 승급 반영 안 됨")
+        visible("실패 · 승급 안 함")
     }
 
     @Test
@@ -249,7 +249,7 @@ class GrowthScreenTest {
         chart(GrowthMetric.RECORD_ACTUAL, points = 0, segments = 0)
         compose.onNodeWithTag("growth_point_${pending.id}_${GrowthMetric.RECORD_ACTUAL}").performScrollTo().performClick()
         visible("저장된 값 · 계산 중")
-        visible("판정 중 · 승급 반영 안 됨")
+        visible("판정 중")
         visible("실측 완주 기록이 없어요")
     }
 
@@ -326,7 +326,7 @@ class GrowthScreenTest {
                 .copy(ladderHistory = bundle.ladderReplacements),
         )
         compose.onNodeWithTag("growth_point_${oldRun.id}_${GrowthMetric.CHALLENGE_MOVING}").performScrollTo().performClick()
-        visible("통과 · 승급 반영 안 됨")
+        visible("통과 · 승급 안 함")
         visible("당시 목표 ${goalText(oldRun.goalSnapshot.goal)}")
         val history = bundle.ladderReplacements.single()
         visible("적용 주 ${history.appliedWeek} · 시작 스테이지 ${history.newStartStageNumber}")

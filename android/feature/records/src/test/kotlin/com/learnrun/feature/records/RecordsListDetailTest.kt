@@ -320,7 +320,7 @@ class RecordsListDetailTest {
         visible("케이던스")
         visible("측정 안 됨")
         visible("목표 페이스로 달린 시간 82%")
-        visible("저장된 통과 통과")
+        visible("판정 통과")
     }
 
     @Test
@@ -344,8 +344,44 @@ class RecordsListDetailTest {
 
         visible("목표 페이스로 달린 시간 ${sample.expected.displayPercent}%")
         compose.onNodeWithText("목표 페이스로 달린 시간 70%").assertDoesNotExist()
-        visible("저장된 통과 실패")
-        visible("승급 반영 안 됨")
+        visible("판정 실패")
+        visible(if (sample.kind == RunKind.CHALLENGE) "승급 안 함" else "승급 대상 아님")
+    }
+
+    @Test
+    fun `DETAIL_VERDICT separates verdict line from promotion line for each run kind`() {
+        val base = detailOf(fixture())
+        val cases =
+            listOf(
+                Triple(RunKind.MAINTENANCE, JudgementStatus.NOT_APPLICABLE to false, RecordVerdict.FAILED) to
+                    listOf("판정 실패", "승급 대상 아님"),
+                Triple(RunKind.CHALLENGE, JudgementStatus.PASSED to true, RecordVerdict.PASSED) to listOf("판정 통과", "승급함"),
+                Triple(RunKind.CHALLENGE, JudgementStatus.FAILED to false, RecordVerdict.FAILED) to listOf("판정 실패", "승급 안 함"),
+                Triple(RunKind.INTERVAL, JudgementStatus.NOT_APPLICABLE to false, RecordVerdict.PASSED) to
+                    listOf("판정 통과", "승급 대상 아님"),
+                Triple(RunKind.ASSESSMENT, JudgementStatus.NOT_APPLICABLE to false, null) to listOf("승급 대상 아님"),
+            )
+        val detail = mutableStateOf(base)
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) {
+                RecordDetailScreen(RecordDetailState(detail.value, loading = false), {}, {}, {}, {}, {})
+            }
+        }
+        cases.forEach { (case, expected) ->
+            val (kind, judgement, verdict) = case
+            compose.runOnIdle {
+                detail.value =
+                    base.copy(
+                        kind = kind,
+                        judgement = base.judgement.copy(status = judgement.first, promotionApplied = judgement.second),
+                        verdict = verdict,
+                    )
+            }
+            expected.forEach(::visible)
+            if (verdict == null) compose.onNodeWithText("판정 ", substring = true).assertDoesNotExist()
+            compose.onNodeWithText("판정 대상 아님").assertDoesNotExist()
+            compose.onNodeWithText("저장된 통과", substring = true).assertDoesNotExist()
+        }
     }
 
     @Test

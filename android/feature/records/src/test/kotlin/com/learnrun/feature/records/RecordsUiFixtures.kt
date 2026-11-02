@@ -57,6 +57,14 @@ internal fun detailOf(
             },
         report = run.report,
         judgement = run.judgement,
+        verdict =
+            RecordVerdictRule.verdict(
+                run.kind,
+                run.judgement.status,
+                run.report != null,
+                run.report?.passed,
+                run.tracking.intervalSummary?.passed,
+            ),
         targetDistance = if (run.start.axis == Axis.RECORD) TargetDistanceState.Calculating else null,
         feedback = fixture.feedback[run.id] ?: FeedbackView.Waiting,
         xpEntries = fixture.xpEntries[run.id].orEmpty(),
@@ -75,7 +83,7 @@ internal fun listItem(detail: RecordDetail): RecordListItem =
         true,
         detail.notUploaded,
         detail.assessment,
-        RecordVerdictRule.verdict(detail.kind, detail.judgement.status, detail.report != null, detail.report?.passed, null),
+        detail.verdict,
     )
 
 internal class UiRecordsRepository(

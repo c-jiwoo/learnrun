@@ -54,7 +54,6 @@ import com.learnrun.core.designsystem.component.diorama.IslandDetail
 import com.learnrun.core.designsystem.component.diorama.MiniIslandTile
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Id
-import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.records.RecordListItem
 import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.feature.records.assessmentText
@@ -323,14 +322,6 @@ private fun RecordRow(
         }
     }
 }
-
-internal fun judgementTone(status: JudgementStatus): LearnRunStatusPillTone =
-    when (status) {
-        JudgementStatus.PASSED -> LearnRunStatusPillTone.BLUE
-        JudgementStatus.FAILED -> LearnRunStatusPillTone.GRAY
-        JudgementStatus.PENDING -> LearnRunStatusPillTone.AMBER
-        JudgementStatus.NOT_APPLICABLE -> LearnRunStatusPillTone.GRAY
-    }
 
 @Composable
 fun RecordBadge(

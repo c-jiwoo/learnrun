@@ -35,12 +35,31 @@ internal fun kindText(kind: RunKind): String =
         RunKind.INTERVAL -> "인터벌"
     }
 
-internal fun judgementText(status: JudgementStatus): String =
+/** 004 판정 상태의 화면 문구. 기록 도전이 아니어서 판정이 없는(`NOT_APPLICABLE`) 경우는 null이다. */
+@StringRes
+internal fun judgementTextRes(status: JudgementStatus): Int? =
     when (status) {
-        JudgementStatus.PENDING -> "판정 중"
-        JudgementStatus.PASSED -> "통과"
-        JudgementStatus.FAILED -> "실패"
-        JudgementStatus.NOT_APPLICABLE -> "판정 대상 아님"
+        JudgementStatus.PENDING -> R.string.record_verdict_pending
+        JudgementStatus.PASSED -> R.string.record_verdict_passed
+        JudgementStatus.FAILED -> R.string.record_verdict_failed
+        JudgementStatus.NOT_APPLICABLE -> null
+    }
+
+/**
+ * 004 승급 반영 결과의 승급 줄 문구(DEC-011-10). 기록 도전은 승급함·승급 안 함, 그 밖은 승급 대상 아님이다.
+ * 기록 도전의 004 판정이 대기 중이면 승급 여부가 정해지지 않았으므로 null이다.
+ */
+@StringRes
+internal fun promotionTextRes(
+    challenge: Boolean,
+    status: JudgementStatus,
+    promotionApplied: Boolean,
+): Int? =
+    when {
+        !challenge -> R.string.record_promotion_not_applicable
+        status == JudgementStatus.PENDING -> null
+        promotionApplied -> R.string.record_promotion_applied
+        else -> R.string.record_promotion_not_applied
     }
 
 @StringRes
