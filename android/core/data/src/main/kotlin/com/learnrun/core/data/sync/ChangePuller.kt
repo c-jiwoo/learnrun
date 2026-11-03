@@ -113,6 +113,8 @@ internal class ChangePuller(
 
                 is RunPageResult.Loaded -> {
                     val page = result.page
+                    // 다른 계정 응답(계정 전환 중 늦게 온 응답 등)은 이 계정 DB에 하나도 쓰지 않고 cursor도 남기지 않는다.
+                    if (page.items.any { it.userId != userId.value }) return PullResult(resent, failed = true)
                     val applied = mutableListOf<Applied>()
                     var skipped = false
                     db.transact {
