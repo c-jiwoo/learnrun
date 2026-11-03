@@ -218,3 +218,43 @@
 - ChartNoticeDesign 3 + ChartWindowInteraction 4 + LineChartOptions 6 + SyncedMetricCharts 2 + MetricChartMapping 9 + MetricDetailScreen 7 = 31개 통과, 실패·오류 0. UI는 연결 가능한 공백·앞/뒤 공백·정지 인접 중간 공백·한쪽만 있는 연결값·null y·같은 좌표·일시정지·위치 불명 공백 9가지의 실제 문구를 검증했다. 매핑 테스트는 뒤쪽 공백·정지로 나뉜 중간/뒤쪽 공백과 raw 기준 경계 보존을 검증한다.
 - designsystem/report ktlintCheck·lintDebug, assembleFakeDebug 성공. Android lint 오류 0이며 기존 경고는 유지한다. 실기기 instrumentation·전체 저장소 테스트는 실행하지 않았다.
 - emulator-5554에 기존 debug 인증서로 APK 사본을 재서명해 `adb install -r` 업데이트 설치했다. 저장소 서명 설정·기존 기록·앱 데이터는 유지했다. 뒤쪽/정지 인접 실패 상황은 가상 기록 삽입 대신 매핑과 실제 안내 컴포넌트 테스트로 검증했다.
+
+## T089 개발 서버 DEM 실서버 확인 — 2026-11-03 (S15P31E104-198)
+
+개발 서버(`ssh K15E104`, learn-run.run)에 한반도 Copernicus GLO-30 타일을 올리고, Bug S15P31E104-416(DEM 블록 단위 읽기, dev `66f1eee64`)이 배포된 상태에서 확인했다.
+
+### 서버 쪽 (2026-11-03 11:00 KST, 서버 재시작 직후, 개발 서버 안에서 curl)
+
+| 항목 | 결과 |
+| --- | --- |
+| 타일 | 35개, 호스트 `/srv/learnrun/dem` → 컨테이너 `/data/dem` 읽기 전용 마운트(`learnrun.elevation.tile-dir`) |
+| 블록 1개 첫 조회 | 0.20~0.38초 (남산 261.07m, 부산 21.05m, 대전 57.19m) |
+| 같은 블록 캐시 뒤 | 0.01초 |
+| 블록 경계(4블록) 첫 조회 | 0.53~0.74초 |
+| 서울 5km 경로 200점 첫 조회 | 0.31초 |
+| 범위 확인 | 한라산 1902.50m, 바다 점 null |
+| 4,001점 요청 | 400 |
+| 공개 도메인(learn-run.run) 경유 | 0.09초 |
+| 서버 로그 좌표 | 0건 |
+| 수정 전(타일 전체 읽기) | 처음 읽는 타일 2.7~5.7초. S15P31E104-416으로 블록 단위 읽기로 바꿔 1.5초 안으로 들어왔다 |
+
+### 앱 종료 처리 (2026-11-03 11:36~11:45 KST)
+
+- 빌드: dev `66f1eee64`의 `serverDebug`. `core/data` server flavor의 기본 `API_BASE_URL`이 이미 `https://learn-run.run/api/v1/`이라 주소를 바꾼 빌드는 따로 만들지 않았다.
+- 기기: Windows AVD `learnrun_s25plus`(emulator-5554), `-gpu host -dns-server 8.8.8.8,1.1.1.1 -no-snapshot-load`.
+- 로그인: 에뮬레이터에서 Google 로그인을 쓰지 않고, 개발 서버 테스트 계정(`emufb1030`)에 `scripts/dev_token.py`로 세션을 만들어 임시 계측 테스트로 앱 `TokenStore`에 넣었다. 임시 테스트는 확인 뒤 지웠고 커밋하지 않았다. 키·토큰 값은 파일·로그에 남기지 않았다.
+- 경로: 남산 국립극장 쪽(37.5525, 127.0034)에서 N서울타워 쪽(37.5512, 126.9882)까지 실제 육지 1,367m를 에뮬레이터 콘솔 `geo fix <lon> <lat> 80 10 5.44`로 1초마다 2.8m/s씩 옮겼다. 기록 유지 스테이지 1(6분)로 달려 6분 연속을 채운 뒤 길게 눌러 종료했다.
+
+| 항목 | 결과 |
+| --- | --- |
+| run | `f686b03e-…`, MAINTENANCE, 경과 509.7초, 거리 1,366.9m, `completed=1`, `sync_state=SYNCED` |
+| `gapSource` | `DEM` |
+| `elevationProfile` | `copernicus-glo30`, 137점(10m 간격, 0~1,360m), null 0개, 76.5~261.2m(시작 83.4m → 끝 261.2m) |
+| 종료 → DEM 저장 | `endedAt`부터 `elevationProfile.fetchedAt`까지 865ms(이 안에 종료 처리 시작부터 조회·응답까지 다 들어 있다). 앱 timeout이 1.5초라 넘었으면 `DEVICE`로 갔을 것이다 |
+| 서버 처리 시간 | access 로그 `POST /api/v1/elevation:lookup 200 7ms`(같은 블록을 앞 run이 먼저 읽어 캐시된 상태) |
+| `gapSplits` | 1km 203.2초/km, 남은 366.9m 173.2초/km(오르막이라 실제 페이스 356.7·416.9초/km보다 빠르게 환산) |
+| 서버 로그 좌표 | 확인 구간(25분) `docker logs`에서 경로 좌표(`37.55`·`126.98`·`126.99`·`127.00`) 0건. access 로그의 `route`는 `[REDACTED]` |
+| 앱 logcat 좌표 | 같은 패턴 0건 |
+
+- 앞서 한 번 `geo fix`에 속도를 넣지 않고 달렸더니 Doppler 속도가 0이라 시작 1.7초 뒤부터 종료까지 전체가 `STOPPED_EXCLUDED`로 잡혔다. 이동 거리가 0이 되면서 DEM 표본이 1점(83.4m)만 나가 `gapSource=DEVICE`로 저장됐다(run `a20b763f-…`). DEM 서버 문제가 아니라 에뮬레이터 입력 문제라 속도를 넣어 다시 했고 위 결과를 얻었다.
+- 참고: 위 run은 결과 화면에서 "실패, 목표 페이스로 달린 시간 0%"로 나왔다. `run_report_details`가 `in_range_ms=0`, `fast_out_ms=299274`, `slow_out_ms=60000`이라 남산 오르막 GAP(약 3분23초/km)이 목표 5분43초~6분13초보다 빨라 "빠름"으로 판정된 것이다. GAP 기준 판정이 설계대로 동작한 결과인지, 급한 오르막에서 판정을 GAP으로 하는 게 맞는지는 T089 범위 밖이라 따로 보지 않았다.
