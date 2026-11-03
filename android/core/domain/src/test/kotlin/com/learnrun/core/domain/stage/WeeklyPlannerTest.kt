@@ -1,5 +1,6 @@
 package com.learnrun.core.domain.stage
 
+import com.learnrun.core.domain.model.UserProfile
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -15,10 +16,10 @@ class WeeklyPlannerTest {
     private val goldenFile = GoldenCases.load()
 
     @TestFactory
-    fun `주 2에서 5회 기본 배치와 추가 회차가 공유 golden case와 일치한다`(): List<DynamicTest> {
+    fun `주 1에서 7회 기본 배치와 추가 회차가 공유 golden case와 일치한다`(): List<DynamicTest> {
         val cases = goldenFile.cases.filter { it.inputEvents.first() is GoldenInputEvent.PlanWeek }
         val frequencies = cases.map { (it.inputEvents.first() as GoldenInputEvent.PlanWeek).weeklyFrequency }
-        assertEquals((2..5).toSet(), frequencies.toSet(), "주 2~5회 golden case가 모두 필요하다")
+        assertEquals(UserProfile.WEEKLY_FREQUENCY.toSet(), frequencies.toSet(), "주 1~7회 golden case가 모두 필요하다")
 
         return cases.map { case ->
             DynamicTest.dynamicTest("${case.id}: ${case.description}") {

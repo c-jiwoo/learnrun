@@ -592,6 +592,67 @@
       }
     },
     {
+      "id": "weekly-plan-1-run",
+      "description": "주 1회는 그 한 회차가 기록 도전이며 추가 회차는 기록 유지다. 다음 회차는 완료 수에 1을 더한다.",
+      "fr": [
+        "FR-002",
+        "FR-022"
+      ],
+      "inputEvents": [
+        {
+          "type": "planWeek",
+          "weeklyFrequency": 1
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 0
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 1
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 2
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 3
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 20
+        }
+      ],
+      "expected": {
+        "slotKinds": [
+          "CHALLENGE"
+        ],
+        "nextRuns": [
+          {
+            "nextSlotIndex": 1,
+            "defaultKind": "CHALLENGE"
+          },
+          {
+            "nextSlotIndex": 2,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 3,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 4,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 21,
+            "defaultKind": "MAINTENANCE"
+          }
+        ]
+      }
+    },
+    {
       "id": "weekly-plan-2-runs",
       "description": "주 2회는 마지막 기본 회차만 기록 도전이며 추가 회차는 기록 유지다. 다음 회차는 완료 수에 1을 더한다.",
       "fr": [
@@ -916,6 +977,227 @@
           },
           {
             "nextSlotIndex": 8,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 21,
+            "defaultKind": "MAINTENANCE"
+          }
+        ]
+      }
+    },
+    {
+      "id": "weekly-plan-6-runs",
+      "description": "주 6회는 마지막 기본 회차만 기록 도전이며 추가 회차는 기록 유지다. 다음 회차는 완료 수에 1을 더한다.",
+      "fr": [
+        "FR-002",
+        "FR-022"
+      ],
+      "inputEvents": [
+        {
+          "type": "planWeek",
+          "weeklyFrequency": 6
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 0
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 1
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 2
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 3
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 4
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 5
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 6
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 7
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 8
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 20
+        }
+      ],
+      "expected": {
+        "slotKinds": [
+          "MAINTENANCE",
+          "MAINTENANCE",
+          "MAINTENANCE",
+          "MAINTENANCE",
+          "MAINTENANCE",
+          "CHALLENGE"
+        ],
+        "nextRuns": [
+          {
+            "nextSlotIndex": 1,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 2,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 3,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 4,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 5,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 6,
+            "defaultKind": "CHALLENGE"
+          },
+          {
+            "nextSlotIndex": 7,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 8,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 9,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 21,
+            "defaultKind": "MAINTENANCE"
+          }
+        ]
+      }
+    },
+    {
+      "id": "weekly-plan-7-runs",
+      "description": "주 7회는 마지막 기본 회차만 기록 도전이며 추가 회차는 기록 유지다. 다음 회차는 완료 수에 1을 더한다.",
+      "fr": [
+        "FR-002",
+        "FR-022"
+      ],
+      "inputEvents": [
+        {
+          "type": "planWeek",
+          "weeklyFrequency": 7
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 0
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 1
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 2
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 3
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 4
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 5
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 6
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 7
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 8
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 9
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 20
+        }
+      ],
+      "expected": {
+        "slotKinds": [
+          "MAINTENANCE",
+          "MAINTENANCE",
+          "MAINTENANCE",
+          "MAINTENANCE",
+          "MAINTENANCE",
+          "MAINTENANCE",
+          "CHALLENGE"
+        ],
+        "nextRuns": [
+          {
+            "nextSlotIndex": 1,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 2,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 3,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 4,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 5,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 6,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 7,
+            "defaultKind": "CHALLENGE"
+          },
+          {
+            "nextSlotIndex": 8,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 9,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 10,
             "defaultKind": "MAINTENANCE"
           },
           {

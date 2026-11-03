@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Learn Run 012 연속 기록·XP·알림 API
-  version: 1.1.0
+  version: 1.2.0
   description: >-
     001 공통 API(../../001-foundation/contracts/openapi.yaml)에 더하는 endpoint다. 인증·오류 형식·cursor·
     mutationId 멱등 규칙은 001을 따른다. XP는 서버가 run·측정 반영 트랜잭션에서 확정하므로 앱이 XP를
@@ -9,6 +9,7 @@ info:
     profile에 저장하며 이 API의 설정 저장이 profile과 같은 트랜잭션에서 함께 쓴다. 001 PATCH /me/profile로
     알림 시간·요일을 바꿀 때도 enabled=true이면 요일 1개 이상을 검사한다(422 DAYS_REQUIRED).
     1.1.0(2026-10-22): FCM push device endpoint를 지웠다. 012는 서버 푸시를 쓰지 않는다(spec FR-026).
+    1.2.0(2026-11-03): weeklyFrequency 범위를 2~5에서 1~7로 넓혔다(002 FR-014 변경).
 servers:
   - url: http://localhost:8080/api/v1
     description: 로컬 개발
@@ -131,7 +132,7 @@ components:
       required: [weekStart, weeklyFrequency, completedCount, success, state, zoneId, closesAt, evaluatedAt]
       properties:
         weekStart: {$ref: '#/components/schemas/LocalDate'}
-        weeklyFrequency: {type: integer, minimum: 2, maximum: 5}
+        weeklyFrequency: {type: integer, minimum: 1, maximum: 7}
         completedCount: {type: integer, minimum: 0}
         success: {type: [boolean, 'null'], description: OPEN 주는 목표 전 null, 목표에 닿으면 true(FR-007)}
         state: {type: string, enum: [OPEN, EVALUATED, FINAL]}
@@ -145,7 +146,7 @@ components:
       required: [weekStart, weeklyFrequency, completedCount, success, state, zoneId, closesAt, evaluatedAt, revision, updatedAt]
       properties:
         weekStart: {$ref: '#/components/schemas/LocalDate'}
-        weeklyFrequency: {type: integer, minimum: 2, maximum: 5}
+        weeklyFrequency: {type: integer, minimum: 1, maximum: 7}
         completedCount: {type: integer, minimum: 0}
         success: {type: [boolean, 'null'], description: OPEN 주는 목표 전 null, 목표에 닿으면 true(FR-007)}
         state: {type: string, enum: [OPEN, EVALUATED, FINAL]}

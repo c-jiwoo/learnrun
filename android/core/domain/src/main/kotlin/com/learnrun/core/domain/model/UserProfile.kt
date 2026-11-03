@@ -69,7 +69,8 @@ data class UserProfile(
         }
 
     companion object {
-        val WEEKLY_FREQUENCY = 2..5
+        /** 주간 빈도 범위(002 FR-014). 2026-11-03에 2~5에서 1~7로 넓혔다(계약 1.4.0). */
+        val WEEKLY_FREQUENCY = 1..7
         private val ISO_DAYS = 1..7
 
         /** 신장 범위(cm). 초안 값이며 서버 ProfileService와 같다. */

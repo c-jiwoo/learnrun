@@ -276,8 +276,8 @@ class StageMigrationEmbeddedPostgresTest {
     for (String assignment :
         List.of(
             "week_start = DATE '2026-10-20'",
-            "weekly_frequency = 1",
-            "weekly_frequency = 6",
+            "weekly_frequency = 0",
+            "weekly_frequency = 8",
             "axis = 'WEIGHT'",
             "zone_id = ''",
             "slot_kinds = ARRAY['MAINTENANCE']",
@@ -323,6 +323,76 @@ class StageMigrationEmbeddedPostgresTest {
         DataAccessException.class,
         () -> jdbc.update("UPDATE " + table + " SET " + assignment + " WHERE " + key + " = ?", id),
         assignment);
+  }
+
+  @Test
+  void acceptsWeeklyFrequencyFromOneToSevenAfterV41() {
+    // 002 FR-014 변경(V41): 주간 빈도를 쓰는 네 표 모두 1~7만 받는다.
+    JdbcTemplate jdbc = new JdbcTemplate(EmbeddedPostgresSupport.migratedDatabase());
+    for (int frequency : new int[] {1, 7}) {
+      UUID owner = insertUser(jdbc);
+      jdbc.update(
+          "INSERT INTO user_profiles (user_id, weekly_frequency, updated_at) VALUES (?, ?, now())",
+          owner,
+          frequency);
+      jdbc.update(
+          """
+          INSERT INTO onboarding_progress (user_id, started_at, recommended_weekly_frequency, updated_at)
+          VALUES (?, now(), ?, now())
+          """,
+          owner,
+          frequency);
+      jdbc.update(
+          """
+          INSERT INTO weekly_run_guides (user_id, week_start, zone_id, weekly_frequency, axis,
+              slot_kinds, created_at, revision, updated_at)
+          VALUES (?, DATE '2026-10-19', 'Asia/Seoul', ?, 'DURATION',
+              array_append(array_fill('MAINTENANCE'::text, ARRAY[? - 1]), 'CHALLENGE'), now(), 0, now())
+          """,
+          owner,
+          frequency,
+          frequency);
+      jdbc.update(
+          """
+          INSERT INTO streak_weeks (user_id, week_start, weekly_frequency, completed_count, state,
+              zone_id, closes_at, updated_at)
+          VALUES (?, DATE '2026-10-19', ?, 0, 'OPEN', 'Asia/Seoul', now(), now())
+          """,
+          owner,
+          frequency);
+    }
+    for (int frequency : new int[] {0, 8}) {
+      UUID owner = insertUser(jdbc);
+      assertThrows(
+          DataAccessException.class,
+          () ->
+              jdbc.update(
+                  "INSERT INTO user_profiles (user_id, weekly_frequency, updated_at) VALUES (?, ?, now())",
+                  owner,
+                  frequency));
+      assertThrows(
+          DataAccessException.class,
+          () ->
+              jdbc.update(
+                  """
+                  INSERT INTO onboarding_progress (user_id, started_at, recommended_weekly_frequency,
+                      updated_at)
+                  VALUES (?, now(), ?, now())
+                  """,
+                  owner,
+                  frequency));
+      assertThrows(
+          DataAccessException.class,
+          () ->
+              jdbc.update(
+                  """
+                  INSERT INTO streak_weeks (user_id, week_start, weekly_frequency, completed_count,
+                      state, zone_id, closes_at, updated_at)
+                  VALUES (?, DATE '2026-10-19', ?, 0, 'OPEN', 'Asia/Seoul', now(), now())
+                  """,
+                  owner,
+                  frequency));
+    }
   }
 
   private UUID insertUser(JdbcTemplate jdbc) {

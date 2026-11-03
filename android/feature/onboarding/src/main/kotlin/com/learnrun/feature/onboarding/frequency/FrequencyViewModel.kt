@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** 주간 빈도 화면 상태. 범위(2~5회) 끝에서는 −/+를 누를 수 없다(FR-014). */
+/** 주간 빈도 화면 상태. 범위(1~7회) 끝에서는 −/+를 누를 수 없다(FR-014). */
 data class FrequencyUiState(
     val loaded: Boolean = false,
     val count: Int = OnboardingRules.WEEKLY_FREQUENCY.first,

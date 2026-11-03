@@ -258,7 +258,7 @@ class WeeklyProgressReaderTest {
     fun `다음 기본 종류는 저장한 N과 완료 수로 계산하고 추가 회차는 유지다`() =
         runTest {
             seedStage()
-            for (frequency in 2..5) {
+            for (frequency in UserProfile.WEEKLY_FREQUENCY) {
                 for (completed in 0..frequency + 1) {
                     val date = week.plusWeeks((frequency * 10 + completed).toLong())
                     val stored = guide(weekStart = date, frequency = frequency, runIds = (1..completed).map(RunFixtures::runId).toSet())

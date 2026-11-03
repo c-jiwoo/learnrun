@@ -32,7 +32,7 @@
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
 | userId, weekStart | Id, LocalDate | weekStart는 월요일. 004 첫 판정 주 이상. |
-| weeklyFrequency | Int | 2~5. 그 주 월요일 적용 값(FR-009). 처음 쓴 뒤 바꾸지 않는다. |
+| weeklyFrequency | Int | 1~7(2026-11-03, 002 FR-014 변경). 그 주 월요일 적용 값(FR-009). 처음 쓴 뒤 바꾸지 않는다. |
 | completedCount | Int | ≥0. 004 인정 run 중 `firstSeenAt < closesAt`인 수. 줄지 않는다. |
 | success | Boolean? | OPEN 주는 목표 전 null, 완료 수가 빈도에 닿는 순간 true(FR-007). 주가 끝나면 true/false. null→true, false→true만 가능. |
 | state | `OPEN/EVALUATED/FINAL` | 아래 전이. |
