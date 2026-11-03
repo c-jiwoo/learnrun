@@ -19,6 +19,7 @@ import com.learnrun.core.data.watch.PhoneWatchConnection
 import com.learnrun.core.data.watch.PhoneWatchPrepSender
 import com.learnrun.core.data.watch.PhoneWatchSessionBridge
 import com.learnrun.core.data.watch.WatchAccountDeletionCoordinator
+import com.learnrun.core.data.watch.WatchAccountStateSender
 import com.learnrun.core.data.watch.WatchAvailabilityObserver
 import com.learnrun.core.data.watch.WatchBackfillCoordinator
 import com.learnrun.core.data.watch.WatchClockAnchor
@@ -37,6 +38,7 @@ import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.IdGenerator
 import com.learnrun.core.domain.fatigue.HeartRateBackfillNotifications
 import com.learnrun.core.domain.model.GrantState
+import com.learnrun.core.domain.port.AuthRepository
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.records.WeightRecordRepository
@@ -300,6 +302,7 @@ abstract class WatchModule {
             holder: ActiveRunSessionHolder,
             controller: RunSessionController,
             assessment: Optional<AssessmentRepository>,
+            runs: RunRepository,
         ): WatchResultCoordinator {
             val notifier = WatchResultNotifier(context)
             return WatchResultCoordinator(
@@ -309,8 +312,23 @@ abstract class WatchModule {
                 recoveryPending = { controller.observeRecovery().first() != null },
                 assessmentPending = { assessment.orElse(null)?.observePending()?.first() != null },
                 notify = notifier::notify,
+                ownsRun = { runs.observe(it).first() != null },
             )
         }
+
+        // 로그인한 계정을 워치에 알려 다른 계정의 준비값을 지우게 한다(S15P31E104-415). LearnRunApplication이 install한다.
+        @Provides
+        @Singleton
+        fun watchAccountStateSender(
+            channel: GmsWatchMessageChannel,
+            auth: AuthRepository,
+            connection: PhoneWatchConnection,
+        ): WatchAccountStateSender =
+            WatchAccountStateSender(
+                outbox = channel,
+                accounts = auth.observeSession().map { it?.userId },
+                connected = connection.observeQuietly().map { it == WatchStatus.CONNECTED },
+            )
 
         // 워치 기록을 같은 runId로 001에 저장하고 ACK한다(US6 T042). LearnRunApplication이 install한다.
         @Provides

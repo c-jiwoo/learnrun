@@ -59,6 +59,8 @@ class WatchResultCoordinator(
     private val recoveryPending: suspend () -> Boolean,
     private val assessmentPending: suspend () -> Boolean,
     private val notify: (RunId) -> Unit,
+    // 지금 열린 계정의 기록인지. 계정 구분 없이 남는 대기 목록이라 다른 계정의 결과로 보내지 않는다(S15P31E104-415).
+    private val ownsRun: suspend (RunId) -> Boolean = { true },
 ) {
     private val mutex = Mutex()
 
@@ -84,7 +86,8 @@ class WatchResultCoordinator(
     /** 앱이 앞에 올 때 부른다. 보여 줄 결과가 있고 다른 화면이 먼저가 아니면 결과로 보낸다. */
     suspend fun showIfIdle() =
         mutex.withLock {
-            val next = pending.all().firstOrNull() ?: return@withLock
+            // 다른 계정의 결과는 남겨 둔다. 그 계정으로 다시 로그인하면 보여 준다.
+            val next = pending.all().firstOrNull { ownsRun(it) } ?: return@withLock
             if (holder.snapshot.value != null || holder.finishedRun.value != null) return@withLock
             if (recoveryPending()) return@withLock
             if (assessmentPending()) return@withLock

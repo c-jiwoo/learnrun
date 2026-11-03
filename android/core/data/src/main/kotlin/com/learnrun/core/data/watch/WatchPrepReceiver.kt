@@ -6,6 +6,7 @@ import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.flatMap
 import com.learnrun.core.domain.common.map
 import com.learnrun.core.domain.common.validationFailure
+import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.watch.WatchPrepAck
 import com.learnrun.core.domain.watch.WatchPrepEnvelope
 import kotlinx.coroutines.sync.Mutex
@@ -32,6 +33,21 @@ class WatchPrepReceiver(
 
     /** 다른 달리기 방식으로 출발하면 이전 WATCH 준비를 다시 사용하지 않는다. 실제 달리기 기록은 지우지 않는다. */
     suspend fun invalidate(): DomainResult<Unit> = mutex.withLock { store.clear() }
+
+    /**
+     * phone 계정이 [owner]로 바뀌었을 때 다른 계정이 보낸 준비값을 지운다(S15P31E104-415). 지웠으면 true다.
+     * 로그아웃(null)이면 주인과 관계없이 지운다. 주인을 모르는 이전 버전 준비값도 지운다. 같은 계정이면 다시 보내면 된다.
+     */
+    suspend fun dropUnlessOwnedBy(owner: Id?): DomainResult<Boolean> =
+        mutex.withLock {
+            store.read().flatMap { saved ->
+                if (saved == null || (owner != null && saved.ownerId == owner)) {
+                    DomainResult.Success(false)
+                } else {
+                    store.clear().map { true }
+                }
+            }
+        }
 
     suspend fun receive(envelope: WatchPrepEnvelope): DomainResult<WatchPrepAck> =
         mutex.withLock {

@@ -30,6 +30,8 @@ class WatchResultCoordinatorTest {
             }
         }
 
+    private var owned: (RunId) -> Boolean = { true }
+
     private fun coordinator() =
         WatchResultCoordinator(
             pending = pending,
@@ -38,7 +40,21 @@ class WatchResultCoordinatorTest {
             recoveryPending = { recovery },
             assessmentPending = { assessment },
             notify = { notified += it },
+            ownsRun = { owned(it) },
         )
+
+    @Test
+    fun `다른 계정의 대기 결과로는 보내지 않고 남겨 둔다`() =
+        runTest {
+            pending.add(other)
+            pending.add(run)
+            owned = { it == run }
+
+            coordinator().showIfIdle()
+
+            assertEquals(run, holder.finishedRun.value)
+            assertEquals(listOf(other), pending.all())
+        }
 
     @Test
     fun `저장된 기록은 종료 처리 전에 pending에 남기고 알린 뒤 한가하면 결과 화면으로 보낸다`() =

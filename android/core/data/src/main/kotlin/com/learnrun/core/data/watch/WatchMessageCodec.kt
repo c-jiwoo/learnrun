@@ -7,6 +7,7 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.watch.AccountDeletionAck
 import com.learnrun.core.domain.watch.DeleteAccountData
+import com.learnrun.core.domain.watch.WatchAccountState
 import com.learnrun.core.domain.watch.WatchClockPing
 import com.learnrun.core.domain.watch.WatchClockPong
 import com.learnrun.core.domain.watch.WatchCommandAck
@@ -134,6 +135,13 @@ object WatchMessageCodec {
         ) : WireMessage
 
         @Serializable
+        @SerialName("accountState")
+        data class AccountState(
+            val ownerId: String? = null,
+            override val protocolVersion: String,
+        ) : WireMessage
+
+        @Serializable
         @SerialName("runRecord")
         data class RunRecord(
             val prep: JsonObject,
@@ -238,6 +246,10 @@ object WatchMessageCodec {
                 WireMessage.DeleteAccount(deletionRequestId.toString(), protocolVersion)
             }
 
+            is WatchAccountState -> {
+                WireMessage.AccountState(ownerId?.toString(), protocolVersion)
+            }
+
             is AccountDeletionAck -> {
                 WireMessage.DeletionAck(deletionRequestId.toString(), protocolVersion)
             }
@@ -279,6 +291,10 @@ object WatchMessageCodec {
 
             is WireMessage.DeleteAccount -> {
                 DeleteAccountData(id(deletionRequestId), protocolVersion)
+            }
+
+            is WireMessage.AccountState -> {
+                WatchAccountState(ownerId?.let(::id), protocolVersion)
             }
 
             is WireMessage.DeletionAck -> {

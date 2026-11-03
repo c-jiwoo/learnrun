@@ -61,6 +61,26 @@ class WearRunControllerTest {
         }
 
     @Test
+    fun `phone이 다른 계정으로 바뀌면 이전 계정 준비값과 준비 화면을 지운다`() =
+        runTest {
+            val owner = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000415"))
+            prepStore.saved = envelope().copy(ownerId = owner)
+            val controller = controller(device())
+            controller.refresh()
+            runCurrent()
+            assertTrue(controller.state.value is WearRunUiState.Ready)
+
+            // 같은 계정이면 그대로 둔다.
+            controller.onAccountState(owner)
+            assertTrue(controller.state.value is WearRunUiState.Ready)
+
+            controller.onAccountState(Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000416")))
+            runCurrent()
+            assertNull(prepStore.saved)
+            assertTrue(controller.state.value is WearRunUiState.NoPrep)
+        }
+
+    @Test
     fun `위치를 켜고 화면으로 복귀하면 준비를 시작한다`() =
         runTest {
             prepStore.saved = envelope()

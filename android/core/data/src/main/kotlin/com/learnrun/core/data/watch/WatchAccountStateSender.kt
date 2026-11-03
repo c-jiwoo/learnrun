@@ -1,0 +1,47 @@
+package com.learnrun.core.data.watch
+
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.watch.WatchAccountState
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+import java.util.logging.Logger
+
+/**
+ * phone에 로그인한 계정을 워치에 알린다(S15P31E104-415). 워치는 다른 계정이 보낸 준비값을 지운다.
+ * 계정이 바뀔 때와 워치가 다시 연결될 때 보낸다. 끊겨 있어 못 보내면 다음 연결 때 다시 보낸다.
+ * [accounts]는 토큰 기준 계정을 쓴다. 앱을 켤 때 계정 DB가 열리기 전 잠깐의 null로 같은 계정 준비값을 지우지 않게 한다.
+ */
+class WatchAccountStateSender(
+    private val outbox: WatchMessageOutbox,
+    private val accounts: Flow<Id?>,
+    private val connected: Flow<Boolean>,
+) {
+    fun install(scope: CoroutineScope) {
+        scope.launch {
+            combine(accounts.distinctUntilChanged(), connected.distinctUntilChanged()) { owner, online -> owner to online }
+                .collectLatest { (owner, online) -> if (online) send(owner) }
+        }
+    }
+
+    private suspend fun send(owner: Id?) {
+        val result =
+            try {
+                outbox.send(WatchAccountState(owner))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                DomainResult.Failure(com.learnrun.core.domain.common.DomainError.Offline)
+            }
+        if (result is DomainResult.Failure) logger.info("워치에 계정 상태를 보내지 못했다. 다음 연결 때 다시 보낸다: ${result.error}")
+    }
+
+    private companion object {
+        val logger: Logger = Logger.getLogger(WatchAccountStateSender::class.java.name)
+    }
+}
