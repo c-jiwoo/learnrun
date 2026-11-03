@@ -148,6 +148,37 @@ class AuthClientTest {
             assertTrue(runCatching { guarded.getFoundation() }.isSuccess)
         }
 
+    @Test
+    fun `변경 요청도 응답을 기다리는 사이 계정이 바뀌면 응답을 버린다`() =
+        runTest {
+            tokenStore.save(tokens)
+            var opened: com.learnrun.core.domain.model.Id? = tokens.userId
+            server.enqueue(json(201, deletionChallenge))
+            val switching =
+                okhttp3.Interceptor { chain ->
+                    chain.proceed(chain.request()).also {
+                        opened =
+                            com.learnrun.core.domain.model
+                                .Id(java.util.UUID.randomUUID())
+                    }
+                }
+            val api =
+                FoundationApi.create(
+                    server.url("/api/v1/").toString(),
+                    OkHttpClient
+                        .Builder()
+                        .addInterceptor(AuthInterceptor(tokenStore, openedAccount = { opened }))
+                        .addNetworkInterceptor(switching)
+                        .build(),
+                )
+
+            val received = runCatching { api.createDeletionChallenge() }
+
+            // 서버에는 닿았지만 응답은 새 계정 DB에 쓰이지 않게 버린다. 다시 보내는 것은 서버 멱등성(mutationId 등)에 맡긴다.
+            assertEquals("POST", server.takeRequest().method)
+            assertTrue(received.exceptionOrNull() is AuthInterceptor.AccountChangedException)
+        }
+
     private fun guardedApi(opened: () -> com.learnrun.core.domain.model.Id?): FoundationApi =
         FoundationApi.create(
             server.url("/api/v1/").toString(),

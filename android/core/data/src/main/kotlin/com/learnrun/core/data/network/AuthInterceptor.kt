@@ -15,6 +15,11 @@ import java.io.IOException
  * 서버는 마지막 초기화 시각과 다르면 409 `DATA_RESET_STALE`로 거절한다.
  * [openedAccount]가 있으면 토큰 주인과 열린 계정 DB가 다를 때 보내지 않고, 응답이 왔을 때 계정이 바뀌었으면 버린다(S15P31E104-415).
  * 다른 계정 응답이 열린 계정 DB에 저장되거나 열린 계정의 변경이 다른 계정으로 올라가지 않게 한다. DB가 닫혀 있으면(로그인 중) 막지 않는다.
+ *
+ * 응답 뒤 확인은 변경 요청(POST·PUT·PATCH·DELETE)에도 한다. 변경 응답도 열린 계정 DB에 저장되기 때문이다(동기화 결과 revision, 알림 설정 등).
+ * 서버가 이미 반영한 변경의 응답을 버리면 클라이언트는 실패로 보고 그 계정 outbox에 남겨 다음에 그 계정 토큰으로 다시 보낸다.
+ * 다시 보내도 안전한 것은 서버 멱등성 덕분이다: outbox 동기화는 `mutationId`(MutationLedger)·upsert·큰 값 병합·revision 충돌(409) 뒤 다시 받기로 처리한다.
+ * 계정 삭제·기록 초기화는 계정 전환과 같은 잠금(AuthRepositoryImpl.mutex) 안에서 보내므로 요청 도중 계정이 바뀌지 않는다.
  */
 class AuthInterceptor(
     private val tokenStore: TokenStore,
