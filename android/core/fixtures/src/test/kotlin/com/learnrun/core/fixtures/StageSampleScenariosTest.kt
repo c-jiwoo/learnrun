@@ -682,7 +682,7 @@ class StageSampleScenariosTest {
                 bundle.copy(weeklyRunGuides = listOf(guide.copy(userId = Id(UUID.randomUUID())))),
                 bundle.copy(stageLadders = listOf(ladder.copy(maxStageNumber = 0))),
                 bundle.copy(stageLadders = listOf(ladder.copy(ladderReservationId = owner))),
-                bundle.copy(weeklyRunGuides = listOf(guide.copy(weeklyFrequency = 1))),
+                bundle.copy(weeklyRunGuides = listOf(guide.copy(weeklyFrequency = 0))),
                 bundle.copy(weeklyRunGuides = listOf(guide.copy(recognizedRunIds = setOf(bundle.runs.single().id)))),
                 bundle.copy(weeklyRunGuides = listOf(guide, guide)),
             )

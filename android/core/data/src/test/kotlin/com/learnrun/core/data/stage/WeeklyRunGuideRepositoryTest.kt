@@ -174,7 +174,7 @@ class WeeklyRunGuideRepositoryTest {
             )
             listOf(
                 guide().copy(weekStart = week.plusDays(1)),
-                guide().copy(weeklyFrequency = 1),
+                guide().copy(weeklyFrequency = 0),
                 guide().copy(axis = Axis.WEIGHT),
                 guide().copy(slotKinds = emptyList()),
             ).forEach { invalid -> assertTrue(repository.merge(invalid) is DomainResult.Failure) }

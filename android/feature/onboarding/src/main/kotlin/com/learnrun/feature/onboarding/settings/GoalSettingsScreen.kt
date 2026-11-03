@@ -559,7 +559,7 @@ private fun StepperCard(
     }
 }
 
-/** 주간 빈도 −/+(2~5회). 온보딩 주간 빈도 단계와 같은 스테퍼와 범위 눈금을 쓴다. 요일은 정하지 않는다. */
+/** 주간 빈도 −/+(1~7회). 온보딩 주간 빈도 단계와 같은 스테퍼와 범위 눈금을 쓴다. 요일은 정하지 않는다. */
 @Composable
 private fun FrequencyCard(
     count: Int,
