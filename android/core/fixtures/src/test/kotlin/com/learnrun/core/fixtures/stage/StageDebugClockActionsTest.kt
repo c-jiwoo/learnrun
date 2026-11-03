@@ -36,4 +36,23 @@ class StageDebugClockActionsTest {
         actual = actual.plusSeconds(10)
         assertEquals(actual, clock.now())
     }
+
+    @Test
+    fun `지정한 시각에 멈추고 시간대는 지금 값을 쓰며 reset하면 실제 시계로 돌아간다`() {
+        val actual = Instant.parse("2026-11-03T02:00:00Z")
+        val real =
+            object : Clock {
+                override fun now() = actual
+
+                override fun zoneId() = ZoneId.of("Asia/Seoul")
+            }
+        val clock = StageDebugClockActions(real)
+        assertEquals(false, clock.isFixed)
+        clock.fix(Instant.parse("2026-11-03T22:00:00Z"))
+        assertEquals(true, clock.isFixed)
+        assertEquals("2026-11-04T07:00+09:00[Asia/Seoul]", clock.now().atZone(clock.zoneId()).toString())
+        clock.reset()
+        assertEquals(false, clock.isFixed)
+        assertEquals(actual, clock.now())
+    }
 }
