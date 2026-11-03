@@ -109,6 +109,8 @@ class AuthRepositoryImpl(
     /**
      * 화면 진입 게이트용 세션. 토큰 계정과 다른 계정 DB가 열려 있으면 내보내지 않아 이전 계정 DB를 새 계정 화면에 붙이지 않는다.
      * 계정 DB가 잠깐 닫힌 동안(기록 초기화로 지우고 다시 열 때)은 로그인 상태로 둔다. 가입 화면으로 보내지 않는다(S15P31E104-415).
+     * 앱 시작 직후 DB를 열기 전에도 이 값은 세션을 내보내지만 게이트는 통과하지 않는다. `SessionGateViewModel`은 [resumeSession]이
+     * 계정 DB를 연 뒤(`resumed`)에만 이 값을 보고, 그 전에는 로딩(null)이다. 이 값을 다른 곳에서 쓸 때는 같은 조건을 지킨다.
      */
     fun observeOpenedSession(): Flow<Session?> =
         kotlinx.coroutines.flow
