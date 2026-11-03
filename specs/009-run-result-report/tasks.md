@@ -256,6 +256,7 @@ Epic: S15P31E104-180
 - [x] T080 004 `StageRepository.finalizeJudgement`·`judgement.status`와 실제 연동해 기록 도전 통과 → 승급, 추천 응답으로 예약이 생기지 않음(SC-004)을 확인하는 통합 테스트 작성 (`android/core/data/src/test/kotlin/com/learnrun/core/data/report/StageJudgementIntegrationTest.kt`)
 - [x] T090 서버에 남는 미종료 run 정리 방식 확인: "버리기" 뒤 서버에 시작 영역만 남은 run(`endedAt` 없음)을 삭제할지·만료시킬지 001 담당과 정하고 research 15절 "확인 필요(001 담당)"를 결정으로 바꿈. 정리 API·배치가 필요하면 001 쪽 작업으로 넘기고(Jira 이슈 키를 research 15절에 적음) 009에서는 구현하지 않음. 결정 전 임시 동작(로컬만 삭제, 서버 시작 영역 유지)에서 001 `InitialRestore`와 `GET /me/runs`·011 기록 목록이 `endedAt` 없는 run을 완료 기록으로 보이지 않는지 확인해 `verification.md`에 남김 (`specs/009-run-result-report/research.md`, `specs/009-run-result-report/verification.md`)
 - [x] T081 quickstart 명령(도메인·기능 단위 테스트, `connectedDebugAndroidTest` API 28·37, `connectedBenchmarkAndroidTest`, 서버 테스트와 `curl` 조회)을 모두 돌리고 명령·실행 일시·기기·통과/실패 수·벤치마크 값·quickstart 표와 다른 항목을 결과 기록 파일로 남기기 (`specs/009-run-result-report/verification.md`) — 2026-11-02 실행. API 37은 Espresso가 Android 17에서 돌지 않아 API 36으로 대신했고, 벤치마크는 10/30 실기기 값(`ReportBenchmark` UiAutomator 단언 실패는 T078 메모대로 남은 문제)을 썼다
+- [x] T107 (T077 변경) `dragCursor`를 SC-006 조작에 맞춘다. 2026-11-02 지표 그래프가 "가로 끌기 = 시간 창 이동, 길게 누른 뒤 끌기 = 커서"로 바뀌어 지금 측정은 커서가 아니라 시간 창 이동을 잰다. `dragCursor`는 길게 누른 뒤 끌어 커서를 움직이고, 시간 창 이동은 `panWindow`로 따로 잰다. 실기기 `frameOverrunMs`(P50·P90·P99)를 결과 기록 파일에 남긴다 (`android/benchmark/src/main/kotlin/com/learnrun/benchmark/ReportBenchmark.kt`, `specs/009-run-result-report/verification.md`) (S15P31E104-421)
 
 ---
 
