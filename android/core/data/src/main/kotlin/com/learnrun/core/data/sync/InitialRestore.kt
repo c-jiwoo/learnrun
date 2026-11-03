@@ -108,7 +108,12 @@ class InitialRestore
                 // 보내지 않은 닉네임 변경이 있으면 로컬 닉네임을 지킨다.
                 val nickname = if (pendingProfile && storedUser != null) storedUser.nickname else restored.user.nickname
                 db.userDao().upsert(restored.user.copy(nickname = nickname).toEntity())
-                if (!pendingProfile) db.userProfileDao().upsert(restored.profile.toEntity(restored.revision, restored.updatedAt))
+                if (!pendingProfile) {
+                    val local = db.userProfileDao().get(userId.toString())
+                    db.userProfileDao().upsert(
+                        restored.profile.toEntity(restored.revision, restored.updatedAt).keepingUnsentNotification(db, local),
+                    )
+                }
                 DomainResult.Success(Unit)
             }
         }
