@@ -67,7 +67,7 @@
 | userId | Id | 소유자 |
 | weekStart | LocalDate | 월요일. 첫 사다리 적용 주보다 이를 수 없다 |
 | zoneId | ZoneId | guide를 처음 만들 때의 사용자 시간대(표시용, 경계 계산은 run의 belongingWeek로 함) |
-| weeklyFrequency | Int | 2~5. 그 주 첫 평가 때 profile 값(목표 변경 예약 적용 후)을 고정. 이후 변경 금지 |
+| weeklyFrequency | Int | 1~7(2026-11-03, 002 FR-014 변경). 그 주 첫 평가 때 profile 값(목표 변경 예약 적용 후)을 고정. 이후 변경 금지 |
 | axis | StageAxis | 그 주 첫 평가 때의 스테이지 축 |
 | slotKinds | List<`MAINTENANCE`/`CHALLENGE`/`INTERVAL`> | 길이 = weeklyFrequency. FR-002·FR-022로 계산해 고정 |
 | recognizedRunIds | Set<Id> | stageRunRecognized = true이고 belongingWeek = weekStart인 run. 추가만 가능 |

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Learn Run 001 공통 API
-  version: 1.3.0
+  version: 1.4.0
   description: >-
     FOUNDATION 계약. 업무 검증은 ../data-model.md를 함께 따른다. JSON camelCase,
     UTC RFC3339, UUID. me 경로는 JWT subject 계정에만 접근한다. 로컬 외에는 TLS 필수.
@@ -34,6 +34,8 @@ info:
     요청만 startedAt + 10분 < dataResetAt일 때 거절한다(기기 시계 오차 허용).
     1.3.0(2026-10-30, 001)은 UserProfile에 선택 필드 heightCm·sex를 더한 minor 개정이다(research 11절).
     profile 필드라 run contractVersion은 바꾸지 않는다.
+    1.4.0(2026-11-03, 002 FR-014)은 weeklyFrequency 범위를 2~5에서 1~7로 넓힌 minor 개정이다. 기존 값은 모두 새
+    범위 안이라 이전 앱 요청도 그대로 받는다. run contractVersion은 바꾸지 않는다.
 servers:
   - url: https://learn-run.run/api/v1
     description: 개발 서버(EC2)
@@ -447,7 +449,7 @@ components:
         axis: {anyOf: [{$ref: '#/components/schemas/Axis'}, {type: 'null'}]}
         targetDistanceMeters: {type: [number, 'null'], exclusiveMinimum: 0}
         goal: {anyOf: [{$ref: '#/components/schemas/Goal'}, {type: 'null'}]}
-        weeklyFrequency: {type: [integer, 'null'], minimum: 2, maximum: 5}
+        weeklyFrequency: {type: [integer, 'null'], minimum: 1, maximum: 7}
         currentWeightKg: {type: [number, 'null'], exclusiveMinimum: 0}
         birthYear: {type: [integer, 'null'], minimum: 1}
         defaultRunMode: {type: string, enum: [PHONE, PHONE_WATCH, WATCH]}
@@ -961,8 +963,8 @@ components:
       properties:
         id: {$ref: '#/components/schemas/Id'}
         field: {type: string, enum: [AXIS, GOAL, WEEKLY_FREQUENCY]}
-        previousValue: {oneOf: [{$ref: '#/components/schemas/Goal'}, {$ref: '#/components/schemas/Axis'}, {type: integer, minimum: 2, maximum: 5}]}
-        newValue: {oneOf: [{$ref: '#/components/schemas/Goal'}, {$ref: '#/components/schemas/Axis'}, {type: integer, minimum: 2, maximum: 5}]}
+        previousValue: {oneOf: [{$ref: '#/components/schemas/Goal'}, {$ref: '#/components/schemas/Axis'}, {type: integer, minimum: 1, maximum: 7}]}
+        newValue: {oneOf: [{$ref: '#/components/schemas/Goal'}, {$ref: '#/components/schemas/Axis'}, {type: integer, minimum: 1, maximum: 7}]}
         changedAt: {$ref: '#/components/schemas/Instant'}
         effectiveOn: {type: string, format: date}
         zoneId: {type: string}
