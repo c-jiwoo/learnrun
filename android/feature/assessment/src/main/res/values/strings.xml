@@ -4,10 +4,10 @@
     <string name="assessment_placeholder_message">곧 이 자리에 측정 화면이 들어와요.</string>
     <string name="assessment_result_title">측정 결과</string>
     <string name="assessment_recommend_title">시작 강도 고르기</string>
-    <string name="assessment_reassess_title">실력 재기</string>
+    <string name="assessment_reassess_title">실력 측정</string>
     <!-- 005 측정 모드 시작 화면 상단 안내 카드(FR-001·002, US1 AS1) -->
     <string name="assessment_guide_title_first">첫 측정 안내</string>
-    <string name="assessment_guide_title_reassess">실력 재기 안내</string>
+    <string name="assessment_guide_title_reassess">실력 측정 안내</string>
     <string name="assessment_guide_walk_run">걷고 달리기를 번갈아 해요</string>
     <string name="assessment_guide_walk_run_detail">달리기 1분, 걷기 1분을 번갈아 해요. 걷기는 멈춤이 아니에요.</string>
     <string name="assessment_guide_comfortable">편한 속도로 쉬지 않고 달려요</string>
@@ -99,7 +99,7 @@
 
     <!-- 측정 결과·추천 Figma 화면(214~217). 테스트용 흐름이라 spec 문구와 다를 수 있다 -->
     <string name="assessment_result_first_done">첫 측정 완료</string>
-    <string name="assessment_result_reassess_done">실력 재기 완료</string>
+    <string name="assessment_result_reassess_done">실력 측정 완료</string>
     <string name="assessment_xp">+%1$d XP</string>
     <string name="assessment_result_headline_over">%1$d분 넘게 쉬지 않고 달렸어요</string>
     <string name="assessment_result_headline_minutes">%1$d분 동안 쉬지 않고 달렸어요</string>
@@ -110,7 +110,7 @@
     <string name="assessment_back">이전 단계로</string>
     <string name="assessment_close">닫기</string>
     <string name="assessment_recommend_eyebrow">첫 측정 결과</string>
-    <string name="assessment_recommend_reassess_eyebrow">실력 재기 결과</string>
+    <string name="assessment_recommend_reassess_eyebrow">실력 측정 결과</string>
     <!-- 지형 이름, 단계 -->
     <string name="assessment_recommend_start_title">%1$s 스테이지 %2$d에서\n출발해요</string>
     <string name="assessment_recommend_next_zone">다음 지형 · %1$s</string>
