@@ -1,6 +1,7 @@
 package com.learnrun.core.data.di
 
 import android.content.Context
+import com.learnrun.core.data.auth.AccountRebuildMarks
 import com.learnrun.core.data.auth.FakeGoogleCredentialAdapter
 import com.learnrun.core.data.auth.GoogleCredentialAdapter
 import com.learnrun.core.data.auth.TokenStore
@@ -41,6 +42,11 @@ object ApiModule {
     @Provides
     @Singleton
     fun googleCredentialAdapter(): GoogleCredentialAdapter = FakeGoogleCredentialAdapter()
+
+    // fake는 고정 계정이라 다른 계정 데이터가 섞일 수 없다. 다시 받으면 로컬 테스트 데이터만 잃는다.
+    @Provides
+    @Singleton
+    fun accountRebuildMarks(): AccountRebuildMarks = AccountRebuildMarks.AlwaysDone
 
     @Provides
     @Singleton

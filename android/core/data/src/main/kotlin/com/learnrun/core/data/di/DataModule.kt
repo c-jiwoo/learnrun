@@ -3,6 +3,7 @@ package com.learnrun.core.data.di
 import android.app.Application
 import android.content.Context
 import com.learnrun.core.data.auth.AccountDeletionHook
+import com.learnrun.core.data.auth.AccountRebuildMarks
 import com.learnrun.core.data.auth.AuthRepositoryImpl
 import com.learnrun.core.data.auth.DataResetMarkers
 import com.learnrun.core.data.auth.ForegroundActivityTracker
@@ -205,6 +206,7 @@ object DataModule {
         deletionHooks: Set<@JvmSuppressWildcards AccountDeletionHook>,
         logoutHooks: Set<@JvmSuppressWildcards LogoutHook>,
         resetMarkers: DataResetMarkers,
+        rebuildMarks: AccountRebuildMarks,
     ): AuthRepositoryImpl =
         AuthRepositoryImpl(
             api,
@@ -218,6 +220,7 @@ object DataModule {
             deletionHooks = deletionHooks.toList(),
             logoutHooks = logoutHooks.toList(),
             resetMarkers = resetMarkers,
+            rebuildMarks = rebuildMarks,
         )
 
     // 기록 초기화 진행 중 표시·계정별 마지막 초기화 시각(001 US7). 계정 저장소와 서버 요청 헤더(AuthInterceptor)가 같이 쓴다.

@@ -185,6 +185,7 @@ class AuthRepositoryImplTest {
                         },
                     ),
                 resetMarkers = resetMarkers,
+                rebuildMarks = rebuildMarks,
             )
     }
 
@@ -213,6 +214,71 @@ class AuthRepositoryImplTest {
         runs.start(RepositoryFixtures.maintenanceStart(runId = runId))
         runs.finish(runId, RepositoryFixtures.finished())
     }
+
+    // 다시 받아야 하는 계정만 담는다. 비어 있으면 다른 테스트에는 영향이 없다.
+    private val rebuildMarks =
+        object : AccountRebuildMarks {
+            val pending = mutableSetOf<Id>()
+
+            override fun isDone(userId: Id): Boolean = userId !in pending
+
+            override fun markDone(userId: Id) {
+                pending -= userId
+            }
+        }
+
+    private suspend fun markerCursor(): SyncCursorEntity? = databases.require().syncCursorDao().get(USER_A.toString(), "contaminated")
+
+    @Test
+    fun `이전 버전 계정 DB는 한 번 지우고 서버에서 다시 받는다`(): Unit =
+        runBlocking {
+            signIn()
+            // 이전 버전에서 섞여 들어온 행 대신, 서버에 없는 값을 하나 둔다.
+            databases.require().syncCursorDao().upsert(SyncCursorEntity(USER_A.toString(), "contaminated", "x", null))
+            databases.lock()
+            rebuildMarks.pending += USER_A
+
+            auth.resumeSession()
+
+            assertNull(markerCursor())
+            assertTrue(rebuildMarks.isDone(USER_A))
+            assertEquals(USER_A, databases.currentUserId())
+            // 지운 DB는 새 기기처럼 서버에서 다시 받는다.
+            withTimeout(5_000) { auth.restoreStatus.first { it == RestoreStatus.Done } }
+
+            // 한 번만 한다. 다시 로그인해도 지우지 않는다.
+            databases.require().syncCursorDao().upsert(SyncCursorEntity(USER_A.toString(), "contaminated", "x", null))
+            databases.lock()
+            signIn()
+            assertNotNull(markerCursor())
+        }
+
+    @Test
+    fun `보내지 않은 변경이 남은 계정 DB는 지우지 않고 다음으로 미룬다`() =
+        runTest {
+            signIn()
+            finishedRun()
+            assertTrue(outboxCount() > 0)
+            databases.lock()
+            rebuildMarks.pending += USER_A
+
+            signIn()
+
+            assertTrue(outboxCount() > 0)
+            assertNotNull(runs.observe(RepositoryFixtures.WATCH_RUN_ID).first())
+            assertFalse(rebuildMarks.isDone(USER_A))
+        }
+
+    @Test
+    fun `기기에 DB가 없는 계정의 첫 로그인은 지울 것 없이 표시만 남긴다`() =
+        runTest {
+            rebuildMarks.pending += USER_B
+
+            assertTrue(signIn(USER_B, HINT_B).getOrNull() != null)
+
+            assertTrue(rebuildMarks.isDone(USER_B))
+            assertEquals(USER_B, databases.currentUserId())
+        }
 
     private suspend fun outboxCount(): Int =
         databases

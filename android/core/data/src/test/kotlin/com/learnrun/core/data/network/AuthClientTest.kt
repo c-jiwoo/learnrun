@@ -15,6 +15,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -92,6 +93,66 @@ class AuthClientTest {
         tokenStore.clear()
         assertNull(tokenStore.read())
     }
+
+    @Test
+    fun `토큰 주인과 열린 계정 DB가 다르면 요청을 보내지 않는다`() =
+        runTest {
+            tokenStore.save(tokens)
+            val other =
+                com.learnrun.core.domain.model
+                    .Id(java.util.UUID.randomUUID())
+            val guarded = guardedApi { other }
+
+            val sent = runCatching { guarded.getFoundation() }
+
+            assertTrue(sent.exceptionOrNull() is AuthInterceptor.AccountChangedException)
+            assertEquals(0, server.requestCount)
+        }
+
+    @Test
+    fun `응답을 기다리는 사이 계정이 바뀌면 응답을 버린다`() =
+        runTest {
+            tokenStore.save(tokens)
+            var opened: com.learnrun.core.domain.model.Id? = tokens.userId
+            val guarded = guardedApi { opened }
+            server.enqueue(json(200, foundation))
+            // 서버가 요청을 받은 직후(응답 전) 다른 계정 DB가 열린 상황.
+            val switching =
+                okhttp3.Interceptor { chain ->
+                    chain.proceed(chain.request()).also {
+                        opened =
+                            com.learnrun.core.domain.model
+                                .Id(java.util.UUID.randomUUID())
+                    }
+                }
+            val api =
+                FoundationApi.create(
+                    server.url("/api/v1/").toString(),
+                    OkHttpClient
+                        .Builder()
+                        .addInterceptor(AuthInterceptor(tokenStore, openedAccount = { opened }))
+                        .addNetworkInterceptor(switching)
+                        .build(),
+                )
+
+            val received = runCatching { api.getFoundation() }
+
+            assertEquals(1, server.requestCount)
+            assertTrue(received.exceptionOrNull() is AuthInterceptor.AccountChangedException)
+            // 같은 계정이거나 DB가 닫혀 있으면(로그인 중) 그대로 보낸다.
+            opened = tokens.userId
+            server.enqueue(json(200, foundation))
+            assertTrue(runCatching { guarded.getFoundation() }.isSuccess)
+            opened = null
+            server.enqueue(json(200, foundation))
+            assertTrue(runCatching { guarded.getFoundation() }.isSuccess)
+        }
+
+    private fun guardedApi(opened: () -> com.learnrun.core.domain.model.Id?): FoundationApi =
+        FoundationApi.create(
+            server.url("/api/v1/").toString(),
+            OkHttpClient.Builder().addInterceptor(AuthInterceptor(tokenStore, openedAccount = opened)).build(),
+        )
 
     @Test
     fun `계정 데이터를 바꾸는 요청에만 기기의 기록 초기화 시각을 붙인다`() =
