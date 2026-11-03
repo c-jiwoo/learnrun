@@ -46,4 +46,5 @@
     <string name="debug_screens_voice_guidance">음성 안내</string>
     <string name="simulator_label">LR 시뮬레이터</string>
     <string name="friend_push_preview_label">LR 친구 알림 미리보기</string>
+    <string name="reminder_debug_label">LR 알림 확인</string>
 </resources>
