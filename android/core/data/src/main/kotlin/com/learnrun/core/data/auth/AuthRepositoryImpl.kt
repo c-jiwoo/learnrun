@@ -375,6 +375,8 @@ class AuthRepositoryImpl(
                 resetMarkers.rememberResetAt(userId, receipt.resetAt)
                 databases.open(userId)
             } finally {
+                // DB를 다시 열지 못했으면 세션 유지도 푼다. 닫힌 DB를 읽는 화면을 두지 않고 가입 화면으로 보낸다.
+                // 토큰은 남아 있어 다음 앱 시작의 resumeSession이 같은 계정 DB를 다시 연다.
                 reopening.value = false
             }
             // 복원이 실패해도 초기화는 끝났다. 다음에 앱을 열 때 resumeSession이 이어 받는다.

@@ -123,6 +123,9 @@ class AuthRepositoryImplTest {
     private var nextIdToken: GoogleIdTokenResult? = null
     private val deletionHookCalls = mutableListOf<Id?>()
 
+    // true면 계정 DB를 새로 만들지 못한다(디스크 오류).
+    private var failOpen = false
+
     // 계정 DB를 지우는 도중(삭제 훅이 도는 때) 화면 게이트가 본 세션.
     private val gateSessionsDuringWipe = mutableListOf<Session?>()
     private val pendingHeartRate = PendingHeartRateBackfillStore()
@@ -143,6 +146,7 @@ class AuthRepositoryImplTest {
         // 로그아웃 뒤에도 파일이 남아야 하므로 계정별 파일 DB를 쓴다.
         databases =
             UserDatabaseProvider(context) { ctx, name ->
+                if (failOpen) throw android.database.sqlite.SQLiteException("disk full")
                 Room.databaseBuilder(ctx, LearnRunDatabase::class.java, name).allowMainThreadQueries().build()
             }
         tokenStore = TokenStore(context.getSharedPreferences("auth-repository-test", Context.MODE_PRIVATE), cipher)
@@ -437,6 +441,25 @@ class AuthRepositoryImplTest {
             assertEquals(RESET_AT, resetMarkers.knownResetAt(USER_A))
             // 초기 복원을 다시 돌려 서버 상태를 받았다.
             assertFalse(restore.needsRestore(USER_A))
+        }
+
+    @Test
+    fun `기록 초기화 뒤 DB를 다시 열지 못하면 게이트 세션을 끊고 다음 앱 시작에서 다시 연다`() =
+        runTest {
+            signIn()
+            val challenge = auth.requestDataReset().getOrNull()!!
+            failOpen = true
+
+            assertTrue(runCatching { auth.confirmDataReset(challenge.confirmationToken) }.isFailure)
+
+            // 닫힌 DB를 읽는 화면을 두지 않는다. 토큰은 남아 있다.
+            assertNull(databases.currentUserId())
+            assertNull(auth.observeOpenedSession().first())
+            assertEquals(Session(USER_A, HINT_A), auth.observeSession().first())
+
+            failOpen = false
+            auth.resumeSession()
+            assertEquals(Session(USER_A, HINT_A), auth.observeOpenedSession().first())
         }
 
     @Test
