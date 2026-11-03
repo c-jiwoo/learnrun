@@ -91,6 +91,9 @@ class AuthRepositoryImpl(
     private val mutex = Mutex()
     private val restoreState = MutableStateFlow<RestoreStatus>(RestoreStatus.Idle)
 
+    // 기록 초기화로 같은 계정 DB를 지우고 다시 여는 중이면 true다. 이 동안만 DB가 닫혀 있어도 화면 게이트 세션을 유지한다.
+    private val reopening = MutableStateFlow(false)
+
     @Volatile
     private var restoreJob: Job? = null
 
@@ -107,15 +110,16 @@ class AuthRepositoryImpl(
             .distinctUntilChanged()
 
     /**
-     * 화면 진입 게이트용 세션. 토큰 계정과 다른 계정 DB가 열려 있으면 내보내지 않아 이전 계정 DB를 새 계정 화면에 붙이지 않는다.
-     * 계정 DB가 잠깐 닫힌 동안(기록 초기화로 지우고 다시 열 때)은 로그인 상태로 둔다. 가입 화면으로 보내지 않는다(S15P31E104-415).
-     * 앱 시작 직후 DB를 열기 전에도 이 값은 세션을 내보내지만 게이트는 통과하지 않는다. `SessionGateViewModel`은 [resumeSession]이
-     * 계정 DB를 연 뒤(`resumed`)에만 이 값을 보고, 그 전에는 로딩(null)이다. 이 값을 다른 곳에서 쓸 때는 같은 조건을 지킨다.
+     * 화면 진입 게이트용 세션. 토큰 계정의 DB가 열려 있을 때만 내보낸다. 다른 계정 DB가 열려 있거나 DB를 열기 전(앱 시작·로그인 중)에는 null이다.
+     * 로그인 중 DB를 열기 전에 세션을 내보내면 이어 달리기 확인·재동의 게이트가 닫힌 DB를 읽고 끝난다.
+     * 예외: 기록 초기화로 같은 계정 DB를 지우고 다시 여는 동안([reopening])은 세션을 유지한다. 가입 화면으로 보내면 다시 열려도 돌아오지 않는다(S15P31E104-415).
      */
     fun observeOpenedSession(): Flow<Session?> =
         kotlinx.coroutines.flow
-            .combine(tokenStore.tokens, databases.current) { tokens, opened ->
-                tokens?.takeIf { opened == null || opened.userId == it.userId }?.let { Session(it.userId, it.accountHint) }
+            .combine(tokenStore.tokens, databases.current, reopening) { tokens, opened, reopen ->
+                tokens
+                    ?.takeIf { opened?.userId == it.userId || (opened == null && reopen) }
+                    ?.let { Session(it.userId, it.accountHint) }
             }.distinctUntilChanged()
 
     /** 지금 열린 계정의 users 행(닉네임 등). 계정 DB가 닫혀 있거나 아직 행이 없으면 null이다. 설정 카드·프로필 화면이 읽는다. */
@@ -365,9 +369,14 @@ class AuthRepositoryImpl(
                     }
                 }
             // 기기 DB를 지운 뒤에 새 초기화 시각을 기억한다. 그 전에 도는 동기화는 이전 시각을 헤더로 보내 서버가 거절한다(FR-036).
-            wipeLocal(userId, runHooks = true)
-            resetMarkers.rememberResetAt(userId, receipt.resetAt)
-            databases.open(userId)
+            reopening.value = true
+            try {
+                wipeLocal(userId, runHooks = true)
+                resetMarkers.rememberResetAt(userId, receipt.resetAt)
+                databases.open(userId)
+            } finally {
+                reopening.value = false
+            }
             // 복원이 실패해도 초기화는 끝났다. 다음에 앱을 열 때 resumeSession이 이어 받는다.
             runRestore(userId, tokens.accountHint)
             sync.requestSync(SyncReason.LOGIN)

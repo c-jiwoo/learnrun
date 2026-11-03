@@ -11,28 +11,51 @@ import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 import java.util.logging.Logger
 
-/** 아직 보지 않은 워치 결과의 runId 보관. 앱은 SharedPreferences에 둔다. */
-interface WatchResultPending {
-    fun all(): List<RunId>
+/** 아직 보지 않은 워치 결과. [owner]는 저장한 계정이다. 이 형식 전에 저장한 항목은 null이다. */
+data class PendingWatchResult(
+    val runId: RunId,
+    val owner: Id?,
+)
 
-    fun add(runId: RunId)
+/** 아직 보지 않은 워치 결과 보관. 계정 DB 밖에 있어 계정을 같이 둔다(S15P31E104-415). 앱은 SharedPreferences에 둔다. */
+interface WatchResultPending {
+    fun all(): List<PendingWatchResult>
+
+    fun add(
+        runId: RunId,
+        owner: Id?,
+    )
 
     fun remove(runId: RunId)
+
+    /** 계정 삭제·기록 초기화 때 그 계정 항목을 지운다. */
+    fun removeOwner(owner: Id)
 }
 
 class PrefsWatchResultPending(
     private val prefs: SharedPreferences,
 ) : WatchResultPending {
-    override fun all(): List<RunId> =
-        prefs
-            .getStringSet(KEY_PENDING, emptySet())
-            .orEmpty()
-            .sorted()
-            .map { Id(UUID.fromString(it)) }
+    // 항목은 "owner/runId"다. 계정을 같이 두기 전 항목은 "runId"만 있다.
+    override fun all(): List<PendingWatchResult> = raw().sorted().mapNotNull(::parse)
 
-    override fun add(runId: RunId) = save(raw() + runId.toString())
+    override fun add(
+        runId: RunId,
+        owner: Id?,
+    ) = save(raw().filterNot { parse(it)?.runId == runId }.toSet() + (owner?.let { "$it/$runId" } ?: runId.toString()))
 
-    override fun remove(runId: RunId) = save(raw() - runId.toString())
+    override fun remove(runId: RunId) = save(raw().filterNot { parse(it)?.runId == runId }.toSet())
+
+    override fun removeOwner(owner: Id) = save(raw().filterNot { parse(it)?.owner == owner }.toSet())
+
+    private fun parse(value: String): PendingWatchResult? =
+        runCatching {
+            val parts = value.split('/')
+            when (parts.size) {
+                1 -> PendingWatchResult(Id(UUID.fromString(parts[0])), null)
+                2 -> PendingWatchResult(Id(UUID.fromString(parts[1])), Id(UUID.fromString(parts[0])))
+                else -> null
+            }
+        }.getOrNull()
 
     private fun raw(): Set<String> = prefs.getStringSet(KEY_PENDING, emptySet()).orEmpty()
 
@@ -59,13 +82,15 @@ class WatchResultCoordinator(
     private val recoveryPending: suspend () -> Boolean,
     private val assessmentPending: suspend () -> Boolean,
     private val notify: (RunId) -> Unit,
-    // 지금 열린 계정의 기록인지. 계정 구분 없이 남는 대기 목록이라 다른 계정의 결과로 보내지 않는다(S15P31E104-415).
+    // 지금 열린 계정. 대기 항목에 같이 저장하고, 다른 계정의 결과로 보내지 않는다(S15P31E104-415).
+    private val currentAccount: () -> Id? = { null },
+    // 계정을 같이 두기 전 항목은 그 기록이 지금 열린 계정 DB에 있을 때만 보낸다.
     private val ownsRun: suspend (RunId) -> Boolean = { true },
 ) {
     private val mutex = Mutex()
 
     suspend fun onImported(runId: RunId) {
-        mutex.withLock { pending.add(runId) }
+        mutex.withLock { pending.add(runId, currentAccount()) }
         try {
             finalizer.finalize(runId)
         } catch (e: CancellationException) {
@@ -86,14 +111,25 @@ class WatchResultCoordinator(
     /** 앱이 앞에 올 때 부른다. 보여 줄 결과가 있고 다른 화면이 먼저가 아니면 결과로 보낸다. */
     suspend fun showIfIdle() =
         mutex.withLock {
-            // 다른 계정의 결과는 남겨 둔다. 그 계정으로 다시 로그인하면 보여 준다.
-            val next = pending.all().firstOrNull { ownsRun(it) } ?: return@withLock
+            // 다른 계정의 결과는 남겨 둔다. 그 계정으로 다시 로그인하면 보여 준다. 계정을 지우면 [onAccountDeleted]가 지운다.
+            val current = currentAccount()
+            val next =
+                pending
+                    .all()
+                    .firstOrNull { item -> if (item.owner != null) item.owner == current else ownsRun(item.runId) }
+                    ?.runId ?: return@withLock
             if (holder.snapshot.value != null || holder.finishedRun.value != null) return@withLock
             if (recoveryPending()) return@withLock
             if (assessmentPending()) return@withLock
             pending.remove(next)
             holder.markFinished(next)
         }
+
+    /** 계정 삭제·기록 초기화 뒤 그 계정의 대기 결과를 지운다. 그 기록은 더는 없다. */
+    suspend fun onAccountDeleted(userId: Id?) {
+        userId ?: return
+        mutex.withLock { pending.removeOwner(userId) }
+    }
 
     private companion object {
         val logger: Logger = Logger.getLogger(WatchResultCoordinator::class.java.name)

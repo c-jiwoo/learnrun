@@ -303,6 +303,7 @@ abstract class WatchModule {
             controller: RunSessionController,
             assessment: Optional<AssessmentRepository>,
             runs: RunRepository,
+            databases: UserDatabaseProvider,
         ): WatchResultCoordinator {
             val notifier = WatchResultNotifier(context)
             return WatchResultCoordinator(
@@ -312,6 +313,7 @@ abstract class WatchModule {
                 recoveryPending = { controller.observeRecovery().first() != null },
                 assessmentPending = { assessment.orElse(null)?.observePending()?.first() != null },
                 notify = notifier::notify,
+                currentAccount = databases::currentUserId,
                 ownsRun = { runs.observe(it).first() != null },
             )
         }
@@ -406,6 +408,12 @@ abstract class WatchModule {
         @IntoSet
         fun watchDeletionRequestHook(deletion: WatchAccountDeletionCoordinator): AccountDeletionHook =
             AccountDeletionHook { deletion.onAccountDeleted() }
+
+        // 계정 삭제·기록 초기화 뒤 그 계정의 워치 결과 대기 항목을 지운다(S15P31E104-415). 계정 저장소와 순환하지 않게 늦게 받는다.
+        @Provides
+        @IntoSet
+        fun watchResultDeletionHook(results: dagger.Lazy<WatchResultCoordinator>): AccountDeletionHook =
+            AccountDeletionHook { userId -> results.get().onAccountDeleted(userId) }
 
         @Provides
         @IntoSet

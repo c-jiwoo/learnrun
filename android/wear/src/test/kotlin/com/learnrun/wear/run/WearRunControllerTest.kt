@@ -81,6 +81,27 @@ class WearRunControllerTest {
         }
 
     @Test
+    fun `달리는 중에는 phone 계정이 바뀌어도 준비값을 지우지 않는다`() =
+        runTest {
+            val owner = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000415"))
+            prepStore.saved = envelope().copy(ownerId = owner)
+            val device = device()
+            val controller = controller(device)
+            controller.refresh()
+            runCurrent()
+            device.gps.value = WearGpsState.READY
+            runCurrent()
+            assertTrue(controller.start() is DomainResult.Success)
+
+            controller.onAccountState(Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000416")))
+
+            // 진행 중 기록은 시작한 준비값의 계정으로 보낸다.
+            assertEquals(owner, prepStore.saved?.ownerId)
+            assertTrue(controller.isRunning)
+            controller.finish()
+        }
+
+    @Test
     fun `위치를 켜고 화면으로 복귀하면 준비를 시작한다`() =
         runTest {
             prepStore.saved = envelope()

@@ -119,6 +119,23 @@ class WearMessageRouterTest {
         }
 
     @Test
+    fun `phone 계정 상태는 처리기로 넘기고 답하지 않는다`() =
+        runTest {
+            val received = mutableListOf<com.learnrun.core.domain.watch.WatchAccountState>()
+            val accountRouter =
+                WearMessageRouter(applier, measurement, outbox, WearClockSync { now }, { now }, onAccountState = { received += it })
+            val state =
+                com.learnrun.core.domain.watch
+                    .WatchAccountState(runId)
+
+            accountRouter.onMessage(state)
+
+            assertEquals(listOf(state), received)
+            assertTrue(outbox.sent.isEmpty())
+            assertTrue(measurement.calls.isEmpty())
+        }
+
+    @Test
     fun `ACK 전송 실패에도 저장한 준비를 열린 화면에 알린다`() =
         runTest {
             val store = PrepStore()

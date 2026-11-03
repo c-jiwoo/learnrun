@@ -122,6 +122,9 @@ class AuthRepositoryImplTest {
     // null이면 nonce를 붙인 token을 준다.
     private var nextIdToken: GoogleIdTokenResult? = null
     private val deletionHookCalls = mutableListOf<Id?>()
+
+    // 계정 DB를 지우는 도중(삭제 훅이 도는 때) 화면 게이트가 본 세션.
+    private val gateSessionsDuringWipe = mutableListOf<Session?>()
     private val pendingHeartRate = PendingHeartRateBackfillStore()
     private val logoutHookCalls = mutableListOf<String>()
     private val resetMarkers = InMemoryDataResetMarkers()
@@ -176,7 +179,14 @@ class AuthRepositoryImplTest {
                         }
                     },
                 scope = backgroundScope,
-                deletionHooks = listOf(AccountDeletionHook { deletionHookCalls += it }, pendingHeartRate),
+                deletionHooks =
+                    listOf(
+                        AccountDeletionHook {
+                            deletionHookCalls += it
+                            gateSessionsDuringWipe += auth.observeOpenedSession().first()
+                        },
+                        pendingHeartRate,
+                    ),
                 logoutHooks =
                     listOf(
                         LogoutHook { userId ->
@@ -414,6 +424,9 @@ class AuthRepositoryImplTest {
             assertTrue(USER_A in scheduler.cancelled)
             // 세션은 그대로이고 같은 계정의 빈 DB가 열려 있다.
             assertEquals(Session(USER_A, HINT_A), auth.observeSession().first())
+            // DB를 지우고 다시 여는 동안에도 화면 게이트는 로그인 상태다. 가입 화면으로 보내지 않는다.
+            assertEquals(listOf<Session?>(Session(USER_A, HINT_A)), gateSessionsDuringWipe)
+            assertEquals(Session(USER_A, HINT_A), auth.observeOpenedSession().first())
             assertEquals(USER_A, databases.currentUserId())
             assertEquals(0, outboxCount())
             assertNull(runs.observe(RepositoryFixtures.WATCH_RUN_ID).first())
@@ -457,16 +470,16 @@ class AuthRepositoryImplTest {
         }
 
     @Test
-    fun `계정 DB가 닫혀 있어도 로그인 상태로 보고 다른 계정 DB가 열려 있을 때만 화면 게이트 세션을 끊는다`() =
+    fun `화면 게이트 세션은 토큰 계정의 DB가 열렸을 때만 내보낸다`() =
         runTest {
             signIn()
             // 앱 프로세스가 죽은 상태에서 푸시를 받은 상황. 토큰은 남아 있고 계정 DB는 아직 열리지 않았다.
             databases.lock()
 
             assertEquals(Session(USER_A, HINT_A), auth.observeSession().first())
-            // DB가 잠깐 닫힌 것(앱 시작 전, 기록 초기화 중)은 로그아웃이 아니다. 가입 화면으로 보내지 않는다.
-            assertEquals(Session(USER_A, HINT_A), auth.observeOpenedSession().first())
-            // 토큰 계정과 다른 계정 DB가 열려 있으면 화면 게이트는 세션을 내보내지 않는다.
+            // DB를 열기 전(앱 시작·로그인 중)에는 화면 게이트가 세션을 내보내지 않는다. 닫힌 DB를 읽고 끝나는 화면이 없게 한다.
+            assertNull(auth.observeOpenedSession().first())
+            // 토큰 계정과 다른 계정 DB가 열려 있어도 내보내지 않는다.
             databases.open(USER_B)
             assertNull(auth.observeOpenedSession().first())
             databases.lock()

@@ -20,6 +20,9 @@ import java.io.IOException
  * 서버가 이미 반영한 변경의 응답을 버리면 클라이언트는 실패로 보고 그 계정 outbox에 남겨 다음에 그 계정 토큰으로 다시 보낸다.
  * 다시 보내도 안전한 것은 서버 멱등성 덕분이다: outbox 동기화는 `mutationId`(MutationLedger)·upsert·큰 값 병합·revision 충돌(409) 뒤 다시 받기로 처리한다.
  * 계정 삭제·기록 초기화는 계정 전환과 같은 잠금(AuthRepositoryImpl.mutex) 안에서 보내므로 요청 도중 계정이 바뀌지 않는다.
+ * outbox 밖에서 화면 없이 나가는 변경 요청도 다시 보내도 안전하다: 피드백 보강(`POST /me/runs/{id}/feedback`)은 runId당 하나만 만들고,
+ * 푸시 기기 등록은 PUT이다. 친구 요청·수락·차단처럼 사용자가 누르는 요청은 설정의 로그아웃·다시 로그인과 겹치지 않고,
+ * 겹쳐도 다시 누르면 서버가 409(이미 보냄 등)로 알려 준다.
  */
 class AuthInterceptor(
     private val tokenStore: TokenStore,
