@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.learnrun.core.data.db.LearnRunDatabase
 import com.learnrun.core.data.db.RunFixtures
 import com.learnrun.core.data.db.UserDatabaseProvider
+import com.learnrun.core.data.db.entity.PermissionStateEntity
 import com.learnrun.core.data.db.entity.SyncCursorEntity
 import com.learnrun.core.data.network.FoundationApi
 import com.learnrun.core.data.network.NetworkJson
@@ -235,22 +236,56 @@ class AuthRepositoryImplTest {
             signIn()
             // 이전 버전에서 섞여 들어온 행 대신, 서버에 없는 값을 하나 둔다.
             databases.require().syncCursorDao().upsert(SyncCursorEntity(USER_A.toString(), "contaminated", "x", null))
+            databases.require().permissionStateDao().upsert(permissionRow)
             databases.lock()
             rebuildMarks.pending += USER_A
 
             auth.resumeSession()
 
+            // 화면을 보이기 전에 다 받았다. 서버에 없는 기기 전용 값(권한 확인 상태)은 옮겨 두었다.
             assertNull(markerCursor())
+            assertEquals(RestoreStatus.Done, auth.restoreStatus.value)
             assertTrue(rebuildMarks.isDone(USER_A))
             assertEquals(USER_A, databases.currentUserId())
-            // 지운 DB는 새 기기처럼 서버에서 다시 받는다.
-            withTimeout(5_000) { auth.restoreStatus.first { it == RestoreStatus.Done } }
+            assertEquals(permissionRow, databases.require().permissionStateDao().get(permissionRow.deviceId))
 
             // 한 번만 한다. 다시 로그인해도 지우지 않는다.
             databases.require().syncCursorDao().upsert(SyncCursorEntity(USER_A.toString(), "contaminated", "x", null))
             databases.lock()
             signIn()
             assertNotNull(markerCursor())
+        }
+
+    private val permissionRow =
+        PermissionStateEntity(
+            deviceId = "device-415",
+            location = com.learnrun.core.domain.model.LocationPermission.ALWAYS,
+            activity = com.learnrun.core.domain.model.GrantState.GRANTED,
+            notification = com.learnrun.core.domain.model.GrantState.GRANTED,
+            batteryGuideSeen = true,
+            locationCanRequest = true,
+            activityApplicable = true,
+            notificationApplicable = true,
+            observedAt = RunFixtures.START,
+        )
+
+    @Test
+    fun `서버에 닿지 않으면 계정 DB를 지우지 않고 다음 실행으로 미룬다`(): Unit =
+        runBlocking {
+            signIn()
+            databases.require().syncCursorDao().upsert(SyncCursorEntity(USER_A.toString(), "contaminated", "x", null))
+            databases.lock()
+            rebuildMarks.pending += USER_A
+            api.offline = true
+
+            auth.resumeSession()
+
+            // 오프라인에서 지우면 다시 받을 때까지 기록·XP가 빈 채로 보인다. 그대로 두고 표시도 남기지 않는다.
+            assertNotNull(markerCursor())
+            assertFalse(rebuildMarks.isDone(USER_A))
+            api.offline = false
+            // 백그라운드 복원을 멈추고 끝낸다.
+            auth.logout(UnsyncedPolicy.KEEP_LOCAL)
         }
 
     @Test
@@ -523,14 +558,19 @@ class AuthRepositoryImplTest {
         }
 
     @Test
-    fun `계정 DB가 열리기 전에도 토큰 기준 세션을 내보내고 화면 게이트용 세션은 DB가 열린 뒤에 내보낸다`() =
+    fun `계정 DB가 닫혀 있어도 로그인 상태로 보고 다른 계정 DB가 열려 있을 때만 화면 게이트 세션을 끊는다`() =
         runTest {
             signIn()
             // 앱 프로세스가 죽은 상태에서 푸시를 받은 상황. 토큰은 남아 있고 계정 DB는 아직 열리지 않았다.
             databases.lock()
 
             assertEquals(Session(USER_A, HINT_A), auth.observeSession().first())
+            // DB가 잠깐 닫힌 것(앱 시작 전, 기록 초기화·재복원 중)은 로그아웃이 아니다. 가입 화면으로 보내지 않는다.
+            assertEquals(Session(USER_A, HINT_A), auth.observeOpenedSession().first())
+            // 토큰 계정과 다른 계정 DB가 열려 있으면 화면 게이트는 세션을 내보내지 않는다.
+            databases.open(USER_B)
             assertNull(auth.observeOpenedSession().first())
+            databases.lock()
 
             auth.resumeSession()
 

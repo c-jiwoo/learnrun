@@ -108,6 +108,10 @@ interface PermissionStateDao {
     @Query("SELECT * FROM permission_states WHERE device_id = :deviceId")
     suspend fun get(deviceId: String): PermissionStateEntity?
 
+    /** 계정 DB를 다시 받을 때 기기 전용 값을 옮겨 두려고 읽는다(S15P31E104-415). */
+    @Query("SELECT * FROM permission_states")
+    suspend fun all(): List<PermissionStateEntity>
+
     @Query(
         "UPDATE permission_states SET location = :location, activity = :activity, notification = :notification, " +
             "location_can_request = :locationCanRequest, activity_applicable = :activityApplicable, " +
