@@ -1,13 +1,10 @@
 package com.learnrun.core.data.di
 
-import android.content.Context
 import com.learnrun.core.data.BuildConfig
-import com.learnrun.core.data.auth.AccountRebuildMarks
 import com.learnrun.core.data.auth.CredentialManagerGoogleAdapter
 import com.learnrun.core.data.auth.DataResetMarkers
 import com.learnrun.core.data.auth.ForegroundActivityTracker
 import com.learnrun.core.data.auth.GoogleCredentialAdapter
-import com.learnrun.core.data.auth.SharedPrefsAccountRebuildMarks
 import com.learnrun.core.data.auth.TokenStore
 import com.learnrun.core.data.db.StorageSpace
 import com.learnrun.core.data.db.UserDatabaseProvider
@@ -20,7 +17,6 @@ import com.learnrun.core.data.sync.SessionRefresher
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
-import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import okhttp3.OkHttpClient
 import java.util.Optional
@@ -57,14 +53,6 @@ object ApiModule {
     @Provides
     @Singleton
     fun sessionRefresher(): SessionRefresher = SessionRefresher { false }
-
-    // 2026-11-02 이전 버전에서 다른 계정 데이터가 섞였을 수 있는 계정 DB를 한 번 다시 받는다(S15P31E104-415).
-    @Provides
-    @Singleton
-    fun accountRebuildMarks(
-        @ApplicationContext context: Context,
-    ): AccountRebuildMarks =
-        SharedPrefsAccountRebuildMarks(context.getSharedPreferences(SharedPrefsAccountRebuildMarks.PREFS_NAME, Context.MODE_PRIVATE))
 
     @Provides
     @Singleton

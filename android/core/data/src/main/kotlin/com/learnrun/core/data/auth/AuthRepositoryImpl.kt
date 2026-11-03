@@ -87,8 +87,6 @@ class AuthRepositoryImpl(
     private val logoutHooks: List<LogoutHook> = emptyList(),
     // 기록 초기화 진행 중 표시와 계정별 마지막 초기화 시각(US7).
     private val resetMarkers: DataResetMarkers = InMemoryDataResetMarkers(),
-    // 이전 버전에서 다른 계정 데이터가 섞였을 수 있는 기기 DB를 한 번 다시 받았는지(S15P31E104-415).
-    private val rebuildMarks: AccountRebuildMarks = AccountRebuildMarks.AlwaysDone,
 ) : AuthRepository {
     private val mutex = Mutex()
     private val restoreState = MutableStateFlow<RestoreStatus>(RestoreStatus.Idle)
@@ -110,7 +108,7 @@ class AuthRepositoryImpl(
 
     /**
      * 화면 진입 게이트용 세션. 토큰 계정과 다른 계정 DB가 열려 있으면 내보내지 않아 이전 계정 DB를 새 계정 화면에 붙이지 않는다.
-     * 계정 DB가 잠깐 닫힌 동안(기록 초기화·재복원으로 지우고 다시 열 때)은 로그인 상태로 둔다. 가입 화면으로 보내지 않는다(S15P31E104-415).
+     * 계정 DB가 잠깐 닫힌 동안(기록 초기화로 지우고 다시 열 때)은 로그인 상태로 둔다. 가입 화면으로 보내지 않는다(S15P31E104-415).
      */
     fun observeOpenedSession(): Flow<Session?> =
         kotlinx.coroutines.flow
@@ -175,10 +173,7 @@ class AuthRepositoryImpl(
                 // 서버가 초기화했는지, 했다면 언제인지 모른다. 복원 뒤 서버 값을 받을 때까지 X-Data-Reset-At을 보내지 않는다.
                 resetMarkers.markResetAtUnknown(tokens.userId)
             }
-            // 다시 받을 때는 화면이 빈 DB를 보지 않도록 받을 때까지 기다린다. 서버에 닿지 않으면 지우지 않고 다음에 한다.
-            val rebuilt = rebuildIfNeeded(tokens.userId, checkServer = true)
             databases.open(tokens.userId)
-            if (rebuilt) finishRebuild(tokens.userId, tokens.accountHint)
             restoreJob = scope.launch { resumeRestore(tokens.userId, tokens.accountHint) }
             Session(tokens.userId, tokens.accountHint)
         }
@@ -268,11 +263,9 @@ class AuthRepositoryImpl(
             val staleAfterReset = resetAt != null && resetMarkers.knownResetAt(session.userId) != resetAt
             if (staleAfterReset || resetMarkers.isResetPending(session.userId)) wipeLocal(session.userId, runHooks = false)
             resetMarkers.rememberResetAt(session.userId, resetAt)
-            val rebuilt = rebuildIfNeeded(session.userId, checkServer = false)
             databases.open(session.userId)
             // 복원이 실패해도 로그인은 끝낸다. 마지막 쪽까지 못 받았으면 다음에 앱을 열 때 resumeSession이 이어 받는다.
             runRestore(session.userId, session.accountHint)
-            if (rebuilt && restoreState.value == RestoreStatus.Done) rebuildMarks.markDone(session.userId)
             // 같은 계정으로 다시 로그인했으면 보관해 둔 outbox를 이어서 보낸다.
             sync.requestSync(SyncReason.LOGIN)
             DomainResult.Success(session)
@@ -378,51 +371,6 @@ class AuthRepositoryImpl(
             sync.requestSync(SyncReason.LOGIN)
             DomainResult.Success(receipt)
         }
-    }
-
-    /**
-     * 이전 버전에서 다른 계정 데이터가 섞였을 수 있는 기기 DB를 한 번 지운다(S15P31E104-415). 지웠으면 true다.
-     * 호출한 쪽은 DB를 다시 열고 초기 복원을 끝낸 뒤 [rebuildMarks]에 남긴다. 복원이 실패하면 남기지 않아 다음 실행 때 다시 한다.
-     * 섞인 행에는 표시가 없어 골라낼 수 없으므로, 새 기기에서 로그인한 것처럼 동기화 대상 전체를 다시 받는다.
-     * - 기기에 DB가 없으면(처음 로그인) 지울 것이 없으니 바로 남긴다.
-     * - 서버에 아직 보내지 못한 outbox가 있으면 이번에는 지우지 않는다. 보낸 뒤 다음에 열 때 지운다.
-     * - [checkServer]면 서버에 닿을 때만 지운다. 오프라인에서 지우면 다시 받을 때까지 기록·XP가 빈 채로 보인다.
-     * - 권한 확인 상태처럼 서버에 없는 기기 전용 값은 옮겨 둔다. 사진 기록 카드는 옮기지 않는다(새 기기 로그인과 같다).
-     * - 계정 삭제가 아니므로 삭제 훅(워치 데이터 삭제 등)은 돌리지 않는다.
-     */
-    private suspend fun rebuildIfNeeded(
-        userId: Id,
-        checkServer: Boolean,
-    ): Boolean {
-        if (rebuildMarks.isDone(userId)) return false
-        if (userId !in databases.storedAccounts()) {
-            rebuildMarks.markDone(userId)
-            return false
-        }
-        val db = databases.open(userId)
-        val pending = db.outboxDao().count()
-        if (pending > 0) {
-            logger.info("보내지 않은 변경이 남아 있어 계정 DB 재복원을 다음으로 미룬다: $pending")
-            return false
-        }
-        if (checkServer && apiCall { api.getProfile() } !is DomainResult.Success) {
-            logger.info("서버에 닿지 않아 계정 DB 재복원을 다음으로 미룬다")
-            return false
-        }
-        val permissions = db.permissionStateDao().all()
-        wipeLocal(userId, runHooks = false)
-        val fresh = databases.open(userId)
-        permissions.forEach { fresh.permissionStateDao().upsert(it) }
-        return true
-    }
-
-    /** 다시 연 계정 DB를 화면에 보이기 전에 끝까지 받는다. 다 받았을 때만 다시 받지 않게 남긴다. */
-    private suspend fun finishRebuild(
-        userId: Id,
-        accountHint: String?,
-    ) {
-        runRestore(userId, accountHint)
-        if (restoreState.value == RestoreStatus.Done) rebuildMarks.markDone(userId)
     }
 
     /** 이 계정의 기기 기록(DB·outbox·cursor)과 예약 작업을 지우고 진행 중 표시를 지운다. 세션은 건드리지 않는다. */
