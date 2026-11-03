@@ -219,6 +219,20 @@
 - designsystem/report ktlintCheck·lintDebug, assembleFakeDebug 성공. Android lint 오류 0이며 기존 경고는 유지한다. 실기기 instrumentation·전체 저장소 테스트는 실행하지 않았다.
 - emulator-5554에 기존 debug 인증서로 APK 사본을 재서명해 `adb install -r` 업데이트 설치했다. 저장소 서명 설정·기존 기록·앱 데이터는 유지했다. 뒤쪽/정지 인접 실패 상황은 가상 기록 삽입 대신 매핑과 실제 안내 컴포넌트 테스트로 검증했다.
 
+## T107 dragCursor 조작 분리 — 2026-11-03 (S15P31E104-421)
+
+- 2026-11-02 지표 그래프가 "가로 끌기 = 10분 시간 창 이동, 길게 누른 뒤 끌기 = 커서"로 바뀌었다(`fd7ff3cea`). 그 전에 만든 `dragCursor`는 바로 가로로 끌어 커서가 아니라 시간 창을 움직였다.
+- `dragCursor`는 페이스 차트를 길게 누른 뒤(시스템 길게 누르기 시간 + 200ms) 8ms 간격으로 끌어 커서를 움직인다. 반복마다 커서 시각 표시(`synced_chart_cursor_time`)가 보이는지 확인하고, 안 보이면 실패한다. 시간 창 이동은 `panWindow`로 따로 잰다.
+- 기기: Galaxy S24+(SM-S926N) Android 17(API 37), 120Hz. benchmark 빌드, 반복 10회, `FrameTimingMetric`. 카카오맵 lockfile은 실행할 때만 `--update-locks com.kakao.maps.open:android`로 갱신하고 되돌렸다. 측정 전 serverDebug APK·앱 데이터를 백업했다가 끝난 뒤 다시 설치했다(로그인·기록 유지 확인).
+
+| 측정(실행 KST) | 조작 | frameOverrunMs P50 / P90 / P95 / P99 | frameDurationCpuMs P50 / P99 | 프레임 수 중앙값 |
+| --- | --- | --- | --- | --- |
+| 수정 전 `dragCursor`(12:07~12:09) | 가로 끌기(실제로는 시간 창 이동) | 6.33 / 8.54 / 9.68 / 14.89 | 11.36 / 20.32 | 58 |
+| `dragCursor`(약 12:16~12:18, 기록 파일이 다음 실행에서 지워져 추정) | 길게 누른 뒤 끌기(커서), 10회 모두 커서 잡힘 | 4.83 / 7.02 / 7.85 / 12.75 | 10.07 / 17.74 | 103 |
+| `panWindow`(12:20~12:22) | 가로 끌기(시간 창 이동) | 5.20 / 8.24 / 8.89 / 12.32 | 10.40 / 16.78 | 116 |
+
+- 결과: 커서 조작으로 재도 SC-006 기준(`frameOverrunMs` 0 이하)을 넘는다. 커서와 시간 창 이동의 값이 비슷해, 조작 종류보다 이 화면이 프레임마다 CPU를 약 10ms 쓰는 것이 원인으로 보인다(120Hz 한 프레임 약 8.3ms). 테스트는 지금도 이 값을 단언하지 않는다. 원인 분석과 최적화는 별도 이슈로 본다.
+
 ## T089 개발 서버 DEM 실서버 확인 — 2026-11-03 (S15P31E104-198)
 
 개발 서버(`ssh K15E104`, learn-run.run)에 한반도 Copernicus GLO-30 타일을 올리고, Bug S15P31E104-416(DEM 블록 단위 읽기, dev `66f1eee64`)이 배포된 상태에서 확인했다.

@@ -3,6 +3,9 @@ package com.learnrun.benchmark
 import android.content.Intent
 import android.os.SystemClock
 import android.util.Log
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.ViewConfiguration
 import androidx.benchmark.macro.ExperimentalMetricApi
 import androidx.benchmark.macro.FrameTimingMetric
 import androidx.benchmark.macro.MacrobenchmarkScope
@@ -10,6 +13,7 @@ import androidx.benchmark.macro.StartupMode
 import androidx.benchmark.macro.StartupTimingMetric
 import androidx.benchmark.macro.junit4.MacrobenchmarkRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.StaleObjectException
@@ -31,8 +35,10 @@ import kotlin.math.ceil
  * - [finishToResult](T077): 종료 직후(`FINISH`) → 판정 줄·경로·요약·고칠 점 3초 이내.
  * - [watchOnlyToResult](T078): "워치만" 기록, 013 수신 완료(013 전 기본 port가 완료로 본다) → 결과 알림(`NOTIFICATION`)으로 연 결과.
  *   알림을 누르면 열리는 화면을 같은 진입 인자로 바로 연다.
- * - [dragCursor](T077): 2시간 기록 그래프 커서 드래그 프레임 드롭 0. 결과 화면 "자세히 보기"로 지표 그래프(009 US4)를 열고
- *   페이스 차트 위에서 커서를 끈다. FrameTimingMetric의 frameOverrunMs가 0 이하(P50·P90·P99)인지 결과 JSON으로 확인한다.
+ * - [dragCursor](T077·T107): 2시간 기록 그래프 커서 드래그 프레임 드롭 0(SC-006). 결과 화면 "자세히 보기"로 지표 그래프(009 US4)를 열고
+ *   페이스 차트를 길게 누른 뒤 끌어 커서를 움직인다. 지표 그래프는 가로로 바로 끌면 시간 창이 움직이고, 길게 누른 뒤 끌어야 커서가 움직인다.
+ *   FrameTimingMetric의 frameOverrunMs가 0 이하(P50·P90·P99)인지 결과 JSON으로 확인한다.
+ * - [panWindow](T107): 같은 그래프를 가로로 바로 끌어 10분 시간 창을 옮길 때의 프레임. 커서 기준(SC-006)과 따로 본다.
  *
  * 측정 기준점(SC-001 "끝낸 뒤 3초", "워치만"은 휴대폰 수신 완료부터): 결과 화면 진입 intent를 보낸 순간 → 판정 줄이 보인 순간.
  * 달리기를 끝내거나 워치 기록을 받는 시점에는 앱 프로세스가 이미 떠 있으므로 프로세스 생성은 넣지 않는다. 그래서 `StartupMode.WARM`으로
@@ -53,9 +59,35 @@ class ReportBenchmark {
     @Test
     fun watchOnlyToResult() = measureResult(scenario = "WATCH_ONLY", entry = "NOTIFICATION")
 
-    @OptIn(ExperimentalMetricApi::class)
     @Test
-    fun dragCursor() =
+    fun dragCursor() {
+        var missed = 0
+        measureChart {
+            // 페이스 차트를 길게 누른 뒤 왼쪽 끝에서 오른쪽 끝까지 끌었다가 돌아온다. 커서 시각이 보이면 커서 조작이 맞다.
+            val bounds = device.findObject(By.res(TAG_CHART)).visibleBounds
+            val y = bounds.centerY().toFloat()
+            longPressDrag(bounds.left + EDGE_PX.toFloat(), bounds.right - EDGE_PX.toFloat(), y)
+            if (!device.hasObject(By.res(TAG_CURSOR_TIME))) missed++
+            longPressDrag(bounds.right - EDGE_PX.toFloat(), bounds.left + EDGE_PX.toFloat(), y)
+            device.waitForIdle()
+        }
+        assertTrue("커서가 잡히지 않은 반복이 ${missed}번 있어요. 시간 창 이동을 쟀을 수 있어요", missed == 0)
+    }
+
+    @Test
+    fun panWindow() =
+        measureChart {
+            // 길게 누르지 않고 바로 가로로 끌면 10분 시간 창이 움직인다.
+            val bounds = device.findObject(By.res(TAG_CHART)).visibleBounds
+            val y = bounds.centerY()
+            device.swipe(bounds.right - EDGE_PX, y, bounds.left + EDGE_PX, y, DRAG_STEPS)
+            device.swipe(bounds.left + EDGE_PX, y, bounds.right - EDGE_PX, y, DRAG_STEPS)
+            device.waitForIdle()
+        }
+
+    // 2시간 기록 결과 화면에서 "자세히 보기"(FR-012)로 지표 그래프를 연 뒤 [block]의 프레임을 잰다.
+    @OptIn(ExperimentalMetricApi::class)
+    private fun measureChart(block: MacrobenchmarkScope.() -> Unit) =
         rule.measureRepeated(
             packageName = TARGET_PACKAGE,
             metrics = listOf(FrameTimingMetric()),
@@ -63,21 +95,41 @@ class ReportBenchmark {
             startupMode = StartupMode.WARM,
             setupBlock = {
                 openResult(scenario = "PHONE_TWO_HOURS", entry = "RECORDS")
-                // "자세히 보기"(FR-012)로 지표 그래프를 연다. 결과 화면 맨 아래 블록이라 내려서 찾는다.
+                // 결과 화면 맨 아래 블록이라 내려서 찾는다.
                 val screen = device.findObject(By.res(TAG_SCREEN))
                 screen.scrollUntil(Direction.DOWN, Until.findObject(By.res(TAG_DETAILS)))?.click()
                     ?: device.findObject(By.res(TAG_DETAILS)).click()
                 check(device.wait(Until.hasObject(By.res(TAG_CHART)), WAIT_TIMEOUT_MS)) { "지표 그래프가 열리지 않았어요" }
             },
+            measureBlock = block,
+        )
+
+    // UiDevice.swipe는 바로 움직여 길게 누르기가 되지 않는다. 누른 채 길게 누르기 시간보다 조금 더 기다린 뒤 [MOVE_INTERVAL_MS]마다 옮긴다.
+    private fun longPressDrag(
+        fromX: Float,
+        toX: Float,
+        y: Float,
+    ) {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val downTime = SystemClock.uptimeMillis()
+
+        fun inject(
+            action: Int,
+            x: Float,
         ) {
-            // 2시간 기록 그래프 위에서 커서를 왼쪽 끝에서 오른쪽 끝까지 끌었다가 돌아온다.
-            val chart = device.findObject(By.res(TAG_CHART))
-            val bounds = chart.visibleBounds
-            val y = bounds.centerY()
-            device.swipe(bounds.left + EDGE_PX, y, bounds.right - EDGE_PX, y, DRAG_STEPS)
-            device.swipe(bounds.right - EDGE_PX, y, bounds.left + EDGE_PX, y, DRAG_STEPS)
-            device.waitForIdle()
+            val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, y, 0)
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            automation.injectInputEvent(event, true)
+            event.recycle()
         }
+        inject(MotionEvent.ACTION_DOWN, fromX)
+        SystemClock.sleep(ViewConfiguration.getLongPressTimeout() + HOLD_MARGIN_MS)
+        for (step in 1..DRAG_STEPS) {
+            inject(MotionEvent.ACTION_MOVE, fromX + (toX - fromX) * step / DRAG_STEPS)
+            SystemClock.sleep(MOVE_INTERVAL_MS)
+        }
+        inject(MotionEvent.ACTION_UP, toX)
+    }
 
     private fun measureResult(
         scenario: String,
@@ -174,6 +226,8 @@ class ReportBenchmark {
         const val LOG_TAG = "ReportBenchmark"
         const val EDGE_PX = 8
         const val DRAG_STEPS = 60
+        const val HOLD_MARGIN_MS = 200L
+        const val MOVE_INTERVAL_MS = 8L
 
         // feature:report ReportRoutes.RUN_ID·ENTRY, app ReportBenchmarkActivity.EXTRA_SCENARIO와 같은 값.
         const val EXTRA_RUN_ID = "runId"
@@ -190,6 +244,9 @@ class ReportBenchmark {
 
         // US4 지표 그래프의 페이스 차트. core:designsystem SyncedMetricChartsTestTags.chart(Metric.PACE.name)와 같은 값.
         const val TAG_CHART = "synced_chart_PACE"
+
+        // 선택형 지표 그래프에서 커서를 잡으면 보이는 커서 시각. core:designsystem SyncedMetricChartsTestTags.CURSOR_TIME과 같은 값.
+        const val TAG_CURSOR_TIME = "synced_chart_cursor_time"
 
         // 판정 줄의 "통과"·"미통과". "판정 중"은 통과하지 않는다.
         val VERDICT_TEXT: Pattern = Pattern.compile(".*통과.*")
