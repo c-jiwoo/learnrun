@@ -9,6 +9,7 @@ quickstart.md 시나리오별 결과를 남긴다(T076·T077). 확인 일시는 
   - 멈추기 전 Android `core:data` 606개 중 11개가 실패했다. 004 `ClockTickerTest`·`ObserveTodayRunPlanTest`가 보낸 시각 변경 broadcast를 012 `RescheduleReceiver`(`@AndroidEntryPoint`)가 받아 예외를 낸 회귀였다. T081로 고친 뒤 두 클래스(12·30개)와 `ReminderAlarmRobolectricTest`(5개)는 통과했다.
   - 전체 회귀는 메모리가 넉넉할 때 다시 돌려야 한다.
 - 실기기·debug 앱 확인: 하지 않음. 이 작업 환경에 Android 기기·에뮬레이터가 없고, quickstart가 쓰는 debug 메뉴("다음 알람 즉시 실행", 고정 Clock, "다른 기기에서 저장")도 아직 없다. 그래서 T076은 하지 않았고 T077은 끝내지 않았다.
+- 2026-11-03에 실기기·debug 앱으로 일부 시나리오를 확인했다. 아래 "실기기 확인 — 2026-11-03" 절을 본다.
 - 결과 표기
   - **자동**: 같은 규칙을 단위·Robolectric·embedded PostgreSQL 테스트로 확인했다. 기기 화면·알람 타이밍은 보지 않았다.
   - **일부**: 규칙 일부만 자동 테스트로 봤다.
@@ -86,6 +87,55 @@ quickstart.md 시나리오별 결과를 남긴다(T076·T077). 확인 일시는 
 | 47 | 자동 | `NotificationSettingsIntegrationTest`, `NotificationSettingsRepositoryTest` 서버 값 받기 | 두 기기 |
 | 48 | 자동 | `RunReminderPromptTest`(권한 결과와 무관하게 켬 저장은 "다음"에서만) | 실기기 |
 | 49 | 미확인 | | 사용자 검증 5명 |
+
+## 실기기 확인 — 2026-11-03 (T077 일부)
+
+- 기기: Galaxy S24+(SM-S926N) Android 17(API 37). 앱: dev `93090d033`의 serverDebug(운영 서버 learn-run.run, 실제 계정)·fakeDebug. 확인 일시 12:30~13:57 KST.
+- 서버 행은 서버 DB를 직접 보지 않고, 동기화 뒤 앱 Room `xp_awards.source`가 `CONFIRMED`(서버가 돌려준 행)인지와 금액으로 봤다.
+- 실제 달리기는 015 시뮬레이터 "본 앱에 반영 + 지금 계정 상태"(normal-run)로 만들었다. 알람은 T087 "LR 알림 확인" 메뉴로 실행했다.
+- 자동 테스트(12:30~12:33): core:domain engagement 10클래스 66건, core:data server 5클래스 15건·fake 12클래스 32건, feature:engagement 5클래스 22건 통과. 서버 `XpRulesContractTest`는 이번에 돌리지 않았다.
+- T077은 남은 시나리오가 있어 완료로 바꾸지 않는다.
+
+### XP (serverDebug, 운영 서버)
+
+| # | 결과 | 확인 내용 |
+| --- | --- | --- |
+| 1 | 통과(일부) | 12:40 기록 유지 완료(그 주 11번째) → MAINTENANCE 10 `CONFIRMED`. 12:43 도전 미통과 → CHALLENGE_COMPLETE 10만. 12:45 도전 통과 → 10+보너스 10, 스테이지 4→5. 12:47 2분 50초에 중단한 기록 유지(짧은 기록 보관 후 전송) → XP 행 없음 |
+| 2 | 통과 | 13:16 비행기 모드에서 기록 유지 완료 → Room `PROVISIONAL` 10, 홈 결과 카드 "+10 XP". 1초 기준은 재지 않았다 |
+| 3 | 통과 | 12:45 도전 통과 lines `CHALLENGE_COMPLETE` 10 + `CHALLENGE_PASS_BONUS` 10 |
+| 5 | 통과 | 도전 미통과 뒤 누적 XP 210→220, 감소 없음 |
+| 6 | 통과 | 중단한 기록 유지 결과 카드 "판정 없이 보관했어요 / 목표 시간은 다 채우지 못했어요", XP 표시 없음 |
+| 7 | 일부 | 13:17:30 비행기 모드 끔 → 13:17:37 같은 행이 `CONFIRMED` 10(금액 같음). 같은 run 여러 번 sync·두 번째 기기·서버 runId당 1행은 보지 않았다 |
+| 8 | 일부 | 테스트 공간 샘플 `FIRST_VALID` → ASSESSMENT 10 `PROVISIONAL`, 주간 완료 수·연속 0. `INVALID_ASSESSMENT` 샘플은 endReason `APP_EXIT`라 `xp-rules.json` 제외 규칙대로 0이다. quickstart가 말하는 "무효(endReason USER) 10" 샘플은 없다 |
+| 4, 9 | 미확인 | `LADDER_REPLACED` 샘플 주입 실패(S15P31E104-424) |
+
+### 알림·알림 설정
+
+| # | 결과 | 빌드 | 확인 내용 |
+| --- | --- | --- | --- |
+| 24 | 통과 | fakeDebug 테스트 공간(`FIRST_VALID`, 월·수·금 07:00) | 수 07:00 즉시 실행 → `SENT`(exact), `run_reminder` 알림 제목 "오늘은 기록 유지 러닝 날이에요", 본문 없음 |
+| 29 | 통과 | serverDebug | 켠 상태에서 `pm revoke POST_NOTIFICATIONS` → "알림 권한이 꺼져 있어요 / 알림 권한 허용하기", 스위치 켜짐 유지, 예약 `NO_PERMISSION`. 기기는 API 33이 아니라 Android 17. `pm grant` 뒤 화면은 앱을 다시 앞으로 가져올 때 갱신됐다 |
+| 30 | 보류 | fakeDebug | 알림을 누르면 "선택할 측정 결과를 불러오지 못했어요" 화면. 테스트 공간·미완료 첫 측정·고정 시계가 섞인 상태라 깨끗한 계정에서 다시 본다 |
+| 32 | 통과(문구 다름) | serverDebug(이번 주 15/3) | "이번 주 목표를 채워 알림을 쉬어요 / 다음 알림: 화요일 오후 7:00"(다음 주). quickstart 문구는 "이번 주 목표를 채웠어요" |
+| 34 | 다름 | fakeDebug(스테이지 없음) | 켜면 "스테이지가 정해지면 알려 드려요", 예약 `NO_STAGE`, 알람 자체를 걸지 않아 `reminder_logs` 없음. quickstart의 "07:00 `SKIPPED_NO_STAGE` 로그"와 다르다(알림 없음은 같다) |
+| 36 | 통과 | fakeDebug 테스트 공간 | 금 07:00 예정을 08:01에 실행 → `MISSED_LATE`, 알림 없음 |
+| 40 | 통과 | 두 빌드 | 첫 화면 꺼짐·요일 미선택·07:00 |
+| 42 | 통과 | serverDebug | "매일" → 프로필 요일 [1..7]·19:00, 서버 저장(revision 증가·pending 없음) |
+| 43 | **실패** | 두 빌드 | "다음 알림"은 보이지만 "이렇게 와요" 미리보기가 없다. 다음 알림 날짜가 속한 주의 주간 러닝 안내가 없으면 그날 달리기 종류가 null이라 미리보기가 null이다. Bug S15P31E104-425 |
+| 43a | 통과 | serverDebug | 권한 없음에서 미리보기 없음 |
+| 44 | 통과 | serverDebug | 화목토→월수금 뒤 `dumpsys alarm`의 리마인더 알람 1개(다음 주 월 19:00) |
+| 45 | 통과 | serverDebug | 끄기 → 예약 `DISABLED`, 리마인더 알람 0개 |
+| 46 | 통과(문구 다름) | fakeDebug | 요일 없이 켜기 → "켜려면 요일을 하루 이상 골라 주세요", 저장 안 됨 |
+
+- 25·31: "다음 알람 즉시 실행"은 예약된 다음 알람만 부르므로 같은 날 두 번 울림·오늘 이미 달림을 만들 수 없다. 자동 테스트 근거만 있다.
+- 26~28·33·35·37·38·38a·39·41·47·48·49, 연속 기록 10~23(11a·12·12a 포함): 이번에 보지 않았다. 연속 기록은 스테이지가 필요한 샘플 주입이 실패해(S15P31E104-424) 막혔다. 12·48은 지금 계정으로 볼 수 있고, 11a·12a는 샘플 또는 다음 주 실제 기록이 필요하다.
+- 확인 뒤 serverDebug 계정의 알림 설정은 원래대로 꺼짐·시간 없음·요일 없음으로 되돌렸다.
+
+### 이번에 찾은 것
+
+- debug 시계를 과거로 고정한 채 알림을 켜면 AlarmManager에 이미 지난 시각이 걸려 바로 울린다. 테스트 공간에서 월 09:00에 켰더니 수 07:00 예정 알람이 그 자리에서 울려 월요일 날짜의 `SENT` 행이 생겼고, 이후 같은 지난 시각으로 다시 예약되며 약 5초마다 `REMINDER_FIRE`가 반복됐다(13:46:33~13:47:20, 테스트 세션 종료 뒤 멈춤). 실제 시계에서는 생기지 않는다. debug 메뉴 개선 후보다.
+- 샘플 주입에서 스테이지 준비가 필요한 샘플(`PERMISSION_REVOKED`, `LADDER_REPLACED`)이 serverDebug·fakeDebug 모두 "샘플 준비 실패: Unavailable"로 끝난다(S15P31E104-424).
+- fakeDebug 시뮬레이터로 첫 측정을 반영해도 결과 화면 체감 강도 질문에 답하기 전에는 스테이지가 생기지 않는다(정상 흐름으로 본다).
 
 ## 지표
 
