@@ -29,7 +29,12 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Activity가 가려져도 유지한다. 종료 버튼으로 자신이 연 테스트 공간만 복원한다. */
+/**
+ * Activity가 가려져도 유지한다. 종료 버튼으로 자신이 연 테스트 공간만 복원한다.
+ * 004 엔진 기준으로 만든 `STAGE_*` 샘플은 앱과 같은 [stages](판정을 엔진으로 다시 계산)로 넣는다.
+ * 판정이 미리 정해진 옛 001 샘플은 과거 주 안내가 없어 엔진 재계산이 Unavailable이므로, 엔진 없이 판정을 그대로 저장하는
+ * [legacyStages]로 넣는다(S15P31E104-424). 이 경로는 주간 안내의 인정 기록을 만들지 않는다.
+ */
 @Singleton
 class StageDebugSession
     @Inject
@@ -39,6 +44,7 @@ class StageDebugSession
         val clock: StageDebugClockActions,
         profiles: ProfileRepository,
         stages: StageRepository,
+        @LegacyJudgementStages legacyStages: StageRepository,
         runs: RunRepository,
         consents: ConsentRepository,
         outbox: OutboxWriter,
@@ -50,6 +56,7 @@ class StageDebugSession
         private val readyState = MutableStateFlow(false)
         val ready = readyState.asStateFlow()
         private val repositories = SampleRepositories(profiles, stages, runs, consents, RoomFoundationSeedWriter(databases, outbox))
+        private val legacyRepositories = repositories.copy(stage = legacyStages)
 
         suspend fun seed(
             scenario: SampleScenario,
@@ -67,7 +74,7 @@ class StageDebugSession
                     clock.baseline()
                     val bundle = SampleRunGenerator.generate(scenario, seed, clock, owner)
                     requireSuccess(bundle.validate())
-                    requireSuccess(bundle.seedInto(repositories))
+                    requireSuccess(bundle.seedInto(if (scenario.usesStageRules) repositories else legacyRepositories))
                     requireSuccess(onboarding.complete())
                     plans.observe().first()
                     readyState.value = true
@@ -113,3 +120,7 @@ class StageDebugSession
             check(result is DomainResult.Success) { "샘플 준비 실패: $result" }
         }
     }
+
+/** 004 엔진 기준으로 만든 샘플(주간 안내·인정 기록까지 갖춤). 나머지는 판정이 미리 정해진 옛 001 샘플이다. */
+private val SampleScenario.usesStageRules: Boolean
+    get() = name.startsWith("STAGE_")

@@ -85,6 +85,23 @@ class ExpiredRunCleanupTest {
         }
 
     @Test
+    fun `다른 계정 run이 섞인 페이지는 저장하지 않고 cursor도 남기지 않는다`() =
+        runTest {
+            val own = RunFixtures.freshAssessmentRun(RunFixtures.runId(4)).toServerDto()
+            val foreign = RunFixtures.freshAssessmentRun(RunFixtures.runId(5)).toServerDto().copy(userId = java.util.UUID.randomUUID())
+
+            val result =
+                puller.pull(account.db, account.userId) { RunPageResult.Loaded(RunPageDto(listOf(own, foreign), "next", hasMore = false)) }
+
+            assertTrue(result.failed)
+            assertNull(local(RunFixtures.runId(4)))
+            assertNull(local(RunFixtures.runId(5)))
+            assertNull(
+                account.db.syncCursorDao().get(account.userId.toString(), com.learnrun.core.data.db.entity.SyncCursorEntity.STREAM_RUNS),
+            )
+        }
+
+    @Test
     fun `처음 받는 run이 만료된 미종료 run이면 저장하지 않는다`() =
         runTest {
             val run = RunFixtures.freshAssessmentRun(RunFixtures.runId(3))
