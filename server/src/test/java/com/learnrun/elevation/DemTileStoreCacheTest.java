@@ -69,7 +69,7 @@ class DemTileStoreCacheTest {
         new DemTileStore(
             properties(dir),
             clock,
-            tile -> {
+            (tile, keys) -> {
               loads
                   .computeIfAbsent(tile.file().getFileName().toString(), k -> new AtomicInteger())
                   .incrementAndGet();
@@ -92,14 +92,14 @@ class DemTileStoreCacheTest {
         new DemTileStore(
             properties(dir),
             clock,
-            tile -> {
+            (tile, keys) -> {
               loads
                   .computeIfAbsent(tile.file().getFileName().toString(), k -> new AtomicInteger())
                   .incrementAndGet();
               if (failuresLeft.getAndDecrement() > 0) {
                 throw new IOException("broken");
               }
-              return DemTileStore.Grid.read(tile);
+              return DemTileStore.Block.read(tile, keys);
             });
 
     assertNull(store.elevation(inA().latitude(), inA().longitude()));
@@ -123,14 +123,14 @@ class DemTileStoreCacheTest {
         new DemTileStore(
             properties(dir),
             clock,
-            tile -> {
+            (tile, keys) -> {
               String name = tile.file().getFileName().toString();
               loads.computeIfAbsent(name, k -> new AtomicInteger()).incrementAndGet();
               if (name.equals("a.tif")) {
                 aStarted.countDown();
                 await(releaseA);
               }
-              return DemTileStore.Grid.read(tile);
+              return DemTileStore.Block.read(tile, keys);
             });
 
     ExecutorService pool = Executors.newFixedThreadPool(3);
