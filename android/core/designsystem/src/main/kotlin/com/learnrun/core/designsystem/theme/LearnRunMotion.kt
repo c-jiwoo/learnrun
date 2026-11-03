@@ -58,6 +58,8 @@ data class LearnRunMotion(
     /** 섬 이름표·깃발·추천 알약이 떠오를 때 올라오는 거리와 시작 배율. */
     val labelEnterOffset: Dp = 8.dp,
     val labelEnterScale: Float = 0.9f,
+    /** 홈 섬 위 마스코트 스프라이트를 넘기는 속도(초당 프레임). 걷기·달리기·하드 런 모두 같다. */
+    val mascotFps: Int = 24,
 )
 
 internal val LocalLearnRunMotion = staticCompositionLocalOf { LearnRunMotion() }

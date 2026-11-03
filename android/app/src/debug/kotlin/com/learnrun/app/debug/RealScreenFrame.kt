@@ -27,6 +27,7 @@ import com.learnrun.app.navigation.visibleTopLevelDestinations
 import com.learnrun.core.designsystem.component.LearnRunNavIsland
 import com.learnrun.core.designsystem.component.LearnRunNavItem
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.feature.stage.home.StageHomeChrome
 import com.learnrun.prototype.PrototypeState
 import com.learnrun.core.designsystem.R as DesignR
 
@@ -39,7 +40,9 @@ internal fun AppFrame(
     tab: TopLevelDestination? = null,
     content: @Composable (Modifier) -> Unit,
 ) {
-    Scaffold(bottomBar = { if (tab != null) DebugNavIsland(tab) }) { padding ->
+    // 앱과 같이 홈에서 스테이지 시트·전체 여정이 떠 있으면 메뉴를 뺀다(LearnRunNavHost의 하단 바 숨김과 같은 조건).
+    val covered = tab == TopLevelDestination.STAGE && StageHomeChrome.coversBottomBar
+    Scaffold(bottomBar = { if (tab != null && !covered) DebugNavIsland(tab) }) { padding ->
         content(Modifier.padding(padding))
     }
 }

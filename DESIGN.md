@@ -53,6 +53,8 @@
 | `RunMap` | 경로 지도·GPS 상태색을 쓰는 내 위치 마커. `scenery = CITY_GRID`는 출발 전 카드용 도심 격자(경로 없음) | 있음 |
 | `Island` | 스테이지별 섬. 스테이지 번호를 시드로 사용 | 있음 |
 | `StageIslands` / `ZoneSky` | 홈 디오라마: 지난·지금·다음 스테이지 섬과 하늘길, 노드·이름표·추천 알약 / 지형 하늘 바탕 | 있음 |
+| `StageTile` | 홈 섬 받침대 위 아이소 바닥 타일 노드. `StageNode`와 같은 상태별 색, 번호·자물쇠는 윗면 마름모에 꽉 차게 눕혀 쓴다 | 있음 |
+| `StageMascot` | 홈 가운데 섬 위 마스코트. 오늘 추천 스테이지보다 낮으면 걷기, 같으면 달리기, 높으면 하드 런 스프라이트를 제자리에서 `mascotFps`로 넘긴다 | 있음 |
 | `WeekFlags` | 이번 주 깃발 칸 | 있음 |
 | `LearnRunStepProgress` | 첫 실행 진행 막대와 단계 수 알약 | 있음 |
 | `LearnRunChoiceCard` / `LearnRunChoiceRow` / `LearnRunRadioMark` / `LearnRunCheckBox` / `LearnRunChoiceChip` | 하나만 고르는 선택 카드·줄, 라디오·체크 표시, 작은 선택 칩 | 있음 |
@@ -509,6 +511,7 @@ tailnet 전용 어드민 웹(`web/app/(console)/admin`)은 Figma 시안 없이 �
 | `stageEdgeResistance` | 0.3 | 스테이지 1 앞·마지막 스테이지 뒤로 끌 때 따라오는 비율 |
 | `stageSnapDamping` / `stageSnapStiffness` | 0.82 / 300 | 스테이지에 맞춰 멈추는 스프링(감쇠비·강성) |
 | `labelEnterOffset` / `labelEnterScale` | 8dp / 0.9 | 섬 이름표·깃발·추천 알약이 떠오를 때 올라오는 거리와 시작 배율 |
+| `mascotFps` | 24 | 홈 섬 위 마스코트 스프라이트를 넘기는 속도(초당 프레임) |
 
 - 화면 진입은 0.35초(`enter`) 동안 `enterOffset`만큼 아래에서 위로 올라오며 페이드한다. `Modifier.enterUp()`, 여러 요소는 `StaggeredColumn`을 쓴다.
 - 키캡은 lip 변화와 면 이동으로 눌림을 표현하고, 주요·보조 버튼(`LearnRunKeycapButton`)은 `pressScale`(0.97배) 축소를 함께 쓴다.

@@ -72,6 +72,7 @@ import com.learnrun.core.designsystem.component.diorama.StageIslands
 import com.learnrun.core.designsystem.component.diorama.StageIslandsDefaults
 import com.learnrun.core.designsystem.component.diorama.StageIslandsLayout
 import com.learnrun.core.designsystem.component.diorama.StageIslandsShift
+import com.learnrun.core.designsystem.component.diorama.StageMascotMotion
 import com.learnrun.core.designsystem.component.diorama.StageNodeState
 import com.learnrun.core.designsystem.component.diorama.ZoneSky
 import com.learnrun.core.designsystem.component.enterUp
@@ -359,6 +360,7 @@ private fun HomeScene(
                         else -> Dp.Unspecified
                     },
                 pick = pick,
+                mascot = StageMascotMotion.forStage(center, recommendedStage(plan)),
                 selected = selectedRole,
                 // 고른 섬은 XP·연속 헤더 바로 아래로 올린다. 헤더를 아직 못 쟀으면 제자리에 둔다.
                 selectedTop = if (headerHeight > 0) topPadding + with(density) { headerHeight.toDp() } + spacing.md else Dp.Unspecified,
@@ -542,6 +544,13 @@ private fun IslandLabelText(
     Text(text = detail, style = LearnRunTheme.typography.micro, maxLines = 1)
 }
 
+/** 오늘 남은 회차가 기록 도전이고 도전할 수 있는지. 그러면 오늘 추천은 한 단계 위다. */
+private fun challengeNext(plan: TodayRunPlan) =
+    nextRunKind(plan) == RunSlotKind.CHALLENGE && plan.challenge is ChallengeAvailability.Available
+
+/** 오늘 추천 스테이지. 추천 알약의 "오늘 추천"이 가리키는 스테이지와 같다. 마스코트 동작을 고를 때 기준이다. */
+private fun recommendedStage(plan: TodayRunPlan) = plan.current() + if (challengeNext(plan)) 1 else 0
+
 /** 추천 알약. 안내 카드가 있으면 카드 상황에 맞는 글을 지금 섬 위에, 없으면 오늘 추천 회차 섬에 "오늘 추천"을 단다. */
 @Composable
 private fun pickFor(
@@ -549,7 +558,7 @@ private fun pickFor(
     card: HomeCardKind?,
 ): StageIslandPick? {
     val current = plan.current()
-    val challengeNext = nextRunKind(plan) == RunSlotKind.CHALLENGE && plan.challenge is ChallengeAvailability.Available
+    val challengeNext = challengeNext(plan)
     return when (card) {
         HomeCardKind.FIRST -> {
             StageIslandPick(StageIslandRole.CURRENT, stringResource(R.string.stage_home_pick_start))
