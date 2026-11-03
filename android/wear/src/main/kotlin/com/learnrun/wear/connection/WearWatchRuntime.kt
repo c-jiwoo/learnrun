@@ -10,6 +10,7 @@ import com.learnrun.core.data.watch.WatchPrepReceiver
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.tracking.CadenceDiagnostics
 import com.learnrun.core.domain.tracking.LocationFix
 import com.learnrun.core.domain.watch.DeleteAccountData
 import com.learnrun.core.domain.watch.WatchCommandApplier
@@ -106,6 +107,11 @@ class WearWatchRuntime private constructor(
             clock = DomainSystemClock as Clock,
             scope = scope,
             onFinished = { transfer.flushQuietly(force = true) },
+            cadenceDiagnostics = {
+                CadenceDiagnostics { message ->
+                    if (Log.isLoggable("CadenceTrace", Log.DEBUG)) Log.d("CadenceTrace", "mode=WATCH $message")
+                }
+            },
         )
 
     private val router =

@@ -82,6 +82,7 @@ class WatchLiveDataSource(
                     val packet = (event as Event.Packet).packet
                     entry.receiver.receive(packet)?.let { sample ->
                         trace.received(runId, packet.seq, sample.elapsedRealtimeNanos)
+                        if (sample.cadenceSpm != null) trace.cadencePacket(runId, packet.seq, sample.elapsedRealtimeNanos, "phone_receive")
                         emit(sample)
                     }
                 }

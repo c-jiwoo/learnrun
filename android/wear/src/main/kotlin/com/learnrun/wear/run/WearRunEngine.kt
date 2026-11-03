@@ -15,6 +15,7 @@ import com.learnrun.core.domain.model.run.Split
 import com.learnrun.core.domain.model.run.TrackSegment
 import com.learnrun.core.domain.model.run.TrackSegmentKind
 import com.learnrun.core.domain.model.run.Tracking
+import com.learnrun.core.domain.tracking.CadenceDiagnostics
 import com.learnrun.core.domain.tracking.CompletionEvaluator
 import com.learnrun.core.domain.tracking.ContinuousMovingTracker
 import com.learnrun.core.domain.tracking.FinishReason
@@ -78,6 +79,7 @@ class WearRunEngine(
     startNanos: Long,
     private val config: TrackingRuleConfig = TrackingRuleConfig.DEFAULT,
     restored: Restored? = null,
+    private val cadenceDiagnostics: CadenceDiagnostics = CadenceDiagnostics(),
 ) {
     /** 이어 달리기 입력. [checkpoint] 시각부터 [resumeNanos]까지는 앱 공백이라 이동 시간에 넣지 않는다. */
     data class Restored(
@@ -142,6 +144,7 @@ class WearRunEngine(
     val snapshot: WearRunSnapshot
         get() {
             val now = lastTickNanos
+            cadenceDiagnostics.decision(now, latestCadence?.elapsedRealtimeNanos, config.heartRateRecentMs)
             val heartRate = latestHeartRate?.takeIf { now - it.elapsedRealtimeNanos in 0..config.heartRateRecentMs * NANOS_PER_MS }
             val cadence = latestCadence?.takeIf { now - it.elapsedRealtimeNanos in 0..config.heartRateRecentMs * NANOS_PER_MS }
             return WearRunSnapshot(
@@ -198,8 +201,12 @@ class WearRunEngine(
         latestSpeed = nanos to metersPerSecond
     }
 
-    fun onSample(sample: WearSensorSample) {
+    fun onSample(
+        sample: WearSensorSample,
+        receivedNanos: Long = lastTickNanos,
+    ) {
         val nanos = sample.elapsedRealtimeNanos
+        if (sample.cadenceSpm != null) cadenceDiagnostics.received("watch_engine", receivedNanos, nanos)
         // Health Services는 심박과 케이던스를 별도 이벤트로 보낸다.
         if ((sample.heartRateBpm ?: 0) > 0 && (latestHeartRate == null || nanos > latestHeartRate!!.elapsedRealtimeNanos)) {
             latestHeartRate = sample.copy(trusted = HeartRatePolicy.isTrusted(sample.heartRateBpm, sample.trusted))

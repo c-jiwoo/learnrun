@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.location.LocationManager
 import android.os.SystemClock
+import android.util.Log
 import androidx.health.services.client.ExerciseClient
 import androidx.health.services.client.ExerciseUpdateCallback
 import androidx.health.services.client.HealthServices
@@ -85,11 +86,15 @@ class WearExerciseSensor internal constructor(
     // 샘플과 같은 부팅 기준 단조 시각(ns). 시작 전에 찍힌 샘플을 거를 때 쓴다.
     private val nowNanos: () -> Long = { Long.MIN_VALUE },
     private val locationEnabled: () -> Boolean = { true },
+    private val diagnosticLog: (String) -> Unit = {},
 ) : WearMeasurement {
     constructor(context: Context) : this(
         HealthServices.getClient(context.applicationContext).exerciseClient,
         locationEnabled = { context.getSystemService(LocationManager::class.java).isLocationEnabled },
         nowNanos = SystemClock::elapsedRealtimeNanos,
+        diagnosticLog = { message ->
+            if (Log.isLoggable("CadenceTrace", Log.DEBUG)) Log.d("CadenceTrace", message)
+        },
     )
 
     /**
@@ -139,7 +144,14 @@ class WearExerciseSensor internal constructor(
                     logger.warning("watch_gps phase=prepare_ended reason=${update.exerciseStateInfo.endReason}")
                     return
                 }
-                emitSamples(toSamples(update))
+                val samples = toSamples(update)
+                val cadenceTimes = samples.filter { it.cadenceSpm != null }.map { it.elapsedRealtimeNanos }
+                diagnosticLog(
+                    "stage=health_update session=$session cadenceCount=${cadenceTimes.size} firstSampleMs=${cadenceTimes.firstOrNull()?.div(
+                        1_000_000,
+                    )} lastSampleMs=${cadenceTimes.lastOrNull()?.div(1_000_000)} nowMs=${nowNanos() / 1_000_000}",
+                )
+                emitSamples(samples)
                 toSpeeds(update).forEach { speedUpdates.tryEmit(it) }
                 toFixes(update).forEach { fix ->
                     if (!receivedLocation) {

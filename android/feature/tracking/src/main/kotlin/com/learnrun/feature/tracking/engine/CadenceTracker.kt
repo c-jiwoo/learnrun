@@ -7,6 +7,7 @@ import com.learnrun.core.domain.model.run.HeartRateSample
 import com.learnrun.core.domain.model.run.HeartRateSource
 import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.tracking.CadenceCalculator
+import com.learnrun.core.domain.tracking.CadenceDiagnostics
 import com.learnrun.core.domain.tracking.StepReading
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.domain.tracking.WatchLiveSample
@@ -25,6 +26,7 @@ internal class CadenceTracker(
     private val config: TrackingRuleConfig,
     restored: Tracking?,
     stepBase: Double?,
+    private val diagnostics: CadenceDiagnostics = CadenceDiagnostics(),
 ) {
     val source: CadenceSource? =
         when {
@@ -129,6 +131,7 @@ internal class CadenceTracker(
         val next = nextCadenceNanos ?: (nowNanos + config.cadenceIntervalMs * NANOS_PER_MS).also { nextCadenceNanos = it }
         if (nowNanos < next) return
         nextCadenceNanos = next + config.cadenceIntervalMs * NANOS_PER_MS
+        if (source == CadenceSource.WATCH) diagnostics.decision(nowNanos, latestCadence?.elapsedRealtimeNanos, config.heartRateRecentMs)
         val spm =
             when (source) {
                 CadenceSource.PHONE -> {
