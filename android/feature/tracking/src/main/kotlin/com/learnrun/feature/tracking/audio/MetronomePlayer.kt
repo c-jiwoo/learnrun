@@ -94,7 +94,7 @@ class BeatClock(
     }
 }
 
-/** AudioTrack 기반 [PcmOutput]. 48kHz mono PCM16, `PERFORMANCE_MODE_LOW_LATENCY`, `USAGE_ASSISTANCE_SONIFICATION`. */
+/** AudioTrack 기반 [PcmOutput]. 48kHz mono PCM16, `PERFORMANCE_MODE_LOW_LATENCY`, 미디어 음량을 따른다. */
 class AudioTrackOutput private constructor(
     private val track: AudioTrack,
 ) : PcmOutput {
@@ -115,6 +115,14 @@ class AudioTrackOutput private constructor(
     override fun release() = track.release()
 
     companion object : PcmOutputFactory {
+        // 사용자가 켠 러닝 비트는 시스템 효과음 음소거와 분리하고 음악·음성 코칭과 같은 미디어 음량을 따른다.
+        internal fun audioAttributes(): AudioAttributes =
+            AudioAttributes
+                .Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+
         override fun open(
             sampleRate: Int,
             minFrames: Int,
@@ -123,13 +131,8 @@ class AudioTrackOutput private constructor(
             val track =
                 AudioTrack
                     .Builder()
-                    .setAudioAttributes(
-                        AudioAttributes
-                            .Builder()
-                            .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                            .build(),
-                    ).setAudioFormat(
+                    .setAudioAttributes(audioAttributes())
+                    .setAudioFormat(
                         AudioFormat
                             .Builder()
                             .setSampleRate(sampleRate)
