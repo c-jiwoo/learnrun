@@ -71,6 +71,13 @@ class WatchMessageCodecTest {
         assertEquals(withOwner.copy(prep = withOwner.prep.copy(ownerId = null)), WatchMessageCodec.decode(legacy.toByteArray()))
     }
 
+    @Test
+    fun `모르는 메시지 종류는 예외 없이 버린다`() {
+        // 이전 워치 앱이 처음 보는 accountState를 받는 경우와 같다. 수신 루프가 죽지 않게 null로 끝난다.
+        assertNull(WatchMessageCodec.decode("""{"type":"futureMessage","ownerId":"x","protocolVersion":"1.0"}""".toByteArray()))
+        assertNull(WatchMessageCodec.decode("""{"type":"accountState","ownerId":"not-a-uuid","protocolVersion":"1.0"}""".toByteArray()))
+    }
+
     private val runId = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000217"))
 
     @Test

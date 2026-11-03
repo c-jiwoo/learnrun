@@ -64,6 +64,44 @@ class FriendRepositoryImplTest {
         }
 
     @Test
+    fun `응답을 기다리는 사이 계정이 바뀌면 친구 목록과 차단 목록을 새 계정 DB에 쓰지 않는다`() =
+        runTest {
+            val other = Id(java.util.UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000415"))
+            // A에게 차단 목록이 있어야 새 계정 DB에 쓰였는지 구분된다.
+            fake.blockPeer(BlockCreateDto(FakeFriendsApi.B.id))
+            api.beforeResponse = { account.databases.open(other) }
+
+            assertEquals(DomainResult.Failure(DomainError.Unauthenticated), repository.refresh())
+            // 지금 열린 B DB에는 A의 친구 코드·목록이 없다.
+            assertEquals(other, account.databases.currentUserId())
+            val home = repository.observeHome().first()
+            assertNull(home.code)
+            assertNull(home.lastSyncedAt)
+
+            // 차단 목록도 A 계정으로 요청한 사이 B로 바뀌는 상황을 다시 만든다.
+            account.databases.open(account.userId)
+            assertEquals(DomainResult.Failure(DomainError.Unauthenticated), repository.refreshBlocks())
+            assertEquals(other, account.databases.currentUserId())
+            assertTrue(
+                account.db
+                    .friendDao()
+                    .observeBlocks()
+                    .first()
+                    .isEmpty(),
+            )
+        }
+
+    @Test
+    fun `계정 DB가 닫혀 있으면 서버에 묻지 않고 Unauthenticated다`() =
+        runTest {
+            account.databases.lock()
+
+            assertEquals(DomainResult.Failure(DomainError.Unauthenticated), repository.refresh())
+            assertEquals(DomainResult.Failure(DomainError.Unauthenticated), repository.refreshBlocks())
+            assertEquals(0, api.calls)
+        }
+
+    @Test
     fun `오프라인이면 캐시를 그대로 두고 Offline이다`() =
         runTest {
             repository.refresh()
@@ -215,14 +253,24 @@ class FriendRepositoryImplTest {
     ) : FriendsApi by delegate {
         var offline = false
         var offlineAfterWrite = false
+        var calls = 0
 
-        override suspend fun getFriendsHome() = online { delegate.getFriendsHome() }.also { if (offlineAfterWrite) throw IOException() }
+        // 응답을 돌려주기 직전에 부른다. 응답을 기다리는 사이 계정이 바뀐 상황을 만든다.
+        var beforeResponse: suspend () -> Unit = {}
+
+        override suspend fun getFriendsHome() =
+            online { delegate.getFriendsHome() }
+                .also { if (offlineAfterWrite) throw IOException() }
+                .also { beforeResponse() }
+
+        override suspend fun listBlocks() = online { delegate.listBlocks() }.also { beforeResponse() }
 
         override suspend fun sendFriendRequest(body: FriendRequestCreateDto) = online { delegate.sendFriendRequest(body) }
 
         override suspend fun rejectFriendRequest(requestId: java.util.UUID) = online { delegate.rejectFriendRequest(requestId) }
 
         private inline fun <T> online(block: () -> T): T {
+            calls++
             if (offline) throw IOException("offline")
             return block()
         }
