@@ -40,7 +40,7 @@
     <string name="settings_item_profile">프로필</string>
     <string name="settings_item_goal">운동 목표</string>
     <string name="settings_item_weekly_frequency">주간 빈도</string>
-    <string name="settings_item_measurement">실력 재기</string>
+    <string name="settings_item_measurement">실력 측정</string>
     <string name="settings_item_auto_pause">자동 일시정지</string>
     <string name="settings_item_voice_guide">음성 안내</string>
     <string name="settings_item_run_reminder">러닝 알림</string>
@@ -58,7 +58,6 @@
     <string name="settings_profile_xp">누적 %1$s XP</string>
     <string name="settings_profile_hint">닉네임 · 체중 · 로그아웃</string>
     <string name="settings_desc_goal">지금 사다리 기준</string>
-    <string name="settings_desc_measurement">첫 측정과 같은 방식으로 다시 재요</string>
     <string name="settings_desc_auto_pause">멈추면 기록도 잠깐 멈춰요</string>
     <string name="settings_desc_voice_guide">1km마다 구간 페이스와 상태를 알려 줘요</string>
     <string name="settings_desc_run_reminder_off">꺼져 있어요. 켜면 고른 요일 %1$s에 알려 드려요</string>
@@ -74,7 +73,6 @@
     <string name="settings_value_goal_record">기록 줄이기 · %1$skm</string>
     <string name="settings_value_goal_record_none">기록 줄이기</string>
     <string name="settings_value_weekly_frequency">주 %1$d회</string>
-    <string name="settings_value_last_measured">마지막 %1$d월 %2$d일</string>
     <string name="settings_value_no_days">요일 없음</string>
     <string name="settings_value_days">주 %1$d일</string>
     <string name="settings_value_separator">" · "</string>

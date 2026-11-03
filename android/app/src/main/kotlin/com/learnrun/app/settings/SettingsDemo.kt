@@ -2,7 +2,6 @@ package com.learnrun.app.settings
 
 import com.learnrun.core.domain.model.Axis
 import java.time.DayOfWeek
-import java.time.LocalDate
 import java.time.LocalTime
 
 /**
@@ -22,7 +21,6 @@ data class SettingsSummary(
     val weightLoss: Boolean = false,
     val targetWeightKg: Double? = null,
     val weeklyFrequency: Int? = null,
-    val lastMeasuredOn: LocalDate? = null,
     val reminder: RunReminderSettings? = null,
     val watchConnected: Boolean? = null,
     val healthConnectOn: Boolean? = null,
@@ -51,7 +49,6 @@ object SettingsDemo {
             totalXp = 1_240,
             goalMinutes = 40,
             weeklyFrequency = 3,
-            lastMeasuredOn = LocalDate.of(2026, 9, 30),
             reminder = reminderOff,
             watchConnected = false,
             healthConnectOn = false,

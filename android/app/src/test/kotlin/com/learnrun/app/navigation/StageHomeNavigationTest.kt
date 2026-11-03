@@ -194,7 +194,7 @@ class StageHomeNavigationTest {
     }
 
     @Test
-    fun `최고 단계 실력 재기는 기존 재측정 진입을 거쳐 재측정 준비로 간다`() {
+    fun `최고 단계 실력 측정은 기존 재측정 진입을 거쳐 재측정 준비로 간다`() {
         show(FakeTodayRunPlanReader(maximumStagePlan()))
         composeRule.onNodeWithTag("stage_current_stage").assertTextContains("60", substring = true)
         openSheet("stage_node_current")
