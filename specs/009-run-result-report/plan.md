@@ -24,7 +24,7 @@
 
 **Project Type**: 001 monorepo의 `core/domain/report` + `feature/report` + 서버 `elevation` 패키지.
 
-**Performance Goals**: 종료 → 통과 여부·비율·요약 표시 3초 이내("워치만"은 휴대폰 수신 완료부터, SC-001, DEM 조회 1.5초 포함). 2시간 기록 그래프에서 커서 드래그 중 프레임 드롭 없이 60fps(SC-006). 카드 공유까지 3번 탭 이하(SC-008).
+**Performance Goals**: 종료 → 통과 여부·비율·요약 표시 3초 이내("워치만"은 휴대폰 수신 완료부터, SC-001, DEM 조회 1.5초 포함). 2시간 기록 그래프에서 커서 드래그 중 프레임 드롭 없이 60fps(SC-006). 카드 공유까지 3번 탭 이하(SC-008). 서버 DEM 조회는 캐시에 없는 블록도 1.5초 안에 끝나도록 타일 전체가 아니라 필요한 내부 블록만 읽는다(블록 1개 첫 읽기 약 0.15초, [research.md](research.md) 6절).
 
 **Constraints**: 오프라인에서도 결과 표시(DEM만 생략), 점수·별 없음, 확정 값은 재열람 때 다시 계산하지 않음, 카드에 위치·경로·이름 없음. 경로 좌표와 고도 조회 좌표는 외부 업체에 보내지 않는다(001 research 9절). 카카오맵은 경로 좌표를 SDK 안에서만 그리지만 지도 타일 요청에 화면에 보이는 영역이 실려 카카오로 간다. 이것이 001 원칙에 맞는지는 확인 필요(001 담당 결정)이고, 그 전까지는 기본값이 off인 `learnrun.kakaoMapEnabled`를 직접 켠 로컬 빌드에서만 카카오맵을 쓴다. 키가 있어도 플래그가 꺼져 있으면 `RouteCanvas`를 쓰고, release 빌드는 결정 전까지 플래그를 켜지 않는다([research.md](research.md) 5절). 카카오맵 SDK는 `armeabi-v7a`·`arm64-v8a`만 지원해 x86_64 에뮬레이터·JVM 테스트는 `RouteCanvas`로 돈다. 실제 DEM 데이터 적재와 서버 배포(T089, 개발 서버) 전에는 앱이 DEM 실패 경로(`gapSource=DEVICE`)로 동작한다.
 
