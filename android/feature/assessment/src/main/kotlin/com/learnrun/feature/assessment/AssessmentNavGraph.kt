@@ -53,7 +53,7 @@ object AssessmentTestTags {
 class AssessmentNavigation(
     // 측정 결과 → 체감 강도 저장 뒤 제안 화면
     val toProposal: (Id) -> Unit,
-    // 무효 측정의 "다시 재기"·실력 재기 → 005 측정 모드 시작 화면
+    // 무효 측정의 "다시 재기"·실력 측정 → 005 측정 모드 시작 화면
     val toMeasurementStart: () -> Unit,
     // 시작 강도·교체를 고른 뒤 → 스테이지 홈
     val onFinished: () -> Unit,
@@ -63,7 +63,7 @@ class AssessmentNavigation(
 )
 
 /**
- * 측정 결과 → 체감 강도 → 제안, "실력 재기" 진입. [repository]가 없으면(Hilt 없이 그리는 화면 뼈대 테스트) 자리 표시 화면을 그린다.
+ * 측정 결과 → 체감 강도 → 제안, "실력 측정" 진입. [repository]가 없으면(Hilt 없이 그리는 화면 뼈대 테스트) 자리 표시 화면을 그린다.
  */
 fun NavGraphBuilder.assessmentGraph(
     repository: AssessmentRepository?,
@@ -99,7 +99,7 @@ fun NavGraphBuilder.assessmentGraph(
             )
         }
     }
-    // 설정 "실력 재기"·011 나의 기록에서 들어온다. 첫 측정과 같은 방식이라 005 측정 모드 시작 화면으로 이어 간다(FR-018).
+    // 설정 "실력 측정"·011 나의 기록에서 들어온다. 첫 측정과 같은 방식이라 005 측정 모드 시작 화면으로 이어 간다(FR-018).
     // 재측정을 권하는 알림은 만들지 않는다.
     composable(AssessmentRoutes.REASSESS) {
         LaunchedEffect(Unit) { navigation.toMeasurementStart() }

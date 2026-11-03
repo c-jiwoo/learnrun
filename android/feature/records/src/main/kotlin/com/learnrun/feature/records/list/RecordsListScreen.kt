@@ -182,7 +182,7 @@ fun RecordsListScreen(
         if (guide && entry?.canReassess == true) {
             spaced {
                 LearnRunKeycapButton(
-                    "실력 재기",
+                    "실력 측정",
                     onReassess,
                     Modifier.testTag("records_reassess"),
                     style = LearnRunKeycapStyle.SECONDARY,
@@ -222,7 +222,7 @@ private fun RecordsTitle(
         if (canReassess) {
             Box(Modifier.padding(bottom = LearnRunTheme.spacing.xxs).width(IntrinsicSize.Max)) {
                 LearnRunKeycapButton(
-                    "실력 재기",
+                    "실력 측정",
                     onReassess,
                     Modifier.testTag("records_reassess"),
                     style = LearnRunKeycapStyle.SECONDARY,

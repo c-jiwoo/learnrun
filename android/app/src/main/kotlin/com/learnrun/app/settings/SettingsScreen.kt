@@ -84,7 +84,6 @@ enum class SettingsItem(
     PROFILE(SettingsGroup.ACCOUNT, R.string.settings_item_profile, "profile"), // FR-002·FR-004
     GOAL(SettingsGroup.GOAL_RUNNING, R.string.settings_item_goal, "goal"), // 002
     WEEKLY_FREQUENCY(SettingsGroup.GOAL_RUNNING, R.string.settings_item_weekly_frequency, "weekly-frequency"), // 002
-    MEASUREMENT(SettingsGroup.GOAL_RUNNING, R.string.settings_item_measurement, "measurement"), // 003
     AUTO_PAUSE(SettingsGroup.GOAL_RUNNING, R.string.settings_item_auto_pause, "auto-pause", toggle = true), // 005
     VOICE_GUIDE(SettingsGroup.GOAL_RUNNING, R.string.settings_item_voice_guide, "voice-guide", toggle = true), // 006
     RUN_REMINDER(SettingsGroup.NOTIFICATION, R.string.settings_item_run_reminder, "run-reminder", toggle = true), // 012
@@ -324,10 +323,6 @@ private fun SettingsItem.description(
             stringResource(R.string.settings_desc_goal)
         }
 
-        SettingsItem.MEASUREMENT -> {
-            stringResource(R.string.settings_desc_measurement)
-        }
-
         SettingsItem.AUTO_PAUSE -> {
             stringResource(R.string.settings_desc_auto_pause)
         }
@@ -421,12 +416,6 @@ private fun SettingsItem.value(values: SettingsSummary): Pair<AnnotatedString, C
 
         SettingsItem.WEEKLY_FREQUENCY -> {
             values.weeklyFrequency?.let { plain(stringResource(R.string.settings_value_weekly_frequency, it)) }
-        }
-
-        SettingsItem.MEASUREMENT -> {
-            values.lastMeasuredOn?.let {
-                plain(stringResource(R.string.settings_value_last_measured, it.monthValue, it.dayOfMonth))
-            }
         }
 
         SettingsItem.NOTIFICATION -> {

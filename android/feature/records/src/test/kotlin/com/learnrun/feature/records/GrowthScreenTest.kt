@@ -136,7 +136,7 @@ class GrowthScreenTest {
         visible("적용 주 ${history.appliedWeek} · 시작 스테이지 ${history.newStartStageNumber}")
         compose.onAllNodesWithText("두 배", substring = true).assertCountEquals(0)
         compose.onAllNodesWithText("쉬지 않고 달린 시간", substring = true).assertCountEquals(0)
-        compose.onAllNodesWithText("실력 재기", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText("실력 측정", substring = true).assertCountEquals(0)
     }
 
     @Test

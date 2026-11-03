@@ -828,12 +828,7 @@ fun LearnRunNavHost(
                         featureFlags = featureFlags,
                         summary = settingsSummary?.invoke() ?: SettingsSummary(),
                         autoPauseItem = profiles?.let { repository -> { divider -> AutoPauseSetting(repository, divider = divider) } },
-                        onItemClick = { item ->
-                            // "목표·달리기"의 "실력 재기"는 003 재측정 진입으로 간다(FR-018).
-                            navController.navigate(
-                                if (item == SettingsItem.MEASUREMENT) AssessmentRoutes.REASSESS else LearnRunRoutes.settingsItem(item),
-                            )
-                        },
+                        onItemClick = { item -> navController.navigate(LearnRunRoutes.settingsItem(item)) },
                         voiceGuideOn = voiceOn?.value,
                         onVoiceGuideChange = { on -> voiceGuidance?.let { scope.launch { it.setEnabled(on) } } },
                     )
@@ -1075,7 +1070,7 @@ fun LearnRunNavHost(
                         { runId -> screen(runId) { navController.popBackStack() } }
                     },
             )
-            // 003 측정 결과·사다리 제안·실력 재기.
+            // 003 측정 결과·사다리 제안·실력 측정.
             assessmentGraph(
                 repository = assessment,
                 navigation =
@@ -1085,7 +1080,7 @@ fun LearnRunNavHost(
                                 popUpTo(AssessmentRoutes.RESULT) { inclusive = true }
                             }
                         },
-                        // 실력 재기 진입(assessment/reassess)은 뒤로 가기에 남기지 않는다.
+                        // 실력 측정 진입(assessment/reassess)은 뒤로 가기에 남기지 않는다.
                         toMeasurementStart = {
                             val type =
                                 if (
