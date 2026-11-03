@@ -60,6 +60,17 @@ class ReminderPreviewBuilderTest {
     }
 
     @Test
+    fun `그날 종류를 모르면 알람과 같이 기록 유지 문구로 보인다`() {
+        // S15P31E104-425: 이번 주 목표를 채워 다음 주가 예정이면 그 주 004 안내가 없어 종류가 null이다.
+        val nextWeek = fireAt.plusWeeks(1)
+
+        val preview = ReminderPreviewBuilder.build(ReminderPlan(nextWeek, ReminderBlockedReason.WEEK_DONE), { null }, { null })!!
+
+        assertEquals(nextWeek.toLocalDate(), preview.fireDate)
+        assertEquals("오늘은 기록 유지 러닝 날이에요", preview.title)
+    }
+
+    @Test
     fun `꺼짐 권한 없음 다음 예정 없음이면 그리지 않는다`() {
         listOf(
             ReminderPlan(null, ReminderBlockedReason.DISABLED),
