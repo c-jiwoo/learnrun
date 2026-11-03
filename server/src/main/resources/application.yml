@@ -151,6 +151,7 @@ learnrun:
   elevation:
     dataset: ${LEARNRUN_ELEVATION_DATASET:copernicus-glo30}
     tile-dir: ${LEARNRUN_ELEVATION_TILE_DIR:}
-    max-cached-tiles: ${LEARNRUN_ELEVATION_MAX_CACHED_TILES:4}
+    # 메모리에 올려 두는 타일 내부 블록 수. GLO-30 블록(1024×1024칸) 하나가 약 4MB다.
+    max-cached-blocks: ${LEARNRUN_ELEVATION_MAX_CACHED_BLOCKS:48}
     # 읽지 못한 타일은 이 시간 동안 다시 읽지 않는다(negative cache).
     failed-tile-retry: ${LEARNRUN_ELEVATION_FAILED_TILE_RETRY:5m}
