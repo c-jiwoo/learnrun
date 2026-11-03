@@ -402,6 +402,39 @@ class WatchPrepTransferTest {
             )
         }
 
+    @Test fun `연결된 채 계정 상태 보내기에 실패하면 간격을 두고 다시 보낸다`() =
+        runTest {
+            val owner = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000415"))
+            var failures = 2
+            val sent = mutableListOf<WatchMessage>()
+            WatchAccountStateSender(
+                outbox = {
+                    if (failures-- > 0) {
+                        DomainResult.Failure(DomainError.Offline)
+                    } else {
+                        sent += it
+                        DomainResult.Success(Unit)
+                    }
+                },
+                accounts = kotlinx.coroutines.flow.MutableStateFlow(owner),
+                connected = kotlinx.coroutines.flow.MutableStateFlow(true),
+            ).install(backgroundScope)
+            runCurrent()
+            assertTrue(sent.isEmpty())
+
+            advanceTimeBy(2_001)
+            assertTrue(sent.isEmpty())
+            advanceTimeBy(5_001)
+
+            assertEquals(
+                listOf<WatchMessage>(
+                    com.learnrun.core.domain.watch
+                        .WatchAccountState(owner),
+                ),
+                sent,
+            )
+        }
+
     private class MemoryStore : WatchPrepStore {
         var saved: WatchPrepEnvelope? = null
         var failure = false
