@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -14,8 +15,10 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
@@ -23,6 +26,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -31,6 +35,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
@@ -231,6 +237,152 @@ fun StageNode(
     }
 }
 
+/** 바닥 타일 한 변(섬 땅 단위). 그림 폭은 아이소 투영이라 한 변의 두 배다. 섬 단위 길이를 곱해 dp로 쓴다. */
+const val STAGE_TILE_SIDE = 2.2
+
+/** 타일 옆면 두께(그림 폭 비율). */
+private const val TILE_LIP = 0.06f
+
+// 번호·자물쇠가 윗면 마름모를 채우는 비율(1이면 모서리가 변에 닿는다), 숫자를 앞쪽으로 옮기는 거리(그림 폭 비율),
+// 글자를 잴 때 쓰는 크기(sp)와 그 크기에서 숫자 잉크 높이 비율
+private const val TILE_FILL = 0.9f
+private const val TILE_NUMBER_FRONT = 0.02f
+private const val TILE_MEASURE_SP = 100f
+private const val TILE_DIGIT_HEIGHT = 0.72f
+private const val TILE_NUMBER_SQUASH = 0.6f
+private val tileEdge = Color(0x66FFFFFF)
+private val tileSideShade = Color(0x29141E3C)
+
+/** 타일 그림 높이: 윗면(폭의 절반)과 옆면 두께. */
+fun stageTileHeight(width: Dp): Dp = width / 2 + width * TILE_LIP
+
+/**
+ * 섬 받침대 위에 깔린 아이소 바닥 타일 모양의 스테이지 노드. 마스코트가 이 위에 선다.
+ * 윗면에 스테이지 번호를 바닥에 칠한 것처럼 눕혀 쓰고, 색은 [StageNode]와 같은 상태별 색을 쓴다.
+ * [width]는 그림 폭이고 높이는 [stageTileHeight]다.
+ */
+@Composable
+fun StageTile(
+    stage: Int,
+    state: StageNodeState,
+    width: Dp,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+) {
+    val colors = LearnRunTheme.colors
+    val face: Brush =
+        when (state) {
+            StageNodeState.CURRENT -> colors.primary.brush()
+            StageNodeState.NEXT -> Brush.verticalGradient(nextFace)
+            StageNodeState.LOCKED -> Brush.verticalGradient(lockedFace)
+            else -> Brush.verticalGradient(doneFace)
+        }
+    val lipColor =
+        when (state) {
+            StageNodeState.CURRENT -> colors.primaryLip
+            StageNodeState.NEXT -> colors.accentText
+            StageNodeState.LOCKED -> lockedLip
+            else -> doneLip
+        }
+    val content =
+        when (state) {
+            StageNodeState.CURRENT -> colors.onAccent
+            StageNodeState.NEXT -> colors.accentText
+            StageNodeState.LOCKED -> lockedContent
+            else -> colors.primaryText
+        }
+    val label =
+        when (state) {
+            StageNodeState.DONE, StageNodeState.FLAG -> stringResource(R.string.stage_node_done, stage)
+            StageNodeState.CURRENT -> stringResource(R.string.stage_node_current, stage)
+            StageNodeState.NEXT -> stringResource(R.string.stage_node_next, stage)
+            StageNodeState.LOCKED -> stringResource(R.string.stage_node_locked, stage)
+        }
+    Box(
+        modifier =
+            modifier
+                .size(width, stageTileHeight(width))
+                .semantics {
+                    contentDescription = label
+                    if (onClick != null) role = Role.Button
+                }.then(
+                    if (onClick != null) Modifier.clickable(interactionSource = null, indication = null, onClick = onClick) else Modifier,
+                ).drawBehind {
+                    val w = size.width
+                    val top = w / 2
+                    val lip = w * TILE_LIP
+                    val l = Offset(0f, top / 2)
+                    val t = Offset(w / 2, 0f)
+                    val r = Offset(w, top / 2)
+                    val b = Offset(w / 2, top)
+                    val down = Offset(0f, lip)
+                    drawPath(polygon(listOf(l, b, b + down, l + down)), lipColor)
+                    drawPath(polygon(listOf(b, r, r + down, b + down)), lipColor)
+                    drawPath(polygon(listOf(b, r, r + down, b + down)), tileSideShade)
+                    drawPath(polygon(listOf(l, t, r, b)), face)
+                    val edge =
+                        Path().apply {
+                            moveTo(l.x, l.y)
+                            lineTo(t.x, t.y)
+                            lineTo(r.x, r.y)
+                        }
+                    drawPath(edge, tileEdge, style = Stroke(lip / 2, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                },
+    ) {
+        // 번호·자물쇠는 실제 글자 모양 크기를 재서 윗면 마름모 안에 꽉 차게 눕혀 그린다.
+        val measurer = rememberTextMeasurer()
+        val numberStyle = LearnRunTheme.typography.numberLarge.copy(fontSize = TILE_MEASURE_SP.sp, lineHeight = TILE_MEASURE_SP.sp)
+        val number = remember(stage, numberStyle) { measurer.measure(stage.toString(), numberStyle) }
+        val lock = painterResource(R.drawable.ic_lucide_lock)
+        Box(
+            Modifier
+                .size(width, width / 2)
+                .clearAndSetSemantics {}
+                .drawBehind {
+                    val w = size.width
+                    val cx = w / 2
+                    val cy = size.height / 2 + w * TILE_NUMBER_FRONT
+                    if (state == StageNodeState.LOCKED) {
+                        val side = lock.intrinsicSize.width
+                        val s = fitScale(side, side, w)
+                        withTransform({
+                            translate(cx, cy)
+                            scale(s, s * TILE_NUMBER_SQUASH, pivot = Offset.Zero)
+                            translate(-side / 2, -side / 2)
+                        }) { with(lock) { draw(Size(side, side), colorFilter = ColorFilter.tint(content)) } }
+                    } else {
+                        // 글자 상자에는 위아래 여백이 있어 숫자 잉크만 잰다. 숫자 높이는 기준선 위 글자 크기의 [TILE_DIGIT_HEIGHT]배다.
+                        val ink = TILE_MEASURE_SP.sp.toPx() * TILE_DIGIT_HEIGHT
+                        val inkTop = number.firstBaseline - ink
+                        val inkWidth = number.size.width.toFloat()
+                        val s = fitScale(inkWidth, ink, w)
+                        withTransform({
+                            translate(cx, cy)
+                            scale(s, s * TILE_NUMBER_SQUASH, pivot = Offset.Zero)
+                            translate(-inkWidth / 2, -(inkTop + ink / 2))
+                        }) { drawText(number, color = content) }
+                    }
+                },
+        )
+    }
+}
+
+/**
+ * 폭 [inkWidth]·높이 [inkHeight]인 그림을 세로로 [TILE_NUMBER_SQUASH]만큼 눌렀을 때 폭 [tileWidth] 타일의 윗면 마름모에 들어가는 배율.
+ * 사각형 모서리가 마름모 변에 닿는 조건(가로 반폭/마름모 반폭 + 세로 반높이/마름모 반높이 = 1)에 [TILE_FILL]을 곱한다.
+ */
+private fun fitScale(
+    inkWidth: Float,
+    inkHeight: Float,
+    tileWidth: Float,
+): Float = TILE_FILL / (inkWidth / tileWidth + 2 * inkHeight * TILE_NUMBER_SQUASH / tileWidth)
+
+private fun polygon(points: List<Offset>) =
+    Path().apply {
+        points.forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }
+        close()
+    }
+
 @Composable
 private fun CheckMark(
     color: Color,
@@ -296,6 +448,20 @@ private fun StageNodeStatesPreview() {
             StageNodeState.entries.forEachIndexed { index, state ->
                 Box(Modifier.size(110.dp), contentAlignment = Alignment.Center) {
                     StageNode(stage = index + 4, state = state, onClick = {})
+                }
+            }
+        }
+    }
+}
+
+@Preview(name = "바닥 타일")
+@Composable
+private fun StageTilePreview() {
+    PreviewScreen {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            listOf(StageNodeState.CURRENT, StageNodeState.NEXT, StageNodeState.LOCKED).forEachIndexed { index, state ->
+                Box(Modifier.size(130.dp), contentAlignment = Alignment.Center) {
+                    StageTile(stage = index + 5, state = state, width = 120.dp, onClick = {})
                 }
             }
         }
