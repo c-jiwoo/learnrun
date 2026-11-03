@@ -66,16 +66,24 @@ class WatchResultCoordinatorTest {
         }
 
     @Test
-    fun `계정을 같이 두기 전 항목은 지금 계정 DB에 있는 기록일 때만 보낸다`() =
+    fun `계정을 같이 두기 전 항목은 지금 계정 기록이면 보내고 아니면 버린다`() =
         runTest {
             pending.add(other, null)
             pending.add(run, null)
             owned = { it == run }
 
+            // 계정 DB가 닫혀 있으면 누구 결과인지 판단하지 않고 그대로 둔다.
+            account = null
+            coordinator().showIfIdle()
+            assertNull(holder.finishedRun.value)
+            assertEquals(listOf(other, run), pending.ids())
+
+            account = ownerA
             coordinator().showIfIdle()
 
             assertEquals(run, holder.finishedRun.value)
-            assertEquals(listOf(other), pending.ids())
+            // 주인을 알 수 없는 다른 계정 항목은 영구히 남지 않게 버린다.
+            assertTrue(pending.ids().isEmpty())
         }
 
     @Test

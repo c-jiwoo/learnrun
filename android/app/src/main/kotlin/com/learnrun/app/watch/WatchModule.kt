@@ -2,6 +2,7 @@ package com.learnrun.app.watch
 
 import android.content.Context
 import com.learnrun.core.data.auth.AccountDeletionHook
+import com.learnrun.core.data.auth.TokenStore
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.health.AndroidHealthConnectPermissionSource
 import com.learnrun.core.data.health.HealthConnectAccess
@@ -325,11 +326,14 @@ abstract class WatchModule {
             channel: GmsWatchMessageChannel,
             auth: AuthRepository,
             connection: PhoneWatchConnection,
+            tokens: TokenStore,
         ): WatchAccountStateSender =
             WatchAccountStateSender(
                 outbox = channel,
                 accounts = auth.observeSession().map { it?.userId },
                 connected = connection.observeQuietly().map { it == WatchStatus.CONNECTED },
+                // read()는 일시 오류로 비어 있던 값을 다시 풀어 세션 흐름에도 알린다.
+                signedOut = { tokens.read() == null },
             )
 
         // 워치 기록을 같은 runId로 001에 저장하고 ACK한다(US6 T042). LearnRunApplication이 install한다.

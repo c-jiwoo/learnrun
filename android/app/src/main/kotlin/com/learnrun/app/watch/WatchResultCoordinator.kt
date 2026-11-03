@@ -112,12 +112,23 @@ class WatchResultCoordinator(
     suspend fun showIfIdle() =
         mutex.withLock {
             // 다른 계정의 결과는 남겨 둔다. 그 계정으로 다시 로그인하면 보여 준다. 계정을 지우면 [onAccountDeleted]가 지운다.
-            val current = currentAccount()
-            val next =
-                pending
-                    .all()
-                    .firstOrNull { item -> if (item.owner != null) item.owner == current else ownsRun(item.runId) }
-                    ?.runId ?: return@withLock
+            // 계정 DB가 닫혀 있으면 누구 결과인지 판단하지 않는다.
+            val current = currentAccount() ?: return@withLock
+            var next: RunId? = null
+            for (item in pending.all()) {
+                if (item.owner != null) {
+                    if (item.owner == current) next = item.runId else continue
+                } else if (ownsRun(item.runId)) {
+                    next = item.runId
+                } else {
+                    // 계정을 같이 두기 전 항목이 지금 계정 기록이 아니면 버린다. 주인을 알 수 없어 계정 삭제로도 지울 수 없다.
+                    // 결과 화면만 다시 뜨지 않고 기록은 그 계정의 기록 탭에 남아 있다.
+                    pending.remove(item.runId)
+                    continue
+                }
+                break
+            }
+            next ?: return@withLock
             if (holder.snapshot.value != null || holder.finishedRun.value != null) return@withLock
             if (recoveryPending()) return@withLock
             if (assessmentPending()) return@withLock

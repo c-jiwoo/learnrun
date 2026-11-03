@@ -373,6 +373,35 @@ class WatchPrepTransferTest {
             )
         }
 
+    @Test fun `토큰을 잠깐 못 읽어 계정이 비어 보여도 로그아웃을 보내지 않는다`() =
+        runTest {
+            val owner = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000415"))
+            // Keystore 일시 오류로 시작할 때 토큰이 비어 있다. 다시 읽으면 남아 있으므로 로그아웃이 아니다.
+            val accounts = kotlinx.coroutines.flow.MutableStateFlow<Id?>(null)
+            val sent = mutableListOf<WatchMessage>()
+            WatchAccountStateSender(
+                outbox = {
+                    sent += it
+                    DomainResult.Success(Unit)
+                },
+                accounts = accounts,
+                connected = kotlinx.coroutines.flow.MutableStateFlow(true),
+                signedOut = { false },
+            ).install(backgroundScope)
+            runCurrent()
+            assertTrue(sent.isEmpty())
+
+            accounts.value = owner
+            runCurrent()
+            assertEquals(
+                listOf<WatchMessage>(
+                    com.learnrun.core.domain.watch
+                        .WatchAccountState(owner),
+                ),
+                sent,
+            )
+        }
+
     private class MemoryStore : WatchPrepStore {
         var saved: WatchPrepEnvelope? = null
         var failure = false

@@ -21,11 +21,16 @@ class WatchAccountStateSender(
     private val outbox: WatchMessageOutbox,
     private val accounts: Flow<Id?>,
     private val connected: Flow<Boolean>,
+    // 정말 로그아웃했는지 다시 확인한다. 토큰 저장소는 Keystore 일시 오류(부팅 직후 등)에도 잠깐 null을 낸다.
+    private val signedOut: () -> Boolean = { true },
 ) {
     fun install(scope: CoroutineScope) {
         scope.launch {
             combine(accounts.distinctUntilChanged(), connected.distinctUntilChanged()) { owner, online -> owner to online }
-                .collectLatest { (owner, online) -> if (online) send(owner) }
+                .collectLatest { (owner, online) ->
+                    // 로그아웃(null)을 보내면 워치가 준비값을 지운다. 일시적인 null이면 보내지 않고 토큰을 다시 읽은 값을 기다린다.
+                    if (online && (owner != null || signedOut())) send(owner)
+                }
         }
     }
 
