@@ -20,6 +20,7 @@ import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.run.SyncState
 import java.time.Duration
 import java.time.Instant
+import java.util.logging.Logger
 import com.learnrun.core.data.db.mapper.toDomain as toRecord
 
 /** 다른 기기에서 완료된 run을 처음 저장했을 때 부른다. RunRepositoryImpl.notifyRestoredCompleted를 잇는다. */
@@ -113,6 +114,12 @@ internal class ChangePuller(
 
                 is RunPageResult.Loaded -> {
                     val page = result.page
+                    // 다른 계정 응답(계정 전환 중 늦게 온 응답 등)은 이 계정 DB에 하나도 쓰지 않고 cursor도 남기지 않는다.
+                    if (page.items.any { it.userId != userId.value }) {
+                        // 출입구 검사(AuthInterceptor)가 막으므로 오면 안 되는 응답이다. 다음 pull은 이 계정 토큰으로 다시 받는다.
+                        logger.warning("다른 계정 run이 섞인 변경분 페이지를 버린다: ${page.items.count { it.userId != userId.value }}건")
+                        return PullResult(resent, failed = true)
+                    }
                     val applied = mutableListOf<Applied>()
                     var skipped = false
                     db.transact {
@@ -207,5 +214,6 @@ internal class ChangePuller(
         val RECOVERY_COOLDOWN: Duration = Duration.ofHours(1)
         const val CONFLICT_PREFIX = "CONFLICT:"
         const val STREAM = SyncCursorEntity.STREAM_RUNS
+        val logger: Logger = Logger.getLogger(ChangePuller::class.java.name)
     }
 }

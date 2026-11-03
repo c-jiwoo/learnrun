@@ -139,6 +139,8 @@ object StageIslandsDefaults {
  * 다른 섬·하늘길·구름과 이름표·추천 알약은 흐리게 지운다. 섬 전체는 위아래로 천천히 떠 있다.
  * [shift]가 있으면 섬마다 지금 자리에서 도착 장면의 자리로 진행률만큼 옮기고 키운다. 화면 밖으로 나가는 섬과 새로 들어오는 섬은
  * 하늘길 바깥쪽에서 작아지며 흐려진다. 옮기는 동안에는 이름표·깃발·추천 알약을 그리지 않고 노드도 누를 수 없다.
+ * [mascot]이 있으면 모든 섬의 노드를 받침대 위 바닥 타일([StageTile])로 바꾸고, 가운데 섬 타일 위에 [StageMascot]을 세운다.
+ * 마스코트는 섬을 옮기는 동안에는 빼고, 시트가 열리면 고른 섬과 함께 올라간다.
  * 원본은 홈 4안 화면 소스의 `L`(첫 화면)과 `lay`·`extent`(안내 카드가 있는 화면) 배치다.
  */
 @Composable
@@ -152,6 +154,7 @@ fun StageIslands(
     bandTop: Dp = 0.dp,
     bandBottom: Dp = Dp.Unspecified,
     pick: StageIslandPick? = null,
+    mascot: StageMascotMotion? = null,
     selected: StageIslandRole? = null,
     selectedTop: Dp = Dp.Unspecified,
     ring: StageIslandRole? = null,
@@ -210,7 +213,7 @@ fun StageIslands(
                         )
                     }
                 }
-            ShiftedIslands(scene, target, shift.progress)
+            ShiftedIslands(scene, target, shift.progress, tiled = mascot != null)
             return@BoxWithConstraints
         }
         // 시트가 닫혀 제자리로 돌아가는 동안에도 고른 섬을 따로 그리도록 마지막으로 고른 섬을 남긴다.
@@ -286,17 +289,29 @@ fun StageIslands(
                     withTransform({ scale(px, px, pivot = Offset.Zero) }) { drawIslandShapes(focusSlot.drawing.shapes) }
                 }
             }
+            val mascotSlot = scene.slots.firstOrNull { it.role == StageIslandRole.CURRENT }
+            val tiled = mascot != null
             Layout(
                 modifier = Modifier.fillMaxSize(),
                 content = {
                     scene.slots.forEach { slot ->
-                        StageNode(
-                            stage = slot.stage,
-                            state = slot.state,
-                            scale = slot.nodeScale,
-                            modifier = Modifier.layoutId(SlotPart(slot.role, Part.NODE)).then(nodeModifier(slot.role)),
-                            onClick = onNodeClick?.let { click -> { click(slot.role) } },
-                        )
+                        if (tiled) {
+                            StageTile(
+                                stage = slot.stage,
+                                state = slot.state,
+                                width = tileWidth(slot).dp,
+                                modifier = Modifier.layoutId(SlotPart(slot.role, Part.NODE)).then(nodeModifier(slot.role)),
+                                onClick = onNodeClick?.let { click -> { click(slot.role) } },
+                            )
+                        } else {
+                            StageNode(
+                                stage = slot.stage,
+                                state = slot.state,
+                                scale = slot.nodeScale,
+                                modifier = Modifier.layoutId(SlotPart(slot.role, Part.NODE)).then(nodeModifier(slot.role)),
+                                onClick = onNodeClick?.let { click -> { click(slot.role) } },
+                            )
+                        }
                         if (showLabels && labeled(slot.role) &&
                             !(layout == StageIslandsLayout.FOCUS && slot.role == StageIslandRole.PREVIOUS)
                         ) {
@@ -312,6 +327,11 @@ fun StageIslands(
                         if (ring == slot.role) {
                             FocusRing(slot, Modifier.layoutId(SlotPart(slot.role, Part.RING)))
                         }
+                    }
+                    // 마스코트는 타일 위에 서므로 노드들 다음에 그린다.
+                    // 마스코트는 시트가 열려도 섬과 함께 남는다.
+                    if (mascot != null && mascotSlot != null) {
+                        StageMascot(mascot, Modifier.layoutId(MASCOT_ID).size((mascotSlot.unit * MASCOT_UNITS).dp))
                     }
                     if (pick != null && pickRole != null && showLabels) PickPill(pick.text, Modifier.layoutId(PICK_ID))
                 },
@@ -330,15 +350,46 @@ fun StageIslands(
                             val d = NODE_DIAMETER.getValue(slot.state) * slot.nodeScale
                             val (x, y) =
                                 if (pickRole == StageIslandRole.CURRENT) {
-                                    (t.x - w / 2).coerceIn(PICK_EDGE, max(PICK_EDGE, widthDp - PICK_EDGE - w)) to (t.y - d - PICK_ABOVE)
+                                    // 마스코트가 서 있으면 머리 위에 단다.
+                                    val above =
+                                        if (tiled && slot === mascotSlot) {
+                                            mascotTop(slot) - h - PICK_GAP
+                                        } else {
+                                            t.y - d - PICK_ABOVE
+                                        }
+                                    (t.x - w / 2).coerceIn(PICK_EDGE, max(PICK_EDGE, widthDp - PICK_EDGE - w)) to above
                                 } else {
-                                    max(EDGE, t.x - d * PICK_SIDE - w - PICK_GAP) to (t.y - d * PICK_SIDE - PICK_SIDE_DY)
+                                    // 타일이면 타일 왼쪽 모서리 옆에 단다.
+                                    val side = if (tiled) tileWidth(slot) / 2 else d * PICK_SIDE
+                                    val dy = if (tiled) h / 2 else d * PICK_SIDE + PICK_SIDE_DY
+                                    max(EDGE, t.x - side - w - PICK_GAP) to (t.y - dy)
                                 }
                             val p = revealOf(reveal.value, slot.role, revealMillis, motion)
                             placeable.placeWithLayer(
                                 (x * px).roundToInt(),
                                 (y * px).roundToInt(),
                             ) { popIn(p, labelOffset, motion.labelEnterScale) }
+                            return@forEach
+                        }
+                        if (id == MASCOT_ID) {
+                            val slot = requireNotNull(mascotSlot)
+                            // 시트가 열리면 고른 섬과 함께 올라가고, 다른 섬을 골랐으면 그 섬들처럼 흐려진다.
+                            val own = slot === focusSlot
+                            if (!own && progress >= 1f) return@forEach
+                            val sx = if (own) move.x * progress else 0.0
+                            val sy = if (own) move.y * progress else 0.0
+                            val fade = if (own) 1f else 1f - progress
+                            // 발을 타일 윗면 가운데에 맞춘다.
+                            val footX = slot.drawing.top.x
+                            val footY = mascotFoot(slot)
+                            val p = if (showLabels) revealOf(reveal.value, slot.role, revealMillis, motion) else 1f
+                            placeable.placeWithLayer(
+                                ((footX - w / 2 + sx) * px).roundToInt(),
+                                ((footY - h * STAGE_MASCOT_FOOT + sy) * px).roundToInt(),
+                            ) {
+                                popIn(p, labelOffset, motion.labelEnterScale)
+                                alpha *= fade
+                            }
                             return@forEach
                         }
                         val part = id as SlotPart
@@ -355,11 +406,23 @@ fun StageIslands(
                         }
                         when (part.part) {
                             Part.NODE -> {
-                                put(c.x - w / 2, c.y - h / 2)
+                                if (tiled) {
+                                    // 타일 윗면 가운데를 받침대 윗면 가운데에 맞춘다.
+                                    put(slot.drawing.top.x - w / 2, slot.drawing.top.y - w / 4)
+                                } else {
+                                    put(c.x - w / 2, c.y - h / 2)
+                                }
                             }
 
                             Part.LABEL -> {
-                                val (x, y) = labelPosition(slot, w, layout)
+                                val (x, labelY) = labelPosition(slot, w, layout)
+                                // 타일이 받침대보다 넓어 앞 모서리가 더 내려오므로 이름표도 그만큼 내린다.
+                                val y =
+                                    if (tiled && slot.role != StageIslandRole.PREVIOUS) {
+                                        max(labelY, tileFront(slot) + CURRENT_LABEL_DY)
+                                    } else {
+                                        labelY
+                                    }
                                 val p = revealOf(reveal.value, slot.role, revealMillis, motion)
                                 placeable.placeWithLayer(
                                     (x.coerceIn(EDGE, max(EDGE, widthDp - w - EDGE)) * px).roundToInt(),
@@ -369,8 +432,16 @@ fun StageIslands(
 
                             Part.FLAG -> {
                                 val r = NODE_DIAMETER.getValue(slot.state) / 2
-                                val x = c.x + (r + FLAG_RIGHT) * slot.nodeScale - FLAG_BOX_WIDTH
-                                val y = c.y - (r + FLAG_TOP) * slot.nodeScale
+                                // 타일이면 타일 오른쪽 모서리 위에 꽂는다.
+                                val x =
+                                    if (tiled) {
+                                        slot.drawing.top.x + tileWidth(slot) / 2 - FLAG_BOX_WIDTH
+                                    } else {
+                                        c.x +
+                                            (r + FLAG_RIGHT) * slot.nodeScale -
+                                            FLAG_BOX_WIDTH
+                                    }
+                                val y = if (tiled) slot.drawing.top.y - FLAG_BOX_HEIGHT else c.y - (r + FLAG_TOP) * slot.nodeScale
                                 // 시트가 열려 이름표를 숨기는 동안에는 깃발을 그대로 둔다.
                                 val p = if (showLabels) revealOf(reveal.value, slot.role, revealMillis, motion) else 1f
                                 placeable.placeWithLayer(((x + sx) * px).roundToInt(), ((y + sy) * px).roundToInt()) {
@@ -529,6 +600,7 @@ private fun ShiftedIslands(
     from: IslandScene,
     to: IslandScene,
     progress: () -> Float,
+    tiled: Boolean,
 ) {
     val tracks = remember(from, to) { shiftTracks(from, to) }
     val fromDecor = remember(from) { sceneDecor(from) }
@@ -569,12 +641,17 @@ private fun ShiftedIslands(
             modifier = Modifier.fillMaxSize(),
             content = {
                 tracks.forEach { track ->
-                    StageNode(
-                        stage = track.stage,
-                        state = track.base.state,
-                        scale = track.base.nodeScale,
-                        modifier = Modifier.layoutId(track.stage),
-                    )
+                    // 정지 화면에서 바닥 타일이던 노드는 옮기는 동안에도 타일로 둔다.
+                    if (tiled) {
+                        StageTile(track.stage, track.base.state, tileWidth(track.base).dp, Modifier.layoutId(track.stage))
+                    } else {
+                        StageNode(
+                            stage = track.stage,
+                            state = track.base.state,
+                            scale = track.base.nodeScale,
+                            modifier = Modifier.layoutId(track.stage),
+                        )
+                    }
                 }
             },
         ) { measurables, constraints ->
@@ -591,6 +668,19 @@ private fun ShiftedIslands(
                     // 노드는 섬 윗면 위에 서므로 윗면 점을 섬과 같이 옮기고, 노드 크기는 두 자리의 노드 배율 사이로 바꾼다.
                     val topX = pose.anchor.x + k * (base.drawing.top.x - base.anchor.x)
                     val topY = pose.anchor.y + k * (base.drawing.top.y - base.anchor.y)
+                    if (tiled) {
+                        // 타일은 섬과 같은 배율로 커지고 작아진다.
+                        placeable.placeWithLayer(
+                            ((topX * px) - placeable.width / 2.0).roundToInt(),
+                            ((topY * px) - placeable.width / 4.0).roundToInt(),
+                        ) {
+                            transformOrigin = TransformOrigin(0.5f, 0.25f * placeable.width / placeable.height)
+                            scaleX = k.toFloat()
+                            scaleY = k.toFloat()
+                            alpha = pose.alpha
+                        }
+                        return@forEach
+                    }
                     val diameter = NODE_DIAMETER.getValue(base.state) * pose.nodeScale
                     val cy = topY - diameter / 2 + NODE_SINK
                     val ratio = (pose.nodeScale / base.nodeScale).toFloat()
@@ -620,6 +710,26 @@ private data class SlotPart(
 )
 
 private const val PICK_ID = "pick"
+private const val MASCOT_ID = "mascot"
+
+// 마스코트 프레임 한 변(섬 단위 길이 배수), 발을 타일 가운데에서 뒤로 물리는 거리(섬 단위, 0이면 가운데), 프레임 위 빈 칸 비율
+private const val MASCOT_UNITS = 5.4
+private const val MASCOT_BACK = 0.0
+private const val MASCOT_HEAD_ROOM = 0.12
+
+/** 가운데 섬 바닥 타일의 그림 폭(dp). 아이소 투영이라 한 변의 두 배다. */
+private fun tileWidth(slot: IslandSlot) = slot.unit * STAGE_TILE_SIDE * 2
+
+/** 타일 앞 모서리(옆면 아래 끝) 높이. */
+private fun tileFront(slot: IslandSlot) = slot.drawing.top.y + stageTileHeight(tileWidth(slot).dp).value - tileWidth(slot) / 4
+
+private fun mascotFoot(slot: IslandSlot) = slot.drawing.top.y - slot.unit * MASCOT_BACK
+
+/** 마스코트 머리 위(프레임 위 빈 칸을 뺀 높이). */
+private fun mascotTop(slot: IslandSlot): Double {
+    val size = slot.unit * MASCOT_UNITS
+    return mascotFoot(slot) - size * STAGE_MASCOT_FOOT + size * MASCOT_HEAD_ROOM
+}
 
 private fun labelPosition(
     slot: IslandSlot,

@@ -247,7 +247,7 @@ Epic: S15P31E104-180
 
 ## Phase 8: Polish & Cross-Cutting Concerns (S15P31E104-188)
 
-**Purpose**: 성능 검증, 문구 검사, 다른 spec과 실제 연동, 검증 결과 기록. EC2가 있어야 하는 DEM 실서버 확인은 Phase 9로 뺐다.
+**Purpose**: 성능 검증, 문구 검사, 다른 spec과 실제 연동, 검증 결과 기록. 실서버가 있어야 하는 DEM 확인은 Phase 9로 뺐다.
 
 - [x] T076 [P] 결과 화면 문구 전체(판정 줄·구간 페이스 고르기·고칠 점·추천·카드·"측정 안 됨"·"판정 중"·짧은 기록 "저장할까요?"·"판정 없이 보관")를 001 `CoachPhraseRuleChecker`로 검사하는 테스트 작성 (`android/feature/report/src/test/kotlin/com/learnrun/feature/report/ReportPhraseRuleTest.kt`)
 - [x] T077 [P] Macrobenchmark `finishToResult`(종료 → 판정 줄·경로·요약·고칠 점 3초 이내, DEM 1.4초 지연 fake, 중앙값·P90)와 `dragCursor`(2시간 기록 커서 드래그 프레임 드롭 0) 작성 (`android/benchmark/src/main/kotlin/com/learnrun/benchmark/ReportBenchmark.kt`)
@@ -256,14 +256,15 @@ Epic: S15P31E104-180
 - [x] T080 004 `StageRepository.finalizeJudgement`·`judgement.status`와 실제 연동해 기록 도전 통과 → 승급, 추천 응답으로 예약이 생기지 않음(SC-004)을 확인하는 통합 테스트 작성 (`android/core/data/src/test/kotlin/com/learnrun/core/data/report/StageJudgementIntegrationTest.kt`)
 - [x] T090 서버에 남는 미종료 run 정리 방식 확인: "버리기" 뒤 서버에 시작 영역만 남은 run(`endedAt` 없음)을 삭제할지·만료시킬지 001 담당과 정하고 research 15절 "확인 필요(001 담당)"를 결정으로 바꿈. 정리 API·배치가 필요하면 001 쪽 작업으로 넘기고(Jira 이슈 키를 research 15절에 적음) 009에서는 구현하지 않음. 결정 전 임시 동작(로컬만 삭제, 서버 시작 영역 유지)에서 001 `InitialRestore`와 `GET /me/runs`·011 기록 목록이 `endedAt` 없는 run을 완료 기록으로 보이지 않는지 확인해 `verification.md`에 남김 (`specs/009-run-result-report/research.md`, `specs/009-run-result-report/verification.md`)
 - [x] T081 quickstart 명령(도메인·기능 단위 테스트, `connectedDebugAndroidTest` API 28·37, `connectedBenchmarkAndroidTest`, 서버 테스트와 `curl` 조회)을 모두 돌리고 명령·실행 일시·기기·통과/실패 수·벤치마크 값·quickstart 표와 다른 항목을 결과 기록 파일로 남기기 (`specs/009-run-result-report/verification.md`) — 2026-11-02 실행. API 37은 Espresso가 Android 17에서 돌지 않아 API 36으로 대신했고, 벤치마크는 10/30 실기기 값(`ReportBenchmark` UiAutomator 단언 실패는 T078 메모대로 남은 문제)을 썼다
+- [x] T107 (T077 변경) `dragCursor`를 SC-006 조작에 맞춘다. 2026-11-02 지표 그래프가 "가로 끌기 = 시간 창 이동, 길게 누른 뒤 끌기 = 커서"로 바뀌어 지금 측정은 커서가 아니라 시간 창 이동을 잰다. `dragCursor`는 길게 누른 뒤 끌어 커서를 움직이고, 시간 창 이동은 `panWindow`로 따로 잰다. 실기기 `frameOverrunMs`(P50·P90·P99)를 결과 기록 파일에 남긴다 (`android/benchmark/src/main/kotlin/com/learnrun/benchmark/ReportBenchmark.kt`, `specs/009-run-result-report/verification.md`) (S15P31E104-421)
 
 ---
 
-## Phase 9: EC2 이후 (S15P31E104-198)
+## Phase 9: 실서버 DEM 적재 (S15P31E104-198)
 
-**Purpose**: EC2를 받은 뒤에만 할 수 있는 DEM 데이터 적재·서버 배포·실서버 확인. 외부 조건(EC2 지급)을 기다리므로 Phase 8과 이슈를 나눠 Phase 8 완료를 막지 않는다.
+**Purpose**: 실서버에서만 할 수 있는 DEM 데이터 적재·서버 배포·실서버 확인. 처음에는 EC2 지급을 기다리려고 Phase 8과 이슈를 나눴다. 2026-11-03에 새 EC2를 기다리지 않고 지금 쓰는 개발 서버(`ssh K15E104`, learn-run.run)에 올리기로 정했다(김륜영).
 
-- [ ] T089 EC2 지급 뒤 DEM 데이터 적재·배포·실서버 확인: 한반도 범위 Copernicus GLO-30 타일(N33~N39, E124~E132)을 EC2 서버 디스크에 받아 `learnrun.elevation.tile-dir`로 연결, 서버 배포, 앱 `API_BASE_URL`을 실서버로 바꾼 빌드에서 종료 처리가 `gapSource=DEM`·`elevationProfile`을 저장하는지와 응답 시간(1.5초 안)을 확인, 서버 로그에 좌표가 없는지 확인, 결과를 `verification.md`에 덧붙임. EC2를 받기 전에는 시작하지 않는다 (`specs/009-run-result-report/verification.md`)
+- [x] T089 개발 서버(`ssh K15E104`, learn-run.run)에 DEM 데이터 적재·배포·실서버 확인: 한반도 범위 Copernicus GLO-30 타일(N33~N39, E124~E132)을 개발 서버 호스트 `/srv/learnrun/dem`에 받아 `learnrun.elevation.tile-dir`로 연결, 서버 배포, 앱 `API_BASE_URL`을 실서버로 바꾼 빌드에서 종료 처리가 `gapSource=DEM`·`elevationProfile`을 저장하는지와 응답 시간(1.5초 안)을 확인, 서버 로그에 좌표가 없는지 확인, 결과를 `verification.md`에 덧붙임. 2026-11-03 결정으로 새 EC2 지급을 기다리지 않는다 (`specs/009-run-result-report/verification.md`)
 
 ---
 
@@ -278,8 +279,8 @@ Epic: S15P31E104-180
 - **US3(5)**: 도메인 task(T053·T054·T057·T058)는 Foundational 이후 바로 가능. 화면 연결(T059)은 T052 이후(체감 강도 → 추천 재계산, US2-4).
 - **US4(6)**: Foundational 이후 시작 가능. T065는 011 Foundational의 `LineChart`·`BarChart` 기본형 이후, T067은 T045 이후.
 - **US5(7)**: Foundational 이후 시작 가능. T075는 T045 이후.
-- **Polish(8)**: 대상 User Story가 끝난 뒤. T078은 T077 이후(같은 파일). T090은 T087 이후이고 001 담당 결정이 필요하다. T081은 Phase 8의 마지막이다. EC2와 상관없이 Phase 8만으로 Done이 된다.
-- **EC2 이후(9)**: EC2 지급(외부 조건)과 T037·T038·T040 이후. T081 뒤에 하며 결과를 `verification.md`에 덧붙인다. EC2가 늦어도 US1~US5와 Phase 8은 기다리지 않고, Phase 9 이슈만 열려 있다.
+- **Polish(8)**: 대상 User Story가 끝난 뒤. T078은 T077 이후(같은 파일). T090은 T087 이후이고 001 담당 결정이 필요하다. T081은 Phase 8의 마지막이다. 실서버 DEM과 상관없이 Phase 8만으로 Done이 된다.
+- **실서버 DEM 적재(9)**: T037·T038·T040 이후. T081 뒤에 하며 결과를 `verification.md`에 덧붙인다. 처음엔 EC2 지급을 기다렸으나 2026-11-03에 지금 개발 서버로 정했다. US1~US5와 Phase 8은 이 phase를 기다리지 않는다.
 - `ResultViewModel.kt`를 고치는 T044·T052·T059·T075는 이 순서대로 한다.
 - Setup의 T082는 다른 Setup task와 병렬로 할 수 있다.
 
@@ -347,7 +348,7 @@ UI:     T042 RouteMapRenderer·RouteCanvas, T043 sections/ → T084 KakaoRouteMa
 2. US4 지표 그래프(011 Foundational의 `LineChart` 기본형이 있어야 한다)
 3. US5 기록 카드
 4. Polish → 성능 벤치마크(SC-001 종료·"워치만", SC-006), 문구 검사, 다른 spec 실제 연동, 검증 기록
-5. EC2 지급 뒤 Phase 9(T089)로 DEM 데이터 적재·배포·실서버 확인
+5. Phase 9(T089)로 개발 서버에 DEM 데이터 적재·배포·실서버 확인(2026-11-03 결정, 새 EC2를 기다리지 않음)
 
 ### 완료 후 버그 보완 (S15P31E104-330)
 

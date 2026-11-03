@@ -39,7 +39,7 @@ class CopernicusTileReadTest {
 
   private static DemTileStore store(Path dir) {
     return new DemTileStore(
-        new ElevationProperties("copernicus-glo30", dir, 4, Duration.ofMinutes(5)),
+        new ElevationProperties("copernicus-glo30", dir, 48, Duration.ofMinutes(5)),
         Clock.systemUTC());
   }
 
@@ -77,5 +77,36 @@ class CopernicusTileReadTest {
 
     assertThat(values.get(0)).isBetween(560.0, 660.0);
     assertThat(values.get(1)).isBetween(-5.0, 15.0);
+  }
+
+  @Test
+  @DisplayName("N37_E126: 내부 블록(1024칸) 경계를 걸친 점도 타일 전체를 읽은 값과 같다")
+  void blockReadMatchesFullRead() throws Exception {
+    Path dir = tileDir("N37_E126.tif");
+    Path file = dir.resolve("N37_E126.tif");
+    DemTileStore store = store(dir);
+    DemTileStore.Tile tile = DemTileStore.Tile.read(file);
+    // 칸 좌표(col, row). 1023.5는 블록 0·1 사이, 3071.5는 블록 2·3(가장자리 블록) 사이다.
+    double[][] cells = {
+      {1023.5, 1023.5}, {1023.5, 500}, {2047.25, 2047.75}, {3071.5, 3071.5}, {3599, 3599}
+    };
+    long started = System.nanoTime();
+    Double first = store.elevation(latitude(tile, cells[0][1]), longitude(tile, cells[0][0]));
+    System.out.printf("N37_E126 블록 네 개 첫 읽기 %.0fms%n", (System.nanoTime() - started) / 1e6);
+    assertThat(first).isNotNull();
+    for (double[] cell : cells) {
+      double latitude = latitude(tile, cell[1]);
+      double longitude = longitude(tile, cell[0]);
+      assertThat(store.elevation(latitude, longitude))
+          .isEqualTo(DemSampleTiles.fullReadElevation(file, latitude, longitude));
+    }
+  }
+
+  private static double latitude(DemTileStore.Tile tile, double row) {
+    return tile.originLatitude() - (row + (tile.pixelIsPoint() ? 0 : 0.5)) * tile.scaleY();
+  }
+
+  private static double longitude(DemTileStore.Tile tile, double col) {
+    return tile.originLongitude() + (col + (tile.pixelIsPoint() ? 0 : 0.5)) * tile.scaleX();
   }
 }

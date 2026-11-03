@@ -19,7 +19,9 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -140,7 +142,9 @@ internal fun ChartFrame(
         if (empty) {
             Text(emptyText, Modifier.align(Alignment.Center), color = colors.textSecondary, style = style)
         } else if (plot.bounds.width > 0f && plot.bounds.height > 0f) {
-            Canvas(Modifier.fillMaxSize()) {
+            // 축·축 글자·띠·선은 커서와 무관하다. 오프스크린 레이어에 담아 커서·선택만 바뀌는 프레임에서는 캐시를 그대로 합친다(S15P31E104-423).
+            // 커서는 형제 노드인 overlay가 그리므로 이 레이어를 다시 그리지 않는다.
+            Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
                 drawLine(colors.textSecondary, plot.bounds.topLeft, plot.bounds.bottomLeft, axisWidth)
                 drawLine(colors.textSecondary, plot.bounds.bottomLeft, plot.bounds.bottomRight, axisWidth)
                 yLabels.forEach { (value, text) ->

@@ -106,6 +106,16 @@ data class AccountDeletionAck(
 ) : WatchMessage
 
 /**
+ * phone에 지금 로그인한 계정(S15P31E104-415). 로그아웃이면 [ownerId]가 null이다.
+ * 워치는 보관한 준비값의 주인이 이 계정이 아니면 지운다. 다른 계정의 준비값으로 달린 기록이 이전 계정에 들어가지 않게 한다.
+ * 답은 없다. phone은 계정이 바뀔 때와 워치가 다시 연결될 때 보낸다. 이 메시지를 모르는 이전 워치 앱은 무시한다.
+ */
+data class WatchAccountState(
+    val ownerId: Id?,
+    override val protocolVersion: String = WatchProtocol.VERSION,
+) : WatchMessage
+
+/**
  * PHONE_WATCH 달리는 중 워치가 보내는 실시간 값(013 data-model 4절).
  * [watchElapsedRealtimeNanos]는 워치 단조 시각이고, phone이 연결 때 구한 offset으로 `WatchLiveSample` 시각에 맞춘다.
  * 같은 `(runId, seq)`는 한 번만 반영한다. 범위 밖 심박도 지우지 않고 [trusted]=false로 보낸다.

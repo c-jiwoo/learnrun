@@ -20,6 +20,7 @@ import com.learnrun.core.data.sync.ConnectivitySyncTrigger
 import com.learnrun.core.data.sync.OutboxSyncTrigger
 import com.learnrun.core.data.watch.GmsWatchMessageChannel
 import com.learnrun.core.data.watch.WatchAccountDeletionCoordinator
+import com.learnrun.core.data.watch.WatchAccountStateSender
 import com.learnrun.core.data.watch.WatchAvailabilityObserver
 import com.learnrun.core.data.watch.WatchRecordImporter
 import com.learnrun.core.data.watch.WatchRetryCollector
@@ -108,6 +109,10 @@ class LearnRunApplication :
     @Inject
     lateinit var watchRecordImporter: WatchRecordImporter
 
+    // S15P31E104-415: 계정이 바뀌면 워치가 다른 계정의 준비값을 지우게 한다.
+    @Inject
+    lateinit var watchAccountStateSender: WatchAccountStateSender
+
     @Inject
     lateinit var watchMessageChannel: GmsWatchMessageChannel
 
@@ -147,6 +152,7 @@ class LearnRunApplication :
         watchBackfillStartup.install()
         watchRetryCollector.install()
         watchRecordImporter.install(watchMessageChannel, watchMessageChannel, CoroutineScope(SupervisorJob() + Dispatchers.Default))
+        watchAccountStateSender.install(CoroutineScope(SupervisorJob() + Dispatchers.Default))
         watchAvailabilityObserver.install()
         watchAccountDeletionCoordinator.install()
         friendNotifications.ensureChannel()

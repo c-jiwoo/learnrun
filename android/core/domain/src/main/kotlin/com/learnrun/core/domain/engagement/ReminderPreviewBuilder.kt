@@ -16,7 +16,9 @@ object ReminderPreviewBuilder {
         val fireAt = plan.fireAt ?: return null
         if (plan.blockedReason != null && plan.blockedReason != ReminderBlockedReason.WEEK_DONE) return null
         val date = fireAt.toLocalDate()
-        val kind = kindOn(date) ?: return null
+        // 그 주 004 안내가 아직 없으면(이번 주 목표를 채워 다음 주로 넘어간 경우 등) 종류를 모른다.
+        // 알람이 울릴 때(ReminderAlarmHandler)와 같이 기록 유지로 보인다(S15P31E104-425).
+        val kind = kindOn(date) ?: RunKindOfDay.MAINTENANCE
         return ReminderPreview(date, fireAt.toLocalTime(), ReminderPhrases.title(kind), lookbackOn(date)?.text)
     }
 }

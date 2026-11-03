@@ -308,6 +308,133 @@ class WatchPrepTransferTest {
             override fun messages() = this@asInbox
         }
 
+    @Test fun `phone 계정이 바뀌면 다른 계정의 준비값만 지운다`() =
+        runTest {
+            val owner = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000415"))
+            val other = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000416"))
+            val store = MemoryStore()
+            val receiver = WatchPrepReceiver(store, clock)
+
+            assertEquals(DomainResult.Success(false), receiver.dropUnlessOwnedBy(owner))
+            store.saved = envelope.copy(ownerId = owner)
+            assertEquals(DomainResult.Success(false), receiver.dropUnlessOwnedBy(owner))
+            assertEquals(envelope.copy(ownerId = owner), store.saved)
+
+            assertEquals(DomainResult.Success(true), receiver.dropUnlessOwnedBy(other))
+            assertNull(store.saved)
+
+            // 로그아웃이나 주인을 모르는 이전 버전 준비값은 지운다.
+            store.saved = envelope.copy(ownerId = owner)
+            assertEquals(DomainResult.Success(true), receiver.dropUnlessOwnedBy(null))
+            store.saved = envelope
+            assertEquals(DomainResult.Success(true), receiver.dropUnlessOwnedBy(owner))
+        }
+
+    @Test fun `계정 상태 메시지는 로그인·로그아웃 모두 왕복한다`() {
+        val owner = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000415"))
+        listOf(owner, null).forEach {
+            val state =
+                com.learnrun.core.domain.watch
+                    .WatchAccountState(it)
+            assertEquals(state, roundTrip(state))
+        }
+    }
+
+    @Test fun `계정이 바뀌거나 워치가 다시 연결되면 지금 계정을 보낸다`() =
+        runTest {
+            val owner = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000415"))
+            val accounts = kotlinx.coroutines.flow.MutableStateFlow<Id?>(owner)
+            val connected = kotlinx.coroutines.flow.MutableStateFlow(false)
+            val sent = mutableListOf<WatchMessage>()
+            WatchAccountStateSender(
+                outbox = {
+                    sent += it
+                    DomainResult.Success(Unit)
+                },
+                accounts = accounts,
+                connected = connected,
+            ).install(backgroundScope)
+            runCurrent()
+            // 끊겨 있으면 보내지 않는다.
+            assertTrue(sent.isEmpty())
+
+            connected.value = true
+            runCurrent()
+            accounts.value = null
+            runCurrent()
+            connected.value = false
+            runCurrent()
+            connected.value = true
+            runCurrent()
+
+            assertEquals(
+                listOf(owner, null, null),
+                sent.map { (it as com.learnrun.core.domain.watch.WatchAccountState).ownerId },
+            )
+        }
+
+    @Test fun `토큰을 잠깐 못 읽어 계정이 비어 보여도 로그아웃을 보내지 않는다`() =
+        runTest {
+            val owner = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000415"))
+            // Keystore 일시 오류로 시작할 때 토큰이 비어 있다. 다시 읽으면 남아 있으므로 로그아웃이 아니다.
+            val accounts = kotlinx.coroutines.flow.MutableStateFlow<Id?>(null)
+            val sent = mutableListOf<WatchMessage>()
+            WatchAccountStateSender(
+                outbox = {
+                    sent += it
+                    DomainResult.Success(Unit)
+                },
+                accounts = accounts,
+                connected = kotlinx.coroutines.flow.MutableStateFlow(true),
+                signedOut = { false },
+            ).install(backgroundScope)
+            runCurrent()
+            assertTrue(sent.isEmpty())
+
+            accounts.value = owner
+            runCurrent()
+            assertEquals(
+                listOf<WatchMessage>(
+                    com.learnrun.core.domain.watch
+                        .WatchAccountState(owner),
+                ),
+                sent,
+            )
+        }
+
+    @Test fun `연결된 채 계정 상태 보내기에 실패하면 간격을 두고 다시 보낸다`() =
+        runTest {
+            val owner = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000415"))
+            var failures = 2
+            val sent = mutableListOf<WatchMessage>()
+            WatchAccountStateSender(
+                outbox = {
+                    if (failures-- > 0) {
+                        DomainResult.Failure(DomainError.Offline)
+                    } else {
+                        sent += it
+                        DomainResult.Success(Unit)
+                    }
+                },
+                accounts = kotlinx.coroutines.flow.MutableStateFlow(owner),
+                connected = kotlinx.coroutines.flow.MutableStateFlow(true),
+            ).install(backgroundScope)
+            runCurrent()
+            assertTrue(sent.isEmpty())
+
+            advanceTimeBy(2_001)
+            assertTrue(sent.isEmpty())
+            advanceTimeBy(5_001)
+
+            assertEquals(
+                listOf<WatchMessage>(
+                    com.learnrun.core.domain.watch
+                        .WatchAccountState(owner),
+                ),
+                sent,
+            )
+        }
+
     private class MemoryStore : WatchPrepStore {
         var saved: WatchPrepEnvelope? = null
         var failure = false
