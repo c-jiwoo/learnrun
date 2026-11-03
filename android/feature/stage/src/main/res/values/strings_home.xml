@@ -30,6 +30,8 @@
 
     <!-- 아래 안내 카드 -->
     <string name="stage_home_card_close">안내 닫기</string>
+    <string name="stage_home_card_minimize">안내 접기</string>
+    <string name="stage_home_card_expand">안내 펼치기</string>
     <string name="stage_home_card_week">%1$d / %2$d</string>
     <string name="stage_home_card_first_cap">첫 측정 완료</string>
     <string name="stage_home_card_xp">+%1$d XP</string>

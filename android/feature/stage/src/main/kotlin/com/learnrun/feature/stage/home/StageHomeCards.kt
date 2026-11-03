@@ -101,13 +101,13 @@ internal fun homeCardKind(plan: TodayRunPlan): HomeCardKind? {
     }
 }
 
-/** 상황별 안내 카드: 위에 상태 알약과 닫기, 제목·설명, 아래에 이번 주 깃발·지형 엠블럼·이어서 할 일 중 하나. */
+/** 상황별 안내 카드: 위에 상태 알약과 접기, 제목·설명, 아래에 이번 주 깃발·지형 엠블럼·이어서 할 일 중 하나. */
 @Composable
 internal fun HomeStatusCard(
     kind: HomeCardKind,
     plan: TodayRunPlan,
     progress: HomeProgress,
-    onDismiss: () -> Unit,
+    onMinimize: () -> Unit,
     onPickStage: (Int) -> Unit,
     onStartRun: () -> Unit,
     modifier: Modifier = Modifier,
@@ -204,9 +204,9 @@ internal fun HomeStatusCard(
                 }
             }
             LearnRunSmallRoundIconButton(
-                icon = DesignR.drawable.ic_lucide_x,
-                contentDescription = stringResource(R.string.stage_home_card_close),
-                onClick = onDismiss,
+                icon = DesignR.drawable.ic_lucide_minus,
+                contentDescription = stringResource(R.string.stage_home_card_minimize),
+                onClick = onMinimize,
                 modifier = Modifier.align(Alignment.TopEnd),
             )
         }
