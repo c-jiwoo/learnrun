@@ -261,9 +261,9 @@ Epic: S15P31E104-180
 
 ## Phase 9: EC2 이후 (S15P31E104-198)
 
-**Purpose**: EC2를 받은 뒤에만 할 수 있는 DEM 데이터 적재·서버 배포·실서버 확인. 외부 조건(EC2 지급)을 기다리므로 Phase 8과 이슈를 나눠 Phase 8 완료를 막지 않는다.
+**Purpose**: 실서버에서만 할 수 있는 DEM 데이터 적재·서버 배포·실서버 확인. 처음에는 EC2 지급을 기다리려고 Phase 8과 이슈를 나눴다. 2026-11-03에 새 EC2를 기다리지 않고 지금 쓰는 개발 서버(`ssh K15E104`, learn-run.run)에 올리기로 정했다(김륜영).
 
-- [ ] T089 EC2 지급 뒤 DEM 데이터 적재·배포·실서버 확인: 한반도 범위 Copernicus GLO-30 타일(N33~N39, E124~E132)을 EC2 서버 디스크에 받아 `learnrun.elevation.tile-dir`로 연결, 서버 배포, 앱 `API_BASE_URL`을 실서버로 바꾼 빌드에서 종료 처리가 `gapSource=DEM`·`elevationProfile`을 저장하는지와 응답 시간(1.5초 안)을 확인, 서버 로그에 좌표가 없는지 확인, 결과를 `verification.md`에 덧붙임. EC2를 받기 전에는 시작하지 않는다 (`specs/009-run-result-report/verification.md`)
+- [ ] T089 개발 서버(`ssh K15E104`, learn-run.run)에 DEM 데이터 적재·배포·실서버 확인: 한반도 범위 Copernicus GLO-30 타일(N33~N39, E124~E132)을 개발 서버 호스트 `/srv/learnrun/dem`에 받아 `learnrun.elevation.tile-dir`로 연결, 서버 배포, 앱 `API_BASE_URL`을 실서버로 바꾼 빌드에서 종료 처리가 `gapSource=DEM`·`elevationProfile`을 저장하는지와 응답 시간(1.5초 안)을 확인, 서버 로그에 좌표가 없는지 확인, 결과를 `verification.md`에 덧붙임. 2026-11-03 결정으로 새 EC2 지급을 기다리지 않는다 (`specs/009-run-result-report/verification.md`)
 
 ---
 
@@ -347,7 +347,7 @@ UI:     T042 RouteMapRenderer·RouteCanvas, T043 sections/ → T084 KakaoRouteMa
 2. US4 지표 그래프(011 Foundational의 `LineChart` 기본형이 있어야 한다)
 3. US5 기록 카드
 4. Polish → 성능 벤치마크(SC-001 종료·"워치만", SC-006), 문구 검사, 다른 spec 실제 연동, 검증 기록
-5. EC2 지급 뒤 Phase 9(T089)로 DEM 데이터 적재·배포·실서버 확인
+5. Phase 9(T089)로 개발 서버에 DEM 데이터 적재·배포·실서버 확인(2026-11-03 결정, 새 EC2를 기다리지 않음)
 
 ### 완료 후 버그 보완 (S15P31E104-330)
 
