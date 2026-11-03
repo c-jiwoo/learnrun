@@ -16,15 +16,15 @@ import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** 계약 검증기 자체가 openapi.yaml 1.3.0을 제대로 읽고 위반을 잡는지 본다. */
+/** 계약 검증기 자체가 openapi.yaml 1.4.0을 제대로 읽고 위반을 잡는지 본다. */
 class OpenApiContractValidatorTest {
   private final OpenApiContractValidator validator = OpenApiContractValidator.shared();
   private final ObjectMapper mapper = TestObjectMapper.instance;
 
   @Test
-  @DisplayName("계약 1_3_0을 읽고 콜론이 든 경로를 찾는다")
+  @DisplayName("계약 1_4_0을 읽고 콜론이 든 경로를 찾는다")
   void readsContract() {
-    assertEquals("1.3.0", validator.getVersion());
+    assertEquals("1.4.0", validator.getVersion());
     assertEquals("syncFoundation", validator.operationId("POST", "/api/v1/me/foundation:sync"));
     assertEquals("getFoundation", validator.operationId("GET", "/api/v1/me/foundation"));
     assertEquals(

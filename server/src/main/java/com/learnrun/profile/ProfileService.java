@@ -76,8 +76,9 @@ public class ProfileService {
   private static final BigDecimal HEIGHT_CM_MAX = BigDecimal.valueOf(250);
   private static final Set<String> AXES =
       Arrays.stream(Axis.values()).map(Axis::name).collect(Collectors.toUnmodifiableSet());
-  private static final int WEEKLY_FREQUENCY_MIN = 2;
-  private static final int WEEKLY_FREQUENCY_MAX = 5;
+  // 002 FR-014. 2026-11-03에 2~5에서 1~7로 넓혔다(001 계약 1.4.0, V41).
+  private static final int WEEKLY_FREQUENCY_MIN = 1;
+  private static final int WEEKLY_FREQUENCY_MAX = 7;
   private static final Pattern TIME_PATTERN = Pattern.compile("^\\d{2}:\\d{2}:\\d{2}$");
   private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss");
 

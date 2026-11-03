@@ -39,8 +39,8 @@ public final class StagePayloadValidator {
     if (v == null
         || v.weekStart().getDayOfWeek() != DayOfWeek.MONDAY
         || v.axis() == Axis.WEIGHT
-        || v.weeklyFrequency() < 2
-        || v.weeklyFrequency() > 5
+        || v.weeklyFrequency() < 1
+        || v.weeklyFrequency() > 7
         || v.slotKinds().size() != v.weeklyFrequency()
         || v.slotKinds().stream()
             .anyMatch(k -> k == null || k == com.learnrun.stage.RunKind.ASSESSMENT)
