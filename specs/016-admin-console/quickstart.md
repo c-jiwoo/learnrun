@@ -174,6 +174,14 @@ T044는 아래 항목이 끝나야 `[x]`로 바꾼다.
 
 4. 7-6: Loki를 멈추고 로그 화면·지표 패널을 본 뒤 다시 띄운다.
 
+   ```bash
+   ssh K15E104 "docker stop learnrun-observability-loki-1"
+   # 화면 확인 뒤
+   ssh K15E104 "docker start learnrun-observability-loki-1"
+   ```
+
+5. 6-4 참고: 10-28 15:05~15:19 KST `learnrun-5xx-ratio` 알림이 Mattermost 채널에 왔는지 본다.
+
 ### 사람 확인 결과 (2026-11-03 기록)
 
 김륜영이 운영자 브라우저와 개발 서버에서 직접 확인했고 문제가 없었다고 알려 왔다. 항목별 측정값은 따로 남기지 않았다.
@@ -185,11 +193,12 @@ T044는 아래 항목이 끝나야 `[x]`로 바꾼다.
 | 3. 6-4·7-5 서버 멈춤 발생·회복 알림, "API 서버 응답 없음" | 통과(사람 확인) |
 | 4. 7-6 Loki 멈춤: 로그 화면만 연결 오류, 다른 화면 그대로 | 통과(사람 확인) |
 
+같은 날 10:50 KST에 접근 경계·메모리를 다시 쟀다(노트북 tailnet 연결, 데이터·설정 변경 없음).
 
-   ```bash
-   ssh K15E104 "docker stop learnrun-observability-loki-1"
-   # 화면 확인 뒤
-   ssh K15E104 "docker start learnrun-observability-loki-1"
-   ```
-
-5. 6-4 참고: 10-28 15:05~15:19 KST `learnrun-5xx-ratio` 알림이 Mattermost 채널에 왔는지 본다.
+| 항목 | 결과 |
+| --- | --- |
+| 공개 도메인 운영자 경로(`learn-run.run`의 `/api/v1/admin/me`·`/admin`, `k15e104.p.ssafy.io`의 `/admin`·`/api/v1/admin/users`) | 모두 404, 통과 |
+| tailnet `/admin/login` / tailnet `/api/v1/admin/me` | 200 / 404, 통과 |
+| 공개 IP 포트 3001·3100·9090·3000·9100·8080 | 모두 timeout, 통과 |
+| 메모리(`docker stats --no-stream`) | grafana 250/512MiB, prometheus 115/384MiB, loki 122/256MiB, alloy 74/192MiB, node-exporter 14/64MiB, postgres-exporter 14/64MiB, admin-web 74/256MiB. 모두 한도 안 |
+| RestartCount·OOMKilled | 서버·admin-web·관측 컨테이너 모두 0·false |
