@@ -6,6 +6,7 @@ import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.port.TrackingResult
 import com.learnrun.core.domain.report.ReportRules
 import com.learnrun.core.domain.report.judge.InRangeRatio
+import com.learnrun.core.domain.report.judge.JudgementWindowRules
 import com.learnrun.core.domain.report.judge.ReportJudgementEngine
 import com.learnrun.core.domain.report.judge.SplitPaceEvenness
 import com.learnrun.core.domain.report.judge.SplitPaceVariationResult
@@ -22,6 +23,9 @@ import org.junit.jupiter.params.provider.EnumSource
 class ImprovementSelectorTest {
     private val selector = ImprovementSelector.Default
     private val rules = ReportRules()
+
+    // G01~G10은 1분 창을 손으로 센 표본이라 판정 창 규칙 없이(RAW) 계산한다(ReportGoldenSampleTest와 같다).
+    private val rawRules = ReportRules(judgementWindow = JudgementWindowRules.RAW)
 
     private val hint =
         ImprovementHint(
@@ -137,7 +141,7 @@ class ImprovementSelectorTest {
     @Test
     fun `판정 엔진은 008 힌트 제공자를 거쳐 고칠 점을 고른다`() {
         val sample = ReportGoldenSamples.of(ReportGoldenSampleId.G01_IN_RANGE_88)
-        val engine = ReportJudgementEngine(ReportGoldenSamples.clock(), improvementHintProvider = { _, _, _ -> hint })
+        val engine = ReportJudgementEngine(ReportGoldenSamples.clock(), rawRules, improvementHintProvider = { _, _, _ -> hint })
 
         val result = engine.evaluate(sample.start(), TrackingResult(sample.tracking), fatigue = null, elevation = null)
 
@@ -149,7 +153,7 @@ class ImprovementSelectorTest {
     @EnumSource(ReportGoldenSampleId::class)
     fun `모든 손계산 표본에서 고칠 점이 정확히 하나다`(id: ReportGoldenSampleId) {
         val sample = ReportGoldenSamples.of(id)
-        val engine = ReportJudgementEngine(ReportGoldenSamples.clock())
+        val engine = ReportJudgementEngine(ReportGoldenSamples.clock(), rawRules)
 
         val result = engine.evaluate(sample.start(), TrackingResult(sample.tracking), fatigue = null, elevation = null)
 

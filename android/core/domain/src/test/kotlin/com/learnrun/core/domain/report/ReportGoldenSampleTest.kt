@@ -3,6 +3,7 @@ package com.learnrun.core.domain.report
 import com.learnrun.core.domain.model.run.GapSource
 import com.learnrun.core.domain.port.TrackingResult
 import com.learnrun.core.domain.report.judge.InRangeRatioCalculator
+import com.learnrun.core.domain.report.judge.JudgementWindowRules
 import com.learnrun.core.domain.report.judge.ReportJudgementEngine
 import com.learnrun.core.fixtures.report.ReportGoldenSample
 import com.learnrun.core.fixtures.report.ReportGoldenSampleId
@@ -17,7 +18,9 @@ import java.math.RoundingMode
 
 // T017: 손계산 표본 G01~G10(quickstart SC-002). 비율·변동계수는 소수 넷째 자리까지 같아야 한다.
 class ReportGoldenSampleTest {
-    private val engine = ReportJudgementEngine(ReportGoldenSamples.clock())
+    // G01~G10은 1분 창을 손으로 센 표본이라 출발 구간 제외·이동 평균·깊이 가드 없이(RAW) 계산 경로만 본다.
+    // 2026-11-04 판정 규칙(FR-001·FR-003)은 ReportJudgementEngineTest의 처짐·꺾임 표본이 본다.
+    private val engine = ReportJudgementEngine(ReportGoldenSamples.clock(), ReportRules(judgementWindow = JudgementWindowRules.RAW))
 
     private fun evaluate(sample: ReportGoldenSample) =
         engine.evaluate(sample.start(), TrackingResult(sample.tracking), fatigue = null, elevation = null)
@@ -55,7 +58,8 @@ class ReportGoldenSampleTest {
         val result = evaluate(ReportGoldenSamples.of(ReportGoldenSampleId.G08_PAUSES))
 
         assertEquals(1_600_000L, result.judgedMs)
-        assertEquals(1_240_000L, result.inRangeMs)
+        // 빠른 360초도 범위 안이다(빠른 쪽 경계는 판정에 쓰지 않음). 고칠 점용으로는 따로 센다.
+        assertEquals(1_600_000L, result.inRangeMs)
         assertEquals(360_000L, result.fastOutMs)
         assertEquals(0L, result.slowOutMs)
     }

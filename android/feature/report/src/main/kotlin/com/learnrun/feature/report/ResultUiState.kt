@@ -160,7 +160,7 @@ enum class ShortRunNotice {
 data class ResultHeader(
     val verdict: Verdict,
     val isInterval: Boolean,
-    // 일반 기록: "목표 페이스로 달린 시간 N% · 기준 70%"의 N
+    // 일반 기록: "목표 페이스를 지킨 시간 N% · 기준 70%"의 N
     val ratioPercent: Int?,
     // 인터벌: "빠른 구간 평균 달성률 N% · 기준 70%"의 N
     val intervalAchievementPercent: Int?,
@@ -170,6 +170,8 @@ data class ResultHeader(
     // DURATION 축 목표 시간 달성(006 값 복사). 통과와 따로 보인다(FR-007).
     val durationGoalAchieved: Boolean?,
     val shortRun: ShortRunNotice?,
+    // 비율은 기준 이상인데 깊이 가드(5분 평균이 느린 쪽 경계 + 30초 초과)로 실패했다(FR-003). "후반 페이스" 줄을 보인다.
+    val paceCollapsed: Boolean = false,
 )
 
 /** 요약 수치. null이면 "측정 안 됨"(FR-009). */
@@ -332,7 +334,27 @@ object ResultUiStateFactory {
                     null
                 },
             shortRun = shortRun,
+            paceCollapsed = !pending && !isInterval && shortRun == null && paceCollapsed(record, rules),
         )
+    }
+
+    /**
+     * 깊이 가드 실패. report에 따로 저장하지 않고, 실패인데 비율이 기준 이상이고 RECORD 도전의 실측 기록 조건도 채웠으면
+     * 남는 실패 이유가 깊이 가드뿐이라 그렇게 본다(ReportJudgementEngine 판정 순서).
+     */
+    private fun paceCollapsed(
+        record: RunRecord,
+        rules: ReportRuleSet,
+    ): Boolean {
+        val report = record.report ?: return false
+        val ratio = report.inRangeTimeRatio ?: return false
+        if (report.passed != false || ratio < rules.passRatio) return false
+        val recordChallenge =
+            record.kind == RunKind.CHALLENGE && record.start.axis == Axis.RECORD && rules.recordChallengeRequiresTargetTime
+        if (!recordChallenge) return true
+        val measured = report.targetDistanceMeasurement ?: return false
+        val target = record.start.challengeGoal?.targetTimeMs ?: return true
+        return measured.movingMs <= target
     }
 
     private fun challengeVerdict(status: JudgementStatus): Verdict =

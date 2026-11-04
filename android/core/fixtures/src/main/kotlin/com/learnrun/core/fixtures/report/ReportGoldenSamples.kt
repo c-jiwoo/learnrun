@@ -36,7 +36,7 @@ data class ReportGoldenExpectation(
     val inRangeTimeRatio: Double?,
     val splitPaceCv: Double?,
     val passed: Boolean?,
-    // 화면 "목표 페이스로 달린 시간 N%"의 N(내림).
+    // 화면 "목표 페이스를 지킨 시간 N%"의 N(내림).
     val displayPercent: Int?,
     val targetDistanceMovingMs: Long? = null,
     // 고칠 점 선택기(T057) 결과. 008 힌트가 없는 표본이라 변동계수 → 범위 밖 시간(10%) 순으로 손계산했다.
@@ -116,7 +116,8 @@ object ReportGoldenSamples {
      *
      * 손계산: 창은 이동 시간 기준이라 일시정지·멈춤 동안 시계가 멈추고 창이 끊기지 않는다.
      * 1~12번 창 390(범위 안 720초) → 13~18번 창 330(빠름 360초) → 19~22번 창 390(범위 안 240초) → 끊김(창 경계와 겹쳐 버리는 창 없음)
-     * → 23~26번 창 390과 마지막 40초 창 390(범위 안 280초). 판정 1,600초, 범위 안 1,240초 → 0.7750, 화면 77%.
+     * → 23~26번 창 390과 마지막 40초 창 390(범위 안 280초). 판정 1,600초. 빠른 쪽 경계는 판정에 쓰지 않아(FR-001, 2026-11-04)
+     * 빠른 360초도 범위 안이라 1,600초 → 1.0000, 화면 100%. 빠른 시간이 22.5%라 고칠 점은 빠름이다.
      * 일시정지(120초)·멈춤(60초)·끊김(20초)을 빼지 않으면 판정 시간이 1,800초로 늘어 값이 달라진다.
      */
     private fun pausesTrack(): Tracking {
@@ -188,35 +189,35 @@ object ReportGoldenSamples {
                 id = ReportGoldenSampleId.G01_IN_RANGE_88,
                 kind = RunKind.MAINTENANCE,
                 summary = "1분 창 25개 중 22개 범위 안",
-                // 빠른 창 2개(120초)와 느린 창 1개(60초)를 빼면 22/25 = 0.8800.
+                // 느린 창 3개(180초)를 빼면 22/25 = 0.8800. 느린 시간 12%라 고칠 점은 느림이다.
                 expected =
                     ReportGoldenExpectation(
                         0.88,
                         null,
                         true,
                         88,
-                        improvementKind = ImprovementKind.FAST,
+                        improvementKind = ImprovementKind.SLOW,
                         gapSource = GapSource.NONE,
                     ),
                 splitPaceCvChecked = false,
-                tracking = track(minutes(FAST, FAST, *paces(22, IN), SLOW)),
+                tracking = track(minutes(SLOW, SLOW, *paces(22, IN), SLOW)),
             ),
             ReportGoldenSample(
                 id = ReportGoldenSampleId.G02_IN_RANGE_65,
                 kind = RunKind.MAINTENANCE,
                 summary = "창 20개 중 13개",
-                // 빠름 4 + 느림 3 → 13/20 = 0.6500.
+                // 느림 4 + 3 → 13/20 = 0.6500.
                 expected =
                     ReportGoldenExpectation(
                         0.65,
                         null,
                         false,
                         65,
-                        improvementKind = ImprovementKind.FAST,
+                        improvementKind = ImprovementKind.SLOW,
                         gapSource = GapSource.NONE,
                     ),
                 splitPaceCvChecked = false,
-                tracking = track(minutes(*paces(4, FAST), *paces(13, IN), *paces(3, SLOW))),
+                tracking = track(minutes(*paces(4, SLOW), *paces(13, IN), *paces(3, SLOW))),
             ),
             ReportGoldenSample(
                 id = ReportGoldenSampleId.G03_UNEVEN_SPLITS,
@@ -239,18 +240,18 @@ object ReportGoldenSamples {
                 id = ReportGoldenSampleId.G04_BOUNDARY_70,
                 kind = RunKind.MAINTENANCE,
                 summary = "창 20개 중 14개",
-                // 14/20 = 0.7000. 경계 값은 통과다. 빠름·느림이 180초로 같아 고칠 점은 빠름이다.
+                // 14/20 = 0.7000. 경계 값은 통과다. 느린 창 6개라 고칠 점은 느림이다.
                 expected =
                     ReportGoldenExpectation(
                         0.70,
                         null,
                         true,
                         70,
-                        improvementKind = ImprovementKind.FAST,
+                        improvementKind = ImprovementKind.SLOW,
                         gapSource = GapSource.NONE,
                     ),
                 splitPaceCvChecked = false,
-                tracking = track(minutes(*paces(14, IN), *paces(3, FAST), *paces(3, SLOW))),
+                tracking = track(minutes(*paces(14, IN), *paces(6, SLOW))),
             ),
             ReportGoldenSample(
                 id = ReportGoldenSampleId.G05_BOUNDARY_696,
@@ -318,10 +319,10 @@ object ReportGoldenSamples {
                 summary = "12분 자동 일시정지 2분, 20분 STOPPED_EXCLUDED 1분, 25분 SIGNAL_LOST 20초",
                 expected =
                     ReportGoldenExpectation(
-                        0.775,
+                        1.0,
                         null,
                         true,
-                        77,
+                        100,
                         improvementKind = ImprovementKind.FAST,
                         gapSource = GapSource.NONE,
                     ),

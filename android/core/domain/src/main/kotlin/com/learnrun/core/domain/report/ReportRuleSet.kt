@@ -9,6 +9,14 @@ data class ReportRuleSet(
     val version: String = GeneratedReportRules.VERSION,
     // 범위 안 시간 비율이 이 값 이상이면 통과
     val passRatio: Double = GeneratedReportRules.PASS_RATIO,
+    // 판정 창 규칙(FR-001·FR-003): 출발 구간, 범위 안을 셀 이동 평균 창 수와 느린 쪽 여유, 깊이 가드 창 수와 여유
+    val judgeStartExcludeMs: Long = GeneratedReportRules.JUDGE_START_EXCLUDE_MS,
+    val judgeSmoothingWindows: Int = GeneratedReportRules.JUDGE_SMOOTHING_WINDOWS,
+    val judgeSlowToleranceSecPerKm: Int = GeneratedReportRules.JUDGE_SLOW_TOLERANCE_SEC_PER_KM,
+    val collapseWindows: Int = GeneratedReportRules.COLLAPSE_WINDOWS,
+    val collapseMarginSecPerKm: Int = GeneratedReportRules.COLLAPSE_MARGIN_SEC_PER_KM,
+    // "빨랐어요" 고칠 점은 긴 이동 평균이 빠른 쪽 경계보다 이만큼 더 빠른 시간만 센다
+    val fastHintMarginSecPerKm: Int = GeneratedReportRules.FAST_HINT_MARGIN_SEC_PER_KM,
     // 기록 줄이기(RECORD 축) 기록 도전은 목표 기록 이하여야 통과(FR-035 초안)
     val recordChallengeRequiresTargetTime: Boolean = GeneratedReportRules.RECORD_CHALLENGE_REQUIRES_TARGET_TIME,
     // 1km GAP 구간 변동계수가 이 값 이상이면 "구간 차이가 컸어요"

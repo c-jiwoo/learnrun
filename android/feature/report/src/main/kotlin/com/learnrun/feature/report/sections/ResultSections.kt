@@ -50,7 +50,7 @@ object ResultSectionTestTags {
 
 /**
  * 007 인터벌 결과 기본 렌더러. 앱은 007 `IntervalResultSection`을 `ResultScreenSlots.intervalSection`으로 넘겨 이 기본값을 대신한다.
- * 문구는 "달성률"이고 "목표 페이스로 달린 시간"을 쓰지 않는다.
+ * 문구는 "달성률"이고 "목표 페이스를 지킨 시간"을 쓰지 않는다.
  */
 @Composable
 fun IntervalSlotSection(

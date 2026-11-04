@@ -35,6 +35,8 @@ import com.learnrun.core.domain.records.RecordVerdict
 import com.learnrun.core.domain.records.TargetDistanceState
 import com.learnrun.core.domain.report.PerceivedExertionRule
 import com.learnrun.core.domain.report.ReportRecordMapper
+import com.learnrun.core.domain.report.ReportRules
+import com.learnrun.core.domain.report.judge.JudgementWindowRules
 import com.learnrun.core.domain.report.judge.ReportJudgementEngine
 import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.core.fixtures.records.RecordsScenario
@@ -319,7 +321,7 @@ class RecordsListDetailTest {
         showDetail(detail)
         visible("케이던스")
         visible("측정 안 됨")
-        visible("목표 페이스로 달린 시간 82%")
+        visible("목표 페이스를 지킨 시간 82%")
         visible("판정 통과")
     }
 
@@ -327,7 +329,8 @@ class RecordsListDetailTest {
     fun `G05_BOUNDARY_696 displays saved ratio as 69 percent and preserves failure`() {
         val sample = ReportGoldenSamples.of(ReportGoldenSampleId.G05_BOUNDARY_696)
         val result =
-            ReportJudgementEngine(ReportGoldenSamples.clock())
+            // G05는 1분 창을 손으로 센 표본이라 판정 창 규칙 없이(RAW) 계산한다(core:domain ReportGoldenSampleTest와 같다).
+            ReportJudgementEngine(ReportGoldenSamples.clock(), ReportRules(judgementWindow = JudgementWindowRules.RAW))
                 .evaluate(sample.start(), TrackingResult(sample.tracking), fatigue = null, elevation = null)
         assertEquals(sample.expected.passed, result.passed)
         val fixture = fixture()
@@ -342,8 +345,8 @@ class RecordsListDetailTest {
             )
         showDetail(detailOf(fixture, savedRun))
 
-        visible("목표 페이스로 달린 시간 ${sample.expected.displayPercent}%")
-        compose.onNodeWithText("목표 페이스로 달린 시간 70%").assertDoesNotExist()
+        visible("목표 페이스를 지킨 시간 ${sample.expected.displayPercent}%")
+        compose.onNodeWithText("목표 페이스를 지킨 시간 70%").assertDoesNotExist()
         visible("판정 실패")
         visible(if (sample.kind == RunKind.CHALLENGE) "승급 안 함" else "승급 대상 아님")
     }

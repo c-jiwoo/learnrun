@@ -46,6 +46,7 @@ fun interface ImprovementSelector {
  * 1. 008 [ImprovementHint]가 있으면 `FATIGUE`. 숫자는 008 값에 `startedMinute`를 더한다(FR-018).
  * 2. 변동계수 ≥ `largeVariationCv`(0.08)면 `VARIATION`, 숫자 `splitPaceCv`.
  * 3. 범위 밖 시간(빠름 + 느림) ≥ 판정 시간 × `outOfRangeFixRatio`(0.10)면 빠름·느림 중 긴 쪽. 같으면 빠름. 숫자는 그쪽 시간 비율.
+ *    깊이 가드로 실패했으면([InRangeRatio.collapsed]) 시간 비율과 상관없이 느림이다.
  * 4. 그 외 `NONE`(`report.fix.none`, "지금처럼 달려요").
  */
 object PriorityImprovementSelector : ImprovementSelector {
@@ -78,8 +79,8 @@ object PriorityImprovementSelector : ImprovementSelector {
         if (inRange.judgedMs <= 0) return null
         val judged = inRange.judgedMs.toDouble()
         val outRatio = (inRange.fastOutMs + inRange.slowOutMs) / judged
-        if (outRatio < input.rules.outOfRangeFixRatio - RATIO_TOLERANCE) return null
-        return if (inRange.fastOutMs >= inRange.slowOutMs) {
+        if (!inRange.collapsed && outRatio < input.rules.outOfRangeFixRatio - RATIO_TOLERANCE) return null
+        return if (!inRange.collapsed && inRange.fastOutMs >= inRange.slowOutMs) {
             Improvement(ImprovementKind.FAST, ReportPhrases.FIX_FAST, mapOf(FAST_OUT_RATIO to inRange.fastOutMs / judged))
         } else {
             Improvement(ImprovementKind.SLOW, ReportPhrases.FIX_SLOW, mapOf(SLOW_OUT_RATIO to inRange.slowOutMs / judged))

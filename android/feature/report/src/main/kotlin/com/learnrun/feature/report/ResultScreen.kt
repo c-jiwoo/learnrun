@@ -446,8 +446,8 @@ private fun subtitle(state: ResultUiState.Ready): String? =
     }
 
 /**
- * 판정 카드. 목표 페이스로 달린 시간(인터벌은 빠른 구간 평균 달성률)과 기준, 비율 막대, 판정에 쓴 줄들.
- * 큰 숫자 묶음은 "목표 페이스로 달린 시간 N% · 기준 70%" 한 문장으로 읽힌다.
+ * 판정 카드. 목표 페이스를 지킨 시간(인터벌은 빠른 구간 평균 달성률)과 기준, 비율 막대, 판정에 쓴 줄들.
+ * 큰 숫자 묶음은 "목표 페이스를 지킨 시간 N% · 기준 70%" 한 문장으로 읽힌다.
  */
 @Composable
 private fun VerdictCard(
@@ -467,9 +467,23 @@ private fun VerdictCard(
             ShortRunNotice.NOT_JUDGED -> SectionBody(stringResource(R.string.report_short_not_judged))
             null -> RatioSection(state)
         }
-        val rows = header.splitEvenness != null || header.record != null || header.durationGoalAchieved != null
+        val rows = header.splitEvenness != null || header.record != null || header.durationGoalAchieved != null || header.paceCollapsed
         if (rows) {
             HorizontalDivider(color = colors.line)
+            if (header.paceCollapsed) {
+                CheckRow(good = false) {
+                    Text(
+                        text = stringResource(R.string.report_pace_collapse_label),
+                        style = LearnRunTheme.typography.label,
+                        color = colors.textPrimary,
+                    )
+                    Text(
+                        text = stringResource(R.string.report_pace_collapse_value),
+                        style = LearnRunTheme.typography.bodySmall,
+                        color = colors.textStrong,
+                    )
+                }
+            }
             header.record?.let { record ->
                 val good =
                     when (record) {
