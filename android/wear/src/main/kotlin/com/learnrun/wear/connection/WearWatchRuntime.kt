@@ -68,11 +68,12 @@ class WearWatchRuntime private constructor(
             start = { types -> WearExerciseService.startAndAwait(appContext, types) },
             stop = { types -> WearExerciseService.stop(appContext, types) },
         )
-    private val sensor = WearExerciseSensor(appContext)
     private val outbox = GmsWearPhoneOutbox(appContext)
     private val buffer = BufferedWatchSampleStore(File(appContext.filesDir, BufferedWatchSampleStore.FILE_NAME))
-    private val retry = WearRetrySender(outbox, buffer)
-    private val sender = WearLiveSender(retry, WatchLatencyTrace.forBuild())
+    private val latencyTrace = WatchLatencyTrace.forBuild()
+    private val sensor = WearExerciseSensor(appContext, latencyTrace)
+    private val retry = WearRetrySender(outbox, buffer, latencyTrace)
+    private val sender = WearLiveSender(retry, latencyTrace)
     val phoneWatchDisplay = PhoneWatchDisplay(SystemClock::elapsedRealtimeNanos)
     private val queue = Channel<WatchMessage>(Channel.UNLIMITED)
     private val measurement = StreamingMeasurement()
@@ -167,6 +168,7 @@ class WearWatchRuntime private constructor(
      * 보이기 시작하면 화면의 RESUMED 구독이 [WearRunController.refresh]를 불러 미뤄 둔 준비를 시작한다.
      */
     fun onScreenVisible(visible: Boolean) {
+        if (screenVisible != visible) latencyTrace.screen(visible)
         screenVisible = visible
     }
 
