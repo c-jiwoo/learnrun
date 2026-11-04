@@ -17,6 +17,8 @@ object TrackingPhrases : PhraseSource {
     const val FAST = "pace.fast"
     const val IN_RANGE = "pace.in_range"
     const val SWAY = "pace.sway"
+    const val SLOW_EXIT = "pace.slow_exit"
+    const val BACK_IN_RANGE = "pace.back_in_range"
     const val SPLIT_KM = "split.km"
     const val GOAL_COMPLETED = "goal.completed"
     const val CADENCE_UNAVAILABLE = "cadence.unavailable"
@@ -34,6 +36,8 @@ object TrackingPhrases : PhraseSource {
             FAST to "조금 빨라요",
             IN_RANGE to "목표 페이스예요",
             SWAY to "페이스를 고르게 가요",
+            SLOW_EXIT to "목표 페이스로 돌아가요",
+            BACK_IN_RANGE to "다시 목표 페이스예요",
             SPLIT_KM to "{km}킬로 {pace}, {remaining} 남았어요",
             GOAL_COMPLETED to "목표를 채웠어요",
             CADENCE_UNAVAILABLE to "케이던스는 기록되지 않아요",

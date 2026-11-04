@@ -133,6 +133,8 @@ data class RunSessionSnapshot(
     val watchStatus: WatchStatus? = null,
     // 종료 저장 실패. FINISHING에서도 화면을 다시 붙여 오류와 재시도를 보여 준다.
     val finishSaveError: DomainError? = null,
+    // 코칭 음소거(FR-041). 켜져 있으면 페이스 상태 안내를 내지 않는다. 이어 달리기에도 유지한다.
+    val coachingMuted: Boolean = false,
     // 시간 축 기록 유지·도전의 연속 구간 목표와 지금 연속 구간 이동 시간(FR-038). 그 밖의 달리기는 null이다.
     val continuousGoalMs: Long? = null,
     val currentContinuousMs: Long? = null,

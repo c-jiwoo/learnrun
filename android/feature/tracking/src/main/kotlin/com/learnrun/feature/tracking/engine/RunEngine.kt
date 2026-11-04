@@ -307,6 +307,8 @@ class RunEngine(
 
     fun onFatigueSignal(signal: FatigueSignal) {
         if (state == RunSessionState.FINISHING) return
+        // 008 안내가 나간 뒤 잠시는 느린 쪽 이탈 안내를 하지 않는다(FR-018). 지쳐서 느린 사람에게는 008 문구가 맞다.
+        paceCoach.noteFatigue(now() / NANOS_PER_MS)
         apply(policy.onExternalSignal(policyState, signal))
     }
 
@@ -332,6 +334,14 @@ class RunEngine(
             ),
         )
         session = session.copy(warnings = session.warnings.copy(batteryLow = true))
+        checkpoint(now())
+    }
+
+    /** 코칭 음소거(FR-041). [PaceCoach] 상태에 담아 이어 달리기에도 유지한다. */
+    suspend fun setCoachingMuted(muted: Boolean) {
+        if (state == RunSessionState.FINISHING || paceCoach.muted == muted) return
+        paceCoach.muted = muted
+        publish(sampleAt(now()))
         checkpoint(now())
     }
 
@@ -840,6 +850,7 @@ class RunEngine(
                 distanceMeters,
                 decision.paceCues,
                 goalCompletedAt != null,
+                movingMs,
             )
         out.newlyConfirmed?.let { emitAndDecide(RunEvent.PaceStateConfirmed(it)) }
         out.requests.forEach { voice.request(it) }
@@ -982,6 +993,7 @@ class RunEngine(
                 watchDisconnected = cadence.watchDisconnected,
                 watchStatus = cadence.watchStatus,
                 finishSaveError = finishSaveError,
+                coachingMuted = paceCoach.muted,
             ),
         )
     }

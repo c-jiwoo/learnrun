@@ -67,6 +67,9 @@ interface RunSessionController {
     /** false면 이번 달리기에서 사용자가 직접 끈 것으로 남긴다(FR-028). */
     suspend fun setMetronome(enabled: Boolean): DomainResult<Unit>
 
+    /** 코칭 음소거(FR-041). 켜면 이번 러닝이 끝날 때까지 페이스 상태 안내를 내지 않는다. 진행 중인 러닝이 없으면 아무 일도 하지 않는다. */
+    suspend fun setCoachingMuted(muted: Boolean): DomainResult<Unit> = DomainResult.Success(Unit)
+
     suspend fun recover(decision: RecoveryDecision): DomainResult<Unit>
 
     /** 앱 실행 때 복구할 세션이 있으면 값. 013의 워치만 결과 화면보다 먼저 보여 준다. */
