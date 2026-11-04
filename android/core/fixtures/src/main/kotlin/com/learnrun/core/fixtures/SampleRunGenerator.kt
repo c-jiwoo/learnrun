@@ -66,6 +66,11 @@ object SampleRunGenerator {
             SampleScenario.STAGE_LOWER_SELECTION -> StageSampleScenarios.lowerSelection(factory)
             SampleScenario.STAGE_INTERVAL_SELECTED -> StageSampleScenarios.intervalSelected(factory)
             SampleScenario.STAGE_GOAL_CHANGE_IMMEDIATE -> StageSampleScenarios.goalChangeImmediate(factory)
+            SampleScenario.STAGE_STREAK_BROKEN_3_3_2 -> StageSampleScenarios.streakBroken332(factory)
+            SampleScenario.STAGE_STREAK_4_WEEKS_THIS_WEEK_2 -> StageSampleScenarios.streakFourWeeksThisWeekTwo(factory)
+            SampleScenario.STAGE_STREAK_5TH_WEEK_DONE -> StageSampleScenarios.streakFifthWeekDone(factory)
+            SampleScenario.STAGE_STREAK_GAP_3_WEEKS -> StageSampleScenarios.streakGapThreeWeeks(factory)
+            SampleScenario.STAGE_STREAK_LADDER_REPLACED -> StageSampleScenarios.lateOldLadderPass(factory, streakWeeks = 2)
         }
     }
 

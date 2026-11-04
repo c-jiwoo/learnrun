@@ -9,6 +9,7 @@ import androidx.health.services.client.ExerciseClient
 import androidx.health.services.client.ExerciseUpdateCallback
 import androidx.health.services.client.HealthServices
 import androidx.health.services.client.data.Availability
+import androidx.health.services.client.data.BatchingMode
 import androidx.health.services.client.data.DataType
 import androidx.health.services.client.data.ExerciseLapSummary
 import androidx.health.services.client.data.ExerciseState
@@ -25,6 +26,7 @@ import androidx.health.services.client.pauseExercise
 import androidx.health.services.client.resumeExercise
 import androidx.health.services.client.startExercise
 import com.google.common.util.concurrent.ListenableFuture
+import com.learnrun.core.data.watch.WatchLatencyTrace
 import com.learnrun.core.domain.tracking.LocationFix
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.domain.watch.HeartRatePolicy
@@ -85,16 +87,19 @@ class WearExerciseSensor internal constructor(
     private val startOverride: (suspend (standalone: Boolean) -> Unit)? = null,
     // 샘플과 같은 부팅 기준 단조 시각(ns). 시작 전에 찍힌 샘플을 거를 때 쓴다.
     private val nowNanos: () -> Long = { Long.MIN_VALUE },
+    private val trace: WatchLatencyTrace = WatchLatencyTrace.None,
+    // 마지막 인자라 테스트가 뒤 람다로 넘긴다.
     private val locationEnabled: () -> Boolean = { true },
     private val diagnosticLog: (String) -> Unit = {},
 ) : WearMeasurement {
-    constructor(context: Context) : this(
+    constructor(context: Context, trace: WatchLatencyTrace = WatchLatencyTrace.None) : this(
         HealthServices.getClient(context.applicationContext).exerciseClient,
         locationEnabled = { context.getSystemService(LocationManager::class.java).isLocationEnabled },
         nowNanos = SystemClock::elapsedRealtimeNanos,
         diagnosticLog = { message ->
             if (Log.isLoggable("CadenceTrace", Log.DEBUG)) Log.d("CadenceTrace", message)
         },
+        trace = trace,
     )
 
     /**
@@ -372,8 +377,10 @@ class WearExerciseSensor internal constructor(
             registerForStart()
             val attempt = ++session
             val startNanos = nowNanos()
-            startOverride?.invoke(standalone)
-                ?: client.startExercise(exerciseConfig(standalone) { client.getCapabilitiesAsync().await() })
+            val overrides = batchingOverrides(standalone) { client.getCapabilitiesAsync().await() }
+            startOverride?.invoke(standalone) ?: client.startExercise(exerciseConfig(standalone, overrides))
+            // 화면이 꺼진 동안 표본이 늦게 오는지 가르려고 심박 5초 배치를 요청했는지 남긴다(S15P31E104-429).
+            trace.batching(standalone, heartRate5s = BatchingMode.HEART_RATE_5_SECONDS in overrides)
             sessionActive = true
             if (!updates.tryEmit(SensorEvent.Confirmed(attempt, startNanos))) logger.warning("센서 버퍼가 가득 차 시작 확인 표시를 넣지 못함")
         } catch (error: Exception) {

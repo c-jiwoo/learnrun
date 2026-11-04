@@ -22,6 +22,12 @@ class ReportRuleSetTest {
         mapOf(
             "version" to rules.version,
             "passRatio" to rules.passRatio,
+            "judgeStartExcludeMs" to rules.judgeStartExcludeMs,
+            "judgeSmoothingWindows" to rules.judgeSmoothingWindows,
+            "judgeSlowToleranceSecPerKm" to rules.judgeSlowToleranceSecPerKm,
+            "collapseWindows" to rules.collapseWindows,
+            "collapseMarginSecPerKm" to rules.collapseMarginSecPerKm,
+            "fastHintMarginSecPerKm" to rules.fastHintMarginSecPerKm,
             "recordChallengeRequiresTargetTime" to rules.recordChallengeRequiresTargetTime,
             "largeVariationCv" to rules.largeVariationCv,
             "variationBands.evenBelowCv" to rules.variationBands.evenBelowCv,
@@ -61,9 +67,9 @@ class ReportRuleSetTest {
     }
 
     @Test
-    fun `버전은 report-1_0_1이다`() {
-        assertEquals("report-1.0.1", ReportRuleSet.Default.version)
-        assertEquals("report-1.0.1", ReportRuleSet.VERSION)
+    fun `버전은 report-1_1_0이다`() {
+        assertEquals("report-1.1.0", ReportRuleSet.Default.version)
+        assertEquals("report-1.1.0", ReportRuleSet.VERSION)
     }
 
     @Test
@@ -81,6 +87,9 @@ class ReportRuleSetTest {
         val rules = ReportRules.from(changed)
         assertEquals("report-9.9.9", rules.version)
         assertEquals(0.8, rules.passRatio)
+        assertEquals(180_000L, rules.judgementWindow.startExcludeMs)
+        assertEquals(5.0, rules.judgementWindow.slowToleranceSecPerKm)
+        assertEquals(30.0, rules.judgementWindow.collapseMarginSecPerKm)
         assertEquals(ShortRunRules(1_000.0, 60_000), ShortRunRules.from(changed))
         assertEquals(ShortRunRules.from(changed), rules.shortRunRules())
     }

@@ -160,11 +160,11 @@ class ResultScreenTest {
     }
 
     @Test
-    fun `목표 페이스로 달린 시간과 기준을 함께 보이고 점수나 별은 없다`() {
+    fun `목표 페이스를 지킨 시간과 기준을 함께 보이고 점수나 별은 없다`() {
         show(ready(record(report = report(ratio = 0.88, passed = true))))
 
         composeRule.onNodeWithText("통과").assertExists()
-        composeRule.onNodeWithText("목표 페이스로 달린 시간 88% · 기준 70%").assertExists()
+        composeRule.onNodeWithText("목표 페이스를 지킨 시간 88% · 기준 70%").assertExists()
         composeRule.onAllNodes(hasText("점수", substring = true)).assertCountEquals(0)
         composeRule.onAllNodes(hasText("★", substring = true)).assertCountEquals(0)
         composeRule.onAllNodes(hasText("별", substring = true)).assertCountEquals(0)
@@ -267,7 +267,7 @@ class ResultScreenTest {
 
         composeRule.onNodeWithText("통과").assertExists()
         composeRule.onNodeWithText("빠른 구간 평균 달성률 82% · 기준 70%").assertExists()
-        composeRule.onAllNodes(hasText("목표 페이스로 달린 시간", substring = true)).assertCountEquals(0)
+        composeRule.onAllNodes(hasText("목표 페이스를 지킨 시간", substring = true)).assertCountEquals(0)
         composeRule.onAllNodesWithText("구간 페이스 고르기").assertCountEquals(0)
         composeRule.onNodeWithTag(ResultSectionTestTags.INTERVAL).assertExists()
     }

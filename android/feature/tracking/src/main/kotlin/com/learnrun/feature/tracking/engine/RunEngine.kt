@@ -258,7 +258,8 @@ class RunEngine(
         outcome.event?.let { onSignalEvent(it) }
         if (!outcome.store) return
         lastFix = fix
-        fix.speedMps?.let { updateEma(it, fix.elapsedRealtimeNanos) }
+        // 정확도 추정이 나쁜 속도는 현재 페이스 평균에 넣지 않는다(T188).
+        config.reliableSpeedMps(fix)?.let { updateEma(it, fix.elapsedRealtimeNanos) }
         val altitude = altitudeOf(fix)
         routePoints +=
             RoutePoint(routePoints.size, wallAt(fix.elapsedRealtimeNanos), fix.latitude, fix.longitude, altitude, fix.accuracyMeters)
@@ -519,7 +520,8 @@ class RunEngine(
         }
     }
 
-    private fun freshSpeed(nowNanos: Long): Double? = lastFix?.takeIf { nowNanos - it.elapsedRealtimeNanos <= FRESH_FIX_NANOS }?.speedMps
+    private fun freshSpeed(nowNanos: Long): Double? =
+        lastFix?.takeIf { nowNanos - it.elapsedRealtimeNanos <= FRESH_FIX_NANOS }?.let(config::reliableSpeedMps)
 
     private fun onMoving(atNanos: Long) {
         closeSegment(TrackSegmentKind.STOPPED_EXCLUDED, wallAt(atNanos))

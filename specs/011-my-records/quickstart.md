@@ -28,7 +28,7 @@
 | `LIST_ORDER` | run 5개(10-15·17·19·21·23) | 10-23부터 최신순 5개, 날짜·종류·거리·이동 시간 표시 |
 | `LIST_500` | run 500개 | 첫 page(30개) 표시까지 1초 이내(SC-001, macrobenchmark 또는 UI test 시간 측정) |
 | `DETAIL_EQUALS` | 거리 5,000m·이동 30:00·split 5개·걸음 5,400·케이던스 sample·칼로리 320kcal | 상세 값이 001 run과 100% 일치(SC-002), 칼로리에 "추정" |
-| `NO_CADENCE` | cadence sample 없음, inRangeTimeRatio 0.82·passed=true | 케이던스 "측정 안 됨", "목표 페이스로 달린 시간 82%"·통과 유지 |
+| `NO_CADENCE` | cadence sample 없음, inRangeTimeRatio 0.82·passed=true | 케이던스 "측정 안 됨", "목표 페이스를 지킨 시간 82%"·통과 유지 |
 | `EMPTY_BEFORE_ASSESSMENT` | run 없음, stage 없음 | 첫 측정 안내와 005 측정 시작 경로. 온보딩 미완료면 002로 |
 | `NOT_UPLOADED` | syncState=PENDING인 run 1개 | "아직 올라가지 않음" 배지, 집계에는 1회 포함 |
 | `NEW_RESULT` | 워치에서 넘어온 run 1개, 열람 기록 없음 | "새 결과" 표시. 상세 1회 진입 후 사라짐. 전체 복원 run에는 표시 없음 |

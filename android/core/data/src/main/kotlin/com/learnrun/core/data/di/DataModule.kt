@@ -9,6 +9,7 @@ import com.learnrun.core.data.auth.ForegroundActivityTracker
 import com.learnrun.core.data.auth.GoogleCredentialAdapter
 import com.learnrun.core.data.auth.LogoutHook
 import com.learnrun.core.data.auth.SharedPrefsDataResetMarkers
+import com.learnrun.core.data.auth.StoredAccountOpener
 import com.learnrun.core.data.auth.TokenStore
 import com.learnrun.core.data.db.StorageSpace
 import com.learnrun.core.data.db.UserDatabaseProvider
@@ -234,6 +235,10 @@ object DataModule {
 abstract class DataBindings {
     @BindsOptionalOf
     abstract fun stageRuleEngine(): StageRuleEngine
+
+    // 리마인더 receiver가 화면 없이 계정 DB를 여는 계정 저장소(S15P31E104-431). app이 넣고, wear는 계정 저장소가 없어 비어 있다.
+    @BindsOptionalOf
+    abstract fun storedAccountOpener(): StoredAccountOpener
 
     // debug 앱의 015 시뮬레이터가 실행별 테스트 저장 공간을 준다. 없으면 운영 공간만 쓴다.
     @BindsOptionalOf

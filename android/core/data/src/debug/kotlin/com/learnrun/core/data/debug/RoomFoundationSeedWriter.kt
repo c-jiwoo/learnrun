@@ -3,6 +3,7 @@ package com.learnrun.core.data.debug
 import com.learnrun.core.data.db.LearnRunDatabase
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.db.mapper.toEntity
+import com.learnrun.core.data.engagement.room.RunArrivalEntity
 import com.learnrun.core.data.repository.transact
 import com.learnrun.core.data.repository.write
 import com.learnrun.core.data.stage.room.toEntity
@@ -11,6 +12,7 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.isSuccess
 import com.learnrun.core.domain.model.GoalChangeReservation
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.consent.ConsentRecord
 import com.learnrun.core.domain.model.stage.LadderReplacementHistory
 import com.learnrun.core.domain.model.stage.LadderReservation
@@ -18,9 +20,10 @@ import com.learnrun.core.domain.model.stage.StageState
 import com.learnrun.core.domain.stage.model.StageLadder
 import com.learnrun.core.domain.stage.model.WeeklyRunGuide
 import com.learnrun.core.fixtures.FoundationSeedWriter
+import java.time.Instant
 
 /**
- * debug 샘플 주입용. port에 쓰기 메서드가 없는 동의·스테이지·예약·교체 이력을 Room에 그대로 넣고,
+ * debug 샘플 주입용. port에 쓰기 메서드가 없는 동의·스테이지·예약·교체 이력·012 run 도착 시각을 Room에 그대로 넣고,
  * 일반 sync로 보내도록 같은 트랜잭션에 outbox를 만든다. 측정 결과는 saveAssessment로 먼저 넣어야 예약 FK가 맞는다.
  */
 class RoomFoundationSeedWriter(
@@ -83,6 +86,12 @@ class RoomFoundationSeedWriter(
         seed { db, userId ->
             db.goalChangeReservationDao().upsertAll(reservations.map { it.toEntity() })
             if (reservations.isNotEmpty()) outbox.foundation(db, userId, reservations.first().id, goalChanges = reservations)
+        }
+
+    // 012 연속 기록 샘플이 과거 주 run을 제때 들어온 기록으로 판정받게 한다. 한 번 남긴 시각은 바꾸지 않는 012 규칙을 따른다.
+    override suspend fun putRunArrivals(arrivals: Map<RunId, Instant>) =
+        seed { db, _ ->
+            arrivals.forEach { (runId, at) -> db.runArrivalDao().insertIfAbsent(RunArrivalEntity(runId.toString(), at)) }
         }
 
     private suspend fun seed(block: suspend (LearnRunDatabase, Id) -> Unit) {

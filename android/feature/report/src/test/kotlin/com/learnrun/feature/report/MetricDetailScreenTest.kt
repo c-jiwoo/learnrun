@@ -233,4 +233,41 @@ class MetricDetailScreenTest {
         value(Metric.CADENCE).assertTextEquals("—")
         compose.onAllNodesWithText("멈춘 구간은 선을 잇지 않아요", substring = true, useUnmergedTree = true).assertCountEquals(1)
     }
+
+    // S15P31E104-428: 페이스 변화가 1초 미만이어도 세로축 글자 3개가 서로 달라야 한다.
+    private fun paceOnly(value: (Double) -> Double): MetricDetailUiState =
+        MetricDetailUiState.Ready(
+            ChartData(
+                series = mapOf(Metric.PACE to series(Metric.PACE, value = value), Metric.CADENCE to series(Metric.CADENCE) { 170.0 }),
+                bands = emptyList(),
+                timeAxis = TimeRange(start, end),
+            ),
+            heartRateRecorded = false,
+        )
+
+    private fun yLabels(metric: Metric): List<String> = chart(metric).fetchSemanticsNode().config[ChartSemantics.YAxisLabels]
+
+    @Test
+    fun `페이스 변화가 1초 미만이면 축을 넓혀 같은 축 글자를 반복하지 않는다`() {
+        show(paceOnly { 458.1 + (it.toInt() % 2) * 0.5 })
+        val labels = yLabels(Metric.PACE)
+        assertEquals(3, labels.distinct().size)
+        assertEquals("7'38\"", labels[1])
+    }
+
+    @Test
+    fun `값이 모두 같아도 축 글자가 서로 다르다`() {
+        show(paceOnly { 458.0 })
+        assertEquals(listOf("7'23\"", "7'38\"", "7'53\""), yLabels(Metric.PACE))
+        assertEquals(3, yLabels(Metric.CADENCE).distinct().size)
+    }
+
+    @Test
+    fun `정상 범위면 값 범위 그대로 축 글자를 보인다`() {
+        show(paceOnly { 330.0 + it * 2.25 })
+        val labels = yLabels(Metric.PACE)
+        assertEquals(3, labels.distinct().size)
+        assertEquals("5'30\"", labels.first())
+        assertEquals("7'00\"", labels.last())
+    }
 }

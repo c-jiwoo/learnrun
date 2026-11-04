@@ -5,7 +5,9 @@ import android.app.Application
 import android.app.NotificationManager
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
+import com.learnrun.core.data.auth.StoredAccountOpener
 import com.learnrun.core.data.db.UserDatabaseProvider
+import com.learnrun.core.data.engagement.room.ReminderLogEntity
 import com.learnrun.core.domain.engagement.LookbackItem
 import com.learnrun.core.domain.engagement.NotificationSettings
 import com.learnrun.core.domain.engagement.ReminderLog
@@ -17,6 +19,7 @@ import com.learnrun.core.fixtures.fake.FixedClock
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -31,9 +34,11 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
+import java.util.Optional
 import java.util.UUID
 
 // T050: 정확한 알람 허용 여부에 따른 예약, PendingIntent 하나, 같은 날 두 번 울림, 부팅 뒤 재예약, 알림 탭 이동(research R7·R10, FR-018).
+// S15P31E104-431: 화면 없이 receiver만 뜬 프로세스(계정 DB 닫힘)에서 부팅 재예약·알람 수신, 로그아웃 상태.
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class ReminderAlarmRobolectricTest {
@@ -47,6 +52,17 @@ class ReminderAlarmRobolectricTest {
     private lateinit var databases: UserDatabaseProvider
     private lateinit var scheduler: AlarmReminderScheduler
     private lateinit var handler: ReminderAlarmHandler
+    private lateinit var rescheduler: SystemEventRescheduler
+
+    // 토큰이 남아 있으면(로그인 상태) 그 계정 DB를 연다. AuthRepositoryImpl.openStoredAccount와 같은 판단이다.
+    private var loggedIn = true
+    private val accounts =
+        Optional.of(
+            StoredAccountOpener {
+                if (loggedIn) databases.open(owner)
+                loggedIn
+            },
+        )
     private val alarms = shadowOf(context.getSystemService(AlarmManager::class.java))
 
     @Before
@@ -55,7 +71,8 @@ class ReminderAlarmRobolectricTest {
             databases = UserDatabaseProvider(context)
             databases.open(owner)
             scheduler = AlarmReminderScheduler(context, databases, environment, clock)
-            handler = ReminderAlarmHandler(environment, ReminderNotifications(context), scheduler, clock)
+            handler = ReminderAlarmHandler(accounts, environment, ReminderNotifications(context), scheduler, clock)
+            rescheduler = SystemEventRescheduler(accounts, scheduler)
         }
 
     @After
@@ -141,6 +158,52 @@ class ReminderAlarmRobolectricTest {
             assertTrue(environment.logs.isEmpty())
         }
 
+    @Test
+    fun `계정 DB가 닫힌 채 부팅 broadcast를 받으면 마지막 로그인 계정 DB를 열고 다음 선택 요일로 다시 건다`() =
+        runBlocking {
+            // 재부팅 직후 receiver만 뜬 프로세스. 화면이 resumeSession을 부르지 않아 계정 DB가 닫혀 있다.
+            databases.lock()
+            clock.advance(Duration.ofMinutes(130))
+
+            rescheduler.reschedule(RescheduleReason.BOOT)
+
+            assertEquals(owner, databases.currentUserId())
+            val friday = at(wednesday.plusDays(2), 7, 0)
+            assertEquals(friday.toEpochMilli(), alarms.scheduledAlarms.single().triggerAtTime)
+            assertEquals(friday, schedule()!!.scheduledFor)
+        }
+
+    @Test
+    fun `앱 프로세스 없이 알람이 울리면 계정 DB를 열고 알림을 판정해 reminder_logs에 남긴다`() =
+        runBlocking {
+            databases.lock()
+            clock.advance(Duration.ofHours(1))
+
+            assertEquals(ReminderOutcome.SENT, handler.handle(at(wednesday, 7, 0), exact = true))
+
+            assertEquals(1, shadowOf(context.getSystemService(NotificationManager::class.java)).allNotifications.size)
+            val logged = databases.require().reminderDao().logsOn(owner.toString(), wednesday)
+            assertEquals(ReminderOutcome.SENT, logged.single().outcome)
+            // 다음 알람(금요일 07:00)도 다시 걸었다.
+            assertEquals(at(wednesday.plusDays(2), 7, 0).toEpochMilli(), alarms.scheduledAlarms.single().triggerAtTime)
+        }
+
+    @Test
+    fun `로그아웃 상태면 부팅·알람을 받아도 계정 DB를 열지 않고 알림·예약·기록이 없다`() =
+        runBlocking {
+            loggedIn = false
+            databases.lock()
+            clock.advance(Duration.ofHours(1))
+
+            rescheduler.reschedule(RescheduleReason.BOOT)
+            assertEquals(ReminderOutcome.SKIPPED_NOT_ACTIVE, handler.handle(at(wednesday, 7, 0), exact = true))
+
+            assertNull(databases.current.value)
+            assertTrue(alarms.scheduledAlarms.isEmpty())
+            assertTrue(shadowOf(context.getSystemService(NotificationManager::class.java)).allNotifications.isEmpty())
+            assertTrue(environment.logs.isEmpty())
+        }
+
     private suspend fun schedule() =
         databases.current.value!!
             .database
@@ -153,13 +216,16 @@ class ReminderAlarmRobolectricTest {
         minute: Int,
     ): Instant = LocalDateTime.of(date, LocalTime.of(hour, minute)).atZone(zone).toInstant()
 
-    /** 월·수·금 07:00 켜짐, 권한·스테이지 있음, 이번 주 1/3. 발송하면 lastSentOn을 올린다. */
+    /**
+     * 월·수·금 07:00 켜짐, 권한·스테이지 있음, 이번 주 1/3. 발송하면 lastSentOn을 올린다.
+     * DefaultReminderEnvironment처럼 계정 DB가 닫혀 있으면 설정이 없고, 기록은 열린 계정 DB의 reminder_logs에도 남긴다.
+     */
     private inner class FakeEnvironment : ReminderEnvironment {
         var settings = NotificationSettings(owner, true, LocalTime.of(7, 0), setOf(1, 3, 5), device, null)
         var lookback: LookbackItem? = null
         val logs = mutableListOf<ReminderLog>()
 
-        override suspend fun settings(): NotificationSettings = settings
+        override suspend fun settings(): NotificationSettings? = settings.takeIf { databases.current.value != null }
 
         override suspend fun deviceId(): Id = device
 
@@ -177,6 +243,21 @@ class ReminderAlarmRobolectricTest {
 
         override suspend fun record(log: ReminderLog) {
             logs += log
+            databases.current.value?.database?.reminderDao()?.insertLog(
+                ReminderLogEntity(
+                    userId = log.userId.toString(),
+                    deviceId = log.deviceId.toString(),
+                    localDate = log.localDate,
+                    scheduledFor = log.scheduledFor,
+                    firedAt = log.firedAt,
+                    postedAt = log.postedAt,
+                    outcome = log.outcome,
+                    runKindShown = log.runKindShown,
+                    lookbackIncluded = log.lookbackIncluded,
+                    exact = log.exact,
+                    synced = false,
+                ),
+            )
             if (log.postedAt != null) settings = settings.copy(lastSentOn = log.localDate)
         }
     }

@@ -26,7 +26,7 @@ EvaluateReason = APP_START | RUN_FINALIZED | RUN_ARRIVED | DATE_CHANGED | RESTOR
 - `save`는 enabled=true인데 시간이 없거나 요일이 비면 `Validation(DAYS_REQUIRED|TIME_REQUIRED)`를 돌려주고 저장하지 않는다(FR-021, US4-5). 저장 성공 시 Room·outbox 한 트랜잭션 후 `reschedule`.
 - `thisWeekCompleted`와 `thisWeekFrequency`는 004 값을 그대로 옮긴다. 011 FR-009와 같은 숫자다.
 - `currentStreak`는 이번 주 목표를 채운 순간 늘어난 값이다(FR-007). 004 홈·011 상단이 같은 값을 읽는다. 009 결과 화면에는 연속 기록을 넣지 않는다.
-- `goalCardPending`은 `thisWeekSuccess && goalCardShownWeek != thisWeekStart`다. 카드를 그린 쪽이 `markGoalCardShown(thisWeekStart)`를 부른다(research R17).
+- `goalCardPending`은 `thisWeekSuccess && goalCardShownWeek != thisWeekStart`다. 카드가 실제로 보인 뒤(1초 이어서 보임 또는 닫기) 카드 쪽이 `markGoalCardShown(thisWeekStart)`를 부른다(research R17).
 - 001 `ProfileRepository.patch`로 알림 시간·요일을 바꾸지 않는다. 012 `save`만 쓴다.
 
 ## 순수 규칙 (core/domain)
@@ -64,7 +64,7 @@ EvaluateReason = APP_START | RUN_FINALIZED | RUN_ARRIVED | DATE_CHANGED | RESTOR
 | --- | --- | --- |
 | `EngagementSummaryHeader()` | 011 상단 | 누적 XP, "이번 주 {완료}/{빈도}, 연속 {N}주", 최고 연속. |
 | `HomeEngagementBar()` | 004 홈 상단 slot | 누적 XP, "{N}주 연속". 011 상단과 같은 값(FR-005·FR-011). |
-| `WeeklyGoalCard(onDismiss)` | 004 홈 하단 slot | `goalCardPending`일 때만 그린다. "이번 주 목표를 채웠어요", "연속 {N}주가 됐어요", 알림 켜짐이면 "이번 주 러닝 알림은 쉬어요", {완료}/{빈도}. 처음 그릴 때 `markGoalCardShown`(FR-025). |
+| `WeeklyGoalCard(onDismiss)` | 004 홈 하단 slot | `goalCardPending`일 때만 그린다. "이번 주 목표를 채웠어요", "연속 {N}주가 됐어요", 알림 켜짐이면 "이번 주 러닝 알림은 쉬어요", {완료}/{빈도}. 홈이 RESUMED이고 `LocalScreenCovered`가 false인 상태로 1초 보였거나 닫으면 `markGoalCardShown`, 그 뒤에도 이번 방문 동안은 카드를 둔다(FR-025). |
 | `RunReminderPrompt(onDone, onSkip)` | 002 온보딩 마지막 단계 | "러닝 알림을 받을까요?". 화면·저장·권한 요청은 012 소유. 아래 "002 연결 계약" 참고. |
 | `NotificationSettingsScreen` | 설정 > 알림 | 켜짐·시간·요일·"다음 알림" 또는 차단 사유 안내, "정시에 받기" 링크, 켜짐일 때 "이렇게 와요" 미리보기(FR-021). 기기 선택 UI는 없다(FR-026). |
 
