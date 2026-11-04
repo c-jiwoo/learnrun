@@ -8,7 +8,7 @@ quickstart.md 시나리오별 결과를 남긴다(T076·T077). 확인 일시는 
 - 자동 테스트: 각 task를 끝낼 때 그 task의 테스트와 영향받는 모듈 테스트를 돌려 통과했다. p7에서 돌린 전체 회귀(서버 `./gradlew test`, Android core:domain·core:data·feature·app)는 작업 PC 메모리 부족으로 중간에 멈췄다.
   - 멈추기 전 Android `core:data` 606개 중 11개가 실패했다. 004 `ClockTickerTest`·`ObserveTodayRunPlanTest`가 보낸 시각 변경 broadcast를 012 `RescheduleReceiver`(`@AndroidEntryPoint`)가 받아 예외를 낸 회귀였다. T081로 고친 뒤 두 클래스(12·30개)와 `ReminderAlarmRobolectricTest`(5개)는 통과했다.
   - 전체 회귀는 메모리가 넉넉할 때 다시 돌려야 한다.
-- 실기기·debug 앱 확인: 하지 않음. 이 작업 환경에 Android 기기·에뮬레이터가 없고, quickstart가 쓰는 debug 메뉴("다음 알람 즉시 실행", 고정 Clock, "다른 기기에서 저장")도 아직 없다. 그래서 T076은 하지 않았고 T077은 끝내지 않았다.
+- 실기기·debug 앱 확인: 10/23에는 기기와 debug 메뉴가 없어 하지 못했다. 그 뒤 T087("LR 알림 확인": 다음 알람 즉시 실행, 시각 지정, 다른 기기에서 저장)과 T088(테스트 공간 연속 기록 샘플 `STAGE_STREAK_*`)이 생겨 11/03·11/04에 Galaxy S24+로 일부 시나리오를 확인했다. T076(Android 14·12 알람 지연 분포)은 아직 하지 않았고, T077은 남은 행이 있어 끝내지 않았다.
 - 2026-11-03에 실기기·debug 앱으로 일부 시나리오를 확인했다. 아래 "실기기 확인 — 2026-11-03" 절을 본다.
 - 2026-11-04에 T088 연속 기록 샘플로 연속 기록 10~23과 알림 30·35를 이어서 봤다. "실기기 확인 — 2026-11-04" 절을 본다.
 - 결과 표기
@@ -37,8 +37,8 @@ quickstart.md 시나리오별 결과를 남긴다(T076·T077). 확인 일시는 
 | 10 | 자동·기기 | `StreakCalculatorTest`, `StreakEvaluatorTest`, `StageDebugSessionTest`. 11/04 기기 확인 | 주마다 세 번째 기록 저장 즉시 1·2로 느는 중간 값은 기기에서 보지 않았다(샘플은 끝 상태만 넣는다) |
 | 11 | 자동·기기 | `StreakCalculatorTest`, `StageDebugSessionTest`. 11/04 기기 확인 | |
 | 11a | 자동·기기 | `StreakEvaluatorTest`(판정 확정 즉시 증가, 일요일 뒤 다시 늘지 않음), `StreakDisplayTest`, `StageDebugSessionTest`. 11/04 기기 확인 | 세 번째 run을 기기에서 직접 끝내는 순간(판정 확정 직후 결과 화면)은 보지 않았다 |
-| 12 | 자동 | `StreakDisplayTest`, `TotalXpDisplayTest` | 004 화면 숫자와 나란히 비교 |
-| 12a | **실패** | `GoalCardStateTest`, `WeeklyGoalCardTest`는 고정 요약으로만 그린다 | 11/04 기기에서 카드가 보이지 않는다. 아래 11/04 절 |
+| 12 | 자동·기기 | `StreakDisplayTest`, `TotalXpDisplayTest`. 11/03 serverDebug(실제 계정 14/3)와 11/04 샘플(`STAGE_STREAK_4_WEEKS_THIS_WEEK_2`, 2/3) 기기 확인: 홈·011 숫자와 004 `stage_states.weekly_completed_runs`가 같다 | |
+| 12a | **실패** | `GoalCardStateTest`, `WeeklyGoalCardTest`는 고정 요약으로만 그린다 | 11/04 기기에서 카드가 보이지 않는다(아래 11/04 절). Bug로 수정 중(키는 별도 MR) |
 | 13 | 자동·기기 | `StageDebugSessionTest`(`STAGE_STREAK_5TH_WEEK_DONE`). 11/04 기기 확인 | |
 | 14 | 자동·기기(샘플) | `StreakCalculatorTest`(최고 기록을 줄이지 않음, 첫 사다리 적용 주 이전은 판정하지 않음), `StageDebugSessionTest`. 11/04 기기 확인 | 교체가 이미 끝난 상태를 넣은 샘플이다. 앱에서 재측정으로 교체하는 흐름 중에 본 것은 아니다 |
 | 15 | 자동·기기 | `StreakCalculatorTest` 수요일 빈도 3→4. 11/04 기기 확인 | |
@@ -46,16 +46,16 @@ quickstart.md 시나리오별 결과를 남긴다(T076·T077). 확인 일시는 
 | 17 | 자동 | `StreakLateArrivalTest` FINAL 유지 | 기기 미확인(16과 같은 이유) |
 | 18 | 자동·기기 | `StreakLateArrivalTest` 일요일 23:50 시작, `StageDebugSessionTest`. 11/04 기기 확인 | |
 | 19 | 자동·기기 | `StreakCalculatorTest` 3주 꺼 둔 뒤 순서대로 판정·두 주 건너뛰면 0, `StageDebugSessionTest`. 11/04 기기 확인 | |
-| 20 | 자동·기기 | `StreakLateArrivalTest` 시간대 변경. 11/04 기기 확인 | |
+| 20 | 자동·기기 | `StreakLateArrivalTest` 시간대 변경. 11/04 샘플 `STAGE_STREAK_4_WEEKS_THIS_WEEK_2`에서 서울→로스앤젤레스로 바꿔도 run 15개의 `start_belonging_week`가 그대로인 것을 기기에서 확인 | |
 | 21 | 자동 | `StreakWeekMergeServiceIntegrationTest` | 기기 미확인: 두 기기·서버 병합이라 테스트 공간(전송 막힘)으로 볼 수 없다 |
-| 22 | 자동 | `StreakWeekMergeServiceIntegrationTest` `RUNS_NOT_SYNCED` | 앱 `PENDING_SERVER` 재전송은 기기에서 |
+| 22 | 자동 | `StreakWeekMergeServiceIntegrationTest` `RUNS_NOT_SYNCED` | 앱 `PENDING_SERVER` 재전송은 기기에서. 테스트 공간은 전송을 막아 샘플로 볼 수 없다 |
 | 23 | 자동·기기 | `StreakLateArrivalTest` 서버에 아직 없는 run. 11/04 기기 확인(테스트 공간은 전송을 막아 모든 run이 미반영이다) | |
 
 ## 알림
 
 | # | 결과 | 근거 | 남은 확인 |
 | --- | --- | --- | --- |
-| 24 | 자동 | `ReminderPlannerDecideTest`, `ReminderCopyRuleTest`, `ReminderAlarmRobolectricTest` | 실기기 07:00 표시 |
+| 24 | 자동·기기 | `ReminderPlannerDecideTest`, `ReminderCopyRuleTest`, `ReminderAlarmRobolectricTest`. 11/03 "다음 알람 즉시 실행", 11/04 실제 시계 10:50 알람으로 `SENT`·제목 확인 | |
 | 25 | 자동 | `ReminderPlannerDecideTest` 사유 순서 | |
 | 26 | 자동 | `LookbackFinderTest` "한 달 전 같은 날짜 기록이 있으면 거리와 시간을 담는다", `ReminderCopyRuleTest`(본문 문구), `ReminderAlarmRobolectricTest` "알림은 005 시작 화면을 열고 돌아보기가 있어도 action이 없다" | 기기 미확인: 한 달 전 같은 날짜 기록을 만드는 샘플이 없다 |
 | 27 | 자동 | `LookbackFinderTest` "없는 날짜는 돌아보기를 붙이지 않는다" | |
@@ -66,7 +66,7 @@ quickstart.md 시나리오별 결과를 남긴다(T076·T077). 확인 일시는 
 | 32 | 자동 | `ReminderPlannerDecideTest`·`ReminderPlannerNextTest` WEEK_DONE, `NotificationSettingsScreenTest` 안내 | |
 | 33 | 자동 | `ReminderPlannerNextTest` "목표를 채운 다음 주에는 다시 켜지 않아도 선택 요일에 온다" | |
 | 34 | 자동 | `ReminderPlannerDecideTest` 사유 순서, `ReminderPlannerNextTest` 스테이지 없음 | |
-| 35 | **실패** | `ReminderAlarmRobolectricTest` "부팅 뒤에는 그날 알림 없이 다음 선택 요일로 다시 건다"는 계정 DB가 열린 상태로만 본다 | 11/04 기기 재부팅 뒤 재예약되지 않는다. 아래 11/04 절 |
+| 35 | **실패** | `ReminderAlarmRobolectricTest` "부팅 뒤에는 그날 알림 없이 다음 선택 요일로 다시 건다"는 계정 DB가 열린 상태로만 본다 | 11/04 기기 재부팅 뒤 재예약되지 않는다(아래 11/04 절). Bug로 수정 중(키는 별도 MR) |
 | 36 | 자동 | `ReminderPlannerDecideTest` `MISSED_LATE`(60분 초과) | |
 | 37 | 미확인 | | T076 실기기 지연 분포 |
 | 38 | 자동 | `NotificationSettingsRepositoryTest`(다른 기기 저장을 받으면 다시 예약), `NotificationSettingsIntegrationTest`(마지막 저장 기기), `ReminderPlannerNextTest` `NOT_NOTIFICATION_DEVICE` | 두 기기 |
@@ -137,7 +137,7 @@ quickstart.md 시나리오별 결과를 남긴다(T076·T077). 확인 일시는 
 | 48 | 통과 | serverDebug | 16:18 알림 꺼진 상태에서 `pm revoke` → `pm grant POST_NOTIFICATIONS`(OS 알림 권한만 허용) 뒤 앱을 다시 열어도 "꺼져 있어요", `notification_settings.enabled=0`·예약 `DISABLED` 그대로 |
 
 - 25·31: "다음 알람 즉시 실행"은 예약된 다음 알람만 부르므로 같은 날 두 번 울림·오늘 이미 달림을 만들 수 없다. 자동 테스트 근거만 있다.
-- 26~28·33·35·37·38·38a·39·41·47·49, 연속 기록 10·11·11a·12a·13~23: 이번에 보지 않았다. S15P31E104-424 수정 뒤 옛 001 샘플도 테스트 공간에 들어가지만, 판정을 그대로 저장하는 경로라 주간 안내 인정 기록이 없어 연속 기록·이번 주 완료 수에 잡히지 않는다(14 `LADDER_REPLACED` 주 포함 연속 기록은 이 샘플로 볼 수 없다). 연속 기록은 `STAGE_*` 샘플에 그 주 세 번째 run을 더하거나 다음 주 실제 기록으로 본다.
+- 26~28·33·35·37·38·38a·39·41·47·49, 연속 기록 10·11·11a·12a·13~23: 이번에 보지 않았다(연속 기록 10~23과 알림 35는 11/04 확인, 11/04 절). S15P31E104-424 수정 뒤 옛 001 샘플도 테스트 공간에 들어가지만, 판정을 그대로 저장하는 경로라 주간 안내 인정 기록이 없어 연속 기록·이번 주 완료 수에 잡히지 않는다(14 `LADDER_REPLACED` 주 포함 연속 기록은 이 샘플로 볼 수 없다). 연속 기록은 `STAGE_*` 샘플에 그 주 세 번째 run을 더하거나 다음 주 실제 기록으로 본다.
 - 확인 뒤 serverDebug 계정의 알림 설정은 원래대로 꺼짐·시간 없음·요일 없음으로 되돌렸다.
 
 ### 이번에 찾은 것
@@ -162,7 +162,7 @@ quickstart.md 시나리오별 결과를 남긴다(T076·T077). 확인 일시는 
 | 11 | 통과 | `STAGE_STREAK_4_WEEKS_THIS_WEEK_2` | 주 안: 홈 "4주 연속", 011 "4주·2/3", 현재 4·최고 4. "다음 월요일 0시"(10/26) 뒤 홈 "0주 연속", 011 "0주 · 최고 4주", 10/19 주 실패(EVALUATED) |
 | 11a | 통과 | `STAGE_STREAK_5TH_WEEK_DONE` | 홈 "5주 연속", 현재 5·최고 5. 세 번째 run(도전 미통과) 결과 화면(기록 목록에서 열기)에는 XP 적립 내역만 있고 연속 기록 표시가 없다. 10/26(월)로 옮겨도 5 그대로, 6이 되지 않음. 세 번째 run을 기기에서 직접 끝낸 직후 화면은 보지 않았다 |
 | 12 | 통과 | `STAGE_STREAK_4_WEEKS_THIS_WEEK_2` | 홈 "4주 연속"·XP 150, 011 "4주·2/3"·XP 150. 004 `stage_states.weekly_completed_runs` 2와 같다 |
-| 12a | **실패** | `STAGE_STREAK_5TH_WEEK_DONE` | 목표 달성 카드가 화면에 보이지 않는데 `streak_state.goal_card_shown_week`는 그 주로 저장된다. 아래 "이번에 찾은 것" 1번째 |
+| 12a | **실패** | `STAGE_STREAK_5TH_WEEK_DONE` | 목표 달성 카드가 화면에 보이지 않는데 `streak_state.goal_card_shown_week`는 그 주로 저장된다. 아래 "이번에 찾은 것" 1번째. Bug로 수정 중(키는 별도 MR) |
 | 13 | 통과 | `STAGE_STREAK_5TH_WEEK_DONE` | 이번 주 세 번째가 도전 `FAILED`·`stage_run_recognized=1`(목표 시간은 채움, 범위 비율 0.42) → 10/19 주 completed 3·success true, 011 기록 목록 "기록 도전 · 실패" |
 | 14 | 통과(샘플) | `STAGE_STREAK_LADDER_REPLACED` | 10/5·10/12 주 3/3 뒤 10/19 주 재측정 교체(`ladder_replacement_history` 1행, 스테이지 6) → 홈 "2주 연속", 현재 2·최고 2, 이전 두 주 success 그대로. 교체가 끝난 상태를 넣은 샘플이라 교체 순간 전후는 보지 않았다 |
 | 15 | 통과 | `STAGE_STREAK_4_WEEKS_THIS_WEEK_2` | T087 시각 지정으로 10/21(수) 10:00 → 설정 주간 빈도 3→4 저장("10월 26일(월)부터 적용"). 10/19 주 `streak_weeks`·`weekly_run_guides` 빈도 3 그대로. 10/26으로 옮기자 새 주 빈도 4, 011 "0/4" |
@@ -178,7 +178,7 @@ quickstart.md 시나리오별 결과를 남긴다(T076·T077). 확인 일시는 
 | # | 결과 | 확인 내용 |
 | --- | --- | --- |
 | 30 | 통과 | 10:41 수요일 10:50 알림 켬 → `dumpsys alarm` REMINDER_FIRE 10:50 exact 1개. 10:50:00 실제 시계로 울려 `reminder_logs` `SENT`(exact, 게시까지 0.1초), 제목 "오늘은 기록 유지 러닝 날이에요". 홈 화면에서 알림 창의 알림을 누르자 005 시작 화면(스테이지 1 · 12분, 7'00"~7'30"/km, "러닝 시작")이 열렸다. 다음 예약은 11/11(수) 10:50 |
-| 35 | **실패** | 30 뒤 예약(11/11 수 10:50, `dumpsys alarm` REMINDER_FIRE 1개)을 둔 채 10:52:34 `adb reboot`. 사용자가 잠금을 푼 뒤 10:54:01.876 BOOT_COMPLETED가 fake `RescheduleReceiver`로 전달됐다(`dumpsys activity broadcasts` DELIVERED, 136ms). 그런데 10:57·10:58 `dumpsys alarm`에 `com.learnrun.fake` 알람이 없었고 `reminder_schedule`에는 11/11 10:50이 그대로 남았다. `AlarmReminderScheduler.reschedule`은 `databases.current`가 null이면 `cancelAlarm()`만 하고 끝나는데, 계정 DB는 앱 화면의 `resumeSession`(FoundationDestinations)이 열어서 부팅 직후 receiver만 뜬 프로세스에서는 null이다. 앱을 열기 전까지 알림이 오지 않는다. Robolectric `ReminderAlarmRobolectricTest`는 DB를 연 상태라 이 경우를 보지 못한다. 근거: 작업 PC `/home/ssafy/learnrun-handover/device-backup-20261104/evidence/35-*.txt` |
+| 35 | **실패**(Bug로 수정 중, 키는 별도 MR) | 30 뒤 예약(11/11 수 10:50, `dumpsys alarm` REMINDER_FIRE 1개)을 둔 채 10:52:34 `adb reboot`. 사용자가 잠금을 푼 뒤 10:54:01.876 BOOT_COMPLETED가 fake `RescheduleReceiver`로 전달됐다(`dumpsys activity broadcasts` DELIVERED, 136ms). 그런데 10:57·10:58 `dumpsys alarm`에 `com.learnrun.fake` 알람이 없었고 `reminder_schedule`에는 11/11 10:50이 그대로 남았다. `AlarmReminderScheduler.reschedule`은 `databases.current`가 null이면 `cancelAlarm()`만 하고 끝나는데, 계정 DB는 앱 화면의 `resumeSession`(FoundationDestinations)이 열어서 부팅 직후 receiver만 뜬 프로세스에서는 null이다. 앱을 열기 전까지 알림이 오지 않는다. Robolectric `ReminderAlarmRobolectricTest`는 DB를 연 상태라 이 경우를 보지 못한다. 근거: 작업 PC `/home/ssafy/learnrun-handover/device-backup-20261104/evidence/35-*.txt` |
 
 ### 이번에 찾은 것
 
