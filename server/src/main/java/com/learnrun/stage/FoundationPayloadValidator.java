@@ -126,11 +126,11 @@ public class FoundationPayloadValidator {
       case WEEKLY_FREQUENCY -> {
         if (value.isIntegralNumber()
             && value.canConvertToInt()
-            && value.asInt() >= 2
-            && value.asInt() <= 5) {
+            && value.asInt() >= 1
+            && value.asInt() <= 7) {
           yield new IntNode(value.asInt());
         }
-        issues.add(path + " must be an integer 2..5 for WEEKLY_FREQUENCY");
+        issues.add(path + " must be an integer 1..7 for WEEKLY_FREQUENCY");
         yield null;
       }
       case GOAL -> {

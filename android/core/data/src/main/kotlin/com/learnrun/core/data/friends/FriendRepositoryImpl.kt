@@ -66,13 +66,16 @@ class FriendRepositoryImpl(
         }
 
     override suspend fun refresh(): DomainResult<Unit> {
+        // 친구 표에는 계정 열이 없다. 응답을 기다리는 사이 계정이 바뀌면 새 계정 DB에 쓰지 않는다(S15P31E104-415).
+        val owner = databases.currentUserId() ?: return DomainResult.Failure(DomainError.Unauthenticated)
         val home =
             when (val result = remap(apiCall { api.getFriendsHome() })) {
                 is DomainResult.Success -> result.value
                 is DomainResult.Failure -> return result
             }
         val now = clock.now()
-        return databases.write { db, _ ->
+        return databases.write { db, userId ->
+            if (userId != owner) return@write DomainResult.Failure(DomainError.Unauthenticated)
             db.friendDao().replaceHome(
                 code =
                     FriendCodeEntity(
@@ -165,12 +168,14 @@ class FriendRepositoryImpl(
         }
 
     override suspend fun refreshBlocks(): DomainResult<Unit> {
+        val owner = databases.currentUserId() ?: return DomainResult.Failure(DomainError.Unauthenticated)
         val list =
             when (val result = remap(apiCall { api.listBlocks() })) {
                 is DomainResult.Success -> result.value
                 is DomainResult.Failure -> return result
             }
-        return databases.write { db, _ ->
+        return databases.write { db, userId ->
+            if (userId != owner) return@write DomainResult.Failure(DomainError.Unauthenticated)
             db.friendDao().replaceBlocks(list.blocks.map { FriendBlockEntity(it.peerId.toString(), it.nickname, it.blockedAt) })
             DomainResult.Success(Unit)
         }

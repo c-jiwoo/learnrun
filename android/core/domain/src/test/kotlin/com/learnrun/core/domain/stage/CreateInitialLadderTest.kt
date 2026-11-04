@@ -144,7 +144,7 @@ class CreateInitialLadderTest {
         assertThrows(IllegalArgumentException::class.java) {
             engine.createInitialLadder(reservation(), LadderChoice.KEEP, 2, clock())
         }
-        for (frequency in listOf(1, 6)) {
+        for (frequency in listOf(0, 8)) {
             assertThrows(IllegalArgumentException::class.java) {
                 engine.createInitialLadder(reservation(), LadderChoice.DEFAULT, frequency, clock())
             }

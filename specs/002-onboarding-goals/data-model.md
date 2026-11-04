@@ -12,7 +12,7 @@
 | `targetDistanceMeters` | 목표 화면(RECORD) | RECORD면 필수, 그 외 null. 프리셋 1000·3000·5000·10000·21097.5·42195 또는 1000~42000의 500 배수(FR-007) |
 | `goal` | 목표 화면 | 축별 표현은 research R4(001 계약 1.1.0의 선택 필드). DURATION `durationMs` 10~120분·5분 배수(FR-006). DISTANCE `distanceMeters`는 위 거리 규칙. RECORD는 `distanceMeters` 필수, `targetTimeMs`는 선택이며 있으면 목표 거리 km × 120~900초(FR-008). WEIGHT `targetWeightKg`(< `currentWeightKg`)와 `periodWeeks`(4~24)는 각각 선택(FR-010·012) |
 | `currentWeightKg` | 체중 입력 | WEIGHT면 필수. 30.0~200.0, 소수 첫째 자리까지(FR-010). 002가 직접 patch하지 않고 011 `WeightRecordRepository.addManual`이 체중 기록과 함께 쓴다(§4) |
-| `weeklyFrequency` | 주간 빈도 | 2~5 정수, 기본값 NEW·PAST 2, CURRENT 3(FR-014·015) |
+| `weeklyFrequency` | 주간 빈도 | 1~7 정수(2026-11-03 변경), 기본값 NEW·PAST 2, CURRENT 3(FR-014·015) |
 | `notificationTime`, `notificationDays` | 012 알림 안내 | 002가 쓰지 않는다. 012 `NotificationSettingsRepository.save`가 켤 때 저장한다(FR-025·026, §4) |
 
 축을 바꾸면 이전 축 전용 값은 지운다(예: RECORD → DURATION이면 `targetDistanceMeters=null`). 현재 체중은 축과 무관하게 유지한다.

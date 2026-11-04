@@ -122,6 +122,12 @@ class AuthRepositoryImplTest {
     // null이면 nonce를 붙인 token을 준다.
     private var nextIdToken: GoogleIdTokenResult? = null
     private val deletionHookCalls = mutableListOf<Id?>()
+
+    // true면 계정 DB를 새로 만들지 못한다(디스크 오류).
+    private var failOpen = false
+
+    // 계정 DB를 지우는 도중(삭제 훅이 도는 때) 화면 게이트가 본 세션.
+    private val gateSessionsDuringWipe = mutableListOf<Session?>()
     private val pendingHeartRate = PendingHeartRateBackfillStore()
     private val logoutHookCalls = mutableListOf<String>()
     private val resetMarkers = InMemoryDataResetMarkers()
@@ -140,6 +146,7 @@ class AuthRepositoryImplTest {
         // 로그아웃 뒤에도 파일이 남아야 하므로 계정별 파일 DB를 쓴다.
         databases =
             UserDatabaseProvider(context) { ctx, name ->
+                if (failOpen) throw android.database.sqlite.SQLiteException("disk full")
                 Room.databaseBuilder(ctx, LearnRunDatabase::class.java, name).allowMainThreadQueries().build()
             }
         tokenStore = TokenStore(context.getSharedPreferences("auth-repository-test", Context.MODE_PRIVATE), cipher)
@@ -176,7 +183,14 @@ class AuthRepositoryImplTest {
                         }
                     },
                 scope = backgroundScope,
-                deletionHooks = listOf(AccountDeletionHook { deletionHookCalls += it }, pendingHeartRate),
+                deletionHooks =
+                    listOf(
+                        AccountDeletionHook {
+                            deletionHookCalls += it
+                            gateSessionsDuringWipe += auth.observeOpenedSession().first()
+                        },
+                        pendingHeartRate,
+                    ),
                 logoutHooks =
                     listOf(
                         LogoutHook { userId ->
@@ -414,6 +428,9 @@ class AuthRepositoryImplTest {
             assertTrue(USER_A in scheduler.cancelled)
             // 세션은 그대로이고 같은 계정의 빈 DB가 열려 있다.
             assertEquals(Session(USER_A, HINT_A), auth.observeSession().first())
+            // DB를 지우고 다시 여는 동안에도 화면 게이트는 로그인 상태다. 가입 화면으로 보내지 않는다.
+            assertEquals(listOf<Session?>(Session(USER_A, HINT_A)), gateSessionsDuringWipe)
+            assertEquals(Session(USER_A, HINT_A), auth.observeOpenedSession().first())
             assertEquals(USER_A, databases.currentUserId())
             assertEquals(0, outboxCount())
             assertNull(runs.observe(RepositoryFixtures.WATCH_RUN_ID).first())
@@ -424,6 +441,25 @@ class AuthRepositoryImplTest {
             assertEquals(RESET_AT, resetMarkers.knownResetAt(USER_A))
             // 초기 복원을 다시 돌려 서버 상태를 받았다.
             assertFalse(restore.needsRestore(USER_A))
+        }
+
+    @Test
+    fun `기록 초기화 뒤 DB를 다시 열지 못하면 게이트 세션을 끊고 다음 앱 시작에서 다시 연다`() =
+        runTest {
+            signIn()
+            val challenge = auth.requestDataReset().getOrNull()!!
+            failOpen = true
+
+            assertTrue(runCatching { auth.confirmDataReset(challenge.confirmationToken) }.isFailure)
+
+            // 닫힌 DB를 읽는 화면을 두지 않는다. 토큰은 남아 있다.
+            assertNull(databases.currentUserId())
+            assertNull(auth.observeOpenedSession().first())
+            assertEquals(Session(USER_A, HINT_A), auth.observeSession().first())
+
+            failOpen = false
+            auth.resumeSession()
+            assertEquals(Session(USER_A, HINT_A), auth.observeOpenedSession().first())
         }
 
     @Test
@@ -457,14 +493,19 @@ class AuthRepositoryImplTest {
         }
 
     @Test
-    fun `계정 DB가 열리기 전에도 토큰 기준 세션을 내보내고 화면 게이트용 세션은 DB가 열린 뒤에 내보낸다`() =
+    fun `화면 게이트 세션은 토큰 계정의 DB가 열렸을 때만 내보낸다`() =
         runTest {
             signIn()
             // 앱 프로세스가 죽은 상태에서 푸시를 받은 상황. 토큰은 남아 있고 계정 DB는 아직 열리지 않았다.
             databases.lock()
 
             assertEquals(Session(USER_A, HINT_A), auth.observeSession().first())
+            // DB를 열기 전(앱 시작·로그인 중)에는 화면 게이트가 세션을 내보내지 않는다. 닫힌 DB를 읽고 끝나는 화면이 없게 한다.
             assertNull(auth.observeOpenedSession().first())
+            // 토큰 계정과 다른 계정 DB가 열려 있어도 내보내지 않는다.
+            databases.open(USER_B)
+            assertNull(auth.observeOpenedSession().first())
+            databases.lock()
 
             auth.resumeSession()
 

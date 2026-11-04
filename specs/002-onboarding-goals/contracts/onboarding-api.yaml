@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Learn Run 002 온보딩 API (001 확장)
-  version: 1.0.0
+  version: 1.1.0
   description: >-
     001 openapi.yaml에 더하는 경로와 스키마만 담는다. 인증·오류·동기화 규칙은 001을 따른다.
     프로필 값은 001 PATCH /me/profile, 목표 변경 예약은 001 POST /me/foundation:sync로 저장한다.
@@ -62,7 +62,7 @@ components:
         runAnswerChoice: {anyOf: [{$ref: '#/components/schemas/RunAnswerChoice'}, {type: 'null'}]}
         recommendedAxis: {anyOf: [{$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/StageAxis'}, {type: 'null'}]}
         axisKeptDefault: {type: [boolean, 'null']}
-        recommendedWeeklyFrequency: {type: [integer, 'null'], minimum: 2, maximum: 5}
+        recommendedWeeklyFrequency: {type: [integer, 'null'], minimum: 1, maximum: 7}
         weeklyFrequencyKeptDefault: {type: [boolean, 'null']}
         reminderOutcome: {type: [string, 'null'], enum: [ENABLED, SKIPPED, null]}
     OnboardingProgress:
@@ -87,7 +87,7 @@ components:
       description: >-
         422 error.details.code. 초안 범위는 research R13. DURATION 10~120분·5분 단위,
         거리 1~42.195km·0.5km 단위(프리셋 21.0975·42.195 허용), 목표 기록 1km당 2~15분,
-        체중 30~200kg·0.1kg, 목표 체중 < 현재 체중, 기간 4~24주, 주간 빈도 2~5.
+        체중 30~200kg·0.1kg, 목표 체중 < 현재 체중, 기간 4~24주, 주간 빈도 1~7(1.1.0, 2026-11-03에 2~5를 넓힘).
         001 계약 1.1.0에 따라 RECORD 목표 기록과 WEIGHT 목표 체중·기간은 각각 비워 둘 수 있다.
       enum:
         - DURATION_OUT_OF_RANGE

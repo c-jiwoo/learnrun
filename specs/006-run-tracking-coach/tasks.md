@@ -168,9 +168,11 @@ Epic: S15P31E104-134
 ### Implementation for User Story 4
 
 - [x] T068 [P] [US4] `MetronomeTarget`: 001 `runs`의 `cadenceSamples`·`cadenceValid`·`mode`로 목표 SPM 계산 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/MetronomeTarget.kt)
-- [x] T069 [US4] `MetronomePlayer`: `AudioTrack` `MODE_STREAM` 48kHz mono PCM16 `PERFORMANCE_MODE_LOW_LATENCY`, 전용 스레드가 클릭·무음을 프레임 단위로 기록, `USAGE_ASSISTANCE_SONIFICATION`, 오디오 포커스 없음 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/audio/MetronomePlayer.kt)
+- [x] T069 [US4] `MetronomePlayer`: `AudioTrack` `MODE_STREAM` 48kHz mono PCM16 `PERFORMANCE_MODE_LOW_LATENCY`, 전용 스레드가 클릭·무음을 프레임 단위로 기록, `USAGE_ASSISTANCE_SONIFICATION`(T090에서 `USAGE_MEDIA`로 변경), 오디오 포커스 없음 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/audio/MetronomePlayer.kt)
 - [x] T070 [US4] `MetronomeRequests` 구현과 `setMetronome`(끄면 `userTurnedOff=true`), TTS 진행 중 gain 낮추기 연결, `RunSession.metronome` 중간 저장 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/audio/MetronomeController.kt)
 - [x] T071 [US4] 러닝 화면 메트로놈 켜기·끄기 버튼과 목표 SPM 표시, `SuggestedOnly`일 때 켜기 제안 카드 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunScreen.kt)
+- [x] T090 [US4] 메트로놈을 `USAGE_MEDIA`로 바꾸고 `STREAM_MUSIC` 연결을 회귀 테스트한다. 오디오 포커스 미요청·TTS 중 gain 0.3 및 종료 후 1.0 복원을 유지한다. 실기기 음성 출력은 후속 QA로 구분한다 (T069 변경) (S15P31E104-413)
+- [ ] T091 [US4] 실기기 확보 후 시스템 효과음 음소거·미디어 음량 켜짐에서 비트 출력, 미디어 음량 0에서 무음, 코칭 중 감쇠·복원, 외부 음악 동시 재생과 통화·이어폰 연결 변경을 확인한다. 실제 결과만 기록한다 (T087 변경) (S15P31E104-413)
 
 **Checkpoint**: 메트로놈이 단독으로 동작하고 008 요청을 받을 수 있다.
 

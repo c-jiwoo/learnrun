@@ -100,7 +100,7 @@ object GoalSettingsTestTags {
 private const val MS_PER_MINUTE = 60_000L
 private const val SECONDS_PER_MINUTE = 60
 
-/** 설정 목록에서 연 행. 운동 목표 행은 목표 종류·값·실력 재기만, 주간 빈도 행은 주간 빈도와 적용 예정만 보인다. */
+/** 설정 목록에서 연 행. 운동 목표 행은 목표 종류·값·실력 측정만, 주간 빈도 행은 주간 빈도와 적용 예정만 보인다. */
 enum class GoalSettingsSection { GOAL, WEEKLY_FREQUENCY }
 
 /**
@@ -141,7 +141,7 @@ fun GoalSettingsRoute(
 }
 
 /**
- * 디자인 181 순서: 적용 시점 안내 → 목표 종류 키 → 목표 값 스테퍼 → 주간 빈도 키 → 실력 재기 → 아래 "변경 예약하기".
+ * 디자인 181 순서: 적용 시점 안내 → 목표 종류 키 → 목표 값 스테퍼 → 주간 빈도 키 → 실력 측정 → 아래 "변경 예약하기".
  * [section]을 주면 그 항목 카드만 남긴다. 운동 목표는 늘 바로 적용돼 적용 시점 안내를 두지 않는다.
  */
 @Composable
@@ -559,7 +559,7 @@ private fun StepperCard(
     }
 }
 
-/** 주간 빈도 −/+(2~5회). 온보딩 주간 빈도 단계와 같은 스테퍼와 범위 눈금을 쓴다. 요일은 정하지 않는다. */
+/** 주간 빈도 −/+(1~7회). 온보딩 주간 빈도 단계와 같은 스테퍼와 범위 눈금을 쓴다. 요일은 정하지 않는다. */
 @Composable
 private fun FrequencyCard(
     count: Int,
@@ -620,7 +620,7 @@ private fun FrequencyCard(
     }
 }
 
-/** 실력 재기(003 재측정) 진입. 마지막 유효 측정의 날짜와 이어 달린 시간을 함께 보인다. */
+/** 실력 측정(003 재측정) 진입. 마지막 유효 측정의 날짜와 이어 달린 시간을 함께 보인다. */
 @Composable
 private fun MeasurementCard(
     state: GoalSettingsUiState,

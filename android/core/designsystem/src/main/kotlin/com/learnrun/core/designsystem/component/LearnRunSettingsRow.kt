@@ -157,7 +157,7 @@ private fun LearnRunSettingsGroupPreview() {
             LearnRunSettingsGroupHeader("목표·달리기", R.drawable.ic_lucide_target, SettingsKeyTone.PRIMARY)
             LearnRunSettingsCard {
                 LearnRunSettingsRow("목표·주간 빈도", value = "주 3회", onClick = {})
-                LearnRunSettingsRow("실력 재기", description = "첫 측정과 같은 방식으로 다시 재요", divider = true, onClick = {})
+                LearnRunSettingsRow("실력 측정", description = "첫 측정과 같은 방식으로 다시 재요", divider = true, onClick = {})
                 LearnRunSettingsRow(
                     "음성 안내",
                     description = "1km마다 구간 페이스와 상태를 알려 줘요",

@@ -6,6 +6,7 @@ import com.learnrun.core.data.watch.WatchPrepReceiver
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.tracking.CadenceDiagnostics
@@ -314,6 +315,20 @@ class WearRunController(
             if (engine == null && !phoneWatchActive) {
                 stopPreparing()
                 recompute(retryFailed = true)
+            }
+        }
+
+    /**
+     * phone 계정이 [owner]로 바뀌었으면 다른 계정의 준비값과 준비 화면을 지운다(S15P31E104-415).
+     * 달리는 중·휴대폰+워치 측정 중에는 건드리지 않는다. 그 기록은 시작한 준비값의 계정으로 보낸다.
+     */
+    suspend fun onAccountState(owner: Id?) =
+        mutex.withLock {
+            if (engine != null || phoneWatchActive) return@withLock
+            val dropped = prepReceiver.dropUnlessOwnedBy(owner)
+            if (dropped is DomainResult.Success && dropped.value) {
+                stopPreparing()
+                recompute()
             }
         }
 

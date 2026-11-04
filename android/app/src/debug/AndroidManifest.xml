@@ -59,6 +59,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- 012 알림 확인 메뉴. 다음 알람 즉시 실행·시각 지정·다른 기기에서 저장으로 quickstart 24~39를 확인한다(T087). -->
+        <activity
+            android:name=".debug.ReminderDebugActivity"
+            android:exported="true"
+            android:label="@string/reminder_debug_label"
+            android:taskAffinity="com.learnrun.debug.reminder">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
         <!-- 014 친구 알림 미리보기. FCM 연결 전에 FriendPushHandler로 표시·탭을 확인한다(T053). -->
         <activity
             android:name=".debug.FriendPushPreviewActivity"

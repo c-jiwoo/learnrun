@@ -45,7 +45,7 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 | --- | --- | --- |
 | experience, continuousRunAnswerMinutes | `NEW/PAST/CURRENT`?, Int? | 온보딩 전 null. 답은 0 이상, 선택지·상한은 002가 확정한다. |
 | axis, targetDistanceMeters, goal | Axis?, Meters?, Goal? | RECORD이면 targetDistanceMeters >0 필수. goal.axis는 axis와 같고 목표 기록의 거리도 일치한다. |
-| weeklyFrequency | Int? | 온보딩 완료 시 필수, 2~5. |
+| weeklyFrequency | Int? | 온보딩 완료 시 필수, 1~7(2026-11-03, 계약 1.4.0에서 2~5를 넓힘). |
 | currentWeightKg, birthYear | Kg?, Int? | 체중은 선택. 생년은 현재 연도 이하 양수이며 심박 계산용 선택값이다. 가입 나이 검증을 대체하지 않는다. |
 | defaultRunMode, defaultPhonePosition | RunMode, PhonePosition? | 러닝 방식 기본 PHONE. (1.1.0) 휴대폰 위치는 첫 사용자 null이고 출발에 성공하면 005가 채운다. |
 | autoPause | Boolean | 초기 true. 동작은 005가 정한다. |

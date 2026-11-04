@@ -142,7 +142,7 @@ class GoalSettingsViewModel
             if (_state.value.canIncrease) edit { it.copy(weeklyFrequency = it.weeklyFrequency + 1) }
         }
 
-        /** 횟수 키(2~5회)로 바로 고른다. 범위 밖 값은 무시한다. */
+        /** 횟수 키(1~7회)로 바로 고른다. 범위 밖 값은 무시한다. */
         fun selectWeeklyFrequency(count: Int) {
             if (_state.value.loaded && count in OnboardingRules.WEEKLY_FREQUENCY) edit { it.copy(weeklyFrequency = count) }
         }

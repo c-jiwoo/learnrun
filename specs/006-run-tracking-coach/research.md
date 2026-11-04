@@ -122,7 +122,8 @@ Play Console의 위치 FGS 사용 신고(용도 설명·영상)는 출시 체크
 
 ## 12. 메트로놈 (FR-026~028)
 
-- **Decision**: `AudioTrack`(`MODE_STREAM`, 48kHz mono PCM16, `PERFORMANCE_MODE_LOW_LATENCY`)에 전용 스레드가 클릭 샘플과 무음을 프레임 단위로 써 넣는다. 다음 비트 위치를 프레임 수로 계산하므로 누적 드리프트가 없다. `AudioAttributes(USAGE_ASSISTANCE_SONIFICATION)`로 재생하고 오디오 포커스는 잡지 않는다(음악과 같이 들림). TTS `onStart`~`onDone` 동안 메트로놈 gain을 0.3으로 낮춘다.
+- **Decision**: `AudioTrack`(`MODE_STREAM`, 48kHz mono PCM16, `PERFORMANCE_MODE_LOW_LATENCY`)에 전용 스레드가 클릭 샘플과 무음을 프레임 단위로 써 넣는다. 다음 비트 위치를 프레임 수로 계산하므로 누적 드리프트가 없다. `AudioAttributes(USAGE_MEDIA, CONTENT_TYPE_SONIFICATION)`로 재생하고 메트로놈 자체는 오디오 포커스를 요청하지 않는다(음악과 같이 들림). 음성 코칭의 `USAGE_ASSISTANCE_NAVIGATION_GUIDANCE`와 `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK` 처리는 유지한다. TTS `onStart`~`onDone` 동안 메트로놈 gain을 0.3으로 낮췄다가 1.0으로 복원한다.
+- **2026-11-03 변경(S15P31E104-413)**: 시스템 효과음 경로는 휴대폰의 시스템 효과음 음소거에 따라 비트가 들리지 않을 수 있다. 팀 합의에 따라 코칭과 메트로놈 모두 미디어 음량을 따르게 하고, 앱 내부 gain으로 상대 음량을 조절한다. 미디어 음량을 임의로 올리거나 시스템 음소거를 해제하지 않는다. 자동 테스트는 출력 속성과 gain 전이를 확인하며, 실제 스피커·이어폰 출력과 외부 음악·통화 중 동작은 별도 실기기 QA에서 확인한다.
 - **목표 케이던스**: 첫 측정 기록과 최근 5회 기록 중 이번 러닝과 케이던스 출처가 같고 `cadenceValid=true`인 기록의 기록별 SPM 중앙값을 모아 다시 중앙값을 낸다. 없으면 170SPM. 결과는 120~220으로 자른다(spec 초안 값).
 - **008 요청**: 메트로놈이 꺼져 있으면 켠다. 이번 러닝에서 사용자가 직접 껐으면 켜지 않고 008 문구만 재생한다(spec 초안).
 - **Rationale**: 메트로놈은 입력 지연이 아니라 템포 안정성이 중요하다. `AudioTrack` 스트리밍은 Kotlin만으로 샘플 정확도를 얻는다.

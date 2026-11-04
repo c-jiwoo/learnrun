@@ -93,7 +93,7 @@ public final class StageRules {
   }
 
   public static List<RunKind> slots(int frequency) {
-    if (frequency < 2 || frequency > 5) throw violation("WEEKLY_FREQUENCY");
+    if (frequency < 1 || frequency > 7) throw violation("WEEKLY_FREQUENCY");
     return IntStream.range(0, frequency)
         .mapToObj(i -> i == frequency - 1 ? RunKind.CHALLENGE : RunKind.MAINTENANCE)
         .toList();

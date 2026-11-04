@@ -50,11 +50,12 @@ internal fun BoxScope.SelectedChartNotice(
     if (cursor.activeKey != chart.key) return
     val interruption = chart.interruptions.firstOrNull { x > it.start && x < it.end }
     if (interruption == null) {
-        Text(
+        // 끄는 동안 프레임마다 바뀌므로 측정·배치 없이 그린다(ChartCursorText).
+        ChartCursorText(
             stringResource(R.string.chart_selected_time, format(x)),
             style = LearnRunTheme.typography.caption,
             color = LearnRunTheme.colors.textSecondary,
-            modifier = Modifier.align(Alignment.TopEnd).testTag(SyncedMetricChartsTestTags.CURSOR_TIME),
+            modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth().testTag(SyncedMetricChartsTestTags.CURSOR_TIME),
         )
         return
     }

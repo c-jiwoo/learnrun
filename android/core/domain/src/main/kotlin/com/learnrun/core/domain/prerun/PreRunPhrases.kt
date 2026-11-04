@@ -37,7 +37,7 @@ object PreRunPhrases : PhraseSource {
             WATCH_PERMISSION_LOCK to "워치에서 측정 권한을 허용해 주세요",
             WATCH_DISCONNECTED_LOCK to "워치 연결이 끊겼어요",
             INTERVAL_NEEDS_PHONE_LOCK to "인터벌은 휴대폰을 들고 달려야 해요",
-            ASSESSMENT_NEEDS_PHONE_LOCK to "실력 재기는 휴대폰을 들고 달려야 해요",
+            ASSESSMENT_NEEDS_PHONE_LOCK to "실력 측정은 휴대폰을 들고 달려야 해요",
             CADENCE_POSITION_NOTICE to "두는 곳에 따라 케이던스 값이 달라져요",
             WATCH_START to "워치에서 시작해 주세요",
             WATCH_START_WAIT to "워치 연결을 확인하고 있어요",

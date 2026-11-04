@@ -176,8 +176,8 @@ class CommonTypesTest {
 
         @Test
         fun `주간 빈도 범위와 알림 요일을 검사한다`() {
-            assertEquals(ValidationCodes.OUT_OF_RANGE, profile().copy(weeklyFrequency = 1).validate(2026).validationCode())
-            assertEquals(ValidationCodes.OUT_OF_RANGE, profile().copy(weeklyFrequency = 6).validate(2026).validationCode())
+            assertEquals(ValidationCodes.OUT_OF_RANGE, profile().copy(weeklyFrequency = 0).validate(2026).validationCode())
+            assertEquals(ValidationCodes.OUT_OF_RANGE, profile().copy(weeklyFrequency = 8).validate(2026).validationCode())
             assertEquals(
                 ValidationCodes.OUT_OF_RANGE,
                 profile().copy(notificationTime = LocalTime.of(7, 0), notificationDays = setOf(0)).validate(2026).validationCode(),

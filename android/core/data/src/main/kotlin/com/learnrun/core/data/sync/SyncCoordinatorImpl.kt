@@ -734,7 +734,7 @@ class SyncCoordinatorImpl(
         val restored = body.toDomain(user?.accountHint).getOrNull()
         // 아직 안 보낸 profile 변경이 있으면 로컬 값이 앞서 있으므로 revision만 받는다.
         if (restored != null && db.outboxDao().countByKind(OutboxKind.PROFILE) == 0) {
-            profiles.upsert(restored.profile.toEntity(restored.revision, restored.updatedAt))
+            profiles.upsert(restored.profile.toEntity(restored.revision, restored.updatedAt).keepingUnsentNotification(db, stored))
             user?.let { db.userDao().upsert(it.copy(nickname = restored.user.nickname)) }
         } else if (stored != null) {
             profiles.upsert(stored.copy(revision = body.profile.revision, updatedAt = body.profile.updatedAt))

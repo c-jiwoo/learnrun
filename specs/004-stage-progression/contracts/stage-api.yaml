@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Learn Run 004 스테이지 사다리·주간 안내 API
-  version: 1.0.0
+  version: 1.1.0
   description: >-
     001 공통 API에 더하는 004 전용 endpoint. 인증·오류 형식·멱등 규칙·상태 코드 의미는
     ../../001-foundation/contracts/openapi.yaml을 따른다. StageState·판정은 001의
@@ -203,7 +203,7 @@ components:
       properties:
         weekStart: {type: string, format: date}
         zoneId: {type: string, examples: [Asia/Seoul]}
-        weeklyFrequency: {type: integer, minimum: 2, maximum: 5}
+        weeklyFrequency: {type: integer, minimum: 1, maximum: 7}
         axis: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/StageAxis'}
         slotKinds: {type: array, minItems: 2, maxItems: 5, items: {$ref: '#/components/schemas/RunSlotKind'}}
         recognizedRunIds: {type: array, uniqueItems: true, items: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}}
@@ -215,7 +215,7 @@ components:
       properties:
         weekStart: {type: string, format: date}
         zoneId: {type: string, examples: [Asia/Seoul]}
-        weeklyFrequency: {type: integer, minimum: 2, maximum: 5}
+        weeklyFrequency: {type: integer, minimum: 1, maximum: 7}
         axis: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/StageAxis'}
         slotKinds: {type: array, minItems: 2, maxItems: 5, items: {$ref: '#/components/schemas/RunSlotKind'}}
         recognizedRunIds: {type: array, uniqueItems: true, items: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}}

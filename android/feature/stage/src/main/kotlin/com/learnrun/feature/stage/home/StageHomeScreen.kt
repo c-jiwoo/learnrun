@@ -4,6 +4,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
@@ -63,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
 import com.learnrun.core.designsystem.component.LocalNavIslandInset
 import com.learnrun.core.designsystem.component.diorama.StageIslandAnchor
 import com.learnrun.core.designsystem.component.diorama.StageIslandPick
@@ -168,9 +171,9 @@ fun StageHomeScreen(
     var sheetStage by rememberSaveable(current) { mutableStateOf<Int?>(null) }
     var mapOpen by rememberSaveable { mutableStateOf(false) }
     var offlineDismissed by rememberSaveable { mutableStateOf(false) }
-    val cardKind = homeCardKind(plan)
-    var cardDismissed by rememberSaveable(cardKind, current, plan.weekStart) { mutableStateOf(false) }
-    val card = cardKind?.takeUnless { cardDismissed }
+    val card = homeCardKind(plan)
+    // 접은 안내는 오른쪽 아래 토글 버튼으로 남겨 다시 펼칠 수 있다.
+    var cardMinimized by rememberSaveable(card, current, plan.weekStart) { mutableStateOf(false) }
     // 끌어서 볼 수 있는 마지막 단계. 이어지는 사다리는 30단계를 넘을 수 있어 다음 단계까지는 늘 포함한다.
     // 최고 단계에 닿아 다음 목표가 없으면 지금 단계까지다.
     val upper = if (plan.challenge is ChallengeAvailability.Available) max(LAST_STAGE, current + 1) else current
@@ -202,6 +205,7 @@ fun StageHomeScreen(
             flags = flags,
             progress = shownProgress,
             card = card,
+            cardMinimized = cardMinimized,
             sheetStage = sheetStage,
             browser = browser,
             offlinePendingUploads = offlinePendingUploads?.takeUnless { offlineDismissed },
@@ -210,7 +214,7 @@ fun StageHomeScreen(
             // 위 요약 카드: 다른 단계를 보는 중이면 지금 단계로 돌아가고, 지금 단계에 있으면 전체 여정을 연다.
             onSummaryClick = { if (browsing) browser.goTo(current) else mapOpen = true },
             onCloseSheet = { sheetStage = null },
-            onDismissCard = { cardDismissed = true },
+            onCardMinimizedChange = { cardMinimized = it },
             onDismissOffline = { offlineDismissed = true },
             onStartRun = onStartRun,
             reselectionContent = reselectionContent,
@@ -245,6 +249,7 @@ private fun HomeScene(
     flags: Map<Int, Int>,
     progress: HomeProgress,
     card: HomeCardKind?,
+    cardMinimized: Boolean,
     sheetStage: Int?,
     browser: StageBrowser,
     offlinePendingUploads: Int?,
@@ -252,7 +257,7 @@ private fun HomeScene(
     onStageTap: (Int) -> Unit,
     onSummaryClick: () -> Unit,
     onCloseSheet: () -> Unit,
-    onDismissCard: () -> Unit,
+    onCardMinimizedChange: (Boolean) -> Unit,
     onDismissOffline: () -> Unit,
     onStartRun: () -> Unit,
     reselectionContent: @Composable (() -> Unit)?,
@@ -263,6 +268,8 @@ private fun HomeScene(
     val current = plan.current()
     val spacing = LearnRunTheme.spacing
     val density = LocalDensity.current
+    // 이번 주 목표 달성은 012 카드가 있으면 그쪽이 그린다.
+    val statusCard = card?.takeUnless { it == HomeCardKind.WEEK_DONE && bottomCardContent != null }
     var topHeight by remember { mutableIntStateOf(0) }
     var bottomHeight by remember { mutableIntStateOf(0) }
     var headerHeight by remember { mutableIntStateOf(0) }
@@ -328,6 +335,10 @@ private fun HomeScene(
                     else -> 0.dp
                 }
             val fit = bottomBlock > 0.dp
+            // 안내를 접으면 토글 버튼이 아래 안내(없으면 하단 메뉴) 바로 위 오른쪽에 선다. 섬 띠를 그만큼 줄여 섬이 버튼에 가리지 않게 한다.
+            val toggleShown = statusCard != null && cardMinimized
+            val toggleBottom = (if (fit) bottomBlock else navInset) + spacing.sm
+            val toggleReserve = if (toggleShown) LearnRunTheme.sizes.roundButton + spacing.sm else 0.dp
             val selectedRole =
                 sheetStage?.let { stage ->
                     when (stage) {
@@ -342,7 +353,7 @@ private fun HomeScene(
                 (fullHeight - navInset - bandTop - StageIslandsDefaults.MinHeight - spacing.section)
                     .coerceIn((fullHeight - navInset) * BOTTOM_MIN_FRACTION, (fullHeight - navInset) * BOTTOM_MAX_FRACTION)
             // 추천 알약은 지금 단계를 보고 있고 멈춰 있을 때만 단다.
-            val pick = if (base == current && !moving) pickFor(plan, card) else null
+            val pick = if (base == current && !moving) pickFor(plan, card.takeUnless { statusCard != null && cardMinimized }) else null
             val stepPx = with(density) { motion.stageSwipeDistance.toPx() }
             val browseNext = stringResource(R.string.stage_home_browse_next)
             val browsePrevious = stringResource(R.string.stage_home_browse_previous)
@@ -355,8 +366,8 @@ private fun HomeScene(
                 bandTop = bandTop,
                 bandBottom =
                     when {
-                        fit -> fullHeight - bottomBlock - spacing.section
-                        navInset > 0.dp -> fullHeight - navInset
+                        fit -> fullHeight - bottomBlock - spacing.section - toggleReserve
+                        navInset > 0.dp -> fullHeight - navInset - toggleReserve
                         else -> Dp.Unspecified
                     },
                 pick = pick,
@@ -454,19 +465,36 @@ private fun HomeScene(
             ) {
                 if (isHomeVisible) LowerStageSuggestion(plan, onLowerStageSuggestionShown)
                 if (plan.reselectionRequired) reselectionContent?.invoke()
-                // 이번 주 목표 달성은 012 카드가 있으면 그쪽이 그린다.
-                if (card != null && !(card == HomeCardKind.WEEK_DONE && bottomCardContent != null)) {
+                if (statusCard != null && !cardMinimized) {
                     HomeStatusCard(
-                        kind = card,
+                        kind = statusCard,
                         plan = plan,
                         progress = progress,
-                        onDismiss = onDismissCard,
+                        onMinimize = { onCardMinimizedChange(true) },
                         onPickStage = onStageTap,
                         onStartRun = onStartRun,
-                        modifier = Modifier.enterUp(),
+                        modifier = Modifier.testTag("stage_home_card").enterUp(),
                     )
                 }
                 bottomCardContent?.invoke()
+            }
+
+            AnimatedVisibility(
+                visible = toggleShown,
+                enter = fadeIn(motion.enter.tween()) + scaleIn(motion.enter.tween()),
+                exit = fadeOut(motion.exit.tween()) + scaleOut(motion.exit.tween()),
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = spacing.screenHorizontal, bottom = toggleBottom)
+                        .graphicsLayer { alpha = bannerAlpha },
+            ) {
+                LearnRunRoundIconButton(
+                    icon = DesignR.drawable.ic_lucide_info,
+                    contentDescription = stringResource(R.string.stage_home_card_expand),
+                    onClick = { onCardMinimizedChange(false) },
+                    modifier = Modifier.testTag("stage_home_card_toggle"),
+                )
             }
 
             StageSheet(

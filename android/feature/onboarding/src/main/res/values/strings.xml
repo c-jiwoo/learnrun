@@ -82,7 +82,7 @@
     <string name="onboarding_goal_error_target_distance">기록 줄이기는 목표 거리를 꼭 정해 주세요</string>
     <string name="onboarding_goal_error_target_time">목표 기록은 1km당 2~15분이 되도록 넣어 주세요</string>
 
-    <!-- US3 주간 빈도 (FR-014·015, 초안 2~5회) -->
+    <!-- US3 주간 빈도 (FR-014·015, 1~7회) -->
     <string name="onboarding_frequency_title">일주일에 몇 번 달릴까요?</string>
     <string name="onboarding_frequency_description">일주일에 몇 번 달릴지 정해요.</string>
     <string name="onboarding_frequency_unit">주 %1$d회</string>
@@ -150,7 +150,7 @@
     <string name="settings_goal_flags">깃발 %1$d개</string>
     <string name="settings_goal_times">회</string>
     <string name="settings_goal_frequency_note">요일은 정하지 않아요. 그 주 안에 편한 날 달리면 돼요.</string>
-    <string name="settings_goal_measurement">실력 재기</string>
+    <string name="settings_goal_measurement">실력 측정</string>
     <string name="settings_goal_measurement_note">첫 측정과 같은 방식 · 마지막 %1$d월 %2$d일 %3$d분</string>
     <string name="settings_goal_notice_immediate">첫 측정 전이라 바꾸면 바로 적용돼요</string>
     <string name="settings_goal_pending_title">적용 예정</string>

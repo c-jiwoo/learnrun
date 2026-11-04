@@ -94,7 +94,8 @@ class StageDebugSessionTest {
                         check(!failRead) { "조회 실패" }
                     }
             }
-        session = StageDebugSession(storage, databases, clock, profiles, stages, runs, consents, outbox, onboarding, reader)
+        val legacyStages = StageRepositoryImpl(databases, outbox, clock, null, ids, consents)
+        session = StageDebugSession(storage, databases, clock, profiles, stages, legacyStages, runs, consents, outbox, onboarding, reader)
     }
 
     @After
@@ -107,6 +108,20 @@ class StageDebugSessionTest {
             context.deleteDatabase(UserDatabaseProvider.fileName(owner))
             namespaces.forEach { context.deleteDatabase(UserDatabaseProvider.fileName(owner, it)) }
             directory.delete()
+        }
+
+    // S15P31E104-424: 옛 001 샘플은 과거 주 안내가 없어 엔진 재계산이 Unavailable이었다. 모든 샘플이 테스트 공간에 들어가야 한다.
+    @Test
+    fun `엔진 기준 샘플과 판정이 정해진 옛 샘플 모두 테스트 공간에 넣는다`() =
+        runBlocking {
+            databases.open(owner)
+            val failures = mutableListOf<String>()
+            for (scenario in SampleScenario.entries) {
+                val result = runCatching { withTimeout(30_000) { session.seed(scenario, 42) } }
+                storage.currentNamespace?.let(namespaces::add)
+                result.exceptionOrNull()?.let { failures += "${scenario.name}: ${it.message}" }
+            }
+            assertTrue(failures.joinToString(" | "), failures.isEmpty())
         }
 
     @Test

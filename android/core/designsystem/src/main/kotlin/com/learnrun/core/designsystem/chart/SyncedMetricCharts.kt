@@ -159,8 +159,8 @@ fun SyncedMetricCharts(
                         }
                         Text(chart.title, style = typography.label, color = colors.textPrimary)
                         chart.subtitle?.let { Text(it, style = typography.caption, color = colors.textSecondary) }
-                        Spacer(Modifier.weight(1f))
-                        if (chart.hasValues) CursorValue(chart, cursor, selectionOnly)
+                        // 값 글자는 남은 폭의 끝에 붙여 그린다. 값이 없는 차트는 빈 자리만 둔다.
+                        if (chart.hasValues) CursorValue(chart, cursor, selectionOnly, Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
                     }
                     if (!selectionOnly) CursorInterruption(chart, cursor)
                     if (chart.hasValues) {
@@ -213,15 +213,16 @@ fun SyncedMetricCharts(
     }
 }
 
-// 커서 값 글자만 커서를 읽어 다시 그린다.
+// 커서 값 글자만 커서를 읽어 다시 그린다. 글자가 바뀌어도 측정·배치는 다시 하지 않는다(ChartCursorText).
 @Composable
 private fun CursorValue(
     chart: SyncedMetricChart,
     cursor: ChartCursorState,
     selectionOnly: Boolean,
+    modifier: Modifier,
 ) {
     val x = cursor.x
-    Text(
+    ChartCursorText(
         text =
             x?.let { at ->
                 if (chart.interruptions.any { at > it.start && at < it.end }) null else chart.valueAt(at)
@@ -229,7 +230,7 @@ private fun CursorValue(
         // 색 점이 있는 차트는 값을 그 색으로 크게 쓴다.
         style = if (chart.accent != null) LearnRunTheme.typography.numberMedium else LearnRunTheme.typography.label,
         color = chart.accent?.resolve(LearnRunTheme.colors) ?: LearnRunTheme.colors.textStrong,
-        modifier = Modifier.testTag(SyncedMetricChartsTestTags.value(chart.key)),
+        modifier = modifier.testTag(SyncedMetricChartsTestTags.value(chart.key)),
     )
 }
 

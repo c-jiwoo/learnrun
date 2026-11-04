@@ -4,11 +4,11 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.navigation.compose.rememberNavController
-import com.learnrun.app.settings.SettingsItem
-import com.learnrun.app.settings.SettingsTestTags
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.feature.records.navigation.RecordsDestinations
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -16,7 +16,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-// 003 T058: 설정 "목표·러닝"의 "실력 재기"와 나의 기록에서 재측정으로 들어가 005 측정 모드 시작 화면으로 이어 간다(FR-018).
+// 003 T058: 나의 기록의 "실력 측정"에서 재측정으로 들어가 005 측정 모드 시작 화면으로 이어 간다(FR-018).
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = android.app.Application::class)
 class ReassessEntryNavigationTest {
@@ -39,20 +39,18 @@ class ReassessEntryNavigationTest {
         }
     }
 
+    // 설정 목록에는 실력 측정 행이 없다. 설정에서는 운동 목표 화면 안의 카드로만 들어간다(GoalSettingsScreenTest가 카드를 확인한다).
     @Test
-    fun `설정의 실력 재기는 측정 모드 시작 화면으로 간다`() {
+    fun `설정 목록에는 실력 측정 행이 없다`() {
         setShell()
 
         composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.SETTINGS)).performClick()
-        composeRule.scrollAboveNavIsland(SettingsTestTags.item(SettingsItem.MEASUREMENT)).performClick()
-        composeRule.waitForIdle()
 
-        assertEquals(LearnRunRoutes.REASSESSMENT_START, currentRoute())
-        composeRule.onNodeWithTag("run_start_assessment_reassessment").assertIsDisplayed()
+        composeRule.onNodeWithText("실력 측정").assertDoesNotExist()
     }
 
     @Test
-    fun `나의 기록의 실력 재기도 측정 모드 시작 화면으로 간다`() {
+    fun `나의 기록의 실력 측정은 측정 모드 시작 화면으로 간다`() {
         setShell()
 
         composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.RECORDS)).performClick()
@@ -60,18 +58,19 @@ class ReassessEntryNavigationTest {
         composeRule.waitForIdle()
 
         assertEquals(LearnRunRoutes.REASSESSMENT_START, currentRoute())
+        composeRule.onNodeWithTag("run_start_assessment_reassessment").assertIsDisplayed()
     }
 
     @Test
-    fun `측정 모드 시작 화면에서 뒤로 가면 실력 재기 진입을 거치지 않고 설정으로 돌아간다`() {
+    fun `측정 모드 시작 화면에서 뒤로 가면 실력 측정 진입을 거치지 않고 나의 기록으로 돌아간다`() {
         setShell()
 
-        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.SETTINGS)).performClick()
-        composeRule.scrollAboveNavIsland(SettingsTestTags.item(SettingsItem.MEASUREMENT)).performClick()
+        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.RECORDS)).performClick()
+        composeRule.onNodeWithTag(NavigationTestTags.RECORDS_REASSESS).performClick()
         composeRule.waitForIdle()
         composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
         composeRule.waitForIdle()
 
-        assertEquals(LearnRunRoutes.SETTINGS, currentRoute())
+        assertEquals(RecordsDestinations.LIST, currentRoute())
     }
 }

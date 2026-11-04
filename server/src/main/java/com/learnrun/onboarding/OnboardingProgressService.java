@@ -44,8 +44,9 @@ public class OnboardingProgressService {
   /** 이전 서버가 WEIGHT 완료를 거절하던 코드. 지금은 내지 않고 계약 enum 호환용으로만 남긴다. */
   public static final String GOAL_AXIS_UNAVAILABLE = "GOAL_AXIS_UNAVAILABLE";
 
-  private static final int WEEKLY_FREQUENCY_MIN = 2;
-  private static final int WEEKLY_FREQUENCY_MAX = 5;
+  // 002 FR-014. 2026-11-03에 2~5에서 1~7로 넓혔다(001 계약 1.4.0, V41).
+  private static final int WEEKLY_FREQUENCY_MIN = 1;
+  private static final int WEEKLY_FREQUENCY_MAX = 7;
 
   private final OnboardingProgressRepository progresses;
   private final JdbcTemplate jdbc;
@@ -184,7 +185,7 @@ public class OnboardingProgressService {
     if (frequency != null
         && (frequency < WEEKLY_FREQUENCY_MIN || frequency > WEEKLY_FREQUENCY_MAX)) {
       throw new ValidationException(
-          "추천 주간 빈도는 2~5회예요.", Map.of("field", "progress.recommendedWeeklyFrequency"));
+          "추천 주간 빈도는 1~7회예요.", Map.of("field", "progress.recommendedWeeklyFrequency"));
     }
   }
 
