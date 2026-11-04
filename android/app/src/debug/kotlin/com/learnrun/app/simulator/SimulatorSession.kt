@@ -127,6 +127,11 @@ class SimulatorSession(
     private val reflect: ReflectSupport? = null,
     /** 시작한 엔진이 첫 가상 대기를 걸 때까지 기다리는 상한(실제 ms). 엔진 없는 테스트는 0이다. */
     private val engineWaiterMs: Long = ENGINE_WAITER_MS,
+    /**
+     * 이 run이 끝나도 본 앱이 결과 화면으로 가지 않게 한다(`ActiveRunSessionHolder.suppressFinished`). 테스트 공간 run은 끝나면
+     * 운영 DB로 돌아가 본 앱이 읽을 수 없다(015 Clarification). 엔진이 끝내는 즉시 달리기 화면이 결과로 가므로 시작할 때 걸어 둔다.
+     */
+    private val suppressFinished: (RunId) -> Unit = {},
 ) {
     enum class State { DISABLED, READY, PREPARING, RECOVERY_WAIT, PLAYING, PAUSED, COMPLETED, STOPPED, FAILED }
 
@@ -313,13 +318,22 @@ class SimulatorSession(
                     storage.enter(simulationId, fresh = true)
                     recovery?.mark(SimulatorRecovery.Marker(simulationId, scenario.scenarioId))
                     when (val restored = seeder.restore(scenario)) {
-                        is DomainResult.Failure -> return fail("초기 데이터를 복원하지 못했다: ${restored.error}")
-                        is DomainResult.Success -> scenario
+                        is DomainResult.Failure -> {
+                            return fail("초기 데이터를 복원하지 못했다: ${restored.error}")
+                        }
+
+                        is DomainResult.Success -> {
+                            // 테스트 DB에는 온보딩 행이 없어 실행 중 본 앱을 열면 온보딩으로 간다. 테스트 공간에서만 완료로 둔다.
+                            runCatching { seeder.markOnboarded(scenario) }
+                            scenario
+                        }
                     }
                 }
             }
         val userId = databases.currentUserId() ?: return fail("로그인한 계정이 없다")
         val runId = Id(UUID.randomUUID())
+        // 반영 모드는 운영 DB에 남으므로 결과 화면으로 가는 흐름을 그대로 둔다.
+        if (options.storageMode == StorageMode.TEST) suppressFinished(runId)
         val record =
             when (val decoded = SimulatorStart.record(prepared, runId, userId)) {
                 is DomainResult.Success -> choice.kind?.let { decoded.value.copy(kind = it) } ?: decoded.value
