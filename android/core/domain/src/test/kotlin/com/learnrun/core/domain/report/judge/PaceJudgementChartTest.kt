@@ -91,6 +91,38 @@ class PaceJudgementChartTest {
     }
 
     @Test
+    fun `러닝 끝 몇 초짜리 창은 그래프 점에서 빼고 판정에는 넣는다`() {
+        // 30분을 7:27로 달린 뒤 마지막 6초만 5:00으로 튀었다.
+        val legs = List(60) { Leg(30, 447.0) } + Leg(6, 300.0)
+        val tracking = ReportTracks.tracking(ReportTracks.route(RUN_START, legs)).copy(completed = true)
+        val chart = PaceJudgementChartBuilder.build(start, tracking, elevation = null)!!
+        val result = engine.evaluate(start, TrackingResult(tracking), fatigue = null, elevation = null, kind = RunKind.MAINTENANCE)
+
+        assertEquals(30, chart.points.size)
+        // 이웃 창의 3분 평균에는 6초 구간이 조금 섞이지만(판정 값과 같다) 5:00으로 튄 점은 없다.
+        assertTrue(chart.points.all { it.paceSecPerKm > 430.0 })
+        assertEquals(27 * 60_000L + 6_000L, result.judgedMs)
+    }
+
+    @Test
+    fun `선의 평균 길이는 새 규칙이 3분 옛 규칙이 1분이다`() {
+        assertEquals(3, chart { 447.0 }!!.smoothingMinutes)
+        assertEquals(
+            1,
+            PaceJudgementChartBuilder
+                .build(
+                    start,
+                    tracking {
+                        447.0
+                    },
+                    elevation = null,
+                    ruleVersion = "report-1.0.0",
+                )!!
+                .smoothingMinutes,
+        )
+    }
+
+    @Test
     fun `첫 측정과 목표 페이스 없는 기록은 그래프가 없다`() {
         val assessment = ReportStarts.start(RunKind.ASSESSMENT)
         val noTarget = ReportStarts.start(RunKind.MAINTENANCE, targetPace = null)

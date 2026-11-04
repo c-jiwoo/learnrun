@@ -76,12 +76,12 @@
     <string name="chart_pause_connection_hint">멈춘 구간은 선을 잇지 않아요</string>
     <string name="chart_notice_time">%1$s – %2$s · %3$d초</string>
     <string name="chart_unconnected_gap_hint">측정값이 없어 선을 잇지 않은 구간이에요</string>
-    <string name="pace_flow_line">3분 평균 페이스</string>
+    <string name="pace_flow_line">%d분 평균 페이스</string>
     <string name="pace_flow_trend">추세선</string>
     <string name="pace_flow_target">목표 페이스 범위</string>
     <string name="pace_flow_start_excluded">판정에서 뺀 출발 구간</string>
     <string name="pace_flow_minute">%d분</string>
-    <string name="pace_flow_description">이동 시간에 따른 3분 평균 페이스와 목표 페이스 범위</string>
+    <string name="pace_flow_description">이동 시간에 따른 %d분 평균 페이스와 목표 페이스 범위</string>
     <string name="pace_flow_summary_even">추세 %1$s → %2$s · 처음부터 끝까지 고르게 달렸어요</string>
     <string name="pace_flow_summary_slower">추세 %1$s → %2$s · 후반으로 갈수록 %3$d%% 느려졌어요</string>
     <string name="pace_flow_summary_faster">추세 %1$s → %2$s · 후반으로 갈수록 %3$d%% 빨라졌어요</string>

@@ -32,6 +32,7 @@ import kotlin.math.roundToInt
  * 판정 그래프 입력. x는 이동 시간(분), y는 페이스(초/km)다.
  *
  * @property points 판정에 쓴 이동 평균 페이스.
+ * @property smoothingMinutes 선의 이동 평균 길이(분). 범례에 "N분 평균 페이스"로 쓴다. 옛 규칙 기록은 1이다.
  * @property startExcludedUntilMinute 판정에서 뺀 출발 구간 끝. 없으면 null.
  * @property trend 추세선 시작·끝. 판정 구간이 짧으면 null.
  */
@@ -41,6 +42,7 @@ data class PaceFlowChartModel(
     val slowSecPerKm: Double,
     val startExcludedUntilMinute: Double? = null,
     val trend: Trend? = null,
+    val smoothingMinutes: Int = 3,
 ) {
     data class Trend(
         val startMinute: Double,
@@ -71,7 +73,7 @@ fun PaceFlowChart(
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
     val time = LocalTimeFormatter.current
-    val lineLabel = stringResource(R.string.pace_flow_line)
+    val lineLabel = stringResource(R.string.pace_flow_line, model.smoothingMinutes)
     val trendLabel = stringResource(R.string.pace_flow_trend)
     val minuteFormat = stringResource(R.string.pace_flow_minute)
     val series =
@@ -108,7 +110,7 @@ fun PaceFlowChart(
         }
         LineChart(
             series = series,
-            contentDescription = stringResource(R.string.pace_flow_description),
+            contentDescription = stringResource(R.string.pace_flow_description, model.smoothingMinutes),
             modifier = Modifier.fillMaxWidth().height(LearnRunTheme.sizes.chartHeight).testTag(PaceFlowChartTestTags.CHART),
             xAxis = ChartAxis(range = xRange, formatter = { minuteFormat.format(it.roundToInt()) }),
             yAxis = ChartAxis(range = yRange, formatter = time::pace, reversed = true),
