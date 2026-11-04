@@ -51,7 +51,7 @@ const val GOAL_CARD_SEEN_MILLIS = 1_000L
  * 연속 기록은 목표를 채운 순간 늘어난 값이다(FR-007). 알림이 켜져 있으면 이번 주 알림을 쉰다는 안내를 붙인다(FR-015).
  * 화면이 resumed이고 다른 화면이 덮고 있지 않은([LocalScreenCovered]) 상태로 [GOAL_CARD_SEEN_MILLIS] 동안 이어서 보였거나
  * 사용자가 닫으면 [onShown]을 한 번 불러 같은 주에 다시 띄우지 않게 한다. 기록 뒤 [StreakSummary.goalCardPending]이 꺼져도
- * 이번 방문(이 composition) 동안은 카드를 그대로 둔다. 닫기는 이번 방문에서 카드를 숨긴다.
+ * 이번 방문(이 composition) 동안은 카드를 그대로 둔다. 닫기는 이번 방문에서 카드를 숨기고, 숨긴 뒤 [onDismiss]를 부른다.
  * 모양은 004 홈 안내 카드(이번 주 목표 달성)와 같다: 상태 알약·닫기, 제목·설명, 이번 주 깃발.
  */
 @Composable
@@ -59,8 +59,8 @@ fun WeeklyGoalCard(
     summary: StreakSummary,
     reminderEnabled: Boolean,
     onShown: (LocalDate) -> Unit,
-    onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    onDismiss: () -> Unit = {},
 ) {
     val week = summary.thisWeekStart
     // 이번 방문에서 봤다고 기록한 주와 닫은 주. 다음 방문에는 새 composition이라 비어 있고, 그때는 goalCardPending만 본다.

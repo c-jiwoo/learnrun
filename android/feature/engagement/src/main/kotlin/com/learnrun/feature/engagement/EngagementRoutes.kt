@@ -34,7 +34,6 @@ fun WeeklyGoalCardRoute(
         summary = summary,
         reminderEnabled = reminderEnabled,
         onShown = viewModel::onGoalCardShown,
-        onDismiss = {},
         modifier = modifier,
     )
 }
