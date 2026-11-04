@@ -225,7 +225,7 @@ private fun DetailContent(
     LearnRunCard(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
         RecordsCardTitle("판정", Modifier.padding(bottom = spacing.xs))
         RecordsMessage(
-            "목표 페이스로 달린 시간 ${report?.inRangeTimeRatio?.let { "${InRangeRatioCalculator.displayPercent(it)}%" } ?: "측정 안 됨"}",
+            "목표 페이스를 지킨 시간 ${report?.inRangeTimeRatio?.let { "${InRangeRatioCalculator.displayPercent(it)}%" } ?: "측정 안 됨"}",
         )
         detail.verdict?.let { RecordsMessage(stringResource(R.string.record_verdict_line, stringResource(verdictTextRes(it)))) }
         promotionTextRes(detail.kind, detail.judgement.status, detail.judgement.promotionApplied)?.let {

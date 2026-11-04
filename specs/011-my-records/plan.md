@@ -40,7 +40,7 @@
 | II. spec·Jira 우선 | PASS | PASS | spec Jira 키 `S15P31E104-79`가 있는 011의 설계 단계다. 코드·Jira는 바꾸지 않는다. spec과 다른 점은 research.md에 임시 기본값과 담당 spec으로 남겼다. |
 | III. 브랜치·통합 | PASS | PASS | `core.hooksPath=.githooks`를 확인했다. git 쓰기는 하지 않았고 상위 최신 병합은 통합 전에 따로 확인한다. |
 | IV. 이름·커밋·MR 단위 | PASS | PASS | 001~012 plan 단일 MR은 사용자 지시(001 research §10)를 따른다. 구현 phase별 커밋·MR 규칙은 바꾸지 않는다. |
-| V. 한국 개발자의 글 | PASS | PASS | 설명은 한국어, 타입·경로·라이브러리는 영어 식별자로 쓴다. 화면 문구는 spec 문구("목표 페이스로 달린 시간" 등)를 그대로 쓴다. |
+| V. 한국 개발자의 글 | PASS | PASS | 설명은 한국어, 타입·경로·라이브러리는 영어 식별자로 쓴다. 화면 문구는 spec 문구("목표 페이스를 지킨 시간" 등)를 그대로 쓴다. |
 | 산출물 위치·범위 | PASS | PASS | `specs/011-my-records/` 안에만 썼다. spec은 분석 결과 반영(FR-017 판정 기준, US4 독립 테스트, Edge 주간 횟수 문장)만 고쳤다. |
 | 001 공통 결정 재사용 | PASS | PASS | 스택·동기화·식별자·달력 소속·동의 모델을 다시 정하지 않고 참조한다. 새 API는 001 schema를 `$ref`로 쓴다. |
 

@@ -54,6 +54,31 @@ class ReportConsistencyValidatorTest extends EmbeddedPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("report-1.1.0부터는 깊이 가드로 비율이 기준 이상이어도 실패를 받고, 통과 조건은 그대로 본다")
+  void depthGuardAllowsFailureFromRuleVersion() {
+    Report guarded = report(0.85, false).withRuleVersion("report-1.1.0");
+    Report newer = report(0.85, false).withRuleVersion("report-1.2.0");
+    Report older = report(0.85, false).withRuleVersion("report-1.0.1");
+
+    assertDoesNotThrow(() -> validator.check(maintenance, guarded));
+    assertDoesNotThrow(() -> validator.check(maintenance, newer));
+    assertInconsistent(() -> validator.check(maintenance, older));
+    // 통과는 여전히 비율 ≥ 0.70이어야 한다.
+    assertInconsistent(
+        () -> validator.check(maintenance, report(0.69, true).withRuleVersion("report-1.1.0")));
+    // 기록 도전도 실패는 받고, 실측 기록이 목표보다 느린 통과는 막는다.
+    assertDoesNotThrow(
+        () ->
+            validator.check(
+                challenge,
+                report(0.85, false)
+                    .withRuleVersion("report-1.1.0")
+                    .withTargetDistanceMeasurement(measurement(1_700_000))));
+    assertInconsistent(
+        () -> validator.check(challenge, report(0.85, true).withRuleVersion("report-1.1.0")));
+  }
+
+  @Test
   @DisplayName("기록 도전은 실측 기록이 있고 목표 기록 이하여야 통과다(FR-035)")
   void recordChallengeNeedsMeasurement() {
     Report noMeasurement = report(0.80, true).withTargetDistanceMeasurement(null);

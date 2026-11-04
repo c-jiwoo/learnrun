@@ -29,7 +29,7 @@ import java.lang.reflect.Modifier
 import java.time.Instant
 import java.time.ZoneId
 
-// T068: 카드에는 스테이지·달린 시간·"목표 페이스로 달린 시간 N%"·선택한 비교 문구만 얹는다(FR-029~FR-031, SC-008).
+// T068: 카드에는 스테이지·달린 시간·"목표 페이스를 지킨 시간 N%"·선택한 비교 문구만 얹는다(FR-029~FR-031, SC-008).
 class CardContentBuilderTest {
     private val seoul = ZoneId.of("Asia/Seoul")
     private val userId = id("6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b")

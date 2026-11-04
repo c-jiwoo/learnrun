@@ -40,7 +40,7 @@
 | II. spec·Jira 우선 | PASS | PASS | 기존 009 spec의 plan 단계다. 코드·Jira는 바꾸지 않는다. 2026-10-19 분석 결과로 spec 문구를 고쳤고 맞춘 내용과 남은 점은 [research.md](research.md) 14절에 남겼다. |
 | III. 브랜치·통합 | PASS | PASS | `core.hooksPath=.githooks` 확인. 통합 전 `origin/dev` 병합은 MR 단계에서 한다. |
 | IV. 이름·커밋·MR 단위 | PASS | PASS | 001~012 plan 단일 MR은 사용자 지시를 따른다. 구현 MR 단위는 바꾸지 않는다. |
-| V. 한국 개발자의 글 | PASS | PASS | 설명은 한국어, 타입·경로·키는 English 식별자다. 화면 문구는 "목표 페이스로 달린 시간"으로 통일했다. |
+| V. 한국 개발자의 글 | PASS | PASS | 설명은 한국어, 타입·경로·키는 English 식별자다. 화면 문구는 "목표 페이스를 지킨 시간"으로 통일했다. |
 | 산출물 위치·범위 | PASS | PASS | `specs/009-run-result-report/` 안에만 썼다. 001 엔티티는 참조하고, 새 서버 API만 OpenAPI로 두며 001 schema는 `$ref`로 재사용한다. |
 
 `.specify/extensions.yml`이 없어 전후 hook은 없다. 위반이 없어 Complexity Tracking은 두지 않는다.

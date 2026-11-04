@@ -23,7 +23,7 @@ data class CardContent(
     val stageNumber: Int?,
     // 달린 시간 표시값.
     val elapsedMs: Long,
-    // "목표 페이스로 달린 시간 N%"의 N(내림). null이면 그 줄을 뺀다.
+    // "목표 페이스를 지킨 시간 N%"의 N(내림). null이면 그 줄을 뺀다.
     val inRangeRatioPercent: Int?,
     // 011 RC-07 문구. 사용자가 켰을 때만.
     val comparisonText: String?,

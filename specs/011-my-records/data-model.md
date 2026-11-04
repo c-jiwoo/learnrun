@@ -112,7 +112,7 @@
 - `startConditions`: 당시 축·현재 스테이지·선택 스테이지·도전 대상·목표(001 snapshot). 현재 stage로 바꾸지 않는다.
 - `distance`, `elapsedMs`, `movingMs`, `averagePace?`, `splits`(1km·잔여), `stepCount?`, `cadence?`(RunCadenceSummary, 없으면 "측정 안 됨"), `calories: {kcal?, weightSource}`("추정" 표시).
 - `durationAxis?`: 이어 달리는 시간 축이면 `{movingMs, maxContinuousMovingMs?, durationGoalAchieved?}`. 과거 null은 "정보 없음".
-- `inRangeTimeRatio?`("목표 페이스로 달린 시간"), `passed?`, `judgementStatus`, `promotionApplied`, `perceivedExertion?`.
+- `inRangeTimeRatio?`("목표 페이스를 지킨 시간"), `passed?`, `judgementStatus`, `promotionApplied`, `perceivedExertion?`.
 - `verdict?`: 7.1과 같은 규칙으로 고른 판정. 상세 머리 배지와 판정 카드의 "판정" 줄에 쓴다. 인터벌은 001 tracking의 `intervalSummary.passed`를 읽는다.
 - 승급 줄: 004 판정과 섞지 않고 `promotionApplied`를 따로 보인다. 기록 도전은 "승급함"·"승급 안 함"(004 판정 `PENDING`이면 줄 없음), 그 밖의 run은 "승급 대상 아님"이다.
 - `targetDistance?`: `CALCULATING`(report 없음) / `MEASURED(movingMs)` / `INCOMPLETE`(report 있고 실측 행 없음).

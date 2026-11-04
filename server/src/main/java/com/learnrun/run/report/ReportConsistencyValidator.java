@@ -26,6 +26,8 @@ import org.springframework.stereotype.Component;
  *   <li>비율 null(짧은 기록·판정 시간 0): 통과도 null.
  *   <li>비율과 통과가 모두 있으면 통과 = 비율 ≥ 0.70. RECORD 축 기록 도전은 공통 설정이 true일 때만 실측 기록과 목표 기록 조건도
  *       검사한다(FR-035). false일 때는 앱과 같이 비율만 검사한다.
+ *   <li>{@value #DEPTH_GUARD_SINCE}부터는 깊이 가드(009 FR-003) 때문에 비율이 0.70 이상이어도 실패일 수 있다. 서버에는 가드를 다시
+ *       계산할 1분 창이 없으므로, 이 버전부터는 통과일 때만 위 조건을 보고 실패는 받는다.
  * </ul>
  *
  * 통과가 아직 null이면(판정 전 보충) 비율만 있어도 받는다.
@@ -39,6 +41,9 @@ public class ReportConsistencyValidator {
   public static final double PASS_RATIO = 0.70;
 
   public static final String REASON = "REPORT_INCONSISTENT";
+
+  /** 깊이 가드가 들어간 report 규칙 버전. 이 버전 이상이면 비율이 기준 이상이어도 실패를 받는다. */
+  public static final String DEPTH_GUARD_SINCE = "report-1.1.0";
 
   private final ReportValidationRules rules;
 
@@ -83,8 +88,9 @@ public class ReportConsistencyValidator {
       return issues;
     }
     boolean ratioPassed = ratio >= PASS_RATIO;
+    boolean failureAllowed = !passed && hasDepthGuard(report.ruleVersion());
     if (!isRecordChallenge(start) || !rules.recordChallengeRequiresTargetTime()) {
-      if (passed != ratioPassed) {
+      if (passed != ratioPassed && !failureAllowed) {
         issues.add("payload.passed must equal inRangeTimeRatio >= " + PASS_RATIO);
       }
       return issues;
@@ -94,13 +100,38 @@ public class ReportConsistencyValidator {
     Long targetTimeMs = goal == null ? null : goal.targetTimeMs();
     boolean timeMet =
         measured != null && (targetTimeMs == null || measured.movingMs() <= targetTimeMs);
-    if (passed != (ratioPassed && timeMet)) {
+    if (passed != (ratioPassed && timeMet) && !failureAllowed) {
       issues.add(
           "payload.passed must equal inRangeTimeRatio >= "
               + PASS_RATIO
               + " and targetDistanceMeasurement.movingMs <= start.challengeGoal.targetTimeMs");
     }
     return issues;
+  }
+
+  /** {@code report-MAJOR.MINOR.PATCH}가 {@link #DEPTH_GUARD_SINCE} 이상인지. 형식이 다르면 옛 규칙으로 본다. */
+  static boolean hasDepthGuard(String ruleVersion) {
+    int[] version = parse(ruleVersion);
+    int[] since = parse(DEPTH_GUARD_SINCE);
+    if (version == null) {
+      return false;
+    }
+    for (int i = 0; i < 3; i++) {
+      if (version[i] != since[i]) {
+        return version[i] > since[i];
+      }
+    }
+    return true;
+  }
+
+  private static int[] parse(String ruleVersion) {
+    if (ruleVersion == null || !ruleVersion.matches("report-[0-9]+[.][0-9]+[.][0-9]+")) {
+      return null;
+    }
+    String[] parts = ruleVersion.substring("report-".length()).split("[.]");
+    return new int[] {
+      Integer.parseInt(parts[0]), Integer.parseInt(parts[1]), Integer.parseInt(parts[2])
+    };
   }
 
   private static boolean isRecordChallenge(RunStart start) {

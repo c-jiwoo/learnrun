@@ -289,6 +289,19 @@ class ResultViewModelTest {
             assertEquals(Verdict.PASSED, vm.ready().header.verdict)
             assertEquals(88, vm.ready().header.ratioPercent)
             assertEquals(70, vm.ready().header.thresholdPercent)
+            assertEquals(false, vm.ready().header.paceCollapsed)
+        }
+
+    @Test
+    fun `비율이 기준 이상인데 실패면 후반 페이스 줄을 보이고 기준 미만 실패는 보이지 않는다`() =
+        runTest(dispatcher) {
+            runs.value = record(report = report(ratio = 0.85, passed = false))
+            val vm = viewModel()
+            assertEquals(Verdict.FAILED, vm.ready().header.verdict)
+            assertEquals(true, vm.ready().header.paceCollapsed)
+
+            runs.value = record(report = report(ratio = 0.6, passed = false))
+            assertEquals(false, vm.ready().header.paceCollapsed)
         }
 
     @Test
