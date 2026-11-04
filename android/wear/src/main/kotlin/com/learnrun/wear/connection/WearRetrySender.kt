@@ -1,5 +1,6 @@
 package com.learnrun.wear.connection
 
+import com.learnrun.core.data.watch.WatchLatencyTrace
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.watch.WatchLivePacket
 import com.learnrun.core.domain.watch.WatchMessage
@@ -21,10 +22,12 @@ import java.util.concurrent.ConcurrentHashMap
  * - phone은 종료 기록에 저장한 뒤에야 ACK하므로 달리는 동안 보낸 packet은 모두 미확인이다. 측정 중인 run([streaming])은
  *   보내기에 실패한 packet만 다시 보내고, 이미 phone에 간 packet은 측정이 끝난 뒤에만 다시 보낸다.
  * - phone 누적 ACK([onAck])를 받으면 그 seq까지 버퍼에서 지운다. 이미 받은 packet을 다시 보내도 phone이 seq로 거른다.
+ * - 재전송 묶음의 시작·끝을 [trace]에 남긴다. 실시간 보내기 줄 안에서 부른 재전송이 live packet을 얼마나 붙잡는지 본다.
  */
 class WearRetrySender(
     private val outbox: WearPhoneOutbox,
     private val store: BufferedWatchSampleStore,
+    private val trace: WatchLatencyTrace = WatchLatencyTrace.None,
 ) {
     private val mutex = Mutex()
     private val unsent = ConcurrentHashMap.newKeySet<Pair<RunId, Long>>()
@@ -50,46 +53,76 @@ class WearRetrySender(
             disconnected = true
             return
         }
-        if (disconnected) flush(streaming = packet.runId)
+        if (disconnected) flush(setOf(packet.runId), inLive = true)
     }
 
     /** 남은 packet을 다시 보낸다. [streaming] run은 보내기에 실패했던 packet만 보낸다. 보낸 개수를 돌려준다. */
     suspend fun flush(streaming: RunId? = null): Int = flush(setOfNotNull(streaming))
 
     /** [sending] run(측정 중이거나 끝난 뒤 남은 샘플을 아직 보내는 run)은 보내기에 실패했던 packet만 다시 보낸다. */
-    suspend fun flush(sending: Set<RunId>): Int =
-        mutex.withLock {
-            disconnected = false
-            val runs =
-                store
-                    .pending()
-                    .filter { it.runId !in sending || it.key() in unsent }
-                    .groupBy { it.runId }
-                    .values
-                    .toList()
-            if (runs.isEmpty()) return@withLock 0
-            val queue = ArrayDeque<Pair<Int, Iterator<WatchLivePacket>>>()
-            val start = nextRunIndex % runs.size
-            runs.indices.forEach { offset ->
-                val index = (start + offset) % runs.size
-                queue.addLast(index to runs[index].iterator())
-            }
-            var sent = 0
-            while (sent < RETRY_BATCH_SIZE && queue.isNotEmpty()) {
-                val (index, packets) = queue.removeFirst()
-                val packet = packets.next()
-                if (!trySend(packet)) {
-                    disconnected = true
-                    return@withLock sent
-                }
-                unsent -= packet.key()
-                // run 개수가 묶음 크기보다 많아도 다음 flush는 아직 차례가 오지 않은 run부터 시작한다.
-                nextRunIndex = (index + 1) % runs.size
-                sent++
-                if (packets.hasNext()) queue.addLast(index to packets)
-            }
-            sent
+    suspend fun flush(sending: Set<RunId>): Int = flush(sending, inLive = false)
+
+    private suspend fun flush(
+        sending: Set<RunId>,
+        inLive: Boolean,
+    ): Int = mutex.withLock { flushLocked(sending, inLive) }
+
+    private suspend fun flushLocked(
+        sending: Set<RunId>,
+        inLive: Boolean,
+    ): Int {
+        disconnected = false
+        val runs =
+            store
+                .pending()
+                .filter { it.runId !in sending || it.key() in unsent }
+                .groupBy { it.runId }
+                .values
+                .toList()
+        if (runs.isEmpty()) return 0
+        // 보낼 packet이 있을 때만 남긴다. 취소·예외로 끝나도 끝 줄을 남겨 묶음이 live packet을 붙잡은 시간을 잴 수 있게 한다.
+        trace.retryStarted(inLive)
+        var sent = 0
+        var result = "error"
+        try {
+            result = sendBatch(runs) { sent++ }
+        } catch (cancelled: CancellationException) {
+            result = "cancelled"
+            throw cancelled
+        } finally {
+            trace.retryFinished(inLive, sent, result)
         }
+        return sent
+    }
+
+    // 묶음을 보내고 결과를 돌려준다. packet 하나를 보낼 때마다 [onSent]를 부른다. 보내기에 실패하면 거기서 멈추고 failed다.
+    private suspend fun sendBatch(
+        runs: List<List<WatchLivePacket>>,
+        onSent: () -> Unit,
+    ): String {
+        val queue = ArrayDeque<Pair<Int, Iterator<WatchLivePacket>>>()
+        val start = nextRunIndex % runs.size
+        runs.indices.forEach { offset ->
+            val index = (start + offset) % runs.size
+            queue.addLast(index to runs[index].iterator())
+        }
+        var sent = 0
+        while (sent < RETRY_BATCH_SIZE && queue.isNotEmpty()) {
+            val (index, packets) = queue.removeFirst()
+            val packet = packets.next()
+            if (!trySend(packet)) {
+                disconnected = true
+                return "failed"
+            }
+            unsent -= packet.key()
+            // run 개수가 묶음 크기보다 많아도 다음 flush는 아직 차례가 오지 않은 run부터 시작한다.
+            nextRunIndex = (index + 1) % runs.size
+            sent++
+            onSent()
+            if (packets.hasNext()) queue.addLast(index to packets)
+        }
+        return "ok"
+    }
 
     fun hasPending(): Boolean = store.hasPending()
 

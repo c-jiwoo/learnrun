@@ -66,6 +66,10 @@ debug 빌드(`fakeDebug`·`serverDebug`)만 logcat `WatchLatency` 태그에 남�
 
 | 기기 | 줄 | 형식 | 뜻 |
 | --- | --- | --- | --- |
+| 워치 | `collect` | `collect run=<runId> seq=<n> kind=<hr\|cadence> sampleMs=<워치 표본 시각> collectMs=<표본에 seq를 붙인 시각> hsWaitMs=<collectMs-sampleMs>` | Health Services가 표본을 앱에 넘길 때까지(S15P31E104-429) |
+| 워치 | `retry` | `retry start inLive=<true\|false> atMs=<시각>`, `retry end inLive=<…> sent=<보낸 수> result=<ok\|failed\|cancelled\|error> atMs=<시각>` | 재전송 묶음. 보낼 packet이 없으면 남기지 않는다. `inLive=true`는 실시간 보내기 줄 안에서 부른 것이라 그동안 live packet이 기다린다. `failed`는 보내기 실패로 멈춘 것이다 |
+| 워치 | `hs_batching` | `hs_batching standalone=<true\|false> heartRate5s=<true\|false> atMs=<시각>` | 운동을 시작하며 심박 5초 배치를 요청했는지(기기가 지원할 때만 요청) |
+| 워치 | `screen` | `screen visible=<true\|false> atMs=<시각>` | 워치 앱 화면이 보이거나 가려진 때 |
 | 워치 | `send` | `send run=<runId> seq=<n> sampleMs=<워치 표본 시각> sendMs=<워치 송신 시각> waitMs=<sendMs-sampleMs>` | 측정부터 Data Layer에 넘길 때까지 |
 | phone | `open` | `open run=<runId> offsetMs=<워치-phone 시각 차> rttMs=<시각 보정 왕복 지연>` | run 시작·재연결 때 한 번. 보정 오차 상한은 `rttMs/2` |
 | phone | `recv` | `recv run=<runId> seq=<n> sampleMs=<phone 시각으로 보정한 표본 시각> recvMs=<phone 수신 시각> delayMs=<recvMs-sampleMs>` | 처음 반영한 packet만. 중복 seq·닫힌 run은 남기지 않는다 |
@@ -82,6 +86,14 @@ SC-002는 워치가 보낸 표본(`send` seq) 가운데 phone `recv`의 `delayMs
 ```bash
 python3 -c "import re;s={m for m in re.findall(r'^send .*seq=(\d+)',open('watch.log').read(),re.M)};d=dict(re.findall(r'^recv .*seq=(\d+) .*delayMs=(-?\d+)',open('phone.log').read(),re.M));ok=sum(1 for q in s if q in d and int(d[q])<=5000);print(f'표본 {len(s)}, 5초 안 {ok} ({100*ok/len(s):.1f}%)')"
 ```
+
+`send` seq에는 심박과 케이던스 표본이 섞여 있다. 심박만 세려면 워치 `collect`의 `kind=hr` seq만 남긴다.
+
+```bash
+python3 -c "import re;w=open('watch.log').read();s=set(re.findall(r'^collect .*seq=(\d+) kind=hr',w,re.M));d=dict(re.findall(r'^recv .*seq=(\d+) .*delayMs=(-?\d+)',open('phone.log').read(),re.M));ok=sum(1 for q in s if q in d and int(d[q])<=5000);print(f'심박 표본 {len(s)}, 5초 안 {ok} ({100*ok/len(s):.1f}%)')"
+```
+
+워치가 표본을 붙잡은 곳은 같은 seq의 워치 줄로 가른다(S15P31E104-429). `hsWaitMs`가 크면 Health Services가 늦게 넘긴 것(배치)이고, `collect`는 제때인데 `send`가 늦으면 보내기 줄이 막힌 것이다. 보내기 줄이 막혔으면 그 사이 `retry inLive=true` 묶음이 있었는지 본다. `hs_batching` 줄의 `heartRate5s`로 심박 5초 배치를 요청했는지도 확인한다. 케이던스는 늘 기본 배치다.
 
 `delayMs`에는 시각 보정 오차가 섞인다. SC-003은 `open` 줄의 `rttMs/2`(보정 오차 상한)에 경로 점 간격(1초)의 절반을 더한 값이 2,000ms 안인지로 본다. `rttMs/2`가 1,500ms를 넘는 run은 SC-003 미달로 적는다.
 

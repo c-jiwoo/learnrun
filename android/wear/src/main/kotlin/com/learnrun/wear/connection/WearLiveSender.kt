@@ -17,7 +17,8 @@ import kotlinx.coroutines.launch
  * - 시각은 워치 단조 시각 그대로 보내고 보정은 phone이 한다.
  * - 받은 샘플은 바로 버퍼에 남기고([WearRetrySender.store]) 보내기는 따로 이어 간다. 보내기가 느리거나 중간에 멈춰도
  *   버퍼에 남은 packet은 재전송이 보낸다. 보내기가 실패해도(연결 끊김) 측정을 멈추지 않는다.
- * - 보내기를 마친 packet마다 [trace]에 송신 시점을 남긴다(실기기 지연 측정, T052).
+ * - 보내기를 마친 packet마다 [trace]에 송신 시점을 남긴다(실기기 지연 측정, T052). 표본을 받아 seq를 붙인 시점도 남겨
+ *   Health Services가 늦게 넘긴 것인지 보내기 줄이 막힌 것인지 가른다(S15P31E104-429).
  * - [samples]가 끝나면 남은 packet을 다 보낸 뒤 돌아온다.
  */
 class WearLiveSender(
@@ -47,6 +48,7 @@ class WearLiveSender(
                         heartRateBpm = sample.heartRateBpm,
                         trusted = sample.trusted,
                     )
+                trace.collected(runId, packet.seq, packet.watchElapsedRealtimeNanos, heartRate = packet.heartRateBpm != null)
                 sender.store(packet)
                 pending.send(packet)
             }

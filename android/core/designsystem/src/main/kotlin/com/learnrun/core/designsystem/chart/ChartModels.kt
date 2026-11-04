@@ -133,6 +133,9 @@ data class ChartYBand(
 
 object ChartSemantics {
     val YReversed = SemanticsPropertyKey<Boolean>("ChartYReversed")
+
+    /** y축에 그린 글자. 범위 최소·가운데·최대 순서다. */
+    val YAxisLabels = SemanticsPropertyKey<List<String>>("ChartYAxisLabels")
     val PointCount = SemanticsPropertyKey<Int>("ChartPointCount")
     val SegmentCount = SemanticsPropertyKey<Int>("ChartSegmentCount")
     val BarCount = SemanticsPropertyKey<Int>("ChartBarCount")
