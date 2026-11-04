@@ -86,8 +86,8 @@ class RunEngineStationaryShakeTest {
             assertTrue(frames.drop(RUN_SECONDS.toInt() + 30).all { it.currentPace == null })
         }
 
-    @Test
     // 바꾸기 전에는 멈춤이 확정되기 전 몇 초 동안의 흔들림이 거리에 들어갔다(약 15m).
+    @Test
     fun `흔들지 않고 서 있으면 멈춤이고 멈추기 전 몇 초의 흔들림도 거리에 넣지 않는다`() =
         runTest(UnconfinedTestDispatcher()) {
             val h = EngineHarness(TrackingStarts.maintenance25Min(autoPause = true), backgroundScope)
@@ -117,7 +117,9 @@ class RunEngineStationaryShakeTest {
                     fix(second, north, 0.0, if (spike) 8.0 else runSpeed, speedAccuracy = if (spike) 3.0 else 0.3),
                 )
                 h.engine.tick()
-                paces += h.holder.snapshot.value!!.currentPaceSecPerKm
+                paces +=
+                    h.holder.snapshot.value!!
+                        .currentPaceSecPerKm
             }
 
             // 10km/h는 6:00/km다. 튀는 값이 섞이면 4분대까지 빨라진다.
