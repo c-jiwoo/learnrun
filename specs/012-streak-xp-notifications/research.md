@@ -171,11 +171,12 @@ XP 표는 `shared/engagement/xp-rules.json`(version `1.0.0`) 하나를 앱·서�
 
 - **Decision**: 012가 `HomeEngagementBar`(누적 XP, "N주 연속")와 `WeeklyGoalCard`를 제공하고 004 `StageHomeScreen`이 slot으로 넣는다. 숫자는 011 상단과 같은 `XpRepository.observeTotal()`·`StreakRepository.observe()`를 읽는다(FR-005·FR-011).
   - 카드 표시 조건: `StreakSummary.thisWeekCompleted >= thisWeekFrequency`이고 `streak_state.goalCardShownWeek != thisWeekStart`.
-  - 카드를 처음 그린 순간 `goalCardShownWeek = thisWeekStart`를 저장한다. 닫기는 화면에서만 숨기고, 다시 홈에 와도 같은 주에는 띄우지 않는다. 주간 목표를 넘긴 추가 러닝으로 다시 띄우지 않는다.
+  - 카드가 실제로 보였을 때 `goalCardShownWeek = thisWeekStart`를 저장한다. 보였다는 기준은 홈 backstack entry가 RESUMED(맨 위 화면이고 앱이 앞)이고 `LocalScreenCovered`가 false(재동의·확인 중 화면이 덮지 않음)인 상태로 카드가 1초(`GOAL_CARD_SEEN_MILLIS`) 이어서 그려졌거나, 사용자가 닫기를 누른 때다. 저장 뒤 `goalCardPending`이 false가 돼도 그 composition(이번 홈 방문) 동안은 카드를 남기고, 닫기는 이번 방문에서만 숨긴다. 다시 홈에 와도 같은 주에는 띄우지 않는다. 주간 목표를 넘긴 추가 러닝으로 다시 띄우지 않는다.
+  - 2026-11-04 실기기 확인(verification 12a, S15P31E104-430)에서 처음 그린 순간 저장하던 방식은 재동의 화면에 덮인 홈에서도 저장돼 카드가 한 번도 안 보이고 바로 사라졌다. 그래서 위 기준으로 바꿨다.
   - 문구: 제목 "이번 주 목표를 채웠어요", 본문 "연속 {N}주가 됐어요"(FR-007로 늘어난 값). 알림이 켜져 있으면 "이번 주 러닝 알림은 쉬어요"를 붙인다. 진행 칩은 004 완료 수/주간 빈도.
   - `goalCardShownWeek`는 Room 전용이다. 기기를 바꾸면 그 주에 한 번 더 보일 수 있다.
 - **Rationale**: spec FR-025, 시안 194:2. 홈은 004 소유 화면이라 012는 컴포넌트만 내놓는다. 표시 여부를 서버에 올릴 만큼의 이득은 없다.
-- **Alternatives considered**: 카드를 닫을 때만 기록하는 방식은 닫지 않고 앱을 나가면 다시 보여 "한 번만"을 어긴다. 서버 동기화는 새 필드·API가 필요하다.
+- **Alternatives considered**: 카드를 닫을 때만 기록하는 방식은 닫지 않고 앱을 나가면 다시 보여 "한 번만"을 어긴다. 처음 그릴 때 기록하는 방식은 덮인 화면에서도 기록돼 사용자가 못 본 채 끝난다. 화면 영역 가시성(`onVisibilityChanged`)은 같은 composition의 다른 화면이 위를 덮는 경우를 알지 못한다. 서버 동기화는 새 필드·API가 필요하다.
 
 ## R18. 알림 미리보기 "이렇게 와요"
 
