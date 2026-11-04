@@ -32,6 +32,7 @@ import com.learnrun.core.simulator.scenario.ScenarioParseResult
 import com.learnrun.core.simulator.scenario.ScenarioResources
 import com.learnrun.feature.tracking.audio.VoiceGuidanceQueue
 import com.learnrun.feature.tracking.di.FatigueSignals
+import com.learnrun.feature.tracking.engine.ActiveRunSessionHolder
 import com.learnrun.feature.tracking.engine.RunSessionControllerImpl
 import dagger.Module
 import dagger.Provides
@@ -85,6 +86,7 @@ object SimulatorModule {
         backup: OperationalBackup,
         profiles: ProfileRepository,
         plans: TodayRunPlanReader,
+        holder: ActiveRunSessionHolder,
     ): SimulatorSession =
         SimulatorSession(
             storage,
@@ -111,6 +113,7 @@ object SimulatorModule {
                     profiles = profiles,
                     plans = plans,
                 ),
+            suppressFinished = holder::suppressFinished,
         )
 
     /** 반영 모드 백업(T103). 시뮬레이터 실행 상태는 SimulatorSession이 막고, 여기서는 본 앱 달리기와 테스트 저장 공간만 본다. */

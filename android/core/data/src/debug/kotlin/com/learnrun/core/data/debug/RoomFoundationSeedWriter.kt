@@ -4,6 +4,7 @@ import com.learnrun.core.data.db.LearnRunDatabase
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.db.mapper.toEntity
 import com.learnrun.core.data.engagement.room.RunArrivalEntity
+import com.learnrun.core.data.onboarding.toEntity
 import com.learnrun.core.data.repository.transact
 import com.learnrun.core.data.repository.write
 import com.learnrun.core.data.stage.room.toEntity
@@ -17,6 +18,8 @@ import com.learnrun.core.domain.model.consent.ConsentRecord
 import com.learnrun.core.domain.model.stage.LadderReplacementHistory
 import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.StageState
+import com.learnrun.core.domain.onboarding.OnboardingProgress
+import com.learnrun.core.domain.onboarding.OnboardingStep
 import com.learnrun.core.domain.stage.model.StageLadder
 import com.learnrun.core.domain.stage.model.WeeklyRunGuide
 import com.learnrun.core.fixtures.FoundationSeedWriter
@@ -92,6 +95,21 @@ class RoomFoundationSeedWriter(
     override suspend fun putRunArrivals(arrivals: Map<RunId, Instant>) =
         seed { db, _ ->
             arrivals.forEach { (runId, at) -> db.runArrivalDao().insertIfAbsent(RunArrivalEntity(runId.toString(), at)) }
+        }
+
+    /**
+     * 015 시뮬레이터 테스트 저장 공간 전용. 온보딩 완료 행만 넣는다. 테스트 공간은 네트워크로 나가지 않으므로 outbox는 만들지 않는다.
+     * 반영 모드(운영 계정)에서는 부르지 않는다.
+     */
+    suspend fun putOnboardingCompleted(at: Instant) =
+        seed { db, userId ->
+            val dao = db.onboardingProgressDao()
+            val stored = dao.get(userId.toString())
+            val done =
+                OnboardingProgress
+                    .start(userId, at)
+                    .copy(lastSavedStep = OnboardingStep.COMPLETED, lastSavedAt = at, completedAt = at)
+            dao.upsert(done.toEntity(stored))
         }
 
     private suspend fun seed(block: suspend (LearnRunDatabase, Id) -> Unit) {
