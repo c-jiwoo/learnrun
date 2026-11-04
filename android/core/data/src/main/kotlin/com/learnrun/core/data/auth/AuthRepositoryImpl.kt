@@ -87,7 +87,8 @@ class AuthRepositoryImpl(
     private val logoutHooks: List<LogoutHook> = emptyList(),
     // 기록 초기화 진행 중 표시와 계정별 마지막 초기화 시각(US7).
     private val resetMarkers: DataResetMarkers = InMemoryDataResetMarkers(),
-) : AuthRepository {
+) : AuthRepository,
+    StoredAccountOpener {
     private val mutex = Mutex()
     private val restoreState = MutableStateFlow<RestoreStatus>(RestoreStatus.Idle)
 
@@ -182,6 +183,19 @@ class AuthRepositoryImpl(
             databases.open(tokens.userId)
             restoreJob = scope.launch { resumeRestore(tokens.userId, tokens.accountHint) }
             Session(tokens.userId, tokens.accountHint)
+        }
+
+    /**
+     * receiver가 화면 없이 계정 DB를 연다([StoredAccountOpener]). 로그인·로그아웃·삭제·초기화와 같은 [mutex]를 잡아,
+     * 로그아웃이 DB를 잠근 뒤에 다시 열거나 화면의 [resumeSession]과 DB를 두 번 여는 일이 없게 한다.
+     * 초기화 응답을 기다리는 계정은 열지 않는다. 지워야 할 기록이라 화면의 [resumeSession]이 먼저 지우고 다시 받는다.
+     */
+    override suspend fun openStoredAccount(): Boolean =
+        mutex.withLock {
+            val tokens = tokenStore.read() ?: return@withLock false
+            if (resetMarkers.isResetPending(tokens.userId)) return@withLock false
+            databases.open(tokens.userId)
+            true
         }
 
     private suspend fun resumeRestore(
