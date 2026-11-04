@@ -1,5 +1,6 @@
 package com.learnrun.feature.report
 
+import com.learnrun.core.designsystem.chart.PaceFlowChartModel
 import com.learnrun.core.designsystem.route.RouteMapData
 import com.learnrun.core.designsystem.route.RouteSample
 import com.learnrun.core.domain.model.Axis
@@ -15,11 +16,13 @@ import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.run.TrackingEndReason
 import com.learnrun.core.domain.report.ReportDetail
 import com.learnrun.core.domain.report.ReportRuleSet
+import com.learnrun.core.domain.report.ReportRules
 import com.learnrun.core.domain.report.ShortRunPolicy
 import com.learnrun.core.domain.report.ShortRunRules
 import com.learnrun.core.domain.report.card.CardContent
 import com.learnrun.core.domain.report.card.CardContentBuilder
 import com.learnrun.core.domain.report.coaching.ReportPhrases
+import com.learnrun.core.domain.report.judge.PaceJudgementChartBuilder
 import com.learnrun.core.domain.report.slot.AiFeedbackSlot
 import com.learnrun.core.domain.report.slot.FatigueSectionModel
 import com.learnrun.core.domain.report.slot.IntervalSectionMapper
@@ -28,6 +31,7 @@ import com.learnrun.core.domain.report.slot.ResultSlot
 import com.learnrun.core.domain.report.slot.SlotModel
 import com.learnrun.core.domain.report.slot.XpBadge
 import com.learnrun.core.domain.watch.HeartRatePolicy
+import com.learnrun.feature.report.charts.toFlowModel
 import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.usecase.MilestoneForRun
 import kotlin.math.floor
@@ -74,6 +78,8 @@ sealed interface ResultUiState {
         // 머리 디오라마에 쓸 달리기 종류·단계·목표. 없으면 섬 없이 하늘만 그린다.
         val hero: ResultHero? = null,
         val heartRateSparse: Boolean = false,
+        // 판정 그래프(FR-041). 판정 값이 있는 기록 도전·기록 유지만 그린다.
+        val paceFlow: PaceFlowChartModel? = null,
     ) : ResultUiState {
         val interval: IntervalSectionModel? get() = slots[ResultSlot.INTERVAL] as? IntervalSectionModel
         val fatigue: FatigueSectionModel? get() = slots[ResultSlot.FATIGUE] as? FatigueSectionModel
@@ -247,7 +253,28 @@ object ResultUiStateFactory {
             card = CardContentBuilder.build(record, comparisonText = null),
             hero = hero(record),
             heartRateSparse = HeartRatePolicy.hasSparseSamples(record.tracking.heartRateSamples.orEmpty()),
+            paceFlow = paceFlow(record, rules),
         )
+    }
+
+    // 상태가 다시 나올 때마다(체감 강도·AI 피드백 등) 경로를 다시 훑지 않게 같은 기록이면 앞의 결과를 쓴다.
+    @Volatile
+    private var lastPaceFlow: Pair<Any, PaceFlowChartModel?>? = null
+
+    private fun paceFlow(
+        record: RunRecord,
+        rules: ReportRuleSet,
+    ): PaceFlowChartModel? {
+        val report = record.report ?: return null
+        if (report.inRangeTimeRatio == null) return null
+        val key = listOf(record.id, record.start, record.tracking, report.elevationProfile, report.ruleVersion, rules)
+        lastPaceFlow?.let { (lastKey, model) -> if (lastKey == key) return model }
+        val model =
+            PaceJudgementChartBuilder
+                .build(record.start, record.tracking, report.elevationProfile, ReportRules.from(rules), record.kind, report.ruleVersion)
+                ?.toFlowModel()
+        lastPaceFlow = key to model
+        return model
     }
 
     private fun hero(record: RunRecord): ResultHero {

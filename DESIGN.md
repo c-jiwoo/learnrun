@@ -405,7 +405,7 @@ LearnRunTheme {
 
 경로 지도(`RouteCanvas`·카카오맵)는 블록 높이 `routeMapHeight`, 경로 선 두께 `routeLine`, 출발·도착 점 지름 `routeMarker`를 쓴다. 색은 새로 만들지 않고 경로 선 `gpsGood`, 끊긴 구간 `gpsLost`(점선), 출발 `success`, 도착 `primaryLip`, 바탕 `surfaceSunken`을 쓴다.
 
-공용 차트는 기본 높이 `chartHeight`, 선·0 막대 두께 `chartStroke`, 점 지름 `chartMarker`를 쓴다. 축은 `chartStroke`의 절반 두께이며, 축 여백은 `spacing.lg`, 막대 사이 간격은 `spacing.sm`이다. 축 글자는 `typography.caption`·`colors.textSecondary`, 바탕은 `colors.surface`, 축 선은 `colors.textSecondary`를 쓴다. 계열 색은 기존 `primaryText`·`accentText`·`successText`·`cautionText`를 재사용한다. 점 모양(원·사각형·마름모)과 각 점의 설명으로 출처를 구분한다.
+공용 차트는 기본 높이 `chartHeight`, 선·0 막대 두께 `chartStroke`, 점 지름 `chartMarker`를 쓴다. 축은 `chartStroke`의 절반 두께이며, 축 여백은 `spacing.lg`, 막대 사이 간격은 `spacing.sm`이다. 축 글자는 `typography.caption`·`colors.textSecondary`, 바탕은 `colors.surface`, 축 선은 `colors.textSecondary`를 쓴다. 계열 색은 기존 `primaryText`·`accentText`·`successText`·`cautionText`·`textSecondary`(`ChartColor.NEUTRAL`, 추세선처럼 측정값이 아닌 보조선)를 재사용한다. 점 모양(원·사각형·마름모)과 각 점의 설명으로 출처를 구분한다.
 
 009 AI 피드백은 010 계약의 최대 2문장·각 60자와 `LearnRunTextButton` 하나를 현재 화면 폭·글꼴 배율로 미리 측정한 높이를 대기·완료 상태에 똑같이 쓴다. 고정 dp 값을 임의로 추가하지 않는다. `typography.body`, `spacing.sm`, `spacing.cardPadding`, 기존 `LearnRunCard`·`LearnRunTextButton`을 쓰고 문구가 유난히 많이 줄바꿈되면 카드 안에서 스크롤한다. 이 높이는 상태 전환 동안 고정되며 화면 폭·접근성 글꼴 설정이 바뀌면 다시 측정한다(S15P31E104-277).
 
@@ -522,6 +522,10 @@ tailnet 전용 어드민 웹(`web/app/(console)/admin`)은 Figma 시안 없이 �
 - 모션 값은 화면별로 하드코딩하지 않고 위 토큰을 쓴다. 없는 값은 이 표와 `LearnRunMotion.kt`에 먼저 추가한다.
 - 과한 애니메이션은 쓰지 않는다. 달리는 중 숫자와 상태를 읽는 데 방해가 되지 않게 한다.
 - 시스템 '애니메이션 삭제' 설정은 Compose 기본 동작을 따른다(길이가 0이 되어 바로 끝 상태로 간다).
+
+### 판정 그래프 (S15P31E104-434)
+
+결과 화면 판정 줄 아래와 기록 상세의 "페이스 흐름" 카드(`PaceFlowChart`)는 `LearnRunCard` 안에 제목(`typography.label`·`textPrimary`), 추세 한 줄 요약(`typography.body`·`textPrimary`, 어절 단위 줄바꿈), 선 차트(`sizes.chartHeight`), 범례를 `spacing.sm` 간격으로 쌓는다. 3분 평균 페이스는 `ChartColor.PRIMARY` 곡선, 추세선은 `ChartColor.NEUTRAL` 직선이다. 목표 페이스 범위는 `ChartBandColor.TARGET` 가로 띠, 판정에서 뺀 출발 구간은 `ChartBandColor.NEUTRAL` 세로 띠다. 세로축은 페이스라 작은 값이 위다. 선 범례는 `sizes.icon` 폭에 `sizes.chartStroke` 두께 막대, 띠 범례는 `ChartBandLegendItem`을 쓴다. 새 토큰은 없다.
 
 ### 그래프 측정 공백·정지 표현 (S15P31E104-386)
 

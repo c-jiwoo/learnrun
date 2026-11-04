@@ -222,19 +222,6 @@ class ReportJudgementEngine(
         return measurement.movingMs <= targetTime
     }
 
-    /**
-     * 목표를 채운 뒤 계속 달렸으면 `goalCompletedAt`까지의 경로만 판정한다(006 FR-025, spec FR-003).
-     * 1초 간격 점이라 그 시각 이전 마지막 점에서 자른다. [gapDistances]는 점 사이 값이라 남은 점 수 - 1만큼 앞에서 자른다.
-     */
-    private fun judgedRoute(
-        tracking: Tracking,
-        gapDistances: List<Double?>?,
-    ): Pair<List<RoutePoint>, List<Double?>?> {
-        val until = tracking.goalCompletedAt ?: return tracking.routePoints to gapDistances
-        val route = tracking.routePoints.takeWhile { !it.at.isAfter(until) }
-        return route to gapDistances?.take((route.size - 1).coerceAtLeast(0))
-    }
-
     private fun isTooShort(
         tracking: Tracking,
         rules: ReportRules,
@@ -271,4 +258,17 @@ class ReportJudgementEngine(
             return endedAt.minusMillis(tracking.elapsedMs)
         }
     }
+}
+
+/**
+ * 목표를 채운 뒤 계속 달렸으면 `goalCompletedAt`까지의 경로만 판정한다(006 FR-025, spec FR-003).
+ * 1초 간격 점이라 그 시각 이전 마지막 점에서 자른다. [gapDistances]는 점 사이 값이라 남은 점 수 - 1만큼 앞에서 자른다.
+ */
+internal fun judgedRoute(
+    tracking: Tracking,
+    gapDistances: List<Double?>?,
+): Pair<List<RoutePoint>, List<Double?>?> {
+    val until = tracking.goalCompletedAt ?: return tracking.routePoints to gapDistances
+    val route = tracking.routePoints.takeWhile { !it.at.isAfter(until) }
+    return route to gapDistances?.take((route.size - 1).coerceAtLeast(0))
 }

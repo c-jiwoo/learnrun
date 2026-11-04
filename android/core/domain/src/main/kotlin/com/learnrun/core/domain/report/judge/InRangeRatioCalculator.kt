@@ -30,6 +30,17 @@ data class InRangeRatio(
 }
 
 /**
+ * 판정 창 하나와 판정에 쓰는 이동 평균 페이스(초/km). [judged]가 false면 출발 구간이라 판정에서 뺀 창이다.
+ * [smoothedPaceSecPerKm]는 범위 안을 셀 때, [longSmoothedPaceSecPerKm]는 깊이 가드와 '빨랐어요' 고칠 점에 쓴다.
+ */
+data class JudgedWindow(
+    val window: MinutePace,
+    val judged: Boolean,
+    val smoothedPaceSecPerKm: Double,
+    val longSmoothedPaceSecPerKm: Double,
+)
+
+/**
  * 판정 창 규칙(spec FR-001·FR-003, 2026-11-04 변경). 값의 원본은 `shared/rules/report-rules.json`이다.
  *
  * @property startExcludeMs 처음 이 이동 시간은 출발 구간으로 보고 판정에서 뺀다.
@@ -92,29 +103,56 @@ object InRangeRatioCalculator {
         targetPace: PaceRange,
         rules: JudgementWindowRules,
     ): InRangeRatio {
-        val judged = judgedWindows(windows.filter { it.paceSecPerKm != null }, rules.startExcludeMs)
-        val smoothed = movingAveragePaces(judged, rules.smoothingWindows)
-        val longSmoothed = movingAveragePaces(judged, rules.collapseWindows)
+        val judged = series(windows, rules).filter { it.judged }
         val fastLimit = targetPace.fastSecPerKm - rules.fastHintMarginSecPerKm - BOUNDARY_TOLERANCE
         val slowLimit = targetPace.slowSecPerKm + rules.slowToleranceSecPerKm + BOUNDARY_TOLERANCE
         var inRange = 0L
         var judgedMs = 0L
         var fast = 0L
         var slow = 0L
-        judged.forEachIndexed { i, window ->
-            val pace = smoothed[i]
-            judgedMs += window.movingMs
-            if (pace > slowLimit) {
-                slow += window.movingMs
+        judged.forEach { item ->
+            val movingMs = item.window.movingMs
+            judgedMs += movingMs
+            if (item.smoothedPaceSecPerKm > slowLimit) {
+                slow += movingMs
             } else {
-                inRange += window.movingMs
-                if (longSmoothed[i] < fastLimit) fast += window.movingMs
+                inRange += movingMs
+                if (item.longSmoothedPaceSecPerKm < fastLimit) fast += movingMs
             }
         }
-        val slowest = longSmoothed.maxOrNull()
-        val collapsed = slowest != null && slowest > targetPace.slowSecPerKm + rules.collapseMarginSecPerKm + BOUNDARY_TOLERANCE
+        val slowest = judged.maxOfOrNull { it.longSmoothedPaceSecPerKm }
+        val collapsed = slowest != null && slowest > collapseLimit(targetPace, rules) + BOUNDARY_TOLERANCE
         val ratio = if (judgedMs > 0) inRange.toDouble() / judgedMs else null
         return InRangeRatio(ratio, inRange, judgedMs, fast, slow, slowest, collapsed)
+    }
+
+    /**
+     * 거리를 아는 창마다 판정에 쓰는 이동 평균 페이스를 붙인다. 판정 그래프(T109)가 판정과 같은 값을 그리도록 [calculate]도 이 값을 쓴다.
+     * 출발 구간 창은 [JudgedWindow.judged]가 false이고, 이동 평균은 출발 구간과 판정 구간을 따로 낸다.
+     */
+    fun series(
+        windows: List<MinutePace>,
+        rules: JudgementWindowRules,
+    ): List<JudgedWindow> {
+        val valid = windows.filter { it.paceSecPerKm != null }
+        val judged = withoutStart(valid, rules.startExcludeMs)
+        val excluded = valid.take(valid.size - judged.size)
+        return excluded.smoothed(rules, judged = false) + judged.smoothed(rules, judged = true)
+    }
+
+    /** 깊이 가드 경계(초/km). 5분 이동 평균이 이보다 느리면 실패다. */
+    fun collapseLimit(
+        targetPace: PaceRange,
+        rules: JudgementWindowRules,
+    ): Double = targetPace.slowSecPerKm + rules.collapseMarginSecPerKm
+
+    private fun List<MinutePace>.smoothed(
+        rules: JudgementWindowRules,
+        judged: Boolean,
+    ): List<JudgedWindow> {
+        val short = movingAveragePaces(this, rules.smoothingWindows)
+        val long = movingAveragePaces(this, rules.collapseWindows)
+        return mapIndexed { i, window -> JudgedWindow(window, judged, short[i], long[i]) }
     }
 
     /** 경로에서 1분 창을 만들어 바로 계산한다. [gapDistances]는 [MinutePaceSeries.build]와 같다. */
@@ -130,7 +168,8 @@ object InRangeRatioCalculator {
     /** 0~1 비율의 화면 백분율. 69.6%를 "70%"로 올려 보이지 않게 내림한다(research 2절). */
     fun displayPercent(ratio: Double): Int = floor(ratio * 100 + PERCENT_TOLERANCE).toInt()
 
-    private fun judgedWindows(
+    // 출발 구간을 뺀 창. 항상 원래 목록의 뒷부분이다.
+    private fun withoutStart(
         windows: List<MinutePace>,
         excludeMs: Long,
     ): List<MinutePace> {
