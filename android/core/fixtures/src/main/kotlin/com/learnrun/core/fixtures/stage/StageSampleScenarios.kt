@@ -6,6 +6,7 @@ import com.learnrun.core.domain.interval.IntervalPlanner
 import com.learnrun.core.domain.interval.IntervalPolicy
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.run.IntervalSource
 import com.learnrun.core.domain.model.run.Judgement
@@ -42,6 +43,7 @@ import com.learnrun.core.fixtures.stageBundle
 import com.learnrun.core.fixtures.tracking.FakeRunEngine
 import com.learnrun.core.fixtures.tracking.ReplayClock
 import java.time.Instant
+import java.time.LocalDate
 
 /** 004 샘플 등록 지점. 기존 측정·동의 표본에 실제 사다리 규칙과 주간 안내를 더한다. */
 internal object StageSampleScenarios {
@@ -189,8 +191,15 @@ internal object StageSampleScenarios {
         return bundle(f, saved, listOf(run))
     }
 
-    fun lateOldLadderPass(f: SampleFactory): SampleBundle {
+    /**
+     * [streakWeeks]가 0보다 크면 그만큼 앞선 주마다 이전 사다리로 인정 run 3개를 더한다(012 quickstart 14, 사다리 교체 주가 낀 연속 기록).
+     */
+    fun lateOldLadderPass(
+        f: SampleFactory,
+        streakWeeks: Int = 0,
+    ): SampleBundle {
         val old = savedSetup(f)
+        val history = pastWeekRuns(f, old, (1..streakWeeks).associate { it.toLong() to 3 })
         val late = completedRun(f, old, RunKind.CHALLENGE, f.now.minusSeconds(21_600))
         val reassessment =
             f.assessment(
@@ -258,10 +267,11 @@ internal object StageSampleScenarios {
             )
         val after = completedRun(f, saved, RunKind.MAINTENANCE, appliedAt)
         val judged =
-            judge(f, saved, listOf(after, late)) { run ->
+            // 지난 주 기록 유지는 완료 여부만 보므로 새 사다리 문맥으로 같이 판정해도 결과가 같다.
+            judge(f, saved, history + listOf(after, late)) { run ->
                 if (run.id == late.id) f.now.minusSeconds(60) else run.endedAt!!.plusSeconds(2)
             }
-        val history =
+        val replacement =
             LadderReplacementHistory(
                 id = f.newId(),
                 userId = f.owner,
@@ -286,9 +296,89 @@ internal object StageSampleScenarios {
                 extraRuns = listOf(reassessment.run),
                 extraMeasurements = listOf(reassessment.measurement),
                 reservations = listOf(old.setup.reservation, reservation.copy(appliedLadderId = ladder.id)),
-                replacements = listOf(history),
-            ).copy(stageLadders = listOf(old.ladder, ladder), weeklyRunGuides = judged.guides)
+                replacements = listOf(replacement),
+            ).copy(
+                stageLadders = listOf(old.ladder, ladder),
+                weeklyRunGuides = judged.guides,
+                runArrivals = if (streakWeeks > 0) arrivedOnFinish(judged.runs) else emptyMap(),
+            )
     }
+
+    /** quickstart 10: 3주 전부터 3·3·2회, 이번 주 0회. */
+    fun streakBroken332(f: SampleFactory): SampleBundle = streak(f, pastWeeks = mapOf(3L to 3, 2L to 3, 1L to 2), thisWeek = 0)
+
+    /** quickstart 11·12·18·20·23: 4주 연속 3/3(지난주 세 번째는 일요일 밤 시작), 이번 주 2/3. */
+    fun streakFourWeeksThisWeekTwo(f: SampleFactory): SampleBundle =
+        streak(f, pastWeeks = (1L..4L).associateWith { 3 }, thisWeek = 2, sundayNightLast = true)
+
+    /** quickstart 11a·12a·13: 4주 연속 뒤 이번 주 세 번째(도전 미통과·완료 인정)로 3/3. */
+    fun streakFifthWeekDone(f: SampleFactory): SampleBundle =
+        streak(f, pastWeeks = (1L..4L).associateWith { 3 }, thisWeek = 3, failedChallengeLast = true)
+
+    /** quickstart 19: 5·4주 전 3/3 뒤 3주 동안 기록 없음. */
+    fun streakGapThreeWeeks(f: SampleFactory): SampleBundle = streak(f, pastWeeks = mapOf(5L to 3, 4L to 3), thisWeek = 0)
+
+    /**
+     * 012 연속 기록 샘플(quickstart 10~23). [pastWeeks]는 이번 주에서 몇 주 전인지 → 그 주 인정 run 수, [thisWeek]는 이번 주 인정 run 수다.
+     * 지난 주들의 run은 기록 유지로 화·목·토 07:00에, 이번 주 run은 지금 직전에 한 시간 간격으로 둔다.
+     * 012는 run이 그 주 마감 전에 이 기기에 들어왔을 때만 세므로, 모든 run이 끝난 시각에 들어온 것으로 남긴다.
+     *
+     * @param sundayNightLast 한 주 전의 마지막 run을 일요일 23:50에 시작해 월요일에 끝낸다(quickstart 18)
+     * @param failedChallengeLast 이번 주 마지막 run을 목표 시간은 채웠지만 통과하지 못한 도전으로 둔다(quickstart 13)
+     */
+    private fun streak(
+        f: SampleFactory,
+        pastWeeks: Map<Long, Int>,
+        thisWeek: Int,
+        sundayNightLast: Boolean = false,
+        failedChallengeLast: Boolean = false,
+    ): SampleBundle {
+        val currentWeek = WeekCalendar.weekOf(f.now, f.zone)
+        val saved = savedSetup(f, assessmentWeek = currentWeek.minusWeeks((pastWeeks.keys.maxOrNull() ?: 1L)))
+        val past = pastWeekRuns(f, saved, pastWeeks, sundayNightLast)
+        val current =
+            (0 until thisWeek).map { index ->
+                val startedAt = f.now.minusSeconds(3_600L * (thisWeek - index))
+                if (failedChallengeLast && index == thisWeek - 1) {
+                    val run = completedRun(f, saved, RunKind.CHALLENGE, startedAt)
+                    // 목표 시간은 채웠지만 목표 페이스 구간 비율이 모자라 미통과다. 004는 완료로 인정한다.
+                    run.copy(report = requireNotNull(run.report).copy(passed = false, inRangeTimeRatio = 0.42))
+                } else {
+                    completedRun(f, saved, RunKind.MAINTENANCE, startedAt)
+                }
+            }
+        val judged = judge(f, saved, past + current)
+        return bundle(f, saved, judged.runs, state = judged.state, weeklyGuides = judged.guides)
+            .copy(runArrivals = arrivedOnFinish(judged.runs))
+    }
+
+    /** [weeks]: 이번 주에서 몇 주 전 → 그 주 기록 유지 run 수(최대 3). */
+    private fun pastWeekRuns(
+        f: SampleFactory,
+        saved: SavedSetup,
+        weeks: Map<Long, Int>,
+        sundayNightLast: Boolean = false,
+    ): List<RunRecord> {
+        val currentWeek = WeekCalendar.weekOf(f.now, f.zone)
+        return weeks.entries.sortedByDescending { it.key }.flatMap { (weeksAgo, count) ->
+            require(count in 0..PAST_RUN_DAYS.size) { "한 주에 기록 유지 run은 ${PAST_RUN_DAYS.size}개까지 둔다" }
+            val monday = currentWeek.minusWeeks(weeksAgo)
+            (0 until count).map { index ->
+                val startedAt =
+                    if (sundayNightLast && weeksAgo == 1L && index == count - 1) {
+                        f.at(monday.plusDays(6), 23, 50)
+                    } else {
+                        f.at(monday.plusDays(PAST_RUN_DAYS[index]), 7)
+                    }
+                completedRun(f, saved, RunKind.MAINTENANCE, startedAt)
+            }
+        }
+    }
+
+    private fun arrivedOnFinish(runs: List<RunRecord>): Map<Id, Instant> = runs.associate { it.id to requireNotNull(it.endedAt) }
+
+    // 화·목·토.
+    private val PAST_RUN_DAYS = listOf(1L, 3L, 5L)
 
     fun maxDuration(f: SampleFactory): SampleBundle =
         bundle(f, savedSetup(f, currentStage = 2, firstGoal = Goal(Axis.DURATION, durationMs = 119L * 60_000)))
@@ -337,8 +427,9 @@ internal object StageSampleScenarios {
         axis: Axis = Axis.DURATION,
         currentStage: Int = 5,
         firstGoal: Goal = Goal(Axis.DURATION, durationMs = 12L * 60_000),
+        assessmentWeek: LocalDate = f.lastMonday.minusWeeks(1),
     ): SavedSetup {
-        val setup = f.stageSetup(axis = axis, currentStage = currentStage)
+        val setup = f.stageSetup(axis = axis, currentStage = currentStage, assessmentWeek = assessmentWeek)
         val pace =
             if (axis == Axis.RECORD) {
                 val center = firstGoal.targetTimeMs!!.toDouble() / firstGoal.distanceMeters!!

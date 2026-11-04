@@ -6,6 +6,8 @@ import android.database.DatabaseErrorHandler
 import android.database.sqlite.SQLiteDatabase
 import com.learnrun.app.simulator.storage.SimulatorStorage
 import com.learnrun.core.data.db.UserDatabaseProvider
+import com.learnrun.core.data.db.mapper.toDomain
+import com.learnrun.core.data.engagement.StreakEvaluator
 import com.learnrun.core.data.network.FoundationApi
 import com.learnrun.core.data.onboarding.OnboardingRepositoryImpl
 import com.learnrun.core.data.onboarding.remote.OnboardingApi
@@ -15,16 +17,24 @@ import com.learnrun.core.data.repository.RunCompletionNotifier
 import com.learnrun.core.data.repository.RunRepositoryImpl
 import com.learnrun.core.data.repository.StageRepositoryImpl
 import com.learnrun.core.data.stage.StageDataModule
+import com.learnrun.core.data.stage.WeeklyProgressReaderImpl
 import com.learnrun.core.data.stage.usecase.ObserveTodayRunPlan
 import com.learnrun.core.data.sync.ConsentDocumentStore
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.engagement.StreakResult
+import com.learnrun.core.domain.engagement.StreakWeekState
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.run.JudgementStatus
+import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.model.StageReadiness
+import com.learnrun.core.fixtures.SampleBundle
+import com.learnrun.core.fixtures.SampleRunGenerator
 import com.learnrun.core.fixtures.SampleScenario
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
@@ -50,6 +60,7 @@ import java.io.File
 import java.lang.reflect.Proxy
 import java.nio.file.Files
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 
@@ -67,6 +78,7 @@ class StageDebugSessionTest {
     private lateinit var profiles: ProfileRepositoryImpl
     private lateinit var plans: ObserveTodayRunPlan
     private lateinit var onboarding: OnboardingRepositoryImpl
+    private lateinit var evaluator: StreakEvaluator
     private var failRead = false
     private val namespaces = mutableSetOf<String>()
 
@@ -82,7 +94,9 @@ class StageDebugSessionTest {
         profiles = ProfileRepositoryImpl(databases, outbox, clock, ids)
         val consents = ConsentRepositoryImpl(databases, outbox, clock, ids, ConsentDocumentStore(noNetwork(FoundationApi::class.java)))
         val engine = StageRuleEngineImpl()
-        val stages = StageRepositoryImpl(databases, outbox, clock, engine, ids)
+        evaluator = StreakEvaluator(WeeklyProgressReaderImpl(databases, clock), clock)
+        // 앱처럼 판정 확정 트랜잭션에서 012 연속 기록을 바로 계산한다.
+        val stages = StageRepositoryImpl(databases, outbox, clock, engine, ids, finalizedHooks = setOf(evaluator))
         val runs = RunRepositoryImpl(databases, outbox, clock, ids, RunCompletionNotifier(), consents)
         plans = ObserveTodayRunPlan(databases, clock, engine, outbox, StageDataModule.clockTicker(context, clock))
         onboarding = OnboardingRepositoryImpl(databases, outbox, noNetwork(OnboardingApi::class.java), clock, FakeWeightRecordRepository())
@@ -191,12 +205,115 @@ class StageDebugSessionTest {
             assertEquals(real.now(), clock.now())
         }
 
+    // 012 T077: quickstart 연속 기록 행을 실기기에서 볼 샘플이 주입 직후(기준 월요일 2026-10-19 09:00 KST) 각 행 조건을 만족한다.
+    @Test
+    fun `연속 기록 샘플 3·3·2회는 이번 주 월요일에 연속 0주 최고 2주다`() =
+        streakSample(SampleScenario.STAGE_STREAK_BROKEN_3_3_2) { _, result ->
+            assertEquals(0, result.current)
+            assertEquals(2, result.best)
+            assertEquals(listOf(3, 3, 2, 0), result.weeks.map { it.completedCount })
+            assertEquals(listOf(true, true, false, null), result.weeks.map { it.success })
+        }
+
+    @Test
+    fun `연속 기록 샘플 4주 연속에 이번 주 2회는 연속 4주이고 주가 끝나면 0주 최고 4주다`() =
+        streakSample(SampleScenario.STAGE_STREAK_4_WEEKS_THIS_WEEK_2) { sample, result ->
+            assertEquals(4, result.current)
+            assertEquals(4, result.best)
+            assertEquals(2, result.weeks.last().completedCount)
+            // quickstart 18: 일요일 23:50에 시작해 월요일에 끝난 run도 지난주 세 번째로 센다.
+            val lastWeek = result.weeks.single { it.weekStart == BASELINE_WEEK.minusWeeks(1) }
+            assertEquals(3, lastWeek.completedCount)
+            val crossing = stored(sample.runs.filter { it.start.belongingWeek == lastWeek.weekStart }.maxBy { it.startedAt })
+            assertEquals(LocalDate.parse("2026-10-18"), crossing.startedAt.atZone(SEOUL).toLocalDate())
+            assertEquals(LocalDate.parse("2026-10-19"), crossing.endedAt!!.atZone(SEOUL).toLocalDate())
+            assertEquals(StreakWeekState.EVALUATED, lastWeek.state)
+
+            session.nextMonday()
+            val next = evaluator.evaluate(databases.require(), owner)
+            assertEquals(0, next.current)
+            assertEquals(4, next.best)
+        }
+
+    @Test
+    fun `연속 기록 샘플 이번 주 세 번째가 도전 미통과여도 연속 5주이고 다음 주에도 6이 되지 않는다`() =
+        streakSample(SampleScenario.STAGE_STREAK_5TH_WEEK_DONE) { sample, result ->
+            assertEquals(5, result.current)
+            assertEquals(5, result.best)
+            assertEquals(true, result.weeks.last().success)
+            val state = requireNotNull(databases.require().streakDao().state(owner.toString()))
+            assertEquals(3, state.thisWeekCompleted)
+            assertNull(state.goalCardShownWeek)
+            val challenge = stored(sample.runs.single { it.kind == RunKind.CHALLENGE })
+            assertEquals(JudgementStatus.FAILED, challenge.judgement.status)
+            assertEquals(true, challenge.judgement.stageRunRecognized)
+
+            session.nextMonday()
+            val next = evaluator.evaluate(databases.require(), owner)
+            assertEquals(5, next.current)
+            assertEquals(5, next.best)
+        }
+
+    @Test
+    fun `연속 기록 샘플 3주 동안 기록이 없으면 연속 0주 최고 2주이고 다시 판정해도 같다`() =
+        streakSample(SampleScenario.STAGE_STREAK_GAP_3_WEEKS) { _, result ->
+            assertEquals(0, result.current)
+            assertEquals(2, result.best)
+            assertEquals(listOf(true, true, false, false, false, null), result.weeks.map { it.success })
+            val again = evaluator.evaluate(databases.require(), owner)
+            assertEquals(result.weeks, again.weeks)
+            assertEquals(0, again.current)
+        }
+
+    @Test
+    fun `연속 기록 샘플 사다리 교체 주가 끼어도 이전 주 결과와 최고 기록이 그대로다`() =
+        streakSample(SampleScenario.STAGE_STREAK_LADDER_REPLACED) { _, result ->
+            assertEquals(2, result.current)
+            assertEquals(2, result.best)
+            assertEquals(listOf(true, true, null), result.weeks.map { it.success })
+            assertEquals(2, result.weeks.last().completedCount)
+            assertEquals(
+                1,
+                databases
+                    .require()
+                    .stageDao()
+                    .observeHistory(owner.toString())
+                    .first()
+                    .size,
+            )
+        }
+
+    private fun streakSample(
+        scenario: SampleScenario,
+        check: suspend (sample: SampleBundle, result: StreakResult) -> Unit,
+    ) = runBlocking {
+        withTimeout(30_000) {
+            databases.open(owner)
+            session.seed(scenario, 42)
+            namespaces += requireNotNull(storage.currentNamespace)
+            // 주입과 같은 시계·seed·소유자라 같은 id의 표본이다.
+            val sample = SampleRunGenerator.generate(scenario, 42, clock, owner)
+            // 홈·011 화면이 열릴 때 판정을 다시 돌리는 것과 같다.
+            val result = evaluator.evaluate(databases.require(), owner)
+            assertEquals(BASELINE_WEEK, result.thisWeekStart)
+            check(sample, result)
+        }
+    }
+
+    private suspend fun stored(run: RunRecord): RunRecord =
+        requireNotNull(databases.require().runDao().getAggregate(run.id.toString())).toDomain()
+
     private fun <T> noNetwork(type: Class<T>): T =
         checkNotNull(
             type.cast(
                 Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { _, method, _ -> error("네트워크 호출 금지: ${method.name}") },
             ),
         )
+
+    private companion object {
+        val SEOUL: ZoneId = ZoneId.of("Asia/Seoul")
+        val BASELINE_WEEK: LocalDate = LocalDate.parse("2026-10-19")
+    }
 
     /** 운영 코드의 파일별 Room 열기·닫기·복원을 유지하고 테스트 파일 위치만 짧게 바꾼다. */
     private class DatabaseContext(
