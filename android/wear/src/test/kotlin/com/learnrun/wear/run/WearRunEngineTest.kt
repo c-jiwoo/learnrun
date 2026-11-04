@@ -11,6 +11,7 @@ import com.learnrun.core.domain.port.StartRequest
 import com.learnrun.core.domain.tracking.FinishReason
 import com.learnrun.core.domain.tracking.LocationFix
 import com.learnrun.core.domain.tracking.RunStartRequest
+import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.domain.watch.WatchPrepEnvelope
 import com.learnrun.core.fixtures.tracking.ReplayStream
 import com.learnrun.core.fixtures.tracking.ReplayTrack
@@ -96,7 +97,7 @@ class WearRunEngineTest {
         assertEquals(listOf(0, 1), tracking.splits.take(2).map { it.index })
         assertTrue(tracking.splits.last().distanceMeters < 1_000.0)
         assertEquals(TrackingEndReason.USER, tracking.trackingEndReason)
-        assertEquals("tracking-1", tracking.trackingRuleVersion)
+        assertEquals(TrackingRuleConfig.DEFAULT.version, tracking.trackingRuleVersion)
         assertEquals(false, tracking.completed)
         assertNotNull(tracking.endedAt)
         assertTrue(tracking.heartRateSamples.orEmpty().isNotEmpty())
