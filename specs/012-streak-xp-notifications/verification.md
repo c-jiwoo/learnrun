@@ -183,13 +183,13 @@ quickstart.md 시나리오별 결과를 남긴다(T076·T077). 확인 일시는 
 
 ### 이번에 찾은 것
 
-- 12a 목표 달성 카드가 보이지 않는다(spec은 맞고 구현이 틀린 경우라 jira.md 기준 012 Epic 아래 Bug 이슈 후보다. 이번에 이슈는 만들지 않았다).
+- 12a 목표 달성 카드가 보이지 않는다(spec은 맞고 구현이 틀린 경우라 jira.md 기준 012 Epic 아래 Bug 이슈 후보다. 이번에 이슈는 만들지 않았다). → Bug S15P31E104-430(!416)으로 고쳤고 11/04 오후 기기 재확인에서 통과했다.
   - 조건: `STAGE_STREAK_5TH_WEEK_DONE` 주입(10/19 주 3/3, `streak_state.goal_card_shown_week` NULL·`this_week_completed` 3·빈도 3) → "앱에서 확인"으로 홈을 연다. 알림은 꺼짐.
   - 증상: 홈에 카드가 한 번도 보이지 않는데 DB `goal_card_shown_week`가 2026-10-19로 저장된다. 10:29 첫 확인은 재동의 화면(`ReconsentGate`)이 홈을 덮은 상태에서 이미 저장됐다(`12a-home-open.png`). `ReconsentGate`는 덮는 동안에도 아래 `content()`(홈)를 그린다. 동의 뒤 홈(`12a-home-goalcard.png`)에도 카드가 없다. 10:32 재동의가 없는 상태(같은 테스트 공간, 시간대를 LA로 옮겨 10/12 주를 다시 대기로 만든 뒤 서울로 되돌림)에서 앱을 열며 연속 캡처한 `12a-seq-1~6.png`에도 카드가 없고, 열기 전 `goal_card_shown_week` 10/12가 연 뒤 10/19로 바뀌었다. 같은 방식으로 LA에서 연 `12a-la-1.png`·`12a-la-2.png`도 같다. 크래시나 경고 logcat은 없었다.
   - 원인(코드): `WeeklyGoalCard`(feature/engagement/home/WeeklyGoalCard.kt)는 `if (!summary.goalCardPending) return` 뒤 `LaunchedEffect`에서 `onShown`을 불러 `markGoalCardShown`으로 그 주를 저장한다. 저장하면 `StreakSummary.goalCardPending`이 false가 돼 다음 재구성에서 카드가 바로 사라진다. `WeeklyGoalCardTest`·`GoalCardStateTest`는 고정된 요약으로만 그려 이 되먹임을 보지 않는다.
   - 스크린샷: 작업 PC `/home/ssafy/learnrun-handover/device-backup-20261104/shots/12a-*.png`
 - 테스트 공간이 열린 채로 샘플을 다시 넣으면 앱이 죽을 수 있다. 10:27:33 `STAGE_STREAK_5TH_WEEK_DONE` 재주입 때 `FATAL EXCEPTION: DefaultDispatcher-worker-7 … java.lang.IllegalStateException: Database is closed at androidx.room.InvalidationTracker.createFlow … DistanceMilestoneDao_Impl.observeUnprocessed … RunCompletedSubscriber.kt:65`로 프로세스가 끝났다. 011 `RunCompletedSubscriber`가 계정 DB 전환 중에 닫힌 이전 테스트 공간 DB로 구독을 만든 것이다. 앱을 강제 종료하고 홈을 한 번 연 뒤 넣으면 생기지 않았다. debug 테스트 공간 전환 경로에서 봤지만 `databases.current` 전환은 탈퇴·초기화 재열기에도 쓰여 011 확인이 필요하다.
-- 35 원인과 같은 이유로, 앱 프로세스가 없을 때 울린 `REMINDER_FIRE`도 `ReminderEnvironment`가 `databases.current`를 읽지 못해 알림을 보내지 못할 수 있다(코드로만 봤고 기기에서 확인하지 않음). 30은 앱 프로세스가 살아 있을 때 울렸다. T076에서 앱을 강제 종료하거나 최근 앱에서 지운 뒤 울리는 경우를 같이 봐야 한다.
+- 35 원인과 같은 이유로, 앱 프로세스가 없을 때 울린 `REMINDER_FIRE`도 `ReminderEnvironment`가 `databases.current`를 읽지 못해 알림을 보내지 못할 수 있다(코드로만 봤고 기기에서 확인하지 않음). 30은 앱 프로세스가 살아 있을 때 울렸다. T076에서 앱을 강제 종료하거나 최근 앱에서 지운 뒤 울리는 경우를 같이 봐야 한다. → 같은 Bug S15P31E104-431(!415)로 고쳤고, 11/04 오후 "35 프로세스 없음"(`am kill` 뒤 알람에 receiver 프로세스가 떠 `SENT`·알림 게시)에서 통과했다.
 - 시계를 뒤로 옮기면(서울 → LA처럼 같은 순간이라도 이번 주가 앞 주가 되는 경우) 이미 EVALUATED였던 지난주 행이 다시 OPEN이 된다. 판정이 지금 시각으로 상태를 다시 정하기 때문이고 실제 시계에서는 시간이 뒤로 가지 않아 생기지 않는다.
 
 ### debug 전용 알려진 한계
