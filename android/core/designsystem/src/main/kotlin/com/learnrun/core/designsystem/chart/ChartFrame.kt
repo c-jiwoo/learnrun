@@ -86,7 +86,8 @@ internal fun ChartFrame(
     val sizes = LearnRunTheme.sizes
     val style = LearnRunTheme.typography.caption
     val measurer = rememberTextMeasurer()
-    val yLabels = axisTicks(yRange).map { it to measurer.measure(yAxis.formatter(it), style) }
+    val yTexts = axisTicks(yRange).map { it to yAxis.formatter(it) }
+    val yLabels = yTexts.map { it.first to measurer.measure(it.second, style) }
     val measuredX = xLabels.map { it.first to measurer.measure(it.second, style) }
     val padding = with(LocalDensity.current) { LearnRunTheme.spacing.lg.toPx() }
     val gap = with(LocalDensity.current) { LearnRunTheme.spacing.sm.toPx() }
@@ -136,6 +137,7 @@ internal fun ChartFrame(
                     contentDescription = if (empty) "$description. $emptyText" else description
                     this[ChartSemantics.PlotBounds] = plot.bounds
                     this[ChartSemantics.YReversed] = plot.yReversed
+                    this[ChartSemantics.YAxisLabels] = yTexts.map { it.second }
                     chartSemantics(plot)
                 },
     ) {
