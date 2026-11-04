@@ -71,6 +71,8 @@ data class SampleBundle(
     val mutationReplays: List<MutationReplay> = emptyList(),
     val stageLadders: List<StageLadder> = emptyList(),
     val weeklyRunGuides: List<WeeklyRunGuide> = emptyList(),
+    // 012 연속 기록 샘플: run이 이 기기에 처음 들어온 시각. 비어 있으면 주입 뒤 처음 판정할 때의 시각이 남는다.
+    val runArrivals: Map<RunId, Instant> = emptyMap(),
 ) {
     /** owner를 뺀, generator가 새로 만든 id 전부. 같은 id가 두 번 나오면 그대로 두 번 들어 있다. */
     fun generatedIds(): List<Id> =
@@ -264,6 +266,10 @@ data class SampleBundle(
             if (stageLadders.isNotEmpty()) skipped += "stageLadders"
             if (weeklyRunGuides.isNotEmpty()) skipped += "weeklyRunGuides"
         }
+        if (runArrivals.isNotEmpty()) {
+            // run을 넣으면 판정 hook이 연속 기록을 바로 계산하므로 도착 시각을 먼저 남긴다.
+            foundation?.putRunArrivals(runArrivals) ?: run { skipped += "runArrivals" }
+        }
 
         for (original in runs.sortedBy { it.startedAt }) {
             val run =
@@ -356,6 +362,9 @@ interface FoundationSeedWriter {
     )
 
     suspend fun putGoalChangeReservations(reservations: List<GoalChangeReservation>)
+
+    /** 012 run 도착 시각. 연속 기록을 쓰지 않는 구현은 무시한다. */
+    suspend fun putRunArrivals(arrivals: Map<RunId, Instant>) {}
 }
 
 data class SeedResult(
