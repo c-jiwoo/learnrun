@@ -45,6 +45,9 @@ enum class PaceCue {
     FAST,
     IN_RANGE,
     SWAY,
+
+    // 느린 쪽 이탈·복귀 안내(FR-018, 2026-11-04). 인터벌은 켜지 않는다.
+    SLOW,
 }
 
 /** 이번 달리기에서 끌 수 있는 006 기본 안내. 007은 인터벌 중 GOAL_COMPLETED를 끈다. */

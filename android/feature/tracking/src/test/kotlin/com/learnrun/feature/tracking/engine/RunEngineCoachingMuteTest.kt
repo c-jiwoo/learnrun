@@ -22,6 +22,8 @@ class RunEngineCoachingMuteTest {
             TrackingPhrases.FAST,
             TrackingPhrases.IN_RANGE,
             TrackingPhrases.SWAY,
+            TrackingPhrases.SLOW_EXIT,
+            TrackingPhrases.BACK_IN_RANGE,
         )
 
     @Test
