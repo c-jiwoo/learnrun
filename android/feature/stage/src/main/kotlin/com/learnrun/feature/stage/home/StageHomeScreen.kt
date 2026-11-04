@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -113,16 +112,10 @@ fun StageHomeRoute(
     topBarContent: @Composable (() -> Unit)? = null,
     bottomCardContent: @Composable (() -> Unit)? = null,
 ) {
-    val plan by viewModel.plan.collectAsStateWithLifecycle()
-    val current = plan
+    val state by viewModel.loadState.collectAsStateWithLifecycle()
+    val current = (state as? StageHomeLoadState.Ready)?.plan
     if (current == null) {
-        Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            val description = stringResource(R.string.stage_loading)
-            CircularProgressIndicator(
-                modifier = Modifier.testTag("stage_loading").semantics { contentDescription = description },
-                color = LearnRunTheme.colors.primaryText,
-            )
-        }
+        StageHomeLoadStatus(state as? StageHomeLoadState.Error, viewModel::retry, modifier)
     } else {
         StageHomeScreen(
             current,

@@ -220,7 +220,8 @@ class ObserveTodayRunPlanTest {
             val sample = seed()
             val before = account.db.stageDao().getStage(account.userId.toString())!!
             account.db.userProfileDao().upsert(
-                sample.profile.copy(axis = Axis.DISTANCE, goal = Goal(Axis.DISTANCE, distanceMeters = 5_000.0), targetDistanceMeters = null)
+                sample.profile
+                    .copy(axis = Axis.DISTANCE, goal = Goal(Axis.DISTANCE, distanceMeters = 5_000.0), targetDistanceMeters = null)
                     .toEntity(null, null),
             )
             val applied = reader().first()
@@ -235,10 +236,105 @@ class ObserveTodayRunPlanTest {
             clock.advance(Duration.ofMinutes(10))
 
             assertEquals(applied.ladderId, reader().first().ladderId)
-            val history = account.db.stageDao().observeHistory(account.userId.toString()).first()
-                .single { it.newLadderId == applied.ladderId.toString() }
+            val history =
+                account.db
+                    .stageDao()
+                    .observeHistory(account.userId.toString())
+                    .first()
+                    .single { it.newLadderId == applied.ladderId.toString() }
             assertEquals(ladder.appliedAt, history.appliedAt)
             assertTrue(!history.selectedAt.isAfter(history.appliedAt))
+        }
+
+    @Test
+    fun rejectsConflictingRestoredHistoryWithoutChangingStoredData() =
+        runTest {
+            val sample = seed()
+            val before = account.db.stageDao().getStage(account.userId.toString())!!
+            account.db.userProfileDao().upsert(
+                sample.profile
+                    .copy(
+                        axis = Axis.DISTANCE,
+                        goal = Goal(Axis.DISTANCE, distanceMeters = 5_000.0),
+                        targetDistanceMeters = null,
+                    ).toEntity(null, null),
+            )
+            val applied = reader().first()
+            val ladder = account.db.stageLadderDao().get(applied.ladderId.toString())!!
+            account.db.withTransaction {
+                account.db.openHelper.writableDatabase.execSQL(
+                    "UPDATE ladder_replacement_history SET reference_run_id = ? WHERE new_ladder_id = ?",
+                    arrayOf(RunFixtures.runId(999).toString(), applied.ladderId.toString()),
+                )
+                account.db.stageDao().upsertStage(before)
+            }
+            val history =
+                account.db
+                    .stageDao()
+                    .observeHistory(account.userId.toString())
+                    .first()
+            val outbox = account.outbox()
+            val failure = runCatching { reader().first() }.exceptionOrNull()
+            assertEquals(
+                DomainError.Validation("STAGE_LADDER_CONFLICT"),
+                (failure as com.learnrun.core.domain.stage.TodayRunPlanReadException).error,
+            )
+            assertEquals(ladder, account.db.stageLadderDao().get(applied.ladderId.toString()))
+            assertEquals(
+                history,
+                account.db
+                    .stageDao()
+                    .observeHistory(account.userId.toString())
+                    .first(),
+            )
+            assertEquals(before, account.db.stageDao().getStage(account.userId.toString()))
+            assertEquals(outbox, account.outbox())
+        }
+
+    @Test
+    fun rejectsFutureAppliedLadderWithoutChangingStoredData() =
+        runTest {
+            val sample = seed()
+            val before = account.db.stageDao().getStage(account.userId.toString())!!
+            account.db.userProfileDao().upsert(
+                sample.profile
+                    .copy(
+                        axis = Axis.DISTANCE,
+                        goal = Goal(Axis.DISTANCE, distanceMeters = 5_000.0),
+                        targetDistanceMeters = null,
+                    ).toEntity(null, null),
+            )
+            val applied = reader().first()
+            val future =
+                account.db
+                    .stageLadderDao()
+                    .get(applied.ladderId.toString())!!
+                    .copy(appliedAt = now.plusSeconds(60))
+            account.db.withTransaction {
+                account.db.stageLadderDao().restore(future)
+                account.db.stageDao().upsertStage(before)
+            }
+            val history =
+                account.db
+                    .stageDao()
+                    .observeHistory(account.userId.toString())
+                    .first()
+            val outbox = account.outbox()
+            val failure = runCatching { reader().first() }.exceptionOrNull()
+            assertEquals(
+                DomainError.Validation("STAGE_LADDER_CONFLICT"),
+                (failure as com.learnrun.core.domain.stage.TodayRunPlanReadException).error,
+            )
+            assertEquals(future, account.db.stageLadderDao().get(applied.ladderId.toString()))
+            assertEquals(
+                history,
+                account.db
+                    .stageDao()
+                    .observeHistory(account.userId.toString())
+                    .first(),
+            )
+            assertEquals(before, account.db.stageDao().getStage(account.userId.toString()))
+            assertEquals(outbox, account.outbox())
         }
 
     @Test

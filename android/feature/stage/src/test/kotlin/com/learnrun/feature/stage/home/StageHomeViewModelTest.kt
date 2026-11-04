@@ -6,6 +6,7 @@ import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.stage.LowerStageSuggestionMarker
+import com.learnrun.core.domain.stage.TodayRunPlanReadException
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.core.domain.stage.model.TodayRunPlan
@@ -31,6 +32,9 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
 import java.util.UUID
+import java.util.logging.Handler
+import java.util.logging.LogRecord
+import java.util.logging.Logger
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class StageHomeViewModelTest {
@@ -39,6 +43,98 @@ class StageHomeViewModelTest {
     private val reader =
         object : TodayRunPlanReader {
             override fun observe(): Flow<TodayRunPlan> = plans
+        }
+
+    @Test
+    fun `충돌은 자동 재시도하지 않고 수동 요청 후 정상 계획으로 복구한다`() =
+        runTest {
+            var attempts = 0
+            val ready = TodayRunPlan(1, StageReadiness.READY)
+            val source =
+                object : TodayRunPlanReader {
+                    override fun observe() =
+                        flow {
+                            attempts++
+                            if (attempts == 1) throw TodayRunPlanReadException(DomainError.Validation("STAGE_LADDER_CONFLICT"))
+                            emit(ready)
+                            awaitCancellation()
+                        }
+                }
+            val model = viewModel(source)
+            model.loadState.test {
+                assertEquals(StageHomeLoadState.Loading, awaitItem())
+                assertEquals(StageHomeLoadState.Error(true), awaitItem())
+                advanceTimeBy(30_000)
+                runCurrent()
+                assertEquals(1, attempts)
+                model.retry()
+                runCurrent()
+                assertEquals(StageHomeLoadState.Ready(ready), model.loadState.value)
+                assertEquals(2, attempts)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `일시 오류도 세 번 실패하면 오류 상태에서 수동 요청을 기다린다`() =
+        runTest {
+            var attempts = 0
+            val source =
+                object : TodayRunPlanReader {
+                    override fun observe(): Flow<TodayRunPlan> =
+                        flow {
+                            attempts++
+                            error("storage unavailable")
+                        }
+                }
+            val model = viewModel(source)
+            model.loadState.test {
+                assertEquals(StageHomeLoadState.Loading, awaitItem())
+                assertEquals(StageHomeLoadState.Error(false), awaitItem())
+                advanceTimeBy(30_000)
+                runCurrent()
+                assertEquals(3, attempts)
+                assertEquals(StageHomeLoadState.Error(false), model.loadState.value)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `같은 오류는 로그를 반복하지 않고 원인이 바뀌면 다시 기록한다`() =
+        runTest {
+            val captured = mutableListOf<String?>()
+            val logger = Logger.getLogger("StageHome")
+            val handler =
+                object : Handler() {
+                    override fun publish(record: LogRecord) {
+                        captured += record.thrown?.message
+                    }
+
+                    override fun flush() = Unit
+
+                    override fun close() = Unit
+                }
+            logger.addHandler(handler)
+            try {
+                var attempts = 0
+                val source =
+                    object : TodayRunPlanReader {
+                        override fun observe(): Flow<TodayRunPlan> =
+                            flow {
+                                attempts++
+                                error(if (attempts < 3) "first cause" else "second cause")
+                            }
+                    }
+                viewModel(source).loadState.test {
+                    awaitItem()
+                    advanceTimeBy(10_000)
+                    runCurrent()
+                    assertEquals(listOf("first cause", "second cause"), captured)
+                    cancelAndIgnoreRemainingEvents()
+                }
+            } finally {
+                logger.removeHandler(handler)
+            }
         }
 
     @Test
