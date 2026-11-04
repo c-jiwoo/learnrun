@@ -16,14 +16,19 @@ import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
 import com.learnrun.core.domain.prerun.model.PreRunDraft
 import com.learnrun.core.domain.prerun.model.PreRunMode
+import com.learnrun.core.domain.stage.TodayRunPlanReadException
+import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.feature.assessment.locked.StageLockedTestTags
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.flow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -43,7 +48,7 @@ class StageHomeNavigationTest {
     private lateinit var navController: NavHostController
 
     private fun show(
-        reader: FakeTodayRunPlanReader,
+        reader: TodayRunPlanReader,
         drafts: PreRunDraftRepository? = null,
     ) {
         composeRule.setContent {
@@ -58,6 +63,30 @@ class StageHomeNavigationTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun homeConflictShowsRetryAndRecovers() {
+        var attempts = 0
+        val source =
+            object : TodayRunPlanReader {
+                override fun observe() =
+                    flow {
+                        attempts++
+                        if (attempts == 1) throw TodayRunPlanReadException(DomainError.Validation("STAGE_LADDER_CONFLICT"))
+                        emit(readyStagePlan())
+                        awaitCancellation()
+                    }
+            }
+        show(source)
+        composeRule.onNodeWithTag("stage_load_error").assertIsDisplayed()
+        composeRule.onNodeWithTag("stage_loading").assertDoesNotExist()
+        composeRule.onNodeWithText("홈 정보를 불러오지 못했어요").assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals(1, attempts) }
+        composeRule.onNodeWithTag("stage_load_retry").assertIsEnabled().performClick()
+        composeRule.onNodeWithTag("stage_current_stage").assertTextContains("5", substring = true)
+        composeRule.onNodeWithTag("stage_load_error").assertDoesNotExist()
+        composeRule.runOnIdle { assertEquals(2, attempts) }
     }
 
     @Test

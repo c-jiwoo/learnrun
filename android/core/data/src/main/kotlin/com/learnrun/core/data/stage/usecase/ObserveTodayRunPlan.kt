@@ -12,6 +12,7 @@ import com.learnrun.core.data.stage.StagePreparation
 import com.learnrun.core.data.stage.remote.StageOutbox
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.common.isSuccess
 import com.learnrun.core.domain.model.Experience
@@ -21,6 +22,7 @@ import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.ReservationBoundary
 import com.learnrun.core.domain.port.StageRuleEngine
 import com.learnrun.core.domain.stage.SelectionPolicy
+import com.learnrun.core.domain.stage.TodayRunPlanReadException
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.WeeklyPlanner
 import com.learnrun.core.domain.stage.model.ChallengeAvailability
@@ -149,7 +151,11 @@ class ObserveTodayRunPlan
             }
             // Failure를 예외로 바꿔 withTransaction을 롤백한다. 읽기만으로 재측정 예약을 적용하지 않는다.
             val result = StagePreparation(db, outbox, engine, evaluationClock, stageOutbox).prepare(userId, applyReassessment = false)
-            val preparation = checkNotNull(result.getOrNull()) { "Stage preparation failed: $result" }
+            val preparation =
+                when (result) {
+                    is DomainResult.Success -> result.value
+                    is DomainResult.Failure -> throw TodayRunPlanReadException(result.error)
+                }
             val prepared = preparation.state
             val ladder = preparation.ladder
             val effectiveProfile = preparation.profile

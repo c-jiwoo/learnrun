@@ -51,6 +51,9 @@ interface StageDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertHistory(rows: List<LadderReplacementHistoryEntity>)
 
+    @Query("SELECT * FROM ladder_replacement_history WHERE id = :id")
+    suspend fun getHistory(id: String): LadderReplacementHistoryEntity?
+
     @Query("SELECT * FROM ladder_replacement_history WHERE user_id = :userId ORDER BY applied_at, id")
     fun observeHistory(userId: String): Flow<List<LadderReplacementHistoryEntity>>
 }
