@@ -11,7 +11,7 @@ import kotlinx.serialization.json.Json
  * - 빠름 확정: 처음 1km 안이면 "처음 1km는 참아요"(한 번), 그 밖에는 "조금 빨라요". 빠름이 이어지면 60초마다 다시 말한다.
  * - 범위 밖에서 범위 안으로 확정: "목표 페이스예요".
  * - 흔들림: 최근 60초 안 10초 평균 페이스가 목표 범위 폭 이상 오르내리면(두 번 이상 방향이 바뀌면) "페이스를 고르게 가요".
- * - 느림은 게이지에만 보이고 말하지 않는다(FR-018). 목표를 채운 뒤에는 말하지 않는다(FR-025).
+ * - 느림은 게이지에만 보이고 말하지 않는다(FR-018). 목표를 채운 뒤에는 말하지 않는다(FR-025). 코칭 음소거면 상태만 확정한다(FR-041).
  * - 같은 문구는 60초 안에 다시 말하지 않는다(FR-020). 요청에는 7초 만료와 재생 직전 상태 재확인을 담는다.
  */
 class PaceCoach(
@@ -22,6 +22,7 @@ class PaceCoach(
         val confirmed: PaceState? = null,
         val firstKmSpoken: Boolean = false,
         val lastSpokenMs: Map<String, Long> = emptyMap(),
+        val muted: Boolean = false,
     )
 
     data class Output(
@@ -33,6 +34,9 @@ class PaceCoach(
 
     var confirmed: PaceState? = null
         private set
+
+    /** 코칭 음소거(FR-041). 켜져 있으면 상태 확정은 하고 안내 요청만 내지 않는다. 다시 켰을 때 밀린 안내를 몰아 말하지 않게 반복 간격 기록도 남기지 않는다. */
+    var muted: Boolean = false
     private var raw: PaceState? = null
     private var rawSinceMs = 0L
     private var firstKmSpoken = false
@@ -73,7 +77,7 @@ class PaceCoach(
             } else {
                 null
             }
-        if (goalCompleted || cues.isEmpty()) return Output(confirmed, newly, emptyList())
+        if (goalCompleted || cues.isEmpty() || muted) return Output(confirmed, newly, emptyList())
         val keys = mutableListOf<String>()
         when {
             newly == PaceState.FAST && distanceMeters < config.firstKilometerMeters && PaceCue.FIRST_KM in cues && !firstKmSpoken -> {
@@ -109,7 +113,7 @@ class PaceCoach(
     }
 
     /** 이어 달리기용 직렬화. 상태별 확정, 처음 1km 안내 여부, phraseKey별 마지막 요청 시각. */
-    fun encode(): String = Json.encodeToString(Saved.serializer(), Saved(confirmed, firstKmSpoken, lastSpokenMs.toMap()))
+    fun encode(): String = Json.encodeToString(Saved.serializer(), Saved(confirmed, firstKmSpoken, lastSpokenMs.toMap(), muted))
 
     fun restore(text: String?) {
         val saved = text?.let { runCatching { Json.decodeFromString(Saved.serializer(), it) }.getOrNull() } ?: return
@@ -117,6 +121,7 @@ class PaceCoach(
         firstKmSpoken = saved.firstKmSpoken
         lastSpokenMs.clear()
         lastSpokenMs += saved.lastSpokenMs
+        muted = saved.muted
     }
 
     /** 단조 시각 기준이 바뀌면(재부팅 뒤 이어 달리기) 반복 간격 기준도 옮긴다. */

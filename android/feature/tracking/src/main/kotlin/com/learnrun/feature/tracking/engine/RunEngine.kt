@@ -335,6 +335,14 @@ class RunEngine(
         checkpoint(now())
     }
 
+    /** 코칭 음소거(FR-041). [PaceCoach] 상태에 담아 이어 달리기에도 유지한다. */
+    suspend fun setCoachingMuted(muted: Boolean) {
+        if (state == RunSessionState.FINISHING || paceCoach.muted == muted) return
+        paceCoach.muted = muted
+        publish(sampleAt(now()))
+        checkpoint(now())
+    }
+
     /** 메트로놈 켜기·끄기·목표가 바뀌면 저장한다(data-model 4절). */
     suspend fun setMetronome(setting: MetronomeSetting) {
         if (state == RunSessionState.FINISHING) return
@@ -982,6 +990,7 @@ class RunEngine(
                 watchDisconnected = cadence.watchDisconnected,
                 watchStatus = cadence.watchStatus,
                 finishSaveError = finishSaveError,
+                coachingMuted = paceCoach.muted,
             ),
         )
     }
