@@ -9,6 +9,7 @@ import com.learnrun.core.data.auth.ForegroundActivityTracker
 import com.learnrun.core.data.auth.GoogleCredentialAdapter
 import com.learnrun.core.data.auth.LogoutHook
 import com.learnrun.core.data.auth.SharedPrefsDataResetMarkers
+import com.learnrun.core.data.auth.StoredAccountOpener
 import com.learnrun.core.data.auth.TokenStore
 import com.learnrun.core.data.db.StorageSpace
 import com.learnrun.core.data.db.UserDatabaseProvider
@@ -278,6 +279,9 @@ abstract class DataBindings {
 
     @Binds
     abstract fun authRepository(impl: AuthRepositoryImpl): AuthRepository
+
+    @Binds
+    abstract fun storedAccountOpener(impl: AuthRepositoryImpl): StoredAccountOpener
 
     @Binds
     abstract fun fatigueEvaluationRepository(impl: FatigueEvaluationRepositoryImpl): FatigueEvaluationRepository

@@ -739,6 +739,42 @@ class AuthRepositoryImplTest {
         }
 
     @Test
+    fun `화면 없이 깨어난 receiver는 토큰 계정 DB를 열고 화면이 나중에 같은 DB를 이어 쓴다`() =
+        runTest {
+            signIn()
+            // 재부팅 뒤 receiver만 뜬 프로세스. 토큰만 남아 있다(S15P31E104-431).
+            databases.lock()
+
+            assertTrue(auth.openStoredAccount())
+
+            assertEquals(USER_A, databases.currentUserId())
+            // 나중에 화면이 resumeSession을 불러도 같은 DB를 그대로 쓴다.
+            val opened = databases.currentOrNull()
+            auth.resumeSession()
+            assertTrue(opened === databases.currentOrNull())
+        }
+
+    @Test
+    fun `로그아웃했거나 초기화 응답을 기다리는 계정이면 receiver가 계정 DB를 열지 않는다`() =
+        runTest {
+            signIn()
+            assertEquals(DomainResult.Success(Unit), auth.logout(UnsyncedPolicy.KEEP_LOCAL))
+
+            assertFalse(auth.openStoredAccount())
+            assertNull(databases.current.value)
+
+            signIn()
+            val challenge = auth.requestDataReset().getOrNull()!!
+            api.offline = true
+            auth.confirmDataReset(challenge.confirmationToken)
+            assertTrue(resetMarkers.isResetPending(USER_A))
+            databases.lock()
+
+            assertFalse(auth.openStoredAccount())
+            assertNull(databases.current.value)
+        }
+
+    @Test
     fun `지금 계정의 users 행은 로그인 전에는 null이고 로그인하면 그 계정 값이다`() =
         runTest {
             assertNull(auth.observeCurrentUser().first())

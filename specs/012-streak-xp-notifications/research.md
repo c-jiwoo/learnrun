@@ -81,6 +81,7 @@ XP 표는 `shared/engagement/xp-rules.json`(version `1.0.0`) 하나를 앱·서�
   - 알림 설정 화면에 "정시에 받기"(선택) 안내를 두고 `ACTION_REQUEST_SCHEDULE_EXACT_ALARM` 설정 화면으로 보낸다. 거절해도 알림은 켜진 상태로 부정확 예약을 쓴다.
   - 늦게 울린 알람: 예정 시각보다 60분(초안) 넘게 늦게 울리면 보내지 않고 `MISSED_LATE`로 기록한다.
   - 권한 상태 변경 broadcast(`ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED`)와 앱 복귀 때 다시 예약한다.
+  - 부팅·시각 변경·시간대 변경·앱 업데이트·정확한 알람 권한 변경 broadcast와 알람 수신은 앱 화면 없이 receiver만 뜬 프로세스에서도 처리한다. 계정 DB는 화면이 세션을 복원할 때 열리므로, receiver가 먼저 마지막 로그인 계정(저장된 토큰)의 DB를 열고 재예약·발송 판정을 한다. 토큰이 없으면(로그아웃·탈퇴) 열지 않고 남은 알람만 지우며, 기록 초기화 응답을 기다리는 계정도 열지 않는다. 초기 복원·동기화는 시작하지 않는다(2026-11-04, S15P31E104-431).
 - **Rationale**: Android 14부터 새로 설치한 앱(target 13+)은 `SCHEDULE_EXACT_ALARM`이 기본 거부라 정확한 알람을 전제로 할 수 없다. `USE_EXACT_ALARM`은 Play 정책상 알람·캘린더 앱용이다. Android 12+ 부정확 알람은 보통 예정 시각 1시간 안에 울린다고 문서화돼 있어 60분 한도를 넘는 경우는 기기가 꺼져 있었거나 강한 배터리 제한이 걸린 경우로 본다(spec: 꺼져 있었으면 늦게 보내지 않음).
 - **Alternatives considered**: `setWindow`는 Android 12+에서 최소 10분 창이 적용돼 5분을 못 맞추고 Doze에서 미뤄진다. `setAlarmClock`은 상태 표시줄에 알람 아이콘이 떠 사용자에게 알람 앱처럼 보인다.
 
