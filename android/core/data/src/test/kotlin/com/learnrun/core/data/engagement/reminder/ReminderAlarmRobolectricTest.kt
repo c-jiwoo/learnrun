@@ -34,6 +34,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
+import java.util.Optional
 import java.util.UUID
 
 // T050: 정확한 알람 허용 여부에 따른 예약, PendingIntent 하나, 같은 날 두 번 울림, 부팅 뒤 재예약, 알림 탭 이동(research R7·R10, FR-018).
@@ -56,10 +57,12 @@ class ReminderAlarmRobolectricTest {
     // 토큰이 남아 있으면(로그인 상태) 그 계정 DB를 연다. AuthRepositoryImpl.openStoredAccount와 같은 판단이다.
     private var loggedIn = true
     private val accounts =
-        StoredAccountOpener {
-            if (loggedIn) databases.open(owner)
-            loggedIn
-        }
+        Optional.of(
+            StoredAccountOpener {
+                if (loggedIn) databases.open(owner)
+                loggedIn
+            },
+        )
     private val alarms = shadowOf(context.getSystemService(AlarmManager::class.java))
 
     @Before

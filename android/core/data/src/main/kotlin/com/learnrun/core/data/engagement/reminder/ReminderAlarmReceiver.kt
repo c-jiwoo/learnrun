@@ -21,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.time.Instant
+import java.util.Optional
 import javax.inject.Inject
 
 /**
@@ -31,7 +32,7 @@ import javax.inject.Inject
 class ReminderAlarmHandler
     @Inject
     constructor(
-        private val accounts: StoredAccountOpener,
+        private val accounts: Optional<StoredAccountOpener>,
         private val environment: ReminderEnvironment,
         private val notifications: ReminderNotifications,
         private val scheduler: ReminderScheduler,

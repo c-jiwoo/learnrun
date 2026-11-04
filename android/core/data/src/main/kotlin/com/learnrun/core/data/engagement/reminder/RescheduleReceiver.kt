@@ -19,6 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.Optional
 import javax.inject.Inject
 
 /**
@@ -28,7 +29,7 @@ import javax.inject.Inject
 class SystemEventRescheduler
     @Inject
     constructor(
-        private val accounts: StoredAccountOpener,
+        private val accounts: Optional<StoredAccountOpener>,
         private val scheduler: ReminderScheduler,
     ) {
         suspend fun reschedule(reason: RescheduleReason) {
@@ -41,8 +42,11 @@ class SystemEventRescheduler
  * receiver의 goAsync 안에서 계정 DB를 연다. 로그인·로그아웃이 같은 잠금을 오래 잡고 있으면 [ACCOUNT_OPEN_TIMEOUT_MS] 뒤 기다리지 않고 진행한다.
  * 그때는 잠금을 잡은 로그인·로그아웃이 예약을 다시 맞춘다.
  */
-internal suspend fun StoredAccountOpener.openWithinReceiverLimit(): Boolean =
-    withTimeoutOrNull(ACCOUNT_OPEN_TIMEOUT_MS) { openStoredAccount() } ?: false
+internal suspend fun Optional<StoredAccountOpener>.openWithinReceiverLimit(): Boolean {
+    // 계정 저장소가 없는 그래프(wear)는 열지 않는다.
+    val opener = orElse(null) ?: return false
+    return withTimeoutOrNull(ACCOUNT_OPEN_TIMEOUT_MS) { opener.openStoredAccount() } ?: false
+}
 
 // BroadcastReceiver는 10초 안에 끝내야 한다. DB 열기에 쓰는 시간은 그 절반으로 둔다.
 internal const val ACCOUNT_OPEN_TIMEOUT_MS = 5_000L
