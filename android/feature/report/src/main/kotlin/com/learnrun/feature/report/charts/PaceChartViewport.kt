@@ -44,7 +44,7 @@ internal fun ChartData.paceViewport(series: Series): ChartRange? {
 
 private const val LOW_QUANTILE = 0.05
 private const val HIGH_QUANTILE = 0.95
-private const val MIN_SPAN_SECONDS_PER_KM = 30.0
+internal const val MIN_SPAN_SECONDS_PER_KM = 30.0
 private const val PADDING_RATIO = 0.15
 private const val EXTREME_SPANS = 2.0
 private const val MIN_SAMPLES = 20
