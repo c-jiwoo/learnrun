@@ -8,6 +8,7 @@ import androidx.health.services.client.ExerciseClient
 import androidx.health.services.client.ExerciseUpdateCallback
 import androidx.health.services.client.HealthServices
 import androidx.health.services.client.data.Availability
+import androidx.health.services.client.data.BatchingMode
 import androidx.health.services.client.data.DataType
 import androidx.health.services.client.data.ExerciseLapSummary
 import androidx.health.services.client.data.ExerciseState
@@ -361,7 +362,13 @@ class WearExerciseSensor internal constructor(
             val attempt = ++session
             val startNanos = nowNanos()
             startOverride?.invoke(standalone)
-                ?: client.startExercise(exerciseConfig(standalone) { client.getCapabilitiesAsync().await() })
+                ?: client.startExercise(
+                    exerciseConfig(standalone) { client.getCapabilitiesAsync().await() }.also { config ->
+                        // 화면이 꺼진 동안 표본이 늦게 오는지 가르려고 심박 5초 배치를 받았는지 남긴다(S15P31E104-429).
+                        val heartRate5s = BatchingMode.HEART_RATE_5_SECONDS in config.batchingModeOverrides
+                        logger.info("hs_batching standalone=$standalone heartRate5s=$heartRate5s")
+                    },
+                )
             sessionActive = true
             if (!updates.tryEmit(SensorEvent.Confirmed(attempt, startNanos))) logger.warning("센서 버퍼가 가득 차 시작 확인 표시를 넣지 못함")
         } catch (error: Exception) {
