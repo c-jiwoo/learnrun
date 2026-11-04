@@ -109,5 +109,6 @@ class FusedLocationSource
                 altitudeMeters = if (hasAltitude()) altitude else null,
                 accuracyMeters = if (hasAccuracy()) accuracy.toDouble() else UNKNOWN_ACCURACY_M,
                 speedMps = if (hasSpeed()) speed.toDouble() else null,
+                speedAccuracyMps = if (hasSpeedAccuracy()) speedAccuracyMetersPerSecond.toDouble() else null,
             )
     }

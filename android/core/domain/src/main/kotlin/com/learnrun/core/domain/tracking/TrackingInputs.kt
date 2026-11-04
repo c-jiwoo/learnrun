@@ -16,7 +16,10 @@ interface MonotonicClock {
     fun bootCount(): Int
 }
 
-/** FusedLocationProvider 위치 한 점. [speedMps]는 Doppler 속도이고 없으면 null이다. */
+/**
+ * FusedLocationProvider 위치 한 점. [speedMps]는 Doppler 속도이고 없으면 null이다.
+ * [speedAccuracyMps]는 그 속도의 정확도 추정(1시그마, m/s)이다. 기기가 주지 않으면 null이다.
+ */
 data class LocationFix(
     val elapsedRealtimeNanos: Long,
     val latitude: Double,
@@ -24,6 +27,7 @@ data class LocationFix(
     val altitudeMeters: Double?,
     val accuracyMeters: Double,
     val speedMps: Double?,
+    val speedAccuracyMps: Double? = null,
 )
 
 /** `TYPE_STEP_COUNTER` 누적값. 부팅 뒤 누적이라 시작 값을 기준점으로 뺀다. */
