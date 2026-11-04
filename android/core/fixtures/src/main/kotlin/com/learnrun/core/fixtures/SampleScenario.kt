@@ -36,4 +36,11 @@ enum class SampleScenario(
     STAGE_LOWER_SELECTION("현재 6단계에서 5단계 유지 완료 → 현재 6단계 유지·다음 선택은 현재 단계"),
     STAGE_INTERVAL_SELECTED("주 3회 첫 기록 유지를 인터벌로 선택해 완료 → 1/3·현재 5단계 유지, 다음 선택은 매번 새로 설정"),
     STAGE_GOAL_CHANGE_IMMEDIATE("시간 축 6단계에서 거리 목표 변경 → 다음 조회에 7단계 3.1km, 이번 주 완료 수와 기존 기록 유지"),
+
+    // 012 연속 기록 샘플(quickstart 10~23). 지난 주 run은 끝난 시각에 이 기기에 들어온 것으로 남긴다.
+    STAGE_STREAK_BROKEN_3_3_2("연속 기록: 3주 전부터 3·3·2회, 이번 주 0회 → 연속 0주·최고 2주"),
+    STAGE_STREAK_4_WEEKS_THIS_WEEK_2("연속 기록: 4주 연속 3/3(지난주 세 번째는 일 23:50 시작), 이번 주 2/3 → 연속 4주"),
+    STAGE_STREAK_5TH_WEEK_DONE("연속 기록: 4주 연속 뒤 이번 주 3/3(세 번째는 도전 미통과·완료 인정) → 연속 5주, 목표 달성 카드"),
+    STAGE_STREAK_GAP_3_WEEKS("연속 기록: 2주 연속 3/3 뒤 3주 동안 기록 없음 → 연속 0주·최고 2주"),
+    STAGE_STREAK_LADDER_REPLACED("연속 기록: 2주 연속 3/3 뒤 이번 주 재측정으로 사다리 교체·2/3 → 연속 2주·최고 2주"),
 }
