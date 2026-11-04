@@ -351,9 +351,11 @@ internal class SampleFactory(
         axis: Axis = Axis.DISTANCE,
         currentStage: Int = 3,
         weightKg: Double? = 68.0,
+        // 첫 측정 주(월요일). 012 연속 기록 샘플은 여러 주 전 기록을 두려고 더 앞으로 옮긴다.
+        assessmentWeek: LocalDate = lastMonday.minusWeeks(1),
     ): StageSetup {
         require(axis != Axis.WEIGHT) { "체중 목표로 달리기 스테이지 표본을 만들 수 없다" }
-        val signupAt = at(lastMonday.minusDays(8), 21)
+        val signupAt = at(assessmentWeek.minusDays(1), 21)
         val consents = signupConsents(signupAt)
         val profile = profile(axis, weightKg)
         val snapshot = ConsentSnapshot(consents[0].id, consents[1].id)
@@ -361,7 +363,7 @@ internal class SampleFactory(
             assessment(
                 type = MeasurementType.FIRST,
                 axis = axis,
-                startedAt = at(lastMonday.minusDays(7), 7),
+                startedAt = at(assessmentWeek, 7),
                 valid = true,
                 distanceMeters = if (axis == Axis.RECORD) 3_200.0 else 2_600.0,
                 consent = snapshot,
