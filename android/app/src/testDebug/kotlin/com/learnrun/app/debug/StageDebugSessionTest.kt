@@ -63,12 +63,13 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = android.app.Application::class)
 class StageDebugSessionTest {
     private lateinit var directory: File
-    private lateinit var context: Context
+    private lateinit var context: DatabaseContext
     private val owner = Id(UUID.randomUUID())
     private val real = FixedClock(Instant.parse("2026-11-03T00:00:00Z"), ZoneId.of("UTC"))
     private val clock = StageDebugClockActions(real)
@@ -121,6 +122,8 @@ class StageDebugSessionTest {
             databases.lock()
             context.deleteDatabase(UserDatabaseProvider.fileName(owner))
             namespaces.forEach { context.deleteDatabase(UserDatabaseProvider.fileName(owner, it)) }
+            // seed가 중간에 실패해 테스트 공간을 되돌리면 currentNamespace로는 이름을 알 수 없다. 열 때 기록한 파일도 지운다.
+            context.opened.toList().forEach(context::deleteDatabase)
             directory.delete()
         }
 
@@ -322,7 +325,13 @@ class StageDebugSessionTest {
     ) : ContextWrapper(base) {
         override fun getApplicationContext(): Context = this
 
-        override fun getDatabasePath(name: String): File = File(directory, name)
+        /** 이 테스트에서 연 DB 파일 이름. 열자마자 기록해 seed가 실패해도 tearDown에서 지운다. */
+        val opened: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+        override fun getDatabasePath(name: String): File {
+            opened += name
+            return File(directory, name)
+        }
 
         override fun openOrCreateDatabase(
             name: String,
