@@ -63,11 +63,24 @@ class MotionDetectorTest {
     }
 
     @Test
-    fun `최근 5초에 3보 이상 걸으면 느려도 멈춤으로 보지 않는다`() {
-        val speeds = List(10) { run } + List(15) { still }
+    fun `1에서 1_5kmh로 아주 천천히 걸으며 최근 5초에 3보 이상이면 멈춤으로 보지 않는다`() {
+        // T186: 걷기 보호는 속도 중앙값이 1km/h 이상일 때만 쓴다. 0.35m/s는 1.26km/h다.
+        val speeds = List(10) { run } + List(15) { 0.35 }
         val results = feed(MotionDetector(), speeds) { 60.0 }
 
         assertTrue(results.none { it.stopped })
+    }
+
+    @Test
+    fun `속도 중앙값이 1kmh 미만이면 걸음이 잡혀도 멈춤이다`() {
+        // T186: 제자리에서 휴대폰을 흔들면 걸음만 잡히고 속도는 거의 없다. 걷기 보호를 쓰지 않아 걸음이 없을 때와 같은 15초에 멈춘다.
+        val speeds = List(10) { run } + List(15) { still }
+        val results = feed(MotionDetector(), speeds) { 120.0 }
+
+        val stop = results.indexOfFirst { it.transition is Transition.Stopped }
+        assertEquals(15, stop)
+        assertEquals(Transition.Stopped(11_000), results[stop].transition)
+        assertTrue(results.last().stopped)
     }
 
     @Test

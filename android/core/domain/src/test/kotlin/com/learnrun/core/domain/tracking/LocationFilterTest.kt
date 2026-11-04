@@ -104,17 +104,54 @@ class LocationFilterTest {
         assertEquals(0.0, jitter.sum())
     }
 
+    @Test
+    fun `멈춤이 아니어도 속도가 1_5kmh 미만이면 제자리 흔들림은 거리에 넣지 않는다`() {
+        // T187: 걸음이 잡혀 멈춤으로 보지 않는 동안에도 Doppler 속도가 거의 없으면 흔들림으로 본다.
+        val filter = LocationFilter()
+        filter.accept(fix(0, 0.0))
+
+        val jitter = (1..10).map { filter.accept(fix(it, if (it % 2 == 0) 2.0 else -2.0, speed = 0.2), stopped = false).distanceMeters }
+
+        assertEquals(0.0, jitter.sum())
+    }
+
+    @Test
+    fun `1_5kmh 미만으로 아주 천천히 걸으면 기준점에서 정확도를 넘을 때 거리를 한꺼번에 센다`() {
+        // T187: 흔들림 억제 중에는 기준점을 옮기지 않아서 실제로 움직인 거리는 잃지 않는다.
+        val filter = LocationFilter()
+        filter.accept(fix(0, 0.0))
+
+        val distance = (1..30).sumOf { filter.accept(fix(it, it * 0.35, speed = 0.35)).distanceMeters }
+
+        // 4m(정확도)를 넘는 12초·24초에 4.2m씩 센다. 남은 2.1m는 다음 점에서 센다.
+        assertEquals(8.4, distance, 0.05)
+    }
+
+    @Test
+    fun `속도 정확도가 1ms를 넘으면 느린 속도로 보지 않고 멈춤일 때만 흔들림을 억제한다`() {
+        // T188: 믿을 수 없는 속도로는 "거의 안 움직인다"고 판단하지 않는다.
+        val filter = LocationFilter()
+        filter.accept(fix(0, 0.0))
+
+        val moved = filter.accept(fix(1, 2.0, speed = 0.2, speedAccuracy = 1.5), stopped = false).distanceMeters
+
+        assertEquals(2.0, moved, 0.01)
+    }
+
     private fun fix(
         second: Int,
         northMeters: Double,
         accuracy: Double = 4.0,
+        speed: Double? = null,
+        speedAccuracy: Double? = null,
     ) = LocationFix(
         elapsedRealtimeNanos = second * SECOND,
         latitude = 37.5 + northMeters / 111_320.0,
         longitude = 127.0,
         altitudeMeters = null,
         accuracyMeters = accuracy,
-        speedMps = null,
+        speedMps = speed,
+        speedAccuracyMps = speedAccuracy,
     )
 
     private companion object {

@@ -237,13 +237,8 @@ private fun metricChart(
     // 자동 y축도 전체 기록에서 고정해 좌우 이동 중 크기가 달라지지 않는다.
     val stableSource = remember(series, data.bands, data.timeAxis) { series?.let { data.roundedSeries(it) } }
     val stableRange =
-        remember(stableSource, focusedRange) {
-            focusedRange ?: stableSource?.display?.map { it.value }?.takeIf { it.isNotEmpty() }?.let { values ->
-                val min = values.min()
-                val max = values.max()
-                val padding = if (min == max) maxOf(kotlin.math.abs(min) * 0.05, 1.0) else 0.0
-                ChartRange(min - padding, max + padding)
-            }
+        remember(metric, stableSource, focusedRange) {
+            focusedRange ?: stableSource?.display?.map { it.value }?.let(metric::autoAxisRange)
         }
     return remember(series, rounded, data.timeAxis, interruptions, title, format, stableRange) {
         SyncedMetricChart(
