@@ -68,6 +68,22 @@ class RecordDetailPaceFlowTest {
     }
 
     @Test
+    fun `옛 규칙으로 판정한 기록은 범례를 1분 평균 페이스로 쓴다`() {
+        val old =
+            PaceJudgementChartBuilder.build(
+                start,
+                ReportTracks.tracking(ReportTracks.route(RUN_START, List(14) { Leg(30, 447.0) })).copy(completed = true),
+                elevation = null,
+                ruleVersion = "report-1.0.0",
+            )
+        show(detailOf(fixture(RecordsScenario.DETAIL_EQUALS)).copy(paceChart = old))
+
+        compose.onNodeWithTag("record_pace_flow").performScrollTo()
+        compose.onNodeWithText("1분 평균 페이스").assertExists()
+        compose.onNodeWithText("3분 평균 페이스").assertDoesNotExist()
+    }
+
+    @Test
     fun `판정 그래프가 없으면 카드를 그리지 않는다`() {
         show(detailOf(fixture(RecordsScenario.DETAIL_EQUALS)).copy(paceChart = null))
 
