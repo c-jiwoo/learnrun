@@ -2,9 +2,6 @@ package com.learnrun.feature.engagement
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.feature.engagement.home.HomeEngagementBar
@@ -22,7 +19,7 @@ fun HomeEngagementBarRoute(
 }
 
 /**
- * 004 홈 `bottomCardContent` slot의 이번 주 목표 달성 카드(FR-025). 처음 그릴 때 그 주를 기록하고, 닫으면 이 화면에서만 숨긴다.
+ * 004 홈 `bottomCardContent` slot의 이번 주 목표 달성 카드(FR-025). 카드가 실제로 보였거나 닫으면 그 주를 기록한다([WeeklyGoalCard]).
  * [reminderEnabled]는 012 알림 설정 켜짐 여부다.
  */
 @Composable
@@ -32,14 +29,12 @@ fun WeeklyGoalCardRoute(
     modifier: Modifier = Modifier,
 ) {
     val streak by viewModel.streakSummary.collectAsStateWithLifecycle()
-    var dismissed by rememberSaveable { mutableStateOf(false) }
     val summary = streak ?: return
-    if (dismissed) return
     WeeklyGoalCard(
         summary = summary,
         reminderEnabled = reminderEnabled,
         onShown = viewModel::onGoalCardShown,
-        onDismiss = { dismissed = true },
+        onDismiss = {},
         modifier = modifier,
     )
 }

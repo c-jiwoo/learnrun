@@ -10,6 +10,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -25,6 +26,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
 import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
+import com.learnrun.core.designsystem.component.LocalScreenCovered
 import com.learnrun.core.designsystem.component.diorama.FirstRunHeading
 import com.learnrun.core.designsystem.component.diorama.FirstRunScaffold
 import com.learnrun.core.designsystem.component.diorama.FirstRunScene
@@ -40,6 +42,7 @@ import com.learnrun.feature.foundation.R
  * 항목마다 동의하거나 거절하면 화면이 걷힌다. 거절해도 앱은 쓸 수 있다.
  * [content]는 늘 그려 둔다. 걷어 냈다가 다시 그리면 NavHost가 새로 만들어져 백스택·탭이 처음으로 돌아간다.
  * 문구를 확인하는 동안에는 확인 중 화면으로 덮어 홈이 잠깐 보였다가 재동의 화면으로 바뀌지 않게 한다.
+ * 덮여 있는 동안 [content]에는 [LocalScreenCovered]를 true로 넘긴다.
  */
 @Composable
 fun ReconsentGate(
@@ -56,7 +59,8 @@ fun ReconsentGate(
     Box(modifier = Modifier.fillMaxSize()) {
         // 덮여 있는 동안에는 접근성 서비스가 뒤 화면을 읽지 않게 한다.
         Box(modifier = Modifier.fillMaxSize().then(if (covered) Modifier.clearAndSetSemantics {} else Modifier)) {
-            content()
+            // 덮인 동안 아래 홈이 "봤다"를 기록하지 않게 알린다(012 FR-025 목표 달성 카드).
+            CompositionLocalProvider(LocalScreenCovered provides (covered || LocalScreenCovered.current)) { content() }
         }
         when {
             checking -> ReconsentChecking()
