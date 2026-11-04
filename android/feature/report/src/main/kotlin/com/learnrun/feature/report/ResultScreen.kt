@@ -40,6 +40,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.learnrun.core.designsystem.chart.PaceFlowChart
+import com.learnrun.core.designsystem.chart.PaceFlowChartModel
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
 import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
@@ -71,6 +73,9 @@ import com.learnrun.core.designsystem.R as DesignR
 /** 결과 화면 블록. 순서는 spec FR-008·contracts/screen-slots.md 그대로다. XP 자리는 판정 줄 안에 있다. */
 enum class ResultBlock {
     HEADER,
+
+    // 판정 그래프(FR-041). 판정 값이 있는 기록 도전·기록 유지만.
+    PACE_FLOW,
     ROUTE,
     SUMMARY,
     INTERVAL,
@@ -295,6 +300,7 @@ private fun ReadyContent(
                 modifier = Modifier.padding(top = spacing.xl),
                 verticalArrangement = Arrangement.spacedBy(spacing.xl),
             ) {
+                state.paceFlow?.let { model -> Block(ResultBlock.PACE_FLOW, cardModifier) { PaceFlowBlock(model) } }
                 Block(ResultBlock.ROUTE, cardModifier) { RouteBlock(state, slots) }
                 Block(ResultBlock.SUMMARY, cardModifier) { SummaryBlock(state.summary) }
                 if (state.heartRateSparse) {
@@ -644,6 +650,19 @@ private fun RouteBlock(
         Box(Modifier.fillMaxWidth().clip(LearnRunTheme.shapes.inset)) {
             slots.routeMap(state.route, Modifier.fillMaxWidth())
         }
+    }
+}
+
+/** 판정 그래프 카드. 판정에 쓴 3분 평균 페이스가 목표 범위 띠 안에 얼마나 있었는지와 추세를 보여 준다. */
+@Composable
+private fun PaceFlowBlock(model: PaceFlowChartModel) {
+    LearnRunCard(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
+        Text(
+            stringResource(R.string.report_pace_flow_title),
+            style = LearnRunTheme.typography.label,
+            color = LearnRunTheme.colors.textPrimary,
+        )
+        PaceFlowChart(model)
     }
 }
 

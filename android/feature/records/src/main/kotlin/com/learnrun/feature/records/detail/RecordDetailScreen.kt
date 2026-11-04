@@ -22,6 +22,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.learnrun.core.designsystem.chart.ChartPoint
+import com.learnrun.core.designsystem.chart.PaceFlowChart
+import com.learnrun.core.designsystem.chart.PaceFlowChartModel
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
 import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
@@ -44,6 +47,7 @@ import com.learnrun.core.domain.records.RecordDetail
 import com.learnrun.core.domain.records.RecordXpReason
 import com.learnrun.core.domain.records.TargetDistanceState
 import com.learnrun.core.domain.report.judge.InRangeRatioCalculator
+import com.learnrun.core.domain.report.judge.PaceJudgementChart
 import com.learnrun.feature.records.R
 import com.learnrun.feature.records.RecordStat
 import com.learnrun.feature.records.RecordsCardTitle
@@ -228,6 +232,10 @@ private fun DetailContent(
             "목표 페이스를 지킨 시간 ${report?.inRangeTimeRatio?.let { "${InRangeRatioCalculator.displayPercent(it)}%" } ?: "측정 안 됨"}",
         )
         detail.verdict?.let { RecordsMessage(stringResource(R.string.record_verdict_line, stringResource(verdictTextRes(it)))) }
+        // 결과 화면의 "후반 페이스" 줄과 같다. 비율은 기준을 넘었는데 깊이 가드로 실패한 기록이다(009 FR-003).
+        if (report?.passed == false && detail.paceChart?.collapsed == true) {
+            RecordsMessage("후반 페이스 · 후반에 목표보다 크게 느려졌어요")
+        }
         promotionTextRes(detail.kind, detail.judgement.status, detail.judgement.promotionApplied)?.let {
             RecordsMessage(stringResource(it))
         }
@@ -244,6 +252,12 @@ private fun DetailContent(
             RecordsMessage("전체 이동 ${durationText(duration.movingMs)}")
             RecordsMessage("최대 연속 ${duration.maxContinuousMovingMs?.let(::durationText) ?: "정보 없음"}")
             RecordsMessage("연속 시간 ${duration.durationGoalAchieved?.let { if (it) "통과" else "실패" } ?: "정보 없음"}")
+        }
+    }
+    detail.paceChart?.let { chart ->
+        LearnRunCard(Modifier.fillMaxWidth().testTag("record_pace_flow"), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            RecordsCardTitle("페이스 흐름")
+            PaceFlowChart(chart.toFlowModel())
         }
     }
     when {
@@ -431,3 +445,13 @@ private fun MetricRow(
         }
     }
 }
+
+/** 판정 그래프 도메인 값 → designsystem [PaceFlowChartModel]. 결과 화면(009)과 같은 값을 그린다. */
+private fun PaceJudgementChart.toFlowModel(): PaceFlowChartModel =
+    PaceFlowChartModel(
+        points = points.map { ChartPoint(it.minute, it.paceSecPerKm) },
+        fastSecPerKm = fastSecPerKm,
+        slowSecPerKm = slowSecPerKm,
+        startExcludedUntilMinute = startExcludedUntilMinute,
+        trend = trend?.let { PaceFlowChartModel.Trend(it.startMinute, it.startPaceSecPerKm, it.endMinute, it.endPaceSecPerKm) },
+    )
