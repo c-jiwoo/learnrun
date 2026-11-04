@@ -178,6 +178,8 @@ import com.learnrun.feature.report.navigation.ReportRoutes
 import com.learnrun.feature.report.navigation.closeReport
 import com.learnrun.feature.report.navigation.reportGraph
 import com.learnrun.feature.stage.home.StageHomeChrome
+import com.learnrun.feature.stage.home.StageHomeLoadState
+import com.learnrun.feature.stage.home.StageHomeLoadStatus
 import com.learnrun.feature.stage.home.StageHomeScreen
 import com.learnrun.feature.stage.home.StageHomeViewModel
 import com.learnrun.feature.stage.selection.RunSelectionPanel
@@ -431,6 +433,7 @@ fun LearnRunNavHost(
         todayRunPlanReader?.let { reader ->
             viewModel(key = "stage-home-$stageAccountId") { StageHomeViewModel(reader, markLowerStageSuggested) }
         }
+    val homeLoadState = stageViewModel?.loadState?.collectAsStateWithLifecycle()?.value
     val planFlow =
         stageViewModel?.plan ?: remember(hasValidMeasurement) {
             MutableStateFlow<TodayRunPlan?>(
@@ -562,8 +565,9 @@ fun LearnRunNavHost(
                 CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
                     key(stageAccountId) {
                         val plan = todayPlan
-                        if (plan == null) {
-                            StagePlanLoading()
+                        val homeFailure = homeLoadState as? StageHomeLoadState.Error
+                        if (plan == null || homeFailure != null) {
+                            StageHomeLoadStatus(homeFailure, { stageViewModel?.retry() })
                         } else {
                             val reservationsFlow = remember(stages) { stages?.observeReservations() ?: flowOf(emptyList()) }
                             val reservations by reservationsFlow.collectAsState(initial = emptyList())
