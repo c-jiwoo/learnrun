@@ -68,10 +68,10 @@ class WearWatchRuntime private constructor(
             start = { types -> WearExerciseService.startAndAwait(appContext, types) },
             stop = { types -> WearExerciseService.stop(appContext, types) },
         )
-    private val sensor = WearExerciseSensor(appContext)
     private val outbox = GmsWearPhoneOutbox(appContext)
     private val buffer = BufferedWatchSampleStore(File(appContext.filesDir, BufferedWatchSampleStore.FILE_NAME))
     private val latencyTrace = WatchLatencyTrace.forBuild()
+    private val sensor = WearExerciseSensor(appContext, latencyTrace)
     private val retry = WearRetrySender(outbox, buffer, latencyTrace)
     private val sender = WearLiveSender(retry, latencyTrace)
     val phoneWatchDisplay = PhoneWatchDisplay(SystemClock::elapsedRealtimeNanos)

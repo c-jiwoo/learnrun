@@ -65,13 +65,12 @@ class WearRetrySender(
     private suspend fun flush(
         sending: Set<RunId>,
         inLive: Boolean,
-    ): Int =
-        mutex.withLock {
-            trace.retryStarted(inLive)
-            flushLocked(sending).also { trace.retryFinished(inLive, it) }
-        }
+    ): Int = mutex.withLock { flushLocked(sending, inLive) }
 
-    private suspend fun flushLocked(sending: Set<RunId>): Int {
+    private suspend fun flushLocked(
+        sending: Set<RunId>,
+        inLive: Boolean,
+    ): Int {
         disconnected = false
         val runs =
             store
@@ -81,6 +80,26 @@ class WearRetrySender(
                 .values
                 .toList()
         if (runs.isEmpty()) return 0
+        // 보낼 packet이 있을 때만 남긴다. 취소·예외로 끝나도 끝 줄을 남겨 묶음이 live packet을 붙잡은 시간을 잴 수 있게 한다.
+        trace.retryStarted(inLive)
+        var sent = 0
+        var result = "error"
+        try {
+            result = sendBatch(runs) { sent++ }
+        } catch (cancelled: CancellationException) {
+            result = "cancelled"
+            throw cancelled
+        } finally {
+            trace.retryFinished(inLive, sent, result)
+        }
+        return sent
+    }
+
+    // 묶음을 보내고 결과를 돌려준다. packet 하나를 보낼 때마다 [onSent]를 부른다. 보내기에 실패하면 거기서 멈추고 failed다.
+    private suspend fun sendBatch(
+        runs: List<List<WatchLivePacket>>,
+        onSent: () -> Unit,
+    ): String {
         val queue = ArrayDeque<Pair<Int, Iterator<WatchLivePacket>>>()
         val start = nextRunIndex % runs.size
         runs.indices.forEach { offset ->
@@ -93,15 +112,16 @@ class WearRetrySender(
             val packet = packets.next()
             if (!trySend(packet)) {
                 disconnected = true
-                return sent
+                return "failed"
             }
             unsent -= packet.key()
             // run 개수가 묶음 크기보다 많아도 다음 flush는 아직 차례가 오지 않은 run부터 시작한다.
             nextRunIndex = (index + 1) % runs.size
             sent++
+            onSent()
             if (packets.hasNext()) queue.addLast(index to packets)
         }
-        return sent
+        return "ok"
     }
 
     fun hasPending(): Boolean = store.hasPending()

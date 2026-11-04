@@ -11,7 +11,7 @@ import com.learnrun.core.domain.watch.WatchClockSync
  *
  * - 워치 송신은 [sent], phone 수신은 [received], phone 시각 보정값은 [opened]로 남긴다.
  * - 워치가 표본을 붙잡는 곳을 가르려고 워치는 Health Services에서 표본을 받은 때([collected]), 재전송 묶음([retryStarted]·
- *   [retryFinished]), 화면이 보이고 가려진 때([screen])도 남긴다(S15P31E104-429).
+ *   [retryFinished]), 화면이 보이고 가려진 때([screen]), 심박 배치 요청([batching])도 남긴다(S15P31E104-429).
  * - 같은 packet은 `run`과 `seq`로 잇는다. 심박·케이던스·좌표 값은 남기지 않고 식별자와 시각만 남긴다.
  * - 시각은 각 기기의 단조 시각(elapsedRealtime) ms다. phone 쪽 `sampleMs`는 워치 표본 시각을 phone 시각으로 보정한 값이다.
  */
@@ -44,13 +44,20 @@ interface WatchLatencyTrace {
         heartRate: Boolean,
     ) = Unit
 
-    /** 워치 재전송 묶음을 보내기 시작한 때. 측정 중 보내기 줄 안에서 부른 재전송이면 [inLive]가 true다. */
+    /** 워치 재전송 묶음을 보내기 시작한 때. 측정 중 보내기 줄 안에서 부른 재전송이면 [inLive]가 true다. 보낼 packet이 없으면 부르지 않는다. */
     fun retryStarted(inLive: Boolean) = Unit
 
-    /** 워치 재전송 묶음이 끝난 때와 보낸 packet 수. */
+    /** 워치 재전송 묶음이 끝난 때, 보낸 packet 수와 결과(ok·failed·cancelled·error). */
     fun retryFinished(
         inLive: Boolean,
         sent: Int,
+        result: String,
+    ) = Unit
+
+    /** 워치 운동을 시작하며 심박 5초 배치를 요청했는지. */
+    fun batching(
+        standalone: Boolean,
+        heartRate5s: Boolean,
     ) = Unit
 
     /** 워치 앱 화면이 보이기 시작하거나(true) 가려진(false) 때. */
@@ -118,8 +125,16 @@ internal object LogcatWatchLatencyTrace : WatchLatencyTrace {
     override fun retryFinished(
         inLive: Boolean,
         sent: Int,
+        result: String,
     ) {
-        Log.d(TAG, "retry end inLive=$inLive sent=$sent atMs=${SystemClock.elapsedRealtimeNanos().ms()}")
+        Log.d(TAG, "retry end inLive=$inLive sent=$sent result=$result atMs=${SystemClock.elapsedRealtimeNanos().ms()}")
+    }
+
+    override fun batching(
+        standalone: Boolean,
+        heartRate5s: Boolean,
+    ) {
+        Log.d(TAG, "hs_batching standalone=$standalone heartRate5s=$heartRate5s atMs=${SystemClock.elapsedRealtimeNanos().ms()}")
     }
 
     override fun screen(visible: Boolean) {
