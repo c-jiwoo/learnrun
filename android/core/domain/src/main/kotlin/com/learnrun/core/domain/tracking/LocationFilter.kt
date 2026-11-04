@@ -141,8 +141,8 @@ class LocationFilter(
         return Outcome(store = true, counted = true, distanceMeters = delta, event = null)
     }
 
-    // 걸음이 잡혀 멈춤으로 보지 않아도 Doppler 속도가 멈춤 기준보다 느리면 흔들림으로 본다(T187).
-    private fun slow(fix: LocationFix): Boolean = fix.speedMps?.let { it < config.stopSpeedKmh / 3.6 } == true
+    // 걸음이 잡혀 멈춤으로 보지 않아도 Doppler 속도가 멈춤 기준보다 느리면 흔들림으로 본다(T187). 믿을 수 없는 속도로는 판단하지 않는다(T188).
+    private fun slow(fix: LocationFix): Boolean = config.reliableSpeedMps(fix)?.let { it < config.stopSpeedKmh / 3.6 } == true
 
     // 끊긴 뒤 첫 좋은 점은 새 기준점이다. 그 앞 점과의 거리는 메우지 않는다.
     private fun acceptWhileLost(fix: LocationFix): Outcome {

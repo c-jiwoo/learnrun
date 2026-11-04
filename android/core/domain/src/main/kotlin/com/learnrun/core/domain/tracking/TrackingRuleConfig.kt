@@ -11,6 +11,8 @@ data class TrackingRuleConfig(
     // 위치 필터(research 4절)
     val maxAccuracyMeters: Double = 20.0,
     val maxSpeedMps: Double = 10.0,
+    // Doppler 속도의 정확도 추정이 이 값을 넘으면 그 속도는 페이스·멈춤 판정에 쓰지 않는다(research 5절, T188).
+    val maxSpeedAccuracyMps: Double = 1.0,
     val signalLostAfterMs: Long = 10_000,
     val signalRecoveredGoodPoints: Int = 3,
     // 자동 일시정지·멈춤(research 7절)
@@ -65,6 +67,9 @@ data class TrackingRuleConfig(
     val assessmentGapLimitMs: Long = 20_000,
     val recoveryPromptTimeoutMs: Long = 24 * 60 * 60_000L,
 ) {
+    /** 페이스·멈춤 판정에 쓸 수 있는 속도. 없거나 정확도 추정이 [maxSpeedAccuracyMps]를 넘으면 null이다. 정확도를 주지 않는 기기는 속도를 그대로 쓴다. */
+    fun reliableSpeedMps(fix: LocationFix): Double? = fix.speedMps?.takeIf { (fix.speedAccuracyMps ?: 0.0) <= maxSpeedAccuracyMps }
+
     companion object {
         val DEFAULT = TrackingRuleConfig()
     }
