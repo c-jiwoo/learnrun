@@ -4,7 +4,8 @@ package com.learnrun.core.domain.tracking
  * 멈춤·재개 판정(research 7절). 자동 일시정지·멈춤(판정 제외)·003 20초 멈춤이 같은 기준을 쓴다.
  * 자동 일시정지 켜짐/꺼짐 처리는 부르는 쪽(엔진)이 한다. 1초마다 [update]를 부른다.
  *
- * - 멈춤: Doppler 속도 3점 중앙값 < 1.5km/h가 5초. 느려진 뒤 최근 5초에 3보 이상 걸었으면 멈춤으로 보지 않는다(걷기 보호).
+ * - 멈춤: Doppler 속도 3점 중앙값 < 1.5km/h가 5초. 느려진 뒤 최근 5초에 3보 이상 걸었고 속도가 1km/h 이상이면 멈춤으로 보지 않는다(걷기 보호).
+ *   속도가 1km/h 미만이면 걸음이 있어도 멈춤으로 센다. 제자리에서 휴대폰을 흔들면 걸음만 잡히기 때문이다(T186).
  * - 재개: 속도 ≥ 3km/h가 3초, 또는 3초 연속 걸음 + 속도 ≥ 1.5km/h.
  * 속도가 없는 초(위치 없음)는 판정을 바꾸지 않는다.
  */
@@ -35,6 +36,7 @@ class MotionDetector(
 
     private val stopMps = config.stopSpeedKmh / 3.6
     private val resumeMps = config.resumeSpeedKmh / 3.6
+    private val walkingMinMps = config.walkingMinSpeedKmh / 3.6
     private val speeds = ArrayDeque<Double>()
     private val steps = ArrayDeque<Pair<Long, Double>>()
     private var slowSinceMs: Long? = null
@@ -83,9 +85,9 @@ class MotionDetector(
                 return null
             }
             val slow = slowSinceMs ?: now
-            // 느려진 뒤 최근 5초에 3보 이상 걸었으면 걷는 중이다. 느려진 시각을 지금으로 옮겨 다시 센다.
+            // 느려진 뒤 최근 5초에 3보 이상 걸었고 속도가 걷기 하한 이상이면 걷는 중이다. 느려진 시각을 지금으로 옮겨 다시 센다.
             val walked = stepsBetween(maxOf(slow, now - config.walkingStepWindowMs), now)
-            val candidate = if (walked >= config.walkingMinSteps) now else slow
+            val candidate = if (walked >= config.walkingMinSteps && median >= walkingMinMps) now else slow
             slowSinceMs = candidate
             // 1Hz 샘플 하나가 1초를 대표한다. 5번째 느린 초에 5초가 찬다.
             if (now - candidate + SECOND_MS < config.stopHoldMs) return null

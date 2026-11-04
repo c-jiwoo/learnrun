@@ -20,6 +20,8 @@ data class TrackingRuleConfig(
     val resumeHoldMs: Long = 3_000,
     val walkingStepWindowMs: Long = 5_000,
     val walkingMinSteps: Int = 3,
+    // 걷기 보호는 속도가 이 값 이상일 때만 쓴다. 제자리에서 휴대폰을 흔들어 걸음만 잡히는 경우를 걷기로 보지 않는다(T186).
+    val walkingMinSpeedKmh: Double = 1.0,
     // 중간 저장(research 13절)
     val checkpointIntervalMs: Long = 10_000,
     // 페이스 판정·안내(research 5·6절)
