@@ -454,4 +454,5 @@ private fun PaceJudgementChart.toFlowModel(): PaceFlowChartModel =
         slowSecPerKm = slowSecPerKm,
         startExcludedUntilMinute = startExcludedUntilMinute,
         trend = trend?.let { PaceFlowChartModel.Trend(it.startMinute, it.startPaceSecPerKm, it.endMinute, it.endPaceSecPerKm) },
+        smoothingMinutes = smoothingMinutes,
     )

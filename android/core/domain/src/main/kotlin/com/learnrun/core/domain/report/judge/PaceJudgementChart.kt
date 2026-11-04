@@ -14,7 +14,9 @@ import com.learnrun.core.domain.report.gap.FinalGapResolver
  * x는 이동 시간(분)이라 일시정지는 빠진다. 저장 값이 아니라 기록 경로에서 매번 다시 그리지만, 판정과 같은 규칙과 GAP 거리를 쓰므로
  * 같은 기록이면 같은 그림이다. 확정된 판정 값은 바꾸지 않는다.
  *
- * @property points 창마다 3분 이동 평균 페이스. [Point.judged]가 false면 출발 구간이라 판정에서 뺀 창이다.
+ * @property points 창마다 판정에 쓴 이동 평균 페이스. [Point.judged]가 false면 출발 구간이라 판정에서 뺀 창이다.
+ *   이동 시간이 [MIN_POINT_MS]보다 짧은 창(러닝 끝 몇 초 등)은 페이스가 크게 튀어 점에서 뺀다. 판정 값에는 그대로 들어간다.
+ * @property smoothingMinutes 선의 이동 평균 길이(분). 새 규칙은 3, 옛 규칙 기록은 1이다. 범례 이름에 쓴다.
  * @property startExcludedUntilMinute 출발 구간이 끝나는 이동 시간(분). 빼지 않았으면 null.
  * @property collapseLimitSecPerKm 깊이 가드 경계. 5분 평균이 이보다 느려지면 실패다.
  * @property trend 판정 구간 추세선. 판정 구간이 [MIN_TREND_WINDOWS]분보다 짧으면 null.
@@ -22,6 +24,7 @@ import com.learnrun.core.domain.report.gap.FinalGapResolver
  */
 data class PaceJudgementChart(
     val points: List<Point>,
+    val smoothingMinutes: Int,
     val fastSecPerKm: Double,
     val slowSecPerKm: Double,
     val slowLimitSecPerKm: Double,
@@ -55,6 +58,9 @@ data class PaceJudgementChart(
 
         /** 추세선을 그리는 최소 판정 창 수(분). */
         const val MIN_TREND_WINDOWS = 10
+
+        /** 그래프 점으로 그리는 창의 최소 이동 시간. 이보다 짧은 창은 GPS 몇 점으로 페이스를 내서 크게 튄다. */
+        const val MIN_POINT_MS = 30_000L
     }
 }
 
@@ -79,26 +85,29 @@ object PaceJudgementChartBuilder {
         val windows = MinutePaceSeries.build(route, tracking.pauses, tracking.segments, gapDistances)
         val windowRules = if (usesWindowRules(ruleVersion)) rules.judgementWindow else JudgementWindowRules.RAW
         val series = InRangeRatioCalculator.series(windows, windowRules)
-        if (series.size < PaceJudgementChart.MIN_WINDOWS) return null
 
         var elapsedMs = 0L
         var excludedUntil: Double? = null
-        val points =
-            series.map { item ->
-                val mid = (elapsedMs + item.window.movingMs / 2.0) / MS_PER_MINUTE
-                elapsedMs += item.window.movingMs
-                if (!item.judged) excludedUntil = elapsedMs / MS_PER_MINUTE
-                PaceJudgementChart.Point(mid, item.smoothedPaceSecPerKm, item.judged)
-            }
+        val placed =
+            series
+                .map { item ->
+                    val mid = (elapsedMs + item.window.movingMs / 2.0) / MS_PER_MINUTE
+                    elapsedMs += item.window.movingMs
+                    if (!item.judged) excludedUntil = elapsedMs / MS_PER_MINUTE
+                    PaceJudgementChart.Point(mid, item.smoothedPaceSecPerKm, item.judged) to item
+                }.filter { (_, item) -> item.window.movingMs >= PaceJudgementChart.MIN_POINT_MS }
+        if (placed.size < PaceJudgementChart.MIN_WINDOWS) return null
+        val points = placed.map { it.first }
         val collapseLimit = InRangeRatioCalculator.collapseLimit(target, windowRules)
         return PaceJudgementChart(
             points = points,
+            smoothingMinutes = windowRules.smoothingWindows,
             fastSecPerKm = target.fastSecPerKm,
             slowSecPerKm = target.slowSecPerKm,
             slowLimitSecPerKm = target.slowSecPerKm + windowRules.slowToleranceSecPerKm,
             collapseLimitSecPerKm = collapseLimit,
             startExcludedUntilMinute = excludedUntil,
-            trend = trendOf(points.zip(series).filter { it.second.judged }.map { (point, item) -> point.minute to item.window }),
+            trend = trendOf(placed.filter { (_, item) -> item.judged }.map { (point, item) -> point.minute to item.window }),
             collapsed = series.filter { it.judged }.any { it.longSmoothedPaceSecPerKm > collapseLimit },
         )
     }
