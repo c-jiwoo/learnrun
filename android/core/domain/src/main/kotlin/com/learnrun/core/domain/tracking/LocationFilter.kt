@@ -133,13 +133,16 @@ class LocationFilter(
         if (lost) return acceptWhileLost(fix)
 
         val delta = ref?.let { Geo.distanceMeters(it, fix) } ?: 0.0
-        if (stopped && ref != null && delta < fix.accuracyMeters) {
-            // 제자리 흔들림. 기준점을 옮기지 않아 잡음이 쌓이지 않게 한다.
+        if ((stopped || slow(fix)) && ref != null && delta < fix.accuracyMeters) {
+            // 제자리 흔들림. 기준점을 옮기지 않아 잡음이 쌓이지 않게 한다. 아주 천천히 걸으면 정확도를 넘을 때 한꺼번에 센다.
             return Outcome(store = true, counted = true, distanceMeters = 0.0, event = null)
         }
         reference = fix
         return Outcome(store = true, counted = true, distanceMeters = delta, event = null)
     }
+
+    // 걸음이 잡혀 멈춤으로 보지 않아도 Doppler 속도가 멈춤 기준보다 느리면 흔들림으로 본다(T187).
+    private fun slow(fix: LocationFix): Boolean = fix.speedMps?.let { it < config.stopSpeedKmh / 3.6 } == true
 
     // 끊긴 뒤 첫 좋은 점은 새 기준점이다. 그 앞 점과의 거리는 메우지 않는다.
     private fun acceptWhileLost(fix: LocationFix): Outcome {

@@ -82,8 +82,8 @@ class RunEngineStationaryShakeTest {
 
             val atStand = frames[RUN_SECONDS.toInt() - 1]
             assertEquals(0.0, frames.last().distanceMeters - atStand.distanceMeters, 0.01)
-            // 1.5km/h(0.42m/s) 아래 속도는 현재 페이스로 보여 주지 않는다.
-            assertTrue(frames.drop(RUN_SECONDS.toInt() + 10).all { it.currentPace == null })
+            // 1.5km/h(0.42m/s) 아래 속도는 현재 페이스로 보여 주지 않는다. 5초 평균이 달리던 속도에서 내려오는 데 20초쯤 걸린다.
+            assertTrue(frames.drop(RUN_SECONDS.toInt() + 30).all { it.currentPace == null })
         }
 
     @Test
