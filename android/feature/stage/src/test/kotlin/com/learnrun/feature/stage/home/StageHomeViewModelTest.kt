@@ -100,6 +100,51 @@ class StageHomeViewModelTest {
         }
 
     @Test
+    fun `정상 조회로 복구하면 이전 실패 횟수를 비우고 이후 오류도 자동 재시도한다`() =
+        runTest {
+            var attempts = 0
+            val source =
+                object : TodayRunPlanReader {
+                    override fun observe() =
+                        flow {
+                            attempts++
+                            emit(TodayRunPlan(attempts.toLong(), StageReadiness.READY))
+                            if (attempts <= 3) {
+                                kotlinx.coroutines.delay(100)
+                                error("temporary storage failure")
+                            }
+                            awaitCancellation()
+                        }
+                }
+            val model = viewModel(source)
+            model.loadState.test {
+                assertEquals(StageHomeLoadState.Loading, awaitItem())
+                runCurrent()
+                repeat(3) { index ->
+                    assertEquals(index + 1, attempts)
+                    assertEquals(
+                        StageHomeLoadState.Ready(TodayRunPlan((index + 1).toLong(), StageReadiness.READY)),
+                        model.loadState.value,
+                    )
+                    advanceTimeBy(100)
+                    runCurrent()
+                    assertEquals(StageHomeLoadState.Error(false), model.loadState.value)
+                    advanceTimeBy(999)
+                    runCurrent()
+                    assertEquals(index + 1, attempts)
+                    advanceTimeBy(1)
+                    runCurrent()
+                }
+                assertEquals(4, attempts)
+                assertEquals(
+                    StageHomeLoadState.Ready(TodayRunPlan(4, StageReadiness.READY)),
+                    model.loadState.value,
+                )
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
     fun `같은 오류는 로그를 반복하지 않고 원인이 바뀌면 다시 기록한다`() =
         runTest {
             val captured = mutableListOf<String?>()

@@ -40,24 +40,27 @@ class StageHomeViewModel
         val loadState: StateFlow<StageHomeLoadState> =
             retryRequests
                 .flatMapLatest {
+                    var consecutiveFailures = 0
                     flow<StageHomeLoadState> {
                         emit(StageHomeLoadState.Loading)
                         emitAll(
                             reader.observe().map {
+                                consecutiveFailures = 0
                                 lastFailure = null
                                 StageHomeLoadState.Ready(it)
                             },
                         )
-                    }.retryWhen { cause, attempt ->
+                    }.retryWhen { cause, _ ->
                         if (cause is CancellationException || cause !is Exception) throw cause
+                        consecutiveFailures++
                         logFailure(cause)
                         val failure = failureState(cause)
                         emit(failure)
-                        if (failure.conflict || attempt >= 2) {
+                        if (failure.conflict || consecutiveFailures >= 3) {
                             false
                         } else {
                             // 일시적인 DB 오류만 최대 두 번 재시도한다. 영구 실패로 CPU·DB를 계속 사용하지 않는다.
-                            delay((attempt + 1) * 1_000)
+                            delay(consecutiveFailures * 1_000L)
                             true
                         }
                     }.catch { cause ->
