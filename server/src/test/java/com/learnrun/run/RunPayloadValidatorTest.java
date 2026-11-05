@@ -437,6 +437,41 @@ class RunPayloadValidatorTest {
   }
 
   @Test
+  @DisplayName("추정 케이던스만 같은 5초 구간의 실제 워치 값으로 대체하고 실제 값과 먼 표본은 보호한다")
+  void estimatedCadenceCanBeReplacedOnlyByNearbyMeasuredWatchSample() {
+    Instant at = RunSamples.STARTED_AT.plusSeconds(60);
+    CadenceSample estimate = new CadenceSample(0, at, 104.0, CadenceSource.WATCH, true);
+    CadenceSample actual = new CadenceSample(0, at.plusSeconds(1), 108.0, CadenceSource.WATCH);
+    Tracking before = RunSamples.tracking().withCadenceSamples(List.of(estimate));
+    assertEquals(
+        new TrackingChange.Supplemented(SupplementGroup.CADENCE),
+        validator.checkTrackingChange(
+            before, before.withCadenceSamples(List.of(actual)), Set.of()));
+    Tracking measuredBefore =
+        before.withCadenceSamples(List.of(new CadenceSample(0, at, 104.0, CadenceSource.WATCH)));
+    assertThrows(
+        ConflictException.class,
+        () ->
+            validator.checkTrackingChange(
+                measuredBefore, measuredBefore.withCadenceSamples(List.of(actual)), Set.of()));
+    CadenceSample far = new CadenceSample(0, at.plusSeconds(5), 108.0, CadenceSource.WATCH);
+    assertThrows(
+        ConflictException.class,
+        () ->
+            validator.checkTrackingChange(
+                before, before.withCadenceSamples(List.of(far)), Set.of()));
+    ObjectNode legacy = node(mapper, measuredBefore);
+    ((ObjectNode) legacy.withArray("cadenceSamples").get(0)).remove("estimated");
+    assertEquals(
+        false,
+        ((TrackingPayload) accepted(RunSection.TRACKING, legacy))
+            .value()
+            .cadenceSamples()
+            .getFirst()
+            .estimated());
+  }
+
+  @Test
   @DisplayName("심박 묶음은 구간의 심박 범위 비율만 바뀐 intervals를 같이 받는다(007 FR-021)")
   void heartRateSupplementAcceptsIntervalHeartRateRatioOnly() {
     HeartRateSample live =

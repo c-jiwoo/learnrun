@@ -606,7 +606,8 @@ components:
         fatigueSignals+fatigueEvaluation(008)만 묶음별로 한 번 바꿀 수 있다. 두 번째 변경과 묶음 밖 필드 변경은 409다.
         예외로 심박 묶음 heartRateSamples(013)는 기존 표본을 지키고 더하는 변경을 여러 번 받고, 같은 묶음에서
         intervals는 inHeartRateRangeRatio(007 심박 재계산)만 바꿀 수 있다. 케이던스 묶음 cadenceSamples(013 워치 재전송)도
-        기존 표본을 지키고 더하는 변경을 여러 번 받는다.
+        기존 실제 표본을 지키고 더하는 변경을 여러 번 받는다. estimated=true인 WATCH 케이던스만
+        측정 시각 차이가 5초 미만인 estimated=false WATCH 표본으로 대체할 수 있다.
       properties:
         endedAt: {type: [string, 'null'], format: date-time}
         elapsedMs: {type: integer, minimum: 0}
@@ -733,6 +734,7 @@ components:
         at: {$ref: '#/components/schemas/Instant'}
         spm: {type: number, minimum: 0}
         source: {type: string, enum: [PHONE, WATCH]}
+        estimated: {type: boolean, default: false, description: '앱이 계산한 추정 표본 여부. 누락하면 false. 서버 지원 배포 후 새 앱을 배포한다.'}
     HeartRateSample:
       type: object
       required: [seq, at, bpm, trusted, source]

@@ -76,7 +76,8 @@ public class RunPayloadValidator {
           RunStart.class, START_1_1_0,
           CheckIn.class, Set.of("painAreas"),
           Tracking.class, TRACKING_1_1_0,
-          Report.class, REPORT_1_1_0);
+          Report.class, REPORT_1_1_0,
+          CadenceSample.class, Set.of("estimated"));
 
   private static final RecordComponent[] TRACKING_PROPERTIES = Tracking.class.getRecordComponents();
 
@@ -786,12 +787,31 @@ public class RunPayloadValidator {
       @Nullable List<CadenceSample> before, @Nullable List<CadenceSample> after) {
     Map<List<Object>, Integer> remaining = new HashMap<>();
     for (CadenceSample sample : after == null ? List.<CadenceSample>of() : after) {
-      remaining.merge(List.of(sample.at(), sample.spm(), sample.source()), 1, Integer::sum);
+      remaining.merge(
+          List.of(sample.at(), sample.spm(), sample.source(), sample.estimated()), 1, Integer::sum);
     }
     for (CadenceSample sample : before == null ? List.<CadenceSample>of() : before) {
-      List<Object> identity = List.of(sample.at(), sample.spm(), sample.source());
+      List<Object> identity =
+          List.of(sample.at(), sample.spm(), sample.source(), sample.estimated());
       Integer count = remaining.get(identity);
-      if (count == null || count == 0) return false;
+      if (count == null || count == 0) {
+        // 실제 워치 값으로 같은 5초 구간의 추정 표본만 대체할 수 있다. 실제 표본 삭제는 계속 금지한다.
+        boolean replaced =
+            sample.estimated()
+                && sample.source() == CadenceSource.WATCH
+                && (after == null ? List.<CadenceSample>of() : after)
+                    .stream()
+                        .anyMatch(
+                            actual ->
+                                !actual.estimated()
+                                    && actual.source() == CadenceSource.WATCH
+                                    && Duration.between(actual.at(), sample.at())
+                                            .abs()
+                                            .compareTo(Duration.ofSeconds(5))
+                                        < 0);
+        if (!replaced) return false;
+        continue;
+      }
       remaining.put(identity, count - 1);
     }
     return true;
