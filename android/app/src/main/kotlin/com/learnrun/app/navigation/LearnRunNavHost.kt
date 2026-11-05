@@ -107,7 +107,9 @@ import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PermissionAction
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.stage.MeasurementType
+import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.PermissionStateProvider
+import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
@@ -895,6 +897,13 @@ fun LearnRunNavHost(
                         onItemClick = { item -> navController.navigate(LearnRunRoutes.settingsItem(item)) },
                         voiceGuideOn = voiceOn?.value,
                         onVoiceGuideChange = { on -> voiceGuidance?.let { scope.launch { it.setEnabled(on) } } },
+                        onWeeklyReportChange =
+                            profiles?.let { repository ->
+                                { on: Boolean ->
+                                    scope.launch { repository.patch(ProfilePatch(weeklyReportNotificationReceive = Patch.Set(on))) }
+                                    Unit
+                                }
+                            },
                     )
                 }
             }

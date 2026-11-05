@@ -27,6 +27,9 @@ data class SettingsSummary(
     val allPermissionsGranted: Boolean? = null,
     val batteryExempt: Boolean? = null,
     val grantedConsents: Int? = null,
+    // 018 주간 리포트 알림 켜짐(프로필 값)과 알림 권한이 없어 받을 수 없는지. null이면 아직 읽지 못했다.
+    val weeklyReportOn: Boolean? = null,
+    val weeklyReportBlocked: Boolean? = null,
 )
 
 /** 달리기 알림 설정(012). [time]은 아직 고르지 않았으면 null이다. */

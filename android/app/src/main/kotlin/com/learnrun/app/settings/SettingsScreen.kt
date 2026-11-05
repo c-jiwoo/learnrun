@@ -88,6 +88,7 @@ enum class SettingsItem(
     VOICE_GUIDE(SettingsGroup.GOAL_RUNNING, R.string.settings_item_voice_guide, "voice-guide", toggle = true), // 006
     RUN_REMINDER(SettingsGroup.NOTIFICATION, R.string.settings_item_run_reminder, "run-reminder", toggle = true), // 012
     NOTIFICATION(SettingsGroup.NOTIFICATION, R.string.settings_item_notification, "notification"), // 012
+    WEEKLY_REPORT(SettingsGroup.NOTIFICATION, R.string.settings_item_weekly_report, "weekly-report", toggle = true), // 018
     WATCH(SettingsGroup.CONNECTION, R.string.settings_item_watch, "watch"), // 013
     HEALTH_CONNECT(SettingsGroup.CONNECTION, R.string.settings_item_health_connect, "health-connect"), // 013
     PERMISSION(SettingsGroup.PERMISSION_RELIABILITY, R.string.settings_item_permission, "permission"), // FR-009·FR-012
@@ -127,12 +128,15 @@ fun SettingsScreen(
     appVersion: String = BuildConfig.VERSION_NAME,
     // "목표·달리기"의 자동 일시정지는 다른 화면으로 가지 않고 이 자리에서 바로 켜고 끈다(005 FR-029). 없으면 일반 항목이다.
     autoPauseItem: (@Composable (divider: Boolean) -> Unit)? = null,
+    // 018 "주간 리포트 알림"을 프로필에 저장한다. 없으면 화면 안 상태로만 바뀐다.
+    onWeeklyReportChange: ((Boolean) -> Unit)? = null,
 ) {
     val values = summary
     val spacing = LearnRunTheme.spacing
     var autoPause by rememberSaveable { mutableStateOf(true) }
     var localVoice by rememberSaveable { mutableStateOf(true) }
     var reminder by rememberSaveable(values.reminder?.enabled) { mutableStateOf(values.reminder?.enabled ?: false) }
+    var localWeeklyReport by rememberSaveable { mutableStateOf(true) }
     val toggles =
         mapOf(
             SettingsItem.AUTO_PAUSE to (autoPause to { on: Boolean -> autoPause = on }),
@@ -143,6 +147,12 @@ fun SettingsScreen(
                 (
                     reminder to { on: Boolean ->
                         if (on && values.reminder?.days.isNullOrEmpty()) onItemClick(SettingsItem.NOTIFICATION) else reminder = on
+                    }
+                ),
+            SettingsItem.WEEKLY_REPORT to
+                (
+                    (values.weeklyReportOn ?: localWeeklyReport) to { on: Boolean ->
+                        if (onWeeklyReportChange != null) onWeeklyReportChange(on) else localWeeklyReport = on
                     }
                 ),
         )
@@ -338,6 +348,14 @@ private fun SettingsItem.description(
                 } else {
                     stringResource(R.string.settings_desc_run_reminder_off, timeText(time))
                 }
+            }
+        }
+
+        SettingsItem.WEEKLY_REPORT -> {
+            if (values.weeklyReportBlocked == true) {
+                stringResource(R.string.settings_desc_weekly_report_blocked)
+            } else {
+                stringResource(R.string.settings_desc_weekly_report)
             }
         }
 
