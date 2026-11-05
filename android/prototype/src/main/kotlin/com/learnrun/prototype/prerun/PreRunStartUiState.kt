@@ -25,8 +25,7 @@ data class PreRunStartUiState(
     val runMode: RunMode?,
     val modeLock: RunModeLock?,
     val phonePosition: PhonePosition?,
-    val autoPause: Boolean,
-    // FR-002: 지난 값이 있으면 방식·위치·자동 일시정지를 한 줄 요약으로 접어 둔다.
+    // FR-002: 지난 값이 있으면 방식·위치를 한 줄 요약으로 접어 둔다.
     val methodExpanded: Boolean,
     val wind: WindUi,
     val gps: GpsStatus,
@@ -84,10 +83,6 @@ sealed interface PreRunStartAction {
 
     data class SelectPosition(
         val position: PhonePosition,
-    ) : PreRunStartAction
-
-    data class SetAutoPause(
-        val enabled: Boolean,
     ) : PreRunStartAction
 
     data object ExpandMethod : PreRunStartAction

@@ -313,14 +313,12 @@ class StageCompletionIntegrationTest {
                     RunMode.PHONE,
                     assessment.phonePosition,
                     null,
-                    false,
                     startedAt = startedAt,
                     startSnapshot =
                         snapshot.copy(
                             zoneId = clock.zoneId(),
                             localDate = date,
                             belongingWeek = RunCalendar.belongingWeekOf(date),
-                            autoPause = false,
                         ),
                 ),
             ),

@@ -524,10 +524,6 @@ private fun RunMapHeader(
                 stringResource(R.string.run_map_paused)
             }
 
-            dot == RunMapDot.AUTO_PAUSE -> {
-                stringResource(R.string.run_map_auto_paused)
-            }
-
             dot == RunMapDot.GOAL -> {
                 stringResource(R.string.run_map_goal, clock(streak?.goalMs ?: snapshot.movingMs))
             }

@@ -246,7 +246,6 @@ class OfflineSyncLatencyTest {
                 weightSource = WeightSource.DEFAULT,
                 aiConsentId = null,
                 trainingConsentId = null,
-                autoPause = true,
             )
         val request =
             StartRequest(
@@ -256,7 +255,6 @@ class OfflineSyncLatencyTest {
                 mode = RunMode.PHONE,
                 phonePosition = PhonePosition.ARMBAND,
                 checkIn = CheckInInput(pain = false, painAreas = emptyList(), fatigue = 2, recordedAt = startedAt.minusSeconds(60)),
-                autoPause = true,
                 startedAt = startedAt,
                 startSnapshot = snapshot,
             )

@@ -42,7 +42,6 @@ internal fun runGroup() =
                             run("케이던스 떨어짐 (224:2)", RunUiState(cadenceDrop, metronomeSuggested = true)),
                             run("느림", RunUiState(inRange.copy(currentPaceSecPerKm = 497.0, paceState = PaceState.SLOW))),
                             run("일시정지 (225:2)", RunUiState(paused(PauseKind.MANUAL)), RunDemo.extras.copy(pausedForMs = 42_000)),
-                            run("자동 일시정지 (226:2)", RunUiState(autoPaused), RunDemo.extras.copy(pausedForMs = 12_000)),
                             run("지도 펼침 (227:2)", RunUiState(mapView), panel = RunPanel.MAP),
                             run("목표 도달 (228:2)", RunUiState(goal)),
                             run("목표 전 종료 확인 (229:2)", RunUiState(endConfirm), panel = RunPanel.END_CONFIRM),
@@ -129,16 +128,6 @@ private fun paused(kind: PauseKind) =
         currentPaceSecPerKm = null,
         paceState = null,
         remaining = Remaining.Time(ms(12, 48)),
-    )
-
-// 226: 6분 20초째 신호등에서 섰다.
-private val autoPaused =
-    paused(PauseKind.AUTO).copy(
-        elapsedMs = ms(6, 32),
-        movingMs = ms(6, 20),
-        distanceMeters = 810.0,
-        averagePaceSecPerKm = 474.0,
-        remaining = Remaining.Time(ms(15, 40)),
     )
 
 // 227: 18분 5초째 지도를 펼쳤다.

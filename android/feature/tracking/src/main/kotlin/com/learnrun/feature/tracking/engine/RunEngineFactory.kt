@@ -17,7 +17,6 @@ import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.domain.tracking.WatchLiveData
 import com.learnrun.core.domain.tracking.WeatherUpdates
 import com.learnrun.core.domain.watch.WatchStatusProvider
-import com.learnrun.feature.tracking.audio.PauseTonePlayer
 import com.learnrun.feature.tracking.audio.TtsVoiceOutput
 import com.learnrun.feature.tracking.audio.VoiceGuidanceQueue
 import com.learnrun.feature.tracking.service.RunNotification
@@ -43,7 +42,6 @@ class RunEngineFactory
         private val stepCounter: StepReadings,
         private val watch: Optional<WatchLiveData>,
         private val tts: TtsVoiceOutput,
-        private val tone: PauseTonePlayer,
         private val notification: RunNotification,
         private val fatigueSignals: Flow<@JvmSuppressWildcards FatigueSignal>,
         private val waiter: RunWaiter = RunWaiter.REAL,
@@ -75,7 +73,6 @@ class RunEngineFactory
                     awaitVoiceStarted = { voice.awaitStarted(VOICE_WAIT_MS) },
                     phoneCadenceAvailable = stepCounter.available,
                     voiceUnavailable = { tts.unavailable.value },
-                    pauseTone = tone::play,
                     onPauseLong = { notification.notify(RunNotification.PAUSE_LONG_ID, notification.pauseLong()) },
                     onPauseLongDismiss = { notification.cancel(RunNotification.PAUSE_LONG_ID) },
                 )

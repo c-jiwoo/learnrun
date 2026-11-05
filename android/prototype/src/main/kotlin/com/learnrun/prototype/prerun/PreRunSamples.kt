@@ -28,7 +28,6 @@ internal object PreRunSamples {
             runMode = RunMode.PHONE,
             modeLock = null,
             phonePosition = PhonePosition.ARMBAND,
-            autoPause = true,
             methodExpanded = true,
             wind = northWestWind,
             gps = GpsStatus.SEARCHING,

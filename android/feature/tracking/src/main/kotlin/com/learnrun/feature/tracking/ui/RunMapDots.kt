@@ -29,7 +29,7 @@ internal fun runMapDot(
         gps == LiveGpsState.SEARCH -> RunMapDot.SEARCH
         gps == LiveGpsState.LOST -> RunMapDot.LOST
         gps == LiveGpsState.WEAK -> RunMapDot.WEAK
-        snapshot.state == RunSessionState.PAUSED -> if (snapshot.pauseKind == PauseKind.AUTO) RunMapDot.AUTO_PAUSE else RunMapDot.PAUSE
+        snapshot.state == RunSessionState.PAUSED -> RunMapDot.PAUSE
         snapshot.goalCompleted -> RunMapDot.GOAL
         else -> RunMapDot.RUN
     }

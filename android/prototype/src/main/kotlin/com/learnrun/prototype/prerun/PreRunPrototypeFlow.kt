@@ -97,10 +97,6 @@ internal fun PreRunStartUiState.reduce(action: PreRunStartAction): PreRunStartUi
             copy(phonePosition = action.position)
         }
 
-        is PreRunStartAction.SetAutoPause -> {
-            copy(autoPause = action.enabled)
-        }
-
         PreRunStartAction.ExpandMethod -> {
             copy(methodExpanded = true)
         }

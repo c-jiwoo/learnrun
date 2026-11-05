@@ -81,11 +81,10 @@ class RunMapDotTest {
     }
 
     @Test
-    fun `GPS가 정상이면 멈춤·자동 멈춤·목표 달성·달리는 중 순서다`() {
+    fun `GPS가 정상이면 일시정지·목표 달성·달리는 중 순서다`() {
         val ok = current(LiveGpsState.AVAILABLE)
 
         assertEquals(RunMapDot.PAUSE, runMapDot(running.copy(state = RunSessionState.PAUSED, pauseKind = PauseKind.MANUAL), ok))
-        assertEquals(RunMapDot.AUTO_PAUSE, runMapDot(running.copy(state = RunSessionState.PAUSED, pauseKind = PauseKind.AUTO), ok))
         assertEquals(RunMapDot.GOAL, runMapDot(running.copy(goalCompleted = true), ok))
         assertEquals(RunMapDot.RUN, runMapDot(running, ok))
     }

@@ -86,7 +86,7 @@ class PreRunStartRequestFactoryTest {
         }
         val selected =
             com.learnrun.core.domain.prerun.model
-                .RunModeSummary(RunMode.PHONE, null, true, true)
+                .RunModeSummary(RunMode.PHONE, null, true)
         assertTrue(factory.create(draft, state.copy(runModeSummary = selected), profile) is DomainResult.Failure)
     }
 
