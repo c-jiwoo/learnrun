@@ -1,3 +1,5 @@
+Epic: S15P31E104-446
+
 # Tasks: AI 러닝 리포트 — 러닝 리포트와 주간 리포트
 
 **Input**: `specs/018-ai-report/`의 spec.md, plan.md, research.md, data-model.md, contracts/, quickstart.md
@@ -16,7 +18,7 @@
 
 ---
 
-## Phase 1: Setup
+## Phase 1: Setup (S15P31E104-447)
 
 **Purpose**: 주간 리포트 package 뼈대와 설정 값만 만든다.
 
@@ -26,7 +28,7 @@
 
 ---
 
-## Phase 2: Foundational
+## Phase 2: Foundational (S15P31E104-448)
 
 **Purpose**: 출력 형식 버전, provider 확장, 018 전체 migration, 앱 Room·DTO 기반. 이 phase는 동작을 바꾸지 않는다(활성 템플릿은 아직 `feedback-v1`).
 
@@ -49,7 +51,7 @@
 
 ---
 
-## Phase 3: User Story 1 - 러닝이 끝나면 세 칸 리포트를 받는다 (Priority: P1) 🎯 MVP
+## Phase 3: User Story 1 - 러닝이 끝나면 세 칸 리포트를 받는다 (Priority: P1) 🎯 MVP (S15P31E104-449)
 
 **Goal**: 활성 템플릿을 `report-v1`로 바꾸면 새 결과는 세 칸으로 만들어지고 검사를 통과한 것만 009 결과 화면과 011 상세에 칸 이름과 함께 보인다. 기존 문장형 결과는 그대로 보인다.
 
@@ -81,7 +83,7 @@
 
 ---
 
-## Phase 4: User Story 2 - 월요일에 지난주 주간 리포트를 본다 (Priority: P1)
+## Phase 4: User Story 2 - 월요일에 지난주 주간 리포트를 본다 (Priority: P1) (S15P31E104-450)
 
 **Goal**: 월요일 03:00(사용자 시간대)부터 지난주 리포트를 사용자·주당 하나 만들고, 서버 계산 수치 요약·짚어보기 카드와 검사를 통과한 AI 글을 011 주간 리포트 목록·상세에 보여 준다.
 
@@ -123,7 +125,7 @@
 
 ---
 
-## Phase 5: User Story 3 - 실패하거나 늦은 러닝이 와도 주간 리포트 숫자는 맞다 (Priority: P2)
+## Phase 5: User Story 3 - 실패하거나 늦은 러닝이 와도 주간 리포트 숫자는 맞다 (Priority: P2) (S15P31E104-451)
 
 **Goal**: 외부 서비스가 실패해도 정해진 횟수·마감 안에서만 다시 시도하고, 늦게 들어온 run은 7일 안 한 번만 다시 만들어 숫자를 011과 맞춘다.
 
@@ -146,7 +148,7 @@
 
 ---
 
-## Phase 6: User Story 4 - 주간 리포트 알림을 받거나 끈다 (Priority: P2)
+## Phase 6: User Story 4 - 주간 리포트 알림을 받거나 끈다 (Priority: P2) (S15P31E104-452)
 
 **Goal**: 리포트를 처음 만든 주마다 사용자 시간대 09:00(늦으면 즉시, 21:00 이후 생략)에 한 번 알림을 보내고, 누르면 상세가 열린다. 설정 > 알림에서 따로 끌 수 있다.
 
@@ -175,7 +177,7 @@
 
 ---
 
-## Phase 7: User Story 5 - 동의를 철회하면 주간 리포트도 만들지 않는다 (Priority: P2)
+## Phase 7: User Story 5 - 동의를 철회하면 주간 리포트도 만들지 않는다 (Priority: P2) (S15P31E104-453)
 
 **Goal**: 동의가 없거나 부분적으로 없던 주는 외부 요청 없이 처리하고, 목록에 동의 안내를 보이며, 철회·초기화·탈퇴 때 주간 운영 기록과 리포트를 규칙대로 지운다.
 
@@ -200,7 +202,7 @@
 
 ---
 
-## Phase 8: User Story 6 - 운영자가 러닝 리포트와 주간 리포트 품질을 점검한다 (Priority: P3)
+## Phase 8: User Story 6 - 운영자가 러닝 리포트와 주간 리포트 품질을 점검한다 (Priority: P3) (S15P31E104-454)
 
 **Goal**: 운영자가 종류별 표본을 계정 식별자 없이 뽑아 판정하고, 주간 리포트 AI 글을 감추고, 주간 생성만 따로 멈춘다. 90일 보관 정리를 주간 요청에도 적용한다.
 
@@ -224,7 +226,7 @@
 
 ---
 
-## Phase 9: Polish & Cross-Cutting Concerns
+## Phase 9: Polish & Cross-Cutting Concerns (S15P31E104-455)
 
 **Purpose**: 지표, 문서, 실제 GMS 확인, 전체 검증
 
