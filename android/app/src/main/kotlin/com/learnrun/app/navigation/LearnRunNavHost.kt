@@ -153,6 +153,7 @@ import com.learnrun.feature.prerun.usecase.PreRunDraftSession
 import com.learnrun.feature.prerun.usecase.SendToWatch
 import com.learnrun.feature.prerun.usecase.StartRun
 import com.learnrun.feature.records.detail.RecordDetailRoute
+import com.learnrun.feature.records.detail.RecordDetailSlots
 import com.learnrun.feature.records.detail.RecordDetailViewModel
 import com.learnrun.feature.records.distance.CumulativeDistanceViewModel
 import com.learnrun.feature.records.growth.GrowthRoute
@@ -339,6 +340,17 @@ fun LearnRunNavHost(
         null,
     // 009 지표 그래프(결과 화면 "자세히 보기"·011 기록 상세 그래프). null이면 등록하지 않는다.
     metricsScreen: (@Composable (runId: String, onBack: () -> Unit) -> Unit)? = null,
+    // 011 기록 상세가 결과 화면(009)과 같이 보이는 자리(2026-11-06). null이면 그 카드를 그리지 않는다.
+    // detailRouteMap: 저장 경로 지도. detailFatigue: 008 피로도 카드. detailRecordCard: 오늘의 한 장(사진 고르기·공유).
+    detailRouteMap: (@Composable (runId: Id, modifier: Modifier) -> Unit)? = null,
+    detailFatigue: (@Composable (runId: Id) -> Unit)? = null,
+    detailRecordCard: (
+        @Composable (
+            runId: Id,
+            content: @Composable (section: (@Composable () -> Unit)?, onShareCard: () -> Unit) -> Unit,
+        ) -> Unit
+    )? =
+        null,
     // 012 설정 > 달리기 알림(FR-021). null이면 자리 표시를 보인다.
     notificationSettings: (@Composable (onBack: () -> Unit) -> Unit)? = null,
     // 012 홈 상단 누적 XP·연속 표시, 홈 이번 주 목표 달성 카드, 기록 탭 상단 요약. null이면 그리지 않는다.
@@ -697,22 +709,40 @@ fun LearnRunNavHost(
                             viewModel<RecordDetailViewModel>(recordsOwner, key = "record-detail-$id") {
                                 RecordDetailViewModel(id, records, resultSeen) { runId, level -> updateRecordRpe(runId, level) }
                             }
-                        RecordDetailRoute(
-                            model,
-                            onBack = { navController.popBackStack() },
-                            onOpenGraph = { runId ->
-                                when {
-                                    onOpenRecordGraph != null -> onOpenRecordGraph(runId)
+                        val detail: @Composable (RecordDetailSlots) -> Unit = { slots ->
+                            RecordDetailRoute(
+                                model,
+                                onBack = { navController.popBackStack() },
+                                onOpenGraph = { runId ->
+                                    when {
+                                        onOpenRecordGraph != null -> onOpenRecordGraph(runId)
 
-                                    // 011 상세에서 지난 기록의 009 지표 그래프를 연다(009 FR-028).
-                                    metricsScreen != null -> navController.navigate(ReportRoutes.metrics(runId.toString()))
+                                        // 011 상세에서 지난 기록의 009 지표 그래프를 연다(009 FR-028).
+                                        metricsScreen != null -> navController.navigate(ReportRoutes.metrics(runId.toString()))
 
-                                    else -> graphUnavailable = true
-                                }
-                            },
-                            onContinueAssessment = { runId -> navController.navigate(AssessmentRoutes.result(runId)) },
-                            assessmentExertion = assessmentExertion,
-                        )
+                                        else -> graphUnavailable = true
+                                    }
+                                },
+                                onContinueAssessment = { runId -> navController.navigate(AssessmentRoutes.result(runId)) },
+                                assessmentExertion = assessmentExertion,
+                                slots = slots,
+                            )
+                        }
+                        // 오늘의 한 장은 사진을 고르면 상세 대신 카드 화면을 그리므로 상세 본문을 감싼다.
+                        if (detailRecordCard != null) {
+                            detailRecordCard(id) { section, onShareCard ->
+                                detail(
+                                    RecordDetailSlots(
+                                        routeMap = detailRouteMap,
+                                        fatigue = detailFatigue,
+                                        recordCard = section,
+                                        onShareCard = onShareCard,
+                                    ),
+                                )
+                            }
+                        } else {
+                            detail(RecordDetailSlots(routeMap = detailRouteMap, fatigue = detailFatigue))
+                        }
                     } else {
                         DestinationPlaceholder(title = stringResource(R.string.records_home_title))
                     }

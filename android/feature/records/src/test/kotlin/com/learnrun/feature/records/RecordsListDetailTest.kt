@@ -1,9 +1,12 @@
 package com.learnrun.feature.records
 
+import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -47,7 +50,9 @@ import com.learnrun.core.fixtures.report.ReportGoldenSampleId
 import com.learnrun.core.fixtures.report.ReportGoldenSamples
 import com.learnrun.feature.records.detail.RecordDetailRoute
 import com.learnrun.feature.records.detail.RecordDetailScreen
+import com.learnrun.feature.records.detail.RecordDetailSlots
 import com.learnrun.feature.records.detail.RecordDetailState
+import com.learnrun.feature.records.detail.RecordDetailTestTags
 import com.learnrun.feature.records.detail.RecordDetailViewModel
 import com.learnrun.feature.records.list.RecordsEntry
 import com.learnrun.feature.records.list.RecordsHeader
@@ -100,6 +105,47 @@ class RecordsListDetailTest {
         visible("심박이 드문드문 들어왔어요")
         compose.runOnIdle { detail.value = detail.value.copy(heartRateSparse = false) }
         compose.onNodeWithText("심박이 드문드문 들어왔어요").assertDoesNotExist()
+    }
+
+    @Test
+    fun `app이 넘긴 자리로 달린 경로·피로도·오늘의 한 장 카드와 인증하기 키를 그린다`() {
+        val detail = detailOf(fixture(RecordsScenario.DETAIL_EQUALS))
+        var shared = 0
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) {
+                RecordDetailScreen(
+                    RecordDetailState(detail, loading = false),
+                    {},
+                    {},
+                    {},
+                    {},
+                    {},
+                    slots =
+                        RecordDetailSlots(
+                            routeMap = { runId, modifier -> Text("지도 $runId", modifier.testTag("test_route_map")) },
+                            fatigue = { Text("피로도 카드", Modifier.testTag("test_fatigue")) },
+                            recordCard = { Text("자동 기록 카드", Modifier.testTag("test_record_card")) },
+                            onShareCard = { shared++ },
+                        ),
+                )
+            }
+        }
+        visible("달린 경로")
+        compose.onNodeWithTag("test_route_map").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("지도 ${detail.runId}").assertExists()
+        compose.onNodeWithTag("test_fatigue").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("test_record_card").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(RecordDetailTestTags.SHARE_CARD).performScrollTo().performClick()
+        assertEquals(1, shared)
+    }
+
+    @Test
+    fun `자리를 넘기지 않으면 달린 경로 카드와 인증하기 키가 없다`() {
+        showDetail(detailOf(fixture(RecordsScenario.DETAIL_EQUALS)))
+
+        compose.onNodeWithText("달린 경로").assertDoesNotExist()
+        compose.onNodeWithTag(RecordDetailTestTags.SHARE_CARD).assertDoesNotExist()
+        compose.onNodeWithTag(RecordDetailTestTags.ROUTE).assertDoesNotExist()
     }
 
     @Test
