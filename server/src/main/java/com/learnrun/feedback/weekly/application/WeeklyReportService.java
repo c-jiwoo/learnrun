@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.lang.Nullable;
@@ -74,7 +75,7 @@ public class WeeklyReportService {
       WeeklyReportProperties properties,
       WeeklyInputItemsFile items,
       CoachRules coachRules,
-      FeedbackProvider provider) {
+      @Qualifier("weeklyReportProvider") FeedbackProvider provider) {
     this.jdbc = jdbc;
     this.transaction = transaction;
     this.objectMapper = objectMapper;
