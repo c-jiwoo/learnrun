@@ -130,6 +130,7 @@ import com.learnrun.core.domain.watch.HeartRatePolicy
 import com.learnrun.core.domain.watch.WatchPrepSender
 import com.learnrun.core.domain.watch.WatchStatus
 import com.learnrun.core.domain.watch.WatchStatusProvider
+import com.learnrun.core.domain.weeklyreport.WeeklyReportRepository
 import com.learnrun.feature.assessment.AssessmentNavigation
 import com.learnrun.feature.assessment.AssessmentRoutes
 import com.learnrun.feature.assessment.assessmentGraph
@@ -169,6 +170,10 @@ import com.learnrun.feature.records.list.RecordsListViewModel
 import com.learnrun.feature.records.navigation.RecordsDestinations
 import com.learnrun.feature.records.navigation.recordsGraph
 import com.learnrun.feature.records.summary.SummaryViewModel
+import com.learnrun.feature.records.weekly.WeeklyReportDetailRoute
+import com.learnrun.feature.records.weekly.WeeklyReportDetailViewModel
+import com.learnrun.feature.records.weekly.WeeklyReportListRoute
+import com.learnrun.feature.records.weekly.WeeklyReportListViewModel
 import com.learnrun.feature.records.weight.WeightRoute
 import com.learnrun.feature.records.weight.WeightViewModel
 import com.learnrun.feature.report.ResultScreenSlots
@@ -196,6 +201,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import com.learnrun.core.designsystem.R as DesignR
 
 // 화면 이동은 모두 여기 route로 한다. feature 모듈은 서로를 모르고 콜백만 받는다.
@@ -377,6 +383,7 @@ fun LearnRunNavHost(
     albumCards: com.learnrun.core.domain.report.card.RecordCardRepository? = null,
     weightRecords: WeightRecordRepository? = null,
     weightNotices: WeightPaceNoticeRepository? = null,
+    weeklyReports: WeeklyReportRepository? = null,
     resultSeen: ResultSeenRepository? = null,
     recordsWeekly: WeeklyRunGuideRepository? = null,
     recordsRewards: RecordsRewardSource? = null,
@@ -659,6 +666,14 @@ fun LearnRunNavHost(
                                         onClick = { navController.navigate(RecordsDestinations.WEIGHT) },
                                         modifier = Modifier.testTag("records_weight_entry"),
                                     )
+                                    // 018 주간 리포트 진입. 체중 진입과 같은 줄 버튼이다.
+                                    if (weeklyReports != null) {
+                                        LearnRunTextButton(
+                                            text = stringResource(com.learnrun.feature.records.R.string.weekly_report_entry),
+                                            onClick = { navController.navigate(RecordsDestinations.WEEKLY) },
+                                            modifier = Modifier.testTag("records_weekly_entry"),
+                                        )
+                                    }
                                     LearnRunTextButton(
                                         "성장세 보기",
                                         { navController.navigate(RecordsDestinations.GROWTH) },
@@ -827,6 +842,41 @@ fun LearnRunNavHost(
                             )
                             DestinationPlaceholder(title = stringResource(com.learnrun.feature.records.R.string.weight_unavailable))
                         }
+                    }
+                },
+                weeklyListScreen = {
+                    if (signedIn && stageAccountId != null && weeklyReports != null) {
+                        key(stageAccountId) {
+                            val model =
+                                viewModel<WeeklyReportListViewModel>(recordsOwner, key = "records-weekly") {
+                                    WeeklyReportListViewModel(weeklyReports)
+                                }
+                            WeeklyReportListRoute(
+                                model,
+                                onBack = { navController.popBackStack() },
+                                onOpen = { navController.navigate(RecordsDestinations.weekly(it)) },
+                            )
+                        }
+                    } else {
+                        DestinationPlaceholder(title = stringResource(R.string.records_home_title))
+                    }
+                },
+                weeklyDetailScreen = { rawWeek ->
+                    val week = runCatching { LocalDate.parse(rawWeek) }.getOrNull()
+                    if (signedIn && stageAccountId != null && weeklyReports != null && week != null) {
+                        key(stageAccountId, week) {
+                            val model =
+                                viewModel<WeeklyReportDetailViewModel>(recordsOwner, key = "records-weekly-$week") {
+                                    WeeklyReportDetailViewModel(week, weeklyReports)
+                                }
+                            WeeklyReportDetailRoute(
+                                model,
+                                onBack = { navController.popBackStack() },
+                                onOpenRun = { navController.navigate(RecordsDestinations.detail(it.toString())) },
+                            )
+                        }
+                    } else {
+                        DestinationPlaceholder(title = stringResource(R.string.records_home_title))
                     }
                 },
             )

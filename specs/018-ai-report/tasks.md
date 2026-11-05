@@ -119,7 +119,7 @@ Epic: S15P31E104-446
 - [x] T054 [P] [US2] `FakeWeeklyReportApi`(fake flavor)와 `FakeRecordsDependencies` 주간 리포트 시나리오(정상·AI 숨김·짚어보기 1개·0개·비교 없음) 추가 (android/core/data/src/fake/kotlin/com/learnrun/core/data/weeklyreport/FakeWeeklyReportApi.kt, android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/records/)
 - [x] T055 [P] [US2] designsystem에 `LearnRunNewBadge`("새 리포트" 표시) 추가와 상태별 `@Preview`, 필요한 색·크기 토큰이 없으면 `DESIGN.md`에 먼저 추가 (android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/LearnRunNewBadge.kt, DESIGN.md)
 - [x] T056 [US2] 주간 리포트 목록·상세 화면과 ViewModel 구현: `LearnRunCard`·`LearnRunListRow`·`RecordsCardTitle`·`LearnRunNewBadge`, 상세 진입 때 `markRead`, 카드 누르면 기록 상세. T039 통과 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/weekly/)
-- [ ] T057 [US2] route `records/weekly`·`records/weekly/{weekStart}`를 `RecordsDestinations`·`recordsGraph`에 더하고, 기록 메인에 체중 진입과 같은 방식의 "주간 리포트" 진입 줄과 app `LearnRunNavHost` 연결 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/navigation/RecordsDestinations.kt, android/feature/records/src/main/kotlin/com/learnrun/feature/records/list/RecordsListScreen.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
+- [x] T057 [US2] route `records/weekly`·`records/weekly/{weekStart}`를 `RecordsDestinations`·`recordsGraph`에 더하고, 기록 메인에 체중 진입과 같은 방식의 "주간 리포트" 진입 줄과 app `LearnRunNavHost` 연결 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/navigation/RecordsDestinations.kt, android/feature/records/src/main/kotlin/com/learnrun/feature/records/list/RecordsListScreen.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 
 **Checkpoint**: 월요일에 지난주 리포트가 만들어지고 011에서 목록·상세를 볼 수 있다.
 
