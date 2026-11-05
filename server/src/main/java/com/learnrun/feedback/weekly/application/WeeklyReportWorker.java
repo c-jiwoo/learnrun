@@ -61,6 +61,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * 1분·5분이고 429는 {@code Retry-After}를 먼저 쓴다. 다음 시도 예정이 요청의 {@code deadline_at}을 넘으면 시도하지 않고 마지막 실패로
  * 끝낸다. 모든 시도가 timeout이면 {@code TIMED_OUT}, 그 밖은 {@code FAILED}다. 4xx·검사 탈락은 다시 부르지 않는다. provider 호출
  * 중 worker가 죽어 lease가 지난 행은 그 시도를 실패 1회로 센다.
+ *
+ * <p>늦은 run으로 다시 만들어 다음 회차 요청이 생겼으면 앞 회차 결과로 리포트 행을 덮지 않는다.
  */
 @Slf4j
 @Component
@@ -398,7 +400,7 @@ public class WeeklyReportWorker {
             stageRunOrdinals));
   }
 
-  // 요청 행을 최종 상태로 닫고 앱에 보일 리포트 행의 AI 상태를 바꾼다. 운영자가 감춘 리포트는 건드리지 않는다.
+  // 요청 행을 최종 상태로 닫고 앱에 보일 리포트 행의 AI 상태를 바꾼다. 운영자가 감춘 리포트와 다음 회차가 생긴 리포트는 건드리지 않는다.
   private void finish(
       UUID id,
       WeeklyAiStatus status,
@@ -411,11 +413,14 @@ public class WeeklyReportWorker {
         tx -> {
           Owner owner =
               jdbc.queryForObject(
-                  "SELECT user_id, week_start, first_sent_at FROM weekly_report_requests WHERE id = ?",
+                  """
+                  SELECT user_id, week_start, generation, first_sent_at
+                  FROM weekly_report_requests WHERE id = ?""",
                   (rs, rowNum) ->
                       new Owner(
                           rs.getObject("user_id", UUID.class),
                           rs.getObject("week_start", LocalDate.class),
+                          rs.getInt("generation"),
                           rs.getObject("first_sent_at", OffsetDateTime.class)),
                   id);
           Objects.requireNonNull(owner);
@@ -453,13 +458,19 @@ public class WeeklyReportWorker {
               UPDATE weekly_reports
               SET ai_status = ?, ai_sections = CAST(? AS jsonb), revision = revision + 1,
                   change_seq = ?, updated_at = ?
-              WHERE user_id = ? AND week_start = ? AND ai_status <> 'HIDDEN'""",
+              WHERE user_id = ? AND week_start = ? AND ai_status <> 'HIDDEN'
+                AND NOT EXISTS (
+                  SELECT 1 FROM weekly_report_requests n
+                  WHERE n.user_id = ? AND n.week_start = ? AND n.generation > ?)""",
               status.name(),
               status == WeeklyAiStatus.GENERATED && sections != null ? json(sections) : null,
               next,
               utc(now),
               userId,
-              weekStart);
+              weekStart,
+              userId,
+              weekStart,
+              owner.generation());
         });
   }
 
@@ -487,7 +498,8 @@ public class WeeklyReportWorker {
     return instant.atOffset(ZoneOffset.UTC);
   }
 
-  private record Owner(UUID userId, LocalDate weekStart, @Nullable OffsetDateTime firstSentAt) {}
+  private record Owner(
+      UUID userId, LocalDate weekStart, int generation, @Nullable OffsetDateTime firstSentAt) {}
 
   private record Request(
       UUID userId,
