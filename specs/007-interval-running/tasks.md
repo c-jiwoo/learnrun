@@ -142,6 +142,8 @@ Epic: S15P31E104-136
 
 **Purpose**: 005·006·008·009·013 연동 확인, 에뮬레이터·실기기 검증, 사용자 테스트
 
+> 2026-11-05 인터벌 제거(Phase 9)로 T041~T043은 하지 않는다.
+
 - [x] T035 시작 연동 확인 테스트: 005 시작 화면에서 인터벌을 고르면 `IntervalPlanSection`이 펼쳐지고, 기록 도전으로 바꾸면 접히며 plan이 버려지는지, 시작 버튼이 `RunSessionController.start(policy=INTERVAL, policyInput=plan)`을 불러 계획 `intervals`·`intervalSummary`가 run과 함께 저장되는지, 인터벌 예정 러닝에서 기록 도전을 고르면 `kind=CHALLENGE`·인터벌 없이 시작하는지 확인. 연결 코드는 005가 만든다 (android/app/src/androidTest/kotlin/com/learnrun/app/interval/IntervalStartWiringTest.kt)
 - [x] T036 006 러닝 화면 `policyView` slot에 `IntervalRunPanel`, 009 결과 화면 인터벌 자리에 `IntervalResultSection` 연결, 009 그래프 띠가 `intervals` 시작·끝과 일치하는지 확인 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 - [x] T037 013 심박 보충 완료 이벤트를 `IntervalHeartRateRecalculator`에 fake 대신 연결. 008 신호는 006 엔진이 `onExternalSignal`로 넘기므로 007이 따로 구독하지 않는다 (android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/di/IntervalModule.kt)
@@ -254,7 +256,7 @@ T025 IntervalRunPanel.kt
 
 **Purpose**: 2026-11-05 결정. 인터벌 러닝을 앱·워치·서버·스펙에서 모두 없앤다. 이미 저장된 인터벌 러닝은 구간 정보만 지우고 일반 기록 유지 러닝으로 남기며, 이미 받은 완료 수·XP는 그대로 둔다. 처음 달려요 사용자도 다른 사용자처럼 스테이지 목표로 달린다. 남은 T041~T043(실기기·사용자 테스트)은 하지 않는다.
 
-- [ ] T047 스펙 정리: 007을 폐기 문서로 바꾸고, 001·002·004·005·006·008·009·010·012·013·015·017 spec·data-model·contracts의 인터벌 선택·구간·결과·XP 문장과 필드를 지운다 (specs/)
+- [x] T047 스펙 정리: 007을 폐기 문서로 바꾸고, 001·002·004·005·006·008·009·010·012·013·015·017 spec·data-model·contracts의 인터벌 선택·구간·결과·XP 문장과 필드를 지운다 (specs/)
 - [x] T048 앱 도메인·데이터: `RunSlotKind`·`RunPolicy`의 인터벌, `core/domain/interval`, `IntervalSummary`·`intervals`, XP·피로·코칭 규칙의 인터벌 분기, Room 인터벌 컬럼·테이블과 동기화 DTO를 지우고, 저장된 인터벌 러닝은 Room 마이그레이션으로 기록 유지 러닝으로 바꾼다. 공용 규칙 파일(`shared/`)도 맞춘다 (android/core/domain, android/core/data, shared/)
 - [x] T049 앱 화면·엔진·워치: `feature/interval` 모듈을 지우고 시작 전 화면·홈·러닝 화면·결과·기록 상세·워치·시뮬레이터 시나리오·프로토타입·fixtures의 인터벌을 없앤다 (android/)
 - [x] T050 서버: 러닝 API·검증·동기화의 `intervals`·`intervalSummary`, `RunKind.INTERVAL`, XP·피드백 입력의 인터벌을 지우고, Flyway 마이그레이션으로 저장된 인터벌 러닝을 기록 유지로 바꾸며 인터벌 컬럼·테이블을 지운다 (server/)

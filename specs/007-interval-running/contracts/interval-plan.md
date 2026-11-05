@@ -1,3 +1,5 @@
+> 폐기(2026-11-05): 007 인터벌 러닝은 앱·워치·서버에서 제거한다. 아래 내용은 이전 설계 참고용이며 구현 기준으로 쓰지 않는다. 현재 기준은 [폐기 결정](../spec.md)을 따른다.
+
 # 인터벌 구성 계약 1.1.0
 
 004·005가 인터벌 구성을 얻고 005 시작 화면에 보여 준 뒤 006 엔진으로 시작하는 경로다. 인터페이스는 `core/domain/interval`, 화면 조각은 `feature/interval`에 있다. 표현 규칙은 001 [android-interfaces.md](../../001-foundation/contracts/android-interfaces.md)를 따른다.

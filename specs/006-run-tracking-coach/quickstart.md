@@ -20,7 +20,7 @@
 | `HILL_5PCT_1KM` | 매초 `liveGap` 값, 종료 `gapSplits`와 같은 식 | FR-006 |
 | 종료 저장 실패 주입 | `run_sessions` FINISHING 유지, 재시도 뒤 outbox tracking 1건 | FR-004 |
 | `LONG_RUN_6H` 재생 | 힙 상한 안, 중간 저장 p95 50ms 유지 | plan 성능 목표 |
-| 걷기 4km/h 2분 | 일시정지 0회 | 003 FR-006, 007 Edge Case |
+| 걷기 4km/h 2분 | 일시정지 0회 | 003 FR-006 |
 | 20분 목표, 10분 이동·5분 휴식·10분 이동 | `maxContinuousMovingMs`=10분, `durationGoalAchieved=false`, `completed=false` | FR-038 |
 | 25분 연속 → 휴식 | 달성 뒤 0·달성 표시 유지, `completed=true` 유지 | FR-002, FR-038 |
 | 5km 거리 축, 5.01km 종료 | `completed=true`, 남은 거리 표시 | US1-3, FR-039 |
@@ -29,12 +29,12 @@
 | `SPRINT_THEN_EASY` 첫 1km | `pace.first_km` 1회, 008 `fatigue.overload` fake 요청 시 `pace.first_km_overload` | US3-1, FR-019 |
 | 빠름 10초 → 범위 안 10초 | `pace.fast` → `pace.in_range`, 각각 판정 확정 후 5초 안 | US3-3·5, SC-003 |
 | 느림 30초 유지 | 게이지 "느림", 음성 요청 0건 | US3-8, FR-018 |
-| 007 전환 재생 중 `pace.fast` 확정, 8초 뒤 전환 끝 | `pace.fast`는 `Skipped(EXPIRED)`. 같은 상황에서 4초 뒤 범위 안으로 돌아오면 `Skipped(STALE)` | FR-020 |
+| 008 안내 재생 중 `pace.fast` 확정, 8초 뒤 안내 끝 | `pace.fast`는 `Skipped(EXPIRED)`. 같은 상황에서 4초 뒤 범위 안으로 돌아오면 `Skipped(STALE)` | FR-020 |
 | 1km 구간 안내가 008 안내 뒤로 밀림 | 재생 직전 남은 시간으로 다시 만든 문장 재생 | FR-020 |
 | 25분 목표 달성 뒤 10분 더 달림 | `goal.completed` 1회 뒤 `pace.*`·`split.km` 요청 0건, `goalCompletedAt`=25분 지점 | FR-025 |
 | 빠름 상태 90초 유지 | `pace.fast` 2회, 간격 60초 이상 | US3-6, FR-020 |
 | `SWAY_1MIN` | `pace.sway` 1회, 문구 "페이스를 고르게 가요" | US3-4 |
-| 007·008·006 요청을 같은 tick에 주입 | 재생 순서 구간 전환 → 008 → 페이스 | Edge Case, 007 FR-013 |
+| 008·006 요청을 같은 tick에 주입 | 재생 순서 008 → 페이스 | Edge Case |
 | `WEST_WIND_6MPS` 서쪽 100m / 동쪽 | 안내 1회·`HEADWIND` 구간 / 안내 없음·구간 닫힘 | US6-1·2 |
 | 맞바람 4분 지속 | 안내 1회(3분 안 반복 없음), 3분 뒤 다시 1회 | US6-3 |
 | 날씨 빈 기록 | 맞바람 계산 안 함 | US6-4 |

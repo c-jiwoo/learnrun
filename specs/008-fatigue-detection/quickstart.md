@@ -1,6 +1,6 @@
 # 008 검증 시나리오
 
-006 없이 001 `SampleRunGenerator` 기록을 `FatigueEngine.replay`에 넣어 검증한다. 001 시나리오(`FATIGUE`, `HIGH_HEART_RATE`, `NO_CADENCE`, `WATCH_ONLY`, `INTERVAL`)에 008 전용 `FatigueScenarios`를 조합한다. 모든 시나리오는 seed `8008`, clock `2026-10-20T06:00:00Z`, `Asia/Seoul`로 고정한다.
+006 없이 001 `SampleRunGenerator` 기록을 `FatigueEngine.replay`에 넣어 검증한다. 001 시나리오(`FATIGUE`, `HIGH_HEART_RATE`, `NO_CADENCE`, `WATCH_ONLY`)에 008 전용 `FatigueScenarios`를 조합한다. 모든 시나리오는 seed `8008`, clock `2026-10-20T06:00:00Z`, `Asia/Seoul`로 고정한다.
 
 ## 준비
 
@@ -28,7 +28,6 @@ cd android
 | 체크인 피로도 4, 케이던스 하락 1분 10초 | `SENSITIVE_CHECKIN` | `FATIGUE` 1개, `sensitive=true` | US1-6 |
 | 동작 권한 거절, 페이스 저하 2분 | 001 `NO_CADENCE` + 저하 구간 | causes `[PACE_SLOWDOWN]`, `CADENCE_DROP` 없음 | US1-7 |
 | 고도 없음, 페이스 저하 3분 | `NO_ELEVATION` | 신호 0개(지속 4분 필요), 5분이면 1개 | Edge(GAP 없음) |
-| 인터벌 빠른 구간·회복 구간 교대 | 001 `INTERVAL` | 의도한 페이스 변화로 신호 0개 | FR-011 |
 | 이동 9분 기록 | `SHORT_9MIN` | `evaluated=false`, `TOO_SHORT` | FR-004 |
 
 ## US2 코칭
@@ -105,9 +104,9 @@ cd android
   `MinutePaceSeries` 호출 포함, 최근 10분의 경계 창을 포함해 레인당 최대 11개인지 검사한다.
   결과는 `core/domain/build/reports/fatigue/performance.csv`에 쓴다. JVM 측정이며 기기 배터리 실측은 아니다.
 - 실제 연동 테스트는 `app/src/test/kotlin/com/learnrun/app/fatigue/`에 둔다.
-  feature 모듈끼리 의존할 수 없어 006·007·008·009 구현을 모두 참조하는 app에서 연결한다.
-  엔진·runner·읽기 창구·음성 큐·메트로놈 제어·인터벌 정책·결과 종료 처리는 실제 구현이며,
+  feature 모듈끼리 의존할 수 없어 006·008·009 구현을 모두 참조하는 app에서 연결한다.
+  엔진·runner·읽기 창구·음성 큐·메트로놈 제어 정책·결과 종료 처리는 실제 구현이며,
   센서 입력·소리 출력·저장소는 fixture다. 실제 Room 종료 저장은 `:core:data:testFakeDebugUnitTest --tests "*RunRepositoryImplTest"`로 따로 확인한다.
 - 기대: 피로·과강도 신호가 종료 후에도 남고 음성 로그의 `triggerSignalId`와 일치한다.
-  음성 순서는 인터벌 전환 → 피로 → 페이스다. 007은 열림·닫힘 이벤트를 같은 id당 한 번 조정에 반영한다.
+  음성 순서는 피로 → 페이스다.
   009는 DEM GAP 저장 → 008 마감 → 결과 저장 → 단계 판정 순서를 지키고, 저장 신호가 있으면 기록 도전 추천을 억제한다.

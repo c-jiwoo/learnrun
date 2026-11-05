@@ -25,7 +25,6 @@ data class LiveRoutePoint(
     val accuracyMeters: Double,
     val atEpochMs: Long,
     val paceState: PaceState?,
-    val policyTag: String?,
     val weak: Boolean,
 ) {
     override fun toString(): String = "LiveRoutePoint(hidden)"
@@ -34,7 +33,7 @@ data class LiveRoutePoint(
 
 - lat/lon은 유한한 위경도(-90~90, -180~180), 정확도는 유한한 0 이상 값이다. 기존 엔진이 저장한 점을 투영하며 지도에서 별도의 위치 채택 판정을 하지 않는다.
 - weak는 저장 당시 `accuracyMeters > config.maxAccuracyMeters`다. 현재 기본값은 20m이고 20m와 같으면 weak가 아니다. weak 점은 저장하되 거리에서 제외하는 006 규칙을 유지한다.
-- paceState는 저장 당시 006의 확정 상태, policyTag는 당시 정책 표시다. 007은 WARMUP:0·FAST:n·RECOVERY:n·COOLDOWN:0·AFTER 등을 쓰므로 접두 구간과 러닝을 보존한다.
+- paceState는 저장 당시 006의 확정 상태, 정책별 구간 표시는 쓰지 않는다.
 - 점의 상태는 기록 당시 값이다. 나중에 현재 페이스가 바뀌어도 지난 점 전체를 새 색으로 덮지 않는다. 목표 페이스가 없으면 paceState를 임의로 만들지 않는다.
 - 표시용 정렬·투영은 복사본에서 한다. 원본 좌표·순서·거리·페이스는 수정하지 않는다.
 
@@ -85,8 +84,8 @@ data class LiveRoutePoint(
 
 1. 인접 점 a, b는 `b.atEpochMs - a.atEpochMs > 10_000`이거나 gap과 겹치면 다른 조각이다. 닫힌 gap의 겹침 판정은 RouteMapData.from과 같은 `a.atEpochMs < gap.end && gap.start < b.atEpochMs`다. 열린 gap은 end를 무한대로 취급한다. 정확히 10초이고 gap이 없으면 시간 차만으로 끊지 않는다.
 2. gap 앞뒤는 실선·점선 모두 그리지 않는다. 연속 weak 점 사이의 선만 점선이며 gap이 weak보다 우선한다. 정상↔weak 경계의 선은 해당 점 상태를 기준으로 나눠 정상 구간까지 점선이 번지지 않게 한다.
-3. 색 span은 점의 paceState(IN_RANGE/FAST/SLOW)를 따른다. 007 policyTag가 있는 구간은 WARMUP/FAST/RECOVERY/COOLDOWN 의미색을 우선한다. 목표 페이스가 없는 일반 러닝·미확인 상태는 기본 경로색이다. AFTER·알 수 없는 태그는 임의 구간색을 만들지 않는다.
-4. 실제 색은 LearnRunTheme의 페이스·인터벌 토큰으로 정한다. 없는 토큰은 구현 전에 DESIGN.md에 추가한다. hex·UI 크기 숫자를 화면 코드에 넣지 않는다.
+3. 색 span은 점의 paceState(IN_RANGE/FAST/SLOW)를 따른다. 목표 페이스가 없는 일반 러닝·미확인 상태는 기본 경로색이다.
+4. 실제 색은 LearnRunTheme의 페이스 토큰으로 정한다. 없는 토큰은 구현 전에 DESIGN.md에 추가한다. hex·UI 크기 숫자를 화면 코드에 넣지 않는다.
 5. 빈 경로는 찾는 중 안내만, 한 점은 점만 표시한다. 선이나 가짜 km를 만들지 않는다. 축척 계산의 폭·높이가 0이어도 안전하게 처리한다.
 6. 최초에는 원본 점을 축약하지 않는다. 향후 표시 축약을 하더라도 gap·색 경계·weak 경계·km·현재 위치는 보존하고 원본은 건드리지 않는다.
 
@@ -118,14 +117,14 @@ mapFailedForRun은 MapView나 펼친 지도 내부 remember만으로 두지 않�
 
 ## 5. 복원에 필요한 표시 메타데이터
 
-현재 RoutePoint는 seq·시각·좌표·고도·정확도만 저장한다. Split은 index·거리·이동 시간·페이스만 있고 완료 시각·좌표가 없다. 따라서 restored.routePoints·segments만으로 실제 경로와 gap은 복원할 수 있지만 과거 확정 paceState·policyTag·onSplit 위치를 정확히 재현할 수 있다고 가정하지 않는다.
+현재 RoutePoint는 seq·시각·좌표·고도·정확도만 저장한다. Split은 index·거리·이동 시간·페이스만 있고 완료 시각·좌표가 없다. 따라서 restored.routePoints·segments만으로 실제 경로와 gap은 복원할 수 있지만 과거 확정 paceState·onSplit 위치를 정확히 재현할 수 있다고 가정하지 않는다.
 
 - **Decision**: 표시용 부가정보를 따로 저장하지 않는다. core:data·Room 스키마는 바꾸지 않는다.
   - 경로·gap: restored.routePoints와 segments(SIGNAL_LOST·APP_GAP)로 그대로 복원한다.
   - 1km 지점: 저장된 점을 LocationFilter로 다시 돌려 거리 누적이 k km를 처음 넘는 점을 찾는다. TrackingFinalizer.gapPointsOf가 이미 같은 방식으로 저장 점을 다시 돌린다. 페이스는 restored.splits의 같은 index 값을 쓴다. 다시 돈 거리와 저장 거리가 어긋나 지점을 못 찾으면 그 km 표시는 만들지 않는다.
-  - 페이스 색: 복원 전 점은 paceState·policyTag를 null로 두어 기본 경로색으로 그린다. 복원 뒤 새 점부터 구간 색을 칠한다.
+  - 페이스 색: 복원 전 점은 paceState를 null로 두어 기본 경로색으로 그린다. 복원 뒤 새 점부터 구간 색을 칠한다.
 - **Rationale**: 이어 달리기는 앱이 강제 종료됐을 때만 생긴다. 지난 구간 색 하나를 위해 checkpoint 형식·마이그레이션을 늘리지 않는다. 지도는 기록을 바꾸지 않으므로 표시가 덜 자세해도 기록은 그대로다. 과거 상태를 지금 값으로 채우지 않아 잘못된 색은 그리지 않는다.
-- **Alternatives considered**: 점 seq별 paceState·policyTag와 km 완료 seq를 checkpoint에 함께 저장하는 안. 정확하지만 core:data 스키마와 마이그레이션이 늘어난다. 나중에 필요하면 이 절만 바꾼다.
+- **Alternatives considered**: 점 seq별 paceState와 km 완료 seq를 checkpoint에 함께 저장하는 안. 정확하지만 core:data 스키마와 마이그레이션이 늘어난다. 나중에 필요하면 이 절만 바꾼다.
 
 복원 테스트는 경로·gap·1km 위치·페이스가 종료 전과 같고, 복원 전 구간이 기본 색인지 확인한다.
 

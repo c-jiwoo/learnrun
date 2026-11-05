@@ -1,3 +1,5 @@
+> 폐기(2026-11-05): 007 인터벌 러닝은 앱·워치·서버에서 제거한다. 아래 내용은 이전 설계 참고용이며 구현 기준으로 쓰지 않는다. 현재 기준은 [폐기 결정](../spec.md)을 따른다.
+
 # Specification Quality Checklist: 인터벌 러닝
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning

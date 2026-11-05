@@ -5,7 +5,7 @@
 ## 1. 모듈 경계와 릴리스 제외
 
 - **Decision**: `:core:simulator`는 순수 Kotlin/JVM으로 만들고 `core:domain`만 참조한다. 앱 연결·서버·UI는 `app/src/debug`, 웹은 debug assets에 둔다. 앱에서 simulator와 서버를 debugImplementation으로만 참조한다. engine 통합 테스트는 `feature:tracking` testImplementation으로 simulator를 사용한다.
-- **Rationale**: 시나리오를 브라우저·Android 없이 재사용하면서 006 엔진을 복제하지 않는다. 현재 settings에 app·wear·core(domain/data/designsystem/fixtures)·feature(foundation/onboarding/assessment/fatigue/interval/prerun/stage/tracking/report/feedback)·benchmark가 있다. 별도 feature 모듈 없이 기존 debug 진입점에 붙일 수 있다. app의 fixtures도 이미 debugImplementation이다.
+- **Rationale**: 시나리오를 브라우저·Android 없이 재사용하면서 006 엔진을 복제하지 않는다. 현재 settings에 app·wear·core(domain/data/designsystem/fixtures)·feature(foundation/onboarding/assessment/fatigue/prerun/stage/tracking/report/feedback)·benchmark가 있다. 별도 feature 모듈 없이 기존 debug 진입점에 붙일 수 있다. app의 fixtures도 이미 debugImplementation이다.
 - **Alternatives considered**: fixtures에 모두 넣으면 기존 샘플 주입과 시간·이벤트 런타임이 얽힌다. 별도 `feature:simulator`는 지금 규모에서는 조립 계층만 늘어난다. BuildConfig 분기만으로 숨기면 클래스·데이터가 릴리스에 남을 수 있어 제외했다.
 
 app에는 api 차원의 fake/server가 있으며 fakeRelease·fakeBenchmark는 비활성이다. SC-008은 serverRelease의 runtime 의존성, DEX, manifest, assets까지 확인한다. 새 라이브러리는 catalog와 모듈별 lockfile을 함께 갱신한다.
@@ -72,8 +72,8 @@ T015에서 시뮬레이터 테스트 공간(core/data의 StorageSpace, debug app
 
 ## 9. 단계와 검증 범위
 
-- **Decision**: Foundational에서 시간/입력/저장 경계와 계약을 만든 뒤 US1→US2→US3으로 진행한다. 기본 6종은 정상·페이스 이탈/복귀·인터벌·후반 피로·GPS 공백/복구·휴대폰+워치 연결 공백/재연결이다. JVM 모델 테스트는 core, 실제 엔진 통합은 feature/tracking에서 실행한다.
-- **Rationale**: 순수 JVM 모듈이 Android feature를 참조하지 않아야 한다. coroutine scheduler 외에 명시적 drain이 있어야 동시에 도착한 입력 순서도 재현된다. 007·008·013 미완성은 001 FR-021 샘플로 웹 관찰·명령·비교만 검증하며 SC-009 통합 완료와 분리한다.
+- **Decision**: Foundational에서 시간/입력/저장 경계와 계약을 만든 뒤 US1→US2→US3으로 진행한다. 기본 5종은 정상·페이스 이탈/복귀·후반 피로·GPS 공백/복구·휴대폰+워치 연결 공백/재연결이다. JVM 모델 테스트는 core, 실제 엔진 통합은 feature/tracking에서 실행한다.
+- **Rationale**: 순수 JVM 모듈이 Android feature를 참조하지 않아야 한다. coroutine scheduler 외에 명시적 drain이 있어야 동시에 도착한 입력 순서도 재현된다. 008·013 미완성은 001 FR-021 샘플로 웹 관찰·명령·비교만 검증하며 SC-009 통합 완료와 분리한다.
 - **Alternatives considered**: 브라우저 E2E만으로는 계산의 10회 동일성과 첫 불일치 진단이 어렵다. 015가 미완성 판정 기능을 구현하면 원본 규칙이 갈라진다.
 
 Phase 0 미정 사항은 위 결정으로 닫았다. 라이브러리 Android 호환성·실기기 성능·미완성 의존 기능은 설계 미정이 아니라 후속 검증 위험으로 추적한다.
@@ -86,7 +86,7 @@ Phase 0 미정 사항은 위 결정으로 닫았다. 라이브러리 Android 호
 ## 10. 결과 판정(US4, FR-025·026)
 
 - **Decision**: 실행이 끝나거나 중단되면 앱이 그 실행의 결과 JSON을 만들고 기존 `AssertionEvaluator`로 시나리오 `expected.assertions`를 판정한다. 결과 JSON 생성기는 지금 `app/src/testDebug`의 `SimulationResultJson`을 `app/src/debug`로 옮겨 JVM 테스트와 앱이 같은 코드를 쓴다. record는 테스트 저장 공간(반영 모드면 운영 공간)의 종료 확정 기록, coaching·transition은 실행 로그의 coaching.decision·run.event, fatigue는 008 평가 기록에서 읽는다. 판정은 실행 로그에 `execution.judged`로 남기고 앱 화면과 대시보드가 같은 값을 보인다. 테스트 저장 공간은 실행을 정리할 때 닫히므로(`release`) 종료 기록은 정리 직전에 읽고, 실행 로그도 정리 때 닫히므로 판정은 그 전에 끝내 `execution.judged`를 남긴다. coaching은 음성 큐가 받은 요청(`VoiceGuidanceQueue.requests`, 관찰만 하는 seam), fatigue는 달리는 동안의 `@FatigueSignals`를 실행 로그에 남겨 JVM harness와 같은 기준으로 센다. 종료 기록의 fatigueSignals는 008이 종료 뒤 보충해 판정 시점에는 비어 있을 수 있다.
-- **Rationale**: 기본 6종의 assertion target은 record·coaching·transition·fatigue 네 가지이고, 모두 앱에 이미 있는 데이터다. 판정 규칙을 새로 만들지 않고 JVM과 같은 evaluator·결과 형식을 쓰면 SC-010의 "로그를 손으로 대조한 결과와 100% 같음"을 같은 코드로 보장한다. 판정은 표시일 뿐 FR-008의 앱 재생 동일성 범위를 넓히지 않는다.
+- **Rationale**: 기본 5종의 assertion target은 record·coaching·transition·fatigue 네 가지이고, 모두 앱에 이미 있는 데이터다. 판정 규칙을 새로 만들지 않고 JVM과 같은 evaluator·결과 형식을 쓰면 SC-010의 "로그를 손으로 대조한 결과와 100% 같음"을 같은 코드로 보장한다. 판정은 표시일 뿐 FR-008의 앱 재생 동일성 범위를 넓히지 않는다.
 - **Alternatives considered**: 웹에서 로그를 받아 JS로 판정하면 JVM evaluator와 규칙이 두 벌이 된다. 판정을 PC 스크립트로만 제공하면 현장에서 앱 화면만 보는 경우에 쓸 수 없다.
 
 coaching.decision 관찰 payload에 지금은 문구·ticket만 있으므로 phraseKey를 더한다(웹 계약 1.1.0). 실행 시작 때 러너 값·준비 코스·시작 상태가 시나리오와 다르면 `comparison.disabled`와 바뀐 항목을 실행에 기록하고 판정하지 않는다. 중단·실패한 실행은 마지막 가상 시각보다 늦은 atMs의 assertion과 값을 찾을 수 없는 path를 NOT_EVALUABLE로 둔다. 실패 판정이 아니다. 판정 결과는 실행이 끝나고 실제 5초 안에 나와야 하며(SC-010) 판정 때문에 실행 종료나 저장 공간 복귀를 늦추지 않는다.
@@ -121,11 +121,11 @@ fake flavor는 S15P31E104-342에서 가짜 서버 상태를 파일로 저장하�
 
 ## 14. 가상 시작 시각 이동과 시작 상태(US5, FR-032·033·035)
 
-- **Decision**: 반영 모드는 실행을 시작한 실제 시각 T에서 `startedAt' = T − endAtMs`로 가상 시계를 옮긴다. monotonic 원점은 `elapsedRealtime(T) − endAtMs`, bootCount는 기기의 실제 값이다. "시나리오 초기 상태"로 시작하면 initialData의 모든 시각을 같은 Δ = startedAt' − 원래 startedAt만큼 옮기고 localDate·belongingWeek처럼 날짜에서 나온 값은 옮긴 시각과 시나리오 zoneId로 다시 계산한다. 그 뒤 시작 조건 비교·판정은 지금과 같다. "지금 계정 상태 그대로"는 seeder를 건너뛰고 시나리오 kind에 맞는 앱의 기존 시작 준비 경로로 시작 요청을 만든다. ASSESSMENT는 003 측정 계획, MAINTENANCE·CHALLENGE·INTERVAL은 004/005의 오늘 계획과 체크인이다. 체크인은 시나리오 initialData.checkIn, 없으면 "통증 없음·피로 3"을 쓴다. 이 모드는 시작 조건 검사와 판정을 하지 않는다.
+- **Decision**: 반영 모드는 실행을 시작한 실제 시각 T에서 `startedAt' = T − endAtMs`로 가상 시계를 옮긴다. monotonic 원점은 `elapsedRealtime(T) − endAtMs`, bootCount는 기기의 실제 값이다. "시나리오 초기 상태"로 시작하면 initialData의 모든 시각을 같은 Δ = startedAt' − 원래 startedAt만큼 옮기고 localDate·belongingWeek처럼 날짜에서 나온 값은 옮긴 시각과 시나리오 zoneId로 다시 계산한다. 그 뒤 시작 조건 비교·판정은 지금과 같다. "지금 계정 상태 그대로"는 seeder를 건너뛰고 시나리오 kind에 맞는 앱의 기존 시작 준비 경로로 시작 요청을 만든다. ASSESSMENT는 003 측정 계획, MAINTENANCE·CHALLENGE는 004/005의 오늘 계획과 체크인이다. 체크인은 시나리오 initialData.checkIn, 없으면 "통증 없음·피로 3"을 쓴다. 이 모드는 시작 조건 검사와 판정을 하지 않는다.
 - **Rationale**: 배속 ≥ 1이므로 가상 시각은 늘 실제 시각보다 앞서지 않는다. 끝난 기록은 실행을 시작한 시각에 끝난 과거 기록이 되고, 실행 중 배속을 바꿔도 미래 기록이 생기지 않는다(SC-012). 10x~60x에서는 실제로 마친 시각과 몇 분 차이다. 원점을 실제 monotonic에 맞추면 반영 실행 중 강제 종료해도 006 복구가 실제 시계와 같은 기준으로 공백을 계산한다. 같은 Δ를 initialData에 적용하면 측정·스테이지 도달과 러닝 사이의 상대 간격이 유지된다.
 - **Alternatives considered**: 시나리오 날짜 그대로 반영하면 본 앱에 과거 날짜 기록이 생기고 주간 횟수·연속 기록이 맞지 않는다. 주 단위로 반올림해 옮기면 요일 정렬은 유지되지만 기록 날짜가 오늘이 아닐 수 있어 SC-012와 다르다.
 
-Δ가 주 경계와 맞지 않으므로 주 단위로 집계하는 004 값(주간 완료 횟수 등)은 원래 시나리오와 다를 수 있다. 기본 6종의 assertion은 record·coaching·transition·fatigue뿐이라 영향이 없다. 주 단위 값을 비교하는 assertion이 생기면 반영 모드에서는 NOT_EVALUABLE로 둔다. 기기 부팅 후 경과 시간이 endAtMs보다 짧아 monotonic 원점이 음수가 되면 반영 모드 시작을 거절하고 이유를 보인다.
+Δ가 주 경계와 맞지 않으므로 주 단위로 집계하는 004 값(주간 완료 횟수 등)은 원래 시나리오와 다를 수 있다. 기본 5종의 assertion은 record·coaching·transition·fatigue뿐이라 영향이 없다. 주 단위 값을 비교하는 assertion이 생기면 반영 모드에서는 NOT_EVALUABLE로 둔다. 기기 부팅 후 경과 시간이 endAtMs보다 짧아 monotonic 원점이 음수가 되면 반영 모드 시작을 거절하고 이유를 보인다.
 
 "시나리오 초기 상태"의 덮어쓰기 범위는 seeder가 쓰는 profile·foundation·ladders다. 기존 러닝 기록과 거기서 나온 연속 기록·XP는 지우지 않는다. initialData 안의 기록·측정·사다리·예약 ID는 실행마다 새 ID로 바꾸고, 서로 참조하는 ID(측정 ↔ 스테이지 assessmentId 등)는 같은 대응표로 함께 바꾼다. 같은 시나리오를 여러 번 반영해도 앞선 기록과 충돌하거나 덮어쓰지 않으며(spec Edge Cases), 판정은 기존처럼 논리 ID 대응(comparison.recordIdentity=logical-mapping)으로 비교한다. 같은 ID를 덮어쓰는 방식은 반영을 쌓아 가며 본 앱 흐름(첫 측정 → 러닝 1회 → 2회)을 보는 목적과 맞지 않아 쓰지 않는다.
 
