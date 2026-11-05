@@ -113,7 +113,7 @@ INTERVAL을 고른 상태에서 CHALLENGE로 바꾸면 인터벌 선택과 구�
 | ladderId | Id | ladderId, goalSnapshot.ladderId |
 | currentStageNumber | Int | currentStageNumber |
 | selectedStageNumber | Int | selectedStageNumber(CHALLENGE면 current) |
-| challengeStageNumber, challengeGoal | Int?, Goal? | CHALLENGE만 current + 1과 그 목표 |
+| challengeStageNumber, challengeGoal | Int?, Goal? | CHALLENGE만. 현재보다 높고 사다리 최고 스테이지 이하인 대상과 그 스테이지의 기록 유지 목표(2026-11-05, 이전에는 current + 1만) |
 | goal | Goal | goalSnapshot.goal(MAINTENANCE·INTERVAL = 선택 스테이지 유지 목표, CHALLENGE = 도전 목표) |
 | paceRange | PaceRange | targetPace(CHALLENGE면 대상 스테이지 범위) |
 | intervalStyle | `STANDARD` / `WALK_RUN` / null | INTERVAL만. profile.experience = NEW면 WALK_RUN(FR-024). 구성은 007 |
@@ -142,7 +142,7 @@ INTERVAL을 고른 상태에서 CHALLENGE로 바꾸면 인터벌 선택과 구�
 | 스테이지 번호 ≥ 1, 교체 시작 번호 = 적용 직전 current + 1 | FR-005, FR-034 |
 | 목표 범위 1~120분 / 100m~42.195km / 최저 1초 | FR-010 |
 | 낮은 스테이지 = 현재 사다리 시작 스테이지 이상 current 이하 | FR-028, FR-014 |
-| 도전 대상 = current + 1, 최고 스테이지면 없음 | FR-019, FR-020 |
+| 도전 대상 ∈ (current, 최고 스테이지], 주간 기본 배치는 current + 1, 최고 스테이지면 없음 | FR-019, FR-020 |
 | 인터벌은 kind = MAINTENANCE 자리에서만, CHALLENGE와 동시 불가 | FR-023 |
 | 측정 run은 guide·승급에서 제외 | FR-017 |
 | 승급 조건: CHALLENGE + 완료 + report.passed + 같은 사다리 + 대상 > current | FR-011, FR-012, FR-021, FR-031 |
