@@ -102,7 +102,7 @@ Epic: S15P31E104-446
 
 ### Implementation for User Story 2
 
-- [ ] T040 [P] [US2] `weekly_reports`·`weekly_report_requests` JPA 엔티티·repository와 상태 enum(`WeeklyAiStatus`·`WeeklyNotifyState`) 작성 (server/src/main/java/com/learnrun/feedback/weekly/application/)
+- [x] T040 [P] [US2] `weekly_reports`·`weekly_report_requests` JPA 엔티티·repository와 상태 enum(`WeeklyAiStatus`·`WeeklyNotifyState`) 작성 (server/src/main/java/com/learnrun/feedback/weekly/application/)
 - [ ] T041 [P] [US2] `UserZoneResolver`·`WeeklyTargetQuery`(지난 14일 소속 주에 run이 있는 사용자 후보, 대상 run 조회: `report IS NOT NULL`, 측정은 유효 `measurement_results`만) 구현. T037 통과 (server/src/main/java/com/learnrun/feedback/weekly/schedule/)
 - [ ] T042 [US2] `WeeklySummaryCalculator`·`ReviewPicker` 구현. T032·T033 통과 (server/src/main/java/com/learnrun/feedback/weekly/summary/)
 - [ ] T043 [P] [US2] `weekly-input-items-v1.json`(항목·`consentBasis`·대응 `AI_FEEDBACK` 문구 버전 1.1.0)과 `WeeklyReportInput` record를 허용 필드만으로 작성 (server/src/main/resources/feedback/weekly-input-items-v1.json, server/src/main/java/com/learnrun/feedback/weekly/input/WeeklyReportInput.java)
