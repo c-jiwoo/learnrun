@@ -63,4 +63,31 @@
     <string name="weight_notice_title">체중 변화 안내</string>
     <string name="weight_notice">너무 빨리 줄고 있어요, 무리하지 말아요</string>
     <string name="weight_unavailable">칼로리·체중 기록을 연결하지 못했어요. 다시 로그인한 뒤 확인해 주세요</string>
+    <!-- 018 주간 리포트 -->
+    <string name="weekly_report_title">주간 리포트</string>
+    <string name="weekly_report_entry">주간 리포트</string>
+    <string name="weekly_report_new">새 리포트</string>
+    <string name="weekly_report_empty">아직 주간 리포트가 없어요</string>
+    <string name="weekly_report_empty_body">한 주를 달리면 다음 주 월요일 아침에 지난주 리포트가 나와요</string>
+    <string name="weekly_report_period">%1$s ~ %2$s</string>
+    <string name="weekly_report_list_summary">%1$d회 · %2$s</string>
+    <string name="weekly_report_loading">주간 리포트를 불러오는 중이에요</string>
+    <string name="weekly_report_summary_title">한 주 요약</string>
+    <string name="weekly_report_summary_values">%1$d회 · %2$s · %3$s</string>
+    <string name="weekly_report_goal">주간 목표 %1$d/%2$d</string>
+    <string name="weekly_report_goal_achieved">주간 목표 %1$d/%2$d 달성</string>
+    <string name="weekly_report_goal_not_applicable">주간 목표 해당 없음</string>
+    <string name="weekly_report_no_comparison">비교할 지난 기록이 없어요</string>
+    <string name="weekly_report_compare_more">지지난주보다 %1$d회 더</string>
+    <string name="weekly_report_compare_less">지지난주보다 %1$d회 덜</string>
+    <string name="weekly_report_compare_same">지지난주와 같은 횟수</string>
+    <string name="weekly_report_compare_distance_more">거리는 %1$s 더</string>
+    <string name="weekly_report_compare_distance_less">거리는 %1$s 덜</string>
+    <string name="weekly_report_picks_title">러닝별 짚어보기</string>
+    <string name="weekly_report_pick_best">가장 좋았던 러닝</string>
+    <string name="weekly_report_pick_worst">아쉬웠던 러닝</string>
+    <string name="weekly_report_pick_only">지난주 러닝</string>
+    <string name="weekly_report_pick_values">%1$s · %2$s · %3$s</string>
+    <string name="weekly_report_trends_title">추세와 몸 상태</string>
+    <string name="weekly_report_plan_title">다음 주 계획</string>
 </resources>
