@@ -7,7 +7,7 @@ import androidx.compose.ui.semantics.SemanticsPropertyKey
 enum class ChartMarker { CIRCLE, SQUARE, DIAMOND }
 
 /** LearnRunTheme의 색만 사용하며 원본 지표나 출처의 의미는 호출자가 정한다. */
-enum class ChartColor { PRIMARY, SECONDARY, POSITIVE, CAUTION }
+enum class ChartColor { PRIMARY, SECONDARY, POSITIVE, CAUTION, NEUTRAL }
 
 data class ChartPoint(
     val x: Double,

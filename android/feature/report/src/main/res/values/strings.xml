@@ -164,4 +164,5 @@
     <string name="report_metrics_help_title">그래프 읽는 방법</string>
     <string name="report_metrics_help_message">좌우로 밀면 모든 그래프의 시간이 함께 이동해요. 누르거나 길게 누른 뒤 움직이면 그 시각의 원래 지표 값을 확인할 수 있어요.\n\n노란 구간은 측정 끊김이에요. 앞뒤 값이 있으면 점선으로 연결하지만 실제 측정값은 아니에요. 회색 구간은 일시정지이며 선을 연결하지 않아요. 구간을 누르면 자세한 안내가 나타나요.\n\n곡선은 보기 쉽게 보정했어요. 페이스·GAP은 주로 달린 범위를 보여주며 범위 밖의 값은 선이 잘려 보일 수 있어요. 선택한 수치는 그대로예요.</string>
     <string name="report_metrics_help_close">닫기</string>
+    <string name="report_pace_flow_title">페이스 흐름</string>
 </resources>

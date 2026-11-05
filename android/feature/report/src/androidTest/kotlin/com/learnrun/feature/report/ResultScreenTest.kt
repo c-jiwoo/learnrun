@@ -103,7 +103,8 @@ class ResultScreenTest {
             fullSlots,
         )
 
-        assertOrder(ResultBlock.entries)
+        // 인터벌 기록이라 판정 그래프(FR-041)는 없다. 판정 그래프 순서는 PaceJudgementScreenTest가 본다.
+        assertOrder(ResultBlock.entries - ResultBlock.PACE_FLOW)
         // XP 자리는 판정 줄 안에 있다.
         val header = composeRule.onNodeWithTag(ResultTestTags.block(ResultBlock.HEADER)).getUnclippedBoundsInRoot()
         val xp = composeRule.onNodeWithTag(ResultSectionTestTags.XP).getUnclippedBoundsInRoot()

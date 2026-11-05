@@ -51,8 +51,21 @@ subprojects {
 // 동시에 뜨는 테스트 JVM 수는 --max-workers를 넘지 않는다.
 val testForks = providers.gradleProperty("learnrun.testForks").orNull?.toIntOrNull() ?: 1
 
+// Windows는 Robolectric 임시 경로(robolectric-<클래스>_<메서드명><난수>\...\databases\*.db)가 260자를 넘어 native SQLite가 열지 못한다.
+// Windows에서만 짧은 tmpdir을 쓴다. -Plearnrun.testTmpDir=로 바꿀 수 있다. Linux(Jenkins)는 건드리지 않는다.
+val windowsTestTmpDir =
+    providers.gradleProperty("learnrun.testTmpDir").orNull
+        ?: ((System.getenv("SystemDrive") ?: "C:") + "\\lrt")
+
 subprojects {
-    tasks.withType<Test>().configureEach { maxParallelForks = testForks }
+    tasks.withType<Test>().configureEach {
+        maxParallelForks = testForks
+        if (System.getProperty("os.name").startsWith("Windows")) {
+            val dir = File(windowsTestTmpDir)
+            doFirst { dir.mkdirs() }
+            systemProperty("java.io.tmpdir", dir.absolutePath)
+        }
+    }
 }
 
 // feature 모듈은 core:domain port와 core:designsystem만 쓴다.

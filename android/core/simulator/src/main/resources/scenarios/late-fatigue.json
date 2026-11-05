@@ -9,7 +9,7 @@
     "appVersion": "0.1.0",
     "ruleVersions": {
       "fatigue": "fatigue-1.1.0",
-      "tracking": "tracking-1"
+      "tracking": "tracking-2"
     },
     "initialDataHash": "be6762e6f583e45e1a4942eee05bdb3352034467646c87443108fd921540e895"
   },

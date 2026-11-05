@@ -107,4 +107,19 @@ class ActiveRunSessionHolderTest {
 
         assertNull(reader.liveRoute.value)
     }
+
+    // S15P31E104-440: 015 시뮬레이터 테스트 저장 공간 run은 끝나도 결과 화면으로 보내지 않는다. 다른 run은 그대로 보낸다.
+    @Test
+    fun `결과 화면으로 보내지 않기로 한 run은 끝나도 finishedRun에 내지 않는다`() {
+        val holder = ActiveRunSessionHolder()
+        val silent = Id(UUID.fromString("00000000-0000-4000-8000-000000000440"))
+        val other = Id(UUID.fromString("00000000-0000-4000-8000-000000000441"))
+
+        holder.suppressFinished(silent)
+        holder.markFinished(silent)
+        assertNull(holder.finishedRun.value)
+
+        holder.markFinished(other)
+        assertEquals(other, holder.finishedRun.value)
+    }
 }

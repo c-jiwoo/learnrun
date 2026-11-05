@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -73,7 +74,16 @@ class ActiveRunSessionHolder
          */
         val finishedRun: StateFlow<RunId?> = finishedFlow.asStateFlow()
 
+        // 결과 화면으로 보내지 않을 run. 015 시뮬레이터가 테스트 저장 공간에서 돌린 run은 끝나면 본 앱이 읽을 수 없는 DB에 남는다.
+        private val silentRuns = ConcurrentHashMap.newKeySet<RunId>()
+
+        /** [runId]가 끝나도 [finishedRun]에 내지 않는다. 결과 화면이 그 run을 찾지 못해 "기록을 찾을 수 없어요"를 보이지 않게 한다. */
+        fun suppressFinished(runId: RunId) {
+            silentRuns += runId
+        }
+
         fun markFinished(runId: RunId) {
+            if (silentRuns.remove(runId)) return
             finishedFlow.value = runId
         }
 

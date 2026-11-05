@@ -170,9 +170,11 @@ class DefaultFeedbackRepositoryTest {
             api.getGate = gate
 
             val detail = launch { repository.refreshPending(runId) }
+            // 상세 진입 조회가 서버 응답을 기다리는 중일 때 동기화를 시작한다. 같이 띄우면 Room 조회가 끝나는 순서에 따라 동기화가 먼저 물을 수 있다.
+            withContext(Dispatchers.Default) { withTimeout(5_000) { while (api.getCalls == 0) delay(10) } }
             val sync = launch { repository.syncChanges() }
-            // 첫 조회가 서버 응답을 기다리는 동안 동기화 뒤 재조회가 같은 run을 만난다. 조회 중이라 건너뛰고 끝나야 한다.
-            withContext(Dispatchers.Default) { withTimeout(5_000) { while (api.getCalls == 0 || !sync.isCompleted) delay(10) } }
+            // 동기화 뒤 재조회가 같은 run을 만난다. 조회 중이라 건너뛰고 끝나야 한다. 두 번 물으면 바로 빠져나와 아래 assert에서 실패한다.
+            withContext(Dispatchers.Default) { withTimeout(5_000) { while (!sync.isCompleted && api.getCalls < 2) delay(10) } }
             gate.complete(Unit)
             detail.join()
             sync.join()

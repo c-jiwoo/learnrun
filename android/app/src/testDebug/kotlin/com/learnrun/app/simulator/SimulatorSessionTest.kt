@@ -153,6 +153,7 @@ class SimulatorSessionTest {
         recovery: SimulatorRecovery? = null,
         checkpointAtMs: Long? = null,
         dispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1),
+        consumed: MutableList<RunId> = mutableListOf(),
     ): SimulatorSession {
         val clock = FixedClock(scenario.clock.startedAt.toInstant(), scenario.clock.zoneId)
         val ids = SeededIdGenerator(41)
@@ -192,6 +193,7 @@ class SimulatorSessionTest {
             dispatcher = dispatcher,
             // 가짜 controller는 엔진이 없어 가상 대기를 걸지 않는다.
             engineWaiterMs = 0,
+            suppressFinished = { consumed += it },
         )
     }
 
@@ -296,6 +298,33 @@ class SimulatorSessionTest {
         assertTrue(controller.starts.isEmpty())
         assertNull(SwitchableTrackingInputs.current())
         assertTrue(!storage.transmissionBlocked())
+    }
+
+    // S15P31E104-440: 테스트 공간 실행은 온보딩 완료로 시작하고, 끝나면 본 앱이 그 run의 결과 화면으로 가지 않게 종료 알림을 지운다.
+    @Test
+    fun `테스트 공간 온보딩·결과 화면`() {
+        val scenario = load("normal-run")
+        val consumed = mutableListOf<RunId>()
+        val session = session(scenario, consumed = consumed)
+        session.enable()
+        runBlocking { session.start(scenario, speed = 60) }
+        awaitState(session, State.PLAYING)
+        // 테스트 공간의 계정 DB에 온보딩 완료가 들어 있다.
+        val row = runBlocking { databases.require().onboardingProgressDao().get(databases.currentUserId().toString()) }
+        assertTrue("namespace=${storage.currentNamespace} row=$row", row?.completedAt != null)
+
+        elapsed += scenario.endAtMs / 60 + 1_000
+        awaitState(session, State.COMPLETED)
+
+        assertEquals(
+            listOfNotNull(
+                controller.starts
+                    .lastOrNull()
+                    ?.start
+                    ?.runId,
+            ),
+            consumed,
+        )
     }
 
     // 저장된 종료 명령으로 run이 끝나면 COMPLETED이고, 새 실행을 시작해도 이전 로그는 남는다.

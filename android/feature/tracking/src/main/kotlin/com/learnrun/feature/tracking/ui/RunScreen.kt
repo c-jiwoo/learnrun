@@ -161,6 +161,7 @@ fun RunRoute(
         onDismissNotice = viewModel::dismiss,
         onSetMetronome = viewModel::setMetronome,
         modifier = modifier,
+        onCoachingMutedChange = viewModel::setCoachingMuted,
         policySlot = policySlot,
         onOpenLocationSettings = {
             context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -206,7 +207,14 @@ fun RunScreen(
 ) {
     val values = runExtrasOf(state.snapshot, extras ?: RunDemo.extras)
     var panel by rememberSaveable { mutableStateOf(initialPanel) }
-    var coachingMuted by rememberSaveable { mutableStateOf(initialCoachingMuted) }
+    var coachingMuted by rememberSaveable { mutableStateOf(initialCoachingMuted || state.snapshot?.coachingMuted == true) }
+    // 엔진 값이 바뀌면(이어 달리기로 복원, 다른 화면에서 바꿈) 따른다. 처음 값은 [initialCoachingMuted]를 둔다.
+    val engineMuted = state.snapshot?.coachingMuted
+    var seenEngineMuted by remember { mutableStateOf(engineMuted) }
+    if (engineMuted != seenEngineMuted) {
+        seenEngineMuted = engineMuted
+        if (engineMuted != null) coachingMuted = engineMuted
+    }
     // 목표 도달 카드에서 "계속 달리기"를 눌렀으면 다시 띄우지 않는다.
     var goalSeen by rememberSaveable { mutableStateOf(false) }
     val snapshot = state.snapshot

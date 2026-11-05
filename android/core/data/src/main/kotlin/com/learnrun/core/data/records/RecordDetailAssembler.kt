@@ -12,9 +12,13 @@ import com.learnrun.core.domain.records.RecordVerdictRule
 import com.learnrun.core.domain.records.RecordXpEntry
 import com.learnrun.core.domain.records.RunCadenceSummary
 import com.learnrun.core.domain.records.TargetDistanceState
+import com.learnrun.core.domain.report.judge.PaceJudgementChartBuilder
 import com.learnrun.core.domain.watch.HeartRatePolicy
 
-/** 소유 spec의 저장값만 조합한다. 판정·칼로리·보상 계산은 호출하지 않는다. */
+/**
+ * 소유 spec의 저장값만 조합한다. 판정·칼로리·보상 계산은 호출하지 않는다.
+ * 판정 그래프(009 FR-041)만 저장된 경로에서 다시 그린다. 판정 값은 바꾸지 않고, 그 기록의 규칙 버전으로 그린다.
+ */
 class RecordDetailAssembler {
     fun assemble(
         run: RunRecord,
@@ -73,6 +77,10 @@ class RecordDetailAssembler {
             notUploaded = run.syncState != SyncState.SYNCED,
             xpAvailable = xpEntries != null,
             heartRateSparse = HeartRatePolicy.hasSparseSamples(tracking.heartRateSamples.orEmpty()),
+            paceChart =
+                report?.takeIf { it.inRangeTimeRatio != null }?.let {
+                    PaceJudgementChartBuilder.build(run.start, tracking, it.elevationProfile, kind = run.kind, ruleVersion = it.ruleVersion)
+                },
         )
     }
 }

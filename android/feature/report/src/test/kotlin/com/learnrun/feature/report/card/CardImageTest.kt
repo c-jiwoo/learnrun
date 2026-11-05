@@ -15,6 +15,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -65,6 +66,8 @@ class CardImageTest {
     @Test
     fun `사진을 다시 그린 결과 PNG에는 EXIF와 좌표 문자열이 없다`() =
         runBlocking {
+            // Robolectric NATIVE ImageDecoder는 Windows에서 "Not supported on Windows"로 실패한다. Linux(Jenkins)에서는 돈다.
+            assumeFalse("Robolectric ImageDecoder는 Windows를 지원하지 않는다", File.separatorChar == '\\')
             val file = photoWithLocation()
             assertNotNull(ExifInterface(file.absolutePath).getAttribute(ExifInterface.TAG_GPS_LATITUDE))
 
@@ -98,6 +101,8 @@ class CardImageTest {
     @Test
     fun `공유는 cacheDir 복사본을 FileProvider URI로 ACTION_SEND chooser에 넘긴다`() =
         runBlocking {
+            // FileProvider는 경로 구분자를 '/'로 고정해 비교해 Windows `\` 경로를 찾지 못한다. Linux(Jenkins)에서는 돈다.
+            assumeFalse("FileProvider는 Windows 경로 구분자를 지원하지 않는다", File.separatorChar == '\\')
             val stored = File(context.filesDir, "cards/$cardId.png").apply { parentFile?.mkdirs() }
             stored.writeBytes(png(BitmapCardImage(Bitmap.createBitmap(4, 5, Bitmap.Config.ARGB_8888))))
 
