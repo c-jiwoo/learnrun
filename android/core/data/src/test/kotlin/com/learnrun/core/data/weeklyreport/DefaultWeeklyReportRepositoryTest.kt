@@ -209,6 +209,24 @@ class DefaultWeeklyReportRepositoryTest {
             assertEquals(WEEK_1, repository.observe(WEEK_1).first()!!.weekStart)
         }
 
+    @Test
+    fun `FAILED TIMED_OUT REJECTED는 모두 AI 글을 숨기고 늦은 러닝 여부를 옮긴다`() =
+        runTest {
+            val statuses = listOf("FAILED", "TIMED_OUT", "REJECTED")
+            val weeks = listOf(WEEK_1, WEEK_2, WEEK_3)
+            api.pages["start"] =
+                page(statuses.mapIndexed { index, status -> view(weeks[index], aiStatus = status, hasLaterRuns = true) }, next = "c1")
+
+            repository.syncChanges()
+
+            weeks.forEach { week ->
+                val report = repository.observe(week).first()!!
+                assertEquals(WeeklyAi.Hidden, report.ai)
+                assertTrue(report.hasLaterRuns)
+                assertEquals(Instant.parse("2026-10-25T18:05:00Z"), report.aggregatedAt)
+            }
+        }
+
     private suspend fun cursor(): String? =
         account.db
             .syncCursorDao()
@@ -226,6 +244,7 @@ class DefaultWeeklyReportRepositoryTest {
         revision: Long = 1,
         aiStatus: String = "GENERATED",
         readAt: Instant? = null,
+        hasLaterRuns: Boolean = false,
     ) = WeeklyReportViewDto(
         weekStart = weekStart,
         summary = WeeklySummaryDto(3, 12_400.0, 4_680_000, WeeklyGoalDto("NOT_ACHIEVED", 1, 3), null),
@@ -253,7 +272,7 @@ class DefaultWeeklyReportRepositoryTest {
                 null
             },
         aggregatedAt = Instant.parse("2026-10-25T18:05:00Z"),
-        hasLaterRuns = false,
+        hasLaterRuns = hasLaterRuns,
         readAt = readAt,
         revision = revision,
         updatedAt = Instant.parse("2026-10-25T18:06:00Z"),
