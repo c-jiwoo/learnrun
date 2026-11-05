@@ -63,7 +63,7 @@ Epic: S15P31E104-446
 - [x] T017 [P] [US1] 형식 선택 통합 테스트(embedded PostgreSQL): 활성 `report-v1`이면 `SECTIONS_V1`·`sections` 저장·`sentences=[]`, `feedback-v1`로 만든 기존 결과는 그대로 `SENTENCES_V1`, `feedback-v1` 시절 `PENDING` 요청을 `report-v1` 활성 상태에서 처리하면 `prompt_version=report-v1`·세 칸, 재조회·보강 요청으로 다시 만들지 않음, 감춤 시 `sections` 비움 (server/src/test/java/com/learnrun/feedback/application/ReportFormatIntegrationTest.java)
 - [x] T018 [P] [US1] `FeedbackAiSource` 테스트: `sections`가 있으면 `READY` 슬롯에 `sections` 전달, 문장형이면 `sentences` 전달, 15초 경과·실패·탈락·중지·감춤 접힘은 010과 같음 (android/feature/feedback/src/test/kotlin/com/learnrun/feature/feedback/FeedbackAiSourceTest.kt)
 - [x] T019 [P] [US1] 결과 화면 AI 카드 Compose 테스트: 세 칸이 "잘한 점 → 아쉬운 점 → 다음엔" 순서와 칸 이름으로 보임, 칸당 90자 세 칸이 좁은 화면·큰 글꼴에서 고정 높이 안에 들어감, WAITING→READY 전환 때 아래 항목 y 좌표 유지, 문장형 슬롯도 같은 높이 (android/feature/report/src/test/kotlin/com/learnrun/feature/report/sections/ResultSectionsTest.kt)
-- [ ] T020 [P] [US1] 011 상세 Compose 테스트: 세 칸 결과는 칸 이름과 함께, 문장형 결과는 칸 이름 없이 문장만, `Empty(HIDDEN)`은 카드 없음, 상세 진입으로 `request` 미호출 (android/feature/records/src/test/kotlin/com/learnrun/feature/records/RecordsListDetailTest.kt)
+- [x] T020 [P] [US1] 011 상세 Compose 테스트: 세 칸 결과는 칸 이름과 함께, 문장형 결과는 칸 이름 없이 문장만, `Empty(HIDDEN)`은 카드 없음, 상세 진입으로 `request` 미호출 (android/feature/records/src/test/kotlin/com/learnrun/feature/records/RecordsListDetailTest.kt)
 
 ### Implementation for User Story 1
 
