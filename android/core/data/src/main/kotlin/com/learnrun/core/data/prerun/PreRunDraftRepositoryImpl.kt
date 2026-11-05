@@ -76,6 +76,7 @@ private fun PreRunDraft.withNoticesOnly(now: Instant): PreRunDraft =
     copy(
         selectionKind = null,
         selectionLowerStage = null,
+        selectionChallengeTarget = null,
         pain = null,
         painAreas = emptySet(),
         fatigue = null,

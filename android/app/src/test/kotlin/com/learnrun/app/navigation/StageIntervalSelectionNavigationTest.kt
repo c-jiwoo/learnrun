@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.assertContentDescriptionContains
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -50,10 +51,9 @@ class StageIntervalSelectionNavigationTest {
         composeRule.onNodeWithTag("stage_selection_interval").assertIsOff()
         composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 러닝: 스테이지 5")
         toggleInterval(checked = true)
-        composeRule.onNodeWithTag("stage_selection_challenge").performScrollTo().performClick()
-        composeRule.onNodeWithTag("stage_selection_interval").assertDoesNotExist()
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("도전 대상: 스테이지 7")
-        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("24분")
+        // 시작 화면에서는 기록 도전을 고르지 않고 홈에서 고르라고 안내한다.
+        composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_challenge_hint").performScrollTo().assertIsDisplayed()
 
         composeRule.runOnUiThread { navController.popBackStack() }
         // 돌아오면 출발을 누른 단계 시트가 그대로 열려 있다. 닫은 뒤 홈 섬 이름표에서 현재 단계를 본다.
@@ -77,15 +77,15 @@ class StageIntervalSelectionNavigationTest {
         openStageStart()
         composeRule.onNodeWithTag("stage_selection_challenge").assertIsSelected()
         composeRule.onNodeWithTag("stage_selection_interval").assertDoesNotExist()
-        composeRule.onNodeWithTag("stage_selection_maintenance").performScrollTo().performClick()
+        composeRule.onNodeWithTag("stage_selection_to_maintenance").performScrollTo().performClick()
         composeRule.onNodeWithTag("stage_selection_interval").assertIsOff()
         toggleInterval(checked = true)
         composeRule.onNodeWithTag("stage_selection_interval").assertIsOn()
         composeRule.onNodeWithTag("stage_selection_maintenance").assertIsSelected()
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("22분")
-        composeRule.onNodeWithTag("stage_selection_challenge").performScrollTo().performClick()
-        composeRule.onNodeWithTag("stage_selection_interval").assertDoesNotExist()
-        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("24분")
+        // 기록 도전으로 되돌리려면 홈에서 다시 고른다.
+        composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_to_maintenance").assertDoesNotExist()
     }
 
     private fun show(reader: FakeTodayRunPlanReader) {

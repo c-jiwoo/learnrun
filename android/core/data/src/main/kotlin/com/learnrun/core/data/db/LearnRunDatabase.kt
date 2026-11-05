@@ -124,9 +124,10 @@ import com.learnrun.core.data.tracking.RunSessionEntity
  * - 17: 011 주간 체중 안내 소비 표시 추가(표만 늘어 AutoMigration).
  * - 18: 001 1.3.0 user_profiles에 height_cm·sex 열 추가(nullable 열만 늘어 AutoMigration).
  * - 19: 004 판정보다 먼저 보내 거절된 주간 안내 outbox 행 정리(표는 그대로, 수동 18→19 migration).
+ * - 20: 005 prerun_drafts에 홈에서 고른 기록 도전 단계 selection_challenge_target 열 추가(nullable 열만 늘어 AutoMigration).
  */
 @Database(
-    version = 19,
+    version = 20,
     exportSchema = true,
     views = [CompletedRecordView::class],
     autoMigrations = [
@@ -141,6 +142,7 @@ import com.learnrun.core.data.tracking.RunSessionEntity
         AutoMigration(from = 15, to = 16),
         AutoMigration(from = 16, to = 17),
         AutoMigration(from = 17, to = 18),
+        AutoMigration(from = 19, to = 20),
     ],
     entities = [
         UserEntity::class,

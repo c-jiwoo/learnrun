@@ -216,10 +216,15 @@ object LearnRunRoutes {
     const val BATTERY_GUIDE = "battery-guide"
     const val RUN_START = "run-start"
 
-    // 005 UI가 들어오기 전 app에서 구분하는 출발 준비 자리. 실제 run을 시작하지 않는다.
-    const val STAGE_RUN_START = "run-start/stage"
+    // 스테이지 모드 출발 준비(005). challenge는 홈에서 고른 기록 도전 단계다(004 FR-019). 없으면 오늘의 기본 선택을 쓴다.
+    const val STAGE_RUN_CHALLENGE = "challenge"
+    private const val STAGE_RUN_START_PATH = "run-start/stage"
+    const val STAGE_RUN_START = "$STAGE_RUN_START_PATH?$STAGE_RUN_CHALLENGE={$STAGE_RUN_CHALLENGE}"
     const val FIRST_ASSESSMENT_START = "run-start/assessment/first"
     const val REASSESSMENT_START = "run-start/assessment/reassessment"
+
+    fun stageRunStart(challengeTarget: Int? = null) =
+        if (challengeTarget == null) STAGE_RUN_START_PATH else "$STAGE_RUN_START_PATH?$STAGE_RUN_CHALLENGE=$challengeTarget"
 
     fun assessmentStart(type: MeasurementType) =
         when (type) {
@@ -589,7 +594,8 @@ fun LearnRunNavHost(
                                         onPending = { navController.navigate(AssessmentRoutes.pending(it)) },
                                     )
                                 },
-                                onStartRun = { navController.navigate(LearnRunRoutes.STAGE_RUN_START) },
+                                onStartRun = { navController.navigate(LearnRunRoutes.stageRunStart()) },
+                                onStartChallenge = { navController.navigate(LearnRunRoutes.stageRunStart(it)) },
                                 isHomeVisible = signedIn && currentRoute == LearnRunRoutes.STAGE,
                                 onLowerStageSuggestionShown = { stageViewModel?.onLowerStageSuggestionShown(it) },
                                 modifier = Modifier.testTag(NavigationTestTags.STAGE_HOME),
@@ -906,7 +912,19 @@ fun LearnRunNavHost(
                     }
                 }
             }
-            composable(LearnRunRoutes.STAGE_RUN_START) {
+            composable(
+                LearnRunRoutes.STAGE_RUN_START,
+                arguments =
+                    listOf(
+                        // 문자열로 받아 숫자가 아니면 도전 대상 없이(기본 선택) 연다.
+                        navArgument(LearnRunRoutes.STAGE_RUN_CHALLENGE) {
+                            type = NavType.StringType
+                            nullable = true
+                            defaultValue = null
+                        },
+                    ),
+            ) { backStackEntry ->
+                val challengeTarget = backStackEntry.arguments?.getString(LearnRunRoutes.STAGE_RUN_CHALLENGE)?.toIntOrNull()
                 val plan = todayPlan
                 when {
                     plan == null -> {
@@ -943,7 +961,7 @@ fun LearnRunNavHost(
 
                     else -> {
                         PreRunStart(
-                            entry = PreRunRoute.stage(),
+                            entry = PreRunRoute.stage(challengeTarget),
                             reader = planReader,
                             profiles = profiles,
                             stages = stages,
@@ -1223,7 +1241,7 @@ fun LearnRunNavHost(
     LaunchedEffect(openPreRunSignal) {
         val route = navController.currentDestination?.route ?: return@LaunchedEffect
         if (openPreRunSignal > 0 && signedIn && !runRequested && route != LearnRunRoutes.SIGNUP) {
-            navController.navigate(LearnRunRoutes.STAGE_RUN_START) { launchSingleTop = true }
+            navController.navigate(LearnRunRoutes.stageRunStart()) { launchSingleTop = true }
         }
     }
     LaunchedEffect(openFriendsSignal) {

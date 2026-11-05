@@ -389,5 +389,21 @@ private fun homePlan(
             } else {
                 ChallengeAvailability.Available(targetStage = stage + 1, goal = goal(12L + 2 * stage), paceRange = pace)
             },
+        // 홈에서 고를 수 있는 위 단계 기록 도전(004 FR-019). 최고 단계면 없다.
+        challengeTargets =
+            if (maxStage) {
+                emptyMap()
+            } else {
+                (stage + 1..LAST_HOME_STAGE).associateWith { number ->
+                    target(number).copy(
+                        kind = RunSlotKind.CHALLENGE,
+                        selectedStageNumber = stage,
+                        challengeStageNumber = number,
+                        challengeGoal = goal(10L + 2 * number),
+                    )
+                }
+            },
     )
 }
+
+private const val LAST_HOME_STAGE = 30

@@ -121,27 +121,55 @@ class StageHomeNavigationTest {
         val reader = FakeTodayRunPlanReader(readyStagePlan())
         show(reader)
         openStageStart()
-        composeRule.runOnIdle { assertEquals(LearnRunRoutes.STAGE_RUN_START, navController.currentDestination?.route) }
+        composeRule.runOnIdle {
+            assertEquals(LearnRunRoutes.STAGE_RUN_START, navController.currentDestination?.route)
+            assertEquals(null, navController.currentBackStackEntry?.arguments?.getString(LearnRunRoutes.STAGE_RUN_CHALLENGE))
+        }
         composeRule.onNodeWithTag("stage_selection_maintenance").assertIsSelected()
-        composeRule
-            .onNodeWithTag("stage_selection_challenge")
-            .performScrollTo()
-            .performClick()
-            .assertIsSelected()
-        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("22", substring = true)
+        composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_challenge_hint").performScrollTo().assertIsDisplayed()
 
         composeRule.runOnIdle { reader.publish(readyStagePlan(current = 6)) }
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("7", substring = true)
-        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("24", substring = true)
+        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("6", substring = true)
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("22", substring = true)
+    }
+
+    @Test
+    fun `홈에서 잠긴 스테이지를 골라 그 스테이지 기록 도전 준비로 간다`() {
+        show(FakeTodayRunPlanReader(readyStagePlan()))
+        openChallengeStart(8)
+
+        composeRule.runOnIdle {
+            assertEquals(LearnRunRoutes.STAGE_RUN_START, navController.currentDestination?.route)
+            assertEquals("8", navController.currentBackStackEntry?.arguments?.getString(LearnRunRoutes.STAGE_RUN_CHALLENGE))
+        }
+        composeRule.onNodeWithTag("stage_selection_challenge").assertIsSelected()
+        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("도전 대상: 스테이지 8")
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("26", substring = true)
+        composeRule.onNodeWithTag("stage_selection_to_maintenance").performScrollTo().performClick()
+        composeRule.onNodeWithTag("stage_selection_maintenance").assertIsSelected()
+        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("5", substring = true)
+        composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
+    }
+
+    @Test
+    fun `도전 단계 route 인자는 숫자만 받고 없으면 기본 선택으로 연다`() {
+        assertEquals("run-start/stage", LearnRunRoutes.stageRunStart())
+        assertEquals("run-start/stage?challenge=8", LearnRunRoutes.stageRunStart(8))
+        show(FakeTodayRunPlanReader(readyStagePlan()))
+        composeRule.runOnUiThread { navController.navigate("run-start/stage?challenge=abc") }
+
+        composeRule.runOnIdle { assertEquals(LearnRunRoutes.STAGE_RUN_START, navController.currentDestination?.route) }
+        composeRule.onNodeWithTag("stage_selection_maintenance").assertIsSelected()
     }
 
     @Test
     fun `새 출발 준비 진입은 이전 선택을 이어 쓰지 않는다`() {
         show(FakeTodayRunPlanReader(readyStagePlan()))
-        openStageStart()
-        composeRule.onNodeWithTag("stage_selection_challenge").performScrollTo().performClick()
+        openChallengeStart(6)
+        composeRule.onNodeWithTag("stage_selection_challenge").assertIsSelected()
         composeRule.runOnUiThread { navController.popBackStack() }
-        openStageStart()
+        composeRule.runOnUiThread { navController.navigate(LearnRunRoutes.stageRunStart()) }
 
         composeRule.onNodeWithTag("stage_selection_maintenance").assertIsSelected()
         composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("5", substring = true)
@@ -152,13 +180,14 @@ class StageHomeNavigationTest {
         val drafts = Drafts()
         show(FakeTodayRunPlanReader(readyStagePlan()), drafts)
         openStageStart()
-        composeRule.onNodeWithTag("stage_selection_challenge").performScrollTo().performClick()
+        composeRule.onNodeWithTag("stage_selection_picker").performScrollTo().performClick()
+        composeRule.onNodeWithTag("stage_selection_option_4").performScrollTo().performClick()
         composeRule.onNodeWithTag("checkin_pain_no").performScrollTo().performClick()
         composeRule.onNodeWithTag("checkin_fatigue_2").performScrollTo().performClick()
         composeRule.onNodeWithTag("checkin_confirm").performScrollTo().performClick()
         composeRule.onNodeWithContentDescription("뒤로").performClick()
         openStageStart()
-        composeRule.onNodeWithTag("stage_selection_challenge").assertIsSelected()
+        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 러닝: 스테이지 4")
         composeRule.onNodeWithTag("checkin_pain_no").performScrollTo().assertIsSelected()
         composeRule.onNodeWithTag("checkin_fatigue_2").performScrollTo().assertIsSelected()
     }
@@ -170,11 +199,8 @@ class StageHomeNavigationTest {
         composeRule.onNodeWithTag("stage_selection_challenge").assertIsSelected()
         composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("6", substring = true)
 
-        composeRule
-            .onNodeWithTag("stage_selection_maintenance")
-            .performScrollTo()
-            .performClick()
-            .assertIsSelected()
+        composeRule.onNodeWithTag("stage_selection_to_maintenance").performScrollTo().performClick()
+        composeRule.onNodeWithTag("stage_selection_maintenance").assertIsSelected()
         composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("5", substring = true)
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("20", substring = true)
     }
@@ -292,6 +318,15 @@ class StageHomeNavigationTest {
 
     private fun openStageStart() {
         if (composeRule.onAllNodesWithTag("stage_start_run").fetchSemanticsNodes().isEmpty()) openSheet("stage_node_current")
+        composeRule.onNodeWithTag("stage_start_run").performClick()
+    }
+
+    // 홈 전체 여정에서 위 단계 섬을 골라 그 단계 시트의 기록 도전 준비를 누른다.
+    private fun openChallengeStart(stage: Int) {
+        composeRule.onNodeWithTag("stage_home_banner").performClick()
+        composeRule.onNodeWithTag("stage_journey_node_$stage").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("stage_next_kind").assertTextContains("기록 도전", substring = true)
         composeRule.onNodeWithTag("stage_start_run").performClick()
     }
 

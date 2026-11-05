@@ -64,7 +64,7 @@ class ObservePreRunState(
         onInvalidSelection: (RunSelection) -> Unit = {},
     ): Flow<PreRunState> =
         when (entry) {
-            PreRunEntry.Stage -> {
+            is PreRunEntry.Stage -> {
                 combine(
                     plans.observe(),
                     selection,
@@ -86,10 +86,20 @@ class ObservePreRunState(
 
                         StageReadiness.READY -> Unit
                     }
+                    // 초안이 있으면 초안 선택이 기준이다. 홈에서 고른 도전 단계는 초안을 열 때 이미 써 두었다(PreRunDraftSession.open).
+                    // 초안 없이 여는 경우(로그인 전·테스트)만 진입 경로의 도전 단계를 바로 쓴다.
                     val stored =
-                        draft?.selectionKind?.let { kind ->
-                            RunSlotKind.entries.find { it.name == kind.name }?.let {
-                                RunSelection(it, draft.selectionLowerStage?.let(StageSelection::Lower) ?: StageSelection.Current)
+                        if (draft == null) {
+                            entry.challengeTarget?.let(RunSelection::challenge)
+                        } else {
+                            draft.selectionKind?.let { kind ->
+                                RunSlotKind.entries.find { it.name == kind.name }?.let {
+                                    RunSelection(
+                                        it,
+                                        draft.selectionLowerStage?.let(StageSelection::Lower) ?: StageSelection.Current,
+                                        draft.selectionChallengeTarget.takeIf { _ -> it == RunSlotKind.CHALLENGE },
+                                    )
+                                }
                             }
                         }
                     val selected = select(plan, chosen ?: stored, onInvalidSelection)
