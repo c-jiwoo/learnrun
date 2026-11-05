@@ -14,7 +14,7 @@ import com.learnrun.feedback.port.ProviderOutcome;
 import com.learnrun.feedback.port.ProviderOutcome.FailureKind;
 import com.learnrun.feedback.port.ProviderRequest;
 import com.learnrun.feedback.prompt.PromptTemplateRegistry;
-import com.learnrun.feedback.validation.FeedbackOutputValidator;
+import com.learnrun.feedback.validation.ReportOutputValidator;
 import com.learnrun.run.RunEntityRepository;
 import com.learnrun.run.RunSyncService;
 import com.learnrun.support.EmbeddedPostgresIntegrationTest;
@@ -52,7 +52,7 @@ class FeedbackWorkerRetryTest extends EmbeddedPostgresIntegrationTest {
   @Autowired InputItemsVersionGuard versionGuard;
   @Autowired FeedbackInputAssembler assembler;
   @Autowired PromptTemplateRegistry prompts;
-  @Autowired FeedbackOutputValidator validator;
+  @Autowired ReportOutputValidator validator;
 
   private final MutableClock clock = new MutableClock();
   private final List<Integer> attempts = new ArrayList<>();

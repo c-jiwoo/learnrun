@@ -17,11 +17,16 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 
 /** T055: 실제 새 템플릿으로 생성·실패·탈락·시간 초과의 상태별 운영 기록을 확인한다. */
-@SpringBootTest(properties = "learnrun.feedback.prompt-version=feedback-test-v2")
+// 기본값(feedback-v1)이 아닌 실제 템플릿으로 띄운다. 등록되지 않은 버전은 기동 때 실패하므로 테스트 전용 템플릿을 두지 않는다.
+@SpringBootTest(properties = "learnrun.feedback.prompt-version=report-v1")
 class FeedbackStoredVersionsIntegrationTest extends EmbeddedPostgresIntegrationTest {
   @Autowired RunSyncService runSync;
   @Autowired ApplicationContext context;
   @Autowired PromptTemplateRegistry prompts;
+
+  private static final FakeScript SECTIONS =
+      FakeScript.sections(
+          "오늘 목표 페이스 안에서 82% 달렸어요.", "중간에 페이스가 조금 흔들렸어요.", "다음에도 같은 페이스를 지켜 봐요.", "MAINTENANCE");
 
   @Test
   void 최종_상태마다_입력과_지연과_실제_판정_버전을_남긴다() {
@@ -36,12 +41,14 @@ class FeedbackStoredVersionsIntegrationTest extends EmbeddedPostgresIntegrationT
               },
               false);
       switch (expected) {
-        case "GENERATED" ->
-            fake.enqueue(FakeScript.ok(List.of("오늘 목표 페이스 안에서 82% 달렸어요."), "MAINTENANCE"));
+        case "GENERATED" -> fake.enqueue(SECTIONS);
         case "FAILED" ->
             fake.enqueue(
                 FakeScript.error(FailureKind.HTTP_5XX), FakeScript.error(FailureKind.HTTP_5XX));
-        case "REJECTED" -> fake.enqueue(FakeScript.ok(List.of("무릎 염증 때문에 느려졌어요."), "MAINTENANCE"));
+        case "REJECTED" ->
+            fake.enqueue(
+                FakeScript.sections(
+                    "끝까지 완주했어요.", "무릎 염증 때문에 느려졌어요.", "다음에도 같은 페이스를 지켜 봐요.", "MAINTENANCE"));
         case "TIMED_OUT" ->
             fake.enqueue(
                 FakeScript.slow(Duration.ofSeconds(25)), FakeScript.slow(Duration.ofSeconds(25)));
@@ -64,16 +71,16 @@ class FeedbackStoredVersionsIntegrationTest extends EmbeddedPostgresIntegrationT
       assertEquals(prompts.versions().inputItems(), row.get("input_items_version"));
       assertEquals(prompts.versions().validator(), row.get("validator_version"));
       assertEquals(prompts.versions().coachRules(), row.get("coach_rules_version"));
-      int sentences =
+      boolean hasSections =
           jdbc.queryForObject(
-              "SELECT jsonb_array_length(sentences) FROM feedback_results WHERE run_id = ?",
-              Integer.class,
+              "SELECT sections IS NOT NULL FROM feedback_results WHERE run_id = ?",
+              Boolean.class,
               run);
       if (expected.equals("GENERATED")) {
-        assertTrue(sentences > 0);
+        assertTrue(hasSections);
         assertNull(row.get("failure_reason"));
       } else {
-        assertEquals(0, sentences);
+        assertFalse(hasSections);
         assertNotNull(row.get("failure_reason"));
       }
     }
@@ -87,7 +94,7 @@ class FeedbackStoredVersionsIntegrationTest extends EmbeddedPostgresIntegrationT
         "UPDATE feedback_requests SET prompt_version = 'feedback-v1', validator_version = 'old-validator' WHERE run_id = ?",
         run);
     var fake = new FakeFeedbackProvider(objectMapper, duration -> true, false);
-    fake.enqueue(FakeScript.ok(List.of("오늘 목표 페이스 안에서 82% 달렸어요."), "MAINTENANCE"));
+    fake.enqueue(SECTIONS);
     var controlled = TestWorkers.create(context, fake, Clock.systemUTC());
     try {
       assertTrue(controlled.runOnce());
@@ -95,7 +102,7 @@ class FeedbackStoredVersionsIntegrationTest extends EmbeddedPostgresIntegrationT
       TestWorkers.close(controlled);
     }
     assertEquals(
-        "feedback-test-v2",
+        "report-v1",
         jdbc.queryForObject(
             "SELECT prompt_version FROM feedback_requests WHERE run_id = ?", String.class, run));
     assertEquals(

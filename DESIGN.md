@@ -407,7 +407,7 @@ LearnRunTheme {
 
 공용 차트는 기본 높이 `chartHeight`, 선·0 막대 두께 `chartStroke`, 점 지름 `chartMarker`를 쓴다. 축은 `chartStroke`의 절반 두께이며, 축 여백은 `spacing.lg`, 막대 사이 간격은 `spacing.sm`이다. 축 글자는 `typography.caption`·`colors.textSecondary`, 바탕은 `colors.surface`, 축 선은 `colors.textSecondary`를 쓴다. 계열 색은 기존 `primaryText`·`accentText`·`successText`·`cautionText`·`textSecondary`(`ChartColor.NEUTRAL`, 추세선처럼 측정값이 아닌 보조선)를 재사용한다. 점 모양(원·사각형·마름모)과 각 점의 설명으로 출처를 구분한다.
 
-009 AI 피드백은 010 계약의 최대 2문장·각 60자와 `LearnRunTextButton` 하나를 현재 화면 폭·글꼴 배율로 미리 측정한 높이를 대기·완료 상태에 똑같이 쓴다. 고정 dp 값을 임의로 추가하지 않는다. `typography.body`, `spacing.sm`, `spacing.cardPadding`, 기존 `LearnRunCard`·`LearnRunTextButton`을 쓰고 문구가 유난히 많이 줄바꿈되면 카드 안에서 스크롤한다. 이 높이는 상태 전환 동안 고정되며 화면 폭·접근성 글꼴 설정이 바뀌면 다시 측정한다(S15P31E104-277).
+009 AI 피드백은 018 세 칸 리포트 기준(칸 이름 3개 + 칸당 90자 본문 3개)과 `LearnRunTextButton` 하나를 현재 화면 폭·글꼴 배율로 미리 측정한 높이를 대기·완료 상태에 똑같이 쓴다(018 research R3, 이전에는 010 최대 2문장·각 60자 기준). 세 칸은 공용 `LearnRunLabeledTexts`로 그린다: 칸 이름 `typography.labelSmall`·`textSecondary`, 본문 `typography.body`·`textStrong`, 이름과 본문 사이 `spacing.xxs`, 칸 사이 `spacing.sm`. 010 문장형 결과는 칸 이름 없이 같은 자리에 문장만 그린다. 고정 dp 값을 임의로 추가하지 않는다. `typography.body`, `spacing.sm`, `spacing.cardPadding`, 기존 `LearnRunCard`·`LearnRunTextButton`을 쓰고 문구가 유난히 많이 줄바꿈되면 카드 안에서 스크롤한다. 이 높이는 상태 전환 동안 고정되며 화면 폭·접근성 글꼴 설정이 바뀌면 다시 측정한다(S15P31E104-277, S15P31E104-449).
 
 009 지표 그래프(`SyncedMetricCharts`)는 같은 차트를 지표별로 위아래로 쌓고, 차트 사이 간격 `spacing.md`, 제목과 차트 사이 `spacing.xs`를 쓴다. 제목은 `typography.label`·`textPrimary`, 커서 시각의 값은 `typography.label`·`textStrong`, 커서 시각 안내는 `typography.caption`·`textSecondary`다. 세로 커서는 `textPrimary` 색에 `chartStroke` 두께다. 값이 없는 지표는 차트 대신 `surface` 바탕에 `spacing.lg` 안쪽 여백으로 "없음"을 쓴다.
 
