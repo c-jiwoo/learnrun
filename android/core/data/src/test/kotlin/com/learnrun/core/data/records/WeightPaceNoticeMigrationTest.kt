@@ -44,9 +44,11 @@ class WeightPaceNoticeMigrationTest {
             val provider = migrationProvider()
             val schema = JSONObject(File("schemas/com.learnrun.core.data.db.LearnRunDatabase/16.json").readText()).getJSONObject("database")
             val tables =
-                schema.getJSONArray("entities").let { rows ->
-                    (0 until rows.length()).map { rows.getJSONObject(it).getString("tableName") }
-                }.filter { it !in REMOVED_TABLES }
+                schema
+                    .getJSONArray("entities")
+                    .let { rows ->
+                        (0 until rows.length()).map { rows.getJSONObject(it).getString("tableName") }
+                    }.filter { it !in REMOVED_TABLES }
             val columns = oldColumns(schema)
             try {
                 val before =

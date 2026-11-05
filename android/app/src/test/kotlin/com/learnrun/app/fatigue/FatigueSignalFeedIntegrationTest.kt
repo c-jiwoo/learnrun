@@ -5,7 +5,6 @@ import com.learnrun.core.domain.fatigue.FatigueEngine
 import com.learnrun.core.domain.fatigue.FatigueFinalizer
 import com.learnrun.core.domain.model.run.FatigueEvaluation
 import com.learnrun.core.domain.model.run.FatigueSignalKind
-import com.learnrun.core.domain.model.run.IntervalKind
 import com.learnrun.core.domain.model.run.RecommendationKind
 import com.learnrun.core.domain.model.run.TrackingSupplementGroup
 import com.learnrun.core.domain.port.Patch
@@ -42,24 +41,13 @@ import org.junit.jupiter.api.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class FatigueSignalFeedIntegrationTest {
     @Test
-    fun `실제 007 구간과 runner가 008 신호의 열림 닫힘을 id당 한 번 반영한다`() =
+    fun `실제 runner가 008 신호의 열림 닫힘을 id당 한 번 정책에 넘긴다`() =
         runTest {
             listOf(FatigueScenarios.cadenceDrop15Min(), FatigueScenarios.highHeartRate()).forEach { scenario ->
-                val h = FatigueIntegrationHarness(this, interval = true)
+                val h = FatigueIntegrationHarness(this)
                 try {
                     h.start()
-                    h.seconds(
-                        (
-                            h.plan.segments
-                                .first()
-                                .plannedMs / 1000
-                        ).toInt() + 10,
-                    )
-                    assertEquals(
-                        IntervalKind.FAST,
-                        h.segments.current.value
-                            ?.kind,
-                    )
+                    h.seconds(310)
                     val generated =
                         FatigueEngine
                             .replay(scenario.run, scenario.context())
@@ -72,12 +60,8 @@ class FatigueSignalFeedIntegrationTest {
                     h.feed.publish(h.context.runId, generated.copy(endedAt = h.clock.now()))
                     runCurrent()
                     h.seconds(1)
-                    val run = h.finish()
+                    h.finish()
                     assertEquals(2, h.external.count { it.id == generated.id })
-                    val adjustment = requireNotNull(run.tracking.intervalSummary).adjustments.single()
-                    assertEquals(generated.id, adjustment.signalId)
-                    assertEquals(generated.kind.name, adjustment.reason.name)
-                    assertTrue(h.segments.current.value == null, "종료한 구간 읽기 정리")
                 } finally {
                     h.close()
                 }

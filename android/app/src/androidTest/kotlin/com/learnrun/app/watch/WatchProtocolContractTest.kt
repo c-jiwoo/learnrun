@@ -107,7 +107,7 @@ class WatchProtocolContractTest {
                     WatchScenarios.missingRunId(),
                     WatchScenarios.mismatchedRunId(),
                     WatchScenarios.phoneWatchPrep(),
-                    WatchScenarios.intervalPrep(),
+                    WatchScenarios.assessmentPrep(),
                 )
 
             invalid.forEach { prep ->

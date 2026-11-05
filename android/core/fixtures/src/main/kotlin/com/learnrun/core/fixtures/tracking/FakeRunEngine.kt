@@ -46,7 +46,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.time.Instant
 
 /**
- * 003·007·008이 006 엔진 없이 정책·판정을 확인하는 fake 엔진(T010). 위치·센서 대신 초마다 [speedMps]·[liveGap]·[cadenceSpm]을 쓴다.
+ * 003·008이 006 엔진 없이 정책·판정을 확인하는 fake 엔진(T010). 위치·센서 대신 초마다 [speedMps]·[liveGap]·[cadenceSpm]을 쓴다.
  * 1초 tick과 [PolicyDecision.wakeAtMovingMs] 예약 tick을 실제 엔진과 같은 순서로 부르고, 일시정지 중에는 이동 시간을 늘리지 않는다.
  * 음성 요청은 [voiceRequests]에 쌓고 곧바로 Spoken으로 돌려준다(등록되지 않은 키는 UNKNOWN_PHRASE).
  */

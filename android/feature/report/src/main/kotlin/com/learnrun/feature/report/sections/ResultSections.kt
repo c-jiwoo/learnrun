@@ -29,48 +29,20 @@ import com.learnrun.core.domain.report.slot.AiFeedbackSlot
 import com.learnrun.core.domain.report.slot.AiFeedbackState
 import com.learnrun.core.domain.report.slot.FatigueSectionModel
 import com.learnrun.core.domain.report.slot.FatigueSectionState
-import com.learnrun.core.domain.report.slot.IntervalSectionModel
 import com.learnrun.core.domain.report.slot.XpBadge
 import com.learnrun.feature.report.CoachRow
 import com.learnrun.feature.report.CoachTone
 import com.learnrun.feature.report.R
-import kotlin.math.floor
 import com.learnrun.core.designsystem.R as DesignR
 
 // 결과 화면 자리 렌더러(T043, contracts/screen-slots.md). 모델이 null이면 아무것도 그리지 않는다.
 // 배치·간격은 ResultScreen이 정하고, 여기서는 자리 안 내용만 그린다.
 
 object ResultSectionTestTags {
-    const val INTERVAL = "report_section_interval"
     const val FATIGUE = "report_section_fatigue"
     const val FATIGUE_HEART_RATE = "report_section_fatigue_heart_rate"
     const val AI_FEEDBACK = "report_section_ai_feedback"
     const val XP = "report_section_xp"
-}
-
-/**
- * 007 인터벌 결과 기본 렌더러. 앱은 007 `IntervalResultSection`을 `ResultScreenSlots.intervalSection`으로 넘겨 이 기본값을 대신한다.
- * 문구는 "달성률"이고 "목표 페이스를 지킨 시간"을 쓰지 않는다.
- */
-@Composable
-fun IntervalSlotSection(
-    model: IntervalSectionModel?,
-    modifier: Modifier = Modifier,
-) {
-    if (model == null) return
-    LearnRunCard(modifier = modifier.testTag(ResultSectionTestTags.INTERVAL)) {
-        SectionTitle(stringResource(R.string.report_interval_title))
-        model.segments.forEachIndexed { order, bar ->
-            val achievement = bar.achievement
-            val value =
-                when {
-                    bar.excluded -> stringResource(R.string.report_interval_excluded)
-                    achievement == null -> stringResource(R.string.report_interval_no_value)
-                    else -> "${floorPercent(achievement)}%"
-                }
-            SectionBody(stringResource(R.string.report_interval_bar, order + 1, value))
-        }
-    }
 }
 
 /** 008 피로 구간. `state`별 문구를 그대로 보이고 심박 줄은 `heartRate`가 있을 때만 그린다. */
@@ -239,5 +211,3 @@ internal fun LabelValueRow(
         Text(text = value, style = LearnRunTheme.typography.numberSmall, color = LearnRunTheme.colors.textPrimary)
     }
 }
-
-private fun floorPercent(ratio: Double): Int = floor(ratio * 100 + 1e-9).toInt()

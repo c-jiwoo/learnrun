@@ -44,9 +44,8 @@ internal fun ChartColor.resolve(colors: LearnRunColors): Color =
         ChartColor.NEUTRAL -> colors.textSecondary
     }
 
-// 띠는 겹쳐도 아래 띠가 보이게 반투명으로 칠한다. 인터벌 색은 진해서 더 옅게 쓴다(DESIGN.md 차트 설명).
+// 띠는 겹쳐도 아래 띠가 보이게 반투명으로 칠한다(DESIGN.md 차트 설명).
 internal const val CHART_BAND_ALPHA = 0.6f
-internal const val CHART_STRONG_BAND_ALPHA = 0.24f
 
 internal fun ChartBandColor.resolve(colors: LearnRunColors): Color =
     when (this) {
@@ -55,8 +54,6 @@ internal fun ChartBandColor.resolve(colors: LearnRunColors): Color =
         ChartBandColor.TARGET -> colors.paceInRange.background.copy(alpha = CHART_BAND_ALPHA)
         ChartBandColor.CAUTION -> colors.warningBackground.copy(alpha = CHART_BAND_ALPHA)
         ChartBandColor.FATIGUE -> colors.paceFast.background.copy(alpha = CHART_BAND_ALPHA)
-        ChartBandColor.INTERVAL_FAST -> colors.intervalFast.copy(alpha = CHART_STRONG_BAND_ALPHA)
-        ChartBandColor.INTERVAL_EASY -> colors.intervalEasy.copy(alpha = CHART_STRONG_BAND_ALPHA)
     }
 
 @Composable

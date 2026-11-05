@@ -190,7 +190,6 @@ internal class SampleTrack private constructor(
             heartRateSamples = heartRateSamples,
             fatigueSignals = emptyList(),
             voiceLogs = emptyList(),
-            intervals = null,
             trackingEndReason = if (spec.inProgress) null else spec.endReason,
             segments = segments,
             completed = completed,
@@ -198,7 +197,6 @@ internal class SampleTrack private constructor(
             cadenceValid = spec.cadence != null,
             // TrackingPatch에 규칙 버전이 없어 진행 중에는 비워 둔다.
             trackingRuleVersion = SampleVersions.TRACKING,
-            intervalSummary = null,
             fatigueEvaluation = null,
         )
     }

@@ -3,7 +3,6 @@ package com.learnrun.app.fatigue
 import com.learnrun.core.domain.coach.CoachPhraseSources
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.fatigue.FatiguePhrases
-import com.learnrun.core.domain.interval.IntervalPolicy
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.RunMode
@@ -34,13 +33,11 @@ import com.learnrun.core.fixtures.fake.InMemoryProfileRepository
 import com.learnrun.core.fixtures.fake.InMemoryRunRepository
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.fixtures.fatigue.FatigueScenarios
-import com.learnrun.core.fixtures.interval.IntervalSamples
 import com.learnrun.core.fixtures.tracking.ReplayClock
 import com.learnrun.core.fixtures.tracking.TrackingStarts
 import com.learnrun.feature.fatigue.FatigueContextLoader
 import com.learnrun.feature.fatigue.FatigueSession
 import com.learnrun.feature.fatigue.FatigueSignalFeed
-import com.learnrun.feature.interval.run.IntervalSegmentsTracker
 import com.learnrun.feature.tracking.audio.MetronomeController
 import com.learnrun.feature.tracking.audio.MetronomeSound
 import com.learnrun.feature.tracking.audio.SpeakOutcome
@@ -67,13 +64,12 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import org.junit.jupiter.api.Assertions.assertEquals
 
-/** 실제 006 엔진·runner·읽기 창구·큐·메트로놈과 007 구간 읽기·008 세션을 연결한다.
+/** 실제 006 엔진·runner·읽기 창구·큐·메트로놈과 008 세션을 연결한다.
  * OS 센서·소리 출력과 저장소만 fixture다. feature 사이 의존을 추가하지 않도록 app에 둔다.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class FatigueIntegrationHarness(
     val test: TestScope,
-    val interval: Boolean = false,
     val mode: RunMode = RunMode.PHONE,
 ) {
     val dispatcher = StandardTestDispatcher(test.testScheduler)
@@ -83,7 +79,6 @@ internal class FatigueIntegrationHarness(
     val runs = InMemoryRunRepository(FatigueScenarios.OWNER, clock, SeededIdGenerator(8008))
     val profiles = InMemoryProfileRepository(FatigueScenarios.OWNER, clock, SeededIdGenerator(8008))
     val feed = FatigueSignalFeed()
-    val segments = IntervalSegmentsTracker(holder, scope)
     var signalsBeforeFinish: List<FatigueSignal> = emptyList()
     val external = mutableListOf<FatigueSignal>()
     val emitted = mutableListOf<FatigueSignal>()
@@ -143,7 +138,6 @@ internal class FatigueIntegrationHarness(
     val fatigue =
         FatigueSession(
             holder,
-            segments,
             voice,
             metronome,
             runs,
@@ -155,11 +149,10 @@ internal class FatigueIntegrationHarness(
     val fixes = MutableSharedFlow<LocationFix>()
     val steps = MutableSharedFlow<StepReading>()
     val watch = MutableSharedFlow<WatchLiveSample>()
-    val plan = IntervalSamples.plan(IntervalSamples.USER_A)
     val request =
         TrackingStarts.stage(
             Goal(Axis.DURATION, durationMs = 7_200_000),
-            if (interval) RunKind.INTERVAL else RunKind.MAINTENANCE,
+            RunKind.MAINTENANCE,
             clock.now(),
             TrackingStarts.RUN_ID,
             false,
@@ -178,8 +171,8 @@ internal class FatigueIntegrationHarness(
             emptyList(),
         )
     val policy: RunPolicy =
-        object : RunPolicy by (if (interval) IntervalPolicy else StageRunPolicy) {
-            private val inner = if (interval) IntervalPolicy else StageRunPolicy
+        object : RunPolicy by StageRunPolicy {
+            private val inner = StageRunPolicy
 
             override fun onExternalSignal(
                 state: PolicyState,
@@ -195,7 +188,7 @@ internal class FatigueIntegrationHarness(
             RunSessions.fresh(context, clock, clock, TrackingRuleConfig.DEFAULT),
             null,
             policy,
-            if (interval) plan else NoPolicyInput,
+            NoPolicyInput,
             TrackingRuleConfig.DEFAULT,
             clock,
             clock,

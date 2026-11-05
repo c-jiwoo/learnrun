@@ -281,7 +281,6 @@
   ],
   "capabilities": {
     "tracking": "REQUIRED",
-    "interval": "UNUSED",
     "fatigue": "UNUSED",
     "report": "UNUSED",
     "watch": "UNUSED"

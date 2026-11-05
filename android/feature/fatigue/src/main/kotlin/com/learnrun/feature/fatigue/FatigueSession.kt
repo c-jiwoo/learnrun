@@ -10,7 +10,6 @@ import com.learnrun.core.domain.fatigue.SignalUpdate
 import com.learnrun.core.domain.fatigue.coaching.CoachingPolicy
 import com.learnrun.core.domain.fatigue.input.LiveFrameAssembler
 import com.learnrun.core.domain.fatigue.input.RecordFrameSource
-import com.learnrun.core.domain.interval.IntervalSegmentsReader
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.RunMode
@@ -66,7 +65,6 @@ class FatigueSession
     @Inject
     constructor(
         private val reader: RunSessionReader,
-        private val segments: IntervalSegmentsReader,
         private val voice: VoiceGuidance,
         private val metronome: MetronomeRequests,
         private val runs: RunRepository,
@@ -183,14 +181,9 @@ class FatigueSession
             // 중간 저장된 기록이 있으면 재생해 엔진 상태를 되살린다.
             var replayedUntil: Instant? = null
             if (run.tracking.movingMs > 0) {
-                val replaySegments = FatigueEngine.segmentsOf(run).toMutableList()
                 RecordFrameSource.frames(run).forEachIndexed { index, frame ->
                     currentCoroutineContext().ensureActive()
                     if (index % 64 == 0) yield()
-                    while (replaySegments.isNotEmpty() && !replaySegments.first().second.isAfter(frame.at)) {
-                        val (kind, startedAt) = replaySegments.removeAt(0)
-                        engine.onSegment(kind, startedAt)
-                    }
                     engine.step(frame)
                     replayedUntil = frame.at
                 }
@@ -221,19 +214,6 @@ class FatigueSession
                 // 결과 구독을 먼저 열어 즉시 반환되는 Skipped도 받는다.
                 session.jobs += scope.launch(start = CoroutineStart.UNDISPATCHED) { voice.results.collect { onResult(session, it) } }
                 session.jobs += scope.launch(start = CoroutineStart.UNDISPATCHED) { reader.samples.collect { onSample(session, it) } }
-                session.jobs +=
-                    scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                        segments.current.collect { segment ->
-                            lock.withLock {
-                                when {
-                                    segment != null -> engine.onSegment(segment.kind, segment.startedAt)
-
-                                    // 쿨다운이 끝나 구간이 없어졌다. 마지막 샘플 시각을 구간 끝으로 본다.
-                                    session.lastSampleAt != null -> engine.onSegment(null, session.lastSampleAt!!)
-                                }
-                            }
-                        }
-                    }
             }
         }
 

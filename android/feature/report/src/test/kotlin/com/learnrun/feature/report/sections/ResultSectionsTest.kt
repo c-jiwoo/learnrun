@@ -31,7 +31,6 @@ import com.learnrun.core.domain.report.slot.FatigueSectionModel
 import com.learnrun.core.domain.report.slot.FatigueSectionState
 import com.learnrun.core.domain.report.slot.FirstSignalLine
 import com.learnrun.core.domain.report.slot.HeartRateLine
-import com.learnrun.core.domain.report.slot.IntervalSectionMapper
 import com.learnrun.core.domain.report.slot.XpBadge
 import com.learnrun.feature.report.ResultFixtures
 import org.junit.Assert.assertEquals
@@ -73,13 +72,12 @@ class ResultSectionsTest {
     @Test
     fun `모델이 null이면 자리를 그리지 않는다`() {
         show {
-            IntervalSlotSection(null)
             FatigueSlotSection(null)
             AiFeedbackSlotSection(null)
             XpBadgeLabel(null)
         }
 
-        listOf(ResultSectionTestTags.INTERVAL, ResultSectionTestTags.FATIGUE, ResultSectionTestTags.AI_FEEDBACK, ResultSectionTestTags.XP)
+        listOf(ResultSectionTestTags.FATIGUE, ResultSectionTestTags.AI_FEEDBACK, ResultSectionTestTags.XP)
             .forEach { composeRule.onNodeWithTag(it).assertDoesNotExist() }
     }
 
@@ -248,19 +246,5 @@ class ResultSectionsTest {
             XpBadgeLabel(XpBadge(30))
         }
         composeRule.onNodeWithText("+30 XP").assertExists()
-    }
-
-    @Test
-    fun `인터벌 자리는 007 저장 값으로 빠른·회복 구간 달성률을 보인다`() {
-        val model = IntervalSectionMapper.map(ResultFixtures.intervalRecord(fastAverage = 0.82))!!
-        assertEquals(0.82, model.fastAverageAchievement!!, 1e-9)
-        assertEquals(true, model.passed)
-        // 워밍업·쿨다운은 막대가 없다.
-        assertEquals(12, model.segments.size)
-        assertNull(IntervalSectionMapper.map(ResultFixtures.record()))
-
-        show { IntervalSlotSection(model) }
-        composeRule.onNodeWithTag(ResultSectionTestTags.INTERVAL).assertExists()
-        composeRule.onNodeWithText("1구간 달성률 80%").assertExists()
     }
 }

@@ -438,7 +438,7 @@ class SimulatorSession(
     ): RunStartRequest? {
         val request = SimulatorStart.startRequest(scenario, record, runId)
         val policyInput =
-            when (val input = SimulatorStart.policyInput(scenario, record.kind)) {
+            when (val input = SimulatorStart.policyInput(scenario)) {
                 is DomainResult.Success -> input.value
                 is DomainResult.Failure -> return failed("정책 입력을 읽지 못했다: ${input.error}")
             }

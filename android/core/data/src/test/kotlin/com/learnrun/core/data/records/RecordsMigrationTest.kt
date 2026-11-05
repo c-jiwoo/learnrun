@@ -43,9 +43,11 @@ class RecordsMigrationTest {
             val provider = migrationProvider()
             val schema = JSONObject(File("schemas/com.learnrun.core.data.db.LearnRunDatabase/15.json").readText()).getJSONObject("database")
             val tables =
-                schema.getJSONArray("entities").let { rows ->
-                    (0 until rows.length()).map { rows.getJSONObject(it).getString("tableName") }
-                }.filter { it !in REMOVED_TABLES }
+                schema
+                    .getJSONArray("entities")
+                    .let { rows ->
+                        (0 until rows.length()).map { rows.getJSONObject(it).getString("tableName") }
+                    }.filter { it !in REMOVED_TABLES }
             val columns = oldColumns(schema)
             try {
                 val before =
@@ -104,9 +106,11 @@ class RecordsMigrationTest {
                 JSONObject(File("schemas/com.learnrun.core.data.db.LearnRunDatabase/12.json").readText())
                     .getJSONObject("database")
             val tables =
-                schema.getJSONArray("entities").let { rows ->
-                    (0 until rows.length()).map { rows.getJSONObject(it).getString("tableName") }
-                }.filter { it !in REMOVED_TABLES }
+                schema
+                    .getJSONArray("entities")
+                    .let { rows ->
+                        (0 until rows.length()).map { rows.getJSONObject(it).getString("tableName") }
+                    }.filter { it !in REMOVED_TABLES }
             val columns = oldColumns(schema)
             try {
                 val before =
@@ -186,9 +190,11 @@ class RecordsMigrationTest {
                 JSONObject(File("schemas/com.learnrun.core.data.db.LearnRunDatabase/10.json").readText())
                     .getJSONObject("database")
             val tables =
-                schema.getJSONArray("entities").let { entities ->
-                    (0 until entities.length()).map { entities.getJSONObject(it).getString("tableName") }
-                }.filter { it !in REMOVED_TABLES }
+                schema
+                    .getJSONArray("entities")
+                    .let { entities ->
+                        (0 until entities.length()).map { entities.getJSONObject(it).getString("tableName") }
+                    }.filter { it !in REMOVED_TABLES }
             val columns = oldColumns(schema)
             try {
                 val before =

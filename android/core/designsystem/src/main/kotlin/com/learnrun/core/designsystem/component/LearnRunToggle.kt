@@ -74,23 +74,23 @@ fun LearnRunToggle(
 @Preview(name = "켜짐")
 @Composable
 private fun LearnRunToggleOnPreview() {
-    LearnRunTheme { LearnRunToggle("인터벌", checked = true, onCheckedChange = {}) }
+    LearnRunTheme { LearnRunToggle("자동 일시정지", checked = true, onCheckedChange = {}) }
 }
 
 @Preview(name = "꺼짐")
 @Composable
 private fun LearnRunToggleOffPreview() {
-    LearnRunTheme { LearnRunToggle("인터벌", checked = false, onCheckedChange = {}) }
+    LearnRunTheme { LearnRunToggle("자동 일시정지", checked = false, onCheckedChange = {}) }
 }
 
 @Preview(name = "비활성 · 켜짐")
 @Composable
 private fun LearnRunToggleDisabledOnPreview() {
-    LearnRunTheme { LearnRunToggle("인터벌", checked = true, onCheckedChange = {}, enabled = false) }
+    LearnRunTheme { LearnRunToggle("자동 일시정지", checked = true, onCheckedChange = {}, enabled = false) }
 }
 
 @Preview(name = "비활성 · 꺼짐")
 @Composable
 private fun LearnRunToggleDisabledOffPreview() {
-    LearnRunTheme { LearnRunToggle("인터벌", checked = false, onCheckedChange = {}, enabled = false) }
+    LearnRunTheme { LearnRunToggle("자동 일시정지", checked = false, onCheckedChange = {}, enabled = false) }
 }

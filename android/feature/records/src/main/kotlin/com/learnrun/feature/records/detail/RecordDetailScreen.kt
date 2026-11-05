@@ -411,7 +411,6 @@ private fun XpCard(detail: RecordDetail) {
                     RecordXpReason.MAINTENANCE_COMPLETE -> "기록 유지 완료"
                     RecordXpReason.CHALLENGE_COMPLETE -> "기록 도전 완료"
                     RecordXpReason.CHALLENGE_PASS_BONUS -> "승급 반영 통과 보너스"
-                    RecordXpReason.INTERVAL_COMPLETE -> "인터벌 완료"
                     RecordXpReason.ASSESSMENT_COMPLETE -> "측정 완료"
                 }
             Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {

@@ -69,7 +69,7 @@ class VoiceGuidanceQueueTest {
                     "pace.fast",
                     "pace.in_range",
                     "split.km",
-                    "interval.switch",
+                    "fatigue.cadence",
                     "fatigue.overload",
                     "assessment.start",
                     "wind.headwind",
@@ -106,7 +106,6 @@ class VoiceGuidanceQueueTest {
             source: GuidanceSource,
             expiresAfterMs: Long? = null,
             priority: Int? = null,
-            interruptLower: Boolean = false,
             dedupeKey: String? = null,
             isStillValid: (() -> Boolean)? = null,
             refreshArgs: (() -> Map<String, String>)? = null,
@@ -116,7 +115,6 @@ class VoiceGuidanceQueueTest {
                     phraseKey = key,
                     source = source,
                     priority = priority,
-                    interruptLower = interruptLower,
                     expiresAfterMs = expiresAfterMs,
                     dedupeKey = dedupeKey,
                     isStillValid = isStillValid,
@@ -150,33 +148,13 @@ class VoiceGuidanceQueueTest {
             h.request("battery.low", GuidanceSource.TRACKING, priority = 4)
             h.request("pace.fast", GuidanceSource.TRACKING)
             h.request("fatigue.overload", GuidanceSource.FATIGUE)
-            h.request("interval.switch", GuidanceSource.INTERVAL)
             h.request("assessment.start", GuidanceSource.ASSESSMENT)
             advanceTimeBy(20_000)
 
             assertEquals(
-                listOf("wind.headwind", "assessment.start", "interval.switch", "fatigue.overload", "pace.fast", "battery.low"),
+                listOf("wind.headwind", "assessment.start", "fatigue.overload", "pace.fast", "battery.low"),
                 h.spokenKeys(),
             )
-        }
-
-    @Test
-    fun `INTERVAL 전환만 재생 중인 낮은 우선순위 발화를 끊는다`() =
-        harness { h ->
-            h.output.durationMs = 3_000
-            h.request("pace.fast", GuidanceSource.TRACKING)
-            advanceTimeBy(100)
-            // FATIGUE가 interruptLower를 보내도 무시한다.
-            h.request("fatigue.overload", GuidanceSource.FATIGUE, interruptLower = true)
-            advanceTimeBy(500)
-            assertEquals(listOf("pace.fast"), h.spokenKeys())
-
-            h.request("interval.switch", GuidanceSource.INTERVAL, interruptLower = true)
-            runCurrent()
-
-            // 3초 문장이 끝나기 전(0.6초)에 전환 안내가 끊고 들어간다.
-            assertEquals(listOf("pace.fast", "interval.switch"), h.spokenKeys())
-            assertEquals(600L, testScheduler.currentTime)
         }
 
     @Test
@@ -216,12 +194,12 @@ class VoiceGuidanceQueueTest {
         }
 
     @Test
-    fun `007·008 요청은 요청에 담긴 만료만 따르고 null이면 오래 기다려도 재생한다`() =
+    fun `008 요청은 요청에 담긴 만료만 따르고 null이면 오래 기다려도 재생한다`() =
         harness { h ->
             h.output.durationMs = 30_000
             h.request("assessment.start", GuidanceSource.ASSESSMENT)
             runCurrent()
-            val noExpiry = h.request("interval.switch", GuidanceSource.INTERVAL)
+            val noExpiry = h.request("fatigue.cadence", GuidanceSource.FATIGUE)
             val tenSeconds = h.request("fatigue.overload", GuidanceSource.FATIGUE, expiresAfterMs = 10_000)
             advanceTimeBy(70_000)
 

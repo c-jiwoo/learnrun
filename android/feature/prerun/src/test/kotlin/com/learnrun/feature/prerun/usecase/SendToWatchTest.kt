@@ -108,19 +108,12 @@ class SendToWatchTest {
             assertEquals(starts[0].runId, starts[1].runId)
         }
 
-    @Test fun `다른 id의 snapshot과 인터벌 및 측정 요청은 전달하지 않는다`() =
+    @Test fun `다른 id의 snapshot과 측정 요청은 전달하지 않는다`() =
         runTest {
             mismatch = true
             assertTrue(send(f.draft.draftId, input) is DomainResult.Failure)
             assertTrue(sender.calls.isEmpty())
             val factory = PreRunStartRequestFactory()
-            assertTrue(
-                factory.createForWatch(
-                    f.draft.copy(runMode = RunMode.WATCH),
-                    f.state.copy(selection = RunSelection(RunSlotKind.INTERVAL)),
-                    f.profile,
-                ) is DomainResult.Failure,
-            )
             assertTrue(
                 factory.createForWatch(
                     f.draft.copy(checkInCompletedAt = null, runMode = RunMode.WATCH),

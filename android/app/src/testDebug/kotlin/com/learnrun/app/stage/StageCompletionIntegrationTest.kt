@@ -20,15 +20,11 @@ import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.fatigue.FatigueFinalizer
-import com.learnrun.core.domain.interval.IntervalPlanInput
-import com.learnrun.core.domain.interval.IntervalPlanner
-import com.learnrun.core.domain.interval.IntervalPolicy
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunCalendar
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.GoalSnapshot
 import com.learnrun.core.domain.model.run.GoalSnapshotKind
-import com.learnrun.core.domain.model.run.IntervalSource
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RoutePoint
 import com.learnrun.core.domain.model.run.RunKind
@@ -272,55 +268,6 @@ class StageCompletionIntegrationTest {
             assertFalse(saved.judgement.promotionApplied)
             assertEquals(failed.start, saved.start)
             progress(5, setOf(failed.id))
-        }
-
-    @Test
-    fun intervalCompletion(): Unit =
-        runBlocking {
-            val run = start(RunKind.INTERVAL)
-            val plan =
-                requireNotNull(
-                    IntervalPlanner
-                        .build(
-                            IntervalPlanInput(
-                                selectedKind = RunKind.INTERVAL,
-                                source = IntervalSource.USER_SELECTED,
-                                experience = requireNotNull(sample.profile.experience),
-                                selectedStageNumber = requireNotNull(run.start.selectedStageNumber),
-                                stageTargetPace = requireNotNull(run.start.targetPace),
-                                mode = run.mode,
-                                heartRateBasis = null,
-                            ),
-                        ).getOrNull(),
-                )
-            // 센서·시간 입력만 제어한다. 구간 전환과 finalize는 실제 007 정책이다.
-            val replay = FakeRunEngine(run.start, run.kind, IntervalPolicy, plan, clock = ReplayClock(run.startedAt))
-            replay.begin()
-            replay.speedMps = 1000.0 /
-                requireNotNull(plan.segments.first { it.targetPace != null }.targetPace).let {
-                    (it.fastSecPerKm + it.slowSecPerKm) / 2
-                }
-            val seconds = (plan.segments.sumOf { it.plannedMs } / 1000).toInt()
-            replay.advanceSeconds(seconds)
-            val base = tracking(run, seconds)
-            assertNull(base.completed)
-            val finished = IntervalPolicy.finalize(replay.decisions.last().state, base, FinishReason.USER).tracking
-            assertEquals(true, finished.completed)
-            assertEquals(true, finished.intervalSummary!!.completed)
-            assertEquals(true, finished.intervalSummary!!.passed)
-            success(runs.finish(run.id, TrackingResult(finished)))
-            val recognized = awaitFinal(run.id)
-            assertEquals(JudgementStatus.NOT_APPLICABLE, recognized.judgement.status)
-            assertEquals(true, recognized.judgement.stageRunRecognized)
-            assertFalse(recognized.judgement.promotionApplied)
-            assertTrue(finalize(run.id, ReportEntry.FINISH) is FinalizeOutcome.Finalized)
-            barrier()
-            val saved = stored(run.id)
-            assertEquals(true, saved.report!!.passed)
-            assertEquals(finished, saved.tracking.copy(gapSplits = finished.gapSplits))
-            assertEquals(run.start, saved.start)
-            progress(5, setOf(run.id))
-            assertEquals(1, judgementWrites(run.id))
         }
 
     private suspend fun start(

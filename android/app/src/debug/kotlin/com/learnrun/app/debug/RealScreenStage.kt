@@ -365,7 +365,6 @@ private fun homePlan(
             challengeGoal = null,
             goal = goal(10L + 2 * number),
             paceRange = pace,
-            intervalStyle = null,
         )
     }
     return TodayRunPlan(

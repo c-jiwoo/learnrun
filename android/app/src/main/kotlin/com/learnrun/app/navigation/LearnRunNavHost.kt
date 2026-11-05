@@ -99,8 +99,6 @@ import com.learnrun.core.domain.common.RandomIdGenerator
 import com.learnrun.core.domain.common.SystemClock
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.friends.PendingFriendCodeStore
-import com.learnrun.core.domain.interval.HeartRateBasis
-import com.learnrun.core.domain.interval.IntervalView
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PermissionAction
 import com.learnrun.core.domain.model.RunId
@@ -142,9 +140,6 @@ import com.learnrun.feature.foundation.permission.PermissionFlowRoute
 import com.learnrun.feature.foundation.permission.PermissionSettingsRoute
 import com.learnrun.feature.foundation.permission.rememberPermissionActionLauncher
 import com.learnrun.feature.friends.navigation.FriendsRoutes
-import com.learnrun.feature.interval.plan.IntervalPlanSection
-import com.learnrun.feature.interval.result.IntervalResultSection
-import com.learnrun.feature.interval.run.IntervalRunPanel
 import com.learnrun.feature.onboarding.settings.GoalSettingsRoute
 import com.learnrun.feature.onboarding.settings.GoalSettingsSection
 import com.learnrun.feature.prerun.PreRunDestination
@@ -370,7 +365,6 @@ fun LearnRunNavHost(
     // US3의 실제 GPS 감시가 연결되기 전에는 READY로 간주하지 않는다. 테스트에서만 준비 상태를 주입한다.
     preRunGps: Flow<GpsStatus> = flowOf(GpsStatus.SEARCHING),
     preRunGpsMonitor: PreRunGpsMonitor? = null,
-    preRunHeartRateBasis: Flow<HeartRateBasis?> = flowOf(null),
     preRunWatchStatus: WatchStatusProvider? = null,
     preRunWatchSender: WatchPrepSender? = null,
     records: RecordsReadRepository? = null,
@@ -974,7 +968,6 @@ fun LearnRunNavHost(
                             gps = preRunGps,
                             gpsMonitor = preRunGpsMonitor,
                             permissions = permissionStateProvider,
-                            heartRateBasis = preRunHeartRateBasis,
                             watchStatus = preRunWatchStatus,
                             watchSender = preRunWatchSender,
                             onWatchSettings = { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.WATCH)) },
@@ -1007,7 +1000,6 @@ fun LearnRunNavHost(
                     gps = preRunGps,
                     gpsMonitor = preRunGpsMonitor,
                     permissions = permissionStateProvider,
-                    heartRateBasis = preRunHeartRateBasis,
                     watchStatus = preRunWatchStatus,
                     watchSender = preRunWatchSender,
                     onWatchSettings = { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.WATCH)) },
@@ -1038,7 +1030,6 @@ fun LearnRunNavHost(
                     gps = preRunGps,
                     gpsMonitor = preRunGpsMonitor,
                     permissions = permissionStateProvider,
-                    heartRateBasis = preRunHeartRateBasis,
                     watchStatus = preRunWatchStatus,
                     watchSender = preRunWatchSender,
                     onWatchSettings = { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.WATCH)) },
@@ -1397,30 +1388,6 @@ private fun TopLevelDestination.navIcon(): Int =
         TopLevelDestination.FRIENDS -> DesignR.drawable.ic_lucide_users
     }
 
-/**
- * 009 결과 화면 slot. 인터벌 자리에 009 기본 렌더러 대신 007 `IntervalResultSection`을 꽂는다.
- * feature 모듈끼리 의존하지 않도록 app에서 잇는다.
- */
-val ResultSlots: ResultScreenSlots =
-    ResultScreenSlots(
-        intervalSection = { model -> IntervalResultSection(model.intervals, model.summary) },
-    )
-
-/**
- * 006 달리기 화면 `policySlot`에 정책별 화면 조각을 꽂는다. feature 모듈끼리 의존하지 않도록 app에서 잇는다.
- * 007 인터벌은 `IntervalView`일 때 `IntervalRunPanel`을 그리고, 모르는 값이면 아무것도 그리지 않는다.
- */
-@Composable
-fun RunPolicySlot(
-    view: PolicyView,
-    modifier: Modifier = Modifier,
-) {
-    when (view) {
-        is IntervalView -> IntervalRunPanel(view = view, modifier = modifier)
-        else -> Unit
-    }
-}
-
 @Composable
 private fun StagePlanLoading() {
     WhiteGlassTheme {
@@ -1467,7 +1434,7 @@ private fun PendingSelectionRedirect(
     }
 }
 
-// 005 시작 화면. slot에는 004·007·003 화면 조각을 넣고, 각 조각이 보이는 조건은 005 상태가 정한다.
+// 005 시작 화면. slot에는 004·003 화면 조각을 넣고, 각 조각이 보이는 조건은 005 상태가 정한다.
 // ViewModel은 back stack 항목마다 하나이며, 재진입 시에는 초안 저장소의 보존·만료 규칙을 다시 적용한다.
 @Composable
 private fun PreRunStart(
@@ -1484,7 +1451,6 @@ private fun PreRunStart(
     gps: Flow<GpsStatus>,
     gpsMonitor: PreRunGpsMonitor?,
     permissions: PermissionStateProvider?,
-    heartRateBasis: Flow<HeartRateBasis?>,
     watchStatus: WatchStatusProvider?,
     watchSender: WatchPrepSender?,
     onWatchSettings: () -> Unit,
@@ -1496,13 +1462,6 @@ private fun PreRunStart(
 ) {
     val profileFlow = remember(profiles) { profiles?.observe() ?: flowOf(null) }
     val stageFlow = remember(stages) { stages?.observe() ?: flowOf(null) }
-    // 별도 심박 기준을 받지 않은 production 진입은 013의 같은 정책으로 007 입력을 채운다.
-    val intervalHeartRateBasis =
-        remember(profileFlow, heartRateBasis, clock) {
-            combine(profileFlow, heartRateBasis) { profile, supplied ->
-                supplied ?: profile?.let { HeartRatePolicy.maxHeartRate(it.birthYear, clock.now().atZone(clock.zoneId()).year) }
-            }
-        }
     // production은 013의 실제 연결 상태를 주입한다. 테스트 등 port가 없는 진입만 미페어링으로 본다.
     val watchFlow = remember(watchStatus) { watchStatus?.observe() ?: flowOf(WatchStatus.NOT_PAIRED) }
     val watchBattery = remember(watchStatus) { watchStatus?.observeBatteryPercent() ?: flowOf(null) }
@@ -1514,7 +1473,6 @@ private fun PreRunStart(
                     reader,
                     profiles = profileFlow,
                     stages = stageFlow,
-                    heartRateBasis = intervalHeartRateBasis,
                     watchStatuses = watchFlow,
                     watchBattery = watchBattery,
                 ),
@@ -1580,7 +1538,6 @@ private fun PreRunStart(
                 selectionPanel = { plan, selection, onSelectionChange ->
                     RunSelectionPanel(plan = plan, selection = selection, onSelectionChange = onSelectionChange, onReassess = onReassess)
                 },
-                intervalSection = { IntervalPlanSection(plan = it) },
                 assessmentGuide = { FirstAssessmentGuideCard(plan = it) },
                 // 017 US5: 출발 전 지도에 지금 위치를 카카오맵(못 쓰면 지도 배경 없는 화면)으로 보인다.
                 map = { dot, tag, description, location, mapModifier -> PreRunLocationMap(dot, tag, description, location, mapModifier) },

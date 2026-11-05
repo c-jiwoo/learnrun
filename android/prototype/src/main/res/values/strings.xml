@@ -13,17 +13,13 @@
     <string name="prerun_countdown_screen">카운트다운</string>
     <string name="prerun_back">홈으로</string>
     <string name="prerun_eyebrow">이번 주 %1$d번째 · %2$s</string>
-    <string name="prerun_eyebrow_interval">이번 주 %1$d번째 · %2$d단계 기록 유지 자리</string>
     <string name="prerun_title">%1$d단계 · %2$d분 이어 달리기</string>
-    <string name="prerun_title_interval">인터벌 %1$d분</string>
     <string name="prerun_trailing_pace">목표 페이스</string>
-    <string name="prerun_trailing_fast">빠른 구간</string>
     <string name="prerun_pace_range">%1$s~%2$s</string>
     <string name="prerun_pace_range_spaced">%1$s ~ %2$s</string>
 
     <string name="prerun_kind_maintenance">기록 유지</string>
     <string name="prerun_kind_challenge">기록 도전</string>
-    <string name="prerun_kind_interval">인터벌</string>
 
     <string name="prerun_section_today">오늘의 달리기</string>
     <string name="prerun_stage_label">단계</string>
@@ -32,18 +28,6 @@
     <string name="prerun_pace_label">편한 페이스 범위</string>
     <string name="prerun_pace_hint">%1$d분을 쉬지 않고 이어 달려요</string>
 
-    <string name="prerun_interval_title">인터벌 구성</string>
-    <string name="prerun_interval_total">%1$d분</string>
-    <string name="prerun_interval_warmup">워밍업</string>
-    <string name="prerun_interval_fast">빠르게</string>
-    <string name="prerun_interval_easy">천천히</string>
-    <string name="prerun_interval_cooldown">쿨다운</string>
-    <string name="prerun_interval_minutes">%1$d분</string>
-    <string name="prerun_interval_repeat">%1$d분 × %2$d</string>
-    <string name="prerun_interval_relaxed">편하게</string>
-    <string name="prerun_interval_walk_ok">걸어도 괜찮아요</string>
-    <string name="prerun_interval_complete_title">완료하면 기록 유지 1회로 인정해요</string>
-    <string name="prerun_interval_complete_detail">빠르게·천천히 %1$d구간 중 절반 넘게 끝내면 완료예요</string>
 
     <string name="prerun_section_body">오늘 몸 상태</string>
     <string name="prerun_answered">답했어요</string>

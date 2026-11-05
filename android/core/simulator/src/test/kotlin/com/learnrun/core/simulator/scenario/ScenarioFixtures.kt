@@ -158,7 +158,6 @@ object ScenarioFixtures {
             }
             putJsonObject("capabilities") {
                 put("tracking", "REQUIRED")
-                put("interval", "UNUSED")
                 put("fatigue", "UNUSED")
                 put("report", "UNUSED")
                 put("watch", "UNUSED")

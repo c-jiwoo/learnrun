@@ -170,7 +170,7 @@ fun LearnRunSegmented(
 private fun LearnRunSegmentedPrimaryPreview() {
     PreviewScreen {
         LearnRunSegmented(
-            options = listOf("기록 유지", "기록 도전", "인터벌").map { LearnRunSegmentOption(it) },
+            options = listOf("휴대폰", "휴대폰+워치", "워치만").map { LearnRunSegmentOption(it) },
             selectedIndex = 1,
             onSelect = {},
             style = LearnRunSegmentStyle.PRIMARY,

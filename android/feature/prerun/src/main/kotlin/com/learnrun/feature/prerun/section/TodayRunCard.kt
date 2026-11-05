@@ -21,13 +21,12 @@ import com.learnrun.feature.prerun.R
 
 /**
  * 이번 주 회차와 종류·단계 선택(app이 넣는 slot, 004가 확정한 목표·목표 페이스 포함), 예약 교체 안내를 담는다.
- * 단계는 [PreRunHeader]가 맨 위에 보여 준다. 인터벌을 고르면 007 구성([intervalSection])도 시안 219:2처럼 이 카드 안 선택 아래에 둔다.
+ * 단계는 [PreRunHeader]가 맨 위에 보여 준다.
  */
 @Composable
 fun TodayRunCard(
     state: PreRunState,
     modifier: Modifier = Modifier,
-    intervalSection: (@Composable () -> Unit)? = null,
     selectionPanel: @Composable () -> Unit,
 ) {
     val formatter = LocalTimeFormatter.current
@@ -42,7 +41,6 @@ fun TodayRunCard(
         )
         WeekOrdinal(state)
         selectionPanel()
-        intervalSection?.invoke()
         state.todayPlan?.pendingReplacement?.let {
             Column(
                 Modifier

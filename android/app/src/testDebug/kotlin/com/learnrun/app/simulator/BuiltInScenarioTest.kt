@@ -36,13 +36,6 @@ import org.robolectric.annotation.Config
  * - no-first-km-cue: 빠름 확정은 1km(7:15) 뒤라 처음 1km 문구가 아니다.
  * - no-sway-cue: 페이스 방향 전환이 150초 떨어져 있어 60초 창 안에 두 번 바뀌지 않는다.
  *
- * interval-run(007 기본 구성: 워밍업 5분, 빠른 1분·회복 2분 6회, 쿨다운 3분 = 이동 26분. 빠른 구간 6:45/km, 회복 8:00/km, 그 밖 7:15/km, 27분에 종료)
- * - fourteen-intervals: 구간 1 + 12 + 1 = 14개(IntervalPlanner).
- * - planned-work·finished-work·completed: 일하는 구간 12개를 모두 이동 시간으로 채운다(이동 26분 < 27분).
- * - pre-*·fast·recovery·cooldown: 전환마다 10초 전 예고와 전환 안내를 한 번씩 한다(빠른 6, 회복 6, 쿨다운 1).
- * - done: 쿨다운이 끝나면 "인터벌을 마쳤어요" 한 번(FR-029).
- * - no-goal-cue: 007은 006 목표 달성 안내를 끈다.
- *
  * late-fatigue(normal-run에 15:00부터 5분 동안 페이스 7:15→8:20/km, 케이던스 170→155spm 피로 곡선, 30분에 종료)
  * 008 휴대폰 조건(research 6절): 최근 1분 케이던스 ≤ 기준×0.95 그리고 최근 1분 GAP 페이스 ≥ 기준×1.10이 2분 이어지면 FATIGUE. 기준은 3~8분.
  * - no-signal-before-20min: 케이던스 161.5spm 이하는 17:51, 페이스 478.5초/km 이상은 18:20부터라 1분 평균과 2분 지속을 더하면 21:20 전에는 열리지 않는다.
@@ -103,9 +96,6 @@ class BuiltInScenarioTest {
 
     @Test
     fun `pace-excursion 기대 결과`() = verify("pace-excursion")
-
-    @Test
-    fun `interval-run 기대 결과`() = verify("interval-run")
 
     @Test
     fun `late-fatigue 기대 결과`() = verify("late-fatigue")

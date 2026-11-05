@@ -34,7 +34,6 @@
 
     <string name="debug_screens_prerun_start">시작 화면</string>
     <string name="debug_screens_run">달리는 중</string>
-    <string name="debug_screens_interval_run">인터벌</string>
 
     <string name="debug_screens_settings_main">설정 메인</string>
     <string name="debug_screens_profile">프로필·로그아웃·탈퇴</string>

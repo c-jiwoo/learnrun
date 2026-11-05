@@ -1,14 +1,10 @@
 package com.learnrun.core.fixtures.stage
 
 import com.learnrun.core.domain.common.getOrNull
-import com.learnrun.core.domain.interval.IntervalPlanInput
-import com.learnrun.core.domain.interval.IntervalPlanner
-import com.learnrun.core.domain.interval.IntervalPolicy
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
-import com.learnrun.core.domain.model.run.IntervalSource
 import com.learnrun.core.domain.model.run.Judgement
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
@@ -123,38 +119,6 @@ internal object StageSampleScenarios {
                 replacements = listOf(history),
                 profile = profile,
             ).copy(stageLadders = listOf(old, ladder), weeklyRunGuides = judged.guides)
-    }
-
-    /** 첫 유지 회차에서 직접 고른 인터벌을 완료한 표본이다. 다음 방문의 선택은 저장하지 않는다. */
-    fun intervalSelected(f: SampleFactory): SampleBundle {
-        val saved = savedSetup(f)
-        val run = completedRun(f, saved, RunKind.INTERVAL, f.now.minusSeconds(3_600))
-        val plan =
-            requireNotNull(
-                IntervalPlanner
-                    .build(
-                        IntervalPlanInput(
-                            selectedKind = run.kind,
-                            source = IntervalSource.USER_SELECTED,
-                            experience = requireNotNull(saved.setup.profile.experience),
-                            selectedStageNumber = requireNotNull(run.start.selectedStageNumber),
-                            stageTargetPace = requireNotNull(run.start.targetPace),
-                            mode = run.mode,
-                            heartRateBasis = null,
-                        ),
-                    ).getOrNull(),
-            )
-        val engine =
-            FakeRunEngine(run.start, run.kind, IntervalPolicy, plan, clock = ReplayClock(run.startedAt, f.zone))
-        engine.begin()
-        plan.segments.forEach { segment ->
-            val pace = segment.targetPace ?: plan.stageTargetPace
-            engine.speedMps = 1_000.0 / ((pace.fastSecPerKm + pace.slowSecPerKm) / 2.0)
-            engine.advanceSeconds((segment.plannedMs / 1_000).toInt())
-        }
-        val completed = run.copy(tracking = engine.finish().tracking, report = null)
-        val judged = judge(f, saved, listOf(completed))
-        return bundle(f, saved, judged.runs, state = judged.state, weeklyGuides = judged.guides)
     }
 
     fun lowerSelection(f: SampleFactory): SampleBundle {

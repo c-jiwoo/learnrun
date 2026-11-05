@@ -22,7 +22,6 @@ import com.learnrun.core.domain.stage.model.RunSlotKind
 import com.learnrun.core.fixtures.SampleRunGenerator
 import com.learnrun.core.fixtures.SampleScenario
 import com.learnrun.core.fixtures.fake.FixedClock
-import com.learnrun.core.fixtures.interval.IntervalSamples
 import com.learnrun.core.fixtures.prerun.PreRunPlans
 import org.junit.Rule
 import org.junit.Test
@@ -46,7 +45,6 @@ class PreRunScreenSkeletonTest {
     private val slots =
         PreRunSlots(
             selectionPanel = { _, selection, _ -> Text("선택 패널 ${selection.kind}") },
-            intervalSection = { Text("인터벌 구역") },
             assessmentGuide = { Text("측정 안내 ${it.type}") },
         )
 
@@ -80,14 +78,12 @@ class PreRunScreenSkeletonTest {
             PreRunState(
                 PreRunScreenMode.ASSESSMENT,
                 assessmentPlan = plan,
-                intervalPlan = IntervalSamples.plan(IntervalSamples.USER_A),
             ),
         )
 
         composeRule.onNodeWithText("측정 안내 FIRST").assertIsDisplayed()
         composeRule.onNodeWithTag(PreRunTestTags.TODAY_RUN).assertDoesNotExist()
         composeRule.onNodeWithTag(PreRunTestTags.CHECK_IN).assertDoesNotExist()
-        composeRule.onNodeWithText("인터벌 구역").assertDoesNotExist()
         composeRule.onNodeWithText("선택 패널 MAINTENANCE").assertDoesNotExist()
         composeRule.onNodeWithTag(PreRunTestTags.RUN_MODE).assertExists()
     }

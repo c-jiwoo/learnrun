@@ -471,7 +471,6 @@ private fun HomeScene(
                         progress = progress,
                         onMinimize = { onCardMinimizedChange(true) },
                         onPickStage = onStageTap,
-                        onStartRun = onStartRun,
                         modifier = Modifier.testTag("stage_home_card").enterUp(),
                     )
                 }
@@ -784,7 +783,6 @@ private fun previewPlan(
             challengeGoal = null,
             goal = goal(10L + 2 * number),
             paceRange = pace,
-            intervalStyle = null,
         )
     }
     return TodayRunPlan(

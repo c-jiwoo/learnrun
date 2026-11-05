@@ -42,7 +42,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-// T027: 결과 화면 블록 순서(FR-008), 판정 줄 문구, 측정 안 됨, 판정 중, 측정 넘김, 짧은 기록 질문, 인터벌 판정 줄, 경로 블록, 빈 자리.
+// T027: 결과 화면 블록 순서(FR-008), 판정 줄 문구, 측정 안 됨, 판정 중, 측정 넘김, 짧은 기록 질문, 경로 블록, 빈 자리.
 // 같은 내용의 기기 테스트는 androidTest/ResultScreenTest.kt이고, 에뮬레이터가 없어 여기 Robolectric으로 돌린다.
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = android.app.Application::class)
@@ -140,7 +140,7 @@ class ResultScreenTest {
     fun `블록은 판정 줄부터 축하·카드·자세히 보기까지 FR-008 순서다`() {
         show(
             ready(
-                record = ResultFixtures.intervalRecord(),
+                record = ResultFixtures.record(report = ResultFixtures.report(ratio = null, passed = null)),
                 fatigue = fatigue,
                 aiFeedback = AiFeedbackSlot(AiFeedbackState.READY, listOf("후반에도 페이스를 잘 지켰어요."), null),
                 xp = XpBadge(30),
@@ -149,7 +149,7 @@ class ResultScreenTest {
             fullSlots,
         )
 
-        // 인터벌 기록이라 판정 그래프(FR-041)는 없다. 판정 그래프 순서는 PaceJudgementScreenTest가 본다.
+        // 판정 값이 없는 기록이라 판정 그래프(FR-041)는 없다. 판정 그래프 순서는 PaceJudgementScreenTest가 본다.
         assertOrder(ResultBlock.entries - ResultBlock.PACE_FLOW)
         // XP 자리는 판정 줄 안에 있다.
         val header = composeRule.onNodeWithTag(ResultTestTags.block(ResultBlock.HEADER)).getUnclippedBoundsInRoot()
@@ -263,17 +263,6 @@ class ResultScreenTest {
     }
 
     @Test
-    fun `인터벌 판정 줄은 통과와 빠른 구간 평균 달성률만 보인다`() {
-        show(ready(ResultFixtures.intervalRecord(fastAverage = 0.82, cv = 0.0817)))
-
-        composeRule.onNodeWithText("통과").assertExists()
-        composeRule.onNodeWithText("빠른 구간 평균 달성률 82% · 기준 70%").assertExists()
-        composeRule.onAllNodes(hasText("목표 페이스를 지킨 시간", substring = true)).assertCountEquals(0)
-        composeRule.onAllNodesWithText("구간 페이스 고르기").assertCountEquals(0)
-        composeRule.onNodeWithTag(ResultSectionTestTags.INTERVAL).assertExists()
-    }
-
-    @Test
     fun `테스트 환경의 경로 블록은 RouteCanvas로 그린다`() {
         show(ready())
 
@@ -289,7 +278,6 @@ class ResultScreenTest {
             listOf(ResultBlock.HEADER, ResultBlock.ROUTE, ResultBlock.SUMMARY, ResultBlock.IMPROVEMENT, ResultBlock.PERCEIVED_EXERTION),
         )
         listOf(
-            ResultBlock.INTERVAL,
             ResultBlock.FATIGUE,
             ResultBlock.RECOMMENDATION,
             ResultBlock.AI_FEEDBACK,

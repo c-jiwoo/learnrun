@@ -37,7 +37,6 @@ object EngagementRecordsModule {
                                 XpReason.MAINTENANCE_COMPLETE -> RecordXpReason.MAINTENANCE_COMPLETE
                                 XpReason.CHALLENGE_COMPLETE -> RecordXpReason.CHALLENGE_COMPLETE
                                 XpReason.CHALLENGE_PASS_BONUS -> RecordXpReason.CHALLENGE_PASS_BONUS
-                                XpReason.INTERVAL_COMPLETE -> RecordXpReason.INTERVAL_COMPLETE
                                 XpReason.ASSESSMENT_COMPLETE -> RecordXpReason.ASSESSMENT_COMPLETE
                             },
                         amount = line.amount,

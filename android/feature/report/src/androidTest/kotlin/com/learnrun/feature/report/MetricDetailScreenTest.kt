@@ -68,10 +68,7 @@ class MetricDetailScreenTest {
 
     private val heartGap = TimeRange(at(10), at(15))
 
-    private fun data(
-        heartFilled: Boolean = false,
-        intervals: Boolean = false,
-    ): ChartData {
+    private fun data(heartFilled: Boolean = false): ChartData {
         val bands =
             buildList {
                 add(Band(BandKind.TARGET_RANGE, start, end, ValueRange(350.0, 370.0)))
@@ -79,10 +76,6 @@ class MetricDetailScreenTest {
                 add(Band(BandKind.AFTER_FATIGUE, at(15), end))
                 add(Band(BandKind.HEADWIND, at(23), at(25)))
                 add(Band(BandKind.PAUSE, at(30), at(31)))
-                if (intervals) {
-                    add(Band(BandKind.FAST, at(5), at(8)))
-                    add(Band(BandKind.RECOVERY, at(8), at(10)))
-                }
             }.sortedBy { it.start }
         return ChartData(
             series =
@@ -159,7 +152,7 @@ class MetricDetailScreenTest {
     }
 
     @Test
-    fun `띠는_기록_구간_목록_그대로_모든_차트에_칠하고_인터벌이면_빠른·회복_띠가_더해진다`() {
+    fun `띠는_기록_구간_목록_그대로_모든_차트에_칠한다`() {
         show(MetricDetailUiState.Ready(data(), heartRateRecorded = true))
         // 처음 1km·피로·맞바람·일시정지 4개
         chart(Metric.PACE).assert(SemanticsMatcher.expectValue(ChartSemantics.XBandCount, 3))
@@ -169,13 +162,6 @@ class MetricDetailScreenTest {
         chart(Metric.CADENCE).assert(SemanticsMatcher.expectValue(ChartSemantics.YReversed, false))
         chart(Metric.CADENCE).assert(SemanticsMatcher.expectValue(ChartSemantics.YBandCount, 0))
         compose.onNodeWithTag(MetricDetailTestTags.band(BandKind.HEADWIND), useUnmergedTree = true).assertDoesNotExist()
-        compose.onNodeWithTag(MetricDetailTestTags.band(BandKind.FAST), useUnmergedTree = true).assertDoesNotExist()
-
-        state = MetricDetailUiState.Ready(data(intervals = true), heartRateRecorded = true)
-        compose.waitForIdle()
-        chart(Metric.PACE).assert(SemanticsMatcher.expectValue(ChartSemantics.XBandCount, 5))
-        compose.onNodeWithTag(MetricDetailTestTags.band(BandKind.FAST), useUnmergedTree = true).assertDoesNotExist()
-        compose.onNodeWithTag(MetricDetailTestTags.band(BandKind.RECOVERY), useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test

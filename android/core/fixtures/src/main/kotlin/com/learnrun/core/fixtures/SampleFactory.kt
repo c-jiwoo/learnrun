@@ -59,7 +59,6 @@ internal object SampleVersions {
     const val TRACKING = "sample-tracking-1"
     const val REPORT = "sample-report-1"
     const val FATIGUE = "sample-fatigue-1"
-    const val INTERVAL = "sample-interval-1"
     const val MET = "sample-met-1"
 
     // shared/coach/coach-rules.json version
@@ -504,8 +503,7 @@ internal class SampleFactory(
         @Suppress("DEPRECATION")
         return Report(
             perceivedExertion = if (passed) 3 else 4,
-            // 인터벌은 전체 비율을 쓰지 않는다.
-            inRangeTimeRatio = if (kind == RunKind.INTERVAL) null else round2((if (passed) 0.8 else 0.55) + random.nextDouble() * 0.1),
+            inRangeTimeRatio = round2((if (passed) 0.8 else 0.55) + random.nextDouble() * 0.1),
             splitPaceVariationSecPerKm = null,
             splitPaceCv = cv,
             passed = passed,

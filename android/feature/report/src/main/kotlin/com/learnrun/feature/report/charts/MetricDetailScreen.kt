@@ -286,6 +286,4 @@ private fun BandKind.labelRes(): Int =
         BandKind.AFTER_FATIGUE -> R.string.report_band_after_fatigue
         BandKind.HEADWIND -> R.string.report_band_headwind
         BandKind.PAUSE -> R.string.report_band_pause
-        BandKind.FAST -> R.string.report_band_fast
-        BandKind.RECOVERY -> R.string.report_band_recovery
     }

@@ -320,18 +320,6 @@ class ResultViewModelTest {
         }
 
     @Test
-    fun `인터벌은 007 빠른 구간 평균 달성률과 통과만 쓴다`() =
-        runTest(dispatcher) {
-            runs.value = ResultFixtures.intervalRecord(fastAverage = 0.829, cv = 0.0817)
-            val header = viewModel().ready().header
-
-            assertEquals(Verdict.PASSED, header.verdict)
-            assertEquals(82, header.intervalAchievementPercent)
-            assertEquals(null, header.ratioPercent)
-            assertEquals(null, header.splitEvenness)
-        }
-
-    @Test
     fun `hold가 있는 짧은 기록은 묻고 보관하면 hold를 풀고 판정 없이 보관 문구다`() =
         runTest(dispatcher) {
             runs.value = shortRun

@@ -76,7 +76,7 @@ class PhoneWatchStartFallbackTest {
                 }
             val controller = harness.controller(starter)
 
-            val result = controller.start(harness.intervalRequest())
+            val result = controller.start(harness.phoneWatchRequest())
 
             assertTrue("$result", result is DomainResult.Success)
             assertEquals(watchRunId, result.getOrNull())
@@ -98,7 +98,7 @@ class PhoneWatchStartFallbackTest {
             val starter = RecordingStarter { WatchStartDecision(it.withRunId(), fellBack = false) }
             val controller = harness.controller(starter)
 
-            val result = controller.start(harness.intervalRequest())
+            val result = controller.start(harness.phoneWatchRequest())
 
             assertTrue("$result", result is DomainResult.Success)
             val saved = harness.runs.observe(watchRunId).first()!!
@@ -124,7 +124,7 @@ class PhoneWatchStartFallbackTest {
                 }
             val controller = harness.controller(starter)
 
-            val result = controller.start(harness.intervalRequest())
+            val result = controller.start(harness.phoneWatchRequest())
 
             assertTrue("$result", result is DomainResult.Failure)
             assertEquals(listOf(watchRunId), starter.aborted)
@@ -135,7 +135,11 @@ class PhoneWatchStartFallbackTest {
         runBlocking {
             val starter = RecordingStarter { WatchStartDecision(it, fellBack = false) }
             val controller = harness.controller(starter)
-            val phone = harness.intervalRequest(RunMode.PHONE).let { it.copy(start = it.start.copy(phonePosition = PhonePosition.ARMBAND)) }
+            val phone =
+                harness
+                    .phoneWatchRequest(
+                        RunMode.PHONE,
+                    ).let { it.copy(start = it.start.copy(phonePosition = PhonePosition.ARMBAND)) }
 
             val result = controller.start(phone)
 
