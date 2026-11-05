@@ -104,7 +104,8 @@ object ReportGoldenSamples {
         baseAltitude: Double? = 100.0,
     ): Tracking {
         val route = ReportTracks.route(RUN_START, legs, baseAltitude)
-        return ReportTracks.tracking(route, pauses, segments, gapSplits)
+        // 골든 샘플은 모두 그 러닝의 목표 양을 채운 기록이다. 009 통과는 목표 양 완료를 전제로 한다(FR-003, report-1.2.0).
+        return ReportTracks.tracking(route, pauses, segments, gapSplits).copy(completed = true)
     }
 
     private fun fullSplits(vararg paces: Double): List<Split> =

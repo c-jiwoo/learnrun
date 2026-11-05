@@ -142,9 +142,13 @@ data class SplitEvennessLine(
 
 /** RECORD 축 목표 거리 실측 기록 자리(FR-034~036). */
 sealed interface RecordLine {
+    // [targetMs]는 그 러닝의 목표 기록. 있으면 실측 기록과 비교해 맞았는지 보인다(FR-035).
     data class Measured(
         val movingMs: Long,
-    ) : RecordLine
+        val targetMs: Long? = null,
+    ) : RecordLine {
+        val met: Boolean get() = targetMs == null || movingMs <= targetMs
+    }
 
     data object Calculating : RecordLine
 
@@ -178,6 +182,8 @@ data class ResultHeader(
     val shortRun: ShortRunNotice?,
     // 비율은 기준 이상인데 깊이 가드(5분 평균이 느린 쪽 경계 + 30초 초과)로 실패했다(FR-003). "후반 페이스" 줄을 보인다.
     val paceCollapsed: Boolean = false,
+    // DISTANCE 축 목표 거리 완료(006 completed). 통과는 목표 양 완료를 전제로 한다(FR-003, 2026-11-05).
+    val distanceGoalAchieved: Boolean? = null,
 )
 
 /** 요약 수치. null이면 "측정 안 됨"(FR-009). */
@@ -362,12 +368,18 @@ object ResultUiStateFactory {
                 },
             shortRun = shortRun,
             paceCollapsed = !pending && !isInterval && shortRun == null && paceCollapsed(record, rules),
+            distanceGoalAchieved =
+                if (record.start.axis == Axis.DISTANCE && !isInterval && shortRun == null && record.kind.isStageRun) {
+                    record.tracking.completed
+                } else {
+                    null
+                },
         )
     }
 
     /**
-     * 깊이 가드 실패. report에 따로 저장하지 않고, 실패인데 비율이 기준 이상이고 RECORD 도전의 실측 기록 조건도 채웠으면
-     * 남는 실패 이유가 깊이 가드뿐이라 그렇게 본다(ReportJudgementEngine 판정 순서).
+     * 깊이 가드 실패. report에 따로 저장하지 않고, 실패인데 목표 양을 채웠고 비율이 기준 이상이며 RECORD 축 실측 기록 조건도 채웠으면
+     * 남는 실패 이유가 깊이 가드뿐이라 그렇게 본다(ReportJudgementEngine 판정 순서). 기록 유지·기록 도전 모두 같은 기준이다(report-1.2.0).
      */
     private fun paceCollapsed(
         record: RunRecord,
@@ -376,13 +388,18 @@ object ResultUiStateFactory {
         val report = record.report ?: return false
         val ratio = report.inRangeTimeRatio ?: return false
         if (report.passed != false || ratio < rules.passRatio) return false
-        val recordChallenge =
-            record.kind == RunKind.CHALLENGE && record.start.axis == Axis.RECORD && rules.recordChallengeRequiresTargetTime
-        if (!recordChallenge) return true
+        // 목표 양을 못 채운 실패는 목표 시간·거리 줄이 이유를 보인다.
+        if (record.tracking.completed != true) return false
+        val recordRun = record.kind.isStageRun && record.start.axis == Axis.RECORD && rules.recordChallengeRequiresTargetTime
+        if (!recordRun) return true
         val measured = report.targetDistanceMeasurement ?: return false
-        val target = record.start.challengeGoal?.targetTimeMs ?: return true
+        val target = targetTimeMs(record) ?: return true
         return measured.movingMs <= target
     }
+
+    // RECORD 축 목표 기록. 기록 도전은 도전 목표, 기록 유지는 그 러닝의 목표다(ReportJudgementEngine.recordTimeMet과 같다).
+    private fun targetTimeMs(record: RunRecord): Long? =
+        if (record.kind == RunKind.CHALLENGE) record.start.challengeGoal?.targetTimeMs else record.goalSnapshot.goal?.targetTimeMs
 
     private fun challengeVerdict(status: JudgementStatus): Verdict =
         when (status) {
@@ -406,7 +423,7 @@ object ResultUiStateFactory {
         if (record.start.axis != Axis.RECORD) return null
         val measurement = record.report?.targetDistanceMeasurement
         return when {
-            measurement != null -> RecordLine.Measured(measurement.movingMs)
+            measurement != null -> RecordLine.Measured(measurement.movingMs, targetTimeMs(record))
             pending -> RecordLine.Calculating
             else -> RecordLine.NotReached
         }
