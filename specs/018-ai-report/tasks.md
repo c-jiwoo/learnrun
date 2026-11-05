@@ -164,7 +164,7 @@ Epic: S15P31E104-446
 
 ### Implementation for User Story 4
 
-- [ ] T070 [US4] 서버 프로필 선택 필드 `weeklyReportNotificationReceive` 추가(001 공통 계약 1.5.0): `ProfileFields`·`ProfileService` 병합·patch. T065 통과 (server/src/main/java/com/learnrun/profile/ProfileFields.java, ProfileService.java)
+- [x] T070 [US4] 서버 프로필 선택 필드 `weeklyReportNotificationReceive` 추가(001 공통 계약 1.5.0): `ProfileFields`·`ProfileService` 병합·patch. T065 통과 (server/src/main/java/com/learnrun/profile/ProfileFields.java, ProfileService.java)
 - [ ] T071 [US4] `friends/push`에 `PushMessage` interface를 두고 `FriendPushMessage`가 구현, `FcmSender.send(PushMessage)`로 일반화, 주간용 `WeeklyReportPushPublisher` bean을 `FriendPushConfig`와 같은 조건(fcm·credential)으로 등록하고 아니면 로그 구현. T066 통과 (server/src/main/java/com/learnrun/friends/push/PushMessage.java, FcmSender.java, server/src/main/java/com/learnrun/friends/notify/FriendPushConfig.java)
 - [ ] T072 [US4] `WeeklyReportPushMessage`(collapse `weekly_report`, ttl 12시간, high)와 `WeeklyReportNotifier`(notify-tick마다 `WAITING` 리포트, zone 기준 09:00/즉시/21:00 규칙, 발송 직전 토글 확인, 상태 저장 후 커밋 뒤 발송) 구현. T067 통과 (server/src/main/java/com/learnrun/feedback/weekly/notify/)
 - [ ] T073 [P] [US4] 앱 프로필에 `weeklyReportNotificationReceive` 추가: Room 열(T014)·DTO·`ProfileRepositoryImpl` 병합·`ProfilePatch` 필드 (android/core/data/src/main/kotlin/com/learnrun/core/data/network/dto/AccountDtos.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/repository/ProfileRepositoryImpl.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/)
