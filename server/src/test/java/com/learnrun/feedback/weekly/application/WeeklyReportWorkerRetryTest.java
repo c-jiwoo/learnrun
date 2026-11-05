@@ -169,17 +169,40 @@ class WeeklyReportWorkerRetryTest extends EmbeddedPostgresIntegrationTest {
   }
 
   @Test
-  void 요청_한도_초과는_Retry_After를_간격으로_쓴다() {
+  void 요청_한도_초과는_Retry_After가_정한_간격보다_길면_그만큼_기다린다() {
     create(MONDAY_0305);
-    fake.enqueue(new FakeScript.Error(FailureKind.HTTP_429, Duration.ofSeconds(30)), weekly());
+    fake.enqueue(new FakeScript.Error(FailureKind.HTTP_429, Duration.ofMinutes(3)), weekly());
 
     assertTrue(worker.runOnce());
-    assertEquals(MONDAY_0305.plusSeconds(30), instant(request().get("next_attempt_at")));
+    assertEquals(
+        MONDAY_0305.plus(Duration.ofMinutes(3)), instant(request().get("next_attempt_at")));
     assertEquals("HTTP_429", request().get("failure_reason"));
 
-    clock.advance(Duration.ofSeconds(30));
+    clock.advance(Duration.ofMinutes(2));
+    assertFalse(worker.runOnce());
+    clock.advance(Duration.ofMinutes(1));
     assertTrue(worker.runOnce());
     assertEquals("GENERATED", request().get("status"));
+  }
+
+  @Test
+  void 요청_한도_초과의_Retry_After가_0이거나_짧으면_정한_간격을_하한으로_쓴다() {
+    create(MONDAY_0305);
+    fake.enqueue(
+        new FakeScript.Error(FailureKind.HTTP_429, Duration.ZERO),
+        new FakeScript.Error(FailureKind.HTTP_429, Duration.ofSeconds(10)),
+        weekly());
+
+    assertTrue(worker.runOnce());
+    assertEquals(
+        MONDAY_0305.plus(Duration.ofMinutes(1)), instant(request().get("next_attempt_at")));
+    assertFalse(worker.runOnce());
+
+    clock.advance(Duration.ofMinutes(1));
+    assertTrue(worker.runOnce());
+    assertEquals(
+        MONDAY_0305.plus(Duration.ofMinutes(6)), instant(request().get("next_attempt_at")));
+    assertEquals(2, fake.received().size());
   }
 
   @Test
