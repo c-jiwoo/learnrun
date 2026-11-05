@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import org.springframework.stereotype.Component;
 
 /**
@@ -31,10 +32,25 @@ public class PromptTemplateRegistry {
    */
   static final int SENTENCES_MAX_OUTPUT_TOKENS = 1000;
 
+  /** report-v1 세 칸의 GMS {@code max_output_tokens}(018 contracts/feedback-provider.md 1.1.0). */
+  static final int SECTIONS_MAX_OUTPUT_TOKENS = 1000;
+
+  /** 템플릿 버전마다 정한 응답 모양과 출력 토큰 한도(018 research R1). 목록에 없는 버전은 010 문장형으로 본다. */
+  private static final Map<String, Shape> SHAPES =
+      Map.of(
+          "feedback-v1",
+          new Shape(ResponseFormat.JSON_SENTENCES, SENTENCES_MAX_OUTPUT_TOKENS),
+          "report-v1",
+          new Shape(ResponseFormat.JSON_SECTIONS, SECTIONS_MAX_OUTPUT_TOKENS));
+
+  private static final Shape DEFAULT_SHAPE =
+      new Shape(ResponseFormat.JSON_SENTENCES, SENTENCES_MAX_OUTPUT_TOKENS);
+
   private final ObjectMapper objectMapper;
   private final String promptVersion;
   private final String system;
   private final String user;
+  private final Shape shape;
   private final FeedbackRequestEntity.Versions versions;
 
   public PromptTemplateRegistry(
@@ -45,6 +61,7 @@ public class PromptTemplateRegistry {
         read(promptVersion, "system.txt")
             .replace(COACH_NAME, coachRules.getCharacter().displayName());
     this.user = read(promptVersion, "user.txt");
+    this.shape = SHAPES.getOrDefault(promptVersion, DEFAULT_SHAPE);
     if (!user.contains(INPUT)) {
       throw new IllegalStateException(promptVersion + "/user.txt에 " + INPUT + " 자리가 없다");
     }
@@ -65,17 +82,20 @@ public class PromptTemplateRegistry {
       throw new IllegalStateException("입력 요약을 직렬화하지 못했다", e);
     }
     return new RenderedPrompt(
-        promptVersion,
-        system,
-        user.replace(INPUT, json),
-        ResponseFormat.JSON_SENTENCES,
-        SENTENCES_MAX_OUTPUT_TOKENS);
+        promptVersion, system, user.replace(INPUT, json), shape.format(), shape.maxOutputTokens());
+  }
+
+  /** 활성 템플릿이 요구하는 응답 모양. worker가 이 값으로 검사를 고른다. */
+  public ResponseFormat responseFormat() {
+    return shape.format();
   }
 
   /** 지금 활성인 판정 기준 버전. 요청 행을 만들 때 그대로 남긴다. */
   public FeedbackRequestEntity.Versions versions() {
     return versions;
   }
+
+  private record Shape(ResponseFormat format, int maxOutputTokens) {}
 
   private static String read(String version, String file) {
     String path = "/feedback/prompts/" + version + "/" + file;

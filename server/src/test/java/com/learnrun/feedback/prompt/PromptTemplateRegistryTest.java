@@ -45,6 +45,29 @@ class PromptTemplateRegistryTest {
   }
 
   @Test
+  void report_v1은_세_칸_형식과_출력_토큰_1000을_쓴다() {
+    PromptTemplateRegistry registry =
+        registry(Map.of("learnrun.feedback.prompt-version", "report-v1"));
+
+    RenderedPrompt prompt =
+        registry.render(
+            new FeedbackInputAssembler()
+                .assemble(
+                    RunSamples.start(),
+                    RunSamples.tracking(),
+                    RunSamples.report(),
+                    new FeedbackInputAssembler.Extras(12, "CURRENT")));
+
+    assertEquals("report-v1", prompt.promptVersion());
+    assertEquals(ResponseFormat.JSON_SECTIONS, prompt.responseFormat());
+    assertEquals(ResponseFormat.JSON_SECTIONS, registry.responseFormat());
+    assertEquals(1000, prompt.maxOutputTokens());
+    assertTrue(prompt.system().contains("\"sections\""));
+    assertFalse(prompt.system().contains("{{"));
+    assertEquals("report-v1", registry.versions().prompt());
+  }
+
+  @Test
   void 요청에_남길_판정_기준_버전을_묶는다() {
     var versions = registry(Map.of()).versions();
 
