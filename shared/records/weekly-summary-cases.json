@@ -23,10 +23,10 @@
       "expected": {"runCount": 3, "distanceMeters": 9000.1, "movingMs": 3300579}
     },
     {
-      "name": "인터벌과 판정 없이 보관한 짧은 기록도 넣는다",
+      "name": "기록 도전과 판정 없이 보관한 짧은 기록도 넣는다",
       "weekStart": "2026-10-19",
       "runs": [
-        {"localDate": "2026-10-22", "hour": 7, "kind": "INTERVAL", "distanceMeters": 5230.7, "movingMs": 1980000},
+        {"localDate": "2026-10-22", "hour": 7, "kind": "CHALLENGE", "distanceMeters": 5230.7, "movingMs": 1980000},
         {"localDate": "2026-10-23", "hour": 7, "kind": "MAINTENANCE", "distanceMeters": 812.3, "movingMs": 300000, "judgement": "NOT_APPLICABLE"}
       ],
       "expected": {"runCount": 2, "distanceMeters": 6043.0, "movingMs": 2280000}

@@ -5,8 +5,8 @@ import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
- * 한 주 요약을 계산한다(FR-015, research R6). 횟수·거리·이동 시간은 리포트 대상 run 전부(짧은 보관 run·인터벌 포함)로 계산하고, 목표 달성은 004
- * 완료 수와 그 주 월요일 시점 빈도로 정한다. AI는 이 값을 입력으로 받기만 한다.
+ * 한 주 요약을 계산한다(FR-015, research R6). 횟수·거리·이동 시간은 리포트 대상 run 전부(짧은 보관 run 포함)로 계산하고, 목표 달성은 004 완료
+ * 수와 그 주 월요일 시점 빈도로 정한다. AI는 이 값을 입력으로 받기만 한다.
  */
 @Component
 public class WeeklySummaryCalculator {

@@ -174,7 +174,7 @@ components:
         role: {type: string, enum: [BEST, WORST, ONLY], description: ONLY는 후보가 하나라 "지난주 러닝"으로 보이는 카드}
         runId: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
         localDate: {type: string, format: date}
-        kind: {type: string, enum: [MAINTENANCE, CHALLENGE, INTERVAL]}
+        kind: {type: string, enum: [MAINTENANCE, CHALLENGE]}
         distanceMeters: {type: number, minimum: 0}
         verdict: {type: string, enum: [PASSED, FAILED]}
     WeeklyAiSections:

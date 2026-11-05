@@ -1,6 +1,6 @@
 {
   "version": "report-lexicon-v1",
-  "description": "세 칸 러닝 리포트(report-v1) 내용 검사표(specs/018-ai-report research R2 8~10단계). 비교할 때 공백을 지운다. shortfall.neutral은 고칠 점이 NONE일 때만 허용하는 '아쉬운 점 없음' 표현이다. 고칠 점이 NONE이 아니면 '아쉬운 점' 칸이 이 표현 뒤에 neutralEndings의 어미만 붙어 끝날 때(예: '이번엔 크게 아쉬운 점이 없었어요') 반대 사실로 본다. '초반엔 아쉬움이 없었지만 후반에…'처럼 뒤에 말이 더 이어지면 중립 문장이 아니다. shortfall.contradictions는 고칠 점 종류마다 '아쉬운 점' 칸에 나오면 반대 사실이 되는 표현이다. 표현 바로 뒤 notContradictionWindow 글자 안에 notContradictionMarkers(부정·대조 표현)가 있으면 반대 사실로 보지 않는다(예: '고르게 유지하지 못했어요', '힘들지 않았지만 후반에 지쳤어요'). goodClaims는 '잘한 점' 칸의 주장 표현과 그 주장에 필요한 입력 조건이다(PASSED: passed가 true, COMPLETED: 통과했거나 목표 거리·시간을 채움, CHECK_IN: checkIn이 있음, IN_RANGE: inRangeTimeRatio가 있음). enum 철자는 001 계약 Report.improvement와 같다.",
+  "description": "세 칸 러닝 리포트(report-v1) 내용 검사표(specs/018-ai-report research R2 8~9단계). 비교할 때 공백을 지운다. shortfall.neutral은 고칠 점이 NONE일 때만 허용하는 '아쉬운 점 없음' 표현이다. 고칠 점이 NONE이 아니면 '아쉬운 점' 칸이 이 표현 뒤에 neutralEndings의 어미만 붙어 끝날 때(예: '이번엔 크게 아쉬운 점이 없었어요') 반대 사실로 본다. '초반엔 아쉬움이 없었지만 후반에…'처럼 뒤에 말이 더 이어지면 중립 문장이 아니다. shortfall.contradictions는 고칠 점 종류마다 '아쉬운 점' 칸에 나오면 반대 사실이 되는 표현이다. 표현 바로 뒤 notContradictionWindow 글자 안에 notContradictionMarkers(부정·대조 표현)가 있으면 반대 사실로 보지 않는다(예: '고르게 유지하지 못했어요', '힘들지 않았지만 후반에 지쳤어요'). goodClaims는 '잘한 점' 칸의 주장 표현과 그 주장에 필요한 입력 조건이다(PASSED: passed가 true, COMPLETED: 통과했거나 목표 거리·시간을 채움, CHECK_IN: checkIn이 있음, IN_RANGE: inRangeTimeRatio가 있음). enum 철자는 001 계약 Report.improvement와 같다.",
   "shortfall": {
     "neutral": [
       "아쉬운 점이 없",

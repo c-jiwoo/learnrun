@@ -89,6 +89,21 @@ class IntervalRemovalMigrationEmbeddedPostgresTest {
         """,
         user,
         UUID.randomUUID());
+    jdbc.update(
+        """
+        INSERT INTO weekly_reports (user_id, week_start, zone_id, summary, picks, included_run_ids,
+            ai_status, aggregated_at, first_generated_at, notify_state, revision, change_seq, updated_at)
+        VALUES (?, DATE '2026-10-19', 'Asia/Seoul', '{}',
+            ?::jsonb, ARRAY[?, ?]::uuid[], 'PENDING', now(), now(), 'WAITING', 0, 1, now())
+        """,
+        user,
+        """
+        [{"role": "BEST", "runId": "%s", "ordinal": 1, "kind": "INTERVAL", "verdict": "PASSED"},
+         {"role": "WORST", "runId": "%s", "ordinal": 2, "kind": "MAINTENANCE", "verdict": "FAILED"}]
+        """
+            .formatted(interval, maintenance),
+        interval,
+        maintenance);
 
     var result = EmbeddedPostgresSupport.flyway(db).migrate();
 
@@ -152,6 +167,24 @@ class IntervalRemovalMigrationEmbeddedPostgresTest {
         "MAINTENANCE",
         jdbc.queryForObject(
             "SELECT run_kind_shown FROM reminder_logs WHERE user_id = ?", String.class, user));
+    // 주간 리포트 짚어보기 카드의 종류만 바꾸고, 판정은 그대로 두며 앱이 다시 받도록 순번을 올린다.
+    assertEquals(
+        List.of("MAINTENANCE", "PASSED", "MAINTENANCE", "FAILED", "1", "2"),
+        jdbc.queryForObject(
+            """
+            SELECT picks -> 0 ->> 'kind', picks -> 0 ->> 'verdict', picks -> 1 ->> 'kind',
+                picks -> 1 ->> 'verdict', revision::text, change_seq::text
+            FROM weekly_reports WHERE user_id = ?
+            """,
+            (rs, i) ->
+                List.of(
+                    rs.getString(1),
+                    rs.getString(2),
+                    rs.getString(3),
+                    rs.getString(4),
+                    rs.getString(5),
+                    rs.getString(6)),
+            user));
 
     // 인터벌 값은 더 받지 않는다.
     assertThrows(

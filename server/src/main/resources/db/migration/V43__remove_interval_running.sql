@@ -72,4 +72,29 @@ UPDATE training.training_records
 SET start_conditions = jsonb_set(start_conditions, '{kind}', '"MAINTENANCE"')
 WHERE start_conditions ->> 'kind' = 'INTERVAL';
 
+-- 6) 018 주간 리포트: 짚어보기 카드의 종류를 run과 맞춘다. 카드의 판정·거리는 그때 저장한 값을 그대로 둔다(018 FR-018).
+-- 앱이 증분 조회로 다시 받도록 계정별 change_seq를 그 계정 최댓값 뒤로 새로 받는다.
+WITH targets AS (
+    SELECT w.user_id,
+           w.week_start,
+           (SELECT max(m.change_seq) FROM weekly_reports m WHERE m.user_id = w.user_id)
+               + row_number() OVER (PARTITION BY w.user_id ORDER BY w.week_start) AS seq
+    FROM weekly_reports w
+    WHERE w.picks @> '[{"kind": "INTERVAL"}]'
+)
+UPDATE weekly_reports r
+SET picks      = (
+        SELECT jsonb_agg(
+                   CASE WHEN pick ->> 'kind' = 'INTERVAL'
+                        THEN jsonb_set(pick, '{kind}', '"MAINTENANCE"')
+                        ELSE pick END
+                   ORDER BY ord)
+        FROM jsonb_array_elements(r.picks) WITH ORDINALITY AS p(pick, ord)
+    ),
+    revision   = r.revision + 1,
+    change_seq = t.seq,
+    updated_at = now()
+FROM targets t
+WHERE r.user_id = t.user_id AND r.week_start = t.week_start;
+
 -- 010 피드백 요청·표본의 input_summary는 그때 외부로 보낸 값의 기록이라 바꾸지 않는다(JsonNode로만 읽고 보관 기간 뒤 지운다).

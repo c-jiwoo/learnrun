@@ -22,7 +22,6 @@
     {"key": "runs[].gapPaceSecPerKm", "label": "평균 GAP 페이스", "consentBasis": "input-items-v1:gapSplitPacesSecPerKm 평균"},
     {"key": "runs[].cadenceAvgSpm", "label": "평균 케이던스", "consentBasis": "input-items-v1:cadenceAvgSpm"},
     {"key": "runs[].inRangeTimeRatio", "label": "목표 범위 안 시간 비율", "consentBasis": "input-items-v1:inRangeTimeRatio"},
-    {"key": "runs[].intervalFastAverageRatio", "label": "빠른 구간 평균 달성률", "consentBasis": "input-items-v1:intervalFastAverageRatio"},
     {"key": "runs[].verdict", "label": "판정", "consentBasis": "input-items-v1:passed"},
     {"key": "runs[].fatigueSignal.present", "label": "피로 신호 유무", "consentBasis": "input-items-v1:fatigueSignals"},
     {"key": "runs[].fatigueSignal.startOffsetSec", "label": "첫 피로 신호 시작 시점", "consentBasis": "input-items-v1:fatigueSignals"},

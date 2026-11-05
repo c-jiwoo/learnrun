@@ -134,27 +134,20 @@ class WeeklyReportInputContractTest {
   }
 
   @Test
-  void 워치_없는_run은_심박이_null이고_인터벌_run은_페이스_흐름이_null이다() {
+  void 워치_없는_run은_심박이_null이다() {
     List<WeeklyRun> runs =
-        List.of(
-            run().day(0).build(),
-            run().day(2).heartRate(6.2, 60_000).build(),
-            run().day(4).kind(RunKind.INTERVAL).ratio(0.75).build());
+        List.of(run().day(0).build(), run().day(2).heartRate(6.2, 60_000).build());
 
     WeeklyReportInput input = assemble(runs, null, List.of());
 
     WeeklyReportInput.RunLine phone = input.runs().get(0);
     WeeklyReportInput.RunLine watch = input.runs().get(1);
-    WeeklyReportInput.RunLine interval = input.runs().get(2);
     assertNull(phone.heartRateDriftPercent());
     assertNull(phone.overloadMs());
     assertEquals(6.2, watch.heartRateDriftPercent());
     assertEquals(60_000L, watch.overloadMs());
     assertTrue(input.hasWatchRuns());
     assertNotNull(phone.gapPaceSecPerKm());
-    assertNull(interval.gapPaceSecPerKm());
-    assertNull(interval.inRangeTimeRatio());
-    assertEquals(0.75, interval.intervalFastAverageRatio());
   }
 
   @Test

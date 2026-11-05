@@ -17,7 +17,7 @@ class WeeklySummaryCalculatorTest {
   private final WeeklySummaryCalculator calculator = new WeeklySummaryCalculator();
 
   @Test
-  void 짧은_보관_run과_인터벌까지_횟수_거리_이동_시간에_넣는다() {
+  void 짧은_보관_run까지_횟수_거리_이동_시간에_넣는다() {
     List<WeeklyRun> runs =
         List.of(
             run().day(0).distance(4100).moving(1_560_000).build(),
@@ -28,7 +28,7 @@ class WeeklySummaryCalculatorTest {
                 .distance(800)
                 .moving(300_000)
                 .build(),
-            run().day(4).kind(RunKind.INTERVAL).distance(5000).moving(1_800_000).build(),
+            run().day(4).distance(5000).moving(1_800_000).build(),
             run().day(6).kind(RunKind.CHALLENGE).distance(2500).moving(1_020_000).build());
 
     WeeklySummary summary = calculator.calculate(runs, new WeeklyGuide(3, 3), List.of());
