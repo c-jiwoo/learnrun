@@ -26,10 +26,13 @@
 | 시나리오 | 입력 | 기대 결과 |
 | --- | --- | --- |
 | `LIST_ORDER` | run 5개(10-15·17·19·21·23) | 10-23부터 최신순 5개, 날짜·종류·거리·이동 시간 표시 |
-| `LIST_500` | run 500개 | 첫 page(30개) 표시까지 1초 이내(SC-001, macrobenchmark 또는 UI test 시간 측정) |
+| `LIST_500` | run 500개 | 최신 5개 표시까지 1초 이내(SC-001, macrobenchmark 또는 UI test 시간 측정) |
+| `LIST_MORE` | run 36개 | 처음 5개, "더보기"를 누를 때마다 15·25·35·36개 표시. 모두 펼치면 버튼 숨김. page 크기는 30을 유지하고 펼친 범위에 필요한 page만 조회(DEC-011-12) |
+| `REASSESS_ENTRY` | 기록 저장소가 있는 화면과 없는 대체 화면 | 제목 옆·대체 화면 모두 "실력 측정" 버튼 없음. 재측정은 스테이지 탭의 달리기 선택 패널과 설정 > 운동 목표의 "실력 측정" 카드에서 진입 |
+| `RECORD_SHORTCUTS` | 기록 탭 | 맨 위 글자 버튼 대신 최근 7일 요약 바로 아래 바로가기 카드 두 장이 나란히 보임. 각 카드에 아이콘 타일·제목과 "처음과 지금 비교하기"·"소모 칼로리와 체중" 설명이 있고 성장세·칼로리·체중 화면으로 이동 |
 | `DETAIL_EQUALS` | 거리 5,000m·이동 30:00·split 5개·걸음 5,400·케이던스 sample·칼로리 320kcal | 상세 값이 001 run과 100% 일치(SC-002), 칼로리에 "추정" |
 | `NO_CADENCE` | cadence sample 없음, inRangeTimeRatio 0.82·passed=true | 케이던스 "측정 안 됨", "목표 페이스를 지킨 시간 82%"·통과 유지 |
-| `EMPTY_BEFORE_ASSESSMENT` | run 없음, stage 없음 | 첫 측정 안내와 005 측정 시작 경로. 온보딩 미완료면 002로 |
+| `EMPTY_BEFORE_ASSESSMENT` | run 없음, stage 없음 | 일반 기록 화면, 출발선·이어 하기 안내 없음, "아직 러닝 기록이 없어요" |
 | `NOT_UPLOADED` | syncState=PENDING인 run 1개 | "아직 올라가지 않음" 배지, 집계에는 1회 포함 |
 | `NEW_RESULT` | 워치에서 넘어온 run 1개, 열람 기록 없음 | "새 결과" 표시. 상세 1회 진입 후 사라짐. 전체 복원 run에는 표시 없음 |
 | `PAST_LOWER_STAGE` | snapshot current=6·selected=5, 현재 stage 8 | 상세에 당시 스테이지 6·선택 스테이지 5·당시 목표 |
@@ -38,7 +41,7 @@
 | `REWARD_HEADER` | 012 누적 1,240XP·연속 3주·최고 5주, 004 완료 4·N 3 | 상단 "4/3회 완료"와 012 값, 상세에 해당 run 적립 내역 |
 | `DURATION_CONTINUOUS` | 시간 축 목표 20분, 10분 이동·5분 휴식·10분 이동, maxContinuous=10분, achieved=false | 전체 이동 20분·최대 연속 10분·미달(SC-013). 과거 null이면 "정보 없음" |
 
-`LIST_500`은 기존 `:benchmark` 모듈의 `RecordsBenchmark`로 실행한다. 대상은 release 설정과 R8을 쓰는 `serverBenchmark`이며, benchmark 전용 진입점에서 실제 Room·목록 저장소·화면을 사용한다. DB 500건 준비는 측정 전에 끝내고, 기록 화면 진입 후 조회 시작부터 첫 30개를 그릴 때까지 5회 모두 1초 이내인지 확인한다.
+`LIST_500`은 기존 `:benchmark` 모듈의 `RecordsBenchmark`로 실행한다. 대상은 release 설정과 R8을 쓰는 `serverBenchmark`이며, benchmark 전용 진입점에서 실제 Room·목록 저장소·화면을 사용한다. DB 500건 준비는 측정 전에 끝내고, 기록 화면 진입 후 조회 시작부터 최신 5개를 그릴 때까지 5회 모두 1초 이내인지 확인한다.
 
 ```powershell
 # android 디렉터리, 연결된 기기에서 실행
@@ -56,12 +59,12 @@ Debug UI 측정은 병목 조사에만 쓰고 위 성능 판정과 구분한다.
 | `CADENCE_WEIGHTED` | 160SPM·10분, 180SPM·20분, 결측 10분 | 약 173.3SPM. 결측 0 대입 없음. 모두 결측이면 "측정 안 됨" |
 | `SPLIT_AVG` | 3.0km 기록, 1.4km 기록 | 1km 구간은 두 기록, 2·3km 구간은 3km 기록만. 0.4km 잔여 제외 |
 | `WEEK_BARS` | 월·수·금 run | 월·수·금만 막대, 나머지 0 |
-| `WEEK_4_OF_3` | N=3, 004 완료 4(낮은 스테이지·인터벌·추가 러닝 포함), 측정 1회 | "이번 주 4/3회 완료". 측정 거리는 요일별·누적 거리에 포함, 완료 수에는 없음 |
+| `WEEK_4_OF_3` | N=3, 004 완료 4(낮은 스테이지·인터벌·추가 러닝 포함), 측정 1회 | 맨 위 보상 칸 "이번 주 완료" 4/3. 측정 거리는 요일별 거리 계산값·누적 거리에 포함, 완료 수에는 없음. 이번 주 카드는 없음(DEC-011-13) |
 | `NO_RECENT` | 최근 7일 run 없음 | "최근 7일 기록이 없어요" |
 | `SUNDAY_WATCH_LATE` | 10-18(일) 23:30 시작 워치 run이 10-19에 도착, 이후 체중·스테이지 변경 | 10-12 주·10-18에 반영, 당시 목표·칼로리 유지(SC-008) |
 | `DUP_RESEND` | 같은 runId 2회 수신 + 같은 시각 다른 id 1개 | 실제 두 run만 합산·표시 |
 | `RECOGNIZED_INVARIANT` | 위 주간 fixture | 004 완료 수 = `stageRunRecognized=true` run 수 |
-| `SUMMARY_500` | run 500개(최근 7일 포함) | 화면 진입 뒤 최근 7일 카드·이번 주 카드 표시까지 1초 이내(plan Performance Goals) |
+| `SUMMARY_500` | run 500개(최근 7일 포함) | 화면 진입 뒤 최근 7일 카드와 이번 주 완료 수 표시까지 1초 이내(plan Performance Goals). 이번 주 카드는 DEC-011-13으로 없앴다 |
 
 `SUMMARY_500`은 `LIST_500`과 같은 release 설정의 benchmark 진입점을 쓴다. 500건과 004 주간 안내를 Room에 준비한 뒤, 화면 진입부터 실제 조회·집계·두 카드 값 그리기까지 측정한다. 5회 모두 1초 이내인지 확인한다.
 

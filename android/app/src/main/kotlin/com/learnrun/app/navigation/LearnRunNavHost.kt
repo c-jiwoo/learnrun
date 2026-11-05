@@ -288,7 +288,6 @@ object NavigationTestTags {
     const val STAGE_HOME = "stage_home"
     const val STAGE_RESELECT = "stage_reselect"
     const val RECORDS_HOME = "records_home"
-    const val RECORDS_REASSESS = "records_reassess"
     const val FRIENDS_HOME = "friends_home"
     const val PLACEHOLDER = "destination_placeholder"
 
@@ -653,62 +652,36 @@ fun LearnRunNavHost(
                                             account,
                                         )
                                     }
-                                Column {
-                                    LearnRunTextButton(
-                                        text = stringResource(com.learnrun.feature.records.R.string.weight_title),
-                                        onClick = { navController.navigate(RecordsDestinations.WEIGHT) },
-                                        modifier = Modifier.testTag("records_weight_entry"),
-                                    )
-                                    LearnRunTextButton(
-                                        "성장세 보기",
-                                        { navController.navigate(RecordsDestinations.GROWTH) },
-                                        Modifier
-                                            .padding(
-                                                horizontal = LearnRunTheme.spacing.screenHorizontal,
-                                            ).testTag("records_open_growth"),
-                                    )
-                                    Box(Modifier.weight(1f)) {
-                                        RecordsListRoute(
-                                            model,
-                                            // 앨범은 기록 탭 안 앨범 카드의 "전체"로 연다.
-                                            onOpenAlbum = {
-                                                navController.navigate(
-                                                    RecordsDestinations.album(
-                                                        java.time.YearMonth.from(preRunClock.now().atZone(preRunClock.zoneId())),
-                                                    ),
-                                                )
-                                            },
-                                            onOpenDetail = { navController.navigate(RecordsDestinations.detail(it.toString())) },
-                                            onContinue = { entry ->
-                                                val pending = entry.pending
-                                                val route =
-                                                    when {
-                                                        entry.readiness == StageReadiness.NEEDS_ONBOARDING -> LearnRunRoutes.ONBOARDING
-                                                        pending != null -> AssessmentRoutes.pending(pending)
-                                                        else -> LearnRunRoutes.FIRST_ASSESSMENT_START
-                                                    }
-                                                navController.navigate(route)
-                                            },
-                                            onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
-                                            cumulativeDistanceViewModel =
-                                                distanceMilestones?.let { repository ->
-                                                    viewModel<CumulativeDistanceViewModel>(
-                                                        recordsOwner,
-                                                        key = "records-cumulative-distance",
-                                                    ) {
-                                                        CumulativeDistanceViewModel(repository)
-                                                    }
-                                                },
-                                            summaryViewModel =
-                                                viewModel<SummaryViewModel>(
-                                                    recordsOwner,
-                                                    key = "records-summary",
-                                                ) {
-                                                    SummaryViewModel(records)
-                                                },
+                                RecordsListRoute(
+                                    model,
+                                    // 앨범은 기록 탭 안 앨범 카드의 "전체"로 연다.
+                                    onOpenAlbum = {
+                                        navController.navigate(
+                                            RecordsDestinations.album(
+                                                java.time.YearMonth.from(preRunClock.now().atZone(preRunClock.zoneId())),
+                                            ),
                                         )
-                                    }
-                                }
+                                    },
+                                    onOpenDetail = { navController.navigate(RecordsDestinations.detail(it.toString())) },
+                                    onOpenGrowth = { navController.navigate(RecordsDestinations.GROWTH) },
+                                    onOpenWeight = { navController.navigate(RecordsDestinations.WEIGHT) },
+                                    cumulativeDistanceViewModel =
+                                        distanceMilestones?.let { repository ->
+                                            viewModel<CumulativeDistanceViewModel>(
+                                                recordsOwner,
+                                                key = "records-cumulative-distance",
+                                            ) {
+                                                CumulativeDistanceViewModel(repository)
+                                            }
+                                        },
+                                    summaryViewModel =
+                                        viewModel<SummaryViewModel>(
+                                            recordsOwner,
+                                            key = "records-summary",
+                                        ) {
+                                            SummaryViewModel(records)
+                                        },
+                                )
                             }
                         } else {
                             Column(modifier = Modifier.fillMaxSize()) {
@@ -718,15 +691,6 @@ fun LearnRunNavHost(
                                     title = stringResource(R.string.records_home_title),
                                     tag = NavigationTestTags.RECORDS_HOME,
                                     modifier = Modifier.weight(1f),
-                                )
-                                LearnRunTextButton(
-                                    text = stringResource(R.string.settings_item_measurement),
-                                    onClick = { navController.navigate(AssessmentRoutes.REASSESS) },
-                                    modifier =
-                                        Modifier
-                                            .padding(bottom = LocalNavIslandInset.current)
-                                            .padding(LearnRunTheme.spacing.xxl)
-                                            .testTag(NavigationTestTags.RECORDS_REASSESS),
                                 )
                             }
                         }

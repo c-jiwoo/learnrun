@@ -2,11 +2,15 @@ package com.learnrun.app.records
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import androidx.paging.PagingData
@@ -63,7 +67,9 @@ class RecordsNavigationTest {
         compose.runOnIdle {
             nav.navigate(RecordsDestinations.LIST)
         }
-        compose.onNodeWithTag("records_open_growth").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("records_home").performScrollToNode(hasTestTag("records_open_growth"))
+        // 목록 끝에 걸치면 하단 메뉴 아일랜드에 가려지므로 좌표 대신 클릭 동작을 보낸다.
+        compose.onNodeWithTag("records_open_growth").performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithTag("records_growth").assertIsDisplayed()
         compose.onNodeWithText("달리는 거리").assertIsDisplayed()
         compose.runOnIdle { account.value = 1 }
@@ -74,7 +80,8 @@ class RecordsNavigationTest {
         compose.runOnIdle { assertEquals(listOf(null to null), repositories[1].queries) }
         compose.onNodeWithText("뒤로").performClick()
         compose.runOnIdle { assertEquals(RecordsDestinations.LIST, nav.currentDestination?.route) }
-        compose.onNodeWithTag("records_open_growth").assertIsDisplayed()
+        compose.onNodeWithTag("records_home").performScrollToNode(hasTestTag("records_open_growth"))
+        compose.onNodeWithTag("records_open_growth").assertExists()
     }
 }
 

@@ -131,7 +131,7 @@
 | splitPaces | List<`{index, paceSecPerKm, sampleCount}`> | 완성 구간이 있는 index만 |
 | weekStart | LocalDate | 현재 시간대 이번 주 월요일 |
 | dailyDistances | 7 × `{date, meters}` | belongingWeek = weekStart, 측정 포함, 없는 날 0 |
-| weeklyCompleted, weeklyTarget | Int?, Int? | 004 주간 러닝 안내. stage 없으면 null + 미완료 절차 안내 |
+| weeklyCompleted, weeklyTarget | Int?, Int? | 004 주간 러닝 안내. stage 없으면 null(안내는 띄우지 않음, DEC-011-11) |
 | weeklyCaloriesKcal, caloriesMissingCount, defaultWeightUsed | Double, Int, Boolean | belongingWeek = weekStart |
 
 ### 7.4 성장 비교점 — GrowthPoint / GrowthSeries

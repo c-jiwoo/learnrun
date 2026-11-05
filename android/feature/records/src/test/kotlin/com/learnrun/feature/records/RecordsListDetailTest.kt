@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -123,8 +124,6 @@ class RecordsListDetailTest {
                     RecordsListState(RecordsEntry(StageReadiness.READY)),
                     pages.collectAsLazyPagingItems(),
                     { opened = it },
-                    {},
-                    {},
                 )
             }
         }
@@ -155,8 +154,6 @@ class RecordsListDetailTest {
                 RecordsListScreen(
                     RecordsListState(RecordsEntry(StageReadiness.READY)),
                     flowOf(PagingData.from(rows)).collectAsLazyPagingItems(),
-                    {},
-                    {},
                     {},
                 )
             }
@@ -199,7 +196,7 @@ class RecordsListDetailTest {
                 if (opened) {
                     RecordDetailRoute(detail, onBack = { opened = false }, onOpenGraph = {}, onContinueAssessment = {})
                 } else {
-                    RecordsListRoute(list, onOpenDetail = { opened = true }, onContinue = {}, onReassess = {})
+                    RecordsListRoute(list, onOpenDetail = { opened = true })
                 }
             }
         }
@@ -220,22 +217,81 @@ class RecordsListDetailTest {
     }
 
     @Test
-    fun `EMPTY_BEFORE_ASSESSMENT onboarding and first assessment have distinct actions`() {
+    fun `EMPTY_BEFORE_ASSESSMENT shows plain records title without start guide`() {
+        val pending = PendingAssessment.AwaitingResult(detailOf(fixture()).runId)
         var entry by mutableStateOf(RecordsEntry(StageReadiness.NEEDS_ONBOARDING))
-        var opened: RecordsEntry? = null
         val pages = MutableStateFlow(PagingData.empty<com.learnrun.core.domain.records.RecordListItem>())
         compose.setContent {
             LearnRunTheme(darkTheme = false) {
-                RecordsListScreen(RecordsListState(entry), pages.collectAsLazyPagingItems(), {}, { opened = it }, {})
+                RecordsListScreen(RecordsListState(entry), pages.collectAsLazyPagingItems(), {})
             }
         }
-        visible("온보딩 이어 하기")
-        compose.onNodeWithText("온보딩 이어 하기").performClick()
-        assertEquals(StageReadiness.NEEDS_ONBOARDING, opened?.readiness)
-        compose.runOnIdle { entry = RecordsEntry(StageReadiness.NEEDS_FIRST_ASSESSMENT) }
-        visible("첫 측정 시작")
-        compose.onNodeWithText("첫 측정 시작").performClick()
-        assertEquals(StageReadiness.NEEDS_FIRST_ASSESSMENT, opened?.readiness)
+        listOf(
+            RecordsEntry(StageReadiness.NEEDS_ONBOARDING),
+            RecordsEntry(StageReadiness.NEEDS_FIRST_ASSESSMENT),
+            RecordsEntry(StageReadiness.NEEDS_LADDER_SELECTION, pending),
+            RecordsEntry(StageReadiness.READY, pending, canReassess = true),
+        ).forEach { state ->
+            compose.runOnIdle { entry = state }
+            compose.onNodeWithText("기록").assertIsDisplayed()
+            compose.onNodeWithText("아직 러닝 기록이 없어요").assertExists()
+            listOf("아직 출발선에 서 있어요", "출발선", "온보딩 이어 하기", "측정 결과에서 이어 하기", "첫 측정 시작", "첫 측정을 마치면 여기에 생겨요")
+                .forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+            compose.onNodeWithTag("records_empty_guide").assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun `RECENT_RUNS shows five rows first and more expands by ten`() {
+        val base = listItem(detailOf(fixture(RecordsScenario.DETAIL_EQUALS))).copy(isNewResult = false, notUploaded = false)
+        val rows = (1..18).map { base.copy(runId = Id(java.util.UUID(0, it.toLong()))) }
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) {
+                RecordsListScreen(
+                    RecordsListState(RecordsEntry(StageReadiness.READY, canReassess = true)),
+                    flowOf(PagingData.from(rows)).collectAsLazyPagingItems(),
+                    {},
+                )
+            }
+        }
+
+        val list = compose.onNodeWithTag("records_home")
+        // "더보기"는 펼친 마지막 행 바로 아래에 있다. 그 근처에 마지막 행은 있고 다음 행은 없어야 한다.
+        list.performScrollToNode(hasTestTag("records_more"))
+        list.performScrollToNode(hasTestTag("record_${rows[4].runId}"))
+        list.performScrollToNode(hasTestTag("records_more"))
+        compose.onAllNodesWithTag("record_${rows[5].runId}").assertCountEquals(0)
+        compose.onNodeWithTag("records_more").performClick()
+        list.performScrollToNode(hasTestTag("record_${rows[14].runId}"))
+        list.performScrollToNode(hasTestTag("records_more"))
+        compose.onAllNodesWithTag("record_${rows[15].runId}").assertCountEquals(0)
+        compose.onNodeWithTag("records_more").performClick()
+        list.performScrollToNode(hasTestTag("record_${rows.last().runId}"))
+        compose.onNodeWithTag("records_more").assertDoesNotExist()
+        compose.onNodeWithText("실력 측정").assertDoesNotExist()
+        compose.onNodeWithTag("records_reassess").assertDoesNotExist()
+    }
+
+    @Test
+    fun `growth and weight shortcuts open their screens from the records list`() {
+        var growth = 0
+        var weight = 0
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) {
+                RecordsListScreen(
+                    RecordsListState(RecordsEntry(StageReadiness.READY)),
+                    flowOf(PagingData.empty<com.learnrun.core.domain.records.RecordListItem>()).collectAsLazyPagingItems(),
+                    {},
+                    onOpenGrowth = { growth++ },
+                    onOpenWeight = { weight++ },
+                )
+            }
+        }
+        compose.onNodeWithTag("records_home").performScrollToNode(hasTestTag("records_open_growth"))
+        compose.onNodeWithTag("records_open_growth").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("records_weight_entry").assertIsDisplayed().performClick()
+        compose.onNodeWithText("칼로리·체중").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(1 to 1, growth to weight) }
     }
 
     @Test
@@ -253,22 +309,6 @@ class RecordsListDetailTest {
         compose.onAllNodesWithText("정보 없음").assertCountEquals(2)
         compose.onNodeWithText("연속 · 최고 정보 없음").assertIsDisplayed()
         compose.onNodeWithText("4/3").assertIsDisplayed()
-    }
-
-    @Test
-    fun `EMPTY_BEFORE_ASSESSMENT pending result continues the stored run`() {
-        val pending = PendingAssessment.AwaitingResult(detailOf(fixture()).runId)
-        val entry = RecordsEntry(StageReadiness.NEEDS_LADDER_SELECTION, pending)
-        val pages = MutableStateFlow(PagingData.empty<com.learnrun.core.domain.records.RecordListItem>())
-        var opened: PendingAssessment? = null
-        compose.setContent {
-            LearnRunTheme(darkTheme = false) {
-                RecordsListScreen(RecordsListState(entry), pages.collectAsLazyPagingItems(), {}, { opened = it.pending }, {})
-            }
-        }
-        visible("측정 결과에서 이어 하기")
-        compose.onNodeWithText("측정 결과에서 이어 하기").performClick()
-        assertEquals(pending, opened)
     }
 
     @Test

@@ -71,6 +71,8 @@ internal fun recordsGroup() =
                                     summary = SummaryState(sampleSummary()),
                                     cumulativeDistance = CumulativeDistanceState(sampleCumulative(86_400.0)),
                                     onOpenAlbum = {},
+                                    onOpenGrowth = {},
+                                    onOpenWeight = {},
                                     modifier = modifier,
                                 )
                             },
@@ -91,7 +93,7 @@ internal fun recordsGroup() =
                                     modifier = modifier,
                                 )
                             },
-                            screenState("온보딩 이어 하기", TopLevelDestination.RECORDS) { modifier ->
+                            screenState("온보딩 전", TopLevelDestination.RECORDS) { modifier ->
                                 RecordsListScreen(
                                     RecordsListState(RecordsEntry(StageReadiness.NEEDS_ONBOARDING)),
                                     flowOf(PagingData.empty()),

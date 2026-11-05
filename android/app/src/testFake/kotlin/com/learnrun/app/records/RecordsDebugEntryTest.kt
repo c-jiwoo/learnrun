@@ -59,15 +59,13 @@ class RecordsDebugEntryTest {
         assertTrue(launcher.activityInfo.exported)
         assertEquals("나의 기록 테스트", activity.title.toString())
         compose.waitUntil(timeoutMillis = 10_000) {
-            compose.onAllNodesWithText("4/3회 완료").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+            compose.onAllNodesWithText("1회 평균 거리").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
         }
         compose.onNodeWithTag("records_home").assertIsDisplayed()
         compose.onNodeWithText("나의 기록").assertIsDisplayed()
-        compose.waitUntil(timeoutMillis = 10_000) {
-            compose.onAllNodesWithText("1회 평균 거리").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
-        }
-        compose.onNodeWithTag("records_home").performScrollToNode(hasTestTag("records_week_card"))
-        compose.onNodeWithTag("records_week_card").assertIsDisplayed()
-        compose.onNode(hasText("4/3회 완료") and hasAnyAncestor(hasTestTag("records_week_card"))).assertIsDisplayed()
+        // 이번 주 카드는 지웠다(DEC-011-13). 요약 아래에는 성장세·칼로리·체중 바로가기가 이어진다.
+        compose.onNodeWithTag("records_home").performScrollToNode(hasTestTag("records_open_growth"))
+        compose.onNodeWithTag("records_open_growth").assertIsDisplayed()
+        compose.onNodeWithTag("records_week_card").assertDoesNotExist()
     }
 }
