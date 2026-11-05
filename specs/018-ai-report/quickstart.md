@@ -1,6 +1,6 @@
 # Quickstart: AI 러닝 리포트 검증
 
-010 [quickstart](../010-ai-feedback/quickstart.md)의 환경(로컬 PostgreSQL compose, `--spring.profiles.active=local`, 에뮬레이터 `serverDebug`, `SampleRunGenerator`)을 그대로 쓴다. 자동 테스트는 모두 fake provider로 돈다. 실제 GMS 호출은 Q1·Q2와 W14에서만 dev 서버로 한다. 계약은 [contracts/](contracts/), 저장 구조는 [data-model.md](data-model.md)를 본다.
+010 [quickstart](../010-ai-feedback/quickstart.md)의 환경(로컬 PostgreSQL compose, `--spring.profiles.active=local`, 에뮬레이터 `serverDebug`, `SampleRunGenerator`)을 그대로 쓴다. 자동 테스트는 모두 fake provider로 돈다. 실제 GMS 호출은 Q1·Q2와 W14에서만 한다. Q1은 `report-v1` 전환 전 로컬 서버에서(T030), dev 배포 뒤 dev 서버에서 한 번 더(T097) 하고, Q2·W14는 dev 서버에서 한다. 계약은 [contracts/](contracts/), 저장 구조는 [data-model.md](data-model.md)를 본다.
 
 ## 준비
 
@@ -21,11 +21,11 @@ cd ../android
 
 주간 리포트를 바로 돌리려면 서버 시계를 고정하는 local·test 프로필 전용 설정 `learnrun.feedback.weekly.clock-override=2026-11-09T03:05:00+09:00`과 `learnrun.feedback.weekly.tick=10s`를 쓴다(운영 프로필에서는 무시한다).
 
-## GMS 실측 (dev 서버)
+## GMS 실측 (Q1 로컬·dev, Q2 dev)
 
 | # | 시나리오 | 기대 |
 | --- | --- | --- |
-| Q1 | dev 서버(`LEARNRUN_FEEDBACK_PROVIDER=gms`, 모델 `gpt-6-luna`, `prompt-version=report-v1`)에서 서로 다른 샘플 run 20개(기록 유지·도전·인터벌·실패·피로 각 4개)를 sync | `feedback_requests.latency_ms` p50·p90을 남긴다. p90 ≤ 10초면 통과. 넘으면 research R14 순서(칸당 60자 → 지시 축약 → `reasoning-effort=low`)로 줄이고 다시 잰다. 세 칸 검사 통과율도 같이 기록한다 |
+| Q1 | 로컬 서버(T030, `report-v1` 전환 조건)와 dev 배포 뒤 dev 서버(T097)에서 각각 `LEARNRUN_FEEDBACK_PROVIDER=gms`, 모델 `gpt-6-luna`, `prompt-version=report-v1`로 서로 다른 샘플 run 20개(기록 유지·도전·인터벌·실패·피로 각 4개)를 sync | `feedback_requests.latency_ms` p50·p90을 남긴다. p90 ≤ 10초면 통과. 넘으면 research R14 순서(칸당 60자 → 지시 축약 → `reasoning-effort=low`)로 줄이고 다시 잰다. 세 칸 검사 통과율도 같이 기록한다 |
 | Q2 | 같은 dev 서버에서 W1 샘플 계정 5개로 주간 리포트를 한 번씩 생성 | 시도별 latency, `max_output_tokens` 부족으로 잘린 응답 0건, 검사 통과율 기록. 60초 timeout 안 |
 
 ## 러닝 리포트 (US1)
@@ -56,7 +56,7 @@ cd ../android
 | W7 | 지난주 무효 측정만 | 리포트 없음, 목록에 그 주 없음 |
 | W8 | 유효 첫 측정만 있는 주 | 리포트 있음, 짚어보기 없음, 목표 "해당 없음" |
 | W9 | 지지난주 run 없음, 응답에 "지난주보다" | `COMPARISON_WITHOUT_BASE`, 화면 "비교할 지난 기록이 없어요" |
-| W10 | fake `ERROR` 계속 | 3회 시도 후 `FAILED`, 마지막 시도가 09:00 전. 수치 요약·카드는 보임 |
+| W10 | fake `ERROR` 계속 | 3회 시도 후 `FAILED`, 마지막 시도가 09:00 전. 수치 요약·카드는 보임. 화요일 10:00에 처음 만든 리포트는 마감이 10:30 |
 | W11 | 리포트 뒤 수요일에 지난주 일요일 run 추가 → 목요일 03:05 | `regenerated_count=1`, 수치가 011 같은 주 집계와 같음, 알림 추가 발송 0 |
 | W12 | W11 뒤 금요일에 또 run 추가 / 주 끝 8일 뒤 run 추가 | 다시 만들지 않음, 상세에 집계 기준 시각과 "이후 들어온 러닝은 이 리포트에 없어요" |
 | W13 | 같은 사용자·주에 scheduler 두 번 동시 실행, 서버 재시작 | 리포트 1행, 요청 1행 |
@@ -71,7 +71,7 @@ cd ../android
 | N2 | 012 러닝 알림 꺼짐·주간 켜짐 / 주간 꺼짐 | 앞은 알림 옴, 뒤는 `SKIPPED_OFF`·"새 리포트"만. 012 설정 값 그대로 |
 | N3 | OS 알림 권한 없음 | 서버는 보내도 앱 handler가 버림(표시 0), 설정 행에 권한 안내 |
 | N4 | AI 실패 리포트 | 알림 똑같이 옴 |
-| N5 | 늦은 run으로 화요일 22:00에 처음 생성 | `SKIPPED_LATE`, "새 리포트"만 |
+| N5 | 리포트 없던 주에 늦은 run이 화요일 21:55에 반영돼 22:00대 tick에 처음 생성 | `SKIPPED_LATE`, "새 리포트"만 |
 | N6 | 다른 기기에서 토글 변경 | 프로필 동기화 뒤 같은 값 |
 
 ## 동의 (US5)

@@ -21,7 +21,7 @@
 **Purpose**: 주간 리포트 package 뼈대와 설정 값만 만든다.
 
 - [ ] T001 서버 `feedback.weekly` package 하위 구조(schedule·summary·input·validation·application·notify·retention·api)와 `package-info.java` 생성 (server/src/main/java/com/learnrun/feedback/weekly/)
-- [ ] T002 [P] `WeeklyReportProperties`(`learnrun.feedback.weekly.*`: generate-at 03:00, deadline-at 09:00, notify-at 09:00, notify-until 21:00, late-window 7d, max-regenerations 1, max-attempts 3, gms-timeout 60s, max-run-lines 14, max-sentence-length 90, max-total-length 700, tick 10m, notify-tick 5m, worker lease 120s, clock-override는 local·test 프로필에서만)와 `learnrun.feedback.report.max-section-length=90` 추가, 범위 밖 값은 바인딩 실패 (server/src/main/java/com/learnrun/feedback/weekly/WeeklyReportProperties.java, server/src/main/resources/application.yml)
+- [ ] T002 [P] `WeeklyReportProperties`(`learnrun.feedback.weekly.*`: generate-at 03:00, deadline-at 09:00, notify-at 09:00, notify-until 21:00, late-window 7d, max-regenerations 1, max-attempts 3, attempt-window 30m, gms-timeout 60s, max-run-lines 14, max-sentence-length 90, max-total-length 700, tick 10m, notify-tick 5m, worker lease 120s, clock-override는 local·test 프로필에서만)와 `learnrun.feedback.report.max-section-length=90` 추가, 범위 밖 값은 바인딩 실패 (server/src/main/java/com/learnrun/feedback/weekly/WeeklyReportProperties.java, server/src/main/resources/application.yml)
 - [ ] T003 [P] Android `core/domain`에 `weeklyreport` 패키지와 `core/data`에 `weeklyreport` 패키지 뼈대, Hilt 모듈 자리 생성 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/weeklyreport/, android/core/data/src/main/kotlin/com/learnrun/core/data/weeklyreport/)
 
 ---
@@ -32,7 +32,7 @@
 
 **⚠️ CRITICAL**: 이 phase가 끝나야 User Story 작업을 시작한다
 
-- [ ] T004 V42 migration 작성: `feedback_results.format_version`(기본 `SENTENCES_V1`)·`sections`와 CHECK, `weekly_reports`·`weekly_report_requests`·`weekly_report_review_links`와 표본 삭제 trigger, `feedback_settings.weekly_generation_enabled`·이력 `target`, `feedback_review_items.kind`·`weekly_sections`·reason `NUMBER_MISMATCH`, `user_profiles.weekly_report_notification_receive DEFAULT true`. 번호는 작성 시점 dev 마지막 다음으로 다시 확인한다 (server/src/main/resources/db/migration/V42__ai_report.sql)
+- [ ] T004 V42 migration 작성: `feedback_results.format_version`(기본 `SENTENCES_V1`)·`sections`와 CHECK, `weekly_reports`·`weekly_report_requests`·`weekly_report_review_links`와 표본 삭제 trigger, `feedback_settings.weekly_generation_enabled`·이력 `target`, `feedback_review_items.kind`·`sections`·`weekly_sections`·reason `NUMBER_MISMATCH`, `user_profiles.weekly_report_notification_receive DEFAULT true`. 번호는 작성 시점 dev 마지막 다음으로 다시 확인한다 (server/src/main/resources/db/migration/V42__ai_report.sql)
 - [ ] T005 [P] V42 migration 테스트(embedded PostgreSQL): 기존 010 결과 행이 `SENTENCES_V1`로 채워짐, `SECTIONS_V1`에 문장이 있으면 CHECK 실패, `weekly_reports` (user, week) 중복 실패, `ai_sections`와 상태 CHECK, 요청 삭제 시 주간 표본 항목 삭제, users 삭제 cascade. 마지막 번호를 숫자로 검사하는 기존 migration 테스트가 있으면 함께 고친다 (server/src/test/java/com/learnrun/feedback/weekly/AiReportMigrationTest.java)
 - [ ] T006 [P] port 변경: `ResponseFormat`에 `JSON_SECTIONS`·`JSON_WEEKLY`, `RenderedPrompt.maxOutputTokens`, `ProviderOutput`을 sealed interface(`Sentences`·`Sections`·`Weekly`)로 바꾸고 010 호출부(`FeedbackOutputValidator`·`FeedbackWorker`·`PromptTemplateRegistry`·테스트)를 함께 고친다. `feedback-v1`은 `JSON_SENTENCES`·1000 (server/src/main/java/com/learnrun/feedback/port/)
 - [ ] T007 provider 계약 테스트를 세 형식으로 매개변수화: 형식별 파싱 실패 시 `parsed=null`, `Sections.keys`가 실제 키 집합, 주간 `picks` 없음/`worst` 없음 구분, `max_output_tokens`가 prompt 값 (server/src/test/java/com/learnrun/feedback/port/FeedbackProviderContractTest.java, server/src/test/java/com/learnrun/feedback/adapter/ProviderOutputParserTest.java)
@@ -89,7 +89,7 @@
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T032 [P] [US2] `WeeklySummaryCalculator` 테스트: 대상 run(무효 측정 제외, 결과 미측정 측정 제외, 짧은 보관 run 포함, 인터벌 포함)의 횟수·`tracking.distanceMeters` 합·`movingMs` 합, `weekly_run_guides` 완료 수·빈도로 목표 달성, 가이드 행 없으면 `NOT_APPLICABLE`, 지지난주 없음 `previous=null`, 주 중간 빈도 변경 시 그 주 월요일 빈도 (server/src/test/java/com/learnrun/feedback/weekly/summary/WeeklySummaryCalculatorTest.java)
+- [ ] T032 [P] [US2] `WeeklySummaryCalculator` 테스트: 대상 run(무효 측정 제외, 결과 미측정 측정 제외, 짧은 보관 run 포함, 인터벌 포함)의 횟수·`tracking.distanceMeters` 합·`movingMs` 합, `weekly_run_guides` 완료 수·빈도로 목표 달성, 가이드 행 없거나 대상 run이 모두 측정이면 `NOT_APPLICABLE`, 지지난주 없음 `previous=null`, 주 중간 빈도 변경 시 그 주 월요일 빈도 (server/src/test/java/com/learnrun/feedback/weekly/summary/WeeklySummaryCalculatorTest.java)
 - [ ] T033 [P] [US2] `ReviewPicker` 테스트: spec FR-017 규칙 전부(통과 중 최고, 동점 이동 시간→늦게 시작, 통과 없음, 실패 중 최저, 실패 없으면 피로 신호 중 최저, 그다음 최저, 인터벌은 빠른 구간 평균 달성률, 판정 없는 run·판정 불가 인터벌 제외, 후보 1개 `ONLY`, 0개 빈 목록) (server/src/test/java/com/learnrun/feedback/weekly/summary/ReviewPickerTest.java)
 - [ ] T034 [P] [US2] 주간 입력 계약 테스트: 직렬화 key 집합이 `weekly-input-items-v1.json`과 같음, 날짜·요일 단어·UUID·ISO 날짜·좌표·이메일·전화번호 패턴이 입력과 fake가 받은 prompt에 0건, run 16개면 줄 14개·`omittedRunCount=2`이고 짚어보기 run이 줄에 반드시 포함, 워치 없는 run은 심박 null, 인터벌 run은 페이스 흐름 값 null (server/src/test/java/com/learnrun/feedback/weekly/input/WeeklyReportInputContractTest.java)
 - [ ] T035 [P] [US2] 주간 검사 표본 테스트: 섹션 구성(`worst` 있어야 하는데 없음·없어야 하는데 있음·picks 없어야 하는데 있음) `SECTION_MISMATCH`, 문장 수 범위 밖 `FORMAT`, 91자·701자, "13km" `NUMBER_MISMATCH`와 "12.4km"·"1시간 18분"·"1회 더" 통과, `previous=null`에 "지난주보다" `COMPARISON_WITHOUT_BASE`, 워치 없는데 "심박" `HEART_RATE_WITHOUT_WATCH`, 빈도 3에 "4번" / 배치에 없는 "인터벌" / 추천 MAINTENANCE에 "첫 러닝부터 기록 도전" `PLAN_MISMATCH`, "무릎 염증" 코치 규칙 탈락 (server/src/test/java/com/learnrun/feedback/weekly/validation/WeeklyOutputValidatorTest.java)
@@ -131,15 +131,15 @@
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T058 [P] [US3] 주간 worker 재시도 테스트: 5xx 세 번 `FAILED`·`attempts=3`, timeout 세 번 `TIMED_OUT`, 5xx 후 OK `GENERATED`, 4xx·검사 탈락 재시도 없음, 다음 시도 예정이 사용자 zone 09:00을 넘으면 시도하지 않고 마지막 실패로 종료, lease 만료 복구 (server/src/test/java/com/learnrun/feedback/weekly/application/WeeklyReportWorkerRetryTest.java)
-- [ ] T059 [P] [US3] 늦은 run 통합 테스트(시계 고정): 수요일 추가 → 목요일 03:05 `regenerated_count=1`·수치 갱신·`included_run_ids` 갱신·요청 `generation=1`·`notify_state` 그대로, 두 번째 늦은 run 다시 만들지 않음, 주 끝 8일 뒤 run 다시 만들지 않음, 리포트 없던 주에 화요일 run → 처음 생성, 감춘 리포트 다시 만들지 않음, 같은 날 두 번째 tick은 확인하지 않음(`last_checked_on`) (server/src/test/java/com/learnrun/feedback/weekly/application/WeeklyLateRunIntegrationTest.java)
+- [ ] T058 [P] [US3] 주간 worker 재시도 테스트: 5xx 세 번 `FAILED`·`attempts=3`, timeout 세 번 `TIMED_OUT`, 5xx 후 OK `GENERATED`, 4xx·검사 탈락 재시도 없음, 다음 시도 예정이 `deadline_at`을 넘으면 시도하지 않고 마지막 실패로 종료, 월요일 03:05 생성은 마감 09:00·화요일 10:00 생성은 마감 10:30, lease 만료 복구 (server/src/test/java/com/learnrun/feedback/weekly/application/WeeklyReportWorkerRetryTest.java)
+- [ ] T059 [P] [US3] 늦은 run 통합 테스트(시계 고정): 수요일 추가 → 목요일 03:05 `regenerated_count=1`·수치 갱신·`included_run_ids` 갱신·요청 `generation=1`·`notify_state` 그대로, 두 번째 늦은 run 다시 만들지 않음, 주 끝 8일 뒤 run 다시 만들지 않음, 리포트 없던 주에 화요일 run → 매일 03:00을 기다리지 않고 다음 tick에 처음 생성, 철회 상태면 다시 만들지 않음, 감춘 리포트 다시 만들지 않음, 같은 날 두 번째 tick은 확인하지 않음(`last_checked_on`) (server/src/test/java/com/learnrun/feedback/weekly/application/WeeklyLateRunIntegrationTest.java)
 - [ ] T060 [P] [US3] 동시 실행 테스트: scheduler 두 인스턴스가 같은 tick에 같은 사용자를 처리해도 리포트 1행·요청 1행, worker 두 개가 같은 요청을 집지 않음, 서버 재시작(lease 남은 행) 뒤 중복 없음 (server/src/test/java/com/learnrun/feedback/weekly/application/WeeklyReportConcurrencyIntegrationTest.java)
 - [ ] T061 [P] [US3] 상세 화면 테스트: `hasLaterRuns=true`면 집계 기준 시각과 "이후 들어온 러닝은 이 리포트에 없어요", `FAILED`·`TIMED_OUT`·`REJECTED` 모두 AI 자리 없음·오류 문구 없음 (android/feature/records/src/test/kotlin/com/learnrun/feature/records/weekly/WeeklyReportLateNoticeTest.kt)
 
 ### Implementation for User Story 3
 
-- [ ] T062 [US3] `WeeklyReportWorker`에 재시도 추가: 대상은 timeout·네트워크·5xx·429뿐, 최대 3회, 간격 1분·5분(429는 `Retry-After` 우선), 요청 `deadline_at`(그날 zone 09:00) 넘으면 중단, lease 만료는 실패 1회. T058 통과 (server/src/main/java/com/learnrun/feedback/weekly/application/WeeklyReportWorker.java)
-- [ ] T063 [US3] 매일 확인과 다시 만들기 구현: scheduler가 zone 기준 오늘 03:00 뒤 `last_checked_on < 오늘`인 리포트를 훑어 7일 안·`regenerated_count < 1`·`HIDDEN` 아님·새 대상 run 있음이면 `WeeklyReportService.regenerate`(수치·카드 다시 계산, 새 요청 `generation=1`, 동의·중지 다시 판정), 없던 주는 `createIfAbsent`. T059·T060 통과 (server/src/main/java/com/learnrun/feedback/weekly/schedule/WeeklyReportScheduler.java, server/src/main/java/com/learnrun/feedback/weekly/application/WeeklyReportService.java)
+- [ ] T062 [US3] `WeeklyReportWorker`에 재시도 추가: 대상은 timeout·네트워크·5xx·429뿐, 최대 3회, 간격 1분·5분(429는 `Retry-After` 우선), 요청 `deadline_at`(`max(만든 날 zone 09:00, 만든 시각 + attempt-window)`) 넘으면 중단, lease 만료는 실패 1회. T058 통과 (server/src/main/java/com/learnrun/feedback/weekly/application/WeeklyReportWorker.java)
+- [ ] T063 [US3] 매일 확인과 다시 만들기 구현: scheduler가 zone 기준 오늘 03:00 뒤 `last_checked_on < 오늘`인 리포트를 훑어 7일 안·`regenerated_count < 1`·`HIDDEN` 아님·현재 문구 버전 동의 있음·새 대상 run 있음이면 `WeeklyReportService.regenerate`(수치·카드 다시 계산, 새 요청 `generation=1`, 동의·중지 다시 판정), 없던 주는 `createIfAbsent`. T059·T060 통과 (server/src/main/java/com/learnrun/feedback/weekly/schedule/WeeklyReportScheduler.java, server/src/main/java/com/learnrun/feedback/weekly/application/WeeklyReportService.java)
 - [ ] T064 [US3] 상세에 집계 기준 시각과 늦은 run 안내를 그림. T061 통과 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/weekly/WeeklyReportDetailScreen.kt)
 
 **Checkpoint**: 실패·늦은 run에도 수치는 011과 같고 리포트는 사용자·주당 하나다.
@@ -162,13 +162,14 @@
 
 ### Implementation for User Story 4
 
-- [ ] T070 [US4] 서버 프로필 선택 필드 `weeklyReportNotificationReceive` 추가(001 Profile 1.4.0): `ProfileFields`·`ProfileService` 병합·patch. T065 통과 (server/src/main/java/com/learnrun/profile/ProfileFields.java, ProfileService.java)
+- [ ] T070 [US4] 서버 프로필 선택 필드 `weeklyReportNotificationReceive` 추가(001 공통 계약 1.5.0): `ProfileFields`·`ProfileService` 병합·patch. T065 통과 (server/src/main/java/com/learnrun/profile/ProfileFields.java, ProfileService.java)
 - [ ] T071 [US4] `friends/push`에 `PushMessage` interface를 두고 `FriendPushMessage`가 구현, `FcmSender.send(PushMessage)`로 일반화, 주간용 `WeeklyReportPushPublisher` bean을 `FriendPushConfig`와 같은 조건(fcm·credential)으로 등록하고 아니면 로그 구현. T066 통과 (server/src/main/java/com/learnrun/friends/push/PushMessage.java, FcmSender.java, server/src/main/java/com/learnrun/friends/notify/FriendPushConfig.java)
 - [ ] T072 [US4] `WeeklyReportPushMessage`(collapse `weekly_report`, ttl 12시간, high)와 `WeeklyReportNotifier`(notify-tick마다 `WAITING` 리포트, zone 기준 09:00/즉시/21:00 규칙, 발송 직전 토글 확인, 상태 저장 후 커밋 뒤 발송) 구현. T067 통과 (server/src/main/java/com/learnrun/feedback/weekly/notify/)
 - [ ] T073 [P] [US4] 앱 프로필에 `weeklyReportNotificationReceive` 추가: Room 열(T014)·DTO·`ProfileRepositoryImpl` 병합·`ProfilePatch` 필드 (android/core/data/src/main/kotlin/com/learnrun/core/data/network/dto/AccountDtos.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/repository/ProfileRepositoryImpl.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/)
 - [ ] T074 [US4] `WeeklyReportPushHandler`·`WeeklyReportNotificationPublisher`(채널 `weekly_report`, 문구 "지난주 리포트가 나왔어요", PendingIntent extra) 구현과 `LearnRunMessagingService` 분기 추가. T068 통과 (android/core/data/src/main/kotlin/com/learnrun/core/data/weeklyreport/, android/app/src/main/kotlin/com/learnrun/app/push/LearnRunMessagingService.kt)
 - [ ] T075 [US4] `MainActivity`가 `destination=weekly_report` extra를 `openWeeklyReportSignal(weekStart)`로 올리고 `LearnRunNavHost`가 상세로 이동 (android/app/src/main/kotlin/com/learnrun/app/MainActivity.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 - [ ] T076 [US4] 설정 `SettingsItem.WEEKLY_REPORT` 토글을 알림 그룹 012 항목 아래 추가, 014 `FriendSettingsViewModel`처럼 프로필 patch로 저장, 권한 없음 안내. T069 통과 (android/app/src/main/kotlin/com/learnrun/app/settings/SettingsScreen.kt, SettingsSummaryViewModel.kt)
+- [ ] T099 [US4] 001 공통 계약을 1.5.0으로 올림: `contracts/openapi.yaml` 버전·변경 이력에 "1.5.0(018) UserProfile 선택 필드 weeklyReportNotificationReceive"와 필드 정의, `data-model.md` 프로필 표에 `weeklyReportNotificationReceive` 행(서버 열 `weekly_report_notification_receive boolean NOT NULL DEFAULT true`, 1.4.0 클라이언트가 보내지 않으면 유지) 추가 (specs/001-foundation/contracts/openapi.yaml, specs/001-foundation/data-model.md)
 
 **Checkpoint**: 알림이 조건대로 한 번 오고 누르면 상세가 열린다. 토글은 다른 기기와 같다.
 
@@ -250,13 +251,13 @@
 
 ### 같은 파일을 건드리는 phase
 
-`FeedbackWorker`·`PromptTemplateRegistry`(US1·US2), `WeeklyReportWorker`·`WeeklyReportScheduler`(US2·US3·US5·US6), `LearnRunNavHost`(US2·US4), `FeedbackRetentionJob`(US5·US6)는 phase MR을 차례로 머지한다(동시에 열지 않는다).
+`FeedbackWorker`·`PromptTemplateRegistry`(US1·US2), `WeeklyReportWorker`·`WeeklyReportScheduler`(US2·US3·US5·US6), `LearnRunNavHost`(US2·US4), `specs/001-foundation/*`(US4 T099·US5 T085), `FeedbackRetentionJob`(US5·US6)는 phase MR을 차례로 머지한다(동시에 열지 않는다).
 
 ### 다른 spec 연동(통합 때 확인할 것)
 
-- **001 Profile 1.4.0**: `weeklyReportNotificationReceive` 선택 필드를 더한다(T070·T073). 001 data-model 프로필 절과 contracts 버전 표기를 001 담당과 맞춘다.
-- **001 FR-031 표**: T085에서 행 두 개를 더한다(spec FR-035가 요구).
-- **001 동의 문구**: 버전을 올리지 않는다(FR-023). `weekly-input-items-v1.json`의 `consentBasis`로 근거를 남긴다.
+- **001 공통 계약 1.5.0**: `weeklyReportNotificationReceive` 선택 필드를 더한다(T070·T073). 001은 2026-11-03에 이미 1.4.0(002 weeklyFrequency)이라 다음 minor인 1.5.0을 쓴다. 001 data-model·contracts 수정은 T099다(001 담당 승인).
+- **001 FR-031 표**: T085에서 행 두 개를 더한다(spec FR-035가 요구, 001 담당 승인 2026-11-05).
+- **001 동의 문구**: 버전을 올리지 않는다(FR-023, 2026-11-05 결정). `weekly-input-items-v1.json`의 `consentBasis`로 근거를 남긴다.
 - **009 결과 화면**: `FixedAiFeedbackContent` 고정 높이 기준을 세 칸으로 바꾼다(T028). 009 스크린샷 테스트 기준이 바뀐다.
 - **010**: `ProviderOutput`이 sealed interface가 되고 `RenderedPrompt`에 필드가 생긴다(T006). `validator-v2`, 활성 템플릿 `report-v1`(T031).
 - **011**: 기록 메인에 진입 줄, 상세 AI 카드 세 칸, 주간 리포트 목록·상세(T029·T056·T057). 서버·앱 거리 합계 공용 사례(T051).

@@ -8,7 +8,7 @@
 
 010의 피드백 생성 경로(trigger → worker → `FeedbackProvider` → 검사 → `feedback_results`)는 그대로 두고 출력 형식만 바꾼다. 새 템플릿 `report-v1`이 "잘한 점 / 아쉬운 점 / 다음엔" 세 칸 JSON을 받고, 결과 행에 형식 버전(`SENTENCES_V1`|`SECTIONS_V1`)과 `sections`를 남긴다. 형식은 외부 호출 시점의 활성 템플릿으로 정하므로 배포 전 문장형 결과는 그대로 보이고, 배포 뒤 처리되는 요청은 세 칸이 된다. 검사는 010 검사기를 칸마다 걸고 칸 구성·한 문장·90자·"아쉬운 점" 모순·"잘한 점" 사실 검사를 더한다. 앱은 009 AI 카드와 011 상세에서 형식 버전을 보고 칸형·문장형을 그린다.
 
-주간 리포트는 `com.learnrun.feedback.weekly`에 새로 둔다. 10분 주기 scheduler가 사용자 시간대(최근 run의 `zone_id`) 기준 월요일 03:00부터 지난주 리포트 행을 사용자·주당 하나 만들고, 서버가 한 주 요약과 짚어보기 run을 계산해 저장한다. 동의가 유효하면 별도 worker가 허용 항목만 담은 `WeeklyReportInput`을 같은 GMS provider(별도 limiter bean)로 보내고, 섹션 구성·숫자 일치·비교·심박·계획 검사를 통과한 AI 글만 붙인다. 실패해도 수치 요약과 카드는 남는다. 매일 03:00 확인으로 주가 끝난 뒤 7일 안에 늦게 들어온 run이 있으면 한 번 다시 만든다. 알림은 014 FCM 경로(`FcmSender`를 `PushMessage`로 일반화)로 사용자 시간대 09:00(늦으면 즉시, 21:00 이후는 생략)에 한 번 보낸다. 설정은 001 프로필 선택 필드 `weeklyReportNotificationReceive`다. 앱은 011에 주간 리포트 목록·상세를 두고 푸시 탭으로 상세를 연다.
+주간 리포트는 `com.learnrun.feedback.weekly`에 새로 둔다. 10분 주기 scheduler가 사용자 시간대(최근 run의 `zone_id`, 2026-11-05 확정) 기준 월요일 03:00부터 지난주 리포트 행을 사용자·주당 하나 만들고, 서버가 한 주 요약과 짚어보기 run을 계산해 저장한다. 동의가 유효하면 별도 worker가 허용 항목만 담은 `WeeklyReportInput`을 같은 GMS provider(별도 limiter bean)로 보내고, 섹션 구성·숫자 일치·비교·심박·계획 검사를 통과한 AI 글만 붙인다. 실패해도 수치 요약과 카드는 남는다. 매일 03:00 확인으로 주가 끝난 뒤 7일 안에 늦게 들어온 run이 있으면 한 번 다시 만들고, 리포트가 없던 주에 늦게 들어온 run은 다음 tick에 처음 만든다. 09:00 뒤에 만든 리포트의 AI 시도 마감은 만든 뒤 30분이다. 알림은 014 FCM 경로(`FcmSender`를 `PushMessage`로 일반화)로 사용자 시간대 09:00(늦으면 즉시, 21:00 이후는 생략)에 한 번 보낸다. 설정은 001 프로필 선택 필드 `weeklyReportNotificationReceive`(001 공통 계약 1.5.0)다. 앱은 011에 주간 리포트 목록·상세를 두고 푸시 탭으로 상세를 연다.
 
 ## Technical Context
 
@@ -32,9 +32,9 @@
 
 ## 지연 위험 (SC-001)
 
-세 칸·칸당 90자로 출력이 010의 두 배 이상이고, `gpt-6-luna`는 추론 토큰이 응답 시간을 좌우한다. 15초 한도 안에 드는지 spec Assumptions대로 plan 단계에서 실측 절차를 정했다([research.md](research.md) R14).
+세 칸·칸당 90자로 출력이 010의 두 배 이상이고, `gpt-6-luna`는 추론 토큰이 응답 시간을 좌우한다. 15초 한도 안에 드는지 spec Assumptions대로 실측 절차를 정했다([research.md](research.md) R14, 2026-11-05 결정).
 
-- Foundational이 끝나면 quickstart Q1로 dev 서버에서 실제 GMS를 20회 불러 `latency_ms` p50·p90을 잰다. 서버 처리 p90 10초 이내면 운영 설정을 `report-v1`로 바꾼다.
+- US1 구현(T021~T029)이 끝나면 quickstart Q1로 로컬 서버에 실제 GMS를 연결해 20회 불러 `latency_ms` p50·p90을 잰다(T030). 서버 처리 p90 10초 이내일 때만 기본값을 `report-v1`로 바꾼다(T031). dev 배포 뒤 T097에서 한 번 더 잰다.
 - 넘으면 한도(15초)가 아니라 출력을 줄인다: 칸당 90자 → 60자(설정) → 프롬프트 지시 축약 → `reasoning-effort=low`(설정, 기본 비움).
 - US1 배포 뒤 SC-001 지표 SQL(010 `metrics.sql`의 `shownOnResultAt - resultOpenedAt`)로 실제 비율을 다시 본다.
 
@@ -45,7 +45,7 @@
 | 원칙·게이트 | 조사 전 | 설계 후 | 근거 |
 | --- | --- | --- | --- |
 | I. 컨텍스트 확인 | PASS | PASS | `AGENTS.md`, `CLAUDE.md`, `docs/conventions/jira.md`, 헌법, `DESIGN.md`, 018 spec, 010 plan 산출물, 014 fcm-messages, dev 코드(feedback·friends/push·profile·Android feedback/report/records/settings/push)를 읽었다. |
-| II. spec·Jira 우선 | PASS | PASS | spec 브랜치의 plan 단계다. 코드·Jira는 건드리지 않는다. spec 해석이 필요한 곳(사용자 시간대 출처, 늦은 run 판정 기준)은 research 결정으로 남겼다. |
+| II. spec·Jira 우선 | PASS | PASS | spec 브랜치의 plan 단계다. 코드·Jira는 건드리지 않는다. spec 해석이 필요한 곳(사용자 시간대 출처, 늦은 run 판정 기준)은 research 결정으로 남겼고, 사용자 시간대·동의 문구 버전 유지·FCM 재사용·어드민 웹 미변경·`report-v1` 전환 조건은 2026-11-05 확정했다. |
 | III. 브랜치·통합 | PASS | PASS | `018-ai-report/spec`에서 문서만 커밋한다. push하지 않는다. |
 | IV. 이름·커밋·MR 단위 | PASS | PASS | tasks phase마다 MR 하나로 나눌 수 있게 했고, phase 제목에 Jira 키 자리를 비워 둔다(`/speckit-jira`가 채운다). |
 | V. 한국 개발자의 글 | PASS | PASS | 설명은 한국어, 타입·경로·enum은 영어 식별자. |

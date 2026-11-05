@@ -27,7 +27,7 @@ CHECK 추가:
 | --- | --- | --- |
 | user_id | uuid FK users ON DELETE CASCADE | PK 일부 |
 | week_start | date | PK 일부. 월요일(`isodow=1`) |
-| zone_id | text | 처음 만들 때의 사용자 시간대(research R4). 알림 시각 계산에 쓴다 |
+| zone_id | text | 처음 만들 때의 사용자 시간대(가장 최근 run의 `zone_id`, research R4). 알림 시각과 요청 `deadline_at` 계산에 쓴다 |
 | summary | jsonb NOT NULL | `WeeklySummary`(아래). 서버 계산 값 |
 | picks | jsonb NOT NULL | `[{role: BEST\|WORST\|ONLY, runId, ordinal, localDate, kind, distanceMeters, verdict}]`. 0~2개 |
 | included_run_ids | uuid[] NOT NULL | 집계에 넣은 run. 늦은 run 판정용(research R5) |
@@ -56,7 +56,7 @@ CHECK: `(ai_sections IS NULL) = (ai_status <> 'GENERATED')`, `(ai_status = 'HIDD
 | runCount | int | 대상 run 수 |
 | distanceMeters | number | `tracking.distanceMeters` 합 |
 | movingMs | long | `tracking.movingMs` 합 |
-| goal | object | `{status: ACHIEVED\|NOT_ACHIEVED\|NOT_APPLICABLE, completed: int?, target: int?}` |
+| goal | object | `{status: ACHIEVED\|NOT_ACHIEVED\|NOT_APPLICABLE, completed: int?, target: int?}`. 가이드 행이 없거나 대상 run이 모두 측정이면 `NOT_APPLICABLE` |
 | previous | object NULL | `{runCount, distanceMeters, movingMs}` 지지난주 값. 대상 run이 없으면 null |
 
 차이는 앱이 `summary - previous`로 계산해 보이고, 서버 숫자 일치 검사도 같은 식으로 허용 숫자를 만든다.
@@ -87,7 +87,7 @@ PENDING → NO_CONSENT | PAUSED (생성 시점 판정)
 | prompt_version, input_items_version, validator_version, coach_rules_version | text NOT NULL | 판정 기준 버전(FR-033) |
 | attempts | int 0~3 | |
 | created_at, first_sent_at, last_sent_at, completed_at | timestamptz | |
-| deadline_at | timestamptz NOT NULL | 그날 사용자 zone 09:00 |
+| deadline_at | timestamptz NOT NULL | `max(만든 날 사용자 zone 09:00, 요청을 만든 시각 + 30분)`(spec FR-026, research R10) |
 | latency_ms, lease_until, next_attempt_at, failure_reason | | 010과 같음 |
 | validation, raw_response | jsonb, text NULL | 정리 대상 |
 | provider_name, provider_model | text | |
@@ -107,11 +107,11 @@ PENDING → NO_CONSENT | PAUSED (생성 시점 판정)
 | plan | `currentStage`, `isTopStage`, `weeklyFrequency`, `slotKinds[]`(기본 배치 순서), `lastRecommendationKind` |
 | experience | 러닝 경험 |
 
-## 5. 주간 리포트 알림 설정 — `user_profiles` 열
+## 5. 주간 리포트 알림 설정 — `user_profiles` 열 (001 공통 계약 1.5.0)
 
 | 열 | 타입 | 규칙 |
 | --- | --- | --- |
-| weekly_report_notification_receive | boolean NOT NULL DEFAULT true | 001 Profile 선택 필드 `weeklyReportNotificationReceive`. 012 `notification_settings`와 따로 둔다 |
+| weekly_report_notification_receive | boolean NOT NULL DEFAULT true | 001 Profile 1.5.0 선택 필드 `weeklyReportNotificationReceive`. 012 `notification_settings`와 따로 둔다 |
 
 앱 Room `user_profiles`에도 같은 열을 더한다.
 
@@ -121,7 +121,7 @@ PENDING → NO_CONSENT | PAUSED (생성 시점 판정)
 | --- | --- |
 | feedback_settings | `weekly_generation_enabled boolean NOT NULL DEFAULT true` |
 | feedback_settings_history | `target text NOT NULL DEFAULT 'RUN_REPORT' CHECK (target IN ('RUN_REPORT','WEEKLY_REPORT'))` |
-| feedback_review_items | `kind text NOT NULL DEFAULT 'RUN_REPORT'`, `weekly_sections jsonb NULL`(주간 표본의 AI 글 복사본). reason에 `NUMBER_MISMATCH` 추가 |
+| feedback_review_items | `kind text NOT NULL DEFAULT 'RUN_REPORT'`, `sections jsonb NULL`(세 칸 러닝 리포트 표본의 칸 복사본), `weekly_sections jsonb NULL`(주간 표본의 AI 글 복사본). reason에 `NUMBER_MISMATCH` 추가 |
 | weekly_report_review_links (새 표) | `review_item_id` FK review_items CASCADE, `request_id` FK weekly_report_requests CASCADE |
 
 주간 요청 삭제 때 표본 항목을 지우는 trigger를 010 `feedback_requests_delete_review_items`와 같은 모양으로 둔다.

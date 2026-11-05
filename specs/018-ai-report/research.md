@@ -51,12 +51,12 @@
 
 ## R4. 주간 리포트 생성 시각과 사용자 시간대
 
-**결정**
+**결정** (사용자 시간대 출처는 2026-11-05 확정)
 
-- 서버에는 사용자 프로필 시간대 열이 없다. 사용자 시간대는 **그 사용자의 가장 최근 run(`runs.started_at` 최대)의 `zone_id`**로 정한다. spec의 "사용자 프로필 시간대"를 서버가 알 수 있는 마지막 기기 시간대로 읽는다.
+- 서버에는 사용자 프로필 시간대 열이 없다. 사용자 시간대는 **그 사용자의 가장 최근 run(`runs.started_at` 최대)의 `zone_id`**로 정한다. spec FR-011·Edge Cases의 "사용자 시간대"가 이 값이다.
 - `WeeklyReportScheduler`가 10분마다(`learnrun.feedback.weekly.tick=10m`) 돈다. 사용자별로 지금 시각을 그 zone으로 바꿔 아래 둘을 본다.
-  1. **새 주 생성**: 그 zone 기준 이번 주 월요일 03:00이 지났고, 지난주(`belonging_week = 이번 주 월요일 - 7일`) 리포트 행이 없으며 리포트 대상 run이 있으면 리포트 행을 만든다.
-  2. **늦은 run 확인(매일 03:00)**: 오늘 03:00이 지났고 그 날 아직 확인하지 않은 리포트(`last_checked_on < 오늘`)에서, 주가 끝난 날(일요일) 다음날부터 7일 안이고 `regenerated_count < 1`인데 포함 run 목록(`included_run_ids`)에 없는 대상 run이 있으면 다시 만든다(FR-013). 리포트가 없던 주에 7일 안에 대상 run이 생기면 1번처럼 처음 만든다(US3-5).
+  1. **새 주 생성**: 그 zone 기준 이번 주 월요일 03:00이 지났고, 지난주(`belonging_week = 이번 주 월요일 - 7일`) 리포트 행이 없으며 리포트 대상 run이 있으면 리포트 행을 만든다. tick마다 보므로 리포트가 없던 주에 늦게 들어온 run도 매일 03:00을 기다리지 않고 10분 안에 처음 만든다(spec FR-013, US3-5, US4-6). 이번 주 월요일 03:00 ~ 다음 주 월요일 03:00이 곧 주가 끝난 뒤 7일 창이다.
+  2. **늦은 run 확인(매일 03:00)**: 오늘 03:00이 지났고 그 날 아직 확인하지 않은 리포트(`last_checked_on < 오늘`)에서, 주가 끝난 날(일요일) 다음날부터 7일 안이고 `regenerated_count < 1`인데 포함 run 목록(`included_run_ids`)에 없는 대상 run이 있으면 다시 만든다(FR-013). 이때 현재 `AI_FEEDBACK` 동의가 현재 문구 버전이 아니면 다시 만들지 않는다(R11과 같은 기준). 리포트가 없던 주는 2번이 아니라 1번이 처리한다.
 - 대상 사용자 후보는 `runs_user_belonging_week_idx`로 "지난 14일 안의 소속 주에 run이 있는 사용자"만 훑는다.
 - 소속 주는 run에 저장된 `belonging_week`를 쓰고 다시 계산하지 않는다(spec Edge Cases 첫 줄).
 
@@ -64,7 +64,9 @@
 
 **대안**: (a) 001 프로필에 `zoneId` 필드 추가 — 001 계약 변경과 앱 업데이트가 필요하고 기기 시간대 변경 감지까지 만들어야 한다. 범위가 커서 뺐다. (b) 004 `weekly_run_guides.zone_id` — 스테이지 상태가 없는 사용자(첫 측정만 한 주)는 행이 없다.
 
-**확인 필요**: 해외 여행 중 run을 하면 다음 리포트가 그 시간대 기준으로 나간다. spec Edge Cases("시간대를 바꿔 월요일 03:00이 늦게 오면 그만큼 늦게")와 같은 동작이라 그대로 둔다.
+**결정됨(2026-11-05)**: 해외 여행 중 run을 하면 다음 리포트가 그 시간대 기준으로 나간다. spec Edge Cases("시간대를 바꿔 월요일 03:00이 늦게 오면 그만큼 늦게")와 같은 동작이라 그대로 둔다.
+
+**리포트 행의 `zone_id`**: 처음 만들 때 정한 zone을 행에 남기고 알림 시각(R12)과 시도 마감(R10)은 이 값으로 계산한다. 매일 늦은 run 확인은 tick 시점에 다시 구한 zone을 쓴다.
 
 ## R5. 리포트 대상 run과 늦은 run 판정
 
@@ -84,7 +86,7 @@
 | 횟수 | 대상 run 수 | — |
 | 총 거리 | 대상 run `tracking.distanceMeters` 합 | 011 `completed_records`의 `distance_meters` 합(011 FR-008)과 같은 필드 |
 | 총 이동 시간 | 대상 run `tracking.movingMs` 합 | 011 상세 이동 시간과 같은 필드 |
-| 목표 달성 | `weekly_run_guides(user, week).completed_runs`와 `weekly_frequency` | 004 완료 수, 012 FR-009(그 주 월요일 빈도). 행이 없으면 `NOT_APPLICABLE` |
+| 목표 달성 | `weekly_run_guides(user, week).completed_runs`와 `weekly_frequency` | 004 완료 수, 012 FR-009(그 주 월요일 빈도). 행이 없거나 대상 run이 모두 측정(첫 측정·재측정)이면 `NOT_APPLICABLE`(spec Edge Cases) |
 | 지지난주 대비 | 지지난주 대상 run으로 같은 세 값을 구해 차이 | 지지난주 대상 run이 없으면 `previous=null`(화면 "비교할 지난 기록이 없어요") |
 
 - 화면 표기(`12.4km`, `1시간 18분`)는 앱이 001 표기 규칙으로 만든다. 숫자 일치 검사(R9)는 서버가 같은 표기 규칙으로 만든 허용 문자열 집합을 쓴다.
@@ -103,8 +105,8 @@
 - `WeeklyReportInput` record를 허용 필드만으로 만든다. 날짜·요일·run id·좌표·이름·닉네임·연락처·계정 식별자를 담을 필드가 없다. run은 그 주 안 순번(`ordinal`, 시작 시각 순 1부터)으로만 가리킨다.
 - 러닝별 줄(`WeeklyRunLine`)은 짚어보기 run과 최근 run을 합쳐 14개까지다. 나머지는 수치 요약에만 들어간다.
 - 짚어보기 run에는 010 `FeedbackInput`을 그대로 붙인다(`FeedbackInputAssembler` 재사용). `FeedbackInput`은 이미 날짜 없는 허용 목록이다.
-- 항목 목록 파일 `weekly-input-items-v1.json`을 두고, 각 항목이 001 `AI_FEEDBACK` 동의 문구 1.1.0이 설명하는 항목(심박수·페이스·달린 시간·거리·체감 강도·통증 부위)의 묶음 값이거나 건강 정보가 아닌 값(종류·판정·스테이지·횟수)인지 `consentBasis` 칸에 적는다. `InputItemsVersionGuard`처럼 기동 때 동의 문구 버전과 맞지 않으면 주간 생성만 멈춘다(FR-023).
-- 동의 문구 버전은 올리지 않는다(spec Clarifications 2026-11-05).
+- 항목 목록 파일 `weekly-input-items-v1.json`을 두고, 각 항목이 010 `feedback-input-items`(010 FR-005·FR-006, 001 `AI_FEEDBACK` 동의 문구 1.1.0과 맞춘 목록)의 어느 항목을 묶은 값인지, 또는 건강 정보가 아닌 값(종류·판정·스테이지·횟수)인지 `consentBasis` 칸에 적는다. 010 목록에 없는 건강 항목은 넣지 않는다(spec FR-023). `InputItemsVersionGuard`처럼 기동 때 동의 문구 버전과 맞지 않으면 주간 생성만 멈춘다(FR-023).
+- 동의 문구 버전은 올리지 않는다(spec FR-023, 2026-11-05 결정).
 
 ## R9. 주간 리포트 출력과 검사
 
@@ -134,7 +136,7 @@
 **결정**
 
 - 요청 표 `weekly_report_requests`는 리포트 생성 회차마다 한 행(`generation` 0=처음, 1=다시 만들기)이고 `(report_id, generation)` unique다. worker는 010과 같은 `FOR UPDATE SKIP LOCKED` + lease 방식이다(별도 클래스 `WeeklyReportWorker`, 010 `FeedbackWorker`는 고치지 않는다).
-- 시도는 처음 포함 최대 3회, 재시도 대상은 timeout·네트워크·5xx·429뿐이다(FR-026). 시도별 timeout 60초(배치라 15초 한도가 없다), 재시도 간격 1분·5분. 다음 시도 예정 시각이 그날 사용자 시간대 09:00을 넘으면 시도하지 않고 마지막 실패 상태로 끝낸다.
+- 시도는 처음 포함 최대 3회, 재시도 대상은 timeout·네트워크·5xx·429뿐이다(FR-026). 시도별 timeout 60초(배치라 15초 한도가 없다), 재시도 간격 1분·5분. 요청의 `deadline_at`은 `max(만든 날 사용자 zone 09:00, 만든 시각 + 30분)`이다(spec FR-026, 설정 `attempt-window`). 월요일 03:00대에 만든 리포트는 09:00, 09:00 뒤에 처음 만들거나 다시 만든 리포트는 30분 뒤가 마감이다. 다음 시도 예정 시각이 `deadline_at`을 넘으면 시도하지 않고 마지막 실패 상태로 끝낸다.
 - 모두 timeout이면 `TIMED_OUT`, 그 밖은 `FAILED`와 사유를 남긴다.
 
 **GMS 호출량**: 010과 같은 GMS endpoint·모델·credential을 쓰되 주간용 provider bean은 동시 실행 1, 초당 1회 limiter를 따로 둔다. 월요일 03:00~09:00은 러닝이 적은 시간대라 010 결과 화면 경로와 겹치는 일이 드물고, 겹쳐도 010 limiter는 그대로라 러닝 리포트 지연이 늘지 않는다. 한 건 20초로 잡아도 6시간에 1,000건 넘게 처리한다.
@@ -154,8 +156,8 @@
 
 **결정**
 
-- 설정 값은 001 `user_profiles.weekly_report_notification_receive boolean NOT NULL DEFAULT true`로 둔다. 014 `friendNotificationReceive`와 같은 방식(프로필 1.x 선택 필드, `PATCH /me/profile`, 앱 Room `user_profiles` 열)이다. 기록 초기화는 `user_profiles` 행을 지우고 기본값으로 다시 넣으므로 자동으로 기본값(켜짐)이 된다(FR-035).
-- 발송은 014 FCM 경로를 같이 쓴다. `FcmSender`가 `FriendPushMessage`에 묶여 있으므로 `friends/push`에 `PushMessage` interface(`recipientId`, `data(Instant)`, `priority`, `ttl`, `collapseKey`)를 두고 `FriendPushMessage`와 새 `WeeklyReportPushMessage`가 구현한다. token 관리·무효 token 삭제·재시도는 그대로다. FCM credential도 `learnrun.friends.push.*`를 같이 쓴다.
+- 설정 값은 001 `user_profiles.weekly_report_notification_receive boolean NOT NULL DEFAULT true`로 둔다. 014 `friendNotificationReceive`와 같은 방식(001 공통 계약 1.5.0 선택 필드 — 001 계약은 2026-11-03 002 개정으로 이미 1.4.0이다, `PATCH /me/profile`, 앱 Room `user_profiles` 열)이다. 기록 초기화는 `user_profiles` 행을 지우고 기본값으로 다시 넣으므로 자동으로 기본값(켜짐)이 된다(FR-035).
+- 발송은 014 FCM 경로를 같이 쓴다(2026-11-05 확정). `FcmSender`가 `FriendPushMessage`에 묶여 있으므로 `friends/push`에 `PushMessage` interface(`recipientId`, `data(Instant)`, `priority`, `ttl`, `collapseKey`)를 두고 `FriendPushMessage`와 새 `WeeklyReportPushMessage`가 구현한다. token 관리·무효 token 삭제·재시도는 그대로다. FCM credential도 `learnrun.friends.push.*`를 같이 쓴다.
 - payload(data-only): `schema=1`, `type=WEEKLY_REPORT_READY`, `sentAt`, `accountHint`, `phraseKey=weekly_report.ready`, `weekStart`(ISO 날짜). 건강 정보·숫자는 넣지 않는다. 문구는 앱이 `phraseKey`로 고른다("지난주 리포트가 나왔어요").
 - `WeeklyReportNotifier`가 5분마다 `notified_at IS NULL AND notify_state='WAITING'`인 리포트를 본다. 처음 만든 시각이 사용자 zone 09:00 전이면 09:00 이후에, 뒤면 바로 보낸다. 지금이 그날 21:00 이후면 보내지 않고 `notify_state='SKIPPED_LATE'`다. 보내기 직전에 설정이 꺼져 있으면 `SKIPPED_OFF`다. 다시 만들기는 `notify_state`를 건드리지 않는다.
 - OS 알림 권한은 서버가 모른다. 앱 `WeeklyReportPushHandler`가 014 handler 4단계처럼 `PermissionState.notification`이 허용이 아니면 버리고, 로컬 프로필의 토글이 꺼져 있어도 버린다(다른 기기에서 막 끈 경우).
@@ -179,7 +181,7 @@
 
 **결정**
 
-- Foundational에서 형식만 바꾼 뒤 quickstart 시나리오 Q1로 dev 서버에서 실제 GMS를 20회 부르고 `feedback_requests.latency_ms` p50·p90을 기록한다. 서버 처리 기준 p90이 10초(앱 동기화·polling 여유 5초) 안이어야 운영 설정을 바꾼다.
+- US1 구현(프롬프트·검사·worker, T021~T029)을 마친 뒤 quickstart Q1로 **로컬 서버**에 실제 GMS를 연결해 20회 부르고 `feedback_requests.latency_ms` p50·p90을 기록한다(T030). 서버 처리 기준 p90이 10초(앱 동기화·polling 여유 5초) 이내여야 `report-v1`을 기본값으로 켠다(T031, 2026-11-05 결정). dev 서버 배포 뒤 같은 측정을 한 번 더 한다(T097).
 - 넘으면 spec Assumptions 순서대로 출력 길이를 먼저 줄인다: 칸당 90자 → 60자(`learnrun.feedback.report.max-section-length`) → 프롬프트 지시 축약. 그래도 넘으면 GMS Responses API의 `reasoning.effort=low` 옵션(`learnrun.feedback.gms.reasoning-effort`, 기본 비움)을 켜 본다. 15초 한도는 바꾸지 않는다.
 - 측정 결과는 `verification.md`에 남긴다.
 
@@ -190,6 +192,7 @@
 | 러닝 리포트 칸당 길이 | `learnrun.feedback.report.max-section-length` | 90 |
 | 주간 생성 시작·매일 확인 | `learnrun.feedback.weekly.generate-at` | `03:00` |
 | 주간 완료 목표·시도 마감 | `learnrun.feedback.weekly.deadline-at` | `09:00` |
+| 09:00 뒤에 만든 리포트의 시도 시간 | `learnrun.feedback.weekly.attempt-window` | 30m |
 | 알림 발송·마지막 발송 | `learnrun.feedback.weekly.notify-at`·`notify-until` | `09:00`·`21:00` |
 | 늦은 run 반영 기간·다시 만들기 횟수 | `learnrun.feedback.weekly.late-window`·`max-regenerations` | `7d`·1 |
 | 시도 수·시도별 timeout | `learnrun.feedback.weekly.max-attempts`·`gms-timeout` | 3·60s |
@@ -200,10 +203,10 @@
 
 ## R16. 운영자 기능(FR-027·FR-033)
 
-**결정**
+**결정** (어드민 웹 변경 없음은 2026-11-05 확정)
 
 - 일시 중지: `feedback_settings`에 `weekly_generation_enabled boolean NOT NULL DEFAULT true`를 더하고, 이력 표에 `target`(`RUN_REPORT`|`WEEKLY_REPORT`)을 더한다. `PUT /admin/feedback/settings`가 `weeklyGenerationEnabled`를 받는다. 멈춘 동안 만든 주간 리포트는 AI 상태 `PAUSED`이고 다시 켜도 소급하지 않는다.
-- 표본: `POST /admin/feedback/samples`에 `kind`(`RUN_REPORT` 기본 | `WEEKLY_REPORT`)를 더한다. `feedback_review_items`에 `kind`와 주간 섹션 복사본(`weekly_sections`)을 더하고, 주간 요청과의 대응은 `weekly_report_review_links`에 둔다. 감추면 `weekly_reports.ai_status='HIDDEN'`이고 AI 글만 비운다.
+- 표본: `POST /admin/feedback/samples`에 `kind`(`RUN_REPORT` 기본 | `WEEKLY_REPORT`)를 더한다. `feedback_review_items`에 `kind`, 러닝 리포트 세 칸 복사본(`sections`), 주간 섹션 복사본(`weekly_sections`)을 더하고, 주간 요청과의 대응은 `weekly_report_review_links`에 둔다. 감추면 `weekly_reports.ai_status='HIDDEN'`이고 AI 글만 비운다.
 - 어드민 웹(016 `web/`)은 고치지 않는다. 010 품질 점검도 웹 화면 없이 운영자 API로만 쓰고 있어 같은 방식을 따른다.
 
 ## R17. 앱 구성
