@@ -1,5 +1,7 @@
 package com.learnrun.feedback.weekly.summary;
 
+import com.learnrun.run.CheckIn;
+import com.learnrun.run.FatigueEvaluation;
 import com.learnrun.run.FatigueSignal;
 import com.learnrun.run.FatigueSignalKind;
 import com.learnrun.run.IntervalSource;
@@ -37,6 +39,8 @@ public final class WeeklyRunSamples {
   private boolean fatigue;
   @Nullable private Boolean intervalJudgeable = true;
   private boolean reportPresent = true;
+  @Nullable private CheckIn checkIn;
+  @Nullable private FatigueEvaluation heartRate;
 
   private WeeklyRunSamples() {}
 
@@ -96,6 +100,23 @@ public final class WeeklyRunSamples {
     return this;
   }
 
+  /** 휴대폰+워치 run으로 바꾸고 008 심박 드리프트·과강도 시간을 남긴다. */
+  public WeeklyRunSamples heartRate(double driftPercent, long overloadMs) {
+    mode = RunMode.PHONE_WATCH;
+    heartRate =
+        RunSamples.fatigueEvaluation()
+            .withDecouplingPct(driftPercent)
+            .withOverloadTotalMs(overloadMs);
+    return this;
+  }
+
+  /** 시작 전 체크인. */
+  public WeeklyRunSamples checkIn(boolean pain, int fatigue, String... areas) {
+    checkIn =
+        new CheckIn(pain, null, fatigue, WEEK.atStartOfDay(SEOUL).toInstant(), List.of(areas));
+    return this;
+  }
+
   public WeeklyRunSamples noReport() {
     reportPresent = false;
     return this;
@@ -105,7 +126,7 @@ public final class WeeklyRunSamples {
     LocalDate local = WEEK.plusDays(day);
     Instant startedAt = local.atTime(hour, 0).atZone(SEOUL).toInstant();
     RunStart start =
-        RunSamples.start(kind, startedAt, null, 65.0)
+        RunSamples.start(kind, startedAt, checkIn, 65.0)
             .withMode(mode)
             .withSelectedStageNumber(kind == RunKind.ASSESSMENT ? null : 3);
     Tracking tracking =
@@ -113,6 +134,8 @@ public final class WeeklyRunSamples {
             .withDistanceMeters(distanceMeters)
             .withMovingMs(movingMs)
             .withFatigueSignals(fatigue ? List.of(signal(startedAt)) : List.of())
+            .withGapSplits(List.of(RunSamples.split(0), RunSamples.split(1)))
+            .withFatigueEvaluation(heartRate)
             .withIntervalSummary(kind == RunKind.INTERVAL ? interval() : null);
     Report report =
         reportPresent
