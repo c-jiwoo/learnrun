@@ -22,7 +22,7 @@ Epic: S15P31E104-446
 
 **Purpose**: 주간 리포트 package 뼈대와 설정 값만 만든다.
 
-- [ ] T001 서버 `feedback.weekly` package 하위 구조(schedule·summary·input·validation·application·notify·retention·api)와 `package-info.java` 생성 (server/src/main/java/com/learnrun/feedback/weekly/)
+- [x] T001 서버 `feedback.weekly` package 하위 구조(schedule·summary·input·validation·application·notify·retention·api)와 `package-info.java` 생성 (server/src/main/java/com/learnrun/feedback/weekly/)
 - [ ] T002 [P] `WeeklyReportProperties`(`learnrun.feedback.weekly.*`: generate-at 03:00, deadline-at 09:00, notify-at 09:00, notify-until 21:00, late-window 7d, max-regenerations 1, max-attempts 3, attempt-window 30m, gms-timeout 60s, max-run-lines 14, max-sentence-length 90, max-total-length 700, tick 10m, notify-tick 5m, worker lease 120s, clock-override는 local·test 프로필에서만)와 `learnrun.feedback.report.max-section-length=90` 추가, 범위 밖 값은 바인딩 실패 (server/src/main/java/com/learnrun/feedback/weekly/WeeklyReportProperties.java, server/src/main/resources/application.yml)
 - [ ] T003 [P] Android `core/domain`에 `weeklyreport` 패키지와 `core/data`에 `weeklyreport` 패키지 뼈대, Hilt 모듈 자리 생성 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/weeklyreport/, android/core/data/src/main/kotlin/com/learnrun/core/data/weeklyreport/)
 
