@@ -197,6 +197,12 @@ abstract class GenerateReportRuleSetTask : DefaultTask() {
         linkedMapOf(
             "version" to Kind.VERSION,
             "passRatio" to Kind.RATIO,
+            "judgeStartExcludeMs" to Kind.POSITIVE_LONG,
+            "judgeSmoothingWindows" to Kind.POSITIVE_INT,
+            "judgeSlowToleranceSecPerKm" to Kind.POSITIVE_INT,
+            "collapseWindows" to Kind.POSITIVE_INT,
+            "collapseMarginSecPerKm" to Kind.POSITIVE_INT,
+            "fastHintMarginSecPerKm" to Kind.POSITIVE_INT,
             "recordChallengeRequiresTargetTime" to Kind.BOOLEAN,
             "largeVariationCv" to Kind.RATIO,
             "variationBands.evenBelowCv" to Kind.RATIO,

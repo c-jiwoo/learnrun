@@ -32,6 +32,8 @@ data class PreRunDraft(
     val gpsJumpNoticeShownAt: Instant?,
     val createdAt: Instant,
     val updatedAt: Instant,
+    // 홈에서 고른 기록 도전 단계(004 FR-019). [selectionKind]가 기록 도전일 때만 읽고, null이면 바로 다음 단계 도전이다.
+    val selectionChallengeTarget: Int? = null,
 )
 
 enum class PreRunMode {

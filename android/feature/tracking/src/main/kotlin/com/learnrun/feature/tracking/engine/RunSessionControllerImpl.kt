@@ -187,6 +187,12 @@ class RunSessionControllerImpl
             return DomainResult.Success(Unit)
         }
 
+        override suspend fun setCoachingMuted(muted: Boolean): DomainResult<Unit> {
+            val runner = activeRunner() ?: return validationFailure(ValidationCodes.NOT_ALLOWED, "runSession")
+            runner.onEngine { setCoachingMuted(muted) }
+            return DomainResult.Success(Unit)
+        }
+
         override suspend fun recover(decision: RecoveryDecision): DomainResult<Unit> =
             mutex.withLock {
                 val plan = pendingRecovery ?: return@withLock validationFailure(ValidationCodes.NOT_ALLOWED, "recovery")

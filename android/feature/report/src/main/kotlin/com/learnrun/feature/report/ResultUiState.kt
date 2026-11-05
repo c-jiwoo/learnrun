@@ -1,5 +1,6 @@
 package com.learnrun.feature.report
 
+import com.learnrun.core.designsystem.chart.PaceFlowChartModel
 import com.learnrun.core.designsystem.route.RouteMapData
 import com.learnrun.core.designsystem.route.RouteSample
 import com.learnrun.core.domain.model.Axis
@@ -15,11 +16,13 @@ import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.run.TrackingEndReason
 import com.learnrun.core.domain.report.ReportDetail
 import com.learnrun.core.domain.report.ReportRuleSet
+import com.learnrun.core.domain.report.ReportRules
 import com.learnrun.core.domain.report.ShortRunPolicy
 import com.learnrun.core.domain.report.ShortRunRules
 import com.learnrun.core.domain.report.card.CardContent
 import com.learnrun.core.domain.report.card.CardContentBuilder
 import com.learnrun.core.domain.report.coaching.ReportPhrases
+import com.learnrun.core.domain.report.judge.PaceJudgementChartBuilder
 import com.learnrun.core.domain.report.slot.AiFeedbackSlot
 import com.learnrun.core.domain.report.slot.FatigueSectionModel
 import com.learnrun.core.domain.report.slot.IntervalSectionMapper
@@ -28,6 +31,7 @@ import com.learnrun.core.domain.report.slot.ResultSlot
 import com.learnrun.core.domain.report.slot.SlotModel
 import com.learnrun.core.domain.report.slot.XpBadge
 import com.learnrun.core.domain.watch.HeartRatePolicy
+import com.learnrun.feature.report.charts.toFlowModel
 import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.usecase.MilestoneForRun
 import kotlin.math.floor
@@ -74,6 +78,8 @@ sealed interface ResultUiState {
         // 머리 디오라마에 쓸 달리기 종류·단계·목표. 없으면 섬 없이 하늘만 그린다.
         val hero: ResultHero? = null,
         val heartRateSparse: Boolean = false,
+        // 판정 그래프(FR-041). 판정 값이 있는 기록 도전·기록 유지만 그린다.
+        val paceFlow: PaceFlowChartModel? = null,
     ) : ResultUiState {
         val interval: IntervalSectionModel? get() = slots[ResultSlot.INTERVAL] as? IntervalSectionModel
         val fatigue: FatigueSectionModel? get() = slots[ResultSlot.FATIGUE] as? FatigueSectionModel
@@ -136,9 +142,13 @@ data class SplitEvennessLine(
 
 /** RECORD 축 목표 거리 실측 기록 자리(FR-034~036). */
 sealed interface RecordLine {
+    // [targetMs]는 그 러닝의 목표 기록. 있으면 실측 기록과 비교해 맞았는지 보인다(FR-035).
     data class Measured(
         val movingMs: Long,
-    ) : RecordLine
+        val targetMs: Long? = null,
+    ) : RecordLine {
+        val met: Boolean get() = targetMs == null || movingMs <= targetMs
+    }
 
     data object Calculating : RecordLine
 
@@ -160,7 +170,7 @@ enum class ShortRunNotice {
 data class ResultHeader(
     val verdict: Verdict,
     val isInterval: Boolean,
-    // 일반 기록: "목표 페이스로 달린 시간 N% · 기준 70%"의 N
+    // 일반 기록: "목표 페이스를 지킨 시간 N% · 기준 70%"의 N
     val ratioPercent: Int?,
     // 인터벌: "빠른 구간 평균 달성률 N% · 기준 70%"의 N
     val intervalAchievementPercent: Int?,
@@ -170,6 +180,10 @@ data class ResultHeader(
     // DURATION 축 목표 시간 달성(006 값 복사). 통과와 따로 보인다(FR-007).
     val durationGoalAchieved: Boolean?,
     val shortRun: ShortRunNotice?,
+    // 비율은 기준 이상인데 깊이 가드(5분 평균이 느린 쪽 경계 + 30초 초과)로 실패했다(FR-003). "후반 페이스" 줄을 보인다.
+    val paceCollapsed: Boolean = false,
+    // DISTANCE 축 목표 거리 완료(006 completed). 통과는 목표 양 완료를 전제로 한다(FR-003, 2026-11-05).
+    val distanceGoalAchieved: Boolean? = null,
 )
 
 /** 요약 수치. null이면 "측정 안 됨"(FR-009). */
@@ -245,7 +259,28 @@ object ResultUiStateFactory {
             card = CardContentBuilder.build(record, comparisonText = null),
             hero = hero(record),
             heartRateSparse = HeartRatePolicy.hasSparseSamples(record.tracking.heartRateSamples.orEmpty()),
+            paceFlow = paceFlow(record, rules),
         )
+    }
+
+    // 상태가 다시 나올 때마다(체감 강도·AI 피드백 등) 경로를 다시 훑지 않게 같은 기록이면 앞의 결과를 쓴다.
+    @Volatile
+    private var lastPaceFlow: Pair<Any, PaceFlowChartModel?>? = null
+
+    private fun paceFlow(
+        record: RunRecord,
+        rules: ReportRuleSet,
+    ): PaceFlowChartModel? {
+        val report = record.report ?: return null
+        if (report.inRangeTimeRatio == null) return null
+        val key = listOf(record.id, record.start, record.tracking, report.elevationProfile, report.ruleVersion, rules)
+        lastPaceFlow?.let { (lastKey, model) -> if (lastKey == key) return model }
+        val model =
+            PaceJudgementChartBuilder
+                .build(record.start, record.tracking, report.elevationProfile, ReportRules.from(rules), record.kind, report.ruleVersion)
+                ?.toFlowModel()
+        lastPaceFlow = key to model
+        return model
     }
 
     private fun hero(record: RunRecord): ResultHero {
@@ -332,8 +367,39 @@ object ResultUiStateFactory {
                     null
                 },
             shortRun = shortRun,
+            paceCollapsed = !pending && !isInterval && shortRun == null && paceCollapsed(record, rules),
+            distanceGoalAchieved =
+                if (record.start.axis == Axis.DISTANCE && !isInterval && shortRun == null && record.kind.isStageRun) {
+                    record.tracking.completed
+                } else {
+                    null
+                },
         )
     }
+
+    /**
+     * 깊이 가드 실패. report에 따로 저장하지 않고, 실패인데 목표 양을 채웠고 비율이 기준 이상이며 RECORD 축 실측 기록 조건도 채웠으면
+     * 남는 실패 이유가 깊이 가드뿐이라 그렇게 본다(ReportJudgementEngine 판정 순서). 기록 유지·기록 도전 모두 같은 기준이다(report-1.2.0).
+     */
+    private fun paceCollapsed(
+        record: RunRecord,
+        rules: ReportRuleSet,
+    ): Boolean {
+        val report = record.report ?: return false
+        val ratio = report.inRangeTimeRatio ?: return false
+        if (report.passed != false || ratio < rules.passRatio) return false
+        // 목표 양을 못 채운 실패는 목표 시간·거리 줄이 이유를 보인다.
+        if (record.tracking.completed != true) return false
+        val recordRun = record.kind.isStageRun && record.start.axis == Axis.RECORD && rules.recordChallengeRequiresTargetTime
+        if (!recordRun) return true
+        val measured = report.targetDistanceMeasurement ?: return false
+        val target = targetTimeMs(record) ?: return true
+        return measured.movingMs <= target
+    }
+
+    // RECORD 축 목표 기록. 기록 도전은 도전 목표, 기록 유지는 그 러닝의 목표다(ReportJudgementEngine.recordTimeMet과 같다).
+    private fun targetTimeMs(record: RunRecord): Long? =
+        if (record.kind == RunKind.CHALLENGE) record.start.challengeGoal?.targetTimeMs else record.goalSnapshot.goal?.targetTimeMs
 
     private fun challengeVerdict(status: JudgementStatus): Verdict =
         when (status) {
@@ -357,7 +423,7 @@ object ResultUiStateFactory {
         if (record.start.axis != Axis.RECORD) return null
         val measurement = record.report?.targetDistanceMeasurement
         return when {
-            measurement != null -> RecordLine.Measured(measurement.movingMs)
+            measurement != null -> RecordLine.Measured(measurement.movingMs, targetTimeMs(record))
             pending -> RecordLine.Calculating
             else -> RecordLine.NotReached
         }

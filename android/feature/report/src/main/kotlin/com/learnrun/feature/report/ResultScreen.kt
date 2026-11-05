@@ -40,6 +40,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.learnrun.core.designsystem.chart.PaceFlowChart
+import com.learnrun.core.designsystem.chart.PaceFlowChartModel
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
 import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
@@ -71,6 +73,9 @@ import com.learnrun.core.designsystem.R as DesignR
 /** 결과 화면 블록. 순서는 spec FR-008·contracts/screen-slots.md 그대로다. XP 자리는 판정 줄 안에 있다. */
 enum class ResultBlock {
     HEADER,
+
+    // 판정 그래프(FR-041). 판정 값이 있는 기록 도전·기록 유지만.
+    PACE_FLOW,
     ROUTE,
     SUMMARY,
     INTERVAL,
@@ -295,6 +300,7 @@ private fun ReadyContent(
                 modifier = Modifier.padding(top = spacing.xl),
                 verticalArrangement = Arrangement.spacedBy(spacing.xl),
             ) {
+                state.paceFlow?.let { model -> Block(ResultBlock.PACE_FLOW, cardModifier) { PaceFlowBlock(model) } }
                 Block(ResultBlock.ROUTE, cardModifier) { RouteBlock(state, slots) }
                 Block(ResultBlock.SUMMARY, cardModifier) { SummaryBlock(state.summary) }
                 if (state.heartRateSparse) {
@@ -446,8 +452,8 @@ private fun subtitle(state: ResultUiState.Ready): String? =
     }
 
 /**
- * 판정 카드. 목표 페이스로 달린 시간(인터벌은 빠른 구간 평균 달성률)과 기준, 비율 막대, 판정에 쓴 줄들.
- * 큰 숫자 묶음은 "목표 페이스로 달린 시간 N% · 기준 70%" 한 문장으로 읽힌다.
+ * 판정 카드. 목표 페이스를 지킨 시간(인터벌은 빠른 구간 평균 달성률)과 기준, 비율 막대, 판정에 쓴 줄들.
+ * 큰 숫자 묶음은 "목표 페이스를 지킨 시간 N% · 기준 70%" 한 문장으로 읽힌다.
  */
 @Composable
 private fun VerdictCard(
@@ -467,13 +473,29 @@ private fun VerdictCard(
             ShortRunNotice.NOT_JUDGED -> SectionBody(stringResource(R.string.report_short_not_judged))
             null -> RatioSection(state)
         }
-        val rows = header.splitEvenness != null || header.record != null || header.durationGoalAchieved != null
+        val rows =
+            header.splitEvenness != null || header.record != null || header.durationGoalAchieved != null || header.paceCollapsed ||
+                header.distanceGoalAchieved != null
         if (rows) {
             HorizontalDivider(color = colors.line)
+            if (header.paceCollapsed) {
+                CheckRow(good = false) {
+                    Text(
+                        text = stringResource(R.string.report_pace_collapse_label),
+                        style = LearnRunTheme.typography.label,
+                        color = colors.textPrimary,
+                    )
+                    Text(
+                        text = stringResource(R.string.report_pace_collapse_value),
+                        style = LearnRunTheme.typography.bodySmall,
+                        color = colors.textStrong,
+                    )
+                }
+            }
             header.record?.let { record ->
                 val good =
                     when (record) {
-                        is RecordLine.Measured -> true
+                        is RecordLine.Measured -> record.met
                         RecordLine.Calculating -> null
                         RecordLine.NotReached -> false
                     }
@@ -482,10 +504,32 @@ private fun VerdictCard(
                     Text(
                         text =
                             when (record) {
-                                is RecordLine.Measured -> time.elapsed(record.movingMs)
-                                RecordLine.Calculating -> stringResource(R.string.report_record_calculating)
-                                RecordLine.NotReached -> stringResource(R.string.report_record_not_reached)
+                                is RecordLine.Measured -> {
+                                    record.targetMs?.let {
+                                        stringResource(R.string.report_record_vs_target, time.elapsed(record.movingMs), time.elapsed(it))
+                                    } ?: time.elapsed(record.movingMs)
+                                }
+
+                                RecordLine.Calculating -> {
+                                    stringResource(R.string.report_record_calculating)
+                                }
+
+                                RecordLine.NotReached -> {
+                                    stringResource(R.string.report_record_not_reached)
+                                }
                             },
+                        style = LearnRunTheme.typography.bodySmall,
+                        color = colors.textStrong,
+                    )
+                }
+            }
+            header.distanceGoalAchieved?.let { achieved ->
+                CheckRow(good = achieved) {
+                    Text(
+                        text =
+                            stringResource(
+                                if (achieved) R.string.report_distance_goal_achieved else R.string.report_distance_goal_missed,
+                            ),
                         style = LearnRunTheme.typography.bodySmall,
                         color = colors.textStrong,
                     )
@@ -630,6 +674,19 @@ private fun RouteBlock(
         Box(Modifier.fillMaxWidth().clip(LearnRunTheme.shapes.inset)) {
             slots.routeMap(state.route, Modifier.fillMaxWidth())
         }
+    }
+}
+
+/** 판정 그래프 카드. 판정에 쓴 3분 평균 페이스가 목표 범위 띠 안에 얼마나 있었는지와 추세를 보여 준다. */
+@Composable
+private fun PaceFlowBlock(model: PaceFlowChartModel) {
+    LearnRunCard(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
+        Text(
+            stringResource(R.string.report_pace_flow_title),
+            style = LearnRunTheme.typography.label,
+            color = LearnRunTheme.colors.textPrimary,
+        )
+        PaceFlowChart(model)
     }
 }
 

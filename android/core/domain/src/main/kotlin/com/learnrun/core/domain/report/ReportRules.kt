@@ -1,6 +1,7 @@
 package com.learnrun.core.domain.report
 
 import com.learnrun.core.domain.report.calorie.MetCalorieRules
+import com.learnrun.core.domain.report.judge.JudgementWindowRules
 import com.learnrun.core.domain.report.judge.SplitPaceVariationRules
 
 /**
@@ -12,6 +13,8 @@ data class ReportRules(
     val version: String = DEFAULT_SET.version,
     // 범위 안 시간 비율 통과 기준(FR-003).
     val passRatio: Double = DEFAULT_SET.passRatio,
+    // 판정 창 규칙(FR-001·FR-003). 출발 구간 제외, 이동 평균, 느린 쪽 여유, 깊이 가드.
+    val judgementWindow: JudgementWindowRules = windowRulesOf(DEFAULT_SET),
     // RECORD 축 기록 도전은 실측 기록이 목표 기록 이하여야 통과다(FR-035 초안).
     val recordChallengeRequiresTargetTime: Boolean = DEFAULT_SET.recordChallengeRequiresTargetTime,
     // 이 값 이상이면 "큰 구간 페이스 변동 폭"(FR-017).
@@ -58,11 +61,22 @@ data class ReportRules(
 
         const val VERSION: String = ReportRuleSet.VERSION
 
+        private fun windowRulesOf(set: ReportRuleSet): JudgementWindowRules =
+            JudgementWindowRules(
+                startExcludeMs = set.judgeStartExcludeMs,
+                smoothingWindows = set.judgeSmoothingWindows,
+                slowToleranceSecPerKm = set.judgeSlowToleranceSecPerKm.toDouble(),
+                collapseWindows = set.collapseWindows,
+                collapseMarginSecPerKm = set.collapseMarginSecPerKm.toDouble(),
+                fastHintMarginSecPerKm = set.fastHintMarginSecPerKm.toDouble(),
+            )
+
         /** [set] 값을 그대로 옮긴다. */
         fun from(set: ReportRuleSet): ReportRules =
             ReportRules(
                 version = set.version,
                 passRatio = set.passRatio,
+                judgementWindow = windowRulesOf(set),
                 recordChallengeRequiresTargetTime = set.recordChallengeRequiresTargetTime,
                 largeVariationCv = set.largeVariationCv,
                 variationBands = listOf(set.variationBands.evenBelowCv, set.variationBands.unevenFromCv),

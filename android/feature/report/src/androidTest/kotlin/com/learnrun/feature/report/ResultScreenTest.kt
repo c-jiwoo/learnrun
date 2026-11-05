@@ -103,7 +103,8 @@ class ResultScreenTest {
             fullSlots,
         )
 
-        assertOrder(ResultBlock.entries)
+        // 인터벌 기록이라 판정 그래프(FR-041)는 없다. 판정 그래프 순서는 PaceJudgementScreenTest가 본다.
+        assertOrder(ResultBlock.entries - ResultBlock.PACE_FLOW)
         // XP 자리는 판정 줄 안에 있다.
         val header = composeRule.onNodeWithTag(ResultTestTags.block(ResultBlock.HEADER)).getUnclippedBoundsInRoot()
         val xp = composeRule.onNodeWithTag(ResultSectionTestTags.XP).getUnclippedBoundsInRoot()
@@ -118,7 +119,7 @@ class ResultScreenTest {
         show(ready(record(report = report(ratio = 0.88, passed = true))))
 
         composeRule.onNodeWithText("통과").assertExists()
-        composeRule.onNodeWithText("목표 페이스로 달린 시간 88% · 기준 70%").assertExists()
+        composeRule.onNodeWithText("목표 페이스를 지킨 시간 88% · 기준 70%").assertExists()
         composeRule.onAllNodes(hasText("점수", substring = true)).assertCountEquals(0)
         composeRule.onAllNodes(hasText("★", substring = true)).assertCountEquals(0)
         composeRule.onAllNodes(hasText("별", substring = true)).assertCountEquals(0)
@@ -221,7 +222,7 @@ class ResultScreenTest {
 
         composeRule.onNodeWithText("통과").assertExists()
         composeRule.onNodeWithText("빠른 구간 평균 달성률 82% · 기준 70%").assertExists()
-        composeRule.onAllNodes(hasText("목표 페이스로 달린 시간", substring = true)).assertCountEquals(0)
+        composeRule.onAllNodes(hasText("목표 페이스를 지킨 시간", substring = true)).assertCountEquals(0)
         composeRule.onAllNodesWithText("구간 페이스 고르기").assertCountEquals(0)
         composeRule.onNodeWithTag(ResultSectionTestTags.INTERVAL).assertExists()
     }

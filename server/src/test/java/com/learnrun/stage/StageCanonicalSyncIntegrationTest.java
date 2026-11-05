@@ -81,6 +81,93 @@ class StageCanonicalSyncIntegrationTest extends StageApiTestSupport {
   }
 
   @Test
+  void challengeToHigherTargetPromotesInOneStepAndLateHigherPassStillApplies() throws Exception {
+    var b = bootstrap();
+    // 1에서 2 도전(A)과 4 도전(B)을 함께 출발한다.
+    UUID next = UUID.randomUUID();
+    UUID higher = UUID.randomUUID();
+    UUID lower = UUID.randomUUID();
+    assertRunApplied(b.account(), next, "start", challenge(b, 1, 2));
+    assertRunApplied(b.account(), higher, "start", challenge(b, 1, 4));
+    assertRunApplied(b.account(), lower, "start", challenge(b, 1, 3));
+    for (var id : List.of(next, higher, lower)) {
+      assertRunApplied(b.account(), id, "tracking", tracking(true));
+      assertRunApplied(b.account(), id, "report", report(true));
+    }
+
+    // 판정 없이 여러 단계를 건너뛰는 승급은 받지 않는다.
+    var noEvidence =
+        post(
+            b.account(),
+            "/api/v1/me/foundation:sync",
+            FoundationSamples.mutation(2).withStage(stageAt(b, 4, RUN_END.plusSeconds(30))));
+    assertEquals(422, noEvidence.getResponse().getStatus(), json(noEvidence).toString());
+    assertEquals("PROMOTION_NOT_JUDGED", json(noEvidence).at("/error/details/reason").asText());
+
+    var first = new Judgement(JudgementStatus.PASSED, RUN_END.plusSeconds(30), true, true);
+    assertRunApplied(b.account(), next, "judgement", first);
+    var two =
+        post(
+            b.account(),
+            "/api/v1/me/foundation:sync",
+            FoundationSamples.mutation(2).withStage(stageAt(b, 2, first.finalizedAt())));
+    assertEquals(200, two.getResponse().getStatus(), json(two).toString());
+
+    // 출발 당시 현재(1)와 달라도 판정 시점 현재(2)보다 높은 대상(4)까지 한 번에 오른다.
+    var late = new Judgement(JudgementStatus.PASSED, RUN_END.plusSeconds(60), true, true);
+    assertRunApplied(b.account(), higher, "judgement", late);
+    var four =
+        post(
+            b.account(),
+            "/api/v1/me/foundation:sync",
+            FoundationSamples.mutation(3).withStage(stageAt(b, 4, late.finalizedAt())));
+    assertEquals(200, four.getResponse().getStatus(), json(four).toString());
+
+    // 판정 시점 현재 이하인 대상(3)의 통과는 결과만 남기고 단계를 바꾸지 않는다.
+    assertRunApplied(
+        b.account(),
+        lower,
+        "judgement",
+        new Judgement(JudgementStatus.PASSED, RUN_END.plusSeconds(90), false, true));
+    var down =
+        post(
+            b.account(),
+            "/api/v1/me/foundation:sync",
+            FoundationSamples.mutation(4).withStage(stageAt(b, 3, RUN_END.plusSeconds(90))));
+    assertEquals(422, down.getResponse().getStatus(), json(down).toString());
+    assertEquals("STAGE_NUMBER", json(down).at("/error/details/reason").asText());
+    assertEquals(
+        4,
+        jdbc.queryForObject(
+            "SELECT current_stage_number FROM stage_states WHERE user_id=?",
+            Integer.class,
+            b.account().userId()));
+  }
+
+  private RunStart challenge(Bootstrap b, int current, int target) {
+    var selected = StageRules.select(b.ladder(), current, RunKind.CHALLENGE, null, false, target);
+    return start(b, RunKind.CHALLENGE)
+        .withCurrentStageNumber(current)
+        .withSelectedStageNumber(current)
+        .withChallengeStageNumber(target)
+        .withChallengeGoal(selected.challengeGoal())
+        .withTargetPace(selected.paceRange())
+        .withGoalSnapshot(
+            new GoalSnapshot(
+                GoalSnapshotKind.STAGE, selected.goal(), b.ladder().id(), target, null, null));
+  }
+
+  private StageState stageAt(Bootstrap b, int number, java.time.Instant reachedAt) {
+    var step = StageRules.step(b.ladder(), number);
+    return b.stage()
+        .withCurrentStageNumber(number)
+        .withReachedAt(reachedAt)
+        .withMaintenanceGoal(step.maintenanceGoal())
+        .withChallengeGoal(step.challengeGoal())
+        .withTargetPace(step.paceRange());
+  }
+
+  @Test
   void historicalSelectionPreservesResultButCannotAdvanceOrClaimCanonicalProgress()
       throws Exception {
     var draft = prepare(createAccount(), false);

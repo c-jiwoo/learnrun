@@ -12,6 +12,7 @@ import com.learnrun.core.data.stage.StagePreparation
 import com.learnrun.core.data.stage.remote.StageOutbox
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.common.isSuccess
 import com.learnrun.core.domain.model.Experience
@@ -21,6 +22,7 @@ import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.ReservationBoundary
 import com.learnrun.core.domain.port.StageRuleEngine
 import com.learnrun.core.domain.stage.SelectionPolicy
+import com.learnrun.core.domain.stage.TodayRunPlanReadException
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.WeeklyPlanner
 import com.learnrun.core.domain.stage.model.ChallengeAvailability
@@ -149,7 +151,11 @@ class ObserveTodayRunPlan
             }
             // Failure를 예외로 바꿔 withTransaction을 롤백한다. 읽기만으로 재측정 예약을 적용하지 않는다.
             val result = StagePreparation(db, outbox, engine, evaluationClock, stageOutbox).prepare(userId, applyReassessment = false)
-            val preparation = checkNotNull(result.getOrNull()) { "Stage preparation failed: $result" }
+            val preparation =
+                when (result) {
+                    is DomainResult.Success -> result.value
+                    is DomainResult.Failure -> throw TodayRunPlanReadException(result.error)
+                }
             val prepared = preparation.state
             val ladder = preparation.ladder
             val effectiveProfile = preparation.profile
@@ -170,6 +176,19 @@ class ObserveTodayRunPlan
                                 effectiveProfile,
                             ).getOrNull(),
                     )
+                }
+            // 현재 + 1부터 사다리 최고 단계까지 모든 도전 대상의 목표를 같은 사다리에서 미리 해석한다(FR-019·FR-020).
+            val challengeTargets =
+                if (challengeTarget == null) {
+                    emptyMap()
+                } else {
+                    (prepared.currentStageNumber + 1..ladder.maxStageNumber).associateWith { number ->
+                        checkNotNull(
+                            selectionPolicy
+                                .resolve(prepared, ladder, RunSelection.challenge(number), effectiveProfile)
+                                .getOrNull(),
+                        )
+                    }
                 }
             val guide = checkNotNull(db.weeklyRunGuideDao().get(owner, prepared.belongingWeek)?.toDomain())
             // DAO의 rowid 순서는 003 ReselectionViewModel과 같은 최신 제안 기준이다.
@@ -210,6 +229,7 @@ class ObserveTodayRunPlan
                     } ?: false,
                 maintenance = maintenance,
                 lowerStageTargets = lowerStageTargets,
+                challengeTargets = challengeTargets,
                 judgementPendingRunIds = db.pendingRecordChallenges(owner),
                 lowerStageSuggestion = planner.shouldSuggestLowerStage(prepared, guide, evaluationClock),
             )

@@ -132,6 +132,8 @@ class RunViewModel
 
         fun setMetronome(enabled: Boolean) = launch { controller.setMetronome(enabled) }
 
+        fun setCoachingMuted(muted: Boolean) = launch { controller.setCoachingMuted(muted) }
+
         fun dismiss(notice: RunNotice) {
             dismissed.value = dismissed.value + notice
         }

@@ -117,6 +117,14 @@ class InitialDataSeeder
             return DomainResult.Success(Unit)
         }
 
+        /**
+         * 테스트 저장 공간 전용. 온보딩 완료 행을 넣어, 실행 중 본 앱을 열어도 온보딩이 아니라 달리기 화면으로 가게 한다.
+         * [restore]에 넣지 않는다. 반영 모드에서 운영 계정의 온보딩 행을 덮어쓰면 안 된다.
+         */
+        suspend fun markOnboarded(scenario: Scenario) {
+            RoomFoundationSeedWriter(databases, outbox).putOnboardingCompleted(scenario.clock.startedAt.toInstant())
+        }
+
         private fun profile(scenario: Scenario): DomainResult<UserProfile> {
             val json = scenario.initialData["profile"] as? JsonObject ?: return failure("profile")
             val view =

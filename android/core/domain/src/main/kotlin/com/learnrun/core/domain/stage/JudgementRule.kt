@@ -91,6 +91,11 @@ class JudgementRule(
         )
     }
 
+    /**
+     * 도전 대상은 출발 당시 현재보다 높은 아무 단계일 수 있다(FR-019, 2026-11-05).
+     * 판정 시점의 현재보다 높을 때만 그 대상까지 올리고, 출발 당시 현재와 지금 현재가 달라도 된다(FR-031).
+     * 시작 조건의 도전 목표·페이스는 대상 단계의 유지 목표·페이스와 같아야 한다(FR-006).
+     */
     private fun promotionStep(
         state: StageState,
         run: RunRecord,
@@ -106,18 +111,18 @@ class JudgementRule(
             state.firstStageNumber != ladder.firstStageNumber || state.firstStageGoal != ladder.firstStageGoal ||
             start.targetDistanceMeters != ladder.targetDistanceMeters ||
             run.goalSnapshot.kind != GoalSnapshotKind.STAGE || run.goalSnapshot.stageNumber != target ||
-            start.selectedStageNumber != startedStage || target.toLong() != startedStage.toLong() + 1 ||
+            start.selectedStageNumber != startedStage || target <= startedStage ||
             target <= state.currentStageNumber
         ) {
             return null
         }
         return try {
             calculator.stepAt(ladder, state.currentStageNumber) ?: return null
-            val original = calculator.stepAt(ladder, startedStage) ?: return null
+            calculator.stepAt(ladder, startedStage) ?: return null
+            // 사다리 최고 단계를 넘는 대상은 stepAt이 null이라 승급하지 않는다.
             val promoted = calculator.stepAt(ladder, target) ?: return null
             promoted.takeIf {
-                original.challengeGoal == promoted.maintenanceGoal &&
-                    start.challengeGoal == promoted.maintenanceGoal && run.goalSnapshot.goal == promoted.maintenanceGoal &&
+                start.challengeGoal == promoted.maintenanceGoal && run.goalSnapshot.goal == promoted.maintenanceGoal &&
                     start.targetPace == promoted.paceRange
             }
         } catch (_: IllegalArgumentException) {

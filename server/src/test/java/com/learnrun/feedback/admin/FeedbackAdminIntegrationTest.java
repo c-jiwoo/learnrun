@@ -30,6 +30,9 @@ class FeedbackAdminIntegrationTest extends EmbeddedPostgresIntegrationTest {
   private static final String BASE = "/api/v1/admin/feedback";
   private final OpenApiContractValidator feedbackContract =
       OpenApiContractValidator.forSpec("010-ai-feedback");
+  // 018부터 getRunFeedback 응답에 formatVersion·sections가 더해진다.
+  private final OpenApiContractValidator reportContract =
+      OpenApiContractValidator.forSpec("018-ai-report");
   @Autowired RunSyncService runSync;
   @Autowired FeedbackWorker worker;
   @Autowired FeedbackProvider provider;
@@ -158,7 +161,7 @@ class FeedbackAdminIntegrationTest extends EmbeddedPostgresIntegrationTest {
                         "/api/v1/me/runs/" + run + "/feedback")
                     .header("Authorization", "Bearer " + account.accessToken()))
             .andReturn();
-    feedbackContract.assertValid(result);
+    reportContract.assertValid(result);
     assertTrue(
         objectMapper
             .readTree(result.getResponse().getContentAsString())

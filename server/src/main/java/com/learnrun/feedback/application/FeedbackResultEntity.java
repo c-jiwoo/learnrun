@@ -18,8 +18,8 @@ import org.hibernate.type.SqlTypes;
 import org.springframework.lang.Nullable;
 
 /**
- * {@code feedback_results} 행(V24, data-model 2절). 앱에 보이는 상태와 문장이며 run과 수명이 같다. {@code GENERATED →
- * HIDDEN}만 결과 쪽에서 더 일어난다.
+ * {@code feedback_results} 행(V24·V42, 010 data-model 2절·018 data-model 1절). 앱에 보이는 상태와 문장이며 run과
+ * 수명이 같다. {@code GENERATED → HIDDEN}만 결과 쪽에서 더 일어난다.
  */
 @Entity
 @Table(name = "feedback_results")
@@ -38,10 +38,21 @@ public class FeedbackResultEntity {
   @Column(nullable = false)
   private FeedbackStatus status;
 
-  /** GENERATED·HIDDEN이면 1~2개, 그 외 빈 목록. */
+  /** 문장형(SENTENCES_V1)이고 GENERATED·HIDDEN이면 1~2개, 그 외 빈 목록. */
   @JdbcTypeCode(SqlTypes.JSON)
   @Column(nullable = false)
   private List<String> sentences = List.of();
+
+  /** V42 기본값은 SENTENCES_V1이다. 018 이전 결과는 모두 문장형으로 남는다. */
+  @Enumerated(EnumType.STRING)
+  @Column(name = "format_version", nullable = false)
+  private FeedbackFormatVersion formatVersion = FeedbackFormatVersion.SENTENCES_V1;
+
+  /** 세 칸(SECTIONS_V1)이고 GENERATED일 때만 있다. 감추면 비운다. */
+  @Nullable
+  @JdbcTypeCode(SqlTypes.JSON)
+  @Column(name = "sections")
+  private ReportSections sections;
 
   /** 보조 지표. 서버 생성 지연이 15초 이내였는지. 결과 화면 표시는 앱이 결과 화면 진입 시각으로 판단한다(research R7). */
   @Column(name = "display_on_result", nullable = false)

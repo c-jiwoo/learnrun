@@ -40,7 +40,12 @@ import org.junit.jupiter.api.assertThrows
 // T022: 판정 엔진(FR-003·005·006·007·034·035, data-model 1절, result-values.md).
 class ReportJudgementEngineTest {
     private val clock = ReportGoldenSamples.clock()
-    private val engine = ReportJudgementEngine(clock)
+
+    // 판정 순서·기록 도전·인터벌처럼 비율 계산 밖을 보는 테스트는 1분 창을 그대로 센다(RAW).
+    // 2026-11-04 판정 창 규칙(FR-001·FR-003)은 아래 "판정 창 규칙" 테스트가 기본 규칙으로 본다.
+    private val rawRules = ReportRules(judgementWindow = JudgementWindowRules.RAW)
+    private val engine = ReportJudgementEngine(clock, rawRules)
+    private val defaultEngine = ReportJudgementEngine(clock)
 
     private fun minutes(vararg paces: Double) = paces.map { Leg(60, it) }
 
@@ -57,19 +62,80 @@ class ReportJudgementEngineTest {
         engine: ReportJudgementEngine = this.engine,
     ) = engine.evaluate(ReportStarts.start(kind, axis), TrackingResult(tracking), fatigue = null, elevation = elevation)
 
+    // 판정 창 규칙(FR-001·FR-003, 2026-11-04). 7:30 목표(범위 7:15~7:45)로 30분 달린 표본.
+
+    private val pace730 =
+        com.learnrun.core.domain.model
+            .PaceRange(fastSecPerKm = 435.0, slowSecPerKm = 465.0)
+
+    // 30초마다 [paceAt](분 → 초/km)으로 30분 달린 기록.
+    // 목표 30분을 채운 기록이다. 009 통과는 목표 양 완료를 전제로 한다(FR-003, report-1.2.0).
+    private fun thirtyMinutes(paceAt: (Double) -> Double): Tracking =
+        track(List(60) { i -> Leg(30, paceAt(i * 0.5 + 0.25)) }).copy(completed = true)
+
+    private fun evaluate730(tracking: Tracking) =
+        defaultEngine.evaluate(
+            ReportStarts.start(RunKind.CHALLENGE, Axis.DISTANCE, targetPace = pace730),
+            TrackingResult(tracking),
+            fatigue = null,
+            elevation = null,
+        )
+
+    @Test
+    fun `완만하게 처진 러닝은 끝이 경계를 살짝 넘어도 통과다`() {
+        // 7:18에서 7:46까지 천천히 느려졌다. 1분 창으로 세면 마지막 창이 경계 밖이다.
+        val result = evaluate730(thirtyMinutes { m -> 438.0 + 28.0 * m / 30 })
+
+        assertEquals(1.0, result.inRangeTimeRatio!!, 1e-9)
+        assertEquals(true, result.passed)
+        // 출발 구간 3분을 뺀 27분을 판정한다.
+        assertEquals(27 * 60_000L, result.judgedMs)
+    }
+
+    @Test
+    fun `후반에 크게 꺾인 러닝은 비율이 기준을 넘어도 깊이 가드로 실패다`() {
+        // 20분까지 7:25, 이후 8:40까지 느려졌다. 평균 페이스와 범위 안 비율은 기준을 넘는다.
+        val result = evaluate730(thirtyMinutes { m -> if (m < 20) 445.0 else 445.0 + (m - 20) * 7.5 })
+
+        assertTrue(result.inRangeTimeRatio!! >= 0.70)
+        assertEquals(false, result.passed)
+        assertEquals(ImprovementKind.SLOW, result.improvement.kind)
+    }
+
+    @Test
+    fun `목표보다 빠르게 끝까지 달리면 통과다`() {
+        val result = evaluate730(thirtyMinutes { 400.0 })
+
+        assertEquals(1.0, result.inRangeTimeRatio!!, 1e-9)
+        assertEquals(true, result.passed)
+    }
+
+    @Test
+    fun `처음부터 경계보다 10초 느리게 달리면 실패다`() {
+        val result = evaluate730(thirtyMinutes { 475.0 })
+
+        assertEquals(0.0, result.inRangeTimeRatio!!, 1e-9)
+        assertEquals(false, result.passed)
+    }
+
     // 일반 판정
 
     @Test
     fun `일반 달리기는 범위 안 시간 비율 70% 이상이면 통과다`() {
-        val pass = evaluate(RunKind.MAINTENANCE, track(minutes(*DoubleArray(7) { IN }, SLOW, SLOW, SLOW)))
-        val fail = evaluate(RunKind.MAINTENANCE, track(minutes(*DoubleArray(6) { IN }, FAST, SLOW, SLOW, SLOW)))
+        val pass = evaluate(RunKind.MAINTENANCE, track(minutes(*DoubleArray(7) { IN }, SLOW, SLOW, SLOW)).copy(completed = true))
+        val fail = evaluate(RunKind.MAINTENANCE, track(minutes(*DoubleArray(6) { IN }, SLOW, SLOW, SLOW, SLOW)).copy(completed = true))
+        // 빠른 창은 범위 안으로 센다(FR-001, 2026-11-04). 고칠 점용 빠른 시간은 따로 남긴다.
+        val fast = evaluate(RunKind.MAINTENANCE, track(minutes(*DoubleArray(6) { IN }, FAST, SLOW, SLOW, SLOW)).copy(completed = true))
 
         assertEquals(0.7, pass.inRangeTimeRatio!!, 1e-12)
         assertEquals(true, pass.passed)
         assertEquals(0.6, fail.inRangeTimeRatio!!, 1e-12)
         assertEquals(false, fail.passed)
-        assertEquals(60_000L, fail.fastOutMs)
-        assertEquals(180_000L, fail.slowOutMs)
+        assertEquals(240_000L, fail.slowOutMs)
+        assertEquals(0.7, fast.inRangeTimeRatio!!, 1e-12)
+        assertEquals(true, fast.passed)
+        assertEquals(60_000L, fast.fastOutMs)
+        assertEquals(180_000L, fast.slowOutMs)
         assertNull(pass.judgementSkippedReason)
     }
 
@@ -91,7 +157,7 @@ class ReportJudgementEngineTest {
 
     @Test
     fun `통과 기준은 규칙 값으로 바꿀 수 있다`() {
-        val strict = ReportJudgementEngine(clock, ReportRules(passRatio = 0.9))
+        val strict = ReportJudgementEngine(clock, rawRules.copy(passRatio = 0.9))
         val sample = ReportGoldenSamples.of(ReportGoldenSampleId.G01_IN_RANGE_88)
 
         val result = strict.evaluate(sample.start(), TrackingResult(sample.tracking), fatigue = null, elevation = null)
@@ -101,13 +167,42 @@ class ReportJudgementEngineTest {
 
     @Test
     fun `일반 기록 도전은 실측 기록 조건 없이 비율로만 정한다`() {
-        val result = evaluate(RunKind.CHALLENGE, track(minutes(*DoubleArray(10) { IN })))
+        val result = evaluate(RunKind.CHALLENGE, track(minutes(*DoubleArray(10) { IN })).copy(completed = true))
 
         assertEquals(true, result.passed)
         assertNull(result.targetDistanceMeasurement)
     }
 
+    // T111: 기록 유지와 기록 도전은 같은 기준이다. 목표 양을 못 채우면 페이스가 좋아도 실패다(FR-003, 2026-11-05).
+    @Test
+    fun `목표 양을 채우지 못하면 페이스가 좋아도 기록 유지와 기록 도전 모두 실패다`() {
+        val stopped = track(minutes(*DoubleArray(10) { IN })).copy(completed = false)
+        val done = stopped.copy(completed = true)
+
+        listOf(RunKind.MAINTENANCE, RunKind.CHALLENGE).forEach { kind ->
+            assertEquals(1.0, evaluate(kind, stopped).inRangeTimeRatio!!, 1e-9)
+            assertEquals(false, evaluate(kind, stopped).passed, kind.name)
+            assertEquals(true, evaluate(kind, done).passed, kind.name)
+        }
+    }
+
     // RECORD 기록 도전(FR-034·FR-035)
+
+    // T111: 기록 줄이기 축의 기록 유지도 그 러닝의 목표 기록을 본다(FR-035, 2026-11-05).
+    @Test
+    fun `RECORD 기록 유지도 실측 기록이 그 러닝의 목표 기록 이하여야 통과다`() {
+        val fail = ReportGoldenSamples.of(ReportGoldenSampleId.G06_RECORD_FAIL)
+        val pass = ReportGoldenSamples.of(ReportGoldenSampleId.G07_RECORD_PASS)
+        val goal = fail.start().challengeGoal
+        val start = ReportStarts.start(RunKind.MAINTENANCE, Axis.RECORD)
+
+        val failed = engine.evaluate(start, TrackingResult(fail.tracking), null, null, kind = RunKind.MAINTENANCE, goal = goal)
+        val passed = engine.evaluate(start, TrackingResult(pass.tracking), null, null, kind = RunKind.MAINTENANCE, goal = goal)
+
+        assertTrue(failed.inRangeTimeRatio!! >= 0.70)
+        assertEquals(false, failed.passed)
+        assertEquals(true, passed.passed)
+    }
 
     @Test
     fun `RECORD 기록 도전은 실측 기록이 목표 기록 이하여야 통과다`() {
@@ -325,7 +420,7 @@ class ReportJudgementEngineTest {
     fun `고칠 점은 해당 없으면 report_fix_none 하나를 넣고 다른 선택기로 바꿀 수 있다`() {
         val tracking = track(minutes(*DoubleArray(10) { IN }))
         val custom =
-            ReportJudgementEngine(clock, improvementSelector = { input ->
+            ReportJudgementEngine(clock, rawRules, improvementSelector = { input ->
                 Improvement(ImprovementKind.SLOW, "report.fix.slow", mapOf("slowOutRatio" to input.inRange!!.slowOutMs.toDouble()))
             })
 
@@ -340,7 +435,7 @@ class ReportJudgementEngineTest {
     fun `결과에는 규칙 버전과 판정 시각과 첫 추천을 남긴다`() {
         val result = evaluate(RunKind.MAINTENANCE, track(minutes(*DoubleArray(10) { IN })))
 
-        assertEquals("report-1.0.1", result.ruleVersion)
+        assertEquals("report-1.2.0", result.ruleVersion)
         assertEquals(clock.now(), result.finalizedAt)
         assertEquals(ReportStarts.RUN_ID, result.runId)
         assertEquals(Recommendation(RecommendationKind.MAINTENANCE, "NOT_CHALLENGE", null, null), result.recommendation)
@@ -354,6 +449,7 @@ class ReportJudgementEngineTest {
         val second =
             ReportJudgementEngine(
                 ReportGoldenSamples.clock(),
+                rawRules,
             ).evaluate(sample.start(), TrackingResult(sample.tracking), null, null)
 
         assertEquals(first, second)
@@ -375,7 +471,7 @@ class ReportJudgementEngineTest {
         assertNull(report.splitPaceVariationSecPerKm)
         assertEquals(GapSource.DEVICE, report.gapSource)
         assertNotNull(report.improvement)
-        assertEquals("report-1.0.1", report.ruleVersion)
+        assertEquals("report-1.2.0", report.ruleVersion)
         assertTrue(report.validate() is com.learnrun.core.domain.common.DomainResult.Success)
     }
 

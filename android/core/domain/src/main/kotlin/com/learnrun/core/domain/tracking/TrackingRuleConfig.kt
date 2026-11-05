@@ -7,10 +7,12 @@ import com.learnrun.core.domain.weather.WindRules
  * 워치 단독 기록(013)도 같은 값을 쓴다.
  */
 data class TrackingRuleConfig(
-    val version: String = "tracking-1",
+    val version: String = "tracking-2",
     // 위치 필터(research 4절)
     val maxAccuracyMeters: Double = 20.0,
     val maxSpeedMps: Double = 10.0,
+    // Doppler 속도의 정확도 추정이 이 값을 넘으면 그 속도는 페이스·멈춤 판정에 쓰지 않는다(research 5절, T188).
+    val maxSpeedAccuracyMps: Double = 1.0,
     val signalLostAfterMs: Long = 10_000,
     val signalRecoveredGoodPoints: Int = 3,
     // 자동 일시정지·멈춤(research 7절)
@@ -20,12 +22,21 @@ data class TrackingRuleConfig(
     val resumeHoldMs: Long = 3_000,
     val walkingStepWindowMs: Long = 5_000,
     val walkingMinSteps: Int = 3,
+    // 걷기 보호는 속도가 이 값 이상일 때만 쓴다. 제자리에서 휴대폰을 흔들어 걸음만 잡히는 경우를 걷기로 보지 않는다(T186).
+    val walkingMinSpeedKmh: Double = 1.0,
     // 중간 저장(research 13절)
     val checkpointIntervalMs: Long = 10_000,
     // 페이스 판정·안내(research 5·6절)
     val paceEmaWindowMs: Long = 5_000,
     val paceConfirmMs: Long = 10_000,
     val phraseRepeatMs: Long = 60_000,
+    // 느린 쪽 이탈·복귀 안내(FR-018·FR-020, 2026-11-04, tracking-2). 경계 여유로 들락날락을 막고 페이스 안내 사이 최소 간격을 둔다.
+    val paceSlowMarginSecPerKm: Double = 5.0,
+    val paceExitConfirmMs: Long = 15_000,
+    val paceCueMinGapMs: Long = 20_000,
+    // 이탈 안내를 하지 않는 때: 이동 시간 처음 3분(009 판정 출발 구간), 008 안내 뒤 60초.
+    val paceExitStartQuietMs: Long = 180_000,
+    val paceExitAfterFatigueQuietMs: Long = 60_000,
     val swayWindowMs: Long = 60_000,
     val swayAverageMs: Long = 10_000,
     val firstKilometerMeters: Double = 1_000.0,
@@ -63,6 +74,9 @@ data class TrackingRuleConfig(
     val assessmentGapLimitMs: Long = 20_000,
     val recoveryPromptTimeoutMs: Long = 24 * 60 * 60_000L,
 ) {
+    /** 페이스·멈춤 판정에 쓸 수 있는 속도. 없거나 정확도 추정이 [maxSpeedAccuracyMps]를 넘으면 null이다. 정확도를 주지 않는 기기는 속도를 그대로 쓴다. */
+    fun reliableSpeedMps(fix: LocationFix): Double? = fix.speedMps?.takeIf { (fix.speedAccuracyMps ?: 0.0) <= maxSpeedAccuracyMps }
+
     companion object {
         val DEFAULT = TrackingRuleConfig()
     }

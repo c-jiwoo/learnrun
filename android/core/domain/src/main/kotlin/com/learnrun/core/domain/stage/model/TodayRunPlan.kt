@@ -13,7 +13,10 @@ enum class StageReadiness {
     READY,
 }
 
-/** 추천 여부와 무관한 도전 선택 자격. 최고 단계에서는 가상의 다음 목표를 만들지 않는다. */
+/**
+ * 추천 여부와 무관한 도전 선택 자격. 최고 단계에서는 가상의 다음 목표를 만들지 않는다.
+ * [Available]은 주간 기본 배치의 현재 + 1 도전이다. 더 높은 대상은 [TodayRunPlan.challengeTargets]에 있다.
+ */
 sealed interface ChallengeAvailability {
     data class Available(
         val targetStage: Int,
@@ -60,4 +63,7 @@ data class TodayRunPlan(
     val maintenance: ResolvedRunTarget? = null,
     // 같은 저장 사다리에서 읽은 낮은 단계 유지 목표. 로컬 조회 값이며 선택은 저장하지 않는다.
     val lowerStageTargets: Map<Int, ResolvedRunTarget> = emptyMap(),
+    // 고를 수 있는 기록 도전 대상(현재 + 1 ~ 사다리 최고 단계)과 각 대상의 해석 결과(FR-019·FR-020).
+    // 목표·페이스는 그 단계의 기록 유지 목표·페이스와 같다. 최고 단계면 비어 있다.
+    val challengeTargets: Map<Int, ResolvedRunTarget> = emptyMap(),
 )

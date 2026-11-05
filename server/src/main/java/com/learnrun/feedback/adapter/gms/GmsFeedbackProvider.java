@@ -32,13 +32,12 @@ import org.springframework.lang.Nullable;
 /**
  * GMS OpenAI Responses API adapter(T067·T077, contracts/feedback-provider.md). base-url은 전체 POST
  * endpoint ({@code .../v1/responses})다. 요청은 {@code model}·{@code instructions}(지시문)·{@code
- * input}(입력 요약)·{@code max_output_tokens}이고, 응답은 {@code output[]}의 message {@code content[]}에서
- * {@code output_text}를 이어 붙여 파싱한다. 재시도·동의·저장은 worker가 맡는다. 리다이렉트는 credential 유출을 막기 위해 따르지 않는다.
+ * input}(입력 요약)·{@code max_output_tokens}(설정이 있으면 {@code reasoning.effort}까지)이고, 응답은 {@code
+ * output[]}의 message {@code content[]}에서 {@code output_text}를 이어 붙여 파싱한다. 재시도·동의·저장은 worker가 맡는다.
+ * 리다이렉트는 credential 유출을 막기 위해 따르지 않는다.
  */
 @Slf4j
 public final class GmsFeedbackProvider implements FeedbackProvider {
-  // 추론 모델은 추론 토큰도 이 상한에 넣으므로 문장 두 개(200토큰 안팎)보다 넉넉히 둔다. 길이는 validator가 따로 본다.
-  private static final int MAX_OUTPUT_TOKENS = 1000;
   private final FeedbackProperties.Gms config;
   private final ObjectMapper mapper;
   private final ProviderOutputParser parser;
@@ -96,7 +95,11 @@ public final class GmsFeedbackProvider implements FeedbackProvider {
       body.put("instructions", request.prompt().system());
       body.put("input", request.prompt().user());
       // temperature는 추론 모델이 거절할 수 있어 보내지 않는다(research R10).
-      body.put("max_output_tokens", MAX_OUTPUT_TOKENS);
+      // 추론 모델은 추론 토큰도 이 상한에 넣는다. 템플릿 버전마다 prompt가 정한다(018 research R10). 길이는 validator가 따로 본다.
+      body.put("max_output_tokens", request.prompt().maxOutputTokens());
+      if (!config.reasoningEffort().isEmpty()) {
+        body.putObject("reasoning").put("effort", config.reasoningEffort());
+      }
       long left = remaining(deadline);
       if (left == 0) return failed(FailureKind.UNAVAILABLE, null, started);
       HttpRequest http =
@@ -127,7 +130,11 @@ public final class GmsFeedbackProvider implements FeedbackProvider {
       String text = outputText(envelope);
       // output_text가 없으면(오류 envelope·거절) 본문을 모델 문장 JSON으로 오인하지 않고 원문만 남긴다.
       if (text == null) return new Success(response.body(), null, config.model(), elapsed(started));
-      return new Success(text, parser.parse(text), config.model(), elapsed(started));
+      return new Success(
+          text,
+          parser.parse(text, request.prompt().responseFormat()),
+          config.model(),
+          elapsed(started));
     } catch (TimeoutException e) {
       return failed(FailureKind.TIMEOUT, null, started);
     } catch (ExecutionException e) {

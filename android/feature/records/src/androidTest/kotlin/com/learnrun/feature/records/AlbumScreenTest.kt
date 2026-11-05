@@ -5,8 +5,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -131,9 +133,13 @@ class AlbumScreenTest {
                     original?.let { OriginalCardViewer(it) { original = null } }
                 }
             }
-            compose.onNodeWithText("사진 카드").assertIsDisplayed()
-            compose.onNodeWithText("오늘").assertIsDisplayed()
-            compose.onNodeWithText("2회").assertIsDisplayed()
+            compose
+                .onNodeWithTag("album_day_2026-10-23")
+                .performScrollTo()
+                .assertIsDisplayed()
+                .assert(hasText("사진 카드"))
+                .assert(hasText("오늘"))
+                .assert(hasText("2회"))
             compose.onNodeWithTag("album_day_2026-10-23").performClick()
             compose.onNodeWithText("러닝 1").assertIsDisplayed()
             compose.onAllNodesWithText("기록 상세")[0].performClick()
@@ -148,8 +154,8 @@ class AlbumScreenTest {
             compose.onNodeWithText("닫기").performClick()
             compose.onNodeWithText("닫기").performScrollTo().performClick()
             compose.onNodeWithText("다음 페이지").performScrollTo().performClick()
-            compose.onNodeWithTag("album_day_2026-10-07").assertIsDisplayed()
-            compose.onNodeWithText("다음 달").performScrollTo().performClick()
+            compose.onNodeWithTag("album_day_2026-10-07").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithContentDescription("다음 달").performScrollTo().performClick()
             compose.onNodeWithText("이번 달에는 달린 기록이 없어요").assertIsDisplayed()
         } finally {
             files.forEach { it.delete() }

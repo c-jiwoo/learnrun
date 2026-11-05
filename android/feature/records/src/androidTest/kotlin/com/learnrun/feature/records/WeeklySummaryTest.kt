@@ -65,7 +65,7 @@ class WeeklySummaryTest {
                 )
             }
         }
-        listOf("3.00 km", "23:00", "7:40/km", "173.3 SPM", "이번 주 4/3회 완료", "현재 스테이지 8").forEach {
+        listOf("3.00 km", "23:00", "7:40/km", "173.3 SPM", "4/3회 완료", "현재 스테이지 8").forEach {
             compose.onNodeWithText(it).performScrollTo().assertIsDisplayed()
         }
         compose
@@ -120,7 +120,7 @@ class WeeklySummaryTest {
             }
         }
         assertEquals(4, compose.onAllNodesWithText("측정 안 됨").fetchSemanticsNodes().size)
-        compose.onNodeWithText("이번 주 4/3회 완료").assertDoesNotExist()
+        compose.onNodeWithText("4/3회 완료").assertDoesNotExist()
         compose.onNodeWithText("첫 측정 시작").performScrollTo().performClick()
         assertEquals(entry, continued)
     }

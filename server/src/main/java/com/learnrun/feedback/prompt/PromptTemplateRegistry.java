@@ -25,6 +25,12 @@ public class PromptTemplateRegistry {
   private static final String COACH_NAME = "{{coachName}}";
   private static final String INPUT = "{{input}}";
 
+  /**
+   * feedback-v1 문장형의 GMS {@code max_output_tokens}(추론 토큰 포함). 010 adapter 고정값을 옮겼다(018 research
+   * R10).
+   */
+  static final int SENTENCES_MAX_OUTPUT_TOKENS = 1000;
+
   private final ObjectMapper objectMapper;
   private final String promptVersion;
   private final String system;
@@ -59,7 +65,11 @@ public class PromptTemplateRegistry {
       throw new IllegalStateException("입력 요약을 직렬화하지 못했다", e);
     }
     return new RenderedPrompt(
-        promptVersion, system, user.replace(INPUT, json), ResponseFormat.JSON_SENTENCES);
+        promptVersion,
+        system,
+        user.replace(INPUT, json),
+        ResponseFormat.JSON_SENTENCES,
+        SENTENCES_MAX_OUTPUT_TOKENS);
   }
 
   /** 지금 활성인 판정 기준 버전. 요청 행을 만들 때 그대로 남긴다. */

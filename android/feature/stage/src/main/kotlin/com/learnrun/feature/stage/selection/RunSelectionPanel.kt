@@ -63,6 +63,8 @@ import com.learnrun.core.designsystem.R as DesignR
 /**
  * 005 시작 화면 "오늘의 달리기" 카드 안에 들어가는 달리기 종류·단계 선택(시안 218:2·219:2).
  * 카드 틀과 제목은 005 `TodayRunCard`가 그리고, 이 패널은 종류 세그먼트·단계·목표 줄만 그린다.
+ * 기록 도전은 여기서 새로 고르지 않는다(004 FR-019·FR-020). 홈에서 고른 도전(또는 주간 기본 배치의 도전)으로 들어오면
+ * 그 대상과 목표를 읽기 전용으로 보이고 기록 유지로 바꾸는 버튼만 둔다.
  */
 @Composable
 fun RunSelectionPanel(
@@ -100,10 +102,13 @@ private fun ReadySelectionContent(
     val resolve = ResolveRunSelection()
     val target = resolve(plan, selection).getOrNull()
     val maxStage = plan.challenge == ChallengeAvailability.MaxStageReached
+    // 최고 단계에서는 넘겨받은 도전이 해석되지 않으므로 기록 유지 칸만 둔다.
+    val challenge = selection.kind == RunSlotKind.CHALLENGE && !maxStage
     // 인터벌은 기록 유지 자리를 채우는 방식이라 종류 세그먼트 칸이 아니라 그 옆에 붙은 켜고 끄는 칸으로 둔다(004).
-    // 시안처럼 한 홈 안에 세 칸으로 보이지만, 인터벌 칸은 스위치라 켜도 기록 유지 선택은 그대로다. 기록 도전이면 끌 수 없는 칸으로만 보인다.
-    val kinds = if (maxStage) listOf(RunSlotKind.MAINTENANCE) else listOf(RunSlotKind.MAINTENANCE, RunSlotKind.CHALLENGE)
-    val selectedKind = if (target?.kind == RunSlotKind.INTERVAL) RunSlotKind.MAINTENANCE else target?.kind
+    // 인터벌 칸은 스위치라 켜도 기록 유지 선택은 그대로다. 기록 도전은 고르는 칸이 아니라 넘겨받은 종류를 보여 주는 칸이고,
+    // 그동안 인터벌 칸은 누를 수 없는 글자로만 보인다.
+    val kinds = if (challenge) listOf(RunSlotKind.CHALLENGE) else listOf(RunSlotKind.MAINTENANCE)
+    val selectedKind = if (challenge) RunSlotKind.CHALLENGE else RunSlotKind.MAINTENANCE.takeIf { target != null }
     val intervalSelected = selection.kind == RunSlotKind.INTERVAL
     val intervalLabel =
         stringResource(
@@ -126,12 +131,13 @@ private fun ReadySelectionContent(
                 kinds.map { kind ->
                     LearnRunSegmentOption(
                         label = runKindText(kind),
-                        enabled = resolve(plan, RunSelection(kind)).getOrNull() != null,
+                        enabled = (if (challenge) target else resolve(plan, RunSelection(kind)).getOrNull()) != null,
                         testTag = "stage_selection_${kind.name.lowercase()}",
                     )
                 },
             selectedIndex = kinds.indexOf(selectedKind).takeIf { it >= 0 },
-            onSelect = { onSelectionChange(RunSelection(kinds[it])) },
+            // 기록 도전 칸은 보여 주기만 한다. 기록 유지 칸을 누르면 인터벌을 끄고 현재 단계 기록 유지로 돌린다.
+            onSelect = { if (!challenge) onSelectionChange(RunSelection(RunSlotKind.MAINTENANCE)) },
             // 인터벌을 켜면 기록 유지 칸은 흰 키로 낮추고 인터벌 칸을 주요 색 키로 띄운다.
             style = if (intervalSelected) LearnRunSegmentStyle.KEY else LearnRunSegmentStyle.PRIMARY,
             modifier = Modifier.weight(kinds.size.toFloat()),
@@ -149,7 +155,16 @@ private fun ReadySelectionContent(
             IntervalKey(label = intervalLabel, checked = false, enabled = false, onToggle = null, modifier = Modifier.weight(1f))
         }
     }
-    if (maxStage) MaxStageContent(onReassess)
+    if (maxStage) {
+        MaxStageContent(onReassess)
+    } else if (!challenge) {
+        Text(
+            stringResource(R.string.stage_selection_challenge_from_home),
+            style = LearnRunTheme.typography.caption,
+            color = colors.textSecondary,
+            modifier = Modifier.testTag("stage_selection_challenge_hint"),
+        )
+    }
     if (intervalSelected && target != null) {
         // 인터벌은 아래 구성(007)이 구간별 페이스를 보여 주므로 단계·목표를 한 줄로 줄인다.
         IntervalStageRow(plan, selection, onSelectionChange, target)
@@ -206,6 +221,31 @@ private fun ReadySelectionContent(
         ) {
             PaceText(target, LearnRunTheme.typography.numberMedium, LearnRunTheme.typography.caption.toSpanStyle())
         }
+    }
+    if (challenge) ChallengeSwitch(plan, onSelectionChange)
+}
+
+/** 넘겨받은 기록 도전을 기록 유지로 바꾸는 버튼. 다시 도전하려면 홈에서 고른다. */
+@Composable
+private fun ChallengeSwitch(
+    plan: TodayRunPlan,
+    onSelectionChange: (RunSelection) -> Unit,
+) {
+    val maintenance = RunSelection(RunSlotKind.MAINTENANCE)
+    Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
+        LearnRunKeycapButton(
+            text = stringResource(R.string.stage_selection_to_maintenance),
+            onClick = { onSelectionChange(maintenance) },
+            enabled = ResolveRunSelection()(plan, maintenance).getOrNull() != null,
+            style = LearnRunKeycapStyle.SECONDARY,
+            modifier = Modifier.testTag("stage_selection_to_maintenance"),
+        )
+        Text(
+            stringResource(R.string.stage_selection_challenge_change_hint),
+            style = LearnRunTheme.typography.caption,
+            color = LearnRunTheme.colors.textSecondary,
+            modifier = Modifier.testTag("stage_selection_challenge_hint"),
+        )
     }
 }
 

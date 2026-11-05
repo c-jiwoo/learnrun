@@ -1,14 +1,18 @@
 package com.learnrun.wear.connection
 
+import com.learnrun.core.data.watch.WatchLatencyTrace
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.watch.WatchClockPing
 import com.learnrun.core.domain.watch.WatchLivePacket
 import com.learnrun.core.domain.watch.WatchMessage
 import com.learnrun.core.domain.watch.WatchPacketAck
 import com.learnrun.wear.storage.BufferedWatchSampleStore
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -172,6 +176,99 @@ class WearRetrySenderTest {
             sender.onAck(WatchPacketAck(runId, 0))
 
             assertFalse(sender.hasPending())
+        }
+
+    private class RecordingTrace : WatchLatencyTrace {
+        val events = mutableListOf<String>()
+
+        override fun retryStarted(inLive: Boolean) {
+            events += "start inLive=$inLive"
+        }
+
+        override fun retryFinished(
+            inLive: Boolean,
+            sent: Int,
+            result: String,
+        ) {
+            events += "end inLive=$inLive sent=$sent result=$result"
+        }
+    }
+
+    @Test
+    fun `실시간 보내기 줄 안에서 부른 재전송과 주기 재전송을 구분해 묶음 크기와 함께 남긴다`() =
+        runTest {
+            val trace = RecordingTrace()
+            val orphan = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000a24"))
+            store.add(packet(0).copy(runId = orphan))
+            val traced = WearRetrySender(outbox, store, trace)
+
+            outbox.failing = true
+            traced.send(packet(0))
+            outbox.failing = false
+            traced.send(packet(1))
+            traced.flush(sending = setOf(runId))
+
+            // 끊긴 뒤 첫 성공은 측정 중 run의 실패분(seq 0)과 다른 run의 남은 packet까지 보내기 줄 안에서 보낸다.
+            assertEquals(
+                listOf(
+                    "start inLive=true",
+                    "end inLive=true sent=2 result=ok",
+                    "start inLive=false",
+                    "end inLive=false sent=1 result=ok",
+                ),
+                trace.events,
+            )
+        }
+
+    @Test
+    fun `보낼 packet이 없는 재전송은 남기지 않는다`() =
+        runTest {
+            val trace = RecordingTrace()
+            val traced = WearRetrySender(outbox, store, trace)
+            traced.send(packet(0))
+
+            traced.flush(sending = setOf(runId))
+            traced.flush()
+            store.ack(runId, 0)
+            traced.flush()
+
+            assertEquals(listOf("start inLive=false", "end inLive=false sent=1 result=ok"), trace.events)
+        }
+
+    @Test
+    fun `재전송이 실패·취소·예외로 끝나도 보낸 수와 결과를 끝 줄에 남긴다`() =
+        runTest {
+            val trace = RecordingTrace()
+            (0L..2L).forEach { store.add(packet(it)) }
+            var calls = 0
+            var failure: Throwable = IllegalStateException("phone not connected")
+            val throwing =
+                object : WearPhoneOutbox {
+                    override suspend fun send(message: WatchMessage) {
+                        if (++calls == 2) throw failure
+                    }
+                }
+            val traced = WearRetrySender(throwing, store, trace)
+
+            traced.flush()
+            calls = 0
+            failure = CancellationException("stopped")
+            assertThrows(CancellationException::class.java) { runBlocking { traced.flush() } }
+            calls = 0
+            failure = AssertionError("broken")
+            assertThrows(AssertionError::class.java) { runBlocking { traced.flush() } }
+
+            assertEquals(
+                listOf(
+                    "start inLive=false",
+                    "end inLive=false sent=1 result=failed",
+                    "start inLive=false",
+                    "end inLive=false sent=1 result=cancelled",
+                    "start inLive=false",
+                    "end inLive=false sent=1 result=error",
+                ),
+                trace.events,
+            )
         }
 
     private class FakeOutbox : WearPhoneOutbox {

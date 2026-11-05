@@ -64,8 +64,9 @@ private enum class SheetKind { CURRENT, CHALLENGE, LOWER }
 
 /**
  * 단계 시트. 누른 섬 단계의 회차 종류·목표·페이스와 그 회차의 규칙, 이번 주 몇 번째인지를 보이고 출발 버튼을 둔다.
- * 지금 단계는 기록 유지, 바로 위 단계는 기록 도전, 지난 단계는 가볍게 달리는 기록 유지, 그 위 잠긴 단계는 열리는 조건을 보인다. 출발은 모두 [onStartRun]으로 간다.
- * 원본 홈 4안 단계 시트다.
+ * 지금 단계는 기록 유지, 지난 단계는 가볍게 달리는 기록 유지, 그 위 단계는 모두 그 단계 기록 도전을 보인다(FR-019).
+ * 바로 위 단계가 아니어도 잠긴 단계를 골라 바로 도전할 수 있다. 기록 도전 출발은 [onStartChallenge]에 도전 단계를 넘기고,
+ * 나머지 출발은 [onStartRun]으로 간다. 원본 홈 4안 단계 시트다. 잠긴 단계 기록 도전은 시안이 없어 199:2 기록 도전 시트를 따른다.
  */
 @Composable
 internal fun StageSheet(
@@ -74,29 +75,31 @@ internal fun StageSheet(
     stage: Int,
     onClose: () -> Unit,
     onStartRun: () -> Unit,
+    onStartChallenge: (Int) -> Unit,
     onOpenStage: (Int) -> Unit,
     scrim: (DrawScope.(Color) -> Unit)? = null,
 ) {
-    // 어느 단계를 열어도 시트 높이는 같다. 가장 긴 내용(기록 도전·잠긴 단계)이 스크롤 없이 들어가는 높이에 맞추고,
+    // 어느 단계를 열어도 시트 높이는 같다. 가장 긴 내용(기록 도전·잠긴 단계 기록 도전)이 스크롤 없이 들어가는 높이에 맞추고,
     // 내용은 위에서부터 채운다. 화면보다 길면 그 안에서만 스크롤한다. 버튼은 늘 시트 아래에 둔다.
     LearnRunSheet(visible = visible, onDismissRequest = onClose, modifier = Modifier.testTag("stage_sheet"), scrim = scrim) {
-        val locked = plan.nodeState(stage) == StageNodeState.LOCKED
         val current = plan.current()
-        val challenge = (current + 1).takeIf { plan.challenge is ChallengeAvailability.Available }
-        val lockedSample = (current + 2).takeIf { challenge != null && plan.nodeState(it) == StageNodeState.LOCKED }
+        // 계획에 목표가 없는 위 단계(최고 단계 너머 등)만 고를 수 없는 잠긴 안내로 둔다.
+        val unavailable = stage > current && !plan.canChallenge(stage)
+        val challenge = (current + 1).takeIf { plan.canChallenge(it) }
+        val lockedSample = (current + 2).takeIf { plan.canChallenge(it) }
         SameHeightBody(
             references =
                 listOfNotNull(
                     challenge?.let { { SheetContent(plan, it, onOpenStage = {}) } },
-                    lockedSample?.let { { LockedStageBody(plan, it) } },
+                    lockedSample?.let { { SheetContent(plan, it, onOpenStage = {}) } },
                 ),
             // 가장 긴 내용 아래에 버튼 하나(높이와 버튼 위 간격)만큼 여유를 더 둔다.
             extra = LearnRunTheme.sizes.primaryButtonHeight + LearnRunTheme.spacing.md,
             modifier = Modifier.weight(1f, fill = false),
         ) {
-            if (locked) LockedStageBody(plan, stage) else SheetContent(plan, stage, onOpenStage)
+            if (unavailable) LockedStageBody(plan, stage) else SheetContent(plan, stage, onOpenStage)
         }
-        SheetButton(plan, stage, locked, onStartRun, onOpenStage)
+        if (!unavailable) SheetButton(plan, stage, onStartRun, onStartChallenge)
     }
 }
 
@@ -131,35 +134,25 @@ private fun SameHeightBody(
     }
 }
 
-/** 시트 아래 버튼. 잠긴 단계는 지금 단계 바로 위 기록 도전 시트로 옮겨 가고, 나머지는 출발한다. */
+/** 시트 아래 출발 버튼. 위 단계는 그 단계 기록 도전 준비로, 지금·지난 단계는 오늘의 러닝 준비로 간다. */
 @Composable
 private fun SheetButton(
     plan: TodayRunPlan,
     stage: Int,
-    locked: Boolean,
     onStartRun: () -> Unit,
-    onOpenStage: (Int) -> Unit,
+    onStartChallenge: (Int) -> Unit,
 ) {
     val current = plan.current()
-    val modifier = Modifier.padding(top = LearnRunTheme.spacing.md)
-    if (locked) {
-        LearnRunKeycapButton(
-            text = stringResource(R.string.stage_home_locked_cta, current + 1),
-            onClick = { onOpenStage(current + 1) },
-            modifier = modifier,
-        )
-    } else {
-        LearnRunKeycapButton(
-            text =
-                when {
-                    stage > current -> stringResource(R.string.stage_home_sheet_start_challenge)
-                    stage == current -> stringResource(R.string.stage_home_sheet_start_current)
-                    else -> stringResource(R.string.stage_home_sheet_start_lower, stage)
-                },
-            onClick = onStartRun,
-            modifier = modifier.testTag("stage_start_run"),
-        )
-    }
+    LearnRunKeycapButton(
+        text =
+            when {
+                stage > current -> stringResource(R.string.stage_home_sheet_start_challenge)
+                stage == current -> stringResource(R.string.stage_home_sheet_start_current)
+                else -> stringResource(R.string.stage_home_sheet_start_lower, stage)
+            },
+        onClick = { if (stage > current) onStartChallenge(stage) else onStartRun() },
+        modifier = Modifier.padding(top = LearnRunTheme.spacing.md).testTag("stage_start_run"),
+    )
 }
 
 @Composable
@@ -179,7 +172,10 @@ private fun ColumnScope.SheetContent(
             else -> SheetKind.LOWER
         }
     val challengeNext = nextRunKind(plan) == RunSlotKind.CHALLENGE && plan.challenge is ChallengeAvailability.Available
-    val recommended = if (kind == SheetKind.CHALLENGE) challengeNext else kind == SheetKind.CURRENT && !challengeNext
+    // 주간 기본 배치의 도전 추천은 바로 위 단계에만 단다(FR-002). 그 위 단계는 잠김 표시와 건너뛰는 단계 안내를 단다.
+    val skipped = kind == SheetKind.CHALLENGE && plan.nodeState(stage) == StageNodeState.LOCKED
+    val recommended =
+        if (kind == SheetKind.CHALLENGE) challengeNext && stage == current + 1 else kind == SheetKind.CURRENT && !challengeNext
     val goal = plan.goalFor(stage)
     val pace = plan.paceFor(stage)
     val slot = requireNotNull(plan.nextSlotIndex)
@@ -211,6 +207,14 @@ private fun ColumnScope.SheetContent(
             modifier = Modifier.testTag("stage_next_kind").semantics(mergeDescendants = true) {},
         )
         if (recommended) LearnRunStatusPill(stringResource(R.string.stage_home_pick_today), tone = LearnRunStatusPillTone.DARK)
+        if (skipped) {
+            LearnRunStatusPill(
+                stringResource(R.string.stage_home_locked_badge),
+                tone = LearnRunStatusPillTone.GRAY,
+                leadingIcon = DesignR.drawable.ic_lucide_lock,
+                modifier = Modifier.testTag("stage_sheet_locked"),
+            )
+        }
         Text(
             stringResource(
                 if (kind == SheetKind.CURRENT) R.string.stage_home_sheet_label_current else R.string.stage_home_sheet_label,
@@ -271,7 +275,7 @@ private fun ColumnScope.SheetContent(
         }
     }
 
-    // 기록 도전은 아래 승급 조건이 설명을 대신한다.
+    // 바로 위 기록 도전은 아래 승급 조건이 설명을 대신한다. 더 위 단계는 몇 단계를 건너뛰는지 알린다.
     val description =
         when (kind) {
             SheetKind.CURRENT -> {
@@ -285,7 +289,7 @@ private fun ColumnScope.SheetContent(
             }
 
             SheetKind.CHALLENGE -> {
-                null
+                if (skipped) stringResource(R.string.stage_home_sheet_skip_desc, current, stage - current, stage) else null
             }
 
             SheetKind.LOWER -> {

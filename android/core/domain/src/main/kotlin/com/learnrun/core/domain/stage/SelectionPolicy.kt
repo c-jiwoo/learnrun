@@ -66,23 +66,49 @@ class SelectionPolicy(
                 target.copy(kind = selection.kind, intervalStyle = style)
             }
         }
-        return when (challenge) {
-            ChallengeAvailability.MaxStageReached -> {
-                validationFailure("CHALLENGE_UNAVAILABLE")
+        val available =
+            when (challenge) {
+                ChallengeAvailability.MaxStageReached -> return validationFailure("CHALLENGE_UNAVAILABLE")
+                is ChallengeAvailability.Available -> challenge
             }
-
-            is ChallengeAvailability.Available -> {
-                DomainResult.Success(
-                    maintenance.copy(
-                        kind = RunSlotKind.CHALLENGE,
-                        challengeStageNumber = challenge.targetStage,
-                        challengeGoal = challenge.goal,
-                        goal = challenge.goal,
-                        paceRange = challenge.paceRange,
-                    ),
-                )
-            }
+        val targetStage = selection.challengeTargetStage ?: available.targetStage
+        if (targetStage == available.targetStage) {
+            return DomainResult.Success(
+                maintenance.copy(
+                    kind = RunSlotKind.CHALLENGE,
+                    challengeStageNumber = available.targetStage,
+                    challengeGoal = available.goal,
+                    goal = available.goal,
+                    paceRange = available.paceRange,
+                ),
+            )
         }
+        return resolveHigher(plan, maintenance, targetStage)
+    }
+
+    /** 홈에서 고른 현재 + 2 이상 도전 대상. 계획에 담긴 그 단계 목표만 쓰고 사다리를 역산하지 않는다. */
+    private fun resolveHigher(
+        plan: TodayRunPlan,
+        maintenance: ResolvedRunTarget,
+        number: Int,
+    ): DomainResult<ResolvedRunTarget> {
+        val current = maintenance.currentStageNumber
+        // 이미 열린 단계를 도전 대상으로 넘기면 홈 화면이 오래된 계획을 본 것이다.
+        if (number <= current) return validationFailure("SELECTION_STALE")
+        val target = plan.challengeTargets[number] ?: return validationFailure("CHALLENGE_UNAVAILABLE")
+        if (
+            plan.challengeTargets.size >= StageRuleConfig.DEFAULT.maxStagesPerLadder ||
+            target.kind != RunSlotKind.CHALLENGE || target.challengeStageNumber != number ||
+            target.currentStageNumber != current || target.selectedStageNumber != current ||
+            target.ladderId != maintenance.ladderId || target.axis != maintenance.axis ||
+            target.targetDistanceMeters != maintenance.targetDistanceMeters ||
+            target.challengeGoal != target.goal || target.intervalStyle != null ||
+            !validGoal(target.goal, maintenance) || target.paceRange.validate() is DomainResult.Failure ||
+            rules.clamp(target.axis, target.goal, target.targetDistanceMeters) != target.goal
+        ) {
+            return validationFailure("SELECTION_STALE")
+        }
+        return DomainResult.Success(target)
     }
 
     private fun resolveLower(
@@ -150,7 +176,10 @@ class SelectionPolicy(
             val target =
                 if (isChallenge) {
                     if (current.isMaxStage) return validationFailure("CHALLENGE_UNAVAILABLE")
-                    calculator.stepAt(ladder, current.stageNumber + 1) ?: return validationFailure("CHALLENGE_UNAVAILABLE")
+                    // 대상을 고르지 않았으면 주간 기본 배치와 같은 현재 + 1이다. 목표·페이스는 대상 단계 그대로다(FR-006).
+                    val number = selection.challengeTargetStage ?: (current.stageNumber + 1)
+                    if (number <= current.stageNumber) return validationFailure("SELECTION_STALE")
+                    calculator.stepAt(ladder, number) ?: return validationFailure("CHALLENGE_UNAVAILABLE")
                 } else {
                     when (val stage = selection.stage) {
                         StageSelection.Current -> {

@@ -16,6 +16,7 @@ import com.learnrun.core.domain.prerun.PreRunValidator
 import com.learnrun.core.domain.prerun.model.PreRunDraft
 import com.learnrun.core.domain.prerun.model.PreRunMode
 import com.learnrun.core.domain.stage.model.RunSelection
+import com.learnrun.core.domain.stage.model.RunSlotKind
 import com.learnrun.core.domain.stage.model.StageSelection
 import com.learnrun.feature.prerun.PreRunEntry
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,7 +46,7 @@ class PreRunDraftSession(
             if (stored != null && stored.userId != owner) return@withLock validationFailure(ValidationCodes.MISMATCH, "userId")
             val type = (entry as? PreRunEntry.Assessment)?.type
             val mode = if (type == null) PreRunMode.STAGE else PreRunMode.ASSESSMENT
-            val next =
+            val kept =
                 stored?.takeIf { it.mode == mode && it.assessmentType == type } ?: PreRunDraft(
                     userId = owner,
                     draftId = ids.newId(),
@@ -65,14 +66,40 @@ class PreRunDraftSession(
                     createdAt = clock.now(),
                     updatedAt = clock.now(),
                 )
-            store(next)
+            store(withEntrySelection(kept))
         }
+
+    /**
+     * 홈에서 고른 기록 도전으로 들어오면 그 도전이 초안에 남은 선택보다 먼저다(004 FR-019·FR-020).
+     * 도전 단계 없이 들어왔는데 초안에 홈에서 고른 도전이 남아 있으면 지운다. 오늘의 러닝으로 들어와 예전에 고른 높은 단계로 출발하지 않게 한다.
+     */
+    private fun withEntrySelection(draft: PreRunDraft): PreRunDraft {
+        val target = (entry as? PreRunEntry.Stage)?.challengeTarget
+        return when {
+            entry !is PreRunEntry.Stage -> {
+                draft
+            }
+
+            target != null -> {
+                draft.copy(selectionKind = RunKind.CHALLENGE, selectionLowerStage = null, selectionChallengeTarget = target)
+            }
+
+            draft.selectionChallengeTarget != null -> {
+                draft.copy(selectionKind = null, selectionLowerStage = null, selectionChallengeTarget = null)
+            }
+
+            else -> {
+                draft
+            }
+        }
+    }
 
     suspend fun select(selection: RunSelection?): DomainResult<Unit> =
         edit { old ->
             old.copy(
                 selectionKind = selection?.kind?.name?.let(RunKind::valueOf),
                 selectionLowerStage = (selection?.stage as? StageSelection.Lower)?.stageNumber,
+                selectionChallengeTarget = selection?.challengeTargetStage?.takeIf { selection.kind == RunSlotKind.CHALLENGE },
             )
         }
 
@@ -80,8 +107,11 @@ class PreRunDraftSession(
     suspend fun clearInvalidSelection(expected: RunSelection): DomainResult<Unit> =
         edit { old ->
             val lowerStage = (expected.stage as? StageSelection.Lower)?.stageNumber
-            if (old.selectionKind?.name == expected.kind.name && old.selectionLowerStage == lowerStage) {
-                old.copy(selectionKind = null, selectionLowerStage = null)
+            val target = expected.challengeTargetStage?.takeIf { expected.kind == RunSlotKind.CHALLENGE }
+            if (old.selectionKind?.name == expected.kind.name && old.selectionLowerStage == lowerStage &&
+                old.selectionChallengeTarget == target
+            ) {
+                old.copy(selectionKind = null, selectionLowerStage = null, selectionChallengeTarget = null)
             } else {
                 old
             }

@@ -1,6 +1,12 @@
 {
-  "version": "report-1.0.1",
+  "version": "report-1.2.0",
   "passRatio": 0.70,
+  "judgeStartExcludeMs": 180000,
+  "judgeSmoothingWindows": 3,
+  "judgeSlowToleranceSecPerKm": 5,
+  "collapseWindows": 5,
+  "collapseMarginSecPerKm": 30,
+  "fastHintMarginSecPerKm": 15,
   "recordChallengeRequiresTargetTime": true,
   "largeVariationCv": 0.08,
   "variationBands": {

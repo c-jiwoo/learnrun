@@ -322,6 +322,57 @@ class JudgementRuleTest {
     }
 
     @Test
+    fun `높은 단계 도전은 대상 단계 유지 목표와 페이스로 출발했을 때만 그 단계까지 승급한다`() {
+        // 2026-11-05: 대상은 현재 + 1에 묶이지 않는다. 시작 목표는 대상 단계의 유지 목표·페이스와 같아야 한다.
+        val ladder =
+            calculator.create(
+                source = LadderSource.FIRST_ASSESSMENT,
+                axis = Axis.RECORD,
+                targetDistanceMeters = 5_000.0,
+                firstGoal = Goal(Axis.RECORD, distanceMeters = 5_000.0, targetTimeMs = 2_160_000L),
+                firstPace = PaceRange(417.0, 447.0),
+                firstStageNumber = 1,
+                basis = LadderBasis(owner, ladderReservationId = id(2), basisMeasurementId = id(3)),
+                clock =
+                    object : Clock {
+                        override fun now() = epoch
+
+                        override fun zoneId() = zone
+                    },
+            )
+        val state = state(ladder, 5)
+        val run = run(ladder, buildJsonObject { put("targetStage", 7) })
+        val seventh = requireNotNull(calculator.stepAt(ladder, 7))
+        assertEquals(seventh.maintenanceGoal, run.start.challengeGoal)
+        assertEquals(seventh.paceRange, run.start.targetPace)
+
+        val passed = apply(state, run, JudgementContext(ladder, guide(ladder), epoch.plusSeconds(7200)))
+        assertTrue(passed.judgement.promotionApplied)
+        val promoted = requireNotNull(passed.stageState)
+        assertEquals(7, promoted.currentStageNumber)
+        assertEquals(seventh.maintenanceGoal, promoted.maintenanceGoal)
+        assertEquals(seventh.challengeGoal, promoted.challengeGoal)
+        assertEquals(seventh.paceRange, promoted.targetPace)
+
+        val sixth = requireNotNull(calculator.stepAt(ladder, 6))
+        val mismatched =
+            listOf(
+                // 예전 규칙처럼 출발 단계의 도전 목표(6단계 유지 목표)로 7단계를 주장하는 기록
+                run.copy(start = run.start.copy(challengeGoal = sixth.maintenanceGoal)),
+                run.copy(goalSnapshot = run.goalSnapshot.copy(goal = sixth.maintenanceGoal)),
+                run.copy(start = run.start.copy(targetPace = sixth.paceRange)),
+                run.copy(goalSnapshot = run.goalSnapshot.copy(stageNumber = 6)),
+                // 출발 단계 이하를 대상으로 적은 기록
+                run.copy(start = run.start.copy(currentStageNumber = 7, selectedStageNumber = 7)),
+            )
+        for (input in mismatched) {
+            val result = apply(state, input, JudgementContext(ladder, guide(ladder), epoch.plusSeconds(7200)))
+            assertFalse(result.judgement.promotionApplied, "잘못된 시작 조건: ${input.start}")
+            assertEquals(5, (result.stageState ?: state).currentStageNumber)
+        }
+    }
+
+    @Test
     fun `컨텍스트 없는 기존 두 인자 호출은 기존 미반영 동작을 유지한다`() {
         val ladder = ladder()
         val run = run(ladder)

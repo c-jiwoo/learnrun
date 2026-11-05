@@ -104,6 +104,7 @@ class SelectionPolicyLowerStageTest {
                             RunSelection(
                                 RunSlotKind.MAINTENANCE,
                                 lower?.let { StageSelection.Lower(it) } ?: StageSelection.Current,
+                                event.input["challengeTarget"]?.jsonPrimitive?.int,
                             ).copy(
                                 kind =
                                     RunSlotKind.valueOf(

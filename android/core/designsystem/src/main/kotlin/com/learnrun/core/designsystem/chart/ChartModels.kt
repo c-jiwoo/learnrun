@@ -7,7 +7,7 @@ import androidx.compose.ui.semantics.SemanticsPropertyKey
 enum class ChartMarker { CIRCLE, SQUARE, DIAMOND }
 
 /** LearnRunTheme의 색만 사용하며 원본 지표나 출처의 의미는 호출자가 정한다. */
-enum class ChartColor { PRIMARY, SECONDARY, POSITIVE, CAUTION }
+enum class ChartColor { PRIMARY, SECONDARY, POSITIVE, CAUTION, NEUTRAL }
 
 data class ChartPoint(
     val x: Double,
@@ -133,6 +133,9 @@ data class ChartYBand(
 
 object ChartSemantics {
     val YReversed = SemanticsPropertyKey<Boolean>("ChartYReversed")
+
+    /** y축에 그린 글자. 범위 최소·가운데·최대 순서다. */
+    val YAxisLabels = SemanticsPropertyKey<List<String>>("ChartYAxisLabels")
     val PointCount = SemanticsPropertyKey<Int>("ChartPointCount")
     val SegmentCount = SemanticsPropertyKey<Int>("ChartSegmentCount")
     val BarCount = SemanticsPropertyKey<Int>("ChartBarCount")

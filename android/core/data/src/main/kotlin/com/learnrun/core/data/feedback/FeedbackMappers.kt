@@ -2,6 +2,7 @@ package com.learnrun.core.data.feedback
 
 import com.learnrun.core.domain.port.FeedbackEmptyReason
 import com.learnrun.core.domain.port.FeedbackView
+import com.learnrun.core.domain.port.ReportSections
 
 /** 서버가 더 바꾸지 않는 상태. polling은 이 상태를 받으면 멈춘다. */
 internal val FINAL_STATUSES =
@@ -15,19 +16,27 @@ internal val FINAL_STATUSES =
         FeedbackStatusCode.HIDDEN,
     )
 
-/** 알 수 없는 상태 값은 저장하지 않는다(NetworkJson 규칙: 도메인으로 바꿀 때만 거절). */
+/** 알 수 없는 상태·형식 값은 저장하지 않는다(NetworkJson 규칙: 도메인으로 바꿀 때만 거절). */
 internal fun FeedbackViewDto.toEntity(): FeedbackEntity? {
     val code = FeedbackStatusCode.entries.firstOrNull { it.name == status } ?: return null
+    val format = FeedbackFormatCode.entries.firstOrNull { it.name == formatVersion } ?: return null
+    val generated = code == FeedbackStatusCode.GENERATED
     return FeedbackEntity(
         runId = runId.toString(),
         status = code,
-        // HIDDEN이면 문장을 지운다(US4-4).
-        sentences = if (code == FeedbackStatusCode.GENERATED) sentences else emptyList(),
+        // HIDDEN이면 문장을 지운다(US4-4). 세 칸 결과는 서버가 문장을 비워 보낸다.
+        sentences = if (generated) sentences else emptyList(),
         displayOnResult = displayOnResult,
         requestedAt = requestedAt,
         generatedAt = generatedAt,
         revision = revision,
         updatedAt = updatedAt,
+        formatVersion = format,
+        // 018: 세 칸은 SECTIONS_V1이고 GENERATED일 때만 둔다.
+        sections =
+            sections
+                ?.takeIf { generated && format == FeedbackFormatCode.SECTIONS_V1 }
+                ?.let { ReportSections(it.good, it.shortfall, it.next) },
     )
 }
 
@@ -48,6 +57,7 @@ internal fun toView(
                 generatedAt = result.generatedAt ?: result.updatedAt,
                 helpful = reaction?.helpfulAt != null,
                 shownOnResultAt = reaction?.shownOnResultAt,
+                sections = result.sections,
             )
         }
 

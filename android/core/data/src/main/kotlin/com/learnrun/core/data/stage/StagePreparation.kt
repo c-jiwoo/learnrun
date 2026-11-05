@@ -17,6 +17,7 @@ import com.learnrun.core.domain.model.stage.StageState
 import com.learnrun.core.domain.port.StageRuleEngine
 import com.learnrun.core.domain.port.StartDecision
 import com.learnrun.core.domain.stage.WeekCalendar
+import com.learnrun.core.domain.stage.model.LadderSource
 import com.learnrun.core.domain.stage.model.ReplacementPreparationContext
 import com.learnrun.core.domain.stage.model.StageLadder
 import com.learnrun.core.domain.stage.model.StageRuleCursor
@@ -110,8 +111,48 @@ internal class StagePreparation(
                 cursor?.let { StageRuleCursor(userId, it.lastEvaluatedAt, it.lastEvaluatedWeek, it.zoneId) },
                 ReplacementPreparationContext(profile, ladder, changes, runs, measurements, applyReassessment),
             )
-        val decision = engine.prepare(state, reservations, evaluationClock, weekly)
+        var decision = engine.prepare(state, reservations, evaluationClock, weekly)
         decision.replacementFailure?.let { return validationFailure("STAGE_PREPARATION_${it.name}") }
+        val proposedLadder = decision.newLadder
+        val restoredLadder =
+            proposedLadder
+                ?.takeIf { it.source == LadderSource.GOAL_CHANGE }
+                ?.let { db.stageLadderDao().get(it.id.toString())?.toDomain() }
+        if (restoredLadder != null) {
+            val proposed = checkNotNull(proposedLadder)
+            // 복원 순서가 어긋나 불변 사다리만 먼저 도착한 경우 같은 내용을 다시 INSERT하지 않는다.
+            // 시각·서버 revision 외의 값이 다르면 내용 충돌이므로 기존 행을 덮어쓰지 않는다.
+            if (restoredLadder.copy(
+                    createdAt = proposed.createdAt,
+                    appliedAt = proposed.appliedAt,
+                    revision = proposed.revision,
+                    updatedAt = proposed.updatedAt,
+                ) != proposed || restoredLadder.appliedAt.isAfter(now)
+            ) {
+                return validationFailure("STAGE_LADDER_CONFLICT")
+            }
+            val proposedHistory = decision.replacement ?: return validationFailure("STAGE_LADDER_CONFLICT")
+            val restoredHistory = db.stageDao().getHistory(proposedHistory.id.toString())?.toDomain()
+            if (restoredHistory != null && restoredHistory.copy(
+                    selectedAt = proposedHistory.selectedAt,
+                    appliedAt = proposedHistory.appliedAt,
+                    appliedWeek = proposedHistory.appliedWeek,
+                ) != proposedHistory
+            ) {
+                return validationFailure("STAGE_LADDER_CONFLICT")
+            }
+            decision =
+                decision.copy(
+                    newLadder = restoredLadder,
+                    stageState = decision.stageState?.copy(reachedAt = restoredLadder.appliedAt),
+                    replacement =
+                        restoredHistory ?: proposedHistory.copy(
+                            selectedAt = minOf(proposedHistory.selectedAt, restoredLadder.appliedAt),
+                            appliedAt = restoredLadder.appliedAt,
+                            appliedWeek = WeekCalendar.weekOf(restoredLadder.appliedAt, zone),
+                        ),
+                )
+        }
         val prepared = decision.stageState ?: return validationFailure("STAGE_NOT_READY")
         val preparedLadder =
             decision.newLadder ?: if (prepared.ladderId == ladder.id) {
@@ -145,8 +186,10 @@ internal class StagePreparation(
             return validationFailure("MISMATCH", "userId")
         }
         decision.newLadder?.let {
-            db.stageLadderDao().insert(it.toEntity())
-            stageOutbox?.ladder(db, userId, it)
+            if (restoredLadder == null) {
+                db.stageLadderDao().insert(it.toEntity())
+                stageOutbox?.ladder(db, userId, it)
+            }
         }
         decision.effectiveProfile?.let { db.userProfileDao().upsert(it.toEntity(profileRow.revision, profileRow.updatedAt)) }
         db.goalChangeReservationDao().upsertAll(decision.appliedGoalChanges.map { it.toEntity() })

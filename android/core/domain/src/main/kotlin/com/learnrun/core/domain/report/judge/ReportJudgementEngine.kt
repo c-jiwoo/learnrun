@@ -2,6 +2,7 @@ package com.learnrun.core.domain.report.judge
 
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.run.ElevationProfile
 import com.learnrun.core.domain.model.run.FatigueEvaluation
 import com.learnrun.core.domain.model.run.RoutePoint
@@ -38,7 +39,9 @@ import com.learnrun.core.domain.port.ReportResult as PortReportResult
  * 2. 거리 < `minDistanceMeters` 또는 이동 < `minMovingMs`이고 004 목표(`tracking.completed`)를 채우지 않음 → `TOO_SHORT`(FR-006)
  * 3. 인터벌 → `INTERVAL`. 통과는 007이 빠른 구간 평균 달성률로 정한 `intervalSummary.passed`를 그대로 쓴다.
  * 4. 판정 창 시간 0 → `NO_VALID_TIME`. 판정 창은 목표를 채운 시각(`goalCompletedAt`)까지의 경로로 만든다(006 FR-025).
- * 5. 통과 = 비율 ≥ `passRatio`. RECORD 축 기록 도전은 여기에 실측 기록이 있고 그 이동 시간이 목표 기록 이하여야 한다(FR-035).
+ * 5. 통과 = 목표 양을 채웠고(`tracking.completed`, 006 FR-039) 비율 ≥ `passRatio`이며 깊이 가드에 걸리지 않음([InRangeRatio.collapsed], FR-003).
+ *    비율 계산은 [InRangeRatioCalculator]가 출발 구간을 빼고 이동 평균 페이스의 느린 쪽 경계로 한다(FR-001). RECORD 축이면 기록 유지·기록 도전 모두
+ *    실측 기록이 있고 그 이동 시간이 목표 기록 이하여야 한다(FR-035). 기록 유지와 기록 도전은 같은 기준이다(2026-11-05, report-1.2.0).
  *
  * 목표 거리 실측 기록(FR-034)은 RECORD 축이면 측정·짧은 기록을 가리지 않고 계산한다.
  * 006이 저장한 `tracking.distanceMeters`가 목표 거리에 못 미치면 경로 재생([TargetDistanceMeasurer])이 목표에 닿았다고 봐도 만들지 않는다.
@@ -89,6 +92,7 @@ class ReportJudgementEngine(
             run.startedAt,
             finalGap,
             checkInFatigue = run.checkIn?.fatigue,
+            goal = run.goalSnapshot.goal,
         )
 
     /**
@@ -107,6 +111,8 @@ class ReportJudgementEngine(
         startedAt: Instant = startedAtOf(tracking.tracking),
         finalGap: FinalGap? = null,
         checkInFatigue: Int? = null,
+        // 이 러닝의 목표(001 goalSnapshot). 기록 유지의 RECORD 축 목표 기록을 여기서 읽는다. 기록 도전은 [RunStartSnapshot.challengeGoal]을 먼저 쓴다.
+        goal: Goal? = null,
     ): ReportResult {
         val t = tracking.tracking
         val now = clock.now()
@@ -136,7 +142,7 @@ class ReportJudgementEngine(
             else -> {
                 val (route, gapDistances) = judgedRoute(t, gap.pointGapDistances)
                 val windows = MinutePaceSeries.build(route, t.pauses, t.segments, gapDistances)
-                val ratio = InRangeRatioCalculator.calculate(windows, start.targetPace)
+                val ratio = InRangeRatioCalculator.calculate(windows, start.targetPace, rules.judgementWindow)
                 inRange = ratio
                 skipped = if (ratio.ratio == null) JudgementSkippedReason.NO_VALID_TIME else null
             }
@@ -144,9 +150,20 @@ class ReportJudgementEngine(
         val ratio = inRange?.ratio
         val passed =
             when {
-                kind == RunKind.INTERVAL && skipped == JudgementSkippedReason.INTERVAL -> t.intervalSummary?.passed
-                ratio == null -> null
-                else -> ratio >= rules.passRatio && recordTimeMet(kind, start, measurement, rules)
+                kind == RunKind.INTERVAL && skipped == JudgementSkippedReason.INTERVAL -> {
+                    t.intervalSummary?.passed
+                }
+
+                ratio == null -> {
+                    null
+                }
+
+                else -> {
+                    t.completed == true &&
+                        ratio >= rules.passRatio &&
+                        inRange?.collapsed != true &&
+                        recordTimeMet(kind, start, goal, measurement, rules)
+                }
             }
 
         return ReportResult(
@@ -208,30 +225,20 @@ class ReportJudgementEngine(
             ?.toMeasurement(start.runId, now, rules.version)
     }
 
+    // RECORD 축 기록 유지·기록 도전은 실측 기록이 목표 기록 이하여야 한다(FR-035). 기록 도전은 도전 목표, 기록 유지는 그 러닝의 목표를 쓴다.
     private fun recordTimeMet(
         kind: RunKind,
         start: RunStartSnapshot,
+        goal: Goal?,
         measurement: TargetDistanceMeasurement?,
         rules: ReportRules,
     ): Boolean {
-        if (kind != RunKind.CHALLENGE || start.axis != Axis.RECORD || !rules.recordChallengeRequiresTargetTime) return true
+        val stageRun = kind == RunKind.CHALLENGE || kind == RunKind.MAINTENANCE
+        if (!stageRun || start.axis != Axis.RECORD || !rules.recordChallengeRequiresTargetTime) return true
         if (measurement == null) return false
         // 서버 ReportConsistencyValidator와 같이 목표 기록이 없으면 실측 기록만 있으면 된다.
-        val targetTime = start.challengeGoal?.targetTimeMs ?: return true
+        val targetTime = (if (kind == RunKind.CHALLENGE) start.challengeGoal else goal)?.targetTimeMs ?: return true
         return measurement.movingMs <= targetTime
-    }
-
-    /**
-     * 목표를 채운 뒤 계속 달렸으면 `goalCompletedAt`까지의 경로만 판정한다(006 FR-025, spec FR-003).
-     * 1초 간격 점이라 그 시각 이전 마지막 점에서 자른다. [gapDistances]는 점 사이 값이라 남은 점 수 - 1만큼 앞에서 자른다.
-     */
-    private fun judgedRoute(
-        tracking: Tracking,
-        gapDistances: List<Double?>?,
-    ): Pair<List<RoutePoint>, List<Double?>?> {
-        val until = tracking.goalCompletedAt ?: return tracking.routePoints to gapDistances
-        val route = tracking.routePoints.takeWhile { !it.at.isAfter(until) }
-        return route to gapDistances?.take((route.size - 1).coerceAtLeast(0))
     }
 
     private fun isTooShort(
@@ -270,4 +277,17 @@ class ReportJudgementEngine(
             return endedAt.minusMillis(tracking.elapsedMs)
         }
     }
+}
+
+/**
+ * 목표를 채운 뒤 계속 달렸으면 `goalCompletedAt`까지의 경로만 판정한다(006 FR-025, spec FR-003).
+ * 1초 간격 점이라 그 시각 이전 마지막 점에서 자른다. [gapDistances]는 점 사이 값이라 남은 점 수 - 1만큼 앞에서 자른다.
+ */
+internal fun judgedRoute(
+    tracking: Tracking,
+    gapDistances: List<Double?>?,
+): Pair<List<RoutePoint>, List<Double?>?> {
+    val until = tracking.goalCompletedAt ?: return tracking.routePoints to gapDistances
+    val route = tracking.routePoints.takeWhile { !it.at.isAfter(until) }
+    return route to gapDistances?.take((route.size - 1).coerceAtLeast(0))
 }

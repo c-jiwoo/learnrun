@@ -28,7 +28,10 @@ public class FeedbackResultWriter {
   private final ChangeLogService changeLog;
   private final ObjectMapper objectMapper;
 
-  /** 운영자 감춤은 되돌리지 않는다. 반복 요청은 revision·증분 순번·처음 감춘 시각을 바꾸지 않는다. */
+  /**
+   * 운영자 감춤은 되돌리지 않는다. 반복 요청은 revision·증분 순번·처음 감춘 시각을 바꾸지 않는다. 세 칸은 GENERATED에만 둘 수 있어 함께 비운다(018
+   * data-model 1절).
+   */
   @Transactional(propagation = Propagation.MANDATORY)
   public void hide(UUID runId, UUID userId, Instant now) {
     changeLog.lockAccount(userId);
@@ -41,7 +44,7 @@ public class FeedbackResultWriter {
         jdbc.update(
             """
         UPDATE feedback_results SET status = 'HIDDEN', hidden_at = ?, display_on_result = false,
-            revision = revision + 1, updated_at = ?, change_seq = ?
+            sections = NULL, revision = revision + 1, updated_at = ?, change_seq = ?
         WHERE run_id = ? AND user_id = ? AND status = 'GENERATED'
         """,
             utc(now),
@@ -63,12 +66,42 @@ public class FeedbackResultWriter {
     }
   }
 
+  /** 문장형(SENTENCES_V1) 결과를 쓴다. */
   @Transactional(propagation = Propagation.MANDATORY)
   public void write(
       UUID runId,
       UUID userId,
       FeedbackStatus status,
       List<String> sentences,
+      boolean displayOnResult,
+      @Nullable Instant requestedAt,
+      @Nullable Instant generatedAt,
+      Instant now) {
+    write(
+        runId,
+        userId,
+        status,
+        FeedbackFormatVersion.SENTENCES_V1,
+        sentences,
+        null,
+        displayOnResult,
+        requestedAt,
+        generatedAt,
+        now);
+  }
+
+  /**
+   * 형식 버전까지 정해 결과를 쓴다. 세 칸이면 {@code sentences}는 비우고 {@code sections}만 채운다. 형식 버전은 매번 덮어써서 문장형 대기 행이
+   * 세 칸 결과로 바뀔 수 있다.
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void write(
+      UUID runId,
+      UUID userId,
+      FeedbackStatus status,
+      FeedbackFormatVersion formatVersion,
+      List<String> sentences,
+      @Nullable ReportSections sections,
       boolean displayOnResult,
       @Nullable Instant requestedAt,
       @Nullable Instant generatedAt,
@@ -82,12 +115,14 @@ public class FeedbackResultWriter {
                 userId));
     jdbc.update(
         """
-        INSERT INTO feedback_results (run_id, user_id, status, sentences, display_on_result,
-            requested_at, generated_at, hidden_at, revision, updated_at, change_seq)
-        VALUES (?, ?, ?, CAST(? AS jsonb), ?, ?, ?, NULL, 0, ?, ?)
+        INSERT INTO feedback_results (run_id, user_id, status, format_version, sentences, sections,
+            display_on_result, requested_at, generated_at, hidden_at, revision, updated_at, change_seq)
+        VALUES (?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb), ?, ?, ?, NULL, 0, ?, ?)
         ON CONFLICT (run_id) DO UPDATE SET
             status = EXCLUDED.status,
+            format_version = EXCLUDED.format_version,
             sentences = EXCLUDED.sentences,
+            sections = EXCLUDED.sections,
             display_on_result = EXCLUDED.display_on_result,
             requested_at = EXCLUDED.requested_at,
             generated_at = EXCLUDED.generated_at,
@@ -97,7 +132,9 @@ public class FeedbackResultWriter {
         runId,
         userId,
         status.name(),
+        formatVersion.name(),
         json(sentences),
+        sections == null ? null : json(sections),
         displayOnResult,
         utc(requestedAt),
         utc(generatedAt),
@@ -105,9 +142,9 @@ public class FeedbackResultWriter {
         next);
   }
 
-  private String json(List<String> sentences) {
+  private String json(Object value) {
     try {
-      return objectMapper.writeValueAsString(sentences);
+      return objectMapper.writeValueAsString(value);
     } catch (JsonProcessingException e) {
       throw new IllegalStateException(e);
     }

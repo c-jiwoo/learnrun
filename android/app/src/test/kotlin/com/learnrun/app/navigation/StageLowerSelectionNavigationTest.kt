@@ -62,16 +62,15 @@ class StageLowerSelectionNavigationTest {
     }
 
     @Test
-    fun `낮은 단계 유지에서 도전을 고르면 현재 다음인 7단계를 표시한다`() {
+    fun `낮은 단계 유지에서는 기록 도전을 고르지 않고 기록 유지 칸으로 현재 단계에 돌아온다`() {
         show(FakeTodayRunPlanReader(readyStagePlan(current = 6)))
         openStageStart()
         selectStage(5)
-        composeRule.onNodeWithTag("stage_selection_challenge").performScrollTo().performClick()
 
         composeRule.onNodeWithTag("stage_selection_current_stage").assertTextContains("현재 스테이지 6")
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("도전 대상: 스테이지 7")
-        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("24분")
-        composeRule.onNodeWithTag("stage_selection_picker").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 러닝: 스테이지 5")
+        composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_challenge_hint").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("stage_selection_maintenance").performScrollTo().performClick()
         composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 러닝: 스테이지 6")
     }

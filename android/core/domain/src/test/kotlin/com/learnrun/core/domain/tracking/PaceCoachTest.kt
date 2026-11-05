@@ -26,13 +26,24 @@ class PaceCoachTest {
         goalCompletedAt: Int? = null,
         coach: PaceCoach = PaceCoach(),
         target: PaceRange? = this.target,
+        // 0초의 이동 시간. 기본은 처음 3분이 지난 뒤라 이탈 안내 제한에 걸리지 않는다.
+        movingStartMs: Long = 600_000,
     ): Pair<List<Spoken>, List<Pair<Int, PaceState>>> {
         var distance = startDistance
         val spoken = mutableListOf<Spoken>()
         val confirmed = mutableListOf<Pair<Int, PaceState>>()
         paces.forEachIndexed { second, pace ->
             pace?.let { distance += 1_000 / it }
-            val out = coach.update(second * 1_000L, pace, target, distance, cues, goalCompletedAt?.let { second >= it } == true)
+            val out =
+                coach.update(
+                    second * 1_000L,
+                    pace,
+                    target,
+                    distance,
+                    cues,
+                    goalCompletedAt?.let { second >= it } == true,
+                    movingStartMs + second * 1_000L,
+                )
             out.newlyConfirmed?.let { confirmed += second to it }
             out.requests.forEach { spoken += Spoken(second, it) }
         }
@@ -87,12 +98,77 @@ class PaceCoachTest {
         assertEquals(listOf(TrackingPhrases.FIRST_KM, TrackingPhrases.FAST, TrackingPhrases.IN_RANGE), keys(spoken))
     }
 
+    // T191: 느린 쪽 이탈·복귀(FR-018·FR-020, 2026-11-04). 느린 쪽 경계 450, 여유 5초라 455보다 느리면 이탈, 445 이하면 깊은 범위 안이다.
     @Test
-    fun `느림은 음성이 없다`() {
-        val (spoken, confirmed) = run(List(120) { 500.0 })
+    fun `처음 3분에는 느려도 이탈 안내가 없다`() {
+        val (spoken, confirmed) = run(List(120) { 500.0 }, movingStartMs = 0)
 
         assertEquals(listOf(9 to PaceState.SLOW), confirmed)
         assertEquals(emptyList<String>(), keys(spoken))
+    }
+
+    @Test
+    fun `느린 쪽 여유 밖이 15초 이어지면 목표 페이스로 돌아가요를 한 번 말한다`() {
+        val (spoken, confirmed) = run(List(120) { 470.0 })
+
+        assertEquals(listOf(9 to PaceState.SLOW), confirmed)
+        assertEquals(listOf(TrackingPhrases.SLOW_EXIT), keys(spoken))
+        assertEquals(14, spoken.single().second)
+    }
+
+    @Test
+    fun `이탈 뒤 여유 안쪽으로 10초 돌아오면 다시 목표 페이스예요다`() {
+        val (spoken, _) = run(List(30) { 470.0 } + List(30) { 440.0 })
+
+        assertEquals(listOf(TrackingPhrases.SLOW_EXIT, TrackingPhrases.BACK_IN_RANGE), keys(spoken))
+        assertEquals(listOf(14, 39), spoken.map { it.second })
+    }
+
+    @Test
+    fun `느린 쪽 경계 근처를 들락날락하면 아무 말도 하지 않는다`() {
+        // 452(범위 밖이지만 여유 안)와 448(범위 안이지만 깊지 않음)을 12초씩 오간다.
+        val paces = (0 until 240).map { if ((it / 12) % 2 == 0) 452.0 else 448.0 }
+        val (spoken, confirmed) = run(paces)
+
+        assertTrue(confirmed.size > 4, confirmed.toString())
+        assertEquals(emptyList<String>(), keys(spoken))
+    }
+
+    @Test
+    fun `도달 안내는 앞 페이스 안내와 20초 간격을 지킨다`() {
+        // 9초에 조금 빨라요, 24초에 범위 안 확정. 20초 간격 때문에 29초에 목표 페이스예요.
+        val (spoken, _) = run(List(15) { 400.0 } + List(30) { 440.0 })
+
+        assertEquals(listOf(TrackingPhrases.FAST, TrackingPhrases.IN_RANGE), keys(spoken))
+        assertEquals(listOf(9, 29), spoken.map { it.second })
+    }
+
+    @Test
+    fun `008 안내 뒤 60초 동안은 이탈 안내를 미룬다`() {
+        val coach = PaceCoach().apply { noteFatigue(5_000) }
+        val (spoken, _) = run(List(90) { 470.0 }, coach = coach)
+
+        assertEquals(listOf(TrackingPhrases.SLOW_EXIT), keys(spoken))
+        assertEquals(65, spoken.single().second)
+    }
+
+    @Test
+    fun `느림 안내를 켜지 않은 정책(인터벌)은 이탈 안내가 없다`() {
+        val (spoken, _) = run(List(60) { 470.0 } + List(30) { 440.0 }, cues = setOf(PaceCue.FAST, PaceCue.IN_RANGE))
+
+        assertEquals(listOf(TrackingPhrases.IN_RANGE), keys(spoken))
+    }
+
+    // T190: 코칭 음소거(FR-041).
+    @Test
+    fun `음소거면 상태는 확정하고 안내는 하지 않으며 이어 달리기에도 유지한다`() {
+        val coach = PaceCoach().apply { muted = true }
+        val (spoken, confirmed) = run(List(30) { 400.0 } + List(40) { 470.0 }, coach = coach)
+        val restored = PaceCoach().apply { restore(coach.encode()) }
+
+        assertEquals(listOf(9 to PaceState.FAST, 39 to PaceState.SLOW), confirmed)
+        assertEquals(emptyList<String>(), keys(spoken))
+        assertTrue(restored.muted)
     }
 
     @Test

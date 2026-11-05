@@ -33,6 +33,13 @@ class FakeFeedbackProviderContractTest extends FeedbackProviderContractTest {
     return withScript(FakeScript.error(FailureKind.NETWORK));
   }
 
+  @Override
+  @Nullable
+  protected Integer lastSentMaxOutputTokens() {
+    // fake는 외부 요청을 보내지 않는다.
+    return null;
+  }
+
   private static FeedbackProvider withScript(FakeScript script) {
     FakeFeedbackProvider provider = new FakeFeedbackProvider(TestObjectMapper.instance);
     provider.enqueue(script);

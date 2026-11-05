@@ -77,6 +77,7 @@ class RunScreenTest {
 
     private var finished = 0
     private val metronome = mutableListOf<Boolean>()
+    private val muted = mutableListOf<Boolean>()
     private val recovered = mutableListOf<RecoveryDecision>()
 
     private var uiState by mutableStateOf(RunUiState())
@@ -95,8 +96,24 @@ class RunScreenTest {
                 onRecover = { recovered += it },
                 onDismissNotice = {},
                 onSetMetronome = { metronome += it },
+                onCoachingMutedChange = { muted += it },
             )
         }
+    }
+
+    // T190: 코칭 음소거 키가 엔진으로 이어지고, 엔진이 복원한 음소거 상태를 따른다(006 FR-041).
+    @Test
+    fun `코칭 음소거 키를 누르면 바뀐 값을 넘기고 엔진이 복원한 음소거를 따른다`() {
+        show(RunUiState(running))
+        compose.onNodeWithContentDescription("코칭 음성 끄기").performClick()
+        compose.onNodeWithContentDescription("코칭 음성 켜기, 지금 꺼져 있어요").assertIsDisplayed()
+        assertEquals(listOf(true), muted)
+
+        // 엔진이 음소거를 반영한 뒤, 엔진 값이 바뀌면(이어 달리기 복원 등) 화면도 따른다.
+        show(RunUiState(running.copy(coachingMuted = true)))
+        compose.onNodeWithContentDescription("코칭 음성 켜기, 지금 꺼져 있어요").assertIsDisplayed()
+        show(RunUiState(running.copy(coachingMuted = false)))
+        compose.onNodeWithContentDescription("코칭 음성 끄기").assertIsDisplayed()
     }
 
     @Test

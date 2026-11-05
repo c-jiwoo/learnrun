@@ -88,6 +88,7 @@ Epic: S15P31E104-122
 - [x] T033 [US1] `StageHomeViewModel`과 `StageHomeScreen`을 만든다. READY가 아니면 app 모듈이 넘긴 `lockedContent` slot(003 `StageLockedContent`)만 보여 주고 잠금 문구·측정 시작 버튼·결과 화면 이동을 004가 따로 만들지 않는다(FR-004). 러닝 시작은 `onStartRun` 콜백으로 넘기고 feature/stage는 005·003 모듈을 참조하지 않는다 (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageHomeViewModel.kt, android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageHomeScreen.kt)
 - [x] T034 [US1] app 모듈이 005 시작 화면 slot에 꽂을 `RunSelectionPanel`의 종류 선택(기록 유지·기록 도전)과 도전 시 다음 스테이지 목표 표시를 만든다. 상태는 인자(`TodayRunPlan`, `RunSelection`, `onSelectionChange`)로만 받는다 (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/selection/RunSelectionPanel.kt)
 - [x] T035 [US1] app 모듈 `LearnRunNavHost`에 스테이지 홈 destination을 등록한다. `lockedContent`에는 003 `StageLockedContent`를 넣고 그 `onStart`를 005 `PreRunRoute.assessment(FIRST)`로, `onStartRun`을 005 `PreRunRoute.stage()`로 연결한다. 003·005 화면이 들어오기 전에는 자리 표시 composable을 둔다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
+- [x] T099 [US1] 홈에서 기록 도전 선택(FR-019·FR-020·FR-029, 2026-11-05): 홈 잠긴 스테이지 시트에서 그 스테이지 기록 도전을 준비하고 도전 대상을 시작 전 화면으로 넘긴다(경로 인자·준비 draft). 시작 전 화면은 기록 도전 토글을 없애고 넘겨받은 도전을 기록 유지로 바꾸는 것만 둔다. 에뮬레이터로 확인 (T033·T034·T035 변경) (S15P31E104-442)
 
 **Checkpoint**: 스테이지 홈과 선택 패널로 오늘의 러닝을 확인하고 기록 도전을 고를 수 있다. MVP 시연 가능
 
@@ -115,6 +116,7 @@ Epic: S15P31E104-122
 - [x] T044 [US2] `TodayRunPlan.judgementPendingRunIds`("판정 중"은 RECORD 도전·종료·PENDING일 때만)와 스테이지 홈의 "판정 중" 표시를 추가하고, 판정 중에도 선택을 허용한다(Edge Cases, FR-031) (android/core/data/src/main/kotlin/com/learnrun/core/data/stage/usecase/ObserveTodayRunPlan.kt, android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageHomeScreen.kt)
 - [x] T045 [US2] 사다리의 최고 스테이지(30번째 또는 수치 상한)에서 `challenge = MaxStageReached`로 도전 자리에 최고 스테이지 도달 안내와 003 `assessment/reassess` 진입을 보여 준다. app 모듈이 `onReassess`를 연결하고 StageState `challengeGoal`은 null로 둔다. 기록 유지·낮은 스테이지·인터벌 선택은 유지한다(FR-010, 001 계약 1.1.0) (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/selection/RunSelectionPanel.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/JudgementRule.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 - [x] T046 [P] [US2] 샘플 시나리오 `STAGE_SECOND_RUN_CHALLENGE_PASS`, `STAGE_RECORD_PENDING`, `STAGE_LATE_OLD_LADDER_PASS`, `STAGE_MAX_DURATION`, `STAGE_MAX_LADDER`를 추가한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/stage/StageSampleScenarios.kt)
+- [x] T097 [US2] N+M 기록 도전 도메인(FR-019·FR-020·FR-031): 도전 대상을 현재보다 높은 아무 스테이지로 고르고, 통과하면 판정 시점 현재보다 높은 대상까지 승급한다. 주간 기본 배치는 바로 다음 스테이지 (T025·T028·T041 변경) (S15P31E104-443)
 
 **Checkpoint**: 009 report만 넣으면 승급·완료 수가 반영되고 다음 러닝 목표가 바뀐다
 
@@ -220,6 +222,7 @@ Epic: S15P31E104-122
 - [x] T082 001 `foundation:sync`·`runs:sync` judgement 처리에 `StageRuleValidator`를 연결해 임의 승급을 422로 거절한다 (server/src/main/java/com/learnrun/stage/rule/StageSyncValidationHook.java)
 - [x] T083 Android `StageApi` Retrofit·DTO와 FakeStageApi를 만든다 (android/core/data/src/main/kotlin/com/learnrun/core/data/stage/remote/StageApi.kt, android/core/data/src/fake/kotlin/com/learnrun/core/data/stage/remote/FakeStageApi.kt)
 - [x] T084 001 outbox·sync worker에서 참조 run·측정·선택 전 예약을 먼저 준비하고, 사다리 → 적용 foundation 및 판정 runs → 승급 foundation → weekly guides 의존 순서로 004 항목을 올린다. 이후 로그인 복원 때 사다리·guide를 내려받아 Room에 병합한다. CONFLICT면 서버 값을 받는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/stage/remote/StageSyncHandler.kt)
+- [x] T098 [US2] 서버 N+M 승급 허용(FR-012·FR-031): current + 1 고정과 한 단계 승급 제한을 없애고 판정 시점 현재보다 높은 대상의 늦은 통과를 받는다 (T079·T082 변경) (S15P31E104-444)
 
 **Checkpoint**: 두 기기·재설치에서 사다리와 주간 안내가 복원되고 서버가 규칙 위반을 거절한다
 
