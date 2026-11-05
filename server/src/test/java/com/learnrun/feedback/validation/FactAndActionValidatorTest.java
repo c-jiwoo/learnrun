@@ -111,17 +111,20 @@ class FactAndActionValidatorTest {
   void 빈_문장만_있으면_EMPTY이고_빈_문장을_뺀_세_문장이면_TOO_MANY다() {
     FeedbackInput input = maintenance(ImprovementKind.NONE);
 
-    assertRejected(validator.validate(new ProviderOutput(List.of(" ", ""), null), input), "EMPTY");
+    assertRejected(
+        validator.validate(new ProviderOutput.Sentences(List.of(" ", ""), null), input), "EMPTY");
     assertRejected(
         validator.validate(
-            new ProviderOutput(List.of("오늘 잘 달렸어요.", "  ", "후반에도 버텼어요.", "다음에도 이렇게 가요."), null),
+            new ProviderOutput.Sentences(
+                List.of("오늘 잘 달렸어요.", "  ", "후반에도 버텼어요.", "다음에도 이렇게 가요."), null),
             input),
         "TOO_MANY");
     ValidationOutcome.Passed passed =
         assertInstanceOf(
             ValidationOutcome.Passed.class,
             validator.validate(
-                new ProviderOutput(List.of("오늘 잘 달렸어요.", "  ", "후반에도 버텼어요."), null), input));
+                new ProviderOutput.Sentences(List.of("오늘 잘 달렸어요.", "  ", "후반에도 버텼어요."), null),
+                input));
     assertEquals(List.of("오늘 잘 달렸어요.", "후반에도 버텼어요."), passed.sentences());
     assertNull(passed.nextAction());
   }
@@ -149,7 +152,8 @@ class FactAndActionValidatorTest {
 
   private static ProviderOutput output(String... sentencesThenNextAction) {
     List<String> values = Arrays.asList(sentencesThenNextAction);
-    return new ProviderOutput(values.subList(0, values.size() - 1), values.get(values.size() - 1));
+    return new ProviderOutput.Sentences(
+        values.subList(0, values.size() - 1), values.get(values.size() - 1));
   }
 
   private static void assertRejected(ValidationOutcome outcome, String reason) {

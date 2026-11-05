@@ -47,7 +47,7 @@ class ProfileBodyFieldsMigrationTest {
                     .addMigrations(*LearnRunMigrations.ALL)
                     .build()
             try {
-                assertEquals(20, database.openHelper.writableDatabase.version)
+                assertEquals(21, database.openHelper.writableDatabase.version)
                 val migrated = database.userProfileDao().get("u-1")!!
                 assertEquals(70.2, migrated.currentWeightKg!!, 0.0)
                 assertEquals(1995, migrated.birthYear)

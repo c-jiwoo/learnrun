@@ -12,6 +12,7 @@ import com.learnrun.feedback.port.FeedbackProvider;
 import com.learnrun.run.RunSamples;
 import com.learnrun.run.RunSyncService;
 import com.learnrun.support.EmbeddedPostgresIntegrationTest;
+import com.learnrun.support.OpenApiContractValidator;
 import com.learnrun.support.TestAccount;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -34,6 +35,9 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
  */
 class FeedbackFlowIntegrationTest extends EmbeddedPostgresIntegrationTest {
   private static final Instant STARTED_AT = FeedbackRunFixture.STARTED_AT;
+  // 018부터 getRunFeedback 응답에 formatVersion·sections가 더해진다.
+  private static final OpenApiContractValidator REPORT_CONTRACT =
+      OpenApiContractValidator.forSpec("018-ai-report");
 
   @Autowired RunSyncService runSync;
   @Autowired FeedbackProvider provider;
@@ -65,12 +69,16 @@ class FeedbackFlowIntegrationTest extends EmbeddedPostgresIntegrationTest {
     assertEquals("GENERATED", view.get("status").asText());
     assertEquals("오늘 목표 페이스 안에서 82% 달렸어요.", view.get("sentences").get(0).asText());
     assertTrue(view.get("displayOnResult").asBoolean());
+    assertEquals("SENTENCES_V1", view.get("formatVersion").asText());
+    assertTrue(view.get("sections").isNull());
     assertEquals(
         new TreeSet<>(
             Set.of(
                 "runId",
                 "status",
                 "sentences",
+                "formatVersion",
+                "sections",
                 "displayOnResult",
                 "requestedAt",
                 "generatedAt",
@@ -79,6 +87,46 @@ class FeedbackFlowIntegrationTest extends EmbeddedPostgresIntegrationTest {
         fieldNames(view));
     assertEquals(1, fake.received().size());
     assertFalse(worker.runOnce());
+  }
+
+  @Test
+  void 세_칸_결과는_GENERATED일_때만_칸을_내려_주고_문장은_빈_목록이다() throws Exception {
+    TestAccount account = createAccount();
+    UUID runId = syncRun(account, consent(account), STARTED_AT);
+
+    JsonNode pending = getFeedback(account, runId, 200);
+    jdbc.update(
+        """
+        UPDATE feedback_results SET status = 'GENERATED', format_version = 'SECTIONS_V1',
+            sections = '{"good": "끝까지 완주했어요.", "shortfall": "이번엔 크게 아쉬운 점이 없었어요.",
+                "next": "다음에도 이렇게 달려 봐요."}'::jsonb,
+            generated_at = now(), revision = revision + 1
+        WHERE run_id = ?
+        """,
+        runId);
+    JsonNode generated = getFeedback(account, runId, 200);
+    jdbc.update(
+        """
+        UPDATE feedback_results SET status = 'HIDDEN', sections = NULL, hidden_at = now(),
+            revision = revision + 1
+        WHERE run_id = ?
+        """,
+        runId);
+    JsonNode hidden = getFeedback(account, runId, 200);
+
+    assertEquals("PENDING", pending.get("status").asText());
+    assertEquals("SENTENCES_V1", pending.get("formatVersion").asText());
+    assertTrue(pending.get("sections").isNull());
+    assertEquals("SECTIONS_V1", generated.get("formatVersion").asText());
+    assertEquals(0, generated.get("sentences").size());
+    assertEquals("끝까지 완주했어요.", generated.get("sections").get("good").asText());
+    assertEquals("이번엔 크게 아쉬운 점이 없었어요.", generated.get("sections").get("shortfall").asText());
+    assertEquals("다음에도 이렇게 달려 봐요.", generated.get("sections").get("next").asText());
+    assertEquals(Set.of("good", "shortfall", "next"), fieldNames(generated.get("sections")));
+    assertEquals("HIDDEN", hidden.get("status").asText());
+    assertEquals("SECTIONS_V1", hidden.get("formatVersion").asText());
+    assertTrue(hidden.get("sections").isNull());
+    assertEquals(0, hidden.get("sentences").size());
   }
 
   @Test
@@ -236,6 +284,9 @@ class FeedbackFlowIntegrationTest extends EmbeddedPostgresIntegrationTest {
         expectedStatus,
         result.getResponse().getStatus(),
         result.getResponse().getContentAsString());
+    if (expectedStatus == 200) {
+      REPORT_CONTRACT.assertValid(result);
+    }
     return objectMapper.readTree(result.getResponse().getContentAsString());
   }
 

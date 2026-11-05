@@ -1,5 +1,7 @@
 package com.learnrun.core.data.feedback
 
+import com.learnrun.core.domain.port.FeedbackView
+import com.learnrun.core.domain.port.ReportSections
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -8,6 +10,7 @@ import mockwebserver3.MockWebServer
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -52,6 +55,96 @@ class FeedbackApiTest {
             assertEquals(3L, response.body()?.revision)
             assertEquals(Instant.parse("2026-10-22T06:30:02Z"), response.body()?.updatedAt)
         }
+
+    @Test
+    fun `세 칸 응답은 형식 버전과 칸을 받아 Room과 도메인으로 옮긴다`() =
+        runTest {
+            server.enqueue(
+                MockResponse
+                    .Builder()
+                    .body(
+                        """
+                        {"runId":"$runId","status":"GENERATED","sentences":[],"formatVersion":"SECTIONS_V1",
+                         "sections":{"good":"끝까지 완주했어요.","shortfall":"이번엔 크게 아쉬운 점이 없었어요.",
+                         "next":"다음에도 이렇게 달려 봐요."},
+                         "displayOnResult":true,"requestedAt":"2026-10-22T06:30:00Z","generatedAt":"2026-10-22T06:30:05Z",
+                         "revision":2,"updatedAt":"2026-10-22T06:30:05Z"}
+                        """.trimIndent(),
+                    ).build(),
+            )
+
+            val dto = api.getRunFeedback(runId).body()!!
+            val entity = dto.toEntity()!!
+            val view = toView(entity, null) as FeedbackView.Ready
+
+            val sections = ReportSections("끝까지 완주했어요.", "이번엔 크게 아쉬운 점이 없었어요.", "다음에도 이렇게 달려 봐요.")
+            assertEquals("SECTIONS_V1", dto.formatVersion)
+            assertEquals(FeedbackFormatCode.SECTIONS_V1, entity.formatVersion)
+            assertEquals(sections, entity.sections)
+            assertEquals(sections, view.sections)
+            assertEquals(emptyList<String>(), view.sentences)
+        }
+
+    @Test
+    fun `형식 필드가 없는 구 서버 응답과 문장형 응답은 SENTENCES_V1이고 칸이 없다`() =
+        runTest {
+            server.enqueue(
+                MockResponse
+                    .Builder()
+                    .body(
+                        """
+                        {"runId":"$runId","status":"GENERATED","sentences":["오늘 잘 달렸어요."],"displayOnResult":true,
+                         "requestedAt":null,"generatedAt":"2026-10-22T06:30:05Z","revision":1,"updatedAt":"2026-10-22T06:30:05Z"}
+                        """.trimIndent(),
+                    ).build(),
+            )
+            server.enqueue(
+                MockResponse
+                    .Builder()
+                    .body(
+                        """
+                        {"runId":"$runId","status":"GENERATED","sentences":["오늘 잘 달렸어요."],"formatVersion":"SENTENCES_V1",
+                         "sections":null,"displayOnResult":true,"requestedAt":null,"generatedAt":"2026-10-22T06:30:05Z",
+                         "revision":1,"updatedAt":"2026-10-22T06:30:05Z"}
+                        """.trimIndent(),
+                    ).build(),
+            )
+
+            val legacy = api.getRunFeedback(runId).body()!!
+            val current = api.getRunFeedback(runId).body()!!
+
+            for (dto in listOf(legacy, current)) {
+                assertEquals("SENTENCES_V1", dto.formatVersion)
+                assertNull(dto.sections)
+                val entity = dto.toEntity()!!
+                assertEquals(FeedbackFormatCode.SENTENCES_V1, entity.formatVersion)
+                assertNull(entity.sections)
+                val view = toView(entity, null) as FeedbackView.Ready
+                assertEquals(listOf("오늘 잘 달렸어요."), view.sentences)
+                assertNull(view.sections)
+            }
+        }
+
+    @Test
+    fun `감춘 세 칸 결과는 칸을 저장하지 않고 모르는 형식 버전은 저장하지 않는다`() {
+        val hidden =
+            FeedbackViewDto(
+                runId,
+                "HIDDEN",
+                emptyList(),
+                false,
+                null,
+                null,
+                3,
+                Instant.parse("2026-10-22T06:31:00Z"),
+                formatVersion = "SECTIONS_V1",
+                sections = ReportSectionsDto("a", "b", "c"),
+            )
+
+        assertNull(hidden.toEntity()!!.sections)
+        assertEquals(FeedbackFormatCode.SECTIONS_V1, hidden.toEntity()!!.formatVersion)
+        assertNull(hidden.copy(status = "GENERATED", formatVersion = "SECTIONS_V2").toEntity())
+    }
 
     @Test
     fun `보강 요청은 같은 경로로 POST한다`() =

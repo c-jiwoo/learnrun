@@ -6,6 +6,7 @@ import com.learnrun.core.domain.model.run.Improvement
 import com.learnrun.core.domain.model.run.ImprovementKind
 import com.learnrun.core.domain.model.run.SensitiveReason
 import com.learnrun.core.domain.model.run.TrackingSupplementGroup
+import com.learnrun.core.domain.port.ReportSections
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.time.Instant
@@ -95,6 +96,25 @@ class Converters {
     @TypeConverter
     fun textToElevationPoints(value: String?): List<ElevationPoint>? =
         value?.let { text -> json.decodeFromString<List<ElevationPointJson>>(text).map { ElevationPoint(it.d, it.e) } }
+
+    @TypeConverter
+    fun reportSectionsToText(value: ReportSections?): String? =
+        value?.let { json.encodeToString(ReportSectionsJson(it.good, it.shortfall, it.next)) }
+
+    @TypeConverter
+    fun textToReportSections(value: String?): ReportSections? =
+        value?.let { text ->
+            val stored = json.decodeFromString<ReportSectionsJson>(text)
+            ReportSections(stored.good, stored.shortfall, stored.next)
+        }
+
+    // 018 세 칸. 서버 sections와 같은 키를 쓴다.
+    @Serializable
+    private data class ReportSectionsJson(
+        val good: String,
+        val shortfall: String,
+        val next: String,
+    )
 
     @Serializable
     private data class ImprovementJson(

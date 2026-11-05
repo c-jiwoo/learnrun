@@ -1,0 +1,47 @@
+# 018 quickstart 시나리오를 손으로 확인할 때 쓰는 fake provider 응답 순서(T010).
+# 서버를 learnrun.feedback.fake.script=<이 파일 경로>로 띄우고 quickstart 표의 순서대로 달리기를 끝내거나 주간 리포트를 만들면 # 번호의 응답을 받는다.
+# 형식은 FakeFeedbackProvider.readScript를 따른다: type OK·SECTIONS·WEEKLY·SLOW·ERROR·RAW, delayMs·retryAfterMs는 밀리초.
+# SECTIONS·WEEKLY는 prompt가 report-v1·weekly-v1일 때만 그 모양으로 읽힌다. 다른 형식 prompt에 쓰면 FORMAT으로 탈락한다.
+
+# --- 러닝 리포트(US1, prompt-version=report-v1) ---
+# R1: 세 칸 정상 → SECTIONS_V1, 결과 화면에 "잘한 점 → 아쉬운 점 → 다음엔"
+- {type: SECTIONS, good: "오늘 목표 페이스 안에서 92% 달렸어요.", shortfall: "후반에 페이스가 조금 빨라졌어요.", next: "다음에도 같은 페이스를 지켜 봐요.", nextAction: MAINTENANCE, delayMs: 300}
+# R2: 고칠 점 VARIATION·추천 MAINTENANCE에 기록 도전 → REJECTED(ACTION_MISMATCH)
+- {type: SECTIONS, good: "끝까지 완주했어요.", shortfall: "중간에 페이스가 흔들렸어요.", next: "다음엔 기록 도전해 봐요.", nextAction: CHALLENGE, delayMs: 300}
+# R3: 고칠 점 NONE에 중립 "아쉬운 점" → GENERATED
+- {type: SECTIONS, good: "끝까지 완주했어요.", shortfall: "이번엔 크게 아쉬운 점이 없었어요.", next: "다음에도 이렇게 달려 봐요.", nextAction: MAINTENANCE, delayMs: 300}
+# R4: 빈 칸 → REJECTED(EMPTY_SECTION)
+- {type: SECTIONS, good: "끝까지 완주했어요.", shortfall: "", next: "다음에도 이렇게 달려 봐요.", nextAction: MAINTENANCE, delayMs: 300}
+# R5: 실패 run에 통과 주장 → REJECTED(FACT_MISMATCH)
+- {type: SECTIONS, good: "오늘 목표를 통과했어요.", shortfall: "후반에 페이스가 떨어졌어요.", next: "다음엔 처음부터 천천히 가 봐요.", nextAction: SLOW_DOWN, delayMs: 300}
+# R6: 한 칸 91자 / 한 칸 두 문장 / 키 두 개 → TOO_LONG·MULTI_SENTENCE·FORMAT
+- {type: SECTIONS, good: "오늘은 처음부터 끝까지 목표 페이스 범위 안에서 아주 고르게 잘 달렸고 후반에도 케이던스를 끝까지 지키며 마지막 구간까지도 힘을 잘 아껴서 차분히 잘 마무리했어요.", shortfall: "이번엔 크게 아쉬운 점이 없었어요.", next: "다음에도 이렇게 달려 봐요.", nextAction: MAINTENANCE, delayMs: 300}
+- {type: SECTIONS, good: "끝까지 완주했어요. 체크인도 마쳤어요.", shortfall: "이번엔 크게 아쉬운 점이 없었어요.", next: "다음에도 이렇게 달려 봐요.", nextAction: MAINTENANCE, delayMs: 300}
+- {type: RAW, text: "{\"sections\":{\"good\":\"끝까지 완주했어요.\",\"next\":\"다음에도 이렇게 달려 봐요.\"},\"nextAction\":\"MAINTENANCE\"}"}
+# R7: 15초 뒤 도착 → 결과 화면 접힘, 011 상세에만 세 칸
+- {type: SLOW, delayMs: 16000}
+# R9: 배포 직전 PENDING 요청을 배포 뒤 처리 → report-v1 세 칸
+- {type: SECTIONS, good: "끝까지 완주했어요.", shortfall: "이번엔 크게 아쉬운 점이 없었어요.", next: "다음에도 이렇게 달려 봐요.", nextAction: MAINTENANCE, delayMs: 300}
+# R10: 인터벌 75% 통과에 페이스 흔들림 → REJECTED
+- {type: SECTIONS, good: "빠른 구간을 평균 75% 지켰어요.", shortfall: "페이스가 흔들렸어요.", next: "다음에도 같은 구간 페이스를 지켜 봐요.", nextAction: MAINTENANCE, delayMs: 300}
+
+# --- 주간 리포트(US2·US3, weekly-v1) ---
+# W1: 정상 → GENERATED
+- {type: WEEKLY, summary: ["지난주 3번 달려 12.4km를 1시간 18분 동안 달렸어요."], best: ["2번째 러닝은 목표 페이스 안에서 92% 달렸어요."], worst: ["1번째 러닝은 후반에 페이스가 떨어졌어요."], trends: ["뒤로 갈수록 페이스가 고르게 유지됐어요.", "아픈 곳 없이 한 주를 마쳤어요."], plan: ["다음 주도 3번 달려요.", "첫 러닝은 가볍게 시작해요."], delayMs: 300}
+# W2: 입력에 없는 숫자 13km → REJECTED(NUMBER_MISMATCH)
+- {type: WEEKLY, summary: ["지난주 3번 달려 13km를 달렸어요."], best: ["2번째 러닝이 좋았어요."], worst: ["1번째 러닝은 후반에 페이스가 떨어졌어요."], trends: ["페이스가 고르게 유지됐어요.", "아픈 곳 없이 한 주를 마쳤어요."], plan: ["다음 주도 3번 달려요.", "첫 러닝은 가볍게 시작해요."], delayMs: 300}
+# W4: 판정 run 1개인데 worst가 있음 → REJECTED(SECTION_MISMATCH)
+- {type: WEEKLY, summary: ["지난주 1번 달렸어요."], best: ["1번째 러닝을 끝까지 마쳤어요."], worst: ["1번째 러닝은 후반이 아쉬웠어요."], trends: ["페이스가 고르게 유지됐어요.", "아픈 곳 없이 한 주를 마쳤어요."], plan: ["다음 주도 3번 달려요.", "첫 러닝은 가볍게 시작해요."], delayMs: 300}
+# W5: 워치 run 없는데 심박 → REJECTED(HEART_RATE_WITHOUT_WATCH)
+- {type: WEEKLY, summary: ["지난주 3번 달렸어요."], best: ["2번째 러닝이 좋았어요."], worst: ["1번째 러닝은 후반에 페이스가 떨어졌어요."], trends: ["뒤로 갈수록 심박이 안정됐어요.", "아픈 곳 없이 한 주를 마쳤어요."], plan: ["다음 주도 3번 달려요.", "첫 러닝은 가볍게 시작해요."], delayMs: 300}
+# W6: 빈도 3보다 많은 횟수 / 추천 MAINTENANCE에 첫 러닝 기록 도전 → REJECTED(PLAN_MISMATCH)
+- {type: WEEKLY, summary: ["지난주 3번 달렸어요."], best: ["2번째 러닝이 좋았어요."], worst: ["1번째 러닝은 후반에 페이스가 떨어졌어요."], trends: ["페이스가 고르게 유지됐어요.", "아픈 곳 없이 한 주를 마쳤어요."], plan: ["이번 주는 4번 달려 봐요.", "첫 러닝은 가볍게 시작해요."], delayMs: 300}
+- {type: WEEKLY, summary: ["지난주 3번 달렸어요."], best: ["2번째 러닝이 좋았어요."], worst: ["1번째 러닝은 후반에 페이스가 떨어졌어요."], trends: ["페이스가 고르게 유지됐어요.", "아픈 곳 없이 한 주를 마쳤어요."], plan: ["다음 주도 3번 달려요.", "첫 러닝부터 기록 도전해 봐요."], delayMs: 300}
+# W8: 유효 첫 측정만 있는 주 → picks 없음
+- {type: WEEKLY, summary: ["지난주 첫 측정을 마쳤어요."], trends: ["처음부터 끝까지 꾸준히 달렸어요.", "아픈 곳 없이 마쳤어요."], plan: ["다음 주는 3번 달려요.", "첫 러닝은 가볍게 시작해요."], delayMs: 300}
+# W9: 비교할 지난 기록이 없는데 비교 → REJECTED(COMPARISON_WITHOUT_BASE)
+- {type: WEEKLY, summary: ["지난주보다 1번 더 달렸어요."], best: ["2번째 러닝이 좋았어요."], worst: ["1번째 러닝은 후반에 페이스가 떨어졌어요."], trends: ["페이스가 고르게 유지됐어요.", "아픈 곳 없이 한 주를 마쳤어요."], plan: ["다음 주도 3번 달려요.", "첫 러닝은 가볍게 시작해요."], delayMs: 300}
+# W10: 5xx 계속 → 3회 시도 뒤 FAILED, 수치 요약·카드는 남음
+- {type: ERROR, kind: HTTP_5XX}
+- {type: ERROR, kind: HTTP_5XX}
+- {type: ERROR, kind: HTTP_5XX}

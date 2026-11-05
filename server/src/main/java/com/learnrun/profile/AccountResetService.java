@@ -35,7 +35,7 @@ public class AccountResetService {
 
   /**
    * 참조하는 쪽부터 지운다. runs 아래 표(check_ins·칼로리·목표 거리 실측·피드백·친구 알림 판정·이정표)는 FK cascade로 함께 지워지지만, 순서를 분명히
-   * 하려고 직접 지운다. feedback_requests 삭제 trigger가 그 요청의 품질 점검 표본을 지운다.
+   * 하려고 직접 지운다. feedback_requests·weekly_report_requests 삭제 trigger가 그 요청의 품질 점검 표본을 지운다.
    */
   private static final List<String> USER_TABLES =
       List.of(
@@ -44,6 +44,8 @@ public class AccountResetService {
           "feedback_reactions",
           "feedback_results",
           "feedback_requests",
+          "weekly_report_requests",
+          "weekly_reports",
           "distance_milestone_changes",
           "distance_milestones",
           "distance_milestone_streams",

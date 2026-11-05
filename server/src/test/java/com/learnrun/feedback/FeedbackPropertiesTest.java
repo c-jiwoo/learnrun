@@ -27,6 +27,7 @@ class FeedbackPropertiesTest {
     assertEquals(
         "https://gms.ssafy.io/gmsapi/api.openai.com/v1/responses", properties.gms().baseUrl());
     assertFalse(properties.gms().configured());
+    assertEquals("", properties.gms().reasoningEffort());
     assertEquals(90, properties.report().maxSectionLength());
   }
 

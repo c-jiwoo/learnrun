@@ -4,6 +4,7 @@ import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.Interval
 import com.learnrun.core.domain.model.run.IntervalKind
 import com.learnrun.core.domain.model.run.IntervalSummary
+import com.learnrun.core.domain.port.ReportSections
 
 // 009 결과 화면 자리 모델(contracts/screen-slots.md 1.0.0). 다른 스펙은 이 모델만 넘기고 배치·순서는 009가 정한다.
 // 008·010·012 코드가 아직 없어 계약에 적힌 모양 그대로 여기에 둔다. 각 스펙이 들어오면 자기 모델로 바꾸고 이 파일의 해당 타입을 지운다.
@@ -50,12 +51,13 @@ enum class AiFeedbackState {
     EXPIRED,
 }
 
-/** 010 AI 피드백(`AI_FEEDBACK`). */
+/** 010 AI 피드백(`AI_FEEDBACK`). 018 세 칸 결과면 [sections]가 있고 [sentences]는 비어 있다. */
 data class AiFeedbackSlot(
     val state: AiFeedbackState,
     val sentences: List<String>,
     val feedbackId: Id?,
     val helpful: Boolean = false,
+    val sections: ReportSections? = null,
 ) : SlotModel {
     companion object {
         val HIDDEN = AiFeedbackSlot(AiFeedbackState.HIDDEN, emptyList(), null)

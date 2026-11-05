@@ -116,16 +116,27 @@ components:
       description: >-
         010 FeedbackView에 두 필드를 더한다. GENERATED가 아니면 sentences=[]이고 sections=null이다.
         formatVersion=SENTENCES_V1이면 sections=null, SECTIONS_V1이면 sentences=[]다.
-      allOf:
-        - $ref: '../../010-ai-feedback/contracts/openapi.yaml#/components/schemas/FeedbackView'
-        - type: object
-          required: [formatVersion, sections]
-          properties:
-            formatVersion: {$ref: '#/components/schemas/FeedbackFormatVersion'}
-            sections:
-              oneOf:
-                - {$ref: '#/components/schemas/ReportSections'}
-                - {type: 'null'}
+        010 schema가 additionalProperties=false라 allOf로 넓힐 수 없어 010 필드를 그대로 옮겨 적는다.
+      type: object
+      additionalProperties: false
+      required: [runId, status, sentences, formatVersion, sections, displayOnResult, requestedAt, generatedAt, revision, updatedAt]
+      properties:
+        runId: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
+        status: {$ref: '../../010-ai-feedback/contracts/openapi.yaml#/components/schemas/FeedbackStatus'}
+        sentences:
+          type: array
+          maxItems: 2
+          items: {type: string, minLength: 1, maxLength: 60}
+        formatVersion: {$ref: '#/components/schemas/FeedbackFormatVersion'}
+        sections:
+          oneOf:
+            - {$ref: '#/components/schemas/ReportSections'}
+            - {type: 'null'}
+        displayOnResult: {type: boolean}
+        requestedAt: {type: [string, 'null'], format: date-time}
+        generatedAt: {type: [string, 'null'], format: date-time}
+        revision: {type: integer, minimum: 0}
+        updatedAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
     WeeklyAiStatus:
       type: string
       enum: [PENDING, REQUESTING, GENERATED, FAILED, TIMED_OUT, REJECTED, NO_CONSENT, PAUSED, HIDDEN]
