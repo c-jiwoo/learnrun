@@ -548,17 +548,13 @@ class RunPayloadValidatorTest {
   @Test
   @DisplayName("1_0_0 painArea만 있는 체크인은 한 항목짜리 painAreas로 읽는다")
   void legacyPainAreaBecomesPainAreas() {
-    ObjectNode payload = dropFields(node(mapper, RunSamples.start()), "autoPause");
+    ObjectNode payload = node(mapper, RunSamples.start());
     ((ObjectNode) payload.get("checkIn")).put("painArea", "KNEE").remove("painAreas");
 
     StartPayload parsed = (StartPayload) accepted(RunSection.START, payload, "1.0.0");
 
     assertNotNull(parsed.value().checkIn());
     assertEquals(List.of("KNEE"), parsed.value().checkIn().painAreas());
-    assertNull(parsed.value().autoPause());
-    Set<String> missing = new HashSet<>(RunPayloadValidator.START_1_1_0);
-    missing.removeAll(parsed.present());
-    assertEquals(Set.of("autoPause"), missing);
   }
 
   @Test

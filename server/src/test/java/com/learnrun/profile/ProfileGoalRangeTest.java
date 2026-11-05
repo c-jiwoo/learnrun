@@ -111,7 +111,7 @@ class ProfileGoalRangeTest extends EmbeddedPostgresSpringTest {
         "UPDATE user_profiles SET axis = 'DURATION', goal = CAST(? AS jsonb)",
         "{\"axis\":\"DURATION\",\"durationMs\":1}");
 
-    MvcResult result = patchProfile(Map.of("autoPause", false));
+    MvcResult result = patchProfile(Map.of("friendNotificationPublic", true));
 
     assertEquals(200, result.getResponse().getStatus(), body(result));
   }
