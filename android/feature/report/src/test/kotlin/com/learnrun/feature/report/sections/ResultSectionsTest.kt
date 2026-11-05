@@ -145,7 +145,7 @@ class ResultSectionsTest {
     fun `AI 자리 WAITING은 예약한 카드 안에 대기 표시를 둔다`() {
         show { AiFeedbackSlotSection(AiFeedbackSlot(AiFeedbackState.WAITING, emptyList(), null)) }
 
-        composeRule.onNodeWithText("한 줄 피드백을 기다리고 있어요.").assertExists()
+        composeRule.onNodeWithText("코치 리포트를 기다리고 있어요.").assertExists()
     }
 
     // 018 T019: 세 칸은 칸 이름과 함께 "잘한 점 → 아쉬운 점 → 다음엔" 순서로 보이고, 고정 높이는 세 칸·칸당 90자 기준이다.
