@@ -13,7 +13,11 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -78,6 +82,31 @@ public class WeeklyTargetQuery {
   /** 소속 주 {@code weekStart}의 리포트 대상 run id. 늦은 run 판정·{@code hasLaterRuns}에 쓴다. */
   public List<UUID> targetRunIds(UUID userId, LocalDate weekStart) {
     return jdbc.queryForList("SELECT r.id" + TARGET_RUNS, UUID.class, userId, weekStart);
+  }
+
+  /**
+   * 소속 주 {@code from}~{@code to} 사이 리포트 대상 run id를 소속 주별로 한 번에 읽는다. 목록 조회의 {@code hasLaterRuns}를
+   * 주마다 따로 묻지 않으려고 쓴다.
+   */
+  public Map<LocalDate, Set<UUID>> targetRunIdsByWeek(UUID userId, LocalDate from, LocalDate to) {
+    Map<LocalDate, Set<UUID>> byWeek = new HashMap<>();
+    jdbc.query(
+        """
+        SELECT r.id, r.belonging_week FROM runs r
+        WHERE r.user_id = ? AND r.belonging_week BETWEEN ? AND ?
+          AND r.report IS NOT NULL AND r.tracking IS NOT NULL
+          AND (r.kind <> 'ASSESSMENT'
+               OR EXISTS (SELECT 1 FROM measurement_results m WHERE m.run_id = r.id AND m.valid))""",
+        rs -> {
+          byWeek
+              .computeIfAbsent(
+                  rs.getObject("belonging_week", LocalDate.class), week -> new HashSet<>())
+              .add(rs.getObject("id", UUID.class));
+        },
+        userId,
+        from,
+        to);
+    return byWeek;
   }
 
   private WeeklyRun run(ResultSet rs) throws SQLException {

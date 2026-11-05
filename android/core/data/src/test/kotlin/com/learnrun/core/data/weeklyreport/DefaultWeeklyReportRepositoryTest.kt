@@ -88,6 +88,38 @@ class DefaultWeeklyReportRepositoryTest {
         }
 
     @Test
+    fun `알 수 없는 AI 상태도 버리지 않고 AI 글 없이 저장한다`() =
+        runTest {
+            api.pages["start"] = page(listOf(view(WEEK_1, aiStatus = "SOMETHING_NEW")), next = "c1")
+
+            repository.syncChanges()
+
+            val report = repository.observe(WEEK_1).first()!!
+            assertEquals(WeeklyAi.Hidden, report.ai)
+            assertEquals(3, report.summary.runCount)
+            assertEquals("c1", cursor())
+        }
+
+    @Test
+    fun `저장하지 못한 항목이 있으면 그 페이지 cursor를 올리지 않고 다음에 다시 받는다`() =
+        runTest {
+            api.pages["start"] = page(listOf(view(WEEK_1), view(WEEK_2)), next = "c1")
+            account.failOn("weekly_reports", condition = "NEW.week_start = '$WEEK_2'")
+
+            repository.syncChanges()
+
+            assertNull(cursor())
+            assertNull(repository.observe(WEEK_2).first())
+
+            account.clearFailures("weekly_reports")
+            repository.syncChanges()
+
+            assertEquals(listOf(null, null), api.cursors)
+            assertEquals("c1", cursor())
+            assertEquals(WEEK_2, repository.observe(WEEK_2).first()!!.weekStart)
+        }
+
+    @Test
     fun `같거나 낮은 revision은 덮어쓰지 않는다`() =
         runTest {
             api.pages["start"] = page(listOf(view(WEEK_1, revision = 3, aiStatus = "GENERATED")), next = "c1")

@@ -141,6 +141,8 @@ CREATE TABLE weekly_report_review_links (
     request_id     uuid NOT NULL REFERENCES weekly_report_requests (id) ON DELETE CASCADE,
     PRIMARY KEY (review_item_id, request_id)
 );
+-- 요청 행이 지워질 때 trigger와 FK cascade가 request_id로 찾는다.
+CREATE INDEX weekly_report_review_links_request_idx ON weekly_report_review_links (request_id);
 
 -- 표본 항목은 계정 식별자가 없어 users cascade로 지워지지 않는다. 주간 요청 행이 지워질 때(계정 삭제·기록 초기화 cascade 포함) 그 요청에
 -- 묶인 항목을 먼저 지운다. 010 feedback_requests_delete_review_items와 같은 모양이다.

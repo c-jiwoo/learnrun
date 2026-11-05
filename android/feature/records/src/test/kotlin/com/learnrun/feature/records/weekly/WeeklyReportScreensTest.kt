@@ -145,7 +145,7 @@ class WeeklyReportScreensTest {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun `상세에 들어오면 한 번만 읽음을 남기고 없으면 단건 조회를 한다`() {
+    fun `상세가 보일 때만 한 번 읽음을 남기고 없으면 단건 조회를 한다`() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         try {
             val week = WeeklyReportScenarios.WEEK
@@ -156,7 +156,12 @@ class WeeklyReportScreensTest {
             assertTrue(!repository.isRead(week))
 
             repository.put(WeeklyReportScenarios.generate(WeeklyReportScenario.NORMAL, best, worst))
+            // 화면이 보이기 전에는 읽음을 남기지 않는다.
+            assertTrue(!repository.isRead(week))
+            model.setVisible(true)
             assertTrue(repository.isRead(week))
+            model.setVisible(false)
+            model.setVisible(true)
             assertEquals(
                 week,
                 model.state.value.report
