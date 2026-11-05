@@ -45,7 +45,8 @@ data class WeeklyReportDetailState(
 )
 
 /**
- * 018 주간 리포트 상세. 들어오면 처음 한 번만 읽음을 남기고(FR-028), Room에 아직 없으면(푸시로 연 경우) 단건 조회를 한 번 한다.
+ * 018 주간 리포트 상세. 화면이 실제로 보이는 동안([setVisible]) 리포트가 있으면 처음 한 번만 읽음을 남기고(FR-028), Room에 아직 없으면(푸시로 연
+ * 경우) 단건 조회를 한 번 한다. 뒤에 깔린 화면이나 백그라운드에서 만든 ViewModel은 읽음을 남기지 않는다.
  */
 class WeeklyReportDetailViewModel(
     private val weekStart: LocalDate,
@@ -55,6 +56,7 @@ class WeeklyReportDetailViewModel(
     val state: StateFlow<WeeklyReportDetailState> = mutableState.asStateFlow()
     private var marked = false
     private var refreshed = false
+    private var visible = false
 
     init {
         viewModelScope.launch {
@@ -64,11 +66,21 @@ class WeeklyReportDetailViewModel(
                     refreshed = true
                     reports.refresh(weekStart)
                 }
-                if (report != null && !marked) {
-                    marked = true
-                    reports.markRead(weekStart)
-                }
+                markReadIfShown()
             }
+        }
+    }
+
+    /** 화면 lifecycle이 STARTED 이상이면 true. Route가 부른다. */
+    fun setVisible(value: Boolean) {
+        visible = value
+        if (value) viewModelScope.launch { markReadIfShown() }
+    }
+
+    private suspend fun markReadIfShown() {
+        if (visible && state.value.report != null && !marked) {
+            marked = true
+            reports.markRead(weekStart)
         }
     }
 }

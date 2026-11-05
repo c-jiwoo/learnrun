@@ -18,7 +18,7 @@ class FakeFeedbackApiTest {
     private val runId = UUID.fromString("bbbbbbbb-bbbb-4bbb-8bbb-000000000001")
 
     @Test
-    fun `처음 조회하면 PENDING이고 300ms 뒤 문장이 생긴다`() =
+    fun `처음 조회하면 PENDING이고 300ms 뒤 세 칸이 생긴다`() =
         runTest {
             assertEquals("PENDING", api.getRunFeedback(runId).body()?.status)
 
@@ -26,7 +26,40 @@ class FakeFeedbackApiTest {
             val ready = api.getRunFeedback(runId).body()!!
 
             assertEquals("GENERATED", ready.status)
+            assertEquals("SECTIONS_V1", ready.formatVersion)
+            assertEquals(emptyList<String>(), ready.sentences)
+            assertEquals("오늘 목표 페이스 안에서 92% 달렸어요.", ready.sections?.good)
+            assertEquals("후반에 페이스가 조금 빨라졌어요.", ready.sections?.shortfall)
+            assertEquals("다음에도 같은 페이스를 지켜 봐요.", ready.sections?.next)
+            assertTrue(ready.displayOnResult)
+        }
+
+    @Test
+    fun `018 배포 전 문장형 결과는 처음 볼 때 이미 문장형으로 있다`() =
+        runTest {
+            api.scenario = FakeFeedbackScenario.LEGACY_SENTENCES
+
+            val ready = api.getRunFeedback(runId).body()!!
+
+            assertEquals("GENERATED", ready.status)
+            assertEquals("SENTENCES_V1", ready.formatVersion)
             assertEquals(listOf("오늘 목표 페이스 안에서 92% 달렸어요."), ready.sentences)
+            assertEquals(null, ready.sections)
+        }
+
+    @Test
+    fun `문장형 시나리오는 300ms 뒤 문장이 생긴다`() =
+        runTest {
+            api.scenario = FakeFeedbackScenario.GENERATED
+            assertEquals("PENDING", api.getRunFeedback(runId).body()?.status)
+
+            clock.advance(Duration.ofMillis(300))
+            val ready = api.getRunFeedback(runId).body()!!
+
+            assertEquals("GENERATED", ready.status)
+            assertEquals(listOf("오늘 목표 페이스 안에서 92% 달렸어요."), ready.sentences)
+            assertEquals("SENTENCES_V1", ready.formatVersion)
+            assertEquals(null, ready.sections)
             assertTrue(ready.displayOnResult)
         }
 

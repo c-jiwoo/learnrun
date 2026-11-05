@@ -80,6 +80,14 @@ public record WeeklyReportProperties(
     between(maxTotalLength, maxSentenceLength, Integer.MAX_VALUE, "max-total-length");
     positive(tick, "tick");
     positive(notifyTick, "notify-tick");
+    // lease가 먼저 끝나면 다른 worker가 같은 요청을 다시 집어 외부 호출이 겹친다.
+    if (worker.lease().compareTo(gmsTimeout) <= 0) {
+      throw new IllegalArgumentException(
+          "learnrun.feedback.weekly.worker.lease는 gms-timeout보다 길어야 한다: "
+              + worker.lease()
+              + " / "
+              + gmsTimeout);
+    }
   }
 
   /**

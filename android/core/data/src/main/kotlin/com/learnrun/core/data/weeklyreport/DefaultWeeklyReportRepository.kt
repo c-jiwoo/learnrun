@@ -101,7 +101,9 @@ class DefaultWeeklyReportRepository(
                     is DomainResult.Success -> result.value
                     is DomainResult.Failure -> return
                 }
-            page.items.forEach { store(it) }
+            // 하나라도 저장하지 못하면 이 페이지 cursor를 올리지 않고 멈춘다. 다음 증분 조회가 같은 페이지부터 다시 받는다.
+            val stored = page.items.map { store(it) }
+            if (!stored.all { it }) return
             databases.write { db, _ ->
                 db.syncCursorDao().upsert(SyncCursorEntity(userId.toString(), STREAM, page.nextCursor, null))
                 DomainResult.Success(Unit)
@@ -111,10 +113,17 @@ class DefaultWeeklyReportRepository(
         }
     }
 
-    // 알 수 없는 상태 값은 저장하지 않고 넘긴다(NetworkJson 규칙).
-    private suspend fun store(dto: WeeklyReportViewDto) {
-        val entity = dto.toEntity() ?: return
-        databases.write { db, _ -> DomainResult.Success(db.weeklyReportDao().upsertIfNewer(entity)) }
+    // 저장했거나 더 새 값이 이미 있으면 true. Room 오류·계정 DB 없음이면 false다.
+    private suspend fun store(dto: WeeklyReportViewDto): Boolean {
+        val entity = dto.toEntity()
+        return try {
+            databases.write { db, _ -> DomainResult.Success(db.weeklyReportDao().upsertIfNewer(entity)) } is DomainResult.Success
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("WeeklyReportRepository", "주간 리포트를 저장하지 못했어요: ${e.javaClass.simpleName}")
+            false
+        }
     }
 
     private suspend fun quietly(block: suspend () -> Unit) {

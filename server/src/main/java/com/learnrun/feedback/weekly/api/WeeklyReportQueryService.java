@@ -5,8 +5,6 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnrun.feedback.weekly.application.WeeklyAiStatus;
-import com.learnrun.feedback.weekly.application.WeeklyReportEntity;
-import com.learnrun.feedback.weekly.application.WeeklyReportRepository;
 import com.learnrun.feedback.weekly.schedule.WeeklyTargetQuery;
 import com.learnrun.feedback.weekly.summary.WeeklyPick;
 import com.learnrun.shared.error.ApiException;
@@ -14,13 +12,14 @@ import com.learnrun.shared.error.ValidationException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Base64;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -46,7 +45,6 @@ public class WeeklyReportQueryService {
   private static final String CURSOR_VERSION = "w1";
 
   private final JdbcTemplate jdbc;
-  private final WeeklyReportRepository reports;
   private final WeeklyTargetQuery targets;
   private final ObjectMapper objectMapper;
 
@@ -58,59 +56,97 @@ public class WeeklyReportQueryService {
     }
     Cursor position = cursor != null ? decode(userId, cursor) : new Cursor(0, null);
     long upper = position.upper() != null ? position.upper() : latestSeq(userId);
-    List<LocalDate> weeks =
-        jdbc.queryForList(
-            """
-            SELECT week_start FROM weekly_reports
-            WHERE user_id = ? AND change_seq > ? AND change_seq <= ?
-            ORDER BY change_seq
-            LIMIT ?""",
-            LocalDate.class,
+    // 행 전체를 한 번에 읽고, 다음 cursor도 이 쿼리가 읽은 change_seq로 만든다. 다시 읽는 사이 순번이 올라 cursor가 상한을 넘는 일이 없다.
+    List<Row> rows =
+        jdbc.query(
+            SELECT_ROWS
+                + " WHERE user_id = ? AND change_seq > ? AND change_seq <= ? ORDER BY change_seq LIMIT ?",
+            this::row,
             userId,
             position.after(),
             upper,
             limit + 1);
-    boolean hasMore = weeks.size() > limit;
-    List<WeeklyReportView> items = new ArrayList<>();
+    boolean hasMore = rows.size() > limit;
+    List<Row> pageRows = rows.subList(0, Math.min(limit, rows.size()));
     long last = position.after();
-    for (LocalDate week : weeks.subList(0, Math.min(limit, weeks.size()))) {
-      WeeklyReportEntity report = reports.find(userId, week).orElse(null);
-      if (report != null) {
-        items.add(view(report));
-        last = Math.max(last, report.getChangeSeq());
-      }
+    for (Row row : pageRows) {
+      last = Math.max(last, row.changeSeq());
     }
     Cursor next = hasMore ? new Cursor(last, upper) : new Cursor(upper, null);
-    return new WeeklyReportPage(items, encode(userId, next), hasMore);
+    return new WeeklyReportPage(views(userId, pageRows), encode(userId, next), hasMore);
   }
 
   /** 없으면 404 {@code WEEKLY_REPORT_NOT_FOUND}. 다른 계정의 리포트도 없는 것과 같다. */
   @Transactional(readOnly = true)
   public WeeklyReportView get(UUID userId, LocalDate weekStart) {
-    return reports
-        .find(userId, weekStart)
-        .map(this::view)
-        .orElseThrow(WeeklyReportQueryService::notFound);
+    List<Row> rows =
+        jdbc.query(
+            SELECT_ROWS + " WHERE user_id = ? AND week_start = ?", this::row, userId, weekStart);
+    if (rows.isEmpty()) {
+      throw notFound();
+    }
+    return views(userId, rows).get(0);
   }
 
   static ApiException notFound() {
     return new ApiException(HttpStatus.NOT_FOUND, NOT_FOUND, "주간 리포트가 없어요.");
   }
 
-  WeeklyReportView view(WeeklyReportEntity report) {
-    List<WeeklyPick> picks = read(report.getPicks(), new TypeReference<>() {});
-    boolean generated = report.getAiStatus() == WeeklyAiStatus.GENERATED;
+  // 응답에 필요한 열과 집계에 넣은 run을 한 번에 읽는다.
+  private static final String SELECT_ROWS =
+      """
+      SELECT week_start, summary, picks, ai_status, ai_sections, aggregated_at, included_run_ids, read_at,
+             revision, change_seq, updated_at
+      FROM weekly_reports""";
+
+  private Row row(ResultSet rs, int rowNum) throws SQLException {
+    OffsetDateTime readAt = rs.getObject("read_at", OffsetDateTime.class);
+    return new Row(
+        rs.getObject("week_start", LocalDate.class),
+        rs.getString("summary"),
+        rs.getString("picks"),
+        WeeklyAiStatus.valueOf(rs.getString("ai_status")),
+        rs.getString("ai_sections"),
+        rs.getObject("aggregated_at", OffsetDateTime.class).toInstant(),
+        Set.of((UUID[]) rs.getArray("included_run_ids").getArray()),
+        readAt == null ? null : readAt.toInstant(),
+        rs.getLong("revision"),
+        rs.getLong("change_seq"),
+        rs.getObject("updated_at", OffsetDateTime.class).toInstant());
+  }
+
+  // hasLaterRuns는 이 행들의 주 범위 대상 run을 한 번에 모아 소속 주별로 비교한다(research R5).
+  private List<WeeklyReportView> views(UUID userId, List<Row> rows) {
+    if (rows.isEmpty()) {
+      return List.of();
+    }
+    LocalDate from = rows.stream().map(Row::weekStart).min(LocalDate::compareTo).orElseThrow();
+    LocalDate to = rows.stream().map(Row::weekStart).max(LocalDate::compareTo).orElseThrow();
+    Map<LocalDate, Set<UUID>> targetsByWeek = targets.targetRunIdsByWeek(userId, from, to);
+    List<WeeklyReportView> views = new ArrayList<>();
+    for (Row row : rows) {
+      boolean later =
+          targetsByWeek.getOrDefault(row.weekStart(), Set.of()).stream()
+              .anyMatch(id -> !row.includedRunIds().contains(id));
+      views.add(view(row, later));
+    }
+    return views;
+  }
+
+  private WeeklyReportView view(Row row, boolean hasLaterRuns) {
+    List<WeeklyPick> picks = read(row.picks(), new TypeReference<>() {});
+    boolean generated = row.aiStatus() == WeeklyAiStatus.GENERATED;
     return new WeeklyReportView(
-        report.getWeekStart(),
-        tree(report.getSummary()),
+        row.weekStart(),
+        tree(row.summary()),
         picks.stream().map(WeeklyReportView.Pick::of).toList(),
-        report.getAiStatus(),
-        generated && report.getAiSections() != null ? tree(report.getAiSections()) : null,
-        millis(report.getAggregatedAt()),
-        hasLaterRuns(report.getUserId(), report.getWeekStart()),
-        report.getReadAt() == null ? null : millis(report.getReadAt()),
-        report.getRevision(),
-        millis(report.getUpdatedAt()));
+        row.aiStatus(),
+        generated && row.aiSections() != null ? tree(row.aiSections()) : null,
+        millis(row.aggregatedAt()),
+        hasLaterRuns,
+        row.readAt() == null ? null : millis(row.readAt()),
+        row.revision(),
+        millis(row.updatedAt()));
   }
 
   // 시각은 001 계약처럼 밀리초까지 내려 준다. 읽음 표시의 저장된 응답(mutation ledger)과 다시 조회한 값이 같아야 한다.
@@ -118,17 +154,18 @@ public class WeeklyReportQueryService {
     return instant.truncatedTo(ChronoUnit.MILLIS);
   }
 
-  // 지금 대상 run 중 집계에 넣지 않은 run이 있는지(research R5).
-  private boolean hasLaterRuns(UUID userId, LocalDate weekStart) {
-    List<UUID> included =
-        jdbc.queryForObject(
-            "SELECT included_run_ids FROM weekly_reports WHERE user_id = ? AND week_start = ?",
-            (rs, rowNum) -> Arrays.asList((UUID[]) rs.getArray(1).getArray()),
-            userId,
-            weekStart);
-    Set<UUID> known = new HashSet<>(Objects.requireNonNull(included));
-    return targets.targetRunIds(userId, weekStart).stream().anyMatch(id -> !known.contains(id));
-  }
+  private record Row(
+      LocalDate weekStart,
+      String summary,
+      String picks,
+      WeeklyAiStatus aiStatus,
+      @Nullable String aiSections,
+      Instant aggregatedAt,
+      Set<UUID> includedRunIds,
+      @Nullable Instant readAt,
+      long revision,
+      long changeSeq,
+      Instant updatedAt) {}
 
   private long latestSeq(UUID userId) {
     return Objects.requireNonNull(
