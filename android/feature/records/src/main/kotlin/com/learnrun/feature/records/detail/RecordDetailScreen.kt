@@ -28,6 +28,8 @@ import com.learnrun.core.designsystem.chart.PaceFlowChartModel
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
 import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
+import com.learnrun.core.designsystem.component.LearnRunLabeledText
+import com.learnrun.core.designsystem.component.LearnRunLabeledTexts
 import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
 import com.learnrun.core.designsystem.component.LearnRunSoftIconTile
 import com.learnrun.core.designsystem.component.LearnRunStatusPillTone
@@ -379,10 +381,33 @@ private fun FeedbackContent(feedback: FeedbackView) {
             LearnRunSoftIconTile(DesignR.drawable.ic_lucide_zap, colors.selectedSurface, colors.focusLip, colors.accentText)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs)) {
                 when (feedback) {
-                    is FeedbackView.Ready -> feedback.sentences.forEach { FeedbackText(it) }
-                    FeedbackView.Waiting -> FeedbackText("피드백을 기다리고 있어요")
-                    FeedbackView.ConsentOff -> FeedbackText("AI 피드백 동의가 꺼져 있어요")
-                    is FeedbackView.Empty -> FeedbackText("생성된 피드백이 없어요")
+                    is FeedbackView.Ready -> {
+                        val sections = feedback.sections
+                        // 018 세 칸은 칸 이름과 함께, 018 전에 만든 문장형은 칸 이름 없이 문장만 그린다(018 FR-007·FR-008).
+                        if (sections != null) {
+                            LearnRunLabeledTexts(
+                                listOf(
+                                    LearnRunLabeledText(stringResource(R.string.record_feedback_section_good), sections.good),
+                                    LearnRunLabeledText(stringResource(R.string.record_feedback_section_shortfall), sections.shortfall),
+                                    LearnRunLabeledText(stringResource(R.string.record_feedback_section_next), sections.next),
+                                ),
+                            )
+                        } else {
+                            feedback.sentences.forEach { FeedbackText(it) }
+                        }
+                    }
+
+                    FeedbackView.Waiting -> {
+                        FeedbackText("피드백을 기다리고 있어요")
+                    }
+
+                    FeedbackView.ConsentOff -> {
+                        FeedbackText("AI 피드백 동의가 꺼져 있어요")
+                    }
+
+                    is FeedbackView.Empty -> {
+                        FeedbackText("생성된 피드백이 없어요")
+                    }
                 }
             }
         }
