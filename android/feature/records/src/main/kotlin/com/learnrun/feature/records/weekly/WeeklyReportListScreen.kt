@@ -26,22 +26,30 @@ import com.learnrun.core.domain.weeklyreport.WeeklyReportListItem
 import com.learnrun.feature.records.R
 import java.time.LocalDate
 
+/**
+ * @param consentNotice 동의가 꺼졌을 때 목록 위에 그릴 010 `AiFeedbackConsentNotice`. feature 모듈끼리 참조하지 않아 app에서 넘긴다
+ */
 @Composable
 fun WeeklyReportListRoute(
     viewModel: WeeklyReportListViewModel,
     onBack: () -> Unit,
     onOpen: (LocalDate) -> Unit,
+    consentNotice: @Composable () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    WeeklyReportListScreen(state, onBack, onOpen)
+    WeeklyReportListScreen(state, onBack, onOpen, consentNotice)
 }
 
-/** 018 주간 리포트 목록(FR-028). 최신 주부터 주 기간·횟수·총 거리, 아직 열지 않은 리포트에는 "새 리포트" 표시. Figma 시안이 없어 공용 컴포넌트로만 그린다. */
+/**
+ * 018 주간 리포트 목록(FR-028). 최신 주부터 주 기간·횟수·총 거리, 아직 열지 않은 리포트에는 "새 리포트" 표시. Figma 시안이 없어 공용 컴포넌트로만 그린다.
+ * AI 피드백 동의가 꺼졌거나 재동의가 필요하면 목록 위에 [consentNotice]를 그리고, 이미 받은 리포트는 그대로 보인다(018 US5).
+ */
 @Composable
 fun WeeklyReportListScreen(
     state: WeeklyReportListState,
     onBack: () -> Unit,
     onOpen: (LocalDate) -> Unit,
+    consentNotice: @Composable () -> Unit = {},
 ) {
     val spacing = LearnRunTheme.spacing
     Column(
@@ -55,6 +63,9 @@ fun WeeklyReportListScreen(
         LearnRunTopBar(stringResource(R.string.weekly_report_title), onBack)
         val items = state.items
         Column(Modifier.padding(horizontal = spacing.screenHorizontal), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+            if (state.consentOff) {
+                consentNotice()
+            }
             when {
                 items == null -> {
                     Text(
@@ -108,6 +119,22 @@ private fun WeeklyReportListPreview() {
             ),
             onBack = {},
             onOpen = {},
+        )
+    }
+}
+
+@Preview(name = "동의 꺼짐")
+@Composable
+private fun WeeklyReportListConsentOffPreview() {
+    LearnRunTheme {
+        WeeklyReportListScreen(
+            WeeklyReportListState(
+                listOf(WeeklyReportListItem(LocalDate.parse("2026-10-12"), 2, 8_000.0, isNew = false)),
+                consentOff = true,
+            ),
+            onBack = {},
+            onOpen = {},
+            consentNotice = { Text("설정에서 AI 피드백을 켤 수 있어요", style = LearnRunTheme.typography.caption) },
         )
     }
 }

@@ -259,6 +259,7 @@ class MainActivity : ComponentActivity() {
                                 weightRecords = weightRecords,
                                 weightNotices = weightNotices,
                                 weeklyReports = weeklyReports,
+                                weeklyConsents = consents,
                                 distanceMilestones = distanceMilestones,
                                 albumCards = albumCards,
                                 resultSeen = resultSeen.orElse(null),

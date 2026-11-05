@@ -104,7 +104,9 @@ import com.learnrun.core.domain.interval.IntervalView
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PermissionAction
 import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.model.consent.ConsentKind
 import com.learnrun.core.domain.model.stage.MeasurementType
+import com.learnrun.core.domain.port.ConsentRepository
 import com.learnrun.core.domain.port.PermissionStateProvider
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.StageRepository
@@ -138,6 +140,7 @@ import com.learnrun.feature.assessment.guide.FirstAssessmentGuideCard
 import com.learnrun.feature.assessment.locked.StageLockedContent
 import com.learnrun.feature.assessment.reselect.ReselectionRoute
 import com.learnrun.feature.assessment.reselect.ReselectionViewModel
+import com.learnrun.feature.feedback.AiFeedbackConsentNotice
 import com.learnrun.feature.foundation.battery.BatteryGuideRoute
 import com.learnrun.feature.foundation.permission.PermissionFlowRoute
 import com.learnrun.feature.foundation.permission.PermissionSettingsRoute
@@ -384,6 +387,8 @@ fun LearnRunNavHost(
     weightRecords: WeightRecordRepository? = null,
     weightNotices: WeightPaceNoticeRepository? = null,
     weeklyReports: WeeklyReportRepository? = null,
+    // 018 주간 리포트 목록 위 동의 안내(US5). 기기에 저장된 동의 상태를 구독한다. 없으면(화면 뼈대 테스트) 안내를 보이지 않는다.
+    weeklyConsents: ConsentRepository? = null,
     resultSeen: ResultSeenRepository? = null,
     recordsWeekly: WeeklyRunGuideRepository? = null,
     recordsRewards: RecordsRewardSource? = null,
@@ -849,12 +854,19 @@ fun LearnRunNavHost(
                         key(stageAccountId) {
                             val model =
                                 viewModel<WeeklyReportListViewModel>(recordsOwner, key = "records-weekly") {
-                                    WeeklyReportListViewModel(weeklyReports)
+                                    WeeklyReportListViewModel(
+                                        weeklyReports,
+                                        weeklyConsents?.observeEffective()?.map { it.isGranted(ConsentKind.AI_FEEDBACK) }
+                                            ?: flowOf(true),
+                                    )
                                 }
                             WeeklyReportListRoute(
                                 model,
                                 onBack = { navController.popBackStack() },
                                 onOpen = { navController.navigate(RecordsDestinations.weekly(it)) },
+                                consentNotice = {
+                                    AiFeedbackConsentNotice({ navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.CONSENT)) })
+                                },
                             )
                         }
                     } else {
