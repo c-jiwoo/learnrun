@@ -200,7 +200,7 @@ fun SettingsScreen(
     }
 }
 
-/** 원본 계정 카드. 아바타 키캡과 닉네임·지형·단계·XP, 그 아래 프로필에서 바꿀 수 있는 것을 적는다. 값이 없는 칸은 비운다. */
+/** 원본 계정 카드. 아바타 키캡과 닉네임·지형·단계·XP를 보인다. 누르면 프로필(닉네임·개인 정보·로그아웃)로 간다. 값이 없는 칸은 비운다. */
 @Composable
 private fun ProfileCard(
     values: SettingsSummary,
@@ -235,12 +235,6 @@ private fun ProfileCard(
                         modifier = Modifier.padding(top = spacing.xxs),
                     )
                 }
-                Text(
-                    text = stringResource(R.string.settings_profile_hint),
-                    style = LearnRunTheme.typography.labelSmall,
-                    color = colors.primaryText,
-                    modifier = Modifier.padding(top = spacing.sm),
-                )
             }
             Icon(
                 painter = painterResource(DesignR.drawable.ic_lucide_chevron_right),

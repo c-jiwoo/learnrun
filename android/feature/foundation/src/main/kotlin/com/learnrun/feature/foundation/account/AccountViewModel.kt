@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.model.Sex
 import com.learnrun.core.domain.model.User
 import com.learnrun.core.domain.port.AuthRepository
 import com.learnrun.core.domain.port.DeletionChallenge
@@ -12,7 +13,9 @@ import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.SyncCoordinator
 import com.learnrun.core.domain.port.UnsyncedPolicy
+import com.learnrun.feature.foundation.signup.BodyError
 import com.learnrun.feature.foundation.signup.NicknameError
+import com.learnrun.feature.foundation.signup.bodyNumberText
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -64,6 +67,8 @@ data class AccountSnapshot(
     val nickname: String? = null,
     val stage: Int? = null,
     val weight: ProfileWeight? = null,
+    val heightCm: Double? = null,
+    val sex: Sex? = null,
 )
 
 data class AccountUiState(
@@ -73,6 +78,10 @@ data class AccountUiState(
     val nickname: String = "",
     val nicknameError: NicknameError? = null,
     val nicknameSaved: Boolean = false,
+    // 개인 정보(체중·키·성별) 입력 칸. 저장 전에는 화면 안 상태다.
+    val body: ProfileBodyForm = ProfileBodyForm(),
+    val bodyErrors: Set<BodyError> = emptySet(),
+    val bodySaved: Boolean = false,
     val logoutDialog: LogoutDialog? = null,
     val deletionStep: DeletionStep? = null,
     // 두 번째 삭제 확인의 "모두 지워진다는 걸 확인했어요". 체크해야 삭제 키가 켜진다.
@@ -95,6 +104,7 @@ class AccountViewModel(
     private val profiles: ProfileRepository,
     sync: SyncCoordinator,
     account: Flow<AccountSnapshot>,
+    private val bodyWriter: ProfileBodyWriter = ProfileBodyWriter { DomainResult.Success(Unit) },
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(AccountUiState())
     val state: StateFlow<AccountUiState> = mutableState.asStateFlow()
@@ -106,6 +116,9 @@ class AccountViewModel(
     // 사용자가 닉네임 칸을 고치기 시작하면 저장된 닉네임이 다시 와도 입력을 덮지 않는다.
     private var nicknameEdited = false
 
+    // 개인 정보 칸도 고치기 시작하면 저장된 값이 다시 와도 입력을 덮지 않는다.
+    private var bodyEdited = false
+
     init {
         viewModelScope.launch {
             sync.observeStatus().collect { status -> mutableState.update { it.copy(pendingCount = status.pendingCount) } }
@@ -114,7 +127,11 @@ class AccountViewModel(
             account.collect { snapshot ->
                 mutableState.update {
                     val stored = snapshot.nickname
-                    it.copy(account = snapshot, nickname = if (nicknameEdited || stored == null) it.nickname else stored)
+                    it.copy(
+                        account = snapshot,
+                        nickname = if (nicknameEdited || stored == null) it.nickname else stored,
+                        body = if (bodyEdited) it.body else snapshot.bodyForm(),
+                    )
                 }
             }
         }
@@ -143,6 +160,45 @@ class AccountViewModel(
                 }
             }
         }
+    }
+
+    fun onWeightChange(value: String) = editBody(BodyError.WEIGHT) { it.copy(weightKg = bodyNumberText(value)) }
+
+    fun onHeightChange(value: String) = editBody(BodyError.HEIGHT) { it.copy(heightCm = bodyNumberText(value)) }
+
+    /** 고른 성별을 다시 누르면 선택을 지운다. 가입 화면과 같다. */
+    fun onSexChange(value: Sex) = editBody(null) { it.copy(sex = value.takeIf { sex -> sex != it.sex }) }
+
+    /** 저장된 값과 다른 칸만 저장한다. 범위 밖 칸이 있으면 저장하지 않고 그 칸에 오류를 보인다. */
+    fun saveBody() {
+        val current = state.value
+        val errors = current.body.errors()
+        if (errors.isNotEmpty()) {
+            mutableState.update { it.copy(bodyErrors = errors) }
+            return
+        }
+        val change = current.body.changeFrom(current.account)
+        if (change.isEmpty) return
+        launchAction {
+            when (val result = bodyWriter.save(change)) {
+                is DomainResult.Success -> {
+                    bodyEdited = false
+                    mutableState.update { it.copy(bodySaved = true) }
+                }
+
+                is DomainResult.Failure -> {
+                    mutableState.update { it.copy(problem = problemOf(result.error)) }
+                }
+            }
+        }
+    }
+
+    private fun editBody(
+        clears: BodyError?,
+        edit: (ProfileBodyForm) -> ProfileBodyForm,
+    ) {
+        bodyEdited = true
+        mutableState.update { it.copy(body = edit(it.body), bodyErrors = it.bodyErrors - setOfNotNull(clears), bodySaved = false) }
     }
 
     fun requestLogout() =
