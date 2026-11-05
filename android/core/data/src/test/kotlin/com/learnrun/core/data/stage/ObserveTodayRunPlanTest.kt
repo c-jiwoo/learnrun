@@ -472,6 +472,24 @@ class ObserveTodayRunPlanTest {
                 val challenge = fresh.challenge as ChallengeAvailability.Available
                 assertEquals(6, challenge.targetStage)
                 assertEquals(state.challengeGoal, challenge.goal)
+                // 2026-11-05: 현재 + 1부터 사다리 최고 단계까지 각 도전 대상의 실제 목표·페이스를 함께 낸다.
+                val ladder = sample.stageLadders.single()
+                assertEquals((6..ladder.maxStageNumber).toSet(), fresh.challengeTargets.keys)
+                for ((number, target) in fresh.challengeTargets) {
+                    val step = LadderCalculator().stepAt(ladder, number)!!
+                    assertEquals(RunSlotKind.CHALLENGE, target.kind)
+                    assertEquals(5, target.currentStageNumber)
+                    assertEquals(5, target.selectedStageNumber)
+                    assertEquals(number, target.challengeStageNumber)
+                    assertEquals(step.maintenanceGoal, target.goal)
+                    assertEquals(step.maintenanceGoal, target.challengeGoal)
+                    assertEquals(step.paceRange, target.paceRange)
+                }
+                assertEquals(challenge.goal, fresh.challengeTargets.getValue(6).goal)
+                assertEquals(
+                    fresh.challengeTargets.getValue(8),
+                    ResolveRunSelection()(fresh, RunSelection.challenge(8)).getOrNull(),
+                )
 
                 account.db.weeklyRunGuideDao().addRecognizedRuns(
                     account.userId.toString(),
@@ -571,6 +589,7 @@ class ObserveTodayRunPlanTest {
             assertEquals((31..59).toSet(), plan.lowerStageTargets.keys)
             assertEquals(29, plan.lowerStageTargets.size)
             assertEquals(ChallengeAvailability.MaxStageReached, plan.challenge)
+            assertTrue(plan.challengeTargets.isEmpty())
             assertEquals(StageSelection.Current, plan.defaultSelection!!.stage)
             for (number in listOf(30, 60, 61)) {
                 assertEquals(
@@ -608,6 +627,8 @@ class ObserveTodayRunPlanTest {
                 assertEquals(before.maintenance!!.goal, after.lowerStageTargets.getValue(5).goal)
                 assertEquals(before.maintenance!!.paceRange, after.lowerStageTargets.getValue(5).paceRange)
                 assertEquals(StageSelection.Current, after.defaultSelection!!.stage)
+                assertEquals((7..sample.stageLadders.single().maxStageNumber).toSet(), after.challengeTargets.keys)
+                assertTrue(after.challengeTargets.values.all { it.currentStageNumber == 6 })
                 val selected = ResolveRunSelection()(after, RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(5))).getOrNull()!!
                 assertEquals(5, selected.selectedStageNumber)
                 assertEquals(6, selected.currentStageNumber)

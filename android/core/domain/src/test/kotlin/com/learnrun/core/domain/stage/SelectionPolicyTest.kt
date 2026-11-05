@@ -519,6 +519,101 @@ class SelectionPolicyTest {
         }
     }
 
+    @ParameterizedTest
+    @EnumSource(value = Axis::class, names = ["DURATION", "DISTANCE", "RECORD"])
+    fun `홈에서 고른 높은 단계 도전은 그 단계의 유지 목표와 페이스를 그대로 쓴다`(axis: Axis) {
+        // FR-019·FR-006(2026-11-05): 5단계에서 8단계를 고르면 8단계 기록 유지 목표·페이스로 달린다.
+        val ladder = ladder(firstGoal(axis))
+        val state = state(ladder)
+        for (number in listOf(6, 8, ladder.maxStageNumber)) {
+            val step = requireNotNull(calculator.stepAt(ladder, number))
+            val result = resolve(state, ladder, RunSelection.challenge(number))
+            assertEquals(
+                DomainResult.Success(
+                    ResolvedRunTarget(
+                        kind = RunSlotKind.CHALLENGE,
+                        axis = axis,
+                        targetDistanceMeters = ladder.targetDistanceMeters,
+                        ladderId = ladder.id,
+                        currentStageNumber = 5,
+                        selectedStageNumber = 5,
+                        challengeStageNumber = number,
+                        challengeGoal = step.maintenanceGoal,
+                        goal = step.maintenanceGoal,
+                        paceRange = step.paceRange,
+                        intervalStyle = null,
+                    ),
+                ),
+                result,
+                "axis=$axis, target=$number",
+            )
+        }
+        // 대상을 고르지 않으면 주간 기본 배치와 같은 현재 + 1이다.
+        assertEquals(resolve(state, ladder, RunSelection.challenge(6)), resolve(state, ladder, RunSelection(RunSlotKind.CHALLENGE)))
+        assertEquals(state(ladder), state)
+    }
+
+    @Test
+    fun `도전 대상이 현재 이하면 stale이고 사다리 최고 단계를 넘으면 도전할 수 없다`() {
+        val ladder = ladder(firstGoal(Axis.DURATION))
+        val state = state(ladder)
+        for (number in listOf(Int.MIN_VALUE, 0, 1, 4, 5)) {
+            assertEquals(stale(), resolve(state, ladder, RunSelection.challenge(number)), "target=$number")
+        }
+        for (number in listOf(ladder.maxStageNumber + 1, Int.MAX_VALUE)) {
+            val failure = assertInstanceOf(DomainResult.Failure::class.java, resolve(state, ladder, RunSelection.challenge(number)))
+            assertEquals("CHALLENGE_UNAVAILABLE", assertInstanceOf(DomainError.Validation::class.java, failure.error).code)
+        }
+        // 기록 유지 선택은 남아 있는 도전 대상을 읽지 않는다.
+        assertEquals(
+            resolve(state, ladder, RunSelection(RunSlotKind.MAINTENANCE)),
+            resolve(state, ladder, RunSelection(RunSlotKind.MAINTENANCE, challengeTargetStage = 8)),
+        )
+    }
+
+    @Test
+    fun `계획의 도전 대상 목록으로 높은 단계를 해석하고 어긋난 대상은 거절한다`() {
+        val ladder = ladder(firstGoal(Axis.RECORD))
+        val state = state(ladder)
+        val plan = plan(ladder, 5)
+        val targets =
+            (6..ladder.maxStageNumber).associateWith { number ->
+                resolve(state, ladder, RunSelection.challenge(number)).getOrNull()!!
+            }
+        val full = plan.copy(challengeTargets = targets)
+
+        assertEquals(DomainResult.Success(targets.getValue(8)), policy.resolve(full, RunSelection.challenge(8)))
+        assertEquals(DomainResult.Success(targets.getValue(8)), ResolveRunSelection()(full, RunSelection.challenge(8)))
+        // 현재 + 1은 대상 목록이 없는 기존 계획에서도 기본 도전으로 해석한다.
+        assertEquals(policy.resolve(plan, RunSelection(RunSlotKind.CHALLENGE)), policy.resolve(plan, RunSelection.challenge(6)))
+        assertEquals(DomainResult.Success(targets.getValue(6)), policy.resolve(full, RunSelection(RunSlotKind.CHALLENGE)))
+
+        val unavailable = assertInstanceOf(DomainResult.Failure::class.java, policy.resolve(plan, RunSelection.challenge(8)))
+        assertEquals("CHALLENGE_UNAVAILABLE", assertInstanceOf(DomainError.Validation::class.java, unavailable.error).code)
+        assertEquals(stale(), policy.resolve(full, RunSelection.challenge(5)))
+        assertEquals(stale(), policy.resolve(full, RunSelection.challenge(3)))
+        val eighth = targets.getValue(8)
+        val broken =
+            listOf(
+                eighth.copy(challengeStageNumber = 7),
+                eighth.copy(goal = targets.getValue(7).goal),
+                eighth.copy(challengeGoal = targets.getValue(7).goal),
+                eighth.copy(currentStageNumber = 6),
+                eighth.copy(selectedStageNumber = 8),
+                eighth.copy(kind = RunSlotKind.MAINTENANCE),
+                eighth.copy(ladderId = Id(UUID(0, 99))),
+                eighth.copy(intervalStyle = IntervalStyle.STANDARD),
+                eighth.copy(paceRange = PaceRange(400.0, 300.0)),
+            )
+        for (target in broken) {
+            val input = full.copy(challengeTargets = targets + (8 to target))
+            assertEquals(stale(), policy.resolve(input, RunSelection.challenge(8)), "$target")
+        }
+        val maxReached = plan(ladder, ladder.maxStageNumber)
+        val failure = assertInstanceOf(DomainResult.Failure::class.java, policy.resolve(maxReached, RunSelection.challenge(8)))
+        assertEquals("CHALLENGE_UNAVAILABLE", assertInstanceOf(DomainError.Validation::class.java, failure.error).code)
+    }
+
     private fun resolve(
         state: StageState,
         ladder: StageLadder,

@@ -97,7 +97,14 @@ class StageReplayPropertyTest {
                 val challenge = index > 0 && generated.state.challengeGoal != null && random.nextBoolean()
                 val completed = random.nextInt(4) != 0
                 val passed = completed && random.nextBoolean()
-                val run = run(ladder, generated.state, id(sequence, index + 100L), now, challenge, completed, passed)
+                // 2026-11-05: 도전 대상은 현재 + 1에 묶이지 않는다. 최고 단계를 넘지 않는 선에서 1~3단계 위를 고른다.
+                val target =
+                    if (challenge) {
+                        minOf(generated.state.currentStageNumber + random.nextInt(1, 4), ladder.maxStageNumber)
+                    } else {
+                        generated.state.currentStageNumber
+                    }
+                val run = run(ladder, generated.state, id(sequence, index + 100L), now, challenge, target, completed, passed)
                 val delayed = challenge && random.nextInt(3) == 0
                 if (delayed) waiting += run.id to requireNotNull(run.report)
                 append(Event.Finished(requireNotNull(run.endedAt).plusSeconds(1), if (delayed) run.copy(report = null) else run))
@@ -300,10 +307,10 @@ class StageReplayPropertyTest {
         runId: Id,
         startedAt: Instant,
         challenge: Boolean,
+        target: Int,
         completed: Boolean,
         passed: Boolean,
     ): RunRecord {
-        val target = state.currentStageNumber + if (challenge) 1 else 0
         val step = requireNotNull(calculator.stepAt(ladder, target))
         val goal = step.maintenanceGoal
         val fullTime = goal.durationMs ?: goal.targetTimeMs ?: (requireNotNull(goal.distanceMeters) * 360).toLong()

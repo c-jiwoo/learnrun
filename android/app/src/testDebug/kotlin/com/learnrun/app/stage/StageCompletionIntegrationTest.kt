@@ -226,6 +226,24 @@ class StageCompletionIntegrationTest {
         }
 
     @Test
+    fun higherTargetPass(): Unit =
+        runBlocking {
+            // 2026-11-05: 5단계에서 7단계를 골라 24분을 채우고 통과하면 7단계까지 오른다.
+            val run = start(RunKind.CHALLENGE, challengeTarget = 7)
+            assertEquals(7, run.start.challengeStageNumber)
+            val tracking = tracking(run, seconds = 1440)
+            assertEquals(true, tracking.completed)
+            success(runs.finish(run.id, TrackingResult(tracking)))
+            assertTrue(finalize(run.id, ReportEntry.FINISH) is FinalizeOutcome.Finalized)
+            val saved = awaitFinal(run.id)
+            assertEquals(true, saved.report!!.passed)
+            assertEquals(JudgementStatus.PASSED, saved.judgement.status)
+            assertTrue(saved.judgement.promotionApplied)
+            assertEquals(run.start, saved.start)
+            progress(7, setOf(run.id))
+        }
+
+    @Test
     fun incompleteAndFailed(): Unit =
         runBlocking {
             val incomplete = start(RunKind.CHALLENGE)
@@ -305,12 +323,15 @@ class StageCompletionIntegrationTest {
             assertEquals(1, judgementWrites(run.id))
         }
 
-    private suspend fun start(kind: RunKind): RunRecord {
+    private suspend fun start(
+        kind: RunKind,
+        challengeTarget: Int = sample.stageState!!.currentStageNumber + 1,
+    ): RunRecord {
         val id = ids.newId()
         val assessment = sample.runs.first { it.kind == RunKind.ASSESSMENT }
         val state = sample.stageState!!
         val ladder = sample.stageLadders.single()
-        val target = state.currentStageNumber + if (kind == RunKind.CHALLENGE) 1 else 0
+        val target = if (kind == RunKind.CHALLENGE) challengeTarget else state.currentStageNumber
         val step = LadderCalculator().stepAt(ladder, target)!!
         val goal =
             if (kind == RunKind.ASSESSMENT) {
