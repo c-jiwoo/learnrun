@@ -80,7 +80,13 @@ class FeedbackAiSource
                                 shownHere = true
                             }
                             if (view.shownOnResultAt != null || shownHere) {
-                                AiFeedbackSlot(AiFeedbackState.READY, view.sentences, runId, helpful = view.helpful)
+                                AiFeedbackSlot(
+                                    AiFeedbackState.READY,
+                                    view.sentences,
+                                    runId,
+                                    helpful = view.helpful,
+                                    sections = view.sections,
+                                )
                             } else {
                                 slot(AiFeedbackState.EXPIRED)
                             }

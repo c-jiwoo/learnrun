@@ -14,12 +14,18 @@ import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 
-/** debug 메뉴에서 고르는 fake 응답(010 tasks T017). 새로 보는 run부터 적용한다. */
+/** debug 메뉴에서 고르는 fake 응답(010 tasks T017, 018 T026). 새로 보는 run부터 적용한다. 기본은 [SECTIONS]다. */
 enum class FakeFeedbackScenario {
-    /** 300ms 뒤 문장 생성. */
+    /** 300ms 뒤 018 세 칸 리포트(`SECTIONS_V1`) 생성. report-v1 활성 서버와 같은 응답이다. */
+    SECTIONS,
+
+    /** 300ms 뒤 010 문장형(`SENTENCES_V1`) 생성. feedback-v1 활성 서버와 같은 응답이다. */
     GENERATED,
 
-    /** 17초 뒤 생성. 결과 화면 진입 15초가 지나 결과 화면에는 안 뜨고 011 상세에서만 보인다. */
+    /** 018 배포 전에 만든 문장형 결과(quickstart R8). 처음 볼 때 이미 생성돼 있고 세 칸으로 다시 만들지 않는다. */
+    LEGACY_SENTENCES,
+
+    /** 17초 뒤 세 칸 생성. 결과 화면 진입 15초가 지나 결과 화면에는 안 뜨고 011 상세에서만 보인다(018 quickstart R7). */
     SLOW,
     FAILED,
     REJECTED,
@@ -38,7 +44,7 @@ enum class FakeFeedbackScenario {
     /** 동의 문구가 바뀌고 재동의하기 전에 시작한 run(quickstart 19). 바로 NO_CONSENT. */
     CONSENT_VERSION_CHANGED,
 
-    /** 재동의 뒤 시작한 run(quickstart 20). 300ms 뒤 문장 생성. 앞서 본 run은 고른 시나리오를 그대로 둬 소급하지 않는다. */
+    /** 재동의 뒤 시작한 run(quickstart 20). 300ms 뒤 세 칸 생성. 앞서 본 run은 고른 시나리오를 그대로 둬 소급하지 않는다. */
     RECONSENTED,
 }
 
@@ -59,7 +65,7 @@ class FakeFeedbackApi(
 
     /** 새로 보는 run에 쓸 응답. debug 메뉴가 바꾼다. */
     @Volatile
-    var scenario: FakeFeedbackScenario = FakeFeedbackScenario.GENERATED
+    var scenario: FakeFeedbackScenario = FakeFeedbackScenario.SECTIONS
 
     override suspend fun getRunFeedback(runId: UUID): Response<FeedbackViewDto> =
         synchronized(lock) {
@@ -86,7 +92,7 @@ class FakeFeedbackApi(
                 return if (sent == body) Response.success(merged) else error(409, "MUTATION_CONFLICT")
             }
             val (createdAt, chosen) = runs[runId] ?: return error(409, "FEEDBACK_NOT_READY")
-            val generated = view(runId, createdAt, chosen).status == FakeFeedbackScenario.GENERATED.name
+            val generated = view(runId, createdAt, chosen).status == GENERATED_STATUS
             if (!generated && (body.shownOnResultAt != null || body.helpfulAt != null)) return error(422, "NOT_GENERATED")
             val current = reactions[runId] ?: FeedbackReactionDto(runId, null, null, null)
             val merged =
@@ -129,22 +135,25 @@ class FakeFeedbackApi(
             return FeedbackViewDto(runId, "PENDING", emptyList(), false, createdAt, null, 0, createdAt)
         }
         val generated = chosen in GENERATING
+        val sectioned = chosen in SECTIONED
         return FeedbackViewDto(
             runId = runId,
-            status = if (generated) FakeFeedbackScenario.GENERATED.name else serverStatus(chosen),
-            sentences = if (generated) SENTENCES else emptyList(),
+            status = if (generated) GENERATED_STATUS else serverStatus(chosen),
+            sentences = if (generated && !sectioned) SENTENCES else emptyList(),
             displayOnResult = generated && delay <= DISPLAY_DEADLINE,
             requestedAt = createdAt,
             generatedAt = if (generated || chosen == FakeFeedbackScenario.HIDDEN) completedAt else null,
             revision = 1,
             updatedAt = completedAt,
+            formatVersion = if (sectioned) FeedbackFormatCode.SECTIONS_V1.name else FeedbackFormatCode.SENTENCES_V1.name,
+            sections = if (generated && sectioned) SECTIONS else null,
         )
     }
 
     private fun delayOf(chosen: FakeFeedbackScenario): Duration =
         when (chosen) {
             FakeFeedbackScenario.SLOW -> Duration.ofSeconds(17)
-            FakeFeedbackScenario.PAUSED, FakeFeedbackScenario.NOT_APPLICABLE -> Duration.ZERO
+            FakeFeedbackScenario.PAUSED, FakeFeedbackScenario.NOT_APPLICABLE, FakeFeedbackScenario.LEGACY_SENTENCES -> Duration.ZERO
             in NO_CONSENT_SCENARIOS -> Duration.ZERO
             else -> Duration.ofMillis(300)
         }
@@ -172,8 +181,25 @@ class FakeFeedbackApi(
     private companion object {
         val JSON = "application/json".toMediaType()
         val DISPLAY_DEADLINE: Duration = Duration.ofSeconds(15)
+        const val GENERATED_STATUS = "GENERATED"
         val SENTENCES = listOf("오늘 목표 페이스 안에서 92% 달렸어요.")
-        val GENERATING = setOf(FakeFeedbackScenario.GENERATED, FakeFeedbackScenario.SLOW, FakeFeedbackScenario.RECONSENTED)
+        val SECTIONS =
+            ReportSectionsDto(
+                good = "오늘 목표 페이스 안에서 92% 달렸어요.",
+                shortfall = "후반에 페이스가 조금 빨라졌어요.",
+                next = "다음에도 같은 페이스를 지켜 봐요.",
+            )
+
+        // 018 뒤 새로 만드는 결과는 세 칸이다. GENERATED·LEGACY_SENTENCES만 문장형으로 답한다.
+        val SECTIONED = setOf(FakeFeedbackScenario.SECTIONS, FakeFeedbackScenario.SLOW, FakeFeedbackScenario.RECONSENTED)
+        val GENERATING =
+            setOf(
+                FakeFeedbackScenario.SECTIONS,
+                FakeFeedbackScenario.GENERATED,
+                FakeFeedbackScenario.LEGACY_SENTENCES,
+                FakeFeedbackScenario.SLOW,
+                FakeFeedbackScenario.RECONSENTED,
+            )
         val NO_CONSENT_SCENARIOS =
             setOf(FakeFeedbackScenario.NO_CONSENT, FakeFeedbackScenario.CONSENT_WITHDRAWN, FakeFeedbackScenario.CONSENT_VERSION_CHANGED)
     }

@@ -4,4 +4,8 @@
     <string name="feedback_consent_off">설정에서 AI 피드백을 켤 수 있어요</string>
     <string name="feedback_consent_open_settings">설정 열기</string>
     <string name="feedback_coach_label">코치 한마디</string>
+    <!-- 018 세 칸 러닝 리포트 칸 이름. 결과 화면과 같은 문구·순서다(018 FR-007). -->
+    <string name="feedback_section_good">잘한 점</string>
+    <string name="feedback_section_shortfall">아쉬운 점</string>
+    <string name="feedback_section_next">다음엔</string>
 </resources>

@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.port.ReportSections
 import com.learnrun.core.domain.report.slot.AiFeedbackSlot
 import com.learnrun.core.domain.report.slot.AiFeedbackState
 import com.learnrun.core.domain.report.slot.FatigueSectionModel
@@ -50,6 +51,10 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [36], application = android.app.Application::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ResultSectionsTest {
+    private companion object {
+        val SECTIONS = ReportSections("끝까지 완주했어요.", "중간에 페이스가 조금 흔들렸어요.", "다음에도 같은 페이스를 지켜 봐요.")
+    }
+
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
@@ -140,7 +145,49 @@ class ResultSectionsTest {
     fun `AI 자리 WAITING은 예약한 카드 안에 대기 표시를 둔다`() {
         show { AiFeedbackSlotSection(AiFeedbackSlot(AiFeedbackState.WAITING, emptyList(), null)) }
 
-        composeRule.onNodeWithText("한 줄 피드백을 기다리고 있어요.").assertExists()
+        composeRule.onNodeWithText("코치 리포트를 기다리고 있어요.").assertExists()
+    }
+
+    // 018 T019: 세 칸은 칸 이름과 함께 "잘한 점 → 아쉬운 점 → 다음엔" 순서로 보이고, 고정 높이는 세 칸·칸당 90자 기준이다.
+    @Test
+    fun `AI 자리 READY 세 칸은 칸 이름과 함께 잘한 점 아쉬운 점 다음엔 순서로 보인다`() {
+        show { AiFeedbackSlotSection(sectionsSlot(SECTIONS)) }
+
+        val tops =
+            listOf("잘한 점", SECTIONS.good, "아쉬운 점", SECTIONS.shortfall, "다음엔", SECTIONS.next)
+                .map { composeRule.onNodeWithText(it).getUnclippedBoundsInRoot().top }
+        assertTrue(tops.zipWithNext().all { (a, b) -> a < b })
+        composeRule.onNodeWithText("도움이 됐어요").assertExists()
+    }
+
+    @Test
+    fun `문장형 결과는 칸 이름 없이 문장만 보인다`() {
+        show { AiFeedbackSlotSection(AiFeedbackSlot(AiFeedbackState.READY, listOf("후반에도 페이스를 잘 지켰어요."), null)) }
+
+        composeRule.onNodeWithText("후반에도 페이스를 잘 지켰어요.").assertExists()
+        listOf("잘한 점", "아쉬운 점", "다음엔").forEach { composeRule.onNodeWithText(it).assertDoesNotExist() }
+    }
+
+    @Test
+    fun `좁은 화면 큰 글씨에서 띄어 쓴 칸당 90자 세 칸도 높이를 유지하고 스크롤 없이 다 보인다`() {
+        val sections =
+            ReportSections(
+                "달리기를 ".repeat(18).take(90),
+                "페이스를 ".repeat(18).take(90),
+                "다음에는 ".repeat(18).take(90),
+            )
+        val slot = mutableStateOf(AiFeedbackSlot(AiFeedbackState.WAITING, emptyList(), null))
+        showAi(slot, 280.dp, mutableStateOf(2f))
+        val waiting = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
+        val after = composeRule.onNodeWithTag("after_ai").getUnclippedBoundsInRoot().top
+
+        composeRule.runOnIdle { slot.value = sectionsSlot(sections) }
+
+        val card = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
+        assertEquals(waiting, card)
+        assertEquals(after, composeRule.onNodeWithTag("after_ai").getUnclippedBoundsInRoot().top)
+        assertTrue(composeRule.onNodeWithText(sections.next).getUnclippedBoundsInRoot().bottom <= card.bottom)
+        assertTrue(composeRule.onNodeWithText("도움이 됐어요").getUnclippedBoundsInRoot().bottom <= card.bottom)
     }
 
     @Test
@@ -170,7 +217,7 @@ class ResultSectionsTest {
     @Test
     @Config(qualifiers = "h1600dp")
     fun `예약 높이를 넘는 내용은 높이를 바꾸지 않고 카드 안에서 마지막 줄까지 스크롤된다`() {
-        val sentences = listOf("달".repeat(180), "끝까지 보이는 마지막 문장이에요")
+        val sentences = listOf("달".repeat(600), "끝까지 보이는 마지막 문장이에요")
         val slot = mutableStateOf(AiFeedbackSlot(AiFeedbackState.WAITING, emptyList(), null))
         showAi(slot, 280.dp, mutableStateOf(2f))
         val waiting = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
@@ -198,6 +245,9 @@ class ResultSectionsTest {
         composeRule.runOnIdle { slot.value = AiFeedbackSlot(AiFeedbackState.READY, listOf("잘 달렸어요."), null) }
         assertEquals(large, composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot())
     }
+
+    private fun sectionsSlot(sections: ReportSections) =
+        AiFeedbackSlot(AiFeedbackState.READY, emptyList(), ResultFixtures.RUN_ID, sections = sections)
 
     private fun showAi(
         slot: MutableState<AiFeedbackSlot>,
@@ -237,6 +287,12 @@ class ResultSectionsTest {
             assertEquals(waiting, composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot())
             assertEquals(after, composeRule.onNodeWithTag("after_ai").getUnclippedBoundsInRoot().top)
             sentences.forEach { composeRule.onNodeWithText(it).assertExists() }
+        }
+        for (sections in listOf(SECTIONS, ReportSections("달".repeat(90), "림".repeat(90), "끝".repeat(90)))) {
+            composeRule.runOnIdle { slot.value = sectionsSlot(sections) }
+            assertEquals(waiting, composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot())
+            assertEquals(after, composeRule.onNodeWithTag("after_ai").getUnclippedBoundsInRoot().top)
+            listOf(sections.good, sections.shortfall, sections.next).forEach { composeRule.onNodeWithText(it).assertExists() }
         }
         composeRule.runOnIdle { slot.value = AiFeedbackSlot(AiFeedbackState.EXPIRED, emptyList(), null) }
         composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).assertDoesNotExist()
