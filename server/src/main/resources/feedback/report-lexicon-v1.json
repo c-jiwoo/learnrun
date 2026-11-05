@@ -1,0 +1,20 @@
+{
+  "version": "report-lexicon-v1",
+  "description": "세 칸 러닝 리포트(report-v1) 내용 검사표(specs/018-ai-report research R2 8~10단계). 비교할 때 공백을 지운다. shortfall.neutral은 고칠 점이 NONE일 때만 허용하는 '아쉬운 점 없음' 문장, shortfall.contradictions는 고칠 점 종류마다 '아쉬운 점' 칸에 나오면 반대 사실이 되는 표현이다. 고칠 점이 NONE이 아니면 neutral도 반대 사실로 본다. goodClaims는 '잘한 점' 칸의 주장 표현과 그 주장에 필요한 입력 조건이다(PASSED: passed 또는 intervalPassed가 true, COMPLETED: 통과했거나 intervalCompleted가 true이거나 목표 거리·시간을 채움, CHECK_IN: checkIn이 있음, IN_RANGE: inRangeTimeRatio가 있음). intervalPaceWavering은 인터벌 run의 '잘한 점'·'아쉬운 점'에 나오면 안 되는 페이스 흔들림 표현이다(010 US1-8). enum 철자는 001 계약 Report.improvement와 같다.",
+  "shortfall": {
+    "neutral": ["아쉬운 점이 없", "아쉬운 점은 없", "아쉬운 건 없", "아쉬운 부분이 없", "아쉬운 부분은 없", "아쉬운 점 없이", "아쉬움이 없", "아쉬움은 없"],
+    "contradictions": {
+      "VARIATION": ["고르게 유지", "고르게 달렸", "고르게 이어", "고르게 지켰", "일정하게 유지", "일정하게 달렸", "페이스가 일정했", "흔들림 없이", "흔들리지 않"],
+      "FATIGUE": ["지치지 않", "힘이 남았", "피로 없이", "피로하지 않", "힘들지 않았", "끝까지 가볍게"],
+      "FAST": ["너무 느렸", "속도가 느렸", "페이스가 느렸", "천천히 달렸"],
+      "SLOW": ["너무 빨랐", "속도가 빨랐", "페이스가 빨랐", "빠르게 달렸"]
+    }
+  },
+  "goodClaims": {
+    "PASSED": ["통과했", "통과해", "통과한", "목표를 달성", "목표 달성", "성공했"],
+    "COMPLETED": ["완주", "끝까지 달렸", "끝까지 마쳤", "끝까지 뛰었", "목표 거리를 채", "목표 시간을 채", "목표를 채웠"],
+    "CHECK_IN": ["체크인"],
+    "IN_RANGE": ["범위 안", "범위 안에서", "목표 페이스 안", "페이스 안에서"]
+  },
+  "intervalPaceWavering": ["페이스가 흔들", "페이스가 들쭉날쭉", "페이스가 불규칙", "페이스가 오락가락", "페이스 변동이 컸", "페이스가 고르지 않", "페이스가 일정하지 않", "페이스를 고르게 유지하지 못"]
+}

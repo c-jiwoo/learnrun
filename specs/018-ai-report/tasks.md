@@ -68,7 +68,7 @@ Epic: S15P31E104-446
 ### Implementation for User Story 1
 
 - [x] T021 [P] [US1] 프롬프트 `report-v1` 작성(contracts/feedback-provider.md 지시 1~7, 세 칸 JSON 응답 요구) (server/src/main/resources/feedback/prompts/report-v1/system.txt, user.txt)
-- [ ] T022 [P] [US1] `report-lexicon-v1.json` 작성: 고칠 점 종류별 "아쉬운 점" 반대 표현, 중립 문장 패턴, "잘한 점" 주장 표현과 필요한 입력 조건(통과·완주·체크인·범위 안 비율), 인터벌 페이스 흔들림 표현 (server/src/main/resources/feedback/report-lexicon-v1.json)
+- [x] T022 [P] [US1] `report-lexicon-v1.json` 작성: 고칠 점 종류별 "아쉬운 점" 반대 표현, 중립 문장 패턴, "잘한 점" 주장 표현과 필요한 입력 조건(통과·완주·체크인·범위 안 비율), 인터벌 페이스 흔들림 표현 (server/src/main/resources/feedback/report-lexicon-v1.json)
 - [ ] T023 [US1] `PromptTemplateRegistry`가 템플릿 버전마다 `ResponseFormat`·`maxOutputTokens`를 정하도록 변경(`feedback-v1` 문장형, `report-v1` 세 칸·1000) (server/src/main/java/com/learnrun/feedback/prompt/PromptTemplateRegistry.java)
 - [ ] T024 [US1] `LengthCheck` 상한을 생성자 인자로 바꾸고 `SectionShapeCheck`·`ShortfallCheck`·`GoodFactCheck`와 형식 분기 `ReportOutputValidator`(research R2 순서, `ActionCheck`는 `next` 칸만) 구현, `ValidatorVersion`을 `validator-v2`로. T016 통과 (server/src/main/java/com/learnrun/feedback/validation/)
 - [ ] T025 [US1] `FeedbackWorker`가 렌더링한 형식에 맞는 검사를 고르고 통과 시 `FeedbackResultWriter`로 `SECTIONS_V1`·`sections` 저장. 실제 쓴 템플릿·검사 버전을 요청 행에 남김. T017 통과 (server/src/main/java/com/learnrun/feedback/application/FeedbackWorker.java, FeedbackResultWriter.java)
