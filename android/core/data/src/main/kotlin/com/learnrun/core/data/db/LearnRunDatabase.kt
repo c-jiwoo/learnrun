@@ -101,6 +101,7 @@ import com.learnrun.core.data.stage.room.WeeklyRunGuideEntity
 import com.learnrun.core.data.stage.room.WeeklyRunGuideRunEntity
 import com.learnrun.core.data.tracking.RunSessionDao
 import com.learnrun.core.data.tracking.RunSessionEntity
+import com.learnrun.core.data.weeklyreport.WeeklyReportEntity
 
 /**
  * 계정별 Room DB. 출시 전이라 계약 1.1.0을 포함한 schema 1로 시작한다(data-model 머리말).
@@ -125,9 +126,11 @@ import com.learnrun.core.data.tracking.RunSessionEntity
  * - 18: 001 1.3.0 user_profiles에 height_cm·sex 열 추가(nullable 열만 늘어 AutoMigration).
  * - 19: 004 판정보다 먼저 보내 거절된 주간 안내 outbox 행 정리(표는 그대로, 수동 18→19 migration).
  * - 20: 005 prerun_drafts에 홈에서 고른 기록 도전 단계 selection_challenge_target 열 추가(nullable 열만 늘어 AutoMigration).
+ * - 21: 018 feedback_results에 format_version(기본 SENTENCES_V1)·sections 열, user_profiles에
+ *   weekly_report_notification_receive(기본 1) 열, 주간 리포트 weekly_reports 표 추가(AutoMigration).
  */
 @Database(
-    version = 20,
+    version = 21,
     exportSchema = true,
     views = [CompletedRecordView::class],
     autoMigrations = [
@@ -143,6 +146,7 @@ import com.learnrun.core.data.tracking.RunSessionEntity
         AutoMigration(from = 16, to = 17),
         AutoMigration(from = 17, to = 18),
         AutoMigration(from = 19, to = 20),
+        AutoMigration(from = 20, to = 21),
     ],
     entities = [
         UserEntity::class,
@@ -206,6 +210,7 @@ import com.learnrun.core.data.tracking.RunSessionEntity
         FriendSyncStateEntity::class,
         DistanceMilestoneEntity::class,
         MilestoneCompletionEntity::class,
+        WeeklyReportEntity::class,
     ],
 )
 @TypeConverters(Converters::class)

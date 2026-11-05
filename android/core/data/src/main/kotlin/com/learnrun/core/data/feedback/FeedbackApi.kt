@@ -70,9 +70,12 @@ interface FeedbackApi {
 }
 
 /**
- * openapi FeedbackView. status는 알 수 없는 값도 보존하려고 String으로 받는다(NetworkJson 규칙).
+ * openapi FeedbackView(010, 018에서 formatVersion·sections 추가). status·formatVersion은 알 수 없는 값도 보존하려고 String으로
+ * 받는다(NetworkJson 규칙).
  *
  * @property displayOnResult 서버 보조 지표(생성 지연 15초 이내). 결과 화면 표시는 앱이 결과 화면 진입 시각으로 판단한다.
+ * @property formatVersion 018 출력 형식. 필드가 없는 구 서버 응답은 SENTENCES_V1로 본다.
+ * @property sections 018 세 칸. SECTIONS_V1이고 GENERATED일 때만 온다.
  */
 @Serializable
 data class FeedbackViewDto(
@@ -84,6 +87,16 @@ data class FeedbackViewDto(
     val generatedAt: Instant?,
     val revision: Long,
     val updatedAt: Instant,
+    val formatVersion: String = FeedbackFormatCode.SENTENCES_V1.name,
+    val sections: ReportSectionsDto? = null,
+)
+
+/** 018 openapi ReportSections. */
+@Serializable
+data class ReportSectionsDto(
+    val good: String,
+    val shortfall: String,
+    val next: String,
 )
 
 @Serializable

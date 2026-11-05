@@ -83,7 +83,7 @@ class StageMigrationsTest {
                 }
                 val database = provider.open(userId)
                 val ladder = requireNotNull(database.stageLadderDao().get("legacy-ladder"))
-                assertEquals(20, database.openHelper.readableDatabase.version)
+                assertEquals(21, database.openHelper.readableDatabase.version)
                 assertEquals(7L, ladder.revision)
                 assertEquals(1200000L, ladder.firstStageGoal.durationMs)
                 assertNull(ladder.profileChangeId)
@@ -132,6 +132,10 @@ class StageMigrationsTest {
     @Test
     fun schema13MigratesWithAppBuilderAndAddsEngagementTables() = verifyMigration(13)
 
+    // 018: 20→21은 feedback_results·user_profiles에 기본값 있는 열과 weekly_reports 표만 늘어난다(AutoMigration).
+    @Test
+    fun schema20MigratesWithAppBuilderAndAddsWeeklyReports() = verifyMigration(20)
+
     private fun verifyMigration(oldVersion: Int) =
         runTest {
             val userId = Id(UUID.randomUUID())
@@ -148,7 +152,7 @@ class StageMigrationsTest {
                 // 실제 앱 builder를 통과해야 migration 누락과 Room의 entity 불일치를 함께 잡는다.
                 val database = provider.open(userId)
                 val migrated = database.openHelper.writableDatabase
-                assertEquals(20, migrated.version)
+                assertEquals(21, migrated.version)
                 assertEquals(before, snapshots(migrated, oldVersion))
                 val emptyTables =
                     buildList {
@@ -161,11 +165,22 @@ class StageMigrationsTest {
                         add("record_cards")
                         // 012: 기존 기록에 XP·연속 기록·알림 상태를 소급해 만들지 않는다.
                         addAll(ENGAGEMENT_TABLES)
+                        // 018: 주간 리포트는 서버에서 받아야 생긴다.
+                        add("weekly_reports")
                     }
                 emptyTables.forEach { table ->
                     migrated.query("SELECT COUNT(*) FROM $table").use { cursor ->
                         cursor.moveToFirst()
                         assertEquals("기존 상태로 임의 사다리나 안내를 만들지 않는다: $table", 0, cursor.getInt(0))
+                    }
+                }
+                // 018: 기존 피드백 결과는 문장형으로 남는다.
+                if (oldVersion >= 8) {
+                    migrated.query("SELECT format_version, sections, sentences FROM feedback_results").use { cursor ->
+                        cursor.moveToFirst()
+                        assertEquals("SENTENCES_V1", cursor.getString(0))
+                        assertEquals(true, cursor.isNull(1))
+                        assertEquals("[\"saved\"]", cursor.getString(2))
                     }
                 }
 
@@ -414,7 +429,8 @@ class StageMigrationsTest {
 
     private companion object {
         // 20: prerun_drafts.selection_challenge_target(홈에서 고른 기록 도전 단계)
-        val LATER_COLUMNS = setOf("selection_challenge_target")
+        // 21: feedback_results.format_version(기본 SENTENCES_V1)·sections(018)
+        val LATER_COLUMNS = setOf("selection_challenge_target", "format_version", "sections")
 
         val ENGAGEMENT_TABLES =
             listOf(

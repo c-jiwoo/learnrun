@@ -5,6 +5,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.PrimaryKey
 import com.learnrun.core.data.db.entity.run.RunEntity
+import com.learnrun.core.domain.port.ReportSections
 import java.time.Instant
 
 /** 서버 `FeedbackStatus`(010 openapi). 결과 쪽에만 있는 [HIDDEN]까지 포함한다. */
@@ -20,11 +21,19 @@ enum class FeedbackStatusCode {
     HIDDEN,
 }
 
+/** 서버 `FeedbackFormatVersion`(018 openapi). 010 결과와 필드가 없는 구 서버 응답은 [SENTENCES_V1]이다. */
+enum class FeedbackFormatCode {
+    SENTENCES_V1,
+    SECTIONS_V1,
+}
+
 /**
  * 010 피드백 결과(data-model 2절). 서버 `GET /me/runs/{runId}/feedback`·증분 조회로 받은 값을 그대로 둔다. run 1:0..1이고 run 행이 지워지면
  * 같이 지워진다. HIDDEN이면 문장을 지운다.
  *
  * @property displayOnResult 서버 보조 지표(생성 지연 15초 이내). 결과 화면 표시 판단에는 쓰지 않는다.
+ * @property formatVersion 018 출력 형식. DB version 21에서 추가했고 이전 행은 기본값 SENTENCES_V1이다.
+ * @property sections 018 세 칸(JSON TEXT). SECTIONS_V1이고 GENERATED일 때만 있다.
  */
 @Entity(
     tableName = "feedback_results",
@@ -39,6 +48,9 @@ data class FeedbackEntity(
     @ColumnInfo(name = "generated_at") val generatedAt: Instant?,
     val revision: Long,
     @ColumnInfo(name = "updated_at") val updatedAt: Instant,
+    @ColumnInfo(name = "format_version", defaultValue = "SENTENCES_V1") val formatVersion: FeedbackFormatCode =
+        FeedbackFormatCode.SENTENCES_V1,
+    val sections: ReportSections? = null,
 )
 
 /**
