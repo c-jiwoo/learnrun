@@ -46,6 +46,8 @@ data class UserProfile(
     // 1.3.0. 신장(cm, 0.1 단위)과 성별. 둘 다 선택값이다.
     val heightCm: Double? = null,
     val sex: Sex? = null,
+    // 1.5.0(018). "주간 리포트 알림". 012 알림 설정과 따로 둔다.
+    val weeklyReportNotificationReceive: Boolean = true,
 ) {
     fun validate(currentYear: Int): DomainResult<UserProfile> =
         validated {

@@ -77,6 +77,8 @@ class InMemoryProfileRepository(
                 notificationDays = patch.notificationDays.or(current.notificationDays),
                 friendNotificationPublic = patch.friendNotificationPublic.or(current.friendNotificationPublic),
                 friendNotificationReceive = patch.friendNotificationReceive.or(current.friendNotificationReceive),
+                weeklyReportNotificationReceive =
+                    patch.weeklyReportNotificationReceive.or(current.weeklyReportNotificationReceive),
                 friendSharePromptedAt = (patch.friendSharePromptedAt as? Patch.Set)?.value ?: current.friendSharePromptedAt,
                 heightCm = patch.heightCm.or(current.heightCm),
                 sex = patch.sex.or(current.sex),
