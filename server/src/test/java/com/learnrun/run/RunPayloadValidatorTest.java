@@ -472,6 +472,68 @@ class RunPayloadValidatorTest {
   }
 
   @Test
+  @DisplayName("새 실측값은 추정값 하나만 대체하고 기존 실측값을 재사용하지 않는다")
+  void cadenceReplacementReservesExistingSamplesAndConsumesNewActuals() {
+    Instant at = RunSamples.STARTED_AT.plusSeconds(60);
+    CadenceSample first = new CadenceSample(0, at, 104.0, CadenceSource.WATCH, true);
+    CadenceSample second =
+        new CadenceSample(1, at.plusSeconds(5), 105.0, CadenceSource.WATCH, true);
+    CadenceSample actual = new CadenceSample(0, at.plusSeconds(2), 108.0, CadenceSource.WATCH);
+    Tracking before = RunSamples.tracking().withCadenceSamples(List.of(first, second));
+    assertThrows(
+        ConflictException.class,
+        () ->
+            validator.checkTrackingChange(
+                before, before.withCadenceSamples(List.of(actual)), Set.of()));
+    Tracking withActual = before.withCadenceSamples(List.of(first, actual));
+    assertThrows(
+        ConflictException.class,
+        () ->
+            validator.checkTrackingChange(
+                withActual, withActual.withCadenceSamples(List.of(actual)), Set.of()));
+    assertEquals(
+        new TrackingChange.Supplemented(SupplementGroup.CADENCE),
+        validator.checkTrackingChange(
+            before, before.withCadenceSamples(List.of(actual, second)), Set.of()));
+    CadenceSample later = new CadenceSample(1, at.plusSeconds(7), 110.0, CadenceSource.WATCH);
+    assertEquals(
+        new TrackingChange.Supplemented(SupplementGroup.CADENCE),
+        validator.checkTrackingChange(
+            before, before.withCadenceSamples(List.of(actual, later)), Set.of()));
+  }
+
+  @Test
+  @DisplayName("케이던스 대체는 4.999초를 허용하되 PHONE과 추정값 변조는 거절한다")
+  void cadenceReplacementChecksBoundarySourceAndEstimatedMutation() {
+    Instant at = RunSamples.STARTED_AT.plusSeconds(60);
+    CadenceSample estimate = new CadenceSample(0, at, 104.0, CadenceSource.WATCH, true);
+    Tracking before = RunSamples.tracking().withCadenceSamples(List.of(estimate));
+    CadenceSample near = new CadenceSample(0, at.plusMillis(4999), 108.0, CadenceSource.WATCH);
+    assertEquals(
+        new TrackingChange.Supplemented(SupplementGroup.CADENCE),
+        validator.checkTrackingChange(before, before.withCadenceSamples(List.of(near)), Set.of()));
+    Tracking phoneBefore =
+        before.withCadenceSamples(
+            List.of(new CadenceSample(0, at, 104.0, CadenceSource.PHONE, true)));
+    assertThrows(
+        ConflictException.class,
+        () ->
+            validator.checkTrackingChange(
+                phoneBefore, phoneBefore.withCadenceSamples(List.of(near)), Set.of()));
+    for (CadenceSample invalid :
+        List.of(
+            new CadenceSample(0, at, 108.0, CadenceSource.PHONE),
+            new CadenceSample(0, at, 108.0, CadenceSource.WATCH, true),
+            new CadenceSample(0, at, 104.0, CadenceSource.PHONE, true))) {
+      assertThrows(
+          ConflictException.class,
+          () ->
+              validator.checkTrackingChange(
+                  before, before.withCadenceSamples(List.of(invalid)), Set.of()));
+    }
+  }
+
+  @Test
   @DisplayName("심박 묶음은 구간의 심박 범위 비율만 바뀐 intervals를 같이 받는다(007 FR-021)")
   void heartRateSupplementAcceptsIntervalHeartRateRatioOnly() {
     HeartRateSample live =
