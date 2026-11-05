@@ -2,6 +2,7 @@ package com.learnrun.app.push
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
+import com.learnrun.core.data.auth.StoredAccountOpener
 import com.learnrun.core.data.friends.FriendNotificationPublisher
 import com.learnrun.core.data.friends.FriendPushHandler
 import com.learnrun.core.data.weeklyreport.WeeklyReportNotificationPublisher
@@ -30,6 +31,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.time.Instant
 import java.time.ZoneId
+import java.util.Optional
 import java.util.UUID
 
 // T076: FRIEND_ type만 FriendPushHandler로 넘기고, 모르는 type·schema는 무시한다.
@@ -54,6 +56,7 @@ class LearnRunMessagingServiceTest {
             weeklyReportPushHandler =
                 WeeklyReportPushHandler(
                     weeklyAuth,
+                    Optional.of(StoredAccountOpener { true }),
                     InMemoryProfileRepository(owner, clock, SeededIdGenerator(1868)),
                     FakePermissionStateProvider(clock),
                     WeeklyReportNotificationPublisher(context),

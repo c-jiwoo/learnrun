@@ -3,16 +3,19 @@ package com.learnrun.core.data.weeklyreport
 import android.app.Application
 import android.app.NotificationManager
 import androidx.test.core.app.ApplicationProvider
+import com.learnrun.core.data.auth.StoredAccountOpener
 import com.learnrun.core.data.weeklyreport.WeeklyReportPushHandler.Outcome
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.GrantState
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.port.AuthRepository
 import com.learnrun.core.domain.port.DeletionChallenge
 import com.learnrun.core.domain.port.DeletionReceipt
 import com.learnrun.core.domain.port.GoogleCredential
 import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
+import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.Session
 import com.learnrun.core.domain.port.SignupInput
 import com.learnrun.core.domain.port.UnsyncedPolicy
@@ -20,9 +23,12 @@ import com.learnrun.core.fixtures.fake.FakePermissionStateProvider
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.InMemoryProfileRepository
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
@@ -32,6 +38,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.time.Instant
 import java.time.ZoneId
+import java.util.Optional
 import java.util.UUID
 
 // T068: schema·phraseKey → accountHint → 로컬 토글 → 알림 권한 순서로 거르고, 통과하면 weekly_report 채널에 띄우며 탭하면 그 주 상세로 간다.
@@ -46,7 +53,13 @@ class WeeklyReportPushHandlerTest {
     private val permissions = FakePermissionStateProvider(clock)
     private val publisher = WeeklyReportNotificationPublisher(context)
     private var refreshes = 0
-    private val handler = WeeklyReportPushHandler(auth, profiles, permissions, publisher) { refreshes++ }
+    private var opens = 0
+    private val opener =
+        StoredAccountOpener {
+            opens++
+            true
+        }
+    private val handler = WeeklyReportPushHandler(auth, Optional.of(opener), profiles, permissions, publisher) { refreshes++ }
     private val notifications = shadowOf(context.getSystemService(NotificationManager::class.java))
 
     @Before
@@ -85,6 +98,30 @@ class WeeklyReportPushHandlerTest {
             assertEquals(Outcome.DROPPED_RECEIVE_OFF, handler.handle(ready()))
             assertEquals(1, refreshes)
             assertEquals(0, notifications.allNotifications.size)
+        }
+
+    @Test
+    fun `계정 DB를 열어 이 기기 토글을 읽고 열지 못하면 띄우지 않는다`() =
+        runBlocking {
+            assertEquals(Outcome.SHOWN, handler.handle(ready()))
+            assertEquals(1, opens)
+
+            val closed = WeeklyReportPushHandler(auth, Optional.of(StoredAccountOpener { false }), profiles, permissions, publisher) {}
+            assertEquals(Outcome.DROPPED_PROFILE_UNAVAILABLE, closed.handle(ready()))
+            val noStore = WeeklyReportPushHandler(auth, Optional.empty(), profiles, permissions, publisher) {}
+            assertEquals(Outcome.DROPPED_PROFILE_UNAVAILABLE, noStore.handle(ready()))
+            assertEquals(1, notifications.allNotifications.size)
+        }
+
+    @Test
+    fun `제한 시간 안에 프로필을 못 읽으면 꺼져 있을 수 있어 띄우지 않는다`() =
+        runTest {
+            val never = SilentProfiles(profiles)
+            val slow = WeeklyReportPushHandler(auth, Optional.of(opener), never, permissions, publisher) { refreshes++ }
+
+            assertEquals(Outcome.DROPPED_PROFILE_UNAVAILABLE, slow.handle(ready()))
+            assertEquals(0, notifications.allNotifications.size)
+            assertEquals(1, refreshes)
         }
 
     @Test
@@ -138,6 +175,13 @@ class WeeklyReportPushHandlerTest {
             "phraseKey" to "weekly_report.ready",
             "weekStart" to "2026-10-26",
         )
+
+    // 계정 DB가 열렸어도 프로필 조회가 끝나지 않는 경우.
+    private class SilentProfiles(
+        inner: ProfileRepository,
+    ) : ProfileRepository by inner {
+        override fun observe(): Flow<UserProfile> = flow { awaitCancellation() }
+    }
 
     private class FakeAuth(
         initial: Session?,
