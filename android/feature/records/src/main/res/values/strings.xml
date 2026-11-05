@@ -90,4 +90,6 @@
     <string name="weekly_report_pick_values">%1$s · %2$s · %3$s</string>
     <string name="weekly_report_trends_title">추세와 몸 상태</string>
     <string name="weekly_report_plan_title">다음 주 계획</string>
+    <string name="weekly_report_aggregated_at">%1$s 기준</string>
+    <string name="weekly_report_later_runs">이후 들어온 러닝은 이 리포트에 없어요</string>
 </resources>

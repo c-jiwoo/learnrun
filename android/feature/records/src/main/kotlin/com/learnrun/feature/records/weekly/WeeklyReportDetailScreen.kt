@@ -40,6 +40,7 @@ import com.learnrun.feature.records.RecordsCardTitle
 import com.learnrun.feature.records.kindText
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.UUID
 
 @Composable
@@ -54,7 +55,8 @@ fun WeeklyReportDetailRoute(
 
 /**
  * 018 주간 리포트 상세(FR-015~FR-020·FR-025·FR-028). 한 주 요약 → 러닝별 짚어보기 → 추세와 몸 상태 → 다음 주 계획 순서이고, 내용이 없는 영역은
- * 빠진다. AI 글이 없으면(실패·탈락·미동의·중지·감춤) 수치와 카드만 보이고 오류 문구는 없다. Figma 시안이 없어 공용 컴포넌트로만 그린다.
+ * 빠진다. AI 글이 없으면(실패·시간 초과·탈락·미동의·중지·감춤) 수치와 카드만 보이고 오류 문구는 없다. 맨 아래에 집계 기준 시각을 두고, 집계 뒤
+ * 들어와 리포트에 없는 러닝이 있으면 "이후 들어온 러닝은 이 리포트에 없어요"를 더한다(FR-013). Figma 시안이 없어 공용 컴포넌트로만 그린다.
  */
 @Composable
 fun WeeklyReportDetailScreen(
@@ -120,6 +122,26 @@ private fun ColumnScope.WeeklyReportContent(
     if (sections != null && sections.plan.isNotEmpty()) {
         Section(R.string.weekly_report_plan_title, "weekly_report_plan") {
             LearnRunCard { Sentences(sections.plan) }
+        }
+    }
+    Basis(report)
+}
+
+// 집계 기준 시각과 늦은 러닝 안내(FR-013).
+@Composable
+private fun Basis(report: WeeklyReport) {
+    Column(Modifier.testTag("weekly_report_basis"), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xs)) {
+        Text(
+            stringResource(R.string.weekly_report_aggregated_at, weeklyDayTimeText(report.aggregatedAt, ZoneId.systemDefault())),
+            style = LearnRunTheme.typography.caption,
+            color = LearnRunTheme.colors.textSecondary,
+        )
+        if (report.hasLaterRuns) {
+            Text(
+                stringResource(R.string.weekly_report_later_runs),
+                style = LearnRunTheme.typography.caption,
+                color = LearnRunTheme.colors.textSecondary,
+            )
         }
     }
 }
@@ -270,6 +292,12 @@ private fun WeeklyReportDetailHiddenPreview() {
     LearnRunTheme { WeeklyReportDetailScreen(previewState(PreviewScenario.HIDDEN), {}, {}) }
 }
 
+@Preview(name = "AI 글 숨김 · 이후 들어온 러닝 있음")
+@Composable
+private fun WeeklyReportDetailLaterRunsPreview() {
+    LearnRunTheme { WeeklyReportDetailScreen(previewState(PreviewScenario.LATER_RUNS), {}, {}) }
+}
+
 @Preview(name = "짚어보기 없음 · 비교 없음")
 @Composable
 private fun WeeklyReportDetailNoPicksPreview() {
@@ -303,7 +331,7 @@ private fun previewState(scenario: PreviewScenario): WeeklyReportDetailState {
                 ),
             picks = if (noPicks) emptyList() else listOf(best, worst),
             ai =
-                if (scenario == PreviewScenario.HIDDEN) {
+                if (scenario == PreviewScenario.HIDDEN || scenario == PreviewScenario.LATER_RUNS) {
                     WeeklyAi.Hidden
                 } else {
                     WeeklyAi.Shown(
@@ -317,13 +345,13 @@ private fun previewState(scenario: PreviewScenario): WeeklyReportDetailState {
                     )
                 },
             aggregatedAt = Instant.parse("2026-10-25T18:05:00Z"),
-            hasLaterRuns = false,
+            hasLaterRuns = scenario == PreviewScenario.LATER_RUNS,
         ),
         loaded = true,
     )
 }
 
-private enum class PreviewScenario { NORMAL, HIDDEN, NO_PICKS }
+private enum class PreviewScenario { NORMAL, HIDDEN, LATER_RUNS, NO_PICKS }
 
 private val PREVIEW_BEST = RunId(UUID.fromString("00000000-0000-4000-8000-0000000018b1"))
 private val PREVIEW_WORST = RunId(UUID.fromString("00000000-0000-4000-8000-0000000018b2"))

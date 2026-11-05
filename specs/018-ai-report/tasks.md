@@ -142,7 +142,7 @@ Epic: S15P31E104-446
 
 - [x] T062 [US3] `WeeklyReportWorker`에 재시도 추가: 대상은 timeout·네트워크·5xx·429뿐, 최대 3회, 간격 1분·5분(429는 `Retry-After` 우선), 요청 `deadline_at`(`max(만든 날 zone 09:00, 만든 시각 + attempt-window)`) 넘으면 중단, lease 만료는 실패 1회. T058 통과 (server/src/main/java/com/learnrun/feedback/weekly/application/WeeklyReportWorker.java)
 - [x] T063 [US3] 매일 확인과 다시 만들기 구현: scheduler가 zone 기준 오늘 03:00 뒤 `last_checked_on < 오늘`인 리포트를 훑어 7일 안·`regenerated_count < 1`·`HIDDEN` 아님·현재 문구 버전 동의 있음·새 대상 run 있음이면 `WeeklyReportService.regenerate`(수치·카드 다시 계산, 새 요청 `generation=1`, 동의·중지 다시 판정), 없던 주는 `createIfAbsent`. T059·T060 통과 (server/src/main/java/com/learnrun/feedback/weekly/schedule/WeeklyReportScheduler.java, server/src/main/java/com/learnrun/feedback/weekly/application/WeeklyReportService.java)
-- [ ] T064 [US3] 상세에 집계 기준 시각과 늦은 run 안내를 그림. T061 통과 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/weekly/WeeklyReportDetailScreen.kt)
+- [x] T064 [US3] 상세에 집계 기준 시각과 늦은 run 안내를 그림. T061 통과 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/weekly/WeeklyReportDetailScreen.kt)
 
 **Checkpoint**: 실패·늦은 run에도 수치는 011과 같고 리포트는 사용자·주당 하나다.
 
