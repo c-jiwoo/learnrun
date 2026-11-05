@@ -240,10 +240,12 @@ public final class StageRules {
     if (challenge && original.isMaxStage()) throw violation("CHALLENGE_UNAVAILABLE");
     if (!challenge && lower != null && (lower < ladder.firstStageNumber() || lower >= current))
       throw violation("SELECTION_STALE");
-    if (!challenge && challengeTarget != null) throw violation("CHALLENGE_TARGET");
-    int goal = challengeTarget == null ? current + 1 : challengeTarget;
-    if (challenge && (goal <= current || goal > ladder.maxStageNumber()))
-      throw violation("CHALLENGE_TARGET");
+    // 앱(SelectionPolicy)·공용 사례와 같은 코드다. 도전이 아니면 대상을 읽지 않고, 이미 열린 대상은 오래된 선택,
+    // 사다리 최고를 넘는 대상은 도전할 수 없는 대상이다.
+    int goal = !challenge || challengeTarget == null ? current + 1 : challengeTarget;
+    if (challenge && goal <= current) throw violation("SELECTION_STALE");
+    if (challenge && (goal > ladder.maxStageNumber() || step(ladder, goal) == null))
+      throw violation("CHALLENGE_UNAVAILABLE");
     int selected = challenge || lower == null ? current : lower;
     Step target = Objects.requireNonNull(step(ladder, challenge ? goal : selected));
     return new Target(

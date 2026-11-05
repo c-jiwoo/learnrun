@@ -60,15 +60,17 @@ class StageChallengeTargetTest {
         StageRules.select(L, 5, RunKind.CHALLENGE, null, false, L.maxStageNumber())
             .challengeStageNumber());
 
+    // 앱 SelectionPolicy·공용 사례와 같은 오류 코드다.
     assertReason(
-        "CHALLENGE_TARGET", () -> StageRules.select(L, 5, RunKind.CHALLENGE, null, false, 5));
+        "SELECTION_STALE", () -> StageRules.select(L, 5, RunKind.CHALLENGE, null, false, 5));
     assertReason(
-        "CHALLENGE_TARGET", () -> StageRules.select(L, 5, RunKind.CHALLENGE, null, false, 4));
+        "SELECTION_STALE", () -> StageRules.select(L, 5, RunKind.CHALLENGE, null, false, 4));
     assertReason(
-        "CHALLENGE_TARGET",
+        "CHALLENGE_UNAVAILABLE",
         () -> StageRules.select(L, 5, RunKind.CHALLENGE, null, false, L.maxStageNumber() + 1));
-    assertReason(
-        "CHALLENGE_TARGET", () -> StageRules.select(L, 5, RunKind.MAINTENANCE, null, false, 8));
+    // 도전이 아닌 선택은 대상을 읽지 않는다.
+    assertEquals(
+        null, StageRules.select(L, 5, RunKind.MAINTENANCE, null, false, 8).challengeStageNumber());
   }
 
   @Test
