@@ -205,6 +205,7 @@ class MainActivity : ComponentActivity() {
 
     // 018 주간 리포트 알림을 눌러 열 때마다 바뀐다(WeeklyReportNotificationPublisher). 그 주 리포트 상세로 간다.
     private val openWeeklyReportSignal = MutableStateFlow<OpenWeeklyReportSignal?>(null)
+    private var weeklyReportTaps = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -341,6 +342,7 @@ class MainActivity : ComponentActivity() {
                                 pendingFriendCodes = pendingFriendCodes,
                                 openFriendsSignal = openFriendsSignal.collectAsStateWithLifecycle().value,
                                 openWeeklyReportSignal = openWeeklyReportSignal.collectAsStateWithLifecycle().value,
+                                onWeeklyReportSignalHandled = { openWeeklyReportSignal.value = null },
                             )
                         }
                     }
@@ -415,7 +417,7 @@ class MainActivity : ComponentActivity() {
         intent.removeExtra(WeeklyReportNotificationPublisher.EXTRA_DESTINATION)
         intent.removeExtra(WeeklyReportNotificationPublisher.EXTRA_WEEK_START)
         if (week != null) {
-            openWeeklyReportSignal.value = OpenWeeklyReportSignal(week, (openWeeklyReportSignal.value?.serial ?: 0) + 1)
+            openWeeklyReportSignal.value = OpenWeeklyReportSignal(week, ++weeklyReportTaps)
         }
         return true
     }

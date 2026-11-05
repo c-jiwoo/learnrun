@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -31,6 +32,8 @@ import com.learnrun.feature.records.navigation.RecordsDestinations
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -148,6 +151,46 @@ class WeeklyReportNavigationTest {
         compose.runOnIdle {
             assertTrue(reports.isRead(week))
             assertEquals(listOf(week), reports.refreshRequests)
+        }
+    }
+
+    @Test fun `after activity recreation a second notification tap still opens the detail`() {
+        val week = WeeklyReportScenarios.WEEK
+        val reports = FakeWeeklyReportRepository(listOf(WeeklyReportScenarios.generate(WeeklyReportScenario.NORMAL, best, worst)))
+        val account = Id(UUID.randomUUID())
+        val restoration = StateRestorationTester(compose)
+        lateinit var nav: NavHostController
+        var signal by mutableStateOf<OpenWeeklyReportSignal?>(null)
+        restoration.setContent {
+            nav = rememberNavController()
+            LearnRunTheme {
+                LearnRunNavHost(
+                    navController = nav,
+                    stageAccountId = account,
+                    preRunClock = clock,
+                    records = records(),
+                    recordsWeekly = guides(),
+                    weeklyReports = reports,
+                    openWeeklyReportSignal = signal,
+                    onWeeklyReportSignalHandled = { signal = null },
+                )
+            }
+        }
+        compose.runOnIdle { signal = OpenWeeklyReportSignal(week, 1) }
+        compose.runOnIdle {
+            assertEquals(RecordsDestinations.WEEKLY_DETAIL, nav.currentDestination?.route)
+            assertNull(signal)
+            nav.popBackStack()
+        }
+
+        // MainActivity가 다시 만들어지면 신호 번호는 1부터 다시 센다.
+        restoration.emulateSavedInstanceStateRestore()
+        compose.runOnIdle { assertNotEquals(RecordsDestinations.WEEKLY_DETAIL, nav.currentDestination?.route) }
+        compose.runOnIdle { signal = OpenWeeklyReportSignal(week, 1) }
+
+        compose.runOnIdle {
+            assertEquals(RecordsDestinations.WEEKLY_DETAIL, nav.currentDestination?.route)
+            assertNull(signal)
         }
     }
 

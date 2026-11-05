@@ -38,12 +38,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -412,8 +410,9 @@ fun LearnRunNavHost(
     pendingFriendCodes: PendingFriendCodeStore? = null,
     // 014 친구 알림을 눌러 앱을 열 때마다 바뀌는 값. 바뀌면 친구 탭으로 간다(친구 기록 상세로 가는 경로는 없다, spec FR-016).
     openFriendsSignal: Int = 0,
-    // 018 주간 리포트 알림을 눌러 앱을 열 때마다 바뀌는 값. 바뀌면 그 주 리포트 상세로 간다.
+    // 018 주간 리포트 알림을 눌러 앱을 열면 들어오는 값. 처리하면 [onWeeklyReportSignalHandled]로 비운다.
     openWeeklyReportSignal: OpenWeeklyReportSignal? = null,
+    onWeeklyReportSignalHandled: () -> Unit = {},
     distanceMilestones: DistanceMilestoneRepository? = null,
 ) {
     // 계정 전환·로그아웃 때 캐시와 진행 중 명령을 함께 버린다. 다른 탭으로 이동할 때는 유지한다.
@@ -1317,16 +1316,16 @@ fun LearnRunNavHost(
         }
     }
     // 상세 화면이 들어올 때 읽음을 남기고, Room에 아직 없으면 단건 조회를 한다(WeeklyReportDetailViewModel).
-    // 앱이 꺼진 상태에서 알림을 누르면 그래프가 준비되기 전에 신호가 오므로, 현재 route가 생긴 뒤 한 번만 처리한다.
-    var handledWeeklyReportSignal by rememberSaveable { mutableIntStateOf(0) }
+    // 앱이 꺼진 상태에서 알림을 누르면 그래프가 준비되기 전에 신호가 오므로 현재 route가 생긴 뒤 처리한다. 처리한 신호는
+    // 보낸 쪽(MainActivity)에서 비우게 해, 처리 여부를 화면 상태에 남기지 않는다(재생성 뒤 새 신호를 놓치지 않게).
     LaunchedEffect(openWeeklyReportSignal, currentRoute) {
         val signal = openWeeklyReportSignal ?: return@LaunchedEffect
         val route = currentRoute ?: return@LaunchedEffect
-        if (signal.serial == handledWeeklyReportSignal) return@LaunchedEffect
+        // 달리는 중이거나 로그인 전이면 친구 알림처럼 이동하지 않고 버린다.
         if (signedIn && !runRequested && route != LearnRunRoutes.SIGNUP && weeklyReports != null) {
-            handledWeeklyReportSignal = signal.serial
             navController.navigate(RecordsDestinations.weekly(signal.weekStart)) { launchSingleTop = true }
         }
+        onWeeklyReportSignalHandled()
     }
     LaunchedEffect(signedIn) {
         // 처음부터 세션이 없으면 시작 화면이 이미 가입 화면이다. 그래프가 아직 없을 때(route null)도 건드리지 않는다.
@@ -1744,7 +1743,7 @@ internal fun NavController.goStageHome() {
     }
 }
 
-/** 018 주간 리포트 알림 진입 신호. 같은 주 알림을 다시 눌러도 바뀌도록 [serial]을 올린다. */
+/** 018 주간 리포트 알림 진입 신호. 같은 주 알림을 연달아 눌러도 다른 값이 되도록 [serial]을 올린다. */
 data class OpenWeeklyReportSignal(
     val weekStart: LocalDate,
     val serial: Int,
