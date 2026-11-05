@@ -10,8 +10,9 @@ import com.learnrun.feedback.port.ProviderOutcome;
 import com.learnrun.feedback.port.ProviderOutcome.FailureKind;
 import com.learnrun.feedback.port.ProviderRequest;
 import com.learnrun.feedback.port.RenderedPrompt;
+import com.learnrun.feedback.port.ResponseFormat;
 import com.learnrun.feedback.prompt.PromptTemplateRegistry;
-import com.learnrun.feedback.validation.FeedbackOutputValidator;
+import com.learnrun.feedback.validation.ReportOutputValidator;
 import com.learnrun.feedback.validation.ValidationOutcome;
 import com.learnrun.run.Report;
 import com.learnrun.run.RunEntity;
@@ -46,6 +47,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  * <p>재시도(FR-015, research R7·R8): timeout·네트워크·5xx·429만 한 번 더 부른다. 429는 {@code Retry-After}가 시도별
  * hard timeout 안이면 그만큼 뒤로 미루고, 넘으면 바로 실패다. 4xx·검사 탈락은 다시 부르지 않는다. 두 시도 모두 timeout이면 TIMED_OUT, 그 밖의
  * 실패는 FAILED다. provider 호출 중 worker가 죽어 lease가 지난 REQUESTING 행은 그 시도를 실패 1회로 세고 같은 규칙을 적용한다.
+ *
+ * <p>출력 형식(018 research R1): 요청 행의 {@code prompt_version}이 아니라 호출 시점에 렌더링한 활성 템플릿의 형식으로 검사를 고르고 결과를
+ * 쓴다. {@code report-v1}이면 세 칸({@code SECTIONS_V1})이고, 배포 전에 쌓인 대기 요청도 배포 뒤 처리하면 세 칸이 된다.
  */
 @Component
 public class FeedbackWorker {
@@ -73,7 +77,7 @@ public class FeedbackWorker {
   private final FeedbackInputAssembler assembler;
   private final PromptTemplateRegistry prompts;
   private final FeedbackProvider provider;
-  private final FeedbackOutputValidator validator;
+  private final ReportOutputValidator validator;
   private final ObjectMapper objectMapper;
   private final Clock clock;
   private final ExecutorService executor;
@@ -92,7 +96,7 @@ public class FeedbackWorker {
       FeedbackInputAssembler assembler,
       PromptTemplateRegistry prompts,
       FeedbackProvider provider,
-      FeedbackOutputValidator validator,
+      ReportOutputValidator validator,
       ObjectMapper objectMapper,
       Clock clock) {
     this.properties = properties;
@@ -143,14 +147,14 @@ public class FeedbackWorker {
     if (claimed.leaseExpired() && claimed.attempts() >= MAX_ATTEMPTS) {
       // 두 번째 시도 중에 멈췄다. 세 번째 외부 호출은 하지 않는다.
       FeedbackLogging.leaseExpired(id, claimed.attempts());
-      finish(id, FeedbackStatus.FAILED, LEASE_EXPIRED, null, null, null);
+      finish(id, FeedbackStatus.FAILED, LEASE_EXPIRED);
       return true;
     }
     try {
       process(id);
     } catch (RuntimeException e) {
       FeedbackLogging.workerError(id, e);
-      finish(id, FeedbackStatus.FAILED, "WORKER_ERROR", null, null, null);
+      finish(id, FeedbackStatus.FAILED, "WORKER_ERROR");
     }
     return true;
   }
@@ -261,23 +265,23 @@ public class FeedbackWorker {
     }
     ConsentGate.Verdict verdict = consentGate.check(request.getUserId(), request.getRunId());
     if (!verdict.allowed()) {
-      finish(id, FeedbackStatus.NO_CONSENT, verdict.failureReason(), null, null, null);
+      finish(id, FeedbackStatus.NO_CONSENT, verdict.failureReason());
       return;
     }
     if (versionGuard.blocks()) {
-      finish(id, FeedbackStatus.PAUSED, InputItemsVersionGuard.REASON, null, null, null);
+      finish(id, FeedbackStatus.PAUSED, InputItemsVersionGuard.REASON);
       return;
     }
     if (!settings.generationEnabled()) {
-      finish(id, FeedbackStatus.PAUSED, "PAUSED", null, null, null);
+      finish(id, FeedbackStatus.PAUSED, "PAUSED");
       return;
     }
     if (pendingConsentGuard.blocks(provider)) {
-      finish(id, FeedbackStatus.PAUSED, InputItemsPendingConsentGuard.REASON, null, null, null);
+      finish(id, FeedbackStatus.PAUSED, InputItemsPendingConsentGuard.REASON);
       return;
     }
     if (run.getTracking() == null || run.getReport() == null) {
-      finish(id, FeedbackStatus.FAILED, "RUN_INCOMPLETE", null, null, null);
+      finish(id, FeedbackStatus.FAILED, "RUN_INCOMPLETE");
       return;
     }
 
@@ -325,36 +329,71 @@ public class FeedbackWorker {
         // 호출하는 사이 동의를 철회했으면 응답 원문·검사 결과·문장을 저장하지 않는다(research R12).
         ConsentGate.Verdict afterCall = consentGate.check(request.getUserId(), request.getRunId());
         if (!afterCall.allowed()) {
-          finish(id, FeedbackStatus.NO_CONSENT, afterCall.failureReason(), null, null, null);
+          finish(id, FeedbackStatus.NO_CONSENT, afterCall.failureReason());
           return;
         }
-        ValidationOutcome checked = validator.validate(success.rawText(), success.parsed(), input);
+        ValidationOutcome checked =
+            validator.validate(prompt.responseFormat(), success.rawText(), success.parsed(), input);
+        FeedbackFormatVersion format = formatOf(prompt.responseFormat());
         Map<String, Object> report = new LinkedHashMap<>();
-        if (checked instanceof ValidationOutcome.Passed passed) {
-          report.put("passed", passed.passedSteps());
-          finish(
-              id,
-              FeedbackStatus.GENERATED,
-              null,
-              passed.sentences(),
-              success,
-              report,
-              success.model());
-        } else if (checked instanceof ValidationOutcome.Rejected rejected) {
-          report.put("passed", rejected.passedSteps());
-          report.put("failed", rejected.reason());
-          report.put("detail", rejected.detail());
-          finish(
-              id,
-              FeedbackStatus.REJECTED,
-              rejected.reason(),
-              null,
-              success,
-              report,
-              success.model());
+        switch (checked) {
+          case ValidationOutcome.Passed passed -> {
+            report.put("passed", passed.passedSteps());
+            finish(
+                id,
+                FeedbackStatus.GENERATED,
+                null,
+                new Content(format, passed.sentences(), null),
+                success,
+                report,
+                success.model());
+          }
+          case ValidationOutcome.SectionsPassed passed -> {
+            report.put("passed", passed.passedSteps());
+            finish(
+                id,
+                FeedbackStatus.GENERATED,
+                null,
+                new Content(
+                    format,
+                    List.of(),
+                    new ReportSections(passed.good(), passed.shortfall(), passed.next())),
+                success,
+                report,
+                success.model());
+          }
+          case ValidationOutcome.Rejected rejected -> {
+            report.put("passed", rejected.passedSteps());
+            report.put("failed", rejected.reason());
+            report.put("detail", rejected.detail());
+            finish(
+                id,
+                FeedbackStatus.REJECTED,
+                rejected.reason(),
+                new Content(format, List.of(), null),
+                success,
+                report,
+                success.model());
+          }
         }
       }
     }
+  }
+
+  private static FeedbackFormatVersion formatOf(ResponseFormat format) {
+    return format == ResponseFormat.JSON_SECTIONS
+        ? FeedbackFormatVersion.SECTIONS_V1
+        : FeedbackFormatVersion.SENTENCES_V1;
+  }
+
+  /**
+   * 결과 행에 쓸 내용. 문장·칸은 GENERATED일 때만 남는다.
+   *
+   * @param format 이번 호출에 쓴 템플릿의 출력 형식
+   */
+  private record Content(
+      FeedbackFormatVersion format, List<String> sentences, @Nullable ReportSections sections) {
+    static final Content NONE = new Content(FeedbackFormatVersion.SENTENCES_V1, List.of(), null);
   }
 
   // 재시도할 수 있으면 대기로 되돌리고, 아니면 최종 상태로 닫는다. 두 시도 모두 timeout일 때만 TIMED_OUT이다.
@@ -384,31 +423,20 @@ public class FeedbackWorker {
         kind == FailureKind.TIMEOUT
             && attempt == MAX_ATTEMPTS
             && FailureKind.TIMEOUT.name().equals(previousReason);
-    finish(
-        id,
-        timedOut ? FeedbackStatus.TIMED_OUT : FeedbackStatus.FAILED,
-        kind.name(),
-        null,
-        null,
-        null);
+    finish(id, timedOut ? FeedbackStatus.TIMED_OUT : FeedbackStatus.FAILED, kind.name());
   }
 
+  // 외부 응답 없이 닫는다.
+  private void finish(UUID id, FeedbackStatus status, @Nullable String failureReason) {
+    finish(id, status, failureReason, Content.NONE, null, null, null);
+  }
+
+  // 요청 행을 최종 상태로 닫고 앱에 보일 결과 행을 쓴다. 문장·칸은 GENERATED일 때만 남긴다.
   private void finish(
       UUID id,
       FeedbackStatus status,
       @Nullable String failureReason,
-      @Nullable List<String> sentences,
-      @Nullable ProviderOutcome.Success success,
-      @Nullable Map<String, Object> validation) {
-    finish(id, status, failureReason, sentences, success, validation, null);
-  }
-
-  // 요청 행을 최종 상태로 닫고 앱에 보일 결과 행을 쓴다. 문장은 GENERATED일 때만 남긴다.
-  private void finish(
-      UUID id,
-      FeedbackStatus status,
-      @Nullable String failureReason,
-      @Nullable List<String> sentences,
+      Content content,
       @Nullable ProviderOutcome.Success success,
       @Nullable Map<String, Object> validation,
       @Nullable String model) {
@@ -441,7 +469,9 @@ public class FeedbackWorker {
               request.getRunId(),
               request.getUserId(),
               status,
-              generated ? sentences : List.of(),
+              content.format(),
+              generated ? content.sentences() : List.of(),
+              generated ? content.sections() : null,
               generated
                   && latencyMs != null
                   && latencyMs <= properties.displayDeadline().toMillis(),

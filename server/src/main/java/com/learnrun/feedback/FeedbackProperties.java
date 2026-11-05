@@ -12,6 +12,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param promptVersion 활성 프롬프트 템플릿({@code feedback/prompts/{버전}/}). 요청마다 이 값을 남긴다(research R5).
  * @param displayDeadline 서버 생성 지연 기준. 보조 지표 displayOnResult에만 쓴다. 결과 화면 표시 한도는 앱이 센다.
  * @param maxAttempts 외부 호출 시도 수(재시도 1회면 2). V24 {@code attempts} 범위에 맞춰 1~2다.
+ * @param report 018 세 칸 러닝 리포트 설정.
  */
 @ConfigurationProperties("learnrun.feedback")
 public record FeedbackProperties(
@@ -22,7 +23,8 @@ public record FeedbackProperties(
     @DefaultValue Worker worker,
     @DefaultValue Retention retention,
     @DefaultValue Fake fake,
-    @DefaultValue Gms gms) {
+    @DefaultValue Gms gms,
+    @DefaultValue Report report) {
 
   public FeedbackProperties {
     positive(displayDeadline, "display-deadline");
@@ -75,8 +77,22 @@ public record FeedbackProperties(
       @DefaultValue("") String script, @DefaultValue("false") boolean recordPrompts) {}
 
   /**
+   * 018 세 칸 러닝 리포트(specs/018-ai-report research R2·R14).
+   *
+   * @param maxSectionLength 칸당 최대 길이(code point). 지연이 길면 60으로 줄인다(research R14).
+   */
+  public record Report(@DefaultValue("90") int maxSectionLength) {
+    public Report {
+      between(maxSectionLength, 1, Integer.MAX_VALUE, "report.max-section-length");
+    }
+  }
+
+  /**
    * GMS 연결 값. baseUrl은 전체 POST endpoint이고 기본값은 GMS의 OpenAI Responses API 주소다(research R10). model은
    * 서버 환경 변수로 정하므로 비어 있는 것이 기본이다. apiKey는 환경 변수로만 받고 로그에 남기지 않는다.
+   *
+   * @param reasoningEffort 비어 있지 않으면 요청에 {@code reasoning.effort}로 넣는다(018 research R14, 예: low).
+   *     기본은 비워 모델 기본값을 쓴다.
    */
   public record Gms(
       @DefaultValue("https://gms.ssafy.io/gmsapi/api.openai.com/v1/responses") String baseUrl,
@@ -84,9 +100,11 @@ public record FeedbackProperties(
       @DefaultValue("") String apiKey,
       @DefaultValue("20s") Duration timeout,
       @DefaultValue("2") int concurrency,
-      @DefaultValue("1") int requestsPerSecond) {
+      @DefaultValue("1") int requestsPerSecond,
+      @DefaultValue("") String reasoningEffort) {
 
     public Gms {
+      reasoningEffort = reasoningEffort.strip();
       positive(timeout, "gms.timeout");
       between(concurrency, 1, Integer.MAX_VALUE, "gms.concurrency");
       between(requestsPerSecond, 1, Integer.MAX_VALUE, "gms.requests-per-second");
@@ -105,6 +123,8 @@ public record FeedbackProperties(
           + model
           + ", apiKey=***, timeout="
           + timeout
+          + ", reasoningEffort="
+          + reasoningEffort
           + "]";
     }
   }

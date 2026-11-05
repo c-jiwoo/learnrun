@@ -5,7 +5,7 @@ import com.learnrun.feedback.FeedbackProperties;
 import com.learnrun.feedback.input.FeedbackInputAssembler;
 import com.learnrun.feedback.port.FeedbackProvider;
 import com.learnrun.feedback.prompt.PromptTemplateRegistry;
-import com.learnrun.feedback.validation.FeedbackOutputValidator;
+import com.learnrun.feedback.validation.ReportOutputValidator;
 import com.learnrun.run.RunEntityRepository;
 import java.time.Clock;
 import org.springframework.context.ApplicationContext;
@@ -20,6 +20,15 @@ public final class TestWorkers {
 
   public static FeedbackWorker create(
       ApplicationContext context, FeedbackProvider provider, Clock clock) {
+    return create(context, provider, clock, context.getBean(PromptTemplateRegistry.class));
+  }
+
+  /** 활성 템플릿까지 바꾼 worker. 배포 뒤 활성 템플릿이 바뀐 상황을 만든다(018 T017). */
+  public static FeedbackWorker create(
+      ApplicationContext context,
+      FeedbackProvider provider,
+      Clock clock,
+      PromptTemplateRegistry prompts) {
     return new FeedbackWorker(
         context.getBean(FeedbackProperties.class),
         context.getBean(JdbcTemplate.class),
@@ -32,9 +41,9 @@ public final class TestWorkers {
         context.getBean(InputItemsPendingConsentGuard.class),
         context.getBean(InputItemsVersionGuard.class),
         context.getBean(FeedbackInputAssembler.class),
-        context.getBean(PromptTemplateRegistry.class),
+        prompts,
         provider,
-        context.getBean(FeedbackOutputValidator.class),
+        context.getBean(ReportOutputValidator.class),
         context.getBean(ObjectMapper.class),
         clock);
   }

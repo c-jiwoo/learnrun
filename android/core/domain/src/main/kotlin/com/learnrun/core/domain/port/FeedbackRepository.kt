@@ -67,16 +67,30 @@ interface FeedbackRepository {
     suspend fun syncChanges(): DomainResult<Unit>
 }
 
+/**
+ * 018 세 칸 러닝 리포트. 화면은 "잘한 점 → 아쉬운 점 → 다음엔" 순서로만 그린다(018 FR-006·FR-007).
+ *
+ * @property good 잘한 점
+ * @property shortfall 아쉬운 점
+ * @property next 다음엔
+ */
+data class ReportSections(
+    val good: String,
+    val shortfall: String,
+    val next: String,
+)
+
 /** 010 android-interfaces의 FeedbackView. */
 sealed interface FeedbackView {
     /** 행 없음, PENDING, REQUESTING, run 미반영. */
     data object Waiting : FeedbackView
 
     /**
-     * 검사를 통과한 문장.
+     * 검사를 통과한 문장. 010 문장형(`SENTENCES_V1`)은 [sentences]만, 018 세 칸(`SECTIONS_V1`)은 [sections]만 채운다.
      *
      * @property displayOnResult 서버 보조 지표(생성 지연 15초 이내). 결과 화면 표시 판단에는 쓰지 않는다.
      * @property shownOnResultAt 결과 화면에서 처음 보인 시각. 다시 열면 이 값이 있는 run만 결과 화면에 문장을 보여 준다.
+     * @property sections 세 칸 리포트(018 contracts/android-interfaces.md). 문장형 결과면 null이다.
      */
     data class Ready(
         val sentences: List<String>,
@@ -84,6 +98,7 @@ sealed interface FeedbackView {
         val generatedAt: Instant,
         val helpful: Boolean,
         val shownOnResultAt: Instant? = null,
+        val sections: ReportSections? = null,
     ) : FeedbackView
 
     /** NO_CONSENT, 시작 snapshot에 AI 동의 참조가 없음, 또는 로컬 동의가 GRANTED가 아님. */

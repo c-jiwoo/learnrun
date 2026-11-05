@@ -24,7 +24,56 @@ class FeedbackPersistenceIntegrationTest extends EmbeddedPostgresIntegrationTest
   @Autowired FeedbackRequestRepository requests;
   @Autowired FeedbackResultRepository results;
   @Autowired FeedbackSettingsRepository settings;
+  @Autowired FeedbackResultWriter resultWriter;
   @Autowired TransactionTemplate transaction;
+
+  @Test
+  void 세_칸_결과를_형식_버전과_함께_쓰고_감추면_칸을_비운다() {
+    TestAccount account = createAccount();
+    UUID runId = insertRun(account.userId());
+    UUID sentencesRun = insertRun(account.userId());
+    Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+    ReportSections sections =
+        new ReportSections("끝까지 완주했어요.", "이번엔 크게 아쉬운 점이 없었어요.", "다음에도 이렇게 달려 봐요.");
+
+    transaction.executeWithoutResult(
+        status -> {
+          resultWriter.write(
+              runId,
+              account.userId(),
+              FeedbackStatus.GENERATED,
+              FeedbackFormatVersion.SECTIONS_V1,
+              List.of(),
+              sections,
+              true,
+              now,
+              now,
+              now);
+          resultWriter.write(
+              sentencesRun,
+              account.userId(),
+              FeedbackStatus.GENERATED,
+              List.of("오늘 잘 달렸어요."),
+              true,
+              now,
+              now,
+              now);
+        });
+    FeedbackResultEntity written = results.findById(runId).orElseThrow();
+    FeedbackResultEntity sentences = results.findById(sentencesRun).orElseThrow();
+    transaction.executeWithoutResult(
+        status -> resultWriter.hide(runId, account.userId(), now.plusSeconds(1)));
+    FeedbackResultEntity hidden = results.findById(runId).orElseThrow();
+
+    assertEquals(FeedbackFormatVersion.SECTIONS_V1, written.getFormatVersion());
+    assertEquals(sections, written.getSections());
+    assertEquals(List.of(), written.getSentences());
+    assertEquals(FeedbackFormatVersion.SENTENCES_V1, sentences.getFormatVersion());
+    assertNull(sentences.getSections());
+    assertEquals(FeedbackStatus.HIDDEN, hidden.getStatus());
+    assertEquals(FeedbackFormatVersion.SECTIONS_V1, hidden.getFormatVersion());
+    assertNull(hidden.getSections());
+  }
 
   @Test
   void 요청과_결과를_저장하고_다시_읽는다() {

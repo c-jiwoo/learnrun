@@ -132,6 +132,10 @@ class StageMigrationsTest {
     @Test
     fun schema13MigratesWithAppBuilderAndAddsEngagementTables() = verifyMigration(13)
 
+    // 018: 20→21은 feedback_results·user_profiles에 기본값 있는 열과 weekly_reports 표만 늘어난다(AutoMigration).
+    @Test
+    fun schema20MigratesWithAppBuilderAndAddsWeeklyReports() = verifyMigration(20)
+
     private fun verifyMigration(oldVersion: Int) =
         runTest {
             val userId = Id(UUID.randomUUID())
@@ -161,11 +165,22 @@ class StageMigrationsTest {
                         add("record_cards")
                         // 012: 기존 기록에 XP·연속 기록·알림 상태를 소급해 만들지 않는다.
                         addAll(ENGAGEMENT_TABLES)
+                        // 018: 주간 리포트는 서버에서 받아야 생긴다.
+                        add("weekly_reports")
                     }
                 emptyTables.forEach { table ->
                     migrated.query("SELECT COUNT(*) FROM $table").use { cursor ->
                         cursor.moveToFirst()
                         assertEquals("기존 상태로 임의 사다리나 안내를 만들지 않는다: $table", 0, cursor.getInt(0))
+                    }
+                }
+                // 018: 기존 피드백 결과는 문장형으로 남는다.
+                if (oldVersion >= 8) {
+                    migrated.query("SELECT format_version, sections, sentences FROM feedback_results").use { cursor ->
+                        cursor.moveToFirst()
+                        assertEquals("SENTENCES_V1", cursor.getString(0))
+                        assertEquals(true, cursor.isNull(1))
+                        assertEquals("[\"saved\"]", cursor.getString(2))
                     }
                 }
 
@@ -417,7 +432,8 @@ class StageMigrationsTest {
 
     private companion object {
         // 20: prerun_drafts.selection_challenge_target(홈에서 고른 기록 도전 단계)
-        val LATER_COLUMNS = setOf("selection_challenge_target")
+        // 21: feedback_results.format_version(기본 SENTENCES_V1)·sections(018)
+        val LATER_COLUMNS = setOf("selection_challenge_target", "format_version", "sections")
 
         // 21: 007 인터벌 제거로 지운 runs.intervals_present
         val REMOVED_COLUMNS = setOf("intervals_present")

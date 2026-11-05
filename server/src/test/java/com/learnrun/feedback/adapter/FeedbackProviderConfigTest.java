@@ -144,7 +144,7 @@ class FeedbackProviderConfigTest {
                               UUID.randomUUID(),
                               1,
                               new RenderedPrompt(
-                                  "feedback-v1", "지시", "입력", ResponseFormat.JSON_SENTENCES),
+                                  "feedback-v1", "지시", "입력", ResponseFormat.JSON_SENTENCES, 1000),
                               Duration.ofSeconds(1)));
               assertEquals(
                   ProviderOutcome.FailureKind.HTTP_5XX,
@@ -156,7 +156,7 @@ class FeedbackProviderConfigTest {
     return new ProviderRequest(
         UUID.randomUUID(),
         1,
-        new RenderedPrompt("feedback-v1", "지시", "입력", ResponseFormat.JSON_SENTENCES),
+        new RenderedPrompt("feedback-v1", "지시", "입력", ResponseFormat.JSON_SENTENCES, 1000),
         Duration.ofSeconds(1));
   }
 

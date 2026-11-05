@@ -442,6 +442,32 @@ class AccountResetIntegrationTest extends EmbeddedPostgresSpringTest {
         item,
         request);
 
+    // 018 주간 리포트와 그 요청
+    jdbc.update(
+        """
+        INSERT INTO weekly_reports (user_id, week_start, zone_id, summary, picks, included_run_ids,
+            ai_status, aggregated_at, first_generated_at, notify_state, revision, change_seq, updated_at)
+        VALUES (?, DATE '2026-10-19', 'Asia/Seoul', '{}'::jsonb, '[]'::jsonb, ARRAY[?]::uuid[],
+            'NO_CONSENT', ?, ?, 'WAITING', 0, 1, ?)
+        """,
+        owner,
+        runId,
+        at,
+        at,
+        at);
+    jdbc.update(
+        """
+        INSERT INTO weekly_report_requests (id, user_id, week_start, generation, status, prompt_version,
+            input_items_version, validator_version, coach_rules_version, created_at, completed_at,
+            deadline_at, provider_name)
+        VALUES (?, ?, DATE '2026-10-19', 0, 'NO_CONSENT', 'p1', 'i1', 'v1', 'c1', ?, ?, ?, 'fake')
+        """,
+        UUID.randomUUID(),
+        owner,
+        at,
+        at,
+        at);
+
     // 012 XP·연속 기록·알림
     jdbc.update(
         """

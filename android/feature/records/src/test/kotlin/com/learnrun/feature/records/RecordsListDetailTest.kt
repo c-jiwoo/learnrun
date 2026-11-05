@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -28,6 +29,7 @@ import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.port.FeedbackEmptyReason
 import com.learnrun.core.domain.port.FeedbackView
+import com.learnrun.core.domain.port.ReportSections
 import com.learnrun.core.domain.port.TrackingResult
 import com.learnrun.core.domain.records.RecordAssessment
 import com.learnrun.core.domain.records.RecordDetail
@@ -57,6 +59,7 @@ import com.learnrun.feature.records.list.RecordsListViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -454,5 +457,52 @@ class RecordsListDetailTest {
         compose.onNodeWithText("측정 결과에서 이어 하기").assertDoesNotExist()
         compose.onNodeWithText("적당해요").assertDoesNotExist()
         assertEquals(0, writes)
+    }
+
+    // 018 T020: 세 칸 결과는 칸 이름과 함께, 문장형 결과는 칸 이름 없이 문장만, 감춤은 카드 없음. 상세는 화면 상태만 그리고 요청을 보내지 않는다.
+    @Test
+    fun `세 칸 결과는 칸 이름과 함께 잘한 점 아쉬운 점 다음엔 순서로 보인다`() {
+        val sections = ReportSections("끝까지 완주했어요.", "중간에 페이스가 조금 흔들렸어요.", "다음에도 같은 페이스를 지켜 봐요.")
+        var callbacks = 0
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) {
+                RecordDetailScreen(
+                    RecordDetailState(
+                        detailOf(fixture()).copy(
+                            feedback = FeedbackView.Ready(emptyList(), false, RecordsScenarios.NOW, false, sections = sections),
+                        ),
+                        false,
+                    ),
+                    { callbacks++ },
+                    { callbacks++ },
+                    { callbacks++ },
+                    { callbacks++ },
+                    { callbacks++ },
+                )
+            }
+        }
+
+        val labels = listOf("잘한 점", sections.good, "아쉬운 점", sections.shortfall, "다음엔", sections.next)
+        labels.forEach { visible(it) }
+        val tops = labels.map { compose.onNodeWithText(it).getUnclippedBoundsInRoot().top }
+        assertTrue(tops.zipWithNext().all { (a, b) -> a < b })
+        assertEquals(0, callbacks)
+    }
+
+    @Test
+    fun `018 전 문장형 결과는 칸 이름 없이 문장만 보이고 감추면 카드가 없다`() {
+        val sentence = "오늘 목표 페이스 안에서 82% 달렸어요."
+        var detail by mutableStateOf(
+            detailOf(fixture()).copy(feedback = FeedbackView.Ready(listOf(sentence), false, RecordsScenarios.NOW, false)),
+        )
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) { RecordDetailScreen(RecordDetailState(detail, false), {}, {}, {}, {}, {}) }
+        }
+
+        visible(sentence)
+        listOf("잘한 점", "아쉬운 점", "다음엔").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+        compose.runOnIdle { detail = detail.copy(feedback = FeedbackView.Empty(FeedbackEmptyReason.HIDDEN)) }
+        compose.onNodeWithText("AI 피드백").assertDoesNotExist()
+        compose.onNodeWithText(sentence).assertDoesNotExist()
     }
 }
