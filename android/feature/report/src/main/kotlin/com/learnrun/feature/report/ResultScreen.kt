@@ -473,7 +473,9 @@ private fun VerdictCard(
             ShortRunNotice.NOT_JUDGED -> SectionBody(stringResource(R.string.report_short_not_judged))
             null -> RatioSection(state)
         }
-        val rows = header.splitEvenness != null || header.record != null || header.durationGoalAchieved != null || header.paceCollapsed
+        val rows =
+            header.splitEvenness != null || header.record != null || header.durationGoalAchieved != null || header.paceCollapsed ||
+                header.distanceGoalAchieved != null
         if (rows) {
             HorizontalDivider(color = colors.line)
             if (header.paceCollapsed) {
@@ -493,7 +495,7 @@ private fun VerdictCard(
             header.record?.let { record ->
                 val good =
                     when (record) {
-                        is RecordLine.Measured -> true
+                        is RecordLine.Measured -> record.met
                         RecordLine.Calculating -> null
                         RecordLine.NotReached -> false
                     }
@@ -502,10 +504,32 @@ private fun VerdictCard(
                     Text(
                         text =
                             when (record) {
-                                is RecordLine.Measured -> time.elapsed(record.movingMs)
-                                RecordLine.Calculating -> stringResource(R.string.report_record_calculating)
-                                RecordLine.NotReached -> stringResource(R.string.report_record_not_reached)
+                                is RecordLine.Measured -> {
+                                    record.targetMs?.let {
+                                        stringResource(R.string.report_record_vs_target, time.elapsed(record.movingMs), time.elapsed(it))
+                                    } ?: time.elapsed(record.movingMs)
+                                }
+
+                                RecordLine.Calculating -> {
+                                    stringResource(R.string.report_record_calculating)
+                                }
+
+                                RecordLine.NotReached -> {
+                                    stringResource(R.string.report_record_not_reached)
+                                }
                             },
+                        style = LearnRunTheme.typography.bodySmall,
+                        color = colors.textStrong,
+                    )
+                }
+            }
+            header.distanceGoalAchieved?.let { achieved ->
+                CheckRow(good = achieved) {
+                    Text(
+                        text =
+                            stringResource(
+                                if (achieved) R.string.report_distance_goal_achieved else R.string.report_distance_goal_missed,
+                            ),
                         style = LearnRunTheme.typography.bodySmall,
                         color = colors.textStrong,
                     )

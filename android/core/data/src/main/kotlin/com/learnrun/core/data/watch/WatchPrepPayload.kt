@@ -63,6 +63,8 @@ internal object WatchPrepPayload {
                             obj(
                                 "kind" to value(it.kind),
                                 "lowerStage" to (it.stage as? StageSelection.Lower)?.stageNumber?.let(::JsonPrimitive),
+                                // 홈에서 고른 도전 대상. 없으면 기존 payload처럼 현재 + 1이다.
+                                "challengeTarget" to it.challengeTargetStage?.let(::JsonPrimitive),
                             )
                         },
                     "checkIn" to
@@ -110,6 +112,7 @@ internal object WatchPrepPayload {
                             RunSelection(
                                 RunSlotKind.valueOf(it.requiredText("kind")),
                                 it.optional("lowerStage")?.int?.let(StageSelection::Lower) ?: StageSelection.Current,
+                                it.optional("challengeTarget")?.int,
                             )
                         },
                     checkIn =

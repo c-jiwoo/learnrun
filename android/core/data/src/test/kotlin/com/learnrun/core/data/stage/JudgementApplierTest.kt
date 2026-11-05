@@ -411,6 +411,53 @@ class JudgementApplierTest {
         }
 
     @Test
+    fun `높은 단계 도전 통과는 Room에 그 대상 단계까지 승급해 저장한다`() =
+        runTest {
+            seed()
+            val run = stageRun(160, challengeTarget = 8)
+            store(run)
+            assertSuccess(repository.finalizeJudgement(run.id, decision(run)))
+            assertStage(8, completedRuns = 1)
+            assertTrue(stored(run.id).judgement.promotionApplied)
+            assertEquals(clock.now(), state()?.reachedAt)
+            assertUnchangedRunData(run, stored(run.id))
+        }
+
+    @Test
+    fun `먼저 반영된 낮은 대상 승급 뒤에도 더 높은 대상의 늦은 통과는 그 대상까지 올린다`() =
+        runTest {
+            seed()
+            // 둘 다 5단계에서 출발했다. 6단계 통과가 먼저 반영돼도 8단계 도전은 판정 시점 현재(6)보다 높다.
+            val lower = stageRun(170)
+            val higher = stageRun(171, challengeTarget = 8)
+            store(lower)
+            store(higher)
+            assertSuccess(repository.finalizeJudgement(lower.id, decision(lower)))
+            assertStage(6, completedRuns = 1)
+            assertSuccess(repository.finalizeJudgement(higher.id, decision(higher)))
+            assertStage(8, completedRuns = 2)
+            assertTrue(stored(lower.id).judgement.promotionApplied)
+            assertTrue(stored(higher.id).judgement.promotionApplied)
+        }
+
+    @Test
+    fun `이미 도전 대상 이상으로 오른 뒤 도착한 통과는 단계를 바꾸지 않는다`() =
+        runTest {
+            seed()
+            val higher = stageRun(180, challengeTarget = 8)
+            val lower = stageRun(181, challengeTarget = 7)
+            store(higher)
+            store(lower)
+            assertSuccess(repository.finalizeJudgement(higher.id, decision(higher)))
+            val reached = state()?.reachedAt
+            assertSuccess(repository.finalizeJudgement(lower.id, decision(lower)))
+            assertStage(8, completedRuns = 2)
+            assertEquals(reached, state()?.reachedAt)
+            assertFalse(stored(lower.id).judgement.promotionApplied)
+            assertEquals(JudgementStatus.PASSED, stored(lower.id).judgement.status)
+        }
+
+    @Test
     fun `계산 후 도착한 인정 run을 잃지 않고 최신 guide로 완료 수를 갱신한다`() =
         runTest {
             seed()
@@ -918,9 +965,10 @@ class JudgementApplierTest {
         current: StageState = sample.stageState!!,
         ladder: StageLadder = sample.stageLadders.single(),
         startedAt: Instant = clock.now().minusSeconds(7_200),
+        challengeTarget: Int = current.currentStageNumber + 1,
     ): RunRecord {
         val base = RunFixtures.freshAssessmentRun(RunFixtures.runId(number), startedAt)
-        val target = if (kind == RunKind.CHALLENGE) current.currentStageNumber + 1 else current.currentStageNumber
+        val target = if (kind == RunKind.CHALLENGE) challengeTarget else current.currentStageNumber
         val step = calculator.stepAt(ladder, target)!!
         return base.copy(
             userId = account.userId,

@@ -116,7 +116,7 @@ Epic: S15P31E104-122
 - [x] T044 [US2] `TodayRunPlan.judgementPendingRunIds`("판정 중"은 RECORD 도전·종료·PENDING일 때만)와 스테이지 홈의 "판정 중" 표시를 추가하고, 판정 중에도 선택을 허용한다(Edge Cases, FR-031) (android/core/data/src/main/kotlin/com/learnrun/core/data/stage/usecase/ObserveTodayRunPlan.kt, android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageHomeScreen.kt)
 - [x] T045 [US2] 사다리의 최고 스테이지(30번째 또는 수치 상한)에서 `challenge = MaxStageReached`로 도전 자리에 최고 스테이지 도달 안내와 003 `assessment/reassess` 진입을 보여 준다. app 모듈이 `onReassess`를 연결하고 StageState `challengeGoal`은 null로 둔다. 기록 유지·낮은 스테이지·인터벌 선택은 유지한다(FR-010, 001 계약 1.1.0) (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/selection/RunSelectionPanel.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/JudgementRule.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 - [x] T046 [P] [US2] 샘플 시나리오 `STAGE_SECOND_RUN_CHALLENGE_PASS`, `STAGE_RECORD_PENDING`, `STAGE_LATE_OLD_LADDER_PASS`, `STAGE_MAX_DURATION`, `STAGE_MAX_LADDER`를 추가한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/stage/StageSampleScenarios.kt)
-- [ ] T097 [US2] N+M 기록 도전 도메인(FR-019·FR-020·FR-031): 도전 대상을 현재보다 높은 아무 스테이지로 고르고, 통과하면 판정 시점 현재보다 높은 대상까지 승급한다. 주간 기본 배치는 바로 다음 스테이지 (T025·T028·T041 변경) (S15P31E104-443)
+- [x] T097 [US2] N+M 기록 도전 도메인(FR-019·FR-020·FR-031): 도전 대상을 현재보다 높은 아무 스테이지로 고르고, 통과하면 판정 시점 현재보다 높은 대상까지 승급한다. 주간 기본 배치는 바로 다음 스테이지 (T025·T028·T041 변경) (S15P31E104-443)
 
 **Checkpoint**: 009 report만 넣으면 승급·완료 수가 반영되고 다음 러닝 목표가 바뀐다
 
