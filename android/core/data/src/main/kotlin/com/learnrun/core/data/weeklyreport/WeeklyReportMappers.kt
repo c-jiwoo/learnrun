@@ -16,9 +16,12 @@ import com.learnrun.core.domain.weeklyreport.WeeklySummaryValues
 import com.learnrun.core.domain.weeklyreport.WeeklyVerdict
 import kotlinx.serialization.builtins.ListSerializer
 
-/** 서버 응답을 Room 행으로 바꾼다. 알 수 없는 AI 상태면 저장하지 않는다(NetworkJson 규칙). GENERATED가 아니면 AI 글을 두지 않는다. */
-internal fun WeeklyReportViewDto.toEntity(): WeeklyReportEntity? {
-    val status = WeeklyAiStatusCode.entries.firstOrNull { it.name == aiStatus } ?: return null
+/**
+ * 서버 응답을 Room 행으로 바꾼다. GENERATED가 아니면 AI 글을 두지 않는다. 알 수 없는 AI 상태(새 서버 상태)는 버리지 않고 HIDDEN처럼 AI 글 없이
+ * 저장한다. 버리면 증분 조회 cursor가 지나가 그 주 수치·카드까지 영영 받지 못한다.
+ */
+internal fun WeeklyReportViewDto.toEntity(): WeeklyReportEntity {
+    val status = WeeklyAiStatusCode.entries.firstOrNull { it.name == aiStatus } ?: WeeklyAiStatusCode.HIDDEN
     return WeeklyReportEntity(
         weekStart = weekStart,
         summary = NetworkJson.json.encodeToString(WeeklySummaryDto.serializer(), summary),

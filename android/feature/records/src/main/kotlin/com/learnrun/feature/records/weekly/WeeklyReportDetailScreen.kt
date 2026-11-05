@@ -11,12 +11,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunListRow
 import com.learnrun.core.designsystem.component.LearnRunStatusPill
@@ -38,6 +42,7 @@ import com.learnrun.core.domain.weeklyreport.WeeklyVerdict
 import com.learnrun.feature.records.R
 import com.learnrun.feature.records.RecordsCardTitle
 import com.learnrun.feature.records.kindText
+import kotlinx.coroutines.awaitCancellation
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -50,6 +55,18 @@ fun WeeklyReportDetailRoute(
     onOpenRun: (RunId) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val owner = LocalLifecycleOwner.current
+    // 화면이 실제로 보일 때만 읽음을 남긴다.
+    LaunchedEffect(viewModel, owner) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            viewModel.setVisible(true)
+            try {
+                awaitCancellation()
+            } finally {
+                viewModel.setVisible(false)
+            }
+        }
+    }
     WeeklyReportDetailScreen(state, onBack, onOpenRun)
 }
 

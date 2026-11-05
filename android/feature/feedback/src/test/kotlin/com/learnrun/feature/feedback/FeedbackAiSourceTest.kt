@@ -5,6 +5,7 @@ import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.port.FeedbackEmptyReason
 import com.learnrun.core.domain.port.FeedbackView
+import com.learnrun.core.domain.port.ReportSections
 import com.learnrun.core.domain.report.slot.AiFeedbackState
 import com.learnrun.core.fixtures.fake.FixedClock
 import kotlinx.coroutines.flow.map
@@ -27,6 +28,8 @@ class FeedbackAiSourceTest {
     private val clock = FixedClock(now, ZoneId.of("Asia/Seoul"))
     private val runId: RunId = Id(UUID.fromString("bbbbbbbb-bbbb-4bbb-8bbb-000000000001"))
     private val ready = FeedbackView.Ready(listOf("오늘 잘 달렸어요."), true, now, false)
+    private val sections = ReportSections("끝까지 완주했어요.", "후반에 페이스가 조금 빨라졌어요.", "다음에도 같은 페이스를 지켜 봐요.")
+    private val sectionsReady = FeedbackView.Ready(emptyList(), true, now, false, sections = sections)
 
     @Test
     fun `미동의는 별도 안내 상태이고 진입과 노출 및 polling을 남기지 않는다`() =
@@ -193,6 +196,82 @@ class FeedbackAiSourceTest {
                 assertEquals(listOf("오늘 잘 달렸어요."), slot.sentences)
                 assertEquals(runId, slot.feedbackId)
                 cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    // 018 T018: 세 칸 결과는 sections로, 문장형 결과는 sentences로 넘기고 접는 규칙은 010과 같다.
+    @Test
+    fun `세 칸 결과는 READY 자리에 sections를 담고 문장은 비운다`() =
+        runTest {
+            val repository = FakeFeedbackRepository(FeedbackView.Waiting)
+
+            FeedbackAiSource(repository, FakeAiConsent(), clock).observe(runId).test {
+                assertEquals(AiFeedbackState.WAITING, awaitItem().state)
+                advanceTimeBy(5_000)
+                repository.views.value = sectionsReady
+                val slot = awaitItem()
+                assertEquals(AiFeedbackState.READY, slot.state)
+                assertEquals(sections, slot.sections)
+                assertEquals(emptyList<String>(), slot.sentences)
+                assertEquals(runId, slot.feedbackId)
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(1, repository.shown.size)
+        }
+
+    @Test
+    fun `문장형 결과는 READY 자리에 sentences를 담고 sections는 없다`() =
+        runTest {
+            FeedbackAiSource(FakeFeedbackRepository(ready), FakeAiConsent(), clock).observe(runId).test {
+                val slot = awaitItem()
+                assertEquals(AiFeedbackState.READY, slot.state)
+                assertEquals(listOf("오늘 잘 달렸어요."), slot.sentences)
+                assertEquals(null, slot.sections)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `15초가 지난 뒤 온 세 칸은 띄우지 않는다`() =
+        runTest {
+            val repository = FakeFeedbackRepository(FeedbackView.Waiting)
+
+            FeedbackAiSource(repository, FakeAiConsent(), clock).observe(runId).test {
+                assertEquals(AiFeedbackState.WAITING, awaitItem().state)
+                advanceTimeBy(15_001)
+                val expired = awaitItem()
+                assertEquals(AiFeedbackState.EXPIRED, expired.state)
+                assertEquals(null, expired.sections)
+                repository.views.value = sectionsReady
+                expectNoEvents()
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(0, repository.shown.size)
+        }
+
+    @Test
+    fun `세 칸을 기다리다 실패·탈락·중지·감춤이면 오류 문구 없이 접는다`() =
+        runTest {
+            val reasons =
+                listOf(
+                    FeedbackEmptyReason.FAILED,
+                    FeedbackEmptyReason.TIMED_OUT,
+                    FeedbackEmptyReason.REJECTED,
+                    FeedbackEmptyReason.PAUSED,
+                    FeedbackEmptyReason.HIDDEN,
+                )
+            for (reason in reasons) {
+                val repository = FakeFeedbackRepository(FeedbackView.Waiting)
+                FeedbackAiSource(repository, FakeAiConsent(), clock).observe(runId).test {
+                    assertEquals(AiFeedbackState.WAITING, awaitItem().state)
+                    repository.views.value = FeedbackView.Empty(reason)
+                    val folded = awaitItem()
+                    assertEquals(AiFeedbackState.EXPIRED, folded.state, reason.name)
+                    assertEquals(null, folded.sections)
+                    assertEquals(emptyList<String>(), folded.sentences)
+                    cancelAndIgnoreRemainingEvents()
+                }
+                assertEquals(0, repository.shown.size)
             }
         }
 }

@@ -58,7 +58,7 @@ class WeeklyReportReadMutation
             row: OutboxEntity,
             body: WeeklyReportViewDto,
         ) {
-            body.toEntity()?.let { db.weeklyReportDao().upsertIfNewer(it) }
+            db.weeklyReportDao().upsertIfNewer(body.toEntity())
         }
 
         companion object {
