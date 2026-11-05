@@ -230,15 +230,17 @@ class PreRunStartNavigationTest {
     }
 
     @Test
-    fun `실제 선택 패널은 인터벌 구역을 열고 도전 선택 때 구성을 버린다`() {
+    fun `실제 선택 패널은 인터벌 구역을 열고 인터벌을 끄면 구성을 버린다`() {
         show()
         composeRule.onNodeWithTag("stage_selection_interval").performScrollTo().performClick()
         composeRule.onNodeWithTag(IntervalPlanSectionTestTags.SECTION).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("stage_selection_challenge").performScrollTo().performClick()
+        // 시작 화면에서는 기록 도전을 고르지 않는다(004 FR-020).
+        composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_interval").performScrollTo().performClick()
         composeRule.onNodeWithTag(IntervalPlanSectionTestTags.SECTION).assertDoesNotExist()
         composeRule.onNodeWithText("러닝 시작").performClick()
         assertEquals(
-            RunKind.CHALLENGE,
+            RunKind.MAINTENANCE,
             controller.startRequests
                 .single()
                 .start.kind,

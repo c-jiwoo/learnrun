@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -26,31 +24,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.component.LearnRunCard
-import com.learnrun.core.designsystem.component.LearnRunKeycapButton
 import com.learnrun.core.designsystem.component.LearnRunNoticeBanner
 import com.learnrun.core.designsystem.component.LearnRunSmallRoundIconButton
 import com.learnrun.core.designsystem.component.LearnRunStatusPill
@@ -398,8 +383,8 @@ internal fun LowerStageSuggestion(
 }
 
 /**
- * 잠긴 단계 안내. 그 단계 목표, 열리는 조건, 지금 단계에서 그 단계까지 승급 칸. 기록 도전 보기 버튼은 시트가 단다.
- * 단계 시트 안에 그린다. 원본 홈 4안 잠긴 지형 안내 카드의 내용이다.
+ * 계획에 목표가 없어 기록 도전을 고를 수 없는 위 단계 안내(최고 단계 너머 등). 그 단계 번호와 잠김 표시만 보인다.
+ * 목표가 있는 잠긴 단계는 시트가 그 단계 기록 도전으로 보여 준다(FR-019).
  */
 @Composable
 internal fun ColumnScope.LockedStageBody(
@@ -408,150 +393,23 @@ internal fun ColumnScope.LockedStageBody(
 ) {
     val spacing = LearnRunTheme.spacing
     val colors = LearnRunTheme.colors
-    val current = plan.current()
-    val goal = stageGoalText(plan.goalFor(stage))
-    val left = stage - current
-    Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
-            Text(
-                stringResource(R.string.stage_home_locked_eyebrow, goal),
-                color = colors.textSecondary,
-                style = LearnRunTheme.typography.labelSmall,
-                maxLines = 1,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.stage_home_stage_number, stage),
-                    color = colors.textPrimary,
-                    style = LearnRunTheme.typography.headline,
-                    modifier = Modifier.semantics { heading() },
-                )
-                LearnRunStatusPill(
-                    stringResource(R.string.stage_home_locked_badge),
-                    tone = LearnRunStatusPillTone.GRAY,
-                    leadingIcon = DesignR.drawable.ic_lucide_lock,
-                )
-            }
-        }
+    Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(R.string.stage_home_stage_number, stage),
+            color = colors.textPrimary,
+            style = LearnRunTheme.typography.headline,
+            modifier = Modifier.semantics { heading() },
+        )
+        LearnRunStatusPill(
+            stringResource(R.string.stage_home_locked_badge),
+            tone = LearnRunStatusPillTone.GRAY,
+            leadingIcon = DesignR.drawable.ic_lucide_lock,
+        )
     }
     Text(
-        if (left <= 2) {
-            stringResource(R.string.stage_home_locked_desc_next, current + 1, stage)
-        } else {
-            stringResource(R.string.stage_home_locked_desc, current + 1, stage)
-        },
+        if (plan.maxReached()) stringResource(R.string.stage_max_reached) else stringResource(R.string.stage_home_locked_unavailable),
         color = colors.textPrimary,
         style = LearnRunTheme.typography.body,
         modifier = Modifier.padding(top = spacing.md),
-    )
-    val stepsDescription = stringResource(R.string.stage_home_locked_steps, current, current + 1, stage, left)
-    Column(
-        modifier =
-            Modifier
-                .padding(top = spacing.md)
-                .fillMaxWidth()
-                .clip(LearnRunTheme.shapes.choice)
-                .drawBehind { drawRect(colors.field) }
-                .padding(horizontal = spacing.lg, vertical = spacing.md)
-                .clearAndSetSemantics { contentDescription = stepsDescription },
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            StepSquare(current, StepStyle.CURRENT)
-            StepLine(Brush.horizontalGradient(listOf(colors.primary.end, colors.focusLip)))
-            StepSquare(current + 1, StepStyle.NEXT)
-            StepLine(SolidColor(colors.cardLip))
-            StepSquare(stage, StepStyle.LOCKED)
-        }
-        Row(Modifier.fillMaxWidth().padding(top = spacing.xs), horizontalArrangement = Arrangement.SpaceBetween) {
-            val small = LearnRunTheme.typography.micro
-            Text(
-                stringResource(R.string.stage_home_locked_now, stageGoalText(plan.goalFor(current))),
-                color = colors.textSecondary,
-                style = small,
-            )
-            Text(
-                stringResource(R.string.stage_home_locked_challenge, stageGoalText(plan.goalFor(current + 1))),
-                color = colors.textSecondary,
-                style = small,
-            )
-            Text(stringResource(R.string.stage_home_locked_target, stage, goal), color = colors.textSecondary, style = small)
-        }
-        Text(
-            buildAnnotatedString {
-                append(stringResource(R.string.stage_home_locked_left_prefix, stage))
-                withStyle(SpanStyle(color = colors.textPrimary, fontWeight = LearnRunTheme.typography.labelSmall.fontWeight)) {
-                    append(stringResource(R.string.stage_home_locked_left_count, left))
-                }
-                append(stringResource(R.string.stage_home_locked_left_suffix))
-            },
-            color = colors.textSecondary,
-            style = LearnRunTheme.typography.caption,
-            modifier = Modifier.padding(top = spacing.sm),
-        )
-    }
-}
-
-private enum class StepStyle { CURRENT, NEXT, LOCKED }
-
-/** 승급 칸 하나: 단계 번호를 쓴 둥근 네모. 지금은 주요 색, 다음 도전은 보라 테두리, 잠긴 단계는 회색이다. */
-@Composable
-private fun StepSquare(
-    stage: Int,
-    style: StepStyle,
-) {
-    val colors = LearnRunTheme.colors
-    val face: Brush
-    val lip: Color
-    val text: Color
-    when (style) {
-        StepStyle.CURRENT -> {
-            face = colors.primary.brush()
-            lip = colors.primaryLip
-            text = colors.onAccent
-        }
-
-        StepStyle.NEXT -> {
-            face = SolidColor(colors.surface)
-            lip = colors.focusLip
-            text = colors.accentText
-        }
-
-        StepStyle.LOCKED -> {
-            face = SolidColor(colors.surfaceSunken)
-            lip = colors.keyDisabledLip
-            text = colors.textDisabled
-        }
-    }
-    val border = colors.primary.end
-    val borderWidth = LearnRunTheme.sizes.selectionBorder
-    val depth = LearnRunTheme.elevation.option.lip
-    val radius = LearnRunTheme.spacing.md
-    Box(
-        modifier =
-            Modifier
-                .size(LearnRunTheme.sizes.iconKey)
-                .drawBehind {
-                    val r = CornerRadius(radius.toPx())
-                    drawRoundRect(lip, topLeft = Offset(0f, depth.toPx()), cornerRadius = r)
-                    drawRoundRect(face, cornerRadius = r)
-                    if (style == StepStyle.NEXT) {
-                        drawRoundRect(border, cornerRadius = r, style = Stroke(borderWidth.toPx()))
-                    }
-                },
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(stage.toString(), color = text, style = LearnRunTheme.typography.numberSmall)
-    }
-}
-
-@Composable
-private fun RowScope.StepLine(brush: Brush) {
-    Spacer(
-        Modifier
-            .weight(1f)
-            .padding(horizontal = LearnRunTheme.spacing.xs)
-            .height(LearnRunTheme.spacing.xxs)
-            .clip(LearnRunTheme.shapes.pill)
-            .drawBehind { drawRect(brush) },
     )
 }

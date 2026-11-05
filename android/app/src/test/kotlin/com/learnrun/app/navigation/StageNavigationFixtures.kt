@@ -118,6 +118,18 @@ private fun stageNavigationPlan(
         challenge =
             target?.let { ChallengeAvailability.Available(it.stageNumber, it.maintenanceGoal, it.paceRange) }
                 ?: ChallengeAvailability.MaxStageReached,
+        // 홈에서 고를 수 있는 기록 도전 대상(현재 + 1 ~ 사다리 최고 단계, 004 FR-019).
+        challengeTargets =
+            (step.stageNumber + 1..ladder.maxStageNumber).associateWith { number ->
+                val higher = requireNotNull(calculator.stepAt(ladder, number))
+                maintenance.copy(
+                    kind = RunSlotKind.CHALLENGE,
+                    challengeStageNumber = number,
+                    challengeGoal = higher.maintenanceGoal,
+                    goal = higher.maintenanceGoal,
+                    paceRange = higher.paceRange,
+                )
+            },
         intervalStyle = IntervalStyle.STANDARD,
     )
 }

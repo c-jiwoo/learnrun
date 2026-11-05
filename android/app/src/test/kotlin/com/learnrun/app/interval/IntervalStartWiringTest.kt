@@ -2,6 +2,7 @@ package com.learnrun.app.interval
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -97,21 +98,21 @@ class IntervalStartWiringTest {
     }
 
     @Test
-    fun `인터벌을 고른 뒤 기록 도전으로 바꾸면 구성이 접히고 인터벌 없이 도전으로 시작한다`() {
-        show()
-        composeRule.onNodeWithTag(INTERVAL_TOGGLE).performScrollTo().performClick()
-        composeRule.onNodeWithTag(IntervalPlanSectionTestTags.SECTION).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag(CHALLENGE_TOGGLE).performScrollTo().performClick()
+    fun `홈에서 고른 기록 도전으로 들어오면 인터벌 칸을 누를 수 없고 인터벌 없이 도전으로 시작한다`() {
+        val plan = PreRunPlans.ready(bundle)
+        show(plan, challengeTarget = plan.currentStageNumber!! + 1)
+        composeRule.onNodeWithTag(CHALLENGE_TOGGLE).performScrollTo().assertIsSelected()
+        composeRule.onNodeWithTag(INTERVAL_TOGGLE).assertDoesNotExist()
         composeRule.onNodeWithTag(IntervalPlanSectionTestTags.SECTION).assertDoesNotExist()
 
         assertChallengeWithoutInterval(startAndCapture())
     }
 
     @Test
-    fun `인터벌이 예정된 회차에서 기록 도전을 고르면 인터벌 없이 도전으로 시작한다`() {
-        show(PreRunPlans.ready(bundle).copy(defaultSelection = RunSelection(RunSlotKind.INTERVAL)))
-        composeRule.onNodeWithTag(IntervalPlanSectionTestTags.SECTION).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag(CHALLENGE_TOGGLE).performScrollTo().performClick()
+    fun `인터벌이 예정된 회차도 홈에서 고른 기록 도전으로 들어오면 인터벌 없이 도전으로 시작한다`() {
+        val plan = PreRunPlans.ready(bundle).copy(defaultSelection = RunSelection(RunSlotKind.INTERVAL))
+        show(plan, challengeTarget = plan.currentStageNumber!! + 1)
+        composeRule.onNodeWithTag(CHALLENGE_TOGGLE).performScrollTo().assertIsSelected()
         composeRule.onNodeWithTag(IntervalPlanSectionTestTags.SECTION).assertDoesNotExist()
 
         assertChallengeWithoutInterval(startAndCapture())
@@ -133,40 +134,42 @@ class IntervalStartWiringTest {
     private fun startSnapshot(request: RunStartRequest) =
         request.start.startSnapshot ?: requireNotNull(TrackingStarts.maintenance25Min(startedAt = clock.now()).startSnapshot)
 
-    private fun show(plan: TodayRunPlan = PreRunPlans.ready(bundle)) =
-        runTest {
-            profiles.patch(
-                ProfilePatch(
-                    axis = Patch.Set(bundle.profile.axis),
-                    goal = Patch.Set(bundle.profile.goal),
-                    experience = Patch.Set(bundle.profile.experience),
-                    weeklyFrequency = Patch.Set(bundle.profile.weeklyFrequency),
-                    defaultPhonePosition = Patch.Set(PhonePosition.HAND),
-                    defaultRunMode = Patch.Set(RunMode.PHONE),
-                ),
-            )
-            val reader = FakeTodayRunPlanReader(plan)
-            composeRule.setContent {
-                nav = rememberNavController()
-                LearnRunTheme(darkTheme = false) {
-                    LearnRunNavHost(
-                        navController = nav,
-                        todayRunPlanReader = reader,
-                        profiles = profiles,
-                        stageAccountId = owner,
-                        preRunDrafts = Drafts(),
-                        preRunClock = clock,
-                        preRunIds = ids,
-                        preRunController = controller,
-                        preRunGps = MutableStateFlow(GpsStatus.READY),
-                    )
-                }
+    private fun show(
+        plan: TodayRunPlan = PreRunPlans.ready(bundle),
+        challengeTarget: Int? = null,
+    ) = runTest {
+        profiles.patch(
+            ProfilePatch(
+                axis = Patch.Set(bundle.profile.axis),
+                goal = Patch.Set(bundle.profile.goal),
+                experience = Patch.Set(bundle.profile.experience),
+                weeklyFrequency = Patch.Set(bundle.profile.weeklyFrequency),
+                defaultPhonePosition = Patch.Set(PhonePosition.HAND),
+                defaultRunMode = Patch.Set(RunMode.PHONE),
+            ),
+        )
+        val reader = FakeTodayRunPlanReader(plan)
+        composeRule.setContent {
+            nav = rememberNavController()
+            LearnRunTheme(darkTheme = false) {
+                LearnRunNavHost(
+                    navController = nav,
+                    todayRunPlanReader = reader,
+                    profiles = profiles,
+                    stageAccountId = owner,
+                    preRunDrafts = Drafts(),
+                    preRunClock = clock,
+                    preRunIds = ids,
+                    preRunController = controller,
+                    preRunGps = MutableStateFlow(GpsStatus.READY),
+                )
             }
-            composeRule.runOnUiThread { nav.navigate(LearnRunRoutes.STAGE_RUN_START) }
-            composeRule.onNodeWithTag("checkin_pain_no").performScrollTo().performClick()
-            composeRule.onNodeWithTag("checkin_fatigue_2").performScrollTo().performClick()
-            composeRule.onNodeWithTag("checkin_confirm").performScrollTo().performClick()
         }
+        composeRule.runOnUiThread { nav.navigate(LearnRunRoutes.stageRunStart(challengeTarget)) }
+        composeRule.onNodeWithTag("checkin_pain_no").performScrollTo().performClick()
+        composeRule.onNodeWithTag("checkin_fatigue_2").performScrollTo().performClick()
+        composeRule.onNodeWithTag("checkin_confirm").performScrollTo().performClick()
+    }
 
     private class Drafts : PreRunDraftRepository {
         var value: PreRunDraft? = null

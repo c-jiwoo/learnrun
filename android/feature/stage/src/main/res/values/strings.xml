@@ -32,6 +32,9 @@
     <string name="stage_selection_challenge_target">도전 대상: 스테이지 %1$d</string>
     <string name="stage_selection_maintenance_target">이번 러닝: 스테이지 %1$d</string>
     <string name="stage_selection_reassess">실력 측정</string>
+    <string name="stage_selection_challenge_from_home">기록 도전은 홈에서 스테이지를 골라요</string>
+    <string name="stage_selection_to_maintenance">기록 유지로 바꾸기</string>
+    <string name="stage_selection_challenge_change_hint">다른 스테이지에 도전하려면 홈에서 골라요</string>
     <string name="stage_selection_choose_stage">이번 러닝 스테이지 선택</string>
     <string name="stage_selection_picker_value">이번 러닝: 스테이지 %1$d</string>
     <string name="stage_selection_stage_option">스테이지 %1$d</string>

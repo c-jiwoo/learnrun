@@ -22,6 +22,7 @@
 | assessmentType | `MeasurementType`(`FIRST` / `REASSESSMENT`)? | ASSESSMENT면 필수 |
 | selectionKind | `RunKind`? | `MAINTENANCE`/`CHALLENGE`/`INTERVAL`만 쓴다. 004 `RunSelection.kind`(`RunSlotKind`)와 같은 이름으로 바꿔 쓴다. STAGE에서 사용자가 바꿨을 때만 저장, 없으면 004 기본값 |
 | selectionLowerStage | Int? | 004 `RunSelection.stage = Lower(n)`의 n. null이면 Current |
+| selectionChallengeTarget | Int? | 004 `RunSelection.challengeTargetStage`. 홈에서 고른 기록 도전 단계(004 FR-019). null이면 바로 다음 단계 도전이거나 도전이 아니다. 홈에서 도전 단계를 넘겨받아 열면 남은 선택보다 먼저 이 값으로 기록 도전을 저장하고, 도전 단계 없이 열면 남은 값을 지운다 (2026-11-05, Room 20) |
 | pain | Boolean? | STAGE에서 필수 입력(FR-006). 미응답 null |
 | painAreas | Set<PainArea> | pain = true일 때만 값 허용, 선택 항목(빈 집합 가능). pain = false로 바꾸면 비운다 |
 | fatigue | Int? | 1~5. STAGE에서 필수 입력 |
@@ -50,7 +51,7 @@ OPEN|CHECKED_IN → STARTED(run 시작 또는 워치 전달 성공, 삭제) → 
 | screenMode | `STAGE` / `ASSESSMENT` / `REDIRECT_ONBOARDING` / `REDIRECT_LADDER_SELECTION` | 004 `TodayRunPlan.readiness`(`StageReadiness`)와 진입 경로(FR-004) |
 | error | DomainError? | 측정 계획 생성 실패 또는 필수 profile·stage 누락. 오류가 있으면 시작 요청을 만들지 않는다 |
 | todayPlan | TodayRunPlan? | 004 `TodayRunPlanReader.observe()`. STAGE만 |
-| selection | RunSelection? | draft의 `selectionKind`·`selectionLowerStage`, 없으면 `todayPlan.defaultSelection`. STAGE만 |
+| selection | RunSelection? | draft의 `selectionKind`·`selectionLowerStage`·`selectionChallengeTarget`, 없으면 `todayPlan.defaultSelection`. STAGE만. 시작 화면은 기록 도전을 새로 고르지 않고 넘겨받은 도전을 기록 유지로 바꾸는 것만 받는다(FR-032) |
 | resolvedTarget | ResolvedRunTarget? | 004 `ResolveRunSelection()(plan, selection)`. 실패(`SELECTION_STALE` 등)면 null이고 기본 선택으로 되돌린다 |
 | weekOrdinal | Int? | `todayPlan.completedRuns + 1`(FR-001) |
 | assessmentPlan | AssessmentPlan? | 003 `AssessmentPlanFactory.create(profile, stage)`의 Success 값. `FirstAssessmentGuideCard(plan)`에 넘기고 시작 요청은 003 `AssessmentStartMapper.toStartRequest`로 만든다(`policyInput`은 `NoPolicyInput`). ASSESSMENT만 |

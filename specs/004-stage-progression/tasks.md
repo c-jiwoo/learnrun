@@ -88,7 +88,7 @@ Epic: S15P31E104-122
 - [x] T033 [US1] `StageHomeViewModel`과 `StageHomeScreen`을 만든다. READY가 아니면 app 모듈이 넘긴 `lockedContent` slot(003 `StageLockedContent`)만 보여 주고 잠금 문구·측정 시작 버튼·결과 화면 이동을 004가 따로 만들지 않는다(FR-004). 러닝 시작은 `onStartRun` 콜백으로 넘기고 feature/stage는 005·003 모듈을 참조하지 않는다 (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageHomeViewModel.kt, android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageHomeScreen.kt)
 - [x] T034 [US1] app 모듈이 005 시작 화면 slot에 꽂을 `RunSelectionPanel`의 종류 선택(기록 유지·기록 도전)과 도전 시 다음 스테이지 목표 표시를 만든다. 상태는 인자(`TodayRunPlan`, `RunSelection`, `onSelectionChange`)로만 받는다 (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/selection/RunSelectionPanel.kt)
 - [x] T035 [US1] app 모듈 `LearnRunNavHost`에 스테이지 홈 destination을 등록한다. `lockedContent`에는 003 `StageLockedContent`를 넣고 그 `onStart`를 005 `PreRunRoute.assessment(FIRST)`로, `onStartRun`을 005 `PreRunRoute.stage()`로 연결한다. 003·005 화면이 들어오기 전에는 자리 표시 composable을 둔다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
-- [ ] T099 [US1] 홈에서 기록 도전 선택(FR-019·FR-020·FR-029, 2026-11-05): 홈 잠긴 스테이지 시트에서 그 스테이지 기록 도전을 준비하고 도전 대상을 시작 전 화면으로 넘긴다(경로 인자·준비 draft). 시작 전 화면은 기록 도전 토글을 없애고 넘겨받은 도전을 기록 유지로 바꾸는 것만 둔다. 에뮬레이터로 확인 (T033·T034·T035 변경) (S15P31E104-442)
+- [x] T099 [US1] 홈에서 기록 도전 선택(FR-019·FR-020·FR-029, 2026-11-05): 홈 잠긴 스테이지 시트에서 그 스테이지 기록 도전을 준비하고 도전 대상을 시작 전 화면으로 넘긴다(경로 인자·준비 draft). 시작 전 화면은 기록 도전 토글을 없애고 넘겨받은 도전을 기록 유지로 바꾸는 것만 둔다. 에뮬레이터로 확인 (T033·T034·T035 변경) (S15P31E104-442)
 
 **Checkpoint**: 스테이지 홈과 선택 패널로 오늘의 러닝을 확인하고 기록 도전을 고를 수 있다. MVP 시연 가능
 
