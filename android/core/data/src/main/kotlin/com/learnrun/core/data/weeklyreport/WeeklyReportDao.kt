@@ -25,13 +25,21 @@ interface WeeklyReportDao {
 
     /**
      * 응답 역전을 막도록 revision 확인과 저장을 묶는다. 서버 revision이 같거나 낮으면 버린다. 로컬에서 먼저 남긴 읽음 시각은 서버가 아직 모르면
-     * 지키고, 서버 값이 있으면 그 값을 쓴다(처음 값 유지). 저장했으면 true.
+     * 지키고, 서버 값이 있으면 그 값을 쓴다(처음 값 유지). 운영자가 감춘(HIDDEN) 리포트는 되돌리지 않는 계약이라 AI 글은 계속 비워 두고 나머지
+     * 값만 새 응답을 따른다(018 FR-033). 저장했으면 true.
      */
     @Transaction
     suspend fun upsertIfNewer(report: WeeklyReportEntity): Boolean {
         val current = get(report.weekStart)
         if (current != null && report.revision <= current.revision) return false
-        upsert(report.copy(readAt = report.readAt ?: current?.readAt))
+        val hidden = current?.aiStatus == WeeklyAiStatusCode.HIDDEN
+        upsert(
+            report.copy(
+                readAt = report.readAt ?: current?.readAt,
+                aiStatus = if (hidden) WeeklyAiStatusCode.HIDDEN else report.aiStatus,
+                aiSections = if (hidden) null else report.aiSections,
+            ),
+        )
         return true
     }
 
