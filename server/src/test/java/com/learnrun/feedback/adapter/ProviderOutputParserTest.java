@@ -13,7 +13,7 @@ class ProviderOutputParserTest {
 
   @Test
   void JSON_앞뒤에_붙은_말은_무시하고_객체를_읽는다() {
-    ProviderOutput output =
+    ProviderOutput.Sentences output =
         parser.parse(
             "결과입니다:\n```json\n{\"sentences\":[\"후반에도 잘 버텼어요.\"],\"nextAction\":null}\n```");
 

@@ -20,7 +20,7 @@ public final class ProviderOutputParser {
   }
 
   @Nullable
-  public ProviderOutput parse(@Nullable String raw) {
+  public ProviderOutput.Sentences parse(@Nullable String raw) {
     if (raw == null) {
       return null;
     }
@@ -48,12 +48,12 @@ public final class ProviderOutputParser {
     }
     JsonNode nextAction = root.get("nextAction");
     if (nextAction == null || nextAction.isNull()) {
-      return new ProviderOutput(sentences, null);
+      return new ProviderOutput.Sentences(sentences, null);
     }
     // sentences와 같이 문자열이 아니면 모양이 다른 응답으로 본다.
     if (!nextAction.isTextual()) {
       return null;
     }
-    return new ProviderOutput(sentences, nextAction.asText());
+    return new ProviderOutput.Sentences(sentences, nextAction.asText());
   }
 }

@@ -87,7 +87,7 @@ class RuleValidatorTest {
 
   private void assertPassed(String sentence) {
     ValidationOutcome outcome =
-        validator.validate(new ProviderOutput(List.of(sentence), null), input);
+        validator.validate(new ProviderOutput.Sentences(List.of(sentence), null), input);
     assertInstanceOf(ValidationOutcome.Passed.class, outcome, outcome.toString());
   }
 
@@ -101,7 +101,7 @@ class RuleValidatorTest {
 
   private String rejectedReason(String sentence) {
     ValidationOutcome outcome =
-        validator.validate(new ProviderOutput(List.of(sentence), null), input);
+        validator.validate(new ProviderOutput.Sentences(List.of(sentence), null), input);
     return assertInstanceOf(ValidationOutcome.Rejected.class, outcome, outcome.toString()).reason();
   }
 }

@@ -47,7 +47,7 @@ class GmsFeedbackProviderHttpTest {
     ProviderRequest request = request(Duration.ofSeconds(3));
     ProviderOutcome.Success success =
         assertInstanceOf(ProviderOutcome.Success.class, provider(2, 1).generate(request));
-    assertEquals(List.of("잘 달렸어요."), success.parsed().sentences());
+    assertEquals(List.of("잘 달렸어요."), sentences(success).sentences());
     RecordedRequest sent = server.takeRequest(1, TimeUnit.SECONDS);
     assertNotNull(sent);
     assertEquals("POST", sent.getMethod());
@@ -83,8 +83,8 @@ class GmsFeedbackProviderHttpTest {
         assertInstanceOf(
             ProviderOutcome.Success.class, provider(2, 1).generate(request(Duration.ofSeconds(3))));
     assertEquals("{\"sentences\":[\"잘 달렸어요.\"],\"nextAction\":\"NONE\"}", success.rawText());
-    assertEquals(List.of("잘 달렸어요."), success.parsed().sentences());
-    assertEquals("NONE", success.parsed().nextAction());
+    assertEquals(List.of("잘 달렸어요."), sentences(success).sentences());
+    assertEquals("NONE", sentences(success).nextAction());
   }
 
   @Test
@@ -172,7 +172,11 @@ class GmsFeedbackProviderHttpTest {
     return new ProviderRequest(
         UUID.randomUUID(),
         1,
-        new RenderedPrompt("feedback-v1", "지시", "요약", ResponseFormat.JSON_SENTENCES),
+        new RenderedPrompt("feedback-v1", "지시", "요약", ResponseFormat.JSON_SENTENCES, 1000),
         timeout);
+  }
+
+  private static ProviderOutput.Sentences sentences(ProviderOutcome.Success success) {
+    return assertInstanceOf(ProviderOutput.Sentences.class, success.parsed());
   }
 }

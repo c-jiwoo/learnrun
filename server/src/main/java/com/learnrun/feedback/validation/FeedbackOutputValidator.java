@@ -64,9 +64,15 @@ public class FeedbackOutputValidator {
 
   public ValidationOutcome validate(@Nullable ProviderOutput output, FeedbackInput input) {
     List<String> passed = new ArrayList<>();
-    if (output == null) {
+    // 세 칸·주간 형식 검사는 018 US1·US2가 더한다. 그 전에는 문장형만 받는다.
+    if (!(output instanceof ProviderOutput.Sentences sentencesOutput)) {
       return new ValidationOutcome.Rejected(FORMAT, "JSON {sentences, nextAction}을 찾지 못함", passed);
     }
+    return validateSentences(sentencesOutput, input, passed);
+  }
+
+  private ValidationOutcome validateSentences(
+      ProviderOutput.Sentences output, FeedbackInput input, List<String> passed) {
     if (output.nextAction() != null && !NEXT_ACTIONS.contains(output.nextAction())) {
       return new ValidationOutcome.Rejected(FORMAT, "nextAction=" + output.nextAction(), passed);
     }

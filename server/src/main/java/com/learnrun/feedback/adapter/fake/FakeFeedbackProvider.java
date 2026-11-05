@@ -158,7 +158,7 @@ public class FakeFeedbackProvider implements FeedbackProvider {
       throw new IllegalStateException(e);
     }
     return new ProviderOutcome.Success(
-        raw, new ProviderOutput(sentences, nextAction), "fake", delay);
+        raw, new ProviderOutput.Sentences(sentences, nextAction), "fake", delay);
   }
 
   private static FakeScript toScript(Map<?, ?> map) {

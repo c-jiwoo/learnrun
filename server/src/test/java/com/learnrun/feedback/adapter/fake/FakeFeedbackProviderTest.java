@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.learnrun.feedback.port.ProviderOutcome;
 import com.learnrun.feedback.port.ProviderOutcome.FailureKind;
+import com.learnrun.feedback.port.ProviderOutput;
 import com.learnrun.feedback.port.ProviderRequest;
 import com.learnrun.feedback.port.RenderedPrompt;
 import com.learnrun.feedback.port.ResponseFormat;
@@ -49,10 +50,10 @@ class FakeFeedbackProviderTest {
         FailureKind.HTTP_5XX, assertInstanceOf(ProviderOutcome.Failure.class, first).kind());
     assertEquals(
         List.of("오늘 목표 페이스 안에서 92% 달렸어요."),
-        assertInstanceOf(ProviderOutcome.Success.class, second).parsed().sentences());
+        sentences(assertInstanceOf(ProviderOutcome.Success.class, second)).sentences());
     assertEquals(
         FakeFeedbackProvider.DEFAULT_SENTENCES,
-        assertInstanceOf(ProviderOutcome.Success.class, third).parsed().sentences());
+        sentences(assertInstanceOf(ProviderOutcome.Success.class, third)).sentences());
     assertEquals(
         List.of("첫 시도", "둘째 시도", "셋째 시도"),
         provider.received().stream().map(RenderedPrompt::user).toList());
@@ -97,7 +98,7 @@ class FakeFeedbackProviderTest {
         assertInstanceOf(ProviderOutcome.Success.class, provider.generate(request("c")));
     ProviderOutcome.Success slow =
         assertInstanceOf(ProviderOutcome.Success.class, provider.generate(request("d")));
-    assertEquals("PACE_EVEN", ok.parsed().nextAction());
+    assertEquals("PACE_EVEN", sentences(ok).nextAction());
     assertEquals(Duration.ofSeconds(3), limited.retryAfter());
     assertNull(raw.parsed());
     assertEquals(Duration.ofSeconds(2), slow.latency());
@@ -132,7 +133,11 @@ class FakeFeedbackProviderTest {
     return new ProviderRequest(
         UUID.randomUUID(),
         1,
-        new RenderedPrompt("feedback-v1", "지시", user, ResponseFormat.JSON_SENTENCES),
+        new RenderedPrompt("feedback-v1", "지시", user, ResponseFormat.JSON_SENTENCES, 1000),
         TIMEOUT);
+  }
+
+  private static ProviderOutput.Sentences sentences(ProviderOutcome.Success success) {
+    return assertInstanceOf(ProviderOutput.Sentences.class, success.parsed());
   }
 }

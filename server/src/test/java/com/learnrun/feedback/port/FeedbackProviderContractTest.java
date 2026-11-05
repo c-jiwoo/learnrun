@@ -67,8 +67,9 @@ public abstract class FeedbackProviderContractTest {
 
     ProviderOutcome.Success success = assertInstanceOf(ProviderOutcome.Success.class, outcome);
     assertNotNull(success.parsed());
-    assertEquals(List.of("오늘 목표 페이스 안에서 92% 달렸어요.", "후반에도 잘 버텼어요."), success.parsed().sentences());
-    assertEquals("MAINTENANCE", success.parsed().nextAction());
+    assertEquals(
+        List.of("오늘 목표 페이스 안에서 92% 달렸어요.", "후반에도 잘 버텼어요."), sentences(success).sentences());
+    assertEquals("MAINTENANCE", sentences(success).nextAction());
     assertFalse(success.latency().isNegative());
   }
 
@@ -134,8 +135,12 @@ public abstract class FeedbackProviderContractTest {
             UUID.randomUUID(),
             1,
             new RenderedPrompt(
-                "feedback-v1", "코치 지시문", "입력 요약 " + SECRET, ResponseFormat.JSON_SENTENCES),
+                "feedback-v1", "코치 지시문", "입력 요약 " + SECRET, ResponseFormat.JSON_SENTENCES, 1000),
             TIMEOUT);
     return assertDoesNotThrow(() -> provider.generate(request));
+  }
+
+  private static ProviderOutput.Sentences sentences(ProviderOutcome.Success success) {
+    return assertInstanceOf(ProviderOutput.Sentences.class, success.parsed());
   }
 }
