@@ -72,7 +72,7 @@ class RecordsDebugActivity : ComponentActivity() {
                             )
                         }
                     val summary: SummaryViewModel = viewModel { SummaryViewModel(repository) }
-                    RecordsListRoute(list, {}, {}, {}, summaryViewModel = summary)
+                    RecordsListRoute(list, {}, summaryViewModel = summary, onOpenGrowth = {}, onOpenWeight = {})
                 }
             }
         }
