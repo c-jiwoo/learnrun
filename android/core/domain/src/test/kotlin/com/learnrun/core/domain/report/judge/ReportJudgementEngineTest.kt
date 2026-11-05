@@ -38,7 +38,7 @@ import org.junit.jupiter.api.assertThrows
 class ReportJudgementEngineTest {
     private val clock = ReportGoldenSamples.clock()
 
-    // 판정 순서·기록 도전·인터벌처럼 비율 계산 밖을 보는 테스트는 1분 창을 그대로 센다(RAW).
+    // 판정 순서·기록 도전처럼 비율 계산 밖을 보는 테스트는 1분 창을 그대로 센다(RAW).
     // 2026-11-04 판정 창 규칙(FR-001·FR-003)은 아래 "판정 창 규칙" 테스트가 기본 규칙으로 본다.
     private val rawRules = ReportRules(judgementWindow = JudgementWindowRules.RAW)
     private val engine = ReportJudgementEngine(clock, rawRules)

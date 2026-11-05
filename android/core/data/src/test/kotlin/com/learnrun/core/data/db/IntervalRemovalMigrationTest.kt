@@ -19,7 +19,7 @@ import org.robolectric.annotation.Config
 import java.io.File
 
 /**
- * 20→21: 007 인터벌 러닝 제거(2026-11-05). 저장된 인터벌 러닝은 거리·시간·결과를 그대로 둔 기록 유지가 되고,
+ * 21→22: 007 인터벌 러닝 제거(2026-11-05). 저장된 인터벌 러닝은 거리·시간·결과를 그대로 둔 기록 유지가 되고,
  * 구간 표는 지워지며 이미 받은 XP 금액은 바뀌지 않는다. 보내지 않은 outbox 본문에서도 인터벌 값을 지운다.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -28,13 +28,13 @@ class IntervalRemovalMigrationTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     @Test
-    fun `20에서 21로 올리면 인터벌 러닝은 구간 없이 기록 유지로 남는다`() =
+    fun `21에서 22로 올리면 인터벌 러닝은 구간 없이 기록 유지로 남는다`() =
         runTest {
             val name = "learnrun-interval-removal-migration-test.db"
             context.deleteDatabase(name)
-            val schema = JSONObject(File("$SCHEMA_DIR/20.json").readText()).getJSONObject("database")
+            val schema = JSONObject(File("$SCHEMA_DIR/21.json").readText()).getJSONObject("database")
             oldDatabase(name, schema).use { helper ->
-                IntervalRemovalFixture.insertVersion20(helper.writableDatabase)
+                IntervalRemovalFixture.insertVersion21(helper.writableDatabase)
             }
 
             val database =
@@ -45,8 +45,8 @@ class IntervalRemovalMigrationTest {
                     .build()
             try {
                 val db = database.openHelper.writableDatabase
-                assertEquals(21, db.version)
-                IntervalRemovalFixture.assertVersion21(db)
+                assertEquals(22, db.version)
+                IntervalRemovalFixture.assertVersion22(db)
 
                 // Room이 바뀐 행을 그대로 읽는다. 거리·이동 시간·결과 통과 값은 그대로다.
                 val run = database.runDao().getAggregate(IntervalRemovalFixture.RUN)!!.toDomain()

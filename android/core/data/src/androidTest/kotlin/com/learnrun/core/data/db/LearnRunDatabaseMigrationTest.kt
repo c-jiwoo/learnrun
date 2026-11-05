@@ -287,12 +287,12 @@ class LearnRunDatabaseMigrationTest {
     }
 
     @Test
-    fun migrate20To21TurnsIntervalRunsIntoMaintenanceAndDropsIntervalData() {
-        helper.createDatabase(DB_NAME, 20).use { db -> IntervalRemovalFixture.insertVersion20(db) }
+    fun migrate21To22TurnsIntervalRunsIntoMaintenanceAndDropsIntervalData() {
+        helper.createDatabase(DB_NAME, 21).use { db -> IntervalRemovalFixture.insertVersion21(db) }
 
         // 007 인터벌 제거: 인터벌 표·runs.intervals_present를 지우고 저장된 인터벌은 기록 유지로 남긴다. XP 금액은 그대로다.
-        helper.runMigrationsAndValidate(DB_NAME, 21, true, *MIGRATIONS).use { db ->
-            IntervalRemovalFixture.assertVersion21(db)
+        helper.runMigrationsAndValidate(DB_NAME, 22, true, *MIGRATIONS).use { db ->
+            IntervalRemovalFixture.assertVersion22(db)
         }
     }
 

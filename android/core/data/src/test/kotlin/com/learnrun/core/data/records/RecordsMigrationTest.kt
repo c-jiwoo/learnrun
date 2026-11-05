@@ -82,7 +82,7 @@ class RecordsMigrationTest {
                         snapshot(old, tables, columns)
                     }
                 val db = provider.open(userId)
-                assertEquals(21, db.openHelper.writableDatabase.version)
+                assertEquals(22, db.openHelper.writableDatabase.version)
                 assertEquals(before, snapshot(db.openHelper.readableDatabase, tables, columns))
                 assertEquals(emptyList<String>(), db.distanceMilestoneDao().keys(userId.toString()))
                 assertTrue(
@@ -132,7 +132,7 @@ class RecordsMigrationTest {
                         snapshot(old, tables, columns)
                     }
                 val db = provider.open(userId)
-                assertEquals(21, db.openHelper.readableDatabase.version)
+                assertEquals(22, db.openHelper.readableDatabase.version)
                 assertEquals(before, snapshot(db.openHelper.readableDatabase, tables, columns))
                 assertEquals(null, db.runCompletionOriginDao().get("old-run"))
                 assertEquals(null, db.runResultViewDao().get(userId.toString(), "old-run"))
@@ -205,7 +205,7 @@ class RecordsMigrationTest {
                     }
                 val db = provider.open(userId)
                 val sqlite = db.openHelper.writableDatabase
-                assertEquals(21, sqlite.version)
+                assertEquals(22, sqlite.version)
                 assertEquals(before, snapshot(sqlite, tables, columns))
                 assertEquals(listOf("old-run"), db.completedRecordsDao().getAll(userId.toString()).map { it.run.id })
                 val projected = CadenceSummaryProjector(db).refresh(userId.toString(), "old-run")!!
@@ -346,7 +346,7 @@ class RecordsMigrationTest {
                 entity.getString("tableName") to
                     (0 until fields.length())
                         .map { fields.getJSONObject(it).getString("columnName") }
-                        // 21에서 007 인터벌 제거로 지운 열은 비교하지 않는다.
+                        // 22에서 007 인터벌 제거로 지운 열은 비교하지 않는다.
                         .filter { it != "intervals_present" }
             }
         }
@@ -369,5 +369,5 @@ class RecordsMigrationTest {
         }
 }
 
-// 21에서 007 인터벌 제거로 지운 표는 비교하지 않는다.
+// 22에서 007 인터벌 제거로 지운 표는 비교하지 않는다.
 private val REMOVED_TABLES = setOf("run_intervals", "run_interval_summaries", "run_interval_adjustments")

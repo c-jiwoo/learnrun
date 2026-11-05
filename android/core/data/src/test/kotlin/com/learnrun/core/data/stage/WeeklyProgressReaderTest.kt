@@ -186,7 +186,7 @@ class WeeklyProgressReaderTest {
         }
 
     @Test
-    fun `과거 완료 목록은 인정된 유지 도전 인터벌만 실제 출발 시각과 함께 읽는다`() =
+    fun `과거 완료 목록은 인정된 유지 도전만 실제 출발 시각과 함께 읽는다`() =
         runTest {
             seedStage()
             val past = week.minusWeeks(2)

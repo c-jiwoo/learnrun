@@ -12,7 +12,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * 20→21: 007 인터벌 러닝 제거(2026-11-05). 인터벌 표 세 개와 `runs.intervals_present` 열은 AutoMigration이 지운다.
+ * 21→22: 007 인터벌 러닝 제거(2026-11-05). 인터벌 표 세 개와 `runs.intervals_present` 열은 AutoMigration이 지운다.
  * 저장된 인터벌 러닝은 거리·시간·페이스·경로·결과를 그대로 둔 기록 유지 러닝이 되고, 이미 받은 완료 수·XP는 다시 계산하지 않는다.
  */
 @DeleteTable.Entries(

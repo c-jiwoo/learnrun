@@ -7,14 +7,14 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 
-/** 20 schema에 인터벌 러닝과 그 흔적을 넣고, 21로 올린 뒤 SQL로 확인한다. androidTest에도 같은 파일이 있다. */
+/** 21 schema에 인터벌 러닝과 그 흔적을 넣고, 22로 올린 뒤 SQL로 확인한다. androidTest에도 같은 파일이 있다. */
 internal object IntervalRemovalFixture {
     const val USER = "00000000-0000-0000-0000-000000000001"
     const val RUN = "00000000-0000-0000-0000-0000000000a1"
     const val OTHER_RUN = "00000000-0000-0000-0000-0000000000a2"
     private const val STARTED_AT = 1_793_588_400_000L
 
-    fun insertVersion20(db: SupportSQLiteDatabase) {
+    fun insertVersion21(db: SupportSQLiteDatabase) {
         run(db, RUN, "INTERVAL")
         run(db, OTHER_RUN, "CHALLENGE")
         insert(db, "run_intervals", mapOf("run_id" to RUN, "interval_index" to 0, "kind" to "FAST", "planned_ms" to 60_000))
@@ -112,7 +112,7 @@ internal object IntervalRemovalFixture {
         )
     }
 
-    fun assertVersion21(db: SupportSQLiteDatabase) {
+    fun assertVersion22(db: SupportSQLiteDatabase) {
         assertEquals("MAINTENANCE", text(db, "SELECT kind FROM runs WHERE id = '$RUN'"))
         assertEquals("CHALLENGE", text(db, "SELECT kind FROM runs WHERE id = '$OTHER_RUN'"))
         assertEquals(3100.0, text(db, "SELECT distance_meters FROM runs WHERE id = '$RUN'")!!.toDouble(), 0.0)

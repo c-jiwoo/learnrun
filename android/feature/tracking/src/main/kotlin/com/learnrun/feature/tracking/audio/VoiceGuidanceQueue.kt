@@ -31,7 +31,7 @@ interface VoiceOutput {
         onStarted: () -> Unit,
     ): SpeakOutcome
 
-    /** 재생 중인 문장을 끊는다(INTERVAL 전환). */
+    /** 재생 중인 문장을 끊는다. */
     fun stop()
 }
 

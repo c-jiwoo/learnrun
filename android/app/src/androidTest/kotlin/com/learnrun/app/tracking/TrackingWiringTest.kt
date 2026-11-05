@@ -43,7 +43,7 @@ class TrackingWiringTest {
         // MainActivity가 005 준비 화면에 넘기는 controller와 RunSessionController 바인딩이 같은 싱글턴이다.
         assertTrue(graph.runSessionController() is RunSessionControllerImpl)
         assertSame(graph.runSessionControllerImpl(), graph.runSessionController())
-        // 003 측정·007 인터벌·스테이지 정책이 모두 등록돼 어떤 시작도 NOT_ALLOWED(policy)로 막히지 않는다.
+        // 003 측정·스테이지 정책이 모두 등록돼 어떤 시작도 NOT_ALLOWED(policy)로 막히지 않는다.
         RunPolicyKey.entries.forEach { assertNotNull("$it 정책", graph.runPolicies()[it.name]) }
     }
 
