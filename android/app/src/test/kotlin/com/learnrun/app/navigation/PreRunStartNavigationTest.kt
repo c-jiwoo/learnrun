@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -16,8 +18,6 @@ import androidx.navigation.compose.rememberNavController
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
-import com.learnrun.core.domain.interval.HeartRateBasis
-import com.learnrun.core.domain.interval.IntervalPlan
 import com.learnrun.core.domain.model.PhonePosition
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.RunMode
@@ -39,7 +39,6 @@ import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.fixtures.prerun.FakeRunSessionController
 import com.learnrun.core.fixtures.prerun.PreRunPlans
 import com.learnrun.core.fixtures.watch.FakeWatchStatusProvider
-import com.learnrun.feature.interval.plan.IntervalPlanSectionTestTags
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -172,26 +171,6 @@ class PreRunStartNavigationTest {
     }
 
     @Test
-    fun `PHONE_WATCH 인터벌은 생년이 없으면 013 기본 심박 기준으로 시작한다`() {
-        show(mode = RunMode.PHONE_WATCH, watch = FakeWatchStatusProvider(WatchStatus.CONNECTED))
-        composeRule.onNodeWithTag("stage_selection_interval").performScrollTo().performClick()
-        composeRule.onNodeWithTag(IntervalPlanSectionTestTags.SECTION).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("러닝 시작").performClick()
-        val plan = controller.startRequests.single().policyInput as IntervalPlan
-        assertEquals(HeartRateBasis(190, true), plan.heartRateBasis)
-    }
-
-    @Test
-    fun `PHONE_WATCH 인터벌은 저장한 생년과 주입한 올해로 심박 기준을 만든다`() {
-        show(mode = RunMode.PHONE_WATCH, watch = FakeWatchStatusProvider(WatchStatus.CONNECTED), birthYear = 1998)
-        composeRule.onNodeWithTag("stage_selection_interval").performScrollTo().performClick()
-        composeRule.onNodeWithTag(IntervalPlanSectionTestTags.SECTION).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("러닝 시작").performClick()
-        val plan = controller.startRequests.single().policyInput as IntervalPlan
-        assertEquals(HeartRateBasis(192, false), plan.heartRateBasis)
-    }
-
-    @Test
     fun `연결 상태 port로 휴대폰과 워치를 고르면 시작 응답 동안 대기 문구를 표시한다`() {
         val gate = CompletableDeferred<Unit>()
         val consumer =
@@ -230,14 +209,11 @@ class PreRunStartNavigationTest {
     }
 
     @Test
-    fun `실제 선택 패널은 인터벌 구역을 열고 인터벌을 끄면 구성을 버린다`() {
+    fun `실제 선택 패널에는 종류 칸이 없고 기록 유지로 시작한다`() {
         show()
-        composeRule.onNodeWithTag("stage_selection_interval").performScrollTo().performClick()
-        composeRule.onNodeWithTag(IntervalPlanSectionTestTags.SECTION).performScrollTo().assertIsDisplayed()
-        // 시작 화면에서는 기록 도전을 고르지 않는다(004 FR-020).
-        composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
-        composeRule.onNodeWithTag("stage_selection_interval").performScrollTo().performClick()
-        composeRule.onNodeWithTag(IntervalPlanSectionTestTags.SECTION).assertDoesNotExist()
+        // 시작 화면에서는 기록 도전을 고르지 않고 인터벌도 없다(004 FR-020, 2026-11-05 인터벌 제거).
+        composeRule.onNodeWithTag("stage_selection_target_stage").performScrollTo().assertTextContains("이번 러닝", substring = true)
+        composeRule.onNode(hasText("인터벌", substring = true)).assertDoesNotExist()
         composeRule.onNodeWithText("러닝 시작").performClick()
         assertEquals(
             RunKind.MAINTENANCE,
@@ -245,17 +221,6 @@ class PreRunStartNavigationTest {
                 .single()
                 .start.kind,
         )
-    }
-
-    @Test
-    fun `실제 인터벌 선택 패널과 구성 slot이 같은 계획을 시작 요청으로 보낸다`() {
-        show()
-        composeRule.onNodeWithTag("stage_selection_interval").performScrollTo().performClick()
-        composeRule.onNodeWithTag(IntervalPlanSectionTestTags.SECTION).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("러닝 시작").performClick()
-        val request = controller.startRequests.single()
-        assertEquals(RunKind.INTERVAL, request.start.kind)
-        org.junit.Assert.assertTrue(request.policyInput is IntervalPlan)
     }
 
     @Test

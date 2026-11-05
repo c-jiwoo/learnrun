@@ -11,7 +11,7 @@ import com.learnrun.core.domain.tracking.RunStartRequest
  * - [request]는 005가 최종 조립한 006 시작 요청이고 `request.start.mode == WATCH`다.
  * - [snapshot]은 `StageRepository.prepareStart(request.start)`로 얻은 값이다.
  * - 005가 `runId`를 한 번 발급해 `request.start.runId`와 `snapshot.runId`에 같은 값으로 넣는다.
- * - 첫 측정·재측정·인터벌은 WATCH로 보내지 않는다(007 인터벌 금지 포함).
+ * - 첫 측정·재측정은 WATCH로 보내지 않는다.
  *
  * 013은 위 조건이 깨진 요청을 고쳐서 보내지 않는다. `runId`·snapshot을 새로 만들거나 날짜·소속 주를 다시 계산하지 않고,
  * 같은 `runId`를 워치 보관 기록과 이후 001 저장에 그대로 쓴다. 날짜는 별도 인자로 받지 않고

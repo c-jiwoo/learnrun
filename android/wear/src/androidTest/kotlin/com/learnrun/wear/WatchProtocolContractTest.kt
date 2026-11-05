@@ -133,7 +133,7 @@ class WatchProtocolContractTest {
     @Test
     fun invalidHandoffIsRejectedWithoutStoring() =
         runBlocking {
-            listOf(WatchScenarios.mismatchedRunId(), WatchScenarios.phoneWatchPrep(), WatchScenarios.intervalPrep()).forEach { prep ->
+            listOf(WatchScenarios.mismatchedRunId(), WatchScenarios.phoneWatchPrep(), WatchScenarios.assessmentPrep()).forEach { prep ->
                 assertTrue("$prep", receiveFromPhone(envelope(prep)).isFailure)
             }
 

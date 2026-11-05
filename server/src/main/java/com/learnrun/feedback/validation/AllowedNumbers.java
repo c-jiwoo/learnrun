@@ -73,9 +73,6 @@ final class AllowedNumbers {
     allowed.plain(Kind.COUNT, input.cadenceEarlySpm());
     allowed.plain(Kind.COUNT, input.cadenceLateSpm());
     allowed.ratio(input.inRangeTimeRatio());
-    allowed.ratio(input.intervalFastAverageRatio());
-    allowed.count(input.intervalFinishedSegments());
-    allowed.count(input.intervalPlannedSegments());
     allowed.plain(Kind.PERCENT, input.heartRateDriftPercent());
     allowed.duration(input.overloadMs());
     for (FeedbackInput.FatigueSignal signal : input.fatigueSignals()) {

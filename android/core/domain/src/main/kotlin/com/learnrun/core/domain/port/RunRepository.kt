@@ -13,8 +13,6 @@ import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.model.run.GapSource
 import com.learnrun.core.domain.model.run.GoalSnapshot
 import com.learnrun.core.domain.model.run.HeartRateSample
-import com.learnrun.core.domain.model.run.Interval
-import com.learnrun.core.domain.model.run.IntervalSummary
 import com.learnrun.core.domain.model.run.Pause
 import com.learnrun.core.domain.model.run.RoutePoint
 import com.learnrun.core.domain.model.run.RunKind
@@ -161,14 +159,11 @@ data class TrackingPatch(
     val heartRateSamples: List<HeartRateSample> = emptyList(),
     val fatigueSignals: List<FatigueSignal> = emptyList(),
     val voiceLogs: List<VoiceLog> = emptyList(),
-    val intervals: List<Interval> = emptyList(),
     val segments: List<TrackSegment> = emptyList(),
     val goalCompletedAt: Instant? = null,
     val cadenceValid: Boolean? = null,
     // 006 추적 규칙 버전. 진행 중에도 기록해 두고 종료 때 TrackingResult로 확정한다.
     val trackingRuleVersion: String? = null,
-    // 1.1.0. 007 시작 보충값의 인터벌 구성 정보. null이면 지금 값을 그대로 둔다. 결과는 종료 때 TrackingResult로 확정한다.
-    val intervalSummary: IntervalSummary? = null,
 )
 
 /** 종료 확정 tracking 전체 snapshot. endedAt이 있어야 한다. */
@@ -213,23 +208,11 @@ sealed interface TrackingSupplement {
     /**
      * 013 심박 공백 보충. [heartRateSamples]는 보충 뒤 전체 목록이며 기존 표본을 모두 같은 값으로 가져야 한다(seq는 다시 매겨도 된다).
      * 늦게 들어오는 Health Connect 값 때문에 여러 번 보충할 수 있다.
-     * [intervals]는 007이 보충된 심박으로 다시 계산한 구간 전체 목록이다. 저장된 구간과 `inHeartRateRangeRatio`만 다를 수 있고,
-     * null이면 구간은 그대로 둔다(007 FR-021).
      */
     data class HeartRate(
         val heartRateSamples: List<HeartRateSample>,
-        val intervals: List<Interval>? = null,
     ) : TrackingSupplement {
         override val group get() = TrackingSupplementGroup.HEART_RATE
-
-        /** [intervals]가 없거나, [stored]와 개수·순서가 같고 `inHeartRateRangeRatio` 밖의 값이 모두 같은지. */
-        fun keepsIntervals(stored: List<Interval>?): Boolean {
-            val updated = intervals ?: return true
-            if (stored == null || stored.size != updated.size) return false
-            return stored.zip(updated).all { (before, after) ->
-                before.copy(inHeartRateRangeRatio = null) == after.copy(inHeartRateRangeRatio = null)
-            }
-        }
     }
 
     /**

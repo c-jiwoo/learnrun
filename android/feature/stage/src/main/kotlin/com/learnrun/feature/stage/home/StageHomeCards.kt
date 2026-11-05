@@ -94,7 +94,6 @@ internal fun HomeStatusCard(
     progress: HomeProgress,
     onMinimize: () -> Unit,
     onPickStage: (Int) -> Unit,
-    onStartRun: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val spacing = LearnRunTheme.spacing
@@ -238,14 +237,12 @@ internal fun HomeStatusCard(
                         listOf(
                             stringResource(R.string.stage_home_card_top_keep),
                             stringResource(R.string.stage_home_card_top_lower),
-                            stringResource(R.string.stage_home_card_top_interval),
                         ),
                     primaryIndex = 0,
                     onClick = { index ->
                         when (index) {
                             0 -> onPickStage(current)
-                            1 -> onPickStage(current - 1)
-                            else -> onStartRun()
+                            else -> onPickStage(current - 1)
                         }
                     },
                     modifier = Modifier.padding(top = spacing.md),

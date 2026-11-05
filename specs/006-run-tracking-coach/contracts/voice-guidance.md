@@ -1,6 +1,6 @@
 # 음성 안내·메트로놈 요청 계약 1.1.0
 
-006이 음성 재생과 메트로놈을 혼자 맡는다. 003·007·008은 아래 인터페이스로 요청만 보내고 TTS·오디오 포커스를 직접 다루지 않는다. 인터페이스는 `core/domain/tracking`, 구현은 `feature/tracking/audio`에 있다.
+006이 음성 재생과 메트로놈을 혼자 맡는다. 003·008은 아래 인터페이스로 요청만 보내고 TTS·오디오 포커스를 직접 다루지 않는다. 인터페이스는 `core/domain/tracking`, 구현은 `feature/tracking/audio`에 있다.
 
 ## VoiceGuidance
 
@@ -15,17 +15,16 @@
 | --- | --- | --- |
 | phraseKey | String | 각 spec이 core:domain의 `PhraseSource`로 001 `PhraseRegistry`에 등록한 키. `CoachPhraseSources.ALL`에 올린 `PhraseSource`의 문구를 `checkCoachPhrases`가 검사한다. `shared/coach/coach-rules.json`은 규칙 원본이라 문구를 넣지 않는다. 등록되지 않은 키는 `Rejected(UNKNOWN_PHRASE)`. |
 | args | Map<String, String> | 문구 자리 값(숫자·구간 길이). 조립한 문장이 001 `CoachPhraseRuleChecker`를 통과해야 한다. |
-| source | `TRACKING / ASSESSMENT / INTERVAL / FATIGUE` | 우선순위를 정한다. |
+| source | `TRACKING / ASSESSMENT / FATIGUE` | 우선순위를 정한다. |
 | priority | Int? | 생략하면 source 기본값(아래 표). |
-| interruptLower | Boolean | INTERVAL 전환만 true 허용. 재생 중인 낮은 우선순위 발화를 끊는다. 다른 source가 true를 보내면 무시한다. |
-| expiresAfterMs | Long? | 큐에서 기다릴 수 있는 시간. 지나면 `Skipped(EXPIRED)`로 버린다. null이면 만료 없이 재생한다. 006은 `INTERVAL`·`FATIGUE` 요청을 자기 기준(7초·상태 재확인)으로 버리지 않고 이 값만 따른다(006 FR-020). |
+| expiresAfterMs | Long? | 큐에서 기다릴 수 있는 시간. 지나면 `Skipped(EXPIRED)`로 버린다. null이면 만료 없이 재생한다. 006은 `FATIGUE` 요청을 자기 기준(7초·상태 재확인)으로 버리지 않고 이 값만 따른다(006 FR-020). |
 | isStillValid | (() -> Boolean)? | 재생 직전에 부른다. false면 `Skipped(STALE)`로 버린다. 006 페이스 상태 안내가 "요청 때와 같은 상태인지" 확인하는 데 쓴다. |
 | refreshArgs | (() -> Map<String, String>)? | 재생 직전에 불러 `args`를 바꾼다. 006 1km 구간 안내가 남은 시간(또는 거리)을 다시 만드는 데 쓴다. |
 | triggerSignalId | Id? | 008 신호 id. `VoiceLog.triggerSignalId`에 들어간다. |
 | metronomeRequested | Boolean | true면 아래 `MetronomeRequests.requestOn`을 같이 처리한 것으로 로그에 남긴다. |
 | dedupeKey | String? | 같은 키 요청이 큐에 있으면 새 요청으로 바꾼다. |
 
-기본 우선순위(작을수록 먼저): `ASSESSMENT` 안전·종료 0, `INTERVAL` 1, `FATIGUE` 2, `TRACKING` 3, 맞바람·배터리 4. 같은 우선순위는 먼저 온 순서. 007 FR-013·006 Edge Case의 "구간 전환 → 008 상태 → 페이스" 순서가 이 표에서 나온다. 008 안의 과강도 → 피로 → 걷기 순서는 008이 요청 순서와 시각으로 정한다.
+기본 우선순위(작을수록 먼저): `ASSESSMENT` 안전·종료 0, `FATIGUE` 2, `TRACKING` 3, 맞바람·배터리 4. 같은 우선순위는 먼저 온 순서. 008 안의 과강도 → 피로 → 걷기 순서는 008이 요청 순서와 시각으로 정한다.
 
 `GuidanceResult`: `Spoken(ticket, at, text)`, `Skipped(ticket, reason)`. reason은 `EXPIRED`, `STALE`(재생 직전 다시 확인해 맞지 않음), `IN_CALL`, `FOCUS_DENIED`, `VOICE_DISABLED`(설정에서 끔), `TTS_UNAVAILABLE`, `REPEAT_SUPPRESSED`(006 페이스 문구 60초), `NO_SESSION`, `UNKNOWN_PHRASE`. `Spoken`만 001 `voiceLogs`에 남는다.
 
@@ -35,10 +34,10 @@
 
 ### 재생 규칙
 
-- 한 번에 한 문장. 재생 중 다음 요청은 기다린다(INTERVAL 끊기 예외).
-- 밀린 요청 처리(006 FR-020): 006 페이스 상태 안내는 `expiresAfterMs=7000`·`isStillValid`, 1km 구간 안내는 `expiresAfterMs=null`·`refreshArgs`로 보낸다. 007 전환·008 안내는 요청한 쪽이 정한 `expiresAfterMs`만 따른다(008은 신호 판정 뒤 10초).
+- 한 번에 한 문장. 재생 중 다음 요청은 기다린다.
+- 밀린 요청 처리(006 FR-020): 006 페이스 상태 안내는 `expiresAfterMs=7000`·`isStillValid`, 1km 구간 안내는 `expiresAfterMs=null`·`refreshArgs`로 보낸다. 008 안내는 요청한 쪽이 정한 `expiresAfterMs`만 따른다(008은 신호 판정 뒤 10초).
 - 달리는 중 이어폰이 끊기면 다음 발화부터 휴대폰 스피커로 재생한다. 다시 연결되면 이어폰으로 돌아간다(006 FR-022).
-- 음성 안내가 꺼져 있어도 요청은 받고 `Skipped(VOICE_DISABLED)`를 돌려준다. 008·007의 판정과 기록은 그대로 이어진다.
+- 음성 안내가 꺼져 있어도 요청은 받고 `Skipped(VOICE_DISABLED)`를 돌려준다. 008의 판정과 기록은 그대로 이어진다.
 - 재생 동안 다른 앱 음악은 `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK`으로 줄고, 메트로놈은 gain 0.3으로 줄었다가 돌아온다.
 
 ## MetronomeRequests

@@ -146,8 +146,6 @@ class FatigueSectionMapperTest {
             FatigueScenarios.noCadenceSlowdown(),
             FatigueScenarios.noElevation(),
             FatigueScenarios.short9Min(),
-            FatigueScenarios.longInterval(),
-            FatigueScenarios.shortRepInterval(),
         ).forEach { scenario ->
             val run = finalized(scenario)
             assertNull(FatigueSectionMapper.map(run, run.tracking.fatigueEvaluation).heartRate, scenario.name)

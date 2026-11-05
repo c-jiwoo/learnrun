@@ -53,11 +53,6 @@
 - **Rationale**: FR-012~FR-017, Edge Cases. FR-014는 "심박 ÷ 속도"다. 페이스(초/km)로 나누면 느려질수록 값이 줄어 뜻이 반대가 된다. 디커플링 표준 계산(Pa:HR)과도 같다. 앞·뒤 절반 GAP 속도는 판정과 같은 기기 GAP을 쓴다.
 - **Alternatives considered**: 심박 구간 학습·HRV 기반 판정은 범위 밖이다. "불규칙"은 의료 판단이 아니라 안전 문구를 내는 트리거일 뿐이며, 화면·음성에 불규칙이라는 말을 쓰지 않는다. 기준은 **확인 필요(후속: 013 기기 샘플 간격 실측)**, 임시 기본값은 위 값이다.
 
-## 8. 인터벌 러닝
-
-- **Decision**: 달리는 중에는 007 `IntervalSegmentsReader.current`를 구독해 구간 종류·시작 시각을 받고, 저장 기록 재생에서는 001 `intervals`의 `kind`·`startedAt`·`endedAt`을 쓴다. 006은 구간 경계를 전달하지 않는다. `FAST`끼리, `RECOVERY`끼리만 비교한다. 종류별 초반 기준은 시작 후 3분 이후 처음 나온 같은 종류 구간들의 첫 2분(초안)으로 잡는다. 구간 전환 앞뒤 15초(초안)는 창에서 뺀다. `WARMUP`·`COOLDOWN`은 판정하지 않는다. 지속 판정과 최근 창은 구간 하나 안에서만 보고, 같은 종류 구간이 다시 와도 앞 구간과 이어 붙이지 않는다. 다음 구간이 시작되면 앞 구간의 열린 신호를 그 구간 마지막 판정 창 끝 시각으로 닫는다(2026-10-22). 그래서 판정 창이 1~2개뿐인 짧은 반복 구간에서는 피로 신호가 나오지 않는다.
-- **Rationale**: FR-011. 의도한 페이스 변화를 피로로 보지 않는다. 전환 직후 가감속은 급변이다.
-- **Alternatives considered**: 목표 페이스 대비 비교는 007의 조정으로 목표가 바뀌어 기준이 흔들린다.
 
 ## 9. 코칭 정책
 
@@ -68,7 +63,7 @@
   - 걷기 권유: `UserProfile.experience == NEW`이고 첫 피로 안내 뒤 신호가 2분 이상 열려 있으면 `fatigue.walk`("1분 걸어도 괜찮아요").
   - 처음 1km 안 과강도도 008은 평소처럼 `fatigue.overload`를 요청한다. 거리 1km 전이면 006이 "처음부터 너무 빨라요, 늦춰요"(`pace.first_km_overload`)로 바꿔 말한다(006 FR-019, FR-025).
   - 요청의 `expiresAfterMs`는 신호 판정 시각 + 10초까지 남은 시간이다. 006 `VoiceGuidance.results`가 `Spoken(at)`을 돌려주면 그 `at`으로 90초 간격·3회 상한을 세고, `VoiceLog`는 006이 남긴다. `Skipped`는 발화로 세지 않는다. 이어폰 없음·음악에 묻힘도 006이 재생했으면 `Spoken`이다.
-- **Rationale**: FR-018~FR-025. 우선순위는 FR-022 순서 앞에 FR-023 안전 문구를 둔다. 006·007과 겹칠 때 재생 순서(전환 → 008 → 페이스)는 006 큐가 정한다. 처음 1km 판단을 006에 두면 008이 거리 상태를 따로 들고 있지 않아도 된다.
+- **Rationale**: FR-018~FR-025. 우선순위는 FR-022 순서 앞에 FR-023 안전 문구를 둔다. 006과 겹칠 때 재생 순서(008 → 페이스)는 006 큐가 정한다. 처음 1km 판단을 006에 두면 008이 거리 상태를 따로 들고 있지 않아도 된다.
 - **Alternatives considered**: 008이 TTS를 직접 호출하면 006의 음악 낮추기·메트로놈 낮추기와 겹친다. 008 전용 출력 port(`CoachOutputPort`)는 006 `VoiceGuidance`와 같은 일을 두 번 정의한다.
 
 2026-10-22 US2 리뷰 보완: `EXPIRED`는 다음 tick 재평가를 유지한다. 통화·오디오 포커스 거절·TTS 사용 불가·STALE은 신호·문구별 최소 90초 재시도 간격을 둔다. 요청 결과가 만료 시간 + 1초에도 오지 않으면 in-flight 상태를 풀고, 늦은 결과는 무시한다. 초기화·복원은 취소 가능한 별도 job과 세대 번호로 보호한다. 신호 feed는 버퍼가 차면 발행을 기다리며, 종료 시 snapshot을 정리한다. 상세 계약은 `contracts/live-coaching.md`를 따른다.
@@ -108,7 +103,6 @@
 | `driftSimilarPaceRatio`, `driftHrRiseRatio` | 0.05, 0.05 | spec |
 | `speechDeadlineMs`, `samePhraseIntervalMs`, `samePhraseMaxCount` | 10000, 90000, 3 | spec |
 | `walkAdviceAfterMs`, `walkAdviceDurationMs` | 120000, 60000 | spec |
-| `intervalBaselineMs`, `intervalTransitionExcludeMs` | 120000, 15000 | plan 초안 |
 | `frameMs` | 5000 | plan 초안(1Hz 샘플 5개를 묶는 단위) |
 
 ## 13. spec·계약과 맞춘 결과 (2026-10-19 분석 반영)
@@ -119,4 +113,4 @@
 4. 기록 단위 판정 요약: 001 1.1.0 `Tracking.fatigueEvaluation`(11절).
 5. 신호 종료 기준 60초(초안): FR-010과 Assumptions에 넣었다.
 6. 처음 1km 과강도: 008은 `fatigue.overload`를 요청하고 006이 바꿔 말한다(FR-025, 9절).
-7. 006·007 연결: 008이 006 `RunSessionReader`·`VoiceGuidance`·`MetronomeRequests`와 007 `IntervalSegmentsReader`에 맞춘다([contracts/live-coaching.md](contracts/live-coaching.md) 2.0.0).
+7. 006 연결: 008이 006 `RunSessionReader`·`VoiceGuidance`·`MetronomeRequests`에 맞춘다([contracts/live-coaching.md](contracts/live-coaching.md) 2.0.0).

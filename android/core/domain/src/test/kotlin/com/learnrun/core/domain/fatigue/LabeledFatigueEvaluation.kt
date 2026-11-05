@@ -4,7 +4,6 @@ import com.learnrun.core.domain.model.Experience
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.FatigueSignalKind
-import com.learnrun.core.domain.model.run.IntervalKind
 import com.learnrun.core.domain.model.run.RunKind
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -35,8 +34,6 @@ internal data class LabeledFatigueRecord(
     val labeledBy: String,
     val labeledAt: Instant,
     val context: FatigueContext,
-    // 인터벌 구간 시작. kind가 null이면 마지막 구간 종료다. 일반 달리기는 빈 목록.
-    val segments: List<Pair<IntervalKind?, Instant>>,
     val frames: List<LiveRunFrame>,
 )
 
@@ -121,21 +118,14 @@ internal object LabeledFatigueEvaluation {
     fun duplicateRunIds(records: List<LabeledFatigueRecord>): Map<String, List<String>> =
         records.groupBy({ it.runId }, { it.fileName }).filterValues { it.size > 1 }
 
-    /** 실제 008 엔진(기본 감지기·기본 규칙)으로 프레임을 재생한다. 구간 처리는 [FatigueEngine.replay]와 같다. */
+    /** 실제 008 엔진(기본 감지기·기본 규칙)으로 프레임을 재생한다. [FatigueEngine.replay]와 같은 경로다. */
     fun evaluate(record: LabeledFatigueRecord): LabeledFatigueResult {
         val runId = record.context.runId
         val engine =
             FatigueEngine(record.context, FatigueEngine.defaultDetectors()) { kind, at ->
                 FatigueEngine.replayId(runId, kind, at)
             }
-        val segments = record.segments.toMutableList()
-        record.frames.forEach { frame ->
-            while (segments.isNotEmpty() && !segments.first().second.isAfter(frame.at)) {
-                val (kind, startedAt) = segments.removeAt(0)
-                engine.onSegment(kind, startedAt)
-            }
-            engine.step(frame)
-        }
+        record.frames.forEach { frame -> engine.step(frame) }
         val signals = engine.signals
         val fatigue = signals.filter { it.kind == FatigueSignalKind.FATIGUE }
         val first = fatigue.minByOrNull { it.startedAt }
@@ -210,7 +200,6 @@ internal object LabeledFatigueEvaluation {
         labeledBy: String,
         labeledAt: Instant,
         context: FatigueContext,
-        segments: List<Pair<IntervalKind?, Instant>>,
         frames: List<LiveRunFrame>,
     ): String =
         json.encodeToString(
@@ -221,7 +210,6 @@ internal object LabeledFatigueEvaluation {
                 put("labeledBy", labeledBy)
                 put("labeledAt", labeledAt.toString())
                 put("context", encodeContext(context))
-                put("segments", buildJsonArray { segments.forEach { (kind, at) -> add(segment(kind, at)) } })
                 put("frames", buildJsonArray { frames.forEach { add(encodeFrame(it)) } })
             },
         )
@@ -235,13 +223,6 @@ internal object LabeledFatigueEvaluation {
         val labeledBy = root.text("labeledBy")
         require(labeledBy.isNotBlank()) { "labeledBy가 비어 있음" }
         val context = parseContext(Id(uuid), root.getValue("context").jsonObject)
-        val segments =
-            root.getValue("segments").jsonArray.map {
-                val segment = it.jsonObject
-                segment.nullableText("kind")?.let(IntervalKind::valueOf) to Instant.parse(segment.text("startedAt"))
-            }
-        require(segments.zipWithNext().all { (a, b) -> !b.second.isBefore(a.second) }) { "segments 시각은 순서대로여야 함" }
-        require(context.runKind == RunKind.INTERVAL || segments.isEmpty()) { "인터벌이 아닌 기록은 segments가 []여야 함" }
         val frames = root.getValue("frames").jsonArray.map { parseFrame(it.jsonObject) }
         require(frames.isNotEmpty()) { "측정 프레임 없음" }
         require(frames.zipWithNext().all { (a, b) -> b.at.isAfter(a.at) }) { "프레임 시각은 단조 증가해야 함" }
@@ -252,7 +233,6 @@ internal object LabeledFatigueEvaluation {
             labeledBy = labeledBy,
             labeledAt = Instant.parse(root.text("labeledAt")),
             context = context,
-            segments = segments,
             frames = frames,
         )
     }
@@ -319,15 +299,6 @@ internal object LabeledFatigueEvaluation {
             )
             put("previousPerceivedExertion", context.previousPerceivedExertion)
             put("previousStagePassed", context.previousStagePassed)
-        }
-
-    private fun segment(
-        kind: IntervalKind?,
-        at: Instant,
-    ): JsonObject =
-        buildJsonObject {
-            put("kind", kind?.name)
-            put("startedAt", at.toString())
         }
 
     private fun encodeFrame(frame: LiveRunFrame): JsonObject =

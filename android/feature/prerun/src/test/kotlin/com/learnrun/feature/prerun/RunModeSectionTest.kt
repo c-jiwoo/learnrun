@@ -75,7 +75,7 @@ class RunModeSectionTest {
             )
         rule.setContent {
             LearnRunTheme(darkTheme = false) {
-                PreRunDestination(vm, PreRunSlots({ _, _, _ -> }, { Text("인터벌") }, {}), {}, onWatchSettings = { settings++ })
+                PreRunDestination(vm, PreRunSlots({ _, _, _ -> }, {}), {}, onWatchSettings = { settings++ })
             }
         }
         rule.waitUntil { vm.state.value != null }
@@ -159,7 +159,7 @@ class RunModeSectionTest {
     fun `방식 카드를 이미지로 렌더링한다`() {
         val policy =
             com.learnrun.core.domain.prerun.RunModePolicy
-                .evaluate(f.profile, null, WatchStatus.CONNECTED, false, false)
+                .evaluate(f.profile, null, WatchStatus.CONNECTED, false)
         rule.setContent {
             LearnRunTheme(darkTheme = false) {
                 com.learnrun.feature.prerun.section
@@ -173,14 +173,13 @@ class RunModeSectionTest {
     }
 
     @Test
-    fun `측정과 인터벌은 WATCH 잠금 이유와 휴대폰 워치 선택지를 보여 준다`() {
+    fun `측정은 WATCH 잠금 이유와 휴대폰 워치 선택지를 보여 준다`() {
         val policy =
             com.learnrun.core.domain.prerun.RunModePolicy.evaluate(
                 f.profile.copy(defaultRunMode = RunMode.WATCH),
                 null,
                 WatchStatus.CONNECTED,
                 assessment = true,
-                interval = false,
             )
         rule.setContent {
             LearnRunTheme {

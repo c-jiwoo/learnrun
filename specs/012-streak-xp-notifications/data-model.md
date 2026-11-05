@@ -10,8 +10,8 @@
 | --- | --- | --- |
 | id | Id | 서버 행이 확정 id. 앱 임시 행은 로컬 id를 쓰고 확정 때 서버 id로 바꾼다. |
 | userId, runId | Id, Id | `(userId, runId)` unique. runId는 FK cascade 없는 참조(기록이 지워져도 XP 유지, FR-003). |
-| runKind | `ASSESSMENT/MAINTENANCE/CHALLENGE/INTERVAL` | run 시작 조건 복사. |
-| lines | List<XpLine> | `{reason, amount:Int}`. 1~2개. reason은 `MAINTENANCE_COMPLETE`, `CHALLENGE_COMPLETE`, `CHALLENGE_PASS_BONUS`, `INTERVAL_COMPLETE`, `ASSESSMENT_COMPLETE`. 같은 reason 중복 금지. `CHALLENGE_PASS_BONUS`는 `CHALLENGE_COMPLETE`와 함께만. |
+| runKind | `ASSESSMENT/MAINTENANCE/CHALLENGE` | run 시작 조건 복사. |
+| lines | List<XpLine> | `{reason, amount:Int}`. 1~2개. reason은 `MAINTENANCE_COMPLETE`, `CHALLENGE_COMPLETE`, `CHALLENGE_PASS_BONUS`, `ASSESSMENT_COMPLETE`. 같은 reason 중복 금지. `CHALLENGE_PASS_BONUS`는 `CHALLENGE_COMPLETE`와 함께만. |
 | amount | Int | lines 합. > 0. 0 XP는 행을 만들지 않는다. |
 | belongingWeek | LocalDate | run 시작 조건의 소속 주 복사(011 주간 표시용). |
 | ruleVersion | String | `xp-rules.json` version. 표가 바뀌어도 다시 계산하지 않는다. |
@@ -110,7 +110,7 @@ PendingIntent requestCode는 계정당 하나로 고정해 중복 예약을 막�
 | userId, deviceId, localDate | Id, Id, LocalDate | 알람이 울린 날짜(현재 시간대). |
 | scheduledFor, firedAt, postedAt | Instant, Instant, Instant? | firedAt은 receiver가 실행된 시각이며 PK에 들어간다. postedAt은 SENT일 때만. |
 | outcome | `SENT/SKIPPED_NOT_ACTIVE/SKIPPED_NOT_SELECTED_DAY/MISSED_LATE/SKIPPED_NO_PERMISSION/SKIPPED_NO_STAGE/SKIPPED_ALREADY_SENT/SKIPPED_RAN_TODAY/SKIPPED_WEEK_DONE` | research R10 순서의 첫 사유. |
-| runKindShown | `MAINTENANCE/CHALLENGE/INTERVAL`? | SENT일 때 문구의 종류. |
+| runKindShown | `MAINTENANCE/CHALLENGE`? | SENT일 때 문구의 종류. |
 | lookbackIncluded | Boolean | 돌아보기를 붙였는지. |
 | exact | Boolean | 정확한 알람 경로였는지(SC-003 구분). |
 
@@ -134,3 +134,7 @@ PendingIntent requestCode는 계정당 하나로 고정해 중복 예약을 막�
 - 004 계산 결과(주간 완료 수·인정 run 목록·다음 기본 종류)는 004 port로 읽고 012가 다시 계산하지 않는다.
 - 쓰기: 001 profile의 알림 시간·요일은 012 설정 저장 트랜잭션에서만 함께 쓴다. 그 밖의 001 엔티티는 쓰지 않는다.
 - 탈퇴(001 FR-004): 012의 모든 표를 삭제 절차에 포함하고 알람을 정리한다. 012는 FCM token을 저장하지 않는다(research R13).
+
+## 2026-11-05 기존 보상 보존
+
+폐기된 INTERVAL 러닝의 종류는 MAINTENANCE로 옮기되 적립된 XP 금액·적립 시각·runId·중복 방지 키는 유지한다. 과거 INTERVAL_COMPLETE 사유는 MAINTENANCE_COMPLETE로 옮긴다. 새 적립 이벤트를 만들거나 기존 완료 수·XP를 재계산·차감하지 않는다.

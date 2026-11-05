@@ -9,7 +9,6 @@ enum class SampleScenario(
     MAINTENANCE("유지 달리기 통과"),
     CHALLENGE_PASS("도전 통과, 승급 한 번 반영"),
     CHALLENGE_FAIL("도전 미완료, 승급 없음"),
-    INTERVAL("인터벌 구간·조정 내역·멈춤 제외 구간"),
     FATIGUE("피로 신호와 피로 판정 요약"),
     HIGH_HEART_RATE("고심박 신호와 안전 문구"),
     WATCH_ONLY("워치만 달리기, 신호 끊김 구간"),
@@ -34,7 +33,6 @@ enum class SampleScenario(
     STAGE_MAX_DURATION("120분 수치 상한 도달, 도전 목표 없음"),
     STAGE_MAX_LADDER("사다리의 30번째 단계 도달, 도전 목표 없음"),
     STAGE_LOWER_SELECTION("현재 6단계에서 5단계 유지 완료 → 현재 6단계 유지·다음 선택은 현재 단계"),
-    STAGE_INTERVAL_SELECTED("주 3회 첫 기록 유지를 인터벌로 선택해 완료 → 1/3·현재 5단계 유지, 다음 선택은 매번 새로 설정"),
     STAGE_GOAL_CHANGE_IMMEDIATE("시간 축 6단계에서 거리 목표 변경 → 다음 조회에 7단계 3.1km, 이번 주 완료 수와 기존 기록 유지"),
 
     // 012 연속 기록 샘플(quickstart 10~23). 지난 주 run은 끝난 시각에 이 기기에 들어온 것으로 남긴다.

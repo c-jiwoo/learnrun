@@ -70,22 +70,7 @@ internal fun PreRunCountdownPrototype(
 internal fun PreRunStartUiState.reduce(action: PreRunStartAction): PreRunStartUiState =
     when (action) {
         is PreRunStartAction.SelectKind -> {
-            val interval = action.kind == RunKind.INTERVAL
-            // FR-015: 인터벌이면 워치만을 잠그고, 워치만을 고른 상태였다면 다시 고르게 펼친다.
-            val lock =
-                when {
-                    interval -> RunModeLock.INTERVAL_NEEDS_PHONE
-                    modeLock == RunModeLock.INTERVAL_NEEDS_PHONE -> null
-                    else -> modeLock
-                }
-            val mustRechoose = interval && runMode == RunMode.WATCH
-            copy(
-                kind = action.kind,
-                modeLock = lock,
-                runMode = if (mustRechoose) null else runMode,
-                gps = if (mustRechoose) GpsStatus.SEARCHING else gps,
-                methodExpanded = methodExpanded || mustRechoose,
-            )
+            copy(kind = action.kind)
         }
 
         is PreRunStartAction.SelectPain -> {

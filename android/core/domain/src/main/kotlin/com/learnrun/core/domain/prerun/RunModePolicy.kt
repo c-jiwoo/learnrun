@@ -20,7 +20,6 @@ object RunModePolicy {
         draft: PreRunDraft?,
         watch: WatchStatus,
         assessment: Boolean,
-        interval: Boolean,
     ): Result {
         val mode = if (watch == WatchStatus.NOT_PAIRED) RunMode.PHONE else draft?.runMode ?: profile.defaultRunMode
         val options =
@@ -32,7 +31,6 @@ object RunModePolicy {
                         watch == WatchStatus.NO_PERMISSION -> RunModeLock.WATCH_PERMISSION
                         watch == WatchStatus.DISCONNECTED -> RunModeLock.WATCH_DISCONNECTED
                         candidate == RunMode.WATCH && assessment -> RunModeLock.ASSESSMENT_NEEDS_PHONE
-                        candidate == RunMode.WATCH && interval -> RunModeLock.INTERVAL_NEEDS_PHONE
                         else -> null
                     }
                 RunModeOption(candidate, lock == null, lock)

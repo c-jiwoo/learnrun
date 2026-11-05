@@ -35,7 +35,6 @@
 | 7 | "다음엔" 행동 일치(010 `ActionCheck`를 `next` 칸과 `nextAction`에만) | `ACTION_MISMATCH` | FR-004 |
 | 8 | "아쉬운 점" 모순: `improvementKind`가 NONE이면 중립 문장 허용, 그 밖에는 `report-lexicon-v1.json`의 고칠 점별 반대 표현(예: VARIATION에 "고르게 유지")이 있으면 탈락 | `SHORTFALL_MISMATCH` | FR-003, US1-3 |
 | 9 | "잘한 점" 사실: lexicon의 주장 표현(통과·완주·체크인·목표 범위)이 입력 조건(`passed=true`, 완주, `checkIn != null`, `inRangeTimeRatio` 존재)과 맞지 않으면 탈락 | `FACT_MISMATCH` | FR-003, US1-4 |
-| 10 | 인터벌 run에서 "페이스가 흔들렸다" 계열을 `shortfall`·`good`에 쓰면 탈락(010 US1-8 lexicon 재사용) | `ACTION_MISMATCH` | US1-8 |
 
 - `LengthCheck`의 상한을 생성자 인자로 받게 바꿔 010 형식은 60, 세 칸은 90을 쓴다.
 - `ValidatorVersion.CURRENT`를 `validator-v2`로 올린다. 010 형식 검사 결과는 바뀌지 않는다.
@@ -94,7 +93,7 @@
 
 ## R7. 짚어보기 러닝 선택(FR-017)
 
-**결정**: `ReviewPicker`가 서버에서 고른다. 비교 값은 기록 유지·도전은 `judgement`의 범위 안 시간 비율, 인터벌은 `tracking.intervalSummary.fastAverageRatio`다. 판정이 없는 run(`judgement_status IN ('PENDING','NOT_APPLICABLE')`, 측정, 저장 여부를 물은 짧은 기록, 판정할 수 없는 인터벌)은 후보에서 뺀다. 동점 규칙은 spec 그대로(이동 시간 긴 것 → 늦게 시작한 것)이고, 고른 결과는 `picks` jsonb에 run id·소속 주 안 순번·날짜·종류·거리·판정과 함께 남긴다. 카드 값은 이 저장값을 그대로 쓴다(FR-018).
+**결정**: `ReviewPicker`가 서버에서 고른다. 비교 값은 `judgement`의 범위 안 시간 비율이다. 판정이 없는 run(`judgement_status IN ('PENDING','NOT_APPLICABLE')`, 측정, 저장 여부를 물은 짧은 기록)은 후보에서 뺀다. 동점 규칙은 spec 그대로(이동 시간 긴 것 → 늦게 시작한 것)이고, 고른 결과는 `picks` jsonb에 run id·소속 주 안 순번·날짜·종류·거리·판정과 함께 남긴다. 카드 값은 이 저장값을 그대로 쓴다(FR-018).
 
 **이유**: 같은 입력이면 늘 같은 run을 고른다. AI가 실패해도 카드가 남는다(FR-025).
 
@@ -126,7 +125,7 @@
 | 4 | 숫자 일치: 모든 숫자가 입력 숫자나 서버가 만든 표기 문자열(예: `12.4`, `1시간 18분`, 차이 `1회`)에 있어야 함 | `NUMBER_MISMATCH` |
 | 5 | 비교 문장: `previous=null`인데 "지지난주·전 주·보다" 계열 비교 표현 | `COMPARISON_WITHOUT_BASE` |
 | 6 | 심박: 워치 run이 없는데 "심박" 계열 표현 | `HEART_RATE_WITHOUT_WATCH` |
-| 7 | 다음 주 계획: 주간 빈도보다 큰 횟수, 기본 배치에 없는 종류(예: 배치에 INTERVAL이 없는데 "인터벌"), 009 추천이 CHALLENGE가 아닌데 "첫 러닝(부터) 기록 도전" | `PLAN_MISMATCH` |
+| 7 | 다음 주 계획: 주간 빈도보다 큰 횟수, 기본 배치에 없는 종류(예: 배치에 CHALLENGE가 없는데 "기록 도전"), 009 추천이 CHALLENGE가 아닌데 "첫 러닝(부터) 기록 도전" | `PLAN_MISMATCH` |
 
 - 한 섹션이라도 걸리면 AI 글 전체를 버린다(FR-024). 수치 요약·카드는 남는다(FR-025).
 - 표현 목록은 `weekly-lexicon-v1.json`에 둔다.

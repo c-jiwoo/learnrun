@@ -55,14 +55,14 @@ class StageLowerSelectionNavigationTest {
         composeRule.onNodeWithTag("stage_current_stage").assertTextContains("현재 스테이지 6")
         openStageStart()
 
-        composeRule.onNodeWithTag("stage_selection_maintenance").assertIsSelected()
+        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 러닝", substring = true)
         composeRule.onNodeWithTag("stage_selection_picker").assertTextContains("스테이지 6", substring = true)
         composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 러닝: 스테이지 6")
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("22분")
     }
 
     @Test
-    fun `낮은 단계 유지에서는 기록 도전을 고르지 않고 기록 유지 칸으로 현재 단계에 돌아온다`() {
+    fun `낮은 단계 유지에서는 기록 도전을 고르지 않고 단계 선택으로 현재 단계에 돌아온다`() {
         show(FakeTodayRunPlanReader(readyStagePlan(current = 6)))
         openStageStart()
         selectStage(5)
@@ -71,7 +71,7 @@ class StageLowerSelectionNavigationTest {
         composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 러닝: 스테이지 5")
         composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_challenge_hint").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("stage_selection_maintenance").performScrollTo().performClick()
+        selectStage(6)
         composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 러닝: 스테이지 6")
     }
 

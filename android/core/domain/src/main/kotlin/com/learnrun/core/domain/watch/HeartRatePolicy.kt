@@ -1,9 +1,14 @@
 package com.learnrun.core.domain.watch
 
-import com.learnrun.core.domain.interval.HeartRateBasis
 import com.learnrun.core.domain.model.run.HeartRateSample
 import java.time.Duration
 import kotlin.math.ceil
+
+/** 심박 구간 기준 최대 심박(013 FR-031). 나이가 없으면 190에 [estimated]=true. */
+data class HeartRateBasis(
+    val maxHeartRate: Int,
+    val estimated: Boolean,
+)
 
 /** 최대 심박 대비 비율로 나눈 심박 구간(013 FR-031 표). [maxRatio]가 null이면 위로 끝이 없다. */
 enum class HeartRateZone(
@@ -22,7 +27,7 @@ enum class HeartRateZone(
  *
  * - 0 이하 심박은 입력 경계에서 측정 실패로 제외한다. 양수 중 30~230bpm 밖이거나 센서 신뢰 불가인 값은 신뢰 못 함으로 남긴다(FR-013).
  * - 인접 샘플 간격이 10초를 넘으면 끊김으로 본다(FR-014).
- * - 최대 심박은 007이 쓰는 [HeartRateBasis]로 낸다. 생년이 없으면 190에 estimated=true다(FR-031).
+ * - 최대 심박은 [HeartRateBasis]로 낸다. 생년이 없으면 190에 estimated=true다(FR-031).
  */
 object HeartRatePolicy {
     val TRUSTED_BPM: IntRange = 30..230

@@ -125,7 +125,7 @@
 
 1. 변동계수: 001 1.1.0 새 필드 `Report.splitPaceCv`(0~1)에 쓴다. `splitPaceVariationSecPerKm`는 deprecated로 남고 009는 쓰지 않는다(3절).
 2. 고칠 점·GAP 출처·DEM 고도: 001 1.1.0 `Report.improvement`·`Report.gapSource`(`DEM`/`DEVICE`/`NONE`)·`Report.elevationProfile`([data-model.md](data-model.md) 1·2절).
-3. XP 자리: spec FR-008 순서에 넣었다(판정 줄 같은 줄, [contracts/screen-slots.md](contracts/screen-slots.md)). 추천·인터벌·피로 자리와 "자세히 보기"(FR-012) 위치도 FR-008에 넣었다.
+3. XP 자리: spec FR-008 순서에 넣었다(판정 줄 같은 줄, [contracts/screen-slots.md](contracts/screen-slots.md)). 추천·피로 자리와 "자세히 보기"(FR-012) 위치도 FR-008에 넣었다.
 4. 비교 대상 축하: spec Key Entities·FR-011을 011 누적 거리 이정표 참조로 고쳤다(11절).
 5. 맞바람 띠: 001 1.1.0 `Tracking.segments`의 `HEADWIND`로 그린다.
 6. 멈춘 구간: spec Edge Cases·FR-001을 "006이 기록한 멈춤(판정 제외) 구간"으로 고쳤다. `Tracking.segments`의 `STOPPED_EXCLUDED`를 읽고 `Pause.kind`에 새 값을 요청하지 않는다.
@@ -137,7 +137,7 @@
 
 1. Edge Cases의 "GPS 이상으로 버린 구간"은 `segments`의 `SIGNAL_LOST`로 그리고, 그 밖에 연속 점 시각 차가 10초를 넘으면 끊긴 구간으로 그린다.
 2. US5-5 "사진 접근 권한 거절"은 Photo Picker를 쓰면 권한 요청이 없다(선택기 사용 불가·취소를 같은 흐름으로 처리).
-3. ~~인터벌 기록의 FR-008 맨 위 줄~~ → 2026-10-21 clarify로 정함: 통과 여부와 "빠른 구간 평균 달성률 N% · 기준 70%", 비율 줄·구간 페이스 고르기 생략(spec FR-008).
+3. (2026-11-05 인터벌 제거로 삭제)
 4. 2026-10-21 clarify 반영: 서버 DEM 범위(6절), 카카오맵 경로 지도(5절), 짧은 기록 전송 보류(15절). 5절의 001 원칙 관계와 15절의 서버 미완료 run 정리는 확인 필요로 남겼다.
 
 ## 15. 짧은 기록 전송 보류 (2026-10-21 clarify)

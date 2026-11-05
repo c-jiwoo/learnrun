@@ -38,7 +38,6 @@ offline 철회는 001 SyncCoordinator가 동의 outbox를 run보다 먼저 보�
 | 체크인 | `pain`, `painAreas[]`(005 고정 코드), `fatigue` | 001 계약 1.1.0 `CheckIn.painAreas`(deprecated `painArea`는 읽지 않는다) |
 | 피로 | `fatigueSignals[]{kind, startOffsetSec, causes[]}` | 008 |
 | 심박(워치만) | `heartRateDriftPercent?`, `overloadMs?` | 001 계약 1.1.0 `Tracking.fatigueEvaluation`(008이 씀) |
-| 인터벌(인터벌만) | `intervalFastAverageRatio?`, `intervalPassed?`, `intervalFinishedSegments?`, `intervalPlannedSegments?`, `intervalCompleted?` | 001 계약 1.1.0 `Tracking.intervalSummary`(007이 씀)의 `fastAverageRatio`·`passed`·`finishedWorkSegments`·`plannedWorkSegments`·`completed` |
 | 코칭 기준 | `improvementKind`, `improvementEvidence{}`, `recommendationKind` | 001 계약 1.1.0 `Report.improvement`(009가 씀), report 추천 |
 | 사용자 | `experience` | 001 profile |
 
@@ -47,12 +46,10 @@ offline 철회는 001 SyncCoordinator가 동의 outbox를 run보다 먼저 보�
 
 세부 산출 규칙(초안):
 
-- `stageRunOrdinal`: 같은 계정에서 `kind`가 MAINTENANCE·CHALLENGE·INTERVAL인 run을 `startedAt` 순으로 센 이 run의 순번(1부터). 측정은 세지 않는다.
+- `stageRunOrdinal`: 같은 계정에서 `kind`가 MAINTENANCE·CHALLENGE인 run을 `startedAt` 순으로 센 이 run의 순번(1부터). 측정은 세지 않는다.
 - 케이던스 초반·후반: 이동 시간 앞 1/3, 뒤 1/3 구간의 평균 spm. 케이던스 표본이 없으면 셋 다 null.
 - `gapSplitPacesSecPerKm`: 1km 완주 구간만. GAP 미계산이면 빈 목록.
 - 측정(ASSESSMENT): `inRangeTimeRatio`·`passed`는 null, `stageNumber`·`stageRunOrdinal`·`recommendationKind`도 null(spec Edge Cases).
-- 인터벌 다섯 값은 `kind=INTERVAL`이고 `tracking.intervalSummary`가 있을 때만 넣고, 그 밖의 run은 모두 null이다. 인터벌 run은 001 규칙상 `report.inRangeTimeRatio`가 null이므로 페이스 범위 판단은 이 값들로만 한다(spec Clarifications 2026-10-22). 이 항목을 넣은 입력 목록은 `input-items-v1.json`부터 포함한다(아직 배포 전이라 v1에 바로 넣었다. 배포 뒤 항목이 바뀌면 v2로 올린다).
-- 인터벌을 판정할 수 없는 run(`intervalSummary.judgeable=false`, 구간을 거의 못 끝낸 중도 종료 등)은 `intervalFastAverageRatio`·`intervalPassed`가 null로 들어간다. 다른 값을 지어 채우지 않는다. 이때 R5 지시문은 "인터벌 달성 여부·페이스 평가를 말하지 않는다"를 따르고, 숫자 일치 검사는 입력에 있는 값(계획·끝낸 구간 수 등)만 허용한다.
 - 심박 두 값은 run `mode`가 PHONE_WATCH·WATCH이고 `Tracking.fatigueEvaluation`의 디커플링·과강도 누적 값이 있을 때만 넣는다. `fatigueEvaluation`이 null이거나(008 판정 제외·워치 없음) 값이 비어 있으면 null로 보낸다.
 - `Report.improvement`가 null이면(측정 등 009가 고칠 점을 만들지 않은 run) `improvementKind`는 null, `improvementEvidence`는 빈 객체다. 문구 키는 보내지 않고 종류와 근거 숫자만 보낸다.
 
@@ -60,13 +57,13 @@ offline 철회는 001 SyncCoordinator가 동의 outbox를 run보다 먼저 보�
 
 ## R4. 입력 항목과 동의 문구 맞추기(FR-008)
 
-- **Decision**: `input-items-v1.json`에 입력 항목 목록과 대응하는 `AI_FEEDBACK` 동의 문구 버전을 함께 적는다. 서버 기동 시 현재 effective 동의 문서 버전과 항목 파일의 버전이 다르면 피드백 생성을 `PAUSED`로 시작하고 경고한다. 항목을 늘리면 001 동의 문구 버전도 올린다. clarify(2026-10-22)로 인터벌 항목이 처음부터 들어가므로, 001 `AI_FEEDBACK` 동의 문구에 인터벌 결과 항목이 들어간 버전이 생길 때까지 외부 전송을 막는다. 버전 비교만으로는 막지 못하므로(항목 파일과 현재 문구가 둘 다 `1.0.0`) 항목 파일의 `pendingConsentUpdate`에 항목이 남아 있고 provider가 외부 전송(`gms`)이면 `InputItemsPendingConsentGuard`가 기동 때 `generationEnabled=false`, `reason=INPUT_ITEMS_PENDING_CONSENT`로 바꾸고, worker도 호출 직전 같은 조건이면 `PAUSED`로 끝낸다. fake provider는 외부로 보내지 않으므로 막지 않는다. 001이 문구를 올리면 항목 파일의 `consentTextVersion`을 그 버전으로 바꾸고 `pendingConsentUpdate`를 지운다(tasks T073·T074). **반영(2026-10-28, S15P31E104-279)**: 001 `AI_FEEDBACK` 1.1.0(V36)이 실제 입력 31개 항목을 모두 '보내는 항목'으로 적었다. 1.0.0이 빠뜨렸던 인터벌 결과뿐 아니라 스테이지 단계, 목표 범위 안 시간 비율, 통증 부위, 피로 신호, 러닝 경험, 심박 변화·과강도 시간, 다음 러닝 코칭 기준도 넣었다. 항목 파일은 `consentTextVersion: 1.1.0`이고 `pendingConsentUpdate`를 지웠다. 버전 불일치 차단(`InputItemsVersionPolicy`)과 대기 항목 가드는 그대로 두어, 다음에 항목을 늘릴 때 같은 방식으로 막는다.
+- **Decision**: `input-items-v1.json`에 입력 항목 목록과 대응하는 `AI_FEEDBACK` 동의 문구 버전을 함께 적는다. 서버 기동 시 현재 effective 동의 문서 버전과 항목 파일의 버전이 다르면 피드백 생성을 `PAUSED`로 시작하고 경고한다. 항목을 늘리면 001 동의 문구 버전도 올린다. 외부 전송 항목은 현재 동의 문구에 설명된 항목으로 제한한다. 항목 파일의 동의 버전과 실제 문구를 함께 맞추고, 설명되지 않은 항목은 전송하지 않는다. 버전 불일치 차단(`InputItemsVersionPolicy`)과 대기 항목 가드는 그대로 두어, 다음에 항목을 늘릴 때 같은 방식으로 막는다.
 - **Rationale**: 항목과 고지가 어긋난 채로 전송하는 상황을 배포 단계에서 막는다.
 - **Alternatives considered**: 문서 리뷰만으로 맞추는 방식은 누락을 막지 못한다.
 
 ## R5. 프롬프트 템플릿과 버전
 
-- **Decision**: 템플릿은 `feedback/prompts/{promptVersion}/system.txt`, `user.txt`로 서버 resource에 둔다. 초기값 `feedback-v1`. 활성 버전은 설정값이고 요청마다 `promptVersion`, `coachRulesVersion`, `validatorVersion`, `inputItemsVersion`을 저장한다(FR-021의 "판정 기준 버전"). 모델에는 JSON `{"sentences": [..], "nextAction": "..."}`만 돌려 달라고 요청한다. 시스템 지시에는 코치 이름·해요체·1~2문장·각 60자·입력에 있는 숫자만·원인·질환 금지·고칠 점/추천과 같은 방향의 행동만 권하기를 넣는다. 인터벌 값이 null이면 인터벌 달성 여부와 페이스 평가를 말하지 않는다는 지시도 넣는다(R3).
+- **Decision**: 템플릿은 `feedback/prompts/{promptVersion}/system.txt`, `user.txt`로 서버 resource에 둔다. 초기값 `feedback-v1`. 활성 버전은 설정값이고 요청마다 `promptVersion`, `coachRulesVersion`, `validatorVersion`, `inputItemsVersion`을 저장한다(FR-021의 "판정 기준 버전"). 모델에는 JSON `{"sentences": [..], "nextAction": "..."}`만 돌려 달라고 요청한다. 시스템 지시에는 코치 이름·해요체·1~2문장·각 60자·입력에 있는 숫자만·원인·질환 금지·고칠 점/추천과 같은 방향의 행동만 권하기를 넣는다.
 - **Rationale**: 버전을 남겨야 표본 검토에서 문제가 난 템플릿을 찾을 수 있다. 구조화된 응답이 있어야 문장 수와 행동 일치를 기계적으로 검사할 수 있다.
 - **Alternatives considered**: DB에 템플릿을 두고 운영 중 수정하는 방식은 리뷰 없이 바뀐다. 자유 텍스트 응답은 문장 분리가 불안정하다.
 

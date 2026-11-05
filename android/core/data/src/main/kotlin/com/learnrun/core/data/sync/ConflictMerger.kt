@@ -2,7 +2,6 @@ package com.learnrun.core.data.sync
 
 import com.learnrun.core.data.network.dto.RunSection
 import com.learnrun.core.domain.model.run.FatigueSignalKind
-import com.learnrun.core.domain.model.run.Interval
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.Report
 import com.learnrun.core.domain.model.run.RunRecord
@@ -94,7 +93,6 @@ internal object ConflictMerger {
         val mineHeartRates = mine.heartRateSamples
         if (TrackingSupplementGroup.HEART_RATE in local.supplementedGroups && mineHeartRates != null) {
             merged = merged.copy(heartRateSamples = WatchSampleMerge.union(theirs.heartRateSamples.orEmpty(), mineHeartRates))
-            merged = merged.copy(intervals = withLocalHeartRateRatios(theirs.intervals, mine.intervals))
         }
         // 케이던스 보충도 기기마다 따로 더할 수 있어 양쪽 표본을 합친다.
         if (TrackingSupplementGroup.CADENCE in local.supplementedGroups) {
@@ -117,21 +115,6 @@ internal object ConflictMerger {
                 )
         }
         return merged to (merged != theirs)
-    }
-
-    /**
-     * 007이 이 기기에서 다시 계산한 구간 심박 비율. 서버 구간과 비율 밖의 값이 같고 서버 비율이 비어 있을 때만 로컬 값을 얹는다.
-     * 구간이 맞지 않으면 서버 값을 그대로 둔다.
-     */
-    private fun withLocalHeartRateRatios(
-        theirs: List<Interval>?,
-        mine: List<Interval>?,
-    ): List<Interval>? {
-        if (theirs == null || mine == null || theirs.size != mine.size) return theirs
-        return theirs.zip(mine).map { (server, local) ->
-            val sameInterval = server.copy(inHeartRateRangeRatio = null) == local.copy(inHeartRateRangeRatio = null)
-            if (sameInterval && server.inHeartRateRangeRatio == null && local.inHeartRateRangeRatio != null) local else server
-        }
     }
 
     @Suppress("DEPRECATION")

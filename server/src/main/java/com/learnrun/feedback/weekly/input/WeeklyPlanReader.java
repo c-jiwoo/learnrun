@@ -73,7 +73,7 @@ public class WeeklyPlanReader {
         WeeklyReportInputAssembler.lastRecommendation(runs));
   }
 
-  /** 같은 계정의 스테이지 달리기(유지·도전·인터벌) 중 몇 번째인지. 측정이면 null. 010 worker와 같은 계산이다. */
+  /** 같은 계정의 스테이지 달리기(유지·도전) 중 몇 번째인지. 측정이면 null. 010 worker와 같은 계산이다. */
   @Nullable
   public Integer stageRunOrdinal(UUID userId, WeeklyRun run) {
     if (run.assessment()) {
@@ -82,7 +82,7 @@ public class WeeklyPlanReader {
     return jdbc.queryForObject(
         """
         SELECT count(*) FROM runs
-        WHERE user_id = ? AND kind IN ('MAINTENANCE', 'CHALLENGE', 'INTERVAL') AND started_at <= ?""",
+        WHERE user_id = ? AND kind IN ('MAINTENANCE', 'CHALLENGE') AND started_at <= ?""",
         Integer.class,
         userId,
         run.startedAt().atOffset(ZoneOffset.UTC));

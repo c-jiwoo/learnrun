@@ -17,7 +17,7 @@ import java.time.Instant
 /**
  * 종료 확정 tracking을 만든다(T039·T044). 달리던 엔진과 다음 실행의 복구가 같은 규칙을 쓴다.
  * 열린 일시정지·구간을 [endedAt]으로 닫고, 잔여 구간·잠정 GAP·완료 여부·종료 사유·규칙 버전을 채운다.
- * 정책 보충값(007 intervals, 003 completed=null)은 부르는 쪽이 `RunPolicy.finalize`로 더한다.
+ * 정책 보충값(003 completed=null)은 부르는 쪽이 `RunPolicy.finalize`로 더한다.
  */
 object TrackingFinalizer {
     fun finalize(

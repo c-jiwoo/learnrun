@@ -20,8 +20,8 @@ import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.lang.Nullable;
 
 /**
- * T016: 세 칸 러닝 리포트 검사 표본(018 research R2, quickstart R2~R6·R10). 처음 실패한 검사의 사유만 남기고, 한 칸만 걸려도 세 칸
- * 모두 버린다.
+ * T016: 세 칸 러닝 리포트 검사 표본(018 research R2, quickstart R2~R6). 처음 실패한 검사의 사유만 남기고, 한 칸만 걸려도 세 칸 모두
+ * 버린다.
  */
 class ReportOutputValidatorTest {
   private static final Set<String> KEYS = Set.of("good", "shortfall", "next");
@@ -55,8 +55,7 @@ class ReportOutputValidatorTest {
             "number",
             "action",
             "shortfall",
-            "goodFact",
-            "intervalPace"),
+            "goodFact"),
         passed.passedSteps());
   }
 
@@ -213,24 +212,6 @@ class ReportOutputValidatorTest {
   }
 
   @Test
-  void 인터벌_75퍼센트_통과에_페이스가_흔들렸어요는_탈락한다() {
-    FeedbackInput input =
-        base()
-            .runKind(RunKind.INTERVAL)
-            .passed(null)
-            .inRangeTimeRatio(null)
-            .improvement(ImprovementKind.NONE)
-            .interval(0.75, true, 6, 6, true)
-            .build();
-
-    assertRejected(
-        validate(sections("빠른 구간을 평균 75% 지켰어요.", "페이스가 흔들렸어요.", NEXT, null), input),
-        "ACTION_MISMATCH");
-    assertPassed(
-        validate(sections("빠른 구간을 평균 75% 지켰어요.", "이번엔 크게 아쉬운 점이 없었어요.", NEXT, null), input));
-  }
-
-  @Test
   void 입력에_없는_7km는_NUMBER_MISMATCH다() {
     assertRejected(
         validate(sections("오늘 7km를 끝까지 완주했어요.", SHORTFALL, NEXT, null), base().build()),
@@ -310,11 +291,6 @@ class ReportOutputValidatorTest {
     @Nullable
     private FeedbackInput.CheckIn checkIn = new FeedbackInput.CheckIn(false, List.of(), 2);
 
-    @Nullable private Double intervalRatio;
-    @Nullable private Boolean intervalPassed;
-    @Nullable private Integer intervalFinished;
-    @Nullable private Integer intervalPlanned;
-    @Nullable private Boolean intervalCompleted;
     private ImprovementKind improvement = ImprovementKind.VARIATION;
 
     Builder runKind(RunKind value) {
@@ -352,16 +328,6 @@ class ReportOutputValidatorTest {
       return this;
     }
 
-    Builder interval(
-        double ratio, boolean intervalPassed, int finished, int planned, boolean completed) {
-      this.intervalRatio = ratio;
-      this.intervalPassed = intervalPassed;
-      this.intervalFinished = finished;
-      this.intervalPlanned = planned;
-      this.intervalCompleted = completed;
-      return this;
-    }
-
     FeedbackInput build() {
       return new FeedbackInput(
           runKind,
@@ -386,11 +352,6 @@ class ReportOutputValidatorTest {
           List.of(),
           null,
           null,
-          intervalRatio,
-          intervalPassed,
-          intervalFinished,
-          intervalPlanned,
-          intervalCompleted,
           improvement,
           improvement == ImprovementKind.NONE ? Map.of() : Map.of("cv", 0.04),
           RecommendationKind.MAINTENANCE,

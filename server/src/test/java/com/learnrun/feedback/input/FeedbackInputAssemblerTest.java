@@ -12,9 +12,6 @@ import com.learnrun.run.GoalSnapshot;
 import com.learnrun.run.GoalSnapshotKind;
 import com.learnrun.run.Improvement;
 import com.learnrun.run.ImprovementKind;
-import com.learnrun.run.IntervalSource;
-import com.learnrun.run.IntervalSummary;
-import com.learnrun.run.IntervalVariant;
 import com.learnrun.run.Report;
 import com.learnrun.run.RunMode;
 import com.learnrun.run.RunSamples;
@@ -89,37 +86,6 @@ class FeedbackInputAssemblerTest {
     assertNull(phone.overloadMs());
     assertNull(watchWithoutEvaluation.heartRateDriftPercent());
     assertNull(watchWithoutEvaluation.overloadMs());
-  }
-
-  @Test
-  void 인터벌_run은_요약_다섯_값을_넣고_판정_불가면_달성률과_통과를_비운다() {
-    IntervalSummary summary = intervalSummary(true, 0.75, true);
-    Tracking tracking = RunSamples.tracking().withIntervalSummary(summary);
-    RunStart interval = RunSamples.start(RunKind.INTERVAL);
-
-    FeedbackInput judged = assembler.assemble(interval, tracking, RunSamples.report(), EXTRAS);
-    FeedbackInput notJudgeable =
-        assembler.assemble(
-            interval,
-            tracking.withIntervalSummary(intervalSummary(false, 0.4, null)),
-            RunSamples.report(),
-            EXTRAS);
-    FeedbackInput maintenance =
-        assembler.assemble(RunSamples.start(), tracking, RunSamples.report(), EXTRAS);
-
-    assertEquals(0.75, judged.intervalFastAverageRatio());
-    assertEquals(Boolean.TRUE, judged.intervalPassed());
-    assertEquals(5, judged.intervalFinishedSegments());
-    assertEquals(6, judged.intervalPlannedSegments());
-    assertEquals(Boolean.TRUE, judged.intervalCompleted());
-    assertNull(notJudgeable.intervalFastAverageRatio());
-    assertNull(notJudgeable.intervalPassed());
-    assertEquals(5, notJudgeable.intervalFinishedSegments());
-    assertNull(maintenance.intervalFastAverageRatio());
-    assertNull(maintenance.intervalPassed());
-    assertNull(maintenance.intervalFinishedSegments());
-    assertNull(maintenance.intervalPlannedSegments());
-    assertNull(maintenance.intervalCompleted());
   }
 
   @Test
@@ -235,26 +201,5 @@ class FeedbackInputAssemblerTest {
     assertNull(input.cadenceAvgSpm());
     assertNull(input.cadenceEarlySpm());
     assertNull(input.cadenceLateSpm());
-  }
-
-  private static IntervalSummary intervalSummary(
-      boolean judgeable, double fastRatio, Boolean passed) {
-    return new IntervalSummary(
-        IntervalVariant.DEFAULT,
-        IntervalSource.USER_SELECTED,
-        new PaceRange(360.0, 420.0),
-        null,
-        null,
-        6,
-        5,
-        true,
-        fastRatio,
-        0.9,
-        judgeable,
-        passed,
-        0,
-        List.of(),
-        null,
-        "007-1");
   }
 }

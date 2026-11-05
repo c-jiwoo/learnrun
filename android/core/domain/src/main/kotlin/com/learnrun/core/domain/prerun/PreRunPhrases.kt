@@ -19,7 +19,6 @@ object PreRunPhrases : PhraseSource {
     const val GPS_SLOW = "prerun.gps.slow"
     const val WATCH_PERMISSION_LOCK = "prerun.mode.watch_permission_lock"
     const val WATCH_DISCONNECTED_LOCK = "prerun.mode.watch_disconnected_lock"
-    const val INTERVAL_NEEDS_PHONE_LOCK = "prerun.mode.interval_needs_phone_lock"
     const val ASSESSMENT_NEEDS_PHONE_LOCK = "prerun.mode.assessment_needs_phone_lock"
     const val CADENCE_POSITION_NOTICE = "prerun.cadence_position_notice"
     const val WATCH_START = "prerun.watch_start"
@@ -36,7 +35,6 @@ object PreRunPhrases : PhraseSource {
             GPS_SLOW to "하늘이 보이는 곳으로 나가 보세요",
             WATCH_PERMISSION_LOCK to "워치에서 측정 권한을 허용해 주세요",
             WATCH_DISCONNECTED_LOCK to "워치 연결이 끊겼어요",
-            INTERVAL_NEEDS_PHONE_LOCK to "인터벌은 휴대폰을 들고 달려야 해요",
             ASSESSMENT_NEEDS_PHONE_LOCK to "실력 측정은 휴대폰을 들고 달려야 해요",
             CADENCE_POSITION_NOTICE to "두는 곳에 따라 케이던스 값이 달라져요",
             WATCH_START to "워치에서 시작해 주세요",

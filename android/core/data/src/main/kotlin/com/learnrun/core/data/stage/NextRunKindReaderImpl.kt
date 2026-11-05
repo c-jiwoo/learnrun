@@ -33,10 +33,6 @@ class NextRunKindReaderImpl
                     RunSlotKind.CHALLENGE -> {
                         if (stage.challengeGoal == null) RunKindOfDay.MAINTENANCE else RunKindOfDay.CHALLENGE
                     }
-
-                    RunSlotKind.INTERVAL -> {
-                        RunKindOfDay.INTERVAL
-                    }
                 }
             }
         }

@@ -84,8 +84,6 @@ enum class BandKind {
     AFTER_FATIGUE,
     HEADWIND,
     PAUSE,
-    FAST,
-    RECOVERY,
 }
 
 /** y 범위. [TARGET_RANGE][BandKind.TARGET_RANGE]는 빠른 쪽 [min]~느린 쪽 [max] 초/km다. */

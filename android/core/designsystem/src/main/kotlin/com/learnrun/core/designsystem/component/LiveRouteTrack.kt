@@ -83,9 +83,6 @@ fun LiveRouteTrackMap(
                 inRange = colors.paceInRange.line,
                 fast = colors.paceFast.line,
                 slow = colors.paceSlow.line,
-                intervalFast = colors.intervalFast,
-                intervalEasy = colors.intervalEasy,
-                warmup = colors.intervalWarmup,
                 casing = colors.surface,
             )
         }
@@ -268,9 +265,6 @@ internal data class LiveRoutePalette(
     val inRange: Color,
     val fast: Color,
     val slow: Color,
-    val intervalFast: Color,
-    val intervalEasy: Color,
-    val warmup: Color,
     val casing: Color,
 ) {
     fun of(pace: RunMapPace?): Color =
@@ -280,9 +274,6 @@ internal data class LiveRoutePalette(
             RunMapPace.FAST -> fast
             RunMapPace.SLOW -> slow
             RunMapPace.WEAK_GPS -> default
-            RunMapPace.INTERVAL_FAST -> intervalFast
-            RunMapPace.INTERVAL_EASY -> intervalEasy
-            RunMapPace.WARMUP -> warmup
         }
 }
 

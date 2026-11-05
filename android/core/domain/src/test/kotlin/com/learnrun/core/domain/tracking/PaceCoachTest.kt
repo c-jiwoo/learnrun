@@ -153,7 +153,7 @@ class PaceCoachTest {
     }
 
     @Test
-    fun `느림 안내를 켜지 않은 정책(인터벌)은 이탈 안내가 없다`() {
+    fun `느림 안내를 켜지 않은 정책은 이탈 안내가 없다`() {
         val (spoken, _) = run(List(60) { 470.0 } + List(30) { 440.0 }, cues = setOf(PaceCue.FAST, PaceCue.IN_RANGE))
 
         assertEquals(listOf(TrackingPhrases.IN_RANGE), keys(spoken))

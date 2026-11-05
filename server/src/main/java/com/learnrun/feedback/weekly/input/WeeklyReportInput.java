@@ -44,9 +44,8 @@ public record WeeklyReportInput(
    *
    * @param ordinal 그 주 안 순번(시작 시각 순, 1부터)
    * @param stageNumber 선택 단계. 측정이면 null
-   * @param gapPaceSecPerKm 평균 GAP 페이스. 인터벌은 페이스 흐름에서 빼므로 null이다(spec Edge Cases)
+   * @param gapPaceSecPerKm 평균 GAP 페이스
    * @param inRangeTimeRatio 기록 유지·도전 run의 범위 안 시간 비율
-   * @param intervalFastAverageRatio 인터벌 run의 빠른 구간 평균 달성률. 판정할 수 없으면 null
    * @param heartRateDriftPercent 워치를 찬 run만
    * @param overloadMs 워치를 찬 run만
    */
@@ -61,7 +60,6 @@ public record WeeklyReportInput(
       @Nullable Double gapPaceSecPerKm,
       @Nullable Double cadenceAvgSpm,
       @Nullable Double inRangeTimeRatio,
-      @Nullable Double intervalFastAverageRatio,
       Verdict verdict,
       FatigueLine fatigueSignal,
       @Nullable FeedbackInput.CheckIn checkIn,
@@ -69,7 +67,7 @@ public record WeeklyReportInput(
       @Nullable Double heartRateDriftPercent,
       @Nullable Long overloadMs) {}
 
-  /** 짚어보기 비교에 쓰는 판정. 판정 없이 보관한 run·측정·판정할 수 없는 인터벌은 {@code NONE}이다. */
+  /** 짚어보기 비교에 쓰는 판정. 판정 없이 보관한 run·측정은 {@code NONE}이다. */
   public enum Verdict {
     PASSED,
     FAILED,

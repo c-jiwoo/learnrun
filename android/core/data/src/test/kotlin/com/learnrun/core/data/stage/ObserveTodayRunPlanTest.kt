@@ -45,7 +45,6 @@ import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.model.AppliedProfileGoal
 import com.learnrun.core.domain.stage.model.ChallengeAvailability
-import com.learnrun.core.domain.stage.model.IntervalStyle
 import com.learnrun.core.domain.stage.model.LadderBasis
 import com.learnrun.core.domain.stage.model.LadderSource
 import com.learnrun.core.domain.stage.model.RunSelection
@@ -542,7 +541,6 @@ class ObserveTodayRunPlanTest {
                         assertEquals(RunSlotKind.MAINTENANCE, target.kind)
                         assertNull(target.challengeGoal)
                         assertNull(target.challengeStageNumber)
-                        assertNull(target.intervalStyle)
                         assertEquals(
                             DomainResult.Success(target),
                             ResolveRunSelection()(plan, RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(number))),
@@ -917,10 +915,9 @@ class ObserveTodayRunPlanTest {
                     account.db.userProfileDao().upsert(sample.profile.copy(currentWeightKg = 60.0 + it).toEntity(null, null))
                     assertEquals(first, reader().first())
                 }
+                // 처음 달려요도 같은 계획이다. 경험 차이로 달리기 종류나 안내가 바뀌지 않는다(2026-11-05 인터벌 제거).
                 account.db.userProfileDao().upsert(sample.profile.copy(experience = Experience.NEW).toEntity(null, null))
-                val changed = awaitItem()
-                assertEquals(first.version + 1, changed.version)
-                assertEquals(IntervalStyle.WALK_RUN, changed.intervalStyle)
+                assertEquals(first, reader().first())
                 assertEquals(cursor, account.db.stageRuleCursorDao().get(account.userId.toString()))
                 assertEquals(outbox, account.outbox())
                 expectNoEvents()
@@ -1169,7 +1166,7 @@ class ObserveTodayRunPlanTest {
                             when (index) {
                                 1 -> RunKind.MAINTENANCE
                                 7 -> RunKind.ASSESSMENT
-                                8 -> RunKind.INTERVAL
+                                8 -> RunKind.MAINTENANCE
                                 else -> RunKind.CHALLENGE
                             }
                         val status =
@@ -1179,7 +1176,7 @@ class ObserveTodayRunPlanTest {
                                 10 -> JudgementStatus.NOT_APPLICABLE
                                 else -> JudgementStatus.PENDING
                             }
-                        val base = RunFixtures.fullIntervalRun(RunFixtures.runId(index))
+                        val base = RunFixtures.fullRun(RunFixtures.runId(index))
                         val run =
                             base.copy(
                                 userId = account.userId,
@@ -1205,7 +1202,7 @@ class ObserveTodayRunPlanTest {
                     run.copy(
                         report =
                             RunFixtures
-                                .fullIntervalRun(RunFixtures.runId(4))
+                                .fullRun(RunFixtures.runId(4))
                                 .toAggregate()
                                 .run.report,
                     )

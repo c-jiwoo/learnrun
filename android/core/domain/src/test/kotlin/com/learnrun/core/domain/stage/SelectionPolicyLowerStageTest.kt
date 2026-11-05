@@ -183,7 +183,6 @@ class SelectionPolicyLowerStageTest {
                                     challengeGoal = null,
                                     goal = step.maintenanceGoal,
                                     paceRange = step.paceRange,
-                                    intervalStyle = null,
                                 )
                             assertEquals(DomainResult.Success(expectedCurrent), policy.resolve(state, ladder, next, profile))
                         },
@@ -213,7 +212,6 @@ private fun DomainResult<ResolvedRunTarget>.toJson(): JsonObject =
                 put("challengeGoal", value.challengeGoal?.selectionJson() ?: JsonNull)
                 put("goal", value.goal.selectionJson())
                 put("paceRange", value.paceRange.selectionJson())
-                put("intervalStyle", value.intervalStyle?.let { JsonPrimitive(it.name) } ?: JsonNull)
             }
         }
     }

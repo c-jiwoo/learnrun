@@ -25,7 +25,6 @@ class FatigueSpeechLatencyTest {
             FatigueScenarios.sensitiveCheckIn(),
             FatigueScenarios.noCadenceSlowdown(),
             FatigueScenarios.noElevation(slowMinutes = 5.0),
-            FatigueScenarios.longInterval(slowLastRecovery = true),
             FatigueScenarios.highHeartRate(),
             FatigueScenarios.hrGap40s(),
         )

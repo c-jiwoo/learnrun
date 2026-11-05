@@ -212,7 +212,7 @@ class RunEngine(
         publish(sampleAt(now()))
         publishRoute()
         announceCadenceUnavailable()
-        // 생성 때 Started로 받은 정책 안내(007 워밍업 등)를 FGS가 올라온 지금 요청한다. 생성자에서는 상태만 받아 두었다.
+        // 생성 때 Started로 받은 정책 안내(003 측정 안내 등)를 FGS가 올라온 지금 요청한다. 생성자에서는 상태만 받아 두었다.
         decision.voice.forEach { voice.request(it) }
         emit(RunEvent.Started(context.runId))
         checkpoint(now())
@@ -360,7 +360,7 @@ class RunEngine(
         if (state == RunSessionState.FINISHING) return
         val nowNanos = now()
         advance(nowNanos)
-        // 1초 tick에는 이번 초 샘플을 넘긴다. 007은 이 페이스로 구간 판정 입력을 모은다. 예약 tick(wake)은 샘플 없이 부른다.
+        // 1초 tick에는 이번 초 샘플을 넘긴다. 예약 tick(wake)은 샘플 없이 부른다.
         val measured = sampleAt(nowNanos)
         apply(policy.onTick(policyState, engineTick(nowNanos, measured)))
         coachPace(nowNanos)
@@ -375,7 +375,7 @@ class RunEngine(
         pendingFinish?.let { finish(it) }
     }
 
-    /** 정책이 예약한 이동 시간에 한 번 더 부른다(007 구간 전환 ±2초). 샘플은 내지 않는다. */
+    /** 정책이 예약한 이동 시간에 한 번 더 부른다. 샘플은 내지 않는다. */
     suspend fun wake() {
         if (state == RunSessionState.FINISHING) return
         val nowNanos = now()
@@ -748,7 +748,7 @@ class RunEngine(
         if (distanceMeters >= target) reachGoal(nowNanos)
     }
 
-    /** "목표를 채웠어요" 한 번(FR-025). 007 인터벌처럼 정책이 끈 달리기는 말하지 않는다. */
+    /** "목표를 채웠어요" 한 번(FR-025). 정책이 끈 달리기는 말하지 않는다. */
     private fun onGoalCompleted() {
         if (TrackingCue.GOAL_COMPLETED in decision.disableCues) return
         voice.request(GuidanceRequest(TrackingPhrases.GOAL_COMPLETED, GuidanceSource.TRACKING, expiresAfterMs = config.defaultCueExpiresMs))

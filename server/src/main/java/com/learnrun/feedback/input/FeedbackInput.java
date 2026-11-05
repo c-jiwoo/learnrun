@@ -22,9 +22,6 @@ import org.springframework.lang.Nullable;
  * @param gapSplitPacesSecPerKm 완주한 1km 구간의 GAP 페이스. GAP 미계산이면 빈 목록
  * @param heartRateDriftPercent 워치 기록만(FR-006)
  * @param overloadMs 워치 기록만(FR-006)
- * @param intervalFastAverageRatio 인터벌 run만. 007 {@code intervalSummary.fastAverageRatio}
- * @param intervalFinishedSegments 인터벌 run만. {@code intervalSummary.finishedWorkSegments}
- * @param intervalPlannedSegments 인터벌 run만. {@code intervalSummary.plannedWorkSegments}
  * @param improvementEvidence 009 고칠 점의 근거 숫자. 고칠 점이 없으면 빈 객체
  */
 @JsonInclude(JsonInclude.Include.ALWAYS)
@@ -51,11 +48,6 @@ public record FeedbackInput(
     List<FatigueSignal> fatigueSignals,
     @Nullable Double heartRateDriftPercent,
     @Nullable Long overloadMs,
-    @Nullable Double intervalFastAverageRatio,
-    @Nullable Boolean intervalPassed,
-    @Nullable Integer intervalFinishedSegments,
-    @Nullable Integer intervalPlannedSegments,
-    @Nullable Boolean intervalCompleted,
     @Nullable ImprovementKind improvementKind,
     Map<String, Double> improvementEvidence,
     @Nullable RecommendationKind recommendationKind,

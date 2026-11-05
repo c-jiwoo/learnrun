@@ -62,7 +62,7 @@ class FakeServerStoreTest {
                     "defaultPhonePosition" to JsonPrimitive("HAND"),
                 ),
             )
-            val run = RunFixtures.fullIntervalRun(RunFixtures.runId(1))
+            val run = RunFixtures.fullRun(RunFixtures.runId(1))
             val start = run.toMutationDto(RunSection.START, UUID.randomUUID(), 0)
             assertEquals(
                 "APPLIED",

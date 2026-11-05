@@ -80,12 +80,11 @@ class RecommendationPolicyTest {
     }
 
     @Test
-    fun `기록 유지와 인터벌은 기록 도전을 추천하지 않고 NOT_CHALLENGE를 남긴다`() {
+    fun `기록 유지는 기록 도전을 추천하지 않고 NOT_CHALLENGE를 남긴다`() {
         assertEquals(
             Recommendation(RecommendationKind.MAINTENANCE, "NOT_CHALLENGE", null, null),
             recommend(kind = RunKind.MAINTENANCE, ratio = 1.0),
         )
-        assertEquals(RecommendationKind.MAINTENANCE, recommend(kind = RunKind.INTERVAL, ratio = null).kind)
     }
 
     @Test

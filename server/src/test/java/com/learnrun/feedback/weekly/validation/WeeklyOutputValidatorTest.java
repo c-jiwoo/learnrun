@@ -179,8 +179,11 @@ class WeeklyOutputValidatorTest {
   void 배치에_없는_종류를_정하면_PLAN_MISMATCH다() {
     assertRejected(
         "PLAN_MISMATCH",
-        weekly(SUMMARY, BEST, WORST, TRENDS, List.of("이번 주는 인터벌로 시작해요.", "가볍게 달려요.")),
-        input());
+        weekly(SUMMARY, BEST, WORST, TRENDS, List.of("이번 주는 기록 도전으로 시작해요.", "가볍게 달려요.")),
+        input(
+            baseRuns(),
+            List.of(run().day(-5).build(), run().day(-3).build()),
+            List.of(RunKind.MAINTENANCE, RunKind.MAINTENANCE, RunKind.MAINTENANCE)));
   }
 
   @Test
@@ -255,13 +258,14 @@ class WeeklyOutputValidatorTest {
   }
 
   private static WeeklyReportInput input(List<WeeklyRun> runs, List<WeeklyRun> previous) {
+    return input(
+        runs, previous, List.of(RunKind.MAINTENANCE, RunKind.MAINTENANCE, RunKind.CHALLENGE));
+  }
+
+  private static WeeklyReportInput input(
+      List<WeeklyRun> runs, List<WeeklyRun> previous, List<RunKind> slotKinds) {
     WeeklyReportInput.Plan plan =
-        new WeeklyReportInput.Plan(
-            7,
-            false,
-            3,
-            List.of(RunKind.MAINTENANCE, RunKind.MAINTENANCE, RunKind.CHALLENGE),
-            RecommendationKind.MAINTENANCE);
+        new WeeklyReportInput.Plan(7, false, 3, slotKinds, RecommendationKind.MAINTENANCE);
     return new WeeklyReportInputAssembler(new FeedbackInputAssembler())
         .assemble(
             runs,

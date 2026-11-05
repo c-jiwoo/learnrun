@@ -5,14 +5,9 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.errorOrNull
 import com.learnrun.core.domain.common.getOrNull
-import com.learnrun.core.domain.interval.IntervalPlanInput
-import com.learnrun.core.domain.interval.IntervalPlanner
-import com.learnrun.core.domain.interval.IntervalSummaryCalculator
-import com.learnrun.core.domain.interval.SegmentStatus
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
-import com.learnrun.core.domain.model.run.IntervalSource
 import com.learnrun.core.domain.model.run.Judgement
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunKind
@@ -207,76 +202,6 @@ class StageSampleScenariosTest {
                 bundle.runs.forEach { assertEquals(it, repos.run.observe(it.id).first()) }
             }
         }
-
-    @Test
-    fun `첫 유지 회차에서 선택해 완료한 인터벌은 한 회만 인정하고 다음 유지와 도전을 자동 인터벌로 바꾸지 않는다`() {
-        val bundle = sample(SampleScenario.STAGE_INTERVAL_SELECTED)
-        assertTrue(bundle.validate() is DomainResult.Success, "${bundle.validate().errorOrNull()}")
-        val state = requireNotNull(bundle.stageState)
-        val ladder = bundle.stageLadders.single()
-        val guide = bundle.weeklyRunGuides.single()
-        val run = bundle.runs.single { it.kind.isStageRun }
-        val current = requireNotNull(LadderCalculator().stepAt(ladder, 5))
-        val target =
-            SelectionPolicy().resolve(state, ladder, RunSelection(RunSlotKind.INTERVAL), bundle.profile).getOrNull()!!
-        val plan =
-            IntervalPlanner
-                .build(
-                    IntervalPlanInput(
-                        selectedKind = RunKind.INTERVAL,
-                        source = IntervalSource.USER_SELECTED,
-                        experience = requireNotNull(bundle.profile.experience),
-                        selectedStageNumber = target.selectedStageNumber,
-                        stageTargetPace = target.paceRange,
-                        mode = run.mode,
-                        heartRateBasis = null,
-                    ),
-                ).getOrNull()!!
-        val intervals = requireNotNull(run.tracking.intervals)
-        assertEquals(RunKind.INTERVAL, run.kind)
-        assertEquals(5, state.currentStageNumber)
-        assertEquals(5, run.start.currentStageNumber)
-        assertEquals(5, run.start.selectedStageNumber)
-        assertEquals(5, run.goalSnapshot.stageNumber)
-        assertEquals(ladder.id, run.start.ladderId)
-        assertEquals(current.maintenanceGoal, run.goalSnapshot.goal)
-        assertEquals(current.maintenanceGoal, state.maintenanceGoal)
-        assertEquals(current.challengeGoal, state.challengeGoal)
-        assertEquals(current.paceRange, state.targetPace)
-        assertEquals(target.paceRange, run.start.targetPace)
-        assertNull(run.start.challengeStageNumber)
-        assertNull(run.start.challengeGoal)
-        assertNull(run.report)
-        assertTrue(run.tracking.completed == true)
-        assertTrue(run.tracking.intervalSummary?.passed == true)
-        assertEquals(plan.segments.map { it.targetPace }, intervals.map { it.targetPace })
-        assertEquals(plan.segments.sumOf { it.plannedMs }, run.tracking.movingMs)
-        assertEquals(
-            IntervalSummaryCalculator.summarize(plan, intervals, plan.segments.map { SegmentStatus.DONE }),
-            run.tracking.intervalSummary,
-        )
-        assertEquals(JudgementStatus.NOT_APPLICABLE, run.judgement.status)
-        assertTrue(run.judgement.stageRunRecognized == true)
-        assertFalse(run.judgement.promotionApplied)
-        assertEquals(1, state.weeklyCompletedRuns)
-        assertEquals(1, guide.completedRuns)
-        assertEquals(setOf(run.id), guide.recognizedRunIds)
-        assertEquals(3, guide.weeklyFrequency)
-        assertEquals(listOf(RunSlotKind.MAINTENANCE, RunSlotKind.MAINTENANCE, RunSlotKind.CHALLENGE), guide.slotKinds)
-        assertEquals(RunSlotKind.MAINTENANCE, WeeklyPlanner().nextDefaultKind(3, guide.completedRuns))
-        assertEquals(RunSlotKind.CHALLENGE, WeeklyPlanner().nextDefaultKind(3, guide.completedRuns + 1))
-
-        val before = state.copy(weeklyCompletedRuns = 0)
-        val decision =
-            JudgementRule().apply(
-                before,
-                run.copy(judgement = Judgement.initial()),
-                JudgementContext(ladder, guide.copy(recognizedRunIds = emptySet()), run.judgement.finalizedAt!!),
-            )
-        assertEquals(state, decision.stageState)
-        assertEquals(guide, decision.weeklyGuide)
-        assertEquals(run.judgement, decision.judgement)
-    }
 
     @Test
     fun `낮은 단계 샘플은 현재 6단계와 기록의 5단계 목표를 구분하고 다음 선택은 현재 단계다`() {

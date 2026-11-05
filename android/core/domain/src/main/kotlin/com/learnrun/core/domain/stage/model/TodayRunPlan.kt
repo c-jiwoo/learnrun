@@ -36,7 +36,7 @@ data class PendingReplacement(
 
 /**
  * 004 stage-interfaces §2의 화면 상태. 사용자가 고른 RunSelection과 005 draft는 저장하지 않는다.
- * READY가 아니면 단계·주간 안내·선택·도전·인터벌 필드는 null이다.
+ * READY가 아니면 단계·주간 안내·선택·도전 필드는 null이다.
  * READY의 defaultSelection은 항상 Current이며 selectableStages는 현재 사다리 첫 단계..현재 단계다.
  * [judgementPendingRunIds]가 있어도 달리기 선택은 허용한다(FR-031).
  */
@@ -54,7 +54,6 @@ data class TodayRunPlan(
     val defaultSelection: RunSelection? = null,
     val selectableStages: IntRange? = null,
     val challenge: ChallengeAvailability? = null,
-    val intervalStyle: IntervalStyle? = null,
     val pendingReplacement: PendingReplacement? = null,
     val reselectionRequired: Boolean = false,
     val judgementPendingRunIds: List<Id> = emptyList(),

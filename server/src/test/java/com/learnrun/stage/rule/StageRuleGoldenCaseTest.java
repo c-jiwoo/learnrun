@@ -103,7 +103,7 @@ class StageRuleGoldenCaseTest {
             M.valueToTree(IntStream.rangeClosed(l.firstStageNumber(), current).boxed().toList()));
         options.set(
             "defaultTarget",
-            M.valueToTree(StageRules.select(l, current, RunKind.MAINTENANCE, null, false)));
+            M.valueToTree(StageRules.select(l, current, RunKind.MAINTENANCE, null)));
         selections.add(options);
       } else {
         try {
@@ -114,7 +114,6 @@ class StageRuleGoldenCaseTest {
                       current,
                       RunKind.valueOf(e.path("kind").asText()),
                       e.has("lowerStage") ? e.path("lowerStage").asInt() : null,
-                      false,
                       e.has("challengeTarget") ? e.path("challengeTarget").asInt() : null)));
         } catch (BusinessRuleException ex) {
           selections.add(

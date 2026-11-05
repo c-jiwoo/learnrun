@@ -275,9 +275,6 @@ internal data class KakaoRouteStyle(
     val inRange: Int,
     val fast: Int,
     val slow: Int,
-    val intervalFast: Int,
-    val intervalEasy: Int,
-    val warmup: Int,
     val weak: Int,
 ) {
     fun colorOf(pace: RunMapPace?): Int =
@@ -286,9 +283,6 @@ internal data class KakaoRouteStyle(
             RunMapPace.IN_RANGE -> inRange
             RunMapPace.FAST -> fast
             RunMapPace.SLOW -> slow
-            RunMapPace.INTERVAL_FAST -> intervalFast
-            RunMapPace.INTERVAL_EASY -> intervalEasy
-            RunMapPace.WARMUP -> warmup
         }
 }
 
@@ -307,9 +301,6 @@ private fun rememberKakaoRouteStyle(): KakaoRouteStyle {
                 inRange = colors.paceInRange.line.toArgb(),
                 fast = colors.paceFast.line.toArgb(),
                 slow = colors.paceSlow.line.toArgb(),
-                intervalFast = colors.intervalFast.toArgb(),
-                intervalEasy = colors.intervalEasy.toArgb(),
-                warmup = colors.intervalWarmup.toArgb(),
                 weak = colors.gpsWeak.toArgb(),
             )
         }

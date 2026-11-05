@@ -127,12 +127,9 @@ public class WeeklyReportInputAssembler {
         run.start().axis(),
         run.distanceMeters(),
         run.movingMs(),
-        run.interval() ? null : gapPace(run.tracking().gapSplits()),
+        gapPace(run.tracking().gapSplits()),
         cadence(run.tracking().cadenceSamples()),
-        assessment || run.interval() || run.report() == null
-            ? null
-            : run.report().inRangeTimeRatio(),
-        run.intervalFastAverageRatio(),
+        assessment || run.report() == null ? null : run.report().inRangeTimeRatio(),
         verdict == null
             ? WeeklyReportInput.Verdict.NONE
             : WeeklyReportInput.Verdict.valueOf(verdict.name()),

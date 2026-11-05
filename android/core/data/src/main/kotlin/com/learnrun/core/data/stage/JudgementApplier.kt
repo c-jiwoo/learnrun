@@ -62,8 +62,6 @@ class JudgementApplier(
                     opened.database.invalidationTracker
                         .createFlow(
                             "runs",
-                            "run_intervals",
-                            "run_interval_summaries",
                             "stage_states",
                             "stage_ladders",
                             "user_profiles",

@@ -80,7 +80,7 @@ class LiveRouteMapperTest {
     }
 
     @Test
-    fun `선 색은 도착한 점의 페이스 상태이고 인터벌 구간 표시가 먼저다`() {
+    fun `선 색은 도착한 점의 페이스 상태이고 정책 표시는 보지 않는다`() {
         val points =
             listOf(
                 point(0),
@@ -104,10 +104,7 @@ class LiveRouteMapperTest {
             listOf(
                 RunMapPace.FAST,
                 RunMapPace.SLOW,
-                RunMapPace.WARMUP,
-                RunMapPace.INTERVAL_FAST,
-                RunMapPace.INTERVAL_EASY,
-                RunMapPace.WARMUP,
+                RunMapPace.FAST,
                 RunMapPace.IN_RANGE,
             ),
             spans.map { it.pace },

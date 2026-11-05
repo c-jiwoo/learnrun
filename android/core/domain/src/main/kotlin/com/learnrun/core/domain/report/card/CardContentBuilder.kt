@@ -10,7 +10,7 @@ import com.learnrun.core.domain.report.judge.InRangeRatioCalculator
 object CardContentBuilder {
     /**
      * [comparisonText]는 011 `DistanceMilestoneRepository.phrasesFor`에서 사용자가 켠 문구 하나다. 끄면 null을 넘긴다.
-     * 인터벌·측정·리포트 전 기록은 비율이 없어 그 줄을 뺀다.
+     * 측정·리포트 전 기록은 비율이 없어 그 줄을 뺀다.
      */
     fun build(
         run: RunRecord,

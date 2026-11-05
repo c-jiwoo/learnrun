@@ -136,39 +136,19 @@ class RunPayloadValidatorTest {
   }
 
   @Test
-  @DisplayName("trackingEndReason과 excludedReason은 고정 코드만 받는다")
+  @DisplayName("trackingEndReason은 고정 코드만 받는다")
   void reasonCodesAreFixed() {
     ObjectNode badEnd = node(mapper, RunSamples.tracking()).put("trackingEndReason", "CRASHED");
     assertViolation(rejectedNode(RunSection.TRACKING, badEnd), "trackingEndReason");
+  }
 
-    Interval interval =
-        new Interval(
-            0,
-            IntervalKind.FAST,
-            60_000,
-            RunSamples.PACE,
-            null,
-            null,
-            false,
-            null,
-            RunSamples.STARTED_AT,
-            RunSamples.STARTED_AT.plusSeconds(60),
-            60_000L,
-            380.0,
-            0.7,
-            null,
-            true,
-            IntervalExcludedReason.SIGNAL_LOST);
-    accepted(RunSection.TRACKING, RunSamples.tracking().withIntervals(List.of(interval)));
-
-    ObjectNode badReason = node(mapper, RunSamples.tracking().withIntervals(List.of(interval)));
-    ((ObjectNode) badReason.get("intervals").get(0)).put("excludedReason", "RAIN");
-    assertViolation(rejectedNode(RunSection.TRACKING, badReason), "intervals[0].excludedReason");
-
-    Interval notExcluded = interval.withExcluded(false);
-    assertViolation(
-        rejected(RunSection.TRACKING, RunSamples.tracking().withIntervals(List.of(notExcluded))),
-        "excludedReason");
+  @Test
+  @DisplayName("인터벌 러닝 제거(2026-11-05) 뒤 tracking의 intervals·intervalSummary 키는 모르는 필드로 400이다")
+  void removedIntervalKeysAreUnknown() {
+    ObjectNode withIntervals = node(mapper, RunSamples.tracking()).putNull("intervals");
+    assertViolation(rejectedNode(RunSection.TRACKING, withIntervals), "intervals");
+    ObjectNode withSummary = node(mapper, RunSamples.tracking()).putNull("intervalSummary");
+    assertViolation(rejectedNode(RunSection.TRACKING, withSummary), "intervalSummary");
   }
 
   @Test
@@ -534,68 +514,6 @@ class RunPayloadValidatorTest {
   }
 
   @Test
-  @DisplayName("심박 묶음은 구간의 심박 범위 비율만 바뀐 intervals를 같이 받는다(007 FR-021)")
-  void heartRateSupplementAcceptsIntervalHeartRateRatioOnly() {
-    HeartRateSample live =
-        new HeartRateSample(
-            0, Instant.parse("2026-11-02T03:01:00Z"), 140, true, HeartRateSource.WATCH_LIVE);
-    HeartRateSample filled =
-        new HeartRateSample(
-            0, Instant.parse("2026-11-02T03:00:30Z"), 135, true, HeartRateSource.HEALTH_CONNECT);
-    Interval fast =
-        new Interval(
-            1,
-            IntervalKind.FAST,
-            60_000,
-            RunSamples.PACE,
-            150,
-            170,
-            false,
-            null,
-            Instant.parse("2026-11-02T03:00:00Z"),
-            Instant.parse("2026-11-02T03:01:00Z"),
-            60_000L,
-            330.0,
-            0.8,
-            null,
-            false,
-            null);
-    Tracking before =
-        RunSamples.tracking().withHeartRateSamples(List.of(live)).withIntervals(List.of(fast));
-    Tracking recalculated =
-        before
-            .withHeartRateSamples(List.of(filled, withSeq(live, 1)))
-            .withIntervals(List.of(fast.withInHeartRateRangeRatio(0.75)));
-
-    assertEquals(
-        new TrackingChange.Supplemented(SupplementGroup.HEART_RATE),
-        validator.checkTrackingChange(before, recalculated, Set.of(SupplementGroup.HEART_RATE)));
-    // 표본을 먼저 보충한 뒤 비율만 따로 바꿔도 같은 묶음이다.
-    assertEquals(
-        new TrackingChange.Supplemented(SupplementGroup.HEART_RATE),
-        validator.checkTrackingChange(
-            before,
-            before.withIntervals(List.of(fast.withInHeartRateRangeRatio(0.75))),
-            Set.of(SupplementGroup.HEART_RATE)));
-
-    ConflictException pace =
-        assertThrows(
-            ConflictException.class,
-            () ->
-                validator.checkTrackingChange(
-                    before,
-                    recalculated.withIntervals(
-                        List.of(fast.withInHeartRateRangeRatio(0.75).withInRangeTimeRatio(0.9))),
-                    Set.of()));
-    assertEquals("TRACKING_FINALIZED", pace.getDetails().get("reason"));
-    ConflictException removed =
-        assertThrows(
-            ConflictException.class,
-            () -> validator.checkTrackingChange(before, before.withIntervals(List.of()), Set.of()));
-    assertEquals("TRACKING_FINALIZED", removed.getDetails().get("reason"));
-  }
-
-  @Test
   @DisplayName("1초 안에 워치 값이 들어온 Health Connect 표본은 빠질 수 있다")
   void watchValueReplacesHealthConnectSample() {
     HeartRateSample filled =
@@ -701,37 +619,13 @@ class RunPayloadValidatorTest {
   }
 
   @Test
-  @DisplayName("intervalSummary·fatigueEvaluation·improvement·elevationProfile 형식을 본다")
+  @DisplayName("fatigueEvaluation·improvement·elevationProfile 형식을 본다")
   void checksSummaryEvaluationImprovementAndElevation() {
     FatigueEvaluation badEvaluation =
         RunSamples.fatigueEvaluation().withEvaluated(false).withNotEvaluatedReason(null);
     assertViolation(
         rejected(RunSection.TRACKING, RunSamples.tracking().withFatigueEvaluation(badEvaluation)),
         "notEvaluatedReason");
-
-    IntervalSummary summary =
-        new IntervalSummary(
-            IntervalVariant.DEFAULT,
-            IntervalSource.PLACEMENT,
-            RunSamples.PACE,
-            null,
-            null,
-            6,
-            6,
-            false,
-            1.4,
-            null,
-            true,
-            false,
-            0,
-            List.of(),
-            null,
-            "007-1");
-    ValidationException e =
-        rejected(RunSection.TRACKING, RunSamples.tracking().withIntervalSummary(summary));
-    assertViolation(e, "fastAverageRatio");
-    // tracking.completed=true인데 요약은 false
-    assertViolation(e, "intervalSummary.completed");
 
     Report badImprovement =
         RunSamples.report()

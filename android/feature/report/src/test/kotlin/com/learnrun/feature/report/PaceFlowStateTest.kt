@@ -27,10 +27,9 @@ class PaceFlowStateTest {
     }
 
     @Test
-    fun `판정 값이 없거나 인터벌 기록이면 판정 그래프가 없다`() {
+    fun `판정 값이 없으면 판정 그래프가 없다`() {
         assertNull(paceFlow(ResultFixtures.record(tracking = tracking, report = ResultFixtures.report(ratio = null, passed = null))))
         assertNull(paceFlow(ResultFixtures.record(tracking = tracking, report = null)))
-        assertNull(paceFlow(ResultFixtures.intervalRecord()))
     }
 
     @Test

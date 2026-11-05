@@ -68,11 +68,7 @@ class PreRunStartRequestFactory(
                 draft.phonePosition ?: profile.defaultPhonePosition
             }
         if ((mode == RunMode.WATCH) != watchOnly) return validationFailure(ValidationCodes.NOT_ALLOWED, "mode")
-        if (watchOnly &&
-            (assessment || state.selection?.kind?.name == RunKind.INTERVAL.name)
-        ) {
-            return validationFailure(ValidationCodes.NOT_ALLOWED, "mode")
-        }
+        if (watchOnly && assessment) return validationFailure(ValidationCodes.NOT_ALLOWED, "mode")
         if (state.runModeOptions.any { it.mode == mode && !it.enabled }) return validationFailure(ValidationCodes.NOT_ALLOWED, "mode")
         if (!watchOnly && state.gps != GpsStatus.READY) return validationFailure(ValidationCodes.NOT_ALLOWED, "gps")
         if (mode == RunMode.PHONE && position == null) return validationFailure(ValidationCodes.REQUIRED, "phonePosition")
@@ -93,21 +89,6 @@ class PreRunStartRequestFactory(
         if (plan.readiness != StageReadiness.READY) return validationFailure("STAGE_NOT_READY")
         val selection = state.selection ?: return validationFailure(ValidationCodes.REQUIRED, "selection")
         val kind = RunKind.valueOf(selection.kind.name)
-        val policy: PolicyInput =
-            if (kind == RunKind.INTERVAL) {
-                val interval = state.intervalPlan ?: return validationFailure(ValidationCodes.REQUIRED, "intervalPlan")
-                if ((mode == RunMode.PHONE_WATCH) !=
-                    (interval.heartRateBasis != null)
-                ) {
-                    return validationFailure(ValidationCodes.MISMATCH, "intervalPlan.heartRateBasis")
-                }
-                when (val valid = interval.validate()) {
-                    is DomainResult.Failure -> return valid
-                    is DomainResult.Success -> interval
-                }
-            } else {
-                NoPolicyInput
-            }
         val start =
             StartRequest(
                 runId = null,
@@ -135,11 +116,6 @@ class PreRunStartRequestFactory(
                 selection = selection,
                 preparedPlanVersion = plan.version,
             )
-        // INTERVAL의 최종 해석은 004 Phase 7이 맡는다. 005는 화면에 보인 구성만 전달한다.
-        return if (kind == RunKind.INTERVAL) {
-            DomainResult.Success(RunStartRequest(start, policy))
-        } else {
-            resolve(plan, selection).map { RunStartRequest(start, policy) }
-        }
+        return resolve(plan, selection).map { RunStartRequest(start, NoPolicyInput) }
     }
 }

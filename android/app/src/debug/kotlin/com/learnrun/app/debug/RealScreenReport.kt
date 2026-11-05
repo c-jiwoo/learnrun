@@ -34,8 +34,6 @@ import com.learnrun.core.domain.report.slot.AiFeedbackSlot
 import com.learnrun.core.domain.report.slot.AiFeedbackState
 import com.learnrun.core.domain.report.slot.ResultSlot
 import com.learnrun.core.domain.report.slot.XpBadge
-import com.learnrun.core.fixtures.interval.IntervalSamples
-import com.learnrun.feature.interval.result.IntervalResultSection
 import com.learnrun.feature.report.FinalizeStatus
 import com.learnrun.feature.report.ImprovementLine
 import com.learnrun.feature.report.RecommendationLine
@@ -74,14 +72,13 @@ internal fun reportGroup() =
             listOf(
                 PrototypeScreen(
                     title = R.string.debug_screens_result,
-                    figmaNodes = listOf("233:2", "234:2", "235:2", "236:2", "237:2"),
+                    figmaNodes = listOf("233:2", "234:2", "235:2", "236:2"),
                     states =
                         listOf(
                             result("통과·승급 (233:2)", passed),
                             result("기록 유지 통과 (234:2)", kept),
                             result("미통과·목표 미달 (235:2)", failed),
                             result("판정 중 (236:2)", pending),
-                            result("인터벌 (237:2)", interval(), interval = true),
                         ),
                 ),
                 PrototypeScreen(
@@ -105,7 +102,6 @@ internal fun reportGroup() =
 private fun result(
     name: String,
     state: ResultUiState.Ready,
-    interval: Boolean = false,
 ) = screenState(name) { modifier ->
     var current by remember { mutableStateOf(state) }
     ResultScreen(
@@ -120,9 +116,6 @@ private fun result(
         },
         slots =
             ResultScreenSlots(
-                intervalSection = { model ->
-                    if (interval) IntervalResultSection(model.intervals, model.summary)
-                },
                 onOpenDetails = if (state.header.verdict == Verdict.PENDING) null else ({}),
                 routeMap = { _, mapModifier -> DemoRouteMap(mapModifier) },
                 onShareCard = {},
@@ -171,9 +164,7 @@ private fun ready(
     header =
         ResultHeader(
             verdict = verdict,
-            isInterval = false,
             ratioPercent = ratio,
-            intervalAchievementPercent = null,
             thresholdPercent = 70,
             splitEvenness = evenness,
             record = record,
@@ -258,31 +249,6 @@ private val pending =
         exertion = null,
         record = RecordLine.Calculating,
     )
-
-// 인터벌은 007 표본 기록을 결과 상태로 그대로 바꾼다.
-private fun interval(): ResultUiState.Ready {
-    val state =
-        ResultUiStateFactory.create(
-            record = IntervalSamples.completed(),
-            detail = null,
-            held = false,
-            entry = ReportEntry.FINISH,
-            answer = null,
-            fatigue = null,
-            aiFeedback = AiFeedbackSlot.HIDDEN,
-            xp = XpBadge(10),
-        ) as ResultUiState.Ready
-    // 표본 기록에는 report가 없어 판정 중으로 나오므로, 판정이 끝난 모습으로 바꿔 둔다.
-    return state.copy(
-        header = state.header.copy(verdict = Verdict.PASSED),
-        route = demoRoute,
-        // 표본 기록에는 동작 센서 값이 없어 시안 숫자로 채운다.
-        summary = state.summary.copy(cadenceSpm = 168, stepCount = 4_120, caloriesKcal = 248),
-        perceivedExertion = 4,
-        asksPerceivedExertion = true,
-        hero = state.hero?.copy(stage = 5, goalMinutes = 26),
-    )
-}
 
 // 22분 30초 기록 도전의 지표 그래프. 페이스는 15분 근처에서 느려지고 케이던스는 12~15분에 떨어진다.
 private val chartStart: Instant = Instant.parse("2026-10-21T06:00:00Z")

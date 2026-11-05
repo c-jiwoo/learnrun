@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.time.Instant
 
-/** 진행 중 달리기 읽기 창구(contracts/run-session.md). 화면·007·008·013이 구독한다. */
+/** 진행 중 달리기 읽기 창구(contracts/run-session.md). 화면·008·013이 구독한다. */
 interface RunSessionReader {
     /** 진행 중 달리기가 없으면 null. */
     val snapshot: StateFlow<RunSessionSnapshot?>

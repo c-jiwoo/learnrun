@@ -10,7 +10,6 @@ import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.data.tracking.RunCheckpointWriter
 import com.learnrun.core.data.tracking.RunStartWriter
 import com.learnrun.core.domain.coach.InMemoryPhraseRegistry
-import com.learnrun.core.domain.interval.IntervalPolicy
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.RunKind
@@ -30,7 +29,6 @@ import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.InMemoryConsentRepository
 import com.learnrun.core.fixtures.fake.RecordingSyncCoordinator
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
-import com.learnrun.core.fixtures.interval.IntervalSamples
 import com.learnrun.core.fixtures.tracking.TrackingStarts
 import com.learnrun.feature.tracking.audio.MetronomeController
 import com.learnrun.feature.tracking.audio.MetronomeSound
@@ -54,6 +52,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
+import java.time.Instant
+import java.time.ZoneId
 import java.util.Optional
 
 /**
@@ -67,7 +67,7 @@ class RunControllerHarness(
     seed: Long,
     val monotonic: MonotonicClock = FIXED_MONOTONIC,
 ) {
-    val clock = FixedClock(IntervalSamples.STARTED_AT, IntervalSamples.ZONE)
+    val clock = FixedClock(Instant.parse("2026-10-19T22:00:00Z"), ZoneId.of("Asia/Seoul"))
     val ids = SeededIdGenerator(seed)
     val holder = ActiveRunSessionHolder()
     private val scope = CoroutineScope(Dispatchers.Default)
@@ -170,7 +170,7 @@ class RunControllerHarness(
             runs,
             RunStartWriter(databases, runs),
             store,
-            mapOf("INTERVAL" to IntervalPolicy, "STAGE" to StageRunPolicy, "ASSESSMENT" to AssessmentPolicyModule.assessmentPolicy()),
+            mapOf("STAGE" to StageRunPolicy, "ASSESSMENT" to AssessmentPolicyModule.assessmentPolicy()),
             factory,
             permissions,
             clock,
@@ -183,17 +183,13 @@ class RunControllerHarness(
         )
     }
 
-    /** 스테이지 없이도 시작할 수 있는 인터벌을 고른 요청. 005처럼 runId는 비워 둔다. */
-    fun intervalRequest(mode: RunMode = RunMode.PHONE_WATCH): RunStartRequest {
-        val base =
+    /** 스테이지 없이도 시작할 수 있는 첫 측정 요청. 005처럼 runId는 비워 둔다. */
+    fun phoneWatchRequest(mode: RunMode = RunMode.PHONE_WATCH): RunStartRequest =
+        RunStartRequest(
             TrackingStarts
-                .maintenance25Min(startedAt = clock.now())
-                .copy(kind = RunKind.INTERVAL, mode = mode, phonePosition = null, runId = null)
-        return RunStartRequest(
-            base.copy(startSnapshot = base.startSnapshot!!.copy(currentStageNumber = 6, selectedStageNumber = 3)),
-            IntervalSamples.plan(IntervalSamples.USER_C),
+                .firstAssessment(startedAt = clock.now())
+                .copy(mode = mode, phonePosition = null, runId = null),
         )
-    }
 
     companion object {
         val FIXED_MONOTONIC =

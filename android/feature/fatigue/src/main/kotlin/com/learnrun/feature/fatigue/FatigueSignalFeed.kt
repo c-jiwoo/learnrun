@@ -16,7 +16,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * 달리는 중 신호 공개(contracts/live-coaching.md "008 → 006·007·009: 신호"). 프로세스 안 값이고 저장 원본은 001 `fatigueSignals`다.
+ * 달리는 중 신호 공개(contracts/live-coaching.md "008 → 006·009: 신호"). 프로세스 안 값이고 저장 원본은 001 `fatigueSignals`다.
  * [events]는 신호가 열릴 때와 닫힐 때 한 번씩 낸다(replay 0, buffer 16). 구독자가 없으면 버린다.
  */
 @Singleton

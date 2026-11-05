@@ -109,14 +109,13 @@ interface RunSessionStore {
 }
 
 /**
- * 시작 저장 port(research 13절, T040). 001 `RunRepository.start`(runId 발급·시작 조건 고정·outbox),
- * `RunPolicy.initialRecord` 보충값, 첫 `run_sessions` 행을 한 Room 트랜잭션으로 쓴다. 구현은 core:data `RunStartWriter`다.
+ * 시작 저장 port(research 13절, T040). 001 `RunRepository.start`(runId 발급·시작 조건 고정·outbox)와
+ * 첫 `run_sessions` 행을 한 Room 트랜잭션으로 쓴다. 구현은 core:data `RunStartWriter`다.
  */
 interface RunStartStore {
     /** 진행 중 세션이 이미 있으면 Validation(NOT_ALLOWED, "runSession")이다. [session]은 저장된 run으로 첫 세션 행을 만든다. */
     suspend fun start(
         request: StartRequest,
-        supplement: RecordSupplement?,
         session: (RunRecord) -> RunSessionRecord,
     ): DomainResult<RunRecord>
 }

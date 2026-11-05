@@ -65,7 +65,6 @@ public class RunPayloadValidator {
           "goalCompletedAt",
           "cadenceValid",
           "trackingRuleVersion",
-          "intervalSummary",
           "fatigueEvaluation");
   public static final Set<String> REPORT_1_1_0 =
       Set.of("splitPaceCv", "improvement", "gapSource", "elevationProfile");
@@ -420,11 +419,7 @@ public class RunPayloadValidator {
         issues.add(path + ".fatigueSignals[" + i + "].evidence values must be finite");
       }
     }
-    if (t.intervals() != null) checkIntervals(path + ".intervals", t.intervals(), issues);
     checkSegments(path + ".segments", t.segments(), t.endedAt(), issues);
-    if (t.intervalSummary() != null) {
-      checkIntervalSummary(path + ".intervalSummary", t.intervalSummary(), t.completed(), issues);
-    }
     if (t.fatigueEvaluation() != null) {
       checkFatigueEvaluation(path + ".fatigueEvaluation", t.fatigueEvaluation(), issues);
     }
@@ -438,35 +433,6 @@ public class RunPayloadValidator {
       nonNegative(path + "[" + i + "].distanceMeters", s.distanceMeters(), issues);
       if (s.movingMs() < 0) issues.add(path + "[" + i + "].movingMs must be >= 0");
       positive(path + "[" + i + "].paceSecPerKm", s.paceSecPerKm(), issues);
-    }
-  }
-
-  private void checkIntervals(String path, List<Interval> intervals, List<String> issues) {
-    unique(path + " index", intervals.stream().map(Interval::index).toList(), issues);
-    for (int i = 0; i < intervals.size(); i++) {
-      Interval v = intervals.get(i);
-      String at = path + "[" + i + "]";
-      if (v.index() < 0) issues.add(at + ".index must be >= 0");
-      if (v.plannedMs() < 1) issues.add(at + ".plannedMs must be >= 1");
-      if (v.targetPace() != null) pace(at + ".targetPace", v.targetPace(), issues);
-      if (v.originalTargetPace() != null) {
-        pace(at + ".originalTargetPace", v.originalTargetPace(), issues);
-      }
-      atLeast(at + ".targetHeartRateMin", v.targetHeartRateMin(), 1, issues);
-      atLeast(at + ".targetHeartRateMax", v.targetHeartRateMax(), 1, issues);
-      if (v.targetHeartRateMin() != null
-          && v.targetHeartRateMax() != null
-          && v.targetHeartRateMin() > v.targetHeartRateMax()) {
-        issues.add(at + ".targetHeartRateMin must be <= targetHeartRateMax");
-      }
-      if (v.startedAt() != null) ordered(at, v.startedAt(), v.endedAt(), issues);
-      atLeast(at + ".movingMs", v.movingMs(), 0, issues);
-      positive(at + ".averagePaceSecPerKm", v.averagePaceSecPerKm(), issues);
-      ratio(at + ".inRangeTimeRatio", v.inRangeTimeRatio(), issues);
-      ratio(at + ".inHeartRateRangeRatio", v.inHeartRateRangeRatio(), issues);
-      if (!v.excluded() && v.excludedReason() != null) {
-        issues.add(at + ".excludedReason must be null when excluded=false");
-      }
     }
   }
 
@@ -509,30 +475,6 @@ public class RunPayloadValidator {
             }
           }
         });
-  }
-
-  private void checkIntervalSummary(
-      String path, IntervalSummary s, @Nullable Boolean trackingCompleted, List<String> issues) {
-    pace(path + ".stageTargetPace", s.stageTargetPace(), issues);
-    atLeast(path + ".maxHeartRate", s.maxHeartRate(), 1, issues);
-    if (s.plannedWorkSegments() < 1) issues.add(path + ".plannedWorkSegments must be >= 1");
-    if (s.finishedWorkSegments() < 0) issues.add(path + ".finishedWorkSegments must be >= 0");
-    ratio(path + ".fastAverageRatio", s.fastAverageRatio(), issues);
-    ratio(path + ".recoveryAverageRatio", s.recoveryAverageRatio(), issues);
-    if (s.adjustmentCount() < 0) issues.add(path + ".adjustmentCount must be >= 0");
-    if (!Objects.equals(s.completed(), trackingCompleted)) {
-      issues.add(path + ".completed must equal tracking.completed");
-    }
-    for (int i = 0; i < s.adjustments().size(); i++) {
-      IntervalAdjustment a = s.adjustments().get(i);
-      String at = path + ".adjustments[" + i + "]";
-      if (a.segmentIndex() < 0) issues.add(at + ".segmentIndex must be >= 0");
-      if (a.fromPace() != null) pace(at + ".fromPace", a.fromPace(), issues);
-      if (a.toPace() != null) pace(at + ".toPace", a.toPace(), issues);
-      if (i > 0 && a.at().isBefore(s.adjustments().get(i - 1).at())) {
-        issues.add(at + " must not be before the previous adjustment");
-      }
-    }
   }
 
   private void checkFatigueEvaluation(String path, FatigueEvaluation f, List<String> issues) {
@@ -615,9 +557,6 @@ public class RunPayloadValidator {
         if (t.endedAt() != null && t.endedAt().isBefore(start.startedAt())) {
           issues.add("payload.endedAt must be >= start.startedAt");
         }
-        if (t.intervalSummary() != null && start.kind() != RunKind.INTERVAL) {
-          issues.add("payload.intervalSummary is only for INTERVAL");
-        }
       }
       case ReportPayload p -> {
         Report r = p.value();
@@ -626,9 +565,6 @@ public class RunPayloadValidator {
         if (c != null
             && (c.weightKg() != start.weightKg() || c.weightSource() != start.weightSource())) {
           issues.add("payload.calories weightKg·weightSource must equal start");
-        }
-        if (start.kind() == RunKind.INTERVAL && r.inRangeTimeRatio() != null) {
-          issues.add("payload.inRangeTimeRatio must be null for INTERVAL");
         }
         TargetDistanceMeasurement m = r.targetDistanceMeasurement();
         if (m != null) {
@@ -683,14 +619,6 @@ public class RunPayloadValidator {
           "종료된 기록은 보충 항목만 바꿀 수 있어요.",
           Map.of("fields", changed.stream().sorted().toList()));
     }
-    if (groups.contains(SupplementGroup.HEART_RATE)
-        && changed.contains("intervals")
-        && !onlyHeartRateRatioChanged(before.intervals(), after.intervals())) {
-      throw conflict(
-          "TRACKING_FINALIZED",
-          "종료된 구간 기록은 심박 범위 비율만 바꿀 수 있어요.",
-          Map.of("fields", List.of("intervals")));
-    }
     for (SupplementGroup group : groups) {
       if (group.appendOnly()) {
         boolean cadence = group == SupplementGroup.CADENCE;
@@ -739,21 +667,6 @@ public class RunPayloadValidator {
     return signals == null
         ? List.of()
         : signals.stream().filter(signal -> signal.kind() != FatigueSignalKind.DRIFT).toList();
-  }
-
-  /** 007 심박 재계산: 구간 수·순서와 inHeartRateRangeRatio 밖의 값이 모두 같은지. */
-  private static boolean onlyHeartRateRatioChanged(
-      @Nullable List<Interval> before, @Nullable List<Interval> after) {
-    if (before == null || after == null || before.size() != after.size()) return false;
-    for (int i = 0; i < before.size(); i++) {
-      if (!before
-          .get(i)
-          .withInHeartRateRangeRatio(null)
-          .equals(after.get(i).withInHeartRateRangeRatio(null))) {
-        return false;
-      }
-    }
-    return true;
   }
 
   /**
