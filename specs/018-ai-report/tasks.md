@@ -192,7 +192,7 @@ Epic: S15P31E104-446
 
 ### Implementation for User Story 5
 
-- [ ] T081 [US5] 탈퇴 대기 계정 제외와 저장 직전 동의 재확인을 scheduler·worker에 추가. T077 통과 (server/src/main/java/com/learnrun/feedback/weekly/schedule/WeeklyTargetQuery.java, server/src/main/java/com/learnrun/feedback/weekly/application/WeeklyReportWorker.java)
+- [x] T081 [US5] 탈퇴 대기 계정 제외와 저장 직전 동의 재확인을 scheduler·worker에 추가. T077 통과 (server/src/main/java/com/learnrun/feedback/weekly/schedule/WeeklyTargetQuery.java, server/src/main/java/com/learnrun/feedback/weekly/application/WeeklyReportWorker.java)
 - [ ] T082 [US5] `WeeklyReportPurgeService`: 001 `ConsentWithdrawn`(커밋 뒤)을 받아 그 사용자 주간 요청 정리, `FeedbackRetentionJob` 매시 실행에 같은 조건 재훑기 연결. T078 통과 (server/src/main/java/com/learnrun/feedback/weekly/retention/WeeklyReportPurgeService.java, server/src/main/java/com/learnrun/feedback/retention/FeedbackRetentionJob.java)
 - [ ] T083 [US5] `AccountResetService.USER_TABLES`에 `weekly_report_review_links`는 trigger로 지워지므로 빼고 `weekly_report_requests`·`weekly_reports`를 참조 순서대로 추가. T079 통과 (server/src/main/java/com/learnrun/profile/AccountResetService.java)
 - [ ] T084 [US5] 목록 위 동의 안내: 010 `AiFeedbackConsentNotice` 재사용, 로컬 동의 상태 구독, 링크는 설정 > 개인정보·동의. T080 통과 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/weekly/WeeklyReportListScreen.kt, WeeklyReportListViewModel.kt)

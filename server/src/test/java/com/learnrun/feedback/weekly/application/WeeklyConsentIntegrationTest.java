@@ -197,6 +197,22 @@ class WeeklyConsentIntegrationTest extends EmbeddedPostgresIntegrationTest {
     assertEquals(0, fake.received().size());
   }
 
+  @Test
+  void 리포트를_만든_뒤_탈퇴를_요청하면_외부로_보내지_않는다() {
+    TestAccount account = createAccount();
+    fixture.threeRuns(account);
+    scheduler.runTick(MONDAY_0305);
+    deletionPending(account);
+
+    assertTrue(worker.runOnce());
+
+    Map<String, Object> request = fixture.request(account, 0);
+    assertEquals("NO_CONSENT", request.get("status"));
+    assertEquals(WeeklyConsentGate.DELETION_PENDING, request.get("failure_reason"));
+    assertNull(request.get("input_summary"));
+    assertEquals(0, fake.received().size());
+  }
+
   private void withdraw(TestAccount account, UUID consent, Instant observedAt) {
     consents.withdraw(
         account.userId(), consent, new ConsentWithdraw(UUID.randomUUID(), observedAt));
