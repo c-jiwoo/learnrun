@@ -97,7 +97,7 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 | distanceMeters, averagePaceSecPerKm | Meters, Pace? | 평균 페이스는 거리 0 또는 유효 이동 자료 없음이면 null. |
 | routePoints | List<RoutePoint> | `{seq:Int, at:Instant, latitude:Double, longitude:Double, altitudeMeters:Double?, accuracyMeters:Double}`. seq unique, 시각 정렬, 위도 ±90·경도 ±180, 정확도 ≥0. 샘플 간격·정밀도는 006 소유. |
 | splits, gapSplits | List<Split> | `{index:Int, distanceMeters:Meters, movingMs:Long, paceSecPerKm:Pace?}`. 1km 및 마지막 잔여 구간. GAP 미계산은 빈 목록. |
-| cadenceSamples | List<CadenceSample> | `{seq, at, spm:Double, source:PHONE/WATCH}`, spm ≥0. 권한 거절은 빈 목록, 0 측정과 구분한다. |
+| cadenceSamples | List<CadenceSample> | `{seq, at, spm:Double, source:PHONE/WATCH, estimated:Boolean=false}`, spm ≥0. estimated는 앱 계산값 표시이며 누락 시 false다. 권한 거절은 빈 목록, 0 측정과 구분한다. |
 | stepCount, caloriesKcal | Long?, Double? | ≥0, 계산 전 null. caloriesKcal는 칼로리 근거의 결과와 일치한다. |
 | pauses | List<Pause> | `{startedAt, endedAt:Instant?, kind:AUTO/MANUAL}`. 시간 역전 금지. 종료 기록의 열린 pause는 endedAt으로 닫는다. |
 | checkIn, perceivedExertion | CheckIn?, Int? | 체감 1~5. 무효 측정의 체감은 null. |
@@ -233,7 +233,7 @@ Key Entities의 `달리기 기록 식별·시작 조건`과 `달리기 기록`�
 
 서버는 outbox에서 여러 보충이 한 snapshot으로 합쳐질 수 있으므로 한 tracking 요청에 여러 묶음을 허용한다(S15P31E104-411). 각 묶음의 규칙을 모두 통과해야 요청 전체를 원자적으로 반영하고, 적용된 모든 묶음을 run에 남긴다. 한 묶음이라도 잘못되면 전체를 거절한다. 묶음 밖 필드 변경과 일회성 묶음의 두 번째 변경은 기존처럼 409다.
 
-013 심박 묶음은 Health Connect 값이 늦게 들어오므로(종료 직후·10분 뒤·다음 앱 실행) 기존 표본을 그대로 두고 새 표본만 더하는 변경을 여러 번 받는다. 기존 표본을 바꾸거나 지우면 409다. 같은 묶음의 `intervals`는 개수·순서와 `inHeartRateRangeRatio` 밖의 값이 그대로여야 하고, 다른 값이 바뀌면 409(`TRACKING_FINALIZED`)다. 단, 워치 값(`WATCH_LIVE`·`WATCH_RETRY`)이 1초 안에 들어온 `HEALTH_CONNECT` 표본은 그 값으로 대체할 수 있다(013 FR-020). 013 케이던스 묶음도 워치가 끊긴 동안 잰 값을 다시 연결될 때 보내므로 기존 표본을 그대로 두고 새 표본만 더하는 변경을 여러 번 받는다. 기존 표본을 바꾸거나 지우면 409다.
+013 심박 묶음은 Health Connect 값이 늦게 들어오므로(종료 직후·10분 뒤·다음 앱 실행) 기존 표본을 그대로 두고 새 표본만 더하는 변경을 여러 번 받는다. 기존 표본을 바꾸거나 지우면 409다. 같은 묶음의 `intervals`는 개수·순서와 `inHeartRateRangeRatio` 밖의 값이 그대로여야 하고, 다른 값이 바뀌면 409(`TRACKING_FINALIZED`)다. 단, 워치 값(`WATCH_LIVE`·`WATCH_RETRY`)이 1초 안에 들어온 `HEALTH_CONNECT` 표본은 그 값으로 대체할 수 있다(013 FR-020). 013 케이던스 묶음도 여러 번 보충할 수 있고 기존 실제 표본은 바꾸거나 지우면 409다. 예외로 `estimated=true`인 WATCH 표본은 이번 요청에서 새로 추가한 측정 시각 차이 5초 미만의 `estimated=false` WATCH 표본과 일대일로 대체할 수 있다. 기존 실측값은 대체에 재사용하지 않고 새 실측값 하나로 추정값 여러 개를 지울 수 없다. 동기화 충돌 병합에서도 실제 표본을 우선한다. 이 필드와 대체 검증을 지원하는 서버를 먼저 배포하고 phone·watch APK를 함께 갱신한다. 과거 기록의 출처를 역추정해 변경하지 않는다.
 
 008 피로 묶음의 최초 보충은 한 번만 받는다. 이후에는 기존 `fatigueEvaluation`과 심박 표본이 있는 경우에 한해 `hrLimitBpm`·`hrLimitSource`·`decouplingPct`·`driftDetected`·`overloadTotalMs` 및 DRIFT 신호의 재계산을 허용한다. 최초 평가의 나머지 필드와 FATIGUE·OVERLOAD 신호는 그대로여야 한다. 미판정(`evaluated=false`) 기록의 신호는 재계산으로 바꾸지 않는다. 심박 보충과 같은 요청이거나 심박 보충 ACK 뒤의 별도 요청이어도 같은 규칙을 적용한다. 재시도에서 확정 결과를 지우지 않는다. 다른 기기의 같은 run 수정 충돌은 원문을 로컬에 보존하고 최신 서버 값과 병합한다.
 
