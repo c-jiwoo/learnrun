@@ -28,6 +28,9 @@ final class ReportLexicon {
 
   private final String version;
   private final List<String> neutral;
+  private final List<String> neutralEndings;
+  private final int notContradictionWindow;
+  private final List<String> notContradictionMarkers;
   private final Map<ImprovementKind, List<String>> contradictions;
   private final Map<Claim, List<String>> goodClaims;
   private final List<String> intervalPaceWavering;
@@ -35,6 +38,9 @@ final class ReportLexicon {
   private ReportLexicon(JsonNode root) {
     this.version = root.get("version").asText();
     this.neutral = phrases(root.at("/shortfall/neutral"));
+    this.neutralEndings = phrases(root.at("/shortfall/neutralEndings"));
+    this.notContradictionWindow = root.at("/shortfall/notContradictionWindow").asInt();
+    this.notContradictionMarkers = phrases(root.at("/shortfall/notContradictionMarkers"));
     Map<ImprovementKind, List<String>> byKind = new EnumMap<>(ImprovementKind.class);
     root.at("/shortfall/contradictions")
         .fields()
@@ -71,6 +77,21 @@ final class ReportLexicon {
     return neutral;
   }
 
+  /** 중립 표현 뒤에 붙어 문장을 끝내는 어미(공백 없는 형태, 빈 문자열 포함). */
+  List<String> neutralEndings() {
+    return neutralEndings;
+  }
+
+  /** 반대 표현 뒤에서 부정·대조 표현을 찾는 글자 수. */
+  int notContradictionWindow() {
+    return notContradictionWindow;
+  }
+
+  /** 반대 표현 바로 뒤에 오면 반대 사실로 보지 않는 부정·대조 표현. */
+  List<String> notContradictionMarkers() {
+    return notContradictionMarkers;
+  }
+
   /** 이 고칠 점에서 "아쉬운 점" 칸에 나오면 반대 사실이 되는 표현. */
   List<String> contradictions(ImprovementKind kind) {
     return contradictions.getOrDefault(kind, List.of());
@@ -87,6 +108,6 @@ final class ReportLexicon {
   private static List<String> phrases(JsonNode node) {
     List<String> values = new ArrayList<>();
     node.forEach(item -> values.add(ActionLexicon.compact(item.asText())));
-    return List.copyOf(values);
+    return values.stream().distinct().toList();
   }
 }

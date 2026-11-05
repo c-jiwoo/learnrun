@@ -155,6 +155,36 @@ class ReportOutputValidatorTest {
   }
 
   @Test
+  void 중립_표현_뒤에_말이_이어지면_중립_문장이_아니다() {
+    FeedbackInput input = base().build();
+
+    assertPassed(validate(sections(GOOD, "초반엔 아쉬움이 없었지만 후반에 페이스가 흔들렸어요.", NEXT, null), input));
+    assertRejected(
+        validate(sections(GOOD, "이번엔 아쉬움이 없었네요.", NEXT, null), input), "SHORTFALL_MISMATCH");
+    assertRejected(
+        validate(sections(GOOD, "아쉬운 부분은 없었던 것 같아요!", NEXT, null), input), "SHORTFALL_MISMATCH");
+  }
+
+  @Test
+  void 반대_표현_뒤에_부정이나_대조가_오면_반대_사실이_아니다() {
+    FeedbackInput variation = base().build();
+    FeedbackInput fatigue = base().improvement(ImprovementKind.FATIGUE).build();
+
+    assertPassed(validate(sections(GOOD, "페이스를 고르게 유지하지 못했어요.", NEXT, null), variation));
+    assertPassed(validate(sections(GOOD, "페이스를 고르게 유지하는 게 어려웠어요.", NEXT, null), variation));
+    assertPassed(validate(sections(GOOD, "초반엔 힘들지 않았지만 후반에 지쳤어요.", NEXT, null), fatigue));
+    // 진짜 반대 사실은 그대로 걸린다.
+    assertRejected(
+        validate(sections(GOOD, "페이스가 흔들리지 않았어요.", NEXT, null), variation), "SHORTFALL_MISMATCH");
+    assertRejected(
+        validate(sections(GOOD, "페이스를 고르게 유지했어요.", NEXT, null), variation), "SHORTFALL_MISMATCH");
+    assertRejected(
+        validate(sections(GOOD, "끝까지 지치지 않았어요.", NEXT, null), fatigue), "SHORTFALL_MISMATCH");
+    assertRejected(
+        validate(sections(GOOD, "후반에도 힘들지 않았어요.", NEXT, null), fatigue), "SHORTFALL_MISMATCH");
+  }
+
+  @Test
   void 실패_run에_통과했어요는_FACT_MISMATCH다() {
     FeedbackInput input = base().passed(false).build();
 
