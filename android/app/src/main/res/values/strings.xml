@@ -42,7 +42,7 @@
     <string name="settings_item_measurement">실력 측정</string>
     <string name="settings_item_voice_guide">음성 안내</string>
     <string name="settings_item_run_reminder">러닝 알림</string>
-    <string name="settings_item_watch">갤럭시 워치 · Health Connect</string>
+    <string name="settings_item_watch">갤럭시 워치</string>
     <string name="settings_item_permission">권한</string>
     <string name="settings_item_battery">기록이 끊겨요</string>
     <string name="settings_item_consent">동의 관리</string>
@@ -51,11 +51,11 @@
     <!-- 설정 메인 프로필 카드와 행 설명·현재 값 -->
     <string name="settings_profile_place">%1$s · 스테이지 %2$d</string>
     <string name="settings_profile_xp">누적 %1$s XP</string>
-    <string name="settings_desc_goal">지금 스테이지 구성 기준</string>
+    <string name="settings_desc_goal">스테이지 구성 기준</string>
     <string name="settings_desc_voice_guide">1km마다 구간 페이스와 상태를 알려 줘요</string>
     <string name="settings_desc_run_reminder_off">꺼져 있어요. 켜면 고른 요일에 알려 드려요</string>
     <string name="settings_desc_run_reminder_on">고른 요일에 알려 드려요</string>
-    <string name="settings_desc_watch">워치 심박 기록 · Health Connect 심박·체중 읽기</string>
+    <string name="settings_desc_watch">워치 심박 · Health Connect 체중 읽기</string>
     <string name="settings_desc_battery">배터리 최적화에서 런런 빼기</string>
     <string name="settings_desc_consent">AI 피드백 · 개인화 학습</string>
     <string name="settings_value_goal">이어 달리는 시간 · %1$d분</string>

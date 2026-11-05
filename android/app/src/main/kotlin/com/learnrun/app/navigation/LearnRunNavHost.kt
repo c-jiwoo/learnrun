@@ -308,7 +308,7 @@ object NavigationTestTags {
 // runRequested: 진행 중 달리기나 이어 달리기 질문이 있으면 true. 그동안 다른 화면에 있으면 달리기 화면으로 보낸다.
 // openRunSignal: 진행 중 알림을 눌러 앱을 열 때마다 바뀌는 값. 바뀌었을 때 진행 중 달리기가 있으면 달리기 화면으로 간다.
 // voiceGuidance: 설정 메인의 음성 안내 스위치가 읽고 쓰는 기기 설정. 없으면 스위치는 화면 안 상태로만 바뀐다.
-// watchSettings: 설정 "갤럭시 워치 · Health Connect" 화면(013). 뒤로 가기 콜백을 받는다. 없으면 자리 표시 화면이다.
+// watchSettings: 설정 "갤럭시 워치" 화면(013, Health Connect 포함). 뒤로 가기 콜백을 받는다. 없으면 자리 표시 화면이다.
 // onboardingGraph: 002 온보딩 graph(앱은 LearnRunOnboardingGraph). 없으면(Hilt 없는 화면 뼈대 테스트) 자리 표시 화면이다.
 // onboardingCompleted: 002 OnboardingRepository.observeCompleted(). false면 홈·달리기·측정 시작을 온보딩으로 돌린다(T157).
 @Composable
