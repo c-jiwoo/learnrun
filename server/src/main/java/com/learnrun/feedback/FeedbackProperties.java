@@ -90,6 +90,9 @@ public record FeedbackProperties(
   /**
    * GMS 연결 값. baseUrl은 전체 POST endpoint이고 기본값은 GMS의 OpenAI Responses API 주소다(research R10). model은
    * 서버 환경 변수로 정하므로 비어 있는 것이 기본이다. apiKey는 환경 변수로만 받고 로그에 남기지 않는다.
+   *
+   * @param reasoningEffort 비어 있지 않으면 요청에 {@code reasoning.effort}로 넣는다(018 research R14, 예: low).
+   *     기본은 비워 모델 기본값을 쓴다.
    */
   public record Gms(
       @DefaultValue("https://gms.ssafy.io/gmsapi/api.openai.com/v1/responses") String baseUrl,
@@ -97,9 +100,11 @@ public record FeedbackProperties(
       @DefaultValue("") String apiKey,
       @DefaultValue("20s") Duration timeout,
       @DefaultValue("2") int concurrency,
-      @DefaultValue("1") int requestsPerSecond) {
+      @DefaultValue("1") int requestsPerSecond,
+      @DefaultValue("") String reasoningEffort) {
 
     public Gms {
+      reasoningEffort = reasoningEffort.strip();
       positive(timeout, "gms.timeout");
       between(concurrency, 1, Integer.MAX_VALUE, "gms.concurrency");
       between(requestsPerSecond, 1, Integer.MAX_VALUE, "gms.requests-per-second");
@@ -118,6 +123,8 @@ public record FeedbackProperties(
           + model
           + ", apiKey=***, timeout="
           + timeout
+          + ", reasoningEffort="
+          + reasoningEffort
           + "]";
     }
   }

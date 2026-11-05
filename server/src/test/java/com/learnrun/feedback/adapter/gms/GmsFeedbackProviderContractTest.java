@@ -88,7 +88,7 @@ class GmsFeedbackProviderContractTest extends FeedbackProviderContractTest {
 
   protected FeedbackProperties.Gms config(String endpoint) {
     return new FeedbackProperties.Gms(
-        endpoint, "test-model", "test-key", Duration.ofSeconds(20), 2, 1);
+        endpoint, "test-model", "test-key", Duration.ofSeconds(20), 2, 1, "");
   }
 
   protected String envelope(String content) {

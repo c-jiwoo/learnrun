@@ -109,6 +109,8 @@ learnrun:
       timeout: 20s
       concurrency: 2
       requests-per-second: 1
+      # 추론 강도(reasoning.effort). 비우면 보내지 않는다. 러닝 리포트 지연이 길 때 low로 켜 본다(018 research R14).
+      reasoning-effort: ${LEARNRUN_FEEDBACK_GMS_REASONING_EFFORT:}
     # 018 세 칸 러닝 리포트(specs/018-ai-report research R2·R14). 결과 화면 지연이 길면 칸당 길이를 60으로 줄인다.
     report:
       max-section-length: 90
