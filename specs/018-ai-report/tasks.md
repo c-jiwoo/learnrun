@@ -218,7 +218,7 @@ Epic: S15P31E104-446
 ### Implementation for User Story 6
 
 - [x] T090 [US6] `FeedbackSettingsService`·`FeedbackSettingsController`에 `weeklyGenerationEnabled`와 이력 `target` 추가, 주간 scheduler·worker가 호출 직전까지 확인. T087 통과 (server/src/main/java/com/learnrun/feedback/application/FeedbackSettingsService.java, server/src/main/java/com/learnrun/feedback/admin/FeedbackSettingsController.java)
-- [ ] T091 [US6] `FeedbackReviewService`에 `kind` 추출(주간은 `weekly_report_requests`에서 `GENERATED` 중 무작위, 추출 시점 AI 글·입력 요약 복사, `weekly_report_review_links`)과 주간 감춤 구현. T086 통과 (server/src/main/java/com/learnrun/feedback/admin/FeedbackReviewService.java, FeedbackReviewController.java)
+- [x] T091 [US6] `FeedbackReviewService`에 `kind` 추출(주간은 `weekly_report_requests`에서 `GENERATED` 중 무작위, 추출 시점 AI 글·입력 요약 복사, `weekly_report_review_links`)과 주간 감춤 구현. T086 통과 (server/src/main/java/com/learnrun/feedback/admin/FeedbackReviewService.java, FeedbackReviewController.java)
 - [ ] T092 [US6] `FeedbackRetentionJob` 90일 정리에 주간 요청 추가(`FeedbackPurgeService` 배치 규칙 재사용). T088 통과 (server/src/main/java/com/learnrun/feedback/retention/)
 - [ ] T093 [US6] 앱 `HIDDEN` 처리 구현. T089 통과 (android/core/data/src/main/kotlin/com/learnrun/core/data/weeklyreport/DefaultWeeklyReportRepository.kt, WeeklyReportDao.kt)
 
