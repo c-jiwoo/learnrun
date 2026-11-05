@@ -1,6 +1,9 @@
 package com.learnrun.app.records
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -11,6 +14,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import androidx.paging.PagingData
 import com.learnrun.app.navigation.LearnRunNavHost
+import com.learnrun.app.navigation.OpenWeeklyReportSignal
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.model.Id
@@ -26,6 +30,7 @@ import com.learnrun.core.fixtures.records.WeeklyReportScenarios
 import com.learnrun.feature.records.navigation.RecordsDestinations
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -38,6 +43,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 
+// 018 T069: 주간 리포트 알림 신호로 열면 그 주 상세로 가고 읽음이 남는다. Room에 없으면 단건 조회 뒤 보인다.
 // 018 T057: 기록 메인의 "주간 리포트" 줄에서 목록 → 상세 → 카드로 기록 상세까지 간다. 상세에 들어가면 읽음이 남는다.
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = android.app.Application::class)
@@ -80,6 +86,68 @@ class WeeklyReportNavigationTest {
         compose.runOnIdle {
             assertEquals(RecordsDestinations.DETAIL, nav.currentDestination?.route)
             assertEquals(worst.toString(), nav.currentBackStackEntry?.arguments?.getString(RecordsDestinations.RUN_ID))
+        }
+    }
+
+    @Test fun `notification signal opens the weekly detail and marks it read`() {
+        val week = WeeklyReportScenarios.WEEK
+        val reports = FakeWeeklyReportRepository(listOf(WeeklyReportScenarios.generate(WeeklyReportScenario.NORMAL, best, worst)))
+        lateinit var nav: NavHostController
+        var signal by mutableStateOf<OpenWeeklyReportSignal?>(null)
+        compose.setContent {
+            nav = rememberNavController()
+            LearnRunTheme {
+                LearnRunNavHost(
+                    navController = nav,
+                    stageAccountId = Id(UUID.randomUUID()),
+                    preRunClock = clock,
+                    records = records(),
+                    recordsWeekly = guides(),
+                    weeklyReports = reports,
+                    openWeeklyReportSignal = signal,
+                )
+            }
+        }
+        compose.runOnIdle { signal = OpenWeeklyReportSignal(week, 1) }
+
+        compose.runOnIdle {
+            assertEquals(RecordsDestinations.WEEKLY_DETAIL, nav.currentDestination?.route)
+            assertEquals(week.toString(), nav.currentBackStackEntry?.arguments?.getString(RecordsDestinations.WEEK_START))
+            assertTrue(reports.isRead(week))
+            assertEquals(emptyList<LocalDate>(), reports.refreshRequests)
+        }
+        compose.onNodeWithText("주간 목표 3/3 달성").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun `notification signal for a week not in Room refreshes it and then shows it`() {
+        val week = WeeklyReportScenarios.WEEK
+        val reports = FakeWeeklyReportRepository()
+        lateinit var nav: NavHostController
+        compose.setContent {
+            nav = rememberNavController()
+            LearnRunTheme {
+                LearnRunNavHost(
+                    navController = nav,
+                    stageAccountId = Id(UUID.randomUUID()),
+                    preRunClock = clock,
+                    records = records(),
+                    recordsWeekly = guides(),
+                    weeklyReports = reports,
+                    openWeeklyReportSignal = OpenWeeklyReportSignal(week, 1),
+                )
+            }
+        }
+
+        compose.runOnIdle {
+            assertEquals(RecordsDestinations.WEEKLY_DETAIL, nav.currentDestination?.route)
+            assertEquals(listOf(week), reports.refreshRequests)
+            assertFalse(reports.isRead(week))
+        }
+        compose.runOnIdle { reports.put(WeeklyReportScenarios.generate(WeeklyReportScenario.NORMAL, best, worst)) }
+        compose.onNodeWithText("주간 목표 3/3 달성").performScrollTo().assertIsDisplayed()
+        compose.runOnIdle {
+            assertTrue(reports.isRead(week))
+            assertEquals(listOf(week), reports.refreshRequests)
         }
     }
 
