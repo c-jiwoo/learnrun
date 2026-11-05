@@ -40,7 +40,7 @@ import org.robolectric.annotation.Config
 import java.time.Duration
 import java.time.Instant
 
-// T063: 지표별 차트 세로 쌓기·한 차트에 한 지표, 20분 지점 탭 → 커서와 모든 지표 값, 인터벌·맞바람 띠, 고도 없음 "없음",
+// T063: 지표별 차트 세로 쌓기·한 차트에 한 지표, 20분 지점 탭 → 커서와 모든 지표 값, 맞바람 띠, 고도 없음 "없음",
 // 심박을 나중에 채우면 빈 구간이 채워짐(FR-022~FR-027).
 // 같은 내용의 기기 테스트는 androidTest/MetricDetailScreenTest.kt이고, 에뮬레이터가 없어 여기 Robolectric으로 돌린다.
 @RunWith(RobolectricTestRunner::class)

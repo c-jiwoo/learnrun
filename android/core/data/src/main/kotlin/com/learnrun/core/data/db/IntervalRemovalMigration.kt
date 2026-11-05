@@ -52,6 +52,11 @@ internal object IntervalRemoval {
             "UPDATE xp_awards SET lines = REPLACE(lines, 'INTERVAL_COMPLETE', 'MAINTENANCE_COMPLETE') WHERE lines LIKE '%INTERVAL_COMPLETE%'",
         )
         db.execSQL("UPDATE reminder_logs SET run_kind_shown = 'MAINTENANCE' WHERE run_kind_shown = 'INTERVAL'")
+        // 018 주간 리포트 짚어보기 카드(서버 JSON 그대로). 판정·거리는 두고 종류만 바꾼다. revision은 그대로 둬서 서버 V43이 올린 값을 받는다.
+        db.execSQL(
+            "UPDATE weekly_reports SET picks = REPLACE(picks, '\"kind\":\"INTERVAL\"', '\"kind\":\"MAINTENANCE\"') " +
+                "WHERE picks LIKE '%\"kind\":\"INTERVAL\"%'",
+        )
     }
 
     private fun ids(

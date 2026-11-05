@@ -68,7 +68,6 @@ class VoiceGuidanceIntegrationTest {
         val registry =
             InMemoryPhraseRegistry().apply {
                 TrackingPhrases.registerTo(this)
-                register("interval.switch", "이제 빠르게 달려요", CoachChannel.VOICE)
                 register(TrackingPhrases.FATIGUE_OVERLOAD, "속도를 조금 줄여요", CoachChannel.VOICE)
             }
         lateinit var harness: EngineHarness

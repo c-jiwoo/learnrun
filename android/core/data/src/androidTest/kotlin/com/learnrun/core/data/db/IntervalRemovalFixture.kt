@@ -13,6 +13,9 @@ internal object IntervalRemovalFixture {
     const val RUN = "00000000-0000-0000-0000-0000000000a1"
     const val OTHER_RUN = "00000000-0000-0000-0000-0000000000a2"
     private const val STARTED_AT = 1_793_588_400_000L
+    private const val WEEKLY_PICKS_V21 =
+        """[{"role":"BEST","runId":"$RUN","localDate":"2026-10-28","kind":"INTERVAL","distanceMeters":3100.0,"verdict":"PASSED"},""" +
+            """{"role":"WORST","runId":"$OTHER_RUN","localDate":"2026-10-30","kind":"CHALLENGE","distanceMeters":4000.0,"verdict":"FAILED"}]"""
 
     fun insertVersion21(db: SupportSQLiteDatabase) {
         run(db, RUN, "INTERVAL")
@@ -69,6 +72,20 @@ internal object IntervalRemovalFixture {
                 "local_date" to "2026-11-03",
                 "outcome" to "POSTED",
                 "run_kind_shown" to "INTERVAL",
+            ),
+        )
+        insert(
+            db,
+            "weekly_reports",
+            mapOf(
+                "week_start" to "2026-10-26",
+                "summary" to "{}",
+                "picks" to WEEKLY_PICKS_V21,
+                "ai_status" to "PENDING",
+                "aggregated_at" to "0",
+                "has_later_runs" to "0",
+                "revision" to "3",
+                "updated_at" to "0",
             ),
         )
         insert(
@@ -133,6 +150,9 @@ internal object IntervalRemovalFixture {
         assertEquals("""["MAINTENANCE","MAINTENANCE","CHALLENGE"]""", text(db, "SELECT slot_kinds FROM weekly_run_guides"))
         assertEquals("MAINTENANCE", text(db, "SELECT selection_kind FROM prerun_drafts"))
         assertEquals("MAINTENANCE", text(db, "SELECT run_kind_shown FROM reminder_logs"))
+        // 주간 리포트 카드는 종류만 바뀌고 판정·revision은 그대로다.
+        assertEquals(WEEKLY_PICKS_V21.replace("\"INTERVAL\"", "\"MAINTENANCE\""), text(db, "SELECT picks FROM weekly_reports"))
+        assertEquals("3", text(db, "SELECT revision FROM weekly_reports"))
         val tracking = JSONObject(text(db, "SELECT payload FROM outbox WHERE mutation_id = 'm-1'")!!)
         assertFalse(tracking.has("intervals"))
         assertFalse(tracking.has("intervalSummary"))
