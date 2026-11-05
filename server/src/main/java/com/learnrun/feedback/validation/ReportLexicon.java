@@ -33,7 +33,6 @@ final class ReportLexicon {
   private final List<String> notContradictionMarkers;
   private final Map<ImprovementKind, List<String>> contradictions;
   private final Map<Claim, List<String>> goodClaims;
-  private final List<String> intervalPaceWavering;
 
   private ReportLexicon(JsonNode root) {
     this.version = root.get("version").asText();
@@ -54,7 +53,6 @@ final class ReportLexicon {
         .forEachRemaining(
             entry -> claims.put(Claim.valueOf(entry.getKey()), phrases(entry.getValue())));
     this.goodClaims = Map.copyOf(claims);
-    this.intervalPaceWavering = phrases(root.at("/intervalPaceWavering"));
   }
 
   static ReportLexicon load(ObjectMapper objectMapper) {
@@ -99,10 +97,6 @@ final class ReportLexicon {
 
   Map<Claim, List<String>> goodClaims() {
     return goodClaims;
-  }
-
-  List<String> intervalPaceWavering() {
-    return intervalPaceWavering;
   }
 
   private static List<String> phrases(JsonNode node) {

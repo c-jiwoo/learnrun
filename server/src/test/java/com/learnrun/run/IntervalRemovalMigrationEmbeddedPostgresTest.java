@@ -16,14 +16,14 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * V42 인터벌 러닝 제거(2026-11-05, 007 T050). V41까지 저장한 인터벌 run·XP·주간 안내·알림 기록을 유지 달리기로 바꾸고, 기록 값과 받은 XP
+ * V43 인터벌 러닝 제거(2026-11-05, 007 T050). V42까지 저장한 인터벌 run·XP·주간 안내·알림 기록을 유지 달리기로 바꾸고, 기록 값과 받은 XP
  * 양·완료 수는 그대로 두며, 인터벌 값은 지운다.
  */
 class IntervalRemovalMigrationEmbeddedPostgresTest {
   @Test
-  void V41의_인터벌_기록은_유지_달리기로_바뀌고_인터벌_값만_빠진다() throws Exception {
+  void V42까지의_인터벌_기록은_유지_달리기로_바뀌고_인터벌_값만_빠진다() throws Exception {
     DataSource db = EmbeddedPostgresSupport.newDatabase();
-    EmbeddedPostgresSupport.flyway(db, "41").migrate();
+    EmbeddedPostgresSupport.flyway(db, "42").migrate();
     JdbcTemplate jdbc = new JdbcTemplate(db);
     UUID user = insertUser(jdbc);
     UUID interval = UUID.randomUUID();
@@ -92,7 +92,7 @@ class IntervalRemovalMigrationEmbeddedPostgresTest {
 
     var result = EmbeddedPostgresSupport.flyway(db).migrate();
 
-    assertTrue(result.migrations.stream().anyMatch(it -> it.version.equals("42")));
+    assertTrue(result.migrations.stream().anyMatch(it -> it.version.equals("43")));
     assertEquals(
         "MAINTENANCE",
         jdbc.queryForObject("SELECT kind FROM runs WHERE id = ?", String.class, interval));

@@ -11,9 +11,8 @@ import org.springframework.lang.Nullable;
  * 칭찬은 운영자 표본 점검(US6)으로 본다.
  *
  * <ul>
- *   <li>PASSED: {@code passed} 또는 {@code intervalPassed}가 true
- *   <li>COMPLETED: 통과했거나 {@code intervalCompleted}가 true이거나 목표 거리·시간을 채웠다(GPS 오차로 1% 모자란 것까지). 측정
- *       run은 유효 측정일 때만 피드백을 만들므로 완주로 본다
+ *   <li>PASSED: {@code passed}가 true
+ *   <li>COMPLETED: 통과했거나 목표 거리·시간을 채웠다(GPS 오차로 1% 모자란 것까지). 측정 run은 유효 측정일 때만 피드백을 만들므로 완주로 본다
  *   <li>CHECK_IN: {@code checkIn}이 있다
  *   <li>IN_RANGE: {@code inRangeTimeRatio}가 있다
  * </ul>
@@ -54,17 +53,14 @@ final class GoodFactCheck implements SectionCheck {
     return switch (claim) {
       case PASSED -> passed(input);
       case COMPLETED ->
-          passed(input)
-              || Boolean.TRUE.equals(input.intervalCompleted())
-              || input.runKind() == RunKind.ASSESSMENT
-              || goalReached(input);
+          passed(input) || input.runKind() == RunKind.ASSESSMENT || goalReached(input);
       case CHECK_IN -> input.checkIn() != null;
       case IN_RANGE -> input.inRangeTimeRatio() != null;
     };
   }
 
   private static boolean passed(FeedbackInput input) {
-    return Boolean.TRUE.equals(input.passed()) || Boolean.TRUE.equals(input.intervalPassed());
+    return Boolean.TRUE.equals(input.passed());
   }
 
   private static boolean goalReached(FeedbackInput input) {
