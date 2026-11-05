@@ -12,6 +12,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param promptVersion 활성 프롬프트 템플릿({@code feedback/prompts/{버전}/}). 요청마다 이 값을 남긴다(research R5).
  * @param displayDeadline 서버 생성 지연 기준. 보조 지표 displayOnResult에만 쓴다. 결과 화면 표시 한도는 앱이 센다.
  * @param maxAttempts 외부 호출 시도 수(재시도 1회면 2). V24 {@code attempts} 범위에 맞춰 1~2다.
+ * @param report 018 세 칸 러닝 리포트 설정.
  */
 @ConfigurationProperties("learnrun.feedback")
 public record FeedbackProperties(
@@ -22,7 +23,8 @@ public record FeedbackProperties(
     @DefaultValue Worker worker,
     @DefaultValue Retention retention,
     @DefaultValue Fake fake,
-    @DefaultValue Gms gms) {
+    @DefaultValue Gms gms,
+    @DefaultValue Report report) {
 
   public FeedbackProperties {
     positive(displayDeadline, "display-deadline");
@@ -73,6 +75,17 @@ public record FeedbackProperties(
    */
   public record Fake(
       @DefaultValue("") String script, @DefaultValue("false") boolean recordPrompts) {}
+
+  /**
+   * 018 세 칸 러닝 리포트(specs/018-ai-report research R2·R14).
+   *
+   * @param maxSectionLength 칸당 최대 길이(code point). 지연이 길면 60으로 줄인다(research R14).
+   */
+  public record Report(@DefaultValue("90") int maxSectionLength) {
+    public Report {
+      between(maxSectionLength, 1, Integer.MAX_VALUE, "report.max-section-length");
+    }
+  }
 
   /**
    * GMS 연결 값. baseUrl은 전체 POST endpoint이고 기본값은 GMS의 OpenAI Responses API 주소다(research R10). model은
