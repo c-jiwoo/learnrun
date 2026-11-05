@@ -69,7 +69,6 @@ import com.learnrun.feature.friends.add.AddFriendRoute
 import com.learnrun.feature.friends.blocks.BlockedPeersRoute
 import com.learnrun.feature.friends.home.FriendsHomeRoute
 import com.learnrun.feature.friends.settings.FriendSettingsRoute
-import com.learnrun.feature.records.RecordsRewardSource
 import com.learnrun.feature.report.ResultRoute
 import com.learnrun.feature.report.ResultScreenSlots
 import com.learnrun.feature.report.UpdatePerceivedExertionUseCase
@@ -79,7 +78,6 @@ import com.learnrun.feature.tracking.engine.ActiveRunSessionHolder
 import com.learnrun.feature.tracking.engine.RunSessionControllerImpl
 import com.learnrun.feature.tracking.service.RunNotification
 import com.learnrun.feature.tracking.settings.VoiceGuidanceSettings
-import com.learnrun.feature.tracking.settings.VoiceGuidanceSettingsRoute
 import com.learnrun.feature.tracking.ui.RunRoute
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -164,9 +162,6 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var resultSeen: Optional<ResultSeenRepository>
-
-    @Inject
-    lateinit var recordsRewards: Optional<RecordsRewardSource>
 
     @Inject
     lateinit var recordsWeekly: WeeklyRunGuideRepository
@@ -261,7 +256,6 @@ class MainActivity : ComponentActivity() {
                                 albumCards = albumCards,
                                 resultSeen = resultSeen.orElse(null),
                                 recordsWeekly = recordsWeekly,
-                                recordsRewards = recordsRewards.orElse(null),
                                 updateRecordRpe = { runId, level -> updateRecordRpe(runId, level) },
                                 runScreen = { onFinished ->
                                     RunRoute(
@@ -291,7 +285,6 @@ class MainActivity : ComponentActivity() {
                                 // 009 지표 그래프. runId는 nav 인자라 hiltViewModel의 SavedStateHandle로 들어간다.
                                 metricsScreen = { _, onBack -> MetricDetailRoute(viewModel = hiltViewModel(), onBack = onBack) },
                                 assessmentRouteMap = { runId, mapModifier -> RecordedRouteMap(runs, runId, mapModifier) },
-                                voiceGuideSettings = { onBack -> VoiceGuidanceSettingsRoute(voiceGuidance, onBack = onBack) },
                                 voiceGuidance = voiceGuidance,
                                 homeTopBar = { HomeEngagementBarRoute(viewModel = hiltViewModel()) },
                                 homeBottomCard = {
@@ -321,7 +314,13 @@ class MainActivity : ComponentActivity() {
                                 featureFlags = featureFlags,
                                 friends =
                                     FriendsScreens(
-                                        home = { onAddFriend -> FriendsHomeRoute(viewModel = hiltViewModel(), onAddFriend = onAddFriend) },
+                                        home = { onAddFriend, onOpenSettings ->
+                                            FriendsHomeRoute(
+                                                viewModel = hiltViewModel(),
+                                                onAddFriend = onAddFriend,
+                                                onOpenSettings = onOpenSettings,
+                                            )
+                                        },
                                         add = { onBack -> AddFriendRoute(viewModel = hiltViewModel(), onBack = onBack) },
                                         settings = { onBack, onOpenBlocks ->
                                             FriendSettingsRoute(viewModel = hiltViewModel(), onBack = onBack, onOpenBlocks = onOpenBlocks)

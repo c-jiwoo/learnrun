@@ -146,16 +146,6 @@ class NavigationShellTest {
     }
 
     @Test
-    fun `MVP2 플래그를 켜면 친구 설정 그룹이 마지막에 붙는다`() {
-        setShell(flags = AppFeatureFlags(friendsEnabled = true))
-
-        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.SETTINGS)).performClick()
-
-        assertEquals(string(R.string.settings_group_friends), settingsGroupTitles().last())
-        assertEquals(7, settingsGroupTitles().size)
-    }
-
-    @Test
     fun `설정 항목을 누르면 app 모듈 route로 해당 자리로 이동한다`() {
         setShell()
 

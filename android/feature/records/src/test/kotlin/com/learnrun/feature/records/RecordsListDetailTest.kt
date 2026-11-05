@@ -21,7 +21,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.learnrun.core.designsystem.theme.LearnRunTheme
-import com.learnrun.core.domain.assessment.PendingAssessment
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.JudgementStatus
@@ -218,7 +217,6 @@ class RecordsListDetailTest {
 
     @Test
     fun `EMPTY_BEFORE_ASSESSMENT shows plain records title without start guide`() {
-        val pending = PendingAssessment.AwaitingResult(detailOf(fixture()).runId)
         var entry by mutableStateOf(RecordsEntry(StageReadiness.NEEDS_ONBOARDING))
         val pages = MutableStateFlow(PagingData.empty<com.learnrun.core.domain.records.RecordListItem>())
         compose.setContent {
@@ -229,8 +227,8 @@ class RecordsListDetailTest {
         listOf(
             RecordsEntry(StageReadiness.NEEDS_ONBOARDING),
             RecordsEntry(StageReadiness.NEEDS_FIRST_ASSESSMENT),
-            RecordsEntry(StageReadiness.NEEDS_LADDER_SELECTION, pending),
-            RecordsEntry(StageReadiness.READY, pending, canReassess = true),
+            RecordsEntry(StageReadiness.NEEDS_LADDER_SELECTION),
+            RecordsEntry(StageReadiness.READY),
         ).forEach { state ->
             compose.runOnIdle { entry = state }
             compose.onNodeWithText("기록").assertIsDisplayed()
@@ -248,7 +246,7 @@ class RecordsListDetailTest {
         compose.setContent {
             LearnRunTheme(darkTheme = false) {
                 RecordsListScreen(
-                    RecordsListState(RecordsEntry(StageReadiness.READY, canReassess = true)),
+                    RecordsListState(RecordsEntry(StageReadiness.READY)),
                     flowOf(PagingData.from(rows)).collectAsLazyPagingItems(),
                     {},
                 )
@@ -295,20 +293,16 @@ class RecordsListDetailTest {
     }
 
     @Test
-    fun `REWARD_HEADER displays actual four of three and optional reward absence`() {
-        var header by mutableStateOf(RecordsHeaderState(4, 3, RecordsRewards(RecordsScenarios.OWNER, 1_240, 3, 5)))
+    fun `REWARD_HEADER displays actual four of three and missing weekly guide`() {
+        var header by mutableStateOf(RecordsHeaderState(4, 3))
         compose.setContent { LearnRunTheme(darkTheme = false) { RecordsHeader(header) } }
         compose.onNodeWithText("4/3").assertIsDisplayed()
         compose.onNodeWithText("이번 주 완료").assertIsDisplayed()
-        compose.onNodeWithText("1,240").assertIsDisplayed()
-        compose.onNodeWithText("누적 XP").assertIsDisplayed()
-        compose.onNodeWithText("3주").assertIsDisplayed()
-        compose.onNodeWithText("연속 · 최고 5주").assertIsDisplayed()
-        compose.runOnIdle { header = header.copy(rewards = null) }
-        compose.onNodeWithText("1,240").assertDoesNotExist()
-        compose.onAllNodesWithText("정보 없음").assertCountEquals(2)
-        compose.onNodeWithText("연속 · 최고 정보 없음").assertIsDisplayed()
-        compose.onNodeWithText("4/3").assertIsDisplayed()
+        // 누적 XP·연속 칸은 홈 상단과 겹쳐 기록 탭에서 뺐다.
+        compose.onNodeWithText("누적 XP").assertDoesNotExist()
+        compose.runOnIdle { header = RecordsHeaderState() }
+        compose.onNodeWithText("4/3").assertDoesNotExist()
+        compose.onNodeWithText("정보 없음").assertIsDisplayed()
     }
 
     @Test
