@@ -48,12 +48,12 @@ class RunStartFieldsTest {
     fun tearDown() = account.close()
 
     @Test
-    fun `종류 방식 자동 일시정지와 휴대폰 위치 조합을 Room에서 복원한다`() =
+    fun `종류 방식과 휴대폰 위치 조합을 Room에서 복원한다`() =
         runTest {
             for (kind in RunKind.entries) {
                 for (mode in RunMode.entries) {
                     if (mode == RunMode.WATCH && kind == RunKind.ASSESSMENT) continue
-                    for (autoPause in listOf(false, true)) {
+                    run {
                         val positions = if (mode == RunMode.PHONE) PhonePosition.entries.toList() else listOf(null)
                         for (position in positions) {
                             val id = ids.newId()
@@ -77,19 +77,16 @@ class RunStartFieldsTest {
                                 base.copy(
                                     mode = mode,
                                     phonePosition = position,
-                                    autoPause = autoPause,
                                     checkIn = checkIn,
                                     weather = weather,
-                                    startSnapshot = requireNotNull(base.startSnapshot).copy(autoPause = autoPause),
                                 )
 
                             val result = runs.start(request)
-                            assertTrue("$kind/$mode/$autoPause/$position: $result", result is DomainResult.Success)
+                            assertTrue("$kind/$mode/$position: $result", result is DomainResult.Success)
                             val saved = requireNotNull(runs.observe(id).first())
                             assertEquals(kind, saved.kind)
                             assertEquals(mode, saved.mode)
                             assertEquals(position, saved.phonePosition)
-                            assertEquals(autoPause, saved.start.autoPause)
                             assertEquals(weather, saved.tracking.weather)
                             if (checkIn == null) {
                                 assertNull(saved.checkIn)

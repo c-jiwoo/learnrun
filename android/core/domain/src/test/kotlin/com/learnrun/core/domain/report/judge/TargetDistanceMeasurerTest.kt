@@ -114,7 +114,7 @@ class TargetDistanceMeasurerTest {
                 repeat(7) { point(110 + it * 10) }
                 run(800)
             }
-        val pauses = listOf(Pause(at(105.0), at(165.0), PauseKind.AUTO))
+        val pauses = listOf(Pause(at(105.0), at(165.0), PauseKind.MANUAL))
         val segments = listOf(segment(TrackSegmentKind.STOPPED_EXCLUDED, 150.0, 175.0))
 
         val record = measurer.measure(startedAt, points, pauses, segments, 1_000.0)!!
@@ -132,7 +132,7 @@ class TargetDistanceMeasurerTest {
                 run(800)
             }
         // 110~150초 점 5개(150m)는 일시정지 안이다.
-        val pauses = listOf(Pause(at(105.0), at(155.0), PauseKind.AUTO))
+        val pauses = listOf(Pause(at(105.0), at(155.0), PauseKind.MANUAL))
 
         val record = measurer.measure(startedAt, points, pauses, emptyList(), 1_000.0)!!
 

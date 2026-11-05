@@ -10,7 +10,7 @@
     "ruleVersions": {
       "tracking": "tracking-2"
     },
-    "initialDataHash": "06d595840fe9aab8149e38485723304ef58ffa3ddace94a76cab1382f4b09ac7"
+    "initialDataHash": "f9cc29c846728fa4704158da6ca84dcbf9eb94aa9c3ec75a9f16a860c6140f16"
   },
   "initialData": {
     "profile": {
@@ -39,7 +39,6 @@
           "birthYear": 1995,
           "defaultRunMode": "PHONE",
           "defaultPhonePosition": "POCKET",
-          "autoPause": true,
           "notificationTime": null,
           "notificationDays": [],
           "friendNotificationPublic": false
@@ -87,8 +86,7 @@
         "phonePosition": null,
         "checkIn": null,
         "aiConsentId": null,
-        "trainingConsentId": null,
-        "autoPause": true
+        "trainingConsentId": null
       },
       "policyInput": null
     },

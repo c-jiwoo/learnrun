@@ -162,7 +162,6 @@ private fun RunStartSnapshot.toColumns() =
         weightSource = weightSource,
         aiConsentId = aiConsentId?.toString(),
         trainingConsentId = trainingConsentId?.toString(),
-        autoPause = autoPause,
     )
 
 private fun RunStartColumns.toDomain(runId: Id) =
@@ -183,7 +182,6 @@ private fun RunStartColumns.toDomain(runId: Id) =
         weightSource = weightSource,
         aiConsentId = aiConsentId?.toId(),
         trainingConsentId = trainingConsentId?.toId(),
-        autoPause = autoPause,
     )
 
 private fun Tracking.toColumns() =

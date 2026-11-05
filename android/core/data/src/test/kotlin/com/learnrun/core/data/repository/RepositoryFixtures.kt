@@ -46,7 +46,6 @@ object RepositoryFixtures {
             mode = RunMode.PHONE,
             phonePosition = PhonePosition.ARMBAND,
             checkIn = CheckInInput(pain = false, painAreas = emptyList(), fatigue = 2, recordedAt = startedAt.minusSeconds(60)),
-            autoPause = true,
             startedAt = startedAt,
             startSnapshot = if (withSnapshot) RunFixtures.startSnapshot(snapshotRunId, RunKind.MAINTENANCE, startedAt) else null,
         )

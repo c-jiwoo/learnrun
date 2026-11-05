@@ -41,7 +41,6 @@ data class RunModeOption(
 data class RunModeSummary(
     val mode: RunMode,
     val phonePosition: PhonePosition?,
-    val autoPause: Boolean,
     val expanded: Boolean,
 )
 

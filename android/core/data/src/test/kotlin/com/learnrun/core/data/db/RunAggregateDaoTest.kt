@@ -75,7 +75,6 @@ class RunAggregateDaoTest {
                     .phraseKey,
             )
             assertEquals(true, stored.run.tracking.completed)
-            assertEquals(true, stored.run.start.autoPause)
         }
 
     @Test
@@ -96,7 +95,6 @@ class RunAggregateDaoTest {
             assertNull(freshBack.tracking.heartRateSamples)
             assertNull(freshBack.report)
             assertNull(freshBack.checkIn)
-            assertNull(freshBack.start.autoPause)
             assertNull(freshBack.goalSnapshot.goal)
 
             val emptiedBack = runDao.getAggregate(emptied.id.toString())!!.toDomain()

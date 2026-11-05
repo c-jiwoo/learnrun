@@ -201,7 +201,6 @@ class ExpiredRunCleanupTest {
             state = RunSessionState.RUNNING,
             pauseKind = null,
             pausedAt = null,
-            autoPauseEnabled = true,
             startedAt = RunFixtures.START,
             startElapsedNanos = 0,
             bootCount = 1,
