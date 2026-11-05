@@ -40,6 +40,15 @@ class FakeRecordsDependencies(
     val feedback = FakeRecordsFeedbackRepository(fixture.feedback)
     val rewards = FakeRecordsRewards(fixture.rewardSummary, fixture.xpEntries)
     val navigation = FakeRecordsNavigation()
+
+    /** 018 주간 리포트. 카드는 표본의 첫 run·마지막 run을 가리킨다. 표본 run이 없으면 비어 있다. */
+    val weeklyReports =
+        FakeWeeklyReportRepository(
+            fixture.foundation.runs
+                .takeIf { it.isNotEmpty() }
+                ?.let { runs -> WeeklyReportScenarios.all(best = runs.first().id, worst = runs.last().id) }
+                .orEmpty(),
+        )
 }
 
 class FakeRecordsWeeklyGuideRepository(

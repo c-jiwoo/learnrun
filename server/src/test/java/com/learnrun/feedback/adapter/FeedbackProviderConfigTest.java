@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnrun.feedback.FeedbackProperties;
@@ -16,6 +18,7 @@ import com.learnrun.feedback.port.ProviderOutcome;
 import com.learnrun.feedback.port.ProviderRequest;
 import com.learnrun.feedback.port.RenderedPrompt;
 import com.learnrun.feedback.port.ResponseFormat;
+import com.learnrun.feedback.weekly.WeeklyReportProperties;
 import com.learnrun.support.TestObjectMapper;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -121,6 +124,31 @@ class FeedbackProviderConfigTest {
   }
 
   @Test
+  void 주간_provider는_fake면_러닝_리포트와_같은_fake를_쓴다() {
+    runner.run(
+        context ->
+            assertSame(
+                context.getBean("feedbackProvider"), context.getBean("weeklyReportProvider")));
+  }
+
+  @Test
+  void 주간_provider는_gms면_limiter를_나눈_별도_gms_인스턴스다() {
+    runner
+        .withPropertyValues(
+            "learnrun.feedback.provider=gms",
+            "learnrun.feedback.gms.base-url=https://gms.example",
+            "learnrun.feedback.gms.model=model",
+            "learnrun.feedback.gms.api-key=key")
+        .run(
+            context -> {
+              Object weekly = context.getBean("weeklyReportProvider");
+              assertInstanceOf(GmsFeedbackProvider.class, weekly);
+              assertNotSame(context.getBean("feedbackProvider"), weekly);
+              assertInstanceOf(GmsFeedbackProvider.class, context.getBean(FeedbackProvider.class));
+            });
+  }
+
+  @Test
   void 모르는_provider면_기동하지_않는다() {
     runner
         .withPropertyValues("learnrun.feedback.provider=openai")
@@ -171,7 +199,7 @@ class FeedbackProviderConfigTest {
   }
 
   @Configuration(proxyBeanMethods = false)
-  @EnableConfigurationProperties(FeedbackProperties.class)
+  @EnableConfigurationProperties({FeedbackProperties.class, WeeklyReportProperties.class})
   static class TestConfig {
     @Bean
     ObjectMapper objectMapper() {

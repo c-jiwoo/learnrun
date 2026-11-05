@@ -4,6 +4,7 @@ import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.GoalChangeReservation
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.Sex
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.port.AuthRepository
 import com.learnrun.core.domain.port.DataResetReceipt
@@ -21,6 +22,7 @@ import com.learnrun.core.domain.port.SyncPhase
 import com.learnrun.core.domain.port.SyncReason
 import com.learnrun.core.domain.port.SyncStatus
 import com.learnrun.core.domain.port.UnsyncedPolicy
+import com.learnrun.feature.foundation.signup.BodyError
 import com.learnrun.feature.foundation.signup.NicknameError
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -98,6 +100,108 @@ class AccountViewModelTest {
         vm.saveNickname()
         assertEquals(listOf(ProfilePatch(nickname = Patch.Set("새 이름"))), profiles.patches)
         assertTrue(vm.state.value.nicknameSaved)
+    }
+
+    private val bodySaves = mutableListOf<ProfileBodyChange>()
+    private var bodyResult: DomainResult<Unit> = DomainResult.Success(Unit)
+
+    private fun bodyViewModel() =
+        AccountViewModel(auth, profiles, sync, account) { change ->
+            bodySaves += change
+            bodyResult
+        }
+
+    private val savedBody =
+        AccountSnapshot(
+            weight = ProfileWeight(kg = 62.5, recordedOn = LocalDate.of(2026, 10, 18), fromHealthConnect = false),
+            heightCm = 170.0,
+            sex = Sex.FEMALE,
+        )
+
+    @Test
+    fun `개인 정보 칸은 계정에 저장된 체중·키·성별로 채운다`() {
+        val vm = bodyViewModel()
+
+        account.value = savedBody
+
+        assertEquals(ProfileBodyForm(weightKg = "62.5", heightCm = "170", sex = Sex.FEMALE), vm.state.value.body)
+    }
+
+    @Test
+    fun `개인 정보는 저장된 값과 다른 칸만 저장한다`() {
+        account.value = savedBody
+        val vm = bodyViewModel()
+
+        vm.onWeightChange("61.0")
+        vm.onSexChange(Sex.UNSPECIFIED)
+        vm.saveBody()
+
+        assertEquals(listOf(ProfileBodyChange(weightKg = 61.0, sex = Patch.Set(Sex.UNSPECIFIED))), bodySaves)
+        assertTrue(vm.state.value.bodySaved)
+    }
+
+    @Test
+    fun `키를 비우면 지우고, 체중을 비우면 체중은 그대로 둔다`() {
+        account.value = savedBody
+        val vm = bodyViewModel()
+
+        vm.onWeightChange("")
+        vm.onHeightChange("")
+        vm.saveBody()
+
+        assertEquals(listOf(ProfileBodyChange(heightCm = Patch.Set(null))), bodySaves)
+    }
+
+    @Test
+    fun `범위 밖 키는 저장하지 않고 오류를 보인다`() {
+        account.value = savedBody
+        val vm = bodyViewModel()
+
+        vm.onHeightChange("99")
+        vm.saveBody()
+
+        assertEquals(setOf(BodyError.HEIGHT), vm.state.value.bodyErrors)
+        assertTrue(bodySaves.isEmpty())
+
+        vm.onHeightChange("180.5")
+        assertTrue(
+            vm.state.value.bodyErrors
+                .isEmpty(),
+        )
+    }
+
+    @Test
+    fun `바꾼 칸이 없으면 저장하지 않는다`() {
+        account.value = savedBody
+        val vm = bodyViewModel()
+
+        vm.saveBody()
+
+        assertTrue(bodySaves.isEmpty())
+    }
+
+    @Test
+    fun `개인 정보를 고치는 중에는 저장된 값이 다시 와도 입력을 덮지 않는다`() {
+        account.value = savedBody
+        val vm = bodyViewModel()
+
+        vm.onWeightChange("60")
+        account.value = savedBody.copy(stage = 3)
+
+        assertEquals("60", vm.state.value.body.weightKg)
+    }
+
+    @Test
+    fun `개인 정보 저장에 실패하면 문제를 알리고 저장됨을 보이지 않는다`() {
+        account.value = savedBody
+        bodyResult = DomainResult.Failure(DomainError.Offline)
+        val vm = bodyViewModel()
+
+        vm.onHeightChange("171")
+        vm.saveBody()
+
+        assertEquals(AccountProblem.OFFLINE, vm.state.value.problem)
+        assertTrue(!vm.state.value.bodySaved)
     }
 
     @Test

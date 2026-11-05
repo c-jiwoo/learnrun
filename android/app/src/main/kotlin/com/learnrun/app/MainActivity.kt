@@ -55,6 +55,7 @@ import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.WeeklyRunGuideRepository
 import com.learnrun.core.domain.watch.WatchPrepSender
 import com.learnrun.core.domain.watch.WatchStatusProvider
+import com.learnrun.core.domain.weeklyreport.WeeklyReportRepository
 import com.learnrun.feature.assessment.hud.AssessmentHud
 import com.learnrun.feature.engagement.EngagementSummaryHeaderRoute
 import com.learnrun.feature.engagement.EngagementSummaryViewModel
@@ -156,6 +157,9 @@ class MainActivity : ComponentActivity() {
     lateinit var weightNotices: WeightPaceNoticeRepository
 
     @Inject
+    lateinit var weeklyReports: WeeklyReportRepository
+
+    @Inject
     lateinit var albumCards: com.learnrun.core.domain.report.card.RecordCardRepository
 
     @Inject
@@ -252,6 +256,7 @@ class MainActivity : ComponentActivity() {
                                 records = records.orElse(null),
                                 weightRecords = weightRecords,
                                 weightNotices = weightNotices,
+                                weeklyReports = weeklyReports,
                                 distanceMilestones = distanceMilestones,
                                 albumCards = albumCards,
                                 resultSeen = resultSeen.orElse(null),
