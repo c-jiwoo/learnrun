@@ -34,7 +34,7 @@ app 모듈에는 005 화면이 들어오기 전부터 쓰던 route 문자열과 
 | 004 | `StageRepository.prepareStart(request: StartRequest): DomainResult<RunStartSnapshot>` | 워치만 전달용 snapshot(재측정 교체 반영). 휴대폰 run은 006이 부른다 |
 | 004 | `RunSelectionPanel(plan, selection, onSelectionChange, onReassess, modifier)`(feature/stage `selection/`) | `selectionPanel` slot |
 | 003 | `AssessmentPlanFactory.create(profile: UserProfile, stage: StageState?): DomainResult<AssessmentPlan>`(core/domain `assessment/`) | 측정 구성·목표·종료 기준·안전 상한. `stage`가 null이면 FIRST, 있으면 REASSESSMENT다. 축·경험이 없으면 `Validation(REQUIRED)` |
-| 003 | `AssessmentStartMapper.toStartRequest(plan, mode, phonePosition, autoPause): DomainResult<StartRequest>` | 측정 시작 요청의 `goalSnapshot`. WATCH는 `NOT_ALLOWED`, PHONE인데 위치가 없으면 `REQUIRED` |
+| 003 | `AssessmentStartMapper.toStartRequest(plan, mode, phonePosition): DomainResult<StartRequest>` | 측정 시작 요청의 `goalSnapshot`. WATCH는 `NOT_ALLOWED`, PHONE인데 위치가 없으면 `REQUIRED` |
 | 003 | `FirstAssessmentGuideCard(plan, modifier)`(feature/assessment `guide/`) | `assessmentGuide` slot. 005는 내용을 만들지 않고 화면 맨 위에 붙인다 |
 | 006 | `LocationUpdates.fixes(): Flow<LocationFix>`, `LocationUpdates.availability(): Flow<LocationAvailability>`(core/domain `tracking/TrackingInputs.kt`, 구현 core/data `location/FusedLocationSource`) | GPS 대기, 위치 서비스 꺼짐(`OFF`), 날씨 질의 위치 |
 | 006 | `RunSessionController.start(request: RunStartRequest): DomainResult<RunId>` | 시작 명령 |
@@ -62,7 +62,6 @@ app 모듈에는 005 화면이 들어오기 전부터 쓰던 route 문자열과 
 | mode | RunMode | PHONE / PHONE_WATCH / WATCH |
 | phonePosition | PhonePosition? | PHONE이면 필수, PHONE_WATCH·WATCH면 null |
 | checkIn | CheckInInput? | `{pain, painAreas: List<String>, fatigue, recordedAt}`. `painAreas`는 `PainArea` 표시 순서. ASSESSMENT면 null. runId는 006·001이 저장할 때 붙인다 |
-| autoPause | Boolean | 이번 러닝 값. 001 계약 1.1.0 `RunStart.autoPause`로 저장된다 |
 | weather | List<WeatherHour> | 화면에 보인 값. 실패면 `[]` |
 | selection | RunSelection? | 004. ASSESSMENT면 null. `prepareStart`가 이 값으로 다시 해석한다 |
 | preparedPlanVersion | Long | 004 `TodayRunPlan.version`. ASSESSMENT면 기본값 0 |
@@ -130,7 +129,7 @@ feature/prerun은 다른 feature 모듈을 참조하지 않는다. `PreRunScreen
 | `selectionPanel` | 004 `RunSelectionPanel(plan, selection, onSelectionChange, onReassess)` | 스테이지 모드. `onReassess`는 app이 003 재측정 route로 이어 준다 |
 | `assessmentGuide` | 003 `FirstAssessmentGuideCard(plan)` | 측정 모드, 화면 맨 위 |
 
-자동 일시정지 설정 항목 `AutoPauseSettingItem`은 feature/prerun이 composable로 제공하고, app 모듈 `SettingsScreen`이 001 설정 뼈대의 "목표·러닝" 그룹에 넣는다.
+자동 일시정지 설정 항목 `AutoPauseSettingItem`은 2026-11-06 자동 일시정지 제거로 지웠다(S15P31E104-459). 시작 요청의 `autoPause`도 없다.
 
 ## 7. 구현된 연동과 후속 확인 범위
 

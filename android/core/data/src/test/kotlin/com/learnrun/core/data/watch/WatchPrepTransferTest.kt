@@ -55,22 +55,15 @@ class WatchPrepTransferTest {
         )
     }
 
-    @Test fun `snapshot autoPause는 true·false·null 모두 왕복한다`() {
-        listOf(true, false, null).forEach { value ->
-            val withValue = envelope.copy(snapshot = prep.snapshot.copy(autoPause = value))
-            assertEquals(withValue, roundTrip(withValue))
-        }
-    }
-
     @Test fun `깨진 날짜나 누락된 준비 필드는 예외 대신 거절한다`() {
         val bytes = requireNotNull(WatchMessageCodec.encode(envelope)).decodeToString()
         assertNull(WatchMessageCodec.decode(bytes.replace(clock.now().toString(), "not-a-date").toByteArray()))
         assertNull(WatchMessageCodec.decode("""{"type":"prep","payload":{},"protocolVersion":"1.0"}""".toByteArray()))
     }
 
-    @Test fun `타입이 다른 autoPause나 weather도 예외 대신 거절한다`() {
+    @Test fun `타입이 다른 weightKg나 weather도 예외 대신 거절한다`() {
         val bytes = requireNotNull(WatchMessageCodec.encode(envelope)).decodeToString()
-        assertNull(WatchMessageCodec.decode(bytes.replace(Regex("\"autoPause\":(true|false)"), "\"autoPause\":\"yes\"").toByteArray()))
+        assertNull(WatchMessageCodec.decode(bytes.replace(Regex("\"weightKg\":[0-9.]+"), "\"weightKg\":\"heavy\"").toByteArray()))
         assertNull(WatchMessageCodec.decode(bytes.replace(Regex("""\"weather\":\[[^\]]*]"""), "\"weather\":{}").toByteArray()))
     }
 
@@ -248,7 +241,14 @@ class WatchPrepTransferTest {
             receiver.receive(envelope)
             val changed =
                 envelope.copy(
-                    request = prep.request.copy(start = prep.request.start.copy(autoPause = !prep.request.start.autoPause)),
+                    request =
+                        prep.request.copy(
+                            start =
+                                prep.request.start.copy(
+                                    preparedPlanVersion =
+                                        prep.request.start.preparedPlanVersion + 1,
+                                ),
+                        ),
                 )
             assertTrue(receiver.receive(changed) is DomainResult.Failure)
             assertEquals(envelope, store.saved)

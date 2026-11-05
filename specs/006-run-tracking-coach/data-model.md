@@ -11,11 +11,10 @@
 | runId | Id | 001 `RunRepository.start`가 발급한 값. 이어 달리기·재전송에서도 같은 값(FR-037). |
 | policy | `STAGE` / `ASSESSMENT` | `runs.kind`에서 정한다. ASSESSMENT는 003 `RunPolicy`를 붙인다. |
 | mode | RunMode | `PHONE` 또는 `PHONE_WATCH`. `WATCH`는 워치 앱(013)이 자기 세션을 둔다. |
-| state, pauseKind | 아래 상태, `AUTO` / `MANUAL`? | PAUSED일 때만 pauseKind 필수. 종료 저장이 실패하면 FINISHING으로 남아 다음 실행 때 다시 확정한다. |
-| autoPauseEnabled | Boolean | 시작 조건 `RunStart.autoPause`(001 계약 1.1.0, 005가 시작 화면 값으로 채움)를 복사. 달리는 중 바꾸지 않는다. |
+| state, pauseKind | 아래 상태, `MANUAL`? | PAUSED일 때만 pauseKind 필수(2026-11-06 자동 일시정지 제거로 `AUTO`는 없다). 종료 저장이 실패하면 FINISHING으로 남아 다음 실행 때 다시 확정한다. |
 | startedAt, startElapsedNanos, bootCount | Instant, Long, Int | 시각 변환 기준(research 3절). |
 | lastCheckpointAt, lastCheckpointElapsedNanos | Instant, Long | 10초마다 갱신. 복구 공백 계산에 쓴다. |
-| elapsedMs, movingMs | DurationMs | 0 ≤ moving ≤ elapsed. AUTO·MANUAL 일시정지와 `APP_GAP`은 moving에서 뺀다. 자동 일시정지가 꺼져 있을 때의 `STOPPED_EXCLUDED`는 elapsed·moving 모두에 남고 판정에서만 빠진다. |
+| elapsedMs, movingMs | DurationMs | 0 ≤ moving ≤ elapsed. 일시정지와 `APP_GAP`은 moving에서 뺀다. `STOPPED_EXCLUDED`는 elapsed·moving 모두에 남고 판정에서만 빠진다. |
 | distanceMeters | Meters | 채택 점 거리 합. 신호 불량 구간은 메우지 않는다. |
 | currentContinuousMs, maxContinuousMovingMs | DurationMs, DurationMs? | 시간 축 스테이지 러닝만 값이 있다(FR-038). |
 | durationGoalAchieved, goalCompletedAt | Boolean?, Instant? | 한 번 true·값이 들어가면 바뀌지 않는다. |
@@ -46,7 +45,7 @@ RUNNING|PAUSED ──프로세스 종료──▶ (행이 남음) ──앱 실�
 FINISHING ──tracking 확정·outbox 추가──▶ (행 삭제) ──▶ 009 결과 화면
 ```
 
-자동 일시정지가 꺼져 있으면 멈춤은 상태를 바꾸지 않고 `STOPPED_EXCLUDED` 구간만 연다. 신호 불량도 상태를 바꾸지 않는다. 화면에는 `RUNNING` 아래 보조 플래그(`stopped`, `signalLost`)로 보여 준다.
+멈춤은 상태를 바꾸지 않고 `STOPPED_EXCLUDED` 구간만 연다(2026-11-06 자동 일시정지 제거). 신호 불량도 상태를 바꾸지 않는다. 화면에는 `RUNNING` 아래 보조 플래그(`stopped`, `signalLost`)로 보여 준다.
 
 ## 2. 기록 구간 — TrackSegment (001 계약 1.1.0)
 
@@ -55,12 +54,12 @@ FINISHING ──tracking 확정·outbox 추가──▶ (행 삭제) ──▶ 0
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
 | seq | Int | 0부터, 시작 시각 순. |
-| kind | `SIGNAL_LOST` / `STOPPED_EXCLUDED` / `HEADWIND` / `APP_GAP` | 신호 불량(FR-007), 자동 일시정지 꺼짐 상태의 멈춤(FR-031), 맞바람(FR-035), 앱 종료 공백(FR-005). `APP_GAP`은 이동 시간·거리에 넣지 않는다. 일반 러닝에서는 연속 구간을 끊고, 측정에서 20초 이하면 연속을 끊지 않되 공백 시간은 연속 시간에 더하지 않는다. |
+| kind | `SIGNAL_LOST` / `STOPPED_EXCLUDED` / `HEADWIND` / `APP_GAP` | 신호 불량(FR-007), 멈춤(FR-031), 맞바람(FR-035), 앱 종료 공백(FR-005). `APP_GAP`은 이동 시간·거리에 넣지 않는다. 일반 러닝에서는 연속 구간을 끊고, 측정에서 20초 이하면 연속을 끊지 않되 공백 시간은 연속 시간에 더하지 않는다. |
 | startedAt, endedAt | Instant, Instant? | 시작 ≤ 끝. 종료 확정 때 열린 구간은 `endedAt`으로 닫는다. |
 | headingDegrees, headwindMps | Double?, Double? | HEADWIND만. 방위 [0,360), 맞바람 성분 ≥ 0. |
 | announced | Boolean | 이 구간에서 안내를 말했는지. HEADWIND는 3분 반복 금지로 false일 수 있다. |
 
-같은 kind끼리는 겹치지 않는다. 다른 kind는 겹칠 수 있다(예: 맞바람 중 신호 불량). 수동·자동 일시정지는 001 `pauses`에만 두고 여기에 중복 기록하지 않는다.
+같은 kind끼리는 겹치지 않는다. 다른 kind는 겹칠 수 있다(예: 맞바람 중 신호 불량). 일시정지는 001 `pauses`에만 두고 여기에 중복 기록하지 않는다.
 
 ## 3. 안내 문구 종류 — VoiceCue
 
@@ -80,7 +79,7 @@ FINISHING ──tracking 확정·outbox 추가──▶ (행 삭제) ──▶ 0
 | `battery.low` | 배터리 안내 | 4 | 러닝당 1회 | 10초 |
 | `metronome.cadence_drop` | 발걸음이 느려졌어요, 박자에 맞춰요 | 2(008 소유) | 008이 관리 | 008이 정함(신호 판정 뒤 10초) |
 
-자동 일시정지·재개 신호음은 음성이 아니라 로그에 남기지 않는다. 느림(`SLOW`)은 게이지에만 보이고 문구가 없다. `goalCompletedAt`이 생긴 뒤에는 `pace.*`·`split.km`을 요청하지 않는다(spec FR-018·025, 2026-10-20 clarify).
+느림(`SLOW`)은 게이지에만 보이고 문구가 없다. `goalCompletedAt`이 생긴 뒤에는 `pace.*`·`split.km`을 요청하지 않는다(spec FR-018·025, 2026-10-20 clarify).
 
 ## 4. 메트로놈 설정 — MetronomeSetting
 
@@ -118,4 +117,4 @@ FINISHING ──tracking 확정·outbox 추가──▶ (행 삭제) ──▶ 0
 | `cadenceValid` | Boolean? | FR-013 "케이던스 무효" 표시. 케이던스를 못 쟀으면 null. |
 | `completed` | Boolean? | FR-039 완료 여부. 측정은 null(003 유효 기준 사용). |
 | `goalCompletedAt` | Instant? | 목표를 채운 뒤 계속 달린 경우 판정 구간 끝(spec FR-025). |
-| `trackingRuleVersion` | String | 필터·자동 일시정지·GAP 규칙 버전. 같은 샘플의 재계산 재현(003 FR-010)에 필요하다. |
+| `trackingRuleVersion` | String | 필터·멈춤 감지·GAP 규칙 버전. 같은 샘플의 재계산 재현(003 FR-010)에 필요하다. |

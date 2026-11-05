@@ -296,6 +296,16 @@ class LearnRunDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migrate22To23DropsAutoPauseColumnsAndTurnsAutoPausesIntoManual() {
+        helper.createDatabase(DB_NAME, 22).use { db -> AutoPauseRemovalFixture.insertVersion22(db) }
+
+        // 자동 일시정지 제거: 프로필·시작 조건·세션의 열을 지우고 저장된 AUTO 일시정지는 시간을 그대로 둔 MANUAL로 남긴다.
+        helper.runMigrationsAndValidate(DB_NAME, 23, true, *MIGRATIONS).use { db ->
+            AutoPauseRemovalFixture.assertVersion23(db)
+        }
+    }
+
     private companion object {
         const val DB_NAME = "migration-test.db"
 

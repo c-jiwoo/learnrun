@@ -281,7 +281,6 @@ class ChallengeRecommendationIndependenceTest {
                         WeightSource.DEFAULT,
                         null,
                         null,
-                        true,
                     ),
                 phonePosition = null,
                 checkIn = CheckIn(runId, false, null, emptyList(), if (fatigued) 5 else 2, startedAt.minusSeconds(30)),

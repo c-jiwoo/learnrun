@@ -155,7 +155,6 @@ internal class FatigueIntegrationHarness(
             RunKind.MAINTENANCE,
             clock.now(),
             TrackingStarts.RUN_ID,
-            false,
             TrackingStarts.TARGET_PACE,
             mode,
             emptyList(),

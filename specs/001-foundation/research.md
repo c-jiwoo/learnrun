@@ -83,7 +83,7 @@ WorkManager는 네트워크 조건이 있는 one-time unique work로 예약한�
 
 1.2.0(2026-10-26, 014): `UserProfile`에 선택 필드 `friendNotificationReceive`(기본 true)와 `friendSharePromptedAt`(한 번 채우면 null로 되돌리지 않음)을 더했다. 같은 minor 규칙이라 OpenAPI `required`에 넣지 않고, 서버는 1.1.0 클라이언트가 두 필드를 보내지 않으면 값을 유지한다(014 data-model 7절).
 
-영향 spec: 002(Goal), 003(Goal·`estimatedTargetTimeMs`·`selectLadder`), 004(`challengeGoal`·`completed`·`selectLadder`), 005(`painAreas`·`autoPause`·`defaultPhonePosition`), 006(`segments`·`completed` 등·`trackingEndReason`·진행 중 tracking 보류), 008(`fatigueEvaluation`), 009(`splitPaceCv`·`improvement`·`gapSource`·`elevationProfile`), 010(`FeedbackProvider` 시그니처·서버 이벤트), 011(`RunCompleted`·`estimatedTargetTimeMs`), 012(`accountHint`·`completed`·서버 이벤트), 013(`WATCH_TRANSFER`).
+영향 spec: 002(Goal), 003(Goal·`estimatedTargetTimeMs`·`selectLadder`), 004(`challengeGoal`·`completed`·`selectLadder`), 005(`painAreas`·`defaultPhonePosition`. `autoPause`는 2026-11-06 자동 일시정지 제거로 삭제), 006(`segments`·`completed` 등·`trackingEndReason`·진행 중 tracking 보류), 008(`fatigueEvaluation`), 009(`splitPaceCv`·`improvement`·`gapSource`·`elevationProfile`), 010(`FeedbackProvider` 시그니처·서버 이벤트), 011(`RunCompleted`·`estimatedTargetTimeMs`), 012(`accountHint`·`completed`·서버 이벤트), 013(`WATCH_TRANSFER`).
 
 ## 12. CI/CD
 

@@ -142,7 +142,6 @@ class VoiceGuidanceIntegrationTest {
                 RunKind.MAINTENANCE,
                 TrackReplaySource.DEFAULT_START,
                 TrackingStarts.RUN_ID,
-                true,
                 TrackingStarts.TARGET_PACE,
                 RunMode.PHONE,
                 emptyList(),

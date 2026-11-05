@@ -7,7 +7,6 @@ import com.learnrun.core.domain.common.SystemClock
 import com.learnrun.core.domain.model.PhonePosition
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.RunMode
-import com.learnrun.core.domain.model.run.PauseKind
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.tracking.RunEvent
 import com.learnrun.core.domain.tracking.RunSessionReader
@@ -56,7 +55,7 @@ fun interface WatchMessageOutbox {
  * - [confirm]: 006이 기록을 만들기 전에 runId를 발급하고 시각 보정과 시작 명령을 보내 [timeout] 안에 확인을 기다린다.
  *   확인되면 같은 runId로 실시간 수신을 연다. 확인이 없으면 늦게 시작한 워치를 멈추도록 종료 명령을 보내고,
  *   방식만 PHONE(위치는 프로필 기본값, 없으면 주머니)으로 바꾼 요청을 돌려준다(FR-012).
- * - [start]: 확인한 run의 사용자 일시정지·재개·종료를 워치에 보낸다. 자동 일시정지는 워치 측정을 멈추지 않는다.
+ * - [start]: 확인한 run의 일시정지·재개·종료를 워치에 보낸다.
  *   종료하면 실시간 수신을 닫는다. 연결이 끊겨도 006 세션은 이어지고, 워치는 측정을 계속해 다시 연결되면 재전송한다(US3·US5).
  *   끊김 안내는 006이 워치 값이 끊긴 시간으로 한 번 띄운다(`RunSessionSnapshot.watchDisconnected`).
  * - [abort]: 확인 뒤 기록을 만들지 못했거나 [confirm]이 취소됐을 때, 또는 이전 실행에서 남은 run을 닫을 때 워치를 멈춘다.
@@ -89,7 +88,7 @@ class PhoneWatchSessionBridge(
             measuring.value = value
         }
 
-    // 사용자 일시정지를 워치에 보냈을 때만 재개를 보낸다. 자동 일시정지 뒤의 재개는 워치와 무관하다.
+    // 일시정지를 워치에 보냈을 때만 재개를 보낸다.
     @Volatile
     private var watchPaused = false
 
@@ -156,10 +155,8 @@ class PhoneWatchSessionBridge(
                 val runId = watchRun ?: return@onEach
                 when (event) {
                     is RunEvent.Paused -> {
-                        if (event.kind == PauseKind.MANUAL) {
-                            watchPaused = true
-                            outbox.sendQuietly(sequencer.next(runId, WatchRunCommandType.PAUSE))
-                        }
+                        watchPaused = true
+                        outbox.sendQuietly(sequencer.next(runId, WatchRunCommandType.PAUSE))
                     }
 
                     RunEvent.Resumed -> {

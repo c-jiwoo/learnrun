@@ -13,7 +13,7 @@ import java.time.Instant
 
 // 진행 중 달리기 상태 타입(contracts/run-session.md). PauseKind·TrackSegmentKind·TrackingEndReason은 001 계약 1.1.0 타입(model.run)을 그대로 쓴다.
 
-/** data-model 1절 상태. 신호 불량·자동 일시정지 꺼짐 상태의 멈춤은 RUNNING 아래 보조 플래그로 둔다. */
+/** data-model 1절 상태. 신호 불량·멈춤(판정 제외)은 RUNNING 아래 보조 플래그로 둔다. */
 enum class RunSessionState {
     PREPARING,
     RUNNING,
@@ -54,7 +54,6 @@ sealed interface Remaining {
 /** 판정에서 뺄 초의 이유. 같은 초에 여럿이면 앞 순서가 우선이다. */
 enum class ExcludedReason {
     PAUSED_MANUAL,
-    PAUSED_AUTO,
     STOPPED_EXCLUDED,
     SIGNAL_LOST,
 }

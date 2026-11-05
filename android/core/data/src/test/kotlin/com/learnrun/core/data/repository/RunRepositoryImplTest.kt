@@ -122,7 +122,7 @@ class RunRepositoryImplTest {
             val request = RepositoryFixtures.maintenanceStart(runId = RepositoryFixtures.WATCH_RUN_ID)
             repository.start(request)
 
-            val again = repository.start(request.copy(autoPause = false, startedAt = RunFixtures.START.plusSeconds(5)))
+            val again = repository.start(request.copy(startedAt = RunFixtures.START.plusSeconds(5)))
 
             assertEquals(DomainResult.Failure(DomainError.Conflict(RunRepositoryImpl.START_ALREADY_SAVED)), again)
             assertEquals(RunFixtures.START, repository.observe(RepositoryFixtures.WATCH_RUN_ID).first()!!.startedAt)

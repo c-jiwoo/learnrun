@@ -127,7 +127,7 @@ class RecordsFoundationRoomTest {
                     cadenceSamples = listOf(sample(0, 0, 100.0), sample(1, 10, 180.0), sample(2, 20, 200.0)),
                     pauses =
                         listOf(
-                            RunPauseEntity(runId, 0, RunFixtures.START.plusSeconds(4), RunFixtures.START.plusSeconds(5), PauseKind.AUTO),
+                            RunPauseEntity(runId, 0, RunFixtures.START.plusSeconds(4), RunFixtures.START.plusSeconds(5), PauseKind.MANUAL),
                         ),
                 ),
             )

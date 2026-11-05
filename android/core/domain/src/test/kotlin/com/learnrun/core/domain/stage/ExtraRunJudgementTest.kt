@@ -305,7 +305,6 @@ class ExtraRunJudgementTest {
                     weightSource = WeightSource.DEFAULT,
                     aiConsentId = null,
                     trainingConsentId = null,
-                    autoPause = true,
                 ),
             phonePosition = null,
             checkIn = null,

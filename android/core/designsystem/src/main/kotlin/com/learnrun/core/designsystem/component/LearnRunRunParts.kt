@@ -143,7 +143,7 @@ enum class RunPillTone {
     /** 회색 면(직접 멈춤·신호 대기). */
     NEUTRAL,
 
-    /** 연한 파랑 면(자동 일시정지). */
+    /** 연한 파랑 면(안내). */
     INFO,
 
     /** 주요 그라데이션 면(목표 달성). */
@@ -518,7 +518,7 @@ private fun LearnRunRunPartsPreview() {
         LearnRunVoiceBubble("코칭 음성을 껐어요", R.drawable.ic_lucide_volume_x, LearnRunTheme.colors.danger.end)
         Row(horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
             LearnRunRunPill("직접 멈춤", icon = R.drawable.ic_lucide_pause)
-            LearnRunRunPill("자동 일시정지", tone = RunPillTone.INFO, icon = R.drawable.ic_lucide_timer)
+            LearnRunRunPill("신호 찾는 중", tone = RunPillTone.INFO, icon = R.drawable.ic_lucide_timer)
             LearnRunRunPill("목표 달성", tone = RunPillTone.PRIMARY, icon = R.drawable.ic_lucide_check)
         }
         LearnRunMapHandle("지도 크게 보기", onClick = {})

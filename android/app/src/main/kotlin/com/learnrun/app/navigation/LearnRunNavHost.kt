@@ -1502,7 +1502,6 @@ private fun PreRunStart(
                         null
                     },
                 profiles = profileFlow,
-                profileRepository = profiles,
                 gps = gps,
                 // 저장소가 없으면(테스트·미로그인) 날씨 없이 시작할 수 있게 실패로 둔다.
                 weather = weather?.forecasts() ?: flowOf(WindForecast.Unavailable),

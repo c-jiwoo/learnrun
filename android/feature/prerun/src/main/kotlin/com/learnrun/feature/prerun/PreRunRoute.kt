@@ -73,7 +73,6 @@ fun PreRunDestination(
     val checkInAdvance by viewModel.checkInAdvance.collectAsStateWithLifecycle()
     val gpsJumpNotice by viewModel.gpsJumpNotice.collectAsStateWithLifecycle()
     val watchSent by viewModel.watchSent.collectAsStateWithLifecycle()
-    val autoPauseEnabled by viewModel.autoPauseEnabled.collectAsStateWithLifecycle()
     val mapLocation by viewModel.mapLocation.collectAsStateWithLifecycle()
     PreRunScreen(
         state = state,
@@ -92,10 +91,8 @@ fun PreRunDestination(
         onToggleRunMode = viewModel::toggleRunMode,
         onRunMode = viewModel::onRunMode,
         onPhonePosition = viewModel::onPhonePosition,
-        onAutoPause = viewModel::onAutoPause,
         onWatchSettings = onWatchSettings,
         watchSent = watchSent,
-        autoPauseEnabled = autoPauseEnabled,
         mapLocation = mapLocation,
         onHome = onHome,
     )

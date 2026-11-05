@@ -32,7 +32,7 @@ class ElevationSamplerTest {
     fun `일시정지 동안 제자리와 끊긴 구간은 거리가 늘지 않는다`() {
         // 100초 360(277.8m) → 일시정지 30초 → 신호 불량 20초(이동 55.6m는 버림) → 100초 360.
         val route = ReportTracks.route(start, listOf(Leg(100, 360.0), Leg(30, null), Leg(20, 360.0, emitPoints = false), Leg(100, 360.0)))
-        val pauses = listOf(ReportTracks.pause(start, 100, 130, PauseKind.AUTO))
+        val pauses = listOf(ReportTracks.pause(start, 100, 130, PauseKind.MANUAL))
         val segments = listOf(ReportTracks.segment(0, start, TrackSegmentKind.SIGNAL_LOST, 130, 150))
 
         val samples = ElevationSampler.sample(route, pauses, segments)

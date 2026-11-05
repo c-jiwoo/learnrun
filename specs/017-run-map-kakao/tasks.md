@@ -275,6 +275,10 @@ T047·T048 이후 T049 KakaoRunMap.kt와 T050 fallback 투영·RunMap.kt 병렬 
 
 ---
 
+## 2026-11-06 자동 일시정지 제거 메모
+
+- T014·T042의 `AUTO_PAUSE` dot 매핑과 Preview는 2026-11-06 자동 일시정지 제거(S15P31E104-459)로 지웠다. 일시정지 표시는 `PAUSE` 하나다. 체크박스는 당시 완료 기록이다.
+
 ## Implementation Strategy
 
 ### MVP (User Story 1 + User Story 2)

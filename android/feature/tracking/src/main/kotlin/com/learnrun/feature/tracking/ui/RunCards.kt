@@ -80,13 +80,12 @@ internal fun PausedCard(
     val colors = LearnRunTheme.colors
     val typography = LearnRunTheme.typography
     val spacing = LearnRunTheme.spacing
-    val auto = snapshot.pauseKind == PauseKind.AUTO
     LearnRunCard(modifier = Modifier.fillMaxWidth().testTag(RunScreenTags.PAUSED_CARD), contentPadding = runCardPadding()) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             LearnRunRunPill(
-                text = stringResource(if (auto) R.string.run_auto_paused else R.string.run_paused_manual),
-                tone = if (auto) RunPillTone.INFO else RunPillTone.NEUTRAL,
-                icon = if (auto) DesignR.drawable.ic_lucide_timer else DesignR.drawable.ic_lucide_pause,
+                text = stringResource(R.string.run_paused_manual),
+                tone = RunPillTone.NEUTRAL,
+                icon = DesignR.drawable.ic_lucide_pause,
                 modifier = Modifier.testTag(RunScreenTags.STATUS),
             )
             Spacer(Modifier.weight(1f))
@@ -99,7 +98,7 @@ internal fun PausedCard(
             )
         }
         Text(
-            text = stringResource(if (auto) R.string.run_paused_auto_title else R.string.run_paused_manual_title),
+            text = stringResource(R.string.run_paused_manual_title),
             color = colors.textPrimary,
             style = typography.headlineLarge,
             modifier = Modifier.padding(top = spacing.md),
@@ -144,12 +143,8 @@ internal fun PausedNotice(
 ) {
     val next = values.streakSegment + 1
     val body =
-        if (snapshot.pauseKind == PauseKind.AUTO) {
-            stringResource(R.string.run_paused_auto_notice, next)
-        } else {
-            listOfNotNull(stringResource(R.string.run_paused_manual_notice, next), streakRule(snapshot.kind, streak))
-                .joinToString(" ")
-        }
+        listOfNotNull(stringResource(R.string.run_paused_manual_notice, next), streakRule(snapshot.kind, streak))
+            .joinToString(" ")
     LearnRunNoticeCard(
         // 아래 지표 카드와 한 묶음으로 보이지 않게 조금 더 띄운다.
         modifier = Modifier.padding(bottom = LearnRunTheme.spacing.xl),

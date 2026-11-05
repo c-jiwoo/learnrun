@@ -35,7 +35,7 @@ cd ../server
 | `G05_BOUNDARY_696` | 범위 안 835초 / 판정 1200초 | 0.6958 / - / false, 화면 "69%" | research 2절 |
 | `G06_RECORD_FAIL` | RECORD 5km 31:00 도전, 비율 0.80, 5km 도달 이동 31:20 | 0.8000 / - / false, 실측 1,880,000ms 저장 | US1-10, FR-035 |
 | `G07_RECORD_PASS` | 같은 도전, 비율 0.75, 도달 30:50 | 0.7500 / - / true | FR-035 |
-| `G08_PAUSES` | 12분에 자동 일시정지 2분, 20분에 `segments` `STOPPED_EXCLUDED` 1분, 25분에 `SIGNAL_LOST` 20초 | 일시정지·멈춤 시간이 판정 시간에서 빠지고 끊김에서 창이 끊긴 값 | FR-001 |
+| `G08_PAUSES` | 12분에 일시정지 2분, 20분에 `segments` `STOPPED_EXCLUDED` 1분, 25분에 `SIGNAL_LOST` 20초 | 일시정지·멈춤 시간이 판정 시간에서 빠지고 끊김에서 창이 끊긴 값 | FR-001 |
 | `G09_NO_DEM` | DEM `Unavailable`, 006 기기 고도 `gapSplits` 있음 | 006 `gapSplits` 그대로, `gapSource=DEVICE`, 고도 그래프 "없음". 기기 고도도 없는 변형은 원 페이스·`gapSource=NONE` | Edge(고도 없음) |
 | `G10_SHORT_400M` | 004 목표 400m 달성, 이동 2:40 | 정상 판정, 완주 구간 0개라 변동계수 null | US1-8, FR-006 |
 

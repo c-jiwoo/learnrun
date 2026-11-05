@@ -37,7 +37,7 @@ Windows PowerShell에서는 `./gradlew` 대신 `.\gradlew.bat`를 쓴다. tracki
 | 조각 분리 | gap 중첩·열린 gap·APP_GAP·10초 초과 분리. 정확히 10초 경계 확인. 끊긴 구간 연결선 0개 |
 | 색·weak | paceState·정책 구간 경계 보존, 목표 없는 기본색, 연속 weak 점선, 정확도 20m/초과 경계 |
 | 1km | 완료 구간만 marker, onSplit 마지막 점에 연결, 해당 구간 페이스, null 페이스로 marker 순서가 밀리지 않음 |
-| 현재 상태 | SEARCH·RUN·PAUSE·AUTO_PAUSE·WEAK·LOST·GOAL·NONE 매핑, LOST 회색·마지막 위치 유지 |
+| 현재 상태 | SEARCH·RUN·PAUSE·WEAK·LOST·GOAL·NONE 매핑(AUTO_PAUSE는 2026-11-06 제거), LOST 회색·마지막 위치 유지 |
 | 선택·오류 | 공용 조건 행렬, release false·빈 키 고정, onMapError 후 같은 run latch 유지, 새 run 초기화 |
 | 복원 | 저장 경로·gap·APP_GAP·이후 점 추가. 1km 위치·페이스가 종료 전과 같고 복원 전 구간은 기본 경로색 |
 | 개인정보 | 모든 중첩 좌표 타입 toString 숨김. 정상·오류 경로의 Log/Timber 출력에 좌표 없음 |
@@ -57,7 +57,7 @@ Windows PowerShell에서는 `./gradlew` 대신 `.\gradlew.bat`를 쓴다. tracki
 | 초기화·인증 실패 | initializer 대역 실패 / 실제 잘못 등록된 키 | 1초 이내 fallback, 나머지 화면을 기다리게 하지 않음(SC-003) |
 | 달리는 중 map error | 정상 표시 후 onMapError 주입 | 지도만 교체. 펼침·접기·화면 꺼짐·켜짐 후에도 같은 run은 fallback |
 | 첫 위치·한 점 | 빈 경로 후 한 점 | SEARCH에서 위치 점·말풍선·가짜 경로 없음. 첫 점 이후 그 위치 표시, 선·km 없음 |
-| 상태별 표시 | 정상·직접/자동 일시정지·약함·끊김·목표 달성 | 기존 모양·태그·접근성 일치, 끊김만 회색(SC-007) |
+| 상태별 표시 | 정상·직접 일시정지·약함·끊김·목표 달성 | 기존 모양·태그·접근성 일치, 끊김만 회색(SC-007) |
 | 작은 지도 | 드래그·핀치 시도 | follow 유지, 가려지지 않는 영역 가운데 점 |
 | 펼친 지도 | 3km 이상 경로, 열기→조작→내 위치→접기 | fit-all→free→follow→follow. 실제 완료 km와 그 구간 페이스, 겹친 현재 말풍선 회피 |
 | 업체 표기 | 작은/펼친 화면·큰 글꼴·좁은 화면 | 로고·저작권을 카드·시트·말풍선이 가리지 않음(FR-014) |

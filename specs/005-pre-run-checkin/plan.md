@@ -23,7 +23,7 @@
 - phone: 006 `LocationUpdates` port(core/domain `tracking`)를 그대로 쓴다. 구현은 006이 `core/data/location`에 둔 `FusedLocationSource`(play-services-location, `Priority.PRIORITY_HIGH_ACCURACY`, 1초)이고, 위치 서비스 꺼짐도 같은 port의 `availability()`(`PROVIDERS_CHANGED_ACTION` 기반)가 낸다. `androidx.lifecycle` `repeatOnLifecycle(STARTED)`(화면을 벗어나면 GPS 요청 해제).
 - server: Spring `RestClient`, Caffeine 캐시, 기상청 단기예보 조회서비스(공공데이터포털) 초단기예보 `getUltraSrtFcst`의 `WSD`(풍속 m/s)·`VEC`(풍향 deg). 외부 제공자는 `WeatherProvider` port 뒤에 둔다.
 
-**Storage**: Room 로컬 전용 `prerun_drafts`, `weather_cache`. 서버 DB 표는 추가하지 않는다(날씨는 메모리 캐시). 출발 시 체크인(`painAreas`)·방식·휴대폰 위치·자동 일시정지·날씨는 001 계약 1.1.0 RunRecord에 들어간다. 상세는 [data-model.md](data-model.md).
+**Storage**: Room 로컬 전용 `prerun_drafts`, `weather_cache`. 서버 DB 표는 추가하지 않는다(날씨는 메모리 캐시). 출발 시 체크인(`painAreas`)·방식·휴대폰 위치·날씨는 001 계약 1.1.0 RunRecord에 들어간다(자동 일시정지는 2026-11-06 제거). 상세는 [data-model.md](data-model.md).
 
 **Testing**: 001 도구 + `GpsReadinessEvaluator`·`WeatherFreshnessPolicy`·`PreRunValidator` 순수 단위 테스트, `FakeLocationUpdates`(006 `LocationUpdates` fake)로 GPS 상태 전이 테스트, 013 `FakeWatchStatusProvider`·`FakeWatchPrepSender`(core/fixtures `watch`)로 방식 잠금·워치 전달 테스트, Compose UI test로 접힘·펼침·권한 카드·잠금 상태와 PHONE 휴대폰 위치 미선택 시작 차단을 확인한다. `PreRunStartRequestFactory`는 위치 없는 PHONE 요청을 거부하는지 별도로 검사한다. 서버는 WireMock으로 기상청 응답을 고정하고 격자 변환·캐시·장애 응답을 검사한다.
 
@@ -60,7 +60,7 @@
 | IV. 이름·커밋·MR 단위 | PASS | PASS | 이번 산출물 변경은 005 spec 브랜치에 한정했고 커밋·MR은 만들지 않았다. |
 | V. 한국 개발자의 글 | PASS | PASS | 본문은 한국어, 식별자·경로는 영어. |
 | 산출물 위치·범위 | PASS | PASS | `specs/005-pre-run-checkin/` 안에만 썼다. 001 CheckIn·RunRecord·UserProfile·PermissionState는 재정의하지 않는다. |
-| 001 공통 계약 준수 | PASS | PASS | 서버 endpoint 1개(`/weather/wind`)만 추가하고 001 `WeatherHour`를 재사용한다. 통증 부위 목록·`autoPause`·`defaultPhonePosition` nullable은 001 계약 1.1.0을 따른다. nullable은 처음 사용자의 미선택 상태를 나타내며, PHONE 시작 전 필수 선택은 005에서 검증한다. |
+| 001 공통 계약 준수 | PASS | PASS | 서버 endpoint 1개(`/weather/wind`)만 추가하고 001 `WeatherHour`를 재사용한다. 통증 부위 목록·`defaultPhonePosition` nullable은 001 계약 1.1.0을 따른다(`autoPause`는 2026-11-06 자동 일시정지 제거로 삭제). nullable은 처음 사용자의 미선택 상태를 나타내며, PHONE 시작 전 필수 선택은 005에서 검증한다. |
 
 적용 범위 안 위반이 없어 Complexity Tracking은 두지 않는다.
 
@@ -109,11 +109,10 @@ android/
 │   ├── PreRunScreen.kt              # 스테이지·측정 모드 공용 화면, selectionPanel·assessmentGuide slot
 │   ├── PreRunViewModel.kt
 │   ├── section/                     # TodayRunCard, CheckInSection, RunModeSummary, WeatherSection, GpsStartBar, LocationPermissionCard
-│   ├── settings/AutoPauseSettingItem.kt   # app SettingsScreen의 "목표·러닝" 그룹에 넣는 항목
 │   └── usecase/                     # ObservePreRunState, SaveCheckIn, PreRunStartRequestFactory, StartRun, SendToWatch
 └── app/src/main/kotlin/com/learnrun/app/
     ├── navigation/LearnRunNavHost.kt   # run-start/stage·run-start/assessment/* 자리 화면을 PreRunRoute로 교체, 004·003 slot 연결
-    └── settings/SettingsScreen.kt      # AutoPauseSettingItem 배치(001 파일에 추가)
+    └── settings/SettingsScreen.kt      # 001 설정 뼈대(자동 일시정지 항목은 2026-11-06 제거)
 server/src/main/java/com/learnrun/weather/
 ├── WeatherController.java
 ├── WeatherService.java                # 3시간 slice, 캐시
@@ -125,4 +124,4 @@ server/src/test/java/com/learnrun/weather/  # 격자 변환·WireMock·계약 �
 shared/coach/coach-rules.json                 # 005 문구 키 추가
 ```
 
-**Structure Decision**: 화면 로직은 `feature/prerun`, 판단 규칙은 `core/domain/prerun`에 두어 013 워치가 같은 GPS 판정 기준(정확도 20m)과 방식 규칙을 쓸 수 있게 한다. `feature/prerun`은 다른 feature 모듈과 core:data에 의존하지 않는다(루트 `build.gradle.kts`의 feature 의존 검사). 004 계획은 core/domain port `TodayRunPlanReader`(구현 `ObserveTodayRunPlan`, core/data)로 받고, `ResolveRunSelection`(core/domain)은 그대로 쓴다. `GpsFixMonitor`·`WeatherRepository`처럼 core/data에 두는 구현도 core/domain port로 주입받는다. 종류·단계 선택은 004 `RunSelectionPanel`, 측정 안내 카드는 003 `FirstAssessmentGuideCard`를 app 모듈이 slot으로 넣고, 005는 두 기능의 규칙을 다시 구현하지 않는다. 자동 일시정지 설정 항목은 001 설정 뼈대의 "목표·러닝" 그룹에 들어가지만 구현은 `feature/prerun`의 `AutoPauseSettingItem` composable이고 app 모듈 `SettingsScreen`이 배치한다. 위치는 006 `LocationUpdates`를 재사용한다. 서버 없이 개발할 때는 `FakeWeatherApi`로 성공·실패·지연을 재현한다.
+**Structure Decision**: 화면 로직은 `feature/prerun`, 판단 규칙은 `core/domain/prerun`에 두어 013 워치가 같은 GPS 판정 기준(정확도 20m)과 방식 규칙을 쓸 수 있게 한다. `feature/prerun`은 다른 feature 모듈과 core:data에 의존하지 않는다(루트 `build.gradle.kts`의 feature 의존 검사). 004 계획은 core/domain port `TodayRunPlanReader`(구현 `ObserveTodayRunPlan`, core/data)로 받고, `ResolveRunSelection`(core/domain)은 그대로 쓴다. `GpsFixMonitor`·`WeatherRepository`처럼 core/data에 두는 구현도 core/domain port로 주입받는다. 종류·단계 선택은 004 `RunSelectionPanel`, 측정 안내 카드는 003 `FirstAssessmentGuideCard`를 app 모듈이 slot으로 넣고, 005는 두 기능의 규칙을 다시 구현하지 않는다. 자동 일시정지 설정 항목(`AutoPauseSettingItem`)은 2026-11-06 제거했다. 위치는 006 `LocationUpdates`를 재사용한다. 서버 없이 개발할 때는 `FakeWeatherApi`로 성공·실패·지연을 재현한다.

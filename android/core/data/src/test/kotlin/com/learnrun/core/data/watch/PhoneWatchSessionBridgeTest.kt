@@ -333,8 +333,6 @@ class PhoneWatchSessionBridgeTest {
                         .request.start.runId,
                 )
 
-            reader.emit(RunEvent.Paused(PauseKind.AUTO))
-            reader.emit(RunEvent.Resumed)
             reader.emit(RunEvent.Paused(PauseKind.MANUAL))
             reader.emit(RunEvent.Resumed)
             reader.emit(RunEvent.Finished(runId))

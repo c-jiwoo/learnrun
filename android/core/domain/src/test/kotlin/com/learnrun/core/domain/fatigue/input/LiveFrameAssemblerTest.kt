@@ -82,8 +82,8 @@ class LiveFrameAssemblerTest {
         val frame =
             listOf(
                 sample(5),
-                sample(6, ExcludedReason.PAUSED_AUTO),
-                sample(7, ExcludedReason.PAUSED_AUTO),
+                sample(6, ExcludedReason.PAUSED_MANUAL),
+                sample(7, ExcludedReason.PAUSED_MANUAL),
                 sample(8),
                 sample(9),
             ).mapNotNull { assembler.add(it) }.single()
@@ -105,7 +105,7 @@ class LiveFrameAssemblerTest {
 
         assertEquals(FrameState.PAUSED, stateOf(null, ExcludedReason.PAUSED_MANUAL))
         assertEquals(FrameState.STOPPED_EXCLUDED, stateOf(ExcludedReason.STOPPED_EXCLUDED, null))
-        assertEquals(FrameState.SIGNAL_LOST, stateOf(ExcludedReason.PAUSED_AUTO, ExcludedReason.SIGNAL_LOST))
+        assertEquals(FrameState.SIGNAL_LOST, stateOf(ExcludedReason.PAUSED_MANUAL, ExcludedReason.SIGNAL_LOST))
         assertEquals(FrameState.SIGNAL_LOST, stateOf(ExcludedReason.SIGNAL_LOST, ExcludedReason.STOPPED_EXCLUDED))
     }
 

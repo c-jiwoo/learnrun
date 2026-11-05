@@ -256,7 +256,7 @@ class SimulationHarness(
     private suspend fun command(action: RunAction) {
         if (engine.finished) return
         when (action) {
-            RunAction.PAUSE -> engine.pause(PauseKind.MANUAL)
+            RunAction.PAUSE -> engine.pause()
             RunAction.RESUME -> engine.resume()
             RunAction.FINISH -> engine.finish(FinishReason.USER)
         }

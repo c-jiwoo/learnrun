@@ -105,7 +105,7 @@ class ChartSeriesBuilderTest {
         val run =
             ChartRuns.run(
                 tracking(listOf(Leg(60, 360.0), Leg(30, null), Leg(60, 360.0))) {
-                    copy(pauses = listOf(ReportTracks.pause(START, 60, 90, PauseKind.AUTO)))
+                    copy(pauses = listOf(ReportTracks.pause(START, 60, 90, PauseKind.MANUAL)))
                 },
             )
 
@@ -371,7 +371,7 @@ class ChartSeriesBuilderTest {
             ChartRuns.run(
                 tracking(listOf(Leg(1_800, 360.0), Leg(30, null), Leg(600, 360.0))) {
                     copy(
-                        pauses = listOf(ReportTracks.pause(START, 1_800, 1_830, PauseKind.AUTO)),
+                        pauses = listOf(ReportTracks.pause(START, 1_800, 1_830, PauseKind.MANUAL)),
                         segments =
                             listOf(
                                 ReportTracks.segment(0, START, TrackSegmentKind.HEADWIND, 1_380, 1_500),

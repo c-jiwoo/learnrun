@@ -20,8 +20,8 @@
 | --- | --- | --- |
 | runId, kind, mode | Id, RunKind, RunMode | 001 값. |
 | state | `PREPARING / RUNNING / PAUSED / FINISHING` | [data-model.md](../data-model.md) 1절 전이. |
-| pauseKind | `AUTO / MANUAL`? | PAUSED일 때만. |
-| stopped, signalLost | Boolean | 자동 일시정지 꺼짐 상태의 멈춤, 신호 불량. RUNNING 보조 플래그. |
+| pauseKind | `MANUAL`? | PAUSED일 때만. 2026-11-06 자동 일시정지 제거로 `AUTO`는 없다. |
+| stopped, signalLost | Boolean | 멈춤, 신호 불량. RUNNING 보조 플래그. |
 | elapsedMs, movingMs, distanceMeters | Long, Long, Double | |
 | currentPaceSecPerKm, averagePaceSecPerKm | Double?, Double? | 멈춤·신호 불량·거리 0이면 null. |
 | paceState | `SLOW / IN_RANGE / FAST`? | 목표 페이스가 없으면 null. 10초 확정 전 값이 아니라 확정 상태다. |
@@ -50,7 +50,7 @@
 | cadenceSpm, cadenceSource | Double?, `PHONE / WATCH`? | 마지막 5초 계산값. |
 | heartRateBpm | Int? | 휴대폰+워치에서 최근 5초 안 값. |
 | altitudeMeters | Double? | 평활한 기기 고도. |
-| excluded, excludedReason | Boolean, `PAUSED_MANUAL / PAUSED_AUTO / STOPPED_EXCLUDED / SIGNAL_LOST / null` | 판정에서 뺄 초인지와 그 이유. 같은 초에 여럿이면 앞 순서가 우선. |
+| excluded, excludedReason | Boolean, `PAUSED_MANUAL / STOPPED_EXCLUDED / SIGNAL_LOST / null` | 판정에서 뺄 초인지와 그 이유. 같은 초에 여럿이면 앞 순서가 우선. |
 | paceState | `SLOW / IN_RANGE / FAST`? | 그 초의 확정 상태. |
 
 ## 명령 — RunSessionController
@@ -74,7 +74,7 @@
 | --- | --- |
 | `fun initialRecord(input: PolicyInput, start: RunStartSnapshot): RecordSupplement?` | 시작 때 한 번, run 생성과 같은 Room 트랜잭션에 넣을 기록 보충값. 기본 구현은 null. |
 | `fun initialState(input: PolicyInput, start: RunStartSnapshot): PolicyState` | 시작 때 한 번. 직렬화해 `run_sessions.policyState`에 저장한다. |
-| `fun onTick(state, tick: EngineTick): PolicyDecision` | `EngineTick` = 이동 시간·거리·일시정지 여부·멈춤 지속 시간(`MotionDetector`, 자동 일시정지 설정과 관계없이 채움)·최근 샘플. |
+| `fun onTick(state, tick: EngineTick): PolicyDecision` | `EngineTick` = 이동 시간·거리·일시정지 여부·멈춤 지속 시간(`MotionDetector`)·최근 샘플. |
 | `fun onEvent(state, event: RunEvent): PolicyDecision` | |
 | `fun onExternalSignal(state, signal: FatigueSignal): PolicyDecision` | 008 신호. 엔진이 `SharedFlow<FatigueSignal>`을 구독해 넘긴다. |
 | `fun finalize(state, tracking: TrackingDraft, reason): PolicyResult` | 종료 때 tracking 보충값(003 측정값)과 `completed`. |
@@ -104,7 +104,7 @@
 | 달리는 중 | `policySlot`(값이 있으면) → 남은 시간·거리 카드 → 페이스 카드 → 보조 지표 6칸(평균 페이스·거리·케이던스 / 경과 시간·최고 연속·심박) |
 | 멈춤(`PAUSED`) | 멈춤 카드 → 멈춤 안내 → 멈춤 보조 지표(거리·평균 페이스·경과 시간). `policySlot`은 그리지 않는다 |
 
-- 지도 머리 말풍선은 멈춤·자동 일시정지·목표 달성·위치 끊김이 아니면 지금 연속 시간을 보인다.
+- 지도 머리 말풍선은 멈춤·일시정지·목표 달성·위치 끊김이 아니면 지금 연속 시간을 보인다.
 
 ## 보장
 

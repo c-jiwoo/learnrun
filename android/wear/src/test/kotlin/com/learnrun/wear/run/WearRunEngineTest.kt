@@ -28,7 +28,7 @@ import org.junit.jupiter.api.Test
 import java.time.Duration
 import kotlin.math.abs
 
-/** 013 US6 T036: 006 재생 표본으로 거리·구간·자동 일시정지·신호 불량·목표 달성·강제 종료 복구를 본다. */
+/** 013 US6 T036: 006 재생 표본으로 거리·구간·멈춤·신호 불량·목표 달성·강제 종료 복구를 본다. */
 class WearRunEngineTest {
     private val second = 1_000_000_000L
     private val startedAt = TrackReplaySource.DEFAULT_START
@@ -105,17 +105,18 @@ class WearRunEngineTest {
     }
 
     @Test
-    fun `신호 대기로 멈추면 자동 일시정지를 넣고 이동 시간에서 뺀다`() {
+    fun `신호 대기로 멈추면 일시정지 없이 멈춤 구간을 남기고 이동 시간에서 뺀다`() {
         val track = load(ReplayStream.SIGNAL_WAIT_30S)
         val engine = engine()
 
         engine.replay(track)
         val tracking = engine.finish((track.durationMs / 1_000) * second, FinishReason.USER)
 
-        val auto = tracking.pauses.filter { it.kind == PauseKind.AUTO }
-        assertEquals(1, auto.size)
-        val pausedMs = Duration.between(auto.single().startedAt, auto.single().endedAt).toMillis()
-        assertTrue(pausedMs in 20_000..40_000, "자동 일시정지 ${pausedMs}ms")
+        assertTrue(tracking.pauses.isEmpty())
+        val stopped = tracking.segments.filter { it.kind == TrackSegmentKind.STOPPED_EXCLUDED }
+        assertEquals(1, stopped.size)
+        val stoppedMs = Duration.between(stopped.single().startedAt, stopped.single().endedAt).toMillis()
+        assertTrue(stoppedMs in 20_000..40_000, "멈춤 ${stoppedMs}ms")
         assertTrue(tracking.movingMs < tracking.elapsedMs)
     }
 
@@ -153,7 +154,6 @@ class WearRunEngineTest {
                 RunKind.MAINTENANCE,
                 startedAt,
                 WatchScenarios.RUN_ID,
-                true,
                 TrackingStarts.TARGET_PACE,
                 RunMode.WATCH,
                 emptyList(),

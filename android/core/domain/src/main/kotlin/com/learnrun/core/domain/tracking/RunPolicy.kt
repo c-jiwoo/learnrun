@@ -59,7 +59,7 @@ data class EngineTick(
     val movingMs: Long,
     val distanceMeters: Double,
     val paused: Boolean,
-    // MotionDetector 멈춤 지속 시간. 자동 일시정지 설정과 관계없이 채운다(003 20초 멈춤 판정 입력).
+    // MotionDetector 멈춤 지속 시간(003 20초 멈춤 판정 입력).
     val stoppedForMs: Long,
     // 멈춤이 시작된 시각. 멈춘 상태가 아니면 null.
     val stoppedSince: Instant?,

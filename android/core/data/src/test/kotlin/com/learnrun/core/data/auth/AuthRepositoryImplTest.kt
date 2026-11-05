@@ -1046,7 +1046,6 @@ class AuthRepositoryImplTest {
                 birthYear = null,
                 defaultRunMode = "PHONE",
                 defaultPhonePosition = null,
-                autoPause = true,
                 notificationTime = null,
                 notificationDays = emptyList(),
                 friendNotificationPublic = false,
