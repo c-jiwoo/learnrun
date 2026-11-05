@@ -57,7 +57,6 @@
     <!-- 설정 메인 프로필 카드와 행 설명·현재 값 -->
     <string name="settings_profile_place">%1$s · 스테이지 %2$d</string>
     <string name="settings_profile_xp">누적 %1$s XP</string>
-    <string name="settings_profile_hint">닉네임 · 체중 · 로그아웃</string>
     <string name="settings_desc_goal">지금 사다리 기준</string>
     <string name="settings_desc_auto_pause">멈추면 기록도 잠깐 멈춰요</string>
     <string name="settings_desc_voice_guide">1km마다 구간 페이스와 상태를 알려 줘요</string>
