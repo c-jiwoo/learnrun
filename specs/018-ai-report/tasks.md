@@ -188,7 +188,7 @@ Epic: S15P31E104-446
 - [x] T077 [P] [US5] 주간 동의 시나리오 통합 테스트: 수요일 철회 후 월요일까지 철회 → 리포트 행 없음·호출 0, 화요일 철회·목요일 재동의·수요일 run → 수치·카드만·`NO_CONSENT`·호출 0, 문구 버전 변경 후 재동의 전 → 행 없음, 호출 직전 철회 → `NO_CONSENT`·호출 0, 호출 중 철회 → 응답 본문 저장 안 함, 탈퇴 대기 계정 → 행 없음 (server/src/test/java/com/learnrun/feedback/weekly/application/WeeklyConsentIntegrationTest.java)
 - [x] T078 [P] [US5] 철회 정리 통합 테스트: 철회 뒤 이벤트·매시 job 모두 그 사용자 주간 요청의 `input_summary`·`raw_response`·`validation`·표본 링크·표본 항목 입력 요약이 NULL, `purge_reason=CONSENT_WITHDRAWN`, 리포트 수치·AI 글·상태 유지, 다른 계정 그대로, 24시간 안 처리 (server/src/test/java/com/learnrun/feedback/weekly/retention/WeeklyConsentPurgeIntegrationTest.java)
 - [x] T079 [P] [US5] 기록 초기화·탈퇴 테스트: 초기화 뒤 `weekly_reports`·`weekly_report_requests`·주간 표본 0행·토글 true, `AccountResetIntegrationTest` 표 목록 갱신, 탈퇴 cascade (server/src/test/java/com/learnrun/profile/AccountResetIntegrationTest.java, server/src/test/java/com/learnrun/feedback/weekly/WeeklyReportAccountDeletionIntegrationTest.java)
-- [ ] T080 [P] [US5] 목록 동의 안내 Compose 테스트: 동의 꺼짐·재동의 필요면 목록 위 "설정에서 AI 피드백을 켤 수 있어요"와 개인정보·동의 링크, 이전 리포트는 그대로 보임, 동의 켜짐이면 안내 없음 (android/feature/records/src/test/kotlin/com/learnrun/feature/records/weekly/WeeklyReportConsentNoticeTest.kt)
+- [x] T080 [P] [US5] 목록 동의 안내 Compose 테스트: 동의 꺼짐·재동의 필요면 목록 위 "설정에서 AI 피드백을 켤 수 있어요"와 개인정보·동의 링크, 이전 리포트는 그대로 보임, 동의 켜짐이면 안내 없음 (android/feature/records/src/test/kotlin/com/learnrun/feature/records/weekly/WeeklyReportConsentNoticeTest.kt)
 
 ### Implementation for User Story 5
 
