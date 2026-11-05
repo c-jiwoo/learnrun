@@ -25,13 +25,9 @@ import org.springframework.boot.context.properties.source.MapConfigurationProper
 class InputItemsPendingConsentGuardTest {
   private static final InputItemsFile PENDING =
       new InputItemsFile(
-          "input-items-v1",
-          "1.0.0",
-          List.of("runKind", "intervalPassed"),
-          List.of("intervalPassed"));
+          "input-items-v1", "1.0.0", List.of("runKind", "overloadMs"), List.of("overloadMs"));
   private static final InputItemsFile CLEAN =
-      new InputItemsFile(
-          "input-items-v1", "1.1.0", List.of("runKind", "intervalPassed"), List.of());
+      new InputItemsFile("input-items-v1", "1.1.0", List.of("runKind", "overloadMs"), List.of());
 
   private final FeedbackSettingsService settings = mock(FeedbackSettingsService.class);
 

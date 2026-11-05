@@ -145,7 +145,7 @@ class StageCanonicalSyncIntegrationTest extends StageApiTestSupport {
   }
 
   private RunStart challenge(Bootstrap b, int current, int target) {
-    var selected = StageRules.select(b.ladder(), current, RunKind.CHALLENGE, null, false, target);
+    var selected = StageRules.select(b.ladder(), current, RunKind.CHALLENGE, null, target);
     return start(b, RunKind.CHALLENGE)
         .withCurrentStageNumber(current)
         .withSelectedStageNumber(current)
@@ -448,7 +448,7 @@ class StageCanonicalSyncIntegrationTest extends StageApiTestSupport {
             b.account().userId()));
     if (descendant) {
       var alternative = ladder.withFirstStageNumber(3).withMaxStageNumber(32);
-      var target = StageRules.select(alternative, 3, RunKind.CHALLENGE, null, false);
+      var target = StageRules.select(alternative, 3, RunKind.CHALLENGE, null);
       var startedAt = appliedAt.plusSeconds(1);
       var endedAt = startedAt.plusSeconds(1800);
       var immutable =

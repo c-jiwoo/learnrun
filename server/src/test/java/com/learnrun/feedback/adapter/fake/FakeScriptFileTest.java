@@ -16,7 +16,7 @@ class FakeScriptFileTest {
       script = FakeFeedbackProvider.readScript(in);
     }
 
-    assertEquals(20, script.size());
+    assertEquals(19, script.size());
     assertEquals(
         List.of("오늘 목표 페이스 안에서 92% 달렸어요."),
         assertInstanceOf(FakeScript.Ok.class, script.get(0)).sentences());

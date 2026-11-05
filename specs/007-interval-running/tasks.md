@@ -257,5 +257,5 @@ T025 IntervalRunPanel.kt
 - [ ] T047 스펙 정리: 007을 폐기 문서로 바꾸고, 001·002·004·005·006·008·009·010·012·013·015·017 spec·data-model·contracts의 인터벌 선택·구간·결과·XP 문장과 필드를 지운다 (specs/)
 - [x] T048 앱 도메인·데이터: `RunSlotKind`·`RunPolicy`의 인터벌, `core/domain/interval`, `IntervalSummary`·`intervals`, XP·피로·코칭 규칙의 인터벌 분기, Room 인터벌 컬럼·테이블과 동기화 DTO를 지우고, 저장된 인터벌 러닝은 Room 마이그레이션으로 기록 유지 러닝으로 바꾼다. 공용 규칙 파일(`shared/`)도 맞춘다 (android/core/domain, android/core/data, shared/)
 - [ ] T049 앱 화면·엔진·워치: `feature/interval` 모듈을 지우고 시작 전 화면·홈·러닝 화면·결과·기록 상세·워치·시뮬레이터 시나리오·프로토타입·fixtures의 인터벌을 없앤다 (android/)
-- [ ] T050 서버: 러닝 API·검증·동기화의 `intervals`·`intervalSummary`, `RunKind.INTERVAL`, XP·피드백 입력의 인터벌을 지우고, Flyway 마이그레이션으로 저장된 인터벌 러닝을 기록 유지로 바꾸며 인터벌 컬럼·테이블을 지운다 (server/)
+- [x] T050 서버: 러닝 API·검증·동기화의 `intervals`·`intervalSummary`, `RunKind.INTERVAL`, XP·피드백 입력의 인터벌을 지우고, Flyway 마이그레이션으로 저장된 인터벌 러닝을 기록 유지로 바꾸며 인터벌 컬럼·테이블을 지운다 (server/)
 - [ ] T051 에뮬레이터 확인: 시작 전 화면에 인터벌 선택이 없고, 예전 인터벌 기록이 기록 탭·상세에서 일반 러닝으로 보이는지 확인한다

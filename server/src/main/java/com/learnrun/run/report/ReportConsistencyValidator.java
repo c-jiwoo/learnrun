@@ -21,7 +21,6 @@ import org.springframework.stereotype.Component;
  * 막는다.
  *
  * <ul>
- *   <li>인터벌: 통과는 007 빠른 구간 평균 달성률이라 비율과 비교하지 않는다(비율 null은 001 검사가 본다).
  *   <li>목표 페이스 없음(첫 측정·재측정): 비율·통과 모두 null.
  *   <li>비율 null(짧은 기록·판정 시간 0): 통과도 null.
  *   <li>비율과 통과가 모두 있으면 통과 = 비율 ≥ 0.70. RECORD 축 기록 도전은 공통 설정이 true일 때만 실측 기록과 목표 기록 조건도
@@ -64,9 +63,6 @@ public class ReportConsistencyValidator {
 
   private List<String> violations(RunStart start, Report report) {
     List<String> issues = new ArrayList<>();
-    if (start.kind() == RunKind.INTERVAL) {
-      return issues;
-    }
     Double ratio = report.inRangeTimeRatio();
     Boolean passed = report.passed();
     if (start.targetPace() == null) {

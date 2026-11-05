@@ -32,7 +32,6 @@ public final class RunSamples {
     "goalCompletedAt",
     "cadenceValid",
     "trackingRuleVersion",
-    "intervalSummary",
     "fatigueEvaluation"
   };
 
@@ -134,14 +133,12 @@ public final class RunSamples {
         null,
         List.of(),
         List.of(),
-        null,
         endedAt == null ? null : TrackingEndReason.GOAL,
         List.of(),
         completed,
         Boolean.TRUE.equals(completed) ? STARTED_AT.plusSeconds(1790) : null,
         true,
         "006-1",
-        null,
         null);
   }
 

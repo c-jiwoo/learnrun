@@ -395,7 +395,6 @@ public class StageRuleValidator {
             start.currentStageNumber(),
             RunKind.CHALLENGE,
             null,
-            false,
             start.challengeStageNumber());
     return start.axis() == target.axis()
         && Objects.equals(start.ladderId(), ladder.id())

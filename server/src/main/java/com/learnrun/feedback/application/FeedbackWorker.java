@@ -458,7 +458,7 @@ public class FeedbackWorker {
     return !valid.isEmpty() && valid.stream().noneMatch(Boolean.TRUE::equals);
   }
 
-  // 같은 계정의 스테이지 달리기(유지·도전·인터벌) 중 몇 번째인지. 날짜 대신 보낸다(FR-007).
+  // 같은 계정의 스테이지 달리기(유지·도전) 중 몇 번째인지. 날짜 대신 보낸다(FR-007).
   @Nullable
   private Integer stageRunOrdinal(RunEntity run) {
     if (RunKind.ASSESSMENT.name().equals(run.getKind())) {
@@ -467,7 +467,7 @@ public class FeedbackWorker {
     return jdbc.queryForObject(
         """
         SELECT count(*) FROM runs
-        WHERE user_id = ? AND kind IN ('MAINTENANCE', 'CHALLENGE', 'INTERVAL') AND started_at <= ?""",
+        WHERE user_id = ? AND kind IN ('MAINTENANCE', 'CHALLENGE') AND started_at <= ?""",
         Integer.class,
         run.getUserId(),
         run.getStartedAt().atOffset(ZoneOffset.UTC));

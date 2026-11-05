@@ -34,5 +34,3 @@
 - {type: OK, sentences: ["오늘 7km를 잘 달렸어요."], nextAction: MAINTENANCE, delayMs: 300}
 # 15. Edge: 문장 세 개 → 앞 두 개만
 - {type: OK, sentences: ["오늘 잘 달렸어요.", "후반에도 버텼어요.", "다음에도 이렇게 가요."], nextAction: MAINTENANCE, delayMs: 300}
-# 30. US1-8: 인터벌 결과
-- {type: OK, sentences: ["빠른 구간을 평균 75% 지켰어요."], nextAction: MAINTENANCE, delayMs: 300}
