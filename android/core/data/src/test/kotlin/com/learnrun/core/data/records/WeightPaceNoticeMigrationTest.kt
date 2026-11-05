@@ -46,7 +46,7 @@ class WeightPaceNoticeMigrationTest {
             val tables =
                 schema.getJSONArray("entities").let { rows ->
                     (0 until rows.length()).map { rows.getJSONObject(it).getString("tableName") }
-                }
+                }.filter { it !in REMOVED_TABLES }
             val columns = oldColumns(schema)
             try {
                 val before =
@@ -86,7 +86,7 @@ class WeightPaceNoticeMigrationTest {
                         snapshot(old, tables, columns)
                     }
                 val db = provider.open(userId)
-                assertEquals(20, db.openHelper.writableDatabase.version)
+                assertEquals(21, db.openHelper.writableDatabase.version)
                 assertEquals(before, snapshot(db.openHelper.readableDatabase, tables, columns))
                 assertTrue(snapshot(db.openHelper.readableDatabase, listOf("weight_pace_notices")).values.single().isEmpty())
                 db.weightPaceNoticeDao().insert(
@@ -211,7 +211,11 @@ class WeightPaceNoticeMigrationTest {
             (0 until rows.length()).associate { i ->
                 val entity = rows.getJSONObject(i)
                 val fields = entity.getJSONArray("fields")
-                entity.getString("tableName") to (0 until fields.length()).map { fields.getJSONObject(it).getString("columnName") }
+                entity.getString("tableName") to
+                    (0 until fields.length())
+                        .map { fields.getJSONObject(it).getString("columnName") }
+                        // 21에서 007 인터벌 제거로 지운 열은 비교하지 않는다.
+                        .filter { it != "intervals_present" }
             }
         }
 
@@ -232,3 +236,6 @@ class WeightPaceNoticeMigrationTest {
             }
         }
 }
+
+// 21에서 007 인터벌 제거로 지운 표는 비교하지 않는다.
+private val REMOVED_TABLES = setOf("run_intervals", "run_interval_summaries", "run_interval_adjustments")

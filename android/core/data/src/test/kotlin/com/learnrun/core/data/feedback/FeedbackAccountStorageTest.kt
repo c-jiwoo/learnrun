@@ -35,7 +35,7 @@ class FeedbackAccountStorageTest {
                 }
             val owner = Id(UUID.randomUUID())
             val other = Id(UUID.randomUUID())
-            val run = RunFixtures.fullIntervalRun()
+            val run = RunFixtures.fullRun()
             val outbox = OutboxWriter(SeededIdGenerator(10068))
             try {
                 for (user in listOf(owner, other)) {

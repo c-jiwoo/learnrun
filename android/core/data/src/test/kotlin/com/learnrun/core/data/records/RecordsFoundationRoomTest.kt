@@ -41,7 +41,7 @@ class RecordsFoundationRoomTest {
     @Test
     fun `COMPLETED_VIEW includes measurements and unsynced runs once and excludes active and other users`() =
         runTest {
-            val base = RunFixtures.fullIntervalRun().toAggregate()
+            val base = RunFixtures.fullRun().toAggregate()
             account.db.runDao().upsertAggregate(base)
             account.db.runDao().upsertAggregate(base)
             val measurement = base.run.copy(id = "measurement", kind = RunKind.ASSESSMENT)
@@ -121,7 +121,7 @@ class RecordsFoundationRoomTest {
     @Test
     fun `CADENCE_PAUSE stored pauses exclude the entire overlapping interval`() =
         runTest {
-            val aggregate = RunFixtures.fullIntervalRun().toAggregate()
+            val aggregate = RunFixtures.fullRun().toAggregate()
             account.db.runDao().upsertAggregate(
                 aggregate.copy(
                     cadenceSamples = listOf(sample(0, 0, 100.0), sample(1, 10, 180.0), sample(2, 20, 200.0)),
@@ -142,7 +142,7 @@ class RecordsFoundationRoomTest {
         spm: Double?,
     ) {
         val aggregate =
-            RunFixtures.fullIntervalRun().toAggregate(
+            RunFixtures.fullRun().toAggregate(
                 RunSyncColumns.NEW.copy(trackingRevision = serverRevision, trackingLocalRevision = localRevision),
             )
         account.db.runDao().upsertAggregate(

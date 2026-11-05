@@ -196,7 +196,7 @@ class WeeklyProgressReaderTest {
                     Instant.parse("2026-10-07T04:05:06.234Z"),
                     Instant.parse("2026-10-11T14:50:00.345Z"),
                 )
-            listOf(RunKind.MAINTENANCE, RunKind.CHALLENGE, RunKind.INTERVAL).forEachIndexed { index, kind ->
+            listOf(RunKind.MAINTENANCE, RunKind.CHALLENGE, RunKind.MAINTENANCE).forEachIndexed { index, kind ->
                 seedRun(index + 1, kind, starts[index])
             }
             seedRun(4, RunKind.ASSESSMENT, starts[0].plusSeconds(60))
@@ -266,7 +266,6 @@ class WeeklyProgressReaderTest {
                     val expected = WeeklyPlanner().nextDefaultKind(frequency, completed)
                     assertEquals(expected.name, nextKind.nextDefaultKind(date.plusDays(4))?.name)
                     assertEquals(stored, guides.observeWeeklyGuide(date).first())
-                    assertTrue(stored.slotKinds.none { it == RunSlotKind.INTERVAL })
                 }
             }
         }
@@ -428,7 +427,7 @@ class WeeklyProgressReaderTest {
             if (kind == RunKind.ASSESSMENT) {
                 RunFixtures.freshAssessmentRun(id, startedAt)
             } else {
-                RunFixtures.fullIntervalRun(id).copy(
+                RunFixtures.fullRun(id).copy(
                     kind = kind,
                     startedAt = startedAt,
                     start = RunFixtures.startSnapshot(id, kind, startedAt),

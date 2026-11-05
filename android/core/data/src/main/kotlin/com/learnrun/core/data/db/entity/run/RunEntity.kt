@@ -93,9 +93,8 @@ data class RunTrackingColumns(
     @ColumnInfo(name = "average_pace_sec_per_km") val averagePaceSecPerKm: Double?,
     @ColumnInfo(name = "step_count") val stepCount: Long?,
     @ColumnInfo(name = "tracking_end_reason") val trackingEndReason: TrackingEndReason?,
-    // 하위 표가 비어 있을 때 미수집(null)과 빈 목록을 구분한다(data-model 5절 heartRateSamples·intervals).
+    // 하위 표가 비어 있을 때 미수집(null)과 빈 목록을 구분한다(data-model 5절 heartRateSamples).
     @ColumnInfo(name = "heart_rate_collected") val heartRateCollected: Boolean,
-    @ColumnInfo(name = "intervals_present") val intervalsPresent: Boolean,
     // 이하 1.1.0.
     @ColumnInfo(name = "completed") val completed: Boolean?,
     @ColumnInfo(name = "goal_completed_at") val goalCompletedAt: Instant?,

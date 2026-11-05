@@ -67,7 +67,7 @@ data class PaceJudgementChart(
 object PaceJudgementChartBuilder {
     /**
      * 판정 엔진과 같은 경로(목표 달성 시각까지)·GAP 거리·판정 창 규칙으로 그래프를 만든다.
-     * 첫 측정·인터벌·목표 페이스 없음·창이 [PaceJudgementChart.MIN_WINDOWS]개보다 적으면 null이다.
+     * 첫 측정·목표 페이스 없음·창이 [PaceJudgementChart.MIN_WINDOWS]개보다 적으면 null이다.
      * [ruleVersion]이 [WINDOW_RULES_SINCE]보다 오래된 기록은 그때 판정처럼 1분 창 그대로([JudgementWindowRules.RAW]) 그린다.
      */
     fun build(
@@ -79,7 +79,7 @@ object PaceJudgementChartBuilder {
         ruleVersion: String? = rules.version,
     ): PaceJudgementChart? {
         val target = start.targetPace ?: return null
-        if (kind == RunKind.ASSESSMENT || kind == RunKind.INTERVAL) return null
+        if (kind == RunKind.ASSESSMENT) return null
         val gap = FinalGapResolver.resolve(tracking, elevation)
         val (route, gapDistances) = judgedRoute(tracking, gap.pointGapDistances)
         val windows = MinutePaceSeries.build(route, tracking.pauses, tracking.segments, gapDistances)

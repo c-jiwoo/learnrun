@@ -83,7 +83,7 @@ class StageMigrationsTest {
                 }
                 val database = provider.open(userId)
                 val ladder = requireNotNull(database.stageLadderDao().get("legacy-ladder"))
-                assertEquals(20, database.openHelper.readableDatabase.version)
+                assertEquals(21, database.openHelper.readableDatabase.version)
                 assertEquals(7L, ladder.revision)
                 assertEquals(1200000L, ladder.firstStageGoal.durationMs)
                 assertNull(ladder.profileChangeId)
@@ -148,7 +148,7 @@ class StageMigrationsTest {
                 // 실제 앱 builder를 통과해야 migration 누락과 Room의 entity 불일치를 함께 잡는다.
                 val database = provider.open(userId)
                 val migrated = database.openHelper.writableDatabase
-                assertEquals(20, migrated.version)
+                assertEquals(21, migrated.version)
                 assertEquals(before, snapshots(migrated, oldVersion))
                 val emptyTables =
                     buildList {
@@ -402,8 +402,11 @@ class StageMigrationsTest {
         return tables.associateWith { table ->
             db.query("SELECT * FROM $table").use { cursor ->
                 buildList {
-                    // 나중 version에서 nullable로 더한 열은 이전 schema에 없으니 비교에서 뺀다.
-                    val columns = (0 until cursor.columnCount).filter { cursor.getColumnName(it) !in LATER_COLUMNS }
+                    // 나중 version에서 nullable로 더한 열은 이전 schema에 없고, 지운 열은 새 schema에 없으니 비교에서 뺀다.
+                    val columns =
+                        (0 until cursor.columnCount).filter {
+                            cursor.getColumnName(it) !in LATER_COLUMNS && cursor.getColumnName(it) !in REMOVED_COLUMNS
+                        }
                     while (cursor.moveToNext()) {
                         add(columns.map { if (cursor.isNull(it)) null else cursor.getString(it) })
                     }
@@ -415,6 +418,9 @@ class StageMigrationsTest {
     private companion object {
         // 20: prerun_drafts.selection_challenge_target(홈에서 고른 기록 도전 단계)
         val LATER_COLUMNS = setOf("selection_challenge_target")
+
+        // 21: 007 인터벌 제거로 지운 runs.intervals_present
+        val REMOVED_COLUMNS = setOf("intervals_present")
 
         val ENGAGEMENT_TABLES =
             listOf(

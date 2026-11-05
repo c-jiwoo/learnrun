@@ -526,50 +526,6 @@ class JudgementObserverTest {
         }
 
     @Test
-    fun `옛 인터벌은 PENDING으로 남고 완료값 sync 뒤에만 한번 저장한다`() =
-        runBlocking {
-            seed()
-            val unknown =
-                stageRun(100, RunKind.INTERVAL).copy(report = null).let {
-                    it.copy(tracking = it.tracking.copy(completed = null))
-                }
-            store(unknown)
-            val before = account.db.stageDao().getStage(account.userId.toString())
-            val guide = account.db.weeklyRunGuideDao().get(account.userId.toString(), unknown.start.belongingWeek)
-            val calls = AtomicInteger()
-            applier(countingRepository(calls)).install()
-            marker()
-            assertEquals(unknown, stored(unknown.id))
-            assertEquals(0, calls.get())
-            assertEquals(0, judgementWrites(unknown.id))
-            assertEquals(before, account.db.stageDao().getStage(account.userId.toString()))
-            assertEquals(guide, account.db.weeklyRunGuideDao().get(account.userId.toString(), unknown.start.belongingWeek))
-            store(unknown.copy(tracking = unknown.tracking.copy(completed = true)))
-            val saved = awaitFinal(unknown.id)
-            assertEquals(JudgementStatus.NOT_APPLICABLE, saved.judgement.status)
-            assertEquals(true, saved.judgement.stageRunRecognized)
-            assertFalse(saved.judgement.promotionApplied)
-            marker()
-            assertEquals(1, calls.get())
-            assertEquals(1, judgementWrites(unknown.id))
-            assertEquals(
-                5,
-                account.db
-                    .stageDao()
-                    .getStage(account.userId.toString())!!
-                    .currentStageNumber,
-            )
-            assertEquals(
-                1,
-                account.db
-                    .weeklyRunGuideDao()
-                    .get(account.userId.toString(), unknown.start.belongingWeek)!!
-                    .toDomain()
-                    .completedRuns,
-            )
-        }
-
-    @Test
     fun `로그아웃은 진행 중 판정 호출을 취소하고 새 계정의 같은 runId를 이전 결정으로 쓰지 않는다`() =
         runBlocking {
             seed()

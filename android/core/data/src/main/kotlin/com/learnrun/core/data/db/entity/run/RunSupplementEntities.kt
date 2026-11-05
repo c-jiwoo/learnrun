@@ -10,11 +10,6 @@ import com.learnrun.core.domain.model.run.ElevationPoint
 import com.learnrun.core.domain.model.run.FatigueNotEvaluatedReason
 import com.learnrun.core.domain.model.run.FatigueSignalKind
 import com.learnrun.core.domain.model.run.HrLimitSource
-import com.learnrun.core.domain.model.run.IntervalAdjustmentReason
-import com.learnrun.core.domain.model.run.IntervalExcludedReason
-import com.learnrun.core.domain.model.run.IntervalKind
-import com.learnrun.core.domain.model.run.IntervalSource
-import com.learnrun.core.domain.model.run.IntervalVariant
 import com.learnrun.core.domain.model.run.SensitiveReason
 import com.learnrun.core.domain.model.run.WeightSource
 import java.time.Instant
@@ -56,31 +51,6 @@ data class RunVoiceLogEntity(
     @ColumnInfo(name = "rule_version") val ruleVersion: String,
 )
 
-@Entity(
-    tableName = "run_intervals",
-    primaryKeys = ["run_id", "interval_index"],
-    foreignKeys = [ForeignKey(RunEntity::class, ["id"], ["run_id"], onDelete = ForeignKey.CASCADE)],
-)
-data class RunIntervalEntity(
-    @ColumnInfo(name = "run_id") val runId: String,
-    @ColumnInfo(name = "interval_index") val index: Int,
-    @ColumnInfo(name = "kind") val kind: IntervalKind,
-    @ColumnInfo(name = "planned_ms") val plannedMs: Long,
-    @Embedded(prefix = "target_pace_") val targetPace: PaceRangeColumns?,
-    @ColumnInfo(name = "target_heart_rate_min") val targetHeartRateMin: Int?,
-    @ColumnInfo(name = "target_heart_rate_max") val targetHeartRateMax: Int?,
-    @ColumnInfo(name = "adjusted") val adjusted: Boolean,
-    @Embedded(prefix = "original_target_pace_") val originalTargetPace: PaceRangeColumns?,
-    @ColumnInfo(name = "started_at") val startedAt: Instant?,
-    @ColumnInfo(name = "ended_at") val endedAt: Instant?,
-    @ColumnInfo(name = "moving_ms") val movingMs: Long?,
-    @ColumnInfo(name = "average_pace_sec_per_km") val averagePaceSecPerKm: Double?,
-    @ColumnInfo(name = "in_range_time_ratio") val inRangeTimeRatio: Double?,
-    @ColumnInfo(name = "in_heart_rate_range_ratio") val inHeartRateRangeRatio: Double?,
-    @ColumnInfo(name = "excluded") val excluded: Boolean,
-    @ColumnInfo(name = "excluded_reason") val excludedReason: IntervalExcludedReason?,
-)
-
 /** data-model 7절. 계산할 수 없으면 행이 없다. */
 @Entity(
     tableName = "run_calorie_estimates",
@@ -109,47 +79,6 @@ data class RunTargetDistanceMeasurementEntity(
     @ColumnInfo(name = "reached_at") val reachedAt: Instant,
     @ColumnInfo(name = "calculated_at") val calculatedAt: Instant,
     @ColumnInfo(name = "rule_version") val ruleVersion: String,
-)
-
-/** 1.1.0 IntervalSummary(data-model 17절). adjustments는 run_interval_adjustments에 있다. */
-@Entity(
-    tableName = "run_interval_summaries",
-    foreignKeys = [ForeignKey(RunEntity::class, ["id"], ["run_id"], onDelete = ForeignKey.CASCADE)],
-)
-data class RunIntervalSummaryEntity(
-    @PrimaryKey @ColumnInfo(name = "run_id") val runId: String,
-    @ColumnInfo(name = "variant") val variant: IntervalVariant,
-    @ColumnInfo(name = "source") val source: IntervalSource,
-    @Embedded(prefix = "stage_target_pace_") val stageTargetPace: PaceRangeColumns,
-    @ColumnInfo(name = "max_heart_rate") val maxHeartRate: Int?,
-    @ColumnInfo(name = "max_heart_rate_estimated") val maxHeartRateEstimated: Boolean?,
-    @ColumnInfo(name = "planned_work_segments") val plannedWorkSegments: Int,
-    @ColumnInfo(name = "finished_work_segments") val finishedWorkSegments: Int,
-    @ColumnInfo(name = "completed") val completed: Boolean?,
-    @ColumnInfo(name = "fast_average_ratio") val fastAverageRatio: Double?,
-    @ColumnInfo(name = "recovery_average_ratio") val recoveryAverageRatio: Double?,
-    @ColumnInfo(name = "judgeable") val judgeable: Boolean?,
-    @ColumnInfo(name = "passed") val passed: Boolean?,
-    @ColumnInfo(name = "adjustment_count") val adjustmentCount: Int,
-    @ColumnInfo(name = "finish_suggested_at") val finishSuggestedAt: Instant?,
-    @ColumnInfo(name = "rule_version") val ruleVersion: String,
-)
-
-/** 1.1.0 IntervalAdjustment. 시각 순 목록이라 저장 순서를 둔다. */
-@Entity(
-    tableName = "run_interval_adjustments",
-    primaryKeys = ["run_id", "position"],
-    foreignKeys = [ForeignKey(RunEntity::class, ["id"], ["run_id"], onDelete = ForeignKey.CASCADE)],
-)
-data class RunIntervalAdjustmentEntity(
-    @ColumnInfo(name = "run_id") val runId: String,
-    @ColumnInfo(name = "position") val position: Int,
-    @ColumnInfo(name = "at") val at: Instant,
-    @ColumnInfo(name = "reason") val reason: IntervalAdjustmentReason,
-    @ColumnInfo(name = "signal_id") val signalId: String,
-    @ColumnInfo(name = "segment_index") val segmentIndex: Int,
-    @Embedded(prefix = "from_pace_") val fromPace: PaceRangeColumns?,
-    @Embedded(prefix = "to_pace_") val toPace: PaceRangeColumns?,
 )
 
 /** 1.1.0 FatigueEvaluation(data-model 17절). */

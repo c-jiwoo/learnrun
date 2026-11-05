@@ -37,9 +37,8 @@ import com.learnrun.core.domain.port.ReportResult as PortReportResult
  * 판정 순서(앞에서 걸리면 비율·통과를 비우고 [JudgementSkippedReason]을 남긴다):
  * 1. 측정이거나 목표 페이스가 없음 → `NO_TARGET_PACE`(FR-005)
  * 2. 거리 < `minDistanceMeters` 또는 이동 < `minMovingMs`이고 004 목표(`tracking.completed`)를 채우지 않음 → `TOO_SHORT`(FR-006)
- * 3. 인터벌 → `INTERVAL`. 통과는 007이 빠른 구간 평균 달성률로 정한 `intervalSummary.passed`를 그대로 쓴다.
- * 4. 판정 창 시간 0 → `NO_VALID_TIME`. 판정 창은 목표를 채운 시각(`goalCompletedAt`)까지의 경로로 만든다(006 FR-025).
- * 5. 통과 = 목표 양을 채웠고(`tracking.completed`, 006 FR-039) 비율 ≥ `passRatio`이며 깊이 가드에 걸리지 않음([InRangeRatio.collapsed], FR-003).
+ * 3. 판정 창 시간 0 → `NO_VALID_TIME`. 판정 창은 목표를 채운 시각(`goalCompletedAt`)까지의 경로로 만든다(006 FR-025).
+ * 4. 통과 = 목표 양을 채웠고(`tracking.completed`, 006 FR-039) 비율 ≥ `passRatio`이며 깊이 가드에 걸리지 않음([InRangeRatio.collapsed], FR-003).
  *    비율 계산은 [InRangeRatioCalculator]가 출발 구간을 빼고 이동 평균 페이스의 느린 쪽 경계로 한다(FR-001). RECORD 축이면 기록 유지·기록 도전 모두
  *    실측 기록이 있고 그 이동 시간이 목표 기록 이하여야 한다(FR-035). 기록 유지와 기록 도전은 같은 기준이다(2026-11-05, report-1.2.0).
  *
@@ -131,10 +130,6 @@ class ReportJudgementEngine(
                 skipped = JudgementSkippedReason.TOO_SHORT
             }
 
-            kind == RunKind.INTERVAL -> {
-                skipped = JudgementSkippedReason.INTERVAL
-            }
-
             start.targetPace == null -> {
                 skipped = JudgementSkippedReason.NO_TARGET_PACE
             }
@@ -150,10 +145,6 @@ class ReportJudgementEngine(
         val ratio = inRange?.ratio
         val passed =
             when {
-                kind == RunKind.INTERVAL && skipped == JudgementSkippedReason.INTERVAL -> {
-                    t.intervalSummary?.passed
-                }
-
                 ratio == null -> {
                     null
                 }
@@ -259,7 +250,6 @@ class ReportJudgementEngine(
 
         /**
          * 시작 조건으로 정한 달리기 종류. 004는 측정에 사다리를 두지 않고, 기록 도전에만 `challengeGoal`을 넣는다.
-         * 인터벌은 007이 쓰는 `intervalSummary`·`intervals`로 본다.
          */
         fun kindOf(
             start: RunStartSnapshot,
@@ -268,7 +258,6 @@ class ReportJudgementEngine(
             when {
                 start.ladderId == null -> RunKind.ASSESSMENT
                 start.challengeGoal != null -> RunKind.CHALLENGE
-                tracking.intervalSummary != null || !tracking.intervals.isNullOrEmpty() -> RunKind.INTERVAL
                 else -> RunKind.MAINTENANCE
             }
 

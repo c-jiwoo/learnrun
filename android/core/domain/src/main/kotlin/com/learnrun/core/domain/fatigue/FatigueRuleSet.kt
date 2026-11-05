@@ -48,9 +48,6 @@ data class FatigueRuleSet(
     val samePhraseMaxCount: Int,
     val walkAdviceAfterMs: Long,
     val walkAdviceDurationMs: Long,
-    // 인터벌(research 8절)
-    val intervalBaselineMs: Long,
-    val intervalTransitionExcludeMs: Long,
     // 1Hz 샘플을 묶는 단위
     val frameMs: Long,
 ) {
@@ -85,8 +82,6 @@ data class FatigueRuleSet(
             "samePhraseIntervalMs" to samePhraseIntervalMs,
             "walkAdviceAfterMs" to walkAdviceAfterMs,
             "walkAdviceDurationMs" to walkAdviceDurationMs,
-            "intervalBaselineMs" to intervalBaselineMs,
-            "intervalTransitionExcludeMs" to intervalTransitionExcludeMs,
             "frameMs" to frameMs,
         )
 
@@ -149,8 +144,6 @@ data class FatigueRuleSet(
                 samePhraseMaxCount = FatigueRulesJson.SAME_PHRASE_MAX_COUNT,
                 walkAdviceAfterMs = FatigueRulesJson.WALK_ADVICE_AFTER_MS,
                 walkAdviceDurationMs = FatigueRulesJson.WALK_ADVICE_DURATION_MS,
-                intervalBaselineMs = FatigueRulesJson.INTERVAL_BASELINE_MS,
-                intervalTransitionExcludeMs = FatigueRulesJson.INTERVAL_TRANSITION_EXCLUDE_MS,
                 frameMs = FatigueRulesJson.FRAME_MS,
             )
     }

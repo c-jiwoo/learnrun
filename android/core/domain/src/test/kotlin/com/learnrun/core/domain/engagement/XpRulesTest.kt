@@ -56,7 +56,7 @@ class XpRulesTest {
         assertEquals(run.id, award.runId)
         assertEquals(RunKind.MAINTENANCE, award.runKind)
         assertEquals(run.start.belongingWeek, award.belongingWeek)
-        assertEquals("1.0.0", award.ruleVersion)
+        assertEquals("1.1.0", award.ruleVersion)
     }
 
     @Test
@@ -81,13 +81,6 @@ class XpRulesTest {
     fun `완료 값이 없거나 판정이 PENDING이면 적립하지 않는다`() {
         assertNull(XpRules.award(maintenance(completed = null), null, rules))
         assertNull(XpRules.award(pending(maintenance(completed = true)), null, rules))
-    }
-
-    @Test
-    fun `완료한 인터벌은 INTERVAL_COMPLETE 10이다`() {
-        val interval = maintenance(completed = true).copy(kind = RunKind.INTERVAL)
-
-        assertEquals(listOf(XpLine(XpReason.INTERVAL_COMPLETE, 10)), XpRules.award(interval, null, rules)!!.lines)
     }
 
     @Test

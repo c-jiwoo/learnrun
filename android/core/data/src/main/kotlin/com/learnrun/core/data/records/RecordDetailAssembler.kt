@@ -68,7 +68,6 @@ class RecordDetailAssembler {
                     judgementStatus = run.judgement.status,
                     reportPresent = report != null,
                     reportPassed = report?.passed,
-                    intervalPassed = tracking.intervalSummary?.passed,
                 ),
             targetDistance = targetDistance,
             feedback = feedback,

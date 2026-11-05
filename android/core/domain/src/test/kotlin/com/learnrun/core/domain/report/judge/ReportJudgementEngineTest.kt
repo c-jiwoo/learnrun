@@ -6,9 +6,6 @@ import com.learnrun.core.domain.model.run.ElevationProfile
 import com.learnrun.core.domain.model.run.GapSource
 import com.learnrun.core.domain.model.run.Improvement
 import com.learnrun.core.domain.model.run.ImprovementKind
-import com.learnrun.core.domain.model.run.IntervalSource
-import com.learnrun.core.domain.model.run.IntervalSummary
-import com.learnrun.core.domain.model.run.IntervalVariant
 import com.learnrun.core.domain.model.run.Recommendation
 import com.learnrun.core.domain.model.run.RecommendationKind
 import com.learnrun.core.domain.model.run.RunKind
@@ -329,45 +326,6 @@ class ReportJudgementEngineTest {
         assertNull(result.passed)
         assertEquals(JudgementSkippedReason.NO_VALID_TIME, result.judgementSkippedReason)
         assertEquals(0L, result.judgedMs)
-    }
-
-    // 인터벌
-
-    private fun intervalSummary(
-        fastAverageRatio: Double?,
-        passed: Boolean?,
-    ) = IntervalSummary(
-        variant = IntervalVariant.DEFAULT,
-        source = IntervalSource.PLACEMENT,
-        stageTargetPace = ReportGoldenSamples.DEFAULT_TARGET_PACE,
-        maxHeartRate = null,
-        maxHeartRateEstimated = null,
-        plannedWorkSegments = 6,
-        finishedWorkSegments = 6,
-        completed = true,
-        fastAverageRatio = fastAverageRatio,
-        recoveryAverageRatio = 0.9,
-        judgeable = passed != null,
-        passed = passed,
-        adjustmentCount = 0,
-        adjustments = emptyList(),
-        finishSuggestedAt = null,
-        ruleVersion = "interval-1.0.0",
-    )
-
-    @Test
-    fun `인터벌 통과는 007 빠른 구간 평균 달성률 판정을 그대로 쓰고 전체 비율은 비운다`() {
-        val base = track(minutes(*DoubleArray(10) { FAST })).copy(completed = true)
-
-        val passed = evaluate(RunKind.INTERVAL, base.copy(intervalSummary = intervalSummary(0.82, true)))
-        val failed = evaluate(RunKind.INTERVAL, base.copy(intervalSummary = intervalSummary(0.55, false)))
-        val notJudged = evaluate(RunKind.INTERVAL, base.copy(intervalSummary = intervalSummary(null, null)))
-
-        assertNull(passed.inRangeTimeRatio)
-        assertEquals(true, passed.passed)
-        assertEquals(JudgementSkippedReason.INTERVAL, passed.judgementSkippedReason)
-        assertEquals(false, failed.passed)
-        assertNull(notJudged.passed)
     }
 
     // 복사·부가 값

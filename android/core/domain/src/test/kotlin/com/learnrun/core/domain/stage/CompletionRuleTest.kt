@@ -6,11 +6,7 @@ import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.run.GoalSnapshot
 import com.learnrun.core.domain.model.run.GoalSnapshotKind
-import com.learnrun.core.domain.model.run.IntervalSource
-import com.learnrun.core.domain.model.run.IntervalSummary
-import com.learnrun.core.domain.model.run.IntervalVariant
 import com.learnrun.core.domain.model.run.Tracking
-import com.learnrun.core.fixtures.interval.IntervalSamples
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -69,7 +65,7 @@ class CompletionRuleTest {
                 distanceMeters = 0.0,
             )
 
-        assertTrue(rule.isCompleted(snapshot(goal(Axis.DURATION)), tracking, intervals = null))
+        assertTrue(rule.isCompleted(snapshot(goal(Axis.DURATION)), tracking))
     }
 
     @ParameterizedTest
@@ -177,84 +173,6 @@ class CompletionRuleTest {
         val tracking = tracking().copy(distanceMeters = 10_000.0, durationGoalAchieved = true)
 
         assertFalse(rule.isCompleted(start, tracking))
-    }
-
-    @ParameterizedTest
-    @ValueSource(booleans = [true, false])
-    fun `인터벌도 저장된 completed를 계산 없이 그대로 쓴다`(completed: Boolean) {
-        val tracking =
-            IntervalSamples.completed().tracking.let {
-                it.copy(completed = completed, intervalSummary = it.intervalSummary!!.copy(completed = !completed))
-            }
-
-        assertEquals(completed, rule.isCompleted(snapshot(goal(Axis.DISTANCE)), tracking))
-    }
-
-    @ParameterizedTest
-    @ValueSource(booleans = [true, false])
-    fun `옛 인터벌은 구간 통계와 일반 목표 대신 저장된 요약 완료값을 쓴다`(completed: Boolean) {
-        val source = IntervalSamples.completed().tracking
-        val tracking =
-            source.copy(
-                completed = null,
-                intervalSummary =
-                    source.intervalSummary!!.copy(
-                        completed = completed,
-                        plannedWorkSegments = 100,
-                        finishedWorkSegments = 0,
-                        passed = !completed,
-                    ),
-                distanceMeters = 10_000.0,
-                durationGoalAchieved = true,
-            )
-
-        for (intervals in listOf(tracking.intervals, emptyList(), null)) {
-            assertEquals(completed, rule.isCompleted(snapshot(goal(Axis.DISTANCE)), tracking, intervals))
-            assertEquals(completed, rule.isCompleted(snapshot(null), tracking.copy(intervals = null), intervals))
-        }
-        assertEquals(null, tracking.completed)
-    }
-
-    @ParameterizedTest
-    @EnumSource(value = Axis::class, names = ["DURATION", "DISTANCE", "RECORD"])
-    fun `인터벌 구간 인자가 있으면 일반 달리기 완료 계산으로 대신하지 않는다`(axis: Axis) {
-        val tracking = tracking().copy(distanceMeters = 10_000.0, durationGoalAchieved = true)
-
-        assertFalse(rule.isCompleted(snapshot(goal(axis)), tracking, intervals = emptyList()))
-    }
-
-    @Test
-    fun `저장된 인터벌 구간은 null 인자로 일반 거리 완료 계산을 우회할 수 없다`() {
-        val tracking = tracking().copy(distanceMeters = 10_000.0, intervals = emptyList())
-
-        assertFalse(rule.isCompleted(snapshot(goal(Axis.DISTANCE)), tracking))
-        assertFalse(rule.isCompleted(snapshot(goal(Axis.DISTANCE)), tracking, intervals = null))
-    }
-
-    @Test
-    fun `구간 없이 인터벌 요약만 남아도 일반 거리 완료 계산을 쓰지 않는다`() {
-        val summary =
-            IntervalSummary(
-                variant = IntervalVariant.DEFAULT,
-                source = IntervalSource.USER_SELECTED,
-                stageTargetPace = PaceRange(345.0, 375.0),
-                maxHeartRate = null,
-                maxHeartRateEstimated = null,
-                plannedWorkSegments = 1,
-                finishedWorkSegments = 1,
-                completed = null,
-                fastAverageRatio = null,
-                recoveryAverageRatio = null,
-                judgeable = null,
-                passed = null,
-                adjustmentCount = 0,
-                adjustments = emptyList(),
-                finishSuggestedAt = null,
-                ruleVersion = "interval-1.0.0",
-            )
-        val tracking = tracking().copy(distanceMeters = 10_000.0, intervalSummary = summary)
-
-        assertFalse(rule.isCompleted(snapshot(goal(Axis.DISTANCE)), tracking))
     }
 
     private fun tracking(): Tracking = Tracking.empty().copy(endedAt = endedAt)
