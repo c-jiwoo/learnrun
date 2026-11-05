@@ -264,8 +264,8 @@ class MainActivity : ComponentActivity() {
                                         assessmentSlot = { state, onStop -> AssessmentHud(state = state, onStop = onStop) },
                                     )
                                 },
-                                resultScreen = { _, _, onClose, onOpenAssessment, onOpenDetails, onOpenConsentSettings ->
-                                    // runId·entry는 nav 인자라 hiltViewModel의 SavedStateHandle로 들어간다.
+                                resultScreen = { _, onClose, onOpenAssessment, onOpenDetails, onOpenConsentSettings ->
+                                    // runId는 nav 인자라 hiltViewModel의 SavedStateHandle로 들어간다.
                                     ResultRoute(
                                         viewModel = hiltViewModel(),
                                         onClose = onClose,

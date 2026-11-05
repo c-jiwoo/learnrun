@@ -170,7 +170,6 @@ import com.learnrun.feature.records.weekly.WeeklyReportListViewModel
 import com.learnrun.feature.records.weight.WeightRoute
 import com.learnrun.feature.records.weight.WeightViewModel
 import com.learnrun.feature.report.ResultScreenSlots
-import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.navigation.ReportExitRoutes
 import com.learnrun.feature.report.navigation.ReportRoutes
 import com.learnrun.feature.report.navigation.closeReport
@@ -234,10 +233,10 @@ object LearnRunRoutes {
     // 006 달리기 화면. 진행 중 달리기·이어 달리기 질문이 있으면 여기로 온다.
     const val RUN = "run"
 
-    // 009 결과 화면(report/{runId}?entry=...). 006 종료 뒤에는 종료 진입(FINISH)으로 연다.
+    // 009 결과 화면(report/{runId}). 006 종료 직후에만 연다. 011 상세는 결과 화면을 다시 열지 않는다(2026-11-06).
     const val RUN_RESULT = ReportRoutes.RESULT
 
-    fun runResult(runId: String) = ReportRoutes.result(runId, ReportEntry.FINISH)
+    fun runResult(runId: String) = ReportRoutes.result(runId)
 
     fun settingsItem(item: SettingsItem) = "$SETTINGS/${item.routeSegment}"
 
@@ -331,7 +330,6 @@ fun LearnRunNavHost(
     resultScreen: (
         @Composable (
             runId: String,
-            entry: ReportEntry,
             onClose: () -> Unit,
             onOpenAssessment: (runId: String) -> Unit,
             onOpenDetails: () -> Unit,
@@ -1061,7 +1059,7 @@ fun LearnRunNavHost(
             reportGraph(
                 resultScreen =
                     resultScreen?.let { screen ->
-                        { runId, entry ->
+                        { runId ->
                             LaunchedEffect(runId, recordsOwner, resultSeen) {
                                 val id = Id.parse(runId).getOrNull()
                                 if (signedIn && stageAccountId != null && id != null) {
@@ -1070,9 +1068,8 @@ fun LearnRunNavHost(
                             }
                             screen(
                                 runId,
-                                entry,
-                                { navController.closeReport(runId, entry, isAssessment = false, routes = reportExitRoutes) },
-                                { id -> navController.closeReport(id, entry, isAssessment = true, routes = reportExitRoutes) },
+                                { navController.closeReport(runId, isAssessment = false, routes = reportExitRoutes) },
+                                { id -> navController.closeReport(id, isAssessment = true, routes = reportExitRoutes) },
                                 { navController.navigate(ReportRoutes.metrics(runId)) },
                                 { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.CONSENT)) },
                             )

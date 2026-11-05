@@ -33,7 +33,6 @@ import com.learnrun.core.domain.report.slot.AiFeedbackSlot
 import com.learnrun.core.domain.report.slot.FatigueSectionModel
 import com.learnrun.core.domain.report.slot.XpBadge
 import com.learnrun.core.fixtures.report.ReportStarts
-import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.usecase.MilestoneForRun
 import java.time.Instant
 
@@ -182,7 +181,6 @@ object ResultFixtures {
     fun ready(
         record: RunRecord = record(),
         held: Boolean = false,
-        entry: ReportEntry = ReportEntry.FINISH,
         answer: ShortRunAnswer? = null,
         fatigue: FatigueSectionModel? = null,
         aiFeedback: AiFeedbackSlot = AiFeedbackSlot.HIDDEN,
@@ -194,7 +192,6 @@ object ResultFixtures {
                 record = record,
                 detail = null,
                 held = held,
-                entry = entry,
                 answer = answer,
                 fatigue = fatigue,
                 aiFeedback = aiFeedback,

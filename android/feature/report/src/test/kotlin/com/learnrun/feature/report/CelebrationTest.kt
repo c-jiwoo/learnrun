@@ -5,7 +5,6 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.fixtures.report.ReportGoldenSamples
 import com.learnrun.core.fixtures.report.ReportStarts
-import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.usecase.Celebration
 import com.learnrun.feature.report.usecase.ComparisonPhrase
 import com.learnrun.feature.report.usecase.CumulativeDistanceCard
@@ -46,7 +45,7 @@ class CelebrationTest {
                 milestone("marathon", 42_195.0, celebratedAt = now.minusSeconds(86_400)),
             )
 
-            val shown = celebration.find(runId, ReportEntry.FINISH)
+            val shown = celebration.find(runId)
 
             // 이미 축하한 대상은 빼고 가장 먼 대상을 보인다.
             assertEquals(Celebration(milestone("namsan", 10_000.0), listOf("han-river-bridge", "namsan")), shown)
@@ -62,38 +61,20 @@ class CelebrationTest {
     fun `한 번 축하한 뒤 다시 열면 축하가 없다`() =
         runTest {
             milestones.put(runId, milestone("namsan", 10_000.0))
-            celebration.markShown(runId, celebration.find(runId, ReportEntry.FINISH)!!)
+            celebration.markShown(runId, celebration.find(runId)!!)
 
-            assertNull(celebration.find(runId, ReportEntry.FINISH))
-            assertNull(celebration.find(runId, ReportEntry.NOTIFICATION))
+            assertNull(celebration.find(runId))
             assertEquals(1, milestones.marked.size)
-        }
-
-    @Test
-    fun `기록 목록에서 다시 연 결과는 축하하지 않는다`() =
-        runTest {
-            milestones.put(runId, milestone("namsan", 10_000.0))
-
-            assertNull(celebration.find(runId, ReportEntry.RECORDS))
-            assertTrue(milestones.marked.isEmpty())
         }
 
     @Test
     fun `이미 모두 축하했거나 이정표가 없으면 축하가 없다`() =
         runTest {
-            assertNull(celebration.find(runId, ReportEntry.FINISH))
+            assertNull(celebration.find(runId))
 
             milestones.put(runId, milestone("namsan", 10_000.0, celebratedAt = now))
-            assertNull(celebration.find(runId, ReportEntry.FINISH))
+            assertNull(celebration.find(runId))
             assertTrue(milestones.marked.isEmpty())
-        }
-
-    @Test
-    fun `워치만 기록은 결과 알림으로 처음 열 때 축하한다`() =
-        runTest {
-            milestones.put(runId, milestone("namsan", 10_000.0))
-
-            assertEquals(milestone("namsan", 10_000.0), celebration.find(runId, ReportEntry.NOTIFICATION)!!.shown)
         }
 
     @Test
@@ -102,7 +83,7 @@ class CelebrationTest {
             milestones.put(runId, milestone("namsan", 10_000.0))
             milestones.failure = DomainError.Offline
 
-            val result = celebration.markShown(runId, celebration.find(runId, ReportEntry.FINISH)!!)
+            val result = celebration.markShown(runId, celebration.find(runId)!!)
 
             assertEquals(DomainResult.Failure(DomainError.Offline), result)
         }

@@ -23,7 +23,6 @@ import com.learnrun.core.domain.report.elevation.ElevationRepository
 import com.learnrun.core.domain.report.elevation.ElevationSampler
 import com.learnrun.core.domain.report.gap.FinalGapResolver
 import com.learnrun.core.domain.report.judge.ReportJudgementEngine
-import com.learnrun.feature.report.navigation.ReportEntry
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
@@ -37,9 +36,6 @@ sealed interface FinalizeOutcome {
     /** report가 이미 있다. 종료 처리를 다시 하지 않는다. */
     data object AlreadyFinalized : FinalizeOutcome
 
-    /** 011 기록 목록에서 다시 열었고 report가 이미 있다. 종료 처리를 다시 하지 않는다. */
-    data object Reopened : FinalizeOutcome
-
     /** "워치만" 기록의 013 수신이 끝나지 않았다. report를 쓰지 않았고 004는 `PENDING`이다. */
     data object AwaitingWatchData : FinalizeOutcome
 
@@ -50,7 +46,7 @@ sealed interface FinalizeOutcome {
 
 /**
  * 종료 처리 순서(contracts/result-values.md, gap-elevation.md). [RunResultFinalizer]가 앱 범위에서 부른다.
- * 결과 화면(종료 직후·결과 알림·report가 없는 기록 목록 재열람)과 앱 시작 마무리가 부른다.
+ * 결과 화면(종료 직후)과 앱 시작 마무리가 부른다.
  *
  * 1. "워치만" 기록이면 013 수신 완료를 확인한다. 미완료면 report를 쓰지 않고 6으로 건너뛴다.
  * 2. 경로를 10m 간격으로 뽑아 DEM을 한 번 조회한다(1.5초, 재시도 없음).
@@ -76,13 +72,10 @@ class FinalizeRunResultUseCase
         private val storedGap: StoredGapSource,
         private val rules: ReportRuleSet,
     ) {
-        suspend operator fun invoke(
-            runId: RunId,
-            entry: ReportEntry,
-        ): FinalizeOutcome {
+        suspend operator fun invoke(runId: RunId): FinalizeOutcome {
             val run = runs.observe(runId).first() ?: return failed(ValidationCodes.REQUIRED, "runId")
             if (run.inProgress) return failed(ValidationCodes.NOT_ALLOWED, "tracking.endedAt")
-            if (run.report != null) return if (entry == ReportEntry.RECORDS) FinalizeOutcome.Reopened else FinalizeOutcome.AlreadyFinalized
+            if (run.report != null) return FinalizeOutcome.AlreadyFinalized
 
             // 1. 013 수신 확인
             if (run.mode == RunMode.WATCH && !watchReceipt.isReceiveComplete(runId)) {
