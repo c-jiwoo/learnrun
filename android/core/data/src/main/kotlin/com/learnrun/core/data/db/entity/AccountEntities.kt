@@ -61,6 +61,8 @@ data class UserProfileEntity(
     // 1.3.0. DB version 18에서 추가했다.
     @ColumnInfo(name = "height_cm") val heightCm: Double? = null,
     @ColumnInfo(name = "sex") val sex: Sex? = null,
+    // 1.5.0(018 주간 리포트 알림 받기). DB version 21에서 추가했다. 서버와 같이 기본은 켜짐이다.
+    @ColumnInfo(name = "weekly_report_notification_receive", defaultValue = "1") val weeklyReportNotificationReceive: Boolean = true,
     @ColumnInfo(name = "revision") val revision: Long?,
     @ColumnInfo(name = "updated_at") val updatedAt: Instant?,
 )
