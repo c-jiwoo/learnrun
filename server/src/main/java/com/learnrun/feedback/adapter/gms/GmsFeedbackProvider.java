@@ -127,7 +127,11 @@ public final class GmsFeedbackProvider implements FeedbackProvider {
       String text = outputText(envelope);
       // output_text가 없으면(오류 envelope·거절) 본문을 모델 문장 JSON으로 오인하지 않고 원문만 남긴다.
       if (text == null) return new Success(response.body(), null, config.model(), elapsed(started));
-      return new Success(text, parser.parse(text), config.model(), elapsed(started));
+      return new Success(
+          text,
+          parser.parse(text, request.prompt().responseFormat()),
+          config.model(),
+          elapsed(started));
     } catch (TimeoutException e) {
       return failed(FailureKind.TIMEOUT, null, started);
     } catch (ExecutionException e) {

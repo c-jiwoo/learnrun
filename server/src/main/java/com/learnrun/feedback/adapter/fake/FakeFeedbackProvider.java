@@ -73,7 +73,7 @@ public class FakeFeedbackProvider implements FeedbackProvider {
     if (next == null) {
       next = FakeScript.ok(DEFAULT_SENTENCES, "MAINTENANCE");
     }
-    ProviderOutcome outcome = respond(next, request.timeout());
+    ProviderOutcome outcome = respond(next, request);
     FeedbackLogging.providerOutcome(request, name(), outcome);
     return outcome;
   }
@@ -127,7 +127,8 @@ public class FakeFeedbackProvider implements FeedbackProvider {
     return items;
   }
 
-  private ProviderOutcome respond(FakeScript next, Duration timeout) {
+  private ProviderOutcome respond(FakeScript next, ProviderRequest request) {
+    Duration timeout = request.timeout();
     Duration delay = next.delay();
     if (delay.compareTo(timeout) > 0) {
       // 실제 provider처럼 timeout까지만 기다리고 끊는다.
@@ -143,7 +144,11 @@ public class FakeFeedbackProvider implements FeedbackProvider {
       case FakeScript.Error error ->
           new ProviderOutcome.Failure(error.kind(), error.retryAfter(), delay);
       case FakeScript.Raw raw ->
-          new ProviderOutcome.Success(raw.text(), parser.parse(raw.text()), "fake", delay);
+          new ProviderOutcome.Success(
+              raw.text(),
+              parser.parse(raw.text(), request.prompt().responseFormat()),
+              "fake",
+              delay);
     };
   }
 
