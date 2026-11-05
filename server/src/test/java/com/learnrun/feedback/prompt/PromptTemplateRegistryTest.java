@@ -37,6 +37,7 @@ class PromptTemplateRegistryTest {
 
     assertEquals("feedback-v1", prompt.promptVersion());
     assertEquals(ResponseFormat.JSON_SENTENCES, prompt.responseFormat());
+    assertEquals(1000, prompt.maxOutputTokens());
     assertTrue(prompt.system().contains(coachRules.getCharacter().displayName()));
     assertFalse(prompt.system().contains("{{"));
     assertFalse(prompt.user().contains("{{"));

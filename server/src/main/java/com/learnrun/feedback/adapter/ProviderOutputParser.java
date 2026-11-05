@@ -3,6 +3,7 @@ package com.learnrun.feedback.adapter;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnrun.feedback.port.ProviderOutput;
+import com.learnrun.feedback.port.ResponseFormat;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.lang.Nullable;
@@ -17,6 +18,12 @@ public final class ProviderOutputParser {
 
   public ProviderOutputParser(ObjectMapper objectMapper) {
     this.objectMapper = objectMapper;
+  }
+
+  /** {@code format}에 맞춰 읽는다. 세 칸·주간 형식은 T008에서 채운다. */
+  @Nullable
+  public ProviderOutput parse(@Nullable String raw, ResponseFormat format) {
+    return format == ResponseFormat.JSON_SENTENCES ? parse(raw) : null;
   }
 
   @Nullable

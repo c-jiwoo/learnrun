@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
+import okhttp3.mockwebserver.RecordedRequest;
 import org.junit.jupiter.api.AfterEach;
 
 /** 실제 GMS 대신 localhost HTTP 서버로 공통 provider 계약을 실행한다. 키는 테스트 전용 더미다. */
@@ -48,6 +49,19 @@ class GmsFeedbackProviderContractTest extends FeedbackProviderContractTest {
       throw new IllegalStateException(e);
     }
     return new GmsFeedbackProvider(config(endpoint), mapper);
+  }
+
+  @Override
+  protected Integer lastSentMaxOutputTokens() {
+    try {
+      RecordedRequest sent = servers.getLast().takeRequest(1, TimeUnit.SECONDS);
+      if (sent == null) {
+        throw new IllegalStateException("GMS로 보낸 요청이 없다");
+      }
+      return mapper.readTree(sent.getBody().readUtf8()).get("max_output_tokens").asInt();
+    } catch (IOException | InterruptedException e) {
+      throw new IllegalStateException(e);
+    }
   }
 
   @AfterEach
