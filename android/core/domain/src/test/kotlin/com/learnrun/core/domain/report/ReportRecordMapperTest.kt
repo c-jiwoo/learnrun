@@ -46,7 +46,7 @@ class ReportRecordMapperTest {
         assertEquals(GapSource.NONE, report.gapSource)
         assertEquals(profile, report.elevationProfile)
         assertEquals(result.recommendation, report.recommendation)
-        assertEquals("report-1.1.0", report.ruleVersion)
+        assertEquals("report-1.2.0", report.ruleVersion)
         assertNull(report.perceivedExertion)
         assertTrue(report.validate() is DomainResult.Success)
     }

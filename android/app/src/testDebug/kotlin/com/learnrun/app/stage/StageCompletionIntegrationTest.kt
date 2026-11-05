@@ -253,7 +253,8 @@ class StageCompletionIntegrationTest {
             assertTrue(finalize(incomplete.id, ReportEntry.FINISH) is FinalizeOutcome.Finalized)
             val rejected = awaitFinal(incomplete.id)
             // 페이스가 좋아도 목표 양을 못 채우면 승급·완료 인정은 없다(006 FR-039, 004 FR-011).
-            assertEquals(true, rejected.report!!.passed)
+            // 009 통과도 목표 양 완료를 전제로 해서 실패다(009 FR-003, report-1.2.0).
+            assertEquals(false, rejected.report!!.passed)
             assertEquals(JudgementStatus.FAILED, rejected.judgement.status)
             assertEquals(false, rejected.judgement.stageRunRecognized)
             assertFalse(rejected.judgement.promotionApplied)
