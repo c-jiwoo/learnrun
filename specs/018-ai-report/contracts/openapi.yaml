@@ -1,0 +1,234 @@
+openapi: 3.1.0
+info:
+  title: Learn Run 018 AI 러닝 리포트 API (010 변경분)
+  version: 1.1.0
+  description: >-
+    010 API(../../010-ai-feedback/contracts/openapi.yaml)를 바꾸거나 더하는 부분만 적는다. 인증·오류 형식·시각·cursor 규칙은 001·010을 따른다.
+    러닝 리포트는 010 endpoint를 그대로 쓰고 FeedbackView에 formatVersion·sections를 더한다.
+    주간 리포트는 /me/weekly-reports 아래에 새로 둔다. 응답에 입력 요약을 넣지 않는다.
+    운영자 경로는 010과 같이 016 운영자 토큰만 받는다.
+servers:
+  - url: http://localhost:8080/api/v1
+    description: 로컬 개발
+security:
+  - bearerAuth: []
+paths:
+  /me/runs/{runId}/feedback:
+    get:
+      operationId: getRunFeedback
+      summary: (010 변경) 응답 FeedbackView에 formatVersion·sections가 더해진다
+      responses:
+        '200': {description: 피드백 상태, content: {application/json: {schema: {$ref: '#/components/schemas/FeedbackView'}}}}
+  /me/weekly-reports:
+    get:
+      operationId: listWeeklyReportChanges
+      summary: cursor 이후 바뀐 주간 리포트
+      description: >-
+        앱 시작·동기화 뒤와 011 주간 리포트 목록 진입 때 부른다. 010 listFeedbackChanges와 같은 cursor 규칙(changeSeq 순서,
+        410 CURSOR_EXPIRED)이다. 감춘 리포트는 aiStatus=HIDDEN, aiSections=null로 온다.
+      parameters:
+        - {name: cursor, in: query, schema: {type: string}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 100}}
+      responses:
+        '200': {description: 변경 페이지, content: {application/json: {schema: {$ref: '#/components/schemas/WeeklyReportPage'}}}}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+  /me/weekly-reports/{weekStart}:
+    parameters:
+      - {name: weekStart, in: path, required: true, schema: {type: string, format: date}, description: 소속 주 월요일}
+    get:
+      operationId: getWeeklyReport
+      summary: 주간 리포트 하나
+      description: 푸시를 눌러 열었는데 Room에 아직 없을 때 쓴다. 없으면 404 WEEKLY_REPORT_NOT_FOUND. 조회는 생성을 일으키지 않는다.
+      responses:
+        '200': {description: 주간 리포트, content: {application/json: {schema: {$ref: '#/components/schemas/WeeklyReportView'}}}}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+  /me/weekly-reports/{weekStart}/read:
+    parameters:
+      - {name: weekStart, in: path, required: true, schema: {type: string, format: date}}
+    put:
+      operationId: putWeeklyReportRead
+      summary: 처음 연 시각 기록
+      description: >-
+        outbox로 보낸다. 처음 받은 readAt만 유지하고 덮어쓰지 않는다. 같은 mutationId는 원래 응답을 돌려준다.
+        리포트가 없으면 404 WEEKLY_REPORT_NOT_FOUND(outbox는 행을 지운다).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [mutationId, readAt]
+              properties:
+                mutationId: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
+                readAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+      responses:
+        '200': {description: 반영된 리포트, content: {application/json: {schema: {$ref: '#/components/schemas/WeeklyReportView'}}}}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+  /me/profile:
+    patch:
+      operationId: patchProfile
+      summary: (001 변경) ProfileFields에 weeklyReportNotificationReceive 선택 필드를 더한다
+      description: 001 Profile 1.4.0. 014 friendNotificationReceive와 같은 규칙이다. 기본 true, 기록 초기화 때 true로 돌아간다.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                weeklyReportNotificationReceive: {type: boolean}
+      responses:
+        '200': {description: 001과 같음}
+  /admin/feedback/settings:
+    put:
+      operationId: putFeedbackSettings
+      security: [{operatorAuth: []}]
+      summary: (010 변경) 러닝 리포트와 주간 리포트를 따로 멈춘다
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/FeedbackSettingsPut'}}}}
+      responses:
+        '200': {description: 바뀐 설정, content: {application/json: {schema: {$ref: '#/components/schemas/FeedbackSettings'}}}}
+  /admin/feedback/samples:
+    post:
+      operationId: drawFeedbackSample
+      security: [{operatorAuth: []}]
+      summary: (010 변경) kind로 러닝 리포트·주간 리포트 표본을 고른다
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SampleRequest'}}}}
+      responses:
+        '201': {description: 추출한 표본, content: {application/json: {schema: {$ref: '#/components/schemas/ReviewSample'}}}}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+    operatorAuth: {type: http, scheme: bearer, bearerFormat: JWT, description: 'token_use=operator(016)'}
+  schemas:
+    FeedbackFormatVersion:
+      type: string
+      enum: [SENTENCES_V1, SECTIONS_V1]
+      description: SENTENCES_V1은 010 문장형(018 배포 전 결과), SECTIONS_V1은 세 칸 리포트다.
+    ReportSections:
+      type: object
+      additionalProperties: false
+      required: [good, shortfall, next]
+      properties:
+        good: {type: string, minLength: 1, maxLength: 90, description: 잘한 점}
+        shortfall: {type: string, minLength: 1, maxLength: 90, description: 아쉬운 점}
+        next: {type: string, minLength: 1, maxLength: 90, description: 다음엔}
+    FeedbackView:
+      description: >-
+        010 FeedbackView에 두 필드를 더한다. GENERATED가 아니면 sentences=[]이고 sections=null이다.
+        formatVersion=SENTENCES_V1이면 sections=null, SECTIONS_V1이면 sentences=[]다.
+      allOf:
+        - $ref: '../../010-ai-feedback/contracts/openapi.yaml#/components/schemas/FeedbackView'
+        - type: object
+          required: [formatVersion, sections]
+          properties:
+            formatVersion: {$ref: '#/components/schemas/FeedbackFormatVersion'}
+            sections:
+              oneOf:
+                - {$ref: '#/components/schemas/ReportSections'}
+                - {type: 'null'}
+    WeeklyAiStatus:
+      type: string
+      enum: [PENDING, REQUESTING, GENERATED, FAILED, TIMED_OUT, REJECTED, NO_CONSENT, PAUSED, HIDDEN]
+    WeeklySummary:
+      type: object
+      additionalProperties: false
+      required: [runCount, distanceMeters, movingMs, goal, previous]
+      properties:
+        runCount: {type: integer, minimum: 1}
+        distanceMeters: {type: number, minimum: 0}
+        movingMs: {type: integer, minimum: 0}
+        goal:
+          type: object
+          required: [status, completed, target]
+          properties:
+            status: {type: string, enum: [ACHIEVED, NOT_ACHIEVED, NOT_APPLICABLE]}
+            completed: {type: [integer, 'null']}
+            target: {type: [integer, 'null']}
+        previous:
+          description: 지지난주 값. 대상 러닝이 없으면 null이고 앱은 "비교할 지난 기록이 없어요"를 보인다.
+          oneOf:
+            - type: object
+              required: [runCount, distanceMeters, movingMs]
+              properties:
+                runCount: {type: integer, minimum: 1}
+                distanceMeters: {type: number, minimum: 0}
+                movingMs: {type: integer, minimum: 0}
+            - {type: 'null'}
+    WeeklyPick:
+      type: object
+      additionalProperties: false
+      required: [role, runId, localDate, kind, distanceMeters, verdict]
+      description: 카드 값은 모두 서버 값이다. 누르면 runId로 011 기록 상세를 연다.
+      properties:
+        role: {type: string, enum: [BEST, WORST, ONLY], description: ONLY는 후보가 하나라 "지난주 러닝"으로 보이는 카드}
+        runId: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
+        localDate: {type: string, format: date}
+        kind: {type: string, enum: [MAINTENANCE, CHALLENGE, INTERVAL]}
+        distanceMeters: {type: number, minimum: 0}
+        verdict: {type: string, enum: [PASSED, FAILED]}
+    WeeklyAiSections:
+      type: object
+      additionalProperties: false
+      required: [summary, picks, trends, plan]
+      properties:
+        summary: {type: array, minItems: 1, maxItems: 2, items: {type: string, maxLength: 90}}
+        picks:
+          type: [object, 'null']
+          properties:
+            best: {type: array, minItems: 1, maxItems: 2, items: {type: string, maxLength: 90}}
+            worst: {type: [array, 'null'], minItems: 1, maxItems: 2, items: {type: string, maxLength: 90}}
+        trends: {type: array, minItems: 2, maxItems: 3, items: {type: string, maxLength: 90}}
+        plan: {type: array, minItems: 2, maxItems: 3, items: {type: string, maxLength: 90}}
+    WeeklyReportView:
+      type: object
+      additionalProperties: false
+      required: [weekStart, summary, picks, aiStatus, aiSections, aggregatedAt, hasLaterRuns, readAt, revision, updatedAt]
+      description: aiStatus가 GENERATED가 아니면 aiSections=null이고 앱은 AI 글 자리를 오류 문구 없이 숨긴다(FR-025).
+      properties:
+        weekStart: {type: string, format: date}
+        summary: {$ref: '#/components/schemas/WeeklySummary'}
+        picks: {type: array, maxItems: 2, items: {$ref: '#/components/schemas/WeeklyPick'}}
+        aiStatus: {$ref: '#/components/schemas/WeeklyAiStatus'}
+        aiSections:
+          oneOf:
+            - {$ref: '#/components/schemas/WeeklyAiSections'}
+            - {type: 'null'}
+        aggregatedAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+        hasLaterRuns: {type: boolean, description: 집계 뒤 들어와 이 리포트에 없는 대상 러닝이 있는지(FR-013)}
+        readAt: {type: [string, 'null'], format: date-time}
+        revision: {type: integer, minimum: 0}
+        updatedAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+    WeeklyReportPage:
+      type: object
+      required: [items, nextCursor, hasMore]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/WeeklyReportView'}}
+        nextCursor: {type: string}
+        hasMore: {type: boolean}
+    FeedbackSettings:
+      allOf:
+        - $ref: '../../010-ai-feedback/contracts/openapi.yaml#/components/schemas/FeedbackSettings'
+        - type: object
+          required: [weeklyGenerationEnabled]
+          properties:
+            weeklyGenerationEnabled: {type: boolean}
+    FeedbackSettingsPut:
+      type: object
+      additionalProperties: false
+      description: 둘 중 하나 이상. 바꾼 대상마다 이력 한 줄을 남긴다.
+      properties:
+        generationEnabled: {type: boolean, description: 러닝 리포트}
+        weeklyGenerationEnabled: {type: boolean, description: 주간 리포트}
+        reason: {type: [string, 'null'], maxLength: 500}
+    SampleRequest:
+      allOf:
+        - $ref: '../../010-ai-feedback/contracts/openapi.yaml#/components/schemas/SampleRequest'
+        - type: object
+          properties:
+            kind: {type: string, enum: [RUN_REPORT, WEEKLY_REPORT], default: RUN_REPORT}
+    ReviewSample:
+      description: >-
+        010 ReviewSample과 같고 항목마다 kind가 붙는다. WEEKLY_REPORT 항목은 sentences 대신 weeklySections와
+        서버 수치 요약이 든 inputSummary를 담는다. userId·runId·weekStart·날짜는 없다.
+      allOf:
+        - $ref: '../../010-ai-feedback/contracts/openapi.yaml#/components/schemas/ReviewSample'
