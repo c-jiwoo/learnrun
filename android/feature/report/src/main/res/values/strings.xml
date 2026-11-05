@@ -25,6 +25,9 @@
     <string name="report_record_not_reached">목표 거리 미완주</string>
     <string name="report_duration_goal_achieved">목표 시간을 채웠어요.</string>
     <string name="report_duration_goal_missed">목표 시간은 다 채우지 못했어요.</string>
+    <string name="report_distance_goal_achieved">목표 거리를 채웠어요.</string>
+    <string name="report_distance_goal_missed">목표 거리는 다 채우지 못했어요.</string>
+    <string name="report_record_vs_target">%1$s · 목표 %2$s</string>
     <string name="report_pace_collapse_label">후반 페이스</string>
     <string name="report_pace_collapse_value">후반에 목표보다 크게 느려졌어요</string>
 
