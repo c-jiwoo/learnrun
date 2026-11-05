@@ -16,7 +16,7 @@
 
 ## 3. GPS 끊김과 약함을 구분한다
 
-- **Decision**: mapDotOf의 signalLost→WEAK를 고친다. 권한 없음·위치 서비스 꺼짐은 NONE, 첫 점 전은 SEARCH로 우선 처리한다. 위치가 있으면 filter.signalLost는 마지막 위치의 LOST(회색), 끊김이 아니면서 마지막 저장 점이 weak면 WEAK(주황·넓은 정확도 원)다. 그 외 PREPARING→SEARCH, PAUSED→PAUSE/AUTO_PAUSE, 목표 달성→GOAL, RUNNING→RUN을 유지한다. 방향이 없거나 이동 중이 아니면 부채꼴을 숨긴다.
+- **Decision**: mapDotOf의 signalLost→WEAK를 고친다. 권한 없음·위치 서비스 꺼짐은 NONE, 첫 점 전은 SEARCH로 우선 처리한다. 위치가 있으면 filter.signalLost는 마지막 위치의 LOST(회색), 끊김이 아니면서 마지막 저장 점이 weak면 WEAK(주황·넓은 정확도 원)다. 그 외 PREPARING→SEARCH, PAUSED→PAUSE, 목표 달성→GOAL, RUNNING→RUN을 유지한다(AUTO_PAUSE는 2026-11-06 자동 일시정지 제거로 없다). 방향이 없거나 이동 중이 아니면 부채꼴을 숨긴다.
 - **Rationale**: FR-004와 screens/DESIGN의 회색은 끊김에만 쓰는 규칙을 맞춘다. 이번 변경에는 006 화면 동작 변경도 포함한다. 위치 권한·서비스 문제에 따른 기록 중단은 006이 결정하며 지도 선택과 무관하다.
 - **Alternatives considered**: 기존 매핑 유지로는 SC-007을 통과할 수 없다. SDK GPS 판정을 따로 쓰면 엔진과 화면 상태가 어긋난다.
 

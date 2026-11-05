@@ -431,7 +431,7 @@ Epic: S15P31E104-82
 - `Tracking.segments`·`completed`·`goalCompletedAt`·`cadenceValid`·`trackingRuleVersion`·`trackingEndReason` 코드: T022, Room T034·T033, DTO T039, 서버 T076·T112
 - `intervalSummary`·`excludedReason` 코드(007), `fatigueEvaluation`(008): T023, Room T035, DTO T039
 - `splitPaceCv`·`improvement`·`gapSource`·`elevationProfile`(009): T024, Room T033·T035, DTO T039
-- `painAreas`·`autoPause`·`defaultPhonePosition` nullable(005): T021, T018, Room T033·T032
+- `painAreas`·`autoPause`·`defaultPhonePosition` nullable(005): T021, T018, Room T033·T032 — `autoPause`는 2026-11-06 자동 일시정지 제거로 지웠다(S15P31E104-459). T021·T033·T039의 `autoPause`·`auto_pause`는 당시 구현 기록이다
 - `MeasurementResult.estimatedTargetTimeMs`(003·011): T019, T032, T076
 - 진행 중 run의 tracking 전송 보류(006): T053
 - 종료 뒤 tracking 보충 `supplementTracking`(008·009): T045, T049, 서버 T107·T113

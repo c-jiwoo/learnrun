@@ -24,7 +24,7 @@
 | --- | --- | --- |
 | `at` | Instant | 묶은 마지막 샘플 시각. 단조 증가. |
 | `movingMs`, `distanceMeters` | Long, Meters | 출발부터 누적. 마지막 샘플 값. |
-| `state` | `RUNNING` / `PAUSED` / `STOPPED_EXCLUDED` / `SIGNAL_LOST` | 샘플의 `excludedReason`(`PAUSED_MANUAL`·`PAUSED_AUTO`는 `PAUSED`)에서 얻는다. 5초 안에 여럿이면 판정에서 빼는 쪽을 따른다. 저장 기록 재생에서는 001 `pauses`와 `Tracking.segments`(`STOPPED_EXCLUDED`, `SIGNAL_LOST`, `APP_GAP`)로 같은 값을 만든다. |
+| `state` | `RUNNING` / `PAUSED` / `STOPPED_EXCLUDED` / `SIGNAL_LOST` | 샘플의 `excludedReason`(`PAUSED_MANUAL`은 `PAUSED`. `PAUSED_AUTO`는 2026-11-06 자동 일시정지 제거로 없다)에서 얻는다. 5초 안에 여럿이면 판정에서 빼는 쪽을 따른다. 저장 기록 재생에서는 001 `pauses`와 `Tracking.segments`(`STOPPED_EXCLUDED`, `SIGNAL_LOST`, `APP_GAP`)로 같은 값을 만든다. |
 | `routeDeltaMeters` | Meters | 이 프레임 동안 늘어난 거리. `excluded=true` 샘플은 넣지 않는다. |
 | `gapDistanceMeters?` | Meters | 샘플마다 `liveGap.gapPaceSecPerKm`을 1초 동안의 GAP 거리(1000 ÷ gapPace)로 바꿔 더한 값. 기기 고도가 없어 `liveGap`이 null인 샘플이 있으면 null. |
 | `cadence` | List<(at, spm)> | `cadenceSource`가 출발 때와 같은 값만. 권한 거절이면 빈 목록. |

@@ -64,7 +64,7 @@
 
 ## 11. 워치 단독 규칙 재사용
 
-- **Decision**: 거리·split·자동 일시정지·신호 불량·목표 달성 계산은 006의 순수 domain 규칙을 재사용하고, watch 화면과 저장 orchestration만 `wear`에서 구현한다. 측정·음성·메트로놈·맞바람·달리는 중 피로 안내는 WATCH에서 막는다.
+- **Decision**: 거리·split·멈춤(판정 제외)·신호 불량·목표 달성 계산은 006의 순수 domain 규칙을 재사용하고, watch 화면과 저장 orchestration만 `wear`에서 구현한다. 측정·음성·메트로놈·맞바람·달리는 중 피로 안내는 WATCH에서 막는다.
 - **Rationale**: phone과 watch 결과 기준이 달라지는 것을 막고 기능 범위를 지킨다.
 - **Alternatives considered**: wear 전용 계산을 복제하면 규칙 변경 때 두 구현이 어긋난다.
 
