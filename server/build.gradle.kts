@@ -86,6 +86,8 @@ val xpRuleCases = layout.projectDirectory.file("../shared/engagement/xp-rule-cas
 val stageRuleCases = layout.projectDirectory.file("../shared/stage/stage-rule-cases.json")
 val stageApiContract = layout.projectDirectory.file("../specs/004-stage-progression/contracts/stage-api.yaml")
 val reportRulesSource = layout.projectDirectory.file("../shared/rules/report-rules.json")
+// 018 주간 리포트 총 거리가 앱 011 요일별 거리 합과 같은지 보는 공용 사례. 테스트에서만 읽는다.
+val weeklySummaryCases = layout.projectDirectory.file("../shared/records/weekly-summary-cases.json")
 
 tasks.processResources {
     from(coachRulesSource) { into("coach") }
@@ -109,4 +111,6 @@ tasks.withType<Test> {
     // 012 계약(OpenApiContractValidator.forSpec)이 바뀌면 테스트를 다시 돌린다.
     inputs.file(layout.projectDirectory.file("../specs/012-streak-xp-notifications/contracts/openapi.yaml"))
     systemProperty("learnrun.engagement.xp-cases.path", xpRuleCases.asFile.absolutePath)
+    inputs.file(weeklySummaryCases)
+    systemProperty("learnrun.records.weekly-summary-cases.path", weeklySummaryCases.asFile.absolutePath)
 }

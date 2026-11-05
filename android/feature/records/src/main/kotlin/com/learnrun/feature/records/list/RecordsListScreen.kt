@@ -90,6 +90,7 @@ fun RecordsListRoute(
     onOpenAlbum: (() -> Unit)? = null,
     onOpenGrowth: (() -> Unit)? = null,
     onOpenWeight: (() -> Unit)? = null,
+    onOpenWeeklyReport: (() -> Unit)? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val items = viewModel.pages.collectAsLazyPagingItems()
@@ -107,6 +108,7 @@ fun RecordsListRoute(
         onOpenAlbum = onOpenAlbum,
         onOpenGrowth = onOpenGrowth,
         onOpenWeight = onOpenWeight,
+        onOpenWeeklyReport = onOpenWeeklyReport,
     )
 }
 
@@ -120,6 +122,7 @@ fun RecordsListScreen(
     onOpenAlbum: (() -> Unit)? = null,
     onOpenGrowth: (() -> Unit)? = null,
     onOpenWeight: (() -> Unit)? = null,
+    onOpenWeeklyReport: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     RecordsListScreen(
@@ -131,6 +134,7 @@ fun RecordsListScreen(
         onOpenAlbum = onOpenAlbum,
         onOpenGrowth = onOpenGrowth,
         onOpenWeight = onOpenWeight,
+        onOpenWeeklyReport = onOpenWeeklyReport,
         modifier = modifier,
     )
 }
@@ -153,6 +157,7 @@ fun RecordsListScreen(
     onOpenAlbum: (() -> Unit)? = null,
     onOpenGrowth: (() -> Unit)? = null,
     onOpenWeight: (() -> Unit)? = null,
+    onOpenWeeklyReport: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val spacing = LearnRunTheme.spacing
@@ -183,8 +188,8 @@ fun RecordsListScreen(
             spaced { CumulativeDistanceCard(cumulativeDistance, onRotateComparison, onRetryCumulativeDistance) }
         }
         if (summary != null) spaced { WeeklySummarySection(summary) }
-        if (onOpenGrowth != null || onOpenWeight != null) {
-            spaced { RecordsShortcuts(onOpenGrowth, onOpenWeight) }
+        if (onOpenGrowth != null || onOpenWeight != null || onOpenWeeklyReport != null) {
+            spaced { RecordsShortcuts(onOpenGrowth, onOpenWeight, onOpenWeeklyReport) }
         }
         if (onOpenAlbum != null && records.itemCount > 0) {
             spaced { AlbumEntryCard(records, entry?.currentStageNumber, onOpenAlbum) }
@@ -375,9 +380,34 @@ private const val STAGES_PER_ZONE = 3
 internal const val RECENT_RUNS = 5
 internal const val MORE_RUNS = 10
 
-/** 성장세·칼로리·체중으로 가는 바로가기 두 장. 한 줄에 나란히 두고, 한쪽만 있으면 그 카드만 넓게 쓴다. */
+/**
+ * 성장세·칼로리·체중·주간 리포트로 가는 바로가기. 성장세와 칼로리·체중은 한 줄에 나란히 두고(한쪽만 있으면 그 카드만 넓게),
+ * 018 주간 리포트는 그 아래 가로로 긴 카드 한 장으로 둔다.
+ */
 @Composable
 private fun RecordsShortcuts(
+    onOpenGrowth: (() -> Unit)?,
+    onOpenWeight: (() -> Unit)?,
+    onOpenWeeklyReport: (() -> Unit)?,
+) {
+    val colors = LearnRunTheme.colors
+    Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md)) {
+        if (onOpenGrowth != null || onOpenWeight != null) RecordsShortcutRow(onOpenGrowth, onOpenWeight)
+        if (onOpenWeeklyReport != null) {
+            RecordsWideShortcutCard(
+                icon = DesignR.drawable.ic_lucide_chart_column,
+                tile = Triple(colors.selectedSurface, colors.focusLip, colors.accentText),
+                title = stringResource(R.string.weekly_report_entry),
+                body = "지난주 러닝을 한눈에",
+                onClick = onOpenWeeklyReport,
+                modifier = Modifier.fillMaxWidth().testTag("records_weekly_entry"),
+            )
+        }
+    }
+}
+
+@Composable
+private fun RecordsShortcutRow(
     onOpenGrowth: (() -> Unit)?,
     onOpenWeight: (() -> Unit)?,
 ) {
@@ -433,6 +463,35 @@ private fun RecordsShortcutCard(
         }
         Text(title, style = LearnRunTheme.typography.title, color = colors.textPrimary)
         Text(body, style = LearnRunTheme.typography.caption, color = colors.textSecondary)
+    }
+}
+
+/** 가로로 긴 바로가기 카드. 아이콘 타일 옆에 제목·설명을 두고 오른쪽 끝에 화살표를 둔다. */
+@Composable
+private fun RecordsWideShortcutCard(
+    @DrawableRes icon: Int,
+    tile: Triple<Color, Color, Color>,
+    title: String,
+    body: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
+    LearnRunCard(modifier.clip(LearnRunTheme.shapes.card).clickable(onClickLabel = "$title 열기", role = Role.Button, onClick = onClick)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalAlignment = Alignment.CenterVertically) {
+            LearnRunSoftIconTile(icon, tile.first, tile.second, tile.third)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+                Text(title, style = LearnRunTheme.typography.title, color = colors.textPrimary)
+                Text(body, style = LearnRunTheme.typography.caption, color = colors.textSecondary)
+            }
+            Icon(
+                painterResource(DesignR.drawable.ic_lucide_chevron_right),
+                contentDescription = null,
+                tint = colors.textSecondary,
+                modifier = Modifier.size(LearnRunTheme.sizes.icon),
+            )
+        }
     }
 }
 

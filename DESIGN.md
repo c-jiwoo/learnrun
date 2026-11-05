@@ -41,6 +41,7 @@
 | `LearnRunToggle` | 켜짐·꺼짐 토글 | 만들 것 |
 | `LearnRunSwitch` | 켜짐·꺼짐 스위치: 주요 그라데이션 홈·회색 오목 홈, 흰 손잡이 | 있음 |
 | `LearnRunTag` | 상태 태그 | 있음 |
+| `LearnRunNewBadge` | 아직 열지 않은 항목의 "새" 표시(주간 리포트 목록 "새 리포트"). `LearnRunStatusPill` 주요색 작은 알약, 기존 토큰만 쓴다 | 있음 |
 | `LearnRunSheet` | 하단 시트 | 있음 |
 | `LearnRunTopBar` / `LearnRunRoundIconButton` | 뒤로·제목, 원형 아이콘 키 | 있음 |
 | `LearnRunNavIsland` | 하단 메뉴 아일랜드: 홈·기록·설정 | 있음 |
