@@ -37,6 +37,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 class WeeklyReportNotifierTest extends EmbeddedPostgresIntegrationTest {
   private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
+  private static final ZoneId LOS_ANGELES = ZoneId.of("America/Los_Angeles");
+  private static final ZoneId LONDON = ZoneId.of("Europe/London");
   private static final LocalDate WEEK = LocalDate.parse("2026-10-26");
   private static final Set<String> PAYLOAD_KEYS =
       Set.of("schema", "type", "sentAt", "accountHint", "phraseKey", "weekStart");
@@ -207,8 +209,106 @@ class WeeklyReportNotifierTest extends EmbeddedPostgresIntegrationTest {
     assertEquals("weekly_report", request.collapseKey());
   }
 
+  @Test
+  void 탈퇴_대기_계정에는_보내지_않는다() {
+    TestAccount account = accountWithDevice();
+    jdbc.update(
+        """
+        UPDATE users SET status = 'DELETION_PENDING', deletion_requested_at = now(),
+            purge_at = now() + interval '7 days'
+        WHERE id = ?""",
+        account.userId());
+    report(account, at("2026-11-02T03:05"), "GENERATED");
+
+    assertEquals(0, tick("2026-11-02T09:00"));
+    assertEquals(WeeklyNotifyState.SKIPPED_OFF, state(account));
+    assertEquals(0, transport.sent.size());
+  }
+
+  @Test
+  void 로스앤젤레스_사용자는_그_시간대_09시에_보낸다() {
+    TestAccount account = accountWithDevice();
+    report(account, at("2026-11-02T03:05", LOS_ANGELES), "GENERATED", LOS_ANGELES.getId());
+
+    // 서울 09:00은 로스앤젤레스 일요일 16:00이라 아직 보낼 때가 아니다.
+    assertEquals(0, tick("2026-11-02T09:00"));
+    assertEquals(0, tickAt(at("2026-11-02T08:59", LOS_ANGELES)));
+    assertEquals(WeeklyNotifyState.WAITING, state(account));
+
+    assertEquals(1, tickAt(at("2026-11-02T09:00", LOS_ANGELES)));
+    assertEquals(WeeklyNotifyState.SENT, state(account));
+  }
+
+  @Test
+  void 로스앤젤레스_사용자는_그_시간대_21시_전까지만_보낸다() {
+    TestAccount early = accountWithDevice();
+    TestAccount late = accountWithDevice();
+    report(early, at("2026-11-03T20:59", LOS_ANGELES), "PENDING", LOS_ANGELES.getId());
+    assertEquals(1, tickAt(at("2026-11-03T20:59", LOS_ANGELES)));
+    assertEquals(WeeklyNotifyState.SENT, state(early));
+
+    report(late, at("2026-11-03T21:00", LOS_ANGELES), "PENDING", LOS_ANGELES.getId());
+    assertEquals(0, tickAt(at("2026-11-03T21:00", LOS_ANGELES)));
+    assertEquals(WeeklyNotifyState.SKIPPED_LATE, state(late));
+  }
+
+  @Test
+  void 아직_보낼_때가_아닌_행이_앞을_차지해도_한_tick에_뒤_행까지_보낸다() {
+    WeeklyReportNotifier small =
+        new WeeklyReportNotifier(
+            properties,
+            jdbc,
+            transaction,
+            devices,
+            new FcmWeeklyReportPushPublisher(
+                new FcmSender(devices, transport, clock, duration -> {}), Runnable::run),
+            clock,
+            2);
+    // 로스앤젤레스 월요일 03:05(UTC 11:05)에 만든 세 행은 그 시간대 09:00 전이라 기다린다.
+    List<TestAccount> waiting = new ArrayList<>();
+    for (int i = 0; i < 3; i++) {
+      TestAccount account = accountWithDevice();
+      report(account, at("2026-11-02T03:05", LOS_ANGELES), "GENERATED", LOS_ANGELES.getId());
+      waiting.add(account);
+    }
+    // 런던 월요일 12:00(UTC 12:00)에 만든 두 행은 정렬상 뒤지만 바로 보낼 차례다.
+    TestAccount first = accountWithDevice();
+    TestAccount second = accountWithDevice();
+    report(first, at("2026-11-02T12:00", LONDON), "GENERATED", LONDON.getId());
+    report(second, at("2026-11-02T12:00", LONDON), "GENERATED", LONDON.getId());
+
+    Instant now = at("2026-11-02T13:00", LONDON);
+    clock.setNow(now);
+    assertEquals(2, small.runTick(now));
+    assertEquals(WeeklyNotifyState.SENT, state(first));
+    assertEquals(WeeklyNotifyState.SENT, state(second));
+    for (TestAccount account : waiting) {
+      assertEquals(WeeklyNotifyState.WAITING, state(account));
+    }
+  }
+
+  @Test
+  void 판정이_잇달아_실패하는_행은_끝내고_다른_행은_보낸다() {
+    TestAccount broken = accountWithDevice();
+    TestAccount fine = accountWithDevice();
+    report(broken, at("2026-11-02T03:00"), "GENERATED", "Mars/Olympus");
+    report(fine, at("2026-11-02T03:05"), "GENERATED");
+
+    assertEquals(1, tick("2026-11-02T09:00"));
+    assertEquals(WeeklyNotifyState.SENT, state(fine));
+    for (int i = 1; i < WeeklyReportNotifier.MAX_FAILURES; i++) {
+      assertEquals(WeeklyNotifyState.WAITING, state(broken));
+      tick("2026-11-02T09:05");
+    }
+    assertEquals(WeeklyNotifyState.SKIPPED_LATE, state(broken));
+    assertNull(notifiedAt(broken));
+  }
+
   private int tick(String seoulLocal) {
-    Instant now = at(seoulLocal);
+    return tickAt(at(seoulLocal));
+  }
+
+  private int tickAt(Instant now) {
     clock.setNow(now);
     return notifier.runTick(now);
   }
@@ -221,6 +321,11 @@ class WeeklyReportNotifierTest extends EmbeddedPostgresIntegrationTest {
   }
 
   private void report(TestAccount account, Instant firstGeneratedAt, String aiStatus) {
+    report(account, firstGeneratedAt, aiStatus, SEOUL.getId());
+  }
+
+  private void report(
+      TestAccount account, Instant firstGeneratedAt, String aiStatus, String zoneId) {
     boolean generated = aiStatus.equals("GENERATED");
     jdbc.update(
         """
@@ -231,7 +336,7 @@ class WeeklyReportNotifierTest extends EmbeddedPostgresIntegrationTest {
             'WAITING', 0, ?, ?)""",
         account.userId(),
         WEEK,
-        SEOUL.getId(),
+        zoneId,
         "{\"runCount\":3,\"distanceMeters\":12345,\"movingMs\":4000000}",
         aiStatus,
         generated ? "{\"summary\":[\"통증 없이 잘 달렸어요.\"]}" : null,
@@ -270,7 +375,11 @@ class WeeklyReportNotifierTest extends EmbeddedPostgresIntegrationTest {
   }
 
   private static Instant at(String seoulLocal) {
-    return LocalDateTime.parse(seoulLocal).atZone(SEOUL).toInstant();
+    return at(seoulLocal, SEOUL);
+  }
+
+  private static Instant at(String local, ZoneId zone) {
+    return LocalDateTime.parse(local).atZone(zone).toInstant();
   }
 
   private static class FakeTransport implements FcmTransport {
