@@ -22,9 +22,12 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.constrainHeight
 import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunLabeledText
+import com.learnrun.core.designsystem.component.LearnRunLabeledTexts
 import com.learnrun.core.designsystem.component.LearnRunTextButton
 import com.learnrun.core.designsystem.component.keycap
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.port.ReportSections
 import com.learnrun.core.domain.report.slot.AiFeedbackSlot
 import com.learnrun.core.domain.report.slot.AiFeedbackState
 import com.learnrun.core.domain.report.slot.FatigueSectionModel
@@ -103,8 +106,8 @@ fun FatigueSlotSection(
 }
 
 /**
- * 010 AI 한 줄 피드백("코치 한마디"). 대기와 완료는 같은 크기를 쓰고 HIDDEN·EXPIRED는 접는다.
- * 대기는 작은 대기 표시, 완료는 1~2문장이다.
+ * 010 AI 피드백("코치 한마디"). 대기와 완료는 같은 크기를 쓰고 HIDDEN·EXPIRED는 접는다.
+ * 대기는 작은 대기 표시, 완료는 018 세 칸("잘한 점 → 아쉬운 점 → 다음엔")이다. 세 칸이 없는 010 문장형 결과는 칸 이름 없이 문장만 그린다(018 FR-008).
  */
 @Composable
 fun AiFeedbackSlotSection(
@@ -148,7 +151,12 @@ fun AiFeedbackSlotSection(
                         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm),
                     ) {
-                        slot.sentences.forEach { SectionBody(it) }
+                        val sections = slot.sections
+                        if (sections != null) {
+                            AiReportSections(sections)
+                        } else {
+                            slot.sentences.forEach { SectionBody(it) }
+                        }
                         LearnRunTextButton(
                             text = stringResource(R.string.report_ai_helpful),
                             onClick = { onHelpful?.invoke() },
@@ -161,10 +169,22 @@ fun AiFeedbackSlotSection(
     }
 }
 
+/** 018 세 칸. 칸 이름과 순서는 고정이다(FR-006). */
+@Composable
+private fun AiReportSections(sections: ReportSections) {
+    LearnRunLabeledTexts(
+        listOf(
+            LearnRunLabeledText(stringResource(R.string.report_ai_section_good), sections.good),
+            LearnRunLabeledText(stringResource(R.string.report_ai_section_shortfall), sections.shortfall),
+            LearnRunLabeledText(stringResource(R.string.report_ai_section_next), sections.next),
+        ),
+    )
+}
+
 /**
- * 010 계약의 최대 2문장·각 60자와 반응 버튼을 먼저 측정해 자리를 확보한다. 예약용 내용은 배치하지 않는다.
- * 기준 문장은 공백 없는 60자다. 한국어는 음절 사이에서도 줄을 바꾸므로 띄어 쓴 60자는 이보다 줄이 늘지 않는다
- * (`ResultSectionsTest`가 좁은 화면·큰 글씨에서 띄어 쓴 두 문장이 카드 안에 다 들어가는지 확인한다).
+ * 018 세 칸(칸 이름 3개 + 칸당 90자 본문 3개)과 반응 버튼을 먼저 측정해 자리를 확보한다(018 research R3). 예약용 내용은 배치하지 않는다.
+ * 기준 본문은 공백 없는 90자다. 한국어는 음절 사이에서도 줄을 바꾸므로 띄어 쓴 90자는 이보다 줄이 늘지 않는다
+ * (`ResultSectionsTest`가 좁은 화면·큰 글씨에서 띄어 쓴 세 칸이 카드 안에 다 들어가는지 확인한다). 010 문장형(최대 2문장·각 60자)도 이 높이 안에 들어간다.
  * 화면 폭·글꼴 배율이 같으면 실제 문장 길이와 무관하게 높이가 같고, 폭·배율이 바뀌면 다시 잰다. 그래도 넘치는 내용은 높이를 바꾸지 않고 안에서 스크롤한다.
  * SubcomposeLayout은 intrinsic 측정을 지원하지 않으므로 `IntrinsicSize`를 쓰는 부모 안에 넣지 않는다.
  */
@@ -175,7 +195,7 @@ private fun FixedAiFeedbackContent(content: @Composable () -> Unit) {
         val reserved =
             subcompose("reservation") {
                 Column(Modifier.fillMaxWidth().clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                    repeat(AI_MAX_SENTENCES) { SectionBody(AI_REFERENCE_SENTENCE) }
+                    AiReportSections(AI_REFERENCE_SECTIONS)
                     LearnRunTextButton(text = stringResource(R.string.report_ai_helpful), onClick = {}, enabled = false)
                 }
             }.single().measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
@@ -185,9 +205,10 @@ private fun FixedAiFeedbackContent(content: @Composable () -> Unit) {
     }
 }
 
-private const val AI_MAX_SENTENCES = 2
-private const val AI_MAX_SENTENCE_LENGTH = 60
-private val AI_REFERENCE_SENTENCE = "가".repeat(AI_MAX_SENTENCE_LENGTH)
+// 서버 검사 상한(learnrun.feedback.report.max-section-length 기본값)과 같다.
+private const val AI_MAX_SECTION_LENGTH = 90
+private val AI_REFERENCE_SECTION = "가".repeat(AI_MAX_SECTION_LENGTH)
+private val AI_REFERENCE_SECTIONS = ReportSections(AI_REFERENCE_SECTION, AI_REFERENCE_SECTION, AI_REFERENCE_SECTION)
 
 /** 012 XP 적립. 결과 머리 섬 노드 옆 보라 알약 "+N XP". 없으면 그리지 않는다. */
 @Composable

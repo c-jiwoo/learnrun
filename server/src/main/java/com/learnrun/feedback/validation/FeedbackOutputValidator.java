@@ -45,7 +45,7 @@ public class FeedbackOutputValidator {
 
   static List<SentenceCheck> standardChecks(ObjectMapper objectMapper, CoachRules coachRules) {
     return List.of(
-        new LengthCheck(),
+        new LengthCheck(LengthCheck.SENTENCE_MAX_CODE_POINTS),
         new LanguageCheck(),
         new CoachRuleCheck(coachRules.getCharacter()),
         PainCauseCheck.load(objectMapper),
@@ -64,7 +64,7 @@ public class FeedbackOutputValidator {
 
   public ValidationOutcome validate(@Nullable ProviderOutput output, FeedbackInput input) {
     List<String> passed = new ArrayList<>();
-    // 세 칸·주간 형식 검사는 018 US1·US2가 더한다. 그 전에는 문장형만 받는다.
+    // 세 칸은 ReportOutputValidator가 본다. 여기서는 문장형만 받는다.
     if (!(output instanceof ProviderOutput.Sentences sentencesOutput)) {
       return new ValidationOutcome.Rejected(FORMAT, "JSON {sentences, nextAction}을 찾지 못함", passed);
     }

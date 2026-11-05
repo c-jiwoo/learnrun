@@ -45,12 +45,35 @@ class PromptTemplateRegistryTest {
   }
 
   @Test
+  void report_v1은_세_칸_형식과_출력_토큰_1000을_쓴다() {
+    PromptTemplateRegistry registry =
+        registry(Map.of("learnrun.feedback.prompt-version", "report-v1"));
+
+    RenderedPrompt prompt =
+        registry.render(
+            new FeedbackInputAssembler()
+                .assemble(
+                    RunSamples.start(),
+                    RunSamples.tracking(),
+                    RunSamples.report(),
+                    new FeedbackInputAssembler.Extras(12, "CURRENT")));
+
+    assertEquals("report-v1", prompt.promptVersion());
+    assertEquals(ResponseFormat.JSON_SECTIONS, prompt.responseFormat());
+    assertEquals(ResponseFormat.JSON_SECTIONS, registry.responseFormat());
+    assertEquals(1000, prompt.maxOutputTokens());
+    assertTrue(prompt.system().contains("\"sections\""));
+    assertFalse(prompt.system().contains("{{"));
+    assertEquals("report-v1", registry.versions().prompt());
+  }
+
+  @Test
   void 요청에_남길_판정_기준_버전을_묶는다() {
     var versions = registry(Map.of()).versions();
 
     assertEquals("feedback-v1", versions.prompt());
     assertEquals("input-items-v1", versions.inputItems());
-    assertEquals("validator-v1", versions.validator());
+    assertEquals("validator-v2", versions.validator());
     assertEquals(coachRules.getVersion(), versions.coachRules());
   }
 
@@ -59,6 +82,16 @@ class PromptTemplateRegistryTest {
     assertThrows(
         IllegalStateException.class,
         () -> registry(Map.of("learnrun.feedback.prompt-version", "feedback-v999")));
+  }
+
+  @Test
+  void 템플릿은_있어도_응답_형식이_등록되지_않은_버전이면_만들지_않는다() {
+    // 테스트 resources의 feedback-test-v2는 system.txt·user.txt가 있지만 형식 목록에 없다.
+    IllegalStateException error =
+        assertThrows(
+            IllegalStateException.class,
+            () -> registry(Map.of("learnrun.feedback.prompt-version", "feedback-test-v2")));
+    assertTrue(error.getMessage().contains("feedback-test-v2"));
   }
 
   private PromptTemplateRegistry registry(Map<String, String> values) {
