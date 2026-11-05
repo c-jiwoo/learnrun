@@ -88,21 +88,12 @@
     <string name="stage_home_sheet_separator">·</string>
     <string name="stage_home_sheet_start_current">이 스테이지로 달리기</string>
     <string name="stage_home_sheet_start_challenge">기록 도전 준비</string>
+    <string name="stage_home_sheet_skip_desc">현재 스테이지 %1$d에서 %2$d단계 위예요. 통과하면 스테이지 %3$d까지 한 번에 열려요.</string>
     <string name="stage_home_sheet_start_lower">스테이지 %1$d에서 가볍게 달리기</string>
 
     <!-- 잠긴 스테이지 안내 -->
-    <string name="stage_home_locked_eyebrow">이어 달리기 %1$s</string>
     <string name="stage_home_locked_badge">잠김</string>
-    <string name="stage_home_locked_desc_next">스테이지 %1$d 기록 도전을 통과해 승급하면 스테이지 %2$d가 다음 기록 도전으로 열려요.</string>
-    <string name="stage_home_locked_desc">스테이지 %1$d 기록 도전부터 차례로 승급하면 스테이지 %2$d가 열려요.</string>
-    <string name="stage_home_locked_now">지금 · %1$s</string>
-    <string name="stage_home_locked_challenge">기록 도전 %1$s</string>
-    <string name="stage_home_locked_target">스테이지 %1$d · %2$s</string>
-    <string name="stage_home_locked_left_prefix">스테이지 %1$d까지 </string>
-    <string name="stage_home_locked_left_count">승급 %1$d번</string>
-    <string name="stage_home_locked_left_suffix"> 남았어요</string>
-    <string name="stage_home_locked_steps">지금 스테이지 %1$d, 다음 기록 도전 스테이지 %2$d, 목표 스테이지 %3$d. 승급 %4$d번이면 스테이지 %3$d에 올라요</string>
-    <string name="stage_home_locked_cta">스테이지 %1$d 기록 도전 보기</string>
+    <string name="stage_home_locked_unavailable">아직 목표가 정해지지 않은 스테이지예요.</string>
 
     <!-- 전체 여정 -->
     <string name="stage_journey_title">전체 여정</string>

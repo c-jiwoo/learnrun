@@ -20,8 +20,13 @@ import com.learnrun.feature.prerun.section.PreRunMapSlot
 
 /** 시작 화면 진입 경로(prerun-handoff §1). route 문자열은 app 모듈 `LearnRunRoutes`가 갖는다. */
 sealed interface PreRunEntry {
-    /** 스테이지 홈·알림(012)에서 진입. */
-    data object Stage : PreRunEntry
+    /**
+     * 스테이지 홈·알림(012)에서 진입. [challengeTarget]은 홈에서 고른 기록 도전 단계다(004 FR-019).
+     * null이면 오늘의 기본 선택(주간 기본 배치)을 쓴다. 시작 화면에서는 기록 도전을 새로 고르지 않는다.
+     */
+    data class Stage(
+        val challengeTarget: Int? = null,
+    ) : PreRunEntry
 
     /** 003 잠금 화면(FIRST)·재측정(REASSESSMENT)에서 진입. */
     data class Assessment(
@@ -30,7 +35,7 @@ sealed interface PreRunEntry {
 }
 
 object PreRunRoute {
-    fun stage(): PreRunEntry = PreRunEntry.Stage
+    fun stage(challengeTarget: Int? = null): PreRunEntry = PreRunEntry.Stage(challengeTarget)
 
     fun assessment(type: MeasurementType): PreRunEntry = PreRunEntry.Assessment(type)
 }

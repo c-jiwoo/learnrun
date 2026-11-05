@@ -672,6 +672,12 @@ class StageSyncHandler
             }
         }
 
+        /** 교체된 사다리에서 늦게 도착한 승급이 오를 수 있는 가장 높은 단계. */
+        private fun latePromotionLimit(
+            previousLastStageNumber: Int,
+            ladderMaxStageNumber: Int?,
+        ): Int = maxOf(previousLastStageNumber + 1, ladderMaxStageNumber ?: 0)
+
         /** 409로 거절된 순수 승급 델타를 새 요청으로 수렴한다. 원본은 새 요청 ACK까지 남긴다. */
         suspend fun reconcileLatePromotion(
             db: LearnRunDatabase,
@@ -689,10 +695,14 @@ class StageSyncHandler
             ) {
                 return false
             }
+            // 이전 사다리의 늦은 통과는 교체 당시 현재보다 높은 아무 대상일 수 있다(FR-031, 2026-11-05).
+            // 로컬에 이전 사다리가 남아 있으면 그 최고 단계까지, 없으면 예전처럼 교체 당시 현재 + 1까지만 받는다.
+            val localMax = db.stageLadderDao().get(local.ladderId.toString())?.maxStageNumber
+            val evidenceMax = db.stageLadderDao().get(evidence.ladderId.toString())?.maxStageNumber
             if (local.ladderId != server.ladderId &&
                 foundation.ladderHistory.none {
                     it.previousLadderId == local.ladderId &&
-                        local.currentStageNumber <= it.previousLastStageNumber + 1
+                        local.currentStageNumber <= latePromotionLimit(it.previousLastStageNumber, localMax)
                 }
             ) {
                 return false
@@ -710,7 +720,11 @@ class StageSyncHandler
                                 evidence.ladderId == server.ladderId ||
                                     foundation.ladderHistory.any { history ->
                                         history.previousLadderId == evidence.ladderId &&
-                                            evidence.currentStageNumber <= history.previousLastStageNumber + 1 &&
+                                            evidence.currentStageNumber <=
+                                            latePromotionLimit(
+                                                history.previousLastStageNumber,
+                                                evidenceMax,
+                                            ) &&
                                             !it.startedAt.isAfter(history.appliedAt)
                                     }
                             ) &&

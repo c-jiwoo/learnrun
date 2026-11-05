@@ -5,6 +5,7 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.PhonePosition
 import com.learnrun.core.domain.model.RunMode
+import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.prerun.PainArea
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
 import com.learnrun.core.domain.prerun.model.PreRunDraft
@@ -171,6 +172,63 @@ class PreRunDraftSessionTest {
             second.open()
             assertEquals(first.draft.value, second.draft.value)
             assertEquals(false, second.confirm().getOrNull())
+        }
+
+    @Test
+    fun `홈에서 고른 기록 도전으로 들어오면 남은 선택보다 그 도전을 먼저 저장한다`() =
+        runTest {
+            val first = session()
+            first.open()
+            first.pain(false)
+            first.select(RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(3)))
+
+            val fromHome = PreRunDraftSession(owner, PreRunRoute.stage(challengeTarget = 8), repository, clock, ids)
+            fromHome.open()
+
+            val draft = fromHome.draft.value!!
+            assertEquals(RunKind.CHALLENGE, draft.selectionKind)
+            assertNull(draft.selectionLowerStage)
+            assertEquals(8, draft.selectionChallengeTarget)
+            // 체크인 답은 그대로 둔다.
+            assertEquals(false, draft.pain)
+            assertEquals(draft, repository.value)
+        }
+
+    @Test
+    fun `넘겨받은 도전을 기록 유지로 바꾸면 도전 단계도 지운다`() =
+        runTest {
+            val session = PreRunDraftSession(owner, PreRunRoute.stage(challengeTarget = 8), repository, clock, ids)
+            session.open()
+
+            session.select(RunSelection(RunSlotKind.MAINTENANCE))
+
+            assertEquals(RunKind.MAINTENANCE, session.draft.value?.selectionKind)
+            assertNull(session.draft.value?.selectionChallengeTarget)
+        }
+
+    @Test
+    fun `도전 단계 없이 들어오면 예전에 홈에서 고른 도전은 남기지 않는다`() =
+        runTest {
+            PreRunDraftSession(owner, PreRunRoute.stage(challengeTarget = 8), repository, clock, ids).open()
+
+            val session = session()
+            session.open()
+
+            assertNull(session.draft.value?.selectionKind)
+            assertNull(session.draft.value?.selectionChallengeTarget)
+        }
+
+    @Test
+    fun `무효가 된 높은 도전 선택은 같은 도전 단계일 때만 지운다`() =
+        runTest {
+            val session = PreRunDraftSession(owner, PreRunRoute.stage(challengeTarget = 8), repository, clock, ids)
+            session.open()
+
+            session.clearInvalidSelection(RunSelection.challenge(7))
+            assertEquals(8, session.draft.value?.selectionChallengeTarget)
+            session.clearInvalidSelection(RunSelection.challenge(8))
+            assertNull(session.draft.value?.selectionKind)
+            assertNull(session.draft.value?.selectionChallengeTarget)
         }
 
     @Test

@@ -77,20 +77,33 @@ internal fun TodayRunPlan.nodeState(stage: Int): StageNodeState {
 }
 
 /**
- * 단계 목표. 지금·도전·낮은 단계는 plan 값을 쓰고, 잠긴 단계는 사다리 규칙(단계마다 같은 폭)으로 이어서 셈한다.
- * plan에 사다리 전체 목표가 없어 지도·잠긴 단계 안내에만 쓴다.
+ * 홈에서 기록 도전을 준비할 수 있는 단계인지. 바로 위 단계뿐 아니라 그 위 잠긴 단계도 고를 수 있다(FR-019).
+ * 계획에 그 단계 목표가 없으면(최고 단계·오래된 계획) 고르지 못한다.
+ */
+internal fun TodayRunPlan.canChallenge(stage: Int): Boolean =
+    stage > current() &&
+        (
+            stage in challengeTargets ||
+                (challenge as? ChallengeAvailability.Available)?.targetStage == stage
+        )
+
+/**
+ * 단계 목표. 지금·도전·낮은 단계는 plan 값을 쓴다. 위 단계는 [TodayRunPlan.challengeTargets]의 실제 목표를 쓰고,
+ * 거기에도 없는 단계만 사다리 규칙(단계마다 같은 폭)으로 이어서 셈한다.
  */
 internal fun TodayRunPlan.goalFor(stage: Int): Goal {
     val current = current()
     val maintenance = requireNotNull(maintenance).goal
     (challenge as? ChallengeAvailability.Available)?.takeIf { it.targetStage == stage }?.let { return it.goal }
     if (stage == current) return maintenance
+    challengeTargets[stage]?.let { return it.goal }
     lowerStageTargets[stage]?.let { return it.goal }
     return stepGoal(maintenance, stage - current)
 }
 
 internal fun TodayRunPlan.paceFor(stage: Int): PaceRange =
     (challenge as? ChallengeAvailability.Available)?.takeIf { it.targetStage == stage }?.paceRange
+        ?: challengeTargets[stage]?.paceRange
         ?: lowerStageTargets[stage]?.paceRange
         ?: requireNotNull(maintenance).paceRange
 

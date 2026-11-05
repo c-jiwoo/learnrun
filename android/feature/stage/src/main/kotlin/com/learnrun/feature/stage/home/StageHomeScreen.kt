@@ -106,6 +106,7 @@ fun StageHomeRoute(
     viewModel: StageHomeViewModel,
     lockedContent: @Composable () -> Unit,
     onStartRun: () -> Unit,
+    onStartChallenge: (Int) -> Unit,
     modifier: Modifier = Modifier,
     reselectionContent: @Composable (() -> Unit)? = null,
     isHomeVisible: Boolean = true,
@@ -127,13 +128,15 @@ fun StageHomeRoute(
             onLowerStageSuggestionShown = { viewModel.onLowerStageSuggestionShown(it) },
             topBarContent = topBarContent,
             bottomCardContent = bottomCardContent,
+            onStartChallenge = onStartChallenge,
         )
     }
 }
 
 /**
  * 디오라마 홈. 하늘 전체에 지금 단계 섬과 이웃 섬을 띄우고, 위에 XP·연속 줄과 요약 카드, 아래에 상황별 안내 카드를 둔다.
- * 섬 노드를 누르면 단계 시트가 올라오고 시트 안 버튼으로 출발한다([onStartRun]). 잠긴 단계는 승급 안내를 띄운다.
+ * 섬 노드를 누르면 단계 시트가 올라오고 시트 안 버튼으로 출발한다([onStartRun]). 지금보다 높은 단계(잠긴 단계 포함)는
+ * 그 단계 기록 도전 시트를 띄우고, 출발 버튼은 [onStartChallenge]에 도전 단계를 넘긴다(FR-019).
  * 요약 카드를 누르면 1~30단계 전체 여정 지도가 열린다. 시트·지도가 떠 있는 동안 [StageHomeChrome]으로 하단 메뉴를 숨긴다.
  * [progress]·[weekFlags]가 null이면 [HomeDemo]의 테스트용 값을 쓴다. [offlinePendingUploads]가 있으면 오프라인 배너를 띄운다.
  */
@@ -153,6 +156,7 @@ fun StageHomeScreen(
     topBarContent: @Composable (() -> Unit)? = null,
     // 012 이번 주 목표 달성 카드(contracts/stage-interfaces.md 7절). 카드가 없을 때는 012가 아무것도 그리지 않는다.
     bottomCardContent: @Composable (() -> Unit)? = null,
+    onStartChallenge: (Int) -> Unit = {},
 ) {
     if (plan.readiness != StageReadiness.READY) {
         lockedContent()
@@ -210,6 +214,7 @@ fun StageHomeScreen(
             onCardMinimizedChange = { cardMinimized = it },
             onDismissOffline = { offlineDismissed = true },
             onStartRun = onStartRun,
+            onStartChallenge = onStartChallenge,
             reselectionContent = reselectionContent,
             onLowerStageSuggestionShown = onLowerStageSuggestionShown,
             topBarContent = topBarContent,
@@ -253,6 +258,7 @@ private fun HomeScene(
     onCardMinimizedChange: (Boolean) -> Unit,
     onDismissOffline: () -> Unit,
     onStartRun: () -> Unit,
+    onStartChallenge: (Int) -> Unit,
     reselectionContent: @Composable (() -> Unit)?,
     onLowerStageSuggestionShown: suspend (TodayRunPlan) -> Unit,
     topBarContent: @Composable (() -> Unit)?,
@@ -496,6 +502,7 @@ private fun HomeScene(
                 stage = lastSheet,
                 onClose = onCloseSheet,
                 onStartRun = onStartRun,
+                onStartChallenge = onStartChallenge,
                 onOpenStage = onStageTap,
                 // 홈은 어둠막 없이 고른 섬만 남겨 보여 준다. 시트 바깥을 누르면 닫히는 동작은 그대로다.
                 scrim = {},

@@ -45,7 +45,7 @@ public class FeedbackOutputValidator {
 
   static List<SentenceCheck> standardChecks(ObjectMapper objectMapper, CoachRules coachRules) {
     return List.of(
-        new LengthCheck(),
+        new LengthCheck(LengthCheck.SENTENCE_MAX_CODE_POINTS),
         new LanguageCheck(),
         new CoachRuleCheck(coachRules.getCharacter()),
         PainCauseCheck.load(objectMapper),
@@ -64,9 +64,15 @@ public class FeedbackOutputValidator {
 
   public ValidationOutcome validate(@Nullable ProviderOutput output, FeedbackInput input) {
     List<String> passed = new ArrayList<>();
-    if (output == null) {
+    // 세 칸은 ReportOutputValidator가 본다. 여기서는 문장형만 받는다.
+    if (!(output instanceof ProviderOutput.Sentences sentencesOutput)) {
       return new ValidationOutcome.Rejected(FORMAT, "JSON {sentences, nextAction}을 찾지 못함", passed);
     }
+    return validateSentences(sentencesOutput, input, passed);
+  }
+
+  private ValidationOutcome validateSentences(
+      ProviderOutput.Sentences output, FeedbackInput input, List<String> passed) {
     if (output.nextAction() != null && !NEXT_ACTIONS.contains(output.nextAction())) {
       return new ValidationOutcome.Rejected(FORMAT, "nextAction=" + output.nextAction(), passed);
     }

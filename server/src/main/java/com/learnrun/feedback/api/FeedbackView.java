@@ -1,15 +1,18 @@
 package com.learnrun.feedback.api;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.learnrun.feedback.application.FeedbackFormatVersion;
 import com.learnrun.feedback.application.FeedbackResultEntity;
 import com.learnrun.feedback.application.FeedbackStatus;
+import com.learnrun.feedback.application.ReportSections;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.lang.Nullable;
 
 /**
- * 010 openapi {@code FeedbackView}. 상태와 문장만 담고 입력 요약은 담지 않는다. GENERATED가 아니면 문장은 빈 목록이다.
+ * 010 openapi {@code FeedbackView}에 018 {@code formatVersion}·{@code sections}를 더한 것. 상태와 본문만 담고 입력
+ * 요약은 담지 않는다. GENERATED가 아니면 문장은 빈 목록이고 칸은 null이다. 세 칸(SECTIONS_V1)이면 문장은 빈 목록이다.
  *
  * @param displayOnResult 서버 생성 지연 15초 이내 여부(보조 지표). 결과 화면 표시는 앱이 결과 화면 진입 시각으로 판단한다
  */
@@ -18,6 +21,8 @@ public record FeedbackView(
     UUID runId,
     FeedbackStatus status,
     List<String> sentences,
+    FeedbackFormatVersion formatVersion,
+    @Nullable ReportSections sections,
     boolean displayOnResult,
     @Nullable Instant requestedAt,
     @Nullable Instant generatedAt,
@@ -30,6 +35,8 @@ public record FeedbackView(
         result.getRunId(),
         result.getStatus(),
         generated ? result.getSentences() : List.of(),
+        result.getFormatVersion(),
+        generated ? result.getSections() : null,
         generated && result.isDisplayOnResult(),
         result.getRequestedAt(),
         result.getGeneratedAt(),

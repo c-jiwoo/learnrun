@@ -25,6 +25,9 @@
     <string name="report_record_not_reached">목표 거리 미완주</string>
     <string name="report_duration_goal_achieved">목표 시간을 채웠어요.</string>
     <string name="report_duration_goal_missed">목표 시간은 다 채우지 못했어요.</string>
+    <string name="report_distance_goal_achieved">목표 거리를 채웠어요.</string>
+    <string name="report_distance_goal_missed">목표 거리는 다 채우지 못했어요.</string>
+    <string name="report_record_vs_target">%1$s · 목표 %2$s</string>
     <string name="report_pace_collapse_label">후반 페이스</string>
     <string name="report_pace_collapse_value">후반에 목표보다 크게 느려졌어요</string>
 
@@ -97,8 +100,12 @@
     <string name="report_interval_no_value">-</string>
     <string name="report_fatigue_title">피로 구간</string>
     <string name="report_fatigue_pending">피로 신호를 확인하고 있어요.</string>
-    <string name="report_ai_waiting">한 줄 피드백을 기다리고 있어요.</string>
+    <string name="report_ai_waiting">코치 리포트를 기다리고 있어요.</string>
     <string name="report_ai_helpful">도움이 됐어요</string>
+    <!-- 018 세 칸 러닝 리포트 칸 이름. 이 순서로만 그린다(018 FR-006). -->
+    <string name="report_ai_section_good">잘한 점</string>
+    <string name="report_ai_section_shortfall">아쉬운 점</string>
+    <string name="report_ai_section_next">다음엔</string>
     <string name="report_ai_reaction_save_failed">반응을 저장하지 못했어요. 다시 눌러 주세요.</string>
     <string name="report_xp">+%1$d XP</string>
 
