@@ -156,7 +156,7 @@ Epic: S15P31E104-446
 
 ### Tests for User Story 4 ⚠️
 
-- [ ] T065 [P] [US4] 프로필 필드 통합 테스트: `weeklyReportNotificationReceive` 기본 true, PATCH 반영, 기록 초기화 뒤 true, 012 `notification_settings`와 서로 영향 없음 (server/src/test/java/com/learnrun/profile/ProfileWeeklyReportFieldIntegrationTest.java)
+- [x] T065 [P] [US4] 프로필 필드 통합 테스트: `weeklyReportNotificationReceive` 기본 true, PATCH 반영, 기록 초기화 뒤 true, 012 `notification_settings`와 서로 영향 없음 (server/src/test/java/com/learnrun/profile/ProfileWeeklyReportFieldIntegrationTest.java)
 - [ ] T066 [P] [US4] `FcmSender` 일반화 테스트: `PushMessage` 구현 둘(친구·주간)에 같은 token 처리·무효 token 삭제·재시도, 기존 `FcmSenderTest` 그대로 통과 (server/src/test/java/com/learnrun/friends/push/FcmSenderTest.java)
 - [ ] T067 [P] [US4] `WeeklyReportNotifier` 테스트(시계 고정, fake transport): 03:05 생성 → 08:59 미발송·09:00 발송 1회, 화요일 10:00 생성 → 즉시, 22:00 생성 → `SKIPPED_LATE`, 토글 꺼짐 → `SKIPPED_OFF`, 기기 없음 → `SKIPPED_NO_DEVICE`, AI 실패 리포트도 발송, 다시 만들기 뒤 추가 발송 0, notifier 두 번 실행해도 1회, payload key가 schema·type·sentAt·accountHint·phraseKey·weekStart뿐이고 숫자·건강 단어 없음 (server/src/test/java/com/learnrun/feedback/weekly/notify/WeeklyReportNotifierTest.java)
 - [ ] T068 [P] [US4] 앱 `WeeklyReportPushHandler` 테스트: schema·phraseKey 다름 → 버림, accountHint 다름 → 버림, 로컬 토글 꺼짐 → 버림, 알림 권한 없음 → 버림, 정상 → `weekly_report` 채널 알림 1개와 `destination=weekly_report`·`weekStart` extra, `syncChanges` work 예약. `LearnRunMessagingService`가 `WEEKLY_REPORT_READY`를 이 handler로 넘김 (android/core/data/src/test/kotlin/com/learnrun/core/data/weeklyreport/WeeklyReportPushHandlerTest.kt, android/app/src/test/kotlin/com/learnrun/app/push/LearnRunMessagingServiceTest.kt)
