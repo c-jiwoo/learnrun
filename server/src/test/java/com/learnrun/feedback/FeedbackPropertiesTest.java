@@ -27,6 +27,7 @@ class FeedbackPropertiesTest {
     assertEquals(
         "https://gms.ssafy.io/gmsapi/api.openai.com/v1/responses", properties.gms().baseUrl());
     assertFalse(properties.gms().configured());
+    assertEquals(90, properties.report().maxSectionLength());
   }
 
   @Test
@@ -74,6 +75,7 @@ class FeedbackPropertiesTest {
           Map.of("learnrun.feedback.retention.cron", " "),
           Map.of("learnrun.feedback.gms.timeout", "0s"),
           Map.of("learnrun.feedback.gms.requests-per-second", "0"),
+          Map.of("learnrun.feedback.report.max-section-length", "0"),
         }) {
       assertThrows(BindException.class, () -> bind(invalid), invalid.toString());
     }

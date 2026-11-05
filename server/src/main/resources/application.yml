@@ -109,6 +109,38 @@ learnrun:
       timeout: 20s
       concurrency: 2
       requests-per-second: 1
+    # 018 세 칸 러닝 리포트(specs/018-ai-report research R2·R14). 결과 화면 지연이 길면 칸당 길이를 60으로 줄인다.
+    report:
+      max-section-length: 90
+    # 018 주간 리포트(specs/018-ai-report research R4·R10·R12·R15). 시각은 사용자 시간대(최근 run의 zone_id) 기준이고 숫자는 모두 초안 값이다.
+    weekly:
+      enabled: true
+      # 월요일 생성 시작·매일 늦은 run 확인 시각.
+      generate-at: "03:00"
+      # 완료 목표·AI 시도 마감. 이 시각 뒤에 만든 리포트는 만든 뒤 attempt-window가 마감이다.
+      deadline-at: "09:00"
+      attempt-window: 30m
+      # 알림은 notify-at부터 보내고(늦게 만들면 바로), notify-until 뒤에는 보내지 않는다.
+      notify-at: "09:00"
+      notify-until: "21:00"
+      # 주가 끝난 뒤 늦은 run을 반영하는 기간과 다시 만들기 횟수.
+      late-window: 7d
+      max-regenerations: 1
+      # AI 외부 호출 시도 수(처음 포함)와 시도별 timeout.
+      max-attempts: 3
+      gms-timeout: 60s
+      # 입력의 러닝별 줄 최대 수, AI 글 문장당·전체 길이.
+      max-run-lines: 14
+      max-sentence-length: 90
+      max-total-length: 700
+      # scheduler·notifier 주기.
+      tick: 10m
+      notify-tick: 5m
+      worker:
+        lease: 120s
+        poll-interval: 5s
+      # 수동 검증용 고정 시각(예: 2026-11-09T03:05:00+09:00). local·test 프로필에서만 쓰고 그 밖에는 무시한다.
+      # clock-override:
   # 014 친구(specs/014-friends research R2·R4·R5·R7·R12). 숫자는 모두 초안 값이다.
   friends:
     # 사용자당 친구 수 상한. 보낸·받은 요청은 세지 않는다.
