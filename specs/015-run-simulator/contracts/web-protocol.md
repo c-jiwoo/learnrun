@@ -45,7 +45,7 @@ protocolVersion 불일치는 VERSION_UNSUPPORTED. 웹은 연결이 끊긴 뒤 �
 
 courseId는 영문·숫자·-·_만 허용하며 64자 이하다. course.save의 command.result는 실행 로그(누적 이벤트)에 쌓지 않고 명령을 보낸 소켓에만 보낸다. 저장 성공(APPLIED) 응답에는 정규화한 course(다시 계산한 totalDistanceMeters와 고도 누락 등 warnings 포함)를 넣는다. 거절 오류 path는 $.payload.course... 형식이다. 앱에서 개발자가 실행 전에 '웹에서 준비한 코스 사용'을 켠 경우에만 마지막으로 저장한 코스를 쓴다. 실행 중인 코스는 별도 복사본으로 유지한다.
 
-US1에는 조회 기능만 제공하고 앱에서 배속·정지를 조작한다. 위 조작 API는 US2/US3 구현 단계에 맞춰 capabilities로 활성화한다. 비활성 명령은 FEATURE_UNAVAILABLE로 거절한다. 초기 러너 프로필 선택은 앱에서 한다. 시나리오 선택과 새 실행 시작·중단은 1.1.0부터 웹에서도 할 수 있다(8절). RUN_COMMAND, 앱 시작/종료·스테이지/인터벌 선택·샘플 주입·화면 이동·강제 종료는 웹 명령 목록에 없다.
+US1에는 조회 기능만 제공하고 앱에서 배속·정지를 조작한다. 위 조작 API는 US2/US3 구현 단계에 맞춰 capabilities로 활성화한다. 비활성 명령은 FEATURE_UNAVAILABLE로 거절한다. 초기 러너 프로필 선택은 앱에서 한다. 시나리오 선택과 새 실행 시작·중단은 1.1.0부터 웹에서도 할 수 있다(8절). RUN_COMMAND, 앱 시작/종료·스테이지 선택·샘플 주입·화면 이동·강제 종료는 웹 명령 목록에 없다.
 
 입력 명령 atMs 생략은 현재 가상 시각의 다음 적용 경계다. 과거 시각은 PAST_TIME, 끝 이후는 OUT_OF_RANGE. 즉시 입력 변경은 기존 샘플 시각 grid를 추가/삭제하지 않고 다음 샘플에 반영한다. 앱에서 실시간 조작하는 실행은 inputIntervalMs≤1000으로 제한하며 초과하면 준비 단계에서 거절한다. 긴 간격은 조작 없는 JVM 입력 검증에만 사용한다. PAUSED 입력은 QUEUED로 응답하고 실제 시각을 아직 확정하지 않는다. playback 명령은 가상 시간 정지 중에도 즉시 처리한다.
 
@@ -61,7 +61,7 @@ command.result에는 requestId, status(QUEUED/APPLIED/REJECTED), receivedOrdinal
 
 | type | payload 내용 |
 | --- | --- |
-| snapshot | 시나리오 이름·seed·baseline·재생 상태/배속/가상 시각, 별도의 앱 run state, 전체 코스, 현재 실제/오차 위치, 앱 기록 경로, 거리·구간·인터벌·피로·워치 상태, capabilities, snapshotSequence |
+| snapshot | 시나리오 이름·seed·baseline·재생 상태/배속/가상 시각, 별도의 앱 run state, 전체 코스, 현재 실제/오차 위치, 앱 기록 경로, 거리·구간·피로·워치 상태, capabilities, snapshotSequence |
 | input.batch | channel/source, 측정·도착 시각, value 또는 null, missingReason/fault, sampleIndex |
 | engine.changed | RunSessionSnapshot의 관찰 값. 입력값과 구분. |
 | run.event | 기존 구간 전환·상태·판정 이벤트, 기존 앱 명령 결과 |

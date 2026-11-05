@@ -12,7 +12,7 @@
 
 1. **사다리는 머리 정보만 저장하고 스테이지 목표는 계산한다.** 시작 스테이지 번호·목표·페이스 범위와 `ruleVersion`을 고정한 `StageLadder`에서 스테이지 n 목표를 함수로 만든다. 초안 증가분이 바뀌어도 기존 사다리는 자기 버전으로 재현한다(FR-026).
 2. **월요일 경계는 예약 작업 없이 늦게 평가한다.** 주 전환과 주간 빈도 예약 적용을 주입한 `Clock`으로 화면 진입·출발·판정 시점에 계산한다. 같은 입력이면 어느 기기에서 계산해도 결과가 같다. 축·목표 값은 다음 조회·출발 준비에서 사다리에 반영하며, 월요일까지 미루지 않는다.
-3. **판정 반영은 runId 기준으로 한 번만 한다.** 009의 `report`와 006·007의 완료 결과가 Room에 들어오면 `JudgementApplier`가 판정·승급·완료 수를 한 로컬 트랜잭션으로 기록하고 001 outbox로 올린다.
+3. **판정 반영은 runId 기준으로 한 번만 한다.** 009의 `report`와 006의 완료 결과가 Room에 들어오면 `JudgementApplier`가 판정·승급·완료 수를 한 로컬 트랜잭션으로 기록하고 001 outbox로 올린다.
 
 서버에는 사다리와 주간 러닝 안내의 복원·검증용 endpoint 4개만 더한다([contracts/stage-api.yaml](contracts/stage-api.yaml)). 판정과 스테이지 상태 자체는 001의 `runs:sync`(judgement 영역)와 `foundation:sync`를 그대로 쓴다.
 
@@ -48,7 +48,7 @@
 
 | 원칙·게이트 | 조사 전 | 설계 후 | 근거 |
 | --- | --- | --- | --- |
-| I. 컨텍스트 확인 | PASS | PASS | `AGENTS.md`, `CLAUDE.md`, 헌법, 001 plan 산출물, 004 spec·checklist와 연관 spec(002·003·006·007·009·012·013) 해당 절을 읽었다. |
+| I. 컨텍스트 확인 | PASS | PASS | `AGENTS.md`, `CLAUDE.md`, 헌법, 001 plan 산출물, 004 spec·checklist와 연관 spec(002·003·006·009·012·013) 해당 절을 읽었다. |
 | II. spec·Jira 우선 | PASS | PASS | 기존 004 spec의 plan이다. 2026-10-19 분석 반영으로 spec FR-002·FR-008·FR-010·FR-016 문구를 고쳤고, 남은 불일치는 [research.md](research.md) 마지막 절에 남겼다. Jira는 건드리지 않았다. |
 | III. 브랜치·통합 | PASS | PASS | 001과 같은 `docs/S15P31E104-73`에서 작업한다. git 쓰기 명령은 실행하지 않았다. |
 | IV. 이름·커밋·MR 단위 | PASS | PASS | 001~012 plan 단일 MR 결정(001 research §10)을 따른다. 구현 phase 규칙은 바꾸지 않는다. |
@@ -86,9 +86,9 @@ android/
 │   ├── DefaultLadderRules.kt        # 003 `LadderRules` 구현. 003이 읽는 증가분·범위·다음 스테이지 목표
 │   ├── LadderReplacementRule.kt     # 재측정·목표 변경 교체, 예약 유지 판단(FR-033), 시작 번호(FR-034)
 │   ├── WeekCalendar.kt              # 월요일 경계, 소속 주(순수 함수)
-│   ├── WeeklyPlanner.kt             # 러닝별 기본 종류·인터벌 배치
+│   ├── WeeklyPlanner.kt             # 러닝별 기본 종류 배치
 │   ├── SelectionPolicy.kt           # 종류·스테이지 선택 범위, 선택 해석
-│   ├── CompletionRule.kt            # Tracking.completed 우선, 없으면 일반 축 계산·007 저장 요약 읽기
+│   ├── CompletionRule.kt            # Tracking.completed 우선, 없으면 일반 축 계산
 │   ├── JudgementRule.kt             # 판정 상태·승급·인정
 │   ├── WeeklyProgressReader.kt      # 012가 읽는 주간 진행 port(구현은 core/data)
 │   ├── NextRunKindReader.kt         # 012가 읽는 다음 러닝 기본 종류 port

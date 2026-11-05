@@ -142,6 +142,8 @@ Epic: S15P31E104-136
 
 **Purpose**: 005·006·008·009·013 연동 확인, 에뮬레이터·실기기 검증, 사용자 테스트
 
+> 2026-11-05 인터벌 제거(Phase 9)로 T041~T043은 하지 않는다.
+
 - [x] T035 시작 연동 확인 테스트: 005 시작 화면에서 인터벌을 고르면 `IntervalPlanSection`이 펼쳐지고, 기록 도전으로 바꾸면 접히며 plan이 버려지는지, 시작 버튼이 `RunSessionController.start(policy=INTERVAL, policyInput=plan)`을 불러 계획 `intervals`·`intervalSummary`가 run과 함께 저장되는지, 인터벌 예정 러닝에서 기록 도전을 고르면 `kind=CHALLENGE`·인터벌 없이 시작하는지 확인. 연결 코드는 005가 만든다 (android/app/src/androidTest/kotlin/com/learnrun/app/interval/IntervalStartWiringTest.kt)
 - [x] T036 006 러닝 화면 `policyView` slot에 `IntervalRunPanel`, 009 결과 화면 인터벌 자리에 `IntervalResultSection` 연결, 009 그래프 띠가 `intervals` 시작·끝과 일치하는지 확인 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 - [x] T037 013 심박 보충 완료 이벤트를 `IntervalHeartRateRecalculator`에 fake 대신 연결. 008 신호는 006 엔진이 `onExternalSignal`로 넘기므로 007이 따로 구독하지 않는다 (android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/di/IntervalModule.kt)

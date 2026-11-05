@@ -100,7 +100,6 @@
 | 공통 | report 없음(`report_rule_version` null) 또는 기록 도전의 004 판정 `PENDING` | `PENDING`("판정 중") |
 | 기록 도전 | 001 judgement.status(004) | `PASSED`("통과") / `FAILED`("실패") |
 | 기록 유지 | 009 `report.passed` | `PASSED` / `FAILED`, null이면 표시 없음 |
-| 인터벌 | 007 `run_interval_summaries.passed`(`IntervalSummary.passed`) | `PASSED` / `FAILED`, null이면 표시 없음 |
 | 측정 | 없음 | 표시 없음. 유효·무효와 선택은 `assessment`로 보인다 |
 
 004의 `NOT_APPLICABLE`은 표시 값으로 쓰지 않는다. "판정 대상 아님" 문구는 없다.
@@ -113,7 +112,7 @@
 - `distance`, `elapsedMs`, `movingMs`, `averagePace?`, `splits`(1km·잔여), `stepCount?`, `cadence?`(RunCadenceSummary, 없으면 "측정 안 됨"), `calories: {kcal?, weightSource}`("추정" 표시).
 - `durationAxis?`: 이어 달리는 시간 축이면 `{movingMs, maxContinuousMovingMs?, durationGoalAchieved?}`. 과거 null은 "정보 없음".
 - `inRangeTimeRatio?`("목표 페이스를 지킨 시간"), `passed?`, `judgementStatus`, `promotionApplied`, `perceivedExertion?`.
-- `verdict?`: 7.1과 같은 규칙으로 고른 판정. 상세 머리 배지와 판정 카드의 "판정" 줄에 쓴다. 인터벌은 001 tracking의 `intervalSummary.passed`를 읽는다.
+- `verdict?`: 7.1과 같은 규칙으로 고른 판정. 상세 머리 배지와 판정 카드의 "판정" 줄에 쓴다.
 - 승급 줄: 004 판정과 섞지 않고 `promotionApplied`를 따로 보인다. 기록 도전은 "승급함"·"승급 안 함"(004 판정 `PENDING`이면 줄 없음), 그 밖의 run은 "승급 대상 아님"이다.
 - `targetDistance?`: `CALCULATING`(report 없음) / `MEASURED(movingMs)` / `INCOMPLETE`(report 있고 실측 행 없음).
 - `feedback`: 010 상태(`READY(text)` / `HIDDEN` / `NOT_GENERATED` / `PENDING`). 감춤 문장은 담지 않는다.
@@ -155,7 +154,7 @@
 - 이어 달리는 시간: `ASSESSMENT_SUSTAINED`는 configuration(`WALK_RUN`/`COMFORTABLE`)별로 따로, `CHALLENGE_MOVING`은 별도 영역.
 - 달리는 거리: 측정·도전 모두 `DISTANCE` 한 계열. 체중 기록은 별도 추이로 다룬다.
 - 기록 줄이기: targetDistance별 `RECORD_ACTUAL` 계열과 `RECORD_ESTIMATE` 점.
-- 무효 측정·기록 유지·인터벌은 점을 만들지 않는다. 축·목표 거리가 바뀌면 key가 달라져 이전 계열이 따로 남는다.
+- 무효 측정·기록 유지는 점을 만들지 않는다. 축·목표 거리가 바뀌면 key가 달라져 이전 계열이 따로 남는다.
 - 사다리 교체 표시는 001 `LadderReplacementHistory`(`appliedWeek`, `newStartStageNumber`)를 같은 화면의 이력 목록으로 붙인다.
 
 ### 7.5 누적 거리 — CumulativeDistanceCard

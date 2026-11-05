@@ -119,7 +119,7 @@
 
 ## 001 엔티티와의 관계
 
-- RunRecord(001 5·6절, 계약 1.1.0): `start.aiConsentId`, `start.kind`, `start.selectedStageNumber`, `goalSnapshot`(측정이면 `goal` null), `tracking`의 구간·케이던스·거리·이동 시간·`fatigueEvaluation`(심박 드리프트·과강도 누적)·`intervalSummary`(인터벌 달성률·통과·구간 수·완료, 007이 씀), `report`의 비율·통과·체감·`improvement`(고칠 점 종류·근거 숫자)·추천, `checkIn.painAreas`, `fatigueSignals`를 읽기만 한다. 선택 필드가 null이면 대응하는 입력 필드도 null이다.
+- RunRecord(001 5·6절, 계약 1.1.0): `start.aiConsentId`, `start.kind`, `start.selectedStageNumber`, `goalSnapshot`(측정이면 `goal` null), `tracking`의 구간·케이던스·거리·이동 시간·`fatigueEvaluation`(심박 드리프트·과강도 누적), `report`의 비율·통과·체감·`improvement`(고칠 점 종류·근거 숫자)·추천, `checkIn.painAreas`, `fatigueSignals`를 읽기만 한다. 선택 필드가 null이면 대응하는 입력 필드도 null이다.
 - ConsentRecord(001 14절): `ConsentGate`가 이력과 effective 상태를 읽는다. `FeedbackPurgeService`는 001 `ConsentWithdrawn` 이벤트와 매시 재확인으로, 요청의 `consentId`가 가리키는 `AI_FEEDBACK` 행이 철회된 요청의 운영 기록만 지운다(재동의 뒤 새 동의 행의 요청은 남긴다). 010은 동의 행을 쓰지 않는다.
 - CoachCharacterRules(001 15절): 검사 규칙 원본. 결과에 `coachRulesVersion`을 남긴다.
 - 탈퇴(001 FR-004): 010의 모든 표를 001 삭제 절차에 포함한다. 표본 항목은 계정 식별자가 없어 cascade로 지워지지 않으므로, V24 트리거가 요청 행이 지워지기 직전 그 요청에 링크로 묶인 항목을 지운다. 보관 기간·동의 철회 정리는 요청 행을 지우지 않으므로 항목의 판정은 남고 입력 요약과 링크만 지운다.

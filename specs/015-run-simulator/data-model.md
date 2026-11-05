@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | schemaVersion, scenarioId, revision, name | String, String, Int, String | 파일 형식·논리 ID·내용 revision을 구분한다. |
 | seed, generatorVersion | Long, String | 기본 seed 1. PRNG·보간·반올림 변경 시 생성기 버전 변경. |
-| baseline | 객체 | 앱 빌드 식별자와 사용한 006·007·008·009·013 규칙 버전, 초기 데이터 해시. |
+| baseline | 객체 | 앱 빌드 식별자와 사용한 006·008·009·013 규칙 버전, 초기 데이터 해시. |
 | initialData | 객체 | 001 프로필·과거 기록·체크인·날씨·시작 조건·stage(004 기반 상태: FoundationState + StageLadder)·외부 보충 응답의 고정 사본. |
 | clock | 객체 | startedAt, zoneId, monotonicOriginNanos, bootCount. |
 | endAtMs, inputIntervalMs | Long | 기본 간격 1000ms. 종료 시각과 종료 명령 필요. |

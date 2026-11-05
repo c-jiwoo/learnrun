@@ -206,17 +206,6 @@ LearnRunTheme {
 | `paceFast.text` | #A8274F |
 | `paceFast.background` | #FBDCE7 |
 
-### 인터벌
-
-| 토큰 | 값 |
-| --- | --- |
-| `intervalFast` | #7C4DFF |
-| `intervalEasy` | #6F8CFF |
-| `intervalWarmup` | #9AA6C4 |
-| `intervalFastDone` / `intervalFastTodo` | #9C7BFF / #DCD0FF |
-| `intervalEasyDone` / `intervalEasyTodo` | #8CC377 / #D3E9C6 |
-| `intervalWarmupDone` / `intervalWarmupTodo` | #B5C2DE / #DFE5F2 |
-| `intervalCurrentTodo` | #C9D2FF |
 
 ### GPS 마커
 
@@ -230,7 +219,7 @@ LearnRunTheme {
 
 `paceSlow`는 느림, `paceInRange`는 범위 안, `paceFast`는 빠름이다. 선·글자·배경을 구분하고 색과 라벨을 함께 쓴다. GPS 마커는 잡힘(`gpsGood`) 파랑, 약함(`gpsWeak`) 주황, 끊김(`gpsLost`) 회색이다. GPS 마커의 회색은 끊김에만 쓴다.
 
-`caution*`은 러닝 종료·위치 끊김처럼 되돌리기 어려운 동작의 연한 면(`cautionBackground`), 흰 키의 lip(`cautionLip`), 길게 누르는 동안 차오르는 채움(`cautionFill`)이다. `cautionSurface`는 알림 권한 꺼짐 띠·탈퇴 확인 줄처럼 주의 글자를 얹는 아주 옅은 면이다. `destructive*`는 탈퇴 최종 확인 키(`LearnRunKeycapStyle.DESTRUCTIVE`)의 면과 lip이고, 퍼지는 그림자는 `cautionFill`이다. `paused`는 멈춘 동안의 진행 막대와 신호 대기 중 흐린 숫자다. `interval*Done`·`*Todo`는 러닝 화면 인터벌 구간 띠의 지난 구간·남은 구간 색이고, 지금 구간은 `paceInRange.line`으로 채우고 남은 몫을 `intervalCurrentTodo`로 둔다.
+`caution*`은 러닝 종료·위치 끊김처럼 되돌리기 어려운 동작의 연한 면(`cautionBackground`), 흰 키의 lip(`cautionLip`), 길게 누르는 동안 차오르는 채움(`cautionFill`)이다. `cautionSurface`는 알림 권한 꺼짐 띠·탈퇴 확인 줄처럼 주의 글자를 얹는 아주 옅은 면이다. `destructive*`는 탈퇴 최종 확인 키(`LearnRunKeycapStyle.DESTRUCTIVE`)의 면과 lip이고, 퍼지는 그림자는 `cautionFill`이다. `paused`는 멈춘 동안의 진행 막대와 신호 대기 중 흐린 숫자다.
 
 ### 글자 대비
 
@@ -389,7 +378,6 @@ LearnRunTheme {
 | `voiceBadge` | 26 |
 | `noticeIcon` | 30 |
 | `noticeTile` | 38 |
-| `intervalSwatch` | 26 |
 | `stepBadge` | 30 |
 | `routeMapHeight` | 200 |
 | `routeLine` | 4 |
@@ -411,7 +399,7 @@ LearnRunTheme {
 
 009 지표 그래프(`SyncedMetricCharts`)는 같은 차트를 지표별로 위아래로 쌓고, 차트 사이 간격 `spacing.md`, 제목과 차트 사이 `spacing.xs`를 쓴다. 제목은 `typography.label`·`textPrimary`, 커서 시각의 값은 `typography.label`·`textStrong`, 커서 시각 안내는 `typography.caption`·`textSecondary`다. 세로 커서는 `textPrimary` 색에 `chartStroke` 두께다. 값이 없는 지표는 차트 대신 `surface` 바탕에 `spacing.lg` 안쪽 여백으로 "없음"을 쓴다.
 
-배경 띠(`ChartBandColor`)는 새 색을 만들지 않고 아래 토큰을 반투명으로 칠해 띠가 겹쳐도 아래 띠가 보이게 한다. 기본 투명도는 0.6이고, 진한 인터벌 색만 0.24다.
+배경 띠(`ChartBandColor`)는 새 색을 만들지 않고 아래 토큰을 반투명으로 칠해 띠가 겹쳐도 아래 띠가 보이게 한다. 기본 투명도는 0.6이다.
 
 | 띠 | 토큰 | 쓰는 곳(009) |
 | --- | --- | --- |
@@ -420,8 +408,6 @@ LearnRunTheme {
 | `TARGET` | `paceInRange.background` | 목표 페이스 범위(y 범위 띠) |
 | `CAUTION` | `warningBackground` | 맞바람 안내 구간 |
 | `FATIGUE` | `paceFast.background` | 피로 시작 이후 |
-| `INTERVAL_FAST` | `intervalFast` | 인터벌 빠른 구간 |
-| `INTERVAL_EASY` | `intervalEasy` | 인터벌 회복 구간 |
 
 `avatar`는 설정 프로필 카드·프로필 화면의 이니셜 아바타다. `avatarSmall`은 친구 목록·요청 행처럼 목록 행 앞에 두는 작은 이니셜 아바타다. 설정 하위 화면 머리 소품은 권한 소품까지 모두 높이 `settingsHeader` 칸 가운데에 `settingsObject` 크기로 세우고, 탈퇴 시트의 휴지통은 `settingsObjectLarge`로 그리고 그 칸 높이는 `settingsObjectSmall`에 `spacing.xxs`를 더한다.
 
@@ -543,7 +529,7 @@ tailnet 전용 어드민 웹(`web/app/(console)/admin`)은 Figma 시안 없이 �
 
 측정 공백 연결선은 colors.cautionText·sizes.chartGapStroke(3dp)를 쓰고 surface 바탕선으로 배경과 분리한다. Butt cap으로 대시 간격이 메워지지 않게 하며 최대 spacing.xs, 짧은 구간은 길이/5로 줄여 3개 대시와 2개 공백이 보이게 한다. 데이터의 x 범위와 양 끝 값은 유지한다. 카드 안에는 실제 표시되는 띠 범례만 두고 목표 페이스는 가로 띠, 처음 1km는 세로 띠라고 설명한다. 측정 끊김은 점선 안내를 함께 표시하고 정지는 연결하지 않는다.
 
-사용자 요청에 따라 009 지표 카드에서는 FIRST_KM·TARGET_RANGE 배경과 해당 범례를 숨긴다. 계산 데이터와 다른 화면의 공용 색상은 유지한다. 측정 끊김·일시정지·피로·맞바람·인터벌 등 실제 상태 띠만 카드 내 범례와 함께 표시한다.
+사용자 요청에 따라 009 지표 카드에서는 FIRST_KM·TARGET_RANGE 배경과 해당 범례를 숨긴다. 계산 데이터와 다른 화면의 공용 색상은 유지한다. 측정 끊김·일시정지·피로·맞바람 등 실제 상태 띠만 카드 내 범례와 함께 표시한다.
 
 ### 페이스 축 방향
 
