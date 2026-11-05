@@ -71,7 +71,9 @@ class WeeklyReportPropertiesTest {
             Map.of("learnrun.feedback.weekly.max-total-length", "80"),
             Map.of("learnrun.feedback.weekly.tick", "0s"),
             Map.of("learnrun.feedback.weekly.notify-tick", "0s"),
-            Map.of("learnrun.feedback.weekly.worker.lease", "0s"))) {
+            Map.of("learnrun.feedback.weekly.worker.lease", "0s"),
+            Map.of("learnrun.feedback.weekly.worker.lease", "60s"),
+            Map.of("learnrun.feedback.weekly.gms-timeout", "180s"))) {
       assertThrows(BindException.class, () -> bind(invalid), invalid.toString());
     }
   }
