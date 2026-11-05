@@ -101,6 +101,7 @@ import com.learnrun.core.data.stage.room.WeeklyRunGuideEntity
 import com.learnrun.core.data.stage.room.WeeklyRunGuideRunEntity
 import com.learnrun.core.data.tracking.RunSessionDao
 import com.learnrun.core.data.tracking.RunSessionEntity
+import com.learnrun.core.data.weeklyreport.WeeklyReportDao
 import com.learnrun.core.data.weeklyreport.WeeklyReportEntity
 
 /**
@@ -268,6 +269,8 @@ abstract class LearnRunDatabase : RoomDatabase() {
     abstract fun runUploadHoldDao(): RunUploadHoldDao
 
     abstract fun feedbackDao(): FeedbackDao
+
+    abstract fun weeklyReportDao(): WeeklyReportDao
 
     abstract fun recordCardDao(): RecordCardDao
 

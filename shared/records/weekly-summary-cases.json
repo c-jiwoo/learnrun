@@ -1,0 +1,46 @@
+{
+  "description": "주간 리포트 한 주 요약의 총 거리·횟수가 011 같은 주 요일별 거리 합과 같은지 서버(WeeklySummaryCalculator)와 앱(completed_records)이 같이 확인하는 공용 사례(specs/018-ai-report T051, SC-005). 모든 run은 Asia/Seoul에서 결과까지 저장된 리포트 대상 run이고, 소속 주는 localDate가 속한 주의 월요일이다. weekStart 주에 속하지 않는 run은 양쪽 모두 빼야 한다.",
+  "zoneId": "Asia/Seoul",
+  "cases": [
+    {
+      "name": "spec US2-1 3회 12.4km",
+      "weekStart": "2026-10-19",
+      "runs": [
+        {"localDate": "2026-10-19", "hour": 7, "kind": "MAINTENANCE", "distanceMeters": 4100.0, "movingMs": 1560000},
+        {"localDate": "2026-10-21", "hour": 7, "kind": "MAINTENANCE", "distanceMeters": 4200.0, "movingMs": 1560000},
+        {"localDate": "2026-10-24", "hour": 7, "kind": "CHALLENGE", "distanceMeters": 4100.0, "movingMs": 1560000}
+      ],
+      "expected": {"runCount": 3, "distanceMeters": 12400.0, "movingMs": 4680000}
+    },
+    {
+      "name": "소수 거리와 같은 날 두 번",
+      "weekStart": "2026-10-19",
+      "runs": [
+        {"localDate": "2026-10-20", "hour": 6, "kind": "MAINTENANCE", "distanceMeters": 4123.45, "movingMs": 1500123},
+        {"localDate": "2026-10-20", "hour": 19, "kind": "MAINTENANCE", "distanceMeters": 3876.55, "movingMs": 1400456},
+        {"localDate": "2026-10-25", "hour": 22, "kind": "MAINTENANCE", "distanceMeters": 1000.1, "movingMs": 400000}
+      ],
+      "expected": {"runCount": 3, "distanceMeters": 9000.1, "movingMs": 3300579}
+    },
+    {
+      "name": "인터벌과 판정 없이 보관한 짧은 기록도 넣는다",
+      "weekStart": "2026-10-19",
+      "runs": [
+        {"localDate": "2026-10-22", "hour": 7, "kind": "INTERVAL", "distanceMeters": 5230.7, "movingMs": 1980000},
+        {"localDate": "2026-10-23", "hour": 7, "kind": "MAINTENANCE", "distanceMeters": 812.3, "movingMs": 300000, "judgement": "NOT_APPLICABLE"}
+      ],
+      "expected": {"runCount": 2, "distanceMeters": 6043.0, "movingMs": 2280000}
+    },
+    {
+      "name": "앞뒤 주 run은 빼고 일요일 밤까지 넣는다",
+      "weekStart": "2026-10-19",
+      "runs": [
+        {"localDate": "2026-10-18", "hour": 23, "kind": "MAINTENANCE", "distanceMeters": 3000.0, "movingMs": 1200000},
+        {"localDate": "2026-10-19", "hour": 0, "kind": "MAINTENANCE", "distanceMeters": 2500.5, "movingMs": 1000000},
+        {"localDate": "2026-10-25", "hour": 23, "kind": "MAINTENANCE", "distanceMeters": 2600.25, "movingMs": 1100000},
+        {"localDate": "2026-10-26", "hour": 0, "kind": "MAINTENANCE", "distanceMeters": 7000.0, "movingMs": 2400000}
+      ],
+      "expected": {"runCount": 2, "distanceMeters": 5100.75, "movingMs": 2100000}
+    }
+  ]
+}
