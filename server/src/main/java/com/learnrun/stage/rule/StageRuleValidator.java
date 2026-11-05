@@ -293,20 +293,23 @@ public class StageRuleValidator {
               """
               SELECT id FROM runs WHERE user_id=? AND kind='CHALLENGE' AND judgement_status='PASSED'
               AND judgement->>'promotionApplied'='true' AND start_snapshot->>'ladderId'=?
-              AND start_snapshot->>'challengeStageNumber'=? AND start_snapshot->>'currentStageNumber'=?
+              AND start_snapshot->>'challengeStageNumber'=?
               AND judgement->>'finalizedAt' IS NOT NULL
               """,
               UUID.class,
               user,
               s.ladderId().toString(),
-              Integer.toString(s.currentStageNumber()),
-              Integer.toString(before.stage().currentStageNumber()));
+              Integer.toString(s.currentStageNumber()));
+      // 대상이 이전 현재보다 높기만 하면 된다. 출발 뒤 다른 승급이 먼저 반영돼
+      // 출발 당시 현재가 이전 현재보다 낮아도 늦은 통과로 받는다(2026-11-05).
+      int previous = before.stage().currentStageNumber();
       boolean valid =
           matches.stream()
               .map(id -> run(user, id))
               .anyMatch(
                   r ->
                       canonicalPromotion(l, r.start())
+                          && r.start().currentStageNumber() <= previous
                           && r.judgement().finalizedAt().equals(s.reachedAt())
                           && Boolean.TRUE.equals(StageRules.completed(r.start(), r.tracking()))
                           && r.report() != null
@@ -354,7 +357,7 @@ public class StageRuleValidator {
                         && !start.startedAt().isAfter(h.appliedAt()))) return;
     var s = snapshot.stage();
     // 별개 기기가 같은 대상을 이미 통과했어도 확정 결과는 보존한다.
-    // 현재 진도를 넘는 판정은 아래의 다음 단계 검증을 그대로 거친다.
+    // 현재 진도를 넘는 판정은 아래 검증을 거쳐 출발 당시 현재와 달라도 대상까지 올린다.
     if (stored != null
         && s != null
         && (before == null || before.status() == JudgementStatus.PENDING)
@@ -371,9 +374,7 @@ public class StageRuleValidator {
             true,
             s.currentStageNumber(),
             start.currentStageNumber(),
-            start.challengeStageNumber())
-        || (long) start.challengeStageNumber() != (long) s.currentStageNumber() + 1)
-      throw violation("PROMOTION_TARGET");
+            start.challengeStageNumber())) throw violation("PROMOTION_TARGET");
     var l = store.ladder(user, s.ladderId());
     if (l == null) throw violation("LADDER_NOT_SYNCED");
     if (!canonicalPromotion(l.value(), start)) throw violation("PROMOTION_SNAPSHOT");
@@ -384,11 +385,18 @@ public class StageRuleValidator {
     if (start.kind() != RunKind.CHALLENGE
         || start.currentStageNumber() == null
         || start.challengeStageNumber() == null
-        || (long) start.challengeStageNumber() != (long) start.currentStageNumber() + 1
+        || start.challengeStageNumber() <= start.currentStageNumber()
         || start.currentStageNumber() < ladder.firstStageNumber()
         || start.challengeStageNumber() > ladder.maxStageNumber()) return false;
+    // 도전 대상은 current + 1에 묶지 않고 출발 시 고른 높은 스테이지다(2026-11-05).
     var target =
-        StageRules.select(ladder, start.currentStageNumber(), RunKind.CHALLENGE, null, false);
+        StageRules.select(
+            ladder,
+            start.currentStageNumber(),
+            RunKind.CHALLENGE,
+            null,
+            false,
+            start.challengeStageNumber());
     return start.axis() == target.axis()
         && Objects.equals(start.ladderId(), ladder.id())
         && Objects.equals(start.targetDistanceMeters(), target.targetDistanceMeters())

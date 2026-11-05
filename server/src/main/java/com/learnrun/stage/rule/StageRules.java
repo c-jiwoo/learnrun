@@ -133,6 +133,10 @@ public final class StageRules {
         : JudgementStatus.FAILED;
   }
 
+  /**
+   * 같은 사다리의 통과한 도전은 대상이 판정 시점 현재보다 높으면 그 대상까지 올린다. 출발 당시 현재와 달라도 되고 여러 단계를 건너뛸 수 있다 (2026-11-05).
+   * 사다리 최고 스테이지를 넘는 대상은 {@link #step}이 걸러 낸다.
+   */
   public static boolean promotes(
       RunKind kind,
       JudgementStatus status,
@@ -145,7 +149,7 @@ public final class StageRules {
         && sameLadder
         && target != null
         && startedStage != null
-        && (long) target == (long) startedStage + 1
+        && target > startedStage
         && target > current;
   }
 
@@ -216,23 +220,39 @@ public final class StageRules {
       PaceRange paceRange,
       String intervalStyle) {}
 
+  /** 기록 도전 대상을 따로 주지 않으면 주간 기본 배치와 같은 current + 1을 대상으로 한다. */
   public static Target select(
       StageLadderCreate ladder, int current, RunKind kind, Integer lower, boolean beginner) {
+    return select(ladder, current, kind, lower, beginner, null);
+  }
+
+  /** 기록 도전은 현재보다 높고 사다리 최고 스테이지 이하인 대상을 고를 수 있다(2026-11-05). 목표·페이스는 대상 스테이지의 기록 유지 값이다. */
+  public static Target select(
+      StageLadderCreate ladder,
+      int current,
+      RunKind kind,
+      Integer lower,
+      boolean beginner,
+      Integer challengeTarget) {
     Step original = step(ladder, current);
     if (original == null) throw violation("SELECTION_STALE");
     boolean challenge = kind == RunKind.CHALLENGE;
     if (challenge && original.isMaxStage()) throw violation("CHALLENGE_UNAVAILABLE");
     if (!challenge && lower != null && (lower < ladder.firstStageNumber() || lower >= current))
       throw violation("SELECTION_STALE");
+    if (!challenge && challengeTarget != null) throw violation("CHALLENGE_TARGET");
+    int goal = challengeTarget == null ? current + 1 : challengeTarget;
+    if (challenge && (goal <= current || goal > ladder.maxStageNumber()))
+      throw violation("CHALLENGE_TARGET");
     int selected = challenge || lower == null ? current : lower;
-    Step target = Objects.requireNonNull(step(ladder, challenge ? current + 1 : selected));
+    Step target = Objects.requireNonNull(step(ladder, challenge ? goal : selected));
     return new Target(
         kind,
         ladder.axis(),
         ladder.targetDistanceMeters(),
         current,
         selected,
-        challenge ? current + 1 : null,
+        challenge ? goal : null,
         challenge ? target.maintenanceGoal() : null,
         target.maintenanceGoal(),
         target.paceRange(),

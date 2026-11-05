@@ -298,7 +298,7 @@ class FoundationTransitionsTest {
   }
 
   @Test
-  @DisplayName("판정된 도전 없이 승급하거나 단계를 내리거나 건너뛸 수 없다")
+  @DisplayName("판정된 도전 없이 승급하거나 단계를 내릴 수 없다")
   void promotionNeedsJudgedChallenge() {
     MeasurementResult m = measurement(assessmentRun);
     StageState stage = firstStage(UUID.randomUUID(), m.id());
@@ -312,8 +312,9 @@ class FoundationTransitionsTest {
             plan(
                 before,
                 mutation(1).withStage(stage.withCurrentStageNumber(2).withReachedAt(later))));
+    // 여러 단계를 건너뛰는 승급도 새 현재 스테이지를 대상으로 한 판정이 없으면 받지 않는다.
     assertReason(
-        "STAGE_NUMBER",
+        "PROMOTION_NOT_JUDGED",
         () ->
             plan(
                 before,
@@ -323,9 +324,54 @@ class FoundationTransitionsTest {
     assertTrue(
         plan(before, mutation(1).withStage(stage.withCurrentStageNumber(2).withReachedAt(later)))
             .stageChanged());
+    // 중간 스테이지 판정만으로는 더 높은 스테이지로 오를 수 없다.
+    assertReason(
+        "PROMOTION_NOT_JUDGED",
+        () ->
+            plan(
+                before,
+                mutation(1).withStage(stage.withCurrentStageNumber(3).withReachedAt(later))));
     // 주간 횟수처럼 단계와 무관한 값은 자유롭게 바뀐다.
     assertTrue(
         plan(before, mutation(1).withStage(stage.withWeeklyCompletedRuns(2))).stageChanged());
+  }
+
+  @Test
+  @DisplayName("고른 대상까지 판정된 도전이 있으면 여러 단계를 한 번에 오른다")
+  void promotionCanSkipStagesWithJudgedTarget() {
+    MeasurementResult m = measurement(assessmentRun);
+    StageState five =
+        firstStage(UUID.randomUUID(), m.id())
+            .withCurrentStageNumber(5)
+            .withReachedAt(Instant.parse("2026-10-19T00:00:00Z"));
+    FoundationSnapshot before =
+        FoundationSnapshot.EMPTY.withStage(five).withMeasurements(byId(MeasurementResult::id, m));
+    Instant later = Instant.parse("2026-10-20T00:00:00Z");
+
+    refs.promoted.add(8);
+    assertTrue(
+        plan(before, mutation(1).withStage(five.withCurrentStageNumber(8).withReachedAt(later)))
+            .stageChanged());
+
+    // 다른 도전으로 6이 먼저 반영된 뒤 늦게 온 8 통과도 같은 근거로 받는다.
+    FoundationSnapshot six = before.withStage(five.withCurrentStageNumber(6));
+    assertTrue(
+        plan(
+                six,
+                mutation(1)
+                    .withStage(
+                        five.withCurrentStageNumber(8)
+                            .withReachedAt(Instant.parse("2026-10-21T00:00:00Z"))))
+            .stageChanged());
+
+    // 내려가는 변경은 판정 근거와 상관없이 거절한다.
+    refs.promoted.add(4);
+    assertReason(
+        "STAGE_NUMBER",
+        () ->
+            plan(
+                before,
+                mutation(1).withStage(five.withCurrentStageNumber(4).withReachedAt(later))));
   }
 
   @Test

@@ -530,22 +530,24 @@ public final class FoundationTransitions {
         || !stage.assessmentId().equals(previous.assessmentId())) {
       throw reject(anyId, "STAGE_LADDER_FIXED", "사다리를 바꾸지 않으면 시작 스테이지와 측정은 그대로예요.");
     }
-    switch (stage.currentStageNumber() - previous.currentStageNumber()) {
-      case 0 -> {
-        if (!stage.reachedAt().equals(previous.reachedAt())) {
-          throw reject(anyId, "STAGE_REACHED_AT", "스테이지가 그대로면 도달 시각도 그대로예요.");
-        }
+    int current = stage.currentStageNumber();
+    int last = previous.currentStageNumber();
+    if (current == last) {
+      if (!stage.reachedAt().equals(previous.reachedAt())) {
+        throw reject(anyId, "STAGE_REACHED_AT", "스테이지가 그대로면 도달 시각도 그대로예요.");
       }
-      case 1 -> {
-        // 임의 승급 거절: 판정 통과·승급 반영된 도전 run이 있어야 한다.
-        if (!refs.hasPromotedChallenge(stage.currentStageNumber())) {
-          throw reject(anyId, "PROMOTION_NOT_JUDGED", "판정으로 확정된 승급이 없어요.");
-        }
-        if (!stage.reachedAt().isAfter(previous.reachedAt())) {
-          throw reject(anyId, "STAGE_REACHED_AT", "승급 도달 시각이 이전보다 늦어야 해요.");
-        }
-      }
-      default -> throw reject(anyId, "STAGE_NUMBER", "스테이지는 한 번에 하나씩만 오르고 내려가지 않아요.");
+      return;
+    }
+    if (current < last) {
+      throw reject(anyId, "STAGE_NUMBER", "같은 사다리에서 스테이지는 내려가지 않아요.");
+    }
+    // 기록 도전은 높은 스테이지를 골라 여러 단계를 한 번에 오를 수 있다(2026-11-05).
+    // 임의 승급 거절: 새 현재 스테이지를 대상으로 판정 통과·승급 반영된 도전 run이 있어야 한다.
+    if (!refs.hasPromotedChallenge(current)) {
+      throw reject(anyId, "PROMOTION_NOT_JUDGED", "판정으로 확정된 승급이 없어요.");
+    }
+    if (!stage.reachedAt().isAfter(previous.reachedAt())) {
+      throw reject(anyId, "STAGE_REACHED_AT", "승급 도달 시각이 이전보다 늦어야 해요.");
     }
   }
 

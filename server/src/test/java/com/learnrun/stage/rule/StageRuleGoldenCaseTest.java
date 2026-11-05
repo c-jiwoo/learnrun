@@ -114,7 +114,8 @@ class StageRuleGoldenCaseTest {
                       current,
                       RunKind.valueOf(e.path("kind").asText()),
                       e.has("lowerStage") ? e.path("lowerStage").asInt() : null,
-                      false)));
+                      false,
+                      e.has("challengeStage") ? e.path("challengeStage").asInt() : null)));
         } catch (BusinessRuleException ex) {
           selections.add(
               M.createObjectNode().put("error", ex.getDetails().get("reason").toString()));
