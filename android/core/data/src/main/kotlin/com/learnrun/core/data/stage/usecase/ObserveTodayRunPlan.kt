@@ -177,6 +177,19 @@ class ObserveTodayRunPlan
                             ).getOrNull(),
                     )
                 }
+            // 현재 + 1부터 사다리 최고 단계까지 모든 도전 대상의 목표를 같은 사다리에서 미리 해석한다(FR-019·FR-020).
+            val challengeTargets =
+                if (challengeTarget == null) {
+                    emptyMap()
+                } else {
+                    (prepared.currentStageNumber + 1..ladder.maxStageNumber).associateWith { number ->
+                        checkNotNull(
+                            selectionPolicy
+                                .resolve(prepared, ladder, RunSelection.challenge(number), effectiveProfile)
+                                .getOrNull(),
+                        )
+                    }
+                }
             val guide = checkNotNull(db.weeklyRunGuideDao().get(owner, prepared.belongingWeek)?.toDomain())
             // DAO의 rowid 순서는 003 ReselectionViewModel과 같은 최신 제안 기준이다.
             val latestReplacement =
@@ -216,6 +229,7 @@ class ObserveTodayRunPlan
                     } ?: false,
                 maintenance = maintenance,
                 lowerStageTargets = lowerStageTargets,
+                challengeTargets = challengeTargets,
                 judgementPendingRunIds = db.pendingRecordChallenges(owner),
                 lowerStageSuggestion = planner.shouldSuggestLowerStage(prepared, guide, evaluationClock),
             )

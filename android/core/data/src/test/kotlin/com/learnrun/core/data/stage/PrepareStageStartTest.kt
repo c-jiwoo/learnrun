@@ -470,6 +470,54 @@ class PrepareStageStartTest {
         }
 
     @Test
+    fun `홈에서 고른 높은 단계 도전은 그 단계 유지 목표와 페이스를 실제 run에 고정한다`() =
+        runTest {
+            val sample = seed()
+            val ladder = sample.stageLadders.single()
+            val eighth = calculator.stepAt(ladder, 8)!!
+            val input = request(RunKind.CHALLENGE).copy(selection = RunSelection.challenge(8))
+            val prepared = stages().prepareStart(input).getOrNull()!!
+            assertEquals(5, prepared.currentStageNumber)
+            assertEquals(5, prepared.selectedStageNumber)
+            assertEquals(8, prepared.challengeStageNumber)
+            assertEquals(eighth.maintenanceGoal, prepared.challengeGoal)
+            assertEquals(eighth.paceRange, prepared.targetPace)
+
+            val runId = runs().start(input.copy(startSnapshot = prepared)).getOrNull()!!
+            val stored = runs().observe(runId).first()!!
+            assertEquals(RunKind.CHALLENGE, stored.kind)
+            assertEquals(eighth.maintenanceGoal, stored.goalSnapshot.goal)
+            assertEquals(8, stored.goalSnapshot.stageNumber)
+            assertEquals(8, stored.start.challengeStageNumber)
+            // 스테이지 상태의 도전 목표는 계속 현재 + 1 기준이다.
+            assertEquals(sample.stageState!!.challengeGoal, stages().observe().first()!!.challengeGoal)
+        }
+
+    @Test
+    fun `현재 이하나 사다리 최고 단계를 넘는 도전 대상은 거절하고 주간 저장을 롤백한다`() =
+        runTest {
+            val sample = seed(withGuide = false)
+            val ladder = sample.stageLadders.single()
+            val cases =
+                listOf(
+                    5 to "SELECTION_STALE",
+                    1 to "SELECTION_STALE",
+                    ladder.maxStageNumber + 1 to "CHALLENGE_UNAVAILABLE",
+                )
+            for ((target, code) in cases) {
+                assertEquals(
+                    "target=$target",
+                    DomainResult.Failure(DomainError.Validation(code)),
+                    stages().prepareStart(request(RunKind.CHALLENGE).copy(selection = RunSelection.challenge(target))),
+                )
+                assertNull(account.db.weeklyRunGuideDao().get(account.userId.toString(), week))
+                assertTrue(account.outbox().isEmpty())
+            }
+            val top = stages().prepareStart(request(RunKind.CHALLENGE).copy(selection = RunSelection.challenge(ladder.maxStageNumber)))
+            assertEquals(ladder.maxStageNumber, top.getOrNull()!!.challengeStageNumber)
+        }
+
+    @Test
     fun `최고 단계 도전은 CHALLENGE_UNAVAILABLE이며 주간 저장을 롤백한다`() =
         runTest {
             val sample = seed(withGuide = false)
