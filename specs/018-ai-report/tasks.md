@@ -98,7 +98,7 @@ Epic: S15P31E104-446
 - [x] T036 [P] [US2] 생성 흐름 통합 테스트(embedded PostgreSQL, 시계 고정): Asia/Seoul 사용자 월요일 02:55 tick은 생성 0, 03:05 tick은 리포트 1행·요청 1행, America/New_York 사용자는 그 zone 03:00 전까지 0, 대상 run 0이면 행 없음, fake `WEEKLY` 정상이면 `GENERATED`·`ai_sections`, 탈락이면 `REJECTED`·수치와 카드 유지, 요청 행에 `prompt_version=weekly-v1`·입력 항목·검사·코치 규칙 버전과 `latency_ms` 기록(FR-033) (server/src/test/java/com/learnrun/feedback/weekly/application/WeeklyReportFlowIntegrationTest.java)
 - [x] T037 [P] [US2] `UserZoneResolver` 테스트: 가장 최근 run의 `zone_id`, 최근 run이 다른 zone이면 그 zone, run 없으면 대상 아님 (server/src/test/java/com/learnrun/feedback/weekly/schedule/UserZoneResolverTest.java)
 - [x] T038 [P] [US2] 앱 `DefaultWeeklyReportRepository` 테스트: `syncChanges` cursor 저장과 revision 비교 upsert, `observeList` 최신 주부터·`isNew=readAt==null`, `markRead` 첫 값 유지·outbox 1건, `refresh` 404면 아무 것도 저장 안 함 (android/core/data/src/test/kotlin/com/learnrun/core/data/weeklyreport/DefaultWeeklyReportRepositoryTest.kt)
-- [ ] T039 [P] [US2] 주간 리포트 화면 Compose 테스트: 목록에 주 기간·횟수·총 거리와 "새 리포트", 상세 순서(한 주 요약 → 짚어보기 → 추세와 몸 상태 → 다음 주 계획), 내용 없는 영역 생략, AI `Hidden`이면 수치·카드만 보이고 오류 문구 없음, "지지난주보다 1회 더"·"비교할 지난 기록이 없어요"·"주간 목표 3/3 달성"·"해당 없음" 표기, 카드 누르면 `onOpenRun(runId)` (android/feature/records/src/test/kotlin/com/learnrun/feature/records/weekly/WeeklyReportScreensTest.kt)
+- [x] T039 [P] [US2] 주간 리포트 화면 Compose 테스트: 목록에 주 기간·횟수·총 거리와 "새 리포트", 상세 순서(한 주 요약 → 짚어보기 → 추세와 몸 상태 → 다음 주 계획), 내용 없는 영역 생략, AI `Hidden`이면 수치·카드만 보이고 오류 문구 없음, "지지난주보다 1회 더"·"비교할 지난 기록이 없어요"·"주간 목표 3/3 달성"·"해당 없음" 표기, 카드 누르면 `onOpenRun(runId)` (android/feature/records/src/test/kotlin/com/learnrun/feature/records/weekly/WeeklyReportScreensTest.kt)
 
 ### Implementation for User Story 2
 
