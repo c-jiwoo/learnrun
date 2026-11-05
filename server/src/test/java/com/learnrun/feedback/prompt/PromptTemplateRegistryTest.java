@@ -84,6 +84,16 @@ class PromptTemplateRegistryTest {
         () -> registry(Map.of("learnrun.feedback.prompt-version", "feedback-v999")));
   }
 
+  @Test
+  void 템플릿은_있어도_응답_형식이_등록되지_않은_버전이면_만들지_않는다() {
+    // 테스트 resources의 feedback-test-v2는 system.txt·user.txt가 있지만 형식 목록에 없다.
+    IllegalStateException error =
+        assertThrows(
+            IllegalStateException.class,
+            () -> registry(Map.of("learnrun.feedback.prompt-version", "feedback-test-v2")));
+    assertTrue(error.getMessage().contains("feedback-test-v2"));
+  }
+
   private PromptTemplateRegistry registry(Map<String, String> values) {
     FeedbackProperties properties =
         new Binder(new MapConfigurationPropertySource(values))

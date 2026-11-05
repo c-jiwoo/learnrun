@@ -35,16 +35,16 @@ public class PromptTemplateRegistry {
   /** report-v1 세 칸의 GMS {@code max_output_tokens}(018 contracts/feedback-provider.md 1.1.0). */
   static final int SECTIONS_MAX_OUTPUT_TOKENS = 1000;
 
-  /** 템플릿 버전마다 정한 응답 모양과 출력 토큰 한도(018 research R1). 목록에 없는 버전은 010 문장형으로 본다. */
+  /**
+   * 템플릿 버전마다 정한 응답 모양과 출력 토큰 한도(018 research R1). 목록에 없는 버전은 템플릿 파일이 없을 때처럼 기동 때 실패한다. 새 템플릿을 더하면
+   * 여기에 형식을 등록한다.
+   */
   private static final Map<String, Shape> SHAPES =
       Map.of(
           "feedback-v1",
           new Shape(ResponseFormat.JSON_SENTENCES, SENTENCES_MAX_OUTPUT_TOKENS),
           "report-v1",
           new Shape(ResponseFormat.JSON_SECTIONS, SECTIONS_MAX_OUTPUT_TOKENS));
-
-  private static final Shape DEFAULT_SHAPE =
-      new Shape(ResponseFormat.JSON_SENTENCES, SENTENCES_MAX_OUTPUT_TOKENS);
 
   private final ObjectMapper objectMapper;
   private final String promptVersion;
@@ -61,7 +61,10 @@ public class PromptTemplateRegistry {
         read(promptVersion, "system.txt")
             .replace(COACH_NAME, coachRules.getCharacter().displayName());
     this.user = read(promptVersion, "user.txt");
-    this.shape = SHAPES.getOrDefault(promptVersion, DEFAULT_SHAPE);
+    this.shape = SHAPES.get(promptVersion);
+    if (shape == null) {
+      throw new IllegalStateException("프롬프트 템플릿 " + promptVersion + "의 응답 형식이 등록되지 않았다");
+    }
     if (!user.contains(INPUT)) {
       throw new IllegalStateException(promptVersion + "/user.txt에 " + INPUT + " 자리가 없다");
     }
