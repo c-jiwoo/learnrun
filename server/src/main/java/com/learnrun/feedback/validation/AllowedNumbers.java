@@ -13,8 +13,9 @@ import java.util.regex.Pattern;
 import org.springframework.lang.Nullable;
 
 /**
- * 문장에 나와도 되는 숫자 집합(research R6 "허용 숫자 집합"). 입력의 모든 수치를 화면에 쓰는 표현으로 바꿔 만든다. 시간은 분 정수(내림·반올림), 거리는 km
- * 소수 1자리와 정수, 비율은 % 정수, 페이스는 분:초와 분, 단계 번호·순번·구간 서수와 흔한 {@code 1}·{@code 2}는 허용한다.
+ * 문장에 나와도 되는 숫자 집합(research R6 "허용 숫자 집합"). 입력의 모든 수치를 화면에 쓰는 표현으로 바꿔 만든다. 시간은 분 정수(내림·반올림)와
+ * 초(내림·반올림), 거리는 km 소수 1자리와 정수, 비율은 % 정수와 소수 1자리, 페이스는 분:초와 분, 단계 번호·순번·구간 서수와 흔한 {@code 1}·{@code
+ * 2}는 허용한다.
  *
  * <p>숫자 뒤 단위(km·m·%·분·초·bpm)를 보고 같은 종류의 값과만 비교한다. 목표 페이스 7분이 있다고 "7km"가 통과하면 안 되기 때문이다. 단위가 없는 숫자는
  * 모든 값과 비교한다.
@@ -140,12 +141,16 @@ final class AllowedNumbers {
     }
   }
 
-  // 분 단위 내림·반올림, 초, 분:초·시:분:초.
+  // 분 단위 내림·반올림, 초, 분:초·시:분:초. 초는 내림과 반올림 둘 다 받는다(187.7초 → 3분 7초·3분 8초, 018 T030 실측).
   private void duration(@Nullable Long millis) {
     if (millis == null) {
       return;
     }
-    long seconds = millis / 1000;
+    durationSeconds(millis / 1000);
+    durationSeconds(Math.round(millis / 1000.0));
+  }
+
+  private void durationSeconds(long seconds) {
     add(Kind.MINUTE, BigDecimal.valueOf(seconds / 60));
     add(Kind.MINUTE, BigDecimal.valueOf(Math.round(seconds / 60.0)));
     add(Kind.SECOND, BigDecimal.valueOf(seconds));
@@ -180,13 +185,14 @@ final class AllowedNumbers {
     add(Kind.SECOND, BigDecimal.valueOf(seconds % 60));
   }
 
-  // 0~1 비율 → % 정수(내림·반올림).
+  // 0~1 비율 → % 정수(내림·반올림)와 소수 1자리(0.6468 → 64.7%, 018 T030 실측).
   private void ratio(@Nullable Double ratio) {
     if (ratio == null) {
       return;
     }
     add(Kind.PERCENT, BigDecimal.valueOf((long) Math.floor(ratio * 100)));
     add(Kind.PERCENT, BigDecimal.valueOf(Math.round(ratio * 100)));
+    add(Kind.PERCENT, BigDecimal.valueOf(ratio * 100).setScale(1, RoundingMode.HALF_UP));
   }
 
   // 값 그대로(정수 내림·반올림과 소수 1자리).
