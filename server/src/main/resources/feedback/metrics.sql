@@ -58,7 +58,7 @@ WHERE run.ended_at IS NOT NULL;
 
 -- 018 AI 러닝 리포트 지표(specs/018-ai-report spec Success Criteria). 위 010 쿼리 뒤에 붙이고 순서를 바꾸지 않는다
 -- (FeedbackMetricsIntegrationTest가 쿼리 순번으로 읽는다). 세 칸 템플릿은 prompt_version이 report-로 시작한다(research R1).
--- 주간 리포트의 09:00·21:00은 learnrun.feedback.weekly.deadline-at·notify-until 기본값이다. 설정을 바꾸면 여기도 같이 바꾼다.
+-- SC-002의 09:00은 learnrun.feedback.weekly.deadline-at 기본값이다. 설정을 바꾸면 여기도 같이 바꾼다.
 
 -- SC-001: 세 칸 리포트 기준 결과 화면 진입 run. 010 SC-001과 같은 계산이고 측정 run과 미동의(NO_CONSENT) 요청만 뺀다.
 -- 실패·timeout 결과 행은 format_version이 SENTENCES_V1로 남으므로 결과 행이 아니라 요청 행의 prompt_version으로 고른다
