@@ -394,6 +394,7 @@ private fun UserProfile.toPatch(): ProfilePatch =
         friendSharePromptedAt = friendSharePromptedAt?.let { Patch.Set(it) } ?: Patch.Keep,
         heightCm = Patch.Set(heightCm),
         sex = Patch.Set(sex),
+        weeklyReportNotificationReceive = Patch.Set(weeklyReportNotificationReceive),
     )
 
 private fun com.learnrun.core.domain.model.run.Tracking.toPatch(): TrackingPatch =

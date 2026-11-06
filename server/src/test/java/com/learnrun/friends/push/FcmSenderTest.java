@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.google.firebase.messaging.MessagingErrorCode;
+import com.learnrun.feedback.weekly.notify.WeeklyReportPushMessage;
 import com.learnrun.friends.notify.FriendPushMessage;
 import com.learnrun.friends.push.FcmTransport.FcmError;
 import com.learnrun.friends.push.FcmTransport.FcmRequest;
@@ -18,6 +19,7 @@ import com.learnrun.friends.push.PushDeviceService.PushDevice;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -31,7 +33,8 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 
 /**
  * T065: FCM 전송 규칙(contracts/fcm-messages.md). data-only·high·ttl·collapse, 받는 사람 기기마다 한 번, 무효 token
- * 행 삭제, 일시 오류 최대 3회 backoff, 그 밖은 로그만, 로그에 token·닉네임 없음.
+ * 행 삭제, 일시 오류 최대 3회 backoff, 그 밖은 로그만, 로그에 token·닉네임 없음. 018 T066: 주간 리포트 알림도 {@link PushMessage}로
+ * 같은 규칙을 탄다.
  */
 @ExtendWith(OutputCaptureExtension.class)
 class FcmSenderTest {
@@ -49,6 +52,8 @@ class FcmSenderTest {
   private final FriendPushMessage message =
       FriendPushMessage.runFinished(
           recipient, "9c1e0b7a42d3f6e8", UUID.randomUUID(), "민지", 32, true);
+  private final WeeklyReportPushMessage weekly =
+      new WeeklyReportPushMessage(recipient, "9c1e0b7a42d3f6e8", LocalDate.parse("2026-11-02"));
 
   @Test
   void 기기마다_data_only_high_ttl_collapse로_한_번씩_보낸다() {
@@ -120,6 +125,40 @@ class FcmSenderTest {
     assertFalse(output.getAll().contains("token-phone-secret"));
     assertFalse(output.getAll().contains("민지"));
     assertFalse(output.getAll().contains("9c1e0b7a42d3f6e8"));
+  }
+
+  @Test
+  void 주간_리포트_알림도_기기마다_같은_규칙으로_보낸다() {
+    when(devices.devicesOf(recipient)).thenReturn(List.of(phone, tablet));
+
+    sender.send(weekly);
+
+    assertEquals(
+        List.of("token-phone-secret", "token-tablet-secret"),
+        transport.sent.stream().map(FcmRequest::token).toList());
+    FcmRequest request = transport.sent.getFirst();
+    assertEquals(weekly.data(NOW), request.data());
+    assertEquals("WEEKLY_REPORT_READY", request.data().get("type"));
+    assertEquals("high", request.priority());
+    assertEquals(Duration.ofHours(12), request.ttl());
+    assertEquals("weekly_report", request.collapseKey());
+  }
+
+  @Test
+  void 주간_리포트_알림도_무효_token은_지우고_일시_오류는_다시_보낸다(CapturedOutput output) {
+    when(devices.devicesOf(recipient)).thenReturn(List.of(phone, tablet));
+    transport.fail(FcmError.UNREGISTERED);
+    transport.fail(FcmError.UNAVAILABLE);
+
+    sender.send(weekly);
+
+    verify(devices).forget(phone);
+    verify(devices, never()).forget(tablet);
+    assertEquals(3, transport.sent.size());
+    assertEquals(List.of(Duration.ofSeconds(1)), sleeps);
+    assertFalse(output.getAll().contains("token-tablet-secret"));
+    assertFalse(output.getAll().contains("9c1e0b7a42d3f6e8"));
+    assertFalse(output.getAll().contains(recipient.toString()));
   }
 
   @Test

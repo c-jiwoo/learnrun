@@ -337,6 +337,28 @@ class DtoSerializationTest {
     }
 
     @Test
+    fun `프로필 1_5_0 주간 리포트 알림이 없으면 켜짐으로 읽고 patch로 보낸다`() {
+        val older = json.decodeFromString<ProfileViewDto>(profileView(defaultPhonePosition = "null")).toDomain(null).getOrNull()!!
+        assertEquals(true, older.profile.weeklyReportNotificationReceive)
+
+        val withWeekly =
+            profileView(defaultPhonePosition = "null").replace(
+                "\"friendNotificationPublic\":false}",
+                "\"friendNotificationPublic\":false,\"weeklyReportNotificationReceive\":false}",
+            )
+        val restored = json.decodeFromString<ProfileViewDto>(withWeekly).toDomain(null).getOrNull()!!
+        assertEquals(false, restored.profile.weeklyReportNotificationReceive)
+
+        val dto =
+            ProfilePatch(weeklyReportNotificationReceive = Patch.Set(false))
+                .toPatchDto(UUID.fromString("bbbbbbbb-bbbb-4bbb-8bbb-000000000018"))
+        val fields = json.encodeToJsonElement(dto).jsonObject["fields"]!!.jsonObject
+
+        assertEquals(setOf("weeklyReportNotificationReceive"), fields.keys)
+        assertEquals(JsonPrimitive(false), fields["weeklyReportNotificationReceive"])
+    }
+
+    @Test
     fun `신장·성별 Set(null)은 삭제라 null로 보낸다`() {
         val dto =
             ProfilePatch(heightCm = Patch.Set(null), sex = Patch.Set(null))
