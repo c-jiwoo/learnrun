@@ -42,6 +42,7 @@
     <string name="settings_item_measurement">실력 측정</string>
     <string name="settings_item_voice_guide">음성 안내</string>
     <string name="settings_item_run_reminder">러닝 알림</string>
+    <string name="settings_item_weekly_report">주간 리포트 알림</string>
     <string name="settings_item_watch">갤럭시 워치</string>
     <string name="settings_item_permission">권한</string>
     <string name="settings_item_battery">기록이 끊겨요</string>
@@ -55,6 +56,8 @@
     <string name="settings_desc_voice_guide">1km마다 구간 페이스와 상태를 알려 줘요</string>
     <string name="settings_desc_run_reminder_off">꺼져 있어요. 켜면 고른 요일에 알려 드려요</string>
     <string name="settings_desc_run_reminder_on">고른 요일에 알려 드려요</string>
+    <string name="settings_desc_weekly_report">월요일 아침에 지난주 리포트가 나오면 알려 드려요</string>
+    <string name="settings_desc_weekly_report_blocked">알림 권한이 없어 받을 수 없어요</string>
     <string name="settings_desc_watch">워치 심박 · Health Connect 체중</string>
     <string name="settings_desc_battery">배터리 최적화에서 런런 빼기</string>
     <string name="settings_desc_consent">AI 피드백 · 개인화 학습</string>

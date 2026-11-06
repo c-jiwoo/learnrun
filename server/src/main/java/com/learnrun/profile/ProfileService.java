@@ -57,6 +57,8 @@ import org.springframework.transaction.annotation.Transactional;
  *       7절).
  *   <li>{@code heightCm}(1.3.0)은 100~250cm, 0.1cm 단위다. {@code sex}는 MALE·FEMALE·UNSPECIFIED이고 null은
  *       아직 받지 않은 값이다.
+ *   <li>{@code weeklyReportNotificationReceive}(1.5.0, 018)는 012 {@code notification_settings}와 따로
+ *       두는 주간 리포트 알림 켜짐 여부다. 기록 초기화로 프로필 행을 다시 넣으면 기본값 true로 돌아간다.
  * </ul>
  */
 @Service
@@ -132,6 +134,7 @@ public class ProfileService {
                     default_run_mode = ?, default_phone_position = ?, notification_time = ?,
                     notification_days = CAST(? AS smallint[]), friend_notification_public = ?,
                     friend_notification_receive = ?, friend_share_prompted_at = ?, height_cm = ?, sex = ?,
+                    weekly_report_notification_receive = ?,
                     watch_connected = COALESCE(CAST(? AS boolean), watch_connected),
                     revision = revision + 1, updated_at = ?
                 WHERE user_id = ?
@@ -163,6 +166,7 @@ public class ProfileService {
                     : merged.friendSharePromptedAt().atOffset(ZoneOffset.UTC),
                 merged.heightCm() == null ? null : BigDecimal.valueOf(merged.heightCm()),
                 merged.sex(),
+                merged.weeklyReportNotificationReceive(),
                 // ProfileFields가 아니라 Profile에 있는 값이라 merge에 넣지 않는다. 보내지 않으면 null로 두고 유지한다.
                 changes.get("watchConnected"),
                 now,
@@ -233,7 +237,8 @@ public class ProfileService {
             rs.getBoolean("friend_notification_receive"),
             sharePromptedAt == null ? null : sharePromptedAt.toInstant(),
             heightCm == null ? null : heightCm.doubleValue(),
-            rs.getString("sex"));
+            rs.getString("sex"),
+            rs.getBoolean("weekly_report_notification_receive"));
     Profile profile =
         new Profile(
             user.id(),
@@ -279,7 +284,10 @@ public class ProfileService {
             case "defaultRunMode" -> enumOf(required(name, node), name, RUN_MODES);
             case "defaultPhonePosition" ->
                 value == null ? null : enumOf(value, name, PHONE_POSITIONS);
-            case "friendNotificationPublic", "friendNotificationReceive", "watchConnected" ->
+            case "friendNotificationPublic",
+                "friendNotificationReceive",
+                "weeklyReportNotificationReceive",
+                "watchConnected" ->
                 booleanOf(required(name, node), name);
             case "notificationTime" -> value == null ? null : timeOf(value, name);
             case "notificationDays" -> days(required(name, node));
@@ -312,7 +320,9 @@ public class ProfileService {
         pick(changes, "friendNotificationReceive", current.friendNotificationReceive()),
         pick(changes, "friendSharePromptedAt", current.friendSharePromptedAt()),
         pick(changes, "heightCm", current.heightCm()),
-        pick(changes, "sex", current.sex()));
+        pick(changes, "sex", current.sex()),
+        pick(
+            changes, "weeklyReportNotificationReceive", current.weeklyReportNotificationReceive()));
   }
 
   @SuppressWarnings("unchecked")
