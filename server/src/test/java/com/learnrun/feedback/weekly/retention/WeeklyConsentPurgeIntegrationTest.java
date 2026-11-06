@@ -19,6 +19,9 @@ import com.learnrun.run.RunStart;
 import com.learnrun.run.RunSyncService;
 import com.learnrun.support.EmbeddedPostgresIntegrationTest;
 import com.learnrun.support.TestAccount;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -28,6 +31,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -51,6 +55,7 @@ class WeeklyConsentPurgeIntegrationTest extends EmbeddedPostgresIntegrationTest 
   @Autowired ConsentService consents;
   @Autowired FeedbackRetentionJob job;
   @Autowired WeeklyReportPurgeService purge;
+  @Autowired DataSource dataSource;
 
   private FeedbackRunFixture fixture;
   private FakeFeedbackProvider fake;
@@ -108,6 +113,39 @@ class WeeklyConsentPurgeIntegrationTest extends EmbeddedPostgresIntegrationTest 
     assertNull(itemSummary(item));
     assertReportKept(account);
     assertEquals(0, purge.purgeWithdrawn());
+  }
+
+  @Test
+  void 다른_트랜잭션이_요청_행을_잡고_있으면_이벤트_정리는_건너뛰고_매시_job_경로가_잠금이_풀린_뒤_정리한다() throws SQLException {
+    TestAccount account = createAccount();
+    UUID consent = generated(account);
+    UUID item = reviewItem(account);
+
+    // worker가 요청 행을 잡고 있는 것처럼 별도 연결의 트랜잭션에서 행을 잠근 채로 철회한다.
+    try (Connection holder = dataSource.getConnection()) {
+      holder.setAutoCommit(false);
+      try (PreparedStatement lock =
+          holder.prepareStatement(
+              "SELECT id FROM weekly_report_requests WHERE user_id = ? FOR UPDATE")) {
+        lock.setObject(1, account.userId());
+        lock.executeQuery().close();
+      }
+
+      withdraw(account, consent);
+
+      // SKIP LOCKED라 이벤트 정리는 0건으로 끝나고 운영 기록이 그대로 남는다.
+      assertKept(account);
+      assertEquals(1, links(item));
+      assertNotNull(itemSummary(item));
+      holder.rollback();
+    }
+
+    assertEquals(1, purge.purgeWithdrawn());
+
+    assertPurged(account);
+    assertEquals(0, links(item));
+    assertNull(itemSummary(item));
+    assertReportKept(account);
   }
 
   @Test
