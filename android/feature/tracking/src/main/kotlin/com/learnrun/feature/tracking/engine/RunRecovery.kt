@@ -31,7 +31,7 @@ import java.time.Duration
  * - 위치 권한 없음: 묻지 않고 마지막 저장 지점에서 끝낸다(PERMISSION_REVOKED).
  * - 마지막 저장에서 24시간이 지났으면 묻지 않고 끝낸다(APP_EXIT).
  * - 측정: 공백 20초 이하만 묻는다. 넘으면 묻지 않고 끝낸다(APP_EXIT, 유효성은 003 FR-009).
- * - 일반·인터벌: 공백 길이와 관계없이 묻는다.
+ * - 일반: 공백 길이와 관계없이 묻는다.
  * 공백은 같은 boot면 elapsedRealtime 차이, 재부팅했으면 wall clock 차이다.
  */
 class RunRecovery(

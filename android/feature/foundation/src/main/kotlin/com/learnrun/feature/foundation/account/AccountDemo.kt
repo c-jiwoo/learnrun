@@ -8,7 +8,6 @@ object AccountDemo {
         AccountSnapshot(
             nickname = "지현",
             stage = 5,
-            weight = ProfileWeight(kg = 62.5, recordedOn = LocalDate.of(2026, 10, 18), fromHealthConnect = false),
         )
 
     /** 동의 관리 화면 갤러리의 동의한 날. */

@@ -129,7 +129,7 @@ public class ProfileService {
                 UPDATE user_profiles SET
                     experience = ?, continuous_run_answer_minutes = ?, axis = ?, target_distance_meters = ?,
                     goal = CAST(? AS jsonb), weekly_frequency = ?, current_weight_kg = ?, birth_year = ?,
-                    default_run_mode = ?, default_phone_position = ?, auto_pause = ?, notification_time = ?,
+                    default_run_mode = ?, default_phone_position = ?, notification_time = ?,
                     notification_days = CAST(? AS smallint[]), friend_notification_public = ?,
                     friend_notification_receive = ?, friend_share_prompted_at = ?, height_cm = ?, sex = ?,
                     watch_connected = COALESCE(CAST(? AS boolean), watch_connected),
@@ -150,7 +150,6 @@ public class ProfileService {
                 merged.birthYear(),
                 merged.defaultRunMode(),
                 merged.defaultPhonePosition(),
-                merged.autoPause(),
                 merged.notificationTime() == null
                     ? null
                     : LocalTime.parse(merged.notificationTime()),
@@ -228,7 +227,6 @@ public class ProfileService {
             (Integer) rs.getObject("birth_year"),
             rs.getString("default_run_mode"),
             rs.getString("default_phone_position"),
-            rs.getBoolean("auto_pause"),
             notificationTime == null ? null : notificationTime.format(TIME_FORMAT),
             days,
             rs.getBoolean("friend_notification_public"),
@@ -281,10 +279,7 @@ public class ProfileService {
             case "defaultRunMode" -> enumOf(required(name, node), name, RUN_MODES);
             case "defaultPhonePosition" ->
                 value == null ? null : enumOf(value, name, PHONE_POSITIONS);
-            case "autoPause",
-                "friendNotificationPublic",
-                "friendNotificationReceive",
-                "watchConnected" ->
+            case "friendNotificationPublic", "friendNotificationReceive", "watchConnected" ->
                 booleanOf(required(name, node), name);
             case "notificationTime" -> value == null ? null : timeOf(value, name);
             case "notificationDays" -> days(required(name, node));
@@ -311,7 +306,6 @@ public class ProfileService {
         pick(changes, "birthYear", current.birthYear()),
         pick(changes, "defaultRunMode", current.defaultRunMode()),
         pick(changes, "defaultPhonePosition", current.defaultPhonePosition()),
-        pick(changes, "autoPause", current.autoPause()),
         pick(changes, "notificationTime", current.notificationTime()),
         pick(changes, "notificationDays", current.notificationDays()),
         pick(changes, "friendNotificationPublic", current.friendNotificationPublic()),

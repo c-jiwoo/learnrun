@@ -32,7 +32,6 @@
 
 Phase 5 구현 범위: `MAINTENANCE + Lower(n)`은 현재 사다리 시작 스테이지 이상·현재 스테이지 미만에서 선택한 스테이지의 목표·페이스를 사용한다. 현재 스테이지 번호는 바꾸지 않는다. 범위를 벗어나거나 `Lower(current)`를 전달하면 `Validation(SELECTION_STALE)`을 반환하며, 현재 스테이지 선택은 `Current`로 전달한다. `CHALLENGE`는 낮은 스테이지 선택을 `Current`로 정규화해 현재 바로 다음 스테이지를 대상으로 한다.
 
-`INTERVAL`의 명시적 `RunSelection`은 기록 유지와 같이 현재·낮은 스테이지의 목표를 해석하며, 출발 준비에서 사다리 교체 뒤 다시 검증한다. 명시적 선택 없이 007이 완성한 snapshot만 전달하는 기존 `prepareStart(INTERVAL)` 호출은 snapshot을 검증해 반환하고 스테이지 상태·선택 해석·주간 평가를 요구하지 않는다. 이 경우 호출자가 전달한 인터벌 목표와 스테이지 값은 유지하며 날짜·시간대·자동 일시정지 설정만 출발 시점에 맞춘다.
 
 ### 주간 평가 입력과 저장 결과
 
@@ -50,7 +49,7 @@ Phase 5 구현 범위: `MAINTENANCE + Lower(n)`은 현재 사다리 시작 스�
 
 `StageDecision.weeklyGuide: WeeklyRunGuide? = null`은 인정된 runId를 추가한 주간 안내다. null이면 해당 안내를 쓰지 않는다. 빈도·기본 배치·기존 인정 기록을 유지하며, 과거 주 기록을 현재 주로 옮기지 않는다. 승급 목표와 페이스는 저장된 사다리의 `LadderCalculator.stepAt` 결과를 사용한다.
 
-`CompletionRule.isCompleted(start, tracking, intervals)`의 `start`는 기록의 불변 목표인 `GoalSnapshot`이다. `RunStartSnapshot`에는 기록 유지 목표 값이 없으므로 현재 프로필·현재 스테이지에서 목표를 다시 가져오지 않는다. `tracking.completed`가 있으면 그대로 사용하고, 없을 때만 축별 이전 기록 계산을 한다. 인터벌은 `tracking.completed`가 없을 때만 저장된 `intervalSummary.completed`를 읽는다(007 결과 계약). 둘 다 없으면 판정을 `PENDING`으로 보존하며 완료 근거가 들어오면 다시 판정한다. 명시된 `tracking.completed`의 `true`·`false`가 요약보다 우선한다. 구간의 종료 시각·달성률·통과 여부로 완료를 추정하거나 004가 tracking 값을 다시 쓰지 않는다. `finalizeJudgement`는 저장할 판정·StageState·guide만 검증한다. 과거 tracking·report 전체를 현재 입력 규칙으로 다시 검증하지 않으며, 새 기록 입력의 전체 검증은 그대로 유지한다. 판정 outbox에도 judgement 영역만 담는다.
+`CompletionRule.isCompleted(start, tracking)`의 `start`는 기록의 불변 목표인 `GoalSnapshot`이다. `RunStartSnapshot`에는 기록 유지 목표 값이 없으므로 현재 프로필·현재 스테이지에서 목표를 다시 가져오지 않는다. `tracking.completed`가 있으면 그대로 사용하고, 없을 때만 축별 이전 기록 계산을 한다. 완료 근거가 없으면 판정을 `PENDING`으로 보존하며 완료 근거가 들어오면 다시 판정한다. 구간의 종료 시각·달성률·통과 여부로 완료를 추정하거나 004가 tracking 값을 다시 쓰지 않는다. `finalizeJudgement`는 저장할 판정·StageState·guide만 검증한다. 과거 tracking·report 전체를 현재 입력 규칙으로 다시 검증하지 않으며, 새 기록 입력의 전체 검증은 그대로 유지한다. 판정 outbox에도 judgement 영역만 담는다.
 
 ## 2. 오늘의 러닝 조회 — 005·012·013
 
@@ -75,7 +74,6 @@ ResolveRunSelection(plan: TodayRunPlan, selection: RunSelection): DomainResult<R
 | selectableStages | IntRange? | `firstStageNumber..current`(FR-028) |
 | lowerStageTargets | Map<Int, ResolvedRunTarget> | 같은 Room 조회에서 저장된 사다리로 계산한 낮은 스테이지별 기록 유지 목표·페이스. 현재 스테이지는 포함하지 않으며 시작 스테이지에서는 비어 있다. 선택 해석에 필요한 로컬 조회 값으로, 저장·동기화 DTO에는 넣지 않는다 |
 | challenge | `Available(targetStage, goal, paceRange)` / `MaxStageReached` | 사다리의 30번째 스테이지 또는 목표 수치 상한에 먼저 닿으면 MaxStageReached. 화면은 003 `assessment/reassess` 진입을 제공한다(FR-019, FR-020, FR-010) |
-| intervalStyle | `STANDARD` / `WALK_RUN` | INTERVAL을 고를 때 007에 넘길 값(FR-024) |
 | pendingReplacement | `{newLadderStartStage, firstGoal, firstPaceRange}`? | RESERVED 재측정 예약 미리보기. 005 FR-001이 보여 주며 적용은 출발 때 |
 | reselectionRequired | Boolean | FR-033으로 예약이 취소돼 재선택 안내가 필요함 |
 | judgementPendingRunIds | List<Id> | "판정 중"인 기록(research §4). 비어 있지 않아도 선택은 허용(FR-031) |
@@ -93,7 +91,7 @@ ResolveRunSelection(plan: TodayRunPlan, selection: RunSelection): DomainResult<R
 
 `TodayRunPlan`은 화면 상태용 값이며 `RunSelection`을 저장하지 않는다. 선택 유지(005의 30분 draft)는 005가 맡는다.
 
-선택 규칙: INTERVAL은 `kind = MAINTENANCE` 자리를 대체한다. 현재 또는 낮은 스테이지의 유지 목표·페이스를 쓰고, 처음 달려요 사용자는 `WALK_RUN`, 그 외는 `STANDARD`를 007에 넘긴다. 주간 기본 배치가 도전이어도 사용자가 기록 유지로 바꾸면 인터벌을 고를 수 있다. `prepareStart`에 명시적인 `RunSelection`이 있으면 현재 저장 사다리로 다시 해석한다. 선택 의도 없이 007이 완성한 snapshot만 넘기는 기존 호출은 snapshot 검증 경로를 유지하며, 004가 007 구간 구성을 다시 계산하지 않는다. CHALLENGE로 바꾸면 `stage`를 Current로 정규화하고 인터벌 정보를 버린다(FR-023). 013 watch는 넘겨받은 `ResolvedRunTarget`이 없거나 날짜가 다르면 `ResolveRunSelection`을 쓰지 않고 "현재 스테이지 기록 유지"만 허용한다(013 FR-036).
+선택 규칙: 기록 유지는 현재 또는 낮은 스테이지를 고른다. 기록 도전은 홈에서 고른 N+M 대상을 넘겨받는다. `prepareStart`는 사다리 교체 뒤 명시적인 `RunSelection`을 현재 사다리로 다시 검증한다. 013 watch는 넘겨받은 `ResolvedRunTarget`이 없거나 날짜가 다르면 `ResolveRunSelection`을 쓰지 않고 "현재 스테이지 기록 유지"만 허용한다(013 FR-036).
 
 ### 주간 진행 읽기 — 011·012
 
@@ -112,7 +110,7 @@ WeeklyRunGuideRepository.observeWeeklyGuide(week: LocalDate): Flow<WeeklyRunGuid
 | `completedRuns(week)` | 그 주 guide에 들어간 인정 run 목록(`RunRef` = runId·startedAt. 관련 기록이 아직 없으면 startedAt만 null이고 runId는 목록에 남긴다). 측정은 들어가지 않는다. 늦게 온 기록이 추가되면 `observeThisWeek`가 다시 방출한다 |
 | `frequencyAt(week)` | 그 주 첫 평가 때 고정한 N. guide가 없는 주나 로그아웃 상태는 null이며, 012는 이를 "기준 없음"으로 처리한다 |
 | `firstCountingWeek()` | 첫 guide가 있는 주. 스테이지가 없으면 null |
-| `nextDefaultKind(today)` | 다음 러닝 기본 종류 `RunKindOfDay` = MAINTENANCE / CHALLENGE / INTERVAL(`WeeklyPlanner`, FR-002·FR-022). 스테이지나 해당 주 guide가 없으면 null. 최고 스테이지에서 기본 도전 러닝이 돌아오면 기록 유지를 반환한다(FR-019). 012 알림 문구용 |
+| `nextDefaultKind(today)` | 다음 러닝 기본 종류 `RunKindOfDay` = MAINTENANCE / CHALLENGE(`WeeklyPlanner`, FR-002). 스테이지나 해당 주 guide가 없으면 null. 최고 스테이지에서 기본 도전 러닝이 돌아오면 기록 유지를 반환한다(FR-019). 012 알림 문구용 |
 | `observeWeeklyGuide(week)` | 주 안의 아무 날짜를 받아 그 주 guide를 낸다(`observe(weekStart)`와 같은 값). 011 이번 주 N/M용. guide 없는 주는 null |
 
 011·012는 이 값을 다시 세지 않는다. 인터페이스는 `core/domain/stage/`, 구현은 `core/data/stage/`에 둔다.
@@ -189,7 +187,6 @@ feature/stage는 다른 feature 모듈을 참조하지 않는다. app 모듈 `Le
 | `STAGE_LOWER_SELECTION` | 현재 6, 스테이지 5 유지 완료 → 현재 6 유지, 기록은 스테이지 5 |
 | `STAGE_RECORD_PENDING` | 기록 줄이기 도전 종료, report 없음 → 판정 중, 선택 허용 |
 | `STAGE_LATE_OLD_LADDER_PASS` | 교체 뒤 이전 사다리 도전 통과 도착 → 새 사다리 변화 없음, promotionApplied=false |
-| `STAGE_INTERVAL_SELECTED` | 주 3회 중 첫 기록 유지를 인터벌로 선택 → 완료 시 유지 1회 인정; 다른 러닝에 자동 배치 없음 |
 | `STAGE_MAX_DURATION` | 120분 도달 → 도전 불가, 최고 스테이지 안내·실력 재기 진입 |
 | `STAGE_MAX_LADDER` | 사다리의 30번째 스테이지 도달 → 도전 불가, 최고 스테이지 안내·실력 재기 진입 |
 | `STAGE_GOAL_CHANGE_IMMEDIATE` | 시간 축 스테이지 6(최근 통과 22분·3.1km) → 거리 축 변경 → 다음 화면 조회·출발 준비에서 스테이지 7 3.1km |

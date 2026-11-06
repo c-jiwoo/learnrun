@@ -26,7 +26,6 @@ import com.learnrun.core.domain.stage.TodayRunPlanReadException
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.WeeklyPlanner
 import com.learnrun.core.domain.stage.model.ChallengeAvailability
-import com.learnrun.core.domain.stage.model.IntervalStyle
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.RunSlotKind
 import com.learnrun.core.domain.stage.model.StageReadiness
@@ -221,7 +220,6 @@ class ObserveTodayRunPlan
                 defaultSelection = RunSelection(defaultKind),
                 selectableStages = prepared.firstStageNumber..prepared.currentStageNumber,
                 challenge = challenge,
-                intervalStyle = if (effectiveProfile.experience == Experience.NEW) IntervalStyle.WALK_RUN else IntervalStyle.STANDARD,
                 pendingReplacement = preparation.decision.pendingReplacement,
                 reselectionRequired =
                     latestReplacement?.let {

@@ -97,7 +97,7 @@ class DtoSerializationTest {
 
     @Test
     fun `run 1_1_0 전체 값이 camelCase·UTC·소문자 UUID로 나가고 그대로 돌아온다`() {
-        val record = RunFixtures.fullIntervalRun()
+        val record = RunFixtures.fullRun()
         val dto =
             RunDto(
                 id = record.id.value,
@@ -118,7 +118,8 @@ class DtoSerializationTest {
         assertEquals("2026-10-19T09:00:00.123Z", tree["start"]!!.jsonObject["startedAt"]!!.jsonPrimitive.content)
         assertEquals(record.id.toString(), tree["id"]!!.jsonPrimitive.content)
         val tracking = tree["tracking"]!!.jsonObject
-        assertTrue("goalCompletedAt" in tracking && "trackingRuleVersion" in tracking && "intervalSummary" in tracking)
+        assertTrue("goalCompletedAt" in tracking && "trackingRuleVersion" in tracking)
+        assertFalse("intervals" in tracking || "intervalSummary" in tracking)
         assertEquals(
             "HEADWIND",
             tracking["segments"]!!
@@ -163,13 +164,11 @@ class DtoSerializationTest {
     fun `contractVersion 1_0_0 payload는 1_1_0 필드를 null·빈 목록으로 읽는다`() {
         val record = json.decodeFromString<RunDto>(run100).toDomain().getOrNull()!!
 
-        assertNull(record.start.autoPause)
         assertTrue(record.tracking.segments.isEmpty())
         assertNull(record.tracking.completed)
         assertNull(record.tracking.goalCompletedAt)
         assertNull(record.tracking.cadenceValid)
         assertNull(record.tracking.trackingRuleVersion)
-        assertNull(record.tracking.intervalSummary)
         assertNull(record.tracking.fatigueEvaluation)
         assertNull(record.report!!.splitPaceCv)
         assertNull(record.report!!.improvement)
@@ -188,8 +187,8 @@ class DtoSerializationTest {
     }
 
     @Test
-    fun `run batch는 contractVersion 1_1_0으로 보내고 autoPause를 담는다`() {
-        val record = RunFixtures.fullIntervalRun()
+    fun `run batch는 contractVersion 1_1_0으로 보내고 시작 조건에 autoPause를 넣지 않는다`() {
+        val record = RunFixtures.fullRun()
         val start = record.toStartDto()
         val batch =
             RunBatchDto.of(
@@ -216,17 +215,12 @@ class DtoSerializationTest {
         assertEquals("1.1.0", tree["contractVersion"]!!.jsonPrimitive.content)
         val item = tree["items"]!!.jsonArray[0].jsonObject
         assertEquals("start", item["section"]!!.jsonPrimitive.content)
-        assertEquals(
-            true,
-            item["payload"]!!
-                .jsonObject["autoPause"]!!
-                .jsonPrimitive.content
-                .toBoolean(),
-        )
+        // 자동 일시정지 제거(2026-11-06) 뒤 서버는 이 키를 받지 않는다.
+        assertFalse("autoPause" in item["payload"]!!.jsonObject)
     }
 
     @Test
-    fun `autoPause가 없는 시작 조건은 키를 빼고 보낸다`() {
+    fun `측정 시작 조건은 checkIn을 null로 보낸다`() {
         val start = RunFixtures.freshAssessmentRun().toStartDto()
         val tree =
             json
@@ -235,7 +229,6 @@ class DtoSerializationTest {
                         .serializer(),
                     start,
                 ).jsonObject
-        assertFalse("autoPause" in tree)
         assertEquals(JsonNull, tree["checkIn"])
     }
 
@@ -451,7 +444,7 @@ class DtoSerializationTest {
            "durationGoalAchieved":null,"distanceMeters":3100.5,"averagePaceSecPerKm":548.3,
            "routePoints":[{"seq":0,"at":"2026-10-19T09:00:01Z","latitude":37.5,"longitude":127.0,"altitudeMeters":null,"accuracyMeters":5}],
            "splits":[{"index":0,"distanceMeters":1000,"movingMs":540000,"paceSecPerKm":540}],"gapSplits":[],
-           "cadenceSamples":[],"stepCount":null,"pauses":[{"startedAt":"2026-10-19T09:10:00Z","endedAt":"2026-10-19T09:11:00Z","kind":"AUTO"}],
+           "cadenceSamples":[],"stepCount":null,"pauses":[{"startedAt":"2026-10-19T09:10:00Z","endedAt":"2026-10-19T09:11:00Z","kind":"MANUAL"}],
            "weather":[],"heartRateSamples":null,"fatigueSignals":[],"voiceLogs":[],"intervals":null,"trackingEndReason":"USER"},
          "report":{"perceivedExertion":3,"inRangeTimeRatio":0.7,"splitPaceVariationSecPerKm":12.5,"passed":true,"calories":null,
            "targetDistanceMeasurement":null,"recommendation":null,"ruleVersion":"009-0"},
@@ -466,7 +459,7 @@ class DtoSerializationTest {
          "profile":{"userId":"11111111-1111-4111-8111-111111111111",
            "fields":{"nickname":"달리미","experience":"NEW","continuousRunAnswerMinutes":10,"axis":"RECORD","targetDistanceMeters":5000,
              "goal":{"axis":"RECORD","distanceMeters":5000},"weeklyFrequency":3,"currentWeightKg":null,"birthYear":1995,
-             "defaultRunMode":"PHONE","defaultPhonePosition":$defaultPhonePosition,"autoPause":true,"notificationTime":"07:30:00",
+             "defaultRunMode":"PHONE","defaultPhonePosition":$defaultPhonePosition,"notificationTime":"07:30:00",
              "notificationDays":[1,3,5],"friendNotificationPublic":false},
            "watchConnected":false,"revision":4,"updatedAt":"2026-10-19T00:00:00Z"}}
         """.trimIndent()

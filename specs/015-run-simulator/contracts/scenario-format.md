@@ -21,7 +21,7 @@ UTF-8 JSON 객체 하나다. 앱과 JVM이 같은 parser/validator를 사용한�
 | course | Y | 아래 코스 객체 전체. 외부 URL 참조 금지. |
 | events | Y | 아래 이벤트 배열, 없으면 빈 배열. |
 | recovery | N | resumeAtMs. 0 이상 endAtMs 미만, 해당 실행의 origin/bootCount 사용. |
-| capabilities | Y | tracking/interval/fatigue/report/watch 각각 REQUIRED/UNUSED/SAMPLE. |
+| capabilities | Y | tracking/fatigue/report/watch 각각 REQUIRED/UNUSED/SAMPLE. |
 | comparison | Y | precisionVersion=`simulator-1`, recordIdentity=`logical-mapping`. |
 | expected | Y | 입력 digest 및 기존 기능 출력의 기대 fixture. SAMPLE/미사용 범위 표시. |
 
@@ -35,7 +35,7 @@ initialDataHash는 정규화한 initialData의 SHA-256이다. JSON 키 정렬, �
 
 parser는 `stage`가 null이거나 `foundation`·`ladders`만 가진 객체인지, `profile`이 null이거나 객체인지 검사한다. 필드 내용은 실행 준비 때 소유 기능인 001·004의 decoder로 검증한다. 실패하면 준비를 거절하고 입력 공급을 시작하지 않는다.
 
-MAINTENANCE·CHALLENGE에는 profile과 stage가 필요하다. 명시적 선택이 없는 INTERVAL은 제공된 시작 스냅샷을 유지한다. ASSESSMENT에는 둘 다 필요 없다.
+MAINTENANCE·CHALLENGE에는 profile과 stage가 필요하다. ASSESSMENT에는 둘 다 필요 없다.
 
 실행 준비 때 비어 있는 격리 테스트 DB에 profile → foundation(measurements, stage, ladder reservations/history, goal changes) → ladders 순서로 복원한다. 기존 debug seed 경로인 `RoomFoundationSeedWriter.putStage`와 repository를 쓴다. 복원 후 startCondition으로 기존 006 `RunSessionController`를 통해 실행을 시작한다. controller가 준비한 시작 스냅샷의 ladderId·스테이지 번호·axis·goal·targetPace를 startCondition과 비교한다. 앱에서 선택한 시작 조건과 시나리오 조건이 다르면 준비를 거절한다.
 
@@ -84,20 +84,19 @@ GPX는 브라우저에서 trkseg와 rte를 각각 후보로 읽는다. 여러 �
 | --- | --- |
 | normal-run.json | 목표 범위 입력·기록·종료·결과 리포트 |
 | pace-excursion.json | 빠름 확정·범위 복귀와 코칭 가상 시각/문구/순서 |
-| interval-run.json | 007 구간 전환·종료 결과 |
 | late-fatigue.json | 페이스 저하·심박 상승 입력과 008 피로 결과 |
 | gps-outage.json | 입력 누락·계속된 실제 코스 이동·006 공백/복구 |
 | watch-reconnect.json | PHONE_WATCH 측정 지속·재전송·013 출처/중복 처리 |
 | first-assessment.json (2026-10-29 추가) | kind=ASSESSMENT, profile만 있고 stage=null. 편한 페이스로 003 최소 측정 시간을 넘겨 달린 뒤 종료. 003 규칙의 유효 측정·종료 이유. 반영 모드에서 본 앱 첫 측정 흐름 확인용(US5, FR-035) |
 
-기본 검증 시나리오 6종(SC-009)은 위 앞의 6개다. first-assessment.json은 SC-014용이며 6종 집계에 넣지 않는다.
+기본 검증 시나리오 5종(SC-009)은 위 앞의 5개다. first-assessment.json은 SC-014용이며 5종 집계에 넣지 않는다.
 
 기대 결과는 실제 구현을 실행한 값을 그대로 승인하는 방식으로 만들지 않는다. 각 소유 spec 규칙과 기존 테스트 fixture를 근거로 리뷰한다. 의존 기능이 미완성이면 SAMPLE로 명시한 별도 실행 결과를 내며 원래 REQUIRED 검증을 성공으로 바꾸지 않는다.
 ## 생성 규약과 기존 데이터 매핑
 
 simulator-1의 오차 난수는 상태 없는 SHA-256 counter 방식으로 정한다. UTF-8 `seed|channel|sampleIndex|component`(십진 seed/index, channel=`gps`, component=`east` 또는 `north`, 공백 없음)의 digest 앞 32bit를 unsigned big-endian으로 읽고 2^32로 나눠 u∈[0,1)로 만든다. 동/북 오차는 각각 (2u−1)×gpsErrorMeters/√2이며 반경이 지정 크기를 넘지 않는다. 동일 index의 GPS 누락 여부는 다음 값에 영향을 주지 않는다. 오차 0이면 위치 오차는 0이다. 구간 거리와 이동 적분은 Double, 최종 비교/직렬화는 위 정밀도를 쓴다. 이 방식은 보안용 난수와 무관하며 인증 토큰에는 사용하지 않는다.
 
-initialData 필드의 원본은 [001 데이터 모델](../../001-foundation/data-model.md), [001 OpenAPI](../../001-foundation/contracts/openapi.yaml), [Android 인터페이스](../../001-foundation/contracts/android-interfaces.md)다. profile은 ProfileView(UserProfile), history는 RunRecord 배열, checkIn은 CheckIn, weather는 시작 기록의 날씨 배열, startCondition은 RunStartSnapshot과 선택한 RunPolicy 입력을 담는다. stage.foundation은 001 FoundationState, stage.ladders는 004 StageLadder(004 data-model §1, core/domain stage/model/StageLadder.kt)다. Kotlin 원본은 core/domain의 model/UserProfile.kt 및 model/run/{RunRecord,CheckIn,RunStartSnapshot}.kt다. 015에서 동일 필드를 새 의미로 정의하지 않는다. 선택 기능의 policyInput은 해당 기능 계약으로 검증하고 mode=WATCH의 인터벌 금지 등 기존 제한도 그대로 검사한다.
+initialData 필드의 원본은 [001 데이터 모델](../../001-foundation/data-model.md), [001 OpenAPI](../../001-foundation/contracts/openapi.yaml), [Android 인터페이스](../../001-foundation/contracts/android-interfaces.md)다. profile은 ProfileView(UserProfile), history는 RunRecord 배열, checkIn은 CheckIn, weather는 시작 기록의 날씨 배열, startCondition은 RunStartSnapshot과 선택한 RunPolicy 입력을 담는다. stage.foundation은 001 FoundationState, stage.ladders는 004 StageLadder(004 data-model §1, core/domain stage/model/StageLadder.kt)다. Kotlin 원본은 core/domain의 model/UserProfile.kt 및 model/run/{RunRecord,CheckIn,RunStartSnapshot}.kt다. 015에서 동일 필드를 새 의미로 정의하지 않는다. 선택 기능의 policyInput은 해당 기능 계약으로 검증하고 기존 제한도 그대로 검사한다.
 
 externalResponses는 {weather,dem,watchRetry,healthConnect} 필드를 모두 갖는다. 각 값은 null(미사용) 또는 {contractVersion, responses:[{atMs,requestKey,result}]}다. result는 해당 소유 기능 adapter 응답 값이며 네트워크 응답을 대신한다. 지원 adapter/contractVersion이 없는 REQUIRED 입력은 준비를 거절한다. WATCH 완료 기록 검증은 013의 휴대폰 수신 경계에 고정 종료 기록을 공급하고 원래 importer·009 후처리를 실행한다. 실제 워치 화면·센서·통신을 검증했다고 표시하지 않는다.
 

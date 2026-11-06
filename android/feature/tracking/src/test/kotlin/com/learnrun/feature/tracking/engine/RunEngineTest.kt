@@ -78,7 +78,6 @@ class RunEngineTest {
                     RunKind.MAINTENANCE,
                     TrackReplaySource.DEFAULT_START,
                     TrackingStarts.RUN_ID,
-                    false,
                     TrackingStarts.TARGET_PACE,
                     RunMode.PHONE,
                     emptyList(),
@@ -144,7 +143,7 @@ class RunEngineTest {
     fun `신호 대기 30초는 멈춤 플래그와 STOPPED_EXCLUDED 구간 1개를 남기고 정책에 멈춤 시간을 넘긴다`() =
         runTest(UnconfinedTestDispatcher()) {
             val policy = RecordingPolicy()
-            val h = EngineHarness(TrackingStarts.maintenance25Min(autoPause = false), backgroundScope, policy = policy)
+            val h = EngineHarness(TrackingStarts.maintenance25Min(), backgroundScope, policy = policy)
             h.engine.begin()
             var stoppedSeen = false
             val track = TrackReplaySource.load(ReplayStream.SIGNAL_WAIT_30S)
@@ -168,7 +167,7 @@ class RunEngineTest {
             assertTrue(policy.ticks.maxOf { it.stoppedForMs } >= 25_000)
             assertTrue(h.events.contains(RunEvent.StoppedExcludedStarted) && h.events.contains(RunEvent.StoppedExcludedEnded))
             assertTrue(h.samples.any { it.excludedReason == ExcludedReason.STOPPED_EXCLUDED && it.liveGap == null })
-            // 자동 일시정지가 꺼져 있으면 멈춘 시간도 경과·이동 시간에 남는다.
+            // 멈춘 시간도 경과·이동 시간에 남는다. 판정에서는 STOPPED_EXCLUDED 구간으로 뺀다.
             assertEquals(
                 h.store.finished
                     .single()

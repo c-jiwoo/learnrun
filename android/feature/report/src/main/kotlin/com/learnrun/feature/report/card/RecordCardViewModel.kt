@@ -15,10 +15,12 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -58,6 +60,7 @@ data class ShareRequest(
 
 /**
  * "오늘의 한 장" 사진 카드(T073·T074, US5). 결과 화면과 같은 nav 항목에서 쓰고 runId도 같은 인자에서 읽는다.
+ * 011 기록 상세도 같은 인자 이름(`runId`)을 쓰므로 상세 nav 항목에서 만들면 그 기록의 카드가 된다(2026-11-06).
  * 탭 수는 "오늘의 한 장" → 사진 선택 → 공유 3번이다(SC-008). 선택기를 취소하면 아무것도 하지 않아 자동 카드만 남는다.
  * 비교 문구는 카드를 만들 때의 011 누적 거리로 고른 첫 문구를 고정해 저장한다(011 contracts "이정표·비교 문구 규칙").
  */
@@ -83,6 +86,12 @@ class RecordCardViewModel
 
         private val shareChannel = Channel<ShareRequest>(Channel.BUFFERED)
         val shareRequests: Flow<ShareRequest> = shareChannel.receiveAsFlow()
+
+        /** 결과 화면 밖에서 자동 카드 미리보기에 얹을 값. 결과 화면은 `ResultUiState.Ready.card`를 쓰므로 구독하지 않는다. */
+        val autoContent: StateFlow<CardContent?> by lazy {
+            val id = runId ?: return@lazy MutableStateFlow<CardContent?>(null)
+            maker.observeContent(id).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+        }
 
         init {
             if (state.value.editing) load()
@@ -160,5 +169,6 @@ class RecordCardViewModel
         private companion object {
             const val KEY_PHOTO = "report_card_photo"
             const val KEY_COMPARISON = "report_card_comparison"
+            const val STOP_TIMEOUT_MS = 5_000L
         }
     }

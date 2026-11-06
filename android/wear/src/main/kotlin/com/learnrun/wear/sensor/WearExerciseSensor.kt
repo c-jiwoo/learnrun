@@ -75,7 +75,7 @@ enum class WearGpsState {
 /**
  * Health Services 운동 세션으로 심박·케이던스를 받는다(013 T015, research 6절).
  *
- * - PHONE_WATCH에서는 위치를 phone이 재므로 GPS를 켜지 않는다. 자동 일시정지도 phone 명령을 따른다.
+ * - PHONE_WATCH에서는 위치를 phone이 재므로 GPS를 켜지 않는다. 일시정지도 phone 명령을 따른다.
  * - WATCH 단독(US6)은 [prepare]로 GPS를 먼저 잡고 [startStandalone]으로 위치·속도까지 받는다. 위치는 [locations]로 낸다.
  * - 심박과 케이던스는 서로 다른 시각에 들어오므로 데이터 포인트마다 샘플 하나를 낸다. 없는 값은 null이다.
  * - 0 이하 심박은 측정 실패로 비운다. 양수 중 센서 신뢰 불가·접촉 없음이거나 30~230bpm 밖이면 trusted=false로 남긴다(FR-013).

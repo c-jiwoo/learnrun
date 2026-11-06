@@ -46,6 +46,9 @@ public abstract class ApiIntegrationTest {
 
   @BeforeEach
   public void cleanDatabase() {
+    // 익명 검수 표본은 사용자 삭제 후에도 남는 운영 데이터이므로 테스트 사이에 별도로 비운다.
+    // 하위 항목·검수 이력·연결 행은 표본의 FK cascade로 함께 지운다. 운영 정리 정책은 바꾸지 않는다.
+    jdbc.execute("DELETE FROM feedback_review_samples");
     // 계정 행을 지우면 사용자 소유 표는 cascade로 함께 지워진다. 동의 문구 seed는 남긴다.
     jdbc.execute("DELETE FROM users");
   }

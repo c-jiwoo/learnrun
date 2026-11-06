@@ -102,7 +102,7 @@ components:
       additionalProperties: false
       required: [reason, amount]
       properties:
-        reason: {type: string, enum: [MAINTENANCE_COMPLETE, CHALLENGE_COMPLETE, CHALLENGE_PASS_BONUS, INTERVAL_COMPLETE, ASSESSMENT_COMPLETE]}
+        reason: {type: string, enum: [MAINTENANCE_COMPLETE, CHALLENGE_COMPLETE, CHALLENGE_PASS_BONUS, ASSESSMENT_COMPLETE]}
         amount: {type: integer, minimum: 1}
     XpAward:
       type: object
@@ -111,7 +111,7 @@ components:
       properties:
         id: {$ref: '#/components/schemas/Id'}
         runId: {$ref: '#/components/schemas/Id'}
-        runKind: {type: string, enum: [ASSESSMENT, MAINTENANCE, CHALLENGE, INTERVAL]}
+        runKind: {type: string, enum: [ASSESSMENT, MAINTENANCE, CHALLENGE]}
         lines: {type: array, minItems: 1, maxItems: 2, items: {$ref: '#/components/schemas/XpLine'}}
         amount: {type: integer, minimum: 1}
         belongingWeek: {$ref: '#/components/schemas/LocalDate'}
@@ -217,7 +217,7 @@ components:
         firedAt: {$ref: '#/components/schemas/Instant'}
         postedAt: {type: [string, 'null'], format: date-time}
         outcome: {type: string, enum: [SENT, SKIPPED_NOT_ACTIVE, SKIPPED_NOT_SELECTED_DAY, MISSED_LATE, SKIPPED_NO_PERMISSION, SKIPPED_NO_STAGE, SKIPPED_ALREADY_SENT, SKIPPED_RAN_TODAY, SKIPPED_WEEK_DONE]}
-        runKindShown: {type: [string, 'null'], enum: [MAINTENANCE, CHALLENGE, INTERVAL, null]}
+        runKindShown: {type: [string, 'null'], enum: [MAINTENANCE, CHALLENGE, null]}
         lookbackIncluded: {type: boolean}
         exact: {type: boolean}
     ReminderLogBatch:

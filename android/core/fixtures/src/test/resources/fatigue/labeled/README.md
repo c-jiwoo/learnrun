@@ -27,21 +27,18 @@
 | `labeledBy` | 문자열(비우지 않음) | 라벨 담당자 식별자. 실명 대신 이니셜 |
 | `labeledAt` | ISO Instant | 라벨 시각 |
 | `context` | 객체 | 출발 당시 `FatigueContext` 필드 |
-| `segments` | 배열 | 인터벌 구간 경계. 일반 달리기는 `[]` |
 | `frames` | 배열 | 5초 프레임(`LiveRunFrame`) 목록. 비울 수 없음 |
 
 - `context`: `runKind`(`RunKind` 이름), `mode`(`RunMode` 이름), `startedAt`(ISO Instant) 필수.
   `experience`, `birthYear`, `checkIn`(`pain` boolean, `fatigue` 1~5), `previousPerceivedExertion`, `previousStagePassed`는
   모르면 null로 두거나 키를 빼도 된다. `checkIn`이 높으면 민감 기준이 켜지므로 실제 출발 전 체크인 값을 넣는다.
-- `segments`: 원소는 `kind`(`IntervalKind` 이름, 마지막 종료는 null), `startedAt`(ISO Instant). 시각 순서로 넣는다.
-  `runKind`가 `INTERVAL`이 아니면 `[]`여야 한다. 저장 기록이면 `FatigueEngine.segmentsOf(run)` 값과 같다.
 - `frames`: 실제 1Hz 측정을 `LiveFrameAssembler`로 묶거나 저장 기록을 `RecordFrameSource.frames(run)`으로 변환한 5초 프레임.
   각 프레임은 `at`, `movingMs`, `distanceMeters`, `state`(`FrameState` 이름), `routeDeltaMeters`,
   `gapDistanceMeters`(GAP 없으면 null), `cadence`, `heartRate`, `dropped`를 모두 담는다.
   cadence 원소는 `at`, `spm`; heartRate 원소는 `at`, `bpm`, `trusted`이다. 프레임 `at`은 단조 증가해야 한다.
 - 시각은 ISO Instant, 수치는 원본 정밀도를 유지한다.
 - 형식 기준 구현은 `LabeledFatigueEvaluation.encode`다. 저장 기록(`RunRecord`)이 있으면 이 함수에
-  `RecordFrameSource.frames(run)`, `FatigueEngine.segmentsOf(run)`을 넘겨 JSON을 만들 수 있다
+  `RecordFrameSource.frames(run)`을 넘겨 JSON을 만들 수 있다
   (`LabeledFatigueEvaluationTest`의 왕복 테스트가 예시).
 
 ```json
@@ -55,7 +52,6 @@
     "experience": null, "birthYear": null, "checkIn": { "pain": false, "fatigue": 2 },
     "previousPerceivedExertion": null, "previousStagePassed": null
   },
-  "segments": [],
   "frames": [
     {
       "at": "2026-10-30T21:00:05Z", "movingMs": 5000, "distanceMeters": 14.8, "state": "RUNNING",

@@ -23,8 +23,7 @@ import org.springframework.stereotype.Component;
  *   <li>언어·코치 규칙·통증 원인(010 검사, 세 칸 전체)
  *   <li>숫자 일치(010 검사, 세 칸 전체)
  *   <li>"다음엔" 행동 일치(010 {@code ActionCheck}를 {@code next} 칸과 {@code nextAction}에만)
- *   <li>"아쉬운 점" 모순({@code SHORTFALL_MISMATCH}), "잘한 점" 사실({@code FACT_MISMATCH}), 인터벌 페이스
- *       흔들림({@code ACTION_MISMATCH})
+ *   <li>"아쉬운 점" 모순({@code SHORTFALL_MISMATCH}), "잘한 점" 사실({@code FACT_MISMATCH})
  * </ol>
  */
 @Component
@@ -64,11 +63,7 @@ public class ReportOutputValidator {
             new NumberCheck());
     this.actionCheck = new ActionCheck(ActionLexicon.load(objectMapper));
     ReportLexicon lexicon = ReportLexicon.load(objectMapper);
-    this.crossChecks =
-        List.of(
-            new ShortfallCheck(lexicon),
-            new GoodFactCheck(lexicon),
-            new IntervalPaceCheck(lexicon));
+    this.crossChecks = List.of(new ShortfallCheck(lexicon), new GoodFactCheck(lexicon));
   }
 
   /** 칸당 90자 기본값으로 만든다. 테스트에서 쓴다. */

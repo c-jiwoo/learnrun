@@ -58,7 +58,8 @@ object WatchScenarios {
 
     fun phoneWatchPrep(): WatchPrep = watchPrep().withStart { copy(mode = RunMode.PHONE_WATCH) }
 
-    fun intervalPrep(): WatchPrep = watchPrep().withStart { copy(kind = RunKind.INTERVAL) }
+    /** 측정은 WATCH로 준비하지 않는다. 종류만 바꾼 준비 값이다. */
+    fun assessmentPrep(): WatchPrep = watchPrep().withStart { copy(kind = RunKind.ASSESSMENT) }
 
     private fun WatchPrep.withStart(change: StartRequest.() -> StartRequest): WatchPrep =
         copy(request = request.copy(start = request.start.change()))

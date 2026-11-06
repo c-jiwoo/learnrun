@@ -77,7 +77,7 @@ class FatigueEngineTest {
             FatigueScenarios
                 .build("PAUSED_MID") {
                     phase(minutes = 15.0, paceSecPerKm = 360.0, cadenceSpm = 170.0)
-                    gap(atMinutes = 9.0, seconds = 120, kind = FatigueGapKind.AUTO_PAUSE)
+                    gap(atMinutes = 9.0, seconds = 120, kind = FatigueGapKind.MANUAL_PAUSE)
                 }.run
         val pauseStart =
             run.tracking.pauses

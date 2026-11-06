@@ -142,7 +142,6 @@ class StageSheetChallengeTest {
         challengeGoal = goal.takeIf { kind == RunSlotKind.CHALLENGE },
         goal = goal,
         paceRange = paceRange,
-        intervalStyle = null,
     )
 
     private fun minutes(value: Int) = Goal(axis = Axis.DURATION, durationMs = Duration.ofMinutes(value.toLong()).toMillis())

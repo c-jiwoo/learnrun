@@ -18,7 +18,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * 진행 중 달리기 상태 창구(research 16절). 서비스의 RunEngine이 1초마다 갱신하고 화면·007·008·013이 구독한다.
+ * 진행 중 달리기 상태 창구(research 16절). 서비스의 RunEngine이 1초마다 갱신하고 화면·008·013이 구독한다.
  * 같은 프로세스 안의 Flow라 프로세스가 죽으면 사라진다. 구독자는 snapshot이 null이면 observeRecovery를 본다.
  * 달리기 화면 지도용 경로([liveRoute], 017)는 snapshot과 따로 엔진이 점을 저장할 때마다 갱신한다.
  */

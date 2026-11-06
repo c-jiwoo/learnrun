@@ -4,7 +4,6 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
-import com.learnrun.app.AppFeatureFlags
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
 import org.junit.Rule
@@ -23,7 +22,7 @@ class SettingsGoalSummaryTest {
     private fun show(summary: SettingsSummary) {
         composeRule.setContent {
             LearnRunTheme(darkTheme = false) {
-                SettingsScreen(featureFlags = AppFeatureFlags(), onItemClick = {}, summary = summary)
+                SettingsScreen(onItemClick = {}, summary = summary)
             }
         }
     }

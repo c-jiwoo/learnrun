@@ -1,5 +1,6 @@
 package com.learnrun.feature.records.list
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,28 +9,34 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.LoadState
 import androidx.paging.PagingData
@@ -39,16 +46,12 @@ import androidx.paging.compose.itemKey
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunCardSegment
 import com.learnrun.core.designsystem.component.LearnRunCardSegmentPosition
-import com.learnrun.core.designsystem.component.LearnRunKeycapButton
-import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
 import com.learnrun.core.designsystem.component.LearnRunSoftIconTile
 import com.learnrun.core.designsystem.component.LearnRunStatusPill
 import com.learnrun.core.designsystem.component.LearnRunStatusPillTone
 import com.learnrun.core.designsystem.component.LearnRunTextButton
 import com.learnrun.core.designsystem.component.LearnRunTextLink
 import com.learnrun.core.designsystem.component.LocalNavIslandInset
-import com.learnrun.core.designsystem.component.diorama.CityIslandScene
-import com.learnrun.core.designsystem.component.diorama.CityIslandSceneKind
 import com.learnrun.core.designsystem.component.diorama.Island
 import com.learnrun.core.designsystem.component.diorama.IslandDetail
 import com.learnrun.core.designsystem.component.diorama.MiniIslandTile
@@ -56,6 +59,7 @@ import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.records.RecordListItem
 import com.learnrun.core.domain.stage.model.StageReadiness
+import com.learnrun.feature.records.R
 import com.learnrun.feature.records.assessmentText
 import com.learnrun.feature.records.distance.CumulativeDistanceCard
 import com.learnrun.feature.records.distance.CumulativeDistanceLifecycle
@@ -81,11 +85,12 @@ import com.learnrun.core.designsystem.R as DesignR
 fun RecordsListRoute(
     viewModel: RecordsListViewModel,
     onOpenDetail: (Id) -> Unit,
-    onContinue: (RecordsEntry) -> Unit,
-    onReassess: () -> Unit,
     summaryViewModel: SummaryViewModel? = null,
     cumulativeDistanceViewModel: CumulativeDistanceViewModel? = null,
     onOpenAlbum: (() -> Unit)? = null,
+    onOpenGrowth: (() -> Unit)? = null,
+    onOpenWeight: (() -> Unit)? = null,
+    onOpenWeeklyReport: (() -> Unit)? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val items = viewModel.pages.collectAsLazyPagingItems()
@@ -96,13 +101,14 @@ fun RecordsListRoute(
         state,
         items,
         onOpenDetail,
-        onContinue,
-        onReassess,
         summary,
         cumulative,
         { cumulativeDistanceViewModel?.rotate() },
         { cumulativeDistanceViewModel?.onEnter() },
         onOpenAlbum = onOpenAlbum,
+        onOpenGrowth = onOpenGrowth,
+        onOpenWeight = onOpenWeight,
+        onOpenWeeklyReport = onOpenWeeklyReport,
     )
 }
 
@@ -114,49 +120,60 @@ fun RecordsListScreen(
     summary: SummaryState? = null,
     cumulativeDistance: CumulativeDistanceState? = null,
     onOpenAlbum: (() -> Unit)? = null,
+    onOpenGrowth: (() -> Unit)? = null,
+    onOpenWeight: (() -> Unit)? = null,
+    onOpenWeeklyReport: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     RecordsListScreen(
         state,
         pages.collectAsLazyPagingItems(),
         {},
-        {},
-        {},
         summary,
         cumulativeDistance,
         onOpenAlbum = onOpenAlbum,
+        onOpenGrowth = onOpenGrowth,
+        onOpenWeight = onOpenWeight,
+        onOpenWeeklyReport = onOpenWeeklyReport,
         modifier = modifier,
     )
 }
 
 /**
- * 기록 탭. 지형 하늘 바탕에 제목·보상 세 칸·누적 거리·최근 7일 요약·앨범·지난 달리기를 차례로 쌓는다.
- * 첫 유효 측정·시작 강도 선택 전([RecordsEntry.readiness]가 READY가 아니거나 이어 할 측정이 있음)에는 맨 위에 출발선 섬과 이어 하기 안내를 크게 둔다.
+ * 기록 탭. 지형 하늘 바탕에 제목·보상 세 칸·누적 거리·최근 7일 요약·성장세와 칼로리·체중 바로가기·앨범·지난 러닝을 차례로 쌓는다.
+ * 첫 유효 측정·시작 강도 선택 전에도 같은 구성으로 보여 주고, 미완료 절차 안내는 스테이지 탭(003 잠금 화면)에 맡긴다.
+ * 실력 측정(003 재측정)은 스테이지 탭과 설정의 운동 목표에서 연다.
+ * 지난 러닝은 [RECENT_RUNS]개만 먼저 보이고 "더보기"를 누를 때마다 [MORE_RUNS]개씩 펼친다.
  */
 @Composable
 fun RecordsListScreen(
     state: RecordsListState,
     records: LazyPagingItems<RecordListItem>,
     onOpenDetail: (Id) -> Unit,
-    onContinue: (RecordsEntry) -> Unit,
-    onReassess: () -> Unit,
     summary: SummaryState? = null,
     cumulativeDistance: CumulativeDistanceState? = null,
     onRotateComparison: () -> Unit = {},
     onRetryCumulativeDistance: () -> Unit = {},
     onOpenAlbum: (() -> Unit)? = null,
+    onOpenGrowth: (() -> Unit)? = null,
+    onOpenWeight: (() -> Unit)? = null,
+    onOpenWeeklyReport: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val spacing = LearnRunTheme.spacing
     val entry = state.entry
     val zone = recordsZone(entry?.currentStageNumber)
-    val guide = entry != null && (entry.pending != null || entry.readiness != StageReadiness.READY)
-    // 첫 측정 전이고 최근 기록도 없으면 빈 요약 대신 앞으로 생길 항목을 안내한다.
-    val previewOnly = guide && summary?.summary?.runCount == 0 && records.itemCount == 0
     val header = state.header
-    val showHeader = header.rewards != null || header.weeklyCompleted != null || header.weeklyTarget != null || !guide
+    // 첫 측정 전처럼 보여 줄 값이 하나도 없으면 "정보 없음" 칸만 남으니 머리를 숨긴다.
+    val showHeader =
+        header.weeklyCompleted != null || header.weeklyTarget != null ||
+            entry == null || entry.readiness == StageReadiness.READY
+    var visibleRuns by rememberSaveable { mutableIntStateOf(RECENT_RUNS) }
+    val shownRuns = minOf(records.itemCount, visibleRuns)
+    // 다음 page는 펼친 끝 행을 그릴 때 Paging이 미리 불러오므로, 불러온 기록이 펼친 개수보다 많을 때만 "더보기"를 둔다.
+    val hasMoreRuns = records.itemCount > visibleRuns
     LazyColumn(
-        modifier = modifier.fillMaxSize().recordsSky(zone, fromTop = guide).testTag("records_home"),
+        modifier = modifier.fillMaxSize().recordsSky(zone, fromTop = false).testTag("records_home"),
         contentPadding =
             PaddingValues(
                 start = spacing.screenHorizontal,
@@ -165,30 +182,14 @@ fun RecordsListScreen(
             ),
     ) {
         // 지난 달리기 조각은 붙여 그려야 해서 목록 간격 대신 항목마다 아래 여백을 둔다.
-        if (guide && entry != null) {
-            spaced { RecordsStartHero(entry, onContinue = { onContinue(entry) }) }
-        } else {
-            spaced { RecordsTitle(entry?.canReassess == true, onReassess) }
-        }
+        spaced { RecordsTitle() }
         if (showHeader) spaced { RecordsHeader(header) }
         if (cumulativeDistance != null) {
             spaced { CumulativeDistanceCard(cumulativeDistance, onRotateComparison, onRetryCumulativeDistance) }
         }
-        if (previewOnly) {
-            spaced { RecordsComingCard() }
-        } else if (summary != null) {
-            spaced { WeeklySummarySection(summary, entry, onContinue, showGuide = !guide) }
-        }
-        if (guide && entry?.canReassess == true) {
-            spaced {
-                LearnRunKeycapButton(
-                    "실력 측정",
-                    onReassess,
-                    Modifier.testTag("records_reassess"),
-                    style = LearnRunKeycapStyle.SECONDARY,
-                    leadingIcon = DesignR.drawable.ic_lucide_activity,
-                )
-            }
+        if (summary != null) spaced { WeeklySummarySection(summary) }
+        if (onOpenGrowth != null || onOpenWeight != null || onOpenWeeklyReport != null) {
+            spaced { RecordsShortcuts(onOpenGrowth, onOpenWeight, onOpenWeeklyReport) }
         }
         if (onOpenAlbum != null && records.itemCount > 0) {
             spaced { AlbumEntryCard(records, entry?.currentStageNumber, onOpenAlbum) }
@@ -197,11 +198,16 @@ fun RecordsListScreen(
             state.failed -> spaced { RecordsMessage("기록 안내를 불러오지 못했어요. 화면을 다시 열어 주세요") }
             records.loadState.refresh is LoadState.Loading && records.itemCount == 0 -> spaced { RecordsMessage("기록을 불러오고 있어요") }
             records.loadState.refresh is LoadState.Error -> spaced { RecordsRetry { records.retry() } }
-            records.itemCount == 0 && entry?.readiness == StageReadiness.READY -> spaced { RecordsMessage("아직 러닝 기록이 없어요") }
+            records.itemCount == 0 && records.loadState.refresh is LoadState.NotLoading -> spaced { RecordsMessage("아직 러닝 기록이 없어요") }
         }
-        if (records.itemCount > 0) recordRows(records, entry?.currentStageNumber, onOpenDetail)
-        if (records.loadState.append is LoadState.Loading) spaced { RecordsMessage("기록을 더 불러오고 있어요") }
-        if (records.loadState.append is LoadState.Error) spaced { RecordsRetry { records.retry() } }
+        if (records.itemCount > 0) {
+            recordRows(records, shownRuns, hasMoreRuns, entry?.currentStageNumber, onOpenDetail) { visibleRuns += MORE_RUNS }
+        }
+        // 펼친 개수가 불러온 기록보다 많을 때만 다음 page 상태를 보인다. 미리 불러오는 동안에는 안내하지 않는다.
+        if (visibleRuns > records.itemCount) {
+            if (records.loadState.append is LoadState.Loading) spaced { RecordsMessage("기록을 더 불러오고 있어요") }
+            if (records.loadState.append is LoadState.Error) spaced { RecordsRetry { records.retry() } }
+        }
     }
 }
 
@@ -210,27 +216,10 @@ private fun LazyListScope.spaced(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun RecordsTitle(
-    canReassess: Boolean,
-    onReassess: () -> Unit,
-) {
-    Row(
+private fun RecordsTitle() {
+    RecordsTitleText(
         Modifier.fillMaxWidth().statusBarsPadding().padding(top = LearnRunTheme.spacing.xxl, bottom = LearnRunTheme.spacing.xxs),
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        RecordsTitleText(Modifier.weight(1f))
-        if (canReassess) {
-            Box(Modifier.padding(bottom = LearnRunTheme.spacing.xxs).width(IntrinsicSize.Max)) {
-                LearnRunKeycapButton(
-                    "실력 측정",
-                    onReassess,
-                    Modifier.testTag("records_reassess"),
-                    style = LearnRunKeycapStyle.SECONDARY,
-                    leadingIcon = DesignR.drawable.ic_lucide_activity,
-                )
-            }
-        }
-    }
+    )
 }
 
 @Composable
@@ -246,11 +235,14 @@ private fun RecordsTitleText(modifier: Modifier = Modifier) {
     }
 }
 
-/** 지난 달리기. 여러 항목을 위·가운데·아래 조각으로 이어 한 장의 카드처럼 그린다. */
+/** 지난 러닝. 앞에서 [count]개를 위·가운데·아래 조각으로 이어 한 장의 카드처럼 그리고, 남은 기록이 있으면 아래 조각에 "더보기"를 둔다. */
 private fun LazyListScope.recordRows(
     records: LazyPagingItems<RecordListItem>,
+    count: Int,
+    hasMore: Boolean,
     stage: Int?,
     onOpenDetail: (Id) -> Unit,
+    onMore: () -> Unit,
 ) {
     item(key = "records_rows_top") {
         LearnRunCardSegment(LearnRunCardSegmentPosition.TOP, Modifier.fillMaxWidth()) {
@@ -262,7 +254,7 @@ private fun LazyListScope.recordRows(
             )
         }
     }
-    items(count = records.itemCount, key = records.itemKey { it.runId.toString() }) { index ->
+    items(count = count, key = records.itemKey { it.runId.toString() }) { index ->
         val record = records[index]
         LearnRunCardSegment(LearnRunCardSegmentPosition.MIDDLE, Modifier.fillMaxWidth()) {
             HorizontalDivider(color = LearnRunTheme.colors.line)
@@ -271,7 +263,14 @@ private fun LazyListScope.recordRows(
     }
     item(key = "records_rows_bottom") {
         LearnRunCardSegment(LearnRunCardSegmentPosition.BOTTOM, Modifier.fillMaxWidth()) {
-            Box(Modifier.height(LearnRunTheme.spacing.sm))
+            if (hasMore) {
+                HorizontalDivider(color = LearnRunTheme.colors.line)
+                Box(Modifier.fillMaxWidth().padding(vertical = LearnRunTheme.spacing.xs), contentAlignment = Alignment.Center) {
+                    LearnRunTextLink("더보기", onMore, Modifier.testTag("records_more"))
+                }
+            } else {
+                Box(Modifier.height(LearnRunTheme.spacing.sm))
+            }
         }
     }
 }
@@ -377,109 +376,121 @@ private fun AlbumEntryCard(
 private const val ALBUM_PREVIEW = 4
 private const val STAGES_PER_ZONE = 3
 
+/** 지난 러닝을 처음 보이는 개수와 "더보기" 한 번에 더 펼치는 개수. */
+internal const val RECENT_RUNS = 5
+internal const val MORE_RUNS = 10
+
 /**
- * 첫 측정 전 머리. 도시 섬 출발선 위에 제목을 얹고, 아래 카드에서 미완료 절차(온보딩·측정 결과 선택·첫 측정)로 이어 준다.
+ * 성장세·칼로리·체중·주간 리포트로 가는 바로가기. 성장세와 칼로리·체중은 한 줄에 나란히 두고(한쪽만 있으면 그 카드만 넓게),
+ * 018 주간 리포트는 그 아래 가로로 긴 카드 한 장으로 둔다.
  */
 @Composable
-private fun RecordsStartHero(
-    entry: RecordsEntry,
-    onContinue: () -> Unit,
+private fun RecordsShortcuts(
+    onOpenGrowth: (() -> Unit)?,
+    onOpenWeight: (() -> Unit)?,
+    onOpenWeeklyReport: (() -> Unit)?,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xs)) {
-        Box(Modifier.fillMaxWidth().height(LearnRunTheme.sizes.recordHero)) {
-            CityIslandScene(
-                CityIslandSceneKind.START,
-                Modifier.fillMaxSize().padding(top = LearnRunTheme.spacing.xxl * 2, end = LearnRunTheme.spacing.xxl),
-                nodeLabel = "출발선",
+    val colors = LearnRunTheme.colors
+    Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md)) {
+        if (onOpenGrowth != null || onOpenWeight != null) RecordsShortcutRow(onOpenGrowth, onOpenWeight)
+        if (onOpenWeeklyReport != null) {
+            RecordsWideShortcutCard(
+                icon = DesignR.drawable.ic_lucide_chart_column,
+                tile = Triple(colors.selectedSurface, colors.focusLip, colors.accentText),
+                title = stringResource(R.string.weekly_report_entry),
+                body = "지난주 러닝을 한눈에",
+                onClick = onOpenWeeklyReport,
+                modifier = Modifier.fillMaxWidth().testTag("records_weekly_entry"),
             )
-            RecordsTitleText(Modifier.statusBarsPadding().padding(top = LearnRunTheme.spacing.xxl))
         }
-        RecordsEmptyGuide(entry, onContinue)
     }
 }
 
 @Composable
-fun RecordsEmptyGuide(
-    entry: RecordsEntry,
-    onContinue: () -> Unit,
+private fun RecordsShortcutRow(
+    onOpenGrowth: (() -> Unit)?,
+    onOpenWeight: (() -> Unit)?,
 ) {
-    val label =
-        when {
-            entry.readiness == StageReadiness.NEEDS_ONBOARDING -> "온보딩 이어 하기"
-            entry.pending != null || entry.readiness == StageReadiness.NEEDS_LADDER_SELECTION -> "측정 결과에서 이어 하기"
-            else -> "첫 측정 시작"
+    val colors = LearnRunTheme.colors
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md)) {
+        if (onOpenGrowth != null) {
+            RecordsShortcutCard(
+                icon = DesignR.drawable.ic_lucide_activity,
+                tile = Triple(colors.surfaceTint, colors.cardLip, colors.primaryText),
+                title = "성장세",
+                body = "처음과 지금 비교하기",
+                onClick = onOpenGrowth,
+                modifier = Modifier.weight(1f).fillMaxHeight().testTag("records_open_growth"),
+            )
         }
-    val spacing = LearnRunTheme.spacing
-    LearnRunCard(
-        Modifier.fillMaxWidth().testTag("records_empty_guide"),
-        contentPadding = PaddingValues(start = spacing.lg, end = spacing.lg, top = spacing.xl, bottom = spacing.xxl),
-        verticalArrangement = Arrangement.spacedBy(spacing.md),
-    ) {
-        Text(
-            "아직 출발선에 서 있어요",
-            style = LearnRunTheme.typography.headline,
-            color = LearnRunTheme.colors.textPrimary,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Text(
-            "먼저 실력을 재면 지금 몸에 맞는 스테이지 1과 페이스 범위를 정해 드려요. 걷기를 섞어도 괜찮아요.",
-            style = LearnRunTheme.typography.body,
-            color = LearnRunTheme.colors.textSecondary,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        LearnRunKeycapButton(
-            label,
-            onContinue,
-            Modifier.padding(top = spacing.sm),
-            enabled = entry.readiness != StageReadiness.NEEDS_LADDER_SELECTION || entry.pending != null,
-            leadingIcon = DesignR.drawable.ic_lucide_timer,
-        )
-        if (entry.readiness == StageReadiness.NEEDS_LADDER_SELECTION && entry.pending == null) {
-            RecordsMessage("선택할 측정 결과를 불러오지 못했어요")
+        if (onOpenWeight != null) {
+            RecordsShortcutCard(
+                icon = DesignR.drawable.ic_lucide_flame,
+                tile = Triple(colors.successBackground, colors.successLip, colors.successText),
+                title = stringResource(R.string.weight_title),
+                body = "소모 칼로리와 체중",
+                onClick = onOpenWeight,
+                modifier = Modifier.weight(1f).fillMaxHeight().testTag("records_weight_entry"),
+            )
         }
     }
 }
 
-/** 첫 측정 뒤 이 화면에 생길 항목 안내. */
 @Composable
-private fun RecordsComingCard() {
+private fun RecordsShortcutCard(
+    @DrawableRes icon: Int,
+    tile: Triple<Color, Color, Color>,
+    title: String,
+    body: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
-    val rows =
-        listOf(
-            Triple(DesignR.drawable.ic_lucide_activity, "성장세", "이어 달린 시간이 늘어나는 모습"),
-            Triple(DesignR.drawable.ic_lucide_chart_column, "최근 7일 요약과 1km 구간", "거리, 시간, 평균 페이스"),
-            Triple(DesignR.drawable.ic_lucide_flag, "이번 주 기록과 앨범", "주 목표를 채워 가는 날들"),
-        )
-    val tiles =
-        listOf(
-            Triple(colors.surfaceTint, colors.cardLip, colors.primaryText),
-            Triple(colors.selectedSurface, colors.focusLip, colors.accentText),
-            Triple(colors.successBackground, colors.successLip, colors.successText),
-        )
     LearnRunCard(
-        Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.lg),
+        modifier.clip(LearnRunTheme.shapes.card).clickable(onClickLabel = "$title 열기", role = Role.Button, onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(spacing.sm),
     ) {
-        Text("첫 측정을 마치면 여기에 생겨요", style = LearnRunTheme.typography.labelSmall, color = colors.textStrong)
-        rows.forEachIndexed { index, (icon, title, body) ->
-            val (background, lip, tint) = tiles[index]
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalAlignment = Alignment.CenterVertically) {
-                LearnRunSoftIconTile(icon, background, lip, tint)
-                Column {
-                    Text(title, style = LearnRunTheme.typography.label, color = colors.textPrimary)
-                    Text(
-                        body,
-                        style = LearnRunTheme.typography.caption,
-                        color = colors.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            LearnRunSoftIconTile(icon, tile.first, tile.second, tile.third)
+            Box(Modifier.weight(1f))
+            Icon(
+                painterResource(DesignR.drawable.ic_lucide_chevron_right),
+                contentDescription = null,
+                tint = colors.textSecondary,
+                modifier = Modifier.size(LearnRunTheme.sizes.icon),
+            )
+        }
+        Text(title, style = LearnRunTheme.typography.title, color = colors.textPrimary)
+        Text(body, style = LearnRunTheme.typography.caption, color = colors.textSecondary)
+    }
+}
+
+/** 가로로 긴 바로가기 카드. 아이콘 타일 옆에 제목·설명을 두고 오른쪽 끝에 화살표를 둔다. */
+@Composable
+private fun RecordsWideShortcutCard(
+    @DrawableRes icon: Int,
+    tile: Triple<Color, Color, Color>,
+    title: String,
+    body: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
+    LearnRunCard(modifier.clip(LearnRunTheme.shapes.card).clickable(onClickLabel = "$title 열기", role = Role.Button, onClick = onClick)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalAlignment = Alignment.CenterVertically) {
+            LearnRunSoftIconTile(icon, tile.first, tile.second, tile.third)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+                Text(title, style = LearnRunTheme.typography.title, color = colors.textPrimary)
+                Text(body, style = LearnRunTheme.typography.caption, color = colors.textSecondary)
             }
+            Icon(
+                painterResource(DesignR.drawable.ic_lucide_chevron_right),
+                contentDescription = null,
+                tint = colors.textSecondary,
+                modifier = Modifier.size(LearnRunTheme.sizes.icon),
+            )
         }
     }
 }

@@ -44,7 +44,7 @@ class SendToWatch(
     ): DomainResult<PreRunStartSuccess> =
         mutex.withLock {
             if (draftId in sentDrafts) return@withLock validationFailure(ValidationCodes.DUPLICATE, "draftId")
-            if (input.start.mode != RunMode.WATCH || input.start.kind in setOf(RunKind.INTERVAL, RunKind.ASSESSMENT)) {
+            if (input.start.mode != RunMode.WATCH || input.start.kind == RunKind.ASSESSMENT) {
                 return@withLock validationFailure(ValidationCodes.NOT_ALLOWED, "mode")
             }
             val draft =

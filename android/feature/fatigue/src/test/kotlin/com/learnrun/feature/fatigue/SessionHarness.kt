@@ -2,7 +2,6 @@ package com.learnrun.feature.fatigue
 
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.fatigue.input.RecordFrameSource
-import com.learnrun.core.domain.interval.ActiveSegment
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.model.run.RunRecord
@@ -15,7 +14,6 @@ import com.learnrun.core.domain.tracking.VoiceGuidance
 import com.learnrun.core.fixtures.fake.InMemoryProfileRepository
 import com.learnrun.core.fixtures.fake.InMemoryRunRepository
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
-import com.learnrun.core.fixtures.fatigue.FakeIntervalSegmentsReader
 import com.learnrun.core.fixtures.fatigue.FakeMetronomeRequests
 import com.learnrun.core.fixtures.fatigue.FakeRunSessionReader
 import com.learnrun.core.fixtures.fatigue.FakeVoiceGuidance
@@ -41,7 +39,6 @@ class SessionHarness(
     private val sessionRuns = wrapRuns(runs)
     private val profiles = InMemoryProfileRepository(FatigueScenarios.OWNER, clock, SeededIdGenerator(FatigueScenarios.SEED))
     val reader = FakeRunSessionReader()
-    val segments = FakeIntervalSegmentsReader()
     var now: Instant = scenario.run.startedAt
     val voice = FakeVoiceGuidance(now = { now })
     val metronome = FakeMetronomeRequests()
@@ -50,7 +47,6 @@ class SessionHarness(
     val session =
         FatigueSession(
             reader = reader,
-            segments = segments,
             voice = wrapVoice(voice),
             metronome = metronome,
             runs = sessionRuns,
@@ -81,20 +77,10 @@ class SessionHarness(
         reader.start(inProgress.id, inProgress.kind, mode, RecordFrameSource.cadenceSourceOf(mode))
     }
 
-    // 007이 낼 지금 구간. 쿨다운이 끝나면 null이다.
-    private val intervals =
-        scenario.run.tracking.intervals
-            .orEmpty()
-            .sortedBy { it.startedAt }
-
-    /** 샘플을 [count]개(기본 전부) 흘린다. 인터벌이면 그 시각의 구간을 먼저 007 fake에 넣는다. */
+    /** 샘플을 [count]개(기본 전부) 흘린다. */
     suspend fun run(count: Int = samples.size) {
         samples.take(count).forEach { sample ->
             now = sample.at
-            if (intervals.isNotEmpty()) {
-                val current = intervals.lastOrNull { !it.startedAt!!.isAfter(sample.at) && it.endedAt!!.isAfter(sample.at) }
-                segments.current.value = current?.let { ActiveSegment(it.index, it.kind, it.startedAt!!, it.targetPace) }
-            }
             reader.emit(sample)
         }
     }

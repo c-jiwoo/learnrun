@@ -171,7 +171,7 @@ class InvalidAndReassessFlowTest {
         var reselected = 0
         composeRule.setContent { LearnRunTheme(darkTheme = false) { ReselectionNotice(onReselect = { reselected++ }) } }
 
-        composeRule.onNodeWithText("목표가 바뀌어 예약한 새 사다리를 취소했어요. 바뀐 목표로 다시 골라요").assertIsDisplayed()
+        composeRule.onNodeWithText("목표가 바뀌어 예약한 새 스테이지 구성을 취소했어요. 바뀐 목표로 다시 골라요").assertIsDisplayed()
         composeRule.onNodeWithText("다시 고르기").performClick()
         assertEquals(1, reselected)
     }

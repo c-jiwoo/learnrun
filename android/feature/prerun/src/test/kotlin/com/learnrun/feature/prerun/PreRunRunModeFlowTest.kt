@@ -61,24 +61,6 @@ class PreRunRunModeFlowTest {
             profiles = flowOf(profile),
         )
 
-    @Test fun `WATCH에서 인터벌로 바꾸면 자동 대체 없이 펼치고 유효한 방식을 고르게 한다`() =
-        runTest {
-            val vm = viewModel()
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
-            vm.onSelectionChange(RunSelection(RunSlotKind.INTERVAL))
-            runCurrent()
-            val state = requireNotNull(vm.state.value)
-            assertEquals(RunMode.WATCH, state.runModeSummary?.mode)
-            assertEquals(true, state.runModeSummary?.expanded)
-            assertEquals(RunModeLock.INTERVAL_NEEDS_PHONE, state.runModeOptions.single { it.mode == RunMode.WATCH }.lockReason)
-            assertEquals(PreRunPrimaryAction.SendToWatch(false), state.primaryAction)
-            assertNull(state.intervalPlan)
-            vm.onRunMode(RunMode.PHONE)
-            runCurrent()
-            assertEquals(RunMode.PHONE, f.drafts.value?.runMode)
-            assertTrue(vm.state.value?.intervalPlan != null)
-        }
-
     @Test fun `워치 연결 해제는 저장 WATCH를 잠그고 권한 없는 선택 명령도 거절한다`() =
         runTest {
             val vm = viewModel()

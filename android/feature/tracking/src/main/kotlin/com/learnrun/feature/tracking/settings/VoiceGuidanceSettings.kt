@@ -36,7 +36,7 @@ import javax.inject.Singleton
 
 /**
  * 음성 안내 켜기·끄기(FR-022, research 11절, T064). 001 프로필에 필드가 없어 기기 DataStore에 둔다. 기본은 켜짐이다.
- * 꺼져 있어도 음성 큐는 요청을 받고 Skipped(VOICE_DISABLED)를 돌려준다. 008·007 판정과 기록은 그대로 간다.
+ * 꺼져 있어도 음성 큐는 요청을 받고 Skipped(VOICE_DISABLED)를 돌려준다. 008 판정과 기록은 그대로 간다.
  */
 @Singleton
 class VoiceGuidanceSettings internal constructor(

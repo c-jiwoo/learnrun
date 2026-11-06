@@ -27,7 +27,6 @@ public final class XpRuleTable {
           "MAINTENANCE_COMPLETE",
           "CHALLENGE_COMPLETE",
           "CHALLENGE_PASS_BONUS",
-          "INTERVAL_COMPLETE",
           "ASSESSMENT_COMPLETE");
 
   private final String version;
@@ -41,7 +40,7 @@ public final class XpRuleTable {
     this.assessmentExcludedEndReasons = Set.copyOf(assessmentExcludedEndReasons);
   }
 
-  /** 판정에 쓰는 run 값만 담는다. 완료 여부는 006·007이 저장한 값 그대로다. */
+  /** 판정에 쓰는 run 값만 담는다. 완료 여부는 006이 저장한 값 그대로다. */
   public record Input(
       String runKind,
       @Nullable Boolean completed,
@@ -89,7 +88,6 @@ public final class XpRuleTable {
         && Boolean.TRUE.equals(input.completed())) {
       switch (input.runKind()) {
         case "MAINTENANCE" -> lines.add(line("MAINTENANCE_COMPLETE"));
-        case "INTERVAL" -> lines.add(line("INTERVAL_COMPLETE"));
         case "CHALLENGE" -> {
           lines.add(line("CHALLENGE_COMPLETE"));
           if ("PASSED".equals(input.judgementStatus()) && input.promotionApplied()) {

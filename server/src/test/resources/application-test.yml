@@ -19,6 +19,9 @@ learnrun:
       enabled: false
     fake:
       record-prompts: true
+    # 018: 주간 리포트 scheduler·worker·notifier도 테스트가 직접 부른다.
+    weekly:
+      enabled: false
   # 014: 테스트는 정리 job을 직접 호출한다.
   friends:
     expiry-job:

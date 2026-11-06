@@ -4,7 +4,6 @@ import com.learnrun.core.domain.model.Experience
 import com.learnrun.core.domain.stage.LadderCalculator
 import com.learnrun.core.domain.stage.WeeklyPlanner
 import com.learnrun.core.domain.stage.model.ChallengeAvailability
-import com.learnrun.core.domain.stage.model.IntervalStyle
 import com.learnrun.core.domain.stage.model.ResolvedRunTarget
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.RunSlotKind
@@ -16,7 +15,6 @@ import com.learnrun.core.fixtures.SampleBundle
 /**
  * 004 샘플 묶음(예: `STAGE_WEEK_3X_FRESH`)으로 005 시작 화면이 받을 [TodayRunPlan]을 만든다.
  * 004 `ObserveTodayRunPlan`과 같은 규칙으로 조립해 `ResolveRunSelection`이 그대로 받아들인다.
- * 인터벌 선택은 004 Phase 7 전이라 다루지 않는다.
  */
 object PreRunPlans {
     fun ready(
@@ -56,7 +54,6 @@ object PreRunPlans {
             defaultSelection = RunSelection(defaultKind),
             selectableStages = state.firstStageNumber..current,
             challenge = challenge,
-            intervalStyle = if (bundle.profile.experience == Experience.NEW) IntervalStyle.WALK_RUN else IntervalStyle.STANDARD,
             maintenance = maintenance,
             lowerStageTargets = (state.firstStageNumber until current).associateWith { target(ladder, current, it) },
         )
@@ -84,7 +81,6 @@ object PreRunPlans {
             challengeGoal = null,
             goal = step.maintenanceGoal,
             paceRange = step.paceRange,
-            intervalStyle = null,
         )
     }
 }

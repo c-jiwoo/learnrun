@@ -98,6 +98,21 @@ Epic: S15P31E104-217
 - [x] T108 [US1] 승급 줄 규칙을 run 종류·004 판정·승급 반영으로 정하는 함수 하나로 모은다. 기록 도전이라도 004 판정이 `NOT_APPLICABLE`이면 "승급 대상 아님"이고, 상세 테스트로 고정한다 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/RecordText.kt) (S15P31E104-407)
 - [x] T109 [US1] 성장 비교점에 run 종류를 담고 성장세 승급 줄이 T108 함수를 쓰게 한다. 판정 상태로 기록 도전 여부를 추정하지 않는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/GrowthSeriesBuilder.kt, android/feature/records/src/main/kotlin/com/learnrun/feature/records/growth/GrowthScreen.kt) (S15P31E104-407)
 
+### 기록 탭 출발선 안내 제거 (2026-11-03, DEC-011-11)
+
+- [x] T110 [US1] 기록 탭의 출발선 섬·이어 하기 카드·미리보기 카드와 `onContinue` 경로를 지운다 (T030·T022 변경) (android/feature/records/src/main/kotlin/com/learnrun/feature/records/list/RecordsListScreen.kt) (S15P31E104-457)
+- [x] T111 [US2] 이번 주 카드 안의 미완료 절차 안내를 지우고 테스트를 맞춘다 (T041·T036 변경) (android/feature/records/src/main/kotlin/com/learnrun/feature/records/summary/WeeklySummarySection.kt, android/feature/records/src/test/kotlin/com/learnrun/feature/records/WeeklySummaryTest.kt) (S15P31E104-457)
+
+### 기록 탭 실력 측정 제거·지난 러닝 더보기·바로가기 카드 (2026-11-05, DEC-011-12)
+
+- [x] T112 [US1] 기록 탭 "실력 측정" 버튼과 `onReassess`를 지우고, 재측정 경로 테스트는 route로 직접 들어가게 바꾼다 (T030 변경) (android/feature/records/src/main/kotlin/com/learnrun/feature/records/list/RecordsListScreen.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt, android/app/src/test/kotlin/com/learnrun/app/navigation/ReassessEntryNavigationTest.kt, android/app/src/test/kotlin/com/learnrun/app/navigation/RecordsNavigationTest.kt) (S15P31E104-457)
+- [x] T113 [US1] 지난 러닝을 최신 5개만 먼저 보이고 "더보기"로 10개씩 펼친다. UI 테스트를 더한다 (T030 변경) (android/feature/records/src/main/kotlin/com/learnrun/feature/records/list/RecordsListScreen.kt, android/feature/records/src/test/kotlin/com/learnrun/feature/records/RecordsListDetailTest.kt) (S15P31E104-457)
+- [x] T114 [US3] 성장세·칼로리·체중 진입을 기록 탭 안 바로가기 카드 두 장으로 옮긴다 (T047·T080 변경) (android/feature/records/src/main/kotlin/com/learnrun/feature/records/list/RecordsListScreen.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt) (S15P31E104-457)
+
+### 기록 탭 이번 주 카드 제거 (2026-11-05, DEC-011-13)
+
+- [x] T115 [US2] 기록 탭의 이번 주 카드(요일별 블록·N/M회 완료·현재 스테이지)와 아이소 블록 그림을 지우고, 요약·디버그 진입·바로가기 테스트를 맞춘다 (T041·T036 변경) (android/feature/records/src/main/kotlin/com/learnrun/feature/records/summary/WeeklySummarySection.kt, android/feature/records/src/main/kotlin/com/learnrun/feature/records/RecordsParts.kt, android/feature/records/src/test/kotlin/com/learnrun/feature/records/WeeklySummaryTest.kt, android/app/src/testFake/kotlin/com/learnrun/app/records/RecordsDebugEntryTest.kt) (S15P31E104-457)
+
 **Checkpoint**: fakeDebug에서 목록·상세가 독립적으로 동작한다. 이 상태가 MVP다.
 
 **연결 확인 (2026-10-27)**: T031은 012의 실제 누적 XP·연속 기록과 004 주간 안내를 읽는다. T032는 012의 저장된 run별 XP를 `RecordXpReader`로 읽고, 009의 실제 `ReportRoutes.metrics(runId)`로 이동한다. Room 저장·보충·계정 전환과 상세→그래프→동일 상세 복귀를 검증했다. 실행 결과와 한계는 [verification.md](verification.md)에 남겼다.

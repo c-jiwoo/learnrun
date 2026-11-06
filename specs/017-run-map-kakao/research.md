@@ -5,18 +5,18 @@
 ## 1. 실시간 경로는 별도 port로 전달한다
 
 - **Decision**: core/domain/tracking에 `LiveRouteReader { val liveRoute: StateFlow<LiveRoute?> }`를 추가하고 production 구현은 ActiveRunSessionHolder 하나로 둔다. RunEngine은 onLocation에서 outcome.store인 점을 저장한 직후, onSplit에서 1km 확정 뒤, SIGNAL_LOST 시작·종료, 이어 달리기 복원 뒤에 발행한다. weak 점은 counted=false 조기 반환 전에 발행해야 한다. 위치가 없을 때 tick에서 발생하는 끊김도 발행 대상이다. 시작은 빈 경로, 종료 clear는 null로 맞춘다. 1초 snapshot과 분리한다.
-- **Rationale**: RunSessionReader는 app simulator·watch·fatigue·interval·fixtures 등 구현/fake가 10개 이상이다. 지도 때문에 기존 구현을 모두 바꾸지 않는다. snapshot은 매초 비교·복사하므로 긴 목록을 넣지 않는다. 2시간 약 7,200점은 새 점마다 불변 목록을 만드는 방식으로 시작할 수 있다. 구현 시 계측에 따라 append-only 구조와 size/version 변경 알림으로 바꿀 여지는 남긴다. 구독을 놓쳐도 StateFlow 최신 전체 경로로 복귀한다.
+- **Rationale**: RunSessionReader는 app simulator·watch·fatigue·fixtures 등 구현/fake가 10개 이상이다. 지도 때문에 기존 구현을 모두 바꾸지 않는다. snapshot은 매초 비교·복사하므로 긴 목록을 넣지 않는다. 2시간 약 7,200점은 새 점마다 불변 목록을 만드는 방식으로 시작할 수 있다. 구현 시 계측에 따라 append-only 구조와 size/version 변경 알림으로 바꿀 여지는 남긴다. 구독을 놓쳐도 StateFlow 최신 전체 경로로 복귀한다.
 - **Alternatives considered**: snapshot 목록은 매초 비용과 변경 범위를 늘린다. RunSample에 좌표를 넣으면 buffer 120을 넘어 놓친 구간을 복원할 수 없다. Room 중간 저장 관찰은 최대 10초 늦어 SC-001에 맞지 않는다.
 
 ## 2. 원본과 표시용 경로를 분리한다
 
-- **Decision**: LiveRoute는 좌표·정확도·epoch ms·paceState·policyTag·weak를 가진 점, SIGNAL_LOST/APP_GAP 시간 범위, 완료한 1km 위치와 그 구간 페이스, 현재 점·방향·GPS 상태를 가진다. tracking 변환기가 SDK 없는 designsystem LiveRouteMapData로 바꾼다. RouteMapData.from처럼 인접 점 사이에 gap이 겹치거나 시각 차가 10초를 넘으면 끊는다. 연속 weak 점은 점선, 색은 paceState와 007 WARMUP/FAST/RECOVERY/COOLDOWN policyTag로 정한다. 목표 페이스가 없으면 기본색이다. 원본 점을 수정하지 않는다.
+- **Decision**: LiveRoute는 좌표·정확도·epoch ms·paceState·weak를 가진 점, SIGNAL_LOST/APP_GAP 시간 범위, 완료한 1km 위치와 그 구간 페이스, 현재 점·방향·GPS 상태를 가진다. tracking 변환기가 SDK 없는 designsystem LiveRouteMapData로 바꾼다. RouteMapData.from처럼 인접 점 사이에 gap이 겹치거나 시각 차가 10초를 넘으면 끊는다. 연속 weak 점은 점선, 색은 paceState로 정한다. 목표 페이스가 없으면 기본색이다. 원본 점을 수정하지 않는다.
 - **Rationale**: LocationFilter는 정확도가 config.maxAccuracyMeters(현재 20m)를 넘는 점도 저장하지만 거리에서는 제외한다. 지도는 거리·GPS 판정을 다시 하지 않는다. 현재 009 RouteCanvas는 gap을 점선으로, KakaoRouteMap은 회색 선으로 잇는다. 017 FR-003은 연결 자체를 금지하므로 분리 기준만 재사용하고 gap 연결선은 그리지 않는다. 009 동작은 그대로 둔다.
 - **Alternatives considered**: 거리로 가상 경로를 만들면 FR-001 위반이다. 009 renderer를 그대로 쓰면 gap 연결과 현재 위치·1km 표시가 요구와 다르다. 원본 축약은 기록·복원에 영향을 준다.
 
 ## 3. GPS 끊김과 약함을 구분한다
 
-- **Decision**: mapDotOf의 signalLost→WEAK를 고친다. 권한 없음·위치 서비스 꺼짐은 NONE, 첫 점 전은 SEARCH로 우선 처리한다. 위치가 있으면 filter.signalLost는 마지막 위치의 LOST(회색), 끊김이 아니면서 마지막 저장 점이 weak면 WEAK(주황·넓은 정확도 원)다. 그 외 PREPARING→SEARCH, PAUSED→PAUSE/AUTO_PAUSE, 목표 달성→GOAL, RUNNING→RUN을 유지한다. 방향이 없거나 이동 중이 아니면 부채꼴을 숨긴다.
+- **Decision**: mapDotOf의 signalLost→WEAK를 고친다. 권한 없음·위치 서비스 꺼짐은 NONE, 첫 점 전은 SEARCH로 우선 처리한다. 위치가 있으면 filter.signalLost는 마지막 위치의 LOST(회색), 끊김이 아니면서 마지막 저장 점이 weak면 WEAK(주황·넓은 정확도 원)다. 그 외 PREPARING→SEARCH, PAUSED→PAUSE, 목표 달성→GOAL, RUNNING→RUN을 유지한다(AUTO_PAUSE는 2026-11-06 자동 일시정지 제거로 없다). 방향이 없거나 이동 중이 아니면 부채꼴을 숨긴다.
 - **Rationale**: FR-004와 screens/DESIGN의 회색은 끊김에만 쓰는 규칙을 맞춘다. 이번 변경에는 006 화면 동작 변경도 포함한다. 위치 권한·서비스 문제에 따른 기록 중단은 006이 결정하며 지도 선택과 무관하다.
 - **Alternatives considered**: 기존 매핑 유지로는 SC-007을 통과할 수 없다. SDK GPS 판정을 따로 쓰면 엔진과 화면 상태가 어긋난다.
 
@@ -51,7 +51,7 @@
 ## 8. 화면 꺼짐·타일 미수신·복원
 
 - **Decision**: ON_PAUSE에서 MapView.pause를 호출하고 Compose 경로 그리기·overlay 애니메이션·SDK 갱신을 멈춘다. 엔진은 계속 기록·발행한다. ON_RESUME에서 최신 경로와 기존 모드로 복귀하고 disposal에서 finish한다. 타일이 없어도 로컬 경로·overlay는 유지하며 onMapError가 오면 fallback으로 바꾼다. 복원은 RunEngine restored.routePoints·segments에서 LiveRoute를 재조립하고 APP_GAP을 추가한 뒤 발행한다.
-- **Rationale**: 화면 밖 렌더링은 SC-005에 맞지 않는다. 인터넷 단절은 기록 오류가 아니다. 복원은 중간 저장에 남은 범위만 사용한다. RoutePoint에는 paceState·policyTag, Split에는 완료 좌표가 없다. 새 저장은 두지 않고, 1km 지점은 저장 점을 위치 필터로 다시 돌려 구하며 복원 전 구간은 기본 경로색으로 그린다([data-model.md](data-model.md) 5절).
+- **Rationale**: 화면 밖 렌더링은 SC-005에 맞지 않는다. 인터넷 단절은 기록 오류가 아니다. 복원은 중간 저장에 남은 범위만 사용한다. RoutePoint에는 paceState, Split에는 완료 좌표가 없다. 새 저장은 두지 않고, 1km 지점은 저장 점을 위치 필터로 다시 돌려 구하며 복원 전 구간은 기본 경로색으로 그린다([data-model.md](data-model.md) 5절).
 - **Alternatives considered**: 화면 꺼짐 때 엔진까지 멈추면 006 기록이 끊긴다. 타일 상태로 경로를 비우면 FR-016 위반이다. RunSample replay는 유실된 과거를 복원하지 못한다.
 
 ## 9. 좌표 보호와 001 결정
@@ -62,6 +62,6 @@
 
 ## 10. 검증과 성능 측정
 
-- **Decision**: JVM에서 LiveRoute 조립·발행·복원, 조각 분리·색 span·weak 점선·완료 km·dot mapping·renderer 선택·toString/로그를 검증한다. Robolectric/Compose에서는 상태별 fallback, 오류 후 지도만 교체, 접근성·나머지 조작 유지·run 단위 오류 유지를 확인한다. 실제 SDK는 ARM 실기기로 확인한다. 015 core/simulator와 app debug simulator의 normal-run·gps-outage·interval-run을 활용한다. 성능 방법은 실기기 Compose 계측으로 정한다.
+- **Decision**: JVM에서 LiveRoute 조립·발행·복원, 조각 분리·색 span·weak 점선·완료 km·dot mapping·renderer 선택·toString/로그를 검증한다. Robolectric/Compose에서는 상태별 fallback, 오류 후 지도만 교체, 접근성·나머지 조작 유지·run 단위 오류 유지를 확인한다. 실제 SDK는 ARM 실기기로 확인한다. 015 core/simulator와 app debug simulator의 normal-run·gps-outage를 활용한다. 성능 방법은 실기기 Compose 계측으로 정한다.
 - **Rationale**: 기존 benchmark 변형은 release fallback을 쓰므로 SDK 성능 검증이 아니다. 로컬 debug ARM에서 7,200점·이후 1Hz 입력의 프레임·입력→반영 시간을 재고 같은 입력 fallback과 비교한다. 015로 SC-002와 신호 끊김을 재현하되 SC-006 실제 도로 정합은 실제 러닝으로 확인한다. 배터리·계측 절차는 quickstart에 둔다.
 - **Alternatives considered**: JVM은 SDK 렌더링 증거가 아니다. 매번 2시간 직접 러닝만으로는 재현이 어렵다. Macrobenchmark 대신 Compose 계측을 택해 release 차단을 풀지 않고 두 renderer를 같은 조건으로 비교한다.

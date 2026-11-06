@@ -63,7 +63,7 @@ class AssessmentRunPolicyTest {
         assertNull(decision.targetPace)
     }
 
-    @Test fun `자동 일시정지와 무관하게 멈춤 시간은 목표 이동 시간에서 제외한다`() {
+    @Test fun `멈춤 시간은 목표 이동 시간에서 제외한다`() {
         val stopped = AssessmentRunPolicy.onTick(initial(), tick(10_000, 5_000))
         assertNull(stopped.finish)
         val resumed = AssessmentRunPolicy.onTick(stopped.state, tick(12_000, moving = 5_000))

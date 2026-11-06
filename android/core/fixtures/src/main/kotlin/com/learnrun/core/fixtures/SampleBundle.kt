@@ -152,11 +152,6 @@ data class SampleBundle(
                     return ValidationCodes.MISMATCH to "runs[$i].tracking.voiceLogs.triggerSignalId"
                 }
             }
-            run.tracking.intervalSummary?.adjustments?.forEach { adjustment ->
-                if (adjustment.signalId !in signalIds) {
-                    return ValidationCodes.MISMATCH to "runs[$i].tracking.intervalSummary.adjustments.signalId"
-                }
-            }
         }
 
         val assessmentRunIds = runs.filter { it.kind == RunKind.ASSESSMENT }.map { it.id }.toSet()
@@ -298,7 +293,6 @@ data class SampleBundle(
                 mode = run.mode,
                 phonePosition = run.phonePosition,
                 checkIn = run.checkIn?.let { CheckInInput(it.pain, it.painAreas, it.fatigue, it.recordedAt) },
-                autoPause = run.start.autoPause ?: true,
                 weather = run.tracking.weather,
                 startedAt = run.startedAt,
                 startSnapshot = run.start,
@@ -393,7 +387,6 @@ private fun UserProfile.toPatch(): ProfilePatch =
         birthYear = Patch.Set(birthYear),
         defaultRunMode = Patch.Set(defaultRunMode),
         defaultPhonePosition = Patch.Set(defaultPhonePosition),
-        autoPause = Patch.Set(autoPause),
         notificationTime = Patch.Set(notificationTime),
         notificationDays = Patch.Set(notificationDays),
         friendNotificationPublic = Patch.Set(friendNotificationPublic),
@@ -420,7 +413,6 @@ private fun com.learnrun.core.domain.model.run.Tracking.toPatch(): TrackingPatch
         heartRateSamples = heartRateSamples.orEmpty(),
         fatigueSignals = fatigueSignals,
         voiceLogs = voiceLogs,
-        intervals = intervals.orEmpty(),
         segments = segments,
         goalCompletedAt = goalCompletedAt,
         cadenceValid = cadenceValid,

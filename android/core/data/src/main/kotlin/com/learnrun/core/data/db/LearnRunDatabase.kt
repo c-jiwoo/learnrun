@@ -34,9 +34,6 @@ import com.learnrun.core.data.db.entity.run.RunElevationProfileEntity
 import com.learnrun.core.data.db.entity.run.RunEntity
 import com.learnrun.core.data.db.entity.run.RunFatigueEvaluationEntity
 import com.learnrun.core.data.db.entity.run.RunHeartRateSampleEntity
-import com.learnrun.core.data.db.entity.run.RunIntervalAdjustmentEntity
-import com.learnrun.core.data.db.entity.run.RunIntervalEntity
-import com.learnrun.core.data.db.entity.run.RunIntervalSummaryEntity
 import com.learnrun.core.data.db.entity.run.RunPauseEntity
 import com.learnrun.core.data.db.entity.run.RunRoutePointEntity
 import com.learnrun.core.data.db.entity.run.RunSegmentEntity
@@ -101,6 +98,7 @@ import com.learnrun.core.data.stage.room.WeeklyRunGuideEntity
 import com.learnrun.core.data.stage.room.WeeklyRunGuideRunEntity
 import com.learnrun.core.data.tracking.RunSessionDao
 import com.learnrun.core.data.tracking.RunSessionEntity
+import com.learnrun.core.data.weeklyreport.WeeklyReportDao
 import com.learnrun.core.data.weeklyreport.WeeklyReportEntity
 
 /**
@@ -128,9 +126,11 @@ import com.learnrun.core.data.weeklyreport.WeeklyReportEntity
  * - 20: 005 prerun_drafts에 홈에서 고른 기록 도전 단계 selection_challenge_target 열 추가(nullable 열만 늘어 AutoMigration).
  * - 21: 018 feedback_results에 format_version(기본 SENTENCES_V1)·sections 열, user_profiles에
  *   weekly_report_notification_receive(기본 1) 열, 주간 리포트 weekly_reports 표 추가(AutoMigration).
+ * - 22: 007 인터벌 러닝 제거. 인터벌 표·runs.intervals_present 열을 지우고 저장된 인터벌을 기록 유지로 바꾼다(AutoMigration + [IntervalRemovalMigrationSpec]).
+ * - 23: 자동 일시정지 제거. user_profiles.auto_pause·runs.auto_pause·run_sessions.auto_pause_enabled 열을 지우고 저장된 AUTO 일시정지를 MANUAL로 바꾼다(AutoMigration + [AutoPauseRemovalMigrationSpec]).
  */
 @Database(
-    version = 21,
+    version = 23,
     exportSchema = true,
     views = [CompletedRecordView::class],
     autoMigrations = [
@@ -147,6 +147,8 @@ import com.learnrun.core.data.weeklyreport.WeeklyReportEntity
         AutoMigration(from = 17, to = 18),
         AutoMigration(from = 19, to = 20),
         AutoMigration(from = 20, to = 21),
+        AutoMigration(from = 21, to = 22, spec = IntervalRemovalMigrationSpec::class),
+        AutoMigration(from = 22, to = 23, spec = AutoPauseRemovalMigrationSpec::class),
     ],
     entities = [
         UserEntity::class,
@@ -169,11 +171,8 @@ import com.learnrun.core.data.weeklyreport.WeeklyReportEntity
         RunSegmentEntity::class,
         RunSignalEntity::class,
         RunVoiceLogEntity::class,
-        RunIntervalEntity::class,
         RunCalorieEstimateEntity::class,
         RunTargetDistanceMeasurementEntity::class,
-        RunIntervalSummaryEntity::class,
-        RunIntervalAdjustmentEntity::class,
         RunFatigueEvaluationEntity::class,
         RunElevationProfileEntity::class,
         RunSessionEntity::class,
@@ -268,6 +267,8 @@ abstract class LearnRunDatabase : RoomDatabase() {
     abstract fun runUploadHoldDao(): RunUploadHoldDao
 
     abstract fun feedbackDao(): FeedbackDao
+
+    abstract fun weeklyReportDao(): WeeklyReportDao
 
     abstract fun recordCardDao(): RecordCardDao
 

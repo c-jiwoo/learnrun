@@ -74,6 +74,7 @@ public class PromptTemplateRegistry {
             InputItemsFile.load(objectMapper).version(),
             ValidatorVersion.CURRENT,
             coachRules.getVersion());
+    this.weekly = WeeklyTemplate.load(coachRules.getCharacter().displayName());
   }
 
   /** 입력 요약을 user 템플릿에 넣는다. provider는 이 결과만 받는다. */
@@ -109,6 +110,43 @@ public class PromptTemplateRegistry {
       return new String(in.readAllBytes(), StandardCharsets.UTF_8);
     } catch (IOException e) {
       throw new UncheckedIOException(path + "를 읽지 못했다", e);
+    }
+  }
+
+  // ---- 018 주간 리포트 weekly-v1(contracts/feedback-provider.md). 러닝 리포트 활성 버전 설정과 관계없이 이 버전 하나를 쓴다.
+
+  /** 주간 리포트 템플릿 버전. */
+  public static final String WEEKLY_PROMPT_VERSION = "weekly-v1";
+
+  /** weekly-v1의 GMS {@code max_output_tokens}(추론 토큰 포함, 018 research R10 초안). */
+  static final int WEEKLY_MAX_OUTPUT_TOKENS = 3000;
+
+  private final WeeklyTemplate weekly;
+
+  /** 주간 입력 요약을 weekly-v1 user 템플릿에 넣는다. 응답은 {@link ResponseFormat#JSON_WEEKLY}다. */
+  public RenderedPrompt renderWeekly(Object weeklyInput) {
+    String json;
+    try {
+      json = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(weeklyInput);
+    } catch (JsonProcessingException e) {
+      throw new IllegalStateException("주간 입력 요약을 직렬화하지 못했다", e);
+    }
+    return new RenderedPrompt(
+        WEEKLY_PROMPT_VERSION,
+        weekly.system(),
+        weekly.user().replace(INPUT, json),
+        ResponseFormat.JSON_WEEKLY,
+        WEEKLY_MAX_OUTPUT_TOKENS);
+  }
+
+  private record WeeklyTemplate(String system, String user) {
+    static WeeklyTemplate load(String coachName) {
+      String user = read(WEEKLY_PROMPT_VERSION, "user.txt");
+      if (!user.contains(INPUT)) {
+        throw new IllegalStateException(WEEKLY_PROMPT_VERSION + "/user.txt에 " + INPUT + " 자리가 없다");
+      }
+      return new WeeklyTemplate(
+          read(WEEKLY_PROMPT_VERSION, "system.txt").replace(COACH_NAME, coachName), user);
     }
   }
 }

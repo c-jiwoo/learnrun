@@ -17,6 +17,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -74,6 +75,27 @@ import java.util.Locale
 import kotlin.math.roundToInt
 import com.learnrun.core.designsystem.R as DesignR
 
+/**
+ * 다른 spec이 채우는 상세 화면 자리(2026-11-06). feature 모듈은 서로를 모르니 app이 넘긴다. 비어 있으면 그 카드는 빠진다.
+ * - [routeMap]: 009 경로 지도. "달린 경로" 카드 안에 그린다. 경로가 없을 때의 안내는 지도가 맡는다.
+ * - [fatigue]: 008 피로도 카드. 저장된 판정이 없는 기록이면 아무것도 그리지 않는다.
+ * - [recordCard]: 009 오늘의 한 장 자동 카드 미리보기. [onShareCard]는 아래 "인증하기" 키로 사진 선택기를 연다.
+ */
+class RecordDetailSlots(
+    val routeMap: (@Composable (runId: Id, modifier: Modifier) -> Unit)? = null,
+    val fatigue: (@Composable (runId: Id) -> Unit)? = null,
+    val recordCard: (@Composable () -> Unit)? = null,
+    val onShareCard: (() -> Unit)? = null,
+)
+
+object RecordDetailTestTags {
+    const val SCREEN = "record_detail"
+    const val ROUTE = "record_route"
+    const val FATIGUE = "record_fatigue"
+    const val RECORD_CARD = "record_card"
+    const val SHARE_CARD = "record_share_card"
+}
+
 @Composable
 fun RecordDetailRoute(
     viewModel: RecordDetailViewModel,
@@ -81,6 +103,7 @@ fun RecordDetailRoute(
     onOpenGraph: (Id) -> Unit,
     onContinueAssessment: (Id) -> Unit,
     assessmentExertion: Int? = null,
+    slots: RecordDetailSlots = RecordDetailSlots(),
 ) {
     DisposableEffect(viewModel) {
         viewModel.reload()
@@ -95,12 +118,14 @@ fun RecordDetailRoute(
         viewModel::savePerceivedExertion,
         viewModel::reload,
         assessmentExertion,
+        slots = slots,
     )
 }
 
 /**
- * 기록 상세. 위에는 그 달리기 단계의 섬을 띄우고, 아래로 머리 카드(날짜·종류·판정), 지표, 1km 구간, 판정 근거,
- * 체감 강도, AI 피드백, XP 적립 내역 카드를 쌓는다. 값은 모두 저장 당시 값이다.
+ * 기록 상세. 위에는 그 달리기 단계의 섬을 띄우고, 아래로 머리 카드(날짜·종류·판정), 지표, 달린 경로, 1km 구간, 판정 근거,
+ * 페이스 흐름, 피로도, 체감 강도, AI 피드백, XP 적립 내역, 오늘의 한 장 카드를 쌓는다. 값은 모두 저장 당시 값이다.
+ * 결과 화면(009)이 보이는 내용을 모두 담아, 지난 기록은 결과 화면을 다시 열지 않고 여기서 본다(2026-11-06).
  */
 @Composable
 fun RecordDetailScreen(
@@ -112,6 +137,7 @@ fun RecordDetailScreen(
     onRetry: () -> Unit,
     assessmentExertion: Int? = null,
     modifier: Modifier = Modifier,
+    slots: RecordDetailSlots = RecordDetailSlots(),
 ) {
     val detail = state.detail
     val stage = detail?.startConditions?.let { it.selectedStageNumber ?: it.currentStageNumber }
@@ -124,7 +150,7 @@ fun RecordDetailScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = spacing.screenHorizontal)
                 .padding(bottom = spacing.xxl)
-                .testTag("record_detail"),
+                .testTag(RecordDetailTestTags.SCREEN),
         verticalArrangement = Arrangement.spacedBy(spacing.section),
     ) {
         DetailHero(stage, onBack)
@@ -145,12 +171,21 @@ fun RecordDetailScreen(
             }
 
             else -> {
-                DetailContent(detail, state.saving, onOpenGraph, onContinueAssessment, onSavePerceivedExertion, assessmentExertion)
+                DetailContent(detail, state.saving, onOpenGraph, onContinueAssessment, onSavePerceivedExertion, assessmentExertion, slots)
             }
         }
         state.message?.let {
             RecordsMessage(it)
             if (it.startsWith("열람 표시")) LearnRunTextButton("열람 표시 다시 시도", onRetry)
+        }
+        // 결과 화면의 "인증하기" 키와 같다. 오늘의 한 장 사진 선택기를 연다.
+        if (detail != null && slots.onShareCard != null) {
+            LearnRunKeycapButton(
+                "인증하기",
+                slots.onShareCard,
+                Modifier.padding(top = spacing.sm).testTag(RecordDetailTestTags.SHARE_CARD),
+                leadingIcon = DesignR.drawable.ic_lucide_send,
+            )
         }
     }
 }
@@ -190,6 +225,7 @@ private fun DetailContent(
     onContinueAssessment: (Id) -> Unit,
     onSavePerceivedExertion: (Int) -> Unit,
     assessmentExertion: Int?,
+    slots: RecordDetailSlots,
 ) {
     val assessment = detail.assessment
     val report = detail.report
@@ -215,6 +251,13 @@ private fun DetailContent(
             style = LearnRunTheme.typography.caption,
             color = LearnRunTheme.colors.textSecondary,
         )
+    }
+    // 결과 화면의 경로 블록과 같은 지도다. 경로 점이 없으면 지도가 "경로 없음"을 보인다.
+    slots.routeMap?.let { routeMap ->
+        LearnRunCard(Modifier.fillMaxWidth().testTag(RecordDetailTestTags.ROUTE), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+            RecordsCardTitle("달린 경로", trailing = distanceText(detail.distanceMeters))
+            Box(Modifier.fillMaxWidth().clip(LearnRunTheme.shapes.inset)) { routeMap(detail.runId, Modifier.fillMaxWidth()) }
+        }
     }
     LearnRunCard(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
         RecordsCardTitle("1km 구간별 페이스", trailing = start.targetPace?.let { "초록 띠가 목표 범위" })
@@ -262,6 +305,8 @@ private fun DetailContent(
             PaceFlowChart(chart.toFlowModel())
         }
     }
+    // 008 피로도. 저장된 판정이 있는 기록만 카드가 나온다.
+    slots.fatigue?.let { fatigue -> Box(Modifier.fillMaxWidth().testTag(RecordDetailTestTags.FATIGUE)) { fatigue(detail.runId) } }
     when {
         detail.kind == RunKind.ASSESSMENT -> {
             if (assessment?.valid == true) {
@@ -284,6 +329,8 @@ private fun DetailContent(
     }
     FeedbackContent(detail.feedback)
     XpCard(detail)
+    // 009 오늘의 한 장. 결과 화면 맨 아래 블록과 같은 자동 카드 미리보기다.
+    slots.recordCard?.let { card -> Box(Modifier.fillMaxWidth().testTag(RecordDetailTestTags.RECORD_CARD)) { card() } }
 }
 
 @Composable
@@ -436,7 +483,6 @@ private fun XpCard(detail: RecordDetail) {
                     RecordXpReason.MAINTENANCE_COMPLETE -> "기록 유지 완료"
                     RecordXpReason.CHALLENGE_COMPLETE -> "기록 도전 완료"
                     RecordXpReason.CHALLENGE_PASS_BONUS -> "승급 반영 통과 보너스"
-                    RecordXpReason.INTERVAL_COMPLETE -> "인터벌 완료"
                     RecordXpReason.ASSESSMENT_COMPLETE -> "측정 완료"
                 }
             Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {

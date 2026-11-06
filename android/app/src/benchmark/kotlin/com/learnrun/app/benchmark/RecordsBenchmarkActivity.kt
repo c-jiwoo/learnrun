@@ -128,8 +128,6 @@ class RecordsBenchmarkActivity : ComponentActivity() {
                                     ),
                                     items,
                                     {},
-                                    {},
-                                    {},
                                     SummaryState(summary),
                                 )
                             }
@@ -147,7 +145,7 @@ class RecordsBenchmarkActivity : ComponentActivity() {
                                     }
                                 },
                             ) {
-                                RecordsListScreen(RecordsListState(), items, {}, {}, {})
+                                RecordsListScreen(RecordsListState(), items, {})
                             }
                             elapsedMs?.let { Text(it.toString(), Modifier.testTag("records_benchmark_ms")) }
                         }

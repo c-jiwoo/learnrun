@@ -89,7 +89,6 @@ class AssessmentRunSlotTest {
                     onFinish = { finishes++ },
                     onRecover = {},
                     onDismissNotice = {},
-                    policySlot = { RunPolicySlot(it) },
                     assessmentSlot = { view, stop -> AssessmentHud(view, stop) },
                 )
             }

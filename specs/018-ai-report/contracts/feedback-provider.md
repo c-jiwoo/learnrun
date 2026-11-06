@@ -42,8 +42,7 @@ public sealed interface ProviderOutput {
 3. "잘한 점"은 완주·체크인·특정 구간처럼 기록에 있는 사실 하나. 입력에 없는 칭찬 금지.
 4. "아쉬운 점"은 `improvementKind`의 사실을 말한다. `improvementKind`가 NONE이거나 비어 있으면 "이번엔 크게 아쉬운 점이 없었어요"처럼 중립 문장 하나.
 5. "다음엔"은 `improvementKind`·`recommendationKind`와 같은 방향만 권한다(010 규칙 4).
-6. 인터벌 run에서 빠르게·회복을 오간 것을 페이스가 흔들렸다고 말하지 않는다.
-7. 원인·질환·의료 판단 금지, 시점 비교 금지, 지시 반복 금지.
+6. 원인·질환·의료 판단 금지, 시점 비교 금지, 지시 반복 금지.
 
 응답 JSON:
 
@@ -62,7 +61,7 @@ public sealed interface ProviderOutput {
 2. 숫자는 입력의 `summary`·`runs`·`picks`에 있는 값만 쓴다. 거리는 km 소수 한 자리, 시간은 "N시간 M분"으로 쓴다. 다른 숫자를 계산해 말하지 않는다.
 3. `summary.previous`가 null이면 지난 주와 비교하지 않는다.
 4. `picks`에 있는 run만 이유를 쓴다. role이 WORST인 run이 없으면 `picks.worst`를 쓰지 않는다. picks가 비면 `picks`를 쓰지 않는다.
-5. 추세와 몸 상태는 경향만 말한다. 원인·질환·의료 판단 금지. 통증이 반복되면 "아프면 가볍게 가요" 수준의 행동 안내까지만. `hasWatchRuns=false`면 심박을 말하지 않는다. 인터벌 run은 페이스 흐름에서 뺀다.
+5. 추세와 몸 상태는 경향만 말한다. 원인·질환·의료 판단 금지. 통증이 반복되면 "아프면 가볍게 가요" 수준의 행동 안내까지만. `hasWatchRuns=false`면 심박을 말하지 않는다.
 6. 다음 주 계획 조언 2~3개는 `plan.weeklyFrequency`보다 많은 횟수를 정하지 않고, `plan.slotKinds`에 없는 종류나 다른 순서를 정하지 않는다. `lastRecommendationKind`가 CHALLENGE가 아니면 첫 러닝부터 기록 도전을 권하지 않는다.
 7. 날짜·요일을 말하지 않는다. 러닝은 "N번째 러닝"으로 부른다.
 

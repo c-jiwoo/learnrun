@@ -54,29 +54,26 @@ class WeeklySummaryTest {
         )
 
     @Test
-    fun valuesAndChartsKeepWeeklyCountSeparateFromDifficulty() {
+    fun valuesAndChartsShowWithoutWeekCard() {
         compose.setContent {
             LearnRunTheme {
                 WeeklySummarySection(
                     SummaryState(summary()),
-                    RecordsEntry(StageReadiness.READY, currentStageNumber = 8),
-                    {},
                     Modifier.verticalScroll(rememberScrollState()),
                 )
             }
         }
-        listOf("3.00 km", "23:00", "7:40/km", "173.3 SPM", "4/3회 완료", "현재 스테이지 8").forEach {
+        listOf("3.00 km", "23:00", "7:40/km", "173.3 SPM").forEach {
             compose.onNodeWithText(it).performScrollTo().assertIsDisplayed()
         }
         compose
             .onNodeWithContentDescription("1km 구간별 평균 페이스. 1km: 6:00/km. 2km: 8:00/km")
             .performScrollTo()
             .assertIsDisplayed()
-        compose
-            .onNodeWithContentDescription(
-                "이번 주 요일별 거리. 월: 2.00 km. 화: 0.00 km. 수: 2.00 km. 목: 0.00 km. 금: 2.00 km. 토: 0.00 km. 일: 0.00 km",
-            ).performScrollTo()
-            .assertIsDisplayed()
+        // 이번 주 카드는 지웠다(DEC-011-13). 완료 수는 맨 위 보상 칸에서 보인다.
+        compose.onNodeWithText("이번 주").assertDoesNotExist()
+        compose.onNodeWithText("4/3회 완료").assertDoesNotExist()
+        compose.onNodeWithText("현재 스테이지 8").assertDoesNotExist()
     }
 
     @Test
@@ -85,8 +82,6 @@ class WeeklySummaryTest {
             LearnRunTheme {
                 WeeklySummarySection(
                     SummaryState(summary().copy(runCount = 0, splitPaces = emptyList())),
-                    RecordsEntry(StageReadiness.READY),
-                    {},
                     Modifier.verticalScroll(rememberScrollState()),
                 )
             }
@@ -97,9 +92,7 @@ class WeeklySummaryTest {
     }
 
     @Test
-    fun missingMeasurementsStayMissingAndFirstAssessmentActionIsReachable() {
-        var continued: RecordsEntry? = null
-        val entry = RecordsEntry(StageReadiness.NEEDS_FIRST_ASSESSMENT)
+    fun missingMeasurementsStayMissingWithoutStartGuide() {
         compose.setContent {
             LearnRunTheme {
                 WeeklySummarySection(
@@ -113,38 +106,12 @@ class WeeklySummaryTest {
                             weeklyTarget = null,
                         ),
                     ),
-                    entry,
-                    { continued = it },
                     Modifier.verticalScroll(rememberScrollState()),
                 )
             }
         }
         assertEquals(4, compose.onAllNodesWithText("측정 안 됨").fetchSemanticsNodes().size)
         compose.onNodeWithText("4/3회 완료").assertDoesNotExist()
-        compose.onNodeWithText("첫 측정 시작").performScrollTo().performClick()
-        assertEquals(entry, continued)
-    }
-
-    @Test
-    fun noStageContinuesStoredLadderSelection() {
-        val entry =
-            RecordsEntry(
-                StageReadiness.NEEDS_LADDER_SELECTION,
-                PendingAssessment.AwaitingResult(Id(UUID.fromString("00000000-0000-0000-0000-000000000001"))),
-            )
-        var continued: RecordsEntry? = null
-        compose.setContent {
-            LearnRunTheme {
-                WeeklySummarySection(
-                    SummaryState(summary().copy(weeklyCompleted = null, weeklyTarget = null)),
-                    entry,
-                    { continued = it },
-                    Modifier.verticalScroll(rememberScrollState()),
-                )
-            }
-        }
-        compose.onNodeWithText("측정 결과에서 이어 하기").performScrollTo().performClick()
-        assertEquals(entry, continued)
-        compose.onNodeWithText("현재 스테이지 8").assertDoesNotExist()
+        compose.onNodeWithText("첫 측정 시작").assertDoesNotExist()
     }
 }

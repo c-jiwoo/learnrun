@@ -6,12 +6,15 @@ import com.learnrun.feedback.adapter.fake.FakeFeedbackProvider;
 import com.learnrun.feedback.adapter.gms.GmsFeedbackProvider;
 import com.learnrun.feedback.input.InputItemsFile;
 import com.learnrun.feedback.port.FeedbackProvider;
+import com.learnrun.feedback.weekly.WeeklyReportProperties;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 
 /**
  * 설정 {@code learnrun.feedback.provider}(010 소유)로 {@link FeedbackProvider} 구현을 고른다(research R4·R10,
@@ -26,7 +29,9 @@ import org.springframework.context.annotation.Configuration;
 @Slf4j
 @Configuration(proxyBeanMethods = false)
 public class FeedbackProviderConfig {
+  /** 러닝 리포트(010 결과 화면 경로) provider. 주간 provider와 같은 타입이라 이름 없이 주입하면 이 bean을 쓴다. */
   @Bean
+  @Primary
   FeedbackProvider feedbackProvider(
       FeedbackProperties properties, InputItemsFile items, ObjectMapper objectMapper) {
     Choice choice = choose(properties, items);
@@ -35,6 +40,35 @@ public class FeedbackProviderConfig {
       log.warn("learnrun.feedback.provider=gms이지만 fake provider를 쓴다: {}", choice.reason);
     }
     return fake(properties, objectMapper);
+  }
+
+  /**
+   * 주간 리포트 provider(018 research R10, contracts/feedback-provider.md). 같은 GMS
+   * adapter·endpoint·credential을 쓰되 동시 실행 1·초당 1회·timeout은 {@code
+   * learnrun.feedback.weekly.gms-timeout}(60초)인 별도 인스턴스라 010 결과 화면 경로의 limiter와 섞이지 않는다. GMS를 못 쓰는
+   * 조건이면 러닝 리포트와 같은 fake 인스턴스를 쓴다.
+   */
+  @Bean
+  FeedbackProvider weeklyReportProvider(
+      FeedbackProperties properties,
+      InputItemsFile items,
+      ObjectMapper objectMapper,
+      WeeklyReportProperties weekly,
+      @Qualifier("feedbackProvider") FeedbackProvider runProvider) {
+    if (choose(properties, items) != Choice.GMS) {
+      return runProvider;
+    }
+    FeedbackProperties.Gms gms = properties.gms();
+    return new GmsFeedbackProvider(
+        new FeedbackProperties.Gms(
+            gms.baseUrl(),
+            gms.model(),
+            gms.apiKey(),
+            weekly.gmsTimeout(),
+            1,
+            1,
+            gms.reasoningEffort()),
+        objectMapper);
   }
 
   /** provider 선택. 외부 전송을 막는 조건을 먼저 본다. */

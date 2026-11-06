@@ -53,13 +53,6 @@ class SplitEvennessIndicatorTest {
     }
 
     @Test
-    fun `인터벌_기록은_변동계수가_있어도_지표_줄이_없다`() {
-        show(ready(ResultFixtures.intervalRecord(cv = 0.0817)))
-
-        composeRule.onAllNodesWithText("구간 페이스 고르기").assertCountEquals(0)
-    }
-
-    @Test
     fun `고름_정도는_report-rules_경계로_나눈다`() {
         assertEquals(SplitEvennessLine(3, SplitEvenness.EVEN), ResultUiStateFactory.evenness(0.039))
         assertEquals(SplitEvennessLine(4, SplitEvenness.NORMAL), ResultUiStateFactory.evenness(0.04))

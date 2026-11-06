@@ -1,8 +1,8 @@
 # 005 Android 계약 1.2.0
 
-시작 화면의 입력(003·004·006·007·013에서 받는 값)과 출력(006·013에 넘기는 값)이다. 표현 규칙은 [001 android-interfaces](../../001-foundation/contracts/android-interfaces.md), 필드 타입은 [data-model.md](../data-model.md), [004 stage-interfaces](../../004-stage-progression/contracts/stage-interfaces.md), [006 run-session](../../006-run-tracking-coach/contracts/run-session.md), [007 interval-plan](../../007-interval-running/contracts/interval-plan.md), [013 watch-prerun](../../013-galaxy-watch/contracts/watch-prerun.md)을 따른다.
+시작 화면의 입력(003·004·006·013에서 받는 값)과 출력(006·013에 넘기는 값)이다. 표현 규칙은 [001 android-interfaces](../../001-foundation/contracts/android-interfaces.md), 필드 타입은 [data-model.md](../data-model.md), [004 stage-interfaces](../../004-stage-progression/contracts/stage-interfaces.md), [006 run-session](../../006-run-tracking-coach/contracts/run-session.md), [013 watch-prerun](../../013-galaxy-watch/contracts/watch-prerun.md)을 따른다.
 
-1.2.0(2026-10-21): 003·004·006·007·013 구현에 맞춰 signature와 위치를 실제 코드 기준으로 고쳤다. 1.1.0에서 005가 기대했던 모양과 다른 점은 각 절의 "1.1.0과 다른 점"에 적었다.
+1.2.0(2026-10-21): 003·004·006·013 구현에 맞춰 signature와 위치를 실제 코드 기준으로 고쳤다. 1.1.0에서 005가 기대했던 모양과 다른 점은 각 절의 "1.1.0과 다른 점"에 적었다.
 
 시작 버튼 연결의 소유자는 005다. 005는 `PreRunStartRequestFactory`로 006 `RunStartRequest`를 만들어 `RunSessionController.start`에 직접 넘긴다. 별도 `RunLauncher`·`PreRunHandoff` 타입은 두지 않는다.
 
@@ -34,18 +34,14 @@ app 모듈에는 005 화면이 들어오기 전부터 쓰던 route 문자열과 
 | 004 | `StageRepository.prepareStart(request: StartRequest): DomainResult<RunStartSnapshot>` | 워치만 전달용 snapshot(재측정 교체 반영). 휴대폰 run은 006이 부른다 |
 | 004 | `RunSelectionPanel(plan, selection, onSelectionChange, onReassess, modifier)`(feature/stage `selection/`) | `selectionPanel` slot |
 | 003 | `AssessmentPlanFactory.create(profile: UserProfile, stage: StageState?): DomainResult<AssessmentPlan>`(core/domain `assessment/`) | 측정 구성·목표·종료 기준·안전 상한. `stage`가 null이면 FIRST, 있으면 REASSESSMENT다. 축·경험이 없으면 `Validation(REQUIRED)` |
-| 003 | `AssessmentStartMapper.toStartRequest(plan, mode, phonePosition, autoPause): DomainResult<StartRequest>` | 측정 시작 요청의 `goalSnapshot`. WATCH는 `NOT_ALLOWED`, PHONE인데 위치가 없으면 `REQUIRED` |
+| 003 | `AssessmentStartMapper.toStartRequest(plan, mode, phonePosition): DomainResult<StartRequest>` | 측정 시작 요청의 `goalSnapshot`. WATCH는 `NOT_ALLOWED`, PHONE인데 위치가 없으면 `REQUIRED` |
 | 003 | `FirstAssessmentGuideCard(plan, modifier)`(feature/assessment `guide/`) | `assessmentGuide` slot. 005는 내용을 만들지 않고 화면 맨 위에 붙인다 |
-| 007 | `IntervalPlanner.build(input: IntervalPlanInput, config = IntervalRuleConfig.DEFAULT): DomainResult<IntervalPlan>`(core/domain `interval/`, object) | 종류가 INTERVAL일 때 구성 표시와 `policyInput` |
-| 007 | `IntervalPlanSection(plan, modifier)`(feature/interval `plan/`) | `intervalSection` slot |
 | 006 | `LocationUpdates.fixes(): Flow<LocationFix>`, `LocationUpdates.availability(): Flow<LocationAvailability>`(core/domain `tracking/TrackingInputs.kt`, 구현 core/data `location/FusedLocationSource`) | GPS 대기, 위치 서비스 꺼짐(`OFF`), 날씨 질의 위치 |
 | 006 | `RunSessionController.start(request: RunStartRequest): DomainResult<RunId>` | 시작 명령 |
 | 013 | `WatchStatusProvider.observe(): Flow<WatchStatus>`(core/domain `watch/`) | 방식 선택지·잠금 이유(FR-011). `WatchStatus.canUseWatchModes`는 `CONNECTED`일 때만 true |
-| 013 | `HeartRatePolicy.maxHeartRate(birthYear, currentYear): HeartRateBasis` | app 조립 지점이 프로필 생년·주입한 Clock의 연도로 PHONE_WATCH 인터벌 기준을 만든다. 생년이 없으면 013의 190·estimated=true 규칙을 그대로 쓴다. 별도 주입 기준이 있으면 우선한다 |
 | 013 | `WatchPrepSender.send(request: RunStartRequest, snapshot: RunStartSnapshot): DomainResult<Unit>` | 워치만 전달 |
 | 001 | `ProfileRepository`, `PermissionStateProvider`, `IdGenerator`, `Clock` | 기본값(`defaultPhonePosition` nullable), 위치 권한, 워치만 runId 발급 |
 
-`IntervalPlanInput`은 `selectedKind`, `source`(`IntervalSource.PLACEMENT`/`USER_SELECTED`), `experience`, `selectedStageNumber`, `stageTargetPace`, `mode`, `heartRateBasis`(PHONE_WATCH일 때만)를 받는다. `selectedKind ≠ INTERVAL`이면 `NOT_INTERVAL`, `mode = WATCH`면 `WATCH_ONLY_NOT_ALLOWED`다.
 
 1.1.0과 다른 점:
 - 004 관찰은 `ObserveTodayRunPlan()`을 직접 부르지 않고 core/domain port `TodayRunPlanReader`로 받는다. feature/prerun이 core/data 구현에 의존하지 않게 하기 위해서다.
@@ -54,23 +50,22 @@ app 모듈에는 005 화면이 들어오기 전부터 쓰던 route 문자열과 
 
 ## 3. 출력 — RunStartRequest (`PreRunStartRequestFactory`)
 
-006 `RunStartRequest`는 `RunStartRequest(start: StartRequest, policyInput: PolicyInput = NoPolicyInput)`이다. `policy`는 필드가 아니라 `start.kind`에서 정해지는 값(`RunPolicyKey.of(kind)`: MAINTENANCE·CHALLENGE → STAGE, ASSESSMENT → ASSESSMENT, INTERVAL → INTERVAL)이다.
+006 `RunStartRequest`는 `RunStartRequest(start: StartRequest, policyInput: PolicyInput = NoPolicyInput)`이다. `policy`는 필드가 아니라 `start.kind`에서 정해지는 값(`RunPolicyKey.of(kind)`: MAINTENANCE·CHALLENGE → STAGE, ASSESSMENT → ASSESSMENT)이다.
 
 `start`(001 `StartRequest`)에 005가 채우는 값:
 
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
 | runId | RunId? | 휴대폰만·휴대폰+워치는 null(004 `prepareStart`가 발급). 워치만은 005가 `IdGenerator`로 한 번 발급해 넣는다(§4) |
-| kind | RunKind | ASSESSMENT / MAINTENANCE / CHALLENGE / INTERVAL |
+| kind | RunKind | ASSESSMENT / MAINTENANCE / CHALLENGE |
 | goalSnapshot | GoalSnapshot? | ASSESSMENT는 003 `AssessmentStartMapper`가 만든 값. 스테이지 run은 004 `prepareStart`가 `selection`으로 확정한다 |
 | mode | RunMode | PHONE / PHONE_WATCH / WATCH |
 | phonePosition | PhonePosition? | PHONE이면 필수, PHONE_WATCH·WATCH면 null |
 | checkIn | CheckInInput? | `{pain, painAreas: List<String>, fatigue, recordedAt}`. `painAreas`는 `PainArea` 표시 순서. ASSESSMENT면 null. runId는 006·001이 저장할 때 붙인다 |
-| autoPause | Boolean | 이번 러닝 값. 001 계약 1.1.0 `RunStart.autoPause`로 저장된다 |
 | weather | List<WeatherHour> | 화면에 보인 값. 실패면 `[]` |
 | selection | RunSelection? | 004. ASSESSMENT면 null. `prepareStart`가 이 값으로 다시 해석한다 |
 | preparedPlanVersion | Long | 004 `TodayRunPlan.version`. ASSESSMENT면 기본값 0 |
-| startedAt, startSnapshot | — | 005는 채우지 않는다. 006이 `prepareStart` 결과를 넣는다. 예외는 아래 인터벌 |
+| startedAt, startSnapshot | — | 005는 채우지 않는다. 006이 `prepareStart` 결과를 넣는다. |
 
 `policyInput`:
 
@@ -78,13 +73,11 @@ app 모듈에는 005 화면이 들어오기 전부터 쓰던 route 문자열과 
 | --- | --- |
 | MAINTENANCE, CHALLENGE | `NoPolicyInput` |
 | ASSESSMENT | `NoPolicyInput`. 측정 구성·안전 상한은 `AssessmentStartMapper`가 `goalSnapshot`에 넣는다. `AssessmentPlan`은 `PolicyInput`이 아니다 |
-| INTERVAL | 화면 `intervalSection`에 보인 007 `IntervalPlan` 그대로 |
 
 005 안에서만 쓰고 요청에 넣지 않는 값: `draftId`(같은 준비의 중복 시작·전달 방지), 버튼을 누른 시각, 준비 날짜, READY fix(`lastFix`). 006 `StartRequest`에 해당 필드가 없다. 날짜는 `prepareStart`가 만든 snapshot의 `localDate`·`zoneId`·`belongingWeek`를 기준으로 하고, 013도 snapshot 날짜로 "그날 것"을 판단한다.
 
 불변식:
-- `kind = ASSESSMENT` ⇒ `selection = null`, `checkIn = null`, `mode ≠ WATCH`, 인터벌 구성 없음(FR-003).
-- `kind = INTERVAL` ⇒ `mode ≠ WATCH`, `policyInput`은 화면에 보인 `IntervalPlan`.
+- `kind = ASSESSMENT` ⇒ `selection = null`, `checkIn = null`, `mode ≠ WATCH`(FR-003).
 - `mode = PHONE` ⇔ `phonePosition ≠ null`.
 - PHONE·PHONE_WATCH는 GPS READY에서만 만들 수 있다(SC-002).
 
@@ -100,7 +93,7 @@ app 모듈에는 005 화면이 들어오기 전부터 쓰던 route 문자열과 
 | 004 | `StageRepository.prepareStart(start with mode = WATCH, runId = 발급값): DomainResult<RunStartSnapshot>` | 워치만일 때 005가 직접 부른다. 휴대폰 run은 만들지 않지만 RESERVED 재측정 교체를 적용하고 snapshot을 저장한다. snapshot의 `runId`는 요청의 `runId`와 같다 |
 | 013 | `WatchPrepSender.send(request, snapshot): DomainResult<Unit>` | 워치에 준비값을 보관한다(013 FR-022·FR-036). 성공은 "워치가 보관했다"는 뜻이고 러닝 시작이 아니다. 성공하면 "워치에서 시작해 주세요" 표시, draft 삭제, 방식 patch |
 
-워치만 순서: `IdGenerator.newId()`로 runId 발급 → `request.start.runId`에 넣음 → `prepareStart(request.start)` → 같은 runId의 snapshot → `WatchPrepSender.send(request, snapshot)`. 013은 runId 누락(`REQUIRED`)·불일치(`MISMATCH`)·WATCH가 아닌 방식이나 ASSESSMENT·INTERVAL 종류(`NOT_ALLOWED`)를 보완하지 않고 거절한다. 실패하면 draft를 유지하고 기본 방식을 바꾸지 않는다.
+워치만 순서: `IdGenerator.newId()`로 runId 발급 → `request.start.runId`에 넣음 → `prepareStart(request.start)` → 같은 runId의 snapshot → `WatchPrepSender.send(request, snapshot)`. 013은 runId 누락(`REQUIRED`)·불일치(`MISMATCH`)·WATCH가 아닌 방식이나 ASSESSMENT 종류(`NOT_ALLOWED`)를 보완하지 않고 거절한다. 실패하면 draft를 유지하고 기본 방식을 바꾸지 않는다.
 
 오류 처리:
 
@@ -134,17 +127,15 @@ feature/prerun은 다른 feature 모듈을 참조하지 않는다. `PreRunScreen
 | slot | 들어가는 composable | 보이는 때 |
 | --- | --- | --- |
 | `selectionPanel` | 004 `RunSelectionPanel(plan, selection, onSelectionChange, onReassess)` | 스테이지 모드. `onReassess`는 app이 003 재측정 route로 이어 준다 |
-| `intervalSection` | 007 `IntervalPlanSection(plan)` | 선택 종류가 INTERVAL. CHALLENGE로 바꾸면 접고 plan을 버린다 |
 | `assessmentGuide` | 003 `FirstAssessmentGuideCard(plan)` | 측정 모드, 화면 맨 위 |
 
-자동 일시정지 설정 항목 `AutoPauseSettingItem`은 feature/prerun이 composable로 제공하고, app 모듈 `SettingsScreen`이 001 설정 뼈대의 "목표·러닝" 그룹에 넣는다.
+자동 일시정지 설정 항목 `AutoPauseSettingItem`은 2026-11-06 자동 일시정지 제거로 지웠다(S15P31E104-459). 시작 요청의 `autoPause`도 없다.
 
 ## 7. 구현된 연동과 후속 확인 범위
 
 | 항목 | 현재 상태 | 005 영향 |
 | --- | --- | --- |
 | ASSESSMENT `RunPolicy` 어댑터 | P8 T069에서 `AssessmentRunPolicy`가 기존 003 계획·종료 규칙을 재사용하도록 연결했고, app의 `AssessmentPolicyModule`이 등록한다. 006의 `RunContext.policyInput`은 저장된 목표·시작 snapshot으로 시작·재개·복구 종료 입력을 구성한다 | 005 요청은 `NoPolicyInput`을 유지한다. 실제 controller·Room 시작/종료와 복구를 자동 검증했다. 실제 GPS 멈춤·재개와 음성 재생 타이밍은 기기 확인 대상이다 |
-| 004 인터벌 선택·시작 확정 | 004 Phase 7이 반영됐다. 실제 `RunSelectionPanel`에서 인터벌을 선택하고 `prepareStart`가 선택과 현재 사다리로 snapshot을 확정한다 | 기존 선행 조건은 해결됐다. P8에서 화면 전환과 실제 controller·Room 시작을 자동 검증했다 |
 | 013 워치만 준비 전달 | P8 T063에서 `PhoneWatchPrepSender` → 기존 Data Layer 메시지 통로 → `WearMessageRouter` → `WatchPrepReceiver`·`StoredWatchPrepStore` → 보관 ACK를 연결했다. 실제 상태 provider와 sender는 `MainActivity`에서 주입한다 | 재측정 교체 목표 전달, ACK 누락 시 초안 보존, 같은 runId 재시도를 자동 검증했다. 실제 무선 통신·워치 재부팅 뒤 보관은 기기 확인 대상이며, 워치 단독 시작 gate·GPS·기록 엔진 전체는 013 US6 후속 범위다 |
 
 ### 병합 후 버그 보완 — S15P31E104-260

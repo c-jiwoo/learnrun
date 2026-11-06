@@ -115,16 +115,19 @@ class DistanceMilestoneMigrationTest extends PostgresIntegrationTest {
   }
 
   /**
-   * V29까지 적용한 schema에 지금 public 행을 옮긴다. 뒤 migration이 더한 열(예: V39 users.data_reset_at)은 V29 표에 없으므로
-   * V29 표에 있는 열만 이름으로 골라 복사한다.
+   * V29까지 적용한 schema에 지금 public 행을 옮긴다. 뒤 migration이 더한 열(예: V39 users.data_reset_at)은 V29 표에 없고, 뒤
+   * migration이 지운 열(예: V44 user_profiles.auto_pause)은 public에 없으므로 두 표에 모두 있는 열만 이름으로 골라 복사한다.
    */
   private void copyFromPublic(String schema, String table) {
     String columns =
         String.join(
             ",",
             jdbc.queryForList(
-                "SELECT column_name FROM information_schema.columns WHERE table_schema = ? AND table_name = ?"
-                    + " ORDER BY ordinal_position",
+                "SELECT c.column_name FROM information_schema.columns c"
+                    + " WHERE c.table_schema = ? AND c.table_name = ?"
+                    + " AND EXISTS (SELECT 1 FROM information_schema.columns p WHERE p.table_schema = 'public'"
+                    + " AND p.table_name = c.table_name AND p.column_name = c.column_name)"
+                    + " ORDER BY c.ordinal_position",
                 String.class,
                 schema,
                 table));

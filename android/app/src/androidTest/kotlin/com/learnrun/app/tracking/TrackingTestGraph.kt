@@ -174,7 +174,7 @@ class TrackingTestGraph(
                 is DomainResult.Success -> created.value.copy(safetyLimitMs = safetyLimitMs)
                 is DomainResult.Failure -> error("측정 계획을 만들지 못했다: ${created.error}")
             }
-        return when (val start = AssessmentStartMapper.toStartRequest(plan, RunMode.PHONE, PhonePosition.HAND, autoPause = true)) {
+        return when (val start = AssessmentStartMapper.toStartRequest(plan, RunMode.PHONE, PhonePosition.HAND)) {
             is DomainResult.Success -> RunStartRequest(start.value)
             is DomainResult.Failure -> error("측정 시작 요청을 만들지 못했다: ${start.error}")
         }

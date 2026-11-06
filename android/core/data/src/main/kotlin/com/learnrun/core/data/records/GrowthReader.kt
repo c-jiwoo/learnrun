@@ -59,11 +59,8 @@ private fun GrowthRunRow.growthInput(): RunAggregate =
         segments = emptyList(),
         signals = emptyList(),
         voiceLogs = emptyList(),
-        intervals = emptyList(),
         calorieEstimate = null,
         targetDistanceMeasurement = targetDistanceMeasurement,
-        intervalSummary = null,
-        intervalAdjustments = emptyList(),
         fatigueEvaluation = null,
         elevationProfile = null,
     )

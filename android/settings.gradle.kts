@@ -33,7 +33,6 @@ include(
     ":feature:onboarding",
     ":feature:assessment",
     ":feature:fatigue",
-    ":feature:interval",
     ":feature:prerun",
     ":feature:stage",
     ":feature:tracking",

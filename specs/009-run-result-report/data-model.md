@@ -8,13 +8,13 @@
 
 | 001 필드 | 009 규칙 |
 | --- | --- |
-| `inRangeTimeRatio?` | 0~1 원값. 목표 페이스가 없거나(측정), 짧은 기록, 판정 창 시간 0, 인터벌이면 null. |
+| `inRangeTimeRatio?` | 0~1 원값. 목표 페이스가 없거나(측정), 짧은 기록, 판정 창 시간이 0이면 null. |
 | `splitPaceCv?` (1.1.0 새 필드) | 1km GAP 구간 변동계수 0~1. 완주 구간 2개 미만이면 null. 통과에 쓰지 않는다. |
 | `splitPaceVariationSecPerKm?` (1.1.0 deprecated) | 009는 쓰지 않는다(null). 초/km 필드에 0~1 값을 넣지 않는다. |
 | `improvement` (1.1.0) | 아래 `Improvement`. 항상 하나. |
 | `gapSource` (1.1.0) | `DEM` / `DEVICE` / `NONE`. 종료 처리에서 확정한 `gapSplits`의 고도 출처([contracts/gap-elevation.md](contracts/gap-elevation.md)). |
 | `elevationProfile?` (1.1.0) | 아래 2절 `ElevationProfile`. DEM 조회가 실패하면 null. |
-| `passed?` | 일반: `ratio ≥ 0.70`. RECORD 축 `CHALLENGE`: 위 조건 + `TargetDistanceMeasurement` 존재 + `movingMs ≤ challengeGoal.targetTimeMs`. INTERVAL: 007 빠른 구간 평균 달성률 ≥ 0.70. 비율이 null이면 null(인터벌 제외). |
+| `passed?` | 일반: `ratio ≥ 0.70`. RECORD 축 `CHALLENGE`: 위 조건 + `TargetDistanceMeasurement` 존재 + `movingMs ≤ challengeGoal.targetTimeMs`. 비율이 null이면 null. |
 | `perceivedExertion?` | 1~5. 결과 화면·011에서 바꿀 수 있다. 무효 측정은 항상 null. |
 | `calories` | `MetCalorieEstimator` 결과, `metVersion = met-1.0.0`. 이동 시간 0이면 null. |
 | `targetDistanceMeasurement` | RECORD 축 기록(측정 포함)에서 목표 거리를 채웠을 때만. |
@@ -28,7 +28,7 @@
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
 | `runId` | Id | |
-| `judgementSkippedReason?` | `NO_TARGET_PACE` / `TOO_SHORT` / `NO_VALID_TIME` / `INTERVAL` | 비율이 null인 이유. `TOO_SHORT`는 사용자가 "보관"했거나 답하지 않은 짧은 기록이다. "버리기"한 기록은 행 자체가 없다(5절). |
+| `judgementSkippedReason?` | `NO_TARGET_PACE` / `TOO_SHORT` / `NO_VALID_TIME` | 비율이 null인 이유. `TOO_SHORT`는 사용자가 "보관"했거나 답하지 않은 짧은 기록이다. "버리기"한 기록은 행 자체가 없다(5절). |
 | `inRangeMs`, `judgedMs` | Long?, Long? | 비율의 분자·분모. 손계산 검증용. |
 | `fastOutMs`, `slowOutMs` | Long?, Long? | 범위보다 빠른·느린 시간. 고칠 점 선택에 쓴다. |
 | `durationGoalAchieved?` | Boolean | DURATION 축에서 006 값을 복사해 화면에 따로 보인다(FR-007). |
@@ -64,10 +64,10 @@
 | `Series.display` | List<(at: Instant, value: Double)> | 페이스는 5초 이동 평균 후 LTTB 600점 이하. |
 | `Series.raw` | List<(at: Instant, value: Double)> | 커서 값 조회용 원본. 심박은 `trusted` 샘플만. |
 | `Series.gaps` | List<TimeRange> | 값이 없는 구간(심박 끊김, `SIGNAL_LOST`·`APP_GAP`). 선을 끊는다. |
-| `bands` | List<Band> | `Band(kind, start, end)`. `kind` = `TARGET_RANGE`(페이스 차트 y 범위 띠), `FIRST_KM`, `AFTER_FATIGUE`, `HEADWIND`, `PAUSE`, `FAST`, `RECOVERY`. |
+| `bands` | List<Band> | `Band(kind, start, end)`. `kind` = `TARGET_RANGE`(페이스 차트 y 범위 띠), `FIRST_KM`, `AFTER_FATIGUE`, `HEADWIND`, `PAUSE`. |
 | `timeAxis` | `(start: Instant, end: Instant)` | 모든 차트 공용. 시작 ~ 종료 경과 시각. 심박 시각은 013이 휴대폰 기준으로 보정해 저장한 값을 그대로 쓰고 009가 다시 보정하지 않는다(FR-027). |
 
-띠 원천: `FIRST_KM`는 누적 거리 1000m 도달 시각까지, `AFTER_FATIGUE`는 첫 `FATIGUE` 신호 `startedAt`부터 종료까지, `PAUSE`는 001 `pauses`와 `Tracking.segments`의 `STOPPED_EXCLUDED`, `HEADWIND`는 `Tracking.segments`의 `HEADWIND`, `FAST`·`RECOVERY`는 001 `intervals`.
+띠 원천: `FIRST_KM`는 누적 거리 1000m 도달 시각까지, `AFTER_FATIGUE`는 첫 `FATIGUE` 신호 `startedAt`부터 종료까지, `PAUSE`는 001 `pauses`와 `Tracking.segments`의 `STOPPED_EXCLUDED`, `HEADWIND`는 `Tracking.segments`의 `HEADWIND`.
 
 ### 고도 프로필 — ElevationProfile (저장)
 
@@ -115,7 +115,7 @@ DEM 조회가 실패하면 행이 없고 고도 그래프는 "없음"이다.
 
 만드는 조건: `ShortRunPolicy.shouldHold`가 true(거리 < 500m 또는 이동 < 3분, 004 배치 목표 미달성, 측정·`START_FAILED` 아님). "워치만" 기록은 만들지 않는다(013이 정하기 전까지 임시).
 
-"저장할까요?"를 묻는 조건(`ResultViewModel`): hold 행이 있거나, "워치만" 짧은 기록(같은 `ShortRunPolicy` 조건)을 결과 알림(`entry=NOTIFICATION`)으로 연 경우. hold 여부는 화면이 다시 만들어질 때마다 Room에서 읽고 캐시하지 않는다. 그래서 hold가 풀린 뒤 복원된 결과 화면에는 질문이 없다. "워치만" 짧은 기록은 hold가 없어 이미 서버에 반영되므로 "버리기"를 골라도 지우지 않고 "판정 없이 보관" 안내 문구를 보인다.
+"저장할까요?"를 묻는 조건(`ResultViewModel`): hold 행이 있을 때다. hold 여부는 화면이 다시 만들어질 때마다 Room에서 읽고 캐시하지 않는다. 그래서 hold가 풀린 뒤 복원된 결과 화면에는 질문이 없다. "워치만" 짧은 기록은 hold가 없어 묻지 않고 "판정 없이 보관" 안내 문구만 보인다. 결과 알림 진입(`entry=NOTIFICATION`)에서만 묻던 규칙은 진입 경로 구분을 빼면서 같이 뺐다(2026-11-06).
 
 상태 전이:
 
@@ -135,7 +135,7 @@ DEM 조회가 실패하면 행이 없고 고도 그래프는 "없음"이다.
 - 읽기: 시작 조건(`targetPace`, `axis`, `challengeGoal`, `weightKg`), tracking 영역 전체, 체크인, 004 `judgement`.
 - 구간: tracking의 `pauses`, `segments`(`STOPPED_EXCLUDED`·`SIGNAL_LOST`·`APP_GAP`·`HEADWIND`). 멈춤·끊김·맞바람은 006이 기록하고 009는 읽기만 한다.
 - 쓰기: report 영역, `CalorieEstimate`, `TargetDistanceMeasurement`, `run_upload_holds`(해제·버리기. 만들기는 006 종료 저장). `RunRepository.supplementReport`로 쓰고 영역 revision은 001 규칙을 따른다. tracking의 확정 `gapSplits`는 종료 처리에서 한 번만 쓴다(유일한 writer, [contracts/gap-elevation.md](contracts/gap-elevation.md)).
-- 008의 `FatigueEvaluation`(`tracking.fatigueEvaluation`)과 007의 인터벌 결과는 읽기만 하고 다시 계산하지 않는다. `FatigueEvaluation`은 종료 처리에서 008 `FatigueFinalizer.finish(runId)`를 불러 얻는다.
+- 008의 `FatigueEvaluation`(`tracking.fatigueEvaluation`)는 읽기만 하고 다시 계산하지 않는다. `FatigueEvaluation`은 종료 처리에서 008 `FatigueFinalizer.finish(runId)`를 불러 얻는다.
 
 ### 실제 화면의 표시 보정
 

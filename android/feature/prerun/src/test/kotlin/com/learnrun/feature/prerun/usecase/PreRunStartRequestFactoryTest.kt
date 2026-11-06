@@ -30,7 +30,6 @@ import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.InMemoryRunRepository
 import com.learnrun.core.fixtures.fake.InMemoryStageRepository
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
-import com.learnrun.core.fixtures.interval.IntervalSamples
 import com.learnrun.core.fixtures.prerun.PreRunPlans
 import com.learnrun.core.fixtures.tracking.TrackingStarts
 import kotlinx.coroutines.test.runTest
@@ -87,7 +86,7 @@ class PreRunStartRequestFactoryTest {
         }
         val selected =
             com.learnrun.core.domain.prerun.model
-                .RunModeSummary(RunMode.PHONE, null, true, true)
+                .RunModeSummary(RunMode.PHONE, null, true)
         assertTrue(factory.create(draft, state.copy(runModeSummary = selected), profile) is DomainResult.Failure)
     }
 
@@ -157,7 +156,7 @@ class PreRunStartRequestFactoryTest {
     }
 
     @Test
-    fun `측정은 매퍼 목표만 쓰고 체크인 선택과 인터벌 입력을 전달하지 않는다`() {
+    fun `측정은 매퍼 목표만 쓰고 체크인 선택을 전달하지 않는다`() {
         val assessment = AssessmentPlanFactory.create(profile, null).getOrNull()!!
         val measurementDraft = draft.copy(mode = PreRunMode.ASSESSMENT, assessmentType = assessment.type, pain = null, fatigue = null)
         val request =
@@ -167,7 +166,6 @@ class PreRunStartRequestFactoryTest {
                     state.copy(
                         screenMode = PreRunScreenMode.ASSESSMENT,
                         assessmentPlan = assessment,
-                        intervalPlan = IntervalSamples.plan(IntervalSamples.USER_A),
                     ),
                     profile,
                 ).getOrNull()!!
@@ -204,16 +202,6 @@ class PreRunStartRequestFactoryTest {
                 ) is DomainResult.Failure,
             )
         }
-    }
-
-    @Test
-    fun `인터벌은 화면에 보인 구성을 그대로 전달하고 구성이 없으면 거절한다`() {
-        val interval = IntervalSamples.plan(IntervalSamples.USER_A)
-        val intervalState = state.copy(selection = RunSelection(RunSlotKind.INTERVAL), intervalPlan = interval)
-        val request = factory.create(draft, intervalState, profile).getOrNull()!!
-        assertEquals(RunKind.INTERVAL, request.start.kind)
-        assertSame(interval, request.policyInput)
-        assertTrue(factory.create(draft, intervalState.copy(intervalPlan = null), profile) is DomainResult.Failure)
     }
 
     @Test

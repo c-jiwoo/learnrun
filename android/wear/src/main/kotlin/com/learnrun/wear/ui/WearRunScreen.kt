@@ -261,21 +261,8 @@ private fun Running(
     ) {
         if (paused) {
             WearSymbol(R.drawable.ic_wear_pause, WearScreenTokens.warning)
-            WearLabel(
-                stringResource(
-                    if (snapshot.pauseKind ==
-                        PauseKind.AUTO
-                    ) {
-                        R.string.run_auto_paused
-                    } else {
-                        R.string.run_pause
-                    },
-                ),
-                WearScreenTokens.title,
-                WearScreenTokens.text,
-            )
+            WearLabel(stringResource(R.string.run_pause), WearScreenTokens.title, WearScreenTokens.text)
             WearLabel(formatElapsed(snapshot.elapsedMs), WearScreenTokens.goal, WearScreenTokens.disabled)
-            if (snapshot.pauseKind == PauseKind.AUTO) WearLabel(stringResource(R.string.run_auto_resume_hint))
         } else {
             val remaining = if (durationAxis) snapshot.remainingMs else null
             WearLabel(stringResource(if (remaining != null) R.string.run_remaining_label else R.string.run_elapsed_label))

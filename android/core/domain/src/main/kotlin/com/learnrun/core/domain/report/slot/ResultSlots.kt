@@ -1,9 +1,6 @@
 package com.learnrun.core.domain.report.slot
 
 import com.learnrun.core.domain.model.Id
-import com.learnrun.core.domain.model.run.Interval
-import com.learnrun.core.domain.model.run.IntervalKind
-import com.learnrun.core.domain.model.run.IntervalSummary
 import com.learnrun.core.domain.port.ReportSections
 
 // 009 결과 화면 자리 모델(contracts/screen-slots.md 1.0.0). 다른 스펙은 이 모델만 넘기고 배치·순서는 009가 정한다.
@@ -11,7 +8,6 @@ import com.learnrun.core.domain.port.ReportSections
 
 /** 다른 스펙이 내용을 채우는 자리. */
 enum class ResultSlot {
-    INTERVAL,
     FATIGUE,
     AI_FEEDBACK,
     XP,
@@ -19,28 +15,6 @@ enum class ResultSlot {
 
 /** 자리 모델 표지. 결과 화면과 011 상세가 같은 모델을 그린다. */
 interface SlotModel
-
-/**
- * 007 인터벌 결과(`INTERVAL`). 판정 줄은 [passed]와 [fastAverageAchievement](내림 정수 %)만 쓰고, 구간별 값은 이 자리에서만 보인다.
- * 007 화면(`IntervalResultSection`)이 그대로 그릴 수 있게 저장된 [intervals]·[summary]도 같이 둔다.
- */
-data class IntervalSectionModel(
-    val segments: List<IntervalBar>,
-    val fastAverageAchievement: Double?,
-    val recoveryAverageAchievement: Double?,
-    val passed: Boolean?,
-    val adjustments: List<String>,
-    val intervals: List<Interval>,
-    val summary: IntervalSummary,
-) : SlotModel
-
-/** 인터벌 구간 하나. [achievement]는 0~1 달성률이다. */
-data class IntervalBar(
-    val index: Int,
-    val kind: IntervalKind,
-    val achievement: Double?,
-    val excluded: Boolean,
-)
 
 /** 010 AI 한 줄 피드백 자리 상태. CONSENT_OFF는 설정 안내이며 HIDDEN·EXPIRED는 블록을 그리지 않는다. */
 enum class AiFeedbackState {

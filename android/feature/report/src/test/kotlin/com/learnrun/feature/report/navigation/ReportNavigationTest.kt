@@ -18,7 +18,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-// T016: 결과 화면 route report/{runId}?entry=FINISH|RECORDS|NOTIFICATION(FR-037). 실제 화면은 U1 T045가 붙인다.
+// T016: 결과 화면 route report/{runId}(FR-037). 실제 화면은 U1 T045가 붙인다. 진입 경로 인자는 2026-11-06에 뺐다.
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = android.app.Application::class)
 class ReportNavigationTest {
@@ -26,7 +26,7 @@ class ReportNavigationTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private lateinit var navController: NavHostController
-    private val opened = mutableListOf<Pair<String, ReportEntry>>()
+    private val opened = mutableListOf<String>()
 
     private fun setGraph(withScreen: Boolean) {
         composeRule.setContent {
@@ -35,7 +35,7 @@ class ReportNavigationTest {
                 NavHost(navController = navController, startDestination = START) {
                     composable(START) {}
                     if (withScreen) {
-                        reportGraph(resultScreen = { runId, entry -> LaunchedEffect(runId, entry) { opened += runId to entry } })
+                        reportGraph(resultScreen = { runId -> LaunchedEffect(runId) { opened += runId } })
                     } else {
                         reportGraph()
                     }
@@ -50,30 +50,19 @@ class ReportNavigationTest {
     }
 
     @Test
-    fun `route 문자열은 report·runId·entry 형식이다`() {
-        assertEquals("report/{runId}?entry={entry}", ReportRoutes.RESULT)
-        assertEquals("report/run-1?entry=FINISH", ReportRoutes.result("run-1"))
-        assertEquals("report/run-1?entry=RECORDS", ReportRoutes.result("run-1", ReportEntry.RECORDS))
-        assertEquals("report/run-1?entry=NOTIFICATION", ReportRoutes.result("run-1", ReportEntry.NOTIFICATION))
+    fun `route 문자열은 report·runId 형식이다`() {
+        assertEquals("report/{runId}", ReportRoutes.RESULT)
+        assertEquals("report/run-1", ReportRoutes.result("run-1"))
     }
 
     @Test
-    fun `진입 경로마다 runId와 entry를 화면에 넘긴다`() {
+    fun `runId를 화면에 넘긴다`() {
         setGraph(withScreen = true)
 
-        ReportEntry.entries.forEach { open(ReportRoutes.result("run-1", it)) }
-
-        assertEquals(ReportEntry.entries.map { "run-1" to it }, opened)
-    }
-
-    @Test
-    fun `entry가 없거나 모르는 값이면 종료 진입으로 본다`() {
-        setGraph(withScreen = true)
-
+        open(ReportRoutes.result("run-1"))
         open("report/run-2")
-        open("report/run-3?entry=UNKNOWN")
 
-        assertEquals(listOf("run-2" to ReportEntry.FINISH, "run-3" to ReportEntry.FINISH), opened)
+        assertEquals(listOf("run-1", "run-2"), opened)
     }
 
     @Test
@@ -95,7 +84,7 @@ class ReportNavigationTest {
                 NavHost(navController = navController, startDestination = START) {
                     composable(START) {}
                     reportGraph(
-                        resultScreen = { runId, entry -> LaunchedEffect(runId, entry) { opened += runId to entry } },
+                        resultScreen = { runId -> LaunchedEffect(runId) { opened += runId } },
                         metricsScreen = { runId -> LaunchedEffect(runId) { metrics += runId } },
                     )
                 }
@@ -106,7 +95,7 @@ class ReportNavigationTest {
         open(ReportRoutes.metrics("run-1"))
 
         assertEquals(listOf("run-1"), metrics)
-        assertEquals(emptyList<Pair<String, ReportEntry>>(), opened)
+        assertEquals(emptyList<String>(), opened)
     }
 
     private companion object {

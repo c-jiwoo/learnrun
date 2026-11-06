@@ -30,7 +30,7 @@ class FeedbackConsentNavigationTest {
             LearnRunTheme(darkTheme = false) {
                 LearnRunNavHost(
                     navController = nav,
-                    resultScreen = { _, _, _, _, _, openConsent -> AiFeedbackConsentNotice(openConsent) },
+                    resultScreen = { _, _, _, _, openConsent -> AiFeedbackConsentNotice(openConsent) },
                 )
             }
         }

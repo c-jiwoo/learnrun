@@ -21,7 +21,6 @@ object AssessmentStartMapper {
         plan: AssessmentPlan,
         mode: RunMode,
         phonePosition: PhonePosition?,
-        autoPause: Boolean,
     ): DomainResult<StartRequest> {
         if (mode == RunMode.WATCH) return validationFailure(ValidationCodes.NOT_ALLOWED, "mode")
         if (mode == RunMode.PHONE && phonePosition == null) return validationFailure(ValidationCodes.REQUIRED, "phonePosition")
@@ -42,7 +41,6 @@ object AssessmentStartMapper {
                 phonePosition = if (mode == RunMode.PHONE) phonePosition else null,
                 // 측정은 체크인을 묻지 않는다(FR-007).
                 checkIn = null,
-                autoPause = autoPause,
             ),
         )
     }

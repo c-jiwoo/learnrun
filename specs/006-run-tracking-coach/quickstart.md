@@ -20,7 +20,7 @@
 | `HILL_5PCT_1KM` | 매초 `liveGap` 값, 종료 `gapSplits`와 같은 식 | FR-006 |
 | 종료 저장 실패 주입 | `run_sessions` FINISHING 유지, 재시도 뒤 outbox tracking 1건 | FR-004 |
 | `LONG_RUN_6H` 재생 | 힙 상한 안, 중간 저장 p95 50ms 유지 | plan 성능 목표 |
-| 걷기 4km/h 2분 | 일시정지 0회 | 003 FR-006, 007 Edge Case |
+| 걷기 4km/h 2분 | 일시정지 0회 | 003 FR-006 |
 | 20분 목표, 10분 이동·5분 휴식·10분 이동 | `maxContinuousMovingMs`=10분, `durationGoalAchieved=false`, `completed=false` | FR-038 |
 | 25분 연속 → 휴식 | 달성 뒤 0·달성 표시 유지, `completed=true` 유지 | FR-002, FR-038 |
 | 5km 거리 축, 5.01km 종료 | `completed=true`, 남은 거리 표시 | US1-3, FR-039 |
@@ -29,12 +29,12 @@
 | `SPRINT_THEN_EASY` 첫 1km | `pace.first_km` 1회, 008 `fatigue.overload` fake 요청 시 `pace.first_km_overload` | US3-1, FR-019 |
 | 빠름 10초 → 범위 안 10초 | `pace.fast` → `pace.in_range`, 각각 판정 확정 후 5초 안 | US3-3·5, SC-003 |
 | 느림 30초 유지 | 게이지 "느림", 음성 요청 0건 | US3-8, FR-018 |
-| 007 전환 재생 중 `pace.fast` 확정, 8초 뒤 전환 끝 | `pace.fast`는 `Skipped(EXPIRED)`. 같은 상황에서 4초 뒤 범위 안으로 돌아오면 `Skipped(STALE)` | FR-020 |
+| 008 안내 재생 중 `pace.fast` 확정, 8초 뒤 안내 끝 | `pace.fast`는 `Skipped(EXPIRED)`. 같은 상황에서 4초 뒤 범위 안으로 돌아오면 `Skipped(STALE)` | FR-020 |
 | 1km 구간 안내가 008 안내 뒤로 밀림 | 재생 직전 남은 시간으로 다시 만든 문장 재생 | FR-020 |
 | 25분 목표 달성 뒤 10분 더 달림 | `goal.completed` 1회 뒤 `pace.*`·`split.km` 요청 0건, `goalCompletedAt`=25분 지점 | FR-025 |
 | 빠름 상태 90초 유지 | `pace.fast` 2회, 간격 60초 이상 | US3-6, FR-020 |
 | `SWAY_1MIN` | `pace.sway` 1회, 문구 "페이스를 고르게 가요" | US3-4 |
-| 007·008·006 요청을 같은 tick에 주입 | 재생 순서 구간 전환 → 008 → 페이스 | Edge Case, 007 FR-013 |
+| 008·006 요청을 같은 tick에 주입 | 재생 순서 008 → 페이스 | Edge Case |
 | `WEST_WIND_6MPS` 서쪽 100m / 동쪽 | 안내 1회·`HEADWIND` 구간 / 안내 없음·구간 닫힘 | US6-1·2 |
 | 맞바람 4분 지속 | 안내 1회(3분 안 반복 없음), 3분 뒤 다시 1회 | US6-3 |
 | 날씨 빈 기록 | 맞바람 계산 안 함 | US6-4 |
@@ -54,7 +54,7 @@
 6. 달리는 중 설정에서 위치 권한 회수 → 앱 재실행 시 묻지 않고 종료, `PERMISSION_REVOKED`. 빠른 설정에서 위치 끔 → "위치를 잃어 기록을 멈췄어요", `LOCATION_OFF`(FR-008).
 7. 동작·피트니스 권한 거절 후 시작 → "케이던스는 기록되지 않아요" 1회, `cadenceSamples=[]`, 기록 정상(US2-3).
 8. `adb shell dumpsys deviceidle force-idle` 상태로 10분 → 위치 점 간격 1초 유지.
-9. `adb shell dumpsys battery set level 14` → 배터리 안내 1회(FR-009). 자동 일시정지 30분 유지(fake clock) → 종료 묻는 알림(US5-4). 30분 더 두면 자동 종료, `endedAt`=일시정지 시작 시각(US5-5).
+9. `adb shell dumpsys battery set level 14` → 배터리 안내 1회(FR-009). 직접 일시정지 30분 유지(fake clock) → 종료 묻는 알림(US5-4). 30분 더 두면 자동 종료, `endedAt`=일시정지 시작 시각(US5-5).
 10. 측정 모드, 안전 상한을 debug 값 1분으로 → 음성 안내 뒤 확인 없이 종료(US1-7, FR-025).
 
 ## 3. 실기기 현장 테스트
@@ -64,7 +64,7 @@
 | 트랙 거리 | 400m 트랙 5바퀴, 화면 끔, 주머니 | 2,000m ±3%, 1km split 2개 저장 | SC-002, US1 독립 테스트 |
 | 화면 끔 60분 | 배터리 100%·최적화 제외 상태로 60분 러닝, 화면 한 번도 켜지 않음, 이어폰 음악 재생 | 위치 점 최대 간격 10초 이하(신호 불량 구간 제외), 기록 끊김 0, 배터리 소모 15% 이하 | SC-001, SC-006 |
 | GPS 끊김 | 지하보도·터널 100m 이상 통과 | `SIGNAL_LOST` 구간, 거리 튐 없음, 지도 경로 끊김 | FR-007 |
-| 신호 대기 | 도심 5km, 신호 대기 포함 / 신호 없는 5km | 대기마다 자동 일시정지 / 잘못 걸린 일시정지 1회 이하 | SC-004 |
+| 신호 대기 | 도심 5km, 신호 대기 포함 / 신호 없는 5km | 대기마다 `STOPPED_EXCLUDED` 구간 / 잘못 기록된 멈춤 1회 이하(2026-11-06 자동 일시정지 제거로 바꿈) | SC-004 |
 | 케이던스 | 동작 권한 허용 20회 러닝 | 19회 이상(95%) `cadenceValid=true` | SC-005 |
 | 음악 낮추기 | 음악 앱 재생 중 안내 | 안내 동안 음악 작아졌다 돌아옴, 메트로놈도 작아짐 | US3-7, US4-3, FR-021 |
 | 전화 | 달리는 중 전화 받기 | 통화 중 안내 없음(`Skipped(IN_CALL)`), 기록 계속, 통화 뒤 안내 재개 | FR-023 |

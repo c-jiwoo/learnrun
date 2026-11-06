@@ -5,29 +5,26 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.time.Instant
 
-// 음성 안내·메트로놈 요청 계약(contracts/voice-guidance.md). 003·007·008은 요청만 보내고 TTS·오디오 포커스를 다루지 않는다.
+// 음성 안내·메트로놈 요청 계약(contracts/voice-guidance.md). 003·008은 요청만 보내고 TTS·오디오 포커스를 다루지 않는다.
 
 /** 기본 우선순위를 정한다. 작을수록 먼저다. */
 enum class GuidanceSource(
     val defaultPriority: Int,
 ) {
     ASSESSMENT(0),
-    INTERVAL(1),
     FATIGUE(2),
     TRACKING(3),
 }
 
 /**
  * 음성 요청. [phraseKey]는 각 spec이 `PhraseSource`로 등록한 키이고, [args]는 문구의 `{이름}` 자리 값이다.
- * [expiresAfterMs]가 null이면 만료 없이 기다린다. 006은 INTERVAL·FATIGUE 요청을 자기 기준(7초·상태 재확인)으로 버리지 않는다(FR-020).
+ * [expiresAfterMs]가 null이면 만료 없이 기다린다. 006은 FATIGUE 요청을 자기 기준(7초·상태 재확인)으로 버리지 않는다(FR-020).
  */
 data class GuidanceRequest(
     val phraseKey: String,
     val source: GuidanceSource,
     val args: Map<String, String> = emptyMap(),
     val priority: Int? = null,
-    // INTERVAL 전환만 true를 쓸 수 있다. 다른 source가 보내면 무시한다.
-    val interruptLower: Boolean = false,
     val expiresAfterMs: Long? = null,
     // 재생 직전에 불러 false면 STALE로 버린다.
     val isStillValid: (() -> Boolean)? = null,

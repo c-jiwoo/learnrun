@@ -26,8 +26,7 @@ import com.learnrun.app.map.RecordedRouteMap
 import com.learnrun.app.navigation.FriendsScreens
 import com.learnrun.app.navigation.LearnRunNavHost
 import com.learnrun.app.navigation.LearnRunOnboardingGraph
-import com.learnrun.app.navigation.ResultSlots
-import com.learnrun.app.navigation.RunPolicySlot
+import com.learnrun.app.records.RecordFatigueCard
 import com.learnrun.app.settings.SettingsSummaryViewModel
 import com.learnrun.app.watch.WatchResultCoordinator
 import com.learnrun.app.watch.WatchSettingsDependencies
@@ -57,6 +56,7 @@ import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.WeeklyRunGuideRepository
 import com.learnrun.core.domain.watch.WatchPrepSender
 import com.learnrun.core.domain.watch.WatchStatusProvider
+import com.learnrun.core.domain.weeklyreport.WeeklyReportRepository
 import com.learnrun.feature.assessment.hud.AssessmentHud
 import com.learnrun.feature.engagement.EngagementSummaryHeaderRoute
 import com.learnrun.feature.engagement.EngagementSummaryViewModel
@@ -70,17 +70,16 @@ import com.learnrun.feature.friends.add.AddFriendRoute
 import com.learnrun.feature.friends.blocks.BlockedPeersRoute
 import com.learnrun.feature.friends.home.FriendsHomeRoute
 import com.learnrun.feature.friends.settings.FriendSettingsRoute
-import com.learnrun.feature.records.RecordsRewardSource
 import com.learnrun.feature.report.ResultRoute
 import com.learnrun.feature.report.ResultScreenSlots
 import com.learnrun.feature.report.UpdatePerceivedExertionUseCase
+import com.learnrun.feature.report.card.RecordCardHost
 import com.learnrun.feature.report.charts.MetricDetailRoute
 import com.learnrun.feature.stage.usecase.MarkLowerStageSuggested
 import com.learnrun.feature.tracking.engine.ActiveRunSessionHolder
 import com.learnrun.feature.tracking.engine.RunSessionControllerImpl
 import com.learnrun.feature.tracking.service.RunNotification
 import com.learnrun.feature.tracking.settings.VoiceGuidanceSettings
-import com.learnrun.feature.tracking.settings.VoiceGuidanceSettingsRoute
 import com.learnrun.feature.tracking.ui.RunRoute
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -158,13 +157,13 @@ class MainActivity : ComponentActivity() {
     lateinit var weightNotices: WeightPaceNoticeRepository
 
     @Inject
+    lateinit var weeklyReports: WeeklyReportRepository
+
+    @Inject
     lateinit var albumCards: com.learnrun.core.domain.report.card.RecordCardRepository
 
     @Inject
     lateinit var resultSeen: Optional<ResultSeenRepository>
-
-    @Inject
-    lateinit var recordsRewards: Optional<RecordsRewardSource>
 
     @Inject
     lateinit var recordsWeekly: WeeklyRunGuideRepository
@@ -254,30 +253,28 @@ class MainActivity : ComponentActivity() {
                                 records = records.orElse(null),
                                 weightRecords = weightRecords,
                                 weightNotices = weightNotices,
+                                weeklyReports = weeklyReports,
                                 distanceMilestones = distanceMilestones,
                                 albumCards = albumCards,
                                 resultSeen = resultSeen.orElse(null),
                                 recordsWeekly = recordsWeekly,
-                                recordsRewards = recordsRewards.orElse(null),
                                 updateRecordRpe = { runId, level -> updateRecordRpe(runId, level) },
                                 runScreen = { onFinished ->
                                     RunRoute(
                                         viewModel = hiltViewModel(),
                                         onFinished = { onFinished(it.toString()) },
-                                        policySlot = { RunPolicySlot(it) },
                                         assessmentSlot = { state, onStop -> AssessmentHud(state = state, onStop = onStop) },
                                     )
                                 },
-                                resultScreen = { _, _, onClose, onOpenAssessment, onOpenDetails, onOpenConsentSettings ->
-                                    // runId·entry는 nav 인자라 hiltViewModel의 SavedStateHandle로 들어간다.
+                                resultScreen = { _, onClose, onOpenAssessment, onOpenDetails, onOpenConsentSettings ->
+                                    // runId는 nav 인자라 hiltViewModel의 SavedStateHandle로 들어간다.
                                     ResultRoute(
                                         viewModel = hiltViewModel(),
                                         onClose = onClose,
                                         onOpenAssessment = onOpenAssessment,
-                                        // 007 인터벌 slot은 ResultSlots(007 T036)에서, "자세히 보기"는 지표 그래프 route(009 T067)로 연결한다.
+                                        // "자세히 보기"는 지표 그래프 route(009 T067)로 연결한다.
                                         slots =
                                             ResultScreenSlots(
-                                                intervalSection = ResultSlots.intervalSection,
                                                 onOpenDetails = onOpenDetails,
                                                 aiFeedbackConsentNotice = {
                                                     AiFeedbackConsentNotice(onOpenConsentSettings)
@@ -290,7 +287,11 @@ class MainActivity : ComponentActivity() {
                                 // 009 지표 그래프. runId는 nav 인자라 hiltViewModel의 SavedStateHandle로 들어간다.
                                 metricsScreen = { _, onBack -> MetricDetailRoute(viewModel = hiltViewModel(), onBack = onBack) },
                                 assessmentRouteMap = { runId, mapModifier -> RecordedRouteMap(runs, runId, mapModifier) },
-                                voiceGuideSettings = { onBack -> VoiceGuidanceSettingsRoute(voiceGuidance, onBack = onBack) },
+                                // 011 기록 상세가 결과 화면과 같이 보이는 경로 지도·피로도·오늘의 한 장(2026-11-06).
+                                detailRouteMap = { runId, mapModifier -> RecordedRouteMap(runs, runId, mapModifier) },
+                                detailFatigue = { runId -> RecordFatigueCard(runs, runId) },
+                                // 상세 nav 항목의 runId 인자가 결과 화면과 같은 이름이라 hiltViewModel이 그 기록의 카드를 만든다.
+                                detailRecordCard = { _, content -> RecordCardHost(viewModel = hiltViewModel(), content = content) },
                                 voiceGuidance = voiceGuidance,
                                 homeTopBar = { HomeEngagementBarRoute(viewModel = hiltViewModel()) },
                                 homeBottomCard = {
@@ -320,7 +321,13 @@ class MainActivity : ComponentActivity() {
                                 featureFlags = featureFlags,
                                 friends =
                                     FriendsScreens(
-                                        home = { onAddFriend -> FriendsHomeRoute(viewModel = hiltViewModel(), onAddFriend = onAddFriend) },
+                                        home = { onAddFriend, onOpenSettings ->
+                                            FriendsHomeRoute(
+                                                viewModel = hiltViewModel(),
+                                                onAddFriend = onAddFriend,
+                                                onOpenSettings = onOpenSettings,
+                                            )
+                                        },
                                         add = { onBack -> AddFriendRoute(viewModel = hiltViewModel(), onBack = onBack) },
                                         settings = { onBack, onOpenBlocks ->
                                             FriendSettingsRoute(viewModel = hiltViewModel(), onBack = onBack, onOpenBlocks = onOpenBlocks)

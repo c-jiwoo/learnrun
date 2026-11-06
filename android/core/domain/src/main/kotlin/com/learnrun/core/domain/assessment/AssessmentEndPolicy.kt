@@ -30,7 +30,7 @@ object AssessmentEndPolicy {
 
         if (live.userRequestedStop) return EndDecision.End(MeasurementEndReason.USER, elapsed, null)
 
-        // 자동 일시정지 설정과 무관하게 멈춘 시각으로 본다. 버틴 시간은 멈춘 시점까지다(FR-006).
+        // 멈춘 시각으로 본다. 버틴 시간은 멈춘 시점까지다(FR-006).
         val stoppedSince = live.stoppedSinceMs
         if (stoppedSince != null && elapsed - stoppedSince >= AssessmentRules.STOP_END_MS) {
             return EndDecision.End(MeasurementEndReason.STOP, stoppedSince, AssessmentPhrases.STOPPED)

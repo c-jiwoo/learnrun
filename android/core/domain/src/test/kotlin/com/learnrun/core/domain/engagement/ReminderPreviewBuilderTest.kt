@@ -52,7 +52,7 @@ class ReminderPreviewBuilderTest {
         val preview =
             ReminderPreviewBuilder.build(
                 ReminderPlan(nextWeek, ReminderBlockedReason.WEEK_DONE),
-                { RunKindOfDay.INTERVAL },
+                { RunKindOfDay.CHALLENGE },
                 { null },
             )!!
 

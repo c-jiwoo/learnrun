@@ -58,11 +58,6 @@ class ShortRunPolicyTest {
     }
 
     @Test
-    fun `인터벌도 같은 기준을 쓴다`() {
-        assertTrue(ShortRunPolicy.shouldHold(RunKind.INTERVAL, ended(400.0, 200_000)))
-    }
-
-    @Test
     fun `진행 중 tracking은 보류 대상이 아니다`() {
         assertFalse(ShortRunPolicy.shouldHold(RunKind.MAINTENANCE, ended(100.0, 30_000).copy(endedAt = null, trackingEndReason = null)))
     }

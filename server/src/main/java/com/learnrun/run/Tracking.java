@@ -24,7 +24,6 @@ public record Tracking(
     @Nullable List<HeartRateSample> heartRateSamples,
     List<FatigueSignal> fatigueSignals,
     List<VoiceLog> voiceLogs,
-    @Nullable List<Interval> intervals,
     @Nullable TrackingEndReason trackingEndReason,
     // 여기부터 1.1.0 선택 필드. 1.0.0 payload에 없으면 빈 목록·null로 읽는다.
     List<TrackSegment> segments,
@@ -32,7 +31,6 @@ public record Tracking(
     @Nullable Instant goalCompletedAt,
     @Nullable Boolean cadenceValid,
     @Nullable String trackingRuleVersion,
-    @Nullable IntervalSummary intervalSummary,
     @Nullable FatigueEvaluation fatigueEvaluation) {
   public Tracking {
     routePoints = RunCollections.copyOrNull(routePoints);
@@ -44,7 +42,6 @@ public record Tracking(
     heartRateSamples = RunCollections.copyOrNull(heartRateSamples);
     fatigueSignals = RunCollections.copyOrNull(fatigueSignals);
     voiceLogs = RunCollections.copyOrNull(voiceLogs);
-    intervals = RunCollections.copyOrNull(intervals);
     segments = RunCollections.copyOrEmpty(segments);
   }
 }

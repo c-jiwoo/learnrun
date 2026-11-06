@@ -31,7 +31,6 @@ import com.learnrun.feature.report.ResultFixtures.ready
 import com.learnrun.feature.report.ResultFixtures.record
 import com.learnrun.feature.report.ResultFixtures.report
 import com.learnrun.feature.report.ResultFixtures.tracking
-import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.sections.ResultSectionTestTags
 import com.learnrun.feature.report.usecase.MilestoneForRun
 import org.junit.Assert.assertEquals
@@ -42,7 +41,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-// T027: 결과 화면 블록 순서(FR-008), 판정 줄 문구, 측정 안 됨, 판정 중, 측정 넘김, 짧은 기록 질문, 인터벌 판정 줄, 경로 블록, 빈 자리.
+// T027: 결과 화면 블록 순서(FR-008), 판정 줄 문구, 측정 안 됨, 판정 중, 측정 넘김, 짧은 기록 질문, 경로 블록, 빈 자리.
 // 같은 내용의 기기 테스트는 androidTest/ResultScreenTest.kt이고, 에뮬레이터가 없어 여기 Robolectric으로 돌린다.
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = android.app.Application::class)
@@ -140,7 +139,7 @@ class ResultScreenTest {
     fun `블록은 판정 줄부터 축하·카드·자세히 보기까지 FR-008 순서다`() {
         show(
             ready(
-                record = ResultFixtures.intervalRecord(),
+                record = ResultFixtures.record(report = ResultFixtures.report(ratio = null, passed = null)),
                 fatigue = fatigue,
                 aiFeedback = AiFeedbackSlot(AiFeedbackState.READY, listOf("후반에도 페이스를 잘 지켰어요."), null),
                 xp = XpBadge(30),
@@ -149,7 +148,7 @@ class ResultScreenTest {
             fullSlots,
         )
 
-        // 인터벌 기록이라 판정 그래프(FR-041)는 없다. 판정 그래프 순서는 PaceJudgementScreenTest가 본다.
+        // 판정 값이 없는 기록이라 판정 그래프(FR-041)는 없다. 판정 그래프 순서는 PaceJudgementScreenTest가 본다.
         assertOrder(ResultBlock.entries - ResultBlock.PACE_FLOW)
         // XP 자리는 판정 줄 안에 있다.
         val header = composeRule.onNodeWithTag(ResultTestTags.block(ResultBlock.HEADER)).getUnclippedBoundsInRoot()
@@ -221,7 +220,7 @@ class ResultScreenTest {
                 tracking = tracking(distanceMeters = 300.0, movingMs = 120_000, completed = false),
                 report = report(ratio = null, cv = null, passed = null),
             )
-        show(ready(short, held = false, entry = ReportEntry.FINISH))
+        show(ready(short, held = false))
 
         composeRule.onAllNodesWithText("저장할까요?").assertCountEquals(0)
         composeRule.onNodeWithText("짧은 기록이라 판정하지 않았어요.").assertExists()
@@ -248,29 +247,11 @@ class ResultScreenTest {
         )
 
     @Test
-    fun `워치만 짧은 기록은 결과 알림 진입에서 같은 질문을 보인다`() {
-        show(ready(watchShort, held = false, entry = ReportEntry.NOTIFICATION))
-
-        composeRule.onNodeWithText("저장할까요?").assertExists()
-    }
-
-    @Test
     fun `워치만 짧은 기록은 버리기 뒤에도 지우지 않고 판정 없이 보관 문구를 보인다`() {
-        show(ready(watchShort, held = false, entry = ReportEntry.NOTIFICATION, answer = ShortRunAnswer.DISCARD_KEPT))
+        show(ready(watchShort, held = false, answer = ShortRunAnswer.DISCARD_KEPT))
 
         composeRule.onAllNodesWithText("저장할까요?").assertCountEquals(0)
         composeRule.onNodeWithText("판정 없이 보관", substring = true).assertExists()
-    }
-
-    @Test
-    fun `인터벌 판정 줄은 통과와 빠른 구간 평균 달성률만 보인다`() {
-        show(ready(ResultFixtures.intervalRecord(fastAverage = 0.82, cv = 0.0817)))
-
-        composeRule.onNodeWithText("통과").assertExists()
-        composeRule.onNodeWithText("빠른 구간 평균 달성률 82% · 기준 70%").assertExists()
-        composeRule.onAllNodes(hasText("목표 페이스를 지킨 시간", substring = true)).assertCountEquals(0)
-        composeRule.onAllNodesWithText("구간 페이스 고르기").assertCountEquals(0)
-        composeRule.onNodeWithTag(ResultSectionTestTags.INTERVAL).assertExists()
     }
 
     @Test
@@ -289,7 +270,6 @@ class ResultScreenTest {
             listOf(ResultBlock.HEADER, ResultBlock.ROUTE, ResultBlock.SUMMARY, ResultBlock.IMPROVEMENT, ResultBlock.PERCEIVED_EXERTION),
         )
         listOf(
-            ResultBlock.INTERVAL,
             ResultBlock.FATIGUE,
             ResultBlock.RECOMMENDATION,
             ResultBlock.AI_FEEDBACK,

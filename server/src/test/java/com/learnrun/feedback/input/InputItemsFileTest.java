@@ -33,22 +33,16 @@ class InputItemsFileTest {
   }
 
   @Test
-  void 인터벌_다섯_항목은_001_동의_문구_1_1_0에_반영돼_대기_묶음이_없다() throws Exception {
+  void 동의_문구_1_1_0에_맞춰_대기_묶음이_없고_인터벌_항목은_보내지_않는다() throws Exception {
     JsonNode file = read();
     Set<String> keys = new LinkedHashSet<>();
     file.get("items").forEach(item -> keys.add(item.get("key").asText()));
 
-    // S15P31E104-279: AI_FEEDBACK 1.1.0(V36)이 인터벌 결과를 보내는 항목으로 적었으므로 대기 묶음을 지웠다(010 FR-008).
+    // S15P31E104-279: AI_FEEDBACK 1.1.0(V36)에 맞춰 대기 묶음을 지웠다(010 FR-008).
+    // 인터벌 러닝 제거(2026-11-05)로 인터벌 항목은 뺐다. 동의한 항목보다 적게 보내므로 동의 문구는 그대로 둔다.
     assertEquals("1.1.0", file.get("consentTextVersion").asText());
     assertTrue(file.path("pendingConsentUpdate").isMissingNode());
-    assertTrue(
-        keys.containsAll(
-            Set.of(
-                "intervalFastAverageRatio",
-                "intervalPassed",
-                "intervalFinishedSegments",
-                "intervalPlannedSegments",
-                "intervalCompleted")));
+    assertTrue(keys.stream().noneMatch(key -> key.startsWith("interval")));
   }
 
   private static JsonNode read() throws Exception {

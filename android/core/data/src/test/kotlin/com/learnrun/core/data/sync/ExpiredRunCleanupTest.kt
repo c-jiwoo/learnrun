@@ -150,7 +150,7 @@ class ExpiredRunCleanupTest {
     @Test
     fun `종료된 run은 expiredAt이 와도 지우지 않는다`() =
         runTest {
-            val run = RunFixtures.fullIntervalRun(RunFixtures.runId(1))
+            val run = RunFixtures.fullRun(RunFixtures.runId(1))
 
             pull(run.toServerDto(expiredAt = expiredAt))
 
@@ -201,7 +201,6 @@ class ExpiredRunCleanupTest {
             state = RunSessionState.RUNNING,
             pauseKind = null,
             pausedAt = null,
-            autoPauseEnabled = true,
             startedAt = RunFixtures.START,
             startElapsedNanos = 0,
             bootCount = 1,

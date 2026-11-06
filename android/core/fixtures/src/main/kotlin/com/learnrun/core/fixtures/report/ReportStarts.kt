@@ -56,7 +56,6 @@ object ReportStarts {
             weightSource = weightSource,
             aiConsentId = null,
             trainingConsentId = null,
-            autoPause = true,
         )
     }
 

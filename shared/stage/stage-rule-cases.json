@@ -16,7 +16,7 @@
     "inputEvents": "케이스별 독립된 입력 배열. 배열 순서대로 적용하며 다른 케이스의 상태를 이어 쓰지 않는다.",
     "createLadder": "첫 이벤트. LadderCalculator.create의 수치 입력(axis, targetDistanceMeters, firstGoal, firstPace, firstStageNumber)만 담는다. 식별자·근거·시각·서버 메타데이터는 이 계산 케이스의 비교 대상이 아니다.",
     "stepAt": "같은 케이스에서 만든 사다리의 stageNumber를 조회한다. 상태 변경이나 승급 이벤트가 아니다.",
-    "planWeek": "주간 배치 케이스의 첫 이벤트. weeklyFrequency는 2~5회다. 인터벌은 기본 배치하지 않는다.",
+    "planWeek": "주간 배치 케이스의 첫 이벤트. weeklyFrequency는 2~5회다.",
     "nextRun": "planWeek 뒤에 오며 완료 수 completedRuns로 다음 회차를 조회한다. 각 조회는 독립적이며 앞 조회의 상태를 이어 쓰지 않는다.",
     "weeklyExpected": "slotKinds는 주간 빈도 길이의 기본 배치다. nextRuns는 nextRun 이벤트 순서대로 nextSlotIndex와 defaultKind를 비교한다. N을 넘긴 추가 회차의 기본 종류는 MAINTENANCE다.",
     "expected": "명시한 필드만 비교한다. maxStageNumber는 생성한 사다리의 최고 단계이며 steps는 stepAt 이벤트 순서에 대응하는 LadderStep 또는 null이다. null은 사다리 범위를 벗어난 조회다. rejected=true는 createLadder 입력 자체가 허용되지 않아 생성이 거절돼야 하는 경우다.",
@@ -724,7 +724,7 @@
     },
     {
       "id": "weekly-plan-3-runs",
-      "description": "주 3회 기본 배치는 유지/유지/도전이며 인터벌을 자동 배치하지 않는다. 인터벌 선택·취소로 다른 회차의 기본 종류를 바꾸지 않는다(FR-022). 추가 회차는 기록 유지이며 다음 회차는 완료 수에 1을 더한다.",
+      "description": "주 3회 기본 배치는 유지/유지/도전이다. 추가 회차는 기록 유지이며 다음 회차는 완료 수에 1을 더한다.",
       "fr": [
         "FR-002",
         "FR-022"
@@ -3050,8 +3050,7 @@
               "paceRange": {
                 "fastSecPerKm": 345,
                 "slowSecPerKm": 375
-              },
-              "intervalStyle": null
+              }
             },
             "maxStageNumber": 30
           },
@@ -3070,8 +3069,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "kind": "MAINTENANCE",
@@ -3088,8 +3086,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "kind": "MAINTENANCE",
@@ -3106,8 +3103,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "kind": "CHALLENGE",
@@ -3127,8 +3123,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "error": "SELECTION_STALE"
@@ -3231,8 +3226,7 @@
               "paceRange": {
                 "fastSecPerKm": 345,
                 "slowSecPerKm": 375
-              },
-              "intervalStyle": null
+              }
             },
             "maxStageNumber": 30
           },
@@ -3251,8 +3245,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "kind": "MAINTENANCE",
@@ -3269,8 +3262,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "kind": "MAINTENANCE",
@@ -3287,8 +3279,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "kind": "CHALLENGE",
@@ -3308,8 +3299,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "error": "SELECTION_STALE"
@@ -3414,8 +3404,7 @@
               "paceRange": {
                 "fastSecPerKm": 357,
                 "slowSecPerKm": 387
-              },
-              "intervalStyle": null
+              }
             },
             "maxStageNumber": 30
           },
@@ -3435,8 +3424,7 @@
             "paceRange": {
               "fastSecPerKm": 357,
               "slowSecPerKm": 387
-            },
-            "intervalStyle": null
+            }
           },
           {
             "kind": "MAINTENANCE",
@@ -3454,8 +3442,7 @@
             "paceRange": {
               "fastSecPerKm": 417,
               "slowSecPerKm": 447
-            },
-            "intervalStyle": null
+            }
           },
           {
             "kind": "MAINTENANCE",
@@ -3473,8 +3460,7 @@
             "paceRange": {
               "fastSecPerKm": 369,
               "slowSecPerKm": 399
-            },
-            "intervalStyle": null
+            }
           },
           {
             "kind": "CHALLENGE",
@@ -3496,8 +3482,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "error": "SELECTION_STALE"
@@ -3600,8 +3585,7 @@
               "paceRange": {
                 "fastSecPerKm": 345,
                 "slowSecPerKm": 375
-              },
-              "intervalStyle": null
+              }
             },
             "maxStageNumber": 60
           },
@@ -3620,8 +3604,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "kind": "MAINTENANCE",
@@ -3638,8 +3621,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "kind": "MAINTENANCE",
@@ -3656,8 +3638,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "kind": "CHALLENGE",
@@ -3677,8 +3658,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "error": "SELECTION_STALE"
@@ -3766,8 +3746,7 @@
               "paceRange": {
                 "fastSecPerKm": 345,
                 "slowSecPerKm": 375
-              },
-              "intervalStyle": null
+              }
             },
             "maxStageNumber": 60
           },
@@ -3786,8 +3765,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "kind": "CHALLENGE",
@@ -3807,8 +3785,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "error": "SELECTION_STALE"
@@ -3911,8 +3888,7 @@
               "paceRange": {
                 "fastSecPerKm": 345,
                 "slowSecPerKm": 375
-              },
-              "intervalStyle": null
+              }
             },
             "maxStageNumber": 60
           },
@@ -3931,8 +3907,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "kind": "MAINTENANCE",
@@ -3949,8 +3924,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "kind": "MAINTENANCE",
@@ -3967,8 +3941,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "kind": "CHALLENGE",
@@ -3988,8 +3961,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "error": "SELECTION_STALE"
@@ -4077,8 +4049,7 @@
               "paceRange": {
                 "fastSecPerKm": 345,
                 "slowSecPerKm": 375
-              },
-              "intervalStyle": null
+              }
             },
             "maxStageNumber": 60
           },
@@ -4097,8 +4068,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "kind": "CHALLENGE",
@@ -4118,8 +4088,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "error": "SELECTION_STALE"
@@ -4224,8 +4193,7 @@
               "paceRange": {
                 "fastSecPerKm": 357,
                 "slowSecPerKm": 387
-              },
-              "intervalStyle": null
+              }
             },
             "maxStageNumber": 60
           },
@@ -4245,8 +4213,7 @@
             "paceRange": {
               "fastSecPerKm": 357,
               "slowSecPerKm": 387
-            },
-            "intervalStyle": null
+            }
           },
           {
             "kind": "MAINTENANCE",
@@ -4264,8 +4231,7 @@
             "paceRange": {
               "fastSecPerKm": 417,
               "slowSecPerKm": 447
-            },
-            "intervalStyle": null
+            }
           },
           {
             "kind": "MAINTENANCE",
@@ -4283,8 +4249,7 @@
             "paceRange": {
               "fastSecPerKm": 369,
               "slowSecPerKm": 399
-            },
-            "intervalStyle": null
+            }
           },
           {
             "kind": "CHALLENGE",
@@ -4306,8 +4271,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "error": "SELECTION_STALE"
@@ -4397,8 +4361,7 @@
               "paceRange": {
                 "fastSecPerKm": 417,
                 "slowSecPerKm": 447
-              },
-              "intervalStyle": null
+              }
             },
             "maxStageNumber": 60
           },
@@ -4418,8 +4381,7 @@
             "paceRange": {
               "fastSecPerKm": 417,
               "slowSecPerKm": 447
-            },
-            "intervalStyle": null
+            }
           },
           {
             "kind": "CHALLENGE",
@@ -4441,8 +4403,7 @@
             "paceRange": {
               "fastSecPerKm": 405,
               "slowSecPerKm": 435
-            },
-            "intervalStyle": null
+            }
           },
           {
             "error": "SELECTION_STALE"
@@ -4530,8 +4491,7 @@
               "paceRange": {
                 "fastSecPerKm": 345,
                 "slowSecPerKm": 375
-              },
-              "intervalStyle": null
+              }
             },
             "maxStageNumber": 30
           },
@@ -4550,8 +4510,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "kind": "CHALLENGE",
@@ -4571,8 +4530,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "error": "SELECTION_STALE"
@@ -4667,8 +4625,7 @@
               "paceRange": {
                 "fastSecPerKm": 345,
                 "slowSecPerKm": 375
-              },
-              "intervalStyle": null
+              }
             },
             "maxStageNumber": 2
           },
@@ -4687,8 +4644,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "kind": "MAINTENANCE",
@@ -4705,8 +4661,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "error": "CHALLENGE_UNAVAILABLE"
@@ -4804,8 +4759,7 @@
               "paceRange": {
                 "fastSecPerKm": 345,
                 "slowSecPerKm": 375
-              },
-              "intervalStyle": null
+              }
             },
             "maxStageNumber": 2
           },
@@ -4824,8 +4778,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "kind": "MAINTENANCE",
@@ -4842,8 +4795,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "error": "CHALLENGE_UNAVAILABLE"
@@ -4943,8 +4895,7 @@
               "paceRange": {
                 "fastSecPerKm": 1,
                 "slowSecPerKm": 15.2
-              },
-              "intervalStyle": null
+              }
             },
             "maxStageNumber": 2
           },
@@ -4964,8 +4915,7 @@
             "paceRange": {
               "fastSecPerKm": 1,
               "slowSecPerKm": 15.2
-            },
-            "intervalStyle": null
+            }
           },
           {
             "kind": "MAINTENANCE",
@@ -4983,8 +4933,7 @@
             "paceRange": {
               "fastSecPerKm": 1,
               "slowSecPerKm": 31
-            },
-            "intervalStyle": null
+            }
           },
           {
             "error": "CHALLENGE_UNAVAILABLE"
@@ -5115,8 +5064,7 @@
               "paceRange": {
                 "fastSecPerKm": 345,
                 "slowSecPerKm": 375
-              },
-              "intervalStyle": null
+              }
             },
             "maxStageNumber": 60
           },
@@ -5135,8 +5083,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "kind": "MAINTENANCE",
@@ -5153,8 +5100,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "kind": "MAINTENANCE",
@@ -5171,8 +5117,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "error": "CHALLENGE_UNAVAILABLE"
@@ -5303,8 +5248,7 @@
               "paceRange": {
                 "fastSecPerKm": 345,
                 "slowSecPerKm": 375
-              },
-              "intervalStyle": null
+              }
             },
             "maxStageNumber": 30
           },
@@ -5323,8 +5267,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "kind": "MAINTENANCE",
@@ -5341,8 +5284,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "kind": "MAINTENANCE",
@@ -5359,8 +5301,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "error": "CHALLENGE_UNAVAILABLE"
@@ -5493,8 +5434,7 @@
               "paceRange": {
                 "fastSecPerKm": 69,
                 "slowSecPerKm": 99
-              },
-              "intervalStyle": null
+              }
             },
             "maxStageNumber": 30
           },
@@ -5514,8 +5454,7 @@
             "paceRange": {
               "fastSecPerKm": 69,
               "slowSecPerKm": 99
-            },
-            "intervalStyle": null
+            }
           },
           {
             "kind": "MAINTENANCE",
@@ -5533,8 +5472,7 @@
             "paceRange": {
               "fastSecPerKm": 417,
               "slowSecPerKm": 447
-            },
-            "intervalStyle": null
+            }
           },
           {
             "kind": "MAINTENANCE",
@@ -5552,8 +5490,7 @@
             "paceRange": {
               "fastSecPerKm": 81,
               "slowSecPerKm": 111
-            },
-            "intervalStyle": null
+            }
           },
           {
             "error": "CHALLENGE_UNAVAILABLE"
@@ -5658,8 +5595,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "kind": "CHALLENGE",
@@ -5679,8 +5615,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "kind": "CHALLENGE",
@@ -5700,8 +5635,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "kind": "CHALLENGE",
@@ -5721,8 +5655,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "error": "SELECTION_STALE"
@@ -5751,8 +5684,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           },
           {
             "kind": "MAINTENANCE",
@@ -5769,8 +5701,7 @@
             "paceRange": {
               "fastSecPerKm": 345,
               "slowSecPerKm": 375
-            },
-            "intervalStyle": null
+            }
           }
         ]
       }

@@ -14,6 +14,7 @@ import androidx.navigation.compose.rememberNavController
 import com.learnrun.app.AppFeatureFlags
 import com.learnrun.app.settings.SettingsItem
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.feature.assessment.AssessmentRoutes
 import com.learnrun.feature.friends.navigation.FriendsRoutes
 import com.learnrun.feature.records.navigation.RecordsDestinations
 import com.learnrun.feature.records.navigation.recordsGraph
@@ -84,14 +85,14 @@ class RecordsNavigationTest {
     }
 
     @Test
-    fun `legacy records entry opens list with reassessment action`() {
+    fun `legacy records entry opens list without reassessment action`() {
         setShell()
 
         navigate(LearnRunRoutes.RECORDS)
 
         assertRoute(RecordsDestinations.LIST)
         assertRecordsSelected()
-        composeRule.onNodeWithTag(NavigationTestTags.RECORDS_REASSESS).assertIsDisplayed()
+        composeRule.onNodeWithText("실력 측정").assertDoesNotExist()
     }
 
     @Test
@@ -110,7 +111,6 @@ class RecordsNavigationTest {
             assertRoute(pattern)
             assertRecordsSelected()
             composeRule.onNodeWithTag(NavigationTestTags.PLACEHOLDER).assertIsDisplayed()
-            composeRule.onNodeWithTag(NavigationTestTags.RECORDS_REASSESS).assertDoesNotExist()
 
             back()
             assertRoute(RecordsDestinations.LIST)
@@ -286,7 +286,7 @@ class RecordsNavigationTest {
         setShell()
         openRecordsTab()
 
-        composeRule.onNodeWithTag(NavigationTestTags.RECORDS_REASSESS).performClick()
+        navigate(AssessmentRoutes.REASSESS)
         composeRule.waitForIdle()
 
         assertRoute(LearnRunRoutes.REASSESSMENT_START)
@@ -294,7 +294,6 @@ class RecordsNavigationTest {
         back()
         assertRoute(RecordsDestinations.LIST)
         assertRecordsSelected()
-        composeRule.onNodeWithTag(NavigationTestTags.RECORDS_REASSESS).assertIsDisplayed()
     }
 
     @Test

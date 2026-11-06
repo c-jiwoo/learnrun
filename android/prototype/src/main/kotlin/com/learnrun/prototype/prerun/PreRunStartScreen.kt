@@ -59,11 +59,10 @@ import com.learnrun.core.domain.prerun.model.RunModeLock
 import com.learnrun.prototype.R
 import com.learnrun.core.designsystem.R as DesignR
 
-private val stageKinds = listOf(RunKind.MAINTENANCE, RunKind.CHALLENGE, RunKind.INTERVAL)
+private val stageKinds = listOf(RunKind.MAINTENANCE, RunKind.CHALLENGE)
 private val runModes = listOf(RunMode.PHONE, RunMode.PHONE_WATCH, RunMode.WATCH)
 private val phonePositions = listOf(PhonePosition.POCKET, PhonePosition.ARMBAND, PhonePosition.HAND)
 
-// 인터벌 색 칸의 면은 구간 색을 옅게 깔고 lip은 구간 색 그대로 둔다.
 private const val SWATCH_FACE_ALPHA = 0.4f
 
 /** 005 시작 화면. 체크인 → 달리기 방식 → 날씨 → GPS 대기 → 시작을 한 화면에 둔다(FR-002). */
@@ -97,28 +96,12 @@ private fun Header(
     state: PreRunStartUiState,
     onBack: () -> Unit,
 ) {
-    val interval = state.interval?.takeIf { state.kind == RunKind.INTERVAL }
     val time = LocalTimeFormatter.current
-    val fastRow = interval?.rows?.firstOrNull { it.segment == IntervalSegment.FAST }
     val (trailingLabel, trailingFast, trailingSlow) =
-        if (fastRow?.paceFastSecPerKm != null) {
-            Triple(stringResource(R.string.prerun_trailing_fast), fastRow.paceFastSecPerKm, fastRow.paceSlowSecPerKm)
-        } else {
-            Triple(stringResource(R.string.prerun_trailing_pace), state.paceFastSecPerKm, state.paceSlowSecPerKm)
-        }
+        Triple(stringResource(R.string.prerun_trailing_pace), state.paceFastSecPerKm, state.paceSlowSecPerKm)
     LearnRunTopBar(
-        title =
-            if (interval != null) {
-                stringResource(R.string.prerun_title_interval, interval.totalMinutes)
-            } else {
-                stringResource(R.string.prerun_title, state.stage, state.goalMinutes)
-            },
-        eyebrow =
-            if (interval != null) {
-                stringResource(R.string.prerun_eyebrow_interval, state.weekRunNumber, state.stage)
-            } else {
-                stringResource(R.string.prerun_eyebrow, state.weekRunNumber, kindLabel(state.kind))
-            },
+        title = stringResource(R.string.prerun_title, state.stage, state.goalMinutes),
+        eyebrow = stringResource(R.string.prerun_eyebrow, state.weekRunNumber, kindLabel(state.kind)),
         onBack = onBack,
         backContentDescription = stringResource(R.string.prerun_back),
         modifier = Modifier.padding(top = LearnRunTheme.spacing.lg),
@@ -298,51 +281,46 @@ private fun TodayRunSection(
         LearnRunSegmented(
             options =
                 stageKinds.map { kind ->
-                    LearnRunSegmentOption(kindLabel(kind), enabled = kind != RunKind.INTERVAL || state.intervalAvailable)
+                    LearnRunSegmentOption(kindLabel(kind))
                 },
             selectedIndex = stageKinds.indexOf(state.kind).takeIf { it >= 0 },
             onSelect = { onAction(PreRunStartAction.SelectKind(stageKinds[it])) },
             style = LearnRunSegmentStyle.PRIMARY,
         )
-        val interval = state.interval
-        if (state.kind == RunKind.INTERVAL && interval != null) {
-            IntervalComposition(interval)
-        } else {
-            Spacer(Modifier.height(LearnRunTheme.spacing.section))
-            InsetRow(
-                label = stringResource(R.string.prerun_stage_label),
-                hint = stringResource(R.string.prerun_stage_hint),
-                background = LearnRunTheme.colors.field,
+        Spacer(Modifier.height(LearnRunTheme.spacing.section))
+        InsetRow(
+            label = stringResource(R.string.prerun_stage_label),
+            hint = stringResource(R.string.prerun_stage_hint),
+            background = LearnRunTheme.colors.field,
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xs),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        painter = painterResource(DesignR.drawable.ic_lucide_lock),
-                        contentDescription = null,
-                        tint = LearnRunTheme.colors.textDisabled,
-                        modifier = Modifier.size(LearnRunTheme.sizes.iconSmall),
-                    )
-                    Text(
-                        stringResource(R.string.prerun_stage_value, state.stage),
-                        style = LearnRunTheme.typography.numberMedium,
-                        color = LearnRunTheme.colors.textPrimary,
-                    )
-                }
-            }
-            Spacer(Modifier.height(LearnRunTheme.spacing.section))
-            InsetRow(
-                label = stringResource(R.string.prerun_pace_label),
-                hint = stringResource(R.string.prerun_pace_hint, state.goalMinutes),
-                background = LearnRunTheme.colors.surfaceTint,
-            ) {
+                Icon(
+                    painter = painterResource(DesignR.drawable.ic_lucide_lock),
+                    contentDescription = null,
+                    tint = LearnRunTheme.colors.textDisabled,
+                    modifier = Modifier.size(LearnRunTheme.sizes.iconSmall),
+                )
                 Text(
-                    stringResource(R.string.prerun_pace_range_spaced, time.pace(state.paceFastSecPerKm), time.pace(state.paceSlowSecPerKm)),
+                    stringResource(R.string.prerun_stage_value, state.stage),
                     style = LearnRunTheme.typography.numberMedium,
-                    color = LearnRunTheme.colors.primaryText,
+                    color = LearnRunTheme.colors.textPrimary,
                 )
             }
+        }
+        Spacer(Modifier.height(LearnRunTheme.spacing.section))
+        InsetRow(
+            label = stringResource(R.string.prerun_pace_label),
+            hint = stringResource(R.string.prerun_pace_hint, state.goalMinutes),
+            background = LearnRunTheme.colors.surfaceTint,
+        ) {
+            Text(
+                stringResource(R.string.prerun_pace_range_spaced, time.pace(state.paceFastSecPerKm), time.pace(state.paceSlowSecPerKm)),
+                style = LearnRunTheme.typography.numberMedium,
+                color = LearnRunTheme.colors.primaryText,
+            )
         }
     }
 }
@@ -373,95 +351,6 @@ private fun InsetRow(
             )
         }
         value()
-    }
-}
-
-@Composable
-private fun ColumnScope.IntervalComposition(interval: IntervalCompositionUi) {
-    val colors = LearnRunTheme.colors
-    val time = LocalTimeFormatter.current
-    Row(Modifier.fillMaxWidth().padding(top = LearnRunTheme.spacing.lg, bottom = LearnRunTheme.spacing.xxs)) {
-        Text(
-            stringResource(R.string.prerun_interval_title),
-            style = LearnRunTheme.typography.label,
-            color = colors.textPrimary,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            stringResource(R.string.prerun_interval_total, interval.totalMinutes),
-            style = LearnRunTheme.typography.caption,
-            color = colors.textSecondary,
-        )
-    }
-    interval.rows.forEach { row ->
-        val (name, swatch) =
-            when (row.segment) {
-                IntervalSegment.WARMUP -> stringResource(R.string.prerun_interval_warmup) to colors.intervalWarmup
-                IntervalSegment.FAST -> stringResource(R.string.prerun_interval_fast) to colors.intervalFast
-                IntervalSegment.EASY -> stringResource(R.string.prerun_interval_easy) to colors.intervalEasy
-                IntervalSegment.COOLDOWN -> stringResource(R.string.prerun_interval_cooldown) to colors.intervalWarmup
-            }
-        val (target, targetColor) =
-            when {
-                row.paceFastSecPerKm != null -> {
-                    stringResource(R.string.prerun_pace_range, time.pace(row.paceFastSecPerKm), time.pace(row.paceSlowSecPerKm)) to
-                        colors.accentText
-                }
-
-                row.segment == IntervalSegment.EASY -> {
-                    stringResource(R.string.prerun_interval_walk_ok) to colors.successText
-                }
-
-                else -> {
-                    stringResource(R.string.prerun_interval_relaxed) to colors.textSecondary
-                }
-            }
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = LearnRunTheme.spacing.sm),
-            horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                Modifier
-                    .size(LearnRunTheme.sizes.swatch)
-                    .clip(LearnRunTheme.shapes.swatch)
-                    .background(swatch)
-                    .padding(bottom = LearnRunTheme.spacing.xxs)
-                    .clip(LearnRunTheme.shapes.swatch)
-                    .background(swatch.copy(alpha = SWATCH_FACE_ALPHA).compositeOver(colors.surface)),
-            )
-            Text(name, style = LearnRunTheme.typography.label, color = colors.textPrimary)
-            Text(
-                text =
-                    if (row.repetitions != null) {
-                        stringResource(R.string.prerun_interval_repeat, row.minutes, row.repetitions)
-                    } else {
-                        stringResource(R.string.prerun_interval_minutes, row.minutes)
-                    },
-                style = LearnRunTheme.typography.bodySmall,
-                color = colors.textStrong,
-                modifier = Modifier.weight(1f),
-            )
-            Text(target, style = LearnRunTheme.typography.labelSmall, color = targetColor)
-        }
-        Box(Modifier.fillMaxWidth().height(Dp.Hairline).background(colors.line))
-    }
-    Column(
-        modifier =
-            Modifier
-                .padding(top = LearnRunTheme.spacing.md)
-                .fillMaxWidth()
-                .clip(LearnRunTheme.shapes.inset)
-                .background(colors.surfaceTint)
-                .padding(horizontal = LearnRunTheme.spacing.section, vertical = LearnRunTheme.spacing.md),
-    ) {
-        Text(stringResource(R.string.prerun_interval_complete_title), style = LearnRunTheme.typography.label, color = colors.primaryText)
-        Text(
-            stringResource(R.string.prerun_interval_complete_detail, interval.workSegments),
-            style = LearnRunTheme.typography.caption,
-            color = colors.textSecondary,
-            modifier = Modifier.padding(top = LearnRunTheme.spacing.xxs),
-        )
     }
 }
 
@@ -595,25 +484,6 @@ private fun MethodSection(
                 modifier = Modifier.padding(top = LearnRunTheme.spacing.sm),
             )
         }
-        Box(
-            Modifier
-                .padding(top = LearnRunTheme.spacing.lg)
-                .fillMaxWidth()
-                .height(Dp.Hairline)
-                .background(colors.line),
-        )
-        Row(Modifier.padding(top = LearnRunTheme.spacing.lg), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.prerun_auto_pause), style = LearnRunTheme.typography.label, color = colors.textPrimary)
-                Text(
-                    stringResource(R.string.prerun_auto_pause_hint),
-                    style = LearnRunTheme.typography.caption,
-                    color = colors.textSecondary,
-                    modifier = Modifier.padding(top = LearnRunTheme.spacing.xxs),
-                )
-            }
-            LearnRunSwitch(checked = state.autoPause, onCheckedChange = { onAction(PreRunStartAction.SetAutoPause(it)) })
-        }
     }
 }
 
@@ -626,7 +496,6 @@ private fun MethodSummary(
         buildList {
             state.runMode?.let { add(modeLabel(it)) }
             if (state.runMode == RunMode.PHONE) state.phonePosition?.let { add(positionLabel(it)) }
-            add(stringResource(if (state.autoPause) R.string.prerun_auto_pause_on else R.string.prerun_auto_pause_off))
         }
     Row(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onExpand),
@@ -683,7 +552,6 @@ private fun StartFooter(
 internal fun kindLabel(kind: RunKind): String =
     stringResource(
         when (kind) {
-            RunKind.INTERVAL -> R.string.prerun_kind_interval
             RunKind.CHALLENGE -> R.string.prerun_kind_challenge
             else -> R.string.prerun_kind_maintenance
         },
@@ -711,7 +579,6 @@ private fun positionLabel(position: PhonePosition): String =
 
 private fun lockPhrase(lock: RunModeLock?): String? =
     when (lock) {
-        RunModeLock.INTERVAL_NEEDS_PHONE -> PreRunPhrases.INTERVAL_NEEDS_PHONE_LOCK
         RunModeLock.ASSESSMENT_NEEDS_PHONE -> PreRunPhrases.ASSESSMENT_NEEDS_PHONE_LOCK
         RunModeLock.WATCH_PERMISSION -> PreRunPhrases.WATCH_PERMISSION_LOCK
         RunModeLock.WATCH_DISCONNECTED -> PreRunPhrases.WATCH_DISCONNECTED_LOCK
@@ -722,12 +589,6 @@ private fun lockPhrase(lock: RunModeLock?): String? =
 @Composable
 private fun PreRunStartChallengePreview() {
     LearnRunTheme { PreRunStartScreen(PreRunSamples.challengeSearching, onAction = {}) }
-}
-
-@Preview(name = "인터벌 · GPS 잡힘 (219:2)", heightDp = 1620)
-@Composable
-private fun PreRunStartIntervalPreview() {
-    LearnRunTheme { PreRunStartScreen(PreRunSamples.intervalReady, onAction = {}) }
 }
 
 @Preview(name = "방식 접힘 · 통증 있음", heightDp = 1300)

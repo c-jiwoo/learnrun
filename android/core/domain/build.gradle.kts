@@ -87,8 +87,6 @@ abstract class GenerateFatigueRulesTask : DefaultTask() {
             "samePhraseMaxCount" to Field("Int"),
             "walkAdviceAfterMs" to Field("Long"),
             "walkAdviceDurationMs" to Field("Long"),
-            "intervalBaselineMs" to Field("Long"),
-            "intervalTransitionExcludeMs" to Field("Long"),
             "frameMs" to Field("Long"),
         )
 
@@ -340,7 +338,7 @@ kotlin.sourceSets.named("main") {
 }
 
 // 012 XP 표 원본(shared/engagement/xp-rules.json)을 검사하고 engagement 패키지에 GeneratedXpRules 객체를 만든다.
-// 사유 다섯 개가 모두 양의 정수인지, 측정 제외 종료 사유가 MeasurementEndReason 값인지 본다. 표를 바꾸면 version도 올린다(012 research R1).
+// 사유 네 개가 모두 양의 정수인지, 측정 제외 종료 사유가 MeasurementEndReason 값인지 본다. 표를 바꾸면 version도 올린다(012 research R1).
 // XpRuleTable(engagement/XpRuleTable.kt)이 이 값을 기본값으로 쓰고, 서버는 같은 파일을 resource로 읽는다.
 abstract class GenerateXpRulesTask : DefaultTask() {
     @get:InputFile
@@ -351,7 +349,7 @@ abstract class GenerateXpRulesTask : DefaultTask() {
     abstract val outputDir: DirectoryProperty
 
     private val reasons =
-        listOf("MAINTENANCE_COMPLETE", "CHALLENGE_COMPLETE", "CHALLENGE_PASS_BONUS", "INTERVAL_COMPLETE", "ASSESSMENT_COMPLETE")
+        listOf("MAINTENANCE_COMPLETE", "CHALLENGE_COMPLETE", "CHALLENGE_PASS_BONUS", "ASSESSMENT_COMPLETE")
     private val endReasons = setOf("USER", "STOP", "GOAL", "SAFETY_LIMIT", "APP_EXIT", "PERMISSION_REVOKED")
 
     @TaskAction

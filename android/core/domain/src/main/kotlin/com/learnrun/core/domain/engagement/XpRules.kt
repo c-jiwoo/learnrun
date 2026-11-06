@@ -26,7 +26,7 @@ data class XpRuleTable(
 }
 
 /**
- * run 하나의 XP(research R2). 완료 여부는 006·007이 저장한 `tracking.completed`와 종류로만 보고 다시 계산하지 않는다.
+ * run 하나의 XP(research R2). 완료 여부는 006이 저장한 `tracking.completed`와 종류로만 보고 다시 계산하지 않는다.
  * 004의 스테이지 인정 여부는 보지 않는다(FR-001). 같은 입력이면 같은 결과이고 서버도 같은 표로 같은 값을 만든다.
  */
 object XpRules {
@@ -58,10 +58,6 @@ object XpRules {
         return when (run.kind) {
             RunKind.MAINTENANCE -> {
                 listOf(line(XpReason.MAINTENANCE_COMPLETE, rules))
-            }
-
-            RunKind.INTERVAL -> {
-                listOf(line(XpReason.INTERVAL_COMPLETE, rules))
             }
 
             RunKind.CHALLENGE -> {

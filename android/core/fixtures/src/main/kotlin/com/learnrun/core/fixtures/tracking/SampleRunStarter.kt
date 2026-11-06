@@ -28,7 +28,6 @@ object SampleRunStarter {
         goal: SampleRunGoal,
         clock: Clock,
         ids: IdGenerator,
-        autoPause: Boolean = true,
     ): RunStartRequest {
         val runId = ids.newId()
         val now = clock.now()
@@ -40,7 +39,6 @@ object SampleRunStarter {
                         RunKind.MAINTENANCE,
                         now,
                         runId,
-                        autoPause,
                         TrackingStarts.TARGET_PACE,
                         RunMode.PHONE,
                         emptyList(),
@@ -53,7 +51,6 @@ object SampleRunStarter {
                         RunKind.MAINTENANCE,
                         now,
                         runId,
-                        autoPause,
                         TrackingStarts.TARGET_PACE,
                         RunMode.PHONE,
                         emptyList(),
@@ -61,7 +58,7 @@ object SampleRunStarter {
                 }
 
                 SampleRunGoal.FIRST_VALID -> {
-                    TrackingStarts.firstAssessment(now, runId, autoPause)
+                    TrackingStarts.firstAssessment(now, runId)
                 }
             }
         // 시작 시각은 RunRepository가 Clock으로 정한다. snapshot의 달력 소속도 기기 시간대로 같은 시각 기준으로 맞춘다.

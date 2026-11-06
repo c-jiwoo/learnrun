@@ -29,7 +29,6 @@ import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.run.WeightSource
 import com.learnrun.core.domain.model.stage.StageState
 import com.learnrun.core.domain.stage.model.ChallengeAvailability
-import com.learnrun.core.domain.stage.model.IntervalStyle
 import com.learnrun.core.domain.stage.model.JudgementContext
 import com.learnrun.core.domain.stage.model.LadderBasis
 import com.learnrun.core.domain.stage.model.LadderSource
@@ -223,7 +222,6 @@ class ChallengeRecommendationIndependenceTest {
             defaultSelection = RunSelection(defaultKind),
             selectableStages = current.firstStageNumber..current.currentStageNumber,
             challenge = challenge,
-            intervalStyle = IntervalStyle.STANDARD,
             maintenance = maintenance,
         )
     }
@@ -283,7 +281,6 @@ class ChallengeRecommendationIndependenceTest {
                         WeightSource.DEFAULT,
                         null,
                         null,
-                        true,
                     ),
                 phonePosition = null,
                 checkIn = CheckIn(runId, false, null, emptyList(), if (fatigued) 5 else 2, startedAt.minusSeconds(30)),

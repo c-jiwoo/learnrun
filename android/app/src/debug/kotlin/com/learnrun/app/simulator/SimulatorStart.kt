@@ -15,9 +15,6 @@ import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.flatMap
 import com.learnrun.core.domain.common.map
 import com.learnrun.core.domain.common.validationFailure
-import com.learnrun.core.domain.interval.HeartRateBasis
-import com.learnrun.core.domain.interval.IntervalPlanInput
-import com.learnrun.core.domain.interval.IntervalPlanner
 import com.learnrun.core.domain.model.Experience
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
@@ -25,7 +22,6 @@ import com.learnrun.core.domain.model.PhonePosition
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.run.CheckInInput
-import com.learnrun.core.domain.model.run.IntervalSource
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.RunStartSnapshot
@@ -93,41 +89,10 @@ object SimulatorStart {
         return dto.toDomain()
     }
 
-    /**
-     * 정책 입력. 인터벌이면 `startCondition.policyInput`의 007 IntervalPlanInput(contracts/interval-plan.md)으로 실제 IntervalPlanner가 구성을 만든다.
-     * 다른 종류는 입력이 없다(null이어야 한다).
-     */
-    fun policyInput(
-        scenario: Scenario,
-        kind: RunKind,
-    ): DomainResult<PolicyInput> {
+    /** 정책 입력. 시나리오 시작 조건에는 정책 입력을 두지 않는다(없거나 null이어야 한다). */
+    fun policyInput(scenario: Scenario): DomainResult<PolicyInput> {
         val element = (scenario.initialData["startCondition"] as? JsonObject)?.get("policyInput")
-        if (kind != RunKind.INTERVAL) {
-            return if (element == null || element is JsonNull) DomainResult.Success(NoPolicyInput) else invalid("policyInput")
-        }
-        val input = element as? JsonObject ?: return invalid("policyInput")
-        val plan =
-            runCatching {
-                IntervalPlanInput(
-                    selectedKind = RunKind.valueOf(input.text("selectedKind")),
-                    source = IntervalSource.valueOf(input.text("source")),
-                    experience = Experience.valueOf(input.text("experience")),
-                    selectedStageNumber = input.number("selectedStageNumber").toInt(),
-                    stageTargetPace =
-                        (input.getValue("stageTargetPace") as JsonObject).let {
-                            PaceRange(fastSecPerKm = it.number("fastSecPerKm"), slowSecPerKm = it.number("slowSecPerKm"))
-                        },
-                    mode = RunMode.valueOf(input.text("mode")),
-                    heartRateBasis =
-                        (input["heartRateBasis"] as? JsonObject)?.let {
-                            HeartRateBasis(
-                                maxHeartRate = it.number("maxHeartRate").toInt(),
-                                estimated = it.getValue("estimated").jsonPrimitive.boolean,
-                            )
-                        },
-                )
-            }.getOrElse { return invalid("policyInput") }
-        return IntervalPlanner.build(plan)
+        return if (element == null || element is JsonNull) DomainResult.Success(NoPolicyInput) else invalid("policyInput")
     }
 
     private fun JsonObject.text(key: String): String = getValue(key).jsonPrimitive.content
@@ -150,7 +115,6 @@ object SimulatorStart {
             mode = record.mode,
             phonePosition = record.phonePosition,
             checkIn = null,
-            autoPause = record.start.autoPause ?: true,
             weather = weather(scenario),
             startSnapshot = record.start.copy(runId = runId),
         )
@@ -173,14 +137,13 @@ object SimulatorStart {
             if (prepared.challengeStageNumber != start.challengeStageNumber) add("challengeStageNumber")
             if (prepared.challengeGoal != start.challengeGoal) add("challengeGoal")
             if (prepared.targetPace != start.targetPace) add("targetPace")
-            if (prepared.autoPause != start.autoPause) add("autoPause")
             prepared.preparedGoalSnapshot?.let { if (it.goal != expected.goalSnapshot.goal) add("goal") }
         }
     }
 
     /**
      * "지금 계정 상태 그대로" 시작 요청(T105, FR-033, research §14). 시나리오 initialData를 복원하지 않고 앱 시작 준비 화면(005)과 같은 경로로 만든다.
-     * ASSESSMENT는 003 측정 계획([profile]·[stage]), MAINTENANCE·CHALLENGE·INTERVAL은 004 오늘 계획([plan])의 현재 단계와
+     * ASSESSMENT는 003 측정 계획([profile]·[stage]), MAINTENANCE·CHALLENGE는 004 오늘 계획([plan])의 현재 단계와
      * 체크인(시나리오 initialData.checkIn, 없으면 통증 없음·피로 3)이다. 운동 방식은 시나리오 시작 조건을 따라 가상 입력과 맞춘다.
      */
     fun currentAccountRequest(
@@ -199,7 +162,7 @@ object SimulatorStart {
             return AssessmentPlanFactory
                 .create(profile, stage)
                 .flatMap { assessment ->
-                    AssessmentStartMapper.toStartRequest(assessment, mode, position, profile.autoPause)
+                    AssessmentStartMapper.toStartRequest(assessment, mode, position)
                 }.map { RunStartRequest(it.copy(weather = weather), NoPolicyInput) }
         }
         val today = plan ?: return validationFailure(ValidationCodes.REQUIRED, "todayPlan")
@@ -209,37 +172,7 @@ object SimulatorStart {
                 is DomainResult.Success -> resolved.value
                 is DomainResult.Failure -> return resolved
             }
-        val policy: PolicyInput =
-            if (kind == RunKind.INTERVAL) {
-                val experience = profile.experience ?: return validationFailure(ValidationCodes.REQUIRED, "experience")
-                val source =
-                    if (today.defaultSelection?.kind ==
-                        RunSlotKind.INTERVAL
-                    ) {
-                        IntervalSource.PLACEMENT
-                    } else {
-                        IntervalSource.USER_SELECTED
-                    }
-                when (
-                    val interval =
-                        IntervalPlanner.build(
-                            IntervalPlanInput(
-                                RunKind.INTERVAL,
-                                source,
-                                experience,
-                                target.selectedStageNumber,
-                                target.paceRange,
-                                mode,
-                                null,
-                            ),
-                        )
-                ) {
-                    is DomainResult.Success -> interval.value
-                    is DomainResult.Failure -> return interval
-                }
-            } else {
-                NoPolicyInput
-            }
+        val policy: PolicyInput = NoPolicyInput
         val start =
             StartRequest(
                 runId = null,
@@ -248,7 +181,6 @@ object SimulatorStart {
                 mode = mode,
                 phonePosition = position,
                 checkIn = checkIn(scenario, now),
-                autoPause = profile.autoPause,
                 weather = weather,
                 selection = selection,
                 preparedPlanVersion = today.version,

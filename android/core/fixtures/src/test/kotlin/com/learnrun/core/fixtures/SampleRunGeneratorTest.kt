@@ -13,7 +13,6 @@ import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.consent.ConsentKind
 import com.learnrun.core.domain.model.consent.ConsentState
 import com.learnrun.core.domain.model.consent.ConsentStatus
-import com.learnrun.core.domain.model.run.IntervalExcludedReason
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
@@ -230,25 +229,7 @@ class SampleRunGeneratorTest {
     }
 
     @Nested
-    inner class IntervalFatigue {
-        @Test
-        fun `INTERVAL은 요약·조정 내역·멈춤 제외 구간을 채운다`() {
-            val run = generate(SampleScenario.INTERVAL).single(RunKind.INTERVAL)
-            val summary = notNull(run.tracking.intervalSummary)
-            assertTrue(summary.adjustments.isNotEmpty())
-            assertEquals(summary.adjustments.size, summary.adjustmentCount)
-            val signalIds = run.tracking.fatigueSignals.map { it.id }
-            summary.adjustments.forEach { assertTrue(it.signalId in signalIds) }
-            assertTrue(run.tracking.segments.any { it.kind == TrackSegmentKind.STOPPED_EXCLUDED })
-            assertTrue(
-                run.tracking.intervals
-                    .orEmpty()
-                    .any { it.excludedReason == IntervalExcludedReason.STOPPED_EXCLUDED },
-            )
-            assertNotNull(run.tracking.fatigueEvaluation)
-            assertNull(run.report?.inRangeTimeRatio)
-        }
-
+    inner class Fatigue {
         @Test
         fun `FATIGUE는 피로 신호와 판정 요약을 남긴다`() {
             val run = generate(SampleScenario.FATIGUE).single(RunKind.MAINTENANCE)
