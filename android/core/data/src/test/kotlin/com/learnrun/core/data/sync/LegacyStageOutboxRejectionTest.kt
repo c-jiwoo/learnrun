@@ -197,6 +197,29 @@ class LegacyStageOutboxRejectionTest {
         }
 
     @Test
+    fun `stageSync에서 start가 거절된 run의 tracking이 409로 남아도 그 run을 선행으로 둔 기반 상태 행과 뒤의 run은 보낸다`() =
+        runTest {
+            coordinator = coordinator(StageSyncHandler(unsupportedStageApi(), account.databases))
+            val (legacy, _) = queueLegacyAndValidStarts()
+            runs.finish(legacyRunId, RepositoryFixtures.finished())
+            val tracking =
+                account.outbox().single { it.entityId == legacyRunId.toString() && it.section == OutboxSections.TRACKING }
+            val measured = insertFoundation(measurementRunId = legacyRunId.value)
+
+            coordinator.syncNow()
+            coordinator.syncNow()
+
+            // start는 422로, 서버에 run이 없어 tracking은 409로 멈춘다. 둘 다 다시 오지 않으므로 기반 상태 행과 다른 run을 보낸다.
+            assertEquals(listOf(measured), server.foundationMutations)
+            assertEquals(setOf(validRunId.value), server.createdRuns)
+            val left = account.outbox().associateBy { it.mutationId }
+            assertEquals(setOf(legacy, tracking.mutationId), left.keys)
+            assertEquals("REJECTED:INVALID_TRANSITION", left.getValue(legacy).lastError)
+            assertEquals(SyncState.CONFLICT, left.getValue(tracking.mutationId).state)
+            assertEquals("CONFLICT:REVISION_CONFLICT", left.getValue(tracking.mutationId).lastError)
+        }
+
+    @Test
     fun `stageSync에서 다시 보낼 기반 상태 행이 5xx로 실패하면 뒤의 기반 상태 행과 run은 기다린다`() =
         runTest {
             coordinator = coordinator(StageSyncHandler(unsupportedStageApi(), account.databases))
@@ -424,6 +447,17 @@ private class LegacyRejectingServer(
                             null,
                             now(),
                             errorDto("INVALID_TRANSITION", details),
+                        )
+                    } else if (item.section != RunSection.START && item.runId !in createdRuns) {
+                        // 서버처럼 start가 저장되지 않은 run의 다른 영역은 409 REVISION_CONFLICT다.
+                        BatchItemResultDto(
+                            item.mutationId,
+                            item.runId,
+                            "CONFLICT",
+                            null,
+                            null,
+                            now(),
+                            errorDto("REVISION_CONFLICT"),
                         )
                     } else {
                         createdRuns += item.runId

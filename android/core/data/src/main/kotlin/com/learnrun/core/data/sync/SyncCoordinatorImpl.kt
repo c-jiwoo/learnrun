@@ -391,9 +391,20 @@ class SyncCoordinatorImpl(
             sendRuns(db, result) { it.entityId in ids && it.section == section }
             if (result.stopped || !opened(db, userId)) return false
             // 거절이 확정된 run 행은 기다려도 오지 않는다. 뒤 행을 보내고 서버 판단에 맡긴다(T238).
+            // start가 거절된 run은 서버에 없어서 tracking·report도 409로 남는다. 이 행들도 다시 오지 않으므로 기다리지 않는다.
+            val headers = db.outboxDao().listHeaders()
+            val rejectedStarts =
+                headers
+                    .filter { it.kind == OutboxKind.RUN && it.section == OutboxSections.START && it.isFinallyRejected() }
+                    .map { it.entityId }
+                    .toSet()
             val waiting =
-                db.outboxDao().listHeaders().any {
-                    it.kind == OutboxKind.RUN && it.entityId in ids && it.section == section && !it.isFinallyRejected()
+                headers.any {
+                    it.kind == OutboxKind.RUN &&
+                        it.entityId in ids &&
+                        it.section == section &&
+                        !it.isFinallyRejected() &&
+                        it.entityId !in rejectedStarts
                 }
             if (waiting) return false
         }
