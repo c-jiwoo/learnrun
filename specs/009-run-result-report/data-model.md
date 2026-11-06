@@ -134,7 +134,7 @@ DEM 조회가 실패하면 행이 없고 고도 그래프는 "없음"이다.
 
 ## 6. 001과의 관계
 
-- 읽기: 시작 조건(`targetPace`, `axis`, `journeyId`·`journeyKind`(1.6.0), `goalSnapshot.goal`, `challengeGoal`, `weightKg`), tracking 영역 전체, 체크인, 004 `judgement`. 결과 수준 안내(FR-044)는 004가 주는 같은 여정의 스테이지 목표 목록을 읽기만 한다.
+- 읽기: 시작 조건(`targetPace`, `axis`, `journeyId`·`journeyKind`(1.6.0), `goalSnapshot.goal`, `challengeGoal`, `weightKg`), tracking 영역 전체, 체크인, 004 `judgement`. 결과 수준 안내(FR-044)는 004 `ResultLevelRule.evaluate`가 계산한 `ResultLevelGuide`를 받아 억제 조건만 거쳐 쓴다. 009는 스테이지 목표 목록과 비교해 결과 수준을 다시 계산하지 않는다.
 - 구간: tracking의 `pauses`, `segments`(`STOPPED_EXCLUDED`·`SIGNAL_LOST`·`APP_GAP`·`HEADWIND`). 멈춤·끊김·맞바람은 006이 기록하고 009는 읽기만 한다.
 - 쓰기: report 영역, `CalorieEstimate`, `TargetDistanceMeasurement`, `FixedTimeDistanceMeasurement`(1.6.0), `run_upload_holds`(해제·버리기. 만들기는 006 종료 저장). `RunRepository.supplementReport`로 쓰고 영역 revision은 001 규칙을 따른다. tracking의 확정 `gapSplits`는 종료 처리에서 한 번만 쓴다(유일한 writer, [contracts/gap-elevation.md](contracts/gap-elevation.md)).
 - 008의 `FatigueEvaluation`(`tracking.fatigueEvaluation`)는 읽기만 하고 다시 계산하지 않는다. `FatigueEvaluation`은 종료 처리에서 008 `FatigueFinalizer.finish(runId)`를 불러 얻는다.

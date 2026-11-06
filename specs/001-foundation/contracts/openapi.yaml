@@ -46,7 +46,9 @@ info:
     FoundationState·FoundationMutation.journeys를 더했다. 스테이지 번호는 여정마다 1~30이고 새 여정은 항상 1에서 시작한다.
     StageAxis RECORD, LadderReservation choice EASIER·KEEP, status RESERVED·KEPT, boundary NEXT_STAGE_RUN은
     이전 기록을 읽기 위해 enum에 남기지만 새로 쓰지 않는다. 1.6.0 서버는 새 행에 이 값을 쓰면 422 INVALID_TRANSITION이다.
-    Axis(프로필 목표 종류)는 바꾸지 않는다. 서버를 먼저 배포한 뒤 앱을 갱신한다.
+    Axis(프로필 목표 종류)는 바꾸지 않는다. 1.6.0 서버와 앱은 같이 배포하고 서버만 먼저 올려 두는 기간은 없다.
+    서버는 배포 첫날부터 위 값을 새 행에서 거절하고, 1.5.0 앱 요청을 위한 예외는 두지 않는다. 이전 규칙으로 스테이지가
+    있던 테스트 계정은 다음 조회 때 004 FR-043으로 첫 여정을 만든다.
 servers:
   - url: https://learn-run.run/api/v1
     description: 개발 서버(EC2)
@@ -586,6 +588,7 @@ components:
         ladderId: {type: [string, 'null'], format: uuid}
         journeyId: {type: [string, 'null'], format: uuid, description: '1.6.0. 시작 당시 여정. 측정은 null.'}
         journeyKind: {type: [string, 'null'], enum: [EXTEND, REDUCE, HOLD, null], description: '1.6.0. 시작 당시 여정 종류. 측정은 null.'}
+        stageRuleVersion: {type: [string, 'null'], description: '1.6.0. 시작 당시 004 스테이지 규칙 버전(예: stage-2.0.0). 1.6.0 앱이 만든 run은 측정 run도 필수, 1.6.0 전 run은 null. 011이 새 거리 고정 기록과 이전 달리는 거리 기록을 가를 때 쓴다.'}
         currentStageNumber: {type: [integer, 'null'], minimum: 1}
         selectedStageNumber: {type: [integer, 'null'], minimum: 1}
         challengeStageNumber: {type: [integer, 'null'], minimum: 1}
@@ -993,6 +996,7 @@ components:
         axis: {$ref: '#/components/schemas/Axis'}
         goal: {anyOf: [{$ref: '#/components/schemas/Goal'}, {type: 'null'}]}
         estimatedTargetTimeMs: {type: [integer, 'null'], minimum: 1, description: '1.1.0. 거리 고정 축(1.6.0 전은 기록 줄이기 축)에서 003이 측정 때 계산한 목표 거리 예상 기록. 011이 읽는다. 그 밖에는 null.'}
+        stageRuleVersion: {type: [string, 'null'], description: '1.6.0. 측정 당시 004 스테이지 규칙 버전. 1.6.0 앱의 새 측정은 필수, 1.6.0 전 측정은 null. 011 성장 그래프의 신·구 축 구분에 쓴다.'}
     LadderReservation:
       type: object
       required: [id, measurementId, axis, goal, recommendedFirstGoal, reason, recommendedPace, choice, selectedFirstGoal, selectedAt, boundary, status, appliedLadderId, startStageNumber, appliedAt, appliedWeek]
@@ -1047,7 +1051,7 @@ components:
         kind: {$ref: '#/components/schemas/JourneyKind'}
         axis: {$ref: '#/components/schemas/StageAxis'}
         fixedGoal: {$ref: '#/components/schemas/Goal'}
-        finalGoal: {anyOf: [{$ref: '#/components/schemas/Goal'}, {type: 'null'}]}
+        finalGoal: {$ref: '#/components/schemas/Goal', description: '이번 여정의 목표(004 journeyGoal과 같음). 최종 목표가 비었으면 칸 규칙으로 만든 마지막 단계 값. null 아님.'}
         ladderId: {$ref: '#/components/schemas/Id'}
         stageCount: {type: integer, minimum: 1, maximum: 30}
         startBasis: {type: string, enum: [MEASUREMENT, PREVIOUS_JOURNEY, GOAL_CHANGE]}

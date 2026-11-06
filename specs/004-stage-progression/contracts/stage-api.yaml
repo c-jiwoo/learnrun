@@ -52,6 +52,9 @@ paths:
         충돌한 여정에서의 승급을 서버 여정의 추가 승급 근거로 사용하지 않는다.
         firstStageNumber는 항상 1이고 journeyIndex는 서버가 아는 직전 여정 + 1과 같아야 한다.
         firstGap·maxStageNumber·journeyGoal과 ruleVersion은 서버 규칙으로 다시 계산해 일치를 확인한다.
+        intermediateGoal이 true면 journeyGoal은 사용자가 고른 값이므로 30단계 안에 닿는 범위인지 확인하고
+        그 값으로 firstGap·maxStageNumber를 다시 푼다. 목표 기록·목표 거리는 세계 기록 기준(research §17) 안이어야 한다.
+        1.6.0 서버와 앱은 같이 배포하므로 배포 첫날부터 ruleVersion stage-1.x 여정 생성과 axis RECORD는 422다.
       requestBody:
         required: true
         content:

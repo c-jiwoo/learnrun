@@ -46,7 +46,7 @@
 | --- | --- |
 | `measurementId` | 기준 유효 측정 |
 | `axis`, `goal` | 추천 계산에 쓴 스테이지 축(`DURATION`=시간 고정 / `DISTANCE`=거리 고정)과 고정값·목표 기록(002 `ProfileStageTarget`). 첫 여정 확정 전 즉시 변경이 있었으면 변경 후 값 |
-| `recommendedFirstGoal`, `reason`, `recommendedPace` | `LadderRecommender` 결과(research R8). 여정 종류(늘리기 / 줄이기 / 버티기)는 004의 여정 규칙이 정한 001 필드에 함께 남긴다 |
+| `recommendedFirstGoal`, `reason`, `recommendedPace` | 004 `JourneyRules.firstJourney`가 계산한 값에 `LadderRecommender`가 이유 한 줄을 붙인 결과(research R8). 003은 다시 계산하지 않는다. 여정 종류(늘리기 / 줄이기 / 버티기)는 004의 여정 규칙이 정한 001 필드에 함께 남긴다 |
 | `choice` | 쓰지 않는다. "시작"을 누르면 `APPLIED`, 그 밖의 결과는 상태로만 구분한다 |
 | `selectedFirstGoal` | `recommendedFirstGoal`과 같다 |
 | `boundary` | 첫 측정·재측정 모두 선택 즉시 적용(`INITIAL_SELECTION`) |
@@ -70,7 +70,7 @@
 
 ## 4. 첫 스테이지 상태 — StageState(001 §4)
 
-첫 여정의 "시작" 트랜잭션에서 001 `StageRepository.selectLadder`가 만든다. `currentStageNumber=1`, `firstStageNumber=1`, `firstStageGoal=maintenanceGoal=recommendedFirstGoal`, `challengeGoal`은 004의 여정 규칙으로 계산한 스테이지 2 목표, `targetPace=recommendedPace`, `axis`는 추천 기록의 스테이지 축, `assessmentId`는 측정 결과 id, `ladderId`는 새 UUID, `weeklyCompletedRuns=0`, `belongingWeek`는 선택 시각이 속한 월요일. 여정의 스테이지 목록 자체는 004 소유다.
+첫 여정의 "시작" 트랜잭션에서 001 `StageRepository.selectLadder`가 만든다. `currentStageNumber=1`, `firstStageNumber=1`, `firstStageGoal=maintenanceGoal=recommendedFirstGoal`, `challengeGoal`은 004의 여정 규칙으로 계산한 스테이지 2 목표, `targetPace=recommendedPace`, `axis`는 추천 기록의 스테이지 축, `assessmentId`는 측정 결과 id, `ladderId`는 새 UUID, `weeklyCompletedRuns=0`, `belongingWeek`는 선택 시각이 속한 월요일. 여정의 스테이지 목록 자체는 004 소유다. 첫 여정 화면에서 중간 목표를 골랐으면(spec FR-024) 003이 그 값을 `selectLadder`에 넘기고 004 `createInitialLadder`가 `StageLadder.journeyGoal`(`intermediateGoal=true`)로 저장한다. 고르지 않아도 되는 경우(30단계 안에 닿음)는 넘기지 않는다.
 
 재측정의 "새 여정 시작"도 같은 방식으로 지금 여정을 끝내고 새 `ladderId`, `currentStageNumber=1`로 바꾼다. 이미 끝난 러닝·XP·연속 기록은 바꾸지 않는다(FR-020).
 
@@ -85,8 +85,8 @@
 | `EndDecision` | `Continue(hud)` / `End(endReason, cutoffAt, cue?)` | `AssessmentEndPolicy` 결과 |
 | `AssessmentHudState` | `elapsedMs`, `distanceMeters`, `currentPaceSecPerKm?`, `remainingToGoal`(거리 또는 시간) 또는 `remainingToSafetyLimitMs`, `segment` | FR-004 화면 표시 |
 | `MeasurementComputation` | `sustainedMs`, `distanceMeters`, `comfortablePaceSecPerKm?`, `endReason`, `valid`, `invalidReason?`, `estimatedTargetTimeMs?`, `longestRunMs?`, `longestRunMeters?` | `MeasurementCalculator` 결과. 같은 run이면 항상 같음. `longestRun*`은 `WALK_RUN`에서 가장 길게 쉬지 않고 달린 달리기 구간(FR-013), 그 밖에는 null |
-| `LadderRecommendation` | `kind`(001 `JourneyKind`: EXTEND 늘리기 / REDUCE 줄이기 / HOLD 버티기), `fixedValue`, `firstGoal`, `reason`, `pace` | 첫 여정·새 여정 화면, 추천 기록 저장. 체감 강도 보정 값과 시작 강도별 값은 없다(2026-11-06) |
-| `ReassessmentOutcome` | `Level(stageNumber)` / `ProposeNewJourney(recommendation: LadderRecommendation)` | 재측정 결과 화면(FR-019). `Level`은 "지금은 ○단계 수준이에요" 안내만 |
+| `LadderRecommendation` | `kind`(001 `JourneyKind`: EXTEND 늘리기 / REDUCE 줄이기 / HOLD 버티기), `fixedValue`, `firstGoal`, `reason`, `pace`, `intermediateOptions: List<Goal>`, `defaultIntermediate: Goal?` | 004 `JourneyPreview`를 그대로 옮기고 `reason`만 003이 붙인다. 첫 여정·새 여정 화면, 추천 기록 저장. `intermediateOptions`는 30단계로 최종 목표에 못 닿을 때만 차 있고 기본 선택은 가장 큰 값이다(spec FR-024). 체감 강도 보정 값과 시작 강도별 값은 없다(2026-11-06) |
+| `ReassessmentOutcome` | `Level(stageNumber)` / `ProposeNewJourney(recommendation: LadderRecommendation)` | 재측정 결과 화면(FR-019). 004 `ReassessmentLevelRule`의 `AtStage(n)` → `Level(n)`, `BelowFirstStage(preview)` → `ProposeNewJourney`(이유 한 줄을 붙인 값)로 옮긴다. 003은 수준을 다시 계산하지 않는다. `Level`은 "지금은 ○단계 수준이에요" 안내만 |
 | `InvalidAdvice` | `streak`, `dominantReason`, `emphasis` | 무효 결과 화면(FR-021) |
 
 ## 6. Room·PostgreSQL 위치 요약

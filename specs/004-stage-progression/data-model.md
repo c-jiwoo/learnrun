@@ -57,6 +57,8 @@
 - `firstStageGoal.axis == axis`. DISTANCE면 `firstStageGoal.distanceMeters == targetDistanceMeters`.
 - GOAL_CHANGE는 실제 `goalChangeReservationId` 또는 `profileChangeId` 중 하나와 근거 run을 가진다. NEXT_JOURNEY는 profileChangeId와 직전 여정의 마지막 단계를 깬 run(긴 휴식 뒤 재측정이면 측정)을 가진다.
 - `appliedProfileGoal`이 있으면 axis가 여정과 같아야 한다.
+- `intermediateGoal = true`면 `journeyGoal`이 같은 1단계에서 30단계 안에 닿는 범위 안이어야 하고(첫 여정은 003 측정 결과 화면, 다음 여정은 다음 목표 정하기에서 사용자가 고른 값), 첫 칸·단계 수는 그 값으로 다시 푼 결과와 같아야 한다(spec FR-010).
+- 목표 기록·목표 거리는 세계 기록 기준(research §17, 남자 세계 기록 6종목과 log(거리) 보간) 안이어야 한다.
 - source와 근거 id 조합이 맞지 않으면 422.
 - 같은 id로 다른 내용을 보내면 409(내용 비교는 id·ruleVersion 제외 전 필드).
 
@@ -147,7 +149,7 @@
 
 ### ResultLevelGuide (값 타입, 저장 안 함)
 
-`ResultLevelRule.evaluate(ladder, state, run)` 결과(spec FR-038). 009 결과 화면이 읽는다.
+`ResultLevelRule.evaluate(ladder, state, run)` 결과(spec FR-038). 004는 저장하지 않는다. 009가 report 확정 마지막 단계에서 004 판정·승급 반영 뒤의 StageState로 호출해 `levelGuidance`·`levelBasis`로 009 report에 저장하고 결과 화면에 보여 준다.
 
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
