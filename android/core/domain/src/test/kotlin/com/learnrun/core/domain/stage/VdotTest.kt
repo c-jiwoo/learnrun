@@ -19,12 +19,12 @@ class VdotTest {
     }
 
     @Test
-    fun `3km 20분의 30분 예상 거리는 4점 42km이고 0점 9를 곱해 10m 내리면 3점 97km다`() {
+    fun `3km 20분의 30분 예상 거리는 4414점 97m이고 0점 9를 곱해 10m 내리면 3점 97km다`() {
         val vdot = Vdot.of(3_000.0, 1_200_000.0)
         val predicted = Vdot.distanceMeters(vdot, durationMs = 1_800_000.0)
 
-        // research §13은 VDOT를 26.32로 반올림한 뒤 환산해 4.42km로 적었다. 반올림 전 값은 4414.97m다.
-        assertEquals(4.42, predicted / 1_000.0, 0.01)
+        // research §13의 4.42km는 4.41km의 오기다. Daniels–Gilbert 식 그대로 풀면 4414.9726m이고 서버도 같은 값을 쓴다.
+        assertEquals(4_414.9726, predicted, 1e-3)
         assertEquals(3_970.0, floor(predicted * 0.9 / 10.0) * 10.0)
     }
 
