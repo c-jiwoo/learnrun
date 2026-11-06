@@ -471,7 +471,7 @@ class RunSelectionPanelTest {
                 },
             challenge =
                 next?.let { ChallengeAvailability.Available(it.stageNumber, it.maintenanceGoal, it.paceRange) }
-                    ?: ChallengeAvailability.MaxStageReached,
+                    ?: ChallengeAvailability.AwaitingNextGoal(longBreak = false),
         )
     }
 
@@ -510,7 +510,7 @@ class RunSelectionPanelTest {
                     goal = top.maintenanceGoal,
                     paceRange = top.paceRange,
                 ),
-            challenge = ChallengeAvailability.MaxStageReached,
+            challenge = ChallengeAvailability.AwaitingNextGoal(longBreak = false),
         )
     }
 

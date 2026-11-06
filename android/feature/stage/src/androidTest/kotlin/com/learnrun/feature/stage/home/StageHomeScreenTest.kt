@@ -268,7 +268,7 @@ class StageHomeScreenTest {
             plan.copy(
                 currentStageNumber = 30,
                 maintenance = requireNotNull(plan.maintenance).copy(currentStageNumber = 30, selectedStageNumber = 30, goal = maximumGoal),
-                challenge = ChallengeAvailability.MaxStageReached,
+                challenge = ChallengeAvailability.AwaitingNextGoal(longBreak = false),
             ),
         )
 
