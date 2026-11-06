@@ -138,6 +138,8 @@ data class RunSessionSnapshot(
     val continuousGoalMs: Long? = null,
     val currentContinuousMs: Long? = null,
     val maxContinuousMs: Long? = null,
+    // 거리를 채워야 완료인 달리기의 목표 거리(FR-039). 시간 축·측정은 null이다. 목표 도달 카드가 쓴다.
+    val goalDistanceMeters: Double? = null,
 )
 
 /** 지난 이벤트를 다시 주지 않는다. 놓치면 안 되는 값은 snapshot에도 있다. */

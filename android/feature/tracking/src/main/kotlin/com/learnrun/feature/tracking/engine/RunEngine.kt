@@ -912,6 +912,7 @@ class RunEngine(
                 continuousGoalMs = tracker.continuousGoalMs,
                 currentContinuousMs = tracker.currentContinuousMs,
                 maxContinuousMs = tracker.maxContinuousMovingMs,
+                goalDistanceMeters = targetDistance,
                 goalCompleted = goalCompletedAt != null,
                 currentSplitIndex = splits.nextIndex,
                 firstKilometer = distanceMeters < config.firstKilometerMeters,

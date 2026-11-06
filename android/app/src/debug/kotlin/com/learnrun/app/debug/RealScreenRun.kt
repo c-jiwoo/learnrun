@@ -65,7 +65,7 @@ private fun ms(
     seconds: Int,
 ) = minutes * MINUTE + seconds * SECOND
 
-// 221: 12분 20초째, 연속 구간 1을 12분 6초 이어 달렸다(남은 9:54).
+// 221: 12분 20초째, 연속 구간 1을 12분 6초 이어 달렸다(남은 9:54). 시안의 연속 목표 22분을 snapshot에 넣는다.
 private val inRange =
     RunSessionSnapshot(
         runId = TrackingStarts.RUN_ID,
@@ -86,6 +86,7 @@ private val inRange =
         cadenceSource = CadenceSource.PHONE,
         heartRateBpm = null,
         remaining = Remaining.Time(ms(9, 54)),
+        continuousGoalMs = 22 * MINUTE,
         goalCompleted = false,
         currentSplitIndex = 1,
         firstKilometer = false,

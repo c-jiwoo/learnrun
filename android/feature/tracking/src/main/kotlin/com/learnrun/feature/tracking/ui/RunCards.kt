@@ -170,17 +170,20 @@ private fun streakRule(
     }
 }
 
-/** 목표를 채운 순간의 카드(006 FR-025). 기록은 끝낼 때까지 이어진다. */
+/**
+ * 목표를 채운 순간의 카드(006 FR-025). 기록은 끝낼 때까지 이어진다.
+ * 연속 조건이 있는 달리기([streak])는 연속 목표 시간을, 거리를 채우는 달리기는 목표 거리를 말한다(FR-038·FR-039).
+ * 연속 조건이 없으면 연속 달성 칸 대신 이동 시간을 보인다.
+ */
 @Composable
 internal fun GoalCard(
     snapshot: RunSessionSnapshot,
     streak: Streak?,
-    values: RunExtras,
 ) {
     val colors = LearnRunTheme.colors
     val typography = LearnRunTheme.typography
     val spacing = LearnRunTheme.spacing
-    val goal = streak?.goalMs ?: values.streakGoalMs
+    val text = goalCardText(snapshot, streak)
     LearnRunCard(
         modifier =
             Modifier
@@ -203,13 +206,13 @@ internal fun GoalCard(
             modifier = Modifier.padding(top = spacing.md),
         )
         Text(
-            text = stringResource(R.string.run_goal_body, minutes(goal)),
+            text = text.body,
             color = colors.textStrong,
             style = typography.body,
             modifier = Modifier.padding(top = spacing.sm),
         )
         Row(modifier = Modifier.fillMaxWidth().padding(top = spacing.lg), horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-            LearnRunStatTile(clock(goal), stringResource(R.string.run_goal_streak), Modifier.weight(1f), highlighted = true)
+            LearnRunStatTile(text.tileValue, text.tileLabel, Modifier.weight(1f), highlighted = true)
             LearnRunStatTile(km(snapshot.distanceMeters), stringResource(R.string.run_distance_km), Modifier.weight(1f))
             LearnRunStatTile(
                 paceText(snapshot.averagePaceSecPerKm) ?: stringResource(R.string.run_no_value),
@@ -227,9 +230,54 @@ internal fun GoalCard(
             Text(text = clock(snapshot.elapsedMs), color = colors.successText, style = typography.numberSmall)
         }
         LearnRunInlineNote(
-            text = stringResource(R.string.run_goal_note, minutes(goal)),
+            text = text.note,
             modifier = Modifier.padding(top = spacing.md),
         )
+    }
+}
+
+private class GoalCardText(
+    val body: String,
+    val tileValue: String,
+    val tileLabel: String,
+    val note: String,
+)
+
+@Composable
+private fun goalCardText(
+    snapshot: RunSessionSnapshot,
+    streak: Streak?,
+): GoalCardText {
+    val goalDistance = snapshot.goalDistanceMeters
+    return when {
+        streak != null -> {
+            val minutes = minutes(streak.goalMs)
+            GoalCardText(
+                body = stringResource(R.string.run_goal_body, minutes),
+                tileValue = clock(streak.goalMs),
+                tileLabel = stringResource(R.string.run_goal_streak),
+                note = stringResource(R.string.run_goal_note, minutes),
+            )
+        }
+
+        goalDistance != null -> {
+            val goalKm = km(goalDistance)
+            GoalCardText(
+                body = stringResource(R.string.run_goal_body_distance, goalKm),
+                tileValue = clock(snapshot.movingMs),
+                tileLabel = stringResource(R.string.run_lost_moving),
+                note = stringResource(R.string.run_goal_note_distance, goalKm),
+            )
+        }
+
+        else -> {
+            GoalCardText(
+                body = stringResource(R.string.run_goal_body_plain),
+                tileValue = clock(snapshot.movingMs),
+                tileLabel = stringResource(R.string.run_lost_moving),
+                note = stringResource(R.string.run_goal_note_plain),
+            )
+        }
     }
 }
 
@@ -423,12 +471,10 @@ internal fun EndConfirmActions(
 internal fun LocationLostCard(
     snapshot: RunSessionSnapshot,
     streak: Streak?,
-    values: RunExtras,
 ) {
     val colors = LearnRunTheme.colors
     val typography = LearnRunTheme.typography
     val spacing = LearnRunTheme.spacing
-    val goal = streak?.goalMs ?: values.streakGoalMs
     val best = streak?.bestMs
     LearnRunCard(
         modifier =
@@ -454,9 +500,9 @@ internal fun LocationLostCard(
             LearnRunStatTile(km(snapshot.distanceMeters), stringResource(R.string.run_distance_km), Modifier.weight(1f))
             if (best != null) LearnRunStatTile(clock(best), stringResource(R.string.run_best_streak), Modifier.weight(1f))
         }
-        if (best != null && best < goal) {
+        if (streak != null && streak.bestMs < streak.goalMs) {
             LearnRunInlineNote(
-                text = stringResource(R.string.run_lost_note, clock(best), minutes(goal)),
+                text = stringResource(R.string.run_lost_note, clock(streak.bestMs), minutes(streak.goalMs)),
                 tone = RunNoteTone.WARNING,
                 modifier = Modifier.padding(top = spacing.md),
             )
