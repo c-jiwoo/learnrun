@@ -394,7 +394,12 @@ class SampleRunGeneratorTest {
             val b = generate(SampleScenario.JOURNEY_SWITCHED, seed = 43)
             assertEquals(2, a.journeys.size)
             assertTrue(a.generatedIds().containsAll(a.journeys.map { it.id }))
-            assertTrue(a.journeys.map { it.id }.intersect(b.journeys.map { it.id }.toSet()).isEmpty())
+            assertTrue(
+                a.journeys
+                    .map { it.id }
+                    .intersect(b.journeys.map { it.id }.toSet())
+                    .isEmpty(),
+            )
             assertEquals(a.journeys, generate(SampleScenario.JOURNEY_SWITCHED, seed = 42).journeys)
         }
 
@@ -421,7 +426,12 @@ class SampleRunGeneratorTest {
             assertEquals(JourneyKind.EXTEND, run.start.journeyKind)
             assertEquals(Axis.DURATION, run.start.axis)
             assertEquals(goal.durationMs, fixed.fixedDurationMs)
-            assertEquals(bundle.journeys.single().fixedGoal.durationMs, fixed.fixedDurationMs)
+            assertEquals(
+                bundle.journeys
+                    .single()
+                    .fixedGoal.durationMs,
+                fixed.fixedDurationMs,
+            )
             assertTrue(fixed.fixedDurationMs <= run.tracking.movingMs)
             assertTrue(fixed.distanceMeters < run.tracking.distanceMeters)
             assertTrue(fixed.distanceMeters >= notNull(goal.distanceMeters))
@@ -459,7 +469,12 @@ class SampleRunGeneratorTest {
             assertNull(run.report?.fixedTimeDistanceMeasurement)
             assertNull(run.tracking.maxContinuousMovingMs)
             assertNull(run.tracking.maxContinuousDistanceMeters)
-            assertEquals(bundle.journeys.single().fixedGoal.distanceMeters, goal.distanceMeters)
+            assertEquals(
+                bundle.journeys
+                    .single()
+                    .fixedGoal.distanceMeters,
+                goal.distanceMeters,
+            )
         }
 
         @Test
