@@ -31,7 +31,9 @@ public record Tracking(
     @Nullable Instant goalCompletedAt,
     @Nullable Boolean cadenceValid,
     @Nullable String trackingRuleVersion,
-    @Nullable FatigueEvaluation fatigueEvaluation) {
+    @Nullable FatigueEvaluation fatigueEvaluation,
+    // 1.6.0 선택 필드. 버티기 여정 거리 고정에서 가장 긴 연속 구간의 거리이고 그 밖에는 null이다.
+    @Nullable Double maxContinuousDistanceMeters) {
   public Tracking {
     routePoints = RunCollections.copyOrNull(routePoints);
     splits = RunCollections.copyOrNull(splits);

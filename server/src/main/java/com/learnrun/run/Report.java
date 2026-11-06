@@ -18,4 +18,6 @@ public record Report(
     @Nullable Double splitPaceCv,
     @Nullable Improvement improvement,
     @Nullable GapSource gapSource,
-    @Nullable ElevationProfile elevationProfile) {}
+    @Nullable ElevationProfile elevationProfile,
+    // 1.6.0 선택 필드. 시간 고정 늘리기 여정에서만 채운다(data-model 8-1절).
+    @Nullable FixedTimeDistanceMeasurement fixedTimeDistanceMeasurement) {}

@@ -137,6 +137,7 @@ public final class StageRegressionFixtures {
         end.minusSeconds(10),
         true,
         "006-1",
+        null,
         null);
   }
 }
