@@ -41,6 +41,9 @@ enum class SampleScenario(
     STAGE_FIRST_JOURNEY_EXTEND("3km/20분 측정·30분 고정·최종 5km → 늘리기 1단계 3.97km, 19단계"),
     STAGE_FIRST_JOURNEY_REDUCE("4km/26분 측정·10km 고정 → 줄이기 1단계 75:59, 2단계 73:31"),
     STAGE_FIRST_JOURNEY_HOLD("1.1km/10분 측정·30분 고정 → 버티기 9분 → 30분, 2단계 9분 37초"),
+    STAGE_FIRST_JOURNEY_INTERMEDIATE("처음 달려요 최장 연속 3분·30분 고정 → 버티기 1단계 2분 42초, 중간 목표 후보 중 가장 큰 값을 여정 목표로"),
+    STAGE_NEXT_JOURNEY("30분 여정 마지막 단계를 5.08km로 통과 → 다음 목표 6km → 2번째 여정 1단계 5.08km"),
+    STAGE_NEXT_GOAL_LONG_BREAK("다음 목표 대기, 마지막 완료 러닝 20일 전(그 뒤 중단한 러닝은 빼고) → 긴 휴식·실력 재기 안내"),
     STAGE_LOWER_SELECTION("현재 6단계에서 5단계 유지 완료 → 현재 6단계 유지·다음 선택은 현재 단계"),
     STAGE_GOAL_CHANGE_IMMEDIATE("시간 고정 30분 6단계(최근 통과 4.35km)에서 거리 고정 5km로 변경 → 새 줄이기 여정 1단계 38:35, 이번 주 완료 수와 기존 기록 유지"),
 

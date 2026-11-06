@@ -13,14 +13,18 @@ import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.LevelGuidance
 import com.learnrun.core.domain.model.run.LevelGuidanceKind
 import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.stage.AssessmentConfiguration
+import com.learnrun.core.domain.model.stage.ContinuousSegment
 import com.learnrun.core.domain.model.stage.JourneyEndReason
 import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.JourneyStartBasis
 import com.learnrun.core.domain.model.stage.LadderReplacementReason
 import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.MeasurementType
+import com.learnrun.core.domain.stage.DefaultJourneyRules
 import com.learnrun.core.domain.stage.JudgementRule
 import com.learnrun.core.domain.stage.LadderCalculator
+import com.learnrun.core.domain.stage.ProfileStageTarget
 import com.learnrun.core.domain.stage.ResultLevelKind
 import com.learnrun.core.domain.stage.ResultLevelRule
 import com.learnrun.core.domain.stage.SelectionPolicy
@@ -45,6 +49,7 @@ import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
@@ -363,7 +368,7 @@ class StageSampleScenariosTest {
                         state.weeklyCompletedRuns,
                     )
                     bundle.stageLadders.forEach { saved ->
-                        if (saved.source == LadderSource.GOAL_CHANGE) {
+                        if (saved.source == LadderSource.GOAL_CHANGE || saved.source == LadderSource.NEXT_JOURNEY) {
                             val history = bundle.ladderReplacements.single { it.newLadderId == saved.id }
                             assertEquals(saved.profileChangeId, history.profileChangeId)
                             assertTrue(bundle.runs.any { it.id == saved.basisRunId && it.judgement.status == JudgementStatus.PASSED })
@@ -609,6 +614,94 @@ class StageSampleScenariosTest {
         assertTrue(
             SelectionPolicy().resolve(state, ladder, RunSelection(RunSlotKind.MAINTENANCE), bundle.profile) is DomainResult.Success,
         )
+    }
+
+    @Test
+    fun `다음 여정 샘플은 30분 여정 마지막 단계를 5점08킬로미터로 깨고 최종 6km 2번째 여정 1단계를 5점08킬로미터로 시작한다`() {
+        val bundle = sample(SampleScenario.STAGE_NEXT_JOURNEY)
+        assertTrue(bundle.validate() is DomainResult.Success, "${bundle.validate().errorOrNull()}")
+        val state = requireNotNull(bundle.stageState)
+        val first = bundle.stageLadders.single { it.source == LadderSource.FIRST_ASSESSMENT }
+        val second = bundle.stageLadders.single { it.source == LadderSource.NEXT_JOURNEY }
+        val ended = bundle.journeys.single { it.endedAt != null }
+        val active = bundle.journeys.single { it.endedAt == null }
+        val history = bundle.ladderReplacements.single()
+        val cleared = bundle.runs.single { it.kind == RunKind.CHALLENGE }
+        assertEquals(first.maxStageNumber, cleared.goalSnapshot.stageNumber)
+        assertEquals(5_000.0, cleared.goalSnapshot.goal?.distanceMeters)
+        assertEquals(5_080.0, cleared.report?.fixedTimeDistanceMeasurement?.distanceMeters)
+        assertEquals(JudgementStatus.PASSED, cleared.judgement.status)
+        assertEquals(ended.id, cleared.start.journeyId)
+        assertEquals(JourneyEndReason.NEXT_JOURNEY, ended.endReason)
+        assertEquals(first.journeyId, ended.id)
+        assertEquals(second.journeyId, active.id)
+        assertEquals(JourneyStartBasis.PREVIOUS_JOURNEY, active.startBasis)
+        assertEquals(ended.id, active.startBasisId)
+        assertEquals(2, second.journeyIndex)
+        assertEquals(Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 5_080.0), second.firstStageGoal)
+        assertEquals(6_000.0, second.finalTargetDistanceMeters)
+        assertEquals(1, state.currentStageNumber)
+        assertEquals(second.id, state.ladderId)
+        assertEquals(active.id, state.journeyId)
+        assertEquals(LadderReplacementReason.NEXT_JOURNEY, history.reason)
+        assertEquals(first.maxStageNumber, history.previousLastStageNumber)
+        assertEquals(1, history.newStartStageNumber)
+        assertEquals(cleared.id, history.referenceRunId)
+        assertEquals(Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 6_000.0), bundle.profile.goal)
+    }
+
+    @Test
+    fun `긴 휴식 샘플은 다음 목표 대기이고 중단한 러닝을 빼면 마지막 완료 러닝이 14일을 넘는다`() {
+        val bundle = sample(SampleScenario.STAGE_NEXT_GOAL_LONG_BREAK)
+        assertTrue(bundle.validate() is DomainResult.Success, "${bundle.validate().errorOrNull()}")
+        val state = requireNotNull(bundle.stageState)
+        val ladder = bundle.stageLadders.single()
+        val cleared = bundle.runs.single { it.kind == RunKind.CHALLENGE }
+        val stopped = bundle.runs.single { it.kind == RunKind.MAINTENANCE }
+        assertEquals(ladder.maxStageNumber, state.currentStageNumber)
+        assertNull(state.challengeGoal)
+        assertTrue(cleared.judgement.promotionApplied)
+        assertTrue(stopped.startedAt.isAfter(cleared.endedAt))
+        assertFalse(stopped.tracking.completed == true)
+        assertFalse(stopped.judgement.stageRunRecognized == true)
+        val lastCompleted =
+            bundle.runs
+                .filter { run ->
+                    if (run.kind == RunKind.ASSESSMENT) {
+                        bundle.measurements.any { it.runId == run.id && it.valid }
+                    } else {
+                        run.tracking.completed == true
+                    }
+                }.maxOf { requireNotNull(it.endedAt) }
+        assertEquals(cleared.endedAt, lastCompleted)
+        assertTrue(Duration.between(lastCompleted, clock.now()) > Duration.ofDays(14))
+        assertTrue(Duration.between(requireNotNull(stopped.endedAt), clock.now()) < Duration.ofDays(14))
+        assertEquals(
+            DomainError.Validation("CHALLENGE_UNAVAILABLE"),
+            SelectionPolicy().resolve(state, ladder, RunSelection(RunSlotKind.CHALLENGE), bundle.profile).errorOrNull(),
+        )
+    }
+
+    @Test
+    fun `처음 달려요 중간 목표 샘플은 버티기 1단계 2분42초와 가장 큰 중간 목표를 담는다`() {
+        val bundle = sample(SampleScenario.STAGE_FIRST_JOURNEY_INTERMEDIATE)
+        assertTrue(bundle.validate() is DomainResult.Success, "${bundle.validate().errorOrNull()}")
+        val ladder = bundle.stageLadders.single()
+        val journey = bundle.journeys.single()
+        val measurement = bundle.measurements.single()
+        assertEquals(AssessmentConfiguration.WALK_RUN, measurement.configuration)
+        val segment = ContinuousSegment(durationMs = 180_000L, distanceMeters = 400.0)
+        val preview = DefaultJourneyRules().firstJourney(measurement, requireNotNull(ProfileStageTarget.of(bundle.profile)), segment)
+        assertEquals(JourneyKind.HOLD, ladder.kind)
+        assertEquals(Goal(Axis.DURATION, durationMs = 162_000), ladder.firstStageGoal)
+        assertTrue(preview.intermediateOptions.isNotEmpty())
+        assertEquals(preview.intermediateOptions.maxBy { it.durationMs!! }, preview.defaultIntermediate)
+        assertEquals(preview.defaultIntermediate, ladder.journeyGoal)
+        assertTrue(ladder.journeyGoal!!.durationMs!! < 30L * 60_000)
+        // 001 Journey의 버티기 finalGoal은 고정값이고 중간 목표는 사다리에만 있다.
+        assertEquals(Goal(Axis.DURATION, durationMs = 30L * 60_000), journey.finalGoal)
+        val run = bundle.runs.single { it.id == measurement.runId }
+        assertEquals(180_000L, run.tracking.maxContinuousMovingMs)
     }
 
     @Test
