@@ -525,6 +525,62 @@ class FoundationSyncIntegrationTest extends PostgresIntegrationTest {
 
   /** 1→2단계 승급 근거가 되는 통과한 도전 run을 만든다. 판정 확정 시각이 승급 stage의 도달 시각이다. */
   @SneakyThrows
+  @Test
+  @DisplayName("journeys는 계정과 함께 지워지고 종류·축·종료 사유가 목록 밖이거나 종류와 축이 안 맞으면 막힌다")
+  void journeyConstraints() {
+    TestAccount account = createAccount();
+    insertJourneyRow(account.userId(), "EXTEND", "DURATION", null);
+    insertJourneyRow(account.userId(), "REDUCE", "DISTANCE", "'NEXT_JOURNEY'");
+    insertJourneyRow(account.userId(), "HOLD", "DISTANCE", "'GOAL_CHANGE'");
+    insertJourneyRow(account.userId(), "HOLD", "DURATION", "'REASSESSMENT'");
+
+    for (String[] bad :
+        new String[][] {
+          {"EXTEND", "DISTANCE", "'NEXT_JOURNEY'"},
+          {"REDUCE", "DURATION", "'NEXT_JOURNEY'"},
+          {"HOLD", "RECORD", "'NEXT_JOURNEY'"},
+          {"KEEP", "DURATION", "'NEXT_JOURNEY'"},
+          {"HOLD", "DURATION", "'RESET'"}
+        }) {
+      assertThrows(
+          DataAccessException.class,
+          () -> insertJourneyRow(account.userId(), bad[0], bad[1], bad[2]),
+          String.join(",", bad));
+    }
+    assertThrows(
+        DataAccessException.class,
+        () -> insertJourneyRow(UUID.randomUUID(), "HOLD", "DURATION", "'NEXT_JOURNEY'"));
+
+    assertEquals(4, count("journeys", account));
+    jdbc.update("DELETE FROM users WHERE id = ?", account.userId());
+    assertEquals(0, count("journeys", account));
+  }
+
+  private void insertJourneyRow(UUID userId, String kind, String axis, String endReason) {
+    String goal =
+        axis.equals("DISTANCE")
+            ? "'{\"axis\": \"DISTANCE\", \"distanceMeters\": 5000}'"
+            : "'{\"axis\": \"DURATION\", \"durationMs\": 1800000}'";
+    jdbc.update(
+        """
+        INSERT INTO journeys (id, user_id, kind, axis, fixed_goal, final_goal, ladder_id, stage_count,
+            start_basis, start_basis_id, started_at, ended_at, end_reason, revision, updated_at)
+        VALUES (?, ?, ?, ?, CAST(%s AS jsonb), CAST(%s AS jsonb), ?, 10, 'MEASUREMENT', ?,
+            now() - interval '2 days', %s, %s, 0, now())
+        """
+            .formatted(
+                goal,
+                goal,
+                endReason == null ? "NULL" : "now()",
+                endReason == null ? "NULL" : endReason),
+        UUID.randomUUID(),
+        userId,
+        kind,
+        axis,
+        UUID.randomUUID(),
+        UUID.randomUUID());
+  }
+
   private UUID seedPassedChallenge(
       TestAccount account,
       com.learnrun.stage.ladder.StageLadderCreate ladder,

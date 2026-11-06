@@ -3,12 +3,11 @@
 -- 이전 행을 읽기 위해 CHECK에 그대로 남기고, 새 행 거절은 기반 상태 동기화 검증(T227)이 맡는다.
 
 -- 여정 머리. 스테이지 목록(stage_ladders)은 004 소유이고 이 행이 ladder_id로 가리킨다.
--- 사용자 FK와 kind·axis·end_reason 값 제약은 T235가 더한다.
 CREATE TABLE journeys (
     id             uuid        PRIMARY KEY,
-    user_id        uuid        NOT NULL,
-    kind           text        NOT NULL,
-    axis           text        NOT NULL,
+    user_id        uuid        NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    kind           text        NOT NULL CHECK (kind IN ('EXTEND', 'REDUCE', 'HOLD')),
+    axis           text        NOT NULL CHECK (axis IN ('DURATION', 'DISTANCE')),
     fixed_goal     jsonb       NOT NULL,
     final_goal     jsonb       NOT NULL,
     ladder_id      uuid        NOT NULL,
@@ -17,10 +16,16 @@ CREATE TABLE journeys (
     start_basis_id uuid,
     started_at     timestamptz NOT NULL,
     ended_at       timestamptz,
-    end_reason     text,
+    end_reason     text        CHECK (end_reason IN ('NEXT_JOURNEY', 'GOAL_CHANGE', 'REASSESSMENT')),
     revision       bigint      NOT NULL CHECK (revision >= 0),
     updated_at     timestamptz NOT NULL,
     CONSTRAINT journeys_id_user_id_key UNIQUE (id, user_id),
+    -- 늘리기는 시간 고정, 줄이기는 거리 고정만 쓴다. 버티기는 둘 다 된다.
+    CONSTRAINT journeys_kind_axis_check CHECK (
+        (kind = 'EXTEND' AND axis = 'DURATION')
+        OR (kind = 'REDUCE' AND axis = 'DISTANCE')
+        OR kind = 'HOLD'
+    ),
     -- 끝나면 종료 시각과 사유를 함께 채운다.
     CONSTRAINT journeys_end_check CHECK ((ended_at IS NULL) = (end_reason IS NULL)),
     CONSTRAINT journeys_ended_after_started_check CHECK (ended_at IS NULL OR ended_at >= started_at)
