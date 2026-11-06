@@ -56,7 +56,6 @@ class TrackingStore(
             state = RunSessionState.RUNNING,
             pauseKind = null,
             pausedAt = null,
-            autoPauseEnabled = true,
             startedAt = TrackReplaySource.DEFAULT_START,
             startElapsedNanos = 0,
             bootCount = 1,

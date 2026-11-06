@@ -42,7 +42,6 @@ data class RunSessionRecord(
     val pauseKind: PauseKind?,
     // 지금 일시정지가 시작된 시각. 방치 자동 종료의 endedAt이다(FR-032).
     val pausedAt: Instant?,
-    val autoPauseEnabled: Boolean,
     val startedAt: Instant,
     val startElapsedNanos: Long,
     val bootCount: Int,

@@ -32,7 +32,6 @@ class SimulatorWatchStartTest {
                 mode = RunMode.PHONE_WATCH,
                 phonePosition = null,
                 checkIn = null,
-                autoPause = true,
             ),
         )
 

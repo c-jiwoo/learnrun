@@ -32,7 +32,6 @@
     <string name="settings_group_connection">연결</string>
     <string name="settings_group_permission_reliability">권한·기록 안정성</string>
     <string name="settings_group_privacy_consent">개인정보·동의</string>
-    <string name="settings_group_friends">친구</string>
 
     <string name="settings_eyebrow">내 정보와 러닝 방식</string>
     <string name="settings_version">런런 %1$s</string>
@@ -41,31 +40,25 @@
     <string name="settings_item_goal">운동 목표</string>
     <string name="settings_item_weekly_frequency">주간 빈도</string>
     <string name="settings_item_measurement">실력 측정</string>
-    <string name="settings_item_auto_pause">자동 일시정지</string>
     <string name="settings_item_voice_guide">음성 안내</string>
     <string name="settings_item_run_reminder">러닝 알림</string>
-    <string name="settings_item_notification">시간·요일</string>
     <string name="settings_item_weekly_report">주간 리포트 알림</string>
     <string name="settings_item_watch">갤럭시 워치</string>
-    <string name="settings_item_health_connect">Health Connect</string>
     <string name="settings_item_permission">권한</string>
     <string name="settings_item_battery">기록이 끊겨요</string>
     <string name="settings_item_consent">동의 관리</string>
     <string name="settings_item_privacy_policy">개인정보 처리방침</string>
-    <string name="settings_item_friends">친구 관리</string>
 
     <!-- 설정 메인 프로필 카드와 행 설명·현재 값 -->
     <string name="settings_profile_place">%1$s · 스테이지 %2$d</string>
     <string name="settings_profile_xp">누적 %1$s XP</string>
-    <string name="settings_desc_goal">지금 사다리 기준</string>
-    <string name="settings_desc_auto_pause">멈추면 기록도 잠깐 멈춰요</string>
+    <string name="settings_desc_goal">스테이지 구성 기준</string>
     <string name="settings_desc_voice_guide">1km마다 구간 페이스와 상태를 알려 줘요</string>
-    <string name="settings_desc_run_reminder_off">꺼져 있어요. 켜면 고른 요일 %1$s에 알려 드려요</string>
-    <string name="settings_desc_run_reminder_on">고른 요일 %1$s에 알려 드려요</string>
+    <string name="settings_desc_run_reminder_off">꺼져 있어요. 켜면 고른 요일에 알려 드려요</string>
+    <string name="settings_desc_run_reminder_on">고른 요일에 알려 드려요</string>
     <string name="settings_desc_weekly_report">월요일 아침에 지난주 리포트가 나오면 알려 드려요</string>
     <string name="settings_desc_weekly_report_blocked">알림 권한이 없어 받을 수 없어요</string>
-    <string name="settings_desc_watch">심박을 함께 기록해요</string>
-    <string name="settings_desc_health_connect">심박·체중 읽기</string>
+    <string name="settings_desc_watch">워치 심박 · Health Connect 체중</string>
     <string name="settings_desc_battery">배터리 최적화에서 런런 빼기</string>
     <string name="settings_desc_consent">AI 피드백 · 개인화 학습</string>
     <string name="settings_value_goal">이어 달리는 시간 · %1$d분</string>

@@ -155,7 +155,6 @@ data class ProfileFieldsDto(
     val defaultRunMode: String,
     // 1.1.0부터 nullable.
     val defaultPhonePosition: String?,
-    val autoPause: Boolean,
     val notificationTime: LocalTime?,
     val notificationDays: List<Int>,
     val friendNotificationPublic: Boolean,
@@ -339,7 +338,6 @@ fun ProfileViewDto.toDomain(
                     birthYear = fields.birthYear,
                     defaultRunMode = code<RunMode>(fields.defaultRunMode, "defaultRunMode"),
                     defaultPhonePosition = codeOrNull<PhonePosition>(fields.defaultPhonePosition, "defaultPhonePosition"),
-                    autoPause = fields.autoPause,
                     notificationTime = fields.notificationTime,
                     notificationDays = fields.notificationDays.toSet(),
                     watchConnected = profile.watchConnected,
@@ -377,7 +375,6 @@ fun ProfilePatch.toPatchDto(mutationId: UUID): ProfilePatchDto {
     put("birthYear", birthYear, Int.serializer().nullable)
     put("defaultRunMode", defaultRunMode.map { it.name }, String.serializer())
     put("defaultPhonePosition", defaultPhonePosition.map { it?.name }, String.serializer().nullable)
-    put("autoPause", autoPause, Boolean.serializer())
     put("notificationTime", notificationTime, LocalTimeSerializer.nullable)
     put("notificationDays", notificationDays.map { it.toSortedSet() }, SetSerializer(Int.serializer()))
     put("friendNotificationPublic", friendNotificationPublic, Boolean.serializer())

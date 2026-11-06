@@ -204,6 +204,8 @@ Epic: S15P31E104-134
 
 **Checkpoint**: 자동 일시정지와 판정 제외 구간이 기록돼 008·009가 같은 멈춤 기준을 쓴다.
 
+- 2026-11-06 자동 일시정지 제거(S15P31E104-459): T072~T074의 `Pause(AUTO)`·`autoPauseEnabled`·신호음(`PauseTonePlayer`)은 지웠고 `RunEngineAutoPauseTest`도 없다. 멈춤은 `STOPPED_EXCLUDED`로만 남고 T075의 방치 알림·자동 종료는 직접 일시정지에 그대로 적용된다. 위 체크박스는 당시 완료 기록이다.
+
 ---
 
 ## Phase 8: User Story 6 - 맞바람 구간을 미리 듣는다 (Priority: P3) (S15P31E104-160)
@@ -262,7 +264,7 @@ Epic: S15P31E104-134
 
 - `Tracking.segments`(`SIGNAL_LOST`·`STOPPED_EXCLUDED`·`HEADWIND`·`APP_GAP`), `cadenceValid`, `completed`, `goalCompletedAt`, `trackingRuleVersion`: T039, T056, T078, T079. `segments`를 쓰는 곳은 006 하나다.
 - `trackingEndReason` 코드 목록(USER·GOAL·SAFETY_LIMIT·STOP·APP_EXIT·PERMISSION_REVOKED·LOCATION_OFF·START_FAILED): T039
-- `RunStart.autoPause`: T074
+- `RunStart.autoPause`: T074(2026-11-06 자동 일시정지 제거로 지웠다)
 - `SyncCoordinator`가 진행 중 run의 tracking mutation을 보류하는 규칙: T039, T079
 - 001 1.1.0이 머지되기 전에는 Room 로컬 저장까지만 하고 서버 매핑·계약 테스트(T079)는 머지 뒤 진행한다.
 

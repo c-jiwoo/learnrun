@@ -87,7 +87,7 @@ class ProfileFriendFieldsIntegrationTest extends EmbeddedPostgresIntegrationTest
   void keepsFieldsForOlderClients() {
     patchProfile(Map.of("friendNotificationReceive", false));
 
-    MvcResult result = patchProfile(Map.of("autoPause", false));
+    MvcResult result = patchProfile(Map.of("birthYear", 1990));
 
     assertEquals(200, result.getResponse().getStatus(), body(result));
     assertFalse(fields(get(account, PROFILE)).get("friendNotificationReceive").asBoolean());

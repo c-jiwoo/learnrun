@@ -7,7 +7,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import com.learnrun.app.AppFeatureFlags
 import com.learnrun.app.R
 import com.learnrun.app.navigation.TopLevelDestination
 import com.learnrun.app.settings.SettingsDemo
@@ -86,18 +85,8 @@ internal fun settingsGroup(voiceGuidance: VoiceGuidanceSettings) =
                     figmaNodes = listOf("176:2"),
                     states =
                         listOf(
-                            screenState("MVP1 (176:2)", tab = settingsTab) { modifier ->
+                            screenState("기본 (176:2)", tab = settingsTab) { modifier ->
                                 SettingsScreen(
-                                    featureFlags = AppFeatureFlags(),
-                                    onItemClick = {},
-                                    modifier = modifier,
-                                    summary = SettingsDemo.summary,
-                                    appVersion = SettingsDemo.APP_VERSION,
-                                )
-                            },
-                            screenState("친구 켬(MVP2)", tab = settingsTab) { modifier ->
-                                SettingsScreen(
-                                    featureFlags = AppFeatureFlags(friendsEnabled = true),
                                     onItemClick = {},
                                     modifier = modifier,
                                     summary = SettingsDemo.summary,

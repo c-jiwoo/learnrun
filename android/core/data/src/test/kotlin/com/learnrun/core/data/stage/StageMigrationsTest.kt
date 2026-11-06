@@ -83,7 +83,7 @@ class StageMigrationsTest {
                 }
                 val database = provider.open(userId)
                 val ladder = requireNotNull(database.stageLadderDao().get("legacy-ladder"))
-                assertEquals(22, database.openHelper.readableDatabase.version)
+                assertEquals(23, database.openHelper.readableDatabase.version)
                 assertEquals(7L, ladder.revision)
                 assertEquals(1200000L, ladder.firstStageGoal.durationMs)
                 assertNull(ladder.profileChangeId)
@@ -152,7 +152,7 @@ class StageMigrationsTest {
                 // 실제 앱 builder를 통과해야 migration 누락과 Room의 entity 불일치를 함께 잡는다.
                 val database = provider.open(userId)
                 val migrated = database.openHelper.writableDatabase
-                assertEquals(22, migrated.version)
+                assertEquals(23, migrated.version)
                 assertEquals(before, snapshots(migrated, oldVersion))
                 val emptyTables =
                     buildList {
@@ -435,8 +435,8 @@ class StageMigrationsTest {
         // 21: feedback_results.format_version(기본 SENTENCES_V1)·sections(018)
         val LATER_COLUMNS = setOf("selection_challenge_target", "format_version", "sections")
 
-        // 22: 007 인터벌 제거로 지운 runs.intervals_present
-        val REMOVED_COLUMNS = setOf("intervals_present")
+        // 22: 007 인터벌 제거로 지운 runs.intervals_present. 23: 자동 일시정지 제거로 지운 auto_pause·auto_pause_enabled
+        val REMOVED_COLUMNS = setOf("intervals_present", "auto_pause", "auto_pause_enabled")
 
         val ENGAGEMENT_TABLES =
             listOf(

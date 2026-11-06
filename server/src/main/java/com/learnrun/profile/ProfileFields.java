@@ -24,7 +24,6 @@ public record ProfileFields(
     @Nullable Integer birthYear,
     String defaultRunMode,
     @Nullable String defaultPhonePosition,
-    boolean autoPause,
     @Nullable String notificationTime,
     List<Integer> notificationDays,
     boolean friendNotificationPublic,

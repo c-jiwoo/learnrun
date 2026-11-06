@@ -150,7 +150,6 @@ class InitialDataSeeder
                 birthYear = Patch.Set(birthYear),
                 defaultRunMode = Patch.Set(defaultRunMode),
                 defaultPhonePosition = Patch.Set(defaultPhonePosition),
-                autoPause = Patch.Set(autoPause),
                 notificationTime = Patch.Set(notificationTime),
                 notificationDays = Patch.Set(notificationDays),
                 friendNotificationPublic = Patch.Set(friendNotificationPublic),

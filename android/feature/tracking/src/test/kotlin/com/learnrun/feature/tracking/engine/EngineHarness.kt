@@ -184,7 +184,6 @@ class EngineHarness(
     drainLogs: (() -> List<VoiceLog>)? = null,
     awaitVoiceStarted: suspend () -> Unit = {},
 ) {
-    var tones = 0
     var pauseLongNotices = 0
     var pauseLongDismissals = 0
 
@@ -223,7 +222,6 @@ class EngineHarness(
                 drainVoiceLogs = drainLogs ?: voice::drain,
                 holder = holder,
                 phoneCadenceAvailable = phoneCadenceAvailable,
-                pauseTone = { tones += 1 },
                 onPauseLong = { pauseLongNotices += 1 },
                 onPauseLongDismiss = { pauseLongDismissals += 1 },
                 awaitVoiceStarted = awaitVoiceStarted,

@@ -48,7 +48,6 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 | weeklyFrequency | Int? | 온보딩 완료 시 필수, 1~7(2026-11-03, 계약 1.4.0에서 2~5를 넓힘). |
 | currentWeightKg, birthYear | Kg?, Int? | 체중은 선택. 생년은 현재 연도 이하 양수이며 심박 계산용 선택값이다. 가입 나이 검증을 대체하지 않는다. |
 | defaultRunMode, defaultPhonePosition | RunMode, PhonePosition? | 러닝 방식 기본 PHONE. (1.1.0) 휴대폰 위치는 첫 사용자 null이고 출발에 성공하면 005가 채운다. |
-| autoPause | Boolean | 초기 true. 동작은 005가 정한다. |
 | notificationTime, notificationDays | LocalTime?, Set<Int> | ISO 요일 1~7, 중복 금지. 알림 선택 시 시간·요일을 함께 저장한다. 켜짐 여부는 012 소유다. |
 | watchConnected, friendNotificationPublic | Boolean, Boolean | 초기 false. watchConnected는 사용자가 워치를 연결했는지 남긴 이력이며 현재 연결 상태(013 `WatchStatus`)를 대신하지 않는다. 013이 연결·해제 때 PATCH로 바꾼다. friendNotificationPublic은 014 "내 러닝 알리기"다(MVP2). |
 | friendNotificationReceive | Boolean | (1.2.0, 014) "친구 러닝 알림 받기". 초기 true. 서버 열 `friend_notification_receive boolean NOT NULL DEFAULT true`. 1.1.0 클라이언트가 PATCH에 넣지 않으면 유지한다. |
@@ -100,7 +99,7 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 | splits, gapSplits | List<Split> | `{index:Int, distanceMeters:Meters, movingMs:Long, paceSecPerKm:Pace?}`. 1km 및 마지막 잔여 구간. GAP 미계산은 빈 목록. |
 | cadenceSamples | List<CadenceSample> | `{seq, at, spm:Double, source:PHONE/WATCH, estimated:Boolean=false}`, spm ≥0. estimated는 앱 계산값 표시이며 누락 시 false다. 권한 거절은 빈 목록, 0 측정과 구분한다. |
 | stepCount, caloriesKcal | Long?, Double? | ≥0, 계산 전 null. caloriesKcal는 칼로리 근거의 결과와 일치한다. |
-| pauses | List<Pause> | `{startedAt, endedAt:Instant?, kind:AUTO/MANUAL}`. 시간 역전 금지. 종료 기록의 열린 pause는 endedAt으로 닫는다. |
+| pauses | List<Pause> | `{startedAt, endedAt:Instant?, kind:MANUAL}`. 시간 역전 금지. 종료 기록의 열린 pause는 endedAt으로 닫는다. 2026-11-06 자동 일시정지 제거로 `AUTO`는 없고 사용자가 직접 누른 일시정지만 남는다. |
 | checkIn, perceivedExertion | CheckIn?, Int? | 체감 1~5. 무효 측정의 체감은 null. |
 | inRangeTimeRatio, splitPaceVariationSecPerKm, passed | Double?, Double?, Boolean? | 비율 0~1, 변동 폭 ≥0. 일반 러닝 통과는 009의 비율 규칙만 사용한다. `splitPaceVariationSecPerKm`는 1.1.0부터 deprecated로 새로 쓰지 않는다(null). |
 | splitPaceCv | Double? | (1.1.0) 1km GAP 구간 페이스 변동계수 0~1. 완주 구간 2개 미만이면 null. 통과에 쓰지 않는다. 009 작성. |
@@ -131,7 +130,6 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 | zoneId, localDate, belongingWeek | ZoneId, LocalDate, LocalDate | startedAt을 zoneId로 변환한 날짜, 그 날짜가 속한 Monday. 저장 후 timezone 변경에도 불변. |
 | weightKg, weightSource | Kg, `PROFILE/DEFAULT` | 시작 당시 복사. 미입력 기본 65kg, 값·출처를 함께 보존한다. |
 | aiConsentId, trainingConsentId | Id?, Id? | 시작 당시 유효 동의 참조. 미동의 null. 클라이언트 값만으로 전송 허용하지 않는다. |
-| autoPause | Boolean? | (1.1.0) 출발 당시 자동 일시정지 켜짐 여부(005). 1.0.0 기록은 null. |
 | judgementStatus, finalizedAt, promotionApplied | `PENDING/PASSED/FAILED/NOT_APPLICABLE`, Instant?, Boolean | 판정은 004 담당, 보고 지표는 009 담당. 초기 promotionApplied=false. |
 
 `PENDING → PASSED/FAILED/NOT_APPLICABLE`. 최종 상태에서는 finalizedAt 필수, PENDING은 null이다. 판정 변경은 일반 sync로 되돌리지 않는다. `promotionApplied`는 조건을 만족하는 도전에만 false→true 한 번 전이한다. 재열람은 판정·승급을 실행하지 않는다. measurement와 stage 비대상은 NOT_APPLICABLE이고 승급하지 않는다. 시작 장치의 snapshot 최초 저장 후 수정 요청은 409다.
@@ -299,3 +297,7 @@ Key Entities의 `달리기 기록 식별·시작 조건`과 `달리기 기록`�
 ## 2026-11-05 폐기 결정에 따른 기존 기록 처리
 
 저장된 `INTERVAL` 러닝은 `MAINTENANCE`로 옮긴다. `intervals`, `intervalSummary`, `adjustments`와 해당 구간 저장 구조는 제거한다. 이미 인정된 완료 수와 적립된 XP는 재계산·차감하지 않는다. 기록 목록·상세에서는 일반 기록 유지로 보여 주며, 없어진 구간 값으로 통과나 완료를 새로 추정하지 않는다. 앱·서버 데이터 마이그레이션 구현은 007 Phase 9의 T048·T050에서 진행한다.
+
+## 2026-11-06 자동 일시정지 제거에 따른 기존 기록 처리
+
+자동 일시정지(005 US5·006 US5)는 기능을 없앴다(S15P31E104-459). 프로필의 `autoPause`와 시작 조건 `RunStart.autoPause`를 지우고, `Pause.kind`는 `MANUAL`만 남긴다. 저장된 `AUTO` 일시정지는 이미 이동 시간에서 빠진 구간이라 `MANUAL`로 이름만 바꿔 남기고, 멈춤(판정 제외) 구간으로 되돌리거나 시간을 다시 계산하지 않는다. 앞으로의 멈춤은 설정과 관계없이 006 `STOPPED_EXCLUDED` 구간으로만 남는다. 서버는 Flyway V44(`user_profiles.auto_pause` 삭제, `runs.start_snapshot`의 `autoPause` 키 제거, `tracking.pauses[].kind` 치환), 앱은 Room 22→23(`user_profiles.auto_pause`·`runs.auto_pause`·`run_sessions.auto_pause_enabled` 삭제, `run_pauses.kind` 치환)으로 옮긴다. 서버는 모르는 키를 받지 않으므로 `autoPause`를 보내는 옛 앱 빌드는 400을 받는다. 인터벌 제거 때와 같이 앱·서버를 함께 배포한다.

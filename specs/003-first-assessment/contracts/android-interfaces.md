@@ -52,7 +52,7 @@
 
 ## 다른 spec과의 약속
 
-- 006: 측정 run에서는 일반 러닝 완료·계속 러닝 규칙 대신 `EndDecision`을 따르고, 자동 일시정지 설정과 무관하게 `stoppedSinceMs`를 채운다.
+- 006: 측정 run에서는 일반 러닝 완료·계속 러닝 규칙 대신 `EndDecision`을 따르고, 멈춤 감지 결과를 `stoppedSinceMs`로 채운다(2026-11-06 자동 일시정지 제거로 설정 조건은 삭제).
 - 009: 측정 run의 report `perceivedExertion`은 `MeasurementResult`와 같은 값을 쓴다. RECORD 축에서 목표 거리에 닿은 측정은 009가 목표 거리 실측 기록을 보충한다. 003은 그 값으로 추천을 바꾸지 않는다.
 - 004: 측정 run의 판정은 `NOT_APPLICABLE`. `RESERVED` 적용 시 004 `LadderReplacementRule.checkReservation`을 먼저 확인하고 시작 스테이지 번호를 확정한다. `LadderRules`를 구현한다. 스테이지 홈에 `StageLockedContent`와 `ReselectionNotice`를 넣을 slot을 둔다.
 - 005: 이 문서의 이름(`AssessmentPlanFactory.create`, `AssessmentPlan`, `AssessmentStartMapper`, `FirstAssessmentGuideCard(plan)`)을 그대로 쓰고, 안내 카드를 측정 모드 시작 화면에 붙이는 일은 005가 한다.

@@ -30,7 +30,6 @@
     <string name="run_pause">일시정지</string>
     <string name="run_resume">다시 달리기</string>
     <string name="run_finish_hold">길게 눌러 종료</string>
-    <string name="run_auto_paused">자동 일시정지</string>
     <string name="run_distance">거리</string>
     <string name="run_pace_target">목표</string>
     <string name="run_pace_range">%1$s~%2$s</string>
@@ -38,7 +37,6 @@
     <string name="run_map_description">지도. 지금까지 %1$s km 달렸어요.</string>
     <string name="run_map_now">지금 %1$s</string>
     <string name="run_map_paused">여기서 멈췄어요</string>
-    <string name="run_map_auto_paused">자동으로 멈췄어요</string>
     <string name="run_map_goal">%1$s 달성</string>
     <string name="run_map_lost">%1$s에서 멈춤</string>
     <string name="run_map_expand">아래로 당기면 지도를 크게 볼 수 있어요</string>
@@ -79,14 +77,12 @@
     <string name="run_paused_manual">직접 일시정지</string>
     <string name="run_paused_for">멈춘 지</string>
     <string name="run_paused_manual_title">잠깐 멈췄어요</string>
-    <string name="run_paused_auto_title">멈춰서 기록도 멈췄어요</string>
     <string name="run_paused_notice_title">다시 달리면 새 구간이에요</string>
     <string name="run_paused_manual_notice">연속 구간 %1$d가 0분부터 다시 시작돼요.</string>
     <!-- 이어 달리는 시간 축의 연속 시간 조건. 러닝 종류별로 다르게 말한다(006 FR-040). -->
     <string name="run_rule_challenge_streak">기록 도전은 %1$d분을 한 번에 이어 달려야 승급해요.</string>
     <string name="run_rule_maintenance_streak">기록 유지는 %1$d분을 한 번에 이어 달려야 완료돼요.</string>
     <string name="run_rule_challenge_no_promotion">이번 기록 도전으로는 승급하지 않아요.</string>
-    <string name="run_paused_auto_notice">시속 3km 넘게 3초 달리면 알아서 다시 재요. 자동으로 멈춰도 연속 구간은 끊겨서, 연속 구간 %1$d가 0분부터 시작돼요.</string>
     <!-- 목표 도달 카드. -->
     <string name="run_goal_tag">목표 달성</string>
     <string name="run_goal_title">목표를 채웠어요!</string>

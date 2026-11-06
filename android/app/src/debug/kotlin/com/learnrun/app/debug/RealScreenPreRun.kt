@@ -127,21 +127,21 @@ private object PreRunDemo {
         stage(
             selection = RunSelection(RunSlotKind.CHALLENGE),
             checkIn = PreRunCheckIn(pain = false, painAreas = emptySet(), fatigue = 2),
-            summary = RunModeSummary(RunMode.PHONE, PhonePosition.ARMBAND, autoPause = true, expanded = true),
+            summary = RunModeSummary(RunMode.PHONE, PhonePosition.ARMBAND, expanded = true),
         )
 
     val collapsedWithPain =
         stage(
             selection = RunSelection(RunSlotKind.MAINTENANCE),
             checkIn = PreRunCheckIn(pain = true, painAreas = setOf(PainArea.KNEE), fatigue = 4),
-            summary = RunModeSummary(RunMode.PHONE, PhonePosition.POCKET, autoPause = false, expanded = false),
+            summary = RunModeSummary(RunMode.PHONE, PhonePosition.POCKET, expanded = false),
         )
 
     val permissionRequired =
         stage(
             selection = RunSelection(RunSlotKind.MAINTENANCE),
             checkIn = PreRunCheckIn.EMPTY,
-            summary = RunModeSummary(RunMode.PHONE, PhonePosition.ARMBAND, autoPause = true, expanded = false),
+            summary = RunModeSummary(RunMode.PHONE, PhonePosition.ARMBAND, expanded = false),
             gps = GpsStatus.PERMISSION_REQUIRED,
             action = PreRunPrimaryAction.PermissionCard(PermissionCardKind.PERMISSION),
         )

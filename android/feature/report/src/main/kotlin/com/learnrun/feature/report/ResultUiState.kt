@@ -5,7 +5,6 @@ import com.learnrun.core.designsystem.route.RouteMapData
 import com.learnrun.core.designsystem.route.RouteSample
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.PaceRange
-import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.ImprovementKind
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RecommendationKind
@@ -30,7 +29,6 @@ import com.learnrun.core.domain.report.slot.SlotModel
 import com.learnrun.core.domain.report.slot.XpBadge
 import com.learnrun.core.domain.watch.HeartRatePolicy
 import com.learnrun.feature.report.charts.toFlowModel
-import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.usecase.MilestoneForRun
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -55,7 +53,6 @@ sealed interface ResultUiState {
 
     data class Ready(
         val runId: String,
-        val entry: ReportEntry,
         val header: ResultHeader,
         val route: RouteMapData,
         val summary: ResultSummary,
@@ -219,7 +216,6 @@ object ResultUiStateFactory {
         record: RunRecord?,
         detail: ReportDetail?,
         held: Boolean,
-        entry: ReportEntry,
         answer: ShortRunAnswer?,
         fatigue: FatigueSectionModel?,
         aiFeedback: AiFeedbackSlot,
@@ -230,10 +226,9 @@ object ResultUiStateFactory {
         if (record == null) return ResultUiState.Missing
         val runId = record.id.toString()
         if (record.kind == RunKind.ASSESSMENT) return ResultUiState.Assessment(runId)
-        val shortRun = shortRunNotice(record, held, entry, answer, rules)
+        val shortRun = shortRunNotice(record, held, answer, rules)
         return ResultUiState.Ready(
             runId = runId,
-            entry = entry,
             header = header(record, detail, shortRun, rules),
             route = route(record.tracking),
             summary = summary(record),
@@ -299,19 +294,17 @@ object ResultUiStateFactory {
             record.tracking.trackingEndReason != TrackingEndReason.START_FAILED &&
             ShortRunPolicy.isShort(record.tracking, ShortRunRules(rules.minDistanceMeters.toDouble(), rules.minMovingMs))
 
-    // hold가 있거나 "워치만" 짧은 기록을 결과 알림으로 열었을 때만 묻는다(data-model 5절). hold 여부는 매번 Room에서 읽은 값이다.
+    // hold가 있을 때만 묻는다(data-model 5절). hold 여부는 매번 Room에서 읽은 값이다. "워치만" 짧은 기록은 hold가 없어 묻지 않는다.
     private fun shortRunNotice(
         record: RunRecord,
         held: Boolean,
-        entry: ReportEntry,
         answer: ShortRunAnswer?,
         rules: ReportRuleSet,
     ): ShortRunNotice? {
         val short = isShortRun(record, rules)
-        val watchOnlyAsk = record.mode == RunMode.WATCH && short && entry == ReportEntry.NOTIFICATION
         return when {
             answer != null -> ShortRunNotice.KEPT_WITHOUT_JUDGEMENT
-            held || watchOnlyAsk -> ShortRunNotice.ASK
+            held -> ShortRunNotice.ASK
             short && record.report?.passed == null -> ShortRunNotice.NOT_JUDGED
             else -> null
         }

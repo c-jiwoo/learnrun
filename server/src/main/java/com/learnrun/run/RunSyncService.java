@@ -191,11 +191,7 @@ public class RunSyncService {
       Instant now) {
     if (existing != null) {
       RunStart stored = read(existing.getStartSnapshot(), RunStart.class);
-      RunStart start =
-          payload.present().contains("autoPause")
-              ? payload.value()
-              : payload.value().withAutoPause(stored.autoPause());
-      if (!start.equals(stored)) {
+      if (!payload.value().equals(stored)) {
         throw new ConflictException(
             ErrorCodes.INVALID_TRANSITION,
             "시작 조건은 처음 저장한 뒤 바꿀 수 없어요.",

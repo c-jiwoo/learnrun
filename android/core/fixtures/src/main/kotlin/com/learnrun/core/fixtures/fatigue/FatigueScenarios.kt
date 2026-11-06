@@ -57,7 +57,6 @@ data class FatiguePhase(
 )
 
 enum class FatigueGapKind {
-    AUTO_PAUSE,
     MANUAL_PAUSE,
     STOPPED,
     APP_GAP,
@@ -155,20 +154,10 @@ class FatigueRunBuilder internal constructor() {
         val endedAt = timeline.wall(totalMovingMs)
         val pauses =
             gaps
-                .filter { it.kind == FatigueGapKind.AUTO_PAUSE || it.kind == FatigueGapKind.MANUAL_PAUSE }
+                .filter { it.kind == FatigueGapKind.MANUAL_PAUSE }
                 .map {
                     val start = timeline.gapStart(it)
-                    Pause(
-                        start,
-                        start.plusMillis(it.durationMs),
-                        if (it.kind ==
-                            FatigueGapKind.AUTO_PAUSE
-                        ) {
-                            PauseKind.AUTO
-                        } else {
-                            PauseKind.MANUAL
-                        },
-                    )
+                    Pause(start, start.plusMillis(it.durationMs), PauseKind.MANUAL)
                 }
         val segments =
             buildList {
@@ -421,14 +410,14 @@ object FatigueScenarios {
             phase(minutes = 9.0, paceSecPerKm = BASE_PACE, cadenceSpm = BASE_CADENCE)
         }
 
-    /** 12분에 30초 자동 일시정지. 신호 0개(US1-3). */
-    fun autoPause30s(): FatigueScenario =
-        build("AUTO_PAUSE_30S") {
+    /** 12분에 30초 일시정지. 신호 0개(US1-3). */
+    fun pause30s(): FatigueScenario =
+        build("PAUSE_30S") {
             phase(minutes = 20.0, paceSecPerKm = BASE_PACE, cadenceSpm = BASE_CADENCE)
-            gap(atMinutes = 12.0, seconds = 30, kind = FatigueGapKind.AUTO_PAUSE)
+            gap(atMinutes = 12.0, seconds = 30, kind = FatigueGapKind.MANUAL_PAUSE)
         }
 
-    /** 자동 일시정지 끔, 14분에 40초 멈춤(STOPPED_EXCLUDED). 신호 0개(FR-002). */
+    /** 14분에 40초 멈춤(STOPPED_EXCLUDED). 신호 0개(FR-002). */
     fun stopped40s(): FatigueScenario =
         build("STOPPED_40S") {
             phase(minutes = 20.0, paceSecPerKm = BASE_PACE, cadenceSpm = BASE_CADENCE)

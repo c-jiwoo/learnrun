@@ -10,7 +10,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
-import com.learnrun.app.AppFeatureFlags
 import com.learnrun.app.navigation.LearnRunNavHost
 import com.learnrun.app.navigation.LearnRunRoutes
 import com.learnrun.core.designsystem.theme.LearnRunTheme
@@ -52,9 +51,9 @@ class SettingsWeeklyReportToggleTest {
 
     @Test
     fun `주간 리포트 알림은 알림 그룹의 012 항목 바로 아래에 있다`() {
-        val notification = visibleSettingsItems(AppFeatureFlags()).filter { it.group == SettingsGroup.NOTIFICATION }
+        val notification = visibleSettingsItems().filter { it.group == SettingsGroup.NOTIFICATION }
 
-        assertEquals(listOf(SettingsItem.RUN_REMINDER, SettingsItem.NOTIFICATION, SettingsItem.WEEKLY_REPORT), notification)
+        assertEquals(listOf(SettingsItem.NOTIFICATION, SettingsItem.WEEKLY_REPORT), notification)
         assertTrue(SettingsItem.WEEKLY_REPORT.toggle)
     }
 
@@ -64,7 +63,6 @@ class SettingsWeeklyReportToggleTest {
         composeRule.setContent {
             LearnRunTheme(darkTheme = false) {
                 SettingsScreen(
-                    featureFlags = AppFeatureFlags(),
                     onItemClick = {},
                     summary = SettingsSummary(weeklyReportOn = true, weeklyReportBlocked = false),
                     onWeeklyReportChange = { changes += it },
@@ -87,7 +85,6 @@ class SettingsWeeklyReportToggleTest {
         composeRule.setContent {
             LearnRunTheme(darkTheme = false) {
                 SettingsScreen(
-                    featureFlags = AppFeatureFlags(),
                     onItemClick = {},
                     summary = SettingsSummary(weeklyReportOn = false, weeklyReportBlocked = true),
                 )

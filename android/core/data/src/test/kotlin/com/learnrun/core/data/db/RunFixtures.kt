@@ -90,7 +90,6 @@ object RunFixtures {
             weightSource = WeightSource.DEFAULT,
             aiConsentId = null,
             trainingConsentId = null,
-            autoPause = true,
         )
     }
 
@@ -120,7 +119,7 @@ object RunFixtures {
                         CadenceSample(1, at(2), 0.0, CadenceSource.WATCH),
                     ),
                 stepCount = 5000,
-                pauses = listOf(Pause(at(600), at(660), PauseKind.MANUAL), Pause(at(100), at(110), PauseKind.AUTO)),
+                pauses = listOf(Pause(at(600), at(660), PauseKind.MANUAL), Pause(at(100), at(110), PauseKind.MANUAL)),
                 weather = listOf(WeatherHour(at(0), 3.2, 270.0)),
                 heartRateSamples = listOf(HeartRateSample(0, at(1), 120, true, HeartRateSource.WATCH_LIVE)),
                 fatigueSignals =
@@ -227,7 +226,7 @@ object RunFixtures {
                 ),
             mode = RunMode.WATCH,
             startedAt = startedAt,
-            start = startSnapshot(id, RunKind.ASSESSMENT, startedAt).copy(autoPause = null),
+            start = startSnapshot(id, RunKind.ASSESSMENT, startedAt),
             phonePosition = null,
             checkIn = null,
             tracking = Tracking.empty(),

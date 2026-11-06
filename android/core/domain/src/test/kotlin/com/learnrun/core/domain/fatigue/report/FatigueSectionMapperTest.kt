@@ -138,7 +138,7 @@ class FatigueSectionMapperTest {
             FatigueScenarios.steady(),
             FatigueScenarios.cadenceDrop15Min(),
             FatigueScenarios.paceUnstable(),
-            FatigueScenarios.autoPause30s(),
+            FatigueScenarios.pause30s(),
             FatigueScenarios.stopped40s(),
             FatigueScenarios.earlySpike(),
             FatigueScenarios.gpsSpike10s(),

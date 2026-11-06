@@ -32,7 +32,6 @@ import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.fixtures.tracking.TrackingStarts
 import com.learnrun.feature.tracking.audio.MetronomeController
 import com.learnrun.feature.tracking.audio.MetronomeSound
-import com.learnrun.feature.tracking.audio.PauseTonePlayer
 import com.learnrun.feature.tracking.audio.SpeakOutcome
 import com.learnrun.feature.tracking.audio.TtsVoiceOutput
 import com.learnrun.feature.tracking.audio.VoiceGuidanceQueue
@@ -160,7 +159,6 @@ class RunControllerHarness(
                 StepCounterSource(context),
                 Optional.ofNullable(watchLive),
                 tts,
-                PauseTonePlayer(),
                 RunNotification(context),
                 emptyFlow(),
             )

@@ -21,8 +21,8 @@ cd android
 | --- | --- | --- | --- |
 | 15분부터 케이던스 −7%, GAP 페이스 +12%가 3분 | `CADENCE_DROP_15MIN`(001 `FATIGUE` 기반) | `FATIGUE` 1개, `startedAt` = 이동 15:00, causes `[CADENCE_DROP, PACE_SLOWDOWN]` | US1-1 |
 | 케이던스 유지, 1분 GAP 페이스 변동 폭 2.3배가 2분 30초 | `PACE_UNSTABLE` | `FATIGUE` 1개, causes `[PACE_UNSTABLE]` | US1-2 |
-| 12분에 30초 자동 일시정지 | `AUTO_PAUSE_30S` | 신호 0개 | US1-3, SC-007 |
-| 자동 일시정지 끔, 14분에 40초 `STOPPED_EXCLUDED` 구간 | `STOPPED_40S` | 신호 0개, 그 구간은 1분 창에서 빠짐 | FR-002, SC-007 |
+| 12분에 30초 일시정지(2026-11-06 자동 일시정지 제거 뒤에는 직접 일시정지로 재생) | `PAUSE_30S` | 신호 0개 | US1-3, SC-007 |
+| 14분에 40초 `STOPPED_EXCLUDED` 구간 | `STOPPED_40S` | 신호 0개, 그 구간은 1분 창에서 빠짐 | FR-002, SC-007 |
 | 시작 2분 안 큰 흔들림 | `EARLY_SPIKE` | 신호 0개 | US1-4, SC-007 |
 | 18분에 10초 GPS 튐 | `GPS_SPIKE_10S` | 신호 0개 | US1-5 |
 | 체크인 피로도 4, 케이던스 하락 1분 10초 | `SENSITIVE_CHECKIN` | `FATIGUE` 1개, `sensitive=true` | US1-6 |

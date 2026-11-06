@@ -67,7 +67,7 @@ class ProfileWeeklyReportFieldIntegrationTest extends EmbeddedPostgresIntegratio
   void keepsFieldForOlderClients() {
     patchProfile(Map.of(FIELD, false));
 
-    MvcResult result = patchProfile(Map.of("autoPause", false));
+    MvcResult result = patchProfile(Map.of("friendNotificationReceive", false));
 
     assertEquals(200, result.getResponse().getStatus(), body(result));
     assertFalse(fields(get(account, PROFILE)).get(FIELD).asBoolean());

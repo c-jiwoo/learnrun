@@ -272,7 +272,6 @@ class FakeRunEngine(
         val reason =
             when {
                 paused == PauseKind.MANUAL -> ExcludedReason.PAUSED_MANUAL
-                paused == PauseKind.AUTO -> ExcludedReason.PAUSED_AUTO
                 stoppedSinceMs != null -> ExcludedReason.STOPPED_EXCLUDED
                 signalLost -> ExcludedReason.SIGNAL_LOST
                 else -> null

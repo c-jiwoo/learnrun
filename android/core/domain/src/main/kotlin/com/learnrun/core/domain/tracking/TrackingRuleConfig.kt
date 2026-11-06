@@ -15,7 +15,7 @@ data class TrackingRuleConfig(
     val maxSpeedAccuracyMps: Double = 1.0,
     val signalLostAfterMs: Long = 10_000,
     val signalRecoveredGoodPoints: Int = 3,
-    // 자동 일시정지·멈춤(research 7절)
+    // 멈춤(판정 제외) 판정(research 7절)
     val stopSpeedKmh: Double = 1.5,
     val stopHoldMs: Long = 5_000,
     val resumeSpeedKmh: Double = 3.0,

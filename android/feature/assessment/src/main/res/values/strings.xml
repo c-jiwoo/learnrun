@@ -81,7 +81,7 @@
     <string name="assessment_recommend_unavailable">이 제안은 더 이상 고를 수 없어요.</string>
     <string name="assessment_recommend_failed">지금은 고르지 못했어요. 잠시 뒤 다시 눌러 주세요.</string>
     <!-- 재측정 제안(US3 AS4~AS7, FR-019) -->
-    <string name="assessment_recommend_reassess_title">새 사다리 제안</string>
+    <string name="assessment_recommend_reassess_title">새 스테이지 구성 제안</string>
     <string name="assessment_recommend_apply">적용할 목표: %1$s</string>
     <string name="assessment_recommend_apply_when">선택 후 다음 러닝부터 적용해요</string>
     <string name="assessment_recommend_reassess_default">새로 짜기 · 기본으로 시작</string>
@@ -93,7 +93,7 @@
     <string name="assessment_axis_weight">체중 줄이기</string>
 
     <!-- 예약 취소 뒤 재선택 안내(US3 AS8, FR-020) -->
-    <string name="assessment_reselect_message">목표가 바뀌어 예약한 새 사다리를 취소했어요. 바뀐 목표로 다시 골라요</string>
+    <string name="assessment_reselect_message">목표가 바뀌어 예약한 새 스테이지 구성을 취소했어요. 바뀐 목표로 다시 골라요</string>
     <string name="assessment_reselect_action">다시 고르기</string>
     <string name="assessment_reselect_failed">지금은 새 제안을 만들지 못했어요. 잠시 뒤 다시 눌러 주세요.</string>
 

@@ -14,7 +14,9 @@ import com.learnrun.core.domain.report.card.CardContentBuilder
 import com.learnrun.core.domain.report.card.CardKind
 import com.learnrun.core.domain.report.card.RecordCard
 import com.learnrun.core.domain.report.card.RecordCardRepository
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import java.io.OutputStream
 import javax.inject.Inject
 
@@ -64,6 +66,10 @@ class RecordCardMaker
             runId: RunId,
             comparisonText: String?,
         ): CardContent? = runs.observe(runId).first()?.let { CardContentBuilder.build(it, comparisonText) }
+
+        /** 자동 카드에 얹을 값을 기록이 바뀔 때마다 낸다. 결과 화면 밖(011 기록 상세)의 미리보기가 쓴다. */
+        fun observeContent(runId: RunId): Flow<CardContent?> =
+            runs.observe(runId).map { record -> record?.let { CardContentBuilder.build(it, comparisonText = null) } }
 
         /** "오늘의 한 장" 사진 카드. 같은 기록의 이전 사진 카드는 바꾼다. */
         suspend fun savePhoto(

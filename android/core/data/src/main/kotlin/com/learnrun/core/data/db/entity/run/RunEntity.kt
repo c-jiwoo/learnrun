@@ -78,8 +78,6 @@ data class RunStartColumns(
     @ColumnInfo(name = "start_weight_source") val weightSource: WeightSource,
     @ColumnInfo(name = "start_ai_consent_id") val aiConsentId: String?,
     @ColumnInfo(name = "start_training_consent_id") val trainingConsentId: String?,
-    // 1.1.0. 1.0.0 기록은 null.
-    @ColumnInfo(name = "auto_pause") val autoPause: Boolean?,
 )
 
 /** tracking 수치. 표본 목록은 하위 표에 있다. */

@@ -35,7 +35,6 @@ data class UserProfile(
     val defaultRunMode: RunMode,
     // 1.1.0부터 nullable. 첫 사용자는 null이고 출발에 성공하면 005가 채운다.
     val defaultPhonePosition: PhonePosition?,
-    val autoPause: Boolean,
     val notificationTime: LocalTime?,
     val notificationDays: Set<Int>,
     val watchConnected: Boolean,
@@ -95,7 +94,6 @@ data class UserProfile(
                 birthYear = null,
                 defaultRunMode = RunMode.PHONE,
                 defaultPhonePosition = null,
-                autoPause = true,
                 notificationTime = null,
                 notificationDays = emptySet(),
                 watchConnected = false,

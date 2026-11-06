@@ -24,7 +24,6 @@ import com.learnrun.core.fixtures.fatigue.RunBackedFatigueEvaluationRepository
 import com.learnrun.core.fixtures.report.FakeElevationRepository
 import com.learnrun.feature.fatigue.FatigueContextLoader
 import com.learnrun.feature.fatigue.FatigueFinalizerImpl
-import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.usecase.FinalizeOutcome
 import com.learnrun.feature.report.usecase.FinalizeRunResultUseCase
 import com.learnrun.feature.report.usecase.StageJudgementRequest
@@ -128,7 +127,7 @@ class FatigueSignalFeedIntegrationTest {
                     StoredGapSource { DomainResult.Success(null) },
                     ReportRuleSet.Default,
                 )
-            assertTrue(finalize(run.id, ReportEntry.FINISH) is FinalizeOutcome.Finalized)
+            assertTrue(finalize(run.id) is FinalizeOutcome.Finalized)
             assertEquals(listOf("gap", "fatigue", "report", "judgement"), calls)
             val saved = runs.observe(run.id).first()!!
             assertNotNull(saved.tracking.fatigueEvaluation)
@@ -136,7 +135,7 @@ class FatigueSignalFeedIntegrationTest {
             val recommendation = saved.report!!.recommendation!!
             assertEquals(RecommendationKind.MAINTENANCE, recommendation.kind)
             assertTrue(requireNotNull(recommendation.reason).contains("FATIGUE_SIGNAL"))
-            assertEquals(FinalizeOutcome.AlreadyFinalized, finalize(run.id, ReportEntry.FINISH))
+            assertEquals(FinalizeOutcome.AlreadyFinalized, finalize(run.id))
             assertEquals(1, calls.count { it == "fatigue" })
         }
 }

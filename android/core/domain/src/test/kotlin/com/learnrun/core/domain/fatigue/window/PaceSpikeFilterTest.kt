@@ -56,7 +56,7 @@ class PaceSpikeFilterTest {
 
     @Test
     fun `RUNNING이 아닌 프레임은 그대로 내보낸다`() {
-        val frames = RecordFrameSource.frames(FatigueScenarios.autoPause30s().run)
+        val frames = RecordFrameSource.frames(FatigueScenarios.pause30s().run)
 
         val filtered = filter(frames)
 

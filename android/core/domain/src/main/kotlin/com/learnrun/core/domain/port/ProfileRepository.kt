@@ -49,7 +49,6 @@ data class ProfilePatch(
     val birthYear: Patch<Int?> = Patch.Keep,
     val defaultRunMode: Patch<RunMode> = Patch.Keep,
     val defaultPhonePosition: Patch<PhonePosition?> = Patch.Keep,
-    val autoPause: Patch<Boolean> = Patch.Keep,
     val notificationTime: Patch<LocalTime?> = Patch.Keep,
     val notificationDays: Patch<kotlin.collections.Set<Int>> = Patch.Keep,
     val friendNotificationPublic: Patch<Boolean> = Patch.Keep,

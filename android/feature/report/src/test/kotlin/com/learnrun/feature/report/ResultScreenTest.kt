@@ -31,7 +31,6 @@ import com.learnrun.feature.report.ResultFixtures.ready
 import com.learnrun.feature.report.ResultFixtures.record
 import com.learnrun.feature.report.ResultFixtures.report
 import com.learnrun.feature.report.ResultFixtures.tracking
-import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.sections.ResultSectionTestTags
 import com.learnrun.feature.report.usecase.MilestoneForRun
 import org.junit.Assert.assertEquals
@@ -221,7 +220,7 @@ class ResultScreenTest {
                 tracking = tracking(distanceMeters = 300.0, movingMs = 120_000, completed = false),
                 report = report(ratio = null, cv = null, passed = null),
             )
-        show(ready(short, held = false, entry = ReportEntry.FINISH))
+        show(ready(short, held = false))
 
         composeRule.onAllNodesWithText("저장할까요?").assertCountEquals(0)
         composeRule.onNodeWithText("짧은 기록이라 판정하지 않았어요.").assertExists()
@@ -248,15 +247,8 @@ class ResultScreenTest {
         )
 
     @Test
-    fun `워치만 짧은 기록은 결과 알림 진입에서 같은 질문을 보인다`() {
-        show(ready(watchShort, held = false, entry = ReportEntry.NOTIFICATION))
-
-        composeRule.onNodeWithText("저장할까요?").assertExists()
-    }
-
-    @Test
     fun `워치만 짧은 기록은 버리기 뒤에도 지우지 않고 판정 없이 보관 문구를 보인다`() {
-        show(ready(watchShort, held = false, entry = ReportEntry.NOTIFICATION, answer = ShortRunAnswer.DISCARD_KEPT))
+        show(ready(watchShort, held = false, answer = ShortRunAnswer.DISCARD_KEPT))
 
         composeRule.onAllNodesWithText("저장할까요?").assertCountEquals(0)
         composeRule.onNodeWithText("판정 없이 보관", substring = true).assertExists()

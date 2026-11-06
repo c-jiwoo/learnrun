@@ -67,7 +67,7 @@ debug 메뉴에서 004 샘플(`STAGE_WEEK_3X_FRESH` 등), `FakeLocationUpdates`(
 | 6-1 | 온보딩 미완료 / 첫 측정 전 / 측정 뒤 시작 강도 미저장 | 스테이지 시작 화면 진입 | 002로 이동 / 측정 모드 / 003 결과 화면 선택으로 이동 | FR-004 |
 | 7 | 워치 미연결, `defaultPhonePosition` 없음(처음 사용자), GPS READY | 시작 화면 | 방식 선택 없이 주머니·암밴드·손 펼침, 기본 선택 없음, 케이던스 안내, Start 비활성 | US2-1, FR-012 |
 | 7-1 | 7번 | 주머니 선택 | 다른 시작 조건을 모두 만족하면 Start 활성, PHONE 요청 `phonePosition=POCKET` | FR-002, FR-012 |
-| 8 | 지난 기록 암밴드 | 시작 화면 | "휴대폰만 · 암밴드 · 자동 일시정지 켜짐" 한 줄, 눌러 펼치면 변경 가능 | US2-2, FR-002 |
+| 8 | 지난 기록 암밴드 | 시작 화면 | "휴대폰만 · 암밴드" 한 줄, 눌러 펼치면 변경 가능(2026-11-06 자동 일시정지 제거로 요약에서 뺌) | US2-2, FR-002 |
 | 9 | 8번에서 손 선택 → 출발 | 출발 직후 프로필, 종료 뒤 기록 확인 | 출발 성공 때 profile 기본 HAND, run.phonePosition=HAND. 준비만 하고 나가면 기본값 그대로 | US2-3, FR-013 |
 | 10 | 워치 CONNECTED, 지난번 휴대폰+워치 | 방식 펼침 | 세 방식, 휴대폰+워치 선택됨, 위치 묻지 않음, "케이던스와 심박은 워치로 재요" | US2-4·5 |
 | 11 | 워치 CONNECTED | 워치만 → 확인 | GPS 대기 없음, 워치로 전달, "워치에서 시작해 주세요" | US2-6, FR-016 |
@@ -85,9 +85,9 @@ debug 메뉴에서 004 샘플(`STAGE_WEEK_3X_FRESH` 등), `FakeLocationUpdates`(
 | 22 | 20번 | 출발 → 종료 | run.weather에 같은 시간별 값 | US4-3, FR-025 |
 | 23 | Fake 날씨 실패·오프라인 | 시작 화면 → 출발 | "날씨를 못 가져왔어요", 시작 가능, run.weather 빈 목록 | US4-4, SC-007 |
 | 24 | 30분 전에 받은 날씨, 오프라인 | 재진입 | 받아 둔 값 표시 | US4-5 |
-| 25 | 신규 설치 | 시작 화면 | 자동 일시정지 켜짐 | US5-1 |
+| 25 | (2026-11-06 자동 일시정지 제거로 삭제) | | | US5-1 |
 | 26 | 설정에서 끔 | 시작 화면 | 꺼짐 | US5-2 |
-| 27 | 시작 화면에서 켬 | 출발 후 설정 확인 | run 시작 조건 autoPause=true, 설정도 켜짐 | US5-3, FR-031 |
+| 27 | (2026-11-06 자동 일시정지 제거로 삭제) | | | US5-3, FR-031 |
 | 27-1 | 워치 CONNECTED, PHONE_WATCH, 체크인·GPS 준비 완료 | 시작 응답을 지연한 006 controller 대역으로 출발 | 응답 대기 중 "워치 연결을 확인하고 있어요", Start 비활성. 성공·실패·취소 후 문구 해제. PHONE·미연결로 유효 방식이 PHONE인 시작에는 표시하지 않음 | FR-033, T068 |
 
 27-1의 대역 테스트는 013 U2 병합 전에 실행할 수 있다. 실제 워치 측정 시작 확인·최대 10초 뒤 PHONE fallback·006 러닝 화면 안내는 013 U2 병합 후 실제 어댑터로 별도 확인하며, 005가 타이머나 fallback을 중복 구현하지 않는다.
@@ -166,7 +166,7 @@ cd android
 - `StartRunPhonePositionDefaultTest`: 출발 성공 후에만 방식·위치를 patch하며, 실패·취소 시 기본값을 보존한다. PHONE_WATCH는 기존 휴대폰 위치 기본값을 지우지 않는다. 기본값 저장 실패는 이미 성공한 러닝의 재시작을 허용하지 않는다.
 - `SendToWatchTest`·`PreRunStartNavigationTest`: 휴대폰 GPS·위치 권한 없이 WATCH 요청을 만들고, 004 `prepareStart`의 같은 runId·교체 반영 snapshot을 013에 전달한다. 전송 재시도는 준비값이 같으면 같은 runId·snapshot을 사용한다. 성공 후 안내를 표시하며 006 시작이나 러닝 화면 이동은 하지 않는다.
 - 실제 워치 연결·전송 어댑터는 013 후속 구현 범위다. app의 `preRunWatchStatus`·`preRunWatchSender` 주입 자리를 제공하고, 어댑터가 없으면 미페어링으로 처리한다. production에 Fake를 넣지 않는다. 실제 워치 전달은 013 구현 후 T061·T062에서 확인한다.
-- 휴대폰 GPS 감시는 US3의 `GpsFixMonitor`로 연결한다. UI 테스트의 READY 주입을 production 기본값으로 바꾸지 않는다. 자동 일시정지는 US2에서 현재 값을 요약하며, 설정 편집 연결은 US5에서 진행한다.
+- 휴대폰 GPS 감시는 US3의 `GpsFixMonitor`로 연결한다. UI 테스트의 READY 주입을 production 기본값으로 바꾸지 않는다. 자동 일시정지 요약·설정 편집(US5)은 2026-11-06 제거했다.
 
 ### US2·US3 통합 검증
 
@@ -175,7 +175,7 @@ cd android
 ## 4. 성과 지표
 
 - SC-002: 3절 15~18번에서 READY 전 Start 활성 0건. 추가로 READY가 아닌 상태에서는 `PreRunStartRequestFactory`·`StartRun`이 시작 요청을 만들지 않는 단위 테스트.
-- SC-003: PHONE + phonePosition null에서는 `PreRunStartRequestFactory`가 요청을 만들지 않는지 확인하고, 출발한 모든 fixture run에 checkIn(측정 제외, `painAreas` 목록)·mode·autoPause, PHONE이면 phonePosition이 있는지 Room 조회 테스트로 확인.
+- SC-003: PHONE + phonePosition null에서는 `PreRunStartRequestFactory`가 요청을 만들지 않는지 확인하고, 출발한 모든 fixture run에 checkIn(측정 제외, `painAreas` 목록)·mode, PHONE이면 phonePosition이 있는지 Room 조회 테스트로 확인.
 - SC-005: 안내 3종 노출 기록이 draft당 최대 1회(강풍 안내는 재진입·재요청 뒤에도 한 번).
 - SC-001·SC-004·SC-006: 사용성 테스트와 운영 지표(체크인 완료까지 시간, 날씨 표시율, 방식 변경 없이 진행 비율)로 측정한다.
 

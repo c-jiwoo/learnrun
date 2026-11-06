@@ -14,7 +14,6 @@ import com.learnrun.core.fixtures.records.RecordsScenarios
 import com.learnrun.feature.report.ResultUiState
 import com.learnrun.feature.report.ResultUiStateFactory
 import com.learnrun.feature.report.Verdict
-import com.learnrun.feature.report.navigation.ReportEntry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
@@ -61,7 +60,6 @@ class RecordVerdictParityTest {
                     record = run,
                     detail = null,
                     held = held,
-                    entry = ReportEntry.RECORDS,
                     answer = null,
                     fatigue = null,
                     aiFeedback = AiFeedbackSlot.HIDDEN,

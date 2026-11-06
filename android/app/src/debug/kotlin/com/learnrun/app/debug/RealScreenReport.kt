@@ -52,7 +52,6 @@ import com.learnrun.feature.report.card.RecordCardScreen
 import com.learnrun.feature.report.card.RecordCardUiState
 import com.learnrun.feature.report.charts.MetricDetailScreen
 import com.learnrun.feature.report.charts.MetricDetailUiState
-import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.prototype.PrototypeGroup
 import com.learnrun.prototype.PrototypeScreen
 import java.time.Duration
@@ -160,7 +159,6 @@ private fun ready(
     evenness: SplitEvennessLine? = null,
 ) = ResultUiState.Ready(
     runId = "demo",
-    entry = ReportEntry.FINISH,
     header =
         ResultHeader(
             verdict = verdict,

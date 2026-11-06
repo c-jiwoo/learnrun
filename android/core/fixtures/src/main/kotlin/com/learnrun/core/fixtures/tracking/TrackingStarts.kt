@@ -32,29 +32,25 @@ object TrackingStarts {
     fun maintenance25Min(
         startedAt: Instant = TrackReplaySource.DEFAULT_START,
         runId: Id = RUN_ID,
-        autoPause: Boolean = true,
         targetPace: PaceRange? = TARGET_PACE,
         mode: RunMode = RunMode.PHONE,
         weather: List<WeatherHour> = emptyList(),
     ): StartRequest =
-        stage(Goal(Axis.DURATION, durationMs = 25 * 60_000L), RunKind.MAINTENANCE, startedAt, runId, autoPause, targetPace, mode, weather)
+        stage(Goal(Axis.DURATION, durationMs = 25 * 60_000L), RunKind.MAINTENANCE, startedAt, runId, targetPace, mode, weather)
 
     /** 거리 축 5km. */
     fun distance5Km(
         startedAt: Instant = TrackReplaySource.DEFAULT_START,
         runId: Id = RUN_ID,
-        autoPause: Boolean = true,
         targetPace: PaceRange? = TARGET_PACE,
         mode: RunMode = RunMode.PHONE,
         weather: List<WeatherHour> = emptyList(),
-    ): StartRequest =
-        stage(Goal(Axis.DISTANCE, distanceMeters = 5_000.0), RunKind.MAINTENANCE, startedAt, runId, autoPause, targetPace, mode, weather)
+    ): StartRequest = stage(Goal(Axis.DISTANCE, distanceMeters = 5_000.0), RunKind.MAINTENANCE, startedAt, runId, targetPace, mode, weather)
 
     /** 첫 측정. 목표 페이스가 없다. */
     fun firstAssessment(
         startedAt: Instant = TrackReplaySource.DEFAULT_START,
         runId: Id = RUN_ID,
-        autoPause: Boolean = true,
         safetyLimitMs: Long = 90 * 60_000L,
     ): StartRequest {
         val goal = Goal(Axis.DURATION, durationMs = 20 * 60_000L)
@@ -73,8 +69,7 @@ object TrackingStarts {
             mode = RunMode.PHONE,
             phonePosition = PhonePosition.POCKET,
             checkIn = null,
-            autoPause = autoPause,
-            startSnapshot = snapshot(runId, startedAt, Axis.DURATION, null, null, null, autoPause),
+            startSnapshot = snapshot(runId, startedAt, Axis.DURATION, null, null, null),
         )
     }
 
@@ -83,7 +78,6 @@ object TrackingStarts {
         kind: RunKind,
         startedAt: Instant,
         runId: Id,
-        autoPause: Boolean,
         targetPace: PaceRange?,
         mode: RunMode,
         weather: List<WeatherHour>,
@@ -103,7 +97,6 @@ object TrackingStarts {
             mode = mode,
             phonePosition = if (mode == RunMode.PHONE) PhonePosition.POCKET else null,
             checkIn = null,
-            autoPause = autoPause,
             weather = weather,
             startSnapshot =
                 snapshot(
@@ -113,7 +106,6 @@ object TrackingStarts {
                     goal.distanceMeters?.takeIf { goal.axis == Axis.RECORD },
                     LADDER_ID,
                     targetPace,
-                    autoPause,
                 ),
         )
 
@@ -124,7 +116,6 @@ object TrackingStarts {
         targetDistanceMeters: Double?,
         ladderId: Id?,
         targetPace: PaceRange?,
-        autoPause: Boolean,
         zoneId: ZoneId = ZoneId.of("Asia/Seoul"),
     ): RunStartSnapshot {
         val placement = RunCalendar.placementOf(startedAt, zoneId)
@@ -145,7 +136,6 @@ object TrackingStarts {
             weightSource = WeightSource.DEFAULT,
             aiConsentId = null,
             trainingConsentId = null,
-            autoPause = autoPause,
         )
     }
 }
