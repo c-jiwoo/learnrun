@@ -225,6 +225,9 @@ public class FoundationPayloadValidator {
     if (estimate != null && estimate < 1) {
       issues.add(path + ".estimatedTargetTimeMs must be >= 1");
     }
+    if (m.stageRuleVersion() != null && m.stageRuleVersion().isBlank()) {
+      issues.add(path + ".stageRuleVersion must not be blank");
+    }
     if (m.goal() != null) {
       checkGoal(path + ".goal", m.goal(), issues);
     }

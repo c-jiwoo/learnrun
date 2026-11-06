@@ -71,9 +71,14 @@ public class RunPayloadValidator {
   public static final Set<String> REPORT_1_1_0 =
       Set.of("splitPaceCv", "improvement", "gapSource", "elevationProfile");
 
+  /** 1.6.0에서 더한 start 선택 필드. 1.6.0 전 run에는 없다. */
+  public static final Set<String> START_1_6_0 = Set.of("stageRuleVersion");
+
   /** run record에서 키가 빠져도 되는 선택 필드. 나머지는 null 허용이어도 키가 있어야 한다. */
   private static final Map<Class<?>, Set<String>> OPTIONAL_FIELDS =
       Map.of(
+          RunStart.class,
+          START_1_6_0,
           CheckIn.class,
           Set.of("painAreas"),
           Tracking.class,
@@ -292,6 +297,9 @@ public class RunPayloadValidator {
       }
     }
     if (s.targetPace() != null) pace(path + ".targetPace", s.targetPace(), issues);
+    if (s.stageRuleVersion() != null && s.stageRuleVersion().isBlank()) {
+      issues.add(path + ".stageRuleVersion must not be blank");
+    }
     if (s.kind() == RunKind.ASSESSMENT) {
       if (s.goalSnapshot().kind() != GoalSnapshotKind.ASSESSMENT) {
         issues.add(path + ".goalSnapshot.kind must be ASSESSMENT for ASSESSMENT");

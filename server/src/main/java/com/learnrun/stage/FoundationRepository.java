@@ -142,8 +142,8 @@ public class FoundationRepository {
         INSERT INTO measurement_results (
             id, user_id, run_id, type, configuration, sustained_ms, distance_meters, comfortable_pace_sec_per_km,
             end_reason, perceived_exertion, valid, invalid_reason, measured_at, axis, goal, estimated_target_time_ms,
-            revision, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?)\
+            revision, updated_at, stage_rule_version
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?)\
         """,
         m.id(),
         userId,
@@ -162,7 +162,8 @@ public class FoundationRepository {
         json(m.goal()),
         m.estimatedTargetTimeMs(),
         revision,
-        utc(at));
+        utc(at),
+        m.stageRuleVersion());
   }
 
   public void insertGoalChange(UUID userId, GoalChange c, long revision, Instant at) {
@@ -454,7 +455,8 @@ public class FoundationRepository {
         Objects.requireNonNull(instant(rs, "measured_at")),
         Axis.valueOf(rs.getString("axis")),
         json(rs, "goal", Goal.class),
-        nullableLong(rs, "estimated_target_time_ms"));
+        nullableLong(rs, "estimated_target_time_ms"),
+        rs.getString("stage_rule_version"));
   }
 
   private LadderReservation reservation(ResultSet rs) throws SQLException {

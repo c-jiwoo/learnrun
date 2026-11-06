@@ -91,6 +91,7 @@ public final class RunSamples {
         PhonePosition.ARMBAND,
         checkIn,
         null,
+        null,
         null);
   }
 
