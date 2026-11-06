@@ -51,19 +51,29 @@ public record WeeklyRun(
   }
 
   /**
-   * 짚어보기에 쓰는 판정(FR-017). 측정·판정 없이 보관한 run은 null이다.
+   * 짚어보기에 쓰는 판정(FR-017). 결과 화면(009)·기록 탭(011 {@code RecordVerdictRule})과 같은 기준이다. 기록 도전은 004 판정
+   * 상태({@code runs.judgement_status}), 기록 유지는 009 {@code report.passed}를 쓴다. 기록 유지 run의 004 판정 상태는
+   * 늘 {@code NOT_APPLICABLE}이라 그것만 보면 기록 유지 run이 후보에서 빠진다. 측정, 판정 없이 보관한 짧은 run({@code
+   * report.passed}가 null), 판정 대기 중인 기록 도전은 null이다.
    *
    * @return {@code PASSED}·{@code FAILED} 또는 null
    */
   @Nullable
   public JudgementStatus verdict() {
-    if (assessment()) {
-      return null;
-    }
-    if (judgementStatus != JudgementStatus.PASSED && judgementStatus != JudgementStatus.FAILED) {
-      return null;
-    }
-    return judgementStatus;
+    return switch (kind) {
+      case ASSESSMENT -> null;
+      case CHALLENGE ->
+          judgementStatus == JudgementStatus.PASSED || judgementStatus == JudgementStatus.FAILED
+              ? judgementStatus
+              : null;
+      case MAINTENANCE -> {
+        Boolean passed = report == null ? null : report.passed();
+        if (passed == null) {
+          yield null;
+        }
+        yield passed ? JudgementStatus.PASSED : JudgementStatus.FAILED;
+      }
+    };
   }
 
   /** 짚어보기 비교 값. 009 범위 안 시간 비율이다. 없으면 null이다. */
