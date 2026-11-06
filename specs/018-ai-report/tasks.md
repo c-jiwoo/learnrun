@@ -76,7 +76,7 @@ Epic: S15P31E104-446
 - [x] T027 [US1] `FeedbackAiSource`가 `Ready.sections`를 `AiFeedbackSlot.sections`로 넘기도록 변경. T018 통과 (android/feature/feedback/src/main/kotlin/com/learnrun/feature/feedback/FeedbackAiSource.kt)
 - [x] T028 [US1] 009 `AiFeedbackSlotSection`·`FixedAiFeedbackContent`를 칸 이름 3개 + 칸당 90자 3개 + 반응 버튼 기준 고정 높이로 바꾸고 칸형·문장형을 그림. 칸 이름은 문자열 리소스, 색·글자·간격은 `LearnRunTheme` 토큰만. T019 통과 (android/feature/report/src/main/kotlin/com/learnrun/feature/report/sections/ResultSections.kt)
 - [x] T029 [P] [US1] 011 `FeedbackContent`와 010 `AiFeedbackDetailSection`이 세 칸을 칸 이름과 함께, 문장형은 그대로 그리도록 변경. T020 통과 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/detail/RecordDetailScreen.kt, android/feature/feedback/src/main/kotlin/com/learnrun/feature/feedback/AiFeedbackDetailSection.kt)
-- [ ] T030 [US1] 로컬 서버에 실제 GMS(`provider=gms`, 모델 `gpt-6-luna`, `prompt-version=report-v1`)를 연결해 quickstart Q1 20회 실측: `latency_ms` p50·p90과 검사 통과율을 결과 기록 파일에 남긴다. p90 > 10초면 research R14 순서로 줄이고 다시 잰다 (specs/018-ai-report/verification.md)
+- [x] T030 [US1] 로컬 서버에 실제 GMS(`provider=gms`, 모델 `gpt-6-luna`, `prompt-version=report-v1`)를 연결해 quickstart Q1 20회 실측: `latency_ms` p50·p90과 검사 통과율을 결과 기록 파일에 남긴다. p90 > 10초면 research R14 순서로 줄이고 다시 잰다 (specs/018-ai-report/verification.md)
 - [ ] T031 [US1] T030 통과 뒤 `learnrun.feedback.prompt-version` 기본값을 `report-v1`로 바꾸고 `infra/dev-server/server.env.example` 주석에 전환 사실과 되돌리는 방법(`LEARNRUN_FEEDBACK_PROMPT_VERSION=feedback-v1`)을 적는다 (server/src/main/resources/application.yml, infra/dev-server/server.env.example)
 
 **Checkpoint**: 새 러닝은 세 칸, 이전 러닝은 문장형으로 보인다. US1만으로 배포할 수 있다.
