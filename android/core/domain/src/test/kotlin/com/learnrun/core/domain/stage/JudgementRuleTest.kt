@@ -8,9 +8,6 @@ import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.GoalSnapshot
 import com.learnrun.core.domain.model.run.GoalSnapshotKind
-import com.learnrun.core.domain.model.run.IntervalSource
-import com.learnrun.core.domain.model.run.IntervalSummary
-import com.learnrun.core.domain.model.run.IntervalVariant
 import com.learnrun.core.domain.model.run.Judgement
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.Report
@@ -383,89 +380,6 @@ class JudgementRuleTest {
     }
 
     @Test
-    fun `인터벌은 저장된 완료 여부만 인정하고 옛 기록의 일반 목표로 대신 계산하지 않는다`() {
-        val ladder = ladder()
-        val state = state(ladder, 5)
-        val context = JudgementContext(ladder, guide(ladder), epoch.plusSeconds(7200))
-        val interval = run(ladder, buildJsonObject { put("kind", "INTERVAL") }).copy(report = null)
-        for (completed in listOf(true, false, null)) {
-            val input = interval.copy(tracking = interval.tracking.copy(completed = completed, durationGoalAchieved = true))
-            val result = apply(state, input, context)
-            assertEquals(if (completed == null) JudgementStatus.PENDING else JudgementStatus.NOT_APPLICABLE, result.judgement.status)
-            assertEquals(completed, result.judgement.stageRunRecognized)
-            assertFalse(result.judgement.promotionApplied)
-            assertEquals(5, (result.stageState ?: state).currentStageNumber)
-            assertEquals(if (completed == true) setOf(input.id) else null, result.weeklyGuide?.recognizedRunIds)
-        }
-    }
-
-    @Test
-    fun `종류와 별개로 옛 인터벌 payload가 있으면 완료 복원까지 판정을 보류한다`() {
-        val ladder = ladder()
-        val state = state(ladder, 5)
-        val context = JudgementContext(ladder, guide(ladder), epoch.plusSeconds(7200))
-        val base = run(ladder, buildJsonObject { put("kind", "MAINTENANCE") })
-        val unknown = base.copy(tracking = base.tracking.copy(completed = null, intervals = emptyList()))
-        for (throughPort in listOf(false, true)) {
-            val result = apply(state, unknown, context, throughPort)
-            assertEquals(unknown.judgement, result.judgement)
-            assertNull(result.stageState)
-            assertNull(result.weeklyGuide)
-            for (completed in listOf(true, false)) {
-                val known = unknown.copy(tracking = unknown.tracking.copy(completed = completed))
-                val finalized = apply(state, known, context, throughPort)
-                assertEquals(JudgementStatus.NOT_APPLICABLE, finalized.judgement.status)
-                assertEquals(completed, finalized.judgement.stageRunRecognized)
-                assertFalse(finalized.judgement.promotionApplied)
-            }
-        }
-    }
-
-    @Test
-    fun `옛 인터벌 요약만 있어도 완료값이 없으면 판정과 진행을 바꾸지 않는다`() {
-        val ladder = ladder()
-        val state = state(ladder, 5)
-        val context = JudgementContext(ladder, guide(ladder), epoch.plusSeconds(7200))
-        val base = run(ladder, buildJsonObject { put("kind", "INTERVAL") })
-        val summary =
-            IntervalSummary(
-                variant = IntervalVariant.DEFAULT,
-                source = IntervalSource.USER_SELECTED,
-                stageTargetPace = state.targetPace,
-                maxHeartRate = null,
-                maxHeartRateEstimated = null,
-                plannedWorkSegments = 1,
-                finishedWorkSegments = 1,
-                completed = null,
-                fastAverageRatio = null,
-                recoveryAverageRatio = null,
-                judgeable = null,
-                passed = null,
-                adjustmentCount = 0,
-                adjustments = emptyList(),
-                finishSuggestedAt = null,
-                ruleVersion = "interval-1.0.0",
-            )
-        for (kind in listOf(RunKind.INTERVAL, RunKind.MAINTENANCE)) {
-            val unknown = base.copy(kind = kind, tracking = base.tracking.copy(completed = null, intervalSummary = summary))
-            val result = apply(state, unknown, context)
-            assertEquals(unknown.judgement, result.judgement)
-            assertNull(result.stageState)
-            assertNull(result.weeklyGuide)
-
-            for (completed in listOf(true, false)) {
-                val restored = unknown.copy(tracking = unknown.tracking.copy(intervalSummary = summary.copy(completed = completed)))
-                val finalized = apply(state, restored, context)
-                assertEquals(JudgementStatus.NOT_APPLICABLE, finalized.judgement.status)
-                assertEquals(completed, finalized.judgement.stageRunRecognized)
-                assertFalse(finalized.judgement.promotionApplied)
-                assertEquals(5, (finalized.stageState ?: state).currentStageNumber)
-                assertEquals(if (completed) setOf(restored.id) else null, finalized.weeklyGuide?.recognizedRunIds)
-            }
-        }
-    }
-
-    @Test
     fun `옛 시간 기록은 완료 규칙을 사용하고 누적 이동 시간만으로는 승급하지 않는다`() {
         val ladder = ladder()
         val state = state(ladder, 5)
@@ -626,7 +540,6 @@ class JudgementRuleTest {
                 weightSource = WeightSource.DEFAULT,
                 aiConsentId = null,
                 trainingConsentId = null,
-                autoPause = true,
             )
         val movingMs = input["movingMs"]?.jsonPrimitive?.long ?: goal.durationMs ?: goal.targetTimeMs ?: 1_200_000L
         val startedAt = input["startedAt"]?.jsonPrimitive?.content?.let(Instant::parse) ?: epoch

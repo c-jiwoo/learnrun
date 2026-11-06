@@ -67,9 +67,9 @@ class RecordsBenchmark {
             checkNotNull(marker) { "요약 카드 표시 시간 초과" }
             timings += marker.text.toLong()
             check(device.hasObject(By.res("records_seven_day_card"))) { "최근 7일 카드 없음" }
-            check(device.hasObject(By.res("records_week_card"))) { "이번 주 카드 없음" }
-            // 이번 주 카드는 "이번 주" 제목과 "N/M회 완료" 값을 따로 그린다.
-            check(device.hasObject(By.text(Pattern.compile("[0-9]+/[0-9]+회 완료")))) { "004 진행 숫자 없음" }
+            // 이번 주 카드는 지웠다(011 DEC-011-13). 004 완료 수는 맨 위 보상 칸 "이번 주 완료"에 N/M으로 보인다.
+            check(device.hasObject(By.text("이번 주 완료"))) { "이번 주 완료 칸 없음" }
+            check(device.hasObject(By.text(Pattern.compile("[0-9]+/[0-9]+")))) { "004 진행 숫자 없음" }
             check(device.hasObject(By.text(Pattern.compile("[0-9]+\\.[0-9]{2} km")))) { "평균 거리 없음" }
             check(device.hasObject(By.text(Pattern.compile("[0-9]+:[0-9]{2}")))) { "평균 이동 시간 없음" }
         }

@@ -29,7 +29,6 @@ internal fun runKindText(kind: RunSlotKind): String =
         when (kind) {
             RunSlotKind.MAINTENANCE -> R.string.stage_kind_maintenance
             RunSlotKind.CHALLENGE -> R.string.stage_kind_challenge
-            RunSlotKind.INTERVAL -> R.string.stage_kind_interval
         },
     )
 

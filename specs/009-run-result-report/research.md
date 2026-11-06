@@ -10,7 +10,7 @@
 
 ## 2. 1분 GAP 페이스와 범위 안 시간 비율
 
-- **Decision**: `core/domain/report/MinutePaceSeries`(009 소유, 008도 같이 씀)가 이동 시간 축으로 1분 창을 자른다. 입력은 경로 점, `pauses`, 001 1.1.0 `Tracking.segments`, 점 사이 GAP 거리(호출하는 쪽이 006 `GapCalculator`로 만든 값, 없으면 null)다. 자동·수동 일시정지와 `STOPPED_EXCLUDED`(006이 기록한 멈춤)는 빼고 시계를 멈춘다. `SIGNAL_LOST`·`APP_GAP`에서는 창을 끊고 그 구간을 어느 창에도 넣지 않는다. `HEADWIND`는 계산에 영향을 주지 않고 그래프 띠로만 쓴다. 창 페이스 = 창 이동 시간 ÷ 창 GAP 거리(GAP이 없으면 원 거리). 마지막 창은 실제 길이로 넣는다. 위치를 잃어 거리를 알 수 없는 창은 분자·분모 모두에서 뺀다. 비율 = 범위 안(`fast ≤ pace ≤ slow`) 창 시간 합 ÷ 판정 창 시간 합. 판정 창 시간 합이 0이면 비율·통과는 null이다. 저장은 0~1 Double 원값, 화면은 백분율을 **내림**한 정수로 보여 준다.
+- **Decision**: `core/domain/report/MinutePaceSeries`(009 소유, 008도 같이 씀)가 이동 시간 축으로 1분 창을 자른다. 입력은 경로 점, `pauses`, 001 1.1.0 `Tracking.segments`, 점 사이 GAP 거리(호출하는 쪽이 006 `GapCalculator`로 만든 값, 없으면 null)다. 일시정지와 `STOPPED_EXCLUDED`(006이 기록한 멈춤)는 빼고 시계를 멈춘다. `SIGNAL_LOST`·`APP_GAP`에서는 창을 끊고 그 구간을 어느 창에도 넣지 않는다. `HEADWIND`는 계산에 영향을 주지 않고 그래프 띠로만 쓴다. 창 페이스 = 창 이동 시간 ÷ 창 GAP 거리(GAP이 없으면 원 거리). 마지막 창은 실제 길이로 넣는다. 위치를 잃어 거리를 알 수 없는 창은 분자·분모 모두에서 뺀다. 비율 = 범위 안(`fast ≤ pace ≤ slow`) 창 시간 합 ÷ 판정 창 시간 합. 판정 창 시간 합이 0이면 비율·통과는 null이다. 저장은 0~1 Double 원값, 화면은 백분율을 **내림**한 정수로 보여 준다.
 - **Rationale**: FR-001 그대로다. 내림 표시는 69.6%를 "70% · 기준 70% 실패"로 보이는 모순을 막는다. 창 단위 판정이라 손계산 표본(SC-002)을 만들기 쉽다. 멈춤·끊김을 `segments` 하나로 받으므로 `Pause.kind`에 새 값이 필요 없다.
 - **Alternatives considered**: 경로 점마다 순간 페이스로 시간 가중하면 GPS 노이즈에 민감하고 손계산이 어렵다. 1km 구간 단위는 해상도가 낮다. 008이 따로 1분 창을 만들면 리포트 숫자와 피로 판정이 어긋날 수 있다.
 
@@ -95,7 +95,7 @@
 ## 12. 화면 이동·판정 중·짧은 기록
 
 - **Decision**:
-  - 이동(FR-037): Navigation Compose route `report/{runId}?entry=FINISH|RECORDS|NOTIFICATION`. `FINISH`·`NOTIFICATION`에서 닫으면 `popUpTo(stage)`로 홈, `RECORDS`면 `popBackStack()`. `ASSESSMENT` 기록은 003 결과 route로 넘기고 003 흐름이 끝난 뒤 홈으로 간다.
+  - 이동(FR-037): Navigation Compose route `report/{runId}`. 닫으면 `popUpTo(stage)`로 홈. `ASSESSMENT` 기록은 003 결과 route로 넘기고 003 흐름이 끝난 뒤 홈으로 간다. 진입 경로 인자(`entry=FINISH|RECORDS|NOTIFICATION`)는 011 상세가 결과 화면을 다시 열지 않게 되면서 뺐다(2026-11-06).
   - 판정 중(FR-036): 001 `judgement.status == PENDING`이면 통과 자리에 "판정 중", 실측 기록 자리에 "계산 중"을 보인다. PENDING은 RECORD 기록 도전에서 013 수신 완료 전처럼 실측 기록을 아직 계산할 수 없을 때만 생긴다.
   - 짧은 기록(FR-006): 거리 < 500m 또는 이동 < 3분이고 004가 배치한 목표를 채우지 않았으면 판정하지 않고(report는 비율·통과 null, `TOO_SHORT`) "저장할까요?"를 묻는다. 서버 전송 보류와 해제는 아래 15절을 따른다. "보관"이면 보류를 푼다. "버리기"면 로컬에서 기록·보류 중 outbox를 함께 지운다. 이미 종료 영역이 서버에 반영된 기록은 지우지 않고 판정 없이 남긴다(spec FR-006).
 - **Rationale**: spec FR-006·FR-036·FR-037, 004 Assumptions의 "판정 중" 정의.
@@ -125,7 +125,7 @@
 
 1. 변동계수: 001 1.1.0 새 필드 `Report.splitPaceCv`(0~1)에 쓴다. `splitPaceVariationSecPerKm`는 deprecated로 남고 009는 쓰지 않는다(3절).
 2. 고칠 점·GAP 출처·DEM 고도: 001 1.1.0 `Report.improvement`·`Report.gapSource`(`DEM`/`DEVICE`/`NONE`)·`Report.elevationProfile`([data-model.md](data-model.md) 1·2절).
-3. XP 자리: spec FR-008 순서에 넣었다(판정 줄 같은 줄, [contracts/screen-slots.md](contracts/screen-slots.md)). 추천·인터벌·피로 자리와 "자세히 보기"(FR-012) 위치도 FR-008에 넣었다.
+3. XP 자리: spec FR-008 순서에 넣었다(판정 줄 같은 줄, [contracts/screen-slots.md](contracts/screen-slots.md)). 추천·피로 자리와 "자세히 보기"(FR-012) 위치도 FR-008에 넣었다.
 4. 비교 대상 축하: spec Key Entities·FR-011을 011 누적 거리 이정표 참조로 고쳤다(11절).
 5. 맞바람 띠: 001 1.1.0 `Tracking.segments`의 `HEADWIND`로 그린다.
 6. 멈춘 구간: spec Edge Cases·FR-001을 "006이 기록한 멈춤(판정 제외) 구간"으로 고쳤다. `Tracking.segments`의 `STOPPED_EXCLUDED`를 읽고 `Pause.kind`에 새 값을 요청하지 않는다.
@@ -137,7 +137,7 @@
 
 1. Edge Cases의 "GPS 이상으로 버린 구간"은 `segments`의 `SIGNAL_LOST`로 그리고, 그 밖에 연속 점 시각 차가 10초를 넘으면 끊긴 구간으로 그린다.
 2. US5-5 "사진 접근 권한 거절"은 Photo Picker를 쓰면 권한 요청이 없다(선택기 사용 불가·취소를 같은 흐름으로 처리).
-3. ~~인터벌 기록의 FR-008 맨 위 줄~~ → 2026-10-21 clarify로 정함: 통과 여부와 "빠른 구간 평균 달성률 N% · 기준 70%", 비율 줄·구간 페이스 고르기 생략(spec FR-008).
+3. (2026-11-05 인터벌 제거로 삭제)
 4. 2026-10-21 clarify 반영: 서버 DEM 범위(6절), 카카오맵 경로 지도(5절), 짧은 기록 전송 보류(15절). 5절의 001 원칙 관계와 15절의 서버 미완료 run 정리는 확인 필요로 남겼다.
 
 ## 15. 짧은 기록 전송 보류 (2026-10-21 clarify)

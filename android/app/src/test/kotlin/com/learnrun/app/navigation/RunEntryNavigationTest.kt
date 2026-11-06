@@ -15,7 +15,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import com.learnrun.core.designsystem.theme.LearnRunTheme
-import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.navigation.ReportRoutes
 import com.learnrun.feature.report.navigation.ReportTestTags
 import org.junit.Assert.assertEquals
@@ -99,7 +98,6 @@ class RunEntryNavigationTest {
             val entry = navController.currentBackStackEntry!!
             assertEquals(ReportRoutes.RESULT, entry.destination.route)
             assertEquals("run-9", entry.arguments?.getString(ReportRoutes.RUN_ID))
-            assertEquals(ReportEntry.FINISH.name, entry.arguments?.getString(ReportRoutes.ENTRY))
             // 결과 화면에서 뒤로 가면 달리기 화면이 아니라 홈으로 간다.
             assertFalse(navController.currentBackStack.value.any { it.destination.route == LearnRunRoutes.RUN })
         }

@@ -1,12 +1,16 @@
 package com.learnrun.app.records
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import androidx.paging.PagingData
@@ -66,7 +70,9 @@ class WeeklyReportNavigationTest {
         }
         compose.runOnIdle { nav.navigate(RecordsDestinations.LIST) }
 
-        compose.onNodeWithTag("records_weekly_entry").performClick()
+        // 주간 리포트 진입은 기록 탭 안 바로가기 카드라 목록을 내려 찾는다. 하단 메뉴 아일랜드에 가리지 않게 클릭 동작을 보낸다.
+        compose.onNodeWithTag("records_home").performScrollToNode(hasTestTag("records_weekly_entry"))
+        compose.onNodeWithTag("records_weekly_entry").performSemanticsAction(SemanticsActions.OnClick)
         compose.runOnIdle { assertEquals(RecordsDestinations.WEEKLY, nav.currentDestination?.route) }
         compose.onNodeWithText("새 리포트").assertIsDisplayed()
         compose.onNodeWithText("10월 19일 ~ 10월 25일").performClick()

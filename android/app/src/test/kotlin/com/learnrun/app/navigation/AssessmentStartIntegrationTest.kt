@@ -60,7 +60,7 @@ class AssessmentStartIntegrationTest {
                 .upsert(profile.toEntity(null, null))
             val controller = harness.controller()
             val plan = requireNotNull(AssessmentPlanFactory.create(profile, null).getOrNull())
-            val request = requireNotNull(AssessmentStartMapper.toStartRequest(plan, RunMode.PHONE, PhonePosition.HAND, false).getOrNull())
+            val request = requireNotNull(AssessmentStartMapper.toStartRequest(plan, RunMode.PHONE, PhonePosition.HAND).getOrNull())
             assertNull(request.startSnapshot)
             val result = controller.start(RunStartRequest(request))
             assertTrue("$result", result is DomainResult.Success)

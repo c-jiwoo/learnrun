@@ -128,17 +128,6 @@ class InitialDataSeederTest {
     }
 
     @Test
-    fun `인터벌은 명시적 선택 없이 제공한 시작 조건을 그대로 쓴다`() {
-        val scenario = load("interval-run")
-        setUp(scenario)
-
-        assertEquals(DomainResult.Success(Unit), runBlocking { seeder.restore(scenario) })
-        val (record, prepared) = prepare(scenario)
-
-        assertEquals(emptyList<String>(), SimulatorStart.startMismatches(record, (prepared as DomainResult.Success).value))
-    }
-
-    @Test
     fun `사다리 값이 004 규칙을 어기면 복원을 거절한다`() {
         val original = load("normal-run")
         val stage = original.initialData.getValue("stage").jsonObject

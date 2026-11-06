@@ -199,7 +199,7 @@ class WeightRecordRepositoryTest {
     @Test
     fun `WEIGHT_HISTORY preserves historical run snapshots calories and judgements`() =
         runTest {
-            val fixture = RunFixtures.fullIntervalRun().toAggregate()
+            val fixture = RunFixtures.fullRun().toAggregate()
             account.db.runDao().upsertAggregate(fixture)
             val before = checkNotNull(account.db.runDao().getAggregate(fixture.run.id)).sortedRelations()
             assertTrue(repository.addManual(manual(70.2), WeightEntryPoint.RECORDS) is DomainResult.Success)
@@ -257,7 +257,12 @@ class WeightRecordRepositoryTest {
     @Test
     fun `WEIGHT_OUTBOX stores contract record and preserves existing profile metadata`() =
         runTest {
-            val before = UserProfile.initial(account.userId).copy(currentWeightKg = 80.0, autoPause = false).toEntity(23, clock.now())
+            val before =
+                UserProfile
+                    .initial(
+                        account.userId,
+                    ).copy(currentWeightKg = 80.0, friendNotificationPublic = true)
+                    .toEntity(23, clock.now())
             account.db.userProfileDao().upsert(before)
             val saved = repository.addManual(manual(70.2), WeightEntryPoint.RECORDS).getOrNull()!!
             val profile = account.db.userProfileDao().get(account.userId.toString())!!
@@ -391,8 +396,6 @@ class WeightRecordRepositoryTest {
             segments = segments.sortedBy { it.seq },
             signals = signals.sortedBy { it.position },
             voiceLogs = voiceLogs.sortedBy { it.position },
-            intervals = intervals.sortedBy { it.index },
-            intervalAdjustments = intervalAdjustments.sortedBy { it.position },
         )
 
     private suspend fun profileWeight() =

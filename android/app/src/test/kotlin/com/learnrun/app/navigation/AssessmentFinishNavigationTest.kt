@@ -13,7 +13,6 @@ import androidx.navigation.compose.rememberNavController
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Id
 import com.learnrun.feature.assessment.AssessmentRoutes
-import com.learnrun.feature.report.navigation.ReportEntry
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -37,9 +36,8 @@ class AssessmentFinishNavigationTest {
                 LearnRunNavHost(
                     navController = nav,
                     runScreen = { finish -> Text("종료", Modifier.testTag("test_finish").clickable { finish(id.toString()) }) },
-                    resultScreen = { runId, entry, _, openAssessment, _, _ ->
+                    resultScreen = { runId, _, openAssessment, _, _ ->
                         assertEquals(id.toString(), runId)
-                        assertEquals(ReportEntry.FINISH, entry)
                         Text("측정 결과", Modifier.testTag("test_assessment_result").clickable { openAssessment(runId) })
                     },
                 )

@@ -308,11 +308,6 @@ class RunRepositoryImpl
                         validationFailure(ValidationCodes.NOT_ALLOWED, "cadenceSamples")
                     }
 
-                    // 007 심박 재계산은 구간별 inHeartRateRangeRatio만 바꿀 수 있다.
-                    supplement is TrackingSupplement.HeartRate && !supplement.keepsIntervals(run.tracking.intervals) -> {
-                        validationFailure(ValidationCodes.NOT_ALLOWED, "intervals")
-                    }
-
                     else -> {
                         DomainResult.Success(supplemented(run, supplement))
                     }
@@ -364,10 +359,7 @@ class RunRepositoryImpl
                         record =
                             run.copy(
                                 tracking =
-                                    run.tracking.copy(
-                                        heartRateSamples = supplement.heartRateSamples,
-                                        intervals = supplement.intervals ?: run.tracking.intervals,
-                                    ),
+                                    run.tracking.copy(heartRateSamples = supplement.heartRateSamples),
                                 supplementedGroups = groups,
                             ),
                         sections = setOf(RunSection.TRACKING),
@@ -475,21 +467,11 @@ private fun Tracking.merge(patch: TrackingPatch): Tracking =
             },
         fatigueSignals = upsert(fatigueSignals, patch.fatigueSignals) { it.id },
         voiceLogs = upsert(voiceLogs, patch.voiceLogs) { it.at to it.phraseKey },
-        intervals =
-            if (patch.intervals.isEmpty()) {
-                intervals
-            } else {
-                upsert(
-                    intervals.orEmpty(),
-                    patch.intervals,
-                ) { it.index }.sortedBy { it.index }
-            },
         segments = upsert(segments, patch.segments) { it.seq }.sortedBy { it.seq },
         // 목표를 처음 채운 시각은 바뀌지 않는다(data-model 5절).
         goalCompletedAt = goalCompletedAt ?: patch.goalCompletedAt,
         cadenceValid = patch.cadenceValid ?: cadenceValid,
         trackingRuleVersion = patch.trackingRuleVersion ?: trackingRuleVersion,
-        intervalSummary = patch.intervalSummary ?: intervalSummary,
     )
 
 private fun <T> List<T>.seqRange(seq: (T) -> Int): IntRange? = if (isEmpty()) null else minOf(seq)..maxOf(seq)

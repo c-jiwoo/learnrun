@@ -1,14 +1,18 @@
 package com.learnrun.feature.records
 
+import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -20,7 +24,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.learnrun.core.designsystem.theme.LearnRunTheme
-import com.learnrun.core.domain.assessment.PendingAssessment
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.JudgementStatus
@@ -47,7 +50,9 @@ import com.learnrun.core.fixtures.report.ReportGoldenSampleId
 import com.learnrun.core.fixtures.report.ReportGoldenSamples
 import com.learnrun.feature.records.detail.RecordDetailRoute
 import com.learnrun.feature.records.detail.RecordDetailScreen
+import com.learnrun.feature.records.detail.RecordDetailSlots
 import com.learnrun.feature.records.detail.RecordDetailState
+import com.learnrun.feature.records.detail.RecordDetailTestTags
 import com.learnrun.feature.records.detail.RecordDetailViewModel
 import com.learnrun.feature.records.list.RecordsEntry
 import com.learnrun.feature.records.list.RecordsHeader
@@ -103,6 +108,47 @@ class RecordsListDetailTest {
     }
 
     @Test
+    fun `app이 넘긴 자리로 달린 경로·피로도·오늘의 한 장 카드와 인증하기 키를 그린다`() {
+        val detail = detailOf(fixture(RecordsScenario.DETAIL_EQUALS))
+        var shared = 0
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) {
+                RecordDetailScreen(
+                    RecordDetailState(detail, loading = false),
+                    {},
+                    {},
+                    {},
+                    {},
+                    {},
+                    slots =
+                        RecordDetailSlots(
+                            routeMap = { runId, modifier -> Text("지도 $runId", modifier.testTag("test_route_map")) },
+                            fatigue = { Text("피로도 카드", Modifier.testTag("test_fatigue")) },
+                            recordCard = { Text("자동 기록 카드", Modifier.testTag("test_record_card")) },
+                            onShareCard = { shared++ },
+                        ),
+                )
+            }
+        }
+        visible("달린 경로")
+        compose.onNodeWithTag("test_route_map").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("지도 ${detail.runId}").assertExists()
+        compose.onNodeWithTag("test_fatigue").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("test_record_card").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(RecordDetailTestTags.SHARE_CARD).performScrollTo().performClick()
+        assertEquals(1, shared)
+    }
+
+    @Test
+    fun `자리를 넘기지 않으면 달린 경로 카드와 인증하기 키가 없다`() {
+        showDetail(detailOf(fixture(RecordsScenario.DETAIL_EQUALS)))
+
+        compose.onNodeWithText("달린 경로").assertDoesNotExist()
+        compose.onNodeWithTag(RecordDetailTestTags.SHARE_CARD).assertDoesNotExist()
+        compose.onNodeWithTag(RecordDetailTestTags.ROUTE).assertDoesNotExist()
+    }
+
+    @Test
     fun `LIST_ORDER badges and row click preserve exact saved record id`() {
         val fixture = fixture(RecordsScenario.LIST_ORDER)
         val source =
@@ -123,8 +169,6 @@ class RecordsListDetailTest {
                     RecordsListState(RecordsEntry(StageReadiness.READY)),
                     pages.collectAsLazyPagingItems(),
                     { opened = it },
-                    {},
-                    {},
                 )
             }
         }
@@ -145,7 +189,7 @@ class RecordsListDetailTest {
             listOf(
                 RunKind.CHALLENGE to RecordVerdict.PASSED,
                 RunKind.MAINTENANCE to RecordVerdict.FAILED,
-                RunKind.INTERVAL to RecordVerdict.PENDING,
+                RunKind.MAINTENANCE to RecordVerdict.PENDING,
                 RunKind.ASSESSMENT to null,
             ).mapIndexed { index, (kind, verdict) ->
                 base.copy(runId = Id(java.util.UUID(0, index + 1L)), kind = kind, verdict = verdict)
@@ -155,8 +199,6 @@ class RecordsListDetailTest {
                 RecordsListScreen(
                     RecordsListState(RecordsEntry(StageReadiness.READY)),
                     flowOf(PagingData.from(rows)).collectAsLazyPagingItems(),
-                    {},
-                    {},
                     {},
                 )
             }
@@ -199,7 +241,7 @@ class RecordsListDetailTest {
                 if (opened) {
                     RecordDetailRoute(detail, onBack = { opened = false }, onOpenGraph = {}, onContinueAssessment = {})
                 } else {
-                    RecordsListRoute(list, onOpenDetail = { opened = true }, onContinue = {}, onReassess = {})
+                    RecordsListRoute(list, onOpenDetail = { opened = true })
                 }
             }
         }
@@ -220,55 +262,93 @@ class RecordsListDetailTest {
     }
 
     @Test
-    fun `EMPTY_BEFORE_ASSESSMENT onboarding and first assessment have distinct actions`() {
+    fun `EMPTY_BEFORE_ASSESSMENT shows plain records title without start guide`() {
         var entry by mutableStateOf(RecordsEntry(StageReadiness.NEEDS_ONBOARDING))
-        var opened: RecordsEntry? = null
         val pages = MutableStateFlow(PagingData.empty<com.learnrun.core.domain.records.RecordListItem>())
         compose.setContent {
             LearnRunTheme(darkTheme = false) {
-                RecordsListScreen(RecordsListState(entry), pages.collectAsLazyPagingItems(), {}, { opened = it }, {})
+                RecordsListScreen(RecordsListState(entry), pages.collectAsLazyPagingItems(), {})
             }
         }
-        visible("온보딩 이어 하기")
-        compose.onNodeWithText("온보딩 이어 하기").performClick()
-        assertEquals(StageReadiness.NEEDS_ONBOARDING, opened?.readiness)
-        compose.runOnIdle { entry = RecordsEntry(StageReadiness.NEEDS_FIRST_ASSESSMENT) }
-        visible("첫 측정 시작")
-        compose.onNodeWithText("첫 측정 시작").performClick()
-        assertEquals(StageReadiness.NEEDS_FIRST_ASSESSMENT, opened?.readiness)
+        listOf(
+            RecordsEntry(StageReadiness.NEEDS_ONBOARDING),
+            RecordsEntry(StageReadiness.NEEDS_FIRST_ASSESSMENT),
+            RecordsEntry(StageReadiness.NEEDS_LADDER_SELECTION),
+            RecordsEntry(StageReadiness.READY),
+        ).forEach { state ->
+            compose.runOnIdle { entry = state }
+            compose.onNodeWithText("기록").assertIsDisplayed()
+            compose.onNodeWithText("아직 러닝 기록이 없어요").assertExists()
+            listOf("아직 출발선에 서 있어요", "출발선", "온보딩 이어 하기", "측정 결과에서 이어 하기", "첫 측정 시작", "첫 측정을 마치면 여기에 생겨요")
+                .forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+            compose.onNodeWithTag("records_empty_guide").assertDoesNotExist()
+        }
     }
 
     @Test
-    fun `REWARD_HEADER displays actual four of three and optional reward absence`() {
-        var header by mutableStateOf(RecordsHeaderState(4, 3, RecordsRewards(RecordsScenarios.OWNER, 1_240, 3, 5)))
+    fun `RECENT_RUNS shows five rows first and more expands by ten`() {
+        val base = listItem(detailOf(fixture(RecordsScenario.DETAIL_EQUALS))).copy(isNewResult = false, notUploaded = false)
+        val rows = (1..18).map { base.copy(runId = Id(java.util.UUID(0, it.toLong()))) }
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) {
+                RecordsListScreen(
+                    RecordsListState(RecordsEntry(StageReadiness.READY)),
+                    flowOf(PagingData.from(rows)).collectAsLazyPagingItems(),
+                    {},
+                )
+            }
+        }
+
+        val list = compose.onNodeWithTag("records_home")
+        // "더보기"는 펼친 마지막 행 바로 아래에 있다. 그 근처에 마지막 행은 있고 다음 행은 없어야 한다.
+        list.performScrollToNode(hasTestTag("records_more"))
+        list.performScrollToNode(hasTestTag("record_${rows[4].runId}"))
+        list.performScrollToNode(hasTestTag("records_more"))
+        compose.onAllNodesWithTag("record_${rows[5].runId}").assertCountEquals(0)
+        compose.onNodeWithTag("records_more").performClick()
+        list.performScrollToNode(hasTestTag("record_${rows[14].runId}"))
+        list.performScrollToNode(hasTestTag("records_more"))
+        compose.onAllNodesWithTag("record_${rows[15].runId}").assertCountEquals(0)
+        compose.onNodeWithTag("records_more").performClick()
+        list.performScrollToNode(hasTestTag("record_${rows.last().runId}"))
+        compose.onNodeWithTag("records_more").assertDoesNotExist()
+        compose.onNodeWithText("실력 측정").assertDoesNotExist()
+        compose.onNodeWithTag("records_reassess").assertDoesNotExist()
+    }
+
+    @Test
+    fun `growth and weight shortcuts open their screens from the records list`() {
+        var growth = 0
+        var weight = 0
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) {
+                RecordsListScreen(
+                    RecordsListState(RecordsEntry(StageReadiness.READY)),
+                    flowOf(PagingData.empty<com.learnrun.core.domain.records.RecordListItem>()).collectAsLazyPagingItems(),
+                    {},
+                    onOpenGrowth = { growth++ },
+                    onOpenWeight = { weight++ },
+                )
+            }
+        }
+        compose.onNodeWithTag("records_home").performScrollToNode(hasTestTag("records_open_growth"))
+        compose.onNodeWithTag("records_open_growth").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("records_weight_entry").assertIsDisplayed().performClick()
+        compose.onNodeWithText("칼로리·체중").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(1 to 1, growth to weight) }
+    }
+
+    @Test
+    fun `REWARD_HEADER displays actual four of three and missing weekly guide`() {
+        var header by mutableStateOf(RecordsHeaderState(4, 3))
         compose.setContent { LearnRunTheme(darkTheme = false) { RecordsHeader(header) } }
         compose.onNodeWithText("4/3").assertIsDisplayed()
         compose.onNodeWithText("이번 주 완료").assertIsDisplayed()
-        compose.onNodeWithText("1,240").assertIsDisplayed()
-        compose.onNodeWithText("누적 XP").assertIsDisplayed()
-        compose.onNodeWithText("3주").assertIsDisplayed()
-        compose.onNodeWithText("연속 · 최고 5주").assertIsDisplayed()
-        compose.runOnIdle { header = header.copy(rewards = null) }
-        compose.onNodeWithText("1,240").assertDoesNotExist()
-        compose.onAllNodesWithText("정보 없음").assertCountEquals(2)
-        compose.onNodeWithText("연속 · 최고 정보 없음").assertIsDisplayed()
-        compose.onNodeWithText("4/3").assertIsDisplayed()
-    }
-
-    @Test
-    fun `EMPTY_BEFORE_ASSESSMENT pending result continues the stored run`() {
-        val pending = PendingAssessment.AwaitingResult(detailOf(fixture()).runId)
-        val entry = RecordsEntry(StageReadiness.NEEDS_LADDER_SELECTION, pending)
-        val pages = MutableStateFlow(PagingData.empty<com.learnrun.core.domain.records.RecordListItem>())
-        var opened: PendingAssessment? = null
-        compose.setContent {
-            LearnRunTheme(darkTheme = false) {
-                RecordsListScreen(RecordsListState(entry), pages.collectAsLazyPagingItems(), {}, { opened = it.pending }, {})
-            }
-        }
-        visible("측정 결과에서 이어 하기")
-        compose.onNodeWithText("측정 결과에서 이어 하기").performClick()
-        assertEquals(pending, opened)
+        // 누적 XP·연속 칸은 홈 상단과 겹쳐 기록 탭에서 뺐다.
+        compose.onNodeWithText("누적 XP").assertDoesNotExist()
+        compose.runOnIdle { header = RecordsHeaderState() }
+        compose.onNodeWithText("4/3").assertDoesNotExist()
+        compose.onNodeWithText("정보 없음").assertIsDisplayed()
     }
 
     @Test
@@ -365,7 +445,7 @@ class RecordsListDetailTest {
                 Triple(RunKind.CHALLENGE, JudgementStatus.FAILED to false, RecordVerdict.FAILED) to listOf("판정 실패", "승급 안 함"),
                 // 판정 줄이 없는 기록 도전에는 "승급 안 함"을 보이지 않는다.
                 Triple(RunKind.CHALLENGE, JudgementStatus.NOT_APPLICABLE to false, null) to listOf("승급 대상 아님"),
-                Triple(RunKind.INTERVAL, JudgementStatus.NOT_APPLICABLE to false, RecordVerdict.PASSED) to
+                Triple(RunKind.MAINTENANCE, JudgementStatus.NOT_APPLICABLE to false, RecordVerdict.PASSED) to
                     listOf("판정 통과", "승급 대상 아님"),
                 Triple(RunKind.ASSESSMENT, JudgementStatus.NOT_APPLICABLE to false, null) to listOf("승급 대상 아님"),
             )

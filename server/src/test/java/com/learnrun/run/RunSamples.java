@@ -32,7 +32,6 @@ public final class RunSamples {
     "goalCompletedAt",
     "cadenceValid",
     "trackingRuleVersion",
-    "intervalSummary",
     "fatigueEvaluation"
   };
 
@@ -92,8 +91,7 @@ public final class RunSamples {
         PhonePosition.ARMBAND,
         checkIn,
         null,
-        null,
-        true);
+        null);
   }
 
   private static CheckIn defaultCheckIn(Instant startedAt) {
@@ -129,19 +127,17 @@ public final class RunSamples {
         List.of(new CadenceSample(0, STARTED_AT.plusSeconds(10), 168.0, CadenceSource.PHONE)),
         5000L,
         List.of(
-            new Pause(STARTED_AT.plusSeconds(600), STARTED_AT.plusSeconds(610), PauseKind.AUTO)),
+            new Pause(STARTED_AT.plusSeconds(600), STARTED_AT.plusSeconds(610), PauseKind.MANUAL)),
         List.of(new WeatherHour(STARTED_AT, 2.5, 270.0)),
         null,
         List.of(),
         List.of(),
-        null,
         endedAt == null ? null : TrackingEndReason.GOAL,
         List.of(),
         completed,
         Boolean.TRUE.equals(completed) ? STARTED_AT.plusSeconds(1790) : null,
         true,
         "006-1",
-        null,
         null);
   }
 

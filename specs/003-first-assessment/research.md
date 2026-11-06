@@ -4,7 +4,7 @@
 
 ## R1. 측정 진행의 역할 분담
 
-- **Decision**: 005 측정 모드 시작 화면이 GPS 대기·러닝 방식 선택을 하고 `RunRepository.start`로 `kind=ASSESSMENT` run을 만든다. 006이 추적·중간 저장·자동 일시정지·TTS를 맡는다. 003은 `AssessmentPlanFactory.create(profile, type, clock)`로 만든 `AssessmentPlan`을 005에 넘기고, 006은 위치 갱신마다 `AssessmentEndPolicy.evaluate(plan, liveState)`를 호출해 종료·음성 이벤트를 받는다. 종료 뒤 003이 `MeasurementCalculator`로 결과를 계산한다.
+- **Decision**: 005 측정 모드 시작 화면이 GPS 대기·러닝 방식 선택을 하고 `RunRepository.start`로 `kind=ASSESSMENT` run을 만든다. 006이 추적·중간 저장·멈춤 감지·TTS를 맡는다. 003은 `AssessmentPlanFactory.create(profile, type, clock)`로 만든 `AssessmentPlan`을 005에 넘기고, 006은 위치 갱신마다 `AssessmentEndPolicy.evaluate(plan, liveState)`를 호출해 종료·음성 이벤트를 받는다. 종료 뒤 003이 `MeasurementCalculator`로 결과를 계산한다.
 - **Rationale**: 추적 로직을 003에 복제하지 않으면서 측정 규칙은 한 곳에 둔다. 순수 함수라 006 없이 fixture로 검증한다.
 - **Alternatives considered**: 측정 전용 추적 서비스는 006 FR-005·007·029와 중복된다. 006 안에 측정 규칙을 넣으면 003 변경이 006 배포에 묶인다.
 
@@ -32,7 +32,7 @@
 
 ## R4. 멈춤 판정과 쉬지 않고 버틴 시간
 
-- **Decision**: 멈춤은 006 자동 일시정지와 같은 기준(1.5km/h 미만 5초, 초안)으로 감지하고, 자동 일시정지 설정과 무관하게 적용한다(FR-006). 멈춘 상태가 20초 이어지면 그 멈춤이 시작된 시각에 측정을 끝낸다(`endReason=STOP`). `sustainedMs`는 출발부터 종료 기준 시각(20초 멈춤의 시작 또는 다른 종료 시각)까지의 이동 시간이다. 20초 미만의 짧은 멈춤은 측정을 끊지 않고, 그 구간 시간만 `sustainedMs`에서 뺀다.
+- **Decision**: 멈춤은 006 멈춤(판정 제외) 감지와 같은 기준(1.5km/h 미만 5초, 초안)으로 감지한다(FR-006. 2026-11-06 자동 일시정지 제거로 "설정과 무관하게"라는 조건은 지웠다). 멈춘 상태가 20초 이어지면 그 멈춤이 시작된 시각에 측정을 끝낸다(`endReason=STOP`). `sustainedMs`는 출발부터 종료 기준 시각(20초 멈춤의 시작 또는 다른 종료 시각)까지의 이동 시간이다. 20초 미만의 짧은 멈춤은 측정을 끊지 않고, 그 구간 시간만 `sustainedMs`에서 뺀다.
 - **Rationale**: spec FR-008의 "첫 멈춤"을 20초 미만 멈춤까지 포함해 읽으면 신호 대기 한 번에 버틴 시간이 끊기면서 측정은 계속되는 모순이 생긴다. 측정을 끝내는 멈춤만 "첫 멈춤"으로 본다.
 - **확인 필요(후속: 003 clarify)**: 20초 미만 멈춤을 버틴 시간에서 빼는지, 버틴 시간을 그 멈춤에서 끊는지. 확정 전까지 위 기본값을 쓴다.
 - **Alternatives considered**: 경과 시간을 그대로 쓰면 멈춘 시간이 버틴 시간에 들어간다.

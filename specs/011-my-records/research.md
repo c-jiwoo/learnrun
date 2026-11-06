@@ -42,7 +42,7 @@
 
 - **Decision**: `GrowthSeriesBuilder`가 점을 `SeriesKey(axis, metric, targetDistanceMeters?, configuration?)`로 묶고, 같은 key 안에서만 선을 잇는다. metric은 `ASSESSMENT_SUSTAINED`(측정 지속 시간), `CHALLENGE_MOVING`(도전 이동 시간), `DISTANCE`, `RECORD_ACTUAL`(실측 완주), `RECORD_ESTIMATE`(예상)다.
   - 측정 점은 `MeasurementResult.valid = true`만 쓴다. 이어 달리는 시간 축은 `sustainedMs`와 `configuration`이 있어야 하고, 없으면 `excludedReason = MISSING_MEASUREMENT_INFO`로 목록에만 남긴다.
-  - 도전 점은 `kind = CHALLENGE` 기록만 쓴다. 기록 유지·인터벌·낮은 스테이지 유지는 넣지 않는다.
+  - 도전 점은 `kind = CHALLENGE` 기록만 쓴다. 기록 유지·낮은 스테이지 유지는 넣지 않는다.
   - 기록 줄이기 실측은 `TargetDistanceMeasurement.movingMs`만 쓴다. report가 아직 없으면 `CALCULATING`("계산 중"), report는 있는데 실측 행이 없으면 `INCOMPLETE`(미완주)로 두고 선에 잇지 않는다.
   - `judgement.status = PENDING`이면 판정 표시를 "판정 중"으로 둔다. "계산 중"과 별개 필드다.
   - 축 선택 기본값은 현재 `StageState.axis`, stage가 없으면 최근 유효 측정의 축이다. 002가 프로필에 새 축·목표를 즉시 저장해도 사다리 갱신 전에는 기존 사다리 축을 쓴다. 004가 다음 조회·출발 준비에서 사다리를 갱신하면 새 축을 기본으로 쓴다.

@@ -12,8 +12,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * {@code feedback/report-lexicon-v1.json}(018 research R2 8~10단계). "아쉬운 점" 중립·반대 표현, "잘한 점" 주장 표현과
- * 입력 조건, 인터벌 페이스 흔들림 표현을 담는다. 표현은 공백을 지운 형태로 갖고 있다.
+ * {@code feedback/report-lexicon-v1.json}(018 research R2 8~9단계). "아쉬운 점" 중립·반대 표현, "잘한 점" 주장 표현과
+ * 입력 조건을 담는다. 표현은 공백을 지운 형태로 갖고 있다.
  */
 final class ReportLexicon {
   static final String CLASSPATH = "/feedback/report-lexicon-v1.json";
@@ -33,7 +33,6 @@ final class ReportLexicon {
   private final List<String> notContradictionMarkers;
   private final Map<ImprovementKind, List<String>> contradictions;
   private final Map<Claim, List<String>> goodClaims;
-  private final List<String> intervalPaceWavering;
 
   private ReportLexicon(JsonNode root) {
     this.version = root.get("version").asText();
@@ -54,7 +53,6 @@ final class ReportLexicon {
         .forEachRemaining(
             entry -> claims.put(Claim.valueOf(entry.getKey()), phrases(entry.getValue())));
     this.goodClaims = Map.copyOf(claims);
-    this.intervalPaceWavering = phrases(root.at("/intervalPaceWavering"));
   }
 
   static ReportLexicon load(ObjectMapper objectMapper) {
@@ -99,10 +97,6 @@ final class ReportLexicon {
 
   Map<Claim, List<String>> goodClaims() {
     return goodClaims;
-  }
-
-  List<String> intervalPaceWavering() {
-    return intervalPaceWavering;
   }
 
   private static List<String> phrases(JsonNode node) {

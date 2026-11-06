@@ -53,7 +53,6 @@ class ReportPhraseRuleTest {
             "report_verdict_failed",
             "report_verdict_pending",
             "report_ratio_line",
-            "report_interval_ratio_line",
             "report_record_calculating",
             "report_record_not_reached",
             "report_duration_goal_achieved",

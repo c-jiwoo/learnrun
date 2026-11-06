@@ -151,7 +151,6 @@ object RecordFrameSource {
         val sampleReason: ExcludedReason,
     ) {
         PAUSED_MANUAL(ExcludedReason.PAUSED_MANUAL),
-        PAUSED_AUTO(ExcludedReason.PAUSED_AUTO),
         STOPPED_EXCLUDED(ExcludedReason.STOPPED_EXCLUDED),
         APP_GAP(ExcludedReason.SIGNAL_LOST),
         SIGNAL_LOST(ExcludedReason.SIGNAL_LOST),
@@ -164,8 +163,7 @@ object RecordFrameSource {
         private val ranges: List<Triple<Exclusion, Instant, Instant>> =
             buildList<Triple<Exclusion, Instant, Instant>> {
                 run.tracking.pauses.forEach {
-                    val kind = if (it.kind == PauseKind.MANUAL) Exclusion.PAUSED_MANUAL else Exclusion.PAUSED_AUTO
-                    add(Triple(kind, it.startedAt, it.endedAt ?: end))
+                    add(Triple(Exclusion.PAUSED_MANUAL, it.startedAt, it.endedAt ?: end))
                 }
                 run.tracking.segments.forEach {
                     val kind =

@@ -4,7 +4,6 @@ import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.report.PendingReportFinalizer
 import com.learnrun.feature.report.di.ReportBackgroundScope
-import com.learnrun.feature.report.navigation.ReportEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -28,16 +27,13 @@ class RunResultFinalizer
         private val running = HashMap<RunId, Deferred<FinalizeOutcome>>()
 
         /** 종료 처리를 시작하거나 이미 도는 처리를 돌려준다. 돌려받은 쪽이 기다리기를 멈춰도 처리는 계속된다. */
-        fun start(
-            runId: RunId,
-            entry: ReportEntry,
-        ): Deferred<FinalizeOutcome> =
+        fun start(runId: RunId): Deferred<FinalizeOutcome> =
             synchronized(running) {
                 running[runId]?.let { return it }
                 val job =
                     scope.async(start = CoroutineStart.LAZY) {
                         try {
-                            finalize(runId, entry)
+                            finalize.invoke(runId)
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
@@ -52,6 +48,6 @@ class RunResultFinalizer
 
         /** 앱 시작 마무리. 종료 직후와 같은 순서로 처리하고, report가 이미 있으면 아무것도 하지 않는다. */
         override suspend fun finalize(runId: RunId) {
-            start(runId, ReportEntry.FINISH).await()
+            start(runId).await()
         }
     }

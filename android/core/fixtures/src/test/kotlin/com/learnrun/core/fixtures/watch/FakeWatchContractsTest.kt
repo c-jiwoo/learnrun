@@ -152,12 +152,12 @@ class FakeWatchContractsTest {
     @Nested
     inner class PrepEnvelope {
         @Test
-        fun `WATCH가 아닌 방식과 측정·인터벌 종류는 NOT_ALLOWED다`() {
+        fun `WATCH가 아닌 방식과 측정 종류는 NOT_ALLOWED다`() {
             val phoneWatch = WatchScenarios.phoneWatchPrep()
-            val interval = WatchScenarios.intervalPrep()
+            val assessment = WatchScenarios.assessmentPrep()
 
             val modeError = validation(WatchPrepEnvelope.of(phoneWatch.request, phoneWatch.snapshot, clock.now()))
-            val kindError = validation(WatchPrepEnvelope.of(interval.request, interval.snapshot, clock.now()))
+            val kindError = validation(WatchPrepEnvelope.of(assessment.request, assessment.snapshot, clock.now()))
 
             assertEquals(ValidationCodes.NOT_ALLOWED to "request.start.mode", modeError?.code to modeError?.field)
             assertEquals(ValidationCodes.NOT_ALLOWED to "request.start.kind", kindError?.code to kindError?.field)

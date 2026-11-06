@@ -49,7 +49,6 @@ object PreRunTestTags {
     const val TODAY_RUN = "prerun_section_today_run"
     const val CHECK_IN = "prerun_section_check_in"
     const val RUN_MODE = "prerun_section_run_mode"
-    const val AUTO_PAUSE = com.learnrun.feature.prerun.section.AUTO_PAUSE_TAG
     const val PRIMARY_ACTION = "prerun_primary_action"
 }
 
@@ -76,9 +75,7 @@ fun PreRunScreen(
     onRunMode: (RunMode) -> Unit = {},
     onPhonePosition: (PhonePosition) -> Unit = {},
     onWatchSettings: () -> Unit = {},
-    onAutoPause: (Boolean) -> Unit = {},
     watchSent: Boolean = false,
-    autoPauseEnabled: Boolean = true,
     mapLocation: LocationFix? = null,
     onHome: () -> Unit = onBack,
 ) {
@@ -138,11 +135,7 @@ fun PreRunScreen(
                 map = slots.map,
             )
             if (stage) {
-                TodayRunCard(
-                    state,
-                    Modifier.testTag(PreRunTestTags.TODAY_RUN),
-                    intervalSection = state.intervalPlan?.let { plan -> { slots.intervalSection(plan) } },
-                ) {
+                TodayRunCard(state, Modifier.testTag(PreRunTestTags.TODAY_RUN)) {
                     val plan = state.todayPlan
                     val selection = state.selection
                     if (plan != null && selection != null) slots.selectionPanel(plan, selection, onSelectionChange)
@@ -168,8 +161,6 @@ fun PreRunScreen(
                         onPhonePosition,
                         onWatchSettings,
                         Modifier.testTag(PreRunTestTags.RUN_MODE),
-                        onAutoPause,
-                        autoPauseEnabled,
                     )
                     if (state.watchBatteryLow) {
                         LearnRunTag(

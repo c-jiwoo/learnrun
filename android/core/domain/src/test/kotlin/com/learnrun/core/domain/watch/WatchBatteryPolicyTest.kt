@@ -28,7 +28,7 @@ class WatchBatteryPolicyTest {
             val state =
                 PreRunState(
                     PreRunScreenMode.STAGE,
-                    runModeSummary = RunModeSummary(mode, null, true, false),
+                    runModeSummary = RunModeSummary(mode, null, false),
                     watchBatteryPercent = 19,
                 )
             if (mode == RunMode.WATCH) assertTrue(state.watchBatteryLow) else assertFalse(state.watchBatteryLow)

@@ -62,7 +62,6 @@ enum class Feature(
     val wireName: String,
 ) {
     TRACKING("tracking"),
-    INTERVAL("interval"),
     FATIGUE("fatigue"),
     REPORT("report"),
     WATCH("watch"),

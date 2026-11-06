@@ -64,11 +64,11 @@ data class WearRunSnapshot(
 
 /**
  * 워치 단독 기록 엔진(013 US6, T039, research 11절). 006의 순수 규칙(위치 필터·구간·멈춤·연속 이동·완료·페이스 판정)을 그대로 쓰고,
- * 워치 화면과 저장에 필요한 orchestration만 둔다. 인터벌·측정·음성·메트로놈·맞바람·달리는 중 피로 안내는 하지 않는다.
+ * 워치 화면과 저장에 필요한 orchestration만 둔다. 측정·음성·메트로놈·맞바람·달리는 중 피로 안내는 하지 않는다.
  *
  * - 시각은 워치 단조 시각(ns)으로 받고 벽시계는 시작 시각에 경과를 더해 만든다.
  * - 1초마다 [tick]을 부른다. 위치는 [onLocation], 심박·케이던스는 [onSample]로 넣는다.
- * - 자동 일시정지가 켜져 있으면 멈춤 판정에 따라 AUTO 일시정지·재개를 스스로 한다. 꺼져 있으면 멈춤 구간을 판정 제외로 남긴다.
+ * - 멈춤 판정이 나면 시계는 그대로 두고 멈춤 구간을 판정 제외(STOPPED_EXCLUDED)로 남긴다. 일시정지는 사용자 명령으로만 한다.
  * - 페이스 판정은 [PaceCoach]가 하고, 빠름·범위 안 확정 요청을 진동으로 바꾼다. 같은 진동은 60초 안에 반복하지 않는다(FR-024).
  * - [checkpoint]로 10초마다 저장할 상태를 내고, [restore]된 엔진은 마지막 중간 저장 지점부터 이어 간다(US6-6).
  */
@@ -94,7 +94,6 @@ class WearRunEngine(
     private val kind: RunKind = prep.request.start.kind
     private val goalSnapshot: GoalSnapshot = prep.snapshot.preparedGoalSnapshot ?: requireNotNull(prep.request.start.goalSnapshot)
     private val targetPace: PaceRange? = prep.snapshot.targetPace
-    private val autoPause: Boolean = prep.snapshot.autoPause ?: prep.request.start.autoPause
     private val targetDistanceInput: Double? =
         prep.request.start.startSnapshot
             ?.targetDistanceMeters
@@ -165,8 +164,8 @@ class WearRunEngine(
         }
 
     fun onLocation(fix: LocationFix) {
-        // 자동 일시정지 중에도 속도는 받아 다시 움직이는지 본다. 사용자가 멈춘 동안은 위치를 쓰지 않는다.
-        if (state == RunSessionState.PAUSED && pauseKind == PauseKind.MANUAL) return
+        // 일시정지 동안은 위치를 쓰지 않는다.
+        if (state == RunSessionState.PAUSED) return
         fix.speedMps?.let { latestSpeed = fix.elapsedRealtimeNanos to it }
         if (state != RunSessionState.RUNNING) return
         val outcome = filter.accept(fix, stopped = motion.stopped)
@@ -229,12 +228,6 @@ class WearRunEngine(
             }
         } else if (state == RunSessionState.PAUSED) {
             elapsedMs += dt
-            if (pauseKind == PauseKind.AUTO) {
-                // 자동 일시정지 중에도 다시 움직이는지 계속 본다(006 FR-029).
-                val speed = latestSpeed?.takeIf { nowNanos - it.first <= SPEED_FRESH_NANOS }?.second
-                val result = motion.update(nowNanos / NANOS_PER_MS, speed, null)
-                if (result.transition is MotionDetector.Transition.Resumed) resumeInternal(nowNanos, PauseKind.AUTO)
-            }
         }
         recordSensors(nowNanos)
         val haptic = coachTick(nowNanos)
@@ -243,14 +236,13 @@ class WearRunEngine(
 
     /** 사용자가 직접 멈춘다. */
     fun pause(nowNanos: Long) {
-        if (state != RunSessionState.RUNNING && pauseKind != PauseKind.AUTO) return
-        if (state == RunSessionState.PAUSED) closeOpenPause(nowNanos)
-        openPause(nowNanos, PauseKind.MANUAL)
+        if (state != RunSessionState.RUNNING) return
+        openPause(nowNanos)
     }
 
     fun resume(nowNanos: Long) {
         if (state != RunSessionState.PAUSED) return
-        resumeInternal(nowNanos, pauseKind ?: PauseKind.MANUAL)
+        resumeInternal(nowNanos)
     }
 
     /** 끝낸다. 열린 일시정지·구간을 닫고 잔여 구간·평균 페이스·완료 여부를 채운다. */
@@ -356,31 +348,24 @@ class WearRunEngine(
         startedAtMs: Long,
         nowNanos: Long,
     ) {
-        // 느려지기 시작한 때부터 더한 이동 시간은 되돌린다(006 FR-029).
+        // 느려지기 시작한 때부터 더한 이동 시간은 되돌린다. 시계는 멈추지 않고 STOPPED_EXCLUDED 구간만 연다(006 FR-031).
         val overcount = (nowNanos / NANOS_PER_MS - startedAtMs).coerceAtLeast(0)
         movingMs = (movingMs - overcount).coerceAtLeast(0)
         tracker.retract(overcount)
         tracker.breakSegment()
         lastMotionStopped = true
-        if (autoPause) {
-            openPause(startedAtMs * NANOS_PER_MS, PauseKind.AUTO)
-        } else {
-            openSegment(TrackSegmentKind.STOPPED_EXCLUDED, wallAt(startedAtMs * NANOS_PER_MS))
-        }
+        openSegment(TrackSegmentKind.STOPPED_EXCLUDED, wallAt(startedAtMs * NANOS_PER_MS))
     }
 
     private fun onMoving(nowNanos: Long) {
         lastMotionStopped = false
-        if (!autoPause) closeSegment(TrackSegmentKind.STOPPED_EXCLUDED, wallAt(nowNanos))
+        closeSegment(TrackSegmentKind.STOPPED_EXCLUDED, wallAt(nowNanos))
     }
 
-    private fun openPause(
-        atNanos: Long,
-        kind: PauseKind,
-    ) {
+    private fun openPause(atNanos: Long) {
         state = RunSessionState.PAUSED
-        pauseKind = kind
-        pauses += Pause(wallAt(atNanos), null, kind)
+        pauseKind = PauseKind.MANUAL
+        pauses += Pause(wallAt(atNanos), null, PauseKind.MANUAL)
         tracker.breakSegment()
         recentDistances.clear()
     }
@@ -390,14 +375,11 @@ class WearRunEngine(
         if (index >= 0) pauses[index] = pauses[index].copy(endedAt = maxOf(wallAt(nowNanos), pauses[index].startedAt))
     }
 
-    private fun resumeInternal(
-        nowNanos: Long,
-        kind: PauseKind,
-    ) {
+    private fun resumeInternal(nowNanos: Long) {
         closeOpenPause(nowNanos)
         state = RunSessionState.RUNNING
         pauseKind = null
-        if (kind == PauseKind.MANUAL) motion.reset()
+        motion.reset()
         lastMotionStopped = false
         filter.begin(nowNanos)
     }

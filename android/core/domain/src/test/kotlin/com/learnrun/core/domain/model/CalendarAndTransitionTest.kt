@@ -247,7 +247,6 @@ class CalendarAndTransitionTest {
             weightSource = WeightSource.DEFAULT,
             aiConsentId = null,
             trainingConsentId = null,
-            autoPause = true,
         )
     }
 }

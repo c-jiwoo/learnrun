@@ -51,8 +51,8 @@ data class WatchPrepEnvelope(
         }
 
     companion object {
-        // 첫 측정·재측정과 인터벌은 WATCH로 준비하지 않는다(005·007).
-        private val NOT_FOR_WATCH = setOf(RunKind.ASSESSMENT, RunKind.INTERVAL)
+        // 첫 측정·재측정은 WATCH로 준비하지 않는다(005).
+        private val NOT_FOR_WATCH = setOf(RunKind.ASSESSMENT)
 
         fun of(
             request: RunStartRequest,

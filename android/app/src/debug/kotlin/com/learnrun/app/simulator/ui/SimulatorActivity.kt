@@ -26,7 +26,6 @@ import com.learnrun.core.data.auth.AuthRepositoryImpl
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.fatigue.FatigueRuleSet
-import com.learnrun.core.domain.interval.IntervalRuleConfig
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.stage.StageRuleConfig
 import com.learnrun.core.domain.tracking.RecoveryDecision
@@ -83,7 +82,6 @@ object AppBaseline {
     val ruleVersions: Map<String, String> =
         mapOf(
             "tracking" to TrackingRuleConfig.DEFAULT.version,
-            "interval" to IntervalRuleConfig.RULE_VERSION,
             "fatigue" to FatigueRuleSet.DEFAULT.version,
             "stage" to StageRuleConfig.RULE_VERSION,
         )

@@ -72,7 +72,6 @@ class InMemoryProfileRepository(
                 birthYear = patch.birthYear.or(current.birthYear),
                 defaultRunMode = patch.defaultRunMode.or(current.defaultRunMode),
                 defaultPhonePosition = patch.defaultPhonePosition.or(current.defaultPhonePosition),
-                autoPause = patch.autoPause.or(current.autoPause),
                 notificationTime = patch.notificationTime.or(current.notificationTime),
                 notificationDays = patch.notificationDays.or(current.notificationDays),
                 friendNotificationPublic = patch.friendNotificationPublic.or(current.friendNotificationPublic),

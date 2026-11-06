@@ -12,8 +12,7 @@ class RecordVerdictRuleTest {
         status: JudgementStatus = JudgementStatus.NOT_APPLICABLE,
         reportPresent: Boolean = true,
         reportPassed: Boolean? = null,
-        intervalPassed: Boolean? = null,
-    ) = RecordVerdictRule.verdict(kind, status, reportPresent, reportPassed, intervalPassed)
+    ) = RecordVerdictRule.verdict(kind, status, reportPresent, reportPassed)
 
     @Test fun `MAINTENANCE follows 009 report passed even though 004 status is NOT_APPLICABLE`() {
         assertEquals(RecordVerdict.FAILED, verdict(RunKind.MAINTENANCE, reportPassed = false))
@@ -28,17 +27,11 @@ class RecordVerdictRuleTest {
         assertNull(verdict(RunKind.CHALLENGE, JudgementStatus.NOT_APPLICABLE, reportPassed = true))
     }
 
-    @Test fun `INTERVAL follows 007 interval passed rather than report passed`() {
-        assertEquals(RecordVerdict.PASSED, verdict(RunKind.INTERVAL, reportPassed = false, intervalPassed = true))
-        assertEquals(RecordVerdict.FAILED, verdict(RunKind.INTERVAL, reportPassed = true, intervalPassed = false))
-        assertNull(verdict(RunKind.INTERVAL, reportPassed = true, intervalPassed = null))
-    }
-
     @Test fun `missing report is pending for every non assessment kind`() {
-        for (kind in listOf(RunKind.MAINTENANCE, RunKind.CHALLENGE, RunKind.INTERVAL)) {
+        for (kind in listOf(RunKind.MAINTENANCE, RunKind.CHALLENGE)) {
             assertEquals(
                 RecordVerdict.PENDING,
-                verdict(kind, JudgementStatus.PASSED, reportPresent = false, reportPassed = true, intervalPassed = true),
+                verdict(kind, JudgementStatus.PASSED, reportPresent = false, reportPassed = true),
             )
         }
     }

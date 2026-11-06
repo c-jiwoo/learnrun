@@ -5,7 +5,6 @@ import com.learnrun.core.designsystem.route.RouteMapData
 import com.learnrun.core.designsystem.route.RouteSample
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.PaceRange
-import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.ImprovementKind
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RecommendationKind
@@ -25,14 +24,11 @@ import com.learnrun.core.domain.report.coaching.ReportPhrases
 import com.learnrun.core.domain.report.judge.PaceJudgementChartBuilder
 import com.learnrun.core.domain.report.slot.AiFeedbackSlot
 import com.learnrun.core.domain.report.slot.FatigueSectionModel
-import com.learnrun.core.domain.report.slot.IntervalSectionMapper
-import com.learnrun.core.domain.report.slot.IntervalSectionModel
 import com.learnrun.core.domain.report.slot.ResultSlot
 import com.learnrun.core.domain.report.slot.SlotModel
 import com.learnrun.core.domain.report.slot.XpBadge
 import com.learnrun.core.domain.watch.HeartRatePolicy
 import com.learnrun.feature.report.charts.toFlowModel
-import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.usecase.MilestoneForRun
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -57,7 +53,6 @@ sealed interface ResultUiState {
 
     data class Ready(
         val runId: String,
-        val entry: ReportEntry,
         val header: ResultHeader,
         val route: RouteMapData,
         val summary: ResultSummary,
@@ -81,7 +76,6 @@ sealed interface ResultUiState {
         // 판정 그래프(FR-041). 판정 값이 있는 기록 도전·기록 유지만 그린다.
         val paceFlow: PaceFlowChartModel? = null,
     ) : ResultUiState {
-        val interval: IntervalSectionModel? get() = slots[ResultSlot.INTERVAL] as? IntervalSectionModel
         val fatigue: FatigueSectionModel? get() = slots[ResultSlot.FATIGUE] as? FatigueSectionModel
         val aiFeedback: AiFeedbackSlot? get() = slots[ResultSlot.AI_FEEDBACK] as? AiFeedbackSlot
         val xp: XpBadge? get() = slots[ResultSlot.XP] as? XpBadge
@@ -169,11 +163,8 @@ enum class ShortRunNotice {
 
 data class ResultHeader(
     val verdict: Verdict,
-    val isInterval: Boolean,
-    // 일반 기록: "목표 페이스를 지킨 시간 N% · 기준 70%"의 N
+    // "목표 페이스를 지킨 시간 N% · 기준 70%"의 N
     val ratioPercent: Int?,
-    // 인터벌: "빠른 구간 평균 달성률 N% · 기준 70%"의 N
-    val intervalAchievementPercent: Int?,
     val thresholdPercent: Int,
     val splitEvenness: SplitEvennessLine?,
     val record: RecordLine?,
@@ -225,7 +216,6 @@ object ResultUiStateFactory {
         record: RunRecord?,
         detail: ReportDetail?,
         held: Boolean,
-        entry: ReportEntry,
         answer: ShortRunAnswer?,
         fatigue: FatigueSectionModel?,
         aiFeedback: AiFeedbackSlot,
@@ -236,17 +226,14 @@ object ResultUiStateFactory {
         if (record == null) return ResultUiState.Missing
         val runId = record.id.toString()
         if (record.kind == RunKind.ASSESSMENT) return ResultUiState.Assessment(runId)
-        val interval = IntervalSectionMapper.map(record)
-        val shortRun = shortRunNotice(record, held, entry, answer, rules)
+        val shortRun = shortRunNotice(record, held, answer, rules)
         return ResultUiState.Ready(
             runId = runId,
-            entry = entry,
-            header = header(record, detail, interval, shortRun, rules),
+            header = header(record, detail, shortRun, rules),
             route = route(record.tracking),
             summary = summary(record),
             slots =
                 mapOf(
-                    ResultSlot.INTERVAL to interval,
                     ResultSlot.FATIGUE to fatigue,
                     ResultSlot.AI_FEEDBACK to aiFeedback,
                     ResultSlot.XP to xp?.takeIf { it.amount > 0 },
@@ -307,19 +294,17 @@ object ResultUiStateFactory {
             record.tracking.trackingEndReason != TrackingEndReason.START_FAILED &&
             ShortRunPolicy.isShort(record.tracking, ShortRunRules(rules.minDistanceMeters.toDouble(), rules.minMovingMs))
 
-    // hold가 있거나 "워치만" 짧은 기록을 결과 알림으로 열었을 때만 묻는다(data-model 5절). hold 여부는 매번 Room에서 읽은 값이다.
+    // hold가 있을 때만 묻는다(data-model 5절). hold 여부는 매번 Room에서 읽은 값이다. "워치만" 짧은 기록은 hold가 없어 묻지 않는다.
     private fun shortRunNotice(
         record: RunRecord,
         held: Boolean,
-        entry: ReportEntry,
         answer: ShortRunAnswer?,
         rules: ReportRuleSet,
     ): ShortRunNotice? {
         val short = isShortRun(record, rules)
-        val watchOnlyAsk = record.mode == RunMode.WATCH && short && entry == ReportEntry.NOTIFICATION
         return when {
             answer != null -> ShortRunNotice.KEPT_WITHOUT_JUDGEMENT
-            held || watchOnlyAsk -> ShortRunNotice.ASK
+            held -> ShortRunNotice.ASK
             short && record.report?.passed == null -> ShortRunNotice.NOT_JUDGED
             else -> null
         }
@@ -328,12 +313,10 @@ object ResultUiStateFactory {
     private fun header(
         record: RunRecord,
         detail: ReportDetail?,
-        interval: IntervalSectionModel?,
         shortRun: ShortRunNotice?,
         rules: ReportRuleSet,
     ): ResultHeader {
         val report = record.report
-        val isInterval = record.kind == RunKind.INTERVAL
         // 종료 처리가 아직 report를 쓰지 않았으면(진행 중·"워치만" 수신 대기·실패) "판정 중"·"계산 중"이다(contracts/result-values.md).
         // 상태 대신 Room의 report로 정해, 늦게라도 report가 쓰이면 바로 결과를 보인다.
         val pending = report == null || (record.kind == RunKind.CHALLENGE && record.judgement.status == JudgementStatus.PENDING)
@@ -343,20 +326,16 @@ object ResultUiStateFactory {
 
                 pending -> Verdict.PENDING
 
-                // 기록 도전은 004 판정, 그 외는 report passed(contracts/result-values.md). 인터벌은 007 값.
+                // 기록 도전은 004 판정, 그 외는 report passed(contracts/result-values.md).
                 record.kind == RunKind.CHALLENGE -> challengeVerdict(record.judgement.status)
-
-                isInterval -> passedVerdict(interval?.passed)
 
                 else -> passedVerdict(report?.passed)
             }
         return ResultHeader(
             verdict = verdict,
-            isInterval = isInterval,
-            ratioPercent = if (isInterval || shortRun != null) null else report?.inRangeTimeRatio?.let(::floorPercent),
-            intervalAchievementPercent = if (isInterval) interval?.fastAverageAchievement?.let(::floorPercent) else null,
+            ratioPercent = if (shortRun != null) null else report?.inRangeTimeRatio?.let(::floorPercent),
             thresholdPercent = floorPercent(rules.passRatio),
-            splitEvenness = if (isInterval || shortRun != null) null else report?.splitPaceCv?.let { evenness(it, rules) },
+            splitEvenness = if (shortRun != null) null else report?.splitPaceCv?.let { evenness(it, rules) },
             record = recordLine(record, pending),
             durationGoalAchieved =
                 if (record.start.axis ==
@@ -367,9 +346,9 @@ object ResultUiStateFactory {
                     null
                 },
             shortRun = shortRun,
-            paceCollapsed = !pending && !isInterval && shortRun == null && paceCollapsed(record, rules),
+            paceCollapsed = !pending && shortRun == null && paceCollapsed(record, rules),
             distanceGoalAchieved =
-                if (record.start.axis == Axis.DISTANCE && !isInterval && shortRun == null && record.kind.isStageRun) {
+                if (record.start.axis == Axis.DISTANCE && shortRun == null && record.kind.isStageRun) {
                     record.tracking.completed
                 } else {
                     null

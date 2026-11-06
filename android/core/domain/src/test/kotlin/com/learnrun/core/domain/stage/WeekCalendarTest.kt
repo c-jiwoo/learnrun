@@ -118,6 +118,5 @@ class WeekCalendarTest {
             weightSource = WeightSource.DEFAULT,
             aiConsentId = null,
             trainingConsentId = null,
-            autoPause = true,
         )
 }

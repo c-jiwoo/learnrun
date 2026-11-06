@@ -19,12 +19,11 @@ import com.learnrun.core.domain.port.SyncCoordinator
 import com.learnrun.core.domain.records.ManualWeightInput
 import com.learnrun.core.domain.records.WeightEntryPoint
 import com.learnrun.core.domain.records.WeightRecordRepository
-import com.learnrun.core.domain.records.WeightRecordSource
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.feature.foundation.account.AccountSnapshot
 import com.learnrun.feature.foundation.account.AccountViewModel
+import com.learnrun.feature.foundation.account.ProfileBodyWriter
 import com.learnrun.feature.foundation.account.ProfileScreen
-import com.learnrun.feature.foundation.account.ProfileWeight
 import com.learnrun.feature.foundation.signup.ConsentDocument
 import com.learnrun.feature.foundation.signup.ConsentDocumentSource
 import com.learnrun.feature.foundation.signup.CredentialRequestResult
@@ -89,12 +88,20 @@ class FoundationDependencies
                     .observe()
                     .map { it.currentStageNumber }
                     .orNullOnStart(),
-                weights
-                    .observeLatest()
-                    .map { record ->
-                        record?.let { ProfileWeight(it.weightKg, it.localDate, it.source == WeightRecordSource.HEALTH_CONNECT) }
-                    }.orNullOnStart(),
-            ) { nickname, stage, weight -> AccountSnapshot(nickname = nickname, stage = stage, weight = weight) }
+                profiles.observe().orNullOnStart(),
+            ) { nickname, stage, profile ->
+                AccountSnapshot(nickname = nickname, stage = stage, heightCm = profile?.heightCm, sex = profile?.sex)
+            }
+
+        /** 프로필 개인 정보 저장. 키·성별만 프로필에 넣는다. 체중은 011 기록 > 칼로리·체중에서만 받는다(2026-11-06). */
+        val profileBody =
+            ProfileBodyWriter { change ->
+                if (change.isEmpty) {
+                    DomainResult.Success(Unit)
+                } else {
+                    profiles.patch(ProfilePatch(heightCm = change.heightCm, sex = change.sex)).map { }
+                }
+            }
 
         val credentialRequester =
             GoogleCredentialRequester {
@@ -181,6 +188,15 @@ fun AccountDestination(
     onBack: () -> Unit,
     onDataReset: () -> Unit = {},
 ) {
-    val viewModel = viewModel { AccountViewModel(dependencies.auth, dependencies.profiles, dependencies.sync, dependencies.account) }
+    val viewModel =
+        viewModel {
+            AccountViewModel(
+                dependencies.auth,
+                dependencies.profiles,
+                dependencies.sync,
+                dependencies.account,
+                dependencies.profileBody,
+            )
+        }
     if (item == SettingsItem.PROFILE) ProfileScreen(viewModel, onBack = onBack, onDataReset = onDataReset)
 }

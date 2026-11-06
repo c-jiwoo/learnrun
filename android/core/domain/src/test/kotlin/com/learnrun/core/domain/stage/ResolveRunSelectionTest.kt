@@ -8,7 +8,6 @@ import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.stage.model.ChallengeAvailability
-import com.learnrun.core.domain.stage.model.IntervalStyle
 import com.learnrun.core.domain.stage.model.ResolvedRunTarget
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.RunSlotKind
@@ -117,7 +116,6 @@ class ResolveRunSelectionTest {
                 "선택 단계 불일치" to plan.copy(maintenance = maintenance.copy(selectedStageNumber = 4)),
                 "유지에 도전 정보" to plan.copy(maintenance = maintenance.copy(challengeGoal = challenge.goal)),
                 "유지에 도전 번호" to plan.copy(maintenance = maintenance.copy(challengeStageNumber = 6)),
-                "유지에 인터벌 정보" to plan.copy(maintenance = maintenance.copy(intervalStyle = IntervalStyle.STANDARD)),
                 "유지 종류 불일치" to plan.copy(maintenance = maintenance.copy(kind = RunSlotKind.CHALLENGE)),
                 "유지 목표 축 불일치" to plan.copy(maintenance = maintenance.copy(goal = Goal(Axis.DURATION, durationMs = 60_000))),
                 "유지 페이스 무효" to plan.copy(maintenance = maintenance.copy(paceRange = PaceRange(0.0, 399.0))),
@@ -139,19 +137,11 @@ class ResolveRunSelectionTest {
     }
 
     @Test
-    fun `누락된 낮은 단계 목표는 stale이고 현재 인터벌은 계획의 안내 종류를 쓴다`() {
+    fun `누락된 낮은 단계 목표는 stale이다`() {
         val plan = plan(Axis.DURATION)
         assertEquals(
             failure("SELECTION_STALE"),
             resolve(plan, RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(4))),
-        )
-        assertEquals(
-            DomainResult.Success(requireNotNull(plan.maintenance).copy(kind = RunSlotKind.INTERVAL, intervalStyle = plan.intervalStyle)),
-            resolve(plan, RunSelection(RunSlotKind.INTERVAL)),
-        )
-        assertEquals(
-            failure("SELECTION_STALE"),
-            resolve(plan, RunSelection(RunSlotKind.INTERVAL, StageSelection.Lower(4))),
         )
     }
 
@@ -205,7 +195,6 @@ class ResolveRunSelectionTest {
                 challengeGoal = null,
                 goal = goal,
                 paceRange = if (axis == Axis.RECORD) PaceRange(369.0, 399.0) else PaceRange(345.0, 375.0),
-                intervalStyle = null,
             )
         return TodayRunPlan(
             version = 7,
@@ -226,7 +215,6 @@ class ResolveRunSelectionTest {
                     goal = challengeGoal,
                     paceRange = if (axis == Axis.RECORD) PaceRange(357.0, 387.0) else maintenance.paceRange,
                 ),
-            intervalStyle = IntervalStyle.STANDARD,
             maintenance = maintenance,
         )
     }

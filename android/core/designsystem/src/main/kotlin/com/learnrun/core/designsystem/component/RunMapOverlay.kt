@@ -182,7 +182,7 @@ private fun dotStyle(
     val weak = colors.gpsWeak
     return when (dot) {
         RunMapDot.RUN -> DotStyle(good, good.copy(alpha = 0.16f), good.copy(alpha = 0.25f), 16f)
-        RunMapDot.PAUSE, RunMapDot.AUTO_PAUSE -> DotStyle(good, good.copy(alpha = 0.12f), good.copy(alpha = 0.25f), 16f)
+        RunMapDot.PAUSE -> DotStyle(good, good.copy(alpha = 0.12f), good.copy(alpha = 0.25f), 16f)
         RunMapDot.WEAK -> DotStyle(weak, weak.copy(alpha = 0.16f), weak.copy(alpha = 0.45f), 40f)
         RunMapDot.LOST -> DotStyle(colors.gpsLost, Color.Transparent, Color.Transparent, 0f)
         RunMapDot.GOAL -> DotStyle(good, GoalRing, GoalRingLine, 18f)
@@ -248,7 +248,7 @@ internal fun DrawScope.drawMarker(
         drawCircle(style.fill, radius = 8.5f, center = me)
         drawCircle(white, radius = 8.5f, center = me, style = Stroke(width = 3.5f))
     }
-    if (dot == RunMapDot.PAUSE || dot == RunMapDot.AUTO_PAUSE) {
+    if (dot == RunMapDot.PAUSE) {
         val badge = Offset(me.x + 9f, me.y - 9f)
         drawCircle(white, radius = 7.5f, center = badge)
         drawCircle(colors.gpsGood, radius = 7.5f, center = badge, style = Stroke(width = 2f))

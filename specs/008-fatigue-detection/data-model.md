@@ -85,5 +85,5 @@
 
 ## 6. 001과의 관계
 
-- 체크인(`CheckIn`), 체감 강도·통과(`RunRecord.perceivedExertion`, `passed`), 프로필(`experience`, `birthYear`), 심박(`heartRateSamples`), 구간(`intervals`), 일시정지(`pauses`), 구간 목록(`Tracking.segments`의 `STOPPED_EXCLUDED`·`SIGNAL_LOST`·`APP_GAP`)은 읽기만 한다.
+- 체크인(`CheckIn`), 체감 강도·통과(`RunRecord.perceivedExertion`, `passed`), 프로필(`experience`, `birthYear`), 심박(`heartRateSamples`), 일시정지(`pauses`), 구간 목록(`Tracking.segments`의 `STOPPED_EXCLUDED`·`SIGNAL_LOST`·`APP_GAP`)은 읽기만 한다.
 - `FatigueSignal`·`fatigueEvaluation`은 tracking 영역에 들어간다. 008은 달리는 중에는 `RunRepository.appendTracking` 패치로, 종료 뒤 확정값(`fatigueSignals`+`fatigueEvaluation`)은 `RunRepository.supplementTracking`으로 한 번 쓴다. 영역 revision은 001 규칙을 따른다. `VoiceLog`는 006이 쓴다.

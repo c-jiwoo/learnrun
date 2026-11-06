@@ -5,7 +5,6 @@ import com.learnrun.core.domain.fatigue.FatigueEngine
 import com.learnrun.core.domain.fatigue.FatigueFinalizer
 import com.learnrun.core.domain.model.run.FatigueEvaluation
 import com.learnrun.core.domain.model.run.FatigueSignalKind
-import com.learnrun.core.domain.model.run.IntervalKind
 import com.learnrun.core.domain.model.run.RecommendationKind
 import com.learnrun.core.domain.model.run.TrackingSupplementGroup
 import com.learnrun.core.domain.port.Patch
@@ -25,7 +24,6 @@ import com.learnrun.core.fixtures.fatigue.RunBackedFatigueEvaluationRepository
 import com.learnrun.core.fixtures.report.FakeElevationRepository
 import com.learnrun.feature.fatigue.FatigueContextLoader
 import com.learnrun.feature.fatigue.FatigueFinalizerImpl
-import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.usecase.FinalizeOutcome
 import com.learnrun.feature.report.usecase.FinalizeRunResultUseCase
 import com.learnrun.feature.report.usecase.StageJudgementRequest
@@ -42,24 +40,13 @@ import org.junit.jupiter.api.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class FatigueSignalFeedIntegrationTest {
     @Test
-    fun `실제 007 구간과 runner가 008 신호의 열림 닫힘을 id당 한 번 반영한다`() =
+    fun `실제 runner가 008 신호의 열림 닫힘을 id당 한 번 정책에 넘긴다`() =
         runTest {
             listOf(FatigueScenarios.cadenceDrop15Min(), FatigueScenarios.highHeartRate()).forEach { scenario ->
-                val h = FatigueIntegrationHarness(this, interval = true)
+                val h = FatigueIntegrationHarness(this)
                 try {
                     h.start()
-                    h.seconds(
-                        (
-                            h.plan.segments
-                                .first()
-                                .plannedMs / 1000
-                        ).toInt() + 10,
-                    )
-                    assertEquals(
-                        IntervalKind.FAST,
-                        h.segments.current.value
-                            ?.kind,
-                    )
+                    h.seconds(310)
                     val generated =
                         FatigueEngine
                             .replay(scenario.run, scenario.context())
@@ -72,12 +59,8 @@ class FatigueSignalFeedIntegrationTest {
                     h.feed.publish(h.context.runId, generated.copy(endedAt = h.clock.now()))
                     runCurrent()
                     h.seconds(1)
-                    val run = h.finish()
+                    h.finish()
                     assertEquals(2, h.external.count { it.id == generated.id })
-                    val adjustment = requireNotNull(run.tracking.intervalSummary).adjustments.single()
-                    assertEquals(generated.id, adjustment.signalId)
-                    assertEquals(generated.kind.name, adjustment.reason.name)
-                    assertTrue(h.segments.current.value == null, "종료한 구간 읽기 정리")
                 } finally {
                     h.close()
                 }
@@ -144,7 +127,7 @@ class FatigueSignalFeedIntegrationTest {
                     StoredGapSource { DomainResult.Success(null) },
                     ReportRuleSet.Default,
                 )
-            assertTrue(finalize(run.id, ReportEntry.FINISH) is FinalizeOutcome.Finalized)
+            assertTrue(finalize(run.id) is FinalizeOutcome.Finalized)
             assertEquals(listOf("gap", "fatigue", "report", "judgement"), calls)
             val saved = runs.observe(run.id).first()!!
             assertNotNull(saved.tracking.fatigueEvaluation)
@@ -152,7 +135,7 @@ class FatigueSignalFeedIntegrationTest {
             val recommendation = saved.report!!.recommendation!!
             assertEquals(RecommendationKind.MAINTENANCE, recommendation.kind)
             assertTrue(requireNotNull(recommendation.reason).contains("FATIGUE_SIGNAL"))
-            assertEquals(FinalizeOutcome.AlreadyFinalized, finalize(run.id, ReportEntry.FINISH))
+            assertEquals(FinalizeOutcome.AlreadyFinalized, finalize(run.id))
             assertEquals(1, calls.count { it == "fatigue" })
         }
 }

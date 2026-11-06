@@ -68,7 +68,6 @@ class VoiceGuidanceIntegrationTest {
         val registry =
             InMemoryPhraseRegistry().apply {
                 TrackingPhrases.registerTo(this)
-                register("interval.switch", "이제 빠르게 달려요", CoachChannel.VOICE)
                 register(TrackingPhrases.FATIGUE_OVERLOAD, "속도를 조금 줄여요", CoachChannel.VOICE)
             }
         lateinit var harness: EngineHarness
@@ -143,7 +142,6 @@ class VoiceGuidanceIntegrationTest {
                 RunKind.MAINTENANCE,
                 TrackReplaySource.DEFAULT_START,
                 TrackingStarts.RUN_ID,
-                true,
                 TrackingStarts.TARGET_PACE,
                 RunMode.PHONE,
                 emptyList(),
@@ -201,15 +199,14 @@ class VoiceGuidanceIntegrationTest {
         }
 
     @Test
-    fun `같은 tick의 007 전환·008 안내·006 페이스 안내는 전환, 008, 페이스 순서다`() =
+    fun `같은 tick의 008 안내·006 페이스 안내는 008, 페이스 순서다`() =
         rig(TrackingStarts.maintenance25Min()) { rig ->
             rig.harness.engine.begin()
             runCurrent()
             rig.queue.request(GuidanceRequest(TrackingPhrases.FAST, GuidanceSource.TRACKING, expiresAfterMs = 7_000))
             rig.queue.request(GuidanceRequest(TrackingPhrases.FATIGUE_OVERLOAD, GuidanceSource.FATIGUE, expiresAfterMs = 10_000))
-            rig.queue.request(GuidanceRequest("interval.switch", GuidanceSource.INTERVAL))
             advanceTimeBy(6_000)
 
-            assertEquals(listOf("이제 빠르게 달려요", TrackingPhrases.text(TrackingPhrases.FIRST_KM_OVERLOAD), "조금 빨라요"), rig.output.spoken)
+            assertEquals(listOf(TrackingPhrases.text(TrackingPhrases.FIRST_KM_OVERLOAD), "조금 빨라요"), rig.output.spoken)
         }
 }

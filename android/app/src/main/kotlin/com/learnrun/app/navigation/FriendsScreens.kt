@@ -7,7 +7,7 @@ import androidx.compose.runtime.Composable
  * 화면이다.
  */
 class FriendsScreens(
-    val home: @Composable (onAddFriend: () -> Unit) -> Unit,
+    val home: @Composable (onAddFriend: () -> Unit, onOpenSettings: () -> Unit) -> Unit,
     val add: @Composable (onBack: () -> Unit) -> Unit,
     val settings: @Composable (onBack: () -> Unit, onOpenBlocks: () -> Unit) -> Unit,
     val blocks: @Composable (onBack: () -> Unit) -> Unit,

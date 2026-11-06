@@ -64,7 +64,7 @@ class FakeRunEngineTest {
     @Test
     fun `예약한 이동 시간에 tick을 한 번 더 부른다`() {
         val policy = RecordingPolicy()
-        val engine = FakeRunEngine(start, RunKind.INTERVAL, policy)
+        val engine = FakeRunEngine(start, RunKind.MAINTENANCE, policy)
         engine.begin()
 
         engine.advanceSeconds(3)
@@ -115,7 +115,7 @@ class FakeRunEngineTest {
 
     @Test
     fun `종료하면 정책 finalize 결과를 돌려주고 snapshot이 사라진다`() {
-        val engine = FakeRunEngine(start, RunKind.INTERVAL, RecordingPolicy())
+        val engine = FakeRunEngine(start, RunKind.MAINTENANCE, RecordingPolicy())
         engine.begin()
         engine.advanceSeconds(2)
 

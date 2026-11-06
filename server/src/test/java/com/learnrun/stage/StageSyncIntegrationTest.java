@@ -429,14 +429,14 @@ class StageSyncIntegrationTest extends StageApiTestSupport {
   }
 
   @Test
-  void maintenanceReportFillIntervalAndAssessmentKeepTheirNormalJudgements() {
+  void maintenanceReportFillAndAssessmentKeepTheirNormalJudgements() {
     var b = bootstrap();
     UUID maintenance = recognized(b, RunKind.MAINTENANCE);
     assertRunApplied(b.account(), maintenance, "report", report(true));
-    UUID interval = recognized(b, RunKind.INTERVAL);
+    UUID second = recognized(b, RunKind.MAINTENANCE);
     assertEquals(
         "APPLIED",
-        guideSync(b.account(), UUID.randomUUID(), guide(maintenance, interval))
+        guideSync(b.account(), UUID.randomUUID(), guide(maintenance, second))
             .at("/results/0/status")
             .asText());
     assertRunApplied(

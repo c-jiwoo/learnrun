@@ -127,9 +127,6 @@ internal data class RunMapPalette(
     val paceFast: Color,
     val paceSlow: Color,
     val weak: Color,
-    val intervalFast: Color,
-    val intervalEasy: Color,
-    val warmup: Color,
     val start: Color,
     val kilometer: Color,
 ) {
@@ -139,9 +136,6 @@ internal data class RunMapPalette(
             RunMapPace.FAST -> paceFast
             RunMapPace.SLOW -> paceSlow
             RunMapPace.WEAK_GPS -> weak
-            RunMapPace.INTERVAL_FAST -> intervalFast
-            RunMapPace.INTERVAL_EASY -> intervalEasy
-            RunMapPace.WARMUP -> warmup
         }
 }
 
@@ -297,20 +291,6 @@ private fun course(route: RunMapRoute): Course =
                 )
             val spans = listOf(PaceSpan(0.0, 300.0, RunMapPace.FAST), PaceSpan(1500.0, 1900.0, RunMapPace.SLOW))
             Course(pts, 100.0, paceByDistance(length(pts), 100.0, spans, RunMapPace.IN_RANGE))
-        }
-
-        // 인터벌 26분: 워밍업 5분 → (빠르게 1분 + 천천히 2분) × 6 → 쿨다운 3분, 약 3.12km
-        RunMapRoute.INTERVAL -> {
-            val pts = outAndBack(3120.0, -420.0)
-            val spans = mutableListOf(PaceSpan(0.0, 600.0, RunMapPace.WARMUP))
-            var d = 600.0
-            repeat(6) {
-                spans += PaceSpan(d, d + 150, RunMapPace.INTERVAL_FAST)
-                spans += PaceSpan(d + 150, d + 410, RunMapPace.INTERVAL_EASY)
-                d += 410
-            }
-            spans += PaceSpan(d, 3200.0, RunMapPace.WARMUP)
-            Course(pts, 10.0, paceByDistance(length(pts), 10.0, spans, RunMapPace.INTERVAL_EASY))
         }
     }
 

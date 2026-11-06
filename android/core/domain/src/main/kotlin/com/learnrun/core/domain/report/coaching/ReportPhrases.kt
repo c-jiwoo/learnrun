@@ -10,7 +10,7 @@ import com.learnrun.core.domain.port.PhraseRegistry
  * 009 결과 화면의 고칠 점·다음 달리기 추천 문구(research 9절 초안).
  *
  * [com.learnrun.core.domain.coach.CoachPhraseSources]가 `checkCoachPhrases` 검사 대상으로 등록한다.
- * `shared/coach/coach-rules.json`은 검사 규칙 원본이라 문구를 넣지 않는다(005·006·007·008과 같다).
+ * `shared/coach/coach-rules.json`은 검사 규칙 원본이라 문구를 넣지 않는다(005·006·008과 같다).
  * 피로 고칠 점은 008 `ImprovementHint.text`를 그대로 쓰므로 여기에 문구가 없다.
  */
 object ReportPhrases : PhraseSource {

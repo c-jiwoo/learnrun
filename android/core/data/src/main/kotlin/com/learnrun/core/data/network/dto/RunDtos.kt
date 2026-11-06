@@ -27,14 +27,6 @@ import com.learnrun.core.domain.model.run.HeartRateSource
 import com.learnrun.core.domain.model.run.HrLimitSource
 import com.learnrun.core.domain.model.run.Improvement
 import com.learnrun.core.domain.model.run.ImprovementKind
-import com.learnrun.core.domain.model.run.Interval
-import com.learnrun.core.domain.model.run.IntervalAdjustment
-import com.learnrun.core.domain.model.run.IntervalAdjustmentReason
-import com.learnrun.core.domain.model.run.IntervalExcludedReason
-import com.learnrun.core.domain.model.run.IntervalKind
-import com.learnrun.core.domain.model.run.IntervalSource
-import com.learnrun.core.domain.model.run.IntervalSummary
-import com.learnrun.core.domain.model.run.IntervalVariant
 import com.learnrun.core.domain.model.run.Judgement
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.Pause
@@ -118,10 +110,6 @@ data class RunStartDto(
     val checkIn: CheckInDto?,
     val aiConsentId: UUID?,
     val trainingConsentId: UUID?,
-    // 1.1.0. openapi 타입이 boolean(null 불가)이라 값이 없으면 키째 뺀다.
-    @OptIn(ExperimentalSerializationApi::class)
-    @EncodeDefault(NEVER)
-    val autoPause: Boolean? = null,
 )
 
 @Serializable
@@ -197,26 +185,6 @@ data class VoiceLogDto(
 )
 
 @Serializable
-data class IntervalDto(
-    val index: Int,
-    val kind: String,
-    val plannedMs: Long,
-    val targetPace: PaceRangeDto?,
-    val targetHeartRateMin: Int?,
-    val targetHeartRateMax: Int?,
-    val adjusted: Boolean,
-    val originalTargetPace: PaceRangeDto?,
-    val startedAt: Instant?,
-    val endedAt: Instant?,
-    val movingMs: Long?,
-    val averagePaceSecPerKm: Double?,
-    val inRangeTimeRatio: Double?,
-    val inHeartRateRangeRatio: Double?,
-    val excluded: Boolean,
-    val excludedReason: String?,
-)
-
-@Serializable
 data class TrackSegmentDto(
     val seq: Int,
     val kind: String,
@@ -225,36 +193,6 @@ data class TrackSegmentDto(
     val headingDegrees: Double?,
     val headwindMps: Double?,
     val announced: Boolean,
-)
-
-@Serializable
-data class IntervalAdjustmentDto(
-    val at: Instant,
-    val reason: String,
-    val signalId: UUID,
-    val segmentIndex: Int,
-    val fromPace: PaceRangeDto?,
-    val toPace: PaceRangeDto?,
-)
-
-@Serializable
-data class IntervalSummaryDto(
-    val variant: String,
-    val source: String,
-    val stageTargetPace: PaceRangeDto,
-    val maxHeartRate: Int?,
-    val maxHeartRateEstimated: Boolean?,
-    val plannedWorkSegments: Int,
-    val finishedWorkSegments: Int,
-    val completed: Boolean?,
-    val fastAverageRatio: Double?,
-    val recoveryAverageRatio: Double?,
-    val judgeable: Boolean?,
-    val passed: Boolean?,
-    val adjustmentCount: Int,
-    val adjustments: List<IntervalAdjustmentDto>,
-    val finishSuggestedAt: Instant?,
-    val ruleVersion: String,
 )
 
 @Serializable
@@ -294,7 +232,6 @@ data class TrackingDto(
     val heartRateSamples: List<HeartRateSampleDto>?,
     val fatigueSignals: List<FatigueSignalDto>,
     val voiceLogs: List<VoiceLogDto>,
-    val intervals: List<IntervalDto>?,
     val trackingEndReason: String?,
     // 이하 1.1.0.
     val segments: List<TrackSegmentDto> = emptyList(),
@@ -302,7 +239,6 @@ data class TrackingDto(
     val goalCompletedAt: Instant? = null,
     val cadenceValid: Boolean? = null,
     val trackingRuleVersion: String? = null,
-    val intervalSummary: IntervalSummaryDto? = null,
     val fatigueEvaluation: FatigueEvaluationDto? = null,
 )
 
@@ -498,7 +434,6 @@ fun RunRecord.toStartDto(): RunStartDto =
         checkIn = checkIn?.let { CheckInDto(it.pain, it.painArea, it.painAreas, it.fatigue, it.recordedAt) },
         aiConsentId = start.aiConsentId?.value,
         trainingConsentId = start.trainingConsentId?.value,
-        autoPause = start.autoPause,
     )
 
 fun Tracking.toDto(): TrackingDto =
@@ -543,7 +478,6 @@ fun Tracking.toDto(): TrackingDto =
                     it.ruleVersion,
                 )
             },
-        intervals = intervals?.map { it.toDto() },
         trackingEndReason = trackingEndReason?.name,
         segments =
             segments.map {
@@ -553,7 +487,6 @@ fun Tracking.toDto(): TrackingDto =
         goalCompletedAt = goalCompletedAt,
         cadenceValid = cadenceValid,
         trackingRuleVersion = trackingRuleVersion,
-        intervalSummary = intervalSummary?.toDto(),
         fatigueEvaluation =
             fatigueEvaluation?.let {
                 FatigueEvaluationDto(
@@ -576,49 +509,6 @@ fun Tracking.toDto(): TrackingDto =
     )
 
 private fun Split.toDto() = SplitDto(index, distanceMeters, movingMs, paceSecPerKm)
-
-private fun Interval.toDto() =
-    IntervalDto(
-        index = index,
-        kind = kind.name,
-        plannedMs = plannedMs,
-        targetPace = targetPace?.toDto(),
-        targetHeartRateMin = targetHeartRateMin,
-        targetHeartRateMax = targetHeartRateMax,
-        adjusted = adjusted,
-        originalTargetPace = originalTargetPace?.toDto(),
-        startedAt = startedAt,
-        endedAt = endedAt,
-        movingMs = movingMs,
-        averagePaceSecPerKm = averagePaceSecPerKm,
-        inRangeTimeRatio = inRangeTimeRatio,
-        inHeartRateRangeRatio = inHeartRateRangeRatio,
-        excluded = excluded,
-        excludedReason = excludedReason?.name,
-    )
-
-private fun IntervalSummary.toDto() =
-    IntervalSummaryDto(
-        variant = variant.name,
-        source = source.name,
-        stageTargetPace = stageTargetPace.toDto(),
-        maxHeartRate = maxHeartRate,
-        maxHeartRateEstimated = maxHeartRateEstimated,
-        plannedWorkSegments = plannedWorkSegments,
-        finishedWorkSegments = finishedWorkSegments,
-        completed = completed,
-        fastAverageRatio = fastAverageRatio,
-        recoveryAverageRatio = recoveryAverageRatio,
-        judgeable = judgeable,
-        passed = passed,
-        adjustmentCount = adjustmentCount,
-        adjustments =
-            adjustments.map {
-                IntervalAdjustmentDto(it.at, it.reason.name, it.signalId.value, it.segmentIndex, it.fromPace?.toDto(), it.toPace?.toDto())
-            },
-        finishSuggestedAt = finishSuggestedAt,
-        ruleVersion = ruleVersion,
-    )
 
 @Suppress("DEPRECATION")
 fun Report.toDto(): ReportDto =
@@ -733,7 +623,6 @@ private fun WireScope.startSnapshot(
     weightSource = code<WeightSource>(dto.weightSource, "weightSource"),
     aiConsentId = dto.aiConsentId?.toId(),
     trainingConsentId = dto.trainingConsentId?.toId(),
-    autoPause = dto.autoPause,
 )
 
 /** 013 워치 전송 기록의 tracking. 업로드 DTO와 같은 검증을 거친다. */
@@ -791,7 +680,6 @@ private fun WireScope.tracking(dto: TrackingDto) =
                     it.ruleVersion,
                 )
             },
-        intervals = dto.intervals?.let { list -> each("intervals", list) { interval(it) } },
         trackingEndReason = codeOrNull<TrackingEndReason>(dto.trackingEndReason, "trackingEndReason"),
         segments =
             each("segments", dto.segments) {
@@ -809,58 +697,7 @@ private fun WireScope.tracking(dto: TrackingDto) =
         goalCompletedAt = dto.goalCompletedAt,
         cadenceValid = dto.cadenceValid,
         trackingRuleVersion = dto.trackingRuleVersion,
-        intervalSummary = dto.intervalSummary?.let { nested("intervalSummary") { intervalSummary(it) } },
         fatigueEvaluation = dto.fatigueEvaluation?.let { nested("fatigueEvaluation") { fatigueEvaluation(it) } },
-    )
-
-private fun WireScope.interval(dto: IntervalDto) =
-    Interval(
-        index = dto.index,
-        kind = code<IntervalKind>(dto.kind, "kind"),
-        plannedMs = dto.plannedMs,
-        targetPace = paceOrNull(dto.targetPace, "targetPace"),
-        targetHeartRateMin = dto.targetHeartRateMin,
-        targetHeartRateMax = dto.targetHeartRateMax,
-        adjusted = dto.adjusted,
-        originalTargetPace = paceOrNull(dto.originalTargetPace, "originalTargetPace"),
-        startedAt = dto.startedAt,
-        endedAt = dto.endedAt,
-        movingMs = dto.movingMs,
-        averagePaceSecPerKm = dto.averagePaceSecPerKm,
-        inRangeTimeRatio = dto.inRangeTimeRatio,
-        inHeartRateRangeRatio = dto.inHeartRateRangeRatio,
-        excluded = dto.excluded,
-        excludedReason = codeOrNull<IntervalExcludedReason>(dto.excludedReason, "excludedReason"),
-    )
-
-private fun WireScope.intervalSummary(dto: IntervalSummaryDto) =
-    IntervalSummary(
-        variant = code<IntervalVariant>(dto.variant, "variant"),
-        source = code<IntervalSource>(dto.source, "source"),
-        stageTargetPace = pace(dto.stageTargetPace, "stageTargetPace"),
-        maxHeartRate = dto.maxHeartRate,
-        maxHeartRateEstimated = dto.maxHeartRateEstimated,
-        plannedWorkSegments = dto.plannedWorkSegments,
-        finishedWorkSegments = dto.finishedWorkSegments,
-        completed = dto.completed,
-        fastAverageRatio = dto.fastAverageRatio,
-        recoveryAverageRatio = dto.recoveryAverageRatio,
-        judgeable = dto.judgeable,
-        passed = dto.passed,
-        adjustmentCount = dto.adjustmentCount,
-        adjustments =
-            each("adjustments", dto.adjustments) {
-                IntervalAdjustment(
-                    it.at,
-                    code<IntervalAdjustmentReason>(it.reason, "reason"),
-                    it.signalId.toId(),
-                    it.segmentIndex,
-                    paceOrNull(it.fromPace, "fromPace"),
-                    paceOrNull(it.toPace, "toPace"),
-                )
-            },
-        finishSuggestedAt = dto.finishSuggestedAt,
-        ruleVersion = dto.ruleVersion,
     )
 
 private fun WireScope.fatigueEvaluation(dto: FatigueEvaluationDto) =

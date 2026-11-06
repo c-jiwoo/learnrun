@@ -2,12 +2,9 @@ package com.learnrun.app.debug
 
 import com.learnrun.app.R
 import com.learnrun.core.domain.common.getOrNull
-import com.learnrun.core.domain.interval.IntervalPlanInput
-import com.learnrun.core.domain.interval.IntervalPlanner
 import com.learnrun.core.domain.model.Experience
 import com.learnrun.core.domain.model.PhonePosition
 import com.learnrun.core.domain.model.RunMode
-import com.learnrun.core.domain.model.run.IntervalSource
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.WeatherHour
 import com.learnrun.core.domain.prerun.PainArea
@@ -30,7 +27,6 @@ import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.fixtures.prerun.PreRunPlans
 import com.learnrun.feature.assessment.guide.FirstAssessmentGuideCard
-import com.learnrun.feature.interval.plan.IntervalPlanSection
 import com.learnrun.feature.prerun.PreRunScreen
 import com.learnrun.feature.prerun.PreRunSlots
 import com.learnrun.feature.stage.selection.RunSelectionPanel
@@ -48,11 +44,10 @@ internal fun preRunGroup() =
             listOf(
                 PrototypeScreen(
                     title = R.string.debug_screens_prerun_start,
-                    figmaNodes = listOf("218:2", "219:2"),
+                    figmaNodes = listOf("218:2"),
                     states =
                         listOf(
                             preRun("기록 도전 · GPS 찾는 중 (218:2)", PreRunDemo.challengeSearching),
-                            preRun("인터벌 · GPS 잡힘 (219:2)", PreRunDemo.intervalReady),
                             preRun("방식 접힘 · 통증 있음", PreRunDemo.collapsedWithPain),
                             preRun("위치 권한 없음", PreRunDemo.permissionRequired),
                         ),
@@ -79,7 +74,6 @@ private val slots =
         selectionPanel = { plan, selection, onSelectionChange ->
             RunSelectionPanel(plan = plan, selection = selection, onSelectionChange = onSelectionChange, onReassess = {})
         },
-        intervalSection = { IntervalPlanSection(plan = it) },
         assessmentGuide = { FirstAssessmentGuideCard(plan = it) },
     )
 
@@ -114,28 +108,12 @@ private object PreRunDemo {
         action: PreRunPrimaryAction = PreRunPrimaryAction.Start(enabled = false),
     ): PreRunState {
         val target = ResolveRunSelection()(plan, selection).getOrNull()
-        val interval =
-            target?.takeIf { selection.kind == RunSlotKind.INTERVAL }?.let {
-                IntervalPlanner
-                    .build(
-                        IntervalPlanInput(
-                            selectedKind = RunKind.INTERVAL,
-                            source = IntervalSource.USER_SELECTED,
-                            experience = Experience.CURRENT,
-                            selectedStageNumber = it.selectedStageNumber,
-                            stageTargetPace = it.paceRange,
-                            mode = summary.mode,
-                            heartRateBasis = null,
-                        ),
-                    ).getOrNull()
-            }
         return PreRunState(
             screenMode = PreRunScreenMode.STAGE,
             todayPlan = plan,
             selection = selection,
             resolvedTarget = target,
             weekOrdinal = 3,
-            intervalPlan = interval,
             checkIn = checkIn,
             runModeOptions = options,
             runModeSummary = summary,
@@ -149,36 +127,21 @@ private object PreRunDemo {
         stage(
             selection = RunSelection(RunSlotKind.CHALLENGE),
             checkIn = PreRunCheckIn(pain = false, painAreas = emptySet(), fatigue = 2),
-            summary = RunModeSummary(RunMode.PHONE, PhonePosition.ARMBAND, autoPause = true, expanded = true),
-        )
-
-    val intervalReady =
-        stage(
-            selection = RunSelection(RunSlotKind.INTERVAL),
-            checkIn = PreRunCheckIn(pain = false, painAreas = emptySet(), fatigue = 3),
-            summary = RunModeSummary(RunMode.PHONE, PhonePosition.ARMBAND, autoPause = true, expanded = true),
-            options =
-                listOf(
-                    RunModeOption(RunMode.PHONE, enabled = true, lockReason = null),
-                    RunModeOption(RunMode.PHONE_WATCH, enabled = true, lockReason = null),
-                    RunModeOption(RunMode.WATCH, enabled = false, lockReason = RunModeLock.INTERVAL_NEEDS_PHONE),
-                ),
-            gps = GpsStatus.READY,
-            action = PreRunPrimaryAction.Start(enabled = true),
+            summary = RunModeSummary(RunMode.PHONE, PhonePosition.ARMBAND, expanded = true),
         )
 
     val collapsedWithPain =
         stage(
             selection = RunSelection(RunSlotKind.MAINTENANCE),
             checkIn = PreRunCheckIn(pain = true, painAreas = setOf(PainArea.KNEE), fatigue = 4),
-            summary = RunModeSummary(RunMode.PHONE, PhonePosition.POCKET, autoPause = false, expanded = false),
+            summary = RunModeSummary(RunMode.PHONE, PhonePosition.POCKET, expanded = false),
         )
 
     val permissionRequired =
         stage(
             selection = RunSelection(RunSlotKind.MAINTENANCE),
             checkIn = PreRunCheckIn.EMPTY,
-            summary = RunModeSummary(RunMode.PHONE, PhonePosition.ARMBAND, autoPause = true, expanded = false),
+            summary = RunModeSummary(RunMode.PHONE, PhonePosition.ARMBAND, expanded = false),
             gps = GpsStatus.PERMISSION_REQUIRED,
             action = PreRunPrimaryAction.PermissionCard(PermissionCardKind.PERMISSION),
         )

@@ -4,7 +4,7 @@
 
 1.2.0(2026-10-22): 005 US3 GPS 인계를 위해 시작 성공에 해당 추적 구독의 OS 위치 요청 등록 완료 확인을 포함한다. 요청·응답 타입은 유지한다.
 
-진행 중 러닝의 상태를 읽고 조작하는 `core/domain/tracking` 공개 인터페이스다. 007·008·013·003과 006 화면이 쓴다. 001 [android-interfaces.md](../../001-foundation/contracts/android-interfaces.md)의 표현 규칙(`Flow`, `suspend` + `DomainResult`, 주입한 `Clock`)을 따른다. 아래 signature는 계약이며 구현 코드가 아니다.
+진행 중 러닝의 상태를 읽고 조작하는 `core/domain/tracking` 공개 인터페이스다. 008·013·003과 006 화면이 쓴다. 001 [android-interfaces.md](../../001-foundation/contracts/android-interfaces.md)의 표현 규칙(`Flow`, `suspend` + `DomainResult`, 주입한 `Clock`)을 따른다. 아래 signature는 계약이며 구현 코드가 아니다.
 
 ## 읽기 — RunSessionReader
 
@@ -20,12 +20,12 @@
 | --- | --- | --- |
 | runId, kind, mode | Id, RunKind, RunMode | 001 값. |
 | state | `PREPARING / RUNNING / PAUSED / FINISHING` | [data-model.md](../data-model.md) 1절 전이. |
-| pauseKind | `AUTO / MANUAL`? | PAUSED일 때만. |
-| stopped, signalLost | Boolean | 자동 일시정지 꺼짐 상태의 멈춤, 신호 불량. RUNNING 보조 플래그. |
+| pauseKind | `MANUAL`? | PAUSED일 때만. 2026-11-06 자동 일시정지 제거로 `AUTO`는 없다. |
+| stopped, signalLost | Boolean | 멈춤, 신호 불량. RUNNING 보조 플래그. |
 | elapsedMs, movingMs, distanceMeters | Long, Long, Double | |
 | currentPaceSecPerKm, averagePaceSecPerKm | Double?, Double? | 멈춤·신호 불량·거리 0이면 null. |
 | paceState | `SLOW / IN_RANGE / FAST`? | 목표 페이스가 없으면 null. 10초 확정 전 값이 아니라 확정 상태다. |
-| targetPace | PaceRange? | 지금 적용 중인 범위. 인터벌은 007이 구간마다 바꾼 값. |
+| targetPace | PaceRange? | 지금 적용 중인 범위. |
 | cadenceSpm, cadenceSource | Double?, `PHONE / WATCH`? | |
 | heartRateBpm | Int? | 휴대폰+워치에서 최근 5초 안 값. |
 | remaining | `Remaining.Time(ms) / Remaining.Distance(m) / null` | FR-002. 시간 축은 현재 연속 구간 기준, 달성 뒤 0. |
@@ -33,7 +33,7 @@
 | currentSplitIndex | Int | 0부터. |
 | firstKilometer | Boolean | 거리 1km 전. |
 | metronome | `{enabled, targetSpm}` | |
-| policyView | PolicyView? | 정책별 화면 값. 007은 `IntervalView`(구간 종류·남은 시간·n/N·목표 범위). |
+| policyView | PolicyView? | 정책별 화면 값. |
 
 `RunEvent` 종류: `Started`, `Paused(kind)`, `Resumed`, `StoppedExcludedStarted/Ended`, `SignalLost/Recovered`, `SplitCompleted(index, paceSecPerKm, gapless)`, `PaceStateConfirmed(state)`, `GoalCompleted`, `HeadwindEntered/Left`, `LocationUnavailable`, `Finishing(reason)`, `Finished(runId)`, `SamplesDropped(count)`.
 
@@ -50,8 +50,7 @@
 | cadenceSpm, cadenceSource | Double?, `PHONE / WATCH`? | 마지막 5초 계산값. |
 | heartRateBpm | Int? | 휴대폰+워치에서 최근 5초 안 값. |
 | altitudeMeters | Double? | 평활한 기기 고도. |
-| excluded, excludedReason | Boolean, `PAUSED_MANUAL / PAUSED_AUTO / STOPPED_EXCLUDED / SIGNAL_LOST / null` | 판정에서 뺄 초인지와 그 이유. 같은 초에 여럿이면 앞 순서가 우선. |
-| policyTag | String? | 정책이 붙이는 표시. 007은 `WARMUP:0`, `FAST:n`, `RECOVERY:n`, `COOLDOWN:0`, `AFTER`. STAGE·ASSESSMENT는 null. |
+| excluded, excludedReason | Boolean, `PAUSED_MANUAL / STOPPED_EXCLUDED / SIGNAL_LOST / null` | 판정에서 뺄 초인지와 그 이유. 같은 초에 여럿이면 앞 순서가 우선. |
 | paceState | `SLOW / IN_RANGE / FAST`? | 그 초의 확정 상태. |
 
 ## 명령 — RunSessionController
@@ -65,36 +64,34 @@
 | `suspend fun recover(decision: RecoveryDecision)` | 복구 화면 응답(`RESUME` / `FINISH`). |
 | `fun observeRecovery(): Flow<RecoveryPrompt?>` | 앱 실행 때 복구할 세션이 있으면 값. 013의 "워치만" 결과 화면보다 먼저 보여 준다(013 FR-026). |
 
-`RunStartRequest`는 001 `StartRequest`에 `policy`와 `policyInput`(007은 `IntervalPlan`)을 더한 것이다. 시작 버튼 연결은 005가 맡고, 006은 이 명령만 제공한다. 워치 실시간 연결은 `mode=PHONE_WATCH`일 때 013이 `RunEvent.Started`를 보고 시작한다.
+`RunStartRequest`는 001 `StartRequest`에 `policy`와 `policyInput`을 더한 것이다. 시작 버튼 연결은 005가 맡고, 006은 이 명령만 제공한다. 워치 실시간 연결은 `mode=PHONE_WATCH`일 때 013이 `RunEvent.Started`를 보고 시작한다.
 
 ## 확장점 — RunPolicy
 
-003(`ASSESSMENT`)과 007(`INTERVAL`)이 구현하고 Hilt `@IntoMap`(key = policy)으로 등록한다. `STAGE` 기본 정책은 006이 갖는다. 엔진은 1초마다, 그리고 이벤트마다 정책을 호출한다. 정책은 순수 함수로 짜고 시간은 인자로 받는다.
+003(`ASSESSMENT`)이 구현하고 Hilt `@IntoMap`(key = policy)으로 등록한다. `STAGE` 기본 정책은 006이 갖는다. 엔진은 1초마다, 그리고 이벤트마다 정책을 호출한다. 정책은 순수 함수로 짜고 시간은 인자로 받는다.
 
 | signature | 설명 |
 | --- | --- |
-| `fun initialRecord(input: PolicyInput, start: RunStartSnapshot): RecordSupplement?` | 시작 때 한 번, run 생성과 같은 Room 트랜잭션에 넣을 기록 보충값. 007은 계획 `intervals`와 `intervalSummary` 구성 정보를 돌려준다. 기본 구현은 null. |
+| `fun initialRecord(input: PolicyInput, start: RunStartSnapshot): RecordSupplement?` | 시작 때 한 번, run 생성과 같은 Room 트랜잭션에 넣을 기록 보충값. 기본 구현은 null. |
 | `fun initialState(input: PolicyInput, start: RunStartSnapshot): PolicyState` | 시작 때 한 번. 직렬화해 `run_sessions.policyState`에 저장한다. |
-| `fun onTick(state, tick: EngineTick): PolicyDecision` | `EngineTick` = 이동 시간·거리·일시정지 여부·멈춤 지속 시간(`MotionDetector`, 자동 일시정지 설정과 관계없이 채움)·최근 샘플. |
+| `fun onTick(state, tick: EngineTick): PolicyDecision` | `EngineTick` = 이동 시간·거리·일시정지 여부·멈춤 지속 시간(`MotionDetector`)·최근 샘플. |
 | `fun onEvent(state, event: RunEvent): PolicyDecision` | |
-| `fun onExternalSignal(state, signal: FatigueSignal): PolicyDecision` | 008 신호(007만 사용). 엔진이 008이 공개한 `SharedFlow<FatigueSignal>`(001 타입)을 구독해 넘긴다. |
-| `fun finalize(state, tracking: TrackingDraft, reason): PolicyResult` | 종료 때 tracking 보충값(007은 `intervals`·구간 결과, 003은 측정값)과 `completed`. |
+| `fun onExternalSignal(state, signal: FatigueSignal): PolicyDecision` | 008 신호. 엔진이 `SharedFlow<FatigueSignal>`을 구독해 넘긴다. |
+| `fun finalize(state, tracking: TrackingDraft, reason): PolicyResult` | 종료 때 tracking 보충값(003 측정값)과 `completed`. |
 
 `PolicyDecision`은 아래 값의 조합이다.
 
 | 값 | 엔진 동작 |
 | --- | --- |
 | `targetPace: PaceRange?` | 페이스 상태 판정 기준을 바꾼다. null이면 페이스 안내를 끈다. |
-| `paceCues: Set<PaceCue>` | 이번 구간에서 켤 페이스 안내(`FIRST_KM`, `FAST`, `IN_RANGE`, `SWAY`). 007 회복·워밍업·쿨다운은 빈 집합. |
+| `paceCues: Set<PaceCue>` | 이번 구간에서 켤 페이스 안내(`FIRST_KM`, `IN_RANGE`, `SWAY`). |
 | `voice: List<GuidanceRequest>` | [voice-guidance.md](voice-guidance.md) 큐로 보낸다. |
 | `finish: FinishReason?` | 003 목표 도달·안전 상한·멈춤 20초. 확인 없이 종료한다. |
-| `suggestFinish: Boolean` | 화면에 종료 제안 카드. 엔진은 종료하지 않는다(007 FR-026). |
 | `view: PolicyView?` | 화면 표시값. |
-| `wakeAtMovingMs: Long?` | 다음 1초 tick 전에 다시 불러야 할 이동 시간. 엔진은 `elapsedRealtime` 기준 coroutine 타이머로 그 시점에 `onTick`을 한 번 더 부른다. 007 구간 전환을 ±2초 안에 맞추는 데 쓴다. |
-| `disableCues: Set<TrackingCue>` | 이번 러닝에서 끌 006 기본 안내(`GOAL_COMPLETED` 등). 007은 인터벌 중 `GOAL_COMPLETED`를 끈다. |
+| `disableCues: Set<TrackingCue>` | 이번 러닝에서 끌 006 기본 안내(`GOAL_COMPLETED` 등). |
 | `state: PolicyState` | 다음 상태. 엔진이 중간 저장한다. |
 
-정책은 `RunSessionController`를 직접 부르지 않는다. 일시정지 동안 엔진은 `onTick`의 이동 시간을 늘리지 않으므로, 이동 시간 기준으로 동작하는 정책(007 구간 타이머)은 따로 멈출 필요가 없다.
+정책은 `RunSessionController`를 직접 부르지 않는다. 일시정지 동안 엔진은 `onTick`의 이동 시간을 늘리지 않으므로, 이동 시간 기준으로 동작하는 정책은 따로 멈출 필요가 없다.
 
 ## 화면 — 정책 slot 배치
 
@@ -102,13 +99,12 @@
 
 달리는 중·멈춤 카드는 위에서부터 다음 순서로 쌓는다.
 
-| 상태 | 기본(`policyView` 없음 또는 인터벌 아님) | 인터벌(`policyView`가 007 `IntervalView`) |
-| --- | --- | --- |
-| 달리는 중 | `policySlot`(값이 있으면) → 남은 시간·거리 카드 → 페이스 카드 → 보조 지표 6칸(평균 페이스·거리·케이던스 / 경과 시간·최고 연속·심박) | `policySlot`(구간 카드) → 페이스 카드 → 보조 지표(평균 페이스·거리·케이던스, 심박 값이 있으면 심박) 위에 다음 구간 한 줄 |
-| 멈춤(`PAUSED`) | 멈춤 카드 → 멈춤 안내 → 멈춤 보조 지표(거리·평균 페이스·경과 시간). `policySlot`은 그리지 않는다 | 멈춤 카드를 쓰지 않고 `policySlot`(구간 카드) → 다음 구간 한 줄이 붙은 보조 지표. 페이스 카드만 뺀다 |
+| 상태 | 표시 |
+| --- | --- |
+| 달리는 중 | `policySlot`(값이 있으면) → 남은 시간·거리 카드 → 페이스 카드 → 보조 지표 6칸(평균 페이스·거리·케이던스 / 경과 시간·최고 연속·심박) |
+| 멈춤(`PAUSED`) | 멈춤 카드 → 멈춤 안내 → 멈춤 보조 지표(거리·평균 페이스·경과 시간). `policySlot`은 그리지 않는다 |
 
-- 인터벌이면 `policySlot`이 남은 시간 카드 자리를 대신한다. 남은 시간·몇 번째/전체·목표 심박은 구간 카드가 보이고, 빠른 구간 목표 페이스 범위는 006 페이스 카드가 `targetPace`로 보인다.
-- 지도 머리 말풍선은 멈춤·자동 일시정지·목표 달성·위치 끊김이 아니면 인터벌일 때 "구간 이름 n / N"(`IntervalView.label`·`index`·`total`)을, 아니면 지금 연속 시간을 보인다. 인터벌이면 음성 안내 말풍선을 지도 왼쪽 위에 둔다.
+- 지도 머리 말풍선은 멈춤·일시정지·목표 달성·위치 끊김이 아니면 지금 연속 시간을 보인다.
 
 ## 보장
 

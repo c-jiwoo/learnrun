@@ -58,11 +58,11 @@ import org.springframework.transaction.support.TransactionTemplate;
  * 글, 탈락하면 {@code REJECTED}다. 어떤 결과든 수치 요약·짚어보기 카드는 그대로 남는다(FR-025).
  *
  * <p>재시도(FR-026, research R10): timeout·네트워크·5xx·429만 처음 포함 {@code max-attempts}번까지 부른다. 간격은
- * 1분·5분이고 429는 {@code Retry-After}를 먼저 쓴다. 다음 시도 예정이 요청의 {@code deadline_at}을 넘으면 시도하지 않고 마지막 실패로
- * 끝낸다. 모든 시도가 timeout이면 {@code TIMED_OUT}, 그 밖은 {@code FAILED}다. 4xx·검사 탈락은 다시 부르지 않는다. provider 호출
- * 중 worker가 죽어 lease가 지난 행은 그 시도를 실패 1회로 센다.
+ * 1분·5분이고 429는 {@code Retry-After}가 그보다 길면 그만큼 기다린다. 다음 시도 예정이 요청의 {@code deadline_at}을 넘으면 시도하지 않고
+ * 마지막 실패로 끝낸다. 모든 시도가 timeout이면 {@code TIMED_OUT}, 그 밖은 {@code FAILED}다. 4xx·검사 탈락은 다시 부르지 않는다.
+ * provider 호출 중 worker가 죽어 lease가 지난 행은 그 시도를 실패 1회로 센다.
  *
- * <p>늦은 run으로 다시 만들어 다음 회차 요청이 생겼으면 앞 회차 결과로 리포트 행을 덮지 않는다.
+ * <p>늦은 run으로 다시 만들어 다음 회차 요청이 생겼으면 앞 회차는 더 부르지 않고 {@code SUPERSEDED}로 닫으며, 앞 회차 결과로 리포트 행을 덮지 않는다.
  */
 @Slf4j
 @Component
@@ -71,7 +71,10 @@ public class WeeklyReportWorker {
   static final String LEASE_EXPIRED = "LEASE_EXPIRED";
   static final String RUN_INCOMPLETE = "RUN_INCOMPLETE";
 
-  /** 재시도 간격. n번째 시도가 실패하면 {@code RETRY_DELAYS[n-1]} 뒤에 다시 부른다. 429는 {@code Retry-After}가 먼저다. */
+  /**
+   * 재시도 간격. n번째 시도가 실패하면 {@code RETRY_DELAYS[n-1]} 뒤에 다시 부른다. 429는 {@code Retry-After}가 이보다 길 때만
+   * 그것을 쓴다.
+   */
   static final List<Duration> RETRY_DELAYS = List.of(Duration.ofMinutes(1), Duration.ofMinutes(5));
 
   private static final Set<FailureKind> RETRYABLE =
@@ -228,6 +231,11 @@ public class WeeklyReportWorker {
                     uuids(rs.getArray("included_run_ids"))),
             id);
     Objects.requireNonNull(request);
+    if (superseded(id)) {
+      // 다시 만들기로 다음 회차가 생겼다. 앞 회차는 외부로 보내지 않고 닫는다.
+      finish(id, WeeklyAiStatus.FAILED, WeeklyReportService.SUPERSEDED_REASON, null, null, null);
+      return;
+    }
     if (request.attempts() > 0 && clock.instant().isAfter(request.deadlineAt())) {
       // 재시도 예정보다 늦게 집혀 마감을 넘었다. 이번 시도는 하지 않는다.
       exhausted(id, request.failureReason());
@@ -327,23 +335,36 @@ public class WeeklyReportWorker {
     FailureKind kind = failure.kind();
     boolean allTimeouts = kind == FailureKind.TIMEOUT && timeoutsSoFar(previousReason);
     if (attempt < properties.maxAttempts() && RETRYABLE.contains(kind)) {
+      // 429의 Retry-After가 0이거나 너무 짧아도 정한 간격보다 빨리 부르지 않는다.
+      Duration base = RETRY_DELAYS.get(Math.min(attempt, RETRY_DELAYS.size()) - 1);
       Duration delay =
-          kind == FailureKind.HTTP_429 && failure.retryAfter() != null
+          kind == FailureKind.HTTP_429
+                  && failure.retryAfter() != null
+                  && failure.retryAfter().compareTo(base) > 0
               ? failure.retryAfter()
-              : RETRY_DELAYS.get(Math.min(attempt, RETRY_DELAYS.size()) - 1);
+              : base;
       Instant next = clock.instant().plus(delay);
       if (!next.isAfter(deadlineAt)) {
         String reason = kind == FailureKind.TIMEOUT && !allTimeouts ? previousReason : kind.name();
-        transaction.executeWithoutResult(
-            tx ->
-                jdbc.update(
-                    """
-                    UPDATE weekly_report_requests
-                    SET status = 'PENDING', lease_until = NULL, next_attempt_at = ?, failure_reason = ?
-                    WHERE id = ?""",
-                    utc(next),
-                    reason,
-                    id));
+        // 부르는 사이 다시 만들기로 다음 회차가 생겼으면 대기로 되돌리지 않는다.
+        Integer retried =
+            transaction.execute(
+                tx ->
+                    jdbc.update(
+                        """
+                        UPDATE weekly_report_requests q
+                        SET status = 'PENDING', lease_until = NULL, next_attempt_at = ?, failure_reason = ?
+                        WHERE q.id = ? AND NOT EXISTS (
+                          SELECT 1 FROM weekly_report_requests n
+                          WHERE n.user_id = q.user_id AND n.week_start = q.week_start
+                            AND n.generation > q.generation)""",
+                        utc(next),
+                        reason,
+                        id));
+        if (retried == null || retried == 0) {
+          finish(
+              id, WeeklyAiStatus.FAILED, WeeklyReportService.SUPERSEDED_REASON, null, null, null);
+        }
         return;
       }
     }
@@ -367,6 +388,19 @@ public class WeeklyReportWorker {
         null,
         null,
         null);
+  }
+
+  private boolean superseded(UUID id) {
+    return Boolean.TRUE.equals(
+        jdbc.queryForObject(
+            """
+            SELECT EXISTS (
+              SELECT 1 FROM weekly_report_requests q
+              JOIN weekly_report_requests n
+                ON n.user_id = q.user_id AND n.week_start = q.week_start AND n.generation > q.generation
+              WHERE q.id = ?)""",
+            Boolean.class,
+            id));
   }
 
   private static boolean timeoutsSoFar(@Nullable String previousReason) {

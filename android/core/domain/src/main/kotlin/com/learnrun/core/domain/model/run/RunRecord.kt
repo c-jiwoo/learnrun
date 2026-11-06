@@ -15,7 +15,6 @@ enum class RunKind {
     ASSESSMENT,
     MAINTENANCE,
     CHALLENGE,
-    INTERVAL,
     ;
 
     val isStageRun: Boolean get() = this != ASSESSMENT
@@ -148,15 +147,9 @@ data class RunRecord(
             notBefore(startedAt, tracking.endedAt, "tracking.endedAt")
             // 측정은 완료 여부를 쓰지 않는다(006 FR-039).
             if (kind == RunKind.ASSESSMENT) absent(tracking.completed, "tracking.completed")
-            tracking.intervalSummary?.let {
-                check(kind == RunKind.INTERVAL, "tracking.intervalSummary", ValidationCodes.NOT_ALLOWED)
-                check(it.completed == tracking.completed, "tracking.intervalSummary.completed", ValidationCodes.MISMATCH)
-            }
 
             report?.let { report ->
                 nested("report", report.validate())
-                // 인터벌 전체 비율은 쓰지 않고 구간 달성률로 따로 판정한다.
-                if (kind == RunKind.INTERVAL) absent(report.inRangeTimeRatio, "report.inRangeTimeRatio")
                 report.calories?.let {
                     check(it.runId == id, "report.calories.runId", ValidationCodes.MISMATCH)
                     check(

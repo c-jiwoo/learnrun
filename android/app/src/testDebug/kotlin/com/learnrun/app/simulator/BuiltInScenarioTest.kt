@@ -22,7 +22,7 @@ import org.robolectric.annotation.Config
  *
  * normal-run(목표 7:00~7:30/km, 25분 유지, 7:15/km로 26분, 오차·바람 없음)
  * - goal-achieved: 이동 26분 ≥ 목표 25분.
- * - no-pause: 페이스가 자동 일시정지 기준(1.5km/h 미만 5초)보다 늘 빠르다.
+ * - no-pause: 페이스가 멈춤 기준(1.5km/h 미만 5초)보다 늘 빠르다.
  * - four-splits: 1,560초 ÷ 435초/km = 3.586km. 기록 split은 1km 구간 3개와 마지막 잔여 구간 1개다(FR-006, SplitCalculator.finish).
  * - split-cues: 안내는 1km를 채운 구간만 한다. 3km는 21:45에 닿아 목표(25:00) 전이라 3번(목표 뒤에는 split 안내를 하지 않는다).
  * - end-by-user: 26:00 저장된 종료 명령 → FinishReason.USER → trackingEndReason USER.
@@ -36,13 +36,6 @@ import org.robolectric.annotation.Config
  * - no-first-km-cue: 빠름 확정은 1km(7:15) 뒤라 처음 1km 문구가 아니다.
  * - no-sway-cue: 페이스 방향 전환이 150초 떨어져 있어 60초 창 안에 두 번 바뀌지 않는다.
  *
- * interval-run(007 기본 구성: 워밍업 5분, 빠른 1분·회복 2분 6회, 쿨다운 3분 = 이동 26분. 빠른 구간 6:45/km, 회복 8:00/km, 그 밖 7:15/km, 27분에 종료)
- * - fourteen-intervals: 구간 1 + 12 + 1 = 14개(IntervalPlanner).
- * - planned-work·finished-work·completed: 일하는 구간 12개를 모두 이동 시간으로 채운다(이동 26분 < 27분).
- * - pre-*·fast·recovery·cooldown: 전환마다 10초 전 예고와 전환 안내를 한 번씩 한다(빠른 6, 회복 6, 쿨다운 1).
- * - done: 쿨다운이 끝나면 "인터벌을 마쳤어요" 한 번(FR-029).
- * - no-goal-cue: 007은 006 목표 달성 안내를 끈다.
- *
  * late-fatigue(normal-run에 15:00부터 5분 동안 페이스 7:15→8:20/km, 케이던스 170→155spm 피로 곡선, 30분에 종료)
  * 008 휴대폰 조건(research 6절): 최근 1분 케이던스 ≤ 기준×0.95 그리고 최근 1분 GAP 페이스 ≥ 기준×1.10이 2분 이어지면 FATIGUE. 기준은 3~8분.
  * - no-signal-before-20min: 케이던스 161.5spm 이하는 17:51, 페이스 478.5초/km 이상은 18:20부터라 1분 평균과 2분 지속을 더하면 21:20 전에는 열리지 않는다.
@@ -55,7 +48,7 @@ import org.robolectric.annotation.Config
  * - no-lost-before-10s·lost-once: 마지막 점은 9:59라 10:10 tick에 한 번 열린다. 10:09까지는 없다.
  * - no-recovery-before-3-fixes·recovered-once: 11:00·11:01·11:02 점 중 세 번째에 한 번 복구한다.
  * - one-gap-segment·gap-segment-kind: 바람·멈춤이 없어 구간 기록은 SIGNAL_LOST 하나뿐이다.
- * - no-pause: 걸음은 끊김과 무관하게 계속 들어와 자동 일시정지하지 않는다.
+ * - no-pause: 걸음은 끊김과 무관하게 계속 들어와 멈춤으로 보지 않는다.
  *
  * watch-reconnect(휴대폰+워치, 10:00부터 60초 워치 연결 끊김. 끊긴 동안 측정은 이어 가고 재연결 때 밀린 값을 보낸다)
  * 006 케이던스·심박 규칙(CadenceTracker): 휴대폰+워치면 출처는 WATCH로 고정하고 휴대폰 걸음은 쓰지 않는다. 기록은 tick마다 새로 받은 워치 값이 있을 때만 남긴다.
@@ -103,9 +96,6 @@ class BuiltInScenarioTest {
 
     @Test
     fun `pace-excursion 기대 결과`() = verify("pace-excursion")
-
-    @Test
-    fun `interval-run 기대 결과`() = verify("interval-run")
 
     @Test
     fun `late-fatigue 기대 결과`() = verify("late-fatigue")

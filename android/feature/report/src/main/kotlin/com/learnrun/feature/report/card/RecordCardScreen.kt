@@ -60,13 +60,14 @@ import com.learnrun.core.designsystem.R as DesignR
 /**
  * 결과 화면 맨 아래 블록의 "오늘의 한 장"(T073). 자동 카드 미리보기를 그리고, 그린 이미지를 [onAutoCardRendered]로 넘긴다.
  * 사진 카드 없이 결과 화면을 떠나면 이 이미지가 `AUTO` 카드로 저장된다(T075). [onPick]은 사진 선택기를 연다.
+ * [onAutoCardRendered]가 null이면(011 기록 상세) 이미지를 꺼내지 않는다. 자동 카드 저장은 결과 화면이 이미 했다.
  */
 @Composable
 fun RecordCardSection(
     content: CardContent,
     message: CardMessage?,
     onPick: () -> Unit,
-    onAutoCardRendered: (CardImage) -> Unit,
+    onAutoCardRendered: ((CardImage) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val layer = rememberGraphicsLayer()
@@ -77,9 +78,10 @@ fun RecordCardSection(
     // 그리기 횟수는 화면 상태가 아니라 "이 content로 처음 그려졌는가"를 가르는 표시라 일부러 구독하지 않고 현재 값만 읽는다.
     @SuppressLint("StateFlowValueCalledInComposition")
     val drawsBefore = draws.value
-    LaunchedEffect(content) {
+    LaunchedEffect(content, onAutoCardRendered == null) {
+        if (onAutoCardRendered == null) return@LaunchedEffect
         draws.first { it > drawsBefore }
-        runCatching { layer.toCardImage() }.onSuccess { rendered(it) }
+        runCatching { layer.toCardImage() }.onSuccess { rendered?.invoke(it) }
     }
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
         SectionTitle(stringResource(R.string.report_card_auto_title))
@@ -217,7 +219,39 @@ private fun CardMessageText(message: CardMessage) {
     )
 }
 
-/** 사진 선택기·사진 읽기·공유 시트 실행을 [RecordCardViewModel]과 잇는다. `ResultRoute`가 쓴다. */
+/**
+ * 결과 화면 밖에서 오늘의 한 장을 쓰는 진입점(011 기록 상세, 2026-11-06). 사진을 고르면 [content] 대신 [RecordCardScreen]을 그리고,
+ * 아니면 자동 카드 미리보기 자리와 사진 고르기를 [content]에 넘긴다. 기록을 아직 못 읽었으면 자리는 null이다.
+ * 자동 카드 저장(T075)은 결과 화면이 맡았으므로 여기서는 미리보기 이미지를 받지 않는다.
+ */
+@Composable
+fun RecordCardHost(
+    viewModel: RecordCardViewModel,
+    modifier: Modifier = Modifier,
+    content: @Composable (section: (@Composable () -> Unit)?, onPick: () -> Unit) -> Unit,
+) {
+    val card = rememberRecordCardController(viewModel)
+    if (card.state.editing) {
+        RecordCardScreen(
+            state = card.state,
+            photo = card.photo,
+            onToggleComparison = viewModel::toggleComparison,
+            onShare = viewModel::share,
+            onBack = viewModel::closeEditor,
+            onShareFailed = viewModel::onShareFailed,
+            modifier = modifier,
+        )
+        return
+    }
+    val auto by viewModel.autoContent.collectAsStateWithLifecycle()
+    val section: (@Composable () -> Unit)? =
+        auto?.let { value ->
+            { RecordCardSection(content = value, message = card.state.message, onPick = card.pick, onAutoCardRendered = null) }
+        }
+    content(section, card.pick)
+}
+
+/** 사진 선택기·사진 읽기·공유 시트 실행을 [RecordCardViewModel]과 잇는다. `ResultRoute`·[RecordCardHost]가 쓴다. */
 class RecordCardController internal constructor(
     val state: RecordCardUiState,
     val photo: ImageBitmap?,

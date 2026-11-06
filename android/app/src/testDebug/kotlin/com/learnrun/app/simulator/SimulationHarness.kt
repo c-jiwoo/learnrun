@@ -9,7 +9,6 @@ import com.learnrun.core.domain.assessment.AssessmentPlanFactory
 import com.learnrun.core.domain.assessment.AssessmentRunPolicy
 import com.learnrun.core.domain.coach.CoachPhraseSources
 import com.learnrun.core.domain.common.DomainResult
-import com.learnrun.core.domain.interval.IntervalPolicy
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.FatigueSignal
@@ -40,7 +39,6 @@ import com.learnrun.core.domain.tracking.VoiceGuidance
 import com.learnrun.core.fixtures.fake.InMemoryProfileRepository
 import com.learnrun.core.fixtures.fake.InMemoryRunRepository
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
-import com.learnrun.core.fixtures.fatigue.FakeIntervalSegmentsReader
 import com.learnrun.core.fixtures.fatigue.FakeMetronomeRequests
 import com.learnrun.core.simulator.input.DomainInputs
 import com.learnrun.core.simulator.input.InputChannel
@@ -131,7 +129,6 @@ class SimulationHarness(
     private val fatigue =
         FatigueSession(
             reader = holder,
-            segments = FakeIntervalSegmentsReader(),
             voice = voice,
             metronome = FakeMetronomeRequests(),
             runs = runs,
@@ -157,7 +154,7 @@ class SimulationHarness(
     init {
         val policy = policyFor(context)
         val policyInput =
-            when (val input = SimulatorStart.policyInput(scenario, context.kind)) {
+            when (val input = SimulatorStart.policyInput(scenario)) {
                 is DomainResult.Success -> input.value
                 is DomainResult.Failure -> error("시나리오 정책 입력을 읽지 못했다: ${input.error}")
             }.let {
@@ -259,7 +256,7 @@ class SimulationHarness(
     private suspend fun command(action: RunAction) {
         if (engine.finished) return
         when (action) {
-            RunAction.PAUSE -> engine.pause(PauseKind.MANUAL)
+            RunAction.PAUSE -> engine.pause()
             RunAction.RESUME -> engine.resume()
             RunAction.FINISH -> engine.finish(FinishReason.USER)
         }
@@ -303,7 +300,6 @@ class SimulationHarness(
     private fun policyFor(context: RunContext) =
         when (context.policy) {
             RunPolicyKey.STAGE -> StageRunPolicy
-            RunPolicyKey.INTERVAL -> IntervalPolicy
             RunPolicyKey.ASSESSMENT -> AssessmentRunPolicy
         }
 

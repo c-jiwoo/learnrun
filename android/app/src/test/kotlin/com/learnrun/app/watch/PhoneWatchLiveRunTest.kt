@@ -143,7 +143,7 @@ class PhoneWatchLiveRunTest {
             bridge.start(harness.holder, scope)
             val controller = harness.controller(starter = bridge, watchLive = live)
 
-            val result = controller.start(harness.intervalRequest())
+            val result = controller.start(harness.phoneWatchRequest())
 
             assertTrue("$result", result is DomainResult.Success)
             val runId = requireNotNull(result.getOrNull())

@@ -269,7 +269,7 @@ internal object RecordsGrowthScenarios {
                         RecordsScenarios.ZONE,
                         3,
                         axis,
-                        listOf(RunSlotKind.MAINTENANCE, RunSlotKind.CHALLENGE, RunSlotKind.INTERVAL),
+                        listOf(RunSlotKind.MAINTENANCE, RunSlotKind.CHALLENGE, RunSlotKind.MAINTENANCE),
                         recognized.map { it.id }.toSet(),
                         null,
                         week.atStartOfDay(RecordsScenarios.ZONE).toInstant(),

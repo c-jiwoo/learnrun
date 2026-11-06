@@ -36,7 +36,6 @@ import com.learnrun.core.domain.prerun.model.RunModeSummary as Summary
 
 /**
  * 방식은 현재 연결 상태로 잠그고, 위치는 PHONE에서만 묻는다. 방식·위치 기본값 저장은 여기서 하지 않는다.
- * 자동 일시정지는 설정 화면과 같은 001 프로필 값이라 [onAutoPause]가 바로 저장한다(FR-029).
  */
 @Composable
 fun RunModeSummary(
@@ -47,8 +46,6 @@ fun RunModeSummary(
     onPosition: (PhonePosition) -> Unit,
     onSettings: () -> Unit,
     modifier: Modifier = Modifier,
-    onAutoPause: (Boolean) -> Unit = {},
-    autoPauseEnabled: Boolean = true,
 ) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
@@ -57,7 +54,6 @@ fun RunModeSummary(
             buildList {
                 add(summary.mode.label())
                 if (summary.mode == RunMode.PHONE) summary.phonePosition?.let { add(it.label()) }
-                add("자동 일시정지 ${if (summary.autoPause) "켜짐" else "꺼짐"}")
             }.joinToString(" · ")
         if (!summary.expanded) {
             // 접힌 상태: 지난 값 요약 줄 전체를 눌러 펼친다.
@@ -110,12 +106,10 @@ fun RunModeSummary(
                 when (reason) {
                     RunModeLock.WATCH_PERMISSION -> PreRunPhrases.WATCH_PERMISSION_LOCK
                     RunModeLock.WATCH_DISCONNECTED -> PreRunPhrases.WATCH_DISCONNECTED_LOCK
-                    RunModeLock.INTERVAL_NEEDS_PHONE -> PreRunPhrases.INTERVAL_NEEDS_PHONE_LOCK
                     RunModeLock.ASSESSMENT_NEEDS_PHONE -> PreRunPhrases.ASSESSMENT_NEEDS_PHONE_LOCK
                     RunModeLock.WATCH_NOT_CONNECTED -> null
                 }
             key?.let { LockNotice(PreRunPhrases.text(it)) }
-            if (reason == RunModeLock.INTERVAL_NEEDS_PHONE && summary.mode == RunMode.WATCH) LockNotice("휴대폰+워치로 바꿔 주세요")
             if (reason in setOf(RunModeLock.WATCH_PERMISSION, RunModeLock.WATCH_DISCONNECTED)) {
                 LearnRunTextLink("설정으로 가기", onSettings, Modifier.testTag("prerun_watch_settings"))
             }
@@ -137,39 +131,8 @@ fun RunModeSummary(
         } else if (summary.mode == RunMode.PHONE_WATCH) {
             Notice("케이던스와 심박은 워치로 재요")
         }
-        Box(
-            Modifier
-                .padding(top = spacing.md)
-                .fillMaxWidth()
-                .height(Dp.Hairline)
-                .background(colors.line),
-        )
-        Row(
-            Modifier
-                .padding(top = spacing.md)
-                .fillMaxWidth()
-                .toggleable(summary.autoPause, enabled = autoPauseEnabled, role = Role.Switch, onValueChange = onAutoPause)
-                .testTag(AUTO_PAUSE_TAG),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    stringResource(R.string.start_auto_pause),
-                    style = LearnRunTheme.typography.label,
-                    color = if (autoPauseEnabled) colors.textPrimary else colors.textDisabled,
-                )
-                Text(
-                    stringResource(R.string.start_auto_pause_hint),
-                    style = LearnRunTheme.typography.caption,
-                    color = colors.textSecondary,
-                )
-            }
-            LearnRunSwitch(checked = summary.autoPause, onCheckedChange = null, enabled = autoPauseEnabled)
-        }
     }
 }
-
-internal const val AUTO_PAUSE_TAG = "prerun_auto_pause"
 
 @Composable
 private fun SectionTitle() {

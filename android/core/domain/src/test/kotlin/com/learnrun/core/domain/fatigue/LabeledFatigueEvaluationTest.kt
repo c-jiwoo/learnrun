@@ -4,7 +4,6 @@ import com.learnrun.core.domain.fatigue.input.RecordFrameSource
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.FatigueSignalKind
-import com.learnrun.core.domain.model.run.IntervalKind
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.fixtures.fatigue.FatigueScenario
 import com.learnrun.core.fixtures.fatigue.FatigueScenarios
@@ -32,7 +31,6 @@ class LabeledFatigueEvaluationTest {
             labeledBy = "tester",
             labeledAt = labeledAt,
             context = scenario.context(),
-            segments = FatigueEngine.segmentsOf(scenario.run),
             frames = RecordFrameSource.frames(scenario.run),
         )
 
@@ -47,7 +45,6 @@ class LabeledFatigueEvaluationTest {
         runId: String = UUID.randomUUID().toString(),
         labeledBy: String = "tester",
         runKind: String = "MAINTENANCE",
-        segments: String = "[]",
         frameTimes: List<String> = listOf("2026-10-01T00:00:05Z", "2026-10-01T00:00:10Z"),
         context: String = "",
     ): String {
@@ -59,7 +56,7 @@ class LabeledFatigueEvaluationTest {
             }
         return """{"runId":"$runId","fatigueExpected":true,"labeledBy":"$labeledBy","labeledAt":"2026-10-02T00:00:00Z",
             "context":{"runKind":"$runKind","mode":"PHONE","startedAt":"2026-10-01T00:00:00Z"$context},
-            "segments":$segments,"frames":[${frames.joinToString(",")}]}"""
+            "frames":[${frames.joinToString(",")}]}"""
     }
 
     private fun result(
@@ -107,18 +104,6 @@ class LabeledFatigueEvaluationTest {
     }
 
     @Test
-    fun `인터벌 기록은 segments를 넣어 엔진 재생과 같은 결과를 낸다`() {
-        val scenario = FatigueScenarios.longInterval(slowLastRecovery = true)
-
-        val record = LabeledFatigueEvaluation.parse("interval.json", encode(scenario, expected = true))
-        val result = LabeledFatigueEvaluation.evaluate(record)
-
-        assertEquals(FatigueEngine.segmentsOf(scenario.run), record.segments)
-        assertEquals(firstFatigueOfReplay(scenario), result.firstFatigueAt)
-        assertEquals(firstFatigueOfReplay(scenario) != null, result.detected)
-    }
-
-    @Test
     fun `선택 맥락 필드는 키가 없거나 null이면 null이고 있으면 읽는다`() {
         val missing = LabeledFatigueEvaluation.parse("a.json", minimalJson())
         assertNull(missing.context.experience)
@@ -150,21 +135,6 @@ class LabeledFatigueEvaluationTest {
     }
 
     @Test
-    fun `인터벌 segments의 마지막 종료 kind null을 읽는다`() {
-        val record =
-            LabeledFatigueEvaluation.parse(
-                "i.json",
-                minimalJson(
-                    runKind = "INTERVAL",
-                    segments = """[{"kind":"FAST","startedAt":"2026-10-01T00:00:00Z"},{"kind":null,"startedAt":"2026-10-01T00:00:10Z"}]""",
-                ),
-            )
-
-        assertEquals(RunKind.INTERVAL, record.context.runKind)
-        assertEquals(listOf(IntervalKind.FAST, null), record.segments.map { it.first })
-    }
-
-    @Test
     fun `형식이 틀리면 파일 이름과 이유를 담아 실패한다`() {
         val cases =
             mapOf(
@@ -173,7 +143,6 @@ class LabeledFatigueEvaluationTest {
                 "blank-labeler.json" to minimalJson(labeledBy = " "),
                 "not-monotonic.json" to minimalJson(frameTimes = listOf("2026-10-01T00:00:10Z", "2026-10-01T00:00:05Z")),
                 "no-frames.json" to minimalJson(frameTimes = emptyList()),
-                "steady-with-segments.json" to minimalJson(segments = """[{"kind":"FAST","startedAt":"2026-10-01T00:00:00Z"}]"""),
                 "label-string.json" to minimalJson().replace(""""fatigueExpected":true""", """"fatigueExpected":"true""""),
                 "label-word.json" to minimalJson().replace(""""fatigueExpected":true""", """"fatigueExpected":"yes""""),
                 "label-number.json" to minimalJson().replace(""""fatigueExpected":true""", """"fatigueExpected":1"""),

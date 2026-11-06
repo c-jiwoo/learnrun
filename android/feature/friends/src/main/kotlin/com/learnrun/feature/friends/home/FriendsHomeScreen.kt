@@ -69,6 +69,7 @@ object FriendsHomeTestTags {
     const val SCREEN = "friends_home"
     const val CODE = "friends_home_code"
     const val COUNT = "friends_home_count"
+    const val SETTINGS = "friends_home_settings"
 
     fun more(peerId: Id) = "friends_home_more_$peerId"
 }
@@ -79,6 +80,7 @@ fun FriendsHomeRoute(
     viewModel: FriendsHomeViewModel,
     onAddFriend: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenSettings: () -> Unit = {},
 ) {
     val home by viewModel.home.collectAsStateWithLifecycle()
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
@@ -100,6 +102,7 @@ fun FriendsHomeRoute(
         onBlock = viewModel::block,
         onRemove = viewModel::remove,
         modifier = modifier,
+        onOpenSettings = onOpenSettings,
     )
     if (sharePrompt) {
         FirstFriendSharePrompt(onAnswer = viewModel::answerSharePrompt, onDismissRequest = viewModel::dismissSharePrompt)
@@ -110,6 +113,7 @@ fun FriendsHomeRoute(
  * 친구 탭 화면(T036, contracts/android-interfaces.md). 설정 탭과 같은 머리말·그룹 머리·카드로 내 코드(복사·링크 공유·친구 추가),
  * 요청(받은 요청 수락·거절·차단, 보낸 요청 대기), 친구 목록과 친구 수/상한을 보여 준다. 친구별 삭제·차단은 더보기 시트에서 고르고
  * 확인 dialog를 한 번 더 띄운다. 친구의 기록·스테이지는 보여 주지 않는다(spec FR-016·FR-023).
+ * 머리 오른쪽 설정 키는 친구 설정(알림 토글·차단 목록·코드 다시 만들기)을 연다. 설정 탭의 친구 그룹을 여기로 옮겼다(2026-11-06).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -125,6 +129,7 @@ fun FriendsHomeScreen(
     onBlock: (Id) -> Unit,
     onRemove: (Id) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenSettings: () -> Unit = {},
 ) {
     val spacing = LearnRunTheme.spacing
     var confirm by remember { mutableStateOf<Confirm?>(null) }
@@ -145,7 +150,21 @@ fun FriendsHomeScreen(
             // 설정 탭과 같은 그룹 사이 간격이다.
             verticalArrangement = Arrangement.spacedBy(spacing.xl + spacing.xxs / 2),
         ) {
-            LearnRunPageHeading(eyebrow = stringResource(R.string.friends_eyebrow), title = stringResource(R.string.friends_title))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LearnRunPageHeading(
+                    eyebrow = stringResource(R.string.friends_eyebrow),
+                    title = stringResource(R.string.friends_title),
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = onOpenSettings, modifier = Modifier.testTag(FriendsHomeTestTags.SETTINGS)) {
+                    Icon(
+                        painter = painterResource(DesignR.drawable.ic_lucide_settings),
+                        contentDescription = stringResource(R.string.friends_settings_title),
+                        tint = LearnRunTheme.colors.textSecondary,
+                        modifier = Modifier.size(LearnRunTheme.sizes.icon),
+                    )
+                }
+            }
             FriendsGroup(
                 title = stringResource(R.string.friends_my_code),
                 icon = DesignR.drawable.ic_lucide_link,

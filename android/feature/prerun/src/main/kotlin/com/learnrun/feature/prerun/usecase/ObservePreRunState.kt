@@ -6,13 +6,8 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.common.validationFailure
-import com.learnrun.core.domain.interval.HeartRateBasis
-import com.learnrun.core.domain.interval.IntervalPlan
-import com.learnrun.core.domain.interval.IntervalPlanInput
-import com.learnrun.core.domain.interval.IntervalPlanner
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.UserProfile
-import com.learnrun.core.domain.model.run.IntervalSource
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.model.stage.StageState
@@ -40,14 +35,13 @@ import kotlinx.coroutines.flow.flowOf
 
 /**
  * 시작 화면 상태를 만든다(data-model §2). 004 계획·선택·목표와 003 측정 계획을 조립한다.
- * readiness·방식 잠금과 측정·인터벌 계획을 같은 입력으로 조립한다. GPS·날씨 관찰은 별도 책임이다.
+ * readiness·방식 잠금과 측정 계획을 같은 입력으로 조립한다. GPS·날씨 관찰은 별도 책임이다.
  */
 class ObservePreRunState(
     private val plans: TodayRunPlanReader,
     private val resolve: (TodayRunPlan, RunSelection) -> DomainResult<ResolvedRunTarget> = ResolveRunSelection()::invoke,
     private val profiles: Flow<UserProfile?> = flowOf(null),
     private val stages: Flow<StageState?> = flowOf(null),
-    private val heartRateBasis: Flow<HeartRateBasis?> = flowOf(null),
     private val locations: LocationUpdates? = null,
     private val watchStatuses: Flow<WatchStatus> = flowOf(WatchStatus.NOT_PAIRED),
     private val watchBattery: Flow<Int?> = flowOf(null),
@@ -70,8 +64,8 @@ class ObservePreRunState(
                     selection,
                     profiles,
                     drafts,
-                    combine(heartRateBasis, watchStatuses, ::Pair),
-                ) { plan, chosen, profile, draft, (heartRate, watch) ->
+                    watchStatuses,
+                ) { plan, chosen, profile, draft, watch ->
                     when (plan.readiness) {
                         StageReadiness.NEEDS_ONBOARDING -> return@combine PreRunState(PreRunScreenMode.REDIRECT_ONBOARDING)
 
@@ -104,32 +98,12 @@ class ObservePreRunState(
                         }
                     val selected = select(plan, chosen ?: stored, onInvalidSelection)
                     val target = resolve(plan, selected).getOrNull()
-                    val interval =
-                        if (selected.kind == RunSlotKind.INTERVAL && target != null) {
-                            val mode =
-                                profile?.let {
-                                    RunModePolicy
-                                        .evaluate(
-                                            it,
-                                            draft,
-                                            watch,
-                                            assessment = false,
-                                            interval = true,
-                                        ).summary.mode
-                                }
-                            // 잠긴 WATCH는 선택 변경 안내로 처리하고, 유효한 방식을 고르기 전에는 구성을 만들지 않는다.
-                            if (mode == RunMode.WATCH) null else intervalPlan(plan, target, profile, mode, heartRate)
-                        } else {
-                            null
-                        }
                     val state =
                         PreRunState(
                             screenMode = PreRunScreenMode.STAGE,
-                            error = (interval as? DomainResult.Failure)?.error,
                             todayPlan = plan,
                             selection = selected,
                             resolvedTarget = target,
-                            intervalPlan = interval?.getOrNull(),
                             weekOrdinal = plan.completedRuns?.plus(1),
                             checkIn = draft?.let { PreRunCheckIn(it.pain, it.painAreas, it.fatigue) } ?: PreRunCheckIn.EMPTY,
                         )
@@ -161,39 +135,8 @@ class ObservePreRunState(
                 draft,
                 watch,
                 assessment = state.screenMode == PreRunScreenMode.ASSESSMENT,
-                interval = state.selection?.kind == RunSlotKind.INTERVAL,
             )
         return state.copy(runModeOptions = policy.options, runModeSummary = policy.summary)
-    }
-
-    private fun intervalPlan(
-        today: TodayRunPlan,
-        target: ResolvedRunTarget,
-        profile: UserProfile?,
-        chosenMode: RunMode?,
-        heartRate: HeartRateBasis?,
-    ): DomainResult<IntervalPlan> {
-        if (profile == null) return validationFailure(ValidationCodes.REQUIRED, "profile")
-        val experience = profile.experience ?: return validationFailure(ValidationCodes.REQUIRED, "experience")
-        val mode = chosenMode ?: profile.defaultRunMode
-        return IntervalPlanner.build(
-            IntervalPlanInput(
-                selectedKind = RunKind.INTERVAL,
-                source =
-                    if (today.defaultSelection?.kind ==
-                        RunSlotKind.INTERVAL
-                    ) {
-                        IntervalSource.PLACEMENT
-                    } else {
-                        IntervalSource.USER_SELECTED
-                    },
-                experience = experience,
-                selectedStageNumber = target.selectedStageNumber,
-                stageTargetPace = target.paceRange,
-                mode = mode,
-                heartRateBasis = if (mode == RunMode.PHONE_WATCH) heartRate else null,
-            ),
-        )
     }
 
     private fun assessmentState(

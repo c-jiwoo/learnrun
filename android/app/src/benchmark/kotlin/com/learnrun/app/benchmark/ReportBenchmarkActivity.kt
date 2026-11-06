@@ -149,7 +149,6 @@ class ReportBenchmarkActivity : ComponentActivity() {
                     mode = scenario.mode,
                     phonePosition = if (watch) null else PhonePosition.ARMBAND,
                     checkIn = null,
-                    autoPause = true,
                     startedAt = startedAt,
                     startSnapshot = startSnapshot(runId, startedAt),
                 ),

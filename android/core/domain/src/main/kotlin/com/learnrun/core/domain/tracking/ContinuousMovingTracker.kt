@@ -6,7 +6,7 @@ import com.learnrun.core.domain.model.run.RunKind
 
 /**
  * 최대 연속 이동 시간(FR-038, research 8절). 시간 축(DURATION) 기록 유지·도전에서만 값이 있다.
- * 수동·자동 일시정지, 멈춤(판정 제외), 일반 달리기의 앱 공백에서 지금 구간을 끝낸다. 신호 불량은 사용자가 멈춘 게 아니므로 끊지 않는다.
+ * 일시정지, 멈춤(판정 제외), 일반 달리기의 앱 공백에서 지금 구간을 끝낸다. 신호 불량은 사용자가 멈춘 게 아니므로 끊지 않는다.
  * 측정의 20초 이하 앱 공백은 끊지 않고 이어 세되 공백 시간은 더하지 않는다(부르는 쪽이 [add]하지 않으면 된다).
  * 목표 시간을 한 번 채우면 [goalAchieved]는 그 뒤 휴식으로 되돌아가지 않는다.
  */
@@ -46,7 +46,7 @@ class ContinuousMovingTracker(
     }
 
     /**
-     * 지금 구간에서 [ms]를 거슬러 뺀다. 자동 일시정지가 멈춤 판정 동안 더한 이동 시간을 빼면 연속 구간에서도 같이 뺀다(FR-029·038).
+     * 지금 구간에서 [ms]를 거슬러 뺀다. 멈춤 판정 동안 더한 이동 시간을 되돌릴 때 연속 구간에서도 같이 뺀다(FR-038).
      * 이미 채운 목표([goalAchieved])는 되돌리지 않는다.
      */
     fun retract(ms: Long) {
@@ -95,7 +95,7 @@ class ContinuousMovingTracker(
     }
 
     companion object {
-        /** 시간 축 기록 유지·도전이면 연속 이동을 센다. 측정·인터벌은 세지 않는다. */
+        /** 시간 축 기록 유지·도전이면 연속 이동을 센다. 측정은 세지 않는다. */
         fun forRun(
             kind: RunKind,
             goalSnapshot: GoalSnapshot,

@@ -41,7 +41,7 @@ class StageChallengeTargetTest {
   @Test
   @DisplayName("기록 도전 대상을 주지 않으면 바로 다음 스테이지다")
   void defaultTargetIsNextStage() {
-    var target = StageRules.select(L, 5, RunKind.CHALLENGE, null, false);
+    var target = StageRules.select(L, 5, RunKind.CHALLENGE, null);
     assertEquals(6, target.challengeStageNumber());
     assertEquals(StageRules.step(L, 6).maintenanceGoal(), target.goal());
   }
@@ -49,7 +49,7 @@ class StageChallengeTargetTest {
   @Test
   @DisplayName("기록 도전은 사다리 최고 스테이지까지 고를 수 있고 목표는 대상의 기록 유지 목표다")
   void explicitTargetUsesTargetMaintenanceGoal() {
-    var target = StageRules.select(L, 5, RunKind.CHALLENGE, null, false, 8);
+    var target = StageRules.select(L, 5, RunKind.CHALLENGE, null, 8);
     assertEquals(8, target.challengeStageNumber());
     assertEquals(5, target.selectedStageNumber());
     assertEquals(StageRules.step(L, 8).maintenanceGoal(), target.goal());
@@ -57,20 +57,18 @@ class StageChallengeTargetTest {
     assertEquals(StageRules.step(L, 8).paceRange(), target.paceRange());
     assertEquals(
         L.maxStageNumber(),
-        StageRules.select(L, 5, RunKind.CHALLENGE, null, false, L.maxStageNumber())
+        StageRules.select(L, 5, RunKind.CHALLENGE, null, L.maxStageNumber())
             .challengeStageNumber());
 
     // 앱 SelectionPolicy·공용 사례와 같은 오류 코드다.
-    assertReason(
-        "SELECTION_STALE", () -> StageRules.select(L, 5, RunKind.CHALLENGE, null, false, 5));
-    assertReason(
-        "SELECTION_STALE", () -> StageRules.select(L, 5, RunKind.CHALLENGE, null, false, 4));
+    assertReason("SELECTION_STALE", () -> StageRules.select(L, 5, RunKind.CHALLENGE, null, 5));
+    assertReason("SELECTION_STALE", () -> StageRules.select(L, 5, RunKind.CHALLENGE, null, 4));
     assertReason(
         "CHALLENGE_UNAVAILABLE",
-        () -> StageRules.select(L, 5, RunKind.CHALLENGE, null, false, L.maxStageNumber() + 1));
+        () -> StageRules.select(L, 5, RunKind.CHALLENGE, null, L.maxStageNumber() + 1));
     // 도전이 아닌 선택은 대상을 읽지 않는다.
     assertEquals(
-        null, StageRules.select(L, 5, RunKind.MAINTENANCE, null, false, 8).challengeStageNumber());
+        null, StageRules.select(L, 5, RunKind.MAINTENANCE, null, 8).challengeStageNumber());
   }
 
   @Test

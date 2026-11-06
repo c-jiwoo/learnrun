@@ -8,7 +8,6 @@ import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.stage.LadderCalculator
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.model.ChallengeAvailability
-import com.learnrun.core.domain.stage.model.IntervalStyle
 import com.learnrun.core.domain.stage.model.LadderBasis
 import com.learnrun.core.domain.stage.model.LadderSource
 import com.learnrun.core.domain.stage.model.ResolvedRunTarget
@@ -94,7 +93,6 @@ private fun stageNavigationPlan(
             challengeGoal = null,
             goal = step.maintenanceGoal,
             paceRange = step.paceRange,
-            intervalStyle = null,
         )
     return TodayRunPlan(
         version = step.stageNumber.toLong() + completedRuns,
@@ -130,6 +128,5 @@ private fun stageNavigationPlan(
                     paceRange = higher.paceRange,
                 )
             },
-        intervalStyle = IntervalStyle.STANDARD,
     )
 }

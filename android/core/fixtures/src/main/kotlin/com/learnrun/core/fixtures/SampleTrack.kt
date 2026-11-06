@@ -23,7 +23,6 @@ import kotlin.random.Random
 
 /** 이동 시간 축 위에 끼어드는 비이동 구간. 일시정지는 pauses, 나머지는 segments로 간다. */
 internal enum class GapKind {
-    AUTO_PAUSE,
     MANUAL_PAUSE,
     STOPPED,
     APP_GAP,
@@ -128,10 +127,10 @@ internal class SampleTrack private constructor(
             }
         val pauses =
             spec.gaps
-                .filter { it.kind == GapKind.AUTO_PAUSE || it.kind == GapKind.MANUAL_PAUSE }
+                .filter { it.kind == GapKind.MANUAL_PAUSE }
                 .map {
                     val start = gapStart(it)
-                    Pause(start, start.plusMillis(it.durationMs), if (it.kind == GapKind.AUTO_PAUSE) PauseKind.AUTO else PauseKind.MANUAL)
+                    Pause(start, start.plusMillis(it.durationMs), PauseKind.MANUAL)
                 }
         val segments =
             buildList {
@@ -190,7 +189,6 @@ internal class SampleTrack private constructor(
             heartRateSamples = heartRateSamples,
             fatigueSignals = emptyList(),
             voiceLogs = emptyList(),
-            intervals = null,
             trackingEndReason = if (spec.inProgress) null else spec.endReason,
             segments = segments,
             completed = completed,
@@ -198,7 +196,6 @@ internal class SampleTrack private constructor(
             cadenceValid = spec.cadence != null,
             // TrackingPatch에 규칙 버전이 없어 진행 중에는 비워 둔다.
             trackingRuleVersion = SampleVersions.TRACKING,
-            intervalSummary = null,
             fatigueEvaluation = null,
         )
     }

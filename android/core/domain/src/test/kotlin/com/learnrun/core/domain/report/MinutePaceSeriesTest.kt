@@ -46,7 +46,7 @@ class MinutePaceSeriesTest {
 
     @Test
     fun `자동·수동 일시정지와 STOPPED_EXCLUDED는 빼고 시계를 멈춘다`() {
-        // 0~60 달림, 60~120 자동 일시정지, 120~180 달림, 180~240 수동 일시정지, 240~300 달림, 300~360 006 멈춤, 360~390 달림.
+        // 0~60 달림, 60~120 일시정지, 120~180 달림, 180~240 일시정지, 240~300 달림, 300~360 006 멈춤, 360~390 달림.
         val route =
             ReportTracks.route(
                 start,
@@ -62,7 +62,7 @@ class MinutePaceSeriesTest {
             )
         val pauses =
             listOf(
-                ReportTracks.pause(start, 60, 120, PauseKind.AUTO),
+                ReportTracks.pause(start, 60, 120, PauseKind.MANUAL),
                 ReportTracks.pause(start, 180, 240, PauseKind.MANUAL),
             )
         val segments = listOf(ReportTracks.segment(0, start, TrackSegmentKind.STOPPED_EXCLUDED, 300, 360))
@@ -82,7 +82,7 @@ class MinutePaceSeriesTest {
     fun `멈춘 구간이 1분 창 가운데 있으면 창은 이어지고 이동 시간만 센다`() {
         // 0~30 달림, 30~50 일시정지, 50~110 달림 → 첫 창은 0~80(이동 60초), 둘째 창은 80~110.
         val route = ReportTracks.route(start, listOf(Leg(30, 360.0), Leg(20, null), Leg(60, 360.0)))
-        val pauses = listOf(ReportTracks.pause(start, 30, 50, PauseKind.AUTO))
+        val pauses = listOf(ReportTracks.pause(start, 30, 50, PauseKind.MANUAL))
 
         val windows = MinutePaceSeries.build(route, pauses, emptyList(), null)
 

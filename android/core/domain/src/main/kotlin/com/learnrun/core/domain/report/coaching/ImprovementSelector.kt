@@ -10,7 +10,7 @@ import com.learnrun.core.domain.report.judge.InRangeRatio
 import com.learnrun.core.domain.report.judge.SplitPaceVariationResult
 
 /**
- * 고칠 점을 고를 때 쓰는 판정 결과. [inRange]는 비율을 계산하지 않은 기록(측정·짧은 기록·인터벌)이면 null이다.
+ * 고칠 점을 고를 때 쓰는 판정 결과. [inRange]는 비율을 계산하지 않은 기록(측정·짧은 기록)이면 null이다.
  * [improvementHint]는 008이 첫 `FATIGUE` 신호로 만든 힌트다(없으면 null).
  */
 data class ImprovementInput(

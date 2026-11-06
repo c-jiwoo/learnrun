@@ -4,9 +4,6 @@ import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.run.ElevationProfile
 import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.model.run.FatigueSignalKind
-import com.learnrun.core.domain.model.run.Interval
-import com.learnrun.core.domain.model.run.IntervalKind
-import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.TrackSegmentKind
 import com.learnrun.core.domain.model.run.Tracking
@@ -27,7 +24,7 @@ import kotlin.math.roundToLong
  * - CADENCE: 저장된 케이던스 샘플 그대로.
  * - HEART_RATE: `trusted` 샘플만, 시각은 013이 휴대폰 기준으로 보정해 저장한 값 그대로다. 009는 다시 보정하지 않는다.
  * - 화면 점은 값 없는 구간으로 나눈 조각마다 LTTB로 줄여 지표당 `chartMaxPoints` 이하로 만든다. 커서 값은 원본에서 찾는다.
- * - 띠는 `pauses`·`segments`·[intervals]·[fatigue]의 시각을 그대로 쓴다.
+ * - 띠는 `pauses`·`segments`·[fatigue]의 시각을 그대로 쓴다.
  */
 object ChartSeriesBuilder {
     /** 위치·심박·케이던스 샘플 사이가 이보다 길면 값 없는 구간으로 끊는다(research 14절 남은 것 1). */
@@ -39,14 +36,9 @@ object ChartSeriesBuilder {
         run: RunRecord,
         elevationProfile: ElevationProfile? = run.report?.elevationProfile,
         fatigue: List<FatigueSignal> = run.tracking.fatigueSignals,
-        intervals: List<Interval>? = run.tracking.intervals,
         rules: ReportRules = ReportRules(),
         trackingConfig: TrackingRuleConfig = TrackingRuleConfig.DEFAULT,
-    ): ChartData {
-        // 인터벌은 구간마다 목표가 달라 전체 목표 페이스 띠를 그리지 않는다.
-        val targetPace = if (run.kind == RunKind.INTERVAL) null else run.start.targetPace
-        return build(run.tracking, run.startedAt, targetPace, elevationProfile, fatigue, intervals, rules, trackingConfig)
-    }
+    ): ChartData = build(run.tracking, run.startedAt, run.start.targetPace, elevationProfile, fatigue, rules, trackingConfig)
 
     fun build(
         tracking: Tracking,
@@ -54,7 +46,6 @@ object ChartSeriesBuilder {
         targetPace: PaceRange?,
         elevationProfile: ElevationProfile?,
         fatigue: List<FatigueSignal>,
-        intervals: List<Interval>?,
         rules: ReportRules = ReportRules(),
         trackingConfig: TrackingRuleConfig = TrackingRuleConfig.DEFAULT,
     ): ChartData {
@@ -98,7 +89,7 @@ object ChartSeriesBuilder {
 
         return ChartData(
             series = Metric.entries.mapNotNull { metric -> series[metric]?.let { metric to it } }.toMap(),
-            bands = bands(tracking, timeline, axis, targetPace, fatigue, intervals),
+            bands = bands(tracking, timeline, axis, targetPace, fatigue),
             timeAxis = axis,
         )
     }
@@ -216,7 +207,6 @@ object ChartSeriesBuilder {
         axis: TimeRange,
         targetPace: PaceRange?,
         fatigue: List<FatigueSignal>,
-        intervals: List<Interval>?,
     ): List<Band> {
         val bands = mutableListOf<Band>()
         targetPace?.let { bands += Band(BandKind.TARGET_RANGE, axis.start, axis.end, ValueRange(it.fastSecPerKm, it.slowSecPerKm)) }
@@ -231,16 +221,6 @@ object ChartSeriesBuilder {
         tracking.pauses.forEach { bands += Band(BandKind.PAUSE, it.startedAt, it.endedAt ?: axis.end) }
         tracking.segments.filter { it.kind == TrackSegmentKind.STOPPED_EXCLUDED }.forEach {
             bands += Band(BandKind.PAUSE, it.startedAt, it.endedAt ?: axis.end)
-        }
-        intervals.orEmpty().forEach { interval ->
-            val kind =
-                when (interval.kind) {
-                    IntervalKind.FAST -> BandKind.FAST
-                    IntervalKind.RECOVERY -> BandKind.RECOVERY
-                    else -> null
-                }
-            val start = interval.startedAt
-            if (kind != null && start != null) bands += Band(kind, start, interval.endedAt ?: axis.end)
         }
         return bands.sortedBy { it.start }
     }

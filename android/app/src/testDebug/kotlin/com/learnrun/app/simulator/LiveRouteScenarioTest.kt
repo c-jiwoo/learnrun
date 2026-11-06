@@ -67,20 +67,4 @@ class LiveRouteScenarioTest {
         val gaps = recovered.points.zipWithNext().map { (a, b) -> b.atEpochMs - a.atEpochMs }
         assertTrue(gaps.max() > 50_000)
     }
-
-    @Test
-    fun `interval-run은 점마다 그때의 007 구간 표시를 담아 구간 색을 칠할 수 있다`() {
-        val harness = SimulationHarness(load("interval-run"))
-        harness.start()
-
-        // 워밍업 5분 + 빠른 1분·회복 2분 첫 회까지 지난 9:00.
-        harness.advanceUntil(540_000)
-        val tags =
-            harness.holder.liveRoute.value!!
-                .points
-                .mapNotNull { it.policyTag?.substringBefore(':') }
-                .toSet()
-
-        assertTrue(tags.containsAll(listOf("WARMUP", "FAST", "RECOVERY")))
-    }
 }

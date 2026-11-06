@@ -82,7 +82,6 @@ internal fun HeroChip(
         when (hero.kind) {
             RunKind.MAINTENANCE -> R.string.report_hero_kind_maintenance
             RunKind.CHALLENGE -> R.string.report_hero_kind_challenge
-            RunKind.INTERVAL -> R.string.report_hero_kind_interval
             RunKind.ASSESSMENT -> return
         }
     val stage = hero.stage?.let { stringResource(R.string.report_hero_stage, it) }

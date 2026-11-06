@@ -75,7 +75,7 @@ class OutboxDaoTest {
     @Test
     fun `run 저장과 outbox 추가는 한 트랜잭션으로 함께 커밋된다`() =
         runTest {
-            val record = RunFixtures.fullIntervalRun()
+            val record = RunFixtures.fullRun()
 
             db.withTransaction {
                 db.runDao().upsertAggregate(record.toAggregate())
@@ -95,7 +95,7 @@ class OutboxDaoTest {
     @Test
     fun `outbox 추가가 실패하면 run 저장도 되돌린다`() =
         runTest {
-            val record = RunFixtures.fullIntervalRun()
+            val record = RunFixtures.fullRun()
             outboxDao.insert(mutation(1, RunFixtures.runId(99)))
 
             assertThrows(Exception::class.java) {

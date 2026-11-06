@@ -60,7 +60,7 @@
     <string name="friends_error_rate_limited">요청이 너무 많아요. 잠시 뒤 다시 해 주세요</string>
     <string name="friends_error_generic">잠시 뒤 다시 해 주세요</string>
 
-    <string name="friends_settings_title">친구</string>
+    <string name="friends_settings_title">친구 설정</string>
     <string name="friends_settings_blocks">차단 목록</string>
     <string name="friends_settings_reissue">친구 코드 다시 만들기</string>
     <string name="friends_reissue_title">코드를 다시 만들까요?</string>

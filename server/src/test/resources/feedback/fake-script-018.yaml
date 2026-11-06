@@ -22,8 +22,6 @@
 - {type: SLOW, delayMs: 16000}
 # R9: 배포 직전 PENDING 요청을 배포 뒤 처리 → report-v1 세 칸
 - {type: SECTIONS, good: "끝까지 완주했어요.", shortfall: "이번엔 크게 아쉬운 점이 없었어요.", next: "다음에도 이렇게 달려 봐요.", nextAction: MAINTENANCE, delayMs: 300}
-# R10: 인터벌 75% 통과에 페이스 흔들림 → REJECTED
-- {type: SECTIONS, good: "빠른 구간을 평균 75% 지켰어요.", shortfall: "페이스가 흔들렸어요.", next: "다음에도 같은 구간 페이스를 지켜 봐요.", nextAction: MAINTENANCE, delayMs: 300}
 
 # --- 주간 리포트(US2·US3, weekly-v1) ---
 # W1: 정상 → GENERATED

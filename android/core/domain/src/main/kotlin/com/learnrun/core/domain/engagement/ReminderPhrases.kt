@@ -14,14 +14,12 @@ import kotlin.math.roundToLong
 object ReminderPhrases : PhraseSource {
     const val TITLE_MAINTENANCE = "engagement.reminder.title.maintenance"
     const val TITLE_CHALLENGE = "engagement.reminder.title.challenge"
-    const val TITLE_INTERVAL = "engagement.reminder.title.interval"
     const val LOOKBACK = "engagement.reminder.lookback"
 
     val NOTIFICATION: Map<String, String> =
         linkedMapOf(
             TITLE_MAINTENANCE to "오늘은 기록 유지 러닝 날이에요",
             TITLE_CHALLENGE to "오늘은 기록 도전 러닝 날이에요",
-            TITLE_INTERVAL to "오늘은 인터벌 러닝 날이에요",
             LOOKBACK to "한 달 전 오늘은 {distance}km를 {minutes}분 달렸어요",
         )
 
@@ -34,7 +32,6 @@ object ReminderPhrases : PhraseSource {
             when (kind) {
                 RunKindOfDay.MAINTENANCE -> TITLE_MAINTENANCE
                 RunKindOfDay.CHALLENGE -> TITLE_CHALLENGE
-                RunKindOfDay.INTERVAL -> TITLE_INTERVAL
             },
         )
 

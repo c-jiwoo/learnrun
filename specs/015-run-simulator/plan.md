@@ -8,7 +8,7 @@
 
 ## Summary
 
-015는 기존 러닝 기능에 가상 센서와 시간을 공급하는 debug 도구다. 계산·판정은 006·007·008·009·013에 맡긴다. 순수 Kotlin/JVM `:core:simulator`가 시나리오 해석, 가상 시간, 러너·코스·입력 생성과 이벤트 순서를 맡고, `app/src/debug`가 입력 포트·저장소·로컬 서버에 연결한다. 별도 feature 모듈은 만들지 않는다.
+015는 기존 러닝 기능에 가상 센서와 시간을 공급하는 debug 도구다. 계산·판정은 006·008·009·013에 맡긴다. 순수 Kotlin/JVM `:core:simulator`가 시나리오 해석, 가상 시간, 러너·코스·입력 생성과 이벤트 순서를 맡고, `app/src/debug`가 입력 포트·저장소·로컬 서버에 연결한다. 별도 feature 모듈은 만들지 않는다.
 
 센서 선택은 실행 준비 때 고정한다. debug의 전환형 입력 묶음은 한 실행 동안 실제 소스 또는 가상 소스 중 하나만 사용한다. 배속은 MonotonicClock뿐 아니라 runner·음성 큐의 대기에도 적용한다. 앱은 공급 입력의 동일성을 보장하고, JVM 테스트는 같은 가상 스케줄러로 엔진까지 실행해 기록·판정·코칭 결정도 비교한다.
 
@@ -32,7 +32,7 @@
 
 **Performance Goals**: 30분/60x 실행부터 결과 확인까지 실제 1분 이하(SC-001). 웹 갱신과 즉시 명령 적용·거절 표시 1초 이하(SC-003·004). 배속별 입력 생략 0건, 누적 이벤트 누락 0건. 동일 조건 10회 비교는 SC-002의 앱/JVM 보장 범위를 구분한다.
 
-**Constraints**: debugImplementation과 소스셋 분리로 릴리스에서 코드·데이터·서버 제외. 실제/가상 입력 혼합 금지. 운영 저장·전송은 개발자가 앱에서 고른 반영 모드에서만, 백업을 만든 뒤에만 허용한다(FR-024·029~034). 시뮬레이터 정지는 러닝 pause가 아니다. 웹은 시뮬레이터 실행 시작·중단까지만 하고 반영 모드·되돌리기·러너 시작 값 편집·화면 이동·샘플 주입·스테이지/인터벌 선택은 제공하지 않는다. 기존 판정 규칙을 바꾸지 않는다.
+**Constraints**: debugImplementation과 소스셋 분리로 릴리스에서 코드·데이터·서버 제외. 실제/가상 입력 혼합 금지. 운영 저장·전송은 개발자가 앱에서 고른 반영 모드에서만, 백업을 만든 뒤에만 허용한다(FR-024·029~034). 시뮬레이터 정지는 러닝 pause가 아니다. 웹은 시뮬레이터 실행 시작·중단까지만 하고 반영 모드·되돌리기·러너 시작 값 편집·화면 이동·샘플 주입·스테이지 선택은 제공하지 않는다. 기존 판정 규칙을 바꾸지 않는다.
 
 **Scale/Scope**: 실행 1개·브라우저 세션 1개. US1(P1): 재생·앱 배속/정지·읽기 전용 웹·자동 테스트. US2(P2): 웹 러너/이벤트/재생 제어·조작 이력·복구. US3(P3): 기본 코스·GPX·구간 설정. US4(P2): 결과 판정·연결 명령·웹 실행 시작/중단. US5(P3): 반영 모드·백업/되돌리기·시각 이동·시작 상태 선택·첫 측정 시나리오. 기본 시나리오 6종과 첫 측정 시나리오를 공통 리소스로 쓴다. 백업은 계정마다 하나다.
 
@@ -90,7 +90,7 @@ android/
 ├── core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/
 ├── core/simulator/                                      # [신규] 순수 JVM
 │   ├── src/main/kotlin/com/learnrun/core/simulator/       # [신규] 모델·파서·시간·생성기
-│   ├── src/main/resources/scenarios/                    # [신규] 기본 6종·기대 결과
+│   ├── src/main/resources/scenarios/                    # [신규] 기본 5종·기대 결과
 │   └── src/test/kotlin/com/learnrun/core/simulator/       # [신규] 모델·계약 검증
 ├── app/src/debug/
 │   ├── kotlin/com/learnrun/app/debug/                    # 기존 SampleRun·SampleInjector
@@ -121,7 +121,6 @@ android/
 - `RunTrackingService`: 실제 배터리 브로드캐스트와 가상 입력 혼합 차단.
 - `core/domain/.../tracking/HeadwindDetector.kt`·`RunEngine`: 생성 때 고정하는 weather를 현재 날씨 입력으로 공급할 seam. 기존 100m 구간·판정식·안내 규칙 유지.
 - 013 `WatchStatusProvider`·`WatchLiveData`·보충 처리 연결: 준비 상태, 재전송·방전 입력 연결. 미구현 처리를 015에서 판정으로 대체하지 않음.
-- `feature/interval/.../IntervalHeartRateRecalculator.kt`: 통합 테스트에 포함하는 재시도도 같은 테스트 scheduler 사용.
 - debug 저장소·동기화·Gradle·lockfile·assets: 별도 테스트 공간, 전송 차단, 결과 보관과 신규 실행 초기화, 릴리스 누출 검사.
 
 2026-10-29 갱신(US4·US5) 변경 지점. 위 경로는 확인한 기존 경로이고 [신규]는 제안이다.
