@@ -20,6 +20,7 @@ import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.PaceRange
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.stage.model.ChallengeAvailability
 import com.learnrun.core.domain.stage.model.RunSlotKind
 import com.learnrun.core.domain.stage.model.TodayRunPlan
@@ -54,6 +55,13 @@ internal fun zoneLastStage(zone: Int): Int = zone * STAGES_PER_ZONE + STAGES_PER
 internal fun isSummit(stage: Int): Boolean = zoneOf(stage) == SUMMIT_ZONE && stage == zoneLastStage(SUMMIT_ZONE)
 
 internal fun TodayRunPlan.current(): Int = requireNotNull(currentStageNumber)
+
+/** 이번 여정의 단계 수. 여정이 없는 stage-1.x 사다리는 예전처럼 30단계다. */
+internal fun TodayRunPlan.stageCount(): Int = journey?.stageCount ?: LAST_STAGE
+
+/** 이번 여정 종류에 맞춘 단계 목표 글(FR-004). */
+@Composable
+internal fun TodayRunPlan.goalText(goal: Goal): String = stageGoalText(goal, journey?.kind)
 
 internal fun TodayRunPlan.maxReached(): Boolean = challenge is ChallengeAvailability.AwaitingNextGoal
 
@@ -209,16 +217,17 @@ internal fun minutesText(minutes: Long): String = stringResource(R.string.stage_
 
 /** 두 목표 사이 범위. 시간 축은 "24~28분"처럼 앞 단위를 줄인다. */
 @Composable
-internal fun goalRangeText(
+internal fun TodayRunPlan.goalRangeText(
     from: Goal,
     to: Goal,
 ): String {
-    val end = stageGoalText(to)
+    val end = goalText(to)
     val fromMs = from.durationMs
-    return if (from.axis == Axis.DURATION && fromMs != null && fromMs % 60_000 == 0L) {
+    val plainDuration = from.distanceMeters == null && to.distanceMeters == null && journey?.kind != JourneyKind.HOLD
+    return if (from.axis == Axis.DURATION && plainDuration && fromMs != null && fromMs % 60_000 == 0L) {
         "${fromMs / 60_000}~$end"
     } else {
-        "${stageGoalText(from)}~$end"
+        "${goalText(from)}~$end"
     }
 }
 

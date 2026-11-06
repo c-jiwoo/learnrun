@@ -662,6 +662,7 @@ class StageHomeScreenTest {
         const val JOURNEY_CURRENT = 3
         const val JOURNEY_STAGES = 17
         val THIRTY_MINUTES = Duration.ofMinutes(30).toMillis()
+
         // 어떤 기기 창보다 긴 여백
         val BELOW_WINDOW = 3_000.dp
         val HOME_HEIGHT = 480.dp

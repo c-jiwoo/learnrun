@@ -91,6 +91,10 @@ import com.learnrun.core.domain.stage.model.RunSlotKind
 import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.feature.stage.R
+import com.learnrun.feature.stage.distanceText
+import com.learnrun.feature.stage.durationText
+import com.learnrun.feature.stage.fixedGoalText
+import com.learnrun.feature.stage.journeyKindText
 import com.learnrun.feature.stage.stageAxisText
 import com.learnrun.feature.stage.stageGoalText
 import java.text.NumberFormat
@@ -168,9 +172,14 @@ fun StageHomeScreen(
     val card = homeCardKind(plan)
     // 접은 안내는 오른쪽 아래 토글 버튼으로 남겨 다시 펼칠 수 있다.
     var cardMinimized by rememberSaveable(card, current, plan.weekStart) { mutableStateOf(false) }
-    // 끌어서 볼 수 있는 마지막 단계. 이어지는 사다리는 30단계를 넘을 수 있어 다음 단계까지는 늘 포함한다.
-    // 최고 단계에 닿아 다음 목표가 없으면 지금 단계까지다.
-    val upper = if (plan.challenge is ChallengeAvailability.Available) max(LAST_STAGE, current + 1) else current
+    // 끌어서 볼 수 있는 마지막 단계. 여정이 있으면 그 여정의 단계 수까지다(FR-004).
+    // stage-1.x 사다리는 30단계를 넘을 수 있어 다음 단계까지는 늘 포함한다. 마지막 단계를 깨 다음 목표를 기다리면 지금 단계까지다.
+    val upper =
+        when {
+            plan.challenge !is ChallengeAvailability.Available -> current
+            plan.journey != null -> max(plan.stageCount(), current + 1)
+            else -> max(LAST_STAGE, current + 1)
+        }
     val browser = rememberStageBrowser(current, upper)
     val browsing by remember(browser) { derivedStateOf { browser.position != current.toFloat() } }
 
@@ -547,7 +556,7 @@ private fun IslandLabelText(
     val current = plan.current()
     val zones = LearnRunTheme.zones
     val state = plan.nodeState(stage)
-    val goal = stageGoalText(plan.goalFor(stage))
+    val goal = plan.goalText(plan.goalFor(stage))
     val title =
         when {
             stage == current -> stringResource(R.string.stage_current_stage, stage)
@@ -695,14 +704,35 @@ private fun SummaryBanner(
     val summary = summaryOf(target.goal, target.paceRange)
     val pace = LocalTimeFormatter.current.pace(target.paceRange.middle())
     val stage = plan.current()
-    val distance = if (axis == Axis.DISTANCE) stageGoalText(target.goal) else kilometersText(summary.distanceKm)
-    val time =
-        if (axis == Axis.DURATION) {
-            stageGoalText(target.goal)
-        } else {
-            minutesText(summary.minutes)
+    // 목표에 담긴 값(늘리기의 거리, 줄이기의 목표 기록 등)은 그대로 쓰고 비어 있는 쪽만 가운데 페이스로 환산한다.
+    val goal = target.goal
+    val distance = goal.distanceMeters?.let { distanceText(it) } ?: kilometersText(summary.distanceKm)
+    val time = (goal.durationMs ?: goal.targetTimeMs)?.let { durationText(it) } ?: minutesText(summary.minutes)
+    val journey = plan.journey
+    val journeyLine =
+        journey?.let {
+            stringResource(
+                R.string.stage_home_journey,
+                it.journeyIndex,
+                journeyKindText(it.kind),
+                fixedGoalText(it.fixedGoal),
+                stage,
+                it.stageCount,
+            )
         }
-    val description = stringResource(R.string.stage_home_banner_description, stage, distance, time, pace)
+    val journeyGoal =
+        journey?.let {
+            stringResource(
+                if (it.intermediateGoal) R.string.stage_home_journey_intermediate_goal else R.string.stage_home_journey_goal,
+                stageGoalText(it.journeyGoal, it.kind),
+            )
+        }
+    val description =
+        listOfNotNull(
+            journeyLine,
+            journeyGoal,
+            stringResource(R.string.stage_home_banner_description, stage, distance, time, pace),
+        ).joinToString(". ")
     LearnRunCard(
         modifier =
             modifier
@@ -715,6 +745,23 @@ private fun SummaryBanner(
                 },
         contentPadding = PaddingValues(start = spacing.xl, end = spacing.xl, top = spacing.section, bottom = spacing.lg),
     ) {
+        // 여정 한 줄("2번째 여정 · 늘리기 30분 · 3/17단계")과 여정 목표. 여정이 없는 stage-1.x 사다리는 시안 그대로 수치만 둔다.
+        if (journeyLine != null && journeyGoal != null) {
+            Text(
+                journeyLine,
+                color = LearnRunTheme.colors.textStrong,
+                style = LearnRunTheme.typography.labelSmall,
+                maxLines = 1,
+                modifier = Modifier.testTag("stage_home_journey"),
+            )
+            Text(
+                journeyGoal,
+                color = LearnRunTheme.colors.textSecondary,
+                style = LearnRunTheme.typography.micro,
+                maxLines = 1,
+                modifier = Modifier.padding(bottom = spacing.sm).testTag("stage_home_journey_goal"),
+            )
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,

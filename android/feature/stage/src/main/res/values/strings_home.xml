@@ -6,6 +6,9 @@
     <string name="stage_home_banner_time">시간</string>
     <string name="stage_home_banner_pace">페이스</string>
     <string name="stage_home_banner_description">현재 스테이지 %1$d, 거리 약 %2$s, 시간 %3$s, 페이스 %4$s. 누르면 전체 여정을 봐요</string>
+    <string name="stage_home_journey">%1$d번째 여정 · %2$s %3$s · %4$d/%5$d단계</string>
+    <string name="stage_home_journey_goal">여정 목표 %1$s</string>
+    <string name="stage_home_journey_intermediate_goal">중간 목표 %1$s</string>
     <string name="stage_home_stage_number">스테이지 %1$d</string>
     <string name="stage_home_pace_range">%1$s~%2$s</string>
     <string name="stage_home_xp_unit">XP</string>
@@ -97,6 +100,7 @@
     <!-- 전체 여정 -->
     <string name="stage_journey_title">전체 여정</string>
     <string name="stage_journey_subtitle">스테이지마다 섬 하나, 도시에서 우주까지 %1$d개</string>
+    <string name="stage_journey_subtitle_journey">%1$d번째 %2$s 여정 · %3$s</string>
     <string name="stage_journey_count">%1$d</string>
     <string name="stage_journey_count_total"> / 스테이지 %1$d</string>
     <string name="stage_journey_back">홈으로 돌아가기</string>
@@ -105,5 +109,5 @@
     <string name="stage_journey_zone_current">지금 여기</string>
     <string name="stage_journey_zone_locked">잠김</string>
     <string name="stage_journey_start">출발</string>
-    <string name="stage_journey_description">스테이지마다 떠 있는 섬 하나씩, 도시 스테이지 1에서 우주 스테이지 %1$d까지 이어진 하늘길. 지금은 %2$s 스테이지 %3$d 섬이에요</string>
+    <string name="stage_journey_description">스테이지마다 떠 있는 섬 하나씩, 스테이지 1에서 스테이지 %1$d까지 이어진 하늘길. 지금은 %2$s 스테이지 %3$d 섬이에요</string>
 </resources>

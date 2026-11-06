@@ -77,10 +77,17 @@ internal fun homeCardKind(plan: TodayRunPlan): HomeCardKind? {
     val frequency = requireNotNull(plan.weeklyFrequency)
     return when {
         current == 1 && completed == 0 && plan.lowerStageTargets.isEmpty() -> HomeCardKind.FIRST
+
         completed >= frequency -> HomeCardKind.WEEK_DONE
+
         plan.maxReached() -> HomeCardKind.TOP
+
         current > 1 && current == zoneFirstStage(zoneOf(current)) && plan.nextStageStep() != null -> HomeCardKind.NEW_ZONE
-        zoneOf(current) == SUMMIT_ZONE && current < zoneLastStage(SUMMIT_ZONE) -> HomeCardKind.SUMMIT
+
+        zoneOf(
+            current,
+        ) == SUMMIT_ZONE && current < zoneLastStage(SUMMIT_ZONE) && zoneLastStage(SUMMIT_ZONE) <= plan.stageCount() -> HomeCardKind.SUMMIT
+
         else -> null
     }
 }
@@ -103,7 +110,7 @@ internal fun HomeStatusCard(
     val zoneName = zones.forStage(current).name
     val completed = requireNotNull(plan.completedRuns)
     val frequency = requireNotNull(plan.weeklyFrequency)
-    val goal = stageGoalText(requireNotNull(plan.maintenance).goal)
+    val goal = plan.goalText(requireNotNull(plan.maintenance).goal)
     val (cap, tone) =
         when (kind) {
             HomeCardKind.FIRST -> {
@@ -121,8 +128,13 @@ internal fun HomeStatusCard(
 
             HomeCardKind.NEW_ZONE -> {
                 val first = zoneFirstStage(zone)
-                val last = zoneLastStage(zone)
-                stringResource(R.string.stage_home_card_zone_cap, first, last, goalRangeText(plan.goalFor(first), plan.goalFor(last))) to
+                val last = min(zoneLastStage(zone), plan.stageCount())
+                stringResource(
+                    R.string.stage_home_card_zone_cap,
+                    first,
+                    last,
+                    plan.goalRangeText(plan.goalFor(first), plan.goalFor(last)),
+                ) to
                     LearnRunStatusPillTone.GREEN
             }
 
@@ -169,7 +181,7 @@ internal fun HomeStatusCard(
 
             HomeCardKind.SUMMIT -> {
                 val top = zoneLastStage(zone)
-                val topGoal = stageGoalText(plan.goalFor(top))
+                val topGoal = plan.goalText(plan.goalFor(top))
                 stringResource(R.string.stage_home_card_summit_body, top, topGoal + if (hasFinalConsonant(topGoal)) "이" else "가")
             }
         }

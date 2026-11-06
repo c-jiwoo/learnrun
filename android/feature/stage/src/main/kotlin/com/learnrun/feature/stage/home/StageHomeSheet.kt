@@ -57,7 +57,6 @@ import com.learnrun.core.domain.stage.model.RunSlotKind
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.feature.stage.R
 import com.learnrun.feature.stage.runKindText
-import com.learnrun.feature.stage.stageGoalText
 import com.learnrun.core.designsystem.R as DesignR
 
 private enum class SheetKind { CURRENT, CHALLENGE, LOWER }
@@ -240,7 +239,7 @@ private fun ColumnScope.SheetContent(
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                 Text(
-                    numberText(stageGoalText(goal)),
+                    numberText(plan.goalText(goal)),
                     color = goalColor,
                     style = LearnRunTheme.typography.numberBig,
                     // 시안 숫자 줄 높이(글자 크기와 같음)에 맞춰 상자를 줄이고 글자는 넘치게 그린다.
@@ -307,7 +306,7 @@ private fun ColumnScope.SheetContent(
 
     when (kind) {
         SheetKind.CURRENT -> if (challengeNext) RecommendLink(slot, current + 1) { onOpenStage(current + 1) }
-        SheetKind.CHALLENGE -> ChallengeRules(goal = stageGoalText(goal))
+        SheetKind.CHALLENGE -> ChallengeRules(goal = plan.goalText(goal))
         SheetKind.LOWER -> PassedNote(stage + 1)
     }
 }

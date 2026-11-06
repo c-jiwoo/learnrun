@@ -17,6 +17,12 @@
     <string name="stage_goal_minutes_seconds">%1$s분 %2$s초</string>
     <string name="stage_goal_kilometers">%1$skm</string>
     <string name="stage_goal_record">%1$s · %2$s</string>
+    <string name="stage_goal_extend">%1$s 동안 %2$s</string>
+    <string name="stage_goal_reduce">%1$s %2$s</string>
+    <string name="stage_goal_hold">쉬지 않고 %1$s</string>
+    <string name="stage_journey_kind_extend">늘리기</string>
+    <string name="stage_journey_kind_reduce">줄이기</string>
+    <string name="stage_journey_kind_hold">버티기</string>
     <string name="stage_max_reached">최고 스테이지에 도달했어요</string>
     <string name="stage_start_run">러닝 시작</string>
     <string name="stage_loading">스테이지를 불러오는 중</string>
