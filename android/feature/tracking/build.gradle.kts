@@ -80,6 +80,7 @@ dependencies {
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.compose.ui.test.junit4)
     debugImplementation(libs.compose.ui.test.manifest)
+    debugImplementation(libs.compose.ui.tooling.preview)
     // 015 시뮬레이터 입력 전환. release에는 들어가지 않는다.
     debugImplementation(project(":core:simulator"))
 }
