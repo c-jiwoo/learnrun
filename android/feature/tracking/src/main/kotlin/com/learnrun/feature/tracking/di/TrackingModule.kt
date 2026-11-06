@@ -6,6 +6,7 @@ import com.learnrun.core.domain.coach.CoachPhraseSources
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.port.PhraseRegistry
+import com.learnrun.core.domain.report.UploadHoldRepository
 import com.learnrun.core.domain.tracking.LiveRouteReader
 import com.learnrun.core.domain.tracking.MetronomeRequests
 import com.learnrun.core.domain.tracking.MonotonicClock
@@ -29,7 +30,6 @@ import com.learnrun.feature.tracking.engine.ActiveRunSessionHolder
 import com.learnrun.feature.tracking.engine.RunSessionControllerImpl
 import com.learnrun.feature.tracking.settings.VoiceGuidanceSettings
 import dagger.Binds
-import com.learnrun.core.domain.report.UploadHoldRepository
 import dagger.BindsOptionalOf
 import dagger.Module
 import dagger.Provides

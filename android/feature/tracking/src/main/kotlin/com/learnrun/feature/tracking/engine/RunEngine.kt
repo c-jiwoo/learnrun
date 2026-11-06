@@ -5,6 +5,7 @@ import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.PaceRange
+import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.model.run.Pause
 import com.learnrun.core.domain.model.run.PauseKind
@@ -18,9 +19,8 @@ import com.learnrun.core.domain.model.run.VoiceLog
 import com.learnrun.core.domain.model.run.WeatherHour
 import com.learnrun.core.domain.port.TrackingPatch
 import com.learnrun.core.domain.port.TrackingResult
-import com.learnrun.core.domain.report.ShortRunPolicy
-import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.report.DiscardOutcome
+import com.learnrun.core.domain.report.ShortRunPolicy
 import com.learnrun.core.domain.tracking.AltitudeSource
 import com.learnrun.core.domain.tracking.CompletionEvaluator
 import com.learnrun.core.domain.tracking.ContinuousMovingTracker
