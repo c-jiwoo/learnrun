@@ -197,6 +197,61 @@ public class StageRuleValidator {
     return actual != null && Math.abs(expected - actual) <= Vdot.TOLERANCE;
   }
 
+  /** 비어 있는 시간 고정·거리 고정 값(002 data-model 1.1). */
+  static final long DEFAULT_FIXED_DURATION_MS = 1_800_000L;
+
+  static final double DEFAULT_FIXED_DISTANCE_METERS = 5_000.0;
+
+  /**
+   * 프로필 목표를 여정의 적용 프로필 목표로 읽는다(002 data-model 1.1 {@code ProfileStageTarget}, FR-042). 이어 달리는 시간 →
+   * 시간 고정(목표 거리는 최종 목표), 달리는 거리 → 거리 고정, 기록 줄이기 → 거리 고정 + 목표 기록, WEIGHT → 시간 고정 30분이다. 값이 비면
+   * 30분·5km다. 거리 고정은 targetDistanceMeters에 고정 거리를 같이 둔다(사다리 targetDistanceMeters와 같은 자리). 축이 없으면
+   * null이다.
+   */
+  public static StageLadderCreate.AppliedProfileGoal profileTarget(
+      Axis axis, Goal goal, Double targetDistanceMeters) {
+    if (axis == null) return null;
+    return switch (axis) {
+      case DURATION ->
+          durationTarget(
+              goal != null && goal.durationMs() != null
+                  ? goal.durationMs()
+                  : DEFAULT_FIXED_DURATION_MS,
+              goal == null ? null : goal.distanceMeters());
+      case WEIGHT -> durationTarget(DEFAULT_FIXED_DURATION_MS, null);
+      case DISTANCE ->
+          distanceTarget(
+              goal != null && goal.distanceMeters() != null
+                  ? goal.distanceMeters()
+                  : DEFAULT_FIXED_DISTANCE_METERS,
+              goal == null ? null : goal.targetTimeMs());
+      case RECORD ->
+          distanceTarget(
+              targetDistanceMeters != null
+                  ? targetDistanceMeters
+                  : goal != null && goal.distanceMeters() != null
+                      ? goal.distanceMeters()
+                      : DEFAULT_FIXED_DISTANCE_METERS,
+              goal == null ? null : goal.targetTimeMs());
+    };
+  }
+
+  private static StageLadderCreate.AppliedProfileGoal durationTarget(
+      long fixedMs, Double finalDistanceMeters) {
+    return new StageLadderCreate.AppliedProfileGoal(
+        Axis.DURATION,
+        new Goal(Axis.DURATION, fixedMs, finalDistanceMeters, null, null, null),
+        null);
+  }
+
+  private static StageLadderCreate.AppliedProfileGoal distanceTarget(
+      double fixedMeters, Long finalRecordMs) {
+    return new StageLadderCreate.AppliedProfileGoal(
+        Axis.DISTANCE,
+        new Goal(Axis.DISTANCE, null, fixedMeters, finalRecordMs, null, null),
+        fixedMeters);
+  }
+
   /** 적용한 프로필 목표가 여정의 축·고정값·최종 목표와 같은지. */
   private static boolean profileMatches(
       StageLadderCreate l, StageLadderCreate.AppliedProfileGoal profile) {
@@ -372,7 +427,10 @@ public class StageRuleValidator {
         throw violation("GOAL_CHANGE_AXIS");
       if (change.field() == GoalChangeField.GOAL) {
         var changed = store.read(change.newValue().toString(), Goal.class);
-        if (changed.axis().stageAxis() != l.axis()) throw violation("GOAL_CHANGE_GOAL");
+        var target = profileTarget(changed.axis(), changed, changed.distanceMeters());
+        if (target.axis() != l.axis()
+            || (l.appliedProfileGoal() != null && !target.equals(l.appliedProfileGoal())))
+          throw violation("GOAL_CHANGE_GOAL");
       }
     }
     if (l.basisMeasurementId() != null) {
@@ -389,17 +447,15 @@ public class StageRuleValidator {
   private void profileChange(UUID user, StageLadderCreate l) {
     if (!StageIds.profileChange(l.previousLadderId(), l.appliedProfileGoal())
         .equals(l.profileChangeId())) throw violation("PROFILE_CHANGE_ID");
+    // 서버 프로필도 앱 ProfileStageTarget과 같은 매핑으로 스테이지 축·고정값·최종 목표로 읽어 비교한다(T161).
     var profiles =
         jdbc.query(
             "SELECT axis,goal,target_distance_meters FROM user_profiles WHERE user_id=?",
-            (rs, n) -> {
-              Axis axis = rs.getString(1) == null ? null : Axis.valueOf(rs.getString(1));
-              if (axis == null) return null;
-              if (axis != axis.stageAxis())
-                return new StageLadderCreate.AppliedProfileGoal(axis.stageAxis(), null, null);
-              return new StageLadderCreate.AppliedProfileGoal(
-                  axis, store.read(rs.getString(2), Goal.class), (Double) rs.getObject(3));
-            },
+            (rs, n) ->
+                profileTarget(
+                    rs.getString(1) == null ? null : Axis.valueOf(rs.getString(1)),
+                    rs.getString(2) == null ? null : store.read(rs.getString(2), Goal.class),
+                    (Double) rs.getObject(3)),
             user);
     if (profiles.isEmpty() || !l.appliedProfileGoal().equals(profiles.get(0)))
       throw violation("PROFILE_GOAL_SNAPSHOT");
