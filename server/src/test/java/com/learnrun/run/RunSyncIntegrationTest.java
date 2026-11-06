@@ -657,6 +657,46 @@ class RunSyncIntegrationTest extends EmbeddedPostgresIntegrationTest {
         rest.toString());
   }
 
+  @Test
+  @DisplayName("여정 사다리의 새 run은 그 여정의 journeyId·journeyKind를 써야 하고 어긋나면 422다")
+  void stageRunMustUseLadderJourney() throws Exception {
+    TestAccount account = createAccount();
+    UUID journeyId = UUID.randomUUID();
+    UUID ladderId = UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO journeys (id, user_id, kind, axis, fixed_goal, final_goal, ladder_id, stage_count,
+            start_basis, start_basis_id, started_at, ended_at, end_reason, revision, updated_at)
+        VALUES (?, ?, 'REDUCE', 'DISTANCE', CAST(? AS jsonb), CAST(? AS jsonb), ?, 10, 'MEASUREMENT',
+            NULL, now(), NULL, NULL, 0, now())
+        """,
+        journeyId,
+        account.userId(),
+        "{\"axis\":\"DISTANCE\",\"distanceMeters\":5000}",
+        "{\"axis\":\"DISTANCE\",\"distanceMeters\":5000,\"targetTimeMs\":1500000}",
+        ladderId);
+    RunStart reduce =
+        RunSamples.journeyStart(
+            RunKind.MAINTENANCE, JourneyKind.REDUCE, Axis.DISTANCE, journeyId, ladderId);
+
+    JsonNode applied =
+        single(sync(account, item(objectMapper, UUID.randomUUID(), "start", reduce)));
+    assertEquals("APPLIED", applied.get("status").asText(), applied.toString());
+
+    for (RunStart wrong :
+        List.of(
+            reduce.withJourneyId(null).withJourneyKind(null),
+            reduce.withJourneyKind(JourneyKind.HOLD))) {
+      JsonNode rejected =
+          single(sync(account, item(objectMapper, UUID.randomUUID(), "start", wrong)));
+      assertEquals("REJECTED", rejected.get("status").asText());
+      assertEquals(
+          "JOURNEY_MISMATCH",
+          rejected.get("error").get("error").get("details").get("reason").asText());
+    }
+    assertEquals(1, count(account));
+  }
+
   private List<JsonNode> sync(TestAccount account, ObjectNode... items) throws Exception {
     MvcResult result = post(account, SYNC, batch(objectMapper, items), true);
     assertEquals(200, result.getResponse().getStatus(), result.getResponse().getContentAsString());

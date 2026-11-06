@@ -812,6 +812,145 @@ class RunPayloadValidatorTest {
   }
 
   @Test
+  @DisplayName("사다리가 이 계정 여정의 사다리면 journeyId·journeyKind가 그 여정과 같아야 하고 이전 사다리는 여정 없이 받는다")
+  void stageRunMustMatchLadderJourney() {
+    UUID journeyId = UUID.randomUUID();
+    UUID ladderId = UUID.randomUUID();
+    var journey = new RunPayloadValidator.LadderJourney(journeyId, ladderId, JourneyKind.REDUCE);
+    RunStart reduce =
+        RunSamples.journeyStart(
+            RunKind.MAINTENANCE, JourneyKind.REDUCE, Axis.DISTANCE, journeyId, ladderId);
+
+    validator.checkJourney(reduce, List.of(journey));
+    assertJourneyMismatch(
+        reduce.withJourneyId(null).withJourneyKind(null), List.of(journey)); // 여정 사다리인데 여정 없음
+    assertJourneyMismatch(reduce.withJourneyId(UUID.randomUUID()), List.of(journey));
+    assertJourneyMismatch(reduce.withJourneyKind(JourneyKind.HOLD), List.of(journey)); // 종류가 여정과 다름
+
+    // 여정에 속하지 않은 이전 사다리 run은 여정 없이 받는다.
+    validator.checkJourney(RunSamples.start(), List.of());
+    // journeyId가 이 계정의 다른 사다리 여정이면 422다.
+    var other =
+        new RunPayloadValidator.LadderJourney(journeyId, UUID.randomUUID(), JourneyKind.REDUCE);
+    assertJourneyMismatch(reduce, List.of(other));
+    // 측정 run은 사다리·여정을 보지 않는다.
+    validator.checkJourney(RunSamples.start().withKind(RunKind.ASSESSMENT), List.of(journey));
+  }
+
+  @Test
+  @DisplayName("목표 거리 실측은 DISTANCE run과 이전 RECORD run에서 받고 시간 고정 run은 400이다")
+  void targetDistanceMeasurementIsForDistanceRuns() {
+    UUID journeyId = UUID.randomUUID();
+    UUID ladderId = UUID.randomUUID();
+    Report report = RunSamples.report();
+    validator.checkAgainstStart(
+        RunSamples.journeyStart(
+            RunKind.MAINTENANCE, JourneyKind.REDUCE, Axis.DISTANCE, journeyId, ladderId),
+        reportPayload(report));
+    validator.checkAgainstStart(RunSamples.start(), reportPayload(report));
+    validator.checkAgainstStart(
+        RunSamples.legacyRecordStart(RunKind.MAINTENANCE), reportPayload(report));
+
+    RunStart hold =
+        RunSamples.journeyStart(
+            RunKind.MAINTENANCE, JourneyKind.HOLD, Axis.DURATION, journeyId, ladderId);
+    assertViolation(
+        assertThrows(
+            ValidationException.class,
+            () -> validator.checkAgainstStart(hold, reportPayload(report))),
+        "targetDistanceMeasurement is only for DISTANCE");
+  }
+
+  @Test
+  @DisplayName("고정 시간 안 거리는 EXTEND run이고 고정 시간이 시작 목표 durationMs와 같을 때만 받는다")
+  void fixedTimeDistanceIsForExtendWithSameDuration() {
+    UUID journeyId = UUID.randomUUID();
+    UUID ladderId = UUID.randomUUID();
+    Report report =
+        RunSamples.report()
+            .withTargetDistanceMeasurement(null)
+            .withFixedTimeDistanceMeasurement(RunSamples.fixedTimeDistance());
+    for (RunKind kind : List.of(RunKind.MAINTENANCE, RunKind.CHALLENGE)) {
+      validator.checkAgainstStart(
+          RunSamples.journeyStart(kind, JourneyKind.EXTEND, Axis.DURATION, journeyId, ladderId),
+          reportPayload(report));
+    }
+    // passed=true인데 고정 시간 안 거리가 없는 EXTEND run은 009 ReportConsistencyValidator가 본다.
+    validator.checkAgainstStart(
+        RunSamples.journeyStart(
+            RunKind.MAINTENANCE, JourneyKind.EXTEND, Axis.DURATION, journeyId, ladderId),
+        reportPayload(report.withFixedTimeDistanceMeasurement(null)));
+
+    RunStart extend =
+        RunSamples.journeyStart(
+            RunKind.MAINTENANCE, JourneyKind.EXTEND, Axis.DURATION, journeyId, ladderId);
+    assertViolation(
+        assertThrows(
+            ValidationException.class,
+            () ->
+                validator.checkAgainstStart(
+                    extend,
+                    reportPayload(
+                        report.withFixedTimeDistanceMeasurement(
+                            RunSamples.fixedTimeDistance(RunSamples.FIXED_DURATION_MS + 60_000))))),
+        "fixedDurationMs must equal the start goal durationMs");
+    RunStart hold =
+        RunSamples.journeyStart(
+            RunKind.MAINTENANCE, JourneyKind.HOLD, Axis.DURATION, journeyId, ladderId);
+    assertViolation(
+        assertThrows(
+            ValidationException.class,
+            () -> validator.checkAgainstStart(hold, reportPayload(report))),
+        "fixedTimeDistanceMeasurement is only for EXTEND");
+    assertViolation(
+        assertThrows(
+            ValidationException.class,
+            () -> validator.checkAgainstStart(RunSamples.start(), reportPayload(report))),
+        "fixedTimeDistanceMeasurement is only for EXTEND");
+  }
+
+  @Test
+  @DisplayName("가장 긴 연속 구간 거리는 HOLD DISTANCE run에만 총 거리 이하로 받는다")
+  void maxContinuousDistanceIsForHoldDistance() {
+    UUID journeyId = UUID.randomUUID();
+    UUID ladderId = UUID.randomUUID();
+    Tracking tracking = RunSamples.tracking().withMaxContinuousDistanceMeters(4200.0);
+    validator.checkAgainstStart(
+        RunSamples.journeyStart(
+            RunKind.MAINTENANCE, JourneyKind.HOLD, Axis.DISTANCE, journeyId, ladderId),
+        new TrackingPayload(tracking, Set.of()));
+
+    for (RunStart start :
+        List.of(
+            RunSamples.journeyStart(
+                RunKind.MAINTENANCE, JourneyKind.HOLD, Axis.DURATION, journeyId, ladderId),
+            RunSamples.journeyStart(
+                RunKind.MAINTENANCE, JourneyKind.REDUCE, Axis.DISTANCE, journeyId, ladderId),
+            RunSamples.start())) {
+      assertViolation(
+          assertThrows(
+              ValidationException.class,
+              () -> validator.checkAgainstStart(start, new TrackingPayload(tracking, Set.of()))),
+          "maxContinuousDistanceMeters is only for HOLD DISTANCE");
+    }
+    assertViolation(
+        rejected(RunSection.TRACKING, tracking.withMaxContinuousDistanceMeters(5000.1)),
+        "maxContinuousDistanceMeters must be <= distanceMeters");
+  }
+
+  private void assertJourneyMismatch(
+      RunStart start, List<RunPayloadValidator.LadderJourney> journeys) {
+    BusinessRuleException e =
+        assertThrows(BusinessRuleException.class, () -> validator.checkJourney(start, journeys));
+    assertEquals(ErrorCodes.INVALID_TRANSITION, e.getCode());
+    assertEquals("JOURNEY_MISMATCH", e.getDetails().get("reason"));
+  }
+
+  private static ReportPayload reportPayload(Report report) {
+    return new ReportPayload(report, Set.of());
+  }
+
+  @Test
   @DisplayName("fatigueEvaluation·improvement·elevationProfile 형식을 본다")
   void checksSummaryEvaluationImprovementAndElevation() {
     FatigueEvaluation badEvaluation =
