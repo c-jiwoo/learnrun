@@ -38,6 +38,8 @@
     <string name="measuring_channel">러닝 측정</string>
     <string name="measuring_title">휴대폰과 함께 심박을 재고 있어요</string>
     <string name="run_phone_controls">러닝 조작은 휴대폰에서 해 주세요</string>
+    <string name="run_phone_data_waiting">휴대폰 지표 수신을 기다리고 있어요</string>
+    <string name="run_cadence">케이던스 %1$s spm</string>
     <!-- 워치만 달리기(013 US6) -->
     <string name="standalone_title">워치로 기록하고 있어요</string>
     <string name="run_no_prep">휴대폰에서 러닝이나 측정을 시작해 주세요. 워치만 쓰려면 시작 화면에서 \"워치만\"을 골라 준비해 주세요.</string>

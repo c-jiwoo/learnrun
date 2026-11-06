@@ -17,6 +17,16 @@ import org.junit.jupiter.api.Test
 
 /** 워치 시안의 진행 링·누락 데이터 표시가 실제 측정 의미를 바꾸지 않는지 확인한다. */
 class WearScreenPresentationTest {
+    @Test
+    fun `휴대폰 지표가 없으면 가짜 거리 시간 케이던스 링을 만들지 않고 로컬 심박을 유지한다`() {
+        val metrics = WearRunningMetrics.phone(WearRunUiState.PhoneWatch(150, false))
+        assertNull(metrics.elapsedMs)
+        assertNull(metrics.distanceMeters)
+        assertNull(metrics.cadenceSpm)
+        assertNull(metrics.progress)
+        assertEquals(150, metrics.heartRateBpm)
+    }
+
     private val snapshot =
         WearRunSnapshot(
             state = RunSessionState.RUNNING,

@@ -145,19 +145,13 @@ internal fun startFailureMessage(failure: WearStartFailure): Int =
 
 @Composable
 private fun PhoneWatch(state: WearRunUiState.PhoneWatch) {
-    // 기준이나 최신 심박이 없으면 채움 없이 바탕 링만 표시한다.
-    WearScreenFrame(progress = state.heartRateProgress ?: 0f, accent = WearScreenTokens.heart) {
-        Row(horizontalArrangement = Arrangement.spacedBy(WearScreenTokens.smallGap), verticalAlignment = Alignment.CenterVertically) {
-            WearSymbol(R.drawable.ic_wear_smartphone, WearScreenTokens.secondary)
-            WearLabel(stringResource(R.string.run_phone_watch_title))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(WearScreenTokens.smallGap), verticalAlignment = Alignment.CenterVertically) {
-            WearSymbol(R.drawable.ic_wear_heart, WearScreenTokens.heart)
-            WearLabel(state.heartRateBpm?.toString() ?: "--", WearScreenTokens.heartNumber, WearScreenTokens.text)
-        }
-        WearLabel(stringResource(R.string.run_heart_rate_unit))
-        Spacer(Modifier.height(WearScreenTokens.gap))
-        WearLabel(stringResource(if (state.paused) R.string.run_phone_paused else R.string.run_phone_controls))
+    val metrics = WearRunningMetrics.phone(state)
+    WearScreenFrame(
+        progress = metrics.progress,
+        controls = { WearLabel(stringResource(if (state.paused) R.string.run_phone_paused else R.string.run_phone_controls)) },
+    ) {
+        RunningMetrics(metrics)
+        if (state.display == null) WearLabel(stringResource(R.string.run_phone_data_waiting), color = WearScreenTokens.warning)
         if (state.startAckFailed) {
             WearLabel(stringResource(R.string.run_start_ack_failed), color = WearScreenTokens.warning)
         }
@@ -247,59 +241,48 @@ private fun Running(
     durationAxis: Boolean,
     onAction: (WearRunAction) -> Unit,
 ) {
-    val paused = snapshot.state == RunSessionState.PAUSED
-    val accent =
-        when {
-            paused -> WearScreenTokens.disabled
-            snapshot.paceState == PaceState.FAST -> WearScreenTokens.heart
-            else -> WearScreenTokens.primaryStart
-        }
+    val metrics = WearRunningMetrics.standalone(snapshot, durationAxis)
     WearScreenFrame(
-        progress = runProgress(snapshot, durationAxis),
-        accent = accent,
-        controls = { RunningControls(paused, onAction) },
+        progress = metrics.progress,
+        controls = { RunningControls(metrics.paused, onAction) },
     ) {
-        if (paused) {
-            WearSymbol(R.drawable.ic_wear_pause, WearScreenTokens.warning)
-            WearLabel(stringResource(R.string.run_pause), WearScreenTokens.title, WearScreenTokens.text)
-            WearLabel(formatElapsed(snapshot.elapsedMs), WearScreenTokens.goal, WearScreenTokens.disabled)
-        } else {
-            val remaining = if (durationAxis) snapshot.remainingMs else null
-            WearLabel(stringResource(if (remaining != null) R.string.run_remaining_label else R.string.run_elapsed_label))
-            WearLabel(formatElapsed(remaining ?: snapshot.elapsedMs), WearScreenTokens.timer, WearScreenTokens.text)
-            if (snapshot.goalCompleted) {
-                WearLabel(stringResource(R.string.run_goal_done), color = WearScreenTokens.success)
-            } else {
-                WearLabel(
-                    paceLabel(snapshot.paceState),
-                    color =
-                        if (snapshot.paceState ==
-                            PaceState.FAST
-                        ) {
-                            WearScreenTokens.heart
-                        } else {
-                            WearScreenTokens.pace
-                        },
-                )
-            }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(WearScreenTokens.gap)) {
-                Metric(formatDistance(snapshot.distanceMeters), stringResource(R.string.run_distance_label), modifier = Modifier.weight(1f))
-                Metric(
-                    formatPace(snapshot.currentPaceSecPerKm),
-                    stringResource(R.string.run_pace_label),
-                    WearScreenTokens.pace,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            WearLabel(stringResource(R.string.run_heart_rate, snapshot.heartRateBpm?.toString() ?: "--"))
-            if (!durationAxis &&
-                snapshot.remainingMeters != null
-            ) {
-                WearLabel(stringResource(R.string.run_remaining_distance, formatDistance(snapshot.remainingMeters)))
-            }
-        }
-        if (snapshot.signalLost) WearLabel(stringResource(R.string.run_signal_lost), color = WearScreenTokens.warning)
+        RunningMetrics(metrics)
     }
+}
+
+/** 표시 배치는 공유하고 조작 권한은 각 모드의 프레임에 둔다. */
+@Composable
+private fun RunningMetrics(metrics: WearRunningMetrics) {
+    if (metrics.paused) WearLabel(stringResource(R.string.run_pause), WearScreenTokens.title, WearScreenTokens.text)
+    WearLabel(stringResource(if (metrics.remainingMs != null) R.string.run_remaining_label else R.string.run_elapsed_label))
+    WearLabel((metrics.remainingMs ?: metrics.elapsedMs)?.let(::formatElapsed) ?: "--:--", WearScreenTokens.timer, WearScreenTokens.text)
+    if (metrics.goalCompleted) {
+        WearLabel(stringResource(R.string.run_goal_done), color = WearScreenTokens.success)
+    } else {
+        WearLabel(
+            paceLabel(metrics.paceState),
+            color =
+                if (metrics.paceState ==
+                    PaceState.FAST
+                ) {
+                    WearScreenTokens.heart
+                } else {
+                    WearScreenTokens.pace
+                },
+        )
+    }
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(WearScreenTokens.gap)) {
+        Metric(
+            metrics.distanceMeters?.let(::formatDistance) ?: "--",
+            stringResource(R.string.run_distance_label),
+            modifier = Modifier.weight(1f),
+        )
+        Metric(formatPace(metrics.currentPaceSecPerKm), stringResource(R.string.run_pace_label), WearScreenTokens.pace, Modifier.weight(1f))
+    }
+    WearLabel(stringResource(R.string.run_heart_rate, metrics.heartRateBpm?.toString() ?: "--"))
+    WearLabel(stringResource(R.string.run_cadence, metrics.cadenceSpm?.let { String.format(Locale.KOREA, "%.0f", it) } ?: "--"))
+    metrics.remainingMeters?.let { WearLabel(stringResource(R.string.run_remaining_distance, formatDistance(it))) }
+    if (metrics.signalLost) WearLabel(stringResource(R.string.run_signal_lost), color = WearScreenTokens.warning)
 }
 
 @Composable
