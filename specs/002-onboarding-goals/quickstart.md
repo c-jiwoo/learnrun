@@ -54,9 +54,11 @@ cd ../server
 | 2-2 | AS2, FR-006 | DURATION에 5·12·125분 입력 | 5·125는 `DURATION_OUT_OF_RANGE`, 12는 `DURATION_STEP_MISMATCH`로 저장 안 됨. 30분은 저장, 비워도 저장(`goal=null`) |
 | 2-3 | AS3, FR-007 | DISTANCE 프리셋 하프 선택 | `goal.distanceMeters=21097.5` |
 | 2-4 | AS4, FR-005 | RECORD, 거리 5km, 목표 기록 비움 | `targetDistanceMeters=5000`, `goal={RECORD, distanceMeters=5000, targetTimeMs=null}`. 거리 없이 저장하면 `TARGET_DISTANCE_REQUIRED` |
-| 2-5 | FR-008 | RECORD 5km에 목표 기록 9:00, 80:00 | 둘 다 `TARGET_TIME_OUT_OF_RANGE`(1km당 2~15분 밖). 30:00은 저장 |
+| 2-5 | FR-008 | RECORD 하프·풀과 7.5km·1km에 각 거리 세계 기록 경계 바로 앞뒤의 목표 기록, 5km에 80:00 | 세계 기록보다 빠른 쪽과 80:00(1km당 15분보다 느림)은 `TARGET_TIME_OUT_OF_RANGE`, 경계 바로 뒤는 저장. 표준 거리는 004 `StageRuleConfig.worldRecords` 기록, 사이 거리는 VDOT 보간, 1500m 미만은 1500m 기록의 VDOT 환산값이 기준이다(경계 수치는 `goal-input-cases.json`). 목표 기록 힌트에 "1km당 2~15분"이 없음 |
 | 2-6 | AS5, Edge | 직접 입력 0.3km, 50km, 5.3km | 앞의 둘은 범위, 5.3km는 단위 안내. 반올림 제안 없이 다시 입력 |
 | 2-7 | AS6 | 저장 후 설정 "목표·주간 빈도" | 같은 축·값 표시 |
+| 2-8 | AS7 | RECORD 5km에 목표 기록 12분 | `TARGET_TIME_OUT_OF_RANGE`, "세계 기록보다 빠른 기록은 받을 수 없어요" 안내, 저장 안 됨. 30분은 저장. 80분이면 1km당 15분 상한 안내 |
+| 2-9 | AS8, FR-027, FR-028 | DURATION·DISTANCE를 값 없이 저장한 뒤 `ProfileStageTarget.of(profile)` 확인. RECORD 10km 60분·목표 기록 비움, WEIGHT 프로필도 확인 | 프로필 `goal`은 null 그대로. 스테이지 대상은 시간 고정 30분·거리 고정 5km. RECORD는 거리 고정 10km + 목표 기록 60분(비우면 null), WEIGHT는 시간 고정 30분. 결과 축은 DURATION·DISTANCE뿐 |
 
 ### US3 주간 빈도·알림
 
@@ -72,7 +74,7 @@ cd ../server
 
 ### US4 체중 줄이기
 
-체중 줄이기는 목표 화면·설정에서 고를 수 있다. 프로필은 WEIGHT 그대로 저장하고, 스테이지는 목표 없는 이어 달리는 시간 사다리로 진행한다(2026-10-29 결정, 003·004 `ProfileStageTarget`).
+체중 줄이기는 목표 화면·설정에서 고를 수 있다. 프로필은 WEIGHT 그대로 저장하고, 스테이지는 시간 고정 30분으로 진행한다(2026-10-29 결정, 2026-11-06 FR-028 변경, 003·004 `ProfileStageTarget`).
 
 | # | 대상 | 절차 | 기대 결과 |
 | --- | --- | --- | --- |
@@ -82,7 +84,7 @@ cd ../server
 | 4-4 | AS3, FR-012 | 현재 70, 목표 72 | `TARGET_WEIGHT_NOT_LOWER`, 저장 안 됨 |
 | 4-5 | AS4 | 현재 70, 목표 60, 기간 4주 | 주당 2.5kg → 경고 한 번, 저장 허용 |
 | 4-6 | FR-010, research R4 | 목표 체중 65만 넣고 기간 비움 | 저장, `goal={WEIGHT, targetWeightKg=65, periodWeeks=null}`(001 계약 1.1.0) |
-| 4-7 | AS5 | WEIGHT 프로필(현재 체중 70)로 온보딩 완료 후 첫 측정·사다리 선택. 현재 체중 없는 WEIGHT 프로필로 완료 시도 | 완료 성공, 측정은 DURATION·`goal` null, 사다리는 목표 없는 DURATION. 홈은 이어 달리기 스테이지 n. 현재 체중 없으면 앱이 `ONBOARDING_INCOMPLETE(currentWeightKg)`로 막음(서버는 체중 검사 없음, `GOAL_AXIS_UNAVAILABLE`도 내지 않음) |
+| 4-7 | AS5 | WEIGHT 프로필(현재 체중 70)로 온보딩 완료 후 첫 측정·사다리 선택. 현재 체중 없는 WEIGHT 프로필로 완료 시도 | 완료 성공, 측정은 DURATION·`goal` null(003 T090), 사다리는 시간 고정 30분(FR-028). 홈은 이어 달리기 스테이지 n. 현재 체중 없으면 앱이 `ONBOARDING_INCOMPLETE(currentWeightKg)`로 막음(서버는 체중 검사 없음, `GOAL_AXIS_UNAVAILABLE`도 내지 않음) |
 | 4-8 | FR-013 | 체중 화면·경고 문구 검토 | 식단·섭취 칼로리 질문 없음, 의료·영양 진단 표현 없음 |
 
 ### US5 목표·주간 빈도 변경
@@ -96,7 +98,7 @@ cd ../server
 | 5-3 | AS3, SC-005 | 5-2 뒤 004 처리(004 기준) | 끝낸 러닝 수·XP 감소 0. 사다리·이번 주 배치 처리는 004 quickstart를 따른다 |
 | 5-4 | AS4, FR-020 | 주간 빈도 3 → 4 | `WEEKLY_FREQUENCY` 예약, 이번 주 배치 그대로 |
 | 5-5 | AS5, FR-019 | stage 없는 계정(`INVALID_ASSESSMENT` fixture)에서 축 변경 | 예약 없이 프로필 즉시 수정, stage 화면 잠금 유지 |
-| 5-6 | AS6 | 체중 없는 계정에서 WEIGHT로 변경. 목표 30분 DURATION 사다리가 있는 계정에서 WEIGHT로 변경 | 체중 입력을 먼저 받음, `addManual(..., GOAL_CHANGE)` 한 건과 계획 적용이 한 트랜잭션. 설정 요약은 "체중 줄이기 · 목표 63kg"(목표 체중 없으면 "체중 줄이기"). 다음 조회에서 목표 없는 시간 사다리로 GOAL_CHANGE 교체(목표 없는 DURATION이었으면 교체 없음) |
+| 5-6 | AS6 | 체중 없는 계정에서 WEIGHT로 변경. 시간 고정 30분 여정이 있는 계정과 거리 고정 5km 여정이 있는 계정에서 WEIGHT로 변경 | 체중 입력을 먼저 받음, `addManual(..., GOAL_CHANGE)` 한 건과 계획 적용이 한 트랜잭션. 설정 요약은 "체중 줄이기 · 목표 63kg"(목표 체중 없으면 "체중 줄이기"). WEIGHT는 시간 고정 30분으로 보므로 시간 고정 30분 여정은 그대로 두고, 거리 고정 5km 여정은 시간 고정 30분 새 여정으로 바뀐다(004 `JourneyTransitionRule`) |
 | 5-7 | AS7, Edge | 주간 빈도 예약 후 다시 열어 취소 / 다른 값으로 재변경 | 취소 시 `CANCELLED`, 옛 주간 빈도 유지. 재변경 시 이전 예약 `CANCELLED` + 새 예약 하나 |
 | 5-8 | R7 | 2026-10-26(월) 09:00에 변경 | `effectiveOn=2026-11-02` |
 | 5-9 | 서버 | stage 있는 계정으로 `PATCH /me/profile {axis}` / `{weeklyFrequency}` 직접 호출 | 축은 200(범위 검사 통과 시), 주간 빈도는 422 `RESERVATION_REQUIRED`(001 변경 후) |

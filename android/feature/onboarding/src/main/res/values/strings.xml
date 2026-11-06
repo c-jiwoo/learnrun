@@ -74,13 +74,14 @@
     <string name="onboarding_goal_preset_full">풀</string>
     <string name="onboarding_goal_record_label">목표 시간(분)</string>
     <string name="onboarding_goal_record_placeholder">예: 30</string>
-    <string name="onboarding_goal_record_hint">비워 둘 수 있어요. 1km당 2~15분이 되도록 넣어 주세요</string>
+    <string name="onboarding_goal_record_hint">비워 둘 수 있어요</string>
     <string name="onboarding_goal_error_duration_range">이어 달리는 시간은 10~120분 사이로 넣어 주세요</string>
     <string name="onboarding_goal_error_duration_step">이어 달리는 시간은 5분 단위로 넣어 주세요</string>
     <string name="onboarding_goal_error_distance_range">거리는 1~42km 사이로 넣거나 하프·풀을 골라 주세요</string>
     <string name="onboarding_goal_error_distance_step">거리는 0.5km 단위로 넣거나 하프·풀을 골라 주세요</string>
     <string name="onboarding_goal_error_target_distance">기록 줄이기는 목표 거리를 꼭 정해 주세요</string>
-    <string name="onboarding_goal_error_target_time">목표 기록은 1km당 2~15분이 되도록 넣어 주세요</string>
+    <string name="onboarding_goal_error_target_time_world_record">세계 기록보다 빠른 기록은 받을 수 없어요</string>
+    <string name="onboarding_goal_error_target_time_too_slow">목표 기록은 1km당 15분보다 빠르게 넣어 주세요</string>
 
     <!-- US3 주간 빈도 (FR-014·015, 1~7회) -->
     <string name="onboarding_frequency_title">일주일에 몇 번 달릴까요?</string>
