@@ -22,6 +22,10 @@ interface StageLadderDao {
     @Query("SELECT * FROM stage_ladders WHERE id = :id")
     fun observe(id: String): Flow<StageLadderEntity?>
 
+    // 001 Journey와 사다리는 1:1이다. stage-1.x 사다리는 journey_id가 null이라 걸리지 않는다.
+    @Query("SELECT * FROM stage_ladders WHERE journey_id = :journeyId")
+    suspend fun getByJourney(journeyId: String): StageLadderEntity?
+
     @Query("SELECT * FROM stage_ladders WHERE user_id = :userId ORDER BY applied_at, id")
     suspend fun list(userId: String): List<StageLadderEntity>
 
