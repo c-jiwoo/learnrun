@@ -81,7 +81,8 @@ class LadderCalculatorTest {
             }
 
     @ParameterizedTest
-    @EnumSource(LadderSource::class)
+    // 이전 규칙 create는 여정 전 출처 세 개만 받는다. NEXT_JOURNEY·LEGACY_RESET은 여정 사다리 경로가 맡는다.
+    @EnumSource(LadderSource::class, names = ["FIRST_ASSESSMENT", "REASSESSMENT", "GOAL_CHANGE"])
     fun `같은 소유자와 근거는 시각과 계산기 인스턴스가 달라도 같은 UUIDv5다`(source: LadderSource) {
         val basis = basis(source)
         val first = create(source = source, basis = basis)
@@ -104,7 +105,8 @@ class LadderCalculatorTest {
     }
 
     @ParameterizedTest
-    @EnumSource(LadderSource::class)
+    // 이전 규칙 create는 여정 전 출처 세 개만 받는다. NEXT_JOURNEY·LEGACY_RESET은 여정 사다리 경로가 맡는다.
+    @EnumSource(LadderSource::class, names = ["FIRST_ASSESSMENT", "REASSESSMENT", "GOAL_CHANGE"])
     fun `사다리 식별자는 소유자나 근거 예약이 다르면 달라진다`(source: LadderSource) {
         val basis = basis(source)
         val original = create(source = source, basis = basis)
