@@ -15,7 +15,6 @@ import com.learnrun.stage.rule.StageRules;
 import com.learnrun.stage.rule.Vdot;
 import java.time.*;
 import java.util.*;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -55,6 +54,7 @@ class StageSyncIntegrationTest extends StageApiTestSupport {
             "/api/v1/me/foundation:sync",
             FoundationSamples.mutation(1)
                 .withStage(b.stage())
+                .withJourneys(List.of(journey(b)))
                 .withLadderReservations(
                     List.of(
                         FoundationSamples.applied(b.reservation(), b.ladder().id(), 1, APPLIED))));
@@ -88,17 +88,10 @@ class StageSyncIntegrationTest extends StageApiTestSupport {
     assertEquals("MUTATION_CONFLICT", json(result).at("/error/code").asText());
   }
 
+  // 교체 번호 이어 붙이기(firstStageNumber = 직전 current + 1) 검사는 여정이 1부터 다시 시작해 없앴다(research §11).
   @Test
-  void invalidReplacementNumberAndForeignBasisAreRejected() {
+  void foreignReservationBasisIsRejected() {
     var b = bootstrap();
-    var replacement =
-        b.ladder()
-            .withId(UUID.randomUUID())
-            .withSource(StageLadderCreate.Source.REASSESSMENT)
-            .withFirstStageNumber(3)
-            .withMaxStageNumber(32);
-    var rejected = ladderSync(b.account(), UUID.randomUUID(), replacement);
-    assertEquals("STAGE_RULE_VIOLATION", rejected.at("/results/0/error/error/code").asText());
     var other = prepare(createAccount());
     var foreign =
         other
@@ -112,6 +105,10 @@ class StageSyncIntegrationTest extends StageApiTestSupport {
         ladderSync(other.account(), UUID.randomUUID(), foreign).at("/results/0/status").asText());
   }
 
+  /**
+   * 측정만 있는 계정이 10km 거리 고정으로 바꾸면 적용한 측정의 실제 값(VDOT 환산, 0.9 없이)으로 줄이기 여정 1단계를 만들고, 이전 여정 종료·전환 이력과 함께
+   * 새 여정 스테이지 1로 바꾼다(FR-042). 즉시 반영이라 목표 변경 예약은 만들지 않는다.
+   */
   @Test
   void goalChangeUsesAppliedAssessmentActualValuesWithoutRecommendationRatio() {
     var b = bootstrap();
@@ -120,64 +117,76 @@ class StageSyncIntegrationTest extends StageApiTestSupport {
             + " WHERE user_id=?",
         "{\"axis\":\"DISTANCE\",\"distanceMeters\":10000}",
         b.account().userId());
-    var configured =
-        new com.learnrun.shared.model.Goal(Axis.DISTANCE, null, 10000.0, null, null, null);
-    var appliedProfile = new StageLadderCreate.AppliedProfileGoal(Axis.DISTANCE, configured, null);
-    var change = com.learnrun.stage.rule.StageIds.profileChange(b.ladder().id(), appliedProfile);
-    var id = com.learnrun.stage.rule.StageIds.ladder(b.account().userId(), change);
-    var actual = new com.learnrun.shared.model.Goal(Axis.DISTANCE, null, 5000.0, null, null, null);
-    var pace = new com.learnrun.shared.model.PaceRange(343, 373);
-    var at = APPLIED.plusSeconds(3600);
+    var fixed = new Goal(Axis.DISTANCE, null, 10000.0, null, null, null);
     var ladder =
-        b.ladder()
-            .withId(id)
-            .withAxis(Axis.DISTANCE)
-            .withSource(StageLadderCreate.Source.GOAL_CHANGE)
-            .withLadderReservationId(null)
-            .withProfileChangeId(change)
-            .withAppliedProfileGoal(appliedProfile)
-            .withFirstStageNumber(2)
-            .withFirstStageGoal(actual)
-            .withFirstPaceRange(pace)
-            .withMaxStageNumber(31)
-            .withCreatedAt(at)
-            .withAppliedAt(at);
+        goalChange(b, new StageLadderCreate.AppliedProfileGoal(Axis.DISTANCE, fixed, null), 1.0);
+    assertEquals(JourneyKind.REDUCE, ladder.kind());
     assertEquals(
         "APPLIED",
         ladderSync(b.account(), UUID.randomUUID(), ladder).at("/results/0/status").asText());
+    var first = StageRules.step(ladder, 1);
     var stage =
         b.stage()
-            .withLadderId(id)
+            .withLadderId(ladder.id())
+            .withJourneyId(ladder.journeyId())
+            .withJourneyKind(ladder.kind())
             .withAxis(Axis.DISTANCE)
-            .withFirstStageNumber(2)
-            .withCurrentStageNumber(2)
-            .withFirstStageGoal(actual)
-            .withMaintenanceGoal(actual)
-            .withChallengeGoal(StageRules.next(actual))
-            .withTargetPace(pace)
-            .withReachedAt(at);
+            .withFirstStageGoal(ladder.firstStageGoal())
+            .withMaintenanceGoal(first.maintenanceGoal())
+            .withChallengeGoal(first.challengeGoal())
+            .withTargetPace(first.paceRange())
+            .withReachedAt(ladder.appliedAt());
+    var closed =
+        journey(b).withEndedAt(ladder.appliedAt()).withEndReason(JourneyEndReason.GOAL_CHANGE);
+    var opened =
+        new Journey(
+            ladder.journeyId(),
+            ladder.kind(),
+            Axis.DISTANCE,
+            fixed,
+            ladder.journeyGoal(),
+            ladder.id(),
+            ladder.maxStageNumber(),
+            JourneyStartBasis.GOAL_CHANGE,
+            ladder.profileChangeId(),
+            ladder.appliedAt(),
+            null,
+            null);
     var history =
         new LadderHistory(
             UUID.randomUUID(),
             b.ladder().id(),
-            id,
+            ladder.id(),
             LadderReplacementReason.GOAL_CHANGE,
             b.assessmentRun(),
             null,
-            at,
-            at,
+            ladder.appliedAt(),
+            ladder.appliedAt(),
             WEEK,
             1,
-            2,
+            1,
             Axis.DISTANCE,
-            actual,
-            change);
+            ladder.firstStageGoal(),
+            ladder.profileChangeId(),
+            closed.id(),
+            opened.id(),
+            ladder.kind(),
+            b.measurement().id());
     var result =
         post(
             b.account(),
             "/api/v1/me/foundation:sync",
-            FoundationSamples.mutation(2).withStage(stage).withLadderHistory(List.of(history)));
+            FoundationSamples.mutation(2)
+                .withStage(stage)
+                .withLadderHistory(List.of(history))
+                .withJourneys(List.of(closed, opened)));
     assertEquals(200, result.getResponse().getStatus(), json(result).toString());
+    assertEquals(
+        ladder.id(),
+        jdbc.queryForObject(
+            "SELECT ladder_id FROM stage_states WHERE user_id=?",
+            UUID.class,
+            b.account().userId()));
     assertEquals(
         0,
         jdbc.queryForObject(
@@ -186,6 +195,7 @@ class StageSyncIntegrationTest extends StageApiTestSupport {
             b.account().userId()));
   }
 
+  /** 레거시 체중 줄이기 프로필(WEIGHT 목표가 남아 있음)은 시간 고정 30분·최종 목표 없음으로 읽어 비교한다(FR-042, T161). */
   @Test
   void weightProfileGoalChangeIsCheckedAsDurationWithoutGoal() {
     var b = bootstrap();
@@ -194,26 +204,10 @@ class StageSyncIntegrationTest extends StageApiTestSupport {
             + " WHERE user_id=?",
         "{\"axis\":\"WEIGHT\",\"targetWeightKg\":63.0,\"periodWeeks\":8}",
         b.account().userId());
-    var weightAsStage = new StageLadderCreate.AppliedProfileGoal(Axis.DURATION, null, null);
-    var change = com.learnrun.stage.rule.StageIds.profileChange(b.ladder().id(), weightAsStage);
-    var actual =
-        new com.learnrun.shared.model.Goal(Axis.DURATION, 1_790_000L, null, null, null, null);
-    var at = APPLIED.plusSeconds(3600);
-    var ladder =
-        b.ladder()
-            .withId(com.learnrun.stage.rule.StageIds.ladder(b.account().userId(), change))
-            .withAxis(Axis.DURATION)
-            .withSource(StageLadderCreate.Source.GOAL_CHANGE)
-            .withLadderReservationId(null)
-            .withProfileChangeId(change)
-            .withAppliedProfileGoal(weightAsStage)
-            .withFirstStageNumber(2)
-            .withFirstStageGoal(actual)
-            .withFirstPaceRange(new com.learnrun.shared.model.PaceRange(343, 373))
-            .withMaxStageNumber(31)
-            .withCreatedAt(at)
-            .withAppliedAt(at);
-    var applied = ladderSync(b.account(), UUID.randomUUID(), ladder);
+    var weightAsStage =
+        new StageLadderCreate.AppliedProfileGoal(
+            Axis.DURATION, new Goal(Axis.DURATION, FIXED_MS, null, null, null, null), null);
+    var applied = ladderSync(b.account(), UUID.randomUUID(), goalChange(b, weightAsStage));
     assertEquals("APPLIED", applied.at("/results/0/status").asText(), applied.toString());
 
     // 프로필 행 그대로(WEIGHT 목표)를 적용 스냅샷으로 보내는 요청은 계약(AppliedProfileGoal.axis enum)이 먼저 막아 여기서 다루지 않는다.
@@ -473,106 +467,26 @@ class StageSyncIntegrationTest extends StageApiTestSupport {
             b.account().userId()));
   }
 
+  /**
+   * 여정 중간 재측정은 지금 여정을 끝내고 새 여정(직전 + 1번)을 스테이지 1부터 만든다(FR-034, 001 T227). 예약 적용 없이 바꾸면 거절하고, 바꾼 뒤 늦게
+   * 도착한 이전 여정 도전의 완료·통과 결과는 보존하지만 새 여정 진도는 바꾸지 않는다.
+   */
   @Test
-  @Disabled("[1.6.0-보류] 재측정 사다리 교체(RESERVED·이어 붙인 번호) 전제(001 T227에서 거절). 004 T139에서 여정 전환으로 다시 씀")
-  void reassessmentBindingPreservesLateOldLadderCompletion() {
+  void reassessmentBindingPreservesLateOldJourneyCompletion() {
     var b = bootstrap();
     UUID old = UUID.randomUUID();
     var original = start(b, RunKind.CHALLENGE);
     assertRunApplied(b.account(), old, "start", original);
     assertRunApplied(b.account(), old, "tracking", tracking(true));
-    UUID measuredRun = UUID.randomUUID();
-    var assessment =
-        RunSamples.start(RunKind.ASSESSMENT)
-            .withAxis(Axis.DURATION)
-            .withTargetDistanceMeters(null)
-            .withLadderId(null)
-            .withCurrentStageNumber(null)
-            .withSelectedStageNumber(null)
-            .withChallengeStageNumber(null)
-            .withChallengeGoal(null)
-            .withTargetPace(null)
-            .withGoalSnapshot(
-                new GoalSnapshot(
-                    GoalSnapshotKind.ASSESSMENT,
-                    null,
-                    null,
-                    null,
-                    MeasurementConfiguration.COMFORTABLE,
-                    1200000L));
-    assertRunApplied(b.account(), measuredRun, "start", assessment);
-    assertRunApplied(b.account(), measuredRun, "tracking", RunSamples.tracking());
-    var measurement =
-        FoundationSamples.measurement(measuredRun)
-            .withType(MeasurementType.REASSESSMENT)
-            .withAxis(Axis.DURATION)
-            .withGoal(GOAL)
-            .withEstimatedTargetTimeMs(null);
-    var reservation =
-        FoundationSamples.reserved(
-            FoundationSamples.awaiting(measurement.id(), LadderBoundary.NEXT_STAGE_RUN)
-                .withAxis(Axis.DURATION)
-                .withGoal(GOAL)
-                .withRecommendedFirstGoal(GOAL)
-                .withRecommendedPace(PACE));
-    assertEquals(
-        200,
-        post(
-                b.account(),
-                "/api/v1/me/foundation:sync",
-                FoundationSamples.mutation(2)
-                    .withMeasurements(List.of(measurement))
-                    .withLadderReservations(List.of(reservation)))
-            .getResponse()
-            .getStatus());
     var appliedAt = RUN_END.plusSeconds(60);
-    var id = com.learnrun.stage.rule.StageIds.ladder(b.account().userId(), reservation.id());
-    var ladder =
-        b.ladder()
-            .withId(id)
-            .withSource(StageLadderCreate.Source.REASSESSMENT)
-            .withLadderReservationId(reservation.id())
-            .withBasisRunId(measuredRun)
-            .withBasisMeasurementId(measurement.id())
-            .withFirstStageNumber(2)
-            .withMaxStageNumber(31)
-            .withCreatedAt(appliedAt)
-            .withAppliedAt(appliedAt);
-    var invalidNumber =
-        ladderSync(
-            b.account(), UUID.randomUUID(), ladder.withFirstStageNumber(3).withMaxStageNumber(32));
-    assertEquals(
-        "REPLACEMENT_NUMBER", invalidNumber.at("/results/0/error/error/details/reason").asText());
-    assertEquals(
-        "APPLIED",
-        ladderSync(b.account(), UUID.randomUUID(), ladder).at("/results/0/status").asText());
-    var stage =
-        b.stage()
-            .withLadderId(id)
-            .withAssessmentId(measurement.id())
-            .withFirstStageNumber(2)
-            .withCurrentStageNumber(2)
-            .withReachedAt(appliedAt);
-    var history =
-        new LadderHistory(
-            UUID.randomUUID(),
-            b.ladder().id(),
-            id,
-            LadderReplacementReason.REASSESSMENT,
-            measuredRun,
-            null,
-            APPLIED,
-            appliedAt,
-            WEEK,
-            1,
-            2,
-            Axis.DURATION,
-            GOAL);
+    var s = reassessment(b, appliedAt, 2);
+    // 새 여정은 이전 여정 번호를 이어 붙이지 않고 스테이지 1에서 시작한다.
+    assertRuleViolation(
+        "FIRST_STAGE_NUMBER",
+        ladderSync(b.account(), UUID.randomUUID(), s.next().ladder().withFirstStageNumber(2)));
+    syncLadder(s);
     var withoutReservation =
-        post(
-            b.account(),
-            "/api/v1/me/foundation:sync",
-            FoundationSamples.mutation(3).withStage(stage).withLadderHistory(List.of(history)));
+        post(b.account(), "/api/v1/me/foundation:sync", switchMutation(s, 3, false));
     assertEquals(422, withoutReservation.getResponse().getStatus());
     assertEquals(
         "APPLIED_RESERVATION_BINDING",
@@ -584,24 +498,16 @@ class StageSyncIntegrationTest extends StageApiTestSupport {
             UUID.class,
             b.account().userId()));
     assertEquals(
-        "RESERVED",
+        "AWAITING_SELECTION",
         jdbc.queryForObject(
-            "SELECT status FROM ladder_reservations WHERE id=?", String.class, reservation.id()));
+            "SELECT status FROM ladder_reservations WHERE id=?", String.class, s.applied().id()));
     assertEquals(
         0,
         jdbc.queryForObject(
             "SELECT count(*) FROM ladder_replacement_history WHERE user_id=?",
             Integer.class,
             b.account().userId()));
-    var bound =
-        post(
-            b.account(),
-            "/api/v1/me/foundation:sync",
-            FoundationSamples.mutation(3)
-                .withStage(stage)
-                .withLadderReservations(
-                    List.of(FoundationSamples.applied(reservation, id, 2, appliedAt)))
-                .withLadderHistory(List.of(history)));
+    var bound = post(b.account(), "/api/v1/me/foundation:sync", switchMutation(s, 3, true));
     assertEquals(200, bound.getResponse().getStatus(), json(bound).toString());
     assertRunApplied(b.account(), old, "report", report(true));
     var now = appliedAt.plusSeconds(30);
@@ -616,18 +522,13 @@ class StageSyncIntegrationTest extends StageApiTestSupport {
     assertEquals(
         "APPLIED",
         guideSync(b.account(), UUID.randomUUID(), guide(old)).at("/results/0/status").asText());
-    assertEquals(
-        id,
-        jdbc.queryForObject(
-            "SELECT ladder_id FROM stage_states WHERE user_id=?",
-            UUID.class,
-            b.account().userId()));
-    assertEquals(
-        2,
-        jdbc.queryForObject(
-            "SELECT current_stage_number FROM stage_states WHERE user_id=?",
-            Integer.class,
-            b.account().userId()));
+    var state =
+        jdbc.queryForMap(
+            "SELECT ladder_id,journey_id,current_stage_number FROM stage_states WHERE user_id=?",
+            b.account().userId());
+    assertEquals(s.next().ladder().id(), state.get("ladder_id"));
+    assertEquals(s.next().ladder().journeyId(), state.get("journey_id"));
+    assertEquals(1, ((Number) state.get("current_stage_number")).intValue());
     assertEquals(
         true, jdbc.queryForObject("SELECT completed FROM runs WHERE id=?", Boolean.class, old));
     assertEquals(
@@ -641,6 +542,108 @@ class StageSyncIntegrationTest extends StageApiTestSupport {
             Integer.class,
             b.account().userId(),
             WEEK));
+  }
+
+  // ---- T139: stage-2.0.0 여정 생성·승급·늘리기 통과 거절(research §11) ----
+
+  /** 여정 번호·시작 번호·칸 계산 값·여정 목표·종류와 축 조합이 규칙과 다르면 만들지 않는다. */
+  @Test
+  void journeyCreateRejectsIndexStartPlanGoalAndKindMismatch() {
+    var b = prepare(createAccount());
+    var l = b.ladder();
+    assertRuleViolation(
+        "JOURNEY_INDEX", ladderSync(b.account(), UUID.randomUUID(), l.withJourneyIndex(2)));
+    assertRuleViolation(
+        "FIRST_STAGE_NUMBER",
+        ladderSync(b.account(), UUID.randomUUID(), l.withFirstStageNumber(2)));
+    assertRuleViolation(
+        "JOURNEY_PLAN",
+        ladderSync(b.account(), UUID.randomUUID(), l.withFirstGap(l.firstGap() + 0.1)));
+    assertRuleViolation(
+        "JOURNEY_PLAN",
+        ladderSync(b.account(), UUID.randomUUID(), l.withMaxStageNumber(l.maxStageNumber() + 1)));
+    assertRuleViolation(
+        "JOURNEY_GOAL",
+        ladderSync(
+            b.account(),
+            UUID.randomUUID(),
+            l.withJourneyGoal(JOURNEY_GOAL.withDistanceMeters(4990.0))));
+    // 줄이기는 거리 고정(DISTANCE) 여정에만 있다.
+    assertRuleViolation(
+        "JOURNEY_KIND", ladderSync(b.account(), UUID.randomUUID(), l.withKind(JourneyKind.REDUCE)));
+    assertEquals(0, json(stageCall(b.account(), "GET", LADDERS, null, true)).path("items").size());
+
+    // 다음 여정 번호는 서버가 아는 직전 여정 + 1이다.
+    var applied = bootstrap();
+    var s = reassessment(applied, RUN_END.plusSeconds(60), 2);
+    assertRuleViolation(
+        "JOURNEY_INDEX",
+        ladderSync(applied.account(), UUID.randomUUID(), s.next().ladder().withJourneyIndex(3)));
+    syncLadder(s);
+  }
+
+  /** 여정의 마지막 단계(maxStageNumber)를 넘는 도전 대상의 승급 판정은 받지 않는다. */
+  @Test
+  void promotionBeyondMaxStageIsRejected() {
+    var b = bootstrap();
+    int beyond = b.ladder().maxStageNumber() + 1;
+    UUID id = UUID.randomUUID();
+    var start =
+        start(b, RunKind.CHALLENGE)
+            .withChallengeStageNumber(beyond)
+            .withChallengeGoal(JOURNEY_GOAL)
+            .withGoalSnapshot(
+                new GoalSnapshot(
+                    GoalSnapshotKind.STAGE, JOURNEY_GOAL, b.ladder().id(), beyond, null, null));
+    assertRunApplied(b.account(), id, "start", start);
+    assertRunApplied(b.account(), id, "tracking", tracking(true));
+    assertRunApplied(b.account(), id, "report", report(true));
+    var rejected =
+        runSync(
+            b.account(),
+            id,
+            "judgement",
+            new Judgement(JudgementStatus.PASSED, RUN_END.plusSeconds(30), true, true));
+    assertEquals("REJECTED", rejected.at("/results/0/status").asText(), rejected.toString());
+    assertEquals("STAGE_RULE_VIOLATION", rejected.at("/results/0/error/error/code").asText());
+    assertEquals(
+        1,
+        jdbc.queryForObject(
+            "SELECT current_stage_number FROM stage_states WHERE user_id=?",
+            Integer.class,
+            b.account().userId()));
+  }
+
+  /** 늘리기 도전 통과는 고정 시간 안 거리가 목표 거리 이상이어야 한다(FR-037). 모자라거나 없으면 통과로 받지 않는다. */
+  @Test
+  void extendPassNeedsFixedTimeDistanceAtLeastTheGoal() {
+    var b = bootstrap();
+    var goal = StageRules.step(b.ladder(), 2).maintenanceGoal().distanceMeters();
+    var claim = new Judgement(JudgementStatus.PASSED, RUN_END.plusSeconds(30), true, true);
+    var reachedAt = RUN_START.plus(Duration.ofMillis(FIXED_MS));
+    var shortRun =
+        new FixedTimeDistanceMeasurement(
+            FIXED_MS, goal - 10, reachedAt, reachedAt.plusSeconds(10), "009-1");
+    for (var report :
+        List.of(report(true, shortRun), report(true, (FixedTimeDistanceMeasurement) null))) {
+      UUID id = UUID.randomUUID();
+      assertRunApplied(b.account(), id, "start", start(b, RunKind.CHALLENGE));
+      assertRunApplied(b.account(), id, "tracking", tracking(true));
+      assertRunApplied(b.account(), id, "report", report);
+      assertRuleViolation("FIXED_TIME_DISTANCE", runSync(b.account(), id, "judgement", claim));
+    }
+    UUID enough = UUID.randomUUID();
+    assertRunApplied(b.account(), enough, "start", start(b, RunKind.CHALLENGE));
+    assertRunApplied(b.account(), enough, "tracking", tracking(true));
+    assertRunApplied(
+        b.account(),
+        enough,
+        "report",
+        report(
+            true,
+            new FixedTimeDistanceMeasurement(
+                FIXED_MS, goal, reachedAt, reachedAt.plusSeconds(10), "009-1")));
+    assertRunApplied(b.account(), enough, "judgement", claim);
   }
 
   @Test
@@ -785,6 +788,12 @@ class StageSyncIntegrationTest extends StageApiTestSupport {
   /** 측정(3km/20분)만 있는 계정의 즉시 목표 변경 여정(FR-042). 해 본 적 없는 고정값이라 × 0.9·÷ 0.9로 1단계를 잡고 최종 목표는 비운다. */
   private static StageLadderCreate goalChange(
       Bootstrap b, StageLadderCreate.AppliedProfileGoal profile) {
+    return goalChange(b, profile, 0.9);
+  }
+
+  /** {@code ratio}가 1.0이면 해 본 적 있는 고정값으로 보고 VDOT 환산값을 그대로 1단계로 쓴다(FR-042). */
+  private static StageLadderCreate goalChange(
+      Bootstrap b, StageLadderCreate.AppliedProfileGoal profile, double ratio) {
     double vdot = Vdot.of(3000, 1_200_000);
     boolean duration = profile.axis() == Axis.DURATION;
     JourneyKind kind = duration ? JourneyKind.EXTEND : JourneyKind.REDUCE;
@@ -795,7 +804,7 @@ class StageSyncIntegrationTest extends StageApiTestSupport {
             ? new Goal(
                 Axis.DURATION,
                 fixedMs,
-                JourneyLadder.floorTo(Vdot.distanceFor(vdot, fixedMs) * 0.9, 10),
+                JourneyLadder.floorTo(Vdot.distanceFor(vdot, fixedMs) * ratio, 10),
                 null,
                 null,
                 null)
@@ -803,7 +812,7 @@ class StageSyncIntegrationTest extends StageApiTestSupport {
                 Axis.DISTANCE,
                 null,
                 fixedMeters,
-                (long) JourneyLadder.ceilTo(Vdot.durationFor(vdot, fixedMeters) / 0.9, 1000),
+                (long) JourneyLadder.ceilTo(Vdot.durationFor(vdot, fixedMeters) / ratio, 1000),
                 null,
                 null);
     double center =
