@@ -1,5 +1,6 @@
 package com.learnrun.feedback.weekly.notify;
 
+import com.learnrun.feedback.weekly.WeeklyClockConfig;
 import com.learnrun.feedback.weekly.WeeklyReportProperties;
 import com.learnrun.feedback.weekly.application.WeeklyNotifyState;
 import com.learnrun.friends.push.PushDeviceService;
@@ -17,6 +18,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.lang.Nullable;
@@ -61,7 +63,7 @@ public class WeeklyReportNotifier {
       TransactionTemplate transaction,
       PushDeviceService devices,
       WeeklyReportPushPublisher publisher,
-      Clock clock) {
+      @Qualifier(WeeklyClockConfig.WEEKLY_CLOCK) Clock clock) {
     this.properties = properties;
     this.jdbc = jdbc;
     this.transaction = transaction;

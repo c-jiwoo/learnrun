@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 측정 run | `POST /me/runs:sync` | `Run`, `RunStart`, `GoalSnapshot(kind=ASSESSMENT)` |
 | 측정 결과 | `POST /me/foundation:sync` | `MeasurementResult` |
-| 사다리 추천·예약 | `POST /me/foundation:sync` | `LadderReservation` |
+| 여정 추천 | `POST /me/foundation:sync` | `LadderReservation` |
 | 첫 스테이지 | `POST /me/foundation:sync` | `StageState` |
 | 복원 | `GET /me/foundation`, `GET /me/runs` | `FoundationState`, `RunPage` |
 
@@ -22,8 +22,8 @@
 | `EXERTION_MISMATCH` | 유효인데 체감 강도가 없거나, 무효인데 체감 강도가 있음 |
 | `INVALID_REASON_MISMATCH` | 유효인데 사유가 있거나, 무효인데 사유가 없거나 알 수 없는 코드 |
 | `FIRST_AFTER_STAGE` | `StageState`가 있는데 `type=FIRST` |
-| `KEEP_NOT_ALLOWED` | 첫 측정 예약에 `choice=KEEP` |
-| `RESERVATION_TRANSITION_INVALID` | data-model §3에 없는 상태 전이 |
+| `KEEP_NOT_ALLOWED` | (2026-11-06 스테이지 규칙 개편으로 삭제) `KEEP` 선택이 없어져 쓰지 않는다. `choice=KEEP`이 오면 `RESERVATION_TRANSITION_INVALID` |
+| `RESERVATION_TRANSITION_INVALID` | data-model §3에 없는 상태 전이(`RESERVED`·`KEPT` 포함) |
 | `INVALID_MEASUREMENT_RESERVATION` | 무효 측정을 참조하는 예약 |
 
 이 코드는 001 openapi의 자유 형식 `details`에 담기며 스키마 변경이 아니다. 무효 사유 문자열 값은 research R6의 코드다.

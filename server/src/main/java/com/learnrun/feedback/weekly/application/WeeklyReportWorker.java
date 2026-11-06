@@ -10,6 +10,7 @@ import com.learnrun.feedback.port.ProviderOutcome.FailureKind;
 import com.learnrun.feedback.port.ProviderRequest;
 import com.learnrun.feedback.port.RenderedPrompt;
 import com.learnrun.feedback.prompt.PromptTemplateRegistry;
+import com.learnrun.feedback.weekly.WeeklyClockConfig;
 import com.learnrun.feedback.weekly.WeeklyReportProperties;
 import com.learnrun.feedback.weekly.input.WeeklyInputItemsFile;
 import com.learnrun.feedback.weekly.input.WeeklyPlanReader;
@@ -116,7 +117,7 @@ public class WeeklyReportWorker {
       WeeklyInputItemsFile items,
       CoachRules coachRules,
       ChangeLogService changeLog,
-      Clock clock) {
+      @Qualifier(WeeklyClockConfig.WEEKLY_CLOCK) Clock clock) {
     this.properties = properties;
     this.jdbc = jdbc;
     this.transaction = transaction;

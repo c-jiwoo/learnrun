@@ -108,9 +108,11 @@
 
 001 RunRecord·start snapshot·report·judgement 값을 그대로 담는다. 추가 계산 없이 다음만 조합한다.
 
-- `startConditions`: 당시 축·현재 스테이지·선택 스테이지·도전 대상·목표(001 snapshot). 현재 stage로 바꾸지 않는다.
+- `startConditions`: 당시 축·여정(`journeyId`·`journeyKind`, 001 계약 1.6.0)·현재 스테이지·선택 스테이지·도전 대상·목표(001 snapshot). 스테이지 번호는 그 여정 안 번호라 화면에 여정 종류와 함께 보인다. 현재 stage로 바꾸지 않는다.
 - `distance`, `elapsedMs`, `movingMs`, `averagePace?`, `splits`(1km·잔여), `stepCount?`, `cadence?`(RunCadenceSummary, 없으면 "측정 안 됨"), `calories: {kcal?, weightSource}`("추정" 표시).
-- `durationAxis?`: 이어 달리는 시간 축이면 `{movingMs, maxContinuousMovingMs?, durationGoalAchieved?}`. 과거 null은 "정보 없음".
+- `durationAxis?`: 시간 고정(늘리기·버티기 여정, 1.6.0 전 `DURATION` 축)이면 `{movingMs, maxContinuousMovingMs?, durationGoalAchieved?}`. 과거 null은 "정보 없음".
+- `fixedTimeDistance?`: (1.6.0) 늘리기 여정이면 `CALCULATING`(report 없음) / `MEASURED(distanceMeters, targetDistanceMeters)` / `INCOMPLETE`(report 있고 행 없음 = 고정 시간 미달). 001 `FixedTimeDistanceMeasurement`를 읽기만 한다.
+- `holdDistance?`: (1.6.0) 버티기 여정 거리 고정이면 `maxContinuousDistanceMeters`.
 - `inRangeTimeRatio?`("목표 페이스를 지킨 시간"), `passed?`, `judgementStatus`, `promotionApplied`, `perceivedExertion?`.
 - `verdict?`: 7.1과 같은 규칙으로 고른 판정. 상세 머리 배지와 판정 카드의 "판정" 줄에 쓴다.
 - 승급 줄: 004 판정과 섞지 않고 `promotionApplied`를 따로 보인다. 기록 도전은 "승급함"·"승급 안 함"(004 판정 `PENDING`이면 줄 없음), 그 밖의 run은 "승급 대상 아님"이다.
@@ -137,8 +139,8 @@
 
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
-| seriesKey | `{axis, metric, targetDistanceMeters?, configuration?}` | 같은 key끼리만 선 연결 |
-| metric | `ASSESSMENT_SUSTAINED` / `CHALLENGE_MOVING` / `DISTANCE` / `RECORD_ACTUAL` / `RECORD_ESTIMATE` | RECORD_ESTIMATE는 선 없이 점만 |
+| seriesKey | `{axis, metric, targetDistanceMeters?, fixedDurationMs?, configuration?}` | 같은 key끼리만 선 연결. (1.6.0) `fixedDurationMs`는 `FIXED_TIME_DISTANCE`의 고정 시간 |
+| metric | `ASSESSMENT_SUSTAINED` / `CHALLENGE_MOVING` / `FIXED_TIME_DISTANCE` / `DISTANCE` / `RECORD_ACTUAL` / `RECORD_ESTIMATE` | RECORD_ESTIMATE는 선 없이 점만. (1.6.0) `FIXED_TIME_DISTANCE`는 늘리기 여정의 고정 시간 안 거리(m), `DISTANCE`는 새 스테이지 규칙 전 버전의 달리는 거리 축 기록에만(`ruleVersion`으로 판단). 코드 값 `RECORD_*`는 이름만 남기고 거리 고정 축을 뜻한다 |
 | sourceRunId, measurementId? | Id, Id? | 원본 참조 |
 | at | Instant | 시작 시각 |
 | localDate, zoneId | LocalDate?, ZoneId? | 시작 당시 snapshot의 날짜·시간대. 성장 그래프와 점 상세에서 현재 기기 시간대나 UTC 날짜로 바꾸지 않는다. 표시 근거가 없으면 정보 없음으로 둔다. |
@@ -147,15 +149,17 @@
 | judgementState | `PENDING`("판정 중") / `PASSED` / `FAILED` / `NOT_APPLICABLE` | 001 judgement 그대로. 화면에서 `NOT_APPLICABLE`은 판정 문구 없이 승급 줄만 "승급 대상 아님"으로 보인다(DEC-011-10) |
 | isFirstValid, isLatestValid | Boolean, Boolean | 계열 안 최초·최근 유효 측정 |
 | ladderId, stageNumbers | Id?, `{current, selected, challenge}`? | 당시 snapshot |
+| journeyId, journeyKind | Id?, `EXTEND` / `REDUCE` / `HOLD`? | (1.6.0) 당시 snapshot. 1.6.0 전 run은 null |
+| ruleVersion | String? | (1.6.0) run 시작 조건·측정 결과에 저장된 스테이지 규칙 버전. 거리 축 기록이 새 거리 고정인지 이전 달리는 거리인지 가르는 데만 쓴다. 없으면 이전 버전으로 본다 |
 | estimateSourceDistanceMeters | Meters? | RECORD_ESTIMATE일 때 측정 거리. 값(`value`)은 001 계약 1.1.0 `MeasurementResult.estimatedTargetTimeMs`(003 저장)를 그대로 쓰고, null이면 점을 만들지 않는다 |
 
 계열 구성 규칙:
 
-- 이어 달리는 시간: `ASSESSMENT_SUSTAINED`는 configuration(`WALK_RUN`/`COMFORTABLE`)별로 따로, `CHALLENGE_MOVING`은 별도 영역.
-- 달리는 거리: 측정·도전 모두 `DISTANCE` 한 계열. 체중 기록은 별도 추이로 다룬다.
-- 기록 줄이기: targetDistance별 `RECORD_ACTUAL` 계열과 `RECORD_ESTIMATE` 점.
-- 무효 측정·기록 유지는 점을 만들지 않는다. 축·목표 거리가 바뀌면 key가 달라져 이전 계열이 따로 남는다.
-- 사다리 교체 표시는 001 `LadderReplacementHistory`(`appliedWeek`, `newStartStageNumber`)를 같은 화면의 이력 목록으로 붙인다.
+- 시간 고정(`DURATION`): `ASSESSMENT_SUSTAINED`는 configuration(`WALK_RUN`/`COMFORTABLE`)별로 따로, `CHALLENGE_MOVING`은 별도 영역. (1.6.0) 늘리기 여정 기록 도전은 fixedDuration별 `FIXED_TIME_DISTANCE` 계열을 더하고 값은 001 `FixedTimeDistanceMeasurement.distanceMeters`를 그대로 쓴다. 행이 없으면 report 유무에 따라 `CALCULATING`·`INCOMPLETE`다.
+- 거리 고정(`ruleVersion`이 새 스테이지 규칙 버전(`stage-2.0.0`) 이상인 `DISTANCE` run·측정과 1.6.0 전 `RECORD` run): targetDistance별 `RECORD_ACTUAL` 계열과 `RECORD_ESTIMATE` 점.
+- 이전 달리는 거리 축(`ruleVersion`이 새 스테이지 규칙 버전보다 낮거나 없는 `DISTANCE` run·측정): 측정·도전 모두 `DISTANCE` 한 계열로 이전 축 추이에 남긴다. 날짜나 `journeyId` 유무로 가르지 않는다(2026-11-06 사용자 결정). 체중 기록은 별도 추이로 다룬다.
+- 무효 측정·기록 유지는 점을 만들지 않는다. 축·고정값·목표 거리가 바뀌면 key가 달라져 이전 계열이 따로 남는다.
+- 여정 전환 표시는 001 `LadderReplacementHistory`(spec 이름 여정 전환 이력: `appliedWeek`, `reason`, `newJourneyKind`, `newStartStageNumber`)를 같은 화면의 이력 목록으로 붙인다. 1.6.0부터 새 여정은 스테이지 1에서 시작하므로 번호를 이어 붙여 보이지 않고 여정 종류와 함께 보인다.
 
 ### 7.5 누적 거리 — CumulativeDistanceCard
 
@@ -185,16 +189,17 @@
 | consentTextVersion, consentAgreedAt | String, Instant | 적용 동의. |
 | sequenceIndex | Int | 같은 pseudonymKey 안 시작 순번(0부터). |
 | dayOfWeek, startHourLocal, daysSincePrevious | Int, Int, Int? | 날짜 대신 쓰는 상대 정보. |
-| startConditions | JSONB | kind, axis, currentStage, selectedStage, challengeStage?, goal, targetPace?, checkIn `{pain, painAreas, fatigue}`?(001 계약 1.1.0 `painAreas`) |
+| startConditions | JSONB | kind, axis, journeyKind?(1.6.0, `EXTEND`/`REDUCE`/`HOLD`), journeyRefKey?, currentStage, selectedStage, challengeStage?, goal, targetPace?, checkIn `{pain, painAreas, fatigue}`?(001 계약 1.1.0 `painAreas`). 측정과 1.6.0 전 run은 journey 값이 null |
+| journeyRefKey | Id? | `startConditions` 안 여정 구분 키. 같은 pseudonymKey 안에서 원본 여정마다 무작위 UUID 하나를 만들고 `PseudonymJourneyLink`에만 대응을 남긴다. 원본 journeyId와 계산 관계 없음(`sourceRefKey`와 같은 방식) |
 | outcome | JSONB | inRangeTimeRatio?, passed?, judgementStatus, promotionApplied, perceivedExertion?, distanceMeters, movingMs, splitPaces, gapSplitPaces, cadence `{avg, early, late}`?, heartRate `{avg, max, drift}`? |
 | signals | JSONB | fatigue `[{kind, causes, evidence, spoken}]`, voice `[{phraseKey, triggerKind?}]`, fatigueEvaluation?(평가 여부·미평가 사유·케이던스/GAP 가용 여부·심박 기준·드리프트·과강도 합계, 원본 시각 제외) |
 | recommendation | JSONB? | `{kind, userChoice?}`(009 FR-021 응답). 실제 다음 선택이 아님. |
 | environment | JSONB | weather `[{windSpeedMps, windDirectionDegrees}]`(시각 없이 순서만) |
-| nextRun | JSONB? | `{sourceRefKey, kind, currentStage, selectedStage, goal, inRangeTimeRatio?, passed?, perceivedExertion?}`. 연결 불가면 null. |
+| nextRun | JSONB? | `{sourceRefKey, kind, journeyKind?, journeyRefKey?, currentStage, selectedStage, goal, inRangeTimeRatio?, passed?, perceivedExertion?}`. 연결 불가면 null. |
 | supplementedAt | JSONB | 영역별(`start`, `tracking`, `report`, `judgement`, `heartRate`) 마지막 보충 시각. |
 | createdAt, updatedAt, expiresAt | Instant | expiresAt = createdAt + 2년. 보충으로 바꾸지 않는다. |
 
-- 금지 필드: userId, runId, 원본 사다리 식별자, 닉네임, 좌표·경로 점, 연락처, 사진, 원본 러닝의 절대 날짜·시각. DTO·테이블에 필드 자체가 없다. FR-039의 동의·생성·갱신·보충·만료 관리 시각은 보존한다.
+- 금지 필드: userId, runId, 원본 사다리 식별자, 원본 여정 식별자(journeyId), 닉네임, 좌표·경로 점, 연락처, 사진, 원본 러닝의 절대 날짜·시각. DTO·테이블에 필드 자체가 없다. FR-039의 동의·생성·갱신·보충·만료 관리 시각은 보존한다.
 - 상태 전이: `없음 → ACTIVE`(생성) → 보충은 같은 행 update → `DELETED`(행 삭제: 철회·만료·탈퇴). 삭제 뒤 같은 run 이벤트가 와도 현재 동의·계정 상태와 보관 만료 표식으로 재생성을 막는다.
 - 다음 러닝 연결: 같은 pseudonymKey 안에서 `sequenceIndex` 다음 기록. 삽입·삭제 때 앞 기록의 `nextRun`을 다시 계산한다. 다른 pseudonymKey(재동의 전후)와는 잇지 않는다.
 
@@ -203,6 +208,8 @@
 `PseudonymLink`: `id`, `userId`, `trainingConsentId`(unique), `pseudonymKey`(unique), `createdAt`, `revokedAt?`, `purgeDueAt?`. 철회 반영 때 `revokedAt`, `purgeDueAt = 반영 시각 + 24h`. 탈퇴는 `purgeDueAt = min(기존, 001 purgeAt)`.
 
 `PseudonymRunLink`: `runId`(unique), `pseudonymLinkId`, `sourceRefKey`(unique), `runStartedAt`. 다음 기록 연결 계산에만 쓰인다.
+
+`PseudonymJourneyLink`(1.6.0): `pseudonymLinkId`, `journeyId`, `journeyRefKey`(unique), `createdAt`. (`pseudonymLinkId`, `journeyId`) unique라 같은 가명 키 안에서 같은 여정은 같은 키를 쓰고, 재동의로 가명 키가 바뀌면 새 키를 만든다. 철회·탈퇴·만료 삭제 때 `PseudonymRunLink`와 같이 지운다.
 
 `TrainingJob`: `id`, `runId`, `reason: RUN_SECTION_APPLIED / CONSENT_WITHDRAWN / ACCOUNT_DELETION / RETENTION_EXPIRED`, `enqueuedAt`, `attempts`, `lastError?`. 처리 성공 시 삭제.
 
@@ -223,7 +230,8 @@
 | AI 피드백 상태·문장 | 010 | 상세 표시, 재요청 없음 |
 | 누적 XP·연속 기록·run별 적립 | 012 | 상단·상세 표시 |
 | HC 체중 원본 | 013 | `WeightRecordRepository`로 저장 |
-| 예상 기록 `MeasurementResult.estimatedTargetTimeMs` | 003(001 계약 1.1.0 필드) | 기록 줄이기 예상 점. 다시 계산하지 않음(research §8) |
+| 예상 기록 `MeasurementResult.estimatedTargetTimeMs` | 003(001 계약 1.1.0 필드) | 거리 고정 예상 점. 다시 계산하지 않음(research §8) |
+| 고정 시간 안 거리 `FixedTimeDistanceMeasurement` | 009(001 계약 1.6.0 필드) | 늘리기 여정 성장 점·상세. 다시 계산하지 않음 |
 | 완료 이벤트 `RunCompleted(runId, origin)` | 001 | 이정표 생성(`LOCAL_FINISH`·`WATCH_TRANSFER`), 복원 열람 표시(`SYNC_RESTORE`) |
 | 서버 `RunAreaApplied`, `ConsentWithdrawn`, `AccountDeletionRequested` `ApplicationEvent` | 001 | 학습용 기록 작업 등록, 철회·삭제 기한 설정 |
 | 체크인 통증·피로(`start.checkIn`) | 005 | 학습용 기록 `startConditions.checkIn` |

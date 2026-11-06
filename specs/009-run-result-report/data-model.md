@@ -1,6 +1,6 @@
 # 009 데이터 모델
 
-001 [data-model.md](../001-foundation/data-model.md)의 `RunRecord` report 영역(`perceivedExertion`, `inRangeTimeRatio`, `passed`, `recommendation`과 계약 1.1.0의 `splitPaceCv`, `improvement`, `gapSource`, `elevationProfile`), `CalorieEstimate`, `TargetDistanceMeasurement`, `RunStartSnapshot / Judgement`를 다시 정의하지 않고 009가 채우는 규칙과 추가 항목만 적는다. `?`는 null 허용이다.
+001 [data-model.md](../001-foundation/data-model.md)의 `RunRecord` report 영역(`perceivedExertion`, `inRangeTimeRatio`, `passed`, `recommendation`과 계약 1.1.0의 `splitPaceCv`, `improvement`, `gapSource`, `elevationProfile`), `CalorieEstimate`, `TargetDistanceMeasurement`, 계약 1.6.0의 `FixedTimeDistanceMeasurement`, `RunStartSnapshot / Judgement`를 다시 정의하지 않고 009가 채우는 규칙과 추가 항목만 적는다. `?`는 null 허용이다.
 
 ## 1. 결과 리포트 — Report
 
@@ -14,12 +14,13 @@
 | `improvement` (1.1.0) | 아래 `Improvement`. 항상 하나. |
 | `gapSource` (1.1.0) | `DEM` / `DEVICE` / `NONE`. 종료 처리에서 확정한 `gapSplits`의 고도 출처([contracts/gap-elevation.md](contracts/gap-elevation.md)). |
 | `elevationProfile?` (1.1.0) | 아래 2절 `ElevationProfile`. DEM 조회가 실패하면 null. |
-| `passed?` | 일반: `ratio ≥ 0.70`. RECORD 축 `CHALLENGE`: 위 조건 + `TargetDistanceMeasurement` 존재 + `movingMs ≤ challengeGoal.targetTimeMs`. 비율이 null이면 null. |
+| `passed?` | 공통(기록 유지·기록 도전 같음, FR-003): 006 `completed=true` + `ratio ≥ 0.70` + 깊이 가드 통과(판정 구간 5분 이동 평균이 느린 쪽 경계 + 30초/km보다 느린 적 없음). 비율이 null이면 null. 여정별로 더하는 조건(2026-11-06): 줄이기 여정 `REDUCE`(1.6.0 전 `RECORD` 기록 포함): `TargetDistanceMeasurement` 존재 + 그 러닝 목표(`goalSnapshot.goal`)에 `targetTimeMs`가 있으면 `movingMs ≤ targetTimeMs`(FR-035. 기록 유지도 2026-11-05부터 같은 조건이라 `challengeGoal`이 아니라 그 러닝 목표를 본다). 늘리기 여정 `EXTEND`: `FixedTimeDistanceMeasurement` 존재 + `distanceMeters ≥ goalSnapshot.goal.distanceMeters`(FR-043). 버티기 여정 `HOLD`: 공통 조건만. |
 | `perceivedExertion?` | 1~5. 결과 화면·011에서 바꿀 수 있다. 무효 측정은 항상 null. |
 | `calories` | `MetCalorieEstimator` 결과, `metVersion = met-1.0.0`. 이동 시간 0이면 null. |
-| `targetDistanceMeasurement` | RECORD 축 기록(측정 포함)에서 목표 거리를 채웠을 때만. |
-| `recommendation` | `kind` = `MAINTENANCE` / `CHALLENGE` / `NONE`. `reason` = 억제 사유 코드를 `,`로 이은 문자열(`FATIGUE_SIGNAL`, `RPE_HIGH`, `CHECKIN_FATIGUE_HIGH`, `BELOW_THRESHOLD`, `NOT_CHALLENGE`) 또는 null. `userChoice` = `ACKNOWLEDGED` 또는 null. `chosenAt`은 `userChoice`와 함께 채운다. |
-| `ruleVersion` | `report-1.0.0`. |
+| `targetDistanceMeasurement` | 거리 고정 기록(줄이기 여정·거리 고정 측정, 1.6.0 전 `RECORD` 축 포함)에서 목표 거리를 채웠을 때만. |
+| `fixedTimeDistanceMeasurement` (1.6.0) | 늘리기 여정 기록에서 이동 시간이 고정 시간에 닿았을 때만(FR-042). 출발부터 그 시점까지 거리, 측정에서는 만들지 않는다. 종료 처리에서 한 번만 쓰고 다시 계산하지 않는다. |
+| `recommendation` | `kind` = `MAINTENANCE` / `CHALLENGE` / `NONE`. `reason` = 억제 사유 코드를 `,`로 이은 문자열(`FATIGUE_SIGNAL`, `RPE_HIGH`, `CHECKIN_FATIGUE_HIGH`, `BELOW_THRESHOLD`, `NOT_CHALLENGE`) 또는 null. `userChoice` = `ACKNOWLEDGED` 또는 null. `chosenAt`은 `userChoice`와 함께 채운다. (1.6.0) `levelGuidance?` = 결과 수준 안내(FR-044) `{kind: CAN_CLEAR_HIGHER / TRY_AGAIN, stageNumber?}`. 004 `ResultLevelGuide`(kind·levelStageNumber)를 그대로 옮기며 `NONE`이면 null이다. 다음 러닝 추천과 같은 자리라 이 필드에 둔다. 있으면 `kind=CHALLENGE`, `reason=null`이고 화면은 추천 문구 대신 이 안내를 보인다. 억제 사유가 하나라도 있으면 null이고 기존 규칙대로 `MAINTENANCE`다. `CAN_CLEAR_HIGHER`의 `stageNumber`는 같은 여정 안 번호이고 현재 스테이지(승급했으면 새 현재)보다 커야 한다. `TRY_AGAIN`은 기록 도전 실패에만 쓰고 `stageNumber=null`이다. |
+| `ruleVersion` | `report-1.0.0`. 2026-11-06 판정 규칙(FR-042~FR-044)을 반영할 때 올린다. 이전 버전 기록은 다시 판정하지 않는다. |
 
 ### 009 기기 보조값 (ReportDetail)
 
@@ -31,7 +32,8 @@
 | `judgementSkippedReason?` | `NO_TARGET_PACE` / `TOO_SHORT` / `NO_VALID_TIME` | 비율이 null인 이유. `TOO_SHORT`는 사용자가 "보관"했거나 답하지 않은 짧은 기록이다. "버리기"한 기록은 행 자체가 없다(5절). |
 | `inRangeMs`, `judgedMs` | Long?, Long? | 비율의 분자·분모. 손계산 검증용. |
 | `fastOutMs`, `slowOutMs` | Long?, Long? | 범위보다 빠른·느린 시간. 고칠 점 선택에 쓴다. |
-| `durationGoalAchieved?` | Boolean | DURATION 축에서 006 값을 복사해 화면에 따로 보인다(FR-007). |
+| `durationGoalAchieved?` | Boolean | 시간 고정(늘리기·버티기 여정, 1.6.0 전 `DURATION` 축)에서 006 값을 복사해 화면에 따로 보인다(FR-007). |
+| `levelBasis?` | `{kind: CONTINUOUS_TIME / CONTINUOUS_DISTANCE / FIXED_TIME_DISTANCE / TARGET_DISTANCE_TIME, value: Double}` | (1.6.0) 결과 수준 안내 계산에 쓴 값(FR-044, 004 `ResultLevelGuide.basisValue` 복사). 손계산 검증용. 버티기 시간·거리, 늘리기 고정 시간 안 거리, 줄이기 목표 거리 실측 기록 순. |
 | `finalizedAt` | Instant | 비율·통과·실측 기록을 쓴 시각. |
 | `recommendationClosedAt?` | Instant | 결과 화면을 떠나 추천을 확정한 시각. |
 
@@ -48,11 +50,11 @@
 ```text
 (없음) ──종료 처리──▶ FINALIZED ──화면 이탈──▶ FINALIZED + recommendationClosedAt
                 │
-                └─ RECORD 기록 도전·데이터 수신 전 ─▶ (report 없음, 004 judgement=PENDING) ──수신 완료──▶ FINALIZED
+                └─ "워치만" 기록·데이터 수신 전 ─▶ (report 없음, 004 judgement=PENDING) ──수신 완료──▶ FINALIZED
 ```
 
-- FINALIZED 뒤 `inRangeTimeRatio`, `splitPaceCv`, `passed`, `targetDistanceMeasurement`, `calories`, `gapSource`, `improvement`, `elevationProfile`과 tracking의 확정 `gapSplits`는 바꾸지 않는다. 서버는 바꾸려는 mutation을 001 계약대로 409 `INVALID_TRANSITION`(reason `REPORT_FINALIZED`)으로 거절한다. 비율과 통과가 서로 어긋나는 report는 422 `INVALID_TRANSITION`(reason `REPORT_INCONSISTENT`)이다.
-- `perceivedExertion`은 언제든 바꿀 수 있다. `recommendation.kind`·`reason`은 `recommendationClosedAt` 전까지만 다시 계산한다. `userChoice`는 닫힌 뒤에도 011에서 바꾸지 않는다.
+- FINALIZED 뒤 `inRangeTimeRatio`, `splitPaceCv`, `passed`, `targetDistanceMeasurement`, `fixedTimeDistanceMeasurement`(1.6.0), `calories`, `gapSource`, `improvement`, `elevationProfile`과 tracking의 확정 `gapSplits`는 바꾸지 않는다. 서버는 바꾸려는 mutation을 001 계약대로 409 `INVALID_TRANSITION`(reason `REPORT_FINALIZED`)으로 거절한다. 비율과 통과가 서로 어긋나는 report는 422 `INVALID_TRANSITION`(reason `REPORT_INCONSISTENT`)이다. (1.6.0) 서버는 시작 조건의 `journeyKind`로 여정별 조건도 맞춰 본다. `EXTEND`인데 `passed=true`이면서 `fixedTimeDistanceMeasurement`가 없거나 거리가 목표 거리보다 짧은 report, `fixedTimeDistanceMeasurement.fixedDurationMs`가 목표 `durationMs`와 다른 report, `EXTEND`가 아닌데 `fixedTimeDistanceMeasurement`가 있는 report는 같은 422다. `REDUCE`의 `targetDistanceMeasurement`도 같은 방식으로 맞춰 본다.
+- `perceivedExertion`은 언제든 바꿀 수 있다. `recommendation.kind`·`reason`·`levelGuidance`는 `recommendationClosedAt` 전까지만 다시 계산한다. `userChoice`는 닫힌 뒤에도 011에서 바꾸지 않는다.
 
 ## 2. 지표 그래프 데이터 — ChartData
 
@@ -132,9 +134,9 @@ DEM 조회가 실패하면 행이 없고 고도 그래프는 "없음"이다.
 
 ## 6. 001과의 관계
 
-- 읽기: 시작 조건(`targetPace`, `axis`, `challengeGoal`, `weightKg`), tracking 영역 전체, 체크인, 004 `judgement`.
+- 읽기: 시작 조건(`targetPace`, `axis`, `journeyId`·`journeyKind`(1.6.0), `goalSnapshot.goal`, `challengeGoal`, `weightKg`), tracking 영역 전체, 체크인, 004 `judgement`. 결과 수준 안내(FR-044)는 004 `ResultLevelRule.evaluate`가 계산한 `ResultLevelGuide`를 받아 억제 조건만 거쳐 쓴다. 009는 스테이지 목표 목록과 비교해 결과 수준을 다시 계산하지 않는다.
 - 구간: tracking의 `pauses`, `segments`(`STOPPED_EXCLUDED`·`SIGNAL_LOST`·`APP_GAP`·`HEADWIND`). 멈춤·끊김·맞바람은 006이 기록하고 009는 읽기만 한다.
-- 쓰기: report 영역, `CalorieEstimate`, `TargetDistanceMeasurement`, `run_upload_holds`(해제·버리기. 만들기는 006 종료 저장). `RunRepository.supplementReport`로 쓰고 영역 revision은 001 규칙을 따른다. tracking의 확정 `gapSplits`는 종료 처리에서 한 번만 쓴다(유일한 writer, [contracts/gap-elevation.md](contracts/gap-elevation.md)).
+- 쓰기: report 영역, `CalorieEstimate`, `TargetDistanceMeasurement`, `FixedTimeDistanceMeasurement`(1.6.0), `run_upload_holds`(해제·버리기. 만들기는 006 종료 저장). `RunRepository.supplementReport`로 쓰고 영역 revision은 001 규칙을 따른다. tracking의 확정 `gapSplits`는 종료 처리에서 한 번만 쓴다(유일한 writer, [contracts/gap-elevation.md](contracts/gap-elevation.md)).
 - 008의 `FatigueEvaluation`(`tracking.fatigueEvaluation`)는 읽기만 하고 다시 계산하지 않는다. `FatigueEvaluation`은 종료 처리에서 008 `FatigueFinalizer.finish(runId)`를 불러 얻는다.
 
 ### 실제 화면의 표시 보정

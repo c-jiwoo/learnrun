@@ -142,7 +142,8 @@ learnrun:
       worker:
         lease: 120s
         poll-interval: 5s
-      # 수동 검증용 고정 시각(예: 2026-11-09T03:05:00+09:00). local·test 프로필에서만 쓰고 그 밖에는 무시한다.
+      # 수동 검증용 시작 시각(예: 2026-11-09T03:05:00+09:00). 주간 scheduler·worker·notifier 시계만 서버가 뜬 순간 이 시각으로 옮기고
+      # 그 뒤로는 실제 시간만큼 흐른다(WeeklyClockConfig). local·test 프로필에서만 쓰고 그 밖에는 무시한다.
       # clock-override:
   # 014 친구(specs/014-friends research R2·R4·R5·R7·R12). 숫자는 모두 초안 값이다.
   friends:

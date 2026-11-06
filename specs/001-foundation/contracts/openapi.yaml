@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Learn Run 001 공통 API
-  version: 1.5.0
+  version: 1.6.0
   description: >-
     FOUNDATION 계약. 업무 검증은 ../data-model.md를 함께 따른다. JSON camelCase,
     UTC RFC3339, UUID. me 경로는 JWT subject 계정에만 접근한다. 로컬 외에는 TLS 필수.
@@ -39,6 +39,16 @@ info:
     1.5.0(2026-11-05, 018)은 UserProfile에 선택 필드 weeklyReportNotificationReceive("주간 리포트 알림")를
     더한 minor 개정이다. 1.4.0 클라이언트가 PATCH에 넣지 않으면 서버 값을 유지한다. profile 필드라 run
     contractVersion은 바꾸지 않는다.
+    1.6.0(2026-11-06, 스테이지 규칙 개편, 004의 여정 규칙)은 스테이지 축을 DURATION(시간 고정)·DISTANCE(거리 고정)
+    두 개로 줄이고 여정을 더한 개정이다. 선택 필드 Journey·JourneyKind, StageState·RunStart의 journeyId·journeyKind,
+    Tracking.maxContinuousDistanceMeters, Report.fixedTimeDistanceMeasurement, Recommendation.levelGuidance,
+    LadderReservation.appliedJourneyId·journeyKind, LadderHistory의 journey 필드와 reason NEXT_JOURNEY,
+    FoundationState·FoundationMutation.journeys를 더했다. 스테이지 번호는 여정마다 1~30이고 새 여정은 항상 1에서 시작한다.
+    StageAxis RECORD, LadderReservation choice EASIER·KEEP, status RESERVED·KEPT, boundary NEXT_STAGE_RUN은
+    이전 기록을 읽기 위해 enum에 남기지만 새로 쓰지 않는다. 1.6.0 서버는 새 행에 이 값을 쓰면 422 INVALID_TRANSITION이다.
+    Axis(프로필 목표 종류)는 바꾸지 않는다. 1.6.0 서버와 앱은 같이 배포하고 서버만 먼저 올려 두는 기간은 없다.
+    서버는 배포 첫날부터 위 값을 새 행에서 거절하고, 1.5.0 앱 요청을 위한 예외는 두지 않는다. 이전 규칙으로 스테이지가
+    있던 테스트 계정은 다음 조회 때 004 FR-043으로 첫 여정을 만든다.
 servers:
   - url: https://learn-run.run/api/v1
     description: 개발 서버(EC2)
@@ -274,7 +284,8 @@ components:
     Id: {type: string, format: uuid}
     Instant: {type: string, format: date-time}
     Axis: {type: string, enum: [DURATION, DISTANCE, RECORD, WEIGHT]}
-    StageAxis: {type: string, enum: [DURATION, DISTANCE, RECORD], description: 달리기 스테이지에서 쓰는 축. 프로필 WEIGHT 목표는 프로필과 체중 기록에 남기고 스테이지에서는 목표 없는 DURATION으로 해석한다(appliedProfileGoal도 DURATION·goal null).}
+    StageAxis: {type: string, enum: [DURATION, DISTANCE, RECORD], description: '스테이지·여정에서 쓰는 축. 1.6.0부터 DURATION(시간 고정)·DISTANCE(거리 고정)만 새로 쓴다. 프로필 DURATION X분 → DURATION X분, DISTANCE Xkm → DISTANCE Xkm, RECORD Xkm Y분 → DISTANCE Xkm + targetTimeMs Y, WEIGHT → DURATION 30분으로 바꾸고, 값이 없으면 DURATION 30분·DISTANCE 5km다. RECORD는 1.6.0 전 기록을 읽기 위해 남기며 DISTANCE + 목표 기록으로 읽는다.'}
+    JourneyKind: {type: string, enum: [EXTEND, REDUCE, HOLD], description: '1.6.0. 여정 종류. EXTEND 늘리기(DURATION), REDUCE 줄이기(DISTANCE), HOLD 버티기(쉬지 않고 고정값 채우기, 두 축 모두).'}
     Error:
       type: object
       required: [error]
@@ -427,7 +438,9 @@ components:
       description: >-
         축에 맞는 필드만 채운다. 1.1.0부터 RECORD는 distanceMeters만 필수이고 targetTimeMs는 선택,
         WEIGHT는 targetWeightKg·periodWeeks가 각각 선택이다. DURATION·DISTANCE는 해당 값 하나를 채운다.
-        profile 목표 전체는 선택이다.
+        profile 목표 전체는 선택이다. 1.6.0부터 DURATION은 그 시간 안 목표 거리 distanceMeters를,
+        DISTANCE는 목표 기록 targetTimeMs를 선택으로 더 둘 수 있다. 스테이지 목표는 늘리기가 durationMs·distanceMeters,
+        줄이기가 distanceMeters·targetTimeMs를 모두 채우고 버티기는 고정값 하나만 채운다.
       properties:
         axis: {$ref: '#/components/schemas/Axis'}
         durationMs: {type: integer, minimum: 1}
@@ -563,6 +576,8 @@ components:
         최초 생성 뒤 불변. RECORD 목표 거리, stage run의 사다리·현재/선택 단계,
         CHALLENGE의 도전 대상·목표는 필수다. localDate는 시작 시각의 zoneId 날짜,
         belongingWeek는 해당 주 월요일. weightKg는 당시 값 또는 기본 65kg이다.
+        1.6.0부터 새 run의 axis는 DURATION·DISTANCE이고 DISTANCE면 목표 거리가 필수다. stage run은 journeyId·journeyKind도
+        필수이며 스테이지 번호는 그 여정 안 번호(1~30)다. 측정과 1.6.0 전 run은 journey 필드가 없거나 null이다.
       properties:
         kind: {type: string, enum: [ASSESSMENT, MAINTENANCE, CHALLENGE]}
         goalSnapshot: {$ref: '#/components/schemas/GoalSnapshot'}
@@ -571,6 +586,9 @@ components:
         axis: {$ref: '#/components/schemas/Axis'}
         targetDistanceMeters: {type: [number, 'null'], exclusiveMinimum: 0}
         ladderId: {type: [string, 'null'], format: uuid}
+        journeyId: {type: [string, 'null'], format: uuid, description: '1.6.0. 시작 당시 여정. 측정은 null.'}
+        journeyKind: {type: [string, 'null'], enum: [EXTEND, REDUCE, HOLD, null], description: '1.6.0. 시작 당시 여정 종류. 측정은 null.'}
+        stageRuleVersion: {type: [string, 'null'], description: '1.6.0. 시작 당시 004 스테이지 규칙 버전(예: stage-2.0.0). 1.6.0 앱이 만든 run은 측정 run도 필수, 1.6.0 전 run은 null. 011이 새 거리 고정 기록과 이전 달리는 거리 기록을 가를 때 쓴다.'}
         currentStageNumber: {type: [integer, 'null'], minimum: 1}
         selectedStageNumber: {type: [integer, 'null'], minimum: 1}
         challengeStageNumber: {type: [integer, 'null'], minimum: 1}
@@ -616,8 +634,9 @@ components:
         endedAt: {type: [string, 'null'], format: date-time}
         elapsedMs: {type: integer, minimum: 0}
         movingMs: {type: integer, minimum: 0}
-        maxContinuousMovingMs: {type: [integer, 'null'], minimum: 0}
-        durationGoalAchieved: {type: [boolean, 'null']}
+        maxContinuousMovingMs: {type: [integer, 'null'], minimum: 0, description: '1.6.0부터 시간 고정의 늘리기·버티기 여정에서 쓴다(006 FR-038).'}
+        durationGoalAchieved: {type: [boolean, 'null'], description: '1.6.0부터 시간 고정의 늘리기·버티기 여정에서 고정 시간을 한 번에 채웠는지.'}
+        maxContinuousDistanceMeters: {type: [number, 'null'], minimum: 0, description: '1.6.0. 버티기 여정 거리 고정에서 가장 긴 연속 구간의 거리. 그 밖에는 null이거나 없다.'}
         distanceMeters: {type: number, minimum: 0}
         averagePaceSecPerKm: {type: [number, 'null'], exclusiveMinimum: 0}
         routePoints: {type: array, items: {$ref: '#/components/schemas/RoutePoint'}}
@@ -769,6 +788,16 @@ components:
         reachedAt: {$ref: '#/components/schemas/Instant'}
         calculatedAt: {$ref: '#/components/schemas/Instant'}
         ruleVersion: {type: string}
+    FixedTimeDistanceMeasurement:
+      type: object
+      required: [fixedDurationMs, distanceMeters, reachedAt, calculatedAt, ruleVersion]
+      description: '1.6.0. 시간 고정 늘리기 여정에서 출발부터 이동 시간이 고정 시간에 닿은 시점까지 달린 거리. 009가 한 번만 계산한다. 닿지 못했으면 Report에 null.'
+      properties:
+        fixedDurationMs: {type: integer, minimum: 1}
+        distanceMeters: {type: number, minimum: 0}
+        reachedAt: {$ref: '#/components/schemas/Instant'}
+        calculatedAt: {$ref: '#/components/schemas/Instant'}
+        ruleVersion: {type: string}
     Recommendation:
       type: object
       required: [kind, reason, userChoice, chosenAt]
@@ -777,6 +806,15 @@ components:
         reason: {type: [string, 'null']}
         userChoice: {type: [string, 'null']}
         chosenAt: {type: [string, 'null'], format: date-time}
+        levelGuidance:
+          description: '1.6.0. 009 결과 수준 안내(009 FR-044). 있으면 결과 화면은 kind의 추천 문구 대신 이 안내를 보이고 kind는 CHALLENGE다. 없으면 null이거나 없다.'
+          anyOf:
+            - type: object
+              required: [kind, stageNumber]
+              properties:
+                kind: {type: string, enum: [CAN_CLEAR_HIGHER, TRY_AGAIN], description: '004 ResultLevelGuide 값. CAN_CLEAR_HIGHER 오늘 결과면 더 높은 스테이지도 깰 수 있음, TRY_AGAIN 다시 도전 권유.'}
+                stageNumber: {type: [integer, 'null'], minimum: 1, maximum: 30, description: 'CAN_CLEAR_HIGHER면 같은 여정 안에서 오늘 결과로 깰 수 있는 가장 높은 스테이지 번호. TRY_AGAIN은 null.'}
+            - {type: 'null'}
     Report:
       type: object
       additionalProperties: false
@@ -790,6 +828,9 @@ components:
         passed: {type: [boolean, 'null']}
         calories: {anyOf: [{$ref: '#/components/schemas/CalorieEstimate'}, {type: 'null'}]}
         targetDistanceMeasurement: {anyOf: [{$ref: '#/components/schemas/TargetDistanceMeasurement'}, {type: 'null'}]}
+        fixedTimeDistanceMeasurement:
+          anyOf: [{$ref: '#/components/schemas/FixedTimeDistanceMeasurement'}, {type: 'null'}]
+          description: '1.6.0. 늘리기 여정만. passed=true인 EXTEND run은 이 값이 있고 distanceMeters가 목표 거리 이상이어야 하며, 어긋나면 422 INVALID_TRANSITION(REPORT_INCONSISTENT)이다.'
         recommendation: {anyOf: [{$ref: '#/components/schemas/Recommendation'}, {type: 'null'}]}
         ruleVersion: {type: string}
         improvement:
@@ -926,10 +967,12 @@ components:
         reachedAt: {$ref: '#/components/schemas/Instant'}
         axis: {$ref: '#/components/schemas/StageAxis'}
         maintenanceGoal: {$ref: '#/components/schemas/Goal'}
-        challengeGoal: {anyOf: [{$ref: '#/components/schemas/Goal'}, {type: 'null'}], description: 1.1.0부터 nullable. 최고 단계면 도전 목표가 없다(004 FR-010).}
+        challengeGoal: {anyOf: [{$ref: '#/components/schemas/Goal'}, {type: 'null'}], description: '1.1.0부터 nullable. 최고 단계면 도전 목표가 없다(004 FR-010). 1.6.0부터 여정의 마지막 스테이지면 null이다.'}
         targetPace: {$ref: '#/components/schemas/PaceRange'}
         ladderId: {$ref: '#/components/schemas/Id'}
-        firstStageNumber: {type: integer, minimum: 1}
+        journeyId: {type: [string, 'null'], format: uuid, description: '1.6.0. 현재 여정. 1.6.0 전 상태는 null.'}
+        journeyKind: {type: [string, 'null'], enum: [EXTEND, REDUCE, HOLD, null], description: '1.6.0. 현재 여정 종류.'}
+        firstStageNumber: {type: integer, minimum: 1, description: '1.6.0부터 항상 1. currentStageNumber는 여정 안 번호 1~30.'}
         firstStageGoal: {$ref: '#/components/schemas/Goal'}
         assessmentId: {$ref: '#/components/schemas/Id'}
         weeklyCompletedRuns: {type: integer, minimum: 0}
@@ -952,7 +995,8 @@ components:
         measuredAt: {$ref: '#/components/schemas/Instant'}
         axis: {$ref: '#/components/schemas/Axis'}
         goal: {anyOf: [{$ref: '#/components/schemas/Goal'}, {type: 'null'}]}
-        estimatedTargetTimeMs: {type: [integer, 'null'], minimum: 1, description: 1.1.0. 기록 줄이기 축에서 003이 측정 때 계산한 목표 거리 예상 기록. 011이 읽는다. 그 밖에는 null.}
+        estimatedTargetTimeMs: {type: [integer, 'null'], minimum: 1, description: '1.1.0. 거리 고정 축(1.6.0 전은 기록 줄이기 축)에서 003이 측정 때 계산한 목표 거리 예상 기록. 011이 읽는다. 그 밖에는 null.'}
+        stageRuleVersion: {type: [string, 'null'], description: '1.6.0. 측정 당시 004 스테이지 규칙 버전. 1.6.0 앱의 새 측정은 필수, 1.6.0 전 측정은 null. 011 성장 그래프의 신·구 축 구분에 쓴다.'}
     LadderReservation:
       type: object
       required: [id, measurementId, axis, goal, recommendedFirstGoal, reason, recommendedPace, choice, selectedFirstGoal, selectedAt, boundary, status, appliedLadderId, startStageNumber, appliedAt, appliedWeek]
@@ -964,12 +1008,14 @@ components:
         recommendedFirstGoal: {$ref: '#/components/schemas/Goal'}
         reason: {type: string}
         recommendedPace: {$ref: '#/components/schemas/PaceRange'}
-        choice: {type: [string, 'null'], enum: [DEFAULT, EASIER, KEEP, null]}
+        choice: {type: [string, 'null'], enum: [DEFAULT, EASIER, KEEP, null], description: '1.6.0부터 새 행은 DEFAULT만 쓴다. EASIER·KEEP은 이전 행 읽기용.'}
         selectedFirstGoal: {anyOf: [{$ref: '#/components/schemas/Goal'}, {type: 'null'}]}
         selectedAt: {type: [string, 'null'], format: date-time}
-        boundary: {type: string, enum: [INITIAL_SELECTION, NEXT_STAGE_RUN]}
-        status: {type: string, enum: [AWAITING_SELECTION, RESERVED, APPLIED, CANCELLED, KEPT]}
+        boundary: {type: string, enum: [INITIAL_SELECTION, NEXT_STAGE_RUN], description: '1.6.0부터 새 행은 INITIAL_SELECTION(확인 즉시 적용)만 쓴다.'}
+        status: {type: string, enum: [AWAITING_SELECTION, RESERVED, APPLIED, CANCELLED, KEPT], description: '1.6.0부터 새 행은 AWAITING_SELECTION → APPLIED/CANCELLED만 쓴다. RESERVED·KEPT는 이전 행 읽기용.'}
         appliedLadderId: {type: [string, 'null'], format: uuid}
+        appliedJourneyId: {type: [string, 'null'], format: uuid, description: '1.6.0. 적용해 만든 여정.'}
+        journeyKind: {type: [string, 'null'], enum: [EXTEND, REDUCE, HOLD, null], description: '1.6.0. 추천한 여정 종류.'}
         startStageNumber: {type: [integer, 'null'], minimum: 1}
         appliedAt: {type: [string, 'null'], format: date-time}
         appliedWeek: {type: [string, 'null'], format: date}
@@ -980,7 +1026,11 @@ components:
         id: {$ref: '#/components/schemas/Id'}
         previousLadderId: {$ref: '#/components/schemas/Id'}
         newLadderId: {$ref: '#/components/schemas/Id'}
-        reason: {type: string, enum: [REASSESSMENT, GOAL_CHANGE]}
+        reason: {type: string, enum: [REASSESSMENT, GOAL_CHANGE, NEXT_JOURNEY], description: '1.6.0에 NEXT_JOURNEY(마지막 스테이지 뒤 다음 여정)를 더했다.'}
+        previousJourneyId: {type: [string, 'null'], format: uuid, description: '1.6.0'}
+        newJourneyId: {type: [string, 'null'], format: uuid, description: '1.6.0'}
+        newJourneyKind: {type: [string, 'null'], enum: [EXTEND, REDUCE, HOLD, null], description: '1.6.0'}
+        referenceMeasurementId: {type: [string, 'null'], format: uuid, description: '1.6.0. 측정값으로 새 여정을 만들었을 때 그 측정.'}
         referenceRunId: {type: [string, 'null'], format: uuid}
         goalChangeReservationId: {type: [string, 'null'], format: uuid}
         profileChangeId: {type: [string, 'null'], format: uuid, description: '즉시 프로필 변경 근거 id. 실제 예약 id와 둘 중 하나만 사용'}
@@ -988,9 +1038,27 @@ components:
         appliedAt: {$ref: '#/components/schemas/Instant'}
         appliedWeek: {type: string, format: date}
         previousLastStageNumber: {type: integer, minimum: 1}
-        newStartStageNumber: {type: integer, minimum: 1}
+        newStartStageNumber: {type: integer, minimum: 1, description: '1.6.0부터 항상 1. 이전 행의 이어 붙인 번호는 그대로 둔다.'}
         newAxis: {$ref: '#/components/schemas/StageAxis'}
         newGoal: {$ref: '#/components/schemas/Goal'}
+    Journey:
+      type: object
+      additionalProperties: false
+      required: [id, kind, axis, fixedGoal, finalGoal, ladderId, stageCount, startBasis, startBasisId, startedAt, endedAt, endReason]
+      description: '1.6.0. 스테이지를 최대 30개 묶은 여정. 사용자당 endedAt=null인 행은 하나다. 004만 만들고 끝낸다.'
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        kind: {$ref: '#/components/schemas/JourneyKind'}
+        axis: {$ref: '#/components/schemas/StageAxis'}
+        fixedGoal: {$ref: '#/components/schemas/Goal'}
+        finalGoal: {$ref: '#/components/schemas/Goal', description: '이번 여정의 목표(004 journeyGoal과 같음). 최종 목표가 비었으면 칸 규칙으로 만든 마지막 단계 값. null 아님.'}
+        ladderId: {$ref: '#/components/schemas/Id'}
+        stageCount: {type: integer, minimum: 1, maximum: 30}
+        startBasis: {type: string, enum: [MEASUREMENT, PREVIOUS_JOURNEY, GOAL_CHANGE]}
+        startBasisId: {type: [string, 'null'], format: uuid}
+        startedAt: {$ref: '#/components/schemas/Instant'}
+        endedAt: {type: [string, 'null'], format: date-time}
+        endReason: {type: [string, 'null'], enum: [NEXT_JOURNEY, GOAL_CHANGE, REASSESSMENT, null]}
     FoundationState:
       type: object
       required: [revision, updatedAt, stage, goalChanges, measurements, ladderReservations, ladderHistory]
@@ -1002,6 +1070,7 @@ components:
         measurements: {type: array, items: {$ref: '#/components/schemas/MeasurementResult'}}
         ladderReservations: {type: array, items: {$ref: '#/components/schemas/LadderReservation'}}
         ladderHistory: {type: array, items: {$ref: '#/components/schemas/LadderHistory'}}
+        journeys: {type: array, items: {$ref: '#/components/schemas/Journey'}, description: '1.6.0. 없으면 빈 목록으로 읽는다.'}
     FoundationMutation:
       type: object
       additionalProperties: false
@@ -1014,3 +1083,4 @@ components:
         measurements: {type: array, items: {$ref: '#/components/schemas/MeasurementResult'}}
         ladderReservations: {type: array, items: {$ref: '#/components/schemas/LadderReservation'}}
         ladderHistory: {type: array, items: {$ref: '#/components/schemas/LadderHistory'}}
+        journeys: {type: array, items: {$ref: '#/components/schemas/Journey'}, description: '1.6.0. 없으면 빈 목록으로 읽는다.'}

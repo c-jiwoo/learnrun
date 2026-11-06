@@ -35,7 +35,8 @@ fun PreRunHeader(
         onBack = onBack,
         backContentDescription = stringResource(R.string.start_back),
         horizontalPadding = LearnRunTheme.spacing.screenHorizontal,
-        modifier = modifier.padding(top = LearnRunTheme.spacing.lg),
+        // 고정 헤더라 아래 내용과 구분되게 밑 여백을 조금 더 둔다(2026-11-06).
+        modifier = modifier.padding(top = LearnRunTheme.spacing.lg, bottom = LearnRunTheme.spacing.sm),
     )
 }
 

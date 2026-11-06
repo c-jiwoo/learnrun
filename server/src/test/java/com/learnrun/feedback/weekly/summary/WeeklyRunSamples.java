@@ -19,7 +19,10 @@ import java.util.Map;
 import java.util.UUID;
 import org.springframework.lang.Nullable;
 
-/** 주간 리포트 계산 테스트가 쓰는 대상 run. 기본은 2026-10-19 주 월요일 07:00(서울) 시작 기록 유지 통과 run이다. */
+/**
+ * 주간 리포트 계산 테스트가 쓰는 대상 run. 기본은 2026-10-19 주 월요일 07:00(서울) 시작 기록 유지 통과 run이다. {@link #status}는 결과
+ * 화면 판정(통과·실패·판정 없음)이고, 기록 도전이면 004 판정 상태로, 기록 유지면 009 {@code report.passed}로 저장한다.
+ */
 public final class WeeklyRunSamples {
   public static final LocalDate WEEK = LocalDate.parse("2026-10-19");
   private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
@@ -127,13 +130,24 @@ public final class WeeklyRunSamples {
             .withGapSplits(List.of(RunSamples.split(0), RunSamples.split(1)))
             .withFatigueEvaluation(heartRate);
     Report report =
-        reportPresent
-            ? RunSamples.report()
-                .withPassed(status == JudgementStatus.PASSED)
-                .withInRangeTimeRatio(ratio)
-            : null;
+        reportPresent ? RunSamples.report().withPassed(passed()).withInRangeTimeRatio(ratio) : null;
+    // 실제 sync처럼 기록 도전만 004 판정 상태를 갖고, 기록 유지의 통과·실패는 009 report.passed에만 남는다.
+    JudgementStatus stored = kind == RunKind.CHALLENGE ? status : JudgementStatus.NOT_APPLICABLE;
     return new WeeklyRun(
-        UUID.randomUUID(), kind, mode, startedAt, local, status, start, tracking, report);
+        UUID.randomUUID(), kind, mode, startedAt, local, stored, start, tracking, report);
+  }
+
+  // 판정(통과·실패)이 없는 run(측정·판정 없이 보관)은 report.passed가 null이다.
+  @Nullable
+  private Boolean passed() {
+    if (kind == RunKind.ASSESSMENT) {
+      return null;
+    }
+    return switch (status) {
+      case PASSED -> true;
+      case FAILED -> false;
+      default -> null;
+    };
   }
 
   private static FatigueSignal signal(Instant startedAt) {

@@ -1,5 +1,6 @@
 package com.learnrun.feedback.weekly.schedule;
 
+import com.learnrun.feedback.weekly.WeeklyClockConfig;
 import com.learnrun.feedback.weekly.WeeklyReportProperties;
 import com.learnrun.feedback.weekly.application.WeeklyReportService;
 import java.time.Clock;
@@ -12,6 +13,7 @@ import java.time.temporal.TemporalAdjusters;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -38,7 +40,7 @@ public class WeeklyReportScheduler {
       WeeklyTargetQuery targets,
       UserZoneResolver zones,
       WeeklyReportService reports,
-      Clock clock) {
+      @Qualifier(WeeklyClockConfig.WEEKLY_CLOCK) Clock clock) {
     this.properties = properties;
     this.targets = targets;
     this.zones = zones;

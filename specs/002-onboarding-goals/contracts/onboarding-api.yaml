@@ -31,8 +31,8 @@ paths:
         completedAt은 lastSavedStep=COMPLETED일 때만 넣을 수 있고 아니면 400이다.
         COMPLETED 저장은 프로필에 experience, continuousRunAnswerMinutes, axis, weeklyFrequency가 있고
         RECORD면 targetDistanceMeters가 있어야 하며 아니면 422 ONBOARDING_INCOMPLETE다.
-        WEIGHT 프로필도 COMPLETED로 저장할 수 있다(2026-10-29). 스테이지는 WEIGHT를 목표 없는 DURATION으로
-        해석한다. 서버는 현재 체중을 검사하지 않고 앱이 완료 전에 확인한다. GOAL_AXIS_UNAVAILABLE은 이전 서버 응답
+        WEIGHT 프로필도 COMPLETED로 저장할 수 있다(2026-10-29). 스테이지는 WEIGHT를 시간 고정 30분으로
+        해석한다(2026-11-06). 서버는 현재 체중을 검사하지 않고 앱이 완료 전에 확인한다. GOAL_AXIS_UNAVAILABLE은 이전 서버 응답
         호환용으로 enum에만 남긴다.
         프로필 단계 값이 함께 바뀐 경우 클라이언트는 PATCH /me/profile을 먼저 보낸다(outbox 순서).
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/OnboardingProgressMutation'}}}}
@@ -86,7 +86,10 @@ components:
       type: string
       description: >-
         422 error.details.code. 초안 범위는 research R13. DURATION 10~120분·5분 단위,
-        거리 1~42.195km·0.5km 단위(프리셋 21.0975·42.195 허용), 목표 기록 1km당 2~15분,
+        거리 1~42.195km·0.5km 단위(프리셋 21.0975·42.195 허용), 목표 기록은 세계 기록보다 느리고 1km당 15분 이하
+        (2026-11-06에 1km당 2분 하한을 세계 기록 기준으로 바꿈. 남자 세계 기록, 트랙 1500·3000·5000·10000m와 도로 하프·마라톤,
+        사이 거리는 log(거리) 기준 VDOT 보간, 범위 밖은 가장 가까운 기록. 표와 VDOT는 004 서버 여정 규칙과 같은 구현.
+        범위 밖은 모두 TARGET_TIME_OUT_OF_RANGE),
         체중 30~200kg·0.1kg, 목표 체중 < 현재 체중, 기간 4~24주, 주간 빈도 1~7(1.1.0, 2026-11-03에 2~5를 넓힘).
         001 계약 1.1.0에 따라 RECORD 목표 기록과 WEIGHT 목표 체중·기간은 각각 비워 둘 수 있다.
       enum:
