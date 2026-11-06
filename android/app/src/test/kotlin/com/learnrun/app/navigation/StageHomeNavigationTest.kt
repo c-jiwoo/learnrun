@@ -156,6 +156,7 @@ class StageHomeNavigationTest {
     fun `도전 단계 route 인자는 숫자만 받고 없으면 기본 선택으로 연다`() {
         assertEquals("run-start/stage", LearnRunRoutes.stageRunStart())
         assertEquals("run-start/stage?challenge=8", LearnRunRoutes.stageRunStart(8))
+        assertEquals("run-start/stage?lower=3", LearnRunRoutes.stageRunStart(lowerStage = 3))
         show(FakeTodayRunPlanReader(readyStagePlan()))
         composeRule.runOnUiThread { navController.navigate("run-start/stage?challenge=abc") }
 
@@ -176,17 +177,21 @@ class StageHomeNavigationTest {
     }
 
     @Test
-    fun `체크인을 마친 뒤 돌아오면 저장된 달리기 선택과 체크인을 복원한다`() {
+    fun `체크인을 마친 뒤 돌아오면 홈에서 고른 지난 단계와 체크인을 복원한다`() {
         val drafts = Drafts()
         show(FakeTodayRunPlanReader(readyStagePlan()), drafts)
-        openStageStart()
-        composeRule.onNodeWithTag("stage_selection_picker").performScrollTo().performClick()
-        composeRule.onNodeWithTag("stage_selection_option_4").performScrollTo().performClick()
+        // 스테이지는 홈 섬 시트에서만 고른다. 지난 단계 섬을 눌러 출발하면 route 인자로 넘어간다.
+        composeRule.onNodeWithTag("stage_node_previous").performClick()
+        composeRule.onNodeWithTag("stage_start_run").performClick()
+        composeRule.runOnIdle {
+            assertEquals("4", navController.currentBackStackEntry?.arguments?.getString(LearnRunRoutes.STAGE_RUN_LOWER))
+        }
+        composeRule.onNodeWithTag("stage_selection_picker").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 러닝: 스테이지 4")
         composeRule.onNodeWithTag("checkin_pain_no").performScrollTo().performClick()
         composeRule.onNodeWithTag("checkin_fatigue_2").performScrollTo().performClick()
-        composeRule.onNodeWithTag("checkin_confirm").performScrollTo().performClick()
         composeRule.onNodeWithContentDescription("뒤로").performClick()
-        openStageStart()
+        composeRule.onNodeWithTag("stage_start_run").performClick()
         composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 러닝: 스테이지 4")
         composeRule.onNodeWithTag("checkin_pain_no").performScrollTo().assertIsSelected()
         composeRule.onNodeWithTag("checkin_fatigue_2").performScrollTo().assertIsSelected()
