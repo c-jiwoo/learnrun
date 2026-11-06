@@ -20,9 +20,11 @@ import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.LadderReplacementReason
 import com.learnrun.core.domain.port.RunQuery
 import com.learnrun.core.domain.stage.LadderCalculator
+import com.learnrun.core.domain.stage.ProfileStageTarget
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.domain.stage.WeekCalendar
 import com.learnrun.core.domain.stage.model.AppliedProfileGoal
@@ -103,16 +105,20 @@ class RoomFoundationSeedWriterTest {
                 val challenge = runs.values.single { it.kind == RunKind.CHALLENGE }
                 assertNotEquals(old.id, next.id)
                 assertEquals(Axis.DURATION, old.axis)
+                assertEquals(JourneyKind.EXTEND, old.kind)
                 assertEquals(Axis.DISTANCE, profile.axis)
-                assertEquals(AppliedProfileGoal.from(Axis.DISTANCE, profile.goal, profile.targetDistanceMeters), next.appliedProfileGoal)
+                assertEquals(JourneyKind.REDUCE, next.kind)
+                assertEquals(AppliedProfileGoal.forJourney(requireNotNull(ProfileStageTarget.of(profile))), next.appliedProfileGoal)
                 assertEquals(challenge.id, next.basisRunId)
-                assertEquals(22L * 60_000, challenge.tracking.movingMs)
-                assertEquals(3_100.0, challenge.tracking.distanceMeters, 0.0)
+                assertEquals(30L * 60_000, challenge.tracking.movingMs)
+                assertEquals(4_350.0, challenge.tracking.distanceMeters, 0.0)
                 assertEquals(LadderReplacementReason.GOAL_CHANGE, replacement.reason)
                 assertEquals(old.id, replacement.previousLadderId)
                 assertEquals(next.id, replacement.newLadderId)
                 assertEquals(6, replacement.previousLastStageNumber)
-                assertEquals(7, replacement.newStartStageNumber)
+                assertEquals(1, replacement.newStartStageNumber)
+                assertEquals(old.journeyId, replacement.previousJourneyId)
+                assertEquals(next.journeyId, replacement.newJourneyId)
                 assertEquals(challenge.id, replacement.referenceRunId)
                 assertNotNull(replacement.profileChangeId)
                 assertEquals(next.profileChangeId, replacement.profileChangeId)
@@ -149,12 +155,11 @@ class RoomFoundationSeedWriterTest {
                 assertEquals(StageReadiness.READY, plan.readiness)
                 assertEquals(Axis.DISTANCE, plan.axis)
                 assertEquals(next.id, plan.ladderId)
-                assertEquals(7, plan.currentStageNumber)
+                assertEquals(1, plan.currentStageNumber)
                 val maintenance = requireNotNull(plan.maintenance)
-                assertEquals(Goal(Axis.DISTANCE, distanceMeters = 3_100.0), maintenance.goal)
-                val pace = requireNotNull(challenge.tracking.averagePaceSecPerKm)
-                assertEquals(pace - 15.0, maintenance.paceRange.fastSecPerKm, 0.0)
-                assertEquals(pace + 15.0, maintenance.paceRange.slowSecPerKm, 0.0)
+                // 5km를 쉬지 않고 달린 기록이 없어 30분 4.35km의 VDOT 환산 34:43 ÷ 0.9 = 38:35다(FR-042).
+                assertEquals(Goal(Axis.DISTANCE, distanceMeters = 5_000.0, targetTimeMs = 38L * 60_000 + 35_000), maintenance.goal)
+                assertEquals(next.firstPaceRange, maintenance.paceRange)
                 assertEquals(guide.weekStart, plan.weekStart)
                 assertEquals(3, plan.weeklyFrequency)
                 assertEquals(2, plan.completedRuns)

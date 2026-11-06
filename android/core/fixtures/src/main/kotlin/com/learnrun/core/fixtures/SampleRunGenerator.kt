@@ -67,7 +67,7 @@ object SampleRunGenerator {
             SampleScenario.STAGE_REDUCE_PENDING -> StageSampleScenarios.reducePending(factory)
             SampleScenario.STAGE_EXTEND_COMPLETE_NOT_PASSED -> StageSampleScenarios.extendCompleteNotPassed(factory)
             SampleScenario.STAGE_RESULT_LEVEL_HIGHER -> StageSampleScenarios.resultLevelHigher(factory)
-            SampleScenario.STAGE_LATE_OLD_LADDER_PASS -> StageSampleScenarios.lateOldLadderPass(factory)
+            SampleScenario.STAGE_LATE_OLD_JOURNEY_PASS -> StageSampleScenarios.lateOldJourneyPass(factory)
             SampleScenario.STAGE_JOURNEY_COMPLETE -> StageSampleScenarios.journeyComplete(factory)
             SampleScenario.STAGE_FIRST_JOURNEY_EXTEND -> StageSampleScenarios.firstJourneyExtend(factory)
             SampleScenario.STAGE_FIRST_JOURNEY_REDUCE -> StageSampleScenarios.firstJourneyReduce(factory)
@@ -78,7 +78,7 @@ object SampleRunGenerator {
             SampleScenario.STAGE_STREAK_4_WEEKS_THIS_WEEK_2 -> StageSampleScenarios.streakFourWeeksThisWeekTwo(factory)
             SampleScenario.STAGE_STREAK_5TH_WEEK_DONE -> StageSampleScenarios.streakFifthWeekDone(factory)
             SampleScenario.STAGE_STREAK_GAP_3_WEEKS -> StageSampleScenarios.streakGapThreeWeeks(factory)
-            SampleScenario.STAGE_STREAK_LADDER_REPLACED -> StageSampleScenarios.lateOldLadderPass(factory, streakWeeks = 2)
+            SampleScenario.STAGE_STREAK_LADDER_REPLACED -> StageSampleScenarios.lateOldJourneyPass(factory, streakWeeks = 2)
         }
     }
 

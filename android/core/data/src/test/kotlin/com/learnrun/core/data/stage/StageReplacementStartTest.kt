@@ -289,7 +289,7 @@ class StageReplacementStartTest {
             account.db.stageDao().upsertStage(sample.stageState!!.copy(assessmentId = missingRun.id).toEntity())
             assertMissingBasisRollback(sample)
 
-            val reassessed = SampleRunGenerator.generate(SampleScenario.STAGE_LATE_OLD_LADDER_PASS, 177, clock, account.userId)
+            val reassessed = SampleRunGenerator.generate(SampleScenario.STAGE_LATE_OLD_JOURNEY_PASS, 177, clock, account.userId)
             val measurement = reassessed.measurements.single { it.type == MeasurementType.REASSESSMENT }
             val run = reassessed.runs.single { it.id == measurement.runId }
             account.db.stageDao().upsertMeasurements(listOf(measurement.toEntity()))
@@ -325,7 +325,7 @@ class StageReplacementStartTest {
         runTest {
             val sample = seed()
             val latest = sample.runs.single { it.kind == RunKind.CHALLENGE }
-            val earlier = SampleRunGenerator.generate(SampleScenario.STAGE_LATE_OLD_LADDER_PASS, 173, clock, account.userId)
+            val earlier = SampleRunGenerator.generate(SampleScenario.STAGE_LATE_OLD_JOURNEY_PASS, 173, clock, account.userId)
             val older =
                 earlier.runs
                     .single { it.kind == RunKind.CHALLENGE }
@@ -363,7 +363,7 @@ class StageReplacementStartTest {
         runTest {
             val sample = seed(SampleScenario.STAGE_LOWER_SELECTION)
             assertTrue(sample.runs.none { it.kind == RunKind.CHALLENGE && it.judgement.status.name == "PASSED" })
-            val reassessed = SampleRunGenerator.generate(SampleScenario.STAGE_LATE_OLD_LADDER_PASS, 175, clock, account.userId)
+            val reassessed = SampleRunGenerator.generate(SampleScenario.STAGE_LATE_OLD_JOURNEY_PASS, 175, clock, account.userId)
             val current = reassessed.measurements.single { it.type == MeasurementType.REASSESSMENT }
             val currentRun = reassessed.runs.single { it.id == current.runId }
             val currentReservation = reassessed.ladderReservations.single { it.measurementId == current.id }

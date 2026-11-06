@@ -15,6 +15,4 @@ data class ReplacementPreparationContext(
     val goalChanges: List<GoalChangeReservation>,
     val runs: List<RunRecord>,
     val measurements: List<MeasurementResult>,
-    @Deprecated("재측정 교체 예약을 출발 때 적용하지 않는다(T133). 샘플 시나리오(T136)가 걷어내면 지운다.")
-    val applyReassessment: Boolean = false,
 )

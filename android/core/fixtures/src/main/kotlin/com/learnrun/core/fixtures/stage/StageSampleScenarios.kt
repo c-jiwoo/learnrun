@@ -4,7 +4,6 @@ import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
-import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.run.Judgement
 import com.learnrun.core.domain.model.run.RecommendationKind
 import com.learnrun.core.domain.model.run.RunKind
@@ -12,24 +11,23 @@ import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.stage.Journey
 import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.LadderChoice
-import com.learnrun.core.domain.model.stage.LadderReplacementHistory
-import com.learnrun.core.domain.model.stage.LadderReplacementReason
+import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.model.stage.ReservationBoundary
 import com.learnrun.core.domain.model.stage.StageState
 import com.learnrun.core.domain.stage.DefaultJourneyRules
+import com.learnrun.core.domain.stage.DefaultReassessmentLevelRule
 import com.learnrun.core.domain.stage.JudgementRule
 import com.learnrun.core.domain.stage.LadderCalculator
 import com.learnrun.core.domain.stage.ProfileStageTarget
+import com.learnrun.core.domain.stage.ReassessmentJourneyRule
+import com.learnrun.core.domain.stage.ReassessmentLevel
 import com.learnrun.core.domain.stage.ResultLevelRule
 import com.learnrun.core.domain.stage.SelectionPolicy
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.domain.stage.WeekCalendar
 import com.learnrun.core.domain.stage.WeeklyPlanner
-import com.learnrun.core.domain.stage.model.AppliedProfileGoal
 import com.learnrun.core.domain.stage.model.JudgementContext
-import com.learnrun.core.domain.stage.model.LadderBasis
-import com.learnrun.core.domain.stage.model.LadderSource
 import com.learnrun.core.domain.stage.model.ReplacementPreparationContext
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.RunSlotKind
@@ -40,6 +38,7 @@ import com.learnrun.core.domain.stage.model.WeeklyRunGuide
 import com.learnrun.core.fixtures.JourneySpec
 import com.learnrun.core.fixtures.SampleBundle
 import com.learnrun.core.fixtures.SampleFactory
+import com.learnrun.core.fixtures.SampleVersions
 import com.learnrun.core.fixtures.StageSetup
 import com.learnrun.core.fixtures.TrackSpec
 import com.learnrun.core.fixtures.fake.FixedClock
@@ -51,52 +50,66 @@ import java.time.LocalDate
 
 /** 004 샘플 등록 지점. 기존 측정·동의 표본에 실제 사다리 규칙과 주간 안내를 더한다. */
 internal object StageSampleScenarios {
-    /** 프로필에 바로 저장한 거리 목표를 조회 시 반영한다. 주간 안내와 이전 기록은 교체 입력으로만 쓴다. */
+    /**
+     * 시간 고정 30분 늘리기 여정(최종 5km) 5단계에서 기록 유지 하나와 6단계 도전 통과("30분 동안 4.35km")를 마친 뒤 프로필을
+     * 거리 고정 5km로 바꿨다(US6-9). 다음 조회에서 지금 여정을 끝내고, 5km를 쉬지 않고 달린 기록이 없으므로 통과 기록의 VDOT 환산
+     * 34:43 ÷ 0.9로 새 줄이기 여정 1단계 38:35를 만든다(FR-042). 이번 주 안내와 기존 기록은 그대로 둔다.
+     */
     fun goalChangeImmediate(f: SampleFactory): SampleBundle {
-        // 목표 변경 여정(FR-042)은 아직 stage-1.0.0 교체 규칙으로 만든다. 여정 전환이 들어오면 여정 표본으로 바꾼다.
-        val saved = legacySetup(f)
-        val old =
-            saved.ladder.copy(
-                basisRunId = saved.setup.assessment.run.id,
-                appliedProfileGoal = AppliedProfileGoal.from(saved.setup.profile.axis!!, saved.setup.profile.goal),
-            )
-        val maintenance = completedRun(f, saved, RunKind.MAINTENANCE, f.now.minusSeconds(7_200))
+        val saved = savedSetup(f)
+        // 5km를 쉬지 않고 달린 기록이 없어야 하므로 기록 유지는 목표 거리의 1.1배까지만 달린다.
+        val maintenance = completedRun(f, saved, RunKind.MAINTENANCE, f.now.minusSeconds(7_200), distanceFactor = 1.1)
+        check(maintenance.tracking.distanceMeters < GOAL_CHANGE_DISTANCE) { "Goal change sample ran the new fixed distance" }
         val draft = completedRun(f, saved, RunKind.CHALLENGE, f.now.minusSeconds(3_600))
-        // 정수 속도 구간으로 22분·3100m를 재현한다. 사다리 첫 목표는 이 기록에서 교체 규칙이 계산한다.
+        // 정수 속도 구간으로 30분·4350m를 재현한다. 새 여정 1단계는 이 기록에서 여정 전환 규칙이 계산한다.
         val engine = FakeRunEngine(draft.start, draft.kind, clock = ReplayClock(draft.startedAt, f.zone))
         engine.begin()
         engine.speedMps = 2.5
-        engine.advanceSeconds(920)
+        engine.advanceSeconds(1_500)
         engine.speedMps = 2.0
-        engine.advanceSeconds(400)
+        engine.advanceSeconds(300)
         val measured = engine.finish().tracking
-        val goalMs = requireNotNull(draft.start.challengeGoal?.durationMs)
+        val fixedMs = requireNotNull(draft.goalSnapshot.goal?.durationMs)
+        val reachedAt = draft.startedAt.plusMillis(fixedMs)
         val tracking =
             measured.copy(
                 averagePaceSecPerKm = measured.movingMs / measured.distanceMeters,
                 maxContinuousMovingMs = measured.movingMs,
-                durationGoalAchieved = measured.movingMs >= goalMs,
-                goalCompletedAt = draft.startedAt.plusMillis(goalMs),
-                completed = measured.movingMs >= goalMs,
+                durationGoalAchieved = measured.movingMs >= fixedMs,
+                goalCompletedAt = reachedAt,
+                completed = measured.movingMs >= fixedMs,
             )
+        val report = requireNotNull(draft.report)
+        val calculatedAt = requireNotNull(tracking.endedAt).plusSeconds(5)
         val challenge =
             draft.copy(
                 tracking = tracking,
                 report =
-                    requireNotNull(draft.report).copy(
+                    report.copy(
+                        passed = true,
                         calories =
-                            draft.report?.calories?.copy(
+                            report.calories?.copy(
                                 movingMs = tracking.movingMs,
                                 paceSecPerKm = tracking.averagePaceSecPerKm,
                                 caloriesKcal = draft.start.weightKg * tracking.distanceMeters / 1_000,
-                                calculatedAt = requireNotNull(tracking.endedAt).plusSeconds(5),
+                                calculatedAt = calculatedAt,
+                            ),
+                        fixedTimeDistanceMeasurement =
+                            requireNotNull(report.fixedTimeDistanceMeasurement).copy(
+                                distanceMeters = tracking.distanceMeters,
+                                reachedAt = reachedAt,
+                                calculatedAt = calculatedAt,
                             ),
                     ),
             )
         val judged = judge(f, saved, listOf(maintenance, challenge))
-        val profile = saved.setup.profile.copy(axis = Axis.DISTANCE, goal = f.profileGoal(Axis.DISTANCE), targetDistanceMeters = null)
+        val profile =
+            saved.setup.profile.copy(
+                axis = Axis.DISTANCE,
+                goal = Goal(Axis.DISTANCE, distanceMeters = GOAL_CHANGE_DISTANCE),
+                targetDistanceMeters = null,
+            )
         val currentWeek = WeekCalendar.weekOf(f.now, f.zone)
-        val beforeGuide = judged.guides.single { it.weekStart == currentWeek }
         val decision =
             StageRuleEngineImpl().prepare(
                 judged.state,
@@ -104,30 +117,31 @@ internal object StageSampleScenarios {
                 FixedClock(f.now, f.zone),
                 WeeklyPreparationContext(
                     weeklyFrequency = requireNotNull(profile.weeklyFrequency),
-                    guide = beforeGuide,
+                    guide = judged.guides.single { it.weekStart == currentWeek },
                     replacement =
                         ReplacementPreparationContext(
                             profile = profile,
-                            ladder = old,
+                            ladder = saved.ladder,
                             goalChanges = emptyList(),
                             runs = listOf(saved.setup.assessment.run) + judged.runs,
                             measurements = listOf(saved.setup.assessment.measurement),
-                            applyReassessment = false,
                         ),
                 ),
             )
         check(decision.replacementFailure == null) { "Goal change sample failed: ${decision.replacementFailure}" }
-        val ladder = requireNotNull(decision.newLadder)
-        val history = requireNotNull(decision.replacement)
+        val previous = requireNotNull(saved.setup.journey)
+        val ending = requireNotNull(decision.endedJourney)
+        check(ending.journeyId == previous.id) { "Goal change sample ended another journey" }
         return f
             .stageBundle(
                 setup = saved.setup,
                 stageRuns = judged.runs,
                 state = requireNotNull(decision.stageState),
                 reservations = decision.reservations,
-                replacements = listOf(history),
+                replacements = listOfNotNull(decision.replacement),
                 profile = profile,
-            ).copy(stageLadders = listOf(old, ladder), weeklyRunGuides = judged.guides)
+                journeys = listOf(previous.copy(endedAt = ending.endedAt, endReason = ending.reason), requireNotNull(decision.newJourney)),
+            ).copy(stageLadders = listOf(saved.ladder, requireNotNull(decision.newLadder)), weeklyRunGuides = judged.guides)
     }
 
     fun lowerSelection(f: SampleFactory): SampleBundle {
@@ -222,112 +236,97 @@ internal object StageSampleScenarios {
     }
 
     /**
-     * [streakWeeks]가 0보다 크면 그만큼 앞선 주마다 이전 사다리로 인정 run 3개를 더한다(012 quickstart 14, 사다리 교체 주가 낀 연속 기록).
+     * 30분 늘리기 여정 5단계에서 시작한 도전이 끝나기 전에 여정 중간 재측정의 새 여정을 받아들였고(FR-041), 그 뒤 이전 여정 도전의
+     * 통과 판정이 도착했다. 완료로는 세지만 새 여정에는 승급을 적용하지 않는다(promotionApplied = false).
+     * [streakWeeks]가 0보다 크면 그만큼 앞선 주마다 이전 여정으로 인정 run 3개를 더한다(012 quickstart 14, 여정이 바뀐 주가 낀 연속 기록).
      */
-    fun lateOldLadderPass(
+    fun lateOldJourneyPass(
         f: SampleFactory,
         streakWeeks: Int = 0,
     ): SampleBundle {
-        // 재측정 새 여정(FR-041) 전까지 이전 사다리 교체 표본은 stage-1.0.0으로 둔다.
-        val old = legacySetup(f)
+        val old = savedSetup(f)
+        val previous = requireNotNull(old.setup.journey)
         val history = pastWeekRuns(f, old, (1..streakWeeks).associate { it.toLong() to 3 })
         val late = completedRun(f, old, RunKind.CHALLENGE, f.now.minusSeconds(21_600))
-        val reassessment =
+        // 30분 예상 거리가 지금 여정 1단계(3.97km)보다 짧은 재측정이라 측정 기준 새 여정을 제안한다.
+        val measured =
             f.assessment(
                 type = MeasurementType.REASSESSMENT,
                 axis = old.ladder.axis,
                 startedAt = f.now.minusSeconds(14_400),
                 valid = true,
-                distanceMeters = 3_000.0,
+                distanceMeters = REASSESSMENT_DISTANCE,
                 consent = old.setup.consentSnapshot,
+                stageRuleVersion = SampleVersions.STAGE_RULE,
             )
-        val selectedAt = reassessment.run.endedAt!!.plusSeconds(60)
-        val appliedAt = f.now.minusSeconds(7_200)
-        val firstStage = old.setup.state.currentStageNumber + 1
-        val firstGoal = Goal(Axis.DURATION, durationMs = 24L * 60_000)
-        val reservation =
+        val measurement =
+            measured.measurement.copy(
+                distanceMeters = REASSESSMENT_DISTANCE,
+                sustainedMs = REASSESSMENT_SUSTAINED_MS,
+                comfortablePaceSecPerKm = REASSESSMENT_SUSTAINED_MS / REASSESSMENT_DISTANCE,
+            )
+        val acceptedAt = f.now.minusSeconds(7_200)
+        val proposal =
+            when (val level = DefaultReassessmentLevelRule().evaluate(old.ladder, old.setup.state, measurement, null)) {
+                is ReassessmentLevel.BelowFirstStage -> level.proposal
+                is ReassessmentLevel.AtStage -> error("Reassessment sample must fall below the first stage: $level")
+            }
+        val offered =
             old.setup.reservation.copy(
                 id = f.newId(),
-                measurementId = reassessment.measurement.id,
-                recommendedFirstGoal = firstGoal,
-                selectedFirstGoal = firstGoal,
+                measurementId = measurement.id,
+                choice = null,
+                recommendedFirstGoal = proposal.firstStageGoal,
+                selectedFirstGoal = null,
+                recommendedPace = proposal.firstPaceRange,
                 reason = "SAMPLE_REASSESSMENT",
-                selectedAt = selectedAt,
-                boundary = ReservationBoundary.NEXT_STAGE_RUN,
-                startStageNumber = firstStage,
-                appliedAt = appliedAt,
-                appliedWeek = WeekCalendar.weekOf(appliedAt, f.zone),
+                selectedAt = null,
+                boundary = ReservationBoundary.INITIAL_SELECTION,
+                status = LadderReservationStatus.AWAITING_SELECTION,
+                appliedLadderId = null,
+                startStageNumber = null,
+                appliedAt = null,
+                appliedWeek = null,
+                appliedJourneyId = null,
+                journeyKind = proposal.kind,
             )
-        // 교체 규칙을 실행하는 대신 이미 적용된 교체 표본을 저장한다. 출발 경로 구현은 T072 범위다.
-        val ladder =
-            LadderCalculator().create(
-                source = LadderSource.REASSESSMENT,
-                axis = old.ladder.axis,
-                targetDistanceMeters = null,
-                firstGoal = firstGoal,
-                firstPace = reservation.recommendedPace,
-                firstStageNumber = firstStage,
-                basis =
-                    LadderBasis(
-                        userId = f.owner,
-                        ladderReservationId = reservation.id,
-                        basisMeasurementId = reassessment.measurement.id,
-                    ),
-                clock = FixedClock(appliedAt, f.zone),
+        val accepted =
+            ReassessmentJourneyRule().accept(
+                state = old.setup.state,
+                ladder = old.ladder,
+                reservation = offered,
+                measurement = measurement,
+                journeyGoal = null,
+                longestContinuous = null,
+                clock = FixedClock(acceptedAt, f.zone),
             )
-        val step = requireNotNull(LadderCalculator().stepAt(ladder, firstStage))
-        val state =
-            old.setup.state.copy(
-                currentStageNumber = firstStage,
-                reachedAt = appliedAt,
-                ladderId = ladder.id,
-                firstStageNumber = firstStage,
-                firstStageGoal = ladder.firstStageGoal,
-                maintenanceGoal = step.maintenanceGoal,
-                challengeGoal = step.challengeGoal,
-                targetPace = step.paceRange,
-                assessmentId = reassessment.measurement.id,
-            )
+        val ladder = accepted.ladder
         val saved =
             SavedSetup(
                 old.setup.copy(
-                    state = state,
+                    state = accepted.state,
                     goalFor = { n -> requireNotNull(LadderCalculator().stepAt(ladder, n)).maintenanceGoal },
+                    journey = accepted.journey,
                 ),
                 ladder,
             )
-        val after = completedRun(f, saved, RunKind.MAINTENANCE, appliedAt)
+        val after = completedRun(f, saved, RunKind.MAINTENANCE, acceptedAt)
         val judged =
-            // 지난 주 기록 유지는 완료 여부만 보므로 새 사다리 문맥으로 같이 판정해도 결과가 같다.
+            // 지난 주 기록 유지는 완료 여부만 보므로 새 여정 문맥으로 같이 판정해도 결과가 같다.
             judge(f, saved, history + listOf(after, late)) { run ->
                 if (run.id == late.id) f.now.minusSeconds(60) else run.endedAt!!.plusSeconds(2)
             }
-        val replacement =
-            LadderReplacementHistory(
-                id = f.newId(),
-                userId = f.owner,
-                previousLadderId = old.ladder.id,
-                newLadderId = ladder.id,
-                reason = LadderReplacementReason.REASSESSMENT,
-                referenceRunId = reassessment.run.id,
-                goalChangeReservationId = null,
-                selectedAt = selectedAt,
-                appliedAt = appliedAt,
-                appliedWeek = reservation.appliedWeek!!,
-                previousLastStageNumber = old.setup.state.currentStageNumber,
-                newStartStageNumber = firstStage,
-                newAxis = ladder.axis,
-                newGoal = ladder.firstStageGoal,
-            )
+        val ending = requireNotNull(accepted.ending)
         return f
             .stageBundle(
                 setup = old.setup,
                 stageRuns = judged.runs,
                 state = judged.state,
-                extraRuns = listOf(reassessment.run),
-                extraMeasurements = listOf(reassessment.measurement),
-                reservations = listOf(old.setup.reservation, reservation.copy(appliedLadderId = ladder.id)),
-                replacements = listOf(replacement),
+                extraRuns = listOf(measured.run),
+                extraMeasurements = listOf(measurement),
+                reservations = listOf(old.setup.reservation, accepted.reservation),
+                replacements = listOf(accepted.history),
+                journeys = listOf(previous.copy(endedAt = ending.endedAt, endReason = ending.reason), accepted.journey),
             ).copy(
                 stageLadders = listOf(old.ladder, ladder),
                 weeklyRunGuides = judged.guides,
@@ -410,6 +409,13 @@ internal object StageSampleScenarios {
 
     // 화·목·토.
     private val PAST_RUN_DAYS = listOf(1L, 3L, 5L)
+
+    // 목표 변경 샘플의 새 고정 거리. 이 거리를 쉬지 않고 달린 기록이 없어야 1단계에 0.9를 적용한다.
+    private const val GOAL_CHANGE_DISTANCE = 5_000.0
+
+    // 재측정 샘플. 2.5km/20분이면 30분 예상 거리가 지금 여정 1단계 3.97km보다 짧다.
+    private const val REASSESSMENT_DISTANCE = 2_500.0
+    private const val REASSESSMENT_SUSTAINED_MS = 1_200_000L
 
     // 여정 표본 run의 페이스를 범위 중심보다 이만큼 빠르게 둔다(초/km). 범위 폭 ±15초 안이다.
     private const val JOURNEY_PACE_MARGIN_SEC_PER_KM = 5.0
@@ -560,59 +566,6 @@ internal object StageSampleScenarios {
         )
     }
 
-    /** stage-1.0.0 고정 폭 사다리 표본. 교체 규칙을 쓰는 목표 변경·재측정 표본만 쓴다. */
-    private fun legacySetup(
-        f: SampleFactory,
-        axis: Axis = Axis.DURATION,
-        currentStage: Int = 5,
-        firstGoal: Goal = Goal(Axis.DURATION, durationMs = 12L * 60_000),
-        assessmentWeek: LocalDate = f.lastMonday.minusWeeks(1),
-    ): SavedSetup {
-        val setup = f.stageSetup(axis = axis, currentStage = currentStage, assessmentWeek = assessmentWeek)
-        val pace =
-            if (axis == Axis.RECORD) {
-                val center = firstGoal.targetTimeMs!!.toDouble() / firstGoal.distanceMeters!!
-                PaceRange(center - 15.0, center + 15.0)
-            } else {
-                setup.reservation.recommendedPace
-            }
-        val reservation = setup.reservation.copy(recommendedFirstGoal = firstGoal, selectedFirstGoal = firstGoal, recommendedPace = pace)
-        val calculator = LadderCalculator()
-        val ladder =
-            calculator.create(
-                source = LadderSource.FIRST_ASSESSMENT,
-                axis = axis,
-                targetDistanceMeters = if (axis == Axis.RECORD) firstGoal.distanceMeters else null,
-                firstGoal = firstGoal,
-                firstPace = pace,
-                firstStageNumber = 1,
-                basis =
-                    LadderBasis(
-                        userId = f.owner,
-                        ladderReservationId = reservation.id,
-                        basisMeasurementId = setup.assessment.measurement.id,
-                    ),
-                clock = FixedClock(reservation.appliedAt!!, f.zone),
-            )
-        val step = requireNotNull(calculator.stepAt(ladder, currentStage))
-        return SavedSetup(
-            setup.copy(
-                reservation = reservation.copy(appliedLadderId = ladder.id),
-                state =
-                    setup.state.copy(
-                        ladderId = ladder.id,
-                        firstStageGoal = ladder.firstStageGoal,
-                        maintenanceGoal = step.maintenanceGoal,
-                        challengeGoal = step.challengeGoal,
-                        targetPace = step.paceRange,
-                        belongingWeek = WeekCalendar.weekOf(f.now, f.zone),
-                    ),
-                goalFor = { n -> requireNotNull(calculator.stepAt(ladder, n)).maintenanceGoal },
-            ),
-            ladder,
-        )
-    }
-
     /** 001의 표본 궤적을 재사용하고 시작 목표·페이스·연속 완료 근거를 저장된 사다리에 맞춘다. */
     private fun completedRun(
         f: SampleFactory,
@@ -621,6 +574,7 @@ internal object StageSampleScenarios {
         startedAt: Instant,
         stage: StageSelection = StageSelection.Current,
         paceSecPerKm: Double? = null,
+        distanceFactor: Double = 1.2,
     ): RunRecord {
         val target =
             requireNotNull(
@@ -637,7 +591,7 @@ internal object StageSampleScenarios {
         val goalDistance = goal.distanceMeters
         val distance =
             when {
-                journeyRun && durationGoal != null && goalDistance != null -> goalDistance * 1.2
+                journeyRun && durationGoal != null && goalDistance != null -> goalDistance * distanceFactor
                 goalDistance != null -> goalDistance
                 else -> durationGoal!!.toDouble() / pace * 1.1
             }
@@ -699,59 +653,6 @@ internal object StageSampleScenarios {
     ): SampleBundle =
         f.stageBundle(saved.setup, runs, state = state).copy(stageLadders = listOf(saved.ladder), weeklyRunGuides = weeklyGuides)
 
-    /**
-     * stage-1.0.0 사다리 5단계 새 주 표본. core/data `JudgementApplierTest`가 이 표본 위에 stage-1.0.0 재측정 교체 사다리를
-     * 이어 붙여 검증하므로, 교체가 여정 전환(FR-041)으로 옮겨 갈 때 여정 표본으로 바꾼다.
-     */
-    fun week3xFresh(f: SampleFactory): SampleBundle {
-        val setup = f.stageSetup(axis = Axis.DURATION, currentStage = 5)
-        val calculator = LadderCalculator()
-        val ladder =
-            calculator.create(
-                source = LadderSource.FIRST_ASSESSMENT,
-                axis = setup.state.axis,
-                targetDistanceMeters = null,
-                firstGoal = setup.reservation.selectedFirstGoal!!,
-                firstPace = setup.reservation.recommendedPace,
-                firstStageNumber = 1,
-                basis =
-                    LadderBasis(
-                        userId = f.owner,
-                        ladderReservationId = setup.reservation.id,
-                        basisMeasurementId = setup.assessment.measurement.id,
-                    ),
-                clock = FixedClock(setup.reservation.appliedAt!!, f.zone),
-            )
-        val current = checkNotNull(calculator.stepAt(ladder, 5))
-        val frequency = requireNotNull(setup.profile.weeklyFrequency)
-        val guide =
-            WeeklyRunGuide(
-                userId = f.owner,
-                weekStart = WeekCalendar.weekOf(f.now, f.zone),
-                zoneId = f.zone,
-                weeklyFrequency = frequency,
-                axis = ladder.axis,
-                slotKinds = WeeklyPlanner().slotKinds(frequency),
-                recognizedRunIds = emptySet(),
-                lowerStageSuggestedAt = null,
-                createdAt = f.now,
-                revision = 0,
-                updatedAt = f.now,
-            )
-        return f
-            .stageBundle(
-                setup = setup,
-                stageRuns = emptyList(),
-                state =
-                    setup.state.copy(
-                        ladderId = ladder.id,
-                        firstStageGoal = ladder.firstStageGoal,
-                        maintenanceGoal = current.maintenanceGoal,
-                        challengeGoal = current.challengeGoal,
-                        targetPace = current.paceRange,
-                        belongingWeek = guide.weekStart,
-                    ),
-                reservations = listOf(setup.reservation.copy(appliedLadderId = ladder.id)),
-            ).copy(stageLadders = listOf(ladder), weeklyRunGuides = listOf(guide))
-    }
+    /** 30분 늘리기 여정(최종 5km) 5단계의 새 주. 주 3회, 이번 주 완료 0이고 기본 배치는 유지/유지/도전이다. */
+    fun week3xFresh(f: SampleFactory): SampleBundle = bundle(f, savedSetup(f))
 }

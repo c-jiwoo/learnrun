@@ -71,7 +71,7 @@ class ExtraRunJudgementPersistenceTest {
         account = TestAccount.open()
         repository = StageRepositoryImpl(account.databases, OutboxWriter(ids), clock, engine, ids)
         // 오늘 계획 조회도 보므로 같은 단계의 여정 계정을 쓴다. 이전 사다리 계정은 조회 때 첫 여정으로 바뀐다(FR-043).
-        sample = SampleRunGenerator.generate(SampleScenario.STAGE_WEEK_3X_FRESH, 54, clock, account.userId).asJourneyAccount()
+        sample = SampleRunGenerator.generate(SampleScenario.STAGE_WEEK_3X_FRESH, 54, clock, account.userId)
     }
 
     @After

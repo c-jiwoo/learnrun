@@ -1578,7 +1578,7 @@ class ObserveTodayRunPlanTest {
                 29,
                 clock,
                 checkNotNull(account.databases.currentUserId()),
-            ).asJourneyAccount()
+            )
 
     /** 목표 변경 여정 복원 검사용 stage-2.0.0 여정 표본(시간 고정 30분 6단계, 통과한 도전 1회). */
     private suspend fun seedJourney(): SampleBundle =

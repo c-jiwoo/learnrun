@@ -242,7 +242,7 @@ class WeekBoundaryTest {
         }
 
     private suspend fun seed() {
-        val sample = SampleRunGenerator.generate(SampleScenario.STAGE_WEEK_3X_FRESH, 86, clock, account.userId).asJourneyAccount()
+        val sample = SampleRunGenerator.generate(SampleScenario.STAGE_WEEK_3X_FRESH, 86, clock, account.userId)
         account.db.withTransaction {
             account.db.userProfileDao().upsert(sample.profile.toEntity(null, null))
             account.db.stageDao().upsertMeasurements(sample.measurements.map { it.toEntity() })

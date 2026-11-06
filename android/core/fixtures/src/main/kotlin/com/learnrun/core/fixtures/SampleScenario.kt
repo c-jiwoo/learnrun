@@ -36,18 +36,18 @@ enum class SampleScenario(
     STAGE_REDUCE_PENDING("10km 줄이기 도전 종료·report 없음 → 판정 중, 다음 달리기 선택 가능"),
     STAGE_EXTEND_COMPLETE_NOT_PASSED("30분 늘리기 2단계(4.10km) 도전 30분 채움·고정 시간 안 4.05km → 완료·실패, 판정 중 없음"),
     STAGE_RESULT_LEVEL_HIGHER("30분 늘리기 2단계(4.10km) 도전 통과·고정 시간 안 4.25km → 현재 2단계, \"3단계도 깰 수 있어요\""),
-    STAGE_LATE_OLD_LADDER_PASS("이전 사다리의 늦은 통과 → 완료 인정·새 사다리 승급 없음"),
+    STAGE_LATE_OLD_JOURNEY_PASS("재측정 새 여정 뒤 이전 여정 도전 통과 도착 → 완료 인정·새 여정 승급 없음"),
     STAGE_JOURNEY_COMPLETE("여정 마지막 단계 도전 통과(2/3) → 도전 불가·다음 목표 정하기, 도전 차례는 기록 유지"),
     STAGE_FIRST_JOURNEY_EXTEND("3km/20분 측정·30분 고정·최종 5km → 늘리기 1단계 3.97km, 19단계"),
     STAGE_FIRST_JOURNEY_REDUCE("4km/26분 측정·10km 고정 → 줄이기 1단계 75:59, 2단계 73:31"),
     STAGE_FIRST_JOURNEY_HOLD("1.1km/10분 측정·30분 고정 → 버티기 9분 → 30분, 2단계 9분 37초"),
     STAGE_LOWER_SELECTION("현재 6단계에서 5단계 유지 완료 → 현재 6단계 유지·다음 선택은 현재 단계"),
-    STAGE_GOAL_CHANGE_IMMEDIATE("시간 축 6단계에서 거리 목표 변경 → 다음 조회에 7단계 3.1km, 이번 주 완료 수와 기존 기록 유지"),
+    STAGE_GOAL_CHANGE_IMMEDIATE("시간 고정 30분 6단계(최근 통과 4.35km)에서 거리 고정 5km로 변경 → 새 줄이기 여정 1단계 38:35, 이번 주 완료 수와 기존 기록 유지"),
 
     // 012 연속 기록 샘플(quickstart 10~23). 지난 주 run은 끝난 시각에 이 기기에 들어온 것으로 남긴다.
     STAGE_STREAK_BROKEN_3_3_2("연속 기록: 3주 전부터 3·3·2회, 이번 주 0회 → 연속 0주·최고 2주"),
     STAGE_STREAK_4_WEEKS_THIS_WEEK_2("연속 기록: 4주 연속 3/3(지난주 세 번째는 일 23:50 시작), 이번 주 2/3 → 연속 4주"),
     STAGE_STREAK_5TH_WEEK_DONE("연속 기록: 4주 연속 뒤 이번 주 3/3(세 번째는 도전 미통과·완료 인정) → 연속 5주, 목표 달성 카드"),
     STAGE_STREAK_GAP_3_WEEKS("연속 기록: 2주 연속 3/3 뒤 3주 동안 기록 없음 → 연속 0주·최고 2주"),
-    STAGE_STREAK_LADDER_REPLACED("연속 기록: 2주 연속 3/3 뒤 이번 주 재측정으로 사다리 교체·2/3 → 연속 2주·최고 2주"),
+    STAGE_STREAK_LADDER_REPLACED("연속 기록: 2주 연속 3/3 뒤 이번 주 재측정 새 여정·2/3 → 연속 2주·최고 2주"),
 }

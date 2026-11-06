@@ -30,10 +30,13 @@ import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.run.TrackingEndReason
+import com.learnrun.core.domain.model.stage.JourneyEndReason
 import com.learnrun.core.domain.model.stage.StageState
 import com.learnrun.core.domain.port.StageDecision
 import com.learnrun.core.domain.port.StageRuleEngine
+import com.learnrun.core.domain.stage.DefaultJourneyRules
 import com.learnrun.core.domain.stage.LadderCalculator
+import com.learnrun.core.domain.stage.ProfileStageTarget
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.domain.stage.WeeklyPlanner
 import com.learnrun.core.domain.stage.model.AppliedProfileGoal
@@ -158,7 +161,7 @@ class JudgementApplierTest {
     @Test
     fun `판정 저장 뒤 관찰한 오늘 계획은 승급 목표와 다음 기본 도전을 내보낸다`() =
         runTest {
-            seed(journey = true)
+            seed()
             val priorId = RunFixtures.runId(110)
             account.db.weeklyRunGuideDao().addRecognizedRuns(account.userId.toString(), week, setOf(priorId.toString()))
             account.db.stageDao().upsertStage(sample.stageState!!.copy(weeklyCompletedRuns = 1).toEntity())
@@ -458,20 +461,26 @@ class JudgementApplierTest {
         }
 
     @Test
-    fun `교체 전 사다리의 늦은 통과는 현재 사다리 목표를 보존하고 소속 주에만 센다`() =
+    fun `새 여정 전 여정의 늦은 통과는 현재 여정 목표를 보존하고 소속 주에만 센다`() =
         runTest {
             seed()
             val old = stageRun(210)
             store(old)
             val stale = decision(old)
+            // 재측정 새 여정(FR-041)으로 바뀐 뒤 이전 여정 도전의 판정이 도착한다.
+            val previous = sample.stageLadders.single()
+            val preview =
+                DefaultJourneyRules().firstJourney(
+                    sample.measurements.single(),
+                    requireNotNull(ProfileStageTarget.of(sample.profile)),
+                )
             val replacement =
-                calculator.create(
+                calculator.createJourney(
+                    plan = preview.plan,
                     source = LadderSource.REASSESSMENT,
-                    axis = sample.stageState!!.axis,
-                    targetDistanceMeters = null,
-                    firstGoal = step(7).maintenanceGoal,
-                    firstPace = sample.stageLadders.single().firstPaceRange,
-                    firstStageNumber = 9,
+                    previous = previous,
+                    finalTarget = preview.finalTarget,
+                    intermediateGoal = preview.intermediateGoal,
                     basis =
                         LadderBasis(
                             account.userId,
@@ -479,18 +488,34 @@ class JudgementApplierTest {
                             basisMeasurementId = sample.stageState!!.assessmentId,
                         ),
                     clock = clock,
+                    appliedProfileGoal = previous.appliedProfileGoal,
+                )
+            val ended = sample.journeys.single()
+            val journey =
+                ended.copy(
+                    id = requireNotNull(replacement.journeyId),
+                    ladderId = replacement.id,
+                    stageCount = replacement.maxStageNumber,
+                    startedAt = clock.now(),
                 )
             account.db.stageLadderDao().insert(replacement.toEntity())
-            val first = calculator.stepAt(replacement, 9)!!
+            account.db
+                .journeyDao()
+                .upsertJourneys(
+                    listOf(ended.copy(endedAt = clock.now(), endReason = JourneyEndReason.REASSESSMENT), journey).map { it.toEntity() },
+                )
+            val first = calculator.stepAt(replacement, 1)!!
             val current =
                 sample.stageState!!.copy(
                     ladderId = replacement.id,
-                    firstStageNumber = 9,
+                    firstStageNumber = 1,
                     firstStageGoal = first.maintenanceGoal,
-                    currentStageNumber = 9,
+                    currentStageNumber = 1,
                     maintenanceGoal = first.maintenanceGoal,
                     challengeGoal = first.challengeGoal,
                     targetPace = first.paceRange,
+                    journeyId = journey.id,
+                    journeyKind = journey.kind,
                 )
             account.db.stageDao().upsertStage(current.toEntity())
             assertSuccess(repository.finalizeJudgement(old.id, stale))
@@ -819,15 +844,9 @@ class JudgementApplierTest {
         assertStage(6, completedRuns = 0)
     }
 
-    /**
-     * 기본은 stage-1.x 사다리 표본이다. 판정 저장만 보는 검사는 이전 사다리로도 같다.
-     * 오늘 계획 조회까지 보는 검사는 [journey]로 같은 단계의 여정 계정을 쓴다. 이전 사다리 계정은 조회 때 첫 여정으로 바뀐다(FR-043).
-     */
-    private suspend fun seed(journey: Boolean = false) {
-        sample =
-            SampleRunGenerator
-                .generate(SampleScenario.STAGE_WEEK_3X_FRESH, 38, clock, account.userId)
-                .let { if (journey) it.asJourneyAccount() else it }
+    /** 30분 늘리기 여정 5단계 새 주 표본(`STAGE_WEEK_3X_FRESH`)을 Room에 넣는다. */
+    private suspend fun seed() {
+        sample = SampleRunGenerator.generate(SampleScenario.STAGE_WEEK_3X_FRESH, 38, clock, account.userId)
         account.db.withTransaction {
             account.db.userProfileDao().upsert(sample.profile.toEntity(null, null))
             account.db.stageDao().upsertMeasurements(sample.measurements.map { it.toEntity() })

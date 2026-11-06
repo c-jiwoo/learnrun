@@ -92,7 +92,7 @@ class PrepareStageStartTest {
         )
 
     private suspend fun seed(withGuide: Boolean = true): SampleBundle {
-        val sample = SampleRunGenerator.generate(SampleScenario.STAGE_WEEK_3X_FRESH, 32, clock, account.userId).asJourneyAccount()
+        val sample = SampleRunGenerator.generate(SampleScenario.STAGE_WEEK_3X_FRESH, 32, clock, account.userId)
         account.db.userProfileDao().upsert(sample.profile.toEntity(null, null))
         account.db.stageDao().upsertMeasurements(sample.measurements.map { it.toEntity() })
         account.db.stageDao().upsertReservations(sample.ladderReservations.map { it.toEntity() })

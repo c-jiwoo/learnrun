@@ -408,7 +408,7 @@ class JourneyTransitionRuleTest {
         val pending = reserved()
         val applied = reserved().copy(id = id(21), status = LadderReservationStatus.CANCELLED)
         val foreign = reserved().copy(id = id(22), userId = id(999))
-        val result = prepare(state(saved), saved, reservations = listOf(pending, applied, foreign), start = true)
+        val result = prepare(state(saved), saved, reservations = listOf(pending, applied, foreign))
 
         assertUnchanged(result)
         assertEquals(LadderReservationStatus.CANCELLED, result.reservations.single { it.id == pending.id }.status)
@@ -497,10 +497,9 @@ class JourneyTransitionRuleTest {
         changes: List<GoalChangeReservation> = emptyList(),
         runs: List<RunRecord> = emptyList(),
         measurements: List<MeasurementResult> = listOf(appliedMeasurement()),
-        start: Boolean = false,
         at: Instant = now,
     ): ReplacementDecision {
-        val context = ReplacementPreparationContext(effective, saved, changes, runs, measurements, start)
+        val context = ReplacementPreparationContext(effective, saved, changes, runs, measurements)
         val originalRuns = runs.map { it.copy() }
         val originalReservations = reservations.map { it.copy() }
         val result = rule.prepare(before, reservations, fixedClock(at), context)

@@ -82,7 +82,7 @@ class WatchPrepIntegrationTest {
         runBlocking {
             val clock = harness.clock
             val sample = SampleRunGenerator.generate(SampleScenario.STAGE_SECOND_RUN_CHALLENGE_PASS, 69, clock, owner)
-            val reassessment = SampleRunGenerator.generate(SampleScenario.STAGE_LATE_OLD_LADDER_PASS, 169, clock, owner)
+            val reassessment = SampleRunGenerator.generate(SampleScenario.STAGE_LATE_OLD_JOURNEY_PASS, 169, clock, owner)
             val measurement = reassessment.measurements.single { it.type == MeasurementType.REASSESSMENT }
             val measuredRun = reassessment.runs.single { it.id == measurement.runId }
             val reserved =

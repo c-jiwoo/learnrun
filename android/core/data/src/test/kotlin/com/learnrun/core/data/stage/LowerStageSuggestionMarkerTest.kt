@@ -70,7 +70,7 @@ class LowerStageSuggestionMarkerTest {
         runTest {
             account = TestAccount.open()
             clock = FixedClock(now, zone)
-            val sample = SampleRunGenerator.generate(SampleScenario.STAGE_WEEK_3X_FRESH, 55, clock, account.userId).asJourneyAccount()
+            val sample = SampleRunGenerator.generate(SampleScenario.STAGE_WEEK_3X_FRESH, 55, clock, account.userId)
             state = sample.stageState!!.copy(reachedAt = now.minus(Duration.ofDays(21)))
             guide = sample.weeklyRunGuides.single().copy(recognizedRunIds = setOf(Id(UUID(0, 555))))
             account.db.stageDao().upsertStage(state.toEntity())
@@ -290,7 +290,7 @@ class LowerStageSuggestionMarkerTest {
             provider.delete(account.userId)
             try {
                 val db = provider.open(account.userId)
-                val sample = SampleRunGenerator.generate(SampleScenario.STAGE_WEEK_3X_FRESH, 55, clock, account.userId).asJourneyAccount()
+                val sample = SampleRunGenerator.generate(SampleScenario.STAGE_WEEK_3X_FRESH, 55, clock, account.userId)
                 db.userProfileDao().upsert(sample.profile.toEntity(null, null))
                 db.stageDao().upsertMeasurements(sample.measurements.map { it.toEntity() })
                 db.stageDao().upsertReservations(sample.ladderReservations.map { it.toEntity() })
