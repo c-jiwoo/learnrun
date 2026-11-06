@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.prerun.PreRunValidator
@@ -70,20 +71,24 @@ class GpsStartBarTest {
     @Test
     fun searchingReadyAndSlowUpdateStartWithoutAnotherAction() {
         show()
-        composeRule.onNodeWithText("GPS를 찾는 중이에요").assertIsDisplayed()
+        composeRule.onNodeWithText("GPS를 찾는 중이에요").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag(PreRunTestTags.PRIMARY_ACTION).assertIsNotEnabled()
         composeRule.runOnIdle {
             state = state.copy(gps = GpsStatus.READY, primaryAction = PreRunPrimaryAction.Start(true))
             notice = true
         }
-        composeRule.onNodeWithText("잡혔어요").assertIsDisplayed()
-        composeRule.onNodeWithText("바로 출발하면 첫 100~200m 기록이 튈 수 있어요").assertIsDisplayed()
-        composeRule.onNodeWithTag(PreRunTestTags.PRIMARY_ACTION).assertIsEnabled().performClick()
+        composeRule.onNodeWithText("잡혔어요").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("바로 출발하면 첫 100~200m 기록이 튈 수 있어요").performScrollTo().assertIsDisplayed()
+        composeRule
+            .onNodeWithTag(PreRunTestTags.PRIMARY_ACTION)
+            .performScrollTo()
+            .assertIsEnabled()
+            .performClick()
         assertEquals(1, starts)
         composeRule.runOnIdle {
             state = state.copy(gps = GpsStatus.SLOW, primaryAction = PreRunPrimaryAction.Start(false))
         }
-        composeRule.onNodeWithText("하늘이 보이는 곳으로 나가 보세요").assertIsDisplayed()
+        composeRule.onNodeWithText("하늘이 보이는 곳으로 나가 보세요").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag(PreRunTestTags.PRIMARY_ACTION).assertIsNotEnabled()
     }
 
@@ -96,12 +101,12 @@ class GpsStartBarTest {
                 primaryAction = PreRunPrimaryAction.Start(false),
             )
         show()
-        composeRule.onNodeWithText("워치 연결을 확인하고 있어요").assertIsDisplayed()
+        composeRule.onNodeWithText("워치 연결을 확인하고 있어요").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("잡혔어요").assertDoesNotExist()
         composeRule.onNodeWithTag(PreRunTestTags.PRIMARY_ACTION).assertIsNotEnabled()
         composeRule.runOnIdle { state = state.copy(waitingForWatchStart = false) }
         composeRule.onNodeWithText("워치 연결을 확인하고 있어요").assertDoesNotExist()
-        composeRule.onNodeWithText("잡혔어요").assertIsDisplayed()
+        composeRule.onNodeWithText("잡혔어요").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -116,8 +121,8 @@ class GpsStartBarTest {
                         primaryAction = PreRunPrimaryAction.PermissionCard(PermissionCardKind.PERMISSION),
                     )
             }
-            composeRule.onNodeWithText("위치 권한이 있어야 시작할 수 있어요").assertIsDisplayed()
-            composeRule.onNodeWithText("위치 권한 확인").performClick()
+            composeRule.onNodeWithText("위치 권한이 있어야 시작할 수 있어요").performScrollTo().assertIsDisplayed()
+            composeRule.onNodeWithText("위치 권한 확인").performScrollTo().performClick()
             assertEquals(PermissionCardKind.PERMISSION, resolved)
             composeRule.onNodeWithContentDescription("뒤로").performClick()
             composeRule.runOnIdle {
@@ -128,8 +133,8 @@ class GpsStartBarTest {
                         primaryAction = PreRunPrimaryAction.PermissionCard(PermissionCardKind.LOCATION_OFF),
                     )
             }
-            composeRule.onNodeWithText("위치 서비스를 켜야 시작할 수 있어요").assertIsDisplayed()
-            composeRule.onNodeWithText("위치 설정 열기").performClick()
+            composeRule.onNodeWithText("위치 서비스를 켜야 시작할 수 있어요").performScrollTo().assertIsDisplayed()
+            composeRule.onNodeWithText("위치 설정 열기").performScrollTo().performClick()
             assertEquals(PermissionCardKind.LOCATION_OFF, resolved)
         }
         assertEquals(2, backs)
