@@ -13,6 +13,7 @@ import com.learnrun.core.domain.onboarding.GoalProfileMapper
 import com.learnrun.core.domain.onboarding.GoalValidationCode
 import com.learnrun.core.domain.onboarding.GoalViolation
 import com.learnrun.core.domain.onboarding.OnboardingRepository
+import com.learnrun.core.domain.onboarding.OnboardingRules
 import com.learnrun.core.domain.onboarding.OnboardingStep
 import com.learnrun.core.domain.onboarding.OnboardingStepInput
 import com.learnrun.core.domain.port.ProfileRepository
@@ -173,6 +174,18 @@ internal fun GoalUiState.inputViolations(): List<GoalViolation> {
 }
 
 private const val MAX_SECONDS = 59
+
+/**
+ * 목표 기록 위반이 1km당 상한보다 느려서인지 본다. 아니면 세계 기록보다 빠른 쪽 위반이다(FR-008).
+ * 어느 쪽이든 코드는 `TARGET_TIME_OUT_OF_RANGE` 하나라 화면 문구만 여기서 가른다.
+ */
+internal fun GoalUiState.targetTimeTooSlow(): Boolean {
+    val input = toGoalInput()
+    val distance = input.distanceMeters?.takeIf { it > 0 } ?: return false
+    val targetTimeMs = input.targetTimeMs ?: return false
+    val secPerKm = targetTimeMs / 1_000.0 / (distance / 1_000.0)
+    return secPerKm > OnboardingRules.TARGET_TIME_SEC_PER_KM.last
+}
 
 /** 화면 입력을 001 Goal 단위로 바꾼다. 빈 칸은 null(비워 둔 목표)이다. 숫자로 못 바꾸는 칸은 [inputViolations]가 먼저 막는다. */
 internal fun GoalUiState.toGoalInput(): GoalInput {
