@@ -110,6 +110,22 @@ abstract class RunDao {
         now: Instant,
     ): RunAggregate?
 
+    /** 004 다음 목표 정하기 근거(FR-039). 여정 마지막 단계를 대상으로 통과해 승급까지 반영된 도전 중 가장 늦게 끝난 것이다. */
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM runs WHERE user_id = :userId AND kind = 'CHALLENGE' AND start_ladder_id = :ladderId
+          AND start_challenge_stage_number = :stageNumber AND judgement_status = 'PASSED' AND promotion_applied = 1
+          AND ended_at IS NOT NULL
+        ORDER BY ended_at DESC, id DESC LIMIT 1
+        """,
+    )
+    abstract suspend fun clearedStage(
+        userId: String,
+        ladderId: String,
+        stageNumber: Int,
+    ): RunAggregate?
+
     /** 종료된 미확정 기록만 id 순서로 훑는다. report 대기 기록이 다음 페이지를 막지 않는다. */
     @Query(
         """

@@ -1,6 +1,7 @@
 package com.learnrun.core.data.stage
 
 import android.content.Context
+import com.learnrun.core.data.repository.StageRepositoryImpl
 import com.learnrun.core.data.stage.usecase.ObserveTodayRunPlan
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.port.StageRuleEngine
@@ -9,6 +10,7 @@ import com.learnrun.core.domain.stage.DefaultLadderRules
 import com.learnrun.core.domain.stage.LadderReplacementRule
 import com.learnrun.core.domain.stage.LadderRules
 import com.learnrun.core.domain.stage.LowerStageSuggestionMarker
+import com.learnrun.core.domain.stage.NextJourneyRepository
 import com.learnrun.core.domain.stage.NextRunKindReader
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.domain.stage.TodayRunPlanReader
@@ -62,4 +64,8 @@ object StageDataModule {
     @Provides
     @Singleton
     fun todayRunPlanReader(implementation: ObserveTodayRunPlan): TodayRunPlanReader = implementation
+
+    @Provides
+    @Singleton
+    fun nextJourneyRepository(implementation: StageRepositoryImpl): NextJourneyRepository = implementation
 }
