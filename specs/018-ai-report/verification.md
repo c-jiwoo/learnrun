@@ -79,3 +79,67 @@ GROUP BY failure_reason ORDER BY count(*) DESC;
 
 - 배포 뒤 첫 이틀(2026-11-06~07) 동안 하루 한 번 018 담당(김륜영)이 `metrics.sql` SC-001과 `report-v1` 요청의 상태·탈락 사유 분포(위 집계 SQL)를 본다.
 - 검사 통과율(`GENERATED / (GENERATED + REJECTED)`)이 70% 아래거나, 결과 화면 15초 안 표시 비율이 010 기준보다 10%p 넘게 떨어지면 `LEARNRUN_FEEDBACK_PROMPT_VERSION=feedback-v1`로 되돌리고 탈락 사유를 보고 프롬프트·lexicon을 고친다.
+
+## T098 — quickstart R·W·N·C·O 실행(로컬 서버·fake provider)
+
+### 환경
+
+- 기준 커밋: dev `c7a1b35e1`. 서버는 같은 커밋 WSL `bootJar`를 Docker Desktop 컨테이너(`eclipse-temurin:21-jdk` + `libfaketime`)에서 `--spring.profiles.active=local`, `LEARNRUN_FEEDBACK_PROVIDER=fake`로 띄웠다. PostgreSQL 16은 같은 docker 네트워크의 컨테이너다. 실제 GMS·dev 서버·운영 키는 쓰지 않았다.
+- fake 응답은 `fake-script-018.yaml`의 항목을 시나리오마다 잘라 `learnrun.feedback.fake.script`로 넣었다(quickstart의 `fake-feedback` profile은 서버에 없다. 010 T075 기록과 같다).
+- 사용자·세션·동의는 DB에 직접 넣고 로컬 서명 키로 access JWT를 만들었다(`scripts/dev_token.py`와 같은 방식). run은 서버 테스트 표본(`RunSamples`)을 시각·종류·비율·거리만 바꿔 `POST /me/runs:sync`(start·tracking·report·judgement)로 올렸다. 측정 run(W7·W8)과 V41 문장형 결과(R8)는 SQL로 넣었다. 004 주간 가이드(`weekly_run_guides`)는 SQL로 넣었다.
+- 주간 시나리오의 서버 시각은 `learnrun.feedback.weekly.clock-override` 대신 컨테이너 JVM에 libfaketime(`FAKETIME=@2026-11-09 03:05:00` 등)을 걸어 맞췄다. `clock-override`는 아래 발견 사항 1 때문에 효과가 없다. tick·notify-tick은 10초, worker poll은 2초로 줄였다. 시나리오 묶음마다 DB를 새로 만들었다.
+- 확인 일시는 실제 시각(KST)이다. 표의 "서버 시각"은 faketime으로 맞춘 시각이다.
+
+### 발견 사항
+
+1. **`learnrun.feedback.weekly.clock-override`가 어디에도 연결되지 않았다(제품 결함, 검증 도구).** `WeeklyReportProperties.clockOverrideFor`(server/src/main/java/com/learnrun/feedback/weekly/WeeklyReportProperties.java:106)를 부르는 곳이 테스트(`WeeklyReportPropertiesTest`) 말고 없고, scheduler·worker·notifier는 `ClockConfig`의 `Clock.systemUTC()`(shared/time/ClockConfig.java:12)만 쓴다. quickstart 준비의 "서버 시계를 고정하는 설정"으로는 주간 리포트를 바로 돌릴 수 없다. 이번에는 libfaketime으로 대신했다.
+2. **W3: 기록 유지 run이 짚어보기 후보가 되지 않는다(제품 결함).** 앱 sync 규칙대로 올린 기록 유지 run은 `judgement_status=NOT_APPLICABLE`이다(004 `StageRules.status`, stage/rule/StageRules.java:127: 도전이 아니면 `NOT_APPLICABLE`). `WeeklyRun.verdict()`(feedback/weekly/summary/WeeklyRun.java:59~66)는 `judgement_status`가 `PASSED`·`FAILED`일 때만 판정으로 보므로, 기록 유지 통과(0.92)·실패(0.60)·기록 도전 통과(0.85) 주에서 도전 run 하나만 남아 `ONLY` 카드 하나가 된다. 기대(가장 좋았던=첫 run, 아쉬웠던=유지 실패 run)와 다르다. 서버 테스트 `WeeklyReportFixture`는 SQL로 `judgement_status='PASSED'`를 넣어 이 경로를 지나지 않는다. 기록 유지 run의 통과·실패는 009 `report.passed`에만 있으니, 판정을 거기서 읽을지 spec FR-017을 고칠지 정해야 한다.
+3. (검증 방법 주의, 제품 결함 아님) fake script는 러닝 리포트·주간 리포트가 큐 하나를 같이 쓴다. 주간 응답을 넣은 서버를 띄울 때 러닝 리포트 요청이 `PENDING`으로 남아 있으면 그 요청이 주간 응답을 먼저 가져가 `FORMAT`으로 떨어진다. 그래서 W4·W6은 대기 요청이 0이 된 뒤 서버를 다시 띄워 재실행했고 아래에는 재실행 결과를 적었다. script를 다 쓰면 fake 기본 주간 응답(짚어보기 없음)이 나가서, 짚어보기 카드가 있는 리포트는 `SECTION_MISMATCH`가 된다(W3·W11 회차 1의 AI 상태).
+
+### 러닝 리포트(R)
+
+확인 일시 2026-11-06 11:19~11:24 KST. 결과 화면·011 상세 화면 확인은 아래 "앱 화면" 절에 따로 적는다.
+
+| # | 결과 | 확인 내용 |
+| --- | --- | --- |
+| R1 | 서버 통과 | `CHALLENGE` 통과(비율 0.92) → `GENERATED`, `format_version=SECTIONS_V1`, `sections` good·shortfall·next 세 칸, `displayOnResult=true`, latency 327ms. API `GET /me/runs/{id}/feedback`도 같은 세 칸 |
+| R2 | 서버 통과 | 고칠 점 VARIATION·추천 MAINTENANCE에 "다음엔 기록 도전해 봐요."(CHALLENGE) → `REJECTED`·`ACTION_MISMATCH`, sections null, `displayOnResult=false` |
+| R3 | 통과 | 고칠 점 NONE에 "이번엔 크게 아쉬운 점이 없었어요." → `GENERATED` |
+| R4 | 통과 | `shortfall=""` → `REJECTED`·`EMPTY_SECTION` |
+| R5 | 통과 | 실패한 도전 run(비율 0.6)에 "오늘 목표를 통과했어요." → `REJECTED`·`FACT_MISMATCH` |
+| R6 | 통과 | 91자 칸 → `TOO_LONG`, 두 문장 칸 → `MULTI_SENTENCE`, 키 두 개(RAW) → `FORMAT`. 세 경우 모두 sections null(세 칸 모두 버림) |
+| R7 | 서버 통과 | fake `SLOW(16000)` → 16.0초 뒤 `GENERATED`, `displayOnResult=false`, API에 세 칸 |
+| R8 | 서버 통과 | `spring.flyway.target=41`로 V41 DB를 만들고 010 문장형 결과(`GENERATED`, 문장 2개, `feedback-v1`)를 넣은 뒤 이 커밋 서버로 V44까지 migration. `format_version=SENTENCES_V1`, sections null, API에 문장 2개 그대로. `GET`·`POST /me/runs/{id}/feedback` 뒤에도 요청 행 1개(재생성 0) |
+| R9 | 통과(모사) | 배포 전 서버를 worker 끔·`prompt-version=feedback-v1`로 띄워 run을 올려 `PENDING`(`prompt_version=feedback-v1`) 요청을 남기고, 기본 설정(report-v1) 서버로 다시 띄움 → 1회 시도 뒤 `GENERATED`, `prompt_version=report-v1`, `SECTIONS_V1` 세 칸. 010 서버 이미지 대신 이 커밋 서버의 설정으로 배포 전을 흉내 냈다 |
+| R10 | 해당 없음 | quickstart 표에 R10이 없다(R1~R9까지만 있다) |
+
+### 주간 리포트(W)
+
+대상 주 2026-11-02(월)~11-08, 서버 시각 2026-11-09(월) 03:05 KST. 기본 run 셋은 화 도전 실패(0.60, 4.0km, 26분)·목 도전 통과(0.92, 4.2km, 26분)·토 기록 유지(0.85, 4.2km, 26분), 지지난주 2회(각 5km, 30분), 가이드 빈도 3·인정 run 3개다.
+
+| # | 결과 | 확인 일시 | 확인 내용 |
+| --- | --- | --- | --- |
+| W1 | 서버 통과 | 11:27~11:29 | 03:05:16에 `weekly_reports` 1행, `summary.runCount=3`·`distanceMeters=12400`·`movingMs=4680000`(1시간 18분), 목표 `ACHIEVED 3/3`, `previous.runCount=2`. 짚어보기 BEST=2번째(도전 통과)·WORST=1번째(도전 실패). AI `GENERATED`, 요청 1행·시도 1회. 목록·상세 API에 같은 값 |
+| W2 | 통과 | 11:37~11:38 | "13km" → `REJECTED`·`NUMBER_MISMATCH`, `ai_sections` null, 상세 API에 summary·picks 그대로 |
+| W3 | **실패** | 11:38~11:39 | 유지 통과(0.92)·유지 실패(0.60)·도전 통과(0.85) → picks가 도전 통과 `ONLY` 카드 하나. 유지 run 둘은 `judgement_status=NOT_APPLICABLE`이라 후보에서 빠짐(발견 사항 2) |
+| W4 | 통과 | 11:43~11:45 | 판정 run 1개 → `ONLY` 카드 하나, 응답의 worst에 `REJECTED`·`SECTION_MISMATCH`("picks.worst가 없어야 하는데 있음") |
+| W5 | 통과 | 11:40~11:41 | 워치 run 없음(전부 PHONE), trends "심박" → `HEART_RATE_WITHOUT_WATCH` |
+| W6 | 통과(부분) | 11:42~11:43 | 다음 주 가이드 빈도 3·배치 MAINTENANCE/MAINTENANCE/CHALLENGE. "이번 주는 4번" → `PLAN_MISMATCH`("빈도 3에 4번"), "첫 러닝부터 기록 도전" → `PLAN_MISMATCH`("추천 MAINTENANCE에 첫 러닝 기록 도전"). 스테이지 7(`stage_states`)은 넣지 않았다 |
+| W7 | 통과 | 11:48~11:49 | 지난주 무효 측정만(`measurement_results.valid=false`) → 리포트 0행, 목록 API 빈 목록 |
+| W8 | 통과 | 11:48~11:49 | 유효 첫 측정만 → 리포트 1행, picks `[]`, 목표 `NOT_APPLICABLE`, AI `GENERATED` |
+| W9 | 서버 통과 | 11:45~11:46 | 지지난주 run 없음(`previous=null`), "지난주보다" → `COMPARISON_WITHOUT_BASE` |
+| W10 | 통과 | 11:51~11:57 | fake 5xx 계속 → 03:05:20·03:06:21·03:11:22 세 번 시도 뒤 `FAILED`·`HTTP_5XX`, 마지막 시도 09:00 전, 리포트 summary·picks 남음. 마감은 월요일 생성분 09:00. 화요일 09:55:51에 처음 만든 리포트(늦은 run)는 `deadline_at` 10:25:51(만든 시각+30분, 10:00 생성이면 10:30) |
+| W11 | 통과 | 11:30~11:33 | 월 03:05 생성 뒤 서버 시각 수 12:00에 지난주 일요일 run 추가 → 수요일에는 그대로(`regenerated_count=0`), 목 03:05:16에 `regenerated_count=1`, summary 4회·15.4km·98분이 runs 테이블 같은 주 합(4, 15400, 5880000)과 같음. `notify_state=SENT` 그대로, 새 서버 로그에 push 0건 |
+| W12 | 통과 | 11:33~11:36 | W11 뒤 금요일 run 추가 → 토 03:05 다시 만들지 않음(요청 2행 그대로), 상세 `hasLaterRuns=true`, `aggregatedAt` 목 03:05. 다른 계정에서 주 끝 8일 뒤(11-16) run 추가 → 11-17 03:05 다시 만들지 않음, `hasLaterRuns=true` |
+| W15 | 통과 | 11:46~11:48 | run 16개 → `summary.runCount=16`, 요청 `input_summary.runs` 14줄, `omittedRunCount=2` |
+
+### 알림(N)
+
+푸시는 `LoggingWeeklyReportPushPublisher`(log only)라 실제 FCM 발송·기기 표시는 보지 않았다. 기기는 `PUT /me/push-devices/{id}`로 등록했다.
+
+| # | 결과 | 확인 일시 | 확인 내용 |
+| --- | --- | --- | --- |
+| N1 | 서버 통과 | 11:29~11:31 | 03:05 생성 리포트가 09:00 전까지 `WAITING`, 서버 시각 09:00:04에 `SENT` 한 번(로그 `weekly push(log only) ... weekStart=2026-11-02`). payload(`WeeklyReportPushMessage.data`)는 schema·type `WEEKLY_REPORT_READY`·sentAt·accountHint·phraseKey·weekStart뿐이고 건강 정보·수치 없음. `PUT /read` 뒤 목록 `readAt` 채워짐. 기기 알림 표시·탭 이동은 미확인 |
+| N2 | 통과 | 11:57~11:58 | 012 `notification_settings.enabled=false`·주간 켜짐 → `SENT`, 주간 끔(`PATCH /me/profile weeklyReportNotificationReceive=false`) → `SKIPPED_OFF`. 012 값 false 그대로 |
+| N4 | 통과 | 11:57~11:58 | AI `FAILED` 리포트도 09:00:10에 `SENT` |
+| N5 | 통과 | 11:59~12:00 | 서버 시각 화 21:55에 지난주 run 반영 → 21:55:51 처음 생성(21:00 지남), `SKIPPED_LATE`, 목록 `readAt=null`(새 리포트) |
