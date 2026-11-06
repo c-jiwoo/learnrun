@@ -12,6 +12,7 @@ import com.learnrun.core.data.network.dto.SignupConsentDto
 import com.learnrun.core.data.network.dto.SignupDto
 import com.learnrun.core.data.network.dto.toDto
 import com.learnrun.core.data.network.dto.toMutationDto
+import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.fixtures.SampleRunGenerator
 import com.learnrun.core.fixtures.SampleScenario
@@ -35,6 +36,48 @@ import java.util.UUID
 
 class FakeFoundationApiTest {
     @Test
+    fun `새 RECORD 기록과 폐기된 예약 값은 거절하고 기반 상태를 바꾸지 않는다`() =
+        runTest {
+            val base = RunFixtures.fullRun()
+            val run = base.copy(start = base.start.copy(axis = Axis.RECORD, targetDistanceMeters = 5000.0))
+            val result =
+                api
+                    .syncRuns(
+                        RunBatchDto.of(listOf(run.toMutationDto(RunSection.START, mutationId(), 0))),
+                    ).body()!!
+                    .results
+                    .single()
+            assertEquals("REJECTED", result.status)
+            assertEquals("INVALID_TRANSITION", result.error!!.error.code)
+            assertNull(api.storedRun(run.id.value))
+            val sample =
+                SampleRunGenerator.generate(
+                    SampleScenario.FIRST_VALID,
+                    42,
+                    FixedClock(Instant.parse("2026-11-06T00:00:00Z"), ZoneOffset.UTC),
+                    Id(api.userId),
+                )
+            val reservation = sample.ladderReservations.single().toDto()
+            val invalid =
+                listOf(
+                    reservation.copy(choice = "EASIER"),
+                    reservation.copy(choice = "KEEP"),
+                    reservation.copy(status = "RESERVED"),
+                    reservation.copy(status = "KEPT"),
+                    reservation.copy(boundary = "NEXT_STAGE_RUN"),
+                    reservation.copy(axis = "RECORD"),
+                )
+            for (row in invalid) {
+                val response =
+                    api.syncFoundation(
+                        FoundationMutationDto(mutationId(), 0, null, emptyList(), emptyList(), listOf(row), emptyList()),
+                    )
+                assertEquals(422, response.code())
+                assertEquals(0L, api.getFoundation().body()!!.revision)
+            }
+        }
+
+    @Test
     fun `스테이지 전에는 주간 빈도를 바로 바꾸고 스테이지 뒤에는 주간 빈도만 잠근다`() =
         runTest {
             val clock = FixedClock(Instant.parse("2026-10-21T01:00:00Z"), ZoneId.of("Asia/Seoul"))
@@ -53,7 +96,14 @@ class FakeFoundationApiTest {
                 FoundationMutationDto(
                     UUID.randomUUID(),
                     0,
-                    stage.toDto(),
+                    stage.toDto().let {
+                        it.copy(
+                            axis = "DISTANCE",
+                            maintenanceGoal = it.maintenanceGoal.copy(axis = "DISTANCE"),
+                            challengeGoal = it.challengeGoal?.copy(axis = "DISTANCE"),
+                            firstStageGoal = it.firstStageGoal.copy(axis = "DISTANCE"),
+                        )
+                    },
                     emptyList(),
                     emptyList(),
                     emptyList(),
@@ -76,6 +126,14 @@ class FakeFoundationApiTest {
     private val api = FakeFoundationApi()
 
     private fun mutationId() = UUID.randomUUID()
+
+    private fun distanceRun(n: Int) =
+        RunFixtures.fullRun(RunFixtures.runId(n)).let {
+            it.copy(
+                start = it.start.copy(axis = Axis.DISTANCE, challengeGoal = it.start.challengeGoal?.copy(axis = Axis.DISTANCE)),
+                goalSnapshot = it.goalSnapshot.copy(goal = it.goalSnapshot.goal?.copy(axis = Axis.DISTANCE)),
+            )
+        }
 
     @Test
     fun `로그인 응답에 accountHint를 담고 신규 계정은 signup을 요구한다`() =
@@ -122,8 +180,8 @@ class FakeFoundationApiTest {
     @Test
     fun `run 영역 revision 충돌·부분 성공·중복 전송을 항목별로 돌려준다`() =
         runTest {
-            val first = RunFixtures.fullRun(RunFixtures.runId(1))
-            val second = RunFixtures.fullRun(RunFixtures.runId(2))
+            val first = distanceRun(1)
+            val second = distanceRun(2)
             api.rejectRuns(second.id.value)
             val startFirst = first.toMutationDto(RunSection.START, mutationId(), 0)
 

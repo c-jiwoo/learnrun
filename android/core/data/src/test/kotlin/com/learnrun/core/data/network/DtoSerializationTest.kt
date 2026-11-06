@@ -1,23 +1,9 @@
 package com.learnrun.core.data.network
 
 import com.learnrun.core.data.db.RunFixtures
-import com.learnrun.core.fixtures.SampleRunGenerator
-import com.learnrun.core.fixtures.SampleScenario
-import com.learnrun.core.fixtures.fake.FixedClock
-import java.time.ZoneId
 import com.learnrun.core.data.network.dto.ConsentCreateDto
 import com.learnrun.core.data.network.dto.ConsentViewDto
 import com.learnrun.core.data.network.dto.FoundationStateDto
-import com.learnrun.core.domain.model.Axis
-import com.learnrun.core.domain.model.Goal
-import com.learnrun.core.domain.model.stage.Journey
-import com.learnrun.core.domain.model.stage.JourneyKind
-import com.learnrun.core.domain.model.stage.JourneyStartBasis
-import com.learnrun.core.domain.model.run.FixedTimeDistanceMeasurement
-import com.learnrun.core.domain.model.run.LevelGuidance
-import com.learnrun.core.domain.model.run.LevelGuidanceKind
-import com.learnrun.core.domain.model.run.Recommendation
-import com.learnrun.core.domain.model.run.RecommendationKind
 import com.learnrun.core.data.network.dto.InstantSerializer
 import com.learnrun.core.data.network.dto.ProfileViewDto
 import com.learnrun.core.data.network.dto.RunBatchDto
@@ -28,8 +14,8 @@ import com.learnrun.core.data.network.dto.SectionRevisionsDto
 import com.learnrun.core.data.network.dto.TokenPairDto
 import com.learnrun.core.data.network.dto.TrackingDto
 import com.learnrun.core.data.network.dto.toDomain
-import com.learnrun.core.data.network.dto.toMutationDto
 import com.learnrun.core.data.network.dto.toDto
+import com.learnrun.core.data.network.dto.toMutationDto
 import com.learnrun.core.data.network.dto.toPatchDto
 import com.learnrun.core.data.network.dto.toSession
 import com.learnrun.core.data.network.dto.toStartDto
@@ -38,15 +24,28 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.errorOrNull
 import com.learnrun.core.domain.common.getOrNull
+import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.GoalChangeValue
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PhonePosition
 import com.learnrun.core.domain.model.Sex
 import com.learnrun.core.domain.model.consent.ConsentKind
 import com.learnrun.core.domain.model.consent.ConsentStatus
+import com.learnrun.core.domain.model.run.FixedTimeDistanceMeasurement
+import com.learnrun.core.domain.model.run.LevelGuidance
+import com.learnrun.core.domain.model.run.LevelGuidanceKind
+import com.learnrun.core.domain.model.run.Recommendation
+import com.learnrun.core.domain.model.run.RecommendationKind
 import com.learnrun.core.domain.model.run.SyncState
+import com.learnrun.core.domain.model.stage.Journey
+import com.learnrun.core.domain.model.stage.JourneyKind
+import com.learnrun.core.domain.model.stage.JourneyStartBasis
 import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
+import com.learnrun.core.fixtures.SampleRunGenerator
+import com.learnrun.core.fixtures.SampleScenario
+import com.learnrun.core.fixtures.fake.FixedClock
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -61,6 +60,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.Instant
+import java.time.ZoneId
 import java.util.UUID
 
 class DtoSerializationTest {
@@ -71,35 +71,109 @@ class DtoSerializationTest {
         val first = SampleRunGenerator.generate(SampleScenario.FIRST_VALID, 42, clock, userId)
         val replaced = SampleRunGenerator.generate(SampleScenario.LADDER_REPLACED, 42, clock, userId)
         val journeyId = RunFixtures.runId(91).value
-        val state = first.stageState!!.toDto().copy(journeyId = journeyId, journeyKind = "EXTEND")
-        val reservation = first.ladderReservations.single().toDto().copy(appliedJourneyId = journeyId, journeyKind = "EXTEND")
-        val history = replaced.ladderReplacements.single().toDto().copy(
-            reason = "NEXT_JOURNEY", newStartStageNumber = 1, previousJourneyId = RunFixtures.runId(90).value,
-            newJourneyId = journeyId, newJourneyKind = "EXTEND", referenceMeasurementId = first.measurements.single().id.value,
-        )
+        val oldState = first.stageState!!.toDto()
+        val state =
+            oldState.copy(
+                axis = "DISTANCE",
+                maintenanceGoal = oldState.maintenanceGoal.copy(axis = "DISTANCE"),
+                challengeGoal = oldState.challengeGoal?.copy(axis = "DISTANCE"),
+                firstStageGoal = oldState.firstStageGoal.copy(axis = "DISTANCE"),
+                journeyId = journeyId,
+                journeyKind = "REDUCE",
+            )
+        val reservation =
+            first.ladderReservations
+                .single()
+                .toDto()
+                .let {
+                    it.copy(
+                        axis = "DISTANCE",
+                        goal = it.goal?.copy(axis = "DISTANCE"),
+                        recommendedFirstGoal = it.recommendedFirstGoal.copy(axis = "DISTANCE"),
+                        selectedFirstGoal = it.selectedFirstGoal?.copy(axis = "DISTANCE"),
+                        appliedJourneyId = journeyId,
+                        journeyKind = "REDUCE",
+                    )
+                }
+        val history =
+            replaced.ladderReplacements.single().toDto().copy(
+                reason = "NEXT_JOURNEY",
+                previousLastStageNumber = 30,
+                newStartStageNumber = 1,
+                newAxis = "DURATION",
+                newGoal = Goal(Axis.DURATION, durationMs = 1_200_000, distanceMeters = 3000.0).toDto(),
+                previousJourneyId = RunFixtures.runId(90).value,
+                newJourneyId = journeyId,
+                newJourneyKind = "EXTEND",
+                referenceMeasurementId =
+                    first.measurements
+                        .single()
+                        .id.value,
+            )
         val dto = FoundationStateDto(1, at, state, ladderReservations = listOf(reservation), ladderHistory = listOf(history))
         val back = json.decodeFromString<FoundationStateDto>(json.encodeToString(FoundationStateDto.serializer(), dto))
         assertEquals(dto, back)
-        assertEquals(journeyId, back.toDomain(userId).getOrNull()!!.stage!!.journeyId!!.value)
+        val decoded = back.toDomain(userId)
+        assertTrue(decoded is DomainResult.Success<*>, decoded.toString())
+        assertEquals(
+            journeyId,
+            back
+                .toDomain(userId)
+                .getOrNull()!!
+                .stage!!
+                .journeyId!!
+                .value,
+        )
         assertEquals("NEXT_JOURNEY", back.ladderHistory.single().reason)
         for ((choice, status) in listOf("EASIER" to "RESERVED", "KEEP" to "KEPT")) {
-            val old = first.ladderReservations.single().toDto().copy(choice = choice, status = status, boundary = "NEXT_STAGE_RUN")
+            val old =
+                first.ladderReservations
+                    .single()
+                    .toDto()
+                    .copy(choice = choice, status = status, boundary = "NEXT_STAGE_RUN")
             val legacy = FoundationStateDto(1, at, null, ladderReservations = listOf(old)).toDomain(userId).getOrNull()!!
-            assertEquals(choice, legacy.ladderReservations.single().choice!!.name)
-            assertEquals(status, legacy.ladderReservations.single().status.name)
+            assertEquals(
+                choice,
+                legacy.ladderReservations
+                    .single()
+                    .choice!!
+                    .name,
+            )
+            assertEquals(
+                status,
+                legacy.ladderReservations
+                    .single()
+                    .status.name,
+            )
         }
     }
 
     @Test
     fun `1_6_0 여정이 기반 상태와 mutation에서 왕복하고 이전 응답은 빈 목록이다`() {
         val at = Instant.parse("2026-11-06T00:00:00Z")
-        val journey = Journey(
-            RunFixtures.runId(91), userId, JourneyKind.EXTEND, Axis.DURATION,
-            Goal(Axis.DURATION, durationMs = 1_800_000), Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 5000.0),
-            RunFixtures.LADDER_ID, 17, JourneyStartBasis.MEASUREMENT, RunFixtures.runId(90), at, null, null,
-        )
+        val journey =
+            Journey(
+                RunFixtures.runId(91),
+                userId,
+                JourneyKind.EXTEND,
+                Axis.DURATION,
+                Goal(Axis.DURATION, durationMs = 1_800_000),
+                Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 5000.0),
+                RunFixtures.LADDER_ID,
+                17,
+                JourneyStartBasis.MEASUREMENT,
+                RunFixtures.runId(90),
+                at,
+                null,
+                null,
+            )
         val dto = FoundationStateDto(1, at, null, journeys = listOf(journey.toDto()))
-        val back = json.decodeFromString<FoundationStateDto>(json.encodeToString(FoundationStateDto.serializer(), dto)).toDomain(userId).getOrNull()!!
+        val back =
+            json
+                .decodeFromString<FoundationStateDto>(
+                    json.encodeToString(FoundationStateDto.serializer(), dto),
+                ).toDomain(userId)
+                .getOrNull()!!
         assertEquals(listOf(journey), back.journeys)
         assertEquals(listOf(journey.toDto()), back.toMutationDto(UUID.randomUUID(), 1).journeys)
         assertTrue(json.decodeFromString<FoundationStateDto>(foundation).journeys.isEmpty())
@@ -109,21 +183,52 @@ class DtoSerializationTest {
     fun `1_6_0 러닝 여정과 고정 시간 안 거리 및 수준 안내가 왕복하고 run 버전은 유지한다`() {
         val base = RunFixtures.fullRun()
         val goal = Goal(Axis.DURATION, durationMs = 1_200_000, distanceMeters = 2500.0)
-        val record = base.copy(
-            start = base.start.copy(
-                axis = Axis.DURATION, targetDistanceMeters = null, journeyId = RunFixtures.runId(91),
-                journeyKind = JourneyKind.EXTEND, stageRuleVersion = "stage-2.0.0", challengeGoal = goal,
-            ),
-            goalSnapshot = base.goalSnapshot.copy(goal = goal),
-            report = base.report!!.copy(
-                fixedTimeDistanceMeasurement = FixedTimeDistanceMeasurement(base.id, 1_200_000, 3000.0, base.startedAt.plusSeconds(1200), base.endedAt!!, "report-1.3.0"),
-                recommendation = Recommendation(RecommendationKind.CHALLENGE, null, null, null, LevelGuidance(LevelGuidanceKind.CAN_CLEAR_HIGHER, 7)),
-            ),
-        )
-        val dto = RunDto(
-            record.id.value, record.userId.value, NetworkJson.CONTRACT_VERSION, record.toStartDto(), record.tracking.toDto(),
-            record.report!!.toDto(), record.judgement.toDto(), SectionRevisionsDto(1, 1, 1, 1), 4, base.endedAt!!,
-        )
+        val record =
+            base.copy(
+                start =
+                    base.start.copy(
+                        axis = Axis.DURATION,
+                        targetDistanceMeters = null,
+                        journeyId = RunFixtures.runId(91),
+                        journeyKind = JourneyKind.EXTEND,
+                        stageRuleVersion = "stage-2.0.0",
+                        challengeGoal = goal,
+                    ),
+                goalSnapshot = base.goalSnapshot.copy(goal = goal),
+                report =
+                    base.report!!.copy(
+                        fixedTimeDistanceMeasurement =
+                            FixedTimeDistanceMeasurement(
+                                base.id,
+                                1_200_000,
+                                3000.0,
+                                base.startedAt.plusSeconds(1200),
+                                base.endedAt!!,
+                                "report-1.3.0",
+                            ),
+                        recommendation =
+                            Recommendation(
+                                RecommendationKind.CHALLENGE,
+                                null,
+                                null,
+                                null,
+                                LevelGuidance(LevelGuidanceKind.CAN_CLEAR_HIGHER, 7),
+                            ),
+                    ),
+            )
+        val dto =
+            RunDto(
+                record.id.value,
+                record.userId.value,
+                NetworkJson.CONTRACT_VERSION,
+                record.toStartDto(),
+                record.tracking.toDto(),
+                record.report!!.toDto(),
+                record.judgement.toDto(),
+                SectionRevisionsDto(1, 1, 1, 1),
+                4,
+                base.endedAt!!,
+            )
         val back = json.decodeFromString<RunDto>(json.encodeToString(RunDto.serializer(), dto)).toDomain().getOrNull()!!
         assertEquals("1.1.0", dto.contractVersion)
         assertEquals(record.start, back.start)
