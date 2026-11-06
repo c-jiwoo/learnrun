@@ -83,6 +83,7 @@ data class RecordListRow(
                 reportPresent = run.report.ruleVersion != null,
                 reportPassed = run.report.passed,
             ),
+            promoted = run.judgement.promotionApplied,
         )
 }
 

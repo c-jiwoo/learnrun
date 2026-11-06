@@ -264,12 +264,13 @@ Key Entities의 `달리기 기록 식별·시작 조건`과 `달리기 기록`�
 | `auth_sessions` | 001 | 일부 | 요청한 session의 family는 남기고 나머지는 `revoked_at`을 채운다 |
 | `deletion_challenges` | 001 | 남김 | 쓴 token은 `consumed_at`이 채워지고 만료 뒤 `AccountPurgeJob`이 지운다 |
 | `admin_audit_log` | 016 | 남김 | 운영자 감사 기록. FK 없이 `target_user_id`만 가진다 |
-| `user_profiles` | 001·002·014 | 기본값 | 행을 지우고 가입 때와 같은 기본 행(`user_id`, `updated_at`)을 다시 넣는다. revision은 0부터 |
+| `user_profiles` | 001·002·014·018 | 기본값 | 행을 지우고 가입 때와 같은 기본 행(`user_id`, `updated_at`)을 다시 넣는다. revision은 0부터. 018 주간 리포트 알림(`weekly_report_notification_receive`)도 기본값(켜짐)이 된다 |
 | `onboarding_progress` | 002 | 지움 | 행이 없으면 온보딩 처음부터 |
 | `runs` (+ `check_ins`, `run_calorie_estimates`, `run_target_distance_measurements` cascade) | 001 | 지움 | |
 | `measurement_results`, `ladder_reservations`, `goal_change_reservations`, `stage_states`, `ladder_replacement_history` | 001·003·004 | 지움 | FK에 cascade가 없는 표가 있어 참조하는 쪽부터 지운다 |
 | `stage_ladders`, `weekly_run_guides` | 004 | 지움 | |
 | `feedback_requests`, `feedback_results`, `feedback_reactions` | 010 | 지움 | `feedback_requests` 삭제 trigger가 연결된 품질 점검 표본(`feedback_review_items`·`feedback_review_links`·`feedback_review_history`)을 함께 지운다. 탈퇴와 같다 |
+| `weekly_report_requests`, `weekly_reports` | 018 | 지움 | 요청이 리포트를 참조해 요청부터 지운다. `weekly_report_requests` 삭제 trigger가 그 요청에서 뽑은 품질 점검 표본(`feedback_review_items`)을 지우고 대응표(`weekly_report_review_links`)는 FK cascade로 함께 지워진다. 탈퇴는 `users` cascade로 같은 결과다 |
 | `xp_awards`, `streak_weeks`, `streak_best`, `notification_settings`, `reminder_logs` | 012 | 지움 | `engagement_change_seq` sequence는 전역이라 그대로 |
 | `distance_milestone_streams`, `distance_milestones`, `distance_milestone_changes`, `weight_records` | 011 | 지움 | |
 | `training_link.pseudonym_links`(+ `pseudonym_run_links` cascade), `training_link.training_jobs`, `training.training_records` | 011 | 지움 | 이 계정 가명 키의 학습 기록까지 바로 지운다. 초기화 뒤 run은 새 가명 키로 다시 모은다 |

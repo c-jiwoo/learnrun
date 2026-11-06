@@ -172,6 +172,8 @@ data class RecordListItem(
     val assessment: RecordAssessment?,
     /** 결과 화면과 같은 기준의 판정([RecordVerdictRule]). 측정이거나 값이 없으면 null이다. */
     val verdict: RecordVerdict?,
+    /** 004 승급 반영 여부(`judgement.promotionApplied`). 기록 도전이 승급으로 이어졌을 때만 true다(DEC-011-14). */
+    val promoted: Boolean,
 )
 
 data class RunCadenceSummary(
