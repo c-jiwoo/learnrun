@@ -27,7 +27,7 @@
 
   안전 상한은 NEW 30분, 그 외 90분이고 `safetyLimitMs`에 넣는다. 시간 목표는 쉬지 않고 버틴 시간(R4)으로, 거리 목표는 누적 거리로, 안전 상한은 경과 시간으로 판단한다.
 - **Rationale**: FR-002는 시작 때 축·목표·상한을 고정한다. 재측정도 시작 시점에 적용 중인 값을 쓴다.
-- **001 계약 1.1.0**: `GoalSnapshot.goal`은 nullable이고 `Goal` 하위 필드(RECORD `targetTimeMs`, WEIGHT `targetWeightKg`·`periodWeeks`)는 선택이다. 목표가 없거나 일부만 있는 러닝 기록과 과거 WEIGHT 측정 run·결과도 서버 `POST /me/runs:sync`·`foundation:sync`에서 받아야 한다. 신규 측정 계획은 러닝 스테이지 세 축만 쓰고 WEIGHT 프로필은 목표 없는 DURATION으로 해석한다. 과거 WEIGHT run의 사다리 제안은 만들지 않는다.
+- **001 계약 1.1.0**: `GoalSnapshot.goal`은 nullable이고 `Goal` 하위 필드(RECORD `targetTimeMs`, WEIGHT `targetWeightKg`·`periodWeeks`)는 선택이다. 목표가 없거나 일부만 있는 러닝 기록과 과거 WEIGHT 측정 run·결과도 서버 `POST /me/runs:sync`·`foundation:sync`에서 받아야 한다. 신규 측정 계획은 러닝 목표 종류 세 가지(DURATION·DISTANCE·RECORD)만 종료 목표로 쓰고 WEIGHT 프로필은 목표 없는 DURATION 측정으로 해석한다. 스테이지 축은 이와 별개로 시간 고정·거리 고정 둘이다(002 FR-027·FR-028). 과거 WEIGHT run의 사다리 제안은 만들지 않는다.
 - **Alternatives considered**: 목표가 없을 때 안전 상한을 시간 목표로 넣는 방식은 목표 도달과 안전 상한 종료 사유를 구분하지 못한다.
 
 ## R4. 멈춤 판정과 쉬지 않고 버틴 시간
@@ -51,7 +51,7 @@
   | --- | --- | --- |
   | `PERMISSION_REVOKED` | 권한 회수 중단 | 위치 권한을 켜고 다시 재요 |
   | `POOR_GPS` | 신호 불량 구간이 이동 시간의 50% 이상 | "신호가 좋은 곳에서 다시 재 봐요" |
-  | `SHORT_MOVING_TIME` | 이동 시간 3분 미만 | 3분 이상 달려요 |
+  | `SHORT_MOVING_TIME` | 이동 시간 10분 미만(2026-11-06 변경) | 10분 이상 달려요 |
   | `SHORT_DISTANCE` | 거리 300m 미만 | 300m 이상 달려요 |
 
   신호 불량은 006 FR-007의 판정을 그대로 쓴다. 006이 수치를 정하기 전 임시 기준은 경로 점 `accuracyMeters > 20m`(005 GPS 잡힘 기준과 같음)이고, 비율은 이동 시간 가중으로 계산한다.
@@ -64,42 +64,41 @@
 - **Rationale**: FR-008과 Assumptions(GAP 미적용 초안).
 - **확인 필요(후속: 003 clarify, checklist 후보 3)**: 편한 페이스에 GAP를 적용할지. 확정 전까지 미적용.
 - **Alternatives considered**: 전체 평균(걷기 포함)은 NEW 사용자의 러닝 페이스를 과소평가한다.
-- **예상 기록 저장**: RECORD 축 유효 측정에서 측정 거리가 목표 거리보다 짧으면 `ExpectedRecord`(편한 페이스 × 목표 거리 km, 초 단위 올림)를 001 계약 1.1.0 `MeasurementResult.estimatedTargetTimeMs`에 측정 때 저장한다. 목표 거리에 닿은 측정은 009 목표 거리 실측 기록을 쓰므로 null이다(spec Edge Case). 다른 축·무효 측정도 null이다. 011과 002 설정 화면은 이 값을 다시 계산하지 않고 읽는다. `LadderRecommender`의 RECORD 기본값도 같은 `ExpectedRecord`를 쓴다.
+- **예상 기록 저장**: 프로필 목표가 RECORD(거리 고정 + 목표 기록)인 유효 측정에서 측정 거리가 목표 거리보다 짧으면 `ExpectedRecord`(측정 기록의 VDOT로 환산한 목표 거리 예상 기록, 초 단위 올림, 2026-11-06 변경)를 001 계약 1.1.0 `MeasurementResult.estimatedTargetTimeMs`에 측정 때 저장한다. 목표 거리에 닿은 측정은 009 목표 거리 실측 기록을 쓰므로 null이다(spec Edge Case). 다른 축·무효 측정도 null이다. 011과 002 설정 화면은 이 값을 다시 계산하지 않고 읽는다. `LadderRecommender`의 거리 고정 1단계 계산도 같은 VDOT 환산을 쓴다.
 
-## R8. 시작 스테이지 추천 계산
+## R8. 첫 여정 1단계 계산 (2026-11-06 개편)
 
-- **Decision**: `LadderRecommender`가 아래 순서로 계산한다. 증가분·범위는 `LadderRules`(004 FR-007·FR-010)에서 읽는다. `LadderRules`는 003이 `core/domain/stage`에 interface로 선언하고 004가 구현한다. 003 테스트는 같은 interface의 `FakeLadderRules`를 쓰고 `LadderRecommender`는 fixture에 의존하지 않는다.
-  1. 기본값: DURATION은 `sustainedMs × 0.8`, DISTANCE는 `distanceMeters × 0.8`, RECORD는 `comfortablePace × 목표 거리 km × 1.05`. WEIGHT는 사다리 추천 대상이 아니다.
-  2. 체감 강도 4~5면 한 칸 쉽게: DURATION −2분, DISTANCE −0.3km, RECORD +1분.
-  3. "조금 쉽게"를 고르면 2의 결과에서 한 칸 더 쉽게.
-  4. 각 단계 뒤 004 범위로 맞춤: 시간 1~120분, 거리 100m~42.195km, 기록 1초 이상.
-  5. 표시·저장 단위로 맞춤: DURATION은 분 단위 내림, DISTANCE는 10m 단위 내림, RECORD는 초 단위 올림. 맞춘 뒤 다시 범위를 적용한다.
+- **Decision**: `LadderRecommender`가 아래 순서로 계산한다. 입력은 측정 결과·`MeasurementComputation`과 002 `ProfileStageTarget`(스테이지 축, 고정값, 목표 기록)이다. 체감 강도는 입력으로 받지 않는다.
+  1. VDOT: 측정 기록(`distanceMeters`, `sustainedMs`)으로 Daniels–Gilbert 식의 VDOT를 구한다(v = d/t m/min, VO2 = −4.60 + 0.182258v + 0.000104v², pct = 0.8 + 0.1894393e^(−0.012778t) + 0.2989558e^(−0.1932605t), VDOT = VO2/pct). 식은 004의 여정 규칙과 같은 구현 하나만 쓴다.
+  2. 기본 경로: 시간 고정은 고정 시간에 대한 VDOT 예상 거리 × 0.9를 10m 단위로 내려 늘리기 여정 1단계 거리로, 거리 고정은 고정 거리에 대한 VDOT 예상 기록 ÷ 0.9를 1초 단위로 올려 줄이기 여정 1단계 기록으로 정한다.
+  3. 걷기 판별: 2의 1단계 목표 페이스가 1km당 8분 30초보다 느리면 버티기 여정으로 간다. 1단계는 `sustainedMs`(시간 고정) 또는 `distanceMeters`(거리 고정) × 0.9, 마지막 단계는 고정값이다. `WALK_RUN` 측정은 페이스와 관계없이 버티기 여정이고 1단계는 `longestRunMs`·`longestRunMeters` × 0.9다. 버티기 1단계가 이미 고정값 이상이면 2의 기본 경로를 쓴다(spec Edge Case).
+  4. 004 상한(고정 시간 120분, 고정 거리 42.195km)과 단위(거리 10m 내림, 기록 1초 올림, 버티기 시간 1초 내림)로 맞춘다.
 
-  목표 페이스 범위는 편한 페이스 ±15초/km. 이유 한 줄은 템플릿(`"{측정값}을 쉬지 않고 달렸으니 {목표}부터 시작해요"`, 체감 강도 조정 시 "힘들었다고 해서 한 칸 쉽게 잡았어요" 추가)으로 만들고 코치 규칙 검사를 통과해야 한다.
-- **Rationale**: spec 예시(20분 → 16분, 300m → 240m → 최저 100m)를 그대로 재현하고, 쉽게 잡는 방향의 반올림으로 첫 도전 통과율(SC-006)을 지킨다. 같은 입력이면 같은 출력이다(SC-002).
-- **Alternatives considered**: 반올림 없이 원값 저장은 화면 표시와 저장값이 달라진다.
-- **확인 필요(후속: 004)**: 004 FR-007은 RECORD 단계의 페이스 중심을 "목표 기록 ÷ 목표 거리"로 잡는데, 003 FR-013은 첫 단계를 편한 페이스 ±15초로 잡는다. 1단계 목표 기록이 예상 기록의 105%라 두 중심이 다르다. 임시로 첫 단계는 003 규칙, 2단계부터는 004 규칙을 쓴다.
+  목표 페이스 범위는 폭 ±15초/km이고 중심은 늘리기 여정이면 1단계 거리 ÷ 고정 시간, 줄이기 여정이면 1단계 기록 ÷ 고정 거리, 버티기 여정이면 편한 페이스다. 004 FR-007의 단계별 재중심과 같은 기준이라 1단계와 2단계의 중심이 어긋나지 않는다. 이유 한 줄은 템플릿(`"{측정 거리}를 {측정 시간}에 달렸으니 {1단계 목표}부터 시작해요"`, 버티기는 `"{측정값}을 쉬지 않고 달렸으니 {1단계 목표}부터 늘려 가요"`)으로 만들고 코치 규칙 검사를 통과해야 한다. VDOT 값은 화면에 보여 주지 않는다.
+- **Rationale**: spec 예시(3km/20분 → 30분 동안 3.97km, 4km/26분 → 10km 75:59)를 그대로 재현한다. 처음부터 고정값을 달리고 페이스를 줄여 가는 구조라 단계마다 같은 거리·시간을 달린다. 같은 입력이면 같은 출력이다(SC-002).
+- **Alternatives considered**: 예전 규칙(측정값 비율로 1단계를 잡고 체감 강도·시작 강도 선택으로 한 칸씩 쉽게 잡기)은 2026-11-06 스테이지 규칙 개편(S15P31E104-461)에서 VDOT 환산으로 바꿨다. 고정값을 처음부터 달리는 구조에서는 측정값 비율보다 같은 고정값의 예상 기록이 기준으로 맞다.
 
-## R9. 사다리 추천·교체 예약 전이
+## R9. 여정 추천 기록 전이 (2026-11-06 개편)
 
-- **Decision**: 001 `LadderReservation`을 다음처럼 쓴다.
-  - 유효 측정 + 체감 강도 저장 시 `AWAITING_SELECTION` 생성. 첫 측정은 `boundary=INITIAL_SELECTION`, 재측정은 `NEXT_STAGE_RUN`.
-  - 첫 측정 선택(`DEFAULT`/`EASIER`): `selectLadder`가 같은 트랜잭션에서 `StageState`(현재 스테이지 1)을 만들고 `APPLIED`.
-  - 재측정 "새로 짜기": `RESERVED`. 기존 `RESERVED`는 `CANCELLED`(마지막 선택만 적용).
-  - 재측정 "지금 스테이지 유지": `choice=KEEP`, `KEPT`. 기존 `RESERVED`는 `CANCELLED`. 001 목표 변경 예약은 건드리지 않는다.
-  - 새 유효 측정으로 새 `AWAITING_SELECTION`이 생기면 같은 사용자의 이전 `AWAITING_SELECTION`은 `CANCELLED`. 기존 `RESERVED`는 새 결과에서 무언가를 고를 때까지 유지한다.
-  - 무효 측정은 예약을 만들거나 바꾸지 않는다.
-  - 선택 전 적용 중인 축·목표 값이 바뀌면(첫 사다리 확정 전 즉시 변경, 재측정 결과 선택 전 월요일 적용) 기존 `AWAITING_SELECTION`을 `CANCELLED`하고 같은 `measurementId`로 새 제안을 만든다. 값이 바뀌었는지는 004 `LadderReplacementRule.checkReservation`으로 판단한다.
-  - `RESERVED` 적용은 004가 다음 스테이지 러닝 출발 트랜잭션(`StageRepository.prepareStart`)에서 한다. 적용할 축·목표 값이 추천 당시와 다르면 취소한다(004 FR-033). 이 판단은 004 `LadderReplacementRule.checkReservation`(`Keep`/`Cancel`)이 소유하고 003은 같은 함수를 부른다. 003은 같은 판단을 따로 구현하지 않는다. 주간 빈도만 바뀐 경우는 유지한다.
-  - 취소 뒤 재선택 안내는 003이 만든다. 004 `TodayRunPlan.reselectionRequired`가 true면 app 모듈이 003 `ReselectionNotice`를 스테이지 홈에 넣고, 사용자가 "다시 고르기"를 누르면 003이 취소된 예약의 측정값과 지금 적용 중인 목표로 새 `AWAITING_SELECTION`을 만들어 제안 화면으로 보낸다.
-- **Rationale**: FR-019·FR-020과 001 data-model §10의 전이를 그대로 따른다.
-- **Alternatives considered**: 축·목표 변경 예약이 생기는 순간 바로 취소하면, 예약 적용일 전에 시작하는 러닝에서 쓸 수 있는 교체까지 사라진다.
+- **Decision**: 001 `LadderReservation`을 다음처럼 쓴다. 상태 표는 data-model §3.
+  - 첫 측정: 유효 측정 + 체감 강도 저장 시 `AWAITING_SELECTION`(`boundary=INITIAL_SELECTION`). "시작"을 누르면 `selectLadder`가 같은 트랜잭션에서 `StageState`(현재 스테이지 1)를 만들고 `APPLIED`.
+  - 재측정: `ReassessmentEvaluator`가 수준을 계산한다. 수준이 현재 여정 1단계 이상이면 추천 기록을 만들지 않고 수준만 안내한다. 1단계보다 낮으면 `AWAITING_SELECTION`을 만들고, "새 여정 시작"이면 같은 트랜잭션에서 지금 여정을 끝내고 새 여정(1단계)을 만든 뒤 `APPLIED`, "지금 여정 계속"이면 `CANCELLED`.
+  - 새 유효 측정으로 새 판단이 나오면 이전 `AWAITING_SELECTION`은 `CANCELLED`. 무효 측정은 아무것도 바꾸지 않는다.
+  - 답하기 전 적용 중인 축·고정값·목표 기록이 바뀌면 기존 `AWAITING_SELECTION`을 `CANCELLED`하고 같은 `measurementId`로 다시 판단한다. 비교는 003 `PendingProposalRefresher`가 `ProfileStageTarget`으로 한다.
+  - `RESERVED`·`KEPT`, 다음 스테이지 러닝 경계 적용, 004 `LadderReplacementRule.checkReservation` 호출, 재선택 안내(`ReselectionNotice`)는 없앤다.
+- **Rationale**: 재측정이 단계를 깎지 않게 하고(FR-019), 새 여정은 실력이 1단계보다 떨어졌을 때만 만든다. 교체 예약이 없으니 적용 시점 충돌도 없다.
+- **Alternatives considered**: 예전처럼 "다음 스테이지 러닝부터" 적용하는 예약은 여정 도중 목표 변경이 바로 새 여정을 만드는 규칙(002 FR-018)과 시점이 어긋난다.
 
-## R10. 시작 스테이지 번호
+## R10. 시작 스테이지 번호 (2026-11-06 개편)
 
-- **Decision**: 첫 측정은 1. 재측정은 예약 시 `startStageNumber=null`로 두고, 004가 적용 시점의 실제 도달한 현재 스테이지 +1로 확정한다(FR-020). 실패한 도전 대상 번호와 같은 경계의 기존 승급은 더하지 않는다.
-- **Rationale**: 적용 전 승급이 있으면 번호가 바뀐다.
-- **Alternatives considered**: 예약 시 번호 확정은 AS9(스테이지 8 실패 후 스테이지 9 시작)와 승급 후 적용의 경우를 함께 만족하지 못한다.
+- **Decision**: 첫 여정과 재측정·긴 휴식 뒤 새 여정 모두 1. 단계 번호는 여정마다 1부터다(FR-020).
+- **Rationale**: 여정은 스테이지 최대 30개 묶음이고 번호는 여정 안에서만 뜻이 있다(004의 여정 규칙).
+- **Alternatives considered**: 예전의 번호 잇기(도달한 현재 스테이지 다음 번호)는 여정 단위와 맞지 않아 버렸다.
+
+## R10a. 긴 휴식 안내와 기존 계정
+
+- **Decision**: 004 다음 목표 정하기 화면이 열릴 때 마지막 러닝 종료 시각에서 14일이 지났으면 app 모듈이 003 `LongRestReassessPrompt`를 넣는다. 다시 재면 R8 규칙(0.9 적용)으로 다음 여정 1단계를 정하고, 건너뛰면 004가 마지막으로 깬 값에서 시작한다. 푸시는 없다(FR-018, FR-022). 새 규칙 배포 전 `StageState`가 있던 테스트 계정은 마지막으로 적용한 유효 측정으로 R8을 다시 돌려 첫 여정을 만든다. 러닝 기록·XP는 건드리지 않는다(FR-023).
+- **Rationale**: 오래 쉬면 마지막으로 깬 값이 지금 실력보다 높을 수 있다. 배포 전 계정뿐이라 이관 로직을 따로 두지 않는다.
 
 ## R11. 체감 강도 입력 전 앱 종료
 
@@ -121,7 +120,7 @@
 
 ## R14. 서버 검증
 
-- **Decision**: 서버 `MeasurementValidationPolicy`는 `foundation:sync`에서 구조만 검증한다. 참조 run이 `kind=ASSESSMENT`이고 같은 사용자 소유인지, `valid`와 `perceivedExertion`·`invalidReason`의 조합, `invalidReason` 코드, `type=FIRST`가 사용자당 첫 유효 측정 이전에만 오는지, 예약의 `choice=KEEP`이 `REASSESSMENT`에만 있는지, 상태 전이(R9)를 본다. 추천 수치는 다시 계산하지 않는다.
+- **Decision**: 서버 `MeasurementValidationPolicy`는 `foundation:sync`에서 구조만 검증한다. 참조 run이 `kind=ASSESSMENT`이고 같은 사용자 소유인지, `valid`와 `perceivedExertion`·`invalidReason`의 조합, `invalidReason` 코드, `type=FIRST`가 사용자당 첫 유효 측정 이전에만 오는지, 상태 전이(R9)를 본다. `choice=KEEP`과 `RESERVED`·`KEPT`는 2026-11-06부터 받지 않는다. 추천 수치는 다시 계산하지 않는다.
 - **Rationale**: 001 결정대로 서버는 Android 모듈을 가져오지 않는다. 계산 결과의 의미 일치는 `AssessmentFixtures`의 golden 입력·출력을 서버 테스트가 그대로 sync해 거절되지 않는지로 확인한다.
 - **Alternatives considered**: 서버에 계산기를 복제하면 두 구현의 반올림 차이로 정상 결과가 거절될 수 있다.
 
@@ -139,11 +138,12 @@
 | 측정 구성 | NEW 달리기 1분·걷기 1분, 그 외 편한 페이스 | FR-001 |
 | 안전 상한 | NEW 30분, 그 외 90분 | FR-002 |
 | 멈춤 종료 | 20초 | FR-006 |
-| 무효 기준 | 이동 3분·거리 300m 미만, 신호 불량 50% 이상, 권한 회수 | FR-009 |
+| 무효 기준 | 이동 10분·거리 300m 미만, 신호 불량 50% 이상, 권한 회수 | FR-009 |
 | 신호 불량 판정 | 006 기준, 확정 전 정확도 20m 초과 | R6 |
-| 추천 비율 | 시간·거리 80%, 기록 줄이기 예상 기록 +5% | FR-012, clarify 후보 1 |
-| 체감 강도 조정 | 4~5에서 한 칸 쉽게 | FR-012 |
-| 목표 페이스 범위 | 편한 페이스 ±15초/km | FR-013 |
+| 1단계 환산 계수 | 시간 고정 VDOT 예상 거리 × 0.9, 거리 고정 VDOT 예상 기록 ÷ 0.9, 버티기 측정값 × 0.9 | FR-012·FR-013 |
+| 걷기 기준 페이스 | 1km당 8분 30초보다 느리면 버티기 여정 | FR-013 |
+| 목표 페이스 범위 | 폭 ±15초/km, 중심은 여정 종류별(R8) | FR-013 |
+| 긴 휴식 안내 | 마지막 러닝에서 14일 | FR-022 |
 | 연속 무효 강조 | 3회 | FR-021 |
 | 체크인 | 측정에서는 묻지 않음 | FR-007, clarify 후보 2 |
 | 워치 단독 | 제공하지 않음 | FR-007 |
