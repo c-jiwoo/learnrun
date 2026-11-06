@@ -1025,7 +1025,7 @@ fun LearnRunNavHost(
                             },
                             onBack = { navController.popBackOrStage() },
                             onHome = { navController.goStageHome() },
-                            onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
+                            onSetNextGoal = { navController.navigate(AssessmentRoutes.REASSESS) },
                             modifier = Modifier.testTag("run_start_stage"),
                         )
                     }
@@ -1057,7 +1057,7 @@ fun LearnRunNavHost(
                     },
                     onBack = { navController.popBackOrStage() },
                     onHome = { navController.goStageHome() },
-                    onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
+                    onSetNextGoal = { navController.navigate(AssessmentRoutes.REASSESS) },
                     modifier = Modifier.testTag("run_start_assessment_first"),
                 )
             }
@@ -1087,7 +1087,7 @@ fun LearnRunNavHost(
                     },
                     onBack = { navController.popBackOrStage() },
                     onHome = { navController.goStageHome() },
-                    onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
+                    onSetNextGoal = { navController.navigate(AssessmentRoutes.REASSESS) },
                     modifier = Modifier.testTag("run_start_assessment_reassessment"),
                 )
             }
@@ -1504,7 +1504,7 @@ private fun PreRunStart(
     onOpenRun: () -> Unit,
     onBack: () -> Unit,
     onHome: () -> Unit,
-    onReassess: () -> Unit,
+    onSetNextGoal: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val profileFlow = remember(profiles) { profiles?.observe() ?: flowOf(null) }
@@ -1582,7 +1582,12 @@ private fun PreRunStart(
         slots =
             PreRunSlots(
                 selectionPanel = { plan, selection, onSelectionChange ->
-                    RunSelectionPanel(plan = plan, selection = selection, onSelectionChange = onSelectionChange, onReassess = onReassess)
+                    RunSelectionPanel(
+                        plan = plan,
+                        selection = selection,
+                        onSelectionChange = onSelectionChange,
+                        onSetNextGoal = onSetNextGoal,
+                    )
                 },
                 assessmentGuide = { FirstAssessmentGuideCard(plan = it) },
                 // 017 US5: 출발 전 지도에 지금 위치를 카카오맵(못 쓰면 지도 배경 없는 화면)으로 보인다.

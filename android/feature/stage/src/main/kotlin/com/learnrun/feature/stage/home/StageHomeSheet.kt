@@ -76,6 +76,7 @@ internal fun StageSheet(
     onStartRun: (lowerStage: Int?) -> Unit,
     onStartChallenge: (Int) -> Unit,
     onOpenStage: (Int) -> Unit,
+    onSetNextGoal: () -> Unit = {},
     scrim: (DrawScope.(Color) -> Unit)? = null,
 ) {
     // 어느 단계를 열어도 시트 높이는 같다. 가장 긴 내용(기록 도전·잠긴 단계 기록 도전)이 스크롤 없이 들어가는 높이에 맞추고,
@@ -96,7 +97,7 @@ internal fun StageSheet(
             extra = LearnRunTheme.sizes.primaryButtonHeight + LearnRunTheme.spacing.md,
             modifier = Modifier.weight(1f, fill = false),
         ) {
-            if (unavailable) LockedStageBody(plan, stage) else SheetContent(plan, stage, onOpenStage)
+            if (unavailable) LockedStageBody(plan, stage) else SheetContent(plan, stage, onOpenStage, onSetNextGoal)
         }
         if (!unavailable) SheetButton(plan, stage, onStartRun, onStartChallenge)
     }
@@ -159,6 +160,7 @@ private fun ColumnScope.SheetContent(
     plan: TodayRunPlan,
     stage: Int,
     onOpenStage: (Int) -> Unit,
+    onSetNextGoal: () -> Unit = {},
 ) {
     val spacing = LearnRunTheme.spacing
     val colors = LearnRunTheme.colors
@@ -280,7 +282,7 @@ private fun ColumnScope.SheetContent(
             SheetKind.CURRENT -> {
                 if (plan.maxReached()) {
                     stringResource(
-                        R.string.stage_max_reached,
+                        if (plan.nextGoalOnChallengeTurn()) R.string.stage_next_goal_challenge_turn else R.string.stage_max_reached,
                     )
                 } else {
                     stringResource(R.string.stage_home_sheet_current_desc)
@@ -305,9 +307,25 @@ private fun ColumnScope.SheetContent(
     }
 
     when (kind) {
-        SheetKind.CURRENT -> if (challengeNext) RecommendLink(slot, current + 1) { onOpenStage(current + 1) }
-        SheetKind.CHALLENGE -> ChallengeRules(goal = plan.goalText(goal))
-        SheetKind.LOWER -> PassedNote(stage + 1)
+        SheetKind.CURRENT -> {
+            if (challengeNext) {
+                RecommendLink(slot, current + 1) { onOpenStage(current + 1) }
+            } else if (plan.maxReached()) {
+                LearnRunTextLink(
+                    text = stringResource(R.string.stage_set_next_goal),
+                    onClick = onSetNextGoal,
+                    modifier = Modifier.padding(top = spacing.md).testTag("stage_sheet_next_goal"),
+                )
+            }
+        }
+
+        SheetKind.CHALLENGE -> {
+            ChallengeRules(goal = plan.goalText(goal))
+        }
+
+        SheetKind.LOWER -> {
+            PassedNote(stage + 1)
+        }
     }
 }
 

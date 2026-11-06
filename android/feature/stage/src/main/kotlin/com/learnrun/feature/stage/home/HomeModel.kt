@@ -65,6 +65,13 @@ internal fun TodayRunPlan.goalText(goal: Goal): String = stageGoalText(goal, jou
 
 internal fun TodayRunPlan.maxReached(): Boolean = challenge is ChallengeAvailability.AwaitingNextGoal
 
+/**
+ * 다음 목표를 정하기 전인데 주간 기본 배치로는 기록 도전 차례인지(FR-044). 계획은 기본 종류를 기록 유지로 내려 주므로
+ * 이번 회차 순번이 주간 빈도와 같은지로 본다.
+ */
+internal fun TodayRunPlan.nextGoalOnChallengeTurn(): Boolean =
+    maxReached() && (defaultKind == RunSlotKind.CHALLENGE || (nextSlotIndex != null && nextSlotIndex == weeklyFrequency))
+
 /** 최고 단계에서 기본 회차가 도전이면 가상의 다음 목표 대신 기록 유지로 보여 준다. */
 internal fun nextRunKind(plan: TodayRunPlan): RunSlotKind =
     if (plan.defaultKind == RunSlotKind.CHALLENGE && plan.maxReached()) {

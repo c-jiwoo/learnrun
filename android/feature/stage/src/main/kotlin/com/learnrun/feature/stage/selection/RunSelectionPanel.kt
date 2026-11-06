@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,6 +27,7 @@ import com.learnrun.core.designsystem.format.LocalTimeFormatter
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.stage.model.ChallengeAvailability
 import com.learnrun.core.domain.stage.model.ResolvedRunTarget
 import com.learnrun.core.domain.stage.model.RunSelection
@@ -45,13 +47,14 @@ import com.learnrun.core.designsystem.R as DesignR
  * 카드 틀과 제목은 005 `TodayRunCard`가 그리고, 이 패널은 스테이지·목표 줄만 그린다.
  * 스테이지와 기록 도전은 홈에서 고른다(004 FR-019·FR-028, 2026-11-06). 여기서는 넘겨받은 스테이지를 읽기 전용으로 보이고,
  * 러닝 시간(거리)·목표 페이스·환산한 예상 거리(시간)를 스테이지 줄 아래 한 영역에 모아 보여 준다. 넘겨받은 기록 도전은 기록 유지로 바꾸는 버튼만 둔다.
+ * 여정 마지막 단계를 깨 다음 목표를 기다리면 "다음 목표 정하기"([onSetNextGoal])를 두고, 도전 차례여도 기록 유지로 시작한다(FR-039, FR-044).
  */
 @Composable
 fun RunSelectionPanel(
     plan: TodayRunPlan,
     selection: RunSelection,
     onSelectionChange: (RunSelection) -> Unit,
-    onReassess: () -> Unit,
+    onSetNextGoal: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -66,7 +69,7 @@ fun RunSelectionPanel(
                 modifier = Modifier.testTag("stage_selection_locked"),
             )
         } else {
-            ReadySelectionContent(plan, selection, onSelectionChange, onReassess)
+            ReadySelectionContent(plan, selection, onSelectionChange, onSetNextGoal)
         }
     }
 }
@@ -76,18 +79,26 @@ private fun ReadySelectionContent(
     plan: TodayRunPlan,
     selection: RunSelection,
     onSelectionChange: (RunSelection) -> Unit,
-    onReassess: () -> Unit,
+    onSetNextGoal: () -> Unit,
 ) {
     val colors = LearnRunTheme.colors
-    val target = ResolveRunSelection()(plan, selection).getOrNull()
-    val maxStage = plan.challenge is ChallengeAvailability.AwaitingNextGoal
-    // 최고 단계에서는 넘겨받은 도전이 해석되지 않으므로 기록 유지 칸만 둔다.
-    val challenge = selection.kind == RunSlotKind.CHALLENGE && !maxStage
-    if (maxStage) MaxStageContent(onReassess)
+    val awaitingNextGoal = plan.challenge is ChallengeAvailability.AwaitingNextGoal
+    // 다음 목표를 정하기 전에는 도전 대상이 없다. 넘겨받은 도전은 현재 단계 기록 유지로 바꿔 시작한다(FR-044).
+    val challengeTurn =
+        awaitingNextGoal &&
+            (selection.kind == RunSlotKind.CHALLENGE || plan.nextSlotIndex == plan.weeklyFrequency)
+    val maintenance = RunSelection(RunSlotKind.MAINTENANCE)
+    LaunchedEffect(awaitingNextGoal, selection.kind) {
+        if (awaitingNextGoal && selection.kind == RunSlotKind.CHALLENGE) onSelectionChange(maintenance)
+    }
+    val shown = if (awaitingNextGoal && selection.kind == RunSlotKind.CHALLENGE) maintenance else selection
+    val target = ResolveRunSelection()(plan, shown).getOrNull()
+    val challenge = shown.kind == RunSlotKind.CHALLENGE
+    if (awaitingNextGoal) NextGoalContent(challengeTurn, onSetNextGoal)
     // 해석되지 않는 선택이어도 홈에서 넘겨받은 스테이지 번호는 그대로 보인다.
     val shownStage =
         target?.let { it.challengeStageNumber ?: it.selectedStageNumber }
-            ?: (selection.stage as? StageSelection.Lower)?.stageNumber
+            ?: (shown.stage as? StageSelection.Lower)?.stageNumber
             ?: plan.currentStageNumber
     InsetRow(
         label = stringResource(if (challenge) R.string.stage_selection_challenge_stage_label else R.string.stage_selection_stage_label),
@@ -114,10 +125,9 @@ private fun ReadySelectionContent(
             modifier = Modifier.testTag("stage_selection_invalid"),
         )
     } else {
-        TargetRows(target)
+        TargetRows(target, plan.journey?.kind)
     }
-    // 최고 단계에서 넘겨받은 도전은 해석되지 않으므로 기록 유지로 바꾸는 버튼만 둔다.
-    if (selection.kind == RunSlotKind.CHALLENGE) ChallengeSwitch(plan, onSelectionChange, showHint = challenge)
+    if (challenge) ChallengeSwitch(plan, onSelectionChange)
 }
 
 /** 넘겨받은 기록 도전을 기록 유지로 바꾸는 버튼. 다시 도전하려면 홈에서 고른다. */
@@ -125,7 +135,6 @@ private fun ReadySelectionContent(
 private fun ChallengeSwitch(
     plan: TodayRunPlan,
     onSelectionChange: (RunSelection) -> Unit,
-    showHint: Boolean,
 ) {
     val maintenance = RunSelection(RunSlotKind.MAINTENANCE)
     Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
@@ -136,14 +145,12 @@ private fun ChallengeSwitch(
             style = LearnRunKeycapStyle.SECONDARY,
             modifier = Modifier.testTag("stage_selection_to_maintenance"),
         )
-        if (showHint) {
-            Text(
-                stringResource(R.string.stage_selection_challenge_change_hint),
-                style = LearnRunTheme.typography.caption,
-                color = LearnRunTheme.colors.textSecondary,
-                modifier = Modifier.testTag("stage_selection_challenge_hint"),
-            )
-        }
+        Text(
+            stringResource(R.string.stage_selection_challenge_change_hint),
+            style = LearnRunTheme.typography.caption,
+            color = LearnRunTheme.colors.textSecondary,
+            modifier = Modifier.testTag("stage_selection_challenge_hint"),
+        )
     }
 }
 
@@ -152,7 +159,10 @@ private fun ChallengeSwitch(
  * 예상 값은 목표와 목표 페이스 범위로만 계산하며 저장하지 않는다. 기록 줄이기는 목표에 거리·시간이 다 있어 환산 줄을 두지 않는다.
  */
 @Composable
-private fun TargetRows(target: ResolvedRunTarget) {
+private fun TargetRows(
+    target: ResolvedRunTarget,
+    kind: JourneyKind?,
+) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
     val goalLabel =
@@ -171,7 +181,7 @@ private fun TargetRows(target: ResolvedRunTarget) {
                 .padding(horizontal = spacing.lg, vertical = spacing.md),
         verticalArrangement = Arrangement.spacedBy(spacing.sm),
     ) {
-        GoalLine(stringResource(goalLabel), AnnotatedString(stageGoalText(target.goal)), colors.textPrimary, "stage_selection_goal")
+        GoalLine(stringResource(goalLabel), AnnotatedString(stageGoalText(target.goal, kind)), colors.textPrimary, "stage_selection_goal")
         GoalLine(stringResource(R.string.stage_selection_pace_label), paceText(target), colors.primaryText, "stage_selection_pace")
         expectedLine(target)?.let { (label, value) ->
             GoalLine(stringResource(label), AnnotatedString(value), colors.textPrimary, "stage_selection_expected")
@@ -315,19 +325,24 @@ private fun StageValue(
     }
 }
 
+/** 여정 마지막 단계를 깬 뒤의 안내와 "다음 목표 정하기". 도전 차례면 기록 유지로 달린다는 말을 더한다. */
 @Composable
-private fun MaxStageContent(onReassess: () -> Unit) {
+private fun NextGoalContent(
+    challengeTurn: Boolean,
+    onSetNextGoal: () -> Unit,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
         Text(
-            stringResource(R.string.stage_max_reached),
+            stringResource(if (challengeTurn) R.string.stage_next_goal_challenge_turn else R.string.stage_max_reached),
             style = LearnRunTheme.typography.bodySmall,
             color = LearnRunTheme.colors.textSecondary,
+            modifier = Modifier.testTag("stage_selection_next_goal_hint"),
         )
         LearnRunKeycapButton(
-            text = stringResource(R.string.stage_selection_reassess),
-            onClick = onReassess,
+            text = stringResource(R.string.stage_set_next_goal),
+            onClick = onSetNextGoal,
             style = LearnRunKeycapStyle.SECONDARY,
-            modifier = Modifier.testTag("stage_selection_reassess"),
+            modifier = Modifier.testTag("stage_selection_next_goal"),
         )
     }
 }

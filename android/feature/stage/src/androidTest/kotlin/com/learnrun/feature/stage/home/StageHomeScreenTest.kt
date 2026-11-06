@@ -278,8 +278,49 @@ class StageHomeScreenTest {
         openSheet("stage_node_current")
         composeRule.onNodeWithTag("stage_next_kind").assertTextContains("기록 유지", substring = true)
         composeRule.onNodeWithTag("stage_next_goal").assertTextContains("120", substring = true)
-        composeRule.onNodeWithText("최고 스테이지에 도달했어요").assertIsDisplayed()
+        composeRule.onNodeWithTag("stage_sheet_next_goal").assertIsDisplayed()
         composeRule.onAllNodesWithText("31", substring = true).assertCountEquals(0)
+    }
+
+    // T124: FR-039·FR-044. 여정 마지막 단계를 깼으면 홈 안내 카드와 지금 단계 시트에 "다음 목표 정하기"를 두고,
+    // 도전 차례여도 기록 유지로 달린다고 안내한다.
+    @Test
+    fun awaitingNextGoalOffersNextGoalOnCardAndSheetAndKeepsMaintenanceOnChallengeTurn() {
+        val plan = readyPlan(completedRuns = 2)
+        var nextGoals = 0
+        val lowerStarts = mutableListOf<Int?>()
+        composeRule.setContent {
+            LearnRunTheme(darkTheme = false) {
+                StageHomeScreen(
+                    plan =
+                        plan.copy(
+                            defaultKind = RunSlotKind.MAINTENANCE,
+                            defaultSelection = RunSelection(RunSlotKind.MAINTENANCE),
+                            challenge = ChallengeAvailability.AwaitingNextGoal(longBreak = false),
+                        ),
+                    lockedContent = {},
+                    onStartRun = { lowerStarts += it },
+                    onSetNextGoal = { nextGoals++ },
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("stage_home_card").performScrollTo().assertIsDisplayed()
+        composeRule
+            .onAllNodesWithText("기록 도전 차례지만 다음 목표를 정하기 전이라 기록 유지로 달려요")
+            .assertCountEquals(1)
+        composeRule.onNodeWithTag("stage_home_next_goal").performScrollTo().performClick()
+        composeRule.runOnIdle { assertEquals(1, nextGoals) }
+
+        openSheet("stage_node_current")
+        composeRule.onNodeWithTag("stage_next_kind").assertTextContains("기록 유지", substring = true)
+        composeRule.onNodeWithTag("stage_sheet_next_goal").performClick()
+        composeRule.onNodeWithTag("stage_start_run").performClick()
+        composeRule.runOnIdle {
+            assertEquals(2, nextGoals)
+            assertEquals(listOf<Int?>(null), lowerStarts)
+        }
+        composeRule.onNodeWithTag("stage_node_next").assertDoesNotExist()
     }
 
     @Test

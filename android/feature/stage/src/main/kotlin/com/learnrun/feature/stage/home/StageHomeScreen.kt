@@ -115,6 +115,7 @@ fun StageHomeRoute(
     isHomeVisible: Boolean = true,
     topBarContent: @Composable (() -> Unit)? = null,
     bottomCardContent: @Composable (() -> Unit)? = null,
+    onSetNextGoal: () -> Unit = {},
 ) {
     val state by viewModel.loadState.collectAsStateWithLifecycle()
     val current = (state as? StageHomeLoadState.Ready)?.plan
@@ -131,6 +132,7 @@ fun StageHomeRoute(
             topBarContent = topBarContent,
             bottomCardContent = bottomCardContent,
             onStartChallenge = onStartChallenge,
+            onSetNextGoal = onSetNextGoal,
         )
     }
 }
@@ -139,6 +141,7 @@ fun StageHomeRoute(
  * 디오라마 홈. 하늘 전체에 지금 단계 섬과 이웃 섬을 띄우고, 위에 XP·연속 줄과 요약 카드, 아래에 상황별 안내 카드를 둔다.
  * 섬 노드를 누르면 단계 시트가 올라오고 시트 안 버튼으로 출발한다([onStartRun], 지난 단계면 그 번호를 넘긴다). 지금보다 높은 단계(잠긴 단계 포함)는
  * 그 단계 기록 도전 시트를 띄우고, 출발 버튼은 [onStartChallenge]에 도전 단계를 넘긴다(FR-019).
+ * 여정 마지막 단계를 깨 다음 목표를 기다리면 안내 카드와 지금 단계 시트에서 [onSetNextGoal]로 다음 목표 정하기를 연다(FR-039).
  * 요약 카드를 누르면 1~30단계 전체 여정 지도가 열린다. 시트·지도가 떠 있는 동안 [StageHomeChrome]으로 하단 메뉴를 숨긴다.
  * [progress]·[weekFlags]가 null이면 [HomeDemo]의 테스트용 값을 쓴다. [offlinePendingUploads]가 있으면 오프라인 배너를 띄운다.
  */
@@ -158,6 +161,7 @@ fun StageHomeScreen(
     // 012 이번 주 목표 달성 카드(contracts/stage-interfaces.md 7절). 카드가 없을 때는 012가 아무것도 그리지 않는다.
     bottomCardContent: @Composable (() -> Unit)? = null,
     onStartChallenge: (Int) -> Unit = {},
+    onSetNextGoal: () -> Unit = {},
 ) {
     if (plan.readiness != StageReadiness.READY) {
         lockedContent()
@@ -221,6 +225,7 @@ fun StageHomeScreen(
             onDismissOffline = { offlineDismissed = true },
             onStartRun = onStartRun,
             onStartChallenge = onStartChallenge,
+            onSetNextGoal = onSetNextGoal,
             onLowerStageSuggestionShown = onLowerStageSuggestionShown,
             topBarContent = topBarContent,
             bottomCardContent = bottomCardContent,
@@ -264,6 +269,7 @@ private fun HomeScene(
     onDismissOffline: () -> Unit,
     onStartRun: (lowerStage: Int?) -> Unit,
     onStartChallenge: (Int) -> Unit,
+    onSetNextGoal: () -> Unit,
     onLowerStageSuggestionShown: suspend (TodayRunPlan) -> Unit,
     topBarContent: @Composable (() -> Unit)?,
     bottomCardContent: @Composable (() -> Unit)?,
@@ -474,6 +480,7 @@ private fun HomeScene(
                         progress = progress,
                         onMinimize = { onCardMinimizedChange(true) },
                         onPickStage = onStageTap,
+                        onSetNextGoal = onSetNextGoal,
                         modifier = Modifier.testTag("stage_home_card").enterUp(),
                     )
                 }
@@ -506,6 +513,7 @@ private fun HomeScene(
                 onStartRun = onStartRun,
                 onStartChallenge = onStartChallenge,
                 onOpenStage = onStageTap,
+                onSetNextGoal = onSetNextGoal,
                 // 홈은 어둠막 없이 고른 섬만 남겨 보여 준다. 시트 바깥을 누르면 닫히는 동작은 그대로다.
                 scrim = {},
             )
@@ -598,7 +606,7 @@ private fun pickFor(
             StageIslandPick(StageIslandRole.CURRENT, stringResource(R.string.stage_home_pick_more))
         }
 
-        HomeCardKind.TOP -> {
+        HomeCardKind.NEXT_GOAL -> {
             StageIslandPick(StageIslandRole.CURRENT, stringResource(R.string.stage_home_pick_top))
         }
 
