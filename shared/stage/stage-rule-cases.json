@@ -9473,6 +9473,91 @@
           "targetTimeMs": 3600000
         }
       }
+    },
+    {
+      "id": "journey-rule-first-walk-run-requires-longest-continuous",
+      "description": "처음 달려요 측정인데 가장 긴 연속 구간을 넘기지 않으면 Validation이다.",
+      "fr": [
+        "FR-036"
+      ],
+      "inputEvents": [
+        {
+          "type": "firstJourney",
+          "measurement": {
+            "configuration": "WALK_RUN",
+            "distanceMeters": 800,
+            "sustainedMs": 600000
+          },
+          "target": {
+            "axis": "DURATION",
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 1800000
+            },
+            "targetDistanceMeters": null
+          },
+          "longestContinuous": null
+        }
+      ],
+      "expected": {
+        "rejected": {
+          "code": "REQUIRED",
+          "field": "longestContinuous"
+        }
+      }
+    },
+    {
+      "id": "journey-rule-first-distance-hold-reachable",
+      "description": "900m/10분 측정, 3km 고정. 줄이기 1단계 페이스가 걷기 기준보다 느려 거리 버티기 810m → 3km이고 30단계 안에 닿아 중간 목표 후보가 없다.",
+      "fr": [
+        "FR-010",
+        "FR-036"
+      ],
+      "inputEvents": [
+        {
+          "type": "firstJourney",
+          "measurement": {
+            "configuration": "COMFORTABLE",
+            "distanceMeters": 900,
+            "sustainedMs": 600000
+          },
+          "target": {
+            "axis": "DISTANCE",
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 3000
+            },
+            "targetDistanceMeters": null
+          },
+          "longestContinuous": null
+        }
+      ],
+      "expected": {
+        "result": {
+          "kind": "HOLD",
+          "holdReason": "WALKING_PACE",
+          "firstStageGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 810.0
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 651.6666666666666,
+            "slowSecPerKm": 681.6666666666666
+          },
+          "journeyGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 3000.0
+          },
+          "maxStageNumber": 30,
+          "startVdot": null,
+          "firstGap": 0.07484667374641003,
+          "intermediateGoal": false,
+          "reachableGoal": null,
+          "intermediateOptions": [],
+          "defaultIntermediate": null,
+          "recommendedFinalTarget": null
+        }
+      }
     }
   ]
 }

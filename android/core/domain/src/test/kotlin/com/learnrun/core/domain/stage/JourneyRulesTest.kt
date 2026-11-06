@@ -145,6 +145,44 @@ class JourneyRulesTest {
     }
 
     @Test
+    fun `처음 달려요인데 가장 긴 연속 구간이 없으면 Validation이다`() {
+        val error =
+            assertThrows(JourneyValidationException::class.java) {
+                rules.firstJourney(measurement(800.0, 600_000, AssessmentConfiguration.WALK_RUN), duration(30), longestContinuous = null)
+            }
+
+        assertEquals("REQUIRED", error.error.code)
+        assertEquals("longestContinuous", error.error.field)
+    }
+
+    @Test
+    fun `30단계로 여정 목표에 닿으면 중간 목표 후보와 닿을 수 있는 최대값이 비어 있다`() {
+        for (preview in listOf(
+            rules.firstJourney(measurement(3_000.0, 1_200_000), duration(30, finalDistance = 5_000.0)),
+            rules.firstJourney(measurement(1_100.0, 600_000), duration(30)),
+            rules.firstJourney(measurement(900.0, 600_000), distance(3_000.0)),
+        )) {
+            assertTrue(preview.intermediateOptions.isEmpty())
+            assertNull(preview.reachableGoal)
+            assertNull(preview.defaultIntermediate)
+            assertTrue(!preview.intermediateGoal)
+        }
+    }
+
+    @Test
+    fun `늘리기가 30단계로 최종 목표에 못 닿으면 최대값과 한두 칸 작은 값을 후보로 주고 가장 큰 값이 기본이다`() {
+        val preview = rules.firstJourney(measurement(3_000.0, 1_200_000), duration(30, finalDistance = 9_000.0))
+
+        val expected = listOf(6_180.0, 6_220.0, 6_260.0).map { Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = it) }
+        assertEquals(expected, preview.intermediateOptions)
+        assertEquals(expected.last(), preview.reachableGoal)
+        assertEquals(expected.last(), preview.defaultIntermediate)
+        assertEquals(expected.last(), preview.journeyGoal)
+        assertEquals(Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 9_000.0), preview.finalTarget)
+        assertEquals(30, preview.maxStageNumber)
+    }
+
+    @Test
     fun `체감 강도는 1단계 계산에 쓰지 않는다`() {
         val easy = rules.firstJourney(measurement(3_000.0, 1_200_000, exertion = 1), duration(30))
         val hard = rules.firstJourney(measurement(3_000.0, 1_200_000, exertion = 5), duration(30))
