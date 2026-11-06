@@ -121,13 +121,19 @@ class RunEngine(
     private val filter = LocationFilter(config)
     private val motion = MotionDetector(config)
     private val splits = SplitCalculator()
-    private val tracker = ContinuousMovingTracker.forRun(context.kind, context.goalSnapshot)
+    private val tracker = ContinuousMovingTracker.forRun(context.kind, context.goalSnapshot, context.start.journeyKind)
     private val gapWindow = LiveGapWindow(config)
     private val smoother = AltitudeSmoother()
     private val cadence = CadenceTracker(context.mode, phoneCadenceAvailable, config, restored, session.stepCounterBase)
     private val paceCoach = PaceCoach(config).also { it.restore(session.paceCoachState) }
     private val headwind = HeadwindDetector(context.weather, config)
-    private val targetDistance = CompletionEvaluator.targetDistance(context.kind, context.goalSnapshot, context.start.targetDistanceMeters)
+    private val targetDistance =
+        CompletionEvaluator.targetDistance(
+            context.kind,
+            context.goalSnapshot,
+            context.start.targetDistanceMeters,
+            context.start.journeyKind,
+        )
 
     // 종료 때 tracking 전체를 만들려고 달리는 동안 모두 들고 있는다. 6시간(21,600점)도 수 MB다.
     private val routePoints = restored?.routePoints.orEmpty().toMutableList()
@@ -186,6 +192,7 @@ class RunEngine(
     init {
         if (restored != null) gapPoints += TrackingFinalizer.gapPointsOf(restored.routePoints, movingMs, config)
         tracker.restore(session.currentContinuousMs, session.maxContinuousMovingMs, session.durationGoalAchieved)
+        tracker.restoreDistance(session.currentContinuousDistanceMeters, session.maxContinuousDistanceMeters)
         val splitStart = allSplits.sumOf { it.movingMs }
         splits.restore(session.nextSplitIndex, splitStart, distanceMeters, movingMs)
         policyState = decision.state
@@ -264,6 +271,7 @@ class RunEngine(
             return
         }
         distanceMeters += outcome.distanceMeters
+        if (tracker.addDistance(outcome.distanceMeters)) reachGoal(fix.elapsedRealtimeNanos)
         splits.add(distanceMeters, movingMs).forEach { onSplit(it) }
         altitude?.let {
             val point = GapPoint(distanceMeters, it, movingMs)
@@ -569,6 +577,7 @@ class RunEngine(
                 elapsedMs = elapsedMs,
                 movingMs = movingMs,
                 maxContinuousMovingMs = tracker.maxContinuousMovingMs,
+                maxContinuousDistanceMeters = tracker.maxContinuousDistanceMeters,
                 durationGoalAchieved = tracker.goalAchieved,
                 distanceMeters = distanceMeters,
                 routePoints = routePoints.toList(),
@@ -677,7 +686,9 @@ class RunEngine(
 
     private fun checkDistanceGoal(nowNanos: Long) {
         val target = targetDistance ?: return
-        if (distanceMeters >= target) reachGoal(nowNanos)
+        if (context.start.journeyKind == com.learnrun.core.domain.model.stage.JourneyKind.EXTEND) return
+        val distance = tracker.maxContinuousDistanceMeters ?: distanceMeters
+        if (distance >= target) reachGoal(nowNanos)
     }
 
     /** "목표를 채웠어요" 한 번(FR-025). 정책이 끈 달리기는 말하지 않는다. */
@@ -804,6 +815,7 @@ class RunEngine(
                 elapsedMs = elapsedMs,
                 movingMs = movingMs,
                 maxContinuousMovingMs = tracker.maxContinuousMovingMs,
+                maxContinuousDistanceMeters = tracker.maxContinuousDistanceMeters,
                 durationGoalAchieved = tracker.goalAchieved,
                 distanceMeters = distanceMeters,
                 averagePaceSecPerKm = averagePace(),
@@ -849,7 +861,9 @@ class RunEngine(
             movingMs = movingMs,
             distanceMeters = distanceMeters,
             currentContinuousMs = tracker.currentMs,
+            currentContinuousDistanceMeters = tracker.currentDistanceMeters.takeIf { tracker.maxContinuousDistanceMeters != null },
             maxContinuousMovingMs = tracker.maxContinuousMovingMs,
+            maxContinuousDistanceMeters = tracker.maxContinuousDistanceMeters,
             durationGoalAchieved = tracker.goalAchieved,
             goalCompletedAt = goalCompletedAt,
             nextSplitIndex = splits.nextIndex,
@@ -913,6 +927,11 @@ class RunEngine(
                 currentContinuousMs = tracker.currentContinuousMs,
                 maxContinuousMs = tracker.maxContinuousMovingMs,
                 goalDistanceMeters = targetDistance,
+                journeyKind = context.start.journeyKind,
+                currentContinuousDistanceMeters = tracker.currentDistanceMeters.takeIf { tracker.maxContinuousDistanceMeters != null },
+                maxContinuousDistanceMeters = tracker.maxContinuousDistanceMeters,
+                remainingDistanceMeters =
+                    tracker.remainingDistanceMeters() ?: targetDistance?.let { (it - distanceMeters).coerceAtLeast(0.0) },
                 goalCompleted = goalCompletedAt != null,
                 currentSplitIndex = splits.nextIndex,
                 firstKilometer = distanceMeters < config.firstKilometerMeters,
@@ -1020,6 +1039,7 @@ class RunEngine(
 
     private fun remaining(): Remaining? {
         tracker.remainingMs()?.let { return Remaining.Time(it) }
+        tracker.remainingDistanceMeters()?.let { return Remaining.Distance(it) }
         val target = targetDistance ?: return null
         return Remaining.Distance((target - distanceMeters).coerceAtLeast(0.0))
     }

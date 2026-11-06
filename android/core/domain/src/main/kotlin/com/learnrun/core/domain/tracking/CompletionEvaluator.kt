@@ -1,12 +1,12 @@
 package com.learnrun.core.domain.tracking
 
-import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.run.GoalSnapshot
 import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.stage.JourneyKind
 
 /**
- * 축별 완료 여부(FR-039, research 8절). 시간 축은 연속 이동 기준, 거리·기록 줄이기·체중 줄이기는 달린 거리 ≥ 목표 거리다.
+ * 여정별 완료 여부(FR-039). 시간 고정은 연속 시간, 거리 버티기는 최장 연속 거리, 줄이기는 총 거리 기준이다.
  * 측정은 003 기준을 쓰므로 여기서는 계산하지 않는다(null).
  */
 object CompletionEvaluator {
@@ -37,7 +37,7 @@ object CompletionEvaluator {
         }
     }
 
-    /** 거리 축 목표 거리. 시간 축·측정은 null. */
+    /** 화면에 보여 줄 목표 거리. 늘리기도 목표 거리를 보여 주지만 완료 기준은 고정 시간이다. */
     fun targetDistance(
         kind: RunKind,
         goalSnapshot: GoalSnapshot,

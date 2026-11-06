@@ -61,6 +61,8 @@ object TrackingFinalizer {
                     context.start.targetDistanceMeters,
                     base.durationGoalAchieved,
                     base.distanceMeters,
+                    journeyKind = context.start.journeyKind,
+                    maxContinuousDistanceMeters = base.maxContinuousDistanceMeters,
                 ),
             trackingRuleVersion = config.version,
         )

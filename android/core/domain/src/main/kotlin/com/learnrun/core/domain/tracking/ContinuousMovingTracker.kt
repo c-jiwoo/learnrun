@@ -1,18 +1,18 @@
 package com.learnrun.core.domain.tracking
 
-import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.run.GoalSnapshot
 import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.stage.JourneyKind
 
 /**
- * 최대 연속 이동 시간(FR-038, research 8절). 시간 축(DURATION) 기록 유지·도전에서만 값이 있다.
+ * 여정별 최대 연속 이동(FR-038). 시간 고정은 시간, 거리 버티기는 거리를 센다.
  * 일시정지, 멈춤(판정 제외), 일반 달리기의 앱 공백에서 지금 구간을 끝낸다. 신호 불량은 사용자가 멈춘 게 아니므로 끊지 않는다.
  * 측정의 20초 이하 앱 공백은 끊지 않고 이어 세되 공백 시간은 더하지 않는다(부르는 쪽이 [add]하지 않으면 된다).
  * 목표 시간을 한 번 채우면 [goalAchieved]는 그 뒤 휴식으로 되돌아가지 않는다.
  */
 class ContinuousMovingTracker(
-    // 시간 축 스테이지 달리기만 true. false면 값이 모두 null이다.
+    // 시간 고정 스테이지 러닝만 true. 거리 버티기는 distanceGoalMeters로 따로 센다.
     val enabled: Boolean,
     private val goalMs: Long?,
     private val distanceGoalMeters: Double? = null,
@@ -35,11 +35,15 @@ class ContinuousMovingTracker(
         return false
     }
 
-    fun remainingDistanceMeters(): Double? = distanceGoalMeters?.let {
-        if (distanceAchieved) 0.0 else (it - currentDistanceMeters).coerceAtLeast(0.0)
-    }
+    fun remainingDistanceMeters(): Double? =
+        distanceGoalMeters?.let {
+            if (distanceAchieved) 0.0 else (it - currentDistanceMeters).coerceAtLeast(0.0)
+        }
 
-    fun restoreDistance(current: Double?, max: Double?) {
+    fun restoreDistance(
+        current: Double?,
+        max: Double?,
+    ) {
         currentDistanceMeters = current ?: 0.0
         maxDistance = maxOf(max ?: 0.0, currentDistanceMeters)
         distanceAchieved = distanceGoalMeters?.let { maxDistance >= it } == true
