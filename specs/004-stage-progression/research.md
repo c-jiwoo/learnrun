@@ -94,10 +94,10 @@
 | 늘리기·줄이기 칸 | FR-007 | 첫 칸 ≤ 1.0점, 모든 칸 ≥ 0.3점. 최종 목표가 없으면 첫 칸 = 1.0점 |
 | 반올림 | FR-007 | 늘리기 거리 10m 내림, 줄이기 기록 1초 올림, 버티기 시간 1초·거리 10m 내림. 마지막 단계는 여정 목표 그대로 |
 | 목표 범위 | FR-010 | 고정 시간 1~120분, 고정 거리 100m~42.195km, 목표 기록·목표 거리는 세계 기록 기준 안 |
-| 세계 기록 기준 | FR-010 | `StageRuleConfig.worldRecords`(표준 거리 표). 그 사이 거리는 인접 표준 거리 세계 기록의 VDOT 중 낮은 값으로 환산한 기록 |
+| 세계 기록 기준 | FR-010 | `StageRuleConfig.worldRecords`(남자 세계 기록 6종목, §17). 그 사이 거리는 양옆 표준 거리 기록의 VDOT를 log(거리)로 선형 보간한 점수의 예상 기록. 1500m 미만은 1500m, 마라톤 초과는 마라톤 기록의 VDOT |
 | 중간 목표 이정표 | FR-010 | 5·10·20·30·45·60·90·120분 / 2·3·5·10·15·21.0975·30·42.195km. 버티기는 범위 안 이정표, 늘리기·줄이기는 닿을 수 있는 최대값과 그보다 한두 칸 작은 값(10m·1초 단위). 기본 선택은 가장 큰 값 |
 | 목표 페이스 폭 | FR-007 | 중심 ± 15초/km(003과 같은 초안 값). fast가 0 이하가 되면 1초/km로 자른다 |
-| 긴 휴식 | FR-040 | 다음 목표를 정할 때 마지막 러닝 종료로부터 14일 초과 |
+| 긴 휴식 | FR-040 | 다음 목표를 정할 때 마지막 러닝 종료로부터 14일 초과(14일 정각은 아님). 마지막 러닝 = 완료한 러닝(기록 도전·기록 유지·인터벌은 `Tracking.completed = true`, 측정·재측정은 유효 측정) 중 가장 늦은 `tracking.endedAt`. 중단한 러닝과 무효 측정은 뺀다 |
 | 주간 빈도를 넘긴 추가 러닝 기본 종류 | FR-002 | 기록 유지. 선택 제한 없음(FR-015). |
 | 낮은 스테이지 제안 | FR-014 | `current > 1`이고 `weekOf(reachedAt)`부터 만 3주가 지나 네 번째 주가 시작되면 그 주에 한 번. 노출 여부는 그 주 guide의 `lowerStageSuggestedAt`에 저장 |
 | 완료 수 시작 주 | FR-005, Edge Cases | 첫 여정 적용 시각(`LadderReservation.appliedAt`)의 주부터 guide를 만든다. |
@@ -107,13 +107,14 @@
 
 ## 11. 서버 검증 범위
 
-- **Decision**: 서버 `com.learnrun.stage.rule`은 (1) 여정 생성 입력과 `ruleVersion`, `firstStageNumber = 1`, `journeyIndex = 직전 여정 + 1`, 단계 수·첫 칸을 같은 규칙으로 다시 풀어 일치하는지, (2) `promotionApplied = true` judgement가 같은 여정이고 `challengeStageNumber > 판정 직전 current`이며 `challengeStageNumber ≤ maxStageNumber`인지, (3) 늘리기 도전 통과의 고정 시간 안 거리 ≥ 목표 거리와 그 값이 tracking과 맞는지(009와 같은 일관성 검사), (4) guide에 넣는 run이 같은 계정·같은 `belongingWeek`·`stageRunRecognized = true`인지 검사한다. 위반은 422 `STAGE_RULE_VIOLATION`.
+- **Decision**: 서버 `com.learnrun.stage.rule`은 (1) 여정 생성 입력과 `ruleVersion`, `firstStageNumber = 1`, `journeyIndex = 직전 여정 + 1`, 단계 수·첫 칸을 같은 규칙으로 다시 풀어 일치하는지, (2) `promotionApplied = true` judgement가 같은 여정이고 `challengeStageNumber > 판정 직전 current`이며 `challengeStageNumber ≤ maxStageNumber`인지, (3) 늘리기 도전 통과의 고정 시간 안 거리 ≥ 목표 거리와 그 값이 tracking과 맞는지(009와 같은 일관성 검사), (4) guide에 넣는 run이 같은 계정·같은 `belongingWeek`·`stageRunRecognized = true`인지 검사한다. `intermediateGoal = true`인 여정은 사용자가 고른 `journeyGoal`이 30단계 안에 닿는 범위 안인지 확인하고 그 값으로 첫 칸·단계 수를 다시 푼다. 목표 기록·목표 거리는 §17 기준으로 검사한다. 위반은 422 `STAGE_RULE_VIOLATION`.
+- 1.6.0 서버와 앱은 같이 배포한다. 서버만 먼저 올려 두는 기간이 없으므로 배포 첫날부터 `stage-1.x` 여정 생성과 RECORD 스테이지 축을 422로 거절한다. 이미 저장된 `stage-1.x` 사다리는 조회용으로만 돌려주고, 테스트 계정은 앱이 §15로 처리한다.
 - **Rationale**: 001 `foundation:sync`의 "임의 승급은 거절"을 실제로 수행하려면 서버에도 규칙이 필요하다. 계산은 client가 하고 서버는 검증만 해 오프라인 출발과 충돌하지 않는다.
 - **Alternatives considered**: 서버가 단독 계산하면 오프라인에서 승급이 다음 러닝에 반영되지 않는다(SC-003 위반).
 
 ## 12. 버티기 여정
 
-- **Decision**: §9의 측정 근거 1단계 목표 페이스가 걷기 기준보다 느리거나 측정이 처음 달려요 구성이면 `kind = HOLD`로 만든다. 1단계 = 측정의 최대 연속 이동 시간(시간 고정) 또는 연속 이동 거리(거리 고정) × 0.9, 여정 목표 = 고정값이다. 처음 달려요는 측정 구성상 걷기 구간이 섞이므로 걷기 구간을 뺀, 실제로 가장 길게 이어 달린 구간을 쓴다(003이 측정 결과에 담아 준다). 칸은 비율로 나누고, 비율로 정한 크기가 15초·30m보다 작으면 15초·30m를 쓴다. 10% 상한은 비율에만 적용한다. 버티기 여정 마지막 단계를 깨면 다음 목표 정하기 기본값을 프로필 고정값의 늘리기·줄이기 여정으로 채운다.
+- **Decision**: §9의 측정 근거 1단계 목표 페이스가 걷기 기준보다 느리거나 측정이 처음 달려요 구성이면 `kind = HOLD`로 만든다. 1단계 = 측정의 최대 연속 이동 시간(시간 고정) 또는 연속 이동 거리(거리 고정) × 0.9, 여정 목표 = 고정값이다. 처음 달려요는 측정 구성상 걷기 구간이 섞이므로 걷기 구간을 뺀, 실제로 가장 길게 이어 달린 구간을 쓴다. 이 구간은 저장하지 않으므로 003이 측정 run에서 다시 구해 `JourneyRules.firstJourney`의 `longestContinuous` 인자로 넘기고, 004는 run 구간을 직접 읽지 않는다(stage-interfaces §5). 칸은 비율로 나누고, 비율로 정한 크기가 15초·30m보다 작으면 15초·30m를 쓴다. 10% 상한은 비율에만 적용한다. 버티기 여정 마지막 단계를 깨면 다음 목표 정하기 기본값을 프로필 고정값의 늘리기·줄이기 여정으로 채운다.
 - **Rationale**: 짧은 값(예: 2분 42초)에서는 10%가 16초 남짓이라 하한과 부딪친다. 하한을 우선해야 한 칸이 측정 오차보다 커진다.
 - **Alternatives considered**: 하한이 상한보다 크면 여정을 만들지 않는 방식은 처음 달려요 사용자를 막는다.
 
@@ -126,13 +127,13 @@
 
 ## 14. 결과 수준 안내 계산
 
-- **Decision**: `ResultLevelRule.evaluate`는 009 report의 통과 재료(범위 안 70% + 깊이 가드)를 만족한 run에서 수준 값(버티기 = 최대 연속 이동 시간·거리, 늘리기 = 고정 시간 안 거리, 줄이기 = 목표 거리 실측 기록)을 읽고, 지금 여정 1~maxStageNumber 단계 중 목표를 채우는 가장 높은 단계를 고른다. 이 결과는 저장하지 않고 009 결과 화면이 읽어 표시한다.
+- **Decision**: `ResultLevelRule.evaluate`는 009 report의 통과 재료(범위 안 70% + 깊이 가드)를 만족한 run에서 수준 값(버티기 = 최대 연속 이동 시간·거리, 늘리기 = 고정 시간 안 거리, 줄이기 = 목표 거리 실측 기록)을 읽고, 지금 여정 1~maxStageNumber 단계 중 목표를 채우는 가장 높은 단계를 고른다. 004는 이 결과를 저장하지 않는다. 009가 report 확정 마지막 단계(004 판정·승급 반영 뒤)에 이 순수 함수를 불러 승급 뒤 현재 스테이지와 견준 결과를 009 report에 저장하고, 억제 조건만 009가 적용한다.
 - **Rationale**: 승급은 도전 대상까지만 하고(spec FR-012) 더 높은 수준은 안내만 하므로 저장할 상태가 없다.
 
 ## 15. 기존 계정 처리
 
 - **Decision**: 앱이 `stage-1.x` 사다리만 있는 계정을 만나면 다음 조회에서 `source = LEGACY_RESET`, `journeyIndex = 1`인 여정을 마지막 적용 측정으로 만들고 StageState를 새 여정 1단계로 바꾼다. 이전 사다리·판정·XP는 그대로 둔다.
-- **Rationale**: 배포 전 테스트 계정만 대상이라 이관 규칙을 따로 두지 않는다(spec FR-043).
+- **Rationale**: 배포 전 테스트 계정만 대상이라 이관 규칙을 따로 두지 않는다(spec FR-043). 서버와 앱을 같이 배포하므로 이전 앱이 새 서버에 `stage-1.x` 사다리를 올리는 경우는 거절로 끝내고 따로 받아 주지 않는다.
 
 ## 16. spec·001과 어긋나는 점
 
@@ -149,3 +150,22 @@
 | 기록 유지의 judgementStatus | 001은 "stage 비대상은 NOT_APPLICABLE"이라고만 한다. | §4 표대로 NOT_APPLICABLE. 001 data-model에 명시하는 개정 후보로 남는다. |
 | 주간 안내 동기화 | 001 FoundationMutation에 주간 안내·여정 자리가 없다. | 004 전용 endpoint를 추가했다([contracts/stage-api.yaml](contracts/stage-api.yaml)). |
 | 001 LadderReservation RESERVED | 재측정 교체 예약을 쓰지 않는다. | 새로 만들지 않는다. 이전 버전이 남긴 RESERVED 예약은 다음 조회에서 CANCELLED로 정리한다. |
+| 첫 여정 중간 목표 선택 | 첫 여정의 중간 목표는 003 측정 결과 화면에서 고른다(2026-11-06). | `createInitialLadder`가 `journeyGoal`을 받는다. 001 `StageRuleEngine.createInitialLadder`·`StageRepository.selectLadder` 인자에 `journeyGoal`을 더하는 001 개정이 필요하다. |
+
+## 17. 세계 기록표
+
+- **Decision**: `StageRuleConfig.worldRecords`는 성별을 나누지 않고 남자 세계 기록만 담는다(2026-11-06 사용자 결정). 아래 값은 설정값이며 기록이 바뀌면 `StageRuleConfig`와 서버 같은 표만 고치고 `ruleVersion`을 올린다. 출처는 World Athletics 공인 세계 기록이고, 이 문서를 쓴 2026-11-06 기준으로 알고 있는 값이다. 배포 전에 World Athletics 기록 페이지에서 한 번 더 확인한다.
+
+| 종목 | 거리(m) | 기록 | ms | 보유자(연도) |
+| --- | --- | --- | --- | --- |
+| 1500m(트랙) | 1500 | 3:26.00 | 206000 | Hicham El Guerrouj(1998) |
+| 3000m(트랙) | 3000 | 7:17.55 | 437550 | Jakob Ingebrigtsen(2024) |
+| 5000m(트랙) | 5000 | 12:35.36 | 755360 | Joshua Cheptegei(2020) |
+| 10000m(트랙) | 10000 | 26:11.00 | 1571000 | Joshua Cheptegei(2020) |
+| 하프 마라톤(도로) | 21097.5 | 56:42 | 3402000 | Jacob Kiplimo(2025) |
+| 마라톤(도로) | 42195 | 2:00:35 | 7235000 | Kelvin Kiptum(2023) |
+
+- 한계 계산: 표준 거리 dᵢ의 점수 Vᵢ = VDOT(dᵢ, 기록ᵢ). 거리 d가 dᵢ < d < dᵢ₊₁이면 V(d) = Vᵢ + (Vᵢ₊₁ − Vᵢ) × (ln d − ln dᵢ) ÷ (ln dᵢ₊₁ − ln dᵢ)이고, 한계 기록은 V(d)·d로 역산한 예상 기록이다. d < 1500m면 V(1500), d > 42195m면 V(42195)를 쓴다. 표준 거리에서는 표의 기록이 그대로 한계다.
+- 거리 고정: 목표 기록은 한계 기록보다 느려야 한다(같으면 범위 밖). 시간 고정: 고정 시간 T에서 한계 기록이 T가 되는 거리를 이분법으로 구하고, 목표 거리는 그보다 짧아야 한다.
+- 폰(`WorldRecordLimit`)과 서버가 같은 표·같은 식을 쓰고, golden case에 표준 거리·사이 거리(예: 7.5km)·1500m 미만 표본을 둔다. 002 목표 입력 검사도 이 구현을 읽는다.
+- **Rationale**: 여자 기록을 따로 두면 성별 입력이 필요하지만 프로필에는 성별이 없다. 남자 기록이 더 빠르므로 한계로 쓰면 누구에게도 실제로 닿을 수 있는 목표를 막지 않는다. log(거리) 보간은 거리에 따른 VDOT 변화를 매끄럽게 이어 주고, 이전 안(양옆 VDOT 중 낮은 값)처럼 표준 거리 바로 옆에서 한계가 갑자기 바뀌는 문제가 없다.

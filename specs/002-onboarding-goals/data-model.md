@@ -26,7 +26,7 @@
 | RECORD | 거리 고정(`DISTANCE`) | `targetDistanceMeters` | `goal.targetTimeMs`, 없으면 VDOT 추천값(FR-029) |
 | WEIGHT(레거시) | 시간 고정(`DURATION`) | 30분 | 없음 |
 
-스테이지 축에는 `RECORD`를 쓰지 않는다. 세계 기록 기준은 표준 거리(5km·10km·하프·풀 등)의 세계 기록표와, 그 사이 거리는 세계 기록의 VDOT로 환산한 값이다. VDOT 환산식은 004의 여정 규칙과 같은 것을 쓴다.
+스테이지 축에는 `RECORD`를 쓰지 않는다. 세계 기록 기준은 남자 세계 기록표(트랙 1500·3000·5000·10000m, 도로 하프·마라톤, 성별 구분 없음)와, 그 사이 거리는 양쪽 표준 거리 기록의 VDOT를 log(거리)에 대해 선형 보간한 VDOT로 환산한 기록이다. 1500m보다 짧거나 마라톤보다 긴 거리는 가장 가까운 기록의 VDOT를 쓴다. 표는 004 `StageRuleConfig.worldRecords`에 하나만 두고, VDOT 환산식은 앱·서버 모두 004의 여정 규칙 구현을 쓴다(2026-11-06 결정).
 
 축을 바꾸면 이전 축 전용 값은 지운다(예: RECORD → DURATION이면 `targetDistanceMeters=null`). 현재 체중은 축과 무관하게 유지한다.
 

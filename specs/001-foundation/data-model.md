@@ -4,7 +4,7 @@
 
 **1.1.0 개정(2026-10-19)**: 002~012 plan이 요청한 항목을 선택 필드로 더했다(minor). 기존 필드는 지우거나 이름을 바꾸지 않는다. 대체되는 `Report.splitPaceVariationSecPerKm`, `CheckIn.painArea`는 deprecated로 남기고 새 값은 `splitPaceCv`, `painAreas`에 쓴다. 1.0.0 payload에 없는 필드는 null·빈 목록으로 읽는다. 바뀐 곳은 표 안에 `(1.1.0)`으로 표시했고, 새 하위 타입은 17절에 모았다. 출시 전이라 Room은 1.1.0을 포함한 schema 1로 시작하고, 서버는 1.1.0 열을 별도 Flyway migration으로 더한다.
 
-**1.6.0 개정(2026-11-06, 스테이지 규칙 개편)**: 스테이지 축을 `DURATION`(시간 고정)·`DISTANCE`(거리 고정) 두 개로 줄이고 여정(`Journey`, 4-1절)을 더했다. 스테이지 상태·시작 조건에 `journeyId`·`journeyKind`를, 러닝 기록에 `maxContinuousDistanceMeters`와 고정 시간 안 거리(`FixedTimeDistanceMeasurement`, 8-1절)를 더했다. 스테이지 번호는 여정마다 1~30이고, 교체할 때 번호를 이어 붙이던 규칙은 없앴다. 사다리 추천·교체 예약의 `EASIER`·`KEEP`·`RESERVED`·`KEPT`·`NEXT_STAGE_RUN`은 새로 쓰지 않는다. 프로필 `Axis`는 그대로다. 배포 전 테스트 계정은 마지막으로 적용한 유효 측정값으로 새 첫 여정을 만들고, 러닝 기록·XP는 그대로 두며 따로 옮기지 않는다. 계산 규칙은 004의 여정 규칙이 정한다.
+**1.6.0 개정(2026-11-06, 스테이지 규칙 개편)**: 스테이지 축을 `DURATION`(시간 고정)·`DISTANCE`(거리 고정) 두 개로 줄이고 여정(`Journey`, 4-1절)을 더했다. 스테이지 상태·시작 조건에 `journeyId`·`journeyKind`를, 러닝 기록에 `maxContinuousDistanceMeters`와 고정 시간 안 거리(`FixedTimeDistanceMeasurement`, 8-1절)를 더했다. 스테이지 번호는 여정마다 1~30이고, 교체할 때 번호를 이어 붙이던 규칙은 없앴다. 사다리 추천·교체 예약의 `EASIER`·`KEEP`·`RESERVED`·`KEPT`·`NEXT_STAGE_RUN`은 새로 쓰지 않는다. 프로필 `Axis`는 그대로다. 배포 전 테스트 계정은 마지막으로 적용한 유효 측정값으로 새 첫 여정을 만들고, 러닝 기록·XP는 그대로 두며 따로 옮기지 않는다. 계산 규칙은 004의 여정 규칙이 정한다. 서버와 앱은 같이 배포하고 서버만 먼저 올려 두는 기간은 없다. 서버는 배포 첫날부터 더 쓰지 않는 값을 새 행에서 거절하고, 테스트 계정은 다음 조회 때 004 FR-043으로 첫 여정을 만든다(2026-11-06).
 
 ## 공통 타입·저장 원칙
 
@@ -98,7 +98,7 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 | id, userId | Id, Id | |
 | kind, axis | JourneyKind, StageAxis | `EXTEND`는 `DURATION`, `REDUCE`는 `DISTANCE`만. `HOLD`는 둘 다 가능. |
 | fixedGoal | Goal | 고정값. `DURATION`은 durationMs, `DISTANCE`는 distanceMeters. 상한(120분, 42.195km)은 004가 검증한다. |
-| finalGoal | Goal? | 이번 여정의 목표. 늘리기는 고정 시간 안 목표 거리, 줄이기는 목표 기록, 버티기는 고정값. 최종 목표가 없으면 null이다. |
+| finalGoal | Goal | 이번 여정의 목표(004 `journeyGoal`과 같다). 늘리기는 고정 시간 안 목표 거리, 줄이기는 목표 기록, 버티기는 고정값. 최종 목표가 비었으면 칸 규칙으로 만든 마지막 단계 값, 30단계로 못 닿으면 사용자가 고른 중간 목표다. null이 아니다. |
 | ladderId, stageCount | Id, Int | 스테이지 목록과 그 수 1~30. |
 | startBasis, startBasisId | `MEASUREMENT/PREVIOUS_JOURNEY/GOAL_CHANGE`, Id? | 시작 근거. 측정은 MeasurementResult id, 직전 여정은 그 Journey id, 목표 변경은 기준 run id(없으면 측정 id). |
 | startedAt, endedAt, endReason | Instant, Instant?, `NEXT_JOURNEY/GOAL_CHANGE/REASSESSMENT`? | 끝나면 둘 다 채운다. 기록 초기화는 행을 지우므로 사유를 두지 않는다. |
@@ -147,6 +147,7 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 | --- | --- | --- |
 | runId, axis, targetDistanceMeters | Id, Axis, Meters? | runId와 id 동일. (1.6.0) 새 run은 스테이지 축 `DURATION`·`DISTANCE`를 쓰고, `DISTANCE`이면 목표 거리 필수다. 1.6.0 전 `RECORD` run은 그대로 두고 `DISTANCE` + 목표 기록으로 읽는다. |
 | journeyId, journeyKind | Id?, JourneyKind? | (1.6.0) 시작 당시 여정. 측정과 1.6.0 전 run은 null, 새 스테이지 러닝은 필수. |
+| stageRuleVersion | String? | (1.6.0) 시작 당시 004 스테이지 규칙 버전. 1.6.0 앱이 만든 run은 측정 run도 필수, 1.6.0 전 run은 null. 011은 이 값으로 새 거리 고정 기록과 이전 달리는 거리 기록을 가른다(날짜·journeyId로 가르지 않는다). |
 | ladderId, currentStageNumber, selectedStageNumber | Id?, Int?, Int? | 측정은 null. 스테이지 러닝은 필수. 번호 ≥1. (1.6.0) 번호는 journeyId 여정 안 번호 1~30이다. |
 | challengeStageNumber, challengeGoal, targetPace | Int?, Goal?, PaceRange? | 도전이면 도전 대상·목표 필수. 시작 당시 값 복사. |
 | zoneId, localDate, belongingWeek | ZoneId, LocalDate, LocalDate | startedAt을 zoneId로 변환한 날짜, 그 날짜가 속한 Monday. 저장 후 timezone 변경에도 불변. |
@@ -184,7 +185,7 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 
 저장: 양쪽 `measurement_results`. id PK, runId unique FK. 한 측정 run에 하나.
 
-필드: `id:Id`, `userId:Id`, `runId:Id`, `type:FIRST/REASSESSMENT`, `configuration:WALK_RUN/COMFORTABLE`, `sustainedMs:Long`, `distanceMeters:Meters`, `comfortablePaceSecPerKm:Pace?`, `endReason:USER/STOP/GOAL/SAFETY_LIMIT/APP_EXIT/PERMISSION_REVOKED`, `perceivedExertion:Int?`, `valid:Boolean`, `invalidReason:String?`, `measuredAt:Instant`, `axis:Axis`, `goal:Goal?`, `estimatedTargetTimeMs:Long?`(1.1.0).
+필드: `id:Id`, `userId:Id`, `runId:Id`, `type:FIRST/REASSESSMENT`, `configuration:WALK_RUN/COMFORTABLE`, `sustainedMs:Long`, `distanceMeters:Meters`, `comfortablePaceSecPerKm:Pace?`, `endReason:USER/STOP/GOAL/SAFETY_LIMIT/APP_EXIT/PERMISSION_REVOKED`, `perceivedExertion:Int?`, `valid:Boolean`, `invalidReason:String?`, `measuredAt:Instant`, `axis:Axis`, `goal:Goal?`, `estimatedTargetTimeMs:Long?`(1.1.0), `stageRuleVersion:String?`(1.6.0, 측정 당시 004 스테이지 규칙 버전. 1.6.0 앱의 새 측정은 필수, 이전 측정은 null. 011 성장 그래프의 신·구 축 구분용).
 
 `estimatedTargetTimeMs`는 거리 고정 축(1.6.0 전 기록은 기록 줄이기 축)의 유효 측정 중 측정 거리가 목표 거리보다 짧을 때 003이 측정 때 계산해 저장하는 목표 거리 예상 기록이다(003 Edge Case). 011은 다시 계산하지 않고 이 값을 읽는다. 다른 축·무효 측정은 null이다.
 
@@ -203,7 +204,7 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 - 첫 측정: 측정 결과 화면에서 첫 여정(종류·스테이지 1 목표)을 보여 주고 "시작" 확인 하나로 확정한다. `AWAITING_SELECTION → APPLIED`, choice=`DEFAULT`, `selectedFirstGoal = recommendedFirstGoal`, `boundary=INITIAL_SELECTION`. 적용과 함께 Journey·StageState를 만들고 startStageNumber=1이다. 체감 강도는 추천 계산에 쓰지 않는다.
 - 여정 중간 재측정: 측정값이 현재 여정 스테이지 1보다 낮을 때만 새 여정 제안으로 행을 만든다. 사용자가 받아들이면 바로 `APPLIED`(현재 여정을 끝내고 새 여정 생성, 여정 전환 이력 reason=REASSESSMENT), 거절하면 `CANCELLED`다. 그 밖의 재측정은 행을 만들지 않고 스테이지를 유지한다.
 - 다음 목표를 정할 때 긴 휴식으로 다시 잰 측정도 같은 방식으로 새 여정을 만든다(004의 여정 규칙).
-- 1.6.0 전 값: choice `EASIER`·`KEEP`, status `RESERVED`·`KEPT`, boundary `NEXT_STAGE_RUN`은 이전 행을 읽기 위해서만 남기고 새로 쓰지 않는다. 서버는 1.6.0 앱이 이 값으로 새 행을 만들면 422 `INVALID_TRANSITION`으로 거절한다. 남아 있던 RESERVED 행은 새 규칙 첫 여정을 만들 때 CANCELLED로 닫는다.
+- 1.6.0 전 값: choice `EASIER`·`KEEP`, status `RESERVED`·`KEPT`, boundary `NEXT_STAGE_RUN`은 이전 행을 읽기 위해서만 남기고 새로 쓰지 않는다. 서버는 이 값으로 새 행을 만들면 앱 버전과 관계없이 422 `INVALID_TRANSITION`으로 거절한다(서버·앱 동시 배포라 1.5.0 앱 예외 없음). 남아 있던 RESERVED 행은 새 규칙 첫 여정을 만들 때 CANCELLED로 닫는다.
 
 `recommendedFirstGoal.axis`와 `selectedFirstGoal.axis`는 `axis`와 같아야 한다. 적용 후 여정·사다리·스테이지·시각·주 필수. 축·목표 변경은 이 엔티티로 표현하지 않는다.
 

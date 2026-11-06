@@ -12,8 +12,9 @@
 2. `ElevationRepository.lookup`(1.5초).
 3. `FinalGapResolver.resolve` → 006 `GapCalculator`로 DEM `gapSplits`를 계산하고 `gapSource`(`DEM`/`DEVICE`/`NONE`)를 정해 001 `RunRepository.supplementTracking(runId, TrackingSupplement.Gap(...))`으로 한 번 쓴다. 이 단계가 확정 `gapSplits`의 유일한 writer다([gap-elevation.md](gap-elevation.md)).
 4. 008 `FatigueFinalizer.finish(runId)`를 한 번 부른다 → `FatigueEvaluation`(008이 `fatigueSignals`·`tracking.fatigueEvaluation`을 쓴다. 008 [live-coaching.md](../../008-fatigue-detection/contracts/live-coaching.md)).
-5. `evaluate` → `RunRepository.supplementReport(runId, ReportResult)`(한 트랜잭션: report 영역(001 1.1.0 `splitPaceCv`·`improvement`·`gapSource`·`elevationProfile`, 1.6.0 `fixedTimeDistanceMeasurement`·`recommendation.levelGuidance` 포함)·칼로리·실측 기록·고정 시간 안 거리·`ReportDetail`·outbox). 짧은 기록은 006 종료 저장 때 `run_upload_holds` 행이 생겨 이 outbox 행도 사용자가 답할 때까지 나가지 않는다([../data-model.md](../data-model.md) 5절).
+5. `evaluate` → `RunRepository.supplementReport(runId, ReportResult)`(한 트랜잭션: report 영역(001 1.1.0 `splitPaceCv`·`improvement`·`gapSource`·`elevationProfile`, 1.6.0 `fixedTimeDistanceMeasurement` 포함)·칼로리·실측 기록·고정 시간 안 거리·`ReportDetail`·outbox). 짧은 기록은 006 종료 저장 때 `run_upload_holds` 행이 생겨 이 outbox 행도 사용자가 답할 때까지 나가지 않는다([../data-model.md](../data-model.md) 5절).
 6. `StageRepository.finalizeJudgement(runId, result)` 호출. 004가 judgement 영역을 쓴다.
+7. (1.1.0) 6이 끝난 뒤 004 `ResultLevelRule.evaluate(ladder, state, run)`를 불러 받은 `ResultLevelGuide`에 FR-019 억제 조건만 적용하고, `recommendation.levelGuidance`와 `ReportDetail.levelBasis`(004 `basisValue` 복사)를 report에 보충한다. 승급이 반영된 새 현재 스테이지를 봐야 해서 5에서 쓰지 않는다. 판정이 `PENDING`이면 비워 둔다. 009는 스테이지 목표와 비교해 결과 수준을 다시 계산하지 않는다(FR-044).
 
 재열람(011·알림)은 이 순서를 실행하지 않는다. deprecated `splitPaceVariationSecPerKm`는 쓰지 않는다.
 

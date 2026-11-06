@@ -7,7 +7,7 @@
 | 인터페이스 (`core/domain/onboarding`) | 주요 signature | 사용하는 곳 |
 | --- | --- | --- |
 | `OnboardingRepository` | `observe(): Flow<OnboardingProgress>`, `observeCompleted(): Flow<Boolean>`, `saveStep(step, input): DomainResult<OnboardingProgress>`, `complete(): DomainResult<Unit>` | 002 화면, 003 측정 시작·005 시작 화면·004 홈(미완료면 온보딩으로 보냄, FR-024) |
-| `GoalInputValidator` | `validate(axis, input: GoalInput, currentWeightKg): List<GoalViolation>`, `weightLossWarning(input): Boolean` | 002 온보딩·설정 화면. 서버 `GoalInputPolicy`와 같은 표 fixture로 검증. 목표 기록은 세계 기록 기준(FR-008, 2026-11-06)으로 본다 |
+| `GoalInputValidator` | `validate(axis, input: GoalInput, currentWeightKg): List<GoalViolation>`, `weightLossWarning(input): Boolean` | 002 온보딩·설정 화면. 서버 `GoalInputPolicy`와 같은 표 fixture로 검증. 목표 기록은 세계 기록 기준(FR-008, 2026-11-06)으로 본다. 세계 기록표·VDOT 보간은 004 `StageRuleConfig.worldRecords`·`JourneyRules.vdot`을 읽고 002에 수치를 두지 않는다(data-model §1.1) |
 | `DefaultRecommender` | `recommend(experience): Recommendation(axis, weeklyFrequency)` | 002 목표·주간 빈도 화면 |
 | `GoalChangePlanner` | `plan(current: UserProfile, stage: StageState?, pending: List<GoalChangeReservation>, edit: GoalEdit, clock): GoalChangePlan` | 002 설정 화면. 스테이지 전에는 `ImmediatePatch(patch, cancelIds)`, 스테이지 뒤에는 `Reserve(changes, cancelIds, effectiveOn, patch)`. 축·목표는 즉시 patch하고 주간 빈도만 예약하며, 이전 축·목표 예약은 취소한다 |
 | `GoalSettingsRepository` | `apply(plan: GoalChangePlan, weight: ManualWeightInput?): DomainResult<Unit>`, `cancel(reservationId): DomainResult<Unit>` | 002 설정 화면. 구현(`core/data`)이 한 Room 트랜잭션에서 계획 적용과 체중 저장(011 `addManual(..., GOAL_CHANGE)`)을 한다 |

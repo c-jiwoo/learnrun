@@ -64,15 +64,16 @@
 - **Rationale**: FR-008과 Assumptions(GAP 미적용 초안).
 - **확인 필요(후속: 003 clarify, checklist 후보 3)**: 편한 페이스에 GAP를 적용할지. 확정 전까지 미적용.
 - **Alternatives considered**: 전체 평균(걷기 포함)은 NEW 사용자의 러닝 페이스를 과소평가한다.
-- **예상 기록 저장**: 프로필 목표가 RECORD(거리 고정 + 목표 기록)인 유효 측정에서 측정 거리가 목표 거리보다 짧으면 `ExpectedRecord`(측정 기록의 VDOT로 환산한 목표 거리 예상 기록, 초 단위 올림, 2026-11-06 변경)를 001 계약 1.1.0 `MeasurementResult.estimatedTargetTimeMs`에 측정 때 저장한다. 목표 거리에 닿은 측정은 009 목표 거리 실측 기록을 쓰므로 null이다(spec Edge Case). 다른 축·무효 측정도 null이다. 011과 002 설정 화면은 이 값을 다시 계산하지 않고 읽는다. `LadderRecommender`의 거리 고정 1단계 계산도 같은 VDOT 환산을 쓴다.
+- **예상 기록 저장**: 프로필 목표가 RECORD(거리 고정 + 목표 기록)인 유효 측정에서 측정 거리가 목표 거리보다 짧으면 `ExpectedRecord`(측정 기록의 VDOT로 환산한 목표 거리 예상 기록, 초 단위 올림, 2026-11-06 변경)를 001 계약 1.1.0 `MeasurementResult.estimatedTargetTimeMs`에 측정 때 저장한다. 목표 거리에 닿은 측정은 009 목표 거리 실측 기록을 쓰므로 null이다(spec Edge Case). 다른 축·무효 측정도 null이다. 011과 002 설정 화면은 이 값을 다시 계산하지 않고 읽는다. VDOT 식은 004 `JourneyRules.vdot` 하나만 쓰고 003에 복제하지 않는다(거리 고정 1단계 계산과 같은 구현).
 
 ## R8. 첫 여정 1단계 계산 (2026-11-06 개편)
 
-- **Decision**: `LadderRecommender`가 아래 순서로 계산한다. 입력은 측정 결과·`MeasurementComputation`과 002 `ProfileStageTarget`(스테이지 축, 고정값, 목표 기록)이다. 체감 강도는 입력으로 받지 않는다.
+- **Decision**: 004 `JourneyRules.firstJourney`가 아래 순서로 계산한다(2026-11-06 결정: 계산은 004 한 곳). 003 `LadderRecommender`는 그 결과(`JourneyPreview`)에 이유 한 줄을 붙여 `LadderRecommendation`으로 옮기기만 하고 VDOT·0.9 환산·걷기 판별을 다시 하지 않는다. 입력은 측정 결과·`MeasurementComputation`(`longestRun*`)과 002 `ProfileStageTarget`(스테이지 축, 고정값, 목표 기록)이다. 체감 강도는 입력으로 받지 않는다. 0.9·1km당 8분 30초·±15초/km는 004 `StageRuleConfig`에 있다.
   1. VDOT: 측정 기록(`distanceMeters`, `sustainedMs`)으로 Daniels–Gilbert 식의 VDOT를 구한다(v = d/t m/min, VO2 = −4.60 + 0.182258v + 0.000104v², pct = 0.8 + 0.1894393e^(−0.012778t) + 0.2989558e^(−0.1932605t), VDOT = VO2/pct). 식은 004의 여정 규칙과 같은 구현 하나만 쓴다.
   2. 기본 경로: 시간 고정은 고정 시간에 대한 VDOT 예상 거리 × 0.9를 10m 단위로 내려 늘리기 여정 1단계 거리로, 거리 고정은 고정 거리에 대한 VDOT 예상 기록 ÷ 0.9를 1초 단위로 올려 줄이기 여정 1단계 기록으로 정한다.
   3. 걷기 판별: 2의 1단계 목표 페이스가 1km당 8분 30초보다 느리면 버티기 여정으로 간다. 1단계는 `sustainedMs`(시간 고정) 또는 `distanceMeters`(거리 고정) × 0.9, 마지막 단계는 고정값이다. `WALK_RUN` 측정은 페이스와 관계없이 버티기 여정이고 1단계는 `longestRunMs`·`longestRunMeters` × 0.9다. 버티기 1단계가 이미 고정값 이상이면 2의 기본 경로를 쓴다(spec Edge Case).
   4. 004 상한(고정 시간 120분, 고정 거리 42.195km)과 단위(거리 10m 내림, 기록 1초 올림, 버티기 시간 1초 내림)로 맞춘다.
+  5. 30단계로 최종 목표(버티기는 고정값)에 닿지 못하면 `JourneyPreview.intermediateOptions`에 004 FR-010 이정표 후보를 담는다(기본 선택 = 가장 큰 값). 003 첫 여정 화면은 이 후보가 있을 때만 004 다음 목표 정하기와 같은 선택 UI로 보여 주고, 고른 값을 "시작" 때 여정 목표(`journeyGoal`)로 001 `selectLadder` → 004 `createInitialLadder`에 넘긴다(spec FR-024).
 
   목표 페이스 범위는 폭 ±15초/km이고 중심은 늘리기 여정이면 1단계 거리 ÷ 고정 시간, 줄이기 여정이면 1단계 기록 ÷ 고정 거리, 버티기 여정이면 편한 페이스다. 004 FR-007의 단계별 재중심과 같은 기준이라 1단계와 2단계의 중심이 어긋나지 않는다. 이유 한 줄은 템플릿(`"{측정 거리}를 {측정 시간}에 달렸으니 {1단계 목표}부터 시작해요"`, 버티기는 `"{측정값}을 쉬지 않고 달렸으니 {1단계 목표}부터 늘려 가요"`)으로 만들고 코치 규칙 검사를 통과해야 한다. VDOT 값은 화면에 보여 주지 않는다.
 - **Rationale**: spec 예시(3km/20분 → 30분 동안 3.97km, 4km/26분 → 10km 75:59)를 그대로 재현한다. 처음부터 고정값을 달리고 페이스를 줄여 가는 구조라 단계마다 같은 거리·시간을 달린다. 같은 입력이면 같은 출력이다(SC-002).
@@ -81,8 +82,8 @@
 ## R9. 여정 추천 기록 전이 (2026-11-06 개편)
 
 - **Decision**: 001 `LadderReservation`을 다음처럼 쓴다. 상태 표는 data-model §3.
-  - 첫 측정: 유효 측정 + 체감 강도 저장 시 `AWAITING_SELECTION`(`boundary=INITIAL_SELECTION`). "시작"을 누르면 `selectLadder`가 같은 트랜잭션에서 `StageState`(현재 스테이지 1)를 만들고 `APPLIED`.
-  - 재측정: `ReassessmentEvaluator`가 수준을 계산한다. 수준이 현재 여정 1단계 이상이면 추천 기록을 만들지 않고 수준만 안내한다. 1단계보다 낮으면 `AWAITING_SELECTION`을 만들고, "새 여정 시작"이면 같은 트랜잭션에서 지금 여정을 끝내고 새 여정(1단계)을 만든 뒤 `APPLIED`, "지금 여정 계속"이면 `CANCELLED`.
+  - 첫 측정: 유효 측정 + 체감 강도 저장 시 `AWAITING_SELECTION`(`boundary=INITIAL_SELECTION`). "시작"을 누르면 `selectLadder`가 고른 중간 목표(있을 때)와 함께 같은 트랜잭션에서 `StageState`(현재 스테이지 1)를 만들고 `APPLIED`.
+  - 재측정: 004 `ReassessmentLevelRule.evaluate`가 수준(`AtStage(n)` / `BelowFirstStage(preview)`)을 계산하고 003 `ReassessmentEvaluator`는 그 결과를 `ReassessmentOutcome`으로 옮긴다(새 여정 미리보기에는 `LadderRecommender`로 이유 한 줄을 붙인다). 수준이 현재 여정 1단계 이상이면 추천 기록을 만들지 않고 수준만 안내한다. 1단계보다 낮으면 `AWAITING_SELECTION`을 만들고, "새 여정 시작"이면 같은 트랜잭션에서 지금 여정을 끝내고 새 여정(1단계)을 만든 뒤 `APPLIED`, "지금 여정 계속"이면 `CANCELLED`.
   - 새 유효 측정으로 새 판단이 나오면 이전 `AWAITING_SELECTION`은 `CANCELLED`. 무효 측정은 아무것도 바꾸지 않는다.
   - 답하기 전 적용 중인 축·고정값·목표 기록이 바뀌면 기존 `AWAITING_SELECTION`을 `CANCELLED`하고 같은 `measurementId`로 다시 판단한다. 비교는 003 `PendingProposalRefresher`가 `ProfileStageTarget`으로 한다.
   - `RESERVED`·`KEPT`, 다음 스테이지 러닝 경계 적용, 004 `LadderReplacementRule.checkReservation` 호출, 재선택 안내(`ReselectionNotice`)는 없앤다.
@@ -97,7 +98,7 @@
 
 ## R10a. 긴 휴식 안내와 기존 계정
 
-- **Decision**: 004 다음 목표 정하기 화면이 열릴 때 마지막 러닝 종료 시각에서 14일이 지났으면 app 모듈이 003 `LongRestReassessPrompt`를 넣는다. 다시 재면 R8 규칙(0.9 적용)으로 다음 여정 1단계를 정하고, 건너뛰면 004가 마지막으로 깬 값에서 시작한다. 푸시는 없다(FR-018, FR-022). 새 규칙 배포 전 `StageState`가 있던 테스트 계정은 마지막으로 적용한 유효 측정으로 R8을 다시 돌려 첫 여정을 만든다. 러닝 기록·XP는 건드리지 않는다(FR-023).
+- **Decision**: 004 다음 목표 정하기 화면이 열릴 때 마지막 러닝 종료 시각에서 14일이 지났으면(마지막 러닝 = 끝까지 마친 스테이지 러닝·첫 측정·재측정 중 가장 최근 것, 중단한 러닝과 무효 측정 제외) app 모듈이 003 `LongRestReassessPrompt`를 넣는다. 다시 재면 R8 규칙(0.9 적용)으로 다음 여정 1단계를 정하고, 건너뛰면 004가 마지막으로 깬 값에서 시작한다. 푸시는 없다(FR-018, FR-022). 새 규칙 배포 전 `StageState`가 있던 테스트 계정은 마지막으로 적용한 유효 측정으로 004 `JourneyRules.firstJourney`를 다시 불러 첫 여정을 만든다. 러닝 기록·XP는 건드리지 않는다(FR-023).
 - **Rationale**: 오래 쉬면 마지막으로 깬 값이 지금 실력보다 높을 수 있다. 배포 전 계정뿐이라 이관 로직을 따로 두지 않는다.
 
 ## R11. 체감 강도 입력 전 앱 종료
@@ -131,7 +132,7 @@
 
 ## R16. 초안 값 모음
 
-`AssessmentRules` 한 곳에 상수로 둔다. 바뀌면 spec 개정 → 상수 → golden fixture 순으로 고친다.
+측정 쪽 값은 `AssessmentRules` 한 곳에 상수로 둔다. 1단계 환산 계수·걷기 기준 페이스·목표 페이스 범위·긴 휴식 기준은 004 `StageRuleConfig`에 두고 003은 복제하지 않는다(2026-11-06). 바뀌면 spec 개정 → 상수 → golden fixture 순으로 고친다.
 
 | 항목 | 임시 기본값 | 근거 |
 | --- | --- | --- |
