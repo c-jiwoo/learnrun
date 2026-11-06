@@ -59,9 +59,23 @@ class JourneyModelTest {
 
     private fun reservation() =
         LadderReservation(
-            id, id, id, Axis.DURATION, fixed, target, "첫 여정", PaceRange(400.0, 500.0),
-            LadderChoice.DEFAULT, target, at, ReservationBoundary.INITIAL_SELECTION,
-            LadderReservationStatus.APPLIED, id, 1, at, week,
+            id,
+            id,
+            id,
+            Axis.DURATION,
+            fixed,
+            target,
+            "첫 여정",
+            PaceRange(400.0, 500.0),
+            LadderChoice.DEFAULT,
+            target,
+            at,
+            ReservationBoundary.INITIAL_SELECTION,
+            LadderReservationStatus.APPLIED,
+            id,
+            1,
+            at,
+            week,
             appliedJourneyId = id,
             journeyKind = JourneyKind.EXTEND,
         )
@@ -71,15 +85,23 @@ class JourneyModelTest {
         for (kind in JourneyKind.entries) {
             for (axis in Axis.entries) {
                 val goal = if (axis == Axis.DURATION) fixed else Goal(axis, distanceMeters = 5000.0)
-                val valid = axis in setOf(Axis.DURATION, Axis.DISTANCE) &&
-                    (kind == JourneyKind.HOLD || kind == JourneyKind.EXTEND && axis == Axis.DURATION ||
-                        kind == JourneyKind.REDUCE && axis == Axis.DISTANCE)
-                val final = when (kind) {
-                    JourneyKind.EXTEND -> goal.copy(distanceMeters = 6000.0)
-                    JourneyKind.REDUCE -> goal.copy(targetTimeMs = 1_800_000)
-                    JourneyKind.HOLD -> goal
-                }
-                assertEquals(valid, journey().copy(kind = kind, axis = axis, fixedGoal = goal, finalGoal = final).validate() is DomainResult.Success<*>)
+                val allowed =
+                    mapOf(
+                        JourneyKind.EXTEND to setOf(Axis.DURATION),
+                        JourneyKind.REDUCE to setOf(Axis.DISTANCE),
+                        JourneyKind.HOLD to setOf(Axis.DURATION, Axis.DISTANCE),
+                    )
+                val valid = axis in allowed.getValue(kind)
+                val final =
+                    when (kind) {
+                        JourneyKind.EXTEND -> goal.copy(distanceMeters = 6000.0)
+                        JourneyKind.REDUCE -> goal.copy(targetTimeMs = 1_800_000)
+                        JourneyKind.HOLD -> goal
+                    }
+                assertEquals(
+                    valid,
+                    journey().copy(kind = kind, axis = axis, fixedGoal = goal, finalGoal = final).validate() is DomainResult.Success<*>,
+                )
             }
         }
     }
@@ -90,8 +112,14 @@ class JourneyModelTest {
         listOf(0, 31).forEach { assertInstanceOf(DomainResult.Failure::class.java, journey().copy(stageCount = it).validate()) }
         assertInstanceOf(DomainResult.Failure::class.java, journey().copy(endedAt = at).validate())
         assertInstanceOf(DomainResult.Failure::class.java, journey().copy(endReason = JourneyEndReason.NEXT_JOURNEY).validate())
-        assertInstanceOf(DomainResult.Success::class.java, journey().copy(endedAt = at, endReason = JourneyEndReason.GOAL_CHANGE).validate())
-        assertInstanceOf(DomainResult.Failure::class.java, journey().copy(endedAt = at.minusSeconds(1), endReason = JourneyEndReason.REASSESSMENT).validate())
+        assertInstanceOf(
+            DomainResult.Success::class.java,
+            journey().copy(endedAt = at, endReason = JourneyEndReason.GOAL_CHANGE).validate(),
+        )
+        assertInstanceOf(
+            DomainResult.Failure::class.java,
+            journey().copy(endedAt = at.minusSeconds(1), endReason = JourneyEndReason.REASSESSMENT).validate(),
+        )
     }
 
     @Test
@@ -102,7 +130,10 @@ class JourneyModelTest {
         assertInstanceOf(DomainResult.Failure::class.java, stage().copy(journeyKind = JourneyKind.REDUCE).validate())
         assertInstanceOf(DomainResult.Failure::class.java, stage().copy(currentStageNumber = 31).validate())
         assertInstanceOf(DomainResult.Failure::class.java, stage().copy(firstStageNumber = 2, currentStageNumber = 2).validate())
-        assertInstanceOf(DomainResult.Success::class.java, stage().copy(journeyId = null, journeyKind = null, currentStageNumber = 40, firstStageNumber = 31).validate())
+        assertInstanceOf(
+            DomainResult.Success::class.java,
+            stage().copy(journeyId = null, journeyKind = null, currentStageNumber = 40, firstStageNumber = 31).validate(),
+        )
     }
 
     @Test
@@ -130,14 +161,27 @@ class JourneyModelTest {
 
     @Test
     fun `전환 이력에 다음 여정과 측정 근거를 남긴다`() {
-        val history = LadderReplacementHistory(
-            id, id, id, id, LadderReplacementReason.NEXT_JOURNEY, id, null,
-            at, at, week, 30, 1, Axis.DURATION, target,
-            previousJourneyId = id,
-            newJourneyId = id,
-            newJourneyKind = JourneyKind.EXTEND,
-            referenceMeasurementId = id,
-        )
+        val history =
+            LadderReplacementHistory(
+                id,
+                id,
+                id,
+                id,
+                LadderReplacementReason.NEXT_JOURNEY,
+                id,
+                null,
+                at,
+                at,
+                week,
+                30,
+                1,
+                Axis.DURATION,
+                target,
+                previousJourneyId = id,
+                newJourneyId = id,
+                newJourneyKind = JourneyKind.EXTEND,
+                referenceMeasurementId = id,
+            )
         assertEquals(id, history.previousJourneyId)
         assertEquals(id, history.newJourneyId)
         assertEquals(JourneyKind.EXTEND, history.newJourneyKind)
@@ -146,11 +190,25 @@ class JourneyModelTest {
 
     @Test
     fun `거리 고정 측정에도 예상 기록을 저장한다`() {
-        val measurement = MeasurementResult(
-            id, id, id, MeasurementType.FIRST, AssessmentConfiguration.COMFORTABLE,
-            1_560_000, 4000.0, 390.0, MeasurementEndReason.USER, 3, true, null, at,
-            Axis.DISTANCE, Goal(Axis.DISTANCE, distanceMeters = 10_000.0), 4_103_000,
-        )
+        val measurement =
+            MeasurementResult(
+                id,
+                id,
+                id,
+                MeasurementType.FIRST,
+                AssessmentConfiguration.COMFORTABLE,
+                1_560_000,
+                4000.0,
+                390.0,
+                MeasurementEndReason.USER,
+                3,
+                true,
+                null,
+                at,
+                Axis.DISTANCE,
+                Goal(Axis.DISTANCE, distanceMeters = 10_000.0),
+                4_103_000,
+            )
         assertInstanceOf(DomainResult.Success::class.java, measurement.validate())
         assertInstanceOf(DomainResult.Failure::class.java, measurement.copy(axis = Axis.DURATION, goal = fixed).validate())
     }
