@@ -162,13 +162,14 @@ class PreRunDraftSessionTest {
     @Test
     fun `새 화면에서도 체크인과 선택과 안내 노출 여부를 복원한다`() =
         runTest {
-            val first = session()
+            // 선택은 홈에서 넘겨받은 값이라 같은 진입 경로로 다시 열어야 유지된다(2026-11-06).
+            val first = PreRunDraftSession(owner, PreRunRoute.stage(lowerStage = 5), repository, clock, ids)
             first.open()
             first.pain(true)
             first.fatigue(2)
-            first.select(RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(5)))
             first.confirm()
-            val second = session()
+            assertEquals(5, first.draft.value?.selectionLowerStage)
+            val second = PreRunDraftSession(owner, PreRunRoute.stage(lowerStage = 5), repository, clock, ids)
             second.open()
             assertEquals(first.draft.value, second.draft.value)
             assertEquals(false, second.confirm().getOrNull())
@@ -192,6 +193,32 @@ class PreRunDraftSessionTest {
             // 체크인 답은 그대로 둔다.
             assertEquals(false, draft.pain)
             assertEquals(draft, repository.value)
+        }
+
+    @Test
+    fun `홈에서 고른 지난 단계로 들어오면 그 단계 기록 유지로 연다`() =
+        runTest {
+            PreRunDraftSession(owner, PreRunRoute.stage(challengeTarget = 8), repository, clock, ids).open()
+
+            val fromHome = PreRunDraftSession(owner, PreRunRoute.stage(lowerStage = 3), repository, clock, ids)
+            fromHome.open()
+
+            val draft = fromHome.draft.value!!
+            assertEquals(RunKind.MAINTENANCE, draft.selectionKind)
+            assertEquals(3, draft.selectionLowerStage)
+            assertNull(draft.selectionChallengeTarget)
+        }
+
+    @Test
+    fun `단계 없이 들어오면 예전에 고른 지난 단계도 남기지 않는다`() =
+        runTest {
+            PreRunDraftSession(owner, PreRunRoute.stage(lowerStage = 3), repository, clock, ids).open()
+
+            val session = session()
+            session.open()
+
+            assertNull(session.draft.value?.selectionKind)
+            assertNull(session.draft.value?.selectionLowerStage)
         }
 
     @Test

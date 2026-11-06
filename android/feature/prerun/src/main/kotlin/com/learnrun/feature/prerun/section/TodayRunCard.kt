@@ -15,13 +15,12 @@ import androidx.compose.ui.semantics.semantics
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.format.LocalTimeFormatter
 import com.learnrun.core.designsystem.theme.LearnRunTheme
-import com.learnrun.core.domain.prerun.model.PreRunScreenMode
 import com.learnrun.core.domain.prerun.model.PreRunState
 import com.learnrun.feature.prerun.R
 
 /**
- * 이번 주 회차와 종류·단계 선택(app이 넣는 slot, 004가 확정한 목표·목표 페이스 포함), 예약 교체 안내를 담는다.
- * 단계는 [PreRunHeader]가 맨 위에 보여 준다.
+ * "스테이지 정보" 카드. 스테이지·목표 줄(app이 넣는 slot, 004가 확정한 목표·목표 페이스 포함)과 예약 교체 안내를 담는다.
+ * 단계는 [PreRunHeader]가 맨 위에 보여 준다. 이번 주 회차 줄은 2026-11-06에 뺐다.
  */
 @Composable
 fun TodayRunCard(
@@ -39,7 +38,6 @@ fun TodayRunCard(
             color = colors.textPrimary,
             modifier = Modifier.semantics { heading() },
         )
-        WeekOrdinal(state)
         selectionPanel()
         state.todayPlan?.pendingReplacement?.let {
             Column(
@@ -66,15 +64,4 @@ fun TodayRunCard(
             }
         }
     }
-}
-
-/** 이번 주 몇 번째 달리기인지(spec FR-001). 목표와 목표 페이스는 아래 단계 선택이 보여 준다. 스테이지 목표가 없으면 그리지 않는다. */
-@Composable
-private fun WeekOrdinal(state: PreRunState) {
-    val week = state.weekOrdinal?.takeIf { state.screenMode == PreRunScreenMode.STAGE && state.resolvedTarget != null } ?: return
-    Text(
-        stringResource(R.string.start_week_ordinal, week),
-        style = LearnRunTheme.typography.labelSmall,
-        color = LearnRunTheme.colors.textSecondary,
-    )
 }

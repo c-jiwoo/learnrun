@@ -292,27 +292,16 @@ class PreRunViewModel(
         }
     }
 
+    // 통증 안내를 닫아도 체크인 카드에 머물러 통증 부위를 고를 수 있게 한다. "다음" 버튼은 없앴다(2026-11-06).
     fun dismissPainNotice() {
         if (!mutablePainNotice.value) return
         mutablePainNotice.value = false
-        if (advanceAfterNotice) mutableCheckInAdvance.value += 1
     }
 
-    // 자동 확인으로 뜬 통증 안내는 닫아도 체크인 카드에 머물러 통증 부위를 고를 수 있게 한다. "다음"으로 뜬 안내만 닫을 때 넘긴다.
-    private var advanceAfterNotice = true
-
-    fun confirmCheckIn() {
-        if (starting.value || mutablePainNotice.value || mutableWatchSent.value) return
-        session?.let { viewModelScope.launch { confirm(it, always = true) } }
-    }
-
-    // 답을 고칠 때마다 자동 확인이 다시 돌므로, 다음 구역으로 넘기는 건 초안마다 처음 한 번만 한다. "다음"을 직접 누르면 늘 넘긴다.
+    // 답을 고칠 때마다 자동 확인이 다시 돌므로, 다음 구역으로 넘기는 건 초안마다 처음 한 번만 한다.
     private var advancedDraft: Id? = null
 
-    private suspend fun confirm(
-        drafts: PreRunDraftSession,
-        always: Boolean = false,
-    ) {
+    private suspend fun confirm(drafts: PreRunDraftSession) {
         if (mutablePainNotice.value) return
         when (val result = drafts.confirm()) {
             is DomainResult.Failure -> {
@@ -323,10 +312,10 @@ class PreRunViewModel(
                 commandError.value = null
                 val draftId = drafts.draft.value?.draftId
                 // 겹친 확인이 false를 돌려줘도 이미 띄운 안내를 내리지 않는다.
+                // 통증 안내가 뜬 초안은 닫은 뒤에도 넘기지 않고 체크인 카드에 머문다. 통증 부위를 고르고 직접 내려가면 된다.
                 if (result.value) {
-                    advanceAfterNotice = always
                     mutablePainNotice.value = true
-                } else if (always || draftId != advancedDraft) {
+                } else if (draftId != advancedDraft) {
                     mutableCheckInAdvance.value += 1
                 }
                 advancedDraft = draftId

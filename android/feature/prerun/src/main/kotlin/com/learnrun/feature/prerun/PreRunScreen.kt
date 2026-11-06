@@ -67,7 +67,6 @@ fun PreRunScreen(
     onPain: (Boolean) -> Unit = {},
     onPainArea: (PainArea) -> Unit = {},
     onFatigue: (Int) -> Unit = {},
-    onConfirmCheckIn: () -> Unit = {},
     checkInAdvance: Long = 0,
     gpsJumpNotice: Boolean = false,
     onPermission: (PermissionCardKind) -> Unit = {},
@@ -140,7 +139,7 @@ fun PreRunScreen(
                     val selection = state.selection
                     if (plan != null && selection != null) slots.selectionPanel(plan, selection, onSelectionChange)
                 }
-                CheckInSection(state.checkIn, onPain, onPainArea, onFatigue, onConfirmCheckIn, Modifier.testTag(PreRunTestTags.CHECK_IN))
+                CheckInSection(state.checkIn, onPain, onPainArea, onFatigue, Modifier.testTag(PreRunTestTags.CHECK_IN))
             }
             Column(Modifier.bringIntoViewRequester(runMode)) {
                 val summary = state.runModeSummary

@@ -85,6 +85,7 @@ class ObservePreRunState(
                     val stored =
                         if (draft == null) {
                             entry.challengeTarget?.let(RunSelection::challenge)
+                                ?: entry.lowerStage?.let { RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(it)) }
                         } else {
                             draft.selectionKind?.let { kind ->
                                 RunSlotKind.entries.find { it.name == kind.name }?.let {

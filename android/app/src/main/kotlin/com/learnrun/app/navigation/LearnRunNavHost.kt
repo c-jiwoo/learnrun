@@ -220,15 +220,26 @@ object LearnRunRoutes {
     const val BATTERY_GUIDE = "battery-guide"
     const val RUN_START = "run-start"
 
-    // 스테이지 모드 출발 준비(005). challenge는 홈에서 고른 기록 도전 단계다(004 FR-019). 없으면 오늘의 기본 선택을 쓴다.
+    // 스테이지 모드 출발 준비(005). challenge는 홈에서 고른 기록 도전 단계, lower는 홈에서 고른 지난 단계다(004 FR-019·FR-028).
+    // 둘 다 없으면 현재 스테이지 기록 유지(오늘의 기본 선택)다. 시작 화면에서는 스테이지를 바꾸지 않는다(2026-11-06).
     const val STAGE_RUN_CHALLENGE = "challenge"
+    const val STAGE_RUN_LOWER = "lower"
     private const val STAGE_RUN_START_PATH = "run-start/stage"
-    const val STAGE_RUN_START = "$STAGE_RUN_START_PATH?$STAGE_RUN_CHALLENGE={$STAGE_RUN_CHALLENGE}"
+    const val STAGE_RUN_START = "$STAGE_RUN_START_PATH?$STAGE_RUN_CHALLENGE={$STAGE_RUN_CHALLENGE}&$STAGE_RUN_LOWER={$STAGE_RUN_LOWER}"
     const val FIRST_ASSESSMENT_START = "run-start/assessment/first"
     const val REASSESSMENT_START = "run-start/assessment/reassessment"
 
-    fun stageRunStart(challengeTarget: Int? = null) =
-        if (challengeTarget == null) STAGE_RUN_START_PATH else "$STAGE_RUN_START_PATH?$STAGE_RUN_CHALLENGE=$challengeTarget"
+    fun stageRunStart(
+        challengeTarget: Int? = null,
+        lowerStage: Int? = null,
+    ): String {
+        val query =
+            listOfNotNull(
+                challengeTarget?.let { "$STAGE_RUN_CHALLENGE=$it" },
+                lowerStage?.let { "$STAGE_RUN_LOWER=$it" },
+            )
+        return if (query.isEmpty()) STAGE_RUN_START_PATH else "$STAGE_RUN_START_PATH?${query.joinToString("&")}"
+    }
 
     fun assessmentStart(type: MeasurementType) =
         when (type) {
@@ -609,7 +620,7 @@ fun LearnRunNavHost(
                                         onPending = { navController.navigate(AssessmentRoutes.pending(it)) },
                                     )
                                 },
-                                onStartRun = { navController.navigate(LearnRunRoutes.stageRunStart()) },
+                                onStartRun = { lower -> navController.navigate(LearnRunRoutes.stageRunStart(lowerStage = lower)) },
                                 onStartChallenge = { navController.navigate(LearnRunRoutes.stageRunStart(it)) },
                                 isHomeVisible = signedIn && currentRoute == LearnRunRoutes.STAGE,
                                 onLowerStageSuggestionShown = { stageViewModel?.onLowerStageSuggestionShown(it) },
@@ -968,9 +979,15 @@ fun LearnRunNavHost(
                             nullable = true
                             defaultValue = null
                         },
+                        navArgument(LearnRunRoutes.STAGE_RUN_LOWER) {
+                            type = NavType.StringType
+                            nullable = true
+                            defaultValue = null
+                        },
                     ),
             ) { backStackEntry ->
                 val challengeTarget = backStackEntry.arguments?.getString(LearnRunRoutes.STAGE_RUN_CHALLENGE)?.toIntOrNull()
+                val lowerStage = backStackEntry.arguments?.getString(LearnRunRoutes.STAGE_RUN_LOWER)?.toIntOrNull()
                 val plan = todayPlan
                 when {
                     plan == null -> {
@@ -1007,7 +1024,7 @@ fun LearnRunNavHost(
 
                     else -> {
                         PreRunStart(
-                            entry = PreRunRoute.stage(challengeTarget),
+                            entry = PreRunRoute.stage(challengeTarget, lowerStage),
                             reader = planReader,
                             profiles = profiles,
                             stages = stages,

@@ -82,7 +82,7 @@ class StageSheetChallengeTest {
 
     private fun show(
         stage: Int,
-        onStartRun: () -> Unit = {},
+        onStartRun: (Int?) -> Unit = {},
         onStartChallenge: (Int) -> Unit = {},
     ) {
         composeRule.setContent {

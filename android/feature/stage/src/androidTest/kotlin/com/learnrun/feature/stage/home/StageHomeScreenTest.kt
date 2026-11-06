@@ -493,7 +493,7 @@ class StageHomeScreenTest {
     private fun show(
         plan: TodayRunPlan,
         lockedContent: @Composable () -> Unit = { Text("테스트 잠금 내용") },
-        onStartRun: () -> Unit = {},
+        onStartRun: (Int?) -> Unit = {},
     ) {
         composeRule.setContent {
             LearnRunTheme(darkTheme = false) {
