@@ -169,6 +169,35 @@ class RecordsListDaoTest {
             runs.forEach { (run, expected) -> assertEquals(run.kind.name, expected, items.getValue(run.id).verdict) }
         }
 
+    @Test fun `LIST_PROMOTED reads 004 promotion only when it was applied`() =
+        runTest {
+            val fixture = RecordsScenarios.generate(RecordsScenario.DETAIL_EQUALS)
+            account.db.seedRecords(fixture)
+            val base = fixture.foundation.runs.first { it.endedAt != null && it.report != null }
+
+            fun variant(
+                n: Long,
+                kind: RunKind,
+                status: JudgementStatus,
+                promotionApplied: Boolean,
+            ): RunRecord =
+                base.copy(
+                    id = Id(UUID(0, n)),
+                    kind = kind,
+                    judgement = base.judgement.copy(status = status, promotionApplied = promotionApplied),
+                )
+            val runs =
+                mapOf(
+                    variant(11, RunKind.CHALLENGE, JudgementStatus.PASSED, promotionApplied = true) to true,
+                    variant(12, RunKind.CHALLENGE, JudgementStatus.PASSED, promotionApplied = false) to false,
+                    variant(13, RunKind.CHALLENGE, JudgementStatus.FAILED, promotionApplied = false) to false,
+                    variant(14, RunKind.MAINTENANCE, JudgementStatus.NOT_APPLICABLE, promotionApplied = false) to false,
+                )
+            runs.keys.forEach { account.db.runDao().upsertAggregate(it.toAggregate()) }
+            val items = page().map { it.toDomain() }.associateBy { it.runId }
+            runs.forEach { (run, expected) -> assertEquals(run.id.toString(), expected, items.getValue(run.id).promoted) }
+        }
+
     private suspend fun page(): List<RecordListRow> {
         val result =
             account.db

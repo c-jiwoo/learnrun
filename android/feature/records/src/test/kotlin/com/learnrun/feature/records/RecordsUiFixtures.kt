@@ -83,6 +83,7 @@ internal fun listItem(detail: RecordDetail): RecordListItem =
         detail.notUploaded,
         detail.assessment,
         detail.verdict,
+        promoted = detail.judgement.promotionApplied,
     )
 
 internal class UiRecordsRepository(

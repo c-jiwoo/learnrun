@@ -113,6 +113,12 @@ Epic: S15P31E104-217
 
 - [x] T115 [US2] 기록 탭의 이번 주 카드(요일별 블록·N/M회 완료·현재 스테이지)와 아이소 블록 그림을 지우고, 요약·디버그 진입·바로가기 테스트를 맞춘다 (T041·T036 변경) (android/feature/records/src/main/kotlin/com/learnrun/feature/records/summary/WeeklySummarySection.kt, android/feature/records/src/main/kotlin/com/learnrun/feature/records/RecordsParts.kt, android/feature/records/src/test/kotlin/com/learnrun/feature/records/WeeklySummaryTest.kt, android/app/src/testFake/kotlin/com/learnrun/app/records/RecordsDebugEntryTest.kt) (S15P31E104-457)
 
+### 최근 러닝 목록 정리 (2026-11-06, DEC-011-14)
+
+- [x] T116 [US1] 기록 탭 카드 제목을 "최근 러닝"으로 바꾸고 목록의 "아직 올라가지 않음" 배지를 지운다. 상세 머리의 배지는 남긴다 (T030·T113 변경) (android/feature/records/src/main/kotlin/com/learnrun/feature/records/list/RecordsListScreen.kt) (S15P31E104-460)
+- [x] T117 [US1] 목록 query가 004 승급 반영(`judgement.promotionApplied`)을 `RecordListItem.promoted`로 읽게 하고 Room 테스트를 더한다 (T105 변경) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/RecordsModels.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsDao.kt, android/core/data/src/test/kotlin/com/learnrun/core/data/records/RecordsListDaoTest.kt) (S15P31E104-460)
+- [x] T118 [US1] 목록 항목의 섬 썸네일을 설정 화면과 같은 색 아이콘 키(`SettingsKey`)로 바꾸고, 측정·통과·실패·승급·판정 중에 맞는 lucide 아이콘·톤을 `RecordText`의 함수 하나로 정한다. 판정 배지를 종류 제목 옆으로 옮기고 종류별 UI 테스트를 더한다 (T030·T105 변경) (android/feature/records/src/main/kotlin/com/learnrun/feature/records/list/RecordsListScreen.kt, android/feature/records/src/main/kotlin/com/learnrun/feature/records/RecordText.kt, android/feature/records/src/test/kotlin/com/learnrun/feature/records/RecordsListDetailTest.kt) (S15P31E104-460)
+
 **Checkpoint**: fakeDebug에서 목록·상세가 독립적으로 동작한다. 이 상태가 MVP다.
 
 **연결 확인 (2026-10-27)**: T031은 012의 실제 누적 XP·연속 기록과 004 주간 안내를 읽는다. T032는 012의 저장된 run별 XP를 `RecordXpReader`로 읽고, 009의 실제 `ReportRoutes.metrics(runId)`로 이동한다. Room 저장·보충·계정 전환과 상세→그래프→동일 상세 복귀를 검증했다. 실행 결과와 한계는 [verification.md](verification.md)에 남겼다.

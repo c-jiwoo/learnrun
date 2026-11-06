@@ -1,7 +1,9 @@
 package com.learnrun.feature.records
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import com.learnrun.core.designsystem.component.LearnRunStatusPillTone
+import com.learnrun.core.designsystem.component.diorama.SettingsKeyTone
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.run.JudgementStatus
@@ -12,6 +14,7 @@ import com.learnrun.core.domain.records.RecordAssessment
 import com.learnrun.core.domain.records.RecordVerdict
 import java.util.Locale
 import kotlin.math.roundToLong
+import com.learnrun.core.designsystem.R as DesignR
 
 internal fun distanceText(meters: Double?): String = meters?.let { String.format(Locale.KOREA, "%.2f km", it / 1_000) } ?: "측정 안 됨"
 
@@ -60,6 +63,37 @@ internal fun promotionTextRes(
         status == JudgementStatus.PENDING -> null
         promotionApplied -> R.string.record_promotion_applied
         else -> R.string.record_promotion_not_applied
+    }
+
+/** 최근 러닝 목록 항목 앞의 색 아이콘 키(DEC-011-14). 설정 그룹 머리와 같은 `SettingsKey` 톤을 쓴다. */
+internal enum class RecordIcon(
+    @DrawableRes val icon: Int,
+    val tone: SettingsKeyTone,
+) {
+    ASSESSMENT(DesignR.drawable.ic_lucide_timer, SettingsKeyTone.CYAN),
+    PROMOTED(DesignR.drawable.ic_lucide_arrow_up, SettingsKeyTone.PRIMARY),
+    PASSED(DesignR.drawable.ic_lucide_check, SettingsKeyTone.GREEN),
+    FAILED(DesignR.drawable.ic_lucide_x, SettingsKeyTone.ORANGE),
+    PENDING(DesignR.drawable.ic_lucide_clock, SettingsKeyTone.SLATE),
+    NONE(DesignR.drawable.ic_lucide_person_running, SettingsKeyTone.SLATE),
+}
+
+/**
+ * 목록 항목의 아이콘을 종류·판정·승급으로 고른다. 측정 → 승급(004 승급이 반영된 기록 도전) → 저장된 판정 순이고,
+ * 판정이 없는 기록(기록 도전인데 004 판정이 `NOT_APPLICABLE`)은 달리기 아이콘이다. 저장된 값만 읽고 다시 판정하지 않는다.
+ */
+internal fun recordIcon(
+    kind: RunKind,
+    verdict: RecordVerdict?,
+    promoted: Boolean,
+): RecordIcon =
+    when {
+        kind == RunKind.ASSESSMENT -> RecordIcon.ASSESSMENT
+        kind == RunKind.CHALLENGE && promoted -> RecordIcon.PROMOTED
+        verdict == RecordVerdict.PASSED -> RecordIcon.PASSED
+        verdict == RecordVerdict.FAILED -> RecordIcon.FAILED
+        verdict == RecordVerdict.PENDING -> RecordIcon.PENDING
+        else -> RecordIcon.NONE
     }
 
 @StringRes
