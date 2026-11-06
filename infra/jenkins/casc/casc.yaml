@@ -82,7 +82,7 @@ credentials:
               id: "mattermost-webhook"
               scope: GLOBAL
               secret: "${MATTERMOST_WEBHOOK_URL}"
-          # main push APK에 넣는 카카오맵 네이티브 앱 키(debug 빌드용). 변수가 없어도 reload가 깨지지 않게 빈 값을 기본으로 두고,
+          # dev push APK에 넣는 카카오맵 네이티브 앱 키(debug 빌드용). 변수가 없어도 reload가 깨지지 않게 빈 값을 기본으로 두고,
           # 빈 키로 APK를 만들지 않게 Jenkinsfile이 막는다.
           - string:
               id: "kakao-native-app-key"
@@ -97,7 +97,7 @@ jobs:
         throw new IllegalStateException('GITLAB_WEBHOOK_SECRET이 비어 있다. jenkins.env를 채운다.')
       }
       pipelineJob('learnrun') {
-        description('GitLab MR 생성·갱신과 dev·main push를 받아 검사하고 main push에서만 배포한다. 정의는 Jenkinsfile.')
+        description('GitLab MR 생성·갱신과 dev push를 받아 바뀐 모듈만 빌드한다. 정의는 Jenkinsfile.')
         properties {
           gitLabConnection {
             gitLabConnection('lab-ssafy')
@@ -122,7 +122,7 @@ jobs:
                 skipWorkInProgressMergeRequest(true)
                 setBuildDescription(true)
                 branchFilterType('NameBasedFilter')
-                includeBranchesSpec('dev,main')
+                includeBranchesSpec('dev')
                 excludeBranchesSpec('')
                 secretToken(webhookSecret)
                 pendingBuildName('jenkins/build')

@@ -94,7 +94,7 @@
 | <img src="images/logos/dv-postgresql.svg" width="18"> **PostgreSQL** | 서버 DB. 러닝 기록은 섹션별 JSON 칸 | 시간은 모두 UTC |
 | <img src="images/logos/si-flyway.svg" width="18"> **Flyway** | DB 구조 변경 SQL을 순서대로 적용 | 배포가 실패해도 되돌아가지 않는다 |
 | <img src="images/logos/dv-nginx.svg" width="18"> **nginx** | 서버 앞의 입구 | 어드민 API는 외부에서 404가 정상 |
-| <img src="images/logos/dv-jenkins.svg" width="18"> **Jenkins** | 빌드·테스트·배포 자동화 | dev는 검사, main 머지 때 서버 배포·실기기용 APK 생성. 서버 전환 확인은 infra/README.md 참고 |
+| <img src="images/logos/dv-jenkins.svg" width="18"> **Jenkins** | 빌드·테스트·배포 자동화 | dev 머지 때 서버 자동 배포, 실기기용 APK 생성 |
 | <img src="images/logos/si-tailscale.svg" width="18"> **Tailscale** | 팀원만 들어가는 VPN | 운영 도구는 모두 이걸 켜야 열린다 |
 | <img src="images/logos/dv-grafana.svg" width="18"> **Grafana · Loki · Prometheus** | 서버 로그·지표 대시보드 | 로그 14일 보관, 장애 경보는 Mattermost |
 | <img src="images/logos/dv-nextjs.svg" width="18"> **어드민 웹** | 운영자용 웹 화면 | 조회만 해도 감사 로그에 남는다 |
@@ -115,7 +115,7 @@
 | 빌드 | 붙는 서버 | 들어 있는 것 | 얻는 곳 |
 | --- | --- | --- | --- |
 | **fake · debug** | 없음 (가짜 응답) | 시뮬레이터 · 샘플 도구 · 친구 기능 · 폰 DB 열람 | 에이전트에게 빌드를 맡긴다 |
-| **server · debug** | 개발 서버 (`learn-run.run`) | 위와 같음 + 실제 로그인·동기화·푸시 | Jenkins main 빌드의 아티팩트 (휴대폰·워치 APK) |
+| **server · debug** | 개발 서버 (`learn-run.run`) | 위와 같음 + 실제 로그인·동기화·푸시 | Jenkins dev 빌드의 아티팩트 (휴대폰·워치 APK) |
 | **release** | 개발 서버 | 친구 기능 · 디버그 도구 · 카카오 지도가 빠진다 | 아직 배포하지 않음 |
 
 휴대폰과 워치는 반드시 같은 종류로 설치해야 서로 연결된다.
