@@ -243,7 +243,7 @@ Epic: S15P31E104-111
 - [x] T087 [P] SC-001·SC-003 집계 SQL을 서버 테스트 데이터로 실행해 확인한다. SC-001 분모를 완료한 사용자에서 온보딩에 들어온 사용자 전체로 고친다(quickstart 3절) (server/src/test/java/com/learnrun/onboarding/OnboardingMetricsQueryTest.java)
 - [x] T088 체중·경고 화면 문구를 검토해 식단·칼로리 질문과 의료·영양 진단 표현이 없는지 확인하고 문자열 리소스를 정리한다(FR-013) (android/feature/onboarding/src/main/res/values/strings.xml)
 - [ ] T089 quickstart.md의 자동 테스트와 시나리오 표를 `fakeDebug`·`serverDebug`에서 돌리고 결과(통과·실패·보류 사유)를 기록한다 (specs/002-onboarding-goals/verification.md)
-- [ ] T172 quickstart 시나리오를 2026-11-06 spec에 맞춘다. 2-5의 "1km당 2~15분"을 세계 기록 기준으로 바꾸고, 4-7·5-6의 "목표 없는 시간 사다리"를 시간 고정 30분으로 고치고, US2 AS7(5km 12분 거절)·AS8(빈 목표 → 30분·5km, 프로필 값은 빈 채)을 더한다. T089는 이 뒤에 돌린다 (specs/002-onboarding-goals/quickstart.md)
+- [x] T172 quickstart 시나리오를 2026-11-06 spec에 맞춘다. 2-5의 "1km당 2~15분"을 세계 기록 기준으로 바꾸고, 4-7·5-6의 "목표 없는 시간 사다리"를 시간 고정 30분으로 고치고, US2 AS7(5km 12분 거절)·AS8(빈 목표 → 30분·5km, 프로필 값은 빈 채)을 더한다. T089는 이 뒤에 돌린다 (specs/002-onboarding-goals/quickstart.md)
 
 ---
 
