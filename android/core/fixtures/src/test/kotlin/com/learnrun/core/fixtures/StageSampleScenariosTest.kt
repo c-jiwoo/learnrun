@@ -10,11 +10,15 @@ import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.Judgement
 import com.learnrun.core.domain.model.run.JudgementStatus
+import com.learnrun.core.domain.model.run.LevelGuidance
+import com.learnrun.core.domain.model.run.LevelGuidanceKind
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.LadderReplacementReason
 import com.learnrun.core.domain.stage.JudgementRule
 import com.learnrun.core.domain.stage.LadderCalculator
+import com.learnrun.core.domain.stage.ResultLevelKind
+import com.learnrun.core.domain.stage.ResultLevelRule
 import com.learnrun.core.domain.stage.SelectionPolicy
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.domain.stage.WeekCalendar
@@ -470,8 +474,8 @@ class StageSampleScenariosTest {
     }
 
     @Test
-    fun `기록 도전 판정 중 샘플은 종료와 완료만 있고 다음 선택을 막지 않는다`() {
-        val bundle = sample(SampleScenario.STAGE_RECORD_PENDING)
+    fun `줄이기 도전 판정 중 샘플은 종료와 완료만 있고 다음 선택을 막지 않는다`() {
+        val bundle = sample(SampleScenario.STAGE_REDUCE_PENDING)
         val state = requireNotNull(bundle.stageState)
         val ladder = bundle.stageLadders.single()
         val run = bundle.runs.single { it.kind == RunKind.CHALLENGE }
@@ -534,30 +538,78 @@ class StageSampleScenariosTest {
     }
 
     @Test
-    fun `수치 상한과 사다리 30번째 단계는 서로 다른 경계에서 도전 목표가 없다`() {
-        for (scenario in listOf(SampleScenario.STAGE_MAX_DURATION, SampleScenario.STAGE_MAX_LADDER)) {
-            val bundle = sample(scenario)
-            val state = requireNotNull(bundle.stageState)
-            val ladder = bundle.stageLadders.single()
-            val calculator = LadderCalculator()
-            assertEquals(ladder.maxStageNumber, state.currentStageNumber)
-            assertNull(state.challengeGoal)
-            assertNull(calculator.stepAt(ladder, state.currentStageNumber + 1))
-            if (scenario == SampleScenario.STAGE_MAX_DURATION) {
-                assertEquals(120L * 60_000, state.maintenanceGoal.durationMs)
-                assertTrue(ladder.maxStageNumber - ladder.firstStageNumber + 1 < 30)
-            } else {
-                assertEquals(30, ladder.maxStageNumber - ladder.firstStageNumber + 1)
-                assertTrue(state.maintenanceGoal.durationMs!! < 120L * 60_000)
-            }
-            assertEquals(
-                DomainError.Validation("CHALLENGE_UNAVAILABLE"),
-                SelectionPolicy().resolve(state, ladder, RunSelection(RunSlotKind.CHALLENGE), bundle.profile).errorOrNull(),
-            )
-            assertTrue(
-                SelectionPolicy().resolve(state, ladder, RunSelection(RunSlotKind.MAINTENANCE), bundle.profile) is DomainResult.Success,
-            )
-        }
+    fun `늘리기 도전 30분을 채웠지만 고정 시간 안 거리가 모자라면 완료로 세고 실패로 판정한다`() {
+        val bundle = sample(SampleScenario.STAGE_EXTEND_COMPLETE_NOT_PASSED)
+        val state = requireNotNull(bundle.stageState)
+        val ladder = bundle.stageLadders.single()
+        val run = bundle.runs.single { it.kind == RunKind.CHALLENGE }
+        val guide = bundle.weeklyRunGuides.single()
+        assertEquals(JourneyKind.EXTEND, ladder.kind)
+        assertEquals(Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 3_970.0), ladder.firstStageGoal)
+        assertEquals(Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 4_100.0), run.goalSnapshot.goal)
+        assertEquals(2, run.start.challengeStageNumber)
+        assertTrue(run.tracking.completed == true)
+        assertTrue(run.tracking.maxContinuousMovingMs!! >= 1_800_000)
+        assertEquals(4_050.0, run.report?.fixedTimeDistanceMeasurement?.distanceMeters)
+        assertEquals(0.75, run.report?.inRangeTimeRatio)
+        assertFalse(run.report?.passed == true)
+        assertEquals(JudgementStatus.FAILED, run.judgement.status)
+        assertTrue(run.judgement.stageRunRecognized == true)
+        assertFalse(run.judgement.promotionApplied)
+        assertEquals(LevelGuidance(LevelGuidanceKind.TRY_AGAIN, null), run.report?.recommendation?.levelGuidance)
+        assertEquals(1, state.currentStageNumber)
+        assertEquals(1, state.weeklyCompletedRuns)
+        assertEquals(setOf(run.id), guide.recognizedRunIds)
+    }
+
+    @Test
+    fun `늘리기 도전을 4점25킬로미터로 통과하면 2단계가 되고 3단계 수준 안내를 남긴다`() {
+        val bundle = sample(SampleScenario.STAGE_RESULT_LEVEL_HIGHER)
+        val state = requireNotNull(bundle.stageState)
+        val ladder = bundle.stageLadders.single()
+        val run = bundle.runs.single { it.kind == RunKind.CHALLENGE }
+        val calculator = LadderCalculator()
+        assertEquals(4_100.0, calculator.stepAt(ladder, 2)!!.maintenanceGoal.distanceMeters)
+        assertEquals(4_220.0, calculator.stepAt(ladder, 3)!!.maintenanceGoal.distanceMeters)
+        assertEquals(4_250.0, run.report?.fixedTimeDistanceMeasurement?.distanceMeters)
+        assertEquals(JudgementStatus.PASSED, run.judgement.status)
+        assertTrue(run.judgement.promotionApplied)
+        assertEquals(2, state.currentStageNumber)
+        assertEquals(calculator.stepAt(ladder, 2)!!.maintenanceGoal, state.maintenanceGoal)
+        assertEquals(LevelGuidance(LevelGuidanceKind.CAN_CLEAR_HIGHER, 3), run.report?.recommendation?.levelGuidance)
+        assertEquals(
+            ResultLevelKind.CAN_CLEAR_HIGHER,
+            ResultLevelRule().evaluate(ladder, state, run, paceCriteriaMet = true).kind,
+        )
+    }
+
+    @Test
+    fun `여정 마지막 단계를 통과하면 도전 목표가 없고 도전 차례는 기록 유지로 시작한다`() {
+        val bundle = sample(SampleScenario.STAGE_JOURNEY_COMPLETE)
+        val state = requireNotNull(bundle.stageState)
+        val ladder = bundle.stageLadders.single()
+        val journey = bundle.journeys.single()
+        val challenge = bundle.runs.single { it.kind == RunKind.CHALLENGE }
+        val guide = bundle.weeklyRunGuides.single()
+        val calculator = LadderCalculator()
+        assertEquals(ladder.maxStageNumber, journey.stageCount)
+        assertEquals(ladder.maxStageNumber, state.currentStageNumber)
+        assertEquals(ladder.maxStageNumber - 1, challenge.start.currentStageNumber)
+        assertEquals(JudgementStatus.PASSED, challenge.judgement.status)
+        assertTrue(challenge.judgement.promotionApplied)
+        assertNull(journey.endedAt)
+        assertNull(state.challengeGoal)
+        assertNull(calculator.stepAt(ladder, state.currentStageNumber + 1))
+        assertEquals(Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 5_000.0), state.maintenanceGoal)
+        assertEquals(2, guide.completedRuns)
+        assertEquals(RunSlotKind.CHALLENGE, WeeklyPlanner().nextDefaultKind(guide.weeklyFrequency, guide.completedRuns))
+        assertEquals(
+            DomainError.Validation("CHALLENGE_UNAVAILABLE"),
+            SelectionPolicy().resolve(state, ladder, RunSelection(RunSlotKind.CHALLENGE), bundle.profile).errorOrNull(),
+        )
+        assertTrue(
+            SelectionPolicy().resolve(state, ladder, RunSelection(RunSlotKind.MAINTENANCE), bundle.profile) is DomainResult.Success,
+        )
     }
 
     @Test
