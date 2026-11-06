@@ -83,7 +83,7 @@ S15P31E104-433 리뷰 보완: 홈 계획의 충돌·조회 실패는 로딩과 �
 
 010 P7(2026-10-28)은 Figma MCP 조회가 권한 오류로 막혀, 사용자가 제공한 `Learn Run.zip`의 `결과.png`를 참조했다. 코치 문장 카드의 "도움이 됐어요" 동작을 기존 AI 카드와 공용 `LearnRunTextButton`으로 연결하고 저장 후 비활성화한다. Figma 원본은 수정하지 않았다.
 
-- 2026-11-05 S15P31E104-449: 018 세 칸 러닝 리포트("잘한 점 → 아쉬운 점 → 다음엔")는 시안에 없다. Figma MCP를 쓸 수 없어 기존 AI 카드 안에 공용 `LearnRunLabeledTexts`(칸 이름 `labelSmall`·`textSecondary`, 본문 `body`·`textStrong`)로 넣었다. 결과 화면 고정 높이는 세 칸·칸당 90자와 반응 버튼 기준으로 잰다(018 research R3). 011 상세와 010 상세 카드도 같은 칸 모양을 쓰고, 018 전에 만든 문장형 결과는 칸 이름 없이 문장만 보인다. Figma 원본은 수정하지 않았다.
+- 2026-11-05 S15P31E104-449: 018 세 칸 러닝 리포트("잘한 점 → 아쉬운 점 → 다음엔")는 시안에 없다. 결과 시안의 AI 자리는 코치 한마디 한 줄 피드백이라 세 칸 카드와 모양·높이가 다르다. spec(018 FR-001~003)을 따라 기존 AI 카드 안에 공용 `LearnRunLabeledTexts`(칸 이름 `labelSmall`·`textSecondary`, 본문 `body`·`textStrong`)로 넣었다. Figma MCP를 쓸 수 없어 시안과 맞춰 보지 않았다. 결과 화면 고정 높이는 세 칸·칸당 90자와 반응 버튼 기준으로 잰다(018 research R3). 018 전에 만든 문장형 결과는 칸 이름 없이 문장만 보인다. 기록 상세는 [기록](#기록) 절에 적었다. Figma 원본은 수정하지 않았다.
 - 2026-11-04 S15P31E104-434: 판정 그래프("페이스 흐름" 카드, 009 FR-041)는 시안에 없다. 결과 화면 판정 줄 아래와 011 기록 상세 판정 카드 아래에 기존 카드·차트 토큰으로 넣었다(`DESIGN.md` 판정 그래프 절). Figma 원본은 수정하지 않았다.
 - 2026-10-28 S15P31E104-277: 사용자 제공 `Learn Run.zip`의 `결과.png`와 기존 카드·문구 토큰을 참고했다. 대기→완료 고정 높이는 시안의 특정 dp 값을 추측하지 않고 010 FR-016과 최대 문장량을 기준으로 측정한다. 시안과 픽셀 일치는 검증하지 않았다.
 - 2026-10-28 S15P31E104-276: Figma MCP 조회가 권한 오류로 막혀 사용자가 제공한 `Learn Run.zip`의 `결과.png`를 참고했다. 미동의 안내는 010 FR-018을 우선하며, 기존 `AiFeedbackConsentNotice`를 결과 화면 AI 자리에 연결한다. Figma 수정과 픽셀 일치 검증은 하지 않았다.
@@ -111,6 +111,14 @@ S15P31E104-433 리뷰 보완: 홈 계획의 충돌·조회 실패는 로딩과 �
 | 앨범 | [245:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=245-2) | 011 |
 | 빈 상태 | [246:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=246-2) | 011 |
 | 칼로리·체중 | [247:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=247-2) | 011 |
+| 주간 리포트 목록 | 시안 없음 | 011·018 |
+| 주간 리포트 상세 | 시안 없음 | 011·018 |
+
+- 2026-11-05 S15P31E104-455: 018 주간 리포트 목록·상세는 시안이 없어 공용 컴포넌트와 `LearnRunTheme` 토큰만으로 그렸다. 새 토큰은 없다.
+  - 진입: 기록 메인 위쪽 체중 진입 아래에 "주간 리포트" 줄 버튼(`LearnRunTextButton`)을 둔다. 시안(241:2)에는 이 줄이 없다.
+  - 목록: `LearnRunTopBar` 아래 `LearnRunCard` 한 장에 주마다 `LearnRunListRow`(주 기간, 횟수·총 거리)를 최신 주부터 쌓는다. 아직 열지 않은 리포트에는 오른쪽에 `LearnRunNewBadge`("새 리포트")를 단다. 리포트가 없으면 `LearnRunEmptyState`를 쓴다. AI 피드백 동의가 꺼져 있으면 목록 위에 010 `AiFeedbackConsentNotice`를 다시 쓴다(US5).
+  - 상세: 한 주 요약 → 러닝별 짚어보기 → 추세와 몸 상태 → 다음 주 계획 순서로 `LearnRunCard`를 쌓고, 내용이 없는 영역은 뺀다. 짚어보기 카드는 `LearnRunListRow`와 `LearnRunStatusPill`(가장 좋았던·아쉬웠던 러닝)로 그린다. AI 글이 없으면 수치와 카드만 보이고 오류 문구는 없다. 맨 아래 집계 기준 시각과 늦게 들어온 러닝 안내는 `caption`·`textSecondary`다(US3).
+- 2026-11-05 S15P31E104-449: 기록 상세(243:2)의 AI 카드도 결과 화면과 같은 세 칸(`LearnRunLabeledTexts`)이다. 시안의 코치 한마디 한 줄과 다르며 spec(018 FR-001)을 따랐다. 018 전에 만든 문장형 결과는 칸 이름 없이 문장만 보인다.
 
 ## 설정
 
@@ -131,6 +139,9 @@ S15P31E104-433 리뷰 보완: 홈 계획의 충돌·조회 실패는 로딩과 �
 | 권한 상태 | [186:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=186-2) | 001 |
 | 워치·헬스 커넥트 | [187:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=187-2) | 013 |
 | 개인정보·동의 | [188:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=188-2) | 001·010 |
+| 설정 > 알림 > 주간 리포트 알림 | 시안 없음 | 018 |
+
+- 2026-11-05 S15P31E104-455: "주간 리포트 알림"(018 FR-030)은 시안이 없다. 설정 메인 "알림" 묶음의 "러닝 알림" 줄 아래에 기존 설정 줄(`LearnRunSettingsRow`)과 스위치(`LearnRunSwitch`)로 두고, 따로 화면을 열지 않는다. 설명 줄은 "월요일 아침에 지난주 리포트가 나오면 알려 드려요", OS 알림 권한이 없으면 "알림 권한이 없어 받을 수 없어요"로 바꾼다(US4). 새 토큰은 없다.
 
 ## 디버그
 
