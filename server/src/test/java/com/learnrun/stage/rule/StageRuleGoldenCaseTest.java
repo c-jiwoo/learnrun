@@ -35,7 +35,7 @@ class StageRuleGoldenCaseTest {
                     System.getProperty(
                         "learnrun.stage.cases.path", "../shared/stage/stage-rule-cases.json"))));
     assertEquals("1.0.0", root.path("schemaVersion").asText());
-    assertEquals(StageRules.VERSION, root.path("ruleVersion").asText());
+    assertEquals(StageRules.LEGACY_VERSION, root.path("ruleVersion").asText());
     return StreamSupport.stream(root.path("cases").spliterator(), false)
         .map(
             c ->
@@ -400,7 +400,7 @@ class StageRuleGoldenCaseTest {
         null,
         pace,
         StageRules.maximum(goal, first),
-        StageRules.VERSION,
+        StageRules.LEGACY_VERSION,
         EPOCH,
         EPOCH);
   }

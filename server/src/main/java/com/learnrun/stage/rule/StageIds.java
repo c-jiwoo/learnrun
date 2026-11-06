@@ -18,6 +18,14 @@ public final class StageIds {
     return v5(NAMESPACE, user + ":" + basis);
   }
 
+  /**
+   * 기존 계정 처리(LEGACY_RESET) 여정 id. 근거 id는 {@code "legacy-reset:" + 적용 측정 id}이고 이름은 다른 여정처럼 {@code
+   * userId + ":" + 근거 id}다(research §2).
+   */
+  public static UUID legacyReset(UUID user, UUID measurement) {
+    return v5(NAMESPACE, user + ":legacy-reset:" + measurement);
+  }
+
   public static UUID profileChange(UUID previous, AppliedProfileGoal profile) {
     var g = profile.goal();
     return v5(

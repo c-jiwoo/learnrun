@@ -45,7 +45,7 @@ class StageChallengeTargetTest {
           null,
           new PaceRange(345, 375),
           StageRules.maximum(FIRST, 1),
-          StageRules.VERSION,
+          StageRules.LEGACY_VERSION,
           EPOCH,
           EPOCH);
 

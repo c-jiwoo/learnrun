@@ -24,8 +24,15 @@ abstract class StageApiTestSupport extends ApiIntegrationTest {
   static final Instant RUN_START = APPLIED.plusSeconds(60);
   static final Instant RUN_END = RUN_START.plusSeconds(1800);
   static final LocalDate WEEK = LocalDate.parse("2026-10-12");
-  static final Goal GOAL = new Goal(Axis.DURATION, 60000L, null, null, null, null);
-  static final PaceRange PACE = new PaceRange(345, 375);
+
+  /** 3km/20분 측정(research §13)으로 만든 30분 늘리기 첫 여정. 1단계 3.97km, 최종 목표 5km. */
+  static final long FIXED_MS = 1_800_000L;
+
+  static final Goal GOAL = new Goal(Axis.DURATION, FIXED_MS, 3970.0, null, null, null);
+  static final Goal JOURNEY_GOAL = new Goal(Axis.DURATION, FIXED_MS, 5000.0, null, null, null);
+  // 1단계 목표 페이스(30분 ÷ 3.97km) ± 15초/km.
+  static final PaceRange PACE =
+      new PaceRange((double) FIXED_MS / 3970.0 - 15, (double) FIXED_MS / 3970.0 + 15);
   final OpenApiContractValidator stageContract =
       new OpenApiContractValidator(
           Path.of(
@@ -116,14 +123,17 @@ abstract class StageApiTestSupport extends ApiIntegrationTest {
     MeasurementResult m =
         FoundationSamples.measurement(run)
             .withAxis(Axis.DURATION)
-            .withGoal(GOAL)
+            .withSustainedMs(1_200_000)
+            .withDistanceMeters(3000.0)
+            .withGoal(new Goal(Axis.DURATION, FIXED_MS, null, null, null, null))
             .withEstimatedTargetTimeMs(null);
     LadderReservation r =
         FoundationSamples.awaiting(m.id())
             .withAxis(Axis.DURATION)
-            .withGoal(GOAL)
+            .withGoal(new Goal(Axis.DURATION, FIXED_MS, null, null, null, null))
             .withRecommendedFirstGoal(GOAL)
-            .withRecommendedPace(PACE);
+            .withRecommendedPace(PACE)
+            .withJourneyKind(JourneyKind.EXTEND);
     if (storePrerequisites) {
       var prepared =
           post(
@@ -135,18 +145,22 @@ abstract class StageApiTestSupport extends ApiIntegrationTest {
       assertEquals(200, prepared.getResponse().getStatus());
     }
     UUID ladder = StageIds.ladder(account.userId(), r.id());
+    var plan =
+        JourneyLadder.create(
+            new JourneyLadder.Input(
+                JourneyKind.EXTEND, Axis.DURATION, FIXED_MS, null, GOAL, JOURNEY_GOAL, PACE));
     var l =
         new StageLadderCreate(
             ladder,
-            null,
-            null,
+            UUID.nameUUIDFromBytes(("journey:" + ladder).getBytes()),
+            1,
             Axis.DURATION,
+            JourneyKind.EXTEND,
+            FIXED_MS,
             null,
+            JOURNEY_GOAL.distanceMeters(),
             null,
-            null,
-            null,
-            null,
-            null,
+            JOURNEY_GOAL,
             false,
             StageLadderCreate.Source.FIRST_ASSESSMENT,
             null,
@@ -158,27 +172,29 @@ abstract class StageApiTestSupport extends ApiIntegrationTest {
             m.id(),
             1,
             GOAL,
-            null,
-            null,
+            plan.startVdot(),
+            plan.firstGap(),
             PACE,
-            30,
+            plan.maxStageNumber(),
             StageRules.VERSION,
             APPLIED,
             APPLIED);
     var stage =
         new StageState(
-            1,
-            APPLIED,
-            Axis.DURATION,
-            GOAL,
-            StageRules.next(GOAL),
-            PACE,
-            ladder,
-            1,
-            GOAL,
-            m.id(),
-            0,
-            WEEK);
+                1,
+                APPLIED,
+                Axis.DURATION,
+                GOAL,
+                StageRules.step(l, 1).challengeGoal(),
+                PACE,
+                ladder,
+                1,
+                GOAL,
+                m.id(),
+                0,
+                WEEK)
+            .withJourneyId(l.journeyId())
+            .withJourneyKind(l.kind());
     return new Bootstrap(account, run, m, r, l, stage);
   }
 
@@ -192,9 +208,30 @@ abstract class StageApiTestSupport extends ApiIntegrationTest {
         post(
             b.account(),
             "/api/v1/me/foundation:sync",
-            FoundationSamples.mutation(1).withLadderReservations(List.of(r)).withStage(b.stage()));
+            FoundationSamples.mutation(1)
+                .withLadderReservations(List.of(r))
+                .withStage(b.stage())
+                .withJourneys(List.of(journey(b))));
     assertEquals(200, result.getResponse().getStatus(), json(result).toString());
     return b;
+  }
+
+  /** 사다리와 1:1인 001 여정 머리. 종류·축·고정값·여정 목표·단계 수가 사다리와 같다. */
+  static Journey journey(Bootstrap b) {
+    var l = b.ladder();
+    return new Journey(
+        l.journeyId(),
+        l.kind(),
+        l.axis(),
+        new Goal(Axis.DURATION, l.fixedDurationMs(), null, null, null, null),
+        l.journeyGoal(),
+        l.id(),
+        l.maxStageNumber(),
+        JourneyStartBasis.MEASUREMENT,
+        l.basisMeasurementId(),
+        l.appliedAt(),
+        null,
+        null);
   }
 
   JsonNode runSync(TestAccount account, UUID id, String section, Object value) {
@@ -217,6 +254,8 @@ abstract class StageApiTestSupport extends ApiIntegrationTest {
         .withAxis(Axis.DURATION)
         .withTargetDistanceMeters(null)
         .withLadderId(b.ladder().id())
+        .withJourneyId(b.ladder().journeyId())
+        .withJourneyKind(b.ladder().kind())
         .withCurrentStageNumber(1)
         .withSelectedStageNumber(1)
         .withChallengeStageNumber(target.challengeStageNumber())

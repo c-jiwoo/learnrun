@@ -64,7 +64,7 @@ public final class StageRegressionFixtures {
             null,
             reservation.recommendedPace(),
             StageRules.maximum(goal, first),
-            StageRules.VERSION,
+            StageRules.LEGACY_VERSION,
             appliedAt,
             appliedAt);
     new StageStore(jdbc, mapper).insert(user, ladder, appliedAt);
