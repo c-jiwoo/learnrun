@@ -829,6 +829,12 @@ class RunPayloadValidatorTest {
 
     // 여정에 속하지 않은 이전 사다리 run은 여정 없이 받는다.
     validator.checkJourney(RunSamples.start(), List.of());
+    // 여정의 사다리는 늘 새 규칙으로 새로 만든 사다리다(004 FR-043도 이전 사다리를 기록용으로 남기고 새로 만든다). 그래서 업데이트 전
+    // 앱이 outbox에 남긴 이전 사다리 run은 계정에 여정이 생긴 뒤에 와도 여정 필드 없이 받는다.
+    var newLadderJourney =
+        new RunPayloadValidator.LadderJourney(
+            UUID.randomUUID(), UUID.randomUUID(), JourneyKind.REDUCE);
+    validator.checkJourney(RunSamples.start(), List.of(newLadderJourney));
     // journeyId가 이 계정의 다른 사다리 여정이면 422다.
     var other =
         new RunPayloadValidator.LadderJourney(journeyId, UUID.randomUUID(), JourneyKind.REDUCE);
