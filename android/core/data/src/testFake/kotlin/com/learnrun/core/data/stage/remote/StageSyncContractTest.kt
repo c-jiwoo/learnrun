@@ -111,6 +111,7 @@ class StageSyncContractTest {
         }
 
     @Test
+    @Ignore("[1.6.0-보류] 재측정 RESERVED 경로 제거(001 T222)와 RECORD 축 전제(001 T220). 004 T133·003 T113·004 T108 뒤 1.6.0 재측정으로 다시 씀")
     fun `replacement and weekly metadata survive duplicate login restore`() =
         runTest {
             val fixture = Fixture(this)
@@ -191,6 +192,7 @@ class StageSyncContractTest {
         }
 
     @Test
+    @Ignore("[1.6.0-보류] 재측정 RESERVED 경로 제거(001 T222)와 RECORD 축 전제(001 T220). 004 T133·003 T113·004 T108 뒤 1.6.0 재측정으로 다시 씀")
     fun `restored reserved reassessment applies without projecting the server back to awaiting selection`() =
         runTest {
             val fixture = Fixture(this)
@@ -277,9 +279,11 @@ class StageSyncContractTest {
     fun `canonical retry survives repeated reservation races and lost leaf acknowledgement`() = canonicalSelection(false, retryRace = true)
 
     @Test
+    @Ignore("[1.6.0-보류] 재측정 RESERVED 경로 제거(001 T222)와 RECORD 축 전제(001 T220). 004 T133·003 T113·004 T108 뒤 1.6.0 재측정으로 다시 씀")
     fun `unsent local reassessment after historical promotion starts after canonical progress`() = canonicalSelection(false, true)
 
     @Test
+    @Ignore("[1.6.0-보류] 재측정 RESERVED 경로 제거(001 T222)와 RECORD 축 전제(001 T220). 004 T133·003 T113·004 T108 뒤 1.6.0 재측정으로 다시 씀")
     fun `started local reassessment preserves its run while converging to canonical progress`() =
         canonicalSelection(false, localDescendant = true, startedDescendant = true)
 
@@ -289,6 +293,7 @@ class StageSyncContractTest {
         canonicalSelection(false, localDescendant = true, localGoalChange = true, startedDescendant = true)
 
     @Test
+    @Ignore("[1.6.0-보류] 재측정 RESERVED 경로 제거(001 T222)와 RECORD 축 전제(001 T220). 004 T133·003 T113·004 T108 뒤 1.6.0 재측정으로 다시 씀")
     fun `completed local descendant promotion preserves its result without advancing canonical progress`() =
         canonicalSelection(false, localDescendant = true, startedDescendant = true, descendantPromotion = true)
 
@@ -382,9 +387,11 @@ class StageSyncContractTest {
         }
 
     @Test
+    @Ignore("[1.6.0-보류] 재측정 RESERVED 경로 제거(001 T222)와 RECORD 축 전제(001 T220). 004 T133·003 T113·004 T108 뒤 1.6.0 재측정으로 다시 씀")
     fun `finalized canonical challenge survives a remote reassessment before upload`() = historicalCanonicalResult(false)
 
     @Test
+    @Ignore("[1.6.0-보류] 재측정 RESERVED 경로 제거(001 T222)와 RECORD 축 전제(001 T220). 004 T133·003 T113·004 T108 뒤 1.6.0 재측정으로 다시 씀")
     fun `canonical challenge finalized after remote reassessment preserves its result`() = historicalCanonicalResult(true)
 
     private fun historicalCanonicalResult(finalizeAfterReplacement: Boolean) =

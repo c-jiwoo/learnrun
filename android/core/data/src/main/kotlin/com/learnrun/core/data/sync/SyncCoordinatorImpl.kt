@@ -783,6 +783,7 @@ class SyncCoordinatorImpl(
         // 남은 변경이 없으면 서버가 반영한 상태를 그대로 받는다. stage=null은 유지다.
         val snapshot = body.toDomain(userId).getOrNull() ?: return
         val stage = db.stageDao()
+        db.journeyDao().upsertJourneys(snapshot.journeys.map { it.toEntity() })
         snapshot.stage?.let { stage.upsertStage(it.toEntity()) }
         db.goalChangeReservationDao().upsertAll(snapshot.goalChanges.map { it.toEntity() })
         stage.upsertMeasurements(snapshot.measurements.map { it.toEntity() })
