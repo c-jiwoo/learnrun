@@ -68,6 +68,8 @@ import com.learnrun.feature.onboarding.goal.GoalTestTags
 import com.learnrun.feature.onboarding.goal.GoalUiState
 import com.learnrun.feature.onboarding.goal.kmText
 import com.learnrun.feature.onboarding.goal.label
+import com.learnrun.feature.onboarding.goal.targetTimeErrorText
+import com.learnrun.feature.onboarding.goal.targetTimeTooSlow
 import java.math.BigDecimal
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -193,7 +195,7 @@ fun GoalSettingsScreen(
         // 주간 빈도 화면에서도 저장하면 현재 목표를 같이 검사하므로 위반 문구는 두 화면 모두 보인다.
         state.goal.violations.firstOrNull()?.let {
             Text(
-                text = stringResource(goalErrorText(it.code)),
+                text = stringResource(goalErrorText(it.code, state.goal.targetTimeTooSlow())),
                 style = LearnRunTheme.typography.bodySmall,
                 color = colors.cautionText,
                 modifier = Modifier.padding(horizontal = spacing.xs).testTag(GoalTestTags.ERROR),
@@ -808,14 +810,17 @@ private fun kgText(kg: Double): String = BigDecimal.valueOf(kg).stripTrailingZer
 
 // 목표 입력 위반 문구. 온보딩 목표 화면(GoalScreen)과 같은 대응이다.
 @StringRes
-private fun goalErrorText(code: String): Int =
+private fun goalErrorText(
+    code: String,
+    targetTimeTooSlow: Boolean,
+): Int =
     when (code) {
         GoalValidationCode.DURATION_OUT_OF_RANGE -> R.string.onboarding_goal_error_duration_range
         GoalValidationCode.DURATION_STEP_MISMATCH -> R.string.onboarding_goal_error_duration_step
         GoalValidationCode.DISTANCE_OUT_OF_RANGE -> R.string.onboarding_goal_error_distance_range
         GoalValidationCode.DISTANCE_STEP_MISMATCH -> R.string.onboarding_goal_error_distance_step
         GoalValidationCode.TARGET_DISTANCE_REQUIRED -> R.string.onboarding_goal_error_target_distance
-        GoalValidationCode.TARGET_TIME_OUT_OF_RANGE -> R.string.onboarding_goal_error_target_time
+        GoalValidationCode.TARGET_TIME_OUT_OF_RANGE -> targetTimeErrorText(targetTimeTooSlow)
         GoalChangePlanner.GOAL_REQUIRED_WITH_STAGE -> R.string.settings_goal_error_goal_required
         else -> R.string.onboarding_save_failed
     }
