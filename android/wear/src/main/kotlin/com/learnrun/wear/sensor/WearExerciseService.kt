@@ -77,6 +77,13 @@ class WearExerciseService : Service() {
 
     override fun onDestroy() {
         running = false
+        sensorCleanups.toList().forEach { cleanup ->
+            try {
+                cleanup()
+            } catch (error: Exception) {
+                android.util.Log.w("WearExerciseService", "직접 센서 해제 실패", error)
+            }
+        }
         super.onDestroy()
     }
 
@@ -104,6 +111,9 @@ class WearExerciseService : Service() {
     )
 
     companion object {
+        // 서비스가 예기치 않게 내려가도 센서와 CPU 유지 잠금을 남기지 않는다.
+        internal val sensorCleanups = java.util.concurrent.CopyOnWriteArraySet<() -> Unit>()
+
         /**
          * 시작 요청 하나를 어떻게 처리할지 정한다. [accepts]는 그 종류로 startForeground를 불러 성공했는지 돌려준다.
          * - 권한 있는 요청 종류를 큰 묶음부터 시도해 승격되면 READY다. 중지 요청이면 승격한 뒤 바로 내린다.

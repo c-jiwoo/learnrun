@@ -18,6 +18,7 @@ class PhoneWatchDisplay(
     private val startFailure = MutableStateFlow<WearStartFailure?>(null)
     val failure = startFailure.asStateFlow()
     private var latest: WearSensorSample? = null
+    private var latestDisplayNanos = 0L
 
     @Synchronized
     fun start(maxHeartRateBpm: Int? = null) {
@@ -30,7 +31,15 @@ class PhoneWatchDisplay(
     fun sample(sample: WearSensorSample) {
         if (mutable.value == null || sample.heartRateBpm == null) return
         if (latest != null && sample.elapsedRealtimeNanos < latest!!.elapsedRealtimeNanos) return
+        val now = nowNanos()
+        if (sample.elapsedRealtimeNanos > now && sample.elapsedRealtimeNanos - now > MAX_FUTURE_SKEW_NANOS) {
+            // 잘못된 미래 표본으로 정상 표시·후속 표본을 막지 않되 기존 값의 만료는 계속 적용한다.
+            tick()
+            return
+        }
         latest = sample
+        // 직접 센서의 미세한 시각 오차만 표시용으로 보정한다. 원본 시각과 역순 방지 기준은 유지한다.
+        latestDisplayNanos = minOf(sample.elapsedRealtimeNanos, now)
         // 늦게 도착한 샘플도 지금 시각으로 판정해 오래된 값을 새 값처럼 보이지 않는다.
         tick()
     }
@@ -42,7 +51,7 @@ class PhoneWatchDisplay(
         val bpm =
             latest
                 ?.takeIf {
-                    now - it.elapsedRealtimeNanos in 0..TrackingRuleConfig.DEFAULT.heartRateRecentMs * NANOS_PER_MS
+                    now - latestDisplayNanos in 0..TrackingRuleConfig.DEFAULT.heartRateRecentMs * NANOS_PER_MS
                 }?.heartRateBpm
         mutable.value = current.copy(heartRateBpm = bpm, heartRateTrusted = latest?.trusted == true)
     }
@@ -76,5 +85,8 @@ class PhoneWatchDisplay(
 
     private companion object {
         const val NANOS_PER_MS = 1_000_000L
+
+        // 실기기에서 관찰한 최대 9ms를 포함하는 잠정 허용치다. 다른 기기에서는 추가 검증이 필요하다.
+        const val MAX_FUTURE_SKEW_NANOS = 10_000_000L
     }
 }
