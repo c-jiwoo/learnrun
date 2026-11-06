@@ -200,5 +200,7 @@ Doze·강제 중지 상태의 지연은 SC-006과 따로 기록한다(research �
 | E-3 | MR 빌드(android만) | `android/`만 바꾼 `dev` 대상 MR을 연다 | MR에 `jenkins/build`가 `pending`→`running`→결과로 바뀌고, 로그에 `android=true, server=false`, 최신 `dev`를 합친 merge가 보인다. Mattermost에 결과가 온다 |
 | E-4 | MR 빌드(shared) | `shared/`를 바꾼 MR | Android·Server 단계가 둘 다 돈다 |
 | E-5 | 머지 차단 | 테스트가 실패하는 MR | `jenkins/build`가 failed로 MR에 표시되고 실패 댓글이 달린다(머지 차단은 팀 규칙, GitLab 설정은 켜지 않음) |
-| E-6 | dev 배포 | `server/`가 바뀐 MR을 `dev`에 머지 | `learnrun-server:<commit>`이 `current`로 올라가고 E-2 API가 200. APK는 Jenkins artifact에 남는다 |
+| E-6a | dev 검사 | `server/`가 바뀐 MR을 `dev`에 머지 | 검사만 하고 배포 단계는 건너뜀. 공개 API 이미지가 바뀌지 않음 |
+| E-6b | 릴리스 검사 | `origin/main`을 합친 dev로 `dev → main` MR을 열고 Jenkins 검사 | main을 합쳐 검사하고 배포하지 않음 |
+| E-6c | main 배포 | E-6b가 성공한 MR을 main에 머지 | `learnrun-server:<commit>`이 `current`로 올라가고 E-2 API가 200. Android 변경이 있으면 서버 연결 APK가 artifact에 남음. main의 마지막 성공 이력이 dev와 별도로 저장됨 |
 | E-7 | 배포 실패 되돌림 | 서버에서 `infra/dev-server/deploy.sh <뜨지 않는 이미지 tag>` | 후보 컨테이너 health가 실패해 교체하지 않고, 지금 서버가 그대로 남아 API가 배포 중에도 계속 200. 스크립트는 1로 끝나고 후보 컨테이너는 지워진다 |

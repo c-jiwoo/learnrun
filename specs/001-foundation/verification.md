@@ -1,5 +1,19 @@
 # 001 검증 결과 (T135)
 
+## 2026-11-06 T190: main 릴리스 배포
+
+- Jenkinsfile의 배포·서버 연결 APK 분기를 main push로 옮기고, dev/main의 마지막 성공 커밋 파일을 분리했다. 릴리스 MR은 대상 main을 합쳐 검사한다.
+- 실제 Jenkinsfile을 GroovyShell로 파싱하고 `scripts/tests/jenkins_pipeline_test.groovy`를 실행해 dev/main 변경 감지, 최초 main 빌드, 동일 main 커밋 생략, 릴리스 MR 병합 대상, main/dev/MR/수동 실행의 배포·APK 분기를 확인했다. 변경 전 main 변경 감지 테스트 실패를 확인했고 변경 후 통과했다.
+- JCasC YAML 파싱과 dev/main trigger·dev Jenkinsfile 설정 확인 통과. GitLab 플러그인의 브랜치 이름 필터는 쉼표 목록을 받는다([공식 문서](https://plugins.jenkins.io/gitlab-plugin/#plugin-content-branch-filtering)). `git diff --check` 통과.
+- 미실행: EC2 JCasC reload·GitLab 보호 설정/웹훅 필터 확인·E-6a~E-6c 실제 실행. push·MR·배포·팀 메시지는 수행하지 않았다. 이 항목은 코드 구현을 마쳤다는 뜻이며 공개 서버의 전환 완료를 뜻하지 않는다.
+
+실행 명령(PowerShell, 설치된 Gradle 배포판의 Groovy 사용):
+
+```powershell
+$groovyJar = Get-ChildItem $env:USERPROFILE/.gradle/wrapper/dists -Recurse -Filter 'groovy-4*.jar' | Select-Object -First 1
+java '-Dfile.encoding=UTF-8' -cp "$($groovyJar.DirectoryName)/*" groovy.ui.GroovyMain scripts/tests/jenkins_pipeline_test.groovy
+```
+
 [quickstart.md](quickstart.md) 4절 시나리오(US1~US6)를 어디까지 확인했는지 적는다. 기준 시점은 2026-10-20 `dev`(P1·P2·US1~US6 머지)에 Phase 9 작업을 더한 상태다.
 
 이 환경에는 에뮬레이터·기기, Docker, 실제 Google OAuth client, 띄워 둔 서버가 없다. 그래서 `fakeDebug`·`serverDebug` 앱을 기기에서 직접 돌리는 확인은 하나도 못 했다. 아래 "확인"은 전부 자동 테스트(JVM 단위·Robolectric·embedded PostgreSQL 16)로 본 것이다.

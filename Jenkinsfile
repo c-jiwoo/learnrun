@@ -1,22 +1,22 @@
-// GitLab webhook(dev 대상 MR 생성·갱신, dev push)을 받아 바뀐 모듈만 빌드한다. Jenkins 설정은 infra/jenkins.
-// dev 대상 MR은 소스 브랜치에 최신 dev를 합친 결과로 빌드한다.
+// GitLab webhook(dev·main 대상 MR 생성·갱신, dev·main push)을 받아 바뀐 모듈만 빌드한다. Jenkins 설정은 infra/jenkins.
+// MR은 소스 브랜치에 최신 대상 브랜치(dev 또는 main)를 합친 결과로 빌드한다.
 // 이 파일은 항상 dev의 것을 쓴다(infra/jenkins/casc/casc.yaml). 코드는 아래 '체크아웃'에서 MR 소스 브랜치나 dev를 받는다.
 // - android/ 변경: Android lint·ktlint·단위 테스트·:app·:wear assemble
 // - server/ 변경: 서버 spotlessCheck·test(Testcontainers)
 // - web/ 변경: pnpm install --frozen-lockfile·lint·typecheck·format:check·build(배포는 하지 않는다. 어드민 웹은 infra/admin-web)
 // - shared/ 변경: android·server, Jenkinsfile 변경이나 비교 기준을 못 찾으면: 셋 다
-// - dev push: 위에 더해 서버는 개발 서버에 배포하고, 앱은 APK를 artifact로 남긴다.
-// - 같은 조합(MR은 소스 커밋+dev 커밋, dev push는 dev 커밋)이 이미 성공했으면 빌드를 건너뛴다.
-//   dev push는 마지막으로 성공한 dev 커밋부터 지금까지 바뀐 것을 보므로, 중간 빌드를 건너뛰어도 변경이 빠지지 않는다.
+// - dev push: 검사만 한다. main push: 서버 배포와 서버 연결 APK 보관을 한다.
+// - 같은 조합(MR은 소스+대상 커밋, push는 브랜치별 커밋)이 이미 성공했으면 빌드를 건너뛴다.
+//   push는 해당 브랜치의 마지막 성공 커밋부터 비교해 중간 빌드가 생략돼도 변경이 빠지지 않는다.
 import groovy.json.JsonOutput
 
 // 아래 함수에서도 읽으므로 script 전역(@Field)으로 둔다.
 @groovy.transform.Field boolean runAndroid = false
 @groovy.transform.Field boolean runServer = false
 @groovy.transform.Field boolean runWeb = false
-@groovy.transform.Field boolean isDevPush = false
+@groovy.transform.Field boolean isReleasePush = false
 @groovy.transform.Field boolean skipBuild = false
-// 성공한 빌드 조합을 남기는 곳. 키는 MR이면 mr-<iid>, dev push면 dev.
+// 성공한 빌드 조합을 남기는 곳. 키는 MR이면 mr-<iid>, push면 dev 또는 main.
 @groovy.transform.Field String builtFile = ''
 @groovy.transform.Field String builtValue = ''
 // 실패한 단계 이름. MR 실패 댓글에 쓴다.
@@ -164,14 +164,14 @@ def checkoutForAndroid() {
 }
 
 // Android 검사 단계를 차례로 돈다. 출력은 실패 댓글(commentFailure)에 쓰려고 build-android.log에도 남긴다.
-// dev push로 artifact에 남기는 APK에만 카카오맵 키를 넣는다. MR 검사(테스트·lint)는 키 없이 통과한다.
+// main push로 artifact에 남기는 APK에만 카카오맵 키를 넣는다. MR 검사(테스트·lint)는 키 없이 통과한다.
 // 키는 Groovy가 아니라 bash가 펼친다. sh는 #!/bin/bash로 시작해 -x가 없으므로 키가 든 명령줄이 콘솔이나 build-android.log에 찍히지 않는다.
 def androidBuild(String gradleArgs) {
     sh 'rm -f build-android.log'
     def kakaoArgs = '-Plearnrun.kakaoMapEnabled=true "-Plearnrun.kakaoNativeAppKey=$KAKAO_NATIVE_APP_KEY"'
     dir('android') {
         for (phase in androidPhases(androidModules)) {
-            def kakao = isDevPush && phase[0] == 'APK'
+            def kakao = isReleasePush && phase[0] == 'APK'
             def cmd = """#!/bin/bash
                 set -eo pipefail
                 echo "== Android ${phase[0]}" | tee -a ../build-android.log
@@ -183,7 +183,7 @@ def androidBuild(String gradleArgs) {
                 sh cmd
             }
         }
-        if (isDevPush) {
+        if (isReleasePush) {
             withKakaoMapKey {
                 sh """#!/bin/bash
                     set -eo pipefail
@@ -192,7 +192,7 @@ def androidBuild(String gradleArgs) {
             }
         }
     }
-    if (isDevPush) {
+    if (isReleasePush) {
         archiveArtifacts artifacts: 'android/app/build/outputs/apk/**/*.apk, android/wear/build/outputs/apk/**/*.apk', fingerprint: true
     }
 }
@@ -218,6 +218,15 @@ def isMr() {
     return env.gitlabMergeRequestIid && env.gitlabTargetBranch
 }
 
+// main 머지 뒤의 push만 배포한다. 릴리스 MR 검사와 수동 실행은 배포하지 않는다.
+def isReleasePushEvent() {
+    return env.gitlabActionType == 'PUSH' && env.gitlabSourceBranch == 'main' && !isMr()
+}
+
+def shouldDeployRelease() {
+    return !skipBuild && isReleasePush && runServer
+}
+
 def changedFiles() {
     if (isMr()) {
         def target = env.gitlabTargetBranch
@@ -236,14 +245,16 @@ def changedFiles() {
         sh "git -c user.name=jenkins -c user.email=jenkins@localhost merge --no-edit --no-ff origin/${target}"
         return files
     }
-    builtFile = '/var/jenkins_home/learnrun-built/dev'
+    // dev 검사 성공으로 main 릴리스 빌드가 생략되지 않게 브랜치별로 분리한다.
+    def pushBranch = env.gitlabSourceBranch == 'main' ? 'main' : 'dev'
+    builtFile = "/var/jenkins_home/learnrun-built/${pushBranch}"
     builtValue = env.GIT_COMMIT
     def lastBuilt = readBuilt(builtFile)
     if (lastBuilt == builtValue) {
         skipBuild = true
         return ''
     }
-    // 마지막으로 성공한 dev 커밋이 있으면 거기서부터 본다. 중간 dev 빌드를 건너뛰어도 변경이 빠지지 않는다.
+    // 해당 브랜치의 마지막 성공 커밋부터 비교한다. 중간 빌드를 건너뛰어도 변경이 빠지지 않는다.
     if (lastBuilt && sh(script: "git merge-base --is-ancestor ${lastBuilt} HEAD", returnStatus: true) == 0) {
         return sh(script: "git diff --name-only ${lastBuilt} HEAD", returnStdout: true).trim()
     }
@@ -359,7 +370,7 @@ def notifyMattermost(String result) {
             ? "[MR !${env.gitlabMergeRequestIid} ${env.gitlabMergeRequestTitle}](${project}/-/merge_requests/${env.gitlabMergeRequestIid})"
             : "${env.gitlabSourceBranch ?: '수동 실행'} push" + (env.GIT_COMMIT ? " [${env.GIT_COMMIT.substring(0, 8)}](${project}/-/commit/${env.GIT_COMMIT})" : '')
         def modules = [runAndroid ? 'android' : null, runServer ? 'server' : null, runWeb ? 'web' : null].findAll { it }.join(', ') ?: '빌드 대상 없음'
-        def deployed = isDevPush && runServer ? (result == 'SUCCESS' ? ' / 개발 서버 배포 완료' : ' / 배포 실패 시 이전 버전 유지') : ''
+        def deployed = isReleasePush && runServer ? (result == 'SUCCESS' ? ' / 배포 완료' : ' / 배포 실패 시 이전 버전 유지') : ''
         // 링크는 단계별 진행을 바로 보이는 Pipeline Overview(pipeline-graph-view의 stages)로 보낸다.
         def overview = "[Pipeline Overview #${env.BUILD_NUMBER}](${env.BUILD_URL}stages/)"
         def author = lookupAuthor() ?: '알 수 없음'
@@ -423,7 +434,7 @@ pipeline {
             steps {
                 script { postStatus('running') }
                 script {
-                    isDevPush = env.gitlabActionType == 'PUSH' && env.gitlabSourceBranch == 'dev'
+                    isReleasePush = isReleasePushEvent()
                     def files = changedFiles()
                     if (skipBuild) {
                         echo "이미 성공한 조합(${builtValue})이라 빌드를 건너뛴다."
@@ -441,7 +452,7 @@ pipeline {
                         runWeb = paths.any { it.startsWith('web/') || it == 'Jenkinsfile' }
                         androidModules = androidScope(paths)
                     }
-                    echo "android=${runAndroid}, server=${runServer}, web=${runWeb}, devPush=${isDevPush}, androidModules=${androidModules ?: '전체'}"
+                    echo "android=${runAndroid}, server=${runServer}, web=${runWeb}, releasePush=${isReleasePush}, androidModules=${androidModules ?: '전체'}"
                     if (!skipBuild) {
                         notifyMattermost('STARTED')
                     }
@@ -544,8 +555,8 @@ pipeline {
             }
         }
 
-        stage('개발 서버 배포') {
-            when { expression { !skipBuild && isDevPush && runServer } }
+        stage('서버 배포') {
+            when { expression { shouldDeployRelease() } }
             environment {
                 LEARNRUN_ENV_FILE = '/srv/learnrun-env/server.env'
             }
@@ -554,7 +565,7 @@ pipeline {
                     sh './gradlew bootJar'
                     sh 'docker build --build-arg GIT_COMMIT=${GIT_COMMIT} -t learnrun-server:${GIT_COMMIT} .'
                 }
-                // 동시에 끝난 dev 빌드가 배포를 겹치거나, 늦게 끝난 옛 커밋이 새 커밋을 덮어쓰지 않게 한다.
+                // 동시에 끝난 릴리스 빌드가 배포를 겹치거나, 늦게 끝난 옛 커밋이 새 커밋을 덮어쓰지 않게 한다.
                 sh '''
                     flock /var/jenkins_home/learnrun-deploy.lock bash -c '
                         last=$(cat /var/jenkins_home/learnrun-deployed 2>/dev/null || true)
