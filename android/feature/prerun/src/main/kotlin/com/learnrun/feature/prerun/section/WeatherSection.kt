@@ -3,7 +3,6 @@ package com.learnrun.feature.prerun.section
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,7 +20,6 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunTag
@@ -30,7 +28,6 @@ import com.learnrun.core.designsystem.component.RunMap
 import com.learnrun.core.designsystem.component.RunMapDefaults
 import com.learnrun.core.designsystem.component.RunMapDot
 import com.learnrun.core.designsystem.component.RunMapScenery
-import com.learnrun.core.designsystem.format.LocalTimeFormatter
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.run.WeatherHour
 import com.learnrun.core.domain.prerun.PreRunPhrases
@@ -46,7 +43,6 @@ object WeatherSectionTags {
     const val LOADING = "weather_loading"
     const val UNAVAILABLE = "weather_unavailable"
     const val NOW = "weather_now"
-    const val HOURS = "weather_hours"
     const val LOCATION_MAP = "prerun_location_map"
     const val ATTRIBUTION = "weather_attribution"
 }
@@ -126,7 +122,7 @@ fun PreRunMapCard(
 }
 
 /**
- * 지도 위 날씨 칩. 지금 정시의 풍향·풍속을 크게, 이후 시간은 한 줄로 보여 준다(FR-023).
+ * 지도 위 날씨 칩. 지금 정시의 풍향·풍속만 보여 준다(FR-023). 이후 시간 줄은 2026-11-06에 뺐다.
  * 못 받으면 "날씨를 못 가져왔어요"만 보여 주고 시작은 막지 않는다(FR-026). 출처는 지도 오른쪽 아래에 작게 둔다(research 3절).
  */
 @Composable
@@ -178,25 +174,12 @@ fun WeatherSection(
                         modifier = Modifier.size(LearnRunTheme.sizes.icon).rotate(((now.windDirectionDegrees + 180) % 360).toFloat()),
                     )
                 }
-                Column {
-                    Text(
-                        stringResource(R.string.start_wind_now, directionName(now.windDirectionDegrees), speed(now)),
-                        Modifier.testTag(WeatherSectionTags.NOW),
-                        style = typography.label,
-                        color = colors.textPrimary,
-                    )
-                    val formatter = LocalTimeFormatter.current
-                    forecast.hours.drop(1).takeIf { it.isNotEmpty() }?.let { later ->
-                        Text(
-                            later.joinToString(" · ") { "${formatter.time(it.at)} ${directionName(it.windDirectionDegrees)} ${speed(it)}" },
-                            Modifier.testTag(WeatherSectionTags.HOURS),
-                            style = typography.caption,
-                            color = colors.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
+                Text(
+                    stringResource(R.string.start_wind_now, directionName(now.windDirectionDegrees), speed(now)),
+                    Modifier.testTag(WeatherSectionTags.NOW),
+                    style = typography.label,
+                    color = colors.textPrimary,
+                )
             }
         }
     }

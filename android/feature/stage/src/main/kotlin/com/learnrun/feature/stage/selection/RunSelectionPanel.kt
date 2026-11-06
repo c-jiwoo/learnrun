@@ -1,51 +1,31 @@
 package com.learnrun.feature.stage.selection
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.Dp
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
 import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
-import com.learnrun.core.designsystem.component.LearnRunSegmentOption
-import com.learnrun.core.designsystem.component.LearnRunSegmentStyle
-import com.learnrun.core.designsystem.component.LearnRunSegmented
-import com.learnrun.core.designsystem.component.keycap
 import com.learnrun.core.designsystem.format.LocalTimeFormatter
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.common.getOrNull
+import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.stage.model.ChallengeAvailability
 import com.learnrun.core.domain.stage.model.ResolvedRunTarget
 import com.learnrun.core.domain.stage.model.RunSelection
@@ -55,15 +35,16 @@ import com.learnrun.core.domain.stage.model.StageSelection
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.core.domain.stage.usecase.ResolveRunSelection
 import com.learnrun.feature.stage.R
-import com.learnrun.feature.stage.runKindText
 import com.learnrun.feature.stage.stageGoalText
+import java.util.Locale
+import kotlin.math.roundToInt
 import com.learnrun.core.designsystem.R as DesignR
 
 /**
- * 005 시작 화면 "오늘의 달리기" 카드 안에 들어가는 달리기 종류·단계 선택(시안 218:2·219:2).
- * 카드 틀과 제목은 005 `TodayRunCard`가 그리고, 이 패널은 단계·목표 줄만 그린다.
- * 기록 도전은 여기서 새로 고르지 않는다(004 FR-019·FR-020). 홈에서 고른 도전(또는 주간 기본 배치의 도전)으로 들어오면
- * 그 대상과 목표를 읽기 전용으로 보이고 기록 유지로 바꾸는 버튼만 둔다.
+ * 005 시작 화면 "오늘의 러닝" 카드 안에 들어가는 이번 러닝 안내(시안 218:2·219:2).
+ * 카드 틀과 제목은 005 `TodayRunCard`가 그리고, 이 패널은 스테이지·목표 줄만 그린다.
+ * 스테이지와 기록 도전은 홈에서 고른다(004 FR-019·FR-028, 2026-11-06). 여기서는 넘겨받은 스테이지를 읽기 전용으로 보이고,
+ * 러닝 시간(거리)·목표 페이스·환산한 예상 거리(시간)를 스테이지 줄 아래 한 영역에 모아 보여 준다. 넘겨받은 기록 도전은 기록 유지로 바꾸는 버튼만 둔다.
  */
 @Composable
 fun RunSelectionPanel(
@@ -98,23 +79,19 @@ private fun ReadySelectionContent(
     onReassess: () -> Unit,
 ) {
     val colors = LearnRunTheme.colors
-    val resolve = ResolveRunSelection()
-    val target = resolve(plan, selection).getOrNull()
+    val target = ResolveRunSelection()(plan, selection).getOrNull()
     val maxStage = plan.challenge == ChallengeAvailability.MaxStageReached
     // 최고 단계에서는 넘겨받은 도전이 해석되지 않으므로 기록 유지 칸만 둔다.
     val challenge = selection.kind == RunSlotKind.CHALLENGE && !maxStage
-    if (maxStage) {
-        MaxStageContent(onReassess)
-    } else if (!challenge) {
-        Text(
-            stringResource(R.string.stage_selection_challenge_from_home),
-            style = LearnRunTheme.typography.caption,
-            color = colors.textSecondary,
-            modifier = Modifier.testTag("stage_selection_challenge_hint"),
-        )
-    }
+    if (maxStage) MaxStageContent(onReassess)
+    // 해석되지 않는 선택이어도 홈에서 넘겨받은 스테이지 번호는 그대로 보인다.
+    val shownStage =
+        target?.let { it.challengeStageNumber ?: it.selectedStageNumber }
+            ?: (selection.stage as? StageSelection.Lower)?.stageNumber
+            ?: plan.currentStageNumber
     InsetRow(
-        label = stringResource(R.string.stage_selection_stage_label),
+        label = stringResource(if (challenge) R.string.stage_selection_challenge_stage_label else R.string.stage_selection_stage_label),
+        labelModifier = Modifier.testTag("stage_selection_stage_label"),
         hint =
             plan.currentStageNumber?.let { current ->
                 {
@@ -126,13 +103,8 @@ private fun ReadySelectionContent(
                     )
                 }
             },
-        background = colors.field,
     ) {
-        if (selection.kind != RunSlotKind.CHALLENGE) {
-            StagePicker(plan, selection, onSelectionChange)
-        } else {
-            target?.let { LockedStage(it.challengeStageNumber ?: it.selectedStageNumber) }
-        }
+        shownStage?.let { StageValue(it, locked = challenge) }
     }
     if (target == null) {
         Text(
@@ -142,28 +114,7 @@ private fun ReadySelectionContent(
             modifier = Modifier.testTag("stage_selection_invalid"),
         )
     } else {
-        val targetLabel =
-            if (target.kind == RunSlotKind.CHALLENGE) {
-                R.string.stage_selection_challenge_target
-            } else {
-                R.string.stage_selection_maintenance_target
-            }
-        InsetRow(
-            label = stringResource(targetLabel, target.challengeStageNumber ?: target.selectedStageNumber),
-            labelModifier = Modifier.testTag("stage_selection_target_stage"),
-            hint = {
-                Text(
-                    stageGoalText(target.goal),
-                    style = LearnRunTheme.typography.caption,
-                    color = colors.textSecondary,
-                    modifier = Modifier.testTag("stage_selection_goal"),
-                )
-            },
-            background = colors.surfaceTint,
-            verticalPadding = LearnRunTheme.spacing.sm,
-        ) {
-            PaceText(target, LearnRunTheme.typography.numberMedium, LearnRunTheme.typography.caption.toSpanStyle())
-        }
+        TargetRows(target)
     }
     // 최고 단계에서 넘겨받은 도전은 해석되지 않으므로 기록 유지로 바꾸는 버튼만 둔다.
     if (selection.kind == RunSlotKind.CHALLENGE) ChallengeSwitch(plan, onSelectionChange, showHint = challenge)
@@ -196,13 +147,57 @@ private fun ChallengeSwitch(
     }
 }
 
+/**
+ * 이번 러닝 목표. 스테이지 줄 아래 한 영역에 러닝 시간(거리·목표 기록), 목표 페이스, 환산한 예상 거리(시간)를 한 줄씩 둔다.
+ * 예상 값은 목표와 목표 페이스 범위로만 계산하며 저장하지 않는다. 기록 줄이기는 목표에 거리·시간이 다 있어 환산 줄을 두지 않는다.
+ */
 @Composable
-private fun PaceText(
-    target: ResolvedRunTarget,
-    style: TextStyle,
-    unitStyle: SpanStyle,
-    color: Color = LearnRunTheme.colors.primaryText,
+private fun TargetRows(target: ResolvedRunTarget) {
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
+    val goalLabel =
+        when (target.goal.axis) {
+            Axis.DURATION -> R.string.stage_selection_goal_duration_label
+            Axis.DISTANCE -> R.string.stage_selection_goal_distance_label
+            Axis.RECORD -> R.string.stage_selection_goal_record_label
+            Axis.WEIGHT -> error("체중 목표는 스테이지 목표가 아니다")
+        }
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(LearnRunTheme.shapes.inset)
+                .background(colors.field)
+                .padding(horizontal = spacing.lg, vertical = spacing.md),
+        verticalArrangement = Arrangement.spacedBy(spacing.sm),
+    ) {
+        GoalLine(stringResource(goalLabel), AnnotatedString(stageGoalText(target.goal)), colors.textPrimary, "stage_selection_goal")
+        GoalLine(stringResource(R.string.stage_selection_pace_label), paceText(target), colors.primaryText, "stage_selection_pace")
+        expectedLine(target)?.let { (label, value) ->
+            GoalLine(stringResource(label), AnnotatedString(value), colors.textPrimary, "stage_selection_expected")
+        }
+    }
+}
+
+@Composable
+private fun GoalLine(
+    label: String,
+    value: AnnotatedString,
+    color: Color,
+    tag: String,
 ) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = LearnRunTheme.typography.labelSmall, color = LearnRunTheme.colors.textStrong, modifier = Modifier.weight(1f))
+        Text(value, style = LearnRunTheme.typography.numberMedium, color = color, modifier = Modifier.testTag(tag))
+    }
+}
+
+@Composable
+private fun paceText(target: ResolvedRunTarget): AnnotatedString {
     val time = LocalTimeFormatter.current
     val range =
         stringResource(
@@ -211,25 +206,67 @@ private fun PaceText(
             time.pace(target.paceRange.slowSecPerKm),
         )
     val unit = stringResource(R.string.stage_selection_pace_unit)
-    Text(
-        buildAnnotatedString {
-            append(range)
-            withStyle(unitStyle) { append(unit) }
-        },
-        style = style,
-        color = color,
-        modifier = Modifier.testTag("stage_selection_pace"),
-    )
+    val unitStyle = LearnRunTheme.typography.caption.toSpanStyle()
+    return buildAnnotatedString {
+        append(range)
+        withStyle(unitStyle) { append(unit) }
+    }
 }
 
-/** 시안의 안쪽 줄: 왼쪽에 라벨·설명, 오른쪽에 값. 단계 줄은 [verticalPadding]을 넉넉히, 목표 줄은 좁게 둔다. */
+/** 시간 목표는 목표 페이스 범위로 달렸을 때의 거리, 거리 목표는 걸리는 시간을 "약 a~b"로 환산한다. 같은 값이면 하나만 쓴다. */
+@Composable
+private fun expectedLine(target: ResolvedRunTarget): Pair<Int, String>? {
+    val fast = target.paceRange.fastSecPerKm
+    val slow = target.paceRange.slowSecPerKm
+    return when (target.goal.axis) {
+        Axis.DURATION -> {
+            val seconds = requireNotNull(target.goal.durationMs) / MILLIS_PER_SECOND
+            val low = kilometers(seconds / slow)
+            val high = kilometers(seconds / fast)
+            val text =
+                if (low == high) {
+                    stringResource(R.string.stage_selection_expected_km, low)
+                } else {
+                    stringResource(R.string.stage_selection_expected_km_range, low, high)
+                }
+            R.string.stage_selection_expected_distance_label to text
+        }
+
+        Axis.DISTANCE -> {
+            val km = requireNotNull(target.goal.distanceMeters) / METERS_PER_KM
+            val low = (km * fast / SECONDS_PER_MINUTE).roundToInt()
+            val high = (km * slow / SECONDS_PER_MINUTE).roundToInt()
+            val text =
+                if (low == high) {
+                    stringResource(R.string.stage_selection_expected_minutes, low)
+                } else {
+                    stringResource(R.string.stage_selection_expected_minutes_range, low, high)
+                }
+            R.string.stage_selection_expected_time_label to text
+        }
+
+        Axis.RECORD -> {
+            null
+        }
+
+        Axis.WEIGHT -> {
+            null
+        }
+    }
+}
+
+private fun kilometers(value: Double): String = String.format(Locale.KOREA, "%.1f", value)
+
+private const val MILLIS_PER_SECOND = 1_000.0
+private const val METERS_PER_KM = 1_000.0
+private const val SECONDS_PER_MINUTE = 60.0
+
+/** 시안의 안쪽 줄: 왼쪽에 라벨·설명, 오른쪽에 값. 스테이지·시간·페이스·예상 거리 줄이 모두 같은 모양이다. */
 @Composable
 private fun InsetRow(
     label: String,
     hint: (@Composable () -> Unit)?,
-    background: Color,
     labelModifier: Modifier = Modifier,
-    verticalPadding: Dp = LearnRunTheme.spacing.md,
     value: @Composable () -> Unit,
 ) {
     val spacing = LearnRunTheme.spacing
@@ -238,8 +275,8 @@ private fun InsetRow(
             Modifier
                 .fillMaxWidth()
                 .clip(LearnRunTheme.shapes.inset)
-                .background(background)
-                .padding(horizontal = spacing.lg, vertical = verticalPadding),
+                .background(LearnRunTheme.colors.field)
+                .padding(horizontal = spacing.lg, vertical = spacing.md),
         horizontalArrangement = Arrangement.spacedBy(spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -251,114 +288,30 @@ private fun InsetRow(
     }
 }
 
+/** 홈에서 넘겨받은 스테이지. 기록 도전은 자물쇠를 함께 보여 여기서 바꿀 수 없음을 나타낸다. */
 @Composable
-private fun LockedStage(number: Int) {
+private fun StageValue(
+    number: Int,
+    locked: Boolean,
+) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            painter = painterResource(DesignR.drawable.ic_lucide_lock),
-            contentDescription = null,
-            tint = LearnRunTheme.colors.textDisabled,
-            modifier = Modifier.size(LearnRunTheme.sizes.iconSmall),
-        )
+        if (locked) {
+            Icon(
+                painter = painterResource(DesignR.drawable.ic_lucide_lock),
+                contentDescription = null,
+                tint = LearnRunTheme.colors.textDisabled,
+                modifier = Modifier.size(LearnRunTheme.sizes.iconSmall),
+            )
+        }
         Text(
             stringResource(R.string.stage_selection_stage_option, number),
             style = LearnRunTheme.typography.numberMedium,
             color = LearnRunTheme.colors.textPrimary,
+            modifier = Modifier.testTag("stage_selection_stage"),
         )
-    }
-}
-
-@Composable
-private fun StagePicker(
-    plan: TodayRunPlan,
-    selection: RunSelection,
-    onSelectionChange: (RunSelection) -> Unit,
-) {
-    val colors = LearnRunTheme.colors
-    val resolve = ResolveRunSelection()
-    val current = plan.currentStageNumber
-    val choices =
-        remember(plan, selection.kind) {
-            (plan.lowerStageTargets.keys + listOfNotNull(current)).sorted().mapNotNull { number ->
-                val stage = if (number == current) StageSelection.Current else StageSelection.Lower(number)
-                val choice = RunSelection(selection.kind, stage)
-                resolve(plan, choice).getOrNull()?.let { number to choice }
-            }
-        }
-    val selectedStage = resolve(plan, selection).getOrNull()?.selectedStageNumber
-    val enabled = choices.size > 1
-    // 달리기 선택은 호출자가 소유하고, 팝업의 열림 상태만 패널 안에서 관리한다.
-    var expanded by remember(plan.ladderId, choices, selection) { mutableStateOf(false) }
-    Box {
-        Row(
-            modifier =
-                Modifier
-                    // 터치 영역(48dp)은 줄 안쪽 여백에 겹쳐 두고 줄 높이에는 글자 높이만 넣는다.
-                    .layout { measurable, constraints ->
-                        val placeable = measurable.measure(constraints.copy(minHeight = 0))
-                        layout(placeable.width, 0) { placeable.place(0, -placeable.height / 2) }
-                    }.heightIn(min = LearnRunTheme.sizes.touchTarget)
-                    .clip(LearnRunTheme.shapes.segmentOption)
-                    .clickable(enabled = enabled, role = Role.Button) { expanded = true }
-                    .padding(horizontal = LearnRunTheme.spacing.xs)
-                    .testTag("stage_selection_picker"),
-            horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xs),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                if (selectedStage == null) {
-                    stringResource(R.string.stage_selection_choose_stage)
-                } else {
-                    stringResource(R.string.stage_selection_stage_option, selectedStage)
-                },
-                style = LearnRunTheme.typography.numberMedium,
-                color = colors.textPrimary,
-            )
-            if (enabled) {
-                Icon(
-                    painter = painterResource(DesignR.drawable.ic_lucide_chevron_down),
-                    contentDescription = null,
-                    tint = colors.textSecondary,
-                    modifier = Modifier.size(LearnRunTheme.sizes.iconSmall),
-                )
-            }
-        }
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            // 긴 사다리도 화면을 채우지 않고 다섯 선택지 높이 안에서 스크롤한다.
-            modifier = Modifier.heightIn(max = LearnRunTheme.sizes.touchTarget * 5),
-            shape = LearnRunTheme.shapes.inset,
-            containerColor = colors.surface,
-        ) {
-            choices.forEach { (number, choice) ->
-                val isSelected = number == selectedStage
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            stringResource(
-                                if (number == current) R.string.stage_selection_current_option else R.string.stage_selection_stage_option,
-                                number,
-                            ),
-                            color = if (isSelected) colors.primaryText else colors.textSecondary,
-                            style = LearnRunTheme.typography.label,
-                        )
-                    },
-                    onClick = {
-                        expanded = false
-                        onSelectionChange(choice)
-                    },
-                    modifier =
-                        Modifier
-                            .heightIn(min = LearnRunTheme.sizes.touchTarget)
-                            .testTag("stage_selection_option_$number")
-                            .semantics { selected = isSelected },
-                )
-            }
-        }
     }
 }
 

@@ -27,7 +27,7 @@ fun PreRunHeader(
 ) {
     val title =
         when (val stage = state?.let(::runStageNumber)) {
-            null -> stringResource(if (state == null) R.string.prerun_section_today_run else R.string.start_title_ready)
+            null -> stringResource(R.string.start_title_ready)
             else -> stringResource(R.string.start_title, stage)
         }
     LearnRunTopBar(

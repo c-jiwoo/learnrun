@@ -145,7 +145,6 @@ class StartRunIntegrationTest {
             withTimeout(10_000) { vm.state.first { it?.checkIn?.pain == false } }
             vm.onFatigue(2)
             withTimeout(10_000) { vm.state.first { it?.checkIn?.fatigue == 2 } }
-            vm.confirmCheckIn()
             withTimeout(10_000) { vm.state.first { (it?.primaryAction as? PreRunPrimaryAction.Start)?.enabled == true } }
             Unit
         }

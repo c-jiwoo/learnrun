@@ -105,7 +105,7 @@ import com.learnrun.core.designsystem.R as DesignR
 fun StageHomeRoute(
     viewModel: StageHomeViewModel,
     lockedContent: @Composable () -> Unit,
-    onStartRun: () -> Unit,
+    onStartRun: (lowerStage: Int?) -> Unit,
     onStartChallenge: (Int) -> Unit,
     modifier: Modifier = Modifier,
     reselectionContent: @Composable (() -> Unit)? = null,
@@ -135,7 +135,7 @@ fun StageHomeRoute(
 
 /**
  * 디오라마 홈. 하늘 전체에 지금 단계 섬과 이웃 섬을 띄우고, 위에 XP·연속 줄과 요약 카드, 아래에 상황별 안내 카드를 둔다.
- * 섬 노드를 누르면 단계 시트가 올라오고 시트 안 버튼으로 출발한다([onStartRun]). 지금보다 높은 단계(잠긴 단계 포함)는
+ * 섬 노드를 누르면 단계 시트가 올라오고 시트 안 버튼으로 출발한다([onStartRun], 지난 단계면 그 번호를 넘긴다). 지금보다 높은 단계(잠긴 단계 포함)는
  * 그 단계 기록 도전 시트를 띄우고, 출발 버튼은 [onStartChallenge]에 도전 단계를 넘긴다(FR-019).
  * 요약 카드를 누르면 1~30단계 전체 여정 지도가 열린다. 시트·지도가 떠 있는 동안 [StageHomeChrome]으로 하단 메뉴를 숨긴다.
  * [progress]·[weekFlags]가 null이면 [HomeDemo]의 테스트용 값을 쓴다. [offlinePendingUploads]가 있으면 오프라인 배너를 띄운다.
@@ -144,7 +144,7 @@ fun StageHomeRoute(
 fun StageHomeScreen(
     plan: TodayRunPlan,
     lockedContent: @Composable () -> Unit,
-    onStartRun: () -> Unit,
+    onStartRun: (lowerStage: Int?) -> Unit,
     modifier: Modifier = Modifier,
     reselectionContent: @Composable (() -> Unit)? = null,
     isHomeVisible: Boolean = true,
@@ -257,7 +257,7 @@ private fun HomeScene(
     onCloseSheet: () -> Unit,
     onCardMinimizedChange: (Boolean) -> Unit,
     onDismissOffline: () -> Unit,
-    onStartRun: () -> Unit,
+    onStartRun: (lowerStage: Int?) -> Unit,
     onStartChallenge: (Int) -> Unit,
     reselectionContent: @Composable (() -> Unit)?,
     onLowerStageSuggestionShown: suspend (TodayRunPlan) -> Unit,

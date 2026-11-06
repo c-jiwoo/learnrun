@@ -66,7 +66,7 @@ private enum class SheetKind { CURRENT, CHALLENGE, LOWER }
  * 단계 시트. 누른 섬 단계의 회차 종류·목표·페이스와 그 회차의 규칙, 이번 주 몇 번째인지를 보이고 출발 버튼을 둔다.
  * 지금 단계는 기록 유지, 지난 단계는 가볍게 달리는 기록 유지, 그 위 단계는 모두 그 단계 기록 도전을 보인다(FR-019).
  * 바로 위 단계가 아니어도 잠긴 단계를 골라 바로 도전할 수 있다. 기록 도전 출발은 [onStartChallenge]에 도전 단계를 넘기고,
- * 나머지 출발은 [onStartRun]으로 간다. 원본 홈 4안 단계 시트다. 잠긴 단계 기록 도전은 시안이 없어 199:2 기록 도전 시트를 따른다.
+ * 지금·지난 단계 출발은 [onStartRun]에 지난 단계 번호(지금 단계면 null)를 넘긴다. 시작 화면에서는 스테이지를 바꾸지 않는다(2026-11-06). 원본 홈 4안 단계 시트다. 잠긴 단계 기록 도전은 시안이 없어 199:2 기록 도전 시트를 따른다.
  */
 @Composable
 internal fun StageSheet(
@@ -74,7 +74,7 @@ internal fun StageSheet(
     plan: TodayRunPlan,
     stage: Int,
     onClose: () -> Unit,
-    onStartRun: () -> Unit,
+    onStartRun: (lowerStage: Int?) -> Unit,
     onStartChallenge: (Int) -> Unit,
     onOpenStage: (Int) -> Unit,
     scrim: (DrawScope.(Color) -> Unit)? = null,
@@ -139,7 +139,7 @@ private fun SameHeightBody(
 private fun SheetButton(
     plan: TodayRunPlan,
     stage: Int,
-    onStartRun: () -> Unit,
+    onStartRun: (lowerStage: Int?) -> Unit,
     onStartChallenge: (Int) -> Unit,
 ) {
     val current = plan.current()
@@ -150,7 +150,7 @@ private fun SheetButton(
                 stage == current -> stringResource(R.string.stage_home_sheet_start_current)
                 else -> stringResource(R.string.stage_home_sheet_start_lower, stage)
             },
-        onClick = { if (stage > current) onStartChallenge(stage) else onStartRun() },
+        onClick = { if (stage > current) onStartChallenge(stage) else onStartRun(stage.takeIf { it < current }) },
         modifier = Modifier.padding(top = LearnRunTheme.spacing.md).testTag("stage_start_run"),
     )
 }

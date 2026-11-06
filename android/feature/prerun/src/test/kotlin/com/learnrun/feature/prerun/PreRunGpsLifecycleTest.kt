@@ -112,7 +112,6 @@ class PreRunGpsLifecycleTest {
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.collectGps() }
             vm.onPain(false)
             vm.onFatigue(2)
-            vm.confirmCheckIn()
             runCurrent()
             readings.emit(PreRunGpsReading(GpsStatus.READY))
             runCurrent()
@@ -231,7 +230,6 @@ class PreRunGpsLifecycleTest {
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.collectGps() }
             vm.onPain(false)
             vm.onFatigue(2)
-            vm.confirmCheckIn()
             runCurrent()
             readings.emit(PreRunGpsReading(GpsStatus.READY))
             runCurrent()
