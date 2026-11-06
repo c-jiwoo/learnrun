@@ -4,7 +4,6 @@ import com.learnrun.run.CadenceSample;
 import com.learnrun.run.CheckIn;
 import com.learnrun.run.FatigueEvaluation;
 import com.learnrun.run.FatigueSignal;
-import com.learnrun.run.IntervalSummary;
 import com.learnrun.run.Report;
 import com.learnrun.run.RunMode;
 import com.learnrun.run.RunStart;
@@ -22,7 +21,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * run 기록에서 provider 입력 요약을 만든다(research R3). {@link FeedbackInput}에 없는 정보는 담을 수 없으므로 여기서 좌표·이름·날짜를
- * 실수로 넣을 수 없다. 008·009·007이 기록에 넣은 값을 그대로 쓰고 다시 계산하지 않는다(spec Assumptions). 계정·run 조회는 부르는 쪽이 하고 이
+ * 실수로 넣을 수 없다. 008·009가 기록에 넣은 값을 그대로 쓰고 다시 계산하지 않는다(spec Assumptions). 계정·run 조회는 부르는 쪽이 하고 이
  * class는 값만 바꾼다.
  */
 @Component
@@ -38,7 +37,6 @@ public class FeedbackInputAssembler {
     Cadence cadence = cadence(tracking.cadenceSamples());
     Report result = assessment ? null : report;
     HeartRate heartRate = heartRate(start.mode(), tracking.fatigueEvaluation());
-    Interval interval = interval(start.kind(), tracking.intervalSummary());
     return new FeedbackInput(
         start.kind(),
         assessment ? null : start.selectedStageNumber(),
@@ -62,11 +60,6 @@ public class FeedbackInputAssembler {
         fatigueSignals(start.startedAt(), tracking.fatigueSignals()),
         heartRate.drift(),
         heartRate.overloadMs(),
-        interval.fastAverageRatio(),
-        interval.passed(),
-        interval.finished(),
-        interval.planned(),
-        interval.completed(),
         result == null || result.improvement() == null ? null : result.improvement().kind(),
         result == null || result.improvement() == null
             ? Map.of()
@@ -165,20 +158,6 @@ public class FeedbackInputAssembler {
     return new HeartRate(evaluation.decouplingPct(), evaluation.overloadTotalMs());
   }
 
-  // 인터벌 run만. 판정할 수 없으면 달성률·통과를 지어 채우지 않는다(research R3).
-  private static Interval interval(RunKind kind, @Nullable IntervalSummary summary) {
-    if (kind != RunKind.INTERVAL || summary == null) {
-      return new Interval(null, null, null, null, null);
-    }
-    boolean judgeable = !Boolean.FALSE.equals(summary.judgeable());
-    return new Interval(
-        judgeable ? summary.fastAverageRatio() : null,
-        judgeable ? summary.passed() : null,
-        summary.finishedWorkSegments(),
-        summary.plannedWorkSegments(),
-        summary.completed());
-  }
-
   @Nullable
   private static FeedbackInput.Experience experience(@Nullable String value) {
     if (value == null) {
@@ -203,7 +182,7 @@ public class FeedbackInputAssembler {
   /**
    * run 밖에서 읽는 값.
    *
-   * @param stageRunOrdinal 같은 계정의 스테이지 달리기(유지·도전·인터벌) 중 몇 번째인지. 측정이면 쓰지 않는다
+   * @param stageRunOrdinal 같은 계정의 스테이지 달리기(유지·도전) 중 몇 번째인지. 측정이면 쓰지 않는다
    * @param experience 001 profile의 러닝 경험(NEW·PAST·CURRENT)
    */
   public record Extras(@Nullable Integer stageRunOrdinal, @Nullable String experience) {}
@@ -211,11 +190,4 @@ public class FeedbackInputAssembler {
   private record Cadence(@Nullable Double average, @Nullable Double early, @Nullable Double late) {}
 
   private record HeartRate(@Nullable Double drift, @Nullable Long overloadMs) {}
-
-  private record Interval(
-      @Nullable Double fastAverageRatio,
-      @Nullable Boolean passed,
-      @Nullable Integer finished,
-      @Nullable Integer planned,
-      @Nullable Boolean completed) {}
 }

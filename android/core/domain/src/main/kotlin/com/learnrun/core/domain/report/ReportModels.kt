@@ -23,9 +23,6 @@ enum class JudgementSkippedReason {
 
     // 판정 창 시간 합이 0이다.
     NO_VALID_TIME,
-
-    // 인터벌은 전체 비율 대신 007 빠른 구간 달성률로 판정한다.
-    INTERVAL,
 }
 
 /**

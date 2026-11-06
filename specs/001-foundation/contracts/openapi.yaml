@@ -565,7 +565,7 @@ components:
         CHALLENGE의 도전 대상·목표는 필수다. localDate는 시작 시각의 zoneId 날짜,
         belongingWeek는 해당 주 월요일. weightKg는 당시 값 또는 기본 65kg이다.
       properties:
-        kind: {type: string, enum: [ASSESSMENT, MAINTENANCE, CHALLENGE, INTERVAL]}
+        kind: {type: string, enum: [ASSESSMENT, MAINTENANCE, CHALLENGE]}
         goalSnapshot: {$ref: '#/components/schemas/GoalSnapshot'}
         mode: {type: string, enum: [PHONE, PHONE_WATCH, WATCH]}
         startedAt: {$ref: '#/components/schemas/Instant'}
@@ -601,15 +601,15 @@ components:
     Tracking:
       type: object
       additionalProperties: false
-      required: [endedAt, elapsedMs, movingMs, maxContinuousMovingMs, durationGoalAchieved, distanceMeters, averagePaceSecPerKm, routePoints, splits, gapSplits, cadenceSamples, stepCount, pauses, weather, heartRateSamples, fatigueSignals, voiceLogs, intervals, trackingEndReason]
+      required: [endedAt, elapsedMs, movingMs, maxContinuousMovingMs, durationGoalAchieved, distanceMeters, averagePaceSecPerKm, routePoints, splits, gapSplits, cadenceSamples, stepCount, pauses, weather, heartRateSamples, fatigueSignals, voiceLogs, trackingEndReason]
       description: >-
         영역의 현재 snapshot. movingMs <= elapsedMs. sample seq 중복·시각 역전 금지. 다른 영역은 수정하지 않는다.
         진행 중(endedAt=null) run의 tracking mutation은 클라이언트 SyncCoordinator가 보내지 않는다.
         1.1.0 선택 필드(segments~fatigueEvaluation)가 없으면 null·빈 목록으로 읽는다.
         1.1.0 종료(endedAt 있음) 뒤에는 보충 묶음 gapSplits(009, gapSource는 Report에 저장)와
         fatigueSignals+fatigueEvaluation(008)만 묶음별로 한 번 바꿀 수 있다. 두 번째 변경과 묶음 밖 필드 변경은 409다.
-        예외로 심박 묶음 heartRateSamples(013)는 기존 표본을 지키고 더하는 변경을 여러 번 받고, 같은 묶음에서
-        intervals는 inHeartRateRangeRatio(007 심박 재계산)만 바꿀 수 있다. 케이던스 묶음 cadenceSamples(013 워치 재전송)도
+        예외로 심박 묶음 heartRateSamples(013)는 기존 표본을 지키고 더하는 변경을 여러 번 받는다.
+        케이던스 묶음 cadenceSamples(013 워치 재전송)도
         기존 실제 표본을 지키고 더하는 변경을 여러 번 받는다. estimated=true인 WATCH 케이던스만
         이번 요청에서 새로 추가한 측정 시각 차이 5초 미만의 estimated=false WATCH 표본과 일대일로 대체할 수 있다.
         기존 실측값은 대체에 재사용하지 않고 새 실측값 하나로 추정값 여러 개를 지울 수 없다.
@@ -631,7 +631,6 @@ components:
         heartRateSamples: {type: [array, 'null'], items: {$ref: '#/components/schemas/HeartRateSample'}}
         fatigueSignals: {type: array, items: {$ref: '#/components/schemas/FatigueSignal'}}
         voiceLogs: {type: array, items: {$ref: '#/components/schemas/VoiceLog'}}
-        intervals: {type: [array, 'null'], items: {$ref: '#/components/schemas/Interval'}}
         trackingEndReason:
           type: [string, 'null']
           enum: [USER, GOAL, SAFETY_LIMIT, STOP, APP_EXIT, PERMISSION_REVOKED, LOCATION_OFF, START_FAILED, PAUSE_TIMEOUT, null]
@@ -640,13 +639,10 @@ components:
           type: array
           items: {$ref: '#/components/schemas/TrackSegment'}
           description: 1.1.0. 신호 끊김·멈춤(판정 제외)·맞바람·앱 공백 구간. 006만 쓰고 008·009는 읽기만 한다. 일시정지는 pauses에 둔다.
-        completed: {type: [boolean, 'null'], description: 1.1.0. 006 FR-039 축별 완료 여부(인터벌은 007 기준). 측정은 null. 종료 뒤 바뀌지 않는다.}
+        completed: {type: [boolean, 'null'], description: 1.1.0. 006 FR-039 축별 완료 여부. 측정은 null. 종료 뒤 바뀌지 않는다.}
         goalCompletedAt: {type: [string, 'null'], format: date-time, description: 1.1.0. 그 달리기의 목표를 처음 채운 시각.}
         cadenceValid: {type: [boolean, 'null'], description: 1.1.0. 케이던스를 판정에 쓸 수 있는지. 권한 거절·결측이면 false.}
         trackingRuleVersion: {type: [string, 'null'], description: 1.1.0. 006 추적 규칙(GAP·멈춤 감지 포함) 버전.}
-        intervalSummary:
-          anyOf: [{$ref: '#/components/schemas/IntervalSummary'}, {type: 'null'}]
-          description: 1.1.0. 인터벌 달리기 요약(007). 인터벌이 아니면 null.
         fatigueEvaluation:
           anyOf: [{$ref: '#/components/schemas/FatigueEvaluation'}, {type: 'null'}]
           description: 1.1.0. 피로 판정 요약(008). 판정 전이면 null.
@@ -662,38 +658,6 @@ components:
         headingDegrees: {type: [number, 'null'], minimum: 0, exclusiveMaximum: 360}
         headwindMps: {type: [number, 'null'], minimum: 0}
         announced: {type: boolean}
-    IntervalSummary:
-      type: object
-      required: [variant, source, stageTargetPace, maxHeartRate, maxHeartRateEstimated, plannedWorkSegments, finishedWorkSegments, completed, fastAverageRatio, recoveryAverageRatio, judgeable, passed, adjustmentCount, adjustments, finishSuggestedAt, ruleVersion]
-      description: 1.1.0. 007 소유. completed는 tracking.completed와 같은 값이다.
-      properties:
-        variant: {type: string, enum: [DEFAULT, WALK_RUN]}
-        source: {type: string, enum: [PLACEMENT, USER_SELECTED]}
-        stageTargetPace: {$ref: '#/components/schemas/PaceRange'}
-        maxHeartRate: {type: [integer, 'null'], minimum: 1}
-        maxHeartRateEstimated: {type: [boolean, 'null']}
-        plannedWorkSegments: {type: integer, minimum: 1}
-        finishedWorkSegments: {type: integer, minimum: 0}
-        completed: {type: [boolean, 'null']}
-        fastAverageRatio: {type: [number, 'null'], minimum: 0, maximum: 1}
-        recoveryAverageRatio: {type: [number, 'null'], minimum: 0, maximum: 1}
-        judgeable: {type: [boolean, 'null']}
-        passed: {type: [boolean, 'null']}
-        adjustmentCount: {type: integer, minimum: 0}
-        adjustments: {type: array, items: {$ref: '#/components/schemas/IntervalAdjustment'}}
-        finishSuggestedAt: {type: [string, 'null'], format: date-time}
-        ruleVersion: {type: string}
-    IntervalAdjustment:
-      type: object
-      required: [at, reason, signalId, segmentIndex, fromPace, toPace]
-      description: 1.1.0. 007 FR-027 조정 내역.
-      properties:
-        at: {$ref: '#/components/schemas/Instant'}
-        reason: {type: string, enum: [FATIGUE, OVERLOAD]}
-        signalId: {$ref: '#/components/schemas/Id'}
-        segmentIndex: {type: integer, minimum: 0}
-        fromPace: {anyOf: [{$ref: '#/components/schemas/PaceRange'}, {type: 'null'}]}
-        toPace: {anyOf: [{$ref: '#/components/schemas/PaceRange'}, {type: 'null'}]}
     FatigueEvaluation:
       type: object
       required: [ruleVersion, evaluated, notEvaluatedReason, sensitive, sensitiveReasons, cadenceAvailable, gapAvailable, hrLimitBpm, hrLimitSource, decouplingPct, driftDetected, overloadTotalMs, liveEvaluated, evaluatedAt]
@@ -786,29 +750,6 @@ components:
         triggerSignalId: {type: [string, 'null'], format: uuid}
         metronomeRequested: {type: boolean}
         ruleVersion: {type: string}
-    Interval:
-      type: object
-      required: [index, kind, plannedMs, targetPace, targetHeartRateMin, targetHeartRateMax, adjusted, originalTargetPace, startedAt, endedAt, movingMs, averagePaceSecPerKm, inRangeTimeRatio, inHeartRateRangeRatio, excluded, excludedReason]
-      properties:
-        index: {type: integer, minimum: 0}
-        kind: {type: string, enum: [WARMUP, FAST, RECOVERY, COOLDOWN]}
-        plannedMs: {type: integer, minimum: 1}
-        targetPace: {anyOf: [{$ref: '#/components/schemas/PaceRange'}, {type: 'null'}]}
-        targetHeartRateMin: {type: [integer, 'null'], minimum: 1}
-        targetHeartRateMax: {type: [integer, 'null'], minimum: 1}
-        adjusted: {type: boolean}
-        originalTargetPace: {anyOf: [{$ref: '#/components/schemas/PaceRange'}, {type: 'null'}]}
-        startedAt: {type: [string, 'null'], format: date-time}
-        endedAt: {type: [string, 'null'], format: date-time}
-        movingMs: {type: [integer, 'null'], minimum: 0}
-        averagePaceSecPerKm: {type: [number, 'null'], exclusiveMinimum: 0}
-        inRangeTimeRatio: {type: [number, 'null'], minimum: 0, maximum: 1}
-        inHeartRateRangeRatio: {type: [number, 'null'], minimum: 0, maximum: 1}
-        excluded: {type: boolean}
-        excludedReason:
-          type: [string, 'null']
-          enum: [PAUSED, SIGNAL_LOST, STOPPED_EXCLUDED, APP_GAP, UNFINISHED, null]
-          description: 1.1.0에서 코드 목록을 고정했다(007). excluded=false면 null.
     CalorieEstimate:
       type: object
       required: [weightKg, weightSource, movingMs, paceSecPerKm, metVersion, caloriesKcal, calculatedAt]
@@ -841,7 +782,7 @@ components:
       type: object
       additionalProperties: false
       required: [perceivedExertion, inRangeTimeRatio, splitPaceVariationSecPerKm, passed, calories, targetDistanceMeasurement, recommendation, ruleVersion]
-      description: 009 보충 결과. INTERVAL 전체 inRangeTimeRatio는 null. 확정 결과는 재열람 때문에 다시 계산하지 않는다.
+      description: 009 보충 결과. 확정 결과는 재열람 때문에 다시 계산하지 않는다.
       properties:
         perceivedExertion: {type: [integer, 'null'], minimum: 1, maximum: 5}
         inRangeTimeRatio: {type: [number, 'null'], minimum: 0, maximum: 1}

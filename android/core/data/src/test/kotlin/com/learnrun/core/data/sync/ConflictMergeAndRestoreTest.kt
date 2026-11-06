@@ -424,37 +424,10 @@ class ConflictMergeAndRestoreTest {
     }
 
     @Test
-    fun `이 기기가 다시 계산한 구간 심박 비율은 다른 기기 심박 보충과 합쳐 서버에 다시 보낸다`() =
-        runTest {
-            val other = sample(SampleScenario.INTERVAL).first { it.kind == RunKind.INTERVAL && !it.inProgress }
-            val intervals = requireNotNull(other.tracking.intervals).map { it.copy(inHeartRateRangeRatio = null) }
-            val base = other.copy(tracking = other.tracking.copy(intervals = intervals, heartRateSamples = emptyList()))
-            server.put(base.toServerDto())
-            coordinator.syncNow()
-            val at = base.startedAt
-            val theirs = HeartRateSample(0, at.plusSeconds(60), 141, trusted = true, HeartRateSource.HEALTH_CONNECT)
-            val mine = HeartRateSample(0, at.plusSeconds(120), 142, trusted = true, HeartRateSource.WATCH_RETRY)
-            // 다른 기기가 먼저 심박만 보충했다(구간 비율은 아직 비어 있다).
-            server.update(base.id.value) { run ->
-                run.copy(tracking = base.tracking.copy(heartRateSamples = listOf(theirs)).toDto()).bump(RunSection.TRACKING)
-            }
-            // 이 기기는 오프라인에서 심박을 보충하고 구간 비율을 다시 계산했다.
-            val recalculated = intervals.map { it.copy(inHeartRateRangeRatio = if (it.index == 1) 0.5 else null) }
-            runs.supplementTracking(base.id, TrackingSupplement.HeartRate(listOf(mine), intervals = recalculated))
-
-            coordinator.syncNow()
-
-            val merged = stored(base.id).tracking
-            assertEquals(recalculated, merged.intervals)
-            assertEquals(listOf(theirs.at, mine.at), merged.heartRateSamples.orEmpty().map { it.at })
-            assertEquals(server.run(base.id.value).tracking, merged.toDto())
-        }
-
-    @Test
     fun `반영하지 못한 run이 있으면 그 페이지 cursor를 올리지 않아 다음 pull에서 다시 받는다`() =
         runTest {
             val good = maintenance()
-            val broken = sample(SampleScenario.INTERVAL).first()
+            val broken = sample(SampleScenario.HIGH_HEART_RATE).first()
             // 이 앱이 모르는 kind라 읽을 수 없는 서버 값이다.
             server.put(broken.toServerDto().let { it.copy(start = it.start.copy(kind = "SPRINT")) })
             server.put(good.toServerDto())
@@ -483,7 +456,7 @@ class ConflictMergeAndRestoreTest {
     fun `서버 응답과 Room 값이 필드 단위로 같다`() =
         runTest {
             val samples =
-                listOf(SampleScenario.MAINTENANCE, SampleScenario.INTERVAL, SampleScenario.FATIGUE, SampleScenario.CHALLENGE_PASS)
+                listOf(SampleScenario.MAINTENANCE, SampleScenario.HIGH_HEART_RATE, SampleScenario.FATIGUE, SampleScenario.CHALLENGE_PASS)
                     .flatMap { sample(it) }
             samples.forEach { server.put(it.toServerDto()) }
 

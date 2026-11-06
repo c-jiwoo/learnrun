@@ -109,5 +109,5 @@ private fun LearnRunTopBarPreview() {
 @Preview(name = "제목만")
 @Composable
 private fun LearnRunTopBarTitleOnlyPreview() {
-    PreviewScreen { LearnRunTopBar(title = "인터벌 26분", onBack = {}, backContentDescription = "홈으로") }
+    PreviewScreen { LearnRunTopBar(title = "기록 유지 22분", onBack = {}, backContentDescription = "홈으로") }
 }

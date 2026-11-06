@@ -34,9 +34,6 @@ import com.learnrun.core.data.db.entity.run.RunElevationProfileEntity
 import com.learnrun.core.data.db.entity.run.RunEntity
 import com.learnrun.core.data.db.entity.run.RunFatigueEvaluationEntity
 import com.learnrun.core.data.db.entity.run.RunHeartRateSampleEntity
-import com.learnrun.core.data.db.entity.run.RunIntervalAdjustmentEntity
-import com.learnrun.core.data.db.entity.run.RunIntervalEntity
-import com.learnrun.core.data.db.entity.run.RunIntervalSummaryEntity
 import com.learnrun.core.data.db.entity.run.RunPauseEntity
 import com.learnrun.core.data.db.entity.run.RunRoutePointEntity
 import com.learnrun.core.data.db.entity.run.RunSegmentEntity
@@ -129,9 +126,10 @@ import com.learnrun.core.data.weeklyreport.WeeklyReportEntity
  * - 20: 005 prerun_drafts에 홈에서 고른 기록 도전 단계 selection_challenge_target 열 추가(nullable 열만 늘어 AutoMigration).
  * - 21: 018 feedback_results에 format_version(기본 SENTENCES_V1)·sections 열, user_profiles에
  *   weekly_report_notification_receive(기본 1) 열, 주간 리포트 weekly_reports 표 추가(AutoMigration).
+ * - 22: 007 인터벌 러닝 제거. 인터벌 표·runs.intervals_present 열을 지우고 저장된 인터벌을 기록 유지로 바꾼다(AutoMigration + [IntervalRemovalMigrationSpec]).
  */
 @Database(
-    version = 21,
+    version = 22,
     exportSchema = true,
     views = [CompletedRecordView::class],
     autoMigrations = [
@@ -148,6 +146,7 @@ import com.learnrun.core.data.weeklyreport.WeeklyReportEntity
         AutoMigration(from = 17, to = 18),
         AutoMigration(from = 19, to = 20),
         AutoMigration(from = 20, to = 21),
+        AutoMigration(from = 21, to = 22, spec = IntervalRemovalMigrationSpec::class),
     ],
     entities = [
         UserEntity::class,
@@ -170,11 +169,8 @@ import com.learnrun.core.data.weeklyreport.WeeklyReportEntity
         RunSegmentEntity::class,
         RunSignalEntity::class,
         RunVoiceLogEntity::class,
-        RunIntervalEntity::class,
         RunCalorieEstimateEntity::class,
         RunTargetDistanceMeasurementEntity::class,
-        RunIntervalSummaryEntity::class,
-        RunIntervalAdjustmentEntity::class,
         RunFatigueEvaluationEntity::class,
         RunElevationProfileEntity::class,
         RunSessionEntity::class,

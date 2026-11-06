@@ -107,9 +107,6 @@ enum class RunMapRoute {
 
     /** 새벽교·누리교를 도는 루프(약 2.6km). */
     LOOP,
-
-    /** 인터벌 반환 코스(약 3.1km). 워밍업·빠르게·천천히 구간 색을 쓴다. */
-    INTERVAL,
 }
 
 /** 경로 구간 색. */
@@ -120,9 +117,6 @@ enum class RunMapPace {
 
     /** GPS가 약했던 구간. 점선으로 그린다. */
     WEAK_GPS,
-    INTERVAL_FAST,
-    INTERVAL_EASY,
-    WARMUP,
 }
 
 /** [fromMeters]부터 [toMeters] 전까지 경로를 [pace] 색으로 칠한다. */
@@ -198,9 +192,6 @@ fun RunMap(
                 paceFast = colors.paceFast.line,
                 paceSlow = colors.paceSlow.line,
                 weak = colors.gpsWeak,
-                intervalFast = colors.intervalFast,
-                intervalEasy = colors.intervalEasy,
-                warmup = colors.intervalWarmup,
                 start = colors.success,
                 kilometer = colors.primaryText,
             )

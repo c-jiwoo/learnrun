@@ -41,13 +41,13 @@ class RunModePolicyTest {
                 now,
             )
         val owner = profile.copy(defaultRunMode = RunMode.WATCH, defaultPhonePosition = PhonePosition.ARMBAND)
-        val selected = RunModePolicy.evaluate(owner, draft, WatchStatus.CONNECTED, false, false)
+        val selected = RunModePolicy.evaluate(owner, draft, WatchStatus.CONNECTED, false)
         assertEquals(RunMode.PHONE, selected.summary.mode)
         assertEquals(PhonePosition.HAND, selected.summary.phonePosition)
         assertFalse(selected.summary.expanded)
         assertEquals(
             PhonePosition.ARMBAND,
-            RunModePolicy.evaluate(owner, draft.copy(phonePosition = null), WatchStatus.CONNECTED, false, false).summary.phonePosition,
+            RunModePolicy.evaluate(owner, draft.copy(phonePosition = null), WatchStatus.CONNECTED, false).summary.phonePosition,
         )
         val empty =
             RunModePolicy.evaluate(
@@ -55,14 +55,13 @@ class RunModePolicyTest {
                 draft.copy(phonePosition = null),
                 WatchStatus.CONNECTED,
                 false,
-                false,
             )
         assertNull(empty.summary.phonePosition)
         assertTrue(empty.summary.expanded)
     }
 
     @Test fun `미페어링은 PHONE 고정이고 위치를 임의로 채우지 않는다`() {
-        val result = RunModePolicy.evaluate(profile.copy(defaultRunMode = RunMode.WATCH), null, WatchStatus.NOT_PAIRED, false, false)
+        val result = RunModePolicy.evaluate(profile.copy(defaultRunMode = RunMode.WATCH), null, WatchStatus.NOT_PAIRED, false)
         assertEquals(RunMode.PHONE, result.summary.mode)
         assertNull(result.summary.phonePosition)
         assertTrue(result.summary.expanded)
@@ -77,7 +76,6 @@ class RunModePolicyTest {
                     null,
                     WatchStatus.CONNECTED,
                     false,
-                    false,
                 )
             assertTrue(result.options.all { it.enabled })
             assertEquals(mode, result.summary.mode)
@@ -91,27 +89,24 @@ class RunModePolicyTest {
             WatchStatus.NO_PERMISSION to RunModeLock.WATCH_PERMISSION,
             WatchStatus.DISCONNECTED to RunModeLock.WATCH_DISCONNECTED,
         )) {
-            val result = RunModePolicy.evaluate(profile.copy(defaultRunMode = RunMode.WATCH), null, watch, false, false)
+            val result = RunModePolicy.evaluate(profile.copy(defaultRunMode = RunMode.WATCH), null, watch, false)
             assertEquals(RunMode.WATCH, result.summary.mode)
             assertTrue(result.summary.expanded)
             assertTrue(result.options.filter { it.mode != RunMode.PHONE }.all { !it.enabled && it.lockReason == lock })
         }
     }
 
-    @Test fun `측정과 인터벌은 WATCH만 잠그고 다시 선택하도록 펼친다`() {
-        for ((assessment, lock) in listOf(true to RunModeLock.ASSESSMENT_NEEDS_PHONE, false to RunModeLock.INTERVAL_NEEDS_PHONE)) {
-            val result =
-                RunModePolicy.evaluate(
-                    profile.copy(defaultRunMode = RunMode.WATCH),
-                    null,
-                    WatchStatus.CONNECTED,
-                    assessment,
-                    !assessment,
-                )
-            assertTrue(result.summary.expanded)
-            assertEquals(RunMode.WATCH, result.summary.mode)
-            assertEquals(lock, result.options.single { it.mode == RunMode.WATCH }.lockReason)
-            assertTrue(result.options.single { it.mode == RunMode.PHONE_WATCH }.enabled)
-        }
+    @Test fun `측정은 WATCH만 잠그고 다시 선택하도록 펼친다`() {
+        val result =
+            RunModePolicy.evaluate(
+                profile.copy(defaultRunMode = RunMode.WATCH),
+                null,
+                WatchStatus.CONNECTED,
+                assessment = true,
+            )
+        assertTrue(result.summary.expanded)
+        assertEquals(RunMode.WATCH, result.summary.mode)
+        assertEquals(RunModeLock.ASSESSMENT_NEEDS_PHONE, result.options.single { it.mode == RunMode.WATCH }.lockReason)
+        assertTrue(result.options.single { it.mode == RunMode.PHONE_WATCH }.enabled)
     }
 }

@@ -3,9 +3,6 @@ package com.learnrun.app.records
 import com.learnrun.core.data.records.RecordDetailAssembler
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
-import com.learnrun.core.domain.model.run.IntervalSource
-import com.learnrun.core.domain.model.run.IntervalSummary
-import com.learnrun.core.domain.model.run.IntervalVariant
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
@@ -43,14 +40,12 @@ class RecordVerdictParityTest {
         status: JudgementStatus,
         passed: Boolean? = null,
         withReport: Boolean = true,
-        intervalPassed: Boolean? = null,
     ): RunRecord =
         base.copy(
             id = Id(UUID(0, n)),
             kind = kind,
             report = if (withReport) base.report!!.copy(passed = passed) else null,
             judgement = base.judgement.copy(status = status),
-            tracking = base.tracking.copy(intervalSummary = intervalPassed?.let(::interval)),
         )
 
     private fun records(run: RunRecord): RecordVerdict? =
@@ -103,8 +98,6 @@ class RecordVerdictParityTest {
                 "기록 유지 통과" to run(6, RunKind.MAINTENANCE, JudgementStatus.NOT_APPLICABLE, passed = true),
                 "기록 유지 실패" to run(7, RunKind.MAINTENANCE, JudgementStatus.NOT_APPLICABLE, passed = false),
                 "기록 유지 report 없음" to run(8, RunKind.MAINTENANCE, JudgementStatus.NOT_APPLICABLE, withReport = false),
-                "인터벌 통과" to run(9, RunKind.INTERVAL, JudgementStatus.NOT_APPLICABLE, passed = false, intervalPassed = true),
-                "인터벌 실패" to run(10, RunKind.INTERVAL, JudgementStatus.NOT_APPLICABLE, passed = true, intervalPassed = false),
                 "측정" to run(11, RunKind.ASSESSMENT, JudgementStatus.NOT_APPLICABLE, passed = true),
             )
         cases.forEach { (name, run) -> assertEquals(name, result(run), records(run)) }
@@ -124,24 +117,4 @@ class RecordVerdictParityTest {
         assertEquals(RecordVerdict.FAILED, records(short))
         assertNotEquals(result(short, held = true), records(short))
     }
-
-    private fun interval(passed: Boolean) =
-        IntervalSummary(
-            variant = IntervalVariant.DEFAULT,
-            source = IntervalSource.USER_SELECTED,
-            stageTargetPace = base.start.targetPace ?: PaceRange(360.0, 420.0),
-            maxHeartRate = null,
-            maxHeartRateEstimated = null,
-            plannedWorkSegments = 6,
-            finishedWorkSegments = 6,
-            completed = true,
-            fastAverageRatio = if (passed) 0.9 else 0.4,
-            recoveryAverageRatio = null,
-            judgeable = true,
-            passed = passed,
-            adjustmentCount = 0,
-            adjustments = emptyList(),
-            finishSuggestedAt = null,
-            ruleVersion = "interval-1.0.0",
-        )
 }

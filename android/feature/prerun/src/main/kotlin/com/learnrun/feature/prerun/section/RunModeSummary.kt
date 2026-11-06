@@ -110,12 +110,10 @@ fun RunModeSummary(
                 when (reason) {
                     RunModeLock.WATCH_PERMISSION -> PreRunPhrases.WATCH_PERMISSION_LOCK
                     RunModeLock.WATCH_DISCONNECTED -> PreRunPhrases.WATCH_DISCONNECTED_LOCK
-                    RunModeLock.INTERVAL_NEEDS_PHONE -> PreRunPhrases.INTERVAL_NEEDS_PHONE_LOCK
                     RunModeLock.ASSESSMENT_NEEDS_PHONE -> PreRunPhrases.ASSESSMENT_NEEDS_PHONE_LOCK
                     RunModeLock.WATCH_NOT_CONNECTED -> null
                 }
             key?.let { LockNotice(PreRunPhrases.text(it)) }
-            if (reason == RunModeLock.INTERVAL_NEEDS_PHONE && summary.mode == RunMode.WATCH) LockNotice("휴대폰+워치로 바꿔 주세요")
             if (reason in setOf(RunModeLock.WATCH_PERMISSION, RunModeLock.WATCH_DISCONNECTED)) {
                 LearnRunTextLink("설정으로 가기", onSettings, Modifier.testTag("prerun_watch_settings"))
             }

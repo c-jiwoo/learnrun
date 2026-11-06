@@ -27,8 +27,6 @@ import com.learnrun.app.navigation.FriendsScreens
 import com.learnrun.app.navigation.LearnRunNavHost
 import com.learnrun.app.navigation.LearnRunOnboardingGraph
 import com.learnrun.app.navigation.OpenWeeklyReportSignal
-import com.learnrun.app.navigation.ResultSlots
-import com.learnrun.app.navigation.RunPolicySlot
 import com.learnrun.app.settings.SettingsSummaryViewModel
 import com.learnrun.app.watch.WatchResultCoordinator
 import com.learnrun.app.watch.WatchSettingsDependencies
@@ -276,7 +274,6 @@ class MainActivity : ComponentActivity() {
                                     RunRoute(
                                         viewModel = hiltViewModel(),
                                         onFinished = { onFinished(it.toString()) },
-                                        policySlot = { RunPolicySlot(it) },
                                         assessmentSlot = { state, onStop -> AssessmentHud(state = state, onStop = onStop) },
                                     )
                                 },
@@ -286,10 +283,9 @@ class MainActivity : ComponentActivity() {
                                         viewModel = hiltViewModel(),
                                         onClose = onClose,
                                         onOpenAssessment = onOpenAssessment,
-                                        // 007 인터벌 slot은 ResultSlots(007 T036)에서, "자세히 보기"는 지표 그래프 route(009 T067)로 연결한다.
+                                        // "자세히 보기"는 지표 그래프 route(009 T067)로 연결한다.
                                         slots =
                                             ResultScreenSlots(
-                                                intervalSection = ResultSlots.intervalSection,
                                                 onOpenDetails = onOpenDetails,
                                                 aiFeedbackConsentNotice = {
                                                     AiFeedbackConsentNotice(onOpenConsentSettings)

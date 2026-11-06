@@ -58,7 +58,6 @@
     <string name="stage_home_card_top_body">더 어려운 목표가 없어서 기록 도전은 쉬어요.</string>
     <string name="stage_home_card_top_keep">기록 유지</string>
     <string name="stage_home_card_top_lower">낮은 스테이지 고르기</string>
-    <string name="stage_home_card_top_interval">인터벌</string>
 
     <!-- 오프라인 배너 -->
     <string name="stage_home_offline_title">인터넷 연결이 끊겼어요</string>

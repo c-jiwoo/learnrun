@@ -5,8 +5,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.learnrun.app.R
-import com.learnrun.core.domain.interval.IntervalView
-import com.learnrun.core.domain.interval.SegmentKind
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.CadenceSource
@@ -17,10 +15,7 @@ import com.learnrun.core.domain.tracking.PaceState
 import com.learnrun.core.domain.tracking.Remaining
 import com.learnrun.core.domain.tracking.RunSessionSnapshot
 import com.learnrun.core.domain.tracking.RunSessionState
-import com.learnrun.core.fixtures.interval.IntervalSamples
 import com.learnrun.core.fixtures.tracking.TrackingStarts
-import com.learnrun.feature.interval.run.IntervalFinishCards
-import com.learnrun.feature.interval.run.IntervalRunPanel
 import com.learnrun.feature.tracking.ui.RunDemo
 import com.learnrun.feature.tracking.ui.RunExtras
 import com.learnrun.feature.tracking.ui.RunNotice
@@ -30,7 +25,7 @@ import com.learnrun.feature.tracking.ui.RunUiState
 import com.learnrun.prototype.PrototypeGroup
 import com.learnrun.prototype.PrototypeScreen
 
-// 006·007 달리는 중. Figma 상태(221~231)는 시안에 보이는 숫자 그대로 둔다: 22분 연속 기록 도전, 목표 페이스 7'35"~8'05".
+// 006 달리는 중. Figma 상태(221~231)는 시안에 보이는 숫자 그대로 둔다: 22분 연속 기록 도전, 목표 페이스 7'35"~8'05".
 
 internal fun runGroup() =
     PrototypeGroup(
@@ -57,64 +52,11 @@ internal fun runGroup() =
                             run("알림 꺼짐 안내", RunUiState(inRange, notices = setOf(RunNotice.NOTIFICATION_OFF))),
                         ),
                 ),
-                PrototypeScreen(
-                    title = R.string.debug_screens_interval_run,
-                    figmaNodes = listOf("223:2"),
-                    states =
-                        listOf(
-                            run("빠른 구간 3/6 (223:2)", RunUiState(interval(fastSegment))),
-                            run(
-                                "빠른 구간 · 피로 조정 · 워치",
-                                RunUiState(
-                                    interval(
-                                        fastSegment.copy(
-                                            index = 4,
-                                            segmentIndex = 7,
-                                            remainingMs = 42_000,
-                                            adjusted = true,
-                                            targetHeartRate = IntervalSamples.FAST_HEART_RATE,
-                                        ),
-                                    ).copy(heartRateBpm = 158, mode = RunMode.PHONE_WATCH),
-                                ),
-                            ),
-                            run(
-                                "회복 구간",
-                                RunUiState(
-                                    interval(
-                                        fastSegment.copy(
-                                            kind = SegmentKind.RECOVERY,
-                                            label = "천천히",
-                                            remainingMs = 95_000,
-                                            index = 3,
-                                            segmentIndex = 6,
-                                            targetPace = null,
-                                        ),
-                                    ).copy(targetPace = null, paceState = null),
-                                ),
-                            ),
-                            run(
-                                "종료 제안",
-                                RunUiState(
-                                    interval(
-                                        fastSegment.copy(
-                                            index = 5,
-                                            segmentIndex = 9,
-                                            remainingMs = 31_000,
-                                            totalRemainingMs = 6 * MINUTE,
-                                            finishSuggested = true,
-                                            finishSuggestedAt = IntervalSamples.STARTED_AT.plusSeconds(FINISH_SUGGESTED_AFTER_S),
-                                        ),
-                                    ),
-                                ),
-                            ),
-                        ),
-                ),
             ),
     )
 
 private const val MINUTE = 60_000L
 private const val SECOND = 1_000L
-private const val FINISH_SUGGESTED_AFTER_S = 1_200L
 
 // 시안의 기록 도전 목표 페이스 7'35"~8'05"
 private val TARGET = PaceRange(455.0, 485.0)
@@ -245,41 +187,8 @@ private val gpsWeak =
 private val gpsLost =
     gpsWeak.copy(distanceMeters = 2_060.0)
 
-// 223: 11분 24초째, 세 번째 빠른 구간 24초째(구간 순번 5).
-private val fastSegment =
-    IntervalView(
-        kind = SegmentKind.FAST,
-        label = "빠르게",
-        remainingMs = 36_000,
-        index = 3,
-        total = 6,
-        targetPace = PaceRange(425.0, 455.0),
-        targetHeartRate = null,
-        segmentIndex = 5,
-        segmentStartedAt = IntervalSamples.STARTED_AT,
-        totalRemainingMs = ms(14, 36),
-        adjusted = false,
-        finishSuggested = false,
-    )
-
-private fun interval(view: IntervalView) =
-    inRange.copy(
-        kind = RunKind.INTERVAL,
-        elapsedMs = ms(11, 24),
-        movingMs = ms(11, 24),
-        distanceMeters = 1_430.0,
-        currentPaceSecPerKm = 441.0,
-        averagePaceSecPerKm = 478.0,
-        paceState = PaceState.IN_RANGE,
-        targetPace = view.targetPace,
-        cadenceSpm = 171.0,
-        remaining = Remaining.Time(view.totalRemainingMs),
-        policyView = view,
-    )
-
 /**
  * 달리는 중 화면. 일시정지·재개·메트로놈·안내 닫기는 화면 안 상태로만 바뀌고 종료는 아무것도 하지 않는다.
- * 인터벌 패널은 앱의 RunPolicySlot처럼 꽂되, 종료 제안 카드 닫힘은 상태마다 따로 둔다.
  */
 private fun run(
     name: String,
@@ -289,7 +198,6 @@ private fun run(
     coachingMuted: Boolean = false,
 ) = screenState(name) { modifier ->
     var state by remember { mutableStateOf(initial) }
-    val finishCards = remember { IntervalFinishCards() }
 
     fun update(transform: (RunSessionSnapshot) -> RunSessionSnapshot) {
         state.snapshot?.let { state = state.copy(snapshot = transform(it)) }
@@ -306,7 +214,6 @@ private fun run(
             state = state.copy(metronomeSuggested = false)
             update { it.copy(metronome = it.metronome.copy(enabled = enabled)) }
         },
-        policySlot = { view -> if (view is IntervalView) IntervalRunPanel(view = view, finishCards = finishCards) },
         extras = extras,
         initialPanel = panel,
         initialCoachingMuted = coachingMuted,

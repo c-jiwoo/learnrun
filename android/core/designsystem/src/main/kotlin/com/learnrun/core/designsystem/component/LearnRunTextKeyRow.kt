@@ -70,5 +70,5 @@ fun LearnRunTextKeyRow(
 @Preview(name = "세 키 · 첫 키 권함", widthDp = 360)
 @Composable
 private fun LearnRunTextKeyRowPreview() {
-    PreviewScreen { LearnRunTextKeyRow(labels = listOf("기록 유지", "낮은 단계 고르기", "인터벌"), onClick = {}, primaryIndex = 0) }
+    PreviewScreen { LearnRunTextKeyRow(labels = listOf("기록 유지", "낮은 단계 고르기"), onClick = {}, primaryIndex = 0) }
 }

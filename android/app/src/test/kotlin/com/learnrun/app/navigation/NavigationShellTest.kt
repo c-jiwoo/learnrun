@@ -200,15 +200,6 @@ class NavigationShellTest {
     }
 
     @Test
-    fun `기록 탭의 마지막 버튼은 하단 메뉴 아일랜드에 가리지 않는다`() {
-        setShell()
-
-        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.RECORDS)).performClick()
-
-        assertTrue(bounds(NavigationTestTags.RECORDS_REASSESS).bottom <= islandTop())
-    }
-
-    @Test
     fun `설정 하위 화면에서는 하단 탭을 숨기고 설정 목록으로 돌아오면 다시 보여 준다`() {
         setShell()
 

@@ -32,7 +32,6 @@ import com.learnrun.core.domain.report.coaching.ImprovementSelector
 import com.learnrun.core.domain.report.slot.AiFeedbackSlot
 import com.learnrun.core.domain.report.slot.FatigueSectionModel
 import com.learnrun.core.domain.report.slot.XpBadge
-import com.learnrun.core.fixtures.interval.IntervalSamples
 import com.learnrun.core.fixtures.report.ReportStarts
 import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.usecase.MilestoneForRun
@@ -177,21 +176,6 @@ object ResultFixtures {
                     stageRunRecognized = null,
                 ),
             syncState = SyncState.SYNCED,
-        )
-    }
-
-    /** 007 표본(빠른 평균 0.775)을 빠른 구간 평균 [fastAverage]로 바꾼 인터벌 기록. 전체 비율은 쓰지 않는다. */
-    fun intervalRecord(
-        fastAverage: Double = 0.82,
-        cv: Double? = 0.0817,
-    ): RunRecord {
-        val base = IntervalSamples.completed()
-        val summary = requireNotNull(base.tracking.intervalSummary).copy(fastAverageRatio = fastAverage, passed = true)
-        return base.copy(
-            id = RUN_ID,
-            tracking = base.tracking.copy(intervalSummary = summary, routePoints = route()),
-            report = report(ratio = null, cv = cv, passed = true),
-            judgement = Judgement(JudgementStatus.NOT_APPLICABLE, STARTED_AT, false, null),
         )
     }
 

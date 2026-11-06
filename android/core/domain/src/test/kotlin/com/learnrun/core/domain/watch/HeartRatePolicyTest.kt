@@ -1,6 +1,5 @@
 package com.learnrun.core.domain.watch
 
-import com.learnrun.core.domain.interval.HeartRateBasis
 import com.learnrun.core.domain.model.run.HeartRateSample
 import com.learnrun.core.domain.model.run.HeartRateSource
 import org.junit.jupiter.api.Assertions.assertEquals

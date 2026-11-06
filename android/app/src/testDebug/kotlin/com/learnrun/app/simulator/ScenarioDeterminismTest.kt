@@ -48,9 +48,6 @@ class ScenarioDeterminismTest {
     fun `pace-excursion 10회 결과가 같다`() = assertRepeatable("pace-excursion")
 
     @Test
-    fun `interval-run 10회 결과가 같다`() = assertRepeatable("interval-run")
-
-    @Test
     fun `late-fatigue 10회 결과가 같다`() = assertRepeatable("late-fatigue")
 
     @Test

@@ -31,7 +31,7 @@ interface VoiceOutput {
         onStarted: () -> Unit,
     ): SpeakOutcome
 
-    /** 재생 중인 문장을 끊는다(INTERVAL 전환). */
+    /** 재생 중인 문장을 끊는다. */
     fun stop()
 }
 
@@ -103,7 +103,7 @@ class VoiceGuidanceQueue(
                 val next = takeNext()
                 if (next == null) {
                     wake.receive()
-                    // 같은 tick에 들어온 요청(007 전환·008·006)을 다 모은 뒤 우선순위대로 고른다.
+                    // 같은 tick에 들어온 요청(008·006)을 다 모은 뒤 우선순위대로 고른다.
                     waiter.delay(GATHER_MS)
                 } else {
                     play(next)
@@ -122,7 +122,7 @@ class VoiceGuidanceQueue(
 
                 phrases.find(req.phraseKey) == null -> SkipReason.UNKNOWN_PHRASE
 
-                // 꺼져 있어도 요청은 받고 결과만 돌려준다. 008·007 판정과 기록은 그대로 간다.
+                // 꺼져 있어도 요청은 받고 결과만 돌려준다. 008 판정과 기록은 그대로 간다.
                 voiceEnabled() == false -> SkipReason.VOICE_DISABLED
 
                 else -> null
@@ -140,7 +140,6 @@ class VoiceGuidanceQueue(
                 old
             }
         replaced.forEach { emit(GuidanceResult.Skipped(it.ticket, SkipReason.STALE)) }
-        interruptIfAllowed(req)
         wake.trySend(Unit)
         return ticket
     }
@@ -185,13 +184,6 @@ class VoiceGuidanceQueue(
         } else {
             req
         }
-
-    // INTERVAL 전환만 재생 중인 낮은 우선순위 발화를 끊는다. 다른 source가 보낸 interruptLower는 무시한다.
-    private fun interruptIfAllowed(req: GuidanceRequest) {
-        if (!req.interruptLower || req.source != GuidanceSource.INTERVAL) return
-        val current = synchronized(lock) { playing } ?: return
-        if (current.priority > req.effectivePriority) output.stop()
-    }
 
     private fun takeNext(): Entry? =
         synchronized(lock) {

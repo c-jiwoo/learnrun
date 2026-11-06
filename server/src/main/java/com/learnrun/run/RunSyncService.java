@@ -302,8 +302,6 @@ public class RunSyncService {
             present.contains("trackingRuleVersion")
                 ? t.trackingRuleVersion()
                 : before.trackingRuleVersion())
-        .withIntervalSummary(
-            present.contains("intervalSummary") ? t.intervalSummary() : before.intervalSummary())
         .withFatigueEvaluation(
             present.contains("fatigueEvaluation")
                 ? t.fatigueEvaluation()

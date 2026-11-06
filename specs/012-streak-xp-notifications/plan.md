@@ -34,7 +34,7 @@ XP, 연속 기록, 하루 한 번 알림을 각각 다른 위치에서 계산한
 
 | 원칙·게이트 | 조사 전 | 설계 후 | 근거 |
 | --- | --- | --- | --- |
-| I. 컨텍스트 확인 | PASS | PASS | `AGENTS.md`, `CLAUDE.md`, 헌법, 001 plan 산출물, 012 spec·checklist, 연관 002·004·006·007·009·011·013·014 spec, `DESIGN.md`·`docs/design/screens.md`와 시안 183·185·190·194·210·234·241·243을 읽었다. |
+| I. 컨텍스트 확인 | PASS | PASS | `AGENTS.md`, `CLAUDE.md`, 헌법, 001 plan 산출물, 012 spec·checklist, 연관 002·004·006·009·011·013·014 spec, `DESIGN.md`·`docs/design/screens.md`와 시안 183·185·190·194·210·234·241·243을 읽었다. |
 | II. spec·Jira 우선 | PASS | PASS | 기존 012 spec의 plan 단계다. 코드·Jira는 변경하지 않는다. 2026-10-22 clarify 5건(FR-007·018·021·025·026)을 research R4·R9·R10·R13·R17·R18과 계약 1.1.0에 반영했다. spec 해석이 필요한 부분은 research에 결정으로 남기고, 분석에서 어긋난 spec 문구(FR-001 완료 기준, FR-006 7일 필터, SC-003, 측정 XP)는 spec에 반영했다. |
 | III. 브랜치·통합 | PASS | PASS | 001과 같은 작업 브랜치 `docs/S15P31E104-73`에서 문서만 추가한다. git 쓰기는 하지 않는다. |
 | IV. 이름·커밋·MR 단위 | PASS | PASS | 001~012 plan 단일 MR 지시(001 research 10)를 따른다. 구현 phase별 규칙은 바꾸지 않는다. |

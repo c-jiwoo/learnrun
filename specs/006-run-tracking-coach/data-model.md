@@ -9,7 +9,7 @@
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
 | runId | Id | 001 `RunRepository.start`가 발급한 값. 이어 달리기·재전송에서도 같은 값(FR-037). |
-| policy | `STAGE` / `ASSESSMENT` / `INTERVAL` | `runs.kind`에서 정한다. ASSESSMENT는 003, INTERVAL은 007 `RunPolicy`를 붙인다. |
+| policy | `STAGE` / `ASSESSMENT` | `runs.kind`에서 정한다. ASSESSMENT는 003 `RunPolicy`를 붙인다. |
 | mode | RunMode | `PHONE` 또는 `PHONE_WATCH`. `WATCH`는 워치 앱(013)이 자기 세션을 둔다. |
 | state, pauseKind | 아래 상태, `AUTO` / `MANUAL`? | PAUSED일 때만 pauseKind 필수. 종료 저장이 실패하면 FINISHING으로 남아 다음 실행 때 다시 확정한다. |
 | autoPauseEnabled | Boolean | 시작 조건 `RunStart.autoPause`(001 계약 1.1.0, 005가 시작 화면 값으로 채움)를 복사. 달리는 중 바꾸지 않는다. |
@@ -24,7 +24,7 @@
 | cadenceSource | `PHONE` / `WATCH`? | 한 러닝에서 바뀌지 않는다(FR-012). 케이던스를 못 재면 null. |
 | paceCoachState | JSON | 상태별 확정 시각, phraseKey별 마지막 발화 시각, 처음 1km 여부. 복구 뒤 60초 반복 금지를 이어 지키기 위해 저장한다. |
 | metronome | `{enabled, targetSpm, targetSource: RECENT/DEFAULT, userTurnedOff}` | targetSpm 120~220. userTurnedOff는 이번 러닝에서 사용자가 직접 끈 적이 있으면 true(FR-028). |
-| policyState | JSON? | `RunPolicy`가 소유. 007은 현재 구간 index·남은 시간·조정 횟수를 둔다. |
+| policyState | JSON? | `RunPolicy`가 소유. |
 | warnings | `{batteryLow:Boolean, pauseLong:Boolean, noCadence:Boolean}` | 한 번만 알리는 안내의 발화 여부. |
 | ruleVersion | String | `tracking-1`처럼 `TrackingRuleConfig` 버전. |
 
@@ -70,7 +70,6 @@ FINISHING ──tracking 확정·outbox 추가──▶ (행 삭제) ──▶ 0
 | --- | --- | --- | --- | --- |
 | `tracking.location_lost` | 위치를 잃어 기록을 멈췄어요 | 0 안전 | — | 10초 |
 | `assessment.*` | 003 문구(시작·목표 도달·안전 상한) | 0 안전 | — | 10초 |
-| `interval.*` | 007 구간 예고·전환 | 1 | — | 007이 정함(006 기준으로 버리지 않음) |
 | `fatigue.*` | 008 상태 안내 | 2 | 008이 관리 | 008이 정함(신호 판정 뒤 10초) |
 | `pace.first_km` / `pace.first_km_overload` | 처음 1km는 참아요 / 처음부터 너무 빨라요, 늦춰요 | 3 | 60초 | 7초, 상태가 바뀌면 버림 |
 | `pace.fast` / `pace.in_range` / `pace.sway` | 조금 빨라요 / 목표 페이스예요 / 페이스를 고르게 가요 | 3 | 60초 | 7초, 상태가 바뀌면 버림 |
@@ -103,9 +102,8 @@ FINISHING ──tracking 확정·outbox 추가──▶ (행 삭제) ──▶ 0
 | `pauses` | AUTO·MANUAL. 열린 pause는 종료 때 닫는다. |
 | `weather` | 005가 시작 때 넣은 값. 006은 읽기만 한다. |
 | `heartRateSamples` | 휴대폰+워치에서 013 실시간 값(`WATCH_LIVE`). 휴대폰만은 null. |
-| `voiceLogs` | 실제 재생한 발화만. 008·007 발화도 같은 큐를 거쳐 여기 남는다. |
-| `intervals`, `intervalSummary` | 007이 `RunPolicy`로 채운다. 계획 값은 시작 때 `initialRecord`로 run 생성과 같은 트랜잭션에, 실제 값은 종료 때 `finalize`로 받는다. 006은 저장만 한다. |
-| `completed` | FR-039 완료 여부. 006이 종료 확정 때 쓴다. 인터벌은 007 `finalize` 값, 측정은 null. |
+| `voiceLogs` | 실제 재생한 발화만. 008 발화도 같은 큐를 거쳐 여기 남는다. |
+| `completed` | FR-039 완료 여부. 006이 종료 확정 때 쓴다. 측정은 null. |
 | `trackingEndReason` | 아래 코드 중 하나. |
 
 `trackingEndReason` 코드: `USER`, `GOAL`, `SAFETY_LIMIT`, `STOP`(003 멈춤 20초), `APP_EXIT`, `PERMISSION_REVOKED`, `LOCATION_OFF`, `START_FAILED`. 003 `MeasurementResult.endReason`은 이 값에서 `LOCATION_OFF`→`PERMISSION_REVOKED`, `START_FAILED`→측정 없음으로 옮긴다(003 소유).

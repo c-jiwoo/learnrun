@@ -46,7 +46,7 @@
 - `request.start.runId`는 null이 아니고 `snapshot.runId`와 같다.
 - snapshot 날짜·시간대·소속 주를 별도 값으로 다시 계산하지 않는다.
 - ID가 없거나 다르면 watch는 저장·시작하지 않는다.
-- 첫 측정·재측정·인터벌 요청은 WATCH 준비로 보내지 않는다.
+- 첫 측정·재측정 요청은 WATCH 준비로 보내지 않는다.
 
 ## 4. WatchLivePacket
 

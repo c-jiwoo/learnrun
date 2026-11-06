@@ -97,7 +97,7 @@ class DtoSerializationTest {
 
     @Test
     fun `run 1_1_0 전체 값이 camelCase·UTC·소문자 UUID로 나가고 그대로 돌아온다`() {
-        val record = RunFixtures.fullIntervalRun()
+        val record = RunFixtures.fullRun()
         val dto =
             RunDto(
                 id = record.id.value,
@@ -118,7 +118,8 @@ class DtoSerializationTest {
         assertEquals("2026-10-19T09:00:00.123Z", tree["start"]!!.jsonObject["startedAt"]!!.jsonPrimitive.content)
         assertEquals(record.id.toString(), tree["id"]!!.jsonPrimitive.content)
         val tracking = tree["tracking"]!!.jsonObject
-        assertTrue("goalCompletedAt" in tracking && "trackingRuleVersion" in tracking && "intervalSummary" in tracking)
+        assertTrue("goalCompletedAt" in tracking && "trackingRuleVersion" in tracking)
+        assertFalse("intervals" in tracking || "intervalSummary" in tracking)
         assertEquals(
             "HEADWIND",
             tracking["segments"]!!
@@ -169,7 +170,6 @@ class DtoSerializationTest {
         assertNull(record.tracking.goalCompletedAt)
         assertNull(record.tracking.cadenceValid)
         assertNull(record.tracking.trackingRuleVersion)
-        assertNull(record.tracking.intervalSummary)
         assertNull(record.tracking.fatigueEvaluation)
         assertNull(record.report!!.splitPaceCv)
         assertNull(record.report!!.improvement)
@@ -189,7 +189,7 @@ class DtoSerializationTest {
 
     @Test
     fun `run batch는 contractVersion 1_1_0으로 보내고 autoPause를 담는다`() {
-        val record = RunFixtures.fullIntervalRun()
+        val record = RunFixtures.fullRun()
         val start = record.toStartDto()
         val batch =
             RunBatchDto.of(

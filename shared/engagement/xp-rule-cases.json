@@ -1,7 +1,7 @@
 {
   "$comment": "012 T014: 앱 XpRules와 서버 XpRuleTable이 함께 읽는 XP 계약 사례. 입력은 run 종류·완료 값·판정·승급 반영 여부·인정 여부·측정 종료 사유만 둔다(research R2). expectedLines가 빈 배열이면 행을 만들지 않는다.",
   "schemaVersion": "1.0.0",
-  "ruleVersion": "1.0.0",
+  "ruleVersion": "1.1.0",
   "cases": [
     {
       "id": "maintenance-complete",
@@ -90,17 +90,6 @@
       "stageRunRecognized": null,
       "measurementEndReason": null,
       "expectedLines": []
-    },
-    {
-      "id": "interval-complete",
-      "fr": ["FR-001", "FR-002"],
-      "runKind": "INTERVAL",
-      "completed": true,
-      "judgementStatus": "NOT_APPLICABLE",
-      "promotionApplied": false,
-      "stageRunRecognized": true,
-      "measurementEndReason": null,
-      "expectedLines": [{"reason": "INTERVAL_COMPLETE", "amount": 10}]
     },
     {
       "id": "assessment-finished",

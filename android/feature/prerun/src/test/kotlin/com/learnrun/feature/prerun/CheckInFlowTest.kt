@@ -62,7 +62,7 @@ class CheckInFlowTest {
             LearnRunTheme(darkTheme = false) {
                 PreRunDestination(
                     vm,
-                    PreRunSlots({ _, selected, _ -> Text("선택 ${selected.kind}") }, { Text("인터벌 구역") }, { Text("측정 안내") }),
+                    PreRunSlots({ _, selected, _ -> Text("선택 ${selected.kind}") }, { Text("측정 안내") }),
                     {},
                 )
             }

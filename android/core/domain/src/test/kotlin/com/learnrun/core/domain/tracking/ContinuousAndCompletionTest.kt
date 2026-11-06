@@ -99,14 +99,12 @@ class ContinuousAndCompletionTest {
     }
 
     @Test
-    fun `거리 축·측정·인터벌은 최대 연속 이동 시간을 남기지 않는다`() {
+    fun `거리 축·측정은 최대 연속 이동 시간을 남기지 않는다`() {
         assertNull(ContinuousMovingTracker.forRun(RunKind.MAINTENANCE, TrackingStarts.distance5Km().goalSnapshot!!).maxContinuousMovingMs)
         assertNull(
             ContinuousMovingTracker.forRun(RunKind.ASSESSMENT, TrackingStarts.firstAssessment().goalSnapshot!!).maxContinuousMovingMs,
         )
-        assertNull(ContinuousMovingTracker.forRun(RunKind.INTERVAL, twentyMinutes).maxContinuousMovingMs)
         assertNull(CompletionEvaluator.evaluate(RunKind.ASSESSMENT, TrackingStarts.firstAssessment().goalSnapshot!!, null, null, 9_000.0))
-        assertNull(CompletionEvaluator.evaluate(RunKind.INTERVAL, twentyMinutes, null, true, 9_000.0))
     }
 
     @Test

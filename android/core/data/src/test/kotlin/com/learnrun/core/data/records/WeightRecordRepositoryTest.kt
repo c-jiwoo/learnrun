@@ -199,7 +199,7 @@ class WeightRecordRepositoryTest {
     @Test
     fun `WEIGHT_HISTORY preserves historical run snapshots calories and judgements`() =
         runTest {
-            val fixture = RunFixtures.fullIntervalRun().toAggregate()
+            val fixture = RunFixtures.fullRun().toAggregate()
             account.db.runDao().upsertAggregate(fixture)
             val before = checkNotNull(account.db.runDao().getAggregate(fixture.run.id)).sortedRelations()
             assertTrue(repository.addManual(manual(70.2), WeightEntryPoint.RECORDS) is DomainResult.Success)
@@ -391,8 +391,6 @@ class WeightRecordRepositoryTest {
             segments = segments.sortedBy { it.seq },
             signals = signals.sortedBy { it.position },
             voiceLogs = voiceLogs.sortedBy { it.position },
-            intervals = intervals.sortedBy { it.index },
-            intervalAdjustments = intervalAdjustments.sortedBy { it.position },
         )
 
     private suspend fun profileWeight() =

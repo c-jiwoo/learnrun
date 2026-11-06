@@ -4,12 +4,10 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.map
 import com.learnrun.core.domain.common.validationFailure
 import com.learnrun.core.domain.model.Axis
-import com.learnrun.core.domain.model.Experience
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.stage.StageState
 import com.learnrun.core.domain.stage.model.ChallengeAvailability
-import com.learnrun.core.domain.stage.model.IntervalStyle
 import com.learnrun.core.domain.stage.model.ResolvedRunTarget
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.RunSlotKind
@@ -36,7 +34,7 @@ class SelectionPolicy(
             plan.axis != maintenance.axis || plan.ladderId != maintenance.ladderId ||
             plan.currentStageNumber != maintenance.currentStageNumber || maintenance.currentStageNumber < 1 ||
             maintenance.selectedStageNumber != maintenance.currentStageNumber || maintenance.kind != RunSlotKind.MAINTENANCE ||
-            maintenance.challengeStageNumber != null || maintenance.challengeGoal != null || maintenance.intervalStyle != null ||
+            maintenance.challengeStageNumber != null || maintenance.challengeGoal != null ||
             !validGoal(maintenance.goal, maintenance) || maintenance.paceRange.validate() is DomainResult.Failure
         ) {
             return validationFailure("SELECTION_STALE")
@@ -51,19 +49,13 @@ class SelectionPolicy(
         }
 
         if (selection.kind != RunSlotKind.CHALLENGE) {
-            val style =
-                if (selection.kind == RunSlotKind.INTERVAL) {
-                    plan.intervalStyle ?: return validationFailure("SELECTION_STALE")
-                } else {
-                    null
-                }
             val resolved =
                 when (val stage = selection.stage) {
                     StageSelection.Current -> DomainResult.Success(maintenance)
                     is StageSelection.Lower -> resolveLower(plan, maintenance, stage.stageNumber)
                 }
             return resolved.map { target ->
-                target.copy(kind = selection.kind, intervalStyle = style)
+                target.copy(kind = selection.kind)
             }
         }
         val available =
@@ -102,7 +94,7 @@ class SelectionPolicy(
             target.currentStageNumber != current || target.selectedStageNumber != current ||
             target.ladderId != maintenance.ladderId || target.axis != maintenance.axis ||
             target.targetDistanceMeters != maintenance.targetDistanceMeters ||
-            target.challengeGoal != target.goal || target.intervalStyle != null ||
+            target.challengeGoal != target.goal ||
             !validGoal(target.goal, maintenance) || target.paceRange.validate() is DomainResult.Failure ||
             rules.clamp(target.axis, target.goal, target.targetDistanceMeters) != target.goal
         ) {
@@ -132,7 +124,7 @@ class SelectionPolicy(
                     target.currentStageNumber != current || target.ladderId != maintenance.ladderId ||
                     target.axis != maintenance.axis || target.targetDistanceMeters != maintenance.targetDistanceMeters ||
                     target.kind != RunSlotKind.MAINTENANCE || target.challengeStageNumber != null ||
-                    target.challengeGoal != null || target.intervalStyle != null ||
+                    target.challengeGoal != null ||
                     !validGoal(target.goal, maintenance) || target.paceRange.validate() is DomainResult.Failure ||
                     rules.clamp(target.axis, target.goal, target.targetDistanceMeters) != target.goal
             }
@@ -206,12 +198,6 @@ class SelectionPolicy(
                     challengeGoal = if (isChallenge) target.maintenanceGoal else null,
                     goal = target.maintenanceGoal,
                     paceRange = target.paceRange,
-                    intervalStyle =
-                        if (selection.kind == RunSlotKind.INTERVAL) {
-                            if (profile.experience == Experience.NEW) IntervalStyle.WALK_RUN else IntervalStyle.STANDARD
-                        } else {
-                            null
-                        },
                 ),
             )
         } catch (_: IllegalArgumentException) {

@@ -99,4 +99,4 @@ script는 test 코드에서 `enqueue(...)`로, 수동 검증에서는 `feedback.
 ## 계약 테스트
 
 - 모든 provider 구현은 같은 계약 테스트를 통과해야 한다: timeout 준수, 예외 없는 Failure 반환, 4xx/5xx/429 분류, 파싱 실패 처리, 로그에 본문 없음.
-- `FeedbackInputAssembler` 테스트는 001 `SampleRunGenerator`의 `FATIGUE`, `HIGH_HEART_RATE`, `INTERVAL`, `CHALLENGE_PASS`, `FIRST_VALID` 시나리오로 입력을 만들고 key 집합과 금지 패턴을 검사한다.
+- `FeedbackInputAssembler` 테스트는 001 `SampleRunGenerator`의 `FATIGUE`, `HIGH_HEART_RATE`, `CHALLENGE_PASS`, `FIRST_VALID` 시나리오로 입력을 만들고 key 집합과 금지 패턴을 검사한다.

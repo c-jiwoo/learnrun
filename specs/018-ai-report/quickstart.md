@@ -25,7 +25,7 @@ cd ../android
 
 | # | 시나리오 | 기대 |
 | --- | --- | --- |
-| Q1 | 로컬 서버(T030, `report-v1` 전환 조건)와 dev 배포 뒤 dev 서버(T097)에서 각각 `LEARNRUN_FEEDBACK_PROVIDER=gms`, 모델 `gpt-6-luna`, `prompt-version=report-v1`로 서로 다른 샘플 run 20개(기록 유지·도전·인터벌·실패·피로 각 4개)를 sync | `feedback_requests.latency_ms` p50·p90을 남긴다. p90 ≤ 10초면 통과. 넘으면 research R14 순서(칸당 60자 → 지시 축약 → `reasoning-effort=low`)로 줄이고 다시 잰다. 세 칸 검사 통과율도 같이 기록한다 |
+| Q1 | 로컬 서버(T030, `report-v1` 전환 조건)와 dev 배포 뒤 dev 서버(T097)에서 각각 `LEARNRUN_FEEDBACK_PROVIDER=gms`, 모델 `gpt-6-luna`, `prompt-version=report-v1`로 서로 다른 샘플 run 20개(기록 유지·도전·실패·피로 각 5개)를 sync | `feedback_requests.latency_ms` p50·p90을 남긴다. p90 ≤ 10초면 통과. 넘으면 research R14 순서(칸당 60자 → 지시 축약 → `reasoning-effort=low`)로 줄이고 다시 잰다. 세 칸 검사 통과율도 같이 기록한다 |
 | Q2 | 같은 dev 서버에서 W1 샘플 계정 5개로 주간 리포트를 한 번씩 생성 | 시도별 latency, `max_output_tokens` 부족으로 잘린 응답 0건, 검사 통과율 기록. 60초 timeout 안 |
 
 ## 러닝 리포트 (US1)
@@ -41,7 +41,6 @@ cd ../android
 | R7 | fake `SLOW(16000)` | 결과 화면 15초에 오류 문구 없이 접힘, 011 상세에만 세 칸 |
 | R8 | 018 배포 전 V41 DB에 010 문장형 결과가 있는 run | migration 뒤 `SENTENCES_V1`, 011 상세에 칸 이름 없이 문장 그대로, 재생성 요청 0건 |
 | R9 | 배포 직전 `PENDING`으로 남은 요청을 배포 뒤 처리 | `prompt_version=report-v1`, 세 칸 |
-| R10 | 빠른 구간 달성률 75% 통과 인터벌, `shortfall`="페이스가 흔들렸어요" | `REJECTED` |
 
 ## 주간 리포트 (US2·US3)
 

@@ -138,11 +138,7 @@ fun PreRunScreen(
                 map = slots.map,
             )
             if (stage) {
-                TodayRunCard(
-                    state,
-                    Modifier.testTag(PreRunTestTags.TODAY_RUN),
-                    intervalSection = state.intervalPlan?.let { plan -> { slots.intervalSection(plan) } },
-                ) {
+                TodayRunCard(state, Modifier.testTag(PreRunTestTags.TODAY_RUN)) {
                     val plan = state.todayPlan
                     val selection = state.selection
                     if (plan != null && selection != null) slots.selectionPanel(plan, selection, onSelectionChange)

@@ -57,7 +57,7 @@ class GrowthReaderTest {
                 RecordsScenarios
                     .generate(RecordsScenario.WEEK_4_OF_3, seed = RecordsScenarios.SEED + 1)
                     .foundation.runs
-                    .filter { it.kind == RunKind.MAINTENANCE || it.kind == RunKind.INTERVAL }
+                    .filter { it.kind == RunKind.MAINTENANCE }
                     .map { it.toAggregate() }
             excluded.forEach { account.db.runDao().upsertAggregate(it) }
             val expectedIds =

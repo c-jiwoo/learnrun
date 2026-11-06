@@ -100,7 +100,7 @@ PENDING → NO_CONSENT | PAUSED (생성 시점 판정)
 | 필드 | 내용 |
 | --- | --- |
 | summary | 2절 `WeeklySummary`에서 `goal`·`previous`까지(날짜 없음) |
-| runs[] (최대 14) | `ordinal`, `runKind`, `stageNumber`, `axis`, `distanceMeters`, `movingMs`, `gapPaceSecPerKm`, `cadenceAvgSpm`, `inRangeTimeRatio` 또는 `intervalFastAverageRatio`, `verdict`(PASSED\|FAILED\|NONE), `fatigueSignal`(유무·시작 offset 초), `checkIn`(통증 여부·부위·피로도), `perceivedExertion`, `heartRateDriftPercent`·`overloadMs`(워치 run만) |
+| runs[] (최대 14) | `ordinal`, `runKind`, `stageNumber`, `axis`, `distanceMeters`, `movingMs`, `gapPaceSecPerKm`, `cadenceAvgSpm`, `inRangeTimeRatio`, `verdict`(PASSED\|FAILED\|NONE), `fatigueSignal`(유무·시작 offset 초), `checkIn`(통증 여부·부위·피로도), `perceivedExertion`, `heartRateDriftPercent`·`overloadMs`(워치 run만) |
 | omittedRunCount | 줄에서 빠진 run 수 |
 | picks[] | `role`, `ordinal`, `feedbackInput`(010 `FeedbackInput`) |
 | hasWatchRuns | 워치를 찬 run 유무 |

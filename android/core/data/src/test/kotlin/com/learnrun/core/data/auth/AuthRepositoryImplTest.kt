@@ -831,7 +831,7 @@ class AuthRepositoryImplTest {
                 ),
         )
 
-    private fun completedRun(n: Int): RunDto = RunFixtures.fullIntervalRun(RunFixtures.runId(n)).toServerDto()
+    private fun completedRun(n: Int): RunDto = RunFixtures.fullRun(RunFixtures.runId(n)).toServerDto()
 
     private fun inProgressRun(n: Int): RunDto = RunFixtures.freshAssessmentRun(RunFixtures.runId(n)).toServerDto()
 

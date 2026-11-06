@@ -15,13 +15,12 @@ import java.time.ZoneId
 enum class RunSlotKind {
     MAINTENANCE,
     CHALLENGE,
-    INTERVAL,
 }
 
 /**
  * 004 data-model §2의 주간 안내. 빈도·축·기본 배치는 그 주 첫 평가 값으로 고정한다.
  * [recognizedRunIds]에는 같은 소속 주의 인정 기록만 추가하며 삭제하지 않는다.
- * 인터벌 자동 배치와 다음 회차 계산은 WeeklyPlanner가 맡는다.
+ * 다음 회차 계산은 WeeklyPlanner가 맡는다.
  */
 data class WeeklyRunGuide(
     val userId: Id,

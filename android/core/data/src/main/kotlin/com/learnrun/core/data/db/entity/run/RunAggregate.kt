@@ -30,15 +30,9 @@ data class RunAggregate(
     @Relation(parentColumn = "id", entityColumn = "run_id")
     val voiceLogs: List<RunVoiceLogEntity>,
     @Relation(parentColumn = "id", entityColumn = "run_id")
-    val intervals: List<RunIntervalEntity>,
-    @Relation(parentColumn = "id", entityColumn = "run_id")
     val calorieEstimate: RunCalorieEstimateEntity?,
     @Relation(parentColumn = "id", entityColumn = "run_id")
     val targetDistanceMeasurement: RunTargetDistanceMeasurementEntity?,
-    @Relation(parentColumn = "id", entityColumn = "run_id")
-    val intervalSummary: RunIntervalSummaryEntity?,
-    @Relation(parentColumn = "id", entityColumn = "run_id")
-    val intervalAdjustments: List<RunIntervalAdjustmentEntity>,
     @Relation(parentColumn = "id", entityColumn = "run_id")
     val fatigueEvaluation: RunFatigueEvaluationEntity?,
     @Relation(parentColumn = "id", entityColumn = "run_id")

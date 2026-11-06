@@ -51,19 +51,11 @@ class FatigueContextLoaderTest {
                     birthYear = 1986
                 }
             prepare(scenario)
-            // 하루 전 유지 달리기는 미통과, 2시간 전 인터벌은 체감 5. 직전 기록은 인터벌이고 직전 스테이지 달리기는 유지 달리기다.
-            val stage = FatigueScenarios.earlierRun(scenario.run, id(1), hoursBefore = 24, perceivedExertion = 2, passed = false)
-            val interval =
-                FatigueScenarios.earlierRun(
-                    scenario.run,
-                    id(2),
-                    hoursBefore = 2,
-                    kind = RunKind.INTERVAL,
-                    perceivedExertion = 5,
-                    passed = true,
-                )
-            assertTrue(runs.restore(stage) is DomainResult.Success)
-            assertTrue(runs.restore(interval) is DomainResult.Success)
+            // 하루 전 유지 달리기는 통과·체감 2, 2시간 전 유지 달리기는 미통과·체감 5. 직전 기록 값을 쓴다.
+            val older = FatigueScenarios.earlierRun(scenario.run, id(1), hoursBefore = 24, perceivedExertion = 2, passed = true)
+            val latest = FatigueScenarios.earlierRun(scenario.run, id(2), hoursBefore = 2, perceivedExertion = 5, passed = false)
+            assertTrue(runs.restore(older) is DomainResult.Success)
+            assertTrue(runs.restore(latest) is DomainResult.Success)
 
             val context = loader.load(scenario.run.id).getOrNull()!!
 

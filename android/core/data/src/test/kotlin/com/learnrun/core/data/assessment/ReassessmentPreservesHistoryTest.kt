@@ -105,7 +105,7 @@ class ReassessmentPreservesHistoryTest {
                     maintenanceGoal = Goal(Axis.DURATION, durationMs = 1_200_000),
                 )
             account.db.stageDao().upsertStage(stage8.toEntity())
-            val stageRun = RunFixtures.fullIntervalRun(RunFixtures.runId(7))
+            val stageRun = RunFixtures.fullRun(RunFixtures.runId(7))
             account.db.runDao().upsertAggregate(stageRun.toAggregate())
 
             val reRun = AssessmentFixtures.run(AssessmentFixtures.SHORT_STOP_10S.spec, 2, clock, account.userId)

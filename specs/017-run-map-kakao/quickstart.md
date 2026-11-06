@@ -65,14 +65,13 @@ Windows PowerShell에서는 `./gradlew` 대신 `.\gradlew.bat`를 쓴다. tracki
 | offline | 지도 준비 후 네트워크 차단·위치 입력 유지 | 타일이 없어도 경로·점 갱신. SDK가 오류를 내면 fallback에서 계속(FR-016) |
 | resumed run | checkpoint 뒤 프로세스 종료→006 이어 달리기 | 저장 점·상태 복원, APP_GAP 연결선 없음, 이후 점 추가(FR-017) |
 | 권한 회수·위치 off | 기록 중 OS 설정 변경 | 006 기록 중단·이유 안내, 위치 숨김. 지도 fallback이 기록을 재개하지 않음(FR-018) |
-| 인터벌 | 015 interval-run | WARMUP/FAST/RECOVERY/COOLDOWN 색과 gap 분리, 기존 코칭 유지 |
 | 2시간 simulation | 약 7,200점 후 1Hz 입력·지도 조작 | 1초 이상 멎음·1초 초과 조작 지연 0건(SC-002) |
 
 오류 전후 거리·시간은 같은 입력의 지도 없는 실행과 같아야 하고 코칭 누락·러닝 조작 실패는 0건이어야 한다. 수치 표시뿐 아니라 pause/resume/finish 호출과 이벤트도 비교한다. 일시정지 중 지도 때문에 거리나 경로를 임의로 늘리지 않는다.
 
 ## 4. 015 재현 시나리오와 ARM 수동 확인
 
-기존 자원은 `android/core/simulator/src/main/resources/scenarios/normal-run.json`, `gps-outage.json`, `interval-run.json`이다. 입력·재생은 core/simulator와 `android/app/src/debug/kotlin/com/learnrun/app/simulator/`의 SimulatorScreen·SimulatorInputBridge·SimulatorSession을 사용한다. RunSessionReader에 경로를 추가하는 대신 실제 엔진이 ActiveRunSessionHolder에 발행한 LiveRoute를 화면에 연결했는지 확인한다. RunDemo의 가짜 kilometerPaces는 실측 검증에 쓰지 않는다.
+기존 자원은 `android/core/simulator/src/main/resources/scenarios/normal-run.json`, `gps-outage.json`이다. 입력·재생은 core/simulator와 `android/app/src/debug/kotlin/com/learnrun/app/simulator/`의 SimulatorScreen·SimulatorInputBridge·SimulatorSession을 사용한다. RunSessionReader에 경로를 추가하는 대신 실제 엔진이 ActiveRunSessionHolder에 발행한 LiveRoute를 화면에 연결했는지 확인한다. RunDemo의 가짜 kilometerPaces는 실측 검증에 쓰지 않는다.
 
 1. normal-run의 seed·clock·코스·입력을 고정해 두 renderer와 지도 없는 실행을 비교한다.
 2. gps-outage로 신호 없음→LOST→회복을 재생한다. 열린 gap과 닫힌 gap 모두 연결선이 없어야 한다. 추가 weak 정확도 입력으로 주황 점·점선과 LOST를 구분한다.

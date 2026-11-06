@@ -15,7 +15,7 @@
 5. `1x`, `10x`, `60x` 중 배속을 고르고 **실행 시작**을 누른다. 시작 값을 바꾸면 시나리오 기대 결과와 비교하지 않는다는 안내가 표시된다.
 6. 재생 상태·가상 경과 시간과 **앱 러닝** 상태·거리를 확인한다. **일시정지**, **재개**, **중단**으로 실행을 조작한다.
 
-기본 시나리오는 정상 러닝(`normal-run`), 페이스 이탈(`pace-excursion`), 후반 피로(`late-fatigue`), GPS 공백(`gps-outage`), 워치 재연결(`watch-reconnect`), 인터벌(`interval-run`)이다. 원본 JSON은 [시나리오 리소스](../../android/core/simulator/src/main/resources/scenarios)에 있다.
+기본 시나리오는 정상 러닝(`normal-run`), 페이스 이탈(`pace-excursion`), 후반 피로(`late-fatigue`), GPS 공백(`gps-outage`), 워치 재연결(`watch-reconnect`)이다. 원본 JSON은 [시나리오 리소스](../../android/core/simulator/src/main/resources/scenarios)에 있다.
 
 시뮬레이터 재생 일시정지는 가상 시간 진행을 멈추는 조작이다. 앱의 러닝 일시정지 상태와 구분해서 본다. 샘플 목표로 실제 러닝을 시작하는 **LR 샘플 러닝**와도 별개의 도구다.
 

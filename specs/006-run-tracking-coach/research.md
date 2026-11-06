@@ -5,7 +5,7 @@
 ## 1. 화면이 꺼져도 도는 실행 단위
 
 - **Decision**: `LifecycleService`를 `foregroundServiceType="location"`으로 선언하고, 시작 버튼을 누른 직후(앱이 보이는 상태) `ServiceCompat.startForeground(..., FOREGROUND_SERVICE_TYPE_LOCATION)`으로 올린다. 권한은 `ACCESS_FINE_LOCATION`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`(API 34+), `POST_NOTIFICATIONS`(API 33+), `ACTIVITY_RECOGNITION`(API 29+), `WAKE_LOCK`. 달리는 동안 `PARTIAL_WAKE_LOCK`을 잡고 종료 때 놓는다. `onStartCommand`는 `START_NOT_STICKY`를 돌려준다. 백그라운드 위치(`ACCESS_BACKGROUND_LOCATION`)는 요청하지 않는다.
-- **Rationale**: 앱이 보일 때 시작한 위치 FGS는 사용 중 위치 권한만으로 화면 끔 상태에서도 위치를 받는다. Android 14+는 FGS 타입별 권한을 검사하고, 시스템이 백그라운드에서 다시 띄운 FGS에는 사용 중 위치 권한이 주어지지 않는다. 그래서 sticky 재시작에 기대지 않고 앱을 다시 열 때 이어 가는 흐름(FR-005)으로 맞췄다. wake lock은 1Hz 위치 콜백 사이에도 구간 타이머(007 ±2초), 메트로놈, 음성 큐가 밀리지 않게 하려는 것이다.
+- **Rationale**: 앱이 보일 때 시작한 위치 FGS는 사용 중 위치 권한만으로 화면 끔 상태에서도 위치를 받는다. Android 14+는 FGS 타입별 권한을 검사하고, 시스템이 백그라운드에서 다시 띄운 FGS에는 사용 중 위치 권한이 주어지지 않는다. 그래서 sticky 재시작에 기대지 않고 앱을 다시 열 때 이어 가는 흐름(FR-005)으로 맞췄다. wake lock은 1Hz 위치 콜백 사이에도 메트로놈, 음성 큐가 밀리지 않게 하려는 것이다.
 - **Alternatives considered**: WorkManager·AlarmManager 주기 작업은 1Hz 기록이 불가능하다. `:tracking` 별도 프로세스로 UI 크래시와 기록을 떼는 방식은 Room 다중 인스턴스 무효화와 IPC가 필요해 MVP에서는 제외한다. UI 크래시로 기록이 끊긴 사례가 현장 테스트에서 나오면 다시 검토한다. `health` FGS 타입은 걸음 센서 수신에 필요하지 않아 쓰지 않는다.
 
 진행 중 알림은 `IMPORTANCE_LOW` 채널 "러닝 기록"에 띄운다. 경과 시간은 `setUsesChronometer`로 시스템이 그리고, 거리는 중간 저장 때(10초) 갱신한다. 일시정지·재개는 알림 action으로 바로 처리한다. 알림에는 "종료" action도 두지만 누르면 바로 끝내지 않고 달리기 화면을 열어 길게 누르기로 끝내게 한다(FR-001의 종료 조작, FR-003의 실수 방지). 알림 권한이 없으면 서비스는 그대로 돌고 알림만 숨는다. 이 경우 시작 때 한 번 알린다.
@@ -15,7 +15,7 @@ Play Console의 위치 FGS 사용 신고(용도 설명·영상)는 출시 체크
 ## 2. 위치 수집
 
 - **Decision**: `FusedLocationProviderClient.requestLocationUpdates`에 `LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000L).setMinUpdateIntervalMillis(1000L).setMaxUpdateDelayMillis(0).setWaitForAccurateLocation(false)`를 쓴다. 콜백은 서비스 전용 `HandlerThread` looper에서 받는다. `LocationAvailability` 콜백과 `PROVIDERS_CHANGED_ACTION`으로 위치 서비스 꺼짐을 감지한다.
-- **Rationale**: 1초 간격이어야 1km 구간 경계, 자동 일시정지 5초·3초, 007 구간 판정을 초 단위로 맞출 수 있다. 실시간 코칭이라 배치 전달은 쓰지 않는다. Galaxy·Pixel 모두 GMS가 있어 FLP의 Doppler 속도(`Location.speed`)와 정확도 추정을 그대로 쓸 수 있다.
+- **Rationale**: 1초 간격이어야 1km 구간 경계, 자동 일시정지 5초·3초 판정을 초 단위로 맞출 수 있다. 실시간 코칭이라 배치 전달은 쓰지 않는다. Galaxy·Pixel 모두 GMS가 있어 FLP의 Doppler 속도(`Location.speed`)와 정확도 추정을 그대로 쓸 수 있다.
 - **Alternatives considered**: `LocationManager.GPS_PROVIDER` 직접 사용은 Play services 의존이 없지만 실내·도심 초기 fix가 느리고 속도 정확도 처리를 직접 해야 한다. GMS 없는 기기는 001 범위 밖이다. 2초 이상 간격은 배터리에 유리하지만 자동 일시정지·구간 경계 오차가 커져 제외했다.
 
 `FusedLocationSource`는 005가 시작 화면에서 날씨용 현재 위치를 얻을 때도 같이 쓰므로 `core/data/location`에 두고, looper는 호출하는 쪽이 넘긴다.
@@ -54,12 +54,12 @@ Play Console의 위치 FGS 사용 신고(용도 설명·영상)는 출시 체크
 | 처음 1km | 거리 1km 전, FAST 확정 시 "처음 1km는 참아요". 008 과강도 신호가 있으면 같은 자리에 "처음부터 너무 빨라요, 늦춰요" | FR-019. 008 요청을 006이 처음 1km 문구로 바꿔 한 번만 말한다([voice-guidance.md](contracts/voice-guidance.md)). |
 | 빠름 | FAST 10초 확정 | spec 초안 그대로 |
 | 범위 안 | 범위 밖 → IN_RANGE 10초 확정 | spec 초안 그대로 |
-| 흔들림 | 최근 60초 안 10초 평균 페이스의 최댓값−최솟값 ≥ 목표 범위 폭 → "페이스를 고르게 가요" | spec 초안. 008의 "호흡을 고르고 가요"와 다른 문구. 인터벌에서는 끈다(구간 전환 자체가 흔들림이라서). |
+| 흔들림 | 최근 60초 안 10초 평균 페이스의 최댓값−최솟값 ≥ 목표 범위 폭 → "페이스를 고르게 가요" | spec 초안. 008의 "호흡을 고르고 가요"와 다른 문구. |
 | 같은 문구 간격 | phraseKey별 60초 | spec 초안 |
 | 느림 | 게이지만 "느림" 표시, 음성 없음 | spec FR-018(2026-10-20 clarify). 느림 문구는 만들지 않는다. |
 | 목표 달성 뒤 | `goalCompletedAt`이 생기면 페이스 상태 안내(`pace.*`)와 1km 구간 안내(`split.km`)를 더 만들지 않는다. 008 안내·배터리·위치 상실 알림은 그대로 | spec FR-025(2026-10-20 clarify) |
 
-측정(003)과 워밍업·쿨다운(007)처럼 목표 페이스가 없으면 페이스 안내를 하지 않는다(FR-010).
+측정(003)처럼 목표 페이스가 없으면 페이스 안내를 하지 않는다(FR-010).
 
 ## 7. 자동 일시정지·멈춤 감지 (FR-029~032, 003 FR-006)
 
@@ -72,7 +72,7 @@ Play Console의 위치 FGS 사용 신고(용도 설명·영상)는 출시 체크
   - 일시정지 30분 → "러닝을 끝낼까요?" 알림 한 번(FR-032).
   - 그 뒤 30분(일시정지 총 60분) 동안 재개·종료·알림 응답이 없으면 자동 종료한다. `endedAt`은 마지막 일시정지 시작 시각으로 두고 그 일시정지는 `pauses`에 넣지 않아 방치 시간이 경과 시간에 들어가지 않게 한다(FR-032, 2026-10-20 clarify). 화면이 꺼져 있어도 서비스 타이머로 판단한다.
   - **확인 필요(후속: 001)**: 001 `TrackingEndReason`에 방치 자동 종료에 맞는 값이 없다. 001에 `PAUSE_TIMEOUT` 추가를 요청하고, 001 개정 전까지는 `USER`로 남긴다. 006 내부 `FinishReason`은 `PAUSE_TIMEOUT`으로 구분한다.
-- **Rationale**: 1.5km/h(0.42m/s)는 정지 상태 GPS 속도 잡음과 비슷한 크기라 속도만으로는 신호 대기를 놓칠 수 있다. 걸음 수를 보조로 쓰면 걷기는 멈춤으로 보지 않는다는 003·007 요구도 지킨다. 같은 감지기를 008·009가 읽는 "멈춘 구간"의 원본으로 써서 기준을 하나로 둔다.
+- **Rationale**: 1.5km/h(0.42m/s)는 정지 상태 GPS 속도 잡음과 비슷한 크기라 속도만으로는 신호 대기를 놓칠 수 있다. 걸음 수를 보조로 쓰면 걷기는 멈춤으로 보지 않는다는 003 요구도 지킨다. 같은 감지기를 008·009가 읽는 "멈춘 구간"의 원본으로 써서 기준을 하나로 둔다.
 - **연결 시점**: `MotionDetector`와 엔진 연결(멈춤 플래그, `STOPPED_EXCLUDED` 구간, 멈춤 지속 시간을 `EngineTick`으로 정책에 전달)은 MVP인 US1에 둔다. FR-038 연속 구간과 003 20초 멈춤이 이 값에 기대기 때문이다. US5는 자동 일시정지 켜짐일 때 멈춤을 `Pause(AUTO)`로 바꾸는 처리와 신호음·방치 알림만 더한다.
 - **Alternatives considered**: Activity Recognition API(`STILL` 전환)는 지연이 수십 초라 5초 기준에 못 맞춘다. 가속도 직접 분석은 배터리와 주머니·팔 위치별 튜닝 비용이 크다.
 
@@ -80,7 +80,7 @@ Play Console의 위치 FGS 사용 신고(용도 설명·영상)는 출시 체크
 
 ## 8. 연속 이동과 완료 (FR-038·FR-039)
 
-- **Decision**: `ContinuousMovingTracker`는 수동 일시정지, 자동 일시정지, `STOPPED_EXCLUDED`, `APP_GAP`(13절)에서 현재 연속 구간을 끝낸다. `maxContinuousMovingMs`는 시간 축(`DURATION`) 기록 유지·도전에서만 저장하고 다른 축·측정·인터벌은 null이다. 목표 시간 이상이 되는 순간 `durationGoalAchieved=true`를 고정하고 이후 휴식으로 되돌리지 않는다. `CompletionEvaluator`는 시간 축은 `durationGoalAchieved`, 거리·기록 줄이기는 `distanceMeters ≥ 목표 거리`로 완료를 정한다. 인터벌은 007 `IntervalPolicy`, 측정은 003이 정한다.
+- **Decision**: `ContinuousMovingTracker`는 수동 일시정지, 자동 일시정지, `STOPPED_EXCLUDED`, `APP_GAP`(13절)에서 현재 연속 구간을 끝낸다. `maxContinuousMovingMs`는 시간 축(`DURATION`) 기록 유지·도전에서만 저장하고 다른 축·측정은 null이다. 목표 시간 이상이 되는 순간 `durationGoalAchieved=true`를 고정하고 이후 휴식으로 되돌리지 않는다. `CompletionEvaluator`는 시간 축은 `durationGoalAchieved`, 거리·기록 줄이기는 `distanceMeters ≥ 목표 거리`로 완료를 정한다. 측정은 003이 정한다.
 - **Rationale**: spec 예시(10분·5분 휴식·10분 = 최대 10분)를 그대로 재현한다. `SIGNAL_LOST`는 사용자가 멈춘 게 아니므로 연속 구간을 끊지 않는다. `APP_GAP`은 일반 러닝에서 연속 구간을 끊는다. 첫 측정·재측정의 20초 이하 공백은 연속을 끊지 않고 이어 세지만 공백 시간 자체는 버틴 시간에 더하지 않는다(spec Edge Case).
 - **Alternatives considered**: 누적 이동 시간으로 완료를 보는 방식은 FR-039가 명시적으로 막는다.
 
@@ -105,12 +105,11 @@ Play Console의 위치 FGS 사용 신고(용도 설명·영상)는 출시 체크
 ## 11. 음성 안내 (FR-016~024)
 
 - **Decision**: `TextToSpeech`를 서비스 시작 때 초기화하고 한국어(`Locale.KOREAN`) 가능 여부를 확인한다. 발화마다 `AudioFocusRequest(AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)`와 `AudioAttributes(USAGE_ASSISTANCE_NAVIGATION_GUIDANCE, CONTENT_TYPE_SPEECH)`를 쓰고 `UtteranceProgressListener.onDone`에서 포커스를 놓는다. 큐는 우선순위 순서로 한 번에 하나만 재생한다.
-  - 우선순위: 안전·종료(측정 자동 종료, 위치 잃음) > 007 구간 전환 > 008 상태 안내 > 006 페이스·구간·목표 안내 > 맞바람·배터리
-  - 높은 우선순위 중 007 구간 전환만 재생 중인 낮은 우선순위 발화를 끊는다(±2초 요구). 나머지는 기다린다.
+  - 우선순위: 안전·종료(측정 자동 종료, 위치 잃음) > 008 상태 안내 > 006 페이스·구간·목표 안내 > 맞바람·배터리
   - 밀린 요청은 종류별로 다르게 처리한다(FR-020, 2026-10-20 clarify). 버린 요청은 로그에 남기지 않는다.
     - 페이스 상태 안내(`pace.*`): 7초 넘게 기다렸거나 재생 직전 다시 확인한 페이스 상태가 요청 때와 다르면 버린다(`EXPIRED`, `STALE`).
     - 1km 구간 안내(`split.km`): 버리지 않는다. 재생 직전에 남은 시간(또는 거리)으로 문장을 다시 만든다.
-    - 007 구간 전환(`interval.*`)·008 안내(`fatigue.*`, `metronome.cadence_drop`): 006의 7초·재확인 기준으로 버리지 않는다. 요청한 쪽이 보낸 `expiresAfterMs`만 따른다(008은 신호 판정 뒤 10초, 008 FR-018).
+    - 008 안내(`fatigue.*`, `metronome.cadence_drop`): 006의 7초·재확인 기준으로 버리지 않는다. 요청한 쪽이 보낸 `expiresAfterMs`만 따른다(008은 신호 판정 뒤 10초, 008 FR-018).
     - 그 밖의 안내(안전·종료, 목표 달성, 맞바람, 배터리, 케이던스): 10초.
   - `AudioManager.mode`가 `MODE_IN_CALL`·`MODE_IN_COMMUNICATION`이거나 포커스 요청이 실패하면 건너뛴다(FR-023). 통화가 끝나면 다음 요청부터 자연스럽게 재생된다. `READ_PHONE_STATE`는 요청하지 않는다.
   - 출력 장치는 `AudioManager.getDevices(GET_DEVICES_OUTPUTS)`로 유선·BT A2DP·BLE·USB 헤드셋 여부를 본다. 없으면 스피커로 재생한다(spec 초안). 달리는 중 이어폰이 끊겨도(`ACTION_AUDIO_BECOMING_NOISY`, BT 연결 해제) 안내를 멈추지 않고 다음 발화부터 휴대폰 스피커로 이어서 재생한다. 다시 연결되면 시스템 경로를 따라 이어폰으로 돌아간다(FR-022, 2026-10-20 clarify). 재생 중인 문장은 끊지 않는다.
@@ -131,18 +130,18 @@ Play Console의 위치 FGS 사용 신고(용도 설명·영상)는 출시 체크
 
 ## 13. 중간 저장과 이어 달리기 (FR-005·FR-037, SC-007)
 
-- **Decision**: `RunCheckpointWriter`가 10초마다 지난 저장 뒤 추가된 경로 점·케이던스·심박·일시정지·구간·음성 로그와 `run_sessions` 상태(누적 시간, 연속 구간, 페이스 코치 상태, 007 구간 위치, 메트로놈)를 한 Room 트랜잭션으로 쓴다. 일시정지·종료·구간 전환 같은 사건 때도 즉시 저장한다. runId는 시작 때 001 `RunRepository.start`가 발급한 값을 계속 쓴다.
+- **Decision**: `RunCheckpointWriter`가 10초마다 지난 저장 뒤 추가된 경로 점·케이던스·심박·일시정지·구간·음성 로그와 `run_sessions` 상태(누적 시간, 연속 구간, 페이스 코치 상태, 메트로놈)를 한 Room 트랜잭션으로 쓴다. 일시정지·종료·구간 전환 같은 사건 때도 즉시 저장한다. runId는 시작 때 001 `RunRepository.start`가 발급한 값을 계속 쓴다.
 - **복구**: 앱 실행 시 `run_sessions`에 `RUNNING`/`PAUSED`인데 서비스가 없으면 복구 화면을 띄운다.
   - 공백 = 지금 − 마지막 저장(같은 boot면 elapsedRealtime, 아니면 wall clock)
   - 위치 권한이 없으면 묻지 않고 마지막 저장 지점에서 종료, `trackingEndReason=PERMISSION_REVOKED`. 권한 회수는 OS가 프로세스를 죽이므로 이 경로로 감지된다.
   - 측정(003): 공백 ≤ 20초이면 "이어서 달릴까요?" → 이어 가면 공백은 `APP_GAP` 구간으로 남기고 이동 시간·거리에 넣지 않는다. 연속 구간은 끊지 않고 이어 세지만 공백 시간은 버틴 시간에 더하지 않는다. 20초 초과면 묻지 않고 마지막 저장 지점에서 끝내고 `trackingEndReason=APP_EXIT`, 유효성은 003 FR-009로 판정한다.
-  - 일반·인터벌: 공백 길이와 관계없이 묻는다. 이어 가면 공백은 `APP_GAP` 구간으로 남기고 이동 시간·연속 구간에서 뺀다(연속 구간은 새로 센다). 이어 가지 않으면 마지막 저장 지점에서 종료, `APP_EXIT`.
+  - 일반: 공백 길이와 관계없이 묻는다. 이어 가면 공백은 `APP_GAP` 구간으로 남기고 이동 시간·연속 구간에서 뺀다(연속 구간은 새로 센다). 이어 가지 않으면 마지막 저장 지점에서 종료, `APP_EXIT`.
   - 24시간 안에 답이 없으면 다음 실행 때 묻지 않고 `APP_EXIT`로 닫는다.
   - `FINISHING`으로 남은 행(종료 저장 실패, FR-004)은 묻지 않고 종료 확정을 다시 한다. 서비스가 살아 있는 동안에는 엔진이 백오프로 재시도한다. outbox mutation id는 runId·revision으로 정해 재시도해도 1건이다.
 - **Rationale**: 10초마다 추가분만 쓰면 1시간 360회, 회당 수십 행이라 Room 부담이 작다. 종료 때 한 번만 outbox에 tracking 전체를 올려 달리는 중 네트워크를 쓰지 않는다.
 - **Alternatives considered**: 매 점 즉시 저장은 쓰기 횟수가 10배다. 30초 간격은 SC-007(10초)을 못 지킨다. 진행 중 tracking을 주기적으로 서버에 올리는 방식은 배터리와 데이터를 쓰고 다중 기기 복원 요구도 없다.
 
-시작 버튼 처리 순서는 `StageRepository.prepareStart` → `RunStartWriter`(`RunRepository.start`의 runId·시작 조건·outbox와 `RunPolicy.initialRecord`가 돌려준 보충값을 `core/data` 안 한 트랜잭션으로) → FGS 시작이다. 007은 `initialRecord`로 계획 `intervals`·`intervalSummary`를 같이 저장한다. 시작 버튼을 `RunSessionController.start`에 잇는 일은 005가 한다. FGS 시작이 예외로 실패하면 같은 run을 `trackingEndReason=START_FAILED`, 거리 0으로 닫는다. 011·012는 이 사유의 run을 목록·연속 기록에서 뺀다([run-record-output.md](contracts/run-record-output.md)).
+시작 버튼 처리 순서는 `StageRepository.prepareStart` → `RunStartWriter`(`RunRepository.start`의 runId·시작 조건·outbox와 `RunPolicy.initialRecord`가 돌려준 보충값을 `core/data` 안 한 트랜잭션으로) → FGS 시작이다. 시작 버튼을 `RunSessionController.start`에 잇는 일은 005가 한다. FGS 시작이 예외로 실패하면 같은 run을 `trackingEndReason=START_FAILED`, 거리 0으로 닫는다. 011·012는 이 사유의 run을 목록·연속 기록에서 뺀다([run-record-output.md](contracts/run-record-output.md)).
 
 ## 14. 권한 회수·위치 꺼짐·배터리 (FR-008·FR-009)
 
@@ -157,8 +156,8 @@ Play Console의 위치 FGS 사용 신고(용도 설명·영상)는 출시 체크
 
 ## 16. 상태 공유 방식
 
-- **Decision**: `ActiveRunSessionHolder`(@Singleton)가 `StateFlow<RunSessionSnapshot>`, `SharedFlow<RunEvent>`, 1Hz `SharedFlow<RunSample>`을 갖고, 서비스의 `RunEngine`이 1초마다 갱신한다. 화면·007·008·013은 이 창구만 구독한다. 008은 `samples`를 받아 자기 쪽 어댑터에서 5초로 묶는다. 명령은 `RunSessionController`(suspend)로 받는다. 반대 방향으로 008은 `SharedFlow<FatigueSignal>`을 공개하고 엔진이 구독해 `RunPolicy.onExternalSignal`로 넘긴다.
-- **Rationale**: 같은 프로세스 안에서 Flow를 바로 쓰면 바인딩 수명 관리가 필요 없다. 007·008은 `core/domain` 인터페이스만 보므로 fake로 단위 테스트할 수 있다.
+- **Decision**: `ActiveRunSessionHolder`(@Singleton)가 `StateFlow<RunSessionSnapshot>`, `SharedFlow<RunEvent>`, 1Hz `SharedFlow<RunSample>`을 갖고, 서비스의 `RunEngine`이 1초마다 갱신한다. 화면·008·013은 이 창구만 구독한다. 008은 `samples`를 받아 자기 쪽 어댑터에서 5초로 묶는다. 명령은 `RunSessionController`(suspend)로 받는다. 반대 방향으로 008은 `SharedFlow<FatigueSignal>`을 공개하고 엔진이 구독해 `RunPolicy.onExternalSignal`로 넘긴다.
+- **Rationale**: 같은 프로세스 안에서 Flow를 바로 쓰면 바인딩 수명 관리가 필요 없다. 008은 `core/domain` 인터페이스만 보므로 fake로 단위 테스트할 수 있다.
 - **Alternatives considered**: bound service + Messenger는 같은 프로세스에선 이점이 없다. Room을 1초마다 관찰하는 방식은 쓰기 부하가 크다.
 
 ## 17. 남은 초안 값

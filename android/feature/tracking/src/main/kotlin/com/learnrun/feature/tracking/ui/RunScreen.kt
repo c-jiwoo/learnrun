@@ -63,8 +63,6 @@ import com.learnrun.core.designsystem.component.RunMapDot
 import com.learnrun.core.designsystem.component.RunMapRoute
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.assessment.model.AssessmentHudState
-import com.learnrun.core.domain.interval.IntervalView
-import com.learnrun.core.domain.interval.SegmentKind
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.PauseKind
@@ -175,7 +173,7 @@ fun RunRoute(
 /**
  * 달리기 화면(FR-002·FR-003, T047). 위쪽에 지도, 그 아래 카드에 남은 시간 또는 남은 거리를 가장 크게 보여 준다.
  * 코칭 음소거·메트로놈·일시정지·종료는 아래 조작 독에 있고, 종료는 1.5초 길게 눌러야 한다. 목표 전이면 한 번 더 묻는다.
- * 지도 아래 손잡이를 누르거나 당기면 지도를 펼친다. 정책 화면 값(007 구간 등)은 [policySlot]으로 그린다.
+ * 지도 아래 손잡이를 누르거나 당기면 지도를 펼친다. 정책 화면 값은 [policySlot]으로 그린다.
  *
  * snapshot에 아직 없는 연속 구간·멈춘 시간 등은 [extras]로 받고, null이면 [RunDemo] 값을 쓴다.
  * 코칭 음소거는 이번 달리기 동안만 화면에 두는 상태이고, 바뀔 때 [onCoachingMutedChange]를 부른다.
@@ -226,7 +224,7 @@ fun RunScreen(
             val view =
                 when {
                     state.locationLost -> RunView.LOST
-                    snapshot.goalCompleted && !goalSeen && snapshot.kind != RunKind.INTERVAL -> RunView.GOAL
+                    snapshot.goalCompleted && !goalSeen -> RunView.GOAL
                     panel == RunPanel.END_CONFIRM -> RunView.END
                     panel == RunPanel.MAP -> RunView.MAP
                     else -> RunView.LIVE
@@ -375,9 +373,8 @@ internal enum class RunView {
 }
 
 // 목표가 있는 달리기에서 아직 목표를 채우지 않았으면 끝내기 전에 한 번 더 묻는다(006 FR-040).
-// 첫 측정·재측정도 실수로 측정을 날리지 않게 묻는다. 인터벌은 007의 종료 규칙을 따라 묻지 않는다.
-internal fun needsEndConfirm(snapshot: RunSessionSnapshot): Boolean =
-    snapshot.kind != RunKind.INTERVAL && snapshot.remaining != null && !snapshot.goalCompleted
+// 첫 측정·재측정도 실수로 측정을 날리지 않게 묻는다.
+internal fun needsEndConfirm(snapshot: RunSessionSnapshot): Boolean = snapshot.remaining != null && !snapshot.goalCompleted
 
 @Composable
 private fun RunBody(
@@ -438,10 +435,10 @@ private fun RunBody(
             MapHandle(onExpandMap, Modifier.align(Alignment.TopCenter).padding(top = sizes.runMap - sizes.touchTarget))
             if (view == RunView.LIVE) {
                 VoiceOverlay(
-                    line = voiceLineOf(state, snapshot, coachingMuted, values),
+                    line = voiceLineOf(state, snapshot, coachingMuted),
                     modifier =
                         Modifier
-                            .align(if (snapshot.policyView is IntervalView) Alignment.TopStart else Alignment.TopEnd)
+                            .align(Alignment.TopEnd)
                             .padding(
                                 top = sizes.runMap - sizes.touchTarget - spacing.xs,
                                 start = spacing.screenHorizontal,
@@ -485,7 +482,7 @@ private fun MapHandle(
     )
 }
 
-/** 달리는 중·멈춤 카드. 인터벌이면 남은 시간 카드 대신 [policySlot]의 구간 카드를 쓴다. */
+/** 달리는 중·멈춤 카드. 정책 화면 값이 있으면 [policySlot]을 위에 둔다. */
 @Composable
 private fun LiveCards(
     state: RunUiState,
@@ -495,22 +492,17 @@ private fun LiveCards(
     policySlot: @Composable (PolicyView) -> Unit,
     gaugeSlot: @Composable (RunSessionSnapshot) -> Unit,
 ) {
-    val interval = snapshot.policyView is IntervalView
     val paused = snapshot.state == RunSessionState.PAUSED
-    if (paused && !interval) {
+    if (paused) {
         PausedCard(snapshot, streak, values)
         PausedNotice(snapshot, streak, values)
         StatsCard(pausedStats(snapshot))
         return
     }
     snapshot.policyView?.let { policySlot(it) }
-    if (!interval) RemainingCard(snapshot, streak)
-    if (!paused) PaceCard(snapshot, gaugeSlot)
-    if (interval) {
-        StatsCard(intervalStats(snapshot), header = { NextSegment(values) })
-    } else {
-        StatsCard(liveStats(snapshot, streak, cadenceLow = state.metronomeSuggested))
-    }
+    RemainingCard(snapshot, streak)
+    PaceCard(snapshot, gaugeSlot)
+    StatsCard(liveStats(snapshot, streak, cadenceLow = state.metronomeSuggested))
 }
 
 /** 지금까지 달린 경로와 지금 위치. 점 색과 말풍선으로 달리는 중·멈춤·GPS 약함·목표 달성을 구분한다. */
@@ -542,11 +534,6 @@ private fun RunMapHeader(
 
             dot == RunMapDot.LOST -> {
                 stringResource(R.string.run_map_lost, moving)
-            }
-
-            snapshot.policyView is IntervalView -> {
-                val interval = snapshot.policyView as IntervalView
-                stringResource(R.string.run_map_interval, interval.label, interval.index, interval.total)
             }
 
             else -> {
@@ -582,7 +569,6 @@ internal fun streakOf(
     snapshot: RunSessionSnapshot,
     values: RunExtras,
 ): Streak? {
-    if (snapshot.kind == RunKind.INTERVAL) return null
     val remaining = snapshot.remaining as? Remaining.Time ?: return null
     val goal = snapshot.continuousGoalMs ?: values.streakGoalMs
     // 엔진이 지금 연속 구간 값을 주면 그대로 쓴다. 없으면 시간 축 남은 시간(지금 연속 구간 기준)을 목표에서 빼 구한다.
@@ -702,7 +688,6 @@ private fun PaceCard(
             PaceState.FAST -> colors.paceFast.text
             null -> if (snapshot.currentPaceSecPerKm == null) colors.paused else colors.textPrimary
         }
-    val fastTarget = (snapshot.policyView as? IntervalView)?.kind == SegmentKind.FAST
     val border =
         if (off != null) {
             Modifier.border(LearnRunTheme.sizes.selectionBorder, off.background, LearnRunTheme.shapes.card)
@@ -747,13 +732,13 @@ private fun PaceCard(
                         Text(text = gap, color = off.text, style = typography.label)
                     } else {
                         Text(
-                            text = stringResource(if (fastTarget) R.string.run_pace_interval_target else R.string.run_pace_target),
+                            text = stringResource(R.string.run_pace_target),
                             color = colors.textSecondary,
                             style = typography.micro,
                         )
                         Text(
                             text = paceRangeText(target),
-                            color = if (fastTarget) colors.accentText else colors.primaryText,
+                            color = colors.primaryText,
                             style = typography.numberSmall,
                         )
                     }
@@ -845,18 +830,6 @@ private fun heartRate(snapshot: RunSessionSnapshot): Stat {
     }
 }
 
-/** 인터벌 보조 지표: 평균 페이스·거리·케이던스. 워치를 차면 심박을 더한다. */
-@Composable
-private fun intervalStats(snapshot: RunSessionSnapshot): List<Stat> {
-    val unit = stringResource(R.string.run_distance_unit)
-    return buildList {
-        add(Stat(stringResource(R.string.run_average_pace), paceText(snapshot.averagePaceSecPerKm), RunScreenTags.AVERAGE_PACE))
-        add(Stat(stringResource(R.string.run_distance), "${km(snapshot.distanceMeters)} $unit", RunScreenTags.DISTANCE, unit))
-        add(Stat(stringResource(R.string.run_cadence_spm), snapshot.cadenceSpm?.roundToLong()?.toString(), RunScreenTags.CADENCE))
-        if (snapshot.heartRateBpm != null) add(heartRate(snapshot))
-    }
-}
-
 /** 멈춘 동안 보조 지표: 거리·평균 페이스·경과 시간. */
 @Composable
 private fun pausedStats(snapshot: RunSessionSnapshot): List<Stat> {
@@ -868,24 +841,11 @@ private fun pausedStats(snapshot: RunSessionSnapshot): List<Stat> {
     )
 }
 
-/** 보조 지표 카드. 3칸씩 줄을 바꾼다. [header]가 있으면 지표 위에 두고 선으로 나눈다. */
+/** 보조 지표 카드. 3칸씩 줄을 바꾼다. */
 @Composable
-internal fun StatsCard(
-    stats: List<Stat>,
-    header: (@Composable () -> Unit)? = null,
-) {
+internal fun StatsCard(stats: List<Stat>) {
     val spacing = LearnRunTheme.spacing
     LearnRunCard(modifier = Modifier.fillMaxWidth(), contentPadding = runCardPadding()) {
-        if (header != null) {
-            header()
-            Box(
-                Modifier
-                    .padding(top = spacing.sm, bottom = spacing.xs)
-                    .fillMaxWidth()
-                    .height(LearnRunTheme.sizes.selectionBorder / 2)
-                    .background(LearnRunTheme.colors.line),
-            )
-        }
         Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
             stats.chunked(STATS_PER_ROW).forEach { row ->
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
@@ -934,29 +894,6 @@ private fun StatCell(
     }
 }
 
-/** 인터벌 다음 구간 한 줄. 왼쪽 구간 색 칸, 가운데 구간 이름, 오른쪽 상한. */
-@Composable
-private fun NextSegment(values: RunExtras) {
-    val colors = LearnRunTheme.colors
-    val typography = LearnRunTheme.typography
-    val spacing = LearnRunTheme.spacing
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
-        Box(
-            Modifier
-                .padding(bottom = spacing.xxs)
-                .background(colors.intervalEasyDone, LearnRunTheme.shapes.checkbox)
-                .padding(bottom = spacing.xxs)
-                .background(colors.intervalEasyTodo, LearnRunTheme.shapes.checkbox)
-                .padding(LearnRunTheme.sizes.intervalSwatch / 2),
-        )
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
-            Text(text = stringResource(R.string.run_next_segment), color = colors.textSecondary, style = typography.micro)
-            Text(text = values.nextSegment, color = colors.textPrimary, style = typography.label, maxLines = 1)
-        }
-        Text(text = values.nextSegmentLimit, color = colors.textSecondary, style = typography.micro)
-    }
-}
-
 /** 마지막 음성 안내. 말풍선 글과 왼쪽 동그라미 색·아이콘. */
 private class VoiceLine(
     val text: String,
@@ -966,7 +903,7 @@ private class VoiceLine(
 )
 
 /**
- * 지도 위에 띄울 마지막 음성 안내. 코칭을 끈 직후, 케이던스 하락(008 요청), 인터벌 구간 시작, 빠름 순서로 고른다.
+ * 지도 위에 띄울 마지막 음성 안내. 코칭을 끈 직후, 케이던스 하락(008 요청), 빠름 순서로 고른다.
  * 느림은 음성이 없으니(FR-018) 말풍선도 없다. 멈춤·GPS 약함 동안은 띄우지 않는다.
  */
 @Composable
@@ -974,11 +911,9 @@ private fun voiceLineOf(
     state: RunUiState,
     snapshot: RunSessionSnapshot,
     coachingMuted: Boolean,
-    values: RunExtras,
 ): VoiceLine? {
     val colors = LearnRunTheme.colors
     if (snapshot.state != RunSessionState.RUNNING || snapshot.signalLost) return null
-    val interval = snapshot.policyView as? IntervalView
     return when {
         coachingMuted -> {
             VoiceLine(stringResource(R.string.run_voice_muted), DesignR.drawable.ic_lucide_volume_x, colors.danger.end, RunScreenTags.VOICE)
@@ -987,17 +922,7 @@ private fun voiceLineOf(
         state.metronomeSuggested -> {
             // 메트로놈이 꺼져 있으면 켜 보라고, 켜져 있으면 박자에 맞추라고 한다. 켜기는 조작 독 메트로놈 키로 한다.
             val text = stringResource(if (snapshot.metronome.enabled) R.string.run_voice_cadence else R.string.metronome_suggestion)
-            VoiceLine(text, DesignR.drawable.ic_lucide_volume_1, colors.intervalFast, RunScreenTags.METRONOME_SUGGESTION)
-        }
-
-        interval != null -> {
-            val minutes = values.segmentMinutes[interval.kind] ?: return null
-            VoiceLine(
-                stringResource(R.string.run_voice_interval, interval.label, minutes),
-                DesignR.drawable.ic_lucide_volume_1,
-                colors.intervalFast,
-                RunScreenTags.VOICE,
-            )
+            VoiceLine(text, DesignR.drawable.ic_lucide_volume_1, colors.primary.end, RunScreenTags.METRONOME_SUGGESTION)
         }
 
         snapshot.paceState == PaceState.FAST -> {

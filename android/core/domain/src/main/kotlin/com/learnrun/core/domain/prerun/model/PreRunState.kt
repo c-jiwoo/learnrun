@@ -2,7 +2,6 @@ package com.learnrun.core.domain.prerun.model
 
 import com.learnrun.core.domain.assessment.model.AssessmentPlan
 import com.learnrun.core.domain.common.DomainError
-import com.learnrun.core.domain.interval.IntervalPlan
 import com.learnrun.core.domain.model.PhonePosition
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.prerun.PainArea
@@ -68,8 +67,7 @@ sealed interface PreRunPrimaryAction {
 
 /**
  * `ObservePreRunState`가 내는 시작 화면 상태(data-model §2). 저장하지 않는다.
- * [todayPlan]·[selection]·[resolvedTarget]·[weekOrdinal]은 STAGE에서만, [assessmentPlan]은 ASSESSMENT에서만,
- * [intervalPlan]은 선택 종류가 INTERVAL일 때만 있다.
+ * [todayPlan]·[selection]·[resolvedTarget]·[weekOrdinal]은 STAGE에서만, [assessmentPlan]은 ASSESSMENT에서만 있다.
  */
 data class PreRunState(
     val screenMode: PreRunScreenMode,
@@ -79,7 +77,6 @@ data class PreRunState(
     val resolvedTarget: ResolvedRunTarget? = null,
     val weekOrdinal: Int? = null,
     val assessmentPlan: AssessmentPlan? = null,
-    val intervalPlan: IntervalPlan? = null,
     val checkIn: PreRunCheckIn = PreRunCheckIn.EMPTY,
     val runModeOptions: List<RunModeOption> = emptyList(),
     val runModeSummary: RunModeSummary? = null,

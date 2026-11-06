@@ -2,7 +2,7 @@ package com.learnrun.core.simulator.scenario
 
 /** 버전 관리하는 기본 시나리오(resources/scenarios). 앱과 JVM이 같은 파일을 같은 parser로 읽는다. */
 object ScenarioResources {
-    val NAMES = listOf("normal-run", "pace-excursion", "interval-run", "late-fatigue", "gps-outage", "watch-reconnect")
+    val NAMES = listOf("normal-run", "pace-excursion", "late-fatigue", "gps-outage", "watch-reconnect")
 
     /** 기본 6종 집계(SC-001·SC-010)에 넣지 않는 시나리오. first-assessment는 반영 모드로 첫 측정 흐름을 보는 용도다(T106). */
     val EXTRA = listOf("first-assessment")

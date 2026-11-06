@@ -46,9 +46,8 @@ class WatchPrepValidationTest {
     }
 
     @Test
-    fun `휴대폰+워치 방식이나 인터벌 종류는 WATCH 준비로 받지 않는다`() {
+    fun `휴대폰+워치 방식은 WATCH 준비로 받지 않는다`() {
         assertEquals(ValidationCodes.NOT_ALLOWED to "request.start.mode", failureCode(envelope(WatchScenarios.phoneWatchPrep()).validate()))
-        assertEquals(ValidationCodes.NOT_ALLOWED to "request.start.kind", failureCode(envelope(WatchScenarios.intervalPrep()).validate()))
     }
 
     @Test

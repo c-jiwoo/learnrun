@@ -95,7 +95,7 @@ class ContinuousMovingTracker(
     }
 
     companion object {
-        /** 시간 축 기록 유지·도전이면 연속 이동을 센다. 측정·인터벌은 세지 않는다. */
+        /** 시간 축 기록 유지·도전이면 연속 이동을 센다. 측정은 세지 않는다. */
         fun forRun(
             kind: RunKind,
             goalSnapshot: GoalSnapshot,

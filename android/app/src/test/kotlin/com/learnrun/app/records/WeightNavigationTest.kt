@@ -4,12 +4,16 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
@@ -201,7 +205,8 @@ class WeightNavigationTest {
             }
         }
         compose.runOnIdle { nav.navigate(RecordsDestinations.LIST) }
-        compose.onNodeWithTag("records_weight_entry").performClick()
+        compose.onNodeWithTag("records_home").performScrollToNode(hasTestTag("records_weight_entry"))
+        compose.onNodeWithTag("records_weight_entry").performSemanticsAction(SemanticsActions.OnClick)
         compose.runOnIdle { assertEquals(RecordsDestinations.WEIGHT, nav.currentDestination?.route) }
         compose.onNodeWithText("830 kcal · 추정").assertIsDisplayed()
         compose.onNodeWithTag("weight_toggle").performClick()

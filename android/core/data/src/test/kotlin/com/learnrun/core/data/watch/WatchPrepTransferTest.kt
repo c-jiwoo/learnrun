@@ -199,7 +199,6 @@ class WatchPrepTransferTest {
                 WatchScenarios.missingRunId(),
                 WatchScenarios.mismatchedRunId(),
                 WatchScenarios.phoneWatchPrep(),
-                WatchScenarios.intervalPrep(),
             ).forEach {
                 assertTrue(sender.send(it.request, it.snapshot) is DomainResult.Failure)
             }

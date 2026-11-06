@@ -30,7 +30,7 @@ Health Connect는 실시간 수집 경로로 쓰지 않는다. 종료 뒤 심박
 
 | 원칙 | 조사 전 | 설계 후 | 근거 |
 | --- | --- | --- | --- |
-| I. 컨텍스트 확인 | PASS | PASS | `AGENTS.md`, `docs/conventions/`, constitution, 001·005·006·007 관련 코드와 문서를 확인했다. |
+| I. 컨텍스트 확인 | PASS | PASS | `AGENTS.md`, `docs/conventions/`, constitution, 001·005·006 관련 코드와 문서를 확인했다. |
 | II. spec·Jira 우선 | PASS | PASS | 전체 spec을 기준으로 plan·tasks를 맞췄고 Epic·Phase Jira 키를 tasks.md에 기록했다. |
 | III. 브랜치·통합 | PASS | PASS | `013-galaxy-watch/spec`에서 작업하며 rebase·force push를 쓰지 않는다. |
 | IV. 이름·커밋 단위 | PASS | PASS | Setup·Foundational·US1~US6·Polish phase와 독립 커밋 가능한 task로 나눈다. |

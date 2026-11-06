@@ -199,7 +199,7 @@ abstract class StageApiTestSupport extends ApiIntegrationTest {
   }
 
   RunStart start(Bootstrap b, RunKind kind) {
-    var target = StageRules.select(b.ladder(), 1, kind, null, false);
+    var target = StageRules.select(b.ladder(), 1, kind, null);
     return RunSamples.start(kind)
         .withStartedAt(RUN_START)
         .withCheckIn(null)
@@ -257,14 +257,12 @@ abstract class StageApiTestSupport extends ApiIntegrationTest {
         null,
         List.of(),
         List.of(),
-        null,
         TrackingEndReason.USER,
         List.of(),
         completed,
         completed ? RUN_END.minusSeconds(10) : null,
         true,
         "006-1",
-        null,
         null);
   }
 

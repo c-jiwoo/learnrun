@@ -8,20 +8,18 @@ import com.learnrun.core.domain.prerun.model.GpsStatus
 import com.learnrun.core.domain.prerun.model.RunModeLock
 
 /**
- * 005 시작 화면(Figma 218:2, 219:2)이 그리는 값. feature로 옮기면 005 ViewModel이 004·013·날씨·GPS 값을 모아 만든다.
- * 고를 수 있는 범위(인터벌 가능 여부, 잠긴 방식)는 화면이 판단하지 않고 이 값으로 받는다.
+ * 005 시작 화면(Figma 218:2)이 그리는 값. feature로 옮기면 005 ViewModel이 004·013·날씨·GPS 값을 모아 만든다.
+ * 고를 수 있는 범위(잠긴 방식)는 화면이 판단하지 않고 이 값으로 받는다.
  */
 @Immutable
 data class PreRunStartUiState(
     // FR-001: 004 "주간 달리기 안내"의 완료 수 + 1.
     val weekRunNumber: Int,
     val kind: RunKind,
-    val intervalAvailable: Boolean,
     val stage: Int,
     val goalMinutes: Int,
     val paceFastSecPerKm: Double,
     val paceSlowSecPerKm: Double,
-    val interval: IntervalCompositionUi?,
     val pain: Boolean?,
     val fatigue: Int?,
     val runMode: RunMode?,
@@ -46,37 +44,9 @@ data class PreRunStartUiState(
     fun isModeLocked(mode: RunMode): Boolean =
         when (modeLock) {
             null -> false
-            RunModeLock.INTERVAL_NEEDS_PHONE, RunModeLock.ASSESSMENT_NEEDS_PHONE -> mode == RunMode.WATCH
+            RunModeLock.ASSESSMENT_NEEDS_PHONE -> mode == RunMode.WATCH
             RunModeLock.WATCH_NOT_CONNECTED, RunModeLock.WATCH_PERMISSION, RunModeLock.WATCH_DISCONNECTED -> mode != RunMode.PHONE
         }
-}
-
-/** 시작 화면 인터벌 구역. 007 IntervalPlanSection과 같은 내용이라 feature로 옮길 때 하나로 합친다. */
-@Immutable
-data class IntervalCompositionUi(
-    val rows: List<IntervalRowUi>,
-) {
-    val totalMinutes: Int get() = rows.sumOf { it.minutes * (it.repetitions ?: 1) }
-
-    // 빠르게·천천히를 합친 구간 수. 워밍업·쿨다운은 세지 않는다.
-    val workSegments: Int
-        get() = rows.filter { it.segment == IntervalSegment.FAST || it.segment == IntervalSegment.EASY }.sumOf { it.repetitions ?: 1 }
-}
-
-@Immutable
-data class IntervalRowUi(
-    val segment: IntervalSegment,
-    val minutes: Int,
-    val repetitions: Int? = null,
-    val paceFastSecPerKm: Double? = null,
-    val paceSlowSecPerKm: Double? = null,
-)
-
-enum class IntervalSegment {
-    WARMUP,
-    FAST,
-    EASY,
-    COOLDOWN,
 }
 
 sealed interface WindUi {

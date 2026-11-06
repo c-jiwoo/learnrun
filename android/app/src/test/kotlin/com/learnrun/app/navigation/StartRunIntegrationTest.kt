@@ -139,8 +139,8 @@ class StartRunIntegrationTest {
             scope.launch { vm.state.collect {} }
             scope.launch { vm.collectGps() }
             withTimeout(10_000) { vm.state.first { it?.gps == GpsStatus.READY } }
-            vm.onSelectionChange(RunSelection(RunSlotKind.INTERVAL))
-            withTimeout(10_000) { vm.state.first { it?.intervalPlan != null } }
+            vm.onSelectionChange(RunSelection(RunSlotKind.MAINTENANCE))
+            withTimeout(10_000) { vm.state.first { it?.resolvedTarget?.kind == RunSlotKind.MAINTENANCE } }
             vm.onPain(false)
             withTimeout(10_000) { vm.state.first { it?.checkIn?.pain == false } }
             vm.onFatigue(2)
@@ -162,7 +162,6 @@ class StartRunIntegrationTest {
     @Test(timeout = 60_000)
     fun `실제 등록 확인까지 준비 GPS를 유지하고 성공 뒤 추적 구독만 남긴다`() =
         runBlocking {
-            val expectedPlan = requireNotNull(vm.state.value?.intervalPlan)
             vm.start()
             withTimeout(10_000) { source.trackingRequested.await() }
             assertEquals(2, source.active.value)
@@ -172,13 +171,9 @@ class StartRunIntegrationTest {
             withTimeout(10_000) { opened.await() }
             val saved = harness.runs.observe(requireNotNull(harness.holder.snapshot.value).runId).first()!!
             withTimeout(10_000) { source.active.first { it == 1 } }
-            assertEquals(RunKind.INTERVAL, saved.kind)
+            assertEquals(RunKind.MAINTENANCE, saved.kind)
             assertEquals(PhonePosition.HAND, saved.phonePosition)
             assertEquals(2, saved.checkIn?.fatigue)
-            assertTrue(requireNotNull(saved.tracking.intervals).isNotEmpty())
-            assertEquals(expectedPlan.segments.map { it.plannedMs }, saved.tracking.intervals!!.map { it.plannedMs })
-            assertEquals(expectedPlan.segments.map { it.targetPace }, saved.tracking.intervals!!.map { it.targetPace })
-            assertNotNull(saved.tracking.intervalSummary)
             assertNull(drafts.get().getOrNull())
         }
 

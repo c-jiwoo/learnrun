@@ -32,7 +32,6 @@ internal fun kindText(kind: RunKind): String =
         RunKind.ASSESSMENT -> "측정"
         RunKind.MAINTENANCE -> "기록 유지"
         RunKind.CHALLENGE -> "기록 도전"
-        RunKind.INTERVAL -> "인터벌"
     }
 
 /** 004 판정 상태의 화면 문구. 기록 도전이 아니어서 판정이 없는(`NOT_APPLICABLE`) 경우는 null이다. */

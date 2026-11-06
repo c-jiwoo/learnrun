@@ -34,7 +34,6 @@ import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.stage.model.ChallengeAvailability
-import com.learnrun.core.domain.stage.model.IntervalStyle
 import com.learnrun.core.domain.stage.model.ResolvedRunTarget
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.RunSlotKind
@@ -530,10 +529,8 @@ class StageHomeScreenTest {
                     challengeGoal = null,
                     goal = maintenanceGoal,
                     paceRange = paceRange,
-                    intervalStyle = null,
                 ),
             challenge = ChallengeAvailability.Available(targetStage = 6, goal = challengeGoal, paceRange = paceRange),
-            intervalStyle = IntervalStyle.STANDARD,
         )
     }
 

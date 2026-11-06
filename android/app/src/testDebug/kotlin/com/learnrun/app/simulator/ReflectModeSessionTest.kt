@@ -576,10 +576,9 @@ class ReflectModeSessionTest {
                 load("normal-run") to RunOptions(StorageMode.TEST, challenge = true),
                 load("normal-run") to reflect(StartState.SCENARIO, challenge = true),
                 load("normal-run") to reflect(StartState.SCENARIO, matchPace = true),
-                // 측정·인터벌은 종류를 바꾸거나 페이스를 맞추지 않는다.
+                // 측정은 종류를 바꾸거나 페이스를 맞추지 않는다.
                 load("first-assessment") to reflect(StartState.CURRENT_ACCOUNT, matchPace = true),
-                load("interval-run") to reflect(StartState.CURRENT_ACCOUNT, challenge = true),
-                load("interval-run") to reflect(StartState.CURRENT_ACCOUNT, matchPace = true),
+                load("first-assessment") to reflect(StartState.CURRENT_ACCOUNT, challenge = true),
             )
         for ((scenario, options) in cases) {
             runBlocking { session.start(scenario, speed = 60, options = options) }

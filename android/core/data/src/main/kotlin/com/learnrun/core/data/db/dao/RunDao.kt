@@ -15,9 +15,6 @@ import com.learnrun.core.data.db.entity.run.RunElevationProfileEntity
 import com.learnrun.core.data.db.entity.run.RunEntity
 import com.learnrun.core.data.db.entity.run.RunFatigueEvaluationEntity
 import com.learnrun.core.data.db.entity.run.RunHeartRateSampleEntity
-import com.learnrun.core.data.db.entity.run.RunIntervalAdjustmentEntity
-import com.learnrun.core.data.db.entity.run.RunIntervalEntity
-import com.learnrun.core.data.db.entity.run.RunIntervalSummaryEntity
 import com.learnrun.core.data.db.entity.run.RunPauseEntity
 import com.learnrun.core.data.db.entity.run.RunRoutePointEntity
 import com.learnrun.core.data.db.entity.run.RunSegmentEntity
@@ -216,7 +213,7 @@ abstract class RunDao {
         replaceSupplements(aggregate)
     }
 
-    /** tracking 하위 표(시계열·신호·음성·인터벌·1.1.0 구간·요약·피로 판정)만 바꾼다. */
+    /** tracking 하위 표(시계열·신호·음성·1.1.0 구간·피로 판정)만 바꾼다. */
     @Transaction
     open suspend fun replaceTracking(aggregate: RunAggregate) {
         val runId = aggregate.run.id
@@ -238,12 +235,6 @@ abstract class RunDao {
         insertSignals(aggregate.signals)
         deleteVoiceLogs(runId)
         insertVoiceLogs(aggregate.voiceLogs)
-        deleteIntervals(runId)
-        insertIntervals(aggregate.intervals)
-        deleteIntervalSummary(runId)
-        aggregate.intervalSummary?.let { insertIntervalSummary(it) }
-        deleteIntervalAdjustments(runId)
-        insertIntervalAdjustments(aggregate.intervalAdjustments)
         deleteFatigueEvaluation(runId)
         aggregate.fatigueEvaluation?.let { insertFatigueEvaluation(it) }
     }
@@ -272,11 +263,8 @@ abstract class RunDao {
             segments = getSegments(id),
             signals = getSignals(id),
             voiceLogs = getVoiceLogs(id),
-            intervals = getIntervals(id),
             calorieEstimate = getCalorieEstimate(id),
             targetDistanceMeasurement = getTargetDistanceMeasurement(id),
-            intervalSummary = getIntervalSummary(id),
-            intervalAdjustments = getIntervalAdjustments(id),
             fatigueEvaluation = getFatigueEvaluation(id),
             elevationProfile = getElevationProfile(id),
         )
@@ -306,12 +294,6 @@ abstract class RunDao {
         insertSignals(aggregate.signals)
         deleteVoiceLogs(runId)
         insertVoiceLogs(aggregate.voiceLogs)
-        deleteIntervals(runId)
-        insertIntervals(aggregate.intervals)
-        deleteIntervalSummary(runId)
-        aggregate.intervalSummary?.let { insertIntervalSummary(it) }
-        deleteIntervalAdjustments(runId)
-        insertIntervalAdjustments(aggregate.intervalAdjustments)
     }
 
     // 범위 앞뒤 한 행까지 읽어 seq 순서 검증이 저장된 이웃과도 이어지게 한다.
@@ -375,20 +357,11 @@ abstract class RunDao {
     @Query("SELECT * FROM run_voice_logs WHERE run_id = :runId")
     abstract suspend fun getVoiceLogs(runId: String): List<RunVoiceLogEntity>
 
-    @Query("SELECT * FROM run_intervals WHERE run_id = :runId")
-    abstract suspend fun getIntervals(runId: String): List<RunIntervalEntity>
-
     @Query("SELECT * FROM run_calorie_estimates WHERE run_id = :runId")
     abstract suspend fun getCalorieEstimate(runId: String): RunCalorieEstimateEntity?
 
     @Query("SELECT * FROM run_target_distance_measurements WHERE run_id = :runId")
     abstract suspend fun getTargetDistanceMeasurement(runId: String): RunTargetDistanceMeasurementEntity?
-
-    @Query("SELECT * FROM run_interval_summaries WHERE run_id = :runId")
-    abstract suspend fun getIntervalSummary(runId: String): RunIntervalSummaryEntity?
-
-    @Query("SELECT * FROM run_interval_adjustments WHERE run_id = :runId")
-    abstract suspend fun getIntervalAdjustments(runId: String): List<RunIntervalAdjustmentEntity>
 
     @Query("SELECT * FROM run_fatigue_evaluations WHERE run_id = :runId")
     abstract suspend fun getFatigueEvaluation(runId: String): RunFatigueEvaluationEntity?
@@ -466,12 +439,6 @@ abstract class RunDao {
     @Query("DELETE FROM run_voice_logs WHERE run_id = :runId")
     abstract suspend fun deleteVoiceLogs(runId: String)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    abstract suspend fun insertIntervals(rows: List<RunIntervalEntity>)
-
-    @Query("DELETE FROM run_intervals WHERE run_id = :runId")
-    abstract suspend fun deleteIntervals(runId: String)
-
     @Upsert
     abstract suspend fun insertCalorieEstimate(row: RunCalorieEstimateEntity)
 
@@ -483,18 +450,6 @@ abstract class RunDao {
 
     @Query("DELETE FROM run_target_distance_measurements WHERE run_id = :runId")
     abstract suspend fun deleteTargetDistanceMeasurement(runId: String)
-
-    @Upsert
-    abstract suspend fun insertIntervalSummary(row: RunIntervalSummaryEntity)
-
-    @Query("DELETE FROM run_interval_summaries WHERE run_id = :runId")
-    abstract suspend fun deleteIntervalSummary(runId: String)
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    abstract suspend fun insertIntervalAdjustments(rows: List<RunIntervalAdjustmentEntity>)
-
-    @Query("DELETE FROM run_interval_adjustments WHERE run_id = :runId")
-    abstract suspend fun deleteIntervalAdjustments(runId: String)
 
     @Upsert
     abstract suspend fun insertFatigueEvaluation(row: RunFatigueEvaluationEntity)

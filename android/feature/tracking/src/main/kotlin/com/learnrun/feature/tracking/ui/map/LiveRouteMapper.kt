@@ -66,23 +66,12 @@ internal object LiveRouteMapper {
         return LiveRoutePiece(points.map { it.coordinate() }, spans)
     }
 
-    // 007 인터벌 구간 표시가 페이스 상태보다 먼저다. 모르는 표시(AFTER 등)는 구간 색을 만들지 않고 페이스 상태를 본다.
-    private fun paceOf(point: LiveRoutePoint): RunMapPace? {
-        intervalPace(point.policyTag)?.let { return it }
-        return when (point.paceState) {
+    private fun paceOf(point: LiveRoutePoint): RunMapPace? =
+        when (point.paceState) {
             PaceState.IN_RANGE -> RunMapPace.IN_RANGE
             PaceState.FAST -> RunMapPace.FAST
             PaceState.SLOW -> RunMapPace.SLOW
             null -> null
-        }
-    }
-
-    private fun intervalPace(tag: String?): RunMapPace? =
-        when (tag?.substringBefore(':')) {
-            "WARMUP", "COOLDOWN" -> RunMapPace.WARMUP
-            "FAST" -> RunMapPace.INTERVAL_FAST
-            "RECOVERY" -> RunMapPace.INTERVAL_EASY
-            else -> null
         }
 
     private fun LiveRoutePoint.coordinate() = RouteCoordinate(latitude, longitude)

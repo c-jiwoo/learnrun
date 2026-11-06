@@ -152,11 +152,6 @@ data class SampleBundle(
                     return ValidationCodes.MISMATCH to "runs[$i].tracking.voiceLogs.triggerSignalId"
                 }
             }
-            run.tracking.intervalSummary?.adjustments?.forEach { adjustment ->
-                if (adjustment.signalId !in signalIds) {
-                    return ValidationCodes.MISMATCH to "runs[$i].tracking.intervalSummary.adjustments.signalId"
-                }
-            }
         }
 
         val assessmentRunIds = runs.filter { it.kind == RunKind.ASSESSMENT }.map { it.id }.toSet()
@@ -421,7 +416,6 @@ private fun com.learnrun.core.domain.model.run.Tracking.toPatch(): TrackingPatch
         heartRateSamples = heartRateSamples.orEmpty(),
         fatigueSignals = fatigueSignals,
         voiceLogs = voiceLogs,
-        intervals = intervals.orEmpty(),
         segments = segments,
         goalCompletedAt = goalCompletedAt,
         cadenceValid = cadenceValid,

@@ -24,20 +24,9 @@ class JudgementRule(
         val unchanged = StageDecision(run.judgement, stageState = null)
         if (run.endedAt == null || run.judgement.status != JudgementStatus.PENDING) return unchanged
         if (run.kind == RunKind.CHALLENGE && run.report == null) return unchanged
-        if (run.kind != RunKind.ASSESSMENT && run.tracking.completed == null && run.tracking.intervalSummary?.completed == null &&
-            (run.kind == RunKind.INTERVAL || run.tracking.intervals != null || run.tracking.intervalSummary != null)
-        ) {
-            // 두 완료값이 모두 없으면 미완료로 확정하지 않고 007 결과 복원을 기다린다.
-            return unchanged
-        }
-
         val completed =
             run.kind != RunKind.ASSESSMENT &&
-                completion.isCompleted(
-                    run.goalSnapshot,
-                    run.tracking,
-                    if (run.kind == RunKind.INTERVAL) run.tracking.intervals.orEmpty() else run.tracking.intervals,
-                )
+                completion.isCompleted(run.goalSnapshot, run.tracking)
         val status =
             when {
                 run.kind != RunKind.CHALLENGE -> JudgementStatus.NOT_APPLICABLE

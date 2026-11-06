@@ -6,9 +6,6 @@ import com.learnrun.core.data.db.mapper.toEntity
 import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
-import com.learnrun.core.domain.model.run.IntervalSource
-import com.learnrun.core.domain.model.run.IntervalSummary
-import com.learnrun.core.domain.model.run.IntervalVariant
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
@@ -149,14 +146,12 @@ class RecordsListDaoTest {
                 status: JudgementStatus,
                 passed: Boolean?,
                 withReport: Boolean = true,
-                intervalPassed: Boolean? = null,
             ): RunRecord =
                 base.copy(
                     id = Id(UUID(0, n)),
                     kind = kind,
                     report = if (withReport) report.copy(passed = passed) else null,
                     judgement = base.judgement.copy(status = status),
-                    tracking = base.tracking.copy(intervalSummary = intervalPassed?.let { interval(base, it) }),
                 )
             val runs =
                 mapOf(
@@ -165,10 +160,6 @@ class RecordsListDaoTest {
                     variant(3, RunKind.CHALLENGE, JudgementStatus.FAILED, passed = true) to RecordVerdict.FAILED,
                     variant(4, RunKind.CHALLENGE, JudgementStatus.PASSED, passed = true) to RecordVerdict.PASSED,
                     variant(5, RunKind.CHALLENGE, JudgementStatus.PENDING, passed = true) to RecordVerdict.PENDING,
-                    variant(6, RunKind.INTERVAL, JudgementStatus.NOT_APPLICABLE, passed = true, intervalPassed = false) to
-                        RecordVerdict.FAILED,
-                    variant(7, RunKind.INTERVAL, JudgementStatus.NOT_APPLICABLE, passed = false, intervalPassed = true) to
-                        RecordVerdict.PASSED,
                     variant(8, RunKind.MAINTENANCE, JudgementStatus.NOT_APPLICABLE, passed = null, withReport = false) to
                         RecordVerdict.PENDING,
                     variant(9, RunKind.ASSESSMENT, JudgementStatus.NOT_APPLICABLE, passed = null) to null,
@@ -177,28 +168,6 @@ class RecordsListDaoTest {
             val items = page().map { it.toDomain() }.associateBy { it.runId }
             runs.forEach { (run, expected) -> assertEquals(run.kind.name, expected, items.getValue(run.id).verdict) }
         }
-
-    private fun interval(
-        run: RunRecord,
-        passed: Boolean,
-    ) = IntervalSummary(
-        variant = IntervalVariant.DEFAULT,
-        source = IntervalSource.USER_SELECTED,
-        stageTargetPace = run.start.targetPace ?: PaceRange(360.0, 420.0),
-        maxHeartRate = null,
-        maxHeartRateEstimated = null,
-        plannedWorkSegments = 6,
-        finishedWorkSegments = 6,
-        completed = true,
-        fastAverageRatio = if (passed) 0.9 else 0.4,
-        recoveryAverageRatio = null,
-        judgeable = true,
-        passed = passed,
-        adjustmentCount = 0,
-        adjustments = emptyList(),
-        finishSuggestedAt = null,
-        ruleVersion = "interval-1.0.0",
-    )
 
     private suspend fun page(): List<RecordListRow> {
         val result =

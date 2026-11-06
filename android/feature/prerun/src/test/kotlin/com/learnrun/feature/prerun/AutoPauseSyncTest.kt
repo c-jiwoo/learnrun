@@ -87,7 +87,7 @@ class AutoPauseSyncTest {
                     AutoPauseSetting(profiles)
                     PreRunDestination(
                         viewModel,
-                        PreRunSlots({ _, selected, _ -> Text("선택 ${selected.kind}") }, { }, { }),
+                        PreRunSlots({ _, selected, _ -> Text("선택 ${selected.kind}") }, { }),
                         {},
                         Modifier,
                     )

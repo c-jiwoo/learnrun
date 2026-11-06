@@ -54,7 +54,6 @@ class ObservePreRunStateTest {
             assertEquals(MeasurementType.FIRST, state.assessmentPlan?.type)
             assertNull(state.selection)
             assertNull(state.todayPlan)
-            assertNull(state.intervalPlan)
         }
 
     @Test

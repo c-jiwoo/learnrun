@@ -1,3 +1,5 @@
+> 폐기(2026-11-05): 007 인터벌 러닝은 앱·워치·서버에서 제거한다. 아래 내용은 이전 설계 참고용이며 구현 기준으로 쓰지 않는다. 현재 기준은 [폐기 결정](spec.md)을 따른다.
+
 # 007 데이터 모델
 
 001 [data-model.md](../001-foundation/data-model.md)의 `RunRecord.intervals`(`Interval`)를 구간 저장소로 쓰고 다시 정의하지 않는다. 여기서는 그 필드를 007이 어떻게 채우는지, 달리는 중 상태, 001에 더할 인터벌 요약만 적는다. 001 계약 1.1.0 필드(`tracking.segments`, `completed`, `intervalSummary` 등)는 [006 run-record-output.md](../006-run-tracking-coach/contracts/run-record-output.md)와 001 data-model을 따른다.

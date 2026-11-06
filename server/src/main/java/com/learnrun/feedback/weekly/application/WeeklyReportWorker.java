@@ -33,6 +33,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -54,8 +55,14 @@ import org.springframework.transaction.support.TransactionTemplate;
  * provider는 010 결과 화면 경로와 limiter를 나눈 {@code weeklyReportProvider}다.
  *
  * <p>호출 직전과 응답 저장 직전에 동의를 다시 보고, 막히면 본문 없이 {@code NO_CONSENT}로 끝낸다. 검사를 통과하면 {@code GENERATED}와 AI
- * 글, 탈락하면 {@code REJECTED}다. 실패는 지금은 한 번으로 끝내고(모두 timeout이면 {@code TIMED_OUT}), 재시도·마감은 US3가 더한다.
- * 어떤 결과든 수치 요약·짚어보기 카드는 그대로 남는다(FR-025).
+ * 글, 탈락하면 {@code REJECTED}다. 어떤 결과든 수치 요약·짚어보기 카드는 그대로 남는다(FR-025).
+ *
+ * <p>재시도(FR-026, research R10): timeout·네트워크·5xx·429만 처음 포함 {@code max-attempts}번까지 부른다. 간격은
+ * 1분·5분이고 429는 {@code Retry-After}가 그보다 길면 그만큼 기다린다. 다음 시도 예정이 요청의 {@code deadline_at}을 넘으면 시도하지 않고
+ * 마지막 실패로 끝낸다. 모든 시도가 timeout이면 {@code TIMED_OUT}, 그 밖은 {@code FAILED}다. 4xx·검사 탈락은 다시 부르지 않는다.
+ * provider 호출 중 worker가 죽어 lease가 지난 행은 그 시도를 실패 1회로 센다.
+ *
+ * <p>늦은 run으로 다시 만들어 다음 회차 요청이 생겼으면 앞 회차는 더 부르지 않고 {@code SUPERSEDED}로 닫으며, 앞 회차 결과로 리포트 행을 덮지 않는다.
  */
 @Slf4j
 @Component
@@ -63,6 +70,16 @@ public class WeeklyReportWorker {
   private static final int DRAIN_LIMIT = 50;
   static final String LEASE_EXPIRED = "LEASE_EXPIRED";
   static final String RUN_INCOMPLETE = "RUN_INCOMPLETE";
+
+  /**
+   * 재시도 간격. n번째 시도가 실패하면 {@code RETRY_DELAYS[n-1]} 뒤에 다시 부른다. 429는 {@code Retry-After}가 이보다 길 때만
+   * 그것을 쓴다.
+   */
+  static final List<Duration> RETRY_DELAYS = List.of(Duration.ofMinutes(1), Duration.ofMinutes(5));
+
+  private static final Set<FailureKind> RETRYABLE =
+      EnumSet.of(
+          FailureKind.TIMEOUT, FailureKind.NETWORK, FailureKind.HTTP_5XX, FailureKind.HTTP_429);
 
   private final WeeklyReportProperties properties;
   private final JdbcTemplate jdbc;
@@ -134,7 +151,10 @@ public class WeeklyReportWorker {
     if (claimed == null) {
       return false;
     }
-    if (claimed.leaseExpired() && claimed.attempts() >= properties.maxAttempts()) {
+    if (claimed.leaseExpired()
+        && (claimed.attempts() >= properties.maxAttempts()
+            || clock.instant().isAfter(claimed.deadlineAt()))) {
+      // 마지막 시도 중에 멈췄거나 마감이 지났다. 더 부르지 않는다.
       finish(claimed.id(), WeeklyAiStatus.FAILED, LEASE_EXPIRED, null, null, null);
       return true;
     }
@@ -156,7 +176,7 @@ public class WeeklyReportWorker {
           List<Claimed> rows =
               jdbc.query(
                   """
-                  SELECT id, status, attempts FROM weekly_report_requests
+                  SELECT id, status, attempts, deadline_at FROM weekly_report_requests
                   WHERE (status = 'PENDING' AND (next_attempt_at IS NULL OR next_attempt_at <= ?))
                      OR (status = 'REQUESTING' AND lease_until < ?)
                   ORDER BY created_at
@@ -166,7 +186,8 @@ public class WeeklyReportWorker {
                       new Claimed(
                           rs.getObject("id", UUID.class),
                           "REQUESTING".equals(rs.getString("status")),
-                          rs.getInt("attempts")),
+                          rs.getInt("attempts"),
+                          rs.getObject("deadline_at", OffsetDateTime.class).toInstant()),
                   utc(now),
                   utc(now));
           if (rows.isEmpty()) {
@@ -187,13 +208,14 @@ public class WeeklyReportWorker {
         });
   }
 
-  private record Claimed(UUID id, boolean leaseExpired, int attempts) {}
+  private record Claimed(UUID id, boolean leaseExpired, int attempts, Instant deadlineAt) {}
 
   private void process(UUID id) {
     Request request =
         jdbc.queryForObject(
             """
-            SELECT q.user_id, q.week_start, q.attempts, w.summary, w.picks, w.included_run_ids
+            SELECT q.user_id, q.week_start, q.attempts, q.deadline_at, q.failure_reason,
+                   w.summary, w.picks, w.included_run_ids
             FROM weekly_report_requests q
             JOIN weekly_reports w ON w.user_id = q.user_id AND w.week_start = q.week_start
             WHERE q.id = ?""",
@@ -202,11 +224,23 @@ public class WeeklyReportWorker {
                     rs.getObject("user_id", UUID.class),
                     rs.getObject("week_start", LocalDate.class),
                     rs.getInt("attempts"),
+                    rs.getObject("deadline_at", OffsetDateTime.class).toInstant(),
+                    rs.getString("failure_reason"),
                     rs.getString("summary"),
                     rs.getString("picks"),
                     uuids(rs.getArray("included_run_ids"))),
             id);
     Objects.requireNonNull(request);
+    if (superseded(id)) {
+      // 다시 만들기로 다음 회차가 생겼다. 앞 회차는 외부로 보내지 않고 닫는다.
+      finish(id, WeeklyAiStatus.FAILED, WeeklyReportService.SUPERSEDED_REASON, null, null, null);
+      return;
+    }
+    if (request.attempts() > 0 && clock.instant().isAfter(request.deadlineAt())) {
+      // 재시도 예정보다 늦게 집혀 마감을 넘었다. 이번 시도는 하지 않는다.
+      exhausted(id, request.failureReason());
+      return;
+    }
     WeeklyConsentGate.Verdict verdict = consent.check(request.userId(), request.runIds());
     if (!verdict.allowed()) {
       finish(id, WeeklyAiStatus.NO_CONSENT, verdict.failureReason(), null, null, null);
@@ -265,15 +299,7 @@ public class WeeklyReportWorker {
         provider.generate(new ProviderRequest(id, attempt, prompt, properties.gmsTimeout()));
     switch (outcome) {
       case ProviderOutcome.Failure failure ->
-          finish(
-              id,
-              failure.kind() == FailureKind.TIMEOUT
-                  ? WeeklyAiStatus.TIMED_OUT
-                  : WeeklyAiStatus.FAILED,
-              failure.kind().name(),
-              null,
-              null,
-              null);
+          failed(id, attempt, request.deadlineAt(), request.failureReason(), failure);
       case ProviderOutcome.Success success -> {
         // 호출하는 사이 동의를 철회했으면 응답 원문·검사 결과·AI 글을 저장하지 않는다.
         WeeklyConsentGate.Verdict afterCall = consent.check(request.userId(), request.runIds());
@@ -296,6 +322,89 @@ public class WeeklyReportWorker {
         }
       }
     }
+  }
+
+  // 재시도할 수 있고 다음 시도가 마감 안이면 대기로 되돌리고, 아니면 최종 상태로 닫는다. 대기 중 failure_reason은 지금까지 모두 timeout이면
+  // TIMEOUT이고, 한 번이라도 다른 실패가 있었으면 그 뒤 timeout이 와도 다른 실패를 남겨 둔다. 그래야 마지막에 모두 timeout이었는지 안다.
+  private void failed(
+      UUID id,
+      int attempt,
+      Instant deadlineAt,
+      @Nullable String previousReason,
+      ProviderOutcome.Failure failure) {
+    FailureKind kind = failure.kind();
+    boolean allTimeouts = kind == FailureKind.TIMEOUT && timeoutsSoFar(previousReason);
+    if (attempt < properties.maxAttempts() && RETRYABLE.contains(kind)) {
+      // 429의 Retry-After가 0이거나 너무 짧아도 정한 간격보다 빨리 부르지 않는다.
+      Duration base = RETRY_DELAYS.get(Math.min(attempt, RETRY_DELAYS.size()) - 1);
+      Duration delay =
+          kind == FailureKind.HTTP_429
+                  && failure.retryAfter() != null
+                  && failure.retryAfter().compareTo(base) > 0
+              ? failure.retryAfter()
+              : base;
+      Instant next = clock.instant().plus(delay);
+      if (!next.isAfter(deadlineAt)) {
+        String reason = kind == FailureKind.TIMEOUT && !allTimeouts ? previousReason : kind.name();
+        // 부르는 사이 다시 만들기로 다음 회차가 생겼으면 대기로 되돌리지 않는다.
+        Integer retried =
+            transaction.execute(
+                tx ->
+                    jdbc.update(
+                        """
+                        UPDATE weekly_report_requests q
+                        SET status = 'PENDING', lease_until = NULL, next_attempt_at = ?, failure_reason = ?
+                        WHERE q.id = ? AND NOT EXISTS (
+                          SELECT 1 FROM weekly_report_requests n
+                          WHERE n.user_id = q.user_id AND n.week_start = q.week_start
+                            AND n.generation > q.generation)""",
+                        utc(next),
+                        reason,
+                        id));
+        if (retried == null || retried == 0) {
+          finish(
+              id, WeeklyAiStatus.FAILED, WeeklyReportService.SUPERSEDED_REASON, null, null, null);
+        }
+        return;
+      }
+    }
+    finish(
+        id,
+        allTimeouts ? WeeklyAiStatus.TIMED_OUT : WeeklyAiStatus.FAILED,
+        kind.name(),
+        null,
+        null,
+        null);
+  }
+
+  // 마감이 지나 더 시도하지 않는다. 앞 시도들의 실패로 닫는다.
+  private void exhausted(UUID id, @Nullable String previousReason) {
+    finish(
+        id,
+        FailureKind.TIMEOUT.name().equals(previousReason)
+            ? WeeklyAiStatus.TIMED_OUT
+            : WeeklyAiStatus.FAILED,
+        previousReason == null ? LEASE_EXPIRED : previousReason,
+        null,
+        null,
+        null);
+  }
+
+  private boolean superseded(UUID id) {
+    return Boolean.TRUE.equals(
+        jdbc.queryForObject(
+            """
+            SELECT EXISTS (
+              SELECT 1 FROM weekly_report_requests q
+              JOIN weekly_report_requests n
+                ON n.user_id = q.user_id AND n.week_start = q.week_start AND n.generation > q.generation
+              WHERE q.id = ?)""",
+            Boolean.class,
+            id));
+  }
+
+  private static boolean timeoutsSoFar(@Nullable String previousReason) {
+    return previousReason == null || FailureKind.TIMEOUT.name().equals(previousReason);
   }
 
   private WeeklyReportInput input(Request request, List<WeeklyRun> runs) {
@@ -325,7 +434,7 @@ public class WeeklyReportWorker {
             stageRunOrdinals));
   }
 
-  // 요청 행을 최종 상태로 닫고 앱에 보일 리포트 행의 AI 상태를 바꾼다. 운영자가 감춘 리포트는 건드리지 않는다.
+  // 요청 행을 최종 상태로 닫고 앱에 보일 리포트 행의 AI 상태를 바꾼다. 운영자가 감춘 리포트와 다음 회차가 생긴 리포트는 건드리지 않는다.
   private void finish(
       UUID id,
       WeeklyAiStatus status,
@@ -338,11 +447,14 @@ public class WeeklyReportWorker {
         tx -> {
           Owner owner =
               jdbc.queryForObject(
-                  "SELECT user_id, week_start, first_sent_at FROM weekly_report_requests WHERE id = ?",
+                  """
+                  SELECT user_id, week_start, generation, first_sent_at
+                  FROM weekly_report_requests WHERE id = ?""",
                   (rs, rowNum) ->
                       new Owner(
                           rs.getObject("user_id", UUID.class),
                           rs.getObject("week_start", LocalDate.class),
+                          rs.getInt("generation"),
                           rs.getObject("first_sent_at", OffsetDateTime.class)),
                   id);
           Objects.requireNonNull(owner);
@@ -380,13 +492,19 @@ public class WeeklyReportWorker {
               UPDATE weekly_reports
               SET ai_status = ?, ai_sections = CAST(? AS jsonb), revision = revision + 1,
                   change_seq = ?, updated_at = ?
-              WHERE user_id = ? AND week_start = ? AND ai_status <> 'HIDDEN'""",
+              WHERE user_id = ? AND week_start = ? AND ai_status <> 'HIDDEN'
+                AND NOT EXISTS (
+                  SELECT 1 FROM weekly_report_requests n
+                  WHERE n.user_id = ? AND n.week_start = ? AND n.generation > ?)""",
               status.name(),
               status == WeeklyAiStatus.GENERATED && sections != null ? json(sections) : null,
               next,
               utc(now),
               userId,
-              weekStart);
+              weekStart,
+              userId,
+              weekStart,
+              owner.generation());
         });
   }
 
@@ -414,12 +532,15 @@ public class WeeklyReportWorker {
     return instant.atOffset(ZoneOffset.UTC);
   }
 
-  private record Owner(UUID userId, LocalDate weekStart, @Nullable OffsetDateTime firstSentAt) {}
+  private record Owner(
+      UUID userId, LocalDate weekStart, int generation, @Nullable OffsetDateTime firstSentAt) {}
 
   private record Request(
       UUID userId,
       LocalDate weekStart,
       int attempts,
+      Instant deadlineAt,
+      @Nullable String failureReason,
       String summary,
       String picks,
       List<UUID> runIds) {}

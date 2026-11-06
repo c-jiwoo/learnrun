@@ -6,8 +6,8 @@
 
 - 기존 Android 빌드 환경과 JDK·SDK, USB 디버깅을 준비한다. OS 권한·FGS 준비는 개발자가 마친다. 실제 GPS 이동·워치는 필요 없다.
 - debug 앱의 테스트 계정과 별도 simulator DB namespace를 사용한다. 운영 계정 DB를 열지 않고 SyncScheduler/네트워크 전송이 차단되는지 먼저 확인한다.
-- 기본 6종 시나리오와 고정 초기 데이터·앱/규칙/생성기 버전·expected를 준비한다. baseline 불일치를 무시하지 않는다.
-- 007·008·013 등 의존 기능이 없으면 001 FR-021 샘플 경로로 웹 관찰·명령·결과 비교만 확인한다. 결과에 SAMPLE을 표시하고 SC-009 통합 완료는 실패로 남긴다.
+- 기본 5종 시나리오와 고정 초기 데이터·앱/규칙/생성기 버전·expected를 준비한다. baseline 불일치를 무시하지 않는다.
+- 008·013 등 의존 기능이 없으면 001 FR-021 샘플 경로로 웹 관찰·명령·결과 비교만 확인한다. 결과에 SAMPLE을 표시하고 SC-009 통합 완료는 실패로 남긴다.
 
 ## 1. 빌드와 JVM 테스트
 
@@ -23,7 +23,7 @@ Set-Location android
 
 | 검증 | 절차·기대 결과 | 근거 |
 | --- | --- | --- |
-| 기본 6종 | 같은 seed/초기값/버전으로 각각 10회. 입력·기록·판정·코칭 결정 정규화 결과 100% 일치 | SC-002·009 |
+| 기본 5종 | 같은 seed/초기값/버전으로 각각 10회. 입력·기록·판정·코칭 결정 정규화 결과 100% 일치 | SC-002·009 |
 | 첫 불일치 | fixture 하나를 테스트 입력에서 의도적으로 바꿔 최초 가상 시각·필드 경로·기대/실제 값 확인 | FR-009 |
 | 시간 경계 | 같은 시각 이벤트·입력·tick/wake·음성 만료·중간 저장·재시도 순서 검사 | FR-006·008 |
 | pause | 가상 진행기를 멈춰 모든 입력·예약·판정 대기 잔량 불변, 재개 결과 동일 | FR-007 |
@@ -47,7 +47,7 @@ Get-NetTCPConnection -LocalPort 18765 -State Listen
 
 기기 하나를 USB로 연결하고 무선 디버깅은 끈다. PC listener 주소가 loopback인지 확인한다. 앱에서 시뮬레이터를 켜고 브라우저의 `http://127.0.0.1:18765`에서 앱 화면의 토큰을 입력한다. 개발자 PC가 아닌 다른 호스트에 포트를 공개하지 않는다.
 
-앱에서 시나리오·초기 러너를 선택하고 기존 시작 화면/debug 시작 도구로 러닝을 시작한다. 웹에 스테이지/인터벌 선택 버튼이 없어야 한다. 웹의 시뮬레이터 실행 시작·중단은 7절에서 따로 확인한다. UI 구현 전에 DESIGN 토큰과 Figma 대응을 확인하고, 015 전용 대응이 없으면 해당 설계 작업을 먼저 마친다.
+앱에서 시나리오·초기 러너를 선택하고 기존 시작 화면/debug 시작 도구로 러닝을 시작한다. 웹에 스테이지 선택 버튼이 없어야 한다. 웹의 시뮬레이터 실행 시작·중단은 7절에서 따로 확인한다. UI 구현 전에 DESIGN 토큰과 Figma 대응을 확인하고, 015 전용 대응이 없으면 해당 설계 작업을 먼저 마친다.
 
 ## 3. US1 — 재생·관찰·재현성
 
@@ -116,7 +116,7 @@ python scripts/simulator_connect.py --package com.learnrun.fake
 
 결과 판정(SC-010).
 
-1. 기본 6종을 앱에서 시나리오 값 그대로 끝까지 재생한다. 끝나고 5초 안에 앱과 대시보드에 같은 판정이 나와야 한다.
+1. 기본 5종을 앱에서 시나리오 값 그대로 끝까지 재생한다. 끝나고 5초 안에 앱과 대시보드에 같은 판정이 나와야 한다.
 2. 같은 실행의 `files/simulator/executions/<id>/events.jsonl`과 결과 기록을 JVM `AssertionEvaluator`로 따로 판정해 항목별 결과가 100% 같은지 비교한다.
 3. 러너 값을 바꾼 실행·준비 코스를 쓴 실행은 NOT_COMPARED와 바뀐 항목이 보여야 한다.
 4. 실행을 중간에 중단하면 그 시각 뒤 항목이 NOT_EVALUABLE로 보이고 FAILED로 세지 않아야 한다.
@@ -153,7 +153,7 @@ python scripts/simulator_connect.py --package com.learnrun.fake
 | --- | --- | --- | --- | --- | --- |
 | normal-run | TEST | 31.3초 | 2077 | PASSED 8/8 | 없음 |
 | pace-excursion | TEST | 31.2초 | 2089 | PASSED | 없음 |
-| interval-run | TEST | 31.1초 | 2214 | PASSED 13/13 | 없음 |
+| interval-run (제거 전 검증 이력) | TEST | 31.1초 | 2214 | PASSED 13/13 | 없음 |
 | late-fatigue | TEST | 34.6초 | 2394 | PASSED 6/6 | 없음 |
 | gps-outage | TEST | 30.9초 | 2073 | PASSED 8/8 | 없음 |
 | watch-reconnect | TEST | 31.0초 | 2078 | FAILED | 26:00 live-heart-rate-gap 기대 1499·실제 0. 연결된 워치가 없어 013 워치 시작 확인이 휴대폰 방식으로 바꿔 시작했다(기록 mode=PHONE). 가상 워치 입력 1,561건은 공급됐다. JVM 하네스는 통과 |
@@ -162,7 +162,7 @@ python scripts/simulator_connect.py --package com.learnrun.fake
 
 판정은 모든 실행에서 재생 완료가 보인 뒤 약 2.3초(화면 읽기 포함) 안에 앱에 보였다. 웹 판정·API(`/executions/{id}/judgement`)가 앱과 같은 것은 2026-10-29 normal-run에서 확인했다. 입력 digest는 앱 실행 로그에 남지 않아 이 표에는 없다(앱 재생 digest 비교는 T076).
 
-- SC-010: 기본 6종 중 5종 PASS(앱 판정 = JVM 기대). watch-reconnect는 FAIL. 원인은 시뮬레이터가 013 워치 시작 확인을 가상으로 대신하지 않아 연결된 워치가 없으면 휴대폰 방식으로 시작하는 것이다(후속 과제). 손 대조는 `JudgementParityTest`(JVM 경로 = 앱 경로 판정)로 대신했다.
+- SC-010: 당시 기본 6종 중 5종 PASS(앱 판정 = JVM 기대). watch-reconnect는 FAIL. 원인은 시뮬레이터가 013 워치 시작 확인을 가상으로 대신하지 않아 연결된 워치가 없으면 휴대폰 방식으로 시작하는 것이다(후속 과제). 손 대조는 `JudgementParityTest`(JVM 경로 = 앱 경로 판정)로 대신했다.
 - SC-011: PASS. `scripts/simulator_connect.py` 한 번으로 브라우저가 열리고 토큰 입력 없이 접속됐다. 주소창에 `#token=`이 남지 않았고 스크립트 출력에 토큰이 없다(2026-10-29, 브라우저는 개발자가 확인).
 - SC-012: PASS. 반영한 유지 러닝 2건이 본 앱 기록·결과(통과, +10 XP)·스테이지·연속 기록 화면에 보이고 날짜는 실행한 날(2026-10-30)이다. 두 번째 반영 뒤에도 첫 기록은 바뀌지 않았다. 알려진 한계: 15분 첫 측정 직후 26분 normal-run을 반영하면 normal-run 시작 시각(23:53Z)이 첫 측정(00:02Z)보다 앞선다(research §14).
 - SC-013: PASS. 되돌린 뒤 계정 DB 61개 테이블 중 기록·측정·스테이지·사다리·outbox·프로필 등 58개가 백업과 같고, 나머지 3개는 DB를 다시 열 때 앱이 다시 계산한 파생 값(권한 관찰 시각, 알림 설정 수정 시각, 연속 기록 재계산 best_streak 0→1)이다. 가짜 서버 상태 파일 3개는 백업과 해시가 같다. TEST 실행 앞뒤 운영 DB 기록·측정·스테이지·outbox·프로필 개수와 값이 같다.
@@ -258,7 +258,7 @@ PC에서 `adb forward tcp:18765 tcp:18765`로 붙어 curl로 확인했다.
 | --- | --- | --- | --- | --- |
 | normal-run | TEST | 30.3초 | 1904 | PASSED |
 | pace-excursion | TEST | 48.9초 | 1836 | PASSED |
-| interval-run | TEST | 32.3초 | 2059 | PASSED |
+| interval-run (제거 전 검증 이력) | TEST | 32.3초 | 2059 | PASSED |
 | late-fatigue | TEST | 36.8초 | 2192 | PASSED |
 | gps-outage | TEST | 32.6초 | 1920 | PASSED |
 | watch-reconnect | TEST | 32.4초 | 1905 | PASSED(live-heart-rate-gap 1,499건) |
@@ -268,7 +268,7 @@ watch-reconnect는 10x에서도 바꾸기 전 1,491건이었다. 음성 안내�
 | SC | 결과 | 근거 |
 | --- | --- | --- |
 | SC-006 | 부분 PASS(에뮬레이터) | GPS 끊김: gps-outage 앱 판정 PASS. 워치 끊김: watch-reconnect 앱 판정 PASS(10:00~10:59 공백, 재연결 뒤 이어 받음). 배터리 부족 앱 반응과 강제 종료 복구는 기기 미검증(앞 표와 같음) |
-| SC-009 | PASS(에뮬레이터) | 기본 6종 모두 실제 러닝·실제 워치 없이 앱에서 끝까지 재생, 기대 결과 항목 비교 PASS(JVM 6종도 PASS). watch-reconnect의 watch 기능은 시나리오 정의상 SAMPLE이라 013 수신·중복 제거·보충 경계는 판정 범위 밖이다. 실기기 미검증 |
+| SC-009 | PASS(에뮬레이터) | 당시 기본 6종 모두 실제 러닝·실제 워치 없이 앱에서 끝까지 재생, 기대 결과 항목 비교 PASS(JVM 6종도 PASS). watch-reconnect의 watch 기능은 시나리오 정의상 SAMPLE이라 013 수신·중복 제거·보충 경계는 판정 범위 밖이다. 실기기 미검증 |
 
 ### 2026-10-30 SC-003 재판정(T118·T120)
 
@@ -284,7 +284,7 @@ T117 직후 첫 측정에서 60x 최대 간격이 1,049ms(1초 초과 4번)로 �
 
 sequence 누락은 0건이다. 1x의 1초 초과 27번은 입력 주기 1초에 전달 지연이 더해진 것이고 모두 1.2초 안이다.
 
-T120 뒤 기본 6종 앱 재생(60x, TEST)도 모두 PASSED였다: normal-run 32.3초, pace-excursion 30.1초(T117 뒤 48.9초), interval-run 32.1초, late-fatigue 34.4초, gps-outage 32.2초, watch-reconnect 30.0초(판정이 로그에 남을 때까지, 2초 간격 확인).
+> 과거 검증 이력(제거 전): T120 뒤 당시 기본 6종 앱 재생(60x, TEST)도 모두 PASSED였다: normal-run 32.3초, pace-excursion 30.1초(T117 뒤 48.9초), interval-run 32.1초, late-fatigue 34.4초, gps-outage 32.2초, watch-reconnect 30.0초(판정이 로그에 남을 때까지, 2초 간격 확인).
 
 진행기가 세션 스레드에서 기다리게 되면서 명령 반영 시간도 다시 쟀다(SC-004, late-fatigue 10x, 명령 9종×20회). 모두 APPLIED였다. 결과까지 최대 256ms(runner.override), 다음 입력까지 최대 932ms(runner.override)로 기준(1초) 안이지만 Phase 6 재검증(결과 ≤55ms, 다음 입력 ≤126ms)보다 늘었다.
 

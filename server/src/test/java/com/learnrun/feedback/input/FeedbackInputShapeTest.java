@@ -125,11 +125,6 @@ class FeedbackInputShapeTest {
         null,
         null,
         null,
-        null,
-        null,
-        null,
-        null,
-        null,
         Map.of(),
         null,
         FeedbackInput.Experience.CURRENT);

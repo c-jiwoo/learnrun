@@ -120,7 +120,7 @@ class FakeStageApiTest {
             seed(true)
             val fixture =
                 com.learnrun.core.data.db.RunFixtures
-                    .fullIntervalRun()
+                    .fullRun()
             val first =
                 fixture.copy(
                     userId = owner,

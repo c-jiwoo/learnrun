@@ -6,7 +6,7 @@ import com.learnrun.core.domain.model.stage.StageState
 import com.learnrun.core.domain.stage.model.RunSlotKind
 import com.learnrun.core.domain.stage.model.WeeklyRunGuide
 
-/** FR-002·FR-022의 주간 기본 배치. 인터벌은 자동 배치하지 않는다. */
+/** FR-002·FR-022의 주간 기본 배치. */
 class WeeklyPlanner {
     fun shouldSuggestLowerStage(
         state: StageState,

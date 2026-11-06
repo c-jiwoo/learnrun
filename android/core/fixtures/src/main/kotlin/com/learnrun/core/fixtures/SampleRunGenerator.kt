@@ -17,7 +17,7 @@ import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.model.stage.StageState
 import com.learnrun.core.fixtures.scenario.CalendarScenarios
 import com.learnrun.core.fixtures.scenario.DeviceScenarios
-import com.learnrun.core.fixtures.scenario.IntervalFatigueScenarios
+import com.learnrun.core.fixtures.scenario.FatigueSampleScenarios
 import com.learnrun.core.fixtures.scenario.StageRunScenarios
 import com.learnrun.core.fixtures.stage.StageSampleScenarios
 
@@ -39,9 +39,8 @@ object SampleRunGenerator {
             SampleScenario.MAINTENANCE -> StageRunScenarios.maintenance(factory)
             SampleScenario.CHALLENGE_PASS -> StageRunScenarios.challengePass(factory)
             SampleScenario.CHALLENGE_FAIL -> StageRunScenarios.challengeFail(factory)
-            SampleScenario.INTERVAL -> IntervalFatigueScenarios.interval(factory)
-            SampleScenario.FATIGUE -> IntervalFatigueScenarios.fatigue(factory)
-            SampleScenario.HIGH_HEART_RATE -> IntervalFatigueScenarios.highHeartRate(factory)
+            SampleScenario.FATIGUE -> FatigueSampleScenarios.fatigue(factory)
+            SampleScenario.HIGH_HEART_RATE -> FatigueSampleScenarios.highHeartRate(factory)
             SampleScenario.WATCH_ONLY -> DeviceScenarios.watchOnly(factory)
             SampleScenario.NO_CADENCE -> DeviceScenarios.noCadence(factory)
             SampleScenario.PERMISSION_REVOKED -> DeviceScenarios.permissionRevoked(factory)
@@ -64,7 +63,6 @@ object SampleRunGenerator {
             SampleScenario.STAGE_MAX_DURATION -> StageSampleScenarios.maxDuration(factory)
             SampleScenario.STAGE_MAX_LADDER -> StageSampleScenarios.maxLadder(factory)
             SampleScenario.STAGE_LOWER_SELECTION -> StageSampleScenarios.lowerSelection(factory)
-            SampleScenario.STAGE_INTERVAL_SELECTED -> StageSampleScenarios.intervalSelected(factory)
             SampleScenario.STAGE_GOAL_CHANGE_IMMEDIATE -> StageSampleScenarios.goalChangeImmediate(factory)
             SampleScenario.STAGE_STREAK_BROKEN_3_3_2 -> StageSampleScenarios.streakBroken332(factory)
             SampleScenario.STAGE_STREAK_4_WEEKS_THIS_WEEK_2 -> StageSampleScenarios.streakFourWeeksThisWeekTwo(factory)

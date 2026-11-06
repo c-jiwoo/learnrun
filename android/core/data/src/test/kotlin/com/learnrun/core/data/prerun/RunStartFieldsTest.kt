@@ -52,7 +52,7 @@ class RunStartFieldsTest {
         runTest {
             for (kind in RunKind.entries) {
                 for (mode in RunMode.entries) {
-                    if (mode == RunMode.WATCH && kind in setOf(RunKind.ASSESSMENT, RunKind.INTERVAL)) continue
+                    if (mode == RunMode.WATCH && kind == RunKind.ASSESSMENT) continue
                     for (autoPause in listOf(false, true)) {
                         val positions = if (mode == RunMode.PHONE) PhonePosition.entries.toList() else listOf(null)
                         for (position in positions) {
