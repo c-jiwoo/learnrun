@@ -10,6 +10,7 @@ import com.learnrun.core.data.db.entity.PaceRangeColumns
 import com.learnrun.core.data.db.entity.toColumns
 import com.learnrun.core.data.db.mapper.toId
 import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.stage.model.AppliedProfileGoal
 import com.learnrun.core.domain.stage.model.LadderSource
 import com.learnrun.core.domain.stage.model.StageLadder
@@ -41,6 +42,18 @@ data class StageLadderEntity(
     @ColumnInfo(name = "updated_at") val updatedAt: Instant,
     @ColumnInfo(name = "profile_change_id") val profileChangeId: String? = null,
     @Embedded(prefix = "applied_profile_") val appliedProfileGoal: AppliedProfileGoalColumns? = null,
+    // 004 T109가 매퍼를 연결한다. 001이 공통 23→24 migration에서 열을 먼저 만든다.
+    @ColumnInfo(name = "journey_id") val journeyId: String? = null,
+    @ColumnInfo(name = "journey_index") val journeyIndex: Int? = null,
+    @ColumnInfo(name = "kind") val kind: JourneyKind? = null,
+    @ColumnInfo(name = "fixed_duration_ms") val fixedDurationMs: Long? = null,
+    @ColumnInfo(name = "final_target_distance_meters") val finalTargetDistanceMeters: Double? = null,
+    @ColumnInfo(name = "final_target_record_ms") val finalTargetRecordMs: Long? = null,
+    @Embedded(prefix = "journey_goal_") val journeyGoal: GoalColumns? = null,
+    @ColumnInfo(name = "intermediate_goal") val intermediateGoal: Boolean? = null,
+    @ColumnInfo(name = "previous_ladder_id") val previousLadderId: String? = null,
+    @ColumnInfo(name = "start_vdot") val startVdot: Double? = null,
+    @ColumnInfo(name = "first_gap") val firstGap: Double? = null,
 ) {
     fun toDomain(): StageLadder =
         StageLadder(

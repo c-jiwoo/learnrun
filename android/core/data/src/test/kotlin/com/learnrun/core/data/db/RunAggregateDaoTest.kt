@@ -8,15 +8,15 @@ import com.learnrun.core.data.db.entity.run.RunSyncColumns
 import com.learnrun.core.data.db.mapper.toAggregate
 import com.learnrun.core.data.db.mapper.toDomain
 import com.learnrun.core.domain.model.run.CheckIn
-import com.learnrun.core.domain.model.run.GapSource
 import com.learnrun.core.domain.model.run.FixedTimeDistanceMeasurement
+import com.learnrun.core.domain.model.run.GapSource
 import com.learnrun.core.domain.model.run.LevelGuidance
 import com.learnrun.core.domain.model.run.LevelGuidanceKind
 import com.learnrun.core.domain.model.run.Recommendation
 import com.learnrun.core.domain.model.run.RecommendationKind
-import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.TrackSegmentKind
+import com.learnrun.core.domain.model.stage.JourneyKind
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -53,15 +53,30 @@ class RunAggregateDaoTest {
     fun `1_6_0 시작 조건과 연속 거리 및 고정 시간 안 거리와 안내가 왕복한다`() =
         runTest {
             val base = RunFixtures.fullRun()
-            val measurement = FixedTimeDistanceMeasurement(base.id, 1_800_000, 3970.0, base.startedAt.plusSeconds(1800), base.endedAt!!, "report-1.3.0")
-            val record = base.copy(
-                start = base.start.copy(journeyId = RunFixtures.runId(91), journeyKind = JourneyKind.EXTEND, stageRuleVersion = "stage-2.0.0"),
-                tracking = base.tracking.copy(maxContinuousDistanceMeters = 3500.0),
-                report = base.report!!.copy(
-                    fixedTimeDistanceMeasurement = measurement,
-                    recommendation = Recommendation(RecommendationKind.CHALLENGE, null, null, null, LevelGuidance(LevelGuidanceKind.CAN_CLEAR_HIGHER, 7)),
-                ),
-            )
+            val measurement =
+                FixedTimeDistanceMeasurement(base.id, 1_800_000, 3970.0, base.startedAt.plusSeconds(1800), base.endedAt!!, "report-1.3.0")
+            val record =
+                base.copy(
+                    start =
+                        base.start.copy(
+                            journeyId = RunFixtures.runId(91),
+                            journeyKind = JourneyKind.EXTEND,
+                            stageRuleVersion = "stage-2.0.0",
+                        ),
+                    tracking = base.tracking.copy(maxContinuousDistanceMeters = 3500.0),
+                    report =
+                        base.report!!.copy(
+                            fixedTimeDistanceMeasurement = measurement,
+                            recommendation =
+                                Recommendation(
+                                    RecommendationKind.CHALLENGE,
+                                    null,
+                                    null,
+                                    null,
+                                    LevelGuidance(LevelGuidanceKind.CAN_CLEAR_HIGHER, 7),
+                                ),
+                        ),
+                )
             runDao.upsertAggregate(record.toAggregate())
             assertEquals(record, runDao.getAggregate(record.id.toString())!!.toDomain())
             // report를 없애면 고정 시간 안 거리 행도 지워지고 되살아나지 않는다.

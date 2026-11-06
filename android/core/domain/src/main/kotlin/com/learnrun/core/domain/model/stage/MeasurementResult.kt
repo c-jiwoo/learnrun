@@ -46,6 +46,7 @@ data class MeasurementResult(
     val goal: Goal?,
     // 거리 고정(이전 RECORD 포함) 유효 측정에서 목표 거리보다 짧을 때 003이 계산한 예상 기록.
     val estimatedTargetTimeMs: Long?,
+    val stageRuleVersion: String? = null,
 ) {
     fun validate(): DomainResult<MeasurementResult> =
         validated {
