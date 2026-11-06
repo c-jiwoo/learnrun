@@ -274,8 +274,36 @@ class RunScreenTest {
         )
 
         compose.onNodeWithTag(RunScreenTags.GOAL_CARD).assertIsDisplayed()
+        compose.onNodeWithText("6분을 한 번에 이어 달렸어요. 끝낼 때까지 기록은 계속 남아요.").assertExists()
         compose.onNodeWithText("06:00").assertExists()
+        compose.onNodeWithText("연속 달성").assertExists()
         compose.onNodeWithText("22:00").assertDoesNotExist()
+    }
+
+    // S15P31E104-488: 거리를 채우는 달리기는 연속 목표가 없다. 화면 뼈대용 22분 연속 달성을 보이면 안 된다.
+    @Test
+    fun `거리 축 목표 도달 카드는 목표 거리와 이동 시간을 보이고 연속 시간을 말하지 않는다`() {
+        show(
+            RunUiState(
+                running.copy(
+                    remaining = Remaining.Distance(0.0),
+                    goalCompleted = true,
+                    goalDistanceMeters = 500.0,
+                    distanceMeters = 540.0,
+                    elapsedMs = 196_000,
+                    movingMs = 190_000,
+                ),
+            ),
+        )
+
+        compose.onNodeWithTag(RunScreenTags.GOAL_CARD).assertIsDisplayed()
+        compose.onNodeWithText("목표 0.50 km를 채웠어요. 끝낼 때까지 기록은 계속 남아요.").assertExists()
+        compose.onNodeWithText("이동 시간").assertExists()
+        compose.onNodeWithText("03:10").assertExists()
+        compose.onNodeWithText("더 달려도 통과 판정은 0.50 km 지점까지만 해요.").assertExists()
+        compose.onNodeWithText("연속 달성").assertDoesNotExist()
+        compose.onNodeWithText("22:00").assertDoesNotExist()
+        compose.onNodeWithText("22분", substring = true).assertDoesNotExist()
     }
 
     @Test

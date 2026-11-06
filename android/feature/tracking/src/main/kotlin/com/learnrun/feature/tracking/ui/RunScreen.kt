@@ -410,7 +410,7 @@ private fun RunBody(
                 state.notices.forEach { notice -> NoticeCard(notice, onDismiss = { onDismissNotice(notice) }) }
                 when (view) {
                     RunView.GOAL -> {
-                        GoalCard(snapshot, streak, values)
+                        GoalCard(snapshot, streak)
                     }
 
                     RunView.END -> {
@@ -418,7 +418,7 @@ private fun RunBody(
                     }
 
                     RunView.LOST -> {
-                        LocationLostCard(snapshot, streak, values)
+                        LocationLostCard(snapshot, streak)
                     }
 
                     else -> {
