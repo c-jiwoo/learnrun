@@ -61,11 +61,12 @@ class AssessmentGoalSnapshotSyncTest extends EmbeddedPostgresIntegrationTest {
   }
 
   @Test
-  @DisplayName("기록 줄이기 측정 run은 목표 기록 없이 거리만 있어도 받는다")
-  void acceptsRecordWithoutTargetTime() {
-    Goal record = new Goal(Axis.RECORD, null, 5000.0, null, null, null);
+  @DisplayName("거리 고정 측정 run은 목표 기록 없이 거리만 있어도 받는다")
+  void acceptsDistanceWithoutTargetTime() {
+    // 1.6.0부터 기록 줄이기(RECORD)는 거리 고정(DISTANCE)으로 읽고 새 run의 RECORD는 422다(001 T229).
+    Goal distance = new Goal(Axis.DISTANCE, null, 5000.0, null, null, null);
     assertApplied(
-        assessmentStart(Axis.RECORD, record, 5000.0, MeasurementConfiguration.COMFORTABLE));
+        assessmentStart(Axis.DISTANCE, distance, 5000.0, MeasurementConfiguration.COMFORTABLE));
   }
 
   @Test

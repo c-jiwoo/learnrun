@@ -107,7 +107,7 @@ class TrainingRecordMapperTest {
     assertEquals(2, conditions.path("checkIn").path("fatigue").asInt());
     assertEquals(5000.0, conditions.path("goal").path("distanceMeters").asDouble());
     assertEquals(1_800_000, conditions.path("goal").path("targetTimeMs").asLong());
-    assertEquals("RECORD", conditions.path("axis").asText());
+    assertEquals("DISTANCE", conditions.path("axis").asText());
     assertEquals(3, conditions.path("selectedStage").asInt());
     assertFalse(conditions.has("ladderId"));
     assertFalse(conditions.toString().contains(start.ladderId().toString()));

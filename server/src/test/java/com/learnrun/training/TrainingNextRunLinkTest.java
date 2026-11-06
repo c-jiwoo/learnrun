@@ -38,8 +38,10 @@ class TrainingNextRunLinkTest extends TrainingTestSupport {
         account,
         earlier,
         "report",
+        // 거리 고정 도전은 비율 규칙만 보므로 실패하려면 비율이 0.70보다 낮아야 한다.
         report()
             .withPassed(false)
+            .withInRangeTimeRatio(0.6)
             .withRecommendation(
                 new Recommendation(RecommendationKind.CHALLENGE, null, "ACKNOWLEDGED", NOW, null)),
         0);
