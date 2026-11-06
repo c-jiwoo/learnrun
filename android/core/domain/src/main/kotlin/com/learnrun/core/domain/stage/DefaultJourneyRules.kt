@@ -1,5 +1,6 @@
 package com.learnrun.core.domain.stage
 
+import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
@@ -110,6 +111,53 @@ class DefaultJourneyRules(
         }
     }
 
+    override fun fromFirstStage(
+        kind: JourneyKind,
+        firstStageGoal: Goal,
+        firstPaceRange: PaceRange,
+        target: ProfileStageTarget,
+    ): JourneyPreview {
+        val fixed = fixedOf(target)
+        if (!kind.accepts(fixed.axis)) invalid(ValidationCodes.MISMATCH, "kind")
+        if (firstPaceRange.validate() !is DomainResult.Success) invalid(ValidationCodes.OUT_OF_RANGE, "firstPaceRange")
+        val first = firstStageGoal
+        val matchesFixed =
+            first.axis == fixed.axis &&
+                first.targetWeightKg == null &&
+                first.periodWeeks == null &&
+                when (kind) {
+                    JourneyKind.EXTEND -> {
+                        first.durationMs == fixed.durationMs && first.distanceMeters != null && first.targetTimeMs == null
+                    }
+
+                    JourneyKind.REDUCE -> {
+                        first.distanceMeters == fixed.distanceMeters && first.targetTimeMs != null &&
+                            first.durationMs == null
+                    }
+
+                    JourneyKind.HOLD -> {
+                        isHoldFirstInRange(first, fixed)
+                    }
+                }
+        if (!matchesFixed) invalid(ValidationCodes.MISMATCH, "firstStageGoal")
+        if (kind != JourneyKind.HOLD && (first.validate() !is DomainResult.Success || clampToLimits(first) != first)) {
+            invalid(ValidationCodes.OUT_OF_RANGE, "firstStageGoal")
+        }
+        return when (kind) {
+            JourneyKind.HOLD -> {
+                preview(kind, fixed, first, firstPaceRange, fixed.goal, holdReason = null, recommended = null)
+            }
+
+            JourneyKind.EXTEND -> {
+                scoredJourney(first, fixed, Vdot.of(first.distanceMeters!!, first.durationMs!!.toDouble()), firstPaceRange)
+            }
+
+            JourneyKind.REDUCE -> {
+                scoredJourney(first, fixed, Vdot.of(first.distanceMeters!!, first.targetTimeMs!!.toDouble()), firstPaceRange)
+            }
+        }
+    }
+
     override fun recommendedFinalTarget(
         vdot: Double,
         target: ProfileStageTarget,
@@ -194,13 +242,14 @@ class DefaultJourneyRules(
         first: Goal,
         fixed: FixedValue,
         recommendedFrom: Double,
+        pace: PaceRange? = null,
     ): JourneyPreview {
         val kind = if (fixed.axis == Axis.DURATION) JourneyKind.EXTEND else JourneyKind.REDUCE
         val final = fixed.finalTarget
         // 최종 목표가 1단계보다 쉽거나 같으면 1단계 하나로 끝나는 여정이다. 깨면 다음 목표 정하기로 넘어간다.
         val journeyTarget = final?.let { if (isHarder(kind, it, first)) it else first }
         val recommended = if (final == null) recommendedFinalTarget(recommendedFrom, fixed) else null
-        return preview(kind, fixed, first, paceAround(paceOf(kind, first)), journeyTarget, holdReason = null, recommended)
+        return preview(kind, fixed, first, pace ?: paceAround(paceOf(kind, first)), journeyTarget, holdReason = null, recommended)
     }
 
     /** 버티기 1단계는 쉬지 않고 달린 시간·거리 × 0.9이고 여정 목표는 고정값이다(FR-036, research §12). */
@@ -424,6 +473,21 @@ class DefaultJourneyRules(
         } else {
             goal.targetTimeMs!! < other.targetTimeMs!!
         }
+
+    /** 버티기 1단계는 축 값 하나만 갖고 FR-010 하한 이상, 고정값 이하다. */
+    private fun isHoldFirstInRange(
+        first: Goal,
+        fixed: FixedValue,
+    ): Boolean =
+        first.targetTimeMs == null &&
+            if (fixed.axis == Axis.DURATION) {
+                val duration = first.durationMs
+                first.distanceMeters == null && duration != null && duration in config.minDurationMs..fixed.durationMs!!
+            } else {
+                val distance = first.distanceMeters
+                first.durationMs == null && distance != null && distance.isFinite() &&
+                    distance in config.minDistanceMeters..fixed.distanceMeters!!
+            }
 
     private fun holdValue(goal: Goal): Double = goal.durationMs?.toDouble() ?: goal.distanceMeters!!
 

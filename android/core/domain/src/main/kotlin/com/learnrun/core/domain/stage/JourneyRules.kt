@@ -57,6 +57,18 @@ interface JourneyRules {
         target: ProfileStageTarget,
     ): JourneyPreview
 
+    /**
+     * 이미 정한 1단계로 여정을 다시 푼다. 첫 측정 "시작" 확정(`createInitialLadder`)은 측정 값 대신 예약에 남은
+     * [JourneyRules.firstJourney] 결과(1단계 목표·페이스·여정 종류)만 받으므로, 같은 칸 규칙·중간 목표 범위로 다시 계산해 검사한다.
+     * 1단계가 고정값·FR-010 범위와 맞지 않으면 Validation이다.
+     */
+    fun fromFirstStage(
+        kind: JourneyKind,
+        firstStageGoal: Goal,
+        firstPaceRange: PaceRange,
+        target: ProfileStageTarget,
+    ): JourneyPreview
+
     /** 최종 목표를 비웠을 때 보여 줄 추천값. [vdot]의 고정값 예상 기록(시간 고정 10m 내림, 거리 고정 1초 올림)이다. */
     fun recommendedFinalTarget(
         vdot: Double,

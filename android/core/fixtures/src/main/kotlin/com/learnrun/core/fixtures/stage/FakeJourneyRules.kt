@@ -67,6 +67,14 @@ class FakeJourneyRules(
         return preview ?: defaultPreview(target)
     }
 
+    override fun fromFirstStage(
+        kind: JourneyKind,
+        firstStageGoal: Goal,
+        firstPaceRange: PaceRange,
+        target: ProfileStageTarget,
+    ): JourneyPreview =
+        preview ?: defaultPreview(target).copy(kind = kind, firstStageGoal = firstStageGoal, firstPaceRange = firstPaceRange)
+
     override fun recommendedFinalTarget(
         vdot: Double,
         target: ProfileStageTarget,
