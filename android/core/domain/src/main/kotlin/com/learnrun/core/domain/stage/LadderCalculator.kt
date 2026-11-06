@@ -18,9 +18,10 @@ import kotlin.math.pow
 /**
  * 004 FR-006·007·010의 사다리 계산. 저장된 규칙 버전의 수치를 바꾸어 재해석하지 않는다.
  *
- * - stage-2.0.0 여정: [create]([JourneyLadderInput])로 단계 수·첫 칸을 풀고 [stepAt]([JourneyLadderPlan])으로 단계를 계산한다.
- * - stage-1.0.0 사다리: 기존 [create]·[stepAt]([StageLadder])이 고정 폭 규칙으로 계산한다. 003·사다리 교체가 여정 생성으로
- *   옮겨 가기 전까지 기존 생성 경로도 stage-1.0.0으로 남긴다.
+ * - stage-2.0.0 여정: [create]([JourneyLadderInput])로 단계 수·첫 칸을 풀고 [createJourney]로 저장할 사다리를 만든다.
+ *   [stepAt]은 [JourneyLadderPlan]과 저장된 여정 [StageLadder] 모두 같은 칸 규칙으로 계산한다.
+ * - stage-1.0.0 사다리: [stepAt]([StageLadder])이 고정 폭 규칙으로 계산한다. 사다리 교체가 여정 생성으로 옮겨 가기 전까지
+ *   기존 [create]도 stage-1.0.0으로 남긴다.
  */
 class LadderCalculator(
     private val config: StageRuleConfig = StageRuleConfig.DEFAULT,
@@ -97,13 +98,88 @@ class LadderCalculator(
     }
 
     /**
-     * 저장된 사다리의 n단계. stage-1.0.0은 고정 폭 규칙으로 계산한다.
-     * stage-2.0.0 사다리는 여정 필드(T105)를 [JourneyLadderPlan]으로 옮겨 [stepAt]을 부르는 연결이 들어오기 전까지 거절한다.
+     * stage-2.0.0 여정 사다리 생성(stage-interfaces §5). [plan]은 `JourneyRules`가 푼 값이고 그대로 옮긴다.
+     * id는 기존과 같이 소유자 + source별 근거 id의 UUIDv5, 001 `Journey` id는 [LadderIds.journeyId]다.
+     * 여정 번호는 [previous] 여정 번호 + 1이며 첫 여정은 1이다.
+     */
+    fun createJourney(
+        plan: JourneyLadderPlan,
+        source: LadderSource,
+        previous: StageLadder?,
+        finalTarget: Goal?,
+        intermediateGoal: Boolean,
+        basis: LadderBasis,
+        clock: Clock,
+        appliedProfileGoal: AppliedProfileGoal? = null,
+    ): StageLadder {
+        require(plan.ruleVersion == config.ruleVersion) { "Unsupported journey rule version: ${plan.ruleVersion}" }
+        require(basis.validate(source) is DomainResult.Success) { "Invalid ladder basis" }
+        require(
+            previous == null || (previous.isJourney && previous.userId == basis.userId),
+        ) { "The previous journey must belong to the user" }
+        require((previous == null) == (source == LadderSource.FIRST_ASSESSMENT || source == LadderSource.LEGACY_RESET)) {
+            "Only the first journey has no previous journey"
+        }
+        val basisId =
+            when (source) {
+                LadderSource.FIRST_ASSESSMENT, LadderSource.REASSESSMENT -> requireNotNull(basis.ladderReservationId)
+                LadderSource.GOAL_CHANGE -> requireNotNull(basis.goalChangeReservationId ?: basis.profileChangeId)
+                LadderSource.NEXT_JOURNEY -> requireNotNull(basis.profileChangeId)
+                LadderSource.LEGACY_RESET -> requireNotNull(basis.basisMeasurementId)
+            }
+        val id = LadderIds.create(basis.userId, basisId)
+        val now = clock.now()
+        val ladder =
+            StageLadder(
+                id = id,
+                userId = basis.userId,
+                axis = plan.axis,
+                targetDistanceMeters = plan.targetDistanceMeters,
+                source = source,
+                ladderReservationId = basis.ladderReservationId,
+                goalChangeReservationId = basis.goalChangeReservationId,
+                basisRunId = basis.basisRunId,
+                basisMeasurementId = basis.basisMeasurementId,
+                firstStageNumber = 1,
+                firstStageGoal = plan.firstStageGoal,
+                firstPaceRange = plan.firstPaceRange,
+                maxStageNumber = plan.maxStageNumber,
+                ruleVersion = plan.ruleVersion,
+                createdAt = now,
+                appliedAt = now,
+                revision = 0L,
+                updatedAt = now,
+                profileChangeId = basis.profileChangeId,
+                appliedProfileGoal = appliedProfileGoal,
+                journeyId = LadderIds.journeyId(id),
+                journeyIndex = (previous?.journeyIndex ?: 0) + 1,
+                kind = plan.kind,
+                fixedDurationMs = plan.fixedDurationMs,
+                finalTargetDistanceMeters = finalTarget?.distanceMeters?.takeIf { plan.axis == Axis.DURATION },
+                finalTargetRecordMs = finalTarget?.targetTimeMs?.takeIf { plan.axis == Axis.DISTANCE },
+                journeyGoal = plan.journeyGoal,
+                intermediateGoal = intermediateGoal,
+                previousLadderId = previous?.id,
+                startVdot = plan.startVdot,
+                firstGap = plan.firstGap,
+            )
+        val checked = ladder.validate()
+        require(checked is DomainResult.Success) { "Invalid journey ladder: $checked" }
+        return ladder
+    }
+
+    /**
+     * 저장된 사다리의 n단계. stage-2.0.0 이상 여정은 여정 필드를 [JourneyLadderPlan]으로 옮겨 칸 규칙으로 계산하고,
+     * stage-1.0.0은 고정 폭 규칙으로 계산한다.
      */
     fun stepAt(
         ladder: StageLadder,
         n: Int,
     ): LadderStep? {
+        if (ladder.isJourney) {
+            require(ladder.validate() is DomainResult.Success) { "Invalid stored journey ladder" }
+            return stepAt(planOf(ladder), n)
+        }
         require(ladder.ruleVersion == StageRuleConfig.LEGACY_RULE_VERSION) { "Unsupported stage rule version: ${ladder.ruleVersion}" }
         require(ladder.validate() is DomainResult.Success) { "Invalid stored ladder" }
         require(ladder.maxStageNumber == maxStageNumber(ladder.firstStageGoal, ladder.firstStageNumber)) {
@@ -138,6 +214,35 @@ class LadderCalculator(
         }
     }
 
+    /**
+     * [input]의 1단계에서 30단계·첫 칸 상한으로 닿을 수 있는 가장 어려운 여정 목표(FR-010 중간 목표 범위의 끝).
+     * 버티기는 첫 칸 10%로 30단계를 쌓은 값(시간 1초·거리 10m 내림, 고정값을 넘지 않음), 늘리기·줄이기는 최종 목표 없이 만든
+     * 여정의 마지막 단계(FR-010 상한에 먼저 닿으면 그 값)다. [input]의 여정 목표 값은 읽지 않는다.
+     */
+    fun reachableGoal(input: JourneyLadderInput): Goal {
+        validateJourney(input)
+        return when (input.kind) {
+            JourneyKind.HOLD -> {
+                val start = holdValue(input.axis, input.firstStageGoal)
+                val reach = holdValues(start, config.maxStagesPerLadder, config.holdFirstGapMaxRatio, holdFloor(input.axis)).last()
+                val fixed = input.fixedDurationMs?.toDouble() ?: requireNotNull(input.targetDistanceMeters)
+                if (reach >= fixed - config.tolerance) {
+                    if (input.axis == Axis.DURATION) {
+                        Goal(Axis.DURATION, durationMs = input.fixedDurationMs)
+                    } else {
+                        Goal(Axis.DISTANCE, distanceMeters = input.targetDistanceMeters)
+                    }
+                } else {
+                    holdGoal(input.axis, reach)
+                }
+            }
+
+            JourneyKind.EXTEND, JourneyKind.REDUCE -> {
+                openEndedScored(input, scoreOf(input, input.firstStageGoal)).third
+            }
+        }
+    }
+
     /** 여정 n단계. n = 1은 1단계 목표, n = maxStageNumber는 여정 목표 그대로이며 그 사이만 칸 규칙으로 계산한다. */
     fun stepAt(
         plan: JourneyLadderPlan,
@@ -159,6 +264,22 @@ class LadderCalculator(
             isMaxStage = isMaxStage,
         )
     }
+
+    /** 저장된 여정 필드를 계산 값으로 옮긴다. DISTANCE 여정의 고정 거리는 targetDistanceMeters 자리에 있다. */
+    private fun planOf(ladder: StageLadder): JourneyLadderPlan =
+        JourneyLadderPlan(
+            kind = requireNotNull(ladder.kind),
+            axis = ladder.axis,
+            fixedDurationMs = ladder.fixedDurationMs,
+            targetDistanceMeters = ladder.targetDistanceMeters,
+            firstStageGoal = ladder.firstStageGoal,
+            journeyGoal = requireNotNull(ladder.journeyGoal),
+            startVdot = ladder.startVdot,
+            firstGap = requireNotNull(ladder.firstGap),
+            maxStageNumber = ladder.maxStageNumber,
+            firstPaceRange = ladder.firstPaceRange,
+            ruleVersion = ladder.ruleVersion,
+        )
 
     private fun validateJourney(input: JourneyLadderInput) {
         require(input.kind.accepts(input.axis)) { "${input.kind} journeys do not use the ${input.axis} axis" }

@@ -16,6 +16,9 @@ object LadderIds {
         basisId: Id,
     ): Id = Id(uuidV5(LADDER_NAMESPACE, "$userId:$basisId"))
 
+    /** 여정 사다리와 1:1인 001 `Journey` id. 같은 사다리면 같은 여정 id를 재현한다. */
+    fun journeyId(ladderId: Id): Id = Id(uuidV5(LADDER_NAMESPACE, "journey-v1:$ladderId"))
+
     fun replacementHistoryId(
         previousLadderId: Id,
         newLadderId: Id,

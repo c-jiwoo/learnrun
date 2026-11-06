@@ -182,6 +182,8 @@ data class StageLadder(
      */
     private fun Checks.validateJourney() {
         val config = StageRuleConfig.DEFAULT
+        // 버티기 여정의 중간 목표(FR-010)는 고정값보다 작은 이정표다. 그 밖에는 여정 목표가 고정값을 그대로 쓴다.
+        val isHoldIntermediate = kind == JourneyKind.HOLD && intermediateGoal == true
         check(axis == Axis.DURATION || axis == Axis.DISTANCE, "axis", ValidationCodes.NOT_ALLOWED)
         required(journeyId, "journeyId")
         required(journeyIndex, "journeyIndex")
@@ -207,7 +209,16 @@ data class StageLadder(
                 absent(targetDistanceMeters, "targetDistanceMeters")
                 absent(finalTargetRecordMs, "finalTargetRecordMs")
                 number(finalTargetDistanceMeters, "finalTargetDistanceMeters", range = config.minDistanceMeters..config.maxDistanceMeters)
-                check(journeyGoal?.durationMs == fixedDurationMs, "journeyGoal.durationMs", ValidationCodes.MISMATCH)
+                if (isHoldIntermediate) {
+                    val goal = journeyGoal?.durationMs
+                    check(
+                        goal != null && fixedDurationMs != null && goal < fixedDurationMs,
+                        "journeyGoal.durationMs",
+                        ValidationCodes.OUT_OF_RANGE,
+                    )
+                } else {
+                    check(journeyGoal?.durationMs == fixedDurationMs, "journeyGoal.durationMs", ValidationCodes.MISMATCH)
+                }
                 if (kind == JourneyKind.EXTEND) {
                     check(firstStageGoal.durationMs == fixedDurationMs, "firstStageGoal.durationMs", ValidationCodes.MISMATCH)
                     required(firstStageGoal.distanceMeters, "firstStageGoal.distanceMeters")
@@ -221,7 +232,16 @@ data class StageLadder(
                 absent(fixedDurationMs, "fixedDurationMs")
                 absent(finalTargetDistanceMeters, "finalTargetDistanceMeters")
                 atLeast(finalTargetRecordMs, config.minRecordMs, "finalTargetRecordMs")
-                check(journeyGoal?.distanceMeters == targetDistanceMeters, "journeyGoal.distanceMeters", ValidationCodes.MISMATCH)
+                if (isHoldIntermediate) {
+                    val goal = journeyGoal?.distanceMeters
+                    check(
+                        goal != null && targetDistanceMeters != null && goal < targetDistanceMeters,
+                        "journeyGoal.distanceMeters",
+                        ValidationCodes.OUT_OF_RANGE,
+                    )
+                } else {
+                    check(journeyGoal?.distanceMeters == targetDistanceMeters, "journeyGoal.distanceMeters", ValidationCodes.MISMATCH)
+                }
                 if (kind == JourneyKind.REDUCE) {
                     check(firstStageGoal.distanceMeters == targetDistanceMeters, "firstStageGoal.distanceMeters", ValidationCodes.MISMATCH)
                     required(firstStageGoal.targetTimeMs, "firstStageGoal.targetTimeMs")
