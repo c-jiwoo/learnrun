@@ -29,6 +29,8 @@ data class StageRuleConfig(
     val lowerStageSuggestionWeeks: Int = 3,
     // FR-008: 측정 근거 1단계는 시간 고정 예상 거리 × 0.9, 거리 고정 예상 기록 ÷ 0.9.
     val firstStageRatio: Double = 0.9,
+    // FR-042·002 FR-028: 체중 줄이기나 고정 시간이 비어 있는 시간 고정 프로필은 30분 고정으로 본다.
+    val defaultFixedDurationMs: Long = 1_800_000L,
     // FR-036: 1단계 목표 페이스가 1km당 8분 30초보다 느리면 버티기 여정으로 시작한다.
     val walkingPaceThresholdSecPerKm: Double = 510.0,
     // FR-007: k번째 칸 = 첫 칸 × q^(k−1). 30단계면 첫 칸이 마지막 칸의 3배다.

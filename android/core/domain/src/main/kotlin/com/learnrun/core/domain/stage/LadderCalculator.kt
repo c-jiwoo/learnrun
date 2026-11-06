@@ -138,6 +138,35 @@ class LadderCalculator(
         }
     }
 
+    /**
+     * [input]의 1단계에서 30단계·첫 칸 상한으로 닿을 수 있는 가장 어려운 여정 목표(FR-010 중간 목표 범위의 끝).
+     * 버티기는 첫 칸 10%로 30단계를 쌓은 값(시간 1초·거리 10m 내림, 고정값을 넘지 않음), 늘리기·줄이기는 최종 목표 없이 만든
+     * 여정의 마지막 단계(FR-010 상한에 먼저 닿으면 그 값)다. [input]의 여정 목표 값은 읽지 않는다.
+     */
+    fun reachableGoal(input: JourneyLadderInput): Goal {
+        validateJourney(input)
+        return when (input.kind) {
+            JourneyKind.HOLD -> {
+                val start = holdValue(input.axis, input.firstStageGoal)
+                val reach = holdValues(start, config.maxStagesPerLadder, config.holdFirstGapMaxRatio, holdFloor(input.axis)).last()
+                val fixed = input.fixedDurationMs?.toDouble() ?: requireNotNull(input.targetDistanceMeters)
+                if (reach >= fixed - config.tolerance) {
+                    if (input.axis == Axis.DURATION) {
+                        Goal(Axis.DURATION, durationMs = input.fixedDurationMs)
+                    } else {
+                        Goal(Axis.DISTANCE, distanceMeters = input.targetDistanceMeters)
+                    }
+                } else {
+                    holdGoal(input.axis, reach)
+                }
+            }
+
+            JourneyKind.EXTEND, JourneyKind.REDUCE -> {
+                openEndedScored(input, scoreOf(input, input.firstStageGoal)).third
+            }
+        }
+    }
+
     /** 여정 n단계. n = 1은 1단계 목표, n = maxStageNumber는 여정 목표 그대로이며 그 사이만 칸 규칙으로 계산한다. */
     fun stepAt(
         plan: JourneyLadderPlan,
