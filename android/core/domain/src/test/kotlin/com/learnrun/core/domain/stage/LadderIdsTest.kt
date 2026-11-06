@@ -51,7 +51,7 @@ class LadderIdsTest {
     }
 
     @ParameterizedTest
-    @EnumSource(LadderSource::class)
+    @EnumSource(LadderSource::class, names = ["FIRST_ASSESSMENT", "REASSESSMENT", "GOAL_CHANGE"])
     fun `계산기는 모든 출발 근거에서 기존 식별자를 유지한다`(source: LadderSource) {
         val basis =
             when (source) {
@@ -61,6 +61,10 @@ class LadderIdsTest {
 
                 LadderSource.GOAL_CHANGE -> {
                     LadderBasis(userId, goalChangeReservationId = basisId, basisRunId = Id(UUID(0, 4)))
+                }
+
+                LadderSource.NEXT_JOURNEY, LadderSource.LEGACY_RESET -> {
+                    error("stage-1.x 계산기 대상이 아니다")
                 }
             }
         val clock =
