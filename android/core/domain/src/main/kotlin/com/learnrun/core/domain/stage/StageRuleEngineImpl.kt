@@ -3,7 +3,9 @@ package com.learnrun.core.domain.stage
 import com.learnrun.core.domain.assessment.LadderRecommender
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.model.stage.ContinuousSegment
 import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.ReservationBoundary
@@ -124,6 +126,8 @@ class StageRuleEngineImpl(
         choice: LadderChoice,
         weeklyFrequency: Int,
         clock: Clock,
+        journeyGoal: Goal?,
+        longestContinuous: ContinuousSegment?,
     ): InitialLadder {
         require(reservation.boundary == ReservationBoundary.INITIAL_SELECTION) { "Initial selection required" }
         require(choice != LadderChoice.KEEP) { "KEEP is unavailable for the first ladder" }
