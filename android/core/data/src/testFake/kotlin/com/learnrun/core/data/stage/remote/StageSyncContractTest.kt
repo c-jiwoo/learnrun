@@ -13,6 +13,8 @@ import com.learnrun.core.data.network.NetworkJson
 import com.learnrun.core.data.network.dto.BatchResultDto
 import com.learnrun.core.data.network.dto.FoundationMutationDto
 import com.learnrun.core.data.network.dto.FoundationStateDto
+import com.learnrun.core.data.network.dto.RunBatchDto
+import com.learnrun.core.data.network.dto.RunSection
 import com.learnrun.core.data.network.dto.toDto
 import com.learnrun.core.data.repository.ProfileRepositoryImpl
 import com.learnrun.core.data.repository.RunCompletionNotifier
@@ -33,6 +35,7 @@ import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.GoalSnapshot
 import com.learnrun.core.domain.model.run.GoalSnapshotKind
 import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.MeasurementType
@@ -48,6 +51,7 @@ import com.learnrun.core.domain.report.ReportRuleSet
 import com.learnrun.core.domain.report.ReportRules
 import com.learnrun.core.domain.report.judge.ReportJudgementEngine
 import com.learnrun.core.domain.stage.DefaultLadderRules
+import com.learnrun.core.domain.stage.JourneyLadderInput
 import com.learnrun.core.domain.stage.LadderCalculator
 import com.learnrun.core.domain.stage.StageRuleConfig
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
@@ -152,6 +156,199 @@ class StageSyncContractTest {
                 assertEquals(remote.journeyId, foundation.ladderReservations.single().appliedJourneyId)
             } finally {
                 fixture.account.close()
+            }
+        }
+
+    @Test
+    fun `journey then foundation then judgement then guides are uploaded in dependency order`() =
+        runTest {
+            val fixture = Fixture(this)
+            try {
+                fixture.bootstrap()
+                val promoted = fixture.promote()
+                val log = mutableListOf<String>()
+                val foundation =
+                    object : FoundationApi by fixture.api {
+                        override suspend fun syncFoundation(body: FoundationMutationDto): Response<FoundationStateDto> {
+                            val response = fixture.api.syncFoundation(body)
+                            if (response.isSuccessful) {
+                                log += "foundation:journeys=${body.journeys.size}:stage=${body.stage?.currentStageNumber}"
+                            }
+                            return response
+                        }
+
+                        override suspend fun syncRuns(body: RunBatchDto): Response<BatchResultDto> {
+                            val response = fixture.api.syncRuns(body)
+                            if (body.items.any { it.section == RunSection.JUDGEMENT && it.runId == promoted.value }) log += "judgement"
+                            return response
+                        }
+                    }
+                val stage =
+                    object : StageApi by fixture.stageApi {
+                        override suspend fun syncLadders(body: StageLadderBatchDto): Response<BatchResultDto> =
+                            fixture.stageApi.syncLadders(body).also { log += "ladder:${body.items.single().journeyIndex}" }
+
+                        override suspend fun syncWeeklyGuides(body: WeeklyRunGuideBatchDto): Response<BatchResultDto> =
+                            fixture.stageApi.syncWeeklyGuides(body).also { log += "guide" }
+                    }
+                fixture.coordinator(transport = foundation, stageTransport = stage).syncNow(SyncReason.MANUAL)
+                fixture.assertSynchronized(2, 1)
+                val ladder = log.indexOf("ladder:1")
+                val journey = log.indexOfFirst { it.startsWith("foundation:journeys=1") }
+                val judgement = log.indexOf("judgement")
+                val promotion = log.indexOfFirst { it.endsWith(":stage=2") }
+                assertTrue(log.toString(), ladder in 0 until journey)
+                assertTrue(log.toString(), journey < judgement && judgement < promotion)
+                assertTrue(log.toString(), log.withIndex().filter { it.value == "guide" }.all { it.index > promotion })
+            } finally {
+                fixture.account.close()
+            }
+        }
+
+    @Test
+    fun `canonical journey conflict carries the server journey into the local Journey and queued foundation`() =
+        runTest {
+            val fixture = Fixture(this)
+            try {
+                fixture.bootstrap()
+                val userId = fixture.account.userId
+                val delegate = fixture.stageApi
+                var canonical: StageLadderCreateDto? = null
+                val otherDevice =
+                    object : StageApi by delegate {
+                        override suspend fun syncLadders(body: StageLadderBatchDto): Response<BatchResultDto> {
+                            if (canonical == null) {
+                                // 다른 기기가 같은 근거로 최종 목표 기록(70분)이 있는 여정을 먼저 올렸다.
+                                val local = body.items.single()
+                                val first = local.withMetadata(userId, 0, local.appliedAt).toDomain(userId).getOrNull()!!
+                                val target = Goal(Axis.DISTANCE, distanceMeters = local.targetDistanceMeters, targetTimeMs = 4_200_000)
+                                val plan =
+                                    LadderCalculator().create(
+                                        JourneyLadderInput(
+                                            JourneyKind.REDUCE,
+                                            Axis.DISTANCE,
+                                            null,
+                                            local.targetDistanceMeters,
+                                            first.firstStageGoal,
+                                            target,
+                                            first.firstPaceRange,
+                                        ),
+                                    )
+                                assertTrue(plan.maxStageNumber != local.maxStageNumber)
+                                val server =
+                                    local.copy(
+                                        finalTargetRecordMs = target.targetTimeMs,
+                                        journeyGoal = plan.journeyGoal.toDto(),
+                                        maxStageNumber = plan.maxStageNumber,
+                                        firstGap = plan.firstGap,
+                                        appliedAt = local.appliedAt.plusSeconds(1),
+                                    )
+                                val seeded = delegate.syncLadders(StageLadderBatchDto(UUID.randomUUID(), listOf(server)))
+                                assertEquals(
+                                    "APPLIED",
+                                    seeded
+                                        .body()!!
+                                        .results
+                                        .single()
+                                        .status,
+                                )
+                                canonical = server
+                            }
+                            return delegate.syncLadders(body)
+                        }
+                    }
+                fixture.coordinator(stageTransport = otherDevice).syncNow(SyncReason.MANUAL)
+                fixture.assertSynchronized(1, 0)
+                val server = requireNotNull(canonical)
+                val local =
+                    fixture.account.db
+                        .stageLadderDao()
+                        .get(server.id.toString())!!
+                        .toDomain()
+                assertEquals(server, local.toCreateDto())
+                val journey =
+                    fixture.account.db
+                        .journeyDao()
+                        .getJourney(server.journeyId.toString())!!
+                        .toDomain()
+                assertEquals(server.maxStageNumber, journey.stageCount)
+                assertEquals(local.journeyGoal, journey.finalGoal)
+                val remote = fixture.api.getFoundation().body()!!
+                val remoteJourney = remote.journeys.single()
+                assertEquals(server.maxStageNumber, remoteJourney.stageCount)
+                assertEquals(server.journeyGoal, remoteJourney.finalGoal)
+                assertEquals(
+                    LadderCalculator().stepAt(local, 1)!!.challengeGoal?.toDto(),
+                    remote.stage!!.challengeGoal,
+                )
+            } finally {
+                fixture.account.close()
+            }
+        }
+
+    @Test
+    fun `restore keeps the server Journey with its ladder while local foundation changes are queued`() =
+        runTest {
+            val first = Fixture(this)
+            var second: Fixture? = null
+            try {
+                first.bootstrap()
+                first.coordinator().syncNow(SyncReason.MANUAL)
+                val userId = first.account.userId
+                val other = Fixture(this, first)
+                second = other
+                // 로그인 전에 남은 기반 상태 변경이 있으면 foundation 복원은 로컬 값을 지키고 건너뛴다(KEEP_LOCAL).
+                val queued = UUID.randomUUID()
+                other.account.db.outboxDao().insert(
+                    com.learnrun.core.data.db.entity.OutboxEntity(
+                        queued.toString(),
+                        userId.toString(),
+                        queued.toString(),
+                        com.learnrun.core.data.db.entity.OutboxKind.FOUNDATION,
+                        com.learnrun.core.data.sync.OutboxSections.FOUNDATION_SYNC,
+                        0,
+                        0,
+                        NetworkJson.json.encodeToString(
+                            FoundationMutationDto.serializer(),
+                            FoundationMutationDto(queued, 0, null, emptyList(), emptyList(), emptyList(), emptyList()),
+                        ),
+                        com.learnrun.core.domain.model.run.SyncState.PENDING,
+                        0,
+                        null,
+                        null,
+                    ),
+                )
+                assertTrue(other.restore(other.account).restore(userId, null) is DomainResult.Success)
+                val ladder =
+                    other.account.db
+                        .stageLadderDao()
+                        .list(userId.toString())
+                        .single()
+                        .toDomain()
+                val journey =
+                    other.account.db
+                        .journeyDao()
+                        .getJourney(ladder.journeyId.toString())
+                assertEquals(
+                    first.api
+                        .getFoundation()
+                        .body()!!
+                        .journeys
+                        .single()
+                        .id,
+                    ladder.journeyId?.value,
+                )
+                assertEquals(ladder.id.toString(), journey?.ladderId)
+                assertEquals(ladder.maxStageNumber, journey?.stageCount)
+                assertEquals(
+                    null,
+                    other.account.db
+                        .stageDao()
+                        .getStage(userId.toString()),
+                )
+            } finally {
+                second?.account?.close()
+                first.account.close()
             }
         }
 

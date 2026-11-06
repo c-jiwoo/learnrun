@@ -1,5 +1,6 @@
 package com.learnrun.core.data.stage.remote
 
+import com.learnrun.core.data.network.dto.JourneyDto
 import com.learnrun.core.data.network.dto.decodeWire
 import com.learnrun.core.data.network.dto.goal
 import com.learnrun.core.data.network.dto.goalOrNull
@@ -9,7 +10,9 @@ import com.learnrun.core.data.network.dto.toId
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.stage.Journey
 import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.stage.model.AppliedProfileGoal
 import com.learnrun.core.domain.stage.model.LadderSource
@@ -175,6 +178,39 @@ fun StageLadderDto.toDomain(expectedUserId: Id): DomainResult<StageLadder> =
             ).validate(),
         )
     }
+
+/**
+ * 사다리에서 정해지는 001 Journey 값(종류·축·고정값·여정 목표·단계 수)을 [ladder]에 맞춘다(004 data-model §1).
+ * 시작 근거·시각·종료 여부는 foundation 값이라 그대로 둔다. 버티기 Journey의 finalGoal은 고정값이다. stage-1.x 사다리면 바꾸지 않는다.
+ */
+fun Journey.alignedTo(ladder: StageLadder): Journey {
+    val (kind, fixed, final) = ladder.journeyHead() ?: return this
+    return copy(kind = kind, axis = ladder.axis, fixedGoal = fixed, finalGoal = final, stageCount = ladder.maxStageNumber)
+}
+
+/** wire 본문용 [alignedTo]. 아직 보내지 않은 foundation 델타의 Journey를 서버 사다리에 맞출 때 쓴다. */
+fun JourneyDto.alignedTo(ladder: StageLadder): JourneyDto {
+    val (kind, fixed, final) = ladder.journeyHead() ?: return this
+    return copy(
+        kind = kind.name,
+        axis = ladder.axis.name,
+        fixedGoal = fixed.toDto(),
+        finalGoal = final.toDto(),
+        stageCount = ladder.maxStageNumber,
+    )
+}
+
+private fun StageLadder.journeyHead(): Triple<JourneyKind, Goal, Goal>? {
+    val kind = kind ?: return null
+    val fixed =
+        when (axis) {
+            Axis.DURATION -> Goal(Axis.DURATION, durationMs = fixedDurationMs ?: return null)
+            Axis.DISTANCE -> Goal(Axis.DISTANCE, distanceMeters = targetDistanceMeters ?: return null)
+            else -> return null
+        }
+    val final = if (kind == JourneyKind.HOLD) fixed else journeyGoal ?: return null
+    return Triple(kind, fixed, final)
+}
 
 fun WeeklyRunGuide.toUpsertDto(): WeeklyRunGuideUpsertDto =
     WeeklyRunGuideUpsertDto(
