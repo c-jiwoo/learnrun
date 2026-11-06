@@ -466,6 +466,57 @@ class FoundationSyncIntegrationTest extends PostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("여정 전이 위반은 422이고 아무것도 저장하지 않는다")
+  void rejectsJourneyTransitions() {
+    TestAccount account = createAccount();
+    Journey journey = FoundationSamples.journey(UUID.randomUUID());
+    sync(account, mutation(0).withJourneys(List.of(journey)));
+
+    Journey ended =
+        journey
+            .withEndedAt(FoundationSamples.SELECTED_AT.plusSeconds(60))
+            .withEndReason(JourneyEndReason.NEXT_JOURNEY);
+    MvcResult withoutSwitch = post(account, SYNC, mutation(1).withJourneys(List.of(ended)));
+    assertEquals(422, withoutSwitch.getResponse().getStatus());
+    assertEquals(
+        "JOURNEY_SWITCH", json(withoutSwitch).get("error").get("details").get("reason").asText());
+
+    MvcResult edited =
+        post(account, SYNC, mutation(1).withJourneys(List.of(journey.withStageCount(20))));
+    assertEquals(
+        "JOURNEY_IMMUTABLE", json(edited).get("error").get("details").get("reason").asText());
+
+    UUID previousLadder = UUID.randomUUID();
+    LadderHistory nextJourney =
+        new LadderHistory(
+            UUID.randomUUID(),
+            previousLadder,
+            journey.ladderId(),
+            LadderReplacementReason.NEXT_JOURNEY,
+            null,
+            null,
+            FoundationSamples.SELECTED_AT,
+            FoundationSamples.SELECTED_AT,
+            FoundationSamples.MONDAY,
+            10,
+            1,
+            Axis.DISTANCE,
+            FoundationSamples.FIRST_GOAL,
+            null,
+            UUID.randomUUID(),
+            journey.id(),
+            journey.kind(),
+            null);
+    MvcResult noRun = post(account, SYNC, mutation(1).withLadderHistory(List.of(nextJourney)));
+    assertEquals(
+        "HISTORY_REFERENCE", json(noRun).get("error").get("details").get("reason").asText());
+
+    assertEquals(1, count("journeys", account));
+    assertEquals(0, count("ladder_replacement_history", account));
+    assertTrue(json(get(account, FOUNDATION)).get("journeys").get(0).get("endedAt").isNull());
+  }
+
+  @Test
   @DisplayName("여정과 stage·예약의 여정 열을 저장하고 진행 중 여정은 하나만 둔다")
   void savesJourneys() {
     TestAccount account = createAccount();

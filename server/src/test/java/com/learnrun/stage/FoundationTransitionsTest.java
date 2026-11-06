@@ -481,6 +481,315 @@ class FoundationTransitionsTest {
         () -> plan(FoundationSnapshot.EMPTY, mutation(0).withJourneys(List.of(journey))));
   }
 
+  @Test
+  @DisplayName("여정이 있는 stage는 진행 중 여정의 사다리·종류와 같고 번호가 단계 수 안이어야 한다")
+  void stageMustMatchActiveJourney() {
+    MeasurementResult m = measurement(assessmentRun);
+    Journey journey = FoundationSamples.journey(UUID.randomUUID());
+    StageState stage = FoundationSamples.journeyStage(journey, m.id());
+    FoundationSnapshot before =
+        FoundationSnapshot.EMPTY
+            .withStage(stage)
+            .withMeasurements(byId(MeasurementResult::id, m))
+            .withJourneys(byId(Journey::id, journey));
+
+    assertTrue(
+        plan(before, mutation(1).withStage(stage.withWeeklyCompletedRuns(1))).stageChanged());
+    assertReason(
+        "JOURNEY_STAGE_MISMATCH",
+        () ->
+            plan(
+                before,
+                mutation(1)
+                    .withStage(
+                        stage.withWeeklyCompletedRuns(1).withJourneyKind(JourneyKind.REDUCE))));
+    assertReason(
+        "JOURNEY_STAGE_MISMATCH",
+        () ->
+            plan(
+                before,
+                mutation(1)
+                    .withStage(stage.withWeeklyCompletedRuns(1).withJourneyId(UUID.randomUUID()))));
+    refs.promoted.add(11);
+    assertReason(
+        "JOURNEY_STAGE_MISMATCH",
+        () ->
+            plan(
+                before,
+                mutation(1)
+                    .withStage(
+                        stage
+                            .withCurrentStageNumber(11)
+                            .withReachedAt(FoundationSamples.SELECTED_AT.plusSeconds(60)))));
+    assertReason(
+        "JOURNEY_STAGE_MISMATCH",
+        () ->
+            plan(
+                before,
+                mutation(1)
+                    .withStage(
+                        stage
+                            .withWeeklyCompletedRuns(1)
+                            .withJourneyId(null)
+                            .withJourneyKind(null))));
+  }
+
+  @Test
+  @DisplayName("끝난 여정은 바꾸거나 종료 값을 다시 채울 수 없고 진행 중 여정은 끝내는 것만 된다")
+  void endedJourneyIsFinal() {
+    Journey active = FoundationSamples.journey(UUID.randomUUID());
+    Journey ended =
+        FoundationSamples.journey(UUID.randomUUID())
+            .withEndedAt(FoundationSamples.SELECTED_AT.plusSeconds(60))
+            .withEndReason(JourneyEndReason.NEXT_JOURNEY);
+    FoundationSnapshot before =
+        FoundationSnapshot.EMPTY.withJourneys(byId(Journey::id, active, ended));
+
+    assertReason(
+        "JOURNEY_FINAL",
+        () ->
+            plan(
+                before,
+                mutation(1)
+                    .withJourneys(List.of(ended.withEndReason(JourneyEndReason.GOAL_CHANGE)))));
+    assertReason(
+        "JOURNEY_FINAL",
+        () ->
+            plan(
+                before,
+                mutation(1)
+                    .withJourneys(
+                        List.of(
+                            ended.withEndedAt(FoundationSamples.SELECTED_AT.plusSeconds(120))))));
+    assertReason(
+        "JOURNEY_IMMUTABLE",
+        () -> plan(before, mutation(1).withJourneys(List.of(active.withStageCount(12)))));
+    assertReason(
+        "JOURNEY_CREATE",
+        () ->
+            plan(
+                FoundationSnapshot.EMPTY,
+                mutation(0).withJourneys(List.of(ended.withId(UUID.randomUUID())))));
+    // 진행 중 여정을 stage 전환 없이 끝내지 않는다.
+    assertReason(
+        "JOURNEY_SWITCH",
+        () ->
+            plan(
+                before,
+                mutation(1)
+                    .withJourneys(
+                        List.of(
+                            active
+                                .withEndedAt(FoundationSamples.SELECTED_AT.plusSeconds(60))
+                                .withEndReason(JourneyEndReason.NEXT_JOURNEY)))));
+  }
+
+  @Test
+  @DisplayName("다음 여정 전환은 이전 여정 종료와 같은 사유의 이력 1건이 함께 오고 새 여정 스테이지 1에서 시작한다")
+  void nextJourneySwitch() {
+    MeasurementResult m = measurement(assessmentRun);
+    Journey current = FoundationSamples.journey(UUID.randomUUID());
+    StageState stage = FoundationSamples.journeyStage(current, m.id()).withCurrentStageNumber(10);
+    FoundationSnapshot before =
+        FoundationSnapshot.EMPTY
+            .withStage(stage)
+            .withMeasurements(byId(MeasurementResult::id, m))
+            .withJourneys(byId(Journey::id, current));
+    UUID lastPassedRun = UUID.randomUUID();
+    refs.runs.put(lastPassedRun, RunKind.CHALLENGE);
+    Instant at = FoundationSamples.SELECTED_AT.plusSeconds(3600);
+    Journey next =
+        FoundationSamples.journey(UUID.randomUUID())
+            .withKind(JourneyKind.REDUCE)
+            .withStartBasis(JourneyStartBasis.PREVIOUS_JOURNEY)
+            .withStartBasisId(current.id())
+            .withStartedAt(at);
+    Journey closed = current.withEndedAt(at).withEndReason(JourneyEndReason.NEXT_JOURNEY);
+    StageState nextStage = FoundationSamples.journeyStage(next, m.id()).withReachedAt(at);
+    LadderHistory history =
+        journeySwitch(current, next, LadderReplacementReason.NEXT_JOURNEY, lastPassedRun, 10);
+
+    FoundationPlan ok =
+        plan(
+            before,
+            mutation(1)
+                .withStage(nextStage)
+                .withJourneys(List.of(closed, next))
+                .withLadderHistory(List.of(history)));
+    assertEquals(List.of(closed, next), ok.journeyUpserts());
+    assertEquals(List.of(history), ok.historyInserts());
+
+    // 이전 여정을 끝내지 않음
+    assertReason(
+        "JOURNEY_ACTIVE_ONE",
+        () ->
+            plan(
+                before,
+                mutation(1)
+                    .withStage(nextStage)
+                    .withJourneys(List.of(next))
+                    .withLadderHistory(List.of(history))));
+    // 이력 없음
+    assertReason(
+        "JOURNEY_SWITCH",
+        () -> plan(before, mutation(1).withStage(nextStage).withJourneys(List.of(closed, next))));
+    // 종료 사유와 이력 사유가 다름
+    assertReason(
+        "JOURNEY_SWITCH",
+        () ->
+            plan(
+                before,
+                mutation(1)
+                    .withStage(nextStage)
+                    .withJourneys(
+                        List.of(closed.withEndReason(JourneyEndReason.REASSESSMENT), next))
+                    .withLadderHistory(List.of(history))));
+    // 새 여정은 스테이지 1에서 시작
+    assertReason(
+        "HISTORY_START_STAGE",
+        () ->
+            plan(
+                before,
+                mutation(1)
+                    .withStage(nextStage)
+                    .withJourneys(List.of(closed, next))
+                    .withLadderHistory(List.of(history.withNewStartStageNumber(11)))));
+    // NEXT_JOURNEY는 직전 여정에서 깬 run이 필요하다
+    assertReason(
+        "HISTORY_REFERENCE",
+        () ->
+            plan(
+                before,
+                mutation(1)
+                    .withStage(nextStage)
+                    .withJourneys(List.of(closed, next))
+                    .withLadderHistory(List.of(history.withReferenceRunId(null)))));
+  }
+
+  @Test
+  @DisplayName("여정 중간 재측정은 확인 즉시 적용하고 지금 여정을 REASSESSMENT로 끝내는 전환과 함께 온다")
+  void reassessmentStartsNewJourney() {
+    MeasurementResult first = measurement(assessmentRun);
+    Journey current = FoundationSamples.journey(UUID.randomUUID());
+    StageState stage =
+        FoundationSamples.journeyStage(current, first.id()).withCurrentStageNumber(4);
+    UUID reRun = UUID.randomUUID();
+    refs.runs.put(reRun, RunKind.ASSESSMENT);
+    MeasurementResult re = measurement(reRun, MeasurementType.REASSESSMENT, null);
+    LadderReservation waiting = awaiting(re.id());
+    FoundationSnapshot before =
+        FoundationSnapshot.EMPTY
+            .withStage(stage)
+            .withMeasurements(byId(MeasurementResult::id, first, re))
+            .withLadderReservations(byId(LadderReservation::id, waiting))
+            .withJourneys(byId(Journey::id, current));
+    Instant at = FoundationSamples.SELECTED_AT.plusSeconds(3600);
+    Journey next =
+        FoundationSamples.journey(UUID.randomUUID()).withStartBasisId(re.id()).withStartedAt(at);
+    Journey closed = current.withEndedAt(at).withEndReason(JourneyEndReason.REASSESSMENT);
+    StageState nextStage = FoundationSamples.journeyStage(next, re.id()).withReachedAt(at);
+    LadderReservation applied = applied(waiting, next.ladderId()).withAppliedJourneyId(next.id());
+    LadderHistory history =
+        journeySwitch(current, next, LadderReplacementReason.REASSESSMENT, reRun, 4);
+
+    FoundationPlan ok =
+        plan(
+            before,
+            mutation(1)
+                .withStage(nextStage)
+                .withLadderReservations(List.of(applied))
+                .withJourneys(List.of(closed, next))
+                .withLadderHistory(List.of(history)));
+    assertEquals(LadderReservationStatus.APPLIED, single(ok.reservationUpdates()).status());
+
+    assertReason(
+        "STAGE_EXISTS",
+        () ->
+            plan(
+                FoundationSnapshot.EMPTY
+                    .withStage(stage)
+                    .withMeasurements(byId(MeasurementResult::id, first))
+                    .withLadderReservations(byId(LadderReservation::id, awaiting(first.id()))),
+                mutation(1)
+                    .withLadderReservations(
+                        List.of(applied(awaiting(first.id()), next.ladderId())))));
+    assertReason(
+        "JOURNEY_STAGE_MISMATCH",
+        () ->
+            plan(
+                before,
+                mutation(1)
+                    .withStage(nextStage)
+                    .withLadderReservations(List.of(applied.withAppliedJourneyId(current.id())))
+                    .withJourneys(List.of(closed, next))
+                    .withLadderHistory(List.of(history))));
+  }
+
+  @Test
+  @DisplayName("1.6.0 전 stage를 첫 여정으로 바꾸는 변경은 이력 없이 받고 남은 RESERVED 예약은 CANCELLED로 닫는다")
+  void legacyStageBecomesFirstJourney() {
+    MeasurementResult m = measurement(assessmentRun);
+    StageState legacy =
+        firstStage(UUID.randomUUID(), m.id())
+            .withAxis(Axis.RECORD)
+            .withMaintenanceGoal(FoundationSamples.LEGACY_FIRST_GOAL)
+            .withFirstStageGoal(FoundationSamples.LEGACY_FIRST_GOAL)
+            .withFirstStageNumber(5)
+            .withCurrentStageNumber(7);
+    UUID reRun = UUID.randomUUID();
+    refs.runs.put(reRun, RunKind.ASSESSMENT);
+    MeasurementResult re = measurement(reRun, MeasurementType.REASSESSMENT, null);
+    LadderReservation reservedRow = reserved(awaiting(re.id(), LadderBoundary.NEXT_STAGE_RUN));
+    FoundationSnapshot before =
+        FoundationSnapshot.EMPTY
+            .withStage(legacy)
+            .withMeasurements(byId(MeasurementResult::id, m, re))
+            .withLadderReservations(byId(LadderReservation::id, reservedRow));
+    Journey journey = FoundationSamples.journey(UUID.randomUUID()).withStartBasisId(m.id());
+    StageState first =
+        FoundationSamples.journeyStage(journey, m.id())
+            .withReachedAt(FoundationSamples.SELECTED_AT.plusSeconds(60));
+
+    FoundationPlan ok =
+        plan(
+            before,
+            mutation(1)
+                .withStage(first)
+                .withJourneys(List.of(journey))
+                .withLadderReservations(
+                    List.of(reservedRow.withStatus(LadderReservationStatus.CANCELLED))));
+    assertTrue(ok.stageChanged());
+    assertEquals(List.of(), ok.historyInserts());
+    assertEquals(List.of(journey), ok.journeyUpserts());
+  }
+
+  private LadderHistory journeySwitch(
+      Journey previous,
+      Journey next,
+      LadderReplacementReason reason,
+      UUID referenceRun,
+      int previousLast) {
+    return new LadderHistory(
+        UUID.randomUUID(),
+        previous.ladderId(),
+        next.ladderId(),
+        reason,
+        referenceRun,
+        null,
+        next.startedAt(),
+        next.startedAt(),
+        FoundationSamples.NEXT_MONDAY,
+        previousLast,
+        1,
+        next.axis(),
+        FoundationSamples.FIRST_GOAL,
+        null,
+        previous.id(),
+        next.id(),
+        next.kind(),
+        null);
+  }
+
   private LadderHistory replacement(UUID previous, UUID next, UUID runId) {
     return new LadderHistory(
         UUID.randomUUID(),
