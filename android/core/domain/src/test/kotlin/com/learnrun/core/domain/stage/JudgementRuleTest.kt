@@ -6,6 +6,7 @@ import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.RunMode
+import com.learnrun.core.domain.model.run.FixedTimeDistanceMeasurement
 import com.learnrun.core.domain.model.run.GoalSnapshot
 import com.learnrun.core.domain.model.run.GoalSnapshotKind
 import com.learnrun.core.domain.model.run.Judgement
@@ -19,6 +20,7 @@ import com.learnrun.core.domain.model.run.TargetDistanceMeasurement
 import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.run.WeightSource
 import com.learnrun.core.domain.model.stage.AssessmentConfiguration
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.StageState
 import com.learnrun.core.domain.port.StageDecision
 import com.learnrun.core.domain.port.StageRuleEngine
@@ -52,7 +54,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 
-/** T037·T041: 명시적 판정 컨텍스트로 규칙과 engine port의 결과를 함께 검사한다. */
+/** T037·T041·T116: 명시적 판정 컨텍스트로 규칙과 engine port의 결과를 함께 검사한다. stage-2.0.0 여정 판정은 journeyJudgementCases다. */
 class JudgementRuleTest {
     private val goldenFile = GoldenCases.load()
     private val calculator = LadderCalculator()
@@ -62,39 +64,27 @@ class JudgementRuleTest {
     private val owner = id(1)
 
     @Test
-    fun `119분에서 120분으로 승급하면 도전 목표가 사라진다`() {
-        assertPromotionToMaximum(firstStage = 1, firstDurationMs = 7_140_000, expectedStage = 2, expectedDurationMs = 7_200_000)
+    fun `여정 목표에 닿는 마지막 단계로 승급하면 도전 목표가 사라진다`() {
+        // 늘리기 30분 3.97km → 5km는 19단계 여정이다. 마지막 단계 유지 목표는 여정 목표 그대로다.
+        assertPromotionToJourneyEnd(extendJourney(finalDistance = 5_000.0), expectedStage = 19, expectedDistance = 5_000.0)
     }
 
     @Test
-    fun `수치 상한 전이라도 사다리의 30번째 단계로 승급하면 도전 목표가 사라진다`() {
-        assertPromotionToMaximum(firstStage = 1, firstDurationMs = 720_000, expectedStage = 30, expectedDurationMs = 4_200_000)
+    fun `최종 목표가 없는 여정은 30번째 단계로 승급하면 도전 목표가 사라진다`() {
+        assertPromotionToJourneyEnd(extendJourney(finalDistance = null), expectedStage = 30, expectedDistance = 6_260.0)
     }
 
     @Test
-    fun `31단계에서 시작한 사다리도 60단계 승급 뒤에는 다음 도전 목표가 없다`() {
-        assertPromotionToMaximum(firstStage = 31, firstDurationMs = 720_000, expectedStage = 60, expectedDurationMs = 4_200_000)
+    fun `세계 기록 기준에 먼저 닿아 30단계 전에 끝난 여정도 마지막 단계 승급 뒤 도전 목표가 없다`() {
+        val ladder = extendJourney(firstDistance = 11_000.0, finalDistance = null, pace = PaceRange(149.0, 179.0))
+        assertPromotionToJourneyEnd(ladder, expectedStage = 6, expectedDistance = 11_410.0)
     }
 
-    private fun assertPromotionToMaximum(
-        firstStage: Int,
-        firstDurationMs: Long,
+    private fun assertPromotionToJourneyEnd(
+        ladder: StageLadder,
         expectedStage: Int,
-        expectedDurationMs: Long,
+        expectedDistance: Double,
     ) {
-        val ladder =
-            ladder(
-                buildJsonObject {
-                    put("firstStageNumber", firstStage)
-                    put(
-                        "firstGoal",
-                        buildJsonObject {
-                            put("axis", "DURATION")
-                            put("durationMs", firstDurationMs)
-                        },
-                    )
-                },
-            )
         assertEquals(expectedStage, ladder.maxStageNumber)
         val before = state(ladder, expectedStage - 1)
         val challenge = run(ladder, buildJsonObject { put("startStage", expectedStage - 1) })
@@ -106,8 +96,11 @@ class JudgementRuleTest {
             assertEquals(JudgementStatus.PASSED, result.judgement.status)
             assertTrue(result.judgement.promotionApplied)
             assertEquals(expectedStage, promoted.currentStageNumber)
-            assertEquals(firstStage, promoted.firstStageNumber)
-            assertEquals(expectedDurationMs, promoted.maintenanceGoal.durationMs)
+            assertEquals(1, promoted.firstStageNumber)
+            assertEquals(ladder.journeyId, promoted.journeyId)
+            assertEquals(ladder.kind, promoted.journeyKind)
+            assertEquals(expectedDistance, promoted.maintenanceGoal.distanceMeters)
+            assertEquals(ladder.journeyGoal, promoted.maintenanceGoal)
             assertEquals(top.paceRange, promoted.targetPace)
             assertNull(promoted.challengeGoal)
             assertNull(top.challengeGoal)
@@ -136,6 +129,55 @@ class JudgementRuleTest {
         }
     }
 
+    @Test
+    fun `같은 여정이 아니면 사다리가 같아도 승급하지 않고 완료만 반영한다`() {
+        val ladder = extendJourney(finalDistance = null)
+        val state = state(ladder, 1)
+        val run = run(ladder, buildJsonObject { put("startStage", 1) })
+        val context = JudgementContext(ladder, guide(ladder), epoch.plusSeconds(7200))
+        assertTrue(apply(state, run, context).judgement.promotionApplied, "기준 기록은 같은 여정이라 승급한다")
+
+        val otherJourney = id(89)
+        val mismatched =
+            listOf(
+                state to run.copy(start = run.start.copy(journeyId = otherJourney)),
+                state to run.copy(start = run.start.copy(journeyId = null, journeyKind = null, stageRuleVersion = null)),
+                state.copy(journeyId = otherJourney) to run,
+                state.copy(journeyId = null, journeyKind = null) to run,
+            )
+        for ((current, input) in mismatched) {
+            for (throughPort in listOf(false, true)) {
+                val result = apply(current, input, context, throughPort)
+                assertEquals(JudgementStatus.PASSED, result.judgement.status)
+                assertEquals(true, result.judgement.stageRunRecognized)
+                assertFalse(result.judgement.promotionApplied, "다른 여정: ${input.start.journeyId} / ${current.journeyId}")
+                assertEquals(1, (result.stageState ?: current).currentStageNumber)
+                assertEquals(current.challengeGoal, (result.stageState ?: current).challengeGoal)
+            }
+        }
+    }
+
+    @Test
+    fun `여정 마지막 단계를 넘는 대상이나 현재 이하 대상으로는 승급하지 않는다`() {
+        val ladder = extendJourney(finalDistance = 5_000.0)
+        val state = state(ladder, 18)
+        val run = run(ladder, buildJsonObject { put("startStage", 18) })
+        val beyond = ladder.maxStageNumber + 1
+        val inputs =
+            listOf(
+                run.copy(
+                    start = run.start.copy(challengeStageNumber = beyond),
+                    goalSnapshot = run.goalSnapshot.copy(stageNumber = beyond),
+                ),
+                run.copy(start = run.start.copy(challengeStageNumber = 18), goalSnapshot = run.goalSnapshot.copy(stageNumber = 18)),
+            )
+        for (input in inputs) {
+            val result = apply(state, input, JudgementContext(ladder, guide(ladder), epoch.plusSeconds(7200)))
+            assertFalse(result.judgement.promotionApplied, "대상 ${input.start.challengeStageNumber}")
+            assertEquals(18, (result.stageState ?: state).currentStageNumber)
+        }
+    }
+
     @TestFactory
     fun `공유 판정 이벤트를 규칙과 engine port에 같은 순서로 적용한다`(): List<DynamicTest> {
         val cases = goldenFile.cases.filter { it.inputEvents.first() is GoldenInputEvent.JudgementState }
@@ -149,12 +191,56 @@ class JudgementRuleTest {
         }
     }
 
+    @TestFactory
+    fun `공유 여정 판정 이벤트를 규칙과 engine port에 같은 순서로 적용한다`(): List<DynamicTest> {
+        val cases = GoldenCases.loadSection("journeyJudgementCases")
+        assertTrue(cases.size >= 7, "T116의 여정 판정 golden case가 빠졌다")
+        return cases.flatMap { case ->
+            listOf(false, true).map { throughPort ->
+                DynamicTest.dynamicTest("${case.id}: ${if (throughPort) "engine" else "rule"}") {
+                    val initial = case.inputEvents.first()
+                    require(initial.getValue("type").jsonPrimitive.content == "journeyJudgementState") {
+                        "${case.id}: 첫 이벤트는 journeyJudgementState여야 한다"
+                    }
+                    val steps = case.inputEvents.drop(1)
+                    require(steps.isNotEmpty() && steps.all { it.getValue("type").jsonPrimitive.content == "applyJudgement" }) {
+                        "${case.id}: 초기 상태 뒤에는 applyJudgement가 필요하다"
+                    }
+                    require(
+                        case.expected
+                            .getValue("decisions")
+                            .jsonArray.size == steps.size,
+                    ) {
+                        "${case.id}: applyJudgement 이벤트와 expected.decisions 개수가 다르다"
+                    }
+                    val ladder = journeyLadder(initial.getValue("journey").jsonObject)
+                    assertEquals(StageRuleConfig.RULE_VERSION, ladder.ruleVersion)
+                    replay(case.id, case.fr, ladder, initial, steps, case.expected, throughPort)
+                }
+            }
+        }
+    }
+
     private fun replay(
         case: GoldenCase,
         throughPort: Boolean,
     ) {
         val input = (case.inputEvents.first() as GoldenInputEvent.JudgementState).input
         val ladder = ladder(input)
+        assertEquals(goldenFile.ruleVersion, ladder.ruleVersion)
+        val steps = case.inputEvents.drop(1).map { (it as GoldenInputEvent.ApplyJudgement).input }
+        replay(case.id, case.fr, ladder, input, steps, case.expected, throughPort)
+    }
+
+    private fun replay(
+        caseId: String,
+        fr: List<String>,
+        ladder: StageLadder,
+        input: JsonObject,
+        steps: List<JsonObject>,
+        expected: JsonObject,
+        throughPort: Boolean,
+    ) {
         var state = state(ladder, input.getValue("currentStage").jsonPrimitive.int)
         val recognized =
             input
@@ -166,8 +252,7 @@ class JudgementRuleTest {
         state = state.copy(weeklyCompletedRuns = guide.completedRuns)
         val runs = mutableMapOf<Id, RunRecord>()
         val decisions =
-            case.inputEvents.drop(1).map { event ->
-                val step = (event as GoldenInputEvent.ApplyJudgement).input
+            steps.map { step ->
                 val runId = id(step.getValue("runId").jsonPrimitive.long)
                 val run = runs[runId] ?: run(ladder, step)
                 val savedRun = run.copy()
@@ -180,14 +265,13 @@ class JudgementRuleTest {
                 guide = result.weeklyGuide ?: guide
                 runs[run.id] = run.copy(judgement = result.judgement)
 
-                assertEquals(savedRun, run, "${case.id}: 시작 조건·tracking·report는 불변이다")
-                assertEquals(goldenFile.ruleVersion, ladder.ruleVersion)
+                assertEquals(savedRun, run, "$caseId: 시작 조건·tracking·report는 불변이다")
                 assertTrue(state.currentStageNumber >= before.currentStageNumber)
                 assertTrue(guide.recognizedRunIds.containsAll(beforeGuide.recognizedRunIds))
                 assertEquals(
                     beforeGuide,
                     guide.copy(recognizedRunIds = beforeGuide.recognizedRunIds, updatedAt = beforeGuide.updatedAt),
-                    "${case.id}: 빈도·배치·축·시간대와 기존 메타데이터는 고정이다",
+                    "$caseId: 빈도·배치·축·시간대와 기존 메타데이터는 고정이다",
                 )
                 if (state.currentStageNumber == before.currentStageNumber) {
                     assertEquals(before, state.copy(weeklyCompletedRuns = before.weeklyCompletedRuns))
@@ -200,13 +284,15 @@ class JudgementRuleTest {
                     assertEquals(promoted.paceRange, state.targetPace)
                     assertEquals(before.ladderId, state.ladderId)
                     assertEquals(before.firstStageGoal, state.firstStageGoal)
+                    assertEquals(before.journeyId, state.journeyId)
+                    assertEquals(before.journeyKind, state.journeyKind)
                 }
                 decisionJson(result, state, guide)
             }
         GoldenCases.assertExpected(
-            case.expected,
+            expected,
             buildJsonObject { put("decisions", JsonArray(decisions)) },
-            "${case.id} (${case.fr.joinToString()})",
+            "$caseId (${fr.joinToString()})",
         )
     }
 
@@ -474,6 +560,66 @@ class JudgementRuleTest {
         )
     }
 
+    private fun journeyLadder(journey: JsonObject): StageLadder {
+        val journeyGoal = journey["journeyGoal"]?.takeUnless { it == JsonNull }?.jsonObject?.let(GoldenCases::parseGoal)
+        val plan =
+            calculator.create(
+                JourneyLadderInput(
+                    kind = JourneyKind.valueOf(journey.getValue("kind").jsonPrimitive.content),
+                    axis = Axis.valueOf(journey.getValue("axis").jsonPrimitive.content),
+                    fixedDurationMs = journey["fixedDurationMs"]?.takeUnless { it == JsonNull }?.jsonPrimitive?.long,
+                    targetDistanceMeters = journey["targetDistanceMeters"]?.takeUnless { it == JsonNull }?.jsonPrimitive?.double,
+                    firstStageGoal = GoldenCases.parseGoal(journey.getValue("firstStageGoal").jsonObject),
+                    journeyGoal = journeyGoal,
+                    firstPaceRange = GoldenCases.parsePace(journey.getValue("firstPaceRange").jsonObject),
+                ),
+            )
+        return calculator.createJourney(
+            plan = plan,
+            source = LadderSource.FIRST_ASSESSMENT,
+            previous = null,
+            finalTarget = journeyGoal,
+            intermediateGoal = false,
+            basis = LadderBasis(owner, ladderReservationId = id(2), basisMeasurementId = id(3)),
+            clock =
+                object : Clock {
+                    override fun now() = epoch
+
+                    override fun zoneId() = zone
+                },
+        )
+    }
+
+    private fun extendJourney(
+        firstDistance: Double = 3_970.0,
+        finalDistance: Double?,
+        pace: PaceRange = PaceRange(438.0, 468.0),
+    ): StageLadder =
+        journeyLadder(
+            buildJsonObject {
+                put("kind", "EXTEND")
+                put("axis", "DURATION")
+                put("fixedDurationMs", 1_800_000L)
+                put("targetDistanceMeters", JsonNull)
+                put("firstStageGoal", extendGoalJson(firstDistance))
+                put("journeyGoal", finalDistance?.let(::extendGoalJson) ?: JsonNull)
+                put(
+                    "firstPaceRange",
+                    buildJsonObject {
+                        put("fastSecPerKm", pace.fastSecPerKm)
+                        put("slowSecPerKm", pace.slowSecPerKm)
+                    },
+                )
+            },
+        )
+
+    private fun extendGoalJson(distance: Double): JsonObject =
+        buildJsonObject {
+            put("axis", "DURATION")
+            put("durationMs", 1_800_000L)
+            put("distanceMeters", distance)
+        }
+
     private fun state(
         ladder: StageLadder,
         current: Int,
@@ -493,6 +639,8 @@ class JudgementRuleTest {
             assessmentId = id(3),
             weeklyCompletedRuns = 0,
             belongingWeek = week,
+            journeyId = ladder.journeyId,
+            journeyKind = ladder.kind,
         )
     }
 
@@ -521,7 +669,10 @@ class JudgementRuleTest {
         val target = input["targetStage"]?.jsonPrimitive?.int ?: current + 1
         val goalStep = requireNotNull(calculator.stepAt(ladder, if (kind == RunKind.CHALLENGE) target else current))
         val goal = goalStep.maintenanceGoal
-        val runLadder = if (input["oldLadder"]?.jsonPrimitive?.boolean == true) id(88) else ladder.id
+        val otherJourney = input["otherJourney"]?.jsonPrimitive?.boolean == true
+        val runLadder = if (input["oldLadder"]?.jsonPrimitive?.boolean == true || otherJourney) id(88) else ladder.id
+        // 여정 기록은 시작 당시 여정·종류·규칙 버전을 함께 고정한다. 다른 여정 기록은 이전 여정의 사다리·journeyId를 쓴다.
+        val journeyId = if (otherJourney) id(89) else ladder.journeyId
         val start =
             RunStartSnapshot(
                 runId = runId,
@@ -540,10 +691,14 @@ class JudgementRuleTest {
                 weightSource = WeightSource.DEFAULT,
                 aiConsentId = null,
                 trainingConsentId = null,
+                journeyId = journeyId,
+                journeyKind = ladder.kind,
+                stageRuleVersion = ladder.ruleVersion.takeIf { ladder.isJourney },
             )
         val movingMs = input["movingMs"]?.jsonPrimitive?.long ?: goal.durationMs ?: goal.targetTimeMs ?: 1_200_000L
         val startedAt = input["startedAt"]?.jsonPrimitive?.content?.let(Instant::parse) ?: epoch
         val endedAt = startedAt.plusMillis(movingMs)
+        val continuous = input["maxContinuousDistanceMeters"]?.jsonPrimitive?.double
         return RunRecord(
             id = runId,
             userId = owner,
@@ -557,12 +712,23 @@ class JudgementRuleTest {
             tracking =
                 Tracking.empty().copy(
                     endedAt = endedAt,
-                    completed = input["completed"]?.jsonPrimitive?.boolean ?: true,
+                    // 키가 없으면 006이 완료로 저장한 기록이다. null이면 완료 값이 없는 기록으로 계산한다.
+                    completed = input["completed"].let { if (it == JsonNull) null else it?.jsonPrimitive?.boolean ?: true },
                     movingMs = movingMs,
                     elapsedMs = movingMs,
-                    distanceMeters = goal.distanceMeters ?: 3_000.0,
+                    durationGoalAchieved = input["durationGoalAchieved"]?.jsonPrimitive?.boolean,
+                    maxContinuousDistanceMeters = continuous,
+                    distanceMeters =
+                        input["totalDistanceMeters"]?.jsonPrimitive?.double
+                            ?: input["fixedTimeDistanceMeters"]?.jsonPrimitive?.double
+                            ?: maxOf(goal.distanceMeters ?: 3_000.0, continuous ?: 0.0),
                 ),
-            report = if (input["reportPresent"]?.jsonPrimitive?.boolean == false) null else report(runId, goal, movingMs, endedAt, input),
+            report =
+                if (input["reportPresent"]?.jsonPrimitive?.boolean == false) {
+                    null
+                } else {
+                    report(runId, goal, ladder.kind, movingMs, endedAt, input)
+                },
             judgement = Judgement.initial(),
             syncState = SyncState.PENDING,
         )
@@ -571,6 +737,7 @@ class JudgementRuleTest {
     private fun report(
         runId: Id,
         goal: Goal,
+        journeyKind: JourneyKind?,
         movingMs: Long,
         endedAt: Instant,
         input: JsonObject,
@@ -583,11 +750,11 @@ class JudgementRuleTest {
             passed = if (input["reportPassed"] == JsonNull) null else input["reportPassed"]?.jsonPrimitive?.boolean ?: true,
             calories = null,
             targetDistanceMeasurement =
-                if (goal.axis == Axis.RECORD) {
+                if (goal.axis == Axis.RECORD || journeyKind == JourneyKind.REDUCE) {
                     TargetDistanceMeasurement(
                         runId,
                         requireNotNull(goal.distanceMeters),
-                        movingMs,
+                        input["targetDistanceMovingMs"]?.jsonPrimitive?.long ?: movingMs,
                         endedAt,
                         endedAt,
                         "report-1.0.0",
@@ -600,6 +767,19 @@ class JudgementRuleTest {
             improvement = null,
             gapSource = null,
             elevationProfile = null,
+            fixedTimeDistanceMeasurement =
+                if (journeyKind == JourneyKind.EXTEND) {
+                    FixedTimeDistanceMeasurement(
+                        runId,
+                        requireNotNull(goal.durationMs),
+                        input["fixedTimeDistanceMeters"]?.jsonPrimitive?.double ?: requireNotNull(goal.distanceMeters),
+                        endedAt,
+                        endedAt,
+                        "report-1.0.0",
+                    )
+                } else {
+                    null
+                },
         )
 
     private fun decisionJson(
