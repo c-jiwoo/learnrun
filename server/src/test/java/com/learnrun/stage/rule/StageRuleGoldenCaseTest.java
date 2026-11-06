@@ -225,11 +225,20 @@ class StageRuleGoldenCaseTest {
     var pace = M.treeToValue(e.path("firstPace"), PaceRange.class);
     return new StageLadderCreate(
         LADDER,
+        null,
+        null,
         goal.axis(),
+        null,
+        null,
         goal.axis() == Axis.RECORD ? goal.distanceMeters() : null,
+        null,
+        null,
+        null,
+        false,
         first == 1
             ? StageLadderCreate.Source.FIRST_ASSESSMENT
             : StageLadderCreate.Source.REASSESSMENT,
+        null,
         new UUID(0, 4),
         null,
         null,
@@ -238,6 +247,8 @@ class StageRuleGoldenCaseTest {
         new UUID(0, 3),
         first,
         goal,
+        null,
+        null,
         pace,
         StageRules.maximum(goal, first),
         StageRules.VERSION,
