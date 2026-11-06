@@ -34,10 +34,11 @@ public class AccountResetService {
   private final Clock clock;
 
   /**
-   * 참조하는 쪽부터 지운다. runs 아래 표(check_ins·칼로리·목표 거리 실측·피드백·친구 알림 판정·이정표)는 FK cascade로 함께 지워지지만, 순서를 분명히
-   * 하려고 직접 지운다. feedback_requests·weekly_report_requests 삭제 trigger가 그 요청의 품질 점검 표본을 지운다. 표본 대응표(
-   * feedback_review_links·weekly_report_review_links)는 계정 열이 없고 trigger와 FK cascade로 함께 지워져 목록에 넣지
-   * 않는다. 주간 요청은 리포트를 참조하므로 weekly_reports보다 먼저 지운다(018 FR-035).
+   * 참조하는 쪽부터 지운다. runs 아래 표(check_ins·칼로리·목표 거리 실측·고정 시간 거리 실측·피드백·친구 알림 판정·이정표)는 FK cascade로 함께
+   * 지워지지만, 순서를 분명히 하려고 직접 지운다. feedback_requests·weekly_report_requests 삭제 trigger가 그 요청의 품질 점검 표본을
+   * 지운다. 표본 대응표(feedback_review_links·weekly_report_review_links)는 계정 열이 없고 trigger와 FK cascade로 함께
+   * 지워져 목록에 넣지 않는다. 주간 요청은 리포트를 참조하므로 weekly_reports보다 먼저 지운다(018 FR-035). journeys는
+   * stage_states·ladder_reservations·ladder_replacement_history가 여정 id를 가지므로 그 뒤에 지운다.
    */
   private static final List<String> USER_TABLES =
       List.of(
@@ -62,6 +63,7 @@ public class AccountResetService {
           "stage_ladders",
           "ladder_replacement_history",
           "ladder_reservations",
+          "journeys",
           "goal_change_reservations",
           "measurement_results",
           "runs",
