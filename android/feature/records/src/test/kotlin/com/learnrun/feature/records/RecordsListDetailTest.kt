@@ -187,14 +187,16 @@ class RecordsListDetailTest {
     @Test
     fun `LIST_VERDICT badges use result screen wording and never show not applicable`() {
         val base = listItem(detailOf(fixture(RecordsScenario.DETAIL_EQUALS))).copy(isNewResult = false, notUploaded = false)
+        // 종류·판정·승급 반영. 승급한 기록 도전은 승급 아이콘과 "통과" 배지를 같이 보인다(DEC-011-14).
         val rows =
             listOf(
-                RunKind.CHALLENGE to RecordVerdict.PASSED,
-                RunKind.MAINTENANCE to RecordVerdict.FAILED,
-                RunKind.MAINTENANCE to RecordVerdict.PENDING,
-                RunKind.ASSESSMENT to null,
-            ).mapIndexed { index, (kind, verdict) ->
-                base.copy(runId = Id(java.util.UUID(0, index + 1L)), kind = kind, verdict = verdict)
+                Triple(RunKind.CHALLENGE, RecordVerdict.PASSED, true),
+                Triple(RunKind.CHALLENGE, RecordVerdict.PASSED, false),
+                Triple(RunKind.MAINTENANCE, RecordVerdict.FAILED, false),
+                Triple(RunKind.MAINTENANCE, RecordVerdict.PENDING, false),
+                Triple(RunKind.ASSESSMENT, null, false),
+            ).mapIndexed { index, (kind, verdict, promoted) ->
+                base.copy(runId = Id(java.util.UUID(0, index + 1L)), kind = kind, verdict = verdict, promoted = promoted)
             }
         compose.setContent {
             LearnRunTheme(darkTheme = false) {
@@ -206,10 +208,18 @@ class RecordsListDetailTest {
             }
         }
         compose.onNodeWithTag("records_home").performScrollToNode(hasTestTag("record_${rows.last().runId}"))
-        compose.onAllNodesWithText("통과", useUnmergedTree = true).assertCountEquals(1)
+        compose.onAllNodesWithText("통과", useUnmergedTree = true).assertCountEquals(2)
         compose.onAllNodesWithText("실패", useUnmergedTree = true).assertCountEquals(1)
         compose.onAllNodesWithText("판정 중", useUnmergedTree = true).assertCountEquals(1)
         compose.onAllNodesWithText("판정 대상 아님", useUnmergedTree = true).assertCountEquals(0)
+        // 아이콘 키는 종류·판정·승급마다 하나씩이고, 판정 배지는 종류 제목과 같은 줄에 있다.
+        listOf("PROMOTED", "PASSED", "FAILED", "PENDING", "ASSESSMENT").forEach { name ->
+            compose.onAllNodesWithTag("record_icon_$name", useUnmergedTree = true).assertCountEquals(1)
+        }
+        compose.onAllNodesWithTag("record_icon_NONE", useUnmergedTree = true).assertCountEquals(0)
+        val title = compose.onAllNodesWithText("기록 도전", useUnmergedTree = true)[0].getUnclippedBoundsInRoot()
+        val badge = compose.onAllNodesWithText("통과", useUnmergedTree = true)[0].getUnclippedBoundsInRoot()
+        assertTrue("판정 배지는 제목 오른쪽 같은 줄에 있다", badge.left >= title.right && badge.top < title.bottom && badge.bottom > title.top)
     }
 
     @Test
