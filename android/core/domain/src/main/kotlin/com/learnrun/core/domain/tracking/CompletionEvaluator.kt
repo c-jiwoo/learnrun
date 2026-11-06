@@ -1,5 +1,6 @@
 package com.learnrun.core.domain.tracking
 
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.run.GoalSnapshot
 import com.learnrun.core.domain.model.run.RunKind
@@ -15,9 +16,15 @@ object CompletionEvaluator {
         targetDistanceMeters: Double?,
         durationGoalAchieved: Boolean?,
         distanceMeters: Double,
+        journeyKind: JourneyKind? = null,
+        maxContinuousDistanceMeters: Double? = null,
     ): Boolean? {
         if (kind == RunKind.ASSESSMENT) return null
         val goal = goalSnapshot.goal ?: return null
+        if (journeyKind == JourneyKind.HOLD && goal.axis == Axis.DISTANCE) {
+            val target = goal.distanceMeters ?: targetDistanceMeters ?: return null
+            return (maxContinuousDistanceMeters ?: 0.0) >= target
+        }
         return when (goal.axis) {
             Axis.DURATION -> {
                 durationGoalAchieved == true
@@ -35,9 +42,10 @@ object CompletionEvaluator {
         kind: RunKind,
         goalSnapshot: GoalSnapshot,
         targetDistanceMeters: Double?,
+        journeyKind: JourneyKind? = null,
     ): Double? {
         if (kind == RunKind.ASSESSMENT) return null
         val goal = goalSnapshot.goal ?: return null
-        return if (goal.axis == Axis.DURATION) null else goal.distanceMeters ?: targetDistanceMeters
+        return if (goal.axis == Axis.DURATION && journeyKind != JourneyKind.EXTEND) null else goal.distanceMeters ?: targetDistanceMeters
     }
 }

@@ -1,5 +1,6 @@
 package com.learnrun.core.domain.tracking
 
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.run.GoalSnapshot
 import com.learnrun.core.domain.model.run.RunKind
@@ -14,7 +15,36 @@ class ContinuousMovingTracker(
     // 시간 축 스테이지 달리기만 true. false면 값이 모두 null이다.
     val enabled: Boolean,
     private val goalMs: Long?,
+    private val distanceGoalMeters: Double? = null,
 ) {
+    var currentDistanceMeters: Double = 0.0
+        private set
+    private var maxDistance = 0.0
+    private var distanceAchieved = false
+    val maxContinuousDistanceMeters: Double? get() = distanceGoalMeters?.let { maxDistance }
+
+    /** 거리 버티기에 채택된 이동 거리만 더한다. 걷기도 연속 이동이다. */
+    fun addDistance(meters: Double): Boolean {
+        if (distanceGoalMeters == null || !meters.isFinite() || meters <= 0) return false
+        currentDistanceMeters += meters
+        maxDistance = maxOf(maxDistance, currentDistanceMeters)
+        if (!distanceAchieved && currentDistanceMeters >= distanceGoalMeters) {
+            distanceAchieved = true
+            return true
+        }
+        return false
+    }
+
+    fun remainingDistanceMeters(): Double? = distanceGoalMeters?.let {
+        if (distanceAchieved) 0.0 else (it - currentDistanceMeters).coerceAtLeast(0.0)
+    }
+
+    fun restoreDistance(current: Double?, max: Double?) {
+        currentDistanceMeters = current ?: 0.0
+        maxDistance = maxOf(max ?: 0.0, currentDistanceMeters)
+        distanceAchieved = distanceGoalMeters?.let { maxDistance >= it } == true
+    }
+
     var currentMs: Long = 0
         private set
     private var maxMs = 0L
@@ -58,6 +88,7 @@ class ContinuousMovingTracker(
     /** 지금 구간을 끝낸다. 다음 이동부터 새 구간을 센다. */
     fun breakSegment() {
         currentMs = 0
+        currentDistanceMeters = 0.0
         maxBeforeSegment = maxMs
     }
 
@@ -99,10 +130,13 @@ class ContinuousMovingTracker(
         fun forRun(
             kind: RunKind,
             goalSnapshot: GoalSnapshot,
+            journeyKind: JourneyKind? = null,
         ): ContinuousMovingTracker {
             val goal = goalSnapshot.goal
-            val enabled = (kind == RunKind.MAINTENANCE || kind == RunKind.CHALLENGE) && goal?.axis == Axis.DURATION
-            return ContinuousMovingTracker(enabled, goal?.durationMs.takeIf { enabled })
+            val stage = kind == RunKind.MAINTENANCE || kind == RunKind.CHALLENGE
+            val enabled = stage && goal?.axis == Axis.DURATION && journeyKind != JourneyKind.REDUCE
+            val distanceGoal = goal?.distanceMeters.takeIf { stage && journeyKind == JourneyKind.HOLD && goal?.axis == Axis.DISTANCE }
+            return ContinuousMovingTracker(enabled, goal?.durationMs.takeIf { enabled }, distanceGoal)
         }
     }
 }
