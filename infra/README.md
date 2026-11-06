@@ -25,7 +25,7 @@
 ## 보안 경계
 
 - MR 빌드는 소스 브랜치의 Jenkinsfile·Gradle 스크립트를 그대로 실행한다. Jenkins 컨테이너에는 Testcontainers와 배포에 쓰는 호스트 Docker socket, 개발 서버 env(`/srv/learnrun-env`, 읽기 전용), Jenkins credential이 있어서 MR 빌드에서도 호스트 root 권한과 이 비밀값에 닿을 수 있다.
-- 그래서 빌드는 private 저장소의 `dev`·`main` 대상 MR(프로젝트 멤버의 코드)만 돈다. 외부 기여나 fork MR을 받게 되면 빌드용 agent를 따로 두고 Docker socket과 비밀값을 controller에만 남겨야 한다.
+- 그래서 빌드는 private 저장소의 `dev` 대상 MR(프로젝트 멤버의 코드)만 돈다. 외부 기여나 fork MR을 받게 되면 빌드용 agent를 따로 두고 Docker socket과 비밀값을 controller에만 남겨야 한다.
 - 개발 서버 비밀값(DB 비밀번호, JWT 서명 키)은 운영 값이 아니다. 운영 서버를 따로 만들 때는 이 Jenkins와 공유하지 않는다.
 
 ## 처음 한 번
@@ -90,7 +90,7 @@ docker logs learnrun-server-1 2>&1 | grep 'DEM 타일'   # "DEM 타일 N개를 �
 
 ## GitLab 연결
 
-- Webhook: `https://k15e104.p.ssafy.io/jenkins/project/learnrun`, Secret token은 `jenkins.env`의 `GITLAB_WEBHOOK_SECRET`, Push events(`dev`·`main`)·Merge request events를 켠다. GitLab webhook에 별도 push 브랜치 필터가 있으면 두 브랜치를 모두 포함한다.
+- Webhook: `https://k15e104.p.ssafy.io/jenkins/project/learnrun`, Secret token은 `jenkins.env`의 `GITLAB_WEBHOOK_SECRET`, Push events(`dev`)·Merge request events를 켠다.
 - 상태 이름은 `jenkins/build`다. 프로젝트 설정 "Pipelines must succeed"는 켜지 않는다(2026-10-26 결정). 머지 전에 이 상태가 성공인지 확인한다.
 
 ## Jenkins 설정 바꾸기
@@ -279,15 +279,7 @@ grep -E '서버 메모리 여유' /home/ubuntu/workspace/S15P31E104/infra/watchd
 
 ## 배포와 되돌리기
 
-`dev` push는 검사만 한다. 배포하려면 최신 `origin/main`을 `dev`에 먼저 merge하고 검증한 뒤 `dev → main` 릴리스 MR을 만든다. 포함한 변경과 검증 결과를 설명에 적고 Jenkins 성공을 확인한 뒤 머지한다. main 직접 push는 금지한다.
-
-`main` push에서 `server/`(또는 `shared/`·`Jenkinsfile`)가 바뀌었으면 Jenkins가 `learnrun-server:<commit>` 이미지를 만들고 `dev-server/deploy.sh`로 올린다. Android가 바뀌었으면 서버 연결 APK를 Jenkins artifact로 남긴다. dev와 main의 마지막 성공 커밋은 각각 `/var/jenkins_home/learnrun-built/dev`, `main`에 보관한다. 최초 main 빌드는 비교 기준이 없으면 전체 검사한다. MR 검사·수동 실행에서는 배포하지 않는다.
-
-새 이미지는 먼저 후보 컨테이너(127.0.0.1:18080)로 띄워 health(`GET /api/v1/consent-documents`)를 보고, 2분 안에 안 뜨면 후보만 지우고 지금 서버는 그대로 둔다. 통과했을 때만 `current`로 바꾸고, 교체 뒤에 실패하면 `previous`로 되돌린다. 손으로 특정 버전으로 돌릴 때도 같은 스크립트를 쓴다.
-
-전환할 때는 main 보호 설정(push 금지)과 webhook 필터를 확인하고, 이 변경을 dev에 반영한 뒤 JCasC를 다시 읽는다. Jenkinsfile은 계속 dev에서 읽는다. dev 검사에 배포 단계가 없는지, 릴리스 MR 검사에서도 배포하지 않는지, main push에서만 배포하는지를 차례로 확인한다. 실제 반영 여부는 `specs/001-foundation/verification.md`에 남긴다.
-
-릴리스 커밋의 태그는 `vYYYY.MM.DD`(같은 날 두 번째는 `-2`)로 남긴다. 태그 생성과 push는 릴리스 담당자가 수행한다. 담당자와 주기는 팀에서 정한다.
+`dev`에 머지되고 `server/`(또는 `shared/`)가 바뀌었으면 Jenkins가 `learnrun-server:<commit>` 이미지를 만들고 `dev-server/deploy.sh`로 올린다. 새 이미지는 먼저 후보 컨테이너(127.0.0.1:18080)로 띄워 health(`GET /api/v1/consent-documents`)를 보고, 2분 안에 안 뜨면 후보만 지우고 지금 서버는 그대로 둔다. 통과했을 때만 `current`로 바꾸고, 교체 뒤에 실패하면 `previous`로 되돌린다. 손으로 특정 버전으로 돌릴 때도 같은 스크립트를 쓴다.
 
 - 후보도 같은 DB를 쓰므로 Flyway 마이그레이션은 후보가 먼저 적용한다. 실패한 이미지가 적용한 마이그레이션은 되돌리지 않는다.
 

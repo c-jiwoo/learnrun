@@ -15,7 +15,6 @@
 - Jira에 쓰는 일은 사용자 확인을 받은 뒤에만 한다. 완료된 Jira 이슈는 되돌리지 않는다.
 - Jira 이슈를 만들 때는 생성자 본인을 담당자로 지정하고, Epic이 아닌 이슈에는 스토리 포인트와 상위 Epic을 넣는다. 자세한 규칙은 `docs/conventions/jira.md`를 따른다.
 - 브랜치는 `origin/dev` 최신에서 만들고, 위로 통합(push, MR, 머지)하기 전에는 항상 상위 브랜치 최신을 먼저 `git merge`로 합친다.
-- 배포는 `dev → main` 릴리스 MR을 머지할 때 한다. dev push는 검사만 한다. 릴리스 전 `origin/main`을 dev에 먼저 merge하고 검증한다. main·dev 직접 push 금지는 그대로 적용한다.
 
 ## 하지 않는 것
 

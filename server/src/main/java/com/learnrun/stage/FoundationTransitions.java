@@ -53,7 +53,8 @@ public final class FoundationTransitions {
             before.ladderReservations(),
             concat(reservations.inserts(), reservations.updates()),
             LadderReservation::id);
-    List<LadderHistory> historyInserts = planHistory(before, mutation, afterGoalChanges, refs);
+    List<LadderHistory> historyInserts =
+        planHistory(before, mutation, afterGoalChanges, afterMeasurements, refs);
     List<Journey> journeyUpserts = planJourneys(before, mutation);
     StageState afterStage = mutation.stage() != null ? mutation.stage() : before.stage();
     FoundationSnapshot after =
@@ -69,7 +70,7 @@ public final class FoundationTransitions {
     if (stageChanged && afterStage != null && afterStage.axis() == Axis.RECORD) {
       throw reject(afterStage.ladderId(), "LEGACY_VALUE", "1.6.0부터 스테이지 축 RECORD는 새로 쓰지 않아요.");
     }
-    checkStage(before, after, stageChanged, reservations, historyInserts, refs);
+    checkStage(before, after, stageChanged, reservations, historyInserts, journeyUpserts, refs);
     // 적용 시각 순서. 같은 시각이면 들어온 순서를 지킨다.
     List<GoalChange> applied = new ArrayList<>(goalChanges.newlyApplied());
     applied.sort(
@@ -88,13 +89,26 @@ public final class FoundationTransitions {
         journeyUpserts);
   }
 
-  // 여정은 004가 만들고 끝낸다. 여기서는 id 기준으로 합치고, 전이 규칙은 checkJourneyTransitions가 본다.
+  /**
+   * 여정은 004가 진행 중으로 만들고 끝낸다(data-model 4-1절). 진행 중 여정은 endedAt·endReason을 채우는 것만 받고, 끝난 여정은 바꾸지
+   * 않는다. stage·이력과 맞는지는 {@link #checkJourneyStage}가 본다.
+   */
   private static List<Journey> planJourneys(
       FoundationSnapshot before, FoundationMutation mutation) {
     List<Journey> upserts = new ArrayList<>();
     for (Journey j : mutation.journeys()) {
-      if (j.equals(before.journeys().get(j.id()))) {
+      Journey existing = before.journeys().get(j.id());
+      if (j.equals(existing)) {
         continue;
+      }
+      if (existing == null) {
+        if (!j.active()) {
+          throw reject(j.id(), "JOURNEY_CREATE", "여정은 진행 중으로 만들어요.");
+        }
+      } else if (!existing.active()) {
+        throw reject(j.id(), "JOURNEY_FINAL", "끝난 여정은 바꿀 수 없어요.");
+      } else if (!existing.withEndedAt(j.endedAt()).withEndReason(j.endReason()).equals(j)) {
+        throw reject(j.id(), "JOURNEY_IMMUTABLE", "여정 내용은 바꿀 수 없어요. 끝내는 것만 돼요.");
       }
       upserts.add(j);
     }
@@ -404,12 +418,13 @@ public final class FoundationTransitions {
     if (!measurement.valid()) {
       throw reject(r.id(), "INVALID_MEASUREMENT", "무효 측정으로는 사다리를 만들 수 없어요.");
     }
-    MeasurementType expectedType =
+    // 1.6.0: 여정 중간 재측정도 확인 즉시 적용(INITIAL_SELECTION)한다. NEXT_STAGE_RUN은 이전 재측정 행만 있다.
+    boolean typeOk =
         switch (r.boundary()) {
-          case INITIAL_SELECTION -> MeasurementType.FIRST;
-          case NEXT_STAGE_RUN -> MeasurementType.REASSESSMENT;
+          case INITIAL_SELECTION -> true;
+          case NEXT_STAGE_RUN -> measurement.type() == MeasurementType.REASSESSMENT;
         };
-    if (measurement.type() != expectedType) {
+    if (!typeOk) {
       throw reject(r.id(), "BOUNDARY_MISMATCH", "측정 종류와 예약 적용 시점이 맞지 않아요.");
     }
     boolean selected =
@@ -452,6 +467,7 @@ public final class FoundationTransitions {
       FoundationSnapshot before,
       FoundationMutation mutation,
       Map<UUID, GoalChange> goalChanges,
+      Map<UUID, MeasurementResult> measurements,
       FoundationReferences refs) {
     List<LadderHistory> inserts = new ArrayList<>();
     for (LadderHistory h : mutation.ladderHistory()) {
@@ -465,8 +481,16 @@ public final class FoundationTransitions {
       if (h.newAxis() == Axis.RECORD) {
         throw reject(h.id(), "LEGACY_VALUE", "1.6.0부터 스테이지 축 RECORD는 새로 쓰지 않아요.");
       }
-      if (h.newStartStageNumber() != h.previousLastStageNumber() + 1) {
+      // 1.6.0 여정 전환은 새 여정 스테이지 1에서 시작한다. 이어 붙인 번호는 여정 필드가 없는 이전 이력에만 남긴다.
+      if (h.journeyBased() && h.newStartStageNumber() != 1) {
+        throw reject(h.id(), "HISTORY_START_STAGE", "새 여정은 스테이지 1에서 시작해요.");
+      }
+      if (!h.journeyBased() && h.newStartStageNumber() != h.previousLastStageNumber() + 1) {
         throw reject(h.id(), "HISTORY_START_STAGE", "새 사다리는 이전 마지막 스테이지 다음 번호에서 시작해요.");
+      }
+      if (h.referenceMeasurementId() != null
+          && !measurements.containsKey(h.referenceMeasurementId())) {
+        throw reject(h.id(), "HISTORY_REFERENCE", "근거 측정이 이 계정에 없어요.");
       }
       if ((h.reason() == LadderReplacementReason.GOAL_CHANGE
               && (h.goalChangeReservationId() == null) == (h.profileChangeId() == null))
@@ -479,10 +503,19 @@ public final class FoundationTransitions {
             throw reject(h.id(), "HISTORY_REFERENCE", "재측정 교체에는 이 계정의 기준 러닝이 있어야 해요.");
           }
         }
+        case NEXT_JOURNEY -> {
+          if (h.referenceRunId() == null || refs.runKind(h.referenceRunId()) == null) {
+            throw reject(h.id(), "HISTORY_REFERENCE", "다음 여정에는 직전 여정에서 마지막으로 깬 러닝이 있어야 해요.");
+          }
+        }
         case GOAL_CHANGE -> {
           if (h.profileChangeId() != null) {
-            if (h.referenceRunId() == null || refs.runKind(h.referenceRunId()) == null) {
-              throw reject(h.id(), "HISTORY_REFERENCE", "프로필 변경 교체에는 이 계정의 기준 러닝이 있어야 해요.");
+            // 1.6.0: 깬 run이 없으면 마지막 유효 측정을 근거로 쓴다(data-model 11절).
+            boolean runOk = h.referenceRunId() != null && refs.runKind(h.referenceRunId()) != null;
+            boolean measurementOk =
+                h.referenceRunId() == null && h.referenceMeasurementId() != null;
+            if (!runOk && !measurementOk) {
+              throw reject(h.id(), "HISTORY_REFERENCE", "프로필 변경 교체에는 이 계정의 기준 러닝이나 측정이 있어야 해요.");
             }
             break;
           }
@@ -503,13 +536,95 @@ public final class FoundationTransitions {
     return inserts;
   }
 
+  /**
+   * 1.6.0 여정과 stage·전환 이력(data-model 4·4-1·11절).
+   *
+   * <ul>
+   *   <li>여정이 있는 stage는 이 계정의 진행 중 여정을 가리키고 사다리·종류·축이 같으며 번호가 단계 수 안이다.
+   *   <li>여정이 바뀌면 이전 여정 종료(사유가 이력 reason과 같음)와 전환 이력 1건이 함께 오고 새 여정은 스테이지 1이다.
+   *   <li>여정은 stage 전환 없이 끝내지 않는다.
+   * </ul>
+   */
+  private static void checkJourneyStage(
+      FoundationSnapshot before,
+      FoundationSnapshot after,
+      boolean stageChanged,
+      List<LadderHistory> historyInserts,
+      List<Journey> journeyUpserts) {
+    StageState stage = after.stage();
+    StageState previous = before.stage();
+    List<Journey> ended =
+        journeyUpserts.stream()
+            .filter(it -> !it.active() && before.journeys().containsKey(it.id()))
+            .toList();
+    if (!stageChanged || stage == null) {
+      if (!ended.isEmpty()) {
+        throw reject(ended.get(0).id(), "JOURNEY_SWITCH", "여정을 끝내려면 새 여정으로 바꾸는 스테이지 변경이 함께 와야 해요.");
+      }
+      return;
+    }
+    UUID anyId = stage.ladderId();
+    if (stage.journeyId() == null) {
+      if (previous != null && previous.journeyId() != null) {
+        throw reject(anyId, "JOURNEY_STAGE_MISMATCH", "여정이 있던 스테이지를 여정 없이 바꿀 수 없어요.");
+      }
+      if (!ended.isEmpty()) {
+        throw reject(ended.get(0).id(), "JOURNEY_SWITCH", "여정을 끝내려면 새 여정으로 바꾸는 스테이지 변경이 함께 와야 해요.");
+      }
+      return;
+    }
+    Journey journey = after.journeys().get(stage.journeyId());
+    if (journey == null
+        || !journey.active()
+        || !journey.ladderId().equals(stage.ladderId())
+        || journey.kind() != stage.journeyKind()
+        || journey.axis() != stage.axis()
+        || stage.currentStageNumber() > journey.stageCount()
+        || stage.firstStageNumber() != 1) {
+      throw reject(anyId, "JOURNEY_STAGE_MISMATCH", "스테이지가 이 계정의 진행 중 여정과 맞지 않아요.");
+    }
+    boolean switched =
+        previous != null
+            && previous.journeyId() != null
+            && !previous.journeyId().equals(stage.journeyId());
+    if (!switched) {
+      if (!ended.isEmpty()) {
+        throw reject(ended.get(0).id(), "JOURNEY_SWITCH", "여정을 끝내려면 새 여정으로 바꾸는 스테이지 변경이 함께 와야 해요.");
+      }
+      return;
+    }
+    Journey closed = after.journeys().get(previous.journeyId());
+    LadderHistory history = historyInserts.size() == 1 ? historyInserts.get(0) : null;
+    boolean matches =
+        closed != null
+            && !closed.active()
+            && ended.size() == 1
+            && ended.get(0).id().equals(closed.id())
+            && history != null
+            && closed.endReason() != null
+            && closed.endReason().name().equals(history.reason().name())
+            && closed.id().equals(history.previousJourneyId())
+            && journey.id().equals(history.newJourneyId())
+            && journey.kind() == history.newJourneyKind()
+            && journey.ladderId().equals(history.newLadderId())
+            && stage.currentStageNumber() == 1;
+    if (!matches) {
+      throw reject(
+          history != null ? history.id() : anyId,
+          "JOURNEY_SWITCH",
+          "여정을 바꾸려면 이전 여정 종료와 전환 이력 1건이 함께 와야 해요.");
+    }
+  }
+
   private static void checkStage(
       FoundationSnapshot before,
       FoundationSnapshot after,
       boolean stageChanged,
       ReservationPlan reservations,
       List<LadderHistory> historyInserts,
+      List<Journey> journeyUpserts,
       FoundationReferences refs) {
+    checkJourneyStage(before, after, stageChanged, historyInserts, journeyUpserts);
     StageState stage = after.stage();
     List<LadderReservation> initialApplied =
         reservations.newlyApplied().stream()
@@ -522,9 +637,26 @@ public final class FoundationTransitions {
     UUID anyId = stage != null ? stage.ladderId() : new UUID(0, 0);
 
     // 첫 사다리 선택: 예약 APPLIED와 첫 StageState가 같은 mutation으로 와야 한다(selectLadder).
+    // 1.6.0: 여정 중간 재측정은 지금 여정을 끝내고 새 여정을 만드는 전환(이력 REASSESSMENT)과 함께 바로 적용한다.
     for (LadderReservation r : initialApplied) {
-      if (before.stage() != null) {
+      MeasurementResult measurement = after.measurements().get(r.measurementId());
+      boolean reassessment =
+          measurement != null && measurement.type() == MeasurementType.REASSESSMENT;
+      if (before.stage() != null && !reassessment) {
         throw reject(r.id(), "STAGE_EXISTS", "첫 사다리는 스테이지가 없을 때만 적용해요.");
+      }
+      if (reassessment
+          && (before.stage() == null
+              || historyInserts.stream()
+                  .noneMatch(
+                      h ->
+                          h.reason() == LadderReplacementReason.REASSESSMENT
+                              && h.newLadderId().equals(r.appliedLadderId())))) {
+        throw reject(r.id(), "REPLACEMENT_MISMATCH", "재측정 새 여정은 지금 여정 전환 이력과 함께 적용해요.");
+      }
+      if (r.appliedJourneyId() != null
+          && (stage == null || !r.appliedJourneyId().equals(stage.journeyId()))) {
+        throw reject(r.id(), "JOURNEY_STAGE_MISMATCH", "예약으로 만든 여정과 스테이지의 여정이 달라요.");
       }
       if (stage == null
           || !stage.ladderId().equals(r.appliedLadderId())
@@ -571,6 +703,14 @@ public final class FoundationTransitions {
     if (previous == null) {
       if (initialApplied.isEmpty()) {
         throw reject(anyId, "STAGE_CREATE", "스테이지는 첫 사다리 선택으로만 만들어요.");
+      }
+      return;
+    }
+    // 1.6.0 전 stage를 새 규칙의 첫 여정으로 바꾸는 변경은 이력 없이 받는다(004 FR-043).
+    if (previous.journeyId() == null && stage.journeyId() != null) {
+      if (!historyInserts.isEmpty()) {
+        throw reject(
+            historyInserts.get(0).id(), "REPLACEMENT_MISMATCH", "첫 여정으로 바꾸는 변경에는 전환 이력이 없어요.");
       }
       return;
     }

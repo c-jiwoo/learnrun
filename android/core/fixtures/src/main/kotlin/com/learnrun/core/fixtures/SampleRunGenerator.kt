@@ -9,6 +9,7 @@ import com.learnrun.core.domain.model.consent.ConsentKind
 import com.learnrun.core.domain.model.consent.ConsentRecord
 import com.learnrun.core.domain.model.consent.ConsentSnapshot
 import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.model.stage.Journey
 import com.learnrun.core.domain.model.stage.LadderReplacementHistory
 import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.MeasurementEndReason
@@ -50,6 +51,11 @@ object SampleRunGenerator {
             SampleScenario.WEEK_BOUNDARY -> CalendarScenarios.weekBoundary(factory)
             SampleScenario.TIMEZONE_CHANGED -> CalendarScenarios.timezoneChanged(factory)
             SampleScenario.LADDER_REPLACED -> CalendarScenarios.ladderReplaced(factory)
+            SampleScenario.JOURNEY_SWITCHED -> CalendarScenarios.journeySwitched(factory)
+            SampleScenario.EXTEND_FIXED_TIME_REACHED -> StageRunScenarios.extendFixedTime(factory, reached = true)
+            SampleScenario.EXTEND_FIXED_TIME_SHORT -> StageRunScenarios.extendFixedTime(factory, reached = false)
+            SampleScenario.REDUCE_TARGET_TIME -> StageRunScenarios.reduceTargetTime(factory)
+            SampleScenario.HOLD_DISTANCE -> StageRunScenarios.holdDistance(factory)
             SampleScenario.OFFLINE_PENDING -> SyncConsentScenarios.offlinePending(factory)
             SampleScenario.DUPLICATE_MUTATION -> SyncConsentScenarios.duplicateMutation(factory)
             SampleScenario.SAME_TIME_DIFFERENT_IDS -> SyncConsentScenarios.sameTimeDifferentIds(factory)
@@ -110,6 +116,7 @@ internal fun SampleFactory.bundle(
     replacements: List<LadderReplacementHistory> = emptyList(),
     goalChanges: List<GoalChangeReservation> = emptyList(),
     consentVersions: Map<ConsentKind, String> = ConsentKind.entries.associateWith { SampleVersions.CONSENT_V1 },
+    journeys: List<Journey> = emptyList(),
 ): SampleBundle =
     SampleBundle(
         scenario = scenario,
@@ -126,6 +133,7 @@ internal fun SampleFactory.bundle(
         runs = runs.map { it.withSupplementGroups() }.sortedBy { it.startedAt },
         consents = consents,
         consentVersions = consentVersions,
+        journeys = journeys,
     )
 
 /** 첫 측정 바탕 + 스테이지 달리기들로 bundle을 만든다. */
@@ -141,6 +149,7 @@ internal fun SampleFactory.stageBundle(
     goalChanges: List<GoalChangeReservation> = emptyList(),
     profile: UserProfile = setup.profile,
     consentVersions: Map<ConsentKind, String> = ConsentKind.entries.associateWith { SampleVersions.CONSENT_V1 },
+    journeys: List<Journey> = listOfNotNull(setup.journey),
 ): SampleBundle =
     bundle(
         profile = profile,
@@ -159,4 +168,5 @@ internal fun SampleFactory.stageBundle(
         replacements = replacements,
         goalChanges = goalChanges,
         consentVersions = consentVersions,
+        journeys = journeys,
     )

@@ -271,8 +271,11 @@ public class FoundationPayloadValidator {
       if ((h.goalChangeReservationId() == null) == (h.profileChangeId() == null)) {
         issues.add(path + " must have exactly one goal change basis");
       }
-      if (h.profileChangeId() != null && h.referenceRunId() == null) {
-        issues.add(path + ".referenceRunId is required for a profile change");
+      if (h.profileChangeId() != null
+          && h.referenceRunId() == null
+          && h.referenceMeasurementId() == null) {
+        issues.add(
+            path + ".referenceRunId or referenceMeasurementId is required for a profile change");
       }
     } else if (h.profileChangeId() != null) {
       issues.add(path + ".profileChangeId is only allowed for GOAL_CHANGE");
