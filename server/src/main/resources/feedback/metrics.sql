@@ -55,3 +55,120 @@ SELECT count(*) AS timed_run_count,
 FROM feedback_requests request
 JOIN runs run ON run.id = request.run_id AND run.user_id = request.user_id
 WHERE run.ended_at IS NOT NULL;
+
+-- 018 AI 러닝 리포트 지표(specs/018-ai-report spec Success Criteria). 위 010 쿼리 뒤에 붙이고 순서를 바꾸지 않는다
+-- (FeedbackMetricsIntegrationTest가 쿼리 순번으로 읽는다). 세 칸 템플릿은 prompt_version이 report-로 시작한다(research R1).
+-- SC-002의 09:00은 learnrun.feedback.weekly.deadline-at 기본값이다. 설정을 바꾸면 여기도 같이 바꾼다.
+
+-- SC-001: 세 칸 리포트 기준 결과 화면 진입 run. 010 SC-001과 같은 계산이고 측정 run과 미동의(NO_CONSENT) 요청만 뺀다.
+-- 실패·timeout 결과 행은 format_version이 SENTENCES_V1로 남으므로 결과 행이 아니라 요청 행의 prompt_version으로 고른다
+-- (worker가 호출할 때 실제로 쓴 템플릿 버전으로 고쳐 쓴다).
+SELECT count(*) AS sections_opened_count,
+       count(*) FILTER (WHERE reaction.shown_on_result_at >= reaction.result_opened_at
+                          AND reaction.shown_on_result_at <= reaction.result_opened_at + interval '15 seconds')
+           AS sections_within_15s_count,
+       count(*) FILTER (WHERE reaction.shown_on_result_at >= reaction.result_opened_at
+                          AND reaction.shown_on_result_at <= reaction.result_opened_at + interval '15 seconds')::numeric
+           / NULLIF(count(*), 0) AS sections_within_15s_ratio,
+       count(*) FILTER (WHERE reaction.shown_on_result_at < reaction.result_opened_at) AS invalid_clock_count
+FROM feedback_reactions reaction
+JOIN feedback_requests request ON request.run_id = reaction.run_id
+JOIN runs run ON run.id = reaction.run_id AND run.user_id = reaction.user_id
+WHERE reaction.result_opened_at IS NOT NULL
+  AND request.prompt_version LIKE 'report-%'
+  AND request.status <> 'NO_CONSENT'
+  AND run.kind <> 'ASSESSMENT';
+
+-- SC-002: 소속 주가 끝나고 다음 월요일 09:00(리포트 행의 zone 기준)이 지난 user·주가 대상이다.
+-- 리포트 행이 생기면 수치 요약을 볼 수 있으므로 first_generated_at이 마감 안이면 제때 만든 것으로 센다.
+-- 행이 없는 대상 user·주(missing_count)는 WeeklyTargetQuery와 같은 대상 run 조건으로 찾고, 탈퇴 대기 계정과 첫 주간 리포트가 생긴 주 이전(기능 배포 전)은 뺀다.
+-- runs에는 서버가 받은 시각이 없어 월요일 뒤에 들어온 늦은 run으로 처음 만든 리포트(FR-013)와 생성 지연을 가르지 못한다.
+-- 그래서 late_count와 missing_count에는 늦은 run 때문에 생긴 주(late-window 7일이 지난 뒤 들어온 run 포함)도 섞인다. 기준 미달이면 이 둘을 먼저 열어 본다.
+WITH due AS (
+    SELECT report.first_generated_at
+               <= ((report.week_start + 7) + time '09:00') AT TIME ZONE report.zone_id AS on_time
+    FROM weekly_reports report
+    WHERE ((report.week_start + 7) + time '09:00') AT TIME ZONE report.zone_id <= now()
+),
+missing AS (
+    SELECT DISTINCT run.user_id, run.belonging_week
+    FROM runs run
+    JOIN users account ON account.id = run.user_id AND account.status = 'ACTIVE'
+    WHERE run.report IS NOT NULL AND run.tracking IS NOT NULL
+      AND (run.kind <> 'ASSESSMENT'
+           OR EXISTS (SELECT 1 FROM measurement_results m WHERE m.run_id = run.id AND m.valid))
+      AND ((run.belonging_week + 7) + time '09:00') AT TIME ZONE run.zone_id <= now()
+      AND run.belonging_week >= (SELECT min(week_start) FROM weekly_reports)
+      AND NOT EXISTS (SELECT 1 FROM weekly_reports report
+                      WHERE report.user_id = run.user_id AND report.week_start = run.belonging_week)
+)
+SELECT (SELECT count(*) FROM due) + (SELECT count(*) FROM missing) AS target_count,
+       (SELECT count(*) FILTER (WHERE on_time) FROM due) AS on_time_count,
+       (SELECT count(*) FILTER (WHERE NOT on_time) FROM due) AS late_count,
+       (SELECT count(*) FROM missing) AS missing_count,
+       (SELECT count(*) FILTER (WHERE on_time) FROM due)::numeric
+           / NULLIF((SELECT count(*) FROM due) + (SELECT count(*) FROM missing), 0) AS on_time_ratio;
+
+-- SC-005: 판정이 끝난 주간 리포트 표본에서 숫자 불일치(NUMBER_MISMATCH) 판정 수. 기준은 0건이다.
+-- 수치 요약과 011 같은 주 집계가 같은지는 서버·앱 계약 테스트로 확인하므로(research R6) 여기서는 세지 않는다.
+SELECT count(*) AS weekly_reviewed_count,
+       count(*) FILTER (WHERE reason = 'NUMBER_MISMATCH') AS number_mismatch_count
+FROM feedback_review_items
+WHERE kind = 'WEEKLY_REPORT' AND verdict IS NOT NULL;
+
+-- SC-006: 종류별 판정이 끝난 표본. 러닝 리포트는 세 칸 템플릿 표본만 보고(010 문장 표본은 위 SC-004), 50건·주간 30건 미만이면 판단하지 않는다.
+-- 부적합 전체와 SC-006에 명시한 세 사유(금지 표현·사실·행동 불일치)를 나눈다. 숫자 불일치는 SC-005에서 따로 본다.
+SELECT count(*) FILTER (WHERE kind = 'RUN_REPORT') AS run_reviewed_count,
+       count(*) FILTER (WHERE kind = 'RUN_REPORT' AND verdict = 'UNSUITABLE')::numeric
+           / NULLIF(count(*) FILTER (WHERE kind = 'RUN_REPORT'), 0) AS run_unsuitable_ratio,
+       count(*) FILTER (WHERE kind = 'RUN_REPORT' AND verdict = 'UNSUITABLE'
+                          AND reason IN ('FORBIDDEN_EXPRESSION', 'FACT_MISMATCH', 'ACTION_MISMATCH'))::numeric
+           / NULLIF(count(*) FILTER (WHERE kind = 'RUN_REPORT'), 0) AS run_sc006_unsuitable_ratio,
+       count(*) FILTER (WHERE kind = 'RUN_REPORT') >= 50 AS run_sample_sufficient,
+       count(*) FILTER (WHERE kind = 'WEEKLY_REPORT') AS weekly_reviewed_count,
+       count(*) FILTER (WHERE kind = 'WEEKLY_REPORT' AND verdict = 'UNSUITABLE')::numeric
+           / NULLIF(count(*) FILTER (WHERE kind = 'WEEKLY_REPORT'), 0) AS weekly_unsuitable_ratio,
+       count(*) FILTER (WHERE kind = 'WEEKLY_REPORT' AND verdict = 'UNSUITABLE'
+                          AND reason IN ('FORBIDDEN_EXPRESSION', 'FACT_MISMATCH', 'ACTION_MISMATCH'))::numeric
+           / NULLIF(count(*) FILTER (WHERE kind = 'WEEKLY_REPORT'), 0) AS weekly_sc006_unsuitable_ratio,
+       count(*) FILTER (WHERE kind = 'WEEKLY_REPORT') >= 30 AS weekly_sample_sufficient
+FROM feedback_review_items
+WHERE verdict IS NOT NULL
+  AND (kind = 'WEEKLY_REPORT' OR prompt_version LIKE 'report-%');
+
+-- SC-007: 같은 run의 러닝 리포트, 같은 사용자·주의 주간 리포트가 둘 이상인 경우. 모두 0이어야 한다.
+-- 결과 행·리포트 행은 키 제약으로 막혀 있어 제약이 빠지는 회귀를 잡는 확인이다.
+-- 주간 생성 요청이 처음 1회 + 다시 만들기 횟수보다 많은 주(over_generated)도 같이 센다.
+SELECT (SELECT count(*) - count(DISTINCT run_id) FROM feedback_results) AS duplicate_run_report_count,
+       (SELECT count(*) - count(DISTINCT run_id) FROM feedback_requests) AS duplicate_run_request_count,
+       (SELECT count(*) - count(DISTINCT (user_id, week_start)) FROM weekly_reports) AS duplicate_weekly_report_count,
+       (SELECT count(*) FROM weekly_reports report
+        WHERE (SELECT count(*) FROM weekly_report_requests request
+               WHERE request.user_id = report.user_id AND request.week_start = report.week_start)
+              > report.regenerated_count + 1) AS over_generated_weekly_count;
+
+-- SC-009: 알림을 끈 상태에서 보낸 경우와 한 주(사용자 zone 기준 알림 날짜의 주)에 두 번 보낸 경우. 모두 0이어야 한다.
+-- 설정 변경 이력이 없어 현재 꺼져 있고 알림 뒤에 프로필이 바뀌지 않은 행만 꺼짐 발송으로 센다(하한값).
+-- OS 알림 권한은 서버가 모르므로 앱 수신 처리(WeeklyReportNotificationPublisher)와 quickstart N 시나리오로 확인한다.
+SELECT count(*) FILTER (WHERE report.notify_state = 'SENT') AS sent_count,
+       count(*) FILTER (WHERE report.notify_state = 'SENT'
+                          AND profile.weekly_report_notification_receive = false
+                          AND profile.updated_at <= report.notified_at) AS sent_while_off_count,
+       (SELECT count(*) FROM (
+            SELECT user_id
+            FROM weekly_reports
+            WHERE notify_state = 'SENT'
+            GROUP BY user_id, date_trunc('week', notified_at AT TIME ZONE zone_id)
+            HAVING count(*) > 1) twice) AS sent_twice_in_week_count
+FROM weekly_reports report
+LEFT JOIN user_profiles profile ON profile.user_id = report.user_id;
+
+-- SC-010: 알림을 받은(SENT) 주간 리포트 중 리포트가 나온 주(소속 주 다음 월~일, 리포트 zone 기준) 안에 상세를 연 비율.
+-- 그 주가 끝나지 않은 행은 아직 열 수 있으므로 분모에서 뺀다.
+SELECT count(*) AS notified_count,
+       count(*) FILTER (WHERE read_at < (week_start + 14)::timestamp AT TIME ZONE zone_id) AS read_in_week_count,
+       count(*) FILTER (WHERE read_at < (week_start + 14)::timestamp AT TIME ZONE zone_id)::numeric
+           / NULLIF(count(*), 0) AS read_in_week_ratio
+FROM weekly_reports
+WHERE notify_state = 'SENT'
+  AND (week_start + 14)::timestamp AT TIME ZONE zone_id <= now();
