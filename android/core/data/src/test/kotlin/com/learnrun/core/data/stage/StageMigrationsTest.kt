@@ -433,7 +433,23 @@ class StageMigrationsTest {
     private companion object {
         // 20: prerun_drafts.selection_challenge_target(홈에서 고른 기록 도전 단계)
         // 21: feedback_results.format_version(기본 SENTENCES_V1)·sections(018)
-        val LATER_COLUMNS = setOf("selection_challenge_target", "format_version", "sections")
+        // 24: 공통 계약 1.6.0 여정 열. stage_states·runs의 journey_*, runs의 stage_rule_version·연속 거리·수준 안내,
+        //     run_sessions 연속 거리(006), run_report_details 수준 근거(009). 기존 행은 null로 남는다.
+        val LATER_COLUMNS =
+            setOf(
+                "selection_challenge_target",
+                "format_version",
+                "sections",
+                "journey_id",
+                "journey_kind",
+                "stage_rule_version",
+                "max_continuous_distance_meters",
+                "recommendation_level_guidance_kind",
+                "recommendation_level_guidance_stage_number",
+                "current_continuous_distance_meters",
+                "level_basis_kind",
+                "level_basis_value",
+            )
 
         // 22: 007 인터벌 제거로 지운 runs.intervals_present. 23: 자동 일시정지 제거로 지운 auto_pause·auto_pause_enabled
         val REMOVED_COLUMNS = setOf("intervals_present", "auto_pause", "auto_pause_enabled")

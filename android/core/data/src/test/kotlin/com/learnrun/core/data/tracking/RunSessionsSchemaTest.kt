@@ -6,9 +6,7 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.learnrun.core.data.db.LearnRunDatabase
-import com.learnrun.core.data.prerun.room.PRE_RUN_MIGRATION_2_3
-import com.learnrun.core.data.records.RecordsMigrations
-import com.learnrun.core.data.stage.room.StageMigrations
+import com.learnrun.core.data.db.LearnRunMigrations
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -76,15 +74,8 @@ class RunSessionsSchemaTest {
         val migrated =
             Room
                 .databaseBuilder(context, LearnRunDatabase::class.java, name)
-                .addMigrations(
-                    PRE_RUN_MIGRATION_2_3,
-                    StageMigrations.MIGRATION_4_5,
-                    StageMigrations.MIGRATION_8_9,
-                    RecordsMigrations.MIGRATION_10_11,
-                    RecordsMigrations.MIGRATION_11_12,
-                    RecordsMigrations.MIGRATION_12_13,
-                    StageMigrations.MIGRATION_18_19,
-                ).allowMainThreadQueries()
+                .addMigrations(*LearnRunMigrations.ALL)
+                .allowMainThreadQueries()
                 .build()
         try {
             val tables = mutableListOf<String>()
