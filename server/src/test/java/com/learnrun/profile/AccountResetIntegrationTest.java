@@ -175,6 +175,95 @@ class AccountResetIntegrationTest extends EmbeddedPostgresSpringTest {
   }
 
   @Test
+  @DisplayName("stage_ladders를 가리키는 여정이 있는 계정도 FK 오류 없이 여정·스테이지가 0건이 된다")
+  void resetDeletesJourneyPointingAtLadder() {
+    JsonNode pair = signedUp("google-reset-journey", signup());
+    String access = pair.get("accessToken").asText();
+    UUID owner = UUID.fromString(pair.get("userId").asText());
+    UUID runId = run(owner);
+    UUID measurement = UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO measurement_results (id, user_id, run_id, type, configuration, sustained_ms, distance_meters,
+            end_reason, perceived_exertion, valid, measured_at, axis, revision, updated_at)
+        VALUES (?, ?, ?, 'FIRST', 'COMFORTABLE', 600000, 1500, 'USER', 3, true, ?, 'DURATION', 0, ?)
+        """,
+        measurement,
+        owner,
+        runId,
+        at(),
+        at());
+    UUID reservation = UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO ladder_reservations (id, user_id, measurement_id, axis, recommended_first_goal, reason,
+            recommended_pace, boundary, status, revision, updated_at)
+        VALUES (?, ?, ?, 'DURATION', '{}'::jsonb, 'r', '{}'::jsonb, 'INITIAL_SELECTION', 'AWAITING_SELECTION', 0, ?)
+        """,
+        reservation,
+        owner,
+        measurement,
+        at());
+    UUID ladder = UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO stage_ladders (id, user_id, axis, source, ladder_reservation_id, basis_measurement_id,
+            first_stage_number, first_stage_goal, first_pace_range, max_stage_number, rule_version, created_at,
+            applied_at, updated_at)
+        VALUES (?, ?, 'DURATION', 'FIRST_ASSESSMENT', ?, ?, 1, '{"axis":"DURATION","durationMs":600000}'::jsonb,
+            '{"fastSecPerKm":300,"slowSecPerKm":400}'::jsonb, 10, 'v1', ?, ?, ?)
+        """,
+        ladder,
+        owner,
+        reservation,
+        measurement,
+        at(),
+        at(),
+        at());
+    UUID journey = journey(owner, ladder);
+    jdbc.update(
+        "UPDATE ladder_reservations SET applied_journey_id = ?, journey_kind = 'EXTEND' WHERE id = ?",
+        journey,
+        reservation);
+    jdbc.update(
+        """
+        INSERT INTO stage_states (user_id, current_stage_number, reached_at, axis, maintenance_goal, target_pace,
+            ladder_id, first_stage_number, first_stage_goal, assessment_id, weekly_completed_runs, belonging_week,
+            revision, updated_at, journey_id, journey_kind)
+        VALUES (?, 1, ?, 'DURATION', '{}'::jsonb, '{}'::jsonb, ?, 1, '{}'::jsonb, ?, 0, DATE '2026-11-02', 0, ?,
+            ?, 'EXTEND')
+        """,
+        owner,
+        at(),
+        ladder,
+        measurement,
+        at(),
+        journey);
+    fixedTimeDistance(runId);
+
+    clock.advance(Duration.ofMinutes(1));
+    MvcResult reset = resetData(access, resetToken(access));
+
+    assertEquals(200, reset.getResponse().getStatus(), contentOf(reset));
+    for (String table :
+        List.of(
+            "journeys",
+            "stage_states",
+            "stage_ladders",
+            "ladder_reservations",
+            "measurement_results",
+            "runs")) {
+      assertEquals(0, count(table, owner), table);
+    }
+    assertEquals(
+        0,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM run_fixed_time_distance_measurements WHERE run_id = ?",
+            Integer.class,
+            runId));
+  }
+
+  @Test
   @DisplayName("삭제 token으로 초기화하거나 초기화 token으로 삭제할 수 없다")
   void challengePurposesAreSeparated() {
     JsonNode pair = signedUp("google-reset-purpose", signup());
