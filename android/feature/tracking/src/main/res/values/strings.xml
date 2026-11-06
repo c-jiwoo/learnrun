@@ -104,7 +104,7 @@
     <string name="run_end_body_emphasis">실패</string>
     <string name="run_end_body_emphasis_maintenance">미완료</string>
     <string name="run_end_body_suffix">로 저장돼요.</string>
-    <string name="run_end_body_assessment">지금 끝내면 여기까지 잰 값으로 측정이 끝나요. 이동 시간 %1$d분, 거리 %2$dm를 못 채우면 무효라 다시 재야 해요.</string>
+    <string name="run_end_body_assessment">지금 끝내면 여기까지 잰 값으로 측정이 끝나요. 이동 시간 10분, 거리 300m를 못 채우면 무효라 다시 재야 해요.</string>
     <string name="run_end_status_assessment">확인하는 동안에도 기록은 이어져요.</string>
     <string name="run_end_goal">목표 %1$s</string>
     <string name="run_end_left">%1$s만 더 이어 달리면 돼요</string>
@@ -148,4 +148,16 @@
     <string name="metronome_turn_on_description">메트로놈 켜기, 목표 %1$d SPM</string>
     <string name="metronome_turn_off_description">메트로놈 끄기, 목표 %1$d SPM</string>
     <string name="metronome_suggestion">발걸음이 느려졌어요. 메트로놈을 켜 볼까요?</string>
+    <string name="run_rule_extend_challenge">%1$s 한 번에 채우고 그 안에 %2$skm를 달려야 승급해요.</string>
+    <string name="run_rule_extend_maintenance">%1$s 한 번에 채워야 완료돼요.</string>
+    <string name="run_rule_hold_challenge">%1$s 한 번에 이어 달려야 승급해요.</string>
+    <string name="run_rule_hold_maintenance">%1$s 한 번에 이어 달려야 완료돼요.</string>
+    <string name="run_end_distance_summary">지금까지 %1$skm · 목표 %2$skm</string>
+    <string name="run_end_hold_distance">최고 연속 %1$skm · 목표 %2$skm</string>
+    <string name="run_paused_distance_notice">연속 구간이 0km부터 다시 시작돼요.</string>
+    <string name="run_paused_resume_notice">다시 달리면 기록을 이어 가요.</string>
+    <string name="run_paused_resume_title">잠깐 멈췄어요</string>
+    <string name="run_distance_value">%1$skm</string>
+    <string name="run_object_eul">%1$s을</string>
+    <string name="run_object_reul">%1$s를</string>
 </resources>
