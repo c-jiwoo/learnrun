@@ -44,7 +44,7 @@ import com.learnrun.core.designsystem.R as DesignR
  * 005 시작 화면 "오늘의 러닝" 카드 안에 들어가는 이번 러닝 안내(시안 218:2·219:2).
  * 카드 틀과 제목은 005 `TodayRunCard`가 그리고, 이 패널은 스테이지·목표 줄만 그린다.
  * 스테이지와 기록 도전은 홈에서 고른다(004 FR-019·FR-028, 2026-11-06). 여기서는 넘겨받은 스테이지를 읽기 전용으로 보이고,
- * 러닝 시간(거리)·목표 페이스·환산한 예상 거리(시간)를 스테이지 줄과 같은 모양의 줄로 하나씩 보여 준다. 넘겨받은 기록 도전은 기록 유지로 바꾸는 버튼만 둔다.
+ * 러닝 시간(거리)·목표 페이스·환산한 예상 거리(시간)를 스테이지 줄 아래 한 영역에 모아 보여 준다. 넘겨받은 기록 도전은 기록 유지로 바꾸는 버튼만 둔다.
  */
 @Composable
 fun RunSelectionPanel(
@@ -148,12 +148,13 @@ private fun ChallengeSwitch(
 }
 
 /**
- * 이번 러닝 목표. 러닝 시간(거리·목표 기록), 목표 페이스, 환산한 예상 거리(시간)를 스테이지 줄과 같은 모양의 줄로 하나씩 둔다.
+ * 이번 러닝 목표. 스테이지 줄 아래 한 영역에 러닝 시간(거리·목표 기록), 목표 페이스, 환산한 예상 거리(시간)를 한 줄씩 둔다.
  * 예상 값은 목표와 목표 페이스 범위로만 계산하며 저장하지 않는다. 기록 줄이기는 목표에 거리·시간이 다 있어 환산 줄을 두지 않는다.
  */
 @Composable
 private fun TargetRows(target: ResolvedRunTarget) {
     val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
     val goalLabel =
         when (target.goal.axis) {
             Axis.DURATION -> R.string.stage_selection_goal_duration_label
@@ -161,21 +162,36 @@ private fun TargetRows(target: ResolvedRunTarget) {
             Axis.RECORD -> R.string.stage_selection_goal_record_label
             Axis.WEIGHT -> error("체중 목표는 스테이지 목표가 아니다")
         }
-    ValueRow(stringResource(goalLabel), AnnotatedString(stageGoalText(target.goal)), colors.textPrimary, "stage_selection_goal")
-    ValueRow(stringResource(R.string.stage_selection_pace_label), paceText(target), colors.primaryText, "stage_selection_pace")
-    expectedLine(target)?.let { (label, value) ->
-        ValueRow(stringResource(label), AnnotatedString(value), colors.textPrimary, "stage_selection_expected")
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(LearnRunTheme.shapes.inset)
+                .background(colors.field)
+                .padding(horizontal = spacing.lg, vertical = spacing.md),
+        verticalArrangement = Arrangement.spacedBy(spacing.sm),
+    ) {
+        GoalLine(stringResource(goalLabel), AnnotatedString(stageGoalText(target.goal)), colors.textPrimary, "stage_selection_goal")
+        GoalLine(stringResource(R.string.stage_selection_pace_label), paceText(target), colors.primaryText, "stage_selection_pace")
+        expectedLine(target)?.let { (label, value) ->
+            GoalLine(stringResource(label), AnnotatedString(value), colors.textPrimary, "stage_selection_expected")
+        }
     }
 }
 
 @Composable
-private fun ValueRow(
+private fun GoalLine(
     label: String,
     value: AnnotatedString,
     color: Color,
     tag: String,
 ) {
-    InsetRow(label = label, hint = null) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = LearnRunTheme.typography.labelSmall, color = LearnRunTheme.colors.textStrong, modifier = Modifier.weight(1f))
         Text(value, style = LearnRunTheme.typography.numberMedium, color = color, modifier = Modifier.testTag(tag))
     }
 }
