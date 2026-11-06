@@ -10,11 +10,13 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.stage.model.AppliedProfileGoal
 import com.learnrun.core.domain.stage.model.LadderSource
 import com.learnrun.core.domain.stage.model.RunSlotKind
 import com.learnrun.core.domain.stage.model.StageLadder
 import com.learnrun.core.domain.stage.model.WeeklyRunGuide
+import com.learnrun.core.domain.stage.model.isJourneyRuleVersion
 import java.time.ZoneId
 
 fun StageLadder.toCreateDto(): StageLadderCreateDto =
@@ -36,6 +38,18 @@ fun StageLadder.toCreateDto(): StageLadderCreateDto =
         appliedAt,
         profileChangeId?.value,
         appliedProfileGoal?.let { AppliedProfileGoalDto(it.axis.name, it.goal?.toDto(), it.targetDistanceMeters) },
+        journeyId = journeyId?.value,
+        journeyIndex = journeyIndex,
+        kind = kind?.name,
+        fixedDurationMs = fixedDurationMs,
+        finalTargetDistanceMeters = finalTargetDistanceMeters,
+        finalTargetRecordMs = finalTargetRecordMs,
+        journeyGoal = journeyGoal?.toDto(),
+        // stage-1.x 사다리는 도메인에서 null이고 wire에서는 false다.
+        intermediateGoal = intermediateGoal ?: false,
+        previousLadderId = previousLadderId?.value,
+        startVdot = startVdot,
+        firstGap = firstGap,
     )
 
 fun StageLadderDto.toCreateDto(): StageLadderCreateDto =
@@ -57,6 +71,17 @@ fun StageLadderDto.toCreateDto(): StageLadderCreateDto =
         appliedAt,
         profileChangeId,
         appliedProfileGoal,
+        journeyId = journeyId,
+        journeyIndex = journeyIndex,
+        kind = kind,
+        fixedDurationMs = fixedDurationMs,
+        finalTargetDistanceMeters = finalTargetDistanceMeters,
+        finalTargetRecordMs = finalTargetRecordMs,
+        journeyGoal = journeyGoal,
+        intermediateGoal = intermediateGoal,
+        previousLadderId = previousLadderId,
+        startVdot = startVdot,
+        firstGap = firstGap,
     )
 
 fun StageLadderCreateDto.withMetadata(
@@ -85,11 +110,25 @@ fun StageLadderCreateDto.withMetadata(
         updatedAt,
         profileChangeId,
         appliedProfileGoal,
+        journeyId = journeyId,
+        journeyIndex = journeyIndex,
+        kind = kind,
+        fixedDurationMs = fixedDurationMs,
+        finalTargetDistanceMeters = finalTargetDistanceMeters,
+        finalTargetRecordMs = finalTargetRecordMs,
+        journeyGoal = journeyGoal,
+        intermediateGoal = intermediateGoal,
+        previousLadderId = previousLadderId,
+        startVdot = startVdot,
+        firstGap = firstGap,
     )
 
 fun StageLadderDto.toDomain(expectedUserId: Id): DomainResult<StageLadder> =
     decodeWire {
         if (userId != expectedUserId.value) fail(ValidationCodes.MISMATCH, "userId")
+        val journey = isJourneyRuleVersion(ruleVersion)
+        // stage-1.x 사다리는 intermediateGoal false로 온다. 도메인에서는 다른 여정 필드처럼 비워 둔다.
+        if (!journey && intermediateGoal) fail(ValidationCodes.MISMATCH, "intermediateGoal")
         valid(
             StageLadder(
                 id.toId(),
@@ -122,6 +161,17 @@ fun StageLadderDto.toDomain(expectedUserId: Id): DomainResult<StageLadder> =
                         )
                     }
                 },
+                journeyId = journeyId?.toId(),
+                journeyIndex = journeyIndex,
+                kind = codeOrNull<JourneyKind>(kind, "kind"),
+                fixedDurationMs = fixedDurationMs,
+                finalTargetDistanceMeters = finalTargetDistanceMeters,
+                finalTargetRecordMs = finalTargetRecordMs,
+                journeyGoal = goalOrNull(journeyGoal, "journeyGoal"),
+                intermediateGoal = intermediateGoal.takeIf { journey },
+                previousLadderId = previousLadderId?.toId(),
+                startVdot = startVdot,
+                firstGap = firstGap,
             ).validate(),
         )
     }

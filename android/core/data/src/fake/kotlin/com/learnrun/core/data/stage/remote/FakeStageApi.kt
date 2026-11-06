@@ -13,8 +13,13 @@ import com.learnrun.core.data.network.dto.RunDto
 import com.learnrun.core.data.network.dto.UuidSerializer
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.stage.JourneyKind
+import com.learnrun.core.domain.stage.JourneyLadderInput
 import com.learnrun.core.domain.stage.LadderCalculator
+import com.learnrun.core.domain.stage.LadderIds
+import com.learnrun.core.domain.stage.model.LadderSource
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
@@ -182,7 +187,7 @@ class FakeStageApi(
                 remote.getFoundation().body()
                     ?: return@withLock failure(503, "REFERENCE_UNAVAILABLE")
             val basisRuns =
-                if (body.items.any { it.source == "GOAL_CHANGE" }) {
+                if (body.items.any { it.source in RUN_SOURCES }) {
                     remoteRuns(remote) ?: return@withLock failure(503, "REFERENCE_UNAVAILABLE")
                 } else {
                     emptyMap()
@@ -213,6 +218,7 @@ class FakeStageApi(
                                     success(body.mutationId, item.id, old.revision, old.updatedAt, "DUPLICATE")
                                 }
 
+                                // 2.0.0: 배포 첫날부터 stage-1.x 사다리 생성과 RECORD 축은 받지 않는다.
                                 !matchesRules(item, owner) -> {
                                     rejected(body.mutationId, item.id, "STAGE_RULE_VIOLATION")
                                 }
@@ -221,12 +227,12 @@ class FakeStageApi(
                                     rejected(body.mutationId, item.id, "STAGE_RULE_VIOLATION")
                                 }
 
-                                item.source != "FIRST_ASSESSMENT" &&
-                                    item.firstStageNumber.toLong() != (foundation.stage?.currentStageNumber?.toLong() ?: -2) + 1 -> {
+                                // 단계 번호는 여정마다 1부터다. 직전 여정 + 1인지 journeyIndex로 본다.
+                                !continuesJourney(state, item) -> {
                                     rejected(body.mutationId, item.id, "STAGE_RULE_VIOLATION")
                                 }
 
-                                item.source != "GOAL_CHANGE" &&
+                                item.source in RESERVATION_SOURCES &&
                                     foundation.ladderReservations.none {
                                         it.id == item.ladderReservationId && it.measurementId == item.basisMeasurementId &&
                                             it.status !in listOf("CANCELLED", "KEPT")
@@ -235,16 +241,16 @@ class FakeStageApi(
                                     rejected(body.mutationId, item.id, "STAGE_RULE_VIOLATION")
                                 }
 
-                                item.source != "GOAL_CHANGE" &&
+                                (item.source in MEASUREMENT_SOURCES || item.basisMeasurementId != null) &&
                                     foundation.measurements.none {
                                         it.id == item.basisMeasurementId && it.valid &&
-                                            (item.basisRunId == null || it.runId == item.basisRunId)
+                                            (item.source !in RESERVATION_SOURCES || item.basisRunId == null || it.runId == item.basisRunId)
                                     }
                                 -> {
                                     rejected(body.mutationId, item.id, "STAGE_RULE_VIOLATION")
                                 }
 
-                                item.source == "GOAL_CHANGE" && basisRuns[item.basisRunId]?.userId != owner.value -> {
+                                item.source in RUN_SOURCES && basisRuns[item.basisRunId]?.userId != owner.value -> {
                                     rejected(body.mutationId, item.id, "STAGE_RULE_VIOLATION")
                                 }
 
@@ -406,6 +412,10 @@ class FakeStageApi(
 
     private fun account(user: Id): Account = accounts.getOrPut(user) { Account() }
 
+    /**
+     * stage-2.0.0 여정만 받는다. id·여정 id는 근거로 다시 만들고, 첫 칸·단계 수·여정 목표는 같은 규칙으로 다시 풀어 비교한다.
+     * 세계 기록 기준 같은 서버 전체 검증은 하지 않는다.
+     */
     private fun matchesRules(
         item: StageLadderCreateDto,
         owner: Id,
@@ -413,22 +423,57 @@ class FakeStageApi(
         val mapped = item.withMetadata(owner, 0, clock.now()).toDomain(owner)
         if (mapped !is DomainResult.Success) return false
         val value = mapped.value
-        val calculated =
+        if (!value.isJourney || value.axis == Axis.RECORD) return false
+        val basisId =
+            when (value.source) {
+                LadderSource.FIRST_ASSESSMENT, LadderSource.REASSESSMENT -> value.ladderReservationId
+                LadderSource.GOAL_CHANGE -> value.goalChangeReservationId ?: value.profileChangeId
+                LadderSource.NEXT_JOURNEY -> value.profileChangeId
+                LadderSource.LEGACY_RESET -> value.basisMeasurementId
+            } ?: return false
+        if (value.id != LadderIds.create(owner, basisId) || value.journeyId != LadderIds.journeyId(value.id)) return false
+        val kind = value.kind ?: return false
+        val finalTarget =
+            when (value.axis) {
+                Axis.DURATION -> value.finalTargetDistanceMeters
+                else -> value.finalTargetRecordMs
+            }
+        // 최종 목표 없이 연 늘리기·줄이기만 여정 목표를 칸 규칙으로 정한다. 나머지는 저장된 여정 목표로 다시 푼다.
+        val target = if (kind != JourneyKind.HOLD && value.intermediateGoal != true && finalTarget == null) null else value.journeyGoal
+        val plan =
             runCatching {
                 LadderCalculator().create(
-                    value.source,
-                    value.axis,
-                    value.targetDistanceMeters,
-                    value.firstStageGoal,
-                    value.firstPaceRange,
-                    value.firstStageNumber,
-                    value.basis,
-                    clock,
-                    value.appliedProfileGoal,
+                    JourneyLadderInput(
+                        kind,
+                        value.axis,
+                        value.fixedDurationMs,
+                        value.targetDistanceMeters,
+                        value.firstStageGoal,
+                        target,
+                        value.firstPaceRange,
+                    ),
                 )
             }.getOrNull() ?: return false
-        return calculated.id == value.id && calculated.ruleVersion == value.ruleVersion &&
-            calculated.maxStageNumber == value.maxStageNumber && calculated.firstStageGoal == value.firstStageGoal
+        return plan.ruleVersion == value.ruleVersion && plan.maxStageNumber == value.maxStageNumber &&
+            plan.journeyGoal == value.journeyGoal && close(plan.firstGap, value.firstGap) &&
+            (plan.startVdot == null) == (value.startVdot == null) && (plan.startVdot == null || close(plan.startVdot, value.startVdot))
+    }
+
+    private fun close(
+        expected: Double?,
+        actual: Double?,
+    ): Boolean = expected != null && actual != null && kotlin.math.abs(expected - actual) <= GAP_TOLERANCE
+
+    /** 첫 여정은 1번, 다음 여정은 서버에 있는 직전 여정 번호 + 1이다. */
+    private fun continuesJourney(
+        state: Account,
+        item: StageLadderCreateDto,
+    ): Boolean {
+        val index = item.journeyIndex ?: return false
+        val previous = item.previousLadderId
+        if (previous == null) return index == 1 && state.ladders.values.none { it.journeyIndex != null }
+        val before = state.ladders[previous]?.journeyIndex ?: return false
+        return index == before + 1
     }
 
     private fun receipt(
@@ -472,5 +517,9 @@ class FakeStageApi(
 
     private companion object {
         const val STORE_NAME = FakeServerStore.STAGE
+        const val GAP_TOLERANCE = 1e-9
+        val RESERVATION_SOURCES = setOf("FIRST_ASSESSMENT", "REASSESSMENT")
+        val MEASUREMENT_SOURCES = RESERVATION_SOURCES + "LEGACY_RESET"
+        val RUN_SOURCES = setOf("GOAL_CHANGE", "NEXT_JOURNEY")
     }
 }
