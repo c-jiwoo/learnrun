@@ -75,6 +75,12 @@ class FakeJourneyRules(
     ): JourneyPreview =
         preview ?: defaultPreview(target).copy(kind = kind, firstStageGoal = firstStageGoal, firstPaceRange = firstPaceRange)
 
+    // 고른 값을 범위 검사 없이 여정 목표로 쓴다. 범위 검사는 DefaultJourneyRules 테스트가 맡는다.
+    override fun selectJourneyGoal(
+        preview: JourneyPreview,
+        journeyGoal: Goal?,
+    ): JourneyPreview = journeyGoal?.let { preview.copy(journeyGoal = it) } ?: preview
+
     override fun recommendedFinalTarget(
         vdot: Double,
         target: ProfileStageTarget,

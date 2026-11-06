@@ -153,13 +153,17 @@ class StageRuleEngineImpl(
                 override fun zoneId() = zone
             }
         val first = reservation.recommendedFirstGoal
-        val preview =
+        val solved =
             journeyRules.fromFirstStage(
                 kind = reservation.journeyKind ?: kindOf(first),
                 firstStageGoal = first,
                 firstPaceRange = reservation.recommendedPace,
                 target = ProfileStageTarget.of(reservation.axis, reservation.goal, null),
             )
+        // 처음 달려요의 가장 긴 연속 구간은 버티기 1단계에만 쓰인다(research §12). 1단계 자체는 예약에 남은 값이다.
+        if (longestContinuous != null && solved.kind != JourneyKind.HOLD) invalid(ValidationCodes.MISMATCH, "longestContinuous")
+        // 003 측정 결과 화면에서 고른 중간 목표를 범위 안인지 다시 검사한다(FR-010).
+        val preview = journeyRules.selectJourneyGoal(solved, journeyGoal)
         val ladder =
             calculator.createJourney(
                 plan = preview.plan,

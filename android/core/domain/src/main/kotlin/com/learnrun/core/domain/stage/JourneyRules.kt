@@ -69,6 +69,16 @@ interface JourneyRules {
         target: ProfileStageTarget,
     ): JourneyPreview
 
+    /**
+     * 사용자가 고른 여정 목표를 [preview]에 다시 검사해 적용한다(FR-010). 중간 목표가 필요하면 1단계보다 어렵고
+     * [JourneyPreview.reachableGoal]보다 어렵지 않은 값이어야 하며 그 값으로 칸을 다시 푼다. 중간 목표가 필요 없으면 null이나
+     * 미리보기의 여정 목표만 받는다. 비었거나 범위 밖이거나 다른 값이면 Validation이다.
+     */
+    fun selectJourneyGoal(
+        preview: JourneyPreview,
+        journeyGoal: Goal?,
+    ): JourneyPreview
+
     /** 최종 목표를 비웠을 때 보여 줄 추천값. [vdot]의 고정값 예상 기록(시간 고정 10m 내림, 거리 고정 1초 올림)이다. */
     fun recommendedFinalTarget(
         vdot: Double,

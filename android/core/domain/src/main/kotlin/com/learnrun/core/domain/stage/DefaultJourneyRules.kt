@@ -158,6 +158,73 @@ class DefaultJourneyRules(
         }
     }
 
+    override fun selectJourneyGoal(
+        preview: JourneyPreview,
+        journeyGoal: Goal?,
+    ): JourneyPreview {
+        if (!preview.intermediateGoal) {
+            if (journeyGoal != null && journeyGoal != preview.journeyGoal) invalid(ValidationCodes.MISMATCH, "journeyGoal")
+            return preview
+        }
+        val goal = journeyGoal ?: invalid(ValidationCodes.REQUIRED, "journeyGoal")
+        val reachable = requireNotNull(preview.reachableGoal)
+        val first = preview.firstStageGoal
+        val sameShape =
+            goal.axis == preview.axis &&
+                goal.targetWeightKg == null &&
+                goal.periodWeeks == null &&
+                when (preview.kind) {
+                    JourneyKind.EXTEND -> {
+                        goal.durationMs == preview.fixedDurationMs && goal.distanceMeters != null &&
+                            goal.targetTimeMs == null
+                    }
+
+                    JourneyKind.REDUCE -> {
+                        goal.distanceMeters == preview.targetDistanceMeters && goal.targetTimeMs != null &&
+                            goal.durationMs == null
+                    }
+
+                    JourneyKind.HOLD -> {
+                        goal.targetTimeMs == null &&
+                            (
+                                if (preview.axis ==
+                                    Axis.DURATION
+                                ) {
+                                    goal.durationMs != null && goal.distanceMeters == null
+                                } else {
+                                    goal.distanceMeters != null &&
+                                        goal.durationMs == null
+                                }
+                            )
+                    }
+                }
+        if (!sameShape) invalid(ValidationCodes.MISMATCH, "journeyGoal")
+        val inRange =
+            if (preview.kind == JourneyKind.HOLD) {
+                holdValue(goal) > holdValue(first) && holdValue(goal) <= holdValue(reachable)
+            } else {
+                isHarder(preview.kind, goal, first) && !isHarder(preview.kind, goal, reachable)
+            }
+        if (!inRange) invalid(ValidationCodes.OUT_OF_RANGE, "journeyGoal")
+        val plan =
+            calculator.create(
+                JourneyLadderInput(
+                    kind = preview.kind,
+                    axis = preview.axis,
+                    fixedDurationMs = preview.fixedDurationMs,
+                    targetDistanceMeters = preview.targetDistanceMeters,
+                    firstStageGoal = first,
+                    journeyGoal = goal,
+                    firstPaceRange = preview.firstPaceRange,
+                ),
+            )
+        return preview.copy(
+            journeyGoal = plan.journeyGoal,
+            maxStageNumber = plan.maxStageNumber,
+            firstGap = plan.firstGap,
+        )
+    }
+
     override fun recommendedFinalTarget(
         vdot: Double,
         target: ProfileStageTarget,
