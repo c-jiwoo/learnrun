@@ -32,6 +32,7 @@ import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.run.Judgement
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.ReservationBoundary
@@ -586,7 +587,8 @@ class ObserveTodayRunPlanTest {
             assertEquals(31..60, plan.selectableStages)
             assertEquals((31..59).toSet(), plan.lowerStageTargets.keys)
             assertEquals(29, plan.lowerStageTargets.size)
-            assertEquals(ChallengeAvailability.MaxStageReached, plan.challenge)
+            // 표본의 마지막 완료 러닝은 오래전 첫 측정뿐이라 긴 휴식 여부는 여기서 보지 않는다(LongBreakTest).
+            assertTrue(plan.challenge is ChallengeAvailability.AwaitingNextGoal)
             assertTrue(plan.challengeTargets.isEmpty())
             assertEquals(StageSelection.Current, plan.defaultSelection!!.stage)
             for (number in listOf(30, 60, 61)) {
@@ -1112,29 +1114,23 @@ class ObserveTodayRunPlanTest {
         }
 
     @Test
-    fun `최고 단계의 기본 도전은 유지로 안내하며 가상의 도전 목표는 없다`() =
+    fun `여정 마지막 단계를 깨면 다음 목표 대기이고 도전 차례도 기록 유지로 안내한다`() =
         runTest {
             val sample = seed()
-            val ladder = sample.stageLadders.single()
-            val top = LadderCalculator().stepAt(ladder, ladder.maxStageNumber)!!
+            val top = seedLastStage(sample)
             account.db.withTransaction {
-                account.db.stageDao().upsertStage(
-                    sample.stageState!!
-                        .copy(
-                            currentStageNumber = top.stageNumber,
-                            maintenanceGoal = top.maintenanceGoal,
-                            challengeGoal = null,
-                            targetPace = top.paceRange,
-                        ).toEntity(),
-                )
                 account.db.weeklyRunGuideDao().addRecognizedRuns(
                     account.userId.toString(),
                     week,
                     setOf(RunFixtures.runId(1).toString(), RunFixtures.runId(2).toString()),
                 )
             }
+            seedCompletedRun(RunFixtures.runId(41), endedAt = now.minus(Duration.ofDays(1)))
             val plan = reader().first()
-            assertEquals(ChallengeAvailability.MaxStageReached, plan.challenge)
+            assertEquals(ChallengeAvailability.AwaitingNextGoal(longBreak = false), plan.challenge)
+            assertTrue(plan.challengeTargets.isEmpty())
+            // US6-5·FR-044: 주간 배치의 도전 차례여도 기록 유지로 시작하고 저장한 배치는 바꾸지 않는다.
+            assertEquals(3, plan.nextSlotIndex)
             assertEquals(RunSlotKind.MAINTENANCE, plan.defaultKind)
             assertEquals(RunSelection(RunSlotKind.MAINTENANCE), plan.defaultSelection)
             assertEquals(top.maintenanceGoal, plan.maintenance!!.goal)
@@ -1146,7 +1142,74 @@ class ObserveTodayRunPlanTest {
                     .guide.slotKinds
                     .last(),
             )
+            // 기록 유지와 낮은 스테이지는 그대로 고를 수 있고 도전만 막는다.
+            assertTrue(ResolveRunSelection()(plan, RunSelection(RunSlotKind.MAINTENANCE)).isSuccess)
+            assertTrue(
+                ResolveRunSelection()(plan, RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(top.stageNumber - 1))).isSuccess,
+            )
+            assertEquals(
+                DomainResult.Failure(DomainError.Validation("CHALLENGE_UNAVAILABLE")),
+                ResolveRunSelection()(plan, RunSelection(RunSlotKind.CHALLENGE)),
+            )
         }
+
+    @Test
+    fun `다음 목표 대기 중 마지막 러닝이 14일을 넘었으면 긴 휴식으로 안내한다`() =
+        runTest {
+            val sample = seed()
+            seedLastStage(sample)
+            val lastRunEnd = now.minus(Duration.ofDays(1))
+            seedCompletedRun(RunFixtures.runId(41), endedAt = lastRunEnd)
+            assertEquals(ChallengeAvailability.AwaitingNextGoal(longBreak = false), reader().first().challenge)
+
+            clock.advance(Duration.between(now, lastRunEnd.plus(Duration.ofDays(20))))
+            val plan = reader().first()
+
+            assertEquals(ChallengeAvailability.AwaitingNextGoal(longBreak = true), plan.challenge)
+            assertEquals(RunSlotKind.MAINTENANCE, plan.defaultKind)
+        }
+
+    @Test
+    fun `도전할 단계가 남은 여정 중간의 긴 휴식은 도전 자격을 바꾸지 않는다`() =
+        runTest {
+            seed()
+            clock.advance(Duration.ofDays(30))
+
+            assertTrue(reader().first().challenge is ChallengeAvailability.Available)
+        }
+
+    private suspend fun seedLastStage(sample: SampleBundle): com.learnrun.core.domain.stage.model.LadderStep {
+        val ladder = sample.stageLadders.single()
+        val top = LadderCalculator().stepAt(ladder, ladder.maxStageNumber)!!
+        account.db.stageDao().upsertStage(
+            sample.stageState!!
+                .copy(
+                    currentStageNumber = top.stageNumber,
+                    maintenanceGoal = top.maintenanceGoal,
+                    challengeGoal = null,
+                    targetPace = top.paceRange,
+                ).toEntity(),
+        )
+        return top
+    }
+
+    private suspend fun seedCompletedRun(
+        id: Id,
+        endedAt: Instant,
+        kind: RunKind = RunKind.MAINTENANCE,
+        completed: Boolean? = true,
+    ) {
+        val base = RunFixtures.fullRun(id)
+        val run =
+            base.copy(
+                userId = account.userId,
+                kind = kind,
+                startedAt = endedAt.minus(Duration.ofMinutes(30)),
+                tracking = base.tracking.copy(endedAt = endedAt, completed = completed),
+                judgement = Judgement(JudgementStatus.NOT_APPLICABLE, endedAt, false, completed == true),
+            )
+        account.db.runDao().upsertRun(run.toAggregate().run)
+    }
 
     @Test
     fun `종료된 기록 줄이기 도전만 판정 중 목록에 넣고 상태를 확정하지 않는다`() =
@@ -1217,6 +1280,42 @@ class ObserveTodayRunPlanTest {
                 assertTrue(finalized.judgementPendingRunIds.isEmpty())
                 assertEquals(initial.copy(version = pending.version + 1), finalized)
             }
+        }
+
+    @Test
+    fun `판정 중은 줄이기 여정 도전에만 붙고 늘리기와 버티기 도전에는 붙지 않는다`() =
+        runTest {
+            seed()
+            val cases =
+                listOf(
+                    Triple(21, Axis.DISTANCE, JourneyKind.REDUCE),
+                    Triple(22, Axis.DURATION, JourneyKind.EXTEND),
+                    Triple(23, Axis.DURATION, JourneyKind.HOLD),
+                    Triple(24, Axis.DISTANCE, JourneyKind.HOLD),
+                )
+            account.db.withTransaction {
+                for ((index, axis, journeyKind) in cases) {
+                    val base = RunFixtures.fullRun(RunFixtures.runId(index))
+                    val run =
+                        base.copy(
+                            userId = account.userId,
+                            kind = RunKind.CHALLENGE,
+                            start =
+                                base.start.copy(
+                                    axis = axis,
+                                    journeyId = Id(UUID(5, index.toLong())),
+                                    journeyKind = journeyKind,
+                                    stageRuleVersion = "stage-2.0.0",
+                                ),
+                            report = null,
+                            judgement = Judgement.initial(),
+                        )
+                    account.db.runDao().upsertRun(run.toAggregate().run)
+                }
+            }
+
+            // Edge Cases·FR-037: 늘리기의 고정 시간 안 거리는 종료 때 바로 계산되므로 report 전 잠깐의 PENDING도 "판정 중"이 아니다.
+            assertEquals(listOf(RunFixtures.runId(21)), reader().first().judgementPendingRunIds)
         }
 
     @Test

@@ -193,7 +193,7 @@ class JudgementApplierTest {
             assertEquals(firstStage..expectedStage, after.selectableStages)
             assertEquals(2, after.completedRuns)
             assertEquals(3, after.nextSlotIndex)
-            assertEquals(ChallengeAvailability.MaxStageReached, after.challenge)
+            assertEquals(ChallengeAvailability.AwaitingNextGoal(longBreak = false), after.challenge)
             assertEquals(RunSlotKind.MAINTENANCE, after.defaultKind)
             assertEquals(RunSelection(RunSlotKind.MAINTENANCE), after.defaultSelection)
             assertTrue(after.version > before.version)

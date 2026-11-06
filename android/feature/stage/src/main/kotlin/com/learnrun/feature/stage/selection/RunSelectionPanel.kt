@@ -80,7 +80,7 @@ private fun ReadySelectionContent(
 ) {
     val colors = LearnRunTheme.colors
     val target = ResolveRunSelection()(plan, selection).getOrNull()
-    val maxStage = plan.challenge == ChallengeAvailability.MaxStageReached
+    val maxStage = plan.challenge is ChallengeAvailability.AwaitingNextGoal
     // 최고 단계에서는 넘겨받은 도전이 해석되지 않으므로 기록 유지 칸만 둔다.
     val challenge = selection.kind == RunSlotKind.CHALLENGE && !maxStage
     if (maxStage) MaxStageContent(onReassess)

@@ -14,7 +14,7 @@ enum class StageReadiness {
 }
 
 /**
- * 추천 여부와 무관한 도전 선택 자격. 최고 단계에서는 가상의 다음 목표를 만들지 않는다.
+ * 추천 여부와 무관한 도전 선택 자격. 여정 마지막 단계에서는 가상의 다음 목표를 만들지 않는다.
  * [Available]은 주간 기본 배치의 현재 + 1 도전이다. 더 높은 대상은 [TodayRunPlan.challengeTargets]에 있다.
  */
 sealed interface ChallengeAvailability {
@@ -24,7 +24,13 @@ sealed interface ChallengeAvailability {
         val paceRange: PaceRange,
     ) : ChallengeAvailability
 
-    data object MaxStageReached : ChallengeAvailability
+    /**
+     * 여정 마지막 단계를 깨서 다음 목표를 정하기 전이다(FR-039). 도전 대상이 없고 도전 차례도 기록 유지로 안내한다(FR-044).
+     * [longBreak]는 마지막 러닝 종료로부터 14일을 넘겼는지이며, 다음 목표 정하기에서 실력 재기를 먼저 안내한다(FR-040).
+     */
+    data class AwaitingNextGoal(
+        val longBreak: Boolean,
+    ) : ChallengeAvailability
 }
 
 /** RESERVED 재측정 예약 미리보기. 실제 적용은 다음 스테이지 달리기 출발 시점이다. */

@@ -22,6 +22,7 @@ import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.ReservationBoundary
 import com.learnrun.core.domain.port.StageRuleEngine
 import com.learnrun.core.domain.stage.SelectionPolicy
+import com.learnrun.core.domain.stage.StageRuleConfig
 import com.learnrun.core.domain.stage.TodayRunPlanReadException
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.WeeklyPlanner
@@ -45,6 +46,8 @@ import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import java.time.Duration
+import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -193,11 +196,13 @@ class ObserveTodayRunPlan
             // DAO의 rowid 순서는 003 ReselectionViewModel과 같은 최신 제안 기준이다.
             val latestReplacement =
                 db.stageDao().listReservations(owner).lastOrNull { it.boundary == ReservationBoundary.NEXT_STAGE_RUN }
+            // 여정 마지막 단계면 다음 목표 대기다. 긴 휴식 여부는 이때만 계산한다(FR-039, FR-040).
             val challenge =
                 challengeTarget?.let {
                     ChallengeAvailability.Available(checkNotNull(it.challengeStageNumber), it.goal, it.paceRange)
-                } ?: ChallengeAvailability.MaxStageReached
+                } ?: ChallengeAvailability.AwaitingNextGoal(longBreak = isLongBreak(db.lastCompletedRunEnd(owner), now))
             val scheduledKind = planner.nextDefaultKind(guide.weeklyFrequency, guide.completedRuns)
+            // 다음 목표 대기 중 도전 차례는 기록 유지로 내린다. 저장한 slotKinds는 바꾸지 않는다(FR-044).
             val defaultKind =
                 if (scheduledKind == RunSlotKind.CHALLENGE &&
                     challengeTarget == null
@@ -256,9 +261,33 @@ private fun UserProfile.hasStageInputs(year: Int): Boolean =
 private fun LearnRunDatabase.hasValidMeasurement(userId: String): Boolean =
     query("SELECT 1 FROM measurement_results WHERE user_id = ? AND valid = 1 LIMIT 1", arrayOf(userId)).use { it.moveToFirst() }
 
+/** FR-040 긴 휴식. 마지막 러닝 종료로부터 [StageRuleConfig.longBreakDays]일을 넘기면 true이고 정각은 아니다. 완료한 러닝이 없으면 false다. */
+internal fun isLongBreak(
+    lastRunEnd: Instant?,
+    now: Instant,
+): Boolean = lastRunEnd != null && Duration.between(lastRunEnd, now) > Duration.ofDays(StageRuleConfig.DEFAULT.longBreakDays)
+
+/**
+ * FR-040 "마지막 러닝"(research §10). 기록 도전·기록 유지·인터벌은 `Tracking.completed = true`, 측정·재측정은
+ * 유효 측정(measurement_results.valid)인 기록 중 가장 늦은 `tracking.endedAt`이다. 중단한 러닝·완료 값이 없는 기록·무효 측정은 뺀다.
+ */
+internal fun LearnRunDatabase.lastCompletedRunEnd(userId: String): Instant? =
+    query(
+        "SELECT MAX(r.ended_at) FROM runs r WHERE r.user_id = ? AND r.ended_at IS NOT NULL AND (" +
+            "(r.kind != 'ASSESSMENT' AND r.completed = 1) OR " +
+            "(r.kind = 'ASSESSMENT' AND EXISTS (" +
+            "SELECT 1 FROM measurement_results m WHERE m.run_id = r.id AND m.user_id = r.user_id AND m.valid = 1)))",
+        arrayOf(userId),
+    ).use { rows -> if (rows.moveToFirst() && !rows.isNull(0)) Instant.ofEpochMilli(rows.getLong(0)) else null }
+
+/**
+ * "판정 중"은 목표 거리 실측 기록을 나중에 보충할 수 있는 줄이기 여정 도전(stage-1.x RECORD 포함)에만 붙인다.
+ * 늘리기·버티기 도전은 report 전 잠깐 PENDING이어도 표시하지 않는다(spec Edge Cases, FR-037, research §4).
+ */
 private fun LearnRunDatabase.pendingRecordChallenges(userId: String): List<Id> =
     query(
-        "SELECT id FROM runs WHERE user_id = ? AND kind = 'CHALLENGE' AND start_axis = 'RECORD' " +
+        "SELECT id FROM runs WHERE user_id = ? AND kind = 'CHALLENGE' " +
+            "AND (journey_kind = 'REDUCE' OR (journey_kind IS NULL AND start_axis = 'RECORD')) " +
             "AND ended_at IS NOT NULL AND judgement_status = 'PENDING' ORDER BY started_at, id",
         arrayOf(userId),
     ).use { rows -> buildList { while (rows.moveToNext()) add(rows.getString(0).toId()) } }

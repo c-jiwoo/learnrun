@@ -26,7 +26,7 @@ class JudgementRule(
         if (run.kind == RunKind.CHALLENGE && run.report == null) return unchanged
         val completed =
             run.kind != RunKind.ASSESSMENT &&
-                completion.isCompleted(run.goalSnapshot, run.tracking)
+                completion.isCompleted(run.goalSnapshot, run.tracking, run.start.journeyKind)
         val status =
             when {
                 run.kind != RunKind.CHALLENGE -> JudgementStatus.NOT_APPLICABLE
@@ -82,8 +82,10 @@ class JudgementRule(
 
     /**
      * 도전 대상은 출발 당시 현재보다 높은 아무 단계일 수 있다(FR-019, 2026-11-05).
-     * 판정 시점의 현재보다 높을 때만 그 대상까지 올리고, 출발 당시 현재와 지금 현재가 달라도 된다(FR-031).
+     * 같은 여정(`journeyId`, stage-1.x는 `ladderId`)이고 판정 시점의 현재보다 높으며 여정 마지막 단계 이하일 때만
+     * 그 대상까지 올리고, 출발 당시 현재와 지금 현재가 달라도 된다(FR-012, FR-031).
      * 시작 조건의 도전 목표·페이스는 대상 단계의 유지 목표·페이스와 같아야 한다(FR-006).
+     * 마지막 단계에 오르면 [LadderStep.challengeGoal]이 null이라 StageState 도전 목표도 비운다(FR-039).
      */
     private fun promotionStep(
         state: StageState,
@@ -95,6 +97,9 @@ class JudgementRule(
         val startedStage = start.currentStageNumber ?: return null
         if (
             state.userId != run.userId || ladder.userId != run.userId || start.runId != run.id ||
+            state.journeyId != ladder.journeyId || start.journeyId != ladder.journeyId ||
+            state.journeyKind != ladder.kind || start.journeyKind != ladder.kind ||
+            target > ladder.maxStageNumber ||
             state.ladderId != ladder.id || start.ladderId != ladder.id || run.goalSnapshot.ladderId != ladder.id ||
             state.axis != ladder.axis || start.axis != ladder.axis ||
             state.firstStageNumber != ladder.firstStageNumber || state.firstStageGoal != ladder.firstStageGoal ||

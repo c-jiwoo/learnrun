@@ -55,7 +55,7 @@ internal fun isSummit(stage: Int): Boolean = zoneOf(stage) == SUMMIT_ZONE && sta
 
 internal fun TodayRunPlan.current(): Int = requireNotNull(currentStageNumber)
 
-internal fun TodayRunPlan.maxReached(): Boolean = challenge == ChallengeAvailability.MaxStageReached
+internal fun TodayRunPlan.maxReached(): Boolean = challenge is ChallengeAvailability.AwaitingNextGoal
 
 /** 최고 단계에서 기본 회차가 도전이면 가상의 다음 목표 대신 기록 유지로 보여 준다. */
 internal fun nextRunKind(plan: TodayRunPlan): RunSlotKind =

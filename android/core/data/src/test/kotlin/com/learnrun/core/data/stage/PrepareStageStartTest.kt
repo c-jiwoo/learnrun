@@ -413,7 +413,7 @@ class PrepareStageStartTest {
         }
 
     @Test
-    fun `최고 단계 도전은 CHALLENGE_UNAVAILABLE이며 주간 저장을 롤백한다`() =
+    fun `다음 목표 대기 중 도전 출발은 CHALLENGE_UNAVAILABLE이며 주간 저장을 롤백한다`() =
         runTest {
             val sample = seed(withGuide = false)
             val ladder = sample.stageLadders.single()

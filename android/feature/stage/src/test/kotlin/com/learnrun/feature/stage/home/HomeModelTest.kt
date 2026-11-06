@@ -55,7 +55,7 @@ class HomeModelTest {
 
     @Test
     fun `최고 단계면 위로 고를 도전이 없다`() {
-        val plan = plan().copy(challenge = ChallengeAvailability.MaxStageReached, challengeTargets = emptyMap())
+        val plan = plan().copy(challenge = ChallengeAvailability.AwaitingNextGoal(longBreak = false), challengeTargets = emptyMap())
 
         assertFalse(plan.canChallenge(6))
     }

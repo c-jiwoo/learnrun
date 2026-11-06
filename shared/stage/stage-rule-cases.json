@@ -28,7 +28,8 @@
     "worldRecordCases": "T148 세계 기록 기준(FR-010, research §17). type=minRecordMs는 거리별 한계 기록(ms), maxDistanceMeters는 고정 시간별 한계 거리(m), recordInRange·distanceInRange는 목표 기록·목표 거리가 범위 안인지(한계와 같으면 false)다. expected.results는 inputEvents와 1:1이고 숫자는 tolerance 안에서, 불리언은 그대로 비교한다. 폰 WorldRecordLimit과 서버(T162·T163)가 같은 케이스를 읽는다.",
     "journeyTransitionCases": "T126 stage-2.0.0 조회·출발 준비 여정 전환(research §8·§9, FR-003·034·035·036·042). cases에 있던 stage-1.0.0 replacement-* 교체 케이스를 대신한다. 이벤트는 journeyTransition 하나다. journey는 1번째 여정을 만드는 첫 측정(distanceMeters·sustainedMs, COMFORTABLE)과 프로필 목표(target), currentStage는 지금 단계, profile은 바뀐 프로필(axis·goal·targetDistanceMeters·weeklyFrequency), runs는 끝난 기록(runId·kind·status·movingMs·distanceMeters·endedMinutesAgo, 선택적인 maxContinuousMovingMs·maxContinuousDistanceMeters. 없으면 연속 값 = 전체 이동 값), appliedMeasurement는 StageState.assessmentId가 가리키는 측정(null이면 없음)이다. expected.transition=false면 여정을 바꾸지 않고, failure면 그 ReplacementFailure로 아무것도 저장하지 않는다. 새 여정이면 basis(RUN이면 basisRunId)·kind·journeyIndex·firstStageNumber·firstStageGoal·maxStageNumber와 선택적인 journeyGoal을 그대로 비교한다. 서버 golden 로더는 이 묶음을 읽지 않는다.",
     "journeyLadderCases": "T101 stage-2.0.0 여정 계산(FR-007·010). createJourney는 LadderCalculator.create 입력(kind, axis, fixedDurationMs, targetDistanceMeters, firstStageGoal, journeyGoal(null이면 최종 목표 없음), firstPaceRange)이고 그 뒤 stepAt은 단계 조회다. expected는 maxStageNumber·journeyGoal·steps의 목표를 그대로, firstGap·startVdot·paceRange는 1e-6 안에서 비교한다. rejected=INTERMEDIATE_GOAL_REQUIRED는 30단계·첫 칸 상한으로 여정 목표에 닿지 않아 생성이 거절되는 경우다. cases의 createLadder는 저장된 stage-1.0.0 사다리를 그 규칙대로 읽는 케이스로만 남는다.",
-    "journeyRuleCases": "T102·T151 stage-2.0.0 여정 규칙(FR-008·010·035·036·039·042). 이벤트는 하나다. firstJourney는 measurement(configuration, distanceMeters, sustainedMs)·target(ProfileStageTarget의 axis, goal, targetDistanceMeters)·longestContinuous, nextJourney는 previous(직전 여정 kind, axis, fixedDurationMs, targetDistanceMeters)·cleared(마지막 단계를 깬 실제 값: 늘리기 = 고정 시간 안 거리, 줄이기 = 목표 거리 실측 기록, 버티기 = 쉬지 않고 달린 거리·시간)·target, goalChangeJourney는 basis(가장 최근 통과 run의 연속 이동 거리·시간)·hasDoneFixedValue·target, recommendedFinalTarget은 vdot·target, clampToLimits는 goal을 받는다. expected.result는 JourneyPreview(kind, holdReason, firstStageGoal, firstPaceRange, journeyGoal, maxStageNumber, startVdot, firstGap, intermediateGoal, reachableGoal, intermediateOptions(쉬운 값 → 어려운 값), defaultIntermediate, recommendedFinalTarget) 또는 Goal이고, 숫자는 상대 오차 1e-9로 비교한다. expected.rejected는 Validation code·field다."
+    "journeyRuleCases": "T102·T151 stage-2.0.0 여정 규칙(FR-008·010·035·036·039·042). 이벤트는 하나다. firstJourney는 measurement(configuration, distanceMeters, sustainedMs)·target(ProfileStageTarget의 axis, goal, targetDistanceMeters)·longestContinuous, nextJourney는 previous(직전 여정 kind, axis, fixedDurationMs, targetDistanceMeters)·cleared(마지막 단계를 깬 실제 값: 늘리기 = 고정 시간 안 거리, 줄이기 = 목표 거리 실측 기록, 버티기 = 쉬지 않고 달린 거리·시간)·target, goalChangeJourney는 basis(가장 최근 통과 run의 연속 이동 거리·시간)·hasDoneFixedValue·target, recommendedFinalTarget은 vdot·target, clampToLimits는 goal을 받는다. expected.result는 JourneyPreview(kind, holdReason, firstStageGoal, firstPaceRange, journeyGoal, maxStageNumber, startVdot, firstGap, intermediateGoal, reachableGoal, intermediateOptions(쉬운 값 → 어려운 값), defaultIntermediate, recommendedFinalTarget) 또는 Goal이고, 숫자는 상대 오차 1e-9로 비교한다. expected.rejected는 Validation code·field다.",
+    "journeyJudgementCases": "T116 stage-2.0.0 판정(FR-010·011·012·031·036·037·039). cases의 stage-1.0.0 판정과 같은 결과 형식(expected.decisions)을 쓴다. 첫 이벤트 journeyJudgementState는 journey(journeyLadderCases의 createJourney 입력: kind, axis, fixedDurationMs, targetDistanceMeters, firstStageGoal, journeyGoal, firstPaceRange)·currentStage·recognizedRunIds이고, FIRST_ASSESSMENT 첫 여정으로 만든다. 소유자·주·시간대·빈도는 cases의 judgementState와 같다. applyJudgement는 cases와 같은 필드에 더해 completed(null이면 006 완료 값 없음), durationGoalAchieved, maxContinuousDistanceMeters·totalDistanceMeters(거리 버티기), fixedTimeDistanceMeters(늘리기 고정 시간 안 거리), targetDistanceMovingMs(줄이기 목표 거리 실측 기록), otherJourney(true면 다른 여정의 사다리·journeyId)를 받는다. 004는 report.passed만 읽고 실측 값으로 다시 판정하지 않는다."
   },
   "cases": [
     {
@@ -1398,76 +1399,6 @@
       }
     },
     {
-      "id": "judgement-record-ratio80-report-false",
-      "description": "5km 31분 목표에서 실측 31분 20초·비율 80%라도 report.passed=false면 실패다.",
-      "fr": [
-        "FR-011",
-        "FR-021"
-      ],
-      "inputEvents": [
-        {
-          "type": "judgementState",
-          "currentStage": 5,
-          "firstStageNumber": 1,
-          "firstGoal": {
-            "axis": "RECORD",
-            "distanceMeters": 5000,
-            "targetTimeMs": 2160000
-          },
-          "firstPace": {
-            "fastSecPerKm": 417,
-            "slowSecPerKm": 447
-          },
-          "recognizedRunIds": []
-        },
-        {
-          "type": "applyJudgement",
-          "runId": 101,
-          "startStage": 5,
-          "targetStage": 6,
-          "kind": "CHALLENGE",
-          "completed": true,
-          "reportPresent": true,
-          "reportPassed": false,
-          "now": "2026-10-19T02:00:00Z",
-          "movingMs": 1880000,
-          "ratio": 0.8
-        }
-      ],
-      "expected": {
-        "decisions": [
-          {
-            "status": "FAILED",
-            "recognized": true,
-            "promotionApplied": false,
-            "finalizedAt": "2026-10-19T02:00:00Z",
-            "currentStage": 5,
-            "reachedAt": "2026-10-19T00:00:00Z",
-            "maintenanceGoal": {
-              "axis": "RECORD",
-              "distanceMeters": 5000,
-              "targetTimeMs": 1920000
-            },
-            "challengeGoal": {
-              "axis": "RECORD",
-              "distanceMeters": 5000,
-              "targetTimeMs": 1860000
-            },
-            "paceRange": {
-              "fastSecPerKm": 369.0,
-              "slowSecPerKm": 399.0
-            },
-            "weeklyCompletedRuns": 1,
-            "recognizedRunIds": [
-              101
-            ],
-            "stateChanged": true,
-            "guideChanged": true
-          }
-        ]
-      }
-    },
-    {
       "id": "judgement-repeat-same-run",
       "description": "최종 판정한 기록을 다시 받으면 기존 판정을 반환하고 중복 인정·승급하지 않는다.",
       "fr": [
@@ -2245,130 +2176,6 @@
             "paceRange": {
               "fastSecPerKm": 357.0,
               "slowSecPerKm": 387.0
-            },
-            "weeklyCompletedRuns": 1,
-            "recognizedRunIds": [
-              101
-            ],
-            "stateChanged": true,
-            "guideChanged": true
-          }
-        ]
-      }
-    },
-    {
-      "id": "judgement-ladder-thirtieth-step",
-      "description": "사다리의 30번째 단계로 승급하면 도전 목표를 비운다.",
-      "fr": [
-        "FR-010",
-        "FR-012"
-      ],
-      "inputEvents": [
-        {
-          "type": "judgementState",
-          "currentStage": 29,
-          "firstStageNumber": 1,
-          "firstGoal": {
-            "axis": "DURATION",
-            "durationMs": 720000
-          },
-          "firstPace": {
-            "fastSecPerKm": 345,
-            "slowSecPerKm": 375
-          },
-          "recognizedRunIds": []
-        },
-        {
-          "type": "applyJudgement",
-          "runId": 101,
-          "startStage": 29,
-          "targetStage": 30,
-          "kind": "CHALLENGE",
-          "completed": true,
-          "reportPresent": true,
-          "reportPassed": true,
-          "now": "2026-10-19T02:00:00Z"
-        }
-      ],
-      "expected": {
-        "decisions": [
-          {
-            "status": "PASSED",
-            "recognized": true,
-            "promotionApplied": true,
-            "finalizedAt": "2026-10-19T02:00:00Z",
-            "currentStage": 30,
-            "reachedAt": "2026-10-19T02:00:00Z",
-            "maintenanceGoal": {
-              "axis": "DURATION",
-              "durationMs": 4200000
-            },
-            "challengeGoal": null,
-            "paceRange": {
-              "fastSecPerKm": 345,
-              "slowSecPerKm": 375
-            },
-            "weeklyCompletedRuns": 1,
-            "recognizedRunIds": [
-              101
-            ],
-            "stateChanged": true,
-            "guideChanged": true
-          }
-        ]
-      }
-    },
-    {
-      "id": "judgement-duration-numeric-maximum",
-      "description": "119분에서 120분으로 승급하면 가상의 다음 도전 목표를 만들지 않는다.",
-      "fr": [
-        "FR-010",
-        "FR-012"
-      ],
-      "inputEvents": [
-        {
-          "type": "judgementState",
-          "currentStage": 1,
-          "firstStageNumber": 1,
-          "firstGoal": {
-            "axis": "DURATION",
-            "durationMs": 7140000
-          },
-          "firstPace": {
-            "fastSecPerKm": 345,
-            "slowSecPerKm": 375
-          },
-          "recognizedRunIds": []
-        },
-        {
-          "type": "applyJudgement",
-          "runId": 101,
-          "startStage": 1,
-          "targetStage": 2,
-          "kind": "CHALLENGE",
-          "completed": true,
-          "reportPresent": true,
-          "reportPassed": true,
-          "now": "2026-10-19T02:00:00Z"
-        }
-      ],
-      "expected": {
-        "decisions": [
-          {
-            "status": "PASSED",
-            "recognized": true,
-            "promotionApplied": true,
-            "finalizedAt": "2026-10-19T02:00:00Z",
-            "currentStage": 2,
-            "reachedAt": "2026-10-19T02:00:00Z",
-            "maintenanceGoal": {
-              "axis": "DURATION",
-              "durationMs": 7200000
-            },
-            "challengeGoal": null,
-            "paceRange": {
-              "fastSecPerKm": 345,
-              "slowSecPerKm": 375
             },
             "weeklyCompletedRuns": 1,
             "recognizedRunIds": [
@@ -9275,6 +9082,523 @@
           "distanceMeters": 6000.0
         },
         "maxStageNumber": 26
+      }
+    }
+  ],
+  "journeyJudgementCases": [
+    {
+      "id": "journey-judgement-extend-complete-not-passed",
+      "description": "US2-11. 늘리기 30분 2단계 '30분 동안 4.10km' 도전에서 쉬지 않고 30분을 채웠지만(완료) 고정 시간 안 거리 4.05km·비율 75%로 report.passed=false다. 완료는 인정하고 FAILED·현재 1 유지다.",
+      "fr": [
+        "FR-011",
+        "FR-037"
+      ],
+      "inputEvents": [
+        {
+          "type": "journeyJudgementState",
+          "journey": {
+            "kind": "EXTEND",
+            "axis": "DURATION",
+            "fixedDurationMs": 1800000,
+            "targetDistanceMeters": null,
+            "firstStageGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 3970
+            },
+            "journeyGoal": null,
+            "firstPaceRange": {
+              "fastSecPerKm": 438,
+              "slowSecPerKm": 468
+            }
+          },
+          "currentStage": 1,
+          "recognizedRunIds": []
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 101,
+          "startStage": 1,
+          "targetStage": 2,
+          "kind": "CHALLENGE",
+          "completed": true,
+          "reportPresent": true,
+          "reportPassed": false,
+          "now": "2026-10-19T02:00:00Z",
+          "durationGoalAchieved": true,
+          "ratio": 0.75,
+          "fixedTimeDistanceMeters": 4050
+        }
+      ],
+      "expected": {
+        "decisions": [
+          {
+            "status": "FAILED",
+            "recognized": true,
+            "promotionApplied": false,
+            "finalizedAt": "2026-10-19T02:00:00Z",
+            "currentStage": 1,
+            "reachedAt": "2026-10-19T00:00:00Z",
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 3970
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 4100
+            },
+            "weeklyCompletedRuns": 1,
+            "recognizedRunIds": [
+              101
+            ],
+            "stateChanged": true,
+            "guideChanged": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "journey-judgement-reduce-ratio80-record-slow",
+      "description": "US2-10. 줄이기 10km 1단계에서 2단계 73분 31초에 도전해 비율 80%, 10km 실측 73분 50초로 report.passed=false다. 비율만으로 승급하지 않고 현재 1 유지다(기존 judgement-record-ratio80-report-false 대체).",
+      "fr": [
+        "FR-011",
+        "FR-021",
+        "FR-037"
+      ],
+      "inputEvents": [
+        {
+          "type": "journeyJudgementState",
+          "journey": {
+            "kind": "REDUCE",
+            "axis": "DISTANCE",
+            "fixedDurationMs": null,
+            "targetDistanceMeters": 10000,
+            "firstStageGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 10000,
+              "targetTimeMs": 4559000
+            },
+            "journeyGoal": null,
+            "firstPaceRange": {
+              "fastSecPerKm": 441,
+              "slowSecPerKm": 471
+            }
+          },
+          "currentStage": 1,
+          "recognizedRunIds": []
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 101,
+          "startStage": 1,
+          "targetStage": 2,
+          "kind": "CHALLENGE",
+          "completed": true,
+          "reportPresent": true,
+          "reportPassed": false,
+          "now": "2026-10-19T02:00:00Z",
+          "ratio": 0.8,
+          "targetDistanceMovingMs": 4430000
+        }
+      ],
+      "expected": {
+        "decisions": [
+          {
+            "status": "FAILED",
+            "recognized": true,
+            "promotionApplied": false,
+            "finalizedAt": "2026-10-19T02:00:00Z",
+            "currentStage": 1,
+            "reachedAt": "2026-10-19T00:00:00Z",
+            "maintenanceGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 10000,
+              "targetTimeMs": 4559000
+            },
+            "challengeGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 10000,
+              "targetTimeMs": 4411000
+            },
+            "weeklyCompletedRuns": 1,
+            "recognizedRunIds": [
+              101
+            ],
+            "stateChanged": true,
+            "guideChanged": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "journey-judgement-extend-higher-target-pass",
+      "description": "US2-7. 늘리기 여정 현재 5에서 8단계를 골라 도전해 통과하면 현재 8이 되고 사이 단계도 열린다.",
+      "fr": [
+        "FR-012",
+        "FR-019",
+        "FR-031"
+      ],
+      "inputEvents": [
+        {
+          "type": "journeyJudgementState",
+          "journey": {
+            "kind": "EXTEND",
+            "axis": "DURATION",
+            "fixedDurationMs": 1800000,
+            "targetDistanceMeters": null,
+            "firstStageGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 3970
+            },
+            "journeyGoal": null,
+            "firstPaceRange": {
+              "fastSecPerKm": 438,
+              "slowSecPerKm": 468
+            }
+          },
+          "currentStage": 5,
+          "recognizedRunIds": []
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 101,
+          "startStage": 5,
+          "targetStage": 8,
+          "kind": "CHALLENGE",
+          "completed": true,
+          "reportPresent": true,
+          "reportPassed": true,
+          "now": "2026-10-19T02:00:00Z",
+          "durationGoalAchieved": true
+        }
+      ],
+      "expected": {
+        "decisions": [
+          {
+            "status": "PASSED",
+            "recognized": true,
+            "promotionApplied": true,
+            "finalizedAt": "2026-10-19T02:00:00Z",
+            "currentStage": 8,
+            "reachedAt": "2026-10-19T02:00:00Z",
+            "weeklyCompletedRuns": 1,
+            "recognizedRunIds": [
+              101
+            ],
+            "stateChanged": true,
+            "guideChanged": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "journey-judgement-last-stage-clears-challenge-goal",
+      "description": "늘리기 30분 3.97km → 5km 여정(19단계)의 18단계에서 마지막 19단계를 통과하면 현재 19, 유지 목표는 여정 목표 5km, 도전 목표는 null이다. 이어 기록 유지는 완료만 반영한다.",
+      "fr": [
+        "FR-010",
+        "FR-012",
+        "FR-039"
+      ],
+      "inputEvents": [
+        {
+          "type": "journeyJudgementState",
+          "journey": {
+            "kind": "EXTEND",
+            "axis": "DURATION",
+            "fixedDurationMs": 1800000,
+            "targetDistanceMeters": null,
+            "firstStageGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 3970
+            },
+            "journeyGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 5000
+            },
+            "firstPaceRange": {
+              "fastSecPerKm": 438,
+              "slowSecPerKm": 468
+            }
+          },
+          "currentStage": 18,
+          "recognizedRunIds": []
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 101,
+          "startStage": 18,
+          "targetStage": 19,
+          "kind": "CHALLENGE",
+          "completed": true,
+          "reportPresent": true,
+          "reportPassed": true,
+          "now": "2026-10-19T02:00:00Z"
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 102,
+          "startStage": 19,
+          "targetStage": 19,
+          "kind": "MAINTENANCE",
+          "completed": true,
+          "reportPresent": true,
+          "reportPassed": true,
+          "now": "2026-10-20T02:00:00Z"
+        }
+      ],
+      "expected": {
+        "decisions": [
+          {
+            "status": "PASSED",
+            "recognized": true,
+            "promotionApplied": true,
+            "currentStage": 19,
+            "reachedAt": "2026-10-19T02:00:00Z",
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 5000
+            },
+            "challengeGoal": null,
+            "weeklyCompletedRuns": 1,
+            "stateChanged": true
+          },
+          {
+            "status": "NOT_APPLICABLE",
+            "recognized": true,
+            "promotionApplied": false,
+            "currentStage": 19,
+            "reachedAt": "2026-10-19T02:00:00Z",
+            "challengeGoal": null,
+            "weeklyCompletedRuns": 2,
+            "recognizedRunIds": [
+              101,
+              102
+            ],
+            "stateChanged": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "journey-judgement-world-record-last-stage",
+      "description": "세계 기록 기준에 먼저 닿아 6단계로 끝난 늘리기 30분 여정에서 6단계를 통과하면 도전 목표가 없다. 30단계 전이라도 여정 단계 수가 끝이다.",
+      "fr": [
+        "FR-010",
+        "FR-012"
+      ],
+      "inputEvents": [
+        {
+          "type": "journeyJudgementState",
+          "journey": {
+            "kind": "EXTEND",
+            "axis": "DURATION",
+            "fixedDurationMs": 1800000,
+            "targetDistanceMeters": null,
+            "firstStageGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 11000
+            },
+            "journeyGoal": null,
+            "firstPaceRange": {
+              "fastSecPerKm": 149,
+              "slowSecPerKm": 179
+            }
+          },
+          "currentStage": 5,
+          "recognizedRunIds": []
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 101,
+          "startStage": 5,
+          "targetStage": 6,
+          "kind": "CHALLENGE",
+          "completed": true,
+          "reportPresent": true,
+          "reportPassed": true,
+          "now": "2026-10-19T02:00:00Z"
+        }
+      ],
+      "expected": {
+        "decisions": [
+          {
+            "status": "PASSED",
+            "recognized": true,
+            "promotionApplied": true,
+            "currentStage": 6,
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 11410
+            },
+            "challengeGoal": null,
+            "stateChanged": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "journey-judgement-other-journey-late-pass",
+      "description": "새 여정을 만든 뒤 도착한 이전 여정 도전의 통과는 그 기록에만 남고 새 여정의 현재 스테이지·목표를 바꾸지 않는다. 완료는 인정한다.",
+      "fr": [
+        "FR-016",
+        "FR-031"
+      ],
+      "inputEvents": [
+        {
+          "type": "journeyJudgementState",
+          "journey": {
+            "kind": "EXTEND",
+            "axis": "DURATION",
+            "fixedDurationMs": 1800000,
+            "targetDistanceMeters": null,
+            "firstStageGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 3970
+            },
+            "journeyGoal": null,
+            "firstPaceRange": {
+              "fastSecPerKm": 438,
+              "slowSecPerKm": 468
+            }
+          },
+          "currentStage": 1,
+          "recognizedRunIds": []
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 101,
+          "startStage": 1,
+          "targetStage": 3,
+          "kind": "CHALLENGE",
+          "completed": true,
+          "reportPresent": true,
+          "reportPassed": true,
+          "now": "2026-10-19T02:00:00Z",
+          "durationGoalAchieved": true,
+          "otherJourney": true
+        }
+      ],
+      "expected": {
+        "decisions": [
+          {
+            "status": "PASSED",
+            "recognized": true,
+            "promotionApplied": false,
+            "currentStage": 1,
+            "reachedAt": "2026-10-19T00:00:00Z",
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 3970
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 4100
+            },
+            "weeklyCompletedRuns": 1,
+            "recognizedRunIds": [
+              101
+            ],
+            "stateChanged": true,
+            "guideChanged": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "journey-judgement-hold-distance-continuous",
+      "description": "거리 버티기 900m → 3km. 006 완료 값이 없는 기록은 쉬지 않고 이어 간 거리로 완료를 본다. 연속 980m는 2단계(960m) 완료·통과로 승급하고, 총 3km여도 연속 1,000m인 3단계(1,020m) 도전은 미완료라 FAILED다.",
+      "fr": [
+        "FR-011",
+        "FR-036"
+      ],
+      "inputEvents": [
+        {
+          "type": "journeyJudgementState",
+          "journey": {
+            "kind": "HOLD",
+            "axis": "DISTANCE",
+            "fixedDurationMs": null,
+            "targetDistanceMeters": 3000,
+            "firstStageGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 900
+            },
+            "journeyGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 3000
+            },
+            "firstPaceRange": {
+              "fastSecPerKm": 600,
+              "slowSecPerKm": 630
+            }
+          },
+          "currentStage": 1,
+          "recognizedRunIds": []
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 101,
+          "startStage": 1,
+          "targetStage": 2,
+          "kind": "CHALLENGE",
+          "completed": null,
+          "reportPresent": true,
+          "reportPassed": true,
+          "now": "2026-10-19T02:00:00Z",
+          "maxContinuousDistanceMeters": 980
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 102,
+          "startStage": 2,
+          "targetStage": 3,
+          "kind": "CHALLENGE",
+          "completed": null,
+          "reportPresent": true,
+          "reportPassed": true,
+          "now": "2026-10-20T02:00:00Z",
+          "maxContinuousDistanceMeters": 1000,
+          "totalDistanceMeters": 3000
+        }
+      ],
+      "expected": {
+        "decisions": [
+          {
+            "status": "PASSED",
+            "recognized": true,
+            "promotionApplied": true,
+            "currentStage": 2,
+            "maintenanceGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 960
+            },
+            "weeklyCompletedRuns": 1
+          },
+          {
+            "status": "FAILED",
+            "recognized": false,
+            "promotionApplied": false,
+            "currentStage": 2,
+            "reachedAt": "2026-10-19T02:00:00Z",
+            "weeklyCompletedRuns": 1,
+            "recognizedRunIds": [
+              101
+            ],
+            "stateChanged": false,
+            "guideChanged": false
+          }
+        ]
       }
     }
   ]
