@@ -145,13 +145,14 @@ class LongBreakTest {
             // STAGE_NEXT_GOAL_LONG_BREAK: 마지막 완료 러닝이 20일 전이고 그 뒤 중단한 러닝 하나는 기준에서 뺀다.
             val start = now.minus(Duration.ofDays(60))
             val clock = FixedClock(start, RunFixtures.SEOUL)
-            val sample = SampleRunGenerator.generate(SampleScenario.STAGE_WEEK_3X_FRESH, 29, clock, account.userId)
+            val sample = SampleRunGenerator.generate(SampleScenario.STAGE_WEEK_3X_FRESH, 29, clock, account.userId).asJourneyAccount()
             account.db.withTransaction {
                 account.db.userProfileDao().upsert(sample.profile.toEntity(null, null))
                 account.db.stageDao().upsertMeasurements(sample.measurements.map { it.toEntity() })
                 account.db.stageDao().upsertReservations(sample.ladderReservations.map { it.toEntity() })
                 sample.runs.forEach { account.db.runDao().upsertAggregate(it.toAggregate()) }
                 sample.stageLadders.forEach { account.db.stageLadderDao().insert(it.toEntity()) }
+                account.db.journeyDao().upsertJourneys(sample.journeys.map { it.toEntity() })
                 sample.weeklyRunGuides.forEach { account.db.weeklyRunGuideDao().merge(it.toEntity()) }
                 val ladder = sample.stageLadders.single()
                 val top = LadderCalculator().stepAt(ladder, ladder.maxStageNumber)!!

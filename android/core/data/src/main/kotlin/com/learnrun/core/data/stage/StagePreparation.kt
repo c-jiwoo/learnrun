@@ -19,6 +19,7 @@ import com.learnrun.core.domain.port.StageRuleEngine
 import com.learnrun.core.domain.port.StartDecision
 import com.learnrun.core.domain.stage.WeekCalendar
 import com.learnrun.core.domain.stage.model.LadderSource
+import com.learnrun.core.domain.stage.model.ReplacementFailure
 import com.learnrun.core.domain.stage.model.ReplacementPreparationContext
 import com.learnrun.core.domain.stage.model.StageLadder
 import com.learnrun.core.domain.stage.model.StageRuleCursor
@@ -117,11 +118,16 @@ internal class StagePreparation(
                 ReplacementPreparationContext(profile, ladder, changes, runs, listOfNotNull(appliedMeasurement)),
             )
         var decision = engine.prepare(state, reservations, evaluationClock, weekly)
-        decision.replacementFailure?.let { return validationFailure("STAGE_PREPARATION_${it.name}") }
+        decision.replacementFailure?.let {
+            // stage-1.x 계정에 첫 여정을 만들 적용 측정이 없으면 첫 측정 전과 같다(FR-043).
+            if (it == ReplacementFailure.NEEDS_FIRST_ASSESSMENT) return validationFailure("STAGE_NOT_READY", "assessmentId")
+            return validationFailure("STAGE_PREPARATION_${it.name}")
+        }
         val proposedLadder = decision.newLadder
+        // 다른 기기가 먼저 만들어 복원된 같은 id의 여정은 다시 만들지 않고 그 값을 쓴다.
         val restoredLadder =
             proposedLadder
-                ?.takeIf { it.source == LadderSource.GOAL_CHANGE }
+                ?.takeIf { it.source == LadderSource.GOAL_CHANGE || it.source == LadderSource.LEGACY_RESET }
                 ?.let { db.stageLadderDao().get(it.id.toString())?.toDomain() }
         if (restoredLadder != null) {
             val proposed = checkNotNull(proposedLadder)
@@ -136,9 +142,14 @@ internal class StagePreparation(
             ) {
                 return validationFailure("STAGE_LADDER_CONFLICT")
             }
-            val proposedHistory = decision.replacement ?: return validationFailure("STAGE_LADDER_CONFLICT")
-            val restoredHistory = db.stageDao().getHistory(proposedHistory.id.toString())?.toDomain()
-            if (restoredHistory != null && restoredHistory.copy(
+            val proposedHistory =
+                decision.replacement ?: if (proposed.source == LadderSource.LEGACY_RESET) {
+                    null
+                } else {
+                    return validationFailure("STAGE_LADDER_CONFLICT")
+                }
+            val restoredHistory = proposedHistory?.let { db.stageDao().getHistory(it.id.toString())?.toDomain() }
+            if (proposedHistory != null && restoredHistory != null && restoredHistory.copy(
                     selectedAt = proposedHistory.selectedAt,
                     appliedAt = proposedHistory.appliedAt,
                     appliedWeek = proposedHistory.appliedWeek,
@@ -151,7 +162,7 @@ internal class StagePreparation(
                     newLadder = restoredLadder,
                     stageState = decision.stageState?.copy(reachedAt = restoredLadder.appliedAt),
                     replacement =
-                        restoredHistory ?: proposedHistory.copy(
+                        restoredHistory ?: proposedHistory?.copy(
                             selectedAt = minOf(proposedHistory.selectedAt, restoredLadder.appliedAt),
                             appliedAt = restoredLadder.appliedAt,
                             appliedWeek = WeekCalendar.weekOf(restoredLadder.appliedAt, zone),

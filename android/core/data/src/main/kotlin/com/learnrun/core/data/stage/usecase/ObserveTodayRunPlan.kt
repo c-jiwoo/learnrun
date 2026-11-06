@@ -12,6 +12,7 @@ import com.learnrun.core.data.stage.StagePreparation
 import com.learnrun.core.data.stage.remote.StageOutbox
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.common.isSuccess
@@ -153,8 +154,15 @@ class ObserveTodayRunPlan
             val result = StagePreparation(db, outbox, engine, evaluationClock, stageOutbox).prepare(userId)
             val preparation =
                 when (result) {
-                    is DomainResult.Success -> result.value
-                    is DomainResult.Failure -> throw TodayRunPlanReadException(result.error)
+                    is DomainResult.Success -> {
+                        result.value
+                    }
+
+                    is DomainResult.Failure -> {
+                        // stage-1.x 계정에 첫 여정을 만들 적용 측정이 없다(FR-043). 첫 측정부터 안내한다.
+                        if (result.error == NEEDS_ASSESSMENT) return locked(StageReadiness.NEEDS_FIRST_ASSESSMENT)
+                        throw TodayRunPlanReadException(result.error)
+                    }
                 }
             val prepared = preparation.state
             val ladder = preparation.ladder
@@ -239,6 +247,7 @@ class ObserveTodayRunPlan
 
         internal companion object {
             const val CLOSED_DATABASE_WAIT_MS = 2_000L
+            private val NEEDS_ASSESSMENT = DomainError.Validation("STAGE_NOT_READY", "assessmentId")
         }
     }
 

@@ -45,4 +45,7 @@ enum class ReplacementFailure {
 
     // 근거 기록은 있지만 쉬지 않고 달린 거리·시간이 없거나 0이라 1단계를 계산할 수 없다(research §9 근거 부족).
     INSUFFICIENT_BASIS,
+
+    // stage-1.x 사다리 계정인데 첫 여정을 만들 적용 측정이 없다(FR-043). 화면은 첫 측정부터 안내한다.
+    NEEDS_FIRST_ASSESSMENT,
 }

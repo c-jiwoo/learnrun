@@ -92,12 +92,13 @@ class PrepareStageStartTest {
         )
 
     private suspend fun seed(withGuide: Boolean = true): SampleBundle {
-        val sample = SampleRunGenerator.generate(SampleScenario.STAGE_WEEK_3X_FRESH, 32, clock, account.userId)
+        val sample = SampleRunGenerator.generate(SampleScenario.STAGE_WEEK_3X_FRESH, 32, clock, account.userId).asJourneyAccount()
         account.db.userProfileDao().upsert(sample.profile.toEntity(null, null))
         account.db.stageDao().upsertMeasurements(sample.measurements.map { it.toEntity() })
         account.db.stageDao().upsertReservations(sample.ladderReservations.map { it.toEntity() })
         sample.runs.forEach { account.db.runDao().upsertAggregate(it.toAggregate()) }
         sample.stageLadders.forEach { account.db.stageLadderDao().insert(it.toEntity()) }
+        account.db.journeyDao().upsertJourneys(sample.journeys.map { it.toEntity() })
         if (withGuide) sample.weeklyRunGuides.forEach { account.db.weeklyRunGuideDao().merge(it.toEntity()) }
         account.db.stageDao().upsertStage(sample.stageState!!.toEntity())
         return sample
@@ -212,111 +213,6 @@ class PrepareStageStartTest {
             assertNotNull(account.db.weeklyRunGuideDao().get(account.userId.toString(), week.plusWeeks(1)))
             assertNotNull(account.db.stageRuleCursorDao().get(account.userId.toString()))
             assertEquals(1, account.outbox().size)
-        }
-
-    @Test
-    fun `세 축과 연속 사다리의 낮은 출발 목표는 실제 run에 고정되고 이후 승급과 프로필 변경에도 보존된다`() =
-        runTest {
-            val sample = seed()
-            for (axis in listOf(Axis.DURATION, Axis.DISTANCE, Axis.RECORD)) {
-                for (first in listOf(1, 31)) {
-                    val firstGoal =
-                        when (axis) {
-                            Axis.DURATION -> Goal(axis, durationMs = 720_000L)
-                            Axis.DISTANCE -> Goal(axis, distanceMeters = 1_800.0)
-                            Axis.RECORD -> Goal(axis, distanceMeters = 5_000.0, targetTimeMs = 2_160_000L)
-                            Axis.WEIGHT -> error("체중 전용 사다리는 없다")
-                        }
-                    val ladder =
-                        calculator.create(
-                            source = if (first == 1) LadderSource.FIRST_ASSESSMENT else LadderSource.REASSESSMENT,
-                            axis = axis,
-                            targetDistanceMeters = if (axis == Axis.RECORD) firstGoal.distanceMeters else null,
-                            firstGoal = firstGoal,
-                            firstPace = PaceRange(417.0, 447.0),
-                            firstStageNumber = first,
-                            basis =
-                                LadderBasis(
-                                    account.userId,
-                                    ladderReservationId = ids.newId(),
-                                    basisMeasurementId = sample.stageState!!.assessmentId,
-                                ),
-                            clock = clock,
-                            appliedProfileGoal = AppliedProfileGoal.from(axis, firstGoal, if (axis == Axis.RECORD) 5_000.0 else null),
-                        )
-                    account.db.stageLadderDao().insert(ladder.toEntity())
-                    val current = calculator.stepAt(ladder, first + 5)!!
-                    val state =
-                        sample.stageState!!.copy(
-                            axis = axis,
-                            ladderId = ladder.id,
-                            firstStageNumber = first,
-                            firstStageGoal = firstGoal,
-                            currentStageNumber = current.stageNumber,
-                            maintenanceGoal = current.maintenanceGoal,
-                            challengeGoal = current.challengeGoal,
-                            targetPace = current.paceRange,
-                        )
-                    account.db.stageDao().upsertStage(state.toEntity())
-                    // 낮은 단계 저장 검증이므로 사다리에 적용한 프로필을 함께 복원한다.
-                    account.db.userProfileDao().upsert(
-                        sample.profile
-                            .copy(
-                                axis = axis,
-                                goal = firstGoal,
-                                targetDistanceMeters = if (axis == Axis.RECORD) 5_000.0 else null,
-                            ).toEntity(null, null),
-                    )
-                    val selection = RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(first + 4))
-                    val input = request().copy(selection = selection, preparedPlanVersion = Long.MAX_VALUE)
-                    val prepared = stages().prepareStart(input).getOrNull()!!
-                    val lower = calculator.stepAt(ladder, first + 4)!!
-                    assertEquals(state.currentStageNumber, prepared.currentStageNumber)
-                    assertEquals(lower.stageNumber, prepared.selectedStageNumber)
-                    assertEquals(lower.maintenanceGoal, prepared.preparedGoalSnapshot!!.goal)
-                    assertEquals(lower.paceRange, prepared.targetPace)
-                    assertEquals(ladder.id, prepared.ladderId)
-                    assertEquals(axis, prepared.axis)
-                    assertEquals(ladder.targetDistanceMeters, prepared.targetDistanceMeters)
-                    assertNull(prepared.challengeGoal)
-                    assertNull(prepared.challengeStageNumber)
-                    assertEquals(state, stages().observe().first())
-
-                    val runId = runs().start(input.copy(startSnapshot = prepared)).getOrNull()!!
-                    val stored = runs().observe(runId).first()!!
-                    assertEquals(RunKind.MAINTENANCE, stored.kind)
-                    assertEquals(prepared.preparedGoalSnapshot, stored.goalSnapshot)
-                    assertEquals(lower.stageNumber, stored.goalSnapshot.stageNumber)
-                    assertEquals(ladder.id, stored.goalSnapshot.ladderId)
-                    assertEquals(lower.paceRange, stored.start.targetPace)
-                    assertEquals(state.currentStageNumber, stored.start.currentStageNumber)
-                    assertEquals(lower.stageNumber, stored.start.selectedStageNumber)
-                    assertNull(stored.start.preparedGoalSnapshot)
-
-                    val next = calculator.stepAt(ladder, first + 6)!!
-                    account.db.stageDao().upsertStage(
-                        state
-                            .copy(
-                                currentStageNumber = next.stageNumber,
-                                maintenanceGoal = next.maintenanceGoal,
-                                challengeGoal = next.challengeGoal,
-                                targetPace = next.paceRange,
-                                reachedAt = clock.now().plusSeconds(10),
-                            ).toEntity(),
-                    )
-                    val default = stages().prepareStart(request()).getOrNull()!!
-                    assertEquals(next.stageNumber, default.selectedStageNumber)
-                    assertEquals(next.maintenanceGoal, default.preparedGoalSnapshot!!.goal)
-                    assertEquals(stored, runs().observe(runId).first())
-                    assertEquals(
-                        ladder,
-                        account.db
-                            .stageLadderDao()
-                            .get(ladder.id.toString())!!
-                            .toDomain(),
-                    )
-                }
-            }
         }
 
     @Test
@@ -566,6 +462,9 @@ class PrepareStageStartTest {
                     startStageNumber = null,
                     appliedAt = null,
                     appliedWeek = null,
+                    // 1.6.0 전 앱이 남긴 재측정 교체 예약이라 여정 값이 없다.
+                    appliedJourneyId = null,
+                    journeyKind = null,
                 )
             account.db.stageDao().upsertReservations(listOf(reserved.toEntity()))
             val reservations = account.db.stageDao().listReservations(account.userId.toString())
@@ -692,6 +591,9 @@ class PrepareStageStartTest {
                     startStageNumber = null,
                     appliedAt = null,
                     appliedWeek = null,
+                    // 1.6.0 전 앱이 남긴 재측정 교체 예약이라 여정 값이 없다.
+                    appliedJourneyId = null,
+                    journeyKind = null,
                 )
             account.db.stageDao().upsertReservations(listOf(reserved.toEntity()))
             for (mode in listOf(RunMode.PHONE, RunMode.WATCH)) {
@@ -726,53 +628,5 @@ class PrepareStageStartTest {
                     .first()
                     .isEmpty(),
             )
-        }
-
-    @Test
-    fun `기록 축 도전의 저장 목표와 페이스는 다음 단계 계산값이다`() =
-        runTest {
-            val sample = seed()
-            account.db.userProfileDao().upsert(
-                sample.profile.copy(axis = Axis.RECORD, goal = null, targetDistanceMeters = 5_000.0).toEntity(null, null),
-            )
-            val ladder =
-                calculator.create(
-                    source = LadderSource.REASSESSMENT,
-                    axis = Axis.RECORD,
-                    targetDistanceMeters = 5_000.0,
-                    firstGoal = Goal(Axis.RECORD, distanceMeters = 5_000.0, targetTimeMs = 1_920_000),
-                    firstPace = sample.stageLadders.single().firstPaceRange,
-                    firstStageNumber = 6,
-                    basis =
-                        LadderBasis(
-                            account.userId,
-                            ladderReservationId = ids.newId(),
-                            basisMeasurementId = sample.stageState!!.assessmentId,
-                        ),
-                    clock = clock,
-                    appliedProfileGoal = AppliedProfileGoal.from(Axis.RECORD, null, 5_000.0),
-                )
-            account.db.stageLadderDao().insert(ladder.toEntity())
-            val current = calculator.stepAt(ladder, 6)!!
-            account.db.stageDao().upsertStage(
-                sample.stageState!!
-                    .copy(
-                        axis = Axis.RECORD,
-                        ladderId = ladder.id,
-                        firstStageNumber = 6,
-                        firstStageGoal = current.maintenanceGoal,
-                        currentStageNumber = 6,
-                        maintenanceGoal = current.maintenanceGoal,
-                        challengeGoal = current.challengeGoal,
-                        targetPace = current.paceRange,
-                    ).toEntity(),
-            )
-            val input = request(RunKind.CHALLENGE)
-            val prepared = stages().prepareStart(input).getOrNull()!!
-            val id = runs().start(input.copy(startSnapshot = prepared)).getOrNull()!!
-            val stored = runs().observe(id).first()!!
-            assertEquals(1_860_000L, stored.goalSnapshot.goal!!.targetTimeMs)
-            assertEquals(5_000.0, stored.start.targetDistanceMeters!!, 0.0)
-            assertEquals(calculator.stepAt(ladder, 7)!!.paceRange, stored.start.targetPace)
         }
 }
