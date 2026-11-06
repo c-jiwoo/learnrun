@@ -16,7 +16,7 @@ public final class StageRegressionFixtures {
 
   public static LadderReservation awaiting(UUID measurement, LadderBoundary boundary) {
     return FoundationSamples.awaiting(measurement, boundary)
-        .withRecommendedFirstGoal(FoundationSamples.RECORD_GOAL.withTargetTimeMs(1_950_000L));
+        .withRecommendedFirstGoal(FoundationSamples.FIRST_GOAL);
   }
 
   public static StageLadderCreate seedLadder(

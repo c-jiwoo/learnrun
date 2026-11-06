@@ -93,6 +93,17 @@ internal class SampleTrack private constructor(
     fun wall(movingMs: Long): Instant =
         spec.startedAt.plusMillis(movingMs + spec.gaps.filter { it.atMovingMs < movingMs }.sumOf { it.durationMs })
 
+    /** 비이동 구간에서 끊은 연속 이동 구간들(이동 시간 기준 시작..끝). 일시정지·멈춤·앱 공백 모두 연속을 끊는다. */
+    fun continuousStretches(): List<LongRange> {
+        val cuts =
+            spec.gaps
+                .map { it.atMovingMs }
+                .filter { it in 1 until movingMs }
+                .distinct()
+                .sorted()
+        return (listOf(0L) + cuts).zip(cuts + movingMs).map { (from, to) -> from..to }
+    }
+
     private fun gapStart(gap: TimelineGap): Instant = wall(gap.atMovingMs)
 
     private fun build(random: Random): Tracking {
@@ -236,6 +247,9 @@ internal fun splitPaceCv(gapSplits: List<Split>): Double? {
 }
 
 internal fun round1(value: Double): Double = Math.round(value * 10) / 10.0
+
+// 실제 값보다 커지지 않게 소수 첫째 자리에서 내린다.
+internal fun floor1(value: Double): Double = floor(value * 10) / 10.0
 
 internal fun round2(value: Double): Double = Math.round(value * 100) / 100.0
 

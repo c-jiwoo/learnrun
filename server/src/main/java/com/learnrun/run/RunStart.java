@@ -10,6 +10,9 @@ import java.util.UUID;
 import lombok.With;
 import org.springframework.lang.Nullable;
 
+/**
+ * @param stageRuleVersion 1.6.0 시작 당시 004 스테이지 규칙 버전. 1.6.0 전 run은 null이고 키가 없어도 된다.
+ */
 @With
 public record RunStart(
     RunKind kind,
@@ -32,4 +35,5 @@ public record RunStart(
     @Nullable PhonePosition phonePosition,
     @Nullable CheckIn checkIn,
     @Nullable UUID aiConsentId,
-    @Nullable UUID trainingConsentId) {}
+    @Nullable UUID trainingConsentId,
+    @Nullable String stageRuleVersion) {}

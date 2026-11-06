@@ -41,6 +41,10 @@ ALTER TABLE stage_states
     ADD COLUMN journey_kind text CHECK (journey_kind IN ('EXTEND', 'REDUCE', 'HOLD')),
     ADD CONSTRAINT stage_states_journey_check CHECK ((journey_id IS NULL) = (journey_kind IS NULL));
 
+-- 측정 당시 004 스테이지 규칙 버전(T240). 1.6.0 전 측정은 null이다. run 시작 쪽 값은 runs.start_snapshot JSONB에 있다.
+ALTER TABLE measurement_results
+    ADD COLUMN stage_rule_version text CHECK (char_length(btrim(stage_rule_version)) > 0);
+
 -- 측정으로 여정을 만든 확인. 1.6.0 전 예약은 둘 다 null이다.
 ALTER TABLE ladder_reservations
     ADD COLUMN applied_journey_id uuid,
