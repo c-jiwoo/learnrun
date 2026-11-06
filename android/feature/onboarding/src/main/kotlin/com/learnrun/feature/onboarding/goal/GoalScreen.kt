@@ -411,7 +411,7 @@ private fun GoalInputs(
 private fun GoalError(state: GoalUiState) {
     state.violations.firstOrNull()?.let {
         Text(
-            text = stringResource(errorText(it.code)),
+            text = stringResource(errorText(it.code, state.targetTimeTooSlow())),
             color = LearnRunTheme.colors.cautionText,
             style = LearnRunTheme.typography.bodySmall,
             modifier = Modifier.testTag(GoalTestTags.ERROR),
@@ -600,17 +600,25 @@ private fun Axis.zone(): Int =
     }
 
 @StringRes
-private fun errorText(code: String): Int =
+private fun errorText(
+    code: String,
+    targetTimeTooSlow: Boolean,
+): Int =
     when (code) {
         GoalValidationCode.DURATION_OUT_OF_RANGE -> R.string.onboarding_goal_error_duration_range
         GoalValidationCode.DURATION_STEP_MISMATCH -> R.string.onboarding_goal_error_duration_step
         GoalValidationCode.DISTANCE_OUT_OF_RANGE -> R.string.onboarding_goal_error_distance_range
         GoalValidationCode.DISTANCE_STEP_MISMATCH -> R.string.onboarding_goal_error_distance_step
         GoalValidationCode.TARGET_DISTANCE_REQUIRED -> R.string.onboarding_goal_error_target_distance
-        GoalValidationCode.TARGET_TIME_OUT_OF_RANGE -> R.string.onboarding_goal_error_target_time
+        GoalValidationCode.TARGET_TIME_OUT_OF_RANGE -> targetTimeErrorText(targetTimeTooSlow)
         GoalChangePlanner.GOAL_REQUIRED_WITH_STAGE -> R.string.settings_goal_error_goal_required
         else -> R.string.onboarding_save_failed
     }
+
+/** 목표 기록 위반 문구. 1km당 상한보다 느리면 상한 안내, 아니면 세계 기록 안내다(FR-008, AS7). 설정 화면도 같이 쓴다. */
+@StringRes
+internal fun targetTimeErrorText(tooSlow: Boolean): Int =
+    if (tooSlow) R.string.onboarding_goal_error_target_time_too_slow else R.string.onboarding_goal_error_target_time_world_record
 
 @Preview(name = "목표 · 시간 고름", widthDp = 390, heightDp = 1000)
 @Composable
