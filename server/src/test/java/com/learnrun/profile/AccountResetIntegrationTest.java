@@ -104,6 +104,8 @@ class AccountResetIntegrationTest extends EmbeddedPostgresSpringTest {
         0, jdbc.queryForObject("SELECT count(*) FROM training.training_records", Integer.class));
     assertEquals(
         0, jdbc.queryForObject("SELECT count(*) FROM feedback_review_items", Integer.class));
+    assertEquals(
+        0, jdbc.queryForObject("SELECT count(*) FROM weekly_report_review_links", Integer.class));
 
     // 계정·닉네임·나이 확인·계정 확인값은 그대로이고 초기화 시각만 더해진다.
     Map<String, Object> userAfter = userRow(owner);
@@ -142,6 +144,8 @@ class AccountResetIntegrationTest extends EmbeddedPostgresSpringTest {
       assertNull(profile.get(column), column);
     }
     assertEquals(0L, ((Number) profile.get("revision")).longValue());
+    // 018 주간 리포트 알림은 가입 때 기본값(켜짐)으로 돌아간다(018 FR-035).
+    assertEquals(true, profile.get("weekly_report_notification_receive"));
 
     // 요청한 기기는 그대로 쓰고 다른 기기는 다시 로그인해야 한다.
     assertEquals(200, profile(access).getResponse().getStatus());
@@ -311,7 +315,7 @@ class AccountResetIntegrationTest extends EmbeddedPostgresSpringTest {
         at,
         at);
     jdbc.update(
-        "UPDATE user_profiles SET experience = 'NEW', axis = 'DURATION', weekly_frequency = 3, current_weight_kg = 60, birth_year = 1990, revision = 4 WHERE user_id = ?",
+        "UPDATE user_profiles SET experience = 'NEW', axis = 'DURATION', weekly_frequency = 3, current_weight_kg = 60, birth_year = 1990, weekly_report_notification_receive = false, revision = 4 WHERE user_id = ?",
         owner);
 
     // 측정·스테이지
@@ -442,7 +446,8 @@ class AccountResetIntegrationTest extends EmbeddedPostgresSpringTest {
         item,
         request);
 
-    // 018 주간 리포트와 그 요청
+    // 018 주간 리포트와 그 요청, 그 요청에서 뽑은 품질 점검 표본
+    UUID weeklyRequest = UUID.randomUUID();
     jdbc.update(
         """
         INSERT INTO weekly_reports (user_id, week_start, zone_id, summary, picks, included_run_ids,
@@ -462,11 +467,20 @@ class AccountResetIntegrationTest extends EmbeddedPostgresSpringTest {
             deadline_at, provider_name)
         VALUES (?, ?, DATE '2026-10-19', 0, 'NO_CONSENT', 'p1', 'i1', 'v1', 'c1', ?, ?, ?, 'fake')
         """,
-        UUID.randomUUID(),
+        weeklyRequest,
         owner,
         at,
         at,
         at);
+    UUID weeklyItem = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO feedback_review_items (id, sample_id, kind, sentences, prompt_version, validator_version) VALUES (?, ?, 'WEEKLY_REPORT', '[]'::jsonb, 'p1', 'v1')",
+        weeklyItem,
+        sample);
+    jdbc.update(
+        "INSERT INTO weekly_report_review_links (review_item_id, request_id) VALUES (?, ?)",
+        weeklyItem,
+        weeklyRequest);
 
     // 012 XP·연속 기록·알림
     jdbc.update(
