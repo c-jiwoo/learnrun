@@ -157,7 +157,6 @@ class PreRunStartFlowTest {
             )
             assertEquals("CHECK_IN_EXPIRED", (vm.state.value!!.error as? DomainError.Validation)?.code)
             assertTrue(oldId != repository.value!!.draftId)
-            vm.confirmCheckIn()
             runCurrent()
             assertFalse(vm.enabled())
             vm.checkIn()
@@ -557,8 +556,6 @@ class PreRunStartFlowTest {
             vm.start()
             runCurrent()
             assertTrue(controller.startRequests.isEmpty())
-            // 안내가 떠 있는 동안 "다음"을 눌러도 안내를 건너뛰지 않는다.
-            vm.confirmCheckIn()
             runCurrent()
             assertTrue(vm.painNotice.value)
             assertFalse(vm.enabled())
@@ -573,9 +570,9 @@ class PreRunStartFlowTest {
             runCurrent()
             assertFalse(vm.painNotice.value)
             assertTrue(vm.enabled())
-            vm.confirmCheckIn()
             runCurrent()
-            assertEquals(advance + 1, vm.checkInAdvance.value)
+            // "다음" 버튼이 없으므로(2026-11-06) 통증 안내가 뜬 초안은 부위를 골라도 화면을 넘기지 않는다.
+            assertEquals(advance, vm.checkInAdvance.value)
         }
 
     @Test

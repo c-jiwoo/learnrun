@@ -141,7 +141,6 @@ class PreRunStartNavigationTest {
         composeRule.runOnUiThread { nav.navigate(LearnRunRoutes.STAGE_RUN_START) }
         composeRule.onNodeWithTag("checkin_pain_no").performScrollTo().performClick()
         composeRule.onNodeWithTag("checkin_fatigue_2").performScrollTo().performClick()
-        composeRule.onNodeWithTag("checkin_confirm").performScrollTo().performClick()
         if (watchOnly || (gps.value == GpsStatus.READY && phonePosition != null)) {
             composeRule.onNodeWithText(if (watchOnly) "워치로 보내기" else "러닝 시작").assertIsEnabled()
         }

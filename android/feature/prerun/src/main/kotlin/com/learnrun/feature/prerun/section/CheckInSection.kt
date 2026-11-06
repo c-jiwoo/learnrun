@@ -26,14 +26,13 @@ import com.learnrun.core.domain.prerun.model.PreRunCheckIn
 import com.learnrun.feature.prerun.R
 import com.learnrun.core.designsystem.R as DesignR
 
-/** 통증과 피로도는 필수이고 통증 부위는 선택이다. 안내 시점과 저장은 ViewModel이 결정한다. */
+/** 통증과 피로도는 필수이고 통증 부위는 선택이다. 두 답을 모두 고르면 ViewModel이 바로 확인하므로 "다음" 버튼은 없다(2026-11-06). */
 @Composable
 fun CheckInSection(
     value: PreRunCheckIn,
     onPain: (Boolean) -> Unit,
     onArea: (PainArea) -> Unit,
     onFatigue: (Int) -> Unit,
-    onConfirm: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = LearnRunTheme.colors
@@ -57,13 +56,6 @@ fun CheckInSection(
                     Text(stringResource(R.string.start_answered), style = LearnRunTheme.typography.micro, color = colors.successText)
                 }
             }
-            // 두 답을 모두 고르면 ViewModel이 자동으로 확인한다. "다음"은 같은 확인을 다시 부르고 달리기 방식으로 넘긴다.
-            // 필수 응답 검증은 ViewModel이 한다(FR-006).
-            TitleLink(
-                stringResource(R.string.start_check_in_next),
-                onConfirm,
-                Modifier.padding(start = spacing.sm).testTag("checkin_confirm"),
-            )
         }
         FieldLabel(stringResource(R.string.start_pain_question), Modifier.padding(top = spacing.md))
         LearnRunSegmented(

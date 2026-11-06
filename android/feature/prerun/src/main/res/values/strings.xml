@@ -23,7 +23,6 @@
     <string name="start_fatigue">피로도</string>
     <string name="start_fatigue_low">가뿐해요</string>
     <string name="start_fatigue_high">많이 지쳤어요</string>
-    <string name="start_check_in_next">다음</string>
     <string name="start_position">휴대폰 위치</string>
     <string name="start_method_change">바꾸기</string>
     <string name="start_method_collapse">접기</string>
