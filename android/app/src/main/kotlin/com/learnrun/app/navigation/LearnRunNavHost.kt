@@ -183,8 +183,12 @@ import com.learnrun.feature.stage.home.StageHomeLoadState
 import com.learnrun.feature.stage.home.StageHomeLoadStatus
 import com.learnrun.feature.stage.home.StageHomeScreen
 import com.learnrun.feature.stage.home.StageHomeViewModel
+import com.learnrun.feature.stage.nextgoal.NextGoalRoute
+import com.learnrun.feature.stage.nextgoal.NextGoalViewModel
 import com.learnrun.feature.stage.selection.RunSelectionPanel
 import com.learnrun.feature.stage.usecase.MarkLowerStageSuggested
+import com.learnrun.feature.stage.usecase.PreviewNextJourney
+import com.learnrun.feature.stage.usecase.StartNextJourney
 import com.learnrun.feature.tracking.settings.VoiceGuidanceSettings
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -225,6 +229,14 @@ object LearnRunRoutes {
     private const val STAGE_RUN_START_PATH = "run-start/stage"
     const val STAGE_RUN_START = "$STAGE_RUN_START_PATH?$STAGE_RUN_CHALLENGE={$STAGE_RUN_CHALLENGE}&$STAGE_RUN_LOWER={$STAGE_RUN_LOWER}"
     const val FIRST_ASSESSMENT_START = "run-start/assessment/first"
+
+    // 004 다음 목표 정하기(FR-039·FR-040). measurementId는 긴 휴식 뒤 003 실력 재기로 다시 잰 측정이다.
+    const val NEXT_GOAL_MEASUREMENT = "measurementId"
+    private const val NEXT_GOAL_PATH = "stage/next-goal"
+    const val NEXT_GOAL = "$NEXT_GOAL_PATH?$NEXT_GOAL_MEASUREMENT={$NEXT_GOAL_MEASUREMENT}"
+
+    fun nextGoal(measurementId: Id? = null): String = measurementId?.let { "$NEXT_GOAL_PATH?$NEXT_GOAL_MEASUREMENT=$it" } ?: NEXT_GOAL_PATH
+
     const val REASSESSMENT_START = "run-start/assessment/reassessment"
 
     fun stageRunStart(
@@ -266,6 +278,7 @@ object LearnRunRoutes {
             STAGE_RUN_START,
             FIRST_ASSESSMENT_START,
             REASSESSMENT_START,
+            NEXT_GOAL,
             RUN,
             AssessmentRoutes.RESULT,
         )
@@ -302,6 +315,7 @@ object NavigationTestTags {
     const val RECORDS_HOME = "records_home"
     const val FRIENDS_HOME = "friends_home"
     const val PLACEHOLDER = "destination_placeholder"
+    const val NEXT_GOAL = "next_goal_route"
 
     fun tab(destination: TopLevelDestination) = "bottom_tab_${destination.name}"
 }
@@ -379,6 +393,8 @@ fun LearnRunNavHost(
     openPreRunSignal: Int = 0,
     todayRunPlanReader: TodayRunPlanReader? = null,
     markLowerStageSuggested: MarkLowerStageSuggested? = null,
+    previewNextJourney: PreviewNextJourney? = null,
+    startNextJourney: StartNextJourney? = null,
     stageAccountId: Id? = null,
     profiles: ProfileRepository? = null,
     preRunDrafts: PreRunDraftRepository? = null,
@@ -608,6 +624,7 @@ fun LearnRunNavHost(
                                 },
                                 onStartRun = { lower -> navController.navigate(LearnRunRoutes.stageRunStart(lowerStage = lower)) },
                                 onStartChallenge = { navController.navigate(LearnRunRoutes.stageRunStart(it)) },
+                                onSetNextGoal = { navController.navigate(LearnRunRoutes.nextGoal()) },
                                 isHomeVisible = signedIn && currentRoute == LearnRunRoutes.STAGE,
                                 onLowerStageSuggestionShown = { stageViewModel?.onLowerStageSuggestionShown(it) },
                                 modifier = Modifier.testTag(NavigationTestTags.STAGE_HOME),
@@ -1025,10 +1042,46 @@ fun LearnRunNavHost(
                             },
                             onBack = { navController.popBackOrStage() },
                             onHome = { navController.goStageHome() },
-                            onSetNextGoal = { navController.navigate(AssessmentRoutes.REASSESS) },
+                            onSetNextGoal = { navController.navigate(LearnRunRoutes.nextGoal()) },
                             modifier = Modifier.testTag("run_start_stage"),
                         )
                     }
+                }
+            }
+            composable(
+                LearnRunRoutes.NEXT_GOAL,
+                arguments =
+                    listOf(
+                        navArgument(LearnRunRoutes.NEXT_GOAL_MEASUREMENT) {
+                            type = NavType.StringType
+                            nullable = true
+                            defaultValue = null
+                        },
+                    ),
+            ) { entry ->
+                val measurementId =
+                    entry.arguments
+                        ?.getString(LearnRunRoutes.NEXT_GOAL_MEASUREMENT)
+                        ?.let { Id.parse(it).getOrNull() }
+                val preview = previewNextJourney
+                val start = startNextJourney
+                if (preview != null && start != null) {
+                    val nextGoalViewModel =
+                        viewModel(key = "next-goal-$stageAccountId-$measurementId") {
+                            NextGoalViewModel(preview, start, planReader, measurementId)
+                        }
+                    NextGoalRoute(
+                        viewModel = nextGoalViewModel,
+                        onBack = { navController.popBackOrStage() },
+                        onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
+                        onStarted = { navController.goStageHome() },
+                        modifier = Modifier.testTag(NavigationTestTags.NEXT_GOAL),
+                    )
+                } else {
+                    DestinationPlaceholder(
+                        title = stringResource(com.learnrun.feature.stage.R.string.next_goal_title),
+                        tag = NavigationTestTags.NEXT_GOAL,
+                    )
                 }
             }
             composable(LearnRunRoutes.FIRST_ASSESSMENT_START) {
@@ -1057,7 +1110,7 @@ fun LearnRunNavHost(
                     },
                     onBack = { navController.popBackOrStage() },
                     onHome = { navController.goStageHome() },
-                    onSetNextGoal = { navController.navigate(AssessmentRoutes.REASSESS) },
+                    onSetNextGoal = { navController.navigate(LearnRunRoutes.nextGoal()) },
                     modifier = Modifier.testTag("run_start_assessment_first"),
                 )
             }
@@ -1087,7 +1140,7 @@ fun LearnRunNavHost(
                     },
                     onBack = { navController.popBackOrStage() },
                     onHome = { navController.goStageHome() },
-                    onSetNextGoal = { navController.navigate(AssessmentRoutes.REASSESS) },
+                    onSetNextGoal = { navController.navigate(LearnRunRoutes.nextGoal()) },
                     modifier = Modifier.testTag("run_start_assessment_reassessment"),
                 )
             }

@@ -255,7 +255,7 @@ class StageHomeNavigationTest {
     }
 
     @Test
-    fun `여정 마지막 단계의 다음 목표 정하기 버튼이 보이고 누르면 화면을 옮긴다`() {
+    fun `여정 마지막 단계의 다음 목표 정하기는 다음 목표 화면으로 가고 뒤로 오면 준비 화면이 남는다`() {
         show(FakeTodayRunPlanReader(maximumStagePlan()))
         composeRule.onNodeWithTag("stage_current_stage").assertTextContains("60", substring = true)
         openSheet("stage_node_current")
@@ -266,10 +266,20 @@ class StageHomeNavigationTest {
         composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_next_goal").performScrollTo().performClick()
 
-        composeRule.onNodeWithTag("run_start_assessment_reassessment").assertIsDisplayed()
-        composeRule.runOnIdle { assertEquals(LearnRunRoutes.REASSESSMENT_START, navController.currentDestination?.route) }
+        composeRule.onNodeWithTag(NavigationTestTags.NEXT_GOAL).assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals(LearnRunRoutes.NEXT_GOAL, navController.currentDestination?.route) }
         composeRule.runOnUiThread { navController.popBackStack() }
         composeRule.onNodeWithTag("stage_selection_next_goal").assertIsDisplayed()
+    }
+
+    // T157: 홈 안내 카드의 다음 목표 정하기도 같은 화면으로 간다(FR-039).
+    @Test
+    fun `홈 안내 카드의 다음 목표 정하기는 다음 목표 화면을 연다`() {
+        show(FakeTodayRunPlanReader(maximumStagePlan()))
+        composeRule.onNodeWithTag("stage_home_next_goal").performScrollTo().performClick()
+
+        composeRule.onNodeWithTag(NavigationTestTags.NEXT_GOAL).assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals(LearnRunRoutes.NEXT_GOAL, navController.currentDestination?.route) }
     }
 
     @Test
