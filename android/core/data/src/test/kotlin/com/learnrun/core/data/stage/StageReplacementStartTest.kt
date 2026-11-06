@@ -632,7 +632,7 @@ class StageReplacementStartTest {
     @Test
     fun `RECORD의 raw null 목표는 거리만 있는 예약 목표와 같아서 교체하지 않는다`() =
         runTest {
-            val sample = seed(SampleScenario.STAGE_RECORD_PENDING)
+            val sample = seed(SampleScenario.STAGE_REDUCE_PENDING)
             val profile = sample.profile.copy(goal = null)
             account.db.userProfileDao().upsert(profile.toEntity(7, clock.now()))
             val reservation =
