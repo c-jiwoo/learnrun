@@ -78,8 +78,8 @@ data class HeartRateSample(
         }
 }
 
+/** 일시정지 종류. 자동 일시정지(AUTO)는 2026-11-06에 뺐고, 저장돼 있던 AUTO는 MANUAL로 바꿨다. */
 enum class PauseKind {
-    AUTO,
     MANUAL,
 }
 

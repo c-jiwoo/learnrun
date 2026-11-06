@@ -55,9 +55,10 @@ public class RunPayloadValidator {
   public static final int MAX_ITEMS = 100;
   public static final int MAX_ELEVATION_POINTS = 4000;
 
-  /** 1.1.0에서 더한 영역별 최상위 필드. 1.0.0 payload에는 없다. */
-  public static final Set<String> START_1_1_0 = Set.of("autoPause");
-
+  /**
+   * 1.1.0에서 더한 영역별 최상위 필드. 1.0.0 payload에는 없다. start 영역의 1.1.0 필드(autoPause)는 자동 일시정지
+   * 제거(2026-11-06)로 없어져 start는 1.0.0과 같다.
+   */
   public static final Set<String> TRACKING_1_1_0 =
       Set.of(
           "segments",
@@ -66,17 +67,21 @@ public class RunPayloadValidator {
           "cadenceValid",
           "trackingRuleVersion",
           "fatigueEvaluation");
+
   public static final Set<String> REPORT_1_1_0 =
       Set.of("splitPaceCv", "improvement", "gapSource", "elevationProfile");
 
   /** run record에서 키가 빠져도 되는 선택 필드. 나머지는 null 허용이어도 키가 있어야 한다. */
   private static final Map<Class<?>, Set<String>> OPTIONAL_FIELDS =
       Map.of(
-          RunStart.class, START_1_1_0,
-          CheckIn.class, Set.of("painAreas"),
-          Tracking.class, TRACKING_1_1_0,
-          Report.class, REPORT_1_1_0,
-          CadenceSample.class, Set.of("estimated"));
+          CheckIn.class,
+          Set.of("painAreas"),
+          Tracking.class,
+          TRACKING_1_1_0,
+          Report.class,
+          REPORT_1_1_0,
+          CadenceSample.class,
+          Set.of("estimated"));
 
   private static final RecordComponent[] TRACKING_PROPERTIES = Tracking.class.getRecordComponents();
 

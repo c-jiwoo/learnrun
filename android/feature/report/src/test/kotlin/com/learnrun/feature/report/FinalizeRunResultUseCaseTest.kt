@@ -43,7 +43,6 @@ import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.fixtures.report.FakeElevationRepository
 import com.learnrun.core.fixtures.report.ReportGoldenSamples
 import com.learnrun.core.fixtures.report.ReportStarts
-import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.usecase.FinalizeOutcome
 import com.learnrun.feature.report.usecase.FinalizeRunResultUseCase
 import com.learnrun.feature.report.usecase.StageJudgementRequest
@@ -189,7 +188,7 @@ class FinalizeRunResultUseCaseTest {
             val run = saveRun()
             elevation.behavior = FakeElevationRepository.Behavior.Slope(baseMeters = 30.0, grade = 0.02)
 
-            val outcome = useCase()(runId, ReportEntry.FINISH)
+            val outcome = useCase()(runId)
 
             assertInstanceOf(FinalizeOutcome.Finalized::class.java, outcome)
             // 휴대폰 기록은 013 수신 확인을 건너뛴다.
@@ -212,7 +211,7 @@ class FinalizeRunResultUseCaseTest {
             saveRun()
             elevation.behavior = FakeElevationRepository.Behavior.Fixed(50.0)
 
-            val outcome = useCase()(runId, ReportEntry.FINISH) as FinalizeOutcome.Finalized
+            val outcome = useCase()(runId) as FinalizeOutcome.Finalized
 
             val (written, detail) = writes.single()
             val report = written.report
@@ -244,7 +243,7 @@ class FinalizeRunResultUseCaseTest {
                     },
                 )
 
-            useCase(engine = engine)(runId, ReportEntry.FINISH)
+            useCase(engine = engine)(runId)
 
             assertEquals(listOf<FatigueEvaluation?>(fatigueEvaluation), seen)
         }
@@ -255,7 +254,7 @@ class FinalizeRunResultUseCaseTest {
             val run = saveRun()
             elevation.behavior = FakeElevationRepository.Behavior.Unavailable
 
-            useCase()(runId, ReportEntry.FINISH)
+            useCase()(runId)
 
             val gap = runs.supplements.filterIsInstance<TrackingSupplement.Gap>().single()
             assertEquals(GapSource.DEVICE, gap.gapSource)
@@ -274,7 +273,7 @@ class FinalizeRunResultUseCaseTest {
                     FakeElevationRepository.Behavior.Fixed(50.0),
                 )
 
-            useCase()(runId, ReportEntry.FINISH)
+            useCase()(runId)
 
             assertEquals(
                 GapSource.DEVICE,
@@ -291,7 +290,7 @@ class FinalizeRunResultUseCaseTest {
             saveRun(tracking = ReportGoldenSamples.noDemTrack(deviceAltitude = false))
             elevation.behavior = FakeElevationRepository.Behavior.Unavailable
 
-            useCase()(runId, ReportEntry.FINISH)
+            useCase()(runId)
 
             val gap = runs.supplements.filterIsInstance<TrackingSupplement.Gap>().single()
             assertEquals(GapSource.NONE, gap.gapSource)
@@ -304,7 +303,7 @@ class FinalizeRunResultUseCaseTest {
             saveRun(mode = RunMode.WATCH)
             receiptComplete = false
 
-            val outcome = useCase()(runId, ReportEntry.NOTIFICATION)
+            val outcome = useCase()(runId)
 
             assertEquals(FinalizeOutcome.AwaitingWatchData, outcome)
             assertEquals(listOf("receipt", "judgement"), calls)
@@ -320,7 +319,7 @@ class FinalizeRunResultUseCaseTest {
         runTest {
             saveRun(mode = RunMode.WATCH)
 
-            val outcome = useCase()(runId, ReportEntry.NOTIFICATION)
+            val outcome = useCase()(runId)
 
             assertInstanceOf(FinalizeOutcome.Finalized::class.java, outcome)
             assertEquals(listOf("receipt", "elevation", "gap", "fatigue", "report", "judgement"), calls)
@@ -332,7 +331,7 @@ class FinalizeRunResultUseCaseTest {
             saveRun()
             receiptComplete = false
 
-            val outcome = useCase()(runId, ReportEntry.FINISH)
+            val outcome = useCase()(runId)
 
             assertInstanceOf(FinalizeOutcome.Finalized::class.java, outcome)
             assertTrue("receipt" !in calls)
@@ -342,31 +341,19 @@ class FinalizeRunResultUseCaseTest {
     fun `재열람에서는 실행하지 않고 DEM도 다시 조회하지 않는다`() =
         runTest {
             saveRun()
-            useCase()(runId, ReportEntry.FINISH)
+            useCase()(runId)
             val firstReport = stored().report
             calls.clear()
             val requestsBefore = elevation.requests.size
 
-            assertEquals(FinalizeOutcome.AlreadyFinalized, useCase()(runId, ReportEntry.FINISH))
-            assertEquals(FinalizeOutcome.Reopened, useCase()(runId, ReportEntry.RECORDS))
+            assertEquals(FinalizeOutcome.AlreadyFinalized, useCase()(runId))
+            assertEquals(FinalizeOutcome.AlreadyFinalized, useCase()(runId))
 
             assertTrue(calls.isEmpty())
             assertEquals(requestsBefore, elevation.requests.size)
             assertEquals(1, fatigueFinishes)
             assertEquals(1, runs.supplements.filterIsInstance<TrackingSupplement.Gap>().size)
             assertEquals(firstReport, stored().report)
-        }
-
-    @Test
-    fun `기록 목록에서 연 결과도 report가 없으면 종료 처리를 한다`() =
-        runTest {
-            saveRun()
-
-            val outcome = useCase()(runId, ReportEntry.RECORDS)
-
-            assertInstanceOf(FinalizeOutcome.Finalized::class.java, outcome)
-            assertEquals(listOf("elevation", "gap", "fatigue", "report", "judgement"), calls)
-            assertNotNull(stored().report)
         }
 
     @Test
@@ -379,7 +366,7 @@ class FinalizeRunResultUseCaseTest {
             // 이번에는 DEM이 된다. 그래도 다시 조회하지 않는다.
             elevation.behavior = FakeElevationRepository.Behavior.Slope(baseMeters = 30.0, grade = 0.02)
 
-            val outcome = useCase()(runId, ReportEntry.FINISH) as FinalizeOutcome.Finalized
+            val outcome = useCase()(runId) as FinalizeOutcome.Finalized
 
             assertTrue(elevation.requests.isEmpty())
             assertTrue(runs.supplements.isEmpty())
@@ -413,7 +400,7 @@ class FinalizeRunResultUseCaseTest {
             storedGapSource = GapSource.DEM
             elevation.behavior = FakeElevationRepository.Behavior.Unavailable
 
-            val outcome = useCase()(runId, ReportEntry.FINISH) as FinalizeOutcome.Finalized
+            val outcome = useCase()(runId) as FinalizeOutcome.Finalized
 
             assertTrue(elevation.requests.isEmpty())
             assertTrue(runs.supplements.isEmpty())
@@ -439,7 +426,7 @@ class FinalizeRunResultUseCaseTest {
                 )
 
             val outcome =
-                useCase(fatigue = fatigueOf(DomainResult.Failure(DomainError.Unavailable())), engine = engine)(runId, ReportEntry.FINISH)
+                useCase(fatigue = fatigueOf(DomainResult.Failure(DomainError.Unavailable())), engine = engine)(runId)
 
             assertInstanceOf(FinalizeOutcome.Finalized::class.java, outcome)
             assertNotNull(stored().report)
@@ -463,7 +450,7 @@ class FinalizeRunResultUseCaseTest {
                     rules = rules,
                 )
 
-            val outcome = failing(runId, ReportEntry.FINISH)
+            val outcome = failing(runId)
 
             assertEquals(FinalizeOutcome.Failed(DomainError.Unavailable()), outcome)
             assertTrue(judgementRequests.isEmpty())
@@ -474,13 +461,13 @@ class FinalizeRunResultUseCaseTest {
         runTest {
             assertEquals(
                 FinalizeOutcome.Failed(DomainError.Validation(ValidationCodes.REQUIRED, "runId")),
-                useCase()(runId, ReportEntry.FINISH),
+                useCase()(runId),
             )
 
             saveRun(tracking = Tracking.empty())
             assertEquals(
                 FinalizeOutcome.Failed(DomainError.Validation(ValidationCodes.NOT_ALLOWED, "tracking.endedAt")),
-                useCase()(runId, ReportEntry.FINISH),
+                useCase()(runId),
             )
             assertTrue(calls.isEmpty())
         }

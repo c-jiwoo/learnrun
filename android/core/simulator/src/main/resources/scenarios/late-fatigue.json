@@ -11,7 +11,7 @@
       "fatigue": "fatigue-1.2.0",
       "tracking": "tracking-2"
     },
-    "initialDataHash": "be6762e6f583e45e1a4942eee05bdb3352034467646c87443108fd921540e895"
+    "initialDataHash": "ae97abb12a825be81b27978c0f3441165536af8083c38bfaae586c55db5d636a"
   },
   "initialData": {
     "profile": {
@@ -40,7 +40,6 @@
           "birthYear": 1995,
           "defaultRunMode": "PHONE",
           "defaultPhonePosition": "POCKET",
-          "autoPause": true,
           "notificationTime": null,
           "notificationDays": [],
           "friendNotificationPublic": false
@@ -88,8 +87,7 @@
         "phonePosition": "POCKET",
         "checkIn": null,
         "aiConsentId": null,
-        "trainingConsentId": null,
-        "autoPause": true
+        "trainingConsentId": null
       },
       "policyInput": null
     },

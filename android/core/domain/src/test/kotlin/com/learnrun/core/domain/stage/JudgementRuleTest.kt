@@ -540,7 +540,6 @@ class JudgementRuleTest {
                 weightSource = WeightSource.DEFAULT,
                 aiConsentId = null,
                 trainingConsentId = null,
-                autoPause = true,
             )
         val movingMs = input["movingMs"]?.jsonPrimitive?.long ?: goal.durationMs ?: goal.targetTimeMs ?: 1_200_000L
         val startedAt = input["startedAt"]?.jsonPrimitive?.content?.let(Instant::parse) ?: epoch

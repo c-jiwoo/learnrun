@@ -22,7 +22,7 @@ internal object StageRunScenarios {
                     paceSecPerKm = f.vary(420.0),
                     gaps =
                         listOf(
-                            TimelineGap(atMovingMs = 600_000, durationMs = 30_000, kind = GapKind.AUTO_PAUSE),
+                            TimelineGap(atMovingMs = 600_000, durationMs = 30_000, kind = GapKind.MANUAL_PAUSE),
                             TimelineGap(atMovingMs = 900_000, durationMs = 45_000, kind = GapKind.STOPPED),
                         ),
                     headwind = 300_000L..420_000L,

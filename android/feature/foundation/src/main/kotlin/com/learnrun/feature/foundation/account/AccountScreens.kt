@@ -80,7 +80,6 @@ object AccountTestTags {
     const val NICKNAME_FIELD = "account_nickname_field"
     const val NICKNAME_SAVE = "account_nickname_save"
     const val NICKNAME_SAVED = "account_nickname_saved"
-    const val WEIGHT_FIELD = "account_weight_field"
     const val HEIGHT_FIELD = "account_height_field"
     const val BODY_SAVE = "account_body_save"
     const val BODY_SAVED = "account_body_saved"
@@ -289,41 +288,18 @@ private fun BodyCard(
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
     val dirty = state.body != state.account.bodyForm()
-    ProfileFieldCard(
-        label = stringResource(R.string.profile_body_title),
-        trailing =
-            state.account.weight?.let { record ->
-                {
-                    val source = if (record.fromHealthConnect) R.string.profile_weight_source_health else R.string.profile_weight_source
-                    LearnRunPill(
-                        text = stringResource(source, record.recordedOn.monthValue, record.recordedOn.dayOfMonth),
-                        tone = LearnRunPillTone.INFO,
-                    )
-                }
-            },
-    ) {
+    // 체중 칸과 출처 알약은 기록 > 칼로리·체중으로 옮겼다(2026-11-06).
+    ProfileFieldCard(label = stringResource(R.string.profile_body_title), trailing = null) {
         Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                BodyNumberField(
-                    label = R.string.profile_weight,
-                    value = state.body.weightKg,
-                    onValueChange = viewModel::onWeightChange,
-                    suffix = R.string.profile_weight_unit,
-                    isError = BodyError.WEIGHT in state.bodyErrors,
-                    tag = AccountTestTags.WEIGHT_FIELD,
-                    modifier = Modifier.weight(1f),
-                )
-                BodyNumberField(
-                    label = R.string.profile_height,
-                    value = state.body.heightCm,
-                    onValueChange = viewModel::onHeightChange,
-                    suffix = R.string.profile_height_unit,
-                    isError = BodyError.HEIGHT in state.bodyErrors,
-                    tag = AccountTestTags.HEIGHT_FIELD,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            if (BodyError.WEIGHT in state.bodyErrors) BodyMessage(R.string.signup_body_weight_error, colors.cautionText)
+            BodyNumberField(
+                label = R.string.profile_height,
+                value = state.body.heightCm,
+                onValueChange = viewModel::onHeightChange,
+                suffix = R.string.profile_height_unit,
+                isError = BodyError.HEIGHT in state.bodyErrors,
+                tag = AccountTestTags.HEIGHT_FIELD,
+                modifier = Modifier.fillMaxWidth(),
+            )
             if (BodyError.HEIGHT in state.bodyErrors) BodyMessage(R.string.signup_body_height_error, colors.cautionText)
             Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 Text(
@@ -345,7 +321,7 @@ private fun BodyCard(
             if (state.bodySaved) {
                 BodyMessage(R.string.profile_body_saved, colors.successText, tag = AccountTestTags.BODY_SAVED)
             } else {
-                BodyMessage(R.string.profile_weight_help, colors.textSecondary)
+                BodyMessage(R.string.profile_body_help, colors.textSecondary)
             }
             LearnRunKeycapButton(
                 text = stringResource(R.string.profile_body_save),

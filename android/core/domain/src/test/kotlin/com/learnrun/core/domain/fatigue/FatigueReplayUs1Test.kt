@@ -120,7 +120,7 @@ class FatigueReplayUs1Test {
         @JvmStatic
         fun quietScenarios() =
             listOf(
-                FatigueScenarios.autoPause30s(),
+                FatigueScenarios.pause30s(),
                 FatigueScenarios.stopped40s(),
                 FatigueScenarios.earlySpike(),
                 FatigueScenarios.gpsSpike10s(),

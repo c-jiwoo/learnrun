@@ -54,7 +54,6 @@ internal object WatchPrepPayload {
                     "goalSnapshot" to start.goalSnapshot?.let(::goalSnapshot),
                     "mode" to value(start.mode),
                     "phonePosition" to value(start.phonePosition),
-                    "autoPause" to JsonPrimitive(start.autoPause),
                     "startedAt" to value(start.startedAt),
                     "startSnapshot" to start.startSnapshot?.let(::snapshot),
                     "preparedPlanVersion" to JsonPrimitive(start.preparedPlanVersion),
@@ -103,7 +102,6 @@ internal object WatchPrepPayload {
                     goalSnapshot = start.objectOrNull("goalSnapshot")?.let(::readGoalSnapshot),
                     mode = RunMode.valueOf(start.requiredText("mode")),
                     phonePosition = start.text("phonePosition")?.let(PhonePosition::valueOf),
-                    autoPause = start.getValue("autoPause").jsonPrimitive.boolean,
                     startedAt = start.text("startedAt")?.let(Instant::parse),
                     startSnapshot = start.objectOrNull("startSnapshot")?.let(::readSnapshot),
                     preparedPlanVersion = start.getValue("preparedPlanVersion").jsonPrimitive.long,
@@ -165,7 +163,6 @@ internal object WatchPrepPayload {
             "weightSource" to value(s.weightSource),
             "aiConsentId" to value(s.aiConsentId),
             "trainingConsentId" to value(s.trainingConsentId),
-            "autoPause" to s.autoPause?.let(::JsonPrimitive),
             "preparedGoalSnapshot" to s.preparedGoalSnapshot?.let(::goalSnapshot),
         )
 
@@ -190,7 +187,6 @@ internal object WatchPrepPayload {
             weightSource = WeightSource.valueOf(s.requiredText("weightSource")),
             aiConsentId = s.text("aiConsentId")?.let(::id),
             trainingConsentId = s.text("trainingConsentId")?.let(::id),
-            autoPause = s.optional("autoPause")?.boolean,
             preparedGoalSnapshot = s.objectOrNull("preparedGoalSnapshot")?.let(::readGoalSnapshot),
         )
 

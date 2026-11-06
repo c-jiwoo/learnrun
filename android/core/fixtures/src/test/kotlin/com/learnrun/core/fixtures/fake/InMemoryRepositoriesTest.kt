@@ -58,7 +58,6 @@ class InMemoryRepositoriesTest {
             mode = run.mode,
             phonePosition = run.phonePosition,
             checkIn = null,
-            autoPause = true,
             startedAt = run.startedAt,
             startSnapshot = run.start,
         )

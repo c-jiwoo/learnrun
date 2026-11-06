@@ -52,7 +52,6 @@ import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.fixtures.report.FakeElevationRepository
 import com.learnrun.core.fixtures.tracking.FakeRunEngine
 import com.learnrun.core.fixtures.tracking.ReplayClock
-import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.usecase.FinalizeOutcome
 import com.learnrun.feature.report.usecase.FinalizeRunResultUseCase
 import com.learnrun.feature.report.usecase.StageJudgementRequest
@@ -185,7 +184,7 @@ class StageCompletionIntegrationTest {
             assertEquals(JudgementStatus.PENDING, stored(run.id).judgement.status)
             progress(5, emptySet())
 
-            val outcome = finalize(run.id, ReportEntry.FINISH)
+            val outcome = finalize(run.id)
             assertTrue("$outcome", outcome is FinalizeOutcome.Finalized)
             val saved = awaitFinal(run.id)
             assertEquals(true, saved.report!!.passed)
@@ -199,8 +198,7 @@ class StageCompletionIntegrationTest {
 
             val result = (outcome as FinalizeOutcome.Finalized).result
             val detail = details.get(run.id)
-            assertEquals(FinalizeOutcome.AlreadyFinalized, finalize(run.id, ReportEntry.FINISH))
-            assertEquals(FinalizeOutcome.Reopened, finalize(run.id, ReportEntry.RECORDS))
+            assertEquals(FinalizeOutcome.AlreadyFinalized, finalize(run.id))
             assertTrue(runs.finish(run.id, TrackingResult(tracking)) is DomainResult.Failure)
             success(writer.write(run.id, ReportRecordMapper.toPortResult(result), ReportRecordMapper.toDetail(result)))
             success(stages.finalizeJudgement(run.id, StageDecision(saved.judgement, null)))
@@ -230,7 +228,7 @@ class StageCompletionIntegrationTest {
             val tracking = tracking(run, seconds = 1440)
             assertEquals(true, tracking.completed)
             success(runs.finish(run.id, TrackingResult(tracking)))
-            assertTrue(finalize(run.id, ReportEntry.FINISH) is FinalizeOutcome.Finalized)
+            assertTrue(finalize(run.id) is FinalizeOutcome.Finalized)
             val saved = awaitFinal(run.id)
             assertEquals(true, saved.report!!.passed)
             assertEquals(JudgementStatus.PASSED, saved.judgement.status)
@@ -246,7 +244,7 @@ class StageCompletionIntegrationTest {
             val short = tracking(incomplete, seconds = 600)
             assertEquals(false, short.completed)
             success(runs.finish(incomplete.id, TrackingResult(short)))
-            assertTrue(finalize(incomplete.id, ReportEntry.FINISH) is FinalizeOutcome.Finalized)
+            assertTrue(finalize(incomplete.id) is FinalizeOutcome.Finalized)
             val rejected = awaitFinal(incomplete.id)
             // 페이스가 좋아도 목표 양을 못 채우면 승급·완료 인정은 없다(006 FR-039, 004 FR-011).
             // 009 통과도 목표 양 완료를 전제로 해서 실패다(009 FR-003, report-1.2.0).
@@ -260,7 +258,7 @@ class StageCompletionIntegrationTest {
             val slow = tracking(failed, paceMultiplier = 1.5)
             assertEquals(true, slow.completed)
             success(runs.finish(failed.id, TrackingResult(slow)))
-            assertTrue(finalize(failed.id, ReportEntry.FINISH) is FinalizeOutcome.Finalized)
+            assertTrue(finalize(failed.id) is FinalizeOutcome.Finalized)
             val saved = awaitFinal(failed.id)
             assertEquals(false, saved.report!!.passed)
             assertEquals(JudgementStatus.FAILED, saved.judgement.status)
@@ -313,14 +311,12 @@ class StageCompletionIntegrationTest {
                     RunMode.PHONE,
                     assessment.phonePosition,
                     null,
-                    false,
                     startedAt = startedAt,
                     startSnapshot =
                         snapshot.copy(
                             zoneId = clock.zoneId(),
                             localDate = date,
                             belongingWeek = RunCalendar.belongingWeekOf(date),
-                            autoPause = false,
                         ),
                 ),
             ),

@@ -174,7 +174,6 @@ internal class SampleFactory(
             birthYear = 1995,
             defaultRunMode = RunMode.PHONE,
             defaultPhonePosition = PhonePosition.POCKET,
-            autoPause = true,
             notificationTime = LocalTime.of(7, 0),
             notificationDays = setOf(1, 3, 5),
             watchConnected = false,
@@ -220,7 +219,6 @@ internal class SampleFactory(
             weightSource = if (weightKg == null) WeightSource.DEFAULT else WeightSource.PROFILE,
             aiConsentId = consent.aiConsentId,
             trainingConsentId = consent.trainingConsentId,
-            autoPause = true,
         )
     }
 

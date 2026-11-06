@@ -125,7 +125,7 @@ class RunModeSectionTest {
 
     @Test fun `저장된 값은 요약하고 펼치면 같은 위치가 선택되어 있다`() {
         show(position = PhonePosition.ARMBAND)
-        rule.onNodeWithText("휴대폰만 · 암밴드 · 자동 일시정지 켜짐").performScrollTo().performClick()
+        rule.onNodeWithText("휴대폰만 · 암밴드").performScrollTo().performClick()
         rule.onNodeWithTag("prerun_position_ARMBAND").assertIsSelected()
     }
 

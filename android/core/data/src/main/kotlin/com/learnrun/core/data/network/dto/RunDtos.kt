@@ -110,10 +110,6 @@ data class RunStartDto(
     val checkIn: CheckInDto?,
     val aiConsentId: UUID?,
     val trainingConsentId: UUID?,
-    // 1.1.0. openapi 타입이 boolean(null 불가)이라 값이 없으면 키째 뺀다.
-    @OptIn(ExperimentalSerializationApi::class)
-    @EncodeDefault(NEVER)
-    val autoPause: Boolean? = null,
 )
 
 @Serializable
@@ -438,7 +434,6 @@ fun RunRecord.toStartDto(): RunStartDto =
         checkIn = checkIn?.let { CheckInDto(it.pain, it.painArea, it.painAreas, it.fatigue, it.recordedAt) },
         aiConsentId = start.aiConsentId?.value,
         trainingConsentId = start.trainingConsentId?.value,
-        autoPause = start.autoPause,
     )
 
 fun Tracking.toDto(): TrackingDto =
@@ -628,7 +623,6 @@ private fun WireScope.startSnapshot(
     weightSource = code<WeightSource>(dto.weightSource, "weightSource"),
     aiConsentId = dto.aiConsentId?.toId(),
     trainingConsentId = dto.trainingConsentId?.toId(),
-    autoPause = dto.autoPause,
 )
 
 /** 013 워치 전송 기록의 tracking. 업로드 DTO와 같은 검증을 거친다. */

@@ -16,8 +16,6 @@ import com.learnrun.core.domain.model.UserId
 import com.learnrun.core.domain.model.run.GoalSnapshot
 import com.learnrun.core.domain.model.run.GoalSnapshotKind
 import com.learnrun.core.domain.model.run.Judgement
-import com.learnrun.core.domain.model.run.Pause
-import com.learnrun.core.domain.model.run.PauseKind
 import com.learnrun.core.domain.model.run.RoutePoint
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
@@ -39,7 +37,7 @@ import kotlin.random.Random
 
 /**
  * 003 측정 golden 표본. 같은 seed·clock·owner면 같은 run을 만든다(FR-010, SC-002).
- * 006 추적 없이 경로 점·멈춤·앱 종료 공백·정확도·자동 일시정지를 지정한 측정 run을 만든다.
+ * 006 추적 없이 경로 점·멈춤·앱 종료 공백·정확도를 지정한 측정 run을 만든다.
  * 수치는 표본 값이고 006·009 계산 규칙이 아니다.
  */
 object AssessmentFixtures {
@@ -84,7 +82,7 @@ object AssessmentFixtures {
                 ),
         )
 
-    /** 1-8: 12분 지점부터 25초 정지. 자동 일시정지 꺼짐. 켜짐 표본은 [STOP_12MIN_AUTO_PAUSE]. */
+    /** 1-8: 12분 지점부터 25초 정지(STOPPED_EXCLUDED). */
     val STOP_12MIN =
         GoldenSample(
             name = "STOP_12MIN",
@@ -95,10 +93,6 @@ object AssessmentFixtures {
                 ),
             expected = valid(sustainedMs = 12 * MIN, distanceMeters = 1_800.0, pace = 400.0, endReason = MeasurementEndReason.STOP),
         )
-
-    /** 1-8: [STOP_12MIN]과 같은 달리기를 자동 일시정지 켜짐으로 기록한 표본. 결과가 같아야 한다(FR-006). */
-    val STOP_12MIN_AUTO_PAUSE =
-        STOP_12MIN.copy(name = "STOP_12MIN_AUTO_PAUSE", spec = STOP_12MIN.spec.copy(autoPause = true))
 
     /** 1-9: 5분 지점 10초 정지 후 재개, 경과 15분에 USER 종료. 버틴 시간은 15분-10초. */
     val SHORT_STOP_10S =
@@ -419,7 +413,6 @@ object AssessmentFixtures {
             GOAL_5KM,
             SAFETY_90MIN,
             STOP_12MIN,
-            STOP_12MIN_AUTO_PAUSE,
             SHORT_STOP_10S,
             APP_GAP_15S,
             APP_GAP_40S,
@@ -467,7 +460,6 @@ object AssessmentFixtures {
                 weightSource = WeightSource.DEFAULT,
                 aiConsentId = null,
                 trainingConsentId = null,
-                autoPause = spec.autoPause,
             )
         return RunRecord(
             id = runId,
@@ -564,8 +556,6 @@ data class AssessmentRunSpec(
     val targetDistanceMeters: Double? = null,
     val configuration: AssessmentConfiguration = AssessmentConfiguration.COMFORTABLE,
     val safetyLimitMs: Long = 90L * 60_000,
-    // 켜짐이면 멈춤을 Pause(AUTO)로, 꺼짐이면 STOPPED_EXCLUDED 구간으로 남긴다(006 data-model).
-    val autoPause: Boolean = false,
     val endReason: TrackingEndReason = TrackingEndReason.USER,
 )
 
@@ -608,12 +598,11 @@ private class Timeline(
     fun tracking(endReason: TrackingEndReason): Tracking {
         val stopMs = spec.legs.filterIsInstance<Leg.Stop>().sumOf { it.durationMs }
         val gapMs = spec.legs.filterIsInstance<Leg.AppGap>().sumOf { it.durationMs }
-        // 006 기준: 앱 공백은 이동 시간에서 빼고, 멈춤은 자동 일시정지가 켜졌을 때만 뺀다.
-        val movingMs = elapsedMs - gapMs - if (spec.autoPause) stopMs else 0
-        val pauses = if (spec.autoPause) stops.map { (from, to) -> Pause(from, to, PauseKind.AUTO) } else emptyList()
+        // 006 기준: 앱 공백은 이동 시간에서 빼고, 멈춤은 STOPPED_EXCLUDED 구간으로만 남긴다(시계는 멈추지 않는다).
+        val movingMs = elapsedMs - gapMs
         val segmentRanges =
             buildList {
-                if (!spec.autoPause) stops.forEach { add(TrackSegmentKind.STOPPED_EXCLUDED to it) }
+                stops.forEach { add(TrackSegmentKind.STOPPED_EXCLUDED to it) }
                 gaps.forEach { add(TrackSegmentKind.APP_GAP to it) }
                 signalLost.forEach { add(TrackSegmentKind.SIGNAL_LOST to it) }
             }.sortedWith(compareBy({ it.second.first }, { it.first.ordinal }))
@@ -628,7 +617,7 @@ private class Timeline(
             distanceMeters = distanceMeters,
             averagePaceSecPerKm = if (distanceMeters > 0) Math.round(movingMs / distanceMeters * 10) / 10.0 else null,
             routePoints = points,
-            pauses = pauses,
+            pauses = emptyList(),
             trackingEndReason = endReason,
             segments = segments,
             trackingRuleVersion = "fixture-tracking-1",

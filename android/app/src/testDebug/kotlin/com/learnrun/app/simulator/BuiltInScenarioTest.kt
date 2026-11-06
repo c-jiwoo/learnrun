@@ -22,7 +22,7 @@ import org.robolectric.annotation.Config
  *
  * normal-run(목표 7:00~7:30/km, 25분 유지, 7:15/km로 26분, 오차·바람 없음)
  * - goal-achieved: 이동 26분 ≥ 목표 25분.
- * - no-pause: 페이스가 자동 일시정지 기준(1.5km/h 미만 5초)보다 늘 빠르다.
+ * - no-pause: 페이스가 멈춤 기준(1.5km/h 미만 5초)보다 늘 빠르다.
  * - four-splits: 1,560초 ÷ 435초/km = 3.586km. 기록 split은 1km 구간 3개와 마지막 잔여 구간 1개다(FR-006, SplitCalculator.finish).
  * - split-cues: 안내는 1km를 채운 구간만 한다. 3km는 21:45에 닿아 목표(25:00) 전이라 3번(목표 뒤에는 split 안내를 하지 않는다).
  * - end-by-user: 26:00 저장된 종료 명령 → FinishReason.USER → trackingEndReason USER.
@@ -48,7 +48,7 @@ import org.robolectric.annotation.Config
  * - no-lost-before-10s·lost-once: 마지막 점은 9:59라 10:10 tick에 한 번 열린다. 10:09까지는 없다.
  * - no-recovery-before-3-fixes·recovered-once: 11:00·11:01·11:02 점 중 세 번째에 한 번 복구한다.
  * - one-gap-segment·gap-segment-kind: 바람·멈춤이 없어 구간 기록은 SIGNAL_LOST 하나뿐이다.
- * - no-pause: 걸음은 끊김과 무관하게 계속 들어와 자동 일시정지하지 않는다.
+ * - no-pause: 걸음은 끊김과 무관하게 계속 들어와 멈춤으로 보지 않는다.
  *
  * watch-reconnect(휴대폰+워치, 10:00부터 60초 워치 연결 끊김. 끊긴 동안 측정은 이어 가고 재연결 때 밀린 값을 보낸다)
  * 006 케이던스·심박 규칙(CadenceTracker): 휴대폰+워치면 출처는 WATCH로 고정하고 휴대폰 걸음은 쓰지 않는다. 기록은 tick마다 새로 받은 워치 값이 있을 때만 남긴다.

@@ -50,7 +50,6 @@ data class UserProfileEntity(
     @ColumnInfo(name = "default_run_mode") val defaultRunMode: RunMode,
     // 1.1.0부터 nullable.
     @ColumnInfo(name = "default_phone_position") val defaultPhonePosition: PhonePosition?,
-    @ColumnInfo(name = "auto_pause") val autoPause: Boolean,
     @ColumnInfo(name = "notification_time") val notificationTime: LocalTime?,
     @ColumnInfo(name = "notification_days") val notificationDays: Set<Int>,
     @ColumnInfo(name = "watch_connected") val watchConnected: Boolean,

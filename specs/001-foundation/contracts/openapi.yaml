@@ -454,7 +454,6 @@ components:
         birthYear: {type: [integer, 'null'], minimum: 1}
         defaultRunMode: {type: string, enum: [PHONE, PHONE_WATCH, WATCH]}
         defaultPhonePosition: {type: [string, 'null'], enum: [POCKET, ARMBAND, HAND, null], description: 1.1.0부터 nullable. 첫 사용자는 null이고 출발에 성공하면 005가 채운다.}
-        autoPause: {type: boolean}
         notificationTime: {type: [string, 'null'], pattern: '^\d{2}:\d{2}:\d{2}$'}
         notificationDays: {type: array, uniqueItems: true, items: {type: integer, minimum: 1, maximum: 7}}
         friendNotificationPublic: {type: boolean}
@@ -471,7 +470,7 @@ components:
         fields:
           allOf:
             - {$ref: '#/components/schemas/ProfileFields'}
-            - required: [nickname, experience, continuousRunAnswerMinutes, axis, targetDistanceMeters, goal, weeklyFrequency, currentWeightKg, birthYear, defaultRunMode, defaultPhonePosition, autoPause, notificationTime, notificationDays, friendNotificationPublic]
+            - required: [nickname, experience, continuousRunAnswerMinutes, axis, targetDistanceMeters, goal, weeklyFrequency, currentWeightKg, birthYear, defaultRunMode, defaultPhonePosition, notificationTime, notificationDays, friendNotificationPublic]
         watchConnected: {type: boolean}
         revision: {type: integer, minimum: 0}
         updatedAt: {$ref: '#/components/schemas/Instant'}
@@ -582,7 +581,7 @@ components:
         checkIn: {anyOf: [{$ref: '#/components/schemas/CheckIn'}, {type: 'null'}]}
         aiConsentId: {type: [string, 'null'], format: uuid}
         trainingConsentId: {type: [string, 'null'], format: uuid}
-        autoPause: {type: boolean, description: 1.1.0. 출발 당시 자동 일시정지 켜짐 여부(005). 1.0.0 payload에는 없다.}
+        # 2026-11-06 자동 일시정지 제거: 1.1.0의 선택 필드 autoPause를 지웠다. 서버는 모르는 키를 받지 않으므로 이 키를 보내는 옛 앱은 400이다.
     GoalSnapshot:
       type: object
       required: [kind, goal, ladderId, stageNumber, assessmentConfiguration, safetyLimitMs]
@@ -715,7 +714,7 @@ components:
       properties:
         startedAt: {$ref: '#/components/schemas/Instant'}
         endedAt: {type: [string, 'null'], format: date-time}
-        kind: {type: string, enum: [AUTO, MANUAL]}
+        kind: {type: string, enum: [MANUAL], description: 2026-11-06 자동 일시정지 제거로 MANUAL만 남는다. 저장된 AUTO는 MANUAL로 옮겼다(Flyway V44·Room 23).}
     WeatherHour:
       type: object
       required: [at, windSpeedMps, windDirectionDegrees]

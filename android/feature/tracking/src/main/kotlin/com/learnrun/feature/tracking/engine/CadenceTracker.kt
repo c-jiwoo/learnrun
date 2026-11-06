@@ -113,7 +113,7 @@ internal class CadenceTracker(
 
     /**
      * 1초마다 부른다. [excluded]는 일시정지·멈춤·신호 불량처럼 무효 판정에서 뺄 초다.
-     * [watchPaused]는 사용자가 직접 멈춰 워치도 측정을 멈춘 초다. 자동 일시정지·GPS 신호 불량 중에는 워치가 계속 재므로 false다.
+     * [watchPaused]는 일시정지해서 워치도 측정을 멈춘 초다. 멈춤(판정 제외)·GPS 신호 불량 중에는 워치가 계속 재므로 false다.
      */
     fun tick(
         nowNanos: Long,

@@ -72,12 +72,11 @@ class PreRunStartRequestFactory(
         if (state.runModeOptions.any { it.mode == mode && !it.enabled }) return validationFailure(ValidationCodes.NOT_ALLOWED, "mode")
         if (!watchOnly && state.gps != GpsStatus.READY) return validationFailure(ValidationCodes.NOT_ALLOWED, "gps")
         if (mode == RunMode.PHONE && position == null) return validationFailure(ValidationCodes.REQUIRED, "phonePosition")
-        val autoPause = summary?.autoPause ?: profile.autoPause
         val weather = (state.weather as? WindForecast.Loaded)?.hours.orEmpty()
         if (assessment) {
             val plan = state.assessmentPlan ?: return validationFailure(ValidationCodes.REQUIRED, "assessmentPlan")
             if (draft.assessmentType != plan.type) return validationFailure(ValidationCodes.MISMATCH, "assessmentType")
-            return AssessmentStartMapper.toStartRequest(plan, mode, position, autoPause).map {
+            return AssessmentStartMapper.toStartRequest(plan, mode, position).map {
                 RunStartRequest(start = it.copy(weather = weather), policyInput = NoPolicyInput)
             }
         }
@@ -111,7 +110,6 @@ class PreRunStartRequestFactory(
                         fatigue = requireNotNull(draft.fatigue),
                         recordedAt = completedAt,
                     ),
-                autoPause = autoPause,
                 weather = weather,
                 selection = selection,
                 preparedPlanVersion = plan.version,

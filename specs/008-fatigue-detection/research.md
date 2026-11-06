@@ -10,7 +10,7 @@
 
 ## 2. 1분 창과 제외 구간
 
-- **Decision**: 1분 창 페이스는 009 `MinutePaceSeries`(`core/domain/report`)를 그대로 쓴다. 이동 시간 축 1분 창이고, 자동·수동 일시정지와 001 `Tracking.segments`의 `STOPPED_EXCLUDED`(006이 감지해 기록한 멈춤)는 창에서 빼고 시계를 멈추며, `SIGNAL_LOST`·`APP_GAP`에서는 창을 끊는다. 달리는 중에는 최근 10분 프레임을 이 함수에 넣고, GAP 거리는 006 `RunSample.liveGap`의 GAP 페이스를 초당 거리로 바꿔 넘긴다. 저장 기록 재생은 001 기록의 기기 고도로 006 `GapCalculator`를 불러 같은 GAP 거리를 만든다. 008은 이 창 경계에 케이던스(같은 출처 `PHONE`/`WATCH`만)·심박 평균을 붙이는 `MinuteMetricWindows`만 둔다. 시작 후 처음 3분(이동 시간)은 판정하지 않는다.
+- **Decision**: 1분 창 페이스는 009 `MinutePaceSeries`(`core/domain/report`)를 그대로 쓴다. 이동 시간 축 1분 창이고, 일시정지와 001 `Tracking.segments`의 `STOPPED_EXCLUDED`(006이 감지해 기록한 멈춤)는 창에서 빼고 시계를 멈추며, `SIGNAL_LOST`·`APP_GAP`에서는 창을 끊는다. 달리는 중에는 최근 10분 프레임을 이 함수에 넣고, GAP 거리는 006 `RunSample.liveGap`의 GAP 페이스를 초당 거리로 바꿔 넘긴다. 저장 기록 재생은 001 기록의 기기 고도로 006 `GapCalculator`를 불러 같은 GAP 거리를 만든다. 008은 이 창 경계에 케이던스(같은 출처 `PHONE`/`WATCH`만)·심박 평균을 붙이는 `MinuteMetricWindows`만 둔다. 시작 후 처음 3분(이동 시간)은 판정하지 않는다.
 - **Rationale**: 일시정지 직후 케이던스 0·페이스 급변(US1-3)이 창에 들어가지 않는다. 이동 시간 축이면 신호 대기로 멈춘 시간이 "지속 시간"을 늘리지 않는다. 009 범위 안 시간 비율과 같은 창을 써야 리포트 숫자와 피로 판정이 어긋나지 않는다. 멈춤 구간은 006이 기록하므로 008·009는 읽기만 한다.
 - **Alternatives considered**: 008 전용 `MinuteWindows`는 009와 같은 계산을 두 벌 유지하게 된다. 경과 시간 축은 멈춘 시간이 지속 시간에 섞인다. 1km 구간 페이스만 쓰면 2분 지속 판정에 해상도가 모자란다. 008 판정에는 DEM GAP을 쓰지 않는다. 달리는 중에는 DEM이 없고, 끝난 뒤 DEM으로 다시 판정하면 달리는 중 안내와 기록이 어긋난다.
 

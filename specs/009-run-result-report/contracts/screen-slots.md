@@ -45,4 +45,4 @@
 
 ## 화면 상태
 
-`ResultUiState(header, route, summary, slots: Map<Slot, SlotModel?>, improvement, recommendation, perceivedExertion, celebration, entry)`. 기록이 Room에서 갱신되면(늦게 온 심박, AI 문장) 해당 자리만 다시 그린다. 3초 표시 기준(SC-001)은 1·2·3·6 블록이 그려진 시점이다. 2번은 경로 블록 자리가 그려진 시점이고 카카오맵 타일 로딩은 기다리지 않는다. 지도가 늦거나 실패해도 다른 블록은 기다리지 않는다.
+`ResultUiState(header, route, summary, slots: Map<Slot, SlotModel?>, improvement, recommendation, perceivedExertion, celebration)`(진입 경로 `entry`는 2026-11-06에 뺐다). 기록이 Room에서 갱신되면(늦게 온 심박, AI 문장) 해당 자리만 다시 그린다. 3초 표시 기준(SC-001)은 1·2·3·6 블록이 그려진 시점이다. 2번은 경로 블록 자리가 그려진 시점이고 카카오맵 타일 로딩은 기다리지 않는다. 지도가 늦거나 실패해도 다른 블록은 기다리지 않는다.

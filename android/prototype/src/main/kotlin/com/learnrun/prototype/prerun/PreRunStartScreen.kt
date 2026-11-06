@@ -484,25 +484,6 @@ private fun MethodSection(
                 modifier = Modifier.padding(top = LearnRunTheme.spacing.sm),
             )
         }
-        Box(
-            Modifier
-                .padding(top = LearnRunTheme.spacing.lg)
-                .fillMaxWidth()
-                .height(Dp.Hairline)
-                .background(colors.line),
-        )
-        Row(Modifier.padding(top = LearnRunTheme.spacing.lg), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.prerun_auto_pause), style = LearnRunTheme.typography.label, color = colors.textPrimary)
-                Text(
-                    stringResource(R.string.prerun_auto_pause_hint),
-                    style = LearnRunTheme.typography.caption,
-                    color = colors.textSecondary,
-                    modifier = Modifier.padding(top = LearnRunTheme.spacing.xxs),
-                )
-            }
-            LearnRunSwitch(checked = state.autoPause, onCheckedChange = { onAction(PreRunStartAction.SetAutoPause(it)) })
-        }
     }
 }
 
@@ -515,7 +496,6 @@ private fun MethodSummary(
         buildList {
             state.runMode?.let { add(modeLabel(it)) }
             if (state.runMode == RunMode.PHONE) state.phonePosition?.let { add(positionLabel(it)) }
-            add(stringResource(if (state.autoPause) R.string.prerun_auto_pause_on else R.string.prerun_auto_pause_off))
         }
     Row(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onExpand),

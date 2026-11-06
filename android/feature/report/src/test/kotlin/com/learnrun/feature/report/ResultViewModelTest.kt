@@ -53,7 +53,6 @@ import com.learnrun.feature.report.card.FakeCardImages
 import com.learnrun.feature.report.card.FakeRecordCards
 import com.learnrun.feature.report.card.RecordCardMaker
 import com.learnrun.feature.report.card.fakeImage
-import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.navigation.ReportRoutes
 import com.learnrun.feature.report.usecase.ComparisonPhrase
 import com.learnrun.feature.report.usecase.CumulativeDistanceCard
@@ -228,8 +227,7 @@ class ResultViewModelTest {
             report = report(ratio = null, cv = null, passed = null),
         )
 
-    private fun handle(entry: ReportEntry = ReportEntry.FINISH) =
-        SavedStateHandle(mapOf(ReportRoutes.RUN_ID to ResultFixtures.RUN_ID.toString(), ReportRoutes.ENTRY to entry.name))
+    private fun handle() = SavedStateHandle(mapOf(ReportRoutes.RUN_ID to ResultFixtures.RUN_ID.toString()))
 
     private val store = ViewModelStore()
 
@@ -387,24 +385,11 @@ class ResultViewModelTest {
         }
 
     @Test
-    fun `워치만 짧은 기록은 결과 알림 진입에서만 묻고 버리기를 해도 지우지 않는다`() =
-        runTest(dispatcher) {
-            runs.value = shortRun.copy(mode = RunMode.WATCH, phonePosition = null)
-            val vm = viewModel(handle(ReportEntry.NOTIFICATION))
-            assertEquals(ShortRunNotice.ASK, vm.ready().header.shortRun)
-            vm.discard()
-            advanceUntilIdle()
-
-            assertTrue(holds.discarded.isEmpty())
-            assertEquals(ShortRunNotice.KEPT_WITHOUT_JUDGEMENT, vm.ready().header.shortRun)
-        }
-
-    @Test
-    fun `워치만 짧은 기록도 종료 직후 진입에서는 묻지 않는다`() =
+    fun `워치만 짧은 기록은 hold가 없어 묻지 않는다`() =
         runTest(dispatcher) {
             runs.value = shortRun.copy(mode = RunMode.WATCH, phonePosition = null)
 
-            assertEquals(ShortRunNotice.NOT_JUDGED, viewModel(handle(ReportEntry.FINISH)).ready().header.shortRun)
+            assertEquals(ShortRunNotice.NOT_JUDGED, viewModel(handle()).ready().header.shortRun)
         }
 
     @Test
@@ -482,29 +467,10 @@ class ResultViewModelTest {
         }
 
     @Test
-    fun `결과 알림 진입도 종료 처리를 부른다`() =
-        runTest(dispatcher) {
-            runs.value = record(report = null)
-            viewModel(handle(ReportEntry.NOTIFICATION))
-
-            assertEquals(1, writes)
-        }
-
-    @Test
-    fun `기록 목록에서 다시 열어도 report가 없으면 종료 처리를 한다`() =
-        runTest(dispatcher) {
-            runs.value = record(report = null)
-            val vm = viewModel(handle(ReportEntry.RECORDS))
-
-            assertEquals(1, writes)
-            assertEquals(FinalizeStatus.DONE, vm.ready().finalize)
-        }
-
-    @Test
-    fun `기록 목록에서 다시 연 결과에 report가 있으면 다시 계산하지 않는다`() =
+    fun `report가 있으면 다시 계산하지 않는다`() =
         runTest(dispatcher) {
             runs.value = record(report = report(ratio = 0.8, passed = true))
-            val vm = viewModel(handle(ReportEntry.RECORDS))
+            val vm = viewModel(handle())
 
             assertEquals(0, writes)
             assertTrue(judgementRequests.isEmpty())
@@ -548,7 +514,7 @@ class ResultViewModelTest {
         runTest(dispatcher) {
             receiptComplete = false
             runs.value = record(mode = RunMode.WATCH, axis = Axis.RECORD, report = null)
-            val vm = viewModel(handle(ReportEntry.NOTIFICATION))
+            val vm = viewModel(handle())
 
             assertEquals(0, writes)
             assertEquals(FinalizeStatus.AWAITING_WATCH_DATA, vm.ready().finalize)
@@ -638,17 +604,13 @@ class ResultViewModelTest {
         }
 
     @Test
-    fun `기록 목록에서 다시 연 결과와 이미 축하한 대상은 축하하지 않는다`() =
+    fun `이미 축하한 대상은 축하하지 않는다`() =
         runTest(dispatcher) {
-            milestones.rows.value = listOf(milestone("namsan", 10_000.0))
-            val reopened = viewModel(handle(ReportEntry.RECORDS))
-            assertNull(reopened.ready().celebration)
-            reopened.onCelebrationShown()
-            assertTrue(milestones.marked.isEmpty())
-
             milestones.rows.value = listOf(milestone("namsan", 10_000.0, celebratedAt = Instant.EPOCH))
-            store.clear()
-            assertNull(viewModel().ready().celebration)
+            val vm = viewModel()
+            assertNull(vm.ready().celebration)
+            vm.onCelebrationShown()
+            assertTrue(milestones.marked.isEmpty())
         }
 
     @Test
@@ -913,7 +875,7 @@ class ResultViewModelTest {
         runTest(dispatcher) {
             runs.value = strongChallenge
             detail.value = savedDetail(closedAt = ResultFixtures.STARTED_AT)
-            val vm = viewModel(handle(ReportEntry.RECORDS))
+            val vm = viewModel(handle())
 
             vm.choosePerceivedExertion(5)
             advanceUntilIdle()
@@ -926,7 +888,7 @@ class ResultViewModelTest {
     fun `기기 보조값이 없는 기록은 확정 여부를 몰라 다시 계산하지 않는다`() =
         runTest(dispatcher) {
             runs.value = strongChallenge
-            val vm = viewModel(handle(ReportEntry.RECORDS))
+            val vm = viewModel(handle())
 
             vm.choosePerceivedExertion(5)
             advanceUntilIdle()

@@ -4,7 +4,6 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -35,7 +34,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
-import com.learnrun.app.AppFeatureFlags
 import com.learnrun.app.BuildConfig
 import com.learnrun.app.R
 import com.learnrun.core.designsystem.component.LearnRunAvatar
@@ -60,7 +58,6 @@ import com.learnrun.core.designsystem.R as DesignR
 // FR-027 그룹 순서. 화면에는 선언 순서대로 보여 준다.
 enum class SettingsGroup(
     @param:StringRes val title: Int,
-    val mvp2: Boolean = false,
 ) {
     ACCOUNT(R.string.settings_group_account),
     GOAL_RUNNING(R.string.settings_group_goal_running),
@@ -68,12 +65,13 @@ enum class SettingsGroup(
     CONNECTION(R.string.settings_group_connection),
     PERMISSION_RELIABILITY(R.string.settings_group_permission_reliability),
     PRIVACY_CONSENT(R.string.settings_group_privacy_consent),
-    FRIENDS(R.string.settings_group_friends, mvp2 = true),
 }
 
 /**
  * 설정 항목. [toggle]이면 메인 화면 안 스위치로 바로 바꾸고 따로 화면이 없다.
  * 나머지는 app 모듈 route(`settings/{routeSegment}`)로 간다. 계정은 프로필 카드 하나로 들어가 그 안에서 닉네임·로그아웃·삭제를 한다.
+ * 러닝 알림은 행 하나로 켜짐·시간·요일을 보여 주고 알림 화면에서 바꾼다. 워치와 Health Connect는 한 화면이라 행도 하나다.
+ * 친구 설정은 친구 탭에서 열고, 자동 일시정지는 없앴다(2026-11-06).
  */
 enum class SettingsItem(
     val group: SettingsGroup,
@@ -84,25 +82,19 @@ enum class SettingsItem(
     PROFILE(SettingsGroup.ACCOUNT, R.string.settings_item_profile, "profile"), // FR-002·FR-004
     GOAL(SettingsGroup.GOAL_RUNNING, R.string.settings_item_goal, "goal"), // 002
     WEEKLY_FREQUENCY(SettingsGroup.GOAL_RUNNING, R.string.settings_item_weekly_frequency, "weekly-frequency"), // 002
-    AUTO_PAUSE(SettingsGroup.GOAL_RUNNING, R.string.settings_item_auto_pause, "auto-pause", toggle = true), // 005
     VOICE_GUIDE(SettingsGroup.GOAL_RUNNING, R.string.settings_item_voice_guide, "voice-guide", toggle = true), // 006
-    RUN_REMINDER(SettingsGroup.NOTIFICATION, R.string.settings_item_run_reminder, "run-reminder", toggle = true), // 012
-    NOTIFICATION(SettingsGroup.NOTIFICATION, R.string.settings_item_notification, "notification"), // 012
+    NOTIFICATION(SettingsGroup.NOTIFICATION, R.string.settings_item_run_reminder, "notification"), // 012
     WATCH(SettingsGroup.CONNECTION, R.string.settings_item_watch, "watch"), // 013
-    HEALTH_CONNECT(SettingsGroup.CONNECTION, R.string.settings_item_health_connect, "health-connect"), // 013
     PERMISSION(SettingsGroup.PERMISSION_RELIABILITY, R.string.settings_item_permission, "permission"), // FR-009·FR-012
     BATTERY(SettingsGroup.PERMISSION_RELIABILITY, R.string.settings_item_battery, "battery"), // FR-011
     CONSENT(SettingsGroup.PRIVACY_CONSENT, R.string.settings_item_consent, "consent"), // FR-016
     PRIVACY_POLICY(SettingsGroup.PRIVACY_CONSENT, R.string.settings_item_privacy_policy, "privacy-policy"), // FR-016
-    FRIENDS(SettingsGroup.FRIENDS, R.string.settings_item_friends, "friends"), // 014
 }
 
-fun visibleSettingsGroups(flags: AppFeatureFlags): List<SettingsGroup> = SettingsGroup.entries.filter { !it.mvp2 || flags.friendsEnabled }
+/** 화면에 보이는 그룹·항목. 친구 설정이 친구 탭으로 가서 기능 플래그와 무관하다. */
+fun visibleSettingsGroups(): List<SettingsGroup> = SettingsGroup.entries
 
-fun visibleSettingsItems(flags: AppFeatureFlags): List<SettingsItem> {
-    val groups = visibleSettingsGroups(flags).toSet()
-    return SettingsItem.entries.filter { it.group in groups }
-}
+fun visibleSettingsItems(): List<SettingsItem> = SettingsItem.entries
 
 object SettingsTestTags {
     const val GROUP_HEADER = "settings_group_header"
@@ -114,39 +106,25 @@ object SettingsTestTags {
 /**
  * 설정 메인(FR-027, 디자인 176). 계정은 프로필 카드, 나머지 그룹은 현재 값과 설명이 붙은 행이다.
  * [summary]에서 null인 값(아직 읽지 못했거나 저장소가 없는 값)은 보여 주지 않는다. [voiceGuideOn]이 null이면 음성 안내 스위치도 화면 안 상태로만 바뀐다.
- * 자동 일시정지·달리기 알림 스위치는 담당 spec이 저장소를 만들기 전까지 화면 안 상태다.
  */
 @Composable
 fun SettingsScreen(
-    featureFlags: AppFeatureFlags,
     onItemClick: (SettingsItem) -> Unit,
     modifier: Modifier = Modifier,
     summary: SettingsSummary = SettingsSummary(),
     voiceGuideOn: Boolean? = null,
     onVoiceGuideChange: (Boolean) -> Unit = {},
     appVersion: String = BuildConfig.VERSION_NAME,
-    // "목표·달리기"의 자동 일시정지는 다른 화면으로 가지 않고 이 자리에서 바로 켜고 끈다(005 FR-029). 없으면 일반 항목이다.
-    autoPauseItem: (@Composable (divider: Boolean) -> Unit)? = null,
 ) {
     val values = summary
     val spacing = LearnRunTheme.spacing
-    var autoPause by rememberSaveable { mutableStateOf(true) }
     var localVoice by rememberSaveable { mutableStateOf(true) }
-    var reminder by rememberSaveable(values.reminder?.enabled) { mutableStateOf(values.reminder?.enabled ?: false) }
     val toggles =
         mapOf(
-            SettingsItem.AUTO_PAUSE to (autoPause to { on: Boolean -> autoPause = on }),
             SettingsItem.VOICE_GUIDE to
                 ((voiceGuideOn ?: localVoice) to { on: Boolean -> if (voiceGuideOn == null) localVoice = on else onVoiceGuideChange(on) }),
-            // 요일을 고르기 전에는 켤 수 없어 알림 화면으로 보낸다.
-            SettingsItem.RUN_REMINDER to
-                (
-                    reminder to { on: Boolean ->
-                        if (on && values.reminder?.days.isNullOrEmpty()) onItemClick(SettingsItem.NOTIFICATION) else reminder = on
-                    }
-                ),
         )
-    val items = visibleSettingsItems(featureFlags).groupBy { it.group }
+    val items = visibleSettingsItems().groupBy { it.group }
     // 항목 수가 적어 LazyColumn 대신 모두 그린다.
     Column(
         modifier =
@@ -163,7 +141,7 @@ fun SettingsScreen(
             // 원본 그룹 사이 간격은 22다.
             verticalArrangement = Arrangement.spacedBy(spacing.xl + spacing.xxs / 2),
         ) {
-            visibleSettingsGroups(featureFlags).forEach { group ->
+            visibleSettingsGroups().forEach { group ->
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
                     LearnRunSettingsGroupHeader(
                         title = stringResource(group.title),
@@ -177,9 +155,7 @@ fun SettingsScreen(
                         LearnRunSettingsCard {
                             items[group].orEmpty().forEachIndexed { index, item ->
                                 val toggle = toggles[item]
-                                if (item == SettingsItem.AUTO_PAUSE && autoPauseItem != null) {
-                                    Box(Modifier.testTag(SettingsTestTags.item(item))) { autoPauseItem(index > 0) }
-                                } else if (toggle != null) {
+                                if (toggle != null) {
                                     ToggleRow(item, values, checked = toggle.first, onCheckedChange = toggle.second, divider = index > 0)
                                 } else {
                                     LinkRow(item, values, divider = index > 0, onClick = { onItemClick(item) })
@@ -257,7 +233,7 @@ private fun ToggleRow(
     val title = stringResource(item.title)
     LearnRunSettingsRow(
         title = title,
-        description = item.description(values, checked),
+        description = item.description(values),
         divider = divider,
         modifier = Modifier.testTag(SettingsTestTags.item(item)),
         trailing = {
@@ -281,7 +257,7 @@ private fun LinkRow(
     val external = item == SettingsItem.PRIVACY_POLICY
     LearnRunSettingsRow(
         title = stringResource(item.title),
-        description = item.description(values, checked = false),
+        description = item.description(values),
         divider = divider,
         // 바깥 문서로 가는 행은 꺾쇠 대신 바깥 링크 표시를 둔다.
         onClick = onClick.takeUnless { external },
@@ -308,39 +284,29 @@ private fun LinkRow(
 
 /** 행 제목 아래 설명. 없으면 null. */
 @Composable
-private fun SettingsItem.description(
-    values: SettingsSummary,
-    checked: Boolean,
-): String? =
+private fun SettingsItem.description(values: SettingsSummary): String? =
     when (this) {
         SettingsItem.GOAL -> {
             stringResource(R.string.settings_desc_goal)
-        }
-
-        SettingsItem.AUTO_PAUSE -> {
-            stringResource(R.string.settings_desc_auto_pause)
         }
 
         SettingsItem.VOICE_GUIDE -> {
             stringResource(R.string.settings_desc_voice_guide)
         }
 
-        SettingsItem.RUN_REMINDER -> {
-            values.reminder?.time?.let { time ->
-                if (checked) {
-                    stringResource(R.string.settings_desc_run_reminder_on, timeText(time))
+        // 켜짐 여부는 저장된 알림 설정에서 읽는다. 스위치 없이 행 하나로 보여 주고 알림 화면에서 바꾼다.
+        SettingsItem.NOTIFICATION -> {
+            values.reminder?.let { reminder ->
+                if (reminder.enabled) {
+                    stringResource(R.string.settings_desc_run_reminder_on)
                 } else {
-                    stringResource(R.string.settings_desc_run_reminder_off, timeText(time))
+                    stringResource(R.string.settings_desc_run_reminder_off)
                 }
             }
         }
 
         SettingsItem.WATCH -> {
             stringResource(R.string.settings_desc_watch)
-        }
-
-        SettingsItem.HEALTH_CONNECT -> {
-            stringResource(R.string.settings_desc_health_connect)
         }
 
         SettingsItem.BATTERY -> {
@@ -414,6 +380,7 @@ private fun SettingsItem.value(values: SettingsSummary): Pair<AnnotatedString, C
 
         SettingsItem.NOTIFICATION -> {
             val reminder = values.reminder ?: return null
+            if (!reminder.enabled) return plain(stringResource(R.string.settings_value_off))
             val time = reminder.time?.let { timeText(it) }
             val days =
                 if (reminder.days.isEmpty()) {
@@ -439,10 +406,6 @@ private fun SettingsItem.value(values: SettingsSummary): Pair<AnnotatedString, C
             values.watchConnected?.let {
                 plain(stringResource(if (it) R.string.settings_value_connected else R.string.settings_value_not_connected))
             }
-        }
-
-        SettingsItem.HEALTH_CONNECT -> {
-            values.healthConnectOn?.let { plain(stringResource(if (it) R.string.settings_value_on else R.string.settings_value_off)) }
         }
 
         SettingsItem.PERMISSION -> {
@@ -501,7 +464,6 @@ private fun SettingsGroup.icon(): Int =
         SettingsGroup.CONNECTION -> DesignR.drawable.ic_lucide_watch
         SettingsGroup.PERMISSION_RELIABILITY -> DesignR.drawable.ic_lucide_smartphone
         SettingsGroup.PRIVACY_CONSENT -> DesignR.drawable.ic_lucide_shield_check
-        SettingsGroup.FRIENDS -> DesignR.drawable.ic_lucide_users
     }
 
 private fun SettingsGroup.tone(): SettingsKeyTone =
@@ -512,5 +474,4 @@ private fun SettingsGroup.tone(): SettingsKeyTone =
         SettingsGroup.CONNECTION -> SettingsKeyTone.CYAN
         SettingsGroup.PERMISSION_RELIABILITY -> SettingsKeyTone.GREEN
         SettingsGroup.PRIVACY_CONSENT -> SettingsKeyTone.PURPLE
-        SettingsGroup.FRIENDS -> SettingsKeyTone.CYAN
     }

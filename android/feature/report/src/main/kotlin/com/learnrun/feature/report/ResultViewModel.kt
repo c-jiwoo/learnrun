@@ -27,7 +27,6 @@ import com.learnrun.core.domain.report.slot.XpSource
 import com.learnrun.feature.report.card.CardImage
 import com.learnrun.feature.report.card.RecordCardMaker
 import com.learnrun.feature.report.di.ReportBackgroundScope
-import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.navigation.ReportRoutes
 import com.learnrun.feature.report.usecase.Celebration
 import com.learnrun.feature.report.usecase.FinalizeOutcome
@@ -71,8 +70,8 @@ sealed interface ResultEvent {
  * 화면을 떠날 때 사진 카드가 없으면 화면이 그려 둔 자동 카드로 `AUTO` 카드를 저장한다(T075, FR-032).
  *
  * 화면을 열 때 [RunResultFinalizer]로 종료 처리를 한 번 요청한다. 처리는 앱 범위에서 돌아 화면을 닫아도 끝까지 하고, 같은 run을
- * 처리 중이면 그 처리를 기다린다. report가 이미 있으면 다시 계산하지 않는다. 기록 목록 재열람(`RECORDS`)도 report가 없으면 종료 처리를 한다.
- * 비교 대상 축하(T046)는 종료 직후(`FINISH`)·결과 알림(`NOTIFICATION`) 진입에서만 찾는다.
+ * 처리 중이면 그 처리를 기다린다. report가 이미 있으면 다시 계산하지 않는다.
+ * 비교 대상 축하(T046)는 종료 처리를 기다리지 않고 바로 찾는다. 011 기록 상세는 이 화면을 다시 열지 않는다(2026-11-06).
  * 체감 강도(T052)는 [selectPerceivedExertion]으로 고를 때마다 저장하고, 저장에 성공하면 추천을 다시 계산한다(US2-4).
  * 종료 처리가 끝나면 Room의 report가 바뀌어 화면이 다시 그려진다.
  *
@@ -104,7 +103,6 @@ class ResultViewModel
     ) : ViewModel() {
         private val runId: RunId? =
             savedStateHandle.get<String>(ReportRoutes.RUN_ID)?.let { Id.parse(it, ReportRoutes.RUN_ID).getOrNull() }
-        private val entry: ReportEntry = ReportEntry.from(savedStateHandle.get<String>(ReportRoutes.ENTRY))
 
         // 짧은 기록 질문의 답. 프로세스가 다시 만들어져도 다시 묻지 않게 SavedStateHandle에 둔다.
         private val answer = savedStateHandle.getStateFlow<String?>(KEY_ANSWER, null)
@@ -163,7 +161,6 @@ class ResultViewModel
                                 record = record,
                                 detail = values[1] as ReportDetail?,
                                 held = held,
-                                entry = entry,
                                 answer = (values[5] as String?)?.let(ShortRunAnswer::valueOf),
                                 fatigue = record?.let(fatigueSource::section),
                                 aiFeedback = values[3] as AiFeedbackSlot,
@@ -181,20 +178,20 @@ class ResultViewModel
         init {
             if (runId != null) {
                 // 처리는 앱 범위에서 돈다. 화면이 사라지면 결과를 기다리는 것만 멈춘다.
-                val finalizing = finalizer.start(runId, entry).also { this.finalizing = it }
+                val finalizing = finalizer.start(runId).also { this.finalizing = it }
                 viewModelScope.launch {
                     finalizeStatus.value =
                         when (finalizing.await()) {
-                            is FinalizeOutcome.Finalized, FinalizeOutcome.AlreadyFinalized, FinalizeOutcome.Reopened -> FinalizeStatus.DONE
+                            is FinalizeOutcome.Finalized, FinalizeOutcome.AlreadyFinalized -> FinalizeStatus.DONE
                             FinalizeOutcome.AwaitingWatchData -> FinalizeStatus.AWAITING_WATCH_DATA
                             is FinalizeOutcome.Failed -> FinalizeStatus.FAILED
                         }
                 }
             }
-            if (runId != null && entry != ReportEntry.RECORDS) {
+            if (runId != null) {
                 // 축하는 종료 처리를 기다리지 않는다. 이정표는 011이 기록 완료 이벤트로 따로 만든다.
                 viewModelScope.launch {
-                    celebration.observePending(runId, entry).collect { pending ->
+                    celebration.observePending(runId).collect { pending ->
                         if (!celebrationMarked) pendingCelebration.value = pending
                     }
                 }

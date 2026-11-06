@@ -50,7 +50,7 @@ class MinuteMetricWindowsTest {
             windows(
                 frames {
                     phase(minutes = 6.0, paceSecPerKm = 360.0, cadenceSpm = 170.0)
-                    gap(atMinutes = 2.0, seconds = 30, kind = FatigueGapKind.AUTO_PAUSE)
+                    gap(atMinutes = 2.0, seconds = 30, kind = FatigueGapKind.MANUAL_PAUSE)
                     gap(atMinutes = 4.0, seconds = 40, kind = FatigueGapKind.STOPPED)
                 },
             )

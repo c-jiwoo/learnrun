@@ -22,7 +22,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 
 enum class LogoutDialog {
     // 미반영 기록이 없을 때 한 번 확인한다.
@@ -52,21 +51,14 @@ enum class AccountProblem {
     UNKNOWN,
 }
 
-/** 프로필 화면의 최근 체중. [fromHealthConnect]면 Health Connect에서 읽은 값이다. */
-data class ProfileWeight(
-    val kg: Double,
-    val recordedOn: LocalDate,
-    val fromHealthConnect: Boolean,
-)
-
 /**
- * 프로필 화면이 보여 주는 지금 계정 값. app이 계정 DB·스테이지·체중 기록에서 만들어 넘긴다.
+ * 프로필 화면이 보여 주는 지금 계정 값. app이 계정 DB·스테이지·프로필에서 만들어 넘긴다.
  * 아직 읽지 못했거나 기록이 없으면 null이고, 화면은 그 자리를 비워 둔다. 로그인 이메일은 앱에 저장하지 않아 보여 주지 않는다.
+ * 체중은 기록 > 칼로리·체중에서만 다뤄 프로필에는 두지 않는다(2026-11-06).
  */
 data class AccountSnapshot(
     val nickname: String? = null,
     val stage: Int? = null,
-    val weight: ProfileWeight? = null,
     val heightCm: Double? = null,
     val sex: Sex? = null,
 )
@@ -78,7 +70,7 @@ data class AccountUiState(
     val nickname: String = "",
     val nicknameError: NicknameError? = null,
     val nicknameSaved: Boolean = false,
-    // 개인 정보(체중·키·성별) 입력 칸. 저장 전에는 화면 안 상태다.
+    // 개인 정보(키·성별) 입력 칸. 저장 전에는 화면 안 상태다.
     val body: ProfileBodyForm = ProfileBodyForm(),
     val bodyErrors: Set<BodyError> = emptySet(),
     val bodySaved: Boolean = false,
@@ -161,8 +153,6 @@ class AccountViewModel(
             }
         }
     }
-
-    fun onWeightChange(value: String) = editBody(BodyError.WEIGHT) { it.copy(weightKg = bodyNumberText(value)) }
 
     fun onHeightChange(value: String) = editBody(BodyError.HEIGHT) { it.copy(heightCm = bodyNumberText(value)) }
 

@@ -54,7 +54,6 @@ import com.learnrun.feature.report.ResultFixtures.report
 import com.learnrun.feature.report.card.FakeCardImages
 import com.learnrun.feature.report.card.FakeRecordCards
 import com.learnrun.feature.report.card.RecordCardMaker
-import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.navigation.ReportRoutes
 import com.learnrun.feature.report.usecase.ComparisonPhrase
 import com.learnrun.feature.report.usecase.CumulativeDistanceCard
@@ -150,12 +149,7 @@ class RecommendationTest {
                 initializer {
                     ResultViewModel(
                         savedStateHandle =
-                            SavedStateHandle(
-                                mapOf(
-                                    ReportRoutes.RUN_ID to ResultFixtures.RUN_ID.toString(),
-                                    ReportRoutes.ENTRY to ReportEntry.FINISH.name,
-                                ),
-                            ),
+                            SavedStateHandle(mapOf(ReportRoutes.RUN_ID to ResultFixtures.RUN_ID.toString())),
                         runs = runs,
                         details = details,
                         holds = NoHolds,

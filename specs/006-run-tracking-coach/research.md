@@ -15,8 +15,8 @@ Play Console의 위치 FGS 사용 신고(용도 설명·영상)는 출시 체크
 ## 2. 위치 수집
 
 - **Decision**: `FusedLocationProviderClient.requestLocationUpdates`에 `LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000L).setMinUpdateIntervalMillis(1000L).setMaxUpdateDelayMillis(0).setWaitForAccurateLocation(false)`를 쓴다. 콜백은 서비스 전용 `HandlerThread` looper에서 받는다. `LocationAvailability` 콜백과 `PROVIDERS_CHANGED_ACTION`으로 위치 서비스 꺼짐을 감지한다.
-- **Rationale**: 1초 간격이어야 1km 구간 경계, 자동 일시정지 5초·3초 판정을 초 단위로 맞출 수 있다. 실시간 코칭이라 배치 전달은 쓰지 않는다. Galaxy·Pixel 모두 GMS가 있어 FLP의 Doppler 속도(`Location.speed`)와 정확도 추정을 그대로 쓸 수 있다.
-- **Alternatives considered**: `LocationManager.GPS_PROVIDER` 직접 사용은 Play services 의존이 없지만 실내·도심 초기 fix가 느리고 속도 정확도 처리를 직접 해야 한다. GMS 없는 기기는 001 범위 밖이다. 2초 이상 간격은 배터리에 유리하지만 자동 일시정지·구간 경계 오차가 커져 제외했다.
+- **Rationale**: 1초 간격이어야 1km 구간 경계, 멈춤·재개 5초·3초 판정을 초 단위로 맞출 수 있다. 실시간 코칭이라 배치 전달은 쓰지 않는다. Galaxy·Pixel 모두 GMS가 있어 FLP의 Doppler 속도(`Location.speed`)와 정확도 추정을 그대로 쓸 수 있다.
+- **Alternatives considered**: `LocationManager.GPS_PROVIDER` 직접 사용은 Play services 의존이 없지만 실내·도심 초기 fix가 느리고 속도 정확도 처리를 직접 해야 한다. GMS 없는 기기는 001 범위 밖이다. 2초 이상 간격은 배터리에 유리하지만 멈춤 판정·구간 경계 오차가 커져 제외했다.
 
 `FusedLocationSource`는 005가 시작 화면에서 날씨용 현재 위치를 얻을 때도 같이 쓰므로 `core/data/location`에 두고, looper는 호출하는 쪽이 넘긴다.
 
@@ -61,26 +61,27 @@ Play Console의 위치 FGS 사용 신고(용도 설명·영상)는 출시 체크
 
 측정(003)처럼 목표 페이스가 없으면 페이스 안내를 하지 않는다(FR-010).
 
-## 7. 자동 일시정지·멈춤 감지 (FR-029~032, 003 FR-006)
+## 7. 멈춤 감지 (FR-031~032, 003 FR-006)
+
+2026-11-06 자동 일시정지 제거(S15P31E104-459): 아래 "켜짐" 분기와 신호음은 지웠다. 멈춤은 설정과 관계없이 `STOPPED_EXCLUDED`로만 남는다.
 
 - **Decision**: `MotionDetector` 하나가 세 용도를 같이 판정한다. 입력은 Doppler 속도 3점 중앙값과(권한이 있으면) 최근 걸음 수다.
   - 멈춤: 속도 < 1.5km/h가 5초. 단, 걸음이 최근 5초 안에 3보 이상이고 속도가 1km/h 이상이면 멈춤으로 보지 않는다(걷기 보호). 속도가 1km/h 미만이면 걸음이 있어도 멈춤으로 센다. 제자리에서 휴대폰을 흔들어 걸음만 잡히는 경우를 걷기로 보지 않기 위해서다(2026-11-04 변경, T186).
   - 재개: 속도 ≥ 3km/h가 3초, 또는 걸음 3초 연속 + 속도 ≥ 1.5km/h.
-  - 자동 일시정지 켜짐 → `Pause(kind=AUTO)` 기록, 경과 시간·구간 타이머 정지, 짧은 신호음.
-  - 꺼짐 → 타이머는 계속, `STOPPED_EXCLUDED` 구간 기록(FR-031).
-  - 003 측정 → 설정과 관계없이 멈춤 20초 이어지면 측정 종료.
+  - 멈춤 → 타이머는 계속, `STOPPED_EXCLUDED` 구간 기록(FR-031).
+  - 003 측정 → 멈춤 20초 이어지면 측정 종료.
   - 일시정지 30분 → "러닝을 끝낼까요?" 알림 한 번(FR-032).
   - 그 뒤 30분(일시정지 총 60분) 동안 재개·종료·알림 응답이 없으면 자동 종료한다. `endedAt`은 마지막 일시정지 시작 시각으로 두고 그 일시정지는 `pauses`에 넣지 않아 방치 시간이 경과 시간에 들어가지 않게 한다(FR-032, 2026-10-20 clarify). 화면이 꺼져 있어도 서비스 타이머로 판단한다.
   - **확인 필요(후속: 001)**: 001 `TrackingEndReason`에 방치 자동 종료에 맞는 값이 없다. 001에 `PAUSE_TIMEOUT` 추가를 요청하고, 001 개정 전까지는 `USER`로 남긴다. 006 내부 `FinishReason`은 `PAUSE_TIMEOUT`으로 구분한다.
 - **Rationale**: 1.5km/h(0.42m/s)는 정지 상태 GPS 속도 잡음과 비슷한 크기라 속도만으로는 신호 대기를 놓칠 수 있다. 걸음 수를 보조로 쓰면 걷기는 멈춤으로 보지 않는다는 003 요구도 지킨다. 같은 감지기를 008·009가 읽는 "멈춘 구간"의 원본으로 써서 기준을 하나로 둔다.
-- **연결 시점**: `MotionDetector`와 엔진 연결(멈춤 플래그, `STOPPED_EXCLUDED` 구간, 멈춤 지속 시간을 `EngineTick`으로 정책에 전달)은 MVP인 US1에 둔다. FR-038 연속 구간과 003 20초 멈춤이 이 값에 기대기 때문이다. US5는 자동 일시정지 켜짐일 때 멈춤을 `Pause(AUTO)`로 바꾸는 처리와 신호음·방치 알림만 더한다.
+- **연결 시점**: `MotionDetector`와 엔진 연결(멈춤 플래그, `STOPPED_EXCLUDED` 구간, 멈춤 지속 시간을 `EngineTick`으로 정책에 전달)은 MVP인 US1에 둔다. FR-038 연속 구간과 003 20초 멈춤이 이 값에 기대기 때문이다. US5는 방치 알림만 더한다(자동 일시정지 켜짐 처리와 신호음은 2026-11-06 제거).
 - **Alternatives considered**: Activity Recognition API(`STILL` 전환)는 지연이 수십 초라 5초 기준에 못 맞춘다. 가속도 직접 분석은 배터리와 주머니·팔 위치별 튜닝 비용이 크다.
 
 신호음은 `ToneGenerator` 대신 메트로놈과 같은 `AudioTrack` 정적 버퍼(80ms 클릭)로 낸다. 음악 앱 소리를 낮추지 않는다.
 
 ## 8. 연속 이동과 완료 (FR-038·FR-039)
 
-- **Decision**: `ContinuousMovingTracker`는 수동 일시정지, 자동 일시정지, `STOPPED_EXCLUDED`, `APP_GAP`(13절)에서 현재 연속 구간을 끝낸다. `maxContinuousMovingMs`는 시간 축(`DURATION`) 기록 유지·도전에서만 저장하고 다른 축·측정은 null이다. 목표 시간 이상이 되는 순간 `durationGoalAchieved=true`를 고정하고 이후 휴식으로 되돌리지 않는다. `CompletionEvaluator`는 시간 축은 `durationGoalAchieved`, 거리·기록 줄이기는 `distanceMeters ≥ 목표 거리`로 완료를 정한다. 측정은 003이 정한다.
+- **Decision**: `ContinuousMovingTracker`는 일시정지, `STOPPED_EXCLUDED`, `APP_GAP`(13절)에서 현재 연속 구간을 끝낸다. `maxContinuousMovingMs`는 시간 축(`DURATION`) 기록 유지·도전에서만 저장하고 다른 축·측정은 null이다. 목표 시간 이상이 되는 순간 `durationGoalAchieved=true`를 고정하고 이후 휴식으로 되돌리지 않는다. `CompletionEvaluator`는 시간 축은 `durationGoalAchieved`, 거리·기록 줄이기는 `distanceMeters ≥ 목표 거리`로 완료를 정한다. 측정은 003이 정한다.
 - **Rationale**: spec 예시(10분·5분 휴식·10분 = 최대 10분)를 그대로 재현한다. `SIGNAL_LOST`는 사용자가 멈춘 게 아니므로 연속 구간을 끊지 않는다. `APP_GAP`은 일반 러닝에서 연속 구간을 끊는다. 첫 측정·재측정의 20초 이하 공백은 연속을 끊지 않고 이어 세지만 공백 시간 자체는 버틴 시간에 더하지 않는다(spec Edge Case).
 - **Alternatives considered**: 누적 이동 시간으로 완료를 보는 방식은 FR-039가 명시적으로 막는다.
 
@@ -170,7 +171,7 @@ Play Console의 위치 FGS 사용 신고(용도 설명·영상)는 출시 체크
 | 케이던스 무효 | 이동 시간 30% 이상이 120 미만·220 초과 | SC-005 실측 |
 | 메트로놈 | 최근 5회 중앙값, 기본 170SPM, 같은 출처만 | 사용자 테스트 |
 | 008 요청 시 사용자가 끈 메트로놈 | 켜지 않고 문구만 | 사용자 테스트 |
-| 자동 일시정지 | 1.5km/h 5초 멈춤, 3km/h 3초 재개 | SC-004 현장 테스트 |
+| 멈춤(판정 제외) | 1.5km/h 5초 멈춤, 3km/h 3초 재개 | SC-004 현장 테스트 |
 | 맞바람 | 100m 구간, 5m/s, 3분 | 사용자 테스트 |
 | 배터리·일시정지 방치 | 15%, 알림 30분·자동 종료 60분 | — |
 | 밀린 페이스 상태 안내 | 7초 넘게 밀리거나 상태가 바뀌면 버림 | SC-003 실측 |

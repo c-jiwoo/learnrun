@@ -73,7 +73,7 @@ mode는 FOLLOW/FREE/FIT_ALL이다. 화면 state가 모드를 소유하고 render
 | 접근성 | contentDescription 뒤 기존 GPS 상태 문장을 붙임. 좌표를 읽거나 semantics에 노출하지 않음 |
 | 권한 없음·위치 꺼짐 | dot=NONE, 006 중단 이유 유지. fallback 전환으로 기록 재개 금지 |
 
-위치가 있으면 signalLost→LOST, 끊김이 아니면서 마지막 저장 점 weak→WEAK, 그 외 PREPARING→SEARCH·PAUSED→PAUSE/AUTO_PAUSE·목표 달성→GOAL·RUNNING→RUN이다. 회색은 LOST에만 쓴다. LOST는 마지막 표시 위치를 유지한다. 방향이 없거나 이동 중이 아니면 부채꼴을 숨긴다.
+위치가 있으면 signalLost→LOST, 끊김이 아니면서 마지막 저장 점 weak→WEAK, 그 외 PREPARING→SEARCH·PAUSED→PAUSE·목표 달성→GOAL·RUNNING→RUN이다(`AUTO_PAUSE`는 2026-11-06 자동 일시정지 제거로 없다). 회색은 LOST에만 쓴다. LOST는 마지막 표시 위치를 유지한다. 방향이 없거나 이동 중이 아니면 부채꼴을 숨긴다.
 
 ## 4. renderer 선택과 실패 전환
 

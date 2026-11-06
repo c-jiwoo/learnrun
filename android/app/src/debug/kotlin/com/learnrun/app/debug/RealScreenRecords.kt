@@ -29,7 +29,6 @@ import com.learnrun.core.domain.records.WeeklySummary
 import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.core.fixtures.records.RecordsScenario
 import com.learnrun.core.fixtures.records.RecordsScenarios
-import com.learnrun.feature.records.RecordsRewards
 import com.learnrun.feature.records.album.AlbumScreen
 import com.learnrun.feature.records.album.AlbumSelection
 import com.learnrun.feature.records.album.AlbumState
@@ -64,8 +63,8 @@ internal fun recordsGroup() =
                             screenState("5단계 · 기록 있음 (241:2)", TopLevelDestination.RECORDS) { modifier ->
                                 RecordsListScreen(
                                     RecordsListState(
-                                        RecordsEntry(StageReadiness.READY, canReassess = true, currentStageNumber = 5),
-                                        RecordsHeaderState(2, 3, RecordsRewards(RecordsScenarios.OWNER, 1_240, 4, 6)),
+                                        RecordsEntry(StageReadiness.READY, currentStageNumber = 5),
+                                        RecordsHeaderState(2, 3),
                                     ),
                                     flowOf(PagingData.from(sampleRows())),
                                     summary = SummaryState(sampleSummary()),

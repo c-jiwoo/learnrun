@@ -41,7 +41,6 @@ object RunModePolicy {
             RunModeSummary(
                 mode,
                 position,
-                profile.autoPause,
                 expanded = options.any { it.mode == mode && !it.enabled } || (mode == RunMode.PHONE && position == null),
             ),
         )

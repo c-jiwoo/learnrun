@@ -27,7 +27,7 @@ class AssessmentTrackingIntegrationTest {
     @Test
     fun `목표가 없으면 실제 엔진이 안전 상한에 종료하고 해당 cue를 요청한다`() =
         runTest(UnconfinedTestDispatcher()) {
-            val base = TrackingStarts.firstAssessment(autoPause = false, safetyLimitMs = 30_000)
+            val base = TrackingStarts.firstAssessment(safetyLimitMs = 30_000)
             val request = base.copy(goalSnapshot = base.goalSnapshot!!.copy(goal = null))
             val h = EngineHarness(request, backgroundScope, policy = AssessmentRunPolicy)
             h.engine.begin()
@@ -43,27 +43,25 @@ class AssessmentTrackingIntegrationTest {
         }
 
     @Test
-    fun `실제 엔진의 20초 멈춤 종료는 자동 일시정지 설정과 무관하다`() =
+    fun `실제 엔진은 20초 멈춤에 측정을 끝낸다`() =
         runTest(UnconfinedTestDispatcher()) {
-            for (autoPause in listOf(false, true)) {
-                val h = EngineHarness(TrackingStarts.firstAssessment(autoPause = autoPause), backgroundScope, policy = AssessmentRunPolicy)
-                h.engine.begin()
-                h.replay(TrackReplaySource.load(ReplayStream.SIGNAL_WAIT_30S))
-                assertTrue(h.engine.finished)
-                assertEquals(
-                    TrackingEndReason.STOP,
-                    h.store.finished
-                        .single()
-                        .trackingEndReason,
-                )
-                assertEquals(1, h.voice.requests.count { it.phraseKey == AssessmentPhrases.STOPPED })
-            }
+            val h = EngineHarness(TrackingStarts.firstAssessment(), backgroundScope, policy = AssessmentRunPolicy)
+            h.engine.begin()
+            h.replay(TrackReplaySource.load(ReplayStream.SIGNAL_WAIT_30S))
+            assertTrue(h.engine.finished)
+            assertEquals(
+                TrackingEndReason.STOP,
+                h.store.finished
+                    .single()
+                    .trackingEndReason,
+            )
+            assertEquals(1, h.voice.requests.count { it.phraseKey == AssessmentPhrases.STOPPED })
         }
 
     @Test
     fun `실제 추적 루프는 측정 목표 도달로 자동 종료하고 시작과 종료 cue를 한 번 요청한다`() =
         runTest(UnconfinedTestDispatcher()) {
-            val base = TrackingStarts.firstAssessment(autoPause = false)
+            val base = TrackingStarts.firstAssessment()
             val request = base.copy(goalSnapshot = base.goalSnapshot!!.copy(goal = Goal(Axis.DURATION, durationMs = 120_000)))
             val h = EngineHarness(request, backgroundScope, policy = AssessmentRunPolicy)
             h.engine.begin()
@@ -81,7 +79,7 @@ class AssessmentTrackingIntegrationTest {
     @Test
     fun `걷고 달리기 구간은 엔진 HUD와 cue가 함께 바뀌고 사용자 종료도 보존한다`() =
         runTest(UnconfinedTestDispatcher()) {
-            val base = TrackingStarts.firstAssessment(autoPause = false)
+            val base = TrackingStarts.firstAssessment()
             val request =
                 base.copy(
                     goalSnapshot = base.goalSnapshot!!.copy(goal = null, assessmentConfiguration = AssessmentConfiguration.WALK_RUN),

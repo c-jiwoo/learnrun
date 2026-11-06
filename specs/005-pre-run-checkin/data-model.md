@@ -4,8 +4,8 @@
 
 | 001 엔티티 | 005의 역할 |
 | --- | --- |
-| §2 UserProfile | `defaultRunMode`, `defaultPhonePosition`(계약 1.1.0에서 nullable, 처음 사용자의 미선택 상태는 null), `autoPause`를 읽고 쓴다(FR-012, FR-013, FR-029~031) |
-| §5 RunRecord | 출발 시 `mode`, `phonePosition`, `autoPause`, `weather`, `checkIn`이 들어가도록 006 `RunStartRequest`로 넘긴다. 작성은 006·013 |
+| §2 UserProfile | `defaultRunMode`, `defaultPhonePosition`(계약 1.1.0에서 nullable, 처음 사용자의 미선택 상태는 null)을 읽고 쓴다(FR-012, FR-013). `autoPause`는 2026-11-06 자동 일시정지 제거로 없다 |
+| §5 RunRecord | 출발 시 `mode`, `phonePosition`, `weather`, `checkIn`이 들어가도록 006 `RunStartRequest`로 넘긴다. 작성은 006·013 |
 | §12 CheckIn | 체크인 값의 최종 저장 형태(계약 1.1.0 `painAreas` 목록). 측정은 null |
 | §13 PermissionState | 위치 권한 확인과 권한 카드 |
 | §4 StageState 등 | 직접 읽지 않고 004 `TodayRunPlan`을 통해 본다 |
@@ -57,7 +57,7 @@ OPEN|CHECKED_IN → STARTED(run 시작 또는 워치 전달 성공, 삭제) → 
 | assessmentPlan | AssessmentPlan? | 003 `AssessmentPlanFactory.create(profile, stage)`의 Success 값. `FirstAssessmentGuideCard(plan)`에 넘기고 시작 요청은 003 `AssessmentStartMapper.toStartRequest`로 만든다(`policyInput`은 `NoPolicyInput`). ASSESSMENT만 |
 | checkIn | `{pain, painAreas, fatigue, complete}` | draft |
 | runModeOptions | List<`{mode, enabled, lockReason?}`> | `RunModePolicy`(FR-011, FR-015) |
-| runModeSummary | `{mode, phonePosition?, autoPause, expanded}` | §1·profile, research §7 |
+| runModeSummary | `{mode, phonePosition?, expanded}` | §1·profile, research §7. `autoPause`는 2026-11-06 자동 일시정지 제거로 뺐다 |
 | weather | `Loading` / `Loaded(hours: List<WeatherHour>, strongWind: Boolean)` / `Unavailable` | `WeatherRepository` |
 | gps | `GpsStatus` | research §1. 워치만이면 `NOT_USED` |
 | waitingForWatchStart | Boolean | 유효 방식이 PHONE_WATCH이고 006 시작 응답을 기다리는 동안만 true. 요청 성공·실패·취소 시 false이며 Room에는 저장하지 않는다. 최대 10초 확인·fallback은 013·006이 수행하고 005는 시작 바의 대기 문구와 비활성 버튼만 표시한다(FR-033) |
@@ -112,7 +112,6 @@ OPEN|CHECKED_IN → STARTED(run 시작 또는 워치 전달 성공, 삭제) → 
 | selection, todayPlan.version | `StartRequest.selection`·`preparedPlanVersion` → RunStart 스테이지·목표 필드 | 004 `prepareStart`가 최종 해석(워치만은 005가 직접 불러 교체 반영 snapshot을 워치로 보냄) |
 | assessmentPlan | `StartRequest.goalSnapshot`(003 `AssessmentStartMapper`) | `policyInput`은 `NoPolicyInput` |
 | 워치만 runId | `StartRequest.runId` = snapshot.runId | 005가 `IdGenerator`로 한 번 발급한다(013 contracts/watch-prerun.md §2). 휴대폰 run은 null로 두고 004가 발급한다 |
-| autoPause | profile.autoPause(즉시), RunStart.autoPause | 001 계약 1.1.0(FR-031) |
 | runMode, phonePosition | profile.defaultRunMode, defaultPhonePosition | 출발·전달에 성공했을 때 patch(FR-013, US2-3) |
 
 ## 7. 검증 규칙 요약 (FR 매핑)

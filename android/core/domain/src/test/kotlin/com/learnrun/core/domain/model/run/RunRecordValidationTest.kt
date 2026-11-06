@@ -72,7 +72,6 @@ class RunRecordValidationTest {
                     weightSource = WeightSource.DEFAULT,
                     aiConsentId = null,
                     trainingConsentId = null,
-                    autoPause = true,
                 ),
             phonePosition = PhonePosition.POCKET,
             checkIn = null,

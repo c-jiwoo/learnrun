@@ -33,7 +33,6 @@ object RunSessions {
             state = RunSessionState.PREPARING,
             pauseKind = null,
             pausedAt = null,
-            autoPauseEnabled = context.autoPause,
             startedAt = context.startedAt,
             startElapsedNanos = nanos - sinceStart.toNanos(),
             bootCount = monotonic.bootCount(),

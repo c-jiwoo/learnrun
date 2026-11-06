@@ -115,7 +115,6 @@ object SimulatorStart {
             mode = record.mode,
             phonePosition = record.phonePosition,
             checkIn = null,
-            autoPause = record.start.autoPause ?: true,
             weather = weather(scenario),
             startSnapshot = record.start.copy(runId = runId),
         )
@@ -138,7 +137,6 @@ object SimulatorStart {
             if (prepared.challengeStageNumber != start.challengeStageNumber) add("challengeStageNumber")
             if (prepared.challengeGoal != start.challengeGoal) add("challengeGoal")
             if (prepared.targetPace != start.targetPace) add("targetPace")
-            if (prepared.autoPause != start.autoPause) add("autoPause")
             prepared.preparedGoalSnapshot?.let { if (it.goal != expected.goalSnapshot.goal) add("goal") }
         }
     }
@@ -164,7 +162,7 @@ object SimulatorStart {
             return AssessmentPlanFactory
                 .create(profile, stage)
                 .flatMap { assessment ->
-                    AssessmentStartMapper.toStartRequest(assessment, mode, position, profile.autoPause)
+                    AssessmentStartMapper.toStartRequest(assessment, mode, position)
                 }.map { RunStartRequest(it.copy(weather = weather), NoPolicyInput) }
         }
         val today = plan ?: return validationFailure(ValidationCodes.REQUIRED, "todayPlan")
@@ -183,7 +181,6 @@ object SimulatorStart {
                 mode = mode,
                 phonePosition = position,
                 checkIn = checkIn(scenario, now),
-                autoPause = profile.autoPause,
                 weather = weather,
                 selection = selection,
                 preparedPlanVersion = today.version,

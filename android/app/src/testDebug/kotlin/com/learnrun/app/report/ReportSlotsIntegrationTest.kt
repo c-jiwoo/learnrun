@@ -70,7 +70,6 @@ import com.learnrun.feature.report.ResultTestTags
 import com.learnrun.feature.report.ResultUiState
 import com.learnrun.feature.report.ResultUiStateFactory
 import com.learnrun.feature.report.di.ResultScreenModule
-import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.sections.ResultSectionTestTags
 import com.learnrun.feature.report.usecase.FinalizeOutcome
 import com.learnrun.feature.report.usecase.FinalizeRunResultUseCase
@@ -216,7 +215,7 @@ class ReportSlotsIntegrationTest {
             val (fatigue, evaluations) = realFatigue(h)
             val finalize = useCase(h, fatigue)
 
-            val outcome = finalize(run.id, ReportEntry.FINISH)
+            val outcome = finalize(run.id)
 
             assertTrue("$outcome", outcome is FinalizeOutcome.Finalized)
             // GAP 확정 → 008 마감 → report → 004 순서이고 마감(008 저장)은 한 번이다.
@@ -238,7 +237,7 @@ class ReportSlotsIntegrationTest {
 
             // 다시 열면 종료 처리를 하지 않아 008 마감도 다시 부르지 않는다.
             calls.clear()
-            assertEquals(FinalizeOutcome.AlreadyFinalized, finalize(run.id, ReportEntry.FINISH))
+            assertEquals(FinalizeOutcome.AlreadyFinalized, finalize(run.id))
             assertEquals(emptyList<String>(), calls)
             assertEquals(1, evaluations.saveCount)
         }
@@ -250,7 +249,7 @@ class ReportSlotsIntegrationTest {
             runBlocking {
                 val (h, run) = fatigueRun()
                 val (fatigue, _) = realFatigue(h)
-                val outcome = useCase(h, fatigue)(run.id, ReportEntry.FINISH)
+                val outcome = useCase(h, fatigue)(run.id)
                 assertTrue("$outcome", outcome is FinalizeOutcome.Finalized)
                 h to stored(h, run.id)
             }
@@ -299,7 +298,6 @@ class ReportSlotsIntegrationTest {
                     record = saved,
                     detail = null,
                     held = false,
-                    entry = ReportEntry.FINISH,
                     answer = null,
                     fatigue = fatigueSource.section(saved),
                     aiFeedback = ai,

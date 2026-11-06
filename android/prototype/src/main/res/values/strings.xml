@@ -46,10 +46,6 @@
     <string name="prerun_position_pocket">주머니</string>
     <string name="prerun_position_armband">암밴드</string>
     <string name="prerun_position_hand">손</string>
-    <string name="prerun_auto_pause">자동 일시정지</string>
-    <string name="prerun_auto_pause_hint">멈추면 기록도 잠깐 멈춰요 · 설정과 같은 값</string>
-    <string name="prerun_auto_pause_on">자동 일시정지 켬</string>
-    <string name="prerun_auto_pause_off">자동 일시정지 끔</string>
     <string name="prerun_method_change">바꾸기</string>
 
     <!-- 바람이 불어오는 방향. 북쪽부터 시계 방향 8방위. -->

@@ -257,7 +257,12 @@ class WeightRecordRepositoryTest {
     @Test
     fun `WEIGHT_OUTBOX stores contract record and preserves existing profile metadata`() =
         runTest {
-            val before = UserProfile.initial(account.userId).copy(currentWeightKg = 80.0, autoPause = false).toEntity(23, clock.now())
+            val before =
+                UserProfile
+                    .initial(
+                        account.userId,
+                    ).copy(currentWeightKg = 80.0, friendNotificationPublic = true)
+                    .toEntity(23, clock.now())
             account.db.userProfileDao().upsert(before)
             val saved = repository.addManual(manual(70.2), WeightEntryPoint.RECORDS).getOrNull()!!
             val profile = account.db.userProfileDao().get(account.userId.toString())!!

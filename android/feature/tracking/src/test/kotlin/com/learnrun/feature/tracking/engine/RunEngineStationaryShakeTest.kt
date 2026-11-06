@@ -60,7 +60,7 @@ class RunEngineStationaryShakeTest {
     @Test
     fun `흔들어 걸음만 잡히고 속도가 1kmh 미만이면 멈춤으로 보고 거리·이동 시간이 늘지 않는다`() =
         runTest(UnconfinedTestDispatcher()) {
-            val h = EngineHarness(TrackingStarts.maintenance25Min(autoPause = true), backgroundScope)
+            val h = EngineHarness(TrackingStarts.maintenance25Min(), backgroundScope)
             val frames = h.standAfterRun(0.0..0.25)
 
             val atStand = frames[RUN_SECONDS.toInt() - 1]
@@ -69,15 +69,15 @@ class RunEngineStationaryShakeTest {
             assertTrue(stoppedFrom in RUN_SECONDS + 1..RUN_SECONDS + 10, "멈춤 ${stoppedFrom}초")
             assertTrue(frames.drop(stoppedFrom).all { it.stopped })
             assertEquals(0.0, frames.last().distanceMeters - atStand.distanceMeters, 0.01)
-            assertTrue(frames.last().movingMs - atStand.movingMs <= 10_000, "이동 시간 +${frames.last().movingMs - atStand.movingMs}ms")
+            // 자동 일시정지를 뺐으니(2026-11-06) 이동 시간은 멈춤 중에도 간다. 판정 제외는 STOPPED_EXCLUDED 구간이 맡는다.
             assertTrue(frames.drop(stoppedFrom).all { it.currentPace == null })
-            assertEquals(1, h.events.count { it is RunEvent.Paused })
+            assertEquals(1, h.events.count { it == RunEvent.StoppedExcludedStarted })
         }
 
     @Test
     fun `속도 잡음이 1에서 1_5kmh라 걷기로 보더라도 흔들림은 거리에 넣지 않는다`() =
         runTest(UnconfinedTestDispatcher()) {
-            val h = EngineHarness(TrackingStarts.maintenance25Min(autoPause = true), backgroundScope)
+            val h = EngineHarness(TrackingStarts.maintenance25Min(), backgroundScope)
             val frames = h.standAfterRun(0.3..0.4)
 
             val atStand = frames[RUN_SECONDS.toInt() - 1]
@@ -90,7 +90,7 @@ class RunEngineStationaryShakeTest {
     @Test
     fun `흔들지 않고 서 있으면 멈춤이고 멈추기 전 몇 초의 흔들림도 거리에 넣지 않는다`() =
         runTest(UnconfinedTestDispatcher()) {
-            val h = EngineHarness(TrackingStarts.maintenance25Min(autoPause = true), backgroundScope)
+            val h = EngineHarness(TrackingStarts.maintenance25Min(), backgroundScope)
             val frames = h.standAfterRun(0.0..0.25, shake = false)
 
             val atStand = frames[RUN_SECONDS.toInt() - 1]
@@ -101,7 +101,7 @@ class RunEngineStationaryShakeTest {
     @Test
     fun `속도 정확도가 1ms를 넘는 튀는 속도는 현재 페이스에 섞지 않는다`() =
         runTest(UnconfinedTestDispatcher()) {
-            val h = EngineHarness(TrackingStarts.maintenance25Min(autoPause = true), backgroundScope)
+            val h = EngineHarness(TrackingStarts.maintenance25Min(), backgroundScope)
             h.engine.begin()
             var north = 0.0
             var steps = 1_000.0

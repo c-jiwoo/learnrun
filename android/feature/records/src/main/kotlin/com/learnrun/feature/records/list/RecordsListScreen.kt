@@ -166,7 +166,7 @@ fun RecordsListScreen(
     val header = state.header
     // 첫 측정 전처럼 보여 줄 값이 하나도 없으면 "정보 없음" 칸만 남으니 머리를 숨긴다.
     val showHeader =
-        header.rewards != null || header.weeklyCompleted != null || header.weeklyTarget != null ||
+        header.weeklyCompleted != null || header.weeklyTarget != null ||
             entry == null || entry.readiness == StageReadiness.READY
     var visibleRuns by rememberSaveable { mutableIntStateOf(RECENT_RUNS) }
     val shownRuns = minOf(records.itemCount, visibleRuns)

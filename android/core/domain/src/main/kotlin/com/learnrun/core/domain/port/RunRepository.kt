@@ -113,7 +113,6 @@ data class StartRequest(
     val phonePosition: PhonePosition?,
     // 측정은 null.
     val checkIn: CheckInInput?,
-    val autoPause: Boolean,
     val weather: List<WeatherHour> = emptyList(),
     // watch에서 이미 시작한 run의 시작 시각. null이면 Clock 값을 쓴다.
     val startedAt: Instant? = null,

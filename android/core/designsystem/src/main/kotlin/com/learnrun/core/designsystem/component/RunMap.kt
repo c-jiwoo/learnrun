@@ -66,11 +66,8 @@ enum class RunMapDot {
     /** 달리는 중·GPS 정상. 움직였으면 진행 방향 부채꼴을 함께 그린다. */
     RUN,
 
-    /** 직접 멈춤. 점 옆에 멈춤 표시를 붙인다. */
+    /** 일시정지. 점 옆에 멈춤 표시를 붙인다. */
     PAUSE,
-
-    /** 자동 멈춤. 모양은 [PAUSE]와 같다. */
-    AUTO_PAUSE,
 
     /** GPS 약함. 정확도 원을 넓게 그린다. */
     WEAK,
@@ -393,15 +390,15 @@ private fun RunMapRunningPreview() {
     }
 }
 
-@Preview(name = "자동 멈춤", widthDp = 390)
+@Preview(name = "일시정지", widthDp = 390)
 @Composable
-private fun RunMapAutoPausedPreview() {
+private fun RunMapPausedPreview() {
     PreviewScreen {
         RunMap(
             meters = 810,
-            dot = RunMapDot.AUTO_PAUSE,
+            dot = RunMapDot.PAUSE,
             contentDescription = "지도. 반환 코스 0.8km",
-            tag = "자동으로 멈췄어요",
+            tag = "멈췄어요",
             modifier = previewModifier,
         )
     }

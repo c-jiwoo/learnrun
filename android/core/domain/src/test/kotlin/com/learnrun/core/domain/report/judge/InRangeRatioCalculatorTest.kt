@@ -117,7 +117,7 @@ class InRangeRatioCalculatorTest {
 
     @Test
     fun `경로에서 바로 계산하면 일시정지 멈춤을 빼고 끊김에서 창을 끊는다`() {
-        // 0~120초 390, 120~180초 자동 일시정지(제자리), 180~240초 STOPPED_EXCLUDED(제자리), 240~300초 450, 300~310초 신호 불량, 310~370초 390.
+        // 0~120초 390, 120~180초 일시정지(제자리), 180~240초 STOPPED_EXCLUDED(제자리), 240~300초 450, 300~310초 신호 불량, 310~370초 390.
         val route =
             ReportTracks.route(
                 start,
@@ -130,7 +130,7 @@ class InRangeRatioCalculatorTest {
                     Leg(60, 390.0),
                 ),
             )
-        val pauses = listOf(ReportTracks.pause(start, 120, 180, PauseKind.AUTO))
+        val pauses = listOf(ReportTracks.pause(start, 120, 180, PauseKind.MANUAL))
         val segments =
             listOf(
                 ReportTracks.segment(0, start, TrackSegmentKind.STOPPED_EXCLUDED, 180, 240),

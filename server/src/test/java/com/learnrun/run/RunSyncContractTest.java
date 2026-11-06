@@ -168,7 +168,7 @@ class RunSyncContractTest extends EmbeddedPostgresIntegrationTest {
   void acceptsLegacyPayloadAndReturnsEmptyNewFields() throws Exception {
     TestAccount account = createAccount();
     UUID runId = UUID.randomUUID();
-    ObjectNode start = dropFields(node(objectMapper, RunSamples.start()), "autoPause");
+    ObjectNode start = node(objectMapper, RunSamples.start());
     ((ObjectNode) start.get("checkIn")).put("painArea", "ANKLE").remove("painAreas");
     ObjectNode tracking =
         dropFields(node(objectMapper, RunSamples.tracking()), RunSamples.TRACKING_1_1_0);
@@ -193,7 +193,6 @@ class RunSyncContractTest extends EmbeddedPostgresIntegrationTest {
     JsonNode run = items.get(0);
     assertEquals("1.0.0", run.get("contractVersion").asText());
     assertEquals(List.of("ANKLE"), texts(run.get("start").get("checkIn").get("painAreas")));
-    assertFalse(run.get("start").has("autoPause"));
     assertTrue(run.get("tracking").get("segments").isEmpty());
     assertTrue(run.get("tracking").get("completed").isNull());
     assertTrue(run.get("report").get("splitPaceCv").isNull());
