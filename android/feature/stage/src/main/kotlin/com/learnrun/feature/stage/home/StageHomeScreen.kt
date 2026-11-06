@@ -802,7 +802,7 @@ private fun previewPlan(
         lowerStageTargets = (1 until stage).associateWith(target),
         challenge =
             if (maxStage) {
-                ChallengeAvailability.MaxStageReached
+                ChallengeAvailability.AwaitingNextGoal(longBreak = false)
             } else {
                 ChallengeAvailability.Available(targetStage = stage + 1, goal = goal(12L + 2 * stage), paceRange = pace)
             },
