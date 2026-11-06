@@ -27,7 +27,8 @@
     "paceRange": "DURATION·DISTANCE는 첫 범위를 유지한다. RECORD는 해당 단계 목표 기록/거리의 중심에 첫 범위 폭의 절반을 양쪽으로 적용한다. fast가 0 이하이면 1초/km로 자르며, 이때는 폭이 줄 수 있다.",
     "vdotCases": "T148 VDOT 계산과 역산(research §13). cases와 따로 두어 stage-1.0.0 로더가 읽지 않는다. ruleVersion은 stage-2.0.0이다. type=vdot는 distanceMeters·durationMs의 VDOT, distanceForVdot는 vdot·durationMs의 예상 거리(m), durationForVdot는 vdot·distanceMeters의 예상 기록(ms)이다. expected.results는 inputEvents와 1:1이고 각 이벤트의 tolerance 안에서 같아야 한다. 역산 결과는 다시 VDOT로 바꿔 StageRuleConfig.tolerance(1e-9) 안에서 입력 vdot와 같아야 한다.",
     "worldRecordCases": "T148 세계 기록 기준(FR-010, research §17). type=minRecordMs는 거리별 한계 기록(ms), maxDistanceMeters는 고정 시간별 한계 거리(m), recordInRange·distanceInRange는 목표 기록·목표 거리가 범위 안인지(한계와 같으면 false)다. expected.results는 inputEvents와 1:1이고 숫자는 tolerance 안에서, 불리언은 그대로 비교한다. 폰 WorldRecordLimit과 서버(T162·T163)가 같은 케이스를 읽는다.",
-    "journeyLadderCases": "T101 stage-2.0.0 여정 계산(FR-007·010). createJourney는 LadderCalculator.create 입력(kind, axis, fixedDurationMs, targetDistanceMeters, firstStageGoal, journeyGoal(null이면 최종 목표 없음), firstPaceRange)이고 그 뒤 stepAt은 단계 조회다. expected는 maxStageNumber·journeyGoal·steps의 목표를 그대로, firstGap·startVdot·paceRange는 1e-6 안에서 비교한다. rejected=INTERMEDIATE_GOAL_REQUIRED는 30단계·첫 칸 상한으로 여정 목표에 닿지 않아 생성이 거절되는 경우다. cases의 createLadder는 저장된 stage-1.0.0 사다리를 그 규칙대로 읽는 케이스로만 남는다."
+    "journeyLadderCases": "T101 stage-2.0.0 여정 계산(FR-007·010). createJourney는 LadderCalculator.create 입력(kind, axis, fixedDurationMs, targetDistanceMeters, firstStageGoal, journeyGoal(null이면 최종 목표 없음), firstPaceRange)이고 그 뒤 stepAt은 단계 조회다. expected는 maxStageNumber·journeyGoal·steps의 목표를 그대로, firstGap·startVdot·paceRange는 1e-6 안에서 비교한다. rejected=INTERMEDIATE_GOAL_REQUIRED는 30단계·첫 칸 상한으로 여정 목표에 닿지 않아 생성이 거절되는 경우다. cases의 createLadder는 저장된 stage-1.0.0 사다리를 그 규칙대로 읽는 케이스로만 남는다.",
+    "journeyRuleCases": "T102·T151 stage-2.0.0 여정 규칙(FR-008·010·035·036·039·042). 이벤트는 하나다. firstJourney는 measurement(configuration, distanceMeters, sustainedMs)·target(ProfileStageTarget의 axis, goal, targetDistanceMeters)·longestContinuous, nextJourney는 previous(직전 여정 kind, axis, fixedDurationMs, targetDistanceMeters)·cleared(마지막 단계를 깬 실제 값: 늘리기 = 고정 시간 안 거리, 줄이기 = 목표 거리 실측 기록, 버티기 = 쉬지 않고 달린 거리·시간)·target, goalChangeJourney는 basis(가장 최근 통과 run의 연속 이동 거리·시간)·hasDoneFixedValue·target, recommendedFinalTarget은 vdot·target, clampToLimits는 goal을 받는다. expected.result는 JourneyPreview(kind, holdReason, firstStageGoal, firstPaceRange, journeyGoal, maxStageNumber, startVdot, firstGap, intermediateGoal, reachableGoal, intermediateOptions(쉬운 값 → 어려운 값), defaultIntermediate, recommendedFinalTarget) 또는 Goal이고, 숫자는 상대 오차 1e-9로 비교한다. expected.rejected는 Validation code·field다."
   },
   "cases": [
     {
@@ -8521,6 +8522,956 @@
       ],
       "expected": {
         "rejected": "INTERMEDIATE_GOAL_REQUIRED"
+      }
+    }
+  ],
+  "journeyRuleCases": [
+    {
+      "id": "journey-rule-first-extend-3km-20min-30min-to-5km",
+      "description": "3km/20분 측정, 30분 고정, 최종 5km. 30분 예상 4414.97m × 0.9를 10m 내림해 늘리기 1단계 3.97km, 19단계다(research §13의 4.42km·17단계는 오기).",
+      "fr": [
+        "FR-007",
+        "FR-008"
+      ],
+      "inputEvents": [
+        {
+          "type": "firstJourney",
+          "measurement": {
+            "configuration": "COMFORTABLE",
+            "distanceMeters": 3000,
+            "sustainedMs": 1200000
+          },
+          "target": {
+            "axis": "DURATION",
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 5000
+            },
+            "targetDistanceMeters": null
+          },
+          "longestContinuous": null
+        }
+      ],
+      "expected": {
+        "result": {
+          "kind": "EXTEND",
+          "holdReason": null,
+          "firstStageGoal": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 3970.0
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 438.4005037783375,
+            "slowSecPerKm": 468.4005037783375
+          },
+          "journeyGoal": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 5000.0
+          },
+          "maxStageNumber": 19,
+          "startVdot": 22.94568481743328,
+          "firstGap": 0.5922969958888142,
+          "intermediateGoal": false,
+          "reachableGoal": null,
+          "intermediateOptions": [],
+          "defaultIntermediate": null,
+          "recommendedFinalTarget": null
+        }
+      }
+    },
+    {
+      "id": "journey-rule-first-extend-no-final-target",
+      "description": "최종 목표가 비면 첫 칸 1.0점으로 30단계를 만들고 VDOT 예상 거리 4.41km를 추천 최종 목표로 준다.",
+      "fr": [
+        "FR-008",
+        "FR-035"
+      ],
+      "inputEvents": [
+        {
+          "type": "firstJourney",
+          "measurement": {
+            "configuration": "COMFORTABLE",
+            "distanceMeters": 3000,
+            "sustainedMs": 1200000
+          },
+          "target": {
+            "axis": "DURATION",
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 1800000
+            },
+            "targetDistanceMeters": null
+          },
+          "longestContinuous": null
+        }
+      ],
+      "expected": {
+        "result": {
+          "kind": "EXTEND",
+          "holdReason": null,
+          "firstStageGoal": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 3970.0
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 438.4005037783375,
+            "slowSecPerKm": 468.4005037783375
+          },
+          "journeyGoal": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 6260.0
+          },
+          "maxStageNumber": 30,
+          "startVdot": 22.94568481743328,
+          "firstGap": 1.0,
+          "intermediateGoal": false,
+          "reachableGoal": null,
+          "intermediateOptions": [],
+          "defaultIntermediate": null,
+          "recommendedFinalTarget": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 4410.0
+          }
+        }
+      }
+    },
+    {
+      "id": "journey-rule-first-reduce-4km-26min-10km",
+      "description": "4km/26분 측정, 10km 고정. 예상 68:23 ÷ 0.9를 1초 올림해 줄이기 1단계 75:59, 추천 목표 기록은 68:23이다.",
+      "fr": [
+        "FR-008",
+        "FR-035"
+      ],
+      "inputEvents": [
+        {
+          "type": "firstJourney",
+          "measurement": {
+            "configuration": "COMFORTABLE",
+            "distanceMeters": 4000,
+            "sustainedMs": 1560000
+          },
+          "target": {
+            "axis": "DISTANCE",
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 10000
+            },
+            "targetDistanceMeters": null
+          },
+          "longestContinuous": null
+        }
+      ],
+      "expected": {
+        "result": {
+          "kind": "REDUCE",
+          "holdReason": null,
+          "firstStageGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 10000.0,
+            "targetTimeMs": 4559000
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 440.9,
+            "slowSecPerKm": 470.9
+          },
+          "journeyGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 10000.0,
+            "targetTimeMs": 2865000
+          },
+          "maxStageNumber": 30,
+          "startVdot": 24.30510656087542,
+          "firstGap": 1.0,
+          "intermediateGoal": false,
+          "reachableGoal": null,
+          "intermediateOptions": [],
+          "defaultIntermediate": null,
+          "recommendedFinalTarget": {
+            "axis": "DISTANCE",
+            "distanceMeters": 10000.0,
+            "targetTimeMs": 4103000
+          }
+        }
+      }
+    },
+    {
+      "id": "journey-rule-first-hold-walking-pace",
+      "description": "1.1km/10분 측정, 30분 고정. 늘리기 1단계 페이스가 1km당 8분 30초보다 느려 버티기 9분 → 30분(30단계)이다.",
+      "fr": [
+        "FR-008",
+        "FR-036"
+      ],
+      "inputEvents": [
+        {
+          "type": "firstJourney",
+          "measurement": {
+            "configuration": "COMFORTABLE",
+            "distanceMeters": 1100,
+            "sustainedMs": 600000
+          },
+          "target": {
+            "axis": "DURATION",
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 1800000
+            },
+            "targetDistanceMeters": null
+          },
+          "longestContinuous": null
+        }
+      ],
+      "expected": {
+        "result": {
+          "kind": "HOLD",
+          "holdReason": "WALKING_PACE",
+          "firstStageGoal": {
+            "axis": "DURATION",
+            "durationMs": 540000
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 530.4545454545455,
+            "slowSecPerKm": 560.4545454545455
+          },
+          "journeyGoal": {
+            "axis": "DURATION",
+            "durationMs": 1800000
+          },
+          "maxStageNumber": 30,
+          "startVdot": null,
+          "firstGap": 0.06868627544908179,
+          "intermediateGoal": false,
+          "reachableGoal": null,
+          "intermediateOptions": [],
+          "defaultIntermediate": null,
+          "recommendedFinalTarget": null
+        }
+      }
+    },
+    {
+      "id": "journey-rule-first-walk-run-intermediate",
+      "description": "처음 달려요 최장 연속 3분, 30분 고정. 버티기 1단계 2분 42초이고 30단계로 15분 18초까지만 닿아 이정표 5분·10분이 중간 목표 후보, 기본 선택은 10분이다.",
+      "fr": [
+        "FR-010",
+        "FR-036"
+      ],
+      "inputEvents": [
+        {
+          "type": "firstJourney",
+          "measurement": {
+            "configuration": "WALK_RUN",
+            "distanceMeters": 800,
+            "sustainedMs": 600000
+          },
+          "target": {
+            "axis": "DURATION",
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 1800000
+            },
+            "targetDistanceMeters": null
+          },
+          "longestContinuous": {
+            "durationMs": 180000,
+            "distanceMeters": 450
+          }
+        }
+      ],
+      "expected": {
+        "result": {
+          "kind": "HOLD",
+          "holdReason": "WALK_RUN",
+          "firstStageGoal": {
+            "axis": "DURATION",
+            "durationMs": 162000
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 385.0,
+            "slowSecPerKm": 415.0
+          },
+          "journeyGoal": {
+            "axis": "DURATION",
+            "durationMs": 600000
+          },
+          "maxStageNumber": 30,
+          "startVdot": null,
+          "firstGap": 0.0699201701190513,
+          "intermediateGoal": true,
+          "reachableGoal": {
+            "axis": "DURATION",
+            "durationMs": 918000
+          },
+          "intermediateOptions": [
+            {
+              "axis": "DURATION",
+              "durationMs": 300000
+            },
+            {
+              "axis": "DURATION",
+              "durationMs": 600000
+            }
+          ],
+          "defaultIntermediate": {
+            "axis": "DURATION",
+            "durationMs": 600000
+          },
+          "recommendedFinalTarget": null
+        }
+      }
+    },
+    {
+      "id": "journey-rule-first-extend-unreachable-intermediate",
+      "description": "3km/20분 측정, 30분 고정, 최종 9km. 30단계로 6.26km까지만 닿아 닿을 수 있는 최대값과 한두 칸 작은 값(6.18·6.22·6.26km)을 후보로 준다.",
+      "fr": [
+        "FR-007",
+        "FR-010"
+      ],
+      "inputEvents": [
+        {
+          "type": "firstJourney",
+          "measurement": {
+            "configuration": "COMFORTABLE",
+            "distanceMeters": 3000,
+            "sustainedMs": 1200000
+          },
+          "target": {
+            "axis": "DURATION",
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 9000
+            },
+            "targetDistanceMeters": null
+          },
+          "longestContinuous": null
+        }
+      ],
+      "expected": {
+        "result": {
+          "kind": "EXTEND",
+          "holdReason": null,
+          "firstStageGoal": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 3970.0
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 438.4005037783375,
+            "slowSecPerKm": 468.4005037783375
+          },
+          "journeyGoal": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 6260.0
+          },
+          "maxStageNumber": 30,
+          "startVdot": 22.94568481743328,
+          "firstGap": 0.9964585032927146,
+          "intermediateGoal": true,
+          "reachableGoal": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 6260.0
+          },
+          "intermediateOptions": [
+            {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 6180.0
+            },
+            {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 6220.0
+            },
+            {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 6260.0
+            }
+          ],
+          "defaultIntermediate": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 6260.0
+          },
+          "recommendedFinalTarget": null
+        }
+      }
+    },
+    {
+      "id": "journey-rule-next-same-fixed-value",
+      "description": "30분 늘리기 마지막 단계를 고정 시간 안 5.08km로 깼고 같은 30분·최종 6km로 정하면 2번째 여정 1단계는 깬 값 5.08km 그대로다.",
+      "fr": [
+        "FR-008",
+        "FR-039"
+      ],
+      "inputEvents": [
+        {
+          "type": "nextJourney",
+          "previous": {
+            "kind": "EXTEND",
+            "axis": "DURATION",
+            "fixedDurationMs": 1800000,
+            "targetDistanceMeters": null
+          },
+          "cleared": {
+            "distanceMeters": 5080,
+            "durationMs": 1800000
+          },
+          "target": {
+            "axis": "DURATION",
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 6000
+            },
+            "targetDistanceMeters": null
+          }
+        }
+      ],
+      "expected": {
+        "result": {
+          "kind": "EXTEND",
+          "holdReason": null,
+          "firstStageGoal": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 5080.0
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 339.3307086614173,
+            "slowSecPerKm": 369.3307086614173
+          },
+          "journeyGoal": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 6000.0
+          },
+          "maxStageNumber": 18,
+          "startVdot": 31.444764391955683,
+          "firstGap": 0.5696783464835192,
+          "intermediateGoal": false,
+          "reachableGoal": null,
+          "intermediateOptions": [],
+          "defaultIntermediate": null,
+          "recommendedFinalTarget": null
+        }
+      }
+    },
+    {
+      "id": "journey-rule-next-other-fixed-value",
+      "description": "30분 5.08km로 깬 뒤 5km 고정으로 바꾸면 그 기록의 VDOT 환산 기록을 0.9 없이 1초 올림한다.",
+      "fr": [
+        "FR-008",
+        "FR-039"
+      ],
+      "inputEvents": [
+        {
+          "type": "nextJourney",
+          "previous": {
+            "kind": "EXTEND",
+            "axis": "DURATION",
+            "fixedDurationMs": 1800000,
+            "targetDistanceMeters": null
+          },
+          "cleared": {
+            "distanceMeters": 5080,
+            "durationMs": 1800000
+          },
+          "target": {
+            "axis": "DISTANCE",
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 5000
+            },
+            "targetDistanceMeters": null
+          }
+        }
+      ],
+      "expected": {
+        "result": {
+          "kind": "REDUCE",
+          "holdReason": null,
+          "firstStageGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1771000
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 339.2,
+            "slowSecPerKm": 369.2
+          },
+          "journeyGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1210000
+          },
+          "maxStageNumber": 30,
+          "startVdot": 31.42934376653749,
+          "firstGap": 1.0,
+          "intermediateGoal": false,
+          "reachableGoal": null,
+          "intermediateOptions": [],
+          "defaultIntermediate": null,
+          "recommendedFinalTarget": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1771000
+          }
+        }
+      }
+    },
+    {
+      "id": "journey-rule-next-after-hold-extend",
+      "description": "버티기 30분을 4km로 끝내면 프로필 고정값(30분·최종 5km)의 늘리기 여정 1단계는 4km다.",
+      "fr": [
+        "FR-036",
+        "FR-039"
+      ],
+      "inputEvents": [
+        {
+          "type": "nextJourney",
+          "previous": {
+            "kind": "HOLD",
+            "axis": "DURATION",
+            "fixedDurationMs": 1800000,
+            "targetDistanceMeters": null
+          },
+          "cleared": {
+            "distanceMeters": 4000,
+            "durationMs": 1800000
+          },
+          "target": {
+            "axis": "DURATION",
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 5000
+            },
+            "targetDistanceMeters": null
+          }
+        }
+      ],
+      "expected": {
+        "result": {
+          "kind": "EXTEND",
+          "holdReason": null,
+          "firstStageGoal": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 4000.0
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 435.0,
+            "slowSecPerKm": 465.0
+          },
+          "journeyGoal": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 5000.0
+          },
+          "maxStageNumber": 19,
+          "startVdot": 23.171363974017375,
+          "firstGap": 0.575325934664921,
+          "intermediateGoal": false,
+          "reachableGoal": null,
+          "intermediateOptions": [],
+          "defaultIntermediate": null,
+          "recommendedFinalTarget": null
+        }
+      }
+    },
+    {
+      "id": "journey-rule-next-after-hold-reduce",
+      "description": "버티기 30분을 4km로 끝내고 프로필이 5km 고정이면 줄이기 여정 1단계는 VDOT 환산 기록이다.",
+      "fr": [
+        "FR-036",
+        "FR-039"
+      ],
+      "inputEvents": [
+        {
+          "type": "nextJourney",
+          "previous": {
+            "kind": "HOLD",
+            "axis": "DURATION",
+            "fixedDurationMs": 1800000,
+            "targetDistanceMeters": null
+          },
+          "cleared": {
+            "distanceMeters": 4000,
+            "durationMs": 1800000
+          },
+          "target": {
+            "axis": "DISTANCE",
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 5000
+            },
+            "targetDistanceMeters": null
+          }
+        }
+      ],
+      "expected": {
+        "result": {
+          "kind": "REDUCE",
+          "holdReason": null,
+          "firstStageGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 2275000
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 440.0,
+            "slowSecPerKm": 470.0
+          },
+          "journeyGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1414000
+          },
+          "maxStageNumber": 30,
+          "startVdot": 23.16793796097263,
+          "firstGap": 1.0,
+          "intermediateGoal": false,
+          "reachableGoal": null,
+          "intermediateOptions": [],
+          "defaultIntermediate": null,
+          "recommendedFinalTarget": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 2275000
+          }
+        }
+      }
+    },
+    {
+      "id": "journey-rule-next-reduce-same-distance",
+      "description": "10km 줄이기 마지막 단계를 68:23으로 깼고 같은 10km·최종 60:00으로 정하면 1단계는 68:23 그대로다.",
+      "fr": [
+        "FR-008",
+        "FR-039"
+      ],
+      "inputEvents": [
+        {
+          "type": "nextJourney",
+          "previous": {
+            "kind": "REDUCE",
+            "axis": "DISTANCE",
+            "fixedDurationMs": null,
+            "targetDistanceMeters": 10000
+          },
+          "cleared": {
+            "distanceMeters": 10000,
+            "durationMs": 4103000
+          },
+          "target": {
+            "axis": "DISTANCE",
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 10000,
+              "targetTimeMs": 3600000
+            },
+            "targetDistanceMeters": null
+          }
+        }
+      ],
+      "expected": {
+        "result": {
+          "kind": "REDUCE",
+          "holdReason": null,
+          "firstStageGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 10000.0,
+            "targetTimeMs": 4103000
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 395.3,
+            "slowSecPerKm": 425.3
+          },
+          "journeyGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 10000.0,
+            "targetTimeMs": 3600000
+          },
+          "maxStageNumber": 13,
+          "startVdot": 27.61614213154343,
+          "firstGap": 0.47465889867488414,
+          "intermediateGoal": false,
+          "reachableGoal": null,
+          "intermediateOptions": [],
+          "defaultIntermediate": null,
+          "recommendedFinalTarget": null
+        }
+      }
+    },
+    {
+      "id": "journey-rule-goal-change-not-done",
+      "description": "30분 4.35km 통과 뒤 5km 고정으로 바꿨는데 5km를 쉬지 않고 달려 본 적이 없으면 환산 기록 ÷ 0.9를 1초 올림해 38:35다.",
+      "fr": [
+        "FR-042"
+      ],
+      "inputEvents": [
+        {
+          "type": "goalChangeJourney",
+          "basis": {
+            "distanceMeters": 4350,
+            "durationMs": 1800000
+          },
+          "hasDoneFixedValue": false,
+          "target": {
+            "axis": "DISTANCE",
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 5000
+            },
+            "targetDistanceMeters": null
+          }
+        }
+      ],
+      "expected": {
+        "result": {
+          "kind": "REDUCE",
+          "holdReason": null,
+          "firstStageGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 2315000
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 448.0,
+            "slowSecPerKm": 478.0
+          },
+          "journeyGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1428000
+          },
+          "maxStageNumber": 30,
+          "startVdot": 22.67251482783913,
+          "firstGap": 1.0,
+          "intermediateGoal": false,
+          "reachableGoal": null,
+          "intermediateOptions": [],
+          "defaultIntermediate": null,
+          "recommendedFinalTarget": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 2084000
+          }
+        }
+      }
+    },
+    {
+      "id": "journey-rule-goal-change-done",
+      "description": "새 고정값을 해 봤으면 VDOT 환산 기록을 0.9 없이 쓴다.",
+      "fr": [
+        "FR-042"
+      ],
+      "inputEvents": [
+        {
+          "type": "goalChangeJourney",
+          "basis": {
+            "distanceMeters": 4350,
+            "durationMs": 1800000
+          },
+          "hasDoneFixedValue": true,
+          "target": {
+            "axis": "DISTANCE",
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 5000
+            },
+            "targetDistanceMeters": null
+          }
+        }
+      ],
+      "expected": {
+        "result": {
+          "kind": "REDUCE",
+          "holdReason": null,
+          "firstStageGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 2084000
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 401.8,
+            "slowSecPerKm": 431.8
+          },
+          "journeyGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1341000
+          },
+          "maxStageNumber": 30,
+          "startVdot": 25.80738131304221,
+          "firstGap": 1.0,
+          "intermediateGoal": false,
+          "reachableGoal": null,
+          "intermediateOptions": [],
+          "defaultIntermediate": null,
+          "recommendedFinalTarget": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 2084000
+          }
+        }
+      }
+    },
+    {
+      "id": "journey-rule-recommended-final-extend",
+      "description": "VDOT 26.316의 30분 예상 거리 4414.97m를 10m 내림한 4.41km가 추천 최종 목표다.",
+      "fr": [
+        "FR-035"
+      ],
+      "inputEvents": [
+        {
+          "type": "recommendedFinalTarget",
+          "vdot": 26.315995876338047,
+          "target": {
+            "axis": "DURATION",
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 1800000
+            },
+            "targetDistanceMeters": null
+          }
+        }
+      ],
+      "expected": {
+        "result": {
+          "axis": "DURATION",
+          "durationMs": 1800000,
+          "distanceMeters": 4410
+        }
+      }
+    },
+    {
+      "id": "journey-rule-recommended-final-reduce",
+      "description": "4km/26분의 VDOT로 10km 예상 기록을 1초 올림한 68:23이 추천 목표 기록이다.",
+      "fr": [
+        "FR-035"
+      ],
+      "inputEvents": [
+        {
+          "type": "recommendedFinalTarget",
+          "vdot": 27.617540209538248,
+          "target": {
+            "axis": "DISTANCE",
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 10000
+            },
+            "targetDistanceMeters": null
+          }
+        }
+      ],
+      "expected": {
+        "result": {
+          "axis": "DISTANCE",
+          "distanceMeters": 10000,
+          "targetTimeMs": 4103000
+        }
+      }
+    },
+    {
+      "id": "journey-rule-clamp-record-world-record",
+      "description": "5km 목표 기록이 세계 기록 12:35.36보다 빠르면 그보다 느린 1초 단위 12:36으로 자른다.",
+      "fr": [
+        "FR-010"
+      ],
+      "inputEvents": [
+        {
+          "type": "clampToLimits",
+          "goal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000,
+            "targetTimeMs": 700000
+          }
+        }
+      ],
+      "expected": {
+        "result": {
+          "axis": "DISTANCE",
+          "distanceMeters": 5000,
+          "targetTimeMs": 756000
+        }
+      }
+    },
+    {
+      "id": "journey-rule-clamp-distance-world-record",
+      "description": "30분 목표 거리가 세계 기록 기준 11413.1m 이상이면 그보다 짧은 10m 단위 11.41km로 자른다.",
+      "fr": [
+        "FR-010"
+      ],
+      "inputEvents": [
+        {
+          "type": "clampToLimits",
+          "goal": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 12000
+          }
+        }
+      ],
+      "expected": {
+        "result": {
+          "axis": "DURATION",
+          "durationMs": 1800000,
+          "distanceMeters": 11410
+        }
+      }
+    },
+    {
+      "id": "journey-rule-clamp-fixed-value-upper-bound",
+      "description": "고정 시간은 120분, 고정 거리는 42.195km를 넘지 않는다.",
+      "fr": [
+        "FR-010"
+      ],
+      "inputEvents": [
+        {
+          "type": "clampToLimits",
+          "goal": {
+            "axis": "DURATION",
+            "durationMs": 9000000
+          }
+        }
+      ],
+      "expected": {
+        "result": {
+          "axis": "DURATION",
+          "durationMs": 7200000
+        }
+      }
+    },
+    {
+      "id": "journey-rule-clamp-in-range-unchanged",
+      "description": "범위 안 목표는 그대로 둔다.",
+      "fr": [
+        "FR-010"
+      ],
+      "inputEvents": [
+        {
+          "type": "clampToLimits",
+          "goal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 10000,
+            "targetTimeMs": 3600000
+          }
+        }
+      ],
+      "expected": {
+        "result": {
+          "axis": "DISTANCE",
+          "distanceMeters": 10000,
+          "targetTimeMs": 3600000
+        }
       }
     }
   ]
