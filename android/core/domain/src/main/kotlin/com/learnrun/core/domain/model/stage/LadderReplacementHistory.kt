@@ -41,6 +41,17 @@ data class LadderReplacementHistory(
     fun validate(): DomainResult<LadderReplacementHistory> =
         validated {
             check(newAxis != Axis.WEIGHT, "newAxis", ValidationCodes.NOT_ALLOWED)
+            val hasJourney = previousJourneyId != null || newJourneyId != null || newJourneyKind != null
+            if (hasJourney) {
+                required(previousJourneyId, "previousJourneyId")
+                required(newJourneyId, "newJourneyId")
+                required(newJourneyKind, "newJourneyKind")
+                check(newJourneyKind?.accepts(newAxis) == true, "newAxis", ValidationCodes.MISMATCH)
+                check(newStartStageNumber == 1, "newStartStageNumber", ValidationCodes.MISMATCH)
+                inRange(previousLastStageNumber, 1..Journey.MAX_STAGE_COUNT, "previousLastStageNumber")
+            } else {
+                check(newStartStageNumber == previousLastStageNumber + 1, "newStartStageNumber", ValidationCodes.MISMATCH)
+            }
             when (reason) {
                 LadderReplacementReason.REASSESSMENT -> {
                     required(referenceRunId, "referenceRunId")
@@ -56,11 +67,16 @@ data class LadderReplacementHistory(
 
                 LadderReplacementReason.GOAL_CHANGE -> {
                     check((goalChangeReservationId == null) != (profileChangeId == null), "profileChangeId", ValidationCodes.MISMATCH)
-                    if (profileChangeId != null) required(referenceRunId, "referenceRunId")
+                    if (profileChangeId != null) {
+                        check(
+                            referenceRunId != null || (hasJourney && referenceMeasurementId != null),
+                            "referenceRunId",
+                            ValidationCodes.REQUIRED,
+                        )
+                    }
                 }
             }
             atLeast(previousLastStageNumber, 1, "previousLastStageNumber")
-            check(newStartStageNumber == previousLastStageNumber + 1, "newStartStageNumber", ValidationCodes.MISMATCH)
             nested("newGoal", newGoal.validate())
             check(newGoal.axis == newAxis, "newGoal.axis", ValidationCodes.MISMATCH)
             notBefore(selectedAt, appliedAt, "appliedAt")

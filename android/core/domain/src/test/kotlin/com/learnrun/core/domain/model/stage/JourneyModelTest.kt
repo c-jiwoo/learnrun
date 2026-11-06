@@ -189,6 +189,52 @@ class JourneyModelTest {
     }
 
     @Test
+    fun `새 전환 이력은 1에서 시작하고 이전 이력만 번호를 이어 붙인다`() {
+        val history =
+            LadderReplacementHistory(
+                id,
+                id,
+                id,
+                id,
+                LadderReplacementReason.NEXT_JOURNEY,
+                id,
+                null,
+                at,
+                at,
+                week,
+                30,
+                1,
+                Axis.DURATION,
+                target,
+                previousJourneyId = id,
+                newJourneyId = Id(UUID.fromString("00000000-0000-4000-8000-000000000002")),
+                newJourneyKind = JourneyKind.EXTEND,
+            )
+        assertInstanceOf(DomainResult.Success::class.java, history.validate())
+        assertInstanceOf(DomainResult.Failure::class.java, history.copy(newStartStageNumber = 31).validate())
+        assertInstanceOf(DomainResult.Failure::class.java, history.copy(newJourneyKind = null).validate())
+        assertInstanceOf(DomainResult.Failure::class.java, history.copy(referenceRunId = null, referenceMeasurementId = id).validate())
+        val legacy =
+            history.copy(
+                reason = LadderReplacementReason.REASSESSMENT,
+                previousJourneyId = null,
+                newJourneyId = null,
+                newJourneyKind = null,
+                newStartStageNumber = 31,
+            )
+        assertInstanceOf(DomainResult.Success::class.java, legacy.validate())
+        val goalChange =
+            history.copy(
+                reason = LadderReplacementReason.GOAL_CHANGE,
+                profileChangeId = id,
+                referenceRunId = null,
+                referenceMeasurementId = id,
+            )
+        assertInstanceOf(DomainResult.Success::class.java, goalChange.validate())
+        assertInstanceOf(DomainResult.Failure::class.java, goalChange.copy(referenceMeasurementId = null).validate())
+    }
+
+    @Test
     fun `거리 고정 측정에도 예상 기록을 저장한다`() {
         val measurement =
             MeasurementResult(
