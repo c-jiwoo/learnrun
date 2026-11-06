@@ -115,9 +115,11 @@ def parse_tasks(path):
         m = RE_CHECK.match(line)
         if m and phases:
             phases[-1]["boxes"].append({"id": m.group(2), "done": m.group(1) in "xX",
-                                        "text": re.sub(r"\[(P|US\d+)\]\s*", "", m.group(3)).strip(), "key": m.group(4)})
+                                        "text": re.sub(r"\[(P|US\d+)\]\s*", "", m.group(3)).strip(), "key": m.group(4),
+                                        "labels": re.findall(r"\[(US\d+)\]", m.group(3))})
     for p in phases:
-        labels = {l for b in p["boxes"] for l in re.findall(r"US\d+", b["text"])}
+        # 라벨은 `[US3]`처럼 대괄호로 적은 것만 본다. 설명 문장 속 "US3"는 다른 Story를 가리키는 참고일 뿐이다.
+        labels = {l for b in p["boxes"] for l in b["labels"]}
         if p["story"] and labels - {f"US{p['story']}"}:
             sys.exit(f"Phase {p['num']}: User Story {p['story']}인데 다른 Story 라벨 {sorted(labels)}이 섞여 있다.")
     return epic, phases
