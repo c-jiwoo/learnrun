@@ -8,6 +8,8 @@ import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.run.Judgement
 import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.model.stage.ContinuousSegment
+import com.learnrun.core.domain.model.stage.Journey
 import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.LadderReplacementHistory
 import com.learnrun.core.domain.model.stage.LadderReservation
@@ -48,12 +50,17 @@ interface StageRuleEngine {
         context: JudgementContext,
     ): StageDecision = applyJudgement(state, run)
 
-    /** 첫 측정 사다리 선택용. */
+    /**
+     * 첫 측정 사다리 선택용. [journeyGoal]은 003 측정 결과 화면에서 고른 첫 여정 목표(null이면 004 기본값),
+     * [longestContinuous]는 처음 달려요 측정의 가장 긴 연속 구간이다. 범위 검사는 004가 한다(1.6.0).
+     */
     fun createInitialLadder(
         reservation: LadderReservation,
         choice: LadderChoice,
         weeklyFrequency: Int,
         clock: Clock,
+        journeyGoal: Goal? = null,
+        longestContinuous: ContinuousSegment? = null,
     ): InitialLadder
 }
 
@@ -93,4 +100,6 @@ data class InitialLadder(
     val targetPace: PaceRange,
     val ladder: StageLadder,
     val firstGuide: WeeklyRunGuide,
+    // 1.6.0 첫 여정. 004가 여정 규칙(004 T108)을 붙이기 전 엔진은 null을 돌려주고, 그때는 여정 없이 저장한다.
+    val journey: Journey? = null,
 )

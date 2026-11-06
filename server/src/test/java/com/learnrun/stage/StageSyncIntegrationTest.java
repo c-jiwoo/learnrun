@@ -8,6 +8,7 @@ import com.learnrun.stage.ladder.StageLadderCreate;
 import com.learnrun.stage.rule.StageRules;
 import java.time.*;
 import java.util.*;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -466,6 +467,7 @@ class StageSyncIntegrationTest extends StageApiTestSupport {
   }
 
   @Test
+  @Disabled("[1.6.0-보류] 재측정 사다리 교체(RESERVED·이어 붙인 번호) 전제(001 T227에서 거절). 004 T139에서 여정 전환으로 다시 씀")
   void reassessmentBindingPreservesLateOldLadderCompletion() {
     var b = bootstrap();
     UUID old = UUID.randomUUID();

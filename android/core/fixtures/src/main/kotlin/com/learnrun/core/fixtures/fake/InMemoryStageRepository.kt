@@ -7,12 +7,14 @@ import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.isSuccess
 import com.learnrun.core.domain.common.map
 import com.learnrun.core.domain.common.validationFailure
+import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.UserId
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunStartSnapshot
+import com.learnrun.core.domain.model.stage.ContinuousSegment
 import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.LadderReplacementHistory
 import com.learnrun.core.domain.model.stage.LadderReservation
@@ -114,6 +116,8 @@ class InMemoryStageRepository(
     override suspend fun selectLadder(
         reservationId: Id,
         choice: LadderChoice,
+        journeyGoal: Goal?,
+        longestContinuous: ContinuousSegment?,
     ): DomainResult<StageState?> {
         val reservation =
             reservations.value.firstOrNull { it.id == reservationId }
@@ -149,7 +153,7 @@ class InMemoryStageRepository(
 
                 override fun zoneId() = zone
             }
-        val ladder = engine.createInitialLadder(reservation, choice, frequency, applicationClock)
+        val ladder = engine.createInitialLadder(reservation, choice, frequency, applicationClock, journeyGoal, longestContinuous)
         val week = ladder.firstGuide.weekStart
         val newState =
             StageState(

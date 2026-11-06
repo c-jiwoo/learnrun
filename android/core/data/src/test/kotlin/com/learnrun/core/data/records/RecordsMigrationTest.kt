@@ -8,9 +8,8 @@ import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
 import com.learnrun.core.data.db.LearnRunDatabase
+import com.learnrun.core.data.db.LearnRunMigrations
 import com.learnrun.core.data.db.UserDatabaseProvider
-import com.learnrun.core.data.prerun.room.PRE_RUN_MIGRATION_2_3
-import com.learnrun.core.data.stage.room.StageMigrations
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Id
@@ -82,7 +81,7 @@ class RecordsMigrationTest {
                         snapshot(old, tables, columns)
                     }
                 val db = provider.open(userId)
-                assertEquals(23, db.openHelper.writableDatabase.version)
+                assertEquals(24, db.openHelper.writableDatabase.version)
                 assertEquals(before, snapshot(db.openHelper.readableDatabase, tables, columns))
                 assertEquals(emptyList<String>(), db.distanceMilestoneDao().keys(userId.toString()))
                 assertTrue(
@@ -132,7 +131,7 @@ class RecordsMigrationTest {
                         snapshot(old, tables, columns)
                     }
                 val db = provider.open(userId)
-                assertEquals(23, db.openHelper.readableDatabase.version)
+                assertEquals(24, db.openHelper.readableDatabase.version)
                 assertEquals(before, snapshot(db.openHelper.readableDatabase, tables, columns))
                 assertEquals(null, db.runCompletionOriginDao().get("old-run"))
                 assertEquals(null, db.runResultViewDao().get(userId.toString(), "old-run"))
@@ -205,7 +204,7 @@ class RecordsMigrationTest {
                     }
                 val db = provider.open(userId)
                 val sqlite = db.openHelper.writableDatabase
-                assertEquals(23, sqlite.version)
+                assertEquals(24, sqlite.version)
                 assertEquals(before, snapshot(sqlite, tables, columns))
                 assertEquals(listOf("old-run"), db.completedRecordsDao().getAll(userId.toString()).map { it.run.id })
                 val projected = CadenceSummaryProjector(db).refresh(userId.toString(), "old-run")!!
@@ -248,15 +247,8 @@ class RecordsMigrationTest {
             Room
                 .databaseBuilder(ctx, LearnRunDatabase::class.java, name)
                 .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
-                .addMigrations(
-                    PRE_RUN_MIGRATION_2_3,
-                    StageMigrations.MIGRATION_4_5,
-                    StageMigrations.MIGRATION_8_9,
-                    RecordsMigrations.MIGRATION_10_11,
-                    RecordsMigrations.MIGRATION_11_12,
-                    RecordsMigrations.MIGRATION_12_13,
-                    StageMigrations.MIGRATION_18_19,
-                ).build()
+                .addMigrations(*LearnRunMigrations.ALL)
+                .build()
         }
 
     private fun oldDatabase(

@@ -8,6 +8,10 @@ import com.learnrun.core.domain.model.GoalChangeValue
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.RunCalendar
 import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.stage.Journey
+import com.learnrun.core.domain.model.stage.JourneyEndReason
+import com.learnrun.core.domain.model.stage.JourneyKind
+import com.learnrun.core.domain.model.stage.JourneyStartBasis
 import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.LadderReplacementHistory
 import com.learnrun.core.domain.model.stage.LadderReplacementReason
@@ -15,12 +19,15 @@ import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.model.stage.ReservationBoundary
+import com.learnrun.core.fixtures.JourneySpec
 import com.learnrun.core.fixtures.SampleBundle
 import com.learnrun.core.fixtures.SampleFactory
 import com.learnrun.core.fixtures.TrackSpec
+import com.learnrun.core.fixtures.challengeGoalAfter
 import com.learnrun.core.fixtures.stageBundle
 import java.time.ZoneId
 import kotlin.math.abs
+import kotlin.math.floor
 
 /** 009·011·004·012가 읽는 체중·목표 거리·달력·사다리 표본. 시작 당시 값이 그대로 남는지 본다. */
 internal object CalendarScenarios {
@@ -133,7 +140,10 @@ internal object CalendarScenarios {
         return f.stageBundle(setup, listOf(run.run), state = setup.state.copy(belongingWeek = run.run.start.belongingWeek))
     }
 
-    // 재측정으로 사다리를 바꾼다. 이전 run은 이전 사다리 값을 그대로 둔다.
+    /**
+     * 1.6.0 전 기록. 재측정 예약(NEXT_STAGE_RUN)으로 사다리를 바꾸고 번호를 이어 붙였다. 이전 run은 이전 사다리 값을 그대로 둔다.
+     * 1.6.0부터는 이렇게 새로 만들지 않지만 저장된 이전 행을 그대로 읽는지 보려고 남긴다(data-model 10·11절).
+     */
     fun ladderReplaced(f: SampleFactory): SampleBundle {
         val setup = f.stageSetup(currentStage = 3)
         val before =
@@ -226,6 +236,100 @@ internal object CalendarScenarios {
             extraMeasurements = listOf(reassessment.measurement),
             reservations = listOf(setup.reservation, reservation),
             replacements = listOf(history),
+        )
+    }
+
+    /**
+     * 1.6.0 다음 여정. 30분 버티기 여정의 마지막 스테이지 도전을 통과하고 다음 목표를 정해 30분 늘리기 여정을 만든다.
+     * 새 여정은 스테이지 1부터이고 1단계 목표 거리는 마지막으로 깬 run의 30분 안 거리다(004 FR-008·FR-039, 표본 값).
+     * 이전 여정과 그 run은 바꾸지 않는다.
+     */
+    fun journeySwitched(f: SampleFactory): SampleBundle {
+        val fixed = Goal(Axis.DURATION, durationMs = 30L * 60_000)
+        val holdSpec = JourneySpec(JourneyKind.HOLD, fixed, stageCount = 6)
+        val setup = f.stageSetup(currentStage = holdSpec.stageCount - 1, journeySpec = holdSpec)
+        val previous = setup.journey!!
+        val lastClear =
+            f.stageRun(
+                setup,
+                RunKind.CHALLENGE,
+                TrackSpec(
+                    startedAt = f.at(f.lastMonday.plusDays(1), 7),
+                    distanceMeters = f.vary(4_900.0, 0.01),
+                    paceSecPerKm = f.vary(410.0, 0.01),
+                ),
+            )
+        val selectedAt = lastClear.track.endedAt!!.plusSeconds(600)
+        val appliedAt = selectedAt
+        val appliedWeek = RunCalendar.belongingWeekOf(RunCalendar.localDateOf(appliedAt, f.zone))
+        // 직전 여정에서 마지막으로 깬 값(30분 안 거리)을 0.9 없이 10m 단위로 내려 쓴다.
+        val lastClearedDistance = floor(lastClear.track.distanceAt(fixed.durationMs!!) / 10) * 10
+        val extendSpec = JourneySpec(JourneyKind.EXTEND, fixed, stageCount = 12, firstValue = lastClearedDistance)
+        val newLadderId = f.newId()
+        val next =
+            Journey(
+                id = f.newId(),
+                userId = f.owner,
+                kind = extendSpec.kind,
+                axis = extendSpec.axis,
+                fixedGoal = extendSpec.fixedGoal,
+                finalGoal = extendSpec.finalGoal,
+                ladderId = newLadderId,
+                stageCount = extendSpec.stageCount,
+                startBasis = JourneyStartBasis.PREVIOUS_JOURNEY,
+                startBasisId = previous.id,
+                startedAt = appliedAt,
+                endedAt = null,
+                endReason = null,
+            )
+        val history =
+            LadderReplacementHistory(
+                id = f.newId(),
+                userId = f.owner,
+                previousLadderId = previous.ladderId,
+                newLadderId = newLadderId,
+                reason = LadderReplacementReason.NEXT_JOURNEY,
+                referenceRunId = lastClear.run.id,
+                goalChangeReservationId = null,
+                selectedAt = selectedAt,
+                appliedAt = appliedAt,
+                appliedWeek = appliedWeek,
+                previousLastStageNumber = previous.stageCount,
+                newStartStageNumber = 1,
+                newAxis = next.axis,
+                newGoal = extendSpec.goalFor(1),
+                previousJourneyId = previous.id,
+                newJourneyId = next.id,
+                newJourneyKind = next.kind,
+            )
+        val state =
+            setup.state.copy(
+                currentStageNumber = 1,
+                reachedAt = appliedAt,
+                maintenanceGoal = extendSpec.goalFor(1),
+                challengeGoal = next.challengeGoalAfter(1, extendSpec::goalFor),
+                ladderId = newLadderId,
+                firstStageNumber = 1,
+                firstStageGoal = extendSpec.goalFor(1),
+                journeyId = next.id,
+                journeyKind = next.kind,
+            )
+        val after =
+            f.stageRun(
+                setup.copy(state = state, goalFor = extendSpec::goalFor, journey = next),
+                RunKind.MAINTENANCE,
+                TrackSpec(
+                    startedAt = f.at(f.lastMonday.plusDays(3), 7),
+                    distanceMeters = f.vary(5_000.0, 0.01),
+                    paceSecPerKm = f.vary(385.0, 0.01),
+                ),
+            )
+        return f.stageBundle(
+            setup,
+            listOf(lastClear.run, after.run),
+            state = state,
+            replacements = listOf(history),
+            journeys = listOf(previous.copy(endedAt = appliedAt, endReason = JourneyEndReason.NEXT_JOURNEY), next),
         )
     }
 }

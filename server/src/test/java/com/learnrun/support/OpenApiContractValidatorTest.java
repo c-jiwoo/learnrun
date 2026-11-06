@@ -47,6 +47,7 @@ class OpenApiContractValidatorTest {
             List.of(FoundationSamples.weeklyFrequencyChange()),
             List.of(m, m.withId(UUID.randomUUID()).withEstimatedTargetTimeMs(null)),
             List.of(FoundationSamples.applied(FoundationSamples.awaiting(m.id()), ladderId)),
+            List.of(),
             List.of());
 
     List<String> violations =

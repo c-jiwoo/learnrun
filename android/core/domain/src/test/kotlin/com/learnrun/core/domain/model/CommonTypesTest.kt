@@ -46,6 +46,22 @@ class CommonTypesTest {
     @Nested
     inner class GoalRules {
         @Test
+        fun `시간 고정 목표 거리와 거리 고정 목표 기록을 함께 받는다`() {
+            listOf(
+                Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 3970.0),
+                Goal(Axis.DISTANCE, distanceMeters = 10_000.0, targetTimeMs = 4_559_000),
+            ).forEach { assertInstanceOf(DomainResult.Success::class.java, it.validate()) }
+            assertEquals(
+                ValidationCodes.OUT_OF_RANGE,
+                Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 0.0).validate().validationCode(),
+            )
+            assertEquals(
+                ValidationCodes.OUT_OF_RANGE,
+                Goal(Axis.DISTANCE, distanceMeters = 10_000.0, targetTimeMs = 0).validate().validationCode(),
+            )
+        }
+
+        @Test
         fun `RECORD는 distanceMeters가 필수이고 targetTimeMs는 선택이다`() {
             assertEquals(ValidationCodes.REQUIRED, Goal(Axis.RECORD).validate().validationCode())
             assertEquals("distanceMeters", Goal(Axis.RECORD).validate().validationField())

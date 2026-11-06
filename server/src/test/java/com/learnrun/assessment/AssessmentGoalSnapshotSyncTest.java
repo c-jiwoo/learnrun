@@ -121,6 +121,7 @@ class AssessmentGoalSnapshotSyncTest extends EmbeddedPostgresIntegrationTest {
         PhonePosition.POCKET,
         null,
         null,
+        null,
         null);
   }
 

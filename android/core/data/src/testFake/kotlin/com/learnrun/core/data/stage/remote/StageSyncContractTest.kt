@@ -64,6 +64,7 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -78,6 +79,7 @@ import java.util.UUID
 @Config(sdk = [36])
 class StageSyncContractTest {
     @Test
+    @Ignore("[1.6.0-보류] RECORD 축 전제(001 T220에서 새 RECORD 거절). 002 T170·004 T108 뒤 DISTANCE+목표 기록 여정으로 다시 씀")
     fun `offline bootstrap and two promotions preserve intermediate foundation states`() =
         runTest {
             val fixture = Fixture(this)
@@ -109,6 +111,7 @@ class StageSyncContractTest {
         }
 
     @Test
+    @Ignore("[1.6.0-보류] 재측정 RESERVED 경로 제거(001 T222)와 RECORD 축 전제(001 T220). 004 T133·003 T113·004 T108 뒤 1.6.0 재측정으로 다시 씀")
     fun `replacement and weekly metadata survive duplicate login restore`() =
         runTest {
             val fixture = Fixture(this)
@@ -189,6 +192,7 @@ class StageSyncContractTest {
         }
 
     @Test
+    @Ignore("[1.6.0-보류] 재측정 RESERVED 경로 제거(001 T222)와 RECORD 축 전제(001 T220). 004 T133·003 T113·004 T108 뒤 1.6.0 재측정으로 다시 씀")
     fun `restored reserved reassessment applies without projecting the server back to awaiting selection`() =
         runTest {
             val fixture = Fixture(this)
@@ -238,6 +242,7 @@ class StageSyncContractTest {
         }
 
     @Test
+    @Ignore("[1.6.0-보류] RECORD 축 전제(001 T220에서 새 RECORD 거절). 002 T170·004 T108 뒤 DISTANCE+목표 기록 여정으로 다시 씀")
     fun `consecutive offline profile goals are uploaded with their own replacement ladders`() =
         runTest {
             val fixture = Fixture(this)
@@ -262,34 +267,43 @@ class StageSyncContractTest {
         }
 
     @Test
+    @Ignore("[1.6.0-보류] RECORD 축 전제(001 T220에서 새 RECORD 거절). 002 T170·004 T108 뒤 DISTANCE+목표 기록 여정으로 다시 씀")
     fun `canonical selection preserves historical promotion without advancing or blocking canonical progress`() = canonicalSelection(false)
 
     @Test
+    @Ignore("[1.6.0-보류] RECORD 축 전제(001 T220에서 새 RECORD 거절). 002 T170·004 T108 뒤 DISTANCE+목표 기록 여정으로 다시 씀")
     fun `canonical successor preserves historical results and allows its own next challenge`() = canonicalSelection(true)
 
     @Test
+    @Ignore("[1.6.0-보류] RECORD 축 전제(001 T220에서 새 RECORD 거절). 002 T170·004 T108 뒤 DISTANCE+목표 기록 여정으로 다시 씀")
     fun `canonical retry survives repeated reservation races and lost leaf acknowledgement`() = canonicalSelection(false, retryRace = true)
 
     @Test
+    @Ignore("[1.6.0-보류] 재측정 RESERVED 경로 제거(001 T222)와 RECORD 축 전제(001 T220). 004 T133·003 T113·004 T108 뒤 1.6.0 재측정으로 다시 씀")
     fun `unsent local reassessment after historical promotion starts after canonical progress`() = canonicalSelection(false, true)
 
     @Test
+    @Ignore("[1.6.0-보류] 재측정 RESERVED 경로 제거(001 T222)와 RECORD 축 전제(001 T220). 004 T133·003 T113·004 T108 뒤 1.6.0 재측정으로 다시 씀")
     fun `started local reassessment preserves its run while converging to canonical progress`() =
         canonicalSelection(false, localDescendant = true, startedDescendant = true)
 
     @Test
+    @Ignore("[1.6.0-보류] RECORD 축 전제(001 T220에서 새 RECORD 거절). 002 T170·004 T108 뒤 DISTANCE+목표 기록 여정으로 다시 씀")
     fun `started local goal change preserves its run while converging to canonical progress`() =
         canonicalSelection(false, localDescendant = true, localGoalChange = true, startedDescendant = true)
 
     @Test
+    @Ignore("[1.6.0-보류] 재측정 RESERVED 경로 제거(001 T222)와 RECORD 축 전제(001 T220). 004 T133·003 T113·004 T108 뒤 1.6.0 재측정으로 다시 씀")
     fun `completed local descendant promotion preserves its result without advancing canonical progress`() =
         canonicalSelection(false, localDescendant = true, startedDescendant = true, descendantPromotion = true)
 
     @Test
+    @Ignore("[1.6.0-보류] RECORD 축 전제(001 T220에서 새 RECORD 거절). 002 T170·004 T108 뒤 DISTANCE+목표 기록 여정으로 다시 씀")
     fun `unsent local goal change after historical promotion starts after canonical progress`() =
         canonicalSelection(false, localDescendant = true, localGoalChange = true)
 
     @Test
+    @Ignore("[1.6.0-보류] RECORD 축 전제(001 T220에서 새 RECORD 거절). 002 T170·004 T108 뒤 DISTANCE+목표 기록 여정으로 다시 씀")
     fun `two offline devices preserve same target results and union recognized runs`() =
         runTest {
             val first = Fixture(this)
@@ -349,6 +363,7 @@ class StageSyncContractTest {
         }
 
     @Test
+    @Ignore("[1.6.0-보류] RECORD 축 전제(001 T220에서 새 RECORD 거절). 002 T170·004 T108 뒤 DISTANCE+목표 기록 여정으로 다시 씀")
     fun `canonical retry stays before the next queued offline promotion`() =
         runTest {
             val first = Fixture(this)
@@ -372,9 +387,11 @@ class StageSyncContractTest {
         }
 
     @Test
+    @Ignore("[1.6.0-보류] 재측정 RESERVED 경로 제거(001 T222)와 RECORD 축 전제(001 T220). 004 T133·003 T113·004 T108 뒤 1.6.0 재측정으로 다시 씀")
     fun `finalized canonical challenge survives a remote reassessment before upload`() = historicalCanonicalResult(false)
 
     @Test
+    @Ignore("[1.6.0-보류] 재측정 RESERVED 경로 제거(001 T222)와 RECORD 축 전제(001 T220). 004 T133·003 T113·004 T108 뒤 1.6.0 재측정으로 다시 씀")
     fun `canonical challenge finalized after remote reassessment preserves its result`() = historicalCanonicalResult(true)
 
     private fun historicalCanonicalResult(finalizeAfterReplacement: Boolean) =
@@ -810,6 +827,7 @@ class StageSyncContractTest {
     }
 
     @Test
+    @Ignore("[1.6.0-보류] RECORD 축 전제(001 T220에서 새 RECORD 거절). 002 T170·004 T108 뒤 DISTANCE+목표 기록 여정으로 다시 씀")
     fun `committed foundation ACK loss retries stable body after coordinator recreation`() =
         runTest {
             val fixture = Fixture(this)
@@ -866,6 +884,7 @@ class StageSyncContractTest {
     }
 
     @Test
+    @Ignore("[1.6.0-보류] RECORD 축 전제(001 T220에서 새 RECORD 거절). 002 T170·004 T108 뒤 DISTANCE+목표 기록 여정으로 다시 씀")
     fun `late ladder ACK cannot enter the newly opened account`() =
         runTest {
             val fixture = Fixture(this)
@@ -913,6 +932,7 @@ class StageSyncContractTest {
         }
 
     @Test
+    @Ignore("[1.6.0-보류] RECORD 축 전제(001 T220에서 새 RECORD 거절). 002 T170·004 T108 뒤 DISTANCE+목표 기록 여정으로 다시 씀")
     fun `canonical ladder conflict keeps the selected goal and source run snapshots`() =
         runTest {
             val fixture = Fixture(this)

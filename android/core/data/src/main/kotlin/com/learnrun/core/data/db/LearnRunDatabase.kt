@@ -7,6 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import com.learnrun.core.data.db.dao.ConsentRecordDao
 import com.learnrun.core.data.db.dao.GoalChangeReservationDao
+import com.learnrun.core.data.db.dao.JourneyDao
 import com.learnrun.core.data.db.dao.OutboxDao
 import com.learnrun.core.data.db.dao.PermissionStateDao
 import com.learnrun.core.data.db.dao.RunCompletionOriginDao
@@ -17,6 +18,7 @@ import com.learnrun.core.data.db.dao.UserDao
 import com.learnrun.core.data.db.dao.UserProfileDao
 import com.learnrun.core.data.db.entity.ConsentRecordEntity
 import com.learnrun.core.data.db.entity.GoalChangeReservationEntity
+import com.learnrun.core.data.db.entity.JourneyEntity
 import com.learnrun.core.data.db.entity.LadderReplacementHistoryEntity
 import com.learnrun.core.data.db.entity.LadderReservationEntity
 import com.learnrun.core.data.db.entity.MeasurementResultEntity
@@ -33,6 +35,7 @@ import com.learnrun.core.data.db.entity.run.RunCompletionOriginEntity
 import com.learnrun.core.data.db.entity.run.RunElevationProfileEntity
 import com.learnrun.core.data.db.entity.run.RunEntity
 import com.learnrun.core.data.db.entity.run.RunFatigueEvaluationEntity
+import com.learnrun.core.data.db.entity.run.RunFixedTimeDistanceMeasurementEntity
 import com.learnrun.core.data.db.entity.run.RunHeartRateSampleEntity
 import com.learnrun.core.data.db.entity.run.RunPauseEntity
 import com.learnrun.core.data.db.entity.run.RunRoutePointEntity
@@ -130,7 +133,7 @@ import com.learnrun.core.data.weeklyreport.WeeklyReportEntity
  * - 23: 자동 일시정지 제거. user_profiles.auto_pause·runs.auto_pause·run_sessions.auto_pause_enabled 열을 지우고 저장된 AUTO 일시정지를 MANUAL로 바꾼다(AutoMigration + [AutoPauseRemovalMigrationSpec]).
  */
 @Database(
-    version = 23,
+    version = 24,
     exportSchema = true,
     views = [CompletedRecordView::class],
     autoMigrations = [
@@ -155,6 +158,7 @@ import com.learnrun.core.data.weeklyreport.WeeklyReportEntity
         UserProfileEntity::class,
         GoalChangeReservationEntity::class,
         StageStateEntity::class,
+        JourneyEntity::class,
         MeasurementResultEntity::class,
         LadderReservationEntity::class,
         LadderReplacementHistoryEntity::class,
@@ -173,6 +177,7 @@ import com.learnrun.core.data.weeklyreport.WeeklyReportEntity
         RunVoiceLogEntity::class,
         RunCalorieEstimateEntity::class,
         RunTargetDistanceMeasurementEntity::class,
+        RunFixedTimeDistanceMeasurementEntity::class,
         RunFatigueEvaluationEntity::class,
         RunElevationProfileEntity::class,
         RunSessionEntity::class,
@@ -214,6 +219,8 @@ import com.learnrun.core.data.weeklyreport.WeeklyReportEntity
 )
 @TypeConverters(Converters::class)
 abstract class LearnRunDatabase : RoomDatabase() {
+    abstract fun journeyDao(): JourneyDao
+
     @Volatile
     private var closeRequested = false
 

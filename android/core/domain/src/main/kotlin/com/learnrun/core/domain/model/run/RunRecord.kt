@@ -3,11 +3,13 @@ package com.learnrun.core.domain.model.run
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.validated
+import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PhonePosition
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.stage.AssessmentConfiguration
+import com.learnrun.core.domain.model.stage.JourneyKind
 import java.time.Instant
 
 /** 재측정도 ASSESSMENT다. 자유 달리기는 없다. */
@@ -125,10 +127,16 @@ data class RunRecord(
             check(start.runId == id, "start.runId", ValidationCodes.MISMATCH)
             nested("start", start.validateAgainst(startedAt))
             if (kind.isStageRun) {
+                if (start.stageRuleVersion != null) {
+                    required(start.journeyId, "start.journeyId")
+                    required(start.journeyKind, "start.journeyKind")
+                }
                 required(start.ladderId, "start.ladderId")
                 required(start.currentStageNumber, "start.currentStageNumber")
                 required(start.selectedStageNumber, "start.selectedStageNumber")
             } else {
+                absent(start.journeyId, "start.journeyId")
+                absent(start.journeyKind, "start.journeyKind")
                 absent(start.ladderId, "start.ladderId")
                 absent(start.currentStageNumber, "start.currentStageNumber")
                 absent(start.selectedStageNumber, "start.selectedStageNumber")
@@ -144,6 +152,9 @@ data class RunRecord(
             }
 
             nested("tracking", tracking.validate())
+            if (start.journeyKind != JourneyKind.HOLD || start.axis != Axis.DISTANCE) {
+                absent(tracking.maxContinuousDistanceMeters, "tracking.maxContinuousDistanceMeters")
+            }
             notBefore(startedAt, tracking.endedAt, "tracking.endedAt")
             // 측정은 완료 여부를 쓰지 않는다(006 FR-039).
             if (kind == RunKind.ASSESSMENT) absent(tracking.completed, "tracking.completed")
@@ -160,6 +171,22 @@ data class RunRecord(
                 }
                 report.targetDistanceMeasurement?.let {
                     check(it.runId == id, "report.targetDistanceMeasurement.runId", ValidationCodes.MISMATCH)
+                }
+                report.fixedTimeDistanceMeasurement?.let {
+                    check(start.journeyKind == JourneyKind.EXTEND, "report.fixedTimeDistanceMeasurement", ValidationCodes.NOT_ALLOWED)
+                    check(it.runId == id, "report.fixedTimeDistanceMeasurement.runId", ValidationCodes.MISMATCH)
+                    check(
+                        it.fixedDurationMs == goalSnapshot.goal?.durationMs,
+                        "report.fixedTimeDistanceMeasurement.fixedDurationMs",
+                        ValidationCodes.MISMATCH,
+                    )
+                    check(
+                        it.fixedDurationMs <= tracking.movingMs && it.distanceMeters <= tracking.distanceMeters,
+                        "report.fixedTimeDistanceMeasurement",
+                        ValidationCodes.OUT_OF_RANGE,
+                    )
+                    notBefore(startedAt, it.reachedAt, "report.fixedTimeDistanceMeasurement.reachedAt")
+                    notBefore(it.reachedAt, tracking.endedAt, "report.fixedTimeDistanceMeasurement.reachedAt")
                 }
             }
 

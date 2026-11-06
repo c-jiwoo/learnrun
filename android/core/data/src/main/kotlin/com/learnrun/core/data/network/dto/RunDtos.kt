@@ -19,6 +19,7 @@ import com.learnrun.core.domain.model.run.FatigueEvaluation
 import com.learnrun.core.domain.model.run.FatigueNotEvaluatedReason
 import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.model.run.FatigueSignalKind
+import com.learnrun.core.domain.model.run.FixedTimeDistanceMeasurement
 import com.learnrun.core.domain.model.run.GapSource
 import com.learnrun.core.domain.model.run.GoalSnapshot
 import com.learnrun.core.domain.model.run.GoalSnapshotKind
@@ -29,6 +30,8 @@ import com.learnrun.core.domain.model.run.Improvement
 import com.learnrun.core.domain.model.run.ImprovementKind
 import com.learnrun.core.domain.model.run.Judgement
 import com.learnrun.core.domain.model.run.JudgementStatus
+import com.learnrun.core.domain.model.run.LevelGuidance
+import com.learnrun.core.domain.model.run.LevelGuidanceKind
 import com.learnrun.core.domain.model.run.Pause
 import com.learnrun.core.domain.model.run.PauseKind
 import com.learnrun.core.domain.model.run.Recommendation
@@ -50,6 +53,7 @@ import com.learnrun.core.domain.model.run.VoiceLog
 import com.learnrun.core.domain.model.run.WeatherHour
 import com.learnrun.core.domain.model.run.WeightSource
 import com.learnrun.core.domain.model.stage.AssessmentConfiguration
+import com.learnrun.core.domain.model.stage.JourneyKind
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.EncodeDefault.Mode.NEVER
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -110,6 +114,9 @@ data class RunStartDto(
     val checkIn: CheckInDto?,
     val aiConsentId: UUID?,
     val trainingConsentId: UUID?,
+    val journeyId: UUID? = null,
+    val journeyKind: String? = null,
+    val stageRuleVersion: String? = null,
 )
 
 @Serializable
@@ -240,6 +247,7 @@ data class TrackingDto(
     val cadenceValid: Boolean? = null,
     val trackingRuleVersion: String? = null,
     val fatigueEvaluation: FatigueEvaluationDto? = null,
+    val maxContinuousDistanceMeters: Double? = null,
 )
 
 @Serializable
@@ -268,6 +276,7 @@ data class RecommendationDto(
     val reason: String?,
     val userChoice: String?,
     val chosenAt: Instant?,
+    val levelGuidance: LevelGuidanceDto? = null,
 )
 
 @Serializable
@@ -306,6 +315,7 @@ data class ReportDto(
     val improvement: ImprovementDto? = null,
     val gapSource: String? = null,
     val elevationProfile: ElevationProfileDto? = null,
+    val fixedTimeDistanceMeasurement: FixedTimeDistanceMeasurementDto? = null,
 )
 
 @Serializable
@@ -434,6 +444,9 @@ fun RunRecord.toStartDto(): RunStartDto =
         checkIn = checkIn?.let { CheckInDto(it.pain, it.painArea, it.painAreas, it.fatigue, it.recordedAt) },
         aiConsentId = start.aiConsentId?.value,
         trainingConsentId = start.trainingConsentId?.value,
+        journeyId = start.journeyId?.value,
+        journeyKind = start.journeyKind?.name,
+        stageRuleVersion = start.stageRuleVersion,
     )
 
 fun Tracking.toDto(): TrackingDto =
@@ -487,6 +500,7 @@ fun Tracking.toDto(): TrackingDto =
         goalCompletedAt = goalCompletedAt,
         cadenceValid = cadenceValid,
         trackingRuleVersion = trackingRuleVersion,
+        maxContinuousDistanceMeters = maxContinuousDistanceMeters,
         fatigueEvaluation =
             fatigueEvaluation?.let {
                 FatigueEvaluationDto(
@@ -533,7 +547,22 @@ fun Report.toDto(): ReportDto =
             targetDistanceMeasurement?.let {
                 TargetDistanceMeasurementDto(it.targetDistanceMeters, it.movingMs, it.reachedAt, it.calculatedAt, it.ruleVersion)
             },
-        recommendation = recommendation?.let { RecommendationDto(it.kind.name, it.reason, it.userChoice, it.chosenAt) },
+        fixedTimeDistanceMeasurement =
+            fixedTimeDistanceMeasurement?.let {
+                FixedTimeDistanceMeasurementDto(it.fixedDurationMs, it.distanceMeters, it.reachedAt, it.calculatedAt, it.ruleVersion)
+            },
+        recommendation =
+            recommendation?.let {
+                RecommendationDto(
+                    it.kind.name,
+                    it.reason,
+                    it.userChoice,
+                    it.chosenAt,
+                    it.levelGuidance?.let { guide ->
+                        LevelGuidanceDto(guide.kind.name, guide.stageNumber)
+                    },
+                )
+            },
         ruleVersion = ruleVersion,
         splitPaceCv = splitPaceCv,
         improvement = improvement?.let { ImprovementDto(it.kind.name, it.phraseKey, it.numbers) },
@@ -623,6 +652,9 @@ private fun WireScope.startSnapshot(
     weightSource = code<WeightSource>(dto.weightSource, "weightSource"),
     aiConsentId = dto.aiConsentId?.toId(),
     trainingConsentId = dto.trainingConsentId?.toId(),
+    journeyId = dto.journeyId?.toId(),
+    journeyKind = codeOrNull<JourneyKind>(dto.journeyKind, "journeyKind"),
+    stageRuleVersion = dto.stageRuleVersion,
 )
 
 /** 013 워치 전송 기록의 tracking. 업로드 DTO와 같은 검증을 거친다. */
@@ -697,6 +729,7 @@ private fun WireScope.tracking(dto: TrackingDto) =
         goalCompletedAt = dto.goalCompletedAt,
         cadenceValid = dto.cadenceValid,
         trackingRuleVersion = dto.trackingRuleVersion,
+        maxContinuousDistanceMeters = dto.maxContinuousDistanceMeters,
         fatigueEvaluation = dto.fatigueEvaluation?.let { nested("fatigueEvaluation") { fatigueEvaluation(it) } },
     )
 
@@ -747,9 +780,23 @@ private fun WireScope.report(
         dto.targetDistanceMeasurement?.let {
             TargetDistanceMeasurement(runId, it.targetDistanceMeters, it.movingMs, it.reachedAt, it.calculatedAt, it.ruleVersion)
         },
+    fixedTimeDistanceMeasurement =
+        dto.fixedTimeDistanceMeasurement?.let {
+            FixedTimeDistanceMeasurement(runId, it.fixedDurationMs, it.distanceMeters, it.reachedAt, it.calculatedAt, it.ruleVersion)
+        },
     recommendation =
         dto.recommendation?.let {
-            nested("recommendation") { Recommendation(code<RecommendationKind>(it.kind, "kind"), it.reason, it.userChoice, it.chosenAt) }
+            nested("recommendation") {
+                Recommendation(
+                    code<RecommendationKind>(it.kind, "kind"),
+                    it.reason,
+                    it.userChoice,
+                    it.chosenAt,
+                    it.levelGuidance?.let { guide ->
+                        LevelGuidance(code<LevelGuidanceKind>(guide.kind, "levelGuidance.kind"), guide.stageNumber)
+                    },
+                )
+            }
         },
     ruleVersion = dto.ruleVersion,
     improvement =
@@ -767,3 +814,18 @@ private fun WireScope.report(
 
 private fun WireScope.judgement(dto: JudgementDto) =
     Judgement(code<JudgementStatus>(dto.status, "status"), dto.finalizedAt, dto.promotionApplied, dto.stageRunRecognized)
+
+@Serializable
+data class FixedTimeDistanceMeasurementDto(
+    val fixedDurationMs: Long,
+    val distanceMeters: Double,
+    val reachedAt: Instant,
+    val calculatedAt: Instant,
+    val ruleVersion: String,
+)
+
+@Serializable
+data class LevelGuidanceDto(
+    val kind: String,
+    val stageNumber: Int?,
+)

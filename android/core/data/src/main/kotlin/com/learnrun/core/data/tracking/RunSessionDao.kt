@@ -75,6 +75,9 @@ data class RunSessionEntity(
     @ColumnInfo(name = "rule_version") val ruleVersion: String,
     @ColumnInfo(name = "app_gap_ms") val appGapMs: Long,
     @ColumnInfo(name = "finish_reason") val finishReason: FinishReason?,
+    // 006 T195가 체크포인트 쓰기·복원을 연결한다. 이전 세션은 null이다.
+    @ColumnInfo(name = "current_continuous_distance_meters") val currentContinuousDistanceMeters: Double? = null,
+    @ColumnInfo(name = "max_continuous_distance_meters") val maxContinuousDistanceMeters: Double? = null,
 )
 
 @Dao

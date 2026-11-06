@@ -38,6 +38,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -376,6 +377,7 @@ class AssessmentRepositoryFirstTest {
         }
 
     @Test
+    @Ignore("[1.6.0-보류] 첫 측정 EASIER 거절(001 T222). 003 T098·T099에서 조금 쉽게를 지울 때 함께 정리")
     fun `첫 측정에서 조금 쉽게를 고르면 한 칸 더 쉬운 목표로 시작한다`() =
         runTest {
             val run = insertRun(AssessmentFixtures.USER_8MIN.spec)

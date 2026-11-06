@@ -37,4 +37,6 @@ data class RunAggregate(
     val fatigueEvaluation: RunFatigueEvaluationEntity?,
     @Relation(parentColumn = "id", entityColumn = "run_id")
     val elevationProfile: RunElevationProfileEntity?,
+    @Relation(parentColumn = "id", entityColumn = "run_id")
+    val fixedTimeDistanceMeasurement: RunFixedTimeDistanceMeasurementEntity? = null,
 )

@@ -18,6 +18,7 @@ import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.consent.ConsentRecord
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.SyncState
+import com.learnrun.core.domain.model.stage.Journey
 import com.learnrun.core.domain.model.stage.LadderReplacementHistory
 import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.MeasurementResult
@@ -92,6 +93,7 @@ class OutboxWriter
             measurements: List<MeasurementResult> = emptyList(),
             ladderReservations: List<LadderReservation> = emptyList(),
             ladderHistory: List<LadderReplacementHistory> = emptyList(),
+            journeys: List<Journey> = emptyList(),
         ) {
             val mutationId = idGenerator.newId()
             val body =
@@ -103,6 +105,7 @@ class OutboxWriter
                     measurements = measurements.map { it.toDto() },
                     ladderReservations = ladderReservations.map { it.toDto() },
                     ladderHistory = ladderHistory.map { it.toDto() },
+                    journeys = journeys.map { it.toDto() },
                 )
             val payload = NetworkJson.json.encodeToString(FoundationMutationDto.serializer(), body)
             insert(db, userId, entityId, OutboxKind.FOUNDATION, OutboxSections.FOUNDATION_SYNC, 0, payload, mutationId)

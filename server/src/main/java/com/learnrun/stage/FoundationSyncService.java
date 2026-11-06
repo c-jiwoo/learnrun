@@ -10,6 +10,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -81,6 +82,10 @@ public class FoundationSyncService {
     List<LadderReservation> reservations = new ArrayList<>(plan.reservationUpdates());
     reservations.addAll(plan.reservationInserts());
     reservations.forEach(it -> repository.upsertReservation(userId, it, revision, now));
+    // 진행 중 여정 하나 규칙(부분 unique index) 때문에 끝난 여정을 먼저 쓰고 새 여정을 넣는다.
+    plan.journeyUpserts().stream()
+        .sorted(Comparator.comparing(Journey::active))
+        .forEach(it -> repository.upsertJourney(userId, it, revision, now));
     if (plan.stageChanged()) {
       StageState stage = plan.after().stage();
       if (stage == null) {
@@ -122,6 +127,7 @@ public class FoundationSyncService {
         List.copyOf(snapshot.goalChanges().values()),
         List.copyOf(snapshot.measurements().values()),
         List.copyOf(snapshot.ladderReservations().values()),
-        List.copyOf(snapshot.ladderHistory().values()));
+        List.copyOf(snapshot.ladderHistory().values()),
+        List.copyOf(snapshot.journeys().values()));
   }
 }

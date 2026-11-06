@@ -15,6 +15,7 @@ import com.learnrun.core.domain.model.GoalChangeReservation
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.consent.ConsentRecord
+import com.learnrun.core.domain.model.stage.Journey
 import com.learnrun.core.domain.model.stage.LadderReplacementHistory
 import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.StageState
@@ -84,6 +85,15 @@ class RoomFoundationSeedWriter(
             )
         }
     }
+
+    // 스테이지 상태·예약·이력이 가리키는 여정을 먼저 넣고 같은 순서로 서버에 보낸다.
+    override suspend fun putJourneys(journeys: List<Journey>) =
+        seed { db, userId ->
+            require(journeys.all { it.userId == userId }) { "다른 계정의 여정 표본은 넣을 수 없다" }
+            require(journeys.all { it.validate().isSuccess }) { "잘못된 여정 표본" }
+            db.journeyDao().upsertJourneys(journeys.map { it.toEntity() })
+            if (journeys.isNotEmpty()) outbox.foundation(db, userId, journeys.first().id, journeys = journeys)
+        }
 
     override suspend fun putGoalChangeReservations(reservations: List<GoalChangeReservation>) =
         seed { db, userId ->

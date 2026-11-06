@@ -49,10 +49,44 @@ enum class RecommendationKind {
     NONE,
 }
 
+enum class LevelGuidanceKind {
+    CAN_CLEAR_HIGHER,
+    TRY_AGAIN,
+}
+
+/** 1.6.0 결과 수준 안내. 안내 계산은 004, 확정·저장은 009가 맡는다. */
+data class LevelGuidance(
+    val kind: LevelGuidanceKind,
+    val stageNumber: Int?,
+) {
+    fun validate(): DomainResult<LevelGuidance> =
+        validated {
+            when (kind) {
+                LevelGuidanceKind.CAN_CLEAR_HIGHER -> {
+                    required(stageNumber, "stageNumber")
+                    inRange(stageNumber, 1..30, "stageNumber")
+                }
+
+                LevelGuidanceKind.TRY_AGAIN -> {
+                    absent(stageNumber, "stageNumber")
+                }
+            }
+        }
+}
+
 /** 다음 달리기 추천과 실제 선택을 따로 남긴다. */
 data class Recommendation(
     val kind: RecommendationKind,
     val reason: String?,
     val userChoice: String?,
     val chosenAt: Instant?,
-)
+    val levelGuidance: LevelGuidance? = null,
+) {
+    fun validate(): DomainResult<Recommendation> =
+        validated {
+            levelGuidance?.let {
+                nested("levelGuidance", it.validate())
+                check(kind == RecommendationKind.CHALLENGE, "kind", ValidationCodes.MISMATCH)
+            }
+        }
+}
