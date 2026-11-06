@@ -319,7 +319,7 @@ object NavigationTestTags {
 // consentSettings: 설정 "개인정보·동의" 화면(US5). Hilt 없이 그리는 테스트는 넘기지 않아 자리 표시 화면이 된다.
 // assessment: 003 측정 결과·제안 저장소. 없으면(화면 뼈대 테스트) 측정 화면 대신 자리 표시 화면을 그린다.
 // stages: 001 스테이지 저장소. 003 재선택 안내가 사다리 예약을 읽는다.
-// runScreen: 006 달리기 화면. 끝나면 runId로 009 결과 화면에 간다. 없으면(화면 뼈대 테스트) 자리 표시 화면이다.
+// runScreen: 006 달리기 화면. 끝나면 runId로 009 결과 화면에 간다. 워밍업 3분을 못 채워 저장하지 않은 run은 홈으로 돌아가 안내한다(009 FR-006). 없으면(화면 뼈대 테스트) 자리 표시 화면이다.
 // resultScreen: 009 결과 화면. 닫기·측정 결과(003)로 넘기기 콜백을 받는다. 없으면(화면 뼈대 테스트) 자리 표시 화면이다.
 // runRequested: 진행 중 달리기나 이어 달리기 질문이 있으면 true. 그동안 다른 화면에 있으면 달리기 화면으로 보낸다.
 // openRunSignal: 진행 중 알림을 눌러 앱을 열 때마다 바뀌는 값. 바뀌었을 때 진행 중 달리기가 있으면 달리기 화면으로 간다.
@@ -342,7 +342,7 @@ fun LearnRunNavHost(
     // 017 US4 측정 무효 결과 지도. 끝난 run의 저장 경로를 카카오맵(못 쓰면 지도 배경 없는 경로)으로 그린다. null이면 가상 지도다.
     assessmentRouteMap: (@Composable (runId: Id, modifier: Modifier) -> Unit)? = null,
     stages: StageRepository? = null,
-    runScreen: (@Composable (onFinished: (runId: String) -> Unit) -> Unit)? = null,
+    runScreen: (@Composable (onFinished: (runId: String) -> Unit, onDiscarded: () -> Unit) -> Unit)? = null,
     voiceGuidance: VoiceGuidanceSettings? = null,
     resultScreen: (
         @Composable (
@@ -1116,11 +1116,20 @@ fun LearnRunNavHost(
             }
             composable(LearnRunRoutes.RUN) {
                 if (runScreen != null) {
-                    runScreen { runId ->
-                        navController.navigate(LearnRunRoutes.runResult(runId)) {
-                            popUpTo(LearnRunRoutes.RUN) { inclusive = true }
-                        }
-                    }
+                    val scope = rememberCoroutineScope()
+                    val discardedMessage = stringResource(R.string.run_discarded_short)
+                    runScreen(
+                        { runId ->
+                            navController.navigate(LearnRunRoutes.runResult(runId)) {
+                                popUpTo(LearnRunRoutes.RUN) { inclusive = true }
+                            }
+                        },
+                        {
+                            // 워밍업 3분을 못 채운 기록은 저장하지 않았다. 결과 화면 없이 홈으로 돌아가 알린다(009 FR-006, 2026-11-06).
+                            navController.goStageHome()
+                            scope.launch { snackbarHostState.showSnackbar(discardedMessage) }
+                        },
+                    )
                 } else {
                     DestinationPlaceholder(title = stringResource(R.string.run_title))
                 }

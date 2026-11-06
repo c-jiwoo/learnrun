@@ -1,5 +1,6 @@
 package com.learnrun.core.domain.report
 
+import com.learnrun.core.domain.fatigue.FatigueRulesJson
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.run.TrackingEndReason
@@ -36,6 +37,27 @@ object ShortRunPolicy {
             tracking.completed == true -> false
             else -> isShort(tracking, rules)
         }
+
+    /**
+     * 저장하지 않을 기록(FR-006, 2026-11-06). 이동 시간이 워밍업(008 `warmupExcludeMs`, 3분)에 못 미치면 006 종료 저장 직후 로컬에서 지우고
+     * 결과 화면 대신 홈으로 돌아간다. 측정·004 목표를 채운 기록·시작 실패는 [shouldHold]와 같은 이유로 예외다.
+     * 거리만 짧은 기록(0.5km 미만, 이동 3분 이상)은 그대로 보류하고 결과 화면에서 저장 여부를 묻는다.
+     */
+    fun shouldDiscard(
+        kind: RunKind,
+        tracking: Tracking,
+        belowMovingMs: Long = DISCARD_BELOW_MOVING_MS,
+    ): Boolean =
+        when {
+            tracking.inProgress -> false
+            kind == RunKind.ASSESSMENT -> false
+            tracking.trackingEndReason == TrackingEndReason.START_FAILED -> false
+            tracking.completed == true -> false
+            else -> tracking.movingMs < belowMovingMs
+        }
+
+    /** 워밍업과 같은 3분. 사용자 결정(2026-11-06)으로 008 워밍업 제외 시간을 그대로 쓴다. */
+    val DISCARD_BELOW_MOVING_MS: Long = FatigueRulesJson.WARMUP_EXCLUDE_MS
 
     /** 거리·이동 시간만 본 짧은 기록 여부. 결과 화면의 "워치만" 짧은 기록 판단에도 쓴다. */
     fun isShort(

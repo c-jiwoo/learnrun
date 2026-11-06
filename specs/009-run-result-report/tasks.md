@@ -125,6 +125,8 @@ Epic: S15P31E104-180
 - [x] T110 [US1] 판정 그래프 보정(FR-041): 옛 규칙 기록은 범례를 "1분 평균 페이스"로 쓰고, 30초 미만 창(러닝 끝 몇 초 등)은 그래프 점에서 뺀다. 실제 기기 기록으로 확인 (T109 변경) (S15P31E104-435)
 - [x] T111 [US1] 판정 통합(FR-003·FR-035): 기록 유지와 기록 도전을 같은 기준으로 판정한다. 통과는 목표 양 완료 + 페이스 조건 + 기록 줄이기면 목표 기록 이내. 규칙 버전 report-1.2.0, 결과 화면에 목표 양·목표 기록 미달 줄. 테스트·에뮬레이터로 확인 (T035·T044·T108 변경) (S15P31E104-441)
 
+- [x] T112 [US1] 워밍업 3분 미만 기록 미저장(FR-006, 2026-11-06): `ShortRunPolicy.shouldDiscard`로 이동 시간이 008 `warmupExcludeMs` 미만이면 006 종료 저장 직후 `UploadHoldRepository.discard`로 지우고, `ActiveRunSessionHolder.discardedRun`으로 결과 화면 대신 홈으로 보내 "3분 미만 러닝은 저장하지 않아요"를 띄운다. 거리만 짧은 기록은 그대로 묻는다 (T086 변경) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/ShortRunPolicy.kt, android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngine.kt, android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngineFactory.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
+
 **Checkpoint**: 샘플 기록으로 판정 값이 손계산과 일치하고 결과 화면 블록이 순서대로 보인다. 확정 `gapSplits`가 한 번만 쓰이고 004가 `passed`를 읽을 수 있다. 경로 지도는 카카오맵 플래그가 꺼져 있거나 키가 없으면 `RouteCanvas`로 그려지고, 짧은 기록은 사용자가 답할 때까지 서버로 나가지 않는다. DEM은 로컬 서버·Testcontainers로 확인한다.
 
 ---

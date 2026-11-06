@@ -4,6 +4,7 @@ import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.model.run.Tracking
+import com.learnrun.core.domain.report.UploadHoldRepository
 import com.learnrun.core.domain.tracking.LocationUpdates
 import com.learnrun.core.domain.tracking.MonotonicClock
 import com.learnrun.core.domain.tracking.PolicyInput
@@ -47,6 +48,8 @@ class RunEngineFactory
         private val waiter: RunWaiter = RunWaiter.REAL,
         private val weatherUpdates: WeatherUpdates = WeatherUpdates.NONE,
         private val watchStatus: Optional<WatchStatusProvider> = Optional.empty(),
+        // 009 짧은 기록 보류 저장소. 있으면 워밍업 3분을 못 채운 기록을 종료 직후 지운다(FR-006, 2026-11-06).
+        private val holds: Optional<UploadHoldRepository> = Optional.empty(),
     ) {
         @OptIn(ExperimentalCoroutinesApi::class)
         fun create(
@@ -75,6 +78,7 @@ class RunEngineFactory
                     voiceUnavailable = { tts.unavailable.value },
                     onPauseLong = { notification.notify(RunNotification.PAUSE_LONG_ID, notification.pauseLong()) },
                     onPauseLongDismiss = { notification.cancel(RunNotification.PAUSE_LONG_ID) },
+                    discardShortRun = holds.orElse(null)?.let { repository -> { runId -> repository.discard(runId) } },
                 )
             return RunEngineRunner(
                 engine = engine,

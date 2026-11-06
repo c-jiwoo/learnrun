@@ -4,6 +4,7 @@ import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.run.TrackingEndReason
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.Instant
@@ -24,6 +25,27 @@ class ShortRunPolicyTest {
             trackingEndReason = reason,
             completed = completed,
         )
+
+    // 2026-11-06: 워밍업 3분(008 warmupExcludeMs)을 못 채운 기록은 저장하지 않는다. 거리만 짧은 기록은 그대로 보류하고 묻는다.
+    @Test
+    fun `이동 3분 미만이면 저장하지 않는다`() {
+        assertEquals(180_000L, ShortRunPolicy.DISCARD_BELOW_MOVING_MS)
+        assertTrue(ShortRunPolicy.shouldDiscard(RunKind.MAINTENANCE, ended(1_200.0, 179_999)))
+        assertTrue(ShortRunPolicy.shouldDiscard(RunKind.CHALLENGE, ended(100.0, 30_000)))
+    }
+
+    @Test
+    fun `이동 3분 경계와 거리만 짧은 기록은 지우지 않고 보류한다`() {
+        assertFalse(ShortRunPolicy.shouldDiscard(RunKind.MAINTENANCE, ended(300.0, 180_000)))
+        assertTrue(ShortRunPolicy.shouldHold(RunKind.MAINTENANCE, ended(300.0, 180_000)))
+    }
+
+    @Test
+    fun `측정·목표 달성·시작 실패 기록은 짧아도 지우지 않는다`() {
+        assertFalse(ShortRunPolicy.shouldDiscard(RunKind.ASSESSMENT, ended(100.0, 30_000)))
+        assertFalse(ShortRunPolicy.shouldDiscard(RunKind.MAINTENANCE, ended(300.0, 120_000, completed = true)))
+        assertFalse(ShortRunPolicy.shouldDiscard(RunKind.MAINTENANCE, ended(0.0, 0, reason = TrackingEndReason.START_FAILED)))
+    }
 
     @Test
     fun `거리 500m 미만이면 이동 시간이 길어도 보류한다`() {
