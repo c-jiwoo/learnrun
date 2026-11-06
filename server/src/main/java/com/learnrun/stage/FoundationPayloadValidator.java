@@ -60,6 +60,10 @@ public class FoundationPayloadValidator {
     checkUniqueIds(
         "ladderReservations", ids(mutation.ladderReservations(), LadderReservation::id), issues);
     checkUniqueIds("ladderHistory", ids(mutation.ladderHistory(), LadderHistory::id), issues);
+    for (int i = 0; i < mutation.journeys().size(); i++) {
+      checkJourney("journeys[" + i + "]", mutation.journeys().get(i), issues);
+    }
+    checkUniqueIds("journeys", ids(mutation.journeys(), Journey::id), issues);
     if (!issues.isEmpty()) {
       throw new ValidationException("기반 상태 값이 계약 규칙과 맞지 않아요.", Map.of("violations", issues));
     }
@@ -94,6 +98,48 @@ public class FoundationPayloadValidator {
     }
     if (s.firstStageGoal().axis() != s.axis()) {
       issues.add(path + ".firstStageGoal.axis must equal axis");
+    }
+    checkJourneyRef(path, "journeyId", s.journeyId(), "journeyKind", s.journeyKind(), issues);
+    if (s.journeyKind() != null && !s.journeyKind().allows(s.axis())) {
+      issues.add(path + ".journeyKind " + s.journeyKind() + " does not allow axis " + s.axis());
+    }
+  }
+
+  // 1.6.0 여정(data-model 4-1절). 사용자당 진행 중 하나는 저장된 행과 합쳐 FoundationTransitions가 본다.
+  private void checkJourney(String path, Journey j, List<String> issues) {
+    if (j.axis() != Axis.DURATION && j.axis() != Axis.DISTANCE) {
+      issues.add(path + ".axis must be DURATION or DISTANCE");
+    } else if (!j.kind().allows(j.axis())) {
+      issues.add(path + ".kind " + j.kind() + " does not allow axis " + j.axis());
+    }
+    checkGoal(path + ".fixedGoal", j.fixedGoal(), issues);
+    checkGoal(path + ".finalGoal", j.finalGoal(), issues);
+    if (j.fixedGoal().axis() != j.axis()) {
+      issues.add(path + ".fixedGoal.axis must equal axis");
+    }
+    if (j.finalGoal().axis() != j.axis()) {
+      issues.add(path + ".finalGoal.axis must equal axis");
+    }
+    if (j.stageCount() < 1 || j.stageCount() > 30) {
+      issues.add(path + ".stageCount must be 1..30");
+    }
+    if ((j.endedAt() == null) != (j.endReason() == null)) {
+      issues.add(path + ".endedAt and endReason must be set together");
+    }
+    if (j.endedAt() != null && j.endedAt().isBefore(j.startedAt())) {
+      issues.add(path + ".endedAt must not be before startedAt");
+    }
+  }
+
+  private void checkJourneyRef(
+      String path,
+      String idName,
+      @Nullable UUID id,
+      String kindName,
+      @Nullable JourneyKind kind,
+      List<String> issues) {
+    if ((id == null) != (kind == null)) {
+      issues.add(path + "." + idName + " and " + kindName + " must be set together");
     }
   }
 
@@ -212,6 +258,9 @@ public class FoundationPayloadValidator {
     if (r.appliedWeek() != null) {
       checkMonday(path + ".appliedWeek", r.appliedWeek(), issues);
     }
+    if (r.journeyKind() != null && !r.journeyKind().allows(r.axis())) {
+      issues.add(path + ".journeyKind " + r.journeyKind() + " does not allow axis " + r.axis());
+    }
   }
 
   private void checkHistory(String path, LadderHistory h, List<String> issues) {
@@ -236,6 +285,16 @@ public class FoundationPayloadValidator {
     }
     checkMonday(path + ".appliedWeek", h.appliedWeek(), issues);
     checkGoal(path + ".newGoal", h.newGoal(), issues);
+    checkJourneyRef(
+        path, "newJourneyId", h.newJourneyId(), "newJourneyKind", h.newJourneyKind(), issues);
+    if (h.newJourneyKind() != null && !h.newJourneyKind().allows(h.newAxis())) {
+      issues.add(
+          path
+              + ".newJourneyKind "
+              + h.newJourneyKind()
+              + " does not allow newAxis "
+              + h.newAxis());
+    }
     if (h.newGoal().axis() != h.newAxis()) {
       issues.add(path + ".newGoal.axis must equal newAxis");
     }

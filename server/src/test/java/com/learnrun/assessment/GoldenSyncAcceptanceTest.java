@@ -19,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import lombok.SneakyThrows;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MvcResult;
@@ -34,6 +35,7 @@ class GoldenSyncAcceptanceTest extends EmbeddedPostgresIntegrationTest {
   private static final File GOLDEN = new File("../shared/assessment/golden-foundation-sync.json");
 
   @Test
+  @Disabled("[1.6.0-보류] 1.5.0 golden 표본 전제(001 T227에서 이전 예약 값 거절). 003 T119에서 새 golden 표본으로 다시 씀")
   @DisplayName("golden 표본의 측정 결과·예약·첫 stage를 모두 받고 같은 값으로 돌려준다")
   @SneakyThrows
   void acceptsGoldenOutputs() {

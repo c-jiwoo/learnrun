@@ -21,6 +21,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import org.springframework.lang.Nullable;
 
 /**
  * {@code POST /me/foundation:sync}의 상태 전이 검증(data-model 3·4·9~11절). DB 없이 도는 순수 규칙이다. 위반은 422
@@ -53,6 +54,7 @@ public final class FoundationTransitions {
             concat(reservations.inserts(), reservations.updates()),
             LadderReservation::id);
     List<LadderHistory> historyInserts = planHistory(before, mutation, afterGoalChanges, refs);
+    List<Journey> journeyUpserts = planJourneys(before, mutation);
     StageState afterStage = mutation.stage() != null ? mutation.stage() : before.stage();
     FoundationSnapshot after =
         new FoundationSnapshot(
@@ -60,8 +62,13 @@ public final class FoundationTransitions {
             afterGoalChanges,
             afterMeasurements,
             afterReservations,
-            merge(before.ladderHistory(), historyInserts, LadderHistory::id));
+            merge(before.ladderHistory(), historyInserts, LadderHistory::id),
+            merge(before.journeys(), journeyUpserts, Journey::id));
     boolean stageChanged = !Objects.equals(afterStage, before.stage());
+    checkActiveJourneys(after);
+    if (stageChanged && afterStage != null && afterStage.axis() == Axis.RECORD) {
+      throw reject(afterStage.ladderId(), "LEGACY_VALUE", "1.6.0부터 스테이지 축 RECORD는 새로 쓰지 않아요.");
+    }
     checkStage(before, after, stageChanged, reservations, historyInserts, refs);
     // 적용 시각 순서. 같은 시각이면 들어온 순서를 지킨다.
     List<GoalChange> applied = new ArrayList<>(goalChanges.newlyApplied());
@@ -77,7 +84,28 @@ public final class FoundationTransitions {
         reservations.inserts(),
         reservations.updates(),
         historyInserts,
-        applied);
+        applied,
+        journeyUpserts);
+  }
+
+  // 여정은 004가 만들고 끝낸다. 여기서는 id 기준으로 합치고, 전이 규칙은 checkJourneyTransitions가 본다.
+  private static List<Journey> planJourneys(
+      FoundationSnapshot before, FoundationMutation mutation) {
+    List<Journey> upserts = new ArrayList<>();
+    for (Journey j : mutation.journeys()) {
+      if (j.equals(before.journeys().get(j.id()))) {
+        continue;
+      }
+      upserts.add(j);
+    }
+    return upserts;
+  }
+
+  private static void checkActiveJourneys(FoundationSnapshot after) {
+    List<Journey> active = after.journeys().values().stream().filter(Journey::active).toList();
+    if (active.size() > 1) {
+      throw reject(active.get(1).id(), "JOURNEY_ACTIVE_ONE", "진행 중인 여정은 하나만 둘 수 있어요.");
+    }
   }
 
   private static void checkForeignIds(FoundationMutation mutation, FoundationReferences refs) {
@@ -91,6 +119,7 @@ public final class FoundationTransitions {
     mutation
         .ladderHistory()
         .forEach(it -> ids.add(new Ref(FoundationTable.LADDER_HISTORY, it.id())));
+    mutation.journeys().forEach(it -> ids.add(new Ref(FoundationTable.JOURNEYS, it.id())));
     for (Ref ref : ids) {
       if (refs.isForeignId(ref.table(), ref.id())) {
         throw reject(ref.id(), "ID_UNAVAILABLE", "이미 쓰인 id예요.");
@@ -127,8 +156,10 @@ public final class FoundationTransitions {
       if (m.goal() != null && m.goal().axis() != m.axis()) {
         throw reject(m.id(), "AXIS_MISMATCH", "측정 목표의 축이 측정 축과 달라요.");
       }
-      if (m.estimatedTargetTimeMs() != null && (m.axis() != Axis.RECORD || !m.valid())) {
-        throw reject(m.id(), "ESTIMATE_NOT_ALLOWED", "예상 기록은 기록 줄이기 축의 유효 측정에만 있어요.");
+      // 1.6.0: 거리 고정 축(1.6.0 전은 기록 줄이기 축)의 유효 측정만 예상 기록을 둔다.
+      if (m.estimatedTargetTimeMs() != null
+          && ((m.axis() != Axis.DISTANCE && m.axis() != Axis.RECORD) || !m.valid())) {
+        throw reject(m.id(), "ESTIMATE_NOT_ALLOWED", "예상 기록은 거리 고정 축의 유효 측정에만 있어요.");
       }
       usedRunIds.put(m.runId(), m);
       inserts.add(m);
@@ -280,8 +311,9 @@ public final class FoundationTransitions {
     List<LadderReservation> updates = new ArrayList<>();
     List<LadderReservation> applied = new ArrayList<>();
     for (LadderReservation r : mutation.ladderReservations()) {
-      checkReservationShape(r, measurements);
       LadderReservation existing = before.ladderReservations().get(r.id());
+      checkReservationLegacyValues(existing, r);
+      checkReservationShape(r, measurements);
       if (existing == null) {
         if (!canReach(r.boundary(), LadderReservationStatus.AWAITING_SELECTION, r.status())) {
           throw reject(r.id(), "RESERVATION_TRANSITION", "이 사다리 예약 상태로 바꿀 수 없어요.");
@@ -305,6 +337,7 @@ public final class FoundationTransitions {
               .withStartStageNumber(r.startStageNumber())
               .withAppliedAt(r.appliedAt())
               .withAppliedWeek(r.appliedWeek())
+              .withAppliedJourneyId(r.appliedJourneyId())
               .equals(r);
       if (!fixed) {
         throw reject(r.id(), "RESERVATION_IMMUTABLE", "사다리 추천 내용은 바꿀 수 없어요.");
@@ -327,6 +360,39 @@ public final class FoundationTransitions {
       }
     }
     return new ReservationPlan(inserts, updates, applied);
+  }
+
+  /**
+   * 1.6.0 전 값(data-model 10절). 축 RECORD, choice EASIER·KEEP, status RESERVED·KEPT, boundary
+   * NEXT_STAGE_RUN은 이전 행을 읽기 위해서만 남긴다. 새 행에 쓰거나 기존 행을 이 값으로 바꾸면 거절하고, 이전 행은 CANCELLED로 닫는 것만 받는다.
+   */
+  private static void checkReservationLegacyValues(
+      @Nullable LadderReservation existing, LadderReservation r) {
+    boolean legacy;
+    if (existing == null) {
+      legacy =
+          r.axis() == Axis.RECORD
+              || r.choice() == LadderChoice.EASIER
+              || r.choice() == LadderChoice.KEEP
+              || r.status() == LadderReservationStatus.RESERVED
+              || r.status() == LadderReservationStatus.KEPT
+              || r.boundary() == LadderBoundary.NEXT_STAGE_RUN;
+    } else if (existing.equals(r)) {
+      legacy = false;
+    } else {
+      boolean legacyRow =
+          existing.axis() == Axis.RECORD || existing.boundary() == LadderBoundary.NEXT_STAGE_RUN;
+      legacy =
+          (legacyRow && r.status() != LadderReservationStatus.CANCELLED)
+              || (r.choice() != existing.choice()
+                  && (r.choice() == LadderChoice.EASIER || r.choice() == LadderChoice.KEEP))
+              || (r.status() != existing.status()
+                  && (r.status() == LadderReservationStatus.RESERVED
+                      || r.status() == LadderReservationStatus.KEPT));
+    }
+    if (legacy) {
+      throw reject(r.id(), "RESERVATION_TRANSITION_INVALID", "1.6.0부터 이 사다리 예약 값은 새로 쓰지 않아요.");
+    }
   }
 
   private static void checkReservationShape(
@@ -395,6 +461,9 @@ public final class FoundationTransitions {
           throw reject(h.id(), "HISTORY_APPEND_ONLY", "사다리 교체 이력은 바꿀 수 없어요.");
         }
         continue;
+      }
+      if (h.newAxis() == Axis.RECORD) {
+        throw reject(h.id(), "LEGACY_VALUE", "1.6.0부터 스테이지 축 RECORD는 새로 쓰지 않아요.");
       }
       if (h.newStartStageNumber() != h.previousLastStageNumber() + 1) {
         throw reject(h.id(), "HISTORY_START_STAGE", "새 사다리는 이전 마지막 스테이지 다음 번호에서 시작해요.");
