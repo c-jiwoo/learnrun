@@ -352,8 +352,8 @@ class FoundationSyncIntegrationTest extends PostgresIntegrationTest {
   }
 
   @Test
-  @DisplayName("재측정 사다리는 RESERVED를 거쳐 교체 이력과 함께 적용되고 이력은 append-only다")
-  void reassessmentLadderWithHistory() {
+  @DisplayName("1.6.0 전 재측정 예약 값은 새로 쓰면 422이고 저장된 RESERVED는 그대로 읽혀 CANCELLED로만 닫힌다")
+  void legacyReassessmentValues() {
     TestAccount account = createAccount();
     MeasurementResult first = measurement(insertRun(account.userId()));
     var initial = StageRegressionFixtures.awaiting(first.id(), LadderBoundary.INITIAL_SELECTION);
@@ -368,11 +368,10 @@ class FoundationSyncIntegrationTest extends PostgresIntegrationTest {
             ladderId,
             1,
             FoundationSamples.SELECTED_AT);
-    StageState stage = StageRegressionFixtures.state(ladder, first.id());
     sync(
         account,
         mutation(0)
-            .withStage(stage)
+            .withStage(StageRegressionFixtures.state(ladder, first.id()))
             .withMeasurements(List.of(first))
             .withLadderReservations(List.of(applied(initial, ladderId))));
 
@@ -387,51 +386,73 @@ class FoundationSyncIntegrationTest extends PostgresIntegrationTest {
     MeasurementResult re = measurement(reRunId, MeasurementType.REASSESSMENT, null);
     LadderReservation waiting =
         StageRegressionFixtures.awaiting(re.id(), LadderBoundary.NEXT_STAGE_RUN);
-    sync(
-        account,
-        mutation(1).withMeasurements(List.of(re)).withLadderReservations(List.of(waiting)));
-    LadderReservation reservedRow = reserved(waiting);
-    sync(account, mutation(2).withLadderReservations(List.of(reservedRow)));
-    // RESERVED 동안 기존 stage는 그대로다.
+    MvcResult rejected =
+        post(
+            account,
+            SYNC,
+            mutation(1).withMeasurements(List.of(re)).withLadderReservations(List.of(waiting)));
+    assertEquals(422, rejected.getResponse().getStatus());
+    assertEquals("INVALID_TRANSITION", json(rejected).get("error").get("code").asText());
     assertEquals(
-        ladderId.toString(), json(get(account, FOUNDATION)).get("stage").get("ladderId").asText());
+        "RESERVATION_TRANSITION_INVALID",
+        json(rejected).get("error").get("details").get("reason").asText());
 
-    UUID newLadder = com.learnrun.stage.rule.StageIds.ladder(account.userId(), reservedRow.id());
-    Instant appliedAt = Instant.parse("2026-10-19T01:00:00Z");
-    var replacement =
-        StageRegressionFixtures.seedLadder(
-            jdbc, objectMapper, account.userId(), re, reservedRow, newLadder, 2, appliedAt);
-    LadderHistory history =
-        new LadderHistory(
-            UUID.randomUUID(),
-            ladderId,
-            newLadder,
-            LadderReplacementReason.REASSESSMENT,
-            reRunId,
-            null,
-            Objects.requireNonNull(reservedRow.selectedAt()),
-            appliedAt,
-            FoundationSamples.NEXT_MONDAY,
-            1,
-            2,
-            Axis.RECORD,
-            replacement.firstStageGoal());
-    StageState newStage = StageRegressionFixtures.state(replacement, re.id());
+    // 1.5.0 때 저장된 RESERVED 행. 서버는 그대로 읽어 돌려준다.
+    sync(account, mutation(1).withMeasurements(List.of(re)));
+    LadderReservation reservedRow = reserved(waiting);
+    new FoundationRepository(jdbc, objectMapper)
+        .upsertReservation(account.userId(), reservedRow, 2, FoundationSamples.SELECTED_AT);
+    JsonNode stored = reservationById(json(get(account, FOUNDATION)), reservedRow.id());
+    assertEquals("RESERVED", stored.get("status").asText());
+    assertEquals("NEXT_STAGE_RUN", stored.get("boundary").asText());
+    assertTrue(stored.get("appliedJourneyId").isNull());
+    assertTrue(stored.get("journeyKind").isNull());
+
     JsonNode state =
         sync(
             account,
-            mutation(3)
-                .withStage(newStage)
-                .withLadderReservations(List.of(applied(reservedRow, newLadder, 2, appliedAt)))
-                .withLadderHistory(List.of(history)));
-    assertEquals(1, state.get("ladderHistory").size());
-    assertEquals(2, state.get("stage").get("firstStageNumber").asInt());
+            mutation(2)
+                .withLadderReservations(
+                    List.of(reservedRow.withStatus(LadderReservationStatus.CANCELLED))));
+    assertEquals("CANCELLED", reservationById(state, reservedRow.id()).get("status").asText());
+  }
+
+  @Test
+  @DisplayName("여정 전환 이력은 append-only이고 1.6.0 전 이력은 여정 필드 없이 읽힌다")
+  void historyIsAppendOnly() {
+    TestAccount account = createAccount();
+    UUID runId = insertRun(account.userId());
+    UUID previousLadder = UUID.randomUUID();
+    UUID newLadder = UUID.randomUUID();
+    LadderHistory history =
+        new LadderHistory(
+            UUID.randomUUID(),
+            previousLadder,
+            newLadder,
+            LadderReplacementReason.REASSESSMENT,
+            runId,
+            null,
+            FoundationSamples.SELECTED_AT,
+            FoundationSamples.SELECTED_AT,
+            FoundationSamples.MONDAY,
+            1,
+            2,
+            Axis.RECORD,
+            FoundationSamples.RECORD_GOAL);
+    new FoundationRepository(jdbc, objectMapper)
+        .insertHistory(account.userId(), history, 0, FoundationSamples.SELECTED_AT);
+
+    JsonNode stored = json(get(account, FOUNDATION)).get("ladderHistory").get(0);
+    assertEquals("RECORD", stored.get("newAxis").asText());
+    assertEquals(2, stored.get("newStartStageNumber").asInt());
+    assertTrue(stored.get("newJourneyId").isNull());
+    assertTrue(stored.get("referenceMeasurementId").isNull());
 
     MvcResult edited =
         post(
             account,
             SYNC,
-            mutation(4)
+            mutation(0)
                 .withLadderHistory(
                     List.of(history.withPreviousLastStageNumber(2).withNewStartStageNumber(3))));
     assertEquals(
@@ -442,6 +463,70 @@ class FoundationSyncIntegrationTest extends PostgresIntegrationTest {
             jdbc.update(
                 "UPDATE ladder_replacement_history SET new_start_stage_number = 9 WHERE id = ?",
                 history.id()));
+  }
+
+  @Test
+  @DisplayName("여정과 stage·예약의 여정 열을 저장하고 진행 중 여정은 하나만 둔다")
+  void savesJourneys() {
+    TestAccount account = createAccount();
+    MeasurementResult m =
+        measurement(insertRun(account.userId())).withStageRuleVersion("stage-2.0.0");
+    LadderReservation reservation =
+        StageRegressionFixtures.awaiting(m.id(), LadderBoundary.INITIAL_SELECTION)
+            .withJourneyKind(JourneyKind.REDUCE);
+    sync(
+        account,
+        mutation(0).withMeasurements(List.of(m)).withLadderReservations(List.of(reservation)));
+    UUID ladderId = com.learnrun.stage.rule.StageIds.ladder(account.userId(), reservation.id());
+    var ladder =
+        StageRegressionFixtures.seedLadder(
+            jdbc,
+            objectMapper,
+            account.userId(),
+            m,
+            reservation,
+            ladderId,
+            1,
+            FoundationSamples.SELECTED_AT);
+    Journey journey =
+        FoundationSamples.journey(ladderId).withKind(JourneyKind.REDUCE).withStartBasisId(m.id());
+    StageState stage =
+        StageRegressionFixtures.state(ladder, m.id())
+            .withJourneyId(journey.id())
+            .withJourneyKind(journey.kind());
+    LadderReservation applied = applied(reservation, ladderId).withAppliedJourneyId(journey.id());
+
+    JsonNode state =
+        sync(
+            account,
+            mutation(1)
+                .withStage(stage)
+                .withLadderReservations(List.of(applied))
+                .withJourneys(List.of(journey)));
+
+    assertEquals(journey.id().toString(), state.get("stage").get("journeyId").asText());
+    assertEquals("REDUCE", state.get("stage").get("journeyKind").asText());
+    assertEquals(
+        journey.id().toString(),
+        state.get("ladderReservations").get(0).get("appliedJourneyId").asText());
+    assertEquals("REDUCE", state.get("ladderReservations").get(0).get("journeyKind").asText());
+    assertEquals(1, state.get("journeys").size());
+    assertEquals(1, count("journeys", account));
+    assertEquals(
+        "stage-2.0.0",
+        jdbc.queryForObject(
+            "SELECT stage_rule_version FROM measurement_results WHERE id = ?",
+            String.class,
+            m.id()));
+
+    MvcResult second =
+        post(
+            account,
+            SYNC,
+            mutation(2).withJourneys(List.of(FoundationSamples.journey(UUID.randomUUID()))));
+    assertEquals(422, second.getResponse().getStatus());
+    assertEquals(
+        "JOURNEY_ACTIVE_ONE", json(second).get("error").get("details").get("reason").asText());
   }
 
   @Test
@@ -599,6 +684,8 @@ class FoundationSyncIntegrationTest extends PostgresIntegrationTest {
     var target = com.learnrun.stage.rule.StageRules.select(ladder, 1, RunKind.CHALLENGE, null);
     var snapshot =
         com.learnrun.run.RunSamples.start(RunKind.CHALLENGE, startedAt, null, 65.0)
+            .withAxis(target.axis())
+            .withTargetDistanceMeters(target.targetDistanceMeters())
             .withLadderId(ladderId)
             .withCurrentStageNumber(1)
             .withSelectedStageNumber(1)
@@ -675,6 +762,13 @@ class FoundationSyncIntegrationTest extends PostgresIntegrationTest {
             "SELECT count(*) FROM " + table + " WHERE user_id = ?",
             Integer.class,
             account.userId()));
+  }
+
+  private static JsonNode reservationById(JsonNode state, UUID id) {
+    for (JsonNode r : state.get("ladderReservations")) {
+      if (r.get("id").asText().equals(id.toString())) return r;
+    }
+    throw new AssertionError("reservation " + id + " not found");
   }
 
   @SneakyThrows

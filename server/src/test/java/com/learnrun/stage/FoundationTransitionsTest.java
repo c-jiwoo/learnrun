@@ -171,6 +171,21 @@ class FoundationTransitionsTest {
             FoundationSnapshot.EMPTY,
             mutation(0).withMeasurements(List.of(invalid.withEstimatedTargetTimeMs(null))));
     assertNull(single(ok.measurementInserts()).estimatedTargetTimeMs());
+
+    // 1.6.0: 거리 고정 측정은 예상 기록을 두고, 시간 고정 측정은 두지 않는다.
+    MeasurementResult distance = measurement(assessmentRun);
+    assertEquals(Axis.DISTANCE, distance.axis());
+    assertEquals(
+        1_950_000L,
+        single(
+                plan(FoundationSnapshot.EMPTY, mutation(0).withMeasurements(List.of(distance)))
+                    .measurementInserts())
+            .estimatedTargetTimeMs());
+    MeasurementResult duration =
+        distance.withAxis(Axis.DURATION).withGoal(FoundationSamples.DURATION_GOAL);
+    assertReason(
+        "ESTIMATE_NOT_ALLOWED",
+        () -> plan(FoundationSnapshot.EMPTY, mutation(0).withMeasurements(List.of(duration))));
   }
 
   @Test
@@ -198,103 +213,6 @@ class FoundationTransitionsTest {
                 .withLadderReservations(List.of(applied(r, ladderId))));
     assertTrue(ok.stageChanged());
     assertEquals(LadderReservationStatus.APPLIED, single(ok.reservationUpdates()).status());
-  }
-
-  @Test
-  @DisplayName("첫 측정 예약은 RESERVED나 KEEP을 거치지 않는다")
-  void initialReservationSkipsReserved() {
-    MeasurementResult m = measurement(assessmentRun);
-    LadderReservation r = awaiting(m.id());
-    FoundationSnapshot before =
-        FoundationSnapshot.EMPTY
-            .withMeasurements(byId(MeasurementResult::id, m))
-            .withLadderReservations(byId(LadderReservation::id, r));
-
-    assertReason(
-        "RESERVATION_TRANSITION",
-        () -> plan(before, mutation(1).withLadderReservations(List.of(reserved(r)))));
-  }
-
-  @Test
-  @DisplayName("재측정 예약은 RESERVED 동안 stage를 바꾸지 않고 적용은 교체 이력과 함께 온다")
-  void reassessmentAppliesWithHistory() {
-    MeasurementResult first = measurement(assessmentRun);
-    UUID ladderId = UUID.randomUUID();
-    StageState stage = firstStage(ladderId, first.id());
-    UUID reRun = UUID.randomUUID();
-    refs.runs.put(reRun, RunKind.ASSESSMENT);
-    MeasurementResult re = measurement(reRun, MeasurementType.REASSESSMENT, 1_950_000L);
-    LadderReservation waiting = awaiting(re.id(), LadderBoundary.NEXT_STAGE_RUN);
-    LadderReservation reservedRow = reserved(waiting);
-    FoundationSnapshot before =
-        FoundationSnapshot.EMPTY
-            .withStage(stage)
-            .withMeasurements(byId(MeasurementResult::id, first, re))
-            .withLadderReservations(byId(LadderReservation::id, reservedRow));
-    UUID newLadder = UUID.randomUUID();
-    LadderReservation appliedRow =
-        applied(reservedRow, newLadder, 2, FoundationSamples.SELECTED_AT);
-
-    assertReason(
-        "REPLACEMENT_MISMATCH",
-        () -> plan(before, mutation(3).withLadderReservations(List.of(appliedRow))));
-
-    LadderHistory history = replacement(ladderId, newLadder, reRun);
-    StageState newStage =
-        stage
-            .withLadderId(newLadder)
-            .withCurrentStageNumber(2)
-            .withFirstStageNumber(2)
-            .withAssessmentId(re.id());
-    FoundationPlan ok =
-        plan(
-            before,
-            mutation(3)
-                .withStage(newStage)
-                .withLadderReservations(List.of(appliedRow))
-                .withLadderHistory(List.of(history)));
-    assertEquals(List.of(history), ok.historyInserts());
-
-    FoundationSnapshot after =
-        before.withStage(newStage).withLadderHistory(byId(LadderHistory::id, history));
-    assertReason(
-        "HISTORY_APPEND_ONLY",
-        () ->
-            plan(
-                after,
-                mutation(4)
-                    .withLadderHistory(
-                        List.of(
-                            history.withPreviousLastStageNumber(2).withNewStartStageNumber(3)))));
-  }
-
-  @Test
-  @DisplayName("KEEP은 재측정에서만 고르고 KEPT는 다시 바꿀 수 없다")
-  void keptIsFinal() {
-    UUID reRun = UUID.randomUUID();
-    refs.runs.put(reRun, RunKind.ASSESSMENT);
-    MeasurementResult re = measurement(reRun, MeasurementType.REASSESSMENT, 1_950_000L);
-    LadderReservation waiting = awaiting(re.id(), LadderBoundary.NEXT_STAGE_RUN);
-    LadderReservation kept =
-        reserved(waiting).withChoice(LadderChoice.KEEP).withStatus(LadderReservationStatus.KEPT);
-    FoundationSnapshot before =
-        FoundationSnapshot.EMPTY
-            .withMeasurements(byId(MeasurementResult::id, re))
-            .withLadderReservations(byId(LadderReservation::id, waiting));
-
-    assertEquals(
-        List.of(kept),
-        plan(before, mutation(1).withLadderReservations(List.of(kept))).reservationUpdates());
-
-    FoundationSnapshot afterKept = before.withLadderReservations(byId(LadderReservation::id, kept));
-    assertReason(
-        "RESERVATION_TRANSITION",
-        () ->
-            plan(
-                afterKept,
-                mutation(2)
-                    .withLadderReservations(
-                        List.of(kept.withStatus(LadderReservationStatus.CANCELLED)))));
   }
 
   @Test
@@ -375,6 +293,178 @@ class FoundationTransitionsTest {
   }
 
   @Test
+  @DisplayName("첫 측정 예약은 RESERVED를 거치지 않고 1.6.0부터 RESERVED는 새로 쓰지 않는다")
+  void initialReservationSkipsReserved() {
+    MeasurementResult m = measurement(assessmentRun);
+    LadderReservation r = awaiting(m.id());
+    FoundationSnapshot before =
+        FoundationSnapshot.EMPTY
+            .withMeasurements(byId(MeasurementResult::id, m))
+            .withLadderReservations(byId(LadderReservation::id, r));
+
+    assertReason(
+        "RESERVATION_TRANSITION_INVALID",
+        () -> plan(before, mutation(1).withLadderReservations(List.of(reserved(r)))));
+  }
+
+  @Test
+  @DisplayName("1.6.0 전 RESERVED 재측정 예약은 CANCELLED로 닫는 것만 받고 적용은 거절한다")
+  void legacyReservedOnlyCancels() {
+    MeasurementResult first = measurement(assessmentRun);
+    UUID ladderId = UUID.randomUUID();
+    StageState stage = firstStage(ladderId, first.id());
+    UUID reRun = UUID.randomUUID();
+    refs.runs.put(reRun, RunKind.ASSESSMENT);
+    MeasurementResult re = measurement(reRun, MeasurementType.REASSESSMENT, 1_950_000L);
+    LadderReservation reservedRow = reserved(awaiting(re.id(), LadderBoundary.NEXT_STAGE_RUN));
+    FoundationSnapshot before =
+        FoundationSnapshot.EMPTY
+            .withStage(stage)
+            .withMeasurements(byId(MeasurementResult::id, first, re))
+            .withLadderReservations(byId(LadderReservation::id, reservedRow));
+
+    // 저장된 이전 행을 그대로 다시 보내면 바뀐 것이 없다.
+    assertFalse(
+        plan(before, mutation(3).withLadderReservations(List.of(reservedRow))).hasChanges());
+
+    UUID newLadder = UUID.randomUUID();
+    assertReason(
+        "RESERVATION_TRANSITION_INVALID",
+        () ->
+            plan(
+                before,
+                mutation(3)
+                    .withStage(stage.withLadderId(newLadder).withAssessmentId(re.id()))
+                    .withLadderReservations(
+                        List.of(applied(reservedRow, newLadder, 2, FoundationSamples.SELECTED_AT)))
+                    .withLadderHistory(List.of(replacement(ladderId, newLadder, reRun)))));
+
+    LadderReservation cancelled = reservedRow.withStatus(LadderReservationStatus.CANCELLED);
+    assertEquals(
+        List.of(cancelled),
+        plan(before, mutation(3).withLadderReservations(List.of(cancelled))).reservationUpdates());
+  }
+
+  @Test
+  @DisplayName("사다리 교체 이력은 append-only다")
+  void historyIsAppendOnly() {
+    MeasurementResult first = measurement(assessmentRun);
+    UUID ladderId = UUID.randomUUID();
+    UUID newLadder = UUID.randomUUID();
+    LadderHistory history = replacement(ladderId, newLadder, assessmentRun);
+    FoundationSnapshot after =
+        FoundationSnapshot.EMPTY
+            .withStage(firstStage(newLadder, first.id()).withCurrentStageNumber(2))
+            .withMeasurements(byId(MeasurementResult::id, first))
+            .withLadderHistory(byId(LadderHistory::id, history));
+
+    assertFalse(plan(after, mutation(4).withLadderHistory(List.of(history))).hasChanges());
+    assertReason(
+        "HISTORY_APPEND_ONLY",
+        () ->
+            plan(
+                after,
+                mutation(4)
+                    .withLadderHistory(
+                        List.of(
+                            history.withPreviousLastStageNumber(2).withNewStartStageNumber(3)))));
+  }
+
+  @Test
+  @DisplayName("1.6.0부터 KEEP·KEPT는 새로 쓰지 않고 저장된 KEPT는 다시 바꿀 수 없다")
+  void keptIsFinal() {
+    UUID reRun = UUID.randomUUID();
+    refs.runs.put(reRun, RunKind.ASSESSMENT);
+    MeasurementResult re = measurement(reRun, MeasurementType.REASSESSMENT, 1_950_000L);
+    LadderReservation waiting = awaiting(re.id(), LadderBoundary.NEXT_STAGE_RUN);
+    LadderReservation kept =
+        reserved(waiting).withChoice(LadderChoice.KEEP).withStatus(LadderReservationStatus.KEPT);
+    FoundationSnapshot before =
+        FoundationSnapshot.EMPTY
+            .withMeasurements(byId(MeasurementResult::id, re))
+            .withLadderReservations(byId(LadderReservation::id, waiting));
+
+    assertReason(
+        "RESERVATION_TRANSITION_INVALID",
+        () -> plan(before, mutation(1).withLadderReservations(List.of(kept))));
+
+    FoundationSnapshot afterKept = before.withLadderReservations(byId(LadderReservation::id, kept));
+    assertFalse(plan(afterKept, mutation(2).withLadderReservations(List.of(kept))).hasChanges());
+    assertReason(
+        "RESERVATION_TRANSITION",
+        () ->
+            plan(
+                afterKept,
+                mutation(2)
+                    .withLadderReservations(
+                        List.of(kept.withStatus(LadderReservationStatus.CANCELLED)))));
+  }
+
+  @Test
+  @DisplayName("1.6.0 전 값(RECORD·EASIER·KEEP·RESERVED·KEPT·NEXT_STAGE_RUN)으로 새 행을 만들면 거절한다")
+  void rejectsLegacyValuesOnNewRows() {
+    MeasurementResult m = measurement(assessmentRun);
+    FoundationSnapshot before =
+        FoundationSnapshot.EMPTY.withMeasurements(byId(MeasurementResult::id, m));
+    LadderReservation fresh = awaiting(m.id());
+    List<LadderReservation> legacy =
+        List.of(
+            fresh
+                .withAxis(Axis.RECORD)
+                .withGoal(FoundationSamples.RECORD_GOAL)
+                .withRecommendedFirstGoal(FoundationSamples.LEGACY_FIRST_GOAL),
+            reserved(fresh),
+            reserved(fresh).withChoice(LadderChoice.EASIER),
+            reserved(fresh).withChoice(LadderChoice.KEEP).withStatus(LadderReservationStatus.KEPT),
+            fresh.withBoundary(LadderBoundary.NEXT_STAGE_RUN));
+    for (LadderReservation r : legacy) {
+      assertReason(
+          "RESERVATION_TRANSITION_INVALID",
+          () -> plan(before, mutation(1).withLadderReservations(List.of(r))));
+    }
+
+    StageState stage = firstStage(UUID.randomUUID(), m.id());
+    FoundationSnapshot staged = before.withStage(stage);
+    StageState recordStage =
+        stage
+            .withAxis(Axis.RECORD)
+            .withMaintenanceGoal(FoundationSamples.LEGACY_FIRST_GOAL)
+            .withFirstStageGoal(FoundationSamples.LEGACY_FIRST_GOAL);
+    assertReason("LEGACY_VALUE", () -> plan(staged, mutation(1).withStage(recordStage)));
+
+    LadderHistory recordHistory =
+        replacement(stage.ladderId(), UUID.randomUUID(), assessmentRun)
+            .withNewAxis(Axis.RECORD)
+            .withNewGoal(FoundationSamples.RECORD_GOAL);
+    assertReason(
+        "LEGACY_VALUE", () -> plan(staged, mutation(1).withLadderHistory(List.of(recordHistory))));
+
+    // 저장된 1.6.0 전 stage는 그대로 읽히고, 같은 값을 다시 보내도 바뀐 것이 없다.
+    FoundationSnapshot legacyStage = before.withStage(recordStage);
+    assertFalse(plan(legacyStage, mutation(1).withStage(recordStage)).hasChanges());
+  }
+
+  @Test
+  @DisplayName("진행 중인 여정은 하나만 두고 끝난 여정은 여러 개 둘 수 있다")
+  void keepsOneActiveJourney() {
+    Journey active = FoundationSamples.journey(UUID.randomUUID());
+    Journey ended =
+        FoundationSamples.journey(UUID.randomUUID())
+            .withEndedAt(FoundationSamples.SELECTED_AT.plusSeconds(60))
+            .withEndReason(JourneyEndReason.NEXT_JOURNEY);
+    FoundationSnapshot before =
+        FoundationSnapshot.EMPTY.withJourneys(byId(Journey::id, active, ended));
+
+    assertReason(
+        "JOURNEY_ACTIVE_ONE",
+        () ->
+            plan(
+                before,
+                mutation(1).withJourneys(List.of(FoundationSamples.journey(UUID.randomUUID())))));
+    assertFalse(plan(before, mutation(1).withJourneys(List.of(active, ended))).hasChanges());
+  }
+
+  @Test
   @DisplayName("다른 계정이 쓰는 id는 받지 않는다")
   void rejectsForeignIds() {
     GoalChange change = weeklyFrequencyChange();
@@ -383,6 +473,12 @@ class FoundationTransitionsTest {
     assertReason(
         "ID_UNAVAILABLE",
         () -> plan(FoundationSnapshot.EMPTY, mutation(0).withGoalChanges(List.of(change))));
+
+    Journey journey = FoundationSamples.journey(UUID.randomUUID());
+    refs.foreign.add(journey.id());
+    assertReason(
+        "ID_UNAVAILABLE",
+        () -> plan(FoundationSnapshot.EMPTY, mutation(0).withJourneys(List.of(journey))));
   }
 
   private LadderHistory replacement(UUID previous, UUID next, UUID runId) {
@@ -398,8 +494,8 @@ class FoundationTransitionsTest {
         FoundationSamples.MONDAY,
         1,
         2,
-        Axis.RECORD,
-        FoundationSamples.RECORD_GOAL);
+        Axis.DISTANCE,
+        FoundationSamples.TARGET_GOAL);
   }
 
   private FoundationPlan plan(FoundationSnapshot before, FoundationMutation mutation) {
