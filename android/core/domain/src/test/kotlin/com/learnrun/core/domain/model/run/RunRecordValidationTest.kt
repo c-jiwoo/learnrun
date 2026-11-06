@@ -160,7 +160,10 @@ class RunRecordValidationTest {
                 run.copy(start = run.start.copy(journeyId = null, journeyKind = null)).validate(),
             )
             val assessment = assessmentRun()
-            assertInstanceOf(DomainResult.Success::class.java, assessment.copy(start = assessment.start.copy(stageRuleVersion = "stage-2.0.0")).validate())
+            assertInstanceOf(
+                DomainResult.Success::class.java,
+                assessment.copy(start = assessment.start.copy(stageRuleVersion = "stage-2.0.0")).validate(),
+            )
             assertInstanceOf(
                 DomainResult.Failure::class.java,
                 assessment.copy(start = assessment.start.copy(journeyId = ladderId, journeyKind = JourneyKind.EXTEND)).validate(),
@@ -171,12 +174,22 @@ class RunRecordValidationTest {
         fun `여정이 있는 새 기록은 RECORD 축을 쓰지 않고 거리 고정이면 목표 거리가 필수다`() {
             val run = currentRun()
             val goal = Goal(Axis.RECORD, distanceMeters = 5000.0, targetTimeMs = 1_800_000)
-            val legacy = maintenanceRun().let {
-                it.copy(start = it.start.copy(axis = Axis.RECORD, targetDistanceMeters = 5000.0), goalSnapshot = it.goalSnapshot.copy(goal = goal))
-            }
+            val legacy =
+                maintenanceRun().let {
+                    it.copy(
+                        start = it.start.copy(axis = Axis.RECORD, targetDistanceMeters = 5000.0),
+                        goalSnapshot = it.goalSnapshot.copy(goal = goal),
+                    )
+                }
             assertInstanceOf(DomainResult.Success::class.java, legacy.validate())
-            assertInstanceOf(DomainResult.Failure::class.java, legacy.copy(start = legacy.start.copy(journeyId = ladderId, journeyKind = JourneyKind.REDUCE)).validate())
-            assertInstanceOf(DomainResult.Failure::class.java, run.start.copy(axis = Axis.DISTANCE, journeyKind = JourneyKind.REDUCE).validate())
+            assertInstanceOf(
+                DomainResult.Failure::class.java,
+                legacy.copy(start = legacy.start.copy(journeyId = ladderId, journeyKind = JourneyKind.REDUCE)).validate(),
+            )
+            assertInstanceOf(
+                DomainResult.Failure::class.java,
+                run.start.copy(axis = Axis.DISTANCE, journeyKind = JourneyKind.REDUCE).validate(),
+            )
             assertInstanceOf(
                 DomainResult.Success::class.java,
                 run.start.copy(axis = Axis.DISTANCE, journeyKind = JourneyKind.REDUCE, targetDistanceMeters = 5000.0).validate(),
@@ -186,15 +199,22 @@ class RunRecordValidationTest {
         @Test
         fun `연속 거리는 유한한 0 이상 값이고 총 거리보다 클 수 없다`() {
             val base = currentRun()
-            val run = base.copy(
-                start = base.start.copy(axis = Axis.DISTANCE, journeyKind = JourneyKind.HOLD, targetDistanceMeters = 3000.0),
-                goalSnapshot = base.goalSnapshot.copy(goal = Goal(Axis.DISTANCE, distanceMeters = 3000.0)),
-            )
+            val run =
+                base.copy(
+                    start = base.start.copy(axis = Axis.DISTANCE, journeyKind = JourneyKind.HOLD, targetDistanceMeters = 3000.0),
+                    goalSnapshot = base.goalSnapshot.copy(goal = Goal(Axis.DISTANCE, distanceMeters = 3000.0)),
+                )
             listOf(0.0, run.tracking.distanceMeters).forEach {
-                assertInstanceOf(DomainResult.Success::class.java, run.copy(tracking = run.tracking.copy(maxContinuousDistanceMeters = it)).validate())
+                assertInstanceOf(
+                    DomainResult.Success::class.java,
+                    run.copy(tracking = run.tracking.copy(maxContinuousDistanceMeters = it)).validate(),
+                )
             }
             listOf(-1.0, 4200.1, Double.NaN, Double.POSITIVE_INFINITY).forEach {
-                assertInstanceOf(DomainResult.Failure::class.java, run.copy(tracking = run.tracking.copy(maxContinuousDistanceMeters = it)).validate())
+                assertInstanceOf(
+                    DomainResult.Failure::class.java,
+                    run.copy(tracking = run.tracking.copy(maxContinuousDistanceMeters = it)).validate(),
+                )
             }
         }
 
@@ -202,10 +222,22 @@ class RunRecordValidationTest {
         fun `고정 시간 안 거리의 시간은 시작 목표와 같아야 한다`() {
             val run = currentRun()
             val measured = FixedTimeDistanceMeasurement(runId, 1_200_000, 3000.0, at(1200), endedAt, "report-1.3.0")
-            val report = Report(
-                3, 0.8, null, null, true, null, null, null, "report-1.3.0", null, null, null,
-                fixedTimeDistanceMeasurement = measured,
-            )
+            val report =
+                Report(
+                    3,
+                    0.8,
+                    null,
+                    null,
+                    true,
+                    null,
+                    null,
+                    null,
+                    "report-1.3.0",
+                    null,
+                    null,
+                    null,
+                    fixedTimeDistanceMeasurement = measured,
+                )
             assertInstanceOf(DomainResult.Success::class.java, run.copy(report = report).validate())
             assertInstanceOf(
                 DomainResult.Failure::class.java,
@@ -223,7 +255,8 @@ class RunRecordValidationTest {
             }
             assertInstanceOf(DomainResult.Success::class.java, LevelGuidance(LevelGuidanceKind.TRY_AGAIN, null).validate())
             assertInstanceOf(DomainResult.Failure::class.java, LevelGuidance(LevelGuidanceKind.TRY_AGAIN, 1).validate())
-            val recommendation = Recommendation(RecommendationKind.CHALLENGE, null, null, null, LevelGuidance(LevelGuidanceKind.TRY_AGAIN, null))
+            val recommendation =
+                Recommendation(RecommendationKind.CHALLENGE, null, null, null, LevelGuidance(LevelGuidanceKind.TRY_AGAIN, null))
             assertInstanceOf(DomainResult.Success::class.java, recommendation.validate())
             assertInstanceOf(DomainResult.Failure::class.java, recommendation.copy(kind = RecommendationKind.MAINTENANCE).validate())
         }
