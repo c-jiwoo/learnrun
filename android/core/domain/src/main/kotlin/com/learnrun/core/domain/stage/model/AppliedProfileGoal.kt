@@ -5,6 +5,8 @@ import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.validated
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.stage.ProfileStageTarget
+import com.learnrun.core.domain.stage.StageRuleConfig
 
 /** null인 래퍼는 이전 저장값의 미확인 상태, goal=null은 목표를 설정하지 않은 프로필이다. */
 data class AppliedProfileGoal(
@@ -50,6 +52,43 @@ data class AppliedProfileGoal(
                 canonicalGoal,
                 if (axis == Axis.RECORD) targetDistanceMeters ?: canonicalGoal?.distanceMeters else null,
             ).also { require(it.validate() is DomainResult.Success) { "Invalid applied profile goal" } }
+        }
+
+        /**
+         * stage-2.0.0 여정이 적용한 프로필 값(research §2·§8). 여정 축·고정값·최종 목표만 남긴다.
+         * 서버 `StageRuleValidator.profileTarget`과 같은 매핑이다. 시간 고정은 `Goal(DURATION, 고정 시간, 최종 목표 거리)`,
+         * 거리 고정(이전 RECORD 포함)은 `Goal(DISTANCE, 고정 거리, 최종 목표 기록)`이고 targetDistanceMeters는 비운다.
+         * 고정값이 비었으면 30분·5km로 본다. 체중 줄이기는 [ProfileStageTarget]이 이미 최종 목표 없는 30분으로 바꿔 둔다.
+         */
+        fun forJourney(
+            target: ProfileStageTarget,
+            config: StageRuleConfig = StageRuleConfig.DEFAULT,
+        ): AppliedProfileGoal {
+            val goal = target.goal
+            val canonical =
+                when (target.axis) {
+                    Axis.DURATION -> {
+                        Goal(
+                            Axis.DURATION,
+                            durationMs = goal?.durationMs ?: config.defaultFixedDurationMs,
+                            distanceMeters = goal?.distanceMeters,
+                        )
+                    }
+
+                    Axis.DISTANCE, Axis.RECORD -> {
+                        val fixed =
+                            (if (target.axis == Axis.RECORD) target.targetDistanceMeters ?: goal?.distanceMeters else goal?.distanceMeters)
+                                ?: config.defaultFixedDistanceMeters
+                        Goal(Axis.DISTANCE, distanceMeters = fixed, targetTimeMs = goal?.targetTimeMs)
+                    }
+
+                    Axis.WEIGHT -> {
+                        throw IllegalArgumentException("WEIGHT is not a running stage axis")
+                    }
+                }
+            return AppliedProfileGoal(canonical.axis, canonical, null).also {
+                require(it.validate() is DomainResult.Success) { "Invalid journey profile goal" }
+            }
         }
     }
 }

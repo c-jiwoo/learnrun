@@ -120,14 +120,25 @@ class LadderCalculator(
         require((previous == null) == (source == LadderSource.FIRST_ASSESSMENT || source == LadderSource.LEGACY_RESET)) {
             "Only the first journey has no previous journey"
         }
-        val basisId =
+        val id =
             when (source) {
-                LadderSource.FIRST_ASSESSMENT, LadderSource.REASSESSMENT -> requireNotNull(basis.ladderReservationId)
-                LadderSource.GOAL_CHANGE -> requireNotNull(basis.goalChangeReservationId ?: basis.profileChangeId)
-                LadderSource.NEXT_JOURNEY -> requireNotNull(basis.profileChangeId)
-                LadderSource.LEGACY_RESET -> requireNotNull(basis.basisMeasurementId)
+                LadderSource.FIRST_ASSESSMENT, LadderSource.REASSESSMENT -> {
+                    LadderIds.create(basis.userId, requireNotNull(basis.ladderReservationId))
+                }
+
+                LadderSource.GOAL_CHANGE -> {
+                    LadderIds.create(basis.userId, requireNotNull(basis.goalChangeReservationId ?: basis.profileChangeId))
+                }
+
+                LadderSource.NEXT_JOURNEY -> {
+                    LadderIds.create(basis.userId, requireNotNull(basis.profileChangeId))
+                }
+
+                // 근거 id가 "legacy-reset:" + 측정 id라 측정 근거 여정과 id가 겹치지 않는다(research §2).
+                LadderSource.LEGACY_RESET -> {
+                    LadderIds.legacyResetId(basis.userId, requireNotNull(basis.basisMeasurementId))
+                }
             }
-        val id = LadderIds.create(basis.userId, basisId)
         val now = clock.now()
         val ladder =
             StageLadder(

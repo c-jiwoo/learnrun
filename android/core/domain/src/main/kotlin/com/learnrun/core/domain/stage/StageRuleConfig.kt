@@ -31,6 +31,8 @@ data class StageRuleConfig(
     val firstStageRatio: Double = 0.9,
     // FR-042·002 FR-028: 체중 줄이기나 고정 시간이 비어 있는 시간 고정 프로필은 30분 고정으로 본다.
     val defaultFixedDurationMs: Long = 1_800_000L,
+    // 서버 StageRuleValidator와 같이 고정 거리가 비어 있는 거리 고정 프로필은 5km 고정으로 본다(여정 프로필 값 비교·식별자용).
+    val defaultFixedDistanceMeters: Double = 5_000.0,
     // FR-036: 1단계 목표 페이스가 1km당 8분 30초보다 느리면 버티기 여정으로 시작한다.
     val walkingPaceThresholdSecPerKm: Double = 510.0,
     // FR-007: k번째 칸 = 첫 칸 × q^(k−1). 30단계면 첫 칸이 마지막 칸의 3배다.
