@@ -70,7 +70,7 @@ Epic: S15P31E104-82
 - [x] T187 Jenkins 재시작 절차에 quietDown 중 기다리던 빌드는 재시작 뒤 옛 Jenkinsfile로 이어 도니 미리 중단하고 `/jenkins`를 다시 단다고 적는다 (T137 변경) (infra/README.md) (S15P31E104-319)
 - [x] T189 Jenkins Android 빌드 메모리를 줄인다: 검사를 코드 스타일·단위 테스트·lint·APK 단계별 Gradle 실행으로 나누고, lint는 변형 하나(fakeDebug·debug)만, MR이 feature·app·wear·prototype src만 바꿨으면 그 모듈(+:app)만 검사하고, `--max-workers=2`와 Kotlin in-process 컴파일로 돌린다. 순차 빌드 뒤에도 Android 단계만으로 Jenkins 9g를 넘겨 OOM이 났다(2026-10-28) (T137 변경) (Jenkinsfile) (S15P31E104-329)
 - [x] T190 배포를 `main` 머지(릴리스 MR) 때만 하도록 바꾼다. 지금은 dev 머지마다 공개 서버(`learn-run.run`)에 자동 배포된다. 계획은 `docs/architecture/release-deploy-plan.md` (T137 변경) (Jenkinsfile, infra/jenkins/casc/casc.yaml) (S15P31E104-331)
-- [ ] T191 노트북이 켜져 있으면(9~18시) Android 단계를 노트북 Jenkins agent(`android-laptop`)에서 제한 없이 돌리고, 없으면 EC2 단계 분리 구성으로 돌린다. 계획은 `docs/architecture/android-ci-laptop-agent-plan.md` (T189 변경) (Jenkinsfile, infra/jenkins/casc/casc.yaml, infra/jenkins/agent/) (S15P31E104-333)
+- [x] T191 노트북이 켜져 있으면(9~18시) Android 단계를 노트북 Jenkins agent(`android-laptop`)에서 제한 없이 돌리고, 없으면 EC2 단계 분리 구성으로 돌린다. 계획은 `docs/architecture/android-ci-laptop-agent-plan.md` (T189 변경) (Jenkinsfile, infra/jenkins/casc/casc.yaml, infra/jenkins/agent/) (S15P31E104-333)
 - [x] T192 core 모듈이 바뀐 MR은 전체 대신 그 모듈과 그 모듈을 쓰는 모듈만 Android 검사한다(`:core:data`는 `:app`·`:wear`만 씀). 10-28 적용 뒤 Android MR 8개 중 7개가 core 변경으로 전체 검사였다 (T189 변경) (Jenkinsfile) (S15P31E104-334)
 
 **Checkpoint**: `android/`·`server/`가 빈 테스트로 빌드되고 Jenkins 빌드가 성공한다(EC2·Jenkins 준비 전에는 같은 명령의 로컬 실행으로 대신한다). `docker compose -f server/compose.yaml up -d` 후 서버가 뜬다.

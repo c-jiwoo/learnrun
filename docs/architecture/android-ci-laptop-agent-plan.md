@@ -1,5 +1,7 @@
 # Android CI 노트북 agent 계획 (2026-10-29, 미적용)
 
+2026-11-06 확인: Jenkinsfile·JCasC・`infra/jenkins/agent/`의 Docker 구성이 이미 dev에 들어 있다. 이후 튜닝(`7e9a94e2e`)으로 노트북은 workers 8·test forks 4, EC2는 workers 2·Kotlin in-process를 쓴다. 이 문서 아래의 WSL systemd 방식 대신 현재 `infra/jenkins/agent/README.md`의 Docker 절차를 따른다. T191 구성 검증은 `specs/001-foundation/verification.md`에 기록했다. 실제 online/offline 빌드와 시간 측정은 아직 확인하지 않았다.
+
 낮(9~18시)에는 노트북에서 Android 빌드를 빠르게 돌려 머지를 앞당기고, 노트북이 꺼져 있으면 지금처럼 EC2에서 메모리를 줄인 구성으로 돌린다. 계획만 적었다(001 T191).
 
 ## 왜

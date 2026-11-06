@@ -89,3 +89,29 @@ for (event in [
     assert !fixture.script.shouldDeployRelease()
 }
 println 'PASS: 브랜치별 변경 감지·중복 생략·릴리스 MR·배포·APK 분기'
+
+// 이미 들어온 노트북 구성(T191)의 가용/부재 분기와 동일 MR 대상 커밋 사용을 확인한다.
+for (available in [true, false]) {
+    def fixture = loadPipeline([NODE_NAME: 'android-laptop'])
+    fixture.script.binding.setVariable('timeout', { Map options, Closure body ->
+        assert options == [time: 20, unit: 'SECONDS']
+        body()
+    })
+    fixture.script.binding.setVariable('node', { String label, Closure body ->
+        assert label == 'android'
+        if (!available) throw new RuntimeException('agent offline')
+        body()
+    })
+    fixture.script.binding.setVariable('echo', { String message -> })
+    assert fixture.script.androidAgentReady() == available
+}
+def agentMr = loadPipeline([
+    GIT_COMMIT: 'source-sha', TARGET_SHA: 'target-sha',
+    gitlabMergeRequestIid: '123', gitlabTargetBranch: 'main',
+])
+agentMr.script.binding.setVariable('checkout', { Map options ->
+    assert options.branches == [[name: 'source-sha']]
+})
+agentMr.script.checkoutForAndroid()
+assert agentMr.commands.any { it.endsWith('merge --no-edit --no-ff target-sha') }
+println 'PASS: 노트북 agent 가용/부재, MR 소스·대상 커밋 일치'
