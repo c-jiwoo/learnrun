@@ -559,6 +559,11 @@ class SampleRunGeneratorTest {
             names = [
                 "MAINTENANCE", "CHALLENGE_PASS", "CHALLENGE_FAIL", "EXTEND_FIXED_TIME_REACHED", "EXTEND_FIXED_TIME_SHORT",
                 "REDUCE_TARGET_TIME", "HOLD_DISTANCE", "JOURNEY_SWITCHED",
+                // 004 T110: stage-2.0.0 여정으로 바꾼 004 표본. 여정 검증은 StageSampleScenariosTest가 한다.
+                "STAGE_SECOND_RUN_CHALLENGE_PASS", "STAGE_RECORD_PENDING", "STAGE_MAX_DURATION",
+                "STAGE_MAX_LADDER", "STAGE_FIRST_JOURNEY_EXTEND", "STAGE_FIRST_JOURNEY_REDUCE", "STAGE_FIRST_JOURNEY_HOLD",
+                "STAGE_LOWER_SELECTION", "STAGE_STREAK_BROKEN_3_3_2", "STAGE_STREAK_4_WEEKS_THIS_WEEK_2",
+                "STAGE_STREAK_5TH_WEEK_DONE", "STAGE_STREAK_GAP_3_WEEKS",
             ],
         )
         fun `나머지 시나리오는 1·6·0 전 기록 그대로 여정이 없다`(scenario: SampleScenario) {

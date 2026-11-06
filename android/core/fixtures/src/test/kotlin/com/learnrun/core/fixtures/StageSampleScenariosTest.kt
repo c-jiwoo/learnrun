@@ -11,6 +11,7 @@ import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.Judgement
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.LadderReplacementReason
 import com.learnrun.core.domain.stage.JudgementRule
 import com.learnrun.core.domain.stage.LadderCalculator
@@ -222,10 +223,12 @@ class StageSampleScenariosTest {
         assertEquals(ladder.id, run.start.ladderId)
         assertEquals(ladder.id, run.goalSnapshot.ladderId)
         assertEquals(lower.maintenanceGoal, run.goalSnapshot.goal)
-        assertEquals(20L * 60_000, run.goalSnapshot.goal?.durationMs)
+        // 30분 늘리기 여정이라 고정 시간은 같고 5단계 목표 거리가 6단계보다 짧다.
+        assertEquals(30L * 60_000, run.goalSnapshot.goal?.durationMs)
+        assertTrue(run.goalSnapshot.goal!!.distanceMeters!! < state.maintenanceGoal.distanceMeters!!)
         assertEquals(lower.paceRange, run.start.targetPace)
         assertEquals(current.maintenanceGoal, state.maintenanceGoal)
-        assertEquals(22L * 60_000, state.maintenanceGoal.durationMs)
+        assertEquals(30L * 60_000, state.maintenanceGoal.durationMs)
         assertEquals(current.challengeGoal, state.challengeGoal)
         assertEquals(current.paceRange, state.targetPace)
         assertNull(run.start.challengeStageNumber)
@@ -438,7 +441,8 @@ class StageSampleScenariosTest {
         assertTrue(challenge.report?.passed == true)
         assertTrue(challenge.tracking.durationGoalAchieved == true)
         assertTrue(challenge.tracking.maxContinuousMovingMs!! >= challenge.goalSnapshot.goal!!.durationMs!!)
-        assertEquals(22L * 60_000, challenge.start.challengeGoal?.durationMs)
+        assertEquals(LadderCalculator().stepAt(ladder, 6)!!.maintenanceGoal, challenge.start.challengeGoal)
+        assertEquals(30L * 60_000, challenge.start.challengeGoal?.durationMs)
         val selection = SelectionPolicy().resolve(state, ladder, RunSelection(RunSlotKind.CHALLENGE), bundle.profile).getOrNull()!!
         assertEquals(7, selection.challengeStageNumber)
         assertEquals(LadderCalculator().stepAt(ladder, 7)!!.maintenanceGoal, selection.goal)
@@ -471,7 +475,8 @@ class StageSampleScenariosTest {
         val state = requireNotNull(bundle.stageState)
         val ladder = bundle.stageLadders.single()
         val run = bundle.runs.single { it.kind == RunKind.CHALLENGE }
-        assertEquals(Axis.RECORD, run.start.axis)
+        assertEquals(Axis.DISTANCE, run.start.axis)
+        assertEquals(JourneyKind.REDUCE, run.start.journeyKind)
         assertFalse(run.inProgress)
         assertTrue(run.tracking.completed == true)
         assertTrue(run.tracking.distanceMeters >= run.goalSnapshot.goal!!.distanceMeters!!)
@@ -553,6 +558,45 @@ class StageSampleScenariosTest {
                 SelectionPolicy().resolve(state, ladder, RunSelection(RunSlotKind.MAINTENANCE), bundle.profile) is DomainResult.Success,
             )
         }
+    }
+
+    @Test
+    fun `첫 여정 샘플은 늘리기 줄이기 버티기 1단계와 여정 목표를 spec 예시대로 담는다`() {
+        val extend = sample(SampleScenario.STAGE_FIRST_JOURNEY_EXTEND)
+        val reduce = sample(SampleScenario.STAGE_FIRST_JOURNEY_REDUCE)
+        val hold = sample(SampleScenario.STAGE_FIRST_JOURNEY_HOLD)
+        val calculator = LadderCalculator()
+        for (bundle in listOf(extend, reduce, hold)) {
+            assertTrue(bundle.validate() is DomainResult.Success, "${bundle.validate().errorOrNull()}")
+            val state = requireNotNull(bundle.stageState)
+            val ladder = bundle.stageLadders.single()
+            val journey = bundle.journeys.single()
+            assertEquals("stage-2.0.0", ladder.ruleVersion)
+            assertEquals(1, ladder.journeyIndex)
+            assertEquals(1, state.currentStageNumber)
+            assertEquals(journey.id, ladder.journeyId)
+            assertEquals(journey.id, state.journeyId)
+            assertEquals(ladder.id, journey.ladderId)
+            assertEquals(ladder.maxStageNumber, journey.stageCount)
+            assertEquals(calculator.stepAt(ladder, 1)!!.challengeGoal, state.challengeGoal)
+        }
+
+        // research §13·stage-interfaces §8의 "17단계"는 같은 칸 규칙으로 풀면 19단계다.
+        val extendLadder = extend.stageLadders.single()
+        assertEquals(JourneyKind.EXTEND, extendLadder.kind)
+        assertEquals(Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 3_970.0), extendLadder.firstStageGoal)
+        assertEquals(19, extendLadder.maxStageNumber)
+
+        val reduceLadder = reduce.stageLadders.single()
+        assertEquals(JourneyKind.REDUCE, reduceLadder.kind)
+        assertEquals(75L * 60_000 + 59_000, reduceLadder.firstStageGoal.targetTimeMs)
+        assertEquals(73L * 60_000 + 31_000, calculator.stepAt(reduceLadder, 2)!!.maintenanceGoal.targetTimeMs)
+
+        val holdLadder = hold.stageLadders.single()
+        assertEquals(JourneyKind.HOLD, holdLadder.kind)
+        assertEquals(Goal(Axis.DURATION, durationMs = 540_000), holdLadder.firstStageGoal)
+        assertEquals(Goal(Axis.DURATION, durationMs = 1_800_000), holdLadder.journeyGoal)
+        assertEquals(9L * 60_000 + 37_000, calculator.stepAt(holdLadder, 2)!!.maintenanceGoal.durationMs)
     }
 
     @Test
