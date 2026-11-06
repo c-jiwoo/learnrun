@@ -1,0 +1,107 @@
+package com.learnrun.feature.tracking.engine
+
+import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.model.stage.JourneyKind
+import com.learnrun.core.domain.tracking.FinishReason
+import com.learnrun.core.domain.tracking.Remaining
+import com.learnrun.core.domain.tracking.RunEvent
+import com.learnrun.core.fixtures.tracking.ReplayStream
+import com.learnrun.core.fixtures.tracking.TrackReplaySource
+import com.learnrun.core.fixtures.tracking.TrackingStarts
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class JourneyRunEngineTest {
+    private val track = TrackReplaySource.load(ReplayStream.TRACK_400M_5LAPS)
+
+    private fun request(kind: JourneyKind, goal: Goal) = TrackingStarts.distance5Km().let {
+        it.copy(
+            goalSnapshot = it.goalSnapshot!!.copy(goal = goal),
+            startSnapshot = it.startSnapshot!!.copy(
+                axis = goal.axis,
+                journeyId = TrackingStarts.LADDER_ID,
+                journeyKind = kind,
+                stageRuleVersion = "stage-2.0.0",
+                targetDistanceMeters = goal.distanceMeters,
+            ),
+        )
+    }
+
+    @Test
+    fun `늘리기는 거리보다 시간을 먼저 채워도 완료하고 남은 거리는 별도로 보인다`() = runTest(UnconfinedTestDispatcher()) {
+        val h = EngineHarness(request(JourneyKind.EXTEND, Goal(Axis.DURATION, durationMs = 60_000, distanceMeters = 5000.0)), backgroundScope)
+        h.engine.begin()
+        h.replay(track, toSecond = 60)
+        val s = h.holder.snapshot.value!!
+        assertTrue(s.goalCompleted)
+        assertEquals(Remaining.Time(0), s.remaining)
+        assertEquals(5000.0 - s.distanceMeters, s.remainingDistanceMeters!!, 0.001)
+        h.engine.finish(FinishReason.USER)
+        assertEquals(true, h.store.finished.single().completed)
+        assertEquals(TrackReplaySource.DEFAULT_START.plusSeconds(60), h.store.finished.single().goalCompletedAt)
+        assertEquals(1, h.events.count { it == RunEvent.GoalCompleted })
+    }
+
+    @Test
+    fun `늘리기는 거리를 먼저 채워도 시간이 남으면 완료하지 않는다`() = runTest(UnconfinedTestDispatcher()) {
+        val h = EngineHarness(request(JourneyKind.EXTEND, Goal(Axis.DURATION, durationMs = 60_000, distanceMeters = 10.0)), backgroundScope)
+        h.engine.begin()
+        h.replay(track, toSecond = 30)
+        assertFalse(h.holder.snapshot.value!!.goalCompleted)
+        assertEquals(0.0, h.holder.snapshot.value!!.remainingDistanceMeters)
+    }
+
+    @Test
+    fun `시간 버티기는 멈춤이 감지되면 남은 시간이 고정값으로 돌아간다`() = runTest(UnconfinedTestDispatcher()) {
+        val h = EngineHarness(request(JourneyKind.HOLD, Goal(Axis.DURATION, durationMs = 300_000)), backgroundScope)
+        h.engine.begin()
+        h.replay(TrackReplaySource.load(ReplayStream.SIGNAL_WAIT_30S), toSecond = 140)
+        val s = h.holder.snapshot.value!!
+        assertTrue(s.stopped)
+        assertFalse(s.goalCompleted)
+        assertEquals(Remaining.Time(300_000), s.remaining)
+        assertEquals(0L, s.currentContinuousMs)
+        assertTrue(s.maxContinuousMs!! > 0)
+    }
+
+    @Test
+    fun `거리 버티기는 휴식 전후 거리를 합쳐 완료하지 않는다`() = runTest(UnconfinedTestDispatcher()) {
+        val h = EngineHarness(request(JourneyKind.HOLD, Goal(Axis.DISTANCE, distanceMeters = 80.0)), backgroundScope)
+        h.engine.begin()
+        h.replay(track, toSecond = 20)
+        h.engine.pause()
+        h.engine.resume()
+        h.replay(track, fromSecond = 21, toSecond = 40)
+        val s = h.holder.snapshot.value!!
+        assertTrue(s.distanceMeters > 80.0)
+        assertFalse(s.goalCompleted)
+        assertTrue(s.maxContinuousDistanceMeters!! < 80.0)
+        assertEquals(80.0 - s.currentContinuousDistanceMeters!!, (s.remaining as Remaining.Distance).meters, 0.001)
+        h.engine.finish(FinishReason.USER)
+        assertEquals(false, h.store.finished.single().completed)
+        assertEquals(s.maxContinuousDistanceMeters, h.store.finished.single().maxContinuousDistanceMeters)
+    }
+
+    @Test
+    fun `거리 버티기 중간 저장과 복원은 최장 거리를 보존하고 앱 공백에서 새 구간을 센다`() = runTest(UnconfinedTestDispatcher()) {
+        val req = request(JourneyKind.HOLD, Goal(Axis.DISTANCE, distanceMeters = 80.0))
+        val h = EngineHarness(req, backgroundScope)
+        h.engine.begin()
+        h.replay(track, toSecond = 20)
+        val saved = h.store.row!!
+        val best = h.holder.snapshot.value!!.maxContinuousDistanceMeters
+        assertEquals(best, saved.maxContinuousDistanceMeters)
+        assertEquals(best, h.store.checkpoints.last().second!!.maxContinuousDistanceMeters)
+        val restored = EngineHarness(req, backgroundScope, session = saved, clock = h.clock)
+        restored.engine.resumeAfterGap(10_000)
+        val s = restored.holder.snapshot.value!!
+        assertEquals(best, s.maxContinuousDistanceMeters)
+        assertEquals(0.0, s.currentContinuousDistanceMeters)
+        assertEquals(Remaining.Distance(80.0), s.remaining)
+    }
+}
