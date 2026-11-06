@@ -27,8 +27,7 @@ public final class WorldRecordLimit {
   private static final double[] VDOTS =
       RECORDS.stream().mapToDouble(r -> Vdot.of(r.distanceMeters(), r.recordMs())).toArray();
 
-  private static final double MIN_LIMIT_DISTANCE_METERS = 1.0;
-  private static final double MAX_LIMIT_DISTANCE_METERS = 1e7;
+  private static final int MAX_BRACKET_STEPS = 200;
 
   private WorldRecordLimit() {}
 
@@ -56,22 +55,34 @@ public final class WorldRecordLimit {
     return Vdot.durationFor(vdotAt(distanceMeters), distanceMeters);
   }
 
-  /** 시간 고정 목표 거리의 한계(m). 고정 시간에서 한계 기록이 그 시간이 되는 거리이고, 목표 거리는 이 값보다 짧아야 한다. */
+  /**
+   * 시간 고정 목표 거리의 한계(m). 고정 시간에서 한계 기록이 그 시간이 되는 거리이고, 목표 거리는 이 값보다 짧아야 한다. 앱 {@code
+   * WorldRecordLimit.maxDistanceMeters}와 같은 구간(1500m부터 두 배씩)과 이분법으로 푼다.
+   */
   public static double maxDistanceMeters(double durationMs) {
     requirePositive(durationMs, "durationMs");
-    // 한계 기록은 거리가 길수록 길어지므로 한계 기록이 고정 시간보다 짧은 쪽을 아래 끝으로 둔다.
-    return Vdot.bisect(
-        MIN_LIMIT_DISTANCE_METERS, MAX_LIMIT_DISTANCE_METERS, d -> minRecordMs(d) < durationMs);
+    double low = 0;
+    double high = RECORDS.get(0).distanceMeters();
+    int expand = 0;
+    while (minRecordMs(high) < durationMs) {
+      low = high;
+      high *= 2;
+      if (++expand >= MAX_BRACKET_STEPS)
+        throw new IllegalArgumentException("세계 기록 기준 거리 범위 밖의 값이에요.");
+    }
+    return Vdot.bisect(low, high, d -> minRecordMs(d) >= durationMs);
   }
 
-  /** 거리 고정 목표 기록이 한계보다 느린지. 한계와 같으면 범위 밖이다. */
+  /** 거리 고정 목표 기록이 한계보다 느린지. 한계와 같으면 범위 밖이다(허용 오차 1e-9). */
   public static boolean recordInRange(double distanceMeters, double targetTimeMs) {
-    return Double.isFinite(targetTimeMs) && targetTimeMs > minRecordMs(distanceMeters);
+    return Double.isFinite(targetTimeMs)
+        && targetTimeMs - minRecordMs(distanceMeters) > Vdot.TOLERANCE;
   }
 
-  /** 시간 고정 목표 거리가 한계보다 짧은지. 한계와 같으면 범위 밖이다. */
+  /** 시간 고정 목표 거리가 한계보다 짧은지. 한계와 같으면 범위 밖이다(허용 오차 1e-9). */
   public static boolean distanceInRange(double durationMs, double distanceMeters) {
-    return Double.isFinite(distanceMeters) && distanceMeters < maxDistanceMeters(durationMs);
+    requirePositive(distanceMeters, "distanceMeters");
+    return maxDistanceMeters(durationMs) - distanceMeters > Vdot.TOLERANCE;
   }
 
   private static void requirePositive(double value, String name) {
