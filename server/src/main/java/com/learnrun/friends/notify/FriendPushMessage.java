@@ -1,5 +1,6 @@
 package com.learnrun.friends.notify;
 
+import com.learnrun.friends.push.PushMessage;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -30,7 +31,8 @@ public record FriendPushMessage(
     String nickname,
     @Nullable Integer minutes,
     String collapseKey,
-    Duration ttl) {
+    Duration ttl)
+    implements PushMessage {
 
   /** payload 계약 major 버전(012 공통 규칙). */
   public static final String SCHEMA = "1";
@@ -47,6 +49,7 @@ public record FriendPushMessage(
   }
 
   /** 모두 사용자에게 보이는 알림이라 high priority다(fcm-messages.md "012와 다른 점"). */
+  @Override
   public String priority() {
     return "high";
   }
@@ -99,6 +102,7 @@ public record FriendPushMessage(
   }
 
   /** FCM {@code data} 문자열 map. 이 key 말고는 넣지 않는다. */
+  @Override
   public Map<String, String> data(Instant sentAt) {
     Map<String, String> data = new LinkedHashMap<>();
     data.put("schema", SCHEMA);
@@ -128,7 +132,7 @@ public record FriendPushMessage(
   }
 
   /** userId 원문 대신 쓰는 SHA-256 앞 12자(fcm-messages.md collapse key). */
-  static String shortHash(UUID id) {
+  public static String shortHash(UUID id) {
     try {
       byte[] digest =
           MessageDigest.getInstance("SHA-256")

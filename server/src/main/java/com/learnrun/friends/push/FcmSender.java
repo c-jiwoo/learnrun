@@ -1,6 +1,5 @@
 package com.learnrun.friends.push;
 
-import com.learnrun.friends.notify.FriendPushMessage;
 import com.learnrun.friends.push.FcmTransport.FcmError;
 import com.learnrun.friends.push.FcmTransport.FcmRequest;
 import com.learnrun.friends.push.FcmTransport.FcmSendException;
@@ -11,9 +10,10 @@ import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 받는 사람의 기기마다 FCM data message를 한 번씩 보낸다(T073, contracts/fcm-messages.md "전송 규칙"). token이
- * 무효면({@code UNREGISTERED}·{@code INVALID_ARGUMENT}) 그 기기 행을 지우고, 일시 오류({@code UNAVAILABLE}·{@code
- * INTERNAL})는 지수 backoff로 최대 3회 다시 보낸다. 그 밖의 오류는 로그만 남긴다. 로그에는 token·닉네임·accountHint 원문이 없다.
+ * 받는 사람의 기기마다 FCM data message를 한 번씩 보낸다(T073, contracts/fcm-messages.md "전송 규칙"). 014 친구 알림과 018
+ * 주간 리포트 알림이 {@link PushMessage}로 같이 쓴다(018 research R12). token이 무효면({@code UNREGISTERED}·{@code
+ * INVALID_ARGUMENT}) 그 기기 행을 지우고, 일시 오류({@code UNAVAILABLE}·{@code INTERNAL})는 지수 backoff로 최대 3회 다시
+ * 보낸다. 그 밖의 오류는 로그만 남긴다. 로그에는 token·닉네임·accountHint 원문이 없다.
  */
 @Slf4j
 public class FcmSender {
@@ -44,7 +44,7 @@ public class FcmSender {
     this.sleeper = sleeper;
   }
 
-  public void send(FriendPushMessage message) {
+  public void send(PushMessage message) {
     for (PushDevice device : devices.devicesOf(message.recipientId())) {
       FcmRequest request =
           new FcmRequest(
@@ -57,7 +57,7 @@ public class FcmSender {
     }
   }
 
-  private void sendToDevice(PushDevice device, FcmRequest request, FriendPushMessage message) {
+  private void sendToDevice(PushDevice device, FcmRequest request, PushMessage message) {
     Duration backoff = FIRST_BACKOFF;
     for (int attempt = 0; ; attempt++) {
       try {
@@ -65,7 +65,7 @@ public class FcmSender {
         transport.send(request);
         // SC-002 측정(T068): FCM 응답까지 걸린 시간. 판정 지연(lagMs)은 FriendRunNotifier가 남긴다.
         log.info(
-            "friend push sent {} attempt={} fcmMs={}",
+            "push sent {} attempt={} fcmMs={}",
             message,
             attempt + 1,
             (System.nanoTime() - started) / 1_000_000);
@@ -74,11 +74,11 @@ public class FcmSender {
         FcmError error = e.error();
         if (DROP_DEVICE.contains(error)) {
           devices.forget(device);
-          log.info("friend push token dropped {} error={}", message, error);
+          log.info("push token dropped {} error={}", message, error);
           return;
         }
         if (!RETRY.contains(error) || attempt >= MAX_RETRIES) {
-          log.warn("friend push failed {} error={} attempt={}", message, error, attempt + 1);
+          log.warn("push failed {} error={} attempt={}", message, error, attempt + 1);
           return;
         }
         try {

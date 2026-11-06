@@ -166,6 +166,7 @@ private fun ProfilePatch.hasChanges(): Boolean =
         friendSharePromptedAt,
         heightCm,
         sex,
+        weeklyReportNotificationReceive,
         watchConnected,
     ).any { it is Patch.Set<*> }
 
@@ -188,6 +189,7 @@ private fun UserProfile.applyPatch(patch: ProfilePatch): UserProfile =
         friendSharePromptedAt = (patch.friendSharePromptedAt as? Patch.Set)?.value ?: friendSharePromptedAt,
         heightCm = patch.heightCm.or(heightCm),
         sex = patch.sex.or(sex),
+        weeklyReportNotificationReceive = patch.weeklyReportNotificationReceive.or(weeklyReportNotificationReceive),
         watchConnected = patch.watchConnected.or(watchConnected),
     )
 
