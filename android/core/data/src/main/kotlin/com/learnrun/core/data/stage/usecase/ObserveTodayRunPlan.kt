@@ -200,7 +200,7 @@ class ObserveTodayRunPlan
             val challenge =
                 challengeTarget?.let {
                     ChallengeAvailability.Available(checkNotNull(it.challengeStageNumber), it.goal, it.paceRange)
-                } ?: ChallengeAvailability.AwaitingNextGoal(longBreak = db.isLongBreak(owner, now))
+                } ?: ChallengeAvailability.AwaitingNextGoal(longBreak = isLongBreak(db.lastCompletedRunEnd(owner), now))
             val scheduledKind = planner.nextDefaultKind(guide.weeklyFrequency, guide.completedRuns)
             // 다음 목표 대기 중 도전 차례는 기록 유지로 내린다. 저장한 slotKinds는 바꾸지 않는다(FR-044).
             val defaultKind =
@@ -261,22 +261,24 @@ private fun UserProfile.hasStageInputs(year: Int): Boolean =
 private fun LearnRunDatabase.hasValidMeasurement(userId: String): Boolean =
     query("SELECT 1 FROM measurement_results WHERE user_id = ? AND valid = 1 LIMIT 1", arrayOf(userId)).use { it.moveToFirst() }
 
-/**
- * FR-040 긴 휴식. 마지막 러닝 종료로부터 [StageRuleConfig.longBreakDays]일을 넘기면 true이고 정각은 아니다.
- * 완료한 러닝(`completed = 1`)이 없으면 긴 휴식으로 보지 않는다.
- */
-private fun LearnRunDatabase.isLongBreak(
-    userId: String,
+/** FR-040 긴 휴식. 마지막 러닝 종료로부터 [StageRuleConfig.longBreakDays]일을 넘기면 true이고 정각은 아니다. 완료한 러닝이 없으면 false다. */
+internal fun isLongBreak(
+    lastRunEnd: Instant?,
     now: Instant,
-): Boolean {
-    val lastRunEnd =
-        query(
-            "SELECT MAX(ended_at) FROM runs WHERE user_id = ? AND ended_at IS NOT NULL AND completed = 1",
-            arrayOf(userId),
-        ).use { rows -> if (rows.moveToFirst() && !rows.isNull(0)) Instant.ofEpochMilli(rows.getLong(0)) else null }
-            ?: return false
-    return Duration.between(lastRunEnd, now) > Duration.ofDays(StageRuleConfig.DEFAULT.longBreakDays)
-}
+): Boolean = lastRunEnd != null && Duration.between(lastRunEnd, now) > Duration.ofDays(StageRuleConfig.DEFAULT.longBreakDays)
+
+/**
+ * FR-040 "마지막 러닝"(research §10). 기록 도전·기록 유지·인터벌은 `Tracking.completed = true`, 측정·재측정은
+ * 유효 측정(measurement_results.valid)인 기록 중 가장 늦은 `tracking.endedAt`이다. 중단한 러닝·완료 값이 없는 기록·무효 측정은 뺀다.
+ */
+internal fun LearnRunDatabase.lastCompletedRunEnd(userId: String): Instant? =
+    query(
+        "SELECT MAX(r.ended_at) FROM runs r WHERE r.user_id = ? AND r.ended_at IS NOT NULL AND (" +
+            "(r.kind != 'ASSESSMENT' AND r.completed = 1) OR " +
+            "(r.kind = 'ASSESSMENT' AND EXISTS (" +
+            "SELECT 1 FROM measurement_results m WHERE m.run_id = r.id AND m.user_id = r.user_id AND m.valid = 1)))",
+        arrayOf(userId),
+    ).use { rows -> if (rows.moveToFirst() && !rows.isNull(0)) Instant.ofEpochMilli(rows.getLong(0)) else null }
 
 private fun LearnRunDatabase.pendingRecordChallenges(userId: String): List<Id> =
     query(
