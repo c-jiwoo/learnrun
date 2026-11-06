@@ -9,6 +9,8 @@ import com.learnrun.core.data.engagement.XpAwardStore
 import com.learnrun.core.data.engagement.XpAwardWriter
 import com.learnrun.core.data.network.FakeFoundationApi
 import com.learnrun.core.data.network.FoundationApi
+import com.learnrun.core.data.network.NetworkJson
+import com.learnrun.core.data.network.dto.BatchResultDto
 import com.learnrun.core.data.network.dto.FoundationMutationDto
 import com.learnrun.core.data.network.dto.FoundationStateDto
 import com.learnrun.core.data.network.dto.toDto
@@ -59,6 +61,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import okhttp3.OkHttpClient
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
@@ -79,7 +85,162 @@ import java.util.UUID
 @Config(sdk = [36])
 class StageSyncContractTest {
     @Test
-    @Ignore("[1.6.0-보류] RECORD 축 전제(001 T220에서 새 RECORD 거절). 002 T170·004 T108 뒤 DISTANCE+목표 기록 여정으로 다시 씀")
+    fun `journey ladder upload carries stage-api 2_0_0 journey fields and its paired Journey`() =
+        runTest {
+            val fixture = Fixture(this)
+            try {
+                fixture.bootstrap()
+                val sent = mutableListOf<StageLadderBatchDto>()
+                val delegate = fixture.stageApi
+                val capture =
+                    object : StageApi by delegate {
+                        override suspend fun syncLadders(body: StageLadderBatchDto): Response<BatchResultDto> {
+                            sent += body
+                            return delegate.syncLadders(body)
+                        }
+                    }
+                fixture.coordinator(stageTransport = capture).syncNow(SyncReason.MANUAL)
+                fixture.assertSynchronized(1, 0)
+                // StageLadderCreate는 여정 키를 모두 required로 둔다. null이어도 빠뜨리지 않고 보낸다.
+                val wire =
+                    NetworkJson.json
+                        .encodeToJsonElement(StageLadderBatchDto.serializer(), sent.single())
+                        .jsonObject
+                        .getValue("items")
+                        .jsonArray
+                        .single()
+                        .jsonObject
+                assertTrue(wire.keys.toString(), wire.keys.containsAll(LADDER_CREATE_REQUIRED))
+                assertEquals(JsonNull, wire["fixedDurationMs"])
+                assertEquals(JsonNull, wire["previousLadderId"])
+                assertEquals(JsonPrimitive(false), wire["intermediateGoal"])
+                val userId = fixture.account.userId
+                val local =
+                    fixture.account.db
+                        .stageLadderDao()
+                        .list(userId.toString())
+                        .single()
+                        .toDomain()
+                val remote =
+                    fixture.stageApi
+                        .listLadders()
+                        .body()!!
+                        .items
+                        .single()
+                assertEquals(local.toCreateDto(), remote.toCreateDto())
+                assertEquals(StageRuleConfig.DEFAULT.ruleVersion, remote.ruleVersion)
+                assertEquals(local.journeyId?.value, remote.journeyId)
+                assertEquals(1, remote.journeyIndex)
+                assertEquals(1, remote.firstStageNumber)
+                assertEquals("REDUCE", remote.kind)
+                assertEquals("DISTANCE", remote.axis)
+                assertEquals(10_000.0, remote.targetDistanceMeters)
+                assertEquals(null, remote.fixedDurationMs)
+                assertEquals(false, remote.intermediateGoal)
+                assertTrue(remote.startVdot!! > 0.0 && remote.firstGap!! > 0.0)
+                assertEquals(10_000.0, remote.journeyGoal!!.distanceMeters)
+                val restored = remote.toDomain(userId).getOrNull()!!
+                assertEquals(local.copy(revision = restored.revision, updatedAt = restored.updatedAt), restored)
+                // 여정 머리(001 Journey)는 foundation으로 같이 올라가 사다리와 1:1로 묶인다.
+                val foundation = fixture.api.getFoundation().body()!!
+                val journey = foundation.journeys.single()
+                assertEquals(remote.journeyId, journey.id)
+                assertEquals(remote.id, journey.ladderId)
+                assertEquals(remote.kind, journey.kind)
+                assertEquals(remote.maxStageNumber, journey.stageCount)
+                assertEquals(remote.journeyId, foundation.stage!!.journeyId)
+                assertEquals(remote.journeyId, foundation.ladderReservations.single().appliedJourneyId)
+            } finally {
+                fixture.account.close()
+            }
+        }
+
+    @Test
+    fun `stage-1_x ladder restores with null journey fields beside the journey ladder`() =
+        runTest {
+            val first = Fixture(this)
+            var second: Fixture? = null
+            try {
+                first.bootstrap()
+                first.coordinator().syncNow(SyncReason.MANUAL)
+                first.assertSynchronized(1, 0)
+                val userId = first.account.userId
+                val appliedAt = first.clock.now().minus(Duration.ofDays(400))
+                // 서버는 stage-1.x 사다리도 2.0.0 형식으로 준다. 여정 키는 null이고 intermediateGoal은 false다.
+                val legacyJson =
+                    """
+                    {"id":"${UUID.randomUUID()}","journeyId":null,"journeyIndex":null,"axis":"DURATION","kind":null,
+                    "fixedDurationMs":null,"targetDistanceMeters":null,"finalTargetDistanceMeters":null,"finalTargetRecordMs":null,
+                    "journeyGoal":null,"intermediateGoal":false,"source":"FIRST_ASSESSMENT","previousLadderId":null,
+                    "ladderReservationId":"${UUID.randomUUID()}","goalChangeReservationId":null,"basisRunId":null,
+                    "basisMeasurementId":"${UUID.randomUUID()}","firstStageNumber":1,
+                    "firstStageGoal":{"axis":"DURATION","durationMs":1200000},
+                    "startVdot":null,"firstGap":null,"firstPaceRange":{"fastSecPerKm":360.0,"slowSecPerKm":390.0},
+                    "maxStageNumber":30,"ruleVersion":"stage-1.0.0","createdAt":"$appliedAt","appliedAt":"$appliedAt",
+                    "userId":"$userId","revision":1,"updatedAt":"$appliedAt"}
+                    """.trimIndent()
+                val legacy = NetworkJson.json.decodeFromString(StageLadderDto.serializer(), legacyJson)
+                val encoded = NetworkJson.json.encodeToJsonElement(StageLadderDto.serializer(), legacy).jsonObject
+                assertTrue(encoded.keys.containsAll(LADDER_CREATE_REQUIRED))
+                for (key in listOf("journeyId", "journeyIndex", "kind", "fixedDurationMs", "journeyGoal", "startVdot", "firstGap")) {
+                    assertEquals(key, JsonNull, encoded[key])
+                }
+                assertEquals(JsonPrimitive(false), encoded["intermediateGoal"])
+                val delegate = first.stageApi
+                val withLegacy =
+                    object : StageApi by delegate {
+                        override suspend fun listLadders(): Response<StageLadderPageDto> =
+                            Response.success(StageLadderPageDto(listOf(legacy) + delegate.listLadders().body()!!.items))
+                    }
+                val other = Fixture(this, first)
+                second = other
+                val restore = other.restore(other.account, withLegacy)
+                repeat(2) { assertTrue(restore.restore(userId, null) is DomainResult.Success) }
+                val ladders =
+                    other.account.db
+                        .stageLadderDao()
+                        .list(userId.toString())
+                        .map { it.toDomain() }
+                val old = ladders.single { it.id.value == legacy.id }
+                assertFalse(old.isJourney)
+                assertEquals(legacy.toDomain(userId).getOrNull()!!, old)
+                assertEquals(null, old.journeyId)
+                assertEquals(null, old.journeyIndex)
+                assertEquals(null, old.kind)
+                assertEquals(null, old.journeyGoal)
+                assertEquals(null, old.intermediateGoal)
+                assertEquals(null, old.firstGap)
+                assertEquals(legacy.toCreateDto(), old.toCreateDto())
+                val journeyLadder = ladders.single { it.isJourney }
+                assertEquals(
+                    delegate
+                        .listLadders()
+                        .body()!!
+                        .items
+                        .single()
+                        .toCreateDto(),
+                    journeyLadder.toCreateDto(),
+                )
+                val journey =
+                    other.account.db
+                        .journeyDao()
+                        .getJourney(journeyLadder.journeyId.toString())!!
+                assertEquals(journeyLadder.id.toString(), journey.ladderId)
+                assertEquals(journeyLadder.maxStageNumber, journey.stageCount)
+                assertEquals(
+                    journeyLadder.id.toString(),
+                    other.account.db
+                        .stageDao()
+                        .getStage(userId.toString())!!
+                        .ladderId,
+                )
+            } finally {
+                second?.account?.close()
+                first.account.close()
+            }
+        }
+
+    @Test
     fun `offline bootstrap and two promotions preserve intermediate foundation states`() =
         runTest {
             val fixture = Fixture(this)
@@ -242,7 +403,7 @@ class StageSyncContractTest {
         }
 
     @Test
-    @Ignore("[1.6.0-보류] RECORD 축 전제(001 T220에서 새 RECORD 거절). 002 T170·004 T108 뒤 DISTANCE+목표 기록 여정으로 다시 씀")
+    @Ignore("[1.6.0-보류] 프로필 목표 변경이 목표 변경 여정(004 T131·T132)과 002 T170 ProfileStageTarget 표를 거쳐야 함. 그 뒤 DISTANCE 여정 전환으로 다시 씀")
     fun `consecutive offline profile goals are uploaded with their own replacement ladders`() =
         runTest {
             val fixture = Fixture(this)
@@ -267,15 +428,15 @@ class StageSyncContractTest {
         }
 
     @Test
-    @Ignore("[1.6.0-보류] RECORD 축 전제(001 T220에서 새 RECORD 거절). 002 T170·004 T108 뒤 DISTANCE+목표 기록 여정으로 다시 씀")
+    @Ignore("[1.6.0-보류] 같은 예약으로 다른 1단계를 고르는 EASIER 선택이 없어짐(001 T222). 같은 근거의 다른 여정 충돌은 목표 변경·다음 여정(004 T131·T156) 뒤 그 경로로 다시 씀")
     fun `canonical selection preserves historical promotion without advancing or blocking canonical progress`() = canonicalSelection(false)
 
     @Test
-    @Ignore("[1.6.0-보류] RECORD 축 전제(001 T220에서 새 RECORD 거절). 002 T170·004 T108 뒤 DISTANCE+목표 기록 여정으로 다시 씀")
+    @Ignore("[1.6.0-보류] EASIER 선택 제거(001 T222)와 재측정 RESERVED 경로 제거(001 T222). 004 T133·T159·003 T113 뒤 1.6.0 재측정 여정으로 다시 씀")
     fun `canonical successor preserves historical results and allows its own next challenge`() = canonicalSelection(true)
 
     @Test
-    @Ignore("[1.6.0-보류] RECORD 축 전제(001 T220에서 새 RECORD 거절). 002 T170·004 T108 뒤 DISTANCE+목표 기록 여정으로 다시 씀")
+    @Ignore("[1.6.0-보류] 같은 예약으로 다른 1단계를 고르는 EASIER 선택이 없어짐(001 T222). 같은 근거의 다른 여정 충돌은 목표 변경·다음 여정(004 T131·T156) 뒤 그 경로로 다시 씀")
     fun `canonical retry survives repeated reservation races and lost leaf acknowledgement`() = canonicalSelection(false, retryRace = true)
 
     @Test
@@ -288,7 +449,7 @@ class StageSyncContractTest {
         canonicalSelection(false, localDescendant = true, startedDescendant = true)
 
     @Test
-    @Ignore("[1.6.0-보류] RECORD 축 전제(001 T220에서 새 RECORD 거절). 002 T170·004 T108 뒤 DISTANCE+목표 기록 여정으로 다시 씀")
+    @Ignore("[1.6.0-보류] 프로필 목표 변경이 목표 변경 여정(004 T131·T132)과 002 T170 ProfileStageTarget 표를 거쳐야 함. 그 뒤 DISTANCE 여정 전환으로 다시 씀")
     fun `started local goal change preserves its run while converging to canonical progress`() =
         canonicalSelection(false, localDescendant = true, localGoalChange = true, startedDescendant = true)
 
@@ -298,12 +459,11 @@ class StageSyncContractTest {
         canonicalSelection(false, localDescendant = true, startedDescendant = true, descendantPromotion = true)
 
     @Test
-    @Ignore("[1.6.0-보류] RECORD 축 전제(001 T220에서 새 RECORD 거절). 002 T170·004 T108 뒤 DISTANCE+목표 기록 여정으로 다시 씀")
+    @Ignore("[1.6.0-보류] 프로필 목표 변경이 목표 변경 여정(004 T131·T132)과 002 T170 ProfileStageTarget 표를 거쳐야 함. 그 뒤 DISTANCE 여정 전환으로 다시 씀")
     fun `unsent local goal change after historical promotion starts after canonical progress`() =
         canonicalSelection(false, localDescendant = true, localGoalChange = true)
 
     @Test
-    @Ignore("[1.6.0-보류] RECORD 축 전제(001 T220에서 새 RECORD 거절). 002 T170·004 T108 뒤 DISTANCE+목표 기록 여정으로 다시 씀")
     fun `two offline devices preserve same target results and union recognized runs`() =
         runTest {
             val first = Fixture(this)
@@ -363,7 +523,6 @@ class StageSyncContractTest {
         }
 
     @Test
-    @Ignore("[1.6.0-보류] RECORD 축 전제(001 T220에서 새 RECORD 거절). 002 T170·004 T108 뒤 DISTANCE+목표 기록 여정으로 다시 씀")
     fun `canonical retry stays before the next queued offline promotion`() =
         runTest {
             val first = Fixture(this)
@@ -827,7 +986,6 @@ class StageSyncContractTest {
     }
 
     @Test
-    @Ignore("[1.6.0-보류] RECORD 축 전제(001 T220에서 새 RECORD 거절). 002 T170·004 T108 뒤 DISTANCE+목표 기록 여정으로 다시 씀")
     fun `committed foundation ACK loss retries stable body after coordinator recreation`() =
         runTest {
             val fixture = Fixture(this)
@@ -884,7 +1042,6 @@ class StageSyncContractTest {
     }
 
     @Test
-    @Ignore("[1.6.0-보류] RECORD 축 전제(001 T220에서 새 RECORD 거절). 002 T170·004 T108 뒤 DISTANCE+목표 기록 여정으로 다시 씀")
     fun `late ladder ACK cannot enter the newly opened account`() =
         runTest {
             val fixture = Fixture(this)
@@ -932,7 +1089,6 @@ class StageSyncContractTest {
         }
 
     @Test
-    @Ignore("[1.6.0-보류] RECORD 축 전제(001 T220에서 새 RECORD 거절). 002 T170·004 T108 뒤 DISTANCE+목표 기록 여정으로 다시 씀")
     fun `canonical ladder conflict keeps the selected goal and source run snapshots`() =
         runTest {
             val fixture = Fixture(this)
@@ -1002,7 +1158,9 @@ class StageSyncContractTest {
         private val ids = SeededIdGenerator(UUID.randomUUID().leastSignificantBits)
         private val outbox = OutboxWriter(ids)
         private val engine = StageRuleEngineImpl()
-        private val sample = SampleRunGenerator.generate(SampleScenario.FIRST_VALID, 84, clock, account.userId)
+
+        // stage-2.0.0 첫 여정. 4km/26분 측정·10km 고정 → 줄이기 1단계 75:59(목표 기록이 있는 거리 고정 여정).
+        private val sample = SampleRunGenerator.generate(SampleScenario.STAGE_FIRST_JOURNEY_REDUCE, 84, clock, account.userId)
         val api: FoundationApi
         val stageApi: StageApi
         private val runs = repositories(account)
@@ -1071,14 +1229,16 @@ class StageSyncContractTest {
                 owner.consents(outbox, clock, ids),
             )
 
-        fun restore(owner: TestAccount) =
-            InitialRestore(
-                api,
-                owner.databases,
-                repositories(owner),
-                clock,
-                StageRestore(stageApi, owner.databases, clock),
-            )
+        fun restore(
+            owner: TestAccount,
+            stageTransport: StageApi = stageApi,
+        ) = InitialRestore(
+            api,
+            owner.databases,
+            repositories(owner),
+            clock,
+            StageRestore(stageTransport, owner.databases, clock),
+        )
 
         suspend fun bootstrap() {
             account.db.userProfileDao().upsert(sample.profile.toEntity(null, null))
@@ -1378,6 +1538,39 @@ class StageSyncContractTest {
         private fun success(result: DomainResult<*>) {
             assertTrue(result.toString(), result is DomainResult.Success)
         }
+    }
+
+    private companion object {
+        // stage-api.yaml 2.0.0 StageLadderCreate.required
+        val LADDER_CREATE_REQUIRED =
+            setOf(
+                "id",
+                "journeyId",
+                "journeyIndex",
+                "axis",
+                "kind",
+                "fixedDurationMs",
+                "targetDistanceMeters",
+                "finalTargetDistanceMeters",
+                "finalTargetRecordMs",
+                "journeyGoal",
+                "intermediateGoal",
+                "source",
+                "previousLadderId",
+                "ladderReservationId",
+                "goalChangeReservationId",
+                "basisRunId",
+                "basisMeasurementId",
+                "firstStageNumber",
+                "firstStageGoal",
+                "startVdot",
+                "firstGap",
+                "firstPaceRange",
+                "maxStageNumber",
+                "ruleVersion",
+                "createdAt",
+                "appliedAt",
+            )
     }
 
     private object Scheduler : SyncScheduler {
