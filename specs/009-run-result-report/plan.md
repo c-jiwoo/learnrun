@@ -8,7 +8,7 @@
 
 러닝이 끝나면 휴대폰이 바로 결과를 계산한다. `core/domain/report`의 순수 Kotlin 판정 엔진이 GAP 반영 1분 페이스로 범위 안 시간 비율, 1km GAP 구간 페이스 변동계수, 통과, 목표 거리 실측 기록, MET 칼로리, 다음에 고칠 점 하나, 다음 러닝 추천을 만들어 001 `report` 영역에 한 번 쓴다. 004는 이 값을 읽어 판정·승급하고, 결과 화면은 004의 판정 상태와 함께 Room을 관찰해 그린다. 서버는 다시 계산하지 않고 값의 일관성만 검사한다.
 
-고도는 GPS 고도 대신 우리 서버가 들고 있는 수치표고모델(DEM)에서 조회한다. 종료 직후 한 번 1.5초 안에 조회해 006 `GapCalculator`로 1km `gapSplits`를 확정하고(이 use case가 유일한 최종 writer), 실패하면 006이 기기 고도로 쓴 값을 그대로 둔다. DEM 조회 API와 앱 연동은 이번에 만들고 로컬 서버·Testcontainers로 검증하며, 실제 DEM 데이터 적재와 배포는 개발 서버(learn-run.run)에서 한다(tasks Phase 9 T089, 2026-11-03에 새 EC2를 기다리지 않기로 정함). 경로 지도는 `RouteMapRenderer` 뒤의 카카오맵 SDK 위에 그리고, 카카오맵 플래그(`learnrun.kakaoMapEnabled`, 기본 off)가 꺼져 있거나 앱 키가 없거나 SDK를 못 쓰는 환경(테스트·에뮬레이터·키 미설정)에서는 지도 배경 없는 `RouteCanvas`로 그린다. 001이 카카오맵 사용을 정하기 전까지 release 빌드는 플래그를 켜지 않는다. 지표 그래프는 011이 만든 `LineChart` 기본형을 확장해 같은 시간축을 공유하는 `SyncedMetricCharts`로 그린다. 기록 카드는 Compose 화면을 Bitmap으로 떠서 Android 공유 시트로 보낸다. 피로(008)·인터벌(007)·AI 피드백(010) 섹션은 고정 자리에 각 스펙이 넘긴 모델을 그린다. 인터벌 기록의 판정 줄은 통과 여부와 007의 "빠른 구간 평균 달성률 N% · 기준 70%"만 보인다. 짧은 기록은 006 종료 처리에서 서버 전송을 보류하고, "보관"·응답 없이 이탈·다음 앱 실행 때 보내며 "버리기"면 로컬에서만 지운다. "워치만" 짧은 기록은 013이 정하기 전까지 보류 없이 저장 여부만 묻고 "버리기"를 골라도 판정 없이 보관한다([research.md](research.md) 15절).
+고도는 GPS 고도 대신 우리 서버가 들고 있는 수치표고모델(DEM)에서 조회한다. 종료 직후 한 번 1.5초 안에 조회해 006 `GapCalculator`로 1km `gapSplits`를 확정하고(이 use case가 유일한 최종 writer), 실패하면 006이 기기 고도로 쓴 값을 그대로 둔다. DEM 조회 API와 앱 연동은 이번에 만들고 로컬 서버·Testcontainers로 검증하며, 실제 DEM 데이터 적재와 배포는 개발 서버(learn-run.run)에서 한다(tasks Phase 9 T089, 2026-11-03에 새 EC2를 기다리지 않기로 정함). 경로 지도는 `RouteMapRenderer` 뒤의 카카오맵 SDK 위에 그리고, 카카오맵 플래그(`learnrun.kakaoMapEnabled`, 기본 off)가 꺼져 있거나 앱 키가 없거나 SDK를 못 쓰는 환경(테스트·에뮬레이터·키 미설정)에서는 지도 배경 없는 `RouteCanvas`로 그린다. 001이 카카오맵 사용을 정하기 전까지 release 빌드는 플래그를 켜지 않는다. 지표 그래프는 011이 만든 `LineChart` 기본형을 확장해 같은 시간축을 공유하는 `SyncedMetricCharts`로 그린다. 기록 카드는 Compose 화면을 Bitmap으로 떠서 Android 공유 시트로 보낸다. 피로(008)·AI 피드백(010) 섹션은 고정 자리에 각 스펙이 넘긴 모델을 그린다. 짧은 기록은 006 종료 처리에서 서버 전송을 보류하고, "보관"·응답 없이 이탈·다음 앱 실행 때 보내며 "버리기"면 로컬에서만 지운다. "워치만" 짧은 기록은 013이 정하기 전까지 보류 없이 저장 여부만 묻고 "버리기"를 골라도 판정 없이 보관한다([research.md](research.md) 15절).
 
 ## Technical Context
 
@@ -36,7 +36,7 @@
 
 | 원칙·게이트 | 조사 전 | 설계 후 | 근거 |
 | --- | --- | --- | --- |
-| I. 컨텍스트 확인 | PASS | PASS | `AGENTS.md`, `CLAUDE.md`, `docs/conventions/jira.md`, 헌법, 001 plan 산출물, 009와 004·006·007·008·010·011·012·013 spec을 읽었다. Cushion 라이브러리 지정은 없다. |
+| I. 컨텍스트 확인 | PASS | PASS | `AGENTS.md`, `CLAUDE.md`, `docs/conventions/jira.md`, 헌법, 001 plan 산출물, 009와 004·006·008·010·011·012·013 spec을 읽었다. Cushion 라이브러리 지정은 없다. |
 | II. spec·Jira 우선 | PASS | PASS | 기존 009 spec의 plan 단계다. 코드·Jira는 바꾸지 않는다. 2026-10-19 분석 결과로 spec 문구를 고쳤고 맞춘 내용과 남은 점은 [research.md](research.md) 14절에 남겼다. |
 | III. 브랜치·통합 | PASS | PASS | `core.hooksPath=.githooks` 확인. 통합 전 `origin/dev` 병합은 MR 단계에서 한다. |
 | IV. 이름·커밋·MR 단위 | PASS | PASS | 001~012 plan 단일 MR은 사용자 지시를 따른다. 구현 MR 단위는 바꾸지 않는다. |
@@ -58,7 +58,7 @@ specs/009-run-result-report/
 ├── quickstart.md
 ├── contracts/
 │   ├── result-values.md     # 004·010·011이 읽는 판정·고칠 점·추천 값
-│   ├── screen-slots.md      # 007·008·010·012가 채우는 화면 자리
+│   ├── screen-slots.md      # 008·010·012가 채우는 화면 자리
 │   ├── gap-elevation.md     # 006 GapCalculator·DEM 고도·1분 창, 확정 gapSplits writer
 │   └── openapi.yaml         # 새 서버 API(DEM 조회)
 ├── tasks.md
@@ -75,7 +75,7 @@ android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/
 ├── judge/InRangeRatioCalculator.kt
 ├── judge/SplitPaceVariation.kt      # 1km GAP 변동계수
 ├── judge/TargetDistanceMeasurer.kt  # FR-034
-├── judge/ReportJudgementEngine.kt   # 001 JudgementEngine 구현, FR-003·005·006·007·035
+├── judge/ReportJudgementEngine.kt   # 001 JudgementEngine 구현, FR-003·005·006·035
 ├── calorie/MetCalorieEstimator.kt   # 001 CalorieEstimator 구현, 011과 공유
 ├── coaching/ImprovementSelector.kt  # 고칠 점 하나
 ├── coaching/RecommendationPolicy.kt # 기록 유지·기록 도전·제안 없음
@@ -96,7 +96,7 @@ android/feature/report/src/main/kotlin/com/learnrun/feature/report/
 ├── route/KakaoRouteMap.kt           # 카카오맵 SDK 구현(RouteLine·출발·도착 라벨·끊긴 구간)
 ├── FinalizeRunResultUseCase.kt      # 종료 처리 순서: DEM → gapSplits 확정(006 GapCalculator) → 008 FatigueFinalizer.finish → 판정 → 저장
 ├── ResultScreen.kt / ResultViewModel.kt
-├── sections/                        # 섹션 자리 렌더러(Fatigue·Interval·AiFeedback·Xp)
+├── sections/                        # 섹션 자리 렌더러(Fatigue·AiFeedback·Xp)
 ├── charts/MetricDetailScreen.kt
 ├── card/RecordCardScreen.kt / CardRenderer.kt / ShareLauncher.kt
 ├── navigation/ReportNavigation.kt   # FR-037

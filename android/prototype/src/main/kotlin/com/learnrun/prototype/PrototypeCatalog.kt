@@ -45,11 +45,10 @@ internal val prototypeCatalog =
                 listOf(
                     PrototypeScreen(
                         title = R.string.prerun_start_screen,
-                        figmaNodes = listOf("218:2", "219:2"),
+                        figmaNodes = listOf("218:2"),
                         states =
                             listOf(
                                 start("기록 도전 · GPS 찾는 중 (218:2)", PreRunSamples.challengeSearching),
-                                start("인터벌 · GPS 잡힘 (219:2)", PreRunSamples.intervalReady),
                                 start("방식 접힘 · 통증 있음 · GPS 지연 · 날씨 없음", PreRunSamples.collapsedWithPain),
                                 start("처음 달리기 · 체크인 전 · 휴대폰 위치 없음", PreRunSamples.firstTime),
                                 start("워치만", PreRunSamples.watchOnly),

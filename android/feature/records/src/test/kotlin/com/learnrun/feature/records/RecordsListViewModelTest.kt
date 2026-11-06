@@ -51,7 +51,6 @@ class RecordsListViewModelTest {
             val fixture = fixture(RecordsScenario.REWARD_HEADER)
             val guide = fixture.foundation.weeklyRunGuides.first { it.weekStart == RecordsScenarios.WEEK_START }
             val weekly = MutableStateFlow<WeeklyRunGuide?>(guide)
-            val rewards = MutableStateFlow<RecordsRewards?>(RecordsRewards(RecordsScenarios.OWNER, 1240, 3, 5))
             val owner =
                 object : ViewModelStoreOwner {
                     override val viewModelStore = store
@@ -65,7 +64,6 @@ class RecordsListViewModelTest {
                                 UiRecordsRepository(null),
                                 flowOf(RecordsEntry(StageReadiness.READY)),
                                 weekly,
-                                rewards,
                                 RecordsScenarios.OWNER,
                             )
                         }
@@ -75,18 +73,10 @@ class RecordsListViewModelTest {
             runCurrent()
             assertEquals(4, model.state.value.header.weeklyCompleted)
             assertEquals(3, model.state.value.header.weeklyTarget)
-            assertEquals(
-                1240,
-                model.state.value.header.rewards
-                    ?.totalXp,
-            )
             weekly.value = guide.copy(userId = RecordsScenarios.OTHER_OWNER)
-            rewards.value = RecordsRewards(RecordsScenarios.OTHER_OWNER, 5000, 10, 12)
             runCurrent()
             assertNull(model.state.value.header.weeklyCompleted)
-            assertNull(model.state.value.header.rewards)
             weekly.value = null
-            rewards.value = null
             runCurrent()
             assertNull(model.state.value.header.weeklyTarget)
         }

@@ -1097,7 +1097,6 @@ class StageSyncContractTest {
                     assessment.mode,
                     assessment.phonePosition,
                     null,
-                    true,
                     startedAt = assessment.startedAt,
                     startSnapshot = assessment.start,
                 )
@@ -1193,7 +1192,6 @@ class StageSyncContractTest {
                         base.mode,
                         null,
                         null,
-                        true,
                         startedAt = clock.now(),
                         startSnapshot = base.start,
                     ),
@@ -1230,7 +1228,6 @@ class StageSyncContractTest {
                     challengeStageNumber = target.stageNumber.takeIf { challenge },
                     challengeGoal = target.maintenanceGoal.takeIf { challenge },
                     targetPace = target.paceRange,
-                    autoPause = true,
                 )
             val request =
                 StartRequest(
@@ -1240,7 +1237,6 @@ class StageSyncContractTest {
                     base.mode,
                     null,
                     null,
-                    true,
                     startedAt = clock.now(),
                     startSnapshot = snapshot,
                 )

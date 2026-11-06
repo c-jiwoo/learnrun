@@ -112,7 +112,7 @@ object ReportGoldenSamples {
         paces.mapIndexed { index, pace -> Split(index, 1_000.0, (pace * 1_000).toLong(), pace) }
 
     /**
-     * G08: 벽시계 0~12분 390초, 12~14분 자동 일시정지(제자리), 14~20분 330초, 20~21분 `STOPPED_EXCLUDED`(제자리),
+     * G08: 벽시계 0~12분 390초, 12~14분 일시정지(제자리), 14~20분 330초, 20~21분 `STOPPED_EXCLUDED`(제자리),
      * 21~25분 390초, 25분~25분 20초 `SIGNAL_LOST`(점 없음), 그 뒤 4분 40초 390초.
      *
      * 손계산: 창은 이동 시간 기준이라 일시정지·멈춤 동안 시계가 멈추고 창이 끊기지 않는다.
@@ -134,7 +134,7 @@ object ReportGoldenSamples {
             )
         return track(
             legs,
-            pauses = listOf(ReportTracks.pause(RUN_START, 720, 840, PauseKind.AUTO)),
+            pauses = listOf(ReportTracks.pause(RUN_START, 720, 840, PauseKind.MANUAL)),
             segments =
                 listOf(
                     ReportTracks.segment(0, RUN_START, TrackSegmentKind.STOPPED_EXCLUDED, 1_200, 1_260),
@@ -317,7 +317,7 @@ object ReportGoldenSamples {
             ReportGoldenSample(
                 id = ReportGoldenSampleId.G08_PAUSES,
                 kind = RunKind.MAINTENANCE,
-                summary = "12분 자동 일시정지 2분, 20분 STOPPED_EXCLUDED 1분, 25분 SIGNAL_LOST 20초",
+                summary = "12분 일시정지 2분, 20분 STOPPED_EXCLUDED 1분, 25분 SIGNAL_LOST 20초",
                 expected =
                     ReportGoldenExpectation(
                         1.0,

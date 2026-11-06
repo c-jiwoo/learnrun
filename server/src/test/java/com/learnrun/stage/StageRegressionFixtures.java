@@ -98,7 +98,7 @@ public final class StageRegressionFixtures {
     foundation.upsertReservation(
         user, FoundationSamples.applied(reservation, id, 1, at).withSelectedAt(at), 0, at);
     foundation.upsertStage(user, state(ladder, measurement.id()), 0, at);
-    var target = StageRules.select(ladder, 1, RunKind.CHALLENGE, null, false);
+    var target = StageRules.select(ladder, 1, RunKind.CHALLENGE, null);
     return RunSamples.start(RunKind.CHALLENGE)
         .withAxis(Axis.DURATION)
         .withTargetDistanceMeters(null)
@@ -131,14 +131,12 @@ public final class StageRegressionFixtures {
         null,
         List.of(),
         List.of(),
-        null,
         TrackingEndReason.USER,
         List.of(),
         true,
         end.minusSeconds(10),
         true,
         "006-1",
-        null,
         null);
   }
 }

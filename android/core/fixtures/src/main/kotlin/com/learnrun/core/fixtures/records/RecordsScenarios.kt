@@ -306,7 +306,7 @@ object RecordsScenarios {
                 report =
                     template.report!!.copy(
                         perceivedExertion = 3,
-                        inRangeTimeRatio = if (kind == RunKind.INTERVAL) null else 0.82,
+                        inRangeTimeRatio = 0.82,
                         calories =
                             kcal?.let {
                                 CalorieEstimate(
@@ -377,7 +377,7 @@ object RecordsScenarios {
                     }
 
                     RecordsScenario.WEEK_4_OF_3, RecordsScenario.RECOGNIZED_INVARIANT, RecordsScenario.REWARD_HEADER -> {
-                        listOf(run(19), run(20, kind = RunKind.CHALLENGE), run(21, kind = RunKind.INTERVAL), run(23)) +
+                        listOf(run(19), run(20, kind = RunKind.CHALLENGE), run(21), run(23)) +
                             base.runs.first { it.kind == RunKind.ASSESSMENT } + weeklyAssessment.first
                     }
 
@@ -594,10 +594,6 @@ object RecordsScenarios {
 
                             RunKind.MAINTENANCE -> {
                                 listOf(RecordXpEntry(RecordXpReason.MAINTENANCE_COMPLETE, 20))
-                            }
-
-                            RunKind.INTERVAL -> {
-                                listOf(RecordXpEntry(RecordXpReason.INTERVAL_COMPLETE, 20))
                             }
 
                             RunKind.CHALLENGE -> {

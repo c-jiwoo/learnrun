@@ -80,13 +80,9 @@ class FeedbackProviderConfigTest {
             "learnrun.feedback.gms.api-key=key");
     InputItemsFile pending =
         new InputItemsFile(
-            "input-items-v1",
-            "1.0.0",
-            List.of("runKind", "intervalPassed"),
-            List.of("intervalPassed"));
+            "input-items-v1", "1.0.0", List.of("runKind", "overloadMs"), List.of("overloadMs"));
     InputItemsFile clean =
-        new InputItemsFile(
-            "input-items-v1", "1.1.0", List.of("runKind", "intervalPassed"), List.of());
+        new InputItemsFile("input-items-v1", "1.1.0", List.of("runKind", "overloadMs"), List.of());
 
     assertEquals(
         FeedbackProviderConfig.Choice.FAKE_PENDING_CONSENT_ITEMS,

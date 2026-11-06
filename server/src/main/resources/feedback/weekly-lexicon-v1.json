@@ -5,8 +5,7 @@
   "heartRate": ["심박", "맥박", "bpm", "심장"],
   "kinds": {
     "MAINTENANCE": ["기록유지", "유지러닝"],
-    "CHALLENGE": ["기록도전", "도전러닝"],
-    "INTERVAL": ["인터벌"]
+    "CHALLENGE": ["기록도전", "도전러닝"]
   },
   "firstChallenge": ["(첫|처음)[가-힣]{0,10}(기록도전|도전러닝)"],
   "countWords": {

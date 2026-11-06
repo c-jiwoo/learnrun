@@ -136,6 +136,4 @@ internal fun BandKind.bandColor(): ChartBandColor =
         BandKind.AFTER_FATIGUE -> ChartBandColor.FATIGUE
         BandKind.HEADWIND -> ChartBandColor.CAUTION
         BandKind.PAUSE -> ChartBandColor.MUTED
-        BandKind.FAST -> ChartBandColor.INTERVAL_FAST
-        BandKind.RECOVERY -> ChartBandColor.INTERVAL_EASY
     }

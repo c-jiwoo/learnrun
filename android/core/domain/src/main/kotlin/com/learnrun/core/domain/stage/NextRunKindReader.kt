@@ -10,5 +10,4 @@ interface NextRunKindReader {
 enum class RunKindOfDay {
     MAINTENANCE,
     CHALLENGE,
-    INTERVAL,
 }

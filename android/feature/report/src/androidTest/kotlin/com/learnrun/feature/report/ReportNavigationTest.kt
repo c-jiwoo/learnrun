@@ -8,7 +8,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.learnrun.core.designsystem.theme.LearnRunTheme
-import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.navigation.ReportExitRoutes
 import com.learnrun.feature.report.navigation.ReportRoutes
 import com.learnrun.feature.report.navigation.closeReport
@@ -20,7 +19,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-// T030: FR-037 닫기. FINISH·NOTIFICATION → 스테이지(뒤로 가기로 결과 재진입 없음), RECORDS → 011 상세, 측정 기록 → 003 결과 route.
+// T030: FR-037 닫기. 종료 직후 → 스테이지(뒤로 가기로 결과 재진입 없음), 측정 기록 → 003 결과 route. 011 상세는 결과 화면을 다시 열지 않는다(2026-11-06).
 // 에뮬레이터가 없는 환경에서는 같은 시나리오를 JVM 테스트 navigation/ReportCloseTest로 확인한다.
 @RunWith(AndroidJUnit4::class)
 class ReportNavigationTest {
@@ -37,10 +36,8 @@ class ReportNavigationTest {
                 NavHost(navController = navController, startDestination = STAGE) {
                     composable(STAGE) {}
                     composable(RUN) {}
-                    composable(RECORDS) {}
-                    composable(RECORD_DETAIL) {}
                     composable(ASSESSMENT_RESULT) {}
-                    reportGraph(resultScreen = { _, _ -> })
+                    reportGraph(resultScreen = {})
                 }
             }
         }
@@ -58,14 +55,7 @@ class ReportNavigationTest {
     private fun finishRun() =
         go {
             navigate(RUN)
-            navigate(ReportRoutes.result(RUN_ID, ReportEntry.FINISH)) { popUpTo(RUN) { inclusive = true } }
-        }
-
-    private fun openFromRecords() =
-        go {
-            navigate(RECORDS)
-            navigate("records/$RUN_ID")
-            navigate(ReportRoutes.result(RUN_ID, ReportEntry.RECORDS))
+            navigate(ReportRoutes.result(RUN_ID)) { popUpTo(RUN) { inclusive = true } }
         }
 
     @Test
@@ -73,7 +63,7 @@ class ReportNavigationTest {
         setGraph()
         finishRun()
 
-        go { closeReport(RUN_ID, ReportEntry.FINISH, isAssessment = false, routes = routes) }
+        go { closeReport(RUN_ID, isAssessment = false, routes = routes) }
 
         assertEquals(STAGE, currentRoute())
         assertFalse(reportInStack())
@@ -81,26 +71,15 @@ class ReportNavigationTest {
     }
 
     @Test
-    fun notificationCloseGoesToStage() {
+    fun aloneCloseGoesToStage() {
         setGraph()
-        go { navigate(ReportRoutes.result(RUN_ID, ReportEntry.NOTIFICATION)) { popUpTo(graph.id) { inclusive = true } } }
+        go { navigate(ReportRoutes.result(RUN_ID)) { popUpTo(graph.id) { inclusive = true } } }
 
-        go { closeReport(RUN_ID, ReportEntry.NOTIFICATION, isAssessment = false, routes = routes) }
+        go { closeReport(RUN_ID, isAssessment = false, routes = routes) }
 
         assertEquals(STAGE, currentRoute())
         assertFalse(reportInStack())
         assertNull(navController.previousBackStackEntry)
-    }
-
-    @Test
-    fun recordsCloseReturnsToRecordDetail() {
-        setGraph()
-        openFromRecords()
-
-        go { closeReport(RUN_ID, ReportEntry.RECORDS, isAssessment = false, routes = routes) }
-
-        assertEquals(RECORD_DETAIL, currentRoute())
-        assertFalse(reportInStack())
     }
 
     @Test
@@ -108,7 +87,7 @@ class ReportNavigationTest {
         setGraph()
         finishRun()
 
-        go { closeReport(RUN_ID, ReportEntry.FINISH, isAssessment = true, routes = routes) }
+        go { closeReport(RUN_ID, isAssessment = true, routes = routes) }
 
         assertEquals(ASSESSMENT_RESULT, currentRoute())
         assertEquals(RUN_ID, navController.currentBackStackEntry?.arguments?.getString("runId"))
@@ -119,8 +98,6 @@ class ReportNavigationTest {
         const val RUN_ID = "run-1"
         const val STAGE = "stage"
         const val RUN = "run"
-        const val RECORDS = "records"
-        const val RECORD_DETAIL = "records/{runId}"
         const val ASSESSMENT_RESULT = "assessment/result/{runId}"
     }
 }

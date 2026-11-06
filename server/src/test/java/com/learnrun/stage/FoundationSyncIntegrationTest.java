@@ -540,8 +540,7 @@ class FoundationSyncIntegrationTest extends PostgresIntegrationTest {
             "PASSED",
             "{\"status\":\"PASSED\",\"promotionApplied\":true}",
             2);
-    var target =
-        com.learnrun.stage.rule.StageRules.select(ladder, 1, RunKind.CHALLENGE, null, false);
+    var target = com.learnrun.stage.rule.StageRules.select(ladder, 1, RunKind.CHALLENGE, null);
     var snapshot =
         com.learnrun.run.RunSamples.start(RunKind.CHALLENGE, startedAt, null, 65.0)
             .withLadderId(ladderId)

@@ -11,7 +11,6 @@ import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.stage.StageState
 import com.learnrun.core.domain.stage.model.ChallengeAvailability
-import com.learnrun.core.domain.stage.model.IntervalStyle
 import com.learnrun.core.domain.stage.model.LadderBasis
 import com.learnrun.core.domain.stage.model.LadderSource
 import com.learnrun.core.domain.stage.model.ResolvedRunTarget
@@ -73,7 +72,6 @@ class SelectionPolicyTest {
                     challengeGoal = null,
                     goal = currentGoal(axis),
                     paceRange = if (axis == Axis.RECORD) PaceRange(369.0, 399.0) else PaceRange(345.0, 375.0),
-                    intervalStyle = null,
                 ),
             ),
             result,
@@ -101,7 +99,6 @@ class SelectionPolicyTest {
                 challengeGoal = expectedGoal,
                 goal = expectedGoal,
                 paceRange = if (axis == Axis.RECORD) PaceRange(357.0, 387.0) else PaceRange(345.0, 375.0),
-                intervalStyle = null,
             )
 
         for (completed in 0..4) {
@@ -266,17 +263,6 @@ class SelectionPolicyTest {
         )
     }
 
-    @Test
-    fun `인터벌은 현재 유지 목표에 인터벌 종류와 경험별 안내를 붙인다`() {
-        val ladder = ladder(firstGoal(Axis.DURATION))
-        val state = state(ladder)
-        val maintenance = resolve(state, ladder, RunSelection(RunSlotKind.MAINTENANCE)).getOrNull()!!
-        assertEquals(
-            DomainResult.Success(maintenance.copy(kind = RunSlotKind.INTERVAL, intervalStyle = IntervalStyle.STANDARD)),
-            resolve(state, ladder, RunSelection(RunSlotKind.INTERVAL)),
-        )
-    }
-
     @TestFactory
     fun `세 축의 첫 사다리와 연속 사다리는 저장된 낮은 단계 목표와 페이스로 해석한다`(): List<DynamicTest> =
         listOf(Axis.DURATION, Axis.DISTANCE, Axis.RECORD).flatMap { axis ->
@@ -368,12 +354,6 @@ class SelectionPolicyTest {
                 RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(5)),
             ),
         )
-        assertEquals(
-            DomainResult.Success(
-                full.lowerStageTargets.getValue(5).copy(kind = RunSlotKind.INTERVAL, intervalStyle = IntervalStyle.STANDARD),
-            ),
-            policy.resolve(full.copy(intervalStyle = IntervalStyle.STANDARD), RunSelection(RunSlotKind.INTERVAL, StageSelection.Lower(5))),
-        )
     }
 
     @TestFactory
@@ -389,7 +369,6 @@ class SelectionPolicyTest {
                 "종류" to target.copy(kind = RunSlotKind.CHALLENGE),
                 "도전 번호" to target.copy(challengeStageNumber = 37),
                 "도전 목표" to target.copy(challengeGoal = target.goal),
-                "인터벌" to target.copy(intervalStyle = IntervalStyle.STANDARD),
                 "목표 축" to target.copy(goal = firstGoal(Axis.DISTANCE)),
                 "목표 기록 누락" to target.copy(goal = target.goal.copy(targetTimeMs = null)),
                 "목표 기록 0" to target.copy(goal = target.goal.copy(targetTimeMs = 0)),
@@ -541,7 +520,6 @@ class SelectionPolicyTest {
                         challengeGoal = step.maintenanceGoal,
                         goal = step.maintenanceGoal,
                         paceRange = step.paceRange,
-                        intervalStyle = null,
                     ),
                 ),
                 result,
@@ -602,7 +580,6 @@ class SelectionPolicyTest {
                 eighth.copy(selectedStageNumber = 8),
                 eighth.copy(kind = RunSlotKind.MAINTENANCE),
                 eighth.copy(ladderId = Id(UUID(0, 99))),
-                eighth.copy(intervalStyle = IntervalStyle.STANDARD),
                 eighth.copy(paceRange = PaceRange(400.0, 300.0)),
             )
         for (target in broken) {

@@ -5,7 +5,6 @@ import com.learnrun.core.domain.model.run.CadenceSource
 import com.learnrun.core.domain.model.run.ElevationPoint
 import com.learnrun.core.domain.model.run.ElevationProfile
 import com.learnrun.core.domain.model.run.FatigueSignalKind
-import com.learnrun.core.domain.model.run.IntervalKind
 import com.learnrun.core.domain.model.run.PauseKind
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.TrackSegmentKind
@@ -106,7 +105,7 @@ class ChartSeriesBuilderTest {
         val run =
             ChartRuns.run(
                 tracking(listOf(Leg(60, 360.0), Leg(30, null), Leg(60, 360.0))) {
-                    copy(pauses = listOf(ReportTracks.pause(START, 60, 90, PauseKind.AUTO)))
+                    copy(pauses = listOf(ReportTracks.pause(START, 60, 90, PauseKind.MANUAL)))
                 },
             )
 
@@ -372,7 +371,7 @@ class ChartSeriesBuilderTest {
             ChartRuns.run(
                 tracking(listOf(Leg(1_800, 360.0), Leg(30, null), Leg(600, 360.0))) {
                     copy(
-                        pauses = listOf(ReportTracks.pause(START, 1_800, 1_830, PauseKind.AUTO)),
+                        pauses = listOf(ReportTracks.pause(START, 1_800, 1_830, PauseKind.MANUAL)),
                         segments =
                             listOf(
                                 ReportTracks.segment(0, START, TrackSegmentKind.HEADWIND, 1_380, 1_500),
@@ -411,42 +410,12 @@ class ChartSeriesBuilderTest {
             listOf(Band(BandKind.PAUSE, at(1_800), at(1_830)), Band(BandKind.PAUSE, at(2_000), at(2_030))),
             bands.filter { it.kind == BandKind.PAUSE },
         )
-        assertTrue(bands.none { it.kind == BandKind.FAST || it.kind == BandKind.RECOVERY })
         // 시간 순이다.
         assertEquals(bands.sortedBy { it.start }, bands)
     }
 
     @Test
-    fun `인터벌은 빠른·회복 구간 띠를 더하고 전체 목표 페이스 띠는 없다`() {
-        val intervals =
-            listOf(
-                ChartRuns.interval(0, IntervalKind.WARMUP, 0, 300),
-                ChartRuns.interval(1, IntervalKind.FAST, 300, 360),
-                ChartRuns.interval(2, IntervalKind.RECOVERY, 360, 480),
-                ChartRuns.interval(3, IntervalKind.FAST, 480, 540),
-                ChartRuns.interval(4, IntervalKind.RECOVERY, 540, null),
-                ChartRuns.interval(5, IntervalKind.FAST, null, null),
-                ChartRuns.interval(6, IntervalKind.COOLDOWN, null, null),
-            )
-        val run = ChartRuns.run(tracking(listOf(Leg(600, 360.0))) { copy(intervals = intervals) }, kind = RunKind.INTERVAL)
-
-        val bands = ChartSeriesBuilder.build(run).bands
-
-        assertEquals(
-            listOf(
-                Band(BandKind.FAST, at(300), at(360)),
-                Band(BandKind.RECOVERY, at(360), at(480)),
-                Band(BandKind.FAST, at(480), at(540)),
-                // 끝나지 않은 구간은 기록 끝까지다.
-                Band(BandKind.RECOVERY, at(540), at(600)),
-            ),
-            bands.filter { it.kind == BandKind.FAST || it.kind == BandKind.RECOVERY },
-        )
-        assertTrue(bands.none { it.kind == BandKind.TARGET_RANGE })
-    }
-
-    @Test
-    fun `피로 신호와 인터벌은 인자로 바꿔 줄 수 있다`() {
+    fun `피로 신호는 인자로 바꿔 줄 수 있다`() {
         val run = ChartRuns.run(tracking(listOf(Leg(600, 360.0))))
 
         val bands =
@@ -454,11 +423,9 @@ class ChartSeriesBuilderTest {
                 .build(
                     run,
                     fatigue = listOf(ChartRuns.fatigue(FatigueSignalKind.FATIGUE, 450, null, 1)),
-                    intervals = listOf(ChartRuns.interval(1, IntervalKind.FAST, 60, 120)),
                 ).bands
 
         assertEquals(Band(BandKind.AFTER_FATIGUE, at(450), at(600)), bands.single { it.kind == BandKind.AFTER_FATIGUE })
-        assertEquals(Band(BandKind.FAST, at(60), at(120)), bands.single { it.kind == BandKind.FAST })
     }
 
     @Test

@@ -8,7 +8,7 @@
 
 006은 시작 버튼부터 종료까지 휴대폰에서 도는 러닝 엔진이다. 위치 타입 foreground service 안에서 FusedLocationProvider 1Hz 위치, 걸음 센서, 워치(013) 실시간 값을 받아 거리·이동 시간·페이스·케이던스를 계산하고, TextToSpeech 음성 안내와 AudioTrack 메트로놈을 낸다. 10초마다 Room에 중간 저장해 앱이 죽어도 이어 달리기와 003 측정의 20초 규칙을 처리한다. 종료하면 001 `RunRecord`의 tracking 영역을 확정하고 FR-038 최대 연속 이동 시간, FR-039 축별 완료 여부를 남겨 004·009로 넘긴다.
 
-판정 규칙(위치 필터, 자동 일시정지, 연속 이동, 케이던스 유효성, GAP, 맞바람)은 순수 Kotlin으로 `core/domain/tracking`에 두어 워치 단독 기록(013 FR-023)이 같은 기준을 쓰게 한다. GAP 계산식은 `gap/GapCalculator` 하나다. 006은 달리는 중 기기 고도로 `LiveGap`을 1Hz 샘플에 담고 종료 때 잠정 `gapSplits`를 쓰며, 009가 결과 확정 때 DEM 고도로 같은 계산식을 불러 확정값으로 바꾼다. 멈춤·맞바람·신호 불량·앱 공백 구간(`segments`)은 006만 쓴다. 003 측정·007 인터벌은 `RunPolicy` 확장점으로 엔진에 붙고(시작 저장은 `initialRecord`), 008은 1Hz 샘플·음성 요청 API·메트로놈 요청으로 엔진을 쓰고 `SharedFlow<FatigueSignal>`을 공개해 엔진이 구독한다. 시작 버튼 연결은 005가 맡는다.
+판정 규칙(위치 필터, 멈춤 감지, 연속 이동, 케이던스 유효성, GAP, 맞바람)은 순수 Kotlin으로 `core/domain/tracking`에 두어 워치 단독 기록(013 FR-023)이 같은 기준을 쓰게 한다. GAP 계산식은 `gap/GapCalculator` 하나다. 006은 달리는 중 기기 고도로 `LiveGap`을 1Hz 샘플에 담고 종료 때 잠정 `gapSplits`를 쓰며, 009가 결과 확정 때 DEM 고도로 같은 계산식을 불러 확정값으로 바꾼다. 멈춤·맞바람·신호 불량·앱 공백 구간(`segments`)은 006만 쓴다. 003 측정은 `RunPolicy` 확장점으로 엔진에 붙고(시작 저장은 `initialRecord`), 008은 1Hz 샘플·음성 요청 API·메트로놈 요청으로 엔진을 쓰고 `SharedFlow<FatigueSignal>`을 공개해 엔진이 구독한다. 시작 버튼 연결은 005가 맡는다.
 
 ## Technical Context
 
@@ -48,7 +48,7 @@
 
 | 원칙·게이트 | 조사 전 | 설계 후 | 근거 |
 | --- | --- | --- | --- |
-| I. 컨텍스트 확인 | PASS | PASS | `AGENTS.md`, `CLAUDE.md`, 헌법, 001 plan·research·data-model·contracts, 006 spec과 관련 spec(003·004·005·007·008·009·013)을 읽었다. |
+| I. 컨텍스트 확인 | PASS | PASS | `AGENTS.md`, `CLAUDE.md`, 헌법, 001 plan·research·data-model·contracts, 006 spec과 관련 spec(003·004·005·008·009·013)을 읽었다. |
 | II. spec·Jira 우선 | PASS | PASS | 기존 006 spec의 plan 단계다. 코드·Jira는 바꾸지 않는다. spec과 다르게 보이는 부분은 고치지 않고 research의 임시 기본값과 보고로 남겼다. |
 | III. 브랜치·통합 | PASS | PASS | 작업 브랜치 `docs/S15P31E104-73`. 통합 전 `origin/dev` 병합은 MR 단계에서 확인한다. |
 | IV. 이름·커밋·MR 단위 | PASS | PASS | 001~012 plan 단일 MR은 사용자 지시(001 research 10절)를 따른다. 구현 MR 규칙은 바꾸지 않는다. |
@@ -71,8 +71,8 @@ specs/006-run-tracking-coach/
 ├── quickstart.md
 ├── tasks.md
 ├── contracts/
-│   ├── run-session.md          # 진행 중 상태 Flow·명령·RunPolicy (007·008·013·003 사용)
-│   ├── voice-guidance.md       # 음성 요청·메트로놈 요청 (007·008·003 사용)
+│   ├── run-session.md          # 진행 중 상태 Flow·명령·RunPolicy (008·013·003 사용)
+│   ├── voice-guidance.md       # 음성 요청·메트로놈 요청 (008·003 사용)
 │   └── run-record-output.md    # tracking 영역 출력·001 보강 요청 (004·008·009·011 사용)
 └── checklists/requirements.md
 ```
@@ -85,11 +85,11 @@ android/
 │   ├── TrackingRuleConfig.kt        # 초안 값 묶음, 버전 tracking-1
 │   ├── RunSessionState.kt           # 상태·스냅샷·이벤트·1Hz 샘플·LiveGap 타입
 │   ├── RunSession.kt                # RunSessionReader·RunSessionController·RunStartRequest
-│   ├── RunPolicy.kt                 # 003·007이 구현하는 확장점(initialRecord 포함)
+│   ├── RunPolicy.kt                 # 003이 구현하는 확장점(initialRecord 포함)
 │   ├── VoiceGuidance.kt             # VoiceGuidance·MetronomeRequests 인터페이스
 │   ├── TrackingPhrases.kt           # 006 문구 키를 001 PhraseRegistry에 등록
 │   ├── LocationFilter.kt            # 정확도·속도·시간 역전 필터, 신호 불량 구간
-│   ├── MotionDetector.kt            # 자동 일시정지·멈춤(판정 제외)·003 20초 멈춤
+│   ├── MotionDetector.kt            # 멈춤(판정 제외)·003 20초 멈춤
 │   ├── ContinuousMovingTracker.kt   # FR-038 최대 연속 이동 시간
 │   ├── CompletionEvaluator.kt       # FR-039 축별 완료
 │   ├── SplitCalculator.kt           # 1km 구간
@@ -105,7 +105,7 @@ android/
 │   └── location/FusedLocationSource.kt  # FLP 1Hz 위치, 005 날씨 위치 조회와 같이 씀
 ├── core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/tracking/
 │   ├── TrackReplaySource.kt         # 400m 트랙·터널·신호 대기·맞바람·언덕·6시간 재생 스트림
-│   ├── FakeRunEngine.kt             # 003·007·008 독립 검증용 fake 엔진
+│   ├── FakeRunEngine.kt             # 003·008 독립 검증용 fake 엔진
 │   └── SampleRunStarter.kt          # debug "샘플 목표로 시작"
 └── feature/tracking/src/
     ├── main/kotlin/com/learnrun/feature/tracking/
@@ -121,7 +121,6 @@ android/
     │   ├── audio/TtsVoiceOutput.kt           # TTS·오디오 포커스·이어폰 감지(끊기면 스피커로 이어서)
     │   ├── audio/MetronomePlayer.kt          # AudioTrack PCM 스트리밍
     │   ├── audio/MetronomeController.kt      # MetronomeRequests 구현
-    │   ├── audio/PauseTonePlayer.kt          # 자동 일시정지 신호음
     │   ├── settings/VoiceGuidanceSettings.kt # 음성 안내 켜기·끄기 DataStore
     │   ├── di/TrackingModule.kt              # Hilt 바인딩, RunPolicy @IntoMap
     │   └── ui/RunScreen.kt, RunViewModel.kt, PaceGauge.kt
@@ -129,4 +128,4 @@ android/
     └── androidTest/                   # GPX 재생·mock location·서비스 수명
 ```
 
-**Structure Decision**: 규칙은 `core/domain/tracking`(Android 의존 없음), 센서·오디오·서비스 adapter는 `feature/tracking`에 둔다. 003·007·008은 `feature/tracking`에 의존하지 않고 `core/domain`의 `RunPolicy`·`VoiceGuidance`·`RunSessionReader` 인터페이스만 쓴다. 정책 구현은 각 모듈의 Hilt 모듈이 `Map<RunPolicyKey, RunPolicy>`에 `@IntoMap`으로 넣는다. `FusedLocationSource`는 005 날씨 위치 조회와 같이 쓰므로 `core/data`에 둔다. 워치(`wear/`)는 같은 domain 규칙에 자기 adapter를 붙인다(013).
+**Structure Decision**: 규칙은 `core/domain/tracking`(Android 의존 없음), 센서·오디오·서비스 adapter는 `feature/tracking`에 둔다. 003·008은 `feature/tracking`에 의존하지 않고 `core/domain`의 `RunPolicy`·`VoiceGuidance`·`RunSessionReader` 인터페이스만 쓴다. 정책 구현은 각 모듈의 Hilt 모듈이 `Map<RunPolicyKey, RunPolicy>`에 `@IntoMap`으로 넣는다. `FusedLocationSource`는 005 날씨 위치 조회와 같이 쓰므로 `core/data`에 둔다. 워치(`wear/`)는 같은 domain 규칙에 자기 adapter를 붙인다(013).

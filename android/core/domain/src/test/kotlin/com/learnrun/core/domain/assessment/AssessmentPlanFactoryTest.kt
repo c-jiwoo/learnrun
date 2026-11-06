@@ -167,7 +167,7 @@ class AssessmentPlanFactoryTest {
         val plan = plan(profile(axis = Axis.DURATION, goal = null))
 
         val request =
-            (AssessmentStartMapper.toStartRequest(plan, RunMode.PHONE, PhonePosition.POCKET, autoPause = true) as DomainResult.Success)
+            (AssessmentStartMapper.toStartRequest(plan, RunMode.PHONE, PhonePosition.POCKET) as DomainResult.Success)
                 .value
 
         assertEquals(RunKind.ASSESSMENT, request.kind)
@@ -188,7 +188,7 @@ class AssessmentPlanFactoryTest {
 
         assertEquals(
             DomainResult.Failure(DomainError.Validation(ValidationCodes.NOT_ALLOWED, "mode")),
-            AssessmentStartMapper.toStartRequest(plan, RunMode.WATCH, null, autoPause = true),
+            AssessmentStartMapper.toStartRequest(plan, RunMode.WATCH, null),
         )
     }
 
@@ -198,10 +198,10 @@ class AssessmentPlanFactoryTest {
 
         assertEquals(
             DomainResult.Failure(DomainError.Validation(ValidationCodes.REQUIRED, "phonePosition")),
-            AssessmentStartMapper.toStartRequest(plan, RunMode.PHONE, null, autoPause = false),
+            AssessmentStartMapper.toStartRequest(plan, RunMode.PHONE, null),
         )
         val watch =
-            AssessmentStartMapper.toStartRequest(plan, RunMode.PHONE_WATCH, PhonePosition.HAND, autoPause = false)
+            AssessmentStartMapper.toStartRequest(plan, RunMode.PHONE_WATCH, PhonePosition.HAND)
                 as DomainResult.Success
         assertNull(watch.value.phonePosition)
     }

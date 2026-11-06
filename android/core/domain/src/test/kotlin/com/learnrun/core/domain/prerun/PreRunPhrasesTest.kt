@@ -40,16 +40,15 @@ class PreRunPhrasesTest {
     }
 
     @Test
-    fun `방식 잠금 네 상황은 서로 다른 문구를 쓴다`() {
+    fun `방식 잠금 세 상황은 서로 다른 문구를 쓴다`() {
         val lockKeys =
             listOf(
                 PreRunPhrases.WATCH_PERMISSION_LOCK,
                 PreRunPhrases.WATCH_DISCONNECTED_LOCK,
-                PreRunPhrases.INTERVAL_NEEDS_PHONE_LOCK,
                 PreRunPhrases.ASSESSMENT_NEEDS_PHONE_LOCK,
             )
 
-        assertEquals(4, lockKeys.map(PreRunPhrases::text).toSet().size)
+        assertEquals(3, lockKeys.map(PreRunPhrases::text).toSet().size)
         assertEquals("워치에서 측정 권한을 허용해 주세요", PreRunPhrases.text(PreRunPhrases.WATCH_PERMISSION_LOCK))
         assertEquals("워치 연결이 끊겼어요", PreRunPhrases.text(PreRunPhrases.WATCH_DISCONNECTED_LOCK))
     }

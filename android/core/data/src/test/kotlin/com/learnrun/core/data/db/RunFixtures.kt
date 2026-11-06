@@ -25,14 +25,6 @@ import com.learnrun.core.domain.model.run.HeartRateSource
 import com.learnrun.core.domain.model.run.HrLimitSource
 import com.learnrun.core.domain.model.run.Improvement
 import com.learnrun.core.domain.model.run.ImprovementKind
-import com.learnrun.core.domain.model.run.Interval
-import com.learnrun.core.domain.model.run.IntervalAdjustment
-import com.learnrun.core.domain.model.run.IntervalAdjustmentReason
-import com.learnrun.core.domain.model.run.IntervalExcludedReason
-import com.learnrun.core.domain.model.run.IntervalKind
-import com.learnrun.core.domain.model.run.IntervalSource
-import com.learnrun.core.domain.model.run.IntervalSummary
-import com.learnrun.core.domain.model.run.IntervalVariant
 import com.learnrun.core.domain.model.run.Judgement
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.Pause
@@ -98,13 +90,12 @@ object RunFixtures {
             weightSource = WeightSource.DEFAULT,
             aiConsentId = null,
             trainingConsentId = null,
-            autoPause = true,
         )
     }
 
-    /** 1.1.0 필드를 모두 채운 종료된 인터벌 run. */
+    /** 1.1.0 필드를 모두 채운 종료된 기록 유지 run. */
     @Suppress("DEPRECATION")
-    fun fullIntervalRun(id: Id = runId(1)): RunRecord {
+    fun fullRun(id: Id = runId(1)): RunRecord {
         val completedTracking =
             Tracking(
                 endedAt = at(1800),
@@ -128,7 +119,7 @@ object RunFixtures {
                         CadenceSample(1, at(2), 0.0, CadenceSource.WATCH),
                     ),
                 stepCount = 5000,
-                pauses = listOf(Pause(at(600), at(660), PauseKind.MANUAL), Pause(at(100), at(110), PauseKind.AUTO)),
+                pauses = listOf(Pause(at(600), at(660), PauseKind.MANUAL), Pause(at(100), at(110), PauseKind.MANUAL)),
                 weather = listOf(WeatherHour(at(0), 3.2, 270.0)),
                 heartRateSamples = listOf(HeartRateSample(0, at(1), 120, true, HeartRateSource.WATCH_LIVE)),
                 fatigueSignals =
@@ -150,45 +141,6 @@ object RunFixtures {
                         VoiceLog(at(905), "fatigue.slow", "천천히 가요", SIGNAL_ID, metronomeRequested = true, ruleVersion = "c1"),
                         VoiceLog(at(300), "start", "출발해요", null, metronomeRequested = false, ruleVersion = "c1"),
                     ),
-                intervals =
-                    listOf(
-                        Interval(
-                            index = 0,
-                            kind = IntervalKind.FAST,
-                            plannedMs = 60_000,
-                            targetPace = pace,
-                            targetHeartRateMin = 140,
-                            targetHeartRateMax = 160,
-                            adjusted = true,
-                            originalTargetPace = PaceRange(340.0, 380.0),
-                            startedAt = at(120),
-                            endedAt = at(180),
-                            movingMs = 60_000,
-                            averagePaceSecPerKm = 370.0,
-                            inRangeTimeRatio = 0.8,
-                            inHeartRateRangeRatio = null,
-                            excluded = false,
-                            excludedReason = null,
-                        ),
-                        Interval(
-                            index = 1,
-                            kind = IntervalKind.RECOVERY,
-                            plannedMs = 90_000,
-                            targetPace = null,
-                            targetHeartRateMin = null,
-                            targetHeartRateMax = null,
-                            adjusted = false,
-                            originalTargetPace = null,
-                            startedAt = at(180),
-                            endedAt = null,
-                            movingMs = null,
-                            averagePaceSecPerKm = null,
-                            inRangeTimeRatio = null,
-                            inHeartRateRangeRatio = null,
-                            excluded = true,
-                            excludedReason = IntervalExcludedReason.APP_GAP,
-                        ),
-                    ),
                 trackingEndReason = TrackingEndReason.GOAL,
                 segments =
                     listOf(
@@ -199,29 +151,6 @@ object RunFixtures {
                 goalCompletedAt = at(1700),
                 cadenceValid = false,
                 trackingRuleVersion = "006-1.1",
-                intervalSummary =
-                    IntervalSummary(
-                        variant = IntervalVariant.DEFAULT,
-                        source = IntervalSource.PLACEMENT,
-                        stageTargetPace = pace,
-                        maxHeartRate = 190,
-                        maxHeartRateEstimated = true,
-                        plannedWorkSegments = 6,
-                        finishedWorkSegments = 5,
-                        completed = true,
-                        fastAverageRatio = 0.75,
-                        recoveryAverageRatio = null,
-                        judgeable = true,
-                        passed = false,
-                        adjustmentCount = 2,
-                        adjustments =
-                            listOf(
-                                IntervalAdjustment(at(905), IntervalAdjustmentReason.FATIGUE, SIGNAL_ID, 3, pace, PaceRange(380.0, 440.0)),
-                                IntervalAdjustment(at(1000), IntervalAdjustmentReason.OVERLOAD, SIGNAL_ID, 4, null, null),
-                            ),
-                        finishSuggestedAt = null,
-                        ruleVersion = "007-1",
-                    ),
                 fatigueEvaluation =
                     FatigueEvaluation(
                         ruleVersion = "008-1",
@@ -243,11 +172,11 @@ object RunFixtures {
         return RunRecord(
             id = id,
             userId = USER_ID,
-            kind = RunKind.INTERVAL,
+            kind = RunKind.MAINTENANCE,
             goalSnapshot = GoalSnapshot(GoalSnapshotKind.STAGE, Goal(Axis.DISTANCE, distanceMeters = 4000.0), LADDER_ID, 3, null, null),
             mode = RunMode.PHONE,
             startedAt = START,
-            start = startSnapshot(id, RunKind.INTERVAL),
+            start = startSnapshot(id, RunKind.MAINTENANCE),
             phonePosition = PhonePosition.ARMBAND,
             checkIn = CheckIn(id, pain = true, painArea = null, painAreas = listOf("KNEE", "ANKLE"), fatigue = 3, recordedAt = at(-60)),
             tracking = completedTracking,
@@ -297,7 +226,7 @@ object RunFixtures {
                 ),
             mode = RunMode.WATCH,
             startedAt = startedAt,
-            start = startSnapshot(id, RunKind.ASSESSMENT, startedAt).copy(autoPause = null),
+            start = startSnapshot(id, RunKind.ASSESSMENT, startedAt),
             phonePosition = null,
             checkIn = null,
             tracking = Tracking.empty(),

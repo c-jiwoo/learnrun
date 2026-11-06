@@ -196,9 +196,6 @@ class InMemoryRunRepository(
         ) {
             return validationFailure(ValidationCodes.NOT_ALLOWED, "heartRateSamples")
         }
-        if (supplement is TrackingSupplement.HeartRate && !supplement.keepsIntervals(run.tracking.intervals)) {
-            return validationFailure(ValidationCodes.NOT_ALLOWED, "intervals")
-        }
         if (supplement is TrackingSupplement.Cadence &&
             !WatchCadenceMerge.keepsAll(run.tracking.cadenceSamples, supplement.cadenceSamples)
         ) {
@@ -226,10 +223,7 @@ class InMemoryRunRepository(
                 is TrackingSupplement.HeartRate -> {
                     run.copy(
                         tracking =
-                            run.tracking.copy(
-                                heartRateSamples = supplement.heartRateSamples,
-                                intervals = supplement.intervals ?: run.tracking.intervals,
-                            ),
+                            run.tracking.copy(heartRateSamples = supplement.heartRateSamples),
                     )
                 }
 
@@ -295,21 +289,11 @@ private fun Tracking.merge(patch: TrackingPatch): Tracking =
             },
         fatigueSignals = upsert(fatigueSignals, patch.fatigueSignals) { it.id },
         voiceLogs = upsert(voiceLogs, patch.voiceLogs) { it.at to it.phraseKey },
-        intervals =
-            if (patch.intervals.isEmpty()) {
-                intervals
-            } else {
-                upsert(
-                    intervals.orEmpty(),
-                    patch.intervals,
-                ) { it.index }.sortedBy { it.index }
-            },
         segments = upsert(segments, patch.segments) { it.seq }.sortedBy { it.seq },
         // 목표를 처음 채운 시각은 바뀌지 않는다.
         goalCompletedAt = goalCompletedAt ?: patch.goalCompletedAt,
         cadenceValid = patch.cadenceValid ?: cadenceValid,
         trackingRuleVersion = patch.trackingRuleVersion ?: trackingRuleVersion,
-        intervalSummary = patch.intervalSummary ?: intervalSummary,
     )
 
 private fun <T, K> upsert(

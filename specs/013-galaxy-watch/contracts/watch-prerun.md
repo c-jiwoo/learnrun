@@ -54,7 +54,6 @@ interface WatchPrepSender {
 | 004 | `StageRepository.prepareStart` | 005가 먼저 호출하고 결과 snapshot을 전달 |
 | 005 | `PreRunStartRequestFactory`, `SendToWatch` | WATCH `runId` 사전 발급, 요청·snapshot 조립과 전달 순서 소유 |
 | 006 | `RunStartRequest` | 정책 입력까지 포함한 최종 요청 wrapper 재사용 |
-| 007 | `WATCH` 인터벌 금지 | 005가 sender 호출 전에 차단 |
 
 ## 4. Fake 검증 계약
 

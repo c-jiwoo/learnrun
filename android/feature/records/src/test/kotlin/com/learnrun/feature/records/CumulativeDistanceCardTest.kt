@@ -75,8 +75,6 @@ class CumulativeDistanceCardTest {
                     RecordsListState(),
                     records.pages.collectAsLazyPagingItems(),
                     { opened = true },
-                    {},
-                    {},
                     cumulativeDistance =
                         CumulativeDistanceState(
                             DistanceCard(4_000.0, listOf(repository.first, repository.second), false),

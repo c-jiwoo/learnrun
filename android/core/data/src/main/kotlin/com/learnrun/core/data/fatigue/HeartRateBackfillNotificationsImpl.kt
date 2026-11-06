@@ -10,7 +10,7 @@ import javax.inject.Singleton
 
 /**
  * 빠른 재계산을 위한 힌트다. 버퍼가 차도 저장자를 막지 않고, 누락은 008의 DB 재확인으로 복구한다.
- * 008 `HeartRateBackfillListener`와 007 구간 심박 재계산이 같은 알림을 각각 받는다. 구독 전에 난 알림은 받지 않는다.
+ * 008 `HeartRateBackfillListener`가 이 알림을 받는다. 구독 전에 난 알림은 받지 않는다.
  */
 @Singleton
 class HeartRateBackfillNotificationsImpl

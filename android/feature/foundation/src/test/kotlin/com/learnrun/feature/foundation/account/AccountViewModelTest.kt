@@ -40,7 +40,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.time.Instant
-import java.time.LocalDate
 import java.util.UUID
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -63,16 +62,15 @@ class AccountViewModelTest {
     private fun viewModel() = AccountViewModel(auth, profiles, sync, account)
 
     @Test
-    fun `프로필은 계정에 저장된 닉네임·단계·체중을 보여 준다`() {
-        val weight = ProfileWeight(kg = 70.2, recordedOn = LocalDate.of(2026, 10, 20), fromHealthConnect = true)
+    fun `프로필은 계정에 저장된 닉네임·단계·키를 보여 준다`() {
         val vm = viewModel()
         assertEquals("", vm.state.value.nickname)
 
-        account.value = AccountSnapshot(nickname = "러너01", stage = 4, weight = weight)
+        account.value = AccountSnapshot(nickname = "러너01", stage = 4, heightCm = 172.5)
 
         assertEquals("러너01", vm.state.value.nickname)
         assertEquals(4, vm.state.value.account.stage)
-        assertEquals(weight, vm.state.value.account.weight)
+        assertEquals(172.5, vm.state.value.account.heightCm)
     }
 
     @Test
@@ -111,20 +109,15 @@ class AccountViewModelTest {
             bodyResult
         }
 
-    private val savedBody =
-        AccountSnapshot(
-            weight = ProfileWeight(kg = 62.5, recordedOn = LocalDate.of(2026, 10, 18), fromHealthConnect = false),
-            heightCm = 170.0,
-            sex = Sex.FEMALE,
-        )
+    private val savedBody = AccountSnapshot(heightCm = 170.0, sex = Sex.FEMALE)
 
     @Test
-    fun `개인 정보 칸은 계정에 저장된 체중·키·성별로 채운다`() {
+    fun `개인 정보 칸은 계정에 저장된 키·성별로 채운다`() {
         val vm = bodyViewModel()
 
         account.value = savedBody
 
-        assertEquals(ProfileBodyForm(weightKg = "62.5", heightCm = "170", sex = Sex.FEMALE), vm.state.value.body)
+        assertEquals(ProfileBodyForm(heightCm = "170", sex = Sex.FEMALE), vm.state.value.body)
     }
 
     @Test
@@ -132,20 +125,18 @@ class AccountViewModelTest {
         account.value = savedBody
         val vm = bodyViewModel()
 
-        vm.onWeightChange("61.0")
         vm.onSexChange(Sex.UNSPECIFIED)
         vm.saveBody()
 
-        assertEquals(listOf(ProfileBodyChange(weightKg = 61.0, sex = Patch.Set(Sex.UNSPECIFIED))), bodySaves)
+        assertEquals(listOf(ProfileBodyChange(sex = Patch.Set(Sex.UNSPECIFIED))), bodySaves)
         assertTrue(vm.state.value.bodySaved)
     }
 
     @Test
-    fun `키를 비우면 지우고, 체중을 비우면 체중은 그대로 둔다`() {
+    fun `키를 비우면 지운다`() {
         account.value = savedBody
         val vm = bodyViewModel()
 
-        vm.onWeightChange("")
         vm.onHeightChange("")
         vm.saveBody()
 
@@ -185,10 +176,10 @@ class AccountViewModelTest {
         account.value = savedBody
         val vm = bodyViewModel()
 
-        vm.onWeightChange("60")
+        vm.onHeightChange("168")
         account.value = savedBody.copy(stage = 3)
 
-        assertEquals("60", vm.state.value.body.weightKg)
+        assertEquals("168", vm.state.value.body.heightCm)
     }
 
     @Test

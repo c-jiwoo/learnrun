@@ -182,6 +182,8 @@ Epic: S15P31E104-139
 
 **Checkpoint**: 두 화면의 자동 일시정지 값이 항상 같다
 
+- 2026-11-06 자동 일시정지 제거(S15P31E104-459): 이 phase의 토글·`AutoPauseSettingItem`·시작 요청 `autoPause`·`AutoPauseSyncTest`는 지웠다. 위 체크박스는 당시 완료 기록이다.
+
 ---
 
 ## Phase 8: Polish & Cross-Cutting Concerns (S15P31E104-152)
@@ -233,7 +235,7 @@ Epic: S15P31E104-139
 005 task에서 001을 직접 고치지 않는다. 아래 1.1.0 항목을 전제로 구현한다.
 
 - `CheckIn.painAreas: List<String>`: 통증 부위를 목록으로 넣는다. 쉼표로 이은 임시 문자열은 쓰지 않는다(T004, T026).
-- `RunStart.autoPause: Boolean`: 이번 러닝의 자동 일시정지 값을 시작 조건에 저장한다(T059).
+- `RunStart.autoPause: Boolean`: 이번 러닝의 자동 일시정지 값을 시작 조건에 저장한다(T059). 2026-11-06 자동 일시정지 제거로 지웠다.
 - `UserProfile.defaultPhonePosition` nullable: null이면 처음 사용자로 보고 기본 선택 없이 펼친다. 휴대폰 위치 이력 조회는 하지 않는다(T028, T031).
 
 1.1.0에 들어가지 않아 남은 후보: 001 `PermissionState`에 위치 서비스 상태가 없다. 별도 provider 대신 006 `LocationUpdates.availability()`를 쓴다(T040).

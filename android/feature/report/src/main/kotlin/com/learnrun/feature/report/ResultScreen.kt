@@ -55,7 +55,6 @@ import com.learnrun.core.designsystem.route.RouteMapData
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.report.coaching.ReportPhrases
 import com.learnrun.core.domain.report.slot.AiFeedbackState
-import com.learnrun.core.domain.report.slot.IntervalSectionModel
 import com.learnrun.feature.report.card.RecordCardScreen
 import com.learnrun.feature.report.card.RecordCardSection
 import com.learnrun.feature.report.card.RecordCardViewModel
@@ -63,7 +62,6 @@ import com.learnrun.feature.report.card.rememberRecordCardController
 import com.learnrun.feature.report.route.RouteMap
 import com.learnrun.feature.report.sections.AiFeedbackSlotSection
 import com.learnrun.feature.report.sections.FatigueSlotSection
-import com.learnrun.feature.report.sections.IntervalSlotSection
 import com.learnrun.feature.report.sections.SectionBody
 import com.learnrun.feature.report.sections.SectionTitle
 import com.learnrun.feature.report.sections.XpBadgeLabel
@@ -78,7 +76,6 @@ enum class ResultBlock {
     PACE_FLOW,
     ROUTE,
     SUMMARY,
-    INTERVAL,
     FATIGUE,
     IMPROVEMENT,
     RECOMMENDATION,
@@ -105,7 +102,6 @@ object ResultTestTags {
 
 /**
  * 다른 스펙·다른 스토리가 채우는 화면 자리. 비어 있으면 그 블록은 빠지고 나머지 순서는 그대로다(FR-013).
- * - [intervalSection]: 007 `IntervalResultSection`. 앱이 넘기고, 없으면 009 기본 렌더러.
  * - [recordCard]: US5 오늘의 한 장. [ResultRoute]가 `RecordCardViewModel`을 받으면 자동 카드와 "오늘의 한 장" 버튼으로 채운다.
  * - [onOpenDetails]: US4 지표 그래프("자세히 보기", FR-012).
  * - [routeMap]: 경로 블록. 기본은 [RouteMap](카카오맵 또는 RouteCanvas).
@@ -114,7 +110,6 @@ object ResultTestTags {
  * 체감 강도(T052)도 상태([ResultUiState.Ready.asksPerceivedExertion])로 정해 [PerceivedExertionPicker]로 그린다.
  */
 class ResultScreenSlots(
-    val intervalSection: @Composable (IntervalSectionModel) -> Unit = { IntervalSlotSection(it) },
     val recordCard: (@Composable () -> Unit)? = null,
     val onOpenDetails: (() -> Unit)? = null,
     val routeMap: @Composable (route: RouteMapData, modifier: Modifier) -> Unit = { route, modifier -> RouteMap(route, modifier) },
@@ -176,7 +171,6 @@ fun ResultRoute(
             slots
         } else {
             ResultScreenSlots(
-                intervalSection = slots.intervalSection,
                 recordCard = {
                     RecordCardSection(
                         content = cardContent,
@@ -310,7 +304,6 @@ private fun ReadyContent(
                         modifier = Modifier.padding(horizontal = spacing.screenHorizontal),
                     )
                 }
-                state.interval?.let { model -> Block(ResultBlock.INTERVAL, cardModifier) { slots.intervalSection(model) } }
                 state.fatigue?.let { model -> Block(ResultBlock.FATIGUE, cardModifier) { FatigueSlotSection(model) } }
                 CoachCard(state, onAcknowledgeRecommendation, onAiFeedbackHelpful, slots.aiFeedbackConsentNotice, cardModifier)
                 // 고를 때마다 저장한다. 고르지 않고 닫으면 비어 있고 011 상세에서 나중에 고른다(FR-015).
@@ -434,7 +427,6 @@ private fun headline(state: ResultUiState.Ready): String {
         header.shortRun != null -> stringResource(R.string.report_headline_none)
         header.verdict == Verdict.PENDING -> stringResource(R.string.report_headline_pending)
         header.verdict == Verdict.FAILED -> stringResource(R.string.report_headline_failed)
-        header.verdict == Verdict.PASSED && header.isInterval -> stringResource(R.string.report_headline_interval)
         header.verdict == Verdict.PASSED && stage != null -> stringResource(R.string.report_headline_passed_stage, stage)
         header.verdict == Verdict.PASSED -> stringResource(R.string.report_headline_passed)
         else -> stringResource(R.string.report_headline_none)
@@ -452,7 +444,7 @@ private fun subtitle(state: ResultUiState.Ready): String? =
     }
 
 /**
- * 판정 카드. 목표 페이스를 지킨 시간(인터벌은 빠른 구간 평균 달성률)과 기준, 비율 막대, 판정에 쓴 줄들.
+ * 판정 카드. 목표 페이스를 지킨 시간과 기준, 비율 막대, 판정에 쓴 줄들.
  * 큰 숫자 묶음은 "목표 페이스를 지킨 시간 N% · 기준 70%" 한 문장으로 읽힌다.
  */
 @Composable
@@ -572,16 +564,9 @@ private fun RatioSection(state: ResultUiState.Ready) {
     val header = state.header
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
-    val percent = if (header.isInterval) header.intervalAchievementPercent else header.ratioPercent
-    val label = stringResource(if (header.isInterval) R.string.report_interval_ratio_label else R.string.report_ratio_label)
-    val sentence =
-        percent?.let {
-            stringResource(
-                if (header.isInterval) R.string.report_interval_ratio_line else R.string.report_ratio_line,
-                it,
-                header.thresholdPercent,
-            )
-        }
+    val percent = header.ratioPercent
+    val label = stringResource(R.string.report_ratio_label)
+    val sentence = percent?.let { stringResource(R.string.report_ratio_line, it, header.thresholdPercent) }
     Row(verticalAlignment = Alignment.Top) {
         Column(
             modifier =

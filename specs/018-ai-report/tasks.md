@@ -59,7 +59,7 @@ Epic: S15P31E104-446
 
 ### Tests for User Story 1 ⚠️
 
-- [x] T016 [P] [US1] 세 칸 검사 표본 테스트: 키 둘·다른 키 `FORMAT`, 빈 칸 `EMPTY_SECTION`, 한 칸 두 문장 `MULTI_SENTENCE`(소수점 `12.4km`는 한 문장), 91자 `TOO_LONG`(90자 통과), 고칠 점 VARIATION·추천 MAINTENANCE에 `next` 기록 도전 `ACTION_MISMATCH`, 고칠 점 NONE에 중립 `shortfall` 통과, 고칠 점 VARIATION에 "고르게 유지" `SHORTFALL_MISMATCH`, 실패 run에 "통과했어요" `FACT_MISMATCH`, 체크인 없는데 "체크인을 마쳤어요" `FACT_MISMATCH`, 인터벌 75% 통과에 "페이스가 흔들렸어요" 탈락, 7km 숫자 `NUMBER_MISMATCH`, 한 칸만 걸려도 전체 탈락 (server/src/test/java/com/learnrun/feedback/validation/ReportOutputValidatorTest.java)
+- [x] T016 [P] [US1] 세 칸 검사 표본 테스트: 키 둘·다른 키 `FORMAT`, 빈 칸 `EMPTY_SECTION`, 한 칸 두 문장 `MULTI_SENTENCE`(소수점 `12.4km`는 한 문장), 91자 `TOO_LONG`(90자 통과), 고칠 점 VARIATION·추천 MAINTENANCE에 `next` 기록 도전 `ACTION_MISMATCH`, 고칠 점 NONE에 중립 `shortfall` 통과, 고칠 점 VARIATION에 "고르게 유지" `SHORTFALL_MISMATCH`, 실패 run에 "통과했어요" `FACT_MISMATCH`, 체크인 없는데 "체크인을 마쳤어요" `FACT_MISMATCH`, 7km 숫자 `NUMBER_MISMATCH`, 한 칸만 걸려도 전체 탈락 (server/src/test/java/com/learnrun/feedback/validation/ReportOutputValidatorTest.java)
 - [x] T017 [P] [US1] 형식 선택 통합 테스트(embedded PostgreSQL): 활성 `report-v1`이면 `SECTIONS_V1`·`sections` 저장·`sentences=[]`, `feedback-v1`로 만든 기존 결과는 그대로 `SENTENCES_V1`, `feedback-v1` 시절 `PENDING` 요청을 `report-v1` 활성 상태에서 처리하면 `prompt_version=report-v1`·세 칸, 재조회·보강 요청으로 다시 만들지 않음, 감춤 시 `sections` 비움 (server/src/test/java/com/learnrun/feedback/application/ReportFormatIntegrationTest.java)
 - [x] T018 [P] [US1] `FeedbackAiSource` 테스트: `sections`가 있으면 `READY` 슬롯에 `sections` 전달, 문장형이면 `sentences` 전달, 15초 경과·실패·탈락·중지·감춤 접힘은 010과 같음 (android/feature/feedback/src/test/kotlin/com/learnrun/feature/feedback/FeedbackAiSourceTest.kt)
 - [x] T019 [P] [US1] 결과 화면 AI 카드 Compose 테스트: 세 칸이 "잘한 점 → 아쉬운 점 → 다음엔" 순서와 칸 이름으로 보임, 칸당 90자 세 칸이 좁은 화면·큰 글꼴에서 고정 높이 안에 들어감, WAITING→READY 전환 때 아래 항목 y 좌표 유지, 문장형 슬롯도 같은 높이 (android/feature/report/src/test/kotlin/com/learnrun/feature/report/sections/ResultSectionsTest.kt)
@@ -68,7 +68,7 @@ Epic: S15P31E104-446
 ### Implementation for User Story 1
 
 - [x] T021 [P] [US1] 프롬프트 `report-v1` 작성(contracts/feedback-provider.md 지시 1~7, 세 칸 JSON 응답 요구) (server/src/main/resources/feedback/prompts/report-v1/system.txt, user.txt)
-- [x] T022 [P] [US1] `report-lexicon-v1.json` 작성: 고칠 점 종류별 "아쉬운 점" 반대 표현, 중립 문장 패턴, "잘한 점" 주장 표현과 필요한 입력 조건(통과·완주·체크인·범위 안 비율), 인터벌 페이스 흔들림 표현 (server/src/main/resources/feedback/report-lexicon-v1.json)
+- [x] T022 [P] [US1] `report-lexicon-v1.json` 작성: 고칠 점 종류별 "아쉬운 점" 반대 표현, 중립 문장 패턴, "잘한 점" 주장 표현과 필요한 입력 조건(통과·완주·체크인·범위 안 비율) (server/src/main/resources/feedback/report-lexicon-v1.json)
 - [x] T023 [US1] `PromptTemplateRegistry`가 템플릿 버전마다 `ResponseFormat`·`maxOutputTokens`를 정하도록 변경(`feedback-v1` 문장형, `report-v1` 세 칸·1000) (server/src/main/java/com/learnrun/feedback/prompt/PromptTemplateRegistry.java)
 - [x] T024 [US1] `LengthCheck` 상한을 생성자 인자로 바꾸고 `SectionShapeCheck`·`ShortfallCheck`·`GoodFactCheck`와 형식 분기 `ReportOutputValidator`(research R2 순서, `ActionCheck`는 `next` 칸만) 구현, `ValidatorVersion`을 `validator-v2`로. T016 통과 (server/src/main/java/com/learnrun/feedback/validation/)
 - [x] T025 [US1] `FeedbackWorker`가 렌더링한 형식에 맞는 검사를 고르고 통과 시 `FeedbackResultWriter`로 `SECTIONS_V1`·`sections` 저장. 실제 쓴 템플릿·검사 버전을 요청 행에 남김. T017 통과 (server/src/main/java/com/learnrun/feedback/application/FeedbackWorker.java, FeedbackResultWriter.java)
@@ -91,10 +91,10 @@ Epic: S15P31E104-446
 
 ### Tests for User Story 2 ⚠️
 
-- [x] T032 [P] [US2] `WeeklySummaryCalculator` 테스트: 대상 run(무효 측정 제외, 결과 미측정 측정 제외, 짧은 보관 run 포함, 인터벌 포함)의 횟수·`tracking.distanceMeters` 합·`movingMs` 합, `weekly_run_guides` 완료 수·빈도로 목표 달성, 가이드 행 없거나 대상 run이 모두 측정이면 `NOT_APPLICABLE`, 지지난주 없음 `previous=null`, 주 중간 빈도 변경 시 그 주 월요일 빈도 (server/src/test/java/com/learnrun/feedback/weekly/summary/WeeklySummaryCalculatorTest.java)
-- [x] T033 [P] [US2] `ReviewPicker` 테스트: spec FR-017 규칙 전부(통과 중 최고, 동점 이동 시간→늦게 시작, 통과 없음, 실패 중 최저, 실패 없으면 피로 신호 중 최저, 그다음 최저, 인터벌은 빠른 구간 평균 달성률, 판정 없는 run·판정 불가 인터벌 제외, 후보 1개 `ONLY`, 0개 빈 목록) (server/src/test/java/com/learnrun/feedback/weekly/summary/ReviewPickerTest.java)
-- [x] T034 [P] [US2] 주간 입력 계약 테스트: 직렬화 key 집합이 `weekly-input-items-v1.json`과 같음, 날짜·요일 단어·UUID·ISO 날짜·좌표·이메일·전화번호 패턴이 입력과 fake가 받은 prompt에 0건, run 16개면 줄 14개·`omittedRunCount=2`이고 짚어보기 run이 줄에 반드시 포함, 워치 없는 run은 심박 null, 인터벌 run은 페이스 흐름 값 null (server/src/test/java/com/learnrun/feedback/weekly/input/WeeklyReportInputContractTest.java)
-- [x] T035 [P] [US2] 주간 검사 표본 테스트: 섹션 구성(`worst` 있어야 하는데 없음·없어야 하는데 있음·picks 없어야 하는데 있음) `SECTION_MISMATCH`, 문장 수 범위 밖 `FORMAT`, 91자·701자, "13km" `NUMBER_MISMATCH`와 "12.4km"·"1시간 18분"·"1회 더" 통과, `previous=null`에 "지난주보다" `COMPARISON_WITHOUT_BASE`, 워치 없는데 "심박" `HEART_RATE_WITHOUT_WATCH`, 빈도 3에 "4번" / 배치에 없는 "인터벌" / 추천 MAINTENANCE에 "첫 러닝부터 기록 도전" `PLAN_MISMATCH`, "무릎 염증" 코치 규칙 탈락 (server/src/test/java/com/learnrun/feedback/weekly/validation/WeeklyOutputValidatorTest.java)
+- [x] T032 [P] [US2] `WeeklySummaryCalculator` 테스트: 대상 run(무효 측정 제외, 결과 미측정 측정 제외, 짧은 보관 run 포함)의 횟수·`tracking.distanceMeters` 합·`movingMs` 합, `weekly_run_guides` 완료 수·빈도로 목표 달성, 가이드 행 없거나 대상 run이 모두 측정이면 `NOT_APPLICABLE`, 지지난주 없음 `previous=null`, 주 중간 빈도 변경 시 그 주 월요일 빈도 (server/src/test/java/com/learnrun/feedback/weekly/summary/WeeklySummaryCalculatorTest.java)
+- [x] T033 [P] [US2] `ReviewPicker` 테스트: spec FR-017 규칙 전부(통과 중 최고, 동점 이동 시간→늦게 시작, 통과 없음, 실패 중 최저, 실패 없으면 피로 신호 중 최저, 그다음 최저, 판정 없는 run 제외, 후보 1개 `ONLY`, 0개 빈 목록) (server/src/test/java/com/learnrun/feedback/weekly/summary/ReviewPickerTest.java)
+- [x] T034 [P] [US2] 주간 입력 계약 테스트: 직렬화 key 집합이 `weekly-input-items-v1.json`과 같음, 날짜·요일 단어·UUID·ISO 날짜·좌표·이메일·전화번호 패턴이 입력과 fake가 받은 prompt에 0건, run 16개면 줄 14개·`omittedRunCount=2`이고 짚어보기 run이 줄에 반드시 포함, 워치 없는 run은 심박 null (server/src/test/java/com/learnrun/feedback/weekly/input/WeeklyReportInputContractTest.java)
+- [x] T035 [P] [US2] 주간 검사 표본 테스트: 섹션 구성(`worst` 있어야 하는데 없음·없어야 하는데 있음·picks 없어야 하는데 있음) `SECTION_MISMATCH`, 문장 수 범위 밖 `FORMAT`, 91자·701자, "13km" `NUMBER_MISMATCH`와 "12.4km"·"1시간 18분"·"1회 더" 통과, `previous=null`에 "지난주보다" `COMPARISON_WITHOUT_BASE`, 워치 없는데 "심박" `HEART_RATE_WITHOUT_WATCH`, 빈도 3에 "4번" / 배치에 없는 "기록 도전" / 추천 MAINTENANCE에 "첫 러닝부터 기록 도전" `PLAN_MISMATCH`, "무릎 염증" 코치 규칙 탈락 (server/src/test/java/com/learnrun/feedback/weekly/validation/WeeklyOutputValidatorTest.java)
 - [x] T036 [P] [US2] 생성 흐름 통합 테스트(embedded PostgreSQL, 시계 고정): Asia/Seoul 사용자 월요일 02:55 tick은 생성 0, 03:05 tick은 리포트 1행·요청 1행, America/New_York 사용자는 그 zone 03:00 전까지 0, 대상 run 0이면 행 없음, fake `WEEKLY` 정상이면 `GENERATED`·`ai_sections`, 탈락이면 `REJECTED`·수치와 카드 유지, 요청 행에 `prompt_version=weekly-v1`·입력 항목·검사·코치 규칙 버전과 `latency_ms` 기록(FR-033) (server/src/test/java/com/learnrun/feedback/weekly/application/WeeklyReportFlowIntegrationTest.java)
 - [x] T037 [P] [US2] `UserZoneResolver` 테스트: 가장 최근 run의 `zone_id`, 최근 run이 다른 zone이면 그 zone, run 없으면 대상 아님 (server/src/test/java/com/learnrun/feedback/weekly/schedule/UserZoneResolverTest.java)
 - [x] T038 [P] [US2] 앱 `DefaultWeeklyReportRepository` 테스트: `syncChanges` cursor 저장과 revision 비교 upsert, `observeList` 최신 주부터·`isNew=readAt==null`, `markRead` 첫 값 유지·outbox 1건, `refresh` 404면 아무 것도 저장 안 함 (android/core/data/src/test/kotlin/com/learnrun/core/data/weeklyreport/DefaultWeeklyReportRepositoryTest.kt)
@@ -133,16 +133,16 @@ Epic: S15P31E104-446
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T058 [P] [US3] 주간 worker 재시도 테스트: 5xx 세 번 `FAILED`·`attempts=3`, timeout 세 번 `TIMED_OUT`, 5xx 후 OK `GENERATED`, 4xx·검사 탈락 재시도 없음, 다음 시도 예정이 `deadline_at`을 넘으면 시도하지 않고 마지막 실패로 종료, 월요일 03:05 생성은 마감 09:00·화요일 10:00 생성은 마감 10:30, lease 만료 복구 (server/src/test/java/com/learnrun/feedback/weekly/application/WeeklyReportWorkerRetryTest.java)
-- [ ] T059 [P] [US3] 늦은 run 통합 테스트(시계 고정): 수요일 추가 → 목요일 03:05 `regenerated_count=1`·수치 갱신·`included_run_ids` 갱신·요청 `generation=1`·`notify_state` 그대로, 두 번째 늦은 run 다시 만들지 않음, 주 끝 8일 뒤 run 다시 만들지 않음, 리포트 없던 주에 화요일 run → 매일 03:00을 기다리지 않고 다음 tick에 처음 생성, 철회 상태면 다시 만들지 않음, 감춘 리포트 다시 만들지 않음, 같은 날 두 번째 tick은 확인하지 않음(`last_checked_on`) (server/src/test/java/com/learnrun/feedback/weekly/application/WeeklyLateRunIntegrationTest.java)
-- [ ] T060 [P] [US3] 동시 실행 테스트: scheduler 두 인스턴스가 같은 tick에 같은 사용자를 처리해도 리포트 1행·요청 1행, worker 두 개가 같은 요청을 집지 않음, 서버 재시작(lease 남은 행) 뒤 중복 없음 (server/src/test/java/com/learnrun/feedback/weekly/application/WeeklyReportConcurrencyIntegrationTest.java)
-- [ ] T061 [P] [US3] 상세 화면 테스트: `hasLaterRuns=true`면 집계 기준 시각과 "이후 들어온 러닝은 이 리포트에 없어요", `FAILED`·`TIMED_OUT`·`REJECTED` 모두 AI 자리 없음·오류 문구 없음 (android/feature/records/src/test/kotlin/com/learnrun/feature/records/weekly/WeeklyReportLateNoticeTest.kt)
+- [x] T058 [P] [US3] 주간 worker 재시도 테스트: 5xx 세 번 `FAILED`·`attempts=3`, timeout 세 번 `TIMED_OUT`, 5xx 후 OK `GENERATED`, 4xx·검사 탈락 재시도 없음, 다음 시도 예정이 `deadline_at`을 넘으면 시도하지 않고 마지막 실패로 종료, 월요일 03:05 생성은 마감 09:00·화요일 10:00 생성은 마감 10:30, lease 만료 복구 (server/src/test/java/com/learnrun/feedback/weekly/application/WeeklyReportWorkerRetryTest.java)
+- [x] T059 [P] [US3] 늦은 run 통합 테스트(시계 고정): 수요일 추가 → 목요일 03:05 `regenerated_count=1`·수치 갱신·`included_run_ids` 갱신·요청 `generation=1`·`notify_state` 그대로, 두 번째 늦은 run 다시 만들지 않음, 주 끝 8일 뒤 run 다시 만들지 않음, 리포트 없던 주에 화요일 run → 매일 03:00을 기다리지 않고 다음 tick에 처음 생성, 철회 상태면 다시 만들지 않음, 감춘 리포트 다시 만들지 않음, 같은 날 두 번째 tick은 확인하지 않음(`last_checked_on`) (server/src/test/java/com/learnrun/feedback/weekly/application/WeeklyLateRunIntegrationTest.java)
+- [x] T060 [P] [US3] 동시 실행 테스트: scheduler 두 인스턴스가 같은 tick에 같은 사용자를 처리해도 리포트 1행·요청 1행, worker 두 개가 같은 요청을 집지 않음, 서버 재시작(lease 남은 행) 뒤 중복 없음 (server/src/test/java/com/learnrun/feedback/weekly/application/WeeklyReportConcurrencyIntegrationTest.java)
+- [x] T061 [P] [US3] 상세 화면 테스트: `hasLaterRuns=true`면 집계 기준 시각과 "이후 들어온 러닝은 이 리포트에 없어요", `FAILED`·`TIMED_OUT`·`REJECTED` 모두 AI 자리 없음·오류 문구 없음 (android/feature/records/src/test/kotlin/com/learnrun/feature/records/weekly/WeeklyReportLateNoticeTest.kt)
 
 ### Implementation for User Story 3
 
-- [ ] T062 [US3] `WeeklyReportWorker`에 재시도 추가: 대상은 timeout·네트워크·5xx·429뿐, 최대 3회, 간격 1분·5분(429는 `Retry-After` 우선), 요청 `deadline_at`(`max(만든 날 zone 09:00, 만든 시각 + attempt-window)`) 넘으면 중단, lease 만료는 실패 1회. T058 통과 (server/src/main/java/com/learnrun/feedback/weekly/application/WeeklyReportWorker.java)
-- [ ] T063 [US3] 매일 확인과 다시 만들기 구현: scheduler가 zone 기준 오늘 03:00 뒤 `last_checked_on < 오늘`인 리포트를 훑어 7일 안·`regenerated_count < 1`·`HIDDEN` 아님·현재 문구 버전 동의 있음·새 대상 run 있음이면 `WeeklyReportService.regenerate`(수치·카드 다시 계산, 새 요청 `generation=1`, 동의·중지 다시 판정), 없던 주는 `createIfAbsent`. T059·T060 통과 (server/src/main/java/com/learnrun/feedback/weekly/schedule/WeeklyReportScheduler.java, server/src/main/java/com/learnrun/feedback/weekly/application/WeeklyReportService.java)
-- [ ] T064 [US3] 상세에 집계 기준 시각과 늦은 run 안내를 그림. T061 통과 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/weekly/WeeklyReportDetailScreen.kt)
+- [x] T062 [US3] `WeeklyReportWorker`에 재시도 추가: 대상은 timeout·네트워크·5xx·429뿐, 최대 3회, 간격 1분·5분(429는 `Retry-After` 우선), 요청 `deadline_at`(`max(만든 날 zone 09:00, 만든 시각 + attempt-window)`) 넘으면 중단, lease 만료는 실패 1회. T058 통과 (server/src/main/java/com/learnrun/feedback/weekly/application/WeeklyReportWorker.java)
+- [x] T063 [US3] 매일 확인과 다시 만들기 구현: scheduler가 zone 기준 오늘 03:00 뒤 `last_checked_on < 오늘`인 리포트를 훑어 7일 안·`regenerated_count < 1`·`HIDDEN` 아님·현재 문구 버전 동의 있음·새 대상 run 있음이면 `WeeklyReportService.regenerate`(수치·카드 다시 계산, 새 요청 `generation=1`, 동의·중지 다시 판정), 없던 주는 `createIfAbsent`. T059·T060 통과 (server/src/main/java/com/learnrun/feedback/weekly/schedule/WeeklyReportScheduler.java, server/src/main/java/com/learnrun/feedback/weekly/application/WeeklyReportService.java)
+- [x] T064 [US3] 상세에 집계 기준 시각과 늦은 run 안내를 그림. T061 통과 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/weekly/WeeklyReportDetailScreen.kt)
 
 **Checkpoint**: 실패·늦은 run에도 수치는 011과 같고 리포트는 사용자·주당 하나다.
 
@@ -210,17 +210,17 @@ Epic: S15P31E104-446
 
 ### Tests for User Story 6 ⚠️
 
-- [ ] T086 [P] [US6] 운영자 API 통합 테스트: `kind=WEEKLY_REPORT` 표본에 AI 글·입력 요약·수치 요약·latency·상태·판정 기준 버전이 있고 userId·runId·weekStart·날짜 없음, `kind` 없으면 러닝 리포트(세 칸 결과는 `sections` 복사), 주간 항목 `UNSUITABLE`+hide → `ai_status=HIDDEN`·`hidden_at`·`ai_sections=null`·수치·카드 유지·`revision` 증가, 판정 이력 저장 (server/src/test/java/com/learnrun/feedback/admin/WeeklyReviewIntegrationTest.java)
-- [ ] T087 [P] [US6] 일시 중지 테스트: `weeklyGenerationEnabled=false`면 주간 생성 `PAUSED`·호출 0·러닝 리포트 정상, 반대도 독립, 다시 켜도 멈춘 주 소급 0, 이력 `target` 기록 (server/src/test/java/com/learnrun/feedback/admin/WeeklyPauseIntegrationTest.java)
-- [ ] T088 [P] [US6] 90일 정리 테스트: 91일 지난 주간 요청 정리·`RETENTION`, 리포트 내용 유지, 배치·잠금 규칙은 010과 같음 (server/src/test/java/com/learnrun/feedback/weekly/retention/WeeklyRetentionJobTest.java)
-- [ ] T089 [P] [US6] 앱 감춤 테스트: 증분 조회로 `HIDDEN`을 받으면 Room `ai_sections`를 비우고 상세에서 AI 글만 사라짐, 뒤집힌 과거 응답이 감춤을 되돌리지 않음 (android/core/data/src/test/kotlin/com/learnrun/core/data/weeklyreport/WeeklyReportHiddenTest.kt)
+- [x] T086 [P] [US6] 운영자 API 통합 테스트: `kind=WEEKLY_REPORT` 표본에 AI 글·입력 요약·수치 요약·latency·상태·판정 기준 버전이 있고 userId·runId·weekStart·날짜 없음, `kind` 없으면 러닝 리포트(세 칸 결과는 `sections` 복사), 주간 항목 `UNSUITABLE`+hide → `ai_status=HIDDEN`·`hidden_at`·`ai_sections=null`·수치·카드 유지·`revision` 증가, 판정 이력 저장 (server/src/test/java/com/learnrun/feedback/admin/WeeklyReviewIntegrationTest.java)
+- [x] T087 [P] [US6] 일시 중지 테스트: `weeklyGenerationEnabled=false`면 주간 생성 `PAUSED`·호출 0·러닝 리포트 정상, 반대도 독립, 다시 켜도 멈춘 주 소급 0, 이력 `target` 기록 (server/src/test/java/com/learnrun/feedback/admin/WeeklyPauseIntegrationTest.java)
+- [x] T088 [P] [US6] 90일 정리 테스트: 91일 지난 주간 요청 정리·`RETENTION`, 리포트 내용 유지, 배치·잠금 규칙은 010과 같음 (server/src/test/java/com/learnrun/feedback/weekly/retention/WeeklyRetentionJobTest.java)
+- [x] T089 [P] [US6] 앱 감춤 테스트: 증분 조회로 `HIDDEN`을 받으면 Room `ai_sections`를 비우고 상세에서 AI 글만 사라짐, 뒤집힌 과거 응답이 감춤을 되돌리지 않음 (android/core/data/src/test/kotlin/com/learnrun/core/data/weeklyreport/WeeklyReportHiddenTest.kt)
 
 ### Implementation for User Story 6
 
-- [ ] T090 [US6] `FeedbackSettingsService`·`FeedbackSettingsController`에 `weeklyGenerationEnabled`와 이력 `target` 추가, 주간 scheduler·worker가 호출 직전까지 확인. T087 통과 (server/src/main/java/com/learnrun/feedback/application/FeedbackSettingsService.java, server/src/main/java/com/learnrun/feedback/admin/FeedbackSettingsController.java)
-- [ ] T091 [US6] `FeedbackReviewService`에 `kind` 추출(주간은 `weekly_report_requests`에서 `GENERATED` 중 무작위, 추출 시점 AI 글·입력 요약 복사, `weekly_report_review_links`)과 주간 감춤 구현. T086 통과 (server/src/main/java/com/learnrun/feedback/admin/FeedbackReviewService.java, FeedbackReviewController.java)
-- [ ] T092 [US6] `FeedbackRetentionJob` 90일 정리에 주간 요청 추가(`FeedbackPurgeService` 배치 규칙 재사용). T088 통과 (server/src/main/java/com/learnrun/feedback/retention/)
-- [ ] T093 [US6] 앱 `HIDDEN` 처리 구현. T089 통과 (android/core/data/src/main/kotlin/com/learnrun/core/data/weeklyreport/DefaultWeeklyReportRepository.kt, WeeklyReportDao.kt)
+- [x] T090 [US6] `FeedbackSettingsService`·`FeedbackSettingsController`에 `weeklyGenerationEnabled`와 이력 `target` 추가, 주간 scheduler·worker가 호출 직전까지 확인. T087 통과 (server/src/main/java/com/learnrun/feedback/application/FeedbackSettingsService.java, server/src/main/java/com/learnrun/feedback/admin/FeedbackSettingsController.java)
+- [x] T091 [US6] `FeedbackReviewService`에 `kind` 추출(주간은 `weekly_report_requests`에서 `GENERATED` 중 무작위, 추출 시점 AI 글·입력 요약 복사, `weekly_report_review_links`)과 주간 감춤 구현. T086 통과 (server/src/main/java/com/learnrun/feedback/admin/FeedbackReviewService.java, FeedbackReviewController.java)
+- [x] T092 [US6] `FeedbackRetentionJob` 90일 정리에 주간 요청 추가(`FeedbackPurgeService` 배치 규칙 재사용). T088 통과 (server/src/main/java/com/learnrun/feedback/retention/)
+- [x] T093 [US6] 앱 `HIDDEN` 처리 구현. T089 통과 (android/core/data/src/main/kotlin/com/learnrun/core/data/weeklyreport/DefaultWeeklyReportRepository.kt, WeeklyReportDao.kt)
 
 **Checkpoint**: 운영 점검·감춤·종류별 중지·보관 정리가 동작한다.
 

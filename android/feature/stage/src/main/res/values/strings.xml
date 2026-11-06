@@ -9,8 +9,6 @@
     <string name="stage_next_run">다음 러닝</string>
     <string name="stage_kind_maintenance">기록 유지</string>
     <string name="stage_kind_challenge">기록 도전</string>
-    <string name="stage_kind_interval">인터벌</string>
-    <string name="stage_kind_walk_run_interval">걷기·달리기 인터벌</string>
     <string name="stage_axis_duration">이어 달리는 시간</string>
     <string name="stage_axis_distance">달리는 거리</string>
     <string name="stage_axis_record">기록 줄이기</string>

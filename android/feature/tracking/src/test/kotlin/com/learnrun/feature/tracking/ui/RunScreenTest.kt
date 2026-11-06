@@ -461,11 +461,10 @@ class RunScreenTest {
     }
 
     @Test
-    fun `종료 확인은 인터벌을 뺀 목표 전 달리기에 띄운다`() {
+    fun `종료 확인은 목표 전 달리기에 띄운다`() {
         assertTrue(needsEndConfirm(timeAxis.copy(kind = RunKind.MAINTENANCE)))
         assertTrue(needsEndConfirm(timeAxis.copy(kind = RunKind.CHALLENGE)))
         assertTrue(needsEndConfirm(timeAxis.copy(kind = RunKind.ASSESSMENT)))
-        assertFalse(needsEndConfirm(timeAxis.copy(kind = RunKind.INTERVAL)))
         assertFalse(needsEndConfirm(timeAxis.copy(kind = RunKind.MAINTENANCE, goalCompleted = true)))
         assertFalse(needsEndConfirm(timeAxis.copy(kind = RunKind.MAINTENANCE, remaining = null)))
     }

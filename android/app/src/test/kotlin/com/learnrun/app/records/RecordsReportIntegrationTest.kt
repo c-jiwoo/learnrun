@@ -39,7 +39,6 @@ import com.learnrun.feature.report.card.CardImage
 import com.learnrun.feature.report.card.CardImageStore
 import com.learnrun.feature.report.card.RecordCardMaker
 import com.learnrun.feature.report.card.RecordCardViewModel
-import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.navigation.ReportRoutes
 import com.learnrun.feature.report.usecase.MilestoneCelebration
 import kotlinx.coroutines.flow.Flow
@@ -97,7 +96,7 @@ class RecordsReportIntegrationTest {
                     signedIn = signedIn.value,
                     stageAccountId = run.userId,
                     resultSeen = seen,
-                    resultScreen = { _, _, _, _, _, _ -> Text("Result body") },
+                    resultScreen = { _, _, _, _, _ -> Text("Result body") },
                 )
             }
         }
@@ -136,8 +135,7 @@ class RecordsReportIntegrationTest {
             ).apply(databases.current.value!!, run.id.toString(), CompletionOrigin.LOCAL_FINISH)
             val milestones = DistanceMilestoneRepositoryImpl(databases, clock, ids, Random(1197))
             val celebration = MilestoneCelebration(milestones)
-            assertNull(celebration.find(run.id, ReportEntry.RECORDS))
-            val pending = requireNotNull(celebration.find(run.id, ReportEntry.FINISH))
+            val pending = requireNotNull(celebration.find(run.id))
             assertEquals("FULL_MARATHON", pending.shown.targetKey)
             val before = db.outboxDao().listAll().filter { it.kind == OutboxKind.MILESTONE }
             assertEquals(DomainResult.Success(Unit), celebration.markShown(run.id, pending))
@@ -145,8 +143,7 @@ class RecordsReportIntegrationTest {
             assertNotNull(row.celebratedAt)
             val after = db.outboxDao().listAll().filter { it.kind == OutboxKind.MILESTONE }
             assertEquals(before.size + pending.targetKeys.size, after.size)
-            assertNull(celebration.find(run.id, ReportEntry.NOTIFICATION))
-            assertNull(celebration.find(run.id, ReportEntry.RECORDS))
+            assertNull(celebration.find(run.id))
             assertEquals(DomainResult.Success(Unit), celebration.markShown(run.id, pending))
             assertEquals(after, db.outboxDao().listAll().filter { it.kind == OutboxKind.MILESTONE })
             assertEquals(row, db.distanceMilestoneDao().get(run.userId.toString(), pending.shown.targetKey))

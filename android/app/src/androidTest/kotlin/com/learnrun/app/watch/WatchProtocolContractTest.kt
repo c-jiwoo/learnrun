@@ -51,7 +51,7 @@ import java.time.ZoneId
  *
  * - protocol version이 맞지 않는 ACK·packet은 무시한다(contracts/watch-prerun.md, watch-live.md).
  * - 같은 seq의 packet은 한 번만 반영한다(재전송 멱등성).
- * - 정상 005 handoff만 워치에 닿고, ID 누락·불일치·PHONE_WATCH·인터벌 준비는 보내지 않고 막는다.
+ * - 정상 005 handoff만 워치에 닿고, ID 누락·불일치·PHONE_WATCH·측정 준비는 보내지 않고 막는다.
  *
  * - 워치 종료 기록은 005가 준 같은 runId로 001에 한 건만 저장하고, 같은 기록을 다시 받아도 새로 만들지 않으며, version이 맞지 않으면 REJECTED다.
  */
@@ -107,7 +107,7 @@ class WatchProtocolContractTest {
                     WatchScenarios.missingRunId(),
                     WatchScenarios.mismatchedRunId(),
                     WatchScenarios.phoneWatchPrep(),
-                    WatchScenarios.intervalPrep(),
+                    WatchScenarios.assessmentPrep(),
                 )
 
             invalid.forEach { prep ->

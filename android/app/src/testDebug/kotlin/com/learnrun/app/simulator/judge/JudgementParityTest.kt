@@ -86,9 +86,6 @@ class JudgementParityTest {
     fun `pace-excursion`() = verify("pace-excursion")
 
     @Test
-    fun `interval-run`() = verify("interval-run")
-
-    @Test
     fun `late-fatigue`() = verify("late-fatigue")
 
     @Test

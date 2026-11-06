@@ -20,15 +20,11 @@ import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.fatigue.FatigueFinalizer
-import com.learnrun.core.domain.interval.IntervalPlanInput
-import com.learnrun.core.domain.interval.IntervalPlanner
-import com.learnrun.core.domain.interval.IntervalPolicy
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunCalendar
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.GoalSnapshot
 import com.learnrun.core.domain.model.run.GoalSnapshotKind
-import com.learnrun.core.domain.model.run.IntervalSource
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RoutePoint
 import com.learnrun.core.domain.model.run.RunKind
@@ -56,7 +52,6 @@ import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.fixtures.report.FakeElevationRepository
 import com.learnrun.core.fixtures.tracking.FakeRunEngine
 import com.learnrun.core.fixtures.tracking.ReplayClock
-import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.usecase.FinalizeOutcome
 import com.learnrun.feature.report.usecase.FinalizeRunResultUseCase
 import com.learnrun.feature.report.usecase.StageJudgementRequest
@@ -189,7 +184,7 @@ class StageCompletionIntegrationTest {
             assertEquals(JudgementStatus.PENDING, stored(run.id).judgement.status)
             progress(5, emptySet())
 
-            val outcome = finalize(run.id, ReportEntry.FINISH)
+            val outcome = finalize(run.id)
             assertTrue("$outcome", outcome is FinalizeOutcome.Finalized)
             val saved = awaitFinal(run.id)
             assertEquals(true, saved.report!!.passed)
@@ -203,8 +198,7 @@ class StageCompletionIntegrationTest {
 
             val result = (outcome as FinalizeOutcome.Finalized).result
             val detail = details.get(run.id)
-            assertEquals(FinalizeOutcome.AlreadyFinalized, finalize(run.id, ReportEntry.FINISH))
-            assertEquals(FinalizeOutcome.Reopened, finalize(run.id, ReportEntry.RECORDS))
+            assertEquals(FinalizeOutcome.AlreadyFinalized, finalize(run.id))
             assertTrue(runs.finish(run.id, TrackingResult(tracking)) is DomainResult.Failure)
             success(writer.write(run.id, ReportRecordMapper.toPortResult(result), ReportRecordMapper.toDetail(result)))
             success(stages.finalizeJudgement(run.id, StageDecision(saved.judgement, null)))
@@ -234,7 +228,7 @@ class StageCompletionIntegrationTest {
             val tracking = tracking(run, seconds = 1440)
             assertEquals(true, tracking.completed)
             success(runs.finish(run.id, TrackingResult(tracking)))
-            assertTrue(finalize(run.id, ReportEntry.FINISH) is FinalizeOutcome.Finalized)
+            assertTrue(finalize(run.id) is FinalizeOutcome.Finalized)
             val saved = awaitFinal(run.id)
             assertEquals(true, saved.report!!.passed)
             assertEquals(JudgementStatus.PASSED, saved.judgement.status)
@@ -250,7 +244,7 @@ class StageCompletionIntegrationTest {
             val short = tracking(incomplete, seconds = 600)
             assertEquals(false, short.completed)
             success(runs.finish(incomplete.id, TrackingResult(short)))
-            assertTrue(finalize(incomplete.id, ReportEntry.FINISH) is FinalizeOutcome.Finalized)
+            assertTrue(finalize(incomplete.id) is FinalizeOutcome.Finalized)
             val rejected = awaitFinal(incomplete.id)
             // 페이스가 좋아도 목표 양을 못 채우면 승급·완료 인정은 없다(006 FR-039, 004 FR-011).
             // 009 통과도 목표 양 완료를 전제로 해서 실패다(009 FR-003, report-1.2.0).
@@ -264,7 +258,7 @@ class StageCompletionIntegrationTest {
             val slow = tracking(failed, paceMultiplier = 1.5)
             assertEquals(true, slow.completed)
             success(runs.finish(failed.id, TrackingResult(slow)))
-            assertTrue(finalize(failed.id, ReportEntry.FINISH) is FinalizeOutcome.Finalized)
+            assertTrue(finalize(failed.id) is FinalizeOutcome.Finalized)
             val saved = awaitFinal(failed.id)
             assertEquals(false, saved.report!!.passed)
             assertEquals(JudgementStatus.FAILED, saved.judgement.status)
@@ -272,55 +266,6 @@ class StageCompletionIntegrationTest {
             assertFalse(saved.judgement.promotionApplied)
             assertEquals(failed.start, saved.start)
             progress(5, setOf(failed.id))
-        }
-
-    @Test
-    fun intervalCompletion(): Unit =
-        runBlocking {
-            val run = start(RunKind.INTERVAL)
-            val plan =
-                requireNotNull(
-                    IntervalPlanner
-                        .build(
-                            IntervalPlanInput(
-                                selectedKind = RunKind.INTERVAL,
-                                source = IntervalSource.USER_SELECTED,
-                                experience = requireNotNull(sample.profile.experience),
-                                selectedStageNumber = requireNotNull(run.start.selectedStageNumber),
-                                stageTargetPace = requireNotNull(run.start.targetPace),
-                                mode = run.mode,
-                                heartRateBasis = null,
-                            ),
-                        ).getOrNull(),
-                )
-            // 센서·시간 입력만 제어한다. 구간 전환과 finalize는 실제 007 정책이다.
-            val replay = FakeRunEngine(run.start, run.kind, IntervalPolicy, plan, clock = ReplayClock(run.startedAt))
-            replay.begin()
-            replay.speedMps = 1000.0 /
-                requireNotNull(plan.segments.first { it.targetPace != null }.targetPace).let {
-                    (it.fastSecPerKm + it.slowSecPerKm) / 2
-                }
-            val seconds = (plan.segments.sumOf { it.plannedMs } / 1000).toInt()
-            replay.advanceSeconds(seconds)
-            val base = tracking(run, seconds)
-            assertNull(base.completed)
-            val finished = IntervalPolicy.finalize(replay.decisions.last().state, base, FinishReason.USER).tracking
-            assertEquals(true, finished.completed)
-            assertEquals(true, finished.intervalSummary!!.completed)
-            assertEquals(true, finished.intervalSummary!!.passed)
-            success(runs.finish(run.id, TrackingResult(finished)))
-            val recognized = awaitFinal(run.id)
-            assertEquals(JudgementStatus.NOT_APPLICABLE, recognized.judgement.status)
-            assertEquals(true, recognized.judgement.stageRunRecognized)
-            assertFalse(recognized.judgement.promotionApplied)
-            assertTrue(finalize(run.id, ReportEntry.FINISH) is FinalizeOutcome.Finalized)
-            barrier()
-            val saved = stored(run.id)
-            assertEquals(true, saved.report!!.passed)
-            assertEquals(finished, saved.tracking.copy(gapSplits = finished.gapSplits))
-            assertEquals(run.start, saved.start)
-            progress(5, setOf(run.id))
-            assertEquals(1, judgementWrites(run.id))
         }
 
     private suspend fun start(
@@ -366,14 +311,12 @@ class StageCompletionIntegrationTest {
                     RunMode.PHONE,
                     assessment.phonePosition,
                     null,
-                    false,
                     startedAt = startedAt,
                     startSnapshot =
                         snapshot.copy(
                             zoneId = clock.zoneId(),
                             localDate = date,
                             belongingWeek = RunCalendar.belongingWeekOf(date),
-                            autoPause = false,
                         ),
                 ),
             ),

@@ -101,7 +101,7 @@ class LiveFrameAssembler(
         fun stateOf(sample: RunSample): FrameState =
             when (sample.excludedReason) {
                 null -> if (sample.excluded) FrameState.PAUSED else FrameState.RUNNING
-                ExcludedReason.PAUSED_MANUAL, ExcludedReason.PAUSED_AUTO -> FrameState.PAUSED
+                ExcludedReason.PAUSED_MANUAL -> FrameState.PAUSED
                 ExcludedReason.STOPPED_EXCLUDED -> FrameState.STOPPED_EXCLUDED
                 ExcludedReason.SIGNAL_LOST -> FrameState.SIGNAL_LOST
             }

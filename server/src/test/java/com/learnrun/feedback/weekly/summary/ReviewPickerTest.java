@@ -84,24 +84,13 @@ class ReviewPickerTest {
   }
 
   @Test
-  void 인터벌은_빠른_구간_평균_달성률로_비교한다() {
-    WeeklyRun maintenance = run().day(0).ratio(0.8).build();
-    WeeklyRun interval = run().day(1).kind(RunKind.INTERVAL).ratio(0.95).build();
-
-    List<WeeklyPick> picks = picker.pick(List.of(maintenance, interval));
-
-    assertPick(picks.get(0), WeeklyPick.Role.BEST, interval, 2);
-    assertEquals(RunKind.INTERVAL, picks.get(0).kind());
-  }
-
-  @Test
-  void 판정_없는_run과_판정할_수_없는_인터벌과_측정은_후보에서_뺀다() {
+  void 판정_없는_run과_비교_값_없는_run과_측정은_후보에서_뺀다() {
     WeeklyRun judged = run().day(3).ratio(0.6).build();
     List<WeeklyRun> runs =
         List.of(
             run().day(0).status(JudgementStatus.NOT_APPLICABLE).ratio(0.99).build(),
             run().day(1).status(JudgementStatus.PENDING).ratio(0.99).build(),
-            run().day(2).kind(RunKind.INTERVAL).ratio(0.99).intervalJudgeable(false).build(),
+            run().day(2).noReport().build(),
             judged,
             run().day(4).kind(RunKind.ASSESSMENT).status(JudgementStatus.NOT_APPLICABLE).build());
 

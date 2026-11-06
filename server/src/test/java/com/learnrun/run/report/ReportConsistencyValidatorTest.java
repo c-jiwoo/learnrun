@@ -110,15 +110,6 @@ class ReportConsistencyValidatorTest extends EmbeddedPostgresIntegrationTest {
   }
 
   @Test
-  @DisplayName("인터벌 통과는 007 달성률이라 비율과 비교하지 않는다")
-  void intervalIsNotCompared() {
-    RunStart interval = RunSamples.start(RunKind.INTERVAL);
-
-    assertDoesNotThrow(() -> validator.check(interval, report(null, true)));
-    assertDoesNotThrow(() -> validator.check(interval, report(null, false)));
-  }
-
-  @Test
   @DisplayName("runs:sync: 비율 0.69 + passed=true는 422로 REJECTED되고 저장되지 않는다")
   void syncRejectsRatioMismatch() {
     TestAccount account = createAccount();

@@ -208,7 +208,6 @@ enum class RecordXpReason {
     MAINTENANCE_COMPLETE,
     CHALLENGE_COMPLETE,
     CHALLENGE_PASS_BONUS,
-    INTERVAL_COMPLETE,
     ASSESSMENT_COMPLETE,
 }
 
@@ -244,7 +243,7 @@ data class RecordDetail(
     val notUploaded: Boolean,
     val xpAvailable: Boolean = false,
     val heartRateSparse: Boolean = false,
-    /** 판정 그래프(009 FR-041). 판정 값이 없거나 첫 측정·인터벌이면 null. */
+    /** 판정 그래프(009 FR-041). 판정 값이 없거나 첫 측정이면 null. */
     val paceChart: PaceJudgementChart? = null,
 )
 

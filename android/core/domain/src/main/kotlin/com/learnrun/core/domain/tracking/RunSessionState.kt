@@ -13,7 +13,7 @@ import java.time.Instant
 
 // 진행 중 달리기 상태 타입(contracts/run-session.md). PauseKind·TrackSegmentKind·TrackingEndReason은 001 계약 1.1.0 타입(model.run)을 그대로 쓴다.
 
-/** data-model 1절 상태. 신호 불량·자동 일시정지 꺼짐 상태의 멈춤은 RUNNING 아래 보조 플래그로 둔다. */
+/** data-model 1절 상태. 신호 불량·멈춤(판정 제외)은 RUNNING 아래 보조 플래그로 둔다. */
 enum class RunSessionState {
     PREPARING,
     RUNNING,
@@ -54,7 +54,6 @@ sealed interface Remaining {
 /** 판정에서 뺄 초의 이유. 같은 초에 여럿이면 앞 순서가 우선이다. */
 enum class ExcludedReason {
     PAUSED_MANUAL,
-    PAUSED_AUTO,
     STOPPED_EXCLUDED,
     SIGNAL_LOST,
 }
@@ -91,7 +90,7 @@ data class MetronomeView(
     val targetSpm: Int,
 )
 
-/** 진행 중 달리기 화면·007·008·013이 읽는 값. 1초마다, 그리고 상태가 바뀔 때 갱신한다. */
+/** 진행 중 달리기 화면·008·013이 읽는 값. 1초마다, 그리고 상태가 바뀔 때 갱신한다. */
 data class RunSessionSnapshot(
     val runId: RunId,
     val kind: RunKind,
@@ -123,7 +122,7 @@ data class RunSessionSnapshot(
     val cadenceUnavailable: Boolean = false,
     // 한국어 TTS가 없으면 true. 화면에 한 번 알린다(research 11절).
     val voiceUnavailable: Boolean = false,
-    // 정책이 화면에 종료 제안 카드를 띄우라고 했으면 true(007 FR-026).
+    // 정책이 화면에 종료 제안 카드를 띄우라고 했으면 true.
     val suggestFinish: Boolean = false,
     // 휴대폰+워치로 눌렀지만 워치 시작 확인이 없어 휴대폰만으로 시작했으면 true. 화면에 한 번 알린다(013 FR-012).
     val watchStartFailed: Boolean = false,
@@ -207,7 +206,7 @@ data class RunSample(
     val altitudeMeters: Double?,
     val excluded: Boolean,
     val excludedReason: ExcludedReason?,
-    // 정책이 붙이는 표시. 007은 WARMUP:0, FAST:n, RECOVERY:n, COOLDOWN:0, AFTER. STAGE·ASSESSMENT는 null.
+    // 정책이 붙이는 표시. STAGE·ASSESSMENT는 null.
     val policyTag: String?,
     val paceState: PaceState?,
     val heartRateTrusted: Boolean = true,

@@ -21,11 +21,10 @@ XP 표는 `shared/engagement/xp-rules.json`(version `1.0.0`) 하나를 앱·서�
 | --- | --- | --- |
 | MAINTENANCE | `judgement` 최종(PENDING 아님) + `tracking.completed=true`(001 계약 1.1.0, 006 FR-039) | `MAINTENANCE_COMPLETE` 10 |
 | CHALLENGE | 위와 같음 | `CHALLENGE_COMPLETE` 10, `status=PASSED && promotionApplied=true`면 `CHALLENGE_PASS_BONUS` 10 추가 |
-| INTERVAL | 위와 같음(007 FR-012 완료를 007이 `tracking.completed`에 같은 값으로 채움) | `INTERVAL_COMPLETE` 10 |
 | ASSESSMENT | `MeasurementResult` 존재 + `endReason ∉ {APP_EXIT, PERMISSION_REVOKED}` | `ASSESSMENT_COMPLETE` 10 (FIRST·REASSESSMENT 모두, 유효·무효 무관) |
 | 그 외 | 완료 조건 미충족 | 행 없음 |
 
-- **Rationale**: 완료 여부는 006 FR-039·007 FR-012 기준으로 006·007이 001 계약 1.1.0 `Tracking.completed`에 저장하고, 012는 이 값과 run 종류만 보며 다시 계산하지 않는다. 004의 `stageRunRecognized`는 쓰지 않는다. 인정 여부는 교체 뒤 늦게 도착한 이전 사다리 기록처럼 완료했어도 거짓일 수 있는데, FR-001은 인정 여부로 XP를 제한하지 말라고 하기 때문이다(004 FR-016 근처의 "늦게 도착한 이전 사다리 기록도 완료면 완료로 본다"와 맞춤). `judgement` 최종을 기다리는 이유는 통과 보너스를 같은 행에서 함께 정하기 위해서다. 통과 보너스는 FR-002대로 `promotionApplied`가 true일 때만 준다. 지연 도착한 이전 사다리 통과는 `PASSED`여도 `promotionApplied=false`라 보너스가 없다. 행을 run당 하나로 두면 US1 Independent Test의 "적립 기록 네 개"(유지 완료·도전 통과·도전 실패·주간 초과 추가 완료)와 맞고 FR-004의 "한 번만 적립"이 행 유일성으로 바로 표현된다.
+- **Rationale**: 완료 여부는 006 FR-039 기준으로 006이 001 계약 1.1.0 `Tracking.completed`에 저장하고, 012는 이 값과 run 종류만 보며 다시 계산하지 않는다. 004의 `stageRunRecognized`는 쓰지 않는다. 인정 여부는 교체 뒤 늦게 도착한 이전 사다리 기록처럼 완료했어도 거짓일 수 있는데, FR-001은 인정 여부로 XP를 제한하지 말라고 하기 때문이다(004 FR-016 근처의 "늦게 도착한 이전 사다리 기록도 완료면 완료로 본다"와 맞춤). `judgement` 최종을 기다리는 이유는 통과 보너스를 같은 행에서 함께 정하기 위해서다. 통과 보너스는 FR-002대로 `promotionApplied`가 true일 때만 준다. 지연 도착한 이전 사다리 통과는 `PASSED`여도 `promotionApplied=false`라 보너스가 없다. 행을 run당 하나로 두면 US1 Independent Test의 "적립 기록 네 개"(유지 완료·도전 통과·도전 실패·주간 초과 추가 완료)와 맞고 FR-004의 "한 번만 적립"이 행 유일성으로 바로 표현된다.
 - **Alternatives considered**: 사유별 행(runId+reason unique)은 보너스가 완료보다 늦게 확정될 때 유리하지만, 001에서 `promotionApplied`는 판정 확정 트랜잭션에서 같이 정해지므로 늦게 붙을 일이 없다. 사유별 행이면 같은 테스트에서 행이 다섯 개가 되어 spec 문장과 어긋난다.
 
 판정이 `PENDING`이거나 `tracking.completed`가 null·false(측정 제외)면 만들지 않는다. 기록 삭제(제공될 경우)·사다리 교체·목표 변경은 XP 행을 지우지 않는다. `xp_awards.runId`는 FK cascade를 걸지 않는 참조다. 탈퇴 때만 함께 지운다.
@@ -118,7 +117,7 @@ XP 표는 `shared/engagement/xp-rules.json`(version `1.0.0`) 하나를 앱·서�
 | – | 모두 통과 | 표시, `SENT` |
 
   - "오늘 달렸다"는 Room run의 `start.localDate`가 오늘인 run이 하나라도 있는 경우다(초안).
-  - 문구: 제목 "오늘은 {기록 유지|기록 도전|인터벌} 러닝 날이에요"(004가 주는 다음 기본 종류), 본문은 돌아보기가 있을 때만 "한 달 전 오늘은 {거리}km를 {분}분 달렸어요". 문장마다 001 코치 규칙을 통과한 고정 템플릿이며 빌드 때 `CoachPhraseRuleChecker`로 검사한다.
+  - 문구: 제목 "오늘은 {기록 유지|기록 도전} 러닝 날이에요"(004가 주는 다음 기본 종류), 본문은 돌아보기가 있을 때만 "한 달 전 오늘은 {거리}km를 {분}분 달렸어요". 문장마다 001 코치 규칙을 통과한 고정 템플릿이며 빌드 때 `CoachPhraseRuleChecker`로 검사한다.
   - 누르기: 알림 어디를 눌러도 005 러닝 시작 화면(`learnrun://prerun`). action button은 두지 않는다(FR-018).
 - **Rationale**: FR-013~FR-019. 알림은 위아래 영역을 따로 누를 수 없고, 시안(183:2)에도 버튼이 없어 2026-10-22 clarify로 돌아보기 이동을 뺐다. 진행 중이거나 짧게 끝낸 기록도 "오늘 달렸다"로 보아야 달리는 도중이나 직후에 독려 알림이 오지 않는다.
 - **Alternatives considered**: 완료한 스테이지 러닝만 "달렸다"로 보면 측정을 한 날이나 중단한 날에 알림이 온다.
@@ -159,7 +158,7 @@ XP 표는 `shared/engagement/xp-rules.json`(version `1.0.0`) 하나를 앱·서�
 
 | 값 | 초안 | 출처·위치 |
 | --- | --- | --- |
-| XP 표(유지·도전·인터벌·측정 10, 통과 보너스 +10) | spec FR-002 | `xp-rules.json` 1.0.0 |
+| XP 표(유지·도전·측정 10, 통과 보너스 +10) | spec FR-002 | `xp-rules.json` 1.0.0 |
 | 연속 기록 단위 | 주(월요일 0시) | spec Assumptions |
 | 다시 판정 기간 | 주 종료 후 7일 | spec FR-024 |
 | 알림 시간 선택 초깃값 | 07:00 | spec FR-020 |

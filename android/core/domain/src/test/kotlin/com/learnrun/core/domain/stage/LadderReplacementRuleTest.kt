@@ -938,7 +938,6 @@ class LadderReplacementRuleTest {
                 WeightSource.DEFAULT,
                 null,
                 null,
-                true,
             ),
             null,
             null,

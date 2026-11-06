@@ -1,8 +1,6 @@
 package com.learnrun.core.fixtures.fatigue
 
 import com.learnrun.core.domain.fatigue.FatiguePhrases
-import com.learnrun.core.domain.interval.ActiveSegment
-import com.learnrun.core.domain.interval.IntervalSegmentsReader
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.RunMode
@@ -32,7 +30,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.time.Instant
 
-// 008이 006·007 없이 실시간 세션을 확인하는 fake(T037). 값은 테스트가 직접 넣는다.
+// 008이 006 없이 실시간 세션을 확인하는 fake(T037). 값은 테스트가 직접 넣는다.
 
 /** 006 [RunSessionReader] 대신. [start]·[emit]·[finish]로 이벤트와 1Hz 샘플을 흘린다. */
 class FakeRunSessionReader : RunSessionReader {
@@ -171,9 +169,4 @@ class FakeMetronomeRequests(
         stateFlow.value = stateFlow.value.copy(enabled = true)
         return MetronomeOutcome.TurnedOn(stateFlow.value.targetSpm)
     }
-}
-
-/** 007 [IntervalSegmentsReader] 대신. */
-class FakeIntervalSegmentsReader : IntervalSegmentsReader {
-    override val current = MutableStateFlow<ActiveSegment?>(null)
 }

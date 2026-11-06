@@ -22,6 +22,35 @@ class FeedbackMetricsIntegrationTest extends EmbeddedPostgresIntegrationTest {
   @Autowired RunSyncService runSync;
 
   @Test
+  void anonymousReviewSamplesAreRemovedBySharedCleanup() throws IOException {
+    UUID sample = UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO feedback_review_samples(id, drawn_at, reviewer_subject_hash, period_from, period_to, size)
+        VALUES (?, now(), 'cleanup-regression', now(), now(), 1)
+        """,
+        sample);
+    jdbc.update(
+        """
+        INSERT INTO feedback_review_items(id, sample_id, sentences, prompt_version, validator_version,
+            verdict, reason, judged_at)
+        VALUES (?, ?, '["잘 달렸어요."]', 'feedback-v1', 'validator-v1',
+            'UNSUITABLE', 'FACT_MISMATCH', now())
+        """,
+        UUID.randomUUID(),
+        sample);
+    try {
+      // 다음 테스트가 시작될 때 실행되는 공통 정리 경로를 그대로 검증한다.
+      cleanDatabase();
+      assertEquals(0L, metrics().get(2).get("reviewed_count"));
+      assertEquals(
+          0L, jdbc.queryForObject("SELECT count(*) FROM feedback_review_samples", Long.class));
+    } finally {
+      jdbc.update("DELETE FROM feedback_review_samples WHERE id = ?", sample);
+    }
+  }
+
+  @Test
   void 데이터가_없으면_비율은_null이고_표본은_부족하다() throws IOException {
     List<Map<String, Object>> metrics = metrics();
     assertNull(metrics.get(0).get("within_15s_ratio"));

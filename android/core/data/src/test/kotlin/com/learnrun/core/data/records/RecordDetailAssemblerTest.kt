@@ -16,9 +16,6 @@ import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.run.HeartRateSample
 import com.learnrun.core.domain.model.run.HeartRateSource
-import com.learnrun.core.domain.model.run.IntervalSource
-import com.learnrun.core.domain.model.run.IntervalSummary
-import com.learnrun.core.domain.model.run.IntervalVariant
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
@@ -127,32 +124,6 @@ class RecordDetailAssemblerTest {
         assertEquals(RecordVerdict.PENDING, verdict(maintenance.copy(report = null)))
         val challenge = run.copy(kind = RunKind.CHALLENGE, judgement = run.judgement.copy(status = JudgementStatus.PASSED))
         assertEquals(RecordVerdict.PASSED, verdict(challenge.copy(report = run.report!!.copy(passed = false))))
-        val summary =
-            IntervalSummary(
-                variant = IntervalVariant.DEFAULT,
-                source = IntervalSource.USER_SELECTED,
-                stageTargetPace = PaceRange(360.0, 420.0),
-                maxHeartRate = null,
-                maxHeartRateEstimated = null,
-                plannedWorkSegments = 6,
-                finishedWorkSegments = 6,
-                completed = true,
-                fastAverageRatio = 0.4,
-                recoveryAverageRatio = null,
-                judgeable = true,
-                passed = false,
-                adjustmentCount = 0,
-                adjustments = emptyList(),
-                finishSuggestedAt = null,
-                ruleVersion = "interval-1.0.0",
-            )
-        val interval =
-            maintenance.copy(
-                kind = RunKind.INTERVAL,
-                report = run.report!!.copy(passed = true),
-                tracking = run.tracking.copy(intervalSummary = summary),
-            )
-        assertEquals(RecordVerdict.FAILED, verdict(interval))
         assertNull(verdict(maintenance.copy(kind = RunKind.ASSESSMENT)))
     }
 

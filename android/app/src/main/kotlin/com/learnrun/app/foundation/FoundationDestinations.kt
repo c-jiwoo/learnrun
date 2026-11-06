@@ -19,13 +19,11 @@ import com.learnrun.core.domain.port.SyncCoordinator
 import com.learnrun.core.domain.records.ManualWeightInput
 import com.learnrun.core.domain.records.WeightEntryPoint
 import com.learnrun.core.domain.records.WeightRecordRepository
-import com.learnrun.core.domain.records.WeightRecordSource
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.feature.foundation.account.AccountSnapshot
 import com.learnrun.feature.foundation.account.AccountViewModel
 import com.learnrun.feature.foundation.account.ProfileBodyWriter
 import com.learnrun.feature.foundation.account.ProfileScreen
-import com.learnrun.feature.foundation.account.ProfileWeight
 import com.learnrun.feature.foundation.signup.ConsentDocument
 import com.learnrun.feature.foundation.signup.ConsentDocumentSource
 import com.learnrun.feature.foundation.signup.CredentialRequestResult
@@ -90,30 +88,18 @@ class FoundationDependencies
                     .observe()
                     .map { it.currentStageNumber }
                     .orNullOnStart(),
-                weights
-                    .observeLatest()
-                    .map { record ->
-                        record?.let { ProfileWeight(it.weightKg, it.localDate, it.source == WeightRecordSource.HEALTH_CONNECT) }
-                    }.orNullOnStart(),
                 profiles.observe().orNullOnStart(),
-            ) { nickname, stage, weight, profile ->
-                AccountSnapshot(nickname = nickname, stage = stage, weight = weight, heightCm = profile?.heightCm, sex = profile?.sex)
+            ) { nickname, stage, profile ->
+                AccountSnapshot(nickname = nickname, stage = stage, heightCm = profile?.heightCm, sex = profile?.sex)
             }
 
-        /**
-         * 프로필 개인 정보 저장. 체중은 011 체중 기록에 직접 입력(RECORDS)으로 넣어 프로필 현재 체중도 같이 바뀌게 하고,
-         * 키·성별은 프로필에 바로 넣는다. 체중을 먼저 넣고, 실패하면 키·성별은 저장하지 않는다.
-         */
+        /** 프로필 개인 정보 저장. 키·성별만 프로필에 넣는다. 체중은 011 기록 > 칼로리·체중에서만 받는다(2026-11-06). */
         val profileBody =
             ProfileBodyWriter { change ->
-                val weight =
-                    change.weightKg?.let { kg ->
-                        weights.addManual(ManualWeightInput(clock.now(), clock.zoneId(), kg), WeightEntryPoint.RECORDS).map { }
-                    } ?: DomainResult.Success(Unit)
-                when {
-                    weight is DomainResult.Failure -> weight
-                    change.heightCm == Patch.Keep && change.sex == Patch.Keep -> weight
-                    else -> profiles.patch(ProfilePatch(heightCm = change.heightCm, sex = change.sex)).map { }
+                if (change.isEmpty) {
+                    DomainResult.Success(Unit)
+                } else {
+                    profiles.patch(ProfilePatch(heightCm = change.heightCm, sex = change.sex)).map { }
                 }
             }
 

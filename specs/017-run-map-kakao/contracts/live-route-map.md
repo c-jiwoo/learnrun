@@ -15,7 +15,7 @@ production 구현은 ActiveRunSessionHolder만 둔다. RunSessionReader에는 �
 | 항목 | 계약 |
 | --- | --- |
 | LiveRoute 필드 | runId, points, gaps, kilometers, current |
-| LiveRoutePoint 필드 | lat, lon, accuracyMeters, atEpochMs, paceState: PaceState?, policyTag: String?, weak: Boolean |
+| LiveRoutePoint 필드 | lat, lon, accuracyMeters, atEpochMs, paceState: PaceState?, weak: Boolean |
 | gaps | SIGNAL_LOST·APP_GAP epoch-ms 범위. 열린 종료는 null |
 | kilometers | 완료한 1km 번호·onSplit 시점 마지막 저장 좌표·해당 Split 페이스 |
 | current | 마지막 점·heading·GPS 상태. 첫 점 전에는 좌표 없음 |
@@ -24,11 +24,11 @@ production 구현은 ActiveRunSessionHolder만 둔다. RunSessionReader에는 �
 | 원본 보호 | 불변 목록, 원본 좌표·거리·페이스 변경 없음. UI는 GPS 판정을 새로 하지 않음 |
 | 개인정보 | 모든 좌표 보유 타입 toString 숨김. 로그·서버 DTO 금지 |
 
-weak는 accuracyMeters가 config.maxAccuracyMeters(현재 20m)를 넘는 저장 점이다. 거리 계산에서 제외하지만 표시에는 남긴다. 복원은 restored.routePoints·segments와 APP_GAP을 사용한다. 새 저장은 두지 않는다. 1km 지점은 저장 점을 위치 필터로 다시 돌려 구하고, 복원 전 점은 paceState·policyTag가 null이라 기본 경로색이다(data-model 5절).
+weak는 accuracyMeters가 config.maxAccuracyMeters(현재 20m)를 넘는 저장 점이다. 거리 계산에서 제외하지만 표시에는 남긴다. 복원은 restored.routePoints·segments와 APP_GAP을 사용한다. 새 저장은 두지 않는다. 1km 지점은 저장 점을 위치 필터로 다시 돌려 구하고, 복원 전 점은 paceState가 null이라 기본 경로색이다(data-model 5절).
 
 ## 2. 표시 변환 — tracking/ui/map → designsystem
 
-LiveRouteMapData는 pieces·gaps·색 span·weak 점선·1km marker·current·bounds를 가진다. 인접 점 시간 차가 10초 초과이거나 gap과 겹치면 조각을 끊는다. gap에는 어떤 연결선도 그리지 않는다. 점선은 연속 weak 구간에만 적용한다. 색은 저장 당시 paceState와 policyTag를 따르고, 목표가 없으면 기본색이다. 원본 경로는 변경하지 않는다.
+LiveRouteMapData는 pieces·gaps·색 span·weak 점선·1km marker·current·bounds를 가진다. 인접 점 시간 차가 10초 초과이거나 gap과 겹치면 조각을 끊는다. gap에는 어떤 연결선도 그리지 않는다. 점선은 연속 weak 구간에만 적용한다. 색은 저장 당시 paceState를 따르고, 목표가 없으면 기본색이다. 원본 경로는 변경하지 않는다.
 
 009 RouteMapData의 분리 기준만 공유한다. 009 RouteCanvas·KakaoRouteMap의 gap 연결선 표시를 017에 가져오지 않으며 009 동작도 이번에 바꾸지 않는다.
 
@@ -73,7 +73,7 @@ mode는 FOLLOW/FREE/FIT_ALL이다. 화면 state가 모드를 소유하고 render
 | 접근성 | contentDescription 뒤 기존 GPS 상태 문장을 붙임. 좌표를 읽거나 semantics에 노출하지 않음 |
 | 권한 없음·위치 꺼짐 | dot=NONE, 006 중단 이유 유지. fallback 전환으로 기록 재개 금지 |
 
-위치가 있으면 signalLost→LOST, 끊김이 아니면서 마지막 저장 점 weak→WEAK, 그 외 PREPARING→SEARCH·PAUSED→PAUSE/AUTO_PAUSE·목표 달성→GOAL·RUNNING→RUN이다. 회색은 LOST에만 쓴다. LOST는 마지막 표시 위치를 유지한다. 방향이 없거나 이동 중이 아니면 부채꼴을 숨긴다.
+위치가 있으면 signalLost→LOST, 끊김이 아니면서 마지막 저장 점 weak→WEAK, 그 외 PREPARING→SEARCH·PAUSED→PAUSE·목표 달성→GOAL·RUNNING→RUN이다(`AUTO_PAUSE`는 2026-11-06 자동 일시정지 제거로 없다). 회색은 LOST에만 쓴다. LOST는 마지막 표시 위치를 유지한다. 방향이 없거나 이동 중이 아니면 부채꼴을 숨긴다.
 
 ## 4. renderer 선택과 실패 전환
 

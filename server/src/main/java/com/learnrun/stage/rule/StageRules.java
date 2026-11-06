@@ -107,14 +107,11 @@ public final class StageRules {
     return at.atZone(zone).toLocalDate().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
   }
 
-  /** null은 007 완료 근거 또는 추적 종료를 기다리는 상태다. tracking은 변경하지 않는다. */
+  /** null은 추적 종료를 기다리는 상태다. tracking은 변경하지 않는다. */
   public static Boolean completed(RunStart start, Tracking t) {
     if (t == null || t.endedAt() == null) return null;
     if (start.kind() == RunKind.ASSESSMENT) return false;
     if (t.completed() != null) return t.completed();
-    if (start.kind() == RunKind.INTERVAL || t.intervals() != null || t.intervalSummary() != null) {
-      return t.intervalSummary() == null ? null : t.intervalSummary().completed();
-    }
     Goal goal = start.goalSnapshot().goal();
     if (goal == null) return false;
     return switch (goal.axis()) {
@@ -217,23 +214,16 @@ public final class StageRules {
       Integer challengeStageNumber,
       Goal challengeGoal,
       Goal goal,
-      PaceRange paceRange,
-      String intervalStyle) {}
+      PaceRange paceRange) {}
 
   /** 기록 도전 대상을 따로 주지 않으면 주간 기본 배치와 같은 current + 1을 대상으로 한다. */
-  public static Target select(
-      StageLadderCreate ladder, int current, RunKind kind, Integer lower, boolean beginner) {
-    return select(ladder, current, kind, lower, beginner, null);
+  public static Target select(StageLadderCreate ladder, int current, RunKind kind, Integer lower) {
+    return select(ladder, current, kind, lower, null);
   }
 
   /** 기록 도전은 현재보다 높고 사다리 최고 스테이지 이하인 대상을 고를 수 있다(2026-11-05). 목표·페이스는 대상 스테이지의 기록 유지 값이다. */
   public static Target select(
-      StageLadderCreate ladder,
-      int current,
-      RunKind kind,
-      Integer lower,
-      boolean beginner,
-      Integer challengeTarget) {
+      StageLadderCreate ladder, int current, RunKind kind, Integer lower, Integer challengeTarget) {
     Step original = step(ladder, current);
     if (original == null) throw violation("SELECTION_STALE");
     boolean challenge = kind == RunKind.CHALLENGE;
@@ -257,7 +247,6 @@ public final class StageRules {
         challenge ? goal : null,
         challenge ? target.maintenanceGoal() : null,
         target.maintenanceGoal(),
-        target.paceRange(),
-        kind == RunKind.INTERVAL ? beginner ? "WALK_RUN" : "STANDARD" : null);
+        target.paceRange());
   }
 }

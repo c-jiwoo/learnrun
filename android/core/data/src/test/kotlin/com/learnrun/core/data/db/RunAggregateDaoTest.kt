@@ -46,7 +46,7 @@ class RunAggregateDaoTest {
     @Test
     fun `1_1_0 필드를 모두 채운 run aggregate가 그대로 돌아온다`() =
         runTest {
-            val record = RunFixtures.fullIntervalRun()
+            val record = RunFixtures.fullRun()
 
             runDao.upsertAggregate(record.toAggregate())
 
@@ -56,7 +56,7 @@ class RunAggregateDaoTest {
     @Test
     fun `1_1_0 하위 표 값이 각 표에 저장된다`() =
         runTest {
-            val record = RunFixtures.fullIntervalRun()
+            val record = RunFixtures.fullRun()
             runDao.upsertAggregate(record.toAggregate())
 
             val stored = runDao.getAggregate(record.id.toString())!!
@@ -64,8 +64,6 @@ class RunAggregateDaoTest {
                 listOf(TrackSegmentKind.SIGNAL_LOST, TrackSegmentKind.HEADWIND),
                 stored.segments.sortedBy { it.seq }.map { it.kind },
             )
-            assertEquals(2, stored.intervalAdjustments.size)
-            assertEquals("007-1", stored.intervalSummary!!.ruleVersion)
             assertEquals("008-1", stored.fatigueEvaluation!!.ruleVersion)
             assertEquals(3, stored.elevationProfile!!.points.size)
             assertEquals(listOf("KNEE", "ANKLE"), stored.checkIn!!.painAreas)
@@ -77,7 +75,6 @@ class RunAggregateDaoTest {
                     .phraseKey,
             )
             assertEquals(true, stored.run.tracking.completed)
-            assertEquals(true, stored.run.start.autoPause)
         }
 
     @Test
@@ -87,7 +84,7 @@ class RunAggregateDaoTest {
             val withEmptyLists = RunFixtures.freshAssessmentRun(RunFixtures.runId(3))
             val emptied =
                 withEmptyLists.copy(
-                    tracking = withEmptyLists.tracking.copy(heartRateSamples = emptyList(), intervals = emptyList()),
+                    tracking = withEmptyLists.tracking.copy(heartRateSamples = emptyList()),
                 )
 
             runDao.upsertAggregate(fresh.toAggregate())
@@ -96,21 +93,18 @@ class RunAggregateDaoTest {
             val freshBack = runDao.getAggregate(fresh.id.toString())!!.toDomain()
             assertEquals(fresh, freshBack)
             assertNull(freshBack.tracking.heartRateSamples)
-            assertNull(freshBack.tracking.intervals)
             assertNull(freshBack.report)
             assertNull(freshBack.checkIn)
-            assertNull(freshBack.start.autoPause)
             assertNull(freshBack.goalSnapshot.goal)
 
             val emptiedBack = runDao.getAggregate(emptied.id.toString())!!.toDomain()
             assertEquals(emptyList<Any>(), emptiedBack.tracking.heartRateSamples)
-            assertEquals(emptyList<Any>(), emptiedBack.tracking.intervals)
         }
 
     @Test
     fun `하위 표는 seq·index·입력 순서를 지킨다`() =
         runTest {
-            val record = RunFixtures.fullIntervalRun()
+            val record = RunFixtures.fullRun()
             val aggregate = record.toAggregate()
             // 행을 거꾸로 넣어도 읽을 때 순서가 같아야 한다.
             runDao.upsertAggregate(
@@ -119,7 +113,6 @@ class RunAggregateDaoTest {
                     splits = aggregate.splits.reversed(),
                     pauses = aggregate.pauses.reversed(),
                     voiceLogs = aggregate.voiceLogs.reversed(),
-                    intervalAdjustments = aggregate.intervalAdjustments.reversed(),
                 ),
             )
 
@@ -130,13 +123,12 @@ class RunAggregateDaoTest {
             // pause·음성 기록은 시각 순이 아니라 저장한 순서다.
             assertEquals(record.tracking.pauses, back.tracking.pauses)
             assertEquals(record.tracking.voiceLogs, back.tracking.voiceLogs)
-            assertEquals(record.tracking.intervalSummary, back.tracking.intervalSummary)
         }
 
     @Test
     fun `다시 저장하면 하위 표를 새 값으로 바꾼다`() =
         runTest {
-            val record = RunFixtures.fullIntervalRun()
+            val record = RunFixtures.fullRun()
             runDao.upsertAggregate(record.toAggregate())
 
             val updated =
@@ -157,7 +149,7 @@ class RunAggregateDaoTest {
     @Test
     fun `1_0_0 체크인의 painArea를 한 항목 painAreas로 읽는다`() =
         runTest {
-            val record = RunFixtures.fullIntervalRun()
+            val record = RunFixtures.fullRun()
             runDao.upsertAggregate(record.toAggregate())
             @Suppress("DEPRECATION")
             runDao.upsertCheckIn(
@@ -171,7 +163,7 @@ class RunAggregateDaoTest {
     @Test
     fun `동기화 메타데이터를 보존한다`() =
         runTest {
-            val record = RunFixtures.fullIntervalRun()
+            val record = RunFixtures.fullRun()
             val sync =
                 RunSyncColumns(
                     contractVersion = "1.0.0",
@@ -208,8 +200,8 @@ class RunAggregateDaoTest {
         runTest {
             val first = RunFixtures.freshAssessmentRun(RunFixtures.runId(10), RunFixtures.START)
             val second = RunFixtures.freshAssessmentRun(RunFixtures.runId(11), RunFixtures.START.plusSeconds(3600))
-            val interval = RunFixtures.fullIntervalRun(RunFixtures.runId(12))
-            listOf(first, second, interval).forEach { runDao.upsertAggregate(it.toAggregate()) }
+            val maintenance = RunFixtures.fullRun(RunFixtures.runId(12))
+            listOf(first, second, maintenance).forEach { runDao.upsertAggregate(it.toAggregate()) }
 
             val page =
                 runDao.loadPage(
@@ -232,5 +224,5 @@ class RunAggregateDaoTest {
             assertEquals(listOf(first.id), next.map { it.toDomain().id })
         }
 
-    private fun CheckIn.toAggregateCheckIn() = RunFixtures.fullIntervalRun(runId).toAggregate().checkIn!!
+    private fun CheckIn.toAggregateCheckIn() = RunFixtures.fullRun(runId).toAggregate().checkIn!!
 }

@@ -120,7 +120,7 @@ components:
       enum: [FIRST_ASSESSMENT, REASSESSMENT, GOAL_CHANGE]
     RunSlotKind:
       type: string
-      enum: [MAINTENANCE, CHALLENGE, INTERVAL]
+      enum: [MAINTENANCE, CHALLENGE]
     StageLadderCreate:
       type: object
       additionalProperties: false

@@ -252,7 +252,7 @@ class CreateInitialLadderStorageTest {
             assertEquals(state, decision.stageState)
             assertEquals(listOf(reservation), decision.reservations)
             assertNull(decision.replacement)
-            val run = RunFixtures.fullIntervalRun().copy(judgement = Judgement.initial())
+            val run = RunFixtures.fullRun().copy(judgement = Judgement.initial())
             val judgement = engine.applyJudgement(state, run)
             assertEquals(run.judgement, judgement.judgement)
             assertNull(judgement.stageState)

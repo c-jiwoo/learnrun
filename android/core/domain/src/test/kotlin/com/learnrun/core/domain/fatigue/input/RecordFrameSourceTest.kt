@@ -74,7 +74,7 @@ class RecordFrameSourceTest {
             FatigueScenarios
                 .build("GAPS") {
                     phase(minutes = 20.0, paceSecPerKm = 360.0, cadenceSpm = 170.0)
-                    gap(atMinutes = 4.0, seconds = 30, kind = FatigueGapKind.AUTO_PAUSE)
+                    gap(atMinutes = 4.0, seconds = 30, kind = FatigueGapKind.MANUAL_PAUSE)
                     gap(atMinutes = 8.0, seconds = 40, kind = FatigueGapKind.STOPPED)
                     gap(atMinutes = 12.0, seconds = 20, kind = FatigueGapKind.APP_GAP)
                     signalLost += 16 * 60_000L..16 * 60_000L + 20_000L

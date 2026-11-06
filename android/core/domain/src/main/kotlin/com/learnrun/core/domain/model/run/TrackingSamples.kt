@@ -78,8 +78,8 @@ data class HeartRateSample(
         }
 }
 
+/** 일시정지 종류. 자동 일시정지(AUTO)는 2026-11-06에 뺐고, 저장돼 있던 AUTO는 MANUAL로 바꿨다. */
 enum class PauseKind {
-    AUTO,
     MANUAL,
 }
 
@@ -174,7 +174,6 @@ data class Tracking(
     val heartRateSamples: List<HeartRateSample>?,
     val fatigueSignals: List<FatigueSignal>,
     val voiceLogs: List<VoiceLog>,
-    val intervals: List<Interval>?,
     val trackingEndReason: TrackingEndReason?,
     // 이하 1.1.0. 1.0.0 payload에는 없어 null·빈 목록으로 읽는다.
     val segments: List<TrackSegment>,
@@ -182,7 +181,6 @@ data class Tracking(
     val goalCompletedAt: Instant?,
     val cadenceValid: Boolean?,
     val trackingRuleVersion: String?,
-    val intervalSummary: IntervalSummary?,
     val fatigueEvaluation: FatigueEvaluation?,
 ) {
     val inProgress: Boolean get() = endedAt == null
@@ -219,10 +217,6 @@ data class Tracking(
             }
             nestedEach("fatigueSignals", fatigueSignals) { it.validate() }
             unique(fatigueSignals.map { it.id }, "fatigueSignals")
-            intervals?.let { list ->
-                nestedEach("intervals", list) { it.validate() }
-                unique(list.map { it.index }, "intervals")
-            }
 
             nestedEach("segments", segments) { it.validate() }
             sequence("segments", segments.map { it.seq to it.startedAt })
@@ -235,7 +229,6 @@ data class Tracking(
                     check(prevEnd != null && !next.startedAt.isBefore(prevEnd), "segments", ValidationCodes.OVERLAP)
                 }
             }
-            intervalSummary?.let { nested("intervalSummary", it.validate()) }
             fatigueEvaluation?.let { nested("fatigueEvaluation", it.validate()) }
         }
 
@@ -260,14 +253,12 @@ data class Tracking(
                 heartRateSamples = null,
                 fatigueSignals = emptyList(),
                 voiceLogs = emptyList(),
-                intervals = null,
                 trackingEndReason = null,
                 segments = emptyList(),
                 completed = null,
                 goalCompletedAt = null,
                 cadenceValid = null,
                 trackingRuleVersion = null,
-                intervalSummary = null,
                 fatigueEvaluation = null,
             )
     }

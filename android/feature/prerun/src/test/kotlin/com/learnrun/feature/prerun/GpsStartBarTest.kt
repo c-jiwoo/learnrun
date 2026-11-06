@@ -55,7 +55,7 @@ class GpsStartBarTest {
             LearnRunTheme(darkTheme = false) {
                 PreRunScreen(
                     state,
-                    PreRunSlots({ _, _, _ -> }, { }, { }),
+                    PreRunSlots({ _, _, _ -> }, { }),
                     { },
                     { backs++ },
                     Modifier,

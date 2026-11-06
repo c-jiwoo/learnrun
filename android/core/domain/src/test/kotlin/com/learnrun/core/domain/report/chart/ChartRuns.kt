@@ -11,8 +11,6 @@ import com.learnrun.core.domain.model.run.GoalSnapshot
 import com.learnrun.core.domain.model.run.GoalSnapshotKind
 import com.learnrun.core.domain.model.run.HeartRateSample
 import com.learnrun.core.domain.model.run.HeartRateSource
-import com.learnrun.core.domain.model.run.Interval
-import com.learnrun.core.domain.model.run.IntervalKind
 import com.learnrun.core.domain.model.run.Judgement
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunKind
@@ -101,30 +99,5 @@ internal object ChartRuns {
             sensitive = false,
             spoken = false,
             ruleVersion = "fatigue-test",
-        )
-
-    fun interval(
-        index: Int,
-        kind: IntervalKind,
-        startSecond: Long?,
-        endSecond: Long?,
-    ): Interval =
-        Interval(
-            index = index,
-            kind = kind,
-            plannedMs = 60_000,
-            targetPace = null,
-            targetHeartRateMin = null,
-            targetHeartRateMax = null,
-            adjusted = false,
-            originalTargetPace = null,
-            startedAt = startSecond?.let { START.plusSeconds(it) },
-            endedAt = endSecond?.let { START.plusSeconds(it) },
-            movingMs = null,
-            averagePaceSecPerKm = null,
-            inRangeTimeRatio = null,
-            inHeartRateRangeRatio = null,
-            excluded = false,
-            excludedReason = null,
         )
 }

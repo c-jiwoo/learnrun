@@ -63,7 +63,6 @@ internal fun detailOf(
                 run.judgement.status,
                 run.report != null,
                 run.report?.passed,
-                run.tracking.intervalSummary?.passed,
             ),
         targetDistance = if (run.start.axis == Axis.RECORD) TargetDistanceState.Calculating else null,
         feedback = fixture.feedback[run.id] ?: FeedbackView.Waiting,

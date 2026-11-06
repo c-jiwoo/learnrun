@@ -29,16 +29,16 @@
 | run 종류 | 반영 조건 | judgementStatus | stageRunRecognized | 승급 |
 | --- | --- | --- | --- | --- |
 | ASSESSMENT | 종료 즉시 | NOT_APPLICABLE | false | 없음 |
-| MAINTENANCE·INTERVAL | 종료 즉시(완료 판단에 report 불필요) | NOT_APPLICABLE | 완료 여부 | 없음 |
+| MAINTENANCE | 종료 즉시(완료 판단에 report 불필요) | NOT_APPLICABLE | 완료 여부 | 없음 |
 | CHALLENGE | `report != null`(009 보충 완료) | 완료 && `report.passed == true`면 PASSED, 아니면 FAILED | 완료 여부 | PASSED이고 같은 사다리이며 `challengeStageNumber > current`일 때만 |
 
-- **Rationale**: 001은 측정·비대상을 NOT_APPLICABLE로 두고 승급 판정만 PASSED/FAILED로 둔다. 기록 유지·인터벌의 통과 여부는 009 `report.passed`에 그대로 남는다. 도전은 009가 기록 줄이기의 목표 거리 실측 기록까지 넣어 `report`를 쓰므로 `report` 존재가 "실측 계산 완료"를 뜻한다(009 FR-034·035).
+- **Rationale**: 001은 측정·비대상을 NOT_APPLICABLE로 두고 승급 판정만 PASSED/FAILED로 둔다. 기록 유지의 통과 여부는 009 `report.passed`에 그대로 남는다. 도전은 009가 기록 줄이기의 목표 거리 실측 기록까지 넣어 `report`를 쓰므로 `report` 존재가 "실측 계산 완료"를 뜻한다(009 FR-034·035).
 - **"판정 중" 표시**: `kind = CHALLENGE && axis = RECORD && endedAt != null && judgementStatus = PENDING`일 때만 보여 준다. 다른 축 도전도 report가 오기 전 잠깐 PENDING이지만 화면에는 "판정 중"을 쓰지 않는다(spec Edge Cases). "워치만" 기록은 휴대폰에 넘어오기 전에는 행이 없어 표시도 없다.
 - **Alternatives considered**: 009가 004를 직접 호출하는 방식은 009 재열람·재전송 때 중복 호출을 막기 어렵다. 기록 유지에도 PASSED/FAILED를 쓰면 012가 통과 보너스 조건을 혼동한다(012 FR-002는 승급 반영 여부만 본다).
 
 ## 5. 완료 판단
 
-- **Decision**: 완료 여부의 원본은 006이 쓰는 001 계약 1.1.0 `Tracking.completed`(006 FR-039)다. `CompletionRule.isCompleted(start, tracking, intervals)`는 `core/domain`에서 이 값을 먼저 읽고, 값이 없는 기록(1.1.0 이전 기록)만 006 FR-039를 그대로 옮긴 규칙으로 계산한다. 이어 달리는 시간은 `durationGoalAchieved == true`, 거리·기록 줄이기는 `distanceMeters ≥ goalSnapshot.goal.distanceMeters`, 인터벌은 007이 저장한 `intervalSummary.completed`를 읽는다. 현재 007에는 `IntervalCompletion` port가 없으며 `IntervalPolicy.finalize`가 완료 여부를 요약과 `Tracking.completed`에 함께 저장한다. 둘 다 없는 과거 기록은 `PENDING`을 유지한다. 종료 중이던 구간도 `endedAt`이 기록되므로 구간 목록만으로 완료를 추정하지 않는다(2026-10-21 실제 구현·007 결과 계약 대조).
+- **Decision**: 완료 여부의 원본은 006이 쓰는 001 계약 1.1.0 `Tracking.completed`(006 FR-039)다. `CompletionRule.isCompleted(start, tracking)`는 `core/domain`에서 이 값을 먼저 읽고, 값이 없는 기록(1.1.0 이전 기록)만 006 FR-039를 그대로 옮긴 규칙으로 계산한다. 이어 달리는 시간은 `durationGoalAchieved == true`, 거리·기록 줄이기는 `distanceMeters ≥ goalSnapshot.goal.distanceMeters`, 완료 근거가 없으면 `PENDING`을 유지한다. 완료 근거 없이 구간 목록만으로 완료를 추정하지 않는다.
 - **Rationale**: 완료 여부를 한 곳(006)에서 저장하면 004 인정, 012 XP, 011 기록 표시가 같은 값을 본다. 계산 규칙을 남겨 두면 옛 기록도 같은 결과로 재현된다(FR-026).
 - **Alternatives considered**: 004가 매번 계산만 하는 방식은 006·012와 판단이 갈릴 수 있다. 004가 `completed`를 쓰는 방식은 tracking 영역의 작성자가 둘이 된다.
 
@@ -81,7 +81,6 @@
 | 기록 줄이기 스테이지별 페이스 | FR-007 | 중심 = 목표 기록 ÷ 목표 거리, 폭 = 시작 스테이지 `slow − fast` 유지. fast가 0 이하가 되면 1초/km로 자른다. |
 | 그 외 축 페이스 | FR-007 | 사다리 시작 스테이지 범위를 모든 스테이지에 그대로 쓴다. |
 | 교체 페이스 폭 | FR-008 | 평균 페이스 ±15초/km(003과 같은 초안 값) |
-| 인터벌 선택 | FR-022 | 자동 배치하지 않는다. 기록 유지 선택 뒤 사용자가 해당 러닝에 직접 적용한다. |
 | 주간 빈도를 넘긴 추가 러닝 기본 종류 | FR-002 | 기록 유지. 선택 제한 없음(FR-015). |
 | 낮은 스테이지 제안 | FR-014 | `current > firstStageNumber`이고 `weekOf(reachedAt)`부터 만 3주가 지나 네 번째 주가 시작되면 그 주에 한 번. 노출 여부는 그 주 guide의 `lowerStageSuggestedAt`에 저장 |
 | 완료 수 시작 주 | FR-005, Edge Cases | 첫 사다리 적용 시각(`LadderReservation.appliedAt`)의 주부터 guide를 만든다. |
@@ -104,6 +103,6 @@
 | 001 StageState.challengeGoal | 최고 스테이지에서는 도전 목표가 없다(FR-010). | 001 계약 1.1.0에서 nullable. 최고 스테이지면 null로 두고 도전 가능 여부는 사다리 `maxStageNumber`로 판단한다. |
 | 001 Goal의 WEIGHT 규칙 | 프로필의 체중 목표는 스테이지 사다리 입력이 아니다. | `Goal{axis=WEIGHT}`의 체중·기간 필드는 유지한다. 001 `StageAxis`와 004 사다리는 DURATION·DISTANCE·RECORD만 허용한다. |
 | 완료 여부 저장 위치 | 006 FR-039 완료 여부. | 001 계약 1.1.0 `Tracking.completed`를 006이 쓰고 004는 읽는다(§5). |
-| 기록 유지·인터벌의 judgementStatus | 001은 "stage 비대상은 NOT_APPLICABLE"이라고만 한다. | §4 표대로 NOT_APPLICABLE. 001 data-model에 명시하는 개정 후보로 남는다. |
+| 기록 유지의 judgementStatus | 001은 "stage 비대상은 NOT_APPLICABLE"이라고만 한다. | §4 표대로 NOT_APPLICABLE. 001 data-model에 명시하는 개정 후보로 남는다. |
 | 주간 안내 동기화 | 001 FoundationMutation에 주간 안내·사다리 자리가 없다. | 004 전용 endpoint를 추가했다([contracts/stage-api.yaml](contracts/stage-api.yaml)). |
 | 워치만 출발과 재측정 교체 | 워치만은 휴대폰이 출발 시점을 모른다. | 005가 워치로 넘길 때 `prepareStart`(`mode = WATCH`)를 불러 RESERVED 교체를 그 시점에 적용한다. 워치 전달 성공을 출발로 본다. 전달 뒤 워치에서 시작하지 않으면 "준비만 하고 취소하면 교체하지 않는다"(005 FR-001)와 어긋날 수 있어 013과 확인이 필요하다. |

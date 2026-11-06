@@ -33,18 +33,10 @@ class TrackingIntegrationTest {
                         com.learnrun.core.domain.tracking.GuidanceSource.FATIGUE,
                     ),
                 )
-                h.queue.request(
-                    com.learnrun.core.domain.tracking.GuidanceRequest(
-                        com.learnrun.core.domain.interval.IntervalPhrases.SWITCH_RECOVERY,
-                        com.learnrun.core.domain.tracking.GuidanceSource.INTERVAL,
-                    ),
-                )
                 advanceTimeBy(1_000)
                 runCurrent()
                 assertEquals(
                     listOf(
-                        com.learnrun.core.domain.interval.IntervalPhrases
-                            .text(com.learnrun.core.domain.interval.IntervalPhrases.SWITCH_RECOVERY),
                         FatiguePhrases.VOICE.getValue(FatiguePhrases.UNSTABLE),
                         TrackingPhrases.text(TrackingPhrases.FAST),
                     ),

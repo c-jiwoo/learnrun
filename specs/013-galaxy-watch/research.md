@@ -6,7 +6,7 @@
 
 - **Decision**: `PHONE_WATCH`는 phone의 006 엔진이 기록을 소유하고 watch는 심박·케이던스만 보낸다. `WATCH`는 watch가 독립 기록한 뒤 phone으로 완성 기록을 전송한다.
 - **Rationale**: 현재 006에는 `WatchLiveData` 입력 port가 이미 있고, 001은 watch가 전달한 `runId`를 그대로 저장할 수 있다.
-- **Alternatives considered**: 두 모드 모두 watch 엔진으로 통일하면 phone의 음성·인터벌·피로 기능을 다시 구현해야 한다.
+- **Alternatives considered**: 두 모드 모두 watch 엔진으로 통일하면 phone의 음성·피로 기능을 다시 구현해야 한다.
 
 ## 2. 기기 간 통신
 
@@ -64,7 +64,7 @@
 
 ## 11. 워치 단독 규칙 재사용
 
-- **Decision**: 거리·split·자동 일시정지·신호 불량·목표 달성 계산은 006의 순수 domain 규칙을 재사용하고, watch 화면과 저장 orchestration만 `wear`에서 구현한다. 인터벌·측정·음성·메트로놈·맞바람·달리는 중 피로 안내는 WATCH에서 막는다.
+- **Decision**: 거리·split·멈춤(판정 제외)·신호 불량·목표 달성 계산은 006의 순수 domain 규칙을 재사용하고, watch 화면과 저장 orchestration만 `wear`에서 구현한다. 측정·음성·메트로놈·맞바람·달리는 중 피로 안내는 WATCH에서 막는다.
 - **Rationale**: phone과 watch 결과 기준이 달라지는 것을 막고 기능 범위를 지킨다.
 - **Alternatives considered**: wear 전용 계산을 복제하면 규칙 변경 때 두 구현이 어긋난다.
 

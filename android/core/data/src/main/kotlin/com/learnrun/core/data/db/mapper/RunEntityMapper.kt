@@ -11,9 +11,6 @@ import com.learnrun.core.data.db.entity.run.RunElevationProfileEntity
 import com.learnrun.core.data.db.entity.run.RunEntity
 import com.learnrun.core.data.db.entity.run.RunFatigueEvaluationEntity
 import com.learnrun.core.data.db.entity.run.RunHeartRateSampleEntity
-import com.learnrun.core.data.db.entity.run.RunIntervalAdjustmentEntity
-import com.learnrun.core.data.db.entity.run.RunIntervalEntity
-import com.learnrun.core.data.db.entity.run.RunIntervalSummaryEntity
 import com.learnrun.core.data.db.entity.run.RunPauseEntity
 import com.learnrun.core.data.db.entity.run.RunReportColumns
 import com.learnrun.core.data.db.entity.run.RunRoutePointEntity
@@ -37,9 +34,6 @@ import com.learnrun.core.domain.model.run.FatigueEvaluation
 import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.model.run.GoalSnapshot
 import com.learnrun.core.domain.model.run.HeartRateSample
-import com.learnrun.core.domain.model.run.Interval
-import com.learnrun.core.domain.model.run.IntervalAdjustment
-import com.learnrun.core.domain.model.run.IntervalSummary
 import com.learnrun.core.domain.model.run.Judgement
 import com.learnrun.core.domain.model.run.Pause
 import com.learnrun.core.domain.model.run.Recommendation
@@ -106,7 +100,6 @@ fun RunRecord.toAggregate(sync: RunSyncColumns = RunSyncColumns.NEW): RunAggrega
                     it.ruleVersion,
                 )
             },
-        intervals = tracking.intervals.orEmpty().map { it.toEntity(runId) },
         calorieEstimate = report?.calories?.toEntity(),
         targetDistanceMeasurement =
             report?.targetDistanceMeasurement?.let {
@@ -119,23 +112,6 @@ fun RunRecord.toAggregate(sync: RunSyncColumns = RunSyncColumns.NEW): RunAggrega
                     it.ruleVersion,
                 )
             },
-        intervalSummary = tracking.intervalSummary?.toEntity(runId),
-        intervalAdjustments =
-            tracking.intervalSummary
-                ?.adjustments
-                .orEmpty()
-                .mapIndexed { i, it ->
-                    RunIntervalAdjustmentEntity(
-                        runId,
-                        i,
-                        it.at,
-                        it.reason,
-                        it.signalId.toString(),
-                        it.segmentIndex,
-                        it.fromPace?.toColumns(),
-                        it.toPace?.toColumns(),
-                    )
-                },
         fatigueEvaluation = tracking.fatigueEvaluation?.toEntity(runId),
         elevationProfile = report?.elevationProfile?.let { RunElevationProfileEntity(runId, it.dataset, it.points, it.fetchedAt) },
     )
@@ -186,7 +162,6 @@ private fun RunStartSnapshot.toColumns() =
         weightSource = weightSource,
         aiConsentId = aiConsentId?.toString(),
         trainingConsentId = trainingConsentId?.toString(),
-        autoPause = autoPause,
     )
 
 private fun RunStartColumns.toDomain(runId: Id) =
@@ -207,7 +182,6 @@ private fun RunStartColumns.toDomain(runId: Id) =
         weightSource = weightSource,
         aiConsentId = aiConsentId?.toId(),
         trainingConsentId = trainingConsentId?.toId(),
-        autoPause = autoPause,
     )
 
 private fun Tracking.toColumns() =
@@ -222,7 +196,6 @@ private fun Tracking.toColumns() =
         stepCount = stepCount,
         trackingEndReason = trackingEndReason,
         heartRateCollected = heartRateSamples != null,
-        intervalsPresent = intervals != null,
         completed = completed,
         goalCompletedAt = goalCompletedAt,
         cadenceValid = cadenceValid,
@@ -260,7 +233,6 @@ private fun RunAggregate.toTracking(): Tracking {
             voiceLogs.sortedBy { it.position }.map {
                 VoiceLog(it.at, it.phraseKey, it.text, it.triggerSignalId?.toId(), it.metronomeRequested, it.ruleVersion)
             },
-        intervals = if (columns.intervalsPresent) intervals.sortedBy { it.index }.map { it.toDomain() } else null,
         trackingEndReason = columns.trackingEndReason,
         segments =
             segments.sortedBy { it.seq }.map {
@@ -270,7 +242,6 @@ private fun RunAggregate.toTracking(): Tracking {
         goalCompletedAt = columns.goalCompletedAt,
         cadenceValid = columns.cadenceValid,
         trackingRuleVersion = columns.trackingRuleVersion,
-        intervalSummary = intervalSummary?.toDomain(intervalAdjustments),
         fatigueEvaluation = fatigueEvaluation?.toDomain(),
     )
 }
@@ -349,92 +320,8 @@ private fun FatigueSignal.toEntity(
 private fun RunSignalEntity.toDomain() =
     FatigueSignal(id.toId(), kind, startedAt, endedAt, causes, evidence, sensitive, spoken, ruleVersion)
 
-private fun Interval.toEntity(runId: String) =
-    RunIntervalEntity(
-        runId = runId,
-        index = index,
-        kind = kind,
-        plannedMs = plannedMs,
-        targetPace = targetPace?.toColumns(),
-        targetHeartRateMin = targetHeartRateMin,
-        targetHeartRateMax = targetHeartRateMax,
-        adjusted = adjusted,
-        originalTargetPace = originalTargetPace?.toColumns(),
-        startedAt = startedAt,
-        endedAt = endedAt,
-        movingMs = movingMs,
-        averagePaceSecPerKm = averagePaceSecPerKm,
-        inRangeTimeRatio = inRangeTimeRatio,
-        inHeartRateRangeRatio = inHeartRateRangeRatio,
-        excluded = excluded,
-        excludedReason = excludedReason,
-    )
-
-private fun RunIntervalEntity.toDomain() =
-    Interval(
-        index = index,
-        kind = kind,
-        plannedMs = plannedMs,
-        targetPace = targetPace?.toDomain(),
-        targetHeartRateMin = targetHeartRateMin,
-        targetHeartRateMax = targetHeartRateMax,
-        adjusted = adjusted,
-        originalTargetPace = originalTargetPace?.toDomain(),
-        startedAt = startedAt,
-        endedAt = endedAt,
-        movingMs = movingMs,
-        averagePaceSecPerKm = averagePaceSecPerKm,
-        inRangeTimeRatio = inRangeTimeRatio,
-        inHeartRateRangeRatio = inHeartRateRangeRatio,
-        excluded = excluded,
-        excludedReason = excludedReason,
-    )
-
 private fun CalorieEstimate.toEntity() =
     RunCalorieEstimateEntity(runId.toString(), weightKg, weightSource, movingMs, paceSecPerKm, metVersion, caloriesKcal, calculatedAt)
-
-private fun IntervalSummary.toEntity(runId: String) =
-    RunIntervalSummaryEntity(
-        runId = runId,
-        variant = variant,
-        source = source,
-        stageTargetPace = stageTargetPace.toColumns(),
-        maxHeartRate = maxHeartRate,
-        maxHeartRateEstimated = maxHeartRateEstimated,
-        plannedWorkSegments = plannedWorkSegments,
-        finishedWorkSegments = finishedWorkSegments,
-        completed = completed,
-        fastAverageRatio = fastAverageRatio,
-        recoveryAverageRatio = recoveryAverageRatio,
-        judgeable = judgeable,
-        passed = passed,
-        adjustmentCount = adjustmentCount,
-        finishSuggestedAt = finishSuggestedAt,
-        ruleVersion = ruleVersion,
-    )
-
-private fun RunIntervalSummaryEntity.toDomain(adjustments: List<RunIntervalAdjustmentEntity>) =
-    IntervalSummary(
-        variant = variant,
-        source = source,
-        stageTargetPace = stageTargetPace.toDomain(),
-        maxHeartRate = maxHeartRate,
-        maxHeartRateEstimated = maxHeartRateEstimated,
-        plannedWorkSegments = plannedWorkSegments,
-        finishedWorkSegments = finishedWorkSegments,
-        completed = completed,
-        fastAverageRatio = fastAverageRatio,
-        recoveryAverageRatio = recoveryAverageRatio,
-        judgeable = judgeable,
-        passed = passed,
-        adjustmentCount = adjustmentCount,
-        adjustments =
-            adjustments.sortedBy { it.position }.map {
-                IntervalAdjustment(it.at, it.reason, it.signalId.toId(), it.segmentIndex, it.fromPace?.toDomain(), it.toPace?.toDomain())
-            },
-        finishSuggestedAt = finishSuggestedAt,
-        ruleVersion = ruleVersion,
-    )
 
 private fun FatigueEvaluation.toEntity(runId: String) =
     RunFatigueEvaluationEntity(

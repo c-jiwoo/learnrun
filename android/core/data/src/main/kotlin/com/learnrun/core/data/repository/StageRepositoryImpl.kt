@@ -166,7 +166,6 @@ class StageRepositoryImpl(
                     when (request.kind) {
                         RunKind.MAINTENANCE -> RunSlotKind.MAINTENANCE
                         RunKind.CHALLENGE -> RunSlotKind.CHALLENGE
-                        RunKind.INTERVAL -> RunSlotKind.INTERVAL
                         RunKind.ASSESSMENT -> null
                     }
                 val explicitSelection = request.selection
@@ -183,17 +182,6 @@ class StageRepositoryImpl(
                     }
                 val startedAt = request.startedAt ?: now
                 val date = RunCalendar.localDateOf(startedAt, zone)
-                // 명시적 선택이 없는 기존 007 출발은 전달받은 시작 조건을 보존한다.
-                if (request.kind == RunKind.INTERVAL && explicitSelection == null) {
-                    val supplied = request.startSnapshot ?: return@transact validationFailure(ValidationCodes.REQUIRED, "startSnapshot")
-                    return@transact supplied
-                        .copy(
-                            zoneId = zone,
-                            localDate = date,
-                            belongingWeek = RunCalendar.belongingWeekOf(date),
-                            autoPause = request.autoPause,
-                        ).validate()
-                }
                 val profile = db.userProfileDao().get(userId.toString())?.toDomain()
                 val base =
                     request.startSnapshot ?: run {
@@ -219,7 +207,6 @@ class StageRepositoryImpl(
                             weightSource = if (input.currentWeightKg == null) WeightSource.DEFAULT else WeightSource.PROFILE,
                             aiConsentId = consent.aiConsentId,
                             trainingConsentId = consent.trainingConsentId,
-                            autoPause = request.autoPause,
                         )
                     }
                 val snapshot =
@@ -227,7 +214,6 @@ class StageRepositoryImpl(
                         zoneId = zone,
                         localDate = date,
                         belongingWeek = RunCalendar.belongingWeekOf(date),
-                        autoPause = request.autoPause,
                         preparedGoalSnapshot = null,
                     )
                 // 측정은 스테이지·선택·예약에 의존하지 않으며 주간 평가로 교체를 적용하지 않는다.

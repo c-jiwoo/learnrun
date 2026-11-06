@@ -37,7 +37,7 @@ Windows PowerShell에서는 `./gradlew` 대신 `.\gradlew.bat`를 쓴다. tracki
 | 조각 분리 | gap 중첩·열린 gap·APP_GAP·10초 초과 분리. 정확히 10초 경계 확인. 끊긴 구간 연결선 0개 |
 | 색·weak | paceState·정책 구간 경계 보존, 목표 없는 기본색, 연속 weak 점선, 정확도 20m/초과 경계 |
 | 1km | 완료 구간만 marker, onSplit 마지막 점에 연결, 해당 구간 페이스, null 페이스로 marker 순서가 밀리지 않음 |
-| 현재 상태 | SEARCH·RUN·PAUSE·AUTO_PAUSE·WEAK·LOST·GOAL·NONE 매핑, LOST 회색·마지막 위치 유지 |
+| 현재 상태 | SEARCH·RUN·PAUSE·WEAK·LOST·GOAL·NONE 매핑(AUTO_PAUSE는 2026-11-06 제거), LOST 회색·마지막 위치 유지 |
 | 선택·오류 | 공용 조건 행렬, release false·빈 키 고정, onMapError 후 같은 run latch 유지, 새 run 초기화 |
 | 복원 | 저장 경로·gap·APP_GAP·이후 점 추가. 1km 위치·페이스가 종료 전과 같고 복원 전 구간은 기본 경로색 |
 | 개인정보 | 모든 중첩 좌표 타입 toString 숨김. 정상·오류 경로의 Log/Timber 출력에 좌표 없음 |
@@ -57,7 +57,7 @@ Windows PowerShell에서는 `./gradlew` 대신 `.\gradlew.bat`를 쓴다. tracki
 | 초기화·인증 실패 | initializer 대역 실패 / 실제 잘못 등록된 키 | 1초 이내 fallback, 나머지 화면을 기다리게 하지 않음(SC-003) |
 | 달리는 중 map error | 정상 표시 후 onMapError 주입 | 지도만 교체. 펼침·접기·화면 꺼짐·켜짐 후에도 같은 run은 fallback |
 | 첫 위치·한 점 | 빈 경로 후 한 점 | SEARCH에서 위치 점·말풍선·가짜 경로 없음. 첫 점 이후 그 위치 표시, 선·km 없음 |
-| 상태별 표시 | 정상·직접/자동 일시정지·약함·끊김·목표 달성 | 기존 모양·태그·접근성 일치, 끊김만 회색(SC-007) |
+| 상태별 표시 | 정상·직접 일시정지·약함·끊김·목표 달성 | 기존 모양·태그·접근성 일치, 끊김만 회색(SC-007) |
 | 작은 지도 | 드래그·핀치 시도 | follow 유지, 가려지지 않는 영역 가운데 점 |
 | 펼친 지도 | 3km 이상 경로, 열기→조작→내 위치→접기 | fit-all→free→follow→follow. 실제 완료 km와 그 구간 페이스, 겹친 현재 말풍선 회피 |
 | 업체 표기 | 작은/펼친 화면·큰 글꼴·좁은 화면 | 로고·저작권을 카드·시트·말풍선이 가리지 않음(FR-014) |
@@ -65,14 +65,13 @@ Windows PowerShell에서는 `./gradlew` 대신 `.\gradlew.bat`를 쓴다. tracki
 | offline | 지도 준비 후 네트워크 차단·위치 입력 유지 | 타일이 없어도 경로·점 갱신. SDK가 오류를 내면 fallback에서 계속(FR-016) |
 | resumed run | checkpoint 뒤 프로세스 종료→006 이어 달리기 | 저장 점·상태 복원, APP_GAP 연결선 없음, 이후 점 추가(FR-017) |
 | 권한 회수·위치 off | 기록 중 OS 설정 변경 | 006 기록 중단·이유 안내, 위치 숨김. 지도 fallback이 기록을 재개하지 않음(FR-018) |
-| 인터벌 | 015 interval-run | WARMUP/FAST/RECOVERY/COOLDOWN 색과 gap 분리, 기존 코칭 유지 |
 | 2시간 simulation | 약 7,200점 후 1Hz 입력·지도 조작 | 1초 이상 멎음·1초 초과 조작 지연 0건(SC-002) |
 
 오류 전후 거리·시간은 같은 입력의 지도 없는 실행과 같아야 하고 코칭 누락·러닝 조작 실패는 0건이어야 한다. 수치 표시뿐 아니라 pause/resume/finish 호출과 이벤트도 비교한다. 일시정지 중 지도 때문에 거리나 경로를 임의로 늘리지 않는다.
 
 ## 4. 015 재현 시나리오와 ARM 수동 확인
 
-기존 자원은 `android/core/simulator/src/main/resources/scenarios/normal-run.json`, `gps-outage.json`, `interval-run.json`이다. 입력·재생은 core/simulator와 `android/app/src/debug/kotlin/com/learnrun/app/simulator/`의 SimulatorScreen·SimulatorInputBridge·SimulatorSession을 사용한다. RunSessionReader에 경로를 추가하는 대신 실제 엔진이 ActiveRunSessionHolder에 발행한 LiveRoute를 화면에 연결했는지 확인한다. RunDemo의 가짜 kilometerPaces는 실측 검증에 쓰지 않는다.
+기존 자원은 `android/core/simulator/src/main/resources/scenarios/normal-run.json`, `gps-outage.json`이다. 입력·재생은 core/simulator와 `android/app/src/debug/kotlin/com/learnrun/app/simulator/`의 SimulatorScreen·SimulatorInputBridge·SimulatorSession을 사용한다. RunSessionReader에 경로를 추가하는 대신 실제 엔진이 ActiveRunSessionHolder에 발행한 LiveRoute를 화면에 연결했는지 확인한다. RunDemo의 가짜 kilometerPaces는 실측 검증에 쓰지 않는다.
 
 1. normal-run의 seed·clock·코스·입력을 고정해 두 renderer와 지도 없는 실행을 비교한다.
 2. gps-outage로 신호 없음→LOST→회복을 재생한다. 열린 gap과 닫힌 gap 모두 연결선이 없어야 한다. 추가 weak 정확도 입력으로 주황 점·점선과 LOST를 구분한다.

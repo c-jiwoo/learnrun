@@ -122,8 +122,8 @@ class FakeFoundationApiTest {
     @Test
     fun `run 영역 revision 충돌·부분 성공·중복 전송을 항목별로 돌려준다`() =
         runTest {
-            val first = RunFixtures.fullIntervalRun(RunFixtures.runId(1))
-            val second = RunFixtures.fullIntervalRun(RunFixtures.runId(2))
+            val first = RunFixtures.fullRun(RunFixtures.runId(1))
+            val second = RunFixtures.fullRun(RunFixtures.runId(2))
             api.rejectRuns(second.id.value)
             val startFirst = first.toMutationDto(RunSection.START, mutationId(), 0)
 

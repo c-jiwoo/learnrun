@@ -51,7 +51,6 @@ import com.learnrun.core.domain.report.slot.AiFeedbackSlot
 import com.learnrun.core.domain.report.slot.AiFeedbackSource
 import com.learnrun.core.domain.report.slot.AiFeedbackState
 import com.learnrun.core.domain.report.slot.FatigueSectionSource
-import com.learnrun.core.domain.report.slot.IntervalSectionMapper
 import com.learnrun.core.domain.report.slot.XpBadge
 import com.learnrun.core.domain.report.slot.XpSource
 import com.learnrun.core.fixtures.fake.FixedClock
@@ -61,20 +60,16 @@ import com.learnrun.core.fixtures.fake.InMemoryRunRepository
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.fixtures.fatigue.FatigueScenarios
 import com.learnrun.core.fixtures.fatigue.RunBackedFatigueEvaluationRepository
-import com.learnrun.core.fixtures.interval.IntervalSamples
 import com.learnrun.core.fixtures.report.FakeElevationRepository
 import com.learnrun.feature.fatigue.FatigueContextLoader
 import com.learnrun.feature.fatigue.FatigueFinalizerImpl
 import com.learnrun.feature.feedback.FeedbackAiSource
-import com.learnrun.feature.interval.result.IntervalResultSection
-import com.learnrun.feature.interval.result.IntervalResultSectionTestTags
 import com.learnrun.feature.report.ResultBlock
 import com.learnrun.feature.report.ResultScreen
 import com.learnrun.feature.report.ResultTestTags
 import com.learnrun.feature.report.ResultUiState
 import com.learnrun.feature.report.ResultUiStateFactory
 import com.learnrun.feature.report.di.ResultScreenModule
-import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.sections.ResultSectionTestTags
 import com.learnrun.feature.report.usecase.FinalizeOutcome
 import com.learnrun.feature.report.usecase.FinalizeRunResultUseCase
@@ -106,7 +101,6 @@ import java.util.UUID
  * feature 모듈끼리는 서로 참조할 수 없어(루트 build.gradle.kts 검사) 모두를 의존하는 app 모듈 테스트에 둔다.
  *
  * - 008 `FatigueFinalizerImpl`(+ `FatigueContextLoader`): 실제 구현. 저장은 core:data 구현과 같은 방식의 fixture 저장소로 한다.
- * - 007 저장값 → `IntervalSectionMapper` → 007 `IntervalResultSection`: 실제 구현.
  * - FATIGUE·AI_FEEDBACK·XP 자리: 앱과 같은 바인딩(009 `ResultScreenModule`의 008 `FatigueSectionMapper`·012 `XpRepositoryXpSource`,
  *   010 `FeedbackModule`의 `FeedbackAiSource`)에 010 `DefaultFeedbackRepository`·012 `DefaultXpRepository`를 in-memory Room으로 붙인다.
  */
@@ -221,7 +215,7 @@ class ReportSlotsIntegrationTest {
             val (fatigue, evaluations) = realFatigue(h)
             val finalize = useCase(h, fatigue)
 
-            val outcome = finalize(run.id, ReportEntry.FINISH)
+            val outcome = finalize(run.id)
 
             assertTrue("$outcome", outcome is FinalizeOutcome.Finalized)
             // GAP 확정 → 008 마감 → report → 004 순서이고 마감(008 저장)은 한 번이다.
@@ -243,40 +237,10 @@ class ReportSlotsIntegrationTest {
 
             // 다시 열면 종료 처리를 하지 않아 008 마감도 다시 부르지 않는다.
             calls.clear()
-            assertEquals(FinalizeOutcome.AlreadyFinalized, finalize(run.id, ReportEntry.FINISH))
+            assertEquals(FinalizeOutcome.AlreadyFinalized, finalize(run.id))
             assertEquals(emptyList<String>(), calls)
             assertEquals(1, evaluations.saveCount)
         }
-
-    @Test
-    fun `인터벌 기록은 007이 저장한 값으로 판정 줄과 INTERVAL 자리를 채우고 007 화면이 그대로 그린다`() {
-        val record = IntervalSamples.completed()
-        val clock = FixedClock(record.endedAt!!.plusSeconds(60), IntervalSamples.ZONE)
-        val h = harness(record.userId, clock, IntervalSamples.DEFAULT_SEED)
-        val saved =
-            runBlocking {
-                assertEquals(DomainResult.Success(Unit), h.runs.restore(record.unfinalized()))
-                val (fatigue, _) = realFatigue(h)
-                val outcome = useCase(h, fatigue)(record.id, ReportEntry.FINISH)
-                assertTrue("$outcome", outcome is FinalizeOutcome.Finalized)
-                stored(h, record.id)
-            }
-        val summary = saved.tracking.intervalSummary!!
-
-        // 판정 줄은 007 빠른 구간 평균 달성률과 통과 여부를 그대로 쓴다(다시 계산하지 않는다).
-        assertEquals(summary.passed, saved.report!!.passed)
-        val model = IntervalSectionMapper.map(saved)!!
-        assertEquals(summary.fastAverageRatio, model.fastAverageAchievement)
-        assertEquals(summary.passed, model.passed)
-        assertEquals(saved.tracking.intervals, model.intervals)
-        // 008 마감도 인터벌 기록에 한 번 돌았다.
-        assertNotNull(saved.tracking.fatigueEvaluation)
-
-        // 앱이 결과 화면 INTERVAL 자리에 넘기는 007 화면(MainActivity ResultScreenSlots)이 모델 값을 그린다.
-        compose.setContent { LearnRunTheme(darkTheme = false) { IntervalResultSection(model.intervals, model.summary) } }
-        compose.onNodeWithTag(IntervalResultSectionTestTags.SECTION).assertIsDisplayed()
-        model.segments.forEach { bar -> compose.onNodeWithTag(IntervalResultSectionTestTags.bar(bar.index)).assertExists() }
-    }
 
     @Test
     fun `피로 AI XP 자리는 앱 바인딩의 008 010 012 실제 구현이 저장값으로 채우고 결과 화면이 그린다`() {
@@ -285,7 +249,7 @@ class ReportSlotsIntegrationTest {
             runBlocking {
                 val (h, run) = fatigueRun()
                 val (fatigue, _) = realFatigue(h)
-                val outcome = useCase(h, fatigue)(run.id, ReportEntry.FINISH)
+                val outcome = useCase(h, fatigue)(run.id)
                 assertTrue("$outcome", outcome is FinalizeOutcome.Finalized)
                 h to stored(h, run.id)
             }
@@ -334,7 +298,6 @@ class ReportSlotsIntegrationTest {
                     record = saved,
                     detail = null,
                     held = false,
-                    entry = ReportEntry.FINISH,
                     answer = null,
                     fatigue = fatigueSource.section(saved),
                     aiFeedback = ai,

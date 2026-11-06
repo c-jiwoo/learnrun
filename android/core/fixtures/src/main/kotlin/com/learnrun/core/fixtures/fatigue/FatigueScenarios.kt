@@ -11,8 +11,6 @@ import com.learnrun.core.domain.model.run.CadenceSource
 import com.learnrun.core.domain.model.run.CheckIn
 import com.learnrun.core.domain.model.run.HeartRateSample
 import com.learnrun.core.domain.model.run.HeartRateSource
-import com.learnrun.core.domain.model.run.Interval
-import com.learnrun.core.domain.model.run.IntervalKind
 import com.learnrun.core.domain.model.run.Pause
 import com.learnrun.core.domain.model.run.PauseKind
 import com.learnrun.core.domain.model.run.RoutePoint
@@ -59,7 +57,6 @@ data class FatiguePhase(
 )
 
 enum class FatigueGapKind {
-    AUTO_PAUSE,
     MANUAL_PAUSE,
     STOPPED,
     APP_GAP,
@@ -102,20 +99,6 @@ class FatigueRunBuilder internal constructor() {
         heartRateBpm: Int? = null,
     ) {
         phases += FatiguePhase((minutes * MINUTE_MS).toLong(), paceSecPerKm, cadenceSpm, heartRateBpm)
-    }
-
-    // 인터벌 구간(종류, 이동 시간 시작, 길이). [segment]로 더한다.
-    private val plannedSegments = mutableListOf<Triple<IntervalKind, Long, Long>>()
-
-    /** 인터벌 구간 하나. 같은 길이의 [phase]도 함께 더한다. */
-    fun segment(
-        kind: IntervalKind,
-        minutes: Double,
-        paceSecPerKm: Double,
-        cadenceSpm: Double? = null,
-    ) {
-        plannedSegments += Triple(kind, phases.sumOf { it.durationMs }, (minutes * MINUTE_MS).toLong())
-        phase(minutes, paceSecPerKm, cadenceSpm)
     }
 
     fun gap(
@@ -171,20 +154,10 @@ class FatigueRunBuilder internal constructor() {
         val endedAt = timeline.wall(totalMovingMs)
         val pauses =
             gaps
-                .filter { it.kind == FatigueGapKind.AUTO_PAUSE || it.kind == FatigueGapKind.MANUAL_PAUSE }
+                .filter { it.kind == FatigueGapKind.MANUAL_PAUSE }
                 .map {
                     val start = timeline.gapStart(it)
-                    Pause(
-                        start,
-                        start.plusMillis(it.durationMs),
-                        if (it.kind ==
-                            FatigueGapKind.AUTO_PAUSE
-                        ) {
-                            PauseKind.AUTO
-                        } else {
-                            PauseKind.MANUAL
-                        },
-                    )
+                    Pause(start, start.plusMillis(it.durationMs), PauseKind.MANUAL)
                 }
         val segments =
             buildList {
@@ -239,37 +212,12 @@ class FatigueRunBuilder internal constructor() {
                     heartRateSamples = heartRateSamples.takeIf { it.isNotEmpty() },
                     fatigueSignals = emptyList(),
                     voiceLogs = emptyList(),
-                    intervals = intervalsOf(timeline),
                     segments = segments,
                     cadenceValid = cadenceSource != null,
-                    intervalSummary = null,
                     fatigueEvaluation = null,
                 ),
         )
     }
-
-    private fun intervalsOf(timeline: Timeline): List<Interval>? =
-        plannedSegments
-            .mapIndexed { index, (kind, start, duration) ->
-                Interval(
-                    index = index,
-                    kind = kind,
-                    plannedMs = duration,
-                    targetPace = null,
-                    targetHeartRateMin = null,
-                    targetHeartRateMax = null,
-                    adjusted = false,
-                    originalTargetPace = null,
-                    startedAt = timeline.wall(start),
-                    endedAt = timeline.wall(start + duration),
-                    movingMs = duration,
-                    averagePaceSecPerKm = null,
-                    inRangeTimeRatio = null,
-                    inHeartRateRangeRatio = null,
-                    excluded = false,
-                    excludedReason = null,
-                )
-            }.takeIf { it.isNotEmpty() }
 
     private fun phaseAt(movingMs: Long): FatiguePhase {
         var end = 0L
@@ -390,7 +338,7 @@ object FatigueScenarios {
 
     /**
      * [run]보다 [hoursBefore]시간 앞에 끝난 기록. 민감 기준(직전 체감 강도·직전 스테이지 통과) 표본에 쓴다.
-     * [kind]는 MAINTENANCE 또는 INTERVAL만 받는다.
+     * [kind]는 MAINTENANCE만 받는다.
      */
     fun earlierRun(
         run: RunRecord,
@@ -400,7 +348,7 @@ object FatigueScenarios {
         perceivedExertion: Int?,
         passed: Boolean?,
     ): RunRecord {
-        require(kind == RunKind.MAINTENANCE || kind == RunKind.INTERVAL) { "kind는 MAINTENANCE·INTERVAL만" }
+        require(kind == RunKind.MAINTENANCE) { "kind는 MAINTENANCE만" }
         val shift = Duration.ofHours(hoursBefore)
         val report = requireNotNull(run.report) { "기본 기록에 report가 있어야 한다" }
         val startedAt = run.startedAt.minus(shift)
@@ -424,7 +372,6 @@ object FatigueScenarios {
                     passed = passed,
                     calories = report.calories?.copy(runId = id),
                     targetDistanceMeasurement = report.targetDistanceMeasurement?.copy(runId = id),
-                    inRangeTimeRatio = if (kind == RunKind.INTERVAL) null else report.inRangeTimeRatio,
                 ),
         )
     }
@@ -463,14 +410,14 @@ object FatigueScenarios {
             phase(minutes = 9.0, paceSecPerKm = BASE_PACE, cadenceSpm = BASE_CADENCE)
         }
 
-    /** 12분에 30초 자동 일시정지. 신호 0개(US1-3). */
-    fun autoPause30s(): FatigueScenario =
-        build("AUTO_PAUSE_30S") {
+    /** 12분에 30초 일시정지. 신호 0개(US1-3). */
+    fun pause30s(): FatigueScenario =
+        build("PAUSE_30S") {
             phase(minutes = 20.0, paceSecPerKm = BASE_PACE, cadenceSpm = BASE_CADENCE)
-            gap(atMinutes = 12.0, seconds = 30, kind = FatigueGapKind.AUTO_PAUSE)
+            gap(atMinutes = 12.0, seconds = 30, kind = FatigueGapKind.MANUAL_PAUSE)
         }
 
-    /** 자동 일시정지 끔, 14분에 40초 멈춤(STOPPED_EXCLUDED). 신호 0개(FR-002). */
+    /** 14분에 40초 멈춤(STOPPED_EXCLUDED). 신호 0개(FR-002). */
     fun stopped40s(): FatigueScenario =
         build("STOPPED_40S") {
             phase(minutes = 20.0, paceSecPerKm = BASE_PACE, cadenceSpm = BASE_CADENCE)
@@ -527,52 +474,5 @@ object FatigueScenarios {
     fun short9Min(): FatigueScenario =
         build("SHORT_9MIN") {
             phase(minutes = 9.0, paceSecPerKm = BASE_PACE, cadenceSpm = BASE_CADENCE)
-        }
-
-    /**
-     * 구간이 긴 인터벌(FAST 4분 300초/km, RECOVERY 4분 420초/km 세 번). [slowLastRecovery]면 마지막 회복 구간만
-     * 페이스 +12%·케이던스 -6%로 지친다. 종류가 다른 구간끼리는 비교하지 않는다(FR-011).
-     */
-    fun longInterval(slowLastRecovery: Boolean = false): FatigueScenario =
-        build("LONG_INTERVAL") {
-            baseScenario = SampleScenario.INTERVAL
-            runKind = RunKind.INTERVAL
-            // 001 INTERVAL은 휴대폰+워치 기록이라 케이던스 출처가 WATCH다.
-            cadenceSource = CadenceSource.WATCH
-            segment(IntervalKind.WARMUP, minutes = 5.0, paceSecPerKm = 400.0, cadenceSpm = 165.0)
-            repeat(3) { round ->
-                segment(IntervalKind.FAST, minutes = 4.0, paceSecPerKm = 300.0, cadenceSpm = 180.0)
-                val tired = slowLastRecovery && round == 2
-                segment(
-                    IntervalKind.RECOVERY,
-                    minutes = 4.0,
-                    paceSecPerKm = if (tired) 470.0 else 420.0,
-                    cadenceSpm = if (tired) 150.0 else 160.0,
-                )
-            }
-            segment(IntervalKind.COOLDOWN, minutes = 5.0, paceSecPerKm = 420.0, cadenceSpm = 160.0)
-        }
-
-    /**
-     * FAST 3분·RECOVERY 3분을 네 번 반복하고 뒤 두 번의 FAST만 지친 인터벌. 3분 구간은 전환 앞뒤 15초를 빼면 판정 창이 1개뿐이라
-     * 구간 하나 안에서 지속 2분을 채울 수 없다. 떨어진 FAST 구간을 이어 붙이지 않으면 신호가 없다.
-     */
-    fun shortRepInterval(): FatigueScenario =
-        build("SHORT_REP_INTERVAL") {
-            baseScenario = SampleScenario.INTERVAL
-            runKind = RunKind.INTERVAL
-            cadenceSource = CadenceSource.WATCH
-            segment(IntervalKind.WARMUP, minutes = 5.0, paceSecPerKm = 400.0, cadenceSpm = 165.0)
-            repeat(4) { round ->
-                val tired = round >= 2
-                segment(
-                    IntervalKind.FAST,
-                    minutes = 3.0,
-                    paceSecPerKm = if (tired) 340.0 else 300.0,
-                    cadenceSpm = if (tired) 165.0 else 180.0,
-                )
-                segment(IntervalKind.RECOVERY, minutes = 3.0, paceSecPerKm = 420.0, cadenceSpm = 160.0)
-            }
-            segment(IntervalKind.COOLDOWN, minutes = 5.0, paceSecPerKm = 420.0, cadenceSpm = 160.0)
         }
 }

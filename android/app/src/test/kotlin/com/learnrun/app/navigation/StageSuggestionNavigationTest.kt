@@ -55,7 +55,7 @@ class StageSuggestionNavigationTest {
         // 출발은 현재 스테이지 섬을 눌러 연 스테이지 시트 안에 있다.
         composeRule.onNodeWithTag("stage_node_current").performClick()
         composeRule.onNodeWithTag("stage_start_run").performClick()
-        composeRule.onNodeWithTag("stage_selection_maintenance").assertIsSelected()
+        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 러닝", substring = true)
         composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("5", substring = true)
         composeRule.onNodeWithTag("stage_lower_suggestion").assertDoesNotExist()
     }
@@ -70,7 +70,7 @@ class StageSuggestionNavigationTest {
         composeRule.runOnIdle { assertEquals(0, marker.calls.size) }
         tab(TopLevelDestination.SETTINGS)
         composeRule.runOnUiThread { navController.navigate(LearnRunRoutes.STAGE_RUN_START) }
-        composeRule.onNodeWithTag("stage_selection_maintenance").assertIsSelected()
+        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 러닝", substring = true)
         composeRule.runOnIdle { assertEquals(0, marker.calls.size) }
 
         // 출발 준비 화면에는 하단 탭이 없어 뒤로 가서 홈 탭을 누른다.

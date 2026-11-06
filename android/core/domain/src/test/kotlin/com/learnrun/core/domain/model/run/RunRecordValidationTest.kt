@@ -72,7 +72,6 @@ class RunRecordValidationTest {
                     weightSource = WeightSource.DEFAULT,
                     aiConsentId = null,
                     trainingConsentId = null,
-                    autoPause = true,
                 ),
             phonePosition = PhonePosition.POCKET,
             checkIn = null,
@@ -273,12 +272,6 @@ class RunRecordValidationTest {
             assertEquals(ValidationCodes.NOT_FINITE, run.copy(report = report(Double.NaN)).validate().validationCode())
             assertEquals("report.splitPaceCv", run.copy(report = report(1.2)).validate().validationField())
         }
-
-        @Test
-        fun `인터벌 전체 inRangeTimeRatio는 null이다`() {
-            val run = maintenanceRun().copy(kind = RunKind.INTERVAL, report = report(null))
-            assertEquals(ValidationCodes.NOT_ALLOWED, run.validate().validationCode())
-        }
     }
 
     @Nested
@@ -351,45 +344,9 @@ class RunRecordValidationTest {
         }
 
         @Test
-        fun `excludedReason은 정해진 코드만 받는다`() {
-            assertEquals(
-                listOf("PAUSED", "SIGNAL_LOST", "STOPPED_EXCLUDED", "APP_GAP", "UNFINISHED"),
-                IntervalExcludedReason.entries.map { it.name },
-            )
-            assertEquals(DomainResult.Success(IntervalExcludedReason.APP_GAP), IntervalExcludedReason.parse("APP_GAP"))
-            assertEquals(ValidationCodes.UNKNOWN_CODE, IntervalExcludedReason.parse("HEADWIND").validationCode())
-        }
-
-        @Test
         fun `진행 중 run은 trackingEndReason이 없다`() {
             val inProgress = assessmentRun().copy(tracking = Tracking.empty().copy(trackingEndReason = TrackingEndReason.USER))
             assertEquals(ValidationCodes.NOT_ALLOWED, inProgress.validate().validationCode())
-        }
-
-        @Test
-        fun `제외되지 않은 인터벌 구간은 excludedReason이 없다`() {
-            val interval =
-                Interval(
-                    index = 0,
-                    kind = IntervalKind.FAST,
-                    plannedMs = 60_000,
-                    targetPace = PaceRange(300.0, 330.0),
-                    targetHeartRateMin = null,
-                    targetHeartRateMax = null,
-                    adjusted = false,
-                    originalTargetPace = null,
-                    startedAt = at(0),
-                    endedAt = at(60),
-                    movingMs = 60_000,
-                    averagePaceSecPerKm = 320.0,
-                    inRangeTimeRatio = 0.9,
-                    inHeartRateRangeRatio = null,
-                    excluded = false,
-                    excludedReason = IntervalExcludedReason.PAUSED,
-                )
-            assertEquals(ValidationCodes.NOT_ALLOWED, interval.validate().validationCode())
-            assertInstanceOf(DomainResult.Success::class.java, interval.copy(excludedReason = null).validate())
-            assertInstanceOf(DomainResult.Success::class.java, interval.copy(excluded = true).validate())
         }
     }
 

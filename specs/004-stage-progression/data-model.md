@@ -69,7 +69,7 @@
 | zoneId | ZoneId | guide를 처음 만들 때의 사용자 시간대(표시용, 경계 계산은 run의 belongingWeek로 함) |
 | weeklyFrequency | Int | 1~7(2026-11-03, 002 FR-014 변경). 그 주 첫 평가 때 profile 값(목표 변경 예약 적용 후)을 고정. 이후 변경 금지 |
 | axis | StageAxis | 그 주 첫 평가 때의 스테이지 축 |
-| slotKinds | List<`MAINTENANCE`/`CHALLENGE`/`INTERVAL`> | 길이 = weeklyFrequency. FR-002·FR-022로 계산해 고정 |
+| slotKinds | List<`MAINTENANCE`/`CHALLENGE`> | 길이 = weeklyFrequency. FR-002로 계산해 고정 |
 | recognizedRunIds | Set<Id> | stageRunRecognized = true이고 belongingWeek = weekStart인 run. 추가만 가능 |
 | completedRuns | Int | `recognizedRunIds.size`. 저장값은 캐시이며 서버가 다시 센다. N을 넘을 수 있다(FR-016) |
 | lowerStageSuggestedAt | Instant? | FR-014 제안을 보여 준 시각. 주당 최대 한 번 |
@@ -97,10 +97,10 @@
 
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
-| kind | `MAINTENANCE` / `CHALLENGE` / `INTERVAL` | CHALLENGE는 최고 스테이지면 선택 불가(FR-010) |
+| kind | `MAINTENANCE` / `CHALLENGE` | CHALLENGE는 최고 스테이지면 선택 불가(FR-010) |
 | stage | `Current` / `Lower(n)` | CHALLENGE는 항상 Current로 정규화. Lower(n)은 `firstStageNumber ≤ n < current`(FR-028) |
 
-INTERVAL을 고른 상태에서 CHALLENGE로 바꾸면 인터벌 선택과 구성 정보를 버린다(FR-023). 기본 선택은 매번 `stage = Current`이며 낮은 스테이지를 이어 쓰지 않는다(FR-029).
+기본 선택은 매번 `stage = Current`이며 낮은 스테이지를 이어 쓰지 않는다(FR-029).
 
 ### ResolvedRunTarget
 
@@ -108,15 +108,14 @@ INTERVAL을 고른 상태에서 CHALLENGE로 바꾸면 인터벌 선택과 구�
 
 | 필드 | 타입 | 001 RunStart 대응 |
 | --- | --- | --- |
-| kind | `MAINTENANCE`/`CHALLENGE`/`INTERVAL` | kind |
+| kind | `MAINTENANCE`/`CHALLENGE` | kind |
 | axis, targetDistanceMeters | Axis, Meters? | axis, targetDistanceMeters |
 | ladderId | Id | ladderId, goalSnapshot.ladderId |
 | currentStageNumber | Int | currentStageNumber |
 | selectedStageNumber | Int | selectedStageNumber(CHALLENGE면 current) |
 | challengeStageNumber, challengeGoal | Int?, Goal? | CHALLENGE만. 현재보다 높고 사다리 최고 스테이지 이하인 대상과 그 스테이지의 기록 유지 목표(2026-11-05, 이전에는 current + 1만) |
-| goal | Goal | goalSnapshot.goal(MAINTENANCE·INTERVAL = 선택 스테이지 유지 목표, CHALLENGE = 도전 목표) |
+| goal | Goal | goalSnapshot.goal(MAINTENANCE = 선택 스테이지 유지 목표, CHALLENGE = 도전 목표) |
 | paceRange | PaceRange | targetPace(CHALLENGE면 대상 스테이지 범위) |
-| intervalStyle | `STANDARD` / `WALK_RUN` / null | INTERVAL만. profile.experience = NEW면 WALK_RUN(FR-024). 구성은 007 |
 
 ## 5. 판정 영역 작성 규칙 (001 §6 Judgement)
 
@@ -143,7 +142,6 @@ INTERVAL을 고른 상태에서 CHALLENGE로 바꾸면 인터벌 선택과 구�
 | 목표 범위 1~120분 / 100m~42.195km / 최저 1초 | FR-010 |
 | 낮은 스테이지 = 현재 사다리 시작 스테이지 이상 current 이하 | FR-028, FR-014 |
 | 도전 대상 ∈ (current, 최고 스테이지], 주간 기본 배치는 current + 1, 최고 스테이지면 없음 | FR-019, FR-020 |
-| 인터벌은 kind = MAINTENANCE 자리에서만, CHALLENGE와 동시 불가 | FR-023 |
 | 측정 run은 guide·승급에서 제외 | FR-017 |
 | 승급 조건: CHALLENGE + 완료 + report.passed + 같은 사다리 + 대상 > current | FR-011, FR-012, FR-021, FR-031 |
 | 교체 뒤 늦게 온 이전 사다리 기록도 `Tracking.completed`는 그대로 둔다 | FR-016 |

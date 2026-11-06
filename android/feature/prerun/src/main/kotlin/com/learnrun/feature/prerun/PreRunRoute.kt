@@ -10,7 +10,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.learnrun.core.designsystem.component.LearnRunAlertDialog
 import com.learnrun.core.domain.assessment.model.AssessmentPlan
-import com.learnrun.core.domain.interval.IntervalPlan
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.prerun.PreRunPhrases
 import com.learnrun.core.domain.prerun.model.PermissionCardKind
@@ -43,12 +42,10 @@ object PreRunRoute {
 /**
  * 다른 feature 화면 조각을 받는 자리(prerun-handoff §6). feature/prerun은 다른 feature 모듈을 참조하지 않고 app 모듈이 채운다.
  * - [selectionPanel]: 004 `RunSelectionPanel`. 스테이지 모드
- * - [intervalSection]: 007 `IntervalPlanSection`. 선택 종류가 INTERVAL일 때 오늘의 달리기 카드 안에 들어가므로 카드 틀 없이 그린다
  * - [assessmentGuide]: 003 `FirstAssessmentGuideCard`. 측정 모드, 화면 맨 위
  */
 data class PreRunSlots(
     val selectionPanel: @Composable (plan: TodayRunPlan, selection: RunSelection, onSelectionChange: (RunSelection) -> Unit) -> Unit,
-    val intervalSection: @Composable (plan: IntervalPlan) -> Unit,
     val assessmentGuide: @Composable (plan: AssessmentPlan) -> Unit,
     // 017 US5 출발 전 지도. app이 지금 위치를 카카오맵(못 쓰면 지도 배경 없는 화면)에 그린다. null이면 가상 격자 지도다.
     val map: PreRunMapSlot? = null,
@@ -76,7 +73,6 @@ fun PreRunDestination(
     val checkInAdvance by viewModel.checkInAdvance.collectAsStateWithLifecycle()
     val gpsJumpNotice by viewModel.gpsJumpNotice.collectAsStateWithLifecycle()
     val watchSent by viewModel.watchSent.collectAsStateWithLifecycle()
-    val autoPauseEnabled by viewModel.autoPauseEnabled.collectAsStateWithLifecycle()
     val mapLocation by viewModel.mapLocation.collectAsStateWithLifecycle()
     PreRunScreen(
         state = state,
@@ -95,10 +91,8 @@ fun PreRunDestination(
         onToggleRunMode = viewModel::toggleRunMode,
         onRunMode = viewModel::onRunMode,
         onPhonePosition = viewModel::onPhonePosition,
-        onAutoPause = viewModel::onAutoPause,
         onWatchSettings = onWatchSettings,
         watchSent = watchSent,
-        autoPauseEnabled = autoPauseEnabled,
         mapLocation = mapLocation,
         onHome = onHome,
     )

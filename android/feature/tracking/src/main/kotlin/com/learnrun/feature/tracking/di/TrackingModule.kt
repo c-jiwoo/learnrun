@@ -61,7 +61,7 @@ annotation class TrackingScope
 
 /**
  * 006 Hilt 바인딩(T021). RunPolicy는 `@IntoMap @StringKey(RunPolicyKey.X.name)`로 등록한다.
- * Dagger map key를 core:domain(순수 Kotlin)에 둘 수 없어 enum 대신 이름 문자열을 key로 쓴다. 003은 "ASSESSMENT", 007은 "INTERVAL".
+ * Dagger map key를 core:domain(순수 Kotlin)에 둘 수 없어 enum 대신 이름 문자열을 key로 쓴다. 003은 "ASSESSMENT".
  */
 @Module
 @InstallIn(SingletonComponent::class)

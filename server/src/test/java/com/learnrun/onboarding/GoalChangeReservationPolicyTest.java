@@ -162,7 +162,7 @@ class GoalChangeReservationPolicyTest extends EmbeddedPostgresSpringTest {
   @Test
   @DisplayName("스테이지가 있어도 예약 대상이 아닌 필드는 바로 바뀐다")
   void acceptsOtherFieldsWithStage() {
-    MvcResult result = patchProfile(Map.of("autoPause", false));
+    MvcResult result = patchProfile(Map.of("friendNotificationPublic", true));
 
     assertEquals(200, result.getResponse().getStatus(), body(result));
   }

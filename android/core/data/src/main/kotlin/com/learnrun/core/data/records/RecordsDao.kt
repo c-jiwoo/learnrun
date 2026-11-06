@@ -44,8 +44,7 @@ internal const val RECORD_LIST_QUERY = """
         m.perceived_exertion AS measurement_perceived_exertion,
         (SELECT lr.choice FROM ladder_reservations lr
          WHERE lr.measurement_id = m.id AND lr.user_id = r.user_id
-         ORDER BY lr.selected_at DESC, lr.id DESC LIMIT 1) AS ladder_choice,
-        (SELECT s.passed FROM run_interval_summaries s WHERE s.run_id = r.id) AS interval_passed
+         ORDER BY lr.selected_at DESC, lr.id DESC LIMIT 1) AS ladder_choice
     FROM completed_records r
     LEFT JOIN measurement_results m ON m.run_id = r.id AND m.user_id = r.user_id
     WHERE r.user_id = :userId
@@ -59,7 +58,6 @@ data class RecordListRow(
     @ColumnInfo(name = "measurement_invalid_reason") val measurementInvalidReason: String?,
     @ColumnInfo(name = "ladder_choice") val ladderChoice: LadderChoice?,
     @ColumnInfo(name = "measurement_perceived_exertion") val measurementPerceivedExertion: Int?,
-    @ColumnInfo(name = "interval_passed") val intervalPassed: Boolean?,
 ) {
     fun assessment(): RecordAssessment? =
         if (run.kind == RunKind.ASSESSMENT && measurementType != null && measurementValid != null) {
@@ -84,7 +82,6 @@ data class RecordListRow(
                 judgementStatus = run.judgement.status,
                 reportPresent = run.report.ruleVersion != null,
                 reportPassed = run.report.passed,
-                intervalPassed = intervalPassed,
             ),
         )
 }

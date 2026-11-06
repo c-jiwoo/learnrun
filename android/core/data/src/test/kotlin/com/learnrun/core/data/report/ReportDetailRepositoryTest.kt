@@ -63,12 +63,12 @@ class ReportDetailRepositoryTest {
                 goal_snapshot_ladder_id, goal_snapshot_stage_number, goal_snapshot_goal_axis, goal_snapshot_goal_duration_ms,
                 start_axis, start_ladder_id, start_current_stage_number, start_selected_stage_number, start_zone_id,
                 start_local_date, start_belonging_week, start_weight_kg, start_weight_source, ended_at, elapsed_ms, moving_ms,
-                distance_meters, heart_rate_collected, intervals_present, completed, judgement_status, promotion_applied,
+                distance_meters, heart_rate_collected, completed, judgement_status, promotion_applied,
                 contract_version, start_local_revision, tracking_local_revision, report_local_revision, judgement_local_revision)
             VALUES ('$id', '${account.userId}', 'MAINTENANCE', 'PHONE', 1792368000000, 'PENDING', '[]', 'STAGE',
                 'ladder', 5, 'DURATION', 1200000, 'DURATION', 'ladder', 5, 5, 'Asia/Seoul',
                 '2026-10-20', '2026-10-19', 65, 'DEFAULT', 1792369200000, 1200000, 1200000,
-                3200, 0, 0, 1, 'NOT_APPLICABLE', 0, '1.1.0', 1, 2, 0, 1)
+                3200, 0, 1, 'NOT_APPLICABLE', 0, '1.1.0', 1, 2, 0, 1)
             """.trimIndent(),
         )
     }

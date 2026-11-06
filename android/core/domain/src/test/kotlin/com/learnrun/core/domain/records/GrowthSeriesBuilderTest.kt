@@ -45,9 +45,8 @@ class GrowthSeriesBuilderTest {
         assertTrue(series.points.first().isLatestValid)
     }
 
-    @Test fun `WEEK_4_OF_3 excludes real maintenance and interval records from growth`() {
+    @Test fun `WEEK_4_OF_3 excludes real maintenance records from growth`() {
         val bundle = RecordsScenarios.generate(RecordsScenario.WEEK_4_OF_3).foundation
-        assertTrue(bundle.runs.any { it.kind == RunKind.INTERVAL })
         assertTrue(bundle.runs.any { it.kind == RunKind.MAINTENANCE })
         val result = builder.build(bundle.runs, bundle.measurements, bundle.stageState, emptyList())
         val allowed =
