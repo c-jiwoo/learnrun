@@ -26,8 +26,10 @@ import com.learnrun.core.domain.stage.TodayRunPlanReadException
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.WeeklyPlanner
 import com.learnrun.core.domain.stage.model.ChallengeAvailability
+import com.learnrun.core.domain.stage.model.JourneySummary
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.RunSlotKind
+import com.learnrun.core.domain.stage.model.StageLadder
 import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.core.domain.stage.model.StageSelection
 import com.learnrun.core.domain.stage.model.TodayRunPlan
@@ -79,6 +81,7 @@ class ObserveTodayRunPlan
                         db.invalidationTracker
                             .createFlow(
                                 "user_profiles",
+                                "journeys",
                                 "stage_states",
                                 "stage_ladders",
                                 "weekly_run_guides",
@@ -220,6 +223,7 @@ class ObserveTodayRunPlan
                 axis = prepared.axis,
                 currentStageNumber = prepared.currentStageNumber,
                 ladderId = prepared.ladderId,
+                journey = db.journeySummary(ladder),
                 weekStart = guide.weekStart,
                 weeklyFrequency = guide.weeklyFrequency,
                 completedRuns = guide.completedRuns,
@@ -256,6 +260,25 @@ private fun UserProfile.hasStageInputs(year: Int): Boolean =
     experience != null && axis != null &&
         weeklyFrequency?.let { it in UserProfile.WEEKLY_FREQUENCY } == true &&
         validate(year).isSuccess
+
+/**
+ * 저장된 001 `Journey`와 같은 여정 사다리로 홈 여정 요약을 만든다(FR-004). 여정 번호·여정 목표·중간 목표 여부는 사다리에만 있다.
+ * stage-1.x 사다리이거나 여정 행이 아직 없거나 다른 사다리를 가리키면 null이다.
+ */
+private suspend fun LearnRunDatabase.journeySummary(ladder: StageLadder): JourneySummary? {
+    val journeyId = ladder.journeyId ?: return null
+    val journey = journeyDao().getJourney(journeyId.toString())?.toDomain() ?: return null
+    if (journey.ladderId != ladder.id || journey.userId != ladder.userId) return null
+    return JourneySummary(
+        journeyId = journey.id,
+        journeyIndex = ladder.journeyIndex ?: return null,
+        kind = journey.kind,
+        fixedGoal = journey.fixedGoal,
+        journeyGoal = ladder.journeyGoal ?: return null,
+        intermediateGoal = ladder.intermediateGoal ?: return null,
+        stageCount = journey.stageCount,
+    )
+}
 
 private fun LearnRunDatabase.hasValidMeasurement(userId: String): Boolean =
     query("SELECT 1 FROM measurement_results WHERE user_id = ? AND valid = 1 LIMIT 1", arrayOf(userId)).use { it.moveToFirst() }

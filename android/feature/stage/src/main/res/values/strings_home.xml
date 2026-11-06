@@ -44,7 +44,7 @@
     <string name="stage_home_card_week_done_flags">깃발 %1$d개 모았어요</string>
     <string name="stage_home_card_zone_cap">스테이지 %1$d~%2$d · %3$s</string>
     <string name="stage_home_card_zone_title">새 지형 %1$s에 들어왔어요</string>
-    <string name="stage_home_card_zone_body">%1$s 섬 %2$d개를 지나면 %3$s. 스테이지마다 %4$s씩 %5$s.</string>
+    <string name="stage_home_card_zone_body">%1$s 섬 %2$d개를 지나면 %3$s. 다음 스테이지는 %4$s %5$s.</string>
     <string name="stage_home_card_zone_grow">늘어요</string>
     <string name="stage_home_card_zone_shrink">줄어요</string>
     <string name="stage_home_card_zone_passed">%1$s 지나옴</string>

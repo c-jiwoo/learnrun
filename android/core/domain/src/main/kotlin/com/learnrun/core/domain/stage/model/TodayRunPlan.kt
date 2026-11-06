@@ -4,6 +4,7 @@ import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
+import com.learnrun.core.domain.model.stage.JourneyKind
 import java.time.LocalDate
 
 enum class StageReadiness {
@@ -34,6 +35,21 @@ sealed interface ChallengeAvailability {
 }
 
 /**
+ * 홈의 "○번째 여정 · 늘리기 30분 · 3/17단계" 표시용 여정 요약(stage-interfaces §2, FR-004).
+ * [journeyId]·[kind]·[fixedGoal]·[stageCount]는 001 `Journey`, [journeyIndex]·[journeyGoal]·[intermediateGoal]은 같은 여정의 사다리 값이다.
+ * [journeyGoal]은 마지막 단계 목표이고 [intermediateGoal]이면 사용자가 고른 중간 목표다.
+ */
+data class JourneySummary(
+    val journeyId: Id,
+    val journeyIndex: Int,
+    val kind: JourneyKind,
+    val fixedGoal: Goal,
+    val journeyGoal: Goal,
+    val intermediateGoal: Boolean,
+    val stageCount: Int,
+)
+
+/**
  * 004 stage-interfaces §2의 화면 상태. 사용자가 고른 RunSelection과 005 draft는 저장하지 않는다.
  * READY가 아니면 단계·주간 안내·선택·도전 필드는 null이다.
  * READY의 defaultSelection은 항상 Current이며 selectableStages는 현재 사다리 첫 단계..현재 단계다.
@@ -45,6 +61,8 @@ data class TodayRunPlan(
     val axis: Axis? = null,
     val currentStageNumber: Int? = null,
     val ladderId: Id? = null,
+    // 현재 여정. stage-1.x 사다리이거나 저장된 여정이 없으면 null이다.
+    val journey: JourneySummary? = null,
     val weekStart: LocalDate? = null,
     val weeklyFrequency: Int? = null,
     val completedRuns: Int? = null,

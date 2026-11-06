@@ -44,7 +44,6 @@ import com.learnrun.core.designsystem.component.LearnRunTextKeyRow
 import com.learnrun.core.designsystem.component.diorama.WeekFlags
 import com.learnrun.core.designsystem.component.diorama.ZoneEmblem
 import com.learnrun.core.designsystem.theme.LearnRunTheme
-import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.feature.stage.R
 import com.learnrun.feature.stage.stageGoalText
@@ -80,7 +79,7 @@ internal fun homeCardKind(plan: TodayRunPlan): HomeCardKind? {
         current == 1 && completed == 0 && plan.lowerStageTargets.isEmpty() -> HomeCardKind.FIRST
         completed >= frequency -> HomeCardKind.WEEK_DONE
         plan.maxReached() -> HomeCardKind.TOP
-        current > 1 && current == zoneFirstStage(zoneOf(current)) -> HomeCardKind.NEW_ZONE
+        current > 1 && current == zoneFirstStage(zoneOf(current)) && plan.nextStageStep() != null -> HomeCardKind.NEW_ZONE
         zoneOf(current) == SUMMIT_ZONE && current < zoneLastStage(SUMMIT_ZONE) -> HomeCardKind.SUMMIT
         else -> null
     }
@@ -156,14 +155,15 @@ internal fun HomeStatusCard(
 
             HomeCardKind.NEW_ZONE -> {
                 val nextZone = zones.all[min(zone + 1, zones.all.lastIndex)].name
-                val axis = requireNotNull(plan.axis)
+                // homeCardKind가 다음 단계가 있을 때만 NEW_ZONE을 고른다.
+                val step = requireNotNull(plan.nextStageStep())
                 stringResource(
                     R.string.stage_home_card_zone_body,
                     zoneName,
                     STAGES_PER_ZONE,
                     nextZone + if (hasFinalConsonant(nextZone)) "이에요" else "예요",
-                    stageGoalText(stepOf(axis)),
-                    stringResource(if (axis == Axis.RECORD) R.string.stage_home_card_zone_shrink else R.string.stage_home_card_zone_grow),
+                    stageGoalText(step.amount),
+                    stringResource(if (step.shrinks) R.string.stage_home_card_zone_shrink else R.string.stage_home_card_zone_grow),
                 )
             }
 
