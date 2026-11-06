@@ -76,6 +76,40 @@ abstract class RunDao {
         now: Instant,
     ): RunAggregate?
 
+    /**
+     * 004 목표 변경 "해 본 고정값"(research §9) 후보. 끝난 기록 중 쉬지 않고 달린 시간이 가장 긴 것이다.
+     * 연속 값을 저장하지 않은 기록은 전체 이동 시간으로 본다.
+     */
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM runs WHERE user_id = :userId AND ended_at IS NOT NULL AND ended_at <= :now
+          AND moving_ms > 0 AND distance_meters > 0
+        ORDER BY COALESCE(max_continuous_moving_ms, moving_ms) DESC, id DESC LIMIT 1
+        """,
+    )
+    abstract suspend fun longestContinuousTime(
+        userId: String,
+        now: Instant,
+    ): RunAggregate?
+
+    /** 같은 후보 중 쉬지 않고 달린 거리가 가장 긴 기록. 연속 거리가 없으면 연속 시간 비율로 나눈 전체 거리다. */
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM runs WHERE user_id = :userId AND ended_at IS NOT NULL AND ended_at <= :now
+          AND moving_ms > 0 AND distance_meters > 0
+        ORDER BY COALESCE(
+          max_continuous_distance_meters,
+          distance_meters * COALESCE(max_continuous_moving_ms, moving_ms) / moving_ms
+        ) DESC, id DESC LIMIT 1
+        """,
+    )
+    abstract suspend fun longestContinuousDistance(
+        userId: String,
+        now: Instant,
+    ): RunAggregate?
+
     /** 종료된 미확정 기록만 id 순서로 훑는다. report 대기 기록이 다음 페이지를 막지 않는다. */
     @Query(
         """

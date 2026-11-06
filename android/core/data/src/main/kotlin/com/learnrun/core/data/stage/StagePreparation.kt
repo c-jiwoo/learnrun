@@ -39,10 +39,7 @@ internal class StagePreparation(
         val decision: StartDecision,
     )
 
-    suspend fun prepare(
-        userId: Id,
-        applyReassessment: Boolean,
-    ): DomainResult<Prepared> {
+    suspend fun prepare(userId: Id): DomainResult<Prepared> {
         val now = clock.now()
         val zone = clock.zoneId()
         val evaluationClock =
@@ -73,15 +70,11 @@ internal class StagePreparation(
                     }
                 }
             }
-        // 현재 state가 가리키는 적용 측정을 우선한다. 미선택 측정은 근거로 쓰지 않는다.
-        val measurements =
-            (listOf(state.assessmentId) + reservations.map { it.measurementId })
-                .distinct()
-                .mapNotNull { db.stageDao().getMeasurement(it.toString())?.toDomain() }
-                .filter { it.userId == userId }
+        // 근거 측정은 현재 state가 가리키는 적용 측정 하나뿐이다. 그 측정 run까지 이 계정에 있어야 하고,
+        // 더 오래된 측정이나 미선택 측정으로 대신하지 않는다(research §9).
         val appliedMeasurement =
-            measurements.firstOrNull { measurement ->
-                measurement.id == state.assessmentId && measurement.valid &&
+            db.stageDao().getMeasurement(state.assessmentId.toString())?.toDomain()?.takeIf { measurement ->
+                measurement.userId == userId && measurement.valid &&
                     measurement.validate() is DomainResult.Success && !measurement.measuredAt.isAfter(now) &&
                     db.runDao().getAggregate(measurement.runId.toString())?.toDomain()?.let {
                         it.userId == userId && it.kind == RunKind.ASSESSMENT && it.endedAt?.isAfter(now) == false
@@ -101,7 +94,18 @@ internal class StagePreparation(
                         ?.toDomain()
                         ?.let { add(it) }
                 }
-            }
+                // 새 고정값을 쉬지 않고 달려 본 적 있는지는 가장 길게 달린 기록 둘로 판단할 수 있다(research §9).
+                db
+                    .runDao()
+                    .longestContinuousTime(owner, now)
+                    ?.toDomain()
+                    ?.let { add(it) }
+                db
+                    .runDao()
+                    .longestContinuousDistance(owner, now)
+                    ?.toDomain()
+                    ?.let { add(it) }
+            }.distinctBy { it.id }
         val week = WeekCalendar.weekOf(now, zone)
         val guide = db.weeklyRunGuideDao().get(owner, week)?.toDomain()
         val cursor = db.stageRuleCursorDao().get(owner)
@@ -110,7 +114,7 @@ internal class StagePreparation(
                 frequency,
                 guide,
                 cursor?.let { StageRuleCursor(userId, it.lastEvaluatedAt, it.lastEvaluatedWeek, it.zoneId) },
-                ReplacementPreparationContext(profile, ladder, changes, runs, measurements, applyReassessment),
+                ReplacementPreparationContext(profile, ladder, changes, runs, listOfNotNull(appliedMeasurement)),
             )
         var decision = engine.prepare(state, reservations, evaluationClock, weekly)
         decision.replacementFailure?.let { return validationFailure("STAGE_PREPARATION_${it.name}") }

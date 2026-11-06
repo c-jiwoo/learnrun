@@ -677,7 +677,7 @@ class PrepareStageStartTest {
         }
 
     @Test
-    fun `측정 준비는 예약을 보존하고 다음 스테이지 준비에서 교체한다`() =
+    fun `측정 준비는 예약을 보존하고 다음 스테이지 준비는 예약을 적용하지 않고 취소로 정리한다`() =
         runTest {
             val sample = seed()
             val reserved =
@@ -707,24 +707,24 @@ class PrepareStageStartTest {
             )
             for (mode in listOf(RunMode.PHONE, RunMode.WATCH)) {
                 val prepared = stages().prepareStart(request().copy(mode = mode)).getOrNull()!!
-                assertNotEquals(sample.stageState!!.ladderId, prepared.ladderId)
+                // 재측정 교체 예약은 출발 때 적용하지 않는다(FR-032 삭제). 지금 사다리 그대로 출발한다.
+                assertEquals(sample.stageState!!.ladderId, prepared.ladderId)
             }
             assertTrue(stages().prepareStart(request().copy(kind = RunKind.ASSESSMENT, selection = null)) is DomainResult.Success)
             assertEquals(
-                LadderReservationStatus.APPLIED,
+                LadderReservationStatus.CANCELLED,
                 account.db
                     .stageDao()
                     .getReservation(reserved.id.toString())!!
                     .toDomain()
                     .status,
             )
-            assertEquals(
-                1,
+            assertTrue(
                 account.db
                     .stageDao()
                     .observeHistory(account.userId.toString())
                     .first()
-                    .size,
+                    .isEmpty(),
             )
         }
 

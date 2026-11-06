@@ -226,10 +226,13 @@ class StageRepositoryImpl(
                         belongingWeek = RunCalendar.belongingWeekOf(date),
                         preparedGoalSnapshot = null,
                     )
-                // 측정은 스테이지·선택·예약에 의존하지 않으며 주간 평가로 교체를 적용하지 않는다.
+                // 측정은 스테이지·선택·예약에 의존하지 않으며 주간 평가나 목표 변경 여정을 적용하지 않는다.
                 if (request.kind == RunKind.ASSESSMENT) {
                     return@transact snapshot
                         .copy(
+                            journeyId = null,
+                            journeyKind = null,
+                            stageRuleVersion = null,
                             ladderId = null,
                             currentStageNumber = null,
                             selectedStageNumber = null,
@@ -248,7 +251,7 @@ class StageRepositoryImpl(
                                 engine,
                                 evaluationClock,
                                 stageOutbox,
-                            ).prepare(userId, applyReassessment = true)
+                            ).prepare(userId)
                     ) {
                         is DomainResult.Failure -> return@transact result
                         is DomainResult.Success -> result.value
@@ -268,6 +271,10 @@ class StageRepositoryImpl(
                             axis = target.axis,
                             targetDistanceMeters = target.targetDistanceMeters,
                             ladderId = target.ladderId,
+                            // 001 1.6.0 RunStart 여정. 목표 변경 여정을 적용한 뒤의 현재 여정이다(stage-1.x 상태면 둘 다 null).
+                            journeyId = prepared.journeyId,
+                            journeyKind = prepared.journeyKind,
+                            stageRuleVersion = if (prepared.journeyId != null) ladder.ruleVersion else snapshot.stageRuleVersion,
                             currentStageNumber = target.currentStageNumber,
                             selectedStageNumber = target.selectedStageNumber,
                             challengeStageNumber = target.challengeStageNumber,

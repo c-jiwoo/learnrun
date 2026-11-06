@@ -7,7 +7,6 @@ import com.learnrun.core.data.db.mapper.toEntity
 import com.learnrun.core.data.repository.RepositoryFixtures
 import com.learnrun.core.data.repository.StageRepositoryImpl
 import com.learnrun.core.data.repository.TestAccount
-import com.learnrun.core.data.stage.room.toEntity
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
@@ -18,11 +17,15 @@ import com.learnrun.core.domain.model.GoalChangeReservation
 import com.learnrun.core.domain.model.GoalChangeStatus
 import com.learnrun.core.domain.model.GoalChangeValue
 import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.run.RunStartSnapshot
+import com.learnrun.core.domain.model.stage.JourneyEndReason
 import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
+import com.learnrun.core.domain.stage.model.LadderSource
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.RunSlotKind
+import com.learnrun.core.domain.stage.model.StageLadder
 import com.learnrun.core.domain.stage.model.StageSelection
 import com.learnrun.core.fixtures.SampleBundle
 import com.learnrun.core.fixtures.SampleRunGenerator
@@ -33,6 +36,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -43,6 +47,10 @@ import org.robolectric.annotation.Config
 import java.time.Duration
 import java.time.Instant
 
+/**
+ * T133: 스테이지 출발 준비(`prepareStart`)는 목표 변경 여정 적용과 선택 재해석만 한다(FR-003·042, research §8·§9).
+ * 재측정 교체 예약을 출발 때 적용하던 흐름은 없앴고, 근거 기록·적용 측정 규칙과 롤백을 실제 Room으로 확인한다.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class StageReplacementStartTest {
@@ -69,13 +77,7 @@ class StageReplacementStartTest {
 
     private suspend fun seed(scenario: SampleScenario = SampleScenario.STAGE_SECOND_RUN_CHALLENGE_PASS): SampleBundle {
         val sample = SampleRunGenerator.generate(scenario, 72, clock, account.userId)
-        account.db.userProfileDao().upsert(sample.profile.toEntity(7, clock.now().minusSeconds(100)))
-        account.db.stageDao().upsertMeasurements(sample.measurements.map { it.toEntity() })
-        account.db.stageDao().upsertReservations(sample.ladderReservations.map { it.toEntity() })
-        sample.runs.forEach { account.db.runDao().upsertAggregate(it.toAggregate()) }
-        sample.stageLadders.forEach { account.db.stageLadderDao().insert(it.toEntity()) }
-        sample.weeklyRunGuides.forEach { account.db.weeklyRunGuideDao().merge(it.toEntity()) }
-        account.db.stageDao().upsertStage(sample.stageState!!.toEntity())
+        account.seedJourneySample(sample, profileRevision = 7, profileUpdatedAt = clock.now().minusSeconds(100))
         return sample
     }
 
@@ -96,8 +98,53 @@ class StageReplacementStartTest {
             it.getOrNull()!!
         }
 
+    private suspend fun ladderOf(snapshot: RunStartSnapshot): StageLadder =
+        account.db
+            .stageLadderDao()
+            .get(snapshot.ladderId.toString())!!
+            .toDomain()
+
+    private suspend fun history() =
+        account.db
+            .stageDao()
+            .observeHistory(owner)
+            .first()
+            .map { it.toDomain() }
+
+    /** 새 여정 1단계 기록 유지 목표로 출발하고 snapshot이 새 여정과 그 종류를 가리킨다. */
+    private suspend fun assertNewJourneySnapshot(
+        snapshot: RunStartSnapshot,
+        sample: SampleBundle,
+    ): StageLadder {
+        val ladder = ladderOf(snapshot)
+        assertNotEquals(sample.stageState!!.ladderId, ladder.id)
+        assertEquals(LadderSource.GOAL_CHANGE, ladder.source)
+        assertEquals(1, snapshot.currentStageNumber)
+        assertEquals(1, snapshot.selectedStageNumber)
+        assertEquals(ladder.firstStageGoal, snapshot.preparedGoalSnapshot!!.goal)
+        assertEquals(ladder.journeyId, snapshot.journeyId)
+        assertEquals(ladder.kind, snapshot.journeyKind)
+        assertEquals(ladder.ruleVersion, snapshot.stageRuleVersion)
+        return ladder
+    }
+
     @Test
-    fun `만기 AXIS GOAL 예약은 하나의 목표 변경으로 적용하고 다음 호출에서도 기존 근거를 복원한다`() =
+    fun `프로필이 그대로면 지금 여정의 현재 단계로 출발하고 snapshot에 여정을 채운다`() =
+        runTest {
+            val sample = seed()
+            val state = sample.stageState!!
+            val snapshot = prepared()
+            assertEquals(state.ladderId, snapshot.ladderId)
+            assertEquals(state.currentStageNumber, snapshot.currentStageNumber)
+            assertEquals(state.maintenanceGoal, snapshot.preparedGoalSnapshot!!.goal)
+            assertEquals(state.journeyId, snapshot.journeyId)
+            assertEquals(state.journeyKind, snapshot.journeyKind)
+            assertTrue(history().isEmpty())
+            assertTrue(account.outbox().isEmpty())
+        }
+
+    @Test
+    fun `만기 AXIS GOAL 예약은 하나의 목표 변경 여정으로 적용하고 다음 호출에서 다시 만들지 않는다`() =
         runTest {
             val sample = seed()
             val changedAt = clock.now().minusSeconds(7 * 86_400)
@@ -122,7 +169,10 @@ class StageReplacementStartTest {
             account.db.goalChangeReservationDao().upsertAll(listOf(axis, goal).map { it.toEntity() })
             val snapshot = prepared()
             assertEquals(Axis.DISTANCE, snapshot.axis)
-            assertEquals(sample.stageState!!.currentStageNumber + 1, snapshot.currentStageNumber)
+            val ladder = assertNewJourneySnapshot(snapshot, sample)
+            // 기존 예약으로 만든 목표 변경은 실제 예약 id를 근거로 남긴다.
+            assertEquals(goal.id, ladder.goalChangeReservationId)
+            assertNull(ladder.profileChangeId)
             assertTrue(
                 account.db
                     .goalChangeReservationDao()
@@ -130,174 +180,93 @@ class StageReplacementStartTest {
                     .all { it.status == GoalChangeStatus.APPLIED },
             )
             assertEquals(1, account.outbox().size)
-            val ladder = account.db.stageLadderDao().get(snapshot.ladderId.toString())!!
-            // 이전 저장 형식은 appliedProfileGoal이 없어도 실제 APPLIED 예약으로 근거를 복원한다.
-            account.db.openHelper.writableDatabase.execSQL(
-                "UPDATE stage_ladders SET applied_profile_axis = NULL, applied_profile_target_distance_meters = NULL, " +
-                    "applied_profile_goal_axis = NULL, applied_profile_goal_duration_ms = NULL, " +
-                    "applied_profile_goal_distance_meters = NULL, applied_profile_goal_target_time_ms = NULL " +
-                    "WHERE id = ?",
-                arrayOf(ladder.id),
-            )
-            val before = account.outbox()
+            val after = account.journeyRows()
             assertEquals(snapshot, prepared())
-            assertEquals(before, account.outbox())
+            assertEquals(after, account.journeyRows())
         }
 
     @Test
-    fun `같은 축의 목표 값 변경도 즉시 적용하고 단계 목표를 장기 목표로 오인하지 않는다`() =
+    fun `같은 축의 고정값이나 최종 목표만 바꿔도 새 여정을 만들고 주간 빈도만 바꾸면 그대로 둔다`() =
         runTest {
             val sample = seed()
+            val profile = sample.profile
+            account.db.userProfileDao().upsert(profile.copy(weeklyFrequency = 4).toEntity(7, clock.now()))
+            assertEquals(sample.stageState!!.ladderId, prepared().ladderId)
+            assertTrue(history().isEmpty())
+
             account.db.userProfileDao().upsert(
-                sample.profile.copy(goal = Goal(Axis.DURATION, durationMs = 5_400_000)).toEntity(7, clock.now()),
+                profile.copy(goal = Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 6_000.0)).toEntity(7, clock.now()),
             )
-            val snapshot = prepared()
-            val basis = sample.runs.single { it.kind == RunKind.CHALLENGE }
-            assertEquals(Goal(Axis.DURATION, durationMs = basis.tracking.movingMs), snapshot.preparedGoalSnapshot!!.goal)
-            assertEquals(sample.stageState!!.currentStageNumber + 1, snapshot.currentStageNumber)
+            val ladder = assertNewJourneySnapshot(prepared(), sample)
+            assertEquals(Axis.DURATION, ladder.axis)
+            assertEquals(1_800_000L, ladder.fixedDurationMs)
+            assertEquals(6_000.0, ladder.finalTargetDistanceMeters)
+            assertEquals(2, ladder.journeyIndex)
         }
 
     @Test
-    fun `적용 목표를 모르는 호환 복원 사다리는 명시적으로 실패하고 아무것도 저장하지 않는다`() =
+    fun `직접 축 변경은 최근 통과 기록을 근거로 새 여정을 만들고 이번 주와 과거 run과 프로필 메타데이터를 보존한다`() =
         runTest {
             val sample = seed()
-            assertNull(sample.stageLadders.single().appliedProfileGoal)
-            account.db.openHelper.writableDatabase.execSQL(
-                "DELETE FROM ladder_reservations WHERE id = ?",
-                arrayOf(
-                    sample.stageLadders
-                        .single()
-                        .ladderReservationId
-                        .toString(),
-                ),
-            )
-            val before = rows()
-            assertEquals(
-                DomainResult.Failure(DomainError.Validation("STAGE_PREPARATION_MISSING_APPLIED_PROFILE_GOAL")),
-                repository().prepareStart(request()),
-            )
-            assertEquals(before, rows())
-        }
-
-    @Test
-    fun `근거 없는 같은 축 직접 목표 변경은 롤백하고 원본 적용 예약 복원 후 한 번만 반영한다`() =
-        runTest {
-            val sample = seed()
-            val ladder = sample.stageLadders.single()
-            val origin = sample.ladderReservations.single()
-            assertNull(ladder.appliedProfileGoal)
-            assertEquals(ladder.ladderReservationId, origin.id)
-            assertEquals(ladder.id, origin.appliedLadderId)
-            assertEquals(LadderReservationStatus.APPLIED, origin.status)
-            assertTrue(ladder.firstStageGoal != origin.goal)
-            account.db.openHelper.writableDatabase.execSQL(
-                "DELETE FROM ladder_reservations WHERE id = ?",
-                arrayOf(origin.id.toString()),
-            )
-            val edited = sample.profile.copy(goal = Goal(Axis.DURATION, durationMs = 5_400_000))
-            assertTrue(origin.goal != edited.goal)
-            account.db.userProfileDao().upsert(edited.toEntity(7, clock.now()))
-            assertTrue(
-                account.db
-                    .goalChangeReservationDao()
-                    .listAll(owner)
-                    .isEmpty(),
-            )
-            clock.advance(Duration.ofDays(7))
-            val before = rows()
-            assertEquals(
-                DomainResult.Failure(DomainError.Validation("STAGE_PREPARATION_MISSING_APPLIED_PROFILE_GOAL")),
-                repository().prepareStart(request()),
-            )
-            assertEquals(before, rows())
-            assertEquals(
-                edited,
-                account.db
-                    .userProfileDao()
-                    .get(owner)!!
-                    .toDomain(),
-            )
-
-            account.db.stageDao().upsertReservations(listOf(origin.toEntity()))
-            val snapshot = prepared()
+            val runs = sample.runs.associate { it.id to account.db.runDao().getAggregate(it.id.toString()) }
+            val guide = account.db.weeklyRunGuideDao().get(owner, sample.stageState!!.belongingWeek)
             val basis = sample.runs.single { it.kind == RunKind.CHALLENGE }
-            assertEquals(sample.stageState!!.currentStageNumber + 1, snapshot.currentStageNumber)
-            assertEquals(Goal(Axis.DURATION, durationMs = basis.tracking.movingMs), snapshot.preparedGoalSnapshot!!.goal)
-            val replacement =
-                account.db
-                    .stageLadderDao()
-                    .get(snapshot.ladderId.toString())!!
-                    .toDomain()
-            assertEquals(edited.goal, replacement.appliedProfileGoal!!.goal)
-            assertEquals(
-                ladder,
-                account.db
-                    .stageLadderDao()
-                    .get(ladder.id.toString())!!
-                    .toDomain(),
-            )
-            val history =
-                account.db
-                    .stageDao()
-                    .observeHistory(owner)
-                    .first()
-                    .single()
-                    .toDomain()
-            assertEquals(ladder.id, history.previousLadderId)
-            assertEquals(snapshot.ladderId, history.newLadderId)
+            changeToDistance(sample)
+            val snapshot = prepared()
+            assertEquals(Axis.DISTANCE, snapshot.axis)
+            assertEquals(10_000.0, snapshot.targetDistanceMeters)
+            val ladder = assertNewJourneySnapshot(snapshot, sample)
+            assertEquals(basis.id, ladder.basisRunId)
+            assertEquals(guide, account.db.weeklyRunGuideDao().get(owner, sample.stageState!!.belongingWeek))
+            runs.forEach { (id, aggregate) -> assertEquals(aggregate, account.db.runDao().getAggregate(id.toString())) }
+            assertNull(account.db.runDao().getAggregate(request().runId.toString()))
+            val profile = account.db.userProfileDao().get(owner)!!
+            assertEquals(7L, profile.revision)
+            assertEquals(clock.now().minusSeconds(100), profile.updatedAt)
+            val history = history().single()
             assertEquals(basis.id, history.referenceRunId)
             assertNull(history.goalChangeReservationId)
             assertTrue(history.profileChangeId != null)
-            assertEquals(1, account.outbox().size)
-            val after = rows()
-            repeat(2) { assertEquals(snapshot, prepared()) }
-            assertEquals(after, rows())
-        }
-
-    @Test
-    fun `원본 적용 예약이 있는 null 스냅샷은 온보딩 이력 없이 기존 목표를 복원한다`() =
-        runTest {
-            val sample = seed()
-            val ladder = sample.stageLadders.single()
-            assertNull(ladder.appliedProfileGoal)
-            assertTrue(ladder.firstStageGoal != sample.profile.goal)
-            assertNull(account.db.onboardingProgressDao().get(owner))
-            val snapshot = prepared()
-            assertEquals(ladder.id, snapshot.ladderId)
-            assertEquals(sample.stageState!!.currentStageNumber, snapshot.currentStageNumber)
-            assertEquals(sample.stageState!!.maintenanceGoal, snapshot.preparedGoalSnapshot!!.goal)
-            assertTrue(
+            val journeys =
                 account.db
-                    .stageDao()
-                    .observeHistory(owner)
-                    .first()
-                    .isEmpty(),
-            )
-            assertTrue(account.outbox().isEmpty())
+                    .journeyDao()
+                    .listJourneys(owner)
+                    .map { it.toDomain() }
+            assertEquals(JourneyEndReason.GOAL_CHANGE, journeys.single { it.id == sample.stageState!!.journeyId }.endReason)
+            assertNull(journeys.single { it.id == ladder.journeyId }.endedAt)
+            val before = account.outbox()
+            assertEquals(snapshot, prepared())
+            assertEquals(before, account.outbox())
+            assertEquals(1, history().size)
         }
 
     @Test
-    fun `유효한 기존 null 목표는 목표 미확인 상태와 다르게 비교한다`() =
+    fun `새 여정 아래로 사라진 Lower 선택은 목표 변경 여정과 guide cursor outbox를 모두 롤백한다`() =
         runTest {
-            val sample = seed()
-            val origin = sample.ladderReservations.single().copy(goal = null)
-            account.db.stageDao().upsertReservations(listOf(origin.toEntity()))
-            val snapshot = prepared()
-            assertEquals(sample.stageState!!.currentStageNumber + 1, snapshot.currentStageNumber)
+            seed()
+            changeToDistance(SampleRunGenerator.generate(SampleScenario.STAGE_SECOND_RUN_CHALLENGE_PASS, 72, clock, account.userId))
+            clock.advance(Duration.ofDays(7))
+            val before = account.journeyRows()
+            val result =
+                repository().prepareStart(
+                    request().copy(selection = RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(5))),
+                )
+            assertEquals(DomainResult.Failure(DomainError.Validation("SELECTION_STALE")), result)
+            assertEquals(before, account.journeyRows())
         }
 
     @Test
-    fun `현재 측정 포인터가 없으면 과거 APPLIED 측정으로 대체하지 않고 모두 롤백한다`() =
+    fun `통과한 도전이 없고 현재 측정 포인터가 없으면 과거 측정으로 대체하지 않고 모두 롤백한다`() =
         runTest {
-            val sample = seed(SampleScenario.STAGE_WEEK_3X_FRESH)
+            val sample = seed(SampleScenario.STAGE_LOWER_SELECTION)
             account.db.stageDao().upsertStage(sample.stageState!!.copy(assessmentId = ids.newId()).toEntity())
-            assertMissingBasisRollback(sample, "MISSING_APPLIED_MEASUREMENT")
+            assertMissingBasisRollback(sample)
         }
 
     @Test
-    fun `현재 측정이 무효면 유효한 과거 APPLIED 측정이 있어도 모두 롤백한다`() =
+    fun `현재 측정이 무효면 유효한 과거 측정이 있어도 모두 롤백한다`() =
         runTest {
-            val sample = seed(SampleScenario.STAGE_WEEK_3X_FRESH)
+            val sample = seed(SampleScenario.STAGE_LOWER_SELECTION)
             val invalid =
                 sample.measurements.single().copy(
                     id = ids.newId(),
@@ -308,42 +277,38 @@ class StageReplacementStartTest {
                 )
             account.db.stageDao().upsertMeasurements(listOf(invalid.toEntity()))
             account.db.stageDao().upsertStage(sample.stageState!!.copy(assessmentId = invalid.id).toEntity())
-            assertMissingBasisRollback(sample, "MISSING_APPLIED_MEASUREMENT")
+            assertMissingBasisRollback(sample)
         }
 
     @Test
-    fun `현재 측정의 run이 없으면 과거 APPLIED 측정 run으로 대체하지 않고 모두 롤백한다`() =
+    fun `현재 측정의 run이 없거나 다른 계정이면 근거로 쓰지 않고 모두 롤백한다`() =
         runTest {
-            val sample = seed(SampleScenario.STAGE_WEEK_3X_FRESH)
+            val sample = seed(SampleScenario.STAGE_LOWER_SELECTION)
             val missingRun = sample.measurements.single().copy(id = ids.newId(), runId = ids.newId())
             account.db.stageDao().upsertMeasurements(listOf(missingRun.toEntity()))
             account.db.stageDao().upsertStage(sample.stageState!!.copy(assessmentId = missingRun.id).toEntity())
-            assertMissingBasisRollback(sample, "MISSING_BASIS_RUN")
-        }
+            assertMissingBasisRollback(sample)
 
-    @Test
-    fun `현재 측정 run이 다른 계정이면 과거 APPLIED 측정으로 대체하지 않고 모두 롤백한다`() =
-        runTest {
-            val sample = seed(SampleScenario.STAGE_WEEK_3X_FRESH)
             val reassessed = SampleRunGenerator.generate(SampleScenario.STAGE_LATE_OLD_LADDER_PASS, 177, clock, account.userId)
             val measurement = reassessed.measurements.single { it.type == MeasurementType.REASSESSMENT }
             val run = reassessed.runs.single { it.id == measurement.runId }
             account.db.stageDao().upsertMeasurements(listOf(measurement.toEntity()))
             account.db.runDao().upsertAggregate(run.copy(userId = ids.newId()).toAggregate())
             account.db.stageDao().upsertStage(sample.stageState!!.copy(assessmentId = measurement.id).toEntity())
-            assertMissingBasisRollback(sample, "MISSING_BASIS_RUN")
+            assertMissingBasisRollback(sample)
         }
 
     @Test
-    fun `유효한 최근 통과 도전은 현재 측정 포인터가 없어도 독립적인 목표 근거가 된다`() =
+    fun `유효한 최근 통과 도전은 현재 측정 포인터가 없어도 근거가 되고 측정 포인터를 바꾸지 않는다`() =
         runTest {
             val sample = seed()
             val missingId = ids.newId()
             account.db.stageDao().upsertStage(sample.stageState!!.copy(assessmentId = missingId).toEntity())
             changeToDistance(sample)
             val challenge = sample.runs.single { it.kind == RunKind.CHALLENGE }
-            val snapshot = prepared()
-            assertEquals(challenge.tracking.distanceMeters, snapshot.preparedGoalSnapshot!!.goal!!.distanceMeters)
+            val ladder = assertNewJourneySnapshot(prepared(), sample)
+            assertEquals(challenge.id, ladder.basisRunId)
+            assertNull(ladder.basisMeasurementId)
             assertEquals(
                 missingId,
                 account.db
@@ -352,89 +317,7 @@ class StageReplacementStartTest {
                     .toDomain()
                     .assessmentId,
             )
-            assertEquals(
-                challenge.id,
-                account.db
-                    .stageDao()
-                    .observeHistory(owner)
-                    .first()
-                    .single()
-                    .toDomain()
-                    .referenceRunId,
-            )
-        }
-
-    @Test
-    fun `직접 축 변경은 최근 통과 실제 거리로 새 사다리를 만들고 이번 주와 과거 run을 보존한다`() =
-        runTest {
-            val sample = seed()
-            val runs = sample.runs.associate { it.id to account.db.runDao().getAggregate(it.id.toString()) }
-            val guide = account.db.weeklyRunGuideDao().get(owner, sample.stageState!!.belongingWeek)
-            val basis = sample.runs.single { it.kind == RunKind.CHALLENGE }
-            changeToDistance(sample)
-            val snapshot = prepared()
-            assertEquals(Axis.DISTANCE, snapshot.axis)
-            assertEquals(sample.stageState!!.currentStageNumber + 1, snapshot.currentStageNumber)
-            assertEquals(Goal(Axis.DISTANCE, distanceMeters = basis.tracking.distanceMeters), snapshot.preparedGoalSnapshot!!.goal)
-            assertEquals(guide, account.db.weeklyRunGuideDao().get(owner, sample.stageState!!.belongingWeek))
-            runs.forEach { (id, aggregate) -> assertEquals(aggregate, account.db.runDao().getAggregate(id.toString())) }
-            assertNull(account.db.runDao().getAggregate(request().runId.toString()))
-            val profile = account.db.userProfileDao().get(owner)!!
-            assertEquals(7L, profile.revision)
-            assertEquals(clock.now().minusSeconds(100), profile.updatedAt)
-            val history =
-                account.db
-                    .stageDao()
-                    .observeHistory(owner)
-                    .first()
-                    .single()
-                    .toDomain()
-            assertEquals(basis.id, history.referenceRunId)
-            assertNull(history.goalChangeReservationId)
-            assertTrue(history.profileChangeId != null)
-            val before = account.outbox()
-            assertEquals(snapshot, prepared())
-            assertEquals(before, account.outbox())
-            assertEquals(
-                1,
-                account.db
-                    .stageDao()
-                    .observeHistory(owner)
-                    .first()
-                    .size,
-            )
-        }
-
-    @Test
-    fun `새 사다리 아래 Lower는 목표 변경과 guide cursor outbox를 모두 롤백한다`() =
-        runTest {
-            val sample = seed()
-            changeToDistance(sample)
-            clock.advance(Duration.ofDays(7))
-            val before = account.db.stageDao().getStage(owner)
-            val result =
-                repository().prepareStart(
-                    request().copy(selection = RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(5))),
-                )
-            assertEquals(DomainResult.Failure(DomainError.Validation("SELECTION_STALE")), result)
-            assertEquals(before, account.db.stageDao().getStage(owner))
-            assertEquals(
-                sample.stageLadders.size,
-                account.db
-                    .stageLadderDao()
-                    .list(owner)
-                    .size,
-            )
-            assertTrue(
-                account.db
-                    .stageDao()
-                    .observeHistory(owner)
-                    .first()
-                    .isEmpty(),
-            )
-            assertNull(account.db.weeklyRunGuideDao().get(owner, sample.stageState!!.belongingWeek.plusWeeks(1)))
-            assertNull(account.db.stageRuleCursorDao().get(owner))
-            assertTrue(account.outbox().isEmpty())
+            assertEquals(challenge.id, history().single().referenceRunId)
         }
 
     @Test
@@ -450,17 +333,8 @@ class StageReplacementStartTest {
             assertTrue(older.endedAt!!.isBefore(latest.endedAt))
             account.db.runDao().upsertAggregate(older.toAggregate())
             changeToDistance(sample)
-            assertEquals(latest.tracking.distanceMeters, prepared().preparedGoalSnapshot!!.goal!!.distanceMeters)
-            assertEquals(
-                latest.id,
-                account.db
-                    .stageDao()
-                    .observeHistory(owner)
-                    .first()
-                    .single()
-                    .toDomain()
-                    .referenceRunId,
-            )
+            assertEquals(latest.id, ladderOf(prepared()).basisRunId)
+            assertEquals(latest.id, history().single().referenceRunId)
         }
 
     @Test
@@ -479,55 +353,31 @@ class StageReplacementStartTest {
             assertEquals(first.endedAt, other.endedAt)
             account.db.runDao().upsertAggregate(other.toAggregate())
             val expected = listOf(first, other).maxBy { it.id.toString() }
-            assertEquals(
-                expected.id,
-                account.db
-                    .runDao()
-                    .latestPassedChallenge(owner, clock.now())!!
-                    .toDomain()
-                    .id,
-            )
             changeToDistance(sample)
             prepared()
-            assertEquals(
-                expected.id,
-                account.db
-                    .stageDao()
-                    .observeHistory(owner)
-                    .first()
-                    .single()
-                    .toDomain()
-                    .referenceRunId,
-            )
+            assertEquals(expected.id, history().single().referenceRunId)
         }
 
     @Test
-    fun `현재 측정 B는 적용 시각이 더 늦게 정렬되는 과거 APPLIED 측정 A보다 우선한다`() =
+    fun `통과한 도전이 없으면 현재 측정 B가 과거 측정 A보다 우선하는 근거다`() =
         runTest {
-            val sample = seed(SampleScenario.STAGE_WEEK_3X_FRESH)
+            val sample = seed(SampleScenario.STAGE_LOWER_SELECTION)
+            assertTrue(sample.runs.none { it.kind == RunKind.CHALLENGE && it.judgement.status.name == "PASSED" })
             val reassessed = SampleRunGenerator.generate(SampleScenario.STAGE_LATE_OLD_LADDER_PASS, 175, clock, account.userId)
             val current = reassessed.measurements.single { it.type == MeasurementType.REASSESSMENT }
             val currentRun = reassessed.runs.single { it.id == current.runId }
             val currentReservation = reassessed.ladderReservations.single { it.measurementId == current.id }
             val historical = sample.ladderReservations.single().copy(appliedAt = clock.now().minusSeconds(1))
             assertEquals(LadderReservationStatus.APPLIED, currentReservation.status)
-            assertEquals(LadderReservationStatus.APPLIED, historical.status)
             assertTrue(historical.appliedAt!!.isAfter(currentReservation.appliedAt))
-            assertTrue(
-                sample.runs
-                    .single { it.id == sample.measurements.single().runId }
-                    .tracking.distanceMeters !=
-                    currentRun.tracking.distanceMeters,
-            )
             account.db.stageDao().upsertMeasurements(listOf(current.toEntity()))
             account.db.runDao().upsertAggregate(currentRun.toAggregate())
-            account.db.stageDao().upsertReservations(
-                listOf(historical.toEntity(), currentReservation.toEntity()),
-            )
+            account.db.stageDao().upsertReservations(listOf(historical.toEntity(), currentReservation.toEntity()))
             account.db.stageDao().upsertStage(sample.stageState!!.copy(assessmentId = current.id).toEntity())
             changeToDistance(sample)
-            val snapshot = prepared()
-            assertEquals(currentRun.tracking.distanceMeters, snapshot.preparedGoalSnapshot!!.goal!!.distanceMeters)
+            val ladder = assertNewJourneySnapshot(prepared(), sample)
+            assertEquals(current.id, ladder.basisMeasurementId)
+            assertEquals(currentRun.id, ladder.basisRunId)
             assertEquals(
                 current.id,
                 account.db
@@ -536,45 +386,13 @@ class StageReplacementStartTest {
                     .toDomain()
                     .assessmentId,
             )
-            assertEquals(
-                current.id,
-                account.db
-                    .stageLadderDao()
-                    .get(snapshot.ladderId.toString())!!
-                    .toDomain()
-                    .basisMeasurementId,
-            )
-            assertEquals(
-                currentRun.id,
-                account.db
-                    .stageDao()
-                    .observeHistory(owner)
-                    .first()
-                    .single()
-                    .toDomain()
-                    .referenceRunId,
-            )
+            val history = history().single()
+            assertEquals(currentRun.id, history.referenceRunId)
+            assertEquals(current.id, history.referenceMeasurementId)
         }
 
     @Test
-    fun `근거 run이 없으면 미선택 측정을 대신 쓰지 않고 명시적으로 실패한다`() =
-        runTest {
-            val sample = seed(SampleScenario.STAGE_WEEK_3X_FRESH)
-            sample.runs.forEach { account.db.runDao().deleteRun(it.id.toString()) }
-            val reassessed = SampleRunGenerator.generate(SampleScenario.STAGE_LATE_OLD_LADDER_PASS, 176, clock, account.userId)
-            val unselected = reassessed.measurements.single { it.type == MeasurementType.REASSESSMENT }
-            account.db.stageDao().upsertMeasurements(listOf(unselected.toEntity()))
-            account.db.runDao().upsertAggregate(reassessed.runs.single { it.id == unselected.runId }.toAggregate())
-            changeToDistance(sample)
-            val before = account.db.stageDao().getStage(owner)
-            val result = repository().prepareStart(request())
-            assertEquals(DomainResult.Failure(DomainError.Validation("STAGE_PREPARATION_MISSING_BASIS_RUN")), result)
-            assertEquals(before, account.db.stageDao().getStage(owner))
-            assertTrue(account.outbox().isEmpty())
-        }
-
-    @Test
-    fun `만기 빈도 예약은 프로필 메타데이터를 보존하고 foundation에만 올린다`() =
+    fun `만기 빈도 예약은 여정을 바꾸지 않고 프로필 메타데이터를 보존하며 foundation에만 올린다`() =
         runTest {
             val sample = seed()
             val change =
@@ -587,21 +405,10 @@ class StageReplacementStartTest {
                     clock.zoneId(),
                 )
             account.db.goalChangeReservationDao().upsert(change.toEntity())
-            prepared()
-            assertEquals(
-                4,
-                account.db
-                    .userProfileDao()
-                    .get(owner)!!
-                    .weeklyFrequency,
-            )
-            assertEquals(
-                7L,
-                account.db
-                    .userProfileDao()
-                    .get(owner)!!
-                    .revision,
-            )
+            assertEquals(sample.stageState!!.ladderId, prepared().ladderId)
+            val profile = account.db.userProfileDao().get(owner)!!
+            assertEquals(4, profile.weeklyFrequency)
+            assertEquals(7L, profile.revision)
             assertEquals(
                 GoalChangeStatus.APPLIED,
                 account.db
@@ -624,75 +431,59 @@ class StageReplacementStartTest {
                     .payload
                     .contains("APPLIED"),
             )
+            assertTrue(history().isEmpty())
             val before = account.outbox()
             prepared()
             assertEquals(before, account.outbox())
         }
 
     @Test
-    fun `RECORD의 raw null 목표는 거리만 있는 예약 목표와 같아서 교체하지 않는다`() =
+    fun `남은 재측정 교체 예약은 출발 때 적용하지 않고 취소로 정리한다`() =
         runTest {
-            val sample = seed(SampleScenario.STAGE_RECORD_PENDING)
-            val profile = sample.profile.copy(goal = null)
-            account.db.userProfileDao().upsert(profile.toEntity(7, clock.now()))
-            val reservation =
+            val sample = seed()
+            val reserved =
                 sample.ladderReservations.single().copy(
-                    goal = Goal(Axis.RECORD, distanceMeters = profile.targetDistanceMeters),
+                    id = ids.newId(),
+                    status = LadderReservationStatus.RESERVED,
+                    appliedLadderId = null,
+                    startStageNumber = null,
+                    appliedAt = null,
+                    appliedWeek = null,
+                    appliedJourneyId = null,
+                    // 1.6.0 전 앱이 남긴 행이라 여정 종류가 없다.
+                    journeyKind = null,
+                    boundary = com.learnrun.core.domain.model.stage.ReservationBoundary.NEXT_STAGE_RUN,
                 )
-            assertEquals(LadderReservationStatus.APPLIED, reservation.status)
-            account.db.stageDao().upsertReservations(listOf(reservation.toEntity()))
+            account.db.stageDao().upsertReservations(listOf(reserved.toEntity()))
             val snapshot = prepared()
             assertEquals(sample.stageState!!.ladderId, snapshot.ladderId)
             assertEquals(sample.stageState!!.currentStageNumber, snapshot.currentStageNumber)
-            assertTrue(
+            assertEquals(
+                LadderReservationStatus.CANCELLED,
                 account.db
                     .stageDao()
-                    .observeHistory(owner)
-                    .first()
-                    .isEmpty(),
+                    .getReservation(reserved.id.toString())!!
+                    .toDomain()
+                    .status,
             )
-            assertTrue(account.outbox().isEmpty())
-            val canonical = profile.copy(goal = reservation.goal)
-            account.db.userProfileDao().upsert(canonical.toEntity(7, clock.now()))
-            assertEquals(snapshot, prepared())
+            assertEquals(
+                1,
+                account.db
+                    .stageLadderDao()
+                    .list(owner)
+                    .size,
+            )
+            assertTrue(history().isEmpty())
         }
 
-    private suspend fun assertMissingBasisRollback(
-        sample: SampleBundle,
-        failure: String,
-    ) {
-        assertTrue(sample.ladderReservations.any { it.status == LadderReservationStatus.APPLIED })
+    private suspend fun assertMissingBasisRollback(sample: SampleBundle) {
         changeToDistance(sample)
         clock.advance(Duration.ofDays(7))
-        val before = rows()
+        val before = account.journeyRows()
         assertEquals(
-            DomainResult.Failure(DomainError.Validation("STAGE_PREPARATION_$failure")),
+            DomainResult.Failure(DomainError.Validation("STAGE_PREPARATION_MISSING_APPLIED_MEASUREMENT")),
             repository().prepareStart(request()),
         )
-        assertEquals(before, rows())
+        assertEquals(before, account.journeyRows())
     }
-
-    private fun rows(): Map<String, List<List<String?>>> =
-        listOf(
-            "user_profiles",
-            "goal_change_reservations",
-            "stage_states",
-            "measurement_results",
-            "ladder_reservations",
-            "stage_ladders",
-            "ladder_replacement_history",
-            "weekly_run_guides",
-            "weekly_run_guide_runs",
-            "stage_rule_cursor",
-            "runs",
-            "outbox",
-        ).associateWith { table ->
-            account.db.openHelper.readableDatabase.query("SELECT * FROM $table ORDER BY rowid").use { cursor ->
-                buildList {
-                    while (cursor.moveToNext()) {
-                        add((0 until cursor.columnCount).map { if (cursor.isNull(it)) null else cursor.getString(it) })
-                    }
-                }
-            }
-        }
 }

@@ -151,8 +151,8 @@ class ObserveTodayRunPlan
             if (db.stageLadderDao().get(state.ladderId.toString()) == null) {
                 return locked(StageReadiness.NEEDS_LADDER_SELECTION)
             }
-            // Failure를 예외로 바꿔 withTransaction을 롤백한다. 읽기만으로 재측정 예약을 적용하지 않는다.
-            val result = StagePreparation(db, outbox, engine, evaluationClock, stageOutbox).prepare(userId, applyReassessment = false)
+            // Failure를 예외로 바꿔 withTransaction을 롤백한다.
+            val result = StagePreparation(db, outbox, engine, evaluationClock, stageOutbox).prepare(userId)
             val preparation =
                 when (result) {
                     is DomainResult.Success -> result.value

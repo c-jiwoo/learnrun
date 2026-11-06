@@ -142,7 +142,7 @@ class ObserveTodayRunPlanTest {
     @Test
     fun reusesRestoredGoalChangeLadderWithoutOverwritingItsMetadata() =
         runTest {
-            val sample = seed()
+            val sample = seedJourney()
             val before = account.db.stageDao().getStage(account.userId.toString())!!
             account.db.userProfileDao().upsert(
                 sample.profile
@@ -189,7 +189,7 @@ class ObserveTodayRunPlanTest {
     @Test
     fun rejectsRestoredGoalChangeLadderWithDifferentImmutableContents() =
         runTest {
-            val sample = seed()
+            val sample = seedJourney()
             val before = account.db.stageDao().getStage(account.userId.toString())!!
             account.db.userProfileDao().upsert(
                 sample.profile
@@ -217,7 +217,7 @@ class ObserveTodayRunPlanTest {
     @Test
     fun recoversWhenOnlyGoalChangeLadderArrivedBeforeFoundationHistory() =
         runTest {
-            val sample = seed()
+            val sample = seedJourney()
             val before = account.db.stageDao().getStage(account.userId.toString())!!
             account.db.userProfileDao().upsert(
                 sample.profile
@@ -249,7 +249,7 @@ class ObserveTodayRunPlanTest {
     @Test
     fun rejectsConflictingRestoredHistoryWithoutChangingStoredData() =
         runTest {
-            val sample = seed()
+            val sample = seedJourney()
             val before = account.db.stageDao().getStage(account.userId.toString())!!
             account.db.userProfileDao().upsert(
                 sample.profile
@@ -294,7 +294,7 @@ class ObserveTodayRunPlanTest {
     @Test
     fun rejectsFutureAppliedLadderWithoutChangingStoredData() =
         runTest {
-            val sample = seed()
+            val sample = seedJourney()
             val before = account.db.stageDao().getStage(account.userId.toString())!!
             account.db.userProfileDao().upsert(
                 sample.profile
@@ -1728,6 +1728,12 @@ class ObserveTodayRunPlanTest {
         return ladder
     }
 
+    /** 목표 변경 여정 복원 검사용 stage-2.0.0 여정 표본(시간 고정 30분 6단계, 통과한 도전 1회). */
+    private suspend fun seedJourney(): SampleBundle =
+        SampleRunGenerator
+            .generate(SampleScenario.STAGE_SECOND_RUN_CHALLENGE_PASS, 29, clock, account.userId)
+            .also { account.seedJourneySample(it) }
+
     /** 기존 fixture가 만든 실제 사다리·측정·프로필·guide를 Room에 그대로 넣는다. */
     private suspend fun seed(withGuide: Boolean = true): SampleBundle {
         val bundle = sample()
@@ -1737,6 +1743,7 @@ class ObserveTodayRunPlanTest {
             account.db.stageDao().upsertReservations(bundle.ladderReservations.map { it.toEntity() })
             bundle.runs.forEach { account.db.runDao().upsertAggregate(it.toAggregate()) }
             bundle.stageLadders.forEach { account.db.stageLadderDao().insert(it.toEntity()) }
+            account.db.journeyDao().upsertJourneys(bundle.journeys.map { it.toEntity() })
             if (withGuide) bundle.weeklyRunGuides.forEach { account.db.weeklyRunGuideDao().merge(it.toEntity()) }
             account.db.stageDao().upsertStage(bundle.stageState!!.toEntity())
         }

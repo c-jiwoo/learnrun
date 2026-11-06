@@ -7,15 +7,17 @@ import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.data.stage.room.toEntity
 import com.learnrun.core.domain.model.stage.StageState
 import com.learnrun.core.fixtures.SampleBundle
+import java.time.Instant
 
 /** stage-2.0.0 여정 표본(사다리·001 Journey·상태·주간 안내·기록)을 실제 Room에 한 트랜잭션으로 넣는다. */
 internal suspend fun TestAccount.seedJourneySample(
     sample: SampleBundle,
     state: StageState = requireNotNull(sample.stageState),
     profileRevision: Long? = null,
+    profileUpdatedAt: Instant? = null,
 ) {
     db.withTransaction {
-        db.userProfileDao().upsert(sample.profile.toEntity(profileRevision, null))
+        db.userProfileDao().upsert(sample.profile.toEntity(profileRevision, profileUpdatedAt))
         db.stageDao().upsertMeasurements(sample.measurements.map { it.toEntity() })
         db.stageDao().upsertReservations(sample.ladderReservations.map { it.toEntity() })
         sample.runs.forEach { db.runDao().upsertAggregate(it.toAggregate()) }

@@ -228,8 +228,8 @@ class StageReplacementPrepareTest {
         assertEquals(ReservationCheck.Keep, port.checkReservation(kept, Axis.DISTANCE, changed.goal, null))
         assertEquals(ReservationCheck.Cancel, port.checkReservation(stale, Axis.DISTANCE, changed.goal, null))
         val reservations = sample.ladderReservations + stale + kept
-        for (start in listOf(false, true)) {
-            val result = engine.prepare(state, reservations, clock, weekly(context.copy(profile = changed, applyReassessment = start)))
+        run {
+            val result = engine.prepare(state, reservations, clock, weekly(context.copy(profile = changed)))
             assertNull(result.replacementFailure)
             assertEquals(LadderSource.GOAL_CHANGE, result.newLadder?.source)
             assertEquals(1, result.stageState?.currentStageNumber)
