@@ -52,7 +52,11 @@ class CreateInitialLadderTest {
         assertEquals(19, ladder.maxStageNumber)
         assertEquals(Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 5_000.0), ladder.journeyGoal)
         assertEquals(reservation.measurementId, ladder.basisMeasurementId)
-        assertEquals(AppliedProfileGoal.from(reservation.axis, reservation.goal), ladder.appliedProfileGoal)
+        // 서버 profileMatches와 같이 시간 고정 30분과 최종 목표 5km를 함께 남긴다.
+        assertEquals(
+            AppliedProfileGoal(Axis.DURATION, Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 5_000.0), null),
+            ladder.appliedProfileGoal,
+        )
         assertTrue(ladder.validate() is DomainResult.Success)
 
         assertEquals(1, initial.firstStageNumber)

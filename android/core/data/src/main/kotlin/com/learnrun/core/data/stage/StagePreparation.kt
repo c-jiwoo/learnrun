@@ -13,6 +13,7 @@ import com.learnrun.core.domain.common.validationFailure
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.stage.Journey
 import com.learnrun.core.domain.model.stage.StageState
 import com.learnrun.core.domain.port.StageRuleEngine
 import com.learnrun.core.domain.port.StartDecision
@@ -162,6 +163,11 @@ internal class StagePreparation(
                     ?: return validationFailure("STAGE_NOT_READY")
             }
         if (preparedLadder.userId != userId) return validationFailure("MISMATCH", "userId")
+        val journeys =
+            when (val result = journeyChanges(userId, decision)) {
+                is DomainResult.Failure -> return result
+                is DomainResult.Success -> result.value
+            }
         val changedReservations = decision.reservations.filter { it !in reservations }
         // withTransaction은 Failure 반환만으로 롤백하지 않는다. 모든 쓰기 후보를 먼저 검증한다.
         val validations =
@@ -173,6 +179,7 @@ internal class StagePreparation(
                 decision.appliedGoalChanges.forEach { add(it.validate()) }
                 decision.replacement?.let { add(it.validate()) }
                 decision.weeklyGuide?.let { add(it.validate()) }
+                journeys.forEach { add(it.validate()) }
             }
         validations.filterIsInstance<DomainResult.Failure>().firstOrNull()?.let { return it }
         if (prepared.userId != userId || prepared.ladderId != preparedLadder.id ||
@@ -181,7 +188,8 @@ internal class StagePreparation(
             decision.appliedGoalChanges.any { it.userId != userId } ||
             decision.replacement?.userId?.let { it != userId } == true ||
             decision.weeklyGuide?.userId?.let { it != userId } == true ||
-            decision.cursor?.userId?.let { it != userId } == true
+            decision.cursor?.userId?.let { it != userId } == true ||
+            journeys.any { it.userId != userId }
         ) {
             return validationFailure("MISMATCH", "userId")
         }
@@ -191,6 +199,8 @@ internal class StagePreparation(
                 stageOutbox?.ladder(db, userId, it)
             }
         }
+        // 직전 여정 종료와 새 여정 생성을 한 번에 넣어 진행 중 여정이 겹치지 않게 한다.
+        if (journeys.isNotEmpty()) db.journeyDao().upsertJourneys(journeys.map { it.toEntity() })
         decision.effectiveProfile?.let { db.userProfileDao().upsert(it.toEntity(profileRow.revision, profileRow.updatedAt)) }
         db.goalChangeReservationDao().upsertAll(decision.appliedGoalChanges.map { it.toEntity() })
         db.stageDao().upsertReservations(changedReservations.map { it.toEntity() })
@@ -205,7 +215,7 @@ internal class StagePreparation(
             if (updated != cursor) db.stageRuleCursorDao().upsert(updated)
         }
         if (prepared != state || changedReservations.isNotEmpty() || decision.replacement != null ||
-            decision.appliedGoalChanges.isNotEmpty()
+            decision.appliedGoalChanges.isNotEmpty() || journeys.isNotEmpty()
         ) {
             outbox.foundation(
                 db,
@@ -215,8 +225,45 @@ internal class StagePreparation(
                 goalChanges = decision.appliedGoalChanges,
                 ladderReservations = changedReservations,
                 ladderHistory = listOfNotNull(decision.replacement),
+                journeys = journeys,
             )
         }
         return DomainResult.Success(Prepared(prepared, preparedLadder, decision.effectiveProfile ?: profile, decision))
+    }
+
+    /**
+     * 새 여정의 001 Journey 쓰기(data-model §3 "새 여정 적용"). 직전 Journey는 저장된 행에 endedAt·endReason만 채우고,
+     * 새 Journey 시작·직전 종료 시각은 실제 적용한 사다리의 appliedAt(복원한 사다리면 그 값)이다.
+     * 이미 같은 내용으로 저장된 행은 다시 쓰지 않는다. 다르면 내용 충돌이라 아무것도 쓰지 않는다.
+     */
+    private suspend fun journeyChanges(
+        userId: Id,
+        decision: StartDecision,
+    ): DomainResult<List<Journey>> {
+        val proposed = decision.newJourney ?: return DomainResult.Success(emptyList())
+        val ladder = decision.newLadder ?: return validationFailure("STAGE_LADDER_CONFLICT")
+        if (proposed.ladderId != ladder.id || proposed.id != ladder.journeyId) return validationFailure("STAGE_LADDER_CONFLICT")
+        val appliedAt = ladder.appliedAt
+        val journey = proposed.copy(startedAt = appliedAt)
+        val ended =
+            decision.endedJourney?.let { ending ->
+                val saved =
+                    db.journeyDao().getJourney(ending.journeyId.toString())?.toDomain()
+                        ?: return validationFailure("STAGE_PREPARATION_MISSING_JOURNEY")
+                if (saved.userId != userId) return validationFailure("MISMATCH", "userId")
+                when {
+                    saved.endedAt == null -> saved.copy(endedAt = appliedAt, endReason = ending.reason)
+
+                    // 다른 기기가 먼저 끝내 복원된 행이다.
+                    saved.endReason == ending.reason -> null
+
+                    else -> return validationFailure("STAGE_LADDER_CONFLICT")
+                }
+            }
+        val restored = db.journeyDao().getJourney(journey.id.toString())?.toDomain()
+        if (restored != null && restored.copy(startedAt = journey.startedAt) != journey) {
+            return validationFailure("STAGE_LADDER_CONFLICT")
+        }
+        return DomainResult.Success(listOfNotNull(ended, journey.takeIf { restored == null }))
     }
 }

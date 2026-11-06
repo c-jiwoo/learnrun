@@ -30,8 +30,8 @@ class StageRuleEngineImpl(
     @Suppress("UNUSED_PARAMETER") rules: LadderRules = DefaultLadderRules(),
     private val calculator: LadderCalculator = LadderCalculator(),
     private val planner: WeeklyPlanner = WeeklyPlanner(),
-    private val replacementRule: DefaultLadderReplacementRule = DefaultLadderReplacementRule(calculator),
     private val journeyRules: JourneyRules = DefaultJourneyRules(calculator = calculator),
+    private val transitionRule: JourneyTransitionRule = JourneyTransitionRule(calculator, journeyRules),
 ) : StageRuleEngine {
     // 주간·교체 입력이 없는 기존 호출은 저장값을 추측하지 않는다.
     override fun prepare(
@@ -55,7 +55,7 @@ class StageRuleEngineImpl(
                 override fun zoneId() = zone
             }
         val replacementContext = weekly.replacement
-        val replacement = replacementContext?.let { replacementRule.prepare(state, reservations, evaluationClock, it) }
+        val replacement = replacementContext?.let { transitionRule.prepare(state, reservations, evaluationClock, it) }
         if (replacement?.failure != null) {
             return StartDecision(state, reservations, replacement = null, replacementFailure = replacement.failure)
         }
@@ -65,6 +65,8 @@ class StageRuleEngineImpl(
                 reservations = replacement?.reservations ?: reservations,
                 replacement = replacement?.replacement,
                 newLadder = replacement?.ladder,
+                newJourney = replacement?.journey,
+                endedJourney = replacement?.endedJourney,
                 effectiveProfile = replacement?.effectiveProfile?.takeIf { it != replacementContext?.profile },
                 appliedGoalChanges = replacement?.goalChanges.orEmpty().filter { it !in replacementContext?.goalChanges.orEmpty() },
                 pendingReplacement = replacement?.pendingReplacement,
@@ -178,7 +180,8 @@ class StageRuleEngineImpl(
                         basisMeasurementId = reservation.measurementId,
                     ),
                 clock = applicationClock,
-                appliedProfileGoal = AppliedProfileGoal.from(reservation.axis, reservation.goal),
+                // 서버 profileMatches와 같이 여정 축·고정값·최종 목표를 남긴다(목표 변경 판단과 같은 값).
+                appliedProfileGoal = AppliedProfileGoal.forJourney(ProfileStageTarget.of(reservation.axis, reservation.goal, null)),
             )
         val step = checkNotNull(calculator.stepAt(ladder, 1))
         val journey =
