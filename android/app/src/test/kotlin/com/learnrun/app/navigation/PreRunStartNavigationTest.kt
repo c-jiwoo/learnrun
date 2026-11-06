@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -211,7 +212,7 @@ class PreRunStartNavigationTest {
     fun `실제 선택 패널에는 종류 칸이 없고 기록 유지로 시작한다`() {
         show()
         // 시작 화면에서는 기록 도전을 고르지 않고 인터벌도 없다(004 FR-020, 2026-11-05 인터벌 제거).
-        composeRule.onNodeWithTag("stage_selection_target_stage").performScrollTo().assertTextContains("이번 러닝", substring = true)
+        composeRule.onNodeWithTag("stage_selection_stage_label").performScrollTo().assertTextEquals("스테이지")
         composeRule.onNode(hasText("인터벌", substring = true)).assertDoesNotExist()
         composeRule.onNodeWithText("러닝 시작").performClick()
         assertEquals(

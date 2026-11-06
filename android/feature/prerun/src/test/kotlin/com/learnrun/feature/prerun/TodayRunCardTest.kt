@@ -63,11 +63,12 @@ class TodayRunCardTest {
     }
 
     @Test
-    fun `헤더 제목은 단계만 보이고 카드에 이번 주 회차가 보인다`() {
+    fun `헤더 제목은 단계만 보이고 카드 제목은 스테이지 정보이며 회차 줄은 없다`() {
         show(Goal(Axis.DISTANCE, distanceMeters = 1500.0))
         composeRule.onNodeWithText("스테이지 ${target.selectedStageNumber}").assertIsDisplayed()
         composeRule.onNodeWithText("스테이지 ${target.selectedStageNumber} · ", substring = true).assertDoesNotExist()
-        composeRule.onNodeWithText("이번 주 1번째 러닝").assertIsDisplayed()
+        composeRule.onNodeWithText("스테이지 정보").assertIsDisplayed()
+        composeRule.onNodeWithText("이번 주 1번째 러닝").assertDoesNotExist()
     }
 
     // 목표·목표 페이스는 단계 선택(004 RunSelectionPanel)이 보여 준다. 여기서는 예약 교체 미리보기에 쓰는 목표 문구만 확인한다.

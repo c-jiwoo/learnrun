@@ -20,7 +20,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.Dp
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
 import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
 import com.learnrun.core.designsystem.format.LocalTimeFormatter
@@ -45,7 +44,7 @@ import com.learnrun.core.designsystem.R as DesignR
  * 005 시작 화면 "오늘의 러닝" 카드 안에 들어가는 이번 러닝 안내(시안 218:2·219:2).
  * 카드 틀과 제목은 005 `TodayRunCard`가 그리고, 이 패널은 스테이지·목표 줄만 그린다.
  * 스테이지와 기록 도전은 홈에서 고른다(004 FR-019·FR-028, 2026-11-06). 여기서는 넘겨받은 스테이지를 읽기 전용으로 보이고,
- * 목표를 달리는 시간(거리)·목표 페이스·환산한 예상 거리(시간)로 나눠 보여 준다. 넘겨받은 기록 도전은 기록 유지로 바꾸는 버튼만 둔다.
+ * 러닝 시간(거리)·목표 페이스·환산한 예상 거리(시간)를 스테이지 줄과 같은 모양의 줄로 하나씩 보여 준다. 넘겨받은 기록 도전은 기록 유지로 바꾸는 버튼만 둔다.
  */
 @Composable
 fun RunSelectionPanel(
@@ -84,23 +83,15 @@ private fun ReadySelectionContent(
     val maxStage = plan.challenge == ChallengeAvailability.MaxStageReached
     // 최고 단계에서는 넘겨받은 도전이 해석되지 않으므로 기록 유지 칸만 둔다.
     val challenge = selection.kind == RunSlotKind.CHALLENGE && !maxStage
-    if (maxStage) {
-        MaxStageContent(onReassess)
-    } else if (!challenge) {
-        Text(
-            stringResource(R.string.stage_selection_challenge_from_home),
-            style = LearnRunTheme.typography.caption,
-            color = colors.textSecondary,
-            modifier = Modifier.testTag("stage_selection_challenge_hint"),
-        )
-    }
+    if (maxStage) MaxStageContent(onReassess)
     // 해석되지 않는 선택이어도 홈에서 넘겨받은 스테이지 번호는 그대로 보인다.
     val shownStage =
         target?.let { it.challengeStageNumber ?: it.selectedStageNumber }
             ?: (selection.stage as? StageSelection.Lower)?.stageNumber
             ?: plan.currentStageNumber
     InsetRow(
-        label = stringResource(R.string.stage_selection_stage_label),
+        label = stringResource(if (challenge) R.string.stage_selection_challenge_stage_label else R.string.stage_selection_stage_label),
+        labelModifier = Modifier.testTag("stage_selection_stage_label"),
         hint =
             plan.currentStageNumber?.let { current ->
                 {
@@ -112,7 +103,6 @@ private fun ReadySelectionContent(
                     )
                 }
             },
-        background = colors.field,
     ) {
         shownStage?.let { StageValue(it, locked = challenge) }
     }
@@ -158,20 +148,12 @@ private fun ChallengeSwitch(
 }
 
 /**
- * 이번 러닝 목표 묶음. 첫 줄은 대상 스테이지, 그 아래로 달리는 시간(거리·목표 기록), 목표 페이스, 환산한 예상 거리(시간)를 한 줄씩 둔다.
+ * 이번 러닝 목표. 러닝 시간(거리·목표 기록), 목표 페이스, 환산한 예상 거리(시간)를 스테이지 줄과 같은 모양의 줄로 하나씩 둔다.
  * 예상 값은 목표와 목표 페이스 범위로만 계산하며 저장하지 않는다. 기록 줄이기는 목표에 거리·시간이 다 있어 환산 줄을 두지 않는다.
  */
 @Composable
 private fun TargetRows(target: ResolvedRunTarget) {
     val colors = LearnRunTheme.colors
-    val spacing = LearnRunTheme.spacing
-    val typography = LearnRunTheme.typography
-    val targetLabel =
-        if (target.kind == RunSlotKind.CHALLENGE) {
-            R.string.stage_selection_challenge_target
-        } else {
-            R.string.stage_selection_maintenance_target
-        }
     val goalLabel =
         when (target.goal.axis) {
             Axis.DURATION -> R.string.stage_selection_goal_duration_label
@@ -179,42 +161,21 @@ private fun TargetRows(target: ResolvedRunTarget) {
             Axis.RECORD -> R.string.stage_selection_goal_record_label
             Axis.WEIGHT -> error("체중 목표는 스테이지 목표가 아니다")
         }
-    Column(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clip(LearnRunTheme.shapes.inset)
-                .background(colors.surfaceTint)
-                .padding(horizontal = spacing.lg, vertical = spacing.md),
-        verticalArrangement = Arrangement.spacedBy(spacing.xs),
-    ) {
-        Text(
-            stringResource(targetLabel, target.challengeStageNumber ?: target.selectedStageNumber),
-            style = typography.labelSmall,
-            color = colors.textStrong,
-            modifier = Modifier.testTag("stage_selection_target_stage"),
-        )
-        GoalLine(stringResource(goalLabel), AnnotatedString(stageGoalText(target.goal)), colors.textPrimary, "stage_selection_goal")
-        GoalLine(stringResource(R.string.stage_selection_pace_label), paceText(target), colors.primaryText, "stage_selection_pace")
-        expectedLine(target)?.let { (label, value) ->
-            GoalLine(stringResource(label), AnnotatedString(value), colors.textPrimary, "stage_selection_expected")
-        }
+    ValueRow(stringResource(goalLabel), AnnotatedString(stageGoalText(target.goal)), colors.textPrimary, "stage_selection_goal")
+    ValueRow(stringResource(R.string.stage_selection_pace_label), paceText(target), colors.primaryText, "stage_selection_pace")
+    expectedLine(target)?.let { (label, value) ->
+        ValueRow(stringResource(label), AnnotatedString(value), colors.textPrimary, "stage_selection_expected")
     }
 }
 
 @Composable
-private fun GoalLine(
+private fun ValueRow(
     label: String,
     value: AnnotatedString,
     color: Color,
     tag: String,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, style = LearnRunTheme.typography.caption, color = LearnRunTheme.colors.textSecondary, modifier = Modifier.weight(1f))
+    InsetRow(label = label, hint = null) {
         Text(value, style = LearnRunTheme.typography.numberMedium, color = color, modifier = Modifier.testTag(tag))
     }
 }
@@ -284,14 +245,12 @@ private const val MILLIS_PER_SECOND = 1_000.0
 private const val METERS_PER_KM = 1_000.0
 private const val SECONDS_PER_MINUTE = 60.0
 
-/** 시안의 안쪽 줄: 왼쪽에 라벨·설명, 오른쪽에 값. */
+/** 시안의 안쪽 줄: 왼쪽에 라벨·설명, 오른쪽에 값. 스테이지·시간·페이스·예상 거리 줄이 모두 같은 모양이다. */
 @Composable
 private fun InsetRow(
     label: String,
     hint: (@Composable () -> Unit)?,
-    background: Color,
     labelModifier: Modifier = Modifier,
-    verticalPadding: Dp = LearnRunTheme.spacing.md,
     value: @Composable () -> Unit,
 ) {
     val spacing = LearnRunTheme.spacing
@@ -300,8 +259,8 @@ private fun InsetRow(
             Modifier
                 .fillMaxWidth()
                 .clip(LearnRunTheme.shapes.inset)
-                .background(background)
-                .padding(horizontal = spacing.lg, vertical = verticalPadding),
+                .background(LearnRunTheme.colors.field)
+                .padding(horizontal = spacing.lg, vertical = spacing.md),
         horizontalArrangement = Arrangement.spacedBy(spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {

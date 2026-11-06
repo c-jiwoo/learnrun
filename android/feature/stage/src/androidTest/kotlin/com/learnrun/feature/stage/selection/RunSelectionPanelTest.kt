@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -56,13 +57,13 @@ class RunSelectionPanelTest {
         val selection = mutableStateOf(plan.defaultSelection!!)
         composeRule.setContent { RunSelectionPanel(plan, selection.value, { selection.value = it }, onReassess = {}) }
 
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("도전 대상", substring = true)
+        composeRule.onNodeWithTag("stage_selection_stage_label").assertTextContains("도전 스테이지")
         composeRule.onNodeWithTag("stage_selection_to_maintenance").performClick()
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 러닝", substring = true)
+        composeRule.onNodeWithTag("stage_selection_stage_label").assertTextEquals("스테이지")
         // 시작 화면에서는 기록 도전으로 되돌리지 못하고 홈에서 고르라는 안내만 남는다.
         composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_to_maintenance").assertDoesNotExist()
-        composeRule.onNodeWithTag("stage_selection_challenge_hint").assertTextContains("스테이지와 기록 도전은 홈에서 골라요")
+        composeRule.onNodeWithTag("stage_selection_challenge_hint").assertDoesNotExist()
     }
 
     @Test
@@ -75,13 +76,13 @@ class RunSelectionPanelTest {
         // 시작 화면에는 스테이지를 바꾸는 조작이 없다. 홈에서 넘겨받은 스테이지만 보인다.
         composeRule.onNodeWithTag("stage_selection_picker").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 6", substring = true)
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("스테이지 6", substring = true)
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 6", substring = true)
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("22분")
 
         composeRule.runOnIdle { selection.value = RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(5)) }
         composeRule.onNodeWithTag("stage_selection_current_stage").assertTextContains("현재 스테이지 6")
         composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 5", substring = true)
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 러닝: 스테이지 5")
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 5")
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("20분")
         composeRule.onNodeWithTag("stage_selection_pace").assertTextContains("5'45\" ~ 6'15\" /km", substring = true)
         // 20분을 5'45\"~6'15\"로 달리면 3.2~3.5km다.
@@ -94,7 +95,7 @@ class RunSelectionPanelTest {
         val selection = mutableStateOf(RunSelection.challenge())
         composeRule.setContent { RunSelectionPanel(lowerPlan(), selection.value, { selection.value = it }, onReassess = {}) }
 
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("도전 대상: 스테이지 7")
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 7")
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("24분")
         composeRule.onNodeWithTag("stage_selection_picker").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 7", substring = true)
@@ -103,7 +104,7 @@ class RunSelectionPanelTest {
         composeRule.runOnIdle { assertEquals(RunSelection.challenge(), selection.value) }
         composeRule.onNodeWithTag("stage_selection_to_maintenance").performClick()
         composeRule.runOnIdle { assertEquals(RunSelection(RunSlotKind.MAINTENANCE), selection.value) }
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("스테이지 6", substring = true)
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 6", substring = true)
     }
 
     @Test
@@ -121,14 +122,14 @@ class RunSelectionPanelTest {
         composeRule.setContent { RunSelectionPanel(plan.value, RunSelection(RunSlotKind.MAINTENANCE), {}, onReassess = {}) }
 
         composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 1", substring = true)
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 러닝", substring = true)
+        composeRule.onNodeWithTag("stage_selection_stage_label").assertTextEquals("스테이지")
         composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
-        composeRule.onNodeWithTag("stage_selection_challenge_hint").assertIsDisplayed()
+        composeRule.onNodeWithTag("stage_selection_challenge_hint").assertDoesNotExist()
 
         composeRule.runOnIdle { plan.value = lowerPlan(current = 31, firstStage = 31) }
         composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 31", substring = true)
         composeRule.onNodeWithTag("stage_selection_current_stage").assertTextContains("현재 스테이지 31")
-        composeRule.onNodeWithTag("stage_selection_challenge_hint").assertIsDisplayed()
+        composeRule.onNodeWithTag("stage_selection_challenge_hint").assertDoesNotExist()
     }
 
     @Test
@@ -138,7 +139,7 @@ class RunSelectionPanelTest {
 
         composeRule.onNodeWithTag("stage_selection_current_stage").assertTextContains("현재 스테이지 2")
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("119분")
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 러닝: 스테이지 1")
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 1")
         composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_reassess").assertIsDisplayed()
     }
@@ -150,7 +151,7 @@ class RunSelectionPanelTest {
         show(RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(31)), plan, onReassess = { reassessments++ })
 
         composeRule.onNodeWithTag("stage_selection_current_stage").assertTextContains("현재 스테이지 60")
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 러닝: 스테이지 31")
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 31")
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("12분")
         composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_reassess").performClick()
@@ -183,16 +184,16 @@ class RunSelectionPanelTest {
             }
         }
 
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("도전 대상", substring = true)
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("도전 대상: 스테이지 6")
+        composeRule.onNodeWithTag("stage_selection_stage_label").assertTextContains("도전 스테이지")
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 6")
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("22분")
         composeRule.onNodeWithTag("stage_selection_to_maintenance").performClick()
         composeRule.runOnIdle { assertEquals(listOf(RunSelection(RunSlotKind.MAINTENANCE)), changes) }
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("도전 대상", substring = true)
+        composeRule.onNodeWithTag("stage_selection_stage_label").assertTextContains("도전 스테이지")
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("22분")
 
         composeRule.runOnIdle { selection.value = changes.single() }
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 러닝", substring = true)
+        composeRule.onNodeWithTag("stage_selection_stage_label").assertTextEquals("스테이지")
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("20분")
         composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
     }
@@ -202,8 +203,8 @@ class RunSelectionPanelTest {
         val changes = mutableListOf<RunSelection>()
         show(RunSelection.challenge(8), readyPlan().copy(challengeTargets = mapOf(8 to higherTarget())), changes::add)
 
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("도전 대상", substring = true)
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("도전 대상: 스테이지 8")
+        composeRule.onNodeWithTag("stage_selection_stage_label").assertTextContains("도전 스테이지")
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 8")
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("27분")
         composeRule.onNodeWithTag("stage_selection_pace").assertTextContains("7'10\" ~ 7'40\" /km", substring = true)
         composeRule.onNodeWithTag("stage_selection_picker").assertDoesNotExist()
@@ -234,7 +235,7 @@ class RunSelectionPanelTest {
                         judgementPendingRunIds = listOf(Id(UUID(0, 2))),
                     )
             }
-            composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("도전 대상", substring = true)
+            composeRule.onNodeWithTag("stage_selection_stage_label").assertTextContains("도전 스테이지")
             composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("22분")
         }
         // 넘겨받은 기록 도전은 보여 주기만 하므로 선택을 바꾸지 않는다.
@@ -259,8 +260,8 @@ class RunSelectionPanelTest {
                 )
             }
         }
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("도전 대상", substring = true)
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("도전 대상: 스테이지 6")
+        composeRule.onNodeWithTag("stage_selection_stage_label").assertTextContains("도전 스테이지")
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 6")
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("5km · 31분 20초")
 
         composeRule
@@ -268,7 +269,7 @@ class RunSelectionPanelTest {
             .assertIsEnabled()
             .performClick()
 
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 러닝", substring = true)
+        composeRule.onNodeWithTag("stage_selection_stage_label").assertTextEquals("스테이지")
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("5km · 32분")
         composeRule.runOnIdle {
             assertEquals(listOf(RunSelection(RunSlotKind.MAINTENANCE)), changes)
@@ -309,8 +310,8 @@ class RunSelectionPanelTest {
     fun challengeIncomingLowerIntentDisplaysResolvedNextStage() {
         show(RunSelection(RunSlotKind.CHALLENGE, StageSelection.Lower(4)))
 
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("도전 대상", substring = true)
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("스테이지 6", substring = true)
+        composeRule.onNodeWithTag("stage_selection_stage_label").assertTextContains("도전 스테이지")
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 6", substring = true)
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("22분")
     }
 
@@ -361,8 +362,8 @@ class RunSelectionPanelTest {
     fun maximumStageStillDisplaysSelectedMaintenanceGoal() {
         show(RunSelection(RunSlotKind.MAINTENANCE), maximumPlan(firstStage = 1, firstDurationMs = 7_140_000))
 
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 러닝", substring = true)
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("스테이지 2", substring = true)
+        composeRule.onNodeWithTag("stage_selection_stage_label").assertTextEquals("스테이지")
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 2", substring = true)
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("120분")
         composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_locked").assertDoesNotExist()
@@ -373,8 +374,8 @@ class RunSelectionPanelTest {
     fun thirtiethStepOfContinuationLadderKeepsItsActualNumberAndMaintenanceGoal() {
         show(RunSelection(RunSlotKind.MAINTENANCE), maximumPlan())
 
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 러닝", substring = true)
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("스테이지 60", substring = true)
+        composeRule.onNodeWithTag("stage_selection_stage_label").assertTextEquals("스테이지")
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 60", substring = true)
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("70분")
         composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_invalid").assertDoesNotExist()

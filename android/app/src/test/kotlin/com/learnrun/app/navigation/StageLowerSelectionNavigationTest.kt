@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -42,7 +43,7 @@ class StageLowerSelectionNavigationTest {
         openLowerStart()
         composeRule.onNodeWithTag("stage_selection_current_stage").assertTextContains("현재 스테이지 6")
         composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 5", substring = true)
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 러닝: 스테이지 5")
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 5")
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("20분")
         // 시작 화면에는 스테이지를 바꾸는 조작이 없다.
         composeRule.onNodeWithTag("stage_selection_picker").assertDoesNotExist()
@@ -55,9 +56,9 @@ class StageLowerSelectionNavigationTest {
         composeRule.onNodeWithTag("stage_current_stage").assertTextContains("현재 스테이지 6")
         openStageStart()
 
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 러닝", substring = true)
+        composeRule.onNodeWithTag("stage_selection_stage_label").assertTextEquals("스테이지")
         composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 6", substring = true)
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 러닝: 스테이지 6")
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 6")
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("22분")
     }
 
@@ -67,9 +68,9 @@ class StageLowerSelectionNavigationTest {
         openLowerStart()
 
         composeRule.onNodeWithTag("stage_selection_current_stage").assertTextContains("현재 스테이지 6")
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 러닝: 스테이지 5")
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 5")
         composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
-        composeRule.onNodeWithTag("stage_selection_challenge_hint").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("stage_selection_challenge_hint").assertDoesNotExist()
         // 목표는 달리는 시간·목표 페이스·예상 거리로 나뉘어 보인다.
         composeRule.onNodeWithTag("stage_selection_pace").assertTextContains("5'45\" ~ 6'15\" /km", substring = true)
         composeRule.onNodeWithTag("stage_selection_expected").assertTextContains("약 3.2~3.5km")
@@ -82,12 +83,12 @@ class StageLowerSelectionNavigationTest {
         openLowerStart()
         composeRule.runOnIdle { reader.publish(readyStagePlan(current = 7)) }
         composeRule.onNodeWithTag("stage_selection_current_stage").assertTextContains("현재 스테이지 7")
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 러닝: 스테이지 5")
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 5")
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("20분")
 
         composeRule.runOnIdle { reader.publish(maximumStagePlan()) }
         composeRule.onNodeWithTag("stage_selection_current_stage").assertTextContains("현재 스테이지 60")
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 러닝: 스테이지 60")
+        composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 60")
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("70분")
         composeRule.onNodeWithTag("stage_selection_invalid").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_reassess").performScrollTo().assertIsDisplayed()
