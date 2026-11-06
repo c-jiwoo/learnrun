@@ -24,7 +24,9 @@
     "units": "시간은 밀리초, 거리는 미터, 페이스는 초/km다. 사다리는 DURATION·DISTANCE·RECORD만 허용하고 Goal은 축에 맞는 필드만 포함한다.",
     "numbers": "수치는 JSON number로 읽고 수치 값으로 비교한다. 이 초기 케이스는 계산 결과가 정수인 값만 사용한다.",
     "bounds": "생성 시 첫 목표와 단계 증가 후의 목표에 FR-010 범위를 적용한다. 사다리별 최대 30단계이며 그전에 수치 상한·하한에 닿을 수 있다. 최고 단계의 challengeGoal은 null이다. 단계 번호는 새 사다리에서 이어 붙인다.",
-    "paceRange": "DURATION·DISTANCE는 첫 범위를 유지한다. RECORD는 해당 단계 목표 기록/거리의 중심에 첫 범위 폭의 절반을 양쪽으로 적용한다. fast가 0 이하이면 1초/km로 자르며, 이때는 폭이 줄 수 있다."
+    "paceRange": "DURATION·DISTANCE는 첫 범위를 유지한다. RECORD는 해당 단계 목표 기록/거리의 중심에 첫 범위 폭의 절반을 양쪽으로 적용한다. fast가 0 이하이면 1초/km로 자르며, 이때는 폭이 줄 수 있다.",
+    "vdotCases": "T148 VDOT 계산과 역산(research §13). cases와 따로 두어 stage-1.0.0 로더가 읽지 않는다. ruleVersion은 stage-2.0.0이다. type=vdot는 distanceMeters·durationMs의 VDOT, distanceForVdot는 vdot·durationMs의 예상 거리(m), durationForVdot는 vdot·distanceMeters의 예상 기록(ms)이다. expected.results는 inputEvents와 1:1이고 각 이벤트의 tolerance 안에서 같아야 한다. 역산 결과는 다시 VDOT로 바꿔 StageRuleConfig.tolerance(1e-9) 안에서 입력 vdot와 같아야 한다.",
+    "worldRecordCases": "T148 세계 기록 기준(FR-010, research §17). type=minRecordMs는 거리별 한계 기록(ms), maxDistanceMeters는 고정 시간별 한계 거리(m), recordInRange·distanceInRange는 목표 기록·목표 거리가 범위 안인지(한계와 같으면 false)다. expected.results는 inputEvents와 1:1이고 숫자는 tolerance 안에서, 불리언은 그대로 비교한다. 폰 WorldRecordLimit과 서버(T162·T163)가 같은 케이스를 읽는다."
   },
   "cases": [
     {
@@ -6526,6 +6528,313 @@
             "slowSecPerKm": 431
           }
         }
+      }
+    }
+  ],
+  "vdotCases": [
+    {
+      "id": "vdot-3km-20min-to-30min",
+      "description": "3km를 20분에 달린 측정의 VDOT와 같은 점수로 30분 동안 달릴 예상 거리를 낸다. 1단계는 이 거리 × 0.9를 10m 내린 3970m다.",
+      "fr": [
+        "FR-008"
+      ],
+      "inputEvents": [
+        {
+          "type": "vdot",
+          "distanceMeters": 3000,
+          "durationMs": 1200000,
+          "tolerance": 1e-06
+        },
+        {
+          "type": "distanceForVdot",
+          "vdot": 26.315995876338,
+          "durationMs": 1800000,
+          "tolerance": 0.001
+        }
+      ],
+      "expected": {
+        "results": [
+          26.315995876,
+          4414.9726
+        ]
+      }
+    },
+    {
+      "id": "vdot-3970m-30min",
+      "description": "늘리기 1단계 3.97km/30분의 VDOT(startVdot)다.",
+      "fr": [
+        "FR-007",
+        "FR-008"
+      ],
+      "inputEvents": [
+        {
+          "type": "vdot",
+          "distanceMeters": 3970,
+          "durationMs": 1800000,
+          "tolerance": 1e-06
+        },
+        {
+          "type": "durationForVdot",
+          "vdot": 22.945684817433,
+          "distanceMeters": 3970,
+          "tolerance": 0.01
+        }
+      ],
+      "expected": {
+        "results": [
+          22.945684817,
+          1800000.0
+        ]
+      }
+    },
+    {
+      "id": "vdot-4km-26min-to-10km",
+      "description": "4km/26분 측정의 VDOT와 같은 점수의 10km 예상 기록. 1초 올리면 68:23, ÷ 0.9를 1초 올리면 1단계 75:59다.",
+      "fr": [
+        "FR-008"
+      ],
+      "inputEvents": [
+        {
+          "type": "vdot",
+          "distanceMeters": 4000,
+          "durationMs": 1560000,
+          "tolerance": 1e-06
+        },
+        {
+          "type": "durationForVdot",
+          "vdot": 27.617540209538,
+          "distanceMeters": 10000,
+          "tolerance": 0.01
+        }
+      ],
+      "expected": {
+        "results": [
+          27.61754021,
+          4102827.2702
+        ]
+      }
+    }
+  ],
+  "worldRecordCases": [
+    {
+      "id": "world-record-standard-distances",
+      "description": "표준 거리 6종목은 research §17 기록이 그대로 한계다.",
+      "fr": [
+        "FR-010"
+      ],
+      "inputEvents": [
+        {
+          "type": "minRecordMs",
+          "distanceMeters": 1500,
+          "tolerance": 0
+        },
+        {
+          "type": "minRecordMs",
+          "distanceMeters": 3000,
+          "tolerance": 0
+        },
+        {
+          "type": "minRecordMs",
+          "distanceMeters": 5000,
+          "tolerance": 0
+        },
+        {
+          "type": "minRecordMs",
+          "distanceMeters": 10000,
+          "tolerance": 0
+        },
+        {
+          "type": "minRecordMs",
+          "distanceMeters": 21097.5,
+          "tolerance": 0
+        },
+        {
+          "type": "minRecordMs",
+          "distanceMeters": 42195,
+          "tolerance": 0
+        }
+      ],
+      "expected": {
+        "results": [
+          206000,
+          437550,
+          755360,
+          1571000,
+          3402000,
+          7235000
+        ]
+      }
+    },
+    {
+      "id": "world-record-between-standard-distances",
+      "description": "표준 거리 사이는 양옆 기록의 VDOT를 log(거리)로 선형 보간한 점수의 예상 기록이 한계다.",
+      "fr": [
+        "FR-010"
+      ],
+      "inputEvents": [
+        {
+          "type": "minRecordMs",
+          "distanceMeters": 7500,
+          "tolerance": 0.01
+        },
+        {
+          "type": "minRecordMs",
+          "distanceMeters": 15000,
+          "tolerance": 0.01
+        },
+        {
+          "type": "minRecordMs",
+          "distanceMeters": 30000,
+          "tolerance": 0.01
+        }
+      ],
+      "expected": {
+        "results": [
+          1162121.8694,
+          2386437.1946,
+          4990359.0814
+        ]
+      }
+    },
+    {
+      "id": "world-record-outside-standard-distances",
+      "description": "1500m 미만은 1500m 기록의 VDOT, 마라톤 초과는 마라톤 기록의 VDOT로 예상 기록을 낸다.",
+      "fr": [
+        "FR-010"
+      ],
+      "inputEvents": [
+        {
+          "type": "minRecordMs",
+          "distanceMeters": 100,
+          "tolerance": 0.01
+        },
+        {
+          "type": "minRecordMs",
+          "distanceMeters": 1000,
+          "tolerance": 0.01
+        },
+        {
+          "type": "minRecordMs",
+          "distanceMeters": 50000,
+          "tolerance": 0.01
+        }
+      ],
+      "expected": {
+        "results": [
+          12518.5288,
+          133296.7086,
+          8661701.5813
+        ]
+      }
+    },
+    {
+      "id": "world-record-max-distance-by-duration",
+      "description": "시간 고정의 목표 거리 한계는 한계 기록이 고정 시간과 같아지는 거리다.",
+      "fr": [
+        "FR-010"
+      ],
+      "inputEvents": [
+        {
+          "type": "maxDistanceMeters",
+          "durationMs": 180000,
+          "tolerance": 0.001
+        },
+        {
+          "type": "maxDistanceMeters",
+          "durationMs": 206000,
+          "tolerance": 0.001
+        },
+        {
+          "type": "maxDistanceMeters",
+          "durationMs": 1800000,
+          "tolerance": 0.001
+        },
+        {
+          "type": "maxDistanceMeters",
+          "durationMs": 7200000,
+          "tolerance": 0.001
+        }
+      ],
+      "expected": {
+        "results": [
+          1323.927575,
+          1500.0,
+          11413.09329,
+          42006.879396
+        ]
+      }
+    },
+    {
+      "id": "world-record-equal-limit-is-out-of-range",
+      "description": "한계와 같거나 더 빠른 목표 기록, 한계와 같거나 더 먼 목표 거리는 범위 밖이다. 성별 구분은 없다.",
+      "fr": [
+        "FR-010"
+      ],
+      "inputEvents": [
+        {
+          "type": "recordInRange",
+          "distanceMeters": 5000,
+          "recordMs": 755360
+        },
+        {
+          "type": "recordInRange",
+          "distanceMeters": 5000,
+          "recordMs": 755361
+        },
+        {
+          "type": "recordInRange",
+          "distanceMeters": 7500,
+          "recordMs": 1162121
+        },
+        {
+          "type": "recordInRange",
+          "distanceMeters": 7500,
+          "recordMs": 1162122
+        },
+        {
+          "type": "recordInRange",
+          "distanceMeters": 1000,
+          "recordMs": 133296
+        },
+        {
+          "type": "recordInRange",
+          "distanceMeters": 1000,
+          "recordMs": 133297
+        },
+        {
+          "type": "distanceInRange",
+          "durationMs": 206000,
+          "distanceMeters": 1500
+        },
+        {
+          "type": "distanceInRange",
+          "durationMs": 206000,
+          "distanceMeters": 1499.99
+        },
+        {
+          "type": "distanceInRange",
+          "durationMs": 1800000,
+          "distanceMeters": 11420
+        },
+        {
+          "type": "distanceInRange",
+          "durationMs": 1800000,
+          "distanceMeters": 11410
+        }
+      ],
+      "expected": {
+        "results": [
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true
+        ]
       }
     }
   ]
