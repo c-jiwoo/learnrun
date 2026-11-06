@@ -20,13 +20,13 @@ import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.PaceRange
-import com.learnrun.core.domain.stage.StageRuleConfig
 import com.learnrun.core.domain.stage.model.ChallengeAvailability
 import com.learnrun.core.domain.stage.model.RunSlotKind
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.feature.stage.R
 import com.learnrun.feature.stage.stageGoalText
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToLong
 
 /**
@@ -88,8 +88,8 @@ internal fun TodayRunPlan.canChallenge(stage: Int): Boolean =
         )
 
 /**
- * 단계 목표. 지금·도전·낮은 단계는 plan 값을 쓴다. 위 단계는 [TodayRunPlan.challengeTargets]의 실제 목표를 쓰고,
- * 거기에도 없는 단계만 사다리 규칙(단계마다 같은 폭)으로 이어서 셈한다.
+ * 단계 목표. 지금·도전·낮은 단계와 위 단계 모두 계획에 담긴 실제 사다리 목표(`LadderCalculator.stepAt`)를 쓴다.
+ * 계획에 없는 단계(여정 단계 수 밖)는 가상 목표를 만들지 않고 가장 가까운 실제 단계 목표를 쓴다.
  */
 internal fun TodayRunPlan.goalFor(stage: Int): Goal {
     val current = current()
@@ -98,7 +98,7 @@ internal fun TodayRunPlan.goalFor(stage: Int): Goal {
     if (stage == current) return maintenance
     challengeTargets[stage]?.let { return it.goal }
     lowerStageTargets[stage]?.let { return it.goal }
-    return stepGoal(maintenance, stage - current)
+    return goalFor(nearestKnownStage(stage))
 }
 
 internal fun TodayRunPlan.paceFor(stage: Int): PaceRange =
@@ -107,51 +107,61 @@ internal fun TodayRunPlan.paceFor(stage: Int): PaceRange =
         ?: lowerStageTargets[stage]?.paceRange
         ?: requireNotNull(maintenance).paceRange
 
-private fun stepGoal(
-    base: Goal,
-    steps: Int,
-): Goal {
-    val rule = StageRuleConfig.DEFAULT
-    return when (base.axis) {
-        Axis.DURATION -> {
-            base.copy(
-                durationMs =
-                    (
-                        requireNotNull(
-                            base.durationMs,
-                        ) + steps * rule.durationStepMs
-                    ).coerceIn(rule.minDurationMs, rule.maxDurationMs),
-            )
-        }
-
-        Axis.DISTANCE -> {
-            base.copy(
-                distanceMeters =
-                    (
-                        requireNotNull(
-                            base.distanceMeters,
-                        ) + steps * rule.distanceStepMeters
-                    ).coerceIn(rule.minDistanceMeters, rule.maxDistanceMeters),
-            )
-        }
-
-        Axis.RECORD -> {
-            base.copy(targetTimeMs = (requireNotNull(base.targetTimeMs) - steps * rule.recordStepMs).coerceAtLeast(rule.minRecordMs))
-        }
-
-        Axis.WEIGHT -> {
-            error("체중 목표는 스테이지 목표가 아니다")
-        }
-    }
+/** 계획에 목표가 있는 단계 중 [stage]에 가장 가까운 단계. 위쪽이면 가장 높은 단계, 아래쪽이면 가장 낮은 단계다. */
+private fun TodayRunPlan.nearestKnownStage(stage: Int): Int {
+    val current = current()
+    val known =
+        challengeTargets.keys + lowerStageTargets.keys + current +
+            listOfNotNull((challenge as? ChallengeAvailability.Available)?.targetStage)
+    return if (stage > current) known.max() else known.min()
 }
 
-/** 한 단계 오를 때 목표가 바뀌는 폭. 기록 줄이기 축은 줄어드는 시간이다. */
-internal fun stepOf(axis: Axis): Goal {
-    val rule = StageRuleConfig.DEFAULT
-    return when (axis) {
-        Axis.DISTANCE -> Goal(axis = Axis.DISTANCE, distanceMeters = rule.distanceStepMeters.toDouble())
-        Axis.RECORD -> Goal(axis = Axis.DURATION, durationMs = rule.recordStepMs)
-        else -> Goal(axis = Axis.DURATION, durationMs = rule.durationStepMs)
+/** 다음 단계로 오를 때 목표가 바뀌는 양. [amount]는 바뀌는 쪽 값만 담고 [shrinks]면 목표 기록이 줄어든다. */
+internal data class StageStep(
+    val amount: Goal,
+    val shrinks: Boolean,
+)
+
+/**
+ * 지금 단계와 바로 위 단계 목표의 실제 차이(FR-004). 여정 칸 크기는 단계마다 다르므로 고정 폭을 쓰지 않는다.
+ * 바로 위 단계 목표가 계획에 없으면(여정 마지막 단계) null이다.
+ */
+internal fun TodayRunPlan.nextStageStep(): StageStep? {
+    val next = current() + 1
+    val goal =
+        (challenge as? ChallengeAvailability.Available)?.takeIf { it.targetStage == next }?.goal
+            ?: challengeTargets[next]?.goal
+            ?: return null
+    return stepBetween(requireNotNull(maintenance).goal, goal)
+}
+
+/** 두 단계 목표 사이에서 바뀐 값. 목표 기록(줄이기·stage-1.x RECORD), 거리(늘리기·거리 버티기), 시간(시간 버티기) 순으로 본다. */
+internal fun stepBetween(
+    from: Goal,
+    to: Goal,
+): StageStep? {
+    val fromTime = from.targetTimeMs
+    val toTime = to.targetTimeMs
+    val fromDistance = from.distanceMeters
+    val toDistance = to.distanceMeters
+    val fromDuration = from.durationMs
+    val toDuration = to.durationMs
+    return when {
+        fromTime != null && toTime != null && fromTime != toTime -> {
+            StageStep(Goal(axis = Axis.DURATION, durationMs = abs(toTime - fromTime)), shrinks = toTime < fromTime)
+        }
+
+        fromDistance != null && toDistance != null && fromDistance != toDistance -> {
+            StageStep(Goal(axis = Axis.DISTANCE, distanceMeters = abs(toDistance - fromDistance)), shrinks = toDistance < fromDistance)
+        }
+
+        fromDuration != null && toDuration != null && fromDuration != toDuration -> {
+            StageStep(Goal(axis = Axis.DURATION, durationMs = abs(toDuration - fromDuration)), shrinks = toDuration < fromDuration)
+        }
+
+        else -> {
+            null
+        }
     }
 }
 
