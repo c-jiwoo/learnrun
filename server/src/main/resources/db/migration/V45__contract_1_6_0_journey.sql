@@ -59,7 +59,10 @@ ALTER TABLE ladder_replacement_history
     ADD CONSTRAINT ladder_replacement_history_reference_measurement_fkey
         FOREIGN KEY (reference_measurement_id, user_id) REFERENCES measurement_results (id, user_id),
     ADD CONSTRAINT ladder_replacement_history_new_journey_check
-        CHECK ((new_journey_id IS NULL) = (new_journey_kind IS NULL));
+        CHECK ((new_journey_id IS NULL) = (new_journey_kind IS NULL)),
+    -- NEXT_JOURNEY는 1.6.0에 생긴 사유라 이전 여정과 새 여정이 항상 있다.
+    ADD CONSTRAINT ladder_replacement_history_next_journey_check
+        CHECK (reason <> 'NEXT_JOURNEY' OR (new_journey_id IS NOT NULL AND previous_journey_id IS NOT NULL));
 
 ALTER TABLE ladder_replacement_history DROP CONSTRAINT ladder_replacement_history_reason_check;
 ALTER TABLE ladder_replacement_history ADD CONSTRAINT ladder_replacement_history_reason_check
