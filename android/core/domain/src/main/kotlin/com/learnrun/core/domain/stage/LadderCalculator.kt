@@ -72,7 +72,7 @@ class LadderCalculator(
             firstStageGoal = goal,
             firstPaceRange = firstPace,
             maxStageNumber = lastStage,
-            ruleVersion = config.ruleVersion,
+            ruleVersion = StageRuleConfig.LEGACY_RULE_VERSION,
             createdAt = now,
             appliedAt = now,
             revision = 0L,
@@ -86,7 +86,7 @@ class LadderCalculator(
         ladder: StageLadder,
         n: Int,
     ): LadderStep? {
-        require(ladder.ruleVersion == config.ruleVersion) { "Unsupported stage rule version: ${ladder.ruleVersion}" }
+        require(ladder.ruleVersion == StageRuleConfig.LEGACY_RULE_VERSION) { "Unsupported stage rule version: ${ladder.ruleVersion}" }
         require(ladder.validate() is DomainResult.Success) { "Invalid stored ladder" }
         require(ladder.maxStageNumber == maxStageNumber(ladder.firstStageGoal, ladder.firstStageNumber)) {
             "Stored maximum stage does not match ${ladder.ruleVersion}"

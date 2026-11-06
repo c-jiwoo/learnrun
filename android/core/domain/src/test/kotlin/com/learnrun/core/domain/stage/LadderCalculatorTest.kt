@@ -143,7 +143,7 @@ class LadderCalculatorTest {
             DynamicTest.dynamicTest("stage-1.0.0: $field 변경 거절") {
                 val stored = storedLadder()
 
-                assertEquals(stored.ruleVersion, changed.ruleVersion)
+                assertEquals(StageRuleConfig.DEFAULT.ruleVersion, changed.ruleVersion)
                 assertThrows(IllegalArgumentException::class.java) {
                     LadderCalculator(changed).stepAt(stored, 2)
                 }
