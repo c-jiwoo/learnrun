@@ -105,7 +105,9 @@ import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.consent.ConsentKind
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.port.ConsentRepository
+import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.PermissionStateProvider
+import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
@@ -411,6 +413,9 @@ fun LearnRunNavHost(
     pendingFriendCodes: PendingFriendCodeStore? = null,
     // 014 친구 알림을 눌러 앱을 열 때마다 바뀌는 값. 바뀌면 친구 탭으로 간다(친구 기록 상세로 가는 경로는 없다, spec FR-016).
     openFriendsSignal: Int = 0,
+    // 018 주간 리포트 알림을 눌러 앱을 열면 들어오는 값. 처리하면 [onWeeklyReportSignalHandled]로 비운다.
+    openWeeklyReportSignal: OpenWeeklyReportSignal? = null,
+    onWeeklyReportSignalHandled: () -> Unit = {},
     distanceMilestones: DistanceMilestoneRepository? = null,
 ) {
     // 계정 전환·로그아웃 때 캐시와 진행 중 명령을 함께 버린다. 다른 탭으로 이동할 때는 유지한다.
@@ -867,6 +872,13 @@ fun LearnRunNavHost(
                         onItemClick = { item -> navController.navigate(LearnRunRoutes.settingsItem(item)) },
                         voiceGuideOn = voiceOn?.value,
                         onVoiceGuideChange = { on -> voiceGuidance?.let { scope.launch { it.setEnabled(on) } } },
+                        onWeeklyReportChange =
+                            profiles?.let { repository ->
+                                { on: Boolean ->
+                                    scope.launch { repository.patch(ProfilePatch(weeklyReportNotificationReceive = Patch.Set(on))) }
+                                    Unit
+                                }
+                            },
                     )
                 }
             }
@@ -1273,6 +1285,18 @@ fun LearnRunNavHost(
             }
         }
     }
+    // 상세 화면이 들어올 때 읽음을 남기고, Room에 아직 없으면 단건 조회를 한다(WeeklyReportDetailViewModel).
+    // 앱이 꺼진 상태에서 알림을 누르면 그래프가 준비되기 전에 신호가 오므로 현재 route가 생긴 뒤 처리한다. 처리한 신호는
+    // 보낸 쪽(MainActivity)에서 비우게 해, 처리 여부를 화면 상태에 남기지 않는다(재생성 뒤 새 신호를 놓치지 않게).
+    LaunchedEffect(openWeeklyReportSignal, currentRoute) {
+        val signal = openWeeklyReportSignal ?: return@LaunchedEffect
+        val route = currentRoute ?: return@LaunchedEffect
+        // 달리는 중이거나 로그인 전이면 친구 알림처럼 이동하지 않고 버린다.
+        if (signedIn && !runRequested && route != LearnRunRoutes.SIGNUP && weeklyReports != null) {
+            navController.navigate(RecordsDestinations.weekly(signal.weekStart)) { launchSingleTop = true }
+        }
+        onWeeklyReportSignalHandled()
+    }
     LaunchedEffect(signedIn) {
         // 처음부터 세션이 없으면 시작 화면이 이미 가입 화면이다. 그래프가 아직 없을 때(route null)도 건드리지 않는다.
         val route = navController.currentDestination?.route
@@ -1653,3 +1677,9 @@ internal fun NavController.goStageHome() {
         launchSingleTop = true
     }
 }
+
+/** 018 주간 리포트 알림 진입 신호. 같은 주 알림을 연달아 눌러도 다른 값이 되도록 [serial]을 올린다. */
+data class OpenWeeklyReportSignal(
+    val weekStart: LocalDate,
+    val serial: Int,
+)

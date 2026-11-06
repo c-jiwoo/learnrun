@@ -58,6 +58,8 @@ data class ProfilePatch(
     // 1.3.0. 신장·성별. null은 삭제다.
     val heightCm: Patch<Double?> = Patch.Keep,
     val sex: Patch<Sex?> = Patch.Keep,
+    // 1.5.0(018). 주간 리포트 알림 받기. null을 받지 않는다.
+    val weeklyReportNotificationReceive: Patch<Boolean> = Patch.Keep,
     // 013이 워치 연결·해제 때만 쓴다. 연결 이력이며 현재 연결 상태는 013 WatchStatusProvider가 준다.
     val watchConnected: Patch<Boolean> = Patch.Keep,
 )
