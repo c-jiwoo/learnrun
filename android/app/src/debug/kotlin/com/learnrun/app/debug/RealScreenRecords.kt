@@ -168,6 +168,7 @@ private fun sampleRows(): List<RecordListItem> {
             notUploaded = false,
             assessment = null,
             verdict = judgement,
+            promoted = kind == RunKind.CHALLENGE && judgement == RecordVerdict.PASSED,
         )
     }
 }
