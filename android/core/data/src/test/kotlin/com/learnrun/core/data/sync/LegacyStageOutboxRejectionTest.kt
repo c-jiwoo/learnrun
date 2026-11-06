@@ -13,6 +13,7 @@ import com.learnrun.core.data.network.dto.FoundationMutationDto
 import com.learnrun.core.data.network.dto.FoundationStateDto
 import com.learnrun.core.data.network.dto.GoalDto
 import com.learnrun.core.data.network.dto.LadderReservationDto
+import com.learnrun.core.data.network.dto.MeasurementResultDto
 import com.learnrun.core.data.network.dto.PaceRangeDto
 import com.learnrun.core.data.network.dto.RunBatchDto
 import com.learnrun.core.data.network.dto.RunMutationDto
@@ -41,13 +42,13 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import retrofit2.Response
 import java.lang.reflect.Proxy
+import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 import kotlin.random.Random
@@ -101,7 +102,7 @@ class LegacyStageOutboxRejectionTest {
         runTest {
             val easier = insertFoundation(reservation(choice = "EASIER", status = "RESERVED", boundary = "NEXT_STAGE_RUN"))
             val keep = insertFoundation(reservation(choice = "KEEP", status = "KEPT", boundary = "NEXT_STAGE_RUN"))
-            val valid = insertFoundation(reservation(choice = "DEFAULT", status = "APPLIED", boundary = "INITIAL_SELECTION"))
+            val valid = insertFoundation()
 
             coordinator.syncNow()
 
@@ -109,7 +110,7 @@ class LegacyStageOutboxRejectionTest {
             assertRejected(easier, keep)
             // 뒤의 행은 서버에 반영되고 outbox에서 빠진다.
             assertEquals(1, server.foundation.revision)
-            assertEquals(listOf(valid.reservationId()), server.foundation.ladderReservations.map { it.id.toString() })
+            assertTrue(server.foundation.ladderReservations.isEmpty())
 
             coordinator.syncNow()
 
@@ -163,16 +164,12 @@ class LegacyStageOutboxRejectionTest {
             assertEquals(setOf(validRunId.value), server.createdRuns)
         }
 
-    @Ignore(
-        "S15P31E104-464 확인 필요: stageSync가 있으면 sendRound가 보낼 수 없는(CONFLICT) FOUNDATION 행에서 " +
-            "awaitPrerequisite로 멈춰 뒤의 기반 상태 행과 그 뒤 순서인 run batch까지 보내지 않는다",
-    )
     @Test
     fun `앱 구성처럼 stageSync를 붙여도 EASIER 예약 행만 REJECTED로 멈추고 뒤의 기반 상태 행과 run은 보낸다`() =
         runTest {
             coordinator = coordinator(StageSyncHandler(unsupportedStageApi(), account.databases))
             val easier = insertFoundation(reservation(choice = "EASIER", status = "RESERVED", boundary = "NEXT_STAGE_RUN"))
-            val valid = insertFoundation(reservation(choice = "DEFAULT", status = "APPLIED", boundary = "INITIAL_SELECTION"))
+            val valid = insertFoundation()
             runs.start(RepositoryFixtures.maintenanceStart(runId = validRunId))
 
             coordinator.syncNow()
@@ -181,6 +178,91 @@ class LegacyStageOutboxRejectionTest {
             assertEquals(listOf(easier, valid), server.foundationMutations)
             assertRejected(easier)
             assertEquals(setOf(validRunId.value), server.createdRuns)
+        }
+
+    @Test
+    fun `stageSync에서 거절된 RECORD 축 run을 선행으로 둔 기반 상태 행은 기다리지 않고 보낸다`() =
+        runTest {
+            coordinator = coordinator(StageSyncHandler(unsupportedStageApi(), account.databases))
+            val (legacy, _) = queueLegacyAndValidStarts()
+            val measured =
+                insertFoundation(measurementRunId = legacyRunId.value)
+
+            coordinator.syncNow()
+            coordinator.syncNow()
+            // 선행 run start는 다시 오지 않으므로 기반 상태 행을 보내 서버 판단에 맡기고, 뒤의 run도 보낸다.
+            assertEquals(listOf(measured), server.foundationMutations)
+            assertRejected(legacy)
+            assertEquals(setOf(validRunId.value), server.createdRuns)
+        }
+
+    @Test
+    fun `stageSync에서 다시 보낼 기반 상태 행이 5xx로 실패하면 뒤의 기반 상태 행과 run은 기다린다`() =
+        runTest {
+            coordinator = coordinator(StageSyncHandler(unsupportedStageApi(), account.databases))
+            val first = insertFoundation()
+            val second = insertFoundation()
+            runs.start(RepositoryFixtures.maintenanceStart(runId = validRunId))
+            server.failNextFoundation = 503
+
+            coordinator.syncNow()
+
+            assertEquals(listOf(first), server.foundationMutations)
+            assertEquals(
+                SyncState.RETRY,
+                account.db
+                    .outboxDao()
+                    .get(first)
+                    ?.state,
+            )
+            assertEquals(
+                SyncState.PENDING,
+                account.db
+                    .outboxDao()
+                    .get(second)
+                    ?.state,
+            )
+            assertTrue(server.createdRuns.isEmpty())
+
+            clock.advance(Duration.ofHours(1))
+            coordinator.syncNow()
+            // 다시 보낸 뒤에야 순서대로 이어 보낸다.
+            assertEquals(listOf(first, first, second), server.foundationMutations)
+            assertTrue(account.outbox().isEmpty())
+            assertEquals(setOf(validRunId.value), server.createdRuns)
+        }
+
+    @Test
+    fun `stageSync에서 409로 병합을 기다리는 기반 상태 행은 거절 확정이 아니라 뒤의 행과 run을 계속 기다린다`() =
+        runTest {
+            coordinator = coordinator(StageSyncHandler(unsupportedStageApi(), account.databases))
+            val waiting =
+                insertFoundation(
+                    state = SyncState.CONFLICT,
+                    lastError = "CONFLICT:REVISION_CONFLICT",
+                )
+            val next = insertFoundation()
+            runs.start(RepositoryFixtures.maintenanceStart(runId = validRunId))
+
+            coordinator.syncNow()
+            coordinator.syncNow()
+
+            assertTrue(server.foundationMutations.isEmpty())
+            assertEquals(
+                SyncState.CONFLICT,
+                account.db
+                    .outboxDao()
+                    .get(waiting)
+                    ?.state,
+            )
+            assertEquals(
+                SyncState.PENDING,
+                account.db
+                    .outboxDao()
+                    .get(next)
+                    ?.state,
+            )
+            assertTrue(server.createdRuns.isEmpty())
         }
 
     /** 두 run을 시작하고 첫 run의 start 행을 1.6.0 전 앱이 남긴 RECORD 축 본문으로 바꾼다. start 행 mutationId를 순서대로 준다. */
@@ -205,12 +287,13 @@ class LegacyStageOutboxRejectionTest {
         }
     }
 
-    private val reservationIds = mutableMapOf<String, String>()
-
-    private fun String.reservationId(): String = reservationIds.getValue(this)
-
-    /** 1.6.0 전 앱이 남긴 그대로 outbox에 넣는다. 지금 도메인은 이런 예약을 만들지 않는다. */
-    private suspend fun insertFoundation(reservation: LadderReservationDto): String {
+    /** 기반 상태 행을 outbox에 그대로 넣는다. [reservation]은 1.6.0 전 앱이 남긴 예약이다. 지금 도메인은 이런 예약을 만들지 않는다. */
+    private suspend fun insertFoundation(
+        reservation: LadderReservationDto? = null,
+        measurementRunId: UUID? = null,
+        state: SyncState = SyncState.PENDING,
+        lastError: String? = null,
+    ): String {
         val mutationId = ids.newId()
         val body =
             FoundationMutationDto(
@@ -218,8 +301,8 @@ class LegacyStageOutboxRejectionTest {
                 baseRevision = 0,
                 stage = null,
                 goalChanges = emptyList(),
-                measurements = emptyList(),
-                ladderReservations = listOf(reservation),
+                measurements = listOfNotNull(measurementRunId?.let(::measurement)),
+                ladderReservations = listOfNotNull(reservation),
                 ladderHistory = emptyList(),
             )
         account.db.outboxDao().insert(
@@ -232,15 +315,32 @@ class LegacyStageOutboxRejectionTest {
                 baseRevision = 0,
                 localRevision = 0,
                 payload = NetworkJson.json.encodeToString(FoundationMutationDto.serializer(), body),
-                state = SyncState.PENDING,
-                attempts = 0,
+                state = state,
+                attempts = if (state == SyncState.PENDING) 0 else 1,
                 nextAttemptAt = null,
-                lastError = null,
+                lastError = lastError,
             ),
         )
-        reservationIds[mutationId.toString()] = reservation.id.toString()
         return mutationId.toString()
     }
+
+    private fun measurement(runId: UUID) =
+        MeasurementResultDto(
+            id = ids.newId().value,
+            runId = runId,
+            type = "ASSESSMENT",
+            configuration = "DURATION",
+            sustainedMs = 1_800_000,
+            distanceMeters = 5_000.0,
+            comfortablePaceSecPerKm = 380.0,
+            endReason = "COMPLETED",
+            perceivedExertion = 3,
+            valid = true,
+            invalidReason = null,
+            measuredAt = clock.now(),
+            axis = "DURATION",
+            goal = GoalDto("DURATION", durationMs = 1_800_000),
+        )
 
     private fun reservation(
         choice: String,
@@ -248,7 +348,6 @@ class LegacyStageOutboxRejectionTest {
         boundary: String,
     ): LadderReservationDto {
         val goal = GoalDto("DURATION", durationMs = 1_800_000)
-        val applied = status == "APPLIED"
         return LadderReservationDto(
             id = ids.newId().value,
             measurementId = ids.newId().value,
@@ -262,10 +361,10 @@ class LegacyStageOutboxRejectionTest {
             selectedAt = clock.now(),
             boundary = boundary,
             status = status,
-            appliedLadderId = if (applied) ids.newId().value else null,
-            startStageNumber = if (applied) 1 else null,
-            appliedAt = if (applied) clock.now() else null,
-            appliedWeek = if (applied) RunFixtures.START.atZone(RunFixtures.SEOUL).toLocalDate() else null,
+            appliedLadderId = null,
+            startStageNumber = null,
+            appliedAt = null,
+            appliedWeek = null,
         )
     }
 }
@@ -280,8 +379,15 @@ private class LegacyRejectingServer(
     var foundation = FoundationStateDto(0, Instant.EPOCH, null)
         private set
 
+    /** 다음 기반 상태 요청 한 번을 이 HTTP 상태로 실패시킨다. */
+    var failNextFoundation: Int? = null
+
     override suspend fun syncFoundation(body: FoundationMutationDto): Response<FoundationStateDto> {
         foundationMutations += body.mutationId.toString()
+        failNextFoundation?.let { status ->
+            failNextFoundation = null
+            return error(status, "SERVICE_UNAVAILABLE")
+        }
         if (body.baseRevision != foundation.revision) return error(409, "REVISION_CONFLICT")
         val legacy =
             body.ladderReservations.any {
@@ -359,7 +465,7 @@ private fun unsupportedStageApi(): StageApi =
 private object NoopSyncScheduler : SyncScheduler {
     override fun enqueue(
         userId: Id,
-        delay: java.time.Duration,
+        delay: Duration,
     ) = Unit
 
     override fun cancel(userId: Id) = Unit
