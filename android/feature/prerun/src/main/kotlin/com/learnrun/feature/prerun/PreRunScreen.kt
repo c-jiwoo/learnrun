@@ -3,9 +3,12 @@ package com.learnrun.feature.prerun
 import android.content.pm.ApplicationInfo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -15,7 +18,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -112,75 +117,121 @@ fun PreRunScreen(
                 style = LearnRunTheme.typography.labelSmall,
             )
         }
-        Column(
-            modifier =
+        // 헤더는 고정하고 내용만 스크롤한다. 헤더 바로 아래에 바탕색에서 투명으로 가는 띠를 올려 스크롤되는 내용이 헤더 밑으로
+        // 자연스럽게 사라지게 한다. GPS 상태와 시작 키는 내용 맨 끝에서 함께 스크롤한다(2026-11-06, 하단 고정 해제).
+        Box(Modifier.weight(1f)) {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .then(content)
+                        .padding(top = spacing.section + spacing.sm, bottom = spacing.section),
+                verticalArrangement = Arrangement.spacedBy(spacing.section),
+            ) {
+                ScrollContent(
+                    state,
+                    slots,
+                    mapLocation,
+                    onSelectionChange,
+                    onPain,
+                    onPainArea,
+                    onFatigue,
+                    runMode,
+                    onToggleRunMode,
+                    onRunMode,
+                    onPhonePosition,
+                    onWatchSettings,
+                )
+                GpsStartBar(
+                    state.gps,
+                    state.primaryAction,
+                    gpsJumpNotice,
+                    onPrimaryAction,
+                    onPermission,
+                    waitingForWatchStart = state.waitingForWatchStart,
+                    watchSent = watchSent,
+                    onLeave = onHome,
+                    contentPadding = PaddingValues(vertical = spacing.lg),
+                )
+            }
+            val screen = LearnRunTheme.colors.screen
+            Box(
                 Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .then(content)
-                    .padding(vertical = spacing.section),
-            verticalArrangement = Arrangement.spacedBy(spacing.section),
-        ) {
-            val stage = state.screenMode == PreRunScreenMode.STAGE
-            state.assessmentPlan?.takeIf { !stage }?.let {
-                Column(Modifier.testTag(PreRunTestTags.ASSESSMENT_GUIDE)) { slots.assessmentGuide(it) }
-            }
-            // 시안은 지도와 첫 카드 사이를 카드 사이보다 조금 넓게(lg) 둔다.
-            PreRunMapCard(
-                state.weather,
-                state.gps,
-                Modifier.padding(bottom = spacing.lg - spacing.section).testTag(PreRunTestTags.MAP),
-                location = mapLocation,
-                map = slots.map,
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(spacing.xl)
+                    .background(Brush.verticalGradient(listOf(screen, screen.copy(alpha = 0f)))),
             )
-            if (stage) {
-                TodayRunCard(state, Modifier.testTag(PreRunTestTags.TODAY_RUN)) {
-                    val plan = state.todayPlan
-                    val selection = state.selection
-                    if (plan != null && selection != null) slots.selectionPanel(plan, selection, onSelectionChange)
-                }
-                CheckInSection(state.checkIn, onPain, onPainArea, onFatigue, Modifier.testTag(PreRunTestTags.CHECK_IN))
+        }
+    }
+}
+
+/** 지도·스테이지 정보·몸 상태·러닝 방식 카드. 스크롤되는 본문이고 GPS 상태·시작 키는 호출자가 뒤에 붙인다. */
+@Composable
+private fun ScrollContent(
+    state: PreRunState,
+    slots: PreRunSlots,
+    mapLocation: LocationFix?,
+    onSelectionChange: (RunSelection) -> Unit,
+    onPain: (Boolean) -> Unit,
+    onPainArea: (PainArea) -> Unit,
+    onFatigue: (Int) -> Unit,
+    runMode: BringIntoViewRequester,
+    onToggleRunMode: () -> Unit,
+    onRunMode: (RunMode) -> Unit,
+    onPhonePosition: (PhonePosition) -> Unit,
+    onWatchSettings: () -> Unit,
+) {
+    val spacing = LearnRunTheme.spacing
+    val stage = state.screenMode == PreRunScreenMode.STAGE
+    state.assessmentPlan?.takeIf { !stage }?.let {
+        Column(Modifier.testTag(PreRunTestTags.ASSESSMENT_GUIDE)) { slots.assessmentGuide(it) }
+    }
+    // 시안은 지도와 첫 카드 사이를 카드 사이보다 조금 넓게(lg) 둔다.
+    PreRunMapCard(
+        state.weather,
+        state.gps,
+        Modifier.padding(bottom = spacing.lg - spacing.section).testTag(PreRunTestTags.MAP),
+        location = mapLocation,
+        map = slots.map,
+    )
+    if (stage) {
+        TodayRunCard(state, Modifier.testTag(PreRunTestTags.TODAY_RUN)) {
+            val plan = state.todayPlan
+            val selection = state.selection
+            if (plan != null && selection != null) slots.selectionPanel(plan, selection, onSelectionChange)
+        }
+        CheckInSection(state.checkIn, onPain, onPainArea, onFatigue, Modifier.testTag(PreRunTestTags.CHECK_IN))
+    }
+    Column(Modifier.bringIntoViewRequester(runMode)) {
+        val summary = state.runModeSummary
+        if (summary == null) {
+            LearnRunCard(Modifier.fillMaxWidth().testTag(PreRunTestTags.RUN_MODE)) {
+                Text(
+                    stringResource(R.string.prerun_section_run_mode),
+                    style = LearnRunTheme.typography.title,
+                    color = LearnRunTheme.colors.textPrimary,
+                )
             }
-            Column(Modifier.bringIntoViewRequester(runMode)) {
-                val summary = state.runModeSummary
-                if (summary == null) {
-                    LearnRunCard(Modifier.fillMaxWidth().testTag(PreRunTestTags.RUN_MODE)) {
-                        Text(
-                            stringResource(R.string.prerun_section_run_mode),
-                            style = LearnRunTheme.typography.title,
-                            color = LearnRunTheme.colors.textPrimary,
-                        )
-                    }
-                } else {
-                    RunModeSummary(
-                        summary,
-                        state.runModeOptions,
-                        onToggleRunMode,
-                        onRunMode,
-                        onPhonePosition,
-                        onWatchSettings,
-                        Modifier.testTag(PreRunTestTags.RUN_MODE),
-                    )
-                    if (state.watchBatteryLow) {
-                        LearnRunTag(
-                            text = stringResource(R.string.prerun_watch_battery_low),
-                            tone = LearnRunTagTone.WARNING,
-                            modifier = Modifier.padding(top = spacing.sm),
-                        )
-                    }
-                }
+        } else {
+            RunModeSummary(
+                summary,
+                state.runModeOptions,
+                onToggleRunMode,
+                onRunMode,
+                onPhonePosition,
+                onWatchSettings,
+                Modifier.testTag(PreRunTestTags.RUN_MODE),
+            )
+            if (state.watchBatteryLow) {
+                LearnRunTag(
+                    text = stringResource(R.string.prerun_watch_battery_low),
+                    tone = LearnRunTagTone.WARNING,
+                    modifier = Modifier.padding(top = spacing.sm),
+                )
             }
         }
-        GpsStartBar(
-            state.gps,
-            state.primaryAction,
-            gpsJumpNotice,
-            onPrimaryAction,
-            onPermission,
-            waitingForWatchStart = state.waitingForWatchStart,
-            watchSent = watchSent,
-            onLeave = onHome,
-        )
     }
 }
 

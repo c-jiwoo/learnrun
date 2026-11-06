@@ -2,6 +2,7 @@ package com.learnrun.feature.prerun.section
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -22,7 +23,7 @@ import com.learnrun.feature.prerun.PreRunTestTags
 import com.learnrun.feature.prerun.R
 import com.learnrun.core.designsystem.R as DesignR
 
-/** 시안 218:2·219:2의 하단 GPS 상태와 시작 조작. 준비 판정과 안내 노출 이력은 ViewModel이 맡는다. */
+/** 시안 218:2·219:2의 GPS 상태와 시작 조작. 2026-11-06부터 화면 아래에 고정하지 않고 내용 끝에서 함께 스크롤한다. 준비 판정과 안내 노출 이력은 ViewModel이 맡는다. */
 @Composable
 fun GpsStartBar(
     gps: GpsStatus,
@@ -34,9 +35,10 @@ fun GpsStartBar(
     waitingForWatchStart: Boolean = false,
     watchSent: Boolean = false,
     onLeave: () -> Unit = {},
+    contentPadding: PaddingValues = PaddingValues(horizontal = LearnRunTheme.spacing.xl, vertical = LearnRunTheme.spacing.lg),
 ) {
     Column(
-        modifier.fillMaxWidth().padding(horizontal = LearnRunTheme.spacing.xl, vertical = LearnRunTheme.spacing.lg),
+        modifier.fillMaxWidth().padding(contentPadding),
         verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
