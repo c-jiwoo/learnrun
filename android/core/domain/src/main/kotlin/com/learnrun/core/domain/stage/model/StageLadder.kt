@@ -36,7 +36,11 @@ fun isJourneyRuleVersion(ruleVersion: String): Boolean =
         .toIntOrNull()
         ?.let { it >= JOURNEY_RULE_MAJOR_VERSION } == true
 
-/** 사다리 생성 입력의 소유자·예약·근거 기록. 식별자 생성과 기록 조회는 호출 측에서 맡는다. */
+/**
+ * 사다리 생성 입력의 소유자·예약·근거 기록. 식별자 생성과 기록 조회는 호출 측에서 맡는다.
+ * source별 근거 조합은 data-model §1 검증을 따른다. 기존 세 source의 조합은 stage-1.x와 같고,
+ * stage-1.x 사다리가 새 source를 쓰지 못하게 막는 것은 [StageLadder.validate]가 맡는다.
+ */
 data class LadderBasis(
     val userId: Id,
     val ladderReservationId: Id? = null,
@@ -61,9 +65,20 @@ data class LadderBasis(
                     absent(ladderReservationId, "ladderReservationId")
                 }
 
-                // 새 source의 근거 조합은 T150에서 채운다.
-                LadderSource.NEXT_JOURNEY, LadderSource.LEGACY_RESET -> {
-                    Unit
+                // 직전 여정을 끝낸 프로필 변경과 마지막 단계를 깬 run. 긴 휴식 뒤 다시 쟀으면 측정도 함께 둔다.
+                LadderSource.NEXT_JOURNEY -> {
+                    required(profileChangeId, "profileChangeId")
+                    required(basisRunId, "basisRunId")
+                    absent(ladderReservationId, "ladderReservationId")
+                    absent(goalChangeReservationId, "goalChangeReservationId")
+                }
+
+                // 예약 없이 마지막으로 적용한 측정만으로 첫 여정을 만든다(research §15).
+                LadderSource.LEGACY_RESET -> {
+                    required(basisMeasurementId, "basisMeasurementId")
+                    absent(ladderReservationId, "ladderReservationId")
+                    absent(goalChangeReservationId, "goalChangeReservationId")
+                    absent(profileChangeId, "profileChangeId")
                 }
             }
         }

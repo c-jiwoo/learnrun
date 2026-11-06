@@ -203,6 +203,57 @@ class StageModelValidationTest {
     }
 
     @Test
+    fun `next journey basis requires a profile change and the cleared run`() {
+        val basis = LadderBasis(id, basisRunId = id, profileChangeId = id)
+        assertTrue(basis.validate(LadderSource.NEXT_JOURNEY) is DomainResult.Success)
+        // 긴 휴식 뒤 다시 쟀으면 측정 id도 함께 둔다.
+        assertTrue(basis.copy(basisMeasurementId = id).validate(LadderSource.NEXT_JOURNEY) is DomainResult.Success)
+        for (invalid in listOf(
+            basis.copy(profileChangeId = null),
+            basis.copy(basisRunId = null),
+            basis.copy(ladderReservationId = id),
+            basis.copy(goalChangeReservationId = id),
+        )) {
+            assertFalse(invalid.validate(LadderSource.NEXT_JOURNEY) is DomainResult.Success)
+        }
+    }
+
+    @Test
+    fun `legacy reset basis requires only the last applied measurement`() {
+        val basis = LadderBasis(id, basisMeasurementId = id)
+        assertTrue(basis.validate(LadderSource.LEGACY_RESET) is DomainResult.Success)
+        assertTrue(basis.copy(basisRunId = id).validate(LadderSource.LEGACY_RESET) is DomainResult.Success)
+        for (invalid in listOf(
+            basis.copy(basisMeasurementId = null),
+            basis.copy(ladderReservationId = id),
+            basis.copy(goalChangeReservationId = id),
+            basis.copy(profileChangeId = id),
+        )) {
+            assertFalse(invalid.validate(LadderSource.LEGACY_RESET) is DomainResult.Success)
+        }
+    }
+
+    @Test
+    fun `stage-2 ladders check the basis of every source`() {
+        val nextJourney =
+            extendJourney.copy(
+                source = LadderSource.NEXT_JOURNEY,
+                ladderReservationId = null,
+                basisMeasurementId = null,
+                profileChangeId = id,
+                journeyIndex = 2,
+                previousLadderId = Id(UUID(0, 2)),
+            )
+        val legacyReset = extendJourney.copy(source = LadderSource.LEGACY_RESET, ladderReservationId = null, basisRunId = null)
+        assertTrue(nextJourney.isValid())
+        assertTrue(legacyReset.isValid())
+        assertFalse(nextJourney.copy(basisRunId = null).isValid())
+        assertFalse(legacyReset.copy(basisMeasurementId = null).isValid())
+        assertFalse(extendJourney.copy(ladderReservationId = null).isValid())
+        assertFalse(reduceJourney.copy(basisRunId = null).isValid())
+    }
+
+    @Test
     fun `profile snapshot validates nullable goals without stage clamps`() {
         assertTrue(AppliedProfileGoal(Axis.DURATION, null, null).validate() is DomainResult.Success)
         for (invalid in listOf(
