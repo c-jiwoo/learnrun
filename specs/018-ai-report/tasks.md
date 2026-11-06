@@ -232,7 +232,7 @@ Epic: S15P31E104-446
 
 - [x] T094 [P] 지표 SQL 추가: SC-001(세 칸 결과의 결과 화면 15초 안 표시 비율), SC-002(대상자 중 zone 09:00까지 리포트 생성 비율), SC-005(표본 `NUMBER_MISMATCH` 판정 수), SC-006(종류별 `UNSUITABLE` 비율), SC-007(run당 결과 2개·사용자·주당 리포트 2개 0건 확인), SC-009(꺼짐 상태 발송·주당 2회 발송 0건), SC-010(그 주 안 `read_at` 비율) (server/src/main/resources/feedback/metrics.sql)
 - [x] T095 [P] `docs/design/screens.md` 기록 절에 "주간 리포트 목록·상세(011, 018) — 시안 없음", 설정 절에 "설정 > 알림 > 주간 리포트 알림(018) — 시안 없음"과 쓴 공용 컴포넌트를 적고, 결과·기록 절에 세 칸 AI 카드가 시안의 한 줄 피드백과 다르다는 점을 적는다 (docs/design/screens.md)
-- [ ] T096 [P] `infra/dev-server/server.env.example`에 주간 리포트 설정(`LEARNRUN_FEEDBACK_WEEKLY_*`)과 주간 알림이 014 FCM credential(`LEARNRUN_FRIENDS_FCM_CREDENTIALS`)을 같이 쓴다는 안내 주석 추가 (infra/dev-server/server.env.example)
+- [x] T096 [P] `infra/dev-server/server.env.example`에 주간 리포트 설정(`LEARNRUN_FEEDBACK_WEEKLY_*`)과 주간 알림이 014 FCM credential(`LEARNRUN_FRIENDS_FCM_CREDENTIALS`)을 같이 쓴다는 안내 주석 추가 (infra/dev-server/server.env.example)
 - [ ] T097 dev 서버 배포 뒤 실제 GMS로 quickstart Q1 재측정(운영 경로 기준 p90)과 Q2·W14(주간 리포트 5건) 실행, latency·잘린 응답·검사 통과율·입력 금지 패턴 0건을 결과 기록 파일에 남긴다 (specs/018-ai-report/verification.md)
 - [ ] T098 quickstart R1~R10, W1~W15, N1~N6, C1~C6, O1~O4를 로컬 서버(fake provider)와 에뮬레이터로 실행하고 시나리오별 결과·확인 일시(KST)·실패 원인을 결과 기록 파일에 남긴다 (specs/018-ai-report/verification.md)
 
