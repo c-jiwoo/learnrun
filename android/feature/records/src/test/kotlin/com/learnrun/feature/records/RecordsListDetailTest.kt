@@ -179,7 +179,9 @@ class RecordsListDetailTest {
             .performClick()
         assertEquals(rows.first().runId, opened)
         compose.onAllNodesWithText("새 결과", useUnmergedTree = true)[0].assertExists()
-        compose.onAllNodesWithText("아직 올라가지 않음", useUnmergedTree = true)[0].assertExists()
+        // 서버 미반영 배지는 목록에 없고 상세 머리에만 있다(DEC-011-14).
+        compose.onAllNodesWithText("아직 올라가지 않음", useUnmergedTree = true).assertCountEquals(0)
+        compose.onNodeWithText("최근 러닝").assertExists()
     }
 
     @Test

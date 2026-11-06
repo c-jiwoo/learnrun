@@ -140,10 +140,10 @@ fun RecordsListScreen(
 }
 
 /**
- * 기록 탭. 지형 하늘 바탕에 제목·보상 세 칸·누적 거리·최근 7일 요약·성장세와 칼로리·체중 바로가기·앨범·지난 러닝을 차례로 쌓는다.
+ * 기록 탭. 지형 하늘 바탕에 제목·보상 세 칸·누적 거리·최근 7일 요약·성장세와 칼로리·체중 바로가기·앨범·최근 러닝을 차례로 쌓는다.
  * 첫 유효 측정·시작 강도 선택 전에도 같은 구성으로 보여 주고, 미완료 절차 안내는 스테이지 탭(003 잠금 화면)에 맡긴다.
  * 실력 측정(003 재측정)은 스테이지 탭과 설정의 운동 목표에서 연다.
- * 지난 러닝은 [RECENT_RUNS]개만 먼저 보이고 "더보기"를 누를 때마다 [MORE_RUNS]개씩 펼친다.
+ * 최근 러닝은 [RECENT_RUNS]개만 먼저 보이고 "더보기"를 누를 때마다 [MORE_RUNS]개씩 펼친다.
  */
 @Composable
 fun RecordsListScreen(
@@ -235,7 +235,7 @@ private fun RecordsTitleText(modifier: Modifier = Modifier) {
     }
 }
 
-/** 지난 러닝. 앞에서 [count]개를 위·가운데·아래 조각으로 이어 한 장의 카드처럼 그리고, 남은 기록이 있으면 아래 조각에 "더보기"를 둔다. */
+/** 최근 러닝(2026-11-06까지 "지난 러닝"). 앞에서 [count]개를 위·가운데·아래 조각으로 이어 한 장의 카드처럼 그리고, 남은 기록이 있으면 아래 조각에 "더보기"를 둔다. */
 private fun LazyListScope.recordRows(
     records: LazyPagingItems<RecordListItem>,
     count: Int,
@@ -247,7 +247,7 @@ private fun LazyListScope.recordRows(
     item(key = "records_rows_top") {
         LearnRunCardSegment(LearnRunCardSegmentPosition.TOP, Modifier.fillMaxWidth()) {
             Text(
-                "지난 러닝",
+                "최근 러닝",
                 style = LearnRunTheme.typography.title,
                 color = LearnRunTheme.colors.textPrimary,
                 modifier = Modifier.padding(top = LearnRunTheme.spacing.cardPadding, bottom = LearnRunTheme.spacing.sm),
@@ -299,12 +299,8 @@ private fun RecordRow(
         Island(stage = stage ?: 1, detail = IslandDetail.MINI, modifier = Modifier.size(LearnRunTheme.sizes.iconTile))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
             Text(dateText(item.localDate), style = LearnRunTheme.typography.caption, color = colors.textSecondary)
-            if (item.isNewResult || item.notUploaded) {
-                Row(horizontalArrangement = Arrangement.spacedBy(spacing.xxs)) {
-                    if (item.isNewResult) RecordBadge("새 결과", LearnRunStatusPillTone.VIOLET)
-                    if (item.notUploaded) RecordBadge("아직 올라가지 않음", LearnRunStatusPillTone.ORANGE)
-                }
-            }
+            // 서버 미반영 배지는 상세 머리에만 둔다(DEC-011-14).
+            if (item.isNewResult) RecordBadge("새 결과", LearnRunStatusPillTone.VIOLET)
             Text(kindText(item.kind), style = LearnRunTheme.typography.title, color = colors.textPrimary)
             item.assessment?.let {
                 Text(assessmentText(it), style = LearnRunTheme.typography.caption, color = colors.textSecondary)
@@ -376,7 +372,7 @@ private fun AlbumEntryCard(
 private const val ALBUM_PREVIEW = 4
 private const val STAGES_PER_ZONE = 3
 
-/** 지난 러닝을 처음 보이는 개수와 "더보기" 한 번에 더 펼치는 개수. */
+/** 최근 러닝을 처음 보이는 개수와 "더보기" 한 번에 더 펼치는 개수. */
 internal const val RECENT_RUNS = 5
 internal const val MORE_RUNS = 10
 
