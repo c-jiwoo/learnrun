@@ -203,7 +203,7 @@ fun RunScreen(
     kakaoMap: KakaoRunMapRenderer? = null,
     onMapError: () -> Unit = {},
 ) {
-    val values = runExtrasOf(state.snapshot, extras ?: RunDemo.extras)
+    val values = extras ?: RunDemo.extras
     var panel by rememberSaveable { mutableStateOf(initialPanel) }
     var coachingMuted by rememberSaveable { mutableStateOf(initialCoachingMuted || state.snapshot?.coachingMuted == true) }
     // 엔진 값이 바뀌면(이어 달리기로 복원, 다른 화면에서 바꿈) 따른다. 처음 값은 [initialCoachingMuted]를 둔다.
@@ -561,31 +561,23 @@ internal class Streak(
     val bestMs: Long,
 )
 
+/**
+ * 연속 목표는 엔진 snapshot의 [RunSessionSnapshot.continuousGoalMs]만 쓴다. 없으면 연속 조건이 없는 달리기로 보고 null이다.
+ * 화면 뼈대용 값으로 채우지 않는다(S15P31E104-488). 미리보기는 snapshot에 연속 목표를 넣어 그린다.
+ */
 internal fun streakOf(
     snapshot: RunSessionSnapshot,
     values: RunExtras,
 ): Streak? {
     val remaining = snapshot.remaining as? Remaining.Time ?: return null
-    val goal = snapshot.continuousGoalMs ?: values.streakGoalMs
+    val goal = snapshot.continuousGoalMs ?: return null
     // 엔진이 지금 연속 구간 값을 주면 그대로 쓴다. 없으면 시간 축 남은 시간(지금 연속 구간 기준)을 목표에서 빼 구한다.
     // 남은 시간 0은 목표를 한 번 채웠다는 뜻이다. 그 뒤 일시정지·멈춤으로 구간이 끊겨도 달성은 취소되지 않으므로(FR-038)
     // 진행 막대와 이어 달린 시간을 목표에 둔다. 0으로 돌리면 "남은 시간 00:00"과 빈 막대가 함께 보인다.
     val current =
         if (remaining.ms == 0L) goal else (snapshot.currentContinuousMs ?: (goal - remaining.ms)).coerceIn(0, goal)
-    val best = snapshot.maxContinuousMs ?: values.bestStreakMs
-    return Streak(values.streakSegment, goal, current, maxOf(best ?: current, current))
-}
-
-/**
- * 연속 구간 목표·최고 연속은 엔진 snapshot 값을 먼저 쓴다. [RunDemo.extras]의 22분은 화면 뼈대용 값이라
- * 실제 달리기 목표(GoalSnapshot)와 다르다.
- */
-internal fun runExtrasOf(
-    snapshot: RunSessionSnapshot?,
-    base: RunExtras,
-): RunExtras {
-    val goal = snapshot?.continuousGoalMs ?: return base
-    return base.copy(streakGoalMs = goal, bestStreakMs = snapshot.maxContinuousMs ?: base.bestStreakMs)
+    val best = snapshot.maxContinuousMs ?: current
+    return Streak(values.streakSegment, goal, current, maxOf(best, current))
 }
 
 /** 가장 크게 보여 줄 남은 값과 연속 구간 진행. 멈춤(판정 제외)이면 오른쪽에 상태 태그를 둔다. */

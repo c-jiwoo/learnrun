@@ -248,26 +248,37 @@ private fun goalCardText(
     snapshot: RunSessionSnapshot,
     streak: Streak?,
 ): GoalCardText {
-    if (streak != null) {
-        val minutes = minutes(streak.goalMs)
-        return GoalCardText(
-            body = stringResource(R.string.run_goal_body, minutes),
-            tileValue = clock(streak.goalMs),
-            tileLabel = stringResource(R.string.run_goal_streak),
-            note = stringResource(R.string.run_goal_note, minutes),
-        )
+    val goalDistance = snapshot.goalDistanceMeters
+    return when {
+        streak != null -> {
+            val minutes = minutes(streak.goalMs)
+            GoalCardText(
+                body = stringResource(R.string.run_goal_body, minutes),
+                tileValue = clock(streak.goalMs),
+                tileLabel = stringResource(R.string.run_goal_streak),
+                note = stringResource(R.string.run_goal_note, minutes),
+            )
+        }
+
+        goalDistance != null -> {
+            val goalKm = km(goalDistance)
+            GoalCardText(
+                body = stringResource(R.string.run_goal_body_distance, goalKm),
+                tileValue = clock(snapshot.movingMs),
+                tileLabel = stringResource(R.string.run_lost_moving),
+                note = stringResource(R.string.run_goal_note_distance, goalKm),
+            )
+        }
+
+        else -> {
+            GoalCardText(
+                body = stringResource(R.string.run_goal_body_plain),
+                tileValue = clock(snapshot.movingMs),
+                tileLabel = stringResource(R.string.run_lost_moving),
+                note = stringResource(R.string.run_goal_note_plain),
+            )
+        }
     }
-    val goalKm = snapshot.goalDistanceMeters?.let(::km)
-    return GoalCardText(
-        body =
-            goalKm?.let { stringResource(R.string.run_goal_body_distance, it) }
-                ?: stringResource(R.string.run_goal_body_plain),
-        tileValue = clock(snapshot.movingMs),
-        tileLabel = stringResource(R.string.run_lost_moving),
-        note =
-            goalKm?.let { stringResource(R.string.run_goal_note_distance, it) }
-                ?: stringResource(R.string.run_goal_note_plain),
-    )
 }
 
 /** 기록이 이어지고 있음을 알리는 초록 점. */

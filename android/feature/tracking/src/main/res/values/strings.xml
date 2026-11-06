@@ -95,7 +95,7 @@
     <string name="run_goal_recording">지금도 기록 중 · 경과</string>
     <string name="run_goal_note">더 달려도 통과 판정은 %1$d분 구간까지만 해요.</string>
     <string name="run_goal_note_distance">더 달려도 통과 판정은 %1$s km 지점까지만 해요.</string>
-    <string name="run_goal_note_plain">더 달려도 통과 판정은 목표를 채운 지점까지만 해요.</string>
+    <string name="run_goal_note_plain">목표를 채운 뒤에 달린 구간은 통과 판정에 넣지 않아요.</string>
     <string name="run_goal_finish">길게 눌러 끝내고 결과 보기</string>
     <string name="run_continue">계속 달리기</string>
     <!-- 목표 전 종료 확인. -->
