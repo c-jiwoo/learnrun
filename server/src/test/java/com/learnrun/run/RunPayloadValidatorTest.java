@@ -12,9 +12,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.learnrun.shared.error.BusinessRuleException;
 import com.learnrun.shared.error.ConflictException;
+import com.learnrun.shared.error.ErrorCodes;
 import com.learnrun.shared.error.ValidationException;
 import com.learnrun.shared.event.RunSection;
+import com.learnrun.shared.model.Axis;
+import com.learnrun.stage.JourneyKind;
+import com.learnrun.stage.MeasurementConfiguration;
 import com.learnrun.stage.RunKind;
 import com.learnrun.support.TestObjectMapper;
 import java.lang.reflect.Field;
@@ -596,7 +601,7 @@ class RunPayloadValidatorTest {
   }
 
   @Test
-  @DisplayName("시작 조건은 시간대 날짜·소속 주·RECORD 목표 거리·도전 목표를 맞춰야 한다")
+  @DisplayName("시작 조건은 시간대 날짜·소속 주·거리 고정 목표 거리·도전 목표를 맞춰야 한다")
   void startMustMatchZoneWeekAndGoals() {
     RunStart start = RunSamples.start();
     assertViolation(
@@ -606,12 +611,204 @@ class RunPayloadValidatorTest {
         rejected(RunSection.START, start.withBelongingWeek(start.belongingWeek().plusDays(7))),
         "belongingWeek");
     assertViolation(
-        rejected(RunSection.START, start.withTargetDistanceMeters(null)), "targetDistanceMeters");
+        rejected(
+            RunSection.START,
+            start
+                .withStageRuleVersion(RunSamples.STAGE_RULE_VERSION)
+                .withTargetDistanceMeters(null)),
+        "targetDistanceMeters is required for DISTANCE");
+    assertViolation(
+        rejected(RunSection.START, start.withAxis(Axis.RECORD).withTargetDistanceMeters(null)),
+        "targetDistanceMeters is required for RECORD");
     assertViolation(
         rejected(RunSection.START, RunSamples.start(RunKind.CHALLENGE).withChallengeGoal(null)),
         "challengeGoal");
     assertViolation(
         rejected(RunSection.START, start.withWeightKg(Double.POSITIVE_INFINITY)), "weightKg");
+  }
+
+  @Test
+  @DisplayName("1_6_0 여정 run은 journeyId·journeyKind를 받고 여정 종류와 축이 맞아야 한다")
+  void journeyKindMustFitAxis() {
+    UUID journeyId = UUID.randomUUID();
+    UUID ladderId = UUID.randomUUID();
+    StartPayload extend =
+        (StartPayload)
+            accepted(
+                RunSection.START,
+                RunSamples.journeyStart(
+                    RunKind.CHALLENGE, JourneyKind.EXTEND, Axis.DURATION, journeyId, ladderId));
+    assertEquals(journeyId, extend.value().journeyId());
+    assertEquals(JourneyKind.EXTEND, extend.value().journeyKind());
+    accepted(
+        RunSection.START,
+        RunSamples.journeyStart(
+            RunKind.MAINTENANCE, JourneyKind.REDUCE, Axis.DISTANCE, journeyId, ladderId));
+    accepted(
+        RunSection.START,
+        RunSamples.journeyStart(
+            RunKind.MAINTENANCE, JourneyKind.HOLD, Axis.DURATION, journeyId, ladderId));
+    accepted(
+        RunSection.START,
+        RunSamples.journeyStart(
+            RunKind.MAINTENANCE, JourneyKind.HOLD, Axis.DISTANCE, journeyId, ladderId));
+
+    assertViolation(
+        rejected(
+            RunSection.START,
+            RunSamples.journeyStart(
+                RunKind.MAINTENANCE, JourneyKind.EXTEND, Axis.DISTANCE, journeyId, ladderId)),
+        "not allowed for journeyKind EXTEND");
+    assertViolation(
+        rejected(
+            RunSection.START,
+            RunSamples.journeyStart(
+                RunKind.MAINTENANCE, JourneyKind.REDUCE, Axis.DURATION, journeyId, ladderId)),
+        "not allowed for journeyKind REDUCE");
+    assertViolation(
+        rejected(
+            RunSection.START,
+            RunSamples.journeyStart(
+                    RunKind.MAINTENANCE, JourneyKind.REDUCE, Axis.DISTANCE, journeyId, ladderId)
+                .withTargetDistanceMeters(null)),
+        "targetDistanceMeters is required for DISTANCE");
+    assertViolation(
+        rejected(
+            RunSection.START,
+            RunSamples.journeyStart(
+                    RunKind.MAINTENANCE, JourneyKind.REDUCE, Axis.DISTANCE, journeyId, ladderId)
+                .withJourneyKind(null)),
+        "journeyId·journeyKind must be both set");
+  }
+
+  @Test
+  @DisplayName("1_6_0 필드가 없는 이전 run은 그대로 받고 null로 읽는다")
+  void legacyRunWithoutNewFieldsIsAccepted() {
+    ObjectNode start = dropFields(node(mapper, RunSamples.start()), RunSamples.START_1_6_0);
+    ObjectNode tracking =
+        dropFields(node(mapper, RunSamples.tracking()), RunSamples.TRACKING_1_6_0);
+    ObjectNode report = dropFields(node(mapper, RunSamples.report()), RunSamples.REPORT_1_6_0);
+    ((ObjectNode) report.get("recommendation")).remove("levelGuidance");
+
+    RunStart s = ((StartPayload) accepted(RunSection.START, start)).value();
+    Tracking t = ((TrackingPayload) accepted(RunSection.TRACKING, tracking)).value();
+    Report r = ((ReportPayload) accepted(RunSection.REPORT, report)).value();
+
+    assertNull(s.journeyId());
+    assertNull(s.journeyKind());
+    assertNull(t.maxContinuousDistanceMeters());
+    assertNull(r.fixedTimeDistanceMeasurement());
+    assertNotNull(r.recommendation());
+    assertNull(r.recommendation().levelGuidance());
+  }
+
+  @Test
+  @DisplayName("측정 run은 여정 필드를 채울 수 없다")
+  void assessmentHasNoJourney() {
+    RunStart assessment =
+        RunSamples.start()
+            .withKind(RunKind.ASSESSMENT)
+            .withGoalSnapshot(
+                new GoalSnapshot(
+                    GoalSnapshotKind.ASSESSMENT,
+                    null,
+                    null,
+                    null,
+                    MeasurementConfiguration.COMFORTABLE,
+                    5_400_000L))
+            .withLadderId(null)
+            .withCurrentStageNumber(null)
+            .withSelectedStageNumber(null);
+    accepted(RunSection.START, assessment);
+    assertViolation(
+        rejected(
+            RunSection.START,
+            assessment.withJourneyId(UUID.randomUUID()).withJourneyKind(JourneyKind.HOLD)),
+        "must be null for ASSESSMENT");
+  }
+
+  @Test
+  @DisplayName("새 run start의 축 RECORD는 422 INVALID_TRANSITION이다")
+  void newRecordStartIsRejected() {
+    RunStart record = RunSamples.legacyRecordStart(RunKind.MAINTENANCE);
+    // 형식은 맞는 이전 값이라 400이 아니다. 서버에 없던 run으로 처음 저장할 때 거절한다.
+    accepted(RunSection.START, record);
+
+    BusinessRuleException e =
+        assertThrows(BusinessRuleException.class, () -> validator.checkNewStart(record));
+    assertEquals(ErrorCodes.INVALID_TRANSITION, e.getCode());
+    assertEquals("LEGACY_VALUE", e.getDetails().get("reason"));
+    validator.checkNewStart(RunSamples.start());
+  }
+
+  @Test
+  @DisplayName("1_6_0 tracking·report 새 필드의 형식을 본다")
+  void checksNewFieldShapes() {
+    assertViolation(
+        rejected(RunSection.TRACKING, RunSamples.tracking().withMaxContinuousDistanceMeters(-1.0)),
+        "maxContinuousDistanceMeters");
+    assertViolation(
+        rejected(
+            RunSection.REPORT,
+            RunSamples.report().withFixedTimeDistanceMeasurement(RunSamples.fixedTimeDistance(0))),
+        "fixedTimeDistanceMeasurement.fixedDurationMs");
+
+    Report canClear =
+        RunSamples.report()
+            .withRecommendation(
+                challengeRecommendation(new LevelGuidance(LevelGuidanceKind.CAN_CLEAR_HIGHER, 7)));
+    Report parsed = ((ReportPayload) accepted(RunSection.REPORT, canClear)).value();
+    assertEquals(7, parsed.recommendation().levelGuidance().stageNumber());
+    accepted(
+        RunSection.REPORT,
+        RunSamples.report()
+            .withRecommendation(
+                challengeRecommendation(new LevelGuidance(LevelGuidanceKind.TRY_AGAIN, null))));
+
+    assertViolation(
+        rejected(
+            RunSection.REPORT,
+            RunSamples.report()
+                .withRecommendation(
+                    challengeRecommendation(
+                        new LevelGuidance(LevelGuidanceKind.CAN_CLEAR_HIGHER, 31)))),
+        "levelGuidance.stageNumber must be 1..30");
+    assertViolation(
+        rejected(
+            RunSection.REPORT,
+            RunSamples.report()
+                .withRecommendation(
+                    challengeRecommendation(new LevelGuidance(LevelGuidanceKind.TRY_AGAIN, 3)))),
+        "levelGuidance.stageNumber must be set only");
+    assertViolation(
+        rejected(
+            RunSection.REPORT,
+            RunSamples.report()
+                .withRecommendation(
+                    new Recommendation(
+                        RecommendationKind.MAINTENANCE,
+                        null,
+                        null,
+                        null,
+                        new LevelGuidance(LevelGuidanceKind.TRY_AGAIN, null)))),
+        "recommendation.kind must be CHALLENGE");
+  }
+
+  @Test
+  @DisplayName("확정된 고정 시간 안 거리는 바꿀 수 없고 비어 있으면 채운다")
+  void fixedTimeDistanceIsFinalOnceSet() {
+    Report empty = RunSamples.report();
+    Report filled = empty.withFixedTimeDistanceMeasurement(RunSamples.fixedTimeDistance());
+    validator.checkReportChange(empty, filled);
+
+    Report changed =
+        empty.withFixedTimeDistanceMeasurement(
+            RunSamples.fixedTimeDistance().withDistanceMeters(4000.0));
+    ConflictException e =
+        assertThrows(ConflictException.class, () -> validator.checkReportChange(filled, changed));
+    assertEquals("REPORT_FINALIZED", e.getDetails().get("reason"));
+    assertEquals(
+        List.of("fixedTimeDistanceMeasurement.distanceMeters"), e.getDetails().get("fields"));
   }
 
   @Test
@@ -730,34 +927,73 @@ class RunPayloadValidatorTest {
                 type.getSimpleName() + "에 없는 선택 필드: " + names));
     assertEquals(Set.of(RunSamples.TRACKING_1_1_0), RunPayloadValidator.TRACKING_1_1_0);
     assertEquals(Set.of(RunSamples.REPORT_1_1_0), RunPayloadValidator.REPORT_1_1_0);
+    assertEquals(Set.of(RunSamples.START_1_6_0), RunPayloadValidator.START_1_6_0);
+    assertEquals(Set.of(RunSamples.TRACKING_1_6_0), RunPayloadValidator.TRACKING_1_6_0);
+    assertEquals(Set.of(RunSamples.REPORT_1_6_0), RunPayloadValidator.REPORT_1_6_0);
 
-    // 1.1.0 필드가 빠진 재전송은 저장된 값을 지키고 나머지는 새 값을 쓴다.
+    // 1.1.0·1.6.0 필드가 빠진 재전송은 저장된 값을 지키고 나머지는 새 값을 쓴다.
     Tracking storedTracking =
         RunSamples.tracking()
             .withSegments(List.of(RunSamples.segment(0, TrackSegmentKind.HEADWIND, 0, 60L)))
-            .withFatigueEvaluation(RunSamples.fatigueEvaluation());
+            .withFatigueEvaluation(RunSamples.fatigueEvaluation())
+            .withMaxContinuousDistanceMeters(4200.0);
     ObjectNode legacyTracking =
-        dropFields(node(mapper, RunSamples.tracking()), RunSamples.TRACKING_1_1_0)
+        dropFields(
+                dropFields(node(mapper, RunSamples.tracking()), RunSamples.TRACKING_1_1_0),
+                RunSamples.TRACKING_1_6_0)
             .put("distanceMeters", 5100.0);
     TrackingPayload trackingPayload =
         (TrackingPayload) accepted(RunSection.TRACKING, legacyTracking, "1.0.0");
     assertKeptOnlyOptional(
-        RunPayloadValidator.TRACKING_1_1_0,
+        union(RunPayloadValidator.TRACKING_1_1_0, RunPayloadValidator.TRACKING_1_6_0),
         storedTracking,
         trackingPayload.value(),
         RunSyncService.keepStored(trackingPayload, storedTracking));
 
-    Report storedReport = RunSamples.report(true, 0.04, GapSource.DEM);
+    LevelGuidance guidance = new LevelGuidance(LevelGuidanceKind.CAN_CLEAR_HIGHER, 5);
+    Report storedReport =
+        RunSamples.report(true, 0.04, GapSource.DEM)
+            .withFixedTimeDistanceMeasurement(RunSamples.fixedTimeDistance())
+            .withRecommendation(challengeRecommendation(guidance));
     ObjectNode legacyReport =
-        dropFields(node(mapper, RunSamples.report()), RunSamples.REPORT_1_1_0)
+        dropFields(
+                dropFields(
+                    node(
+                        mapper,
+                        RunSamples.report().withRecommendation(challengeRecommendation(null))),
+                    RunSamples.REPORT_1_1_0),
+                RunSamples.REPORT_1_6_0)
             .put("perceivedExertion", 4);
+    ((ObjectNode) legacyReport.get("recommendation")).remove("levelGuidance");
     ReportPayload reportPayload =
         (ReportPayload) accepted(RunSection.REPORT, legacyReport, "1.0.0");
+    Report merged = RunSyncService.keepStored(reportPayload, storedReport);
     assertKeptOnlyOptional(
-        RunPayloadValidator.REPORT_1_1_0,
+        union(
+            union(RunPayloadValidator.REPORT_1_1_0, RunPayloadValidator.REPORT_1_6_0),
+            Set.of("recommendation")),
         storedReport,
         reportPayload.value(),
-        RunSyncService.keepStored(reportPayload, storedReport));
+        merged);
+    assertEquals(guidance, merged.recommendation().levelGuidance());
+
+    // levelGuidance 키를 null로 보내면 저장된 값을 지키지 않고 그대로 받는다(지우는 것은 checkReportChange가 막는다).
+    ObjectNode explicitNull =
+        node(mapper, RunSamples.report().withRecommendation(challengeRecommendation(null)));
+    ReportPayload explicitPayload =
+        (ReportPayload) accepted(RunSection.REPORT, explicitNull, "1.1.0");
+    assertNull(
+        RunSyncService.keepStored(explicitPayload, storedReport).recommendation().levelGuidance());
+  }
+
+  private static Recommendation challengeRecommendation(LevelGuidance guidance) {
+    return new Recommendation(RecommendationKind.CHALLENGE, "GO", null, null, guidance);
+  }
+
+  private static Set<String> union(Set<String> a, Set<String> b) {
+    Set<String> all = new HashSet<>(a);
+    all.addAll(b);
+    return all;
   }
 
   private static Set<String> componentNames(Class<?> type) {
