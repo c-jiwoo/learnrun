@@ -130,6 +130,23 @@ class JourneyContractMigrationTest {
             insertJourneyHistory(
                 jdbc, owner, "NEXT_JOURNEY", null, measurement, ladder, 30, 1, "HOLD"));
     insertJourneyHistory(jdbc, owner, "NEXT_JOURNEY", run, measurement, ladder, 30, 1, "HOLD");
+    // NEXT_JOURNEY는 1.6.0에 생긴 사유라 여정 필드 없이 이어 붙인 번호로는 넣을 수 없다.
+    assertThrows(
+        DataAccessException.class,
+        () ->
+            jdbc.update(
+                """
+                INSERT INTO ladder_replacement_history (id, user_id, previous_ladder_id, new_ladder_id, reason,
+                    reference_run_id, selected_at, applied_at, applied_week, previous_last_stage_number,
+                    new_start_stage_number, new_axis, new_goal, revision, updated_at)
+                VALUES (?, ?, ?, ?, 'NEXT_JOURNEY', ?, now(), now(), %s, 30, 31, 'DURATION', %s, 0, now())
+                """
+                    .formatted(WEEK, GOAL),
+                UUID.randomUUID(),
+                owner,
+                ladder,
+                UUID.randomUUID(),
+                run));
     insertJourneyHistory(jdbc, owner, "GOAL_CHANGE", null, measurement, ladder, 6, 1, "REDUCE");
     // 즉시 목표 변경에 깬 run도 측정도 없으면 거절한다.
     assertThrows(
