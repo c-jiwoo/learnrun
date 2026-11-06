@@ -720,6 +720,7 @@ class FoundationSyncIntegrationTest extends PostgresIntegrationTest {
                     null,
                     null,
                     null,
+                    null,
                     null))
             .toString(),
         objectMapper

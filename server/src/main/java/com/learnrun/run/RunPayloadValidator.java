@@ -13,6 +13,7 @@ import com.learnrun.shared.event.RunSection;
 import com.learnrun.shared.model.Axis;
 import com.learnrun.shared.model.Goal;
 import com.learnrun.shared.model.PaceRange;
+import com.learnrun.stage.JourneyKind;
 import com.learnrun.stage.RunKind;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.RecordComponent;
@@ -72,7 +73,21 @@ public class RunPayloadValidator {
       Set.of("splitPaceCv", "improvement", "gapSource", "elevationProfile");
 
   /** 1.6.0에서 더한 start 선택 필드. 1.6.0 전 run에는 없다. */
-  public static final Set<String> START_1_6_0 = Set.of("stageRuleVersion");
+  public static final Set<String> START_1_6_0 =
+      Set.of("stageRuleVersion", "journeyId", "journeyKind");
+
+  /** 1.6.0에서 더한 tracking·report·recommendation 선택 필드. 1.6.0 전 payload에는 없다. */
+  public static final Set<String> TRACKING_1_6_0 = Set.of("maxContinuousDistanceMeters");
+
+  public static final Set<String> REPORT_1_6_0 = Set.of("fixedTimeDistanceMeasurement");
+
+  public static final Set<String> RECOMMENDATION_1_6_0 = Set.of("levelGuidance");
+
+  /** payload에 recommendation.levelGuidance 키가 있었는지를 {@link RunPayload#present()}에 남기는 이름. */
+  static final String RECOMMENDATION_LEVEL_GUIDANCE = "recommendation.levelGuidance";
+
+  /** 결과 수준 안내의 스테이지 번호 상한(여정 안 번호 1~30). */
+  private static final int MAX_JOURNEY_STAGE = 30;
 
   /** run record에서 키가 빠져도 되는 선택 필드. 나머지는 null 허용이어도 키가 있어야 한다. */
   private static final Map<Class<?>, Set<String>> OPTIONAL_FIELDS =
@@ -82,9 +97,11 @@ public class RunPayloadValidator {
           CheckIn.class,
           Set.of("painAreas"),
           Tracking.class,
-          TRACKING_1_1_0,
+          union(TRACKING_1_1_0, TRACKING_1_6_0),
           Report.class,
-          REPORT_1_1_0,
+          union(REPORT_1_1_0, REPORT_1_6_0),
+          Recommendation.class,
+          RECOMMENDATION_1_6_0,
           CadenceSample.class,
           Set.of("estimated"));
 
@@ -149,6 +166,11 @@ public class RunPayloadValidator {
     if (issues.size() > before) return null;
     Set<String> present = new LinkedHashSet<>();
     node.fieldNames().forEachRemaining(present::add);
+    // recommendation은 통째로 오지만 levelGuidance는 1.6.0 선택 키라 있었는지 따로 남긴다.
+    JsonNode recommendation = node.get("recommendation");
+    if (recommendation != null && recommendation.has("levelGuidance")) {
+      present.add(RECOMMENDATION_LEVEL_GUIDANCE);
+    }
     return switch (value) {
       case RunStart s -> {
         RunStart start = normalize(s);
@@ -286,6 +308,12 @@ public class RunPayloadValidator {
     if (s.axis() == Axis.RECORD && s.targetDistanceMeters() == null) {
       issues.add(path + ".targetDistanceMeters is required for RECORD");
     }
+    // 1.6.0 run(여정이나 스테이지 규칙 버전이 있는 run)의 거리 고정은 목표 거리가 필수다. 1.6.0 전 DISTANCE run은 이전처럼 받는다.
+    boolean contract160 = s.journeyKind() != null || s.stageRuleVersion() != null;
+    if (contract160 && s.axis() == Axis.DISTANCE && s.targetDistanceMeters() == null) {
+      issues.add(path + ".targetDistanceMeters is required for DISTANCE");
+    }
+    checkStartJourney(path, s, issues);
     atLeast(path + ".currentStageNumber", s.currentStageNumber(), 1, issues);
     atLeast(path + ".selectedStageNumber", s.selectedStageNumber(), 1, issues);
     atLeast(path + ".challengeStageNumber", s.challengeStageNumber(), 1, issues);
@@ -335,6 +363,20 @@ public class RunPayloadValidator {
     if (s.checkIn() != null) checkCheckIn(path + ".checkIn", s.checkIn(), issues);
   }
 
+  // 여정 필드는 함께 채우거나 함께 비운다. 측정 run은 여정이 없고, 여정 종류는 축과 맞아야 한다(data-model 4-1·6절).
+  private static void checkStartJourney(String path, RunStart s, List<String> issues) {
+    if ((s.journeyId() == null) != (s.journeyKind() == null)) {
+      issues.add(path + " journeyId·journeyKind must be both set or both null");
+    }
+    if (s.kind() == RunKind.ASSESSMENT && (s.journeyId() != null || s.journeyKind() != null)) {
+      issues.add(path + " journeyId·journeyKind must be null for ASSESSMENT");
+    }
+    JourneyKind kind = s.journeyKind();
+    if (kind != null && !kind.allows(s.axis())) {
+      issues.add(path + ".axis " + s.axis() + " is not allowed for journeyKind " + kind);
+    }
+  }
+
   private void checkGoalSnapshot(String path, GoalSnapshot g, List<String> issues) {
     if (g.goal() != null) goal(path + ".goal", g.goal(), issues);
     atLeast(path + ".stageNumber", g.stageNumber(), 1, issues);
@@ -373,6 +415,7 @@ public class RunPayloadValidator {
     if (t.movingMs() > t.elapsedMs()) issues.add(path + ".movingMs must be <= elapsedMs");
     atLeast(path + ".maxContinuousMovingMs", t.maxContinuousMovingMs(), 0, issues);
     nonNegative(path + ".distanceMeters", t.distanceMeters(), issues);
+    nonNegative(path + ".maxContinuousDistanceMeters", t.maxContinuousDistanceMeters(), issues);
     positive(path + ".averagePaceSecPerKm", t.averagePaceSecPerKm(), issues);
     atLeast(path + ".stepCount", t.stepCount(), 0, issues);
 
@@ -529,6 +572,28 @@ public class RunPayloadValidator {
           issues);
       if (m.movingMs() < 0) issues.add(path + ".targetDistanceMeasurement.movingMs must be >= 0");
     }
+    FixedTimeDistanceMeasurement f = r.fixedTimeDistanceMeasurement();
+    if (f != null) {
+      atLeast(
+          path + ".fixedTimeDistanceMeasurement.fixedDurationMs", f.fixedDurationMs(), 1, issues);
+      nonNegative(
+          path + ".fixedTimeDistanceMeasurement.distanceMeters", f.distanceMeters(), issues);
+    }
+    Recommendation recommendation = r.recommendation();
+    LevelGuidance guidance = recommendation == null ? null : recommendation.levelGuidance();
+    if (guidance != null) {
+      String at = path + ".recommendation.levelGuidance";
+      if (recommendation.kind() != RecommendationKind.CHALLENGE) {
+        issues.add(path + ".recommendation.kind must be CHALLENGE when levelGuidance is set");
+      }
+      Integer stage = guidance.stageNumber();
+      if (stage != null && (stage < 1 || stage > MAX_JOURNEY_STAGE)) {
+        issues.add(at + ".stageNumber must be 1.." + MAX_JOURNEY_STAGE);
+      }
+      if ((guidance.kind() == LevelGuidanceKind.CAN_CLEAR_HIGHER) != (stage != null)) {
+        issues.add(at + ".stageNumber must be set only for CAN_CLEAR_HIGHER");
+      }
+    }
     Improvement improvement = r.improvement();
     if (improvement != null
         && improvement.numbers().values().stream().anyMatch(n -> !Double.isFinite(n))) {
@@ -561,6 +626,16 @@ public class RunPayloadValidator {
     }
   }
 
+  /**
+   * 서버에 없던 run을 처음 저장할 때만 보는 검사. 1.6.0부터 스테이지 축 {@code RECORD}는 새로 쓰지 않으므로 422다. 이미 저장된 1.6.0 전
+   * RECORD run의 같은 값 재전송은 여기까지 오지 않고 그대로 받는다(data-model 6절).
+   */
+  public void checkNewStart(RunStart start) {
+    if (start.axis() == Axis.RECORD) {
+      throw reject("LEGACY_VALUE", "1.6.0부터 스테이지 축 RECORD는 새로 쓰지 않아요.");
+    }
+  }
+
   /** 시작 조건과 맞춰 보는 검사. 위반은 400이다. */
   public void checkAgainstStart(RunStart start, RunPayload payload) {
     List<String> issues = new ArrayList<>();
@@ -579,10 +654,11 @@ public class RunPayloadValidator {
             && (c.weightKg() != start.weightKg() || c.weightSource() != start.weightSource())) {
           issues.add("payload.calories weightKg·weightSource must equal start");
         }
+        // 거리 고정(1.6.0 DISTANCE, 1.6.0 전 RECORD)의 목표 거리 실측(data-model 8절).
         TargetDistanceMeasurement m = r.targetDistanceMeasurement();
         if (m != null) {
-          if (start.axis() != Axis.RECORD) {
-            issues.add("payload.targetDistanceMeasurement is only for RECORD");
+          if (start.axis() != Axis.DISTANCE && start.axis() != Axis.RECORD) {
+            issues.add("payload.targetDistanceMeasurement is only for DISTANCE");
           }
           if (start.targetDistanceMeters() == null
               || m.targetDistanceMeters() != start.targetDistanceMeters()) {
@@ -838,6 +914,12 @@ public class RunPayloadValidator {
   private static ValidationException fail(List<String> issues) {
     return new ValidationException(
         "러닝 기록 값이 계약 규칙과 맞지 않아요.", Map.of("violations", List.copyOf(issues)));
+  }
+
+  private static Set<String> union(Set<String> a, Set<String> b) {
+    Set<String> all = new HashSet<>(a);
+    all.addAll(b);
+    return Set.copyOf(all);
   }
 
   @SneakyThrows

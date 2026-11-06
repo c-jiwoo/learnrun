@@ -122,6 +122,8 @@ class AssessmentGoalSnapshotSyncTest extends EmbeddedPostgresIntegrationTest {
         null,
         null,
         null,
+        null,
+        null,
         null);
   }
 

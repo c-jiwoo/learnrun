@@ -98,7 +98,7 @@ class TrainingRecordMapperTest {
         RunSamples.report()
             .withRecommendation(
                 new Recommendation(
-                    RecommendationKind.CHALLENGE, null, "ACKNOWLEDGED", RunSamples.ENDED_AT));
+                    RecommendationKind.CHALLENGE, null, "ACKNOWLEDGED", RunSamples.ENDED_AT, null));
     var mapped =
         mapper.map(start, tracking, report, RunSamples.judgement(JudgementStatus.PASSED, true));
     var conditions = mapped.startConditions();

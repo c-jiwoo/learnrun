@@ -263,6 +263,7 @@ abstract class StageApiTestSupport extends ApiIntegrationTest {
         completed ? RUN_END.minusSeconds(10) : null,
         true,
         "006-1",
+        null,
         null);
   }
 
@@ -276,6 +277,7 @@ abstract class StageApiTestSupport extends ApiIntegrationTest {
         null,
         null,
         "report-1.0.0",
+        null,
         null,
         null,
         null,

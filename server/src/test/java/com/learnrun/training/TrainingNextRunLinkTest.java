@@ -41,7 +41,7 @@ class TrainingNextRunLinkTest extends TrainingTestSupport {
         report()
             .withPassed(false)
             .withRecommendation(
-                new Recommendation(RecommendationKind.CHALLENGE, null, "ACKNOWLEDGED", NOW)),
+                new Recommendation(RecommendationKind.CHALLENGE, null, "ACKNOWLEDGED", NOW, null)),
         0);
     collector.run();
     var a = record(earlier);
