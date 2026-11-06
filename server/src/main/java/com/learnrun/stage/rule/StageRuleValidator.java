@@ -205,8 +205,8 @@ public class StageRuleValidator {
   /**
    * 프로필 목표를 여정의 적용 프로필 목표로 읽는다(002 data-model 1.1 {@code ProfileStageTarget}, FR-042). 이어 달리는 시간 →
    * 시간 고정(목표 거리는 최종 목표), 달리는 거리 → 거리 고정, 기록 줄이기 → 거리 고정 + 목표 기록, WEIGHT → 시간 고정 30분이다. 값이 비면
-   * 30분·5km다. 거리 고정은 targetDistanceMeters에 고정 거리를 같이 둔다(사다리 targetDistanceMeters와 같은 자리). 축이 없으면
-   * null이다.
+   * 30분·5km다. 고정 거리는 goal.distanceMeters에만 두고 targetDistanceMeters는 비운다(RECORD 프로필 전용 값이라 스테이지 축으로
+   * 바꾸면 지운다, 002 data-model 1.1). 축이 없으면 null이다.
    */
   public static StageLadderCreate.AppliedProfileGoal profileTarget(
       Axis axis, Goal goal, Double targetDistanceMeters) {
@@ -247,9 +247,7 @@ public class StageRuleValidator {
   private static StageLadderCreate.AppliedProfileGoal distanceTarget(
       double fixedMeters, Long finalRecordMs) {
     return new StageLadderCreate.AppliedProfileGoal(
-        Axis.DISTANCE,
-        new Goal(Axis.DISTANCE, null, fixedMeters, finalRecordMs, null, null),
-        fixedMeters);
+        Axis.DISTANCE, new Goal(Axis.DISTANCE, null, fixedMeters, finalRecordMs, null, null), null);
   }
 
   /** 적용한 프로필 목표가 여정의 축·고정값·최종 목표와 같은지. */
@@ -263,7 +261,7 @@ public class StageRuleValidator {
             && profile.targetDistanceMeters() == null
         : Objects.equals(goal.distanceMeters(), l.targetDistanceMeters())
             && Objects.equals(goal.targetTimeMs(), l.finalTargetRecordMs())
-            && Objects.equals(profile.targetDistanceMeters(), l.targetDistanceMeters());
+            && profile.targetDistanceMeters() == null;
   }
 
   /** 첫 여정(FIRST_ASSESSMENT·LEGACY_RESET)은 1번, 나머지는 서버가 아는 직전 여정 + 1번이다(FR-034). */

@@ -83,6 +83,30 @@ class StageRuleGoldenCaseTest {
     return tests;
   }
 
+  /** 서버 세계 기록표가 폰 표(공용 케이스의 표준 거리 한계)와 같고, 공용 케이스가 네 검사 종류를 모두 다룬다(T162). */
+  @Test
+  @SneakyThrows
+  void worldRecordTableMatchesPhoneGolden() {
+    var root = M.readTree(Files.readString(casesPath()));
+    Set<String> types = new HashSet<>();
+    JsonNode standard = null;
+    for (var c : root.path("worldRecordCases")) {
+      c.path("inputEvents").forEach(e -> types.add(e.path("type").asText()));
+      if (c.path("id").asText().equals("world-record-standard-distances")) standard = c;
+    }
+    assertEquals(
+        Set.of("minRecordMs", "maxDistanceMeters", "recordInRange", "distanceInRange"), types);
+    assertNotNull(standard);
+    var events = standard.path("inputEvents");
+    var results = standard.path("expected").path("results");
+    assertEquals(WorldRecordLimit.RECORDS.size(), events.size());
+    for (int i = 0; i < events.size(); i++) {
+      var record = WorldRecordLimit.RECORDS.get(i);
+      assertEquals(events.get(i).path("distanceMeters").asDouble(), record.distanceMeters());
+      assertEquals(results.get(i).asLong(), record.recordMs());
+    }
+  }
+
   private static void results(JsonNode events, JsonNode expected, String id) {
     assertEquals(expected.size(), events.size(), id);
     for (int i = 0; i < events.size(); i++) {

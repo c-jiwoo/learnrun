@@ -2,10 +2,17 @@ package com.learnrun.stage;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.learnrun.run.*;
 import com.learnrun.shared.model.Axis;
+import com.learnrun.shared.model.Goal;
+import com.learnrun.shared.model.PaceRange;
 import com.learnrun.stage.ladder.StageLadderCreate;
+import com.learnrun.stage.rule.JourneyLadder;
+import com.learnrun.stage.rule.StageIds;
+import com.learnrun.stage.rule.StageRuleValidator;
 import com.learnrun.stage.rule.StageRules;
+import com.learnrun.stage.rule.Vdot;
 import java.time.*;
 import java.util.*;
 import org.junit.jupiter.api.Disabled;
@@ -654,5 +661,189 @@ class StageSyncIntegrationTest extends StageApiTestSupport {
             Integer.class,
             b.account().userId(),
             WEEK));
+  }
+
+  // ---- T162: stage-2.0.0 여정 생성 거절(FR-010, FR-042, research §11·§17) ----
+
+  /** 배포 첫날부터 stage-1.x 사다리와 스테이지 축 RECORD 여정은 만들지 않는다. */
+  @Test
+  void legacyLadderAndRecordAxisAreRejectedFromDayOne() {
+    var b = prepare(createAccount());
+    var legacy =
+        b.ladder()
+            .withJourneyId(null)
+            .withJourneyIndex(null)
+            .withKind(null)
+            .withFixedDurationMs(null)
+            .withFinalTargetDistanceMeters(null)
+            .withJourneyGoal(null)
+            .withStartVdot(null)
+            .withFirstGap(null)
+            .withFirstStageGoal(new Goal(Axis.DURATION, FIXED_MS, null, null, null, null))
+            .withMaxStageNumber(30)
+            .withRuleVersion(StageRules.LEGACY_VERSION);
+    assertRuleViolation("RULE_VERSION", ladderSync(b.account(), UUID.randomUUID(), legacy));
+    var record = new Goal(Axis.RECORD, null, 5000.0, 1_800_000L, null, null);
+    var recordAxis =
+        b.ladder()
+            .withAxis(Axis.RECORD)
+            .withKind(JourneyKind.REDUCE)
+            .withFixedDurationMs(null)
+            .withTargetDistanceMeters(5000.0)
+            .withFinalTargetDistanceMeters(null)
+            .withFirstStageGoal(record)
+            .withJourneyGoal(record);
+    assertRuleViolation("STAGE_AXIS", ladderSync(b.account(), UUID.randomUUID(), recordAxis));
+    assertEquals(0, json(stageCall(b.account(), "GET", LADDERS, null, true)).path("items").size());
+  }
+
+  /** 최종 목표 거리는 고정 시간 안 세계 기록 거리보다 짧아야 한다(30분 한계 약 11.41km). */
+  @Test
+  void finalTargetBeyondWorldRecordIsRejected() {
+    var b = prepare(createAccount());
+    var tooFar = b.ladder().withFinalTargetDistanceMeters(12_000.0);
+    assertRuleViolation("WORLD_RECORD_LIMIT", ladderSync(b.account(), UUID.randomUUID(), tooFar));
+  }
+
+  /** 중간 목표는 30단계로 닿지 않는 최종 목표보다 쉬우면서 30단계 안에 닿는 값이어야 한다(FR-010). */
+  @Test
+  void intermediateGoalMustBeReachableWithinThirtyStages() {
+    var b = prepare(createAccount());
+    // 3.97km에서 30단계·첫 칸 1.0점으로 닿는 가장 먼 거리. 9km 최종 목표에는 닿지 않는다.
+    double q = JourneyLadder.GAP_DECAY;
+    double reach = b.ladder().startVdot() + (1 - Math.pow(q, 29)) / (1 - q);
+    double farthest =
+        JourneyLadder.scoredGoal(JourneyKind.EXTEND, FIXED_MS, null, reach).distanceMeters();
+    var beyond = intermediate(b.ladder(), 9000.0, farthest + 500, false);
+    assertRuleViolation(
+        "INTERMEDIATE_GOAL_OUT_OF_RANGE", ladderSync(b.account(), UUID.randomUUID(), beyond));
+    // 최종 목표 5km는 30단계 안에 닿으므로 중간 목표를 고를 수 없다.
+    var notNeeded = intermediate(b.ladder(), 5000.0, 4500.0, false);
+    assertRuleViolation("INTERMEDIATE_GOAL", ladderSync(b.account(), UUID.randomUUID(), notNeeded));
+    var chosen = intermediate(b.ladder(), 9000.0, farthest - 300, true);
+    assertEquals(
+        "APPLIED",
+        ladderSync(b.account(), UUID.randomUUID(), chosen).at("/results/0/status").asText());
+  }
+
+  /** 프로필 기록 줄이기 5km는 거리 고정 5km(T161)로 읽어 PROFILE_GOAL_SNAPSHOT을 비교한다. */
+  @Test
+  void profileGoalSnapshotUsesStageTargetMapping() {
+    var b = bootstrap();
+    // createAccount 프로필은 RECORD 5km다.
+    var record =
+        StageRuleValidator.profileTarget(
+            Axis.RECORD, new Goal(Axis.RECORD, null, 5000.0, null, null, null), 5000.0);
+    assertEquals(Axis.DISTANCE, record.axis());
+    assertEquals(
+        "APPLIED",
+        ladderSync(b.account(), UUID.randomUUID(), goalChange(b, record))
+            .at("/results/0/status")
+            .asText());
+
+    var weight = bootstrap();
+    jdbc.update(
+        "UPDATE user_profiles SET axis='WEIGHT', goal=NULL, target_distance_meters=NULL WHERE"
+            + " user_id=?",
+        weight.account().userId());
+    assertRuleViolation(
+        "PROFILE_GOAL_SNAPSHOT",
+        ladderSync(weight.account(), UUID.randomUUID(), goalChange(weight, record)));
+    // 체중 줄이기는 시간 고정 30분이다.
+    var thirtyMinutes = StageRuleValidator.profileTarget(Axis.WEIGHT, null, null);
+    assertEquals(new Goal(Axis.DURATION, FIXED_MS, null, null, null, null), thirtyMinutes.goal());
+    assertEquals(
+        "APPLIED",
+        ladderSync(weight.account(), UUID.randomUUID(), goalChange(weight, thirtyMinutes))
+            .at("/results/0/status")
+            .asText());
+  }
+
+  private static void assertRuleViolation(String reason, JsonNode result) {
+    assertEquals("REJECTED", result.at("/results/0/status").asText(), result.toString());
+    assertEquals("STAGE_RULE_VIOLATION", result.at("/results/0/error/error/code").asText());
+    assertEquals(reason, result.at("/results/0/error/error/details/reason").asText());
+  }
+
+  /** 첫 여정을 최종 목표 거리와 사용자가 고른 중간 목표로 바꾼다. 닿는 값이면 단계 수·첫 칸을 다시 푼다. */
+  private static StageLadderCreate intermediate(
+      StageLadderCreate ladder, double finalTarget, double chosen, boolean reachable) {
+    var goal = new Goal(Axis.DURATION, FIXED_MS, Math.floor(chosen / 10) * 10, null, null, null);
+    var changed =
+        ladder
+            .withFinalTargetDistanceMeters(finalTarget)
+            .withIntermediateGoal(true)
+            .withJourneyGoal(goal);
+    if (!reachable) return changed;
+    var plan =
+        JourneyLadder.create(
+            new JourneyLadder.Input(
+                JourneyKind.EXTEND, Axis.DURATION, FIXED_MS, null, GOAL, goal, PACE));
+    return changed.withMaxStageNumber(plan.maxStageNumber()).withFirstGap(plan.firstGap());
+  }
+
+  /** 측정(3km/20분)만 있는 계정의 즉시 목표 변경 여정(FR-042). 해 본 적 없는 고정값이라 × 0.9·÷ 0.9로 1단계를 잡고 최종 목표는 비운다. */
+  private static StageLadderCreate goalChange(
+      Bootstrap b, StageLadderCreate.AppliedProfileGoal profile) {
+    double vdot = Vdot.of(3000, 1_200_000);
+    boolean duration = profile.axis() == Axis.DURATION;
+    JourneyKind kind = duration ? JourneyKind.EXTEND : JourneyKind.REDUCE;
+    Long fixedMs = duration ? profile.goal().durationMs() : null;
+    Double fixedMeters = duration ? null : profile.goal().distanceMeters();
+    Goal first =
+        duration
+            ? new Goal(
+                Axis.DURATION,
+                fixedMs,
+                JourneyLadder.floorTo(Vdot.distanceFor(vdot, fixedMs) * 0.9, 10),
+                null,
+                null,
+                null)
+            : new Goal(
+                Axis.DISTANCE,
+                null,
+                fixedMeters,
+                (long) JourneyLadder.ceilTo(Vdot.durationFor(vdot, fixedMeters) / 0.9, 1000),
+                null,
+                null);
+    double center =
+        duration
+            ? fixedMs.doubleValue() / first.distanceMeters()
+            : first.targetTimeMs().doubleValue() / fixedMeters;
+    var pace = new PaceRange(center - 15, center + 15);
+    var plan =
+        JourneyLadder.create(
+            new JourneyLadder.Input(kind, profile.axis(), fixedMs, fixedMeters, first, null, pace));
+    UUID change = StageIds.profileChange(b.ladder().id(), profile);
+    Instant at = APPLIED.plus(Duration.ofDays(1));
+    return new StageLadderCreate(
+        StageIds.ladder(b.account().userId(), change),
+        UUID.randomUUID(),
+        2,
+        profile.axis(),
+        kind,
+        fixedMs,
+        fixedMeters,
+        null,
+        null,
+        plan.journeyGoal(),
+        false,
+        StageLadderCreate.Source.GOAL_CHANGE,
+        b.ladder().id(),
+        null,
+        null,
+        change,
+        profile,
+        b.assessmentRun(),
+        b.measurement().id(),
+        1,
+        first,
+        plan.startVdot(),
+        plan.firstGap(),
+        pace,
+        plan.maxStageNumber(),
+        StageRules.VERSION,
+        at,
+        at);
   }
 }

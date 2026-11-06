@@ -233,7 +233,7 @@ class StageApiContractTest extends StageApiTestSupport {
         null,
         UUID.randomUUID(),
         new StageLadderCreate.AppliedProfileGoal(
-            Axis.DISTANCE, new Goal(Axis.DISTANCE, null, 5000.0, null, null, null), 5000.0),
+            Axis.DISTANCE, new Goal(Axis.DISTANCE, null, 5000.0, null, null, null), null),
         null,
         b.measurement().id(),
         1,
