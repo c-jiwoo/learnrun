@@ -84,7 +84,9 @@ val coachPhraseCases = layout.projectDirectory.file("../shared/coach/coach-phras
 val xpRulesSource = layout.projectDirectory.file("../shared/engagement/xp-rules.json")
 val xpRuleCases = layout.projectDirectory.file("../shared/engagement/xp-rule-cases.json")
 val stageRuleCases = layout.projectDirectory.file("../shared/stage/stage-rule-cases.json")
-val stageApiContract = layout.projectDirectory.file("../specs/004-stage-progression/contracts/stage-api.yaml")
+// 004 stage-api.yaml이 2.0.0(여정 구조)으로 먼저 개정돼 서버가 구현한 1.1.0 사본으로 검사한다.
+// TODO(S15P31E104-476): 004 T138~T142가 들어오면 ../specs/004-stage-progression/contracts/stage-api.yaml로 되돌린다.
+val stageApiContract = layout.projectDirectory.file("src/test/resources/contracts/stage-api-1.1.0.yaml")
 val reportRulesSource = layout.projectDirectory.file("../shared/rules/report-rules.json")
 // 018 주간 리포트 총 거리가 앱 011 요일별 거리 합과 같은지 보는 공용 사례. 테스트에서만 읽는다.
 val weeklySummaryCases = layout.projectDirectory.file("../shared/records/weekly-summary-cases.json")
