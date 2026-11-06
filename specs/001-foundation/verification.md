@@ -1,12 +1,5 @@
 # 001 검증 결과 (T135)
 
-## 2026-11-06 T191: 기존 노트북 agent 구성 확인
-
-- Jenkinsfile의 노트북 우선 선택·20초 대기 후 EC2 경로, 같은 MR 소스/대상 커밋 checkout, 단계별 검사·테스트 결과·로그 수집과 Docker agent·JCasC 노드가 이미 구현돼 있었다. `7e9a94e2e`의 workers 8·test forks 4 튜닝을 유지했다.
-- `scripts/tests/jenkins_pipeline_test.groovy`: 가용/부재 분기와 20초 timeout 인자, 노트북 checkout의 소스/대상 SHA 일치 확인 통과.
-- JCasC YAML 파싱 통과. `docker compose -f infra/jenkins/agent/compose.yaml config --no-env-resolution --no-interpolate --quiet` 통과(비밀값 없이 설정 검증).
-- 미실행: 실제 노트북 online/offline MR 빌드·시간 측정, Docker 이미지 빌드. 현재 Docker Desktop Linux 엔진 파이프가 없어 로컬 엔진에 연결되지 않았다. 코드 구성 완료와 실제 환경 확인을 구분한다.
-
 ## 2026-11-06 T190: main 릴리스 배포
 
 - Jenkinsfile의 배포·서버 연결 APK 분기를 main push로 옮기고, dev/main의 마지막 성공 커밋 파일을 분리했다. 릴리스 MR은 대상 main을 합쳐 검사한다.
