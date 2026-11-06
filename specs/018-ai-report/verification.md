@@ -131,6 +131,8 @@ GROUP BY failure_reason ORDER BY count(*) DESC;
 | W10 | 통과 | 11:51~11:57 | fake 5xx 계속 → 03:05:20·03:06:21·03:11:22 세 번 시도 뒤 `FAILED`·`HTTP_5XX`, 마지막 시도 09:00 전, 리포트 summary·picks 남음. 마감은 월요일 생성분 09:00. 화요일 09:55:51에 처음 만든 리포트(늦은 run)는 `deadline_at` 10:25:51(만든 시각+30분, 10:00 생성이면 10:30) |
 | W11 | 통과 | 11:30~11:33 | 월 03:05 생성 뒤 서버 시각 수 12:00에 지난주 일요일 run 추가 → 수요일에는 그대로(`regenerated_count=0`), 목 03:05:16에 `regenerated_count=1`, summary 4회·15.4km·98분이 runs 테이블 같은 주 합(4, 15400, 5880000)과 같음. `notify_state=SENT` 그대로, 새 서버 로그에 push 0건 |
 | W12 | 통과 | 11:33~11:36 | W11 뒤 금요일 run 추가 → 토 03:05 다시 만들지 않음(요청 2행 그대로), 상세 `hasLaterRuns=true`, `aggregatedAt` 목 03:05. 다른 계정에서 주 끝 8일 뒤(11-16) run 추가 → 11-17 03:05 다시 만들지 않음, `hasLaterRuns=true` |
+| W13 | 통과 | 12:21~12:23 | 같은 DB에 서버 두 대를 같은 서버 시각(월 03:05)으로 동시에 띄움 → 계정 3개 모두 리포트 1행·요청 1행. 한 대를 내리고 03:20으로 다시 띄워도 1행·1행 |
+| W14 | 미실행 | 12:23 | dev 서버 GMS 호출이 필요해 이번 작업 범위(fake만 사용)에서 하지 않았다. 대신 fake로 만든 주간 요청 3건의 `input_summary`에서 날짜(`YYYY-MM-DD`)·요일·UUID·좌표형 소수·이메일 패턴이 0건임을 확인했다 |
 | W15 | 통과 | 11:46~11:48 | run 16개 → `summary.runCount=16`, 요청 `input_summary.runs` 14줄, `omittedRunCount=2` |
 
 ### 알림(N)
@@ -142,4 +144,30 @@ GROUP BY failure_reason ORDER BY count(*) DESC;
 | N1 | 서버 통과 | 11:29~11:31 | 03:05 생성 리포트가 09:00 전까지 `WAITING`, 서버 시각 09:00:04에 `SENT` 한 번(로그 `weekly push(log only) ... weekStart=2026-11-02`). payload(`WeeklyReportPushMessage.data`)는 schema·type `WEEKLY_REPORT_READY`·sentAt·accountHint·phraseKey·weekStart뿐이고 건강 정보·수치 없음. `PUT /read` 뒤 목록 `readAt` 채워짐. 기기 알림 표시·탭 이동은 미확인 |
 | N2 | 통과 | 11:57~11:58 | 012 `notification_settings.enabled=false`·주간 켜짐 → `SENT`, 주간 끔(`PATCH /me/profile weeklyReportNotificationReceive=false`) → `SKIPPED_OFF`. 012 값 false 그대로 |
 | N4 | 통과 | 11:57~11:58 | AI `FAILED` 리포트도 09:00:10에 `SENT` |
+| N3 | 미실행 | - | 로컬에서 FCM을 실제로 보낼 수 없어(publisher가 log only, 에뮬레이터에 FCM 전달 경로 없음) 앱 handler가 권한 없을 때 버리는지 보지 못했다. 설정 행 권한 안내는 아래 "앱 화면"에서 본다 |
+| N6 | 서버 통과 | 12:25 | 같은 계정 세션 A·B. B에서 `PATCH /me/profile weeklyReportNotificationReceive=false` → A의 `GET /me/profile`에 false(revision 1), A에서 true → B에서 true(revision 2). 두 기기 앱 화면 동기화는 보지 않았다 |
 | N5 | 통과 | 11:59~12:00 | 서버 시각 화 21:55에 지난주 run 반영 → 21:55:51 처음 생성(21:00 지남), `SKIPPED_LATE`, 목록 `readAt=null`(새 리포트) |
+
+### 동의(C)
+
+서버 시각을 10-26 주 리포트 생성(11-02 월 03:05) → 화·수·목 철회·재동의 → 11-09 월 03:05 순서로 옮겨 가며 확인했다. fake 호출 여부는 요청 행 `attempts`·`first_sent_at`으로 봤다.
+
+| # | 결과 | 확인 일시 | 확인 내용 |
+| --- | --- | --- | --- |
+| C1 | 서버 통과 | 12:15~12:20 | 10-26 주 리포트(`GENERATED`)가 있는 계정이 수요일 철회 → 11-09 03:05 뒤 11-02 주 리포트 0행·요청 0행. 목록 API에 10-26 주 리포트 그대로. "설정에서 AI 피드백을 켤 수 있어요" 안내·링크는 앱 화면 확인 필요 |
+| C2 | 통과 | 12:15~12:20 | 화 철회·수 동의 없이 시작한 run(`aiConsentId=null`)·목 재동의 → 월 03:05 리포트 수치 요약(2회·10km) 있음, `ai_status=NO_CONSENT`, 요청 `NO_CONSENT`·`CONSENT_WITHDRAWN`·`attempts=0`·`first_sent_at` NULL |
+| C3 | 통과 | 12:24~12:25 | `consent_documents`에 AI_FEEDBACK 1.2.0(11-08 발효)을 넣고 재동의 전 → `GET /me/consents` `RECONSENT_REQUIRED`, 월 03:05 뒤 리포트 0행·요청 0행. 서버 로그 "주간 입력 항목과 현재 AI_FEEDBACK 동의 문구 버전이 달라 주간 리포트 생성을 멈춘다" |
+| C4 | 통과 | 12:16~12:18 | 10-26 주 리포트를 받은 계정이 철회 → 정리 job(20초 주기로 바꿈) 뒤 요청 `input_summary`·`raw_response`·`validation` NULL, `purge_reason=CONSENT_WITHDRAWN`. 리포트 `GENERATED`·AI 글·summary 그대로. 이 계정 표본 링크는 없어 링크 삭제는 보지 못했다 |
+| C5 | 통과 | 12:18 | 기록 초기화(`POST /me/data-reset-challenges` → `POST /me/data-reset` 200) 전 리포트 1·요청 1, 뒤 0·0. `weekly_report_notification_receive=true` 그대로 |
+| C6 | 통과 | 12:19~12:20 | worker poll을 1시간으로 늘려 월 03:05에 요청을 `PENDING`으로 둔 뒤 철회 → worker 정상 주기로 다시 띄우자 `NO_CONSENT`(`CONSENT_NOT_GRANTED`), `attempts=0`, `first_sent_at` NULL |
+
+### 운영(O)
+
+확인 일시 12:25~12:30 KST. 운영자 API는 로컬 운영자 설정(`LEARNRUN_OPERATOR_LOGINS`·web secret)으로 로그인했다.
+
+| # | 결과 | 확인 내용 |
+| --- | --- | --- |
+| O1 | 통과 | 계정 10개 × run 3개(러닝 리포트 30건 `GENERATED`) → 월 03:05 주간 10건 `GENERATED`. `POST /admin/feedback/samples {kind: WEEKLY_REPORT, size: 10, from, to}` 201·10건. 항목에 `weeklySections`(AI 글)·`inputSummary`(runs·plan·summary 수치 요약 포함)·`latencyMs`·`status`·`promptVersion=weekly-v1`·`validatorVersion=weekly-validator-v1`·`coachRulesVersion`. 응답 전체에 계정 id·reviewItemId·sampleId 밖의 UUID·`YYYY-MM-DD` 날짜·`weekStart` 0건. `kind` 없이 요청하면 `RUN_REPORT` 10건. quickstart 예시처럼 `from`·`to` 없이 보내면 422다(010 계약 그대로) |
+| O2 | 서버 통과 | 주간 항목 `PUT /admin/feedback/review-items/{id} {verdict: UNSUITABLE, reason: TONE, hide: true}` 200 → 그 리포트 `ai_status=HIDDEN`, 앱 API 상세 `aiStatus=HIDDEN`·`aiSections=null`, summary(3회)는 그대로 |
+| O3 | 통과 | `PUT /admin/feedback/settings {weeklyGenerationEnabled: false}` → 다음 주 run 3개는 러닝 리포트 `GENERATED`, 11-16 월 03:05 주간 3건 `PAUSED`(요청 `PAUSED`·사유 `PAUSED`, 수치 요약 있음). 다시 켠 뒤 25초 지나도 3건 `PAUSED` 그대로(소급 0) |
+| O4 | 통과 | 한 계정의 주간 요청 `created_at`을 91일 전으로 바꾸고 정리 job 실행 → `input_summary`·`raw_response`·`validation` NULL, `purge_reason=RETENTION`. 리포트 `GENERATED`·AI 글 그대로, 다른 요청은 정리되지 않음(정리 1건) |
