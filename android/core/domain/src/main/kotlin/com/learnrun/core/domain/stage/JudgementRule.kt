@@ -26,7 +26,7 @@ class JudgementRule(
         if (run.kind == RunKind.CHALLENGE && run.report == null) return unchanged
         val completed =
             run.kind != RunKind.ASSESSMENT &&
-                completion.isCompleted(run.goalSnapshot, run.tracking)
+                completion.isCompleted(run.goalSnapshot, run.tracking, run.start.journeyKind)
         val status =
             when {
                 run.kind != RunKind.CHALLENGE -> JudgementStatus.NOT_APPLICABLE
