@@ -32,6 +32,7 @@ import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.run.Judgement
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.ReservationBoundary
@@ -1279,6 +1280,42 @@ class ObserveTodayRunPlanTest {
                 assertTrue(finalized.judgementPendingRunIds.isEmpty())
                 assertEquals(initial.copy(version = pending.version + 1), finalized)
             }
+        }
+
+    @Test
+    fun `판정 중은 줄이기 여정 도전에만 붙고 늘리기와 버티기 도전에는 붙지 않는다`() =
+        runTest {
+            seed()
+            val cases =
+                listOf(
+                    Triple(21, Axis.DISTANCE, JourneyKind.REDUCE),
+                    Triple(22, Axis.DURATION, JourneyKind.EXTEND),
+                    Triple(23, Axis.DURATION, JourneyKind.HOLD),
+                    Triple(24, Axis.DISTANCE, JourneyKind.HOLD),
+                )
+            account.db.withTransaction {
+                for ((index, axis, journeyKind) in cases) {
+                    val base = RunFixtures.fullRun(RunFixtures.runId(index))
+                    val run =
+                        base.copy(
+                            userId = account.userId,
+                            kind = RunKind.CHALLENGE,
+                            start =
+                                base.start.copy(
+                                    axis = axis,
+                                    journeyId = Id(UUID(5, index.toLong())),
+                                    journeyKind = journeyKind,
+                                    stageRuleVersion = "stage-2.0.0",
+                                ),
+                            report = null,
+                            judgement = Judgement.initial(),
+                        )
+                    account.db.runDao().upsertRun(run.toAggregate().run)
+                }
+            }
+
+            // Edge Cases·FR-037: 늘리기의 고정 시간 안 거리는 종료 때 바로 계산되므로 report 전 잠깐의 PENDING도 "판정 중"이 아니다.
+            assertEquals(listOf(RunFixtures.runId(21)), reader().first().judgementPendingRunIds)
         }
 
     @Test

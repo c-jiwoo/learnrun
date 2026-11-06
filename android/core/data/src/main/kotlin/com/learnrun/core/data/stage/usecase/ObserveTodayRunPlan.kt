@@ -280,9 +280,14 @@ internal fun LearnRunDatabase.lastCompletedRunEnd(userId: String): Instant? =
         arrayOf(userId),
     ).use { rows -> if (rows.moveToFirst() && !rows.isNull(0)) Instant.ofEpochMilli(rows.getLong(0)) else null }
 
+/**
+ * "판정 중"은 목표 거리 실측 기록을 나중에 보충할 수 있는 줄이기 여정 도전(stage-1.x RECORD 포함)에만 붙인다.
+ * 늘리기·버티기 도전은 report 전 잠깐 PENDING이어도 표시하지 않는다(spec Edge Cases, FR-037, research §4).
+ */
 private fun LearnRunDatabase.pendingRecordChallenges(userId: String): List<Id> =
     query(
-        "SELECT id FROM runs WHERE user_id = ? AND kind = 'CHALLENGE' AND start_axis = 'RECORD' " +
+        "SELECT id FROM runs WHERE user_id = ? AND kind = 'CHALLENGE' " +
+            "AND (journey_kind = 'REDUCE' OR (journey_kind IS NULL AND start_axis = 'RECORD')) " +
             "AND ended_at IS NOT NULL AND judgement_status = 'PENDING' ORDER BY started_at, id",
         arrayOf(userId),
     ).use { rows -> buildList { while (rows.moveToNext()) add(rows.getString(0).toId()) } }
