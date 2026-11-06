@@ -133,16 +133,16 @@ Epic: S15P31E104-446
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T058 [P] [US3] 주간 worker 재시도 테스트: 5xx 세 번 `FAILED`·`attempts=3`, timeout 세 번 `TIMED_OUT`, 5xx 후 OK `GENERATED`, 4xx·검사 탈락 재시도 없음, 다음 시도 예정이 `deadline_at`을 넘으면 시도하지 않고 마지막 실패로 종료, 월요일 03:05 생성은 마감 09:00·화요일 10:00 생성은 마감 10:30, lease 만료 복구 (server/src/test/java/com/learnrun/feedback/weekly/application/WeeklyReportWorkerRetryTest.java)
-- [ ] T059 [P] [US3] 늦은 run 통합 테스트(시계 고정): 수요일 추가 → 목요일 03:05 `regenerated_count=1`·수치 갱신·`included_run_ids` 갱신·요청 `generation=1`·`notify_state` 그대로, 두 번째 늦은 run 다시 만들지 않음, 주 끝 8일 뒤 run 다시 만들지 않음, 리포트 없던 주에 화요일 run → 매일 03:00을 기다리지 않고 다음 tick에 처음 생성, 철회 상태면 다시 만들지 않음, 감춘 리포트 다시 만들지 않음, 같은 날 두 번째 tick은 확인하지 않음(`last_checked_on`) (server/src/test/java/com/learnrun/feedback/weekly/application/WeeklyLateRunIntegrationTest.java)
-- [ ] T060 [P] [US3] 동시 실행 테스트: scheduler 두 인스턴스가 같은 tick에 같은 사용자를 처리해도 리포트 1행·요청 1행, worker 두 개가 같은 요청을 집지 않음, 서버 재시작(lease 남은 행) 뒤 중복 없음 (server/src/test/java/com/learnrun/feedback/weekly/application/WeeklyReportConcurrencyIntegrationTest.java)
-- [ ] T061 [P] [US3] 상세 화면 테스트: `hasLaterRuns=true`면 집계 기준 시각과 "이후 들어온 러닝은 이 리포트에 없어요", `FAILED`·`TIMED_OUT`·`REJECTED` 모두 AI 자리 없음·오류 문구 없음 (android/feature/records/src/test/kotlin/com/learnrun/feature/records/weekly/WeeklyReportLateNoticeTest.kt)
+- [x] T058 [P] [US3] 주간 worker 재시도 테스트: 5xx 세 번 `FAILED`·`attempts=3`, timeout 세 번 `TIMED_OUT`, 5xx 후 OK `GENERATED`, 4xx·검사 탈락 재시도 없음, 다음 시도 예정이 `deadline_at`을 넘으면 시도하지 않고 마지막 실패로 종료, 월요일 03:05 생성은 마감 09:00·화요일 10:00 생성은 마감 10:30, lease 만료 복구 (server/src/test/java/com/learnrun/feedback/weekly/application/WeeklyReportWorkerRetryTest.java)
+- [x] T059 [P] [US3] 늦은 run 통합 테스트(시계 고정): 수요일 추가 → 목요일 03:05 `regenerated_count=1`·수치 갱신·`included_run_ids` 갱신·요청 `generation=1`·`notify_state` 그대로, 두 번째 늦은 run 다시 만들지 않음, 주 끝 8일 뒤 run 다시 만들지 않음, 리포트 없던 주에 화요일 run → 매일 03:00을 기다리지 않고 다음 tick에 처음 생성, 철회 상태면 다시 만들지 않음, 감춘 리포트 다시 만들지 않음, 같은 날 두 번째 tick은 확인하지 않음(`last_checked_on`) (server/src/test/java/com/learnrun/feedback/weekly/application/WeeklyLateRunIntegrationTest.java)
+- [x] T060 [P] [US3] 동시 실행 테스트: scheduler 두 인스턴스가 같은 tick에 같은 사용자를 처리해도 리포트 1행·요청 1행, worker 두 개가 같은 요청을 집지 않음, 서버 재시작(lease 남은 행) 뒤 중복 없음 (server/src/test/java/com/learnrun/feedback/weekly/application/WeeklyReportConcurrencyIntegrationTest.java)
+- [x] T061 [P] [US3] 상세 화면 테스트: `hasLaterRuns=true`면 집계 기준 시각과 "이후 들어온 러닝은 이 리포트에 없어요", `FAILED`·`TIMED_OUT`·`REJECTED` 모두 AI 자리 없음·오류 문구 없음 (android/feature/records/src/test/kotlin/com/learnrun/feature/records/weekly/WeeklyReportLateNoticeTest.kt)
 
 ### Implementation for User Story 3
 
-- [ ] T062 [US3] `WeeklyReportWorker`에 재시도 추가: 대상은 timeout·네트워크·5xx·429뿐, 최대 3회, 간격 1분·5분(429는 `Retry-After` 우선), 요청 `deadline_at`(`max(만든 날 zone 09:00, 만든 시각 + attempt-window)`) 넘으면 중단, lease 만료는 실패 1회. T058 통과 (server/src/main/java/com/learnrun/feedback/weekly/application/WeeklyReportWorker.java)
-- [ ] T063 [US3] 매일 확인과 다시 만들기 구현: scheduler가 zone 기준 오늘 03:00 뒤 `last_checked_on < 오늘`인 리포트를 훑어 7일 안·`regenerated_count < 1`·`HIDDEN` 아님·현재 문구 버전 동의 있음·새 대상 run 있음이면 `WeeklyReportService.regenerate`(수치·카드 다시 계산, 새 요청 `generation=1`, 동의·중지 다시 판정), 없던 주는 `createIfAbsent`. T059·T060 통과 (server/src/main/java/com/learnrun/feedback/weekly/schedule/WeeklyReportScheduler.java, server/src/main/java/com/learnrun/feedback/weekly/application/WeeklyReportService.java)
-- [ ] T064 [US3] 상세에 집계 기준 시각과 늦은 run 안내를 그림. T061 통과 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/weekly/WeeklyReportDetailScreen.kt)
+- [x] T062 [US3] `WeeklyReportWorker`에 재시도 추가: 대상은 timeout·네트워크·5xx·429뿐, 최대 3회, 간격 1분·5분(429는 `Retry-After` 우선), 요청 `deadline_at`(`max(만든 날 zone 09:00, 만든 시각 + attempt-window)`) 넘으면 중단, lease 만료는 실패 1회. T058 통과 (server/src/main/java/com/learnrun/feedback/weekly/application/WeeklyReportWorker.java)
+- [x] T063 [US3] 매일 확인과 다시 만들기 구현: scheduler가 zone 기준 오늘 03:00 뒤 `last_checked_on < 오늘`인 리포트를 훑어 7일 안·`regenerated_count < 1`·`HIDDEN` 아님·현재 문구 버전 동의 있음·새 대상 run 있음이면 `WeeklyReportService.regenerate`(수치·카드 다시 계산, 새 요청 `generation=1`, 동의·중지 다시 판정), 없던 주는 `createIfAbsent`. T059·T060 통과 (server/src/main/java/com/learnrun/feedback/weekly/schedule/WeeklyReportScheduler.java, server/src/main/java/com/learnrun/feedback/weekly/application/WeeklyReportService.java)
+- [x] T064 [US3] 상세에 집계 기준 시각과 늦은 run 안내를 그림. T061 통과 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/weekly/WeeklyReportDetailScreen.kt)
 
 **Checkpoint**: 실패·늦은 run에도 수치는 011과 같고 리포트는 사용자·주당 하나다.
 
