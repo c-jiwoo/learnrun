@@ -198,3 +198,10 @@ GROUP BY failure_reason ORDER BY count(*) DESC;
 - 미실행·일부: W14(dev GMS 필요), N1 기기 알림 표시·탭 이동과 N3 handler 폐기(로컬에서 FCM 전달 불가), R1 결과 화면 세 칸, R7 결과 화면 15초 로딩 구간.
 - 해당 없음: R10(quickstart에 없음).
 - T098은 W14·N1·N3 일부·R1 결과 화면이 남아 완료로 표시하지 않는다.
+
+### 후속 조치(2026-11-06)
+
+- 발견 사항 1·2는 Bug S15P31E104-485(MR !454, 14:09 머지)로 고쳤다. `WeeklyRun.verdict()`가 기록 유지 run은 009 `report.passed`, 기록 도전은 004 `judgement_status`로 판정하고(앱 011과 같은 규칙), `clock-override`는 주간 전용 시계(`WeeklyClockConfig`, local·test 전용)로 scheduler·worker·notifier에 연결했다. W3와 같은 구성(유지 통과·유지 실패·도전 통과·판정 없는 짧은 run)을 실제 `runs:sync` 경로로 올리는 `WeeklyReviewPickSyncIntegrationTest`가 best=유지 통과, worst=유지 실패를 확인한다(Jenkins #768 통과).
+- R1 결과 화면 세 칸은 별도 에뮬레이터 확인(fakeDebug, 12:28 KST)에서 결과 화면 "코치 한마디" 카드와 011 상세 "AI 피드백"에 세 칸이 칸 이름과 함께 나오는 것을 봤다. 로딩 표시와 15초 안 표시 시간은 재지 못했다.
+- 확인 중 따로 찾은 문제: 목표 달성 직후 러닝 화면이 경과 3:15인데 "22분을 한 번에 이어 달렸어요 / 22:00 연속 달성"으로 나온다(006 범위, 018과 무관).
+- 남은 것: W14(11/09 월 03:00 첫 실제 생성분으로 T097과 함께 기록), N1 기기 알림 표시·탭 이동, N3 handler 폐기, R7 15초 로딩 구간.
