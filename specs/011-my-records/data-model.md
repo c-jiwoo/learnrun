@@ -108,9 +108,11 @@
 
 001 RunRecord·start snapshot·report·judgement 값을 그대로 담는다. 추가 계산 없이 다음만 조합한다.
 
-- `startConditions`: 당시 축·현재 스테이지·선택 스테이지·도전 대상·목표(001 snapshot). 현재 stage로 바꾸지 않는다.
+- `startConditions`: 당시 축·여정(`journeyId`·`journeyKind`, 001 계약 1.6.0)·현재 스테이지·선택 스테이지·도전 대상·목표(001 snapshot). 스테이지 번호는 그 여정 안 번호라 화면에 여정 종류와 함께 보인다. 현재 stage로 바꾸지 않는다.
 - `distance`, `elapsedMs`, `movingMs`, `averagePace?`, `splits`(1km·잔여), `stepCount?`, `cadence?`(RunCadenceSummary, 없으면 "측정 안 됨"), `calories: {kcal?, weightSource}`("추정" 표시).
-- `durationAxis?`: 이어 달리는 시간 축이면 `{movingMs, maxContinuousMovingMs?, durationGoalAchieved?}`. 과거 null은 "정보 없음".
+- `durationAxis?`: 시간 고정(늘리기·버티기 여정, 1.6.0 전 `DURATION` 축)이면 `{movingMs, maxContinuousMovingMs?, durationGoalAchieved?}`. 과거 null은 "정보 없음".
+- `fixedTimeDistance?`: (1.6.0) 늘리기 여정이면 `CALCULATING`(report 없음) / `MEASURED(distanceMeters, targetDistanceMeters)` / `INCOMPLETE`(report 있고 행 없음 = 고정 시간 미달). 001 `FixedTimeDistanceMeasurement`를 읽기만 한다.
+- `holdDistance?`: (1.6.0) 버티기 여정 거리 고정이면 `maxContinuousDistanceMeters`.
 - `inRangeTimeRatio?`("목표 페이스를 지킨 시간"), `passed?`, `judgementStatus`, `promotionApplied`, `perceivedExertion?`.
 - `verdict?`: 7.1과 같은 규칙으로 고른 판정. 상세 머리 배지와 판정 카드의 "판정" 줄에 쓴다.
 - 승급 줄: 004 판정과 섞지 않고 `promotionApplied`를 따로 보인다. 기록 도전은 "승급함"·"승급 안 함"(004 판정 `PENDING`이면 줄 없음), 그 밖의 run은 "승급 대상 아님"이다.
@@ -137,8 +139,8 @@
 
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
-| seriesKey | `{axis, metric, targetDistanceMeters?, configuration?}` | 같은 key끼리만 선 연결 |
-| metric | `ASSESSMENT_SUSTAINED` / `CHALLENGE_MOVING` / `DISTANCE` / `RECORD_ACTUAL` / `RECORD_ESTIMATE` | RECORD_ESTIMATE는 선 없이 점만 |
+| seriesKey | `{axis, metric, targetDistanceMeters?, fixedDurationMs?, configuration?}` | 같은 key끼리만 선 연결. (1.6.0) `fixedDurationMs`는 `FIXED_TIME_DISTANCE`의 고정 시간 |
+| metric | `ASSESSMENT_SUSTAINED` / `CHALLENGE_MOVING` / `FIXED_TIME_DISTANCE` / `DISTANCE` / `RECORD_ACTUAL` / `RECORD_ESTIMATE` | RECORD_ESTIMATE는 선 없이 점만. (1.6.0) `FIXED_TIME_DISTANCE`는 늘리기 여정의 고정 시간 안 거리(m), `DISTANCE`는 1.6.0 전 달리는 거리 축 기록에만. 코드 값 `RECORD_*`는 이름만 남기고 거리 고정 축을 뜻한다 |
 | sourceRunId, measurementId? | Id, Id? | 원본 참조 |
 | at | Instant | 시작 시각 |
 | localDate, zoneId | LocalDate?, ZoneId? | 시작 당시 snapshot의 날짜·시간대. 성장 그래프와 점 상세에서 현재 기기 시간대나 UTC 날짜로 바꾸지 않는다. 표시 근거가 없으면 정보 없음으로 둔다. |
@@ -147,15 +149,16 @@
 | judgementState | `PENDING`("판정 중") / `PASSED` / `FAILED` / `NOT_APPLICABLE` | 001 judgement 그대로. 화면에서 `NOT_APPLICABLE`은 판정 문구 없이 승급 줄만 "승급 대상 아님"으로 보인다(DEC-011-10) |
 | isFirstValid, isLatestValid | Boolean, Boolean | 계열 안 최초·최근 유효 측정 |
 | ladderId, stageNumbers | Id?, `{current, selected, challenge}`? | 당시 snapshot |
+| journeyId, journeyKind | Id?, `EXTEND` / `REDUCE` / `HOLD`? | (1.6.0) 당시 snapshot. 1.6.0 전 run은 null |
 | estimateSourceDistanceMeters | Meters? | RECORD_ESTIMATE일 때 측정 거리. 값(`value`)은 001 계약 1.1.0 `MeasurementResult.estimatedTargetTimeMs`(003 저장)를 그대로 쓰고, null이면 점을 만들지 않는다 |
 
 계열 구성 규칙:
 
-- 이어 달리는 시간: `ASSESSMENT_SUSTAINED`는 configuration(`WALK_RUN`/`COMFORTABLE`)별로 따로, `CHALLENGE_MOVING`은 별도 영역.
-- 달리는 거리: 측정·도전 모두 `DISTANCE` 한 계열. 체중 기록은 별도 추이로 다룬다.
-- 기록 줄이기: targetDistance별 `RECORD_ACTUAL` 계열과 `RECORD_ESTIMATE` 점.
-- 무효 측정·기록 유지는 점을 만들지 않는다. 축·목표 거리가 바뀌면 key가 달라져 이전 계열이 따로 남는다.
-- 사다리 교체 표시는 001 `LadderReplacementHistory`(`appliedWeek`, `newStartStageNumber`)를 같은 화면의 이력 목록으로 붙인다.
+- 시간 고정(`DURATION`): `ASSESSMENT_SUSTAINED`는 configuration(`WALK_RUN`/`COMFORTABLE`)별로 따로, `CHALLENGE_MOVING`은 별도 영역. (1.6.0) 늘리기 여정 기록 도전은 fixedDuration별 `FIXED_TIME_DISTANCE` 계열을 더하고 값은 001 `FixedTimeDistanceMeasurement.distanceMeters`를 그대로 쓴다. 행이 없으면 report 유무에 따라 `CALCULATING`·`INCOMPLETE`다.
+- 거리 고정(1.6.0 뒤 `DISTANCE` run과 1.6.0 전 `RECORD` run): targetDistance별 `RECORD_ACTUAL` 계열과 `RECORD_ESTIMATE` 점.
+- 1.6.0 전 달리는 거리 축(`journeyId`가 없는 1.6.0 전 `DISTANCE` run): 측정·도전 모두 `DISTANCE` 한 계열로 이전 축 추이에 남긴다. 체중 기록은 별도 추이로 다룬다.
+- 무효 측정·기록 유지는 점을 만들지 않는다. 축·고정값·목표 거리가 바뀌면 key가 달라져 이전 계열이 따로 남는다.
+- 여정 전환 표시는 001 `LadderReplacementHistory`(spec 이름 여정 전환 이력: `appliedWeek`, `reason`, `newJourneyKind`, `newStartStageNumber`)를 같은 화면의 이력 목록으로 붙인다. 1.6.0부터 새 여정은 스테이지 1에서 시작하므로 번호를 이어 붙여 보이지 않고 여정 종류와 함께 보인다.
 
 ### 7.5 누적 거리 — CumulativeDistanceCard
 
@@ -223,7 +226,8 @@
 | AI 피드백 상태·문장 | 010 | 상세 표시, 재요청 없음 |
 | 누적 XP·연속 기록·run별 적립 | 012 | 상단·상세 표시 |
 | HC 체중 원본 | 013 | `WeightRecordRepository`로 저장 |
-| 예상 기록 `MeasurementResult.estimatedTargetTimeMs` | 003(001 계약 1.1.0 필드) | 기록 줄이기 예상 점. 다시 계산하지 않음(research §8) |
+| 예상 기록 `MeasurementResult.estimatedTargetTimeMs` | 003(001 계약 1.1.0 필드) | 거리 고정 예상 점. 다시 계산하지 않음(research §8) |
+| 고정 시간 안 거리 `FixedTimeDistanceMeasurement` | 009(001 계약 1.6.0 필드) | 늘리기 여정 성장 점·상세. 다시 계산하지 않음 |
 | 완료 이벤트 `RunCompleted(runId, origin)` | 001 | 이정표 생성(`LOCAL_FINISH`·`WATCH_TRANSFER`), 복원 열람 표시(`SYNC_RESTORE`) |
 | 서버 `RunAreaApplied`, `ConsentWithdrawn`, `AccountDeletionRequested` `ApplicationEvent` | 001 | 학습용 기록 작업 등록, 철회·삭제 기한 설정 |
 | 체크인 통증·피로(`start.checkIn`) | 005 | 학습용 기록 `startConditions.checkIn` |

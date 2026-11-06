@@ -8,12 +8,25 @@
 | --- | --- | --- |
 | `experience` | 경험 화면 | `NEW/PAST/CURRENT` 중 하나, 필수(FR-001) |
 | `continuousRunAnswerMinutes` | 맞춤 질문 | 0·5·10·20·30 중 하나. "잘 모르겠어요"는 0이고 NEW에서만 가능(FR-002, research R2) |
-| `axis` | 목표 화면 | 필수. 기본값은 경험별 추천(FR-004) |
+| `axis` | 목표 화면 | 필수. 기본값은 경험별 추천(FR-004). 프로필 목표 종류를 그대로 저장하고, 스테이지 축은 아래 §1.1 규칙으로 바꿔 쓴다(FR-009·027) |
 | `targetDistanceMeters` | 목표 화면(RECORD) | RECORD면 필수, 그 외 null. 프리셋 1000·3000·5000·10000·21097.5·42195 또는 1000~42000의 500 배수(FR-007) |
-| `goal` | 목표 화면 | 축별 표현은 research R4(001 계약 1.1.0의 선택 필드). DURATION `durationMs` 10~120분·5분 배수(FR-006). DISTANCE `distanceMeters`는 위 거리 규칙. RECORD는 `distanceMeters` 필수, `targetTimeMs`는 선택이며 있으면 목표 거리 km × 120~900초(FR-008). WEIGHT `targetWeightKg`(< `currentWeightKg`)와 `periodWeeks`(4~24)는 각각 선택(FR-010·012) |
+| `goal` | 목표 화면 | 축별 표현은 research R4(001 계약 1.1.0의 선택 필드). DURATION `durationMs` 10~120분·5분 배수(FR-006). DISTANCE `distanceMeters`는 위 거리 규칙. RECORD는 `distanceMeters` 필수, `targetTimeMs`는 선택이며 있으면 그 거리의 세계 기록보다 느리고 목표 거리 km × 900초 이하(FR-008, 2026-11-06 변경). WEIGHT `targetWeightKg`(< `currentWeightKg`)와 `periodWeeks`(4~24)는 각각 선택(FR-010·012) |
 | `currentWeightKg` | 체중 입력 | WEIGHT면 필수. 30.0~200.0, 소수 첫째 자리까지(FR-010). 002가 직접 patch하지 않고 011 `WeightRecordRepository.addManual`이 체중 기록과 함께 쓴다(§4) |
 | `weeklyFrequency` | 주간 빈도 | 1~7 정수(2026-11-03 변경), 기본값 NEW·PAST 2, CURRENT 3(FR-014·015) |
 | `notificationTime`, `notificationDays` | 012 알림 안내 | 002가 쓰지 않는다. 012 `NotificationSettingsRepository.save`가 켤 때 저장한다(FR-025·026, §4) |
+
+### 1.1 프로필 목표 종류 → 스테이지 축 (`ProfileStageTarget`, 2026-11-06)
+
+003·004가 스테이지 상태를 만들 때 프로필을 아래처럼 읽는다. 프로필 값은 바꾸지 않는다(FR-027·028).
+
+| 프로필 `axis` | 스테이지 축 | 고정값 | 목표 기록 |
+| --- | --- | --- | --- |
+| DURATION | 시간 고정(`DURATION`) | `goal.durationMs`, 없으면 30분 | 없음. 최종 목표 거리는 비어 있으면 VDOT 추천값(FR-029) |
+| DISTANCE | 거리 고정(`DISTANCE`) | `goal.distanceMeters`, 없으면 5km | 없음. 비어 있으면 VDOT 추천값(FR-029) |
+| RECORD | 거리 고정(`DISTANCE`) | `targetDistanceMeters` | `goal.targetTimeMs`, 없으면 VDOT 추천값(FR-029) |
+| WEIGHT(레거시) | 시간 고정(`DURATION`) | 30분 | 없음 |
+
+스테이지 축에는 `RECORD`를 쓰지 않는다. 세계 기록 기준은 표준 거리(5km·10km·하프·풀 등)의 세계 기록표와, 그 사이 거리는 세계 기록의 VDOT로 환산한 값이다. VDOT 환산식은 004의 여정 규칙과 같은 것을 쓴다.
 
 축을 바꾸면 이전 축 전용 값은 지운다(예: RECORD → DURATION이면 `targetDistanceMeters=null`). 현재 체중은 축과 무관하게 유지한다.
 
@@ -60,7 +73,7 @@ null → EXPERIENCE → RUN_ANSWER → GOAL → WEEKLY_FREQUENCY → REMINDER �
 | 같은 항목 대기 예약이 있음 | 이전 예약 `PENDING → CANCELLED` 후 새 예약. 현재 값으로 되돌리면 취소만 |
 | 사용자가 취소 | `PENDING → CANCELLED` |
 
-`effectiveOn`은 변경 시점 `zoneId` 기준 다음 주 월요일이다. `PENDING → APPLIED` 전이와, 축·목표 값이 바뀐 뒤 사다리·이번 주 배치를 맞추는 일은 004가 맡는다. 이미 예약된 재측정 사다리 교체의 취소 판단은 004 `LadderReplacementRule`, 취소 뒤 재선택 안내는 003 US3이 맡는다(002 FR-022). 이미 끝난 러닝·XP·연속 기록은 어떤 경우에도 바꾸지 않는다(FR-021).
+`effectiveOn`은 변경 시점 `zoneId` 기준 다음 주 월요일이다. `PENDING → APPLIED` 전이와, 여정 도중 축·목표 값이 바뀌었을 때 지금 여정을 끝내고 새 여정을 만드는 일은 004의 여정 규칙이 맡는다(FR-018). 재측정 교체 예약은 없다(2026-11-06, FR-022). 이미 끝난 러닝·XP·연속 기록은 어떤 경우에도 바꾸지 않는다(FR-021).
 
 ## 4. 다른 spec 소유 엔티티에 쓰는 값
 

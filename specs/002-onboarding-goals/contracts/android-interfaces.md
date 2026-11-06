@@ -7,7 +7,7 @@
 | 인터페이스 (`core/domain/onboarding`) | 주요 signature | 사용하는 곳 |
 | --- | --- | --- |
 | `OnboardingRepository` | `observe(): Flow<OnboardingProgress>`, `observeCompleted(): Flow<Boolean>`, `saveStep(step, input): DomainResult<OnboardingProgress>`, `complete(): DomainResult<Unit>` | 002 화면, 003 측정 시작·005 시작 화면·004 홈(미완료면 온보딩으로 보냄, FR-024) |
-| `GoalInputValidator` | `validate(axis, input: GoalInput, currentWeightKg): List<GoalViolation>`, `weightLossWarning(input): Boolean` | 002 온보딩·설정 화면. 서버 `GoalInputPolicy`와 같은 표 fixture로 검증 |
+| `GoalInputValidator` | `validate(axis, input: GoalInput, currentWeightKg): List<GoalViolation>`, `weightLossWarning(input): Boolean` | 002 온보딩·설정 화면. 서버 `GoalInputPolicy`와 같은 표 fixture로 검증. 목표 기록은 세계 기록 기준(FR-008, 2026-11-06)으로 본다 |
 | `DefaultRecommender` | `recommend(experience): Recommendation(axis, weeklyFrequency)` | 002 목표·주간 빈도 화면 |
 | `GoalChangePlanner` | `plan(current: UserProfile, stage: StageState?, pending: List<GoalChangeReservation>, edit: GoalEdit, clock): GoalChangePlan` | 002 설정 화면. 스테이지 전에는 `ImmediatePatch(patch, cancelIds)`, 스테이지 뒤에는 `Reserve(changes, cancelIds, effectiveOn, patch)`. 축·목표는 즉시 patch하고 주간 빈도만 예약하며, 이전 축·목표 예약은 취소한다 |
 | `GoalSettingsRepository` | `apply(plan: GoalChangePlan, weight: ManualWeightInput?): DomainResult<Unit>`, `cancel(reservationId): DomainResult<Unit>` | 002 설정 화면. 구현(`core/data`)이 한 Room 트랜잭션에서 계획 적용과 체중 저장(011 `addManual(..., GOAL_CHANGE)`)을 한다 |
@@ -36,10 +36,11 @@ signature의 원본은 괄호 안 spec이다. 그 spec 구현 전에는 `core/fi
 | `RunReminderPrompt(onDone, onSkip)` (012, `feature/engagement`) | Compose 컴포넌트 | 온보딩 마지막 단계. 시간 초깃값·요일·"매일"·검사·`NotificationSettingsRepository.save`·켤 때 OS 알림 권한 요청을 012가 한다. 002는 `onDone`/`onSkip`으로 `reminderOutcome`만 남긴다. |
 | `NotificationSettingsRepository` (012) | `save(enabled, time, days)` | 002가 직접 호출하지 않는다. `RunReminderPrompt`가 호출한다. |
 | `HealthWeightReader` (013) | `latest(): WeightReading?` (`weightKg`, `measuredOn: LocalDate`) | 연결·권한이 없으면 null. 002는 30~200kg 밖이면 기본값으로 쓰지 않는다(FR-011). 정의 위치는 `core/domain`이고 013이 signature를 정하면 그쪽을 따른다. |
-| `MeasurementResult.estimatedTargetTimeMs` (001 계약 1.1.0, 003이 채움) | 읽기 | 설정에서 RECORD 목표 기록을 비울 때 추천값(spec Edge Case, research R9). |
+| `MeasurementResult.estimatedTargetTimeMs` (001 계약 1.1.0, 003이 채움) | 읽기 | 설정에서 RECORD 목표 기록을 비울 때 추천값(spec Edge Case, research R9). 003이 VDOT로 계산한 예상 기록이다(FR-029, 2026-11-06 변경). |
+| `ProfileStageTarget` (`core/domain/stage`, 003·004가 읽음) | `of(profile: UserProfile): ProfileStageTarget?`. 2026-11-06부터 축은 DURATION·DISTANCE 둘이고 고정값과 목표 기록(선택)을 함께 준다 | 002 FR-027·028의 목표 종류 → 스테이지 축 변환. 빈 값은 30분·5km, WEIGHT는 시간 고정 30분. 규칙 표는 [data-model.md](../data-model.md) §1.1 |
 
 ## 다른 spec이 읽는 값
 
-- 003: 프로필 `experience`(측정 구성), `axis`·`targetDistanceMeters`·`goal`(종료 목표·추천 기준). 첫 사다리 확정 전 즉시 변경이 일어나면 `ProfileRepository.observe()`의 변경으로 감지해 제안을 다시 보여 준다.
-- 004: 프로필 `axis`·`goal`·`weeklyFrequency`, 001 목표 변경 예약(주간 빈도)의 `effectiveOn`. 축·목표 값은 바로 바뀌므로 `ProfileRepository.observe()`로 감지한다.
+- 003: 프로필 `experience`(측정 구성), `axis`·`targetDistanceMeters`·`goal`(종료 목표, `ProfileStageTarget`으로 바꾼 1단계 계산 기준). 첫 여정 확정 전 즉시 변경이 일어나면 `ProfileRepository.observe()`의 변경으로 감지해 첫 여정을 다시 보여 준다(FR-019).
+- 004: 프로필 `axis`·`goal`·`weeklyFrequency`(`ProfileStageTarget`으로 읽음), 001 목표 변경 예약(주간 빈도)의 `effectiveOn`. 축·목표 값은 바로 바뀌므로 `ProfileRepository.observe()`로 감지하고, 여정 도중이면 004의 여정 규칙대로 새 여정을 만든다(FR-018).
 - 012: 온보딩에서 012가 직접 저장한 알림 설정을 그대로 쓴다.
