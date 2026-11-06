@@ -69,8 +69,6 @@ class StageRuleEngineImpl(
                 endedJourney = replacement?.endedJourney,
                 effectiveProfile = replacement?.effectiveProfile?.takeIf { it != replacementContext?.profile },
                 appliedGoalChanges = replacement?.goalChanges.orEmpty().filter { it !in replacementContext?.goalChanges.orEmpty() },
-                pendingReplacement = replacement?.pendingReplacement,
-                reselectionRequired = replacement?.reselectionRequired ?: false,
             )
         val effectiveState = decision.stageState ?: return decision
         val frequency = replacement?.effectiveProfile?.weeklyFrequency ?: weekly.weeklyFrequency

@@ -32,7 +32,6 @@ import com.learnrun.core.fixtures.assessment.AssessmentFixtures
 import com.learnrun.core.fixtures.assessment.RecommendSample
 import com.learnrun.feature.assessment.recommend.LadderRecommendScreen
 import com.learnrun.feature.assessment.recommend.LadderRecommendUiState
-import com.learnrun.feature.assessment.reselect.ReselectionNotice
 import com.learnrun.feature.assessment.result.AssessmentResultScreen
 import com.learnrun.feature.assessment.result.AssessmentResultUiState
 import com.learnrun.feature.stage.home.HomeProgress
@@ -80,15 +79,6 @@ internal fun assessmentGroup() =
                             invalid("위치 권한 꺼짐", InvalidReason.PERMISSION_REVOKED, InvalidTip.ENABLE_PERMISSION),
                             invalid("3회 연속 · 강조", InvalidReason.SHORT_DISTANCE, InvalidTip.WALKING_IS_NOT_STOP, streak = 3),
                             invalid("첫 측정 아님", InvalidReason.POOR_GPS, InvalidTip.OPEN_SKY, firstMeasurement = false),
-                        ),
-                ),
-                PrototypeScreen(
-                    title = R.string.debug_screens_reselection,
-                    figmaNodes = emptyList(),
-                    states =
-                        listOf(
-                            reselection("홈 · 재선택 안내", failed = false),
-                            reselection("새 제안 실패", failed = true),
                         ),
                 ),
             ),
@@ -161,21 +151,6 @@ private fun invalid(
         onRetry = {},
         onRetrySave = {},
         modifier = modifier,
-    )
-}
-
-/** 재측정 교체 예약이 취소돼 홈에 재선택 안내를 꽂은 모습. 앱처럼 004 홈의 reselectionContent에 넣는다. */
-private fun reselection(
-    name: String,
-    failed: Boolean,
-) = screenState(name, tab = TopLevelDestination.STAGE) { modifier ->
-    StageHomeScreen(
-        plan = homePlan(stage = 5, completedRuns = 1).copy(reselectionRequired = true),
-        lockedContent = {},
-        onStartRun = {},
-        modifier = modifier,
-        progress = HomeProgress(1_240, 4),
-        reselectionContent = { ReselectionNotice(onReselect = {}, failed = failed) },
     )
 }
 

@@ -138,8 +138,6 @@ import com.learnrun.feature.assessment.AssessmentRoutes
 import com.learnrun.feature.assessment.assessmentGraph
 import com.learnrun.feature.assessment.guide.FirstAssessmentGuideCard
 import com.learnrun.feature.assessment.locked.StageLockedContent
-import com.learnrun.feature.assessment.reselect.ReselectionRoute
-import com.learnrun.feature.assessment.reselect.ReselectionViewModel
 import com.learnrun.feature.feedback.AiFeedbackConsentNotice
 import com.learnrun.feature.foundation.battery.BatteryGuideRoute
 import com.learnrun.feature.foundation.permission.PermissionFlowRoute
@@ -301,7 +299,6 @@ object NavigationTestTags {
     const val TOP_SNACKBAR = "top_snackbar"
     const val STAGE_LOCKED = "stage_locked"
     const val STAGE_HOME = "stage_home"
-    const val STAGE_RESELECT = "stage_reselect"
     const val RECORDS_HOME = "records_home"
     const val FRIENDS_HOME = "friends_home"
     const val PLACEHOLDER = "destination_placeholder"
@@ -600,19 +597,8 @@ fun LearnRunNavHost(
                         if (plan == null || homeFailure != null) {
                             StageHomeLoadStatus(homeFailure, { stageViewModel?.retry() })
                         } else {
-                            val reservationsFlow = remember(stages) { stages?.observeReservations() ?: flowOf(emptyList()) }
-                            val reservations by reservationsFlow.collectAsState(initial = emptyList())
-                            // T074 전에는 reader가 이 플래그를 채우지 않는다. 기존 003 예약 어댑터를 화면 값에만 합친다.
-                            val displayPlan =
-                                plan.copy(
-                                    reselectionRequired =
-                                        plan.reselectionRequired ||
-                                            ReselectionViewModel.reselectionRequired(
-                                                reservations,
-                                            ),
-                                )
                             StageHomeScreen(
-                                plan = displayPlan,
+                                plan = plan,
                                 lockedContent = {
                                     AssessmentLockedSlot(
                                         assessment = assessment,
@@ -627,15 +613,6 @@ fun LearnRunNavHost(
                                 modifier = Modifier.testTag(NavigationTestTags.STAGE_HOME),
                                 topBarContent = homeTopBar,
                                 bottomCardContent = homeBottomCard,
-                                reselectionContent = {
-                                    if (assessment != null && stages != null) {
-                                        ReselectionRoute(
-                                            viewModel = viewModel { ReselectionViewModel(assessment, stages) },
-                                            onProposal = { navController.navigate(AssessmentRoutes.recommend(it)) },
-                                            modifier = Modifier.testTag(NavigationTestTags.STAGE_RESELECT),
-                                        )
-                                    }
-                                },
                             )
                         }
                     }

@@ -963,7 +963,7 @@ class ObserveTodayRunPlanTest {
         }
 
     @Test
-    fun `조회와 주 전환은 유효한 재측정 예약을 미리 보여 주며 적용하거나 취소하지 않는다`() =
+    fun `조회와 주 전환은 남은 재측정 교체 예약을 적용하지 않고 취소로 정리한다`() =
         runTest {
             val sample = seed()
             val reservation =
@@ -978,12 +978,15 @@ class ObserveTodayRunPlanTest {
                 )
             account.db.stageDao().upsertReservations(listOf(reservation.toEntity()))
             val initial = reader().first()
-            assertEquals(reservation.selectedFirstGoal, initial.pendingReplacement!!.firstGoal)
+            assertEquals(sample.stageState!!.ladderId, initial.ladderId)
             clock.advance(Duration.ofDays(7))
             val monday = reader().first()
             assertEquals(initial.ladderId, monday.ladderId)
             assertEquals(initial.currentStageNumber, monday.currentStageNumber)
-            assertEquals(reservation.toEntity(), account.db.stageDao().getReservation(reservation.id.toString()))
+            assertEquals(
+                reservation.copy(status = LadderReservationStatus.CANCELLED).toEntity(),
+                account.db.stageDao().getReservation(reservation.id.toString()),
+            )
             assertEquals(
                 1,
                 account.db

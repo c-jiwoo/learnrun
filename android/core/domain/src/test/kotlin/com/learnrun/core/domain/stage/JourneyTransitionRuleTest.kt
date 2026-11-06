@@ -53,7 +53,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -415,8 +414,6 @@ class JourneyTransitionRuleTest {
         assertEquals(LadderReservationStatus.CANCELLED, result.reservations.single { it.id == pending.id }.status)
         assertEquals(applied, result.reservations.single { it.id == applied.id })
         assertEquals(foreign, result.reservations.single { it.id == foreign.id })
-        assertNull(result.pendingReplacement)
-        assertFalse(result.reselectionRequired)
     }
 
     @Test
@@ -518,8 +515,6 @@ class JourneyTransitionRuleTest {
         assertNull(result.endedJourney)
         assertNull(result.replacement)
         assertNull(result.stageState)
-        assertNull(result.pendingReplacement)
-        assertFalse(result.reselectionRequired)
     }
 
     private fun assertTransition(

@@ -18,8 +18,6 @@ import com.learnrun.core.domain.common.isSuccess
 import com.learnrun.core.domain.model.Experience
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.UserProfile
-import com.learnrun.core.domain.model.stage.LadderReservationStatus
-import com.learnrun.core.domain.model.stage.ReservationBoundary
 import com.learnrun.core.domain.port.StageRuleEngine
 import com.learnrun.core.domain.stage.SelectionPolicy
 import com.learnrun.core.domain.stage.StageRuleConfig
@@ -193,9 +191,6 @@ class ObserveTodayRunPlan
                     }
                 }
             val guide = checkNotNull(db.weeklyRunGuideDao().get(owner, prepared.belongingWeek)?.toDomain())
-            // DAO의 rowid 순서는 003 ReselectionViewModel과 같은 최신 제안 기준이다.
-            val latestReplacement =
-                db.stageDao().listReservations(owner).lastOrNull { it.boundary == ReservationBoundary.NEXT_STAGE_RUN }
             // 여정 마지막 단계면 다음 목표 대기다. 긴 휴식 여부는 이때만 계산한다(FR-039, FR-040).
             val challenge =
                 challengeTarget?.let {
@@ -225,11 +220,6 @@ class ObserveTodayRunPlan
                 defaultSelection = RunSelection(defaultKind),
                 selectableStages = prepared.firstStageNumber..prepared.currentStageNumber,
                 challenge = challenge,
-                pendingReplacement = preparation.decision.pendingReplacement,
-                reselectionRequired =
-                    latestReplacement?.let {
-                        it.status == LadderReservationStatus.CANCELLED && it.selectedAt != null
-                    } ?: false,
                 maintenance = maintenance,
                 lowerStageTargets = lowerStageTargets,
                 challengeTargets = challengeTargets,

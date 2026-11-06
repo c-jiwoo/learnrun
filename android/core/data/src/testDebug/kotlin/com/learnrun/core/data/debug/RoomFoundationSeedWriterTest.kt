@@ -159,7 +159,6 @@ class RoomFoundationSeedWriterTest {
                 assertEquals(3, plan.weeklyFrequency)
                 assertEquals(2, plan.completedRuns)
                 assertEquals(RunSlotKind.CHALLENGE, plan.defaultKind)
-                assertNull(plan.pendingReplacement)
 
                 // 실제 Room 소비자가 재구독해도 이미 적용한 프로필 목표를 새 변경으로 해석하지 않는다.
                 repeat(3) {

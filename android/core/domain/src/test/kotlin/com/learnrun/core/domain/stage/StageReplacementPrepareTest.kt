@@ -26,7 +26,6 @@ import com.learnrun.core.fixtures.SampleRunGenerator
 import com.learnrun.core.fixtures.SampleScenario
 import com.learnrun.core.fixtures.fake.FixedClock
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -236,8 +235,6 @@ class StageReplacementPrepareTest {
             assertEquals(LadderReservationStatus.CANCELLED, result.reservations.single { it.id == stale.id }.status)
             assertEquals(LadderReservationStatus.CANCELLED, result.reservations.single { it.id == kept.id }.status)
             assertEquals(sample.ladderReservations, result.reservations.dropLast(2))
-            assertNull(result.pendingReplacement)
-            assertFalse(result.reselectionRequired)
         }
         // 프로필이 그대로여도 남은 예약은 정리한다.
         val unchanged = engine.prepare(state, reservations, clock, weekly(context))
@@ -284,7 +281,6 @@ class StageReplacementPrepareTest {
         assertEquals(ReplacementFailure.MISSING_APPLIED_MEASUREMENT, result.replacementFailure)
         assertEquals(state, result.stageState)
         assertEquals(listOf(pending), result.reservations)
-        assertFalse(result.reselectionRequired)
         assertNoWrites(result)
     }
 

@@ -108,7 +108,6 @@ fun StageHomeRoute(
     onStartRun: (lowerStage: Int?) -> Unit,
     onStartChallenge: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    reselectionContent: @Composable (() -> Unit)? = null,
     isHomeVisible: Boolean = true,
     topBarContent: @Composable (() -> Unit)? = null,
     bottomCardContent: @Composable (() -> Unit)? = null,
@@ -123,7 +122,6 @@ fun StageHomeRoute(
             lockedContent,
             onStartRun,
             modifier,
-            reselectionContent,
             isHomeVisible = isHomeVisible,
             onLowerStageSuggestionShown = { viewModel.onLowerStageSuggestionShown(it) },
             topBarContent = topBarContent,
@@ -146,7 +144,6 @@ fun StageHomeScreen(
     lockedContent: @Composable () -> Unit,
     onStartRun: (lowerStage: Int?) -> Unit,
     modifier: Modifier = Modifier,
-    reselectionContent: @Composable (() -> Unit)? = null,
     isHomeVisible: Boolean = true,
     onLowerStageSuggestionShown: suspend (TodayRunPlan) -> Unit = {},
     progress: HomeProgress? = null,
@@ -215,7 +212,6 @@ fun StageHomeScreen(
             onDismissOffline = { offlineDismissed = true },
             onStartRun = onStartRun,
             onStartChallenge = onStartChallenge,
-            reselectionContent = reselectionContent,
             onLowerStageSuggestionShown = onLowerStageSuggestionShown,
             topBarContent = topBarContent,
             bottomCardContent = bottomCardContent,
@@ -259,7 +255,6 @@ private fun HomeScene(
     onDismissOffline: () -> Unit,
     onStartRun: (lowerStage: Int?) -> Unit,
     onStartChallenge: (Int) -> Unit,
-    reselectionContent: @Composable (() -> Unit)?,
     onLowerStageSuggestionShown: suspend (TodayRunPlan) -> Unit,
     topBarContent: @Composable (() -> Unit)?,
     bottomCardContent: @Composable (() -> Unit)?,
@@ -463,7 +458,6 @@ private fun HomeScene(
                 verticalArrangement = Arrangement.spacedBy(spacing.md),
             ) {
                 if (isHomeVisible) LowerStageSuggestion(plan, onLowerStageSuggestionShown)
-                if (plan.reselectionRequired) reselectionContent?.invoke()
                 if (statusCard != null && !cardMinimized) {
                     HomeStatusCard(
                         kind = statusCard,

@@ -21,9 +21,6 @@ data class ReplacementDecision(
     val ladder: StageLadder? = null,
     val replacement: LadderReplacementHistory? = null,
     val stageState: StageState? = null,
-    // stage-2.0.0부터 재측정 교체 예약을 적용하지 않아 늘 null·false다. 003·005가 읽기를 걷어낼 때까지 남긴다(T134).
-    val pendingReplacement: PendingReplacement? = null,
-    val reselectionRequired: Boolean = false,
     val failure: ReplacementFailure? = null,
     // 새 여정과 1:1인 001 Journey.
     val journey: Journey? = null,

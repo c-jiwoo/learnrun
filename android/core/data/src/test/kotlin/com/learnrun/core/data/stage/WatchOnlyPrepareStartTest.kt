@@ -281,12 +281,6 @@ class WatchOnlyPrepareStartTest {
             val plan = reader().first()
             assertEquals(sample.stageState!!.currentStageNumber, plan.currentStageNumber)
             assertEquals(sample.stageState!!.ladderId, plan.ladderId)
-            // 미리보기 연결은 T074 범위다. 제공되는 경우에도 선택한 값을 다시 계산하지 않는다.
-            plan.pendingReplacement?.let {
-                assertEquals(sample.stageState!!.currentStageNumber + 1, it.newLadderStartStage)
-                assertEquals(reserved.selectedFirstGoal, it.firstGoal)
-                assertEquals(reserved.recommendedPace, it.firstPaceRange)
-            }
             assertEquals(before, rows())
         }
 

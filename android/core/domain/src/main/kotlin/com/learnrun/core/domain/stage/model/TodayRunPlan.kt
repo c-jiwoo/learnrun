@@ -33,13 +33,6 @@ sealed interface ChallengeAvailability {
     ) : ChallengeAvailability
 }
 
-/** RESERVED 재측정 예약 미리보기. 실제 적용은 다음 스테이지 달리기 출발 시점이다. */
-data class PendingReplacement(
-    val newLadderStartStage: Int,
-    val firstGoal: Goal,
-    val firstPaceRange: PaceRange,
-)
-
 /**
  * 004 stage-interfaces §2의 화면 상태. 사용자가 고른 RunSelection과 005 draft는 저장하지 않는다.
  * READY가 아니면 단계·주간 안내·선택·도전 필드는 null이다.
@@ -60,8 +53,6 @@ data class TodayRunPlan(
     val defaultSelection: RunSelection? = null,
     val selectableStages: IntRange? = null,
     val challenge: ChallengeAvailability? = null,
-    val pendingReplacement: PendingReplacement? = null,
-    val reselectionRequired: Boolean = false,
     val judgementPendingRunIds: List<Id> = emptyList(),
     val lowerStageSuggestion: Boolean = false,
     // 현재 단계의 기록 유지 목표·페이스. 기본 회차가 도전이어도 현재 목표를 표시할 수 있다.

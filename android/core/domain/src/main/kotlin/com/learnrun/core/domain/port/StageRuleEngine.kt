@@ -16,7 +16,6 @@ import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.StageState
 import com.learnrun.core.domain.stage.model.JourneyEnding
 import com.learnrun.core.domain.stage.model.JudgementContext
-import com.learnrun.core.domain.stage.model.PendingReplacement
 import com.learnrun.core.domain.stage.model.ReplacementFailure
 import com.learnrun.core.domain.stage.model.StageLadder
 import com.learnrun.core.domain.stage.model.StageRuleCursor
@@ -80,9 +79,6 @@ data class StartDecision(
     // 새 여정과 1:1인 001 Journey와 그때 끝낼 직전 Journey. 저장소가 newLadder·이력·StageState와 한 트랜잭션에 저장한다.
     val newJourney: Journey? = null,
     val endedJourney: JourneyEnding? = null,
-    // 미리보기·재선택 안내는 조회 결과이며 적용 예약이나 교체 이력이 아니다.
-    val pendingReplacement: PendingReplacement? = null,
-    val reselectionRequired: Boolean = false,
     // 실패하면 원래 상태·예약을 반환하고 설정·교체·주간 변경분은 모두 비운다.
     val replacementFailure: ReplacementFailure? = null,
 )

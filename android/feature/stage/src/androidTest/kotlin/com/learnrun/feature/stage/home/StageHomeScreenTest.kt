@@ -326,7 +326,7 @@ class StageHomeScreenTest {
     }
 
     @Test
-    fun reselectionSlotIsShownOnlyWhenRequestedByReadyPlan() {
+    fun lockedSlotReplacesReadyHomeWhenPlanIsNotReady() {
         val plan = mutableStateOf(readyPlan())
         composeRule.setContent {
             LearnRunTheme(darkTheme = false) {
@@ -334,16 +334,12 @@ class StageHomeScreenTest {
                     plan = plan.value,
                     lockedContent = { Text("잠금 slot") },
                     onStartRun = {},
-                    reselectionContent = { Text("재선택 slot") },
                 )
             }
         }
-        composeRule.onNodeWithText("재선택 slot").assertDoesNotExist()
-        composeRule.runOnIdle { plan.value = plan.value.copy(reselectionRequired = true) }
-        composeRule.onNodeWithText("재선택 slot").assertIsDisplayed()
+        composeRule.onNodeWithText("잠금 slot").assertDoesNotExist()
         composeRule.runOnIdle { plan.value = TodayRunPlan(version = 2L, readiness = StageReadiness.NEEDS_LADDER_SELECTION) }
         composeRule.onNodeWithText("잠금 slot").assertIsDisplayed()
-        composeRule.onNodeWithText("재선택 slot").assertDoesNotExist()
     }
 
     @Test
