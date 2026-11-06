@@ -210,17 +210,17 @@ Epic: S15P31E104-446
 
 ### Tests for User Story 6 ⚠️
 
-- [ ] T086 [P] [US6] 운영자 API 통합 테스트: `kind=WEEKLY_REPORT` 표본에 AI 글·입력 요약·수치 요약·latency·상태·판정 기준 버전이 있고 userId·runId·weekStart·날짜 없음, `kind` 없으면 러닝 리포트(세 칸 결과는 `sections` 복사), 주간 항목 `UNSUITABLE`+hide → `ai_status=HIDDEN`·`hidden_at`·`ai_sections=null`·수치·카드 유지·`revision` 증가, 판정 이력 저장 (server/src/test/java/com/learnrun/feedback/admin/WeeklyReviewIntegrationTest.java)
-- [ ] T087 [P] [US6] 일시 중지 테스트: `weeklyGenerationEnabled=false`면 주간 생성 `PAUSED`·호출 0·러닝 리포트 정상, 반대도 독립, 다시 켜도 멈춘 주 소급 0, 이력 `target` 기록 (server/src/test/java/com/learnrun/feedback/admin/WeeklyPauseIntegrationTest.java)
-- [ ] T088 [P] [US6] 90일 정리 테스트: 91일 지난 주간 요청 정리·`RETENTION`, 리포트 내용 유지, 배치·잠금 규칙은 010과 같음 (server/src/test/java/com/learnrun/feedback/weekly/retention/WeeklyRetentionJobTest.java)
-- [ ] T089 [P] [US6] 앱 감춤 테스트: 증분 조회로 `HIDDEN`을 받으면 Room `ai_sections`를 비우고 상세에서 AI 글만 사라짐, 뒤집힌 과거 응답이 감춤을 되돌리지 않음 (android/core/data/src/test/kotlin/com/learnrun/core/data/weeklyreport/WeeklyReportHiddenTest.kt)
+- [x] T086 [P] [US6] 운영자 API 통합 테스트: `kind=WEEKLY_REPORT` 표본에 AI 글·입력 요약·수치 요약·latency·상태·판정 기준 버전이 있고 userId·runId·weekStart·날짜 없음, `kind` 없으면 러닝 리포트(세 칸 결과는 `sections` 복사), 주간 항목 `UNSUITABLE`+hide → `ai_status=HIDDEN`·`hidden_at`·`ai_sections=null`·수치·카드 유지·`revision` 증가, 판정 이력 저장 (server/src/test/java/com/learnrun/feedback/admin/WeeklyReviewIntegrationTest.java)
+- [x] T087 [P] [US6] 일시 중지 테스트: `weeklyGenerationEnabled=false`면 주간 생성 `PAUSED`·호출 0·러닝 리포트 정상, 반대도 독립, 다시 켜도 멈춘 주 소급 0, 이력 `target` 기록 (server/src/test/java/com/learnrun/feedback/admin/WeeklyPauseIntegrationTest.java)
+- [x] T088 [P] [US6] 90일 정리 테스트: 91일 지난 주간 요청 정리·`RETENTION`, 리포트 내용 유지, 배치·잠금 규칙은 010과 같음 (server/src/test/java/com/learnrun/feedback/weekly/retention/WeeklyRetentionJobTest.java)
+- [x] T089 [P] [US6] 앱 감춤 테스트: 증분 조회로 `HIDDEN`을 받으면 Room `ai_sections`를 비우고 상세에서 AI 글만 사라짐, 뒤집힌 과거 응답이 감춤을 되돌리지 않음 (android/core/data/src/test/kotlin/com/learnrun/core/data/weeklyreport/WeeklyReportHiddenTest.kt)
 
 ### Implementation for User Story 6
 
-- [ ] T090 [US6] `FeedbackSettingsService`·`FeedbackSettingsController`에 `weeklyGenerationEnabled`와 이력 `target` 추가, 주간 scheduler·worker가 호출 직전까지 확인. T087 통과 (server/src/main/java/com/learnrun/feedback/application/FeedbackSettingsService.java, server/src/main/java/com/learnrun/feedback/admin/FeedbackSettingsController.java)
-- [ ] T091 [US6] `FeedbackReviewService`에 `kind` 추출(주간은 `weekly_report_requests`에서 `GENERATED` 중 무작위, 추출 시점 AI 글·입력 요약 복사, `weekly_report_review_links`)과 주간 감춤 구현. T086 통과 (server/src/main/java/com/learnrun/feedback/admin/FeedbackReviewService.java, FeedbackReviewController.java)
-- [ ] T092 [US6] `FeedbackRetentionJob` 90일 정리에 주간 요청 추가(`FeedbackPurgeService` 배치 규칙 재사용). T088 통과 (server/src/main/java/com/learnrun/feedback/retention/)
-- [ ] T093 [US6] 앱 `HIDDEN` 처리 구현. T089 통과 (android/core/data/src/main/kotlin/com/learnrun/core/data/weeklyreport/DefaultWeeklyReportRepository.kt, WeeklyReportDao.kt)
+- [x] T090 [US6] `FeedbackSettingsService`·`FeedbackSettingsController`에 `weeklyGenerationEnabled`와 이력 `target` 추가, 주간 scheduler·worker가 호출 직전까지 확인. T087 통과 (server/src/main/java/com/learnrun/feedback/application/FeedbackSettingsService.java, server/src/main/java/com/learnrun/feedback/admin/FeedbackSettingsController.java)
+- [x] T091 [US6] `FeedbackReviewService`에 `kind` 추출(주간은 `weekly_report_requests`에서 `GENERATED` 중 무작위, 추출 시점 AI 글·입력 요약 복사, `weekly_report_review_links`)과 주간 감춤 구현. T086 통과 (server/src/main/java/com/learnrun/feedback/admin/FeedbackReviewService.java, FeedbackReviewController.java)
+- [x] T092 [US6] `FeedbackRetentionJob` 90일 정리에 주간 요청 추가(`FeedbackPurgeService` 배치 규칙 재사용). T088 통과 (server/src/main/java/com/learnrun/feedback/retention/)
+- [x] T093 [US6] 앱 `HIDDEN` 처리 구현. T089 통과 (android/core/data/src/main/kotlin/com/learnrun/core/data/weeklyreport/DefaultWeeklyReportRepository.kt, WeeklyReportDao.kt)
 
 **Checkpoint**: 운영 점검·감춤·종류별 중지·보관 정리가 동작한다.
 
