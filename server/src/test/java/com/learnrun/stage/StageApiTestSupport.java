@@ -31,7 +31,7 @@ abstract class StageApiTestSupport extends ApiIntegrationTest {
           Path.of(
               System.getProperty(
                   "learnrun.stage.openapi.path",
-                  "src/test/resources/contracts/stage-api-1.1.0.yaml")));
+                  "../specs/004-stage-progression/contracts/stage-api.yaml")));
 
   @SneakyThrows
   JsonNode json(MvcResult result) {
