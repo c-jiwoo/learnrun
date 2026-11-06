@@ -654,6 +654,25 @@ class FoundationTransitionsTest {
                     .withStage(nextStage)
                     .withJourneys(List.of(closed, next))
                     .withLadderHistory(List.of(history.withNewStartStageNumber(11)))));
+    // NEXT_JOURNEY는 여정 필드 없이 이어 붙인 번호로 보낼 수 없다
+    LadderHistory legacyShaped =
+        history
+            .withNewJourneyId(null)
+            .withNewJourneyKind(null)
+            .withPreviousJourneyId(null)
+            .withNewStartStageNumber(11);
+    assertReason(
+        "HISTORY_JOURNEY_FIELDS",
+        () -> plan(before, mutation(1).withLadderHistory(List.of(legacyShaped))));
+    assertReason(
+        "HISTORY_JOURNEY_FIELDS",
+        () ->
+            plan(
+                before,
+                mutation(1)
+                    .withStage(nextStage)
+                    .withJourneys(List.of(closed, next))
+                    .withLadderHistory(List.of(history.withPreviousJourneyId(null)))));
     // NEXT_JOURNEY는 직전 여정에서 깬 run이 필요하다
     assertReason(
         "HISTORY_REFERENCE",
@@ -761,6 +780,37 @@ class FoundationTransitionsTest {
     assertTrue(ok.stageChanged());
     assertEquals(List.of(), ok.historyInserts());
     assertEquals(List.of(journey), ok.journeyUpserts());
+
+    // 승급 규칙을 건너뛰는 점프: 스테이지 1이 아님
+    assertReason(
+        "FIRST_JOURNEY_MISMATCH",
+        () ->
+            plan(
+                before,
+                mutation(1)
+                    .withStage(first.withCurrentStageNumber(5))
+                    .withJourneys(List.of(journey))));
+    // 마지막으로 적용한 측정이 아닌 다른 측정을 근거로 씀
+    assertReason(
+        "FIRST_JOURNEY_MISMATCH",
+        () ->
+            plan(
+                before,
+                mutation(1)
+                    .withStage(first.withAssessmentId(re.id()))
+                    .withJourneys(List.of(journey.withStartBasisId(re.id())))));
+    // 측정이 아닌 근거로 만든 여정
+    assertReason(
+        "FIRST_JOURNEY_MISMATCH",
+        () ->
+            plan(
+                before,
+                mutation(1)
+                    .withStage(first)
+                    .withJourneys(List.of(journey.withStartBasis(JourneyStartBasis.GOAL_CHANGE)))));
+    // 이번 변경에서 만든 여정이 아니라 이미 저장된 여정에 붙임
+    FoundationSnapshot withJourney = before.withJourneys(byId(Journey::id, journey));
+    assertReason("FIRST_JOURNEY_MISMATCH", () -> plan(withJourney, mutation(1).withStage(first)));
   }
 
   private LadderHistory journeySwitch(

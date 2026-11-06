@@ -504,6 +504,10 @@ public final class FoundationTransitions {
           }
         }
         case NEXT_JOURNEY -> {
+          // 1.6.0에 생긴 사유라 여정 필드가 없는 이전 행이 없다.
+          if (!h.journeyBased() || h.previousJourneyId() == null) {
+            throw reject(h.id(), "HISTORY_JOURNEY_FIELDS", "다음 여정 이력에는 이전·새 여정이 있어야 해요.");
+          }
           if (h.referenceRunId() == null || refs.runKind(h.referenceRunId()) == null) {
             throw reject(h.id(), "HISTORY_REFERENCE", "다음 여정에는 직전 여정에서 마지막으로 깬 러닝이 있어야 해요.");
           }
@@ -706,11 +710,33 @@ public final class FoundationTransitions {
       }
       return;
     }
-    // 1.6.0 전 stage를 새 규칙의 첫 여정으로 바꾸는 변경은 이력 없이 받는다(004 FR-043).
+    // 1.6.0 전 stage를 새 규칙의 첫 여정으로 바꾸는 변경은 이력 없이 받는다(004 FR-043). 마지막으로 적용한 유효 측정
+    // (이전 stage의 assessmentId)으로 이번 mutation에서 새로 만든 여정의 스테이지 1이어야 한다. "시작" 확인이 없어 예약은 없다.
     if (previous.journeyId() == null && stage.journeyId() != null) {
       if (!historyInserts.isEmpty()) {
         throw reject(
             historyInserts.get(0).id(), "REPLACEMENT_MISMATCH", "첫 여정으로 바꾸는 변경에는 전환 이력이 없어요.");
+      }
+      Journey created =
+          journeyUpserts.stream()
+              .filter(it -> it.id().equals(stage.journeyId()))
+              .filter(it -> !before.journeys().containsKey(it.id()))
+              .findFirst()
+              .orElse(null);
+      MeasurementResult basis = after.measurements().get(stage.assessmentId());
+      boolean firstJourney =
+          created != null
+              && created.startBasis() == JourneyStartBasis.MEASUREMENT
+              && stage.assessmentId().equals(created.startBasisId())
+              && stage.assessmentId().equals(previous.assessmentId())
+              && basis != null
+              && basis.valid()
+              && stage.currentStageNumber() == 1;
+      if (!firstJourney) {
+        throw reject(
+            anyId,
+            "FIRST_JOURNEY_MISMATCH",
+            "1.6.0 전 스테이지는 마지막 유효 측정으로 새로 만든 여정의 스테이지 1로만 바꿀 수 있어요.");
       }
       return;
     }
