@@ -12,6 +12,7 @@ import com.learnrun.core.domain.stage.LadderRules
 import com.learnrun.core.domain.stage.LowerStageSuggestionMarker
 import com.learnrun.core.domain.stage.NextJourneyRepository
 import com.learnrun.core.domain.stage.NextRunKindReader
+import com.learnrun.core.domain.stage.ReassessmentJourneyRepository
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.WeeklyProgressReader
@@ -68,4 +69,9 @@ object StageDataModule {
     @Provides
     @Singleton
     fun nextJourneyRepository(implementation: StageRepositoryImpl): NextJourneyRepository = implementation
+
+    // 003 재측정 결과 화면이 새 여정 제안을 받아들일 때 부른다(T159).
+    @Provides
+    @Singleton
+    fun reassessmentJourneyRepository(implementation: StageRepositoryImpl): ReassessmentJourneyRepository = implementation
 }

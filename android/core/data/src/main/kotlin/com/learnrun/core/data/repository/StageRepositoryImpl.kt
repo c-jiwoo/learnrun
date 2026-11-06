@@ -58,6 +58,8 @@ import com.learnrun.core.domain.stage.NextGoalInput
 import com.learnrun.core.domain.stage.NextJourneyRepository
 import com.learnrun.core.domain.stage.NextJourneyRule
 import com.learnrun.core.domain.stage.ProfileStageTarget
+import com.learnrun.core.domain.stage.ReassessmentJourneyRepository
+import com.learnrun.core.domain.stage.ReassessmentJourneyRule
 import com.learnrun.core.domain.stage.SelectionPolicy
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.RunSlotKind
@@ -85,8 +87,10 @@ class StageRepositoryImpl(
     // 다음 목표 정하기에서 바뀐 축·목표를 저장하는 002 프로필 저장소. 같은 Room 트랜잭션 안에서 부른다.
     private val profiles: ProfileRepository? = null,
     private val nextJourneyRule: NextJourneyRule = NextJourneyRule(),
+    private val reassessmentJourneyRule: ReassessmentJourneyRule = ReassessmentJourneyRule(),
 ) : StageRepository,
-    NextJourneyRepository {
+    NextJourneyRepository,
+    ReassessmentJourneyRepository {
     override fun observe(): Flow<StageState?> =
         databases
             .observeAccount(flowOf(null)) { db, userId ->
@@ -464,6 +468,85 @@ class StageRepositoryImpl(
                     journeys = journeys,
                 )
                 DomainResult.Success(Unit)
+            }
+        }
+
+    override suspend fun acceptReassessmentJourney(
+        reservationId: Id,
+        journeyGoal: Goal?,
+        longestContinuous: ContinuousSegment?,
+    ): DomainResult<StageState> =
+        databases.write { db, userId ->
+            db.transact {
+                val owner = userId.toString()
+                val reservation =
+                    db
+                        .stageDao()
+                        .getReservation(reservationId.toString())
+                        ?.toDomain()
+                        ?.takeIf { it.userId == userId }
+                        ?: return@transact DomainResult.Failure(DomainError.Conflict(RESERVATION_NOT_FOUND))
+                val measurement =
+                    db
+                        .stageDao()
+                        .getMeasurement(reservation.measurementId.toString())
+                        ?.toDomain()
+                        ?.takeIf { it.userId == userId }
+                        ?: return@transact validationFailure(ValidationCodes.REQUIRED, "measurementId")
+                val state = db.stageDao().getStage(owner)?.toDomain() ?: return@transact validationFailure("STAGE_NOT_READY")
+                val ladder =
+                    db.stageLadderDao().get(state.ladderId.toString())?.toDomain()
+                        ?: return@transact validationFailure("STAGE_NOT_READY")
+                val start =
+                    when (
+                        val result =
+                            journeyRule {
+                                reassessmentJourneyRule.accept(
+                                    state,
+                                    ladder,
+                                    reservation,
+                                    measurement,
+                                    journeyGoal,
+                                    longestContinuous,
+                                    clock,
+                                )
+                            }
+                    ) {
+                        is DomainResult.Failure -> return@transact result
+                        is DomainResult.Success -> result.value
+                    }
+                val previous = state.journeyId?.let { db.journeyDao().getJourney(it.toString())?.toDomain() }
+                if (start.ending != null && (previous == null || previous.endedAt != null)) {
+                    return@transact validationFailure("STAGE_PREPARATION_MISSING_JOURNEY")
+                }
+                if (db.stageLadderDao().get(start.ladder.id.toString()) != null) {
+                    return@transact validationFailure("STAGE_LADDER_CONFLICT")
+                }
+                val ended = start.ending?.let { checkNotNull(previous).copy(endedAt = it.endedAt, endReason = it.reason) }
+                val journeys = listOfNotNull(ended, start.journey)
+                (
+                    listOf(start.state.validate(), start.ladder.validate(), start.history.validate(), start.reservation.validate()) +
+                        journeys.map { it.validate() }
+                ).filterIsInstance<DomainResult.Failure>()
+                    .firstOrNull()
+                    ?.let { return@transact it }
+                // 예약 APPLIED, 여정, Journey 종료·생성, 이력, StageState를 한 트랜잭션에 저장한다(T159).
+                db.stageLadderDao().insert(start.ladder.toEntity())
+                stageOutbox?.ladder(db, userId, start.ladder)
+                db.journeyDao().upsertJourneys(journeys.map { it.toEntity() })
+                db.stageDao().upsertReservations(listOf(start.reservation.toEntity()))
+                db.stageDao().insertHistory(listOf(start.history.toEntity()))
+                db.stageDao().upsertStage(start.state.toEntity())
+                outbox.foundation(
+                    db,
+                    userId,
+                    start.state.ladderId,
+                    stage = start.state,
+                    ladderReservations = listOf(start.reservation),
+                    ladderHistory = listOf(start.history),
+                    journeys = journeys,
+                )
+                DomainResult.Success(start.state)
             }
         }
 
