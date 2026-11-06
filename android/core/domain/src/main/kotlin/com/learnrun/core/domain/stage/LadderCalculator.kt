@@ -56,6 +56,7 @@ class LadderCalculator(
             when (source) {
                 LadderSource.FIRST_ASSESSMENT, LadderSource.REASSESSMENT -> requireNotNull(basis.ladderReservationId)
                 LadderSource.GOAL_CHANGE -> requireNotNull(basis.goalChangeReservationId ?: basis.profileChangeId)
+                LadderSource.NEXT_JOURNEY, LadderSource.LEGACY_RESET -> throw IllegalArgumentException("Unsupported source: $source")
             }
         val now = clock.now()
         return StageLadder(
