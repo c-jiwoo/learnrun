@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.ToIntFunction;
 import lombok.SneakyThrows;
@@ -416,6 +417,10 @@ public class RunPayloadValidator {
     atLeast(path + ".maxContinuousMovingMs", t.maxContinuousMovingMs(), 0, issues);
     nonNegative(path + ".distanceMeters", t.distanceMeters(), issues);
     nonNegative(path + ".maxContinuousDistanceMeters", t.maxContinuousDistanceMeters(), issues);
+    if (t.maxContinuousDistanceMeters() != null
+        && t.maxContinuousDistanceMeters() > t.distanceMeters()) {
+      issues.add(path + ".maxContinuousDistanceMeters must be <= distanceMeters");
+    }
     positive(path + ".averagePaceSecPerKm", t.averagePaceSecPerKm(), issues);
     atLeast(path + ".stepCount", t.stepCount(), 0, issues);
 
@@ -636,6 +641,32 @@ public class RunPayloadValidator {
     }
   }
 
+  /** 이 계정의 여정 중 run 시작 조건과 맞춰 볼 행(journeys의 id·ladder_id·kind). */
+  public record LadderJourney(UUID id, UUID ladderId, JourneyKind kind) {}
+
+  /**
+   * stage run의 사다리가 이 계정 여정의 사다리면 journeyId·journeyKind가 그 여정과 같아야 한다. 여정에 속하지 않은 이전 사다리 run은 여정 없이
+   * 받는다. journeyId가 이 계정의 다른 사다리 여정을 가리켜도 422다. 아직 서버에 없는 여정은 기반 상태 동기화 순서에 따라 늦게 올 수 있어 거절하지
+   * 않는다(data-model 4-1·6절).
+   *
+   * @param journeys 이 계정의 여정 중 사다리가 start.ladderId이거나 id가 start.journeyId인 행
+   */
+  public void checkJourney(RunStart start, List<LadderJourney> journeys) {
+    UUID ladderId = start.ladderId();
+    if (start.kind() == RunKind.ASSESSMENT || ladderId == null) return;
+    List<LadderJourney> onLadder =
+        journeys.stream().filter(it -> it.ladderId().equals(ladderId)).toList();
+    boolean matches =
+        onLadder.isEmpty()
+            ? journeys.stream().noneMatch(it -> it.id().equals(start.journeyId()))
+            : onLadder.stream()
+                .anyMatch(
+                    it -> it.id().equals(start.journeyId()) && it.kind() == start.journeyKind());
+    if (!matches) {
+      throw reject("JOURNEY_MISMATCH", "러닝의 여정이 사다리의 여정과 맞지 않아요.");
+    }
+  }
+
   /** 시작 조건과 맞춰 보는 검사. 위반은 400이다. */
   public void checkAgainstStart(RunStart start, RunPayload payload) {
     List<String> issues = new ArrayList<>();
@@ -644,6 +675,11 @@ public class RunPayloadValidator {
         Tracking t = p.value();
         if (t.endedAt() != null && t.endedAt().isBefore(start.startedAt())) {
           issues.add("payload.endedAt must be >= start.startedAt");
+        }
+        // 가장 긴 연속 구간 거리는 버티기 여정의 거리 고정만 쓴다(data-model 5절).
+        if (t.maxContinuousDistanceMeters() != null
+            && (start.journeyKind() != JourneyKind.HOLD || start.axis() != Axis.DISTANCE)) {
+          issues.add("payload.maxContinuousDistanceMeters is only for HOLD DISTANCE");
         }
       }
       case ReportPayload p -> {
@@ -665,6 +701,20 @@ public class RunPayloadValidator {
             issues.add(
                 "payload.targetDistanceMeasurement.targetDistanceMeters must equal"
                     + " start.targetDistanceMeters");
+          }
+        }
+        // 고정 시간 안 거리는 늘리기 여정만 쓰고 고정 시간은 시작 목표의 durationMs다(data-model 8-1절). passed와의 관계는 009가
+        // ReportConsistencyValidator에서 본다.
+        FixedTimeDistanceMeasurement f = r.fixedTimeDistanceMeasurement();
+        if (f != null) {
+          if (start.journeyKind() != JourneyKind.EXTEND) {
+            issues.add("payload.fixedTimeDistanceMeasurement is only for EXTEND");
+          }
+          Goal goal = targetGoal(start);
+          if (goal == null || !Objects.equals(goal.durationMs(), f.fixedDurationMs())) {
+            issues.add(
+                "payload.fixedTimeDistanceMeasurement.fixedDurationMs must equal the start goal"
+                    + " durationMs");
           }
         }
       }
@@ -914,6 +964,15 @@ public class RunPayloadValidator {
   private static ValidationException fail(List<String> issues) {
     return new ValidationException(
         "러닝 기록 값이 계약 규칙과 맞지 않아요.", Map.of("violations", List.copyOf(issues)));
+  }
+
+  // 그 run이 채우려는 목표. 도전은 도전 목표, 나머지는 시작 당시 스테이지 목표다.
+  @Nullable
+  private static Goal targetGoal(RunStart start) {
+    if (start.kind() == RunKind.CHALLENGE && start.challengeGoal() != null) {
+      return start.challengeGoal();
+    }
+    return start.goalSnapshot().goal();
   }
 
   private static Set<String> union(Set<String> a, Set<String> b) {

@@ -14,6 +14,7 @@ import com.learnrun.shared.sync.ChangeEntityType;
 import com.learnrun.shared.sync.ChangeLogService;
 import com.learnrun.shared.sync.LedgerResult;
 import com.learnrun.shared.sync.MutationLedger;
+import com.learnrun.stage.JourneyKind;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -207,6 +208,7 @@ public class RunSyncService {
     }
     RunStart start = payload.value();
     validator.checkNewStart(start);
+    validator.checkJourney(start, journeysFor(userId, start));
     startVerifiers.forEach(it -> it.verify(userId, m.runId(), start));
     RunEntity run =
         new RunEntity(
@@ -358,6 +360,21 @@ public class RunSyncService {
         run.sectionRevision(section),
         run.getUpdatedAt(),
         null);
+  }
+
+  // 시작 조건의 사다리나 journeyId에 해당하는 이 계정 여정(journeys는 기반 상태 동기화가 쓴다).
+  private List<RunPayloadValidator.LadderJourney> journeysFor(UUID userId, RunStart start) {
+    if (start.ladderId() == null) return List.of();
+    return jdbc.query(
+        "SELECT id, ladder_id, kind FROM journeys WHERE user_id = ? AND (ladder_id = ? OR id = CAST(? AS uuid))",
+        (rs, i) ->
+            new RunPayloadValidator.LadderJourney(
+                rs.getObject("id", UUID.class),
+                rs.getObject("ladder_id", UUID.class),
+                JourneyKind.valueOf(rs.getString("kind"))),
+        userId,
+        start.ladderId(),
+        start.journeyId());
   }
 
   // check_ins는 run과 1:1이고 start와 함께 한 번만 쓴다(data-model 12절).
