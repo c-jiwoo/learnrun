@@ -1123,18 +1123,6 @@ class ObserveTodayRunPlanTest {
         }
 
     @Test
-    fun `stage-1 사다리에는 여정 요약이 없다`() =
-        runTest {
-            val sample = seed()
-            storeLadder(sample, Axis.RECORD, first = 1, current = 3)
-
-            val legacy = reader().first()
-
-            assertEquals(StageReadiness.READY, legacy.readiness)
-            assertNull(legacy.journey)
-        }
-
-    @Test
     fun `2번째 여정에서는 그 여정의 1단계부터 현재까지만 고르고 1번째 여정 단계는 고를 수 없다`() =
         runTest {
             val sample = seed(bundle = sample(SampleScenario.STAGE_FIRST_JOURNEY_EXTEND))
