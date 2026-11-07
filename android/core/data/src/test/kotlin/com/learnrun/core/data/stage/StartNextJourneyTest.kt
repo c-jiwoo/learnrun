@@ -13,6 +13,7 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.run.FixedTimeDistanceMeasurement
 import com.learnrun.core.domain.model.run.Judgement
 import com.learnrun.core.domain.model.run.JudgementStatus
@@ -22,6 +23,8 @@ import com.learnrun.core.domain.model.stage.JourneyEndReason
 import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.JourneyStartBasis
 import com.learnrun.core.domain.model.stage.LadderReplacementReason
+import com.learnrun.core.domain.port.ProfilePatch
+import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.stage.DefaultJourneyRules
 import com.learnrun.core.domain.stage.LadderCalculator
 import com.learnrun.core.domain.stage.NextGoalInput
@@ -338,6 +341,50 @@ class StartNextJourneyTest {
                 DomainResult.Failure(DomainError.Validation("NOT_AWAITING_NEXT_GOAL")),
                 next.startNextJourney(input(6_000.0), preview.journeyGoal),
             )
+        }
+
+    @Test
+    fun `프로필 저장이 실패하면 이미 쓴 프로필까지 되돌리고 사다리 여정 StageState 이력을 저장하지 않는다`() =
+        runTest {
+            seedCleared()
+            val preview = next.previewNextJourney(input(6_000.0)).getOrNull()!!
+            val stateBefore = account.db.stageDao().getStage(owner)
+            val laddersBefore = account.db.stageLadderDao().list(owner)
+            val historyBefore =
+                account.db
+                    .stageDao()
+                    .observeHistory(owner)
+                    .first()
+            val profileBefore = account.db.userProfileDao().get(owner)
+            val journeysBefore = account.journeyRows()
+            val outboxBefore = account.outbox()
+            // 실제 프로필 저장소로 같은 트랜잭션에 프로필을 쓴 뒤 실패를 돌려준다. 이미 쓴 프로필도 되돌려져야 한다.
+            val real = ProfileRepositoryImpl(account.databases, outbox, clock, ids)
+            val failing =
+                object : ProfileRepository by real {
+                    override suspend fun patch(patch: ProfilePatch): DomainResult<UserProfile> {
+                        real.patch(patch)
+                        return DomainResult.Failure(DomainError.Unavailable())
+                    }
+                }
+            val repository = StageRepositoryImpl(account.databases, outbox, clock, StageRuleEngineImpl(), ids, profiles = failing)
+
+            assertEquals(
+                DomainResult.Failure(DomainError.Unavailable()),
+                repository.startNextJourney(input(6_000.0), preview.journeyGoal),
+            )
+            assertEquals(stateBefore, account.db.stageDao().getStage(owner))
+            assertEquals(laddersBefore, account.db.stageLadderDao().list(owner))
+            assertEquals(
+                historyBefore,
+                account.db
+                    .stageDao()
+                    .observeHistory(owner)
+                    .first(),
+            )
+            assertEquals(profileBefore, account.db.userProfileDao().get(owner))
+            assertEquals(journeysBefore, account.journeyRows())
+            assertEquals(outboxBefore, account.outbox())
         }
 
     @Test
