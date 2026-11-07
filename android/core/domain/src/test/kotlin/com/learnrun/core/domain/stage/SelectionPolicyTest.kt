@@ -454,7 +454,7 @@ class SelectionPolicyTest {
             maintenance = maintenance,
             challenge =
                 challenge?.let { ChallengeAvailability.Available(it.challengeStageNumber!!, it.goal, it.paceRange) }
-                    ?: ChallengeAvailability.MaxStageReached,
+                    ?: ChallengeAvailability.AwaitingNextGoal(longBreak = false),
             lowerStageTargets =
                 (ladder.firstStageNumber until current).associateWith { number ->
                     val step = calculator.stepAt(ladder, number)!!

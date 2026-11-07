@@ -91,6 +91,10 @@ import com.learnrun.core.domain.stage.model.RunSlotKind
 import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.feature.stage.R
+import com.learnrun.feature.stage.distanceText
+import com.learnrun.feature.stage.durationText
+import com.learnrun.feature.stage.fixedGoalText
+import com.learnrun.feature.stage.journeyKindText
 import com.learnrun.feature.stage.stageAxisText
 import com.learnrun.feature.stage.stageGoalText
 import java.text.NumberFormat
@@ -108,10 +112,10 @@ fun StageHomeRoute(
     onStartRun: (lowerStage: Int?) -> Unit,
     onStartChallenge: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    reselectionContent: @Composable (() -> Unit)? = null,
     isHomeVisible: Boolean = true,
     topBarContent: @Composable (() -> Unit)? = null,
     bottomCardContent: @Composable (() -> Unit)? = null,
+    onSetNextGoal: () -> Unit = {},
 ) {
     val state by viewModel.loadState.collectAsStateWithLifecycle()
     val current = (state as? StageHomeLoadState.Ready)?.plan
@@ -123,12 +127,12 @@ fun StageHomeRoute(
             lockedContent,
             onStartRun,
             modifier,
-            reselectionContent,
             isHomeVisible = isHomeVisible,
             onLowerStageSuggestionShown = { viewModel.onLowerStageSuggestionShown(it) },
             topBarContent = topBarContent,
             bottomCardContent = bottomCardContent,
             onStartChallenge = onStartChallenge,
+            onSetNextGoal = onSetNextGoal,
         )
     }
 }
@@ -137,6 +141,7 @@ fun StageHomeRoute(
  * 디오라마 홈. 하늘 전체에 지금 단계 섬과 이웃 섬을 띄우고, 위에 XP·연속 줄과 요약 카드, 아래에 상황별 안내 카드를 둔다.
  * 섬 노드를 누르면 단계 시트가 올라오고 시트 안 버튼으로 출발한다([onStartRun], 지난 단계면 그 번호를 넘긴다). 지금보다 높은 단계(잠긴 단계 포함)는
  * 그 단계 기록 도전 시트를 띄우고, 출발 버튼은 [onStartChallenge]에 도전 단계를 넘긴다(FR-019).
+ * 여정 마지막 단계를 깨 다음 목표를 기다리면 안내 카드와 지금 단계 시트에서 [onSetNextGoal]로 다음 목표 정하기를 연다(FR-039).
  * 요약 카드를 누르면 1~30단계 전체 여정 지도가 열린다. 시트·지도가 떠 있는 동안 [StageHomeChrome]으로 하단 메뉴를 숨긴다.
  * [progress]·[weekFlags]가 null이면 [HomeDemo]의 테스트용 값을 쓴다. [offlinePendingUploads]가 있으면 오프라인 배너를 띄운다.
  */
@@ -146,7 +151,6 @@ fun StageHomeScreen(
     lockedContent: @Composable () -> Unit,
     onStartRun: (lowerStage: Int?) -> Unit,
     modifier: Modifier = Modifier,
-    reselectionContent: @Composable (() -> Unit)? = null,
     isHomeVisible: Boolean = true,
     onLowerStageSuggestionShown: suspend (TodayRunPlan) -> Unit = {},
     progress: HomeProgress? = null,
@@ -157,6 +161,7 @@ fun StageHomeScreen(
     // 012 이번 주 목표 달성 카드(contracts/stage-interfaces.md 7절). 카드가 없을 때는 012가 아무것도 그리지 않는다.
     bottomCardContent: @Composable (() -> Unit)? = null,
     onStartChallenge: (Int) -> Unit = {},
+    onSetNextGoal: () -> Unit = {},
 ) {
     if (plan.readiness != StageReadiness.READY) {
         lockedContent()
@@ -171,9 +176,14 @@ fun StageHomeScreen(
     val card = homeCardKind(plan)
     // 접은 안내는 오른쪽 아래 토글 버튼으로 남겨 다시 펼칠 수 있다.
     var cardMinimized by rememberSaveable(card, current, plan.weekStart) { mutableStateOf(false) }
-    // 끌어서 볼 수 있는 마지막 단계. 이어지는 사다리는 30단계를 넘을 수 있어 다음 단계까지는 늘 포함한다.
-    // 최고 단계에 닿아 다음 목표가 없으면 지금 단계까지다.
-    val upper = if (plan.challenge is ChallengeAvailability.Available) max(LAST_STAGE, current + 1) else current
+    // 끌어서 볼 수 있는 마지막 단계. 여정이 있으면 그 여정의 단계 수까지다(FR-004).
+    // stage-1.x 사다리는 30단계를 넘을 수 있어 다음 단계까지는 늘 포함한다. 마지막 단계를 깨 다음 목표를 기다리면 지금 단계까지다.
+    val upper =
+        when {
+            plan.challenge !is ChallengeAvailability.Available -> current
+            plan.journey != null -> max(plan.stageCount(), current + 1)
+            else -> max(LAST_STAGE, current + 1)
+        }
     val browser = rememberStageBrowser(current, upper)
     val browsing by remember(browser) { derivedStateOf { browser.position != current.toFloat() } }
 
@@ -215,7 +225,7 @@ fun StageHomeScreen(
             onDismissOffline = { offlineDismissed = true },
             onStartRun = onStartRun,
             onStartChallenge = onStartChallenge,
-            reselectionContent = reselectionContent,
+            onSetNextGoal = onSetNextGoal,
             onLowerStageSuggestionShown = onLowerStageSuggestionShown,
             topBarContent = topBarContent,
             bottomCardContent = bottomCardContent,
@@ -259,7 +269,7 @@ private fun HomeScene(
     onDismissOffline: () -> Unit,
     onStartRun: (lowerStage: Int?) -> Unit,
     onStartChallenge: (Int) -> Unit,
-    reselectionContent: @Composable (() -> Unit)?,
+    onSetNextGoal: () -> Unit,
     onLowerStageSuggestionShown: suspend (TodayRunPlan) -> Unit,
     topBarContent: @Composable (() -> Unit)?,
     bottomCardContent: @Composable (() -> Unit)?,
@@ -463,7 +473,6 @@ private fun HomeScene(
                 verticalArrangement = Arrangement.spacedBy(spacing.md),
             ) {
                 if (isHomeVisible) LowerStageSuggestion(plan, onLowerStageSuggestionShown)
-                if (plan.reselectionRequired) reselectionContent?.invoke()
                 if (statusCard != null && !cardMinimized) {
                     HomeStatusCard(
                         kind = statusCard,
@@ -471,6 +480,7 @@ private fun HomeScene(
                         progress = progress,
                         onMinimize = { onCardMinimizedChange(true) },
                         onPickStage = onStageTap,
+                        onSetNextGoal = onSetNextGoal,
                         modifier = Modifier.testTag("stage_home_card").enterUp(),
                     )
                 }
@@ -503,6 +513,7 @@ private fun HomeScene(
                 onStartRun = onStartRun,
                 onStartChallenge = onStartChallenge,
                 onOpenStage = onStageTap,
+                onSetNextGoal = onSetNextGoal,
                 // 홈은 어둠막 없이 고른 섬만 남겨 보여 준다. 시트 바깥을 누르면 닫히는 동작은 그대로다.
                 scrim = {},
             )
@@ -553,7 +564,7 @@ private fun IslandLabelText(
     val current = plan.current()
     val zones = LearnRunTheme.zones
     val state = plan.nodeState(stage)
-    val goal = stageGoalText(plan.goalFor(stage))
+    val goal = plan.goalText(plan.goalFor(stage))
     val title =
         when {
             stage == current -> stringResource(R.string.stage_current_stage, stage)
@@ -595,7 +606,7 @@ private fun pickFor(
             StageIslandPick(StageIslandRole.CURRENT, stringResource(R.string.stage_home_pick_more))
         }
 
-        HomeCardKind.TOP -> {
+        HomeCardKind.NEXT_GOAL -> {
             StageIslandPick(StageIslandRole.CURRENT, stringResource(R.string.stage_home_pick_top))
         }
 
@@ -701,14 +712,35 @@ private fun SummaryBanner(
     val summary = summaryOf(target.goal, target.paceRange)
     val pace = LocalTimeFormatter.current.pace(target.paceRange.middle())
     val stage = plan.current()
-    val distance = if (axis == Axis.DISTANCE) stageGoalText(target.goal) else kilometersText(summary.distanceKm)
-    val time =
-        if (axis == Axis.DURATION) {
-            stageGoalText(target.goal)
-        } else {
-            minutesText(summary.minutes)
+    // 목표에 담긴 값(늘리기의 거리, 줄이기의 목표 기록 등)은 그대로 쓰고 비어 있는 쪽만 가운데 페이스로 환산한다.
+    val goal = target.goal
+    val distance = goal.distanceMeters?.let { distanceText(it) } ?: kilometersText(summary.distanceKm)
+    val time = (goal.durationMs ?: goal.targetTimeMs)?.let { durationText(it) } ?: minutesText(summary.minutes)
+    val journey = plan.journey
+    val journeyLine =
+        journey?.let {
+            stringResource(
+                R.string.stage_home_journey,
+                it.journeyIndex,
+                journeyKindText(it.kind),
+                fixedGoalText(it.fixedGoal),
+                stage,
+                it.stageCount,
+            )
         }
-    val description = stringResource(R.string.stage_home_banner_description, stage, distance, time, pace)
+    val journeyGoal =
+        journey?.let {
+            stringResource(
+                if (it.intermediateGoal) R.string.stage_home_journey_intermediate_goal else R.string.stage_home_journey_goal,
+                stageGoalText(it.journeyGoal, it.kind),
+            )
+        }
+    val description =
+        listOfNotNull(
+            journeyLine,
+            journeyGoal,
+            stringResource(R.string.stage_home_banner_description, stage, distance, time, pace),
+        ).joinToString(". ")
     LearnRunCard(
         modifier =
             modifier
@@ -721,6 +753,23 @@ private fun SummaryBanner(
                 },
         contentPadding = PaddingValues(start = spacing.xl, end = spacing.xl, top = spacing.section, bottom = spacing.lg),
     ) {
+        // 여정 한 줄("2번째 여정 · 늘리기 30분 · 3/17단계")과 여정 목표. 여정이 없는 stage-1.x 사다리는 시안 그대로 수치만 둔다.
+        if (journeyLine != null && journeyGoal != null) {
+            Text(
+                journeyLine,
+                color = LearnRunTheme.colors.textStrong,
+                style = LearnRunTheme.typography.labelSmall,
+                maxLines = 1,
+                modifier = Modifier.testTag("stage_home_journey"),
+            )
+            Text(
+                journeyGoal,
+                color = LearnRunTheme.colors.textSecondary,
+                style = LearnRunTheme.typography.micro,
+                maxLines = 1,
+                modifier = Modifier.padding(bottom = spacing.sm).testTag("stage_home_journey_goal"),
+            )
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -802,7 +851,7 @@ private fun previewPlan(
         lowerStageTargets = (1 until stage).associateWith(target),
         challenge =
             if (maxStage) {
-                ChallengeAvailability.MaxStageReached
+                ChallengeAvailability.AwaitingNextGoal(longBreak = false)
             } else {
                 ChallengeAvailability.Available(targetStage = stage + 1, goal = goal(12L + 2 * stage), paceRange = pace)
             },

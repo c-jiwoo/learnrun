@@ -16,9 +16,17 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.IntStream;
 
-/** Kotlin LadderCalculator·WeeklyPlanner·CompletionRule와 같은 stage-1.0.0 순수 규칙. */
+/**
+ * Kotlin LadderCalculator·WeeklyPlanner·CompletionRule와 같은 순수 규칙. 새 사다리는 stage-2.0.0 여정({@link
+ * JourneyLadder})만 만들고, 저장된 stage-1.x 사다리는 고정 폭 규칙({@link #clamp}·{@link #next}·{@link #maximum})으로
+ * 읽기만 한다.
+ */
 public final class StageRules {
-  public static final String VERSION = "stage-1.0.0";
+  /** 새 여정의 규칙 버전(research 머리말). */
+  public static final String VERSION = "stage-2.0.0";
+
+  /** 저장된 고정 폭 사다리의 규칙 버전. 새로 만들지 않는다. */
+  public static final String LEGACY_VERSION = "stage-1.0.0";
 
   private StageRules() {}
 
@@ -27,6 +35,7 @@ public final class StageRules {
         "STAGE_RULE_VIOLATION", "스테이지 규칙과 맞지 않아요.", java.util.Map.of("reason", reason));
   }
 
+  /** stage-1.x 사다리 전용. 고정 폭 규칙의 목표 범위로 자른다. */
   public static Goal clamp(Goal g) {
     if (g == null || g.axis() == null || g.axis() == Axis.WEIGHT) throw violation("STAGE_AXIS");
     try {
@@ -41,6 +50,7 @@ public final class StageRules {
     }
   }
 
+  /** stage-1.x 사다리 전용. 시간 +2분, 거리 +0.3km, 기록 -1분. */
   public static Goal next(Goal g) {
     return switch (g.axis()) {
       case DURATION -> g.withDurationMs(Math.min(7200000, g.durationMs() + 120000));
@@ -50,6 +60,7 @@ public final class StageRules {
     };
   }
 
+  /** stage-1.x 사다리 전용. 고정 폭으로 늘려 상한에 닿거나 30단계가 되는 마지막 번호. */
   public static int maximum(Goal first, int number) {
     Goal goal = clamp(first);
     if (number < 1) throw violation("FIRST_STAGE_NUMBER");
@@ -70,8 +81,45 @@ public final class StageRules {
       PaceRange paceRange,
       boolean isMaxStage) {}
 
+  /** stage-1.x 사다리(여정 필드 없음)인지. */
+  public static boolean legacy(StageLadderCreate l) {
+    return l.journeyId() == null;
+  }
+
+  /** 저장된 여정 값을 칸 계산 입력 그대로 옮긴다. 값이 맞는지는 생성 때 {@link StageRuleValidator}가 다시 풀어 확인했다. */
+  public static JourneyLadder.Plan plan(StageLadderCreate l) {
+    return new JourneyLadder.Plan(
+        l.kind(),
+        l.axis(),
+        l.fixedDurationMs(),
+        l.targetDistanceMeters(),
+        l.firstStageGoal(),
+        l.journeyGoal(),
+        l.startVdot(),
+        l.firstGap() == null ? Double.NaN : l.firstGap(),
+        l.maxStageNumber(),
+        l.firstPaceRange());
+  }
+
+  /** 같은 여정인지. 여정은 journeyId로, stage-1.x 사다리는 사다리 id로 본다. */
+  public static boolean sameJourney(StageLadderCreate l, RunStart start) {
+    return legacy(l)
+        ? Objects.equals(start.ladderId(), l.id())
+        : Objects.equals(start.journeyId(), l.journeyId())
+            && Objects.equals(start.ladderId(), l.id());
+  }
+
   public static Step step(StageLadderCreate l, int number) {
-    if (!VERSION.equals(l.ruleVersion())
+    if (!legacy(l)) {
+      if (!VERSION.equals(l.ruleVersion()) || l.firstStageNumber() != 1)
+        throw violation("RULE_VERSION_OR_MAXIMUM");
+      try {
+        return JourneyLadder.step(plan(l), number);
+      } catch (IllegalArgumentException | NullPointerException e) {
+        throw violation("RULE_VERSION_OR_MAXIMUM");
+      }
+    }
+    if (!LEGACY_VERSION.equals(l.ruleVersion())
         || maximum(l.firstStageGoal(), l.firstStageNumber()) != l.maxStageNumber())
       throw violation("RULE_VERSION_OR_MAXIMUM");
     if (number < l.firstStageNumber() || number > l.maxStageNumber()) return null;
@@ -178,7 +226,7 @@ public final class StageRules {
         promotes(
             start.kind(),
             status,
-            Objects.equals(start.ladderId(), ladder.id()),
+            sameJourney(ladder, start),
             state.currentStageNumber(),
             start.currentStageNumber(),
             start.challengeStageNumber());

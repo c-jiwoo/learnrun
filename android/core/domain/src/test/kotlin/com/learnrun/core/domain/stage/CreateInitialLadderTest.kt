@@ -6,6 +6,9 @@ import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
+import com.learnrun.core.domain.model.stage.ContinuousSegment
+import com.learnrun.core.domain.model.stage.JourneyKind
+import com.learnrun.core.domain.model.stage.JourneyStartBasis
 import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.LadderReservationStatus
@@ -24,65 +27,166 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 
+/** 004 T108: 첫 측정 "시작" 확정이 `JourneyRules`의 첫 여정(stage-2.0.0)과 001 Journey를 만든다. */
 class CreateInitialLadderTest {
-    private val rules = DefaultLadderRules()
-    private val engine = StageRuleEngineImpl(rules)
+    private val engine = StageRuleEngineImpl()
+    private val calculator = LadderCalculator()
     private val now = Instant.parse("2026-10-18T14:59:59Z")
     private val zone = ZoneId.of("Asia/Seoul")
 
     @Test
-    fun `세 축의 선택 목표와 페이스를 보존하고 쉽게는 한 번만 적용한다`() {
-        val goals =
-            listOf(
-                Goal(Axis.DURATION, durationMs = 1_200_000) to Goal(Axis.DURATION, durationMs = 1_080_000),
-                Goal(Axis.DISTANCE, distanceMeters = 3000.0) to Goal(Axis.DISTANCE, distanceMeters = 2700.0),
-                Goal(Axis.RECORD, distanceMeters = 5000.0, targetTimeMs = 1_920_000) to
-                    Goal(Axis.RECORD, distanceMeters = 5000.0, targetTimeMs = 1_980_000),
+    fun `늘리기 예약은 첫 여정 1단계 3_97km와 2단계 도전 목표를 만든다`() {
+        val reservation = extendReservation(finalDistance = 5_000.0)
+
+        val initial = engine.createInitialLadder(reservation, LadderChoice.DEFAULT, 3, clock())
+        val ladder = initial.ladder
+
+        assertEquals(StageRuleConfig.RULE_VERSION, ladder.ruleVersion)
+        assertEquals(LadderSource.FIRST_ASSESSMENT, ladder.source)
+        assertEquals(1, ladder.journeyIndex)
+        assertNull(ladder.previousLadderId)
+        assertEquals(JourneyKind.EXTEND, ladder.kind)
+        assertEquals(1_800_000L, ladder.fixedDurationMs)
+        assertEquals(5_000.0, ladder.finalTargetDistanceMeters)
+        assertEquals(false, ladder.intermediateGoal)
+        assertEquals(19, ladder.maxStageNumber)
+        assertEquals(Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 5_000.0), ladder.journeyGoal)
+        assertEquals(reservation.measurementId, ladder.basisMeasurementId)
+        // 서버 profileMatches와 같이 시간 고정 30분과 최종 목표 5km를 함께 남긴다.
+        assertEquals(
+            AppliedProfileGoal(Axis.DURATION, Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 5_000.0), null),
+            ladder.appliedProfileGoal,
+        )
+        assertTrue(ladder.validate() is DomainResult.Success)
+
+        assertEquals(1, initial.firstStageNumber)
+        assertEquals(reservation.recommendedFirstGoal, initial.firstStageGoal)
+        assertEquals(Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 4_040.0), initial.challengeGoal)
+        assertEquals(reservation.recommendedPace, initial.targetPace)
+        assertEquals(ladder.id, initial.ladderId)
+    }
+
+    @Test
+    fun `첫 여정과 짝인 001 Journey를 함께 만든다`() {
+        val reservation = extendReservation(finalDistance = 5_000.0)
+
+        val initial = engine.createInitialLadder(reservation, LadderChoice.DEFAULT, 3, clock())
+        val journey = requireNotNull(initial.journey)
+
+        assertEquals(initial.ladder.journeyId, journey.id)
+        assertEquals(initial.ladder.id, journey.ladderId)
+        assertEquals(reservation.userId, journey.userId)
+        assertEquals(JourneyKind.EXTEND, journey.kind)
+        assertEquals(Axis.DURATION, journey.axis)
+        assertEquals(Goal(Axis.DURATION, durationMs = 1_800_000), journey.fixedGoal)
+        assertEquals(initial.ladder.journeyGoal, journey.finalGoal)
+        assertEquals(initial.ladder.maxStageNumber, journey.stageCount)
+        assertEquals(JourneyStartBasis.MEASUREMENT, journey.startBasis)
+        assertEquals(reservation.measurementId, journey.startBasisId)
+        assertEquals(now, journey.startedAt)
+        assertNull(journey.endedAt)
+        assertTrue(journey.validate() is DomainResult.Success)
+    }
+
+    @Test
+    fun `줄이기 예약은 10km 75분 59초에서 2단계 73분 31초로 간다`() {
+        val first = Goal(Axis.DISTANCE, distanceMeters = 10_000.0, targetTimeMs = 4_559_000)
+        val reservation =
+            reservation(
+                axis = Axis.DISTANCE,
+                goal = Goal(Axis.DISTANCE, distanceMeters = 10_000.0),
+                first = first,
+                pace = PaceRange(440.9, 470.9),
+                kind = JourneyKind.REDUCE,
             )
-        for ((goal, easier) in goals) {
-            for (choice in listOf(LadderChoice.DEFAULT, LadderChoice.EASIER)) {
-                val reservation = reservation(goal)
-                val initial = engine.createInitialLadder(reservation, choice, 2, clock())
-                val expected =
-                    if (choice == LadderChoice.EASIER) {
-                        easier
-                    } else {
-                        goal
-                    }
-                assertEquals(expected, initial.firstStageGoal)
-                assertEquals(reservation.recommendedPace, initial.targetPace)
-                assertEquals(expected, initial.ladder.firstStageGoal)
-                assertEquals(AppliedProfileGoal.from(reservation.axis, reservation.goal), initial.ladder.appliedProfileGoal)
-                assertEquals(reservation.measurementId, initial.ladder.basisMeasurementId)
-                assertEquals(LadderSource.FIRST_ASSESSMENT, initial.ladder.source)
-                assertEquals(1, initial.firstStageNumber)
-                assertEquals(initial.ladder.id, initial.ladderId)
-                assertEquals(rules.nextStageGoal(goal.axis, expected, goal.distanceMeters), initial.challengeGoal)
-                assertTrue(initial.ladder.validate() is DomainResult.Success)
-            }
+
+        val initial = engine.createInitialLadder(reservation, LadderChoice.DEFAULT, 3, clock())
+
+        assertEquals(JourneyKind.REDUCE, initial.ladder.kind)
+        assertEquals(10_000.0, initial.ladder.targetDistanceMeters)
+        assertEquals(first, initial.firstStageGoal)
+        assertEquals(73L * 60_000 + 31_000, initial.challengeGoal?.targetTimeMs)
+        assertEquals(30, initial.ladder.maxStageNumber)
+        assertNull(initial.ladder.finalTargetRecordMs)
+    }
+
+    @Test
+    fun `버티기 예약은 9분에서 30분까지 가고 Journey 최종 목표는 고정값이다`() {
+        val reservation =
+            reservation(
+                axis = Axis.DURATION,
+                goal = Goal(Axis.DURATION, durationMs = 1_800_000),
+                first = Goal(Axis.DURATION, durationMs = 540_000),
+                pace = PaceRange(530.0, 560.0),
+                kind = JourneyKind.HOLD,
+            )
+
+        val initial = engine.createInitialLadder(reservation, LadderChoice.DEFAULT, 3, clock())
+
+        assertEquals(JourneyKind.HOLD, initial.ladder.kind)
+        assertNull(initial.ladder.startVdot)
+        assertEquals(30, initial.ladder.maxStageNumber)
+        assertEquals(Goal(Axis.DURATION, durationMs = 577_000), initial.challengeGoal)
+        assertEquals(Goal(Axis.DURATION, durationMs = 1_800_000), requireNotNull(initial.journey).finalGoal)
+        assertEquals(reservation.recommendedPace, initial.targetPace)
+    }
+
+    @Test
+    fun `저장된 여정 사다리의 stepAt은 같은 여정 계산 값의 stepAt과 같다`() {
+        val initial = engine.createInitialLadder(extendReservation(finalDistance = 5_000.0), LadderChoice.DEFAULT, 3, clock())
+        val ladder = initial.ladder
+        val plan =
+            JourneyLadderPlan(
+                kind = requireNotNull(ladder.kind),
+                axis = ladder.axis,
+                fixedDurationMs = ladder.fixedDurationMs,
+                targetDistanceMeters = ladder.targetDistanceMeters,
+                firstStageGoal = ladder.firstStageGoal,
+                journeyGoal = requireNotNull(ladder.journeyGoal),
+                startVdot = ladder.startVdot,
+                firstGap = requireNotNull(ladder.firstGap),
+                maxStageNumber = ladder.maxStageNumber,
+                firstPaceRange = ladder.firstPaceRange,
+                ruleVersion = ladder.ruleVersion,
+            )
+
+        for (n in 0..ladder.maxStageNumber + 1) {
+            assertEquals(calculator.stepAt(plan, n), calculator.stepAt(ladder, n), "stage $n")
         }
+        assertNull(requireNotNull(calculator.stepAt(ladder, ladder.maxStageNumber)).challengeGoal)
     }
 
     @Test
-    fun `프로필 목표와 추천 단계 목표를 구분하고 목표 미설정도 보관한다`() {
-        val requested = Goal(Axis.RECORD, distanceMeters = 5000.0, targetTimeMs = 1_800_000)
-        val recommended = Goal(Axis.RECORD, distanceMeters = 3000.0, targetTimeMs = 1_200_000)
-        val first =
-            engine.createInitialLadder(
-                reservation(recommended).copy(goal = requested),
-                LadderChoice.DEFAULT,
-                3,
-                clock(),
+    fun `최종 목표가 없으면 30단계 열린 여정을 만든다`() {
+        val initial = engine.createInitialLadder(extendReservation(finalDistance = null), LadderChoice.DEFAULT, 3, clock())
+
+        assertEquals(30, initial.ladder.maxStageNumber)
+        assertEquals(1.0, initial.ladder.firstGap)
+        assertNull(initial.ladder.finalTargetDistanceMeters)
+        assertEquals(Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 6_260.0), initial.ladder.journeyGoal)
+    }
+
+    @Test
+    fun `여정 종류가 없는 이전 예약은 1단계 모양으로 종류를 읽는다`() {
+        // 고정 시간 20분 프로필에 18분 1단계만 남은 이전 예약은 버티기 18분 → 20분이다.
+        val reservation =
+            reservation(
+                axis = Axis.DURATION,
+                goal = Goal(Axis.DURATION, durationMs = 1_200_000),
+                first = Goal(Axis.DURATION, durationMs = 1_080_000),
+                pace = PaceRange(345.0, 375.0),
+                kind = null,
             )
-        assertEquals(recommended, first.ladder.firstStageGoal)
-        assertEquals(AppliedProfileGoal.from(Axis.RECORD, requested), first.ladder.appliedProfileGoal)
-        val unset = engine.createInitialLadder(reservation().copy(goal = null), LadderChoice.DEFAULT, 3, clock())
-        assertEquals(AppliedProfileGoal.from(Axis.DURATION, null), unset.ladder.appliedProfileGoal)
+
+        val initial = engine.createInitialLadder(reservation, LadderChoice.DEFAULT, 3, clock())
+
+        assertEquals(JourneyKind.HOLD, initial.ladder.kind)
+        assertEquals(Goal(Axis.DURATION, durationMs = 1_200_000), initial.ladder.journeyGoal)
     }
 
     @Test
-    fun `첫 guide는 실제 N2 N5와 적용 시각의 주를 쓴다`() {
-        for (frequency in listOf(2, 5)) {
+    fun `첫 guide는 실제 빈도와 적용 시각의 주를 쓴다`() {
+        for (frequency in listOf(1, 2, 5, 7)) {
             var reads = 0
             val advancingClock =
                 object : Clock {
@@ -90,7 +194,7 @@ class CreateInitialLadderTest {
 
                     override fun zoneId(): ZoneId = zone
                 }
-            val initial = engine.createInitialLadder(reservation(), LadderChoice.DEFAULT, frequency, advancingClock)
+            val initial = engine.createInitialLadder(extendReservation(5_000.0), LadderChoice.DEFAULT, frequency, advancingClock)
             val guide = initial.firstGuide
             assertEquals(1, reads)
             assertEquals(now, initial.ladder.appliedAt)
@@ -108,31 +212,16 @@ class CreateInitialLadderTest {
     }
 
     @Test
-    fun `상한 목표는 도전이 없고 하한은 쉽게를 적용해도 범위 안이다`() {
-        for (goal in listOf(
-            Goal(Axis.DURATION, durationMs = 7_200_000),
-            Goal(Axis.DISTANCE, distanceMeters = 42_195.0),
-            Goal(Axis.RECORD, distanceMeters = 5000.0, targetTimeMs = 1_000),
-        )) {
-            val initial = engine.createInitialLadder(reservation(goal), LadderChoice.DEFAULT, 2, clock())
-            assertNull(initial.challengeGoal)
-            assertEquals(1, initial.ladder.maxStageNumber)
-        }
-        for (goal in listOf(
-            Goal(Axis.DURATION, durationMs = 60_000),
-            Goal(Axis.DISTANCE, distanceMeters = 100.0),
-        )) {
-            assertEquals(goal, engine.createInitialLadder(reservation(goal), LadderChoice.EASIER, 5, clock()).firstStageGoal)
-        }
-    }
-
-    @Test
-    fun `동일 예약은 UUID5를 재현하고 다른 예약은 구분한다`() {
-        val reservation = reservation()
+    fun `동일 예약은 사다리와 여정 UUID5를 재현하고 다른 예약은 구분한다`() {
+        val reservation = extendReservation(5_000.0)
         val first = engine.createInitialLadder(reservation, LadderChoice.DEFAULT, 2, clock())
         val replay = engine.createInitialLadder(reservation, LadderChoice.DEFAULT, 5, clock(now.plusSeconds(60)))
+
         assertEquals(first.ladderId, replay.ladderId)
+        assertEquals(first.journey?.id, replay.journey?.id)
         assertEquals(5, first.ladderId.value.version())
+        assertEquals(5, requireNotNull(first.journey).id.value.version())
+        assertNotEquals(first.ladderId, requireNotNull(first.journey).id)
         assertNotEquals(
             first.ladderId,
             engine.createInitialLadder(reservation.copy(id = id(4)), LadderChoice.DEFAULT, 2, clock()).ladderId,
@@ -140,24 +229,181 @@ class CreateInitialLadderTest {
     }
 
     @Test
-    fun `첫 선택 KEEP과 잘못된 빈도는 거절한다`() {
-        assertThrows(IllegalArgumentException::class.java) {
-            engine.createInitialLadder(reservation(), LadderChoice.KEEP, 2, clock())
-        }
-        for (frequency in listOf(0, 8)) {
-            assertThrows(IllegalArgumentException::class.java) {
-                engine.createInitialLadder(reservation(), LadderChoice.DEFAULT, frequency, clock())
-            }
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            engine.createInitialLadder(
-                reservation(Goal(Axis.WEIGHT, targetWeightKg = 65.0)),
-                LadderChoice.DEFAULT,
-                2,
-                clock(),
-            )
+    fun `기본값이 아닌 선택은 Validation이다`() {
+        for (choice in listOf(LadderChoice.EASIER, LadderChoice.KEEP)) {
+            val error =
+                assertThrows(JourneyValidationException::class.java) {
+                    engine.createInitialLadder(extendReservation(5_000.0), choice, 2, clock())
+                }
+            assertEquals("choice", error.error.field)
         }
     }
+
+    @Test
+    fun `체감 강도와 추천 비율은 결과에 영향을 주지 않는다`() {
+        val base = extendReservation(5_000.0)
+        // 예약에는 체감 강도가 없고 이유 문구만 다르다. 같은 1단계·페이스면 같은 여정이다.
+        val other = base.copy(reason = "EASED_BY_EXERTION")
+
+        assertEquals(
+            engine.createInitialLadder(base, LadderChoice.DEFAULT, 3, clock()).ladder,
+            engine.createInitialLadder(other, LadderChoice.DEFAULT, 3, clock()).ladder,
+        )
+    }
+
+    @Test
+    fun `여정 축이 아니거나 고정값과 맞지 않는 1단계와 잘못된 빈도는 거절한다`() {
+        val record =
+            reservation(
+                axis = Axis.RECORD,
+                goal = Goal(Axis.RECORD, distanceMeters = 5_000.0, targetTimeMs = 1_800_000),
+                first = Goal(Axis.RECORD, distanceMeters = 5_000.0, targetTimeMs = 1_920_000),
+                pace = PaceRange(369.0, 399.0),
+                kind = null,
+            )
+        assertEquals(
+            "axis",
+            assertThrows(JourneyValidationException::class.java) {
+                engine.createInitialLadder(record, LadderChoice.DEFAULT, 2, clock())
+            }.error.field,
+        )
+        // 1단계 고정 시간이 프로필 고정값(30분)과 다르다.
+        val mismatched =
+            extendReservation(
+                5_000.0,
+            ).copy(recommendedFirstGoal = Goal(Axis.DURATION, durationMs = 1_200_000, distanceMeters = 3_000.0))
+        assertEquals(
+            "firstStageGoal",
+            assertThrows(JourneyValidationException::class.java) {
+                engine.createInitialLadder(mismatched, LadderChoice.DEFAULT, 2, clock())
+            }.error.field,
+        )
+        // 세계 기록 기준을 넘는 1단계는 범위 밖이다.
+        val tooFast =
+            extendReservation(
+                null,
+            ).copy(recommendedFirstGoal = Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 12_000.0))
+        assertEquals(
+            "firstStageGoal",
+            assertThrows(JourneyValidationException::class.java) {
+                engine.createInitialLadder(tooFast, LadderChoice.DEFAULT, 2, clock())
+            }.error.field,
+        )
+        for (frequency in listOf(0, 8)) {
+            assertThrows(IllegalArgumentException::class.java) {
+                engine.createInitialLadder(extendReservation(5_000.0), LadderChoice.DEFAULT, frequency, clock())
+            }
+        }
+    }
+
+    @Test
+    fun `처음 달려요 버티기는 넘겨받은 중간 목표로 여정을 만들고 intermediateGoal을 남긴다`() {
+        val initial =
+            engine.createInitialLadder(
+                walkRunReservation(),
+                LadderChoice.DEFAULT,
+                3,
+                clock(),
+                journeyGoal = minutes(10),
+                longestContinuous = ContinuousSegment(durationMs = 180_000, distanceMeters = 450.0),
+            )
+
+        assertEquals(JourneyKind.HOLD, initial.ladder.kind)
+        assertEquals(minutes(10), initial.ladder.journeyGoal)
+        assertEquals(true, initial.ladder.intermediateGoal)
+        assertEquals(30, initial.ladder.maxStageNumber)
+        assertTrue(initial.ladder.validate() is DomainResult.Success)
+        // 001 Journey의 버티기 최종 목표는 고정값 그대로다.
+        assertEquals(minutes(30), requireNotNull(initial.journey).finalGoal)
+        assertEquals(minutes(10), requireNotNull(calculator.stepAt(initial.ladder, 30)).maintenanceGoal)
+    }
+
+    @Test
+    fun `범위 안이면 기본 선택이 아닌 후보도 받는다`() {
+        val five = engine.createInitialLadder(walkRunReservation(), LadderChoice.DEFAULT, 3, clock(), journeyGoal = minutes(5))
+        val extend =
+            engine.createInitialLadder(
+                extendReservation(9_000.0),
+                LadderChoice.DEFAULT,
+                3,
+                clock(),
+                journeyGoal = extendGoal(6_220.0),
+            )
+
+        assertEquals(minutes(5), five.ladder.journeyGoal)
+        assertEquals(extendGoal(6_220.0), extend.ladder.journeyGoal)
+        assertEquals(true, extend.ladder.intermediateGoal)
+        assertEquals(9_000.0, extend.ladder.finalTargetDistanceMeters)
+    }
+
+    @Test
+    fun `중간 목표가 필요한데 비었거나 범위 밖이면 Validation이다`() {
+        val cases =
+            listOf(
+                Triple(walkRunReservation(), null, "REQUIRED"),
+                // 2분 42초에서 30단계로 15분 18초까지만 닿는다.
+                Triple(walkRunReservation(), minutes(20), "OUT_OF_RANGE"),
+                Triple(walkRunReservation(), Goal(Axis.DURATION, durationMs = 120_000), "OUT_OF_RANGE"),
+                Triple(extendReservation(9_000.0), null, "REQUIRED"),
+                Triple(extendReservation(9_000.0), extendGoal(6_300.0), "OUT_OF_RANGE"),
+                Triple(extendReservation(9_000.0), extendGoal(3_900.0), "OUT_OF_RANGE"),
+                Triple(extendReservation(9_000.0), Goal(Axis.DURATION, durationMs = 1_200_000, distanceMeters = 5_000.0), "MISMATCH"),
+            )
+        for ((reservation, goal, code) in cases) {
+            val error =
+                assertThrows(JourneyValidationException::class.java) {
+                    engine.createInitialLadder(reservation, LadderChoice.DEFAULT, 3, clock(), journeyGoal = goal)
+                }
+            assertEquals(code, error.error.code, "$goal")
+            assertEquals("journeyGoal", error.error.field)
+        }
+    }
+
+    @Test
+    fun `30단계로 닿는 여정에 최종 목표와 다른 여정 목표를 넘기면 Validation이다`() {
+        val reservation = extendReservation(5_000.0)
+
+        val error =
+            assertThrows(JourneyValidationException::class.java) {
+                engine.createInitialLadder(reservation, LadderChoice.DEFAULT, 3, clock(), journeyGoal = extendGoal(4_900.0))
+            }
+        assertEquals("MISMATCH", error.error.code)
+        assertEquals("journeyGoal", error.error.field)
+        assertEquals(
+            engine.createInitialLadder(reservation, LadderChoice.DEFAULT, 3, clock()).ladder,
+            engine.createInitialLadder(reservation, LadderChoice.DEFAULT, 3, clock(), journeyGoal = extendGoal(5_000.0)).ladder,
+        )
+        assertEquals(false, engine.createInitialLadder(reservation, LadderChoice.DEFAULT, 3, clock()).ladder.intermediateGoal)
+    }
+
+    @Test
+    fun `가장 긴 연속 구간은 버티기 여정에만 넘긴다`() {
+        val error =
+            assertThrows(JourneyValidationException::class.java) {
+                engine.createInitialLadder(
+                    extendReservation(5_000.0),
+                    LadderChoice.DEFAULT,
+                    3,
+                    clock(),
+                    longestContinuous = ContinuousSegment(durationMs = 180_000, distanceMeters = 450.0),
+                )
+            }
+        assertEquals("longestContinuous", error.error.field)
+    }
+
+    /** 처음 달려요 최장 연속 3분, 30분 고정의 `firstJourney` 결과(버티기 2분 42초)를 담은 예약. */
+    private fun walkRunReservation(): LadderReservation =
+        reservation(
+            axis = Axis.DURATION,
+            goal = Goal(Axis.DURATION, durationMs = 1_800_000),
+            first = Goal(Axis.DURATION, durationMs = 162_000),
+            pace = PaceRange(385.0, 415.0),
+            kind = JourneyKind.HOLD,
+        )
+
+    private fun minutes(n: Long): Goal = Goal(Axis.DURATION, durationMs = n * 60_000)
+
+    private fun extendGoal(distance: Double): Goal = Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = distance)
 
     private fun clock(at: Instant = now): Clock =
         object : Clock {
@@ -166,16 +412,32 @@ class CreateInitialLadderTest {
             override fun zoneId(): ZoneId = zone
         }
 
-    private fun reservation(goal: Goal = Goal(Axis.DURATION, durationMs = 1_200_000)): LadderReservation =
+    /** 3km/20분 측정, 30분 고정의 `firstJourney` 결과를 담은 예약. */
+    private fun extendReservation(finalDistance: Double?): LadderReservation =
+        reservation(
+            axis = Axis.DURATION,
+            goal = Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = finalDistance),
+            first = Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 3_970.0),
+            pace = PaceRange(1_800_000.0 / 3_970.0 - 15.0, 1_800_000.0 / 3_970.0 + 15.0),
+            kind = JourneyKind.EXTEND,
+        )
+
+    private fun reservation(
+        axis: Axis,
+        goal: Goal?,
+        first: Goal,
+        pace: PaceRange,
+        kind: JourneyKind?,
+    ): LadderReservation =
         LadderReservation(
             id = id(1),
             userId = id(2),
             measurementId = id(3),
-            axis = goal.axis,
+            axis = axis,
             goal = goal,
-            recommendedFirstGoal = goal,
+            recommendedFirstGoal = first,
             reason = "MEASURED",
-            recommendedPace = PaceRange(345.0, 375.0),
+            recommendedPace = pace,
             choice = null,
             selectedFirstGoal = null,
             selectedAt = null,
@@ -185,6 +447,7 @@ class CreateInitialLadderTest {
             startStageNumber = null,
             appliedAt = null,
             appliedWeek = null,
+            journeyKind = kind,
         )
 
     private fun id(n: Int): Id = Id(UUID(0, n.toLong()))

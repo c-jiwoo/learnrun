@@ -52,8 +52,8 @@ class StageHomeSmallScreenTest {
     }
 
     @Test
-    fun `재선택 안내와 낮은 단계 제안이 함께 떠도 지금 단계 노드를 눌러 시트를 연다`() {
-        show(readyStagePlan(completedRuns = 0, current = 1).copy(reselectionRequired = true, lowerStageSuggestion = true))
+    fun `낮은 단계 제안이 떠도 지금 단계 노드를 눌러 시트를 연다`() {
+        show(readyStagePlan(completedRuns = 0, current = 1).copy(lowerStageSuggestion = true))
         assertNodeOpensSheet()
     }
 }

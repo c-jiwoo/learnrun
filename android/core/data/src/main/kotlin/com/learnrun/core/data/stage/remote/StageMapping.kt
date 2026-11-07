@@ -1,5 +1,6 @@
 package com.learnrun.core.data.stage.remote
 
+import com.learnrun.core.data.network.dto.JourneyDto
 import com.learnrun.core.data.network.dto.decodeWire
 import com.learnrun.core.data.network.dto.goal
 import com.learnrun.core.data.network.dto.goalOrNull
@@ -9,12 +10,16 @@ import com.learnrun.core.data.network.dto.toId
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.stage.Journey
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.stage.model.AppliedProfileGoal
 import com.learnrun.core.domain.stage.model.LadderSource
 import com.learnrun.core.domain.stage.model.RunSlotKind
 import com.learnrun.core.domain.stage.model.StageLadder
 import com.learnrun.core.domain.stage.model.WeeklyRunGuide
+import com.learnrun.core.domain.stage.model.isJourneyRuleVersion
 import java.time.ZoneId
 
 fun StageLadder.toCreateDto(): StageLadderCreateDto =
@@ -36,6 +41,18 @@ fun StageLadder.toCreateDto(): StageLadderCreateDto =
         appliedAt,
         profileChangeId?.value,
         appliedProfileGoal?.let { AppliedProfileGoalDto(it.axis.name, it.goal?.toDto(), it.targetDistanceMeters) },
+        journeyId = journeyId?.value,
+        journeyIndex = journeyIndex,
+        kind = kind?.name,
+        fixedDurationMs = fixedDurationMs,
+        finalTargetDistanceMeters = finalTargetDistanceMeters,
+        finalTargetRecordMs = finalTargetRecordMs,
+        journeyGoal = journeyGoal?.toDto(),
+        // stage-1.x 사다리는 도메인에서 null이고 wire에서는 false다.
+        intermediateGoal = intermediateGoal ?: false,
+        previousLadderId = previousLadderId?.value,
+        startVdot = startVdot,
+        firstGap = firstGap,
     )
 
 fun StageLadderDto.toCreateDto(): StageLadderCreateDto =
@@ -57,6 +74,17 @@ fun StageLadderDto.toCreateDto(): StageLadderCreateDto =
         appliedAt,
         profileChangeId,
         appliedProfileGoal,
+        journeyId = journeyId,
+        journeyIndex = journeyIndex,
+        kind = kind,
+        fixedDurationMs = fixedDurationMs,
+        finalTargetDistanceMeters = finalTargetDistanceMeters,
+        finalTargetRecordMs = finalTargetRecordMs,
+        journeyGoal = journeyGoal,
+        intermediateGoal = intermediateGoal,
+        previousLadderId = previousLadderId,
+        startVdot = startVdot,
+        firstGap = firstGap,
     )
 
 fun StageLadderCreateDto.withMetadata(
@@ -85,11 +113,25 @@ fun StageLadderCreateDto.withMetadata(
         updatedAt,
         profileChangeId,
         appliedProfileGoal,
+        journeyId = journeyId,
+        journeyIndex = journeyIndex,
+        kind = kind,
+        fixedDurationMs = fixedDurationMs,
+        finalTargetDistanceMeters = finalTargetDistanceMeters,
+        finalTargetRecordMs = finalTargetRecordMs,
+        journeyGoal = journeyGoal,
+        intermediateGoal = intermediateGoal,
+        previousLadderId = previousLadderId,
+        startVdot = startVdot,
+        firstGap = firstGap,
     )
 
 fun StageLadderDto.toDomain(expectedUserId: Id): DomainResult<StageLadder> =
     decodeWire {
         if (userId != expectedUserId.value) fail(ValidationCodes.MISMATCH, "userId")
+        val journey = isJourneyRuleVersion(ruleVersion)
+        // stage-1.x 사다리는 intermediateGoal false로 온다. 도메인에서는 다른 여정 필드처럼 비워 둔다.
+        if (!journey && intermediateGoal) fail(ValidationCodes.MISMATCH, "intermediateGoal")
         valid(
             StageLadder(
                 id.toId(),
@@ -122,9 +164,53 @@ fun StageLadderDto.toDomain(expectedUserId: Id): DomainResult<StageLadder> =
                         )
                     }
                 },
+                journeyId = journeyId?.toId(),
+                journeyIndex = journeyIndex,
+                kind = codeOrNull<JourneyKind>(kind, "kind"),
+                fixedDurationMs = fixedDurationMs,
+                finalTargetDistanceMeters = finalTargetDistanceMeters,
+                finalTargetRecordMs = finalTargetRecordMs,
+                journeyGoal = goalOrNull(journeyGoal, "journeyGoal"),
+                intermediateGoal = intermediateGoal.takeIf { journey },
+                previousLadderId = previousLadderId?.toId(),
+                startVdot = startVdot,
+                firstGap = firstGap,
             ).validate(),
         )
     }
+
+/**
+ * 사다리에서 정해지는 001 Journey 값(종류·축·고정값·여정 목표·단계 수)을 [ladder]에 맞춘다(004 data-model §1).
+ * 시작 근거·시각·종료 여부는 foundation 값이라 그대로 둔다. 버티기 Journey의 finalGoal은 고정값이다. stage-1.x 사다리면 바꾸지 않는다.
+ */
+fun Journey.alignedTo(ladder: StageLadder): Journey {
+    val (kind, fixed, final) = ladder.journeyHead() ?: return this
+    return copy(kind = kind, axis = ladder.axis, fixedGoal = fixed, finalGoal = final, stageCount = ladder.maxStageNumber)
+}
+
+/** wire 본문용 [alignedTo]. 아직 보내지 않은 foundation 델타의 Journey를 서버 사다리에 맞출 때 쓴다. */
+fun JourneyDto.alignedTo(ladder: StageLadder): JourneyDto {
+    val (kind, fixed, final) = ladder.journeyHead() ?: return this
+    return copy(
+        kind = kind.name,
+        axis = ladder.axis.name,
+        fixedGoal = fixed.toDto(),
+        finalGoal = final.toDto(),
+        stageCount = ladder.maxStageNumber,
+    )
+}
+
+private fun StageLadder.journeyHead(): Triple<JourneyKind, Goal, Goal>? {
+    val kind = kind ?: return null
+    val fixed =
+        when (axis) {
+            Axis.DURATION -> Goal(Axis.DURATION, durationMs = fixedDurationMs ?: return null)
+            Axis.DISTANCE -> Goal(Axis.DISTANCE, distanceMeters = targetDistanceMeters ?: return null)
+            else -> return null
+        }
+    val final = if (kind == JourneyKind.HOLD) fixed else journeyGoal ?: return null
+    return Triple(kind, fixed, final)
+}
 
 fun WeeklyRunGuide.toUpsertDto(): WeeklyRunGuideUpsertDto =
     WeeklyRunGuideUpsertDto(

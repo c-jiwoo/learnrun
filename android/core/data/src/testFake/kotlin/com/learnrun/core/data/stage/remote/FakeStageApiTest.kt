@@ -29,7 +29,7 @@ class FakeStageApiTest {
     private var active: Id? = owner
     private val remotes = mutableMapOf<Id, FoundationApi>(owner to foundation)
     private val api = FakeStageApi({ active }, { remotes[it] }, clock)
-    private val sample = SampleRunGenerator.generate(SampleScenario.STAGE_WEEK_3X_FRESH, 83, clock, owner)
+    private val sample = SampleRunGenerator.generate(SampleScenario.STAGE_FIRST_JOURNEY_REDUCE, 83, clock, owner)
 
     private suspend fun seed(stage: Boolean) {
         val state = requireNotNull(foundation.getFoundation().body())
@@ -112,6 +112,40 @@ class FakeStageApiTest {
                     ?.items
                     ?.map { it.toCreateDto() },
             )
+        }
+
+    @Test
+    fun `stage-1_x creation and a journey that skips the journey index are rule violations`() =
+        runTest {
+            seed(false)
+            val journey = sample.stageLadders.single().toCreateDto()
+            assertEquals(1, journey.journeyIndex)
+            val legacy =
+                StageRemoteFixtures.ladder().copy(
+                    ladderReservationId = journey.ladderReservationId,
+                    basisMeasurementId = journey.basisMeasurementId,
+                )
+            val skipped = journey.copy(journeyIndex = 2, previousLadderId = UUID.randomUUID())
+            for (item in listOf(legacy, skipped)) {
+                val result =
+                    api
+                        .syncLadders(StageLadderBatchDto(UUID.randomUUID(), listOf(item)))
+                        .body()
+                        ?.results
+                        ?.single()
+                assertEquals("REJECTED", result?.status)
+                assertEquals("STAGE_RULE_VIOLATION", result?.error?.error?.code)
+            }
+            assertEquals(
+                "APPLIED",
+                api
+                    .syncLadders(StageLadderBatchDto(UUID.randomUUID(), listOf(journey)))
+                    .body()
+                    ?.results
+                    ?.single()
+                    ?.status,
+            )
+            assertEquals(listOf(journey), requireNotNull(api.listLadders().body()).items.map { it.toCreateDto() })
         }
 
     @Test

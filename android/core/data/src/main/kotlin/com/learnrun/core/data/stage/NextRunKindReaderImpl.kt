@@ -31,6 +31,7 @@ class NextRunKindReaderImpl
                     }
 
                     RunSlotKind.CHALLENGE -> {
+                        // 여정 마지막 단계면 도전 목표가 없다. 다음 목표 대기 중 도전 차례는 기록 유지로 내린다(FR-039, FR-044).
                         if (stage.challengeGoal == null) RunKindOfDay.MAINTENANCE else RunKindOfDay.CHALLENGE
                     }
                 }

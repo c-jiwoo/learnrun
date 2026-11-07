@@ -3,7 +3,6 @@
   "schemaVersion": "1.0.0",
   "ruleVersion": "stage-1.0.0",
   "schemaNotes": {
-    "replacementInput": "T066의 기존 createLadder 케이스 확장. originalProfile·profile·currentStage·runs(실제 이동 시간·거리·평균 페이스, 선택적인 actual 실측 기록)와 선택적인 reservation(선택한 첫 목표·페이스)을 교체 규칙에 전달한다. 식별자·시각·나머지 프로필 값은 LadderReplacementRuleTest fixture를 따른다. 기존 로더와 서버는 inputEvents/expected로 사다리 계산을 계속 검증한다. 교체 테스트는 같은 expected를 실제 교체 규칙의 반환값과 비교한다.",
     "selectionState": "T047 선택 초기 상태. firstStageNumber·currentStage·firstGoal·firstPace로 실제 사다리와 상태를 만든다. 첫 번호가 1이면 FIRST_ASSESSMENT, 그 외에는 저장된 REASSESSMENT 사다리다. 교체 적용 자체는 범위 밖이다.",
     "selectionOptions": "공개 SelectionPolicy.resolve로 첫 단계 직전부터 현재 다음 단계까지 유지 선택을 해석해 성공한 selectedStageNumber 목록을 비교한다. 현재 번호는 Current, 나머지는 Lower 의도다. 새 RunSelection의 기본값과 현재 목표도 비교한다. 별도 범위 API는 가정하지 않는다.",
     "resolveSelection": "kind와 선택 필드 lowerStage·challengeTarget을 입력한다. lowerStage가 없으면 Current다. challengeTarget은 홈에서 고른 기록 도전 대상이며 없으면 현재 + 1이다(2026-11-05). CHALLENGE가 아니면 읽지 않는다. Lower 유지 의도에서 kind만 CHALLENGE로 바꿔 현재 다음 목표로 정규화하는지 검사한다. 각 이벤트는 같은 초기 상태를 사용하고 입력 상태·사다리·프로필·선택은 불변이다.",
@@ -24,7 +23,13 @@
     "units": "시간은 밀리초, 거리는 미터, 페이스는 초/km다. 사다리는 DURATION·DISTANCE·RECORD만 허용하고 Goal은 축에 맞는 필드만 포함한다.",
     "numbers": "수치는 JSON number로 읽고 수치 값으로 비교한다. 이 초기 케이스는 계산 결과가 정수인 값만 사용한다.",
     "bounds": "생성 시 첫 목표와 단계 증가 후의 목표에 FR-010 범위를 적용한다. 사다리별 최대 30단계이며 그전에 수치 상한·하한에 닿을 수 있다. 최고 단계의 challengeGoal은 null이다. 단계 번호는 새 사다리에서 이어 붙인다.",
-    "paceRange": "DURATION·DISTANCE는 첫 범위를 유지한다. RECORD는 해당 단계 목표 기록/거리의 중심에 첫 범위 폭의 절반을 양쪽으로 적용한다. fast가 0 이하이면 1초/km로 자르며, 이때는 폭이 줄 수 있다."
+    "paceRange": "DURATION·DISTANCE는 첫 범위를 유지한다. RECORD는 해당 단계 목표 기록/거리의 중심에 첫 범위 폭의 절반을 양쪽으로 적용한다. fast가 0 이하이면 1초/km로 자르며, 이때는 폭이 줄 수 있다.",
+    "vdotCases": "T148 VDOT 계산과 역산(research §13). cases와 따로 두어 stage-1.0.0 로더가 읽지 않는다. ruleVersion은 stage-2.0.0이다. type=vdot는 distanceMeters·durationMs의 VDOT, distanceForVdot는 vdot·durationMs의 예상 거리(m), durationForVdot는 vdot·distanceMeters의 예상 기록(ms)이다. expected.results는 inputEvents와 1:1이고 각 이벤트의 tolerance 안에서 같아야 한다. 역산 결과는 다시 VDOT로 바꿔 StageRuleConfig.tolerance(1e-9) 안에서 입력 vdot와 같아야 한다.",
+    "worldRecordCases": "T148 세계 기록 기준(FR-010, research §17). type=minRecordMs는 거리별 한계 기록(ms), maxDistanceMeters는 고정 시간별 한계 거리(m), recordInRange·distanceInRange는 목표 기록·목표 거리가 범위 안인지(한계와 같으면 false)다. expected.results는 inputEvents와 1:1이고 숫자는 tolerance 안에서, 불리언은 그대로 비교한다. 폰 WorldRecordLimit과 서버(T162·T163)가 같은 케이스를 읽는다.",
+    "journeyTransitionCases": "T126 stage-2.0.0 조회·출발 준비 여정 전환(research §8·§9, FR-003·034·035·036·042). cases에 있던 stage-1.0.0 replacement-* 교체 케이스를 대신한다. 이벤트는 journeyTransition 하나다. journey는 1번째 여정을 만드는 첫 측정(distanceMeters·sustainedMs, COMFORTABLE)과 프로필 목표(target), currentStage는 지금 단계, profile은 바뀐 프로필(axis·goal·targetDistanceMeters·weeklyFrequency), runs는 끝난 기록(runId·kind·status·movingMs·distanceMeters·endedMinutesAgo, 선택적인 maxContinuousMovingMs·maxContinuousDistanceMeters. 없으면 연속 값 = 전체 이동 값), appliedMeasurement는 StageState.assessmentId가 가리키는 측정(null이면 없음)이다. expected.transition=false면 여정을 바꾸지 않고, failure면 그 ReplacementFailure로 아무것도 저장하지 않는다. 새 여정이면 basis(RUN이면 basisRunId)·kind·journeyIndex·firstStageNumber·firstStageGoal·maxStageNumber와 선택적인 journeyGoal을 그대로 비교한다. 서버 golden 로더는 이 묶음을 읽지 않는다.",
+    "journeyLadderCases": "T101 stage-2.0.0 여정 계산(FR-007·010). createJourney는 LadderCalculator.create 입력(kind, axis, fixedDurationMs, targetDistanceMeters, firstStageGoal, journeyGoal(null이면 최종 목표 없음), firstPaceRange)이고 그 뒤 stepAt은 단계 조회다. expected는 maxStageNumber·journeyGoal·steps의 목표를 그대로, firstGap·startVdot·paceRange는 1e-6 안에서 비교한다. rejected=INTERMEDIATE_GOAL_REQUIRED는 30단계·첫 칸 상한으로 여정 목표에 닿지 않아 생성이 거절되는 경우다. cases의 createLadder는 저장된 stage-1.0.0 사다리를 그 규칙대로 읽는 케이스로만 남는다.",
+    "journeyRuleCases": "T102·T151 stage-2.0.0 여정 규칙(FR-008·010·035·036·039·042). 이벤트는 하나다. firstJourney는 measurement(configuration, distanceMeters, sustainedMs)·target(ProfileStageTarget의 axis, goal, targetDistanceMeters)·longestContinuous, nextJourney는 previous(직전 여정 kind, axis, fixedDurationMs, targetDistanceMeters)·cleared(마지막 단계를 깬 실제 값: 늘리기 = 고정 시간 안 거리, 줄이기 = 목표 거리 실측 기록, 버티기 = 쉬지 않고 달린 거리·시간)·target, goalChangeJourney는 basis(가장 최근 통과 run의 연속 이동 거리·시간)·hasDoneFixedValue·target, recommendedFinalTarget은 vdot·target, clampToLimits는 goal을 받는다. expected.result는 JourneyPreview(kind, holdReason, firstStageGoal, firstPaceRange, journeyGoal, maxStageNumber, startVdot, firstGap, intermediateGoal, reachableGoal, intermediateOptions(쉬운 값 → 어려운 값), defaultIntermediate, recommendedFinalTarget) 또는 Goal이고, 숫자는 상대 오차 1e-9로 비교한다. expected.rejected는 Validation code·field다.",
+    "journeyJudgementCases": "T116 stage-2.0.0 판정(FR-010·011·012·031·036·037·039). cases의 stage-1.0.0 판정과 같은 결과 형식(expected.decisions)을 쓴다. 첫 이벤트 journeyJudgementState는 journey(journeyLadderCases의 createJourney 입력: kind, axis, fixedDurationMs, targetDistanceMeters, firstStageGoal, journeyGoal, firstPaceRange)·currentStage·recognizedRunIds이고, FIRST_ASSESSMENT 첫 여정으로 만든다. 소유자·주·시간대·빈도는 cases의 judgementState와 같다. applyJudgement는 cases와 같은 필드에 더해 completed(null이면 006 완료 값 없음), durationGoalAchieved, maxContinuousDistanceMeters·totalDistanceMeters(거리 버티기), fixedTimeDistanceMeters(늘리기 고정 시간 안 거리), targetDistanceMovingMs(줄이기 목표 거리 실측 기록), otherJourney(true면 다른 여정의 사다리·journeyId)를 받는다. 004는 report.passed만 읽고 실측 값으로 다시 판정하지 않는다."
   },
   "cases": [
     {
@@ -260,44 +265,6 @@
       }
     },
     {
-      "id": "duration-replacement-continues-at-31",
-      "description": "첫 사다리 30단계에서 교체하면 새 사다리는 31단계부터 최대 60단계까지 계산한다. 교체 선택과 출발 시점은 FR-034 계약에서 별도로 확인한다.",
-      "fr": ["FR-007", "FR-010", "FR-034"],
-      "inputEvents": [
-        {
-          "type": "createLadder",
-          "axis": "DURATION",
-          "targetDistanceMeters": null,
-          "firstStageNumber": 31,
-          "firstGoal": {"axis": "DURATION", "durationMs": 1200000},
-          "firstPace": {"fastSecPerKm": 345, "slowSecPerKm": 375}
-        },
-        {"type": "stepAt", "stageNumber": 31},
-        {"type": "stepAt", "stageNumber": 60},
-        {"type": "stepAt", "stageNumber": 61}
-      ],
-      "expected": {
-        "maxStageNumber": 60,
-        "steps": [
-          {
-            "stageNumber": 31,
-            "maintenanceGoal": {"axis": "DURATION", "durationMs": 1200000},
-            "challengeGoal": {"axis": "DURATION", "durationMs": 1320000},
-            "paceRange": {"fastSecPerKm": 345, "slowSecPerKm": 375},
-            "isMaxStage": false
-          },
-          {
-            "stageNumber": 60,
-            "maintenanceGoal": {"axis": "DURATION", "durationMs": 4680000},
-            "challengeGoal": null,
-            "paceRange": {"fastSecPerKm": 345, "slowSecPerKm": 375},
-            "isMaxStage": true
-          },
-          null
-        ]
-      }
-    },
-    {
       "id": "duration-first-goal-clamped-to-1-minute",
       "description": "첫 시간 목표가 1분보다 작으면 1분으로 맞춘 뒤 2분씩 늘린다.",
       "fr": ["FR-007", "FR-008", "FR-010"],
@@ -491,82 +458,6 @@
             "maintenanceGoal": {"axis": "RECORD", "distanceMeters": 1000, "targetTimeMs": 1000},
             "challengeGoal": null,
             "paceRange": {"fastSecPerKm": 1, "slowSecPerKm": 16},
-            "isMaxStage": true
-          },
-          null
-        ]
-      }
-    },
-    {
-      "id": "duration-replacement-reaches-cap-at-32",
-      "description": "31단계부터 시작한 교체 사다리도 119분 다음 120분에서 끝난다.",
-      "fr": ["FR-006", "FR-007", "FR-010", "FR-034"],
-      "inputEvents": [
-        {
-          "type": "createLadder",
-          "axis": "DURATION",
-          "targetDistanceMeters": null,
-          "firstStageNumber": 31,
-          "firstGoal": {"axis": "DURATION", "durationMs": 7140000},
-          "firstPace": {"fastSecPerKm": 345, "slowSecPerKm": 375}
-        },
-        {"type": "stepAt", "stageNumber": 31},
-        {"type": "stepAt", "stageNumber": 32},
-        {"type": "stepAt", "stageNumber": 33}
-      ],
-      "expected": {
-        "maxStageNumber": 32,
-        "steps": [
-          {
-            "stageNumber": 31,
-            "maintenanceGoal": {"axis": "DURATION", "durationMs": 7140000},
-            "challengeGoal": {"axis": "DURATION", "durationMs": 7200000},
-            "paceRange": {"fastSecPerKm": 345, "slowSecPerKm": 375},
-            "isMaxStage": false
-          },
-          {
-            "stageNumber": 32,
-            "maintenanceGoal": {"axis": "DURATION", "durationMs": 7200000},
-            "challengeGoal": null,
-            "paceRange": {"fastSecPerKm": 345, "slowSecPerKm": 375},
-            "isMaxStage": true
-          },
-          null
-        ]
-      }
-    },
-    {
-      "id": "distance-replacement-continues-at-31",
-      "description": "거리 사다리도 전체 번호 30이 아니라 새 사다리의 30번째인 60단계에서 끝난다.",
-      "fr": ["FR-006", "FR-007", "FR-010", "FR-034"],
-      "inputEvents": [
-        {
-          "type": "createLadder",
-          "axis": "DISTANCE",
-          "targetDistanceMeters": null,
-          "firstStageNumber": 31,
-          "firstGoal": {"axis": "DISTANCE", "distanceMeters": 3000},
-          "firstPace": {"fastSecPerKm": 345, "slowSecPerKm": 375}
-        },
-        {"type": "stepAt", "stageNumber": 31},
-        {"type": "stepAt", "stageNumber": 60},
-        {"type": "stepAt", "stageNumber": 61}
-      ],
-      "expected": {
-        "maxStageNumber": 60,
-        "steps": [
-          {
-            "stageNumber": 31,
-            "maintenanceGoal": {"axis": "DISTANCE", "distanceMeters": 3000},
-            "challengeGoal": {"axis": "DISTANCE", "distanceMeters": 3300},
-            "paceRange": {"fastSecPerKm": 345, "slowSecPerKm": 375},
-            "isMaxStage": false
-          },
-          {
-            "stageNumber": 60,
-            "maintenanceGoal": {"axis": "DISTANCE", "distanceMeters": 11700},
-            "challengeGoal": null,
-            "paceRange": {"fastSecPerKm": 345, "slowSecPerKm": 375},
             "isMaxStage": true
           },
           null
@@ -1508,76 +1399,6 @@
       }
     },
     {
-      "id": "judgement-record-ratio80-report-false",
-      "description": "5km 31분 목표에서 실측 31분 20초·비율 80%라도 report.passed=false면 실패다.",
-      "fr": [
-        "FR-011",
-        "FR-021"
-      ],
-      "inputEvents": [
-        {
-          "type": "judgementState",
-          "currentStage": 5,
-          "firstStageNumber": 1,
-          "firstGoal": {
-            "axis": "RECORD",
-            "distanceMeters": 5000,
-            "targetTimeMs": 2160000
-          },
-          "firstPace": {
-            "fastSecPerKm": 417,
-            "slowSecPerKm": 447
-          },
-          "recognizedRunIds": []
-        },
-        {
-          "type": "applyJudgement",
-          "runId": 101,
-          "startStage": 5,
-          "targetStage": 6,
-          "kind": "CHALLENGE",
-          "completed": true,
-          "reportPresent": true,
-          "reportPassed": false,
-          "now": "2026-10-19T02:00:00Z",
-          "movingMs": 1880000,
-          "ratio": 0.8
-        }
-      ],
-      "expected": {
-        "decisions": [
-          {
-            "status": "FAILED",
-            "recognized": true,
-            "promotionApplied": false,
-            "finalizedAt": "2026-10-19T02:00:00Z",
-            "currentStage": 5,
-            "reachedAt": "2026-10-19T00:00:00Z",
-            "maintenanceGoal": {
-              "axis": "RECORD",
-              "distanceMeters": 5000,
-              "targetTimeMs": 1920000
-            },
-            "challengeGoal": {
-              "axis": "RECORD",
-              "distanceMeters": 5000,
-              "targetTimeMs": 1860000
-            },
-            "paceRange": {
-              "fastSecPerKm": 369.0,
-              "slowSecPerKm": 399.0
-            },
-            "weeklyCompletedRuns": 1,
-            "recognizedRunIds": [
-              101
-            ],
-            "stateChanged": true,
-            "guideChanged": true
-          }
-        ]
-      }
-    },
-    {
       "id": "judgement-repeat-same-run",
       "description": "최종 판정한 기록을 다시 받으면 기존 판정을 반환하고 중복 인정·승급하지 않는다.",
       "fr": [
@@ -2355,130 +2176,6 @@
             "paceRange": {
               "fastSecPerKm": 357.0,
               "slowSecPerKm": 387.0
-            },
-            "weeklyCompletedRuns": 1,
-            "recognizedRunIds": [
-              101
-            ],
-            "stateChanged": true,
-            "guideChanged": true
-          }
-        ]
-      }
-    },
-    {
-      "id": "judgement-ladder-thirtieth-step",
-      "description": "사다리의 30번째 단계로 승급하면 도전 목표를 비운다.",
-      "fr": [
-        "FR-010",
-        "FR-012"
-      ],
-      "inputEvents": [
-        {
-          "type": "judgementState",
-          "currentStage": 29,
-          "firstStageNumber": 1,
-          "firstGoal": {
-            "axis": "DURATION",
-            "durationMs": 720000
-          },
-          "firstPace": {
-            "fastSecPerKm": 345,
-            "slowSecPerKm": 375
-          },
-          "recognizedRunIds": []
-        },
-        {
-          "type": "applyJudgement",
-          "runId": 101,
-          "startStage": 29,
-          "targetStage": 30,
-          "kind": "CHALLENGE",
-          "completed": true,
-          "reportPresent": true,
-          "reportPassed": true,
-          "now": "2026-10-19T02:00:00Z"
-        }
-      ],
-      "expected": {
-        "decisions": [
-          {
-            "status": "PASSED",
-            "recognized": true,
-            "promotionApplied": true,
-            "finalizedAt": "2026-10-19T02:00:00Z",
-            "currentStage": 30,
-            "reachedAt": "2026-10-19T02:00:00Z",
-            "maintenanceGoal": {
-              "axis": "DURATION",
-              "durationMs": 4200000
-            },
-            "challengeGoal": null,
-            "paceRange": {
-              "fastSecPerKm": 345,
-              "slowSecPerKm": 375
-            },
-            "weeklyCompletedRuns": 1,
-            "recognizedRunIds": [
-              101
-            ],
-            "stateChanged": true,
-            "guideChanged": true
-          }
-        ]
-      }
-    },
-    {
-      "id": "judgement-duration-numeric-maximum",
-      "description": "119분에서 120분으로 승급하면 가상의 다음 도전 목표를 만들지 않는다.",
-      "fr": [
-        "FR-010",
-        "FR-012"
-      ],
-      "inputEvents": [
-        {
-          "type": "judgementState",
-          "currentStage": 1,
-          "firstStageNumber": 1,
-          "firstGoal": {
-            "axis": "DURATION",
-            "durationMs": 7140000
-          },
-          "firstPace": {
-            "fastSecPerKm": 345,
-            "slowSecPerKm": 375
-          },
-          "recognizedRunIds": []
-        },
-        {
-          "type": "applyJudgement",
-          "runId": 101,
-          "startStage": 1,
-          "targetStage": 2,
-          "kind": "CHALLENGE",
-          "completed": true,
-          "reportPresent": true,
-          "reportPassed": true,
-          "now": "2026-10-19T02:00:00Z"
-        }
-      ],
-      "expected": {
-        "decisions": [
-          {
-            "status": "PASSED",
-            "recognized": true,
-            "promotionApplied": true,
-            "finalizedAt": "2026-10-19T02:00:00Z",
-            "currentStage": 2,
-            "reachedAt": "2026-10-19T02:00:00Z",
-            "maintenanceGoal": {
-              "axis": "DURATION",
-              "durationMs": 7200000
-            },
-            "challengeGoal": null,
-            "paceRange": {
-              "fastSecPerKm": 345,
-              "slowSecPerKm": 375
             },
             "weeklyCompletedRuns": 1,
             "recognizedRunIds": [
@@ -5705,759 +5402,832 @@
           }
         ]
       }
-    },
+    }
+  ],
+  "vdotCases": [
     {
-      "id": "replacement-time-to-distance-actual-3100m",
-      "description": "시간 축 6단계에서 거리 축으로 바꾸면 실제 거리 3.1km를 새 7단계 목표로 쓴다.",
+      "id": "vdot-3km-20min-to-30min",
+      "description": "3km를 20분에 달린 측정의 VDOT와 같은 점수로 30분 동안 달릴 예상 거리를 낸다. 1단계는 이 거리 × 0.9를 10m 내린 3970m다.",
       "fr": [
-        "FR-003",
-        "FR-008",
-        "FR-010",
-        "FR-033",
-        "FR-034"
+        "FR-008"
       ],
       "inputEvents": [
         {
-          "type": "createLadder",
-          "axis": "DISTANCE",
+          "type": "vdot",
+          "distanceMeters": 3000,
+          "durationMs": 1200000,
+          "tolerance": 1e-06
+        },
+        {
+          "type": "distanceForVdot",
+          "vdot": 26.315995876338,
+          "durationMs": 1800000,
+          "tolerance": 0.001
+        }
+      ],
+      "expected": {
+        "results": [
+          26.315995876,
+          4414.9726
+        ]
+      }
+    },
+    {
+      "id": "vdot-3970m-30min",
+      "description": "늘리기 1단계 3.97km/30분의 VDOT(startVdot)다.",
+      "fr": [
+        "FR-007",
+        "FR-008"
+      ],
+      "inputEvents": [
+        {
+          "type": "vdot",
+          "distanceMeters": 3970,
+          "durationMs": 1800000,
+          "tolerance": 1e-06
+        },
+        {
+          "type": "durationForVdot",
+          "vdot": 22.945684817433,
+          "distanceMeters": 3970,
+          "tolerance": 0.01
+        }
+      ],
+      "expected": {
+        "results": [
+          22.945684817,
+          1800000.0
+        ]
+      }
+    },
+    {
+      "id": "vdot-4km-26min-to-10km",
+      "description": "4km/26분 측정의 VDOT와 같은 점수의 10km 예상 기록. 1초 올리면 68:23, ÷ 0.9를 1초 올리면 1단계 75:59다.",
+      "fr": [
+        "FR-008"
+      ],
+      "inputEvents": [
+        {
+          "type": "vdot",
+          "distanceMeters": 4000,
+          "durationMs": 1560000,
+          "tolerance": 1e-06
+        },
+        {
+          "type": "durationForVdot",
+          "vdot": 27.617540209538,
+          "distanceMeters": 10000,
+          "tolerance": 0.01
+        }
+      ],
+      "expected": {
+        "results": [
+          27.61754021,
+          4102827.2702
+        ]
+      }
+    }
+  ],
+  "worldRecordCases": [
+    {
+      "id": "world-record-standard-distances",
+      "description": "표준 거리 6종목은 research §17 기록이 그대로 한계다.",
+      "fr": [
+        "FR-010"
+      ],
+      "inputEvents": [
+        {
+          "type": "minRecordMs",
+          "distanceMeters": 1500,
+          "tolerance": 0
+        },
+        {
+          "type": "minRecordMs",
+          "distanceMeters": 3000,
+          "tolerance": 0
+        },
+        {
+          "type": "minRecordMs",
+          "distanceMeters": 5000,
+          "tolerance": 0
+        },
+        {
+          "type": "minRecordMs",
+          "distanceMeters": 10000,
+          "tolerance": 0
+        },
+        {
+          "type": "minRecordMs",
+          "distanceMeters": 21097.5,
+          "tolerance": 0
+        },
+        {
+          "type": "minRecordMs",
+          "distanceMeters": 42195,
+          "tolerance": 0
+        }
+      ],
+      "expected": {
+        "results": [
+          206000,
+          437550,
+          755360,
+          1571000,
+          3402000,
+          7235000
+        ]
+      }
+    },
+    {
+      "id": "world-record-between-standard-distances",
+      "description": "표준 거리 사이는 양옆 기록의 VDOT를 log(거리)로 선형 보간한 점수의 예상 기록이 한계다.",
+      "fr": [
+        "FR-010"
+      ],
+      "inputEvents": [
+        {
+          "type": "minRecordMs",
+          "distanceMeters": 7500,
+          "tolerance": 0.01
+        },
+        {
+          "type": "minRecordMs",
+          "distanceMeters": 15000,
+          "tolerance": 0.01
+        },
+        {
+          "type": "minRecordMs",
+          "distanceMeters": 30000,
+          "tolerance": 0.01
+        }
+      ],
+      "expected": {
+        "results": [
+          1162121.8694,
+          2386437.1946,
+          4990359.0814
+        ]
+      }
+    },
+    {
+      "id": "world-record-outside-standard-distances",
+      "description": "1500m 미만은 1500m 기록의 VDOT, 마라톤 초과는 마라톤 기록의 VDOT로 예상 기록을 낸다.",
+      "fr": [
+        "FR-010"
+      ],
+      "inputEvents": [
+        {
+          "type": "minRecordMs",
+          "distanceMeters": 100,
+          "tolerance": 0.01
+        },
+        {
+          "type": "minRecordMs",
+          "distanceMeters": 1000,
+          "tolerance": 0.01
+        },
+        {
+          "type": "minRecordMs",
+          "distanceMeters": 50000,
+          "tolerance": 0.01
+        }
+      ],
+      "expected": {
+        "results": [
+          12518.5288,
+          133296.7086,
+          8661701.5813
+        ]
+      }
+    },
+    {
+      "id": "world-record-max-distance-by-duration",
+      "description": "시간 고정의 목표 거리 한계는 한계 기록이 고정 시간과 같아지는 거리다.",
+      "fr": [
+        "FR-010"
+      ],
+      "inputEvents": [
+        {
+          "type": "maxDistanceMeters",
+          "durationMs": 180000,
+          "tolerance": 0.001
+        },
+        {
+          "type": "maxDistanceMeters",
+          "durationMs": 206000,
+          "tolerance": 0.001
+        },
+        {
+          "type": "maxDistanceMeters",
+          "durationMs": 1800000,
+          "tolerance": 0.001
+        },
+        {
+          "type": "maxDistanceMeters",
+          "durationMs": 7200000,
+          "tolerance": 0.001
+        }
+      ],
+      "expected": {
+        "results": [
+          1323.927575,
+          1500.0,
+          11413.09329,
+          42006.879396
+        ]
+      }
+    },
+    {
+      "id": "world-record-equal-limit-is-out-of-range",
+      "description": "한계와 같거나 더 빠른 목표 기록, 한계와 같거나 더 먼 목표 거리는 범위 밖이다. 성별 구분은 없다.",
+      "fr": [
+        "FR-010"
+      ],
+      "inputEvents": [
+        {
+          "type": "recordInRange",
+          "distanceMeters": 5000,
+          "recordMs": 755360
+        },
+        {
+          "type": "recordInRange",
+          "distanceMeters": 5000,
+          "recordMs": 755361
+        },
+        {
+          "type": "recordInRange",
+          "distanceMeters": 7500,
+          "recordMs": 1162121
+        },
+        {
+          "type": "recordInRange",
+          "distanceMeters": 7500,
+          "recordMs": 1162122
+        },
+        {
+          "type": "recordInRange",
+          "distanceMeters": 1000,
+          "recordMs": 133296
+        },
+        {
+          "type": "recordInRange",
+          "distanceMeters": 1000,
+          "recordMs": 133297
+        },
+        {
+          "type": "distanceInRange",
+          "durationMs": 206000,
+          "distanceMeters": 1500
+        },
+        {
+          "type": "distanceInRange",
+          "durationMs": 206000,
+          "distanceMeters": 1499.99
+        },
+        {
+          "type": "distanceInRange",
+          "durationMs": 1800000,
+          "distanceMeters": 11420
+        },
+        {
+          "type": "distanceInRange",
+          "durationMs": 1800000,
+          "distanceMeters": 11410
+        }
+      ],
+      "expected": {
+        "results": [
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true
+        ]
+      }
+    }
+  ],
+  "journeyLadderCases": [
+    {
+      "id": "journey-extend-30min-3970m-to-5km",
+      "description": "늘리기 30분 1단계 3.97km에서 최종 5km까지 VDOT 칸으로 나눈다. 30단계면 마지막 칸이 0.3점보다 작아 단계 수를 줄여 19단계, 첫 칸 약 0.59점이다.",
+      "fr": [
+        "FR-007",
+        "FR-010"
+      ],
+      "inputEvents": [
+        {
+          "type": "createJourney",
+          "kind": "EXTEND",
+          "axis": "DURATION",
+          "fixedDurationMs": 1800000,
           "targetDistanceMeters": null,
-          "firstStageNumber": 7,
-          "firstGoal": {
-            "axis": "DISTANCE",
-            "distanceMeters": 3100
+          "firstStageGoal": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 3970
           },
-          "firstPace": {
-            "fastSecPerKm": 405,
-            "slowSecPerKm": 435
+          "journeyGoal": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 5000
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 438,
+            "slowSecPerKm": 468
           }
         },
         {
           "type": "stepAt",
-          "stageNumber": 7
+          "stageNumber": 0
         },
         {
           "type": "stepAt",
-          "stageNumber": 37
+          "stageNumber": 1
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 2
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 18
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 19
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 20
         }
       ],
       "expected": {
-        "maxStageNumber": 36,
-        "steps": [
-          {
-            "stageNumber": 7,
-            "maintenanceGoal": {
-              "axis": "DISTANCE",
-              "distanceMeters": 3100
-            },
-            "challengeGoal": {
-              "axis": "DISTANCE",
-              "distanceMeters": 3400
-            },
-            "paceRange": {
-              "fastSecPerKm": 405,
-              "slowSecPerKm": 435
-            },
-            "isMaxStage": false
-          },
-          null
-        ]
-      },
-      "replacementInput": {
-        "originalProfile": {
+        "maxStageNumber": 19,
+        "firstGap": 0.5922969958888142,
+        "startVdot": 22.94568481743328,
+        "journeyGoal": {
           "axis": "DURATION",
-          "goal": {
-            "axis": "DURATION",
-            "durationMs": 3600000
-          }
+          "durationMs": 1800000,
+          "distanceMeters": 5000
         },
-        "profile": {
-          "axis": "DISTANCE",
-          "goal": {
-            "axis": "DISTANCE",
-            "distanceMeters": 9000
-          }
-        },
-        "currentStage": 6,
-        "runs": [
-          {
-            "movingMs": 1320000,
-            "distanceMeters": 3100,
-            "pace": 420
-          }
-        ]
-      }
-    },
-    {
-      "id": "replacement-record-matching-actual-before-estimate",
-      "description": "기록 줄이기로 바꾸면 새 목표 거리와 일치하는 실측 기록을 평균 페이스 예상 기록보다 우선한다.",
-      "fr": [
-        "FR-003",
-        "FR-008",
-        "FR-010",
-        "FR-033",
-        "FR-034"
-      ],
-      "inputEvents": [
-        {
-          "type": "createLadder",
-          "axis": "RECORD",
-          "targetDistanceMeters": 5000,
-          "firstStageNumber": 7,
-          "firstGoal": {
-            "axis": "RECORD",
-            "distanceMeters": 5000,
-            "targetTimeMs": 1740000
-          },
-          "firstPace": {
-            "fastSecPerKm": 405,
-            "slowSecPerKm": 435
-          }
-        },
-        {
-          "type": "stepAt",
-          "stageNumber": 7
-        },
-        {
-          "type": "stepAt",
-          "stageNumber": 37
-        }
-      ],
-      "expected": {
-        "maxStageNumber": 36,
         "steps": [
+          null,
           {
-            "stageNumber": 7,
-            "maintenanceGoal": {
-              "axis": "RECORD",
-              "distanceMeters": 5000,
-              "targetTimeMs": 1740000
-            },
-            "challengeGoal": {
-              "axis": "RECORD",
-              "distanceMeters": 5000,
-              "targetTimeMs": 1680000
-            },
-            "paceRange": {
-              "fastSecPerKm": 405,
-              "slowSecPerKm": 435
-            },
-            "isMaxStage": false
-          },
-          null
-        ]
-      },
-      "replacementInput": {
-        "originalProfile": {
-          "axis": "DURATION",
-          "goal": {
-            "axis": "DURATION",
-            "durationMs": 3600000
-          }
-        },
-        "profile": {
-          "axis": "RECORD",
-          "goal": null,
-          "targetDistanceMeters": 5000
-        },
-        "currentStage": 6,
-        "runs": [
-          {
-            "movingMs": 2400000,
-            "distanceMeters": 6000,
-            "pace": 420,
-            "actual": {
-              "distanceMeters": 5000,
-              "movingMs": 1740000
-            }
-          }
-        ]
-      }
-    },
-    {
-      "id": "replacement-record-other-distance-uses-average",
-      "description": "실측 기록의 거리가 새 목표 거리와 다르면 평균 페이스로 새 목표 거리의 기록을 계산한다.",
-      "fr": [
-        "FR-003",
-        "FR-008",
-        "FR-010",
-        "FR-033",
-        "FR-034"
-      ],
-      "inputEvents": [
-        {
-          "type": "createLadder",
-          "axis": "RECORD",
-          "targetDistanceMeters": 5000,
-          "firstStageNumber": 7,
-          "firstGoal": {
-            "axis": "RECORD",
-            "distanceMeters": 5000,
-            "targetTimeMs": 2100000
-          },
-          "firstPace": {
-            "fastSecPerKm": 405,
-            "slowSecPerKm": 435
-          }
-        },
-        {
-          "type": "stepAt",
-          "stageNumber": 7
-        },
-        {
-          "type": "stepAt",
-          "stageNumber": 37
-        }
-      ],
-      "expected": {
-        "maxStageNumber": 36,
-        "steps": [
-          {
-            "stageNumber": 7,
-            "maintenanceGoal": {
-              "axis": "RECORD",
-              "distanceMeters": 5000,
-              "targetTimeMs": 2100000
-            },
-            "challengeGoal": {
-              "axis": "RECORD",
-              "distanceMeters": 5000,
-              "targetTimeMs": 2040000
-            },
-            "paceRange": {
-              "fastSecPerKm": 405,
-              "slowSecPerKm": 435
-            },
-            "isMaxStage": false
-          },
-          null
-        ]
-      },
-      "replacementInput": {
-        "originalProfile": {
-          "axis": "DURATION",
-          "goal": {
-            "axis": "DURATION",
-            "durationMs": 3600000
-          }
-        },
-        "profile": {
-          "axis": "RECORD",
-          "goal": null,
-          "targetDistanceMeters": 5000
-        },
-        "currentStage": 6,
-        "runs": [
-          {
-            "movingMs": 1320000,
-            "distanceMeters": 3100,
-            "pace": 420,
-            "actual": {
-              "distanceMeters": 3000,
-              "movingMs": 1080000
-            }
-          }
-        ]
-      }
-    },
-    {
-      "id": "replacement-record-no-actual-uses-average",
-      "description": "목표 거리 실측 기록이 없으면 평균 페이스로 새 목표 거리의 기록을 계산한다.",
-      "fr": [
-        "FR-003",
-        "FR-008",
-        "FR-010",
-        "FR-033",
-        "FR-034"
-      ],
-      "inputEvents": [
-        {
-          "type": "createLadder",
-          "axis": "RECORD",
-          "targetDistanceMeters": 5000,
-          "firstStageNumber": 7,
-          "firstGoal": {
-            "axis": "RECORD",
-            "distanceMeters": 5000,
-            "targetTimeMs": 2100000
-          },
-          "firstPace": {
-            "fastSecPerKm": 405,
-            "slowSecPerKm": 435
-          }
-        },
-        {
-          "type": "stepAt",
-          "stageNumber": 7
-        },
-        {
-          "type": "stepAt",
-          "stageNumber": 37
-        }
-      ],
-      "expected": {
-        "maxStageNumber": 36,
-        "steps": [
-          {
-            "stageNumber": 7,
-            "maintenanceGoal": {
-              "axis": "RECORD",
-              "distanceMeters": 5000,
-              "targetTimeMs": 2100000
-            },
-            "challengeGoal": {
-              "axis": "RECORD",
-              "distanceMeters": 5000,
-              "targetTimeMs": 2040000
-            },
-            "paceRange": {
-              "fastSecPerKm": 405,
-              "slowSecPerKm": 435
-            },
-            "isMaxStage": false
-          },
-          null
-        ]
-      },
-      "replacementInput": {
-        "originalProfile": {
-          "axis": "DURATION",
-          "goal": {
-            "axis": "DURATION",
-            "durationMs": 3600000
-          }
-        },
-        "profile": {
-          "axis": "RECORD",
-          "goal": null,
-          "targetDistanceMeters": 5000
-        },
-        "currentStage": 6,
-        "runs": [
-          {
-            "movingMs": 1320000,
-            "distanceMeters": 3100,
-            "pace": 420
-          }
-        ]
-      }
-    },
-    {
-      "id": "replacement-duration-upper-clamp",
-      "description": "실제 이동 시간이 상한을 넘으면 새 첫 목표를 120분으로 자르고 다음 도전 목표는 비운다.",
-      "fr": [
-        "FR-003",
-        "FR-008",
-        "FR-010",
-        "FR-033",
-        "FR-034"
-      ],
-      "inputEvents": [
-        {
-          "type": "createLadder",
-          "axis": "DURATION",
-          "targetDistanceMeters": null,
-          "firstStageNumber": 7,
-          "firstGoal": {
-            "axis": "DURATION",
-            "durationMs": 7200000
-          },
-          "firstPace": {
-            "fastSecPerKm": 405,
-            "slowSecPerKm": 435
-          }
-        },
-        {
-          "type": "stepAt",
-          "stageNumber": 7
-        },
-        {
-          "type": "stepAt",
-          "stageNumber": 8
-        }
-      ],
-      "expected": {
-        "maxStageNumber": 7,
-        "steps": [
-          {
-            "stageNumber": 7,
+            "stageNumber": 1,
             "maintenanceGoal": {
               "axis": "DURATION",
-              "durationMs": 7200000
+              "durationMs": 1800000,
+              "distanceMeters": 3970
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 4040
+            },
+            "paceRange": {
+              "fastSecPerKm": 438,
+              "slowSecPerKm": 468
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 2,
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 4040
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 4120
+            },
+            "paceRange": {
+              "fastSecPerKm": 430.54455445544556,
+              "slowSecPerKm": 460.54455445544556
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 18,
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 4950
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 5000
+            },
+            "paceRange": {
+              "fastSecPerKm": 348.6363636363636,
+              "slowSecPerKm": 378.6363636363636
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 19,
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 5000
             },
             "challengeGoal": null,
             "paceRange": {
-              "fastSecPerKm": 405,
-              "slowSecPerKm": 435
+              "fastSecPerKm": 345.0,
+              "slowSecPerKm": 375.0
             },
             "isMaxStage": true
           },
           null
         ]
-      },
-      "replacementInput": {
-        "originalProfile": {
-          "axis": "DURATION",
-          "goal": {
-            "axis": "DURATION",
-            "durationMs": 3600000
-          }
-        },
-        "profile": {
-          "axis": "DURATION",
-          "goal": {
-            "axis": "DURATION",
-            "durationMs": 4200000
-          }
-        },
-        "currentStage": 6,
-        "runs": [
-          {
-            "movingMs": 8000000,
-            "distanceMeters": 15000,
-            "pace": 420
-          }
-        ]
       }
     },
     {
-      "id": "replacement-duration-lower-clamp",
-      "description": "실제 이동 시간이 하한보다 짧으면 새 첫 목표를 1분으로 맞춘다.",
+      "id": "journey-extend-30min-no-final-target",
+      "description": "최종 목표가 없으면 첫 칸 1.0점으로 30단계를 만든다. 2단계 4.10km, 3단계 4.22km이고 페이스 중심은 고정 시간 ÷ 목표 거리다.",
       "fr": [
-        "FR-003",
-        "FR-008",
-        "FR-010",
-        "FR-033",
-        "FR-034"
+        "FR-007"
       ],
       "inputEvents": [
         {
-          "type": "createLadder",
+          "type": "createJourney",
+          "kind": "EXTEND",
           "axis": "DURATION",
+          "fixedDurationMs": 1800000,
           "targetDistanceMeters": null,
-          "firstStageNumber": 7,
-          "firstGoal": {
+          "firstStageGoal": {
             "axis": "DURATION",
-            "durationMs": 60000
+            "durationMs": 1800000,
+            "distanceMeters": 3970
           },
-          "firstPace": {
-            "fastSecPerKm": 405,
-            "slowSecPerKm": 435
+          "journeyGoal": null,
+          "firstPaceRange": {
+            "fastSecPerKm": 438,
+            "slowSecPerKm": 468
           }
         },
         {
           "type": "stepAt",
-          "stageNumber": 7
+          "stageNumber": 1
         },
         {
           "type": "stepAt",
-          "stageNumber": 37
+          "stageNumber": 2
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 3
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 30
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 31
         }
       ],
       "expected": {
-        "maxStageNumber": 36,
+        "maxStageNumber": 30,
+        "firstGap": 1.0,
+        "startVdot": 22.94568481743328,
+        "journeyGoal": {
+          "axis": "DURATION",
+          "durationMs": 1800000,
+          "distanceMeters": 6260
+        },
         "steps": [
           {
-            "stageNumber": 7,
+            "stageNumber": 1,
             "maintenanceGoal": {
               "axis": "DURATION",
-              "durationMs": 60000
+              "durationMs": 1800000,
+              "distanceMeters": 3970
             },
             "challengeGoal": {
               "axis": "DURATION",
-              "durationMs": 180000
+              "durationMs": 1800000,
+              "distanceMeters": 4100
             },
             "paceRange": {
-              "fastSecPerKm": 405,
-              "slowSecPerKm": 435
+              "fastSecPerKm": 438,
+              "slowSecPerKm": 468
             },
             "isMaxStage": false
           },
-          null
-        ]
-      },
-      "replacementInput": {
-        "originalProfile": {
-          "axis": "DURATION",
-          "goal": {
-            "axis": "DURATION",
-            "durationMs": 3600000
-          }
-        },
-        "profile": {
-          "axis": "DURATION",
-          "goal": {
-            "axis": "DURATION",
-            "durationMs": 4200000
-          }
-        },
-        "currentStage": 6,
-        "runs": [
           {
-            "movingMs": 1000,
-            "distanceMeters": 10,
-            "pace": 420
-          }
-        ]
-      }
-    },
-    {
-      "id": "replacement-distance-upper-clamp",
-      "description": "실제 거리가 상한을 넘으면 새 첫 목표를 42.195km로 자르고 다음 도전 목표는 비운다.",
-      "fr": [
-        "FR-003",
-        "FR-008",
-        "FR-010",
-        "FR-033",
-        "FR-034"
-      ],
-      "inputEvents": [
-        {
-          "type": "createLadder",
-          "axis": "DISTANCE",
-          "targetDistanceMeters": null,
-          "firstStageNumber": 7,
-          "firstGoal": {
-            "axis": "DISTANCE",
-            "distanceMeters": 42195
-          },
-          "firstPace": {
-            "fastSecPerKm": 405,
-            "slowSecPerKm": 435
-          }
-        },
-        {
-          "type": "stepAt",
-          "stageNumber": 7
-        },
-        {
-          "type": "stepAt",
-          "stageNumber": 8
-        }
-      ],
-      "expected": {
-        "maxStageNumber": 7,
-        "steps": [
-          {
-            "stageNumber": 7,
+            "stageNumber": 2,
             "maintenanceGoal": {
-              "axis": "DISTANCE",
-              "distanceMeters": 42195
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 4100
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 4220
+            },
+            "paceRange": {
+              "fastSecPerKm": 424.0243902439025,
+              "slowSecPerKm": 454.0243902439025
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 3,
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 4220
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 4350
+            },
+            "paceRange": {
+              "fastSecPerKm": 411.5402843601896,
+              "slowSecPerKm": 441.5402843601896
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 30,
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 6260
             },
             "challengeGoal": null,
             "paceRange": {
-              "fastSecPerKm": 405,
-              "slowSecPerKm": 435
+              "fastSecPerKm": 272.5399361022364,
+              "slowSecPerKm": 302.5399361022364
             },
             "isMaxStage": true
           },
           null
         ]
-      },
-      "replacementInput": {
-        "originalProfile": {
-          "axis": "DURATION",
-          "goal": {
-            "axis": "DURATION",
-            "durationMs": 3600000
-          }
-        },
-        "profile": {
-          "axis": "DISTANCE",
-          "goal": null
-        },
-        "currentStage": 6,
-        "runs": [
-          {
-            "movingMs": 1320000,
-            "distanceMeters": 50000,
-            "pace": 420
-          }
-        ]
       }
     },
     {
-      "id": "replacement-distance-lower-clamp",
-      "description": "실제 거리가 하한보다 짧으면 새 첫 목표를 100m로 맞춘다.",
+      "id": "journey-reduce-10km-no-final-target",
+      "description": "줄이기 10km 1단계 75:59에서 최종 목표 없이 첫 칸 1.0점이면 2단계 73:31이다. 페이스 중심은 목표 기록 ÷ 고정 거리다.",
       "fr": [
-        "FR-003",
-        "FR-008",
-        "FR-010",
-        "FR-033",
-        "FR-034"
+        "FR-007"
       ],
       "inputEvents": [
         {
-          "type": "createLadder",
+          "type": "createJourney",
+          "kind": "REDUCE",
           "axis": "DISTANCE",
-          "targetDistanceMeters": null,
-          "firstStageNumber": 7,
-          "firstGoal": {
+          "fixedDurationMs": null,
+          "targetDistanceMeters": 10000,
+          "firstStageGoal": {
             "axis": "DISTANCE",
-            "distanceMeters": 100
+            "distanceMeters": 10000,
+            "targetTimeMs": 4559000
           },
-          "firstPace": {
-            "fastSecPerKm": 405,
-            "slowSecPerKm": 435
+          "journeyGoal": null,
+          "firstPaceRange": {
+            "fastSecPerKm": 441,
+            "slowSecPerKm": 471
           }
         },
         {
           "type": "stepAt",
-          "stageNumber": 7
+          "stageNumber": 1
         },
         {
           "type": "stepAt",
-          "stageNumber": 37
+          "stageNumber": 2
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 30
         }
       ],
       "expected": {
-        "maxStageNumber": 36,
+        "maxStageNumber": 30,
+        "firstGap": 1.0,
+        "startVdot": 24.30510656087542,
+        "journeyGoal": {
+          "axis": "DISTANCE",
+          "distanceMeters": 10000,
+          "targetTimeMs": 2865000
+        },
         "steps": [
           {
-            "stageNumber": 7,
+            "stageNumber": 1,
             "maintenanceGoal": {
               "axis": "DISTANCE",
-              "distanceMeters": 100
+              "distanceMeters": 10000,
+              "targetTimeMs": 4559000
             },
             "challengeGoal": {
               "axis": "DISTANCE",
-              "distanceMeters": 400
+              "distanceMeters": 10000,
+              "targetTimeMs": 4411000
             },
             "paceRange": {
-              "fastSecPerKm": 405,
-              "slowSecPerKm": 435
+              "fastSecPerKm": 441,
+              "slowSecPerKm": 471
             },
             "isMaxStage": false
           },
-          null
-        ]
-      },
-      "replacementInput": {
-        "originalProfile": {
-          "axis": "DURATION",
-          "goal": {
-            "axis": "DURATION",
-            "durationMs": 3600000
-          }
-        },
-        "profile": {
-          "axis": "DISTANCE",
-          "goal": null
-        },
-        "currentStage": 6,
-        "runs": [
           {
-            "movingMs": 1320000,
-            "distanceMeters": 10,
-            "pace": 420
-          }
-        ]
-      }
-    },
-    {
-      "id": "replacement-record-lower-clamp",
-      "description": "실측 기록이 하한보다 짧으면 목표 기록을 1초로 맞추고 다음 도전 목표는 비운다.",
-      "fr": [
-        "FR-003",
-        "FR-008",
-        "FR-010",
-        "FR-033",
-        "FR-034"
-      ],
-      "inputEvents": [
-        {
-          "type": "createLadder",
-          "axis": "RECORD",
-          "targetDistanceMeters": 5000,
-          "firstStageNumber": 7,
-          "firstGoal": {
-            "axis": "RECORD",
-            "distanceMeters": 5000,
-            "targetTimeMs": 1000
-          },
-          "firstPace": {
-            "fastSecPerKm": 405,
-            "slowSecPerKm": 435
-          }
-        },
-        {
-          "type": "stepAt",
-          "stageNumber": 7
-        },
-        {
-          "type": "stepAt",
-          "stageNumber": 8
-        }
-      ],
-      "expected": {
-        "maxStageNumber": 7,
-        "steps": [
-          {
-            "stageNumber": 7,
+            "stageNumber": 2,
             "maintenanceGoal": {
-              "axis": "RECORD",
-              "distanceMeters": 5000,
-              "targetTimeMs": 1000
+              "axis": "DISTANCE",
+              "distanceMeters": 10000,
+              "targetTimeMs": 4411000
+            },
+            "challengeGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 10000,
+              "targetTimeMs": 4277000
+            },
+            "paceRange": {
+              "fastSecPerKm": 426.1,
+              "slowSecPerKm": 456.1
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 30,
+            "maintenanceGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 10000,
+              "targetTimeMs": 2865000
             },
             "challengeGoal": null,
             "paceRange": {
-              "fastSecPerKm": 405,
-              "slowSecPerKm": 435
+              "fastSecPerKm": 271.5,
+              "slowSecPerKm": 301.5
             },
             "isMaxStage": true
-          },
-          null
-        ]
-      },
-      "replacementInput": {
-        "originalProfile": {
-          "axis": "DURATION",
-          "goal": {
-            "axis": "DURATION",
-            "durationMs": 3600000
-          }
-        },
-        "profile": {
-          "axis": "RECORD",
-          "goal": null,
-          "targetDistanceMeters": 5000
-        },
-        "currentStage": 6,
-        "runs": [
-          {
-            "movingMs": 1320000,
-            "distanceMeters": 5000,
-            "pace": 420,
-            "actual": {
-              "distanceMeters": 5000,
-              "movingMs": 1
-            }
           }
         ]
       }
     },
     {
-      "id": "replacement-failed-target-nine-replacement-starts-nine",
-      "description": "현재 8단계에서 9단계 도전에 실패한 뒤 재측정 사다리를 적용하면 새 사다리는 9단계에서 시작한다.",
+      "id": "journey-reduce-10km-to-68-23",
+      "description": "줄이기 10km 75:59에서 최종 68:23까지. 기록은 1초 올림이고 마지막 단계는 여정 목표 그대로다.",
       "fr": [
-        "FR-003",
-        "FR-008",
-        "FR-010",
-        "FR-033",
-        "FR-034"
+        "FR-007"
       ],
       "inputEvents": [
         {
-          "type": "createLadder",
-          "axis": "DURATION",
-          "targetDistanceMeters": null,
-          "firstStageNumber": 9,
-          "firstGoal": {
-            "axis": "DURATION",
-            "durationMs": 1110000
+          "type": "createJourney",
+          "kind": "REDUCE",
+          "axis": "DISTANCE",
+          "fixedDurationMs": null,
+          "targetDistanceMeters": 10000,
+          "firstStageGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 10000,
+            "targetTimeMs": 4559000
           },
-          "firstPace": {
-            "fastSecPerKm": 401,
-            "slowSecPerKm": 431
+          "journeyGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 10000,
+            "targetTimeMs": 4103000
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 441,
+            "slowSecPerKm": 471
+          }
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 1
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 2
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 9
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 10
+        }
+      ],
+      "expected": {
+        "maxStageNumber": 10,
+        "firstGap": 0.4260451516695346,
+        "startVdot": 24.30510656087542,
+        "journeyGoal": {
+          "axis": "DISTANCE",
+          "distanceMeters": 10000,
+          "targetTimeMs": 4103000
+        },
+        "steps": [
+          {
+            "stageNumber": 1,
+            "maintenanceGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 10000,
+              "targetTimeMs": 4559000
+            },
+            "challengeGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 10000,
+              "targetTimeMs": 4495000
+            },
+            "paceRange": {
+              "fastSecPerKm": 441,
+              "slowSecPerKm": 471
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 2,
+            "maintenanceGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 10000,
+              "targetTimeMs": 4495000
+            },
+            "challengeGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 10000,
+              "targetTimeMs": 4435000
+            },
+            "paceRange": {
+              "fastSecPerKm": 434.5,
+              "slowSecPerKm": 464.5
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 9,
+            "maintenanceGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 10000,
+              "targetTimeMs": 4143000
+            },
+            "challengeGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 10000,
+              "targetTimeMs": 4103000
+            },
+            "paceRange": {
+              "fastSecPerKm": 399.3,
+              "slowSecPerKm": 429.3
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 10,
+            "maintenanceGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 10000,
+              "targetTimeMs": 4103000
+            },
+            "challengeGoal": null,
+            "paceRange": {
+              "fastSecPerKm": 395.3,
+              "slowSecPerKm": 425.3
+            },
+            "isMaxStage": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "journey-reduce-final-target-kept-exact",
+      "description": "1초 단위가 아닌 최종 목표 기록도 마지막 단계에서는 그대로 쓴다.",
+      "fr": [
+        "FR-007"
+      ],
+      "inputEvents": [
+        {
+          "type": "createJourney",
+          "kind": "REDUCE",
+          "axis": "DISTANCE",
+          "fixedDurationMs": null,
+          "targetDistanceMeters": 10000,
+          "firstStageGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 10000,
+            "targetTimeMs": 4559000
+          },
+          "journeyGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 10000,
+            "targetTimeMs": 4102500
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 441,
+            "slowSecPerKm": 471
           }
         },
         {
@@ -6466,66 +6236,3369 @@
         },
         {
           "type": "stepAt",
-          "stageNumber": 39
+          "stageNumber": 10
         }
       ],
       "expected": {
-        "maxStageNumber": 38,
+        "maxStageNumber": 10,
+        "firstGap": 0.4265659405978759,
+        "startVdot": 24.30510656087542,
+        "journeyGoal": {
+          "axis": "DISTANCE",
+          "distanceMeters": 10000,
+          "targetTimeMs": 4102500
+        },
         "steps": [
           {
             "stageNumber": 9,
             "maintenanceGoal": {
-              "axis": "DURATION",
-              "durationMs": 1110000
+              "axis": "DISTANCE",
+              "distanceMeters": 10000,
+              "targetTimeMs": 4142000
             },
             "challengeGoal": {
-              "axis": "DURATION",
-              "durationMs": 1230000
+              "axis": "DISTANCE",
+              "distanceMeters": 10000,
+              "targetTimeMs": 4102500
             },
             "paceRange": {
-              "fastSecPerKm": 401,
-              "slowSecPerKm": 431
+              "fastSecPerKm": 399.2,
+              "slowSecPerKm": 429.2
             },
             "isMaxStage": false
           },
+          {
+            "stageNumber": 10,
+            "maintenanceGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 10000,
+              "targetTimeMs": 4102500
+            },
+            "challengeGoal": null,
+            "paceRange": {
+              "fastSecPerKm": 395.25,
+              "slowSecPerKm": 425.25
+            },
+            "isMaxStage": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "journey-hold-9-to-30-minutes",
+      "description": "버티기 9분 → 30분은 30단계, 첫 칸 약 6.9%, 2단계 9분 37초(1초 내림)다. 페이스는 1단계 범위를 그대로 쓴다.",
+      "fr": [
+        "FR-007",
+        "FR-036"
+      ],
+      "inputEvents": [
+        {
+          "type": "createJourney",
+          "kind": "HOLD",
+          "axis": "DURATION",
+          "fixedDurationMs": 1800000,
+          "targetDistanceMeters": null,
+          "firstStageGoal": {
+            "axis": "DURATION",
+            "durationMs": 540000
+          },
+          "journeyGoal": {
+            "axis": "DURATION",
+            "durationMs": 1800000
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 600,
+            "slowSecPerKm": 630
+          }
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 1
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 2
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 3
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 30
+        }
+      ],
+      "expected": {
+        "maxStageNumber": 30,
+        "firstGap": 0.06868627544908179,
+        "startVdot": null,
+        "journeyGoal": {
+          "axis": "DURATION",
+          "durationMs": 1800000
+        },
+        "steps": [
+          {
+            "stageNumber": 1,
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 540000
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 577000
+            },
+            "paceRange": {
+              "fastSecPerKm": 600,
+              "slowSecPerKm": 630
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 2,
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 577000
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 615000
+            },
+            "paceRange": {
+              "fastSecPerKm": 600,
+              "slowSecPerKm": 630
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 3,
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 615000
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 654000
+            },
+            "paceRange": {
+              "fastSecPerKm": 600,
+              "slowSecPerKm": 630
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 30,
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000
+            },
+            "challengeGoal": null,
+            "paceRange": {
+              "fastSecPerKm": 600,
+              "slowSecPerKm": 630
+            },
+            "isMaxStage": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "journey-hold-2-42-follows-15-second-floor",
+      "description": "버티기 2분 42초 → 10분은 비율로 정한 칸이 15초보다 작아 15초 하한을 따른다.",
+      "fr": [
+        "FR-007",
+        "FR-036"
+      ],
+      "inputEvents": [
+        {
+          "type": "createJourney",
+          "kind": "HOLD",
+          "axis": "DURATION",
+          "fixedDurationMs": 1800000,
+          "targetDistanceMeters": null,
+          "firstStageGoal": {
+            "axis": "DURATION",
+            "durationMs": 162000
+          },
+          "journeyGoal": {
+            "axis": "DURATION",
+            "durationMs": 600000
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 600,
+            "slowSecPerKm": 630
+          }
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 1
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 2
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 3
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 4
+        }
+      ],
+      "expected": {
+        "maxStageNumber": 30,
+        "firstGap": 0.0699201701190513,
+        "startVdot": null,
+        "journeyGoal": {
+          "axis": "DURATION",
+          "durationMs": 600000
+        },
+        "steps": [
+          {
+            "stageNumber": 1,
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 162000
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 177000
+            },
+            "paceRange": {
+              "fastSecPerKm": 600,
+              "slowSecPerKm": 630
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 2,
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 177000
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 192000
+            },
+            "paceRange": {
+              "fastSecPerKm": 600,
+              "slowSecPerKm": 630
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 3,
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 192000
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 207000
+            },
+            "paceRange": {
+              "fastSecPerKm": 600,
+              "slowSecPerKm": 630
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 4,
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 207000
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 222000
+            },
+            "paceRange": {
+              "fastSecPerKm": 600,
+              "slowSecPerKm": 630
+            },
+            "isMaxStage": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "journey-hold-20-to-22-minutes-fewer-stages",
+      "description": "버티기 20분 → 22분은 30단계면 칸이 하한(1%·15초)에 걸려 단계 수를 8단계로 줄여 다시 푼다.",
+      "fr": [
+        "FR-007"
+      ],
+      "inputEvents": [
+        {
+          "type": "createJourney",
+          "kind": "HOLD",
+          "axis": "DURATION",
+          "fixedDurationMs": 1800000,
+          "targetDistanceMeters": null,
+          "firstStageGoal": {
+            "axis": "DURATION",
+            "durationMs": 1200000
+          },
+          "journeyGoal": {
+            "axis": "DURATION",
+            "durationMs": 1320000
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 600,
+            "slowSecPerKm": 630
+          }
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 1
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 2
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 3
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 4
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 5
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 6
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 7
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 8
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 9
+        }
+      ],
+      "expected": {
+        "maxStageNumber": 8,
+        "firstGap": 0.015315445430618732,
+        "startVdot": null,
+        "journeyGoal": {
+          "axis": "DURATION",
+          "durationMs": 1320000
+        },
+        "steps": [
+          {
+            "stageNumber": 1,
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1200000
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1218000
+            },
+            "paceRange": {
+              "fastSecPerKm": 600,
+              "slowSecPerKm": 630
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 2,
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1218000
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1236000
+            },
+            "paceRange": {
+              "fastSecPerKm": 600,
+              "slowSecPerKm": 630
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 3,
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1236000
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1253000
+            },
+            "paceRange": {
+              "fastSecPerKm": 600,
+              "slowSecPerKm": 630
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 4,
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1253000
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1271000
+            },
+            "paceRange": {
+              "fastSecPerKm": 600,
+              "slowSecPerKm": 630
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 5,
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1271000
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1287000
+            },
+            "paceRange": {
+              "fastSecPerKm": 600,
+              "slowSecPerKm": 630
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 6,
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1287000
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1304000
+            },
+            "paceRange": {
+              "fastSecPerKm": 600,
+              "slowSecPerKm": 630
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 7,
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1304000
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1320000
+            },
+            "paceRange": {
+              "fastSecPerKm": 600,
+              "slowSecPerKm": 630
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 8,
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1320000
+            },
+            "challengeGoal": null,
+            "paceRange": {
+              "fastSecPerKm": 600,
+              "slowSecPerKm": 630
+            },
+            "isMaxStage": true
+          },
           null
         ]
-      },
-      "replacementInput": {
-        "originalProfile": {
-          "axis": "DURATION",
-          "goal": {
-            "axis": "DURATION",
-            "durationMs": 3600000
-          }
-        },
-        "profile": {
-          "axis": "DURATION",
-          "goal": {
-            "axis": "DURATION",
-            "durationMs": 3600000
-          }
-        },
-        "currentStage": 8,
-        "runs": [
-          {
-            "movingMs": 1320000,
-            "distanceMeters": 3100,
-            "pace": 420,
-            "status": "FAILED",
-            "currentStage": 8
-          }
-        ],
-        "reservation": {
-          "firstGoal": {
-            "axis": "DURATION",
-            "durationMs": 1110000
+      }
+    },
+    {
+      "id": "journey-hold-distance-900m-to-3km",
+      "description": "거리 버티기 900m → 3km는 10m 내림과 30m 하한을 쓴다.",
+      "fr": [
+        "FR-007",
+        "FR-036"
+      ],
+      "inputEvents": [
+        {
+          "type": "createJourney",
+          "kind": "HOLD",
+          "axis": "DISTANCE",
+          "fixedDurationMs": null,
+          "targetDistanceMeters": 3000,
+          "firstStageGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 900
           },
-          "pace": {
-            "fastSecPerKm": 401,
-            "slowSecPerKm": 431
+          "journeyGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 3000
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 600,
+            "slowSecPerKm": 630
+          }
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 1
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 2
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 3
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 30
+        }
+      ],
+      "expected": {
+        "maxStageNumber": 30,
+        "firstGap": 0.06868627544908176,
+        "startVdot": null,
+        "journeyGoal": {
+          "axis": "DISTANCE",
+          "distanceMeters": 3000
+        },
+        "steps": [
+          {
+            "stageNumber": 1,
+            "maintenanceGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 900
+            },
+            "challengeGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 960
+            },
+            "paceRange": {
+              "fastSecPerKm": 600,
+              "slowSecPerKm": 630
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 2,
+            "maintenanceGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 960
+            },
+            "challengeGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 1020
+            },
+            "paceRange": {
+              "fastSecPerKm": 600,
+              "slowSecPerKm": 630
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 3,
+            "maintenanceGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 1020
+            },
+            "challengeGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 1090
+            },
+            "paceRange": {
+              "fastSecPerKm": 600,
+              "slowSecPerKm": 630
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 30,
+            "maintenanceGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 3000
+            },
+            "challengeGoal": null,
+            "paceRange": {
+              "fastSecPerKm": 600,
+              "slowSecPerKm": 630
+            },
+            "isMaxStage": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "journey-extend-120min-ends-at-world-record",
+      "description": "120분 고정에서 최종 목표 없이 늘리면 세계 기록 기준 거리(42006.9m 미만, 10m 단위 42000m)에 먼저 닿아 그 단계에서 끝난다.",
+      "fr": [
+        "FR-007",
+        "FR-010"
+      ],
+      "inputEvents": [
+        {
+          "type": "createJourney",
+          "kind": "EXTEND",
+          "axis": "DURATION",
+          "fixedDurationMs": 7200000,
+          "targetDistanceMeters": null,
+          "firstStageGoal": {
+            "axis": "DURATION",
+            "durationMs": 7200000,
+            "distanceMeters": 40000
+          },
+          "journeyGoal": null,
+          "firstPaceRange": {
+            "fastSecPerKm": 165,
+            "slowSecPerKm": 195
+          }
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 1
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 2
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 3
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 4
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 5
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 6
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 7
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 8
+        }
+      ],
+      "expected": {
+        "maxStageNumber": 7,
+        "firstGap": 1.0,
+        "startVdot": 80.52040639698555,
+        "journeyGoal": {
+          "axis": "DURATION",
+          "durationMs": 7200000,
+          "distanceMeters": 42000
+        },
+        "steps": [
+          {
+            "stageNumber": 1,
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 7200000,
+              "distanceMeters": 40000
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 7200000,
+              "distanceMeters": 40400
+            },
+            "paceRange": {
+              "fastSecPerKm": 165,
+              "slowSecPerKm": 195
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 2,
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 7200000,
+              "distanceMeters": 40400
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 7200000,
+              "distanceMeters": 40780
+            },
+            "paceRange": {
+              "fastSecPerKm": 163.21782178217822,
+              "slowSecPerKm": 193.21782178217822
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 3,
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 7200000,
+              "distanceMeters": 40780
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 7200000,
+              "distanceMeters": 41150
+            },
+            "paceRange": {
+              "fastSecPerKm": 161.55713585090731,
+              "slowSecPerKm": 191.55713585090731
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 4,
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 7200000,
+              "distanceMeters": 41150
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 7200000,
+              "distanceMeters": 41500
+            },
+            "paceRange": {
+              "fastSecPerKm": 159.9696233292831,
+              "slowSecPerKm": 189.9696233292831
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 5,
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 7200000,
+              "distanceMeters": 41500
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 7200000,
+              "distanceMeters": 41840
+            },
+            "paceRange": {
+              "fastSecPerKm": 158.49397590361446,
+              "slowSecPerKm": 188.49397590361446
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 6,
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 7200000,
+              "distanceMeters": 41840
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 7200000,
+              "distanceMeters": 42000
+            },
+            "paceRange": {
+              "fastSecPerKm": 157.08413001912044,
+              "slowSecPerKm": 187.08413001912044
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 7,
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 7200000,
+              "distanceMeters": 42000
+            },
+            "challengeGoal": null,
+            "paceRange": {
+              "fastSecPerKm": 156.42857142857142,
+              "slowSecPerKm": 186.42857142857142
+            },
+            "isMaxStage": true
+          },
+          null
+        ]
+      }
+    },
+    {
+      "id": "journey-extend-30min-ends-at-world-record",
+      "description": "30분 고정 11km에서 늘리면 세계 기록 기준 거리 11413.1m 미만인 11410m에서 끝난다.",
+      "fr": [
+        "FR-007",
+        "FR-010"
+      ],
+      "inputEvents": [
+        {
+          "type": "createJourney",
+          "kind": "EXTEND",
+          "axis": "DURATION",
+          "fixedDurationMs": 1800000,
+          "targetDistanceMeters": null,
+          "firstStageGoal": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 11000
+          },
+          "journeyGoal": null,
+          "firstPaceRange": {
+            "fastSecPerKm": 149,
+            "slowSecPerKm": 179
+          }
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 1
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 2
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 3
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 4
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 5
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 6
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 7
+        }
+      ],
+      "expected": {
+        "maxStageNumber": 6,
+        "firstGap": 1.0,
+        "startVdot": 81.94417145510141,
+        "journeyGoal": {
+          "axis": "DURATION",
+          "durationMs": 1800000,
+          "distanceMeters": 11410
+        },
+        "steps": [
+          {
+            "stageNumber": 1,
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 11000
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 11100
+            },
+            "paceRange": {
+              "fastSecPerKm": 149,
+              "slowSecPerKm": 179
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 2,
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 11100
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 11210
+            },
+            "paceRange": {
+              "fastSecPerKm": 147.16216216216216,
+              "slowSecPerKm": 177.16216216216216
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 3,
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 11210
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 11310
+            },
+            "paceRange": {
+              "fastSecPerKm": 145.5709188224799,
+              "slowSecPerKm": 175.5709188224799
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 4,
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 11310
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 11400
+            },
+            "paceRange": {
+              "fastSecPerKm": 144.15119363395226,
+              "slowSecPerKm": 174.15119363395226
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 5,
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 11400
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 11410
+            },
+            "paceRange": {
+              "fastSecPerKm": 142.89473684210526,
+              "slowSecPerKm": 172.89473684210526
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 6,
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 11410
+            },
+            "challengeGoal": null,
+            "paceRange": {
+              "fastSecPerKm": 142.75635407537249,
+              "slowSecPerKm": 172.75635407537249
+            },
+            "isMaxStage": true
+          },
+          null
+        ]
+      }
+    },
+    {
+      "id": "journey-reduce-5km-ends-at-world-record",
+      "description": "5km 13:30에서 줄이면 세계 기록 12:35.36보다 느린 12:36에서 끝난다. 한계와 같은 기록은 쓰지 않는다.",
+      "fr": [
+        "FR-007",
+        "FR-010"
+      ],
+      "inputEvents": [
+        {
+          "type": "createJourney",
+          "kind": "REDUCE",
+          "axis": "DISTANCE",
+          "fixedDurationMs": null,
+          "targetDistanceMeters": 5000,
+          "firstStageGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000,
+            "targetTimeMs": 810000
+          },
+          "journeyGoal": null,
+          "firstPaceRange": {
+            "fastSecPerKm": 147,
+            "slowSecPerKm": 177
+          }
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 1
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 2
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 3
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 4
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 5
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 6
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 7
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 8
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 9
+        },
+        {
+          "type": "stepAt",
+          "stageNumber": 10
+        }
+      ],
+      "expected": {
+        "maxStageNumber": 9,
+        "firstGap": 1.0,
+        "startVdot": 78.62931064043414,
+        "journeyGoal": {
+          "axis": "DISTANCE",
+          "distanceMeters": 5000,
+          "targetTimeMs": 756000
+        },
+        "steps": [
+          {
+            "stageNumber": 1,
+            "maintenanceGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 5000,
+              "targetTimeMs": 810000
+            },
+            "challengeGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 5000,
+              "targetTimeMs": 802000
+            },
+            "paceRange": {
+              "fastSecPerKm": 147,
+              "slowSecPerKm": 177
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 2,
+            "maintenanceGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 5000,
+              "targetTimeMs": 802000
+            },
+            "challengeGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 5000,
+              "targetTimeMs": 793000
+            },
+            "paceRange": {
+              "fastSecPerKm": 145.4,
+              "slowSecPerKm": 175.4
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 3,
+            "maintenanceGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 5000,
+              "targetTimeMs": 793000
+            },
+            "challengeGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 5000,
+              "targetTimeMs": 786000
+            },
+            "paceRange": {
+              "fastSecPerKm": 143.6,
+              "slowSecPerKm": 173.6
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 4,
+            "maintenanceGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 5000,
+              "targetTimeMs": 786000
+            },
+            "challengeGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 5000,
+              "targetTimeMs": 778000
+            },
+            "paceRange": {
+              "fastSecPerKm": 142.2,
+              "slowSecPerKm": 172.2
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 5,
+            "maintenanceGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 5000,
+              "targetTimeMs": 778000
+            },
+            "challengeGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 5000,
+              "targetTimeMs": 771000
+            },
+            "paceRange": {
+              "fastSecPerKm": 140.6,
+              "slowSecPerKm": 170.6
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 6,
+            "maintenanceGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 5000,
+              "targetTimeMs": 771000
+            },
+            "challengeGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 5000,
+              "targetTimeMs": 765000
+            },
+            "paceRange": {
+              "fastSecPerKm": 139.2,
+              "slowSecPerKm": 169.2
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 7,
+            "maintenanceGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 5000,
+              "targetTimeMs": 765000
+            },
+            "challengeGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 5000,
+              "targetTimeMs": 759000
+            },
+            "paceRange": {
+              "fastSecPerKm": 138.0,
+              "slowSecPerKm": 168.0
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 8,
+            "maintenanceGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 5000,
+              "targetTimeMs": 759000
+            },
+            "challengeGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 5000,
+              "targetTimeMs": 756000
+            },
+            "paceRange": {
+              "fastSecPerKm": 136.8,
+              "slowSecPerKm": 166.8
+            },
+            "isMaxStage": false
+          },
+          {
+            "stageNumber": 9,
+            "maintenanceGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 5000,
+              "targetTimeMs": 756000
+            },
+            "challengeGoal": null,
+            "paceRange": {
+              "fastSecPerKm": 136.2,
+              "slowSecPerKm": 166.2
+            },
+            "isMaxStage": true
+          },
+          null
+        ]
+      }
+    },
+    {
+      "id": "journey-hold-unreachable-needs-intermediate-goal",
+      "description": "버티기 2분 42초 → 30분은 첫 칸 10%로도 30단계 안에 닿지 않아 중간 목표가 필요하다.",
+      "fr": [
+        "FR-007",
+        "FR-010"
+      ],
+      "inputEvents": [
+        {
+          "type": "createJourney",
+          "kind": "HOLD",
+          "axis": "DURATION",
+          "fixedDurationMs": 1800000,
+          "targetDistanceMeters": null,
+          "firstStageGoal": {
+            "axis": "DURATION",
+            "durationMs": 162000
+          },
+          "journeyGoal": {
+            "axis": "DURATION",
+            "durationMs": 1800000
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 600,
+            "slowSecPerKm": 630
           }
         }
+      ],
+      "expected": {
+        "rejected": "INTERMEDIATE_GOAL_REQUIRED"
+      }
+    },
+    {
+      "id": "journey-extend-unreachable-needs-intermediate-goal",
+      "description": "늘리기 30분 3.97km → 9km는 첫 칸 1.0점으로도 30단계 안에 닿지 않아 중간 목표가 필요하다.",
+      "fr": [
+        "FR-007",
+        "FR-010"
+      ],
+      "inputEvents": [
+        {
+          "type": "createJourney",
+          "kind": "EXTEND",
+          "axis": "DURATION",
+          "fixedDurationMs": 1800000,
+          "targetDistanceMeters": null,
+          "firstStageGoal": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 3970
+          },
+          "journeyGoal": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 9000
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 438,
+            "slowSecPerKm": 468
+          }
+        }
+      ],
+      "expected": {
+        "rejected": "INTERMEDIATE_GOAL_REQUIRED"
+      }
+    }
+  ],
+  "journeyRuleCases": [
+    {
+      "id": "journey-rule-first-extend-3km-20min-30min-to-5km",
+      "description": "3km/20분 측정, 30분 고정, 최종 5km. 30분 예상 4414.97m × 0.9를 10m 내림해 늘리기 1단계 3.97km, 19단계다(research §13의 4.42km·17단계는 오기).",
+      "fr": [
+        "FR-007",
+        "FR-008"
+      ],
+      "inputEvents": [
+        {
+          "type": "firstJourney",
+          "measurement": {
+            "configuration": "COMFORTABLE",
+            "distanceMeters": 3000,
+            "sustainedMs": 1200000
+          },
+          "target": {
+            "axis": "DURATION",
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 5000
+            },
+            "targetDistanceMeters": null
+          },
+          "longestContinuous": null
+        }
+      ],
+      "expected": {
+        "result": {
+          "kind": "EXTEND",
+          "holdReason": null,
+          "firstStageGoal": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 3970.0
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 438.4005037783375,
+            "slowSecPerKm": 468.4005037783375
+          },
+          "journeyGoal": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 5000.0
+          },
+          "maxStageNumber": 19,
+          "startVdot": 22.94568481743328,
+          "firstGap": 0.5922969958888142,
+          "intermediateGoal": false,
+          "reachableGoal": null,
+          "intermediateOptions": [],
+          "defaultIntermediate": null,
+          "recommendedFinalTarget": null
+        }
+      }
+    },
+    {
+      "id": "journey-rule-first-extend-no-final-target",
+      "description": "최종 목표가 비면 첫 칸 1.0점으로 30단계를 만들고 VDOT 예상 거리 4.41km를 추천 최종 목표로 준다.",
+      "fr": [
+        "FR-008",
+        "FR-035"
+      ],
+      "inputEvents": [
+        {
+          "type": "firstJourney",
+          "measurement": {
+            "configuration": "COMFORTABLE",
+            "distanceMeters": 3000,
+            "sustainedMs": 1200000
+          },
+          "target": {
+            "axis": "DURATION",
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 1800000
+            },
+            "targetDistanceMeters": null
+          },
+          "longestContinuous": null
+        }
+      ],
+      "expected": {
+        "result": {
+          "kind": "EXTEND",
+          "holdReason": null,
+          "firstStageGoal": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 3970.0
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 438.4005037783375,
+            "slowSecPerKm": 468.4005037783375
+          },
+          "journeyGoal": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 6260.0
+          },
+          "maxStageNumber": 30,
+          "startVdot": 22.94568481743328,
+          "firstGap": 1.0,
+          "intermediateGoal": false,
+          "reachableGoal": null,
+          "intermediateOptions": [],
+          "defaultIntermediate": null,
+          "recommendedFinalTarget": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 4410.0
+          }
+        }
+      }
+    },
+    {
+      "id": "journey-rule-first-reduce-4km-26min-10km",
+      "description": "4km/26분 측정, 10km 고정. 예상 68:23 ÷ 0.9를 1초 올림해 줄이기 1단계 75:59, 추천 목표 기록은 68:23이다.",
+      "fr": [
+        "FR-008",
+        "FR-035"
+      ],
+      "inputEvents": [
+        {
+          "type": "firstJourney",
+          "measurement": {
+            "configuration": "COMFORTABLE",
+            "distanceMeters": 4000,
+            "sustainedMs": 1560000
+          },
+          "target": {
+            "axis": "DISTANCE",
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 10000
+            },
+            "targetDistanceMeters": null
+          },
+          "longestContinuous": null
+        }
+      ],
+      "expected": {
+        "result": {
+          "kind": "REDUCE",
+          "holdReason": null,
+          "firstStageGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 10000.0,
+            "targetTimeMs": 4559000
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 440.9,
+            "slowSecPerKm": 470.9
+          },
+          "journeyGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 10000.0,
+            "targetTimeMs": 2865000
+          },
+          "maxStageNumber": 30,
+          "startVdot": 24.30510656087542,
+          "firstGap": 1.0,
+          "intermediateGoal": false,
+          "reachableGoal": null,
+          "intermediateOptions": [],
+          "defaultIntermediate": null,
+          "recommendedFinalTarget": {
+            "axis": "DISTANCE",
+            "distanceMeters": 10000.0,
+            "targetTimeMs": 4103000
+          }
+        }
+      }
+    },
+    {
+      "id": "journey-rule-first-hold-walking-pace",
+      "description": "1.1km/10분 측정, 30분 고정. 늘리기 1단계 페이스가 1km당 8분 30초보다 느려 버티기 9분 → 30분(30단계)이다.",
+      "fr": [
+        "FR-008",
+        "FR-036"
+      ],
+      "inputEvents": [
+        {
+          "type": "firstJourney",
+          "measurement": {
+            "configuration": "COMFORTABLE",
+            "distanceMeters": 1100,
+            "sustainedMs": 600000
+          },
+          "target": {
+            "axis": "DURATION",
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 1800000
+            },
+            "targetDistanceMeters": null
+          },
+          "longestContinuous": null
+        }
+      ],
+      "expected": {
+        "result": {
+          "kind": "HOLD",
+          "holdReason": "WALKING_PACE",
+          "firstStageGoal": {
+            "axis": "DURATION",
+            "durationMs": 540000
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 530.4545454545455,
+            "slowSecPerKm": 560.4545454545455
+          },
+          "journeyGoal": {
+            "axis": "DURATION",
+            "durationMs": 1800000
+          },
+          "maxStageNumber": 30,
+          "startVdot": null,
+          "firstGap": 0.06868627544908179,
+          "intermediateGoal": false,
+          "reachableGoal": null,
+          "intermediateOptions": [],
+          "defaultIntermediate": null,
+          "recommendedFinalTarget": null
+        }
+      }
+    },
+    {
+      "id": "journey-rule-first-walk-run-intermediate",
+      "description": "처음 달려요 최장 연속 3분, 30분 고정. 버티기 1단계 2분 42초이고 30단계로 15분 18초까지만 닿아 이정표 5분·10분이 중간 목표 후보, 기본 선택은 10분이다.",
+      "fr": [
+        "FR-010",
+        "FR-036"
+      ],
+      "inputEvents": [
+        {
+          "type": "firstJourney",
+          "measurement": {
+            "configuration": "WALK_RUN",
+            "distanceMeters": 800,
+            "sustainedMs": 600000
+          },
+          "target": {
+            "axis": "DURATION",
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 1800000
+            },
+            "targetDistanceMeters": null
+          },
+          "longestContinuous": {
+            "durationMs": 180000,
+            "distanceMeters": 450
+          }
+        }
+      ],
+      "expected": {
+        "result": {
+          "kind": "HOLD",
+          "holdReason": "WALK_RUN",
+          "firstStageGoal": {
+            "axis": "DURATION",
+            "durationMs": 162000
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 385.0,
+            "slowSecPerKm": 415.0
+          },
+          "journeyGoal": {
+            "axis": "DURATION",
+            "durationMs": 600000
+          },
+          "maxStageNumber": 30,
+          "startVdot": null,
+          "firstGap": 0.0699201701190513,
+          "intermediateGoal": true,
+          "reachableGoal": {
+            "axis": "DURATION",
+            "durationMs": 918000
+          },
+          "intermediateOptions": [
+            {
+              "axis": "DURATION",
+              "durationMs": 300000
+            },
+            {
+              "axis": "DURATION",
+              "durationMs": 600000
+            }
+          ],
+          "defaultIntermediate": {
+            "axis": "DURATION",
+            "durationMs": 600000
+          },
+          "recommendedFinalTarget": null
+        }
+      }
+    },
+    {
+      "id": "journey-rule-first-extend-unreachable-intermediate",
+      "description": "3km/20분 측정, 30분 고정, 최종 9km. 30단계로 6.26km까지만 닿아 닿을 수 있는 최대값과 한두 칸 작은 값(6.18·6.22·6.26km)을 후보로 준다.",
+      "fr": [
+        "FR-007",
+        "FR-010"
+      ],
+      "inputEvents": [
+        {
+          "type": "firstJourney",
+          "measurement": {
+            "configuration": "COMFORTABLE",
+            "distanceMeters": 3000,
+            "sustainedMs": 1200000
+          },
+          "target": {
+            "axis": "DURATION",
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 9000
+            },
+            "targetDistanceMeters": null
+          },
+          "longestContinuous": null
+        }
+      ],
+      "expected": {
+        "result": {
+          "kind": "EXTEND",
+          "holdReason": null,
+          "firstStageGoal": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 3970.0
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 438.4005037783375,
+            "slowSecPerKm": 468.4005037783375
+          },
+          "journeyGoal": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 6260.0
+          },
+          "maxStageNumber": 30,
+          "startVdot": 22.94568481743328,
+          "firstGap": 0.9964585032927146,
+          "intermediateGoal": true,
+          "reachableGoal": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 6260.0
+          },
+          "intermediateOptions": [
+            {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 6180.0
+            },
+            {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 6220.0
+            },
+            {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 6260.0
+            }
+          ],
+          "defaultIntermediate": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 6260.0
+          },
+          "recommendedFinalTarget": null
+        }
+      }
+    },
+    {
+      "id": "journey-rule-next-same-fixed-value",
+      "description": "30분 늘리기 마지막 단계를 고정 시간 안 5.08km로 깼고 같은 30분·최종 6km로 정하면 2번째 여정 1단계는 깬 값 5.08km 그대로다.",
+      "fr": [
+        "FR-008",
+        "FR-039"
+      ],
+      "inputEvents": [
+        {
+          "type": "nextJourney",
+          "previous": {
+            "kind": "EXTEND",
+            "axis": "DURATION",
+            "fixedDurationMs": 1800000,
+            "targetDistanceMeters": null
+          },
+          "cleared": {
+            "distanceMeters": 5080,
+            "durationMs": 1800000
+          },
+          "target": {
+            "axis": "DURATION",
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 6000
+            },
+            "targetDistanceMeters": null
+          }
+        }
+      ],
+      "expected": {
+        "result": {
+          "kind": "EXTEND",
+          "holdReason": null,
+          "firstStageGoal": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 5080.0
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 339.3307086614173,
+            "slowSecPerKm": 369.3307086614173
+          },
+          "journeyGoal": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 6000.0
+          },
+          "maxStageNumber": 18,
+          "startVdot": 31.444764391955683,
+          "firstGap": 0.5696783464835192,
+          "intermediateGoal": false,
+          "reachableGoal": null,
+          "intermediateOptions": [],
+          "defaultIntermediate": null,
+          "recommendedFinalTarget": null
+        }
+      }
+    },
+    {
+      "id": "journey-rule-next-other-fixed-value",
+      "description": "30분 5.08km로 깬 뒤 5km 고정으로 바꾸면 그 기록의 VDOT 환산 기록을 0.9 없이 1초 올림한다.",
+      "fr": [
+        "FR-008",
+        "FR-039"
+      ],
+      "inputEvents": [
+        {
+          "type": "nextJourney",
+          "previous": {
+            "kind": "EXTEND",
+            "axis": "DURATION",
+            "fixedDurationMs": 1800000,
+            "targetDistanceMeters": null
+          },
+          "cleared": {
+            "distanceMeters": 5080,
+            "durationMs": 1800000
+          },
+          "target": {
+            "axis": "DISTANCE",
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 5000
+            },
+            "targetDistanceMeters": null
+          }
+        }
+      ],
+      "expected": {
+        "result": {
+          "kind": "REDUCE",
+          "holdReason": null,
+          "firstStageGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1771000
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 339.2,
+            "slowSecPerKm": 369.2
+          },
+          "journeyGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1210000
+          },
+          "maxStageNumber": 30,
+          "startVdot": 31.42934376653749,
+          "firstGap": 1.0,
+          "intermediateGoal": false,
+          "reachableGoal": null,
+          "intermediateOptions": [],
+          "defaultIntermediate": null,
+          "recommendedFinalTarget": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1771000
+          }
+        }
+      }
+    },
+    {
+      "id": "journey-rule-next-after-hold-extend",
+      "description": "버티기 30분을 4km로 끝내면 프로필 고정값(30분·최종 5km)의 늘리기 여정 1단계는 4km다.",
+      "fr": [
+        "FR-036",
+        "FR-039"
+      ],
+      "inputEvents": [
+        {
+          "type": "nextJourney",
+          "previous": {
+            "kind": "HOLD",
+            "axis": "DURATION",
+            "fixedDurationMs": 1800000,
+            "targetDistanceMeters": null
+          },
+          "cleared": {
+            "distanceMeters": 4000,
+            "durationMs": 1800000
+          },
+          "target": {
+            "axis": "DURATION",
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 5000
+            },
+            "targetDistanceMeters": null
+          }
+        }
+      ],
+      "expected": {
+        "result": {
+          "kind": "EXTEND",
+          "holdReason": null,
+          "firstStageGoal": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 4000.0
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 435.0,
+            "slowSecPerKm": 465.0
+          },
+          "journeyGoal": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 5000.0
+          },
+          "maxStageNumber": 19,
+          "startVdot": 23.171363974017375,
+          "firstGap": 0.575325934664921,
+          "intermediateGoal": false,
+          "reachableGoal": null,
+          "intermediateOptions": [],
+          "defaultIntermediate": null,
+          "recommendedFinalTarget": null
+        }
+      }
+    },
+    {
+      "id": "journey-rule-next-after-hold-reduce",
+      "description": "버티기 30분을 4km로 끝내고 프로필이 5km 고정이면 줄이기 여정 1단계는 VDOT 환산 기록이다.",
+      "fr": [
+        "FR-036",
+        "FR-039"
+      ],
+      "inputEvents": [
+        {
+          "type": "nextJourney",
+          "previous": {
+            "kind": "HOLD",
+            "axis": "DURATION",
+            "fixedDurationMs": 1800000,
+            "targetDistanceMeters": null
+          },
+          "cleared": {
+            "distanceMeters": 4000,
+            "durationMs": 1800000
+          },
+          "target": {
+            "axis": "DISTANCE",
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 5000
+            },
+            "targetDistanceMeters": null
+          }
+        }
+      ],
+      "expected": {
+        "result": {
+          "kind": "REDUCE",
+          "holdReason": null,
+          "firstStageGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 2275000
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 440.0,
+            "slowSecPerKm": 470.0
+          },
+          "journeyGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1414000
+          },
+          "maxStageNumber": 30,
+          "startVdot": 23.16793796097263,
+          "firstGap": 1.0,
+          "intermediateGoal": false,
+          "reachableGoal": null,
+          "intermediateOptions": [],
+          "defaultIntermediate": null,
+          "recommendedFinalTarget": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 2275000
+          }
+        }
+      }
+    },
+    {
+      "id": "journey-rule-next-reduce-same-distance",
+      "description": "10km 줄이기 마지막 단계를 68:23으로 깼고 같은 10km·최종 60:00으로 정하면 1단계는 68:23 그대로다.",
+      "fr": [
+        "FR-008",
+        "FR-039"
+      ],
+      "inputEvents": [
+        {
+          "type": "nextJourney",
+          "previous": {
+            "kind": "REDUCE",
+            "axis": "DISTANCE",
+            "fixedDurationMs": null,
+            "targetDistanceMeters": 10000
+          },
+          "cleared": {
+            "distanceMeters": 10000,
+            "durationMs": 4103000
+          },
+          "target": {
+            "axis": "DISTANCE",
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 10000,
+              "targetTimeMs": 3600000
+            },
+            "targetDistanceMeters": null
+          }
+        }
+      ],
+      "expected": {
+        "result": {
+          "kind": "REDUCE",
+          "holdReason": null,
+          "firstStageGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 10000.0,
+            "targetTimeMs": 4103000
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 395.3,
+            "slowSecPerKm": 425.3
+          },
+          "journeyGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 10000.0,
+            "targetTimeMs": 3600000
+          },
+          "maxStageNumber": 13,
+          "startVdot": 27.61614213154343,
+          "firstGap": 0.47465889867488414,
+          "intermediateGoal": false,
+          "reachableGoal": null,
+          "intermediateOptions": [],
+          "defaultIntermediate": null,
+          "recommendedFinalTarget": null
+        }
+      }
+    },
+    {
+      "id": "journey-rule-goal-change-not-done",
+      "description": "30분 4.35km 통과 뒤 5km 고정으로 바꿨는데 5km를 쉬지 않고 달려 본 적이 없으면 환산 기록 ÷ 0.9를 1초 올림해 38:35다.",
+      "fr": [
+        "FR-042"
+      ],
+      "inputEvents": [
+        {
+          "type": "goalChangeJourney",
+          "basis": {
+            "distanceMeters": 4350,
+            "durationMs": 1800000
+          },
+          "hasDoneFixedValue": false,
+          "target": {
+            "axis": "DISTANCE",
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 5000
+            },
+            "targetDistanceMeters": null
+          }
+        }
+      ],
+      "expected": {
+        "result": {
+          "kind": "REDUCE",
+          "holdReason": null,
+          "firstStageGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 2315000
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 448.0,
+            "slowSecPerKm": 478.0
+          },
+          "journeyGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1428000
+          },
+          "maxStageNumber": 30,
+          "startVdot": 22.67251482783913,
+          "firstGap": 1.0,
+          "intermediateGoal": false,
+          "reachableGoal": null,
+          "intermediateOptions": [],
+          "defaultIntermediate": null,
+          "recommendedFinalTarget": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 2084000
+          }
+        }
+      }
+    },
+    {
+      "id": "journey-rule-goal-change-done",
+      "description": "새 고정값을 해 봤으면 VDOT 환산 기록을 0.9 없이 쓴다.",
+      "fr": [
+        "FR-042"
+      ],
+      "inputEvents": [
+        {
+          "type": "goalChangeJourney",
+          "basis": {
+            "distanceMeters": 4350,
+            "durationMs": 1800000
+          },
+          "hasDoneFixedValue": true,
+          "target": {
+            "axis": "DISTANCE",
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 5000
+            },
+            "targetDistanceMeters": null
+          }
+        }
+      ],
+      "expected": {
+        "result": {
+          "kind": "REDUCE",
+          "holdReason": null,
+          "firstStageGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 2084000
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 401.8,
+            "slowSecPerKm": 431.8
+          },
+          "journeyGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1341000
+          },
+          "maxStageNumber": 30,
+          "startVdot": 25.80738131304221,
+          "firstGap": 1.0,
+          "intermediateGoal": false,
+          "reachableGoal": null,
+          "intermediateOptions": [],
+          "defaultIntermediate": null,
+          "recommendedFinalTarget": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 2084000
+          }
+        }
+      }
+    },
+    {
+      "id": "journey-rule-recommended-final-extend",
+      "description": "VDOT 26.316의 30분 예상 거리 4414.97m를 10m 내림한 4.41km가 추천 최종 목표다.",
+      "fr": [
+        "FR-035"
+      ],
+      "inputEvents": [
+        {
+          "type": "recommendedFinalTarget",
+          "vdot": 26.315995876338047,
+          "target": {
+            "axis": "DURATION",
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 1800000
+            },
+            "targetDistanceMeters": null
+          }
+        }
+      ],
+      "expected": {
+        "result": {
+          "axis": "DURATION",
+          "durationMs": 1800000,
+          "distanceMeters": 4410
+        }
+      }
+    },
+    {
+      "id": "journey-rule-recommended-final-reduce",
+      "description": "4km/26분의 VDOT로 10km 예상 기록을 1초 올림한 68:23이 추천 목표 기록이다.",
+      "fr": [
+        "FR-035"
+      ],
+      "inputEvents": [
+        {
+          "type": "recommendedFinalTarget",
+          "vdot": 27.617540209538248,
+          "target": {
+            "axis": "DISTANCE",
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 10000
+            },
+            "targetDistanceMeters": null
+          }
+        }
+      ],
+      "expected": {
+        "result": {
+          "axis": "DISTANCE",
+          "distanceMeters": 10000,
+          "targetTimeMs": 4103000
+        }
+      }
+    },
+    {
+      "id": "journey-rule-clamp-record-world-record",
+      "description": "5km 목표 기록이 세계 기록 12:35.36보다 빠르면 그보다 느린 1초 단위 12:36으로 자른다.",
+      "fr": [
+        "FR-010"
+      ],
+      "inputEvents": [
+        {
+          "type": "clampToLimits",
+          "goal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000,
+            "targetTimeMs": 700000
+          }
+        }
+      ],
+      "expected": {
+        "result": {
+          "axis": "DISTANCE",
+          "distanceMeters": 5000,
+          "targetTimeMs": 756000
+        }
+      }
+    },
+    {
+      "id": "journey-rule-clamp-distance-world-record",
+      "description": "30분 목표 거리가 세계 기록 기준 11413.1m 이상이면 그보다 짧은 10m 단위 11.41km로 자른다.",
+      "fr": [
+        "FR-010"
+      ],
+      "inputEvents": [
+        {
+          "type": "clampToLimits",
+          "goal": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 12000
+          }
+        }
+      ],
+      "expected": {
+        "result": {
+          "axis": "DURATION",
+          "durationMs": 1800000,
+          "distanceMeters": 11410
+        }
+      }
+    },
+    {
+      "id": "journey-rule-clamp-fixed-value-upper-bound",
+      "description": "고정 시간은 120분, 고정 거리는 42.195km를 넘지 않는다.",
+      "fr": [
+        "FR-010"
+      ],
+      "inputEvents": [
+        {
+          "type": "clampToLimits",
+          "goal": {
+            "axis": "DURATION",
+            "durationMs": 9000000
+          }
+        }
+      ],
+      "expected": {
+        "result": {
+          "axis": "DURATION",
+          "durationMs": 7200000
+        }
+      }
+    },
+    {
+      "id": "journey-rule-clamp-in-range-unchanged",
+      "description": "범위 안 목표는 그대로 둔다.",
+      "fr": [
+        "FR-010"
+      ],
+      "inputEvents": [
+        {
+          "type": "clampToLimits",
+          "goal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 10000,
+            "targetTimeMs": 3600000
+          }
+        }
+      ],
+      "expected": {
+        "result": {
+          "axis": "DISTANCE",
+          "distanceMeters": 10000,
+          "targetTimeMs": 3600000
+        }
+      }
+    },
+    {
+      "id": "journey-rule-first-walk-run-requires-longest-continuous",
+      "description": "처음 달려요 측정인데 가장 긴 연속 구간을 넘기지 않으면 Validation이다.",
+      "fr": [
+        "FR-036"
+      ],
+      "inputEvents": [
+        {
+          "type": "firstJourney",
+          "measurement": {
+            "configuration": "WALK_RUN",
+            "distanceMeters": 800,
+            "sustainedMs": 600000
+          },
+          "target": {
+            "axis": "DURATION",
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 1800000
+            },
+            "targetDistanceMeters": null
+          },
+          "longestContinuous": null
+        }
+      ],
+      "expected": {
+        "rejected": {
+          "code": "REQUIRED",
+          "field": "longestContinuous"
+        }
+      }
+    },
+    {
+      "id": "journey-rule-first-distance-hold-reachable",
+      "description": "900m/10분 측정, 3km 고정. 줄이기 1단계 페이스가 걷기 기준보다 느려 거리 버티기 810m → 3km이고 30단계 안에 닿아 중간 목표 후보가 없다.",
+      "fr": [
+        "FR-010",
+        "FR-036"
+      ],
+      "inputEvents": [
+        {
+          "type": "firstJourney",
+          "measurement": {
+            "configuration": "COMFORTABLE",
+            "distanceMeters": 900,
+            "sustainedMs": 600000
+          },
+          "target": {
+            "axis": "DISTANCE",
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 3000
+            },
+            "targetDistanceMeters": null
+          },
+          "longestContinuous": null
+        }
+      ],
+      "expected": {
+        "result": {
+          "kind": "HOLD",
+          "holdReason": "WALKING_PACE",
+          "firstStageGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 810.0
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 651.6666666666666,
+            "slowSecPerKm": 681.6666666666666
+          },
+          "journeyGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 3000.0
+          },
+          "maxStageNumber": 30,
+          "startVdot": null,
+          "firstGap": 0.07484667374641003,
+          "intermediateGoal": false,
+          "reachableGoal": null,
+          "intermediateOptions": [],
+          "defaultIntermediate": null,
+          "recommendedFinalTarget": null
+        }
+      }
+    }
+  ],
+  "journeyTransitionCases": [
+    {
+      "id": "replacement-duration-to-distance-5km-not-done-38-35",
+      "description": "시간 고정 30분 스테이지 6(최근 통과 30분 4.35km, 5km 이상 연속 기록 없음)에서 거리 고정 5km로 바꾸면 줄이기 여정 1단계는 VDOT 예상 34:44 ÷ 0.9 = 38:35다.",
+      "fr": [
+        "FR-034",
+        "FR-035",
+        "FR-042"
+      ],
+      "inputEvents": [
+        {
+          "type": "journeyTransition",
+          "journey": {
+            "measurement": {
+              "distanceMeters": 3000,
+              "sustainedMs": 1200000
+            },
+            "target": {
+              "axis": "DURATION",
+              "goal": {
+                "axis": "DURATION",
+                "durationMs": 1800000,
+                "distanceMeters": 5000
+              }
+            }
+          },
+          "currentStage": 6,
+          "profile": {
+            "axis": "DISTANCE",
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 5000
+            }
+          },
+          "runs": [
+            {
+              "runId": 101,
+              "kind": "CHALLENGE",
+              "status": "PASSED",
+              "movingMs": 1800000,
+              "distanceMeters": 4350,
+              "endedMinutesAgo": 60
+            }
+          ],
+          "appliedMeasurement": {
+            "distanceMeters": 3000,
+            "sustainedMs": 1200000
+          }
+        }
+      ],
+      "expected": {
+        "transition": true,
+        "basis": "RUN",
+        "basisRunId": 101,
+        "kind": "REDUCE",
+        "journeyIndex": 2,
+        "firstStageNumber": 1,
+        "firstStageGoal": {
+          "axis": "DISTANCE",
+          "distanceMeters": 5000.0,
+          "targetTimeMs": 2315000
+        },
+        "maxStageNumber": 30
+      }
+    },
+    {
+      "id": "replacement-duration-to-distance-5km-done-vdot",
+      "description": "5km 이상 쉬지 않고 달린 기록 유지가 있으면 같은 근거의 VDOT 환산값 34:44를 0.9 없이 쓴다.",
+      "fr": [
+        "FR-042"
+      ],
+      "inputEvents": [
+        {
+          "type": "journeyTransition",
+          "journey": {
+            "measurement": {
+              "distanceMeters": 3000,
+              "sustainedMs": 1200000
+            },
+            "target": {
+              "axis": "DURATION",
+              "goal": {
+                "axis": "DURATION",
+                "durationMs": 1800000,
+                "distanceMeters": 5000
+              }
+            }
+          },
+          "currentStage": 6,
+          "profile": {
+            "axis": "DISTANCE",
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 5000
+            }
+          },
+          "runs": [
+            {
+              "runId": 101,
+              "kind": "CHALLENGE",
+              "status": "PASSED",
+              "movingMs": 1800000,
+              "distanceMeters": 4350,
+              "endedMinutesAgo": 60
+            },
+            {
+              "runId": 102,
+              "kind": "MAINTENANCE",
+              "status": "PASSED",
+              "movingMs": 2160000,
+              "distanceMeters": 5200,
+              "endedMinutesAgo": 120
+            }
+          ],
+          "appliedMeasurement": {
+            "distanceMeters": 3000,
+            "sustainedMs": 1200000
+          }
+        }
+      ],
+      "expected": {
+        "transition": true,
+        "basis": "RUN",
+        "basisRunId": 101,
+        "kind": "REDUCE",
+        "journeyIndex": 2,
+        "firstStageNumber": 1,
+        "firstStageGoal": {
+          "axis": "DISTANCE",
+          "distanceMeters": 5000.0,
+          "targetTimeMs": 2084000
+        },
+        "maxStageNumber": 30
+      }
+    },
+    {
+      "id": "replacement-no-passed-challenge-uses-measurement",
+      "description": "통과한 기록 도전이 없으면(실패만 있음) 마지막 적용 측정 3km/20분으로 첫 여정 규칙을 쓴다. 5km 예상 34:11 ÷ 0.9 = 37:59.",
+      "fr": [
+        "FR-008",
+        "FR-042"
+      ],
+      "inputEvents": [
+        {
+          "type": "journeyTransition",
+          "journey": {
+            "measurement": {
+              "distanceMeters": 3000,
+              "sustainedMs": 1200000
+            },
+            "target": {
+              "axis": "DURATION",
+              "goal": {
+                "axis": "DURATION",
+                "durationMs": 1800000,
+                "distanceMeters": 5000
+              }
+            }
+          },
+          "currentStage": 6,
+          "profile": {
+            "axis": "DISTANCE",
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 5000
+            }
+          },
+          "runs": [
+            {
+              "runId": 101,
+              "kind": "CHALLENGE",
+              "status": "FAILED",
+              "movingMs": 1800000,
+              "distanceMeters": 4400,
+              "endedMinutesAgo": 60
+            }
+          ],
+          "appliedMeasurement": {
+            "distanceMeters": 3000,
+            "sustainedMs": 1200000
+          }
+        }
+      ],
+      "expected": {
+        "transition": true,
+        "basis": "MEASUREMENT",
+        "kind": "REDUCE",
+        "journeyIndex": 2,
+        "firstStageNumber": 1,
+        "firstStageGoal": {
+          "axis": "DISTANCE",
+          "distanceMeters": 5000.0,
+          "targetTimeMs": 2279000
+        },
+        "maxStageNumber": 30
+      }
+    },
+    {
+      "id": "replacement-missing-basis-failure",
+      "description": "통과한 도전도 적용 측정도 없으면 여정을 만들지 않고 근거 부족으로 실패한다.",
+      "fr": [
+        "FR-042"
+      ],
+      "inputEvents": [
+        {
+          "type": "journeyTransition",
+          "journey": {
+            "measurement": {
+              "distanceMeters": 3000,
+              "sustainedMs": 1200000
+            },
+            "target": {
+              "axis": "DURATION",
+              "goal": {
+                "axis": "DURATION",
+                "durationMs": 1800000,
+                "distanceMeters": 5000
+              }
+            }
+          },
+          "currentStage": 6,
+          "profile": {
+            "axis": "DISTANCE",
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 5000
+            }
+          },
+          "runs": [],
+          "appliedMeasurement": null
+        }
+      ],
+      "expected": {
+        "failure": "MISSING_APPLIED_MEASUREMENT"
+      }
+    },
+    {
+      "id": "replacement-walking-pace-hold",
+      "description": "최근 통과가 30분 3.3km라 5km 고정 1단계 페이스(10:19/km)가 걷기 기준보다 느리면 버티기 여정 쉬지 않고 2.97km → 5km다.",
+      "fr": [
+        "FR-036",
+        "FR-042"
+      ],
+      "inputEvents": [
+        {
+          "type": "journeyTransition",
+          "journey": {
+            "measurement": {
+              "distanceMeters": 3000,
+              "sustainedMs": 1200000
+            },
+            "target": {
+              "axis": "DURATION",
+              "goal": {
+                "axis": "DURATION",
+                "durationMs": 1800000,
+                "distanceMeters": 5000
+              }
+            }
+          },
+          "currentStage": 6,
+          "profile": {
+            "axis": "DISTANCE",
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 5000
+            }
+          },
+          "runs": [
+            {
+              "runId": 101,
+              "kind": "CHALLENGE",
+              "status": "PASSED",
+              "movingMs": 1800000,
+              "distanceMeters": 3300,
+              "endedMinutesAgo": 60
+            }
+          ],
+          "appliedMeasurement": {
+            "distanceMeters": 3000,
+            "sustainedMs": 1200000
+          }
+        }
+      ],
+      "expected": {
+        "transition": true,
+        "basis": "RUN",
+        "basisRunId": 101,
+        "kind": "HOLD",
+        "journeyIndex": 2,
+        "firstStageNumber": 1,
+        "firstStageGoal": {
+          "axis": "DISTANCE",
+          "distanceMeters": 2970.0
+        },
+        "journeyGoal": {
+          "axis": "DISTANCE",
+          "distanceMeters": 5000.0
+        },
+        "maxStageNumber": 30
+      }
+    },
+    {
+      "id": "replacement-weekly-frequency-only-keeps-journey",
+      "description": "고정값·최종 목표가 그대로이고 주간 빈도만 바뀌면 여정을 바꾸지 않는다.",
+      "fr": [
+        "FR-003",
+        "FR-042"
+      ],
+      "inputEvents": [
+        {
+          "type": "journeyTransition",
+          "journey": {
+            "measurement": {
+              "distanceMeters": 3000,
+              "sustainedMs": 1200000
+            },
+            "target": {
+              "axis": "DURATION",
+              "goal": {
+                "axis": "DURATION",
+                "durationMs": 1800000,
+                "distanceMeters": 5000
+              }
+            }
+          },
+          "currentStage": 6,
+          "profile": {
+            "axis": "DURATION",
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 5000
+            },
+            "weeklyFrequency": 5
+          },
+          "runs": [
+            {
+              "runId": 101,
+              "kind": "CHALLENGE",
+              "status": "PASSED",
+              "movingMs": 1800000,
+              "distanceMeters": 4350,
+              "endedMinutesAgo": 60
+            }
+          ],
+          "appliedMeasurement": {
+            "distanceMeters": 3000,
+            "sustainedMs": 1200000
+          }
+        }
+      ],
+      "expected": {
+        "transition": false
+      }
+    },
+    {
+      "id": "replacement-weight-keeps-30min-journey",
+      "description": "체중 줄이기는 시간 고정 30분으로 보므로 지금 여정이 30분이면 최종 목표가 있어도 유지한다.",
+      "fr": [
+        "FR-042"
+      ],
+      "inputEvents": [
+        {
+          "type": "journeyTransition",
+          "journey": {
+            "measurement": {
+              "distanceMeters": 3000,
+              "sustainedMs": 1200000
+            },
+            "target": {
+              "axis": "DURATION",
+              "goal": {
+                "axis": "DURATION",
+                "durationMs": 1800000,
+                "distanceMeters": 5000
+              }
+            }
+          },
+          "currentStage": 6,
+          "profile": {
+            "axis": "WEIGHT",
+            "goal": {
+              "axis": "WEIGHT",
+              "targetWeightKg": 63.0,
+              "periodWeeks": 8
+            }
+          },
+          "runs": [
+            {
+              "runId": 101,
+              "kind": "CHALLENGE",
+              "status": "PASSED",
+              "movingMs": 1800000,
+              "distanceMeters": 4350,
+              "endedMinutesAgo": 60
+            }
+          ],
+          "appliedMeasurement": {
+            "distanceMeters": 3000,
+            "sustainedMs": 1200000
+          }
+        }
+      ],
+      "expected": {
+        "transition": false
+      }
+    },
+    {
+      "id": "replacement-weight-from-60min-journey",
+      "description": "시간 고정 60분 여정에서 체중 줄이기로 바꾸면 30분 늘리기 여정을 만든다. 60분 8.1km 통과는 30분 이상 쉬지 않고 달린 기록이라 30분 환산 4.19km를 그대로 쓴다.",
+      "fr": [
+        "FR-042"
+      ],
+      "inputEvents": [
+        {
+          "type": "journeyTransition",
+          "journey": {
+            "measurement": {
+              "distanceMeters": 3000,
+              "sustainedMs": 1200000
+            },
+            "target": {
+              "axis": "DURATION",
+              "goal": {
+                "axis": "DURATION",
+                "durationMs": 3600000
+              }
+            }
+          },
+          "currentStage": 6,
+          "profile": {
+            "axis": "WEIGHT",
+            "goal": {
+              "axis": "WEIGHT",
+              "targetWeightKg": 63.0,
+              "periodWeeks": 8
+            }
+          },
+          "runs": [
+            {
+              "runId": 101,
+              "kind": "CHALLENGE",
+              "status": "PASSED",
+              "movingMs": 3600000,
+              "distanceMeters": 8100,
+              "endedMinutesAgo": 60
+            }
+          ],
+          "appliedMeasurement": {
+            "distanceMeters": 3000,
+            "sustainedMs": 1200000
+          }
+        }
+      ],
+      "expected": {
+        "transition": true,
+        "basis": "RUN",
+        "basisRunId": 101,
+        "kind": "EXTEND",
+        "journeyIndex": 2,
+        "firstStageNumber": 1,
+        "firstStageGoal": {
+          "axis": "DURATION",
+          "durationMs": 1800000,
+          "distanceMeters": 4190.0
+        },
+        "maxStageNumber": 30
+      }
+    },
+    {
+      "id": "replacement-final-target-only-change",
+      "description": "같은 30분에서 최종 목표만 6km로 바꾸면 새 여정이고, 30분을 이미 달려 봤으므로 최근 통과 4.35km를 그대로 1단계로 쓴다.",
+      "fr": [
+        "FR-035",
+        "FR-042"
+      ],
+      "inputEvents": [
+        {
+          "type": "journeyTransition",
+          "journey": {
+            "measurement": {
+              "distanceMeters": 3000,
+              "sustainedMs": 1200000
+            },
+            "target": {
+              "axis": "DURATION",
+              "goal": {
+                "axis": "DURATION",
+                "durationMs": 1800000,
+                "distanceMeters": 5000
+              }
+            }
+          },
+          "currentStage": 6,
+          "profile": {
+            "axis": "DURATION",
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 6000
+            }
+          },
+          "runs": [
+            {
+              "runId": 101,
+              "kind": "CHALLENGE",
+              "status": "PASSED",
+              "movingMs": 1800000,
+              "distanceMeters": 4350,
+              "endedMinutesAgo": 60
+            }
+          ],
+          "appliedMeasurement": {
+            "distanceMeters": 3000,
+            "sustainedMs": 1200000
+          }
+        }
+      ],
+      "expected": {
+        "transition": true,
+        "basis": "RUN",
+        "basisRunId": 101,
+        "kind": "EXTEND",
+        "journeyIndex": 2,
+        "firstStageNumber": 1,
+        "firstStageGoal": {
+          "axis": "DURATION",
+          "durationMs": 1800000,
+          "distanceMeters": 4350.0
+        },
+        "journeyGoal": {
+          "axis": "DURATION",
+          "durationMs": 1800000,
+          "distanceMeters": 6000.0
+        },
+        "maxStageNumber": 26
+      }
+    }
+  ],
+  "journeyJudgementCases": [
+    {
+      "id": "journey-judgement-extend-complete-not-passed",
+      "description": "US2-11. 늘리기 30분 2단계 '30분 동안 4.10km' 도전에서 쉬지 않고 30분을 채웠지만(완료) 고정 시간 안 거리 4.05km·비율 75%로 report.passed=false다. 완료는 인정하고 FAILED·현재 1 유지다.",
+      "fr": [
+        "FR-011",
+        "FR-037"
+      ],
+      "inputEvents": [
+        {
+          "type": "journeyJudgementState",
+          "journey": {
+            "kind": "EXTEND",
+            "axis": "DURATION",
+            "fixedDurationMs": 1800000,
+            "targetDistanceMeters": null,
+            "firstStageGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 3970
+            },
+            "journeyGoal": null,
+            "firstPaceRange": {
+              "fastSecPerKm": 438,
+              "slowSecPerKm": 468
+            }
+          },
+          "currentStage": 1,
+          "recognizedRunIds": []
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 101,
+          "startStage": 1,
+          "targetStage": 2,
+          "kind": "CHALLENGE",
+          "completed": true,
+          "reportPresent": true,
+          "reportPassed": false,
+          "now": "2026-10-19T02:00:00Z",
+          "durationGoalAchieved": true,
+          "ratio": 0.75,
+          "fixedTimeDistanceMeters": 4050
+        }
+      ],
+      "expected": {
+        "decisions": [
+          {
+            "status": "FAILED",
+            "recognized": true,
+            "promotionApplied": false,
+            "finalizedAt": "2026-10-19T02:00:00Z",
+            "currentStage": 1,
+            "reachedAt": "2026-10-19T00:00:00Z",
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 3970
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 4100
+            },
+            "weeklyCompletedRuns": 1,
+            "recognizedRunIds": [
+              101
+            ],
+            "stateChanged": true,
+            "guideChanged": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "journey-judgement-reduce-ratio80-record-slow",
+      "description": "US2-10. 줄이기 10km 1단계에서 2단계 73분 31초에 도전해 비율 80%, 10km 실측 73분 50초로 report.passed=false다. 비율만으로 승급하지 않고 현재 1 유지다(기존 judgement-record-ratio80-report-false 대체).",
+      "fr": [
+        "FR-011",
+        "FR-021",
+        "FR-037"
+      ],
+      "inputEvents": [
+        {
+          "type": "journeyJudgementState",
+          "journey": {
+            "kind": "REDUCE",
+            "axis": "DISTANCE",
+            "fixedDurationMs": null,
+            "targetDistanceMeters": 10000,
+            "firstStageGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 10000,
+              "targetTimeMs": 4559000
+            },
+            "journeyGoal": null,
+            "firstPaceRange": {
+              "fastSecPerKm": 441,
+              "slowSecPerKm": 471
+            }
+          },
+          "currentStage": 1,
+          "recognizedRunIds": []
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 101,
+          "startStage": 1,
+          "targetStage": 2,
+          "kind": "CHALLENGE",
+          "completed": true,
+          "reportPresent": true,
+          "reportPassed": false,
+          "now": "2026-10-19T02:00:00Z",
+          "ratio": 0.8,
+          "targetDistanceMovingMs": 4430000
+        }
+      ],
+      "expected": {
+        "decisions": [
+          {
+            "status": "FAILED",
+            "recognized": true,
+            "promotionApplied": false,
+            "finalizedAt": "2026-10-19T02:00:00Z",
+            "currentStage": 1,
+            "reachedAt": "2026-10-19T00:00:00Z",
+            "maintenanceGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 10000,
+              "targetTimeMs": 4559000
+            },
+            "challengeGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 10000,
+              "targetTimeMs": 4411000
+            },
+            "weeklyCompletedRuns": 1,
+            "recognizedRunIds": [
+              101
+            ],
+            "stateChanged": true,
+            "guideChanged": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "journey-judgement-extend-higher-target-pass",
+      "description": "US2-7. 늘리기 여정 현재 5에서 8단계를 골라 도전해 통과하면 현재 8이 되고 사이 단계도 열린다.",
+      "fr": [
+        "FR-012",
+        "FR-019",
+        "FR-031"
+      ],
+      "inputEvents": [
+        {
+          "type": "journeyJudgementState",
+          "journey": {
+            "kind": "EXTEND",
+            "axis": "DURATION",
+            "fixedDurationMs": 1800000,
+            "targetDistanceMeters": null,
+            "firstStageGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 3970
+            },
+            "journeyGoal": null,
+            "firstPaceRange": {
+              "fastSecPerKm": 438,
+              "slowSecPerKm": 468
+            }
+          },
+          "currentStage": 5,
+          "recognizedRunIds": []
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 101,
+          "startStage": 5,
+          "targetStage": 8,
+          "kind": "CHALLENGE",
+          "completed": true,
+          "reportPresent": true,
+          "reportPassed": true,
+          "now": "2026-10-19T02:00:00Z",
+          "durationGoalAchieved": true
+        }
+      ],
+      "expected": {
+        "decisions": [
+          {
+            "status": "PASSED",
+            "recognized": true,
+            "promotionApplied": true,
+            "finalizedAt": "2026-10-19T02:00:00Z",
+            "currentStage": 8,
+            "reachedAt": "2026-10-19T02:00:00Z",
+            "weeklyCompletedRuns": 1,
+            "recognizedRunIds": [
+              101
+            ],
+            "stateChanged": true,
+            "guideChanged": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "journey-judgement-last-stage-clears-challenge-goal",
+      "description": "늘리기 30분 3.97km → 5km 여정(19단계)의 18단계에서 마지막 19단계를 통과하면 현재 19, 유지 목표는 여정 목표 5km, 도전 목표는 null이다. 이어 기록 유지는 완료만 반영한다.",
+      "fr": [
+        "FR-010",
+        "FR-012",
+        "FR-039"
+      ],
+      "inputEvents": [
+        {
+          "type": "journeyJudgementState",
+          "journey": {
+            "kind": "EXTEND",
+            "axis": "DURATION",
+            "fixedDurationMs": 1800000,
+            "targetDistanceMeters": null,
+            "firstStageGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 3970
+            },
+            "journeyGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 5000
+            },
+            "firstPaceRange": {
+              "fastSecPerKm": 438,
+              "slowSecPerKm": 468
+            }
+          },
+          "currentStage": 18,
+          "recognizedRunIds": []
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 101,
+          "startStage": 18,
+          "targetStage": 19,
+          "kind": "CHALLENGE",
+          "completed": true,
+          "reportPresent": true,
+          "reportPassed": true,
+          "now": "2026-10-19T02:00:00Z"
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 102,
+          "startStage": 19,
+          "targetStage": 19,
+          "kind": "MAINTENANCE",
+          "completed": true,
+          "reportPresent": true,
+          "reportPassed": true,
+          "now": "2026-10-20T02:00:00Z"
+        }
+      ],
+      "expected": {
+        "decisions": [
+          {
+            "status": "PASSED",
+            "recognized": true,
+            "promotionApplied": true,
+            "currentStage": 19,
+            "reachedAt": "2026-10-19T02:00:00Z",
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 5000
+            },
+            "challengeGoal": null,
+            "weeklyCompletedRuns": 1,
+            "stateChanged": true
+          },
+          {
+            "status": "NOT_APPLICABLE",
+            "recognized": true,
+            "promotionApplied": false,
+            "currentStage": 19,
+            "reachedAt": "2026-10-19T02:00:00Z",
+            "challengeGoal": null,
+            "weeklyCompletedRuns": 2,
+            "recognizedRunIds": [
+              101,
+              102
+            ],
+            "stateChanged": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "journey-judgement-world-record-last-stage",
+      "description": "세계 기록 기준에 먼저 닿아 6단계로 끝난 늘리기 30분 여정에서 6단계를 통과하면 도전 목표가 없다. 30단계 전이라도 여정 단계 수가 끝이다.",
+      "fr": [
+        "FR-010",
+        "FR-012"
+      ],
+      "inputEvents": [
+        {
+          "type": "journeyJudgementState",
+          "journey": {
+            "kind": "EXTEND",
+            "axis": "DURATION",
+            "fixedDurationMs": 1800000,
+            "targetDistanceMeters": null,
+            "firstStageGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 11000
+            },
+            "journeyGoal": null,
+            "firstPaceRange": {
+              "fastSecPerKm": 149,
+              "slowSecPerKm": 179
+            }
+          },
+          "currentStage": 5,
+          "recognizedRunIds": []
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 101,
+          "startStage": 5,
+          "targetStage": 6,
+          "kind": "CHALLENGE",
+          "completed": true,
+          "reportPresent": true,
+          "reportPassed": true,
+          "now": "2026-10-19T02:00:00Z"
+        }
+      ],
+      "expected": {
+        "decisions": [
+          {
+            "status": "PASSED",
+            "recognized": true,
+            "promotionApplied": true,
+            "currentStage": 6,
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 11410
+            },
+            "challengeGoal": null,
+            "stateChanged": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "journey-judgement-other-journey-late-pass",
+      "description": "새 여정을 만든 뒤 도착한 이전 여정 도전의 통과는 그 기록에만 남고 새 여정의 현재 스테이지·목표를 바꾸지 않는다. 완료는 인정한다.",
+      "fr": [
+        "FR-016",
+        "FR-031"
+      ],
+      "inputEvents": [
+        {
+          "type": "journeyJudgementState",
+          "journey": {
+            "kind": "EXTEND",
+            "axis": "DURATION",
+            "fixedDurationMs": 1800000,
+            "targetDistanceMeters": null,
+            "firstStageGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 3970
+            },
+            "journeyGoal": null,
+            "firstPaceRange": {
+              "fastSecPerKm": 438,
+              "slowSecPerKm": 468
+            }
+          },
+          "currentStage": 1,
+          "recognizedRunIds": []
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 101,
+          "startStage": 1,
+          "targetStage": 3,
+          "kind": "CHALLENGE",
+          "completed": true,
+          "reportPresent": true,
+          "reportPassed": true,
+          "now": "2026-10-19T02:00:00Z",
+          "durationGoalAchieved": true,
+          "otherJourney": true
+        }
+      ],
+      "expected": {
+        "decisions": [
+          {
+            "status": "PASSED",
+            "recognized": true,
+            "promotionApplied": false,
+            "currentStage": 1,
+            "reachedAt": "2026-10-19T00:00:00Z",
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 3970
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 4100
+            },
+            "weeklyCompletedRuns": 1,
+            "recognizedRunIds": [
+              101
+            ],
+            "stateChanged": true,
+            "guideChanged": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "journey-judgement-hold-distance-continuous",
+      "description": "거리 버티기 900m → 3km. 006 완료 값이 없는 기록은 쉬지 않고 이어 간 거리로 완료를 본다. 연속 980m는 2단계(960m) 완료·통과로 승급하고, 총 3km여도 연속 1,000m인 3단계(1,020m) 도전은 미완료라 FAILED다.",
+      "fr": [
+        "FR-011",
+        "FR-036"
+      ],
+      "inputEvents": [
+        {
+          "type": "journeyJudgementState",
+          "journey": {
+            "kind": "HOLD",
+            "axis": "DISTANCE",
+            "fixedDurationMs": null,
+            "targetDistanceMeters": 3000,
+            "firstStageGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 900
+            },
+            "journeyGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 3000
+            },
+            "firstPaceRange": {
+              "fastSecPerKm": 600,
+              "slowSecPerKm": 630
+            }
+          },
+          "currentStage": 1,
+          "recognizedRunIds": []
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 101,
+          "startStage": 1,
+          "targetStage": 2,
+          "kind": "CHALLENGE",
+          "completed": null,
+          "reportPresent": true,
+          "reportPassed": true,
+          "now": "2026-10-19T02:00:00Z",
+          "maxContinuousDistanceMeters": 980
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 102,
+          "startStage": 2,
+          "targetStage": 3,
+          "kind": "CHALLENGE",
+          "completed": null,
+          "reportPresent": true,
+          "reportPassed": true,
+          "now": "2026-10-20T02:00:00Z",
+          "maxContinuousDistanceMeters": 1000,
+          "totalDistanceMeters": 3000
+        }
+      ],
+      "expected": {
+        "decisions": [
+          {
+            "status": "PASSED",
+            "recognized": true,
+            "promotionApplied": true,
+            "currentStage": 2,
+            "maintenanceGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 960
+            },
+            "weeklyCompletedRuns": 1
+          },
+          {
+            "status": "FAILED",
+            "recognized": false,
+            "promotionApplied": false,
+            "currentStage": 2,
+            "reachedAt": "2026-10-19T02:00:00Z",
+            "weeklyCompletedRuns": 1,
+            "recognizedRunIds": [
+              101
+            ],
+            "stateChanged": false,
+            "guideChanged": false
+          }
+        ]
       }
     }
   ]

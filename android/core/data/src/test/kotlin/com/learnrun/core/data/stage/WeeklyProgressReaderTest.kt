@@ -271,7 +271,7 @@ class WeeklyProgressReaderTest {
         }
 
     @Test
-    fun `최고 단계의 기본 도전은 유지로 안내하되 주간 배치는 바꾸지 않는다`() =
+    fun `다음 목표 대기 중 도전 차례의 다음 기본 종류는 기록 유지이고 주간 배치는 바꾸지 않는다`() =
         runTest {
             seedStage(maxStage = true)
             val stored = guide(frequency = 2, runIds = setOf(RunFixtures.runId(1)))
