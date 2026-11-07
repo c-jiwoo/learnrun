@@ -22,6 +22,173 @@ import org.junit.jupiter.api.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HoldDistanceSafetyTest {
+    @Test
+    fun `속도가 없는 거리는 제한 시간 뒤 버리고 정상 속도 복귀 후에는 다시 확정한다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val base =
+                TrackReplaySource.legs(
+                    ReplayStream.TRACK_400M_5LAPS,
+                    listOf(TrackReplaySource.Leg(70, 2.5, 0.0)),
+                    jitterMeters = 0.0,
+                    accuracyMeters = 1.0,
+                )
+            val fixes =
+                base.fixes.map {
+                    if (it.elapsedRealtimeNanos / 1_000_000_000L in 31L..50L) it.copy(speedMps = null) else it
+                }
+            val track =
+                ReplayTrack(base.stream, base.durationMs, fixes, base.steps, base.pressure, base.weather, base.expectedDistanceMeters)
+            val h = EngineHarness(request(90.0), backgroundScope)
+            h.engine.begin()
+            h.replay(track, toSecond = 30)
+            val before =
+                h.holder.snapshot.value!!
+                    .maxContinuousDistanceMeters!!
+            h.replay(track, fromSecond = 31, toSecond = 50)
+            assertEquals(
+                before,
+                h.holder.snapshot.value!!
+                    .maxContinuousDistanceMeters,
+            )
+            assertFalse(
+                h.holder.snapshot.value!!
+                    .goalCompleted,
+            )
+            h.replay(track, fromSecond = 51, toSecond = 51)
+            // 20초간 보류한 거리를 모두 되살리면 이미 90m를 넘는다. 최근 5초 이내 표본만 남아야 한다.
+            assertTrue(
+                h.holder.snapshot.value!!
+                    .maxContinuousDistanceMeters!! < 90.0,
+            )
+            assertFalse(
+                h.holder.snapshot.value!!
+                    .goalCompleted,
+            )
+            h.replay(track, fromSecond = 52, toSecond = 65)
+            assertTrue(
+                h.holder.snapshot.value!!
+                    .maxContinuousDistanceMeters!! > before,
+            )
+            assertTrue(
+                h.holder.snapshot.value!!
+                    .goalCompleted,
+            )
+            assertEquals(1, h.events.count { it == RunEvent.GoalCompleted })
+        }
+
+    @Test
+    fun `느림 뒤 위치가 끊겨 속도가 없어져도 복구에는 확인된 거리만 남긴다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val req = request(90.0)
+            val h = EngineHarness(req, backgroundScope, config = TrackingRuleConfig.DEFAULT.copy(checkpointIntervalMs = 1_000))
+            h.engine.begin()
+            h.replay(jitterAtStop(), toSecond = 35)
+            val before =
+                h.holder.snapshot.value!!
+                    .maxContinuousDistanceMeters
+            h.idle(10)
+            assertFalse(
+                h.holder.snapshot.value!!
+                    .goalCompleted,
+            )
+            val session = h.store.row!!
+            assertEquals(before, session.maxContinuousDistanceMeters)
+            val restored = EngineHarness(req, backgroundScope, session = session, clock = h.clock)
+            restored.engine.resumeAfterGap(10_000)
+            assertEquals(
+                before,
+                restored.holder.snapshot.value!!
+                    .maxContinuousDistanceMeters,
+            )
+            assertFalse(
+                restored.holder.snapshot.value!!
+                    .goalCompleted,
+            )
+        }
+
+    @Test
+    fun `마지막 위치 직후 tick 전에 종료해도 정상 이동 목표를 확정한다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val track = TrackReplaySource.load(ReplayStream.TRACK_400M_5LAPS)
+            val probe = EngineHarness(request(1000.0), backgroundScope)
+            probe.engine.begin()
+            probe.replay(track, toSecond = 34)
+            val before =
+                probe.holder.snapshot.value!!
+                    .distanceMeters
+            probe.replay(track, fromSecond = 35, toSecond = 35)
+            val target =
+                (
+                    before +
+                        probe.holder.snapshot.value!!
+                            .distanceMeters
+                ) / 2
+            val h = EngineHarness(request(target), backgroundScope)
+            h.engine.begin()
+            h.replay(track, toSecond = 50, beforeTick = { second ->
+                if (second == 35L) {
+                    assertFalse(
+                        h.holder.snapshot.value!!
+                            .goalCompleted,
+                    )
+                    h.engine.finish(FinishReason.USER)
+                }
+            })
+            val saved = h.store.finished.single()
+            assertEquals(true, saved.completed)
+            assertTrue(saved.maxContinuousDistanceMeters!! >= target)
+            assertEquals(1, h.events.count { it == RunEvent.GoalCompleted })
+            assertTrue(saved.goalCompletedAt != null)
+        }
+
+    @Test
+    fun `마지막 위치 직후 tick 전에 일시정지해도 정상 이동 최장값을 저장한다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val track = TrackReplaySource.load(ReplayStream.TRACK_400M_5LAPS)
+            val probe = EngineHarness(request(1000.0), backgroundScope)
+            probe.engine.begin()
+            probe.replay(track, toSecond = 34)
+            val before =
+                probe.holder.snapshot.value!!
+                    .distanceMeters
+            probe.replay(track, fromSecond = 35, toSecond = 35)
+            val target =
+                (
+                    before +
+                        probe.holder.snapshot.value!!
+                            .distanceMeters
+                ) / 2
+            val h = EngineHarness(request(target), backgroundScope)
+            h.engine.begin()
+            h.replay(track, toSecond = 35, beforeTick = { second ->
+                if (second == 35L) {
+                    assertFalse(
+                        h.holder.snapshot.value!!
+                            .goalCompleted,
+                    )
+                    h.engine.pause()
+                }
+            })
+            assertTrue(h.store.row!!.maxContinuousDistanceMeters!! >= target)
+            assertTrue(
+                h.holder.snapshot.value!!
+                    .goalCompleted,
+            )
+            assertEquals(
+                0.0,
+                h.holder.snapshot.value!!
+                    .currentContinuousDistanceMeters,
+            )
+            assertEquals(1, h.events.count { it == RunEvent.GoalCompleted })
+            h.engine.finish(FinishReason.USER)
+            assertEquals(
+                true,
+                h.store.finished
+                    .single()
+                    .completed,
+            )
+        }
+
     private fun request(
         distance: Double?,
         fallback: Double? = distance,

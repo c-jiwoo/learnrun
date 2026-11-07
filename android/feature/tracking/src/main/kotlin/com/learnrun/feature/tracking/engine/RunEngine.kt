@@ -526,6 +526,7 @@ class RunEngine(
     suspend fun pause() {
         if (state != RunSessionState.RUNNING) return
         val nowNanos = now()
+        // 마지막 fix 뒤 정기 tick이 아직 없어도 여기서 확인된 거리를 먼저 반영한다.
         advance(nowNanos)
         val at = wallAt(nowNanos)
         state = RunSessionState.PAUSED
@@ -576,6 +577,7 @@ class RunEngine(
         finishReason = reason
         pendingFinish = null
         val nowNanos = now()
+        // advance는 거리 보류분 확인도 수행한다. 확인된 최장값·완료를 저장한 뒤 종료한다.
         advance(nowNanos)
         state = RunSessionState.FINISHING
         // 끝난 달리기를 두고 끝낼지 묻는 알림이 남지 않게 한다.
@@ -744,6 +746,12 @@ class RunEngine(
         speedMps: Double?,
     ) {
         if (!tracker.distanceEnabled) return
+        if (speedMps == null) {
+            // 이동을 확인할 속도가 없으면 임의로 완료하지 않는다. 멈춤 확인 시간까지만 기다린다.
+            discardDistancesBefore(nowNanos - config.stopHoldMs * NANOS_PER_MS + 1)
+            if (pendingDistances.isEmpty()) firstSlowDistanceNanos = null
+            return
+        }
         if (motion.stopped) {
             firstSlowDistanceNanos = null
             // 재개 후보만 남긴다. 재개 확정 전에는 현재·최장 연속 거리가 늘지 않는다.
@@ -756,10 +764,10 @@ class RunEngine(
             commitDistancesBefore(pendingStop * NANOS_PER_MS)
             return
         }
-        // 속도 중앙값이 느려지기 전 첫 표본도 보류한다. 속도가 비면 확인할 때까지 유지한다.
-        if (speedMps != null && speedMps < config.stopSpeedKmh / 3.6) {
+        // 속도 중앙값이 느려지기 전 첫 표본도 보류한다.
+        if (speedMps < config.stopSpeedKmh / 3.6) {
             firstSlowDistanceNanos = firstSlowDistanceNanos ?: lastFix?.elapsedRealtimeNanos ?: nowNanos
-        } else if (speedMps != null) {
+        } else {
             firstSlowDistanceNanos = null
         }
         commitDistancesBefore(firstSlowDistanceNanos)

@@ -8,7 +8,7 @@
 | 검증 | 결과 |
 | --- | --- |
 | `ContinuousAndCompletionTest`·`MotionDetectorTest` | 각각 16건·10건 통과, 실패·생략 0건 |
-| `feature:tracking` 전체 단위 테스트 | 추가 리뷰 수정 후 242건 통과, 실패·생략 0건. Robolectric Compose UI 테스트 포함 |
+| `feature:tracking` 전체 단위 테스트 | 추가 리뷰 수정 후 248건 통과, 실패·생략 0건. Robolectric Compose UI 테스트 포함 |
 | `RunCheckpointWriterTest`·`RunRepositoryImplTest` | 합계 25건 통과, 실패·생략 0건 |
 | 워치 `compileFakeDebugKotlin` | 통과. 기존 공용 함수 호출과의 호환성 확인 |
 | `core:domain`·`core:fixtures`·`core:data`·`feature:tracking` ktlint | 통과 |
@@ -63,4 +63,17 @@
 
 ```powershell
 .\gradlew.bat :core:domain:test --tests '*ContinuousAndCompletionTest' --tests '*MotionDetectorTest' :feature:tracking:testDebugUnitTest :core:domain:ktlintCheck :feature:tracking:ktlintCheck :core:domain:lintJvm :feature:tracking:lintDebug :wear:compileFakeDebugKotlin --continue --console=plain
+```
+
+## 종료 경계·속도 결측·조사 추가 검증
+
+- 종료·일시정지는 기존에도 `advance()` → `confirmContinuousDistance()` 순서로 확인된 보류 거리를 반영한 뒤 구간을 끝낸다. 마지막 위치가 목표를 처음 넘은 직후, 정기 tick 전에 종료·일시정지하는 테스트 2건으로 완료·최장값·저장·이벤트 1회를 확인했다. 별도의 무조건 거리 확정은 추가하지 않았다.
+- 신뢰할 수 있는 속도가 없으면 거리를 확정하지 않는다. 각 보류 표본은 `stopHoldMs`(현재 5초)가 지나면 다음 엔진 처리에서 폐기한다. 정상 속도가 돌아오면 새 거리는 다시 확정한다. 속도 없는 위치 표본이 계속 들어오는 경우와 느림 뒤 위치가 끊기는 경우를 추가 검증했다.
+- 보류 거리는 이동으로 확정되기 전에는 체크포인트에 저장하지 않는다. 프로세스 종료 시 미확정 구간은 복구하지 않으며, 속도 결측 중에는 최근 최대 5초 분량(정상 1Hz 처리 기준)이 이에 해당한다. 별도로 마지막 성공한 체크포인트 이후 진행분도 복구되지 않는다(기본 저장 주기 10초, 저장 실패·프로세스 정지 시 더 길 수 있음). 거리 손실을 고정된 m 값으로 보장하지 않으며, 미확정 GPS 잡음으로 완료를 만드는 것보다 보수적으로 처리한다.
+- 시간·거리의 조사는 실제 표시 문자열의 마지막 한글 받침으로 고른다. `0초`, `30초`, `7분 30초`, `5분`, `90분`, `1시간 30분`, `km` 형식을 테스트 2건으로 확인했다. 화면 배치·토큰은 바꾸지 않았다.
+- tracking 전체 248건, 해당 모듈 ktlint·lint를 확인했다. 이후 속도 결측 테스트를 보강하고 관련 테스트 15건과 ktlint를 다시 확인했다. 실기기 검증은 추가로 실행하지 않았다.
+
+```powershell
+.\gradlew.bat :feature:tracking:testDebugUnitTest :feature:tracking:ktlintCheck :feature:tracking:lintDebug --continue --console=plain
+.\gradlew.bat :feature:tracking:testDebugUnitTest --tests '*HoldDistanceSafetyTest' --tests '*RunObjectParticleTest' :feature:tracking:ktlintCheck --continue --console=plain
 ```
