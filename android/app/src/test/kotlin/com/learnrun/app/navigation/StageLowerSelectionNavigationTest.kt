@@ -91,7 +91,7 @@ class StageLowerSelectionNavigationTest {
         composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 60")
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("70분")
         composeRule.onNodeWithTag("stage_selection_invalid").assertDoesNotExist()
-        composeRule.onNodeWithTag("stage_selection_reassess").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("stage_selection_next_goal").performScrollTo().assertIsDisplayed()
     }
 
     private fun openStageStart() {

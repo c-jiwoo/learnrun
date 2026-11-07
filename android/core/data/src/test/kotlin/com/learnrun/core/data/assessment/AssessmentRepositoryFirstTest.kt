@@ -24,6 +24,7 @@ import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.model.stage.ReservationBoundary
 import com.learnrun.core.domain.stage.DefaultLadderReplacementRule
 import com.learnrun.core.domain.stage.DefaultLadderRules
+import com.learnrun.core.domain.stage.LadderCalculator
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.fixtures.assessment.AssessmentFixtures
 import com.learnrun.core.fixtures.assessment.AssessmentRunSpec
@@ -371,7 +372,9 @@ class AssessmentRepositoryFirstTest {
                     .get(account.userId.toString(), stage.belongingWeek)!!
                     .toDomain()
             assertEquals(stage.maintenanceGoal, ladder.firstStageGoal)
-            assertEquals(stage.challengeGoal, rules.nextStageGoal(stage.axis, ladder.firstStageGoal, ladder.targetDistanceMeters))
+            // stage-2.0.0 여정의 도전 목표는 고정 폭 nextStageGoal이 아니라 같은 여정 사다리의 2단계 목표다.
+            assertTrue(ladder.isJourney)
+            assertEquals(stage.challengeGoal, LadderCalculator().stepAt(ladder, 2)!!.maintenanceGoal)
             assertEquals(5, guide.weeklyFrequency)
             assertEquals(0, guide.completedRuns)
         }

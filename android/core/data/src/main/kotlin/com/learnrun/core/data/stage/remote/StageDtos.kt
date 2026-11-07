@@ -41,6 +41,18 @@ data class StageLadderCreateDto(
     val appliedAt: Instant,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val profileChangeId: UUID? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val appliedProfileGoal: AppliedProfileGoalDto? = null,
+    // stage-api 2.0.0 여정 필드. required라 null이어도 보낸다(encodeDefaults). stage-1.x 사다리는 null, intermediateGoal은 false다.
+    val journeyId: UUID? = null,
+    val journeyIndex: Int? = null,
+    val kind: String? = null,
+    val fixedDurationMs: Long? = null,
+    val finalTargetDistanceMeters: Double? = null,
+    val finalTargetRecordMs: Long? = null,
+    val journeyGoal: GoalDto? = null,
+    val intermediateGoal: Boolean = false,
+    val previousLadderId: UUID? = null,
+    val startVdot: Double? = null,
+    val firstGap: Double? = null,
 )
 
 @Serializable
@@ -65,6 +77,18 @@ data class StageLadderDto(
     val updatedAt: Instant,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val profileChangeId: UUID? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val appliedProfileGoal: AppliedProfileGoalDto? = null,
+    // stage-api 2.0.0 여정 필드. required라 null이어도 보낸다(encodeDefaults). stage-1.x 사다리는 null, intermediateGoal은 false다.
+    val journeyId: UUID? = null,
+    val journeyIndex: Int? = null,
+    val kind: String? = null,
+    val fixedDurationMs: Long? = null,
+    val finalTargetDistanceMeters: Double? = null,
+    val finalTargetRecordMs: Long? = null,
+    val journeyGoal: GoalDto? = null,
+    val intermediateGoal: Boolean = false,
+    val previousLadderId: UUID? = null,
+    val startVdot: Double? = null,
+    val firstGap: Double? = null,
 )
 
 @Serializable

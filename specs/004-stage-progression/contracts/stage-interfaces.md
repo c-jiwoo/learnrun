@@ -217,7 +217,7 @@ feature/stage는 다른 feature 모듈을 참조하지 않는다. app 모듈 `Le
 | `STAGE_WEEK_3X_FRESH` | 주 3회·스테이지 5·완료 0 → 0/3, 유지/유지/도전 |
 | `STAGE_SECOND_RUN_CHALLENGE_PASS` | 두 번째 도전 통과 → 스테이지 6, 세 번째 기본 도전은 스테이지 7 목표 |
 | `STAGE_LOWER_SELECTION` | 현재 6, 스테이지 5 유지 완료 → 현재 6 유지, 기록은 스테이지 5 |
-| `STAGE_FIRST_JOURNEY_EXTEND` | 3km/20분 측정, 30분 고정, 최종 목표 5km → 1단계 3.97km, 17단계 |
+| `STAGE_FIRST_JOURNEY_EXTEND` | 3km/20분 측정, 30분 고정, 최종 목표 5km → 1단계 3.97km, 19단계 |
 | `STAGE_FIRST_JOURNEY_REDUCE` | 4km/26분 측정, 10km 고정 → 1단계 75:59, 2단계 73:31 |
 | `STAGE_FIRST_JOURNEY_HOLD` | 1.1km/10분 측정, 30분 고정 → 버티기 9분 → 30분, 2단계 9분 37초 |
 | `STAGE_REDUCE_PENDING` | 줄이기 도전 종료, report 없음 → 판정 중, 선택 허용 |

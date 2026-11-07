@@ -320,7 +320,7 @@ class RecordsGrowthScenariosTest {
     fun `LOWER_STAGE_KEEP and LATE_OLD_LADDER reuse foundation snapshots and judgements`() {
         listOf(
             "LOWER_STAGE_KEEP" to SampleScenario.STAGE_LOWER_SELECTION,
-            "LATE_OLD_LADDER" to SampleScenario.STAGE_LATE_OLD_LADDER_PASS,
+            "LATE_OLD_LADDER" to SampleScenario.STAGE_LATE_OLD_JOURNEY_PASS,
         ).forEach { (name, source) ->
             val expected = SampleRunGenerator.generate(source, RecordsScenarios.SEED, RecordsScenarios.clock(), RecordsScenarios.OWNER)
             val actual = fixture(name).foundation

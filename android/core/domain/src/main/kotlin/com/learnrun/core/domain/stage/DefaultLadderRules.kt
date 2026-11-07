@@ -7,7 +7,8 @@ import com.learnrun.core.domain.model.Goal
 class DefaultLadderRules : LadderRules {
     private val config = StageRuleConfig.DEFAULT
 
-    override val ruleVersion: String = config.ruleVersion
+    // 고정 폭 증가분은 stage-1.0.0 규칙이다. 003이 JourneyRules로 옮겨 가면 이 구현과 함께 지운다.
+    override val ruleVersion: String = StageRuleConfig.LEGACY_RULE_VERSION
 
     override fun increment(axis: Axis): GoalStep =
         GoalStep(

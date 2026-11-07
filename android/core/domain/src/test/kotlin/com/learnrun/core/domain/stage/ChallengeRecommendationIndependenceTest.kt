@@ -143,7 +143,7 @@ class ChallengeRecommendationIndependenceTest {
 
                 assertNull(calculator.stepAt(ladder, state.currentStageNumber + 1))
                 assertNull(state.challengeGoal)
-                assertEquals(ChallengeAvailability.MaxStageReached, plan.challenge)
+                assertEquals(ChallengeAvailability.AwaitingNextGoal(longBreak = false), plan.challenge)
                 assertEquals(failure, policy.resolve(state, ladder, selection, profile(ladder)))
                 assertEquals(failure, policy.resolve(plan, selection))
                 assertEquals(failure, resolve(plan, selection))
@@ -196,13 +196,13 @@ class ChallengeRecommendationIndependenceTest {
 
                 is DomainResult.Failure -> {
                     assertEquals(DomainError.Validation("CHALLENGE_UNAVAILABLE"), challengeResult.error)
-                    ChallengeAvailability.MaxStageReached
+                    ChallengeAvailability.AwaitingNextGoal(longBreak = false)
                 }
             }
         val scheduled = planner.nextDefaultKind(guide.weeklyFrequency, guide.completedRuns)
         val defaultKind =
             if (scheduled == RunSlotKind.CHALLENGE &&
-                challenge == ChallengeAvailability.MaxStageReached
+                challenge is ChallengeAvailability.AwaitingNextGoal
             ) {
                 RunSlotKind.MAINTENANCE
             } else {
