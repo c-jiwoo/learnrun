@@ -73,6 +73,8 @@ data class RunSessionRecord(
     val appGapMs: Long = 0,
     // FINISHING일 때 종료 이유.
     val finishReason: FinishReason? = null,
+    val currentContinuousDistanceMeters: Double? = null,
+    val maxContinuousDistanceMeters: Double? = null,
 )
 
 /**

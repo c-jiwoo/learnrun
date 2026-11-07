@@ -163,6 +163,7 @@ data class TrackingPatch(
     val cadenceValid: Boolean? = null,
     // 006 추적 규칙 버전. 진행 중에도 기록해 두고 종료 때 TrackingResult로 확정한다.
     val trackingRuleVersion: String? = null,
+    val maxContinuousDistanceMeters: Double? = null,
 )
 
 /** 종료 확정 tracking 전체 snapshot. endedAt이 있어야 한다. */
