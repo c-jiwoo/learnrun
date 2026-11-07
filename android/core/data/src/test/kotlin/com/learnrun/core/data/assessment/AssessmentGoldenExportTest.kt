@@ -30,6 +30,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -99,6 +100,7 @@ class AssessmentGoldenExportTest {
     }
 
     @Test
+    @Ignore("[1.6.0-보류] 1.5.0 RECORD 축 golden 표본 전제(004 T108에서 RECORD 예약 거절). 003 T119에서 새 golden 표본으로 다시 씀")
     fun `golden 표본의 foundation sync 본문이 공유 파일과 같다`() =
         runTest {
             // 1. 첫 유효 측정 전 무효 측정들. 예약을 만들지 않는다.

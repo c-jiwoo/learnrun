@@ -249,6 +249,7 @@ class WeekBoundaryTest {
             account.db.stageDao().upsertReservations(sample.ladderReservations.map { it.toEntity() })
             sample.runs.forEach { account.db.runDao().upsertAggregate(it.toAggregate()) }
             sample.stageLadders.forEach { account.db.stageLadderDao().insert(it.toEntity()) }
+            account.db.journeyDao().upsertJourneys(sample.journeys.map { it.toEntity() })
             sample.weeklyRunGuides.forEach { account.db.weeklyRunGuideDao().merge(it.toEntity()) }
             account.db.stageDao().upsertStage(sample.stageState!!.toEntity())
         }

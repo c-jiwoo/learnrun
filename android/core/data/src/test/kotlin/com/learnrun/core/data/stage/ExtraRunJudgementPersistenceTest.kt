@@ -70,6 +70,7 @@ class ExtraRunJudgementPersistenceTest {
     fun setUp() {
         account = TestAccount.open()
         repository = StageRepositoryImpl(account.databases, OutboxWriter(ids), clock, engine, ids)
+        // 오늘 계획 조회도 보므로 같은 단계의 여정 계정을 쓴다. 이전 사다리 계정은 조회 때 첫 여정으로 바뀐다(FR-043).
         sample = SampleRunGenerator.generate(SampleScenario.STAGE_WEEK_3X_FRESH, 54, clock, account.userId)
     }
 
@@ -270,6 +271,7 @@ class ExtraRunJudgementPersistenceTest {
             account.db.stageDao().upsertMeasurements(sample.measurements.map { it.toEntity() })
             account.db.stageDao().upsertReservations(sample.ladderReservations.map { it.toEntity() })
             account.db.stageLadderDao().insert(sample.stageLadders.single().toEntity())
+            account.db.journeyDao().upsertJourneys(sample.journeys.map { it.toEntity() })
             account.db.weeklyRunGuideDao().merge(sample.weeklyRunGuides.single().toEntity())
             account.db.stageDao().upsertStage(sample.stageState!!.toEntity())
             for (number in 101..103) {
@@ -320,6 +322,10 @@ class ExtraRunJudgementPersistenceTest {
                     axis = ladder.axis,
                     targetDistanceMeters = ladder.targetDistanceMeters,
                     ladderId = ladder.id,
+                    // 여정 표본이면 001 1.6.0 RunStart 여정도 채운다.
+                    journeyId = ladder.journeyId,
+                    journeyKind = ladder.kind,
+                    stageRuleVersion = ladder.ruleVersion.takeIf { ladder.isJourney },
                     currentStageNumber = state.currentStageNumber,
                     selectedStageNumber = state.currentStageNumber,
                     challengeStageNumber = if (kind == RunKind.CHALLENGE) target else null,

@@ -78,6 +78,8 @@ import com.learnrun.feature.report.UpdatePerceivedExertionUseCase
 import com.learnrun.feature.report.card.RecordCardHost
 import com.learnrun.feature.report.charts.MetricDetailRoute
 import com.learnrun.feature.stage.usecase.MarkLowerStageSuggested
+import com.learnrun.feature.stage.usecase.PreviewNextJourney
+import com.learnrun.feature.stage.usecase.StartNextJourney
 import com.learnrun.feature.tracking.engine.ActiveRunSessionHolder
 import com.learnrun.feature.tracking.engine.RunSessionControllerImpl
 import com.learnrun.feature.tracking.service.RunNotification
@@ -137,6 +139,12 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var markLowerStageSuggested: MarkLowerStageSuggested
+
+    @Inject
+    lateinit var previewNextJourney: PreviewNextJourney
+
+    @Inject
+    lateinit var startNextJourney: StartNextJourney
 
     @Inject
     lateinit var runController: RunSessionControllerImpl
@@ -238,6 +246,8 @@ class MainActivity : ComponentActivity() {
                             LearnRunNavHost(
                                 todayRunPlanReader = todayRunPlanReader,
                                 markLowerStageSuggested = markLowerStageSuggested,
+                                previewNextJourney = previewNextJourney,
+                                startNextJourney = startNextJourney,
                                 stageAccountId = currentAccountId,
                                 signedIn = isSignedIn,
                                 signupScreen = { onFinished -> SignupDestination(foundation, onFinished) },
