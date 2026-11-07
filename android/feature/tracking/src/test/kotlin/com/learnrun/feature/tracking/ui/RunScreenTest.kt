@@ -547,7 +547,7 @@ class RunScreenTest {
     @Test
     fun `측정 종료 확인은 여기까지 잰 값과 무효 기준만 말하고 승급·XP·최고 연속은 보여 주지 않는다`() {
         showEndConfirm(timeAxis.copy(kind = RunKind.ASSESSMENT))
-        compose.onNodeWithText("지금 끝내면 여기까지 잰 값으로 측정이 끝나요. 이동 시간 3분, 거리 300m를 못 채우면 무효라 다시 재야 해요.").assertExists()
+        compose.onNodeWithText("지금 끝내면 여기까지 잰 값으로 측정이 끝나요. 이동 시간 10분, 거리 300m를 못 채우면 무효라 다시 재야 해요.").assertExists()
         compose.onNodeWithText("확인하는 동안에도 기록은 이어져요.").assertExists()
         compose.onNodeWithText("승급", substring = true).assertDoesNotExist()
         compose.onNodeWithText("XP", substring = true).assertDoesNotExist()

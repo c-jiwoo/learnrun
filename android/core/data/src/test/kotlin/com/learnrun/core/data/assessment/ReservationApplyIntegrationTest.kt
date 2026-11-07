@@ -110,7 +110,7 @@ class ReservationApplyIntegrationTest {
                 .get(account.userId.toString())!!
                 .toDomain()
                 .goal
-        val first = AssessmentFixtures.run(AssessmentFixtures.USER_8MIN.spec.copy(goal = goal), 1, clock, account.userId)
+        val first = AssessmentFixtures.run(AssessmentFixtures.USER_12MIN.spec.copy(goal = goal), 1, clock, account.userId)
         account.db.runDao().upsertAggregate(first.toAggregate())
         val initial = assessment.saveValid(first.id, 3).getOrNull()!!
         assertEquals(DomainResult.Success(Unit), assessment.choose(initial.id, LadderChoice.DEFAULT))

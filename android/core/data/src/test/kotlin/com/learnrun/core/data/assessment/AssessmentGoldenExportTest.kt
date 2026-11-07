@@ -125,7 +125,7 @@ class AssessmentGoldenExportTest {
                         perceivedExertion = 4,
                     ).getOrNull()!!
             assertEquals(DomainResult.Success(Unit), repository.choose(reserve.id, LadderChoice.EASIER))
-            val keep = repository.saveValid(insert(AssessmentFixtures.USER_8MIN.spec, seed = 401).id, perceivedExertion = 3).getOrNull()!!
+            val keep = repository.saveValid(insert(AssessmentFixtures.USER_12MIN.spec, seed = 401).id, perceivedExertion = 3).getOrNull()!!
             assertEquals(DomainResult.Success(Unit), repository.choose(keep.id, LadderChoice.KEEP))
 
             val exported = export()

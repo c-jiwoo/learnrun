@@ -82,14 +82,14 @@
           "runId": "f2076e01-f3c6-4f75-8076-5b5b256d0bd0",
           "type": "FIRST",
           "configuration": "COMFORTABLE",
-          "sustainedMs": 170000,
-          "distanceMeters": 425.0,
+          "sustainedMs": 590000,
+          "distanceMeters": 1475.0,
           "comfortablePaceSecPerKm": 400.0,
           "endReason": "USER",
           "perceivedExertion": null,
           "valid": false,
           "invalidReason": "SHORT_MOVING_TIME",
-          "measuredAt": "2026-10-12T22:02:50Z",
+          "measuredAt": "2026-10-12T22:09:50Z",
           "axis": "DURATION",
           "goal": null,
           "estimatedTargetTimeMs": null
@@ -109,14 +109,14 @@
           "runId": "5af78dd4-04f0-4895-b973-12c91c94d303",
           "type": "FIRST",
           "configuration": "COMFORTABLE",
-          "sustainedMs": 240000,
+          "sustainedMs": 600000,
           "distanceMeters": 280.0,
-          "comfortablePaceSecPerKm": 857.0,
+          "comfortablePaceSecPerKm": 2143.0,
           "endReason": "USER",
           "perceivedExertion": null,
           "valid": false,
           "invalidReason": "SHORT_DISTANCE",
-          "measuredAt": "2026-10-12T22:04:00Z",
+          "measuredAt": "2026-10-12T22:10:00Z",
           "axis": "DURATION",
           "goal": null,
           "estimatedTargetTimeMs": null
@@ -190,14 +190,14 @@
           "runId": "5e3fdb78-8618-43db-8fff-60fe40e42c51",
           "type": "FIRST",
           "configuration": "COMFORTABLE",
-          "sustainedMs": 240000,
-          "distanceMeters": 266.7,
-          "comfortablePaceSecPerKm": 900.0,
+          "sustainedMs": 600000,
+          "distanceMeters": 270.0,
+          "comfortablePaceSecPerKm": 2222.0,
           "endReason": "STOP",
           "perceivedExertion": null,
           "valid": false,
           "invalidReason": "SHORT_DISTANCE",
-          "measuredAt": "2026-10-12T22:04:25Z",
+          "measuredAt": "2026-10-12T22:10:25Z",
           "axis": "DURATION",
           "goal": null,
           "estimatedTargetTimeMs": null
@@ -346,14 +346,14 @@
           "runId": "a0ec8503-ed00-4676-93cf-70b626b92ace",
           "type": "REASSESSMENT",
           "configuration": "COMFORTABLE",
-          "sustainedMs": 480000,
-          "distanceMeters": 1200.0,
+          "sustainedMs": 720000,
+          "distanceMeters": 1800.0,
           "comfortablePaceSecPerKm": 400.0,
           "endReason": "USER",
           "perceivedExertion": 3,
           "valid": true,
           "invalidReason": null,
-          "measuredAt": "2026-10-12T22:08:00Z",
+          "measuredAt": "2026-10-12T22:12:00Z",
           "axis": "DURATION",
           "goal": null,
           "estimatedTargetTimeMs": null
@@ -367,9 +367,9 @@
           "goal": null,
           "recommendedFirstGoal": {
             "axis": "DURATION",
-            "durationMs": 360000
+            "durationMs": 540000
           },
-          "reason": "8분을 쉬지 않고 달렸으니 6분부터 시작해요",
+          "reason": "12분을 쉬지 않고 달렸으니 9분부터 시작해요",
           "recommendedPace": {
             "fastSecPerKm": 385.0,
             "slowSecPerKm": 415.0
@@ -422,9 +422,9 @@
           "goal": null,
           "recommendedFirstGoal": {
             "axis": "DURATION",
-            "durationMs": 360000
+            "durationMs": 540000
           },
-          "reason": "8분을 쉬지 않고 달렸으니 6분부터 시작해요",
+          "reason": "12분을 쉬지 않고 달렸으니 9분부터 시작해요",
           "recommendedPace": {
             "fastSecPerKm": 385.0,
             "slowSecPerKm": 415.0
@@ -863,14 +863,14 @@
           "runId": "80c9845a-723a-4258-8e8c-09c56e1dfbdc",
           "type": "REASSESSMENT",
           "configuration": "WALK_RUN",
-          "sustainedMs": 330000,
-          "distanceMeters": 616.7,
+          "sustainedMs": 690000,
+          "distanceMeters": 1266.7,
           "comfortablePaceSecPerKm": 400.0,
           "endReason": "STOP",
           "perceivedExertion": 3,
           "valid": true,
           "invalidReason": null,
-          "measuredAt": "2026-10-12T22:05:55Z",
+          "measuredAt": "2026-10-12T22:11:55Z",
           "axis": "DURATION",
           "goal": null,
           "estimatedTargetTimeMs": null
@@ -908,9 +908,9 @@
           "goal": null,
           "recommendedFirstGoal": {
             "axis": "DURATION",
-            "durationMs": 240000
+            "durationMs": 540000
           },
-          "reason": "5분 30초를 쉬지 않고 달렸으니 4분부터 시작해요",
+          "reason": "11분 30초를 쉬지 않고 달렸으니 9분부터 시작해요",
           "recommendedPace": {
             "fastSecPerKm": 385.0,
             "slowSecPerKm": 415.0
@@ -963,9 +963,9 @@
           "goal": null,
           "recommendedFirstGoal": {
             "axis": "DURATION",
-            "durationMs": 240000
+            "durationMs": 540000
           },
-          "reason": "5분 30초를 쉬지 않고 달렸으니 4분부터 시작해요",
+          "reason": "11분 30초를 쉬지 않고 달렸으니 9분부터 시작해요",
           "recommendedPace": {
             "fastSecPerKm": 385.0,
             "slowSecPerKm": 415.0
@@ -1139,14 +1139,14 @@
           "runId": "4976a38d-ae1c-4248-9b35-2bf2b7e787b0",
           "type": "REASSESSMENT",
           "configuration": "COMFORTABLE",
-          "sustainedMs": 480000,
-          "distanceMeters": 1200.0,
+          "sustainedMs": 720000,
+          "distanceMeters": 1800.0,
           "comfortablePaceSecPerKm": 400.0,
           "endReason": "USER",
           "perceivedExertion": 3,
           "valid": true,
           "invalidReason": null,
-          "measuredAt": "2026-10-12T22:08:00Z",
+          "measuredAt": "2026-10-12T22:12:00Z",
           "axis": "DURATION",
           "goal": null,
           "estimatedTargetTimeMs": null
@@ -1160,9 +1160,9 @@
           "goal": null,
           "recommendedFirstGoal": {
             "axis": "DURATION",
-            "durationMs": 360000
+            "durationMs": 540000
           },
-          "reason": "8분을 쉬지 않고 달렸으니 6분부터 시작해요",
+          "reason": "12분을 쉬지 않고 달렸으니 9분부터 시작해요",
           "recommendedPace": {
             "fastSecPerKm": 385.0,
             "slowSecPerKm": 415.0
@@ -1194,9 +1194,9 @@
           "goal": null,
           "recommendedFirstGoal": {
             "axis": "DURATION",
-            "durationMs": 360000
+            "durationMs": 540000
           },
-          "reason": "8분을 쉬지 않고 달렸으니 6분부터 시작해요",
+          "reason": "12분을 쉬지 않고 달렸으니 9분부터 시작해요",
           "recommendedPace": {
             "fastSecPerKm": 385.0,
             "slowSecPerKm": 415.0

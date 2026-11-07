@@ -94,7 +94,7 @@ class ReassessmentPreservesHistoryTest {
     @Test
     fun `새로 짜기는 다음 스테이지 달리기 출발 때 9단계로 이어 붙이고 이전 기록을 지우지 않는다`() =
         runTest {
-            val firstRun = AssessmentFixtures.run(AssessmentFixtures.USER_8MIN.spec, 1, clock, account.userId)
+            val firstRun = AssessmentFixtures.run(AssessmentFixtures.USER_12MIN.spec, 1, clock, account.userId)
             account.db.runDao().upsertAggregate(firstRun.toAggregate())
             val first = repository.saveValid(firstRun.id, perceivedExertion = 3).getOrNull()!!
             assertEquals(DomainResult.Success(Unit), repository.choose(first.id, LadderChoice.DEFAULT))
