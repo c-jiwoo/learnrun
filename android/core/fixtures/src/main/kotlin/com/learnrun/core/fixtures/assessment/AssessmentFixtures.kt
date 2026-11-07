@@ -230,7 +230,10 @@ object AssessmentFixtures {
                 ),
         )
 
-    /** 2-4: 거리 축 300m, 체감 5. 240m에서 300m를 줄이면 최저 100m로 맞춘다. */
+    /**
+     * 2-4: 거리 축 300m, 체감 5. 240m에서 300m를 줄이면 최저 100m로 맞춘다.
+     * 추천 입력으로만 쓰는 표본이라 무효 판정(이동 10분)을 거치지 않는다. T091에서 VDOT 표본으로 바꾼다.
+     */
     val RECOMMEND_DISTANCE_300M_EX5 =
         RecommendSample(
             name = "RECOMMEND_DISTANCE_300M_EX5",
