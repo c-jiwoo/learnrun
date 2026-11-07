@@ -14,6 +14,7 @@ import com.learnrun.core.domain.model.run.RunStartSnapshot
 import com.learnrun.core.domain.model.run.WeatherHour
 import com.learnrun.core.domain.model.run.WeightSource
 import com.learnrun.core.domain.model.stage.AssessmentConfiguration
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.port.StartRequest
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.RunSlotKind
@@ -145,6 +146,9 @@ internal object WatchPrepPayload {
     private fun snapshot(s: RunStartSnapshot) =
         obj(
             "runId" to value(s.runId),
+            "journeyId" to value(s.journeyId),
+            "journeyKind" to value(s.journeyKind),
+            "stageRuleVersion" to value(s.stageRuleVersion),
             "axis" to value(s.axis),
             "targetDistanceMeters" to s.targetDistanceMeters?.let(::JsonPrimitive),
             "ladderId" to value(s.ladderId),
@@ -169,6 +173,9 @@ internal object WatchPrepPayload {
     private fun readSnapshot(s: JsonObject) =
         RunStartSnapshot(
             runId = id(s.requiredText("runId")),
+            journeyId = s.text("journeyId")?.let(::id),
+            journeyKind = s.text("journeyKind")?.let(JourneyKind::valueOf),
+            stageRuleVersion = s.text("stageRuleVersion"),
             axis = Axis.valueOf(s.requiredText("axis")),
             targetDistanceMeters = s.optional("targetDistanceMeters")?.double,
             ladderId = s.text("ladderId")?.let(::id),

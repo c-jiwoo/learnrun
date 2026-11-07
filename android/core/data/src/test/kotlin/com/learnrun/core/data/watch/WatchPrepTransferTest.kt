@@ -32,6 +32,22 @@ import java.util.UUID
 
 /** 전송·보관·ACK를 실제 codec으로 왕복시킨다. 센서나 Data Layer 라디오만 대역으로 바꾼다. */
 class WatchPrepTransferTest {
+    @Test fun `요청에 붙은 여정과 준비 완료 여정이 다르면 보완하지 않고 거절한다`() {
+        val snapshot =
+            envelope.snapshot.copy(
+                journeyId = envelope.snapshot.ladderId,
+                journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.HOLD,
+                stageRuleVersion = "stage-2.0.0",
+            )
+        val wrong =
+            envelope.copy(
+                snapshot = snapshot,
+                request = envelope.request.copy(start = envelope.request.start.copy(startSnapshot = envelope.snapshot)),
+            )
+        assertTrue(wrong.validate() is DomainResult.Failure)
+        assertTrue(snapshot.copy(journeyKind = null).validate() is DomainResult.Failure)
+    }
+
     @Test fun `여정과 규칙 버전 및 늘리기 줄이기 목표가 준비값 왕복에서 보존된다`() {
         val journey = com.learnrun.core.domain.model.stage.JourneyKind.EXTEND
         for ((kind, goal) in listOf(
