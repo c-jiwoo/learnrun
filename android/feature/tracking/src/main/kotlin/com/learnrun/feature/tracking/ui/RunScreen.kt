@@ -623,6 +623,22 @@ private fun RemainingCard(
             style = typography.numberHero,
             modifier = Modifier.padding(top = spacing.xxs).testTag(RunScreenTags.REMAINING),
         )
+        if (snapshot.journeyKind == com.learnrun.core.domain.model.stage.JourneyKind.EXTEND) {
+            snapshot.remainingDistanceMeters?.let { distance ->
+                Text(
+                    text = stringResource(R.string.run_remaining_distance),
+                    color = colors.textSecondary,
+                    style = typography.labelSmall,
+                    modifier = Modifier.padding(top = spacing.md),
+                )
+                NumberText(
+                    text = withUnit("${km(distance)} $unit", unit, typography.title),
+                    color = colors.textPrimary,
+                    style = typography.numberHero,
+                    modifier = Modifier.padding(top = spacing.xxs).testTag("run_remaining_distance"),
+                )
+            }
+        }
         if (streak != null) {
             LearnRunProgressBar(streak.currentMs.toFloat() / streak.goalMs, Modifier.padding(top = spacing.sm))
             ProgressCaption(stringResource(R.string.run_streak_progress, clock(streak.currentMs)), clock(streak.goalMs))
