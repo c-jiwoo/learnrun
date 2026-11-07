@@ -31,7 +31,7 @@
 | remaining | `Remaining.Time(ms) / Remaining.Distance(m) / null` | FR-002. 시간 축은 현재 연속 구간 기준, 달성 뒤 0. |
 | journeyKind | `EXTEND / REDUCE / HOLD / null` | 시작 조건의 여정 종류. 이전 기록은 null. |
 | remainingDistanceMeters | Double? | 늘리기는 출발부터 목표 거리까지, 거리 버티기는 현재 연속 구간 기준. 목표를 채우면 0. |
-| currentContinuousDistanceMeters, maxContinuousDistanceMeters | Double? | 거리 버티기의 현재·최장 연속 거리. 그 밖에는 null. |
+| currentContinuousDistanceMeters, maxContinuousDistanceMeters | Double? | 거리 버티기의 현재·최장 연속 거리. 이동이 확인된 거리만 포함하며 멈춤·재개 판정 대기 중 거리는 보류한다. 그 밖에는 null. |
 | goalCompleted | Boolean | FR-039 기준을 한 번이라도 채웠는지. |
 | currentSplitIndex | Int | 0부터. |
 | firstKilometer | Boolean | 거리 1km 전. |

@@ -17,7 +17,7 @@
 | elapsedMs, movingMs | DurationMs | 0 ≤ moving ≤ elapsed. 일시정지와 `APP_GAP`은 moving에서 뺀다. `STOPPED_EXCLUDED`는 elapsed·moving 모두에 남고 판정에서만 빠진다. |
 | distanceMeters | Meters | 채택 점 거리 합. 신호 불량 구간은 메우지 않는다. |
 | currentContinuousMs, maxContinuousMovingMs | DurationMs, DurationMs? | 시간 축 스테이지 러닝만 값이 있다(FR-038). |
-| currentContinuousDistanceMeters, maxContinuousDistanceMeters | Meters? | 거리 버티기 여정의 현재·최장 연속 거리. 일시정지·멈춤·일반 러닝 앱 공백에서 현재 구간을 끝내며 최장은 보존한다. 001이 만든 Room 24 컬럼을 사용한다. |
+| currentContinuousDistanceMeters, maxContinuousDistanceMeters | Meters? | 거리 버티기 여정의 현재·최장 연속 거리. 이동이 확인된 거리만 저장하며 멈춤·재개 판정 대기 중 거리는 저장하지 않는다. 일시정지·멈춤·일반 러닝 앱 공백에서 현재 구간을 끝내며 최장은 보존한다. 001이 만든 Room 24 컬럼을 사용한다. |
 | durationGoalAchieved, goalCompletedAt | Boolean?, Instant? | 한 번 true·값이 들어가면 바뀌지 않는다. |
 | nextSplitIndex, lastPointSeq, lastCadenceSeq | Int | 다음 저장 위치. seq는 0부터, 중복 금지. |
 | stepCounterBase | Double? | 시작 시 `TYPE_STEP_COUNTER` 값. 센서·권한이 없으면 null. |
