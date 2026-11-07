@@ -7,8 +7,8 @@
 
 | 검증 | 결과 |
 | --- | --- |
-| `ContinuousAndCompletionTest` | 14건 통과, 실패·생략 0건 |
-| `feature:tracking` 전체 단위 테스트 | 리뷰 수정 후 233건 통과, 실패·생략 0건. Robolectric Compose UI 테스트 포함 |
+| `ContinuousAndCompletionTest`·`MotionDetectorTest` | 각각 16건·10건 통과, 실패·생략 0건 |
+| `feature:tracking` 전체 단위 테스트 | 추가 리뷰 수정 후 242건 통과, 실패·생략 0건. Robolectric Compose UI 테스트 포함 |
 | `RunCheckpointWriterTest`·`RunRepositoryImplTest` | 합계 25건 통과, 실패·생략 0건 |
 | 워치 `compileFakeDebugKotlin` | 통과. 기존 공용 함수 호출과의 호환성 확인 |
 | `core:domain`·`core:fixtures`·`core:data`·`feature:tracking` ktlint | 통과 |
@@ -51,4 +51,16 @@
 
 ```powershell
 .\gradlew.bat :feature:tracking:testDebugUnitTest :feature:tracking:ktlintCheck :feature:tracking:lintDebug --continue
+```
+
+## 거리 버티기 추가 리뷰 반영
+
+- `forRun`도 완료 판정과 같은 목표 거리 선택 함수를 쓴다. 목표 거리 누락 시 시작 조건의 `targetDistanceMeters`를 사용하며, 둘 다 없으면 거리 완료를 활성화하지 않는다. 정상 시작 경로의 필수 목표 검증은 유지한다.
+- 멈춤 후보 거리는 이동 여부를 확인할 때까지 보류한다. 멈춤으로 확정되면 후보 거리를 버리고 연속 구간을 끝내며, 재개 후보만 다음 구간에 반영한다. 보류 거리는 완료 이벤트·최장 연속 거리·체크포인트에 포함하지 않는다. 기존 Room 24 컬럼을 그대로 사용한다.
+- 수정 전 90m 목표에서 약 79.9m 이동 후 GPS 잡음이 섞이면 멈춤 확정 전에 완료되는 것을 재현했다. 수정 후에는 완료·완료 시각·완료 이벤트가 발생하지 않고, 멈춤 중 현재 거리는 0이며 확인된 최장값은 보존된다.
+- `HoldDistanceSafetyTest` 9건을 추가했다. 목표 거리 폴백, 지연 중 잡음, 확정 전 종료·복구, 정상 완료 후 휴식, 잠깐 느려졌다 재개, `SIGNAL_WAIT_30S`의 구간 분리, 신호 불량·거리 미채택, 걸음이 있는 느린 걷기를 검증한다.
+- 아래 명령으로 도메인 26건과 tracking 전체 242건, 두 모듈 ktlint·lint, Wear 컴파일을 확인했다. 모두 통과했다. 저장소 테스트 25건은 앞선 검증 결과이며 이번에는 다시 실행하지 않았다. 실기기 검증은 남아 있다.
+
+```powershell
+.\gradlew.bat :core:domain:test --tests '*ContinuousAndCompletionTest' --tests '*MotionDetectorTest' :feature:tracking:testDebugUnitTest :core:domain:ktlintCheck :feature:tracking:ktlintCheck :core:domain:lintJvm :feature:tracking:lintDebug :wear:compileFakeDebugKotlin --continue --console=plain
 ```
