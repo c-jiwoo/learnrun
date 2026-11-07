@@ -42,6 +42,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -221,7 +222,9 @@ class ReservationApplyIntegrationTest {
         val streakState: StreakStateEntity?,
     )
 
-    @Test fun `실제 출발 준비는 빈도만 바뀌면 예약을 유지하고 9단계에 적용하며 이력을 보존한다`() =
+    @Ignore("[1.6.0-보류] 재측정 RESERVED 예약을 출발 때 9단계로 이어 적용하는 전제(004 T133에서 삭제). 003 T130에서 재측정 새 여정 1단계 기준으로 다시 씀")
+    @Test
+    fun `실제 출발 준비는 빈도만 바뀌면 예약을 유지하고 9단계에 적용하며 이력을 보존한다`() =
         runTest {
             val reserved = reserveAtEight()
             val old = stages.observe().first()!!

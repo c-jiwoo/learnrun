@@ -72,7 +72,7 @@ private fun preRun(
 private val slots =
     PreRunSlots(
         selectionPanel = { plan, selection, onSelectionChange ->
-            RunSelectionPanel(plan = plan, selection = selection, onSelectionChange = onSelectionChange, onReassess = {})
+            RunSelectionPanel(plan = plan, selection = selection, onSelectionChange = onSelectionChange, onSetNextGoal = {})
         },
         assessmentGuide = { FirstAssessmentGuideCard(plan = it) },
     )

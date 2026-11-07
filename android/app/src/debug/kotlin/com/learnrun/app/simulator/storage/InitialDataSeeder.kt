@@ -1,6 +1,7 @@
 package com.learnrun.app.simulator.storage
 
 import com.learnrun.core.data.db.UserDatabaseProvider
+import com.learnrun.core.data.db.mapper.toDomain
 import com.learnrun.core.data.debug.RoomFoundationSeedWriter
 import com.learnrun.core.data.network.NetworkJson
 import com.learnrun.core.data.network.dto.FoundationStateDto
@@ -17,6 +18,8 @@ import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.UserProfile
+import com.learnrun.core.domain.model.stage.JourneyEndReason
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.domain.port.ProfileRepository
@@ -32,17 +35,19 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import java.time.Instant
 import java.util.UUID
 import javax.inject.Inject
 
 /**
  * 실행 준비 때 시나리오 initialData를 새 테스트 저장 공간에 복원한다(scenario-format 초기 데이터, T080).
- * 순서는 profile → foundation(측정, 스테이지, 사다리 예약·이력, 목표 변경) → 사다리다. 값은 001 decoder와 004 모델 검증을 그대로 거친다.
+ * 순서는 profile → foundation(측정, 여정, 스테이지, 사다리 예약·이력, 목표 변경) → 사다리다. 값은 001 decoder와 004 모델 검증을 그대로 거친다.
  * 사용자 id는 지금 테스트 공간을 연 계정으로 바꿔 넣는다. 외부로 보내는 outbox는 테스트 공간이라 전송되지 않는다.
  */
 class InitialDataSeeder
@@ -112,6 +117,21 @@ class InitialDataSeeder
                 stages.saveAssessment(measurement).let { if (it is DomainResult.Failure) return it }
             }
             val writer = RoomFoundationSeedWriter(databases, outbox)
+            // 스테이지 상태가 가리키는 001 여정(stage-2.0.0)을 먼저 넣는다. 사용자당 진행 중인 여정은 하나라(001 JourneyDao),
+            // 반영 모드 계정에 진행 중인 여정이 있으면 시나리오 측정에서 새 여정을 시작한 것처럼 REASSESSMENT로 끝낸다.
+            if (foundation.journeys.isNotEmpty()) {
+                val restored = foundation.journeys.map { it.id }.toSet()
+                val ended =
+                    databases
+                        .currentOrNull()
+                        ?.journeyDao()
+                        ?.listJourneys(userId.toString())
+                        .orEmpty()
+                        .map { it.toDomain() }
+                        .filter { it.endedAt == null && it.id !in restored }
+                        .map { it.copy(endedAt = maxOf(restoredAt, it.startedAt), endReason = JourneyEndReason.REASSESSMENT) }
+                writer.putJourneys(ended + foundation.journeys)
+            }
             writer.putStage(foundation.stage, foundation.ladderReservations, foundation.ladderHistory, ladders)
             writer.putGoalChangeReservations(foundation.goalChanges)
             return DomainResult.Success(Unit)
@@ -158,7 +178,7 @@ class InitialDataSeeder
 
 /**
  * 반영 모드로 시나리오 초기 상태를 복원할 때 initialData의 측정·사다리 예약·이력·목표 변경 ID를 실행마다 새로 매긴다(T104, research §14).
- * 같은 시나리오를 여러 번 반영해도 앞선 행을 덮어쓰지 않고 따로 쌓이게 한다. 사다리 ID는 004 규칙대로 계정과 바뀐 기준 ID로 다시 계산한다.
+ * 같은 시나리오를 여러 번 반영해도 앞선 행을 덮어쓰지 않고 따로 쌓이게 한다. 사다리 ID와 여정 ID는 004 규칙대로 계정과 바뀐 기준 ID로 다시 계산한다.
  * 서로 참조하는 ID(스테이지 assessmentId·ladderId, 시작 조건 ladderId 등)는 같은 대응표로 함께 바꾼다. 사용자 ID는 바꾸지 않는다.
  */
 object InitialDataIds {
@@ -192,7 +212,10 @@ object InitialDataIds {
                     LadderSource.GOAL_CHANGE -> ladder.text("goalChangeReservationId") ?: ladder.text("profileChangeId")
                     else -> ladder.text("ladderReservationId")
                 } ?: return@forEach
-            mapping[old] = LadderIds.create(userId, Id(UUID.fromString(mapping.getValue(basis)))).toString()
+            val ladderId = LadderIds.create(userId, Id(UUID.fromString(mapping.getValue(basis))))
+            mapping[old] = ladderId.toString()
+            // stage-2.0.0 여정 id는 사다리 id에서 나온다(LadderIds.journeyId). 여정·스테이지 상태가 같은 id를 가리키게 함께 바꾼다.
+            ladder.text("journeyId")?.let { mapping[it] = LadderIds.journeyId(ladderId).toString() }
         }
         return replace(data, mapping) as JsonObject
     }
@@ -213,6 +236,7 @@ object InitialDataIds {
 /**
  * 004 StageLadder의 시나리오 JSON(scenario-format 초기 데이터). 001 wire DTO가 없어 004 data-model §1 이름을 그대로 쓴다.
  * userId는 쓰지 않고 복원하는 계정으로 채운다. revision·updatedAt은 복원 때 정한다.
+ * stage-2.0.0 여정 필드(journeyId~firstGap)도 data-model §1 이름 그대로 쓰고, 없으면 stage-1.x 사다리로 읽는다.
  */
 object StageLadderJson {
     fun encode(ladder: StageLadder): JsonObject =
@@ -249,6 +273,18 @@ object StageLadderJson {
                         )
                     } ?: JsonNull
                 ),
+                "journeyId" to id(ladder.journeyId),
+                "journeyIndex" to (ladder.journeyIndex?.let(::JsonPrimitive) ?: JsonNull),
+                "kind" to (ladder.kind?.name?.let(::JsonPrimitive) ?: JsonNull),
+                "fixedDurationMs" to (ladder.fixedDurationMs?.let(::JsonPrimitive) ?: JsonNull),
+                "finalTargetDistanceMeters" to (ladder.finalTargetDistanceMeters?.let(::JsonPrimitive) ?: JsonNull),
+                "finalTargetRecordMs" to (ladder.finalTargetRecordMs?.let(::JsonPrimitive) ?: JsonNull),
+                "journeyGoal" to
+                    (ladder.journeyGoal?.let { NetworkJson.json.encodeToJsonElement(GoalDto.serializer(), it.toDto()) } ?: JsonNull),
+                "intermediateGoal" to (ladder.intermediateGoal?.let(::JsonPrimitive) ?: JsonNull),
+                "previousLadderId" to id(ladder.previousLadderId),
+                "startVdot" to (ladder.startVdot?.let(::JsonPrimitive) ?: JsonNull),
+                "firstGap" to (ladder.firstGap?.let(::JsonPrimitive) ?: JsonNull),
             ),
         )
 
@@ -291,6 +327,18 @@ object StageLadderJson {
                                 targetDistanceMeters = it.double("targetDistanceMeters"),
                             )
                         },
+                    // stage-2.0.0 여정 필드. stage-1.x 사다리는 적지 않는다.
+                    journeyId = json.id("journeyId"),
+                    journeyIndex = json.value("journeyIndex")?.intOrNull,
+                    kind = json.value("kind")?.contentOrNull?.let(JourneyKind::valueOf),
+                    fixedDurationMs = json.value("fixedDurationMs")?.longOrNull,
+                    finalTargetDistanceMeters = json.double("finalTargetDistanceMeters"),
+                    finalTargetRecordMs = json.value("finalTargetRecordMs")?.longOrNull,
+                    journeyGoal = (json["journeyGoal"] as? JsonObject)?.let(::goal),
+                    intermediateGoal = json.value("intermediateGoal")?.booleanOrNull,
+                    previousLadderId = json.id("previousLadderId"),
+                    startVdot = json.double("startVdot"),
+                    firstGap = json.double("firstGap"),
                 )
             }.getOrElse { return DomainResult.Failure(DomainError.Validation("stageLadder")) }
         return ladder.validate()
@@ -305,7 +353,9 @@ object StageLadderJson {
 
     private fun JsonObject.text(key: String): String = getValue(key).jsonPrimitive.content
 
-    private fun JsonObject.double(key: String): Double? = (this[key] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.doubleOrNull
+    private fun JsonObject.double(key: String): Double? = value(key)?.doubleOrNull
+
+    private fun JsonObject.value(key: String): JsonPrimitive? = (this[key] as? JsonPrimitive)?.takeIf { it !is JsonNull }
 
     private fun JsonObject.id(key: String): Id? =
         (this[key] as? JsonPrimitive)
