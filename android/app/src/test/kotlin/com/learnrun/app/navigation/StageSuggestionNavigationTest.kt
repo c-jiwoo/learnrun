@@ -47,7 +47,7 @@ class StageSuggestionNavigationTest {
         composeRule.runOnIdle {
             assertEquals(listOf(marker.identity()), marker.calls)
             assertEquals(false, marker.plan.lowerStageSuggestion)
-            marker.publish(marker.plan.copy(version = 100, reselectionRequired = true))
+            marker.publish(marker.plan.copy(version = 100))
         }
         assertSuggestion()
         composeRule.onNodeWithTag("stage_current_stage").assertTextContains("5", substring = true)

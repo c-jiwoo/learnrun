@@ -28,7 +28,6 @@
     <string name="debug_screens_assessment_result">측정 결과</string>
     <string name="debug_screens_ladder_recommend">시작 스테이지 추천</string>
     <string name="debug_screens_assessment_invalid">측정 무효</string>
-    <string name="debug_screens_reselection">재선택 안내</string>
 
     <string name="debug_screens_stage_home">스테이지 홈</string>
 

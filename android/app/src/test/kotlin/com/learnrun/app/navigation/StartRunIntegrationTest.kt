@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.room.withTransaction
 import androidx.test.core.app.ApplicationProvider
 import com.learnrun.app.watch.RunControllerHarness
+import com.learnrun.core.data.db.mapper.toAggregate
 import com.learnrun.core.data.db.mapper.toEntity
 import com.learnrun.core.data.onboarding.toEntity
 import com.learnrun.core.data.prerun.PreRunDraftRepositoryImpl
@@ -98,6 +99,8 @@ class StartRunIntegrationTest {
             db.withTransaction {
                 db.userProfileDao().upsert(bundle.profile.copy(defaultPhonePosition = PhonePosition.HAND).toEntity(null, null))
                 db.stageDao().upsertMeasurements(bundle.measurements.map { it.toEntity() })
+                // 표본은 stage-1.x 사다리라 조회 때 적용 측정으로 첫 여정을 만든다(004 FR-043). 그 측정 run이 있어야 한다.
+                bundle.runs.forEach { db.runDao().upsertAggregate(it.toAggregate()) }
                 bundle.stageLadders.forEach {
                     db.stageLadderDao().insert(
                         it

@@ -200,6 +200,8 @@ class StageJudgementIntegrationTest {
             account.db.stageDao().upsertMeasurements(sample.measurements.map { it.toEntity() })
             account.db.stageDao().upsertReservations(sample.ladderReservations.map { it.toEntity() })
             account.db.stageLadderDao().insert(sample.stageLadders.single().toEntity())
+            // 30분 늘리기 여정 표본(T136)이라 001 Journey도 넣는다.
+            account.db.journeyDao().upsertJourneys(sample.journeys.map { it.toEntity() })
             account.db.weeklyRunGuideDao().merge(sample.weeklyRunGuides.single().toEntity())
             account.db.stageDao().upsertStage(sample.stageState!!.toEntity())
         }
@@ -250,6 +252,9 @@ class StageJudgementIntegrationTest {
                     axis = ladder.axis,
                     targetDistanceMeters = ladder.targetDistanceMeters,
                     ladderId = ladder.id,
+                    journeyId = ladder.journeyId,
+                    journeyKind = ladder.kind,
+                    stageRuleVersion = ladder.ruleVersion.takeIf { ladder.isJourney },
                     currentStageNumber = state.currentStageNumber,
                     selectedStageNumber = state.currentStageNumber,
                     challengeStageNumber = target,
