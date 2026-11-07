@@ -41,3 +41,13 @@
 - 004가 실제 생성한 여정으로 005 준비 → WATCH 전송·달리기 → 휴대폰 수신 → 009 결과·004 승급까지 통합 확인한다. 003이 담당하는 측정 흐름은 수정하지 않았다.
 - 프로세스 종료 시 마지막 성공한 저장 이후 진행분(기본 주기 10초)과 미확정 보류 거리는 복구되지 않을 수 있다. 속도 결측 중 보류는 정상 tick 기준 최근 최대 5초지만, 저장 실패·프로세스 정지 시 전체 복구 손실 범위가 더 길 수 있다. 실제 거리 오차와 배터리 기준은 실기기 확인 전까지 통과로 보지 않는다.
 - 체크리스트는 `requirements.md` 16/16 통과했고 마커를 수정하지 않았다. `.specify/extensions.yml`이 없어 사전·사후 확장 hook은 없다. 기존 ignore 설정을 확인했으며 새 빌드 도구·의존성·Docker context는 추가하지 않았다.
+
+## MR 전 최신 dev 통합 확인
+
+- `origin/dev`의 `2ec96f560`(004 머지)을 `git merge`로 합쳤다. 겹친 `docs/design/screens.md`는 자동 병합됐고 두 spec의 기록이 함께 남았다.
+- 위 워치 관련 483건을 다시 확인하고, `app`의 `WatchPrepIntegrationTest` 1건을 더해 총 484건이 통과했다(실패·오류·생략 0건). 이 통합 테스트는 실제 004 목표 변경 여정 적용·Room 준비 → 005 WATCH 전달 → 013 codec·영구 보관·ACK를 확인한다. 무선 통신만 대역이며 실기기·009 결과와 승급까지의 전체 흐름은 검증하지 않았다.
+- 관련 세 모듈 ktlint, data·wear lint, 워치 APK 빌드도 같은 병합 상태에서 통과했다.
+
+```powershell
+.\gradlew.bat :core:domain:test --tests '*watch*' :core:fixtures:test --tests '*watch*' :core:data:testFakeDebugUnitTest --tests '*watch*' :wear:testFakeDebugUnitTest :app:testFakeDebugUnitTest --tests '*WatchPrepIntegrationTest' :core:domain:ktlintCheck :core:data:ktlintCheck :wear:ktlintCheck :core:data:lintFakeDebug :wear:lintFakeDebug :wear:assembleFakeDebug --continue --console=plain
+```
