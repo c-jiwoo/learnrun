@@ -360,8 +360,16 @@ internal fun GoalActions(
 }
 
 @Composable
-private fun durationObject(ms: Long): String =
-    stringResource(if (ms % 60_000L == 0L) R.string.run_object_eul else R.string.run_object_reul, durationText(ms))
+private fun durationObject(ms: Long): String = objectText(durationText(ms))
+
+@Composable
+private fun objectText(text: String): String = stringResource(objectParticleResource(text), text)
+
+internal fun objectParticleResource(text: String): Int {
+    val last = text.trimEnd().lastOrNull()?.code ?: return R.string.run_object_reul
+    val hasFinalConsonant = last in 0xAC00..0xD7A3 && (last - 0xAC00) % 28 != 0
+    return if (hasFinalConsonant) R.string.run_object_eul else R.string.run_object_reul
+}
 
 /** 이전 기록은 기존 축 문구를 유지하고, 새 러닝은 시작 당시 여정으로 안내한다. */
 @Composable
@@ -388,10 +396,7 @@ private fun journeyRule(
                     durationObject(it)
                 }
                     ?: snapshot.goalDistanceMeters?.let {
-                        stringResource(
-                            R.string.run_object_reul,
-                            stringResource(R.string.run_distance_value, km(it)),
-                        )
+                        objectText(stringResource(R.string.run_distance_value, km(it)))
                     }
                     ?: return null
             stringResource(if (challenge) R.string.run_rule_hold_challenge else R.string.run_rule_hold_maintenance, goal)
