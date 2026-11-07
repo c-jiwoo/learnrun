@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import com.learnrun.core.domain.assessment.AssessmentRules
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.CadenceSource
@@ -619,7 +620,12 @@ class RunScreenTest {
     @Test
     fun `측정 종료 확인은 여기까지 잰 값과 무효 기준만 말하고 승급·XP·최고 연속은 보여 주지 않는다`() {
         showEndConfirm(timeAxis.copy(kind = RunKind.ASSESSMENT))
-        compose.onNodeWithText("지금 끝내면 여기까지 잰 값으로 측정이 끝나요. 이동 시간 10분, 거리 300m를 못 채우면 무효라 다시 재야 해요.").assertExists()
+        val minimumMinutes = AssessmentRules.MIN_MOVING_MS / 60_000
+        val minimumMeters = AssessmentRules.MIN_DISTANCE_METERS.toInt()
+        compose
+            .onNodeWithText(
+                "지금 끝내면 여기까지 잰 값으로 측정이 끝나요. 이동 시간 ${minimumMinutes}분, 거리 ${minimumMeters}m를 못 채우면 무효라 다시 재야 해요.",
+            ).assertExists()
         compose.onNodeWithText("확인하는 동안에도 기록은 이어져요.").assertExists()
         compose.onNodeWithText("승급", substring = true).assertDoesNotExist()
         compose.onNodeWithText("XP", substring = true).assertDoesNotExist()

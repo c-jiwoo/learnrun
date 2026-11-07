@@ -53,6 +53,7 @@ import com.learnrun.core.designsystem.component.RunNoteTone
 import com.learnrun.core.designsystem.component.RunPillTone
 import com.learnrun.core.designsystem.component.enterUp
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.assessment.AssessmentRules
 import com.learnrun.core.domain.model.run.PauseKind
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.stage.JourneyKind
@@ -439,7 +440,13 @@ internal fun EndConfirmCard(
         Text(
             text =
                 if (assessment) {
-                    AnnotatedString(stringResource(R.string.run_end_body_assessment))
+                    AnnotatedString(
+                        stringResource(
+                            R.string.run_end_body_assessment,
+                            minutes(AssessmentRules.MIN_MOVING_MS),
+                            AssessmentRules.MIN_DISTANCE_METERS.toInt(),
+                        ),
+                    )
                 } else {
                     buildAnnotatedString {
                         append(stringResource(R.string.run_end_body_prefix))
