@@ -15,7 +15,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -29,7 +28,6 @@ import java.util.UUID
 @Config(sdk = [36])
 class StageSyncFaultTest {
     @Test
-    @Ignore("[1.6.0-보류] RECORD 축 전제(001 T220에서 새 RECORD 거절). 002 T170·004 T108 뒤 DISTANCE+목표 기록 여정으로 다시 씀")
     fun `crash recovery followed by genuine promotion keeps the sent guide body frozen`() =
         runTest {
             val fixture = StageSyncContractTest.Fixture(this)
@@ -78,7 +76,6 @@ class StageSyncFaultTest {
         }
 
     @Test
-    @Ignore("[1.6.0-보류] RECORD 축 전제(001 T220에서 새 RECORD 거절). 002 T170·004 T108 뒤 DISTANCE+목표 기록 여정으로 다시 씀")
     fun `promotion prerequisite revision conflict reaches pull merge and resumes foundation`() =
         runTest {
             val fixture = StageSyncContractTest.Fixture(this)
@@ -117,7 +114,6 @@ class StageSyncFaultTest {
 
     // S15P31E104-405: run 배치를 보낸 뒤 판정이 커밋되면 같은 전송의 guide가 그 판정보다 먼저 가서 서버가 영구 거절했다.
     @Test
-    @Ignore("[1.6.0-보류] RECORD 축 전제(001 T220에서 새 RECORD 거절). 002 T170·004 T108 뒤 DISTANCE+목표 기록 여정으로 다시 씀")
     fun `judgement committed after the run batch is sent before the guide that recognizes it`() =
         runTest {
             val fixture = StageSyncContractTest.Fixture(this)
@@ -152,7 +148,6 @@ class StageSyncFaultTest {
 
     // S15P31E104-410: -405 수정 전에 거절돼 CONFLICT로 남은 guide는 같은 주의 새 guide를 막는다. 18→19 migration이 지우면 다시 보낸다.
     @Test
-    @Ignore("[1.6.0-보류] RECORD 축 전제(001 T220에서 새 RECORD 거절). 002 T170·004 T108 뒤 DISTANCE+목표 기록 여정으로 다시 씀")
     fun `guide rejected before the -405 fix is resent after the 18 to 19 migration`() =
         runTest {
             val fixture = StageSyncContractTest.Fixture(this)
@@ -202,7 +197,6 @@ class StageSyncFaultTest {
         }
 
     @Test
-    @Ignore("[1.6.0-보류] RECORD 축 전제(001 T220에서 새 RECORD 거절). 002 T170·004 T108 뒤 DISTANCE+목표 기록 여정으로 다시 씀")
     fun `guide prerequisite rejection and committed ACK loss keep the same request across consumers`() =
         runTest {
             val fixture = StageSyncContractTest.Fixture(this)

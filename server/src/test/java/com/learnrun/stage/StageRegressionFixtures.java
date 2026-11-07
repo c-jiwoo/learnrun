@@ -38,11 +38,20 @@ public final class StageRegressionFixtures {
     var ladder =
         new StageLadderCreate(
             id,
+            null,
+            null,
             goal.axis(),
+            null,
+            null,
             goal.axis() == Axis.RECORD ? goal.distanceMeters() : null,
+            null,
+            null,
+            null,
+            false,
             first == 1
                 ? StageLadderCreate.Source.FIRST_ASSESSMENT
                 : StageLadderCreate.Source.REASSESSMENT,
+            null,
             reservation.id(),
             null,
             null,
@@ -51,9 +60,11 @@ public final class StageRegressionFixtures {
             measurement.id(),
             first,
             goal,
+            null,
+            null,
             reservation.recommendedPace(),
             StageRules.maximum(goal, first),
-            StageRules.VERSION,
+            StageRules.LEGACY_VERSION,
             appliedAt,
             appliedAt);
     new StageStore(jdbc, mapper).insert(user, ladder, appliedAt);
