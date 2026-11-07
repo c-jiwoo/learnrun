@@ -24,6 +24,7 @@ import com.learnrun.core.domain.stage.LadderIds
 import com.learnrun.core.domain.stage.ProfileStageTarget
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.domain.stage.model.AppliedProfileGoal
+import com.learnrun.core.domain.stage.model.LadderBasis
 import com.learnrun.core.domain.stage.model.LadderSource
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.RunSlotKind
@@ -89,14 +90,62 @@ class LegacyResetTest {
             .maintenanceStart(RunFixtures.runId(128), clock.now())
             .copy(selection = RunSelection(RunSlotKind.MAINTENANCE))
 
-    /** 주 3회·현재 5단계의 stage-1.0.0 사다리 계정. */
+    /**
+     * 주 3회·현재 5단계의 stage-1.0.0 사다리 계정. 새 주 샘플은 stage-2.0.0 여정이라(T136) 같은 측정·예약으로
+     * 1.6.0 전 고정 폭 사다리(1단계 12분)를 다시 만들고 여정 필드를 뗀다.
+     */
     private suspend fun seedLegacy(): SampleBundle {
-        val sample = SampleRunGenerator.generate(SampleScenario.STAGE_WEEK_3X_FRESH, 128, clock, account.userId)
+        val sample = legacySample(SampleRunGenerator.generate(SampleScenario.STAGE_WEEK_3X_FRESH, 128, clock, account.userId))
         assertFalse(sample.stageLadders.single().isJourney)
         assertNull(sample.stageState!!.journeyId)
         assertTrue(sample.journeys.isEmpty())
         account.seedJourneySample(sample)
         return sample
+    }
+
+    private fun legacySample(journey: SampleBundle): SampleBundle {
+        val state = requireNotNull(journey.stageState)
+        val firstGoal = Goal(Axis.DURATION, durationMs = 12L * 60_000)
+        val reservation =
+            journey.ladderReservations
+                .single { it.appliedLadderId == state.ladderId }
+                .copy(recommendedFirstGoal = firstGoal, selectedFirstGoal = firstGoal, appliedJourneyId = null, journeyKind = null)
+        val calculator = LadderCalculator()
+        val ladder =
+            calculator.create(
+                source = LadderSource.FIRST_ASSESSMENT,
+                axis = Axis.DURATION,
+                targetDistanceMeters = null,
+                firstGoal = firstGoal,
+                firstPace = reservation.recommendedPace,
+                firstStageNumber = 1,
+                basis =
+                    LadderBasis(
+                        userId = account.userId,
+                        ladderReservationId = reservation.id,
+                        basisMeasurementId = reservation.measurementId,
+                    ),
+                clock = FixedClock(requireNotNull(reservation.appliedAt), clock.zoneId()),
+            )
+        val step = requireNotNull(calculator.stepAt(ladder, state.currentStageNumber))
+        return journey.copy(
+            journeys = emptyList(),
+            stageLadders = listOf(ladder),
+            ladderReservations = journey.ladderReservations.map { if (it.id == reservation.id) reservation.copy(appliedLadderId = ladder.id) else it },
+            measurements = journey.measurements.map { it.copy(stageRuleVersion = null) },
+            runs = journey.runs.map { it.copy(start = it.start.copy(journeyId = null, journeyKind = null, stageRuleVersion = null)) },
+            stageState =
+                state.copy(
+                    ladderId = ladder.id,
+                    axis = ladder.axis,
+                    firstStageGoal = ladder.firstStageGoal,
+                    maintenanceGoal = step.maintenanceGoal,
+                    challengeGoal = step.challengeGoal,
+                    targetPace = step.paceRange,
+                    journeyId = null,
+                    journeyKind = null,
+                ),
+        )
     }
 
     /** 첫 측정과 같은 규칙(× 0.9·버티기 조건)으로 마지막 적용 측정에서 계산한 여정이어야 한다. */
