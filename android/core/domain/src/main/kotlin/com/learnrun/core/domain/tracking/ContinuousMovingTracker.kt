@@ -21,6 +21,7 @@ class ContinuousMovingTracker(
         private set
     private var maxDistance = 0.0
     private var distanceAchieved = false
+    val distanceEnabled: Boolean get() = distanceGoalMeters != null
     val maxContinuousDistanceMeters: Double? get() = distanceGoalMeters?.let { maxDistance }
 
     /** 거리 버티기에 채택된 이동 거리만 더한다. 걷기도 연속 이동이다. */
@@ -135,11 +136,15 @@ class ContinuousMovingTracker(
             kind: RunKind,
             goalSnapshot: GoalSnapshot,
             journeyKind: JourneyKind? = null,
+            targetDistanceMeters: Double? = null,
         ): ContinuousMovingTracker {
             val goal = goalSnapshot.goal
             val stage = kind == RunKind.MAINTENANCE || kind == RunKind.CHALLENGE
             val enabled = stage && goal?.axis == Axis.DURATION && journeyKind != JourneyKind.REDUCE
-            val distanceGoal = goal?.distanceMeters.takeIf { stage && journeyKind == JourneyKind.HOLD && goal?.axis == Axis.DISTANCE }
+            val distanceGoal =
+                CompletionEvaluator
+                    .targetDistance(kind, goalSnapshot, targetDistanceMeters, journeyKind)
+                    .takeIf { stage && journeyKind == JourneyKind.HOLD && goal?.axis == Axis.DISTANCE }
             return ContinuousMovingTracker(enabled, goal?.durationMs.takeIf { enabled }, distanceGoal)
         }
     }

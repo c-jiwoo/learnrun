@@ -3,6 +3,7 @@ package com.learnrun.core.domain.tracking
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.fixtures.tracking.TrackingStarts
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -12,6 +13,52 @@ import org.junit.jupiter.api.Test
 
 // T026: 최대 연속 이동 시간(FR-038)과 축별 완료(FR-039).
 class ContinuousAndCompletionTest {
+    @Test
+    fun `거리 버티기의 tracker와 완료 판정은 같은 fallback 목표를 쓴다`() {
+        val snapshot = TrackingStarts.distance5Km().goalSnapshot!!.copy(goal = Goal(Axis.DISTANCE))
+        val tracker = ContinuousMovingTracker.forRun(RunKind.MAINTENANCE, snapshot, JourneyKind.HOLD, targetDistanceMeters = 80.0)
+        assertTrue(tracker.distanceEnabled)
+        assertFalse(tracker.addDistance(40.0))
+        tracker.breakSegment()
+        assertFalse(tracker.addDistance(40.0))
+        assertEquals(
+            false,
+            CompletionEvaluator.evaluate(
+                RunKind.MAINTENANCE,
+                snapshot,
+                80.0,
+                null,
+                80.0,
+                JourneyKind.HOLD,
+                tracker.maxContinuousDistanceMeters,
+            ),
+        )
+        assertTrue(tracker.addDistance(40.0))
+        assertEquals(
+            true,
+            CompletionEvaluator.evaluate(
+                RunKind.MAINTENANCE,
+                snapshot,
+                80.0,
+                null,
+                120.0,
+                JourneyKind.HOLD,
+                tracker.maxContinuousDistanceMeters,
+            ),
+        )
+        val noTarget = ContinuousMovingTracker.forRun(RunKind.MAINTENANCE, snapshot, JourneyKind.HOLD)
+        assertFalse(noTarget.distanceEnabled)
+        assertNull(CompletionEvaluator.evaluate(RunKind.MAINTENANCE, snapshot, null, null, 120.0, JourneyKind.HOLD))
+    }
+
+    @Test
+    fun `거리 버티기는 시작 조건의 fallback보다 러닝 목표 거리를 먼저 쓴다`() {
+        val snapshot = TrackingStarts.distance5Km().goalSnapshot!!.copy(goal = Goal(Axis.DISTANCE, distanceMeters = 100.0))
+        val tracker = ContinuousMovingTracker.forRun(RunKind.MAINTENANCE, snapshot, JourneyKind.HOLD, targetDistanceMeters = 80.0)
+        assertFalse(tracker.addDistance(90.0))
+        assertEquals(10.0, tracker.remainingDistanceMeters())
+    }
+
     private val minute = 60_000L
     private val twentyMinutes = TrackingStarts.maintenance25Min().goalSnapshot!!.copy(goal = Goal(Axis.DURATION, durationMs = 20 * minute))
 
