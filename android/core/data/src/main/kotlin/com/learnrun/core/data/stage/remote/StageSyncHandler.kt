@@ -23,6 +23,7 @@ import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.SyncState
 import com.learnrun.core.domain.stage.LadderCalculator
+import com.learnrun.core.domain.stage.model.StageLadder
 import okhttp3.ResponseBody.Companion.toResponseBody
 import retrofit2.Response
 import java.time.LocalDate
@@ -59,8 +60,12 @@ class StageSyncHandler
                         it,
                     )
                 }
-            val ladder = stage?.let { db.stageLadderDao().get(it.ladderId.toString()) }
-            val pendingLadder = ladder?.takeIf { it.revision == 0L }
+            // 여정(사다리)을 먼저 올린다. 이 델타의 StageState·Journey·교체 이력이 가리키는 사다리 중 아직 서버에 없는 것이다.
+            val ladderIds = listOfNotNull(stage?.ladderId) + delta.journeys.map { it.ladderId } + delta.ladderHistory.map { it.newLadderId }
+            val pendingLadder =
+                ladderIds.distinct().firstNotNullOfOrNull { id ->
+                    db.stageLadderDao().get(id.toString())?.takeIf { it.revision == 0L }
+                }
             val runIds = delta.measurements.map { it.runId.toString() }.toMutableSet()
             pendingLadder?.basisRunId?.let(runIds::add)
             val preparation =
@@ -331,7 +336,11 @@ class StageSyncHandler
                             .LadderCalculator()
                     for (pending in db.outboxDao().listByKinds(listOf(OutboxKind.FOUNDATION))) {
                         val delta = json.decodeFromString(FoundationMutationDto.serializer(), pending.payload)
-                        val state = delta.stage?.takeIf { it.ladderId == wire.id } ?: continue
+                        val state = delta.stage?.takeIf { it.ladderId == wire.id }
+                        if (state == null) {
+                            alignQueuedJourneys(db, userId, pending, delta, canonical)
+                            continue
+                        }
                         val canonicalNumber =
                             if (differentSelection) {
                                 ack.foundation
@@ -374,6 +383,8 @@ class StageSyncHandler
                                     } else {
                                         state.reachedAt
                                     },
+                                journeyId = wire.journeyId ?: state.journeyId,
+                                journeyKind = wire.kind ?: state.journeyKind,
                             )
                         val history =
                             delta.ladderHistory.map {
@@ -383,6 +394,8 @@ class StageSyncHandler
                                         appliedAt = wire.appliedAt,
                                         appliedWeek = appliedWeek,
                                         selectedAt = minOf(it.selectedAt, wire.appliedAt),
+                                        newJourneyId = wire.journeyId ?: it.newJourneyId,
+                                        newJourneyKind = wire.kind ?: it.newJourneyKind,
                                     )
                                 } else {
                                     it
@@ -402,15 +415,24 @@ class StageSyncHandler
                                         appliedAt = wire.appliedAt,
                                         appliedWeek = appliedWeek,
                                         startStageNumber = wire.firstStageNumber,
+                                        appliedJourneyId = wire.journeyId ?: reservation.appliedJourneyId,
+                                        journeyKind = wire.kind ?: reservation.journeyKind,
                                     )
                                 }
                             }
+                        // 같은 델타로 올라가는 001 Journey도 서버 여정 값(단계 수·여정 목표 등)으로 맞춘다.
+                        val journeys = delta.journeys.map { if (it.ladderId == wire.id) it.alignedTo(canonical) else it }
                         db.outboxDao().update(
                             pending.copy(
                                 payload =
                                     json.encodeToString(
                                         FoundationMutationDto.serializer(),
-                                        delta.copy(stage = projected, ladderHistory = history, ladderReservations = reservations),
+                                        delta.copy(
+                                            stage = projected,
+                                            ladderHistory = history,
+                                            ladderReservations = reservations,
+                                            journeys = journeys,
+                                        ),
                                     ),
                             ),
                         )
@@ -461,10 +483,13 @@ class StageSyncHandler
                                             } else {
                                                 state.reachedAt
                                             },
+                                        journeyId = canonical.journeyId ?: state.journeyId,
+                                        journeyKind = canonical.kind ?: state.journeyKind,
                                     ).toEntity(),
                             )
                         }
                     }
+                    alignLocalJourney(db, canonical)
                 }
                 db.stageLadderDao().restore(canonical.toEntity())
             }
@@ -499,6 +524,35 @@ class StageSyncHandler
             }
             db.outboxDao().delete(row.mutationId)
             db.syncCursorDao().delete(row.userId, receipt(row.mutationId))
+        }
+
+        /** 서버 사다리로 바뀐 여정의 로컬 001 Journey를 맞춘다. 시작 근거·시각·종료는 로컬 값을 지킨다. */
+        private suspend fun alignLocalJourney(
+            db: LearnRunDatabase,
+            canonical: StageLadder,
+        ) {
+            val id = canonical.journeyId ?: return
+            val local = db.journeyDao().getJourney(id.toString())?.toDomain() ?: return
+            if (local.ladderId != canonical.id) return
+            val aligned = local.alignedTo(canonical)
+            if (aligned != local) db.journeyDao().upsertJourneys(listOf(aligned.toEntity()))
+        }
+
+        /** StageState 없이 Journey만 담은 미전송 델타. 이미 보낸 본문은 고치지 않고 서버 판단에 맡긴다. */
+        private suspend fun alignQueuedJourneys(
+            db: LearnRunDatabase,
+            userId: Id,
+            pending: OutboxEntity,
+            delta: FoundationMutationDto,
+            canonical: StageLadder,
+        ) {
+            if (delta.journeys.none { it.ladderId == canonical.id.value }) return
+            if (db.syncCursorDao().get(userId.toString(), receipt(pending.mutationId)) != null) return
+            val journeys = delta.journeys.map { if (it.ladderId == canonical.id.value) it.alignedTo(canonical) else it }
+            if (journeys == delta.journeys) return
+            db.outboxDao().update(
+                pending.copy(payload = json.encodeToString(FoundationMutationDto.serializer(), delta.copy(journeys = journeys))),
+            )
         }
 
         private suspend fun reconcileSuccessor(

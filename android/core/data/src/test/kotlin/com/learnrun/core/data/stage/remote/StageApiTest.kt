@@ -5,10 +5,14 @@ import com.learnrun.core.data.network.dto.BatchItemResultDto
 import com.learnrun.core.data.network.dto.BatchResultDto
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.fixtures.SampleRunGenerator
+import com.learnrun.core.fixtures.SampleScenario
+import com.learnrun.core.fixtures.fake.FixedClock
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import mockwebserver3.MockResponse
@@ -19,6 +23,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import java.time.ZoneOffset
 import java.util.UUID
 
 class StageApiTest {
@@ -116,6 +121,41 @@ class StageApiTest {
         assertEquals(JsonNull, wire.getValue("appliedProfileGoal").jsonObject["goal"])
         val mapped = item.withMetadata(fixtures.user, 3, fixtures.now).toDomain(fixtures.user) as DomainResult.Success
         assertEquals(item, mapped.value.toCreateDto())
+    }
+
+    @Test
+    fun `journey fields round trip and stage-1_x ladders keep them empty`() {
+        val clock = FixedClock(fixtures.now, ZoneOffset.UTC)
+        val ladder =
+            SampleRunGenerator
+                .generate(SampleScenario.STAGE_FIRST_JOURNEY_REDUCE, 85, clock, fixtures.user)
+                .stageLadders
+                .single()
+        val item = ladder.toCreateDto()
+        val wire = json.parseToJsonElement(json.encodeToString(item)).jsonObject
+        assertEquals(JsonPrimitive(ladder.journeyId.toString()), wire["journeyId"])
+        assertEquals(JsonPrimitive(1), wire["journeyIndex"])
+        assertEquals(JsonPrimitive("REDUCE"), wire["kind"])
+        assertEquals(JsonNull, wire["fixedDurationMs"])
+        assertEquals(JsonNull, wire["previousLadderId"])
+        assertEquals(JsonPrimitive(false), wire["intermediateGoal"])
+        assertEquals(JsonPrimitive(ladder.firstGap!!), wire["firstGap"])
+        val mapped = item.withMetadata(fixtures.user, ladder.revision, ladder.updatedAt).toDomain(fixtures.user)
+        assertEquals(DomainResult.Success(ladder), mapped)
+        val unknownKind = item.copy(kind = "NEW_KIND").withMetadata(fixtures.user, 1, fixtures.now)
+        assertTrue(unknownKind.toDomain(fixtures.user) is DomainResult.Failure)
+
+        // stage-1.x 사다리는 서버가 intermediateGoal false로 준다. 도메인에서는 다른 여정 필드처럼 null이다.
+        val legacy = fixtures.ladder().withMetadata(fixtures.user, 1, fixtures.now)
+        val legacyWire = json.parseToJsonElement(json.encodeToString(legacy)).jsonObject
+        for (key in listOf("journeyId", "journeyIndex", "kind", "journeyGoal", "startVdot", "firstGap")) {
+            assertEquals(JsonNull, legacyWire[key], key)
+        }
+        val restored = (legacy.toDomain(fixtures.user) as DomainResult.Success).value
+        assertFalse(restored.isJourney)
+        assertEquals(null, restored.intermediateGoal)
+        assertEquals(legacy.toCreateDto(), restored.toCreateDto())
+        assertTrue(legacy.copy(intermediateGoal = true).toDomain(fixtures.user) is DomainResult.Failure)
     }
 
     @Test
