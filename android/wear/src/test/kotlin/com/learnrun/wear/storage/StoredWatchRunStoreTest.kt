@@ -15,6 +15,53 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.File
 
 class StoredWatchRunStoreTest {
+    @Test
+    fun `연속 거리 체크포인트와 여정은 새 저장소 인스턴스로 복구해도 같다`() {
+        val checkpoint =
+            com.learnrun.core.data.watch.WearCheckpoint(
+                WatchScenarios.STARTED_AT,
+                60_000,
+                60_000,
+                200.0,
+                0,
+                0,
+                0,
+                null,
+                null,
+                null,
+                null,
+                null,
+                currentContinuousDistanceMeters = 80.0,
+                maxContinuousDistanceMeters = 120.0,
+            )
+        val snapshot =
+            initial.prep.snapshot.copy(
+                journeyId = initial.prep.snapshot.ladderId,
+                journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.HOLD,
+                stageRuleVersion = "stage-2.0.0",
+            )
+        val run =
+            initial.copy(
+                prep = initial.prep.copy(snapshot = snapshot),
+                checkpoint = checkpoint,
+                tracking = initial.tracking.copy(distanceMeters = 200.0, maxContinuousDistanceMeters = 120.0),
+            )
+        assertTrue(StoredWatchRunStore(directory).save(run))
+        assertEquals(run, StoredWatchRunStore(directory).get(run.runId))
+        val legacy =
+            StoredWatchRunCodec
+                .encode(run)
+                .decodeToString()
+                .replace(Regex(",?\"(?:currentContinuousDistanceMeters|maxContinuousDistanceMeters)\":(?:null|[0-9.]+)"), "")
+        assertEquals(
+            run.copy(
+                checkpoint = checkpoint.copy(currentContinuousDistanceMeters = null, maxContinuousDistanceMeters = null),
+                tracking = run.tracking.copy(maxContinuousDistanceMeters = null),
+            ),
+            StoredWatchRunCodec.decode(legacy.toByteArray()),
+        )
+    }
+
     @TempDir
     lateinit var directory: File
 
