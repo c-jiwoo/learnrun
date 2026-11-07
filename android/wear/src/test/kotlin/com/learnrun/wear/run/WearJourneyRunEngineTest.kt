@@ -19,6 +19,29 @@ import org.junit.jupiter.api.Test
 
 class WearJourneyRunEngineTest {
     @Test
+    fun `목표 직후 일시정지와 재개를 해도 외부 tick에서 목표 도달을 한 번 알린다`() {
+        val track = TrackReplaySource.load(ReplayStream.TRACK_400M_5LAPS)
+        val probe = WearRunEngine(prep(JourneyKind.HOLD, Goal(Axis.DISTANCE, distanceMeters = 1000.0)), at, 0)
+        probe.replay(track, to = 34)
+        val before = probe.snapshot.distanceMeters
+        probe.replay(track, from = 35, to = 35)
+        val target = (before + probe.snapshot.distanceMeters) / 2
+        for (resume in listOf(false, true)) {
+            val engine = WearRunEngine(prep(JourneyKind.HOLD, Goal(Axis.DISTANCE, distanceMeters = target)), at, 0)
+            engine.replay(track, to = 34)
+            track.fixes.filter { it.elapsedRealtimeNanos / second == 35L }.forEach(engine::onLocation)
+            engine.pause(35 * second)
+            assertTrue(engine.snapshot.goalCompleted)
+            if (resume) engine.resume(35 * second)
+            assertTrue(engine.tick(35 * second).goalReached)
+            assertFalse(engine.tick(36 * second).goalReached)
+            val saved = engine.finish(36 * second, FinishReason.USER)
+            assertEquals(true, saved.completed)
+            assertEquals(at.plusSeconds(35), saved.goalCompletedAt)
+        }
+    }
+
+    @Test
     fun `속도를 확인할 수 없는 거리 보류는 만료하고 정상 속도 뒤 새 거리만 확정한다`() {
         val base =
             TrackReplaySource.legs(

@@ -11,8 +11,9 @@
 | `core:domain` 워치 테스트 | 85건 통과 |
 | `core:fixtures` 워치 테스트 | 23건 통과 |
 | `core:data` 워치 테스트 | 181건 통과. 준비 파일 보관 Robolectric 테스트 포함 |
-| `wear` 전체 단위 테스트 | 194건 통과 |
-| 합계 | 483건, 실패·오류·생략 0건 |
+| `wear` 전체 단위 테스트 | 리뷰 수정 후 195건 통과 |
+| `app` 실제 여정 준비·전송 통합 테스트 | 1건 통과 |
+| 합계 | 485건, 실패·오류·생략 0건. 리뷰 수정 후 wear 195건을 다시 실행했고 나머지는 아래 dev 통합 검증 결과 |
 | `core:domain`·`core:data`·`wear` ktlint | 통과. `core:data`는 마지막 테스트 줄바꿈 수정 후 재검사 |
 | `core:data:lintFakeDebug`·`wear:lintFakeDebug` | 오류 0건. 경고 각각 23건·11건 |
 | `wear:assembleFakeDebug` | 통과. `android/wear/build/outputs/apk/fake/debug/wear-fake-debug.apk` 생성 |
@@ -45,9 +46,19 @@
 ## MR 전 최신 dev 통합 확인
 
 - `origin/dev`의 `2ec96f560`(004 머지)을 `git merge`로 합쳤다. 겹친 `docs/design/screens.md`는 자동 병합됐고 두 spec의 기록이 함께 남았다.
-- 위 워치 관련 483건을 다시 확인하고, `app`의 `WatchPrepIntegrationTest` 1건을 더해 총 484건이 통과했다(실패·오류·생략 0건). 이 통합 테스트는 실제 004 목표 변경 여정 적용·Room 준비 → 005 WATCH 전달 → 013 codec·영구 보관·ACK를 확인한다. 무선 통신만 대역이며 실기기·009 결과와 승급까지의 전체 흐름은 검증하지 않았다.
+- 당시 워치 관련 483건을 다시 확인하고, `app`의 `WatchPrepIntegrationTest` 1건을 더해 총 484건이 통과했다(실패·오류·생략 0건). 이 통합 테스트는 실제 004 목표 변경 여정 적용·Room 준비 → 005 WATCH 전달 → 013 codec·영구 보관·ACK를 확인한다. 무선 통신만 대역이며 실기기·009 결과와 승급까지의 전체 흐름은 검증하지 않았다.
 - 관련 세 모듈 ktlint, data·wear lint, 워치 APK 빌드도 같은 병합 상태에서 통과했다.
 
 ```powershell
 .\gradlew.bat :core:domain:test --tests '*watch*' :core:fixtures:test --tests '*watch*' :core:data:testFakeDebugUnitTest --tests '*watch*' :wear:testFakeDebugUnitTest :app:testFakeDebugUnitTest --tests '*WatchPrepIntegrationTest' :core:domain:ktlintCheck :core:data:ktlintCheck :wear:ktlintCheck :core:data:lintFakeDebug :wear:lintFakeDebug :wear:assembleFakeDebug --continue --console=plain
+```
+
+## MR !470 리뷰 반영
+
+- 최초 리뷰는 필수 0건·권장 1건이었다. 일시정지·재개 내부에서 `tick()` 반환값을 버려 `goalAnnouncementPending`이 소비되는 경계를 테스트로 재현했다. 목표를 처음 넘긴 위치 직후 일시정지하고 외부 tick을 호출하면 수정 전에는 `goalReached=false`여서 실패했다.
+- 시간·거리·센서 갱신을 `advance()`로 분리했다. 일시정지·재개·종료는 이 함수만 호출하며, 외부 `tick()`만 페이스 안내를 계산하고 목표 도달 플래그를 한 번 소비한다. 테스트는 일시정지 유지와 즉시 재개 양쪽에서 첫 외부 tick의 true·다음 tick의 false, 완료 기록·최초 완료 시각 보존을 확인한다.
+- 수정 후 wear 전체 195건, ktlint·lint·APK 빌드가 모두 통과했다. 확인한 것은 `TickResult`의 단발 반환이며 실기기 알림 측정은 T048에 남아 있다.
+
+```powershell
+.\gradlew.bat :wear:testFakeDebugUnitTest :wear:ktlintCheck :wear:lintFakeDebug :wear:assembleFakeDebug --continue --console=plain
 ```

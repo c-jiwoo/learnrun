@@ -220,6 +220,15 @@ class WearRunEngine(
 
     /** 1초마다 부른다. */
     fun tick(nowNanos: Long): TickResult {
+        advance(nowNanos)
+        val haptic = coachTick(nowNanos)
+        val reached = goalAnnouncementPending
+        goalAnnouncementPending = false
+        return TickResult(haptic, reached)
+    }
+
+    /** 명령 직전의 거리·시간도 확정하되 알림은 외부 tick이 한 번만 가져간다. */
+    private fun advance(nowNanos: Long) {
         val dt = ((nowNanos - lastTickNanos) / NANOS_PER_MS).coerceAtLeast(0)
         lastTickNanos = nowNanos
         if (state == RunSessionState.RUNNING) {
@@ -239,22 +248,18 @@ class WearRunEngine(
             elapsedMs += dt
         }
         recordSensors(nowNanos)
-        val haptic = coachTick(nowNanos)
-        val reached = goalAnnouncementPending
-        goalAnnouncementPending = false
-        return TickResult(haptic, reached)
     }
 
     /** 사용자가 직접 멈춘다. */
     fun pause(nowNanos: Long) {
         if (state != RunSessionState.RUNNING) return
-        tick(nowNanos)
+        advance(nowNanos)
         openPause(nowNanos)
     }
 
     fun resume(nowNanos: Long) {
         if (state != RunSessionState.PAUSED) return
-        tick(nowNanos)
+        advance(nowNanos)
         resumeInternal(nowNanos)
     }
 
@@ -264,7 +269,7 @@ class WearRunEngine(
         reason: FinishReason,
     ): Tracking {
         // 마지막 fix 직후의 종료도 tick과 같은 이동 확인·목표 판정을 거친다.
-        tick(nowNanos)
+        advance(nowNanos)
         state = RunSessionState.FINISHING
         val endedAt = wallAt(nowNanos)
         return finalize(current(), endedAt, reason)
