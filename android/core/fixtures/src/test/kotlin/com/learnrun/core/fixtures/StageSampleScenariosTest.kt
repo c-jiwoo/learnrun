@@ -725,7 +725,7 @@ class StageSampleScenariosTest {
             assertEquals(calculator.stepAt(ladder, 1)!!.challengeGoal, state.challengeGoal)
         }
 
-        // research §13·stage-interfaces §8의 "17단계"는 같은 칸 규칙으로 풀면 19단계다.
+        // research §13·stage-interfaces §8: 칸 규칙으로 풀면 19단계다.
         val extendLadder = extend.stageLadders.single()
         assertEquals(JourneyKind.EXTEND, extendLadder.kind)
         assertEquals(Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 3_970.0), extendLadder.firstStageGoal)

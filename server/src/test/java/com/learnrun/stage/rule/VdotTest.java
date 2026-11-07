@@ -34,7 +34,7 @@ class VdotTest {
   void VDOT_26_32로_30분이면_약_4_41km를_달린다() {
     double vdot = Vdot.of(3000, 1_200_000);
 
-    // research §13 예시의 4.42km는 4414.97m를 반올림한 값이다. 1단계 3.97km는 이 거리의 90%다.
+    // research §13 예시의 4.41km는 4414.97m다. 1단계 3.97km는 이 거리의 90%를 10m 내림한 값이다.
     assertEquals(4414.97, Vdot.distanceFor(vdot, 1_800_000), 0.01);
   }
 

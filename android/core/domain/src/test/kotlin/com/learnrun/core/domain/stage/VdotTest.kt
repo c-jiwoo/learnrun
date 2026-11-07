@@ -23,7 +23,7 @@ class VdotTest {
         val vdot = Vdot.of(3_000.0, 1_200_000.0)
         val predicted = Vdot.distanceMeters(vdot, durationMs = 1_800_000.0)
 
-        // research §13의 4.42km는 4.41km의 오기다. Daniels–Gilbert 식 그대로 풀면 4414.9726m이고 서버도 같은 값을 쓴다.
+        // research §13: Daniels–Gilbert 식 그대로 풀면 4414.9726m(4.41km)이고 서버도 같은 값을 쓴다.
         assertEquals(4_414.9726, predicted, 1e-3)
         assertEquals(3_970.0, floor(predicted * 0.9 / 10.0) * 10.0)
     }

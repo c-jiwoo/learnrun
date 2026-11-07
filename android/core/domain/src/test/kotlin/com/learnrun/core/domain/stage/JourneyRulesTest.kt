@@ -79,12 +79,12 @@ class JourneyRulesTest {
     fun `3km 20분 측정과 30분 고정이면 늘리기 1단계는 3_97km이다`() {
         val preview = rules.firstJourney(measurement(3_000.0, 1_200_000), duration(30, finalDistance = 5_000.0))
 
-        // 30분 예상 거리는 4414.97m다. research §13의 "4.42km"는 4.41km의 반올림 오기다. × 0.9 → 3973.5m → 10m 내림 3970m.
+        // 30분 예상 거리는 4414.97m다. research §13 예시는 4.41km다. × 0.9 → 3973.5m → 10m 내림 3970m.
         assertEquals(4_414.97, Vdot.distanceMeters(rules.vdot(3_000.0, 1_200_000), 1_800_000.0), 0.01)
         assertEquals(JourneyKind.EXTEND, preview.kind)
         assertEquals(Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 3_970.0), preview.firstStageGoal)
         assertEquals(PaceRange(1_800_000.0 / 3_970.0 - 15.0, 1_800_000.0 / 3_970.0 + 15.0), preview.firstPaceRange)
-        // research §13·spec US1의 "17단계·첫 칸 약 0.53점"은 같은 식으로 풀면 19단계·첫 칸 약 0.592점이다.
+        // research §13·spec US1: 같은 식으로 풀면 19단계·첫 칸 약 0.59점이다.
         assertEquals(19, preview.maxStageNumber)
         assertEquals(0.592, preview.firstGap, 0.001)
         assertEquals(Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 5_000.0), preview.journeyGoal)

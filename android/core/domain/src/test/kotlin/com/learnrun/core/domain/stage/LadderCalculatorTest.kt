@@ -218,7 +218,7 @@ class LadderCalculatorTest {
         val plan = calculator.create(extend(firstDistance = 3_970.0, finalDistance = 5_000.0))
         val q = StageRuleConfig.DEFAULT.gapDecayRatio
 
-        // research §13·spec US1은 17단계·첫 칸 약 0.53점으로 적었지만 같은 식(Σ x·q^k = 목표 차이, 마지막 칸 ≥ 0.3점)으로 풀면
+        // research §13·spec US1: 같은 식(Σ x·q^k = 목표 차이, 마지막 칸 ≥ 0.3점)으로 풀면
         // 19단계·첫 칸 약 0.592점이다. 30단계에서 줄여 가며 마지막 칸이 0.3점 이상이 되는 가장 큰 단계 수를 고른다.
         assertEquals(19, plan.maxStageNumber)
         assertEquals(0.592, plan.firstGap, 0.001)
