@@ -14,8 +14,10 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class JourneyRunEngineTest {
@@ -98,6 +100,48 @@ class JourneyRunEngineTest {
             assertEquals(Remaining.Time(300_000), s.remaining)
             assertEquals(0L, s.currentContinuousMs)
             assertTrue(s.maxContinuousMs!! > 0)
+        }
+
+    @Test
+    fun `거리 버티기는 목표를 채운 순간 한 번만 완료를 알리고 이후 휴식에도 완료 시각을 유지한다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val h = EngineHarness(request(JourneyKind.HOLD, Goal(Axis.DISTANCE, distanceMeters = 80.0)), backgroundScope)
+            h.engine.begin()
+            h.replay(track, toSecond = 20)
+            assertFalse(
+                h.holder.snapshot.value!!
+                    .goalCompleted,
+            )
+            assertEquals(0, h.events.count { it == RunEvent.GoalCompleted })
+
+            var reachedAt: Instant? = null
+            for (second in 21L..60L) {
+                h.replay(track, fromSecond = second, toSecond = second)
+                val snapshot = h.holder.snapshot.value!!
+                if (reachedAt == null && snapshot.distanceMeters >= 80.0) {
+                    reachedAt = TrackReplaySource.DEFAULT_START.plusSeconds(second)
+                    assertTrue(snapshot.goalCompleted)
+                    assertEquals(Remaining.Distance(0.0), snapshot.remaining)
+                    assertEquals(0.0, snapshot.remainingDistanceMeters)
+                    assertEquals(1, h.events.count { it == RunEvent.GoalCompleted })
+                }
+            }
+            assertNotNull(reachedAt)
+
+            h.engine.pause()
+            h.engine.resume()
+            h.replay(track, fromSecond = 61, toSecond = 80)
+            val snapshot = h.holder.snapshot.value!!
+            assertTrue(snapshot.goalCompleted)
+            assertEquals(Remaining.Distance(0.0), snapshot.remaining)
+            assertEquals(0.0, snapshot.remainingDistanceMeters)
+            assertEquals(1, h.events.count { it == RunEvent.GoalCompleted })
+
+            h.engine.finish(FinishReason.USER)
+            val tracking = h.store.finished.single()
+            assertEquals(true, tracking.completed)
+            assertEquals(reachedAt, tracking.goalCompletedAt)
+            assertEquals(1, h.events.count { it == RunEvent.GoalCompleted })
         }
 
     @Test
