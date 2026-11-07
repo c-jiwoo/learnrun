@@ -1,7 +1,11 @@
 package com.learnrun.core.data.stage.remote
 
+import com.learnrun.core.data.db.entity.SyncCursorEntity
 import com.learnrun.core.data.network.FakeFoundationApi
+import com.learnrun.core.data.network.NetworkJson
 import com.learnrun.core.data.network.dto.BatchResultDto
+import com.learnrun.core.data.network.dto.FoundationStateDto
+import com.learnrun.core.data.network.dto.toDto
 import com.learnrun.core.data.repository.RunCompletionNotifier
 import com.learnrun.core.data.repository.RunRepositoryImpl
 import com.learnrun.core.data.repository.TestAccount
@@ -10,12 +14,17 @@ import com.learnrun.core.data.sync.InitialRestore
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.getOrNull
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.stage.JourneyEndReason
+import com.learnrun.core.fixtures.SampleRunGenerator
+import com.learnrun.core.fixtures.SampleScenario
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import kotlinx.coroutines.test.runTest
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -107,6 +116,49 @@ class StageRestoreTest {
                 stage.failGuides = false
                 assertTrue(restore.restore(account.userId, null) is DomainResult.Success)
                 assertFalse(restore.needsRestore(account.userId))
+            } finally {
+                account.close()
+            }
+        }
+
+    @Test
+    fun `사다리 짝이 없는 서버 Journey는 건너뛰고 짝이 맞는 Journey만 넣어 복원을 끝낸다`() =
+        runTest {
+            val account = TestAccount.open(StageRemoteFixtures.user)
+            try {
+                val sample = SampleRunGenerator.generate(SampleScenario.STAGE_FIRST_JOURNEY_EXTEND, 84, clock, account.userId)
+                val ladder = sample.stageLadders.single()
+                val paired = sample.journeys.single()
+                // 이 계정 사다리가 없는 끝난 여정. 다시 복원해도 사다리가 생기지 않는다.
+                val orphan =
+                    paired.copy(
+                        id = Id(UUID.randomUUID()),
+                        ladderId = Id(UUID.randomUUID()),
+                        endedAt = paired.startedAt.plusSeconds(60),
+                        endReason = JourneyEndReason.GOAL_CHANGE,
+                    )
+                account.db.stageLadderDao().insert(ladder.toEntity())
+                val snapshot = FoundationStateDto(1, clock.now(), null, journeys = listOf(orphan.toDto(), paired.toDto()))
+                account.db.syncCursorDao().upsert(
+                    SyncCursorEntity(
+                        account.userId.toString(),
+                        StageSyncHandler.FOUNDATION_STATE,
+                        NetworkJson.json.encodeToString(FoundationStateDto.serializer(), snapshot),
+                        1,
+                    ),
+                )
+
+                val result = StageRestore(ReadOnlyStageApi(), account.databases, clock).guides(account.db, account.userId)
+
+                assertEquals(DomainResult.Success(Unit), result)
+                assertEquals(
+                    listOf(paired.id.toString()),
+                    account.db
+                        .journeyDao()
+                        .listJourneys(account.userId.toString())
+                        .map { it.id },
+                )
+                assertNotNull(account.db.syncCursorDao().get(account.userId.toString(), StageRestore.STREAM_RESTORED))
             } finally {
                 account.close()
             }

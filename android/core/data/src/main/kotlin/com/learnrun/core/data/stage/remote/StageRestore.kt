@@ -1,5 +1,6 @@
 package com.learnrun.core.data.stage.remote
 
+import android.util.Log
 import com.learnrun.core.data.db.LearnRunDatabase
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.db.entity.OutboxKind
@@ -115,7 +116,8 @@ class StageRestore
         /**
          * 사다리와 001 Journey를 함께 맞춘다. foundation 복원이 보내지 않은 로컬 변경 때문에 건너뛰었으면(KEEP_LOCAL) 서버 Journey가
          * 들어오지 않아 사다리만 남는다. 그때 로컬에 없는 서버 Journey를 넣되, 로컬 진행 중 여정이 있으면 진행 중 Journey는 넣지 않는다.
-         * 서버 Journey의 사다리가 아직 없거나 짝이 맞지 않으면 복원을 끝내지 않고 다음에 다시 한다.
+         * 서버 Journey의 사다리가 로컬에 없거나 그 사다리의 journeyId가 다르면 그 Journey만 건너뛰고 복원은 계속한다. 바로 앞 단계에서 서버
+         * 사다리를 이미 받았으므로 다시 해도 결과가 같고, 건너뛴 Journey는 이후 foundation 변경분 수신(ChangePuller)으로 다시 받는다.
          */
         private suspend fun journeys(
             db: LearnRunDatabase,
@@ -137,13 +139,16 @@ class StageRestore
             return db.transact {
                 if (!opened(db, userId)) return@transact unauthenticated()
                 val local = db.journeyDao().listJourneys(userId.toString())
-                for (journey in journeys) {
-                    val ladder = db.stageLadderDao().get(journey.ladderId.toString())
-                    if (ladder?.journeyId != journey.id.toString()) return@transact DomainResult.Failure(DomainError.Unavailable())
+                val (paired, unpaired) =
+                    journeys.partition { journey ->
+                        db.stageLadderDao().get(journey.ladderId.toString())?.journeyId == journey.id.toString()
+                    }
+                if (unpaired.isNotEmpty()) {
+                    Log.w(TAG, "restore skipped ${unpaired.size} journey(s) without a matching ladder")
                 }
                 val active = local.any { it.endedAt == null }
                 val missing =
-                    journeys.filter { journey ->
+                    paired.filter { journey ->
                         local.none { it.id == journey.id.toString() } && (journey.endedAt != null || !active)
                     }
                 if (missing.isNotEmpty()) db.journeyDao().upsertJourneys(missing.map { it.toEntity() })
@@ -188,6 +193,7 @@ class StageRestore
 
         companion object {
             const val STREAM_RESTORED = "stage_restored"
+            private const val TAG = "StageRestore"
             private const val MAX_WEEKS = 53L
         }
     }
