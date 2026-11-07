@@ -131,7 +131,10 @@ class LegacyResetTest {
         return journey.copy(
             journeys = emptyList(),
             stageLadders = listOf(ladder),
-            ladderReservations = journey.ladderReservations.map { if (it.id == reservation.id) reservation.copy(appliedLadderId = ladder.id) else it },
+            ladderReservations =
+                journey.ladderReservations.map {
+                    if (it.id == reservation.id) reservation.copy(appliedLadderId = ladder.id) else it
+                },
             measurements = journey.measurements.map { it.copy(stageRuleVersion = null) },
             runs = journey.runs.map { it.copy(start = it.start.copy(journeyId = null, journeyKind = null, stageRuleVersion = null)) },
             stageState =
