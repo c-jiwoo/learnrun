@@ -10,6 +10,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.learnrun.shared.model.Axis;
+import com.learnrun.stage.JourneyKind;
+import com.learnrun.stage.RunKind;
 import com.learnrun.support.EmbeddedPostgresIntegrationTest;
 import com.learnrun.support.TestAccount;
 import java.util.ArrayList;
@@ -199,6 +202,137 @@ class RunSyncContractTest extends EmbeddedPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("1_6_0 여정·연속 거리·고정 시간 안 거리·수준 안내를 받아 GET me runs로 돌려준다")
+  void roundTripsContract160Fields() throws Exception {
+    TestAccount account = createAccount();
+    UUID extendRun = UUID.randomUUID();
+    UUID holdRun = UUID.randomUUID();
+    UUID extendJourney = UUID.randomUUID();
+    UUID holdJourney = UUID.randomUUID();
+    RunStart extend =
+        RunSamples.journeyStart(
+            RunKind.CHALLENGE, JourneyKind.EXTEND, Axis.DURATION, extendJourney, UUID.randomUUID());
+    RunStart hold =
+        RunSamples.journeyStart(
+            RunKind.MAINTENANCE, JourneyKind.HOLD, Axis.DISTANCE, holdJourney, UUID.randomUUID());
+    Report extendReport =
+        RunSamples.report()
+            .withTargetDistanceMeasurement(null)
+            .withFixedTimeDistanceMeasurement(RunSamples.fixedTimeDistance())
+            .withRecommendation(
+                new Recommendation(
+                    RecommendationKind.CHALLENGE,
+                    null,
+                    null,
+                    null,
+                    new LevelGuidance(LevelGuidanceKind.CAN_CLEAR_HIGHER, 5)));
+
+    List<JsonNode> results =
+        sync(
+            account,
+            batch(
+                objectMapper,
+                item(objectMapper, extendRun, "start", extend),
+                item(objectMapper, extendRun, "report", extendReport),
+                item(objectMapper, holdRun, "start", hold),
+                item(
+                    objectMapper,
+                    holdRun,
+                    "tracking",
+                    RunSamples.tracking().withMaxContinuousDistanceMeters(4200.0))));
+
+    assertEquals(
+        List.of("APPLIED", "APPLIED", "APPLIED", "APPLIED"),
+        results.stream().map(it -> it.get("status").asText()).toList(),
+        results.toString());
+    JsonNode items = json(get(account, RUNS)).get("items");
+    JsonNode extendView = byId(items, extendRun);
+    assertEquals(extendJourney.toString(), extendView.get("start").get("journeyId").asText());
+    assertEquals("EXTEND", extendView.get("start").get("journeyKind").asText());
+    assertEquals("DURATION", extendView.get("start").get("axis").asText());
+    JsonNode fixed = extendView.get("report").get("fixedTimeDistanceMeasurement");
+    assertEquals(RunSamples.FIXED_DURATION_MS, fixed.get("fixedDurationMs").asLong());
+    assertEquals(5050.0, fixed.get("distanceMeters").asDouble());
+    JsonNode guidance = extendView.get("report").get("recommendation").get("levelGuidance");
+    assertEquals("CAN_CLEAR_HIGHER", guidance.get("kind").asText());
+    assertEquals(5, guidance.get("stageNumber").asInt());
+    JsonNode holdView = byId(items, holdRun);
+    assertEquals("HOLD", holdView.get("start").get("journeyKind").asText());
+    assertEquals(4200.0, holdView.get("tracking").get("maxContinuousDistanceMeters").asDouble());
+  }
+
+  @Test
+  @DisplayName("1_6_0 필드가 없는 이전 run payload도 받고 새 필드는 null로 돌려준다")
+  void acceptsPayloadWithout160Fields() throws Exception {
+    TestAccount account = createAccount();
+    UUID runId = UUID.randomUUID();
+    ObjectNode report =
+        dropFields(node(objectMapper, RunSamples.report()), RunSamples.REPORT_1_6_0);
+    ((ObjectNode) report.get("recommendation")).remove("levelGuidance");
+
+    List<JsonNode> results =
+        sync(
+            account,
+            batch(
+                objectMapper,
+                item(
+                    objectMapper,
+                    runId,
+                    "start",
+                    dropFields(node(objectMapper, RunSamples.start()), RunSamples.START_1_6_0)),
+                item(
+                    objectMapper,
+                    runId,
+                    "tracking",
+                    dropFields(
+                        node(objectMapper, RunSamples.tracking()), RunSamples.TRACKING_1_6_0)),
+                item(objectMapper, runId, "report", report)));
+
+    assertEquals(
+        List.of("APPLIED", "APPLIED", "APPLIED"),
+        results.stream().map(it -> it.get("status").asText()).toList());
+    JsonNode run = json(get(account, RUNS)).get("items").get(0);
+    assertTrue(run.get("start").get("journeyId").isNull());
+    assertTrue(run.get("start").get("journeyKind").isNull());
+    assertTrue(run.get("tracking").get("maxContinuousDistanceMeters").isNull());
+    assertTrue(run.get("report").get("fixedTimeDistanceMeasurement").isNull());
+    assertTrue(run.get("report").get("recommendation").get("levelGuidance").isNull());
+  }
+
+  @Test
+  @DisplayName("여정 종류와 축이 맞지 않거나 1_6_0 거리 고정에 목표 거리가 없으면 400이다")
+  void rejectsJourneyAxisMismatchAndMissingTargetDistance() throws Exception {
+    TestAccount account = createAccount();
+    RunStart extendDistance =
+        RunSamples.journeyStart(
+            RunKind.MAINTENANCE,
+            JourneyKind.EXTEND,
+            Axis.DISTANCE,
+            UUID.randomUUID(),
+            UUID.randomUUID());
+    RunStart reduceWithoutTarget =
+        RunSamples.journeyStart(
+                RunKind.MAINTENANCE,
+                JourneyKind.REDUCE,
+                Axis.DISTANCE,
+                UUID.randomUUID(),
+                UUID.randomUUID())
+            .withTargetDistanceMeters(null);
+
+    for (RunStart start : List.of(extendDistance, reduceWithoutTarget)) {
+      MvcResult result =
+          post(
+              account,
+              SYNC,
+              batch(objectMapper, item(objectMapper, UUID.randomUUID(), "start", start)),
+              false);
+      assertEquals(400, result.getResponse().getStatus());
+      assertEquals("VALIDATION_FAILED", json(result).get("error").get("code").asText());
+    }
+    assertEquals(0, count(account));
+  }
+
+  @Test
   @DisplayName("지원하지 않는 contractVersion과 100개 초과 batch는 400이다")
   void unsupportedVersionAndOversizedBatchAreRejected() throws Exception {
     TestAccount account = createAccount();
@@ -239,6 +373,13 @@ class RunSyncContractTest extends EmbeddedPostgresIntegrationTest {
 
   private JsonNode json(MvcResult result) throws Exception {
     return objectMapper.readTree(result.getResponse().getContentAsString());
+  }
+
+  private static JsonNode byId(JsonNode items, UUID id) {
+    return StreamSupport.stream(items.spliterator(), false)
+        .filter(it -> it.get("id").asText().equals(id.toString()))
+        .findFirst()
+        .orElseThrow();
   }
 
   private static List<String> ids(JsonNode items) {

@@ -16,6 +16,7 @@ import com.learnrun.support.EmbeddedPostgresIntegrationTest;
 import com.learnrun.support.TestAccount;
 import java.util.List;
 import lombok.SneakyThrows;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MvcResult;
@@ -84,6 +85,8 @@ class ReassessmentValidationTest extends EmbeddedPostgresIntegrationTest {
   }
 
   @Test
+  @Disabled(
+      "[1.6.0-보류] 재측정 RESERVED 전이 전제(001 T227에서 새 RESERVED 거절). 003 T109에서 새 여정 시작·계속 흐름으로 다시 씀")
   @DisplayName("취소된 교체 예약을 다시 RESERVED로 돌리면 422다")
   void rejectsCancelledBackToReserved() {
     TestAccount account = createAccount();
@@ -144,6 +147,8 @@ class ReassessmentValidationTest extends EmbeddedPostgresIntegrationTest {
   }
 
   @Test
+  @Disabled(
+      "[1.6.0-보류] 재측정 RESERVED 전이 전제(001 T227에서 새 RESERVED 거절). 003 T109에서 새 여정 시작·계속 흐름으로 다시 씀")
   @DisplayName("다시 새로 짜기는 앞선 RESERVED 취소와 함께 보내면 받는다")
   void acceptsReplacingReserved() {
     TestAccount account = createAccount();

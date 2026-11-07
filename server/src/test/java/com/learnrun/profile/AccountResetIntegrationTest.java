@@ -77,6 +77,8 @@ class AccountResetIntegrationTest extends EmbeddedPostgresSpringTest {
     UUID other = UUID.fromString(otherPair.get("userId").asText());
     seed(owner, other, "ABCDEFGH");
     UUID otherRun = run(other);
+    UUID otherJourney = journey(other, UUID.randomUUID());
+    fixedTimeDistance(otherRun);
     Map<String, Object> userBefore = userRow(owner);
     int consentsBefore = count("consent_records", owner);
     List<String> tables = accountTables();
@@ -106,6 +108,10 @@ class AccountResetIntegrationTest extends EmbeddedPostgresSpringTest {
         0, jdbc.queryForObject("SELECT count(*) FROM feedback_review_items", Integer.class));
     assertEquals(
         0, jdbc.queryForObject("SELECT count(*) FROM weekly_report_review_links", Integer.class));
+    // 계약 1.6.0: 고정 시간 거리 실측은 계정 열이 없어 위 목록에 안 잡힌다. runs cascade로 이 계정 것만 지워진다.
+    assertEquals(
+        List.of(otherRun),
+        jdbc.queryForList("SELECT run_id FROM run_fixed_time_distance_measurements", UUID.class));
 
     // 계정·닉네임·나이 확인·계정 확인값은 그대로이고 초기화 시각만 더해진다.
     Map<String, Object> userAfter = userRow(owner);
@@ -157,12 +163,104 @@ class AccountResetIntegrationTest extends EmbeddedPostgresSpringTest {
     assertEquals(1, count("runs", other));
     assertEquals(1, count("friend_codes", other));
     assertEquals(
+        otherJourney,
+        jdbc.queryForObject("SELECT id FROM journeys WHERE user_id = ?", UUID.class, other));
+    assertEquals(
         otherRun, jdbc.queryForObject("SELECT id FROM runs WHERE user_id = ?", UUID.class, other));
 
     // 다시 로그인하면 초기화 시각을 받는다.
     JsonNode login = json(signIn(subject, null));
     assertEquals(resetAt, Instant.parse(login.get("dataResetAt").asText()));
     assertTrue(otherPair.get("dataResetAt").isNull());
+  }
+
+  @Test
+  @DisplayName("stage_ladders를 가리키는 여정이 있는 계정도 FK 오류 없이 여정·스테이지가 0건이 된다")
+  void resetDeletesJourneyPointingAtLadder() {
+    JsonNode pair = signedUp("google-reset-journey", signup());
+    String access = pair.get("accessToken").asText();
+    UUID owner = UUID.fromString(pair.get("userId").asText());
+    UUID runId = run(owner);
+    UUID measurement = UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO measurement_results (id, user_id, run_id, type, configuration, sustained_ms, distance_meters,
+            end_reason, perceived_exertion, valid, measured_at, axis, revision, updated_at)
+        VALUES (?, ?, ?, 'FIRST', 'COMFORTABLE', 600000, 1500, 'USER', 3, true, ?, 'DURATION', 0, ?)
+        """,
+        measurement,
+        owner,
+        runId,
+        at(),
+        at());
+    UUID reservation = UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO ladder_reservations (id, user_id, measurement_id, axis, recommended_first_goal, reason,
+            recommended_pace, boundary, status, revision, updated_at)
+        VALUES (?, ?, ?, 'DURATION', '{}'::jsonb, 'r', '{}'::jsonb, 'INITIAL_SELECTION', 'AWAITING_SELECTION', 0, ?)
+        """,
+        reservation,
+        owner,
+        measurement,
+        at());
+    UUID ladder = UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO stage_ladders (id, user_id, axis, source, ladder_reservation_id, basis_measurement_id,
+            first_stage_number, first_stage_goal, first_pace_range, max_stage_number, rule_version, created_at,
+            applied_at, updated_at)
+        VALUES (?, ?, 'DURATION', 'FIRST_ASSESSMENT', ?, ?, 1, '{"axis":"DURATION","durationMs":600000}'::jsonb,
+            '{"fastSecPerKm":300,"slowSecPerKm":400}'::jsonb, 10, 'v1', ?, ?, ?)
+        """,
+        ladder,
+        owner,
+        reservation,
+        measurement,
+        at(),
+        at(),
+        at());
+    UUID journey = journey(owner, ladder);
+    jdbc.update(
+        "UPDATE ladder_reservations SET applied_journey_id = ?, journey_kind = 'EXTEND' WHERE id = ?",
+        journey,
+        reservation);
+    jdbc.update(
+        """
+        INSERT INTO stage_states (user_id, current_stage_number, reached_at, axis, maintenance_goal, target_pace,
+            ladder_id, first_stage_number, first_stage_goal, assessment_id, weekly_completed_runs, belonging_week,
+            revision, updated_at, journey_id, journey_kind)
+        VALUES (?, 1, ?, 'DURATION', '{}'::jsonb, '{}'::jsonb, ?, 1, '{}'::jsonb, ?, 0, DATE '2026-11-02', 0, ?,
+            ?, 'EXTEND')
+        """,
+        owner,
+        at(),
+        ladder,
+        measurement,
+        at(),
+        journey);
+    fixedTimeDistance(runId);
+
+    clock.advance(Duration.ofMinutes(1));
+    MvcResult reset = resetData(access, resetToken(access));
+
+    assertEquals(200, reset.getResponse().getStatus(), contentOf(reset));
+    for (String table :
+        List.of(
+            "journeys",
+            "stage_states",
+            "stage_ladders",
+            "ladder_reservations",
+            "measurement_results",
+            "runs")) {
+      assertEquals(0, count(table, owner), table);
+    }
+    assertEquals(
+        0,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM run_fixed_time_distance_measurements WHERE run_id = ?",
+            Integer.class,
+            runId));
   }
 
   @Test
@@ -305,6 +403,37 @@ class AccountResetIntegrationTest extends EmbeddedPostgresSpringTest {
     return runId;
   }
 
+  /** [ladderId]를 가리키는 진행 중 여정(계약 1.6.0). stage_ladders에 FK는 없다. */
+  private UUID journey(UUID userId, UUID ladderId) {
+    UUID journeyId = UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO journeys (id, user_id, kind, axis, fixed_goal, final_goal, ladder_id, stage_count,
+            start_basis, started_at, revision, updated_at)
+        VALUES (?, ?, 'EXTEND', 'DURATION', '{"axis":"DURATION","durationMs":600000}'::jsonb,
+            '{"axis":"DURATION","durationMs":1800000}'::jsonb, ?, 10, 'MEASUREMENT', ?, 0, ?)
+        """,
+        journeyId,
+        userId,
+        ladderId,
+        at(),
+        at());
+    return journeyId;
+  }
+
+  /** [runId]의 고정 시간 거리 실측(계약 1.6.0). 계정 열 없이 runs를 cascade로 따른다. */
+  private void fixedTimeDistance(UUID runId) {
+    jdbc.update(
+        """
+        INSERT INTO run_fixed_time_distance_measurements (run_id, fixed_duration_ms, distance_meters,
+            reached_at, calculated_at, rule_version)
+        VALUES (?, 600000, 1500, ?, ?, 'v1')
+        """,
+        runId,
+        at(),
+        at());
+  }
+
   /** 계정 열이 있는 모든 표에 [owner] 행을 넣는다. 친구 표는 [friend]와의 관계로 넣는다. */
   private void seed(UUID owner, UUID friend, String friendCode) {
     OffsetDateTime at = at();
@@ -369,6 +498,8 @@ class AccountResetIntegrationTest extends EmbeddedPostgresSpringTest {
         at,
         at,
         at);
+    journey(owner, ladder);
+    fixedTimeDistance(runId);
     jdbc.update(
         """
         INSERT INTO stage_states (user_id, current_stage_number, reached_at, axis, maintenance_goal, target_pace,

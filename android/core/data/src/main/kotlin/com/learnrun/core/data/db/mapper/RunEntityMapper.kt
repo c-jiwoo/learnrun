@@ -3,6 +3,7 @@ package com.learnrun.core.data.db.mapper
 import com.learnrun.core.data.db.entity.run.CheckInEntity
 import com.learnrun.core.data.db.entity.run.GoalSnapshotColumns
 import com.learnrun.core.data.db.entity.run.JudgementColumns
+import com.learnrun.core.data.db.entity.run.LevelGuidanceColumns
 import com.learnrun.core.data.db.entity.run.RecommendationColumns
 import com.learnrun.core.data.db.entity.run.RunAggregate
 import com.learnrun.core.data.db.entity.run.RunCadenceSampleEntity
@@ -10,6 +11,7 @@ import com.learnrun.core.data.db.entity.run.RunCalorieEstimateEntity
 import com.learnrun.core.data.db.entity.run.RunElevationProfileEntity
 import com.learnrun.core.data.db.entity.run.RunEntity
 import com.learnrun.core.data.db.entity.run.RunFatigueEvaluationEntity
+import com.learnrun.core.data.db.entity.run.RunFixedTimeDistanceMeasurementEntity
 import com.learnrun.core.data.db.entity.run.RunHeartRateSampleEntity
 import com.learnrun.core.data.db.entity.run.RunPauseEntity
 import com.learnrun.core.data.db.entity.run.RunReportColumns
@@ -32,9 +34,11 @@ import com.learnrun.core.domain.model.run.CheckIn
 import com.learnrun.core.domain.model.run.ElevationProfile
 import com.learnrun.core.domain.model.run.FatigueEvaluation
 import com.learnrun.core.domain.model.run.FatigueSignal
+import com.learnrun.core.domain.model.run.FixedTimeDistanceMeasurement
 import com.learnrun.core.domain.model.run.GoalSnapshot
 import com.learnrun.core.domain.model.run.HeartRateSample
 import com.learnrun.core.domain.model.run.Judgement
+import com.learnrun.core.domain.model.run.LevelGuidance
 import com.learnrun.core.domain.model.run.Pause
 import com.learnrun.core.domain.model.run.Recommendation
 import com.learnrun.core.domain.model.run.Report
@@ -100,6 +104,17 @@ fun RunRecord.toAggregate(sync: RunSyncColumns = RunSyncColumns.NEW): RunAggrega
                     it.ruleVersion,
                 )
             },
+        fixedTimeDistanceMeasurement =
+            report?.fixedTimeDistanceMeasurement?.let {
+                RunFixedTimeDistanceMeasurementEntity(
+                    runId,
+                    it.fixedDurationMs,
+                    it.distanceMeters,
+                    it.reachedAt,
+                    it.calculatedAt,
+                    it.ruleVersion,
+                )
+            },
         calorieEstimate = report?.calories?.toEntity(),
         targetDistanceMeasurement =
             report?.targetDistanceMeasurement?.let {
@@ -162,6 +177,9 @@ private fun RunStartSnapshot.toColumns() =
         weightSource = weightSource,
         aiConsentId = aiConsentId?.toString(),
         trainingConsentId = trainingConsentId?.toString(),
+        journeyId = journeyId?.toString(),
+        journeyKind = journeyKind,
+        stageRuleVersion = stageRuleVersion,
     )
 
 private fun RunStartColumns.toDomain(runId: Id) =
@@ -182,6 +200,9 @@ private fun RunStartColumns.toDomain(runId: Id) =
         weightSource = weightSource,
         aiConsentId = aiConsentId?.toId(),
         trainingConsentId = trainingConsentId?.toId(),
+        journeyId = journeyId?.toId(),
+        journeyKind = journeyKind,
+        stageRuleVersion = stageRuleVersion,
     )
 
 private fun Tracking.toColumns() =
@@ -200,6 +221,7 @@ private fun Tracking.toColumns() =
         goalCompletedAt = goalCompletedAt,
         cadenceValid = cadenceValid,
         trackingRuleVersion = trackingRuleVersion,
+        maxContinuousDistanceMeters = maxContinuousDistanceMeters,
     )
 
 private fun RunAggregate.toTracking(): Tracking {
@@ -242,6 +264,7 @@ private fun RunAggregate.toTracking(): Tracking {
         goalCompletedAt = columns.goalCompletedAt,
         cadenceValid = columns.cadenceValid,
         trackingRuleVersion = columns.trackingRuleVersion,
+        maxContinuousDistanceMeters = columns.maxContinuousDistanceMeters,
         fatigueEvaluation = fatigueEvaluation?.toDomain(),
     )
 }
@@ -254,7 +277,18 @@ private fun Report.toColumns() =
         inRangeTimeRatio = inRangeTimeRatio,
         splitPaceVariationSecPerKm = splitPaceVariationSecPerKm,
         passed = passed,
-        recommendation = recommendation?.let { RecommendationColumns(it.kind, it.reason, it.userChoice, it.chosenAt) },
+        recommendation =
+            recommendation?.let {
+                RecommendationColumns(
+                    it.kind,
+                    it.reason,
+                    it.userChoice,
+                    it.chosenAt,
+                    it.levelGuidance?.let { guide ->
+                        LevelGuidanceColumns(guide.kind, guide.stageNumber)
+                    },
+                )
+            },
         splitPaceCv = splitPaceCv,
         improvement = improvement,
         gapSource = gapSource,
@@ -286,11 +320,26 @@ private fun RunAggregate.toReport(runId: Id): Report? {
             targetDistanceMeasurement?.let {
                 TargetDistanceMeasurement(runId, it.targetDistanceMeters, it.movingMs, it.reachedAt, it.calculatedAt, it.ruleVersion)
             },
-        recommendation = columns.recommendation?.let { Recommendation(it.kind, it.reason, it.userChoice, it.chosenAt) },
+        recommendation =
+            columns.recommendation?.let {
+                Recommendation(
+                    it.kind,
+                    it.reason,
+                    it.userChoice,
+                    it.chosenAt,
+                    it.levelGuidance?.let { guide ->
+                        LevelGuidance(guide.kind, guide.stageNumber)
+                    },
+                )
+            },
         ruleVersion = ruleVersion,
         improvement = columns.improvement,
         gapSource = columns.gapSource,
         elevationProfile = elevationProfile?.let { ElevationProfile(it.dataset, it.points, it.fetchedAt) },
+        fixedTimeDistanceMeasurement =
+            fixedTimeDistanceMeasurement?.let {
+                FixedTimeDistanceMeasurement(runId, it.fixedDurationMs, it.distanceMeters, it.reachedAt, it.calculatedAt, it.ruleVersion)
+            },
     )
 }
 

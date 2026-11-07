@@ -26,6 +26,9 @@ data class RunReportDetailEntity(
     @ColumnInfo(name = "duration_goal_achieved") val durationGoalAchieved: Boolean?,
     @ColumnInfo(name = "finalized_at") val finalizedAt: Instant,
     @ColumnInfo(name = "recommendation_closed_at") val recommendationClosedAt: Instant?,
+    // 009 T122가 도메인 값과 연결한다. 기존 보고서는 null이다.
+    @ColumnInfo(name = "level_basis_kind") val levelBasisKind: String? = null,
+    @ColumnInfo(name = "level_basis_value") val levelBasisValue: Double? = null,
 ) {
     fun toDomain(): ReportDetail =
         ReportDetail(

@@ -17,6 +17,19 @@ import java.time.Instant
 // run 신호·보충 하위 표. 1:1 표는 run_id가 PK이고 행이 없으면 값이 null이다.
 
 @Entity(
+    tableName = "run_fixed_time_distance_measurements",
+    foreignKeys = [ForeignKey(RunEntity::class, ["id"], ["run_id"], onDelete = ForeignKey.CASCADE)],
+)
+data class RunFixedTimeDistanceMeasurementEntity(
+    @PrimaryKey @ColumnInfo(name = "run_id") val runId: String,
+    @ColumnInfo(name = "fixed_duration_ms") val fixedDurationMs: Long,
+    @ColumnInfo(name = "distance_meters") val distanceMeters: Double,
+    @ColumnInfo(name = "reached_at") val reachedAt: Instant,
+    @ColumnInfo(name = "calculated_at") val calculatedAt: Instant,
+    @ColumnInfo(name = "rule_version") val ruleVersion: String,
+)
+
+@Entity(
     tableName = "run_signals",
     primaryKeys = ["run_id", "id"],
     foreignKeys = [ForeignKey(RunEntity::class, ["id"], ["run_id"], onDelete = ForeignKey.CASCADE)],

@@ -35,6 +35,46 @@ class RunCheckpointWriterTest {
     fun tearDown() = store.close()
 
     @Test
+    fun `연속 거리와 최장 거리는 run과 세션에 함께 저장된다`() =
+        runTest {
+            val base =
+                com.learnrun.core.fixtures.tracking.TrackingStarts
+                    .distance5Km()
+            val request =
+                base.copy(
+                    startSnapshot =
+                        base.startSnapshot!!.copy(
+                            journeyId = com.learnrun.core.fixtures.tracking.TrackingStarts.LADDER_ID,
+                            journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.HOLD,
+                            stageRuleVersion = "stage-2.0.0",
+                            targetDistanceMeters = 5000.0,
+                        ),
+                )
+            val started = store.runs.start(request)
+            assertTrue("run 시작 결과: $started", started is DomainResult.Success)
+            val runId = (started as DomainResult.Success).value
+            store.account.db
+                .runSessionDao()
+                .insert(store.session(runId).toEntity())
+            val patch = store.patch(0..9).copy(maxContinuousMovingMs = null, durationGoalAchieved = null, maxContinuousDistanceMeters = 5.0)
+            val session =
+                store.session(runId, 10_000).copy(
+                    currentContinuousDistanceMeters = 3.0,
+                    maxContinuousDistanceMeters = 5.0,
+                )
+            assertEquals(DomainResult.Success(Unit), store.writer.checkpoint(session, patch))
+            assertEquals(3.0, store.writer.active()!!.currentContinuousDistanceMeters)
+            assertEquals(5.0, store.writer.active()!!.maxContinuousDistanceMeters)
+            assertEquals(
+                5.0,
+                store.runs
+                    .observe(runId)
+                    .first()!!
+                    .tracking.maxContinuousDistanceMeters,
+            )
+        }
+
+    @Test
     fun `추가된 점만 저장하고 저장한 마지막 seq를 세션에 남긴다`() =
         runTest {
             val runId = store.startRun()

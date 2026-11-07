@@ -45,6 +45,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Before
+import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -92,6 +93,7 @@ class ReassessmentPreservesHistoryTest {
     fun tearDown() = account.close()
 
     @Test
+    @Ignore("[1.6.0-보류] 재측정 RESERVED 경로 제거(001 T222). 003 T108에서 새 여정 시작 기준으로 다시 씀")
     fun `새로 짜기는 다음 스테이지 달리기 출발 때 9단계로 이어 붙이고 이전 기록을 지우지 않는다`() =
         runTest {
             val firstRun = AssessmentFixtures.run(AssessmentFixtures.USER_12MIN.spec, 1, clock, account.userId)

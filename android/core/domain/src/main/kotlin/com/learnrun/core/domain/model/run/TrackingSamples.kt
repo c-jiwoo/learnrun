@@ -182,6 +182,7 @@ data class Tracking(
     val cadenceValid: Boolean?,
     val trackingRuleVersion: String?,
     val fatigueEvaluation: FatigueEvaluation?,
+    val maxContinuousDistanceMeters: Double? = null,
 ) {
     val inProgress: Boolean get() = endedAt == null
 
@@ -193,6 +194,10 @@ data class Tracking(
             atLeast(maxContinuousMovingMs, 0, "maxContinuousMovingMs")
             maxContinuousMovingMs?.let { check(it <= movingMs, "maxContinuousMovingMs", ValidationCodes.OUT_OF_RANGE) }
             number(distanceMeters, "distanceMeters", min = 0.0)
+            number(maxContinuousDistanceMeters, "maxContinuousDistanceMeters", min = 0.0)
+            maxContinuousDistanceMeters?.let {
+                check(it <= distanceMeters, "maxContinuousDistanceMeters", ValidationCodes.OUT_OF_RANGE)
+            }
             number(averagePaceSecPerKm, "averagePaceSecPerKm", exclusiveMin = 0.0)
             atLeast(stepCount, 0, "stepCount")
             if (inProgress) absent(trackingEndReason, "trackingEndReason")

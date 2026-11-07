@@ -30,11 +30,11 @@ enum class LadderReservationStatus {
     KEPT,
     ;
 
-    /** data-model 10절 상태 전이. 첫 측정은 선택 확정과 함께 바로 APPLIED다. */
+    /** 1.6.0의 확인·취소 전이. 이전 RESERVED 행은 취소로만 닫는다. */
     fun canMoveTo(next: LadderReservationStatus): Boolean =
         when (this) {
-            AWAITING_SELECTION -> next in setOf(RESERVED, APPLIED, KEPT, CANCELLED)
-            RESERVED -> next in setOf(APPLIED, CANCELLED)
+            AWAITING_SELECTION -> next in setOf(APPLIED, CANCELLED)
+            RESERVED -> next == CANCELLED
             APPLIED, CANCELLED, KEPT -> false
         }
 }
@@ -58,10 +58,35 @@ data class LadderReservation(
     val startStageNumber: Int?,
     val appliedAt: Instant?,
     val appliedWeek: LocalDate?,
+    val appliedJourneyId: Id? = null,
+    val journeyKind: JourneyKind? = null,
 ) {
     fun validate(): DomainResult<LadderReservation> =
         validated {
             check(axis != Axis.WEIGHT, "axis", ValidationCodes.NOT_ALLOWED)
+            // 새 여정 예약만 새 규칙으로 검사한다. 이전 값은 복원 시 그대로 읽는다.
+            if (journeyKind != null) {
+                check(journeyKind.accepts(axis), "axis", ValidationCodes.MISMATCH)
+                check(choice == null || choice == LadderChoice.DEFAULT, "choice", ValidationCodes.NOT_ALLOWED)
+                check(boundary == ReservationBoundary.INITIAL_SELECTION, "boundary", ValidationCodes.NOT_ALLOWED)
+                check(
+                    status in
+                        setOf(
+                            LadderReservationStatus.AWAITING_SELECTION,
+                            LadderReservationStatus.APPLIED,
+                            LadderReservationStatus.CANCELLED,
+                        ),
+                    "status",
+                    ValidationCodes.NOT_ALLOWED,
+                )
+                if (status == LadderReservationStatus.APPLIED) {
+                    required(appliedJourneyId, "appliedJourneyId")
+                    check(startStageNumber == 1, "startStageNumber", ValidationCodes.MISMATCH)
+                    check(selectedFirstGoal == recommendedFirstGoal, "selectedFirstGoal", ValidationCodes.MISMATCH)
+                }
+            } else {
+                absent(appliedJourneyId, "appliedJourneyId")
+            }
             goal?.let {
                 nested("goal", it.validate())
                 check(it.axis == axis, "goal.axis", ValidationCodes.MISMATCH)

@@ -74,7 +74,13 @@ public class FoundationRepository {
                     + " id",
                 (rs, rowNum) -> history(rs),
                 userId),
-            LadderHistory::id));
+            LadderHistory::id),
+        byId(
+            jdbc.query(
+                "SELECT * FROM journeys WHERE user_id = ? ORDER BY started_at, id",
+                (rs, rowNum) -> journey(rs),
+                userId),
+            Journey::id));
   }
 
   public FoundationReferences references(UUID userId) {
@@ -99,6 +105,7 @@ public class FoundationRepository {
               case MEASUREMENTS -> "measurement_results";
               case LADDER_RESERVATIONS -> "ladder_reservations";
               case LADDER_HISTORY -> "ladder_replacement_history";
+              case JOURNEYS -> "journeys";
             };
         return Boolean.TRUE.equals(
             jdbc.queryForObject(
@@ -135,8 +142,8 @@ public class FoundationRepository {
         INSERT INTO measurement_results (
             id, user_id, run_id, type, configuration, sustained_ms, distance_meters, comfortable_pace_sec_per_km,
             end_reason, perceived_exertion, valid, invalid_reason, measured_at, axis, goal, estimated_target_time_ms,
-            revision, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?)\
+            revision, updated_at, stage_rule_version
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?)\
         """,
         m.id(),
         userId,
@@ -155,7 +162,8 @@ public class FoundationRepository {
         json(m.goal()),
         m.estimatedTargetTimeMs(),
         revision,
-        utc(at));
+        utc(at),
+        m.stageRuleVersion());
   }
 
   public void insertGoalChange(UUID userId, GoalChange c, long revision, Instant at) {
@@ -203,9 +211,10 @@ public class FoundationRepository {
         INSERT INTO ladder_reservations (
             id, user_id, measurement_id, axis, goal, recommended_first_goal, reason, recommended_pace, choice,
             selected_first_goal, selected_at, boundary, status, applied_ladder_id, start_stage_number, applied_at,
-            applied_week, revision, updated_at
-        ) VALUES (?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb), ?, CAST(? AS jsonb), ?, CAST(? AS jsonb), ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            applied_week, revision, updated_at, applied_journey_id, journey_kind
+        ) VALUES (?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb), ?, CAST(? AS jsonb), ?, CAST(? AS jsonb), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT (id) DO UPDATE SET
+            applied_journey_id = EXCLUDED.applied_journey_id,
             choice = EXCLUDED.choice,
             selected_first_goal = EXCLUDED.selected_first_goal,
             selected_at = EXCLUDED.selected_at,
@@ -236,6 +245,40 @@ public class FoundationRepository {
         utc(r.appliedAt()),
         r.appliedWeek(),
         revision,
+        utc(at),
+        r.appliedJourneyId(),
+        name(r.journeyKind()));
+  }
+
+  /** 여정 저장. 새 행은 넣고, 진행 중이던 행은 끝낸 값(endedAt·endReason)으로 바꾼다. */
+  public void upsertJourney(UUID userId, Journey j, long revision, Instant at) {
+    jdbc.update(
+        """
+        INSERT INTO journeys (
+            id, user_id, kind, axis, fixed_goal, final_goal, ladder_id, stage_count, start_basis, start_basis_id,
+            started_at, ended_at, end_reason, revision, updated_at
+        ) VALUES (?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb), ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT (id) DO UPDATE SET
+            ended_at = EXCLUDED.ended_at,
+            end_reason = EXCLUDED.end_reason,
+            revision = EXCLUDED.revision,
+            updated_at = EXCLUDED.updated_at
+        WHERE journeys.user_id = EXCLUDED.user_id\
+        """,
+        j.id(),
+        userId,
+        j.kind().name(),
+        j.axis().name(),
+        json(j.fixedGoal()),
+        json(j.finalGoal()),
+        j.ladderId(),
+        j.stageCount(),
+        j.startBasis().name(),
+        j.startBasisId(),
+        utc(j.startedAt()),
+        utc(j.endedAt()),
+        name(j.endReason()),
+        revision,
         utc(at));
   }
 
@@ -244,9 +287,12 @@ public class FoundationRepository {
         """
         INSERT INTO stage_states (
             user_id, current_stage_number, reached_at, axis, maintenance_goal, challenge_goal, target_pace, ladder_id,
-            first_stage_number, first_stage_goal, assessment_id, weekly_completed_runs, belonging_week, revision, updated_at
-        ) VALUES (?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb), CAST(? AS jsonb), ?, ?, CAST(? AS jsonb), ?, ?, ?, ?, ?)
+            first_stage_number, first_stage_goal, assessment_id, weekly_completed_runs, belonging_week, revision, updated_at,
+            journey_id, journey_kind
+        ) VALUES (?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb), CAST(? AS jsonb), ?, ?, CAST(? AS jsonb), ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT (user_id) DO UPDATE SET
+            journey_id = EXCLUDED.journey_id,
+            journey_kind = EXCLUDED.journey_kind,
             current_stage_number = EXCLUDED.current_stage_number,
             reached_at = EXCLUDED.reached_at,
             axis = EXCLUDED.axis,
@@ -276,7 +322,9 @@ public class FoundationRepository {
         s.weeklyCompletedRuns(),
         s.belongingWeek(),
         revision,
-        utc(at));
+        utc(at),
+        s.journeyId(),
+        name(s.journeyKind()));
   }
 
   public void insertHistory(UUID userId, LadderHistory h, long revision, Instant at) {
@@ -285,8 +333,9 @@ public class FoundationRepository {
         INSERT INTO ladder_replacement_history (
             id, user_id, previous_ladder_id, new_ladder_id, reason, reference_run_id, goal_change_reservation_id,
             selected_at, applied_at, applied_week, previous_last_stage_number, new_start_stage_number, new_axis, new_goal,
-            revision, updated_at, profile_change_id
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?)\
+            revision, updated_at, profile_change_id, previous_journey_id, new_journey_id, new_journey_kind,
+            reference_measurement_id
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?, ?, ?, ?)\
         """,
         h.id(),
         userId,
@@ -304,7 +353,11 @@ public class FoundationRepository {
         json(h.newGoal()),
         revision,
         utc(at),
-        h.profileChangeId());
+        h.profileChangeId(),
+        h.previousJourneyId(),
+        h.newJourneyId(),
+        name(h.newJourneyKind()),
+        h.referenceMeasurementId());
   }
 
   /**
@@ -365,7 +418,9 @@ public class FoundationRepository {
                     Objects.requireNonNull(json(rs, "first_stage_goal", Goal.class)),
                     Objects.requireNonNull(uuid(rs, "assessment_id")),
                     rs.getInt("weekly_completed_runs"),
-                    rs.getObject("belonging_week", LocalDate.class)),
+                    rs.getObject("belonging_week", LocalDate.class),
+                    uuid(rs, "journey_id"),
+                    enumOrNull(rs, "journey_kind", JourneyKind.class)),
             userId);
     return rows.isEmpty() ? null : rows.get(0);
   }
@@ -400,7 +455,8 @@ public class FoundationRepository {
         Objects.requireNonNull(instant(rs, "measured_at")),
         Axis.valueOf(rs.getString("axis")),
         json(rs, "goal", Goal.class),
-        nullableLong(rs, "estimated_target_time_ms"));
+        nullableLong(rs, "estimated_target_time_ms"),
+        rs.getString("stage_rule_version"));
   }
 
   private LadderReservation reservation(ResultSet rs) throws SQLException {
@@ -421,7 +477,25 @@ public class FoundationRepository {
         uuid(rs, "applied_ladder_id"),
         nullableInt(rs, "start_stage_number"),
         instant(rs, "applied_at"),
-        rs.getObject("applied_week", LocalDate.class));
+        rs.getObject("applied_week", LocalDate.class),
+        uuid(rs, "applied_journey_id"),
+        enumOrNull(rs, "journey_kind", JourneyKind.class));
+  }
+
+  private Journey journey(ResultSet rs) throws SQLException {
+    return new Journey(
+        Objects.requireNonNull(uuid(rs, "id")),
+        JourneyKind.valueOf(rs.getString("kind")),
+        Axis.valueOf(rs.getString("axis")),
+        Objects.requireNonNull(json(rs, "fixed_goal", Goal.class)),
+        Objects.requireNonNull(json(rs, "final_goal", Goal.class)),
+        Objects.requireNonNull(uuid(rs, "ladder_id")),
+        rs.getInt("stage_count"),
+        JourneyStartBasis.valueOf(rs.getString("start_basis")),
+        uuid(rs, "start_basis_id"),
+        Objects.requireNonNull(instant(rs, "started_at")),
+        instant(rs, "ended_at"),
+        enumOrNull(rs, "end_reason", JourneyEndReason.class));
   }
 
   private LadderHistory history(ResultSet rs) throws SQLException {
@@ -439,7 +513,23 @@ public class FoundationRepository {
         rs.getInt("new_start_stage_number"),
         Axis.valueOf(rs.getString("new_axis")),
         Objects.requireNonNull(json(rs, "new_goal", Goal.class)),
-        uuid(rs, "profile_change_id"));
+        uuid(rs, "profile_change_id"),
+        uuid(rs, "previous_journey_id"),
+        uuid(rs, "new_journey_id"),
+        enumOrNull(rs, "new_journey_kind", JourneyKind.class),
+        uuid(rs, "reference_measurement_id"));
+  }
+
+  @Nullable
+  private static <E extends Enum<E>> E enumOrNull(ResultSet rs, String column, Class<E> type)
+      throws SQLException {
+    String value = rs.getString(column);
+    return value == null ? null : Enum.valueOf(type, value);
+  }
+
+  @Nullable
+  private static String name(@Nullable Enum<?> value) {
+    return value == null ? null : value.name();
   }
 
   private static <T> Map<UUID, T> byId(List<T> rows, Function<T, UUID> id) {

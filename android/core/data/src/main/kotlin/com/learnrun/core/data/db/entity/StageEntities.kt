@@ -8,6 +8,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.stage.AssessmentConfiguration
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.LadderReplacementReason
 import com.learnrun.core.domain.model.stage.LadderReservationStatus
@@ -34,6 +35,8 @@ data class StageStateEntity(
     @ColumnInfo(name = "assessment_id") val assessmentId: String,
     @ColumnInfo(name = "weekly_completed_runs") val weeklyCompletedRuns: Int,
     @ColumnInfo(name = "belonging_week") val belongingWeek: LocalDate,
+    @ColumnInfo(name = "journey_id") val journeyId: String? = null,
+    @ColumnInfo(name = "journey_kind") val journeyKind: JourneyKind? = null,
 )
 
 /**
@@ -62,6 +65,7 @@ data class MeasurementResultEntity(
     @Embedded(prefix = "goal_") val goal: GoalColumns?,
     // 1.1.0.
     @ColumnInfo(name = "estimated_target_time_ms") val estimatedTargetTimeMs: Long?,
+    @ColumnInfo(name = "stage_rule_version") val stageRuleVersion: String? = null,
 )
 
 /** data-model 10절. 측정 결과와 같은 트랜잭션에 들어오므로 FK 검사는 커밋 시점으로 미룬다. */
@@ -96,6 +100,8 @@ data class LadderReservationEntity(
     @ColumnInfo(name = "start_stage_number") val startStageNumber: Int?,
     @ColumnInfo(name = "applied_at") val appliedAt: Instant?,
     @ColumnInfo(name = "applied_week") val appliedWeek: LocalDate?,
+    @ColumnInfo(name = "applied_journey_id") val appliedJourneyId: String? = null,
+    @ColumnInfo(name = "journey_kind") val journeyKind: JourneyKind? = null,
 )
 
 /** data-model 11절. append-only. */
@@ -119,4 +125,8 @@ data class LadderReplacementHistoryEntity(
     @ColumnInfo(name = "new_axis") val newAxis: Axis,
     @Embedded(prefix = "new_goal_") val newGoal: GoalColumns,
     @ColumnInfo(name = "profile_change_id") val profileChangeId: String? = null,
+    @ColumnInfo(name = "previous_journey_id") val previousJourneyId: String? = null,
+    @ColumnInfo(name = "new_journey_id") val newJourneyId: String? = null,
+    @ColumnInfo(name = "new_journey_kind") val newJourneyKind: JourneyKind? = null,
+    @ColumnInfo(name = "reference_measurement_id") val referenceMeasurementId: String? = null,
 )

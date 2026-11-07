@@ -48,7 +48,7 @@ class PreRunChallengeTargetMigrationTest {
                     .addMigrations(*LearnRunMigrations.ALL)
                     .build()
             try {
-                assertEquals(23, database.openHelper.writableDatabase.version)
+                assertEquals(24, database.openHelper.writableDatabase.version)
                 val migrated = database.preRunDraftDao().get(USER)!!
                 assertEquals(RunKind.CHALLENGE, migrated.selectionKind)
                 assertEquals(true, migrated.pain)

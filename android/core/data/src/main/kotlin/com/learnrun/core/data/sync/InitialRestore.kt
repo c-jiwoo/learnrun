@@ -177,6 +177,8 @@ class InitialRestore
                 val cursor = cursors.get(userId.toString(), SyncCursorEntity.STREAM_FOUNDATION)
                 cursors.upsert(SyncCursorEntity(userId.toString(), SyncCursorEntity.STREAM_FOUNDATION, cursor?.cursor, snapshot.revision))
                 val stage = db.stageDao()
+                // 여정을 먼저 저장한다. stage·예약·이력이 가리키는 journeyId가 같은 트랜잭션에 있어야 한다.
+                db.journeyDao().upsertJourneys(snapshot.journeys.map { it.toEntity() })
                 snapshot.stage?.let { stage.upsertStage(it.toEntity()) }
                 db.goalChangeReservationDao().upsertAll(snapshot.goalChanges.map { it.toEntity() })
                 stage.upsertMeasurements(snapshot.measurements.map { it.toEntity() })

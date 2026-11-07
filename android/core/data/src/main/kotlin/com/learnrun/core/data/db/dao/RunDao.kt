@@ -14,6 +14,7 @@ import com.learnrun.core.data.db.entity.run.RunCalorieEstimateEntity
 import com.learnrun.core.data.db.entity.run.RunElevationProfileEntity
 import com.learnrun.core.data.db.entity.run.RunEntity
 import com.learnrun.core.data.db.entity.run.RunFatigueEvaluationEntity
+import com.learnrun.core.data.db.entity.run.RunFixedTimeDistanceMeasurementEntity
 import com.learnrun.core.data.db.entity.run.RunHeartRateSampleEntity
 import com.learnrun.core.data.db.entity.run.RunPauseEntity
 import com.learnrun.core.data.db.entity.run.RunRoutePointEntity
@@ -265,6 +266,7 @@ abstract class RunDao {
             voiceLogs = getVoiceLogs(id),
             calorieEstimate = getCalorieEstimate(id),
             targetDistanceMeasurement = getTargetDistanceMeasurement(id),
+            fixedTimeDistanceMeasurement = getFixedTimeDistanceMeasurement(id),
             fatigueEvaluation = getFatigueEvaluation(id),
             elevationProfile = getElevationProfile(id),
         )
@@ -363,6 +365,15 @@ abstract class RunDao {
     @Query("SELECT * FROM run_target_distance_measurements WHERE run_id = :runId")
     abstract suspend fun getTargetDistanceMeasurement(runId: String): RunTargetDistanceMeasurementEntity?
 
+    @Query("SELECT * FROM run_fixed_time_distance_measurements WHERE run_id = :runId")
+    abstract suspend fun getFixedTimeDistanceMeasurement(runId: String): RunFixedTimeDistanceMeasurementEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun insertFixedTimeDistanceMeasurement(row: RunFixedTimeDistanceMeasurementEntity)
+
+    @Query("DELETE FROM run_fixed_time_distance_measurements WHERE run_id = :runId")
+    abstract suspend fun deleteFixedTimeDistanceMeasurement(runId: String)
+
     @Query("SELECT * FROM run_fatigue_evaluations WHERE run_id = :runId")
     abstract suspend fun getFatigueEvaluation(runId: String): RunFatigueEvaluationEntity?
 
@@ -377,6 +388,8 @@ abstract class RunDao {
         aggregate.calorieEstimate?.let { insertCalorieEstimate(it) }
         deleteTargetDistanceMeasurement(runId)
         aggregate.targetDistanceMeasurement?.let { insertTargetDistanceMeasurement(it) }
+        deleteFixedTimeDistanceMeasurement(runId)
+        aggregate.fixedTimeDistanceMeasurement?.let { insertFixedTimeDistanceMeasurement(it) }
         deleteElevationProfile(runId)
         aggregate.elevationProfile?.let { insertElevationProfile(it) }
     }
