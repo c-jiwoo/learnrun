@@ -314,7 +314,7 @@ Epic: S15P31E104-122
 
 2026-11-06 스테이지 규칙 개편 마무리:
 
-- [ ] T145 [P] `StageReplayPropertyTest` 이벤트 열에 다음 목표 대기·목표 변경 여정·늦게 온 이전 여정 판정을 넣고, 두 번 적용한 최종 여정·현재 스테이지가 100% 같으며 같은 입력·같은 규칙 버전이면 같은 단계 목표가 나오는지 확인한다(SC-005, FR-026) (T085 변경) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/StageReplayPropertyTest.kt) (S15P31E104-477)
+- [x] T145 [P] `StageReplayPropertyTest` 이벤트 열에 다음 목표 대기·목표 변경 여정·늦게 온 이전 여정 판정을 넣고, 두 번 적용한 최종 여정·현재 스테이지가 100% 같으며 같은 입력·같은 규칙 버전이면 같은 단계 목표가 나오는지 확인한다(SC-005, FR-026) (T085 변경) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/StageReplayPropertyTest.kt) (S15P31E104-477)
 - [ ] T146 003이 `JourneyRules`·`ReassessmentLevelRule`로 옮긴 뒤 `LadderRules`·`DefaultLadderRules`·`LadderReplacementRule.checkReservation`·`ReplacementDecision`의 교체 예약 필드와 관련 테스트를 지운다(stage-interfaces 2.0.0) (T012·T070 변경) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/) (S15P31E104-477)
 - [ ] T147 quickstart.md를 2.0.0 시나리오(첫 여정 늘리기·줄이기·버티기, 다음 목표 대기, 목표 변경 여정, 기존 계정 처리)로 고친 뒤 처음부터 끝까지 실행하고 결과를 `verification.md`에 기록한다 (T090 변경) (specs/004-stage-progression/quickstart.md, specs/004-stage-progression/verification.md) (S15P31E104-477)
 
