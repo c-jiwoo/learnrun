@@ -1,6 +1,7 @@
 package com.learnrun.core.data.stage.remote
 
 import com.learnrun.core.data.db.entity.SyncCursorEntity
+import com.learnrun.core.data.db.mapper.toEntity
 import com.learnrun.core.data.network.FakeFoundationApi
 import com.learnrun.core.data.network.NetworkJson
 import com.learnrun.core.data.network.dto.BatchResultDto
@@ -25,6 +26,7 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -159,6 +161,42 @@ class StageRestoreTest {
                         .map { it.id },
                 )
                 assertNotNull(account.db.syncCursorDao().get(account.userId.toString(), StageRestore.STREAM_RESTORED))
+            } finally {
+                account.close()
+            }
+        }
+
+    @Test
+    fun `지금 stage가 가리키는 여정이 사다리 짝이 없으면 복원을 끝내지 않고 다음에 다시 한다`() =
+        runTest {
+            val account = TestAccount.open(StageRemoteFixtures.user)
+            try {
+                val sample = SampleRunGenerator.generate(SampleScenario.STAGE_FIRST_JOURNEY_EXTEND, 84, clock, account.userId)
+                val journey = sample.journeys.single()
+                // 로컬 사다리는 같은 id지만 다른 journeyId를 가리킨다(짝 없음). stage는 서버 Journey를 가리킨다.
+                val ladder = sample.stageLadders.single().copy(journeyId = Id(UUID.randomUUID()))
+                account.db.stageLadderDao().insert(ladder.toEntity())
+                account.db.stageDao().upsertStage(requireNotNull(sample.stageState).toEntity())
+                val snapshot = FoundationStateDto(1, clock.now(), null, journeys = listOf(journey.toDto()))
+                account.db.syncCursorDao().upsert(
+                    SyncCursorEntity(
+                        account.userId.toString(),
+                        StageSyncHandler.FOUNDATION_STATE,
+                        NetworkJson.json.encodeToString(FoundationStateDto.serializer(), snapshot),
+                        1,
+                    ),
+                )
+
+                val result = StageRestore(ReadOnlyStageApi(), account.databases, clock).guides(account.db, account.userId)
+
+                assertTrue("$result", result is DomainResult.Failure)
+                assertTrue(
+                    account.db
+                        .journeyDao()
+                        .listJourneys(account.userId.toString())
+                        .isEmpty(),
+                )
+                assertNull(account.db.syncCursorDao().get(account.userId.toString(), StageRestore.STREAM_RESTORED))
             } finally {
                 account.close()
             }

@@ -116,8 +116,9 @@ class StageRestore
         /**
          * 사다리와 001 Journey를 함께 맞춘다. foundation 복원이 보내지 않은 로컬 변경 때문에 건너뛰었으면(KEEP_LOCAL) 서버 Journey가
          * 들어오지 않아 사다리만 남는다. 그때 로컬에 없는 서버 Journey를 넣되, 로컬 진행 중 여정이 있으면 진행 중 Journey는 넣지 않는다.
-         * 서버 Journey의 사다리가 로컬에 없거나 그 사다리의 journeyId가 다르면 그 Journey만 건너뛰고 복원은 계속한다. 바로 앞 단계에서 서버
-         * 사다리를 이미 받았으므로 다시 해도 결과가 같고, 건너뛴 Journey는 이후 foundation 변경분 수신(ChangePuller)으로 다시 받는다.
+         * 서버 Journey의 사다리가 로컬에 없거나 그 사다리의 journeyId가 다르면(짝 없음) 다시 해도 결과가 같으므로 그 Journey만 건너뛰고
+         * 복원은 계속한다. 다만 지금 stage(로컬 또는 서버 snapshot)가 가리키는 여정이 짝 없음이면 홈·다음 목표에서 여정이 비어 보이므로
+         * 복원을 끝내지 않고 다음에 다시 한다. 건너뛴 Journey를 다시 넣는 다른 경로는 없다.
          */
         private suspend fun journeys(
             db: LearnRunDatabase,
@@ -129,11 +130,12 @@ class StageRestore
             val remote =
                 runCatching { NetworkJson.json.decodeFromString(FoundationStateDto.serializer(), cursor) }.getOrNull()
                     ?: return DomainResult.Failure(DomainError.Unavailable())
-            val journeys =
-                when (val snapshot = remote.toDomain(userId)) {
-                    is DomainResult.Failure -> return snapshot
-                    is DomainResult.Success -> snapshot.value.journeys
+            val snapshot =
+                when (val decoded = remote.toDomain(userId)) {
+                    is DomainResult.Failure -> return decoded
+                    is DomainResult.Success -> decoded.value
                 }
+            val journeys = snapshot.journeys
             if (journeys.isEmpty()) return DomainResult.Success(Unit)
             if (!opened(db, userId)) return unauthenticated()
             return db.transact {
@@ -144,6 +146,15 @@ class StageRestore
                         db.stageLadderDao().get(journey.ladderId.toString())?.journeyId == journey.id.toString()
                     }
                 if (unpaired.isNotEmpty()) {
+                    val current =
+                        setOfNotNull(
+                            db.stageDao().getStage(userId.toString())?.journeyId,
+                            snapshot.stage?.journeyId?.toString(),
+                        )
+                    if (unpaired.any { it.id.toString() in current }) {
+                        Log.w(TAG, "restore waits: current journey has no matching ladder")
+                        return@transact DomainResult.Failure(DomainError.Unavailable())
+                    }
                     Log.w(TAG, "restore skipped ${unpaired.size} journey(s) without a matching ladder")
                 }
                 val active = local.any { it.endedAt == null }
