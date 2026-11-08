@@ -18,8 +18,7 @@ import com.learnrun.core.domain.report.ReportRecordMapper
 import com.learnrun.core.domain.report.ReportResult
 import com.learnrun.core.domain.report.ReportRuleSet
 import com.learnrun.core.domain.report.ResultLevelGuideSource
-import com.learnrun.core.domain.report.LevelBasis
-import com.learnrun.core.domain.report.LevelBasisKind
+import com.learnrun.core.domain.report.levelBasisOf
 import com.learnrun.core.domain.report.paceCriteriaMet
 import com.learnrun.core.domain.report.ReportRules
 import com.learnrun.core.domain.report.StoredGapSource
@@ -136,15 +135,7 @@ class FinalizeRunResultUseCase
                     judged.report?.perceivedExertion, judged.checkIn?.fatigue, guide,
                 ), reportRules,
             )
-            val basis = guide.basis?.let { basis ->
-                val kind = when {
-                    judged.start.journeyKind == com.learnrun.core.domain.model.stage.JourneyKind.EXTEND -> LevelBasisKind.FIXED_TIME_DISTANCE
-                    judged.start.journeyKind == com.learnrun.core.domain.model.stage.JourneyKind.REDUCE || judged.start.axis == com.learnrun.core.domain.model.Axis.RECORD -> LevelBasisKind.TARGET_DISTANCE_TIME
-                    judged.start.axis == com.learnrun.core.domain.model.Axis.DURATION -> LevelBasisKind.CONTINUOUS_TIME
-                    else -> LevelBasisKind.CONTINUOUS_DISTANCE
-                }
-                (basis.distanceMeters ?: basis.durationMs?.toDouble())?.let { LevelBasis(kind, it) }
-            }
+            val basis = judged.levelBasisOf(guide)
             val updated = judged.report?.copy(recommendation = recommendation) ?: return FinalizeOutcome.Finalized(result)
             val supplemented = writer.write(runId, com.learnrun.core.domain.port.ReportResult(updated), ReportRecordMapper.toDetail(result).copy(levelBasis = basis))
             if (supplemented is DomainResult.Failure) return FinalizeOutcome.Failed(supplemented.error)

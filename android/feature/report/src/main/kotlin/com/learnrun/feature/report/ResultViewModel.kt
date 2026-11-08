@@ -12,6 +12,7 @@ import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.report.DiscardOutcome
+import com.learnrun.core.domain.report.levelBasisOf
 import com.learnrun.core.domain.report.paceCriteriaMet
 import com.learnrun.core.domain.report.ResultLevelGuideSource
 import com.learnrun.core.domain.report.ReportDetail
@@ -327,7 +328,12 @@ class ResultViewModel
                     if (detail == null || detail.recommendationClosedAt != null) {
                         null
                     } else {
-                        RecommendationUpdates.recalculated(record, reportRules, levelGuides.evaluate(record, record.paceCriteriaMet(reportRules)))
+                        val guide = levelGuides.evaluate(record, record.paceCriteriaMet(reportRules))
+                        if (guide != null) {
+                            val saved = details.save(detail.copy(levelBasis = record.levelBasisOf(guide)))
+                            if (saved is DomainResult.Failure) return@update null
+                        }
+                        RecommendationUpdates.recalculated(record, reportRules, guide)
                     }
                 }
             if (result is DomainResult.Failure) Log.w(TAG, "recommendation recalculation failed: ${result.error}")

@@ -19,3 +19,15 @@ fun RunRecord.paceCriteriaMet(rules: ReportRules): Boolean {
     if ((report.inRangeTimeRatio ?: return false) < rules.passRatio) return false
     return PaceJudgementChartBuilder.build(start, tracking, report.elevationProfile, rules, kind, report.ruleVersion)?.collapsed == false
 }
+
+/** 004 근거 값을 단위 변환 없이 기기 보조값으로 옮긴다. */
+fun RunRecord.levelBasisOf(guide: ResultLevelGuide): LevelBasis? {
+    val basis = guide.basis ?: return null
+    val basisKind = when {
+        start.journeyKind == com.learnrun.core.domain.model.stage.JourneyKind.EXTEND -> LevelBasisKind.FIXED_TIME_DISTANCE
+        start.journeyKind == com.learnrun.core.domain.model.stage.JourneyKind.REDUCE || start.axis == com.learnrun.core.domain.model.Axis.RECORD -> LevelBasisKind.TARGET_DISTANCE_TIME
+        start.axis == com.learnrun.core.domain.model.Axis.DURATION -> LevelBasisKind.CONTINUOUS_TIME
+        else -> LevelBasisKind.CONTINUOUS_DISTANCE
+    }
+    return (basis.distanceMeters ?: basis.durationMs?.toDouble())?.let { LevelBasis(basisKind, it) }
+}
