@@ -2,12 +2,15 @@ package com.learnrun.feature.records
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import com.learnrun.core.designsystem.component.LearnRunStatusPillTone
 import com.learnrun.core.designsystem.component.diorama.SettingsKeyTone
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.records.RecordAssessment
@@ -132,3 +135,26 @@ internal fun assessmentText(assessment: RecordAssessment): String {
         }
     return listOfNotNull(type, validity, choice).joinToString(" · ")
 }
+
+@StringRes
+internal fun journeyKindTextRes(kind: JourneyKind): Int =
+    when (kind) {
+        JourneyKind.EXTEND -> R.string.record_journey_extend
+        JourneyKind.REDUCE -> R.string.record_journey_reduce
+        JourneyKind.HOLD -> R.string.record_journey_hold
+    }
+
+/**
+ * 스테이지 번호 문구. 1.6.0 run은 "늘리기 여정 스테이지 3"처럼 여정 종류를 붙이고, 여정이 없는 1.6.0 전 run은
+ * 지금 문구("스테이지 3") 그대로 둔다. 여정마다 번호가 1부터라 번호를 이어 붙이지 않는다(FR-014).
+ */
+@Composable
+internal fun journeyStageText(
+    journeyKind: JourneyKind?,
+    stage: Int,
+): String =
+    if (journeyKind == null) {
+        stringResource(R.string.record_stage_number, stage)
+    } else {
+        stringResource(R.string.record_journey_stage_number, stringResource(journeyKindTextRes(journeyKind)), stage)
+    }

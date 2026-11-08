@@ -1,11 +1,5 @@
 package com.learnrun.feature.records
 
-import com.learnrun.core.domain.records.HoldDistanceDetail
-import com.learnrun.core.domain.records.FixedTimeDistanceState
-import com.learnrun.core.domain.records.DurationAxisDetail
-import com.learnrun.core.domain.model.stage.JourneyKind
-import com.learnrun.core.domain.model.Goal
-import com.learnrun.core.domain.model.Axis
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,15 +25,21 @@ import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.port.FeedbackEmptyReason
 import com.learnrun.core.domain.port.FeedbackView
 import com.learnrun.core.domain.port.ReportSections
 import com.learnrun.core.domain.port.TrackingResult
+import com.learnrun.core.domain.records.DurationAxisDetail
+import com.learnrun.core.domain.records.FixedTimeDistanceState
+import com.learnrun.core.domain.records.HoldDistanceDetail
 import com.learnrun.core.domain.records.RecordAssessment
 import com.learnrun.core.domain.records.RecordDetail
 import com.learnrun.core.domain.records.RecordVerdict
@@ -606,7 +606,9 @@ class RecordsListDetailTest {
 
     @Test
     fun `JOURNEY_DETAIL 늘리기 기록은 여정 종류가 붙은 스테이지 번호와 고정 시간 안 거리 줄을 보인다`() {
-        var detail by mutableStateOf(journeyDetail(JourneyKind.EXTEND, fixed = FixedTimeDistanceState.Measured(1_800_000, 4_500.0, 4_600.0)))
+        var detail by mutableStateOf(
+            journeyDetail(JourneyKind.EXTEND, fixed = FixedTimeDistanceState.Measured(1_800_000, 4_500.0, 4_600.0)),
+        )
         compose.setContent {
             LearnRunTheme(darkTheme = false) { RecordDetailScreen(RecordDetailState(detail, false), {}, {}, {}, {}, {}) }
         }
@@ -652,7 +654,13 @@ class RecordsListDetailTest {
             listOf(
                 base.copy(runId = Id(java.util.UUID(0, 31)), kind = RunKind.CHALLENGE, journeyKind = JourneyKind.EXTEND, stageNumber = 3),
                 base.copy(runId = Id(java.util.UUID(0, 32)), kind = RunKind.MAINTENANCE, journeyKind = JourneyKind.REDUCE, stageNumber = 1),
-                base.copy(runId = Id(java.util.UUID(0, 33)), kind = RunKind.ASSESSMENT, journeyKind = null, stageNumber = 2, verdict = null),
+                base.copy(
+                    runId = Id(java.util.UUID(0, 33)),
+                    kind = RunKind.ASSESSMENT,
+                    journeyKind = null,
+                    stageNumber = 2,
+                    verdict = null,
+                ),
             )
         compose.setContent {
             LearnRunTheme(darkTheme = false) {

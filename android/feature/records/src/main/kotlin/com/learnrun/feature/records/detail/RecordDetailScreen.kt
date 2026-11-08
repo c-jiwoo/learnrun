@@ -46,6 +46,7 @@ import com.learnrun.core.domain.model.run.Split
 import com.learnrun.core.domain.model.run.WeightSource
 import com.learnrun.core.domain.port.FeedbackEmptyReason
 import com.learnrun.core.domain.port.FeedbackView
+import com.learnrun.core.domain.records.FixedTimeDistanceState
 import com.learnrun.core.domain.records.RecordDetail
 import com.learnrun.core.domain.records.RecordXpReason
 import com.learnrun.core.domain.records.TargetDistanceState
@@ -61,6 +62,8 @@ import com.learnrun.feature.records.assessmentText
 import com.learnrun.feature.records.distanceText
 import com.learnrun.feature.records.durationText
 import com.learnrun.feature.records.goalText
+import com.learnrun.feature.records.journeyKindTextRes
+import com.learnrun.feature.records.journeyStageText
 import com.learnrun.feature.records.kindText
 import com.learnrun.feature.records.list.RecordBadge
 import com.learnrun.feature.records.list.RecordsMessage
@@ -298,6 +301,15 @@ private fun DetailContent(
             RecordsMessage("최대 연속 ${duration.maxContinuousMovingMs?.let(::durationText) ?: "정보 없음"}")
             RecordsMessage("연속 시간 ${duration.durationGoalAchieved?.let { if (it) "통과" else "실패" } ?: "정보 없음"}")
         }
+        detail.fixedTimeDistance?.let { RecordsMessage(fixedTimeDistanceText(it, detail.goalSnapshot.goal?.durationMs)) }
+        detail.holdDistance?.let { hold ->
+            RecordsMessage(
+                stringResource(
+                    R.string.record_hold_distance,
+                    hold.maxContinuousDistanceMeters?.let(::distanceText) ?: stringResource(R.string.record_value_missing),
+                ),
+            )
+        }
     }
     detail.paceChart?.let { chart ->
         LearnRunCard(Modifier.fillMaxWidth().testTag("record_pace_flow"), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
@@ -346,7 +358,7 @@ private fun HeaderCard(detail: RecordDetail) {
             color = colors.textStrong,
         )
         Text(
-            listOfNotNull(kindText(detail.kind), stage?.let { "스테이지 $it" }).joinToString(" · "),
+            listOfNotNull(kindText(detail.kind), stage?.let { journeyStageText(start.journeyKind, it) }).joinToString(" · "),
             style = LearnRunTheme.typography.headline,
             color = colors.textPrimary,
             modifier = Modifier.semantics { heading() },
@@ -356,8 +368,13 @@ private fun HeaderCard(detail: RecordDetail) {
             if (detail.judgement.promotionApplied) RecordBadge("승급", LearnRunStatusPillTone.VIOLET)
             if (detail.notUploaded) RecordBadge("아직 올라가지 않음", LearnRunStatusPillTone.ORANGE)
         }
-        DetailLine("당시 현재 ${stageText(start.currentStageNumber)} · 선택 ${stageText(start.selectedStageNumber)}")
-        start.challengeStageNumber?.let { DetailLine("도전 대상 ${stageText(it)}") }
+        // 한 run의 현재·선택·도전 대상은 같은 여정 안 번호라 여정 종류는 줄 앞에 한 번만 붙인다.
+        val stages = "당시 현재 ${stageText(start.currentStageNumber)} · 선택 ${stageText(start.selectedStageNumber)}"
+        DetailLine(
+            start.journeyKind?.let { stringResource(R.string.record_journey_prefix, stringResource(journeyKindTextRes(it)), stages) }
+                ?: stages,
+        )
+        start.challengeStageNumber?.let { DetailLine("도전 대상 ${journeyStageText(start.journeyKind, it)}") }
         DetailLine("시작 목표 ${goalText(detail.goalSnapshot.goal)}")
         start.challengeGoal?.let { DetailLine("도전 목표 ${goalText(it)}") }
         start.targetPace?.let { DetailLine("목표 페이스 ${paceText(it.fastSecPerKm)} ~ ${paceText(it.slowSecPerKm)}") }
@@ -494,6 +511,44 @@ private fun XpCard(detail: RecordDetail) {
 }
 
 private fun stageText(stage: Int?): String = stage?.let { "스테이지 $it" } ?: "정보 없음"
+
+/**
+ * 늘리기 여정의 고정 시간 안 거리 줄. 009 결과 화면과 같은 "30분 안에 4.5km · 목표 4.6km" 형식이다.
+ * 행이 없으면 총 거리·평균 페이스로 추정하지 않고 계산 중·고정 시간 미달만 보인다.
+ */
+@Composable
+private fun fixedTimeDistanceText(
+    state: FixedTimeDistanceState,
+    goalDurationMs: Long?,
+): String {
+    val durationMs = (state as? FixedTimeDistanceState.Measured)?.fixedDurationMs ?: goalDurationMs
+    val duration =
+        durationMs?.let { stringResource(R.string.record_minutes, (it / MS_PER_MINUTE).toInt()) }
+            ?: stringResource(R.string.record_fixed_duration_unknown)
+    return when (state) {
+        FixedTimeDistanceState.Calculating -> {
+            stringResource(R.string.record_fixed_distance_calculating, duration)
+        }
+
+        FixedTimeDistanceState.Incomplete -> {
+            stringResource(R.string.record_fixed_duration_not_reached, duration)
+        }
+
+        is FixedTimeDistanceState.Measured -> {
+            val target = state.targetDistanceMeters
+            if (target == null) {
+                stringResource(R.string.record_fixed_distance_value_no_target, duration, kmOneDecimal(state.distanceMeters))
+            } else {
+                stringResource(R.string.record_fixed_distance_value, duration, kmOneDecimal(state.distanceMeters), kmOneDecimal(target))
+            }
+        }
+    }
+}
+
+private fun kmOneDecimal(meters: Double): String = String.format(Locale.KOREA, "%.1f", meters / METERS_PER_KM)
+
+private const val MS_PER_MINUTE = 60_000L
+private const val METERS_PER_KM = 1_000.0
 
 @Composable
 private fun MetricRow(

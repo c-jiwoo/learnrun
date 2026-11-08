@@ -96,4 +96,20 @@
     <string name="weekly_report_plan_title">다음 주 계획</string>
     <string name="weekly_report_aggregated_at">%1$s 기준</string>
     <string name="weekly_report_later_runs">이후 들어온 러닝은 이 리포트에 없어요</string>
+    <!-- 스테이지 규칙 개편(2026-11-06): 스테이지 번호는 여정마다 1부터라 여정 종류와 함께 보인다(FR-014) -->
+    <string name="record_journey_extend">늘리기</string>
+    <string name="record_journey_reduce">줄이기</string>
+    <string name="record_journey_hold">버티기</string>
+    <string name="record_stage_number">스테이지 %1$d</string>
+    <string name="record_journey_stage_number">%1$s 여정 스테이지 %2$d</string>
+    <string name="record_journey_prefix">%1$s 여정 · %2$s</string>
+    <string name="record_minutes">%1$d분</string>
+    <string name="record_fixed_duration_unknown">고정 시간</string>
+    <!-- 009 결과 화면의 고정 시간 안 거리 줄과 같은 형식(FR-002) -->
+    <string name="record_fixed_distance_value">%1$s 안에 %2$skm · 목표 %3$skm</string>
+    <string name="record_fixed_distance_value_no_target">%1$s 안에 %2$skm</string>
+    <string name="record_fixed_distance_calculating">%1$s 안 거리 계산 중</string>
+    <string name="record_fixed_duration_not_reached">%1$s 안 거리 · 고정 시간 미달</string>
+    <string name="record_hold_distance">가장 긴 연속 구간 %1$s</string>
+    <string name="record_value_missing">정보 없음</string>
 </resources>
