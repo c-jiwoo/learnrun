@@ -84,6 +84,8 @@ data class RecordListRow(
                 reportPassed = run.report.passed,
             ),
             promoted = run.judgement.promotionApplied,
+            journeyKind = run.start.journeyKind,
+            stageNumber = run.start.selectedStageNumber ?: run.start.currentStageNumber,
         )
 }
 

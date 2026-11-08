@@ -1,11 +1,5 @@
 package com.learnrun.core.data.records
 
-import com.learnrun.core.domain.model.Goal
-import com.learnrun.core.domain.model.Id
-import com.learnrun.core.domain.model.run.FixedTimeDistanceMeasurement
-import com.learnrun.core.domain.model.stage.JourneyKind
-import com.learnrun.core.domain.records.FixedTimeDistanceState
-import com.learnrun.core.domain.records.HoldDistanceDetail
 import app.cash.turbine.test
 import com.learnrun.core.data.db.mapper.toAggregate
 import com.learnrun.core.data.db.mapper.toEntity
@@ -18,20 +12,26 @@ import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.model.run.FixedTimeDistanceMeasurement
 import com.learnrun.core.domain.model.run.HeartRateSample
 import com.learnrun.core.domain.model.run.HeartRateSource
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.TargetDistanceMeasurement
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.port.FeedbackEmptyReason
 import com.learnrun.core.domain.port.FeedbackRepository
 import com.learnrun.core.domain.port.FeedbackView
 import com.learnrun.core.domain.port.SyncCoordinator
 import com.learnrun.core.domain.port.SyncPhase
 import com.learnrun.core.domain.port.SyncStatus
+import com.learnrun.core.domain.records.FixedTimeDistanceState
+import com.learnrun.core.domain.records.HoldDistanceDetail
 import com.learnrun.core.domain.records.RecordVerdict
 import com.learnrun.core.domain.records.RecordXpReader
 import com.learnrun.core.domain.records.TargetDistanceState
@@ -476,7 +476,14 @@ class RecordDetailAssemblerTest {
     }
 
     private fun fixedTime(run: RunRecord) =
-        FixedTimeDistanceMeasurement(run.id, FIXED_DURATION_MS, 4_500.0, run.startedAt.plusSeconds(1_800), RecordsScenarios.NOW, "report-1.3.0")
+        FixedTimeDistanceMeasurement(
+            run.id,
+            FIXED_DURATION_MS,
+            4_500.0,
+            run.startedAt.plusSeconds(1_800),
+            RecordsScenarios.NOW,
+            "report-1.3.0",
+        )
 
     private companion object {
         const val FIXED_DURATION_MS = 1_800_000L

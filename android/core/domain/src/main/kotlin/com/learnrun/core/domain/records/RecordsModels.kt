@@ -13,6 +13,7 @@ import com.learnrun.core.domain.model.run.Split
 import com.learnrun.core.domain.model.run.SyncState
 import com.learnrun.core.domain.model.run.WeightSource
 import com.learnrun.core.domain.model.stage.AssessmentConfiguration
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.LadderReplacementHistory
 import com.learnrun.core.domain.model.stage.MeasurementType
@@ -174,6 +175,10 @@ data class RecordListItem(
     val verdict: RecordVerdict?,
     /** 004 승급 반영 여부(`judgement.promotionApplied`). 기록 도전이 승급으로 이어졌을 때만 true다(DEC-011-14). */
     val promoted: Boolean,
+    /** 시작 당시 여정 종류(001 계약 1.6.0). 1.6.0 전 run과 측정은 null이다. */
+    val journeyKind: JourneyKind? = null,
+    /** 시작 당시 선택 스테이지(없으면 현재 스테이지). 여정마다 1부터라 화면에서 [journeyKind]와 함께 보인다. */
+    val stageNumber: Int? = null,
 )
 
 data class RunCadenceSummary(
@@ -192,6 +197,28 @@ data class DurationAxisDetail(
     val movingMs: Long?,
     val maxContinuousMovingMs: Long?,
     val durationGoalAchieved: Boolean?,
+)
+
+/**
+ * 늘리기 여정의 고정 시간 안 거리(001 `FixedTimeDistanceMeasurement`). 009가 저장한 값만 읽고 다시 계산하지 않는다.
+ * report가 없으면 계산 중, report가 있는데 행이 없으면 이동 시간이 고정 시간에 못 닿은 것이다.
+ */
+sealed interface FixedTimeDistanceState {
+    data object Calculating : FixedTimeDistanceState
+
+    data class Measured(
+        val fixedDurationMs: Long,
+        val distanceMeters: Double,
+        /** 그 run의 목표 거리(`goalSnapshot.goal.distanceMeters`). 비어 있으면 목표 없이 거리만 보인다. */
+        val targetDistanceMeters: Double?,
+    ) : FixedTimeDistanceState
+
+    data object Incomplete : FixedTimeDistanceState
+}
+
+/** 버티기 여정 거리 고정 기록의 가장 긴 연속 구간 거리. 값이 없으면 null이고 총 거리로 채우지 않는다. */
+data class HoldDistanceDetail(
+    val maxContinuousDistanceMeters: Double?,
 )
 
 /** 실측값 계산 대기와 004의 판정 대기는 서로 다른 상태다. */
@@ -240,6 +267,10 @@ data class RecordDetail(
     val verdict: RecordVerdict?,
     val targetDistance: TargetDistanceState?,
     val feedback: FeedbackView,
+    /** 늘리기 여정이면 고정 시간 안 거리 상태, 그 밖에는 null(1.6.0). */
+    val fixedTimeDistance: FixedTimeDistanceState? = null,
+    /** 버티기 여정 거리 고정이면 가장 긴 연속 구간 거리, 그 밖에는 null(1.6.0). */
+    val holdDistance: HoldDistanceDetail? = null,
     val xpEntries: List<RecordXpEntry>,
     val assessment: RecordAssessment?,
     val notUploaded: Boolean,
