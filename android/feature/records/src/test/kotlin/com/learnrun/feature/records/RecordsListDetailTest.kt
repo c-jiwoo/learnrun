@@ -677,6 +677,60 @@ class RecordsListDetailTest {
         compose.onNodeWithText("스테이지 2", substring = true, useUnmergedTree = true).assertDoesNotExist()
     }
 
+    @Test
+    fun `LEGACY_JOURNEY 1_6_0 전 기록은 여정 종류 없이 지금 스테이지 문구를 그대로 보인다`() {
+        val base = journeyDetail(JourneyKind.EXTEND)
+        val legacy =
+            base.copy(
+                startConditions =
+                    base.startConditions.copy(
+                        journeyId = null,
+                        journeyKind = null,
+                        stageRuleVersion = null,
+                        currentStageNumber = 4,
+                        selectedStageNumber = 4,
+                    ),
+                fixedTimeDistance = null,
+            )
+        showDetail(legacy)
+        visible("기록 도전 · 스테이지 4")
+        visible("당시 현재 스테이지 4 · 선택 스테이지 4")
+        compose.onNodeWithText("여정", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("안 거리", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `LEGACY_JOURNEY 최근 러닝의 1_6_0 전 기록은 여정 종류 없이 스테이지 번호만 보인다`() {
+        val base = listItem(detailOf(fixture(RecordsScenario.DETAIL_EQUALS))).copy(isNewResult = false, notUploaded = false)
+        val row = base.copy(runId = Id(java.util.UUID(0, 41)), kind = RunKind.MAINTENANCE, journeyKind = null, stageNumber = 4)
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) {
+                RecordsListScreen(
+                    RecordsListState(RecordsEntry(StageReadiness.READY)),
+                    flowOf(PagingData.from(listOf(row))).collectAsLazyPagingItems(),
+                    {},
+                )
+            }
+        }
+        compose.onNodeWithTag("records_home").performScrollToNode(hasTestTag("record_${row.runId}"))
+        compose.onNodeWithText("스테이지 4", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("여정", substring = true, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `LEGACY_JOURNEY 고정 시간 안 거리 행이 없으면 총 거리나 평균 페이스로 추정한 값을 보이지 않는다`() {
+        // 총 거리 6km·이동 32분 기록이라도 행이 없으면(고정 시간 미달·계산 중) km 값을 만들지 않는다.
+        val detail =
+            journeyDetail(
+                JourneyKind.EXTEND,
+                fixed = FixedTimeDistanceState.Incomplete,
+            ).copy(distanceMeters = 6_000.0, movingMs = 1_920_000)
+        showDetail(detail)
+        visible("30분 안 거리 · 고정 시간 미달")
+        compose.onNodeWithText("30분 안에", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("5.6km", substring = true).assertDoesNotExist()
+    }
+
     private fun journeyDetail(
         kind: JourneyKind,
         fixed: FixedTimeDistanceState? = null,
