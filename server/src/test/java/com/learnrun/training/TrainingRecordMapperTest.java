@@ -5,6 +5,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnrun.feedback.input.FeedbackInputAssembler;
 import com.learnrun.run.*;
+import com.learnrun.shared.model.Axis;
+import com.learnrun.stage.JourneyKind;
+import com.learnrun.stage.RunKind;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -182,5 +185,88 @@ class TrainingRecordMapperTest {
             .outcome()
             .path("heartRate")
             .isNull());
+  }
+
+  @Test
+  void TR_FIELD_MAP_contract160JourneyValuesWithoutRawJourneyId() {
+    UUID journeyId = UUID.randomUUID();
+    var start =
+        RunSamples.journeyStart(
+                RunKind.CHALLENGE, JourneyKind.EXTEND, Axis.DURATION, journeyId, UUID.randomUUID())
+            .withCurrentStageNumber(2)
+            .withSelectedStageNumber(2)
+            .withChallengeStageNumber(3);
+    var report =
+        RunSamples.report()
+            .withTargetDistanceMeasurement(null)
+            .withFixedTimeDistanceMeasurement(RunSamples.fixedTimeDistance())
+            .withRecommendation(
+                new Recommendation(
+                    RecommendationKind.CHALLENGE,
+                    null,
+                    "ACKNOWLEDGED",
+                    RunSamples.ENDED_AT,
+                    new LevelGuidance(LevelGuidanceKind.CAN_CLEAR_HIGHER, 5)));
+    var mapped = mapper.map(start, RunSamples.tracking(), report, null);
+    var conditions = mapped.startConditions();
+    // 1.6.0 스테이지 번호는 여정 안 번호라 여정 종류와 함께 둔다.
+    assertEquals("EXTEND", conditions.path("journeyKind").asText());
+    assertEquals(2, conditions.path("currentStage").asInt());
+    assertEquals(2, conditions.path("selectedStage").asInt());
+    assertEquals(3, conditions.path("challengeStage").asInt());
+    var fixed = mapped.outcome().path("fixedTimeDistance");
+    assertEquals(RunSamples.FIXED_DURATION_MS, fixed.path("fixedDurationMs").asLong());
+    assertEquals(5050.0, fixed.path("distanceMeters").asDouble());
+    // 원본 러닝 시각(reachedAt·calculatedAt)은 옮기지 않는다.
+    assertFalse(fixed.has("reachedAt"));
+    assertFalse(fixed.has("calculatedAt"));
+    assertTrue(mapped.outcome().path("maxContinuousDistanceMeters").isNull());
+    var guidance = mapped.recommendation().path("levelGuidance");
+    assertEquals("CAN_CLEAR_HIGHER", guidance.path("kind").asText());
+    assertEquals(5, guidance.path("stageNumber").asInt());
+    for (var node :
+        List.of(
+            conditions,
+            mapped.outcome(),
+            mapped.signals(),
+            mapped.recommendation(),
+            mapped.environment())) {
+      assertFalse(node.toString().contains(journeyId.toString()));
+      assertFalse(node.toString().contains("journeyId"));
+    }
+
+    var hold =
+        RunSamples.journeyStart(
+            RunKind.MAINTENANCE, JourneyKind.HOLD, Axis.DISTANCE, journeyId, UUID.randomUUID());
+    var holdMapped =
+        mapper.map(
+            hold,
+            RunSamples.tracking().withMaxContinuousDistanceMeters(3200.0),
+            RunSamples.report()
+                .withRecommendation(
+                    new Recommendation(
+                        RecommendationKind.CHALLENGE,
+                        null,
+                        null,
+                        null,
+                        new LevelGuidance(LevelGuidanceKind.TRY_AGAIN, null))),
+            null);
+    assertEquals("HOLD", holdMapped.startConditions().path("journeyKind").asText());
+    assertEquals(3200.0, holdMapped.outcome().path("maxContinuousDistanceMeters").asDouble());
+    assertTrue(holdMapped.outcome().path("fixedTimeDistance").isNull());
+    assertEquals(
+        "TRY_AGAIN", holdMapped.recommendation().path("levelGuidance").path("kind").asText());
+    assertTrue(holdMapped.recommendation().path("levelGuidance").path("stageNumber").isNull());
+  }
+
+  @Test
+  void TR_FIELD_MAP_pre160RunKeepsJourneyValuesNull() {
+    var mapped = mapper.map(RunSamples.start(), RunSamples.tracking(), RunSamples.report(), null);
+    assertTrue(mapped.startConditions().has("journeyKind"));
+    assertTrue(mapped.startConditions().path("journeyKind").isNull());
+    assertTrue(mapped.outcome().path("fixedTimeDistance").isNull());
+    assertTrue(mapped.outcome().path("maxContinuousDistanceMeters").isNull());
+    assertTrue(mapped.recommendation().has("levelGuidance"));
+    assertTrue(mapped.recommendation().path("levelGuidance").isNull());
   }
 }

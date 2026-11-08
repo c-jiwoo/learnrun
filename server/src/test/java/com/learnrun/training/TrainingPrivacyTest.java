@@ -4,8 +4,11 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.learnrun.run.*;
+import com.learnrun.shared.model.Axis;
+import com.learnrun.stage.JourneyKind;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessException;
 
@@ -55,6 +58,7 @@ class TrainingPrivacyTest extends TrainingTestSupport {
         row.path("start_conditions"),
         "kind",
         "axis",
+        "journeyKind",
         "currentStage",
         "selectedStage",
         "challengeStage",
@@ -76,7 +80,9 @@ class TrainingPrivacyTest extends TrainingTestSupport {
         "splitPaces",
         "gapSplitPaces",
         "cadence",
-        "heartRate");
+        "heartRate",
+        "fixedTimeDistance",
+        "maxContinuousDistanceMeters");
     keys(row.path("signals"), "fatigue", "voice", "fatigueEvaluation");
     keys(row.path("signals").path("fatigue").get(0), "kind", "causes", "evidence", "spoken");
     keys(row.path("signals").path("voice").get(0), "phraseKey", "triggerKind");
@@ -93,7 +99,7 @@ class TrainingPrivacyTest extends TrainingTestSupport {
         "overloadTotalMs");
     keys(row.path("environment"), "weather");
     keys(row.path("environment").path("weather").get(0), "windSpeedMps", "windDirectionDegrees");
-    keys(row.path("recommendation"), "kind", "userChoice");
+    keys(row.path("recommendation"), "kind", "userChoice", "levelGuidance");
     keys(row.path("outcome").path("cadence"), "avg", "early", "late");
     keys(row.path("outcome").path("heartRate"), "avg", "max", "drift");
     row.path("outcome").path("splitPaces").forEach(split -> keys(split, "index", "paceSecPerKm"));
@@ -116,6 +122,50 @@ class TrainingPrivacyTest extends TrainingTestSupport {
     assertFalse(row.path("consent_agreed_at").isNull());
     assertFalse(row.path("created_at").isNull());
     assertFalse(row.path("supplemented_at").path("tracking").isNull());
+  }
+
+  @Test
+  void TR_FIELDS_contract160JourneyRunKeepsKindButNeverRawJourneyId() {
+    var account = createAccount();
+    var consent = consent(account);
+    UUID journeyId = UUID.randomUUID();
+    var start =
+        journeyStart(STARTED_AT, JourneyKind.EXTEND, Axis.DURATION, journeyId)
+            .withTrainingConsentId(consent);
+    var id = run(account, start);
+    sync(
+        account,
+        id,
+        "report",
+        report()
+            .withTargetDistanceMeasurement(null)
+            .withFixedTimeDistanceMeasurement(
+                postEffectiveFixture(
+                    RunSamples.fixedTimeDistance(), FixedTimeDistanceMeasurement.class))
+            .withRecommendation(
+                new Recommendation(
+                    RecommendationKind.CHALLENGE,
+                    null,
+                    "ACKNOWLEDGED",
+                    NOW,
+                    new LevelGuidance(LevelGuidanceKind.CAN_CLEAR_HIGHER, 4))),
+        0);
+    collector.run();
+    var row = record(id);
+    assertEquals("EXTEND", row.path("start_conditions").path("journeyKind").asText());
+    keys(row.path("outcome").path("fixedTimeDistance"), "fixedDurationMs", "distanceMeters");
+    keys(row.path("recommendation").path("levelGuidance"), "kind", "stageNumber");
+    for (String field :
+        new String[] {
+          "start_conditions", "outcome", "signals", "recommendation", "environment", "next_run"
+        }) {
+      String json = row.get(field).toString();
+      // 원본 여정 식별자는 원본 사다리 식별자처럼 금지 항목이다.
+      assertFalse(json.contains(journeyId.toString()), field);
+      assertFalse(json.contains("journeyId"), field);
+      assertFalse(json.contains(start.ladderId().toString()), field);
+      assertFalse(json.contains("2026-"), field);
+    }
   }
 
   @Test
