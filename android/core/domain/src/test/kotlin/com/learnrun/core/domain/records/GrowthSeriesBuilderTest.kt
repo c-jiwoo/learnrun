@@ -3,8 +3,18 @@ package com.learnrun.core.domain.records
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.run.FixedTimeDistanceMeasurement
 import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.model.run.TargetDistanceMeasurement
 import com.learnrun.core.domain.model.stage.AssessmentConfiguration
+import com.learnrun.core.domain.model.stage.Journey
+import com.learnrun.core.domain.model.stage.JourneyEndReason
+import com.learnrun.core.domain.model.stage.JourneyKind
+import com.learnrun.core.domain.model.stage.JourneyStartBasis
+import com.learnrun.core.domain.model.stage.LadderReplacementReason
+import com.learnrun.core.domain.model.stage.MeasurementResult
 import com.learnrun.core.fixtures.records.RecordsScenario
 import com.learnrun.core.fixtures.records.RecordsScenarios
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -12,6 +22,8 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.time.Duration
+import java.util.UUID
 
 class GrowthSeriesBuilderTest {
     private val builder = GrowthSeriesBuilder()
@@ -280,5 +292,314 @@ class GrowthSeriesBuilderTest {
         assertEquals(listOf(5000.0), result.availableTargetDistancesMeters)
         assertEquals(setOf(Axis.DURATION, Axis.RECORD), result.availableAxes.toSet())
         assertEquals(Axis.RECORD, builder.build(bundle.runs, bundle.measurements, null, emptyList()).axis)
+    }
+
+    // ---- 스테이지 규칙 개편 반영(001 1.6.0, 2026-11-06) ----
+
+    @Test fun `EXTEND challenges plot stored fixed time distance per fixed duration without connecting pending points`() {
+        val runs =
+            listOf(
+                extendRun(1, FIXED_30, stored = 4_200.0),
+                extendRun(2, FIXED_30, calculating = true),
+                extendRun(3, FIXED_30),
+                extendRun(4, FIXED_30, stored = 4_500.0),
+                extendRun(5, FIXED_20, stored = 3_100.0),
+            )
+        val result = builder.build(runs, emptyList(), null, emptyList(), Axis.DURATION, null, FIXED_30)
+        assertEquals(Axis.DURATION, result.axis)
+        assertEquals(FIXED_30, result.fixedDurationMs)
+        assertEquals(listOf(FIXED_20, FIXED_30), result.availableFixedDurationsMs)
+        val fixed = result.series.single { it.key.metric == GrowthMetric.FIXED_TIME_DISTANCE }
+        assertEquals(FIXED_30, fixed.key.fixedDurationMs)
+        assertEquals(listOf(4_200.0, null, null, 4_500.0), fixed.points.map { it.value })
+        assertEquals(
+            listOf(GrowthValueState.VALUE, GrowthValueState.CALCULATING, GrowthValueState.INCOMPLETE, GrowthValueState.VALUE),
+            fixed.points.map { it.valueState },
+        )
+        // 이동 시간 계열은 그대로 따로 남는다. 고정 시간 안 거리를 이동 시간이나 평균 페이스로 채우지 않는다.
+        assertTrue(result.series.any { it.key.metric == GrowthMetric.CHALLENGE_MOVING })
+        assertTrue(fixed.points.filter { it.valueState != GrowthValueState.VALUE }.all { it.value == null })
+
+        val other = builder.build(runs, emptyList(), null, emptyList(), Axis.DURATION, null, FIXED_20)
+        val twenty = other.series.single { it.key.metric == GrowthMetric.FIXED_TIME_DISTANCE }
+        assertEquals(FIXED_20, twenty.key.fixedDurationMs)
+        assertEquals(listOf(3_100.0), twenty.points.map { it.value })
+        assertTrue(fixed.key != twenty.key)
+    }
+
+    @Test fun `new rule distance runs and measurements join legacy RECORD runs on the same target distance`() {
+        val legacy = RecordsScenarios.generate(RecordsScenario.RECORD_SPLIT).foundation
+        val legacyRun = legacy.runs.first { it.report?.targetDistanceMeasurement != null }
+        val (measurementRun, measurement) = distanceAssessment(day = 24, ruleVersion = NEW_RULE, distance = 3_000.0, estimated = 1_850_000)
+        val reduce = reduceRun(25, NEW_RULE, movingMs = 1_820_000)
+        val result =
+            builder.build(listOf(legacyRun, measurementRun, reduce), listOf(measurement), null, emptyList(), Axis.RECORD, 5_000.0)
+        assertEquals(Axis.RECORD, result.axis)
+        val actual = result.series.single { it.key.metric == GrowthMetric.RECORD_ACTUAL }
+        assertEquals(listOf(legacyRun.id, reduce.id), actual.points.map { it.sourceRunId })
+        assertEquals(listOf(1_880_000.0, 1_820_000.0), actual.points.map { it.value })
+        assertEquals(5_000.0, actual.key.targetDistanceMeters)
+        val estimate = result.series.single { it.key.metric == GrowthMetric.RECORD_ESTIMATE }
+        assertFalse(estimate.connectPoints)
+        assertEquals(1_850_000.0, estimate.points.single().value)
+        assertEquals(3_000.0, estimate.points.single().estimateSourceDistanceMeters)
+        // journeyId가 없는 새 규칙 측정도 저장된 규칙 버전만으로 거리 고정에 들어간다.
+        assertNull(measurementRun.start.journeyId)
+        assertEquals(NEW_RULE, estimate.points.single().ruleVersion)
+        assertTrue(result.series.none { it.key.metric == GrowthMetric.DISTANCE })
+    }
+
+    @Test fun `older or missing rule version keeps distance records on the previous DISTANCE series regardless of date or journey`() {
+        val bundle = RecordsScenarios.generate(RecordsScenario.DISTANCE_LINE).foundation
+        val (lateLegacy, lateMeasurement) = distanceAssessment(day = 30, ruleVersion = "stage-1.0.0", distance = 3_200.0)
+        val legacyWithJourney = reduceRun(28, "stage-1.0.0", movingMs = 1_700_000)
+        val newWithoutJourney =
+            reduceRun(29, NEW_RULE, movingMs = 1_750_000).let { it.copy(start = it.start.copy(journeyId = null, journeyKind = null)) }
+        val measurements = bundle.measurements + lateMeasurement
+        val runs = bundle.runs + lateLegacy + legacyWithJourney + newWithoutJourney
+        val previous = builder.build(runs, measurements, null, emptyList(), Axis.DISTANCE, null)
+        val distance = previous.series.single { it.key.metric == GrowthMetric.DISTANCE }
+        assertEquals(Axis.DISTANCE, distance.key.axis)
+        assertEquals(bundle.runs.map { it.id } + lateLegacy.id + legacyWithJourney.id, distance.points.map { it.sourceRunId })
+        assertTrue(newWithoutJourney.id !in distance.points.map { it.sourceRunId })
+        val fixed = builder.build(runs, measurements, null, emptyList(), Axis.RECORD, 5_000.0)
+        assertEquals(listOf(newWithoutJourney.id), fixed.series.flatMap { it.points }.map { it.sourceRunId })
+        assertEquals(setOf(Axis.DISTANCE, Axis.RECORD), previous.availableAxes.toSet())
+    }
+
+    @Test fun `remeasurement that keeps the journey stage marks only the measurement as latest`() {
+        val bundle = RecordsScenarios.generate(RecordsScenario.KEEP_LADDER).foundation
+        val between = extendRun(20, FIXED_30, stored = 4_100.0)
+        val result =
+            builder.build(bundle.runs + between, bundle.measurements, bundle.stageState, emptyList(), Axis.DURATION, null, FIXED_30)
+        val sustained = result.series.single { it.key.metric == GrowthMetric.ASSESSMENT_SUSTAINED }.points
+        assertEquals(2, sustained.size)
+        assertTrue(sustained.first().isFirstValid)
+        assertFalse(sustained.first().isLatestValid)
+        assertTrue(sustained.last().isLatestValid)
+        val challenges = result.series.filter { it.key.metric != GrowthMetric.ASSESSMENT_SUSTAINED }.flatMap { it.points }
+        assertTrue(challenges.isNotEmpty())
+        assertTrue(challenges.none { it.isFirstValid || it.isLatestValid })
+    }
+
+    @Test fun `journey transitions keep the same axis and fixed value on one line with journey on every point`() {
+        val first = extendRun(1, FIXED_30, stored = 4_000.0, journeyId = JOURNEY_A)
+        val second = extendRun(10, FIXED_30, stored = 4_300.0, journeyId = JOURNEY_B)
+        val third = extendRun(20, FIXED_30, stored = 4_400.0, journeyId = JOURNEY_C)
+        val base = RecordsScenarios.generate(RecordsScenario.CONFIG_SPLIT).foundation.ladderReplacements.single()
+        val history =
+            listOf(
+                base.copy(
+                    id = id(11),
+                    reason = LadderReplacementReason.NEXT_JOURNEY,
+                    previousJourneyId = JOURNEY_A,
+                    newJourneyId = JOURNEY_B,
+                    newJourneyKind = JourneyKind.EXTEND,
+                    previousLastStageNumber = 30,
+                    newStartStageNumber = 1,
+                ),
+                base.copy(
+                    id = id(12),
+                    reason = LadderReplacementReason.REASSESSMENT,
+                    appliedAt = base.appliedAt.plus(Duration.ofDays(7)),
+                    previousJourneyId = JOURNEY_B,
+                    newJourneyId = JOURNEY_C,
+                    newJourneyKind = JourneyKind.EXTEND,
+                    previousLastStageNumber = 4,
+                    newStartStageNumber = 1,
+                ),
+                base.copy(
+                    id = id(13),
+                    reason = LadderReplacementReason.GOAL_CHANGE,
+                    appliedAt = base.appliedAt.plus(Duration.ofDays(14)),
+                    previousJourneyId = JOURNEY_C,
+                    newJourneyId = JOURNEY_D,
+                    newJourneyKind = JourneyKind.REDUCE,
+                    previousLastStageNumber = 2,
+                    newStartStageNumber = 1,
+                ),
+            )
+        val journeys = listOf(journey(JOURNEY_A, JourneyKind.EXTEND, ended = true), journey(JOURNEY_C, JourneyKind.EXTEND, ended = true))
+        val result = builder.build(listOf(first, second, third), emptyList(), null, history, Axis.DURATION, null, FIXED_30, journeys)
+        val fixed = result.series.single { it.key.metric == GrowthMetric.FIXED_TIME_DISTANCE }
+        assertEquals(listOf(4_000.0, 4_300.0, 4_400.0), fixed.points.map { it.value })
+        assertEquals(listOf(JOURNEY_A, JOURNEY_B, JOURNEY_C), fixed.points.map { it.journeyId })
+        assertTrue(fixed.points.all { it.journeyKind == JourneyKind.EXTEND && it.ruleVersion == NEW_RULE })
+        assertEquals(history.map { it.id }, result.ladderHistory.map { it.id })
+        assertEquals(JourneyKind.EXTEND, result.journeyKinds[JOURNEY_A])
+        assertEquals(JourneyKind.EXTEND, result.journeyKinds[JOURNEY_C])
+    }
+
+    @Test fun `default axis follows the current journey and its fixed value`() {
+        val runs = listOf(extendRun(1, FIXED_20, stored = 3_000.0), reduceRun(5, NEW_RULE, movingMs = 1_800_000))
+        val reduceNow = builder.build(runs, emptyList(), null, emptyList(), journeys = listOf(journey(JOURNEY_D, JourneyKind.REDUCE)))
+        assertEquals(Axis.RECORD, reduceNow.axis)
+        assertEquals(5_000.0, reduceNow.targetDistanceMeters)
+        val extendNow =
+            builder.build(
+                runs + extendRun(6, FIXED_30, stored = 4_000.0),
+                emptyList(),
+                null,
+                emptyList(),
+                journeys = listOf(journey(JOURNEY_A, JourneyKind.EXTEND)),
+            )
+        assertEquals(Axis.DURATION, extendNow.axis)
+        assertEquals(FIXED_30, extendNow.fixedDurationMs)
+        val fixed = extendNow.series.single { it.key.metric == GrowthMetric.FIXED_TIME_DISTANCE }
+        assertEquals(listOf(4_000.0), fixed.points.map { it.value })
+    }
+
+    private fun extendRun(
+        day: Int,
+        fixedDurationMs: Long,
+        stored: Double? = null,
+        calculating: Boolean = false,
+        journeyId: Id = JOURNEY_A,
+    ): RunRecord {
+        val base =
+            RecordsScenarios
+                .generate(RecordsScenario.DURATION_SPLIT)
+                .foundation.runs
+                .single { it.kind == RunKind.CHALLENGE }
+        val runId = id(day)
+        val startedAt = base.startedAt.plus(Duration.ofDays(day.toLong()))
+        val report =
+            if (calculating) {
+                null
+            } else {
+                base.report!!.copy(
+                    targetDistanceMeasurement = null,
+                    fixedTimeDistanceMeasurement =
+                        stored?.let {
+                            val reachedAt = startedAt.plusMillis(fixedDurationMs)
+                            FixedTimeDistanceMeasurement(runId, fixedDurationMs, it, reachedAt, reachedAt, "report-1.3.0")
+                        },
+                )
+            }
+        return base.copy(
+            id = runId,
+            startedAt = startedAt,
+            start =
+                base.start.copy(
+                    runId = runId,
+                    axis = Axis.DURATION,
+                    journeyId = journeyId,
+                    journeyKind = JourneyKind.EXTEND,
+                    stageRuleVersion = NEW_RULE,
+                    currentStageNumber = 3,
+                    selectedStageNumber = 3,
+                    challengeStageNumber = 4,
+                ),
+            goalSnapshot = base.goalSnapshot.copy(goal = Goal(Axis.DURATION, durationMs = fixedDurationMs, distanceMeters = 4_600.0)),
+            report = report,
+        )
+    }
+
+    private fun reduceRun(
+        day: Int,
+        ruleVersion: String,
+        movingMs: Long,
+    ): RunRecord {
+        val base =
+            RecordsScenarios
+                .generate(RecordsScenario.RECORD_SPLIT)
+                .foundation.runs
+                .first { it.report?.targetDistanceMeasurement != null }
+        val runId = id(100 + day)
+        val startedAt = base.startedAt.plus(Duration.ofDays(day.toLong()))
+        return base.copy(
+            id = runId,
+            startedAt = startedAt,
+            start =
+                base.start.copy(
+                    runId = runId,
+                    axis = Axis.DISTANCE,
+                    targetDistanceMeters = 5_000.0,
+                    journeyId = JOURNEY_D,
+                    journeyKind = JourneyKind.REDUCE,
+                    stageRuleVersion = ruleVersion,
+                ),
+            goalSnapshot = base.goalSnapshot.copy(goal = Goal(Axis.DISTANCE, distanceMeters = 5_000.0, targetTimeMs = 1_800_000)),
+            tracking = base.tracking.copy(distanceMeters = 5_100.0),
+            report =
+                base.report!!.copy(
+                    targetDistanceMeasurement = TargetDistanceMeasurement(runId, 5_000.0, movingMs, startedAt, startedAt, "fixture-009"),
+                ),
+        )
+    }
+
+    private fun distanceAssessment(
+        day: Int,
+        ruleVersion: String?,
+        distance: Double,
+        estimated: Long? = null,
+    ): Pair<RunRecord, MeasurementResult> {
+        val bundle = RecordsScenarios.generate(RecordsScenario.DISTANCE_LINE).foundation
+        val run = bundle.runs.single { it.kind == RunKind.ASSESSMENT }
+        val measurement = bundle.measurements.single()
+        val runId = id(200 + day)
+        val newRule = ruleVersion == NEW_RULE
+        val moved =
+            run.copy(
+                id = runId,
+                startedAt = run.startedAt.plus(Duration.ofDays(day.toLong())),
+                start = run.start.copy(runId = runId, axis = Axis.DISTANCE, targetDistanceMeters = if (newRule) 5_000.0 else null),
+            )
+        return moved to
+            measurement.copy(
+                id = id(300 + day),
+                runId = runId,
+                axis = Axis.DISTANCE,
+                goal = if (newRule) Goal(Axis.DISTANCE, distanceMeters = 5_000.0) else measurement.goal,
+                distanceMeters = distance,
+                estimatedTargetTimeMs = estimated,
+                stageRuleVersion = ruleVersion,
+            )
+    }
+
+    private fun journey(
+        journeyId: Id,
+        kind: JourneyKind,
+        ended: Boolean = false,
+    ): Journey {
+        val axis = if (kind == JourneyKind.REDUCE) Axis.DISTANCE else Axis.DURATION
+        val fixed =
+            if (axis == Axis.DURATION) Goal(axis, durationMs = FIXED_30) else Goal(axis, distanceMeters = 5_000.0)
+        val finalGoal =
+            if (kind == JourneyKind.EXTEND) {
+                fixed.copy(distanceMeters = 5_000.0)
+            } else if (kind == JourneyKind.REDUCE) {
+                fixed.copy(targetTimeMs = 1_700_000)
+            } else {
+                fixed
+            }
+        val startedAt = RecordsScenarios.NOW.minus(Duration.ofDays(60))
+        return Journey(
+            journeyId,
+            id(999),
+            kind,
+            axis,
+            fixed,
+            finalGoal,
+            id(998),
+            30,
+            JourneyStartBasis.MEASUREMENT,
+            null,
+            startedAt,
+            if (ended) startedAt.plus(Duration.ofDays(1)) else null,
+            if (ended) JourneyEndReason.NEXT_JOURNEY else null,
+        )
+    }
+
+    private fun id(n: Int) = Id(UUID.fromString("00000000-0000-4000-8000-%012d".format(n)))
+
+    private companion object {
+        const val NEW_RULE = "stage-2.0.0"
+        const val FIXED_20 = 1_200_000L
+        const val FIXED_30 = 1_800_000L
+        val JOURNEY_A = Id(UUID.fromString("0a000000-0000-4000-8000-000000000001"))
+        val JOURNEY_B = Id(UUID.fromString("0a000000-0000-4000-8000-000000000002"))
+        val JOURNEY_C = Id(UUID.fromString("0a000000-0000-4000-8000-000000000003"))
+        val JOURNEY_D = Id(UUID.fromString("0a000000-0000-4000-8000-000000000004"))
     }
 }
