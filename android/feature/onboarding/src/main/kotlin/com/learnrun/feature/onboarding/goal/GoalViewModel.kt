@@ -184,7 +184,7 @@ internal fun GoalUiState.targetTimeTooSlow(): Boolean {
     val distance = input.distanceMeters?.takeIf { it > 0 } ?: return false
     val targetTimeMs = input.targetTimeMs ?: return false
     val secPerKm = targetTimeMs / 1_000.0 / (distance / 1_000.0)
-    return secPerKm > OnboardingRules.TARGET_TIME_SEC_PER_KM.last
+    return secPerKm > OnboardingRules.TARGET_TIME_MAX_SEC_PER_KM
 }
 
 /** 화면 입력을 001 Goal 단위로 바꾼다. 빈 칸은 null(비워 둔 목표)이다. 숫자로 못 바꾸는 칸은 [inputViolations]가 먼저 막는다. */
