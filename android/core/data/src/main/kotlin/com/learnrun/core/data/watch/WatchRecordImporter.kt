@@ -84,6 +84,7 @@ class WatchRecordImporter(
             val started = runs.start(startRequest(record))
             if (started is DomainResult.Failure) return Stored(started)
         }
+        // 001 tracking의 최장 연속 거리도 그대로 저장한다. 고정 시간 안 거리 계산은 저장 뒤 009 후처리에서 한다.
         val finished = runs.finish(runId, TrackingResult(record.tracking), CompletionOrigin.WATCH_TRANSFER)
         if (finished is DomainResult.Failure) return Stored(finished)
         return Stored(DomainResult.Success(WatchRunRecordAck(runId, WatchRecordAckResult.SAVED)), runId)
