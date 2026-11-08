@@ -179,6 +179,32 @@ class RecommendationTest {
     }
 
     @Test
+    fun 수준_안내는_버튼_없이_보이고_체감_5면_기록_유지로_바뀐다() {
+        val guide = com.learnrun.core.domain.model.run.LevelGuidance(
+            com.learnrun.core.domain.model.run.LevelGuidanceKind.CAN_CLEAR_HIGHER, 7,
+        )
+        show(challenge.copy(report = challenge.report!!.copy(recommendation =
+            com.learnrun.core.domain.model.run.Recommendation(RecommendationKind.CHALLENGE, null, null, null, guide))))
+        composeRule.onNodeWithText("오늘 기록이면 7단계도 깰 수 있어요").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag(ResultTestTags.RECOMMENDATION_ACKNOWLEDGE).assertDoesNotExist()
+        composeRule.onNodeWithText(ReportPhrases.text(ReportPhrases.RECOMMEND_CHALLENGE)).assertDoesNotExist()
+        choosePerceivedExertion(5)
+        assertEquals(RecommendationKind.MAINTENANCE, stored().report!!.recommendation!!.kind)
+        assertEquals(null, stored().report!!.recommendation!!.levelGuidance)
+    }
+
+    @Test
+    fun 다시_도전_안내도_버튼_없이_보인다() {
+        val guide = com.learnrun.core.domain.model.run.LevelGuidance(
+            com.learnrun.core.domain.model.run.LevelGuidanceKind.TRY_AGAIN, null,
+        )
+        show(challenge.copy(report = challenge.report!!.copy(recommendation =
+            com.learnrun.core.domain.model.run.Recommendation(RecommendationKind.CHALLENGE, null, null, null, guide))))
+        composeRule.onNodeWithText("다시 도전해 볼까요?").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag(ResultTestTags.RECOMMENDATION_ACKNOWLEDGE).assertDoesNotExist()
+    }
+
+    @Test
     fun `고칠 점은 하나만 보인다`() {
         show()
 
