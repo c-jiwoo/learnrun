@@ -8,6 +8,8 @@ import com.learnrun.core.data.db.entity.run.RunEntity
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.report.JudgementSkippedReason
 import com.learnrun.core.domain.report.ReportDetail
+import com.learnrun.core.domain.report.LevelBasis
+import com.learnrun.core.domain.report.LevelBasisKind
 import java.time.Instant
 import java.util.UUID
 
@@ -41,6 +43,9 @@ data class RunReportDetailEntity(
             durationGoalAchieved = durationGoalAchieved,
             finalizedAt = finalizedAt,
             recommendationClosedAt = recommendationClosedAt,
+            levelBasis = levelBasisValue?.let { value ->
+                LevelBasisKind.entries.firstOrNull { it.name == levelBasisKind }?.let { LevelBasis(it, value) }
+            },
         )
 }
 
@@ -55,4 +60,6 @@ fun ReportDetail.toEntity(): RunReportDetailEntity =
         durationGoalAchieved = durationGoalAchieved,
         finalizedAt = finalizedAt,
         recommendationClosedAt = recommendationClosedAt,
+        levelBasisKind = levelBasis?.kind?.name,
+        levelBasisValue = levelBasis?.value,
     )
