@@ -1,5 +1,11 @@
 package com.learnrun.feature.records
 
+import com.learnrun.core.domain.records.HoldDistanceDetail
+import com.learnrun.core.domain.records.FixedTimeDistanceState
+import com.learnrun.core.domain.records.DurationAxisDetail
+import com.learnrun.core.domain.model.stage.JourneyKind
+import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.model.Axis
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -596,5 +602,105 @@ class RecordsListDetailTest {
         compose.runOnIdle { detail = detail.copy(feedback = FeedbackView.Empty(FeedbackEmptyReason.HIDDEN)) }
         compose.onNodeWithText("AI 피드백").assertDoesNotExist()
         compose.onNodeWithText(sentence).assertDoesNotExist()
+    }
+
+    @Test
+    fun `JOURNEY_DETAIL 늘리기 기록은 여정 종류가 붙은 스테이지 번호와 고정 시간 안 거리 줄을 보인다`() {
+        var detail by mutableStateOf(journeyDetail(JourneyKind.EXTEND, fixed = FixedTimeDistanceState.Measured(1_800_000, 4_500.0, 4_600.0)))
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) { RecordDetailScreen(RecordDetailState(detail, false), {}, {}, {}, {}, {}) }
+        }
+        visible("기록 도전 · 늘리기 여정 스테이지 3")
+        visible("늘리기 여정 · 당시 현재 스테이지 2 · 선택 스테이지 3")
+        visible("30분 안에 4.5km · 목표 4.6km")
+        compose.runOnIdle { detail = detail.copy(fixedTimeDistance = FixedTimeDistanceState.Calculating) }
+        visible("30분 안 거리 계산 중")
+        compose.runOnIdle { detail = detail.copy(fixedTimeDistance = FixedTimeDistanceState.Incomplete) }
+        visible("30분 안 거리 · 고정 시간 미달")
+        compose.onNodeWithText("30분 안에", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `JOURNEY_DETAIL 버티기 거리 기록은 가장 긴 연속 구간 거리를 보이고 값이 없으면 정보 없음이다`() {
+        var detail by mutableStateOf(journeyDetail(JourneyKind.HOLD, hold = HoldDistanceDetail(3_200.0)))
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) { RecordDetailScreen(RecordDetailState(detail, false), {}, {}, {}, {}, {}) }
+        }
+        visible("기록 도전 · 버티기 여정 스테이지 3")
+        visible("가장 긴 연속 구간 3.20 km")
+        compose.runOnIdle { detail = detail.copy(holdDistance = HoldDistanceDetail(null)) }
+        visible("가장 긴 연속 구간 정보 없음")
+    }
+
+    @Test
+    fun `JOURNEY_DETAIL 고정 시간 20분에 10분 이동 5분 휴식 10분 이동이면 전체 이동 20분 최대 연속 10분 실패로 보인다`() {
+        val detail =
+            journeyDetail(JourneyKind.HOLD).copy(
+                durationAxis = DurationAxisDetail(movingMs = 1_200_000, maxContinuousMovingMs = 600_000, durationGoalAchieved = false),
+                holdDistance = null,
+            )
+        showDetail(detail)
+        visible("전체 이동 20:00")
+        visible("최대 연속 10:00")
+        visible("연속 시간 실패")
+    }
+
+    @Test
+    fun `JOURNEY_LIST 최근 러닝은 여정 종류가 붙은 스테이지 번호를 보이고 측정에는 붙이지 않는다`() {
+        val base = listItem(detailOf(fixture(RecordsScenario.DETAIL_EQUALS))).copy(isNewResult = false, notUploaded = false)
+        val rows =
+            listOf(
+                base.copy(runId = Id(java.util.UUID(0, 31)), kind = RunKind.CHALLENGE, journeyKind = JourneyKind.EXTEND, stageNumber = 3),
+                base.copy(runId = Id(java.util.UUID(0, 32)), kind = RunKind.MAINTENANCE, journeyKind = JourneyKind.REDUCE, stageNumber = 1),
+                base.copy(runId = Id(java.util.UUID(0, 33)), kind = RunKind.ASSESSMENT, journeyKind = null, stageNumber = 2, verdict = null),
+            )
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) {
+                RecordsListScreen(
+                    RecordsListState(RecordsEntry(StageReadiness.READY)),
+                    flowOf(PagingData.from(rows)).collectAsLazyPagingItems(),
+                    {},
+                )
+            }
+        }
+        compose.onNodeWithTag("records_home").performScrollToNode(hasTestTag("record_${rows.last().runId}"))
+        compose.onNodeWithText("늘리기 여정 스테이지 3", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("줄이기 여정 스테이지 1", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("스테이지 2", substring = true, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    private fun journeyDetail(
+        kind: JourneyKind,
+        fixed: FixedTimeDistanceState? = null,
+        hold: HoldDistanceDetail? = null,
+    ): RecordDetail {
+        val base = detailOf(fixture(RecordsScenario.DETAIL_EQUALS))
+        val axis = if (kind == JourneyKind.REDUCE || hold != null) Axis.DISTANCE else Axis.DURATION
+        return base.copy(
+            kind = RunKind.CHALLENGE,
+            startConditions =
+                base.startConditions.copy(
+                    axis = axis,
+                    journeyId = Id(java.util.UUID.fromString("7d0c6b2a-3f1e-4a5b-9c8d-1e2f3a4b5c6d")),
+                    journeyKind = kind,
+                    stageRuleVersion = "stage-2.0.0",
+                    currentStageNumber = 2,
+                    selectedStageNumber = 3,
+                    challengeStageNumber = null,
+                ),
+            goalSnapshot =
+                base.goalSnapshot.copy(
+                    goal =
+                        if (axis == Axis.DURATION) {
+                            Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 4_600.0)
+                        } else {
+                            Goal(Axis.DISTANCE, distanceMeters = 5_000.0)
+                        },
+                ),
+            durationAxis = if (axis == Axis.DURATION) base.durationAxis ?: DurationAxisDetail(1_800_000, 1_800_000, true) else null,
+            targetDistance = null,
+            fixedTimeDistance = fixed,
+            holdDistance = hold,
+        )
     }
 }
