@@ -467,7 +467,7 @@ private fun VerdictCard(
         }
         val rows =
             header.splitEvenness != null || header.record != null || header.durationGoalAchieved != null || header.paceCollapsed ||
-                header.distanceGoalAchieved != null
+                header.distanceGoalAchieved != null || header.fixedTimeDistance != null
         if (rows) {
             HorizontalDivider(color = colors.line)
             if (header.paceCollapsed) {
@@ -482,6 +482,31 @@ private fun VerdictCard(
                         style = LearnRunTheme.typography.bodySmall,
                         color = colors.textStrong,
                     )
+                }
+            }
+            header.fixedTimeDistance?.let { fixed ->
+                val good = when (fixed) {
+                    is FixedTimeDistanceLine.Measured -> fixed.met
+                    FixedTimeDistanceLine.Calculating -> null
+                    FixedTimeDistanceLine.NotReached -> false
+                }
+                CheckRow(good = good) {
+                    Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                        val text = when (fixed) {
+                            is FixedTimeDistanceLine.Measured -> stringResource(
+                                R.string.report_fixed_distance_value,
+                                (fixed.fixedDurationMs / 60_000).toInt(),
+                                String.format(Locale.KOREA, "%.1f", fixed.distanceMeters / METERS_PER_KM),
+                                String.format(Locale.KOREA, "%.1f", fixed.targetMeters / METERS_PER_KM),
+                            )
+                            FixedTimeDistanceLine.Calculating -> stringResource(R.string.report_record_calculating)
+                            FixedTimeDistanceLine.NotReached -> stringResource(R.string.report_fixed_duration_not_reached)
+                        }
+                        Text(text, style = LearnRunTheme.typography.bodySmall, color = colors.textStrong)
+                        if (fixed is FixedTimeDistanceLine.Measured && !fixed.met) {
+                            Text(stringResource(R.string.report_fixed_distance_missed), style = LearnRunTheme.typography.bodySmall, color = colors.textStrong)
+                        }
+                    }
                 }
             }
             header.record?.let { record ->
