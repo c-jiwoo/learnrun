@@ -8,6 +8,9 @@ import com.learnrun.shared.error.ErrorCodes;
 import com.learnrun.shared.model.Axis;
 import com.learnrun.shared.model.Goal;
 import com.learnrun.stage.RunKind;
+import com.learnrun.stage.JourneyKind;
+import com.learnrun.run.FixedTimeDistanceMeasurement;
+import java.util.Objects;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -63,6 +66,14 @@ public class ReportConsistencyValidator {
 
   private List<String> violations(RunStart start, Report report) {
     List<String> issues = new ArrayList<>();
+    FixedTimeDistanceMeasurement fixed = report.fixedTimeDistanceMeasurement();
+    Goal savedGoal = start.goalSnapshot() == null ? null : start.goalSnapshot().goal();
+    if (fixed != null) {
+      if (start.journeyKind() != JourneyKind.EXTEND) issues.add("fixedTimeDistanceMeasurement is only for EXTEND");
+      if (savedGoal == null || !Objects.equals(savedGoal.durationMs(), fixed.fixedDurationMs())) {
+        issues.add("fixedTimeDistanceMeasurement.fixedDurationMs must equal goalSnapshot.goal.durationMs");
+      }
+    }
     Double ratio = report.inRangeTimeRatio();
     Boolean passed = report.passed();
     if (start.targetPace() == null) {
@@ -85,14 +96,24 @@ public class ReportConsistencyValidator {
     }
     boolean ratioPassed = ratio >= PASS_RATIO;
     boolean failureAllowed = !passed && hasDepthGuard(report.ruleVersion());
-    if (!isRecordChallenge(start) || !rules.recordChallengeRequiresTargetTime()) {
+    boolean journeyRules = atLeast(report.ruleVersion(), "report-1.3.0");
+    if (journeyRules && start.journeyKind() == JourneyKind.EXTEND && passed &&
+        (fixed == null || savedGoal == null || savedGoal.distanceMeters() == null ||
+            fixed.distanceMeters() < savedGoal.distanceMeters())) {
+      issues.add("EXTEND passed requires fixedTimeDistanceMeasurement.distanceMeters >= goalSnapshot.goal.distanceMeters");
+    }
+    boolean reduce = journeyRules
+        ? (start.journeyKind() == JourneyKind.REDUCE || (start.journeyKind() == null && start.axis() == Axis.RECORD)) &&
+            (start.kind() == RunKind.CHALLENGE || start.kind() == RunKind.MAINTENANCE)
+        : isRecordChallenge(start);
+    if (!reduce || !rules.recordChallengeRequiresTargetTime()) {
       if (passed != ratioPassed && !failureAllowed) {
         issues.add("payload.passed must equal inRangeTimeRatio >= " + PASS_RATIO);
       }
       return issues;
     }
     TargetDistanceMeasurement measured = report.targetDistanceMeasurement();
-    Goal goal = start.challengeGoal();
+    Goal goal = journeyRules ? savedGoal : start.challengeGoal();
     Long targetTimeMs = goal == null ? null : goal.targetTimeMs();
     boolean timeMet =
         measured != null && (targetTimeMs == null || measured.movingMs() <= targetTimeMs);
@@ -100,15 +121,19 @@ public class ReportConsistencyValidator {
       issues.add(
           "payload.passed must equal inRangeTimeRatio >= "
               + PASS_RATIO
-              + " and targetDistanceMeasurement.movingMs <= start.challengeGoal.targetTimeMs");
+              + " and targetDistanceMeasurement.movingMs <= goalSnapshot.goal.targetTimeMs");
     }
     return issues;
   }
 
   /** {@code report-MAJOR.MINOR.PATCH}가 {@link #DEPTH_GUARD_SINCE} 이상인지. 형식이 다르면 옛 규칙으로 본다. */
   static boolean hasDepthGuard(String ruleVersion) {
+    return atLeast(ruleVersion, DEPTH_GUARD_SINCE);
+  }
+
+  private static boolean atLeast(String ruleVersion, String minimum) {
     int[] version = parse(ruleVersion);
-    int[] since = parse(DEPTH_GUARD_SINCE);
+    int[] since = parse(minimum);
     if (version == null) {
       return false;
     }
