@@ -35,10 +35,23 @@ class ReportForFeedbackTest {
 
     @Test
     fun `수준 안내가 있으면 AI 입력도 기록 도전이고 억제 사유는 없다`() {
-        val guide = com.learnrun.core.domain.stage.ResultLevelGuide(com.learnrun.core.domain.stage.ResultLevelKind.CAN_CLEAR_HIGHER, 7, null)
-        val recommendation = RecommendationPolicy.recommend(RecommendationInput(
-            com.learnrun.core.domain.model.run.RunKind.MAINTENANCE, 0.8, false, null, null, guide,
-        ))
+        val guide =
+            com.learnrun.core.domain.stage.ResultLevelGuide(
+                com.learnrun.core.domain.stage.ResultLevelKind.CAN_CLEAR_HIGHER,
+                7,
+                null,
+            )
+        val recommendation =
+            RecommendationPolicy.recommend(
+                RecommendationInput(
+                    com.learnrun.core.domain.model.run.RunKind.MAINTENANCE,
+                    0.8,
+                    false,
+                    null,
+                    null,
+                    guide,
+                ),
+            )
         val feedback = ReportForFeedback.from(report(recommendation = recommendation))
         assertEquals(RecommendationKind.CHALLENGE, feedback.recommendation!!.kind)
         assertNull(feedback.recommendation!!.reason)

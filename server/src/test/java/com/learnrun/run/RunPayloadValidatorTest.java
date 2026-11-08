@@ -868,51 +868,42 @@ class RunPayloadValidatorTest {
   }
 
   @Test
-  @DisplayName("고정 시간 안 거리는 EXTEND run이고 고정 시간이 시작 목표 durationMs와 같을 때만 받는다")
+  @DisplayName("고정 시간 안 거리와 시작 목표 관계는 009 일관성 검사에서 422로 거절한다")
   void fixedTimeDistanceIsForExtendWithSameDuration() {
+    var consistency =
+        new com.learnrun.run.report.ReportConsistencyValidator(
+            new com.learnrun.run.report.ReportValidationRules(
+                mapper,
+                new org.springframework.core.io.ClassPathResource("rules/report-rules.json")));
     UUID journeyId = UUID.randomUUID();
     UUID ladderId = UUID.randomUUID();
     Report report =
         RunSamples.report()
             .withTargetDistanceMeasurement(null)
             .withFixedTimeDistanceMeasurement(RunSamples.fixedTimeDistance());
-    for (RunKind kind : List.of(RunKind.MAINTENANCE, RunKind.CHALLENGE)) {
-      validator.checkAgainstStart(
-          RunSamples.journeyStart(kind, JourneyKind.EXTEND, Axis.DURATION, journeyId, ladderId),
-          reportPayload(report));
-    }
-    // passed=true인데 고정 시간 안 거리가 없는 EXTEND run은 009 ReportConsistencyValidator가 본다.
-    validator.checkAgainstStart(
-        RunSamples.journeyStart(
-            RunKind.MAINTENANCE, JourneyKind.EXTEND, Axis.DURATION, journeyId, ladderId),
-        reportPayload(report.withFixedTimeDistanceMeasurement(null)));
-
     RunStart extend =
         RunSamples.journeyStart(
             RunKind.MAINTENANCE, JourneyKind.EXTEND, Axis.DURATION, journeyId, ladderId);
-    assertViolation(
-        assertThrows(
-            ValidationException.class,
-            () ->
-                validator.checkAgainstStart(
-                    extend,
-                    reportPayload(
-                        report.withFixedTimeDistanceMeasurement(
-                            RunSamples.fixedTimeDistance(RunSamples.FIXED_DURATION_MS + 60_000))))),
-        "fixedDurationMs must equal the start goal durationMs");
-    RunStart hold =
-        RunSamples.journeyStart(
-            RunKind.MAINTENANCE, JourneyKind.HOLD, Axis.DURATION, journeyId, ladderId);
-    assertViolation(
-        assertThrows(
-            ValidationException.class,
-            () -> validator.checkAgainstStart(hold, reportPayload(report))),
-        "fixedTimeDistanceMeasurement is only for EXTEND");
-    assertViolation(
-        assertThrows(
-            ValidationException.class,
-            () -> validator.checkAgainstStart(RunSamples.start(), reportPayload(report))),
-        "fixedTimeDistanceMeasurement is only for EXTEND");
+    consistency.check(extend, report);
+    var mismatch =
+        report.withFixedTimeDistanceMeasurement(
+            RunSamples.fixedTimeDistance(RunSamples.FIXED_DURATION_MS + 60_000));
+    // payload 자체는 올바르다. 시작 목표와의 관계 오류는 400 대신 REPORT_INCONSISTENT다.
+    validator.checkAgainstStart(extend, reportPayload(mismatch));
+    var duration =
+        assertThrows(BusinessRuleException.class, () -> consistency.check(extend, mismatch));
+    assertEquals("REPORT_INCONSISTENT", duration.getDetails().get("reason"));
+    for (JourneyKind kind : List.of(JourneyKind.HOLD, JourneyKind.REDUCE)) {
+      var start =
+          RunSamples.journeyStart(
+              RunKind.MAINTENANCE,
+              kind,
+              kind == JourneyKind.HOLD ? Axis.DURATION : Axis.DISTANCE,
+              journeyId,
+              ladderId);
+      var error = assertThrows(BusinessRuleException.class, () -> consistency.check(start, report));
+      assertEquals("REPORT_INCONSISTENT", error.getDetails().get("reason"));
+    }
   }
 
   @Test

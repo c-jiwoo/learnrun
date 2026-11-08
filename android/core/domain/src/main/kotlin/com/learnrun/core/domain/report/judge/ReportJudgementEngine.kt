@@ -3,7 +3,6 @@ package com.learnrun.core.domain.report.judge
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
-import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.run.ElevationProfile
 import com.learnrun.core.domain.model.run.FatigueEvaluation
 import com.learnrun.core.domain.model.run.RoutePoint
@@ -12,6 +11,7 @@ import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.RunStartSnapshot
 import com.learnrun.core.domain.model.run.TargetDistanceMeasurement
 import com.learnrun.core.domain.model.run.Tracking
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.port.CalorieEstimator
 import com.learnrun.core.domain.port.JudgementEngine
 import com.learnrun.core.domain.port.TrackingResult
@@ -120,12 +120,16 @@ class ReportJudgementEngine(
         val gap = finalGap ?: FinalGapResolver.resolve(t, elevation, trackingConfig)
         val variation = SplitPaceVariation(rules.splitPaceVariationRules()).evaluate(gap.gapSplits, t.splits)
         val measurement = measureTargetDistance(start, t, startedAt, now, rules)
-        val fixedMeasurement = if (kind != RunKind.ASSESSMENT && start.journeyKind == JourneyKind.EXTEND) {
-            goal?.durationMs?.let { duration ->
-                fixedTimeDistanceMeasurer.measure(startedAt, t.routePoints, t.pauses, t.segments, duration)
-                    ?.toMeasurement(start.runId, now, rules.version)
+        val fixedMeasurement =
+            if (kind != RunKind.ASSESSMENT && start.journeyKind == JourneyKind.EXTEND) {
+                goal?.durationMs?.let { duration ->
+                    fixedTimeDistanceMeasurer
+                        .measure(startedAt, t.routePoints, t.pauses, t.segments, duration)
+                        ?.toMeasurement(start.runId, now, rules.version)
+                }
+            } else {
+                null
             }
-        } else null
 
         val skipped: JudgementSkippedReason?
         var inRange: InRangeRatio? = null
@@ -162,9 +166,13 @@ class ReportJudgementEngine(
                         ratio >= rules.passRatio &&
                         inRange?.collapsed != true &&
                         recordTimeMet(kind, start, goal, measurement, rules) &&
-                        (start.journeyKind != JourneyKind.EXTEND ||
-                            (fixedMeasurement != null && goal?.distanceMeters != null &&
-                                fixedMeasurement.distanceMeters + DISTANCE_TOLERANCE_METERS >= goal.distanceMeters))
+                        (
+                            start.journeyKind != JourneyKind.EXTEND ||
+                                (
+                                    fixedMeasurement != null && goal?.distanceMeters != null &&
+                                        fixedMeasurement.distanceMeters + DISTANCE_TOLERANCE_METERS >= goal.distanceMeters
+                                )
+                        )
                 }
             }
 
@@ -241,7 +249,9 @@ class ReportJudgementEngine(
         if (!stageRun || !reduce || !rules.recordChallengeRequiresTargetTime) return true
         if (measurement == null) return false
         // 서버 ReportConsistencyValidator와 같이 목표 기록이 없으면 실측 기록만 있으면 된다.
-        val targetTime = (if (goal != null) goal.targetTimeMs else start.challengeGoal?.takeIf { start.journeyKind == null }?.targetTimeMs) ?: return true
+        val targetTime =
+            (if (goal != null) goal.targetTimeMs else start.challengeGoal?.takeIf { start.journeyKind == null }?.targetTimeMs)
+                ?: return true
         return measurement.movingMs <= targetTime
     }
 

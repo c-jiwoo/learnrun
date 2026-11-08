@@ -7,8 +7,8 @@ import com.learnrun.core.domain.report.PendingReportFinalizer
 import com.learnrun.core.domain.report.PerceivedExertionWriter
 import com.learnrun.core.domain.report.ReleaseStaleUploadHolds
 import com.learnrun.core.domain.report.ReportDetailRepository
-import com.learnrun.core.domain.report.ResultLevelGuideSource
 import com.learnrun.core.domain.report.ReportUpdateWriter
+import com.learnrun.core.domain.report.ResultLevelGuideSource
 import com.learnrun.core.domain.report.StoredGapSource
 import com.learnrun.core.domain.report.UploadHoldRepository
 import com.learnrun.core.domain.report.card.CardImageSweeper
@@ -62,7 +62,8 @@ abstract class ReportDataModule {
 object UploadHoldModule {
     @Provides
     fun reportStageFinalizer(applier: com.learnrun.core.data.stage.JudgementApplier): com.learnrun.core.domain.report.ReportStageFinalizer =
-        com.learnrun.core.domain.report.ReportStageFinalizer { applier.finalizeRun(it) }
+        com.learnrun.core.domain.report
+            .ReportStageFinalizer { applier.finalizeRun(it) }
 
     @Provides
     fun releaseStaleUploadHolds(holds: UploadHoldRepository): ReleaseStaleUploadHolds = ReleaseStaleUploadHolds(holds)

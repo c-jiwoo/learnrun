@@ -18,8 +18,11 @@ data class FixedTimeDistanceRecord(
     val distanceMeters: Double,
     val reachedAt: Instant,
 ) {
-    fun toMeasurement(runId: Id, calculatedAt: Instant, ruleVersion: String) =
-        FixedTimeDistanceMeasurement(runId, fixedDurationMs, distanceMeters, reachedAt, calculatedAt, ruleVersion)
+    fun toMeasurement(
+        runId: Id,
+        calculatedAt: Instant,
+        ruleVersion: String,
+    ) = FixedTimeDistanceMeasurement(runId, fixedDurationMs, distanceMeters, reachedAt, calculatedAt, ruleVersion)
 }
 
 /** 006 위치 필터의 누적 거리를 사용하고, 점 사이 시간·거리는 선형 보간한다(FR-042). */
@@ -36,8 +39,9 @@ class FixedTimeDistanceMeasurer(
         if (fixedDurationMs <= 0) return null
         val points = routePoints.sortedBy { it.seq }
         if (points.isEmpty()) return null
-        val excluded = pauses.map { it.startedAt to it.endedAt } +
-            segments.filter { it.kind in EXCLUDED }.map { it.startedAt to it.endedAt }
+        val excluded =
+            pauses.map { it.startedAt to it.endedAt } +
+                segments.filter { it.kind in EXCLUDED }.map { it.startedAt to it.endedAt }
         val breaks = segments.filter { it.kind in BREAKS }.map { it.startedAt }
         val filter = LocationFilter(config)
         var previousAt = startedAt
@@ -50,16 +54,29 @@ class FixedTimeDistanceMeasurer(
                 filter.reset()
                 countedAt = null
             }
-            val outcome = filter.accept(
-                LocationFix(Duration.between(startedAt, point.at).toNanos(), point.latitude, point.longitude, point.altitudeMeters, point.accuracyMeters, null),
-            )
+            val outcome =
+                filter.accept(
+                    LocationFix(
+                        Duration.between(startedAt, point.at).toNanos(),
+                        point.latitude,
+                        point.longitude,
+                        point.altitudeMeters,
+                        point.accuracyMeters,
+                        null,
+                    ),
+                )
             // 채택하지 않은 점으로 거리를 보간하지 않는다. 다음 유효 점까지의 시간은 그대로 센다.
             if (!outcome.counted) continue
             val from = countedAt ?: previousAt
             val totalMs = Duration.between(from, point.at).toMillis()
             if (totalMs < 0) continue
-            val boundaries = (listOf(from, point.at) + excluded.flatMap { listOfNotNull(it.first, it.second) }
-                .filter { it.isAfter(from) && it.isBefore(point.at) }).distinct().sorted()
+            val boundaries =
+                (
+                    listOf(from, point.at) +
+                        excluded
+                            .flatMap { listOfNotNull(it.first, it.second) }
+                            .filter { it.isAfter(from) && it.isBefore(point.at) }
+                ).distinct().sorted()
             for ((a, b) in boundaries.zipWithNext()) {
                 if (excluded.any { (start, end) -> !a.isBefore(start) && (end == null || a.isBefore(end)) }) continue
                 val ms = Duration.between(a, b).toMillis()

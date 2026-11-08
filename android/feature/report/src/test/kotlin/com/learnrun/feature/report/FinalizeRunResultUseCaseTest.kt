@@ -159,7 +159,16 @@ class FinalizeRunResultUseCaseTest {
                 goalSnapshot =
                     GoalSnapshot(
                         kind = GoalSnapshotKind.STAGE,
-                        goal = if (extend) Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 4600.0) else Goal(Axis.DISTANCE, distanceMeters = 3_000.0),
+                        goal =
+                            if (extend) {
+                                Goal(
+                                    Axis.DURATION,
+                                    durationMs = 1_800_000,
+                                    distanceMeters = 4600.0,
+                                )
+                            } else {
+                                Goal(Axis.DISTANCE, distanceMeters = 3_000.0)
+                            },
                         ladderId = ReportStarts.LADDER_ID,
                         stageNumber = ReportStarts.STAGE,
                         assessmentConfiguration = null,
@@ -167,11 +176,16 @@ class FinalizeRunResultUseCaseTest {
                     ),
                 mode = mode,
                 startedAt = ReportGoldenSamples.RUN_START,
-                start = if (extend) ReportStarts.start(RunKind.MAINTENANCE, Axis.DURATION).copy(
-                    journeyId = ReportStarts.LADDER_ID,
-                    stageRuleVersion = "stage-2.0.0",
-                    journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.EXTEND,
-                ) else ReportStarts.start(RunKind.MAINTENANCE),
+                start =
+                    if (extend) {
+                        ReportStarts.start(RunKind.MAINTENANCE, Axis.DURATION).copy(
+                            journeyId = ReportStarts.LADDER_ID,
+                            stageRuleVersion = "stage-2.0.0",
+                            journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.EXTEND,
+                        )
+                    } else {
+                        ReportStarts.start(RunKind.MAINTENANCE)
+                    },
                 phonePosition = if (mode == RunMode.PHONE) PhonePosition.ARMBAND else null,
                 checkIn = null,
                 tracking = tracking,
@@ -195,54 +209,104 @@ class FinalizeRunResultUseCaseTest {
     private suspend fun stored(): RunRecord = store.observe(runId).first()!!
 
     @Test
-    fun `화면을 열지 않아도 판정 뒤 수준 안내와 근거를 저장한다`() = runTest {
-        val route = com.learnrun.core.fixtures.report.ReportTracks.route(
-            ReportGoldenSamples.RUN_START, listOf(com.learnrun.core.fixtures.report.ReportTracks.Leg(1200, 390.0)), null,
-        )
-        saveRun(tracking = com.learnrun.core.fixtures.report.ReportTracks.tracking(route).copy(completed = true))
-        val source = com.learnrun.core.domain.report.ResultLevelGuideSource { _, paceMet ->
-            calls += "level"
-            assertTrue(paceMet)
-            com.learnrun.core.domain.stage.ResultLevelGuide(com.learnrun.core.domain.stage.ResultLevelKind.CAN_CLEAR_HIGHER, 7,
-                com.learnrun.core.domain.stage.ResultLevelBasis(distanceMeters = 4700.0))
+    fun `화면을 열지 않아도 판정 뒤 수준 안내와 근거를 저장한다`() =
+        runTest {
+            val route =
+                com.learnrun.core.fixtures.report.ReportTracks.route(
+                    ReportGoldenSamples.RUN_START,
+                    listOf(
+                        com.learnrun.core.fixtures.report.ReportTracks
+                            .Leg(1200, 390.0),
+                    ),
+                    null,
+                )
+            saveRun(
+                tracking =
+                    com.learnrun.core.fixtures.report.ReportTracks
+                        .tracking(route)
+                        .copy(completed = true),
+            )
+            val source =
+                com.learnrun.core.domain.report.ResultLevelGuideSource { _, paceMet ->
+                    calls += "level"
+                    assertTrue(paceMet)
+                    com.learnrun.core.domain.stage.ResultLevelGuide(
+                        com.learnrun.core.domain.stage.ResultLevelKind.CAN_CLEAR_HIGHER,
+                        7,
+                        com.learnrun.core.domain.stage
+                            .ResultLevelBasis(distanceMeters = 4700.0),
+                    )
+                }
+            useCase(levelGuides = source, finalizeStage = true)(runId)
+            assertTrue(calls.indexOf("judgement") < calls.indexOf("level"))
+            assertEquals(
+                7,
+                stored()
+                    .report!!
+                    .recommendation!!
+                    .levelGuidance!!
+                    .stageNumber,
+            )
+            assertEquals(
+                4700.0,
+                writes
+                    .last()
+                    .second.levelBasis!!
+                    .value,
+            )
+            assertEquals(2, writes.size)
+            assertEquals(FinalizeOutcome.AlreadyFinalized, useCase(levelGuides = source)(runId))
+            assertEquals(1, calls.count { it == "level" })
         }
-        useCase(levelGuides = source, finalizeStage = true)(runId)
-        assertTrue(calls.indexOf("judgement") < calls.indexOf("level"))
-        assertEquals(7, stored().report!!.recommendation!!.levelGuidance!!.stageNumber)
-        assertEquals(4700.0, writes.last().second.levelBasis!!.value)
-        assertEquals(2, writes.size)
-        assertEquals(FinalizeOutcome.AlreadyFinalized, useCase(levelGuides = source)(runId))
-        assertEquals(1, calls.count { it == "level" })
-    }
 
     @Test
-    fun `판정이 PENDING이면 수준 안내를 계산하지 않는다`() = runTest {
-        saveRun()
-        var requested = false
-        useCase(levelGuides = com.learnrun.core.domain.report.ResultLevelGuideSource { _, _ -> requested = true; null })(runId)
-        assertEquals(false, requested)
-        assertNull(stored().report!!.recommendation!!.levelGuidance)
-    }
+    fun `판정이 PENDING이면 수준 안내를 계산하지 않는다`() =
+        runTest {
+            saveRun()
+            var requested = false
+            useCase(
+                levelGuides =
+                    com.learnrun.core.domain.report.ResultLevelGuideSource { _, _ ->
+                        requested = true
+                        null
+                    },
+            )(runId)
+            assertEquals(false, requested)
+            assertNull(stored().report!!.recommendation!!.levelGuidance)
+        }
 
     @Test
-    fun `워치 수신 뒤 고정 시간 안 거리를 한 번 저장하고 재열람은 저장값만 읽는다`() = runTest {
-        val route = com.learnrun.core.fixtures.report.ReportTracks.route(
-            ReportGoldenSamples.RUN_START, listOf(com.learnrun.core.fixtures.report.ReportTracks.Leg(1920, 1_800_000.0 / 4700)), null,
-        )
-        saveRun(RunMode.WATCH, com.learnrun.core.fixtures.report.ReportTracks.tracking(route).copy(completed = true), extend = true)
-        receiptComplete = false
-        assertEquals(FinalizeOutcome.AwaitingWatchData, useCase()(runId))
-        assertNull(stored().report)
-        assertTrue(writes.isEmpty())
-        receiptComplete = true
-        assertInstanceOf(FinalizeOutcome.Finalized::class.java, useCase()(runId))
-        val measured = stored().report!!.fixedTimeDistanceMeasurement!!
-        assertEquals(4700.0, measured.distanceMeters, 0.01)
-        assertEquals(1, writes.size)
-        assertEquals(FinalizeOutcome.AlreadyFinalized, useCase()(runId))
-        assertEquals(1, writes.size)
-        assertEquals(measured, stored().report!!.fixedTimeDistanceMeasurement)
-    }
+    fun `워치 수신 뒤 고정 시간 안 거리를 한 번 저장하고 재열람은 저장값만 읽는다`() =
+        runTest {
+            val route =
+                com.learnrun.core.fixtures.report.ReportTracks.route(
+                    ReportGoldenSamples.RUN_START,
+                    listOf(
+                        com.learnrun.core.fixtures.report.ReportTracks
+                            .Leg(1920, 1_800_000.0 / 4700),
+                    ),
+                    null,
+                )
+            saveRun(
+                RunMode.WATCH,
+                com.learnrun.core.fixtures.report.ReportTracks
+                    .tracking(route)
+                    .copy(completed = true),
+                extend = true,
+            )
+            receiptComplete = false
+            assertEquals(FinalizeOutcome.AwaitingWatchData, useCase()(runId))
+            assertNull(stored().report)
+            assertTrue(writes.isEmpty())
+            receiptComplete = true
+            assertInstanceOf(FinalizeOutcome.Finalized::class.java, useCase()(runId))
+            val measured = stored().report!!.fixedTimeDistanceMeasurement!!
+            assertEquals(4700.0, measured.distanceMeters, 0.01)
+            assertEquals(1, writes.size)
+            assertEquals(FinalizeOutcome.AlreadyFinalized, useCase()(runId))
+            assertEquals(1, writes.size)
+            assertEquals(measured, stored().report!!.fixedTimeDistanceMeasurement)
+        }
 
     @Test
     fun `DEM이 있으면 정해진 순서로 한 번씩 부르고 확정 gapSplits를 DEM으로 쓴다`() =

@@ -51,7 +51,10 @@ data class ReportDetail(
 /** 004가 수준 안내에 쓴 실측 근거. 값의 단위는 시간 ms 또는 거리 m다. */
 enum class LevelBasisKind { CONTINUOUS_TIME, CONTINUOUS_DISTANCE, FIXED_TIME_DISTANCE, TARGET_DISTANCE_TIME }
 
-data class LevelBasis(val kind: LevelBasisKind, val value: Double)
+data class LevelBasis(
+    val kind: LevelBasisKind,
+    val value: Double,
+)
 
 /**
  * `ReportJudgementEngine.evaluate` 결과. `ReportRecordMapper`가 001 report 영역(port `ReportResult`)과 [ReportDetail]로 나눈다.

@@ -39,7 +39,8 @@ class FixedTimeDistanceMeasurerTest {
     fun `겹친 정지와 일시정지는 한 번만 제외한다`() {
         val route = ReportTracks.route(RUN_START, listOf(Leg(1980, 400.0)), baseAltitude = null)
         val pause = Pause(RUN_START.plusSeconds(900), RUN_START.plusSeconds(1020), PauseKind.MANUAL)
-        val stop = TrackSegment(0, TrackSegmentKind.STOPPED_EXCLUDED, RUN_START.plusSeconds(960), RUN_START.plusSeconds(1080), null, null, false)
+        val stop =
+            TrackSegment(0, TrackSegmentKind.STOPPED_EXCLUDED, RUN_START.plusSeconds(960), RUN_START.plusSeconds(1080), null, null, false)
 
         assertEquals(
             RUN_START.plusSeconds(1980),

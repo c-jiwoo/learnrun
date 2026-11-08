@@ -3,7 +3,6 @@ package com.learnrun.feature.report
 import com.learnrun.core.designsystem.chart.PaceFlowChartModel
 import com.learnrun.core.designsystem.route.RouteMapData
 import com.learnrun.core.designsystem.route.RouteSample
-import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.run.ImprovementKind
@@ -14,6 +13,7 @@ import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.TrackSegmentKind
 import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.run.TrackingEndReason
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.report.ReportDetail
 import com.learnrun.core.domain.report.ReportRuleSet
 import com.learnrun.core.domain.report.ReportRules
@@ -152,10 +152,16 @@ sealed interface RecordLine {
 
 /** 늘리기 여정의 고정 시간 안 실측 거리(FR-042). */
 sealed interface FixedTimeDistanceLine {
-    data class Measured(val fixedDurationMs: Long, val distanceMeters: Double, val targetMeters: Double) : FixedTimeDistanceLine {
+    data class Measured(
+        val fixedDurationMs: Long,
+        val distanceMeters: Double,
+        val targetMeters: Double,
+    ) : FixedTimeDistanceLine {
         val met: Boolean get() = distanceMeters + 1e-6 >= targetMeters
     }
+
     data object Calculating : FixedTimeDistanceLine
+
     data object NotReached : FixedTimeDistanceLine
 }
 
@@ -393,8 +399,7 @@ object ResultUiStateFactory {
     }
 
     // RECORD 축 목표 기록. 기록 도전은 도전 목표, 기록 유지는 그 러닝의 목표다(ReportJudgementEngine.recordTimeMet과 같다).
-    private fun targetTimeMs(record: RunRecord): Long? =
-        record.goalSnapshot.goal?.targetTimeMs
+    private fun targetTimeMs(record: RunRecord): Long? = record.goalSnapshot.goal?.targetTimeMs
 
     private fun challengeVerdict(status: JudgementStatus): Verdict =
         when (status) {
@@ -427,7 +432,10 @@ object ResultUiStateFactory {
     private fun isReduce(record: RunRecord): Boolean =
         record.start.journeyKind == JourneyKind.REDUCE || (record.start.journeyKind == null && record.start.axis == Axis.RECORD)
 
-    private fun fixedTimeDistanceLine(record: RunRecord, pending: Boolean): FixedTimeDistanceLine? {
+    private fun fixedTimeDistanceLine(
+        record: RunRecord,
+        pending: Boolean,
+    ): FixedTimeDistanceLine? {
         if (record.start.journeyKind != JourneyKind.EXTEND) return null
         if (pending) return FixedTimeDistanceLine.Calculating
         val measured = record.report?.fixedTimeDistanceMeasurement ?: return FixedTimeDistanceLine.NotReached
@@ -500,7 +508,12 @@ object ResultUiStateFactory {
     private fun recommendation(record: RunRecord): RecommendationLine? {
         val saved = record.report?.recommendation ?: return null
         val phraseKey = ReportPhrases.recommendationKey(saved.kind) ?: return null
-        return RecommendationLine(kind = saved.kind, phraseKey = phraseKey, acknowledged = saved.userChoice != null, levelGuidance = saved.levelGuidance)
+        return RecommendationLine(
+            kind = saved.kind,
+            phraseKey = phraseKey,
+            acknowledged = saved.userChoice != null,
+            levelGuidance = saved.levelGuidance,
+        )
     }
 
     private fun floorPercent(ratio: Double): Int = floor(ratio * PERCENT + EPSILON).toInt()

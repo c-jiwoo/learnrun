@@ -46,7 +46,8 @@ object ReportModule {
 
     /** 004 판정·승급이 반영된 뒤 009가 결과 수준 안내를 만든다. Room 감시와 겹쳐도 판정은 한 번만 적용한다. */
     @Provides
-    fun stageJudgementRequest(applier: com.learnrun.core.domain.report.ReportStageFinalizer): StageJudgementRequest = StageJudgementRequest { applier.finalizeRun(it) }
+    fun stageJudgementRequest(applier: com.learnrun.core.domain.report.ReportStageFinalizer): StageJudgementRequest =
+        StageJudgementRequest { applier.finalizeRun(it) }
 
     /** 앱 시작 때 core:data가 끊긴 종료 처리를 이 앱 범위 실행기로 마무리한다. */
     @Provides

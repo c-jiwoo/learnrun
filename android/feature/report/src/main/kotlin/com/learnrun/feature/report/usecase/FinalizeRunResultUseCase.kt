@@ -17,15 +17,15 @@ import com.learnrun.core.domain.report.FinalReportWriter
 import com.learnrun.core.domain.report.ReportRecordMapper
 import com.learnrun.core.domain.report.ReportResult
 import com.learnrun.core.domain.report.ReportRuleSet
-import com.learnrun.core.domain.report.ResultLevelGuideSource
-import com.learnrun.core.domain.report.levelBasisOf
-import com.learnrun.core.domain.report.paceCriteriaMet
 import com.learnrun.core.domain.report.ReportRules
+import com.learnrun.core.domain.report.ResultLevelGuideSource
 import com.learnrun.core.domain.report.StoredGapSource
 import com.learnrun.core.domain.report.elevation.ElevationRepository
 import com.learnrun.core.domain.report.elevation.ElevationSampler
 import com.learnrun.core.domain.report.gap.FinalGapResolver
 import com.learnrun.core.domain.report.judge.ReportJudgementEngine
+import com.learnrun.core.domain.report.levelBasisOf
+import com.learnrun.core.domain.report.paceCriteriaMet
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
@@ -125,19 +125,35 @@ class FinalizeRunResultUseCase
             stageJudgement.request(runId)
             // 7. 승급이 반영된 새 현재 단계로 004 수준 안내를 받아 report에 보충한다.
             val judged = runs.observe(runId).first() ?: return FinalizeOutcome.Finalized(result)
-            if (judged.judgement.status == com.learnrun.core.domain.model.run.JudgementStatus.PENDING) return FinalizeOutcome.Finalized(result)
+            if (judged.judgement.status ==
+                com.learnrun.core.domain.model.run.JudgementStatus.PENDING
+            ) {
+                return FinalizeOutcome.Finalized(result)
+            }
             val reportRules = ReportRules.from(rules)
             val guide = levelGuides.evaluate(judged, judged.paceCriteriaMet(reportRules)) ?: return FinalizeOutcome.Finalized(result)
-            val recommendation = com.learnrun.core.domain.report.coaching.RecommendationPolicy.recommend(
-                com.learnrun.core.domain.report.coaching.RecommendationInput(
-                    judged.kind, result.inRangeTimeRatio,
-                    com.learnrun.core.domain.report.coaching.RecommendationPolicy.hasFatigueOrOverload(judged.tracking.fatigueSignals),
-                    judged.report?.perceivedExertion, judged.checkIn?.fatigue, guide,
-                ), reportRules,
-            )
+            val recommendation =
+                com.learnrun.core.domain.report.coaching.RecommendationPolicy.recommend(
+                    com.learnrun.core.domain.report.coaching.RecommendationInput(
+                        judged.kind,
+                        result.inRangeTimeRatio,
+                        com.learnrun.core.domain.report.coaching.RecommendationPolicy
+                            .hasFatigueOrOverload(judged.tracking.fatigueSignals),
+                        judged.report?.perceivedExertion,
+                        judged.checkIn?.fatigue,
+                        guide,
+                    ),
+                    reportRules,
+                )
             val basis = judged.levelBasisOf(guide)
             val updated = judged.report?.copy(recommendation = recommendation) ?: return FinalizeOutcome.Finalized(result)
-            val supplemented = writer.write(runId, com.learnrun.core.domain.port.ReportResult(updated), ReportRecordMapper.toDetail(result).copy(levelBasis = basis))
+            val supplemented =
+                writer.write(
+                    runId,
+                    com.learnrun.core.domain.port
+                        .ReportResult(updated),
+                    ReportRecordMapper.toDetail(result).copy(levelBasis = basis),
+                )
             if (supplemented is DomainResult.Failure) return FinalizeOutcome.Failed(supplemented.error)
             return FinalizeOutcome.Finalized(result.copy(recommendation = recommendation))
         }

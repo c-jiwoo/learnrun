@@ -1,5 +1,6 @@
 package com.learnrun.run.report;
 
+import com.learnrun.run.FixedTimeDistanceMeasurement;
 import com.learnrun.run.Report;
 import com.learnrun.run.RunStart;
 import com.learnrun.run.TargetDistanceMeasurement;
@@ -7,14 +8,13 @@ import com.learnrun.shared.error.BusinessRuleException;
 import com.learnrun.shared.error.ErrorCodes;
 import com.learnrun.shared.model.Axis;
 import com.learnrun.shared.model.Goal;
-import com.learnrun.stage.RunKind;
 import com.learnrun.stage.JourneyKind;
-import com.learnrun.run.FixedTimeDistanceMeasurement;
-import java.util.Objects;
+import com.learnrun.stage.RunKind;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.springframework.stereotype.Component;
 
 /**
@@ -69,9 +69,11 @@ public class ReportConsistencyValidator {
     FixedTimeDistanceMeasurement fixed = report.fixedTimeDistanceMeasurement();
     Goal savedGoal = start.goalSnapshot() == null ? null : start.goalSnapshot().goal();
     if (fixed != null) {
-      if (start.journeyKind() != JourneyKind.EXTEND) issues.add("fixedTimeDistanceMeasurement is only for EXTEND");
+      if (start.journeyKind() != JourneyKind.EXTEND)
+        issues.add("fixedTimeDistanceMeasurement is only for EXTEND");
       if (savedGoal == null || !Objects.equals(savedGoal.durationMs(), fixed.fixedDurationMs())) {
-        issues.add("fixedTimeDistanceMeasurement.fixedDurationMs must equal goalSnapshot.goal.durationMs");
+        issues.add(
+            "fixedTimeDistanceMeasurement.fixedDurationMs must equal goalSnapshot.goal.durationMs");
       }
     }
     Double ratio = report.inRangeTimeRatio();
@@ -96,16 +98,24 @@ public class ReportConsistencyValidator {
     }
     boolean ratioPassed = ratio >= PASS_RATIO;
     boolean failureAllowed = !passed && hasDepthGuard(report.ruleVersion());
-    boolean journeyRules = atLeast(report.ruleVersion(), "report-1.3.0");
-    if (journeyRules && start.journeyKind() == JourneyKind.EXTEND && passed &&
-        (fixed == null || savedGoal == null || savedGoal.distanceMeters() == null ||
-            fixed.distanceMeters() < savedGoal.distanceMeters())) {
-      issues.add("EXTEND passed requires fixedTimeDistanceMeasurement.distanceMeters >= goalSnapshot.goal.distanceMeters");
+    boolean journeyRules =
+        start.journeyKind() != null || atLeast(report.ruleVersion(), "report-1.3.0");
+    if (journeyRules
+        && start.journeyKind() == JourneyKind.EXTEND
+        && passed
+        && (fixed == null
+            || savedGoal == null
+            || savedGoal.distanceMeters() == null
+            || fixed.distanceMeters() + 1e-6 < savedGoal.distanceMeters())) {
+      issues.add(
+          "EXTEND passed requires fixedTimeDistanceMeasurement.distanceMeters >= goalSnapshot.goal.distanceMeters");
     }
-    boolean reduce = journeyRules
-        ? (start.journeyKind() == JourneyKind.REDUCE || (start.journeyKind() == null && start.axis() == Axis.RECORD)) &&
-            (start.kind() == RunKind.CHALLENGE || start.kind() == RunKind.MAINTENANCE)
-        : isRecordChallenge(start);
+    boolean reduce =
+        journeyRules
+            ? (start.journeyKind() == JourneyKind.REDUCE
+                    || (start.journeyKind() == null && start.axis() == Axis.RECORD))
+                && (start.kind() == RunKind.CHALLENGE || start.kind() == RunKind.MAINTENANCE)
+            : isRecordChallenge(start);
     if (!reduce || !rules.recordChallengeRequiresTargetTime()) {
       if (passed != ratioPassed && !failureAllowed) {
         issues.add("payload.passed must equal inRangeTimeRatio >= " + PASS_RATIO);

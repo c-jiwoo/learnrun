@@ -45,16 +45,23 @@ class RecommendationPolicyTest {
 
     @Test
     fun `상위 수준 안내는 기록 유지에도 나오고 피로와 높은 체감 강도는 안내를 없앤다`() {
-        val guide = com.learnrun.core.domain.stage.ResultLevelGuide(
-            com.learnrun.core.domain.stage.ResultLevelKind.CAN_CLEAR_HIGHER, 7,
-            com.learnrun.core.domain.stage.ResultLevelBasis(distanceMeters = 4700.0),
-        )
+        val guide =
+            com.learnrun.core.domain.stage.ResultLevelGuide(
+                com.learnrun.core.domain.stage.ResultLevelKind.CAN_CLEAR_HIGHER,
+                7,
+                com.learnrun.core.domain.stage
+                    .ResultLevelBasis(distanceMeters = 4700.0),
+            )
         val input = RecommendationInput(RunKind.MAINTENANCE, 0.8, false, null, null, guide)
         val next = RecommendationPolicy.recommend(input)
         assertEquals(RecommendationKind.CHALLENGE, next.kind)
         assertNull(next.reason)
         assertEquals(7, next.levelGuidance!!.stageNumber)
-        for (suppressed in listOf(input.copy(hasFatigueOrOverload = true), input.copy(perceivedExertion = 5), input.copy(checkInFatigue = 4))) {
+        for (suppressed in listOf(
+            input.copy(hasFatigueOrOverload = true),
+            input.copy(perceivedExertion = 5),
+            input.copy(checkInFatigue = 4),
+        )) {
             val result = RecommendationPolicy.recommend(suppressed)
             assertEquals(RecommendationKind.MAINTENANCE, result.kind)
             assertNull(result.levelGuidance)
@@ -63,7 +70,9 @@ class RecommendationPolicyTest {
 
     @Test
     fun `다시 도전 안내는 실패한 기록 도전에만 나오고 NONE은 기존 추천을 따른다`() {
-        val retry = com.learnrun.core.domain.stage.ResultLevelGuide(com.learnrun.core.domain.stage.ResultLevelKind.TRY_AGAIN, null, null)
+        val retry =
+            com.learnrun.core.domain.stage
+                .ResultLevelGuide(com.learnrun.core.domain.stage.ResultLevelKind.TRY_AGAIN, null, null)
         val challenge = RecommendationPolicy.recommend(RecommendationInput(RunKind.CHALLENGE, 0.8, false, null, null, retry))
         assertEquals(com.learnrun.core.domain.model.run.LevelGuidanceKind.TRY_AGAIN, challenge.levelGuidance!!.kind)
         assertNull(challenge.levelGuidance!!.stageNumber)

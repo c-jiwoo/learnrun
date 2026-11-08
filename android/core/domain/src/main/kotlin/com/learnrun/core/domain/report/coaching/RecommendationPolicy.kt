@@ -50,10 +50,16 @@ object RecommendationPolicy {
     ): Recommendation {
         if (input.kind == RunKind.ASSESSMENT) return Recommendation(RecommendationKind.NONE, null, null, null)
         val reasons = reasons(input, rules)
-        val suppressed = reasons.any { it == RecommendationReason.FATIGUE_SIGNAL || it == RecommendationReason.RPE_HIGH || it == RecommendationReason.CHECKIN_FATIGUE_HIGH }
-        val guide = input.levelGuide?.takeIf {
-            it.kind == ResultLevelKind.CAN_CLEAR_HIGHER || (it.kind == ResultLevelKind.TRY_AGAIN && input.kind == RunKind.CHALLENGE)
-        }?.toLevelGuidance()
+        val suppressed =
+            reasons.any {
+                it == RecommendationReason.FATIGUE_SIGNAL || it == RecommendationReason.RPE_HIGH ||
+                    it == RecommendationReason.CHECKIN_FATIGUE_HIGH
+            }
+        val guide =
+            input.levelGuide
+                ?.takeIf {
+                    it.kind == ResultLevelKind.CAN_CLEAR_HIGHER || (it.kind == ResultLevelKind.TRY_AGAIN && input.kind == RunKind.CHALLENGE)
+                }?.toLevelGuidance()
         if (!suppressed && guide != null) return Recommendation(RecommendationKind.CHALLENGE, null, null, null, guide)
         val kind = if (reasons.isEmpty()) RecommendationKind.CHALLENGE else RecommendationKind.MAINTENANCE
         return Recommendation(kind, reasons.takeIf { it.isNotEmpty() }?.joinToString(","), null, null)
