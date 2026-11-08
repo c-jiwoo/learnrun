@@ -43,6 +43,7 @@ import com.learnrun.core.domain.records.GrowthView
 import com.learnrun.core.domain.records.SeriesKey
 import com.learnrun.feature.records.distanceText
 import com.learnrun.feature.records.durationText
+import com.learnrun.feature.records.fixedDurationText
 import com.learnrun.feature.records.R
 import com.learnrun.feature.records.goalText
 import com.learnrun.feature.records.journeyStageText
@@ -62,7 +63,7 @@ fun GrowthRoute(
     onBack: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    GrowthScreen(state, onBack, viewModel::selectAxis, viewModel::selectTargetDistance, viewModel::retry)
+    GrowthScreen(state, onBack, viewModel::selectAxis, viewModel::selectTargetDistance, viewModel::retry, viewModel::selectFixedDuration)
 }
 
 @Composable
@@ -72,6 +73,7 @@ fun GrowthScreen(
     onSelectAxis: (Axis) -> Unit,
     onSelectDistance: (Double) -> Unit,
     onRetry: () -> Unit = {},
+    onSelectFixedDuration: (Long) -> Unit = {},
 ) {
     val spacing = LearnRunTheme.spacing
     Column(
@@ -119,6 +121,18 @@ fun GrowthScreen(
                             }
                         }
                         RecordsMessage("실측 완주 기록은 시간이 짧을수록 좋아요")
+                    }
+                    if (view.axis == Axis.DURATION && view.availableFixedDurationsMs.isNotEmpty()) {
+                        GrowthTitle(stringResource(R.string.growth_fixed_duration_title))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                            view.availableFixedDurationsMs.forEach { duration ->
+                                LearnRunChoiceButton(
+                                    fixedDurationText(duration),
+                                    duration == view.fixedDurationMs,
+                                    { onSelectFixedDuration(duration) },
+                                )
+                            }
+                        }
                     }
                 }
                 if (view.series.all { it.points.isEmpty() }) {

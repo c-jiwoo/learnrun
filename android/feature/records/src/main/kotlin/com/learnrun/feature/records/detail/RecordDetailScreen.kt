@@ -61,6 +61,7 @@ import com.learnrun.feature.records.RecordsTrackMark
 import com.learnrun.feature.records.assessmentText
 import com.learnrun.feature.records.distanceText
 import com.learnrun.feature.records.durationText
+import com.learnrun.feature.records.fixedDurationText
 import com.learnrun.feature.records.goalText
 import com.learnrun.feature.records.journeyKindTextRes
 import com.learnrun.feature.records.journeyStageText
@@ -522,9 +523,7 @@ private fun fixedTimeDistanceText(
     goalDurationMs: Long?,
 ): String {
     val durationMs = (state as? FixedTimeDistanceState.Measured)?.fixedDurationMs ?: goalDurationMs
-    val duration =
-        durationMs?.let { stringResource(R.string.record_minutes, (it / MS_PER_MINUTE).toInt()) }
-            ?: stringResource(R.string.record_fixed_duration_unknown)
+    val duration = fixedDurationText(durationMs)
     return when (state) {
         FixedTimeDistanceState.Calculating -> {
             stringResource(R.string.record_fixed_distance_calculating, duration)
@@ -547,7 +546,6 @@ private fun fixedTimeDistanceText(
 
 private fun kmOneDecimal(meters: Double): String = String.format(Locale.KOREA, "%.1f", meters / METERS_PER_KM)
 
-private const val MS_PER_MINUTE = 60_000L
 private const val METERS_PER_KM = 1_000.0
 
 @Composable

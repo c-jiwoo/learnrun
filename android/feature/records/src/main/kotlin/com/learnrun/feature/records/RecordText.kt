@@ -158,3 +158,11 @@ internal fun journeyStageText(
     } else {
         stringResource(R.string.record_journey_stage_number, stringResource(journeyKindTextRes(journeyKind)), stage)
     }
+
+/** 고정 시간 문구("30분"). 고정 시간을 모르면 "고정 시간"으로 둔다. 상세와 성장세가 같이 쓴다. */
+@Composable
+internal fun fixedDurationText(durationMs: Long?): String =
+    durationMs?.let { stringResource(R.string.record_minutes, (it / MS_PER_MINUTE).toInt()) }
+        ?: stringResource(R.string.record_fixed_duration_unknown)
+
+private const val MS_PER_MINUTE = 60_000L
