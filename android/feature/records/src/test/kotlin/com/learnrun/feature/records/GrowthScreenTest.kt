@@ -6,6 +6,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -15,9 +17,12 @@ import androidx.compose.ui.test.performScrollTo
 import com.learnrun.core.designsystem.chart.ChartSemantics
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.model.stage.JourneyKind
+import com.learnrun.core.domain.model.stage.LadderReplacementReason
 import com.learnrun.core.domain.records.GrowthMetric
 import com.learnrun.core.domain.records.GrowthPoint
 import com.learnrun.core.domain.records.GrowthSeries
@@ -37,6 +42,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.util.TimeZone
+import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = android.app.Application::class)
@@ -389,6 +395,64 @@ class GrowthScreenTest {
         visible("비교할 기록이 더 쌓이면 추이를 볼 수 있어요")
         visible("도전 기록이 없어요")
         compose.onNodeWithText("첫 측정 · 최근 측정", substring = true).assertExists()
+    }
+
+    // ---- 스테이지 규칙 개편 반영(001 1.6.0, 2026-11-06) ----
+
+    @Test
+    fun `axis choices use fixed duration and fixed distance names and mark the current journey axis`() {
+        show(growthView(Axis.RECORD))
+        compose.onNodeWithText("거리 고정").performScrollTo().assertIsSelected()
+        compose.onNodeWithText("시간 고정").performScrollTo().assertIsNotSelected()
+        visible("이전 축 · 달리는 거리")
+        compose.onNodeWithText("이어 달리는 시간").assertDoesNotExist()
+        compose.onNodeWithText("기록 줄이기").assertDoesNotExist()
+    }
+
+    @Test
+    fun `journey transition history shows both journeys with reason and applied week without continued numbers`() {
+        val base =
+            RecordsScenarios
+                .generate(RecordsScenario.CONFIG_SPLIT)
+                .foundation.ladderReplacements
+                .single()
+        val previous = Id(UUID.fromString("0a000000-0000-4000-8000-000000000001"))
+        val next = Id(UUID.fromString("0a000000-0000-4000-8000-000000000002"))
+        val transition =
+            base.copy(
+                reason = LadderReplacementReason.NEXT_JOURNEY,
+                previousJourneyId = previous,
+                newJourneyId = next,
+                newJourneyKind = JourneyKind.REDUCE,
+                previousLastStageNumber = 30,
+                newStartStageNumber = 1,
+            )
+        show(growthView(Axis.RECORD).copy(ladderHistory = listOf(transition), journeyKinds = mapOf(previous to JourneyKind.EXTEND)))
+        visible("여정 전환 이력")
+        visible("늘리기 여정 스테이지 30 → 줄이기 여정 스테이지 1")
+        visible("다음 여정 · 적용 주 ${transition.appliedWeek}")
+        compose.onNodeWithText("스테이지 31", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("시작 스테이지", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `point details show stage numbers with the journey kind`() {
+        val challenge =
+            RecordsScenarios
+                .generate(RecordsScenario.DURATION_SPLIT)
+                .foundation.runs
+                .single { it.kind == RunKind.CHALLENGE }
+        val key = SeriesKey(Axis.DURATION, GrowthMetric.CHALLENGE_MOVING, null, null)
+        val point =
+            growthPoint(challenge, key, challenge.tracking.movingMs.toDouble()).copy(
+                stageNumbers = StageNumbers(3, 3, 4),
+                journeyId = Id(UUID.fromString("0a000000-0000-4000-8000-000000000001")),
+                journeyKind = JourneyKind.EXTEND,
+            )
+        show(growthView(Axis.DURATION, listOf(GrowthSeries(key, listOf(point), true))))
+        compose.onNodeWithTag("growth_point_${challenge.id}_${GrowthMetric.CHALLENGE_MOVING}").performScrollTo().performClick()
+        visible("당시 현재 늘리기 여정 스테이지 3 · 선택 늘리기 여정 스테이지 3")
+        visible("도전 대상 늘리기 여정 스테이지 4")
     }
 }
 
