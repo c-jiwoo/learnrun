@@ -112,6 +112,7 @@ class RecommendationTest {
             judgement = JudgementStatus.PASSED,
         )
 
+    private var levelGuide: com.learnrun.core.domain.stage.ResultLevelGuide? = null
     private lateinit var vm: ResultViewModel
 
     @After
@@ -164,6 +165,7 @@ class RecommendationTest {
                         updatePerceivedExertion = UpdatePerceivedExertionUseCase(RunRepositoryPerceivedExertionWriter(runs)),
                         reportUpdates = RunRepositoryReportUpdateWriter(runs),
                         cardMaker = RecordCardMaker(runs, FakeRecordCards(), FakeCardImages(), SeededIdGenerator(2), clock),
+                        levelGuides = com.learnrun.core.domain.report.ResultLevelGuideSource { _, _ -> levelGuide },
                     )
                 }
             }
@@ -176,6 +178,23 @@ class RecommendationTest {
     private fun choosePerceivedExertion(value: Int) {
         composeRule.runOnUiThread { vm.selectPerceivedExertion(value) }
         composeRule.waitForIdle()
+    }
+
+    @Test
+    fun 체감이_낮아지면_수준_안내가_돌아오고_닫은_뒤에는_재계산하지_않는다() {
+        levelGuide = com.learnrun.core.domain.stage.ResultLevelGuide(
+            com.learnrun.core.domain.stage.ResultLevelKind.CAN_CLEAR_HIGHER, 7,
+            com.learnrun.core.domain.stage.ResultLevelBasis(distanceMeters = 4700.0),
+        )
+        show()
+        choosePerceivedExertion(5)
+        assertEquals(null, stored().report!!.recommendation!!.levelGuidance)
+        choosePerceivedExertion(3)
+        assertEquals(7, stored().report!!.recommendation!!.levelGuidance!!.stageNumber)
+        composeRule.runOnUiThread { store.clear() }
+        composeRule.waitForIdle()
+        choosePerceivedExertion(5)
+        assertEquals(7, stored().report!!.recommendation!!.levelGuidance!!.stageNumber)
     }
 
     @Test
