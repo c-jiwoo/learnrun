@@ -196,7 +196,10 @@ class FinalizeRunResultUseCaseTest {
 
     @Test
     fun `화면을 열지 않아도 판정 뒤 수준 안내와 근거를 저장한다`() = runTest {
-        saveRun()
+        val route = com.learnrun.core.fixtures.report.ReportTracks.route(
+            ReportGoldenSamples.RUN_START, listOf(com.learnrun.core.fixtures.report.ReportTracks.Leg(1200, 390.0)), null,
+        )
+        saveRun(tracking = com.learnrun.core.fixtures.report.ReportTracks.tracking(route).copy(completed = true))
         val source = com.learnrun.core.domain.report.ResultLevelGuideSource { _, paceMet ->
             calls += "level"
             assertTrue(paceMet)
