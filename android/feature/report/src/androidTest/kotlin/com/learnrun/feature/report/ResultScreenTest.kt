@@ -90,6 +90,27 @@ class ResultScreenTest {
         )
 
     @Test
+    fun 늘리기는_고정_시간_안_거리와_목표를_보인다() {
+        val state = ready() as ResultUiState.Ready
+        show(state.copy(header = state.header.copy(
+            fixedTimeDistance = FixedTimeDistanceLine.Measured(1_800_000, 4500.0, 4600.0),
+            record = null, paceCollapsed = false,
+        )))
+        composeRule.onNodeWithText("30분 안에 4.5km · 목표 4.6km").assertExists()
+        composeRule.onNodeWithText("고정 시간 안 목표 거리를 채우지 못했어요").assertExists()
+    }
+
+    @Test
+    fun 늘리기는_아직_계산하지_않았거나_고정_시간에_못_닿은_이유를_보인다() {
+        val state = ready() as ResultUiState.Ready
+        show(state.copy(header = state.header.copy(
+            fixedTimeDistance = FixedTimeDistanceLine.NotReached,
+            record = null, paceCollapsed = false,
+        )))
+        composeRule.onNodeWithText("고정 시간 미달").assertExists()
+    }
+
+    @Test
     fun `블록은_판정_줄부터_축하·카드·자세히_보기까지_FR-008_순서다`() {
         show(
             ready(
