@@ -59,6 +59,7 @@ class TrainingPrivacyTest extends TrainingTestSupport {
         "kind",
         "axis",
         "journeyKind",
+        "journeyRefKey",
         "currentStage",
         "selectedStage",
         "challengeStage",
@@ -169,6 +170,60 @@ class TrainingPrivacyTest extends TrainingTestSupport {
   }
 
   @Test
+  void TR_FIELDS_journeyRefKeyIsRandomPerJourneyAndOnlyMappedInPrivateLinkTable() {
+    var account = createAccount();
+    var consent = consent(account);
+    UUID journeyA = UUID.randomUUID();
+    UUID journeyB = UUID.randomUUID();
+    UUID first =
+        run(
+            account,
+            journeyStart(STARTED_AT, JourneyKind.REDUCE, Axis.DISTANCE, journeyA)
+                .withTrainingConsentId(consent));
+    UUID second =
+        run(
+            account,
+            journeyStart(STARTED_AT.plusSeconds(86400), JourneyKind.REDUCE, Axis.DISTANCE, journeyA)
+                .withTrainingConsentId(consent));
+    UUID other =
+        run(
+            account,
+            journeyStart(STARTED_AT.plusSeconds(172800), JourneyKind.HOLD, Axis.DURATION, journeyB)
+                .withTrainingConsentId(consent));
+    UUID legacy =
+        run(account, start(STARTED_AT.plusSeconds(259200)).withTrainingConsentId(consent));
+    collector.run();
+    String keyA = record(first).path("start_conditions").path("journeyRefKey").asText();
+    String keyB = record(other).path("start_conditions").path("journeyRefKey").asText();
+    UUID.fromString(keyA);
+    assertEquals(keyA, record(second).path("start_conditions").path("journeyRefKey").asText());
+    assertNotEquals(keyA, keyB);
+    assertTrue(record(legacy).path("start_conditions").path("journeyRefKey").isNull());
+    // 앞 기록의 nextRun도 실제 다음 러닝의 여정 구분 키를 쓴다.
+    assertEquals(keyA, record(first).path("next_run").path("journeyRefKey").asText());
+    assertEquals(keyB, record(second).path("next_run").path("journeyRefKey").asText());
+    assertTrue(record(other).path("next_run").path("journeyRefKey").isNull());
+    // 키는 원본 journeyId와 계산 관계가 없고, 대응은 training_link에만 있다.
+    String all =
+        jdbc.queryForObject(
+            "SELECT string_agg(row_to_json(t)::text, '') FROM training.training_records t",
+            String.class);
+    for (UUID journeyId : new UUID[] {journeyA, journeyB}) {
+      String key =
+          jdbc.queryForObject(
+              "SELECT journey_ref_key::text FROM training_link.pseudonym_journey_links"
+                  + " WHERE journey_id = ?",
+              String.class,
+              journeyId);
+      assertEquals(journeyId.equals(journeyA) ? keyA : keyB, key);
+      assertNotEquals(journeyId.toString(), key);
+      assertNotEquals(UUID.nameUUIDFromBytes(journeyId.toString().getBytes()).toString(), key);
+      assertFalse(all.contains(journeyId.toString()));
+    }
+    assertEquals(2, count("training_link.pseudonym_journey_links"));
+  }
+
+  @Test
   void TR_FIELDS_pipelineRoleCanOnlyReadTrainingAndApiRoleCanManageBothSchemas() {
     tx().executeWithoutResult(
             status -> {
@@ -178,6 +233,7 @@ class TrainingPrivacyTest extends TrainingTestSupport {
     for (String sql :
         new String[] {
           "SELECT * FROM training_link.pseudonym_links",
+          "SELECT * FROM training_link.pseudonym_journey_links",
           "INSERT INTO training.training_records SELECT * FROM training.training_records",
           "UPDATE training.training_records SET sequence_index = 0",
           "DELETE FROM training.training_records",
@@ -197,6 +253,7 @@ class TrainingPrivacyTest extends TrainingTestSupport {
             status -> {
               jdbc.execute("SET LOCAL ROLE learnrun_training_api");
               jdbc.queryForList("SELECT * FROM training_link.pseudonym_links");
+              jdbc.queryForList("SELECT * FROM training_link.pseudonym_journey_links");
               jdbc.update("UPDATE training.training_records SET sequence_index = 0");
               jdbc.update("DELETE FROM training_link.training_jobs");
             });

@@ -207,8 +207,10 @@ class TrainingRecordMapperTest {
                     "ACKNOWLEDGED",
                     RunSamples.ENDED_AT,
                     new LevelGuidance(LevelGuidanceKind.CAN_CLEAR_HIGHER, 5)));
-    var mapped = mapper.map(start, RunSamples.tracking(), report, null);
+    UUID journeyRefKey = UUID.randomUUID();
+    var mapped = mapper.map(start, RunSamples.tracking(), report, null, journeyRefKey);
     var conditions = mapped.startConditions();
+    assertEquals(journeyRefKey.toString(), conditions.path("journeyRefKey").asText());
     // 1.6.0 스테이지 번호는 여정 안 번호라 여정 종류와 함께 둔다.
     assertEquals("EXTEND", conditions.path("journeyKind").asText());
     assertEquals(2, conditions.path("currentStage").asInt());
@@ -264,6 +266,14 @@ class TrainingRecordMapperTest {
     var mapped = mapper.map(RunSamples.start(), RunSamples.tracking(), RunSamples.report(), null);
     assertTrue(mapped.startConditions().has("journeyKind"));
     assertTrue(mapped.startConditions().path("journeyKind").isNull());
+    assertTrue(mapped.startConditions().path("journeyRefKey").isNull());
+    // 여정 없는 run에는 키가 잘못 넘어와도 담지 않는다.
+    assertTrue(
+        mapper
+            .map(RunSamples.start(), null, null, null, UUID.randomUUID())
+            .startConditions()
+            .path("journeyRefKey")
+            .isNull());
     assertTrue(mapped.outcome().path("fixedTimeDistance").isNull());
     assertTrue(mapped.outcome().path("maxContinuousDistanceMeters").isNull());
     assertTrue(mapped.recommendation().has("levelGuidance"));

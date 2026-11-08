@@ -70,8 +70,9 @@ public class NextRunLinker {
         next = mapper.createObjectNode();
         next.put("sourceRefKey", following.sourceRef().toString());
         for (String field :
-            new String[] {"kind", "journeyKind", "currentStage", "selectedStage", "goal"})
-          next.set(field, conditions.get(field));
+            new String[] {
+              "kind", "journeyKind", "journeyRefKey", "currentStage", "selectedStage", "goal"
+            }) next.set(field, conditions.get(field));
         for (String field : new String[] {"inRangeTimeRatio", "passed", "perceivedExertion"})
           next.set(field, outcome.get(field));
       }

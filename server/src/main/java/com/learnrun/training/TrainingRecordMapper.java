@@ -8,6 +8,7 @@ import com.learnrun.run.*;
 import com.learnrun.stage.RunKind;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -44,6 +45,15 @@ public class TrainingRecordMapper {
   private final FeedbackInputAssembler feedback;
 
   public Values map(RunStart start, Tracking tracking, Report report, Judgement judgement) {
+    return map(start, tracking, report, judgement, null);
+  }
+
+  /**
+   * @param journeyRefKey 시작 당시 여정의 여정 구분 키({@link PseudonymLinkRepository#journeyRefKey}). 측정과
+   *     1.6.0 전 run은 null이다.
+   */
+  public Values map(
+      RunStart start, Tracking tracking, Report report, Judgement judgement, UUID journeyRefKey) {
     var goal =
         start.kind() == RunKind.CHALLENGE
             ? start.challengeGoal()
@@ -58,6 +68,8 @@ public class TrainingRecordMapper {
             // 1.6.0 여정 종류만 담는다. 원본 journeyId는 원본 사다리 식별자처럼 담지 않는다.
             "journeyKind",
             start.journeyKind(),
+            "journeyRefKey",
+            start.journeyId() == null ? null : journeyRefKey,
             "currentStage",
             start.currentStageNumber(),
             "selectedStage",
