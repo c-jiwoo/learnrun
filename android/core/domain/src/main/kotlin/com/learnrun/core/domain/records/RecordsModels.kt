@@ -309,19 +309,31 @@ data class WeeklySummary(
     val defaultWeightUsed: Boolean,
 )
 
+/**
+ * 성장 지표. `RECORD_*`는 이름만 남기고 거리 고정 축(1.6.0 전 `RECORD`와 새 규칙 `DISTANCE`)을 뜻한다.
+ * `DISTANCE`는 새 스테이지 규칙 전 버전의 달리는 거리 축 기록에만 쓴다(1.6.0).
+ */
 enum class GrowthMetric {
     ASSESSMENT_SUSTAINED,
     CHALLENGE_MOVING,
+
+    /** 늘리기 여정의 고정 시간 안 거리(m). 001 `FixedTimeDistanceMeasurement`를 그대로 쓴다(1.6.0). */
+    FIXED_TIME_DISTANCE,
     DISTANCE,
     RECORD_ACTUAL,
     RECORD_ESTIMATE,
 }
 
+/**
+ * 같은 key끼리만 선을 잇는다. [axis]는 성장세 축이라 거리 고정은 `RECORD`, 이전 달리는 거리는 `DISTANCE`다.
+ * [fixedDurationMs]는 `FIXED_TIME_DISTANCE`의 고정 시간이다(1.6.0).
+ */
 data class SeriesKey(
     val axis: Axis,
     val metric: GrowthMetric,
     val targetDistanceMeters: Double?,
     val configuration: AssessmentConfiguration?,
+    val fixedDurationMs: Long? = null,
 )
 
 enum class GrowthValueState {
@@ -357,6 +369,11 @@ data class GrowthPoint(
     val zoneId: ZoneId? = null,
     /** 원본 run 종류. 승급 줄은 판정 상태가 아니라 이 값으로 기록 도전 여부를 정한다(DEC-011-10). */
     val runKind: RunKind,
+    /** 시작 당시 여정. 1.6.0 전 run과 측정은 null이다. */
+    val journeyId: Id? = null,
+    val journeyKind: JourneyKind? = null,
+    /** run 시작 조건·측정 결과에 저장된 스테이지 규칙 버전. 거리 축 기록을 가르는 데만 쓴다. */
+    val ruleVersion: String? = null,
 ) {
     val metric: GrowthMetric get() = seriesKey.metric
 }
@@ -368,6 +385,10 @@ data class GrowthSeries(
     val connectPoints: Boolean,
 )
 
+/**
+ * [axis]는 성장세 축이다. `DURATION` 시간 고정, `RECORD` 거리 고정, `DISTANCE` 새 규칙 전 달리는 거리(이전 축).
+ * [ladderHistory]는 여정 전환 이력이고, [journeyKinds]는 이력의 이전 여정 종류를 찾는 데 쓴다.
+ */
 data class GrowthView(
     val axis: Axis?,
     val targetDistanceMeters: Double?,
@@ -375,6 +396,9 @@ data class GrowthView(
     val availableTargetDistancesMeters: List<Double>,
     val series: List<GrowthSeries>,
     val ladderHistory: List<LadderReplacementHistory>,
+    val fixedDurationMs: Long? = null,
+    val availableFixedDurationsMs: List<Long> = emptyList(),
+    val journeyKinds: Map<Id, JourneyKind> = emptyMap(),
 )
 
 data class CumulativeDistanceCard(

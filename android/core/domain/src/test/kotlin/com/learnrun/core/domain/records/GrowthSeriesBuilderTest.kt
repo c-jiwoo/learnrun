@@ -259,12 +259,17 @@ class GrowthSeriesBuilderTest {
         val bundle = RecordsScenarios.generate(RecordsScenario.LATE_OLD_LADDER).foundation
         val run = bundle.runs.single { it.kind == RunKind.CHALLENGE }
         val result = builder.build(bundle.runs, bundle.measurements, bundle.stageState, bundle.ladderReplacements, run.start.axis)
-        val point = result.series.flatMap { it.points }.single { it.sourceRunId == run.id }
-        assertEquals(run.start.ladderId, point.ladderId)
-        assertEquals(run.start.currentStageNumber, point.stageNumbers!!.current)
-        assertEquals(run.start.challengeGoal, point.challengeGoal)
-        assertEquals(run.judgement.status, point.judgementState)
-        assertEquals(run.judgement.promotionApplied, point.promotionApplied)
+        // 늘리기 여정 도전은 이동 시간과 고정 시간 안 거리 두 점을 만든다. 두 점 모두 당시 snapshot을 그대로 든다.
+        val points = result.series.flatMap { it.points }.filter { it.sourceRunId == run.id }
+        assertTrue(points.isNotEmpty())
+        points.forEach { point ->
+            assertEquals(run.start.ladderId, point.ladderId)
+            assertEquals(run.start.currentStageNumber, point.stageNumbers!!.current)
+            assertEquals(run.start.challengeGoal, point.challengeGoal)
+            assertEquals(run.judgement.status, point.judgementState)
+            assertEquals(run.judgement.promotionApplied, point.promotionApplied)
+            assertEquals(run.start.journeyId, point.journeyId)
+        }
     }
 
     @Test fun `AXIS_CHANGED uses applied stage despite saved profile and supports earlier axes`() {
@@ -386,7 +391,11 @@ class GrowthSeriesBuilderTest {
         val first = extendRun(1, FIXED_30, stored = 4_000.0, journeyId = JOURNEY_A)
         val second = extendRun(10, FIXED_30, stored = 4_300.0, journeyId = JOURNEY_B)
         val third = extendRun(20, FIXED_30, stored = 4_400.0, journeyId = JOURNEY_C)
-        val base = RecordsScenarios.generate(RecordsScenario.CONFIG_SPLIT).foundation.ladderReplacements.single()
+        val base =
+            RecordsScenarios
+                .generate(RecordsScenario.CONFIG_SPLIT)
+                .foundation.ladderReplacements
+                .single()
         val history =
             listOf(
                 base.copy(

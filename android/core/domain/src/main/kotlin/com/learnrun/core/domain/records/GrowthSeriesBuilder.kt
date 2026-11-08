@@ -6,9 +6,13 @@ import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.stage.AssessmentConfiguration
+import com.learnrun.core.domain.model.stage.Journey
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.LadderReplacementHistory
 import com.learnrun.core.domain.model.stage.MeasurementResult
 import com.learnrun.core.domain.model.stage.StageState
+import com.learnrun.core.domain.stage.StageRuleConfig
+import com.learnrun.core.domain.stage.model.isJourneyRuleVersion
 
 /** 저장된 값만 읽는다. 사다리 준비·판정·예상 기록 계산은 각 소유 기능이 맡는다. */
 class GrowthSeriesBuilder {
@@ -24,6 +28,7 @@ class GrowthSeriesBuilder {
         val sustainedMs: Long?,
         val distanceMeters: Double,
         val estimatedTargetTimeMs: Long?,
+        val stageRuleVersion: String? = null,
     ) {
         constructor(result: MeasurementResult) : this(
             result.id,
@@ -36,6 +41,7 @@ class GrowthSeriesBuilder {
             result.sustainedMs,
             result.distanceMeters,
             result.estimatedTargetTimeMs,
+            result.stageRuleVersion,
         )
     }
 
@@ -46,8 +52,15 @@ class GrowthSeriesBuilder {
         history: List<LadderReplacementHistory>,
         axis: Axis? = null,
         targetDistanceMeters: Double? = null,
-    ): GrowthView = buildStored(runs, measurements.map(::Measurement), stage, history, axis, targetDistanceMeters)
+        fixedDurationMs: Long? = null,
+        journeys: List<Journey> = emptyList(),
+    ): GrowthView =
+        buildStored(runs, measurements.map(::Measurement), stage, history, axis, targetDistanceMeters, fixedDurationMs, journeys)
 
+    /**
+     * [axis]는 성장세 축이다. 거리 고정은 `RECORD`, 새 규칙 전 달리는 거리는 `DISTANCE`로 고른다.
+     * 기본 축은 지금 여정(끝나지 않은 [journeys]), 없으면 적용된 [stage], 그것도 없으면 최근 유효 측정의 축이다.
+     */
     fun buildStored(
         runs: List<RunRecord>,
         measurements: List<Measurement>,
@@ -55,6 +68,8 @@ class GrowthSeriesBuilder {
         history: List<LadderReplacementHistory>,
         axis: Axis? = null,
         targetDistanceMeters: Double? = null,
+        fixedDurationMs: Long? = null,
+        journeys: List<Journey> = emptyList(),
     ): GrowthView {
         val byRun = measurements.associateBy { it.runId }
         val eligible = runs.filter { it.endedAt != null }.distinctBy { it.id }.sortedWith(compareBy({ it.startedAt }, { it.id.toString() }))
@@ -63,31 +78,51 @@ class GrowthSeriesBuilder {
                 val measurement = byRun[run.id]?.takeIf { it.userId == run.userId && it.valid }
                 when (run.kind) {
                     RunKind.ASSESSMENT -> measurement?.let { assessment(run, it) }.orEmpty()
-                    RunKind.CHALLENGE -> listOfNotNull(challenge(run))
+                    RunKind.CHALLENGE -> challenge(run)
                     else -> emptyList()
                 }
             }
         val validMeasurements =
             eligible.filter { it.kind == RunKind.ASSESSMENT }.mapNotNull { run ->
-                byRun[run.id]?.takeIf { it.valid && it.userId == run.userId && it.axis != Axis.WEIGHT }
+                byRun[run.id]
+                    ?.takeIf { it.valid && it.userId == run.userId && it.axis != Axis.WEIGHT }
+                    ?.let { MeasuredAxis(it, measurementAxis(run, it)) }
             }
         val latest = validMeasurements.lastOrNull()
-        val selectedAxis = axis ?: stage?.axis ?: latest?.axis
+        val current = current(journeys, stage)
+        val selectedAxis = axis ?: current?.axis ?: latest?.axis
         val axes =
-            (listOfNotNull(stage?.axis) + validMeasurements.map { it.axis } + points.map { it.seriesKey.axis })
+            (listOfNotNull(current?.axis) + validMeasurements.map { it.axis } + points.map { it.seriesKey.axis })
                 .distinct()
                 .filter { it != Axis.WEIGHT }
+        val currentDistance = current?.takeIf { it.axis == Axis.RECORD }?.targetDistanceMeters
         val distances =
             (
                 points.filter { it.seriesKey.axis == Axis.RECORD }.mapNotNull { it.seriesKey.targetDistanceMeters } +
-                    validMeasurements.filter { it.axis == Axis.RECORD }.mapNotNull { it.goal?.distanceMeters } +
-                    listOfNotNull(stage?.takeIf { it.axis == Axis.RECORD }?.maintenanceGoal?.distanceMeters)
+                    validMeasurements.filter { it.axis == Axis.RECORD }.mapNotNull { it.measurement.goal?.distanceMeters } +
+                    listOfNotNull(currentDistance)
             ).distinct()
                 .sorted()
         val selectedDistance =
             if (selectedAxis == Axis.RECORD) {
-                targetDistanceMeters ?: stage?.takeIf { it.axis == Axis.RECORD }?.maintenanceGoal?.distanceMeters
-                    ?: latest?.takeIf { it.axis == Axis.RECORD }?.goal?.distanceMeters ?: distances.lastOrNull()
+                targetDistanceMeters ?: currentDistance
+                    ?: latest
+                        ?.takeIf { it.axis == Axis.RECORD }
+                        ?.measurement
+                        ?.goal
+                        ?.distanceMeters ?: distances.lastOrNull()
+            } else {
+                null
+            }
+        val fixedPoints = points.filter { it.metric == GrowthMetric.FIXED_TIME_DISTANCE }
+        val currentFixed = current?.takeIf { it.axis == Axis.DURATION }?.fixedDurationMs
+        val fixedDurations =
+            (fixedPoints.mapNotNull { it.seriesKey.fixedDurationMs } + listOfNotNull(currentFixed))
+                .distinct()
+                .sorted()
+        val selectedFixed =
+            if (selectedAxis == Axis.DURATION) {
+                fixedDurationMs ?: currentFixed ?: fixedPoints.lastOrNull()?.seriesKey?.fixedDurationMs
             } else {
                 null
             }
@@ -95,7 +130,8 @@ class GrowthSeriesBuilder {
             points
                 .filter {
                     it.seriesKey.axis == selectedAxis &&
-                        (selectedAxis != Axis.RECORD || it.seriesKey.targetDistanceMeters == selectedDistance)
+                        (selectedAxis != Axis.RECORD || it.seriesKey.targetDistanceMeters == selectedDistance) &&
+                        (it.metric != GrowthMetric.FIXED_TIME_DISTANCE || it.seriesKey.fixedDurationMs == selectedFixed)
                 }.groupBy { it.seriesKey }
                 .map { (key, values) ->
                     val valid = values.filter { it.measurementId != null && it.valueState == GrowthValueState.VALUE }
@@ -110,20 +146,64 @@ class GrowthSeriesBuilder {
                         connectPoints = key.metric != GrowthMetric.RECORD_ESTIMATE,
                     )
                 }
-        return GrowthView(selectedAxis, selectedDistance, axes, distances, series, history.sortedBy { it.appliedAt })
+        return GrowthView(
+            selectedAxis,
+            selectedDistance,
+            axes,
+            distances,
+            series,
+            history.sortedBy { it.appliedAt },
+            fixedDurationMs = selectedFixed,
+            availableFixedDurationsMs = fixedDurations,
+            journeyKinds = journeys.associate { it.id to it.kind },
+        )
     }
+
+    /** 지금 여정의 성장세 축과 고정값. 프로필만 바뀌고 새 여정이 아직 없으면 지금 여정 그대로다(FR-012). */
+    private fun current(
+        journeys: List<Journey>,
+        stage: StageState?,
+    ): CurrentAxis? {
+        val journey = journeys.lastOrNull { it.endedAt == null }
+        if (journey != null) {
+            return CurrentAxis(
+                growthAxis(journey.axis, journey.kind, StageRuleConfig.RULE_VERSION),
+                journey.fixedGoal.distanceMeters,
+                journey.fixedGoal.durationMs.takeIf { journey.kind == JourneyKind.EXTEND },
+            )
+        }
+        stage ?: return null
+        // 여정이 없는 1.6.0 전 상태는 저장된 축을 그대로 쓴다.
+        val axis =
+            if (stage.journeyKind == null) {
+                stage.axis
+            } else {
+                growthAxis(stage.axis, stage.journeyKind, StageRuleConfig.RULE_VERSION)
+            }
+        return CurrentAxis(
+            axis,
+            stage.maintenanceGoal.distanceMeters,
+            stage.maintenanceGoal.durationMs.takeIf { stage.journeyKind == JourneyKind.EXTEND },
+        )
+    }
+
+    private fun measurementAxis(
+        run: RunRecord,
+        measurement: Measurement,
+    ): Axis = growthAxis(measurement.axis, null, measurement.stageRuleVersion ?: run.start.stageRuleVersion)
 
     private fun assessment(
         run: RunRecord,
         measurement: Measurement,
     ): List<GrowthPoint> =
-        when (measurement.axis) {
+        when (val axis = measurementAxis(run, measurement)) {
             Axis.DURATION -> {
                 val missing = measurement.configuration == null || measurement.sustainedMs == null
                 listOf(
                     point(
                         run,
                         measurement,
+                        axis,
                         GrowthMetric.ASSESSMENT_SUSTAINED,
                         if (missing) null else measurement.sustainedMs?.toDouble(),
                         if (missing) GrowthValueState.MISSING_MEASUREMENT_INFO else GrowthValueState.VALUE,
@@ -132,14 +212,16 @@ class GrowthSeriesBuilder {
             }
 
             Axis.DISTANCE -> {
-                listOf(point(run, measurement, GrowthMetric.DISTANCE, measurement.distanceMeters))
+                listOf(point(run, measurement, axis, GrowthMetric.DISTANCE, measurement.distanceMeters))
             }
 
             Axis.RECORD -> {
                 buildList {
                     val target = measurement.goal?.distanceMeters ?: run.start.targetDistanceMeters
                     if (target != null && measurement.distanceMeters >= target) add(actual(run, measurement))
-                    measurement.estimatedTargetTimeMs?.let { add(point(run, measurement, GrowthMetric.RECORD_ESTIMATE, it.toDouble())) }
+                    measurement.estimatedTargetTimeMs?.let {
+                        add(point(run, measurement, axis, GrowthMetric.RECORD_ESTIMATE, it.toDouble()))
+                    }
                 }
             }
 
@@ -148,13 +230,44 @@ class GrowthSeriesBuilder {
             }
         }
 
-    private fun challenge(run: RunRecord): GrowthPoint? =
-        when (run.start.axis) {
-            Axis.DURATION -> point(run, null, GrowthMetric.CHALLENGE_MOVING, run.tracking.movingMs.toDouble())
-            Axis.DISTANCE -> point(run, null, GrowthMetric.DISTANCE, run.tracking.distanceMeters)
-            Axis.RECORD -> actual(run, null)
-            Axis.WEIGHT -> null
+    private fun challenge(run: RunRecord): List<GrowthPoint> =
+        when (val axis = growthAxis(run.start.axis, run.start.journeyKind, run.start.stageRuleVersion)) {
+            Axis.DURATION -> {
+                listOfNotNull(
+                    point(run, null, axis, GrowthMetric.CHALLENGE_MOVING, run.tracking.movingMs.toDouble()),
+                    if (run.start.journeyKind == JourneyKind.EXTEND) fixedTimeDistance(run) else null,
+                )
+            }
+
+            Axis.DISTANCE -> {
+                listOf(point(run, null, axis, GrowthMetric.DISTANCE, run.tracking.distanceMeters))
+            }
+
+            Axis.RECORD -> {
+                listOf(actual(run, null))
+            }
+
+            Axis.WEIGHT -> {
+                emptyList()
+            }
         }
+
+    /**
+     * 009가 저장한 고정 시간 안 거리만 쓴다. 행이 없으면 report 유무로 계산 중·고정 시간 미달을 가르고,
+     * 총 거리나 평균 페이스로 채우지 않는다.
+     */
+    private fun fixedTimeDistance(run: RunRecord): GrowthPoint? {
+        val stored = run.report?.fixedTimeDistanceMeasurement
+        val fixedDurationMs =
+            stored?.fixedDurationMs ?: run.goalSnapshot.goal?.durationMs ?: run.start.challengeGoal?.durationMs ?: return null
+        val state =
+            when {
+                stored != null -> GrowthValueState.VALUE
+                run.report == null -> GrowthValueState.CALCULATING
+                else -> GrowthValueState.INCOMPLETE
+            }
+        return point(run, null, Axis.DURATION, GrowthMetric.FIXED_TIME_DISTANCE, stored?.distanceMeters, state, fixedDurationMs)
+    }
 
     private fun actual(
         run: RunRecord,
@@ -168,17 +281,18 @@ class GrowthSeriesBuilder {
                 run.report == null -> GrowthValueState.CALCULATING
                 else -> GrowthValueState.INCOMPLETE
             }
-        return point(run, measurement, GrowthMetric.RECORD_ACTUAL, stored?.movingMs?.toDouble(), state)
+        return point(run, measurement, Axis.RECORD, GrowthMetric.RECORD_ACTUAL, stored?.movingMs?.toDouble(), state)
     }
 
     private fun point(
         run: RunRecord,
         measurement: Measurement?,
+        axis: Axis,
         metric: GrowthMetric,
         value: Double?,
         state: GrowthValueState = GrowthValueState.VALUE,
+        fixedDurationMs: Long? = null,
     ): GrowthPoint {
-        val axis = measurement?.axis ?: run.start.axis
         val target =
             if (axis == Axis.RECORD) {
                 measurement?.goal?.distanceMeters ?: run.start.targetDistanceMeters ?: run.goalSnapshot.goal?.distanceMeters
@@ -186,7 +300,13 @@ class GrowthSeriesBuilder {
                 null
             }
         return GrowthPoint(
-            SeriesKey(axis, metric, target, if (metric == GrowthMetric.ASSESSMENT_SUSTAINED) measurement?.configuration else null),
+            SeriesKey(
+                axis,
+                metric,
+                target,
+                if (metric == GrowthMetric.ASSESSMENT_SUSTAINED) measurement?.configuration else null,
+                fixedDurationMs,
+            ),
             run.id,
             measurement?.id,
             run.startedAt,
@@ -204,6 +324,41 @@ class GrowthSeriesBuilder {
             localDate = run.start.localDate,
             zoneId = run.start.zoneId,
             runKind = run.kind,
+            journeyId = run.start.journeyId,
+            journeyKind = run.start.journeyKind,
+            ruleVersion = measurement?.stageRuleVersion ?: run.start.stageRuleVersion,
         )
+    }
+
+    private data class MeasuredAxis(
+        val measurement: Measurement,
+        val axis: Axis,
+    )
+
+    private data class CurrentAxis(
+        val axis: Axis,
+        val targetDistanceMeters: Double?,
+        val fixedDurationMs: Long?,
+    )
+
+    companion object {
+        /**
+         * 성장세 축. 시작 조건의 journeyKind를 먼저 보고, 없으면 저장된 축을 쓴다.
+         * `DISTANCE` 기록이 거리 고정(`RECORD`)인지 이전 달리는 거리(`DISTANCE`)인지는 저장된 규칙 버전으로만 가른다.
+         * 날짜나 journeyId 유무로 가르지 않고, 버전이 없으면 이전 규칙으로 본다(FR-013).
+         */
+        fun growthAxis(
+            axis: Axis,
+            journeyKind: JourneyKind?,
+            ruleVersion: String?,
+        ): Axis {
+            val stored =
+                when (journeyKind) {
+                    JourneyKind.EXTEND -> Axis.DURATION
+                    JourneyKind.REDUCE -> Axis.DISTANCE
+                    JourneyKind.HOLD, null -> axis
+                }
+            return if (stored == Axis.DISTANCE && ruleVersion?.let(::isJourneyRuleVersion) == true) Axis.RECORD else stored
+        }
     }
 }
