@@ -44,6 +44,21 @@ class ReportConsistencyValidatorTest extends EmbeddedPostgresIntegrationTest {
   private final RunStart challenge = RunSamples.legacyRecordStart(RunKind.CHALLENGE);
 
   @Test
+  @DisplayName("늘리기 통과는 목표 시간 안 실측 거리가 목표 거리 이상이어야 한다")
+  void extendNeedsFixedTimeDistance() {
+    RunStart start = RunSamples.journeyStart(RunKind.CHALLENGE, com.learnrun.stage.JourneyKind.EXTEND,
+        com.learnrun.shared.model.Axis.DURATION, UUID.randomUUID(), RunSamples.LADDER_ID);
+    Report base = report(0.8, true).withRuleVersion("report-1.3.0").withTargetDistanceMeasurement(null);
+    var measured = new com.learnrun.run.FixedTimeDistanceMeasurement(1_800_000L, 5100.0,
+        RunSamples.ENDED_AT, RunSamples.ENDED_AT, "report-1.3.0");
+    assertInconsistent(() -> validator.check(start, base));
+    assertDoesNotThrow(() -> validator.check(start, base.withFixedTimeDistanceMeasurement(measured)));
+    assertInconsistent(() -> validator.check(start, base.withFixedTimeDistanceMeasurement(measured.withDistanceMeters(4900.0))));
+    assertInconsistent(() -> validator.check(start, base.withFixedTimeDistanceMeasurement(measured.withFixedDurationMs(900_000L))));
+    assertInconsistent(() -> validator.check(maintenance, base.withFixedTimeDistanceMeasurement(measured)));
+  }
+
+  @Test
   @DisplayName("일반 달리기는 passed가 ratio ≥ 0.70과 같아야 한다")
   void passedFollowsRatio() {
     assertDoesNotThrow(() -> validator.check(maintenance, report(0.70, true)));
