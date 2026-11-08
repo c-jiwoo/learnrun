@@ -17,6 +17,17 @@ class ReportPhrasesTest {
     private val rules = CoachRulesParser.parse(File("../../../shared/coach/coach-rules.json").readText())
 
     @Test
+    fun `수준 안내 문구는 공통 원본과 같고 코치 검사에 포함된다`() {
+        val json = kotlinx.serialization.json.Json.parseToJsonElement(File("../../../shared/coach/coach-rules.json").readText()) as kotlinx.serialization.json.JsonObject
+        val templates = json["screenPhraseTemplates"] as kotlinx.serialization.json.JsonObject
+        for (key in listOf(ReportPhrases.LEVEL_HIGHER, ReportPhrases.LEVEL_RETRY)) {
+            assertEquals(ReportPhrases.text(key), (templates[key] as kotlinx.serialization.json.JsonPrimitive).content)
+        }
+        val guide = com.learnrun.core.domain.model.run.LevelGuidance(com.learnrun.core.domain.model.run.LevelGuidanceKind.CAN_CLEAR_HIGHER, 7)
+        assertEquals("오늘 기록이면 7단계도 깰 수 있어요", ReportPhrases.levelText(guide))
+    }
+
+    @Test
     fun `고칠 점과 추천 문구는 코치 규칙을 지킨다`() {
         val report = checkRegisteredPhrases(rules, sources = listOf(ReportPhrases))
 
