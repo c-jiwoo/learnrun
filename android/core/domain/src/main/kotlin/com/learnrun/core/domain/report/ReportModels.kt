@@ -3,6 +3,7 @@ package com.learnrun.core.domain.report
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.run.CalorieEstimate
 import com.learnrun.core.domain.model.run.ElevationProfile
+import com.learnrun.core.domain.model.run.FixedTimeDistanceMeasurement
 import com.learnrun.core.domain.model.run.GapSource
 import com.learnrun.core.domain.model.run.Improvement
 import com.learnrun.core.domain.model.run.Recommendation
@@ -72,6 +73,7 @@ data class ReportResult(
     val slowOutMs: Long?,
     val durationGoalAchieved: Boolean?,
     val finalizedAt: Instant,
+    val fixedTimeDistanceMeasurement: FixedTimeDistanceMeasurement? = null,
 )
 
 /**

@@ -3,6 +3,7 @@ package com.learnrun.core.domain.report.judge
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.run.ElevationProfile
 import com.learnrun.core.domain.model.run.FatigueEvaluation
 import com.learnrun.core.domain.model.run.RoutePoint
@@ -57,6 +58,7 @@ class ReportJudgementEngine(
     private val calorieEstimator: CalorieEstimator = MetCalorieEstimator(clock, rules.metCalorieRules()),
     private val targetDistanceMeasurer: TargetDistanceMeasurer = TargetDistanceMeasurer(),
     private val trackingConfig: TrackingRuleConfig = TrackingRuleConfig.DEFAULT,
+    private val fixedTimeDistanceMeasurer: FixedTimeDistanceMeasurer = FixedTimeDistanceMeasurer(trackingConfig),
 ) : JudgementEngine {
     /**
      * 001 port 진입점. DEM 고도와 종료 처리의 [FinalGap]을 받을 자리가 없어 기기 고도(`DEVICE`)·원 페이스(`NONE`) 경로로만 계산하고,
@@ -110,7 +112,7 @@ class ReportJudgementEngine(
         startedAt: Instant = startedAtOf(tracking.tracking),
         finalGap: FinalGap? = null,
         checkInFatigue: Int? = null,
-        // 이 러닝의 목표(001 goalSnapshot). 기록 유지의 RECORD 축 목표 기록을 여기서 읽는다. 기록 도전은 [RunStartSnapshot.challengeGoal]을 먼저 쓴다.
+        // 이 러닝의 목표(001 goalSnapshot). 새 종료 처리는 기록 유지·도전 모두 이 값을 넘긴다.
         goal: Goal? = null,
     ): ReportResult {
         val t = tracking.tracking
@@ -118,6 +120,12 @@ class ReportJudgementEngine(
         val gap = finalGap ?: FinalGapResolver.resolve(t, elevation, trackingConfig)
         val variation = SplitPaceVariation(rules.splitPaceVariationRules()).evaluate(gap.gapSplits, t.splits)
         val measurement = measureTargetDistance(start, t, startedAt, now, rules)
+        val fixedMeasurement = if (kind != RunKind.ASSESSMENT && start.journeyKind == JourneyKind.EXTEND) {
+            goal?.durationMs?.let { duration ->
+                fixedTimeDistanceMeasurer.measure(startedAt, t.routePoints, t.pauses, t.segments, duration)
+                    ?.toMeasurement(start.runId, now, rules.version)
+            }
+        } else null
 
         val skipped: JudgementSkippedReason?
         var inRange: InRangeRatio? = null
@@ -153,7 +161,10 @@ class ReportJudgementEngine(
                     t.completed == true &&
                         ratio >= rules.passRatio &&
                         inRange?.collapsed != true &&
-                        recordTimeMet(kind, start, goal, measurement, rules)
+                        recordTimeMet(kind, start, goal, measurement, rules) &&
+                        (start.journeyKind != JourneyKind.EXTEND ||
+                            (fixedMeasurement != null && goal?.distanceMeters != null &&
+                                fixedMeasurement.distanceMeters + DISTANCE_TOLERANCE_METERS >= goal.distanceMeters))
                 }
             }
 
@@ -164,6 +175,7 @@ class ReportJudgementEngine(
             passed = passed,
             calories = calorieEstimator.estimate(start.startWeight, t.movingMs, averagePace(t), rules.metVersion),
             targetDistanceMeasurement = measurement,
+            fixedTimeDistanceMeasurement = fixedMeasurement,
             improvement =
                 improvementSelector.select(
                     ImprovementInput(
@@ -207,7 +219,7 @@ class ReportJudgementEngine(
         now: Instant,
         rules: ReportRules,
     ): TargetDistanceMeasurement? {
-        if (start.axis != Axis.RECORD) return null
+        if (start.axis != Axis.RECORD && start.axis != Axis.DISTANCE) return null
         val target = start.targetDistanceMeters ?: return null
         // 006이 저장한 거리를 기준으로 목표를 채웠는지 본다(클래스 주석).
         if (tracking.distanceMeters + DISTANCE_TOLERANCE_METERS < target) return null
@@ -225,10 +237,11 @@ class ReportJudgementEngine(
         rules: ReportRules,
     ): Boolean {
         val stageRun = kind == RunKind.CHALLENGE || kind == RunKind.MAINTENANCE
-        if (!stageRun || start.axis != Axis.RECORD || !rules.recordChallengeRequiresTargetTime) return true
+        val reduce = start.journeyKind == JourneyKind.REDUCE || (start.journeyKind == null && start.axis == Axis.RECORD)
+        if (!stageRun || !reduce || !rules.recordChallengeRequiresTargetTime) return true
         if (measurement == null) return false
         // 서버 ReportConsistencyValidator와 같이 목표 기록이 없으면 실측 기록만 있으면 된다.
-        val targetTime = (if (kind == RunKind.CHALLENGE) start.challengeGoal else goal)?.targetTimeMs ?: return true
+        val targetTime = goal?.targetTimeMs ?: start.challengeGoal?.takeIf { start.journeyKind == null }?.targetTimeMs ?: return true
         return measurement.movingMs <= targetTime
     }
 

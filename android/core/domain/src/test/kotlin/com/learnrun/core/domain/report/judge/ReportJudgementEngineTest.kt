@@ -66,7 +66,7 @@ class ReportJudgementEngineTest {
             .PaceRange(fastSecPerKm = 435.0, slowSecPerKm = 465.0)
 
     // 30초마다 [paceAt](분 → 초/km)으로 30분 달린 기록.
-    // 목표 30분을 채운 기록이다. 009 통과는 목표 양 완료를 전제로 한다(FR-003, report-1.2.0).
+    // 목표 30분을 채운 기록이다. 009 통과는 목표 양 완료를 전제로 한다(FR-003, report-1.3.0).
     private fun thirtyMinutes(paceAt: (Double) -> Double): Tracking =
         track(List(60) { i -> Leg(30, paceAt(i * 0.5 + 0.25)) }).copy(completed = true)
 
@@ -439,7 +439,7 @@ class ReportJudgementEngineTest {
     fun `결과에는 규칙 버전과 판정 시각과 첫 추천을 남긴다`() {
         val result = evaluate(RunKind.MAINTENANCE, track(minutes(*DoubleArray(10) { IN })))
 
-        assertEquals("report-1.2.0", result.ruleVersion)
+        assertEquals("report-1.3.0", result.ruleVersion)
         assertEquals(clock.now(), result.finalizedAt)
         assertEquals(ReportStarts.RUN_ID, result.runId)
         assertEquals(Recommendation(RecommendationKind.MAINTENANCE, "NOT_CHALLENGE", null, null), result.recommendation)
@@ -475,7 +475,7 @@ class ReportJudgementEngineTest {
         assertNull(report.splitPaceVariationSecPerKm)
         assertEquals(GapSource.DEVICE, report.gapSource)
         assertNotNull(report.improvement)
-        assertEquals("report-1.2.0", report.ruleVersion)
+        assertEquals("report-1.3.0", report.ruleVersion)
         assertTrue(report.validate() is com.learnrun.core.domain.common.DomainResult.Success)
     }
 
