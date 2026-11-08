@@ -209,9 +209,11 @@ data class SevenDayRunRow(
     val splits: List<RunSplitEntity>,
 )
 
-/** 성장세는 경로·센서 표본을 읽지 않고 저장된 목표 거리 실측값만 추가로 읽는다. */
+/** 성장세는 경로·센서 표본을 읽지 않고 저장된 목표 거리 실측값과 고정 시간 안 거리(1.6.0)만 추가로 읽는다. */
 data class GrowthRunRow(
     @Embedded val run: RunEntity,
     @Relation(parentColumn = "id", entityColumn = "run_id")
     val targetDistanceMeasurement: com.learnrun.core.data.db.entity.run.RunTargetDistanceMeasurementEntity?,
+    @Relation(parentColumn = "id", entityColumn = "run_id")
+    val fixedTimeDistanceMeasurement: com.learnrun.core.data.db.entity.run.RunFixedTimeDistanceMeasurementEntity? = null,
 )
