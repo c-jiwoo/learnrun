@@ -61,6 +61,10 @@ abstract class ReportDataModule {
 @InstallIn(SingletonComponent::class)
 object UploadHoldModule {
     @Provides
+    fun reportStageFinalizer(applier: com.learnrun.core.data.stage.JudgementApplier): com.learnrun.core.domain.report.ReportStageFinalizer =
+        com.learnrun.core.domain.report.ReportStageFinalizer { applier.finalizeRun(it) }
+
+    @Provides
     fun releaseStaleUploadHolds(holds: UploadHoldRepository): ReleaseStaleUploadHolds = ReleaseStaleUploadHolds(holds)
 
     @Provides
