@@ -162,6 +162,7 @@ class FinalizeRunResultUseCaseTest {
                 startedAt = ReportGoldenSamples.RUN_START,
                 start = if (extend) ReportStarts.start(RunKind.MAINTENANCE, Axis.DURATION).copy(
                     journeyId = ReportStarts.LADDER_ID,
+                    stageRuleVersion = "stage-2.0.0",
                     journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.EXTEND,
                 ) else ReportStarts.start(RunKind.MAINTENANCE),
                 phonePosition = if (mode == RunMode.PHONE) PhonePosition.ARMBAND else null,
