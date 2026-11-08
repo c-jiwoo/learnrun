@@ -44,6 +44,34 @@ class RecommendationPolicyTest {
     ): Recommendation = RecommendationPolicy.recommend(RecommendationInput(kind, ratio, fatigue, rpe, checkInFatigue), rules)
 
     @Test
+    fun `상위 수준 안내는 기록 유지에도 나오고 피로와 높은 체감 강도는 안내를 없앤다`() {
+        val guide = com.learnrun.core.domain.stage.ResultLevelGuide(
+            com.learnrun.core.domain.stage.ResultLevelKind.CAN_CLEAR_HIGHER, 7,
+            com.learnrun.core.domain.stage.ResultLevelBasis(distanceMeters = 4700.0),
+        )
+        val input = RecommendationInput(RunKind.MAINTENANCE, 0.8, false, null, null, guide)
+        val next = RecommendationPolicy.recommend(input)
+        assertEquals(RecommendationKind.CHALLENGE, next.kind)
+        assertNull(next.reason)
+        assertEquals(7, next.levelGuidance!!.stageNumber)
+        for (suppressed in listOf(input.copy(hasFatigueOrOverload = true), input.copy(perceivedExertion = 5), input.copy(checkInFatigue = 4))) {
+            val result = RecommendationPolicy.recommend(suppressed)
+            assertEquals(RecommendationKind.MAINTENANCE, result.kind)
+            assertNull(result.levelGuidance)
+        }
+    }
+
+    @Test
+    fun `다시 도전 안내는 실패한 기록 도전에만 나오고 NONE은 기존 추천을 따른다`() {
+        val retry = com.learnrun.core.domain.stage.ResultLevelGuide(com.learnrun.core.domain.stage.ResultLevelKind.TRY_AGAIN, null, null)
+        val challenge = RecommendationPolicy.recommend(RecommendationInput(RunKind.CHALLENGE, 0.8, false, null, null, retry))
+        assertEquals(com.learnrun.core.domain.model.run.LevelGuidanceKind.TRY_AGAIN, challenge.levelGuidance!!.kind)
+        assertNull(challenge.levelGuidance!!.stageNumber)
+        assertNull(RecommendationPolicy.recommend(RecommendationInput(RunKind.MAINTENANCE, 0.8, false, null, null, retry)).levelGuidance)
+        assertEquals(RecommendationKind.MAINTENANCE, recommend(RunKind.MAINTENANCE, 0.8).kind)
+    }
+
+    @Test
     fun `기록 도전에서 비율 0_95 이상이고 억제 조건이 없을 때만 기록 도전을 추천한다`() {
         assertEquals(Recommendation(RecommendationKind.CHALLENGE, null, null, null), recommend(ratio = 0.95))
         assertEquals(RecommendationKind.CHALLENGE, recommend(ratio = 1.0, rpe = 3, checkInFatigue = 3).kind)
