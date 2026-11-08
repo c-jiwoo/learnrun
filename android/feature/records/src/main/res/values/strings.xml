@@ -112,4 +112,22 @@
     <string name="record_fixed_duration_not_reached">%1$s 안 거리 · 고정 시간 미달</string>
     <string name="record_hold_distance">가장 긴 연속 구간 %1$s</string>
     <string name="record_value_missing">정보 없음</string>
+    <!-- 성장세 스테이지 규칙 개편(2026-11-06): 축 이름과 여정 전환 이력(FR-012·FR-014) -->
+    <string name="growth_axis_duration">시간 고정</string>
+    <string name="growth_axis_distance_fixed">거리 고정</string>
+    <string name="growth_axis_previous_distance">이전 축 · 달리는 거리</string>
+    <string name="growth_axis_weight">체중</string>
+    <string name="growth_point_stage">당시 현재 %1$s · 선택 %2$s</string>
+    <string name="growth_point_challenge_stage">도전 대상 %1$s</string>
+    <string name="growth_stage_unknown">스테이지 정보 없음</string>
+    <string name="growth_transition_title">여정 전환 이력</string>
+    <string name="growth_transition_kept">전환 전 기록도 그대로 남아 있어요</string>
+    <string name="growth_transition_empty">여정 전환 이력이 없어요</string>
+    <string name="growth_transition_stages">%1$s → %2$s</string>
+    <string name="growth_transition_legacy_start">시작 스테이지 %1$d</string>
+    <string name="growth_transition_reason_week">%1$s · 적용 주 %2$s</string>
+    <string name="growth_transition_reason_next_journey">다음 여정</string>
+    <string name="growth_transition_reason_reassessment">재측정</string>
+    <string name="growth_transition_reason_goal_change">목표 변경</string>
+    <string name="growth_transition_axis_goal">%1$s · %2$s</string>
 </resources>

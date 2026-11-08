@@ -43,7 +43,9 @@ import com.learnrun.core.domain.records.GrowthView
 import com.learnrun.core.domain.records.SeriesKey
 import com.learnrun.feature.records.distanceText
 import com.learnrun.feature.records.durationText
+import com.learnrun.feature.records.R
 import com.learnrun.feature.records.goalText
+import com.learnrun.feature.records.journeyStageText
 import com.learnrun.feature.records.judgementTextRes
 import com.learnrun.feature.records.list.RecordsMessage
 import com.learnrun.feature.records.promotionTextRes
@@ -143,19 +145,29 @@ fun GrowthScreen(
                 ) {
                     RecordsMessage("실측 완주 기록이 없어요")
                 }
-                LadderHistoryList(view.ladderHistory)
+                LadderHistoryList(view.ladderHistory, view.journeyKinds)
             }
         }
     }
 }
 
+/** 성장세 축 이름. `RECORD`는 거리 고정, `DISTANCE`는 새 스테이지 규칙 전 달리는 거리(이전 축)다. */
+@Composable
 internal fun axisLabel(axis: Axis): String =
-    when (axis) {
-        Axis.DURATION -> "이어 달리는 시간"
-        Axis.DISTANCE -> "달리는 거리"
-        Axis.RECORD -> "기록 줄이기"
-        Axis.WEIGHT -> "체중"
-    }
+    stringResource(
+        when (axis) {
+            Axis.DURATION -> R.string.growth_axis_duration
+            Axis.DISTANCE -> R.string.growth_axis_previous_distance
+            Axis.RECORD -> R.string.growth_axis_distance_fixed
+            Axis.WEIGHT -> R.string.growth_axis_weight
+        },
+    )
+
+@Composable
+private fun stageText(
+    point: GrowthPoint,
+    stage: Int?,
+): String = stage?.let { journeyStageText(point.journeyKind, it) } ?: stringResource(R.string.growth_stage_unknown)
 
 private fun seriesLabel(series: GrowthSeries): String =
     when (series.key.metric) {
@@ -170,6 +182,10 @@ private fun seriesLabel(series: GrowthSeries): String =
 
         GrowthMetric.CHALLENGE_MOVING -> {
             "도전 이동 시간"
+        }
+
+        GrowthMetric.FIXED_TIME_DISTANCE -> {
+            "고정 시간 안 거리"
         }
 
         GrowthMetric.DISTANCE -> {
@@ -301,8 +317,14 @@ private fun GrowthSeriesCard(series: GrowthSeries) {
 private fun PointDetails(point: GrowthPoint) {
     RecordsMessage(savedStartText(point))
     RecordsMessage("저장된 값 · ${valueText(point)}")
-    RecordsMessage("당시 현재 스테이지 ${point.stageNumbers?.current ?: "정보 없음"} · 선택 스테이지 ${point.stageNumbers?.selected ?: "정보 없음"}")
-    RecordsMessage("도전 대상 스테이지 ${point.stageNumbers?.challenge ?: "정보 없음"}")
+    RecordsMessage(
+        stringResource(
+            R.string.growth_point_stage,
+            stageText(point, point.stageNumbers?.current),
+            stageText(point, point.stageNumbers?.selected),
+        ),
+    )
+    RecordsMessage(stringResource(R.string.growth_point_challenge_stage, stageText(point, point.stageNumbers?.challenge)))
     RecordsMessage("당시 목표 ${goalText(point.goal)}")
     RecordsMessage("도전 목표 ${goalText(point.challengeGoal)}")
     val judgement = judgementTextRes(point.judgementState)?.let { stringResource(it) }

@@ -139,7 +139,9 @@ class GrowthScreenTest {
         chart(GrowthMetric.CHALLENGE_MOVING, points = 1, segments = 0)
         compose.onNodeWithText("도전 기록이 없어요").assertDoesNotExist()
         val history = source.ladderReplacements.single()
-        visible("적용 주 ${history.appliedWeek} · 시작 스테이지 ${history.newStartStageNumber}")
+        // 1.6.0 전 이력은 저장된 시작 번호를 여정 종류 없이 그대로 보인다.
+        visible("시작 스테이지 ${history.newStartStageNumber}")
+        compose.onNodeWithText("· 적용 주 ${history.appliedWeek}", substring = true).performScrollTo().assertIsDisplayed()
         compose.onAllNodesWithText("두 배", substring = true).assertCountEquals(0)
         compose.onAllNodesWithText("쉬지 않고 달린 시간", substring = true).assertCountEquals(0)
         compose.onAllNodesWithText("실력 측정", substring = true).assertCountEquals(0)
@@ -364,8 +366,13 @@ class GrowthScreenTest {
         compose.onNodeWithTag("growth_point_${oldRun.id}_${GrowthMetric.CHALLENGE_MOVING}").performScrollTo().performClick()
         visible("통과 · 승급 안 함")
         visible("당시 목표 ${goalText(oldRun.goalSnapshot.goal)}")
+        // 이 시나리오의 이력은 여정 전환이라 새 여정 종류와 스테이지 1로 보이고 번호를 이어 붙이지 않는다.
         val history = bundle.ladderReplacements.single()
-        visible("적용 주 ${history.appliedWeek} · 시작 스테이지 ${history.newStartStageNumber}")
+        val newKind = checkNotNull(history.newJourneyKind)
+        val kindText = mapOf(JourneyKind.EXTEND to "늘리기", JourneyKind.REDUCE to "줄이기", JourneyKind.HOLD to "버티기").getValue(newKind)
+        compose.onNodeWithText("→ $kindText 여정 스테이지 1", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("· 적용 주 ${history.appliedWeek}", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("시작 스테이지", substring = true).assertDoesNotExist()
     }
 
     @Test
