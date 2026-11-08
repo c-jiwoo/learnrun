@@ -98,6 +98,12 @@ class JudgementApplier(
             }.also { installed = it }
     }
 
+    /** 009 종료 처리에서 승급을 반영한 뒤 수준 안내를 계산할 때 쓴다. 최종 판정은 저장소가 한 번만 적용한다. */
+    suspend fun finalizeRun(runId: com.learnrun.core.domain.model.RunId) {
+        val opened = databases.current.value ?: return
+        process(opened, runId.toString())
+    }
+
     /** 한 페이지까지만 처리하는 내부 진입점. UI 호출 없이 테스트에서 스캔을 끝낼 수 있다. */
     internal suspend fun scanOnce(
         afterId: String? = null,

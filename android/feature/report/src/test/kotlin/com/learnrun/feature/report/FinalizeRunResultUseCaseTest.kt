@@ -114,6 +114,8 @@ class FinalizeRunResultUseCaseTest {
                 }
             },
         engine: ReportJudgementEngine = ReportJudgementEngine(clock, ReportRules.from(rules)),
+        levelGuides: com.learnrun.core.domain.report.ResultLevelGuideSource = com.learnrun.core.domain.report.ResultLevelGuideSource.None,
+        finalizeStage: Boolean = false,
     ) = FinalizeRunResultUseCase(
         runs = runs,
         watchReceipt =
@@ -134,9 +136,14 @@ class FinalizeRunResultUseCaseTest {
             StageJudgementRequest { id ->
                 calls += "judgement"
                 judgementRequests += id
+                if (finalizeStage) {
+                    val latest = stored()
+                    store.restore(latest.copy(judgement = Judgement(JudgementStatus.NOT_APPLICABLE, clock.now(), false, true)))
+                }
             },
         storedGap = StoredGapSource { DomainResult.Success(storedGapSource) },
         rules = rules,
+        levelGuides = levelGuides,
     )
 
     private suspend fun saveRun(
@@ -186,6 +193,33 @@ class FinalizeRunResultUseCaseTest {
         )
 
     private suspend fun stored(): RunRecord = store.observe(runId).first()!!
+
+    @Test
+    fun `화면을 열지 않아도 판정 뒤 수준 안내와 근거를 저장한다`() = runTest {
+        saveRun()
+        val source = com.learnrun.core.domain.report.ResultLevelGuideSource { _, paceMet ->
+            calls += "level"
+            assertTrue(paceMet)
+            com.learnrun.core.domain.stage.ResultLevelGuide(com.learnrun.core.domain.stage.ResultLevelKind.CAN_CLEAR_HIGHER, 7,
+                com.learnrun.core.domain.stage.ResultLevelBasis(distanceMeters = 4700.0))
+        }
+        useCase(levelGuides = source, finalizeStage = true)(runId)
+        assertTrue(calls.indexOf("judgement") < calls.indexOf("level"))
+        assertEquals(7, stored().report!!.recommendation!!.levelGuidance!!.stageNumber)
+        assertEquals(4700.0, writes.last().second.levelBasis!!.value)
+        assertEquals(2, writes.size)
+        assertEquals(FinalizeOutcome.AlreadyFinalized, useCase(levelGuides = source)(runId))
+        assertEquals(1, calls.count { it == "level" })
+    }
+
+    @Test
+    fun `판정이 PENDING이면 수준 안내를 계산하지 않는다`() = runTest {
+        saveRun()
+        var requested = false
+        useCase(levelGuides = com.learnrun.core.domain.report.ResultLevelGuideSource { _, _ -> requested = true; null })(runId)
+        assertEquals(false, requested)
+        assertNull(stored().report!!.recommendation!!.levelGuidance)
+    }
 
     @Test
     fun `워치 수신 뒤 고정 시간 안 거리를 한 번 저장하고 재열람은 저장값만 읽는다`() = runTest {

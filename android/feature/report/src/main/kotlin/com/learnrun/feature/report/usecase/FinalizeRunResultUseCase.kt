@@ -17,6 +17,10 @@ import com.learnrun.core.domain.report.FinalReportWriter
 import com.learnrun.core.domain.report.ReportRecordMapper
 import com.learnrun.core.domain.report.ReportResult
 import com.learnrun.core.domain.report.ReportRuleSet
+import com.learnrun.core.domain.report.ResultLevelGuideSource
+import com.learnrun.core.domain.report.LevelBasis
+import com.learnrun.core.domain.report.LevelBasisKind
+import com.learnrun.core.domain.report.paceCriteriaMet
 import com.learnrun.core.domain.report.ReportRules
 import com.learnrun.core.domain.report.StoredGapSource
 import com.learnrun.core.domain.report.elevation.ElevationRepository
@@ -71,6 +75,7 @@ class FinalizeRunResultUseCase
         private val stageJudgement: StageJudgementRequest,
         private val storedGap: StoredGapSource,
         private val rules: ReportRuleSet,
+        private val levelGuides: ResultLevelGuideSource = ResultLevelGuideSource.None,
     ) {
         suspend operator fun invoke(runId: RunId): FinalizeOutcome {
             val run = runs.observe(runId).first() ?: return failed(ValidationCodes.REQUIRED, "runId")
@@ -119,7 +124,31 @@ class FinalizeRunResultUseCase
 
             // 6. 004 판정
             stageJudgement.request(runId)
-            return FinalizeOutcome.Finalized(result)
+            // 7. 승급이 반영된 새 현재 단계로 004 수준 안내를 받아 report에 보충한다.
+            val judged = runs.observe(runId).first() ?: return FinalizeOutcome.Finalized(result)
+            if (judged.judgement.status == com.learnrun.core.domain.model.run.JudgementStatus.PENDING) return FinalizeOutcome.Finalized(result)
+            val reportRules = ReportRules.from(rules)
+            val guide = levelGuides.evaluate(judged, judged.paceCriteriaMet(reportRules)) ?: return FinalizeOutcome.Finalized(result)
+            val recommendation = com.learnrun.core.domain.report.coaching.RecommendationPolicy.recommend(
+                com.learnrun.core.domain.report.coaching.RecommendationInput(
+                    judged.kind, result.inRangeTimeRatio,
+                    com.learnrun.core.domain.report.coaching.RecommendationPolicy.hasFatigueOrOverload(judged.tracking.fatigueSignals),
+                    judged.report?.perceivedExertion, judged.checkIn?.fatigue, guide,
+                ), reportRules,
+            )
+            val basis = guide.basis?.let { basis ->
+                val kind = when {
+                    judged.start.journeyKind == com.learnrun.core.domain.model.stage.JourneyKind.EXTEND -> LevelBasisKind.FIXED_TIME_DISTANCE
+                    judged.start.journeyKind == com.learnrun.core.domain.model.stage.JourneyKind.REDUCE || judged.start.axis == com.learnrun.core.domain.model.Axis.RECORD -> LevelBasisKind.TARGET_DISTANCE_TIME
+                    judged.start.axis == com.learnrun.core.domain.model.Axis.DURATION -> LevelBasisKind.CONTINUOUS_TIME
+                    else -> LevelBasisKind.CONTINUOUS_DISTANCE
+                }
+                (basis.distanceMeters ?: basis.durationMs?.toDouble())?.let { LevelBasis(kind, it) }
+            }
+            val updated = judged.report?.copy(recommendation = recommendation) ?: return FinalizeOutcome.Finalized(result)
+            val supplemented = writer.write(runId, com.learnrun.core.domain.port.ReportResult(updated), ReportRecordMapper.toDetail(result).copy(levelBasis = basis))
+            if (supplemented is DomainResult.Failure) return FinalizeOutcome.Failed(supplemented.error)
+            return FinalizeOutcome.Finalized(result.copy(recommendation = recommendation))
         }
 
         // 표본이 없거나 조회 실패·시간 초과면 null이다. 값이 모두 null인 응답은 저장소가 Unavailable로 돌려준다.
