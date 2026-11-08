@@ -121,9 +121,44 @@ class GoalInputPolicyIntegrationTest extends EmbeddedPostgresSpringTest {
       // RECORD 거리 누락은 범위 정책보다 001의 필드 간 검증이 먼저 400으로 막는다.
       if (testCase.get("axis").asText().equals("RECORD")
           && !testCase.get("input").hasNonNull("distanceMeters")) continue;
+      // 선택 최종 목표만 있고 고정값이 없는 goal은 001 구조 검증이 먼저 400으로 막는다.
+      if (missingFixedValue(testCase)) continue;
       cases.add(Arguments.of(Named.of(testCase.get("name").asText(), testCase)));
     }
     return cases.stream();
+  }
+
+  @Test
+  @DisplayName("고정값 없이 최종 목표만 보낸 goal은 001 구조 검증에서 거절하고 저장하지 않는다")
+  @SneakyThrows
+  void missingFixedValuesAreStructuralValidation() {
+    JsonNode root =
+        new ObjectMapper()
+            .readTree(Path.of("..", "shared", "onboarding", "goal-input-cases.json").toFile());
+    JsonNode before = profile();
+    int checked = 0;
+    for (JsonNode testCase : root.get("cases")) {
+      if (!missingFixedValue(testCase)) continue;
+      ObjectNode fields = objectMapper.createObjectNode();
+      fields.set("axis", testCase.get("axis"));
+      ObjectNode goal = testCase.get("input").deepCopy();
+      goal.set("axis", testCase.get("axis"));
+      fields.set("goal", goal);
+      MvcResult result = patchProfile(UUID.randomUUID(), fields);
+      assertEquals(400, result.getResponse().getStatus(), json(result).toString());
+      assertEquals(before, profile());
+      checked++;
+    }
+    assertEquals(2, checked);
+  }
+
+  private static boolean missingFixedValue(JsonNode testCase) {
+    JsonNode input = testCase.get("input");
+    return switch (testCase.get("axis").asText()) {
+      case "DURATION" -> input.hasNonNull("distanceMeters") && !input.hasNonNull("durationMs");
+      case "DISTANCE" -> input.hasNonNull("targetTimeMs") && !input.hasNonNull("distanceMeters");
+      default -> false;
+    };
   }
 
   private MvcResult patchProfile(UUID mutationId, ObjectNode fields) {

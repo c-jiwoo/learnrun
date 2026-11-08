@@ -59,6 +59,26 @@ class GoalInputParityTest {
     assertTrue(unused.isEmpty(), "표본에서 쓰이지 않는 코드: " + unused);
   }
 
+  @Test
+  @DisplayName("공용 표는 시간·거리 선택 목표 필드의 거절과 허용을 모두 포함한다")
+  void optionalGoalFieldsHaveValidAndInvalidCases() {
+    for (String axis : java.util.List.of("DURATION", "DISTANCE")) {
+      String field = axis.equals("DURATION") ? "distanceMeters" : "targetTimeMs";
+      boolean valid = false;
+      boolean invalid = false;
+      for (JsonNode testCase : casesRoot().get("cases")) {
+        if (!testCase.get("axis").asText().equals(axis) || !testCase.get("input").hasNonNull(field))
+          continue;
+        if (testCase.get("expected").isEmpty()) valid = true;
+        for (JsonNode violation : testCase.get("expected")) {
+          if (violation.get("code").asText().equals("TARGET_TIME_OUT_OF_RANGE")
+              && violation.get("field").asText().equals("goal." + field)) invalid = true;
+        }
+      }
+      assertTrue(valid && invalid, axis + " 선택 목표의 허용·거절 표본이 필요하다");
+    }
+  }
+
   private static Set<String> sharedCodes() {
     Set<String> codes = new TreeSet<>();
     casesRoot().get("codes").forEach(it -> codes.add(it.asText()));
