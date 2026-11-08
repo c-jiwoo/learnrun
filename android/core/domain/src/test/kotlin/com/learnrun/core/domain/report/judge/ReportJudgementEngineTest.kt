@@ -161,6 +161,23 @@ class ReportJudgementEngineTest {
         }
     }
 
+    @Test
+    fun `줄이기는 기록 유지와 도전 모두 challengeGoal 대신 해당 러닝 목표 기록을 쓴다`() {
+        for (axis in listOf(Axis.DISTANCE, Axis.RECORD)) {
+            for (kind in listOf(RunKind.MAINTENANCE, RunKind.CHALLENGE)) {
+                val start = ReportStarts.start(kind, axis, targetDistanceMeters = 1000.0).copy(
+                    journeyKind = if (axis == Axis.RECORD) null else com.learnrun.core.domain.model.stage.JourneyKind.REDUCE,
+                    challengeGoal = com.learnrun.core.domain.model.Goal(axis, distanceMeters = 1000.0, targetTimeMs = 100_000),
+                )
+                val tracking = track(listOf(Leg(600, 390.0))).copy(completed = true)
+                fun result(limit: Long) = engine.evaluate(start, TrackingResult(tracking), null, null,
+                    kind = kind, goal = com.learnrun.core.domain.model.Goal(axis, distanceMeters = 1000.0, targetTimeMs = limit))
+                assertEquals(true, result(400_000).passed)
+                assertEquals(false, result(380_000).passed)
+            }
+        }
+    }
+
     // 일반 판정
 
     @Test
