@@ -44,6 +44,26 @@ class ReportConsistencyValidatorTest extends EmbeddedPostgresIntegrationTest {
   private final RunStart challenge = RunSamples.legacyRecordStart(RunKind.CHALLENGE);
 
   @Test
+  @DisplayName("줄이기 기록 유지와 도전 모두 러닝 목표 기록을 사용한다")
+  void reduceUsesSnapshotGoalForBothKinds() {
+    for (RunKind kind : List.of(RunKind.CHALLENGE, RunKind.MAINTENANCE)) {
+      RunStart start = RunSamples.journeyStart(kind, com.learnrun.stage.JourneyKind.REDUCE,
+          com.learnrun.shared.model.Axis.DISTANCE, UUID.randomUUID(), RunSamples.LADDER_ID);
+      Report base = report(0.8, true).withRuleVersion("report-1.3.0");
+      // goalSnapshot 30분, challengeGoal 29분10초. 실측 29분50초는 해당 러닝 목표 안이다.
+      assertDoesNotThrow(() -> validator.check(start, base));
+      assertInconsistent(() -> validator.check(start, base.withTargetDistanceMeasurement(measurement(1_810_000))));
+      assertInconsistent(() -> validator.check(start, base.withTargetDistanceMeasurement(null)));
+    }
+    RunStart legacy = RunSamples.legacyRecordStart(RunKind.MAINTENANCE);
+    assertInconsistent(() -> validator.check(legacy,
+        report(0.8, true).withRuleVersion("report-1.3.0").withTargetDistanceMeasurement(null)));
+    // 이전 규칙으로 저장된 기록 유지는 새 조건을 덧씌우지 않는다.
+    assertDoesNotThrow(() -> validator.check(legacy,
+        report(0.8, true).withRuleVersion("report-1.2.0").withTargetDistanceMeasurement(null)));
+  }
+
+  @Test
   @DisplayName("늘리기 통과는 목표 시간 안 실측 거리가 목표 거리 이상이어야 한다")
   void extendNeedsFixedTimeDistance() {
     RunStart start = RunSamples.journeyStart(RunKind.CHALLENGE, com.learnrun.stage.JourneyKind.EXTEND,
