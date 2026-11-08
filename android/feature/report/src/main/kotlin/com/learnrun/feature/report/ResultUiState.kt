@@ -213,6 +213,7 @@ data class RecommendationLine(
     val kind: RecommendationKind,
     val phraseKey: String,
     val acknowledged: Boolean,
+    val levelGuidance: com.learnrun.core.domain.model.run.LevelGuidance? = null,
 )
 
 /** 짧은 기록 질문에 답한 결과. 프로세스가 다시 만들어져도 묻지 않게 저장한다. */
@@ -499,7 +500,7 @@ object ResultUiStateFactory {
     private fun recommendation(record: RunRecord): RecommendationLine? {
         val saved = record.report?.recommendation ?: return null
         val phraseKey = ReportPhrases.recommendationKey(saved.kind) ?: return null
-        return RecommendationLine(kind = saved.kind, phraseKey = phraseKey, acknowledged = saved.userChoice != null)
+        return RecommendationLine(kind = saved.kind, phraseKey = phraseKey, acknowledged = saved.userChoice != null, levelGuidance = saved.levelGuidance)
     }
 
     private fun floorPercent(ratio: Double): Int = floor(ratio * PERCENT + EPSILON).toInt()

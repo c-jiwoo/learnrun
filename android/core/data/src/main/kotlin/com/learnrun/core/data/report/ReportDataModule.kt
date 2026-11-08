@@ -7,6 +7,7 @@ import com.learnrun.core.domain.report.PendingReportFinalizer
 import com.learnrun.core.domain.report.PerceivedExertionWriter
 import com.learnrun.core.domain.report.ReleaseStaleUploadHolds
 import com.learnrun.core.domain.report.ReportDetailRepository
+import com.learnrun.core.domain.report.ResultLevelGuideSource
 import com.learnrun.core.domain.report.ReportUpdateWriter
 import com.learnrun.core.domain.report.StoredGapSource
 import com.learnrun.core.domain.report.UploadHoldRepository
@@ -47,6 +48,9 @@ abstract class ReportDataModule {
 
     @Binds
     abstract fun reportUpdateWriter(impl: ReportUpdateWriterImpl): ReportUpdateWriter
+
+    @Binds
+    abstract fun resultLevelGuideSource(impl: ResultLevelGuideSourceImpl): ResultLevelGuideSource
 
     @Binds
     abstract fun storedGapSource(impl: StoredGapSourceImpl): StoredGapSource

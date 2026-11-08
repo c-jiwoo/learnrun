@@ -23,6 +23,7 @@ object RecommendationUpdates {
     fun recalculated(
         record: RunRecord,
         rules: ReportRules,
+        levelGuide: com.learnrun.core.domain.stage.ResultLevelGuide? = null,
     ): Report? {
         val report = record.report ?: return null
         val current = report.recommendation ?: return null
@@ -35,11 +36,12 @@ object RecommendationUpdates {
                     hasFatigueOrOverload = RecommendationPolicy.hasFatigueOrOverload(record.tracking.fatigueSignals),
                     perceivedExertion = report.perceivedExertion,
                     checkInFatigue = record.checkIn?.fatigue,
+                    levelGuide = levelGuide,
                 ),
                 rules,
             )
-        if (next.kind == current.kind && next.reason == current.reason) return null
-        val updated = if (next.kind == current.kind) current.copy(reason = next.reason) else next
+        if (next.kind == current.kind && next.reason == current.reason && next.levelGuidance == current.levelGuidance) return null
+        val updated = if (next.kind == current.kind) current.copy(reason = next.reason, levelGuidance = next.levelGuidance) else next
         return report.copy(recommendation = updated)
     }
 
@@ -50,7 +52,7 @@ object RecommendationUpdates {
     ): Report? {
         val report = record.report ?: return null
         val current = report.recommendation ?: return null
-        if (current.kind == RecommendationKind.NONE || current.userChoice != null) return null
+        if (current.kind == RecommendationKind.NONE || current.userChoice != null || current.levelGuidance != null) return null
         return report.copy(recommendation = current.copy(userChoice = ACKNOWLEDGED, chosenAt = at))
     }
 }

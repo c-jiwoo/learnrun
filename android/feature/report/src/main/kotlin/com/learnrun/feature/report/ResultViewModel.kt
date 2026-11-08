@@ -12,6 +12,8 @@ import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.report.DiscardOutcome
+import com.learnrun.core.domain.report.paceCriteriaMet
+import com.learnrun.core.domain.report.ResultLevelGuideSource
 import com.learnrun.core.domain.report.ReportDetail
 import com.learnrun.core.domain.report.ReportDetailRepository
 import com.learnrun.core.domain.report.ReportRuleSet
@@ -100,6 +102,7 @@ class ResultViewModel
         private val updatePerceivedExertion: UpdatePerceivedExertionUseCase,
         private val reportUpdates: ReportUpdateWriter,
         private val cardMaker: RecordCardMaker,
+        private val levelGuides: ResultLevelGuideSource = ResultLevelGuideSource.None,
     ) : ViewModel() {
         private val runId: RunId? =
             savedStateHandle.get<String>(ReportRoutes.RUN_ID)?.let { Id.parse(it, ReportRoutes.RUN_ID).getOrNull() }
@@ -324,7 +327,7 @@ class ResultViewModel
                     if (detail == null || detail.recommendationClosedAt != null) {
                         null
                     } else {
-                        RecommendationUpdates.recalculated(record, reportRules)
+                        RecommendationUpdates.recalculated(record, reportRules, levelGuides.evaluate(record, record.paceCriteriaMet(reportRules)))
                     }
                 }
             if (result is DomainResult.Failure) Log.w(TAG, "recommendation recalculation failed: ${result.error}")

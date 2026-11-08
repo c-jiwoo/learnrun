@@ -775,8 +775,8 @@ private fun RecommendationBlock(
         label = stringResource(R.string.report_coach_recommendation),
         tone = CoachTone.BLUE,
     ) {
-        SectionBody(ReportPhrases.text(line.phraseKey))
-        if (!line.acknowledged) {
+        SectionBody(line.levelGuidance?.let(ReportPhrases::levelText) ?: ReportPhrases.text(line.phraseKey))
+        if (!line.acknowledged && line.levelGuidance == null) {
             LearnRunKeycapButton(
                 text = stringResource(R.string.report_recommendation_acknowledge),
                 onClick = onAcknowledge,
