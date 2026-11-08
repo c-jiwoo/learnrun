@@ -55,6 +55,9 @@ public class TrainingRecordMapper {
             start.kind(),
             "axis",
             start.axis(),
+            // 1.6.0 여정 종류만 담는다. 원본 journeyId는 원본 사다리 식별자처럼 담지 않는다.
+            "journeyKind",
+            start.journeyKind(),
             "currentStage",
             start.currentStageNumber(),
             "selectedStage",
@@ -133,7 +136,11 @@ public class TrainingRecordMapper {
             "cadence",
             cadence,
             "heartRate",
-            heartRate);
+            heartRate,
+            "fixedTimeDistance",
+            fixedTimeDistance(report),
+            "maxContinuousDistanceMeters",
+            tracking == null ? null : tracking.maxContinuousDistanceMeters());
     ObjectNode signals =
         object(
             "fatigue",
@@ -189,7 +196,19 @@ public class TrainingRecordMapper {
         signals,
         recommendation == null
             ? mapper.nullNode()
-            : object("kind", recommendation.kind(), "userChoice", recommendation.userChoice()),
+            : object(
+                "kind",
+                recommendation.kind(),
+                "userChoice",
+                recommendation.userChoice(),
+                "levelGuidance",
+                recommendation.levelGuidance() == null
+                    ? null
+                    : object(
+                        "kind",
+                        recommendation.levelGuidance().kind(),
+                        "stageNumber",
+                        recommendation.levelGuidance().stageNumber())),
         object(
             "weather",
             tracking == null || tracking.weather() == null
@@ -203,6 +222,18 @@ public class TrainingRecordMapper {
                                 "windDirectionDegrees",
                                 w.windDirectionDegrees()))
                     .toList()));
+  }
+
+  /** 늘리기 여정의 고정 시간 안 거리. 원본 러닝 시각인 reachedAt·calculatedAt은 옮기지 않는다. */
+  private ObjectNode fixedTimeDistance(Report report) {
+    var measurement = report == null ? null : report.fixedTimeDistanceMeasurement();
+    return measurement == null
+        ? null
+        : object(
+            "fixedDurationMs",
+            measurement.fixedDurationMs(),
+            "distanceMeters",
+            measurement.distanceMeters());
   }
 
   private ObjectNode fatigue(FatigueSignal signal) {
