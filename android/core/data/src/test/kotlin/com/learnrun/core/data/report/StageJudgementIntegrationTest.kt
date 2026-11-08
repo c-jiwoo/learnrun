@@ -127,7 +127,7 @@ class StageJudgementIntegrationTest {
                 assertTrue(measured.distanceMeters >= requireNotNull(run.goalSnapshot.goal!!.distanceMeters))
                 assertEquals(measured.distanceMeters, requireNotNull(guide).basis!!.distanceMeters!!, 0.001)
             }
-            guide?.levelStageNumber?.let { assertTrue(it > stageNumber()) }
+            guide?.levelStageNumber?.let { assertTrue(it > requireNotNull(stageNumber())) }
             // 확정 뒤 같은 기록에 두 번째 쓰기가 없는지는 표식 run이 확정될 때까지 기다린 뒤 본다.
             marker()
             assertEquals(1, judgementWrites(run.id))
