@@ -185,6 +185,29 @@ class ReportJudgementEngineTest {
     }
 
     @Test
+    fun `거리 고정이 아닌 DISTANCE 축 기록에는 목표 거리 기록을 만들지 않는다`() {
+        // 버티기 여정과 1.6.0 전 거리 축 기록은 같은 DISTANCE 축이어도 FR-034 대상이 아니다.
+        for (journeyKind in listOf(com.learnrun.core.domain.model.stage.JourneyKind.HOLD, null)) {
+            val start =
+                ReportStarts.start(RunKind.MAINTENANCE, Axis.DISTANCE, targetDistanceMeters = 1000.0).copy(
+                    journeyKind = journeyKind,
+                )
+            val result =
+                engine.evaluate(
+                    start,
+                    TrackingResult(track(listOf(Leg(600, 390.0))).copy(completed = true)),
+                    null,
+                    null,
+                    kind = RunKind.MAINTENANCE,
+                    goal =
+                        com.learnrun.core.domain.model
+                            .Goal(Axis.DISTANCE, distanceMeters = 1000.0),
+                )
+            assertNull(result.targetDistanceMeasurement, "journeyKind=$journeyKind")
+        }
+    }
+
+    @Test
     fun `줄이기는 기록 유지와 도전 모두 challengeGoal 대신 해당 러닝 목표 기록을 쓴다`() {
         for (axis in listOf(Axis.DISTANCE, Axis.RECORD)) {
             for (kind in listOf(RunKind.MAINTENANCE, RunKind.CHALLENGE)) {

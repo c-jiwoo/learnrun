@@ -119,7 +119,7 @@ class ReportJudgementEngine(
         val now = clock.now()
         val gap = finalGap ?: FinalGapResolver.resolve(t, elevation, trackingConfig)
         val variation = SplitPaceVariation(rules.splitPaceVariationRules()).evaluate(gap.gapSplits, t.splits)
-        val measurement = measureTargetDistance(start, t, startedAt, now, rules)
+        val measurement = measureTargetDistance(kind, start, t, startedAt, now, rules)
         val fixedMeasurement =
             if (kind != RunKind.ASSESSMENT && start.journeyKind == JourneyKind.EXTEND) {
                 goal?.durationMs?.let { duration ->
@@ -221,13 +221,22 @@ class ReportJudgementEngine(
     }
 
     private fun measureTargetDistance(
+        kind: RunKind,
         start: RunStartSnapshot,
         tracking: Tracking,
         startedAt: Instant,
         now: Instant,
         rules: ReportRules,
     ): TargetDistanceMeasurement? {
-        if (start.axis != Axis.RECORD && start.axis != Axis.DISTANCE) return null
+        // FR-034: 거리 고정 축만 계산한다. 줄이기 여정, 거리 고정 측정, 1.6.0 전 기록 줄이기(RECORD)다.
+        // 같은 DISTANCE 축이라도 버티기 여정이나 1.6.0 전 거리 축 기록에는 만들지 않는다.
+        val distanceFixed =
+            when {
+                kind == RunKind.ASSESSMENT -> start.axis == Axis.DISTANCE || start.axis == Axis.RECORD
+                start.journeyKind != null -> start.journeyKind == JourneyKind.REDUCE
+                else -> start.axis == Axis.RECORD
+            }
+        if (!distanceFixed) return null
         val target = start.targetDistanceMeters ?: return null
         // 006이 저장한 거리를 기준으로 목표를 채웠는지 본다(클래스 주석).
         if (tracking.distanceMeters + DISTANCE_TOLERANCE_METERS < target) return null
