@@ -23,6 +23,7 @@ import com.learnrun.feature.assessment.recommend.LadderRecommendUiState
 import com.learnrun.feature.assessment.result.AssessmentResultScreen
 import com.learnrun.feature.assessment.result.AssessmentResultTestTags
 import com.learnrun.feature.assessment.result.AssessmentResultUiState
+import com.learnrun.feature.assessment.result.ResultProblem
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -97,6 +98,23 @@ class FirstLadderFlowTest {
 
         assertEquals(listOf(3), chosen)
         assertEquals(1, next)
+    }
+
+    // 004가 지금 측정값으로 첫 여정을 풀지 못하면 다음 대신 이유와 "다시 재기"만 준다.
+    @Test
+    fun resultWithoutJourneyOffersOnlyRetryMeasurement() {
+        var retried = 0
+        val state = valid.copy(selectedExertion = 3, problem = ResultProblem.JOURNEY_UNAVAILABLE)
+        composeRule.setContent {
+            LearnRunTheme(darkTheme = false) {
+                AssessmentResultScreen(state = state, onExertionSelected = {}, onNext = {}, onRetry = { retried++ }, onRetrySave = {})
+            }
+        }
+
+        composeRule.onNodeWithText("첫 여정을 만들 수 없어요", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag(AssessmentResultTestTags.NEXT).assertDoesNotExist()
+        composeRule.onNodeWithTag(AssessmentResultTestTags.RETRY_MEASURE).performScrollTo().performClick()
+        assertEquals(1, retried)
     }
 
     // T096: 체감 강도 뒤 첫 여정 화면은 1단계 목표·이유·페이스와 "시작" 하나만 준다. "조금 쉽게"와 확인 화면은 없다(US2 AS2·AS8).

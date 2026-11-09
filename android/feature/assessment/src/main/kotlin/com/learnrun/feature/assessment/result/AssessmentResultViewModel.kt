@@ -22,6 +22,9 @@ enum class ResultProblem {
     // 004 사다리 규칙이 아직 없어 추천을 만들 수 없다.
     RULES_UNAVAILABLE,
     GOAL_UNAVAILABLE,
+
+    // 지금 측정값과 목표로는 첫 여정을 만들 수 없다. 다시 재게 한다.
+    JOURNEY_UNAVAILABLE,
     SAVE_FAILED,
 }
 
@@ -52,7 +55,8 @@ class AssessmentResultViewModel(
         mutableState.update {
             (it as? AssessmentResultUiState.Valid)?.copy(
                 selectedExertion = level,
-                problem = it.problem.takeIf { problem -> problem == ResultProblem.GOAL_UNAVAILABLE },
+                // 같은 측정값으로는 결과가 바뀌지 않는 문제는 체감 강도를 다시 골라도 남긴다.
+                problem = it.problem.takeIf { problem -> problem in STICKY_PROBLEMS },
             ) ?: it
         }
     }
@@ -60,7 +64,7 @@ class AssessmentResultViewModel(
     fun onNext() {
         val current = mutableState.value as? AssessmentResultUiState.Valid ?: return
         val exertion = current.selectedExertion ?: return
-        if (current.saving || current.problem == ResultProblem.GOAL_UNAVAILABLE) return
+        if (current.saving || current.problem in STICKY_PROBLEMS) return
         mutableState.value = current.copy(saving = true, problem = null)
         viewModelScope.launch {
             when (val saved = repository.saveValid(runId, exertion)) {
@@ -75,6 +79,7 @@ class AssessmentResultViewModel(
                         when (saved.error) {
                             is DomainError.Unavailable -> ResultProblem.RULES_UNAVAILABLE
                             DomainError.Validation(ValidationCodes.NOT_ALLOWED, "axis") -> ResultProblem.GOAL_UNAVAILABLE
+                            DomainError.Validation(ValidationCodes.OUT_OF_RANGE, "journeyGoal") -> ResultProblem.JOURNEY_UNAVAILABLE
                             else -> ResultProblem.SAVE_FAILED
                         }
                     mutableState.value = current.copy(saving = false, problem = problem)
@@ -131,3 +136,5 @@ class AssessmentResultViewModel(
             )
     }
 }
+
+private val STICKY_PROBLEMS = setOf(ResultProblem.GOAL_UNAVAILABLE, ResultProblem.JOURNEY_UNAVAILABLE)

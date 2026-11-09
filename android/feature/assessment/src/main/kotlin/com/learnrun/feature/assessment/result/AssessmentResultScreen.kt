@@ -52,6 +52,7 @@ import com.learnrun.core.designsystem.R as DesignR
 
 object AssessmentResultTestTags {
     const val NEXT = "assessment_result_next"
+    const val RETRY_MEASURE = "assessment_result_retry_measure"
 
     fun exertion(level: Int) = "assessment_result_exertion_$level"
 }
@@ -122,7 +123,7 @@ fun AssessmentResultScreen(
         }
 
         is AssessmentResultUiState.Valid -> {
-            ValidResult(state, onExertionSelected, onNext, modifier)
+            ValidResult(state, onExertionSelected, onNext, onRetry, modifier)
         }
 
         is AssessmentResultUiState.Invalid -> {
@@ -142,6 +143,7 @@ private fun ValidResult(
     state: AssessmentResultUiState.Valid,
     onExertionSelected: (Int) -> Unit,
     onNext: () -> Unit,
+    onRetry: () -> Unit,
     modifier: Modifier,
 ) {
     val time = LocalTimeFormatter.current
@@ -153,12 +155,21 @@ private fun ValidResult(
         background = firstRunCitySky(),
         modifier = modifier,
         bottom = {
-            LearnRunKeycapButton(
-                text = stringResource(R.string.assessment_result_next),
-                onClick = onNext,
-                enabled = state.selectedExertion != null && !state.saving && state.problem != ResultProblem.GOAL_UNAVAILABLE,
-                modifier = Modifier.testTag(AssessmentResultTestTags.NEXT),
-            )
+            if (state.problem == ResultProblem.JOURNEY_UNAVAILABLE) {
+                // 같은 측정값으로는 다시 눌러도 같은 결과라 다음 대신 다시 재기만 준다.
+                LearnRunKeycapButton(
+                    text = stringResource(R.string.assessment_invalid_retry),
+                    onClick = onRetry,
+                    modifier = Modifier.testTag(AssessmentResultTestTags.RETRY_MEASURE),
+                )
+            } else {
+                LearnRunKeycapButton(
+                    text = stringResource(R.string.assessment_result_next),
+                    onClick = onNext,
+                    enabled = state.selectedExertion != null && !state.saving && state.problem != ResultProblem.GOAL_UNAVAILABLE,
+                    modifier = Modifier.testTag(AssessmentResultTestTags.NEXT),
+                )
+            }
         },
     ) {
         Box(Modifier.fillMaxWidth().sceneGlow(colors.surface, MEASURED_GLOW)) {
@@ -258,6 +269,7 @@ private fun ValidResult(
                                 when (problem) {
                                     ResultProblem.RULES_UNAVAILABLE -> R.string.assessment_result_rules_unavailable
                                     ResultProblem.GOAL_UNAVAILABLE -> R.string.assessment_result_goal_unavailable
+                                    ResultProblem.JOURNEY_UNAVAILABLE -> R.string.assessment_result_journey_unavailable
                                     ResultProblem.SAVE_FAILED -> R.string.assessment_result_save_failed
                                 },
                             ),

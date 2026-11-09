@@ -53,6 +53,7 @@
     <string name="assessment_result_next">시작 스테이지 보기</string>
     <string name="assessment_result_save_failed">지금은 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.</string>
     <string name="assessment_result_rules_unavailable">스테이지 규칙이 준비되면 시작 강도를 고를 수 있어요.</string>
+    <string name="assessment_result_journey_unavailable">지금 측정값과 목표로는 첫 여정을 만들 수 없어요. 다시 재 주세요.</string>
     <string name="assessment_result_goal_unavailable">이 측정은 스테이지 추천에 쓸 수 없어요. 러닝 목표를 바꾼 뒤 다시 측정해 주세요.</string>
     <string name="assessment_result_missing">측정 기록을 찾지 못했어요.</string>
     <!-- 무효 측정(FR-017) -->
