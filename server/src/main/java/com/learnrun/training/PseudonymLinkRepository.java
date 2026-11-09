@@ -50,6 +50,28 @@ public class PseudonymLinkRepository {
     return sourceRef;
   }
 
+  /** 같은 가명 링크 안 같은 여정의 여정 구분 키. 없으면 무작위 UUID로 만든다. 원본 journeyId와 계산 관계가 없고 대응은 이 표에만 남는다. */
+  UUID journeyRefKey(UUID linkId, UUID journeyId, Instant now) {
+    jdbc.update(
+        """
+        INSERT INTO training_link.pseudonym_journey_links
+        (pseudonym_link_id, journey_id, journey_ref_key, created_at)
+        VALUES (?, ?, ?, ?) ON CONFLICT (pseudonym_link_id, journey_id) DO NOTHING
+        """,
+        linkId,
+        journeyId,
+        UUID.randomUUID(),
+        now.atOffset(ZoneOffset.UTC));
+    return jdbc.queryForObject(
+        """
+        SELECT journey_ref_key FROM training_link.pseudonym_journey_links
+        WHERE pseudonym_link_id = ? AND journey_id = ?
+        """,
+        UUID.class,
+        linkId,
+        journeyId);
+  }
+
   void revisions(RunEntity run) {
     jdbc.update(
         """

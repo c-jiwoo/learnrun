@@ -209,7 +209,7 @@
 
 `PseudonymRunLink`: `runId`(unique), `pseudonymLinkId`, `sourceRefKey`(unique), `runStartedAt`. 다음 기록 연결 계산에만 쓰인다.
 
-`PseudonymJourneyLink`(1.6.0): `pseudonymLinkId`, `journeyId`, `journeyRefKey`(unique), `createdAt`. (`pseudonymLinkId`, `journeyId`) unique라 같은 가명 키 안에서 같은 여정은 같은 키를 쓰고, 재동의로 가명 키가 바뀌면 새 키를 만든다. 철회·탈퇴·만료 삭제 때 `PseudonymRunLink`와 같이 지운다.
+`PseudonymJourneyLink`(1.6.0): `pseudonymLinkId`, `journeyId`, `journeyRefKey`(unique), `createdAt`. (`pseudonymLinkId`, `journeyId`) unique라 같은 가명 키 안에서 같은 여정은 같은 키를 쓰고, 재동의로 가명 키가 바뀌면 새 키를 만든다. 철회·탈퇴로 가명 링크가 지워질 때 `PseudonymRunLink`와 같이 지운다. 2년 만료로 기록만 지울 때는 `PseudonymRunLink`처럼 남겨, 같은 여정의 기록이 모두 만료된 뒤 늦게 수집된 run도 같은 키를 쓴다.
 
 `TrainingJob`: `id`, `runId`, `reason: RUN_SECTION_APPLIED / CONSENT_WITHDRAWN / ACCOUNT_DELETION / RETENTION_EXPIRED`, `enqueuedAt`, `attempts`, `lastError?`. 처리 성공 시 삭제.
 

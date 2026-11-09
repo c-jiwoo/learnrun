@@ -4,12 +4,14 @@ import androidx.paging.PagingSource
 import com.learnrun.core.data.db.mapper.toAggregate
 import com.learnrun.core.data.db.mapper.toEntity
 import com.learnrun.core.data.repository.TestAccount
+import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.SyncState
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.records.RecordVerdict
 import com.learnrun.core.domain.records.ViewOrigin
 import com.learnrun.core.fixtures.records.RecordsScenario
@@ -196,6 +198,45 @@ class RecordsListDaoTest {
             runs.keys.forEach { account.db.runDao().upsertAggregate(it.toAggregate()) }
             val items = page().map { it.toDomain() }.associateBy { it.runId }
             runs.forEach { (run, expected) -> assertEquals(run.id.toString(), expected, items.getValue(run.id).promoted) }
+        }
+
+    @Test fun `LIST_JOURNEY reads saved journey kind and stage number and keeps legacy runs without journey`() =
+        runTest {
+            val fixture = RecordsScenarios.generate(RecordsScenario.DETAIL_EQUALS)
+            account.db.seedRecords(fixture)
+            val base = fixture.foundation.runs.first { it.endedAt != null && it.report != null }
+            val extend =
+                base.copy(
+                    id = Id(UUID(0, 21)),
+                    kind = RunKind.CHALLENGE,
+                    start =
+                        base.start.copy(
+                            axis = Axis.DURATION,
+                            journeyId = Id(UUID.fromString("7d0c6b2a-3f1e-4a5b-9c8d-1e2f3a4b5c6d")),
+                            journeyKind = JourneyKind.EXTEND,
+                            stageRuleVersion = "stage-2.0.0",
+                            currentStageNumber = 2,
+                            selectedStageNumber = 3,
+                        ),
+                )
+            val legacy =
+                base.copy(
+                    id = Id(UUID(0, 22)),
+                    start =
+                        base.start.copy(
+                            journeyId = null,
+                            journeyKind = null,
+                            stageRuleVersion = null,
+                            currentStageNumber = 4,
+                            selectedStageNumber = null,
+                        ),
+                )
+            listOf(extend, legacy).forEach { account.db.runDao().upsertAggregate(it.toAggregate()) }
+            val items = page().map { it.toDomain() }.associateBy { it.runId }
+            assertEquals(JourneyKind.EXTEND, items.getValue(extend.id).journeyKind)
+            assertEquals(3, items.getValue(extend.id).stageNumber)
+            assertNull(items.getValue(legacy.id).journeyKind)
+            assertEquals(4, items.getValue(legacy.id).stageNumber)
         }
 
     private suspend fun page(): List<RecordListRow> {
