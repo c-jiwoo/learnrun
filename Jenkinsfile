@@ -105,7 +105,8 @@ def androidPhases(List mods) {
             ['코드 스타일', 'ktlintCheck checkCoachPhrases'],
             ['단위 테스트', ':core:domain:test :core:fixtures:test testFakeDebugUnitTest testDebugUnitTest'],
             ['lint', 'lintFakeDebug lintDebug :core:domain:lintJvm :core:fixtures:lintJvm :core:simulator:lintJvm'],
-            ['APK', ':app:assembleFakeDebug :wear:assembleFakeDebug'],
+            // src/debug는 fake·server가 같이 쓰는데 MR에서 serverDebug를 안 돌리면 dev push에서야 깨진다(S15P31E104-491).
+            ['APK', ':app:assembleFakeDebug :wear:assembleFakeDebug :app:compileServerDebugKotlin'],
         ]
     }
     def style = []
@@ -124,6 +125,9 @@ def androidPhases(List mods) {
         lint << "${m}:lint${variant}"
         if (m == ':app' || m == ':wear') {
             apk << "${m}:assembleFakeDebug"
+        }
+        if (m == ':app') {
+            apk << ':app:compileServerDebugKotlin'
         }
     }
     def phases = [['코드 스타일', style.join(' ') + ' checkCoachPhrases']]

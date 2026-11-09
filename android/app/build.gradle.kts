@@ -133,7 +133,8 @@ dependencies {
     testImplementation(project(":feature:fatigue"))
     debugImplementation(project(":core:fixtures"))
     debugImplementation(project(":prototype"))
-    "fakeDebugImplementation"(libs.room.ktx)
+    // src/debug(015 시뮬레이터 InitialDataSeeder)가 LearnRunDatabase를 직접 쓰므로 fake·server debug 모두 Room이 필요하다.
+    debugImplementation(libs.room.ktx)
     // 015 러닝 시뮬레이터와 웹 대시보드 서버. release에는 들어가지 않는다.
     debugImplementation(project(":core:simulator"))
     debugImplementation(libs.nanohttpd)
