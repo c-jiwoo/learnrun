@@ -39,8 +39,12 @@ object OnboardingRules {
     val DISTANCE_RANGE_METERS = 1_000.0..42_195.0
     const val DISTANCE_STEP_METERS = 500.0
 
-    /** 목표 기록은 목표 거리 1km당 2~15분(FR-008, research R9). */
-    val TARGET_TIME_SEC_PER_KM = 120..900
+    /** 목표 기록 상한. 하한은 004 WorldRecordLimit을 쓴다(FR-008). */
+    const val TARGET_TIME_MAX_SEC_PER_KM = 900
+
+    /** 목표를 비워 두었을 때 검증·스테이지 변환에 쓰는 고정값(FR-028). 프로필에는 채우지 않는다. */
+    const val DEFAULT_FIXED_DURATION_MS = 1_800_000L
+    const val DEFAULT_FIXED_DISTANCE_METERS = 5_000.0
 
     /** 현재 체중·목표 체중(FR-010). */
     val WEIGHT_KG = 30.0..200.0

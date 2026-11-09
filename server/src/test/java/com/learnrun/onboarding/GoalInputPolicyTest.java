@@ -38,9 +38,13 @@ class GoalInputPolicyTest {
     Goal goal =
         switch (axis) {
           case DURATION ->
-              durationMs == null ? null : new Goal(axis, durationMs, null, null, null, null);
+              durationMs == null && distance == null
+                  ? null
+                  : new Goal(axis, durationMs, distance, null, null, null);
           case DISTANCE ->
-              distance == null ? null : new Goal(axis, null, distance, null, null, null);
+              distance == null && targetTimeMs == null
+                  ? null
+                  : new Goal(axis, null, distance, targetTimeMs, null, null);
           case RECORD ->
               distance == null && targetTimeMs == null
                   ? null

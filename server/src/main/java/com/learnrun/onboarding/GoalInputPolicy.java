@@ -2,6 +2,7 @@ package com.learnrun.onboarding;
 
 import com.learnrun.shared.model.Axis;
 import com.learnrun.shared.model.Goal;
+import com.learnrun.stage.rule.WorldRecordLimit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -39,7 +40,6 @@ public class GoalInputPolicy {
   private static final double DISTANCE_MIN_METERS = 1_000.0;
   private static final double DISTANCE_MAX_METERS = 42_195.0;
   private static final double DISTANCE_STEP_METERS = 500.0;
-  private static final int TARGET_TIME_MIN_SEC_PER_KM = 120;
   private static final int TARGET_TIME_MAX_SEC_PER_KM = 900;
   private static final double WEIGHT_MIN_KG = 30.0;
   private static final double WEIGHT_MAX_KG = 200.0;
@@ -57,9 +57,8 @@ public class GoalInputPolicy {
       return List.of();
     }
     return switch (axis) {
-      case DURATION -> optional(goal == null ? null : duration(goal.durationMs()));
-      case DISTANCE ->
-          optional(goal == null ? null : distance(goal.distanceMeters(), "goal.distanceMeters"));
+      case DURATION -> durationGoal(goal);
+      case DISTANCE -> distanceGoal(goal);
       case RECORD -> record(targetDistanceMeters, goal);
       case WEIGHT -> weight(goal, currentWeightKg);
     };
@@ -93,7 +92,7 @@ public class GoalInputPolicy {
     if (meters == null || DISTANCE_PRESETS_METERS.contains(meters)) {
       return null;
     }
-    if (meters < DISTANCE_MIN_METERS || meters > DISTANCE_MAX_METERS) {
+    if (!Double.isFinite(meters) || meters < DISTANCE_MIN_METERS || meters > DISTANCE_MAX_METERS) {
       return new GoalViolation(DISTANCE_OUT_OF_RANGE, field);
     }
     double ratio = meters / DISTANCE_STEP_METERS;
@@ -118,11 +117,41 @@ public class GoalInputPolicy {
     if (targetTimeMs == null) {
       return List.of();
     }
-    double secPerKm = targetTimeMs / 1_000.0 / (targetDistanceMeters / 1_000.0);
-    if (secPerKm < TARGET_TIME_MIN_SEC_PER_KM || secPerKm > TARGET_TIME_MAX_SEC_PER_KM) {
-      return List.of(new GoalViolation(TARGET_TIME_OUT_OF_RANGE, "goal.targetTimeMs"));
+    return optional(targetTime(targetDistanceMeters, targetTimeMs));
+  }
+
+  private static List<GoalViolation> durationGoal(@Nullable Goal goal) {
+    if (goal == null) return List.of();
+    GoalViolation duration = duration(goal.durationMs());
+    if (duration != null) return List.of(duration);
+    Double meters = goal.distanceMeters();
+    if (meters == null) return List.of();
+    long fixed = goal.durationMs() == null ? 1_800_000L : goal.durationMs();
+    if (!Double.isFinite(meters)
+        || meters <= 0
+        || !WorldRecordLimit.distanceInRange(fixed, meters)) {
+      return List.of(new GoalViolation(TARGET_TIME_OUT_OF_RANGE, "goal.distanceMeters"));
     }
     return List.of();
+  }
+
+  private static List<GoalViolation> distanceGoal(@Nullable Goal goal) {
+    if (goal == null) return List.of();
+    GoalViolation distance = distance(goal.distanceMeters(), "goal.distanceMeters");
+    if (distance != null) return List.of(distance);
+    if (goal.targetTimeMs() == null) return List.of();
+    return optional(
+        targetTime(
+            goal.distanceMeters() == null ? 5_000.0 : goal.distanceMeters(), goal.targetTimeMs()));
+  }
+
+  @Nullable
+  private static GoalViolation targetTime(double meters, long timeMs) {
+    if (!WorldRecordLimit.recordInRange(meters, timeMs)
+        || timeMs / meters > TARGET_TIME_MAX_SEC_PER_KM) {
+      return new GoalViolation(TARGET_TIME_OUT_OF_RANGE, "goal.targetTimeMs");
+    }
+    return null;
   }
 
   /** 현재 체중은 꼭 받고, 목표 체중(현재보다 작아야 함)과 기간은 각각 비워 둘 수 있다. 위반은 모두 알린다. */
