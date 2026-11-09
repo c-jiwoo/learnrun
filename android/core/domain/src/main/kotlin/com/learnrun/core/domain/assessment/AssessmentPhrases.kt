@@ -11,8 +11,6 @@ import com.learnrun.core.domain.port.PhraseRegistry
  */
 object AssessmentPhrases : PhraseSource {
     const val START = "assessment.start"
-    const val SEGMENT_RUN = "assessment.segment.run"
-    const val SEGMENT_WALK = "assessment.segment.walk"
     const val GOAL_REACHED = "assessment.goal_reached"
     const val SAFETY_LIMIT = "assessment.safety_limit"
     const val STOPPED = "assessment.stopped"
@@ -22,8 +20,6 @@ object AssessmentPhrases : PhraseSource {
     val VOICE: Map<String, String> =
         linkedMapOf(
             START to "편하게 달려요, 숨이 차면 속도를 줄여요",
-            SEGMENT_RUN to "이제 1분 달려요",
-            SEGMENT_WALK to "이제 1분 걸어요",
             GOAL_REACHED to "목표에 닿아서 측정을 마쳐요",
             SAFETY_LIMIT to "오늘 측정은 여기까지 해요",
             STOPPED to "멈춰서 측정을 마쳐요",

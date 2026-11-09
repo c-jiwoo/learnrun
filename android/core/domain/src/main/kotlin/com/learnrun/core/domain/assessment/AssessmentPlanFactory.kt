@@ -2,8 +2,6 @@ package com.learnrun.core.domain.assessment
 
 import com.learnrun.core.domain.assessment.model.AssessmentPlan
 import com.learnrun.core.domain.assessment.model.EndTarget
-import com.learnrun.core.domain.assessment.model.Segment
-import com.learnrun.core.domain.assessment.model.SegmentKind
 import com.learnrun.core.domain.assessment.model.VoiceCue
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.ValidationCodes
@@ -104,10 +102,8 @@ object AssessmentPlanFactory {
         targetDistanceMeters: Double?,
         goal: Goal?,
         safetyLimitMs: Long,
-    ): AssessmentPlan {
-        // 걷기·달리기 구간은 없다. 2026-11-09 전에 시작한 WALK_RUN run도 구간 없이 다시 읽는다(T141).
-        val segments = emptyList<Segment>()
-        return AssessmentPlan(
+    ): AssessmentPlan =
+        AssessmentPlan(
             type = type,
             configuration = configuration,
             axis = axis,
@@ -115,11 +111,11 @@ object AssessmentPlanFactory {
             goal = goal,
             endTarget = endTarget(axis, goal, targetDistanceMeters),
             safetyLimitMs = safetyLimitMs,
-            segments = segments,
-            voiceCues = voiceCues(segments),
+            // 걷기·달리기 구간은 없다. 2026-11-09 전에 시작한 WALK_RUN run도 구간 없이 다시 읽어 출발 직후 시작 안내 한 번만 낸다(T141).
+            segments = emptyList(),
+            voiceCues = listOf(VoiceCue(0, AssessmentPhrases.START)),
             rulesVersion = AssessmentRules.RULES_VERSION,
         )
-    }
 
     // research R3 표. 새 계획에는 WEIGHT가 오지 않는다. WEIGHT 분기는 이전 체중 목표로 시작한 run을 fromStart로 다시 읽을 때만 쓴다.
     private fun snapshotGoal(
@@ -145,14 +141,4 @@ object AssessmentPlanFactory {
             Axis.RECORD -> (targetDistanceMeters ?: goal?.distanceMeters)?.let { EndTarget.Distance(it) }
             Axis.WEIGHT -> null
         }
-
-    // 출발 직후 시작 안내 한 번, 그 뒤 구간이 바뀔 때마다 한 번.
-    private fun voiceCues(segments: List<Segment>): List<VoiceCue> =
-        listOf(VoiceCue(0, AssessmentPhrases.START)) +
-            segments.drop(1).map { segment ->
-                VoiceCue(
-                    segment.startMs,
-                    if (segment.kind == SegmentKind.RUN) AssessmentPhrases.SEGMENT_RUN else AssessmentPhrases.SEGMENT_WALK,
-                )
-            }
 }

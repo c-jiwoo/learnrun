@@ -15,7 +15,12 @@ import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.LadderReservationStatus
+import com.learnrun.core.domain.model.stage.MeasurementResult
 import com.learnrun.core.domain.stage.DefaultJourneyRules
+import com.learnrun.core.domain.stage.JourneyGoalUnreachableException
+import com.learnrun.core.domain.stage.JourneyPreview
+import com.learnrun.core.domain.stage.JourneyRules
+import com.learnrun.core.domain.stage.ProfileStageTarget
 import com.learnrun.core.fixtures.assessment.AssessmentFixtures
 import com.learnrun.core.fixtures.fake.FakeStageRuleEngine
 import com.learnrun.core.fixtures.fake.FixedClock
@@ -170,6 +175,43 @@ class PendingProposalRefresherTest {
                     .single { it.id == old.id }
                     .status,
             )
+        }
+
+    // 측정 run이 없고 축이 바뀌었는데 004가 새 목표로 여정을 풀지 못하면, 옛 목표 제안을 남기지 않고 닫는다.
+    @Test
+    fun `측정 run이 없고 바뀐 목표로 여정을 풀 수 없으면 대기 제안을 닫는다`() =
+        runTest {
+            val old = savedProposal()
+            deleteRunOf(old)
+            val unsolvable =
+                object : JourneyRules by DefaultJourneyRules() {
+                    override fun firstJourney(
+                        measurement: MeasurementResult,
+                        target: ProfileStageTarget,
+                    ): JourneyPreview = throw JourneyGoalUnreachableException("unreachable")
+                }
+            val outbox = OutboxWriter(ids)
+            val failing =
+                PendingProposalRefresher(
+                    account.databases,
+                    outbox,
+                    ids,
+                    ProfileRepositoryImpl(account.databases, outbox, clock, ids),
+                    unsolvable,
+                    CoroutineScope(Dispatchers.Unconfined),
+                )
+
+            assertEquals(DomainResult.Success(null), failing.refresh(profile(Axis.DISTANCE, Goal(Axis.DISTANCE, distanceMeters = 3_000.0))))
+
+            assertEquals(
+                LadderReservationStatus.CANCELLED,
+                stages
+                    .observeReservations()
+                    .first()
+                    .single { it.id == old.id }
+                    .status,
+            )
+            assertEquals(1, stages.observeReservations().first().size)
         }
 
     private suspend fun deleteRunOf(reservation: LadderReservation) {
