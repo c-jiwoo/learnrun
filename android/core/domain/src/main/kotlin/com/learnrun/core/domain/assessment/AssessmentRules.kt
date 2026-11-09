@@ -6,7 +6,7 @@ package com.learnrun.core.domain.assessment
  */
 object AssessmentRules {
     // 규칙이 바뀌면 올린다. 측정 계획에 함께 남긴다.
-    const val RULES_VERSION = "003-assessment-1"
+    const val RULES_VERSION = "003-assessment-2"
 
     // FR-001: 처음 달려요는 달리기 1분·걷기 1분을 번갈아 한다.
     const val WALK_RUN_RUN_MS = 60_000L
@@ -22,8 +22,8 @@ object AssessmentRules {
     // FR-009·research R5: 앱 종료 공백이 이 이하면 이어서 잰다. 넘으면 APP_EXIT.
     const val APP_GAP_CONTINUE_MS = 20_000L
 
-    // FR-009 무효 기준.
-    const val MIN_MOVING_MS = 3L * 60_000
+    // FR-009 무효 기준. 2026-11-06 개편으로 이동 시간 기준을 3분에서 10분으로 올렸다.
+    const val MIN_MOVING_MS = 10L * 60_000
     const val MIN_DISTANCE_METERS = 300.0
     const val POOR_GPS_RATIO = 0.5
 

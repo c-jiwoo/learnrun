@@ -67,7 +67,7 @@ class PendingProposalRefresherTest {
     ) = UserProfile.initial(account.userId).copy(experience = Experience.PAST, axis = axis, goal = goal, weeklyFrequency = 3)
 
     private suspend fun savedProposal() =
-        AssessmentFixtures.run(AssessmentFixtures.USER_8MIN.spec, 1, clock, account.userId).let { run ->
+        AssessmentFixtures.run(AssessmentFixtures.USER_12MIN.spec, 1, clock, account.userId).let { run ->
             account.db.runDao().upsertAggregate(run.toAggregate())
             repository.saveValid(run.id, perceivedExertion = 3).getOrNull()!!
         }
@@ -86,8 +86,8 @@ class PendingProposalRefresherTest {
             assertEquals(old.measurementId, renewed.measurementId)
             assertEquals(Axis.DISTANCE, renewed.axis)
             assertEquals(distanceGoal, renewed.goal)
-            // 1,200m × 0.8 = 960m
-            assertEquals(Goal(Axis.DISTANCE, distanceMeters = 960.0), renewed.recommendedFirstGoal)
+            // 1,800m × 0.8 = 1,440m
+            assertEquals(Goal(Axis.DISTANCE, distanceMeters = 1_440.0), renewed.recommendedFirstGoal)
         }
 
     @Test

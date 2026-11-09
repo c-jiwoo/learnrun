@@ -185,7 +185,7 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 
 저장: 양쪽 `measurement_results`. id PK, runId unique FK. 한 측정 run에 하나.
 
-필드: `id:Id`, `userId:Id`, `runId:Id`, `type:FIRST/REASSESSMENT`, `configuration:WALK_RUN/COMFORTABLE`, `sustainedMs:Long`, `distanceMeters:Meters`, `comfortablePaceSecPerKm:Pace?`, `endReason:USER/STOP/GOAL/SAFETY_LIMIT/APP_EXIT/PERMISSION_REVOKED`, `perceivedExertion:Int?`, `valid:Boolean`, `invalidReason:String?`, `measuredAt:Instant`, `axis:Axis`, `goal:Goal?`, `estimatedTargetTimeMs:Long?`(1.1.0), `stageRuleVersion:String?`(1.6.0, 측정 당시 004 스테이지 규칙 버전. 1.6.0 앱의 새 측정은 필수, 이전 측정은 null. 011 성장 그래프의 신·구 축 구분용).
+필드: `id:Id`, `userId:Id`, `runId:Id`, `type:FIRST/REASSESSMENT`, `configuration:WALK_RUN/COMFORTABLE`(2026-11-09부터 003은 새 측정에 `COMFORTABLE`만 쓰고 `WALK_RUN`은 이전 행에만 남는다. enum은 그대로 받는다), `sustainedMs:Long`, `distanceMeters:Meters`, `comfortablePaceSecPerKm:Pace?`, `endReason:USER/STOP/GOAL/SAFETY_LIMIT/APP_EXIT/PERMISSION_REVOKED`, `perceivedExertion:Int?`, `valid:Boolean`, `invalidReason:String?`, `measuredAt:Instant`, `axis:Axis`, `goal:Goal?`, `estimatedTargetTimeMs:Long?`(1.1.0), `stageRuleVersion:String?`(1.6.0, 측정 당시 004 스테이지 규칙 버전. 1.6.0 앱의 새 측정은 필수, 이전 측정은 null. 011 성장 그래프의 신·구 축 구분용).
 
 `estimatedTargetTimeMs`는 거리 고정 축(1.6.0 전 기록은 기록 줄이기 축)의 유효 측정 중 측정 거리가 목표 거리보다 짧을 때 003이 측정 때 계산해 저장하는 목표 거리 예상 기록이다(003 Edge Case). 011은 다시 계산하지 않고 이 값을 읽는다. 다른 축·무효 측정은 null이다.
 

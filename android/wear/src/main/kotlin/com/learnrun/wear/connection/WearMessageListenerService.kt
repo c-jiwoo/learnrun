@@ -13,7 +13,7 @@ class WearMessageListenerService : WearableListenerService() {
     override fun onMessageReceived(event: MessageEvent) {
         if (event.path != WatchDataLayerPaths.MESSAGE_PATH) return
         val message = WatchMessageCodec.decode(event.data) ?: return
-        // 도착 순서대로 처리하도록 큐에 넣기만 한다.
+        // 명령은 순서대로 처리하고, 표시 snapshot은 과거 값이 쌓이지 않도록 즉시 반영한다.
         WearWatchRuntime.get(this).receive(message)
     }
 }

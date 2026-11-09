@@ -91,7 +91,7 @@ class AssessmentRepositoryReassessTest {
 
     // 첫 측정을 마치고 기본으로 시작해 1단계 StageState가 있는 상태.
     private suspend fun withFirstLadder() {
-        val first = insertRun(AssessmentFixtures.USER_8MIN.spec, seed = 1)
+        val first = insertRun(AssessmentFixtures.USER_12MIN.spec, seed = 1)
         val proposal = repository.saveValid(first.id, perceivedExertion = 3).getOrNull()!!
         assertEquals(DomainResult.Success(Unit), repository.choose(proposal.id, LadderChoice.DEFAULT))
     }
@@ -154,7 +154,7 @@ class AssessmentRepositoryReassessTest {
     @Test
     fun `유효 측정은 saveInvalid로 저장하지 않는다`() =
         runTest {
-            val run = insertRun(AssessmentFixtures.USER_8MIN.spec, seed = 1)
+            val run = insertRun(AssessmentFixtures.USER_12MIN.spec, seed = 1)
 
             assertEquals(
                 DomainResult.Failure(DomainError.Validation(ValidationCodes.NOT_ALLOWED, "valid")),

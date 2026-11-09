@@ -4,6 +4,8 @@ import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.Split
 import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.run.TrackingEndReason
+import com.learnrun.core.domain.tracking.PaceState
+import com.learnrun.core.domain.tracking.RunSessionState
 import com.learnrun.core.domain.watch.AccountDeletionAck
 import com.learnrun.core.domain.watch.DeleteAccountData
 import com.learnrun.core.domain.watch.WatchClockPing
@@ -16,6 +18,7 @@ import com.learnrun.core.domain.watch.WatchPrepEnvelope
 import com.learnrun.core.domain.watch.WatchRecordAckResult
 import com.learnrun.core.domain.watch.WatchRunCommand
 import com.learnrun.core.domain.watch.WatchRunCommandType
+import com.learnrun.core.domain.watch.WatchRunDisplaySnapshot
 import com.learnrun.core.domain.watch.WatchRunRecord
 import com.learnrun.core.domain.watch.WatchRunRecordAck
 import com.learnrun.core.fixtures.watch.WatchScenarios
@@ -26,6 +29,41 @@ import org.junit.jupiter.api.Test
 import java.util.UUID
 
 class WatchMessageCodecTest {
+    @Test
+    fun `표시 snapshot은 결측과 단위를 보존하고 비정상 값은 거절한다`() {
+        val display =
+            WatchRunDisplaySnapshot(
+                runId,
+                10,
+                1_000_000_000,
+                RunSessionState.PAUSED,
+                60_000,
+                200.0,
+                310.5,
+                PaceState.IN_RANGE,
+                172.5,
+                120_000,
+                null,
+                false,
+                0.25,
+                false,
+            )
+        assertEquals(display, WatchMessageCodec.decode(WatchMessageCodec.encode(display)!!))
+        val missing = display.copy(currentPaceSecPerKm = null, paceState = null, cadenceSpm = null, goalProgress = null)
+        assertEquals(missing, WatchMessageCodec.decode(WatchMessageCodec.encode(missing)!!))
+        assertNull(WatchMessageCodec.encode(display.copy(distanceMeters = Double.NaN)))
+        assertNull(WatchMessageCodec.encode(display.copy(goalProgress = 1.1)))
+        val encoded = WatchMessageCodec.encode(display)!!.decodeToString()
+        for (invalid in listOf(
+            encoded.replace("\"seq\":10", "\"seq\":0"),
+            encoded.replace("PAUSED", "FINISHING"),
+            encoded.replace("\"elapsedMs\":60000", "\"elapsedMs\":-1"),
+            encoded.replace("\"protocolVersion\":\"1.2\"", "\"protocolVersion\":\"9.0\""),
+        )) {
+            assertNull(WatchMessageCodec.decode(invalid.toByteArray()))
+        }
+    }
+
     @Test
     fun `종료 기록과 저장 ACK가 왕복한다`() {
         val prep = WatchScenarios.watchPrep()
