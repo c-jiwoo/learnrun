@@ -9,7 +9,6 @@ import com.learnrun.core.domain.assessment.AssessmentPlanFactory
 import com.learnrun.core.domain.assessment.model.AssessmentHudState
 import com.learnrun.core.domain.assessment.model.AssessmentPlan
 import com.learnrun.core.domain.assessment.model.Remaining
-import com.learnrun.core.domain.assessment.model.SegmentKind
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Experience
@@ -63,9 +62,11 @@ class AssessmentEntryUiTest {
         val plan = plan(Experience.NEW, Axis.DURATION, goal = null)
         composeRule.setContent { LearnRunTheme(darkTheme = false) { FirstAssessmentGuideCard(plan = plan) } }
 
-        composeRule.onNodeWithText("걷고 달리기를 번갈아 해요").assertIsDisplayed()
+        // 처음 달려요도 다른 경험과 같은 측정이다(2026-11-09).
+        composeRule.onNodeWithText("편한 속도로 쉬지 않고 달려요").assertIsDisplayed()
+        composeRule.onNodeWithText("걷기는 멈춤이 아니에요", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("목표 도달 조건 없이 안전 상한까지 재요", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("30분", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("90분", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("\"더 이상 못 뛰겠어요\"를 누르면", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("20초 넘게 멈추면", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("첫 측정을 해야 스테이지가 만들어져요").assertIsDisplayed()
@@ -90,7 +91,6 @@ class AssessmentEntryUiTest {
                 distanceMeters = 1_200.0,
                 currentPaceSecPerKm = 415.0,
                 remaining = Remaining.GoalDistance(3_800.0),
-                segment = null,
             )
         composeRule.setContent { LearnRunTheme(darkTheme = false) { AssessmentHud(state = state, onStop = { stopped++ }) } }
 
@@ -103,18 +103,31 @@ class AssessmentEntryUiTest {
     }
 
     @Test
-    fun hudShowsSafetyLimitAndWalkSegmentWithoutGoal() {
+    fun hudShowsSafetyLimitWithoutGoal() {
         val state =
             AssessmentHudState(
                 elapsedMs = 90_000,
                 distanceMeters = 230.0,
                 currentPaceSecPerKm = null,
-                remaining = Remaining.SafetyLimit(1_710_000),
-                segment = SegmentKind.WALK,
+                remaining = Remaining.SafetyLimit(5_310_000),
             )
         composeRule.setContent { LearnRunTheme(darkTheme = false) { AssessmentHud(state = state, onStop = {}) } }
 
-        composeRule.onNodeWithText("안전 상한까지 28분 30초", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("걷기 구간").assertIsDisplayed()
+        composeRule.onNodeWithText("안전 상한까지 88분 30초", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("구간", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun hudShowsTimeToTenMinutesAfterGoalReachedEarly() {
+        val state =
+            AssessmentHudState(
+                elapsedMs = 360_000,
+                distanceMeters = 1_000.0,
+                currentPaceSecPerKm = 360.0,
+                remaining = Remaining.MinimumMoving(240_000),
+            )
+        composeRule.setContent { LearnRunTheme(darkTheme = false) { AssessmentHud(state = state, onStop = {}) } }
+
+        composeRule.onNodeWithText("목표에 닿았어요. 10분까지 4분 더 달려요").assertIsDisplayed()
     }
 }

@@ -8,9 +8,8 @@
     <!-- 005 측정 모드 시작 화면 상단 안내 카드(FR-001·002, US1 AS1) -->
     <string name="assessment_guide_title_first">첫 측정 안내</string>
     <string name="assessment_guide_title_reassess">실력 측정 안내</string>
-    <string name="assessment_guide_walk_run">걷고 달리기를 번갈아 해요</string>
-    <string name="assessment_guide_walk_run_detail">달리기 1분, 걷기 1분을 번갈아 해요. 걷기는 멈춤이 아니에요.</string>
     <string name="assessment_guide_comfortable">편한 속도로 쉬지 않고 달려요</string>
+    <string name="assessment_guide_comfortable_detail">걷기는 멈춤이 아니에요. 힘들면 속도를 줄이거나 걸어도 이어서 재요.</string>
     <string name="assessment_guide_end_title">이럴 때 측정이 끝나요</string>
     <string name="assessment_guide_end_user">\"더 이상 못 뛰겠어요\"를 누르면</string>
     <string name="assessment_guide_end_stop">20초 넘게 멈추면</string>
@@ -25,8 +24,7 @@
     <string name="assessment_hud_pace">현재 페이스</string>
     <string name="assessment_hud_remaining_goal">목표까지 %1$s 남았어요</string>
     <string name="assessment_hud_remaining_safety">안전 상한까지 %1$s 남았어요</string>
-    <string name="assessment_hud_segment_run">달리기 구간</string>
-    <string name="assessment_hud_segment_walk">걷기 구간</string>
+    <string name="assessment_hud_remaining_minimum">목표에 닿았어요. 10분까지 %1$s 더 달려요</string>
     <string name="assessment_hud_stop">더 이상 못 뛰겠어요</string>
 
     <!-- 004 스테이지 홈 잠금(FR-016) -->
