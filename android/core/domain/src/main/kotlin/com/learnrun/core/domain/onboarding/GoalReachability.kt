@@ -73,26 +73,28 @@ class GoalReachability(
         }
 
     /**
-     * 직접 입력 글을 여정 목표로 바꾼다. 늘리기는 km(소수 첫째 자리까지), 줄이기는 분 정수다. 읽지 못하면 null이다.
-     * 범위·단위 검사는 [accept]가 한다.
+     * 직접 입력 글을 여정 목표로 바꾼다. 늘리기는 km(소수 첫째 자리까지), 줄이기는 분 정수다(004 다음 목표 정하기와 같은 읽기).
+     * 0 이하이거나 단위보다 잘게 넣었거나 숫자가 아니면 null이다. 범위 검사는 [accept]가 한다.
      */
     fun directGoal(
         preview: JourneyPreview,
         text: String,
-    ): Goal? =
-        when (preview.goalInputRange?.unit ?: unitOf(preview.kind)) {
+    ): Goal? {
+        val number = text.trim().toBigDecimalOrNull()?.takeIf { it.signum() > 0 } ?: return null
+        return when (preview.goalInputRange?.unit ?: unitOf(preview.kind)) {
             JourneyGoalUnit.TENTH_KM -> {
-                text.toBigDecimalOrNull()?.movePointRight(3)?.toDouble()?.let {
-                    Goal(Axis.DURATION, durationMs = preview.fixedDurationMs, distanceMeters = it)
+                number.takeIf { it.stripTrailingZeros().scale() <= 1 }?.let {
+                    Goal(Axis.DURATION, durationMs = preview.fixedDurationMs, distanceMeters = it.movePointRight(3).toDouble())
                 }
             }
 
             JourneyGoalUnit.MINUTE -> {
-                text.toLongOrNull()?.let {
-                    Goal(Axis.DISTANCE, distanceMeters = preview.targetDistanceMeters, targetTimeMs = it * MINUTE_MS)
+                number.takeIf { it.stripTrailingZeros().scale() <= 0 }?.let {
+                    Goal(Axis.DISTANCE, distanceMeters = preview.targetDistanceMeters, targetTimeMs = it.toLong() * MINUTE_MS)
                 }
             }
         }
+    }
 
     private fun unitOf(kind: JourneyKind): JourneyGoalUnit =
         if (kind == JourneyKind.EXTEND) JourneyGoalUnit.TENTH_KM else JourneyGoalUnit.MINUTE

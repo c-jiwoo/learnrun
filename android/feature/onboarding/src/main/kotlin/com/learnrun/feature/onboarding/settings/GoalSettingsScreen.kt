@@ -308,6 +308,7 @@ private fun GoalPickDialog(
         dismissText = stringResource(R.string.settings_goal_pick_dismiss),
         onConfirm = actions.confirm,
         onDismiss = actions.dismiss,
+        confirmEnabled = pick.canConfirm,
     ) {
         JourneyGoalPicker(
             options = preview.intermediateOptions.map { JourneyGoalOption(journeyGoalText(it)) },
@@ -323,7 +324,15 @@ private fun GoalPickDialog(
                         unit = if (it.unit == JourneyGoalUnit.TENTH_KM) JourneyGoalInputUnit.KILOMETERS else JourneyGoalInputUnit.MINUTES,
                         rangeText = rangeText(it),
                         label = stringResource(R.string.settings_goal_pick_direct),
-                        errorText = stringResource(R.string.settings_goal_pick_out_of_range).takeIf { pick.directInvalid },
+                        errorText =
+                            pick.directError?.let {
+                                stringResource(
+                                    when (it) {
+                                        GoalPickDirectError.INVALID -> R.string.settings_goal_pick_invalid
+                                        GoalPickDirectError.OUT_OF_RANGE -> R.string.settings_goal_pick_out_of_range
+                                    },
+                                )
+                            },
                     )
                 },
             optionModifier = { Modifier.testTag(GoalSettingsTestTags.pickOption(it)) },

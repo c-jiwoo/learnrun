@@ -62,16 +62,59 @@ sealed interface GoalSettingsSaved {
     ) : GoalSettingsSaved
 }
 
+/** 닿는 목표 직접 입력을 받을 수 없는 이유. 004 다음 목표 정하기와 같다. */
+enum class GoalPickDirectError {
+    // 숫자가 아니거나 0 이하이거나 단위(분 정수, km 소수 첫째 자리)보다 잘다.
+    INVALID,
+
+    // 이번 여정에서 닿을 수 있는 범위 밖이다.
+    OUT_OF_RANGE,
+}
+
 /**
  * 저장 전에 닿는 목표를 고르는 단계(FR-029, 004 FR-010). [preview]는 바꾼 목표로 만들 여정 미리보기이고 후보는 하나다.
- * [selectedIndex]는 고른 후보 번호, 직접 입력 값을 쓰는 중이면 -1이다. [directInvalid]면 직접 입력이 범위 밖이다.
+ * [selectedIndex]는 고른 후보 번호, 직접 입력 값을 쓰는 중이면 -1이다. [directError]는 직접 입력을 넣는 순간 검사한 결과다(T188).
  */
 data class GoalPickUiState(
     val preview: JourneyPreview,
     val selectedIndex: Int = preview.intermediateOptions.lastIndex,
     val directText: String = "",
-    val directInvalid: Boolean = false,
-)
+    val directError: GoalPickDirectError? = null,
+) {
+    /** "이 목표로 저장"을 누를 수 있는지. 직접 입력이 오류면 끈다. */
+    val canConfirm: Boolean
+        get() = directError == null && (selectedIndex in preview.intermediateOptions.indices || directText.isNotBlank())
+
+    /**
+     * 직접 입력 글을 넣는 순간 검사한다(T188, 003 측정 결과·004 다음 목표 정하기와 같음). 글이 있으면 후보 선택을 풀고,
+     * 비우면 기본 후보로 돌아간다. 읽을 수 없으면 [GoalPickDirectError.INVALID], 범위 밖이면 [GoalPickDirectError.OUT_OF_RANGE]다.
+     */
+    fun withDirectText(
+        text: String,
+        reachability: GoalReachability,
+    ): GoalPickUiState {
+        if (text.isBlank()) return copy(selectedIndex = preview.intermediateOptions.lastIndex, directText = "", directError = null)
+        val goal = reachability.directGoal(preview, text)
+        val error =
+            when {
+                goal == null -> GoalPickDirectError.INVALID
+                reachability.accept(preview, goal) == null -> GoalPickDirectError.OUT_OF_RANGE
+                else -> null
+            }
+        return copy(selectedIndex = -1, directText = text, directError = error)
+    }
+
+    /** 후보를 고른다. 직접 입력은 비운다. 범위 밖 번호면 그대로다. */
+    fun withOption(index: Int): GoalPickUiState =
+        if (index in preview.intermediateOptions.indices) copy(selectedIndex = index, directText = "", directError = null) else this
+
+    /** 고른 후보나 직접 입력 값을 [reachability]로 다시 검사한 여정 목표. 받을 수 없으면 null이다. */
+    fun chosenGoal(reachability: GoalReachability): Goal? {
+        if (directError != null) return null
+        val chosen = preview.intermediateOptions.getOrNull(selectedIndex) ?: reachability.directGoal(preview, directText)
+        return chosen?.let { reachability.accept(preview, it) }
+    }
+}
 
 /**
  * 설정 "목표·주간 빈도" 상태. [goal]은 온보딩 목표 단계와 같은 입력 상태이고, [snapshot]은 저장소가 준 현재 값이다.
@@ -87,6 +130,8 @@ data class GoalSettingsUiState(
     val saved: GoalSettingsSaved? = null,
     val goalPick: GoalPickUiState? = null,
     val confirmJourneyEnd: Boolean = false,
+    // 닿는 목표를 골라 최종 목표 칸을 바꾸기 전 사용자가 넣었던 목표 입력. 여정 종료 확인을 취소하면 되돌린다(T188).
+    val goalBeforePick: GoalUiState? = null,
 ) {
     val loaded: Boolean get() = snapshot != null
     val hasStage: Boolean get() = snapshot?.stage != null
@@ -211,40 +256,47 @@ class GoalSettingsViewModel
         /** 닿는 목표 후보를 고른다. 직접 입력은 비운다. */
         fun selectPickOption(index: Int) {
             val pick = _state.value.goalPick ?: return
-            if (index !in pick.preview.intermediateOptions.indices) return
-            _state.update { it.copy(goalPick = pick.copy(selectedIndex = index, directText = "", directInvalid = false)) }
+            _state.update { it.copy(goalPick = pick.withOption(index)) }
         }
 
-        /** 직접 입력. 글이 있으면 후보 선택을 풀고, 비우면 기본 후보로 돌아간다. */
+        /** 직접 입력. 넣는 순간 범위를 검사하고 오류면 "이 목표로 저장"을 끈다(T188). 비우면 기본 후보로 돌아간다. */
         fun changePickInput(text: String) {
             val pick = _state.value.goalPick ?: return
-            val selected = if (text.isBlank()) pick.preview.intermediateOptions.lastIndex else -1
-            _state.update { it.copy(goalPick = pick.copy(selectedIndex = selected, directText = text, directInvalid = false)) }
+            _state.update { it.copy(goalPick = pick.withDirectText(text, reachability)) }
         }
 
         /**
          * 고른 값을 다시 검사해 최종 목표 칸에 넣고 저장을 이어 간다. 늘리기·줄이기는 고른 값이 곧 프로필 최종 목표다
-         * (목표 하나로 합치기, FR-029). 범위 밖 직접 입력이면 오류만 보이고 저장하지 않는다.
+         * (목표 하나로 합치기, FR-029). 받을 수 없는 값이면 저장하지 않는다. 바꾸기 전 입력은 [GoalSettingsUiState.goalBeforePick]에
+         * 남겨 여정 종료 확인을 취소하면 되돌린다(T188).
          */
         fun confirmPick() {
             val pick = _state.value.goalPick ?: return
-            val preview = pick.preview
-            val chosen =
-                preview.intermediateOptions.getOrNull(pick.selectedIndex)
-                    ?: reachability.directGoal(preview, pick.directText)
-            val accepted = chosen?.let { reachability.accept(preview, it) }
+            val accepted = pick.chosenGoal(reachability)
             if (accepted == null) {
-                _state.update { it.copy(goalPick = pick.copy(directInvalid = true)) }
+                _state.update { it.copy(goalPick = pick.withDirectText(pick.directText, reachability)) }
                 return
             }
             _state.update {
-                it.copy(goal = it.goal.withJourneyGoal(preview.kind, accepted).copy(violations = emptyList()), goalPick = null)
+                it.copy(
+                    goal = it.goal.withJourneyGoal(pick.preview.kind, accepted).copy(violations = emptyList()),
+                    goalPick = null,
+                    goalBeforePick = it.goal,
+                )
             }
-            val prepared = prepareSave() ?: return
+            val prepared = prepareSave()
+            if (prepared == null) {
+                restoreGoalBeforePick()
+                return
+            }
             confirmOrSave(prepared)
         }
 
-        fun dismissPick() = _state.update { it.copy(goalPick = null) }
+        /** 고르기 창을 닫으면 최종 목표 칸은 사용자가 넣었던 값 그대로다(T188). */
+        fun dismissPick() =
+            _state.update { current ->
+                current.copy(goal = current.goalBeforePick ?: current.goal, goalPick = null, goalBeforePick = null)
+            }
 
         /** "지금 여정이 끝나고 새 여정을 만들어요"에 동의하면 저장한다. */
         fun confirmJourneyEnd() {
@@ -254,7 +306,16 @@ class GoalSettingsViewModel
             save(prepared.plan)
         }
 
-        fun dismissJourneyEnd() = _state.update { it.copy(confirmJourneyEnd = false) }
+        /** 여정 종료 확인을 취소하면 닿는 목표로 바꿨던 최종 목표 칸을 사용자가 넣었던 값으로 되돌린다(T188). */
+        fun dismissJourneyEnd() {
+            _state.update { it.copy(confirmJourneyEnd = false) }
+            restoreGoalBeforePick()
+        }
+
+        private fun restoreGoalBeforePick() =
+            _state.update { current ->
+                current.copy(goal = current.goalBeforePick ?: current.goal, goalBeforePick = null)
+            }
 
         /**
          * 주간 빈도 예약만 취소한다. 주간 빈도 입력을 적용 중인 값으로 돌리고 편집 중인 목표는 유지한다.
@@ -343,7 +404,7 @@ class GoalSettingsViewModel
 
         private fun save(plan: GoalChangePlan) {
             if (_state.value.saving) return
-            _state.update { it.copy(saving = true, saveFailed = false, saved = null) }
+            _state.update { it.copy(saving = true, saveFailed = false, saved = null, goalBeforePick = null) }
             viewModelScope.launch {
                 val result = settings.apply(plan)
                 _state.update {

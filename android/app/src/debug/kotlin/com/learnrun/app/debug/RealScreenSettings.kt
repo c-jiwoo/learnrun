@@ -439,17 +439,12 @@ private fun goalPickActions(
     update: (GoalSettingsUiState) -> Unit,
 ): GoalPickActions {
     val pick = state.goalPick ?: return GoalPickActions()
-    val options = pick.preview.intermediateOptions
     return GoalPickActions(
-        select = { index -> update(state.copy(goalPick = pick.copy(selectedIndex = index, directText = "", directInvalid = false))) },
-        changeInput = { text ->
-            val selected = if (text.isBlank()) options.lastIndex else -1
-            update(state.copy(goalPick = pick.copy(selectedIndex = selected, directText = text, directInvalid = false)))
-        },
+        select = { index -> update(state.copy(goalPick = pick.withOption(index))) },
+        changeInput = { text -> update(state.copy(goalPick = pick.withDirectText(text, reachability))) },
         confirm = {
-            val chosen = options.getOrNull(pick.selectedIndex) ?: reachability.directGoal(pick.preview, pick.directText)
-            if (chosen?.let { reachability.accept(pick.preview, it) } == null) {
-                update(state.copy(goalPick = pick.copy(directInvalid = true)))
+            if (pick.chosenGoal(reachability) == null) {
+                update(state.copy(goalPick = pick.withDirectText(pick.directText, reachability)))
             } else {
                 update(state.copy(goalPick = null))
             }

@@ -138,7 +138,7 @@ Epic: S15P31E104-111
 - [x] T185 [US2] 디버그 실제 화면(RealScreen)에 검증 시나리오를 더한다: 온보딩 두 카드, 줄이기 목표가 닿음/못 닿음/비움인 측정 결과, 다음 목표 정하기 "목표를 이뤘어요", 설정 닿지 않는 목표 (android/app/src/debug/kotlin/com/learnrun/app/debug/)
 - [x] T186 [US2] 설정 첫 화면 운동 목표 요약을 시간 고정·거리 고정 이름과 고정값·최종 목표로 보여 준다(예: "시간 고정 · 30분 · 5.9km", "거리 고정 · 5km · 28분". 고정값이 비면 기본값 30분·5km, 예전 RECORD는 거리 고정, WEIGHT는 시간 고정 30분)(FR-028·029) (android/app/src/main/kotlin/com/learnrun/app/settings/, android/app/src/main/res/values/strings.xml)
 - [x] T187 [US2] 진행 중인 늘리기·줄이기 여정이 있는데 프로필 최종 목표가 비어 있으면(2026-11-09 이전 규칙으로 만든 여정) 앱이 열릴 때 프로필 최종 목표를 여정 목표로 한 번 맞춘다. 이 맞춤은 목표 변경(004 FR-042)으로 보지 않아 여정을 새로 만들지 않는다(FR-029)
-- [ ] T188 [US2] 설정 닿는 목표 고르기 창의 직접 입력을 입력하는 순간 검사(측정 결과·다음 목표 정하기와 같게)하고 범위 밖이면 저장 버튼을 끈다. 여정 종료 확인이나 고르기 창을 취소하면 최종 목표 칸을 사용자가 넣었던 원래 값으로 되돌린다(FR-018·029) (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/)
+- [x] T188 [US2] 설정 닿는 목표 고르기 창의 직접 입력을 입력하는 순간 검사(측정 결과·다음 목표 정하기와 같게)하고 범위 밖이면 저장 버튼을 끈다. 여정 종료 확인이나 고르기 창을 취소하면 최종 목표 칸을 사용자가 넣었던 원래 값으로 되돌린다(FR-018·029) (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/)
 
 **Checkpoint**: 세 가지 축의 목표가 범위 검사를 거쳐 저장되고 설정에서 같은 값이 보인다
 

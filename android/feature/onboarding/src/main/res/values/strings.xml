@@ -194,6 +194,7 @@
     <string name="settings_goal_pick_range_km">%1$s~%2$skm 사이로 넣어 주세요</string>
     <string name="settings_goal_pick_range_minutes">%1$d~%2$d분 사이로 넣어 주세요</string>
     <string name="settings_goal_pick_out_of_range">이번 여정에서 닿을 수 있는 범위 밖이에요</string>
+    <string name="settings_goal_pick_invalid">숫자로 넣어 주세요</string>
     <string name="settings_goal_journey_end_title">목표를 바꿀까요?</string>
     <string name="settings_goal_journey_end_message">지금 여정이 끝나고 새 여정을 만들어요</string>
     <string name="settings_goal_journey_end_confirm">바꾸기</string>
