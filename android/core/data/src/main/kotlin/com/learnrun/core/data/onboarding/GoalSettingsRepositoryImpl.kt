@@ -14,6 +14,7 @@ import com.learnrun.core.domain.model.GoalChangeStatus
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.onboarding.GoalChangePlan
+import com.learnrun.core.domain.onboarding.GoalJourneyBasis
 import com.learnrun.core.domain.onboarding.GoalSettingsRepository
 import com.learnrun.core.domain.onboarding.GoalSettingsSnapshot
 import com.learnrun.core.domain.port.ProfileRepository
@@ -23,6 +24,7 @@ import com.learnrun.core.domain.records.WeightRecordRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 
 /**
@@ -98,4 +100,45 @@ class GoalSettingsRepositoryImpl
             }
 
         override suspend fun cancel(reservationId: Id): DomainResult<Unit> = profiles.cancelChange(reservationId)
+
+        /**
+         * 004 조회·출발 준비(`StagePreparation`)와 같은 근거 후보를 읽는다(research §9). 스테이지가 있으면 가장 최근 통과한 기록 도전,
+         * 가장 길게 쉬지 않고 달린 기록 둘, 지금 상태의 적용 측정이다. 첫 여정 전이면 기록 없이 마지막 유효 측정만 넘겨
+         * 003 첫 여정과 같은 계산이 되게 한다. 유효 측정이 없으면 null이다.
+         */
+        override suspend fun journeyBasis(): GoalJourneyBasis? =
+            databases
+                .write { db, userId ->
+                    val owner = userId.toString()
+                    val now = clock.now()
+                    val stage = db.stageDao().getStage(owner)?.toDomain()
+                    val measurement =
+                        if (stage == null) {
+                            db
+                                .stageDao()
+                                .observeMeasurements(owner)
+                                .first()
+                                .map { it.toDomain() }
+                                .firstOrNull { it.valid && !it.measuredAt.isAfter(now) }
+                        } else {
+                            db
+                                .stageDao()
+                                .getMeasurement(stage.assessmentId.toString())
+                                ?.toDomain()
+                                ?.takeIf { it.userId == userId && it.valid && !it.measuredAt.isAfter(now) }
+                        }
+                    val runs =
+                        if (stage == null) {
+                            emptyList()
+                        } else {
+                            listOfNotNull(
+                                db.runDao().latestPassedChallenge(owner, now)?.toDomain(),
+                                db.runDao().longestContinuousTime(owner, now)?.toDomain(),
+                                db.runDao().longestContinuousDistance(owner, now)?.toDomain(),
+                            ).distinctBy { it.id }
+                        }
+                    DomainResult.Success(
+                        GoalJourneyBasis(userId, runs, measurement, now).takeIf { measurement != null || runs.isNotEmpty() },
+                    )
+                }.getOrNull()
     }

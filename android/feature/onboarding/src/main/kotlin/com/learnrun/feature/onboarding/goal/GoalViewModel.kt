@@ -229,7 +229,7 @@ internal fun GoalUiState.toGoalInput(): GoalInput {
 
 /**
  * 온보딩 목표 단계 검사(T181). 숫자로 못 바꾸는 칸, 최종 목표만 넣고 고정값을 비운 경우(FR-005), 범위 규칙 순서로 본다.
- * 설정은 아직 [goalViolations]를 쓴다(T182).
+ * 설정 목표 화면도 같은 검사를 쓴다(T182).
  */
 internal fun GoalUiState.fixedGoalViolations(): List<GoalViolation> {
     val axis = axis?.fixedGoalAxis() ?: return emptyList()
@@ -325,7 +325,8 @@ internal fun GoalUiState.withFixedGoalProfile(profile: UserProfile): GoalUiState
     }
 }
 
-private fun GoalUiState.withRecordMs(ms: Long?): GoalUiState {
+/** 목표 기록 칸을 저장 값 그대로 채운다. 예전에 초까지 저장한 값도 지우지 않는다(FR-008). */
+internal fun GoalUiState.withRecordMs(ms: Long?): GoalUiState {
     val seconds = ms?.div(1_000)
     return copy(
         recordMinutes = seconds?.div(60)?.toString().orEmpty(),

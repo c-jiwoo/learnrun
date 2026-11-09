@@ -64,6 +64,7 @@ object GoalTestTags {
     const val NEXT = "onboarding_goal_next"
     const val ERROR = "onboarding_goal_error"
     const val RECORD_SUGGESTION = "onboarding_goal_record_suggestion"
+    const val RECORD_LEGACY = "onboarding_goal_record_legacy"
 
     fun axis(axis: Axis) = "onboarding_goal_axis_${axis.name}"
 
@@ -106,7 +107,7 @@ class GoalActions(
     val changeRecordMinutes: (String) -> Unit,
     val changeRecordSeconds: (String) -> Unit,
     val submit: () -> Unit,
-    // 시간 고정의 최종 목표 거리(온보딩만 쓴다). 설정은 T182 전까지 넘기지 않는다.
+    // 시간 고정의 최종 목표 거리. 온보딩과 설정(T182)이 넘긴다.
     val changeTargetDistance: (String) -> Unit = {},
 )
 
@@ -162,11 +163,11 @@ private fun AxisHowTo(axis: Axis) {
 }
 
 /**
- * 고른 축의 온보딩 입력 카드. 고정값 칸과 선택 최종 목표 칸을 같이 받는다(FR-005).
- * 측정 전이라 추천 기록은 보여 주지 않는다(FR-029).
+ * 고른 축의 목표 입력 카드. 고정값 칸과 선택 최종 목표 칸을 같이 받는다(FR-005). 설정 목표 화면(T182)도 같은 카드를 쓴다.
+ * 온보딩은 측정 전이라 추천 기록을 보여 주지 않는다(FR-029).
  */
 @Composable
-private fun GoalAxisInput(
+internal fun GoalAxisInput(
     axis: Axis?,
     state: GoalUiState,
     actions: GoalActions,
@@ -337,7 +338,7 @@ private fun OnboardingOptionalField(
 }
 
 @Composable
-private fun GoalError(state: GoalUiState) {
+internal fun GoalError(state: GoalUiState) {
     state.violations.firstOrNull()?.let {
         Text(
             text = stringResource(errorText(it, state)),
@@ -386,7 +387,7 @@ private fun RecordTimeInput(
     state: GoalUiState,
     actions: GoalActions,
 ) {
-    // 목표 기록은 분 단위로만 받는다. 저장돼 있던 초는 분을 고치면 지운다.
+    // 목표 기록은 분 단위로만 받는다. 저장돼 있던 초는 분을 고치면 지운다(FR-008).
     NumberField(
         value = state.recordMinutes,
         onChange = {
@@ -399,6 +400,16 @@ private fun RecordTimeInput(
         modifier = Modifier.fillMaxWidth(),
     )
     Hint(R.string.onboarding_goal_record_hint)
+    // 예전에 초까지 저장한 목표 기록은 칸에 분만 보이므로 저장된 값을 그대로 한 줄 더 보여 준다.
+    val legacySeconds = state.recordSeconds.toIntOrNull()?.takeIf { it > 0 }
+    if (legacySeconds != null) {
+        Text(
+            text = stringResource(R.string.onboarding_goal_record_legacy, state.recordMinutes.toIntOrNull() ?: 0, legacySeconds),
+            style = LearnRunTheme.typography.caption,
+            color = LearnRunTheme.colors.textSecondary,
+            modifier = Modifier.testTag(GoalTestTags.RECORD_LEGACY),
+        )
+    }
 }
 
 @Composable
