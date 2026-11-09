@@ -178,6 +178,7 @@ import com.learnrun.feature.report.navigation.ReportExitRoutes
 import com.learnrun.feature.report.navigation.ReportRoutes
 import com.learnrun.feature.report.navigation.closeReport
 import com.learnrun.feature.report.navigation.reportGraph
+import com.learnrun.feature.stage.home.HomeProgress
 import com.learnrun.feature.stage.home.StageHomeChrome
 import com.learnrun.feature.stage.home.StageHomeLoadState
 import com.learnrun.feature.stage.home.StageHomeLoadStatus
@@ -384,6 +385,8 @@ fun LearnRunNavHost(
     // 012 홈 상단 누적 XP·연속 표시, 홈 이번 주 목표 달성 카드, 기록 탭 상단 요약. null이면 그리지 않는다.
     homeTopBar: (@Composable () -> Unit)? = null,
     homeBottomCard: (@Composable () -> Unit)? = null,
+    // 012 누적 XP·연속 주. 홈 안내 카드의 "연속 N주"가 위 줄과 같은 값을 쓰게 넘긴다(012 FR-011). null이면 004 테스트용 값을 쓴다.
+    homeProgress: (@Composable () -> HomeProgress)? = null,
     recordsHeader: (@Composable () -> Unit)? = null,
     watchSettings: (@Composable (onBack: () -> Unit) -> Unit)? = null,
     // 설정 메인의 계정 카드·행 값. null이면 값 없이(빈 칸으로) 그린다.
@@ -630,6 +633,7 @@ fun LearnRunNavHost(
                                 onLowerStageSuggestionShown = { stageViewModel?.onLowerStageSuggestionShown(it) },
                                 modifier = Modifier.testTag(NavigationTestTags.STAGE_HOME),
                                 topBarContent = homeTopBar,
+                                progress = homeProgress?.invoke(),
                                 bottomCardContent = homeBottomCard,
                             )
                         }

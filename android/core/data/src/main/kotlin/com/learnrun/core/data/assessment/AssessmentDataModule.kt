@@ -1,6 +1,7 @@
 package com.learnrun.core.data.assessment
 
 import com.learnrun.core.data.db.UserDatabaseProvider
+import com.learnrun.core.data.stage.RunFinalizedHook
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.assessment.AssessmentRepository
 import com.learnrun.core.domain.common.IdGenerator
@@ -31,7 +32,17 @@ object AssessmentDataModule {
         stages: StageRepository,
         journeyRules: JourneyRules,
         reassessmentJourneys: ReassessmentJourneyRepository,
-    ): AssessmentRepositoryImpl = AssessmentRepositoryImpl(databases, outbox, ids, stages, journeyRules, reassessmentJourneys)
+        finalizedHooks: Set<@JvmSuppressWildcards RunFinalizedHook>,
+    ): AssessmentRepositoryImpl =
+        AssessmentRepositoryImpl(
+            databases,
+            outbox,
+            ids,
+            stages,
+            journeyRules,
+            reassessmentJourneys,
+            finalizedHooks = finalizedHooks,
+        )
 
     // app의 Application이 install해야 답하기 전 목표 변경을 감지한다(T040·T101).
     @Provides
