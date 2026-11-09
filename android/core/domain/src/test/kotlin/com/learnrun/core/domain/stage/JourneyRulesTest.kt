@@ -18,7 +18,6 @@ import com.learnrun.core.domain.model.run.TargetDistanceMeasurement
 import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.run.WeightSource
 import com.learnrun.core.domain.model.stage.AssessmentConfiguration
-import com.learnrun.core.domain.model.stage.ContinuousSegment
 import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.MeasurementEndReason
 import com.learnrun.core.domain.model.stage.MeasurementResult
@@ -124,16 +123,11 @@ class JourneyRulesTest {
     }
 
     @Test
-    fun `처음 달려요 최장 연속 3분이면 버티기 2분 42초와 범위 안 이정표 중간 목표를 준다`() {
-        val preview =
-            rules.firstJourney(
-                measurement(800.0, 600_000, AssessmentConfiguration.WALK_RUN),
-                duration(30),
-                ContinuousSegment(durationMs = 180_000, distanceMeters = 450.0),
-            )
+    fun `쉬지 않고 3분을 느리게 달리면 버티기 2분 42초와 범위 안 이정표 중간 목표를 준다`() {
+        val preview = rules.firstJourney(measurement(300.0, 180_000), duration(30))
 
         assertEquals(JourneyKind.HOLD, preview.kind)
-        assertEquals(HoldReason.WALK_RUN, preview.holdReason)
+        assertEquals(HoldReason.WALKING_PACE, preview.holdReason)
         assertEquals(Goal(Axis.DURATION, durationMs = 162_000), preview.firstStageGoal)
         // 첫 칸 10%로 30단계를 쌓아도 15분 18초까지라 30분에 닿지 않는다. 범위 안 이정표는 5분·10분이다.
         assertEquals(Goal(Axis.DURATION, durationMs = 918_000), preview.reachableGoal)
@@ -144,15 +138,15 @@ class JourneyRulesTest {
         assertEquals(30, preview.maxStageNumber)
     }
 
+    // T165: 2026-11-09 전 처음 달려요(WALK_RUN) 측정도 가장 긴 연속 구간 없이 같은 규칙으로 판단한다(FR-036).
     @Test
-    fun `처음 달려요인데 가장 긴 연속 구간이 없으면 Validation이다`() {
-        val error =
-            assertThrows(JourneyValidationException::class.java) {
-                rules.firstJourney(measurement(800.0, 600_000, AssessmentConfiguration.WALK_RUN), duration(30), longestContinuous = null)
-            }
-
-        assertEquals("REQUIRED", error.error.code)
-        assertEquals("longestContinuous", error.error.field)
+    fun `처음 달려요 측정도 같은 측정값이면 일반 측정과 같은 첫 여정이다`() {
+        for ((distance, sustained) in listOf(1_100.0 to 600_000L, 3_000.0 to 1_200_000L, 300.0 to 180_000L)) {
+            assertEquals(
+                rules.firstJourney(measurement(distance, sustained), duration(30)),
+                rules.firstJourney(measurement(distance, sustained, AssessmentConfiguration.WALK_RUN), duration(30)),
+            )
+        }
     }
 
     @Test
@@ -286,7 +280,6 @@ class JourneyRulesTest {
         when (val type = event.text("type")) {
             "firstJourney" -> {
                 val input = event.getValue("measurement").jsonObject
-                val segment = event["longestContinuous"]?.takeUnless { it == JsonNull }?.jsonObject
                 previewJson(
                     rules.firstJourney(
                         measurement(
@@ -295,12 +288,6 @@ class JourneyRulesTest {
                             AssessmentConfiguration.valueOf(input.text("configuration")),
                         ),
                         target(event.getValue("target").jsonObject),
-                        segment?.let {
-                            ContinuousSegment(
-                                it.getValue("durationMs").jsonPrimitive.long,
-                                it.getValue("distanceMeters").jsonPrimitive.double,
-                            )
-                        },
                     ),
                 )
             }

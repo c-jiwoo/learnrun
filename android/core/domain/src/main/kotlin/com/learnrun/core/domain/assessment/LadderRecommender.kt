@@ -1,8 +1,6 @@
 package com.learnrun.core.domain.assessment
 
 import com.learnrun.core.domain.assessment.model.LadderRecommendation
-import com.learnrun.core.domain.assessment.model.MeasurementComputation
-import com.learnrun.core.domain.model.stage.ContinuousSegment
 import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.MeasurementResult
 import com.learnrun.core.domain.stage.JourneyPreview
@@ -17,54 +15,44 @@ import java.math.RoundingMode
  * VDOT·0.9 환산·걷기 판별·상한·세계 기록은 004가 계산하고 여기서 다시 하지 않는다. 체감 강도는 입력으로 받지 않는다.
  */
 object LadderRecommender {
-    /** [computation]은 측정 run으로 다시 계산한 값이다. 처음 달려요 측정이면 가장 긴 연속 달리기를 004에 넘긴다. */
+    /** 처음 달려요 측정도 다른 측정과 같이 측정 결과의 쉬지 않고 달린 값만 쓴다(2026-11-09). */
     fun recommend(
         measurement: MeasurementResult,
-        computation: MeasurementComputation,
         target: ProfileStageTarget,
         rules: JourneyRules,
     ): LadderRecommendation {
         require(measurement.valid) { "무효 측정으로는 추천하지 않는다" }
-        val preview = rules.firstJourney(measurement, target, longestContinuous(computation))
-        return wrap(preview, measurement, computation)
+        val preview = rules.firstJourney(measurement, target)
+        return wrap(preview, measurement)
     }
 
     /** 004 미리보기에 이유 한 줄을 붙인다. 재측정 새 여정 제안(`ReassessmentEvaluator`)도 같이 쓴다. */
     fun wrap(
         preview: JourneyPreview,
         measurement: MeasurementResult,
-        computation: MeasurementComputation,
     ): LadderRecommendation =
         LadderRecommendation(
             kind = preview.kind,
             fixedValue = preview.fixedGoal,
             finalTarget = preview.finalTarget,
             firstGoal = preview.firstStageGoal,
-            reason = reason(preview, measurement, longestContinuous(computation)),
+            reason = reason(preview, measurement),
             pace = preview.firstPaceRange,
             intermediateOptions = preview.intermediateOptions,
             defaultIntermediate = preview.defaultIntermediate,
         )
 
-    /** 처음 달려요 측정의 가장 긴 연속 달리기. 그 밖의 측정이나 값이 없으면 null이다. 001 `selectLadder`에도 이 값을 넘긴다. */
-    fun longestContinuous(computation: MeasurementComputation): ContinuousSegment? {
-        val durationMs = computation.longestRunMs ?: return null
-        val meters = computation.longestRunMeters ?: return null
-        return ContinuousSegment(durationMs, meters).takeIf { durationMs > 0 && meters > 0 }
-    }
-
     // 늘리기·줄이기: "4km를 26분에 달렸으니 10km 75분 59초부터 시작해요"
-    // 버티기: "9분을 쉬지 않고 달렸으니 8분부터 늘려 가요". 처음 달려요는 가장 긴 연속 달리기를 측정값으로 쓴다.
+    // 버티기: "9분을 쉬지 않고 달렸으니 8분부터 늘려 가요"
     private fun reason(
         preview: JourneyPreview,
         measurement: MeasurementResult,
-        longest: ContinuousSegment?,
     ): String {
         val goal = goalText(preview)
         return when (preview.kind) {
             JourneyKind.HOLD -> {
-                val durationMs = longest?.durationMs ?: measurement.sustainedMs
-                val meters = longest?.distanceMeters ?: measurement.distanceMeters
+                val durationMs = measurement.sustainedMs
+                val meters = measurement.distanceMeters
                 val measured = if (preview.fixedDurationMs != null) AssessmentText.duration(durationMs) else AssessmentText.distance(meters)
                 AssessmentPhrases
                     .text(AssessmentPhrases.REASON_HOLD)

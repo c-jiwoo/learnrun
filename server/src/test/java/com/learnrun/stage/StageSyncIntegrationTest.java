@@ -27,6 +27,16 @@ class StageSyncIntegrationTest extends StageApiTestSupport {
     POSTGRES.start();
   }
 
+  // 2026-11-09(004 T167, 003 FR-013): 이전 처음 달려요(WALK_RUN) 측정도 무조건 버티기가 아니라 같은 규칙으로 판단한다.
+  @Test
+  void legacyWalkRunMeasurementAcceptsMeasuredExtendLadder() {
+    var b = prepare(createAccount(), true, MeasurementConfiguration.WALK_RUN);
+
+    assertEquals(
+        "APPLIED",
+        ladderSync(b.account(), UUID.randomUUID(), b.ladder()).at("/results/0/status").asText());
+  }
+
   @Test
   void firstOfflineLadderRetriesAfterPreparingExistingFoundationShapes() {
     var b = prepare(createAccount(), false);

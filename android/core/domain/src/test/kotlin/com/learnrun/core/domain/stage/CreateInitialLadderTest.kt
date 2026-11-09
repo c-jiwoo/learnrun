@@ -6,7 +6,6 @@ import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
-import com.learnrun.core.domain.model.stage.ContinuousSegment
 import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.JourneyStartBasis
 import com.learnrun.core.domain.model.stage.LadderChoice
@@ -297,7 +296,7 @@ class CreateInitialLadderTest {
     }
 
     @Test
-    fun `처음 달려요 버티기는 넘겨받은 중간 목표로 여정을 만들고 intermediateGoal을 남긴다`() {
+    fun `버티기는 넘겨받은 중간 목표로 여정을 만들고 intermediateGoal을 남긴다`() {
         val initial =
             engine.createInitialLadder(
                 walkRunReservation(),
@@ -305,7 +304,6 @@ class CreateInitialLadderTest {
                 3,
                 clock(),
                 journeyGoal = minutes(10),
-                longestContinuous = ContinuousSegment(durationMs = 180_000, distanceMeters = 450.0),
             )
 
         assertEquals(JourneyKind.HOLD, initial.ladder.kind)
@@ -376,22 +374,7 @@ class CreateInitialLadderTest {
         assertEquals(false, engine.createInitialLadder(reservation, LadderChoice.DEFAULT, 3, clock()).ladder.intermediateGoal)
     }
 
-    @Test
-    fun `가장 긴 연속 구간은 버티기 여정에만 넘긴다`() {
-        val error =
-            assertThrows(JourneyValidationException::class.java) {
-                engine.createInitialLadder(
-                    extendReservation(5_000.0),
-                    LadderChoice.DEFAULT,
-                    3,
-                    clock(),
-                    longestContinuous = ContinuousSegment(durationMs = 180_000, distanceMeters = 450.0),
-                )
-            }
-        assertEquals("longestContinuous", error.error.field)
-    }
-
-    /** 처음 달려요 최장 연속 3분, 30분 고정의 `firstJourney` 결과(버티기 2분 42초)를 담은 예약. */
+    /** 쉬지 않고 3분을 느리게 달린 측정, 30분 고정의 `firstJourney` 결과(버티기 2분 42초)를 담은 예약. */
     private fun walkRunReservation(): LadderReservation =
         reservation(
             axis = Axis.DURATION,

@@ -151,29 +151,17 @@ class PendingProposalRefresherTest {
             )
         }
 
+    // 2026-11-09(003 T139): 가장 긴 연속 구간을 쓰지 않으므로 측정 run이 없어도 측정 결과로 다시 판단한다.
     @Test
-    fun `측정 run이 없으면 축이 같을 때는 판단하지 않고 제안을 그대로 둔다`() =
+    fun `측정 run이 없어도 바뀐 목표로 다시 판단해 새 제안을 만든다`() =
         runTest {
             val old = savedProposal()
             deleteRunOf(old)
 
-            assertEquals(
-                DomainResult.Success(null),
-                refresher.refresh(profile(Axis.DURATION, Goal(Axis.DURATION, durationMs = 40 * 60_000L))),
-            )
-            assertEquals(listOf(old), stages.observeReservations().first())
-        }
+            val renewed = refresher.refresh(profile(Axis.DISTANCE, Goal(Axis.DISTANCE, distanceMeters = 3_000.0))).getOrNull()!!
 
-    @Test
-    fun `측정 run이 없어도 축이 바뀌었으면 첫 측정 제안을 닫는다`() =
-        runTest {
-            val old = savedProposal()
-            deleteRunOf(old)
-
-            assertEquals(
-                DomainResult.Success(null),
-                refresher.refresh(profile(Axis.DISTANCE, Goal(Axis.DISTANCE, distanceMeters = 3_000.0))),
-            )
+            assertEquals(Axis.DISTANCE, renewed.axis)
+            assertEquals(old.measurementId, renewed.measurementId)
             assertEquals(
                 LadderReservationStatus.CANCELLED,
                 stages

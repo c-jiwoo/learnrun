@@ -5,7 +5,6 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
-import com.learnrun.core.domain.model.stage.ContinuousSegment
 import com.learnrun.core.domain.model.stage.Journey
 import com.learnrun.core.domain.model.stage.JourneyEndReason
 import com.learnrun.core.domain.model.stage.JourneyKind
@@ -33,13 +32,11 @@ import com.learnrun.core.domain.stage.model.StageLadder
  */
 interface ReassessmentJourneyRepository {
     /**
-     * [journeyGoal]은 30단계로 못 닿을 때 고른 중간 목표(null이면 기본 선택), [longestContinuous]는 처음 달려요 재측정이면
-     * 003이 측정 run에서 다시 구한 가장 긴 연속 구간이다. 저장한 StageState를 돌려준다.
+     * [journeyGoal]은 30단계로 못 닿을 때 고른 중간 목표(null이면 기본 선택)다. 저장한 StageState를 돌려준다.
      */
     suspend fun acceptReassessmentJourney(
         reservationId: Id,
         journeyGoal: Goal? = null,
-        longestContinuous: ContinuousSegment? = null,
     ): DomainResult<StageState>
 }
 
@@ -68,7 +65,6 @@ class ReassessmentJourneyRule(
         reservation: LadderReservation,
         measurement: MeasurementResult,
         journeyGoal: Goal?,
-        longestContinuous: ContinuousSegment?,
         clock: Clock,
     ): ReassessmentJourneyStart {
         val owner = state.userId
@@ -84,7 +80,7 @@ class ReassessmentJourneyRule(
         if (measurement.type != MeasurementType.REASSESSMENT) invalid(ValidationCodes.NOT_ALLOWED, "measurement.type")
         if (!ladder.isJourney || ladder.id != state.ladderId) invalid(ValidationCodes.NOT_ALLOWED, "ladder")
         val proposal =
-            when (val level = levelRule.evaluate(ladder, state, measurement, longestContinuous)) {
+            when (val level = levelRule.evaluate(ladder, state, measurement)) {
                 // 1단계 이상을 채우면 새 여정 없이 지금 스테이지를 유지한다(FR-041).
                 is ReassessmentLevel.AtStage -> invalid(ValidationCodes.NOT_ALLOWED, "reservation")
 

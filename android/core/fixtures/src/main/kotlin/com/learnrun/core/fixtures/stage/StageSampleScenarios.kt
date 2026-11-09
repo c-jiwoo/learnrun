@@ -8,8 +8,6 @@ import com.learnrun.core.domain.model.run.Judgement
 import com.learnrun.core.domain.model.run.RecommendationKind
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
-import com.learnrun.core.domain.model.stage.AssessmentConfiguration
-import com.learnrun.core.domain.model.stage.ContinuousSegment
 import com.learnrun.core.domain.model.stage.Journey
 import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.LadderChoice
@@ -282,7 +280,7 @@ internal object StageSampleScenarios {
             )
         val acceptedAt = f.now.minusSeconds(7_200)
         val proposal =
-            when (val level = DefaultReassessmentLevelRule().evaluate(old.ladder, old.setup.state, measurement, null)) {
+            when (val level = DefaultReassessmentLevelRule().evaluate(old.ladder, old.setup.state, measurement)) {
                 is ReassessmentLevel.BelowFirstStage -> level.proposal
                 is ReassessmentLevel.AtStage -> error("Reassessment sample must fall below the first stage: $level")
             }
@@ -312,7 +310,6 @@ internal object StageSampleScenarios {
                 reservation = offered,
                 measurement = measurement,
                 journeyGoal = null,
-                longestContinuous = null,
                 clock = FixedClock(acceptedAt, f.zone),
             )
         val ladder = accepted.ladder
@@ -519,8 +516,9 @@ internal object StageSampleScenarios {
     }
 
     /**
-     * 처음 달려요 측정에서 가장 길게 쉬지 않고 달린 구간이 3분이고 시간 고정 30분이다(US6-4). 버티기 1단계는 3분 × 0.9 = 2분 42초이고,
-     * 30단계로 30분에 닿지 못해 중간 목표 후보 중 기본 선택(가장 큰 값)을 여정 목표로 둔다(FR-010, FR-036).
+     * 쉬지 않고 달린 시간 3분(300m, 걷기 기준보다 느린 측정)이고 시간 고정 30분이다(US6-4). 버티기 1단계는 3분 × 0.9 = 2분 42초이고,
+     * 30단계로 30분에 닿지 못해 중간 목표 후보 중 기본 선택(가장 큰 값)을 여정 목표로 둔다(FR-010, FR-036). 2026-11-09부터 처음 달려요
+     * 최장 연속 구간 입력은 없다(004 T169).
      */
     fun firstJourneyIntermediate(f: SampleFactory): SampleBundle =
         bundle(
@@ -528,8 +526,8 @@ internal object StageSampleScenarios {
             savedSetup(
                 f,
                 profileGoal = Goal(Axis.DURATION, durationMs = JOURNEY_FIXED_MS),
+                measured = 300.0 to 180_000L,
                 currentStage = 1,
-                walkRunLongest = ContinuousSegment(durationMs = 180_000L, distanceMeters = 400.0),
             ),
         )
 
@@ -601,7 +599,6 @@ internal object StageSampleScenarios {
         currentStage: Int? = 5,
         assessmentWeek: LocalDate = f.lastMonday.minusWeeks(1),
         stagesBeforeLast: Int = 0,
-        walkRunLongest: ContinuousSegment? = null,
     ): SavedSetup {
         val axis = profileGoal.axis
         val placeholder =
@@ -621,11 +618,9 @@ internal object StageSampleScenarios {
             base.assessment.measurement.copy(
                 distanceMeters = distance,
                 sustainedMs = sustainedMs,
-                // 처음 달려요는 걷기가 섞여 편한 페이스를 남기지 않는다.
-                comfortablePaceSecPerKm = if (walkRunLongest == null) sustainedMs / distance else null,
-                configuration = if (walkRunLongest == null) base.assessment.measurement.configuration else AssessmentConfiguration.WALK_RUN,
+                comfortablePaceSecPerKm = sustainedMs / distance,
             )
-        val preview = DefaultJourneyRules().firstJourney(measurement, requireNotNull(ProfileStageTarget.of(base.profile)), walkRunLongest)
+        val preview = DefaultJourneyRules().firstJourney(measurement, requireNotNull(ProfileStageTarget.of(base.profile)))
         val reservation =
             base.reservation.copy(
                 recommendedFirstGoal = preview.firstStageGoal,
@@ -642,7 +637,6 @@ internal object StageSampleScenarios {
                 FixedClock(appliedAt, f.zone),
                 // 30단계로 여정 목표에 못 닿으면 003 측정 결과 화면의 기본 선택(가장 큰 중간 목표)으로 만든다.
                 journeyGoal = preview.defaultIntermediate,
-                longestContinuous = walkRunLongest,
             )
         val ladder = initial.ladder
         val journey = requireNotNull(initial.journey)
@@ -654,16 +648,6 @@ internal object StageSampleScenarios {
                 assessment =
                     base.assessment.copy(
                         measurement = measurement,
-                        // 가장 긴 연속 구간의 시간은 측정 run의 최대 연속 이동 시간으로 남는다. 측정 run에는 연속 거리를 두지 않는다(001 검증).
-                        run =
-                            walkRunLongest?.let { segment ->
-                                base.assessment.run.copy(
-                                    tracking =
-                                        base.assessment.run.tracking.copy(
-                                            maxContinuousMovingMs = segment.durationMs,
-                                        ),
-                                )
-                            } ?: base.assessment.run,
                     ),
                 reservation = reservation.copy(appliedLadderId = ladder.id, appliedJourneyId = journey.id),
                 state =

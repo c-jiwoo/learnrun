@@ -6,7 +6,6 @@ import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.stage.AssessmentConfiguration
-import com.learnrun.core.domain.model.stage.ContinuousSegment
 import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.MeasurementEndReason
 import com.learnrun.core.domain.model.stage.MeasurementResult
@@ -45,7 +44,7 @@ class ReassessmentLevelRuleTest {
         assertTrue(distance < requireNotNull(eighth.distanceMeters))
         val before = state.copy()
 
-        assertEquals(ReassessmentLevel.AtStage(7), rule.evaluate(ladder, state, measurement(distance, 1_800_000), null))
+        assertEquals(ReassessmentLevel.AtStage(7), rule.evaluate(ladder, state, measurement(distance, 1_800_000)))
         assertEquals(before, state)
     }
 
@@ -55,11 +54,11 @@ class ReassessmentLevelRuleTest {
         val sixth = goalAt(ladder, 6)
         assertEquals(
             ReassessmentLevel.AtStage(6),
-            rule.evaluate(ladder, state(ladder, 3), measurement(requireNotNull(sixth.distanceMeters), 1_800_000), null),
+            rule.evaluate(ladder, state(ladder, 3), measurement(requireNotNull(sixth.distanceMeters), 1_800_000)),
         )
 
         // 20분 측정은 30분 예상 거리로 바꿔 견준다. 첫 여정을 만든 3km/20분은 0.9를 곱하지 않은 예상 4.41km라 1단계(3.97km)보다 높다.
-        val level = rule.evaluate(ladder, state(ladder, 1), measurement(3_000.0, 1_200_000), null) as ReassessmentLevel.AtStage
+        val level = rule.evaluate(ladder, state(ladder, 1), measurement(3_000.0, 1_200_000)) as ReassessmentLevel.AtStage
         val predicted = Vdot.distanceMeters(Vdot.of(3_000.0, 1_200_000.0), 1_800_000.0)
         assertTrue(requireNotNull(goalAt(ladder, level.stageNumber).distanceMeters) <= predicted)
         if (level.stageNumber < ladder.maxStageNumber) {
@@ -72,7 +71,7 @@ class ReassessmentLevelRuleTest {
         val ladder = journey(measurement(3_000.0, 1_200_000), thirtyToFive)
         assertEquals(
             ReassessmentLevel.AtStage(ladder.maxStageNumber),
-            rule.evaluate(ladder, state(ladder, 2), measurement(7_000.0, 1_800_000), null),
+            rule.evaluate(ladder, state(ladder, 2), measurement(7_000.0, 1_800_000)),
         )
     }
 
@@ -80,7 +79,7 @@ class ReassessmentLevelRuleTest {
     fun `측정값이 1단계보다 낮을 때만 측정 기준 새 여정을 제안한다`() {
         val ladder = journey(measurement(3_000.0, 1_200_000), thirtyToFive)
         val low = measurement(2_400.0, 1_200_000)
-        val result = rule.evaluate(ladder, state(ladder, 4), low, null)
+        val result = rule.evaluate(ladder, state(ladder, 4), low)
 
         val proposal = (result as ReassessmentLevel.BelowFirstStage).proposal
         assertEquals(journeyRules.firstJourney(low, thirtyToFive), proposal)
@@ -88,7 +87,7 @@ class ReassessmentLevelRuleTest {
         assertEquals(JourneyKind.HOLD, proposal.kind)
         // 2.68km/20분은 30분 예상 3.95km로 1단계(3.97km)보다 낮지만 1단계 페이스(× 0.9 = 3.55km)는 걷기 기준보다 빠르다.
         val slightlyLow = measurement(2_680.0, 1_200_000)
-        val extend = (rule.evaluate(ladder, state(ladder, 4), slightlyLow, null) as ReassessmentLevel.BelowFirstStage).proposal
+        val extend = (rule.evaluate(ladder, state(ladder, 4), slightlyLow) as ReassessmentLevel.BelowFirstStage).proposal
         assertEquals(JourneyKind.EXTEND, extend.kind)
         assertTrue(requireNotNull(extend.firstStageGoal.distanceMeters) < requireNotNull(ladder.firstStageGoal.distanceMeters))
         assertEquals(Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 5_000.0), proposal.finalTarget)
@@ -103,10 +102,10 @@ class ReassessmentLevelRuleTest {
         // 10km를 3단계 목표 기록에 달렸다.
         assertEquals(
             ReassessmentLevel.AtStage(3),
-            rule.evaluate(ladder, state(ladder, 1), measurement(10_000.0, requireNotNull(third.targetTimeMs)), null),
+            rule.evaluate(ladder, state(ladder, 1), measurement(10_000.0, requireNotNull(third.targetTimeMs))),
         )
         val slower = measurement(10_000.0, requireNotNull(ladder.firstStageGoal.targetTimeMs) + 60_000)
-        val below = rule.evaluate(ladder, state(ladder, 1), slower, null) as ReassessmentLevel.BelowFirstStage
+        val below = rule.evaluate(ladder, state(ladder, 1), slower) as ReassessmentLevel.BelowFirstStage
         assertEquals(journeyRules.firstJourney(slower, target), below.proposal)
     }
 
@@ -119,28 +118,30 @@ class ReassessmentLevelRuleTest {
         val fourth = requireNotNull(goalAt(ladder, 4).durationMs)
         val fifth = requireNotNull(goalAt(ladder, 5).durationMs)
         assertTrue(fourth < fifth)
-        assertEquals(ReassessmentLevel.AtStage(4), rule.evaluate(ladder, state(ladder, 2), measurement(1_300.0, fourth), null))
+        assertEquals(ReassessmentLevel.AtStage(4), rule.evaluate(ladder, state(ladder, 2), measurement(1_300.0, fourth)))
 
-        val walkRun = measurement(2_000.0, 1_200_000, AssessmentConfiguration.WALK_RUN)
-        val segment = ContinuousSegment(durationMs = fifth, distanceMeters = 900.0)
-        assertEquals(ReassessmentLevel.AtStage(5), rule.evaluate(ladder, state(ladder, 2), walkRun, segment))
-        val short = ContinuousSegment(durationMs = 180_000, distanceMeters = 400.0)
-        val below = rule.evaluate(ladder, state(ladder, 2), walkRun, short) as ReassessmentLevel.BelowFirstStage
+        // T165: 처음 달려요(WALK_RUN) 측정도 측정의 쉬지 않고 달린 값으로 같은 수준을 낸다.
+        val walkRun = measurement(1_400.0, fifth, AssessmentConfiguration.WALK_RUN)
         assertEquals(
-            journeyRules.firstJourney(walkRun, ProfileStageTarget(Axis.DURATION, Goal(Axis.DURATION, durationMs = 1_800_000), null), short),
+            rule.evaluate(ladder, state(ladder, 2), walkRun.copy(configuration = AssessmentConfiguration.COMFORTABLE)),
+            rule.evaluate(ladder, state(ladder, 2), walkRun),
+        )
+        assertEquals(ReassessmentLevel.AtStage(5), rule.evaluate(ladder, state(ladder, 2), walkRun))
+        val short = measurement(400.0, 180_000, AssessmentConfiguration.WALK_RUN)
+        val below = rule.evaluate(ladder, state(ladder, 2), short) as ReassessmentLevel.BelowFirstStage
+        assertEquals(
+            journeyRules.firstJourney(short, ProfileStageTarget(Axis.DURATION, Goal(Axis.DURATION, durationMs = 1_800_000), null)),
             below.proposal,
         )
         assertEquals(JourneyKind.HOLD, below.proposal.kind)
     }
 
     @Test
-    fun `처음 달려요 연속 구간이 없거나 측정이 무효이거나 다른 여정이면 Validation이다`() {
+    fun `측정이 무효이거나 다른 여정이면 Validation이다`() {
         val ladder = journey(measurement(3_000.0, 1_200_000), thirtyToFive)
         val state = state(ladder, 3)
         val cases =
             listOf(
-                Triple(ladder, state, measurement(3_000.0, 1_200_000, AssessmentConfiguration.WALK_RUN)) to
-                    (ValidationCodes.REQUIRED to "longestContinuous"),
                 Triple(ladder, state, measurement(3_000.0, 1_200_000).copy(valid = false)) to
                     (ValidationCodes.NOT_ALLOWED to "measurement.valid"),
                 Triple(ladder, state.copy(ladderId = Id(UUID(0, 77))), measurement(3_000.0, 1_200_000)) to
@@ -150,7 +151,7 @@ class ReassessmentLevelRuleTest {
                 Triple(ladder, state, measurement(0.0, 1_200_000)) to (ValidationCodes.OUT_OF_RANGE to "measurement.distanceMeters"),
             )
         for ((input, expected) in cases) {
-            val error = assertThrows(JourneyValidationException::class.java) { rule.evaluate(input.first, input.second, input.third, null) }
+            val error = assertThrows(JourneyValidationException::class.java) { rule.evaluate(input.first, input.second, input.third) }
             assertEquals(expected.first, error.error.code)
             assertEquals(expected.second, error.error.field)
         }

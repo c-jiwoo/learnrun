@@ -461,14 +461,13 @@ public class StageRuleValidator {
 
   /**
    * 측정 근거 1단계(FR-008·FR-036, research §9·§12). VDOT 환산값 × 0.9(시간 고정, 10m 내림)·÷ 0.9(거리 고정, 1초 올림)이고
-   * 목표 페이스가 걷기 기준보다 느리거나 처음 달려요 측정이면 버티기다. 버티기 1단계는 측정의 최대 연속 값 × 0.9인데, 처음 달려요는 걷기를 뺀 연속 구간을 서버가
-   * 모르므로 측정 전체 값 × 0.9 이하인지만 본다.
+   * 목표 페이스가 걷기 기준보다 느리면 버티기이고 버티기 1단계는 측정의 쉬지 않고 달린 값 × 0.9다. 2026-11-09부터 처음 달려요(이전 WALK_RUN 측정
+   * 포함)도 같은 규칙이다(003 FR-013, 004 T167).
    */
   private static void measuredFirstStage(StageLadderCreate l, MeasurementResult m) {
     var scored = scoredFirstGoals(l, m.distanceMeters(), m.sustainedMs(), FIRST_STAGE_RATIO);
     boolean walking =
-        m.configuration() == MeasurementConfiguration.WALK_RUN
-            || scored.isEmpty()
+        scored.isEmpty()
             || pace(l.axis(), l.fixedDurationMs(), l.targetDistanceMeters(), scored.get(0))
                 > WALKING_PACE_SEC_PER_KM;
     if (walking != (l.kind() == JourneyKind.HOLD)) throw violation("JOURNEY_KIND_BASIS");
@@ -477,12 +476,7 @@ public class StageRuleValidator {
       return;
     }
     Goal hold = holdFirstGoal(l, m.distanceMeters(), m.sustainedMs());
-    boolean matches =
-        m.configuration() == MeasurementConfiguration.WALK_RUN
-            ? !harderOrEqual(JourneyKind.HOLD, l.axis(), l.firstStageGoal(), hold)
-                || hold.equals(l.firstStageGoal())
-            : hold.equals(l.firstStageGoal());
-    if (!matches) throw violation("FIRST_STAGE_GOAL");
+    if (!hold.equals(l.firstStageGoal())) throw violation("FIRST_STAGE_GOAL");
   }
 
   /**
@@ -534,8 +528,7 @@ public class StageRuleValidator {
     var ratio = scoredFirstGoals(l, distance, duration, FIRST_STAGE_RATIO);
     var tried = scoredFirstGoals(l, distance, duration, 1.0);
     boolean walking =
-        (measurement != null && measurement.configuration() == MeasurementConfiguration.WALK_RUN)
-            || ratio.isEmpty()
+        ratio.isEmpty()
             || pace(l.axis(), l.fixedDurationMs(), l.targetDistanceMeters(), ratio.get(0))
                 > WALKING_PACE_SEC_PER_KM;
     if (l.kind() == JourneyKind.HOLD) {

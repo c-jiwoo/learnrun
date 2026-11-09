@@ -99,6 +99,11 @@ abstract class StageApiTestSupport extends ApiIntegrationTest {
   }
 
   Bootstrap prepare(TestAccount account, boolean storePrerequisites) {
+    return prepare(account, storePrerequisites, MeasurementConfiguration.COMFORTABLE);
+  }
+
+  Bootstrap prepare(
+      TestAccount account, boolean storePrerequisites, MeasurementConfiguration configuration) {
     UUID run = UUID.randomUUID();
     assertRunApplied(account, run, "start", assessmentStart());
     assertRunApplied(account, run, "tracking", RunSamples.tracking());
@@ -108,7 +113,8 @@ abstract class StageApiTestSupport extends ApiIntegrationTest {
             .withSustainedMs(1_200_000)
             .withDistanceMeters(3000.0)
             .withGoal(new Goal(Axis.DURATION, FIXED_MS, null, null, null, null))
-            .withEstimatedTargetTimeMs(null);
+            .withEstimatedTargetTimeMs(null)
+            .withConfiguration(configuration);
     LadderReservation r =
         FoundationSamples.awaiting(m.id())
             .withAxis(Axis.DURATION)
