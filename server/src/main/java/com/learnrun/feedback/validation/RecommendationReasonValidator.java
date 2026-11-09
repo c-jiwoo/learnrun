@@ -17,6 +17,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.UnaryOperator;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
@@ -41,6 +43,11 @@ public class RecommendationReasonValidator {
   static final String MULTI_SENTENCE = "REASON_MULTI_SENTENCE";
   static final String ACTION_MISMATCH = "REASON_ACTION_MISMATCH";
   static final String BASIS_MISMATCH = "REASON_BASIS_MISMATCH";
+
+  static final String NOT_CHALLENGE = "NOT_CHALLENGE";
+
+  /** 문장 속 "N단계". 결과 수준 안내 이유는 안내 단계와 지금 단계만 말할 수 있다. */
+  private static final Pattern STAGE = Pattern.compile("(\\d+)단계");
 
   private static final String CLASSPATH = "/feedback/recommendation-reason-lexicon-v1.json";
 
@@ -74,10 +81,27 @@ public class RecommendationReasonValidator {
         objectMapper, coachRules, ReportOutputValidator.DEFAULT_MAX_SECTION_LENGTH);
   }
 
-  /** 이 run에 추천 이유를 받아야 하는지. 기록 도전·기록 유지 추천일 때만이다(측정·추천 없음·NONE은 아님). */
+  /**
+   * report-v2 기준으로 이 run에 추천 이유를 받아야 하는지. 기록 도전·기록 유지 추천일 때만이다(측정·추천 없음·NONE은 아님). 결과 수준 안내가 있는
+   * run은 v2가 안내 이유를 모르므로 받지 않는다.
+   */
   public static boolean expects(FeedbackInput input) {
-    return input.recommendationKind() == RecommendationKind.MAINTENANCE
-        || input.recommendationKind() == RecommendationKind.CHALLENGE;
+    return input.levelGuidance() == null
+        && (input.recommendationKind() == RecommendationKind.MAINTENANCE
+            || input.recommendationKind() == RecommendationKind.CHALLENGE);
+  }
+
+  /**
+   * report-v3 기준(018 T119). 결과 수준 안내가 있으면 더 높은 단계 안내이고 근거가 있을 때만 받는다. 안내가 없으면 v2와 같되, 사유가
+   * NOT_CHALLENGE 하나뿐인 기록 유지는 "기록 유지 달리기였어요"처럼 추천 문구를 되풀이할 뿐이라 받지 않는다.
+   */
+  public static boolean expectsWithLevel(FeedbackInput input) {
+    if (input.levelGuidance() != null) {
+      return input.levelGuidance().explainable();
+    }
+    return expects(input)
+        && !(input.recommendationKind() == RecommendationKind.MAINTENANCE
+            && input.recommendationReasons().equals(List.of(NOT_CHALLENGE)));
   }
 
   /**
@@ -107,6 +131,9 @@ public class RecommendationReasonValidator {
       passed.add("reason-" + check.name());
     }
     String compact = text.replaceAll("\\s+", "");
+    if (input.levelGuidance() != null) {
+      return levelOutcome(compact, input, passed, text);
+    }
     RecommendationKind kind = input.recommendationKind();
     for (String phrase : lexicon.actionConflicts().getOrDefault(kind.name(), List.of())) {
       if (compact.contains(phrase)) {
@@ -117,6 +144,39 @@ public class RecommendationReasonValidator {
     String basis = basisFailure(compact, kind, input.recommendationReasons());
     if (basis != null) {
       return new ValidationOutcome.Rejected(BASIS_MISMATCH, basis, passed);
+    }
+    passed.add("reason-basis");
+    return new ValidationOutcome.Passed(List.of(text), null, passed);
+  }
+
+  /**
+   * 결과 수준 안내 이유(018 T119). 더 높은 단계에 도전해도 된다는 방향이라 기록 도전과 같은 반대 행동 표현(쉬기·유지·단계 낮추기)을 막고, 안내 단계를
+   * "N단계"로 말해야 하며 안내 단계와 지금 단계 말고 다른 단계를 말하면 안 된다.
+   */
+  private ValidationOutcome levelOutcome(
+      String compact, FeedbackInput input, List<String> passed, String text) {
+    for (String phrase :
+        lexicon.actionConflicts().getOrDefault(RecommendationKind.CHALLENGE.name(), List.of())) {
+      if (compact.contains(phrase)) {
+        return new ValidationOutcome.Rejected(ACTION_MISMATCH, phrase, passed);
+      }
+    }
+    passed.add("reason-action");
+    int level = input.levelGuidance().stageNumber();
+    boolean saidLevel = false;
+    Matcher matcher = STAGE.matcher(compact);
+    while (matcher.find()) {
+      int number = Integer.parseInt(matcher.group(1));
+      if (number == level) {
+        saidLevel = true;
+      } else if (!java.util.Objects.equals(number, input.stageNumber())) {
+        return new ValidationOutcome.Rejected(
+            BASIS_MISMATCH, "안내 단계 " + level + "가 아닌 " + number + "단계", passed);
+      }
+    }
+    if (!saidLevel) {
+      return new ValidationOutcome.Rejected(
+          BASIS_MISMATCH, "안내 단계 " + level + "단계를 말하지 않음", passed);
     }
     passed.add("reason-basis");
     return new ValidationOutcome.Passed(List.of(text), null, passed);

@@ -46,6 +46,8 @@ public class PromptTemplateRegistry {
           "report-v1",
           new Shape(ResponseFormat.JSON_SECTIONS, SECTIONS_MAX_OUTPUT_TOKENS),
           "report-v2",
+          new Shape(ResponseFormat.JSON_SECTIONS, SECTIONS_MAX_OUTPUT_TOKENS),
+          "report-v3",
           new Shape(ResponseFormat.JSON_SECTIONS, SECTIONS_MAX_OUTPUT_TOKENS));
 
   private final ObjectMapper objectMapper;
@@ -96,7 +98,15 @@ public class PromptTemplateRegistry {
     return REASON_VERSIONS.contains(promptVersion);
   }
 
-  private static final java.util.Set<String> REASON_VERSIONS = java.util.Set.of("report-v2");
+  /** 활성 템플릿이 결과 수준 안내 이유(018 T119)까지 받는지. report-v3부터다. */
+  public boolean explainsLevelGuidance() {
+    return LEVEL_VERSIONS.contains(promptVersion);
+  }
+
+  private static final java.util.Set<String> REASON_VERSIONS =
+      java.util.Set.of("report-v2", "report-v3");
+
+  private static final java.util.Set<String> LEVEL_VERSIONS = java.util.Set.of("report-v3");
 
   /** 활성 템플릿이 요구하는 응답 모양. worker가 이 값으로 검사를 고른다. */
   public ResponseFormat responseFormat() {

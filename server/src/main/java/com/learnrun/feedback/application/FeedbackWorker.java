@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnrun.feedback.FeedbackProperties;
 import com.learnrun.feedback.input.FeedbackInput;
 import com.learnrun.feedback.input.FeedbackInputAssembler;
+import com.learnrun.feedback.input.LevelGuidanceReader;
 import com.learnrun.feedback.port.FeedbackProvider;
 import com.learnrun.feedback.port.ProviderOutcome;
 import com.learnrun.feedback.port.ProviderOutcome.FailureKind;
@@ -77,6 +78,7 @@ public class FeedbackWorker {
   private final InputItemsPendingConsentGuard pendingConsentGuard;
   private final InputItemsVersionGuard versionGuard;
   private final FeedbackInputAssembler assembler;
+  private final LevelGuidanceReader levelGuidance;
   private final PromptTemplateRegistry prompts;
   private final FeedbackProvider provider;
   private final ReportOutputValidator validator;
@@ -97,6 +99,7 @@ public class FeedbackWorker {
       InputItemsPendingConsentGuard pendingConsentGuard,
       InputItemsVersionGuard versionGuard,
       FeedbackInputAssembler assembler,
+      LevelGuidanceReader levelGuidance,
       PromptTemplateRegistry prompts,
       FeedbackProvider provider,
       ReportOutputValidator validator,
@@ -114,6 +117,7 @@ public class FeedbackWorker {
     this.pendingConsentGuard = pendingConsentGuard;
     this.versionGuard = versionGuard;
     this.assembler = assembler;
+    this.levelGuidance = levelGuidance;
     this.prompts = prompts;
     this.provider = provider;
     this.validator = validator;
@@ -291,12 +295,17 @@ public class FeedbackWorker {
     }
 
     Report runReport = read(run.getReport(), Report.class);
+    RunStart start = read(run.getStartSnapshot(), RunStart.class);
+    Tracking tracking = read(run.getTracking(), Tracking.class);
     FeedbackInput input =
         assembler.assemble(
-            read(run.getStartSnapshot(), RunStart.class),
-            read(run.getTracking(), Tracking.class),
+            start,
+            tracking,
             runReport,
-            new FeedbackInputAssembler.Extras(stageRunOrdinal(run), experience(run.getUserId())));
+            new FeedbackInputAssembler.Extras(
+                stageRunOrdinal(run),
+                experience(run.getUserId()),
+                levelGuidance.read(run.getUserId(), start, tracking, runReport)));
     RenderedPrompt prompt = prompts.render(input);
     // 재배포 전부터 대기하던 요청도 실제 호출·검사에 사용하는 버전을 남긴다.
     FeedbackRequestEntity.Versions versions = prompts.versions();
@@ -357,7 +366,7 @@ public class FeedbackWorker {
           case ValidationOutcome.SectionsPassed passed -> {
             report.put("passed", passed.passedSteps());
             RecommendationReasonResult reason =
-                recommendationReason(success.parsed(), input, runReport, report);
+                recommendationReason(success.parsed(), input, report);
             finish(
                 id,
                 FeedbackStatus.GENERATED,
@@ -390,25 +399,22 @@ public class FeedbackWorker {
   }
 
   /**
-   * 세 칸이 통과한 응답에서 추천 이유를 검사한다(018 US7, research R19). 템플릿이 이유를 받지 않거나, 기록 도전·기록 유지 추천이 아니거나, 결과 수준
-   * 안내가 있는 run이면 저장하지 않는다(결과 수준 안내 이유는 이 phase 범위 밖). 검사 결과는 요청 행 검사 map에 남긴다.
+   * 세 칸이 통과한 응답에서 추천 이유를 검사한다(018 US7, research R19). 템플릿이 이유를 받지 않거나 이 run에 받을 이유가 없으면 저장하지 않는다.
+   * report-v2는 기록 도전·기록 유지 추천만, report-v3는 결과 수준 안내(더 높은 단계, 근거 있음)까지 받고 사유가 NOT_CHALLENGE 하나뿐인 기록
+   * 유지는 받지 않는다(T119). 검사 결과는 요청 행 검사 map에 남긴다.
    */
   @Nullable
   private RecommendationReasonResult recommendationReason(
-      @Nullable ProviderOutput parsed,
-      FeedbackInput input,
-      @Nullable Report runReport,
-      Map<String, Object> report) {
+      @Nullable ProviderOutput parsed, FeedbackInput input, Map<String, Object> report) {
     if (!prompts.asksRecommendationReason()) {
       return null;
     }
     String raw =
         parsed instanceof ProviderOutput.Sections sections ? sections.recommendationReason() : null;
-    boolean levelGuidance =
-        runReport != null
-            && runReport.recommendation() != null
-            && runReport.recommendation().levelGuidance() != null;
-    boolean expected = RecommendationReasonValidator.expects(input) && !levelGuidance;
+    boolean expected =
+        prompts.explainsLevelGuidance()
+            ? RecommendationReasonValidator.expectsWithLevel(input)
+            : RecommendationReasonValidator.expects(input);
     if (!expected) {
       if (raw != null && !raw.isBlank()) {
         report.put("recommendationReason", Map.of("failed", "REASON_UNEXPECTED"));
@@ -417,7 +423,9 @@ public class FeedbackWorker {
     }
     RecommendationReasonResult.Basis basis =
         new RecommendationReasonResult.Basis(
-            input.recommendationKind().name(), input.recommendationReasons());
+            input.recommendationKind().name(),
+            input.recommendationReasons(),
+            input.levelGuidance() == null ? null : input.levelGuidance().stageNumber());
     ValidationOutcome checked = reasonValidator.validate(raw, true, input);
     Map<String, Object> detail = new LinkedHashMap<>();
     if (checked instanceof ValidationOutcome.Passed passed) {

@@ -134,7 +134,7 @@ components:
             - {type: 'null'}
         displayOnResult: {type: boolean}
         recommendationReason:
-          description: (US7) 결과 화면 추천에 붙는 AI 이유. report-v2로 만들고 이유 검사를 통과했을 때만 값이 있다. 앱은 basis가 지금 추천과 같을 때만 그린다.
+          description: (US7) 결과 화면 추천에 붙는 AI 이유. report-v2·report-v3로 만들고 이유 검사를 통과했을 때만 값이 있다. 앱은 basis가 지금 추천과 같을 때만 그린다.
           oneOf:
             - {$ref: '#/components/schemas/RecommendationReason'}
             - {type: 'null'}
@@ -157,6 +157,10 @@ components:
             reasons:
               type: array
               items: {type: string, enum: [BELOW_THRESHOLD, FATIGUE_SIGNAL, RPE_HIGH, CHECKIN_FATIGUE_HIGH, NOT_CHALLENGE]}
+            levelStageNumber:
+              description: (T118) 결과 수준 안내 이유면 안내 단계. 앱은 지금 결과 수준 안내가 더 높은 단계 안내이고 단계가 같을 때만 그린다. 추천 이유면 키가 없다.
+              type: integer
+              minimum: 1
     WeeklyAiStatus:
       type: string
       enum: [PENDING, REQUESTING, GENERATED, FAILED, TIMED_OUT, REJECTED, NO_CONSENT, PAUSED, HIDDEN]
