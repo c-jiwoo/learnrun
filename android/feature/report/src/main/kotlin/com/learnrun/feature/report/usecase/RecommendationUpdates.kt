@@ -23,6 +23,7 @@ object RecommendationUpdates {
     fun recalculated(
         record: RunRecord,
         rules: ReportRules,
+        levelGuide: com.learnrun.core.domain.stage.ResultLevelGuide? = null,
     ): Report? {
         val report = record.report ?: return null
         val current = report.recommendation ?: return null
@@ -35,22 +36,27 @@ object RecommendationUpdates {
                     hasFatigueOrOverload = RecommendationPolicy.hasFatigueOrOverload(record.tracking.fatigueSignals),
                     perceivedExertion = report.perceivedExertion,
                     checkInFatigue = record.checkIn?.fatigue,
+                    levelGuide = levelGuide,
                 ),
                 rules,
             )
-        if (next.kind == current.kind && next.reason == current.reason) return null
-        val updated = if (next.kind == current.kind) current.copy(reason = next.reason) else next
+        if (next.kind == current.kind && next.reason == current.reason && next.levelGuidance == current.levelGuidance) return null
+        val updated = if (next.kind == current.kind) current.copy(reason = next.reason, levelGuidance = next.levelGuidance) else next
         return report.copy(recommendation = updated)
     }
 
-    /** "알겠어요". 이미 응답했거나 보일 추천이 없으면 null이다. */
+    /**
+     * "알겠어요". 이미 응답했거나 보일 추천이 없으면 null이다.
+     * 수준 안내가 있는 추천은 버튼 없이 보여서(spec AS8) 응답을 받지 않고, 화면을 떠날 때 `recommendationClosedAt`으로만 확정한다.
+     * `userChoice`는 결과 화면의 버튼 표시와 서버 학습 기록이 그대로 옮기는 데만 쓰고, 응답 여부로 다른 동작을 하는 곳은 없다.
+     */
     fun acknowledged(
         record: RunRecord,
         at: Instant,
     ): Report? {
         val report = record.report ?: return null
         val current = report.recommendation ?: return null
-        if (current.kind == RecommendationKind.NONE || current.userChoice != null) return null
+        if (current.kind == RecommendationKind.NONE || current.userChoice != null || current.levelGuidance != null) return null
         return report.copy(recommendation = current.copy(userChoice = ACKNOWLEDGED, chosenAt = at))
     }
 }

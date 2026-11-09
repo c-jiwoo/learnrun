@@ -158,7 +158,11 @@ class ReportSlotsIntegrationTest {
                     h.runs.supplementReport(id, report)
                 },
             // 004 JudgementApplier가 report 저장을 감시하므로 앱 기본 바인딩은 아무것도 하지 않는다(ReportModule).
-            stageJudgement = StageJudgementRequest { calls += "judgement" },
+            stageJudgement =
+                StageJudgementRequest {
+                    calls += "judgement"
+                    com.learnrun.core.domain.report.StageFinalizeResult.PROCESSED
+                },
             storedGap = StoredGapSource { DomainResult.Success(null) },
             rules = rules,
         )

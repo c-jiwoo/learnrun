@@ -123,7 +123,10 @@ class FatigueSignalFeedIntegrationTest {
                         calls += "report"
                         runs.supplementReport(id, report)
                     },
-                    StageJudgementRequest { calls += "judgement" },
+                    StageJudgementRequest {
+                        calls += "judgement"
+                        com.learnrun.core.domain.report.StageFinalizeResult.PROCESSED
+                    },
                     StoredGapSource { DomainResult.Success(null) },
                     ReportRuleSet.Default,
                 )

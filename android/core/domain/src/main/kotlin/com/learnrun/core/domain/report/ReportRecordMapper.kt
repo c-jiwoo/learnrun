@@ -25,6 +25,7 @@ object ReportRecordMapper {
             passed = result.passed,
             calories = result.calories,
             targetDistanceMeasurement = result.targetDistanceMeasurement,
+            fixedTimeDistanceMeasurement = result.fixedTimeDistanceMeasurement,
             recommendation = result.recommendation,
             ruleVersion = result.ruleVersion,
             improvement = result.improvement,

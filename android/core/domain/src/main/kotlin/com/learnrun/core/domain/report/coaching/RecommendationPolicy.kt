@@ -6,6 +6,8 @@ import com.learnrun.core.domain.model.run.Recommendation
 import com.learnrun.core.domain.model.run.RecommendationKind
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.report.ReportRules
+import com.learnrun.core.domain.stage.ResultLevelGuide
+import com.learnrun.core.domain.stage.ResultLevelKind
 
 /**
  * 추천 계산 입력.
@@ -20,6 +22,7 @@ data class RecommendationInput(
     val hasFatigueOrOverload: Boolean,
     val perceivedExertion: Int?,
     val checkInFatigue: Int?,
+    val levelGuide: ResultLevelGuide? = null,
 )
 
 /** 001 `Recommendation.reason`에 쉼표로 잇는 억제 사유. 선언 순서대로 잇는다(data-model 1절). */
@@ -47,6 +50,17 @@ object RecommendationPolicy {
     ): Recommendation {
         if (input.kind == RunKind.ASSESSMENT) return Recommendation(RecommendationKind.NONE, null, null, null)
         val reasons = reasons(input, rules)
+        val suppressed =
+            reasons.any {
+                it == RecommendationReason.FATIGUE_SIGNAL || it == RecommendationReason.RPE_HIGH ||
+                    it == RecommendationReason.CHECKIN_FATIGUE_HIGH
+            }
+        val guide =
+            input.levelGuide
+                ?.takeIf {
+                    it.kind == ResultLevelKind.CAN_CLEAR_HIGHER || (it.kind == ResultLevelKind.TRY_AGAIN && input.kind == RunKind.CHALLENGE)
+                }?.toLevelGuidance()
+        if (!suppressed && guide != null) return Recommendation(RecommendationKind.CHALLENGE, null, null, null, guide)
         val kind = if (reasons.isEmpty()) RecommendationKind.CHALLENGE else RecommendationKind.MAINTENANCE
         return Recommendation(kind, reasons.takeIf { it.isNotEmpty() }?.joinToString(","), null, null)
     }

@@ -3,6 +3,7 @@ package com.learnrun.core.domain.report
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.run.CalorieEstimate
 import com.learnrun.core.domain.model.run.ElevationProfile
+import com.learnrun.core.domain.model.run.FixedTimeDistanceMeasurement
 import com.learnrun.core.domain.model.run.GapSource
 import com.learnrun.core.domain.model.run.Improvement
 import com.learnrun.core.domain.model.run.Recommendation
@@ -44,6 +45,15 @@ data class ReportDetail(
     val finalizedAt: Instant,
     // 결과 화면을 떠나 추천을 확정한 시각. 그 뒤로는 추천을 다시 계산하지 않는다.
     val recommendationClosedAt: Instant?,
+    val levelBasis: LevelBasis? = null,
+)
+
+/** 004가 수준 안내에 쓴 실측 근거. 값의 단위는 시간 ms 또는 거리 m다. */
+enum class LevelBasisKind { CONTINUOUS_TIME, CONTINUOUS_DISTANCE, FIXED_TIME_DISTANCE, TARGET_DISTANCE_TIME }
+
+data class LevelBasis(
+    val kind: LevelBasisKind,
+    val value: Double,
 )
 
 /**
@@ -72,6 +82,7 @@ data class ReportResult(
     val slowOutMs: Long?,
     val durationGoalAchieved: Boolean?,
     val finalizedAt: Instant,
+    val fixedTimeDistanceMeasurement: FixedTimeDistanceMeasurement? = null,
 )
 
 /**

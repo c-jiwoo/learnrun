@@ -311,3 +311,31 @@
 
 - 앞서 한 번 `geo fix`에 속도를 넣지 않고 달렸더니 Doppler 속도가 0이라 시작 1.7초 뒤부터 종료까지 전체가 `STOPPED_EXCLUDED`로 잡혔다. 이동 거리가 0이 되면서 DEM 표본이 1점(83.4m)만 나가 `gapSource=DEVICE`로 저장됐다(run `a20b763f-…`). DEM 서버 문제가 아니라 에뮬레이터 입력 문제라 속도를 넣어 다시 했고 위 결과를 얻었다.
 - 참고: 위 run은 결과 화면에서 "실패, 목표 페이스로 달린 시간 0%"로 나왔다. `run_report_details`가 `in_range_ms=0`, `fast_out_ms=299274`, `slow_out_ms=60000`이라 남산 오르막 GAP(약 3분23초/km)이 목표 5분43초~6분13초보다 빨라 "빠름"으로 판정된 것이다. 설계대로다: 009 FR-001·research 2절은 범위 안 시간 비율을 GAP 1분 페이스로 재고, GAP은 006 research 9절의 Minetti(2002) 식(경사 ±0.25 자름)이다. 경로 평균 경사 약 13%(1.37km에 +185m)에서 Minetti 계수는 약 1.8~1.9배라 실제 5분58초/km가 평지 등가 3분10초~3분25초/km로 바뀌는 게 맞다. 다만 달리는 중 게이지·음성은 GAP을 쓰지 않은 실제 페이스로 판단하므로(006 research 5절), 급한 오르막에서는 달리는 동안 "범위 안"이었는데 결과는 "빠름"으로 나올 수 있다. 006 research 5절이 이 오해를 알고 사용자 테스트에서 다시 보기로 한 항목이라 이번에는 고치지 않는다(2026-11-03 확인).
+
+
+## 여정별 판정·결과 수준 안내 — 2026-11-09 (S15P31E104-479·480)
+
+- 범위: T112~T130 19개. 기존 111개와 합쳐 tasks.md 130개가 완료 상태다.
+- 브랜치: `009-run-result-report/u3`(u1 구현 포함). 동시 진행 중인 온보딩 변경과 분리하려고 `C:/Users/SSAFY/learnrun-spec009-work`에서 작업했다.
+- 고정 시간 안 거리는 006 위치 필터로 거리를 쌓고 일시정지·멈춤·앱 공백의 겹친 시간을 한 번만 제외해 두 경로 점 사이를 보간한다. 32분 종료 기록도 이동 30분 시점의 거리만 쓴다. 15분씩 두 번 달린 기록은 실측 거리와 별개로 006의 완료 조건이 false이면 실패다.
+- 줄이기는 거리 고정과 이전 RECORD 축 모두 해당 run의 `goalSnapshot.goal.targetTimeMs`를 쓴다. 새 결과 규칙은 `report-1.3.0`이고 이미 저장된 결과는 재열람·동기화 수신에서 다시 판정하지 않는다.
+- 종료 처리에서 report 저장 → 004 판정·승급 → 최신 상태의 `ResultLevelRule` 순서로 수준 안내를 보충한다. PENDING은 안내를 계산하지 않는다. 체감 강도·피로 억제를 적용하고 화면을 닫은 뒤에는 추천을 다시 계산하지 않는다. 기기 근거 값은 001이 마련한 Room 24의 기존 `level_basis_kind`·`level_basis_value` 열에 쓴다.
+- Figma MCP가 없어 원본 조회는 하지 못했다. 사용자 승인에 따라 기존 결과 화면과 LearnRunTheme 토큰으로 거리 줄·미달 이유·수준 안내를 추가했다(`docs/design/screens.md`).
+
+검증 환경: Windows PowerShell, Android Gradle daemon JDK 25, 서버 Java 21 toolchain. 실행 결과는 각 모듈 `build/test-results`의 XML로 집계했다.
+
+| 명령·범위 | 결과 |
+| --- | --- |
+| Android `:core:domain:test --tests 'com.learnrun.core.domain.report.*'` | 233개 통과, 실패·건너뜀 0 |
+| Android `:feature:report:testDebugUnitTest` | 총 221개 중 219개 통과, 실패 0, 기존 CardImageTest 2개 건너뜀 |
+| Android `:core:data:testServerDebugUnitTest --tests '*ReportDetailRepositoryTest' --tests '*StageJudgementIntegrationTest'` | 10개 통과. 수준 근거 Room 왕복, 실제 목표 달성 → 승급, 승급 뒤 수준 안내의 저장된 실측 근거 조회 확인 |
+| 서버 `test --tests 'com.learnrun.run.report.*' --tests '*RunPayloadValidatorTest' --tests '*RunSyncContractTest' --tests '*CoachRulesTest'` | 79개 통과, 실패·건너뜀 0 |
+| Android `:core:domain:checkCoachPhrases` | 67개 문구, 오류 0. 기존 음성 길이 경고 2개 |
+| Android `:feature:report:compileDebugAndroidTestKotlin` | 통과. 기기용 테스트 컴파일 확인 |
+| Android `:app:assembleFakeDebug` | 통과. fakeDebug APK 빌드 확인 |
+| Android `:core:domain:ktlintCheck :core:data:ktlintCheck :feature:report:ktlintCheck` | 통과 |
+| 서버 `spotlessApply spotlessCheck` | 통과 |
+
+초기 검증에서 새 워치 표본의 stageRuleVersion 누락, 수준 안내 표본의 깊이 가드 실패, 기존 승급 표본의 목표 시간 미달을 발견해 테스트 입력을 바로잡았다. 수정 뒤 위 테스트를 다시 실행했다. 기존 승급 표본은 완료 플래그를 임의로 true로 두는 대신 실제 목표 시간·거리를 채우게 바꿨다.
+
+이번에는 실기기·에뮬레이터의 connected 테스트와 성능 벤치마크, 실서버 DEM 조회·배포를 다시 실행하지 않았다. 화면 자동 검증은 Robolectric으로 수행했다. `.specify/extensions.yml`이 없어 전후 실행 훅은 없다.

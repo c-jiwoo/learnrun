@@ -13,6 +13,7 @@ import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.TrackSegmentKind
 import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.run.TrackingEndReason
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.report.ReportDetail
 import com.learnrun.core.domain.report.ReportRuleSet
 import com.learnrun.core.domain.report.ReportRules
@@ -151,6 +152,21 @@ sealed interface RecordLine {
     data object NotReached : RecordLine
 }
 
+/** 늘리기 여정의 고정 시간 안 실측 거리(FR-042). */
+sealed interface FixedTimeDistanceLine {
+    data class Measured(
+        val fixedDurationMs: Long,
+        val distanceMeters: Double,
+        val targetMeters: Double,
+    ) : FixedTimeDistanceLine {
+        val met: Boolean get() = distanceMeters + 1e-6 >= targetMeters
+    }
+
+    data object Calculating : FixedTimeDistanceLine
+
+    data object NotReached : FixedTimeDistanceLine
+}
+
 /** 짧은 기록(FR-006) 판정 줄 대신 보이는 내용. */
 enum class ShortRunNotice {
     // "저장할까요?"(보관 / 버리기)
@@ -177,6 +193,7 @@ data class ResultHeader(
     val paceCollapsed: Boolean = false,
     // DISTANCE 축 목표 거리 완료(006 completed). 통과는 목표 양 완료를 전제로 한다(FR-003, 2026-11-05).
     val distanceGoalAchieved: Boolean? = null,
+    val fixedTimeDistance: FixedTimeDistanceLine? = null,
 )
 
 /** 요약 수치. null이면 "측정 안 됨"(FR-009). */
@@ -202,11 +219,13 @@ data class ImprovementLine(
 /**
  * 다음 달리기 추천(FR-019~021). 문구는 [ReportPhrases]의 [phraseKey]. [acknowledged]면 "알겠어요"를 이미 눌렀다. [aiReason]은 018 US7
  * AI 추천 이유로, AI 카드가 15초 안에 READY가 됐고 이유를 만들 때 본 추천이 지금 추천과 같을 때만 있다(018 FR-040).
+ * [levelGuidance]가 있으면 추천 문구 대신 결과 수준 안내 문구를 보이고 "알겠어요" 버튼은 두지 않는다(009 FR-044).
  */
 data class RecommendationLine(
     val kind: RecommendationKind,
     val phraseKey: String,
     val acknowledged: Boolean,
+    val levelGuidance: com.learnrun.core.domain.model.run.LevelGuidance? = null,
     val aiReason: String? = null,
 )
 
@@ -343,10 +362,9 @@ object ResultUiStateFactory {
             thresholdPercent = floorPercent(rules.passRatio),
             splitEvenness = if (shortRun != null) null else report?.splitPaceCv?.let { evenness(it, rules) },
             record = recordLine(record, pending),
+            fixedTimeDistance = fixedTimeDistanceLine(record, pending),
             durationGoalAchieved =
-                if (record.start.axis ==
-                    Axis.DURATION
-                ) {
+                if (record.start.axis == Axis.DURATION && record.start.journeyKind != JourneyKind.REDUCE) {
                     detail?.durationGoalAchieved ?: record.tracking.durationGoalAchieved
                 } else {
                     null
@@ -375,7 +393,12 @@ object ResultUiStateFactory {
         if (report.passed != false || ratio < rules.passRatio) return false
         // 목표 양을 못 채운 실패는 목표 시간·거리 줄이 이유를 보인다.
         if (record.tracking.completed != true) return false
-        val recordRun = record.kind.isStageRun && record.start.axis == Axis.RECORD && rules.recordChallengeRequiresTargetTime
+        if (record.start.journeyKind == JourneyKind.EXTEND) {
+            val fixed = report.fixedTimeDistanceMeasurement ?: return false
+            val target = record.goalSnapshot.goal?.distanceMeters ?: return false
+            if (fixed.distanceMeters + 1e-6 < target) return false
+        }
+        val recordRun = record.kind.isStageRun && isReduce(record) && rules.recordChallengeRequiresTargetTime
         if (!recordRun) return true
         val measured = report.targetDistanceMeasurement ?: return false
         val target = targetTimeMs(record) ?: return true
@@ -383,8 +406,7 @@ object ResultUiStateFactory {
     }
 
     // RECORD 축 목표 기록. 기록 도전은 도전 목표, 기록 유지는 그 러닝의 목표다(ReportJudgementEngine.recordTimeMet과 같다).
-    private fun targetTimeMs(record: RunRecord): Long? =
-        if (record.kind == RunKind.CHALLENGE) record.start.challengeGoal?.targetTimeMs else record.goalSnapshot.goal?.targetTimeMs
+    private fun targetTimeMs(record: RunRecord): Long? = record.goalSnapshot.goal?.targetTimeMs
 
     private fun challengeVerdict(status: JudgementStatus): Verdict =
         when (status) {
@@ -405,13 +427,27 @@ object ResultUiStateFactory {
         record: RunRecord,
         pending: Boolean,
     ): RecordLine? {
-        if (record.start.axis != Axis.RECORD) return null
+        if (!isReduce(record)) return null
         val measurement = record.report?.targetDistanceMeasurement
         return when {
             measurement != null -> RecordLine.Measured(measurement.movingMs, targetTimeMs(record))
             pending -> RecordLine.Calculating
             else -> RecordLine.NotReached
         }
+    }
+
+    private fun isReduce(record: RunRecord): Boolean =
+        record.start.journeyKind == JourneyKind.REDUCE || (record.start.journeyKind == null && record.start.axis == Axis.RECORD)
+
+    private fun fixedTimeDistanceLine(
+        record: RunRecord,
+        pending: Boolean,
+    ): FixedTimeDistanceLine? {
+        if (record.start.journeyKind != JourneyKind.EXTEND) return null
+        if (pending) return FixedTimeDistanceLine.Calculating
+        val measured = record.report?.fixedTimeDistanceMeasurement ?: return FixedTimeDistanceLine.NotReached
+        val target = record.goalSnapshot.goal?.distanceMeters ?: return null
+        return FixedTimeDistanceLine.Measured(measured.fixedDurationMs, measured.distanceMeters, target)
     }
 
     fun evenness(
@@ -490,6 +526,7 @@ object ResultUiStateFactory {
             kind = saved.kind,
             phraseKey = phraseKey,
             acknowledged = saved.userChoice != null,
+            levelGuidance = saved.levelGuidance,
             aiReason = aiReason,
         )
     }

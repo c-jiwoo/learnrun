@@ -703,20 +703,8 @@ public class RunPayloadValidator {
                     + " start.targetDistanceMeters");
           }
         }
-        // 고정 시간 안 거리는 늘리기 여정만 쓰고 고정 시간은 시작 목표의 durationMs다(data-model 8-1절). passed와의 관계는 009가
-        // ReportConsistencyValidator에서 본다.
-        FixedTimeDistanceMeasurement f = r.fixedTimeDistanceMeasurement();
-        if (f != null) {
-          if (start.journeyKind() != JourneyKind.EXTEND) {
-            issues.add("payload.fixedTimeDistanceMeasurement is only for EXTEND");
-          }
-          Goal goal = targetGoal(start);
-          if (goal == null || !Objects.equals(goal.durationMs(), f.fixedDurationMs())) {
-            issues.add(
-                "payload.fixedTimeDistanceMeasurement.fixedDurationMs must equal the start goal"
-                    + " durationMs");
-          }
-        }
+        // 고정 시간 안 거리와 시작 목표의 관계는 009 ReportConsistencyValidator가 422로 거절한다.
+
       }
       case StartPayload p -> {}
       case JudgementPayload p -> {}

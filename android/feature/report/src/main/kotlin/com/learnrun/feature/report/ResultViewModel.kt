@@ -9,6 +9,7 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.report.DiscardOutcome
@@ -17,6 +18,7 @@ import com.learnrun.core.domain.report.ReportDetailRepository
 import com.learnrun.core.domain.report.ReportRuleSet
 import com.learnrun.core.domain.report.ReportRules
 import com.learnrun.core.domain.report.ReportUpdateWriter
+import com.learnrun.core.domain.report.ResultLevelGuideSource
 import com.learnrun.core.domain.report.UploadHoldRepository
 import com.learnrun.core.domain.report.slot.AiFeedbackSlot
 import com.learnrun.core.domain.report.slot.AiFeedbackSource
@@ -32,6 +34,7 @@ import com.learnrun.feature.report.usecase.Celebration
 import com.learnrun.feature.report.usecase.FinalizeOutcome
 import com.learnrun.feature.report.usecase.MilestoneCelebration
 import com.learnrun.feature.report.usecase.RecommendationUpdates
+import com.learnrun.feature.report.usecase.ReportLevelGuidanceUpdater
 import com.learnrun.feature.report.usecase.RunResultFinalizer
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -43,6 +46,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -100,6 +104,7 @@ class ResultViewModel
         private val updatePerceivedExertion: UpdatePerceivedExertionUseCase,
         private val reportUpdates: ReportUpdateWriter,
         private val cardMaker: RecordCardMaker,
+        private val levelGuides: ResultLevelGuideSource = ResultLevelGuideSource.None,
     ) : ViewModel() {
         private val runId: RunId? =
             savedStateHandle.get<String>(ReportRoutes.RUN_ID)?.let { Id.parse(it, ReportRoutes.RUN_ID).getOrNull() }
@@ -120,6 +125,8 @@ class ResultViewModel
         private var celebrationMarked = false
 
         private val reportRules = ReportRules.from(rules)
+
+        private val levelGuidance = ReportLevelGuidanceUpdater(reportUpdates, details, reportRules, levelGuides)
 
         // 이 화면이 report 영역을 바꾸는 일(체감 강도 저장·추천 재계산·"알겠어요")과 추천 확정의 순서를 지킨다.
         // 체감 강도를 빠르게 바꿔 눌러도 누른 순서대로 저장·재계산하고, 고른 직후 떠나도 재계산이 확정보다 먼저 끝난다.
@@ -186,6 +193,7 @@ class ResultViewModel
                             FinalizeOutcome.AwaitingWatchData -> FinalizeStatus.AWAITING_WATCH_DATA
                             is FinalizeOutcome.Failed -> FinalizeStatus.FAILED
                         }
+                    fillLevelGuidanceWhenJudged(runId)
                 }
             }
             if (runId != null) {
@@ -316,18 +324,28 @@ class ResultViewModel
         }
 
         // [reportWriteLock]을 잡은 채로 부른다. 확정 전이고 기기 보조값이 있는 기록만 다시 계산하고, 결과가 같으면 쓰지 않는다.
-        // 확정 여부와 report를 저장 port의 한 트랜잭션 안에서 최신 값으로 읽는다. 실패해도 체감 강도 저장은 그대로 둔다.
+        // report·확정 여부·levelBasis를 저장 port의 한 트랜잭션 안에서 최신 값으로 읽고 쓴다([ReportLevelGuidanceUpdater]).
+        // 실패해도 체감 강도 저장은 그대로 둔다.
         private suspend fun recalculateRecommendation(id: RunId) {
-            val result =
-                reportUpdates.update(id) { record ->
-                    val detail = details.get(id).getOrNull()
-                    if (detail == null || detail.recommendationClosedAt != null) {
-                        null
-                    } else {
-                        RecommendationUpdates.recalculated(record, reportRules)
-                    }
-                }
+            val result = levelGuidance.update(id)
             if (result is DomainResult.Failure) Log.w(TAG, "recommendation recalculation failed: ${result.error}")
+        }
+
+        // 종료 처리 때 판정이 PENDING이었거나(워치 수신 대기, 004 일시 실패 등) 보충이 실패하면 수준 안내 없이 끝난다.
+        // 판정 확정과 추천이 있는 report가 둘 다 갖춰지면(순서는 상관없다) 저장된 안내가 없고 004가 안내를 줄 때만 한 번 채운다.
+        // 기다림은 viewModelScope라 화면을 닫으면 멈춘다. 추천을 확정했으면(recommendationClosedAt) 저장 port가 바꾸지 않는다.
+        private suspend fun fillLevelGuidanceWhenJudged(id: RunId) {
+            val judged =
+                runs.observe(id).first {
+                    it == null || (it.judgement.status != JudgementStatus.PENDING && it.report?.recommendation != null)
+                } ?: return
+            if (judged.report?.recommendation?.levelGuidance != null) return
+            backgroundScope.launch {
+                reportWriteLock.withLock {
+                    val result = levelGuidance.fillMissing(id)
+                    if (result is DomainResult.Failure) Log.w(TAG, "level guidance fill failed: ${result.error}")
+                }
+            }
         }
 
         override fun onCleared() {

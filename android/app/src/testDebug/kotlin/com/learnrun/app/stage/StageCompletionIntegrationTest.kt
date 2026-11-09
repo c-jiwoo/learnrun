@@ -154,7 +154,7 @@ class StageCompletionIntegrationTest {
                     reportEngine,
                     writer,
                     // 앱 기본 바인딩과 같다. 승급은 report 저장의 Room 알림만으로 일어나야 한다.
-                    StageJudgementRequest {},
+                    StageJudgementRequest { com.learnrun.core.domain.report.StageFinalizeResult.PROCESSED },
                     StoredGapSource { DomainResult.Success(null) },
                     ReportRuleSet.Default,
                 )
