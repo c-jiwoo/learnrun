@@ -171,6 +171,8 @@ class SimulatorViewModel
                     matchTargetPace = local.matchTargetPace,
                     runKind = status.runKind,
                     matchedPaceSecPerKm = status.matchedPaceSecPerKm,
+                    scenarioHasOutcome = local.scenario?.outcome != null,
+                    outcome = status.outcome,
                     dialog = local.dialog,
                 )
             }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyState())

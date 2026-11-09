@@ -46,6 +46,7 @@ import com.learnrun.core.simulator.input.InputTick
 import com.learnrun.core.simulator.inputs.SwitchableTrackingInputs
 import com.learnrun.core.simulator.scenario.CanonicalJson
 import com.learnrun.core.simulator.scenario.Capability
+import com.learnrun.core.simulator.scenario.OutcomeScaling
 import com.learnrun.core.simulator.scenario.Scenario
 import com.learnrun.core.simulator.scenario.ScenarioClockShift
 import com.learnrun.core.simulator.scenario.ScenarioExporter
@@ -74,6 +75,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
@@ -179,16 +181,48 @@ class SimulatorSession(
         val startState: StartState = StartState.SCENARIO,
         // 앱이 시작한 달리기 종류. 시작 조건을 읽기 전이면 null이다.
         val runKind: RunKind? = null,
-        // 목표 페이스에 맞춰 바꾼 러너 평소 페이스(FR-037). 맞추지 않았으면 null이다.
+        // 목표 페이스에 맞춰 바꾼 러너 평소 페이스(FR-037). 맞추지 않았으면 null이다. outcome 비율을 적용했으면 그 평소 페이스다.
         val matchedPaceSecPerKm: Double? = null,
+        // 지금 계정 상태에서 시나리오 outcome 비율로 다시 정한 값(FR-039). 적용하지 않았으면 null이다.
+        val outcome: OutcomeView? = null,
     ) {
         val running: Boolean get() = state == State.PLAYING || state == State.PAUSED
     }
 
-    // 지금 계정 상태에서 고른 달리기 종류와 맞춘 러너 평소 페이스. 고르지 않았으면 둘 다 null이다.
+    /** outcome 비율을 적용한 이번 러닝 목표와 다시 정한 종료 시각·러너 페이스(FR-039). 화면과 실행 로그에 같은 값을 남긴다. */
+    data class OutcomeView(
+        val goalDurationMs: Long?,
+        val goalDistanceMeters: Double?,
+        val lengthRatio: Double?,
+        val endAtMs: Long,
+        val fastSecPerKm: Double,
+        val slowSecPerKm: Double,
+        val basePaceSecPerKm: Double,
+        val swingPaceSecPerKm: Double?,
+        val fatigueStartAtMs: Long?,
+    ) {
+        fun toJson(): JsonObject =
+            JsonObject(
+                mapOf(
+                    "goalDurationMs" to (goalDurationMs?.let(::JsonPrimitive) ?: JsonNull),
+                    "goalDistanceMeters" to (goalDistanceMeters?.let(::JsonPrimitive) ?: JsonNull),
+                    "lengthRatio" to (lengthRatio?.let(::JsonPrimitive) ?: JsonNull),
+                    "endAtMs" to JsonPrimitive(endAtMs),
+                    "fastSecPerKm" to JsonPrimitive(fastSecPerKm),
+                    "slowSecPerKm" to JsonPrimitive(slowSecPerKm),
+                    "basePaceSecPerKm" to JsonPrimitive(basePaceSecPerKm),
+                    "swingPaceSecPerKm" to (swingPaceSecPerKm?.let(::JsonPrimitive) ?: JsonNull),
+                    "fatigueStartAtMs" to (fatigueStartAtMs?.let(::JsonPrimitive) ?: JsonNull),
+                ),
+            )
+    }
+
+    // 지금 계정 상태에서 고른 달리기 종류와 맞춘 러너 평소 페이스, 그 값으로 바꾼 시나리오. 고르지 않았으면 종류·페이스는 null이다.
     private class StartChoice(
+        val scenario: Scenario,
         val kind: RunKind? = null,
         val paceSecPerKm: Double? = null,
+        val outcome: OutcomeView? = null,
     )
 
     private class Active(
@@ -212,6 +246,9 @@ class SimulatorSession(
 
         // RECOVERY_WAIT에서 아직 복구 선택을 처리하지 않았다.
         @Volatile var recovering: Boolean = false
+
+        // outcome 비율로 종료 시각·이벤트를 다시 정했다. 내보내기는 원본 대신 이 시나리오의 시각을 쓴다.
+        @Volatile var outcomeApplied: Boolean = false
     }
 
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
@@ -306,7 +343,7 @@ class SimulatorSession(
         if (scenario.inputIntervalMs > MAX_APP_INTERVAL_MS) return fail("앱 재생은 inputIntervalMs ${MAX_APP_INTERVAL_MS}ms 이하만 된다")
         // 기록 도전·목표 페이스 맞춤은 백업 전에 확인한다. 준비할 수 없으면 계정 데이터를 건드리지 않고 멈춘다.
         val choice = startChoice(scenario, options) ?: return
-        val chosen = choice.paceSecPerKm?.let { scenario.copy(runner = scenario.runner.copy(basePaceSecPerKm = it)) } ?: scenario
+        val chosen = choice.scenario
         val prepared =
             when (options.storageMode) {
                 StorageMode.REFLECT -> {
@@ -339,7 +376,14 @@ class SimulatorSession(
                 is DomainResult.Success -> choice.kind?.let { decoded.value.copy(kind = it) } ?: decoded.value
                 is DomainResult.Failure -> return fail("시작 조건을 읽지 못했다: ${decoded.error}")
             }
-        statusFlow.update { it.copy(runKind = record.kind, matchedPaceSecPerKm = choice.paceSecPerKm) }
+        statusFlow.update {
+            it.copy(
+                runKind = record.kind,
+                matchedPaceSecPerKm = choice.paceSecPerKm,
+                outcome = choice.outcome,
+                endAtMs = prepared.endAtMs,
+            )
+        }
         // 시작 전에 가상 입력·시계를 설치해 앱 run이 시나리오 시작 시각에 시작하게 한다.
         val run =
             build(
@@ -353,7 +397,8 @@ class SimulatorSession(
                 origin = origin,
                 options = options,
             )
-        choice.kind?.let { run.publisher.startChoice(it.name, choice.paceSecPerKm) }
+        run.outcomeApplied = choice.outcome != null
+        choice.kind?.let { run.publisher.startChoice(it.name, choice.paceSecPerKm, choice.outcome?.toJson()) }
         val start =
             when (options.startState) {
                 StartState.SCENARIO -> scenarioStart(prepared, record, runId)
@@ -489,15 +534,21 @@ class SimulatorSession(
     }
 
     /**
-     * 지금 계정 상태에서 고른 달리기 종류와 목표 페이스 맞춤(FR-036·037). 고르지 않았으면 빈 선택이다.
-     * 반영 모드·지금 계정 상태·기록 유지(또는 기록 도전) 시나리오에서만 받는다. 기록 도전이거나 페이스를 맞추면
+     * 지금 계정 상태에서 고른 달리기 종류와 목표 페이스 맞춤(FR-036·037), 결과별 시나리오의 비율 맞춤(FR-039). 고르지 않았으면 빈 선택이다.
+     * 반영 모드·지금 계정 상태·기록 유지(또는 기록 도전) 시나리오에서만 받는다. 기록 도전이거나 페이스를 맞추거나 시나리오에 outcome이 있으면
      * 앱 시작 준비와 같이 오늘 계획을 해석해 목표를 미리 확인하고, 해석하지 못하면 이유를 남기고 null이다.
+     *
+     * outcome이 있으면 종료 시각·종료 명령·러너 평소 페이스(흔들림·피로 곡선 포함)를 이번 러닝 목표·목표 페이스 범위에 비율로 다시 정한다.
+     * 이때 "목표 페이스에 맞춤"을 켜도 범위 가운데로 덮어쓰지 않는다. 오버페이스·너무 느림처럼 페이스가 결과를 정하는 시나리오가
+     * 범위 가운데로 바뀌면 다른 결과가 나오기 때문에 outcome 페이스가 우선한다. 기록 도전을 고르면 도전 목표에 비율을 적용한다.
      */
     private suspend fun startChoice(
         scenario: Scenario,
         options: RunOptions,
     ): StartChoice? {
-        if (!options.challenge && !options.matchTargetPace) return StartChoice()
+        val currentAccount = options.storageMode == StorageMode.REFLECT && options.startState == StartState.CURRENT_ACCOUNT
+        val scaled = scenario.outcome != null && currentAccount
+        if (!options.challenge && !options.matchTargetPace && !scaled) return StartChoice(scenario)
         if (options.storageMode != StorageMode.REFLECT || options.startState != StartState.CURRENT_ACCOUNT) {
             return failed(CHOICE_CURRENT_ACCOUNT_ONLY)
         }
@@ -513,8 +564,27 @@ class SimulatorSession(
                 is DomainResult.Success -> resolved.value
                 is DomainResult.Failure -> return failed("지금 계정 상태로 $kind 달리기를 준비하지 못했다: ${resolved.error}")
             }
+        if (scaled) {
+            val applied =
+                OutcomeScaling.apply(scenario, target.goal, target.paceRange)
+                    ?: return failed("이번 러닝 목표(${target.goal})에 시간·거리가 없어 시나리오 비율을 적용하지 못했다")
+            val view =
+                OutcomeView(
+                    goalDurationMs = target.goal.durationMs,
+                    goalDistanceMeters = target.goal.distanceMeters,
+                    lengthRatio = scenario.outcome?.lengthRatio,
+                    endAtMs = applied.scenario.endAtMs,
+                    fastSecPerKm = target.paceRange.fastSecPerKm,
+                    slowSecPerKm = target.paceRange.slowSecPerKm,
+                    basePaceSecPerKm = applied.basePaceSecPerKm,
+                    swingPaceSecPerKm = applied.swingPaceSecPerKm,
+                    fatigueStartAtMs = applied.fatigueStartAtMs,
+                )
+            return StartChoice(applied.scenario, kind, applied.basePaceSecPerKm, view)
+        }
         val pace = if (options.matchTargetPace) (target.paceRange.fastSecPerKm + target.paceRange.slowSecPerKm) / 2 else null
-        return StartChoice(kind, pace)
+        val chosen = pace?.let { scenario.copy(runner = scenario.runner.copy(basePaceSecPerKm = it)) } ?: scenario
+        return StartChoice(chosen, kind, pace)
     }
 
     private suspend fun <T> failed(message: String): T? {
@@ -866,6 +936,7 @@ class SimulatorSession(
                             run.watchEnabled,
                             run.scenario.runner,
                             run.scenario.course,
+                            timing = run.scenario.takeIf { run.outcomeApplied },
                         )
                 ) {
                     is ScenarioExporter.Result.Exported -> result.json
