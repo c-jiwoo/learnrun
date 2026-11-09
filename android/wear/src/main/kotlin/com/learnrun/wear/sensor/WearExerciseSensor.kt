@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.location.LocationManager
 import android.os.SystemClock
+import android.util.Log
 import androidx.health.services.client.ExerciseClient
 import androidx.health.services.client.ExerciseUpdateCallback
 import androidx.health.services.client.HealthServices
@@ -72,7 +73,7 @@ enum class WearGpsState {
 }
 
 /**
- * Health Services 운동 세션으로 심박·케이던스를 받는다(013 T015, research 6절).
+ * Health Services 운동 세션과 직접 심박 센서를 조율한다(013 T015, research 6절).
  *
  * - PHONE_WATCH에서는 위치를 phone이 재므로 GPS를 켜지 않는다. 일시정지도 phone 명령을 따른다.
  * - WATCH 단독(US6)은 [prepare]로 GPS를 먼저 잡고 [startStandalone]으로 위치·속도까지 받는다. 위치는 [locations]로 낸다.
@@ -87,6 +88,8 @@ class WearExerciseSensor internal constructor(
     // 샘플과 같은 부팅 기준 단조 시각(ns). 시작 전에 찍힌 샘플을 거를 때 쓴다.
     private val nowNanos: () -> Long = { Long.MIN_VALUE },
     private val trace: WatchLatencyTrace = WatchLatencyTrace.None,
+    private val diagnosticLog: (String) -> Unit = {},
+    private val realtimeSensors: RealtimeSensorSource? = null,
     // 마지막 인자라 테스트가 뒤 람다로 넘긴다.
     private val locationEnabled: () -> Boolean = { true },
 ) : WearMeasurement {
@@ -94,6 +97,10 @@ class WearExerciseSensor internal constructor(
         HealthServices.getClient(context.applicationContext).exerciseClient,
         locationEnabled = { context.getSystemService(LocationManager::class.java).isLocationEnabled },
         nowNanos = SystemClock::elapsedRealtimeNanos,
+        realtimeSensors = RealtimeWearSensors(context.applicationContext),
+        diagnosticLog = { message ->
+            if (Log.isLoggable(CADENCE_TRACE_TAG, Log.DEBUG)) Log.d(CADENCE_TRACE_TAG, message)
+        },
         trace = trace,
     )
 
@@ -112,6 +119,8 @@ class WearExerciseSensor internal constructor(
 
     // 우리가 시작한 운동(휴대폰+워치 또는 워치만)이 진행 중이다. 그동안은 시작 실패를 고치려고 운동을 끝내지 않는다.
     @Volatile private var sessionActive = false
+
+    private val sampleSelector = WearSensorSampleSelector()
 
     @Volatile private var endedSignal: CompletableDeferred<Unit>? = null
     private val fixes = MutableSharedFlow<LocationFix>(extraBufferCapacity = SAMPLE_BUFFER)
@@ -144,7 +153,14 @@ class WearExerciseSensor internal constructor(
                     logger.warning("watch_gps phase=prepare_ended reason=${update.exerciseStateInfo.endReason}")
                     return
                 }
-                emitSamples(toSamples(update))
+                val samples = toSamples(update)
+                val cadenceTimes = samples.filter { it.cadenceSpm != null }.map { it.elapsedRealtimeNanos }
+                diagnosticLog(
+                    "stage=health_update session=$session cadenceCount=${cadenceTimes.size} firstSampleMs=${cadenceTimes.firstOrNull()?.div(
+                        1_000_000,
+                    )} lastSampleMs=${cadenceTimes.lastOrNull()?.div(1_000_000)} nowMs=${nowNanos() / 1_000_000}",
+                )
+                emitHealthSamples(samples)
                 toSpeeds(update).forEach { speedUpdates.tryEmit(it) }
                 toFixes(update).forEach { fix ->
                     if (!receivedLocation) {
@@ -215,6 +231,10 @@ class WearExerciseSensor internal constructor(
         samples.forEach { sample ->
             if (!updates.tryEmit(SensorEvent.Sample(sample, current))) logger.warning("센서 샘플 버퍼가 가득 차 버림")
         }
+    }
+
+    internal fun emitHealthSamples(samples: List<WearSensorSample>) {
+        emitSamples(samples.flatMap { sampleSelector.select(it, direct = false, nowNanos = nowNanos()) })
     }
 
     internal fun onEnded() {
@@ -365,6 +385,8 @@ class WearExerciseSensor internal constructor(
             registerForStart()
             val attempt = ++session
             val startNanos = nowNanos()
+            sampleSelector.reset()
+            startRealtime(attempt)
             val overrides = batchingOverrides(standalone) { client.getCapabilitiesAsync().await() }
             startOverride?.invoke(standalone) ?: client.startExercise(exerciseConfig(standalone, overrides))
             // 화면이 꺼진 동안 표본이 늦게 오는지 가르려고 심박 5초 배치를 요청했는지 남긴다(S15P31E104-429).
@@ -485,6 +507,7 @@ class WearExerciseSensor internal constructor(
     }
 
     private suspend fun clearAfterFailure(error: Exception) {
+        stopRealtime()
         try {
             clearCallback()
         } catch (cleanupError: Exception) {
@@ -496,11 +519,54 @@ class WearExerciseSensor internal constructor(
     }
 
     override suspend fun pause() {
-        sessionMutex.withLock { client.pauseExercise() }
+        sessionMutex.withLock {
+            try {
+                client.pauseExercise()
+            } finally {
+                stopRealtime()
+            }
+        }
     }
 
     override suspend fun resume() {
-        sessionMutex.withLock { client.resumeExercise() }
+        sessionMutex.withLock {
+            try {
+                startRealtime(session)
+                client.resumeExercise()
+            } catch (error: Exception) {
+                stopRealtime()
+                throw error
+            }
+        }
+    }
+
+    private fun startRealtime(attempt: Long) {
+        try {
+            realtimeSensors?.start { sample ->
+                if (session == attempt) {
+                    sampleSelector.select(sample, direct = true, nowNanos = nowNanos()).forEach { selected ->
+                        if (!updates.tryEmit(SensorEvent.Sample(selected, attempt))) logger.warning("직접 센서 샘플 버퍼가 가득 차 버림")
+                    }
+                }
+            }
+        } catch (error: Exception) {
+            stopRealtime()
+            if (error is CancellationException) throw error
+            // 직접 심박은 보조 경로다. 등록 실패가 Health Services 운동 시작·재개를 막지 않게 한다.
+            logger.log(java.util.logging.Level.WARNING, "직접 심박 수집 시작 실패, Health Services 수집 유지", error)
+        }
+    }
+
+    private fun stopRealtime() {
+        try {
+            realtimeSensors?.stop()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            logger.log(java.util.logging.Level.WARNING, "직접 심박 수집 정리 실패", error)
+        } finally {
+            sampleSelector.stopDirect()
+        }
     }
 
     /**
@@ -513,6 +579,7 @@ class WearExerciseSensor internal constructor(
         sessionMutex.withLock {
             preparingGps = false
             try {
+                stopRealtime()
                 flushQuietly()
                 val ended = CompletableDeferred<Unit>()
                 endedSignal = ended
@@ -538,6 +605,7 @@ class WearExerciseSensor internal constructor(
         sessionMutex.withLock {
             preparingGps = false
             try {
+                stopRealtime()
                 client.endExercise()
             } finally {
                 sessionActive = false
@@ -579,6 +647,8 @@ class WearExerciseSensor internal constructor(
     }
 
     private companion object {
+        const val CADENCE_TRACE_TAG = "CadenceTrace"
+
         val logger: java.util.logging.Logger =
             java.util.logging.Logger
                 .getLogger(WearExerciseSensor::class.java.name)
