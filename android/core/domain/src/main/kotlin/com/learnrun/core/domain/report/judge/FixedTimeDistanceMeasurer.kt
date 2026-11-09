@@ -46,10 +46,16 @@ class FixedTimeDistanceMeasurer(
         if (fixedDurationMs <= 0) return null
         val points = routePoints.sortedBy { it.seq }
         if (points.isEmpty()) return null
+        // 경로가 수만 점이어도 점마다 경계를 다시 만들지 않게, 제외 구간은 한 번 정렬·병합하고 끊김 시각도 정렬해 둔다.
+        // from·previousAt은 줄어들지 않으므로 두 목록 모두 앞으로만 가는 포인터로 훑는다.
         val excluded =
-            pauses.map { it.startedAt to it.endedAt } +
-                segments.filter { it.kind in EXCLUDED }.map { it.startedAt to it.endedAt }
-        val breaks = segments.filter { it.kind in BREAKS }.map { it.startedAt }
+            merge(
+                pauses.map { Span(it.startedAt, it.endedAt) } +
+                    segments.filter { it.kind in EXCLUDED }.map { Span(it.startedAt, it.endedAt) },
+            )
+        val breaks = segments.filter { it.kind in BREAKS }.map { it.startedAt }.sorted()
+        var breakIndex = 0
+        var excludedIndex = 0
         val filter = LocationFilter(config)
         var previousAt = startedAt
         var countedAt: Instant? = null
@@ -57,7 +63,8 @@ class FixedTimeDistanceMeasurer(
         var distance = 0.0
         for (point in points) {
             if (point.at.isBefore(startedAt)) continue
-            if (breaks.any { !it.isBefore(previousAt) && it.isBefore(point.at) }) {
+            while (breakIndex < breaks.size && breaks[breakIndex].isBefore(previousAt)) breakIndex++
+            if (breakIndex < breaks.size && breaks[breakIndex].isBefore(point.at)) {
                 filter.reset()
                 countedAt = null
             }
@@ -75,17 +82,27 @@ class FixedTimeDistanceMeasurer(
             // 채택하지 않은 점으로 거리를 보간하지 않는다. 다음 유효 점까지의 시간은 그대로 센다.
             if (!outcome.counted) continue
             val from = countedAt ?: previousAt
-            val totalMs = Duration.between(from, point.at).toMillis()
+            val to = point.at
+            val totalMs = Duration.between(from, to).toMillis()
             if (totalMs < 0) continue
-            val boundaries =
-                (
-                    listOf(from, point.at) +
-                        excluded
-                            .flatMap { listOfNotNull(it.first, it.second) }
-                            .filter { it.isAfter(from) && it.isBefore(point.at) }
-                ).distinct().sorted()
-            for ((a, b) in boundaries.zipWithNext()) {
-                if (excluded.any { (start, end) -> !a.isBefore(start) && (end == null || a.isBefore(end)) }) continue
+            while (excludedIndex < excluded.size && excluded[excludedIndex].end?.isAfter(from) == false) excludedIndex++
+            // from~to에서 제외 구간을 뺀 조각을 시간 순서대로 센다. 거리는 이동 시간 비율로 나눈다.
+            var a = from
+            var index = excludedIndex
+            while (a.isBefore(to)) {
+                val span = excluded.getOrNull(index)
+                if (span != null && !a.isBefore(span.start)) {
+                    // 끝이 없는 제외 구간(아직 열린 일시정지 등) 뒤로는 이동 시간이 없다.
+                    val spanEnd = span.end ?: return null
+                    if (spanEnd.isAfter(to)) {
+                        a = to
+                    } else {
+                        a = spanEnd
+                        index++
+                    }
+                    continue
+                }
+                val b = if (span != null && span.start.isBefore(to)) span.start else to
                 val ms = Duration.between(a, b).toMillis()
                 val delta = if (totalMs > 0) outcome.distanceMeters * ms / totalMs else 0.0
                 if (movingMs + ms >= fixedDurationMs) {
@@ -95,11 +112,46 @@ class FixedTimeDistanceMeasurer(
                 }
                 movingMs += ms
                 distance += delta
+                a = b
             }
-            countedAt = point.at
-            previousAt = point.at
+            countedAt = to
+            previousAt = to
         }
         return null
+    }
+
+    /** [start] 이상 [end] 미만. 끝이 없으면 아직 열린 구간이다. */
+    private data class Span(
+        val start: Instant,
+        val end: Instant?,
+    )
+
+    /** 시작 순으로 정렬하고 겹치거나 맞닿은 구간을 합친다. 끝이 없는 구간은 뒤를 모두 덮는다. */
+    private fun merge(spans: List<Span>): List<Span> {
+        val merged = mutableListOf<Span>()
+        for (span in spans.sortedBy { it.start }) {
+            val last = merged.lastOrNull()
+            val lastEnd = last?.end
+            when {
+                last == null -> {
+                    merged += span
+                }
+
+                lastEnd == null -> {
+                    Unit
+                }
+
+                !span.start.isAfter(lastEnd) -> {
+                    merged[merged.lastIndex] =
+                        last.copy(end = span.end?.let { maxOf(it, lastEnd) })
+                }
+
+                else -> {
+                    merged += span
+                }
+            }
+        }
+        return merged
     }
 
     private companion object {

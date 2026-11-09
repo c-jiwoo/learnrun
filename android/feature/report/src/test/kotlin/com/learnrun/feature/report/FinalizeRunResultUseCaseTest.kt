@@ -125,6 +125,7 @@ class FinalizeRunResultUseCaseTest {
         engine: ReportJudgementEngine = ReportJudgementEngine(clock, ReportRules.from(rules)),
         levelGuides: com.learnrun.core.domain.report.ResultLevelGuideSource = com.learnrun.core.domain.report.ResultLevelGuideSource.None,
         finalizeStage: Boolean = false,
+        levelGuidance: com.learnrun.feature.report.usecase.LevelGuidanceUpdater? = null,
     ) = FinalizeRunResultUseCase(
         runs = runs,
         watchReceipt =
@@ -155,7 +156,7 @@ class FinalizeRunResultUseCaseTest {
         storedGap = StoredGapSource { DomainResult.Success(storedGapSource) },
         rules = rules,
         levelGuidance =
-            ReportLevelGuidanceUpdater(
+            levelGuidance ?: ReportLevelGuidanceUpdater(
                 RecordingReportUpdateWriter(),
                 details,
                 ReportRules.from(rules),
@@ -319,6 +320,21 @@ class FinalizeRunResultUseCaseTest {
             assertEquals(1, guidanceWrites.size)
             assertEquals(FinalizeOutcome.AlreadyFinalized, useCase(levelGuides = source)(runId))
             assertEquals(1, calls.count { it == "level" })
+        }
+
+    @Test
+    fun `수준 안내 보충이 실패해도 저장된 결과는 성공으로 끝낸다`() =
+        runTest {
+            saveRun()
+
+            val outcome =
+                useCase(
+                    finalizeStage = true,
+                    levelGuidance = { DomainResult.Failure(DomainError.Unavailable()) },
+                )(runId)
+
+            assertInstanceOf(FinalizeOutcome.Finalized::class.java, outcome)
+            assertNotNull(stored().report)
         }
 
     @Test

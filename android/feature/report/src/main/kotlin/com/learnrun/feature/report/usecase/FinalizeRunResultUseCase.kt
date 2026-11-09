@@ -56,7 +56,7 @@ sealed interface FinalizeOutcome {
  * 4. 008 [FatigueFinalizer.finish]를 한 번 부른다.
  * 5. 판정 엔진의 확장 `evaluate`(DEM·`FinalGap` 자리가 있는 쪽)로 계산하고, report 영역과 보조값을 [FinalReportWriter]로 한 트랜잭션에 쓴다.
  * 6. 004 판정을 요청한다. 일시 실패면 004가 한 번 다시 하고, 결과로 PENDING의 이유를 알려 준다.
- * 7. 판정이 확정됐으면 [LevelGuidanceUpdater]로 수준 안내와 근거를 최신 report 위에 한 트랜잭션으로 보충한다.
+ * 7. 판정이 확정됐으면 [LevelGuidanceUpdater]로 수준 안내와 근거를 최신 report 위에 한 트랜잭션으로 보충한다. 실패해도 [FinalizeOutcome.Finalized]다.
  *
  * report가 이미 있으면 아무것도 하지 않고 DEM도 다시 조회하지 않는다.
  * 앞선 처리가 GAP 묶음만 쓰고 멈췄다면 GAP은 다시 쓰지 않고(001은 묶음당 한 번만 받는다) DEM도 다시 조회하지 않는다.
@@ -128,8 +128,9 @@ class FinalizeRunResultUseCase
             if (stage != StageFinalizeResult.PROCESSED) return FinalizeOutcome.Finalized(result)
             val judged = runs.observe(runId).first() ?: return FinalizeOutcome.Finalized(result)
             if (judged.judgement.status == JudgementStatus.PENDING) return FinalizeOutcome.Finalized(result)
-            val supplemented = levelGuidance.update(runId)
-            if (supplemented is DomainResult.Failure) return FinalizeOutcome.Failed(supplemented.error)
+            // 수준 안내는 부가 정보다. report 저장과 004 판정은 이미 끝났으므로 보충이 실패해도 종료 처리는 성공으로 둔다.
+            // 안내가 비면 결과 화면이 판정 확정을 보고 다시 채운다(ResultViewModel.fillLevelGuidanceWhenJudged).
+            levelGuidance.update(runId)
             val recommendation =
                 runs
                     .observe(runId)

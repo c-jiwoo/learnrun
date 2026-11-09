@@ -147,6 +147,33 @@ class FixedTimeDistanceMeasurerTest {
         assertSameAsTargetDistance(points, segments, result, expectedMovingMs = 600_000)
     }
 
+    @Test
+    fun `한 점 사이의 겹친 일시정지 여러 개는 합쳐서 한 번만 뺀다`() {
+        val points = track { run(900) }
+        // 100~110초 사이에 102~103, 104~106, 105~107초 일시정지. 합치면 102~103, 104~107초로 4초다.
+        val pauses =
+            listOf(
+                Pause(at(104), at(106), PauseKind.MANUAL),
+                Pause(at(102), at(103), PauseKind.MANUAL),
+                Pause(at(105), at(107), PauseKind.MANUAL),
+            )
+
+        val result = measurer.measure(RUN_START, points, pauses, emptyList(), 400_000)!!
+
+        // 110초에 이동 106초·318m(100~110초 30m 중 이동 6초분 18m), 이후 초속 3m라 이동 400초는 404초 1,200m다.
+        assertEquals(at(404), result.reachedAt)
+        assertEquals(1200.0, result.distanceMeters, 0.01)
+    }
+
+    @Test
+    fun `끝나지 않은 일시정지 뒤로는 이동 시간을 세지 않는다`() {
+        val points = track { run(900) }
+        val open = Pause(at(300), null, PauseKind.MANUAL)
+
+        assertNull(measurer.measure(RUN_START, points, listOf(open), emptyList(), 400_000))
+        assertEquals(at(250), measurer.measure(RUN_START, points, listOf(open), emptyList(), 250_000)!!.reachedAt)
+    }
+
     private fun assertSameAsTargetDistance(
         points: List<RoutePoint>,
         segments: List<TrackSegment>,

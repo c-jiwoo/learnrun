@@ -45,7 +45,11 @@ object RecommendationUpdates {
         return report.copy(recommendation = updated)
     }
 
-    /** "알겠어요". 이미 응답했거나 보일 추천이 없으면 null이다. */
+    /**
+     * "알겠어요". 이미 응답했거나 보일 추천이 없으면 null이다.
+     * 수준 안내가 있는 추천은 버튼 없이 보여서(spec AS8) 응답을 받지 않고, 화면을 떠날 때 `recommendationClosedAt`으로만 확정한다.
+     * `userChoice`는 결과 화면의 버튼 표시와 서버 학습 기록이 그대로 옮기는 데만 쓰고, 응답 여부로 다른 동작을 하는 곳은 없다.
+     */
     fun acknowledged(
         record: RunRecord,
         at: Instant,

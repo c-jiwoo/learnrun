@@ -331,12 +331,15 @@ class ResultViewModel
             if (result is DomainResult.Failure) Log.w(TAG, "recommendation recalculation failed: ${result.error}")
         }
 
-        // 종료 처리 때 판정이 PENDING이었으면(워치 수신 대기, 004 일시 실패 등) 수준 안내 없이 끝난다.
-        // 판정이 확정돼 있거나 화면이 열려 있는 동안 확정되면, 저장된 안내가 없고 004가 안내를 줄 때만 한 번 채운다.
-        // 추천을 확정했으면(recommendationClosedAt) 바꾸지 않는다.
+        // 종료 처리 때 판정이 PENDING이었거나(워치 수신 대기, 004 일시 실패 등) 보충이 실패하면 수준 안내 없이 끝난다.
+        // 판정 확정과 추천이 있는 report가 둘 다 갖춰지면(순서는 상관없다) 저장된 안내가 없고 004가 안내를 줄 때만 한 번 채운다.
+        // 기다림은 viewModelScope라 화면을 닫으면 멈춘다. 추천을 확정했으면(recommendationClosedAt) 저장 port가 바꾸지 않는다.
         private suspend fun fillLevelGuidanceWhenJudged(id: RunId) {
-            val judged = runs.observe(id).first { it == null || it.judgement.status != JudgementStatus.PENDING } ?: return
-            if (judged.report?.recommendation == null || judged.report?.recommendation?.levelGuidance != null) return
+            val judged =
+                runs.observe(id).first {
+                    it == null || (it.judgement.status != JudgementStatus.PENDING && it.report?.recommendation != null)
+                } ?: return
+            if (judged.report?.recommendation?.levelGuidance != null) return
             backgroundScope.launch {
                 reportWriteLock.withLock {
                     val result = levelGuidance.fillMissing(id)

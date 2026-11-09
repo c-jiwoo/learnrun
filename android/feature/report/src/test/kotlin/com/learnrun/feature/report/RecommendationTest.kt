@@ -244,6 +244,32 @@ class RecommendationTest {
     }
 
     @Test
+    fun `판정이 먼저 확정되고 report가 나중에 저장돼도 수준 안내를 채운다`() {
+        levelGuide =
+            com.learnrun.core.domain.stage.ResultLevelGuide(
+                com.learnrun.core.domain.stage.ResultLevelKind.CAN_CLEAR_HIGHER,
+                7,
+                com.learnrun.core.domain.stage
+                    .ResultLevelBasis(distanceMeters = 4700.0),
+            )
+        // 워치 수신 대기처럼 report 없이 판정이 먼저 확정된 기록이다.
+        show(challenge.copy(report = null))
+        assertEquals(null, stored().report)
+
+        runBlocking { runs.restore(challenge) }
+        composeRule.waitForIdle()
+
+        assertEquals(
+            7,
+            stored()
+                .report!!
+                .recommendation!!
+                .levelGuidance!!
+                .stageNumber,
+        )
+    }
+
+    @Test
     fun `판정 확정 전에 화면을 닫으면 확정 뒤에도 수준 안내를 채우지 않는다`() {
         levelGuide =
             com.learnrun.core.domain.stage.ResultLevelGuide(
