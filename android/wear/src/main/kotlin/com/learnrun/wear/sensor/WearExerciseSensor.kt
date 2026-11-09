@@ -88,10 +88,10 @@ class WearExerciseSensor internal constructor(
     // 샘플과 같은 부팅 기준 단조 시각(ns). 시작 전에 찍힌 샘플을 거를 때 쓴다.
     private val nowNanos: () -> Long = { Long.MIN_VALUE },
     private val trace: WatchLatencyTrace = WatchLatencyTrace.None,
+    private val diagnosticLog: (String) -> Unit = {},
     private val realtimeSensors: RealtimeSensorSource? = null,
     // 마지막 인자라 테스트가 뒤 람다로 넘긴다.
     private val locationEnabled: () -> Boolean = { true },
-    private val diagnosticLog: (String) -> Unit = {},
 ) : WearMeasurement {
     constructor(context: Context, trace: WatchLatencyTrace = WatchLatencyTrace.None) : this(
         HealthServices.getClient(context.applicationContext).exerciseClient,
