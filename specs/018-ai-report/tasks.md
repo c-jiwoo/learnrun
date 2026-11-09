@@ -238,6 +238,38 @@ Epic: S15P31E104-446
 
 ---
 
+## Phase 10: User Story 7 - 결과 화면 추천에 AI가 이유를 붙인다 (Priority: P2)
+
+**Goal**: 활성 템플릿을 `report-v2`로 바꾸면 기록 도전·기록 유지 추천(009 FR-019·FR-020) 아래에 AI 이유 한 문장이 붙는다. 이유가 탈락하거나 추천이 바뀌면 추천 문구만 남고 세 칸 리포트는 영향받지 않는다. 결과 수준 안내(009 FR-044)는 이 phase 범위 밖이다(spec Clarifications 2026-11-09).
+
+**Independent Test**: fake 응답으로 quickstart R1~R8을 돌려 이유 표시·이유만 탈락·추천 변경 시 숨김·세 칸 탈락 시 숨김이 기대대로면 통과. Q3 실측으로 `report-v2` 전환을 정한다.
+
+### Tests for User Story 7 ⚠️
+
+- [ ] T100 [P] [US7] 이유 검사 표본 테스트(research R19 표): 추천 없음에 값 `REASON_UNEXPECTED`, 추천 있음에 null `REASON_EMPTY`, 두 문장·91자, 금지 표현, 입력에 없는 숫자(95는 통과), MAINTENANCE에 "도전해" `REASON_ACTION_MISMATCH`, 사유에 없는 "피로 신호" `REASON_BASIS_MISMATCH`, CHALLENGE에 억제 사유 표현 탈락, 정상 통과 (server/src/test/java/com/learnrun/feedback/validation/RecommendationReasonValidatorTest.java)
+- [ ] T101 [P] [US7] `report-v2` 통합 테스트(embedded PostgreSQL): 세 칸 통과 + 이유 통과면 `recommendation_reason`·`_status=GENERATED`·`recommendation_basis` 저장, 이유만 탈락이면 결과 `GENERATED`·이유 `REJECTED`·이유 비움, 세 칸 탈락이면 이유도 저장 안 함, 측정 run은 이유 열 모두 null, `report-v1` 활성이면 이유 열 null, 결과 감춤 시 이유도 비움, 입력에 `recommendationReasons`·`challengeThresholdPercent` 포함·`input-items-v2` 기록·가드가 생성을 멈추지 않음 (server/src/test/java/com/learnrun/feedback/application/RecommendationReasonIntegrationTest.java)
+- [ ] T102 [P] [US7] provider 계약 테스트에 `report-v2` 추가: `recommendationReason` 누락·null·비문자열이어도 세 칸 파싱 유지 (server/src/test/java/com/learnrun/feedback/adapter/FeedbackProviderContractTest.java)
+- [ ] T103 [P] [US7] `RecommendationReasonMatcher` 테스트: 종류·사유 집합이 같으면 true, 순서만 다르면 true, 체감 강도 변경으로 사유가 늘거나 종류가 바뀌면 false, 지금 추천 null이면 false (android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/coaching/RecommendationReasonMatcherTest.kt)
+- [ ] T104 [P] [US7] 결과 화면 Compose 테스트: 15초 안에 온 맞는 이유는 추천 문구 아래 한 줄, 이유 없음·불일치·15초 뒤 도착이면 추천 문구만, 이유가 붙어도 "알겠어요" 버튼 동작 그대로 (android/feature/report/src/test/kotlin/com/learnrun/feature/report/RecommendationBlockTest.kt)
+
+### Implementation for User Story 7
+
+- [ ] T105 [US7] migration: `feedback_results`에 `recommendation_reason`·`recommendation_reason_status`·`recommendation_basis`와 CHECK, `feedback_review_items`에 복사본 열 추가(data-model 8절, 번호는 dev 마지막 다음) (server/src/main/resources/db/migration/V48__recommendation_reason.sql)
+- [ ] T106 [P] [US7] 프롬프트 `report-v2`(contracts/feedback-provider.md 지시 1~9), `input-items-v2.json`(v1 + 두 항목, `consentTextVersion` 같게), `report-lexicon-v2.json`(추천 종류별 금지 표현·사유별 표현) 작성 (server/src/main/resources/feedback/)
+- [ ] T107 [US7] `PromptTemplateRegistry`에 `report-v2 → JSON_SECTIONS`·`input-items-v2` 등록, `ProviderOutput.Sections`·`ProviderOutputParser`에 `recommendationReason` 추가. T102 통과 (server/src/main/java/com/learnrun/feedback/prompt/PromptTemplateRegistry.java, port/ProviderOutput.java, adapter/ProviderOutputParser.java)
+- [ ] T108 [US7] `FeedbackInput`·`FeedbackInputAssembler`에 `recommendationReasons`(Report.recommendation.reason 쉼표 목록 파싱, 모르는 코드 제외)·`challengeThresholdPercent` 추가 (server/src/main/java/com/learnrun/feedback/input/)
+- [ ] T109 [US7] `RecommendationReasonValidator` 구현과 `ValidatorVersion` `validator-v3`. T100 통과 (server/src/main/java/com/learnrun/feedback/validation/RecommendationReasonValidator.java)
+- [ ] T110 [US7] `FeedbackWorker`·`FeedbackResultWriter`·`FeedbackResultEntity`가 세 칸 통과 뒤 이유 검사를 돌려 이유·상태·basis를 저장하고 검사 report map에 `recommendationReason`을 남김. `FeedbackView`에 `recommendationReason {text, basis}` 추가(contracts/openapi.yaml). T101 통과 (server/src/main/java/com/learnrun/feedback/application/, api/FeedbackView.java)
+- [ ] T111 [US7] 운영자 표본에 이유·basis 복사, 판정 PUT `target=RECOMMENDATION_REASON`으로 이유만 감춤(research R22) (server/src/main/java/com/learnrun/feedback/admin/FeedbackReviewService.java, FeedbackReviewController.java)
+- [ ] T112 [US7] 앱 data: `FeedbackViewDto`·`FeedbackEntity`(Room AutoMigration)·mapper에 이유·basis 추가, 도메인 `RecommendationReasonText`·`FeedbackView.Ready.recommendationReason`, `FakeFeedbackApi`에 이유 시나리오 (android/core/data/src/main/kotlin/com/learnrun/core/data/feedback/, core/data/.../db/LearnRunDatabase.kt, core/domain/.../port/FeedbackRepository.kt)
+- [ ] T113 [US7] `RecommendationReasonMatcher` 구현. T103 통과 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/coaching/RecommendationReasonMatcher.kt)
+- [ ] T114 [US7] `ResultUiState.RecommendationLine.aiReason`을 15초 polling 결과와 matcher로 채우고 `RecommendationBlock`이 추천 문구 아래 한 줄로 그림. 색·글자·간격은 `LearnRunTheme` 토큰만. T104 통과 (android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultScreen.kt, ResultUiState.kt, ResultViewModel.kt)
+- [ ] T115 [US7] 로컬 서버 실제 GMS로 quickstart Q3 실측(`report-v1`·`report-v2` 같은 샘플 20개), p90 차이·세 칸 통과율·이유 통과율 기록. 기준(SC-012) 통과 시 기본값을 `report-v2`로 바꾸고 `infra/dev-server/server.env.example`에 되돌리는 방법 적기 (specs/018-ai-report/verification.md, server/src/main/resources/application.yml)
+
+**Checkpoint**: 기록 도전·기록 유지 추천 아래 AI 이유가 붙고, 이유가 없어도 추천과 세 칸 리포트는 그대로 보인다.
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
@@ -306,6 +338,8 @@ T055 LearnRunNewBadge
 3. T030 실측이 통과하면 T031로 `report-v1`을 켠다. 여기서 배포할 수 있다.
 
 ### Incremental Delivery
+
+- US7(Phase 10, 2026-11-09 추가)은 US1이 배포된 상태에서 따로 진행한다. 서버 T105~T111 → 앱 T112~T114 → 실측 T115 순서다. 결과 수준 안내 이유는 009 FR-044 표시와 001 근거 값이 들어온 뒤 별도 phase로 더한다.
 
 1. US2로 주간 리포트(생성·화면)를 더한다. 알림 없이도 011에서 볼 수 있다.
 2. US3로 실패·늦은 run을 다듬고, US4로 알림·토글을 더한다.
