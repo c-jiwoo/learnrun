@@ -112,8 +112,9 @@ object DataModule {
         consents: ConsentRepository,
         finalizedHooks: Set<@JvmSuppressWildcards RunFinalizedHook>,
         stageOutbox: StageOutbox,
+        profiles: ProfileRepository,
     ): StageRepositoryImpl =
-        StageRepositoryImpl(databases, outbox, clock, ruleEngine.orElse(null), idGenerator, consents, finalizedHooks, stageOutbox)
+        StageRepositoryImpl(databases, outbox, clock, ruleEngine.orElse(null), idGenerator, consents, finalizedHooks, stageOutbox, profiles)
 
     @Provides
     @Singleton

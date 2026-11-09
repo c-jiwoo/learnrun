@@ -123,6 +123,41 @@ class RunRecoveryTest {
         }
 
     @Test
+    fun `거리 버티기는 강제 종료 후에도 저장된 최장 거리로 완료를 확정한다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val base = TrackingStarts.distance5Km()
+            val request =
+                base.copy(
+                    goalSnapshot =
+                        base.goalSnapshot!!.copy(
+                            goal =
+                                com.learnrun.core.domain.model.Goal(
+                                    com.learnrun.core.domain.model.Axis.DISTANCE,
+                                    distanceMeters = 80.0,
+                                ),
+                        ),
+                    startSnapshot =
+                        base.startSnapshot!!.copy(
+                            journeyId = TrackingStarts.LADDER_ID,
+                            journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.HOLD,
+                            stageRuleVersion = "stage-2.0.0",
+                            targetDistanceMeters = 80.0,
+                        ),
+                )
+            val c = crashed(request, backgroundScope, seconds = 40)
+            val session = c.store.active()!!
+            assertTrue(session.maxContinuousDistanceMeters!! >= 80.0)
+            assertEquals(DomainResult.Success(Unit), c.recovery().close(session, FinishReason.APP_EXIT))
+            val tracking =
+                c.runs
+                    .observe(TrackingStarts.RUN_ID)
+                    .first()!!
+                    .tracking
+            assertEquals(session.maxContinuousDistanceMeters, tracking.maxContinuousDistanceMeters)
+            assertEquals(true, tracking.completed)
+        }
+
+    @Test
     fun `일반 달리기는 공백 길이와 관계없이 묻는다`() =
         runTest(UnconfinedTestDispatcher()) {
             val c = crashed(TrackingStarts.maintenance25Min(), backgroundScope)

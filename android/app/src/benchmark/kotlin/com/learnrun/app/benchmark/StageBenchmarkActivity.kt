@@ -133,7 +133,7 @@ class StageBenchmarkActivity : ComponentActivity() {
     private suspend fun prepareScreen() {
         // 전용 DB 안에서만 쓰는 고정 계정. SampleFactory의 난수에도 owner가 들어간다.
         val owner = Id(UUID.fromString("8aa93504-c3bb-4c98-9f9e-d2084b7fb089"))
-        val generated = SampleRunGenerator.generate(SampleScenario.STAGE_RECORD_PENDING, 89, DomainClock, owner)
+        val generated = SampleRunGenerator.generate(SampleScenario.STAGE_REDUCE_PENDING, 89, DomainClock, owner)
         val fixture =
             generated.copy(
                 runs = generated.runs.map { if (it.kind == RunKind.CHALLENGE) passingTrajectory(it) else it },

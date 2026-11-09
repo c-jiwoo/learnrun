@@ -9,6 +9,7 @@ import com.learnrun.core.domain.model.consent.ConsentKind
 import com.learnrun.core.domain.model.consent.ConsentRecord
 import com.learnrun.core.domain.model.consent.ConsentSnapshot
 import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.model.stage.Journey
 import com.learnrun.core.domain.model.stage.LadderReplacementHistory
 import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.MeasurementEndReason
@@ -50,6 +51,11 @@ object SampleRunGenerator {
             SampleScenario.WEEK_BOUNDARY -> CalendarScenarios.weekBoundary(factory)
             SampleScenario.TIMEZONE_CHANGED -> CalendarScenarios.timezoneChanged(factory)
             SampleScenario.LADDER_REPLACED -> CalendarScenarios.ladderReplaced(factory)
+            SampleScenario.JOURNEY_SWITCHED -> CalendarScenarios.journeySwitched(factory)
+            SampleScenario.EXTEND_FIXED_TIME_REACHED -> StageRunScenarios.extendFixedTime(factory, reached = true)
+            SampleScenario.EXTEND_FIXED_TIME_SHORT -> StageRunScenarios.extendFixedTime(factory, reached = false)
+            SampleScenario.REDUCE_TARGET_TIME -> StageRunScenarios.reduceTargetTime(factory)
+            SampleScenario.HOLD_DISTANCE -> StageRunScenarios.holdDistance(factory)
             SampleScenario.OFFLINE_PENDING -> SyncConsentScenarios.offlinePending(factory)
             SampleScenario.DUPLICATE_MUTATION -> SyncConsentScenarios.duplicateMutation(factory)
             SampleScenario.SAME_TIME_DIFFERENT_IDS -> SyncConsentScenarios.sameTimeDifferentIds(factory)
@@ -58,17 +64,24 @@ object SampleRunGenerator {
             SampleScenario.RECONSENTED -> SyncConsentScenarios.reconsented(factory)
             SampleScenario.STAGE_WEEK_3X_FRESH -> StageSampleScenarios.week3xFresh(factory)
             SampleScenario.STAGE_SECOND_RUN_CHALLENGE_PASS -> StageSampleScenarios.secondRunChallengePass(factory)
-            SampleScenario.STAGE_RECORD_PENDING -> StageSampleScenarios.recordPending(factory)
-            SampleScenario.STAGE_LATE_OLD_LADDER_PASS -> StageSampleScenarios.lateOldLadderPass(factory)
-            SampleScenario.STAGE_MAX_DURATION -> StageSampleScenarios.maxDuration(factory)
-            SampleScenario.STAGE_MAX_LADDER -> StageSampleScenarios.maxLadder(factory)
+            SampleScenario.STAGE_REDUCE_PENDING -> StageSampleScenarios.reducePending(factory)
+            SampleScenario.STAGE_EXTEND_COMPLETE_NOT_PASSED -> StageSampleScenarios.extendCompleteNotPassed(factory)
+            SampleScenario.STAGE_RESULT_LEVEL_HIGHER -> StageSampleScenarios.resultLevelHigher(factory)
+            SampleScenario.STAGE_LATE_OLD_JOURNEY_PASS -> StageSampleScenarios.lateOldJourneyPass(factory)
+            SampleScenario.STAGE_JOURNEY_COMPLETE -> StageSampleScenarios.journeyComplete(factory)
+            SampleScenario.STAGE_FIRST_JOURNEY_EXTEND -> StageSampleScenarios.firstJourneyExtend(factory)
+            SampleScenario.STAGE_FIRST_JOURNEY_REDUCE -> StageSampleScenarios.firstJourneyReduce(factory)
+            SampleScenario.STAGE_FIRST_JOURNEY_HOLD -> StageSampleScenarios.firstJourneyHold(factory)
+            SampleScenario.STAGE_FIRST_JOURNEY_INTERMEDIATE -> StageSampleScenarios.firstJourneyIntermediate(factory)
+            SampleScenario.STAGE_NEXT_JOURNEY -> StageSampleScenarios.nextJourney(factory)
+            SampleScenario.STAGE_NEXT_GOAL_LONG_BREAK -> StageSampleScenarios.nextGoalLongBreak(factory)
             SampleScenario.STAGE_LOWER_SELECTION -> StageSampleScenarios.lowerSelection(factory)
             SampleScenario.STAGE_GOAL_CHANGE_IMMEDIATE -> StageSampleScenarios.goalChangeImmediate(factory)
             SampleScenario.STAGE_STREAK_BROKEN_3_3_2 -> StageSampleScenarios.streakBroken332(factory)
             SampleScenario.STAGE_STREAK_4_WEEKS_THIS_WEEK_2 -> StageSampleScenarios.streakFourWeeksThisWeekTwo(factory)
             SampleScenario.STAGE_STREAK_5TH_WEEK_DONE -> StageSampleScenarios.streakFifthWeekDone(factory)
             SampleScenario.STAGE_STREAK_GAP_3_WEEKS -> StageSampleScenarios.streakGapThreeWeeks(factory)
-            SampleScenario.STAGE_STREAK_LADDER_REPLACED -> StageSampleScenarios.lateOldLadderPass(factory, streakWeeks = 2)
+            SampleScenario.STAGE_STREAK_LADDER_REPLACED -> StageSampleScenarios.lateOldJourneyPass(factory, streakWeeks = 2)
         }
     }
 
@@ -110,6 +123,7 @@ internal fun SampleFactory.bundle(
     replacements: List<LadderReplacementHistory> = emptyList(),
     goalChanges: List<GoalChangeReservation> = emptyList(),
     consentVersions: Map<ConsentKind, String> = ConsentKind.entries.associateWith { SampleVersions.CONSENT_V1 },
+    journeys: List<Journey> = emptyList(),
 ): SampleBundle =
     SampleBundle(
         scenario = scenario,
@@ -126,6 +140,7 @@ internal fun SampleFactory.bundle(
         runs = runs.map { it.withSupplementGroups() }.sortedBy { it.startedAt },
         consents = consents,
         consentVersions = consentVersions,
+        journeys = journeys,
     )
 
 /** 첫 측정 바탕 + 스테이지 달리기들로 bundle을 만든다. */
@@ -141,6 +156,7 @@ internal fun SampleFactory.stageBundle(
     goalChanges: List<GoalChangeReservation> = emptyList(),
     profile: UserProfile = setup.profile,
     consentVersions: Map<ConsentKind, String> = ConsentKind.entries.associateWith { SampleVersions.CONSENT_V1 },
+    journeys: List<Journey> = listOfNotNull(setup.journey),
 ): SampleBundle =
     bundle(
         profile = profile,
@@ -159,4 +175,5 @@ internal fun SampleFactory.stageBundle(
         replacements = replacements,
         goalChanges = goalChanges,
         consentVersions = consentVersions,
+        journeys = journeys,
     )

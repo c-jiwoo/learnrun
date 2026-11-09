@@ -90,7 +90,7 @@ class ResolveRunSelectionTest {
             base.copy(
                 currentStageNumber = 30,
                 selectableStages = 1..30,
-                challenge = ChallengeAvailability.MaxStageReached,
+                challenge = ChallengeAvailability.AwaitingNextGoal(longBreak = false),
                 maintenance = maintenance,
             )
 

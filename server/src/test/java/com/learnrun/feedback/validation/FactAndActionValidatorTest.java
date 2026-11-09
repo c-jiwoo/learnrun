@@ -75,7 +75,7 @@ class FactAndActionValidatorTest {
             withReport(
                 RunSamples.report()
                     .withRecommendation(
-                        new Recommendation(RecommendationKind.CHALLENGE, null, null, null)))),
+                        new Recommendation(RecommendationKind.CHALLENGE, null, null, null, null)))),
         "ACTION_MISMATCH");
     // 측정(추천 없음)에 CHALLENGE
     assertRejected(

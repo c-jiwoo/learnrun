@@ -3,12 +3,15 @@ package com.learnrun.core.data.sync
 import com.learnrun.core.data.db.RunFixtures
 import com.learnrun.core.data.db.entity.OutboxKind
 import com.learnrun.core.data.db.entity.SyncCursorEntity
+import com.learnrun.core.data.db.mapper.toDomain
 import com.learnrun.core.data.network.FoundationApi
 import com.learnrun.core.data.network.NetworkJson
 import com.learnrun.core.data.network.dto.BatchItemResultDto
 import com.learnrun.core.data.network.dto.BatchResultDto
 import com.learnrun.core.data.network.dto.ErrorBodyDto
 import com.learnrun.core.data.network.dto.ErrorDto
+import com.learnrun.core.data.network.dto.FoundationMutationDto
+import com.learnrun.core.data.network.dto.FoundationStateDto
 import com.learnrun.core.data.network.dto.JudgementDto
 import com.learnrun.core.data.network.dto.ReportDto
 import com.learnrun.core.data.network.dto.RunBatchDto
@@ -29,7 +32,10 @@ import com.learnrun.core.data.repository.RunRepositoryImpl
 import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.getOrNull
+import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.run.FatigueNotEvaluatedReason
 import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.model.run.FatigueSignalKind
@@ -43,6 +49,10 @@ import com.learnrun.core.domain.model.run.Split
 import com.learnrun.core.domain.model.run.SyncState
 import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.run.TrackingSupplementGroup
+import com.learnrun.core.domain.model.stage.Journey
+import com.learnrun.core.domain.model.stage.JourneyKind
+import com.learnrun.core.domain.model.stage.JourneyStartBasis
+import com.learnrun.core.domain.model.stage.StageState
 import com.learnrun.core.domain.port.CompletionOrigin
 import com.learnrun.core.domain.port.RunCompleted
 import com.learnrun.core.domain.port.TrackingSupplement
@@ -122,6 +132,28 @@ class ConflictMergeAndRestoreTest {
         SampleRunGenerator.generate(scenario, seed = 42, clock = clock, owner = account.userId).runs
 
     private fun maintenance(): RunRecord = sample(SampleScenario.MAINTENANCE).single { it.kind == RunKind.MAINTENANCE }
+
+    @Test
+    fun `foundation 전송 응답의 journeys를 Room에 받는다`() =
+        runTest {
+            val (journey, stage) = journeyFixture(account.userId)
+            server.foundation = FoundationStateDto(5, clock.now(), stage.toDto(), journeys = listOf(journey.toDto()))
+            OutboxWriter(ids).foundation(account.db, account.userId, stage.ladderId, stage = stage, journeys = listOf(journey))
+
+            coordinator.syncNow()
+
+            assertTrue(account.outbox().isEmpty())
+            assertEquals(
+                listOf(journey.id.value),
+                server.foundationMutations
+                    .single()
+                    .journeys
+                    .map { it.id },
+            )
+            val db = account.db
+            assertEquals(journey, db.journeyDao().getJourney(journey.id.toString())?.toDomain())
+            assertEquals(stage, db.stageDao().getStage(account.userId.toString())?.toDomain())
+        }
 
     @Test
     fun `CONFLICT 원문은 병합 전까지 그대로 두고 최신 서버 값과 합치되 확정 값은 지킨다`() =
@@ -702,6 +734,10 @@ private class RunServerStub(
     val requestedCursors = mutableListOf<String?>()
     var rejectTracking = false
 
+    // foundation:sync 응답으로 돌려줄 서버 상태와 받은 mutation.
+    var foundation: FoundationStateDto? = null
+    val foundationMutations = mutableListOf<FoundationMutationDto>()
+
     // true면 변경분 조회가 빈 페이지를 준다(아직 못 받은 상황).
     var hideChanges = false
     var expireCursors = false
@@ -730,6 +766,11 @@ private class RunServerStub(
 
     override suspend fun syncRuns(body: RunBatchDto): Response<BatchResultDto> =
         Response.success(BatchResultDto(body.items.map { apply(it) }))
+
+    override suspend fun syncFoundation(body: FoundationMutationDto): Response<FoundationStateDto> {
+        foundationMutations += body
+        return Response.success(requireNotNull(foundation))
+    }
 
     override suspend fun listRuns(
         cursor: String?,
@@ -811,4 +852,45 @@ private object NoopScheduler : SyncScheduler {
     ) = Unit
 
     override fun cancel(userId: Id) = Unit
+}
+
+/** 1.6.0 여정과 그 여정을 가리키는 첫 스테이지(T221). */
+internal fun journeyFixture(userId: Id): Pair<Journey, StageState> {
+    val ladderId = Id(UUID.fromString("eeeeeeee-eeee-4eee-8eee-000000000221"))
+    val fixed = Goal(Axis.DURATION, durationMs = 1_800_000)
+    val journey =
+        Journey(
+            id = Id(UUID.fromString("eeeeeeee-eeee-4eee-8eee-000000000222")),
+            userId = userId,
+            kind = JourneyKind.EXTEND,
+            axis = Axis.DURATION,
+            fixedGoal = fixed,
+            finalGoal = fixed.copy(distanceMeters = 5000.0),
+            ladderId = ladderId,
+            stageCount = 12,
+            startBasis = JourneyStartBasis.MEASUREMENT,
+            startBasisId = Id(UUID.fromString("eeeeeeee-eeee-4eee-8eee-000000000223")),
+            startedAt = RunFixtures.START,
+            endedAt = null,
+            endReason = null,
+        )
+    val stage =
+        StageState(
+            userId = userId,
+            currentStageNumber = 1,
+            reachedAt = RunFixtures.START,
+            axis = Axis.DURATION,
+            maintenanceGoal = fixed.copy(distanceMeters = 3000.0),
+            challengeGoal = fixed.copy(distanceMeters = 3200.0),
+            targetPace = PaceRange(390.0, 430.0),
+            ladderId = ladderId,
+            firstStageNumber = 1,
+            firstStageGoal = fixed.copy(distanceMeters = 3000.0),
+            assessmentId = journey.startBasisId!!,
+            weeklyCompletedRuns = 0,
+            belongingWeek = java.time.LocalDate.of(2026, 10, 19),
+            journeyId = journey.id,
+            journeyKind = journey.kind,
+        )
+    return journey to stage
 }

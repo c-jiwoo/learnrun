@@ -47,6 +47,17 @@ class MotionDetector(
 
     val stopped: Boolean get() = stoppedSinceMs != null
 
+    /** 아직 멈춤으로 확정하지 않은 구간. 거리 버티기는 이 시각부터의 거리를 보류한다. */
+    val pendingStopSinceMs: Long? get() = slowSinceMs.takeUnless { stopped }
+
+    /** 재개가 확정되면 포함할 수 있는 첫 이동 시각. 멈춤 중의 잡음은 여기에 포함하지 않는다. */
+    val pendingResumeSinceMs: Long?
+        get() {
+            if (!stopped) return null
+            val median = speeds.sorted().getOrNull(speeds.size / 2) ?: return null
+            return listOfNotNull(fastSinceMs, walkSinceMs.takeIf { median >= stopMps }).minOrNull()
+        }
+
     /** [elapsedMs]는 달리기 경과 시간, [speedMps]는 이번 초 Doppler 속도, [totalSteps]는 걸음 카운터 누적값(없으면 null). */
     fun update(
         elapsedMs: Long,

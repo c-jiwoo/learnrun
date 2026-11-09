@@ -40,6 +40,8 @@ data class WearCheckpoint(
     val goalCompletedAt: Instant?,
     val pauseKind: PauseKind?,
     val paceCoachState: String?,
+    val currentContinuousDistanceMeters: Double? = null,
+    val maxContinuousDistanceMeters: Double? = null,
 )
 
 /** 워치에 보관하는 WATCH 기록 하나. [tracking]은 중간 저장이거나 끝난 값이다. */
@@ -92,6 +94,8 @@ object StoredWatchRunCodec {
         val goalCompletedAt: String?,
         @SerialName("pauseKind") val pauseKind: PauseKind?,
         val paceCoachState: String?,
+        val currentContinuousDistanceMeters: Double? = null,
+        val maxContinuousDistanceMeters: Double? = null,
     )
 
     fun encode(run: StoredWatchRun): ByteArray {
@@ -117,6 +121,8 @@ object StoredWatchRunCodec {
                             it.goalCompletedAt?.toString(),
                             it.pauseKind,
                             it.paceCoachState,
+                            it.currentContinuousDistanceMeters,
+                            it.maxContinuousDistanceMeters,
                         )
                     },
                 transferAttempts = run.transferAttempts,
@@ -157,6 +163,8 @@ object StoredWatchRunCodec {
                             it.goalCompletedAt?.let(Instant::parse),
                             it.pauseKind,
                             it.paceCoachState,
+                            it.currentContinuousDistanceMeters,
+                            it.maxContinuousDistanceMeters,
                         )
                     },
                 transferAttempts = wire.transferAttempts,

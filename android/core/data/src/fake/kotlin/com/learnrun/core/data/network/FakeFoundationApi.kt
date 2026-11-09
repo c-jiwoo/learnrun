@@ -371,6 +371,17 @@ class FakeFoundationApi(
     override suspend fun syncFoundation(body: FoundationMutationDto): Response<FoundationStateDto> =
         call(Endpoint.SYNC_FOUNDATION) {
             if (body.baseRevision != foundation.revision) return@call error(409, "REVISION_CONFLICT")
+            if (body.stage?.axis == "RECORD" && body.stage != foundation.stage) return@call error(422, "INVALID_TRANSITION")
+            val existingIds = foundation.ladderReservations.map { it.id }.toSet()
+            if (body.ladderReservations.any {
+                    it.id !in existingIds && (
+                        it.axis == "RECORD" || it.choice in setOf("EASIER", "KEEP") ||
+                            it.status in setOf("RESERVED", "KEPT") || it.boundary == "NEXT_STAGE_RUN"
+                    )
+                }
+            ) {
+                return@call error(422, "INVALID_TRANSITION")
+            }
             foundation =
                 FoundationStateDto(
                     revision = foundation.revision + 1,
@@ -381,6 +392,7 @@ class FakeFoundationApi(
                     measurements = upsert(foundation.measurements, body.measurements) { it.id },
                     ladderReservations = upsert(foundation.ladderReservations, body.ladderReservations) { it.id },
                     ladderHistory = upsert(foundation.ladderHistory, body.ladderHistory) { it.id },
+                    journeys = upsert(foundation.journeys, body.journeys) { it.id },
                 )
             Response.success(foundation)
         }
@@ -519,6 +531,7 @@ class FakeFoundationApi(
                 RunSection.START -> {
                     if (existing != null) return conflict(item, existing, "START_ALREADY_EXISTS")
                     val start = json.decodeFromJsonElement<RunStartDto>(item.payload)
+                    if (start.axis == "RECORD") return rejected(item, now, 422, "INVALID_TRANSITION")
                     val created =
                         RunDto(item.runId, userId, contractVersion, start, null, null, null, SectionRevisionsDto(1, 0, 0, 0), 1, now)
                     saveRun(created)

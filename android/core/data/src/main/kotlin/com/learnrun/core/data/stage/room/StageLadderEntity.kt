@@ -10,6 +10,7 @@ import com.learnrun.core.data.db.entity.PaceRangeColumns
 import com.learnrun.core.data.db.entity.toColumns
 import com.learnrun.core.data.db.mapper.toId
 import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.stage.model.AppliedProfileGoal
 import com.learnrun.core.domain.stage.model.LadderSource
 import com.learnrun.core.domain.stage.model.StageLadder
@@ -41,6 +42,18 @@ data class StageLadderEntity(
     @ColumnInfo(name = "updated_at") val updatedAt: Instant,
     @ColumnInfo(name = "profile_change_id") val profileChangeId: String? = null,
     @Embedded(prefix = "applied_profile_") val appliedProfileGoal: AppliedProfileGoalColumns? = null,
+    // stage-2.0.0 여정 열. 001이 공통 23→24 migration에서 만들었고 stage-1.x 행은 모두 null이다.
+    @ColumnInfo(name = "journey_id") val journeyId: String? = null,
+    @ColumnInfo(name = "journey_index") val journeyIndex: Int? = null,
+    @ColumnInfo(name = "kind") val kind: JourneyKind? = null,
+    @ColumnInfo(name = "fixed_duration_ms") val fixedDurationMs: Long? = null,
+    @ColumnInfo(name = "final_target_distance_meters") val finalTargetDistanceMeters: Double? = null,
+    @ColumnInfo(name = "final_target_record_ms") val finalTargetRecordMs: Long? = null,
+    @Embedded(prefix = "journey_goal_") val journeyGoal: GoalColumns? = null,
+    @ColumnInfo(name = "intermediate_goal") val intermediateGoal: Boolean? = null,
+    @ColumnInfo(name = "previous_ladder_id") val previousLadderId: String? = null,
+    @ColumnInfo(name = "start_vdot") val startVdot: Double? = null,
+    @ColumnInfo(name = "first_gap") val firstGap: Double? = null,
 ) {
     fun toDomain(): StageLadder =
         StageLadder(
@@ -64,6 +77,17 @@ data class StageLadderEntity(
             updatedAt = updatedAt,
             profileChangeId = profileChangeId?.toId(),
             appliedProfileGoal = appliedProfileGoal?.toDomain(),
+            journeyId = journeyId?.toId(),
+            journeyIndex = journeyIndex,
+            kind = kind,
+            fixedDurationMs = fixedDurationMs,
+            finalTargetDistanceMeters = finalTargetDistanceMeters,
+            finalTargetRecordMs = finalTargetRecordMs,
+            journeyGoal = journeyGoal?.toDomain(),
+            intermediateGoal = intermediateGoal,
+            previousLadderId = previousLadderId?.toId(),
+            startVdot = startVdot,
+            firstGap = firstGap,
         )
 }
 
@@ -89,6 +113,17 @@ fun StageLadder.toEntity(): StageLadderEntity =
         updatedAt = updatedAt,
         profileChangeId = profileChangeId?.toString(),
         appliedProfileGoal = appliedProfileGoal?.let { AppliedProfileGoalColumns(it.axis, it.goal?.toColumns(), it.targetDistanceMeters) },
+        journeyId = journeyId?.toString(),
+        journeyIndex = journeyIndex,
+        kind = kind,
+        fixedDurationMs = fixedDurationMs,
+        finalTargetDistanceMeters = finalTargetDistanceMeters,
+        finalTargetRecordMs = finalTargetRecordMs,
+        journeyGoal = journeyGoal?.toColumns(),
+        intermediateGoal = intermediateGoal,
+        previousLadderId = previousLadderId?.toString(),
+        startVdot = startVdot,
+        firstGap = firstGap,
     )
 
 /** axis가 남아 있으므로 목표가 없는 프로필도 미확인 레거시 행과 구분된다. */

@@ -55,7 +55,7 @@ class RunSelectionPanelTest {
     fun defaultChallengeSwitchesToMaintenanceAndPointsBackToHome() {
         val plan = readyPlan().copy(defaultKind = RunSlotKind.CHALLENGE, defaultSelection = RunSelection(RunSlotKind.CHALLENGE))
         val selection = mutableStateOf(plan.defaultSelection!!)
-        composeRule.setContent { RunSelectionPanel(plan, selection.value, { selection.value = it }, onReassess = {}) }
+        composeRule.setContent { RunSelectionPanel(plan, selection.value, { selection.value = it }, onSetNextGoal = {}) }
 
         composeRule.onNodeWithTag("stage_selection_stage_label").assertTextContains("도전 스테이지")
         composeRule.onNodeWithTag("stage_selection_to_maintenance").performClick()
@@ -71,7 +71,7 @@ class RunSelectionPanelTest {
         val selection = mutableStateOf(RunSelection(RunSlotKind.MAINTENANCE))
         val changes = mutableListOf<RunSelection>()
         val plan = lowerPlan()
-        composeRule.setContent { RunSelectionPanel(plan, selection.value, changes::add, onReassess = {}) }
+        composeRule.setContent { RunSelectionPanel(plan, selection.value, changes::add, onSetNextGoal = {}) }
 
         // 시작 화면에는 스테이지를 바꾸는 조작이 없다. 홈에서 넘겨받은 스테이지만 보인다.
         composeRule.onNodeWithTag("stage_selection_picker").assertDoesNotExist()
@@ -93,7 +93,7 @@ class RunSelectionPanelTest {
     @Test
     fun incomingCurrentPlusOneChallengeIsReadOnlyAndSwitchesBackToCurrentMaintenance() {
         val selection = mutableStateOf(RunSelection.challenge())
-        composeRule.setContent { RunSelectionPanel(lowerPlan(), selection.value, { selection.value = it }, onReassess = {}) }
+        composeRule.setContent { RunSelectionPanel(lowerPlan(), selection.value, { selection.value = it }, onSetNextGoal = {}) }
 
         composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 7")
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("24분")
@@ -119,7 +119,7 @@ class RunSelectionPanelTest {
     @Test
     fun firstStageShowsCurrentStageOnly() {
         val plan = mutableStateOf(lowerPlan(current = 1))
-        composeRule.setContent { RunSelectionPanel(plan.value, RunSelection(RunSlotKind.MAINTENANCE), {}, onReassess = {}) }
+        composeRule.setContent { RunSelectionPanel(plan.value, RunSelection(RunSlotKind.MAINTENANCE), {}, onSetNextGoal = {}) }
 
         composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 1", substring = true)
         composeRule.onNodeWithTag("stage_selection_stage_label").assertTextEquals("스테이지")
@@ -141,21 +141,21 @@ class RunSelectionPanelTest {
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("119분")
         composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 1")
         composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
-        composeRule.onNodeWithTag("stage_selection_reassess").assertIsDisplayed()
+        composeRule.onNodeWithTag("stage_selection_next_goal").assertIsDisplayed()
     }
 
     @Test
     fun continuationLadderAllowsLowerFromHomeAtMaximum() {
         val plan = lowerPlan(current = 60, firstStage = 31)
-        var reassessments = 0
-        show(RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(31)), plan, onReassess = { reassessments++ })
+        var nextGoals = 0
+        show(RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(31)), plan, onSetNextGoal = { nextGoals++ })
 
         composeRule.onNodeWithTag("stage_selection_current_stage").assertTextContains("현재 스테이지 60")
         composeRule.onNodeWithTag("stage_selection_stage").assertTextContains("스테이지 31")
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("12분")
         composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
-        composeRule.onNodeWithTag("stage_selection_reassess").performClick()
-        composeRule.runOnIdle { assertEquals(1, reassessments) }
+        composeRule.onNodeWithTag("stage_selection_next_goal").performClick()
+        composeRule.runOnIdle { assertEquals(1, nextGoals) }
     }
 
     @Test
@@ -180,7 +180,7 @@ class RunSelectionPanelTest {
         val changes = mutableListOf<RunSelection>()
         composeRule.setContent {
             LearnRunTheme {
-                RunSelectionPanel(readyPlan(), selection.value, changes::add, onReassess = {})
+                RunSelectionPanel(readyPlan(), selection.value, changes::add, onSetNextGoal = {})
             }
         }
 
@@ -221,7 +221,7 @@ class RunSelectionPanelTest {
         val plan = mutableStateOf(readyPlan())
         val changes = mutableListOf<RunSelection>()
         composeRule.setContent {
-            RunSelectionPanel(plan.value, RunSelection(RunSlotKind.CHALLENGE), changes::add, onReassess = {})
+            RunSelectionPanel(plan.value, RunSelection(RunSlotKind.CHALLENGE), changes::add, onSetNextGoal = {})
         }
         for (completed in listOf(0, 1, 2, 3, 6)) {
             composeRule.runOnIdle {
@@ -256,7 +256,7 @@ class RunSelectionPanelTest {
                         changes.add(it)
                         selection.value = it
                     },
-                    onReassess = {},
+                    onSetNextGoal = {},
                 )
             }
         }
@@ -319,7 +319,7 @@ class RunSelectionPanelTest {
     fun replacementPlanUpdatesTargetWithoutKeepingAnOldGoal() {
         val plan = mutableStateOf(readyPlan())
         composeRule.setContent {
-            RunSelectionPanel(plan.value, RunSelection(RunSlotKind.CHALLENGE), {}, onReassess = {})
+            RunSelectionPanel(plan.value, RunSelection(RunSlotKind.CHALLENGE), {}, onSetNextGoal = {})
         }
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("22분")
         composeRule.runOnIdle {
@@ -335,27 +335,47 @@ class RunSelectionPanelTest {
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("3.3km")
     }
 
+    // T124: FR-039·FR-044. 다음 목표 대기 중 넘겨받은 도전 차례는 다음 목표 정하기를 안내하고 기록 유지로 시작한다.
     @Test
-    fun maximumStageReplacesChallengeWithReassessmentAndKeepsMaintenance() {
-        var reassessments = 0
+    fun awaitingNextGoalTurnsChallengeIntoMaintenanceAndOffersNextGoal() {
+        var nextGoals = 0
         val changes = mutableListOf<RunSelection>()
         show(
             RunSelection(RunSlotKind.CHALLENGE),
             maximumPlan(),
             changes::add,
-            onReassess = { reassessments++ },
+            onSetNextGoal = { nextGoals++ },
         )
 
-        composeRule.onNodeWithText("최고 스테이지에 도달했어요").assertIsDisplayed()
+        composeRule
+            .onNodeWithTag("stage_selection_next_goal_hint")
+            .assertIsDisplayed()
+            .assertTextContains("기록 도전 차례지만 다음 목표를 정하기 전이라 기록 유지로 달려요")
+        composeRule.onNodeWithTag("stage_selection_stage_label").assertTextEquals("스테이지")
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("70분")
         composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
-        composeRule.onNodeWithTag("stage_selection_goal").assertDoesNotExist()
-        composeRule.onNodeWithTag("stage_selection_reassess").assertIsDisplayed().performClick()
-        composeRule.onNodeWithTag("stage_selection_challenge_hint").assertDoesNotExist()
-        composeRule.onNodeWithTag("stage_selection_to_maintenance").assertIsEnabled().performClick()
+        composeRule.onNodeWithTag("stage_selection_to_maintenance").assertDoesNotExist()
+        composeRule
+            .onNodeWithTag("stage_selection_next_goal")
+            .assertIsDisplayed()
+            .assertTextContains("다음 목표 정하기")
+            .performClick()
         composeRule.runOnIdle {
-            assertEquals(1, reassessments)
+            assertEquals(1, nextGoals)
             assertEquals(listOf(RunSelection(RunSlotKind.MAINTENANCE)), changes)
         }
+    }
+
+    @Test
+    fun awaitingNextGoalOnMaintenanceTurnShowsGoalPromptWithoutChangingSelection() {
+        val changes = mutableListOf<RunSelection>()
+        show(RunSelection(RunSlotKind.MAINTENANCE), maximumPlan().copy(completedRuns = 0, nextSlotIndex = 1), changes::add)
+
+        composeRule
+            .onNodeWithTag("stage_selection_next_goal_hint")
+            .assertTextContains("여정 마지막 단계까지 왔어요", substring = true)
+        composeRule.onNodeWithTag("stage_selection_next_goal").assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals(emptyList<RunSelection>(), changes) }
     }
 
     @Test
@@ -367,7 +387,7 @@ class RunSelectionPanelTest {
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("120분")
         composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_locked").assertDoesNotExist()
-        composeRule.onNodeWithTag("stage_selection_reassess").assertIsDisplayed()
+        composeRule.onNodeWithTag("stage_selection_next_goal").assertIsDisplayed()
     }
 
     @Test
@@ -380,7 +400,7 @@ class RunSelectionPanelTest {
         composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_invalid").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_locked").assertDoesNotExist()
-        composeRule.onNodeWithTag("stage_selection_reassess").assertIsDisplayed()
+        composeRule.onNodeWithTag("stage_selection_next_goal").assertIsDisplayed()
     }
 
     @Test
@@ -397,12 +417,12 @@ class RunSelectionPanelTest {
     fun everyNonReadyStateLocksSelectionEvenIfOldTargetsRemain() {
         val plan = mutableStateOf(readyPlan().copy(readiness = StageReadiness.NEEDS_ONBOARDING))
         composeRule.setContent {
-            RunSelectionPanel(plan.value, RunSelection(RunSlotKind.CHALLENGE), {}, onReassess = {})
+            RunSelectionPanel(plan.value, RunSelection(RunSlotKind.CHALLENGE), {}, onSetNextGoal = {})
         }
         for (readiness in StageReadiness.entries.filter { it != StageReadiness.READY }) {
             composeRule.runOnIdle { plan.value = readyPlan().copy(readiness = readiness) }
             composeRule.onNodeWithTag("stage_selection_locked").assertIsDisplayed()
-            listOf("goal", "target_stage", "to_maintenance", "reassess").forEach {
+            listOf("goal", "target_stage", "to_maintenance", "next_goal").forEach {
                 composeRule.onNodeWithTag("stage_selection_$it").assertDoesNotExist()
             }
         }
@@ -412,11 +432,11 @@ class RunSelectionPanelTest {
         selection: RunSelection,
         plan: TodayRunPlan = readyPlan(),
         onSelectionChange: (RunSelection) -> Unit = {},
-        onReassess: () -> Unit = {},
+        onSetNextGoal: () -> Unit = {},
     ) {
         composeRule.setContent {
             LearnRunTheme {
-                RunSelectionPanel(plan, selection, onSelectionChange, onReassess)
+                RunSelectionPanel(plan, selection, onSelectionChange, onSetNextGoal)
             }
         }
     }
@@ -471,7 +491,7 @@ class RunSelectionPanelTest {
                 },
             challenge =
                 next?.let { ChallengeAvailability.Available(it.stageNumber, it.maintenanceGoal, it.paceRange) }
-                    ?: ChallengeAvailability.MaxStageReached,
+                    ?: ChallengeAvailability.AwaitingNextGoal(longBreak = false),
         )
     }
 
@@ -510,7 +530,7 @@ class RunSelectionPanelTest {
                     goal = top.maintenanceGoal,
                     paceRange = top.paceRange,
                 ),
-            challenge = ChallengeAvailability.MaxStageReached,
+            challenge = ChallengeAvailability.AwaitingNextGoal(longBreak = false),
         )
     }
 

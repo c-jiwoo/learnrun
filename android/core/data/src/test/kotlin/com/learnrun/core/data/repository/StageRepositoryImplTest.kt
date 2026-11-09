@@ -2,6 +2,7 @@ package com.learnrun.core.data.repository
 
 import com.learnrun.core.data.db.RunFixtures
 import com.learnrun.core.data.db.entity.OutboxKind
+import com.learnrun.core.data.db.mapper.toDomain
 import com.learnrun.core.data.db.mapper.toEntity
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.DomainError
@@ -148,13 +149,25 @@ class StageRepositoryImplTest {
             assertEquals(firstGoal, state.maintenanceGoal)
             assertEquals(measurementId, state.assessmentId)
             assertNotNull(state.challengeGoal)
+            assertNotNull(state.journeyId)
+            assertNotNull(state.journeyKind)
+            val journey =
+                account.db
+                    .journeyDao()
+                    .getJourney(state.journeyId.toString())!!
+                    .toDomain()
+            assertEquals(state.ladderId, journey.ladderId)
+            assertEquals(state.journeyKind, journey.kind)
             val applied = reservation()
             assertEquals(LadderReservationStatus.APPLIED, applied.status)
             assertEquals(state.ladderId, applied.appliedLadderId)
+            assertEquals(state.journeyId, applied.appliedJourneyId)
             assertEquals(LocalDate.of(2026, 10, 19), applied.appliedWeek)
             val row = account.outbox().single()
             assertEquals(OutboxKind.FOUNDATION, row.kind)
             assertTrue(row.payload.contains(state.ladderId.toString()))
+            assertTrue(row.payload.contains("\"journeys\""))
+            assertTrue(row.payload.contains(state.journeyId.toString()))
         }
 
     @Test
@@ -170,6 +183,12 @@ class StageRepositoryImplTest {
             assertNull(repository.observe().first())
             assertEquals(LadderReservationStatus.AWAITING_SELECTION, reservation().status)
             assertTrue(account.outbox().isEmpty())
+            assertTrue(
+                account.db
+                    .journeyDao()
+                    .listJourneys(account.userId.toString())
+                    .isEmpty(),
+            )
         }
 
     @Test
@@ -185,7 +204,7 @@ class StageRepositoryImplTest {
         }
 
     @Test
-    fun `재측정 선택은 예약만 RESERVED로 바꾸고 StageState는 그대로 둔다`() =
+    fun `이전 재측정 예약은 새 RESERVED 상태로 바꾸지 않는다`() =
         runTest {
             val before = seedStage()
             seedReservation(ReservationBoundary.NEXT_STAGE_RUN)
@@ -193,28 +212,48 @@ class StageRepositoryImplTest {
 
             val result = repository.selectLadder(reservationId, LadderChoice.EASIER)
 
-            assertEquals(DomainResult.Success(null), result)
+            assertTrue(result is DomainResult.Failure)
             assertEquals(before, repository.observe().first())
             val selected = reservation()
-            assertEquals(LadderReservationStatus.RESERVED, selected.status)
-            assertEquals(LadderChoice.EASIER, selected.choice)
-            assertEquals(RunFixtures.START, selected.selectedAt)
+            assertEquals(LadderReservationStatus.AWAITING_SELECTION, selected.status)
+            assertNull(selected.choice)
+            assertNull(selected.selectedAt)
             assertNull(selected.appliedLadderId)
-            assertEquals(1, account.outbox().size)
+            assertTrue(account.outbox().isEmpty())
         }
 
     @Test
-    fun `재측정에서 KEEP은 KEPT로 바꾸고 현재 목표를 복사한다`() =
+    fun `이전 KEEP 선택을 새로 저장하지 않는다`() =
         runTest {
             val before = seedStage()
             seedReservation(ReservationBoundary.NEXT_STAGE_RUN)
 
-            repository().selectLadder(reservationId, LadderChoice.KEEP)
+            assertTrue(repository().selectLadder(reservationId, LadderChoice.KEEP) is DomainResult.Failure)
 
             val kept = reservation()
-            assertEquals(LadderReservationStatus.KEPT, kept.status)
-            assertEquals(before.maintenanceGoal, kept.selectedFirstGoal)
+            assertEquals(LadderReservationStatus.AWAITING_SELECTION, kept.status)
+            assertNull(kept.selectedFirstGoal)
             assertEquals(before, repository().observe().first())
+        }
+
+    @Test
+    fun `첫 측정도 기본 선택만 받고 사용자가 고른 여정 목표를 저장한다`() =
+        runTest {
+            seedReservation(ReservationBoundary.INITIAL_SELECTION)
+            for (choice in listOf(LadderChoice.EASIER, LadderChoice.KEEP)) {
+                assertTrue(repository().selectLadder(reservationId, choice) is DomainResult.Failure)
+                assertTrue(account.outbox().isEmpty())
+            }
+            val goal = Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 3500.0)
+            val state = repository().selectLadder(reservationId, LadderChoice.DEFAULT, journeyGoal = goal).getOrNull()!!
+            assertEquals(
+                goal,
+                account.db
+                    .journeyDao()
+                    .getJourney(state.journeyId.toString())!!
+                    .toDomain()
+                    .finalGoal,
+            )
         }
 
     @Test

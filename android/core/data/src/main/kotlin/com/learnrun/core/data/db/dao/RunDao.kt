@@ -14,6 +14,7 @@ import com.learnrun.core.data.db.entity.run.RunCalorieEstimateEntity
 import com.learnrun.core.data.db.entity.run.RunElevationProfileEntity
 import com.learnrun.core.data.db.entity.run.RunEntity
 import com.learnrun.core.data.db.entity.run.RunFatigueEvaluationEntity
+import com.learnrun.core.data.db.entity.run.RunFixedTimeDistanceMeasurementEntity
 import com.learnrun.core.data.db.entity.run.RunHeartRateSampleEntity
 import com.learnrun.core.data.db.entity.run.RunPauseEntity
 import com.learnrun.core.data.db.entity.run.RunRoutePointEntity
@@ -73,6 +74,56 @@ abstract class RunDao {
     abstract suspend fun latestPassedChallenge(
         userId: String,
         now: Instant,
+    ): RunAggregate?
+
+    /**
+     * 004 목표 변경 "해 본 고정값"(research §9) 후보. 끝난 기록 중 쉬지 않고 달린 시간이 가장 긴 것이다.
+     * 연속 값을 저장하지 않은 기록은 전체 이동 시간으로 본다.
+     */
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM runs WHERE user_id = :userId AND ended_at IS NOT NULL AND ended_at <= :now
+          AND moving_ms > 0 AND distance_meters > 0
+        ORDER BY COALESCE(max_continuous_moving_ms, moving_ms) DESC, id DESC LIMIT 1
+        """,
+    )
+    abstract suspend fun longestContinuousTime(
+        userId: String,
+        now: Instant,
+    ): RunAggregate?
+
+    /** 같은 후보 중 쉬지 않고 달린 거리가 가장 긴 기록. 연속 거리가 없으면 연속 시간 비율로 나눈 전체 거리다. */
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM runs WHERE user_id = :userId AND ended_at IS NOT NULL AND ended_at <= :now
+          AND moving_ms > 0 AND distance_meters > 0
+        ORDER BY COALESCE(
+          max_continuous_distance_meters,
+          distance_meters * COALESCE(max_continuous_moving_ms, moving_ms) / moving_ms
+        ) DESC, id DESC LIMIT 1
+        """,
+    )
+    abstract suspend fun longestContinuousDistance(
+        userId: String,
+        now: Instant,
+    ): RunAggregate?
+
+    /** 004 다음 목표 정하기 근거(FR-039). 여정 마지막 단계를 대상으로 통과해 승급까지 반영된 도전 중 가장 늦게 끝난 것이다. */
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM runs WHERE user_id = :userId AND kind = 'CHALLENGE' AND start_ladder_id = :ladderId
+          AND start_challenge_stage_number = :stageNumber AND judgement_status = 'PASSED' AND promotion_applied = 1
+          AND ended_at IS NOT NULL
+        ORDER BY ended_at DESC, id DESC LIMIT 1
+        """,
+    )
+    abstract suspend fun clearedStage(
+        userId: String,
+        ladderId: String,
+        stageNumber: Int,
     ): RunAggregate?
 
     /** 종료된 미확정 기록만 id 순서로 훑는다. report 대기 기록이 다음 페이지를 막지 않는다. */
@@ -265,6 +316,7 @@ abstract class RunDao {
             voiceLogs = getVoiceLogs(id),
             calorieEstimate = getCalorieEstimate(id),
             targetDistanceMeasurement = getTargetDistanceMeasurement(id),
+            fixedTimeDistanceMeasurement = getFixedTimeDistanceMeasurement(id),
             fatigueEvaluation = getFatigueEvaluation(id),
             elevationProfile = getElevationProfile(id),
         )
@@ -363,6 +415,15 @@ abstract class RunDao {
     @Query("SELECT * FROM run_target_distance_measurements WHERE run_id = :runId")
     abstract suspend fun getTargetDistanceMeasurement(runId: String): RunTargetDistanceMeasurementEntity?
 
+    @Query("SELECT * FROM run_fixed_time_distance_measurements WHERE run_id = :runId")
+    abstract suspend fun getFixedTimeDistanceMeasurement(runId: String): RunFixedTimeDistanceMeasurementEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun insertFixedTimeDistanceMeasurement(row: RunFixedTimeDistanceMeasurementEntity)
+
+    @Query("DELETE FROM run_fixed_time_distance_measurements WHERE run_id = :runId")
+    abstract suspend fun deleteFixedTimeDistanceMeasurement(runId: String)
+
     @Query("SELECT * FROM run_fatigue_evaluations WHERE run_id = :runId")
     abstract suspend fun getFatigueEvaluation(runId: String): RunFatigueEvaluationEntity?
 
@@ -377,6 +438,8 @@ abstract class RunDao {
         aggregate.calorieEstimate?.let { insertCalorieEstimate(it) }
         deleteTargetDistanceMeasurement(runId)
         aggregate.targetDistanceMeasurement?.let { insertTargetDistanceMeasurement(it) }
+        deleteFixedTimeDistanceMeasurement(runId)
+        aggregate.fixedTimeDistanceMeasurement?.let { insertFixedTimeDistanceMeasurement(it) }
         deleteElevationProfile(runId)
         aggregate.elevationProfile?.let { insertElevationProfile(it) }
     }

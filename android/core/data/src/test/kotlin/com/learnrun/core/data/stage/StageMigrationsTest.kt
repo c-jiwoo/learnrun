@@ -13,15 +13,22 @@ import com.learnrun.core.data.stage.room.StageLadderEntity
 import com.learnrun.core.data.stage.room.StageRuleCursorEntity
 import com.learnrun.core.data.stage.room.WeeklyRunGuideAggregate
 import com.learnrun.core.data.stage.room.WeeklyRunGuideEntity
+import com.learnrun.core.data.stage.room.toEntity
+import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.PaceRange
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.stage.model.LadderSource
 import com.learnrun.core.domain.stage.model.RunSlotKind
+import com.learnrun.core.domain.stage.model.StageLadder
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -83,7 +90,7 @@ class StageMigrationsTest {
                 }
                 val database = provider.open(userId)
                 val ladder = requireNotNull(database.stageLadderDao().get("legacy-ladder"))
-                assertEquals(23, database.openHelper.readableDatabase.version)
+                assertEquals(24, database.openHelper.readableDatabase.version)
                 assertEquals(7L, ladder.revision)
                 assertEquals(1200000L, ladder.firstStageGoal.durationMs)
                 assertNull(ladder.profileChangeId)
@@ -106,6 +113,99 @@ class StageMigrationsTest {
                         assertEquals("genuine-reservation", it.getString(0))
                         assertEquals(true, it.isNull(1))
                     }
+            } finally {
+                provider.delete(userId)
+            }
+        }
+
+    @Test
+    fun schema23LadderReadsWithNullJourneyColumnsAndJourneyLadderRoundTrips() =
+        runTest {
+            val userId = Id(UUID.randomUUID())
+            val name = UserDatabaseProvider.fileName(userId)
+            val provider = UserDatabaseProvider(context)
+            val legacyId = Id(UUID(0, 11))
+            try {
+                oldDatabase(name, 23).use { helper ->
+                    helper.writableDatabase.execSQL(
+                        """
+                        INSERT INTO stage_ladders (id, user_id, axis, target_distance_meters, source, ladder_reservation_id,
+                            basis_measurement_id, first_stage_number, first_stage_goal_axis, first_stage_goal_distance_meters,
+                            first_stage_goal_target_time_ms, first_pace_range_fast_sec_per_km, first_pace_range_slow_sec_per_km,
+                            max_stage_number, rule_version, created_at, applied_at, revision, updated_at)
+                        VALUES (?, ?, 'RECORD', 5000, 'REASSESSMENT', ?, ?, 9, 'RECORD', 5000, 2100000, 400, 440,
+                            20, 'stage-1.0.0', 1, 1, 3, 1)
+                        """.trimIndent(),
+                        arrayOf(legacyId.toString(), userId.toString(), UUID(0, 12).toString(), UUID(0, 13).toString()),
+                    )
+                }
+                val database = provider.open(userId)
+                assertEquals(24, database.openHelper.readableDatabase.version)
+
+                // stage-1.x 행은 여정 열이 모두 null인 채로 도메인 값이 된다.
+                val legacy = requireNotNull(database.stageLadderDao().get(legacyId.toString())).toDomain()
+                assertEquals("stage-1.0.0", legacy.ruleVersion)
+                assertEquals(9, legacy.firstStageNumber)
+                assertEquals(
+                    listOf(null, null, null, null, null, null, null, null, null, null, null),
+                    with(legacy) {
+                        listOf(
+                            journeyId,
+                            journeyIndex,
+                            kind,
+                            fixedDurationMs,
+                            finalTargetDistanceMeters,
+                            finalTargetRecordMs,
+                            journeyGoal,
+                            intermediateGoal,
+                            previousLadderId,
+                            startVdot,
+                            firstGap,
+                        )
+                    },
+                )
+                assertTrue(legacy.validate() is DomainResult.Success)
+                assertEquals(legacy, legacy.toEntity().toDomain())
+
+                val at = Instant.parse("2026-11-06T00:00:00Z")
+                val journey =
+                    StageLadder(
+                        id = Id(UUID(0, 21)),
+                        userId = userId,
+                        axis = Axis.DURATION,
+                        targetDistanceMeters = null,
+                        source = LadderSource.LEGACY_RESET,
+                        ladderReservationId = null,
+                        goalChangeReservationId = null,
+                        basisRunId = null,
+                        basisMeasurementId = Id(UUID(0, 13)),
+                        firstStageNumber = 1,
+                        firstStageGoal = Goal(Axis.DURATION, durationMs = 1_800_000L, distanceMeters = 4000.0),
+                        firstPaceRange = PaceRange(420.0, 480.0),
+                        maxStageNumber = 12,
+                        ruleVersion = "stage-2.0.0",
+                        createdAt = at,
+                        appliedAt = at,
+                        revision = 0L,
+                        updatedAt = at,
+                        journeyId = Id(UUID(0, 22)),
+                        journeyIndex = 1,
+                        kind = JourneyKind.EXTEND,
+                        fixedDurationMs = 1_800_000L,
+                        finalTargetDistanceMeters = 5000.0,
+                        journeyGoal = Goal(Axis.DURATION, durationMs = 1_800_000L, distanceMeters = 5000.0),
+                        intermediateGoal = false,
+                        startVdot = 30.5,
+                        firstGap = 0.5,
+                    )
+                assertTrue(journey.validate() is DomainResult.Success)
+                database.stageLadderDao().insert(journey.toEntity())
+                assertEquals(journey, database.stageLadderDao().get(journey.id.toString())?.toDomain())
+                assertEquals(journey, database.stageLadderDao().getByJourney(UUID(0, 22).toString())?.toDomain())
+
+                provider.lock()
+                val reopened = provider.open(userId).stageLadderDao()
+                assertEquals(listOf(legacy, journey), reopened.list(userId.toString()).map { it.toDomain() })
             } finally {
                 provider.delete(userId)
             }
@@ -152,7 +252,7 @@ class StageMigrationsTest {
                 // 실제 앱 builder를 통과해야 migration 누락과 Room의 entity 불일치를 함께 잡는다.
                 val database = provider.open(userId)
                 val migrated = database.openHelper.writableDatabase
-                assertEquals(23, migrated.version)
+                assertEquals(24, migrated.version)
                 assertEquals(before, snapshots(migrated, oldVersion))
                 val emptyTables =
                     buildList {
@@ -433,7 +533,23 @@ class StageMigrationsTest {
     private companion object {
         // 20: prerun_drafts.selection_challenge_target(홈에서 고른 기록 도전 단계)
         // 21: feedback_results.format_version(기본 SENTENCES_V1)·sections(018)
-        val LATER_COLUMNS = setOf("selection_challenge_target", "format_version", "sections")
+        // 24: 공통 계약 1.6.0 여정 열. stage_states·runs의 journey_*, runs의 stage_rule_version·연속 거리·수준 안내,
+        //     run_sessions 연속 거리(006), run_report_details 수준 근거(009). 기존 행은 null로 남는다.
+        val LATER_COLUMNS =
+            setOf(
+                "selection_challenge_target",
+                "format_version",
+                "sections",
+                "journey_id",
+                "journey_kind",
+                "stage_rule_version",
+                "max_continuous_distance_meters",
+                "recommendation_level_guidance_kind",
+                "recommendation_level_guidance_stage_number",
+                "current_continuous_distance_meters",
+                "level_basis_kind",
+                "level_basis_value",
+            )
 
         // 22: 007 인터벌 제거로 지운 runs.intervals_present. 23: 자동 일시정지 제거로 지운 auto_pause·auto_pause_enabled
         val REMOVED_COLUMNS = setOf("intervals_present", "auto_pause", "auto_pause_enabled")

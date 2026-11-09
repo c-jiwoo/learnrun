@@ -104,7 +104,7 @@ class InitialDataSeederTest {
     @Test
     fun `복원한 스테이지가 시나리오 시작 조건과 다르면 다른 항목을 알려 준다`() {
         val original = load("normal-run")
-        // 저장된 단계를 4로 바꾸면 004가 27분 목표·4단계로 준비한다.
+        // 저장된 단계를 4로 바꾸면 004가 버티기 여정 4단계(25분 25초) 목표로 준비한다.
         val stage = original.initialData.getValue("stage").jsonObject
         val foundation = stage.getValue("foundation").jsonObject
         val state = foundation.getValue("stage").jsonObject

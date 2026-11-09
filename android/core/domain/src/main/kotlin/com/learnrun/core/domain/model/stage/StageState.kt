@@ -27,10 +27,19 @@ data class StageState(
     val assessmentId: Id,
     val weeklyCompletedRuns: Int,
     val belongingWeek: LocalDate,
+    // 1.6.0 전 상태는 둘 다 null이다. 번호를 새 여정에 이어 붙이지 않는다.
+    val journeyId: Id? = null,
+    val journeyKind: JourneyKind? = null,
 ) {
     fun validate(): DomainResult<StageState> =
         validated {
             check(axis != Axis.WEIGHT, "axis", ValidationCodes.NOT_ALLOWED)
+            check((journeyId == null) == (journeyKind == null), "journeyKind", ValidationCodes.MISMATCH)
+            if (journeyId != null) {
+                check(journeyKind?.accepts(axis) == true, "axis", ValidationCodes.MISMATCH)
+                inRange(currentStageNumber, 1..Journey.MAX_STAGE_COUNT, "currentStageNumber")
+                check(firstStageNumber == 1, "firstStageNumber", ValidationCodes.MISMATCH)
+            }
             atLeast(currentStageNumber, 1, "currentStageNumber")
             atLeast(firstStageNumber, 1, "firstStageNumber")
             check(currentStageNumber >= firstStageNumber, "currentStageNumber", ValidationCodes.OUT_OF_RANGE)

@@ -14,6 +14,7 @@ import com.learnrun.core.domain.model.run.GapSource
 import com.learnrun.core.domain.model.run.GoalSnapshotKind
 import com.learnrun.core.domain.model.run.Improvement
 import com.learnrun.core.domain.model.run.JudgementStatus
+import com.learnrun.core.domain.model.run.LevelGuidanceKind
 import com.learnrun.core.domain.model.run.RecommendationKind
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.SyncState
@@ -21,6 +22,7 @@ import com.learnrun.core.domain.model.run.TrackingEndReason
 import com.learnrun.core.domain.model.run.TrackingSupplementGroup
 import com.learnrun.core.domain.model.run.WeightSource
 import com.learnrun.core.domain.model.stage.AssessmentConfiguration
+import com.learnrun.core.domain.model.stage.JourneyKind
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -78,6 +80,9 @@ data class RunStartColumns(
     @ColumnInfo(name = "start_weight_source") val weightSource: WeightSource,
     @ColumnInfo(name = "start_ai_consent_id") val aiConsentId: String?,
     @ColumnInfo(name = "start_training_consent_id") val trainingConsentId: String?,
+    @ColumnInfo(name = "journey_id") val journeyId: String? = null,
+    @ColumnInfo(name = "journey_kind") val journeyKind: JourneyKind? = null,
+    @ColumnInfo(name = "stage_rule_version") val stageRuleVersion: String? = null,
 )
 
 /** tracking 수치. 표본 목록은 하위 표에 있다. */
@@ -98,6 +103,7 @@ data class RunTrackingColumns(
     @ColumnInfo(name = "goal_completed_at") val goalCompletedAt: Instant?,
     @ColumnInfo(name = "cadence_valid") val cadenceValid: Boolean?,
     @ColumnInfo(name = "tracking_rule_version") val trackingRuleVersion: String?,
+    @ColumnInfo(name = "max_continuous_distance_meters") val maxContinuousDistanceMeters: Double? = null,
 )
 
 /** report 열. 칼로리·목표 거리 실측·고도 프로필은 run_* 표에 있다. */
@@ -135,6 +141,12 @@ data class RecommendationColumns(
     @ColumnInfo(name = "reason") val reason: String?,
     @ColumnInfo(name = "user_choice") val userChoice: String?,
     @ColumnInfo(name = "chosen_at") val chosenAt: Instant?,
+    @Embedded(prefix = "level_guidance_") val levelGuidance: LevelGuidanceColumns? = null,
+)
+
+data class LevelGuidanceColumns(
+    @ColumnInfo(name = "kind") val kind: LevelGuidanceKind,
+    @ColumnInfo(name = "stage_number") val stageNumber: Int?,
 )
 
 data class JudgementColumns(

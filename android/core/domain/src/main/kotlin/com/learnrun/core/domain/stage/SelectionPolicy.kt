@@ -60,7 +60,7 @@ class SelectionPolicy(
         }
         val available =
             when (challenge) {
-                ChallengeAvailability.MaxStageReached -> return validationFailure("CHALLENGE_UNAVAILABLE")
+                is ChallengeAvailability.AwaitingNextGoal -> return validationFailure("CHALLENGE_UNAVAILABLE")
                 is ChallengeAvailability.Available -> challenge
             }
         val targetStage = selection.challengeTargetStage ?: available.targetStage

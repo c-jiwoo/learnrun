@@ -145,7 +145,8 @@ class WeeklyReviewPickSyncIntegrationTest extends EmbeddedPostgresIntegrationTes
             .withBelongingWeek(local.with(DayOfWeek.MONDAY));
     if (kind == RunKind.CHALLENGE) {
       // 실측 기록(1,790,000ms)이 도전 목표 기록 안이어야 통과다.
-      start = start.withChallengeGoal(new Goal(Axis.RECORD, null, 5000.0, 1_800_000L, null, null));
+      start =
+          start.withChallengeGoal(new Goal(Axis.DISTANCE, null, 5000.0, 1_800_000L, null, null));
     }
     Tracking tracking = RunSamples.tracking(startedAt.plusSeconds(1800), true);
     Report report = RunSamples.report().withPassed(passed).withInRangeTimeRatio(ratio);

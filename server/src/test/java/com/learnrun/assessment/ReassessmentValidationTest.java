@@ -7,7 +7,7 @@ import static com.learnrun.stage.FoundationSamples.reserved;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.learnrun.stage.LadderBoundary;
+import com.learnrun.stage.LadderChoice;
 import com.learnrun.stage.LadderReservation;
 import com.learnrun.stage.LadderReservationStatus;
 import com.learnrun.stage.MeasurementResult;
@@ -23,9 +23,9 @@ import org.springframework.test.web.servlet.MvcResult;
 /**
  * T050: 무효 사유 코드, 예약 상태 전이, 무효 측정 예약 검증(research R6·R9·R14).
  *
- * <p>상태 전이와 무효 측정 참조는 001 {@code FoundationTransitions}가 먼저 막아 001 코드({@code
- * RESERVATION_TRANSITION}, {@code INVALID_MEASUREMENT})로 확인한다. 모르는 무효 사유 코드와 사용자당 대기·예약 두 개는 003
- * hook이 막는다.
+ * <p>1.6.0에서 없앤 예약 값(RESERVED·KEPT·KEEP)과 무효 측정 참조는 001 {@code FoundationTransitions}가 먼저 막아 001
+ * 코드({@code RESERVATION_TRANSITION_INVALID}, {@code INVALID_MEASUREMENT})로 확인한다. 모르는 무효 사유 코드와 사용자당
+ * 대기 제안 두 개는 003 hook이 막는다.
  */
 class ReassessmentValidationTest extends EmbeddedPostgresIntegrationTest {
   private static final String SYNC = "/api/v1/me/foundation:sync";
@@ -83,89 +83,74 @@ class ReassessmentValidationTest extends EmbeddedPostgresIntegrationTest {
     assertRejected(result, "INVALID_MEASUREMENT");
   }
 
+  // T109: 재측정은 "새 여정 시작"(APPLIED)이나 "지금 여정 계속"(CANCELLED)만 고른다. 교체 예약(RESERVED)과 유지(KEEP·KEPT)는
+  // 1.6.0부터 새로 쓰지 않는다(contracts/README.md, research R9).
   @Test
-  @DisplayName("취소된 교체 예약을 다시 RESERVED로 돌리면 422다")
-  void rejectsCancelledBackToReserved() {
+  @DisplayName("재측정 예약을 RESERVED로 보내면 422 RESERVATION_TRANSITION_INVALID다")
+  void rejectsReservedOnReassessment() {
     TestAccount account = createAccount();
     MeasurementResult m = reassessment(account);
-    LadderReservation reserved = reserved(awaiting(m.id(), LadderBoundary.NEXT_STAGE_RUN));
-    LadderReservation cancelled = reserved.withStatus(LadderReservationStatus.CANCELLED);
-    MvcResult first =
-        post(
-            account,
-            SYNC,
-            mutation(0).withMeasurements(List.of(m)).withLadderReservations(List.of(cancelled)));
-    assertEquals(200, first.getResponse().getStatus(), body(first));
-
-    MvcResult result = post(account, SYNC, mutation(1).withLadderReservations(List.of(reserved)));
-
-    assertRejected(result, "RESERVATION_TRANSITION");
-  }
-
-  @Test
-  @DisplayName("사용자당 대기 제안이 둘이 되면 422 RESERVATION_TRANSITION_INVALID다")
-  void rejectsTwoAwaiting() {
-    TestAccount account = createAccount();
-    MeasurementResult a = reassessment(account);
-    MeasurementResult b = reassessment(account);
 
     MvcResult result =
         post(
             account,
             SYNC,
             mutation(0)
-                .withMeasurements(List.of(a, b))
-                .withLadderReservations(
-                    List.of(
-                        awaiting(a.id(), LadderBoundary.NEXT_STAGE_RUN),
-                        awaiting(b.id(), LadderBoundary.NEXT_STAGE_RUN))));
+                .withMeasurements(List.of(m))
+                .withLadderReservations(List.of(reserved(awaiting(m.id())))));
 
     assertRejected(result, "RESERVATION_TRANSITION_INVALID");
   }
 
   @Test
-  @DisplayName("사용자당 RESERVED가 둘이 되면 422 RESERVATION_TRANSITION_INVALID다")
-  void rejectsTwoReserved() {
+  @DisplayName("재측정 예약에 유지(choice=KEEP)를 고르거나 KEPT로 보내면 422 RESERVATION_TRANSITION_INVALID다")
+  void rejectsKeepOnReassessment() {
     TestAccount account = createAccount();
-    MeasurementResult a = reassessment(account);
-    MeasurementResult b = reassessment(account);
-    LadderReservation first = reserved(awaiting(a.id(), LadderBoundary.NEXT_STAGE_RUN));
-    LadderReservation second = reserved(awaiting(b.id(), LadderBoundary.NEXT_STAGE_RUN));
+    MeasurementResult keepMeasurement = reassessment(account);
+    MeasurementResult keptMeasurement = reassessment(account);
+    LadderReservation keep = awaiting(keepMeasurement.id()).withChoice(LadderChoice.KEEP);
+    LadderReservation kept =
+        reserved(awaiting(keptMeasurement.id())).withStatus(LadderReservationStatus.KEPT);
 
-    MvcResult result =
+    MvcResult keepResult =
         post(
             account,
             SYNC,
             mutation(0)
-                .withMeasurements(List.of(a, b))
-                .withLadderReservations(List.of(first, second)));
+                .withMeasurements(List.of(keepMeasurement))
+                .withLadderReservations(List.of(keep)));
+    MvcResult keptResult =
+        post(
+            account,
+            SYNC,
+            mutation(0)
+                .withMeasurements(List.of(keptMeasurement))
+                .withLadderReservations(List.of(kept)));
 
-    assertRejected(result, "RESERVATION_TRANSITION_INVALID");
+    assertRejected(keepResult, "RESERVATION_TRANSITION_INVALID");
+    assertRejected(keptResult, "RESERVATION_TRANSITION_INVALID");
   }
 
   @Test
-  @DisplayName("다시 새로 짜기는 앞선 RESERVED 취소와 함께 보내면 받는다")
-  void acceptsReplacingReserved() {
+  @DisplayName("지금 여정 계속은 재측정 대기 제안을 CANCELLED로 닫아 받는다")
+  void acceptsContinueCurrentJourney() {
     TestAccount account = createAccount();
-    MeasurementResult a = reassessment(account);
-    LadderReservation first = reserved(awaiting(a.id(), LadderBoundary.NEXT_STAGE_RUN));
+    MeasurementResult m = reassessment(account);
+    LadderReservation waiting = awaiting(m.id());
     MvcResult saved =
         post(
             account,
             SYNC,
-            mutation(0).withMeasurements(List.of(a)).withLadderReservations(List.of(first)));
+            mutation(0).withMeasurements(List.of(m)).withLadderReservations(List.of(waiting)));
     assertEquals(200, saved.getResponse().getStatus(), body(saved));
-    MeasurementResult b = reassessment(account);
-    LadderReservation second = reserved(awaiting(b.id(), LadderBoundary.NEXT_STAGE_RUN));
 
     MvcResult result =
         post(
             account,
             SYNC,
             mutation(1)
-                .withMeasurements(List.of(b))
                 .withLadderReservations(
-                    List.of(first.withStatus(LadderReservationStatus.CANCELLED), second)));
+                    List.of(waiting.withStatus(LadderReservationStatus.CANCELLED))));
 
     assertEquals(200, result.getResponse().getStatus(), body(result));
   }

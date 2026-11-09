@@ -148,4 +148,16 @@
     <string name="metronome_turn_on_description">메트로놈 켜기, 목표 %1$d SPM</string>
     <string name="metronome_turn_off_description">메트로놈 끄기, 목표 %1$d SPM</string>
     <string name="metronome_suggestion">발걸음이 느려졌어요. 메트로놈을 켜 볼까요?</string>
+    <string name="run_rule_extend_challenge">%1$s 한 번에 채우고 그 안에 %2$skm를 달려야 승급해요.</string>
+    <string name="run_rule_extend_maintenance">%1$s 한 번에 채워야 완료돼요.</string>
+    <string name="run_rule_hold_challenge">%1$s 한 번에 이어 달려야 승급해요.</string>
+    <string name="run_rule_hold_maintenance">%1$s 한 번에 이어 달려야 완료돼요.</string>
+    <string name="run_end_distance_summary">지금까지 %1$skm · 목표 %2$skm</string>
+    <string name="run_end_hold_distance">최고 연속 %1$skm · 목표 %2$skm</string>
+    <string name="run_paused_distance_notice">연속 구간이 0km부터 다시 시작돼요.</string>
+    <string name="run_paused_resume_notice">다시 달리면 기록을 이어 가요.</string>
+    <string name="run_paused_resume_title">잠깐 멈췄어요</string>
+    <string name="run_distance_value">%1$skm</string>
+    <string name="run_object_eul">%1$s을</string>
+    <string name="run_object_reul">%1$s를</string>
 </resources>

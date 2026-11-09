@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
  * (shared/onboarding/goal-input-cases.json)로 검증한다. 값은 research R13 초안이며 앱 OnboardingRules와 같다.
  *
  * <p>입력은 프로필 필드(axis·targetDistanceMeters·goal·currentWeightKg)다. WEIGHT 규칙(T065)은 앱과 같다. 체중 줄이기는
- * 프로필에 그대로 저장하고 스테이지에서는 목표 없는 DURATION으로 해석한다(2026-10-29, {@link
+ * 프로필에 그대로 저장하고 스테이지에서는 시간 고정 30분으로 해석한다(2026-11-06, {@link
  * com.learnrun.shared.model.Axis#stageAxis()}).
  */
 @Component

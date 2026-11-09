@@ -5,11 +5,35 @@ import com.learnrun.core.fixtures.tracking.ReplayStream
 import com.learnrun.core.fixtures.tracking.TrackReplaySource
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 // T015: 멈춤·재개 판정(research 7절). 1초마다 속도·걸음 누적값을 넣는다.
 class MotionDetectorTest {
+    @Test
+    fun `거리 확인에 쓸 멈춤과 재개 후보 시각은 확정 전까지만 유지한다`() {
+        val detector = MotionDetector()
+        repeat(10) { detector.update(it * 1_000L, 2.5, null) }
+        detector.update(10_000, 0.1, null)
+        assertNull(detector.pendingStopSinceMs)
+        detector.update(11_000, 0.1, null)
+        assertEquals(11_000L, detector.pendingStopSinceMs)
+        for (second in 12L..15L) detector.update(second * 1_000, 0.1, null)
+        assertTrue(detector.stopped)
+        assertNull(detector.pendingStopSinceMs)
+        assertNull(detector.pendingResumeSinceMs)
+        detector.update(16_000, 2.5, null)
+        detector.update(17_000, 2.5, null)
+        assertEquals(17_000L, detector.pendingResumeSinceMs)
+        detector.update(18_000, 2.5, null)
+        val resumed = detector.update(19_000, 2.5, null)
+        assertEquals(Transition.Resumed(17_000), resumed.transition)
+        assertNull(detector.pendingResumeSinceMs)
+        detector.reset()
+        assertNull(detector.pendingStopSinceMs)
+    }
+
     private val run = 2.5
     private val still = 0.1
 

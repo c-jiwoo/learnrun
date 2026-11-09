@@ -30,7 +30,7 @@ object PreRunPlans {
         val next = calculator.stepAt(ladder, current + 1)
         val challenge =
             if (next == null) {
-                ChallengeAvailability.MaxStageReached
+                ChallengeAvailability.AwaitingNextGoal(longBreak = false)
             } else {
                 ChallengeAvailability.Available(
                     targetStage = next.stageNumber,

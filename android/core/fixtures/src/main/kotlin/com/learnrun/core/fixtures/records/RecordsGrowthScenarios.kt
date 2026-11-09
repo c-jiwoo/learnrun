@@ -29,6 +29,7 @@ import com.learnrun.core.fixtures.SampleRunGenerator
 import com.learnrun.core.fixtures.SampleScenario
 import com.learnrun.core.fixtures.assessment.AssessmentFixtures
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
+import com.learnrun.core.fixtures.withoutJourneys
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -72,7 +73,7 @@ internal object RecordsGrowthScenarios {
             when (scenario) {
                 RecordsScenario.LOWER_STAGE_KEEP -> SampleScenario.STAGE_LOWER_SELECTION
 
-                RecordsScenario.LATE_OLD_LADDER -> SampleScenario.STAGE_LATE_OLD_LADDER_PASS
+                RecordsScenario.LATE_OLD_LADDER -> SampleScenario.STAGE_LATE_OLD_JOURNEY_PASS
 
                 RecordsScenario.CONFIG_SPLIT -> SampleScenario.LADDER_REPLACED
 
@@ -87,12 +88,14 @@ internal object RecordsGrowthScenarios {
 
                 else -> return null
             }
-        val base = SampleRunGenerator.generate(source, seed, RecordsScenarios.clock(), owner)
+        val generated = SampleRunGenerator.generate(source, seed, RecordsScenarios.clock(), owner)
         return when (scenario) {
-            // 복잡한 004 판정·교체 결과는 001 공개 generator의 저장값을 그대로 쓴다.
-            RecordsScenario.LOWER_STAGE_KEEP, RecordsScenario.LATE_OLD_LADDER -> RecordsGrowthInputs(base)
+            // 복잡한 004 판정·여정 전환 결과는 001 공개 generator의 저장값을 여정째 그대로 쓴다.
+            // 여정 필드를 떼면 여정 전환 이력(새 여정 1단계 시작)이 검증을 통과하지 못한다.
+            RecordsScenario.LOWER_STAGE_KEEP, RecordsScenario.LATE_OLD_LADDER -> RecordsGrowthInputs(generated)
 
-            else -> Builder(base, seed, owner).build(scenario)
+            // 011 성장세 수치는 1.6.0 전 기록 기준이라 여정 필드를 뗀다.
+            else -> Builder(generated.withoutJourneys(), seed, owner).build(scenario)
         }
     }
 
@@ -108,6 +111,7 @@ internal object RecordsGrowthScenarios {
             base.runs.firstOrNull { it.kind.isStageRun }
                 ?: SampleRunGenerator
                     .generate(SampleScenario.CHALLENGE_PASS, base.seed, RecordsScenarios.clock(), owner)
+                    .withoutJourneys()
                     .runs
                     .last { it.kind == RunKind.CHALLENGE }
         }
