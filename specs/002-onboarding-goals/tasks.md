@@ -135,7 +135,7 @@ Epic: S15P31E104-111
 - [x] T182 [US2] 설정 목표 화면을 T181과 같은 두 카드·입력으로 바꾸고 목표 기록을 분 단위로 받는다(예전 초 값은 그대로 보여 줌). 첫 유효 측정 뒤 30단계로 닿지 않는 최종 목표면 저장 전에 `JourneyGoalPicker`로 닿는 목표를 정하게 하고, 여정 도중이면 저장 전에 "지금 여정이 끝나고 새 여정을 만들어요" 확인을 받는다(FR-008·018·029) (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/)
 - [x] T183 [P] [US2] 서버 `GoalInputPolicy`가 DURATION `goal.distanceMeters`(0.1km 단위)와 DISTANCE `goal.targetTimeMs`(분 단위) 최종 목표를 받고, 예전 RECORD 저장 요청도 계속 받는지 확인하고 모자라면 고친다(FR-008·029) (server/src/main/java/com/learnrun/onboarding/GoalInputPolicy.java, server/src/test/java/com/learnrun/onboarding/GoalInputPolicyTest.java)
 - [ ] T184 [US2] T178~T182 화면·ViewModel 테스트를 새 동작에 맞춘다(GoalScreenTest·GoalViewModelTest·GoalSettings·LadderRecommend·NextGoal) (android/feature/onboarding/src/test/, android/feature/onboarding/src/androidTest/, android/feature/assessment/src/test/, android/feature/stage/src/test/)
-- [ ] T185 [US2] 디버그 실제 화면(RealScreen)에 검증 시나리오를 더한다: 온보딩 두 카드, 줄이기 목표가 닿음/못 닿음/비움인 측정 결과, 다음 목표 정하기 "목표를 이뤘어요", 설정 닿지 않는 목표 (android/app/src/debug/kotlin/com/learnrun/app/debug/)
+- [x] T185 [US2] 디버그 실제 화면(RealScreen)에 검증 시나리오를 더한다: 온보딩 두 카드, 줄이기 목표가 닿음/못 닿음/비움인 측정 결과, 다음 목표 정하기 "목표를 이뤘어요", 설정 닿지 않는 목표 (android/app/src/debug/kotlin/com/learnrun/app/debug/)
 
 **Checkpoint**: 세 가지 축의 목표가 범위 검사를 거쳐 저장되고 설정에서 같은 값이 보인다
 

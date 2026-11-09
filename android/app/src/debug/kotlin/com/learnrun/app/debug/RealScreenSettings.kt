@@ -22,6 +22,8 @@ import com.learnrun.core.domain.model.PermissionState
 import com.learnrun.core.domain.model.consent.ConsentKind
 import com.learnrun.core.domain.model.consent.ConsentStatus
 import com.learnrun.core.domain.model.stage.StageState
+import com.learnrun.core.domain.onboarding.GoalJourneyBasis
+import com.learnrun.core.domain.onboarding.GoalReachability
 import com.learnrun.core.domain.onboarding.GoalSettingsSnapshot
 import com.learnrun.core.domain.onboarding.OnboardingStep
 import com.learnrun.core.domain.port.AuthRepository
@@ -35,6 +37,9 @@ import com.learnrun.core.domain.port.SyncPhase
 import com.learnrun.core.domain.port.SyncReason
 import com.learnrun.core.domain.port.SyncStatus
 import com.learnrun.core.domain.port.UnsyncedPolicy
+import com.learnrun.core.domain.stage.JourneyPreview
+import com.learnrun.core.domain.stage.ProfileStageTarget
+import com.learnrun.core.fixtures.assessment.AssessmentFixtures
 import com.learnrun.core.fixtures.fake.FakePermissionStateProvider
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.InMemoryProfileRepository
@@ -50,6 +55,8 @@ import com.learnrun.feature.foundation.consent.ConsentSettingsUiState
 import com.learnrun.feature.foundation.consent.ConsentTestTags
 import com.learnrun.feature.foundation.permission.PermissionSettingsScreen
 import com.learnrun.feature.onboarding.goal.GoalUiState
+import com.learnrun.feature.onboarding.settings.GoalPickActions
+import com.learnrun.feature.onboarding.settings.GoalPickUiState
 import com.learnrun.feature.onboarding.settings.GoalSettingsScreen
 import com.learnrun.feature.onboarding.settings.GoalSettingsSection
 import com.learnrun.feature.onboarding.settings.GoalSettingsUiState
@@ -124,6 +131,9 @@ internal fun settingsGroup(voiceGuidance: VoiceGuidanceSettings) =
                         listOf(
                             goalSettings("운동 목표 · 시간 40분 (181:2)", GoalSettingsSection.GOAL),
                             goalSettings("주간 빈도 · 주 3회 (181:2)", GoalSettingsSection.WEEKLY_FREQUENCY),
+                            // 저장 전 확인 두 가지(T182). 측정 뒤 거리 고정 10km로 바꾸며 닿지 않는 기록을 넣은 모습이다.
+                            goalSettings("닿지 않는 목표 고르기", GoalSettingsSection.GOAL, dialog = GoalSettingsDialog.PICK),
+                            goalSettings("여정 종료 확인", GoalSettingsSection.GOAL, dialog = GoalSettingsDialog.JOURNEY_END),
                         ),
                 ),
                 PrototypeScreen(
@@ -344,10 +354,20 @@ private const val MS_PER_MINUTE = 60_000L
 private const val FIGMA_PACE_FAST = 405.0
 private const val FIGMA_PACE_SLOW = 435.0
 
-/** 운동 목표·주간 빈도. 스테이지를 시작한 상태라 주간 빈도는 바꾸면 다음 주 월요일부터 적용된다. */
+/** 설정 목표 저장 전 대화상자. */
+private enum class GoalSettingsDialog {
+    PICK,
+    JOURNEY_END,
+}
+
+/**
+ * 운동 목표·주간 빈도. 스테이지를 시작한 상태라 주간 빈도는 바꾸면 다음 주 월요일부터 적용된다.
+ * [dialog]를 주면 목표 칸을 거리 고정 10km로 바꾼 채 그 대화상자를 띄운다. 닿는 목표 고르기는 실제 [GoalReachability]로 푼 값이다.
+ */
 private fun goalSettings(
     name: String,
     section: GoalSettingsSection,
+    dialog: GoalSettingsDialog? = null,
 ) = subScreen(name) { modifier, onBack ->
     val profile =
         OnboardingFixtures
@@ -364,7 +384,7 @@ private fun goalSettings(
                 snapshot = GoalSettingsSnapshot(profile, stage = figmaStage(), pending = emptyList(), lastValidMeasurement = null),
                 goal = GoalUiState(loaded = true, axis = Axis.DURATION, durationMinutes = "$FIGMA_GOAL_MINUTES", distanceKm = "5"),
                 weeklyFrequency = FIGMA_WEEKLY_FREQUENCY,
-            ),
+            ).withDialog(dialog),
         )
     }
     GoalSettingsScreen(
@@ -378,8 +398,68 @@ private fun goalSettings(
         onBack = onBack,
         today = figmaToday,
         section = section,
+        pickActions = goalPickActions(state) { state = it },
+        onConfirmJourneyEnd = { state = state.copy(confirmJourneyEnd = false) },
+        onDismissJourneyEnd = { state = state.copy(confirmJourneyEnd = false) },
     )
 }
+
+private val reachability = GoalReachability(debugJourneyRules)
+
+/** 대화상자를 연 상태. 목표 칸은 거리 고정 10km이고, 닿는 목표 고르기는 넣은 기록이 닿는 값보다 5분 빠르다. */
+private fun GoalSettingsUiState.withDialog(dialog: GoalSettingsDialog?): GoalSettingsUiState {
+    if (dialog == null) return this
+    val pick = goalPickPreview()
+    val recordMinutes = (pick?.finalTarget?.targetTimeMs ?: DEFAULT_RECORD_MS) / MS_PER_MINUTE
+    val edited = goal.copy(axis = Axis.DISTANCE, distanceKm = "10", recordMinutes = "$recordMinutes", recordSeconds = "")
+    return when (dialog) {
+        GoalSettingsDialog.PICK -> copy(goal = edited, goalPick = pick?.let { GoalPickUiState(it) })
+        GoalSettingsDialog.JOURNEY_END -> copy(goal = edited, confirmJourneyEnd = true)
+    }
+}
+
+/** 3-2 줄이기 측정(4km 26분)을 근거로 거리 고정 10km 여정을 푼다. 기록 없이 한 번, 닿지 않는 기록으로 한 번 푼다. */
+private fun goalPickPreview(): JourneyPreview? {
+    val basis =
+        GoalJourneyBasis(
+            userId = OnboardingFixtures.USER_ID,
+            runs = emptyList(),
+            measurement = journeyMeasurement(AssessmentFixtures.JOURNEY_REDUCE_10KM),
+            evaluatedAt = clock.now(),
+        )
+    val fixed = Goal(Axis.DISTANCE, distanceMeters = PICK_DISTANCE_METERS)
+    val empty = reachability.preview(basis, ProfileStageTarget(Axis.DISTANCE, fixed, null)) ?: return null
+    val final = finalGoalFor(empty, FinalGoalCase.UNREACHABLE) ?: return null
+    return reachability.preview(basis, ProfileStageTarget(Axis.DISTANCE, final, null))
+}
+
+/** GoalSettingsViewModel의 닿는 목표 고르기를 화면 안 상태로 흉내 낸다. 확인하면 고른 값을 다시 검사하고 대화상자를 닫는다. */
+private fun goalPickActions(
+    state: GoalSettingsUiState,
+    update: (GoalSettingsUiState) -> Unit,
+): GoalPickActions {
+    val pick = state.goalPick ?: return GoalPickActions()
+    val options = pick.preview.intermediateOptions
+    return GoalPickActions(
+        select = { index -> update(state.copy(goalPick = pick.copy(selectedIndex = index, directText = "", directInvalid = false))) },
+        changeInput = { text ->
+            val selected = if (text.isBlank()) options.lastIndex else -1
+            update(state.copy(goalPick = pick.copy(selectedIndex = selected, directText = text, directInvalid = false)))
+        },
+        confirm = {
+            val chosen = options.getOrNull(pick.selectedIndex) ?: reachability.directGoal(pick.preview, pick.directText)
+            if (chosen?.let { reachability.accept(pick.preview, it) } == null) {
+                update(state.copy(goalPick = pick.copy(directInvalid = true)))
+            } else {
+                update(state.copy(goalPick = null))
+            }
+        },
+        dismiss = { update(state.copy(goalPick = null)) },
+    )
+}
+
+private const val PICK_DISTANCE_METERS = 10_000.0
+private const val DEFAULT_RECORD_MS = 50 * 60_000L
 
 /** 5단계 시간 목표 스테이지. 설정 화면은 스테이지가 있는지만 본다. */
 private fun figmaStage(): StageState {

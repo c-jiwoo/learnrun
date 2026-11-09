@@ -211,6 +211,15 @@ internal fun firstRunGroup() =
                             goal("시간 추천 · 빈 입력 (208:2)", GoalUiState(loaded = true, axis = Axis.DURATION, recommendedAxis = Axis.DURATION)),
                             goal("시간 30분", GoalUiState(loaded = true, axis = Axis.DURATION, durationMinutes = "30")),
                             goal("거리 5km", GoalUiState(loaded = true, axis = Axis.DISTANCE, distanceKm = "5")),
+                            // 두 카드의 선택 최종 목표 칸(T181).
+                            goal(
+                                "시간 30분 · 최종 목표 거리 5km",
+                                GoalUiState(loaded = true, axis = Axis.DURATION, durationMinutes = "30", targetDistanceKm = "5"),
+                            ),
+                            goal(
+                                "거리 10km · 최종 목표 기록 60분",
+                                GoalUiState(loaded = true, axis = Axis.DISTANCE, distanceKm = "10", recordMinutes = "60"),
+                            ),
                             goal(
                                 "기록 줄이기 5km 30분",
                                 GoalUiState(
