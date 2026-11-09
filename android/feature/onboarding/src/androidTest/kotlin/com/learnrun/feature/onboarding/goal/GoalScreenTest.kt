@@ -8,8 +8,10 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
@@ -169,5 +171,40 @@ class GoalScreenTest {
         // 값 카드·주간 빈도 카드는 자식 글자를 합치지 않으므로 자식에서 찾는다. 주간 빈도는 스테퍼 숫자로 보인다.
         tag(GoalSettingsTestTags.VALUE).assertHasDescendantText("30")
         tag(GoalSettingsTestTags.frequencyStepper.count).assertTextContains("2", substring = true)
+    }
+
+    @Test
+    fun worldRecordTimeIsRejected() {
+        setGoal(Experience.PAST)
+        tag(GoalTestTags.axis(Axis.RECORD)).performClick()
+        tag(GoalTestTags.preset(5_000.0)).performClick()
+        tag(GoalTestTags.RECORD_MINUTES).performTextReplacement("12")
+        tag(GoalTestTags.NEXT).performClick()
+
+        tag(GoalTestTags.ERROR).assertTextContains(string(R.string.onboarding_goal_error_target_time_world_record))
+        assertEquals(emptyList<OnboardingStepInput>(), onboarding.saved)
+        assertEquals(0, nextCount)
+    }
+
+    @Test
+    fun slowerThanFifteenMinutesPerKmIsRejected() {
+        setGoal(Experience.PAST)
+        tag(GoalTestTags.axis(Axis.RECORD)).performClick()
+        tag(GoalTestTags.preset(5_000.0)).performClick()
+        tag(GoalTestTags.RECORD_MINUTES).performTextReplacement("76")
+        tag(GoalTestTags.NEXT).performClick()
+
+        tag(GoalTestTags.ERROR).assertTextContains(string(R.string.onboarding_goal_error_target_time_too_slow))
+        assertEquals(emptyList<OnboardingStepInput>(), onboarding.saved)
+        assertEquals(0, nextCount)
+    }
+
+    @Test
+    fun recordHintDoesNotUseOldTwoMinuteLowerBound() {
+        setGoal(Experience.PAST)
+        tag(GoalTestTags.axis(Axis.RECORD)).performClick()
+        tag(GoalTestTags.preset(5_000.0)).performClick()
+        tag(GoalTestTags.RECORD_MINUTES).assertExists()
+        composeRule.onNodeWithText("1km당 2~15분", substring = true).assertDoesNotExist()
     }
 }

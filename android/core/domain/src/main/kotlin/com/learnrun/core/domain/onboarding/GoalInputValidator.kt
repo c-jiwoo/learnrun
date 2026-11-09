@@ -1,12 +1,13 @@
 package com.learnrun.core.domain.onboarding
 
 import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.stage.WorldRecordLimit
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
 /**
  * 목표 화면 입력. 단위는 001 Goal·프로필과 같다. 고른 축에 쓰지 않는 값은 검사하지 않고 [GoalProfileMapper]가 버린다.
- * [distanceMeters]는 DISTANCE의 목표 거리이자 RECORD의 목표 거리(targetDistanceMeters)다.
+ * [distanceMeters]는 DURATION의 선택 최종 목표 거리, DISTANCE의 고정 거리, RECORD의 목표 거리(targetDistanceMeters)다.
  */
 data class GoalInput(
     val durationMs: Long? = null,
@@ -39,6 +40,7 @@ object GoalValidationCode {
 /** 목표 범위·단위 검사(FR-005~012, research R8~R10). 서버 GoalInputPolicy와 같은 규칙이다. */
 object GoalInputValidator {
     private const val MINUTE_MS = 60_000L
+    private val worldRecordLimit = WorldRecordLimit()
 
     fun validate(
         axis: Axis,
@@ -46,8 +48,8 @@ object GoalInputValidator {
         currentWeightKg: Double?,
     ): List<GoalViolation> =
         when (axis) {
-            Axis.DURATION -> listOfNotNull(input.durationMs?.let(::durationViolation))
-            Axis.DISTANCE -> listOfNotNull(input.distanceMeters?.let { distanceViolation(it, "goal.distanceMeters") })
+            Axis.DURATION -> durationViolations(input)
+            Axis.DISTANCE -> distanceViolations(input)
             Axis.RECORD -> recordViolations(input)
             Axis.WEIGHT -> weightViolations(input, currentWeightKg)
         }
@@ -103,12 +105,37 @@ object GoalInputValidator {
         // 목표 거리가 틀리면 1km당 기록 범위를 계산할 수 없다.
         distanceViolation(distance, field)?.let { return listOf(it) }
         val targetTimeMs = input.targetTimeMs ?: return emptyList()
-        val secPerKm = targetTimeMs / 1_000.0 / (distance / 1_000.0)
-        val range = OnboardingRules.TARGET_TIME_SEC_PER_KM
-        return if (secPerKm < range.first || secPerKm > range.last) {
-            listOf(GoalViolation(GoalValidationCode.TARGET_TIME_OUT_OF_RANGE, "goal.targetTimeMs"))
+        return listOfNotNull(targetTimeViolation(distance, targetTimeMs))
+    }
+
+    private fun durationViolations(input: GoalInput): List<GoalViolation> {
+        val duration = input.durationMs ?: OnboardingRules.DEFAULT_FIXED_DURATION_MS
+        input.durationMs?.let(::durationViolation)?.let { return listOf(it) }
+        val distance = input.distanceMeters ?: return emptyList()
+        return if (!distance.isFinite() || distance <= 0 || !worldRecordLimit.isDistanceInRange(duration, distance)) {
+            listOf(GoalViolation(GoalValidationCode.TARGET_TIME_OUT_OF_RANGE, "goal.distanceMeters"))
         } else {
             emptyList()
+        }
+    }
+
+    private fun distanceViolations(input: GoalInput): List<GoalViolation> {
+        input.distanceMeters?.let { distanceViolation(it, "goal.distanceMeters") }?.let { return listOf(it) }
+        val time = input.targetTimeMs ?: return emptyList()
+        return listOfNotNull(targetTimeViolation(input.distanceMeters ?: OnboardingRules.DEFAULT_FIXED_DISTANCE_METERS, time))
+    }
+
+    private fun targetTimeViolation(
+        distanceMeters: Double,
+        targetTimeMs: Long,
+    ): GoalViolation? {
+        val secPerKm = targetTimeMs / distanceMeters
+        return if (!worldRecordLimit.isRecordInRange(distanceMeters, targetTimeMs) ||
+            secPerKm > OnboardingRules.TARGET_TIME_MAX_SEC_PER_KM
+        ) {
+            GoalViolation(GoalValidationCode.TARGET_TIME_OUT_OF_RANGE, "goal.targetTimeMs")
+        } else {
+            null
         }
     }
 
