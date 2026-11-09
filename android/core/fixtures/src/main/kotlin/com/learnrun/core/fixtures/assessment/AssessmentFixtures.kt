@@ -162,7 +162,7 @@ object AssessmentFixtures {
 
     /**
      * 1-11: 2026-11-09 전 처음 달려요 측정(달리기 1분·걷기 1분) 표본. 걷기 구간 11분 30초 지점에 25초 정지.
-     * 걷기는 멈춤이 아니고, 편한 페이스는 달리기 구간만 본다.
+     * 걷기는 멈춤이 아니다. 편한 페이스는 다른 측정과 같이 이동 시간 ÷ 거리다(T141).
      */
     val WALK_RUN_STOP_IN_WALK =
         GoldenSample(
@@ -185,17 +185,14 @@ object AssessmentFixtures {
                 valid(
                     sustainedMs = 11 * MIN + 30 * SEC,
                     distanceMeters = 1_266.7,
-                    pace = 400.0,
+                    pace = 545.0,
                     endReason = MeasurementEndReason.STOP,
-                    longestRunMs = MIN,
-                    // 달리기 1분은 150m지만 경로 점 좌표를 소수 6자리로 남기고 전체를 기록 거리에 맞춰 0.1m 짧게 나온다.
-                    longestRunMeters = 149.9,
                 ),
         )
 
     /**
-     * 1-11: 2026-11-09 전 처음 달려요 측정 표본. 달리기 구간마다 5초씩 멈춰 달리기가 두 조각으로 끊긴다. 가장 긴 연속 달리기는 4번째 달리기 구간
-     * 앞 조각 40초(100m)다. 6번째 구간 뒤 조각도 40초지만 먼저 달린 조각을 쓴다(FR-013).
+     * 1-11: 2026-11-09 전 처음 달려요 측정 표본. 달리기 구간마다 5초씩 멈춰도 20초 미만 멈춤이라 이어서 잰다.
+     * 편한 페이스는 이동 시간 ÷ 거리다(T141).
      */
     val WALK_RUN_RUN_INTERRUPTED =
         GoldenSample(
@@ -219,10 +216,8 @@ object AssessmentFixtures {
                 valid(
                     sustainedMs = 11 * MIN + 30 * SEC,
                     distanceMeters = 1_225.0,
-                    pace = 400.0,
+                    pace = 563.0,
                     endReason = MeasurementEndReason.USER,
-                    longestRunMs = 40 * SEC,
-                    longestRunMeters = 100.0,
                 ),
         )
 
@@ -318,20 +313,34 @@ object AssessmentFixtures {
             expected = EXPECTED_HOLD_SLOW,
         )
 
-    /** 2-5: 처음 달려요. 페이스와 관계없이 가장 긴 연속 달리기 3분(450m) × 0.9로 버티기를 시작한다. */
-    val JOURNEY_HOLD_WALK_RUN =
+    /**
+     * 2-4: 2026-11-09 전 처음 달려요(WALK_RUN) 측정도 구성과 관계없이 같은 규칙이다. [JOURNEY_HOLD_SLOW]와 같은 측정값이면
+     * 같은 버티기 "쉬지 않고 9분"이다(T091).
+     */
+    val JOURNEY_HOLD_LEGACY_WALK_RUN =
         RecommendSample(
-            name = "JOURNEY_HOLD_WALK_RUN",
+            name = "JOURNEY_HOLD_LEGACY_WALK_RUN",
             axis = Axis.DURATION,
             goal = Goal(Axis.DURATION, durationMs = 30 * MIN),
-            sustainedMs = 15 * MIN,
-            distanceMeters = 1_800.0,
-            paceSecPerKm = 400.0,
+            sustainedMs = 10 * MIN,
+            distanceMeters = 1_100.0,
+            paceSecPerKm = 545.0,
             perceivedExertion = 4,
             configuration = AssessmentConfiguration.WALK_RUN,
-            longestRunMs = 3 * MIN,
-            longestRunMeters = 450.0,
-            expected = EXPECTED_HOLD_WALK_RUN,
+            expected = EXPECTED_HOLD_SLOW,
+        )
+
+    /** 2-5: 쉬지 않고 3분(300m)을 달린 느린 측정. 버티기 1단계 2분 42초에서 30단계로 30분에 닿지 못해 중간 목표를 고른다(FR-024). */
+    val JOURNEY_HOLD_INTERMEDIATE =
+        RecommendSample(
+            name = "JOURNEY_HOLD_INTERMEDIATE",
+            axis = Axis.DURATION,
+            goal = Goal(Axis.DURATION, durationMs = 30 * MIN),
+            sustainedMs = 3 * MIN,
+            distanceMeters = 300.0,
+            paceSecPerKm = 600.0,
+            perceivedExertion = 4,
+            expected = EXPECTED_HOLD_INTERMEDIATE,
         )
 
     /** 2-6: 체중 줄이기 프로필은 목표 없는 시간 고정 30분으로 첫 여정을 만든다. */
@@ -349,7 +358,14 @@ object AssessmentFixtures {
 
     /** quickstart US2 첫 여정 표본 전체. 체감 강도는 1~5를 섞어 두었고 결과에 쓰이지 않는다(US2 AS7). */
     val US2: List<RecommendSample> by lazy {
-        listOf(JOURNEY_EXTEND_30MIN, JOURNEY_REDUCE_10KM, JOURNEY_HOLD_SLOW, JOURNEY_HOLD_WALK_RUN, JOURNEY_WEIGHT)
+        listOf(
+            JOURNEY_EXTEND_30MIN,
+            JOURNEY_REDUCE_10KM,
+            JOURNEY_HOLD_SLOW,
+            JOURNEY_HOLD_LEGACY_WALK_RUN,
+            JOURNEY_HOLD_INTERMEDIATE,
+            JOURNEY_WEIGHT,
+        )
     }
 
     /** 추천 표본의 유효 측정 결과. id·시각은 표본 값이다. */
@@ -607,8 +623,6 @@ private fun valid(
     pace: Double,
     endReason: MeasurementEndReason,
     estimatedTargetTimeMs: Long? = null,
-    longestRunMs: Long? = null,
-    longestRunMeters: Double? = null,
 ) = MeasurementComputation(
     sustainedMs = sustainedMs,
     distanceMeters = distanceMeters,
@@ -617,8 +631,6 @@ private fun valid(
     valid = true,
     invalidReason = null,
     estimatedTargetTimeMs = estimatedTargetTimeMs,
-    longestRunMs = longestRunMs,
-    longestRunMeters = longestRunMeters,
 )
 
 private fun invalid(
@@ -658,10 +670,8 @@ data class RecommendSample(
     val targetDistanceMeters: Double? = null,
     val estimatedTargetTimeMs: Long? = null,
     val configuration: AssessmentConfiguration = AssessmentConfiguration.COMFORTABLE,
-    val longestRunMs: Long? = null,
-    val longestRunMeters: Double? = null,
 ) {
-    /** 표본 측정의 계산 결과. 추천에는 처음 달려요의 가장 긴 연속 달리기만 쓰인다. */
+    /** 표본 측정의 계산 결과. */
     val computation: MeasurementComputation
         get() =
             MeasurementComputation(
@@ -672,8 +682,6 @@ data class RecommendSample(
                 valid = true,
                 invalidReason = null,
                 estimatedTargetTimeMs = estimatedTargetTimeMs,
-                longestRunMs = longestRunMs,
-                longestRunMeters = longestRunMeters,
             )
 
     /** 표본 프로필의 스테이지 목표. 체중 줄이기는 ProfileStageTarget대로 목표 없는 시간 고정이다. */
@@ -867,14 +875,14 @@ private val EXPECTED_HOLD_SLOW =
     )
 
 // 30단계로 30분에 못 닿아 중간 목표 5분·10분을 고를 수 있다. 기본은 가장 어려운 10분이다(FR-024).
-private val EXPECTED_HOLD_WALK_RUN =
+private val EXPECTED_HOLD_INTERMEDIATE =
     LadderRecommendation(
         kind = JourneyKind.HOLD,
         fixedValue = Goal(Axis.DURATION, durationMs = 30 * MIN),
         finalTarget = null,
         firstGoal = Goal(Axis.DURATION, durationMs = 2 * MIN + 42 * SEC),
         reason = "3분을 쉬지 않고 달렸으니 2분 42초부터 늘려 가요",
-        pace = PaceRange(385.0, 415.0),
+        pace = PaceRange(585.0, 615.0),
         intermediateOptions = listOf(Goal(Axis.DURATION, durationMs = 5 * MIN), Goal(Axis.DURATION, durationMs = 10 * MIN)),
         defaultIntermediate = Goal(Axis.DURATION, durationMs = 10 * MIN),
     )
