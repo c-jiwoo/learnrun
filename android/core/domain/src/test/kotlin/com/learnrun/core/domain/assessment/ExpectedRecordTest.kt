@@ -11,10 +11,16 @@ class ExpectedRecordTest {
     }
 
     @Test
-    fun `예상 기록은 초 단위로 올린다`() {
-        val expected = ExpectedRecord.of(3_000.0, 18L * 60_000, 5_000.0)
+    fun `3km를 18분에 달렸으면 5km 예상 기록은 30분 48초다`() {
+        assertEquals((30L * 60 + 48) * 1_000, ExpectedRecord.of(3_000.0, 18L * 60_000, 5_000.0))
+    }
 
-        assertEquals(0L, expected % 1_000)
+    @Test
+    fun `예상 기록은 초 단위로 올린다`() {
+        // 같은 거리면 측정 기록을 그대로 쓰므로 올림만 보인다. 정확히 N초는 그대로, 1ms라도 넘으면 다음 초다.
+        assertEquals(1_000L, ExpectedRecord.of(5_000.0, 1_000, 5_000.0))
+        assertEquals(2_000L, ExpectedRecord.of(5_000.0, 1_001, 5_000.0))
+        assertEquals(2_000L, ExpectedRecord.of(5_000.0, 1_999, 5_000.0))
     }
 
     @Test

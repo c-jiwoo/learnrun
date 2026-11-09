@@ -125,6 +125,28 @@ class MeasurementCalculatorTest {
     }
 
     @Test
+    fun `20초 이하 앱 공백도 가장 긴 연속 달리기를 끊는다`() {
+        // 첫 달리기 1분 가운데 15초 앱 공백. 측정은 이어 재지만 연속 달리기는 25초·20초 두 조각이 되고, 두 번째 달리기 1분이 가장 길다.
+        val spec =
+            AssessmentFixtures.WALK_RUN_STOP_IN_WALK.spec.copy(
+                legs =
+                    listOf(
+                        Leg.Move(25_000, 400.0),
+                        Leg.AppGap(15_000),
+                        Leg.Move(20_000, 400.0),
+                        Leg.Move(60_000, 900.0),
+                        Leg.Move(60_000, 400.0),
+                        Leg.Move(30_000, 900.0),
+                    ),
+                endReason = TrackingEndReason.USER,
+            )
+        val firstOnly = spec.copy(legs = spec.legs.take(3))
+
+        assertEquals(60_000L, compute(run(spec)).longestRunMs)
+        assertEquals(25_000L, compute(run(firstOnly)).longestRunMs)
+    }
+
+    @Test
     fun `편한 페이스 측정에는 가장 긴 연속 달리기를 남기지 않는다`() {
         val result = compute(run(AssessmentFixtures.USER_12MIN.spec))
 
