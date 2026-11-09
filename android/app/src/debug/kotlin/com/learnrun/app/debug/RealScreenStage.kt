@@ -30,6 +30,8 @@ import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.core.fixtures.assessment.AssessmentFixtures
 import com.learnrun.core.fixtures.assessment.RecommendSample
+import com.learnrun.feature.assessment.level.ReassessmentLevelScreen
+import com.learnrun.feature.assessment.level.ReassessmentLevelUiState
 import com.learnrun.feature.assessment.recommend.LadderRecommendScreen
 import com.learnrun.feature.assessment.recommend.LadderRecommendUiState
 import com.learnrun.feature.assessment.result.AssessmentResultScreen
@@ -53,19 +55,30 @@ internal fun assessmentGroup() =
                     figmaNodes = listOf("214:2"),
                     states =
                         listOf(
-                            result("체감 고르기 전", AssessmentFixtures.RECOMMEND_DURATION_20MIN_EX3, exertion = null),
-                            result("체감 3 고름", AssessmentFixtures.RECOMMEND_DURATION_20MIN_EX3, exertion = 3),
-                            result("짧게 달림 · 300m", AssessmentFixtures.RECOMMEND_DISTANCE_300M_EX5, exertion = null),
+                            result("체감 고르기 전", AssessmentFixtures.JOURNEY_EXTEND_30MIN, exertion = null),
+                            result("체감 3 고름", AssessmentFixtures.JOURNEY_EXTEND_30MIN, exertion = 3),
+                            result("느리게 달림 · 10분", AssessmentFixtures.JOURNEY_HOLD_SLOW, exertion = null),
                         ),
                 ),
                 PrototypeScreen(
                     title = R.string.debug_screens_ladder_recommend,
-                    figmaNodes = listOf("215:2", "216:2"),
+                    figmaNodes = listOf("215:2"),
                     states =
                         listOf(
-                            recommend("첫 측정 · 시간 16분", AssessmentFixtures.RECOMMEND_DURATION_20MIN_EX3, reassessment = false),
-                            recommend("재측정 · 기록 줄이기", AssessmentFixtures.RECOMMEND_RECORD_3KM_EX2, reassessment = true),
-                            recommend("거리 100m · 한 칸 쉽게", AssessmentFixtures.RECOMMEND_DISTANCE_300M_EX5, reassessment = false),
+                            recommend("첫 여정 · 늘리기", AssessmentFixtures.JOURNEY_EXTEND_30MIN, reassessment = false),
+                            recommend("새 여정 · 줄이기", AssessmentFixtures.JOURNEY_REDUCE_10KM, reassessment = true),
+                            recommend("첫 여정 · 버티기 중간 목표", AssessmentFixtures.JOURNEY_HOLD_WALK_RUN, reassessment = false),
+                        ),
+                ),
+                // 시안 없음. 재측정이 지금 여정 1단계 이상일 때(003 T115).
+                PrototypeScreen(
+                    title = R.string.debug_screens_reassessment_level,
+                    figmaNodes = emptyList(),
+                    states =
+                        listOf(
+                            screenState("7단계 수준") { modifier ->
+                                ReassessmentLevelScreen(state = ReassessmentLevelUiState.Ready(7), onConfirm = {}, modifier = modifier)
+                            },
                         ),
                 ),
                 PrototypeScreen(
@@ -118,16 +131,19 @@ private fun recommend(
     LadderRecommendScreen(
         state =
             LadderRecommendUiState.Ready(
+                kind = sample.expected.kind,
                 firstGoal = sample.expected.firstGoal,
-                easierGoal = sample.expected.easierGoal,
                 reason = sample.expected.reason,
                 pace = sample.expected.pace,
+                intermediateOptions = sample.expected.intermediateOptions,
+                selectedIntermediate = sample.expected.defaultIntermediate,
+                finalGoal = sample.expected.finalTarget ?: sample.expected.fixedValue,
                 reassessment = reassessment,
-                applyAxis = sample.axis,
-                applyGoal = sample.goal,
+                applyAxis = sample.expected.fixedValue.axis,
+                applyGoal = sample.expected.finalTarget ?: sample.expected.fixedValue,
                 choosing = false,
             ),
-        onChoose = {},
+        onStart = {},
         modifier = modifier,
     )
 }

@@ -13,9 +13,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import com.learnrun.core.domain.assessment.AssessmentRules
 import com.learnrun.core.domain.assessment.model.AssessmentPlan
 import com.learnrun.core.domain.assessment.model.EndTarget
-import com.learnrun.core.domain.model.stage.AssessmentConfiguration
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.feature.assessment.AssessmentDimens
 import com.learnrun.feature.assessment.AssessmentFormat
@@ -48,20 +48,13 @@ fun FirstAssessmentGuideCard(
                 text = stringResource(if (first) R.string.assessment_guide_title_first else R.string.assessment_guide_title_reassess),
                 style = MaterialTheme.typography.titleMedium,
             )
-            when (plan.configuration) {
-                AssessmentConfiguration.WALK_RUN -> {
-                    Text(text = stringResource(R.string.assessment_guide_walk_run), style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        text = stringResource(R.string.assessment_guide_walk_run_detail),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                AssessmentConfiguration.COMFORTABLE -> {
-                    Text(text = stringResource(R.string.assessment_guide_comfortable), style = MaterialTheme.typography.bodyLarge)
-                }
-            }
+            // 러닝 경험과 관계없이 같은 측정이다(FR-001, 2026-11-09).
+            Text(text = stringResource(R.string.assessment_guide_comfortable), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = stringResource(R.string.assessment_guide_comfortable_detail),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             HorizontalDivider()
             Text(text = stringResource(R.string.assessment_guide_end_title), style = MaterialTheme.typography.labelLarge)
             EndCondition(stringResource(R.string.assessment_guide_end_user))
@@ -72,7 +65,7 @@ fun FirstAssessmentGuideCard(
                         is EndTarget.Duration -> durationText(target.durationMs)
                         is EndTarget.Distance -> AssessmentFormat.goalDistance(target.distanceMeters)
                     }
-                EndCondition(stringResource(R.string.assessment_guide_end_goal, value))
+                EndCondition(stringResource(R.string.assessment_guide_end_goal, value, (AssessmentRules.MIN_MOVING_MS / 60_000).toInt()))
             }
             EndCondition(stringResource(R.string.assessment_guide_end_safety, (plan.safetyLimitMs / 60_000).toInt()))
             if (plan.endTarget == null) {

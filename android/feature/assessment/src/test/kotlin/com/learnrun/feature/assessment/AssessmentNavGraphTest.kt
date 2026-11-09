@@ -15,21 +15,23 @@ import com.learnrun.core.domain.assessment.AssessmentOutcome
 import com.learnrun.core.domain.assessment.LadderProposal
 import com.learnrun.core.domain.assessment.PendingAssessment
 import com.learnrun.core.domain.assessment.model.MeasurementComputation
+import com.learnrun.core.domain.assessment.model.ReassessmentOutcome
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.stage.AssessmentConfiguration
-import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.MeasurementEndReason
 import com.learnrun.core.domain.model.stage.MeasurementResult
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.model.stage.ReservationBoundary
+import com.learnrun.feature.assessment.level.ReassessmentLevelTestTags
 import com.learnrun.feature.assessment.locked.StageLockedContent
 import com.learnrun.feature.assessment.locked.StageLockedTestTags
+import com.learnrun.feature.assessment.recommend.LadderRecommendTestTags
 import com.learnrun.feature.assessment.result.AssessmentResultTestTags
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -41,7 +43,8 @@ import java.time.Instant
 import java.util.UUID
 
 /**
- * T043: 측정 결과 → 체감 강도 → 제안 → 선택으로 이어지는 graph와, 측정 뒤 고르기 전 잠금 화면의 "이어서 시작 강도 고르기"(FR-016).
+ * T043·T127: 측정 결과 → 체감 강도 → 첫 여정·새 여정 제안 또는 수준 안내로 이어지는 graph와, 측정 뒤 첫 여정을 시작하기 전
+ * 잠금 화면의 "이어서 첫 여정 시작하기"(FR-016·FR-019).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -58,7 +61,7 @@ class AssessmentNavGraphTest {
         repository.outcome = DomainResult.Success(AssessmentOutcome(runId, MeasurementType.FIRST, computation(), null))
         repository.saveValidResult = DomainResult.Success(reservation)
         repository.proposals.value =
-            mapOf(reservation.id to LadderProposal(reservation, measurement(), reservation.recommendedFirstGoal, null))
+            mapOf(reservation.id to LadderProposal(reservation, measurement(), recommendation = null, currentStage = null))
         var finished = 0
         composeRule.setContent {
             val nav = rememberNavController()
@@ -80,12 +83,85 @@ class AssessmentNavGraphTest {
 
         composeRule.onNodeWithText("적당해요", substring = true).performScrollTo().performClick()
         composeRule.onNodeWithTag(AssessmentResultTestTags.NEXT).performScrollTo().performClick()
-        composeRule.onNodeWithText("이 스테이지로 시작").performScrollTo().performClick()
+        composeRule.onNodeWithTag(LadderRecommendTestTags.START).performScrollTo().performClick()
         composeRule.waitForIdle()
 
         assertEquals(listOf(runId to 3), repository.savedValid)
-        assertEquals(listOf(reservation.id to LadderChoice.DEFAULT), repository.chosen)
+        assertEquals(listOf(reservation.id to null), repository.started)
         assertEquals(1, finished)
+    }
+
+    // T127: 재측정이 1단계 이상이면 수준 안내로, 1단계보다 낮으면 새 여정 제안으로 간다.
+    @Test
+    fun reassessmentAtLevelGoesToLevelScreen() {
+        repository.outcome = DomainResult.Success(AssessmentOutcome(runId, MeasurementType.REASSESSMENT, computation(), null))
+        repository.saveValidResult = DomainResult.Success(null)
+        repository.reassessmentOutcomes.value = mapOf(runId to ReassessmentOutcome.Level(7))
+        var finished = 0
+        setGraph(onFinished = { finished++ })
+
+        composeRule.onNodeWithText("적당해요", substring = true).performScrollTo().performClick()
+        composeRule.onNodeWithTag(AssessmentResultTestTags.NEXT).performScrollTo().performClick()
+        composeRule.onNodeWithText("지금은 7단계 수준이에요").assertIsDisplayed()
+        composeRule.onNodeWithTag(ReassessmentLevelTestTags.CONFIRM).performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(1, finished)
+    }
+
+    @Test
+    fun reassessmentBelowFirstStageGoesToProposalAndCanKeepCurrent() {
+        val reservation = reservation()
+        repository.outcome = DomainResult.Success(AssessmentOutcome(runId, MeasurementType.REASSESSMENT, computation(), null))
+        repository.saveValidResult = DomainResult.Success(reservation)
+        repository.proposals.value =
+            mapOf(
+                reservation.id to
+                    LadderProposal(
+                        reservation,
+                        measurement().copy(type = MeasurementType.REASSESSMENT),
+                        recommendation = null,
+                        currentStage = null,
+                    ),
+            )
+        var finished = 0
+        setGraph(onFinished = { finished++ })
+
+        composeRule.onNodeWithText("적당해요", substring = true).performScrollTo().performClick()
+        composeRule.onNodeWithTag(AssessmentResultTestTags.NEXT).performScrollTo().performClick()
+        composeRule.onNodeWithTag(LadderRecommendTestTags.KEEP).performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(listOf(reservation.id), repository.dismissed)
+        assertEquals(emptyList<Pair<Id, Goal?>>(), repository.started)
+        assertEquals(1, finished)
+    }
+
+    @Test
+    fun levelRouteIsRegistered() {
+        assertEquals("assessment/level/$runId", AssessmentRoutes.level(runId))
+        assertEquals("assessment/level/{runId}", AssessmentRoutes.LEVEL)
+    }
+
+    private fun setGraph(onFinished: () -> Unit) {
+        composeRule.setContent {
+            val nav = rememberNavController()
+            LearnRunTheme(darkTheme = false) {
+                NavHost(navController = nav, startDestination = START) {
+                    composable(START) { LaunchedEffect(Unit) { nav.navigate(AssessmentRoutes.result(runId)) } }
+                    assessmentGraph(
+                        repository = repository,
+                        navigation =
+                            AssessmentNavigation(
+                                toProposal = { nav.navigate(AssessmentRoutes.recommend(it)) },
+                                toMeasurementStart = {},
+                                onFinished = onFinished,
+                                toLevel = { nav.navigate(AssessmentRoutes.level(it)) },
+                            ),
+                    )
+                }
+            }
+        }
     }
 
     @Test
@@ -95,7 +171,7 @@ class AssessmentNavGraphTest {
             LearnRunTheme(darkTheme = false) { StageLockedContent(onStart = {}, onContinueSelection = { continued++ }) }
         }
 
-        composeRule.onNodeWithText("이어서 시작 강도 고르기").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("이어서 첫 여정 시작하기").assertIsDisplayed().performClick()
         composeRule.onNodeWithTag(StageLockedTestTags.START).assertIsDisplayed()
         assertEquals(1, continued)
     }

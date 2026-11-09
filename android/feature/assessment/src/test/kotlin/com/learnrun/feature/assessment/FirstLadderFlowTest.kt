@@ -7,6 +7,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -16,12 +18,14 @@ import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.PaceRange
-import com.learnrun.core.domain.model.stage.LadderChoice
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.feature.assessment.recommend.LadderRecommendScreen
+import com.learnrun.feature.assessment.recommend.LadderRecommendTestTags
 import com.learnrun.feature.assessment.recommend.LadderRecommendUiState
 import com.learnrun.feature.assessment.result.AssessmentResultScreen
 import com.learnrun.feature.assessment.result.AssessmentResultTestTags
 import com.learnrun.feature.assessment.result.AssessmentResultUiState
+import com.learnrun.feature.assessment.result.ResultProblem
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -98,34 +102,87 @@ class FirstLadderFlowTest {
         assertEquals(1, next)
     }
 
+    // 004가 지금 측정값으로 첫 여정을 풀지 못하면 다음 대신 이유와 "다시 재기"만 준다.
     @Test
-    fun recommendShowsFirstGoalReasonAndPaceAndLetsChoose() {
-        val chosen = mutableListOf<LadderChoice>()
+    fun resultWithoutJourneyOffersOnlyRetryMeasurement() {
+        var retried = 0
+        val state = valid.copy(selectedExertion = 3, problem = ResultProblem.JOURNEY_UNAVAILABLE)
+        composeRule.setContent {
+            LearnRunTheme(darkTheme = false) {
+                AssessmentResultScreen(state = state, onExertionSelected = {}, onNext = {}, onRetry = { retried++ }, onRetrySave = {})
+            }
+        }
+
+        composeRule.onNodeWithText("여정을 정할 수 없어요", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag(AssessmentResultTestTags.NEXT).assertDoesNotExist()
+        composeRule.onNodeWithTag(AssessmentResultTestTags.RETRY_MEASURE).performScrollTo().performClick()
+        assertEquals(1, retried)
+    }
+
+    // T096: 체감 강도 뒤 첫 여정 화면은 1단계 목표·이유·페이스와 "시작" 하나만 준다. "조금 쉽게"와 확인 화면은 없다(US2 AS2·AS8).
+    @Test
+    fun recommendShowsFirstGoalReasonAndPaceAndOnlyStart() {
+        var started = 0
         val state =
             LadderRecommendUiState.Ready(
-                firstGoal = Goal(Axis.DURATION, durationMs = 16 * 60_000L),
-                easierGoal = Goal(Axis.DURATION, durationMs = 14 * 60_000L),
-                reason = "20분을 쉬지 않고 달렸으니 16분부터 시작해요",
+                kind = JourneyKind.HOLD,
+                firstGoal = Goal(Axis.DURATION, durationMs = 9 * 60_000L),
+                reason = "10분을 쉬지 않고 달렸으니 9분부터 늘려 가요",
                 pace = PaceRange(405.0, 435.0),
+                intermediateOptions = emptyList(),
+                selectedIntermediate = null,
+                finalGoal = Goal(Axis.DURATION, durationMs = 30 * 60_000L),
                 reassessment = false,
                 applyAxis = Axis.DURATION,
-                applyGoal = null,
+                applyGoal = Goal(Axis.DURATION, durationMs = 30 * 60_000L),
                 choosing = false,
             )
-        composeRule.setContent { LearnRunTheme(darkTheme = false) { LadderRecommendScreen(state = state, onChoose = { chosen += it }) } }
+        composeRule.setContent { LearnRunTheme(darkTheme = false) { LadderRecommendScreen(state = state, onStart = { started++ }) } }
 
-        composeRule.onNodeWithText("추천 시작 스테이지").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("스테이지 1 · 16분 이어 달리기").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("20분을 쉬지 않고 달렸으니 16분부터 시작해요").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("추천 시작 스테이지 · 버티기 여정").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("스테이지 1 · 쉬지 않고 9분").performScrollTo().assertIsDisplayed()
+        // 30단계로 최종 목표에 닿으면 중간 목표 선택은 보이지 않는다.
+        composeRule.onNodeWithTag(LadderRecommendTestTags.INTERMEDIATE).assertDoesNotExist()
+        composeRule.onNodeWithText("10분을 쉬지 않고 달렸으니 9분부터 늘려 가요").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("6'45\" ~ 7'15\"", substring = true).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("이 스테이지로 시작").performScrollTo().performClick()
-        // "조금 쉽게 시작"은 확인 화면을 한 번 거친다. 되돌리면 다시 제안 화면이다.
-        composeRule.onNodeWithText("조금 쉽게 시작").performScrollTo().performClick()
-        composeRule.onNodeWithText("스테이지 1 · 14분 이어 달리기").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("기본 16분으로 되돌리기").performScrollTo().performClick()
-        composeRule.onNodeWithText("조금 쉽게 시작").performScrollTo().performClick()
-        composeRule.onNodeWithText("14분으로 시작").performScrollTo().performClick()
+        composeRule.onNodeWithText("조금 쉽게", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithTag(LadderRecommendTestTags.START).performScrollTo().performClick()
 
-        assertEquals(listOf(LadderChoice.DEFAULT, LadderChoice.EASIER), chosen)
+        assertEquals(1, started)
+    }
+
+    // T125: 30단계로 최종 목표에 못 닿으면 중간 목표 후보를 보이고 기본은 가장 어려운 값이며, 고른 값을 넘긴다(FR-024, US2 AS10).
+    @Test
+    fun recommendShowsIntermediateGoalsWithHardestSelectedAndPassesChoice() {
+        val five = Goal(Axis.DURATION, durationMs = 5 * 60_000L)
+        val ten = Goal(Axis.DURATION, durationMs = 10 * 60_000L)
+        var picked: Goal? = null
+        val state =
+            LadderRecommendUiState.Ready(
+                kind = JourneyKind.HOLD,
+                firstGoal = Goal(Axis.DURATION, durationMs = 2 * 60_000L + 42_000L),
+                reason = "3분을 쉬지 않고 달렸으니 2분 42초부터 늘려 가요",
+                pace = PaceRange(405.0, 435.0),
+                intermediateOptions = listOf(five, ten),
+                selectedIntermediate = ten,
+                finalGoal = Goal(Axis.DURATION, durationMs = 30 * 60_000L),
+                reassessment = false,
+                applyAxis = Axis.DURATION,
+                applyGoal = Goal(Axis.DURATION, durationMs = 30 * 60_000L),
+                choosing = false,
+            )
+        composeRule.setContent {
+            LearnRunTheme(darkTheme = false) {
+                LadderRecommendScreen(state = state, onStart = {}, onSelectIntermediate = { picked = it })
+            }
+        }
+
+        composeRule.onNodeWithText("이번 여정의 중간 목표").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("최종 목표 쉬지 않고 30분까지", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag(LadderRecommendTestTags.intermediateOption(1)).performScrollTo().assertIsSelected()
+        composeRule.onNodeWithTag(LadderRecommendTestTags.intermediateOption(0)).performScrollTo().assertIsNotSelected()
+        composeRule.onNodeWithText("쉬지 않고 5분").performScrollTo().performClick()
+
+        assertEquals(five, picked)
     }
 }

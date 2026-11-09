@@ -59,6 +59,18 @@ class MeasurementCalculatorTest {
     }
 
     @Test
+    fun `US3 재측정 표본은 기대 측정값과 같다`() {
+        assertAll(
+            AssessmentFixtures.US3_REASSESS.map { sample ->
+                {
+                    val actual = compute(run(sample.spec))
+                    assertMatches(sample, actual)
+                }
+            },
+        )
+    }
+
+    @Test
     fun `같은 run을 두 번 계산하면 같은 결과다`() {
         AssessmentFixtures.US1.forEach { sample ->
             val run = run(sample.spec)

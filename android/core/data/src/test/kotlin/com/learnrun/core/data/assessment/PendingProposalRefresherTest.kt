@@ -12,11 +12,11 @@ import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Experience
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.UserProfile
+import com.learnrun.core.domain.model.stage.JourneyKind
+import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.LadderReservationStatus
-import com.learnrun.core.domain.stage.ReservationCheck
+import com.learnrun.core.domain.stage.DefaultJourneyRules
 import com.learnrun.core.fixtures.assessment.AssessmentFixtures
-import com.learnrun.core.fixtures.assessment.FakeLadderReplacementRule
-import com.learnrun.core.fixtures.assessment.FakeLadderRules
 import com.learnrun.core.fixtures.fake.FakeStageRuleEngine
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
@@ -26,7 +26,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,14 +33,14 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.time.Instant
 
-// T040: 선택 전 축·목표가 바뀌면 대기 제안을 취소하고 같은 측정값으로 새 제안을 만든다(quickstart 2-11)
+// T040·T094·T101: 답하기 전 축·고정값·목표 기록이 바뀌면 대기 제안을 취소하고 같은 측정값으로 새 제안을 만든다(quickstart 2-11, 002 FR-019).
+// 바뀌었는지는 같은 측정값을 지금 목표로 004 규칙에 다시 넣어 얻은 축·고정값·최종 목표로 판단한다.
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class PendingProposalRefresherTest {
     private val clock = FixedClock(Instant.parse("2026-10-20T03:00:00Z"), RunFixtures.SEOUL)
     private val ids = SeededIdGenerator(40)
-    private val rules = FakeLadderRules()
-    private val replacement = FakeLadderReplacementRule()
+    private val rules = DefaultJourneyRules()
     private lateinit var account: TestAccount
     private lateinit var stages: StageRepositoryImpl
     private lateinit var repository: AssessmentRepositoryImpl
@@ -53,9 +52,8 @@ class PendingProposalRefresherTest {
         val outbox = OutboxWriter(ids)
         val profiles = ProfileRepositoryImpl(account.databases, outbox, clock, ids)
         stages = StageRepositoryImpl(account.databases, outbox, clock, FakeStageRuleEngine(SeededIdGenerator(7)))
-        repository = AssessmentRepositoryImpl(account.databases, outbox, clock, ids, stages, profiles, rules)
-        refresher =
-            PendingProposalRefresher(account.databases, outbox, ids, profiles, rules, replacement, CoroutineScope(Dispatchers.Unconfined))
+        repository = AssessmentRepositoryImpl(account.databases, outbox, ids, stages, rules)
+        refresher = PendingProposalRefresher(account.databases, outbox, ids, profiles, rules, CoroutineScope(Dispatchers.Unconfined))
     }
 
     @After
@@ -64,8 +62,10 @@ class PendingProposalRefresherTest {
     private fun profile(
         axis: Axis,
         goal: Goal?,
-    ) = UserProfile.initial(account.userId).copy(experience = Experience.PAST, axis = axis, goal = goal, weeklyFrequency = 3)
+        weeklyFrequency: Int = 3,
+    ) = UserProfile.initial(account.userId).copy(experience = Experience.PAST, axis = axis, goal = goal, weeklyFrequency = weeklyFrequency)
 
+    // 프로필이 없으면 측정 시작 조건(시간 고정, 목표 없음 → 30분)으로 제안한다.
     private suspend fun savedProposal() =
         AssessmentFixtures.run(AssessmentFixtures.USER_12MIN.spec, 1, clock, account.userId).let { run ->
             account.db.runDao().upsertAggregate(run.toAggregate())
@@ -73,7 +73,7 @@ class PendingProposalRefresherTest {
         }
 
     @Test
-    fun `선택 전 축이 바뀌면 대기 제안을 취소하고 같은 측정값으로 새 축 제안을 만든다`() =
+    fun `답하기 전 축이 바뀌면 대기 제안을 취소하고 같은 측정값으로 새 고정값 제안을 만든다`() =
         runTest {
             val old = savedProposal()
             val distanceGoal = Goal(Axis.DISTANCE, distanceMeters = 3_000.0)
@@ -86,75 +86,110 @@ class PendingProposalRefresherTest {
             assertEquals(old.measurementId, renewed.measurementId)
             assertEquals(Axis.DISTANCE, renewed.axis)
             assertEquals(distanceGoal, renewed.goal)
-            // 1,800m × 0.8 = 1,440m
-            assertEquals(Goal(Axis.DISTANCE, distanceMeters = 1_440.0), renewed.recommendedFirstGoal)
+            assertEquals(JourneyKind.REDUCE, renewed.journeyKind)
         }
 
     @Test
-    fun `축·목표가 그대로면 제안을 그대로 둔다`() =
+    fun `축·고정값이 그대로면 제안을 그대로 둔다`() =
         runTest {
             val old = savedProposal()
 
-            val result = refresher.refresh(profile(Axis.DURATION, null))
-
-            assertEquals(DomainResult.Success(null), result)
+            // 목표 없는 시간 고정은 30분이라 30분을 직접 적어도 같은 제안이다.
+            assertEquals(DomainResult.Success(null), refresher.refresh(profile(Axis.DURATION, null)))
+            assertEquals(DomainResult.Success(null), refresher.refresh(profile(Axis.DURATION, Goal(Axis.DURATION, durationMs = 1_800_000))))
             assertEquals(listOf(old), stages.observeReservations().first())
         }
 
     @Test
-    fun `004가 Keep이라 판단하면 제안을 그대로 둔다`() =
+    fun `주간 빈도만 바뀌면 제안을 그대로 둔다`() =
         runTest {
             val old = savedProposal()
-            replacement.override = ReservationCheck.Keep
 
-            refresher.refresh(profile(Axis.DISTANCE, Goal(Axis.DISTANCE, distanceMeters = 3_000.0)))
-
+            assertEquals(DomainResult.Success(null), refresher.refresh(profile(Axis.DURATION, null, weeklyFrequency = 5)))
             assertEquals(listOf(old), stages.observeReservations().first())
         }
 
     @Test
-    fun `004 규칙이 없으면 판단하지 않는다`() =
+    fun `시간 고정 30분 제안은 체중 줄이기로 바뀌어도 그대로 둔다`() =
         runTest {
             val old = savedProposal()
-            val outbox = OutboxWriter(ids)
-            val without =
-                PendingProposalRefresher(
-                    account.databases,
-                    outbox,
-                    ids,
-                    ProfileRepositoryImpl(account.databases, outbox, clock, ids),
-                    rules,
-                    null,
-                    CoroutineScope(Dispatchers.Unconfined),
-                )
 
-            assertNull(without.refresh(profile(Axis.DISTANCE, Goal(Axis.DISTANCE, distanceMeters = 3_000.0))).getOrNull())
+            assertEquals(DomainResult.Success(null), refresher.refresh(profile(Axis.WEIGHT, Goal(Axis.WEIGHT, targetWeightKg = 63.0))))
             assertEquals(listOf(old), stages.observeReservations().first())
         }
 
     @Test
-    fun `목표 없는 시간 축 제안은 체중 줄이기로 바뀌어도 그대로 둔다`() =
-        runTest {
-            val old = savedProposal()
-            val weight = Goal(Axis.WEIGHT, targetWeightKg = 63.0)
-
-            assertEquals(DomainResult.Success(null), refresher.refresh(profile(Axis.WEIGHT, weight)))
-            assertEquals(listOf(old), stages.observeReservations().first())
-        }
-
-    @Test
-    fun `목표 시간이 있던 제안은 체중 줄이기로 바뀌면 목표 없는 시간 축 제안으로 바꾼다`() =
+    fun `고정 시간이 바뀐 제안은 체중 줄이기로 바뀌면 다시 30분 제안으로 바꾼다`() =
         runTest {
             savedProposal()
-            val withGoal = refresher.refresh(profile(Axis.DURATION, Goal(Axis.DURATION, durationMs = 1_800_000))).getOrNull()!!
+            val longer = refresher.refresh(profile(Axis.DURATION, Goal(Axis.DURATION, durationMs = 2_400_000))).getOrNull()!!
 
             val renewed = refresher.refresh(profile(Axis.WEIGHT, Goal(Axis.WEIGHT, targetWeightKg = 63.0))).getOrNull()!!
 
             val byId = stages.observeReservations().first().associateBy { it.id }
-            assertEquals(LadderReservationStatus.CANCELLED, byId.getValue(withGoal.id).status)
+            assertEquals(Goal(Axis.DURATION, durationMs = 2_400_000), longer.goal)
+            assertEquals(LadderReservationStatus.CANCELLED, byId.getValue(longer.id).status)
             assertEquals(LadderReservationStatus.AWAITING_SELECTION, byId.getValue(renewed.id).status)
-            assertEquals(withGoal.measurementId, renewed.measurementId)
-            assertEquals(Axis.DURATION, renewed.axis)
-            assertNull(renewed.goal)
+            assertEquals(longer.measurementId, renewed.measurementId)
+            assertEquals(Goal(Axis.DURATION, durationMs = 1_800_000), renewed.goal)
         }
+
+    @Test
+    fun `바뀐 목표로 여정을 풀 수 없으면 오래된 제안을 닫는다`() =
+        runTest {
+            val old = savedProposal()
+
+            // 002 T170 전에는 거리 고정에 거리 값이 없으면 004가 여정을 풀지 못한다.
+            assertEquals(DomainResult.Success(null), refresher.refresh(profile(Axis.DISTANCE, null)))
+            assertEquals(
+                LadderReservationStatus.CANCELLED,
+                stages
+                    .observeReservations()
+                    .first()
+                    .single { it.id == old.id }
+                    .status,
+            )
+        }
+
+    @Test
+    fun `측정 run이 없으면 축이 같을 때는 판단하지 않고 제안을 그대로 둔다`() =
+        runTest {
+            val old = savedProposal()
+            deleteRunOf(old)
+
+            assertEquals(
+                DomainResult.Success(null),
+                refresher.refresh(profile(Axis.DURATION, Goal(Axis.DURATION, durationMs = 40 * 60_000L))),
+            )
+            assertEquals(listOf(old), stages.observeReservations().first())
+        }
+
+    @Test
+    fun `측정 run이 없어도 축이 바뀌었으면 첫 측정 제안을 닫는다`() =
+        runTest {
+            val old = savedProposal()
+            deleteRunOf(old)
+
+            assertEquals(
+                DomainResult.Success(null),
+                refresher.refresh(profile(Axis.DISTANCE, Goal(Axis.DISTANCE, distanceMeters = 3_000.0))),
+            )
+            assertEquals(
+                LadderReservationStatus.CANCELLED,
+                stages
+                    .observeReservations()
+                    .first()
+                    .single { it.id == old.id }
+                    .status,
+            )
+        }
+
+    private suspend fun deleteRunOf(reservation: LadderReservation) {
+        account.db.runDao().deleteRun(
+            account.db
+                .stageDao()
+                .getMeasurement(reservation.measurementId.toString())!!
+                .runId,
+        )
+    }
 }

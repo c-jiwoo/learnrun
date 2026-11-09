@@ -16,9 +16,8 @@ object AssessmentPhrases : PhraseSource {
     const val GOAL_REACHED = "assessment.goal_reached"
     const val SAFETY_LIMIT = "assessment.safety_limit"
     const val STOPPED = "assessment.stopped"
-    const val REASON_SUSTAINED = "assessment.reason.sustained"
-    const val REASON_RECORD = "assessment.reason.record"
-    const val REASON_EASED = "assessment.reason.eased"
+    const val REASON_MEASURED = "assessment.reason.measured"
+    const val REASON_HOLD = "assessment.reason.hold"
 
     val VOICE: Map<String, String> =
         linkedMapOf(
@@ -30,12 +29,12 @@ object AssessmentPhrases : PhraseSource {
             STOPPED to "멈춰서 측정을 마쳐요",
         )
 
-    // 1단계 추천 이유(FR-013). 예: "20분을 쉬지 않고 달렸으니 16분부터 시작해요"
+    // 첫 여정 1단계 이유(FR-013, research R8). 예: "4km를 26분에 달렸으니 10km 75분 59초부터 시작해요",
+    // 버티기는 "9분을 쉬지 않고 달렸으니 8분부터 늘려 가요"
     val SCREEN: Map<String, String> =
         linkedMapOf(
-            REASON_SUSTAINED to "{measured}{을/를} 쉬지 않고 달렸으니 {goal}부터 시작해요",
-            REASON_RECORD to "편한 페이스로 {distance}{을/를} 달리면 {expected}쯤 걸려서 {goal}부터 시작해요",
-            REASON_EASED to "힘들었다고 해서 한 칸 쉽게 잡았어요",
+            REASON_MEASURED to "{distance}{을/를} {duration}에 달렸으니 {goal}부터 시작해요",
+            REASON_HOLD to "{measured}{을/를} 쉬지 않고 달렸으니 {goal}부터 늘려 가요",
         )
 
     fun text(phraseKey: String): String = VOICE[phraseKey] ?: SCREEN.getValue(phraseKey)

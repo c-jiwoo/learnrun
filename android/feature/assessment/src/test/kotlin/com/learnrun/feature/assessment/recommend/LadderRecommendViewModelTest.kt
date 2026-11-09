@@ -1,6 +1,7 @@
 package com.learnrun.feature.assessment.recommend
 
 import com.learnrun.core.domain.assessment.LadderProposal
+import com.learnrun.core.domain.assessment.model.LadderRecommendation
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Axis
@@ -8,7 +9,7 @@ import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.stage.AssessmentConfiguration
-import com.learnrun.core.domain.model.stage.LadderChoice
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.MeasurementEndReason
@@ -29,11 +30,13 @@ import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.util.UUID
 
-// T042: 제안 화면 ViewModel. 대기 제안만 고를 수 있고 고르면 끝난다(US2 AS4·AS5).
+// T042·T096·T123: 첫 여정 화면 ViewModel. 대기 제안만 "시작"할 수 있고, 중간 목표는 가장 어려운 값을 기본으로 골라 둔다(US2 AS2·AS10).
 @OptIn(ExperimentalCoroutinesApi::class)
 class LadderRecommendViewModelTest {
     private val repository = FakeAssessmentRepository()
     private val reservationId = id(1)
+    private val options =
+        listOf(Goal(Axis.DURATION, durationMs = 300_000), Goal(Axis.DURATION, durationMs = 600_000))
 
     @BeforeEach
     fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -42,35 +45,50 @@ class LadderRecommendViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     @Test
-    fun `대기 제안은 1단계 목표·이유·페이스와 조금 쉽게 목표를 보여 준다`() {
+    fun `대기 제안은 여정 종류·1단계 목표·이유·페이스를 보여 준다`() {
         repository.proposals.value = mapOf(reservationId to proposal())
         val vm = LadderRecommendViewModel(repository, reservationId)
 
         val state = vm.state.value as LadderRecommendUiState.Ready
-        assertEquals(Goal(Axis.DURATION, durationMs = 960_000), state.firstGoal)
-        assertEquals(Goal(Axis.DURATION, durationMs = 840_000), state.easierGoal)
-        assertEquals(PaceRange(405.0, 435.0), state.pace)
+        assertEquals(JourneyKind.HOLD, state.kind)
+        assertEquals(Goal(Axis.DURATION, durationMs = 162_000), state.firstGoal)
+        assertEquals(PaceRange(385.0, 415.0), state.pace)
         assertEquals(false, state.reassessment)
     }
 
     @Test
-    fun `고르면 저장소에 선택을 넘기고 끝난다`() {
-        repository.proposals.value = mapOf(reservationId to proposal())
+    fun `중간 목표 후보가 있으면 가장 어려운 값을 기본으로 고르고 시작할 때 넘긴다`() {
+        repository.proposals.value = mapOf(reservationId to proposal(options))
         val vm = LadderRecommendViewModel(repository, reservationId)
 
-        vm.onChoose(LadderChoice.EASIER)
+        assertEquals(options, (vm.state.value as LadderRecommendUiState.Ready).intermediateOptions)
+        assertEquals(options.last(), (vm.state.value as LadderRecommendUiState.Ready).selectedIntermediate)
+        vm.onSelectIntermediate(options.first())
+        vm.onStart()
 
-        assertEquals(listOf(reservationId to LadderChoice.EASIER), repository.chosen)
+        assertEquals(listOf(reservationId to options.first()), repository.started)
         assertTrue(vm.done.value)
     }
 
     @Test
-    fun `저장하지 못하면 다시 고를 수 있게 둔다`() {
+    fun `중간 목표 후보가 없으면 고를 값 없이 시작한다`() {
         repository.proposals.value = mapOf(reservationId to proposal())
-        repository.chooseResult = DomainResult.Failure(DomainError.Unavailable())
         val vm = LadderRecommendViewModel(repository, reservationId)
 
-        vm.onChoose(LadderChoice.DEFAULT)
+        assertEquals(emptyList<Goal>(), (vm.state.value as LadderRecommendUiState.Ready).intermediateOptions)
+        vm.onSelectIntermediate(options.first())
+        vm.onStart()
+
+        assertEquals(listOf(reservationId to null), repository.started)
+    }
+
+    @Test
+    fun `저장하지 못하면 다시 시작할 수 있게 둔다`() {
+        repository.proposals.value = mapOf(reservationId to proposal())
+        repository.startResult = DomainResult.Failure(DomainError.Unavailable())
+        val vm = LadderRecommendViewModel(repository, reservationId)
+
+        vm.onStart()
 
         val state = vm.state.value as LadderRecommendUiState.Ready
         assertTrue(state.failed)
@@ -79,7 +97,7 @@ class LadderRecommendViewModelTest {
     }
 
     @Test
-    fun `이미 고르거나 취소된 제안은 고를 수 없다`() {
+    fun `이미 시작하거나 취소된 제안은 시작할 수 없다`() {
         repository.proposals.value =
             mapOf(
                 reservationId to proposal().let { it.copy(reservation = it.reservation.copy(status = LadderReservationStatus.CANCELLED)) },
@@ -90,7 +108,7 @@ class LadderRecommendViewModelTest {
         assertEquals(LadderRecommendUiState.Unavailable, vm.state.value)
     }
 
-    private fun proposal(): LadderProposal {
+    private fun proposal(intermediateOptions: List<Goal> = emptyList()): LadderProposal {
         val measurement =
             MeasurementResult(
                 id = id(2),
@@ -117,9 +135,9 @@ class LadderRecommendViewModelTest {
                 measurementId = measurement.id,
                 axis = Axis.DURATION,
                 goal = null,
-                recommendedFirstGoal = Goal(Axis.DURATION, durationMs = 960_000),
-                reason = "20분을 쉬지 않고 달렸으니 16분부터 시작해요",
-                recommendedPace = PaceRange(405.0, 435.0),
+                recommendedFirstGoal = Goal(Axis.DURATION, durationMs = 162_000),
+                reason = "3분을 쉬지 않고 달렸으니 2분 42초부터 늘려 가요",
+                recommendedPace = PaceRange(385.0, 415.0),
                 choice = null,
                 selectedFirstGoal = null,
                 selectedAt = null,
@@ -129,8 +147,20 @@ class LadderRecommendViewModelTest {
                 startStageNumber = null,
                 appliedAt = null,
                 appliedWeek = null,
+                journeyKind = JourneyKind.HOLD,
             )
-        return LadderProposal(reservation, measurement, Goal(Axis.DURATION, durationMs = 840_000), currentStage = null)
+        val recommendation =
+            LadderRecommendation(
+                kind = JourneyKind.HOLD,
+                fixedValue = Goal(Axis.DURATION, durationMs = 1_800_000),
+                finalTarget = null,
+                firstGoal = reservation.recommendedFirstGoal,
+                reason = reservation.reason,
+                pace = reservation.recommendedPace,
+                intermediateOptions = intermediateOptions,
+                defaultIntermediate = intermediateOptions.lastOrNull(),
+            )
+        return LadderProposal(reservation, measurement, recommendation, currentStage = null)
     }
 
     private fun id(n: Int) = Id(UUID.fromString("dddddddd-dddd-4ddd-8ddd-%012d".format(n)))

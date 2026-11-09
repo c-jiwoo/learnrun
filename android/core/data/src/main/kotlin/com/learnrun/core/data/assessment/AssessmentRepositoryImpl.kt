@@ -16,10 +16,10 @@ import com.learnrun.core.domain.assessment.LadderProposal
 import com.learnrun.core.domain.assessment.LadderRecommender
 import com.learnrun.core.domain.assessment.MeasurementCalculator
 import com.learnrun.core.domain.assessment.PendingAssessment
+import com.learnrun.core.domain.assessment.ReassessmentEvaluator
 import com.learnrun.core.domain.assessment.ReservationPolicy
-import com.learnrun.core.domain.assessment.model.InvalidReason
 import com.learnrun.core.domain.assessment.model.MeasurementComputation
-import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.assessment.model.ReassessmentOutcome
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.IdGenerator
@@ -33,43 +33,47 @@ import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.model.stage.ContinuousSegment
 import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.MeasurementResult
 import com.learnrun.core.domain.model.stage.MeasurementType
-import com.learnrun.core.domain.model.stage.ReservationBoundary
-import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.StageRepository
-import com.learnrun.core.domain.stage.LadderReplacementRule
-import com.learnrun.core.domain.stage.LadderRules
+import com.learnrun.core.domain.stage.DefaultReassessmentLevelRule
+import com.learnrun.core.domain.stage.JourneyGoalUnreachableException
+import com.learnrun.core.domain.stage.JourneyRules
+import com.learnrun.core.domain.stage.JourneyValidationException
 import com.learnrun.core.domain.stage.ProfileStageTarget
-import com.learnrun.core.domain.stage.ReservationCheck
+import com.learnrun.core.domain.stage.ReassessmentJourneyRepository
+import com.learnrun.core.domain.stage.ReassessmentLevelRule
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 
 /**
- * 003 측정 결과·사다리 추천 저장(data-model 2·3·4절). 001 Room 표와 outbox를 그대로 쓴다.
+ * 003 측정 결과·첫 여정 추천 저장(data-model 2·3·4절). 001 Room 표와 outbox를 그대로 쓴다.
  *
  * - 측정 결과와 새 제안·이전 제안 취소는 한 Room 트랜잭션·한 foundation 변경으로 저장한다. 001 [StageRepository]에는 예약을 만드는 port가 없어
  *   같은 모듈의 StageDao·[OutboxWriter]로 직접 쓴다.
- * - 첫 측정 선택은 001 [StageRepository.selectLadder]가 APPLIED와 첫 StageState를 한 트랜잭션에서 만든다.
- * - 사다리 증가분·범위는 004 [ladderRules]에서 읽는다. 004 구현 전에는 없을 수 있고, 그때 추천이 필요한 저장은 Unavailable이다.
- * - 선택은 현재 프로필·축과 004 [replacementRule]로 목표를 재검사한 뒤에만 허용한다. 규칙 누락은 Unavailable, 프로필·축 누락은 필수 값 오류다.
+ * - 첫 여정 계산은 004 [journeyRules]가 한다. 003은 이유 한 줄만 붙여 추천 기록으로 남긴다.
+ * - 첫 측정 "시작"은 001 [StageRepository.selectLadder]가 APPLIED·여정·첫 StageState를 한 트랜잭션에서 만든다.
+ *   그 전에 추천 기록이 지금 적용 중인 축·고정값·목표 기록과 맞는지 다시 보고, 다르면 오래된 제안으로 거절한다.
+ * - 재측정은 004 [levelRule]로 지금 여정 수준을 받는다. 1단계 이상이면 측정 결과만 남기고, 1단계보다 낮으면 새 여정 제안을 같이 남긴다.
+ *   "새 여정 시작"은 004 [reassessmentJourneys]가 APPLIED·지금 여정 종료·새 여정·StageState를 한 트랜잭션에서 만든다.
  */
 class AssessmentRepositoryImpl(
     private val databases: UserDatabaseProvider,
     private val outbox: OutboxWriter,
-    private val clock: Clock,
     private val ids: IdGenerator,
     private val stages: StageRepository,
-    private val profiles: ProfileRepository,
-    private val ladderRules: LadderRules?,
-    private val replacementRule: LadderReplacementRule? = null,
+    private val journeyRules: JourneyRules,
+    private val reassessmentJourneys: ReassessmentJourneyRepository? = null,
+    private val levelRule: ReassessmentLevelRule = DefaultReassessmentLevelRule(),
 ) : AssessmentRepository {
     // 결과 없는 종료 측정 run을 찾을 때 볼 최근 측정 run 수.
     private val pendingScanLimit = 20
@@ -107,7 +111,7 @@ class AssessmentRepositoryImpl(
             loadRun(db, userId, runId).map { run ->
                 val saved = db.stageDao().getMeasurementByRun(runId.toString())?.toDomain()
                 if (saved != null) {
-                    AssessmentOutcome(runId, saved.type, saved.toComputation(), saved)
+                    AssessmentOutcome(runId, saved.type, saved.storedComputation(), saved)
                 } else {
                     val type = typeNow(db, userId)
                     AssessmentOutcome(runId, type, compute(run, type), null)
@@ -139,42 +143,68 @@ class AssessmentRepositoryImpl(
     override suspend fun saveValid(
         runId: RunId,
         perceivedExertion: Int,
-    ): DomainResult<LadderReservation> {
-        val rules = ladderRules ?: return DomainResult.Failure(DomainError.Unavailable())
+    ): DomainResult<LadderReservation?> {
         if (perceivedExertion !in AssessmentRules.EXERTION_SCALE) {
             return validationFailure(ValidationCodes.OUT_OF_RANGE, "perceivedExertion")
         }
-        return databases.write { db, userId ->
-            db.transact {
-                loadRun(db, userId, runId).flatMap { run ->
-                    if (run.start.axis == Axis.WEIGHT) return@transact validationFailure(ValidationCodes.NOT_ALLOWED, "axis")
-                    val reservations = db.stageDao().listReservations(userId.toString()).map { it.toDomain() }
-                    db.stageDao().getMeasurementByRun(runId.toString())?.toDomain()?.let { saved ->
-                        // 두 번 누른 저장은 처음 만든 제안을 돌려준다.
-                        val proposal = reservations.lastOrNull { it.measurementId == saved.id }
-                        return@transact if (proposal != null) DomainResult.Success(proposal) else alreadySaved()
-                    }
-                    val type = typeNow(db, userId)
-                    val plan = AssessmentPlanFactory.fromRun(run, type)
-                    val computation = MeasurementCalculator.compute(run, plan)
-                    if (!computation.valid) return@transact validationFailure(ValidationCodes.NOT_ALLOWED, "valid")
-                    // 측정값은 시작 당시 조건으로 계산하되, 선택할 사다리는 지금 적용 중인 목표로 제안한다.
-                    // 체중 줄이기 프로필은 ProfileStageTarget대로 목표 없는 이어 달리는 시간 사다리를 제안한다.
-                    val profile = db.userProfileDao().get(userId.toString())?.toDomain()
-                    val stageTarget = profile?.let { ProfileStageTarget.of(it) }
-                    val axis = stageTarget?.axis ?: plan.axis
-                    val goal = if (profile != null && stageTarget != null) AssessmentPlanFactory.goalOf(profile) else plan.goal
-                    val target = if (stageTarget != null) stageTarget.targetDistanceMeters else plan.targetDistanceMeters
-                    val writer = ProposalWriter(outbox, ids, rules)
-                    measurement(run, userId, type, computation, perceivedExertion, invalidReason = null).validate().flatMap { measurement ->
-                        writer.create(userId, measurement, axis, goal, target).validate().map { proposal ->
-                            writer.save(db, userId, measurement.id, ReservationPolicy.onNewProposal(reservations, proposal), measurement)
-                            proposal
+        // 004가 첫 여정을 풀지 못해도 측정 결과는 남긴다. 남기지 않으면 앱을 열 때마다 같은 결과 화면으로 돌아온다.
+        var journeyUnavailable = false
+        val result =
+            databases.write { db, userId ->
+                db.transact {
+                    loadRun(db, userId, runId).flatMap { run ->
+                        if (run.start.axis == Axis.WEIGHT) return@transact validationFailure(ValidationCodes.NOT_ALLOWED, "axis")
+                        val reservations = db.stageDao().listReservations(userId.toString()).map { it.toDomain() }
+                        db.stageDao().getMeasurementByRun(runId.toString())?.toDomain()?.let { saved ->
+                            // 두 번 누른 저장은 처음 만든 제안을 돌려준다. 제안 없이 저장한 재측정은 null이다.
+                            val proposal = reservations.lastOrNull { it.measurementId == saved.id }
+                            return@transact when {
+                                proposal != null -> DomainResult.Success(proposal)
+                                saved.valid && saved.type == MeasurementType.REASSESSMENT -> DomainResult.Success(null)
+                                saved.valid -> DomainResult.Failure(JOURNEY_UNAVAILABLE)
+                                else -> alreadySaved()
+                            }
+                        }
+                        val type = typeNow(db, userId)
+                        val plan = AssessmentPlanFactory.fromRun(run, type)
+                        val computation = MeasurementCalculator.compute(run, plan)
+                        if (!computation.valid) return@transact validationFailure(ValidationCodes.NOT_ALLOWED, "valid")
+                        val draft = measurement(run, userId, type, computation, perceivedExertion, invalidReason = null)
+                        draft.validate().flatMap { measurement ->
+                            if (type == MeasurementType.REASSESSMENT) {
+                                return@flatMap saveReassessment(db, userId, reservations, measurement, computation) {
+                                    journeyUnavailable = true
+                                }
+                            }
+                            // 측정값은 시작 당시 조건으로 계산하되, 첫 여정은 지금 적용 중인 목표로 제안한다.
+                            val target = currentTarget(db, userId) ?: ProfileStageTarget.of(plan.axis, plan.goal, plan.targetDistanceMeters)
+                            val writer = ProposalWriter(outbox, ids, journeyRules)
+                            when (val created = writer.create(userId, measurement, computation, target)) {
+                                is DomainResult.Success -> {
+                                    val proposal = created.value
+                                    writer.save(
+                                        db,
+                                        userId,
+                                        measurement.id,
+                                        ReservationPolicy.onNewProposal(reservations, proposal),
+                                        measurement,
+                                    )
+                                    DomainResult.Success(proposal)
+                                }
+
+                                is DomainResult.Failure -> {
+                                    if (created.error != JOURNEY_UNAVAILABLE) return@flatMap created
+                                    db.stageDao().upsertMeasurements(listOf(measurement.toEntity()))
+                                    outbox.foundation(db, userId, measurement.id, measurements = listOf(measurement))
+                                    journeyUnavailable = true
+                                    DomainResult.Success(null)
+                                }
+                            }
                         }
                     }
                 }
             }
-        }
+        return if (journeyUnavailable) DomainResult.Failure(JOURNEY_UNAVAILABLE) else result
     }
 
     override fun observeProposal(reservationId: Id): Flow<LadderProposal?> =
@@ -191,85 +221,124 @@ class AssessmentRepositoryImpl(
                     LadderProposal(
                         reservation = reservation,
                         measurement = measurement,
-                        easierGoal = easierGoal(reservation) ?: reservation.recommendedFirstGoal,
-                        currentStage = stage?.toDomain()?.takeIf { reservation.boundary == ReservationBoundary.NEXT_STAGE_RUN },
+                        recommendation = reservation.toRecommendation(journeyRules),
+                        currentStage = stage?.toDomain()?.takeIf { measurement.type == MeasurementType.REASSESSMENT },
                     )
                 }
             }.distinctUntilChanged()
 
-    override suspend fun choose(
+    override suspend fun start(
         reservationId: Id,
-        choice: LadderChoice,
+        journeyGoal: Goal?,
     ): DomainResult<Unit> {
-        // 재측정은 예약 행만 바꿔 여기서 저장하고, 첫 측정은 001 selectLadder로 넘긴다.
-        return databases.write { db, userId ->
-            db.transact {
-                val reservations = db.stageDao().listReservations(userId.toString()).map { it.toDomain() }
-                val reservation =
-                    reservations.firstOrNull { it.id == reservationId }
-                        ?: return@transact DomainResult.Failure(DomainError.Conflict(ReservationPolicy.RESERVATION_NOT_FOUND))
-                val stage = db.stageDao().getStage(userId.toString())?.toDomain()
-                // 검사에 필요한 값이 없으면 선택을 허용하지 않는다. 예약 값으로 대체하면 오래된 목표를 승인할 수 있다.
-                val rule = replacementRule ?: return@transact DomainResult.Failure(DomainError.Unavailable())
-                val profile =
-                    db.userProfileDao().get(userId.toString())?.toDomain()
-                        ?: return@transact validationFailure(ValidationCodes.REQUIRED, "profile")
-                val stageTarget = ProfileStageTarget.of(profile) ?: return@transact validationFailure(ValidationCodes.REQUIRED, "axis")
-                val check =
-                    rule.checkReservation(
-                        reservation,
-                        stageTarget.axis,
-                        AssessmentPlanFactory.goalOf(profile),
-                        stageTarget.targetDistanceMeters,
-                    )
-                if (check == ReservationCheck.Cancel) {
-                    return@transact DomainResult.Failure(DomainError.Conflict(ASSESSMENT_PROPOSAL_STALE))
-                }
-                selectedGoal(reservation, choice, stage?.maintenanceGoal).flatMap { goal ->
-                    ReservationPolicy
-                        .onNewSelection(reservations, ReservationPolicy.Selection(reservationId, choice, goal, clock.now()))
-                        .flatMap { rows ->
-                            if (reservation.boundary == ReservationBoundary.INITIAL_SELECTION) {
-                                // 목표 재검사와 첫 사다리 생성을 같은 Room 트랜잭션에 묶는다.
-                                stages.selectLadder(reservationId, choice).map { }
-                            } else {
-                                if (rows.isNotEmpty()) saveFoundationRows(db, outbox, userId, reservationId, rows)
-                                DomainResult.Success(Unit)
-                            }
-                        }
-                }
+        // 재측정 새 여정은 004가 자기 트랜잭션에서 수준을 다시 판단하고 만든다. 첫 측정 트랜잭션 안에서 부르지 않는다.
+        val reassessment =
+            when (val found = databases.write { db, userId -> DomainResult.Success(reassessmentStart(db, userId, reservationId)) }) {
+                is DomainResult.Failure -> return found
+                is DomainResult.Success -> found.value
             }
-        }
+        if (reassessment != null) return startReassessment(reservationId, journeyGoal, reassessment)
+        return startFirst(reservationId, journeyGoal)
     }
 
-    override suspend fun repropose(cancelledReservationId: Id): DomainResult<LadderReservation> {
-        val rules = ladderRules ?: return DomainResult.Failure(DomainError.Unavailable())
-        val profile = profiles.observe().first()
-        val writer = ProposalWriter(outbox, ids, rules)
-        return databases.write { db, userId ->
+    private suspend fun startFirst(
+        reservationId: Id,
+        journeyGoal: Goal?,
+    ): DomainResult<Unit> =
+        databases.write { db, userId ->
             db.transact {
                 val reservations = db.stageDao().listReservations(userId.toString()).map { it.toDomain() }
-                val cancelled =
-                    reservations.firstOrNull { it.id == cancelledReservationId }
-                        ?: return@transact DomainResult.Failure(DomainError.Conflict(ReservationPolicy.RESERVATION_NOT_FOUND))
-                if (cancelled.status != LadderReservationStatus.CANCELLED) {
-                    return@transact validationFailure(ValidationCodes.INVALID_TRANSITION, "status")
-                }
-                val measurement =
-                    db.stageDao().getMeasurement(cancelled.measurementId.toString())?.toDomain()
-                        ?: return@transact DomainResult.Failure(DomainError.Conflict(MEASUREMENT_NOT_FOUND))
-                // 지금 적용 중인 축·목표로 다시 계산한다. 프로필에 축이 없으면 취소된 제안의 값을 그대로 쓴다.
-                val stageTarget = ProfileStageTarget.of(profile)
-                val axis = stageTarget?.axis ?: cancelled.axis
-                val goal = if (stageTarget != null) AssessmentPlanFactory.goalOf(profile) else cancelled.goal
-                val target = if (stageTarget != null) stageTarget.targetDistanceMeters else cancelled.goal?.distanceMeters
-                writer.create(userId, measurement, axis, goal, target).validate().map { proposal ->
-                    writer.save(db, userId, proposal.id, ReservationPolicy.onNewProposal(reservations, proposal))
-                    proposal
+                ReservationPolicy.onStart(reservations, reservationId).flatMap { reservation ->
+                    val measurement =
+                        db.stageDao().getMeasurement(reservation.measurementId.toString())?.toDomain()
+                            ?: return@flatMap DomainResult.Failure(DomainError.Conflict(MEASUREMENT_NOT_FOUND))
+                    // 검사에 필요한 값이 없으면 시작하지 않는다. 추천 기록 값으로 대신하면 오래된 목표를 승인할 수 있다.
+                    val target = currentTarget(db, userId) ?: return@flatMap validationFailure(ValidationCodes.REQUIRED, "axis")
+                    // 측정 run이 없으면 가장 긴 연속 달리기를 다시 구할 수 없어 재계산 값이 달라진다. 그때는 추천 기록을 그대로 쓴다.
+                    val computation =
+                        computationOf(db, userId, measurement)
+                            ?: return@flatMap if (target.axis != reservation.axis) {
+                                // run이 없어 여정을 다시 풀 수 없어도 축이 바뀌었으면 오래된 제안이다.
+                                DomainResult.Failure(DomainError.Conflict(ASSESSMENT_PROPOSAL_STALE))
+                            } else if (journeyGoal != null &&
+                                journeyGoal !in reservation.toRecommendation(journeyRules)?.intermediateOptions.orEmpty()
+                            ) {
+                                validationFailure(ValidationCodes.NOT_ALLOWED, "journeyGoal")
+                            } else {
+                                startAsRecorded(reservation, journeyGoal, longest = null)
+                            }
+                    ProposalWriter(outbox, ids, journeyRules).recommend(measurement, computation, target).flatMap { current ->
+                        when {
+                            current.fixedValue.axis != reservation.axis || current.storedGoal() != reservation.goal -> {
+                                DomainResult.Failure(DomainError.Conflict(ASSESSMENT_PROPOSAL_STALE))
+                            }
+
+                            // 중간 목표는 이 여정의 후보에서만 고른다. 후보가 없는 여정에는 넘기지 않는다(FR-024).
+                            journeyGoal != null && journeyGoal !in current.intermediateOptions -> {
+                                validationFailure(ValidationCodes.NOT_ALLOWED, "journeyGoal")
+                            }
+
+                            // 목표 재검사와 첫 여정 생성을 같은 Room 트랜잭션에 묶는다.
+                            else -> {
+                                startAsRecorded(reservation, journeyGoal, LadderRecommender.longestContinuous(computation))
+                            }
+                        }
+                    }
                 }
             }
         }
-    }
+
+    override suspend fun dismiss(reservationId: Id): DomainResult<Unit> =
+        databases.write { db, userId ->
+            db.transact {
+                val reservations = db.stageDao().listReservations(userId.toString()).map { it.toDomain() }
+                // "지금 여정 계속"은 재측정 제안에만 있다. 첫 측정 제안을 닫으면 스테이지 없이 시작할 길이 없어진다.
+                val target = reservations.firstOrNull { it.id == reservationId }
+                val type =
+                    target?.let {
+                        db
+                            .stageDao()
+                            .getMeasurement(it.measurementId.toString())
+                            ?.toDomain()
+                            ?.type
+                    }
+                if (target != null && type != MeasurementType.REASSESSMENT) {
+                    return@transact validationFailure(ValidationCodes.NOT_ALLOWED, "measurement.type")
+                }
+                ReservationPolicy.onCancel(reservations, reservationId).map { cancelled ->
+                    saveFoundationRows(db, outbox, userId, cancelled.id, listOf(cancelled))
+                }
+            }
+        }
+
+    /**
+     * 재측정 결과. 새 여정 제안을 남겼으면 그 제안, 아니면 지금 여정으로 004 수준을 다시 받은 [ReassessmentOutcome.Level]이다.
+     * 첫 측정·무효 측정이거나 아직 저장 전, 수준을 낼 여정이 없으면 null이다.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun observeReassessmentOutcome(runId: RunId): Flow<ReassessmentOutcome?> =
+        databases
+            .observeAccount(flowOf(null)) { db, userId ->
+                combine(
+                    db.stageDao().observeMeasurements(userId.toString()),
+                    db.stageDao().observeReservations(userId.toString()),
+                    db.stageDao().observeStage(userId.toString()),
+                ) { measurements, reservations, _ -> measurements to reservations }
+                    .mapLatest { (measurements, reservations) ->
+                        val measurement =
+                            measurements
+                                .firstOrNull { it.runId == runId.toString() }
+                                ?.toDomain()
+                                ?.takeIf { it.valid && it.type == MeasurementType.REASSESSMENT }
+                                ?: return@mapLatest null
+                        val proposal = reservations.map { it.toDomain() }.lastOrNull { it.measurementId == measurement.id }
+                        if (proposal != null) {
+                            return@mapLatest proposal.toRecommendation(journeyRules)?.let { ReassessmentOutcome.ProposeNewJourney(it) }
+                        }
+                        val computation = computationOf(db, userId, measurement) ?: measurement.storedComputation()
+                        reassessmentOutcome(db, userId, measurement, computation) as? ReassessmentOutcome.Level
+                    }
+            }.distinctUntilChanged()
 
     override fun observeHistory(): Flow<List<MeasurementResult>> =
         databases
@@ -334,51 +403,154 @@ class AssessmentRepositoryImpl(
         )
     }
 
-    // DEFAULT는 추천 목표, EASIER는 한 칸 더 쉬운 목표, KEEP은 지금 스테이지 목표다(data-model 3절). KEEP은 재측정에서만 고른다.
-    private fun selectedGoal(
+    // 지금 적용 중인 스테이지 축·목표. 체중 줄이기는 ProfileStageTarget대로 목표 없는 이어 달리는 시간이다.
+    private suspend fun currentTarget(
+        db: LearnRunDatabase,
+        userId: Id,
+    ): ProfileStageTarget? =
+        db
+            .userProfileDao()
+            .get(userId.toString())
+            ?.toDomain()
+            ?.let { ProfileStageTarget.of(it) }
+
+    // 측정 run으로 다시 계산해 처음 달려요의 가장 긴 연속 달리기까지 얻는다. run이 없으면 null이다.
+    private suspend fun computationOf(
+        db: LearnRunDatabase,
+        userId: Id,
+        measurement: MeasurementResult,
+    ): MeasurementComputation? =
+        when (val run = loadRun(db, userId, measurement.runId)) {
+            is DomainResult.Success -> compute(run.value, measurement.type)
+            is DomainResult.Failure -> null
+        }
+
+    // 재측정 유효 결과 저장. 1단계 이상이면 측정 결과만, 1단계보다 낮으면 새 여정 제안까지 한 foundation 변경으로 남긴다(FR-019).
+    // 004 규칙이 지금 여정과 측정값을 받지 못하면 측정 결과만 남기고 [onUnavailable]을 불러 첫 측정과 같이 "다시 재기"를 안내한다.
+    private suspend fun saveReassessment(
+        db: LearnRunDatabase,
+        userId: Id,
+        reservations: List<LadderReservation>,
+        measurement: MeasurementResult,
+        computation: MeasurementComputation,
+        onUnavailable: () -> Unit,
+    ): DomainResult<LadderReservation?> {
+        val judged = judgeReassessment(db, userId, measurement, computation)
+        if (judged is Judged.RuleFailed) onUnavailable()
+        val recommendation = ((judged as? Judged.Outcome)?.value as? ReassessmentOutcome.ProposeNewJourney)?.recommendation
+        if (recommendation == null) {
+            db.stageDao().upsertMeasurements(listOf(measurement.toEntity()))
+            outbox.foundation(db, userId, measurement.id, measurements = listOf(measurement))
+            return DomainResult.Success(null)
+        }
+        val writer = ProposalWriter(outbox, ids, journeyRules)
+        val proposal = writer.reservation(userId, measurement, recommendation)
+        writer.save(db, userId, measurement.id, ReservationPolicy.onNewProposal(reservations, proposal), measurement)
+        return DomainResult.Success(proposal)
+    }
+
+    /** 재측정 판단 결과. 여정이 없는 것(스테이지 1.x 사다리 등)과 004 규칙이 입력을 받지 못한 것을 나눈다. */
+    private sealed interface Judged {
+        data class Outcome(
+            val value: ReassessmentOutcome,
+        ) : Judged
+
+        data object NoJourney : Judged
+
+        data object RuleFailed : Judged
+    }
+
+    // 지금 스테이지와 여정으로 004 수준 규칙을 돌린다.
+    private suspend fun judgeReassessment(
+        db: LearnRunDatabase,
+        userId: Id,
+        measurement: MeasurementResult,
+        computation: MeasurementComputation,
+    ): Judged {
+        val state = db.stageDao().getStage(userId.toString())?.toDomain() ?: return Judged.NoJourney
+        val ladder =
+            db
+                .stageLadderDao()
+                .get(state.ladderId.toString())
+                ?.toDomain()
+                ?.takeIf { it.isJourney } ?: return Judged.NoJourney
+        return try {
+            Judged.Outcome(ReassessmentEvaluator.evaluate(measurement, computation, ladder, state, levelRule))
+        } catch (_: JourneyValidationException) {
+            Judged.RuleFailed
+        } catch (_: JourneyGoalUnreachableException) {
+            Judged.RuleFailed
+        }
+    }
+
+    private suspend fun reassessmentOutcome(
+        db: LearnRunDatabase,
+        userId: Id,
+        measurement: MeasurementResult,
+        computation: MeasurementComputation,
+    ): ReassessmentOutcome? = (judgeReassessment(db, userId, measurement, computation) as? Judged.Outcome)?.value
+
+    /** 재측정 제안을 "시작"할 때 쓸 값. 첫 측정 제안이거나 찾지 못하면 null이라 첫 측정 경로가 처리한다. */
+    private class ReassessmentStart(
+        val intermediateOptions: List<Goal>,
+        val longest: ContinuousSegment?,
+    )
+
+    private suspend fun reassessmentStart(
+        db: LearnRunDatabase,
+        userId: Id,
+        reservationId: Id,
+    ): ReassessmentStart? {
+        val reservation =
+            db
+                .stageDao()
+                .getReservation(reservationId.toString())
+                ?.toDomain()
+                ?.takeIf { it.userId == userId } ?: return null
+        val measurement =
+            db
+                .stageDao()
+                .getMeasurement(reservation.measurementId.toString())
+                ?.toDomain()
+                ?.takeIf { it.type == MeasurementType.REASSESSMENT } ?: return null
+        val computation = computationOf(db, userId, measurement)
+        return ReassessmentStart(
+            intermediateOptions = reservation.toRecommendation(journeyRules)?.intermediateOptions.orEmpty(),
+            longest = computation?.let { LadderRecommender.longestContinuous(it) },
+        )
+    }
+
+    // 004가 수준을 다시 판단해 여전히 1단계보다 낮고 보여 준 제안과 같을 때만 새 여정을 만든다. 아니면 004 Validation을 그대로 돌려준다.
+    private suspend fun startReassessment(
+        reservationId: Id,
+        journeyGoal: Goal?,
+        start: ReassessmentStart,
+    ): DomainResult<Unit> {
+        val journeys = reassessmentJourneys ?: return DomainResult.Failure(DomainError.Unavailable())
+        // 중간 목표는 이 여정의 후보에서만 고른다(FR-024).
+        if (journeyGoal != null &&
+            journeyGoal !in start.intermediateOptions
+        ) {
+            return validationFailure(ValidationCodes.NOT_ALLOWED, "journeyGoal")
+        }
+        return journeys.acceptReassessmentJourney(reservationId, journeyGoal, start.longest).map { }
+    }
+
+    private suspend fun startAsRecorded(
         reservation: LadderReservation,
-        choice: LadderChoice,
-        currentGoal: Goal?,
-    ): DomainResult<Goal> =
-        when (choice) {
-            LadderChoice.DEFAULT -> {
-                DomainResult.Success(reservation.recommendedFirstGoal)
-            }
-
-            LadderChoice.EASIER -> {
-                easierGoal(reservation)?.let { DomainResult.Success(it) }
-                    ?: DomainResult.Failure(DomainError.Unavailable())
-            }
-
-            LadderChoice.KEEP -> {
-                // 첫 측정의 KEEP은 ReservationPolicy가 거절한다. 그때는 지금 목표가 없어 추천 목표를 넘긴다.
-                DomainResult.Success(currentGoal ?: reservation.recommendedFirstGoal)
-            }
-        }
-
-    private fun easierGoal(reservation: LadderReservation): Goal? =
-        ladderRules?.let { rules ->
-            val target = reservation.goal?.distanceMeters?.takeIf { reservation.axis == Axis.RECORD }
-            LadderRecommender.easier(reservation.recommendedFirstGoal, reservation.axis, target, rules)
-        }
+        journeyGoal: Goal?,
+        longest: ContinuousSegment?,
+    ): DomainResult<Unit> = stages.selectLadder(reservation.id, LadderChoice.DEFAULT, journeyGoal, longest).map { }
 
     private fun alreadySaved(): DomainResult.Failure = DomainResult.Failure(DomainError.Conflict(ASSESSMENT_ALREADY_SAVED))
-
-    private fun MeasurementResult.toComputation() =
-        MeasurementComputation(
-            sustainedMs = sustainedMs,
-            distanceMeters = distanceMeters,
-            comfortablePaceSecPerKm = comfortablePaceSecPerKm,
-            endReason = endReason,
-            valid = valid,
-            invalidReason = InvalidReason.parse(invalidReason),
-            estimatedTargetTimeMs = estimatedTargetTimeMs,
-        )
 
     companion object {
         const val RUN_NOT_FOUND = "RUN_NOT_FOUND"
         const val ASSESSMENT_ALREADY_SAVED = "ASSESSMENT_ALREADY_SAVED"
         const val MEASUREMENT_NOT_FOUND = "MEASUREMENT_NOT_FOUND"
         const val ASSESSMENT_PROPOSAL_STALE = "ASSESSMENT_PROPOSAL_STALE"
+
+        /** 004가 지금 측정값과 목표로 첫 여정을 풀지 못했다. 측정 결과만 남기고 다시 재게 한다. */
+        val JOURNEY_UNAVAILABLE = DomainError.Validation(ValidationCodes.OUT_OF_RANGE, "journeyGoal")
     }
 }

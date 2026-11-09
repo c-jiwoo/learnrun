@@ -6,8 +6,6 @@ import com.learnrun.core.domain.assessment.model.AssessmentPlan
 import com.learnrun.core.domain.assessment.model.EndDecision
 import com.learnrun.core.domain.assessment.model.EndTarget
 import com.learnrun.core.domain.assessment.model.Remaining
-import com.learnrun.core.domain.assessment.model.SegmentKind
-import com.learnrun.core.domain.model.stage.AssessmentConfiguration
 import com.learnrun.core.domain.model.stage.MeasurementEndReason
 
 /**
@@ -36,13 +34,13 @@ object AssessmentEndPolicy {
             return EndDecision.End(MeasurementEndReason.STOP, stoppedSince, AssessmentPhrases.STOPPED)
         }
 
-        val reached =
-            when (val target = plan.endTarget) {
-                is EndTarget.Duration -> live.movingMs >= target.durationMs
-                is EndTarget.Distance -> live.distanceMeters >= target.distanceMeters
-                null -> false
-            }
-        if (reached) return EndDecision.End(MeasurementEndReason.GOAL, elapsed, AssessmentPhrases.GOAL_REACHED)
+        // 목표에 닿아도 이동 10분을 채운 뒤에만 끝낸다. 바로 끝내면 무효 기준(이동 10분)에 걸린다(FR-002).
+        val reached = goalReached(plan, live)
+        if (reached &&
+            live.movingMs >= AssessmentRules.MIN_MOVING_MS
+        ) {
+            return EndDecision.End(MeasurementEndReason.GOAL, elapsed, AssessmentPhrases.GOAL_REACHED)
+        }
 
         if (elapsed >= plan.safetyLimitMs) {
             return EndDecision.End(MeasurementEndReason.SAFETY_LIMIT, elapsed, AssessmentPhrases.SAFETY_LIMIT)
@@ -53,11 +51,24 @@ object AssessmentEndPolicy {
                 elapsedMs = elapsed,
                 distanceMeters = live.distanceMeters,
                 currentPaceSecPerKm = live.currentPaceSecPerKm,
-                remaining = remaining(plan, live),
-                segment = segmentAt(plan, elapsed),
+                remaining = if (reached) remainingMinimum(live) else remaining(plan, live),
             ),
         )
     }
+
+    private fun goalReached(
+        plan: AssessmentPlan,
+        live: AssessmentLiveState,
+    ): Boolean =
+        when (val target = plan.endTarget) {
+            is EndTarget.Duration -> live.movingMs >= target.durationMs
+            is EndTarget.Distance -> live.distanceMeters >= target.distanceMeters
+            null -> false
+        }
+
+    // 목표에 닿았지만 이동 10분 전이면 이동 10분까지 남은 시간을 보인다(FR-004).
+    private fun remainingMinimum(live: AssessmentLiveState): Remaining =
+        Remaining.MinimumMoving((AssessmentRules.MIN_MOVING_MS - live.movingMs).coerceAtLeast(0))
 
     private fun remaining(
         plan: AssessmentPlan,
@@ -68,14 +79,4 @@ object AssessmentEndPolicy {
             is EndTarget.Distance -> Remaining.GoalDistance((target.distanceMeters - live.distanceMeters).coerceAtLeast(0.0))
             null -> Remaining.SafetyLimit((plan.safetyLimitMs - live.elapsedMs).coerceAtLeast(0))
         }
-
-    // 걷기·달리기 구간 길이가 일정해 몫으로 바로 찾는다.
-    private fun segmentAt(
-        plan: AssessmentPlan,
-        elapsedMs: Long,
-    ): SegmentKind? {
-        if (plan.configuration != AssessmentConfiguration.WALK_RUN) return null
-        val cycle = AssessmentRules.WALK_RUN_RUN_MS + AssessmentRules.WALK_RUN_WALK_MS
-        return if (elapsedMs % cycle < AssessmentRules.WALK_RUN_RUN_MS) SegmentKind.RUN else SegmentKind.WALK
-    }
 }

@@ -1,8 +1,6 @@
 package com.learnrun.core.domain.assessment
 
 import com.learnrun.core.domain.assessment.model.EndTarget
-import com.learnrun.core.domain.assessment.model.Segment
-import com.learnrun.core.domain.assessment.model.SegmentKind
 import com.learnrun.core.domain.assessment.model.VoiceCue
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
@@ -50,21 +48,16 @@ class AssessmentPlanFactoryTest {
     ) = (AssessmentPlanFactory.create(profile, stage) as DomainResult.Success).value
 
     @Test
-    fun `처음 달려요는 걷기 달리기 섞기와 30분 안전 상한이다`() {
-        val plan = plan(profile(experience = Experience.NEW))
+    fun `러닝 경험과 관계없이 편한 페이스와 90분 안전 상한이고 구간을 나누지 않는다`() {
+        Experience.entries.forEach { experience ->
+            val plan = plan(profile(experience = experience, axis = Axis.DISTANCE, goal = Goal(Axis.DISTANCE, distanceMeters = 5_000.0)))
 
-        assertEquals(AssessmentConfiguration.WALK_RUN, plan.configuration)
-        assertEquals(30L * 60_000, plan.safetyLimitMs)
-    }
-
-    @Test
-    fun `예전에 달렸어요와 지금도 달려요는 편한 페이스와 90분 안전 상한이다`() {
-        listOf(Experience.PAST, Experience.CURRENT).forEach { experience ->
-            val plan = plan(profile(experience = experience))
-
-            assertEquals(AssessmentConfiguration.COMFORTABLE, plan.configuration)
-            assertEquals(90L * 60_000, plan.safetyLimitMs)
-            assertEquals(listOf(Segment(SegmentKind.RUN, 0, 90L * 60_000)), plan.segments)
+            assertEquals(AssessmentConfiguration.COMFORTABLE, plan.configuration, "$experience")
+            assertEquals(90L * 60_000, plan.safetyLimitMs, "$experience")
+            assertEquals(EndTarget.Distance(5_000.0), plan.endTarget, "$experience")
+            assertEquals(emptyList<Any>(), plan.segments, "$experience")
+            assertEquals(listOf(VoiceCue(0, AssessmentPhrases.START)), plan.voiceCues, "$experience")
+            assertEquals(AssessmentRules.RULES_VERSION, plan.rulesVersion)
         }
     }
 
@@ -142,29 +135,6 @@ class AssessmentPlanFactoryTest {
         assertEquals(Goal(Axis.RECORD, distanceMeters = 10_000.0), record.goal)
         assertEquals(EndTarget.Distance(10_000.0), record.endTarget)
         assertEquals(10_000.0, record.targetDistanceMeters)
-    }
-
-    @Test
-    fun `걷기 달리기 섞기는 달리기 1분부터 걷기 1분과 번갈아 안전 상한까지 이어진다`() {
-        val plan = plan(profile(experience = Experience.NEW))
-
-        assertEquals(30, plan.segments.size)
-        assertEquals(Segment(SegmentKind.RUN, 0, 60_000), plan.segments[0])
-        assertEquals(Segment(SegmentKind.WALK, 60_000, 120_000), plan.segments[1])
-        assertEquals(Segment(SegmentKind.WALK, 29L * 60_000, 30L * 60_000), plan.segments.last())
-        plan.segments.zipWithNext().forEach { (a, b) -> assertEquals(a.endMs, b.startMs) }
-    }
-
-    @Test
-    fun `음성은 출발 직후 시작 안내 한 번과 구간이 바뀔 때마다 나온다`() {
-        val walkRun = plan(profile(experience = Experience.NEW))
-        val comfortable = plan(profile(experience = Experience.PAST))
-
-        assertEquals(VoiceCue(0, AssessmentPhrases.START), walkRun.voiceCues.first())
-        assertEquals(VoiceCue(60_000, AssessmentPhrases.SEGMENT_WALK), walkRun.voiceCues[1])
-        assertEquals(VoiceCue(120_000, AssessmentPhrases.SEGMENT_RUN), walkRun.voiceCues[2])
-        assertEquals(30, walkRun.voiceCues.size)
-        assertEquals(listOf(VoiceCue(0, AssessmentPhrases.START)), comfortable.voiceCues)
     }
 
     @Test

@@ -11,7 +11,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.assessment.model.AssessmentHudState
-import com.learnrun.core.domain.assessment.model.SegmentKind
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.tracking.MetronomeView
@@ -45,8 +44,7 @@ class AssessmentRunSlotTest {
             currentPaceSecPerKm = 300.0,
             remaining =
                 com.learnrun.core.domain.assessment.model.Remaining
-                    .SafetyLimit(1_740_000),
-            segment = SegmentKind.RUN,
+                    .SafetyLimit(5_340_000),
         )
 
     private val snapshot =
@@ -96,13 +94,26 @@ class AssessmentRunSlotTest {
     }
 
     @Test
-    fun `측정 구간이 갱신되고 한 번 눌러 종료하며 종료 처리 중에는 다시 요청하지 않는다`() {
+    fun `측정 HUD가 갱신되고 한 번 눌러 종료하며 종료 처리 중에는 다시 요청하지 않는다`() {
         show(snapshot)
         compose.onNodeWithTag(AssessmentHudTestTags.HUD).assertExists()
-        compose.onNodeWithText("달리기 구간").assertIsDisplayed()
+        compose.onNodeWithText("안전 상한까지 89분", substring = true).assertIsDisplayed()
         compose.onNodeWithTag(RunScreenTags.FINISH).assertDoesNotExist()
-        compose.runOnIdle { state = RunUiState(snapshot = snapshot.copy(policyView = hud.copy(segment = SegmentKind.WALK))) }
-        compose.onNodeWithText("걷기 구간").assertIsDisplayed()
+        compose.runOnIdle {
+            state =
+                RunUiState(
+                    snapshot =
+                        snapshot.copy(
+                            policyView =
+                                hud.copy(
+                                    remaining =
+                                        com.learnrun.core.domain.assessment.model.Remaining
+                                            .MinimumMoving(240_000),
+                                ),
+                        ),
+                )
+        }
+        compose.onNodeWithText("10분까지 4분 더 달려요", substring = true).assertIsDisplayed()
         compose.onNodeWithTag(AssessmentHudTestTags.STOP).performScrollTo().performClick()
         assertEquals(1, finishes)
         compose.runOnIdle { state = RunUiState(snapshot = snapshot.copy(state = RunSessionState.FINISHING)) }

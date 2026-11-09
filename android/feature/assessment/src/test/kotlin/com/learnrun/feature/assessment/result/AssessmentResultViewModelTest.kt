@@ -115,6 +115,22 @@ class AssessmentResultViewModelTest {
     }
 
     @Test
+    fun `004가 첫 여정을 풀지 못하면 전용 안내를 남기고 다시 저장하지 않는다`() {
+        repository.outcome = DomainResult.Success(AssessmentOutcome(runId, MeasurementType.FIRST, computation(), null))
+        repository.saveValidResult = DomainResult.Failure(DomainError.Validation(ValidationCodes.OUT_OF_RANGE, "journeyGoal"))
+        val vm = AssessmentResultViewModel(repository, runId)
+
+        vm.onExertionSelected(3)
+        vm.onNext()
+        vm.onExertionSelected(4)
+        vm.onNext()
+
+        assertEquals(ResultProblem.JOURNEY_UNAVAILABLE, (vm.state.value as AssessmentResultUiState.Valid).problem)
+        assertNull(vm.proposal.value)
+        assertEquals(listOf(runId to 3), repository.savedValid)
+    }
+
+    @Test
     fun `무효 측정은 체감 강도를 묻지 않고 바로 저장한다`() {
         repository.saveInvalidResult = DomainResult.Success(invalidMeasurement())
         repository.outcome =

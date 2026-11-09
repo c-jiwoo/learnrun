@@ -1,213 +1,107 @@
 package com.learnrun.core.domain.assessment
 
 import com.learnrun.core.domain.assessment.model.LadderRecommendation
-import com.learnrun.core.domain.model.Axis
-import com.learnrun.core.domain.model.Goal
-import com.learnrun.core.domain.model.PaceRange
+import com.learnrun.core.domain.assessment.model.MeasurementComputation
+import com.learnrun.core.domain.model.stage.ContinuousSegment
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.MeasurementResult
-import com.learnrun.core.domain.stage.LadderRules
+import com.learnrun.core.domain.stage.JourneyPreview
+import com.learnrun.core.domain.stage.JourneyRules
+import com.learnrun.core.domain.stage.ProfileStageTarget
 import java.math.BigDecimal
 import java.math.RoundingMode
-import kotlin.math.ceil
-import kotlin.math.floor
-import kotlin.math.roundToLong
 
 /**
- * 유효 측정으로 사다리 1단계 목표·이유·목표 페이스 범위를 추천한다(FR-012~014, research R8). 같은 입력이면 같은 출력이다(SC-002).
- * 증가분·범위는 [LadderRules](004)에서 읽고 수치를 복제하지 않는다.
- *
- * 1. 기본값: 시간은 버틴 시간 × 0.8, 거리는 거리 × 0.8, 기록 줄이기는 예상 기록 × 1.05
- * 2. 체감 강도 4~5면 한 칸 쉽게, 3. "조금 쉽게"는 거기서 한 칸 더 쉽게
- * 4. 각 단계 뒤 범위로 맞추고, 5. 표시·저장 단위(분 내림, 10m 내림, 초 올림)로 맞춘 뒤 다시 범위를 적용한다.
+ * 첫 여정 추천(FR-011~013, research R8). 1단계 목표·여정 종류·페이스 범위·중간 목표 후보는 004 [JourneyRules.firstJourney]가 만들고,
+ * 003은 그 [JourneyPreview]에 이유 한 줄을 붙여 [LadderRecommendation]으로 옮기기만 한다. 같은 입력이면 같은 출력이다(SC-002).
+ * VDOT·0.9 환산·걷기 판별·상한·세계 기록은 004가 계산하고 여기서 다시 하지 않는다. 체감 강도는 입력으로 받지 않는다.
  */
 object LadderRecommender {
+    /** [computation]은 측정 run으로 다시 계산한 값이다. 처음 달려요 측정이면 가장 긴 연속 달리기를 004에 넘긴다. */
     fun recommend(
         measurement: MeasurementResult,
-        axis: Axis,
-        goal: Goal?,
-        targetDistanceMeters: Double?,
-        rules: LadderRules,
+        computation: MeasurementComputation,
+        target: ProfileStageTarget,
+        rules: JourneyRules,
     ): LadderRecommendation {
-        require(axis != Axis.WEIGHT) { "체중 목표는 달리기 스테이지 사다리 대상이 아니다" }
         require(measurement.valid) { "무효 측정으로는 추천하지 않는다" }
-        val target = targetDistanceMeters ?: goal?.distanceMeters?.takeIf { axis == Axis.RECORD }
-        val pace = requireNotNull(measurement.comfortablePaceSecPerKm) { "유효 측정에는 편한 페이스가 있다" }
-        val base = rules.clamp(axis, baseGoal(measurement, axis, target, pace), target)
-        val eased = measurement.perceivedExertion in AssessmentRules.EASE_EXERTION
-        val first = fit(axis, if (eased) easeOnce(base, axis, target, rules) else base, target, rules)
-        return LadderRecommendation(
-            firstGoal = first,
-            reason = reason(measurement, axis, first, target, pace, eased),
-            pace = PaceRange(pace - AssessmentRules.PACE_RANGE_SEC_PER_KM, pace + AssessmentRules.PACE_RANGE_SEC_PER_KM),
-            easedByExertion = eased,
-            easierGoal = easier(first, axis, target, rules),
-        )
+        val preview = rules.firstJourney(measurement, target, longestContinuous(computation))
+        return wrap(preview, measurement, computation)
     }
 
-    /** "조금 쉽게"(FR-014). [goal]에서 한 칸 더 쉽게 잡고 범위·단위로 맞춘다. 004 첫 사다리 생성도 이 함수로 "조금 쉽게" 목표를 만든다. */
-    fun easier(
-        goal: Goal,
-        axis: Axis,
-        targetDistanceMeters: Double?,
-        rules: LadderRules,
-    ): Goal {
-        require(axis != Axis.WEIGHT) { "체중 목표는 달리기 스테이지 사다리 대상이 아니다" }
-        return fit(axis, easeOnce(goal, axis, targetDistanceMeters, rules), targetDistanceMeters, rules)
-    }
-
-    private fun baseGoal(
+    /** 004 미리보기에 이유 한 줄을 붙인다. 재측정 새 여정 제안(`ReassessmentEvaluator`)도 같이 쓴다. */
+    fun wrap(
+        preview: JourneyPreview,
         measurement: MeasurementResult,
-        axis: Axis,
-        target: Double?,
-        pace: Double,
-    ): Goal =
-        when (axis) {
-            Axis.DURATION -> {
-                Goal(Axis.DURATION, durationMs = (measurement.sustainedMs * AssessmentRules.RECOMMEND_RATIO).roundToLong())
+        computation: MeasurementComputation,
+    ): LadderRecommendation =
+        LadderRecommendation(
+            kind = preview.kind,
+            fixedValue = preview.fixedGoal,
+            finalTarget = preview.finalTarget,
+            firstGoal = preview.firstStageGoal,
+            reason = reason(preview, measurement, longestContinuous(computation)),
+            pace = preview.firstPaceRange,
+            intermediateOptions = preview.intermediateOptions,
+            defaultIntermediate = preview.defaultIntermediate,
+        )
+
+    /** 처음 달려요 측정의 가장 긴 연속 달리기. 그 밖의 측정이나 값이 없으면 null이다. 001 `selectLadder`에도 이 값을 넘긴다. */
+    fun longestContinuous(computation: MeasurementComputation): ContinuousSegment? {
+        val durationMs = computation.longestRunMs ?: return null
+        val meters = computation.longestRunMeters ?: return null
+        return ContinuousSegment(durationMs, meters).takeIf { durationMs > 0 && meters > 0 }
+    }
+
+    // 늘리기·줄이기: "4km를 26분에 달렸으니 10km 75분 59초부터 시작해요"
+    // 버티기: "9분을 쉬지 않고 달렸으니 8분부터 늘려 가요". 처음 달려요는 가장 긴 연속 달리기를 측정값으로 쓴다.
+    private fun reason(
+        preview: JourneyPreview,
+        measurement: MeasurementResult,
+        longest: ContinuousSegment?,
+    ): String {
+        val goal = goalText(preview)
+        return when (preview.kind) {
+            JourneyKind.HOLD -> {
+                val durationMs = longest?.durationMs ?: measurement.sustainedMs
+                val meters = longest?.distanceMeters ?: measurement.distanceMeters
+                val measured = if (preview.fixedDurationMs != null) AssessmentText.duration(durationMs) else AssessmentText.distance(meters)
+                AssessmentPhrases
+                    .text(AssessmentPhrases.REASON_HOLD)
+                    .replace("{measured}", measured)
+                    .replace("{을/를}", AssessmentText.eulReul(measured))
+                    .replace("{goal}", goal)
             }
 
-            Axis.DISTANCE -> {
-                Goal(axis, distanceMeters = measurement.distanceMeters * AssessmentRules.RECOMMEND_RATIO)
-            }
-
-            Axis.WEIGHT -> {
-                error("WEIGHT is not a running stage axis")
-            }
-
-            Axis.RECORD -> {
-                val distance = requireNotNull(target) { "기록 줄이기는 목표 거리가 있어야 한다" }
-                val expected = expectedRecord(measurement, pace, distance)
-                Goal(Axis.RECORD, distanceMeters = distance, targetTimeMs = (expected * AssessmentRules.RECORD_MARGIN_RATIO).roundToLong())
+            JourneyKind.EXTEND, JourneyKind.REDUCE -> {
+                val distance = AssessmentText.distance(measurement.distanceMeters)
+                AssessmentPhrases
+                    .text(AssessmentPhrases.REASON_MEASURED)
+                    .replace("{distance}", distance)
+                    .replace("{을/를}", AssessmentText.eulReul(distance))
+                    .replace("{duration}", AssessmentText.duration(measurement.sustainedMs))
+                    .replace("{goal}", goal)
             }
         }
-
-    // 시간·거리는 증가분만큼 줄이고, 기록 줄이기의 목표 기록은 증가분만큼 늘린 뒤 범위로 맞춘다.
-    private fun easeOnce(
-        goal: Goal,
-        axis: Axis,
-        target: Double?,
-        rules: LadderRules,
-    ): Goal {
-        val step = rules.increment(axis).amount
-        val eased =
-            when (axis) {
-                Axis.DURATION -> {
-                    goal.copy(durationMs = goal.durationMs?.minus(step))
-                }
-
-                Axis.DISTANCE -> {
-                    goal.copy(distanceMeters = goal.distanceMeters?.minus(step))
-                }
-
-                Axis.RECORD -> {
-                    goal.copy(targetTimeMs = goal.targetTimeMs?.plus(step))
-                }
-
-                Axis.WEIGHT -> {
-                    error("WEIGHT is not a running stage axis")
-                }
-            }
-        return rules.clamp(axis, eased, target)
     }
 
-    // 범위 → 단위 → 범위. 쉽게 잡는 방향으로 맞춘다.
-    private fun fit(
-        axis: Axis,
-        goal: Goal,
-        target: Double?,
-        rules: LadderRules,
-    ): Goal {
-        val clamped = rules.clamp(axis, goal, target)
-        val rounded =
-            when (axis) {
-                Axis.DURATION -> {
-                    clamped.copy(durationMs = clamped.durationMs?.let { floorTo(it, AssessmentRules.DURATION_UNIT_MS) })
-                }
-
-                Axis.DISTANCE -> {
-                    clamped.copy(distanceMeters = clamped.distanceMeters?.let { floor(it / UNIT_M) * UNIT_M })
-                }
-
-                Axis.WEIGHT -> {
-                    error("WEIGHT is not a running stage axis")
-                }
-
-                Axis.RECORD -> {
-                    clamped.copy(targetTimeMs = clamped.targetTimeMs?.let { ceilTo(it, AssessmentRules.RECORD_UNIT_MS) })
-                }
+    // 늘리기 "30분 동안 3.97km", 줄이기 "10km 75분 59초", 버티기 "8분" 또는 "800m".
+    private fun goalText(preview: JourneyPreview): String {
+        val first = preview.firstStageGoal
+        return when (preview.kind) {
+            JourneyKind.EXTEND -> {
+                "${AssessmentText.duration(preview.fixedDurationMs ?: 0)} 동안 ${AssessmentText.distance(first.distanceMeters ?: 0.0)}"
             }
-        return rules.clamp(axis, rounded, target)
-    }
 
-    private fun reason(
-        measurement: MeasurementResult,
-        axis: Axis,
-        first: Goal,
-        target: Double?,
-        pace: Double,
-        eased: Boolean,
-    ): String {
-        val base =
-            when (axis) {
-                Axis.DURATION -> {
-                    sustained(AssessmentText.duration(measurement.sustainedMs), AssessmentText.duration(first.durationMs ?: 0))
-                }
-
-                Axis.DISTANCE -> {
-                    sustained(AssessmentText.distance(measurement.distanceMeters), AssessmentText.distance(first.distanceMeters ?: 0.0))
-                }
-
-                Axis.WEIGHT -> {
-                    error("WEIGHT is not a running stage axis")
-                }
-
-                Axis.RECORD -> {
-                    val distance = AssessmentText.distance(target ?: 0.0)
-                    AssessmentPhrases
-                        .text(AssessmentPhrases.REASON_RECORD)
-                        .replace("{distance}", distance)
-                        .replace("{을/를}", AssessmentText.eulReul(distance))
-                        .replace("{expected}", AssessmentText.duration(expectedRecord(measurement, pace, target ?: 0.0)))
-                        .replace("{goal}", AssessmentText.duration(first.targetTimeMs ?: 0))
-                }
+            JourneyKind.REDUCE -> {
+                "${AssessmentText.distance(preview.targetDistanceMeters ?: 0.0)} ${AssessmentText.duration(first.targetTimeMs ?: 0)}"
             }
-        return if (eased) "$base. ${AssessmentPhrases.text(AssessmentPhrases.REASON_EASED)}" else base
+
+            JourneyKind.HOLD -> {
+                first.durationMs?.let { AssessmentText.duration(it) } ?: AssessmentText.distance(first.distanceMeters ?: 0.0)
+            }
+        }
     }
-
-    private fun sustained(
-        measured: String,
-        goal: String,
-    ): String =
-        AssessmentPhrases
-            .text(AssessmentPhrases.REASON_SUSTAINED)
-            .replace("{measured}", measured)
-            .replace("{을/를}", AssessmentText.eulReul(measured))
-            .replace("{goal}", goal)
-
-    private fun floorTo(
-        value: Long,
-        unit: Long,
-    ): Long = Math.floorDiv(value, unit) * unit
-
-    private fun ceilTo(
-        value: Long,
-        unit: Long,
-    ): Long = ceil(value.toDouble() / unit).toLong() * unit
-
-    private const val UNIT_M = AssessmentRules.DISTANCE_UNIT_METERS
-
-    // 기록 줄이기 기본값의 예상 기록. 저장된 VDOT 예상 기록([MeasurementResult.estimatedTargetTimeMs])을 먼저 써서 결과 화면과 같은 값을 낸다.
-    // 측정이 목표 거리에 닿아 예상 기록이 없을 때만 이전 식(편한 페이스 × 목표 거리)을 쓴다. 추천 전체를 004 JourneyRules로 바꾸는 T097에서 지운다.
-    private fun expectedRecord(
-        measurement: MeasurementResult,
-        paceSecPerKm: Double,
-        targetDistanceMeters: Double,
-    ): Long = measurement.estimatedTargetTimeMs ?: expectedByPace(paceSecPerKm, targetDistanceMeters)
-
-    private fun expectedByPace(
-        paceSecPerKm: Double,
-        targetDistanceMeters: Double,
-    ): Long = ceil(paceSecPerKm * targetDistanceMeters / 1_000.0 - 1e-6).toLong() * 1_000
 }
 
 /** 추천 이유에 넣는 값 표시. 화면 표시와 같은 형식이다. */

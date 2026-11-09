@@ -4,7 +4,6 @@ import com.learnrun.core.domain.assessment.model.AssessmentLiveState
 import com.learnrun.core.domain.assessment.model.AssessmentPlan
 import com.learnrun.core.domain.assessment.model.EndDecision
 import com.learnrun.core.domain.assessment.model.Remaining
-import com.learnrun.core.domain.assessment.model.SegmentKind
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Experience
@@ -144,15 +143,43 @@ class AssessmentEndPolicyTest {
     }
 
     @Test
-    fun `처음 달려요의 걷기 구간은 멈춤이 아니라 계속 재고 구간을 보여 준다`() {
-        val plan = plan(experience = Experience.NEW)
+    fun `거리 목표를 이동 10분 전에 채우면 이동 10분까지 재고 남은 값은 10분까지 남은 시간이다`() {
+        val plan = plan(axis = Axis.DISTANCE, goal = Goal(Axis.DISTANCE, distanceMeters = 1_000.0))
 
-        // 걷기 구간(1~2분)에서 움직이고 있으면 멈춤 시작 시각이 없다.
-        val walking = AssessmentEndPolicy.evaluate(plan, live(90_000, distanceMeters = 230.0)) as EndDecision.Continue
-        val running = AssessmentEndPolicy.evaluate(plan, live(150_000, distanceMeters = 400.0)) as EndDecision.Continue
+        val reached = AssessmentEndPolicy.evaluate(plan, live(360_000, distanceMeters = 1_000.0)) as EndDecision.Continue
+        assertEquals(Remaining.MinimumMoving(240_000), reached.hud.remaining)
+        // 20초 미만 멈춤으로 경과는 10분을 넘었어도 이동 시간이 모자라면 계속이다.
+        assertTrue(AssessmentEndPolicy.evaluate(plan, live(615_000, movingMs = 599_999, distanceMeters = 1_500.0)) is EndDecision.Continue)
+        assertEquals(
+            EndDecision.End(MeasurementEndReason.GOAL, 615_000, AssessmentPhrases.GOAL_REACHED),
+            end(plan, live(615_000, movingMs = 600_000, distanceMeters = 1_500.0)),
+        )
+    }
 
-        assertEquals(SegmentKind.WALK, walking.hud.segment)
-        assertEquals(SegmentKind.RUN, running.hud.segment)
+    @Test
+    fun `시간 목표가 10분보다 짧아도 이동 10분에 GOAL로 끝낸다`() {
+        val plan = plan(axis = Axis.DURATION, goal = Goal(Axis.DURATION, durationMs = 300_000))
+
+        val reached = AssessmentEndPolicy.evaluate(plan, live(300_000)) as EndDecision.Continue
+        assertEquals(Remaining.MinimumMoving(300_000), reached.hud.remaining)
+        assertEquals(
+            EndDecision.End(MeasurementEndReason.GOAL, 600_000, AssessmentPhrases.GOAL_REACHED),
+            end(plan, live(600_000)),
+        )
+    }
+
+    @Test
+    fun `처음 달려요도 다른 경험과 같은 종료 판정과 90분 안전 상한이다`() {
+        val goal = Goal(Axis.DISTANCE, distanceMeters = 1_000.0)
+        val new = plan(experience = Experience.NEW, axis = Axis.DISTANCE, goal = goal)
+        val current = plan(experience = Experience.CURRENT, axis = Axis.DISTANCE, goal = goal)
+
+        listOf(live(360_000, distanceMeters = 1_000.0), live(600_000, distanceMeters = 1_600.0)).forEach { state ->
+            assertEquals(AssessmentEndPolicy.evaluate(current, state), AssessmentEndPolicy.evaluate(new, state))
+        }
+        val noGoal = plan(experience = Experience.NEW)
+        assertTrue(AssessmentEndPolicy.evaluate(noGoal, live(5_399_999)) is EndDecision.Continue)
+        assertEquals(MeasurementEndReason.SAFETY_LIMIT, end(noGoal, live(5_400_000)).endReason)
     }
 
     @Test
@@ -170,7 +197,6 @@ class AssessmentEndPolicyTest {
         assertEquals(Remaining.SafetyLimit(4_900_000), n.hud.remaining)
         assertEquals(500_000, n.hud.elapsedMs)
         assertEquals(420.0, n.hud.currentPaceSecPerKm)
-        assertEquals(null, n.hud.segment)
     }
 
     @Test

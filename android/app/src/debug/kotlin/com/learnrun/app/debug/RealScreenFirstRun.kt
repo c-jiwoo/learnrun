@@ -16,11 +16,11 @@ import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.consent.ConsentDocument
 import com.learnrun.core.domain.model.consent.ConsentKind
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.onboarding.OnboardingRules
 import com.learnrun.core.domain.onboarding.RunAnswerChoice
 import com.learnrun.core.fixtures.onboarding.OnboardingFixtures
 import com.learnrun.feature.assessment.recommend.LadderRecommendScreen
-import com.learnrun.feature.assessment.recommend.LadderRecommendTestTags
 import com.learnrun.feature.assessment.recommend.LadderRecommendUiState
 import com.learnrun.feature.assessment.result.AssessmentResultScreen
 import com.learnrun.feature.assessment.result.AssessmentResultUiState
@@ -272,11 +272,10 @@ internal fun firstRunGroup() =
                 ),
                 PrototypeScreen(
                     title = R.string.debug_screens_ladder_recommend,
-                    figmaNodes = listOf("215:2", "216:2"),
+                    figmaNodes = listOf("215:2"),
                     states =
                         listOf(
-                            figmaRecommend("도시 1단계 · 16분 (215:2)", easier = false),
-                            figmaRecommend("조금 쉽게 · 14분 (216:2)", easier = true),
+                            figmaRecommend("첫 여정 · 30분 동안 3.97km (215:2)"),
                         ),
                 ),
                 PrototypeScreen(
@@ -310,29 +309,29 @@ private fun figmaResult(name: String) =
         )
     }
 
-/** [easier]면 첫 프레임 뒤 "조금 쉽게 시작"을 눌러 확인 화면(216)을 띄운다. */
-private fun figmaRecommend(
-    name: String,
-    easier: Boolean,
-) = screenState(name) { modifier ->
-    LadderRecommendScreen(
-        state =
-            LadderRecommendUiState.Ready(
-                firstGoal = Goal(Axis.DURATION, durationMs = 16 * 60_000L),
-                easierGoal = Goal(Axis.DURATION, durationMs = 14 * 60_000L),
-                reason = "첫 측정에서 20분을 쉬지 않고 달렸어요. 16분부터 여유 있게 끝내면 다음 단계가 편해져요.",
-                pace = PaceRange(455.0, 485.0),
-                reassessment = false,
-                applyAxis = Axis.DURATION,
-                applyGoal = null,
-                choosing = false,
-            ),
-        onChoose = {},
-        onBack = {},
-        modifier = modifier,
-    )
-    if (easier) ClickOnceByTag(LadderRecommendTestTags.EASIER)
-}
+/** 첫 여정 화면(215). 2026-11-06부터 "조금 쉽게" 확인 화면(216)은 없다. */
+private fun figmaRecommend(name: String) =
+    screenState(name) { modifier ->
+        LadderRecommendScreen(
+            state =
+                LadderRecommendUiState.Ready(
+                    kind = JourneyKind.EXTEND,
+                    firstGoal = Goal(Axis.DURATION, durationMs = 30 * 60_000L, distanceMeters = 3_970.0),
+                    reason = "3km를 20분에 달렸으니 30분 동안 3.97km부터 시작해요",
+                    pace = PaceRange(438.0, 468.0),
+                    intermediateOptions = emptyList(),
+                    selectedIntermediate = null,
+                    finalGoal = Goal(Axis.DURATION, durationMs = 30 * 60_000L),
+                    reassessment = false,
+                    applyAxis = Axis.DURATION,
+                    applyGoal = null,
+                    choosing = false,
+                ),
+            onStart = {},
+            onBack = {},
+            modifier = modifier,
+        )
+    }
 
 private fun figmaInvalid(name: String) =
     screenState(name) { modifier ->

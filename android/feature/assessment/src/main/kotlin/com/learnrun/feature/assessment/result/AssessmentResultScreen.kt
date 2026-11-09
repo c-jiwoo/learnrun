@@ -52,6 +52,7 @@ import com.learnrun.core.designsystem.R as DesignR
 
 object AssessmentResultTestTags {
     const val NEXT = "assessment_result_next"
+    const val RETRY_MEASURE = "assessment_result_retry_measure"
 
     fun exertion(level: Int) = "assessment_result_exertion_$level"
 }
@@ -62,17 +63,27 @@ private val MEASURED_GLOW = SceneGlow(centerX = 0.85f, centerY = 0.73f, radius =
 // 버틴 시간 칸은 다른 두 칸보다 넓다(원본 grid 1.2fr 1fr 1fr).
 private const val SUSTAINED_WEIGHT = 1.2f
 
-/** 결과 화면 route. 체감 강도까지 저장하면 [onProposal]로 제안 화면에 보낸다. 무효면 [onRetry]로 다시 잰다. */
+/**
+ * 결과 화면 route. 체감 강도까지 저장하면 [onProposal]로 첫 여정·새 여정 제안 화면에 보낸다. 재측정이 지금 여정 1단계 이상이면
+ * [onLevel]로 수준 안내에 보내고, 수준을 낼 여정이 없으면 [onFinished]로 돌아간다.
+ * 무효면 [onRetry]로 다시 잰다.
+ */
 @Composable
 fun AssessmentResultRoute(
     viewModel: AssessmentResultViewModel,
     onProposal: (Id) -> Unit,
     onRetry: () -> Unit,
     routeMap: (@Composable (Modifier) -> Unit)? = null,
+    onFinished: () -> Unit = {},
+    onLevel: () -> Unit = onFinished,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val proposal by viewModel.proposal.collectAsStateWithLifecycle()
+    val finished by viewModel.finished.collectAsStateWithLifecycle()
     LaunchedEffect(proposal) { proposal?.let(onProposal) }
+    LaunchedEffect(finished) { if (finished) onFinished() }
+    val level by viewModel.level.collectAsStateWithLifecycle()
+    LaunchedEffect(level) { if (level) onLevel() }
     AssessmentResultScreen(
         state = state,
         onExertionSelected = viewModel::onExertionSelected,
@@ -116,7 +127,7 @@ fun AssessmentResultScreen(
         }
 
         is AssessmentResultUiState.Valid -> {
-            ValidResult(state, onExertionSelected, onNext, modifier)
+            ValidResult(state, onExertionSelected, onNext, onRetry, modifier)
         }
 
         is AssessmentResultUiState.Invalid -> {
@@ -136,6 +147,7 @@ private fun ValidResult(
     state: AssessmentResultUiState.Valid,
     onExertionSelected: (Int) -> Unit,
     onNext: () -> Unit,
+    onRetry: () -> Unit,
     modifier: Modifier,
 ) {
     val time = LocalTimeFormatter.current
@@ -147,12 +159,21 @@ private fun ValidResult(
         background = firstRunCitySky(),
         modifier = modifier,
         bottom = {
-            LearnRunKeycapButton(
-                text = stringResource(R.string.assessment_result_next),
-                onClick = onNext,
-                enabled = state.selectedExertion != null && !state.saving && state.problem != ResultProblem.GOAL_UNAVAILABLE,
-                modifier = Modifier.testTag(AssessmentResultTestTags.NEXT),
-            )
+            if (state.problem == ResultProblem.JOURNEY_UNAVAILABLE) {
+                // 같은 측정값으로는 다시 눌러도 같은 결과라 다음 대신 다시 재기만 준다.
+                LearnRunKeycapButton(
+                    text = stringResource(R.string.assessment_invalid_retry),
+                    onClick = onRetry,
+                    modifier = Modifier.testTag(AssessmentResultTestTags.RETRY_MEASURE),
+                )
+            } else {
+                LearnRunKeycapButton(
+                    text = stringResource(R.string.assessment_result_next),
+                    onClick = onNext,
+                    enabled = state.selectedExertion != null && !state.saving && state.problem != ResultProblem.GOAL_UNAVAILABLE,
+                    modifier = Modifier.testTag(AssessmentResultTestTags.NEXT),
+                )
+            }
         },
     ) {
         Box(Modifier.fillMaxWidth().sceneGlow(colors.surface, MEASURED_GLOW)) {
@@ -252,6 +273,7 @@ private fun ValidResult(
                                 when (problem) {
                                     ResultProblem.RULES_UNAVAILABLE -> R.string.assessment_result_rules_unavailable
                                     ResultProblem.GOAL_UNAVAILABLE -> R.string.assessment_result_goal_unavailable
+                                    ResultProblem.JOURNEY_UNAVAILABLE -> R.string.assessment_result_journey_unavailable
                                     ResultProblem.SAVE_FAILED -> R.string.assessment_result_save_failed
                                 },
                             ),

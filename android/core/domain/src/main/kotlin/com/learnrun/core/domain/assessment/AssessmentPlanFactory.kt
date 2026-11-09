@@ -9,7 +9,6 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.validationFailure
 import com.learnrun.core.domain.model.Axis
-import com.learnrun.core.domain.model.Experience
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.run.GoalSnapshot
@@ -34,28 +33,21 @@ object AssessmentPlanFactory {
     ): DomainResult<AssessmentPlan> {
         val target = measurementTarget(profile) ?: return validationFailure(ValidationCodes.REQUIRED, "axis")
         val axis = target.axis
-        val experience = profile.experience ?: return validationFailure(ValidationCodes.REQUIRED, "experience")
+        // 러닝 경험과 관계없이 편한 속도로 쉬지 않고 달리고 안전 상한도 같다(FR-001·FR-002, 2026-11-09).
+        // 경험은 여기서 값을 나누지 않지만, 경험이 없는 프로필은 온보딩을 마치지 않은 것이라 받지 않는다.
+        if (profile.experience == null) return validationFailure(ValidationCodes.REQUIRED, "experience")
         if (axis == Axis.RECORD && target.targetDistanceMeters == null) {
             return validationFailure(ValidationCodes.REQUIRED, "targetDistanceMeters")
         }
-        val configuration = if (experience == Experience.NEW) AssessmentConfiguration.WALK_RUN else AssessmentConfiguration.COMFORTABLE
-        val safetyLimitMs =
-            if (configuration ==
-                AssessmentConfiguration.WALK_RUN
-            ) {
-                AssessmentRules.SAFETY_LIMIT_NEW_MS
-            } else {
-                AssessmentRules.SAFETY_LIMIT_OTHER_MS
-            }
         val goal = snapshotGoal(axis, target.goal, target.targetDistanceMeters)
         return DomainResult.Success(
             plan(
                 type = if (stage == null) MeasurementType.FIRST else MeasurementType.REASSESSMENT,
-                configuration = configuration,
+                configuration = AssessmentConfiguration.COMFORTABLE,
                 axis = axis,
                 targetDistanceMeters = if (axis == Axis.RECORD) target.targetDistanceMeters else null,
                 goal = goal,
-                safetyLimitMs = safetyLimitMs,
+                safetyLimitMs = AssessmentRules.SAFETY_LIMIT_MS,
             ),
         )
     }
@@ -81,7 +73,7 @@ object AssessmentPlanFactory {
             axis = start.axis,
             targetDistanceMeters = start.targetDistanceMeters,
             goal = snapshot.goal,
-            safetyLimitMs = snapshot.safetyLimitMs ?: AssessmentRules.SAFETY_LIMIT_OTHER_MS,
+            safetyLimitMs = snapshot.safetyLimitMs ?: AssessmentRules.SAFETY_LIMIT_MS,
         )
 
     /**
@@ -153,24 +145,26 @@ object AssessmentPlanFactory {
             Axis.WEIGHT -> null
         }
 
-    // 처음 달려요는 달리기 1분으로 시작해 걷기 1분과 번갈아 하며 경과 시간으로 경계를 정한다(research R2).
+    // 새 측정은 구간을 나누지 않는다(빈 목록, research R2). 2026-11-09 전에 시작한 WALK_RUN run을 다시 읽을 때만
+    // 그때의 달리기 1분·걷기 1분 구간을 되살린다. 그 run의 편한 페이스·가장 긴 달리기 계산이 이 구간을 쓴다(T141에서 함께 지운다).
     private fun segments(
         configuration: AssessmentConfiguration,
         safetyLimitMs: Long,
     ): List<Segment> {
-        if (configuration == AssessmentConfiguration.COMFORTABLE) return listOf(Segment(SegmentKind.RUN, 0, safetyLimitMs))
+        if (configuration == AssessmentConfiguration.COMFORTABLE) return emptyList()
         return buildList {
             var start = 0L
             var kind = SegmentKind.RUN
             while (start < safetyLimitMs) {
-                val length = if (kind == SegmentKind.RUN) AssessmentRules.WALK_RUN_RUN_MS else AssessmentRules.WALK_RUN_WALK_MS
-                val end = minOf(start + length, safetyLimitMs)
+                val end = minOf(start + LEGACY_WALK_RUN_SEGMENT_MS, safetyLimitMs)
                 add(Segment(kind, start, end))
                 start = end
                 kind = if (kind == SegmentKind.RUN) SegmentKind.WALK else SegmentKind.RUN
             }
         }
     }
+
+    private const val LEGACY_WALK_RUN_SEGMENT_MS = 60_000L
 
     // 출발 직후 시작 안내 한 번, 그 뒤 구간이 바뀔 때마다 한 번.
     private fun voiceCues(segments: List<Segment>): List<VoiceCue> =

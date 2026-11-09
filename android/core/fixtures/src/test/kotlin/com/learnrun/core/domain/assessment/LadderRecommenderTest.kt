@@ -4,127 +4,130 @@ import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
+import com.learnrun.core.domain.model.stage.ContinuousSegment
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.MeasurementResult
 import com.learnrun.core.fixtures.assessment.AssessmentFixtures
-import com.learnrun.core.fixtures.assessment.FakeLadderRules
 import com.learnrun.core.fixtures.assessment.RecommendSample
+import com.learnrun.core.fixtures.stage.FakeJourneyRules
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertAll
 import org.junit.jupiter.api.assertThrows
 import java.time.Instant
 import java.util.UUID
 
 /**
- * T032: 1단계 추천 golden 테스트(FR-012~014, research R8, SC-002). 증가분·범위는 [FakeLadderRules](004 초안 값)를 쓴다.
+ * T092: 첫 여정 추천은 004 [com.learnrun.core.domain.stage.JourneyRules.firstJourney] 결과를 그대로 옮기고 이유 한 줄만 붙인다
+ * (FR-011~013, research R8, SC-002). VDOT·0.9·내림·올림 수치는 004 JourneyRulesTest가 맡고 여기서는 [FakeJourneyRules]를 쓴다.
  * core:domain 테스트는 core:fixtures를 쓰지 않아 이 테스트는 core:fixtures 테스트에 둔다.
  */
 class LadderRecommenderTest {
-    private val rules = FakeLadderRules()
     private val owner = Id(UUID.fromString("aaaaaaaa-aaaa-4aaa-8aaa-000000000032"))
 
-    private fun measurement(sample: RecommendSample): MeasurementResult =
-        AssessmentFixtures.measurement(
-            sample = sample,
-            owner = owner,
-            id = Id(UUID.fromString("aaaaaaaa-aaaa-4aaa-8aaa-000000000033")),
-            runId = Id(UUID.fromString("aaaaaaaa-aaaa-4aaa-8aaa-000000000034")),
-            measuredAt = Instant.parse("2026-10-13T00:00:00Z"),
-        )
+    private fun measurement(
+        sample: RecommendSample,
+        perceivedExertion: Int = sample.perceivedExertion,
+    ): MeasurementResult =
+        AssessmentFixtures
+            .measurement(
+                sample = sample,
+                owner = owner,
+                id = Id(UUID.fromString("aaaaaaaa-aaaa-4aaa-8aaa-000000000033")),
+                runId = Id(UUID.fromString("aaaaaaaa-aaaa-4aaa-8aaa-000000000034")),
+                measuredAt = Instant.parse("2026-10-13T00:00:00Z"),
+            ).copy(perceivedExertion = perceivedExertion)
 
-    private fun recommend(sample: RecommendSample) =
-        LadderRecommender.recommend(measurement(sample), sample.axis, sample.goal, sample.targetDistanceMeters, rules)
+    private fun recommend(
+        sample: RecommendSample,
+        rules: FakeJourneyRules = FakeJourneyRules(),
+    ) = LadderRecommender.recommend(measurement(sample), sample.computation, sample.target, rules)
 
     @Test
-    fun `US2 표본의 1단계 목표·이유·페이스 범위가 기대값과 같다`() {
-        assertAll(AssessmentFixtures.US2.map { sample -> { assertEquals(sample.expected, recommend(sample), sample.name) } })
+    fun `004 미리보기의 여정 종류·고정값·1단계·페이스·중간 목표를 그대로 옮긴다`() {
+        val options =
+            listOf(
+                Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 4_500.0),
+                Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 5_000.0),
+            )
+        val rules = FakeJourneyRules()
+        val preview =
+            rules.defaultPreview(AssessmentFixtures.JOURNEY_EXTEND_30MIN.target).copy(
+                intermediateOptions = options,
+                defaultIntermediate = options.last(),
+                firstPaceRange = PaceRange(438.0, 468.0),
+            )
+        rules.preview = preview
+
+        val result = recommend(AssessmentFixtures.JOURNEY_EXTEND_30MIN, rules)
+
+        assertEquals(JourneyKind.EXTEND, result.kind)
+        assertEquals(preview.fixedGoal, result.fixedValue)
+        assertEquals(preview.finalTarget, result.finalTarget)
+        assertEquals(preview.firstStageGoal, result.firstGoal)
+        assertEquals(PaceRange(438.0, 468.0), result.pace)
+        assertEquals(options, result.intermediateOptions)
+        assertEquals(options.last(), result.defaultIntermediate)
     }
 
     @Test
-    fun `같은 입력이면 항상 같은 추천이다`() {
-        AssessmentFixtures.US2.forEach { assertEquals(recommend(it), recommend(it), it.name) }
+    fun `늘리기·줄이기 이유는 측정 거리·시간과 1단계 목표로 만든다`() {
+        val extend = recommend(AssessmentFixtures.JOURNEY_EXTEND_30MIN)
+        val reduce = recommend(AssessmentFixtures.JOURNEY_REDUCE_10KM)
+
+        // FakeJourneyRules 기본값: 시간 고정은 30분 동안 3km, 거리 고정은 10km 30분.
+        assertEquals("3km를 20분에 달렸으니 30분 동안 3km부터 시작해요", extend.reason)
+        assertEquals("4km를 26분에 달렸으니 10km 30분부터 시작해요", reduce.reason)
     }
 
     @Test
-    fun `체중 목표는 측정할 수 있어도 달리기 사다리를 추천하지 않는다`() {
-        val sample = AssessmentFixtures.RECOMMEND_DISTANCE_300M_EX5
+    fun `버티기 이유는 쉬지 않고 달린 값으로 만들고 처음 달려요는 가장 긴 연속 달리기를 쓴다`() {
+        val rules = FakeJourneyRules()
+        val hold =
+            rules.defaultPreview(AssessmentFixtures.JOURNEY_HOLD_WALK_RUN.target).copy(
+                kind = JourneyKind.HOLD,
+                firstStageGoal = Goal(Axis.DURATION, durationMs = 162_000),
+            )
+        rules.preview = hold
+
+        val walkRun = recommend(AssessmentFixtures.JOURNEY_HOLD_WALK_RUN, rules)
+        val slow = recommend(AssessmentFixtures.JOURNEY_HOLD_SLOW, rules)
+
+        assertEquals("3분을 쉬지 않고 달렸으니 2분 42초부터 늘려 가요", walkRun.reason)
+        assertEquals("10분을 쉬지 않고 달렸으니 2분 42초부터 늘려 가요", slow.reason)
+        assertEquals(ContinuousSegment(180_000, 450.0), rules.firstJourneyCalls[0].longestContinuous)
+        assertNull(rules.firstJourneyCalls[1].longestContinuous)
+    }
+
+    @Test
+    fun `같은 입력이면 같은 추천이다`() {
+        AssessmentFixtures.US2.forEach { sample ->
+            assertEquals(recommend(sample), recommend(sample), sample.name)
+        }
+    }
+
+    @Test
+    fun `체감 강도 1과 5는 같은 추천이다`() {
+        val sample = AssessmentFixtures.JOURNEY_EXTEND_30MIN
+        val rules = FakeJourneyRules()
+
+        val easy = LadderRecommender.recommend(measurement(sample, perceivedExertion = 1), sample.computation, sample.target, rules)
+        val hard = LadderRecommender.recommend(measurement(sample, perceivedExertion = 5), sample.computation, sample.target, rules)
+
+        assertEquals(easy, hard)
+    }
+
+    @Test
+    fun `무효 측정으로는 추천하지 않는다`() {
+        val sample = AssessmentFixtures.JOURNEY_EXTEND_30MIN
+
         assertThrows<IllegalArgumentException> {
             LadderRecommender.recommend(
-                measurement(sample),
-                Axis.WEIGHT,
-                Goal(Axis.WEIGHT, targetWeightKg = 63.0),
-                null,
-                rules,
+                measurement(sample).copy(valid = false, perceivedExertion = null, invalidReason = "SHORT_DISTANCE"),
+                sample.computation,
+                sample.target,
+                FakeJourneyRules(),
             )
         }
-    }
-
-    @Test
-    fun `체감 강도 4와 5만 한 칸 쉽게 잡는다`() {
-        val base = AssessmentFixtures.RECOMMEND_DURATION_20MIN_EX3
-        val byExertion = (1..5).associateWith { recommend(base.copy(perceivedExertion = it)) }
-
-        (1..3).forEach { assertFalse(byExertion.getValue(it).easedByExertion, "체감 $it") }
-        (4..5).forEach { assertTrue(byExertion.getValue(it).easedByExertion, "체감 $it") }
-        assertEquals(Goal(Axis.DURATION, durationMs = 14 * MIN), byExertion.getValue(5).firstGoal)
-    }
-
-    @Test
-    fun `조금 쉽게는 체감 강도까지 반영한 추천에서 한 칸 더 쉽게 잡는다`() {
-        val eased = recommend(AssessmentFixtures.RECOMMEND_DURATION_20MIN_EX4)
-
-        assertEquals(Goal(Axis.DURATION, durationMs = 14 * MIN), eased.firstGoal)
-        assertEquals(Goal(Axis.DURATION, durationMs = 12 * MIN), eased.easierGoal)
-        assertEquals(eased.easierGoal, LadderRecommender.easier(eased.firstGoal, Axis.DURATION, null, rules))
-    }
-
-    @Test
-    fun `시간은 분 단위로 내리고 범위 안으로 맞춘다`() {
-        val base = AssessmentFixtures.RECOMMEND_DURATION_20MIN_EX3
-        // 20분 30초 × 0.8 = 16분 24초 → 16분
-        assertEquals(Goal(Axis.DURATION, durationMs = 16 * MIN), recommend(base.copy(sustainedMs = 20 * MIN + 30_000)).firstGoal)
-        // 50초 × 0.8 = 40초 → 최저 1분
-        assertEquals(Goal(Axis.DURATION, durationMs = MIN), recommend(base.copy(sustainedMs = 50_000)).firstGoal)
-        // 160분 × 0.8 = 128분 → 최고 120분
-        assertEquals(Goal(Axis.DURATION, durationMs = 120 * MIN), recommend(base.copy(sustainedMs = 160 * MIN)).firstGoal)
-    }
-
-    @Test
-    fun `거리는 10m 단위로 내리고 기록은 초 단위로 올린다`() {
-        val distance = AssessmentFixtures.RECOMMEND_DISTANCE_300M_EX5.copy(distanceMeters = 2_457.0, perceivedExertion = 3)
-        assertEquals(Goal(Axis.DISTANCE, distanceMeters = 1_960.0), recommend(distance).firstGoal)
-
-        // 6:01/km × 5km = 30:05 → × 1.05 = 31:35.25 → 31:36
-        val record = AssessmentFixtures.RECOMMEND_RECORD_3KM_EX2.copy(paceSecPerKm = 361.0, estimatedTargetTimeMs = 1_805_000)
-        assertEquals(31 * MIN + 36_000, recommend(record).firstGoal.targetTimeMs)
-    }
-
-    @Test
-    fun `기록 줄이기 목표 기록은 쉽게 잡을수록 늘어난다`() {
-        val sample = AssessmentFixtures.RECOMMEND_RECORD_3KM_EX2
-        val eased = recommend(sample.copy(perceivedExertion = 4))
-
-        assertEquals(32 * MIN + 30_000, eased.firstGoal.targetTimeMs)
-        assertEquals(33 * MIN + 30_000, eased.easierGoal.targetTimeMs)
-        assertEquals(5_000.0, eased.firstGoal.distanceMeters)
-    }
-
-    @Test
-    fun `목표 페이스 범위는 편한 페이스 ±15초다`() {
-        assertEquals(PaceRange(405.0, 435.0), recommend(AssessmentFixtures.RECOMMEND_DURATION_20MIN_EX3).pace)
-    }
-
-    @Test
-    fun `이유 문구는 코치 규칙의 해요체를 지킨다`() {
-        AssessmentFixtures.US2.forEach { sample ->
-            val reason = recommend(sample).reason
-            reason.split(". ").forEach { assertTrue(it.endsWith("요"), "${sample.name}: $it") }
-        }
-    }
-
-    private companion object {
-        const val MIN = 60_000L
     }
 }

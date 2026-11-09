@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,9 +16,9 @@ import androidx.compose.ui.res.stringResource
 import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
 import com.learnrun.core.designsystem.format.LocalTimeFormatter
 import com.learnrun.core.designsystem.theme.LearnRunTextStyles
+import com.learnrun.core.domain.assessment.AssessmentRules
 import com.learnrun.core.domain.assessment.model.AssessmentHudState
 import com.learnrun.core.domain.assessment.model.Remaining
-import com.learnrun.core.domain.assessment.model.SegmentKind
 import com.learnrun.feature.assessment.AssessmentDimens
 import com.learnrun.feature.assessment.AssessmentFormat
 import com.learnrun.feature.assessment.R
@@ -46,18 +45,6 @@ fun AssessmentHud(
         verticalArrangement = Arrangement.spacedBy(AssessmentDimens.sectionGap),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        state.segment?.let { segment ->
-            AssistChip(
-                onClick = {},
-                label = {
-                    Text(
-                        stringResource(
-                            if (segment == SegmentKind.RUN) R.string.assessment_hud_segment_run else R.string.assessment_hud_segment_walk,
-                        ),
-                    )
-                },
-            )
-        }
         Metric(label = stringResource(R.string.assessment_hud_elapsed), value = time.elapsed(state.elapsedMs), large = true)
         Row(horizontalArrangement = Arrangement.spacedBy(AssessmentDimens.sectionGap)) {
             Metric(label = stringResource(R.string.assessment_hud_distance), value = AssessmentFormat.kilometers(state.distanceMeters))
@@ -76,6 +63,14 @@ fun AssessmentHud(
 
                     is Remaining.SafetyLimit -> {
                         stringResource(R.string.assessment_hud_remaining_safety, durationText(remaining.remainingMs))
+                    }
+
+                    is Remaining.MinimumMoving -> {
+                        stringResource(
+                            R.string.assessment_hud_remaining_minimum,
+                            (AssessmentRules.MIN_MOVING_MS / 60_000).toInt(),
+                            durationText(remaining.remainingMs),
+                        )
                     }
                 },
             style = MaterialTheme.typography.titleMedium,

@@ -25,7 +25,7 @@ object StageLockedTestTags {
 /**
  * 첫 유효 측정 전 004 스테이지 홈에 넣는 잠금 내용(FR-016, US1 AS8). 이동은 app 모듈 route 콜백으로 한다.
  * [onStart]는 005 측정 모드 시작 화면으로 보낸다. 자유 달리기 진입점은 두지 않는다.
- * 측정은 끝났는데 체감 강도·시작 강도를 아직 고르지 않았으면 [onContinueSelection]으로 이어서 고르게 한다.
+ * 측정은 끝났는데 체감 강도를 아직 고르지 않았거나 첫 여정을 시작하지 않았으면 [onContinueSelection]으로 이어서 하게 한다.
  */
 @Composable
 fun StageLockedContent(

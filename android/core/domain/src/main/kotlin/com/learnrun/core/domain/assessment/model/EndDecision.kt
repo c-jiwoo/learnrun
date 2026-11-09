@@ -25,11 +25,12 @@ data class AssessmentHudState(
     val distanceMeters: Double,
     val currentPaceSecPerKm: Double?,
     val remaining: Remaining,
-    // 처음 달려요(WALK_RUN)만 채운다.
-    val segment: SegmentKind?,
 ) : com.learnrun.core.domain.tracking.PolicyView
 
-/** 목표까지 남은 값. 목표가 없으면 안전 상한까지 남은 시간이다. 값은 0 아래로 내려가지 않는다. */
+/**
+ * 목표까지 남은 값. 목표가 없으면 안전 상한까지 남은 시간이고, 목표에 닿았지만 이동 10분 전이면 이동 10분까지 남은 시간이다(FR-004).
+ * 값은 0 아래로 내려가지 않는다.
+ */
 sealed interface Remaining {
     data class GoalDuration(
         val remainingMs: Long,
@@ -40,6 +41,10 @@ sealed interface Remaining {
     ) : Remaining
 
     data class SafetyLimit(
+        val remainingMs: Long,
+    ) : Remaining
+
+    data class MinimumMoving(
         val remainingMs: Long,
     ) : Remaining
 }

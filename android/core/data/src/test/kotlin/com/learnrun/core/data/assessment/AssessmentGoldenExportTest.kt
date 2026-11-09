@@ -4,7 +4,6 @@ import com.learnrun.core.data.db.RunFixtures
 import com.learnrun.core.data.db.entity.OutboxKind
 import com.learnrun.core.data.db.mapper.toAggregate
 import com.learnrun.core.data.db.mapper.toEntity
-import com.learnrun.core.data.repository.ProfileRepositoryImpl
 import com.learnrun.core.data.repository.StageRepositoryImpl
 import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.data.sync.OutboxWriter
@@ -12,9 +11,7 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.run.RunRecord
-import com.learnrun.core.domain.model.stage.LadderChoice
-import com.learnrun.core.domain.stage.DefaultLadderReplacementRule
-import com.learnrun.core.domain.stage.DefaultLadderRules
+import com.learnrun.core.domain.stage.DefaultJourneyRules
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.fixtures.assessment.AssessmentFixtures
 import com.learnrun.core.fixtures.assessment.AssessmentRunSpec
@@ -64,16 +61,7 @@ class AssessmentGoldenExportTest {
         val outbox = OutboxWriter(ids)
         val stages = StageRepositoryImpl(account.databases, outbox, clock, StageRuleEngineImpl(), ids)
         repository =
-            AssessmentRepositoryImpl(
-                account.databases,
-                outbox,
-                clock,
-                ids,
-                stages,
-                ProfileRepositoryImpl(account.databases, outbox, clock, ids),
-                DefaultLadderRules(),
-                DefaultLadderReplacementRule(),
-            )
+            AssessmentRepositoryImpl(account.databases, outbox, ids, stages, DefaultJourneyRules())
     }
 
     @After
@@ -109,7 +97,7 @@ class AssessmentGoldenExportTest {
             }
             // 2. 첫 유효 측정(기록 줄이기, 예상 기록) → 기본으로 시작해 첫 StageState.
             val first = repository.saveValid(insert(AssessmentFixtures.RECORD_3KM.spec, seed = 200).id, perceivedExertion = 2).getOrNull()!!
-            assertEquals(DomainResult.Success(Unit), repository.choose(first.id, LadderChoice.DEFAULT))
+            assertEquals(DomainResult.Success(Unit), repository.start(first.id))
             // 3. 고르지 않은 재측정들. 새 제안마다 앞선 대기 제안이 취소된다. 목표 없는 측정(goal=null)도 들어 있다.
             AssessmentFixtures.US1
                 .filter { it.expected.valid && it != AssessmentFixtures.RECORD_3KM }
@@ -119,17 +107,6 @@ class AssessmentGoldenExportTest {
                     ->
                     repository.saveValid(insert(sample.spec, seed = 300L + index).id, perceivedExertion = 3)
                 }
-            // 4. 재측정 새로 짜기(조금 쉽게) → RESERVED, 다음 재측정에서 지금 스테이지 유지 → KEPT와 앞선 RESERVED 취소.
-            val reserve =
-                repository
-                    .saveValid(
-                        insert(AssessmentFixtures.SHORT_STOP_10S.spec, seed = 400).id,
-                        perceivedExertion = 4,
-                    ).getOrNull()!!
-            assertEquals(DomainResult.Success(Unit), repository.choose(reserve.id, LadderChoice.EASIER))
-            val keep = repository.saveValid(insert(AssessmentFixtures.USER_12MIN.spec, seed = 401).id, perceivedExertion = 3).getOrNull()!!
-            assertEquals(DomainResult.Success(Unit), repository.choose(keep.id, LadderChoice.KEEP))
-
             val exported = export()
             if (System.getenv("LEARNRUN_UPDATE_GOLDEN") == "true" || !golden.exists()) {
                 golden.parentFile.mkdirs()
