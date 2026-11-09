@@ -354,7 +354,7 @@ class TrainingPurgeTest extends TrainingTestSupport {
   }
 
   @Test
-  void TR_EXPIRE_removesJourneyLinkOnlyAfterLastRecordOfJourneyExpires() {
+  void TR_EXPIRE_keepsJourneyLinkSoLateRunOfSameJourneyReusesKey() {
     var account = createAccount();
     UUID consent = consent(account);
     UUID journeyId = UUID.randomUUID();
@@ -370,24 +370,30 @@ class TrainingPurgeTest extends TrainingTestSupport {
                 .withTrainingConsentId(consent));
     collector.run();
     String key = record(second).path("start_conditions").path("journeyRefKey").asText();
-    jdbc.update(
-        "UPDATE training.training_records SET expires_at = ? WHERE source_ref_key = ?",
-        NOW.atOffset(ZoneOffset.UTC),
-        UUID.fromString(record(first).path("source_ref_key").asText()));
-    clock.setNow(NOW.plusSeconds(60));
+    assertEquals(key, record(first).path("start_conditions").path("journeyRefKey").asText());
+    clock.setNow(NOW.atZone(ZoneOffset.UTC).plusYears(2).plusSeconds(1).toInstant());
     purge.run();
-    // 남은 기록이 같은 여정 구분 키를 쓰므로 대응은 유지한다.
-    assertEquals(1, count("training.training_records"));
+    // 여정 J의 기록이 모두 만료돼도 여정 대응은 run 링크처럼 가명 링크가 지워질 때까지 남는다.
+    assertEquals(0, count("training.training_records"));
+    assertEquals(2, count("training_link.pseudonym_run_links"));
     assertEquals(
         key,
         jdbc.queryForObject(
             "SELECT journey_ref_key::text FROM training_link.pseudonym_journey_links",
             String.class));
-    clock.setNow(NOW.atZone(ZoneOffset.UTC).plusYears(2).plusSeconds(61).toInstant());
+
+    // 늦게 동기화된 같은 여정의 새 run은 run 링크가 없어 새로 수집되고, 같은 여정 구분 키를 쓴다.
+    UUID late =
+        run(
+            account,
+            journeyStart(STARTED_AT.plusSeconds(172800), JourneyKind.HOLD, Axis.DISTANCE, journeyId)
+                .withTrainingConsentId(consent));
+    collector.run();
+    assertEquals(1, count("training.training_records"));
+    assertEquals(key, record(late).path("start_conditions").path("journeyRefKey").asText());
+    // 수집 직후 purge가 돌아도 대응과 기록의 키가 그대로 남는다.
     purge.run();
-    assertEquals(0, count("training.training_records"));
-    assertEquals(0, count("training_link.pseudonym_journey_links"));
-    // run 링크는 재수집 방지 표식으로 남는다.
-    assertEquals(2, count("training_link.pseudonym_run_links"));
+    assertEquals(1, count("training_link.pseudonym_journey_links"));
+    assertEquals(key, record(late).path("start_conditions").path("journeyRefKey").asText());
   }
 }
