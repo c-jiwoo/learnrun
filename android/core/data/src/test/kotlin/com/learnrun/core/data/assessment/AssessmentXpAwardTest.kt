@@ -11,12 +11,18 @@ import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.data.stage.RunFinalizedHook
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.stage.MeasurementResult
+import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.stage.DefaultJourneyRules
+import com.learnrun.core.domain.stage.JourneyGoalUnreachableException
+import com.learnrun.core.domain.stage.JourneyPreview
+import com.learnrun.core.domain.stage.JourneyRules
+import com.learnrun.core.domain.stage.ProfileStageTarget
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.fixtures.assessment.AssessmentFixtures
 import com.learnrun.core.fixtures.assessment.AssessmentRunSpec
@@ -45,6 +51,9 @@ class AssessmentXpAwardTest {
     private val calls = mutableListOf<Pair<RunRecord, MeasurementResult?>>()
     private val recorder = RunFinalizedHook { _: LearnRunDatabase, run, measurement -> calls += run to measurement }
     private lateinit var account: TestAccount
+    private lateinit var outbox: OutboxWriter
+    private lateinit var stages: StageRepositoryImpl
+    private lateinit var xp: XpAwardWriter
     private lateinit var repository: AssessmentRepositoryImpl
 
     @Before
@@ -58,18 +67,42 @@ class AssessmentXpAwardTest {
                     .toEntity(null, null),
             )
         }
-        val outbox = OutboxWriter(ids)
-        val stages = StageRepositoryImpl(account.databases, outbox, clock, StageRuleEngineImpl())
-        val xp = XpAwardWriter(XpAwardStore(), ids, clock)
-        repository =
-            AssessmentRepositoryImpl(
-                account.databases,
-                outbox,
-                ids,
-                stages,
-                DefaultJourneyRules(),
-                finalizedHooks = setOf(xp, recorder),
-            )
+        outbox = OutboxWriter(ids)
+        stages = StageRepositoryImpl(account.databases, outbox, clock, StageRuleEngineImpl())
+        xp = XpAwardWriter(XpAwardStore(), ids, clock)
+        repository = repository(DefaultJourneyRules())
+    }
+
+    private fun repository(rules: JourneyRules) =
+        AssessmentRepositoryImpl(
+            account.databases,
+            outbox,
+            ids,
+            stages,
+            rules,
+            reassessmentJourneys = stages,
+            finalizedHooks = setOf(xp, recorder),
+        )
+
+    // 첫 측정을 저장하고 첫 여정을 시작해 재측정할 수 있는 상태로 만든다. 첫 측정 hook 호출은 지운다.
+    private suspend fun startFirstJourney() {
+        val first = repository.saveValid(insertRun(AssessmentFixtures.USER_12MIN.spec, seed = 1).id, perceivedExertion = 3).getOrNull()!!
+        assertEquals(DomainResult.Success(Unit), repository.start(first.id))
+        calls.clear()
+    }
+
+    private suspend fun assertSingleCall(
+        run: RunRecord,
+        type: MeasurementType,
+    ) {
+        assertEquals(1, calls.size)
+        assertEquals(run.id, calls.single().first.id)
+        val measurement = calls.single().second
+        assertNotNull(measurement)
+        assertEquals(run.id, measurement!!.runId)
+        assertEquals(type, measurement.type)
+        val award = account.db.xpAwardDao().byRun(account.userId.toString(), run.id.toString())
+        assertEquals(10, award?.amount)
     }
 
     @After
@@ -112,6 +145,52 @@ class AssessmentXpAwardTest {
             val measurement = calls.single().second
             assertNotNull(measurement)
             assertEquals(false, measurement!!.valid)
+        }
+
+    @Test
+    fun `004가 첫 여정을 풀지 못해 측정만 남겨도 hook을 한 번 부른다`() =
+        runTest {
+            // 004가 중간 목표로도 30단계 안에 닿는 여정을 풀지 못하는 경우를 규칙 대역으로 만든다.
+            val unsolvable =
+                object : JourneyRules by DefaultJourneyRules() {
+                    override fun firstJourney(
+                        measurement: MeasurementResult,
+                        target: ProfileStageTarget,
+                    ): JourneyPreview = throw JourneyGoalUnreachableException("unreachable")
+                }
+            val repository = repository(unsolvable)
+            val run = insertRun(AssessmentFixtures.USER_12MIN.spec, seed = 3)
+            val unavailable = DomainResult.Failure(AssessmentRepositoryImpl.JOURNEY_UNAVAILABLE)
+
+            assertEquals(unavailable, repository.saveValid(run.id, perceivedExertion = 3))
+            assertEquals(unavailable, repository.saveValid(run.id, perceivedExertion = 3))
+
+            assertSingleCall(run, MeasurementType.FIRST)
+        }
+
+    @Test
+    fun `재측정 수준이 1단계 이상이면 측정 결과만 남기고 hook을 한 번 부른다`() =
+        runTest {
+            startFirstJourney()
+            val run = insertRun(AssessmentFixtures.REASSESS_ABOVE_FIRST.spec, seed = 4)
+
+            assertEquals(DomainResult.Success(null), repository.saveValid(run.id, perceivedExertion = 3))
+            assertEquals(DomainResult.Success(null), repository.saveValid(run.id, perceivedExertion = 3))
+
+            assertSingleCall(run, MeasurementType.REASSESSMENT)
+        }
+
+    @Test
+    fun `재측정 수준이 1단계보다 낮아 새 여정을 제안해도 hook을 한 번 부른다`() =
+        runTest {
+            startFirstJourney()
+            val run = insertRun(AssessmentFixtures.REASSESS_BELOW_FIRST.spec, seed = 5)
+
+            val proposal = repository.saveValid(run.id, perceivedExertion = 3).getOrNull()
+            assertNotNull(proposal)
+            assertEquals(DomainResult.Success(proposal), repository.saveValid(run.id, perceivedExertion = 3))
+
+            assertSingleCall(run, MeasurementType.REASSESSMENT)
         }
 
     private companion object {
