@@ -79,6 +79,8 @@ Epic: S15P31E104-446
 - [x] T030 [US1] 로컬 서버에 실제 GMS(`provider=gms`, 모델 `gpt-6-luna`, `prompt-version=report-v1`)를 연결해 quickstart Q1 20회 실측: `latency_ms` p50·p90과 검사 통과율을 결과 기록 파일에 남긴다. p90 > 10초면 research R14 순서로 줄이고 다시 잰다 (specs/018-ai-report/verification.md)
 - [x] T031 [US1] T030 통과 뒤 `learnrun.feedback.prompt-version` 기본값을 `report-v1`로 바꾸고 `infra/dev-server/server.env.example` 주석에 전환 사실과 되돌리는 방법(`LEARNRUN_FEEDBACK_PROMPT_VERSION=feedback-v1`)을 적는다 (server/src/main/resources/application.yml, infra/dev-server/server.env.example)
 
+- [x] T116 [US1] 결과 화면 AI 카드는 기다리는 동안만 최대 높이로 자리를 잡고, 도착하면 내용 높이로 줄여 빈 공간을 없앤다(010 FR-016·018 R3 개정) (T019·T028 변경) (android/feature/report/src/, specs/010-ai-feedback/spec.md, specs/018-ai-report/) (S15P31E104-498)
+
 **Checkpoint**: 새 러닝은 세 칸, 이전 러닝은 문장형으로 보인다. US1만으로 배포할 수 있다.
 
 ---
