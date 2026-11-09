@@ -10,6 +10,8 @@ import com.learnrun.consent.*;
 import com.learnrun.run.*;
 import com.learnrun.shared.event.RunAreaApplied;
 import com.learnrun.shared.event.RunSection;
+import com.learnrun.shared.model.Axis;
+import com.learnrun.stage.JourneyKind;
 import com.learnrun.stage.RunKind;
 import com.learnrun.support.ApiIntegrationTest;
 import com.learnrun.support.MutableClock;
@@ -82,6 +84,20 @@ abstract class TrainingTestSupport extends ApiIntegrationTest {
 
   RunStart start(RunKind kind) {
     return postEffectiveFixture(RunSamples.start(kind), RunStart.class);
+  }
+
+  /** 1.6.0 여정 유지 달리기. 여정은 서버에 아직 없어도 받는다. */
+  RunStart journeyStart(Instant at, JourneyKind kind, Axis axis, UUID journeyId) {
+    var journey =
+        RunSamples.journeyStart(RunKind.MAINTENANCE, kind, axis, journeyId, UUID.randomUUID());
+    return start(at)
+        .withAxis(journey.axis())
+        .withTargetDistanceMeters(journey.targetDistanceMeters())
+        .withLadderId(journey.ladderId())
+        .withGoalSnapshot(journey.goalSnapshot())
+        .withStageRuleVersion(journey.stageRuleVersion())
+        .withJourneyId(journeyId)
+        .withJourneyKind(kind);
   }
 
   Tracking tracking() {

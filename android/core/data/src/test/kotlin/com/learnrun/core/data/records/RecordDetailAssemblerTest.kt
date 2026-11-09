@@ -12,20 +12,26 @@ import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.model.run.FixedTimeDistanceMeasurement
 import com.learnrun.core.domain.model.run.HeartRateSample
 import com.learnrun.core.domain.model.run.HeartRateSource
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.TargetDistanceMeasurement
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.port.FeedbackEmptyReason
 import com.learnrun.core.domain.port.FeedbackRepository
 import com.learnrun.core.domain.port.FeedbackView
 import com.learnrun.core.domain.port.SyncCoordinator
 import com.learnrun.core.domain.port.SyncPhase
 import com.learnrun.core.domain.port.SyncStatus
+import com.learnrun.core.domain.records.FixedTimeDistanceState
+import com.learnrun.core.domain.records.HoldDistanceDetail
 import com.learnrun.core.domain.records.RecordVerdict
 import com.learnrun.core.domain.records.RecordXpReader
 import com.learnrun.core.domain.records.TargetDistanceState
@@ -361,6 +367,128 @@ class RecordDetailAssemblerTest {
             account.databases.lock()
             assertNull(repository().observeDetail(run.id).first())
         }
+
+    @Test fun `JOURNEY_DETAIL 늘리기는 report 유무와 저장 행으로 고정 시간 안 거리 상태를 나눈다`() {
+        val extend = journeyRun(JourneyKind.EXTEND, Axis.DURATION)
+        val assembler = RecordDetailAssembler()
+
+        fun detail(record: RunRecord) = assembler.assemble(record, null, null, FeedbackView.Waiting, null)
+        assertEquals(FixedTimeDistanceState.Calculating, detail(extend.copy(report = null)).fixedTimeDistance)
+        assertEquals(FixedTimeDistanceState.Incomplete, detail(extend).fixedTimeDistance)
+        val measured = detail(extend.copy(report = extend.report!!.copy(fixedTimeDistanceMeasurement = fixedTime(extend))))
+        assertEquals(FixedTimeDistanceState.Measured(FIXED_DURATION_MS, 4_500.0, 4_600.0), measured.fixedTimeDistance)
+        assertEquals(JourneyKind.EXTEND, measured.startConditions.journeyKind)
+        assertEquals(extend.start.journeyId, measured.startConditions.journeyId)
+        // 늘리기는 시간 고정이라 전체 이동·최대 연속 줄도 같이 보이고, 목표 거리 실측·버티기 거리는 없다.
+        assertEquals(extend.tracking.movingMs, measured.durationAxis!!.movingMs)
+        assertNull(measured.targetDistance)
+        assertNull(measured.holdDistance)
+    }
+
+    @Test fun `JOURNEY_DETAIL 버티기는 거리 고정이면 가장 긴 연속 구간 거리, 시간 고정이면 연속 시간 줄을 채운다`() {
+        val assembler = RecordDetailAssembler()
+
+        fun detail(record: RunRecord) = assembler.assemble(record, null, null, FeedbackView.Waiting, null)
+        val holdDistance = journeyRun(JourneyKind.HOLD, Axis.DISTANCE)
+        val distance = detail(holdDistance.copy(tracking = holdDistance.tracking.copy(maxContinuousDistanceMeters = 3_200.0)))
+        assertEquals(HoldDistanceDetail(3_200.0), distance.holdDistance)
+        assertNull(distance.durationAxis)
+        assertNull(distance.targetDistance)
+        assertNull(distance.fixedTimeDistance)
+        // 값이 비어 있어도 줄은 남기고 화면이 "정보 없음"으로 보인다. 총 거리로 채우지 않는다.
+        assertEquals(HoldDistanceDetail(null), detail(holdDistance).holdDistance)
+        val holdDuration = detail(journeyRun(JourneyKind.HOLD, Axis.DURATION))
+        assertTrue(holdDuration.durationAxis != null)
+        assertNull(holdDuration.holdDistance)
+        assertNull(holdDuration.fixedTimeDistance)
+    }
+
+    @Test fun `JOURNEY_DETAIL 축 판단은 journeyKind를 먼저 보고 1_6_0 전 run은 저장된 축을 쓴다`() {
+        val assembler = RecordDetailAssembler()
+
+        fun detail(record: RunRecord) = assembler.assemble(record, null, null, FeedbackView.Waiting, null)
+        val reduce = journeyRun(JourneyKind.REDUCE, Axis.DISTANCE)
+        assertEquals(TargetDistanceState.Calculating, detail(reduce.copy(report = null)).targetDistance)
+        assertEquals(TargetDistanceState.Incomplete, detail(reduce).targetDistance)
+        assertNull(detail(reduce).durationAxis)
+        assertNull(detail(reduce).holdDistance)
+        val legacy = journeyRun(JourneyKind.EXTEND, Axis.DURATION)
+        val legacyStart = legacy.start.copy(journeyId = null, journeyKind = null, stageRuleVersion = null)
+        val legacyRecord = legacy.copy(start = legacyStart.copy(axis = Axis.RECORD))
+        assertEquals(TargetDistanceState.Incomplete, detail(legacyRecord).targetDistance)
+        val legacyDuration = detail(legacy.copy(start = legacyStart))
+        assertTrue(legacyDuration.durationAxis != null)
+        assertNull(legacyDuration.fixedTimeDistance)
+        val legacyDistance = detail(legacy.copy(start = legacyStart.copy(axis = Axis.DISTANCE)))
+        assertNull(legacyDistance.targetDistance)
+        assertNull(legacyDistance.holdDistance)
+        assertNull(legacyDistance.durationAxis)
+    }
+
+    @Test fun `JOURNEY_DETAIL 저장된 고정 시간 안 거리 행을 Room에서 읽고 현재 여정이 바뀌어도 당시 값을 그대로 보인다`() =
+        runTest {
+            val fixture = RecordsScenarios.generate(RecordsScenario.DETAIL_EQUALS)
+            account.db.seedRecords(fixture)
+            val extend = journeyRun(JourneyKind.EXTEND, Axis.DURATION, fixture.foundation.runs.last { it.report != null })
+            val stored = extend.copy(report = extend.report!!.copy(fixedTimeDistanceMeasurement = fixedTime(extend)))
+            account.db.runDao().upsertAggregate(stored.toAggregate())
+            val detail = repository().observeDetail(stored.id).first()!!
+            assertEquals(FixedTimeDistanceState.Measured(FIXED_DURATION_MS, 4_500.0, 4_600.0), detail.fixedTimeDistance)
+            assertEquals(stored.start, detail.startConditions)
+            fixture.foundation.stageState?.let {
+                account.db.stageDao().upsertStage(it.copy(currentStageNumber = it.currentStageNumber + 3).toEntity())
+            }
+            val after = repository().observeDetail(stored.id).first()!!
+            assertEquals(detail.startConditions, after.startConditions)
+            assertEquals(detail.fixedTimeDistance, after.fixedTimeDistance)
+        }
+
+    private fun journeyRun(
+        kind: JourneyKind,
+        axis: Axis,
+        base: RunRecord =
+            RecordsScenarios
+                .generate(RecordsScenario.DETAIL_EQUALS)
+                .foundation.runs
+                .last { it.report != null },
+    ): RunRecord {
+        val goal =
+            if (axis == Axis.DURATION) {
+                Goal(Axis.DURATION, durationMs = FIXED_DURATION_MS, distanceMeters = if (kind == JourneyKind.EXTEND) 4_600.0 else null)
+            } else {
+                Goal(Axis.DISTANCE, distanceMeters = 5_000.0, targetTimeMs = if (kind == JourneyKind.REDUCE) 1_800_000L else null)
+            }
+        return base.copy(
+            kind = RunKind.CHALLENGE,
+            start =
+                base.start.copy(
+                    axis = axis,
+                    journeyId = JOURNEY_ID,
+                    journeyKind = kind,
+                    stageRuleVersion = "stage-2.0.0",
+                    currentStageNumber = 3,
+                    selectedStageNumber = 3,
+                ),
+            goalSnapshot = base.goalSnapshot.copy(goal = goal),
+            tracking = base.tracking.copy(maxContinuousDistanceMeters = null),
+            report = base.report!!.copy(targetDistanceMeasurement = null, fixedTimeDistanceMeasurement = null),
+        )
+    }
+
+    private fun fixedTime(run: RunRecord) =
+        FixedTimeDistanceMeasurement(
+            run.id,
+            FIXED_DURATION_MS,
+            4_500.0,
+            run.startedAt.plusSeconds(1_800),
+            RecordsScenarios.NOW,
+            "report-1.3.0",
+        )
+
+    private companion object {
+        const val FIXED_DURATION_MS = 1_800_000L
+        val JOURNEY_ID = Id(UUID.fromString("7d0c6b2a-3f1e-4a5b-9c8d-1e2f3a4b5c6d"))
+    }
 
     private fun repository() = RecordsReadRepositoryImpl(account.databases, feedback, Optional.empty())
 }
