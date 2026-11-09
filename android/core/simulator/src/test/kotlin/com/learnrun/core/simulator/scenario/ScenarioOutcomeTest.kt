@@ -1,0 +1,257 @@
+package com.learnrun.core.simulator.scenario
+
+import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.model.PaceRange
+import com.learnrun.core.simulator.control.RunnerControl
+import com.learnrun.core.simulator.input.InputGenerator
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
+
+// T128: 결과별 시나리오 10종(FR-039)의 outcome 비율. 파일 값은 비율을 시나리오 자신의 목표·범위에 적용한 값이고,
+// 다른 목표·범위에 적용하면 종료 시각·종료 명령·러너 페이스가 비율대로 바뀐다.
+class ScenarioOutcomeTest {
+    private fun load(name: String): Scenario {
+        val parsed = ScenarioResources.load(name)
+        assertTrue(parsed is ScenarioParseResult.Valid, "$name: $parsed")
+        return (parsed as ScenarioParseResult.Valid).scenario
+    }
+
+    private fun start(scenario: Scenario): JsonObject =
+        scenario.initialData
+            .getValue("startCondition")
+            .jsonObject
+            .getValue("start")
+            .jsonObject
+
+    // 시나리오 시작 조건의 이번 러닝 목표와 목표 페이스 범위.
+    private fun ownGoal(scenario: Scenario): Goal =
+        Goal(
+            Axis.DURATION,
+            durationMs =
+                start(scenario)
+                    .getValue("goalSnapshot")
+                    .jsonObject
+                    .getValue("goal")
+                    .jsonObject
+                    .getValue("durationMs")
+                    .jsonPrimitive.long,
+        )
+
+    private fun ownRange(scenario: Scenario): PaceRange {
+        val pace = start(scenario).getValue("targetPace").jsonObject
+        return PaceRange(pace.getValue("fastSecPerKm").jsonPrimitive.double, pace.getValue("slowSecPerKm").jsonPrimitive.double)
+    }
+
+    private fun finishAt(scenario: Scenario): Long = scenario.events.single { it.payload == EventPayload.RunCommand(RunAction.FINISH) }.atMs
+
+    @Test
+    fun `결과별 시나리오는 10종이고 앱 목록에 보이며 기본 6종 집계에는 들어가지 않는다`() {
+        assertEquals(10, ScenarioResources.OUTCOMES.size)
+        assertTrue(ScenarioResources.available().containsAll(ScenarioResources.OUTCOMES))
+        assertTrue(ScenarioResources.OUTCOMES.none { it in ScenarioResources.NAMES })
+    }
+
+    @ParameterizedTest
+    @MethodSource("outcomes")
+    fun `10분 목표이고 비율을 자기 목표·범위에 적용하면 파일 값 그대로다`(name: String) {
+        val scenario = load(name)
+        val outcome = scenario.outcome!!
+        assertEquals(600_000L, ownGoal(scenario).durationMs)
+
+        val applied = OutcomeScaling.apply(scenario, ownGoal(scenario), ownRange(scenario))!!.scenario
+
+        assertEquals(scenario.endAtMs, applied.endAtMs)
+        assertEquals(scenario.events, applied.events)
+        assertEquals(scenario.runner, applied.runner)
+        assertEquals(scenario.expected, applied.expected)
+        assertEquals(scenario.endAtMs, finishAt(scenario))
+        outcome.lengthRatio?.let { assertEquals(Math.round(600_000 * it), scenario.endAtMs) }
+    }
+
+    @Test
+    fun `통과 계열은 12분, 실패는 8분, 짧은 기록은 2분 30초다`() {
+        assertEquals(720_000L, load("result-pass").endAtMs)
+        assertEquals(720_000L, load("result-overpace").endAtMs)
+        assertEquals(720_000L, load("result-late-fatigue").endAtMs)
+        assertEquals(720_000L, load("result-challenge-pass").endAtMs)
+        assertEquals(480_000L, load("result-fail").endAtMs)
+        assertEquals(480_000L, load("result-challenge-fail").endAtMs)
+        assertEquals(150_000L, load("result-short").endAtMs)
+        // 구간 페이스 변동계수는 1km 구간 2개 이상이 있어야 계산해서, 흔들림은 15분(1.5배) 달린다.
+        assertEquals(900_000L, load("result-pass-swing").endAtMs)
+        // 더 높은 단계 안내는 여정의 여러 단계 위 목표에 닿도록 1.5배 달린다.
+        assertEquals(900_000L, load("result-level-up").endAtMs)
+    }
+
+    @Test
+    fun `기존 시나리오에는 outcome이 없다`() {
+        (ScenarioResources.NAMES + ScenarioResources.EXTRA).forEach { assertNull(load(it).outcome, it) }
+    }
+
+    // 계정 목표 30분, 범위 6:00~6:30/km(가운데 6:15)에 적용한다.
+    private val goal30 = Goal(Axis.DURATION, durationMs = 1_800_000)
+    private val range = PaceRange(360.0, 390.0)
+
+    @Test
+    fun `목표 30분이면 길이를 비율대로 늘리고 종료 명령을 옮긴다`() {
+        val pass = OutcomeScaling.apply(load("result-pass"), goal30, range)!!
+        assertEquals(2_160_000L, pass.scenario.endAtMs)
+        assertEquals(2_160_000L, finishAt(pass.scenario))
+        assertEquals(375.0, pass.basePaceSecPerKm)
+        assertEquals(375.0, pass.scenario.runner.basePaceSecPerKm)
+        // 끝 시각에 보던 기대 결과도 새 끝 시각으로 옮긴다.
+        assertTrue(
+            pass.scenario.expected.assertions
+                .all { it.atMs == 2_160_000L },
+        )
+
+        val fail = OutcomeScaling.apply(load("result-fail"), goal30, range)!!
+        assertEquals(1_440_000L, fail.scenario.endAtMs)
+        assertEquals(1_440_000L, finishAt(fail.scenario))
+    }
+
+    @Test
+    fun `페이스는 범위 기준점에서 비율만큼 벗어난다`() {
+        // 빠른 쪽 경계 360 × 0.9, 느린 쪽 경계 390 × 1.1.
+        assertEquals(324.0, OutcomeScaling.apply(load("result-overpace"), goal30, range)!!.basePaceSecPerKm)
+        assertEquals(429.0, OutcomeScaling.apply(load("result-too-slow"), goal30, range)!!.basePaceSecPerKm)
+
+        val fatigue = OutcomeScaling.apply(load("result-late-fatigue"), goal30, range)!!
+        // 빠른 쪽 경계 × 0.93로 달리다 종료 시각의 2/3부터 느린 쪽 경계까지 느려진다.
+        assertEquals(334.8, fatigue.basePaceSecPerKm)
+        assertEquals(1_440_000L, fatigue.fatigueStartAtMs)
+        assertEquals(1_440_000L, fatigue.scenario.runner.fatigueCurve.startAtMs)
+        assertEquals(390.0, fatigue.scenario.runner.fatigueCurve.endPaceSecPerKm)
+        assertTrue(fatigue.scenario.runner.fatigueCurve.enabled)
+    }
+
+    @Test
+    fun `흔들림은 1km마다 평소 페이스와 빠른 페이스를 번갈아 바꾼다`() {
+        val swing = OutcomeScaling.apply(load("result-pass-swing"), goal30, range)!!
+        // 평소 375초/km, 흔들림 360 × 0.8 = 288초/km. 경계는 375초, 663초, 1038초 …
+        assertEquals(288.0, swing.swingPaceSecPerKm)
+        val events = swing.scenario.events.filter { it.eventId.startsWith(OutcomeScaling.SWING_EVENT_PREFIX) }
+        assertEquals(listOf(375_000L, 663_000L, 1_038_000L), events.take(3).map { it.atMs })
+        assertEquals(
+            listOf(288.0, null, 288.0),
+            events.take(3).map { (it.payload as EventPayload.RunnerOverride).value },
+        )
+        assertTrue(events.all { it.atMs < swing.scenario.endAtMs })
+        assertEquals(2_700_000L, swing.scenario.endAtMs)
+    }
+
+    @Test
+    fun `길이가 절대값인 짧은 기록은 목표가 달라도 그대로다`() {
+        val short = OutcomeScaling.apply(load("result-short"), goal30, range)!!
+        assertEquals(150_000L, short.scenario.endAtMs)
+        assertEquals(375.0, short.basePaceSecPerKm)
+    }
+
+    @Test
+    fun `거리 목표면 목표 거리 × 비율을 정한 페이스로 달리는 시간이다`() {
+        val distance = Goal(Axis.DISTANCE, distanceMeters = 5_000.0)
+        // 6km × 375초/km = 2,250초.
+        assertEquals(2_250_000L, OutcomeScaling.apply(load("result-pass"), distance, range)!!.scenario.endAtMs)
+        // 흔들림: 7.5km = 375 + 288 + 375 + 288 + 375 + 288 + 375 + 0.5 × 288.
+        assertEquals(2_508_000L, OutcomeScaling.apply(load("result-pass-swing"), distance, range)!!.scenario.endAtMs)
+        assertNull(OutcomeScaling.apply(load("result-pass"), Goal(Axis.WEIGHT), range))
+    }
+
+    @Test
+    fun `다시 정한 시나리오도 입력을 만들 수 있다`() {
+        val applied = OutcomeScaling.apply(load("result-pass-swing"), goal30, range)!!.scenario
+        val ticks = InputGenerator(applied, watchEnabled = false).generateAll()
+        assertTrue(ticks.isNotEmpty())
+    }
+
+    private fun source(name: String): JsonObject = Json.parseToJsonElement(ScenarioResources.text(name)).jsonObject
+
+    @Test
+    fun `outcome 필드를 쓰고 다시 읽는다`() {
+        val scenario = load("result-late-fatigue")
+        val json = JsonObject(source("result-late-fatigue") + ("outcome" to ScenarioExporter.outcomeJson(scenario.outcome!!)))
+        val parsed = ScenarioParser.parse(json.toString()) as ScenarioParseResult.Valid
+        assertEquals(scenario.outcome, parsed.scenario.outcome)
+    }
+
+    @Test
+    fun `내보내기는 비율로 다시 정한 종료 시각과 이벤트를 쓴다`() {
+        val applied = OutcomeScaling.apply(load("result-pass"), goal30, range)!!.scenario
+        val control = RunnerControl(applied, InputGenerator(applied, watchEnabled = false))
+
+        val exported =
+            ScenarioExporter.export(source("result-pass"), control.applied, false, applied.runner, timing = applied)
+                as ScenarioExporter.Result.Exported
+
+        assertEquals(2_160_000L, exported.scenario.endAtMs)
+        assertEquals(2_160_000L, finishAt(exported.scenario))
+        assertEquals(375.0, exported.scenario.runner.basePaceSecPerKm)
+        assertTrue(
+            exported.scenario.expected.assertions
+                .all { it.atMs == 2_160_000L },
+        )
+        // 비율은 그대로 남아 다시 읽은 시나리오도 계정 목표에 맞출 수 있다.
+        assertEquals(load("result-pass").outcome, exported.scenario.outcome)
+    }
+
+    @Test
+    fun `outcome 값이 틀리면 경로로 거절한다`() {
+        val base = source("result-pass")
+        val outcome = base.getValue("outcome").jsonObject
+
+        fun errors(changed: JsonObject): List<ScenarioError> {
+            val result = ScenarioParser.parse(JsonObject(base + ("outcome" to changed)).toString())
+            assertTrue(result is ScenarioParseResult.Invalid, "거절돼야 한다: $result")
+            return (result as ScenarioParseResult.Invalid).errors
+        }
+
+        val pace = outcome.getValue("pace").jsonObject
+        assertTrue(
+            errors(JsonObject(outcome + ("pace" to JsonObject(pace + ("offsetRatio" to JsonPrimitive(-1.0))))))
+                .any { it.path == "$.outcome.pace.offsetRatio" && it.code == ScenarioErrorCode.OUT_OF_RANGE },
+        )
+        assertTrue(
+            errors(JsonObject(outcome + ("pace" to JsonObject(pace + ("anchor" to JsonPrimitive("EDGE"))))))
+                .any { it.path == "$.outcome.pace.anchor" && it.code == ScenarioErrorCode.INVALID_VALUE },
+        )
+        assertTrue(
+            errors(JsonObject(outcome + ("lengthRatio" to JsonPrimitive(0))))
+                .any { it.path == "$.outcome.lengthRatio" && it.code == ScenarioErrorCode.OUT_OF_RANGE },
+        )
+        assertTrue(errors(JsonObject(outcome - "swing")).any { it.path == "$.outcome.swing" && it.code == ScenarioErrorCode.MISSING_FIELD })
+        assertTrue(
+            errors(JsonObject(outcome + ("extra" to JsonNull))).any {
+                it.path == "$.outcome.extra" &&
+                    it.code == ScenarioErrorCode.UNKNOWN_FIELD
+            },
+        )
+        val fatigue = source("result-late-fatigue").getValue("outcome").jsonObject
+        val fatigueBase = source("result-late-fatigue")
+        val wrongStart =
+            JsonObject(
+                fatigue + ("fatigue" to JsonObject(fatigue.getValue("fatigue").jsonObject + ("startRatio" to JsonPrimitive(1.0)))),
+            )
+        val result = ScenarioParser.parse(JsonObject(fatigueBase + ("outcome" to wrongStart)).toString())
+        assertTrue(
+            (result as ScenarioParseResult.Invalid).errors.any { it.path == "$.outcome.fatigue.startRatio" },
+        )
+    }
+
+    companion object {
+        @JvmStatic
+        fun outcomes() = ScenarioResources.OUTCOMES
+    }
+}
