@@ -3,8 +3,6 @@ package com.learnrun.core.domain.stage
 import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
-import com.learnrun.core.domain.model.stage.AssessmentConfiguration
-import com.learnrun.core.domain.model.stage.ContinuousSegment
 import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.MeasurementResult
 import com.learnrun.core.domain.model.stage.StageState
@@ -19,13 +17,12 @@ fun interface ReassessmentLevelRule {
     /**
      * [measurement]가 지금 여정([ladder]) 단계 목표를 채우는 가장 높은 단계를 [ReassessmentLevel.AtStage]로 낸다.
      * 1단계도 채우지 못할 때만 측정 기준 새 여정(`JourneyRules.firstJourney`)을 [ReassessmentLevel.BelowFirstStage]로 제안한다.
-     * 처음 달려요 측정이면 [longestContinuous](003이 측정 run에서 다시 구한 가장 긴 연속 구간)가 있어야 한다.
+     * 처음 달려요 측정도 다른 측정과 같이 측정의 쉬지 않고 달린 값으로 본다(2026-11-09).
      */
     fun evaluate(
         ladder: StageLadder,
         state: StageState,
         measurement: MeasurementResult,
-        longestContinuous: ContinuousSegment?,
     ): ReassessmentLevel
 }
 
@@ -42,8 +39,7 @@ sealed interface ReassessmentLevel {
 }
 
 /**
- * [ReassessmentLevelRule]의 stage-2.0.0 구현. 수준 값은 쉬지 않고 달린 거리·시간이다. 일반 측정은 측정의 거리·시간,
- * 처음 달려요는 [ContinuousSegment]를 쓴다.
+ * [ReassessmentLevelRule]의 stage-2.0.0 구현. 수준 값은 측정의 쉬지 않고 달린 거리·시간이다. 처음 달려요 측정도 같다.
  *
  * - 늘리기: 측정 VDOT의 고정 시간 예상 거리 ≥ 단계 목표 거리(단계 목표 VDOT ≤ 측정 VDOT)
  * - 줄이기: 측정 VDOT의 고정 거리 예상 기록 ≤ 단계 목표 기록(단계 목표 VDOT ≤ 측정 VDOT)
@@ -61,24 +57,16 @@ class DefaultReassessmentLevelRule(
         ladder: StageLadder,
         state: StageState,
         measurement: MeasurementResult,
-        longestContinuous: ContinuousSegment?,
     ): ReassessmentLevel {
         if (!ladder.isJourney) invalid(ValidationCodes.NOT_ALLOWED, "ladder.ruleVersion")
         if (state.userId != ladder.userId) invalid(ValidationCodes.MISMATCH, "state.userId")
         if (state.ladderId != ladder.id) invalid(ValidationCodes.MISMATCH, "state.ladderId")
         if (measurement.userId != ladder.userId) invalid(ValidationCodes.MISMATCH, "measurement.userId")
         if (!measurement.valid) invalid(ValidationCodes.NOT_ALLOWED, "measurement.valid")
-        val walkRun = measurement.configuration == AssessmentConfiguration.WALK_RUN
-        if (walkRun && longestContinuous == null) invalid(ValidationCodes.REQUIRED, "longestContinuous")
-        val (distance, durationMs) =
-            if (walkRun) {
-                requireNotNull(longestContinuous).distanceMeters to longestContinuous.durationMs
-            } else {
-                measurement.distanceMeters to measurement.sustainedMs
-            }
-        val field = if (walkRun) "longestContinuous" else "measurement"
-        if (!distance.isFinite() || distance <= 0.0) invalid(ValidationCodes.OUT_OF_RANGE, "$field.distanceMeters")
-        if (durationMs <= 0L) invalid(ValidationCodes.OUT_OF_RANGE, "$field.durationMs")
+        val distance = measurement.distanceMeters
+        val durationMs = measurement.sustainedMs
+        if (!distance.isFinite() || distance <= 0.0) invalid(ValidationCodes.OUT_OF_RANGE, "measurement.distanceMeters")
+        if (durationMs <= 0L) invalid(ValidationCodes.OUT_OF_RANGE, "measurement.durationMs")
 
         val kind = ladder.kind ?: invalid(ValidationCodes.REQUIRED, "ladder.kind")
         val vdot = Vdot.of(distance, durationMs.toDouble())
@@ -102,7 +90,7 @@ class DefaultReassessmentLevelRule(
                     null,
                 )
             }
-        return ReassessmentLevel.BelowFirstStage(journeyRules.firstJourney(measurement, target, longestContinuous))
+        return ReassessmentLevel.BelowFirstStage(journeyRules.firstJourney(measurement, target))
     }
 
     private fun meets(

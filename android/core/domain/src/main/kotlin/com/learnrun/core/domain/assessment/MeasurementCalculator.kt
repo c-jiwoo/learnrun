@@ -3,7 +3,6 @@ package com.learnrun.core.domain.assessment
 import com.learnrun.core.domain.assessment.model.AssessmentPlan
 import com.learnrun.core.domain.assessment.model.InvalidReason
 import com.learnrun.core.domain.assessment.model.MeasurementComputation
-import com.learnrun.core.domain.assessment.model.SegmentKind
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.run.Pause
 import com.learnrun.core.domain.model.run.RoutePoint
@@ -11,7 +10,6 @@ import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.TrackSegment
 import com.learnrun.core.domain.model.run.TrackSegmentKind
 import com.learnrun.core.domain.model.run.TrackingEndReason
-import com.learnrun.core.domain.model.stage.AssessmentConfiguration
 import com.learnrun.core.domain.model.stage.MeasurementEndReason
 import java.time.Duration
 import java.time.Instant
@@ -84,17 +82,8 @@ object MeasurementCalculator {
 
         val profile = DistanceProfile(run.startedAt, endMs, tracking.routePoints, tracking.distanceMeters, moving)
         val distance = if (cutoffMs >= endMs) tracking.distanceMeters else round1(profile.at(cutoffMs))
-        val pace =
-            when (plan.configuration) {
-                AssessmentConfiguration.COMFORTABLE -> pace(sustainedMs, distance)
-                AssessmentConfiguration.WALK_RUN -> runSegmentPace(plan, moving, profile)
-            }
-
-        val longestRun =
-            when (plan.configuration) {
-                AssessmentConfiguration.COMFORTABLE -> null
-                AssessmentConfiguration.WALK_RUN -> longestRunPiece(plan, moving)
-            }
+        // 2026-11-09: 이전 WALK_RUN 측정도 이동 시간 ÷ 거리로 편한 페이스를 낸다(research R7, T141).
+        val pace = pace(sustainedMs, distance)
 
         val poorGps = sustainedMs > 0 && poorSignalMs(run, endMs, signalLost, moving) >= sustainedMs * AssessmentRules.POOR_GPS_RATIO
         val invalidReason =
@@ -120,8 +109,6 @@ object MeasurementCalculator {
             valid = valid,
             invalidReason = invalidReason,
             estimatedTargetTimeMs = estimated,
-            longestRunMs = longestRun?.length,
-            longestRunMeters = longestRun?.let { round1(profile.at(it.to) - profile.at(it.from)) },
         )
     }
 
@@ -161,28 +148,6 @@ object MeasurementCalculator {
             // 위치 서비스를 끈 것도 위치를 더 받을 수 없어 권한 회수와 같이 본다.
             TrackingEndReason.PERMISSION_REVOKED, TrackingEndReason.LOCATION_OFF -> MeasurementEndReason.PERMISSION_REVOKED
         }
-
-    // 처음 달려요는 달리기 구간에 속한 이동 시간과 거리만 쓴다(research R7).
-    private fun runSegmentPace(
-        plan: AssessmentPlan,
-        moving: List<Span>,
-        profile: DistanceProfile,
-    ): Double? {
-        val runSpans = plan.segments.filter { it.kind == SegmentKind.RUN }.map { Span(it.startMs, it.endMs) }
-        val pieces = moving.overlapWith(runSpans)
-        val runMs = pieces.sumOf { it.length }
-        val runMeters = pieces.sumOf { profile.at(it.to) - profile.at(it.from) }
-        return pace(runMs, runMeters)
-    }
-
-    // 처음 달려요의 가장 긴 연속 달리기는 달리기 구간 안에서 멈춤·앱 공백 없이 이어진 조각이다. 같으면 먼저 달린 조각이다(FR-013).
-    private fun longestRunPiece(
-        plan: AssessmentPlan,
-        moving: List<Span>,
-    ): Span? {
-        val runSpans = plan.segments.filter { it.kind == SegmentKind.RUN }.map { Span(it.startMs, it.endMs) }
-        return moving.overlapWith(runSpans).maxWithOrNull(compareBy<Span> { it.length }.thenByDescending { it.from })
-    }
 
     private fun pace(
         movingMs: Long,

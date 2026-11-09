@@ -5,8 +5,6 @@ import com.learnrun.core.data.db.mapper.toDomain
 import com.learnrun.core.data.repository.transact
 import com.learnrun.core.data.repository.write
 import com.learnrun.core.data.sync.OutboxWriter
-import com.learnrun.core.domain.assessment.AssessmentPlanFactory
-import com.learnrun.core.domain.assessment.MeasurementCalculator
 import com.learnrun.core.domain.assessment.ReassessmentEvaluator
 import com.learnrun.core.domain.assessment.ReservationPolicy
 import com.learnrun.core.domain.assessment.model.InvalidReason
@@ -18,7 +16,6 @@ import com.learnrun.core.domain.common.flatMap
 import com.learnrun.core.domain.common.map
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.UserProfile
-import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.MeasurementResult
@@ -76,22 +73,7 @@ class PendingProposalRefresher(
                 val measurement =
                     db.stageDao().getMeasurement(pending.measurementId.toString())?.toDomain()
                         ?: return@transact DomainResult.Success(null)
-                // 측정 run이 없으면 여정을 다시 풀 수 없다. 첫 측정 제안은 축이 바뀌었을 때만 닫고, 그 밖에는 판단하지 않는다.
-                val computation =
-                    db
-                        .runDao()
-                        .getAggregate(measurement.runId.toString())
-                        ?.toDomain()
-                        ?.takeIf { it.userId == userId && it.kind == RunKind.ASSESSMENT && it.endedAt != null }
-                        ?.let { MeasurementCalculator.compute(it, AssessmentPlanFactory.fromRun(it, measurement.type)) }
-                        ?: return@transact if (measurement.type == MeasurementType.FIRST && target.axis != pending.axis) {
-                            ReservationPolicy.onCancel(reservations, pending.id).map { cancelled ->
-                                writer.save(db, userId, cancelled.id, listOf(cancelled))
-                                null
-                            }
-                        } else {
-                            DomainResult.Success(null)
-                        }
+                // 같은 측정 결과를 지금 목표로 004에 다시 넣는다. 측정 run은 다시 읽지 않는다(2026-11-09, 003 T139).
                 if (measurement.type == MeasurementType.REASSESSMENT) {
                     val state = db.stageDao().getStage(userId.toString())?.toDomain()
                     val ladder =
@@ -107,7 +89,7 @@ class PendingProposalRefresher(
                             null
                         } else {
                             try {
-                                ReassessmentEvaluator.evaluate(measurement, computation, ladder, state, levelRule)
+                                ReassessmentEvaluator.evaluate(measurement, ladder, state, levelRule)
                             } catch (_: JourneyValidationException) {
                                 null
                             } catch (_: JourneyGoalUnreachableException) {
@@ -134,7 +116,7 @@ class PendingProposalRefresher(
                     }
                 }
                 val renewedRecommendation =
-                    when (val result = writer.recommend(measurement, computation, target)) {
+                    when (val result = writer.recommend(measurement, target)) {
                         is DomainResult.Success -> {
                             result.value
                         }
@@ -151,7 +133,7 @@ class PendingProposalRefresher(
                     return@transact DomainResult.Success(null)
                 }
                 ReservationPolicy.onCancel(reservations, pending.id).flatMap { cancelled ->
-                    writer.create(userId, measurement, computation, target).map { renewed ->
+                    writer.create(userId, measurement, target).map { renewed ->
                         val updated = reservations.map { if (it.id == cancelled.id) cancelled else it }
                         val rows = listOf(cancelled) + ReservationPolicy.onNewProposal(updated, renewed)
                         writer.save(db, userId, renewed.id, rows)

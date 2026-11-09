@@ -1,13 +1,11 @@
 package com.learnrun.core.domain.assessment
 
-import com.learnrun.core.domain.assessment.model.MeasurementComputation
 import com.learnrun.core.domain.assessment.model.ReassessmentOutcome
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.stage.AssessmentConfiguration
-import com.learnrun.core.domain.model.stage.ContinuousSegment
 import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.MeasurementEndReason
 import com.learnrun.core.domain.model.stage.MeasurementResult
@@ -22,7 +20,6 @@ import com.learnrun.core.domain.stage.model.LadderBasis
 import com.learnrun.core.domain.stage.model.LadderSource
 import com.learnrun.core.domain.stage.model.StageLadder
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.time.Instant
@@ -47,17 +44,14 @@ class ReassessmentEvaluatorTest {
     private class FakeLevelRule(
         private val level: ReassessmentLevel,
     ) : ReassessmentLevelRule {
-        var longest: ContinuousSegment? = null
         var calls = 0
 
         override fun evaluate(
             ladder: StageLadder,
             state: StageState,
             measurement: MeasurementResult,
-            longestContinuous: ContinuousSegment?,
         ): ReassessmentLevel {
             calls++
-            longest = longestContinuous
             return level
         }
     }
@@ -67,7 +61,7 @@ class ReassessmentEvaluatorTest {
         val before = state.copy()
         val rule = FakeLevelRule(ReassessmentLevel.AtStage(7))
 
-        val outcome = ReassessmentEvaluator.evaluate(measurement(3_500.0, 1_800_000), computation(3_500.0, 1_800_000), ladder, state, rule)
+        val outcome = ReassessmentEvaluator.evaluate(measurement(3_500.0, 1_800_000), ladder, state, rule)
 
         assertEquals(ReassessmentOutcome.Level(7), outcome)
         assertEquals(before, state)
@@ -83,7 +77,6 @@ class ReassessmentEvaluatorTest {
         val outcome =
             ReassessmentEvaluator.evaluate(
                 low,
-                computation(1_100.0, 600_000),
                 ladder,
                 state,
                 rule,
@@ -107,18 +100,9 @@ class ReassessmentEvaluatorTest {
         val hard = easy.copy(perceivedExertion = 5)
 
         assertEquals(
-            ReassessmentEvaluator.evaluate(easy, computation(3_500.0, 1_800_000), ladder, state, rule),
-            ReassessmentEvaluator.evaluate(hard, computation(3_500.0, 1_800_000), ladder, state, rule),
+            ReassessmentEvaluator.evaluate(easy, ladder, state, rule),
+            ReassessmentEvaluator.evaluate(hard, ladder, state, rule),
         )
-    }
-
-    @Test
-    fun `편한 페이스 측정은 가장 긴 연속 구간을 넘기지 않는다`() {
-        val rule = FakeLevelRule(ReassessmentLevel.AtStage(2))
-
-        ReassessmentEvaluator.evaluate(measurement(3_500.0, 1_800_000), computation(3_500.0, 1_800_000), ladder, state, rule)
-
-        assertNull(rule.longest)
     }
 
     @Test
@@ -126,22 +110,9 @@ class ReassessmentEvaluatorTest {
         val invalid = measurement(200.0, 120_000).copy(valid = false, invalidReason = "SHORT_MOVING_TIME")
 
         assertThrows<IllegalArgumentException> {
-            ReassessmentEvaluator.evaluate(invalid, computation(200.0, 120_000), ladder, state, FakeLevelRule(ReassessmentLevel.AtStage(1)))
+            ReassessmentEvaluator.evaluate(invalid, ladder, state, FakeLevelRule(ReassessmentLevel.AtStage(1)))
         }
     }
-
-    private fun computation(
-        distance: Double,
-        sustainedMs: Long,
-    ) = MeasurementComputation(
-        sustainedMs = sustainedMs,
-        distanceMeters = distance,
-        comfortablePaceSecPerKm = sustainedMs / distance,
-        endReason = MeasurementEndReason.USER,
-        valid = true,
-        invalidReason = null,
-        estimatedTargetTimeMs = null,
-    )
 
     private fun journey(measurement: MeasurementResult): StageLadder {
         val preview = journeyRules.firstJourney(measurement, target)

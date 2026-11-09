@@ -6,8 +6,6 @@ import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.run.RunRecord
-import com.learnrun.core.domain.model.stage.AssessmentConfiguration
-import com.learnrun.core.domain.model.stage.ContinuousSegment
 import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.MeasurementResult
 import com.learnrun.core.domain.stage.model.StageLadder
@@ -35,18 +33,13 @@ class DefaultJourneyRules(
         durationMs: Long,
     ): Double = Vdot.of(distanceMeters, durationMs.toDouble())
 
+    // 2026-11-09: 처음 달려요(이전 WALK_RUN 측정 포함)도 다른 측정과 같이 쉬지 않고 달린 값으로 판단한다(003 FR-013).
     override fun firstJourney(
         measurement: MeasurementResult,
         target: ProfileStageTarget,
-        longestContinuous: ContinuousSegment?,
     ): JourneyPreview {
         if (!measurement.valid) invalid(ValidationCodes.NOT_ALLOWED, "measurement.valid")
         val fixed = fixedOf(target)
-        // 처음 달려요는 걷기 구간이 섞이므로 실제로 가장 길게 이어 달린 구간으로만 버티기 1단계를 정한다(research §12).
-        if (measurement.configuration == AssessmentConfiguration.WALK_RUN) {
-            val segment = longestContinuous ?: invalid(ValidationCodes.REQUIRED, "longestContinuous")
-            return holdJourney(effortOf(segment, "longestContinuous"), fixed, HoldReason.WALK_RUN)
-        }
         return measuredJourney(Effort.of(measurement.distanceMeters, measurement.sustainedMs, "measurement"), fixed)
     }
 
@@ -87,28 +80,19 @@ class DefaultJourneyRules(
         target: ProfileStageTarget,
     ): JourneyPreview {
         val fixed = fixedOf(target)
-        val (effort, walkRun) =
+        val effort =
             when (basis) {
                 is JourneyBasis.Run -> {
-                    continuousEffort(basis.run) to false
+                    continuousEffort(basis.run)
                 }
 
                 is JourneyBasis.Measurement -> {
                     val measurement = basis.measurement
                     if (!measurement.valid) invalid(ValidationCodes.NOT_ALLOWED, "basis.measurement.valid")
-                    if (measurement.configuration == AssessmentConfiguration.WALK_RUN) {
-                        val segment = basis.longestContinuous ?: invalid(ValidationCodes.REQUIRED, "basis.longestContinuous")
-                        effortOf(segment, "basis.longestContinuous") to true
-                    } else {
-                        Effort.of(measurement.distanceMeters, measurement.sustainedMs, "basis.measurement") to false
-                    }
+                    Effort.of(measurement.distanceMeters, measurement.sustainedMs, "basis.measurement")
                 }
             }
-        return when {
-            hasDoneFixedValue -> convertedJourney(effort, fixed)
-            walkRun -> holdJourney(effort, fixed, HoldReason.WALK_RUN)
-            else -> measuredJourney(effort, fixed)
-        }
+        return if (hasDoneFixedValue) convertedJourney(effort, fixed) else measuredJourney(effort, fixed)
     }
 
     override fun fromFirstStage(
@@ -508,11 +492,6 @@ class DefaultJourneyRules(
             Effort.of(continuous, continuousMs, "basis.tracking")
         }
     }
-
-    private fun effortOf(
-        segment: ContinuousSegment,
-        field: String,
-    ): Effort = Effort.of(segment.distanceMeters, segment.durationMs, field)
 
     private fun paceOf(
         kind: JourneyKind,

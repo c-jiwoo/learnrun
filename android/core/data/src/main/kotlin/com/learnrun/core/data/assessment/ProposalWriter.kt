@@ -5,7 +5,6 @@ import com.learnrun.core.data.db.mapper.toEntity
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.assessment.LadderRecommender
 import com.learnrun.core.domain.assessment.model.LadderRecommendation
-import com.learnrun.core.domain.assessment.model.MeasurementComputation
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.IdGenerator
@@ -33,10 +32,9 @@ internal class ProposalWriter(
     fun create(
         userId: Id,
         measurement: MeasurementResult,
-        computation: MeasurementComputation,
         target: ProfileStageTarget,
     ): DomainResult<LadderReservation> =
-        recommend(measurement, computation, target).let { result ->
+        recommend(measurement, target).let { result ->
             when (result) {
                 is DomainResult.Failure -> result
                 is DomainResult.Success -> DomainResult.Success(reservation(userId, measurement, result.value))
@@ -45,11 +43,10 @@ internal class ProposalWriter(
 
     fun recommend(
         measurement: MeasurementResult,
-        computation: MeasurementComputation,
         target: ProfileStageTarget,
     ): DomainResult<LadderRecommendation> =
         try {
-            DomainResult.Success(LadderRecommender.recommend(measurement, computation, target, rules))
+            DomainResult.Success(LadderRecommender.recommend(measurement, target, rules))
         } catch (e: JourneyValidationException) {
             DomainResult.Failure(e.error)
         } catch (_: JourneyGoalUnreachableException) {

@@ -27,6 +27,49 @@ class StageSyncIntegrationTest extends StageApiTestSupport {
     POSTGRES.start();
   }
 
+  // 2026-11-09(004 T167, 003 FR-013): 이전 처음 달려요(WALK_RUN) 측정도 무조건 버티기가 아니라 같은 규칙으로 판단한다.
+  @Test
+  void legacyWalkRunMeasurementAcceptsMeasuredExtendLadder() {
+    var b = prepare(createAccount(), true, MeasurementConfiguration.WALK_RUN);
+
+    assertEquals(
+        "APPLIED",
+        ladderSync(b.account(), UUID.randomUUID(), b.ladder()).at("/results/0/status").asText());
+  }
+
+  // 업데이트 전 앱이 처음 달려요 측정의 가장 긴 연속 구간으로 만든 버티기 사다리도 동기화에서 받는다(호환). 1단계가 측정 전체 값 × 0.9보다
+  // 어려우면 그때와 같이 거절한다.
+  @Test
+  void legacyWalkRunHoldLadderMadeBeforeUpdateIsStillAccepted() {
+    var hold =
+        new LadderShape(
+            JourneyKind.HOLD,
+            new Goal(Axis.DURATION, 162_000L, null, null, null, null),
+            new Goal(Axis.DURATION, 600_000L, null, null, null, null),
+            true,
+            new PaceRange(385.0, 415.0));
+    var accepted = prepare(createAccount(), true, MeasurementConfiguration.WALK_RUN, hold);
+    assertEquals(
+        "APPLIED",
+        ladderSync(accepted.account(), UUID.randomUUID(), accepted.ladder())
+            .at("/results/0/status")
+            .asText());
+
+    var tooHard =
+        new LadderShape(
+            JourneyKind.HOLD,
+            new Goal(Axis.DURATION, 19L * 60_000, null, null, null, null),
+            new Goal(Axis.DURATION, 1_800_000L, null, null, null, null),
+            false,
+            new PaceRange(385.0, 415.0));
+    var rejected = prepare(createAccount(), true, MeasurementConfiguration.WALK_RUN, tooHard);
+    assertEquals(
+        "FIRST_STAGE_GOAL",
+        ladderSync(rejected.account(), UUID.randomUUID(), rejected.ladder())
+            .at("/results/0/error/error/details/reason")
+            .asText());
+  }
+
   @Test
   void firstOfflineLadderRetriesAfterPreparingExistingFoundationShapes() {
     var b = prepare(createAccount(), false);

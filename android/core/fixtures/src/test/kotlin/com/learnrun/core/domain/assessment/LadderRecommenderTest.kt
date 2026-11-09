@@ -4,14 +4,14 @@ import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
-import com.learnrun.core.domain.model.stage.ContinuousSegment
 import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.MeasurementResult
+import com.learnrun.core.domain.stage.DefaultJourneyRules
+import com.learnrun.core.domain.stage.JourneyRules
 import com.learnrun.core.fixtures.assessment.AssessmentFixtures
 import com.learnrun.core.fixtures.assessment.RecommendSample
 import com.learnrun.core.fixtures.stage.FakeJourneyRules
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.time.Instant
@@ -40,8 +40,8 @@ class LadderRecommenderTest {
 
     private fun recommend(
         sample: RecommendSample,
-        rules: FakeJourneyRules = FakeJourneyRules(),
-    ) = LadderRecommender.recommend(measurement(sample), sample.computation, sample.target, rules)
+        rules: JourneyRules = FakeJourneyRules(),
+    ) = LadderRecommender.recommend(measurement(sample), sample.target, rules)
 
     @Test
     fun `004 미리보기의 여정 종류·고정값·1단계·페이스·중간 목표를 그대로 옮긴다`() {
@@ -81,22 +81,28 @@ class LadderRecommenderTest {
     }
 
     @Test
-    fun `버티기 이유는 쉬지 않고 달린 값으로 만들고 처음 달려요는 가장 긴 연속 달리기를 쓴다`() {
+    fun `버티기 이유는 측정의 쉬지 않고 달린 값으로 만들고 처음 달려요도 같다`() {
         val rules = FakeJourneyRules()
         val hold =
-            rules.defaultPreview(AssessmentFixtures.JOURNEY_HOLD_WALK_RUN.target).copy(
+            rules.defaultPreview(AssessmentFixtures.JOURNEY_HOLD_INTERMEDIATE.target).copy(
                 kind = JourneyKind.HOLD,
                 firstStageGoal = Goal(Axis.DURATION, durationMs = 162_000),
             )
         rules.preview = hold
 
-        val walkRun = recommend(AssessmentFixtures.JOURNEY_HOLD_WALK_RUN, rules)
-        val slow = recommend(AssessmentFixtures.JOURNEY_HOLD_SLOW, rules)
+        val short = recommend(AssessmentFixtures.JOURNEY_HOLD_INTERMEDIATE, rules)
+        val legacy = recommend(AssessmentFixtures.JOURNEY_HOLD_LEGACY_WALK_RUN, rules)
 
-        assertEquals("3분을 쉬지 않고 달렸으니 2분 42초부터 늘려 가요", walkRun.reason)
-        assertEquals("10분을 쉬지 않고 달렸으니 2분 42초부터 늘려 가요", slow.reason)
-        assertEquals(ContinuousSegment(180_000, 450.0), rules.firstJourneyCalls[0].longestContinuous)
-        assertNull(rules.firstJourneyCalls[1].longestContinuous)
+        assertEquals("3분을 쉬지 않고 달렸으니 2분 42초부터 늘려 가요", short.reason)
+        assertEquals("10분을 쉬지 않고 달렸으니 2분 42초부터 늘려 가요", legacy.reason)
+    }
+
+    // T091·T130: US2 표본 기대값은 004 실제 여정 규칙(DefaultJourneyRules) 결과와 같다. 이전 WALK_RUN 표본도 같은 규칙이다.
+    @Test
+    fun `US2 표본은 004 실제 규칙으로 기대 추천과 같다`() {
+        AssessmentFixtures.US2.forEach { sample ->
+            assertEquals(sample.expected, recommend(sample, DefaultJourneyRules()), sample.name)
+        }
     }
 
     @Test
@@ -111,8 +117,8 @@ class LadderRecommenderTest {
         val sample = AssessmentFixtures.JOURNEY_EXTEND_30MIN
         val rules = FakeJourneyRules()
 
-        val easy = LadderRecommender.recommend(measurement(sample, perceivedExertion = 1), sample.computation, sample.target, rules)
-        val hard = LadderRecommender.recommend(measurement(sample, perceivedExertion = 5), sample.computation, sample.target, rules)
+        val easy = LadderRecommender.recommend(measurement(sample, perceivedExertion = 1), sample.target, rules)
+        val hard = LadderRecommender.recommend(measurement(sample, perceivedExertion = 5), sample.target, rules)
 
         assertEquals(easy, hard)
     }
@@ -124,7 +130,6 @@ class LadderRecommenderTest {
         assertThrows<IllegalArgumentException> {
             LadderRecommender.recommend(
                 measurement(sample).copy(valid = false, perceivedExertion = null, invalidReason = "SHORT_DISTANCE"),
-                sample.computation,
                 sample.target,
                 FakeJourneyRules(),
             )

@@ -67,7 +67,7 @@ internal fun assessmentGroup() =
                         listOf(
                             recommend("첫 여정 · 늘리기", AssessmentFixtures.JOURNEY_EXTEND_30MIN, reassessment = false),
                             recommend("새 여정 · 줄이기", AssessmentFixtures.JOURNEY_REDUCE_10KM, reassessment = true),
-                            recommend("첫 여정 · 버티기 중간 목표", AssessmentFixtures.JOURNEY_HOLD_WALK_RUN, reassessment = false),
+                            recommend("첫 여정 · 버티기 중간 목표", AssessmentFixtures.JOURNEY_HOLD_INTERMEDIATE, reassessment = false),
                         ),
                 ),
                 // 시안 없음. 재측정이 지금 여정 1단계 이상일 때(003 T115).

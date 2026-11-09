@@ -92,7 +92,7 @@ class ReassessmentJourneyTest {
                 comfortablePaceSecPerKm = sustainedMs / distanceMeters,
                 measuredAt = clock.now().minusSeconds(3_600),
             )
-        val level = DefaultReassessmentLevelRule().evaluate(sample.stageLadders.single(), sample.stageState!!, measurement, null)
+        val level = DefaultReassessmentLevelRule().evaluate(sample.stageLadders.single(), sample.stageState!!, measurement)
         val proposal = (level as? ReassessmentLevel.BelowFirstStage)?.proposal
         val reservation =
             sample.ladderReservations.single().copy(
