@@ -3,6 +3,7 @@ package com.learnrun.feedback.application;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnrun.feedback.FeedbackProperties;
 import com.learnrun.feedback.input.FeedbackInputAssembler;
+import com.learnrun.feedback.input.LevelGuidanceReader;
 import com.learnrun.feedback.port.FeedbackProvider;
 import com.learnrun.feedback.prompt.PromptTemplateRegistry;
 import com.learnrun.feedback.validation.RecommendationReasonValidator;
@@ -30,6 +31,16 @@ public final class TestWorkers {
       FeedbackProvider provider,
       Clock clock,
       PromptTemplateRegistry prompts) {
+    return create(context, provider, clock, prompts, context.getBean(LevelGuidanceReader.class));
+  }
+
+  /** 결과 수준 안내 근거까지 바꾼 worker. 사다리를 저장하지 않고 report-v3 안내 이유를 본다(018 T119). */
+  public static FeedbackWorker create(
+      ApplicationContext context,
+      FeedbackProvider provider,
+      Clock clock,
+      PromptTemplateRegistry prompts,
+      LevelGuidanceReader levelGuidance) {
     return new FeedbackWorker(
         context.getBean(FeedbackProperties.class),
         context.getBean(JdbcTemplate.class),
@@ -42,6 +53,7 @@ public final class TestWorkers {
         context.getBean(InputItemsPendingConsentGuard.class),
         context.getBean(InputItemsVersionGuard.class),
         context.getBean(FeedbackInputAssembler.class),
+        levelGuidance,
         prompts,
         provider,
         context.getBean(ReportOutputValidator.class),
