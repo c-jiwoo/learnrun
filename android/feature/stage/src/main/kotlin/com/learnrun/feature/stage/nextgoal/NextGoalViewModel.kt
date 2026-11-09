@@ -27,7 +27,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * 다음 목표 정하기(004 FR-039·FR-040). 지금 고정값·최종 목표를 기본값으로 채우고, 고칠 때마다 1단계·여정 목표·단계 수를 다시 미리 본다.
+ * 다음 목표 정하기(004 FR-039·FR-040). 지금 고정값을 기본값으로 채우고, 고칠 때마다 1단계·여정 목표·단계 수를 다시 미리 본다.
+ * 최종 목표 입력 칸은 없고(T189), 버티기를 끝냈으면 프로필 최종 목표를 그대로 넘겨 후보(닿으면 그 값, 아니면 가장 어려운 값)를 정한다.
  * 여정 목표 후보(늘리기·줄이기는 하나, 버티기는 30단계로 못 닿을 때 이정표 여럿)의 기본값을 골라 두고, 범위 안 직접 입력도 받는다(FR-010).
  * 늘리기·줄이기는 고른 여정 목표가 곧 최종 목표라 그 값으로 다시 푼 미리보기를 보여 주고(목표 하나로 합치기, 2026-11-09),
  * "시작"은 화면에 보인 미리보기로 [StartNextJourney]를 부른다. 저장소가 같은 트랜잭션에서 그 목표를 002 프로필 최종 목표로 저장한다.
@@ -76,7 +77,7 @@ class NextGoalViewModel(
                 is DomainResult.Success -> {
                     val input = result.value
                     mutableState.update {
-                        it.copy(axis = input.axis, fixedText = fixedText(input.fixedGoal), finalText = finalText(input.finalTarget))
+                        it.copy(axis = input.axis, fixedText = fixedText(input.fixedGoal), defaultInput = input)
                     }
                     refreshPreview(debounce = false)
                 }
@@ -88,20 +89,15 @@ class NextGoalViewModel(
         }
     }
 
-    /** 시간 고정·거리 고정을 바꾸면 두 입력 칸을 비우고 새로 받는다. */
+    /** 시간 고정·거리 고정을 바꾸면 고정값 칸을 비우고 새로 받는다. */
     fun onAxisChange(axis: Axis) {
         if (axis == mutableState.value.axis) return
-        mutableState.update { it.copy(axis = axis, fixedText = "", finalText = "") }
+        mutableState.update { it.copy(axis = axis, fixedText = "") }
         refreshPreview()
     }
 
     fun onFixedChange(text: String) {
         mutableState.update { it.copy(fixedText = text) }
-        refreshPreview()
-    }
-
-    fun onFinalChange(text: String) {
-        mutableState.update { it.copy(finalText = text) }
         refreshPreview()
     }
 
@@ -178,7 +174,7 @@ class NextGoalViewModel(
     private fun refreshPreview(debounce: Boolean = true) {
         previewJob?.cancel()
         val current = mutableState.value
-        val parsed = parseNextGoal(current.axis, current.fixedText, current.finalText)
+        val parsed = parseNextGoal(current.axis, current.fixedText, current.defaultInput?.finalTarget)
         if (parsed is ParsedNextGoal.Invalid) {
             mutableState.update {
                 it.copy(
@@ -201,7 +197,7 @@ class NextGoalViewModel(
                 when (val result = previewNextJourney(input)) {
                     is DomainResult.Success -> {
                         val preview = result.value
-                        // 고정값·최종 목표가 바뀌면 범위도 바뀌므로 직접 입력은 비우고 기본 후보로 돌아간다.
+                        // 고정값이 바뀌면 범위도 바뀌므로 직접 입력은 비우고 기본 후보로 돌아간다.
                         mutableState.update {
                             it.copy(
                                 loading = false,

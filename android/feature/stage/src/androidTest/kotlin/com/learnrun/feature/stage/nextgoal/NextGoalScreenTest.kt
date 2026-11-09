@@ -30,7 +30,7 @@ class NextGoalScreenTest {
     @Test
     fun previewShowsFirstStageJourneyGoalAndStageCountAndStarts() {
         val preview = previewJourney()
-        show(NextGoalUiState(loading = false, fixedText = "30", finalText = "5.5", preview = preview, shownPreview = preview))
+        show(NextGoalUiState(loading = false, fixedText = "30", preview = preview, shownPreview = preview))
 
         composeRule.onNodeWithTag("next_goal_fixed").assertTextContains("30", substring = true)
         composeRule.onNodeWithTag("next_goal_preview_kind").performScrollTo().assertTextContains("늘리기 30분")
@@ -54,7 +54,6 @@ class NextGoalScreenTest {
             NextGoalUiState(
                 loading = false,
                 fixedText = "30",
-                finalText = "6",
                 preview = preview,
                 shownPreview = preview,
                 selectedIntermediate = preview.intermediateOptions.lastIndex,
@@ -62,7 +61,7 @@ class NextGoalScreenTest {
         )
 
         composeRule.onNodeWithTag("next_goal_preview_goal").performScrollTo().assertTextContains("30분 동안 5km")
-        composeRule.onNodeWithTag("next_goal_intermediate").performScrollTo().assertTextContains("30분 동안 6km", substring = true)
+        composeRule.onNodeWithTag("next_goal_intermediate").performScrollTo().assertTextContains("넣은 목표 6km는", substring = true)
         composeRule.onNodeWithTag("next_goal_intermediate_2").assertIsSelected()
         composeRule.onNodeWithTag("next_goal_intermediate_0").performScrollTo().performClick()
         composeRule.runOnIdle { assertEquals(listOf("intermediate 0"), calls) }
@@ -108,7 +107,6 @@ class NextGoalScreenTest {
                     onReassess = {},
                     onAxisChange = { calls += "axis $it" },
                     onFixedChange = { calls += "fixed $it" },
-                    onFinalChange = { calls += "final $it" },
                     onSelectIntermediate = {},
                     onStart = { calls += "start" },
                     onRetry = {},
@@ -118,9 +116,9 @@ class NextGoalScreenTest {
 
         composeRule.onNodeWithTag("next_goal_axis_distance").performClick()
         composeRule.onNodeWithTag("next_goal_fixed").performTextReplacement("45")
-        composeRule.onNodeWithTag("next_goal_final").performTextReplacement("8")
+        composeRule.onNodeWithTag("next_goal_final").assertDoesNotExist()
         composeRule.runOnIdle {
-            assertEquals(listOf("axis ${Axis.DISTANCE}", "fixed 45", "final 8"), calls)
+            assertEquals(listOf("axis ${Axis.DISTANCE}", "fixed 45"), calls)
             state.value = state.value.copy(inputError = NextGoalInputError.FIXED_INVALID)
         }
         composeRule.onNodeWithTag("next_goal_preview").assertDoesNotExist()
@@ -145,7 +143,6 @@ class NextGoalScreenTest {
                     onReassess = { calls += "reassess" },
                     onAxisChange = { calls += "axis $it" },
                     onFixedChange = { calls += "fixed $it" },
-                    onFinalChange = { calls += "final $it" },
                     onSelectIntermediate = { calls += "intermediate $it" },
                     onStart = { calls += "start" },
                     onRetry = { calls += "retry" },

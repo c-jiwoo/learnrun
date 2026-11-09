@@ -40,6 +40,7 @@ import com.learnrun.core.designsystem.component.diorama.ZoneEmblem
 import com.learnrun.core.designsystem.component.enterUp
 import com.learnrun.core.designsystem.component.floating
 import com.learnrun.core.designsystem.format.LocalTimeFormatter
+import com.learnrun.core.designsystem.format.topicParticle
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.designsystem.theme.LearnRunZones
 import com.learnrun.core.domain.model.Axis
@@ -395,7 +396,7 @@ private fun IntermediatePicker(
             ),
         description =
             if (hold) stringResource(R.string.assessment_recommend_intermediate_body, journeyGoalText(finalGoal, kind)) else null,
-        notice = if (!hold && state.unreachableNotice) stringResource(R.string.assessment_recommend_goal_unreachable) else null,
+        notice = if (!hold && state.unreachableNotice) unreachableNotice(kind, state.finalGoal) else null,
         options = options.map { JourneyGoalOption(journeyGoalText(it, kind)) },
         selectedIndex = selected,
         onSelect = { index -> onSelect(options[index]) },
@@ -408,6 +409,20 @@ private fun IntermediatePicker(
         optionModifier = { Modifier.testTag(LadderRecommendTestTags.intermediateOption(it)) },
         inputModifier = Modifier.testTag(LadderRecommendTestTags.INTERMEDIATE_INPUT),
     )
+}
+
+/** 닿지 않는 넣은 목표 경고. 넣은 값과 조사를 맞춘다(예: "넣은 목표 25분은", "넣은 목표 8km는", T189). */
+@Composable
+private fun unreachableNotice(
+    kind: JourneyKind,
+    finalGoal: Goal?,
+): String? {
+    val value =
+        when (kind) {
+            JourneyKind.EXTEND -> finalGoal?.distanceMeters?.let { AssessmentFormat.goalDistance(it) }
+            else -> finalGoal?.targetTimeMs?.let { durationText(it) }
+        } ?: return null
+    return stringResource(R.string.assessment_recommend_goal_unreachable, value, topicParticle(value))
 }
 
 /** 004 범위가 있을 때 직접 입력 칸. 기록·시간은 분, 거리는 0.1km다. */

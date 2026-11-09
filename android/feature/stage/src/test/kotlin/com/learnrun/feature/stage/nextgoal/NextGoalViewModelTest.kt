@@ -37,7 +37,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.util.UUID
 
-// T157: FR-039·FR-040. 다음 목표 정하기는 지금 고정값·최종 목표로 채우고, 고른 중간 목표와 다시 잰 측정으로 "시작"한다.
+// T157·T189: FR-039·FR-040. 다음 목표 정하기는 지금 고정값과 넘겨받은 최종 목표로 채우고, 고른 중간 목표와 다시 잰 측정으로 "시작"한다.
 @OptIn(ExperimentalCoroutinesApi::class)
 class NextGoalViewModelTest {
     private val dispatcher = StandardTestDispatcher()
@@ -77,7 +77,7 @@ class NextGoalViewModelTest {
             val state = viewModel.state.value
             assertFalse(state.loading)
             assertEquals("30", state.fixedText)
-            assertEquals("6", state.finalText)
+            assertEquals(defaultInput, state.defaultInput)
             assertTrue(state.longBreak)
             assertEquals(2, state.selectedIntermediate)
             assertEquals(5_000.0, state.shownPreview?.journeyGoal?.distanceMeters)
@@ -112,21 +112,15 @@ class NextGoalViewModelTest {
         }
 
     @Test
-    fun `입력을 고치면 다시 미리 보고 숫자가 아니면 시작하지 못한다`() =
+    fun `고정값을 고치면 다시 미리 보고 넘겨받은 최종 목표는 빼며 숫자가 아니면 시작하지 못한다`() =
         runTest(dispatcher) {
             val repository = FakeRepository()
             val viewModel = viewModel(repository)
             advanceUntilIdle()
 
-            viewModel.onFinalChange("5.5")
+            viewModel.onFixedChange("40")
             advanceUntilIdle()
-            assertEquals(
-                5_500.0,
-                repository.previews
-                    .last()
-                    .finalTarget
-                    ?.distanceMeters,
-            )
+            assertEquals(NextGoalInput(Axis.DURATION, Goal(Axis.DURATION, durationMs = 2_400_000)), repository.previews.last())
 
             viewModel.onFixedChange("abc")
             advanceUntilIdle()

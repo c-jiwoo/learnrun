@@ -183,7 +183,10 @@
     <string name="settings_goal_weight_target">체중 줄이기 · 목표 %1$skg</string>
     <!-- 설정 목표 저장 전 확인(T182, FR-018·029). 30단계로 닿지 않는 최종 목표면 닿는 목표를 고르게 한다 -->
     <string name="settings_goal_pick_title">이번 여정에서 닿을 목표를 정해요</string>
-    <string name="settings_goal_pick_notice">넣은 목표는 이번 여정에서 닿기 어려워요</string>
+    <!-- %1$s 넣은 목표 값(40분, 8km), %2$s 은/는 -->
+    <string name="settings_goal_pick_notice">넣은 목표 %1$s%2$s 이번 여정에서 닿기 어려워요</string>
+    <string name="settings_goal_pick_notice_plain">넣은 목표는 이번 여정에서 닿기 어려워요</string>
+    <string name="settings_goal_pick_km">%1$skm</string>
     <string name="settings_goal_pick_confirm">이 목표로 저장</string>
     <string name="settings_goal_pick_dismiss">취소</string>
     <string name="settings_goal_pick_direct">직접 넣기</string>

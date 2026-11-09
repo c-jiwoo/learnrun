@@ -9,16 +9,12 @@ import com.learnrun.core.domain.stage.JourneyPreview
 import com.learnrun.core.domain.stage.NextGoalInput
 import java.math.BigDecimal
 import java.math.RoundingMode
-import java.util.Locale
 import kotlin.math.roundToLong
 
 /** 다음 목표 정하기 입력 칸의 오류. 입력 칸 아래에 그대로 보여 준다. */
 enum class NextGoalInputError {
     // 고정값이 비었거나 숫자가 아니다.
     FIXED_INVALID,
-
-    // 최종 목표가 숫자·시간 모양이 아니다. 비워 두는 것은 오류가 아니다.
-    FINAL_INVALID,
 }
 
 /** 여정 목표 직접 입력 칸의 오류(004 FR-010). 입력 칸 아래에 보여 주고, 있으면 "시작"을 막는다. */
@@ -43,7 +39,9 @@ enum class NextGoalError {
 }
 
 /**
- * 다음 목표 정하기 화면 상태. 입력은 글 그대로 두고, 고칠 때마다 [preview]를 다시 받는다.
+ * 다음 목표 정하기 화면 상태. 고정값 입력은 글 그대로 두고, 고칠 때마다 [preview]를 다시 받는다.
+ * 최종 목표 입력 칸은 없다(T189). 목표는 아래 여정 목표 선택(후보 하나 + 직접 입력)으로만 정한다.
+ * [defaultInput]은 저장소가 준 기본값이며, 버티기를 끝냈으면 프로필 최종 목표를 담는다. 축·고정값이 기본값과 같을 때만 그 최종 목표로 미리 본다.
  * [selectedIntermediate]는 [JourneyPreview.intermediateOptions]의 위치이며, [shownPreview]는 고른 여정 목표로 다시 푼 미리보기다.
  * [directText]에 유효한 여정 목표를 넣으면 [selectedIntermediate]는 -1이고 [shownPreview]는 그 값으로 푼 미리보기다.
  * [finishedKind]는 지금 끝낸 여정 종류이며, 늘리기·줄이기면 최종 목표를 이룬 것이다(FR-039, 2026-11-09).
@@ -52,7 +50,7 @@ data class NextGoalUiState(
     val loading: Boolean = true,
     val axis: Axis = Axis.DURATION,
     val fixedText: String = "",
-    val finalText: String = "",
+    val defaultInput: NextGoalInput? = null,
     val inputError: NextGoalInputError? = null,
     val preview: JourneyPreview? = null,
     val shownPreview: JourneyPreview? = null,
@@ -146,13 +144,13 @@ sealed interface ParsedNextGoal {
 }
 
 /**
- * 입력 칸 글을 다음 목표 입력으로 바꾼다. 시간 고정은 고정 시간(분)·최종 목표 거리(km), 거리 고정은 고정 거리(km)·최종 목표 기록
- * ("75:59", "1:05:30" 또는 분)이다. 최종 목표는 비워도 된다(FR-035, 저장소가 추천값을 보여 준다). 범위 검사는 004 규칙이 한다.
+ * 고정값 칸 글을 다음 목표 입력으로 바꾼다. 시간 고정은 고정 시간(분), 거리 고정은 고정 거리(km)다.
+ * [finalTarget]은 버티기를 끝냈을 때 넘겨받은 프로필 최종 목표이며, 축·고정값이 같을 때만 넣는다(T189). 범위 검사는 004 규칙이 한다.
  */
 fun parseNextGoal(
     axis: Axis,
     fixedText: String,
-    finalText: String,
+    finalTarget: Goal? = null,
 ): ParsedNextGoal {
     val fixed =
         when (axis) {
@@ -160,25 +158,19 @@ fun parseNextGoal(
             Axis.DISTANCE -> parseMeters(fixedText)?.let { Goal(Axis.DISTANCE, distanceMeters = it) }
             else -> null
         } ?: return ParsedNextGoal.Invalid(NextGoalInputError.FIXED_INVALID)
-    if (finalText.isBlank()) return ParsedNextGoal.Valid(NextGoalInput(axis, fixed))
     val final =
-        when (axis) {
-            Axis.DURATION -> parseMeters(finalText)?.let { fixed.copy(distanceMeters = it) }
-            else -> parseClock(finalText)?.let { fixed.copy(targetTimeMs = it) }
-        } ?: return ParsedNextGoal.Invalid(NextGoalInputError.FINAL_INVALID)
+        finalTarget?.takeIf {
+            it.axis == axis &&
+                when (axis) {
+                    Axis.DURATION -> it.durationMs == fixed.durationMs
+                    else -> it.distanceMeters == fixed.distanceMeters
+                }
+        }
     return ParsedNextGoal.Valid(NextGoalInput(axis, fixed, final))
 }
 
 /** 입력 칸에 다시 채울 고정값 글. 시간은 분, 거리는 km다. */
 fun fixedText(goal: Goal): String = goal.durationMs?.let { minutesText(it) } ?: goal.distanceMeters?.let { kilometersText(it) }.orEmpty()
-
-/** 입력 칸에 다시 채울 최종 목표 글. 시간 고정은 목표 거리(km), 거리 고정은 목표 기록("75:59")이다. */
-fun finalText(goal: Goal?): String =
-    when {
-        goal == null -> ""
-        goal.axis == Axis.DURATION -> goal.distanceMeters?.let { kilometersText(it) }.orEmpty()
-        else -> goal.targetTimeMs?.let { clockText(it) }.orEmpty()
-    }
 
 private fun parseMinutes(text: String): Long? =
     text
@@ -198,18 +190,6 @@ private fun parseMeters(text: String): Double? =
         ?.setScale(0, RoundingMode.HALF_UP)
         ?.toDouble()
 
-/** "75:59"(분:초), "1:05:30"(시:분:초), "76"(분)을 ms로 읽는다. */
-private fun parseClock(text: String): Long? {
-    val parts = text.trim().split(':')
-    if (parts.size == 1) return parseMinutes(parts[0])
-    if (parts.size > 3 || parts.any { it.isEmpty() || !it.all(Char::isDigit) }) return null
-    val numbers = parts.map { it.toLong() }
-    // 시:분:초의 분·초와 분:초의 초는 60보다 작아야 한다.
-    if (numbers.drop(1).any { it >= 60 }) return null
-    val seconds = numbers.fold(0L) { total, value -> total * 60 + value }
-    return (seconds * SECOND_MS).takeIf { it > 0 }
-}
-
 private fun minutesText(milliseconds: Long): String =
     BigDecimal(milliseconds)
         .divide(BigDecimal(MINUTE_MS), 2, RoundingMode.HALF_UP)
@@ -222,12 +202,5 @@ private fun kilometersText(meters: Double): String =
         .stripTrailingZeros()
         .toPlainString()
 
-/** 목표 기록 글. 한 시간이 넘어도 "75:59"처럼 분:초로 쓴다. */
-private fun clockText(milliseconds: Long): String {
-    val total = milliseconds / SECOND_MS
-    return String.format(Locale.ROOT, "%d:%02d", total / 60, total % 60)
-}
-
-private const val SECOND_MS = 1_000L
 private const val MINUTE_MS = 60_000L
 private const val KILOMETER = 1_000L

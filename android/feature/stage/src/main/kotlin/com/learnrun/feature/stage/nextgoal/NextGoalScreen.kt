@@ -33,6 +33,7 @@ import com.learnrun.core.designsystem.component.LearnRunSettingsNote
 import com.learnrun.core.designsystem.component.LearnRunSettingsPage
 import com.learnrun.core.designsystem.component.LearnRunTextField
 import com.learnrun.core.designsystem.component.LearnRunTextLink
+import com.learnrun.core.designsystem.format.topicParticle
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
@@ -42,6 +43,8 @@ import com.learnrun.core.domain.stage.JourneyGoalRange
 import com.learnrun.core.domain.stage.JourneyGoalUnit
 import com.learnrun.core.domain.stage.JourneyPreview
 import com.learnrun.feature.stage.R
+import com.learnrun.feature.stage.distanceText
+import com.learnrun.feature.stage.durationText
 import com.learnrun.feature.stage.fixedGoalText
 import com.learnrun.feature.stage.journeyKindText
 import com.learnrun.feature.stage.stageGoalText
@@ -67,7 +70,6 @@ fun NextGoalRoute(
         onReassess = onReassess,
         onAxisChange = viewModel::onAxisChange,
         onFixedChange = viewModel::onFixedChange,
-        onFinalChange = viewModel::onFinalChange,
         onSelectIntermediate = viewModel::onSelectIntermediate,
         onStart = viewModel::onStart,
         onRetry = viewModel::load,
@@ -77,10 +79,10 @@ fun NextGoalRoute(
 }
 
 /**
- * 다음 목표 정하기(004 FR-039·FR-040, 시안 없음). 고정값·최종 목표 입력, 1단계·여정 목표·단계 수 미리보기,
- * 여정 목표 선택(`JourneyGoalPicker`, 003 측정 결과 화면과 같은 UI), 아래 "시작" 키를 둔다.
- * 늘리기·줄이기는 후보 하나(넣은 목표가 닿으면 그 값, 아니면 닿을 수 있는 가장 어려운 값)와 범위 안 직접 입력을 늘 보이고,
- * 늘리기·줄이기 여정을 끝냈으면 제목을 "목표를 이뤘어요! 새 목표를 정해요"로 쓴다(FR-010·FR-039, 2026-11-09).
+ * 다음 목표 정하기(004 FR-039·FR-040, 시안 없음). 고정값 입력(시간 고정·거리 고정), 1단계·여정 목표·단계 수 미리보기,
+ * 여정 목표 선택(`JourneyGoalPicker`, 003 측정 결과 화면과 같은 UI), 아래 "시작" 키를 둔다. 최종 목표 입력 칸은 없다(T189).
+ * 늘리기·줄이기는 "내 목표" 후보 하나(버티기 뒤 프로필 최종 목표가 닿으면 그 값, 아니면 닿을 수 있는 가장 어려운 값)와 범위 안 직접 입력을
+ * 늘 보인다. 늘리기·줄이기 여정을 끝냈으면 첫 안내 자리에 "목표를 이뤘어요! 새 목표를 정해요"를 쓴다(FR-010·FR-039, 2026-11-09).
  * 버티기는 30단계로 못 닿을 때만 이정표 후보를 보인다.
  */
 @Composable
@@ -90,7 +92,6 @@ fun NextGoalScreen(
     onReassess: () -> Unit,
     onAxisChange: (Axis) -> Unit,
     onFixedChange: (String) -> Unit,
-    onFinalChange: (String) -> Unit,
     onSelectIntermediate: (Int) -> Unit,
     onStart: () -> Unit,
     onRetry: () -> Unit,
@@ -113,7 +114,12 @@ fun NextGoalScreen(
             )
         },
     ) {
-        Text(stringResource(R.string.next_goal_intro), color = colors.textStrong, style = LearnRunTheme.typography.body)
+        Text(
+            stringResource(if (state.goalAchieved) R.string.next_goal_achieved_title else R.string.next_goal_intro),
+            color = colors.textStrong,
+            style = LearnRunTheme.typography.body,
+            modifier = Modifier.testTag("next_goal_intro"),
+        )
         if (state.remeasured) {
             LearnRunSettingsNote(
                 text = AnnotatedString(stringResource(R.string.next_goal_remeasured)),
@@ -123,7 +129,7 @@ fun NextGoalScreen(
         } else if (state.longBreak) {
             LongBreakNote(onReassess)
         }
-        GoalInputs(state, onAxisChange, onFixedChange, onFinalChange)
+        GoalInputs(state, onAxisChange, onFixedChange)
         state.error?.let { ErrorNote(it, onRetry) }
         state.shownPreview?.let { PreviewCard(it) }
         val preview = state.preview
@@ -135,8 +141,9 @@ fun NextGoalScreen(
 }
 
 /**
- * 여정 목표 선택. 늘리기·줄이기는 "내 목표"(끝낸 여정이 늘리기·줄이기면 "목표를 이뤘어요! 새 목표를 정해요") 제목에 후보 하나,
- * 넣은 최종 목표가 닿지 않으면 경고 한 줄을 둔다. 버티기는 중간 목표 제목·설명을 쓴다. 범위가 있으면 직접 입력 칸을 붙인다.
+ * 여정 목표 선택. 늘리기·줄이기는 "내 목표" 제목에 후보 하나를 두고, 버티기 뒤 넘겨받은 프로필 최종 목표가 닿지 않으면
+ * 그 값을 넣은 경고 한 줄("넣은 목표 40분은 이번 여정에서 닿기 어려워요")을 둔다. 버티기는 중간 목표 제목·설명을 쓴다.
+ * 범위가 있으면 직접 입력 칸을 붙인다.
  */
 @Composable
 private fun GoalPicker(
@@ -151,11 +158,7 @@ private fun GoalPicker(
     JourneyGoalPicker(
         title =
             stringResource(
-                when {
-                    hold -> R.string.next_goal_intermediate_title
-                    state.goalAchieved -> R.string.next_goal_achieved_title
-                    else -> R.string.next_goal_my_goal_title
-                },
+                if (hold) R.string.next_goal_intermediate_title else R.string.next_goal_my_goal_title,
             ),
         description =
             if (hold) {
@@ -163,7 +166,7 @@ private fun GoalPicker(
             } else {
                 null
             },
-        notice = stringResource(R.string.next_goal_unreachable_notice).takeIf { !hold && finalTargetUnreachable(preview) },
+        notice = unreachableNotice(preview).takeIf { !hold && finalTargetUnreachable(preview) },
         options = preview.intermediateOptions.map { JourneyGoalOption(stageGoalText(it, preview.kind)) },
         selectedIndex = selected,
         onSelect = onSelect,
@@ -172,6 +175,18 @@ private fun GoalPicker(
         optionModifier = { Modifier.testTag("next_goal_intermediate_$it") },
         inputModifier = Modifier.testTag("next_goal_direct"),
     )
+}
+
+/** 닿지 않는 최종 목표 경고. 넣은 값과 조사를 맞춘다(예: "넣은 목표 40분은", "넣은 목표 8km는"). */
+@Composable
+private fun unreachableNotice(preview: JourneyPreview): String? {
+    val final = preview.finalTarget ?: return null
+    val value =
+        when (preview.kind) {
+            JourneyKind.EXTEND -> final.distanceMeters?.let { distanceText(it) }
+            else -> final.targetTimeMs?.let { durationText(it) }
+        } ?: return null
+    return stringResource(R.string.next_goal_unreachable_notice, value, topicParticle(value))
 }
 
 @Composable
@@ -226,7 +241,6 @@ private fun GoalInputs(
     state: NextGoalUiState,
     onAxisChange: (Axis) -> Unit,
     onFixedChange: (String) -> Unit,
-    onFinalChange: (String) -> Unit,
 ) {
     val duration = state.axis == Axis.DURATION
     Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md)) {
@@ -248,37 +262,6 @@ private fun GoalInputs(
                 stringResource(R.string.next_goal_fixed_invalid).takeIf { state.inputError == NextGoalInputError.FIXED_INVALID },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             modifier = Modifier.testTag("next_goal_fixed"),
-        )
-        // 늘리기·줄이기는 비워 두면 아래 후보(닿을 수 있는 가장 어려운 값)로 시작하므로 따로 추천값을 보이지 않는다.
-        val picksGoal = state.preview?.let { it.showsGoalPicker && it.kind != JourneyKind.HOLD } == true
-        val recommended = state.shownPreview?.recommendedFinalTarget?.takeUnless { picksGoal }
-        LearnRunTextField(
-            value = state.finalText,
-            onValueChange = onFinalChange,
-            label = stringResource(if (duration) R.string.next_goal_final_distance else R.string.next_goal_final_record),
-            suffix = stringResource(R.string.next_goal_unit_km).takeIf { duration },
-            placeholder =
-                if (duration) {
-                    recommended?.distanceMeters?.let { fixedGoalText(Goal(Axis.DISTANCE, distanceMeters = it)) }
-                } else {
-                    stringResource(R.string.next_goal_final_placeholder_record)
-                },
-            errorText =
-                stringResource(
-                    if (duration) R.string.next_goal_final_invalid_distance else R.string.next_goal_final_invalid_record,
-                ).takeIf { state.inputError == NextGoalInputError.FINAL_INVALID },
-            keyboardOptions = KeyboardOptions(keyboardType = if (duration) KeyboardType.Decimal else KeyboardType.Text),
-            modifier = Modifier.testTag("next_goal_final"),
-        )
-        Text(
-            text =
-                when {
-                    recommended != null -> stringResource(R.string.next_goal_preview_recommended, stageGoalText(recommended))
-                    picksGoal -> stringResource(R.string.next_goal_final_optional_picker)
-                    else -> stringResource(R.string.next_goal_final_optional)
-                },
-            color = LearnRunTheme.colors.textSecondary,
-            style = LearnRunTheme.typography.caption,
         )
     }
 }
@@ -402,7 +385,7 @@ internal fun previewJourney(intermediate: Boolean = false): JourneyPreview {
 @Composable
 private fun NextGoalPreviewFrame(state: NextGoalUiState) {
     LearnRunTheme(darkTheme = false) {
-        NextGoalScreen(state, {}, {}, {}, {}, {}, {}, {}, {}, {})
+        NextGoalScreen(state, {}, {}, {}, {}, {}, {}, {}, {})
     }
 }
 
@@ -410,7 +393,7 @@ private fun NextGoalPreviewFrame(state: NextGoalUiState) {
 @Composable
 private fun NextGoalDefaultPreview() {
     val preview = previewJourney()
-    NextGoalPreviewFrame(NextGoalUiState(loading = false, fixedText = "30", finalText = "5.5", preview = preview, shownPreview = preview))
+    NextGoalPreviewFrame(NextGoalUiState(loading = false, fixedText = "30", preview = preview, shownPreview = preview))
 }
 
 @Preview(name = "목표를 이뤘어요 · 후보 하나와 직접 입력", widthDp = 390, heightDp = 1400)
@@ -421,7 +404,6 @@ private fun NextGoalAchievedPreview() {
         NextGoalUiState(
             loading = false,
             fixedText = "30",
-            finalText = "",
             preview = preview,
             shownPreview = preview,
             selectedIntermediate = 0,
@@ -438,7 +420,6 @@ private fun NextGoalDirectErrorPreview() {
         NextGoalUiState(
             loading = false,
             fixedText = "30",
-            finalText = "6",
             preview = preview,
             shownPreview = preview,
             selectedIntermediate = -1,
@@ -456,7 +437,6 @@ private fun NextGoalIntermediatePreview() {
         NextGoalUiState(
             loading = false,
             fixedText = "30",
-            finalText = "6",
             preview = preview,
             shownPreview = preview,
             selectedIntermediate = preview.intermediateOptions.lastIndex,
@@ -469,7 +449,7 @@ private fun NextGoalIntermediatePreview() {
 private fun NextGoalLongBreakPreview() {
     val preview = previewJourney()
     NextGoalPreviewFrame(
-        NextGoalUiState(loading = false, fixedText = "30", finalText = "", preview = preview, shownPreview = preview, longBreak = true),
+        NextGoalUiState(loading = false, fixedText = "30", preview = preview, shownPreview = preview, longBreak = true),
     )
 }
 

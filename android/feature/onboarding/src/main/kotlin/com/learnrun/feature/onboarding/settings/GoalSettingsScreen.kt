@@ -52,15 +52,18 @@ import com.learnrun.core.designsystem.component.LearnRunToggleKey
 import com.learnrun.core.designsystem.component.diorama.SettingsKey
 import com.learnrun.core.designsystem.component.diorama.SettingsKeyTone
 import com.learnrun.core.designsystem.component.diorama.SettingsObjectKind
+import com.learnrun.core.designsystem.format.topicParticle
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.GoalChangeReservation
 import com.learnrun.core.domain.model.GoalChangeValue
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.onboarding.OnboardingRules
 import com.learnrun.core.domain.stage.JourneyGoalRange
 import com.learnrun.core.domain.stage.JourneyGoalUnit
+import com.learnrun.core.domain.stage.JourneyPreview
 import com.learnrun.feature.onboarding.R
 import com.learnrun.feature.onboarding.frequency.FrequencyStepper
 import com.learnrun.feature.onboarding.frequency.StepperTags
@@ -315,7 +318,7 @@ private fun GoalPickDialog(
             selectedIndex = pick.selectedIndex,
             onSelect = actions.select,
             modifier = Modifier.testTag(GoalSettingsTestTags.PICK),
-            notice = stringResource(R.string.settings_goal_pick_notice),
+            notice = pickNotice(preview),
             directInput =
                 range?.let {
                     JourneyGoalDirectInput(
@@ -339,6 +342,18 @@ private fun GoalPickDialog(
             inputModifier = Modifier.testTag(GoalSettingsTestTags.PICK_INPUT),
         )
     }
+}
+
+/** 닿지 않는 넣은 목표 경고. 넣은 값과 조사를 맞춘다(예: "넣은 목표 40분은", "넣은 목표 8km는", T189). */
+@Composable
+private fun pickNotice(preview: JourneyPreview): String {
+    val final = preview.finalTarget
+    val value =
+        when (preview.kind) {
+            JourneyKind.EXTEND -> final?.distanceMeters?.let { stringResource(R.string.settings_goal_pick_km, kmText(it)) }
+            else -> final?.targetTimeMs?.let { minutesText(it) }
+        } ?: return stringResource(R.string.settings_goal_pick_notice_plain)
+    return stringResource(R.string.settings_goal_pick_notice, value, topicParticle(value))
 }
 
 /** 늘리기 "30분 동안 5km", 줄이기 "5km 28분"(예전처럼 초가 있으면 "28분 30초"). */

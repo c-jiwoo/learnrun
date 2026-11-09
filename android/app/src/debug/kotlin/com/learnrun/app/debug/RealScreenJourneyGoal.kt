@@ -200,7 +200,6 @@ internal fun nextGoal(
             onReassess = {},
             onAxisChange = viewModel::onAxisChange,
             onFixedChange = viewModel::onFixedChange,
-            onFinalChange = viewModel::onFinalChange,
             onSelectIntermediate = viewModel::onSelectIntermediate,
             onStart = {},
             onRetry = viewModel::load,

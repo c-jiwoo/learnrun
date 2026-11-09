@@ -127,7 +127,8 @@
     <string name="assessment_recommend_intermediate_title">이번 여정의 중간 목표</string>
     <string name="assessment_recommend_intermediate_body">30단계로는 최종 목표 %1$s까지 닿지 않아요. 이번 여정에서 닿을 목표를 골라요.</string>
     <string name="assessment_recommend_goal_title">내 목표</string>
-    <string name="assessment_recommend_goal_unreachable">넣은 목표는 이번 여정에서 닿기 어려워요</string>
+    <!-- %1$s 넣은 목표 값(25분, 8km), %2$s 은/는 -->
+    <string name="assessment_recommend_goal_unreachable">넣은 목표 %1$s%2$s 이번 여정에서 닿기 어려워요</string>
     <string name="assessment_recommend_goal_input_label">직접 넣기</string>
     <string name="assessment_recommend_goal_range_minutes">%1$s~%2$s분 사이로 넣어 주세요</string>
     <string name="assessment_recommend_goal_range_km">%1$s~%2$skm 사이로 넣어 주세요</string>
