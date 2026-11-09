@@ -64,7 +64,8 @@ private val MEASURED_GLOW = SceneGlow(centerX = 0.85f, centerY = 0.73f, radius =
 private const val SUSTAINED_WEIGHT = 1.2f
 
 /**
- * 결과 화면 route. 체감 강도까지 저장하면 [onProposal]로 첫 여정 화면에 보낸다. 제안 없이 저장한 재측정이면 [onFinished]로 돌아간다.
+ * 결과 화면 route. 체감 강도까지 저장하면 [onProposal]로 첫 여정·새 여정 제안 화면에 보낸다. 재측정이 지금 여정 1단계 이상이면
+ * [onLevel]로 수준 안내에 보내고, 수준을 낼 여정이 없으면 [onFinished]로 돌아간다.
  * 무효면 [onRetry]로 다시 잰다.
  */
 @Composable
@@ -74,12 +75,15 @@ fun AssessmentResultRoute(
     onRetry: () -> Unit,
     routeMap: (@Composable (Modifier) -> Unit)? = null,
     onFinished: () -> Unit = {},
+    onLevel: () -> Unit = onFinished,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val proposal by viewModel.proposal.collectAsStateWithLifecycle()
     val finished by viewModel.finished.collectAsStateWithLifecycle()
     LaunchedEffect(proposal) { proposal?.let(onProposal) }
     LaunchedEffect(finished) { if (finished) onFinished() }
+    val level by viewModel.level.collectAsStateWithLifecycle()
+    LaunchedEffect(level) { if (level) onLevel() }
     AssessmentResultScreen(
         state = state,
         onExertionSelected = viewModel::onExertionSelected,

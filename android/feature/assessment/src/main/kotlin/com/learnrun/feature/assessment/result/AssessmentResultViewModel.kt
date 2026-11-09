@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.learnrun.core.domain.assessment.AssessmentRepository
 import com.learnrun.core.domain.assessment.InvalidStreakAdvisor
+import com.learnrun.core.domain.assessment.model.ReassessmentOutcome
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.ValidationCodes
@@ -43,9 +44,13 @@ class AssessmentResultViewModel(
     private val mutableProposal = MutableStateFlow<Id?>(null)
     val proposal: StateFlow<Id?> = mutableProposal.asStateFlow()
 
-    // 재측정을 제안 없이 저장했다. 수준 안내 화면(T127) 전까지는 스테이지 홈으로 돌아간다.
+    // 재측정을 제안 없이 저장했고 수준을 낼 여정이 없다. 스테이지 홈으로 돌아간다.
     private val mutableFinished = MutableStateFlow(false)
     val finished: StateFlow<Boolean> = mutableFinished.asStateFlow()
+
+    // 재측정이 지금 여정 1단계 이상이다. 수준 안내 화면(`assessment/level/{runId}`)으로 간다(T127).
+    private val mutableLevel = MutableStateFlow(false)
+    val level: StateFlow<Boolean> = mutableLevel.asStateFlow()
 
     init {
         viewModelScope.launch { load() }
@@ -71,7 +76,11 @@ class AssessmentResultViewModel(
                 is DomainResult.Success -> {
                     mutableState.value = current.copy(saving = false)
                     val proposal = saved.value
-                    if (proposal != null) mutableProposal.value = proposal.id else mutableFinished.value = true
+                    when {
+                        proposal != null -> mutableProposal.value = proposal.id
+                        repository.observeReassessmentOutcome(runId).first() is ReassessmentOutcome.Level -> mutableLevel.value = true
+                        else -> mutableFinished.value = true
+                    }
                 }
 
                 is DomainResult.Failure -> {

@@ -81,7 +81,11 @@
     <!-- 재측정 제안(US3 AS4~AS7, FR-019) -->
     <string name="assessment_recommend_reassess_title">새 스테이지 구성 제안</string>
     <string name="assessment_recommend_apply">적용할 목표: %1$s</string>
-    <string name="assessment_recommend_apply_when">선택 후 다음 러닝부터 적용해요</string>
+    <string name="assessment_recommend_keep">지금 여정 계속</string>
+    <string name="assessment_recommend_reassess_note">새 여정을 시작하면 지금 여정을 끝내고 바로 1단계부터 달려요. 지금까지의 기록은 그대로 남아요.</string>
+    <string name="assessment_level_title">지금은 %1$d단계 수준이에요</string>
+    <string name="assessment_level_body">지금 여정을 그대로 이어 가요. 스테이지는 바뀌지 않아요.</string>
+    <string name="assessment_level_confirm">확인</string>
     <string name="assessment_recommend_reassess_default">새 여정 시작</string>
     <string name="assessment_axis_duration">이어 달리는 시간</string>
     <string name="assessment_axis_distance">달리는 거리</string>

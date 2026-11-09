@@ -281,6 +281,7 @@ object LearnRunRoutes {
             NEXT_GOAL,
             RUN,
             AssessmentRoutes.RESULT,
+            AssessmentRoutes.LEVEL,
         )
 
     // 설정에서 한 단계 더 들어간 화면(settings/...)도 탭을 숨긴다. 설정 목록 자체는 탭을 둔다.
@@ -1188,6 +1189,12 @@ fun LearnRunNavHost(
                     AssessmentNavigation(
                         toProposal = { reservationId ->
                             navController.navigate(AssessmentRoutes.recommend(reservationId)) {
+                                popUpTo(AssessmentRoutes.RESULT) { inclusive = true }
+                            }
+                        },
+                        // 재측정이 지금 여정 1단계 이상이면 수준 안내로 간다. 결과 화면은 뒤로 가기에 남기지 않는다(T127).
+                        toLevel = { runId ->
+                            navController.navigate(AssessmentRoutes.level(runId)) {
                                 popUpTo(AssessmentRoutes.RESULT) { inclusive = true }
                             }
                         },

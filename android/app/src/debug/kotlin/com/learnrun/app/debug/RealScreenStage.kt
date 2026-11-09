@@ -30,6 +30,8 @@ import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.core.fixtures.assessment.AssessmentFixtures
 import com.learnrun.core.fixtures.assessment.RecommendSample
+import com.learnrun.feature.assessment.level.ReassessmentLevelScreen
+import com.learnrun.feature.assessment.level.ReassessmentLevelUiState
 import com.learnrun.feature.assessment.recommend.LadderRecommendScreen
 import com.learnrun.feature.assessment.recommend.LadderRecommendUiState
 import com.learnrun.feature.assessment.result.AssessmentResultScreen
@@ -66,6 +68,17 @@ internal fun assessmentGroup() =
                             recommend("첫 여정 · 늘리기", AssessmentFixtures.JOURNEY_EXTEND_30MIN, reassessment = false),
                             recommend("새 여정 · 줄이기", AssessmentFixtures.JOURNEY_REDUCE_10KM, reassessment = true),
                             recommend("첫 여정 · 버티기 중간 목표", AssessmentFixtures.JOURNEY_HOLD_WALK_RUN, reassessment = false),
+                        ),
+                ),
+                // 시안 없음. 재측정이 지금 여정 1단계 이상일 때(003 T115).
+                PrototypeScreen(
+                    title = R.string.debug_screens_reassessment_level,
+                    figmaNodes = emptyList(),
+                    states =
+                        listOf(
+                            screenState("7단계 수준") { modifier ->
+                                ReassessmentLevelScreen(state = ReassessmentLevelUiState.Ready(7), onConfirm = {}, modifier = modifier)
+                            },
                         ),
                 ),
                 PrototypeScreen(

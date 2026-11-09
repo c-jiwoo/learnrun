@@ -30,6 +30,7 @@ import com.learnrun.core.designsystem.component.JourneyGoalOption
 import com.learnrun.core.designsystem.component.JourneyGoalPicker
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
+import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
 import com.learnrun.core.designsystem.component.LearnRunTag
 import com.learnrun.core.designsystem.component.diorama.CityIslandScene
 import com.learnrun.core.designsystem.component.diorama.CityIslandSceneKind
@@ -58,6 +59,7 @@ import com.learnrun.feature.assessment.sceneGlow
 
 object LadderRecommendTestTags {
     const val START = "assessment_recommend_start"
+    const val KEEP = "assessment_recommend_keep"
     const val INTERMEDIATE = "assessment_recommend_intermediate"
 
     fun intermediateOption(index: Int) = "assessment_recommend_intermediate_$index"
@@ -77,6 +79,7 @@ fun LadderRecommendRoute(
         state = state,
         onStart = viewModel::onStart,
         onSelectIntermediate = viewModel::onSelectIntermediate,
+        onKeepCurrent = viewModel::onKeepCurrent,
         onBack = onBack,
     )
 }
@@ -87,6 +90,7 @@ fun LadderRecommendScreen(
     onStart: () -> Unit,
     modifier: Modifier = Modifier,
     onSelectIntermediate: (Goal) -> Unit = {},
+    onKeepCurrent: () -> Unit = {},
     onBack: (() -> Unit)? = null,
 ) {
     when (state) {
@@ -111,7 +115,7 @@ fun LadderRecommendScreen(
         }
 
         is LadderRecommendUiState.Ready -> {
-            Proposal(state, onStart, onSelectIntermediate, onBack, modifier)
+            Proposal(state, onStart, onSelectIntermediate, onKeepCurrent, onBack, modifier)
         }
     }
 }
@@ -121,6 +125,7 @@ private fun Proposal(
     state: LadderRecommendUiState.Ready,
     onStart: () -> Unit,
     onSelectIntermediate: (Goal) -> Unit,
+    onKeepCurrent: () -> Unit,
     onBack: (() -> Unit)?,
     modifier: Modifier,
 ) {
@@ -141,6 +146,16 @@ private fun Proposal(
                 enabled = !state.choosing,
                 modifier = Modifier.testTag(LadderRecommendTestTags.START),
             )
+            // 재측정 새 여정 제안은 받지 않고 지금 여정을 이어 갈 수 있다(FR-019, US3 AS5).
+            if (state.reassessment) {
+                LearnRunKeycapButton(
+                    text = stringResource(R.string.assessment_recommend_keep),
+                    onClick = onKeepCurrent,
+                    style = LearnRunKeycapStyle.SECONDARY,
+                    enabled = !state.choosing,
+                    modifier = Modifier.testTag(LadderRecommendTestTags.KEEP),
+                )
+            }
         },
     ) {
         SceneHeader(
@@ -173,7 +188,7 @@ private fun Proposal(
         )
         IntermediatePicker(state, onSelectIntermediate)
         if (state.reassessment) {
-            // 재측정은 선택 전 자동 적용하지 않고 다음 스테이지 달리기부터 적용한다(FR-019·020).
+            // 1.6.0부터 새 여정은 "새 여정 시작"을 누르면 바로 1단계부터다. 다음 러닝부터 적용하는 예약은 없다(FR-019·020).
             AssessmentNote(modifier = Modifier.padding(horizontal = spacing.screenHorizontal).padding(top = spacing.lg)) {
                 Text(
                     text = stringResource(R.string.assessment_recommend_apply, applyText(state)),
@@ -181,7 +196,7 @@ private fun Proposal(
                     color = colors.textPrimary,
                 )
                 Text(
-                    text = stringResource(R.string.assessment_recommend_apply_when),
+                    text = stringResource(R.string.assessment_recommend_reassess_note),
                     style = LearnRunTheme.typography.caption,
                     color = colors.textStrong,
                 )

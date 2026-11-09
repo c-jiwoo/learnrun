@@ -79,6 +79,27 @@ class LadderRecommendViewModel(
         }
     }
 
+    /** 재측정 새 여정 제안에서 "지금 여정 계속". 제안만 닫고 스테이지는 그대로다(FR-019). */
+    fun onKeepCurrent() {
+        val current = mutableState.value as? LadderRecommendUiState.Ready ?: return
+        if (current.choosing || !current.reassessment) return
+        mutableState.value = current.copy(choosing = true, failed = false)
+        viewModelScope.launch {
+            when (repository.dismiss(reservationId)) {
+                is DomainResult.Success -> {
+                    mutableDone.value = true
+                }
+
+                is DomainResult.Failure -> {
+                    mutableState.update {
+                        (it as? LadderRecommendUiState.Ready)?.copy(choosing = false, failed = true)
+                            ?: it
+                    }
+                }
+            }
+        }
+    }
+
     fun onStart() {
         val current = mutableState.value as? LadderRecommendUiState.Ready ?: return
         if (current.choosing) return

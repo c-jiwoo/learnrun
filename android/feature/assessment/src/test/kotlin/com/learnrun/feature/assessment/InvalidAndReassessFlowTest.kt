@@ -15,6 +15,9 @@ import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.stage.JourneyKind
+import com.learnrun.feature.assessment.level.ReassessmentLevelScreen
+import com.learnrun.feature.assessment.level.ReassessmentLevelTestTags
+import com.learnrun.feature.assessment.level.ReassessmentLevelUiState
 import com.learnrun.feature.assessment.recommend.LadderRecommendScreen
 import com.learnrun.feature.assessment.recommend.LadderRecommendTestTags
 import com.learnrun.feature.assessment.recommend.LadderRecommendUiState
@@ -122,19 +125,53 @@ class InvalidAndReassessFlowTest {
         composeRule.onNodeWithText("달리기 1분·걷기 1분", substring = true).assertDoesNotExist()
     }
 
-    // T115 전까지는 재측정 새 여정 제안도 같은 화면에서 "새 여정 시작" 하나만 준다. "새로 짜기"·"지금 스테이지 유지"는 없다.
+    // T110·T115: 재측정 새 여정 제안은 "새 여정 시작"·"지금 여정 계속" 두 키다. "새로 짜기"·"지금 스테이지 유지"·다음 러닝부터 적용 안내는 없다.
     @Test
-    fun reassessProposalHasOnlyStartNewJourney() {
+    fun reassessProposalHasStartNewJourneyAndKeepCurrent() {
         var started = 0
+        var kept = 0
         composeRule.setContent {
-            LearnRunTheme(darkTheme = false) { LadderRecommendScreen(state = proposal(reassessment = true), onStart = { started++ }) }
+            LearnRunTheme(darkTheme = false) {
+                LadderRecommendScreen(state = proposal(reassessment = true), onStart = { started++ }, onKeepCurrent = { kept++ })
+            }
         }
 
         composeRule.onNodeWithTag(LadderRecommendTestTags.START).performScrollTo().performClick()
+        composeRule.onNodeWithTag(LadderRecommendTestTags.KEEP).performScrollTo().performClick()
         composeRule.onNodeWithText("새 여정 시작", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("지금 여정 계속", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("바로 1단계부터 달려요", substring = true).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("새로 짜기", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("지금 스테이지 유지").assertDoesNotExist()
+        composeRule.onNodeWithText("다음 러닝부터 적용", substring = true).assertDoesNotExist()
         assertEquals(1, started)
+        assertEquals(1, kept)
+    }
+
+    // T110: 재측정이 지금 여정 1단계 이상이면 수준만 알려 주고 스테이지는 그대로다(US3 AS4).
+    @Test
+    fun levelScreenShowsCurrentLevelOnly() {
+        var confirmed = 0
+        composeRule.setContent {
+            LearnRunTheme(darkTheme = false) {
+                ReassessmentLevelScreen(state = ReassessmentLevelUiState.Ready(7), onConfirm = { confirmed++ })
+            }
+        }
+
+        composeRule.onNodeWithText("지금은 7단계 수준이에요").assertIsDisplayed()
+        composeRule.onNodeWithText("스테이지는 바뀌지 않아요", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("새 여정 시작").assertDoesNotExist()
+        composeRule.onNodeWithTag(ReassessmentLevelTestTags.CONFIRM).performClick()
+        assertEquals(1, confirmed)
+    }
+
+    @Test
+    fun firstProposalHasNoKeepCurrent() {
+        composeRule.setContent {
+            LearnRunTheme(darkTheme = false) { LadderRecommendScreen(state = proposal(reassessment = false), onStart = {}) }
+        }
+
+        composeRule.onNodeWithTag(LadderRecommendTestTags.KEEP).assertDoesNotExist()
     }
 
     @Test
