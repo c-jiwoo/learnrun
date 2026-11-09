@@ -89,6 +89,24 @@ data class TargetDistanceMeasurement(
         }
 }
 
+/** 1.6.0 고정 시간 안 거리(data-model 8-1절). 009가 종료 때 한 번 계산해 저장한다. */
+data class FixedTimeDistanceMeasurement(
+    val runId: Id,
+    val fixedDurationMs: Long,
+    val distanceMeters: Double,
+    val reachedAt: Instant,
+    val calculatedAt: Instant,
+    val ruleVersion: String,
+) {
+    fun validate(): DomainResult<FixedTimeDistanceMeasurement> =
+        validated {
+            atLeast(fixedDurationMs, 1, "fixedDurationMs")
+            number(distanceMeters, "distanceMeters", min = 0.0)
+            notBefore(reachedAt, calculatedAt, "calculatedAt")
+            check(ruleVersion.isNotBlank(), "ruleVersion", ValidationCodes.INVALID_FORMAT)
+        }
+}
+
 /** report 영역(openapi Report). 009가 보충하며 확정 결과는 재열람 때 다시 계산하지 않는다. */
 data class Report(
     val perceivedExertion: Int?,
@@ -106,6 +124,7 @@ data class Report(
     val improvement: Improvement?,
     val gapSource: GapSource?,
     val elevationProfile: ElevationProfile?,
+    val fixedTimeDistanceMeasurement: FixedTimeDistanceMeasurement? = null,
 ) {
     @Suppress("DEPRECATION")
     fun validate(): DomainResult<Report> =
@@ -116,6 +135,8 @@ data class Report(
             number(splitPaceCv, "splitPaceCv", range = 0.0..1.0)
             calories?.let { nested("calories", it.validate()) }
             targetDistanceMeasurement?.let { nested("targetDistanceMeasurement", it.validate()) }
+            fixedTimeDistanceMeasurement?.let { nested("fixedTimeDistanceMeasurement", it.validate()) }
+            recommendation?.let { nested("recommendation", it.validate()) }
             improvement?.numbers?.forEach { (key, value) -> number(value, "improvement.numbers.$key") }
             elevationProfile?.let { nested("elevationProfile", it.validate()) }
         }

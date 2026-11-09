@@ -183,7 +183,7 @@ class FakeServerStoreTest {
         runTest {
             val owner = StageRemoteFixtures.user
             val foundation = FakeFoundationApi(clock = clock, userId = owner.value)
-            val sample = SampleRunGenerator.generate(SampleScenario.STAGE_WEEK_3X_FRESH, 83, clock, owner)
+            val sample = SampleRunGenerator.generate(SampleScenario.STAGE_FIRST_JOURNEY_REDUCE, 83, clock, owner)
             foundation.syncFoundation(
                 FoundationMutationDto(
                     UUID.randomUUID(),

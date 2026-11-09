@@ -102,8 +102,12 @@ import com.learnrun.core.domain.friends.PendingFriendCodeStore
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PermissionAction
 import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.model.consent.ConsentKind
 import com.learnrun.core.domain.model.stage.MeasurementType
+import com.learnrun.core.domain.port.ConsentRepository
+import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.PermissionStateProvider
+import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
@@ -134,8 +138,7 @@ import com.learnrun.feature.assessment.AssessmentRoutes
 import com.learnrun.feature.assessment.assessmentGraph
 import com.learnrun.feature.assessment.guide.FirstAssessmentGuideCard
 import com.learnrun.feature.assessment.locked.StageLockedContent
-import com.learnrun.feature.assessment.reselect.ReselectionRoute
-import com.learnrun.feature.assessment.reselect.ReselectionViewModel
+import com.learnrun.feature.feedback.AiFeedbackConsentNotice
 import com.learnrun.feature.foundation.battery.BatteryGuideRoute
 import com.learnrun.feature.foundation.permission.PermissionFlowRoute
 import com.learnrun.feature.foundation.permission.PermissionSettingsRoute
@@ -180,8 +183,12 @@ import com.learnrun.feature.stage.home.StageHomeLoadState
 import com.learnrun.feature.stage.home.StageHomeLoadStatus
 import com.learnrun.feature.stage.home.StageHomeScreen
 import com.learnrun.feature.stage.home.StageHomeViewModel
+import com.learnrun.feature.stage.nextgoal.NextGoalRoute
+import com.learnrun.feature.stage.nextgoal.NextGoalViewModel
 import com.learnrun.feature.stage.selection.RunSelectionPanel
 import com.learnrun.feature.stage.usecase.MarkLowerStageSuggested
+import com.learnrun.feature.stage.usecase.PreviewNextJourney
+import com.learnrun.feature.stage.usecase.StartNextJourney
 import com.learnrun.feature.tracking.settings.VoiceGuidanceSettings
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -215,15 +222,34 @@ object LearnRunRoutes {
     const val BATTERY_GUIDE = "battery-guide"
     const val RUN_START = "run-start"
 
-    // 스테이지 모드 출발 준비(005). challenge는 홈에서 고른 기록 도전 단계다(004 FR-019). 없으면 오늘의 기본 선택을 쓴다.
+    // 스테이지 모드 출발 준비(005). challenge는 홈에서 고른 기록 도전 단계, lower는 홈에서 고른 지난 단계다(004 FR-019·FR-028).
+    // 둘 다 없으면 현재 스테이지 기록 유지(오늘의 기본 선택)다. 시작 화면에서는 스테이지를 바꾸지 않는다(2026-11-06).
     const val STAGE_RUN_CHALLENGE = "challenge"
+    const val STAGE_RUN_LOWER = "lower"
     private const val STAGE_RUN_START_PATH = "run-start/stage"
-    const val STAGE_RUN_START = "$STAGE_RUN_START_PATH?$STAGE_RUN_CHALLENGE={$STAGE_RUN_CHALLENGE}"
+    const val STAGE_RUN_START = "$STAGE_RUN_START_PATH?$STAGE_RUN_CHALLENGE={$STAGE_RUN_CHALLENGE}&$STAGE_RUN_LOWER={$STAGE_RUN_LOWER}"
     const val FIRST_ASSESSMENT_START = "run-start/assessment/first"
+
+    // 004 다음 목표 정하기(FR-039·FR-040). measurementId는 긴 휴식 뒤 003 실력 재기로 다시 잰 측정이다.
+    const val NEXT_GOAL_MEASUREMENT = "measurementId"
+    private const val NEXT_GOAL_PATH = "stage/next-goal"
+    const val NEXT_GOAL = "$NEXT_GOAL_PATH?$NEXT_GOAL_MEASUREMENT={$NEXT_GOAL_MEASUREMENT}"
+
+    fun nextGoal(measurementId: Id? = null): String = measurementId?.let { "$NEXT_GOAL_PATH?$NEXT_GOAL_MEASUREMENT=$it" } ?: NEXT_GOAL_PATH
+
     const val REASSESSMENT_START = "run-start/assessment/reassessment"
 
-    fun stageRunStart(challengeTarget: Int? = null) =
-        if (challengeTarget == null) STAGE_RUN_START_PATH else "$STAGE_RUN_START_PATH?$STAGE_RUN_CHALLENGE=$challengeTarget"
+    fun stageRunStart(
+        challengeTarget: Int? = null,
+        lowerStage: Int? = null,
+    ): String {
+        val query =
+            listOfNotNull(
+                challengeTarget?.let { "$STAGE_RUN_CHALLENGE=$it" },
+                lowerStage?.let { "$STAGE_RUN_LOWER=$it" },
+            )
+        return if (query.isEmpty()) STAGE_RUN_START_PATH else "$STAGE_RUN_START_PATH?${query.joinToString("&")}"
+    }
 
     fun assessmentStart(type: MeasurementType) =
         when (type) {
@@ -252,6 +278,7 @@ object LearnRunRoutes {
             STAGE_RUN_START,
             FIRST_ASSESSMENT_START,
             REASSESSMENT_START,
+            NEXT_GOAL,
             RUN,
             AssessmentRoutes.RESULT,
         )
@@ -285,10 +312,10 @@ object NavigationTestTags {
     const val TOP_SNACKBAR = "top_snackbar"
     const val STAGE_LOCKED = "stage_locked"
     const val STAGE_HOME = "stage_home"
-    const val STAGE_RESELECT = "stage_reselect"
     const val RECORDS_HOME = "records_home"
     const val FRIENDS_HOME = "friends_home"
     const val PLACEHOLDER = "destination_placeholder"
+    const val NEXT_GOAL = "next_goal_route"
 
     fun tab(destination: TopLevelDestination) = "bottom_tab_${destination.name}"
 }
@@ -366,6 +393,8 @@ fun LearnRunNavHost(
     openPreRunSignal: Int = 0,
     todayRunPlanReader: TodayRunPlanReader? = null,
     markLowerStageSuggested: MarkLowerStageSuggested? = null,
+    previewNextJourney: PreviewNextJourney? = null,
+    startNextJourney: StartNextJourney? = null,
     stageAccountId: Id? = null,
     profiles: ProfileRepository? = null,
     preRunDrafts: PreRunDraftRepository? = null,
@@ -383,6 +412,8 @@ fun LearnRunNavHost(
     weightRecords: WeightRecordRepository? = null,
     weightNotices: WeightPaceNoticeRepository? = null,
     weeklyReports: WeeklyReportRepository? = null,
+    // 018 주간 리포트 목록 위 동의 안내(US5). 기기에 저장된 동의 상태를 구독한다. 없으면(화면 뼈대 테스트) 안내를 보이지 않는다.
+    weeklyConsents: ConsentRepository? = null,
     resultSeen: ResultSeenRepository? = null,
     recordsWeekly: WeeklyRunGuideRepository? = null,
     updateRecordRpe: suspend (RunId, Int) -> DomainResult<Unit> = { _, _ ->
@@ -406,6 +437,9 @@ fun LearnRunNavHost(
     pendingFriendCodes: PendingFriendCodeStore? = null,
     // 014 친구 알림을 눌러 앱을 열 때마다 바뀌는 값. 바뀌면 친구 탭으로 간다(친구 기록 상세로 가는 경로는 없다, spec FR-016).
     openFriendsSignal: Int = 0,
+    // 018 주간 리포트 알림을 눌러 앱을 열면 들어오는 값. 처리하면 [onWeeklyReportSignalHandled]로 비운다.
+    openWeeklyReportSignal: OpenWeeklyReportSignal? = null,
+    onWeeklyReportSignalHandled: () -> Unit = {},
     distanceMilestones: DistanceMilestoneRepository? = null,
 ) {
     // 계정 전환·로그아웃 때 캐시와 진행 중 명령을 함께 버린다. 다른 탭으로 이동할 때는 유지한다.
@@ -579,19 +613,8 @@ fun LearnRunNavHost(
                         if (plan == null || homeFailure != null) {
                             StageHomeLoadStatus(homeFailure, { stageViewModel?.retry() })
                         } else {
-                            val reservationsFlow = remember(stages) { stages?.observeReservations() ?: flowOf(emptyList()) }
-                            val reservations by reservationsFlow.collectAsState(initial = emptyList())
-                            // T074 전에는 reader가 이 플래그를 채우지 않는다. 기존 003 예약 어댑터를 화면 값에만 합친다.
-                            val displayPlan =
-                                plan.copy(
-                                    reselectionRequired =
-                                        plan.reselectionRequired ||
-                                            ReselectionViewModel.reselectionRequired(
-                                                reservations,
-                                            ),
-                                )
                             StageHomeScreen(
-                                plan = displayPlan,
+                                plan = plan,
                                 lockedContent = {
                                     AssessmentLockedSlot(
                                         assessment = assessment,
@@ -599,22 +622,14 @@ fun LearnRunNavHost(
                                         onPending = { navController.navigate(AssessmentRoutes.pending(it)) },
                                     )
                                 },
-                                onStartRun = { navController.navigate(LearnRunRoutes.stageRunStart()) },
+                                onStartRun = { lower -> navController.navigate(LearnRunRoutes.stageRunStart(lowerStage = lower)) },
                                 onStartChallenge = { navController.navigate(LearnRunRoutes.stageRunStart(it)) },
+                                onSetNextGoal = { navController.navigate(LearnRunRoutes.nextGoal()) },
                                 isHomeVisible = signedIn && currentRoute == LearnRunRoutes.STAGE,
                                 onLowerStageSuggestionShown = { stageViewModel?.onLowerStageSuggestionShown(it) },
                                 modifier = Modifier.testTag(NavigationTestTags.STAGE_HOME),
                                 topBarContent = homeTopBar,
                                 bottomCardContent = homeBottomCard,
-                                reselectionContent = {
-                                    if (assessment != null && stages != null) {
-                                        ReselectionRoute(
-                                            viewModel = viewModel { ReselectionViewModel(assessment, stages) },
-                                            onProposal = { navController.navigate(AssessmentRoutes.recommend(it)) },
-                                            modifier = Modifier.testTag(NavigationTestTags.STAGE_RESELECT),
-                                        )
-                                    }
-                                },
                             )
                         }
                     }
@@ -815,12 +830,19 @@ fun LearnRunNavHost(
                         key(stageAccountId) {
                             val model =
                                 viewModel<WeeklyReportListViewModel>(recordsOwner, key = "records-weekly") {
-                                    WeeklyReportListViewModel(weeklyReports)
+                                    WeeklyReportListViewModel(
+                                        weeklyReports,
+                                        weeklyConsents?.observeEffective()?.map { it.isGranted(ConsentKind.AI_FEEDBACK) }
+                                            ?: flowOf(true),
+                                    )
                                 }
                             WeeklyReportListRoute(
                                 model,
                                 onBack = { navController.popBackStack() },
                                 onOpen = { navController.navigate(RecordsDestinations.weekly(it)) },
+                                consentNotice = {
+                                    AiFeedbackConsentNotice({ navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.CONSENT)) })
+                                },
                             )
                         }
                     } else {
@@ -855,6 +877,13 @@ fun LearnRunNavHost(
                         onItemClick = { item -> navController.navigate(LearnRunRoutes.settingsItem(item)) },
                         voiceGuideOn = voiceOn?.value,
                         onVoiceGuideChange = { on -> voiceGuidance?.let { scope.launch { it.setEnabled(on) } } },
+                        onWeeklyReportChange =
+                            profiles?.let { repository ->
+                                { on: Boolean ->
+                                    scope.launch { repository.patch(ProfilePatch(weeklyReportNotificationReceive = Patch.Set(on))) }
+                                    Unit
+                                }
+                            },
                     )
                 }
             }
@@ -944,9 +973,15 @@ fun LearnRunNavHost(
                             nullable = true
                             defaultValue = null
                         },
+                        navArgument(LearnRunRoutes.STAGE_RUN_LOWER) {
+                            type = NavType.StringType
+                            nullable = true
+                            defaultValue = null
+                        },
                     ),
             ) { backStackEntry ->
                 val challengeTarget = backStackEntry.arguments?.getString(LearnRunRoutes.STAGE_RUN_CHALLENGE)?.toIntOrNull()
+                val lowerStage = backStackEntry.arguments?.getString(LearnRunRoutes.STAGE_RUN_LOWER)?.toIntOrNull()
                 val plan = todayPlan
                 when {
                     plan == null -> {
@@ -983,7 +1018,7 @@ fun LearnRunNavHost(
 
                     else -> {
                         PreRunStart(
-                            entry = PreRunRoute.stage(challengeTarget),
+                            entry = PreRunRoute.stage(challengeTarget, lowerStage),
                             reader = planReader,
                             profiles = profiles,
                             stages = stages,
@@ -1007,10 +1042,46 @@ fun LearnRunNavHost(
                             },
                             onBack = { navController.popBackOrStage() },
                             onHome = { navController.goStageHome() },
-                            onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
+                            onSetNextGoal = { navController.navigate(LearnRunRoutes.nextGoal()) },
                             modifier = Modifier.testTag("run_start_stage"),
                         )
                     }
+                }
+            }
+            composable(
+                LearnRunRoutes.NEXT_GOAL,
+                arguments =
+                    listOf(
+                        navArgument(LearnRunRoutes.NEXT_GOAL_MEASUREMENT) {
+                            type = NavType.StringType
+                            nullable = true
+                            defaultValue = null
+                        },
+                    ),
+            ) { entry ->
+                val measurementId =
+                    entry.arguments
+                        ?.getString(LearnRunRoutes.NEXT_GOAL_MEASUREMENT)
+                        ?.let { Id.parse(it).getOrNull() }
+                val preview = previewNextJourney
+                val start = startNextJourney
+                if (preview != null && start != null) {
+                    val nextGoalViewModel =
+                        viewModel(key = "next-goal-$stageAccountId-$measurementId") {
+                            NextGoalViewModel(preview, start, planReader, measurementId)
+                        }
+                    NextGoalRoute(
+                        viewModel = nextGoalViewModel,
+                        onBack = { navController.popBackOrStage() },
+                        onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
+                        onStarted = { navController.goStageHome() },
+                        modifier = Modifier.testTag(NavigationTestTags.NEXT_GOAL),
+                    )
+                } else {
+                    DestinationPlaceholder(
+                        title = stringResource(com.learnrun.feature.stage.R.string.next_goal_title),
+                        tag = NavigationTestTags.NEXT_GOAL,
+                    )
                 }
             }
             composable(LearnRunRoutes.FIRST_ASSESSMENT_START) {
@@ -1039,7 +1110,7 @@ fun LearnRunNavHost(
                     },
                     onBack = { navController.popBackOrStage() },
                     onHome = { navController.goStageHome() },
-                    onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
+                    onSetNextGoal = { navController.navigate(LearnRunRoutes.nextGoal()) },
                     modifier = Modifier.testTag("run_start_assessment_first"),
                 )
             }
@@ -1069,7 +1140,7 @@ fun LearnRunNavHost(
                     },
                     onBack = { navController.popBackOrStage() },
                     onHome = { navController.goStageHome() },
-                    onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
+                    onSetNextGoal = { navController.navigate(LearnRunRoutes.nextGoal()) },
                     modifier = Modifier.testTag("run_start_assessment_reassessment"),
                 )
             }
@@ -1260,6 +1331,18 @@ fun LearnRunNavHost(
                 launchSingleTop = true
             }
         }
+    }
+    // 상세 화면이 들어올 때 읽음을 남기고, Room에 아직 없으면 단건 조회를 한다(WeeklyReportDetailViewModel).
+    // 앱이 꺼진 상태에서 알림을 누르면 그래프가 준비되기 전에 신호가 오므로 현재 route가 생긴 뒤 처리한다. 처리한 신호는
+    // 보낸 쪽(MainActivity)에서 비우게 해, 처리 여부를 화면 상태에 남기지 않는다(재생성 뒤 새 신호를 놓치지 않게).
+    LaunchedEffect(openWeeklyReportSignal, currentRoute) {
+        val signal = openWeeklyReportSignal ?: return@LaunchedEffect
+        val route = currentRoute ?: return@LaunchedEffect
+        // 달리는 중이거나 로그인 전이면 친구 알림처럼 이동하지 않고 버린다.
+        if (signedIn && !runRequested && route != LearnRunRoutes.SIGNUP && weeklyReports != null) {
+            navController.navigate(RecordsDestinations.weekly(signal.weekStart)) { launchSingleTop = true }
+        }
+        onWeeklyReportSignalHandled()
     }
     LaunchedEffect(signedIn) {
         // 처음부터 세션이 없으면 시작 화면이 이미 가입 화면이다. 그래프가 아직 없을 때(route null)도 건드리지 않는다.
@@ -1474,7 +1557,7 @@ private fun PreRunStart(
     onOpenRun: () -> Unit,
     onBack: () -> Unit,
     onHome: () -> Unit,
-    onReassess: () -> Unit,
+    onSetNextGoal: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val profileFlow = remember(profiles) { profiles?.observe() ?: flowOf(null) }
@@ -1552,7 +1635,12 @@ private fun PreRunStart(
         slots =
             PreRunSlots(
                 selectionPanel = { plan, selection, onSelectionChange ->
-                    RunSelectionPanel(plan = plan, selection = selection, onSelectionChange = onSelectionChange, onReassess = onReassess)
+                    RunSelectionPanel(
+                        plan = plan,
+                        selection = selection,
+                        onSelectionChange = onSelectionChange,
+                        onSetNextGoal = onSetNextGoal,
+                    )
                 },
                 assessmentGuide = { FirstAssessmentGuideCard(plan = it) },
                 // 017 US5: 출발 전 지도에 지금 위치를 카카오맵(못 쓰면 지도 배경 없는 화면)으로 보인다.
@@ -1641,3 +1729,9 @@ internal fun NavController.goStageHome() {
         launchSingleTop = true
     }
 }
+
+/** 018 주간 리포트 알림 진입 신호. 같은 주 알림을 연달아 눌러도 다른 값이 되도록 [serial]을 올린다. */
+data class OpenWeeklyReportSignal(
+    val weekStart: LocalDate,
+    val serial: Int,
+)

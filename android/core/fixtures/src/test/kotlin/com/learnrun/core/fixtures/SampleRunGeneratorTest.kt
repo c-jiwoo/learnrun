@@ -20,6 +20,9 @@ import com.learnrun.core.domain.model.run.SyncState
 import com.learnrun.core.domain.model.run.TrackSegmentKind
 import com.learnrun.core.domain.model.run.TrackingEndReason
 import com.learnrun.core.domain.model.run.WeightSource
+import com.learnrun.core.domain.model.stage.JourneyEndReason
+import com.learnrun.core.domain.model.stage.JourneyKind
+import com.learnrun.core.domain.model.stage.JourneyStartBasis
 import com.learnrun.core.domain.model.stage.LadderReplacementReason
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.port.CompletionOrigin
@@ -42,6 +45,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
+import org.junit.jupiter.params.provider.EnumSource.Mode
 import java.io.File
 import java.time.DayOfWeek
 import java.time.Instant
@@ -338,6 +342,252 @@ class SampleRunGeneratorTest {
             val stageRuns = bundle.runs.filter { it.kind.isStageRun }.sortedBy { it.startedAt }
             assertEquals(history.previousLadderId, stageRuns.first().start.ladderId)
             assertEquals(history.newLadderId, stageRuns.last().start.ladderId)
+        }
+    }
+
+    @Nested
+    inner class Contract160 {
+        private fun stageRuns(bundle: SampleBundle) = bundle.runs.filter { it.kind.isStageRun }.sortedBy { it.startedAt }
+
+        @ParameterizedTest
+        @EnumSource(
+            SampleScenario::class,
+            names = [
+                "MAINTENANCE", "CHALLENGE_PASS", "CHALLENGE_FAIL", "EXTEND_FIXED_TIME_REACHED", "EXTEND_FIXED_TIME_SHORT",
+                "REDUCE_TARGET_TIME", "HOLD_DISTANCE", "JOURNEY_SWITCHED",
+            ],
+        )
+        fun `1·6·0 시나리오는 여정·규칙 버전을 채우고 검증을 통과한다`(scenario: SampleScenario) {
+            val bundle = generate(scenario)
+            assertTrue(bundle.validate() is DomainResult.Success, "$scenario: ${bundle.validate()}")
+
+            val active = bundle.journeys.single { it.endedAt == null }
+            val state = notNull(bundle.stageState)
+            assertEquals(active.id, state.journeyId)
+            assertEquals(active.kind, state.journeyKind)
+            assertEquals(active.ladderId, state.ladderId)
+            assertEquals(1, state.firstStageNumber)
+            assertTrue(state.currentStageNumber in 1..active.stageCount)
+
+            bundle.measurements.forEach { assertNotNull(it.stageRuleVersion, "${it.id} stageRuleVersion") }
+            bundle.runs.forEach { run ->
+                assertNotNull(run.start.stageRuleVersion, "${run.id} stageRuleVersion")
+                assertNotEquals(Axis.RECORD, run.start.axis)
+            }
+            val runs = stageRuns(bundle)
+            assertTrue(runs.isNotEmpty())
+            runs.forEach { run ->
+                val journey = bundle.journeys.single { it.id == run.start.journeyId }
+                assertEquals(journey.kind, run.start.journeyKind)
+                assertEquals(journey.ladderId, run.start.ladderId)
+                assertEquals(journey.axis, run.start.axis)
+                assertTrue(journey.kind.accepts(run.start.axis))
+                listOfNotNull(run.start.currentStageNumber, run.start.selectedStageNumber, run.start.challengeStageNumber)
+                    .forEach { assertTrue(it in 1..journey.stageCount, "${run.id} stage $it") }
+                if (run.start.axis == Axis.DISTANCE) assertEquals(run.goalSnapshot.goal?.distanceMeters, run.start.targetDistanceMeters)
+            }
+        }
+
+        @Test
+        fun `여정 id도 생성 id에 들어가 seed가 달라지면 바뀐다`() {
+            val a = generate(SampleScenario.JOURNEY_SWITCHED, seed = 42)
+            val b = generate(SampleScenario.JOURNEY_SWITCHED, seed = 43)
+            assertEquals(2, a.journeys.size)
+            assertTrue(a.generatedIds().containsAll(a.journeys.map { it.id }))
+            assertTrue(
+                a.journeys
+                    .map { it.id }
+                    .intersect(b.journeys.map { it.id }.toSet())
+                    .isEmpty(),
+            )
+            assertEquals(a.journeys, generate(SampleScenario.JOURNEY_SWITCHED, seed = 42).journeys)
+        }
+
+        @Test
+        fun `첫 여정은 첫 측정 예약을 적용해 만든다`() {
+            val bundle = generate(SampleScenario.MAINTENANCE)
+            val journey = bundle.journeys.single()
+            val reservation = bundle.ladderReservations.single()
+            assertEquals(JourneyStartBasis.MEASUREMENT, journey.startBasis)
+            assertEquals(reservation.measurementId, journey.startBasisId)
+            assertEquals(journey.id, reservation.appliedJourneyId)
+            assertEquals(journey.kind, reservation.journeyKind)
+            assertEquals(journey.ladderId, reservation.appliedLadderId)
+            assertEquals(1, reservation.startStageNumber)
+            assertTrue(bundle.ladderReplacements.isEmpty())
+        }
+
+        @Test
+        fun `EXTEND_FIXED_TIME_REACHED는 고정 시간 안 거리를 남긴다`() {
+            val bundle = generate(SampleScenario.EXTEND_FIXED_TIME_REACHED)
+            val run = stageRuns(bundle).single()
+            val goal = notNull(run.goalSnapshot.goal)
+            val fixed = notNull(run.report?.fixedTimeDistanceMeasurement)
+            assertEquals(JourneyKind.EXTEND, run.start.journeyKind)
+            assertEquals(Axis.DURATION, run.start.axis)
+            assertEquals(goal.durationMs, fixed.fixedDurationMs)
+            assertEquals(
+                bundle.journeys
+                    .single()
+                    .fixedGoal.durationMs,
+                fixed.fixedDurationMs,
+            )
+            assertTrue(fixed.fixedDurationMs <= run.tracking.movingMs)
+            assertTrue(fixed.distanceMeters < run.tracking.distanceMeters)
+            assertTrue(fixed.distanceMeters >= notNull(goal.distanceMeters))
+            assertTrue(notNull(run.tracking.maxContinuousMovingMs) >= fixed.fixedDurationMs)
+            assertEquals(true, run.tracking.durationGoalAchieved)
+            assertEquals(true, run.tracking.completed)
+            assertNull(run.tracking.maxContinuousDistanceMeters)
+            assertNull(run.report?.targetDistanceMeasurement)
+            assertEquals(JudgementStatus.PASSED, run.judgement.status)
+        }
+
+        @Test
+        fun `EXTEND_FIXED_TIME_SHORT는 고정 시간에 못 닿아 고정 시간 안 거리가 없다`() {
+            val run = stageRuns(generate(SampleScenario.EXTEND_FIXED_TIME_SHORT)).single()
+            val goal = notNull(run.goalSnapshot.goal)
+            assertEquals(JourneyKind.EXTEND, run.start.journeyKind)
+            assertTrue(run.tracking.movingMs < notNull(goal.durationMs))
+            assertNull(run.report?.fixedTimeDistanceMeasurement)
+            assertEquals(false, run.tracking.durationGoalAchieved)
+            assertEquals(false, run.tracking.completed)
+            assertNull(run.tracking.goalCompletedAt)
+            assertEquals(JudgementStatus.FAILED, run.judgement.status)
+        }
+
+        @Test
+        fun `REDUCE_TARGET_TIME은 DISTANCE 축 목표 거리 실측이 목표 기록 안이다`() {
+            val bundle = generate(SampleScenario.REDUCE_TARGET_TIME)
+            val run = stageRuns(bundle).last()
+            val goal = notNull(run.goalSnapshot.goal)
+            val measurement = notNull(run.report?.targetDistanceMeasurement)
+            assertEquals(JourneyKind.REDUCE, run.start.journeyKind)
+            assertEquals(Axis.DISTANCE, run.start.axis)
+            assertEquals(goal.distanceMeters, measurement.targetDistanceMeters)
+            assertTrue(measurement.movingMs <= notNull(goal.targetTimeMs))
+            assertNull(run.report?.fixedTimeDistanceMeasurement)
+            assertNull(run.tracking.maxContinuousMovingMs)
+            assertNull(run.tracking.maxContinuousDistanceMeters)
+            assertEquals(
+                bundle.journeys
+                    .single()
+                    .fixedGoal.distanceMeters,
+                goal.distanceMeters,
+            )
+        }
+
+        @Test
+        fun `HOLD_DISTANCE는 가장 긴 연속 구간 거리를 남긴다`() {
+            val bundle = generate(SampleScenario.HOLD_DISTANCE)
+            val journey = bundle.journeys.single()
+            assertEquals(JourneyKind.HOLD, journey.kind)
+            assertEquals(Axis.DISTANCE, journey.axis)
+            assertEquals(journey.fixedGoal, journey.finalGoal)
+            val runs = stageRuns(bundle)
+            runs.forEach { run ->
+                val longest = notNull(run.tracking.maxContinuousDistanceMeters)
+                assertTrue(longest <= run.tracking.distanceMeters)
+                assertNull(run.report?.fixedTimeDistanceMeasurement)
+                val goalDistance = notNull(run.goalSnapshot.goal?.distanceMeters)
+                assertEquals(longest >= goalDistance, run.tracking.completed)
+            }
+            // 쉬어 간 run은 전체 거리를 채워도 연속 거리가 모자라 미완료다.
+            assertTrue(
+                runs.any {
+                    it.tracking.completed == false && it.tracking.distanceMeters >= notNull(it.goalSnapshot.goal?.distanceMeters)
+                },
+            )
+        }
+
+        @Test
+        fun `JOURNEY_SWITCHED는 마지막 스테이지를 깬 뒤 새 여정 스테이지 1에서 시작한다`() {
+            val bundle = generate(SampleScenario.JOURNEY_SWITCHED)
+            val history = bundle.ladderReplacements.single()
+            val previous = bundle.journeys.single { it.endedAt != null }
+            val next = bundle.journeys.single { it.endedAt == null }
+            assertEquals(LadderReplacementReason.NEXT_JOURNEY, history.reason)
+            assertEquals(1, history.newStartStageNumber)
+            assertEquals(previous.stageCount, history.previousLastStageNumber)
+            assertEquals(previous.id, history.previousJourneyId)
+            assertEquals(next.id, history.newJourneyId)
+            assertEquals(next.kind, history.newJourneyKind)
+            assertEquals(previous.ladderId, history.previousLadderId)
+            assertEquals(next.ladderId, history.newLadderId)
+            assertNull(history.goalChangeReservationId)
+            assertEquals(JourneyEndReason.NEXT_JOURNEY, previous.endReason)
+            assertEquals(history.appliedAt, previous.endedAt)
+            assertEquals(JourneyStartBasis.PREVIOUS_JOURNEY, next.startBasis)
+            assertEquals(previous.id, next.startBasisId)
+
+            val lastCleared = bundle.runs.single { it.id == history.referenceRunId }
+            assertEquals(previous.id, lastCleared.start.journeyId)
+            assertEquals(previous.stageCount, lastCleared.start.challengeStageNumber)
+            assertTrue(lastCleared.judgement.promotionApplied)
+
+            val state = notNull(bundle.stageState)
+            assertEquals(1, state.currentStageNumber)
+            assertEquals(next.id, state.journeyId)
+            val after = stageRuns(bundle).filter { it.start.journeyId == next.id }
+            assertTrue(after.isNotEmpty())
+            after.forEach {
+                assertEquals(1, it.start.currentStageNumber)
+                assertFalse(it.startedAt.isBefore(history.appliedAt))
+            }
+            // 이전 여정 run은 이전 여정 값 그대로 남는다.
+            assertTrue(stageRuns(bundle).filter { it.startedAt.isBefore(history.appliedAt) }.all { it.start.journeyId == previous.id })
+        }
+
+        @Test
+        fun `LADDER_REPLACED는 1·6·0 전 기록으로 여정 없이 남는다`() {
+            val bundle = generate(SampleScenario.LADDER_REPLACED)
+            assertTrue(bundle.journeys.isEmpty())
+            assertNull(bundle.stageState?.journeyId)
+            val history = bundle.ladderReplacements.single()
+            assertNull(history.newJourneyId)
+            assertEquals(history.previousLastStageNumber + 1, history.newStartStageNumber)
+            bundle.runs.forEach {
+                assertNull(it.start.journeyId)
+                assertNull(it.start.stageRuleVersion)
+            }
+        }
+
+        @ParameterizedTest
+        @EnumSource(
+            SampleScenario::class,
+            mode = Mode.EXCLUDE,
+            names = [
+                "MAINTENANCE", "CHALLENGE_PASS", "CHALLENGE_FAIL", "EXTEND_FIXED_TIME_REACHED", "EXTEND_FIXED_TIME_SHORT",
+                "REDUCE_TARGET_TIME", "HOLD_DISTANCE", "JOURNEY_SWITCHED",
+                // 004 표본은 모두 stage-2.0.0 여정이다(T110·T125·T136). 여정 검증은 StageSampleScenariosTest가 한다.
+                "STAGE_WEEK_3X_FRESH", "STAGE_SECOND_RUN_CHALLENGE_PASS", "STAGE_REDUCE_PENDING", "STAGE_LATE_OLD_JOURNEY_PASS",
+                "STAGE_EXTEND_COMPLETE_NOT_PASSED", "STAGE_RESULT_LEVEL_HIGHER", "STAGE_JOURNEY_COMPLETE", "STAGE_FIRST_JOURNEY_EXTEND",
+                "STAGE_FIRST_JOURNEY_REDUCE", "STAGE_FIRST_JOURNEY_HOLD", "STAGE_LOWER_SELECTION", "STAGE_GOAL_CHANGE_IMMEDIATE",
+                "STAGE_STREAK_BROKEN_3_3_2", "STAGE_STREAK_4_WEEKS_THIS_WEEK_2", "STAGE_STREAK_5TH_WEEK_DONE",
+                "STAGE_STREAK_GAP_3_WEEKS", "STAGE_STREAK_LADDER_REPLACED", "STAGE_FIRST_JOURNEY_INTERMEDIATE",
+                "STAGE_NEXT_JOURNEY", "STAGE_NEXT_GOAL_LONG_BREAK",
+            ],
+        )
+        fun `나머지 시나리오는 1·6·0 전 기록 그대로 여정이 없다`(scenario: SampleScenario) {
+            val bundle = generate(scenario)
+            assertTrue(bundle.journeys.isEmpty(), "$scenario")
+            assertNull(bundle.stageState?.journeyId, "$scenario")
+            assertTrue(bundle.runs.all { it.start.journeyId == null }, "$scenario")
+        }
+
+        @Test
+        fun `여정 참조가 어긋나면 검증에서 걸린다`() {
+            val bundle = generate(SampleScenario.MAINTENANCE)
+            val run = bundle.single(RunKind.MAINTENANCE)
+            val unknownJourney =
+                bundle.copy(runs = bundle.runs.map { if (it == run) it.copy(start = it.start.copy(journeyId = owner)) else it })
+            val wrongKind = bundle.copy(journeys = bundle.journeys.map { it.copy(kind = JourneyKind.HOLD, finalGoal = it.fixedGoal) })
+            val missingJourney = bundle.copy(journeys = emptyList())
+            val twoActive = bundle.copy(journeys = bundle.journeys + bundle.journeys.single().copy(id = owner))
+            assertTrue(unknownJourney.validate() is DomainResult.Failure)
+            assertTrue(wrongKind.validate() is DomainResult.Failure)
+            assertTrue(missingJourney.validate() is DomainResult.Failure)
+            assertTrue(twoActive.validate() is DomainResult.Failure)
         }
     }
 

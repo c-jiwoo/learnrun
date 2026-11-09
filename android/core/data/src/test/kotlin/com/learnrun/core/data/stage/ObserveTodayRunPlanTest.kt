@@ -32,6 +32,9 @@ import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.run.Judgement
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.stage.JourneyEndReason
+import com.learnrun.core.domain.model.stage.JourneyKind
+import com.learnrun.core.domain.model.stage.JourneyStartBasis
 import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.ReservationBoundary
@@ -40,11 +43,13 @@ import com.learnrun.core.domain.onboarding.OnboardingProgress
 import com.learnrun.core.domain.onboarding.OnboardingStep
 import com.learnrun.core.domain.port.StageRuleEngine
 import com.learnrun.core.domain.port.StartDecision
+import com.learnrun.core.domain.stage.JourneyLadderInput
 import com.learnrun.core.domain.stage.LadderCalculator
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.model.AppliedProfileGoal
 import com.learnrun.core.domain.stage.model.ChallengeAvailability
+import com.learnrun.core.domain.stage.model.JourneySummary
 import com.learnrun.core.domain.stage.model.LadderBasis
 import com.learnrun.core.domain.stage.model.LadderSource
 import com.learnrun.core.domain.stage.model.RunSelection
@@ -141,7 +146,7 @@ class ObserveTodayRunPlanTest {
     @Test
     fun reusesRestoredGoalChangeLadderWithoutOverwritingItsMetadata() =
         runTest {
-            val sample = seed()
+            val sample = seedJourney()
             val before = account.db.stageDao().getStage(account.userId.toString())!!
             account.db.userProfileDao().upsert(
                 sample.profile
@@ -188,7 +193,7 @@ class ObserveTodayRunPlanTest {
     @Test
     fun rejectsRestoredGoalChangeLadderWithDifferentImmutableContents() =
         runTest {
-            val sample = seed()
+            val sample = seedJourney()
             val before = account.db.stageDao().getStage(account.userId.toString())!!
             account.db.userProfileDao().upsert(
                 sample.profile
@@ -216,7 +221,7 @@ class ObserveTodayRunPlanTest {
     @Test
     fun recoversWhenOnlyGoalChangeLadderArrivedBeforeFoundationHistory() =
         runTest {
-            val sample = seed()
+            val sample = seedJourney()
             val before = account.db.stageDao().getStage(account.userId.toString())!!
             account.db.userProfileDao().upsert(
                 sample.profile
@@ -248,7 +253,7 @@ class ObserveTodayRunPlanTest {
     @Test
     fun rejectsConflictingRestoredHistoryWithoutChangingStoredData() =
         runTest {
-            val sample = seed()
+            val sample = seedJourney()
             val before = account.db.stageDao().getStage(account.userId.toString())!!
             account.db.userProfileDao().upsert(
                 sample.profile
@@ -293,7 +298,7 @@ class ObserveTodayRunPlanTest {
     @Test
     fun rejectsFutureAppliedLadderWithoutChangingStoredData() =
         runTest {
-            val sample = seed()
+            val sample = seedJourney()
             val before = account.db.stageDao().getStage(account.userId.toString())!!
             account.db.userProfileDao().upsert(
                 sample.profile
@@ -510,96 +515,6 @@ class ObserveTodayRunPlanTest {
                 )
                 assertEquals(5, third.currentStageNumber)
             }
-        }
-
-    @Test
-    fun `세 축의 낮은 목표는 같은 저장 사다리와 상태에서 관찰하고 프로필 목표로 역산하지 않는다`() =
-        runTest {
-            val sample = seed()
-            val calculator = LadderCalculator()
-            for (axis in listOf(Axis.DURATION, Axis.DISTANCE, Axis.RECORD)) {
-                for (first in listOf(1, 31)) {
-                    val ladder = storeLadder(sample, axis, first, first + 5)
-                    val state = account.db.stageDao().getStage(account.userId.toString())
-                    val plan = reader().first()
-                    assertEquals(StageReadiness.READY, plan.readiness)
-                    assertEquals(axis, plan.axis)
-                    assertEquals(ladder.id, plan.ladderId)
-                    assertEquals(first..first + 5, plan.selectableStages)
-                    assertEquals((first until first + 5).toSet(), plan.lowerStageTargets.keys)
-                    assertEquals(StageSelection.Current, plan.defaultSelection!!.stage)
-                    assertEquals(first + 5, plan.maintenance!!.selectedStageNumber)
-                    for ((number, target) in plan.lowerStageTargets) {
-                        val step = calculator.stepAt(ladder, number)!!
-                        assertEquals(step.maintenanceGoal, target.goal)
-                        assertEquals(step.paceRange, target.paceRange)
-                        assertEquals(ladder.id, target.ladderId)
-                        assertEquals(axis, target.axis)
-                        assertEquals(ladder.targetDistanceMeters, target.targetDistanceMeters)
-                        assertEquals(first + 5, target.currentStageNumber)
-                        assertEquals(number, target.selectedStageNumber)
-                        assertEquals(RunSlotKind.MAINTENANCE, target.kind)
-                        assertNull(target.challengeGoal)
-                        assertNull(target.challengeStageNumber)
-                        assertEquals(
-                            DomainResult.Success(target),
-                            ResolveRunSelection()(plan, RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(number))),
-                        )
-                    }
-                    assertEquals(state, account.db.stageDao().getStage(account.userId.toString()))
-                    assertEquals(
-                        ladder,
-                        account.db
-                            .stageLadderDao()
-                            .get(ladder.id.toString())!!
-                            .toDomain(),
-                    )
-                    assertEquals(plan, reader().first())
-                }
-            }
-        }
-
-    @Test
-    fun `첫 단계는 빈 낮은 목표를 내고 연속 사다리 최고 단계는 29개만 내며 이전 사다리 선택을 거절한다`() =
-        runTest {
-            val sample = seed()
-            val ladder = storeLadder(sample, Axis.DURATION, 31, 31)
-            val first = reader().first()
-            assertTrue(first.lowerStageTargets.isEmpty())
-            assertEquals(31..31, first.selectableStages)
-            val calculator = LadderCalculator()
-            val top = calculator.stepAt(ladder, ladder.maxStageNumber)!!
-            account.db.stageDao().upsertStage(
-                sample.stageState!!
-                    .copy(
-                        axis = ladder.axis,
-                        ladderId = ladder.id,
-                        firstStageNumber = 31,
-                        firstStageGoal = ladder.firstStageGoal,
-                        currentStageNumber = top.stageNumber,
-                        maintenanceGoal = top.maintenanceGoal,
-                        challengeGoal = null,
-                        targetPace = top.paceRange,
-                    ).toEntity(),
-            )
-            val plan = reader().first()
-            assertEquals(31..60, plan.selectableStages)
-            assertEquals((31..59).toSet(), plan.lowerStageTargets.keys)
-            assertEquals(29, plan.lowerStageTargets.size)
-            assertEquals(ChallengeAvailability.MaxStageReached, plan.challenge)
-            assertTrue(plan.challengeTargets.isEmpty())
-            assertEquals(StageSelection.Current, plan.defaultSelection!!.stage)
-            for (number in listOf(30, 60, 61)) {
-                assertEquals(
-                    DomainResult.Failure(DomainError.Validation("SELECTION_STALE")),
-                    ResolveRunSelection()(plan, RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(number))),
-                )
-            }
-            assertTrue(ResolveRunSelection()(plan, RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(31))).isSuccess)
-            assertEquals(
-                DomainResult.Failure(DomainError.Validation("CHALLENGE_UNAVAILABLE")),
-                ResolveRunSelection()(plan, RunSelection(RunSlotKind.CHALLENGE, StageSelection.Lower(31))),
-            )
         }
 
     @Test
@@ -961,7 +876,7 @@ class ObserveTodayRunPlanTest {
         }
 
     @Test
-    fun `조회와 주 전환은 유효한 재측정 예약을 미리 보여 주며 적용하거나 취소하지 않는다`() =
+    fun `조회와 주 전환은 남은 재측정 교체 예약을 적용하지 않고 취소로 정리한다`() =
         runTest {
             val sample = seed()
             val reservation =
@@ -973,15 +888,21 @@ class ObserveTodayRunPlanTest {
                     startStageNumber = null,
                     appliedAt = null,
                     appliedWeek = null,
+                    // 1.6.0 전 앱이 남긴 재측정 교체 예약이라 여정 값이 없다.
+                    appliedJourneyId = null,
+                    journeyKind = null,
                 )
             account.db.stageDao().upsertReservations(listOf(reservation.toEntity()))
             val initial = reader().first()
-            assertEquals(reservation.selectedFirstGoal, initial.pendingReplacement!!.firstGoal)
+            assertEquals(sample.stageState!!.ladderId, initial.ladderId)
             clock.advance(Duration.ofDays(7))
             val monday = reader().first()
             assertEquals(initial.ladderId, monday.ladderId)
             assertEquals(initial.currentStageNumber, monday.currentStageNumber)
-            assertEquals(reservation.toEntity(), account.db.stageDao().getReservation(reservation.id.toString()))
+            assertEquals(
+                reservation.copy(status = LadderReservationStatus.CANCELLED).toEntity(),
+                account.db.stageDao().getReservation(reservation.id.toString()),
+            )
             assertEquals(
                 1,
                 account.db
@@ -1112,29 +1033,23 @@ class ObserveTodayRunPlanTest {
         }
 
     @Test
-    fun `최고 단계의 기본 도전은 유지로 안내하며 가상의 도전 목표는 없다`() =
+    fun `여정 마지막 단계를 깨면 다음 목표 대기이고 도전 차례도 기록 유지로 안내한다`() =
         runTest {
             val sample = seed()
-            val ladder = sample.stageLadders.single()
-            val top = LadderCalculator().stepAt(ladder, ladder.maxStageNumber)!!
+            val top = seedLastStage(sample)
             account.db.withTransaction {
-                account.db.stageDao().upsertStage(
-                    sample.stageState!!
-                        .copy(
-                            currentStageNumber = top.stageNumber,
-                            maintenanceGoal = top.maintenanceGoal,
-                            challengeGoal = null,
-                            targetPace = top.paceRange,
-                        ).toEntity(),
-                )
                 account.db.weeklyRunGuideDao().addRecognizedRuns(
                     account.userId.toString(),
                     week,
                     setOf(RunFixtures.runId(1).toString(), RunFixtures.runId(2).toString()),
                 )
             }
+            seedCompletedRun(RunFixtures.runId(41), endedAt = now.minus(Duration.ofDays(1)))
             val plan = reader().first()
-            assertEquals(ChallengeAvailability.MaxStageReached, plan.challenge)
+            assertEquals(ChallengeAvailability.AwaitingNextGoal(longBreak = false), plan.challenge)
+            assertTrue(plan.challengeTargets.isEmpty())
+            // US6-5·FR-044: 주간 배치의 도전 차례여도 기록 유지로 시작하고 저장한 배치는 바꾸지 않는다.
+            assertEquals(3, plan.nextSlotIndex)
             assertEquals(RunSlotKind.MAINTENANCE, plan.defaultKind)
             assertEquals(RunSelection(RunSlotKind.MAINTENANCE), plan.defaultSelection)
             assertEquals(top.maintenanceGoal, plan.maintenance!!.goal)
@@ -1146,7 +1061,201 @@ class ObserveTodayRunPlanTest {
                     .guide.slotKinds
                     .last(),
             )
+            // 기록 유지와 낮은 스테이지는 그대로 고를 수 있고 도전만 막는다.
+            assertTrue(ResolveRunSelection()(plan, RunSelection(RunSlotKind.MAINTENANCE)).isSuccess)
+            assertTrue(
+                ResolveRunSelection()(plan, RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(top.stageNumber - 1))).isSuccess,
+            )
+            assertEquals(
+                DomainResult.Failure(DomainError.Validation("CHALLENGE_UNAVAILABLE")),
+                ResolveRunSelection()(plan, RunSelection(RunSlotKind.CHALLENGE)),
+            )
         }
+
+    @Test
+    fun `다음 목표 대기 중 마지막 러닝이 14일을 넘었으면 긴 휴식으로 안내한다`() =
+        runTest {
+            val sample = seed()
+            seedLastStage(sample)
+            val lastRunEnd = now.minus(Duration.ofDays(1))
+            seedCompletedRun(RunFixtures.runId(41), endedAt = lastRunEnd)
+            assertEquals(ChallengeAvailability.AwaitingNextGoal(longBreak = false), reader().first().challenge)
+
+            clock.advance(Duration.between(now, lastRunEnd.plus(Duration.ofDays(20))))
+            val plan = reader().first()
+
+            assertEquals(ChallengeAvailability.AwaitingNextGoal(longBreak = true), plan.challenge)
+            assertEquals(RunSlotKind.MAINTENANCE, plan.defaultKind)
+        }
+
+    @Test
+    fun `도전할 단계가 남은 여정 중간의 긴 휴식은 도전 자격을 바꾸지 않는다`() =
+        runTest {
+            seed()
+            clock.advance(Duration.ofDays(30))
+
+            assertTrue(reader().first().challenge is ChallengeAvailability.Available)
+        }
+
+    @Test
+    fun `READY면 저장된 여정의 번호 종류 고정값 여정 목표 단계 수를 채운다`() =
+        runTest {
+            val sample = seed(bundle = sample(SampleScenario.STAGE_FIRST_JOURNEY_EXTEND))
+            val ladder = sample.stageLadders.single()
+            val journey = sample.journeys.single()
+
+            val plan = reader().first()
+
+            assertEquals(StageReadiness.READY, plan.readiness)
+            assertEquals(
+                JourneySummary(
+                    journeyId = journey.id,
+                    journeyIndex = 1,
+                    kind = journey.kind,
+                    fixedGoal = journey.fixedGoal,
+                    journeyGoal = ladder.journeyGoal!!,
+                    intermediateGoal = ladder.intermediateGoal!!,
+                    stageCount = journey.stageCount,
+                ),
+                plan.journey,
+            )
+            assertEquals(ladder.maxStageNumber, plan.journey!!.stageCount)
+        }
+
+    @Test
+    fun `2번째 여정에서는 그 여정의 1단계부터 현재까지만 고르고 1번째 여정 단계는 고를 수 없다`() =
+        runTest {
+            val sample = seed(bundle = sample(SampleScenario.STAGE_FIRST_JOURNEY_EXTEND))
+            val first = sample.stageLadders.single()
+            val firstJourney = sample.journeys.single()
+            val calculator = LadderCalculator()
+            // 1번째 여정 6단계를 깬 값으로 같은 고정값의 다음 여정을 시작한다. 단계 번호는 다시 1부터다.
+            val plan =
+                calculator.create(
+                    JourneyLadderInput(
+                        kind = first.kind!!,
+                        axis = first.axis,
+                        fixedDurationMs = first.fixedDurationMs,
+                        targetDistanceMeters = first.targetDistanceMeters,
+                        firstStageGoal = calculator.stepAt(first, 6)!!.maintenanceGoal,
+                        journeyGoal = first.journeyGoal,
+                        firstPaceRange = calculator.stepAt(first, 6)!!.paceRange,
+                    ),
+                )
+            val second =
+                calculator
+                    .createJourney(
+                        plan = plan,
+                        source = LadderSource.NEXT_JOURNEY,
+                        previous = first,
+                        finalTarget = first.journeyGoal,
+                        intermediateGoal = false,
+                        basis =
+                            LadderBasis(
+                                account.userId,
+                                basisRunId = RunFixtures.runId(51),
+                                profileChangeId = Id(UUID(7, 1)),
+                            ),
+                        clock = clock,
+                        appliedProfileGoal = first.appliedProfileGoal,
+                    )
+            val nextJourney =
+                firstJourney.copy(
+                    id = second.journeyId!!,
+                    ladderId = second.id,
+                    stageCount = second.maxStageNumber,
+                    startBasis = JourneyStartBasis.PREVIOUS_JOURNEY,
+                    startBasisId = firstJourney.id,
+                    startedAt = now,
+                )
+            val current = 3
+            val step = calculator.stepAt(second, current)!!
+            account.db.withTransaction {
+                account.db.stageLadderDao().insert(second.toEntity())
+                account.db.journeyDao().upsertJourneys(
+                    listOf(
+                        firstJourney.copy(endedAt = now, endReason = JourneyEndReason.NEXT_JOURNEY).toEntity(),
+                        nextJourney.toEntity(),
+                    ),
+                )
+                account.db.stageDao().upsertStage(
+                    sample.stageState!!
+                        .copy(
+                            ladderId = second.id,
+                            journeyId = second.journeyId,
+                            journeyKind = second.kind,
+                            firstStageNumber = 1,
+                            firstStageGoal = second.firstStageGoal,
+                            currentStageNumber = current,
+                            reachedAt = now,
+                            maintenanceGoal = step.maintenanceGoal,
+                            challengeGoal = step.challengeGoal,
+                            targetPace = step.paceRange,
+                        ).toEntity(),
+                )
+            }
+
+            val today = reader().first()
+
+            assertEquals(second.journeyId, today.journey!!.journeyId)
+            assertEquals(2, today.journey!!.journeyIndex)
+            assertEquals(second.maxStageNumber, today.journey!!.stageCount)
+            assertEquals(second.id, today.ladderId)
+            assertEquals(1..current, today.selectableStages)
+            // 낮은 단계 목표는 2번째 여정 사다리에서만 읽는다. 같은 번호의 1번째 여정 목표가 아니다.
+            assertEquals(
+                (1 until current).associateWith { calculator.stepAt(second, it)!!.maintenanceGoal },
+                today.lowerStageTargets.mapValues { it.value.goal },
+            )
+            for (n in 1 until current) {
+                assertNotEquals(calculator.stepAt(first, n)!!.maintenanceGoal, today.lowerStageTargets.getValue(n).goal)
+            }
+            assertEquals(
+                calculator.stepAt(second, 1)!!.maintenanceGoal,
+                ResolveRunSelection()(today, RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(1))).getOrNull()!!.goal,
+            )
+            assertEquals(
+                (current + 1..second.maxStageNumber).toSet(),
+                today.challengeTargets.keys,
+            )
+            assertTrue(
+                ResolveRunSelection()(today, RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(current + 1))) is
+                    DomainResult.Failure,
+            )
+        }
+
+    private suspend fun seedLastStage(sample: SampleBundle): com.learnrun.core.domain.stage.model.LadderStep {
+        val ladder = sample.stageLadders.single()
+        val top = LadderCalculator().stepAt(ladder, ladder.maxStageNumber)!!
+        account.db.stageDao().upsertStage(
+            sample.stageState!!
+                .copy(
+                    currentStageNumber = top.stageNumber,
+                    maintenanceGoal = top.maintenanceGoal,
+                    challengeGoal = null,
+                    targetPace = top.paceRange,
+                ).toEntity(),
+        )
+        return top
+    }
+
+    private suspend fun seedCompletedRun(
+        id: Id,
+        endedAt: Instant,
+        kind: RunKind = RunKind.MAINTENANCE,
+        completed: Boolean? = true,
+    ) {
+        val base = RunFixtures.fullRun(id)
+        val run =
+            base.copy(
+                userId = account.userId,
+                kind = kind,
+                startedAt = endedAt.minus(Duration.ofMinutes(30)),
+                tracking = base.tracking.copy(endedAt = endedAt, completed = completed),
+                judgement = Judgement(JudgementStatus.NOT_APPLICABLE, endedAt, false, completed == true),
+            )
+        account.db.runDao().upsertRun(run.toAggregate().run)
+    }
 
     @Test
     fun `종료된 기록 줄이기 도전만 판정 중 목록에 넣고 상태를 확정하지 않는다`() =
@@ -1217,6 +1326,42 @@ class ObserveTodayRunPlanTest {
                 assertTrue(finalized.judgementPendingRunIds.isEmpty())
                 assertEquals(initial.copy(version = pending.version + 1), finalized)
             }
+        }
+
+    @Test
+    fun `판정 중은 줄이기 여정 도전에만 붙고 늘리기와 버티기 도전에는 붙지 않는다`() =
+        runTest {
+            seed()
+            val cases =
+                listOf(
+                    Triple(21, Axis.DISTANCE, JourneyKind.REDUCE),
+                    Triple(22, Axis.DURATION, JourneyKind.EXTEND),
+                    Triple(23, Axis.DURATION, JourneyKind.HOLD),
+                    Triple(24, Axis.DISTANCE, JourneyKind.HOLD),
+                )
+            account.db.withTransaction {
+                for ((index, axis, journeyKind) in cases) {
+                    val base = RunFixtures.fullRun(RunFixtures.runId(index))
+                    val run =
+                        base.copy(
+                            userId = account.userId,
+                            kind = RunKind.CHALLENGE,
+                            start =
+                                base.start.copy(
+                                    axis = axis,
+                                    journeyId = Id(UUID(5, index.toLong())),
+                                    journeyKind = journeyKind,
+                                    stageRuleVersion = "stage-2.0.0",
+                                ),
+                            report = null,
+                            judgement = Judgement.initial(),
+                        )
+                    account.db.runDao().upsertRun(run.toAggregate().run)
+                }
+            }
+
+            // Edge Cases·FR-037: 늘리기의 고정 시간 안 거리는 종료 때 바로 계산되므로 report 전 잠깐의 PENDING도 "판정 중"이 아니다.
+            assertEquals(listOf(RunFixtures.runId(21)), reader().first().judgementPendingRunIds)
         }
 
     @Test
@@ -1557,87 +1702,32 @@ class ObserveTodayRunPlanTest {
         shadowOf(Looper.getMainLooper()).idle()
     }
 
-    private fun sample(): SampleBundle =
+    private fun sample(scenario: SampleScenario = SampleScenario.STAGE_WEEK_3X_FRESH): SampleBundle =
         SampleRunGenerator.generate(
-            SampleScenario.STAGE_WEEK_3X_FRESH,
+            scenario,
             29,
             clock,
             checkNotNull(account.databases.currentUserId()),
         )
 
-    private suspend fun storeLadder(
-        sample: SampleBundle,
-        axis: Axis,
-        first: Int,
-        current: Int,
-    ): StageLadder {
-        val calculator = LadderCalculator()
-        val goal =
-            when (axis) {
-                Axis.DURATION -> Goal(axis, durationMs = 720_000L)
-                Axis.DISTANCE -> Goal(axis, distanceMeters = 1_800.0)
-                Axis.RECORD -> Goal(axis, distanceMeters = 5_000.0, targetTimeMs = 2_160_000L)
-                Axis.WEIGHT -> error("체중 전용 사다리는 없다")
-            }
-        val profile =
-            sample.profile.copy(
-                axis = axis,
-                goal =
-                    when (axis) {
-                        Axis.DURATION -> Goal(axis, durationMs = 3_600_000)
-                        Axis.DISTANCE -> Goal(axis, distanceMeters = 13_000.0)
-                        Axis.RECORD -> Goal(axis, distanceMeters = 5_000.0, targetTimeMs = 1_800_000)
-                        Axis.WEIGHT -> error("체중 전용 사다리는 없다")
-                    },
-                targetDistanceMeters = if (axis == Axis.RECORD) 5_000.0 else null,
-            )
-        val ladder =
-            calculator.create(
-                source = if (first == 1) LadderSource.FIRST_ASSESSMENT else LadderSource.REASSESSMENT,
-                axis = axis,
-                targetDistanceMeters = if (axis == Axis.RECORD) goal.distanceMeters else null,
-                firstGoal = goal,
-                firstPace = PaceRange(417.0, 447.0),
-                firstStageNumber = first,
-                basis =
-                    LadderBasis(
-                        account.userId,
-                        ladderReservationId = Id(UUID(0, (axis.ordinal * 100 + first).toLong())),
-                        basisMeasurementId = sample.stageState!!.assessmentId,
-                    ),
-                clock = clock,
-                appliedProfileGoal = AppliedProfileGoal.from(axis, profile.goal, profile.targetDistanceMeters),
-            )
-        val step = calculator.stepAt(ladder, current)!!
-        account.db.withTransaction {
-            account.db.userProfileDao().upsert(profile.toEntity(null, null))
-            account.db.stageLadderDao().insert(ladder.toEntity())
-            account.db.stageDao().upsertStage(
-                sample.stageState!!
-                    .copy(
-                        axis = axis,
-                        ladderId = ladder.id,
-                        firstStageNumber = first,
-                        firstStageGoal = goal,
-                        currentStageNumber = current,
-                        maintenanceGoal = step.maintenanceGoal,
-                        challengeGoal = step.challengeGoal,
-                        targetPace = step.paceRange,
-                    ).toEntity(),
-            )
-        }
-        return ladder
-    }
+    /** 목표 변경 여정 복원 검사용 stage-2.0.0 여정 표본(시간 고정 30분 6단계, 통과한 도전 1회). */
+    private suspend fun seedJourney(): SampleBundle =
+        SampleRunGenerator
+            .generate(SampleScenario.STAGE_SECOND_RUN_CHALLENGE_PASS, 29, clock, account.userId)
+            .also { account.seedJourneySample(it) }
 
     /** 기존 fixture가 만든 실제 사다리·측정·프로필·guide를 Room에 그대로 넣는다. */
-    private suspend fun seed(withGuide: Boolean = true): SampleBundle {
-        val bundle = sample()
+    private suspend fun seed(
+        withGuide: Boolean = true,
+        bundle: SampleBundle = sample(),
+    ): SampleBundle {
         account.db.withTransaction {
             account.db.userProfileDao().upsert(bundle.profile.toEntity(null, null))
             account.db.stageDao().upsertMeasurements(bundle.measurements.map { it.toEntity() })
             account.db.stageDao().upsertReservations(bundle.ladderReservations.map { it.toEntity() })
             bundle.runs.forEach { account.db.runDao().upsertAggregate(it.toAggregate()) }
             bundle.stageLadders.forEach { account.db.stageLadderDao().insert(it.toEntity()) }
+            account.db.journeyDao().upsertJourneys(bundle.journeys.map { it.toEntity() })
             if (withGuide) bundle.weeklyRunGuides.forEach { account.db.weeklyRunGuideDao().merge(it.toEntity()) }
             account.db.stageDao().upsertStage(bundle.stageState!!.toEntity())
         }

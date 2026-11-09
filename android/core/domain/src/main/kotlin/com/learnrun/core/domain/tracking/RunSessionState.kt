@@ -138,6 +138,12 @@ data class RunSessionSnapshot(
     val continuousGoalMs: Long? = null,
     val currentContinuousMs: Long? = null,
     val maxContinuousMs: Long? = null,
+    // 거리 고정과 늘리기의 목표 거리. 늘리기의 완료 기준은 고정 시간이다(FR-039).
+    val goalDistanceMeters: Double? = null,
+    val journeyKind: com.learnrun.core.domain.model.stage.JourneyKind? = null,
+    val currentContinuousDistanceMeters: Double? = null,
+    val maxContinuousDistanceMeters: Double? = null,
+    val remainingDistanceMeters: Double? = null,
 )
 
 /** 지난 이벤트를 다시 주지 않는다. 놓치면 안 되는 값은 snapshot에도 있다. */

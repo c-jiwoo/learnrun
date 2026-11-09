@@ -76,8 +76,8 @@ Epic: S15P31E104-446
 - [x] T027 [US1] `FeedbackAiSource`가 `Ready.sections`를 `AiFeedbackSlot.sections`로 넘기도록 변경. T018 통과 (android/feature/feedback/src/main/kotlin/com/learnrun/feature/feedback/FeedbackAiSource.kt)
 - [x] T028 [US1] 009 `AiFeedbackSlotSection`·`FixedAiFeedbackContent`를 칸 이름 3개 + 칸당 90자 3개 + 반응 버튼 기준 고정 높이로 바꾸고 칸형·문장형을 그림. 칸 이름은 문자열 리소스, 색·글자·간격은 `LearnRunTheme` 토큰만. T019 통과 (android/feature/report/src/main/kotlin/com/learnrun/feature/report/sections/ResultSections.kt)
 - [x] T029 [P] [US1] 011 `FeedbackContent`와 010 `AiFeedbackDetailSection`이 세 칸을 칸 이름과 함께, 문장형은 그대로 그리도록 변경. T020 통과 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/detail/RecordDetailScreen.kt, android/feature/feedback/src/main/kotlin/com/learnrun/feature/feedback/AiFeedbackDetailSection.kt)
-- [ ] T030 [US1] 로컬 서버에 실제 GMS(`provider=gms`, 모델 `gpt-6-luna`, `prompt-version=report-v1`)를 연결해 quickstart Q1 20회 실측: `latency_ms` p50·p90과 검사 통과율을 결과 기록 파일에 남긴다. p90 > 10초면 research R14 순서로 줄이고 다시 잰다 (specs/018-ai-report/verification.md)
-- [ ] T031 [US1] T030 통과 뒤 `learnrun.feedback.prompt-version` 기본값을 `report-v1`로 바꾸고 `infra/dev-server/server.env.example` 주석에 전환 사실과 되돌리는 방법(`LEARNRUN_FEEDBACK_PROMPT_VERSION=feedback-v1`)을 적는다 (server/src/main/resources/application.yml, infra/dev-server/server.env.example)
+- [x] T030 [US1] 로컬 서버에 실제 GMS(`provider=gms`, 모델 `gpt-6-luna`, `prompt-version=report-v1`)를 연결해 quickstart Q1 20회 실측: `latency_ms` p50·p90과 검사 통과율을 결과 기록 파일에 남긴다. p90 > 10초면 research R14 순서로 줄이고 다시 잰다 (specs/018-ai-report/verification.md)
+- [x] T031 [US1] T030 통과 뒤 `learnrun.feedback.prompt-version` 기본값을 `report-v1`로 바꾸고 `infra/dev-server/server.env.example` 주석에 전환 사실과 되돌리는 방법(`LEARNRUN_FEEDBACK_PROMPT_VERSION=feedback-v1`)을 적는다 (server/src/main/resources/application.yml, infra/dev-server/server.env.example)
 
 **Checkpoint**: 새 러닝은 세 칸, 이전 러닝은 문장형으로 보인다. US1만으로 배포할 수 있다.
 
@@ -156,22 +156,22 @@ Epic: S15P31E104-446
 
 ### Tests for User Story 4 ⚠️
 
-- [ ] T065 [P] [US4] 프로필 필드 통합 테스트: `weeklyReportNotificationReceive` 기본 true, PATCH 반영, 기록 초기화 뒤 true, 012 `notification_settings`와 서로 영향 없음 (server/src/test/java/com/learnrun/profile/ProfileWeeklyReportFieldIntegrationTest.java)
-- [ ] T066 [P] [US4] `FcmSender` 일반화 테스트: `PushMessage` 구현 둘(친구·주간)에 같은 token 처리·무효 token 삭제·재시도, 기존 `FcmSenderTest` 그대로 통과 (server/src/test/java/com/learnrun/friends/push/FcmSenderTest.java)
-- [ ] T067 [P] [US4] `WeeklyReportNotifier` 테스트(시계 고정, fake transport): 03:05 생성 → 08:59 미발송·09:00 발송 1회, 화요일 10:00 생성 → 즉시, 22:00 생성 → `SKIPPED_LATE`, 토글 꺼짐 → `SKIPPED_OFF`, 기기 없음 → `SKIPPED_NO_DEVICE`, AI 실패 리포트도 발송, 다시 만들기 뒤 추가 발송 0, notifier 두 번 실행해도 1회, payload key가 schema·type·sentAt·accountHint·phraseKey·weekStart뿐이고 숫자·건강 단어 없음 (server/src/test/java/com/learnrun/feedback/weekly/notify/WeeklyReportNotifierTest.java)
-- [ ] T068 [P] [US4] 앱 `WeeklyReportPushHandler` 테스트: schema·phraseKey 다름 → 버림, accountHint 다름 → 버림, 로컬 토글 꺼짐 → 버림, 알림 권한 없음 → 버림, 정상 → `weekly_report` 채널 알림 1개와 `destination=weekly_report`·`weekStart` extra, `syncChanges` work 예약. `LearnRunMessagingService`가 `WEEKLY_REPORT_READY`를 이 handler로 넘김 (android/core/data/src/test/kotlin/com/learnrun/core/data/weeklyreport/WeeklyReportPushHandlerTest.kt, android/app/src/test/kotlin/com/learnrun/app/push/LearnRunMessagingServiceTest.kt)
-- [ ] T069 [P] [US4] 알림 탭 이동·설정 토글 테스트: extra로 시작하면 그 주 상세가 열리고 `markRead` 1회, Room에 없으면 `refresh` 뒤 표시, 설정 > 알림에 "주간 리포트 알림" 토글이 012 항목 아래 있고 바꾸면 프로필 patch 1회, 권한이 없으면 "알림 권한이 없어 받을 수 없어요" (android/app/src/test/kotlin/com/learnrun/app/navigation/WeeklyReportNavigationTest.kt, android/app/src/test/kotlin/com/learnrun/app/settings/SettingsWeeklyReportToggleTest.kt)
+- [x] T065 [P] [US4] 프로필 필드 통합 테스트: `weeklyReportNotificationReceive` 기본 true, PATCH 반영, 기록 초기화 뒤 true, 012 `notification_settings`와 서로 영향 없음 (server/src/test/java/com/learnrun/profile/ProfileWeeklyReportFieldIntegrationTest.java)
+- [x] T066 [P] [US4] `FcmSender` 일반화 테스트: `PushMessage` 구현 둘(친구·주간)에 같은 token 처리·무효 token 삭제·재시도, 기존 `FcmSenderTest` 그대로 통과 (server/src/test/java/com/learnrun/friends/push/FcmSenderTest.java)
+- [x] T067 [P] [US4] `WeeklyReportNotifier` 테스트(시계 고정, fake transport): 03:05 생성 → 08:59 미발송·09:00 발송 1회, 화요일 10:00 생성 → 즉시, 22:00 생성 → `SKIPPED_LATE`, 토글 꺼짐 → `SKIPPED_OFF`, 기기 없음 → `SKIPPED_NO_DEVICE`, AI 실패 리포트도 발송, 다시 만들기 뒤 추가 발송 0, notifier 두 번 실행해도 1회, payload key가 schema·type·sentAt·accountHint·phraseKey·weekStart뿐이고 숫자·건강 단어 없음 (server/src/test/java/com/learnrun/feedback/weekly/notify/WeeklyReportNotifierTest.java)
+- [x] T068 [P] [US4] 앱 `WeeklyReportPushHandler` 테스트: schema·phraseKey 다름 → 버림, accountHint 다름 → 버림, 로컬 토글 꺼짐 → 버림, 알림 권한 없음 → 버림, 정상 → `weekly_report` 채널 알림 1개와 `destination=weekly_report`·`weekStart` extra, `syncChanges` work 예약. `LearnRunMessagingService`가 `WEEKLY_REPORT_READY`를 이 handler로 넘김 (android/core/data/src/test/kotlin/com/learnrun/core/data/weeklyreport/WeeklyReportPushHandlerTest.kt, android/app/src/test/kotlin/com/learnrun/app/push/LearnRunMessagingServiceTest.kt)
+- [x] T069 [P] [US4] 알림 탭 이동·설정 토글 테스트: extra로 시작하면 그 주 상세가 열리고 `markRead` 1회, Room에 없으면 `refresh` 뒤 표시, 설정 > 알림에 "주간 리포트 알림" 토글이 012 항목 아래 있고 바꾸면 프로필 patch 1회, 권한이 없으면 "알림 권한이 없어 받을 수 없어요" (android/app/src/test/kotlin/com/learnrun/app/navigation/WeeklyReportNavigationTest.kt, android/app/src/test/kotlin/com/learnrun/app/settings/SettingsWeeklyReportToggleTest.kt)
 
 ### Implementation for User Story 4
 
-- [ ] T070 [US4] 서버 프로필 선택 필드 `weeklyReportNotificationReceive` 추가(001 공통 계약 1.5.0): `ProfileFields`·`ProfileService` 병합·patch. T065 통과 (server/src/main/java/com/learnrun/profile/ProfileFields.java, ProfileService.java)
-- [ ] T071 [US4] `friends/push`에 `PushMessage` interface를 두고 `FriendPushMessage`가 구현, `FcmSender.send(PushMessage)`로 일반화, 주간용 `WeeklyReportPushPublisher` bean을 `FriendPushConfig`와 같은 조건(fcm·credential)으로 등록하고 아니면 로그 구현. T066 통과 (server/src/main/java/com/learnrun/friends/push/PushMessage.java, FcmSender.java, server/src/main/java/com/learnrun/friends/notify/FriendPushConfig.java)
-- [ ] T072 [US4] `WeeklyReportPushMessage`(collapse `weekly_report`, ttl 12시간, high)와 `WeeklyReportNotifier`(notify-tick마다 `WAITING` 리포트, zone 기준 09:00/즉시/21:00 규칙, 발송 직전 토글 확인, 상태 저장 후 커밋 뒤 발송) 구현. T067 통과 (server/src/main/java/com/learnrun/feedback/weekly/notify/)
-- [ ] T073 [P] [US4] 앱 프로필에 `weeklyReportNotificationReceive` 추가: Room 열(T014)·DTO·`ProfileRepositoryImpl` 병합·`ProfilePatch` 필드 (android/core/data/src/main/kotlin/com/learnrun/core/data/network/dto/AccountDtos.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/repository/ProfileRepositoryImpl.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/)
-- [ ] T074 [US4] `WeeklyReportPushHandler`·`WeeklyReportNotificationPublisher`(채널 `weekly_report`, 문구 "지난주 리포트가 나왔어요", PendingIntent extra) 구현과 `LearnRunMessagingService` 분기 추가. T068 통과 (android/core/data/src/main/kotlin/com/learnrun/core/data/weeklyreport/, android/app/src/main/kotlin/com/learnrun/app/push/LearnRunMessagingService.kt)
-- [ ] T075 [US4] `MainActivity`가 `destination=weekly_report` extra를 `openWeeklyReportSignal(weekStart)`로 올리고 `LearnRunNavHost`가 상세로 이동 (android/app/src/main/kotlin/com/learnrun/app/MainActivity.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
-- [ ] T076 [US4] 설정 `SettingsItem.WEEKLY_REPORT` 토글을 알림 그룹 012 항목 아래 추가, 014 `FriendSettingsViewModel`처럼 프로필 patch로 저장, 권한 없음 안내. T069 통과 (android/app/src/main/kotlin/com/learnrun/app/settings/SettingsScreen.kt, SettingsSummaryViewModel.kt)
-- [ ] T099 [US4] 001 공통 계약을 1.5.0으로 올림: `contracts/openapi.yaml` 버전·변경 이력에 "1.5.0(018) UserProfile 선택 필드 weeklyReportNotificationReceive"와 필드 정의, `data-model.md` 프로필 표에 `weeklyReportNotificationReceive` 행(서버 열 `weekly_report_notification_receive boolean NOT NULL DEFAULT true`, 1.4.0 클라이언트가 보내지 않으면 유지) 추가 (specs/001-foundation/contracts/openapi.yaml, specs/001-foundation/data-model.md)
+- [x] T070 [US4] 서버 프로필 선택 필드 `weeklyReportNotificationReceive` 추가(001 공통 계약 1.5.0): `ProfileFields`·`ProfileService` 병합·patch. T065 통과 (server/src/main/java/com/learnrun/profile/ProfileFields.java, ProfileService.java)
+- [x] T071 [US4] `friends/push`에 `PushMessage` interface를 두고 `FriendPushMessage`가 구현, `FcmSender.send(PushMessage)`로 일반화, 주간용 `WeeklyReportPushPublisher` bean을 `FriendPushConfig`와 같은 조건(fcm·credential)으로 등록하고 아니면 로그 구현. T066 통과 (server/src/main/java/com/learnrun/friends/push/PushMessage.java, FcmSender.java, server/src/main/java/com/learnrun/friends/notify/FriendPushConfig.java)
+- [x] T072 [US4] `WeeklyReportPushMessage`(collapse `weekly_report`, ttl 12시간, high)와 `WeeklyReportNotifier`(notify-tick마다 `WAITING` 리포트, zone 기준 09:00/즉시/21:00 규칙, 발송 직전 토글 확인, 상태 저장 후 커밋 뒤 발송) 구현. T067 통과 (server/src/main/java/com/learnrun/feedback/weekly/notify/)
+- [x] T073 [P] [US4] 앱 프로필에 `weeklyReportNotificationReceive` 추가: Room 열(T014)·DTO·`ProfileRepositoryImpl` 병합·`ProfilePatch` 필드 (android/core/data/src/main/kotlin/com/learnrun/core/data/network/dto/AccountDtos.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/repository/ProfileRepositoryImpl.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/)
+- [x] T074 [US4] `WeeklyReportPushHandler`·`WeeklyReportNotificationPublisher`(채널 `weekly_report`, 문구 "지난주 리포트가 나왔어요", PendingIntent extra) 구현과 `LearnRunMessagingService` 분기 추가. T068 통과 (android/core/data/src/main/kotlin/com/learnrun/core/data/weeklyreport/, android/app/src/main/kotlin/com/learnrun/app/push/LearnRunMessagingService.kt)
+- [x] T075 [US4] `MainActivity`가 `destination=weekly_report` extra를 `openWeeklyReportSignal(weekStart)`로 올리고 `LearnRunNavHost`가 상세로 이동 (android/app/src/main/kotlin/com/learnrun/app/MainActivity.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
+- [x] T076 [US4] 설정 `SettingsItem.WEEKLY_REPORT` 토글을 알림 그룹 012 항목 아래 추가, 014 `FriendSettingsViewModel`처럼 프로필 patch로 저장, 권한 없음 안내. T069 통과 (android/app/src/main/kotlin/com/learnrun/app/settings/SettingsScreen.kt, SettingsSummaryViewModel.kt)
+- [x] T099 [US4] 001 공통 계약을 1.5.0으로 올림: `contracts/openapi.yaml` 버전·변경 이력에 "1.5.0(018) UserProfile 선택 필드 weeklyReportNotificationReceive"와 필드 정의, `data-model.md` 프로필 표에 `weeklyReportNotificationReceive` 행(서버 열 `weekly_report_notification_receive boolean NOT NULL DEFAULT true`, 1.4.0 클라이언트가 보내지 않으면 유지) 추가 (specs/001-foundation/contracts/openapi.yaml, specs/001-foundation/data-model.md)
 
 **Checkpoint**: 알림이 조건대로 한 번 오고 누르면 상세가 열린다. 토글은 다른 기기와 같다.
 
@@ -185,18 +185,18 @@ Epic: S15P31E104-446
 
 ### Tests for User Story 5 ⚠️
 
-- [ ] T077 [P] [US5] 주간 동의 시나리오 통합 테스트: 수요일 철회 후 월요일까지 철회 → 리포트 행 없음·호출 0, 화요일 철회·목요일 재동의·수요일 run → 수치·카드만·`NO_CONSENT`·호출 0, 문구 버전 변경 후 재동의 전 → 행 없음, 호출 직전 철회 → `NO_CONSENT`·호출 0, 호출 중 철회 → 응답 본문 저장 안 함, 탈퇴 대기 계정 → 행 없음 (server/src/test/java/com/learnrun/feedback/weekly/application/WeeklyConsentIntegrationTest.java)
-- [ ] T078 [P] [US5] 철회 정리 통합 테스트: 철회 뒤 이벤트·매시 job 모두 그 사용자 주간 요청의 `input_summary`·`raw_response`·`validation`·표본 링크·표본 항목 입력 요약이 NULL, `purge_reason=CONSENT_WITHDRAWN`, 리포트 수치·AI 글·상태 유지, 다른 계정 그대로, 24시간 안 처리 (server/src/test/java/com/learnrun/feedback/weekly/retention/WeeklyConsentPurgeIntegrationTest.java)
-- [ ] T079 [P] [US5] 기록 초기화·탈퇴 테스트: 초기화 뒤 `weekly_reports`·`weekly_report_requests`·주간 표본 0행·토글 true, `AccountResetIntegrationTest` 표 목록 갱신, 탈퇴 cascade (server/src/test/java/com/learnrun/profile/AccountResetIntegrationTest.java, server/src/test/java/com/learnrun/feedback/weekly/WeeklyReportAccountDeletionIntegrationTest.java)
-- [ ] T080 [P] [US5] 목록 동의 안내 Compose 테스트: 동의 꺼짐·재동의 필요면 목록 위 "설정에서 AI 피드백을 켤 수 있어요"와 개인정보·동의 링크, 이전 리포트는 그대로 보임, 동의 켜짐이면 안내 없음 (android/feature/records/src/test/kotlin/com/learnrun/feature/records/weekly/WeeklyReportConsentNoticeTest.kt)
+- [x] T077 [P] [US5] 주간 동의 시나리오 통합 테스트: 수요일 철회 후 월요일까지 철회 → 리포트 행 없음·호출 0, 화요일 철회·목요일 재동의·수요일 run → 수치·카드만·`NO_CONSENT`·호출 0, 문구 버전 변경 후 재동의 전 → 행 없음, 호출 직전 철회 → `NO_CONSENT`·호출 0, 호출 중 철회 → 응답 본문 저장 안 함, 탈퇴 대기 계정 → 행 없음 (server/src/test/java/com/learnrun/feedback/weekly/application/WeeklyConsentIntegrationTest.java)
+- [x] T078 [P] [US5] 철회 정리 통합 테스트: 철회 뒤 이벤트·매시 job 모두 그 사용자 주간 요청의 `input_summary`·`raw_response`·`validation`·표본 링크·표본 항목 입력 요약이 NULL, `purge_reason=CONSENT_WITHDRAWN`, 리포트 수치·AI 글·상태 유지, 다른 계정 그대로, 24시간 안 처리 (server/src/test/java/com/learnrun/feedback/weekly/retention/WeeklyConsentPurgeIntegrationTest.java)
+- [x] T079 [P] [US5] 기록 초기화·탈퇴 테스트: 초기화 뒤 `weekly_reports`·`weekly_report_requests`·주간 표본 0행·토글 true, `AccountResetIntegrationTest` 표 목록 갱신, 탈퇴 cascade (server/src/test/java/com/learnrun/profile/AccountResetIntegrationTest.java, server/src/test/java/com/learnrun/feedback/weekly/WeeklyReportAccountDeletionIntegrationTest.java)
+- [x] T080 [P] [US5] 목록 동의 안내 Compose 테스트: 동의 꺼짐·재동의 필요면 목록 위 "설정에서 AI 피드백을 켤 수 있어요"와 개인정보·동의 링크, 이전 리포트는 그대로 보임, 동의 켜짐이면 안내 없음 (android/feature/records/src/test/kotlin/com/learnrun/feature/records/weekly/WeeklyReportConsentNoticeTest.kt)
 
 ### Implementation for User Story 5
 
-- [ ] T081 [US5] 탈퇴 대기 계정 제외와 저장 직전 동의 재확인을 scheduler·worker에 추가. T077 통과 (server/src/main/java/com/learnrun/feedback/weekly/schedule/WeeklyTargetQuery.java, server/src/main/java/com/learnrun/feedback/weekly/application/WeeklyReportWorker.java)
-- [ ] T082 [US5] `WeeklyReportPurgeService`: 001 `ConsentWithdrawn`(커밋 뒤)을 받아 그 사용자 주간 요청 정리, `FeedbackRetentionJob` 매시 실행에 같은 조건 재훑기 연결. T078 통과 (server/src/main/java/com/learnrun/feedback/weekly/retention/WeeklyReportPurgeService.java, server/src/main/java/com/learnrun/feedback/retention/FeedbackRetentionJob.java)
-- [ ] T083 [US5] `AccountResetService.USER_TABLES`에 `weekly_report_review_links`는 trigger로 지워지므로 빼고 `weekly_report_requests`·`weekly_reports`를 참조 순서대로 추가. T079 통과 (server/src/main/java/com/learnrun/profile/AccountResetService.java)
-- [ ] T084 [US5] 목록 위 동의 안내: 010 `AiFeedbackConsentNotice` 재사용, 로컬 동의 상태 구독, 링크는 설정 > 개인정보·동의. T080 통과 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/weekly/WeeklyReportListScreen.kt, WeeklyReportListViewModel.kt)
-- [ ] T085 [US5] 001 spec FR-031 표에 "주간 리포트·요청·품질 점검 표본(018) — 지움", "주간 리포트 알림 설정(018) — 처음 가입한 기본값" 행 추가(spec FR-035) (specs/001-foundation/spec.md)
+- [x] T081 [US5] 탈퇴 대기 계정 제외와 저장 직전 동의 재확인을 scheduler·worker에 추가. T077 통과 (server/src/main/java/com/learnrun/feedback/weekly/schedule/WeeklyTargetQuery.java, server/src/main/java/com/learnrun/feedback/weekly/application/WeeklyReportWorker.java)
+- [x] T082 [US5] `WeeklyReportPurgeService`: 001 `ConsentWithdrawn`(커밋 뒤)을 받아 그 사용자 주간 요청 정리, `FeedbackRetentionJob` 매시 실행에 같은 조건 재훑기 연결. T078 통과 (server/src/main/java/com/learnrun/feedback/weekly/retention/WeeklyReportPurgeService.java, server/src/main/java/com/learnrun/feedback/retention/FeedbackRetentionJob.java)
+- [x] T083 [US5] `AccountResetService.USER_TABLES`에 `weekly_report_review_links`는 trigger로 지워지므로 빼고 `weekly_report_requests`·`weekly_reports`를 참조 순서대로 추가. T079 통과 (server/src/main/java/com/learnrun/profile/AccountResetService.java)
+- [x] T084 [US5] 목록 위 동의 안내: 010 `AiFeedbackConsentNotice` 재사용, 로컬 동의 상태 구독, 링크는 설정 > 개인정보·동의. T080 통과 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/weekly/WeeklyReportListScreen.kt, WeeklyReportListViewModel.kt)
+- [x] T085 [US5] 001 spec FR-031 표에 "주간 리포트·요청·품질 점검 표본(018) — 지움", "주간 리포트 알림 설정(018) — 처음 가입한 기본값" 행 추가(spec FR-035) (specs/001-foundation/spec.md)
 
 **Checkpoint**: 동의 상태별로 외부 요청이 막히고, 정리·초기화가 규칙대로 된다.
 
@@ -230,9 +230,9 @@ Epic: S15P31E104-446
 
 **Purpose**: 지표, 문서, 실제 GMS 확인, 전체 검증
 
-- [ ] T094 [P] 지표 SQL 추가: SC-001(세 칸 결과의 결과 화면 15초 안 표시 비율), SC-002(대상자 중 zone 09:00까지 리포트 생성 비율), SC-005(표본 `NUMBER_MISMATCH` 판정 수), SC-006(종류별 `UNSUITABLE` 비율), SC-007(run당 결과 2개·사용자·주당 리포트 2개 0건 확인), SC-009(꺼짐 상태 발송·주당 2회 발송 0건), SC-010(그 주 안 `read_at` 비율) (server/src/main/resources/feedback/metrics.sql)
-- [ ] T095 [P] `docs/design/screens.md` 기록 절에 "주간 리포트 목록·상세(011, 018) — 시안 없음", 설정 절에 "설정 > 알림 > 주간 리포트 알림(018) — 시안 없음"과 쓴 공용 컴포넌트를 적고, 결과·기록 절에 세 칸 AI 카드가 시안의 한 줄 피드백과 다르다는 점을 적는다 (docs/design/screens.md)
-- [ ] T096 [P] `infra/dev-server/server.env.example`에 주간 리포트 설정(`LEARNRUN_FEEDBACK_WEEKLY_*`)과 주간 알림이 014 FCM credential(`LEARNRUN_FRIENDS_FCM_CREDENTIALS`)을 같이 쓴다는 안내 주석 추가 (infra/dev-server/server.env.example)
+- [x] T094 [P] 지표 SQL 추가: SC-001(세 칸 결과의 결과 화면 15초 안 표시 비율), SC-002(대상자 중 zone 09:00까지 리포트 생성 비율), SC-005(표본 `NUMBER_MISMATCH` 판정 수), SC-006(종류별 `UNSUITABLE` 비율), SC-007(run당 결과 2개·사용자·주당 리포트 2개 0건 확인), SC-009(꺼짐 상태 발송·주당 2회 발송 0건), SC-010(그 주 안 `read_at` 비율) (server/src/main/resources/feedback/metrics.sql)
+- [x] T095 [P] `docs/design/screens.md` 기록 절에 "주간 리포트 목록·상세(011, 018) — 시안 없음", 설정 절에 "설정 > 알림 > 주간 리포트 알림(018) — 시안 없음"과 쓴 공용 컴포넌트를 적고, 결과·기록 절에 세 칸 AI 카드가 시안의 한 줄 피드백과 다르다는 점을 적는다 (docs/design/screens.md)
+- [x] T096 [P] `infra/dev-server/server.env.example`에 주간 리포트 설정(`LEARNRUN_FEEDBACK_WEEKLY_*`)과 주간 알림이 014 FCM credential(`LEARNRUN_FRIENDS_FCM_CREDENTIALS`)을 같이 쓴다는 안내 주석 추가 (infra/dev-server/server.env.example)
 - [ ] T097 dev 서버 배포 뒤 실제 GMS로 quickstart Q1 재측정(운영 경로 기준 p90)과 Q2·W14(주간 리포트 5건) 실행, latency·잘린 응답·검사 통과율·입력 금지 패턴 0건을 결과 기록 파일에 남긴다 (specs/018-ai-report/verification.md)
 - [ ] T098 quickstart R1~R10, W1~W15, N1~N6, C1~C6, O1~O4를 로컬 서버(fake provider)와 에뮬레이터로 실행하고 시나리오별 결과·확인 일시(KST)·실패 원인을 결과 기록 파일에 남긴다 (specs/018-ai-report/verification.md)
 

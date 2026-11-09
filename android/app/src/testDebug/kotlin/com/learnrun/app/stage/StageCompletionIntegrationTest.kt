@@ -137,6 +137,7 @@ class StageCompletionIntegrationTest {
                 db.stageDao().upsertMeasurements(sample.measurements.map { it.toEntity() })
                 db.stageDao().upsertReservations(sample.ladderReservations.map { it.toEntity() })
                 db.stageLadderDao().insert(sample.stageLadders.single().toEntity())
+                db.journeyDao().upsertJourneys(sample.journeys.map { it.toEntity() })
                 db.weeklyRunGuideDao().merge(sample.weeklyRunGuides.single().toEntity())
                 db.stageDao().upsertStage(sample.stageState!!.toEntity())
             }
@@ -222,10 +223,10 @@ class StageCompletionIntegrationTest {
     @Test
     fun higherTargetPass(): Unit =
         runBlocking {
-            // 2026-11-05: 5단계에서 7단계를 골라 24분을 채우고 통과하면 7단계까지 오른다.
+            // 2026-11-05: 5단계에서 7단계를 골라 30분 동안 7단계 거리를 채우고 통과하면 7단계까지 오른다.
             val run = start(RunKind.CHALLENGE, challengeTarget = 7)
             assertEquals(7, run.start.challengeStageNumber)
-            val tracking = tracking(run, seconds = 1440)
+            val tracking = tracking(run)
             assertEquals(true, tracking.completed)
             success(runs.finish(run.id, TrackingResult(tracking)))
             assertTrue(finalize(run.id) is FinalizeOutcome.Finalized)
@@ -298,6 +299,10 @@ class StageCompletionIntegrationTest {
                     challengeStageNumber = if (kind == RunKind.CHALLENGE) target else null,
                     challengeGoal = if (kind == RunKind.CHALLENGE) step.maintenanceGoal else null,
                     targetPace = step.paceRange,
+                    // stage-2.0.0 여정 출발은 001 1.6.0 RunStart 여정 필드를 함께 남긴다.
+                    journeyId = ladder.journeyId,
+                    journeyKind = ladder.kind,
+                    stageRuleVersion = ladder.ruleVersion,
                 )
             }
         val startedAt = clock.now().minusSeconds(3600)
@@ -324,10 +329,13 @@ class StageCompletionIntegrationTest {
         return stored(id)
     }
 
+    /**
+     * 기본값은 30분 늘리기 여정 목표대로 고정 시간을 다 달리고, 목표 페이스 범위 중심보다 1% 빠르게 달려 목표 거리를 넘긴다.
+     */
     private fun tracking(
         run: RunRecord,
-        seconds: Int = 1320,
-        paceMultiplier: Double = 1.0,
+        seconds: Int = (requireNotNull(run.goalSnapshot.goal?.durationMs) / 1000).toInt(),
+        paceMultiplier: Double = 0.99,
     ): Tracking {
         val continuous = ContinuousMovingTracker.forRun(run.kind, run.goalSnapshot)
         continuous.add(seconds * 1000L)

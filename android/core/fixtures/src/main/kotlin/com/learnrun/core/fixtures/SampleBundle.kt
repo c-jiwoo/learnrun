@@ -19,6 +19,8 @@ import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.TrackingSupplementGroup
+import com.learnrun.core.domain.model.stage.Journey
+import com.learnrun.core.domain.model.stage.JourneyStartBasis
 import com.learnrun.core.domain.model.stage.LadderReplacementHistory
 import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.MeasurementResult
@@ -73,6 +75,8 @@ data class SampleBundle(
     val weeklyRunGuides: List<WeeklyRunGuide> = emptyList(),
     // 012 연속 기록 샘플: run이 이 기기에 처음 들어온 시각. 비어 있으면 주입 뒤 처음 판정할 때의 시각이 남는다.
     val runArrivals: Map<RunId, Instant> = emptyMap(),
+    // 1.6.0 여정. 1.6.0 전 기록만 담은 시나리오는 비어 있다.
+    val journeys: List<Journey> = emptyList(),
 ) {
     /** owner를 뺀, generator가 새로 만든 id 전부. 같은 id가 두 번 나오면 그대로 두 번 들어 있다. */
     fun generatedIds(): List<Id> =
@@ -83,6 +87,10 @@ data class SampleBundle(
             val representedLadderIds = stageLadders.map { it.id }.toSet()
             addAll(ladderReservations.mapNotNull { it.appliedLadderId }.filter { it !in representedLadderIds })
             addAll(stageLadders.map { it.id })
+            addAll(journeys.map { it.id })
+            // 여정 전환으로 생긴 사다리. 예약·실제 사다리로 이미 센 id는 빼고 센다.
+            val countedLadderIds = representedLadderIds + ladderReservations.mapNotNull { it.appliedLadderId }
+            addAll(ladderReplacements.filter { it.newJourneyId != null }.map { it.newLadderId }.filter { it !in countedLadderIds })
             addAll(ladderReplacements.map { it.id })
             addAll(goalChangeReservations.map { it.id })
             addAll(runs.map { it.id })
@@ -98,6 +106,7 @@ data class SampleBundle(
             sequence {
                 yield("profile" to profile.validate(currentYear))
                 stageState?.let { yield("stageState" to it.validate()) }
+                journeys.forEachIndexed { i, it -> yield("journeys[$i]" to it.validate()) }
                 stageLadders.forEachIndexed { i, it -> yield("stageLadders[$i]" to it.validate()) }
                 weeklyRunGuides.forEachIndexed { i, it -> yield("weeklyRunGuides[$i]" to it.validate()) }
                 measurements.forEachIndexed { i, it -> yield("measurements[$i]" to it.validate()) }
@@ -132,8 +141,10 @@ data class SampleBundle(
                 runs.map { it.userId } +
                 consents.map { it.userId } +
                 stageLadders.map { it.userId } +
-                weeklyRunGuides.map { it.userId }
+                weeklyRunGuides.map { it.userId } +
+                journeys.map { it.userId }
         if (ownedUserIds.any { it != owner }) return ValidationCodes.MISMATCH to "userId"
+        journeyReferenceError()?.let { return it }
 
         val consentKinds = consents.associate { it.id to it.kind }
         runs.forEachIndexed { i, run ->
@@ -222,6 +233,84 @@ data class SampleBundle(
         return null
     }
 
+    /** 1.6.0 여정 참조(data-model 4·4-1·6·10·11절). 여정이 없는 1.6.0 전 기록은 여정 필드도 비어 있어야 한다. */
+    private fun journeyReferenceError(): Pair<String, String>? {
+        val byId = journeys.associateBy { it.id }
+        if (journeys.count { it.endedAt == null } > 1) return ValidationCodes.DUPLICATE to "journeys.endedAt"
+        val ladderIds = ladderReservations.mapNotNull { it.appliedLadderId } + ladderReplacements.map { it.newLadderId }
+        val measurementIds = measurements.filter { it.valid }.map { it.id }.toSet()
+        journeys.forEachIndexed { i, journey ->
+            if (journey.ladderId !in ladderIds) return ValidationCodes.MISMATCH to "journeys[$i].ladderId"
+            val basisFound =
+                when (journey.startBasis) {
+                    JourneyStartBasis.MEASUREMENT -> {
+                        journey.startBasisId in measurementIds
+                    }
+
+                    JourneyStartBasis.PREVIOUS_JOURNEY -> {
+                        byId[journey.startBasisId]?.endedAt != null
+                    }
+
+                    JourneyStartBasis.GOAL_CHANGE -> {
+                        journey.startBasisId == null || runs.any { it.id == journey.startBasisId } ||
+                            journey.startBasisId in measurementIds
+                    }
+                }
+            if (!basisFound) return ValidationCodes.MISMATCH to "journeys[$i].startBasisId"
+        }
+
+        stageState?.let { state ->
+            val active = journeys.singleOrNull { it.endedAt == null }
+            if (state.journeyId != active?.id) return ValidationCodes.MISMATCH to "stageState.journeyId"
+            if (active != null &&
+                (
+                    active.kind != state.journeyKind || active.ladderId != state.ladderId || active.axis != state.axis ||
+                        state.currentStageNumber > active.stageCount
+                )
+            ) {
+                return ValidationCodes.MISMATCH to "stageState.journeyId"
+            }
+        }
+
+        runs.forEachIndexed { i, run ->
+            val id = run.start.journeyId ?: return@forEachIndexed
+            val journey = byId[id] ?: return ValidationCodes.MISMATCH to "runs[$i].start.journeyId"
+            val stages = listOfNotNull(run.start.currentStageNumber, run.start.selectedStageNumber, run.start.challengeStageNumber)
+            if (journey.kind != run.start.journeyKind || journey.ladderId != run.start.ladderId || journey.axis != run.start.axis ||
+                stages.any { it > journey.stageCount }
+            ) {
+                return ValidationCodes.MISMATCH to "runs[$i].start.journeyId"
+            }
+            val ended = journey.endedAt
+            if (run.startedAt.isBefore(journey.startedAt) || (ended != null && run.startedAt.isAfter(ended))) {
+                return ValidationCodes.OUT_OF_RANGE to "runs[$i].startedAt"
+            }
+        }
+
+        ladderReservations.forEachIndexed { i, reservation ->
+            val id = reservation.appliedJourneyId ?: return@forEachIndexed
+            val journey = byId[id]
+            if (journey == null || journey.ladderId != reservation.appliedLadderId || journey.kind != reservation.journeyKind) {
+                return ValidationCodes.MISMATCH to "ladderReservations[$i].appliedJourneyId"
+            }
+        }
+
+        ladderReplacements.forEachIndexed { i, history ->
+            val newId = history.newJourneyId ?: return@forEachIndexed
+            val next = byId[newId]
+            if (next == null || next.ladderId != history.newLadderId || next.kind != history.newJourneyKind) {
+                return ValidationCodes.MISMATCH to "ladderReplacements[$i].newJourneyId"
+            }
+            val previous = history.previousJourneyId?.let { byId[it] }
+            if (previous == null || previous.ladderId != history.previousLadderId || previous.endedAt != history.appliedAt ||
+                previous.endReason?.name != history.reason.name
+            ) {
+                return ValidationCodes.MISMATCH to "ladderReplacements[$i].previousJourneyId"
+            }
+        }
+        return null
+    }
+
     /**
      * repository port로 표본을 넣는다. 순서는 동의 → profile → 측정·stage → run이다.
      * port로 표현할 수 없는 값(StageState, 사다리 예약·이력, 목표 변경 예약, 동의 원본 id·시각)은
@@ -251,9 +340,12 @@ data class SampleBundle(
             repositories.stage.saveAssessment(measurement).orReturn { return it }
         }
         if (foundation != null) {
+            // 스테이지 상태·예약·이력이 가리키므로 여정을 먼저 넣는다.
+            if (journeys.isNotEmpty()) foundation.putJourneys(journeys)
             foundation.putStage(stageState, ladderReservations, ladderReplacements, stageLadders, weeklyRunGuides)
             foundation.putGoalChangeReservations(goalChangeReservations)
         } else {
+            if (journeys.isNotEmpty()) skipped += "journeys"
             if (stageState != null) skipped += "stageState"
             if (ladderReservations.isNotEmpty()) skipped += "ladderReservations"
             if (ladderReplacements.isNotEmpty()) skipped += "ladderReplacements"
@@ -331,6 +423,26 @@ data class SampleBundle(
     }
 }
 
+/**
+ * 여정·규칙 버전 등 1.6.0 필드를 뗀 1.6.0 전 기록 표본. 이전 기록 기준으로 수치를 맞춘 011 표본처럼
+ * 스테이지 시나리오를 틀로만 빌려 쓰는 곳이 쓴다. 여정 전환 이력은 1.6.0 전 값으로 바꿀 수 없어 그대로 둔다.
+ */
+internal fun SampleBundle.withoutJourneys(): SampleBundle =
+    copy(
+        journeys = emptyList(),
+        stageState = stageState?.copy(journeyId = null, journeyKind = null),
+        measurements = measurements.map { it.copy(stageRuleVersion = null) },
+        ladderReservations = ladderReservations.map { it.copy(appliedJourneyId = null, journeyKind = null) },
+        runs =
+            runs.map {
+                it.copy(
+                    start = it.start.copy(journeyId = null, journeyKind = null, stageRuleVersion = null),
+                    tracking = it.tracking.copy(maxContinuousDistanceMeters = null),
+                    report = it.report?.copy(fixedTimeDistanceMeasurement = null),
+                )
+            },
+    )
+
 /** [SampleBundle.seedInto]가 쓰는 repository 묶음. */
 data class SampleRepositories(
     val profile: ProfileRepository,
@@ -359,6 +471,9 @@ interface FoundationSeedWriter {
 
     /** 012 run 도착 시각. 연속 기록을 쓰지 않는 구현은 무시한다. */
     suspend fun putRunArrivals(arrivals: Map<RunId, Instant>) {}
+
+    /** 1.6.0 여정. [putStage]보다 먼저 부른다. 여정을 저장하지 않는 구현은 무시한다. */
+    suspend fun putJourneys(journeys: List<Journey>) {}
 }
 
 data class SeedResult(
@@ -394,6 +509,7 @@ private fun UserProfile.toPatch(): ProfilePatch =
         friendSharePromptedAt = friendSharePromptedAt?.let { Patch.Set(it) } ?: Patch.Keep,
         heightCm = Patch.Set(heightCm),
         sex = Patch.Set(sex),
+        weeklyReportNotificationReceive = Patch.Set(weeklyReportNotificationReceive),
     )
 
 private fun com.learnrun.core.domain.model.run.Tracking.toPatch(): TrackingPatch =

@@ -292,10 +292,8 @@ private fun Running(
                 )
             }
             WearLabel(stringResource(R.string.run_heart_rate, snapshot.heartRateBpm?.toString() ?: "--"))
-            if (!durationAxis &&
-                snapshot.remainingMeters != null
-            ) {
-                WearLabel(stringResource(R.string.run_remaining_distance, formatDistance(snapshot.remainingMeters)))
+            if (showRemainingDistance(snapshot, durationAxis)) {
+                WearLabel(stringResource(R.string.run_remaining_distance, formatDistance(checkNotNull(snapshot.remainingMeters))))
             }
         }
         if (snapshot.signalLost) WearLabel(stringResource(R.string.run_signal_lost), color = WearScreenTokens.warning)
@@ -361,10 +359,16 @@ internal fun runProgress(
     }
     val remaining = snapshot.remainingMeters
     if (remaining == null) return null
-    val done = snapshot.distanceMeters
-    val total = done + remaining
+    val done = snapshot.currentContinuousDistanceMeters ?: snapshot.distanceMeters
+    val total = snapshot.targetDistanceMeters ?: (done + remaining)
     return if (total > 0) (done / total).toFloat().coerceIn(0f, 1f) else 0f
 }
+
+internal fun showRemainingDistance(
+    snapshot: WearRunSnapshot,
+    durationAxis: Boolean,
+): Boolean =
+    snapshot.remainingMeters != null && (!durationAxis || snapshot.journeyKind == com.learnrun.core.domain.model.stage.JourneyKind.EXTEND)
 
 @Composable
 private fun paceLabel(state: PaceState?): String =

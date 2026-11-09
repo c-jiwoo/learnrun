@@ -15,6 +15,7 @@ import com.learnrun.core.domain.model.run.Split
 import com.learnrun.core.domain.model.run.TrackSegment
 import com.learnrun.core.domain.model.run.TrackSegmentKind
 import com.learnrun.core.domain.model.run.Tracking
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.tracking.CadenceDiagnostics
 import com.learnrun.core.domain.tracking.CompletionEvaluator
 import com.learnrun.core.domain.tracking.ContinuousMovingTracker
@@ -61,6 +62,10 @@ data class WearRunSnapshot(
     val signalLost: Boolean,
     // 진행 링은 누적 이동 시간이 아니라 남은 연속 달리기 목표의 비율로 그린다.
     val targetDurationMs: Long? = null,
+    val journeyKind: JourneyKind? = null,
+    val currentContinuousDistanceMeters: Double? = null,
+    val maxContinuousDistanceMeters: Double? = null,
+    val targetDistanceMeters: Double? = null,
 )
 
 /**
@@ -96,15 +101,14 @@ class WearRunEngine(
     private val kind: RunKind = prep.request.start.kind
     private val goalSnapshot: GoalSnapshot = prep.snapshot.preparedGoalSnapshot ?: requireNotNull(prep.request.start.goalSnapshot)
     private val targetPace: PaceRange? = prep.snapshot.targetPace
-    private val targetDistanceInput: Double? =
-        prep.request.start.startSnapshot
-            ?.targetDistanceMeters
-    private val targetDistance: Double? = CompletionEvaluator.targetDistance(kind, goalSnapshot, targetDistanceInput)
+    private val journeyKind = prep.snapshot.journeyKind
+    private val targetDistanceInput: Double? = prep.snapshot.targetDistanceMeters
+    private val targetDistance: Double? = CompletionEvaluator.targetDistance(kind, goalSnapshot, targetDistanceInput, journeyKind)
 
     private val filter = LocationFilter(config)
     private val motion = MotionDetector(config)
     private val splits = SplitCalculator()
-    private val tracker = ContinuousMovingTracker.forRun(kind, goalSnapshot)
+    private val tracker = ContinuousMovingTracker.forRun(kind, goalSnapshot, journeyKind, targetDistanceInput)
     private val coach = PaceCoach(config)
 
     // 벽시계 = baseWall + (nanos - baseNanos). 이어 달리면 재개 시각으로 다시 잡는다.
@@ -120,6 +124,9 @@ class WearRunEngine(
     private var movingMs = 0L
     private var distanceMeters = 0.0
     private var goalCompletedAt: Instant? = null
+    private var goalAnnouncementPending = false
+    private val pendingDistances = ArrayDeque<Pair<Long, Double>>()
+    private var firstSlowDistanceNanos: Long? = null
 
     private val routePoints = mutableListOf<RoutePoint>()
     private val doneSplits = mutableListOf<Split>()
@@ -159,21 +166,25 @@ class WearRunEngine(
                 paceState = coach.confirmed,
                 targetPace = targetPace,
                 remainingMs = tracker.remainingMs(),
-                remainingMeters = targetDistance?.let { (it - distanceMeters).coerceAtLeast(0.0) },
+                remainingMeters = tracker.remainingDistanceMeters() ?: targetDistance?.let { (it - distanceMeters).coerceAtLeast(0.0) },
                 goalCompleted = goalCompletedAt != null,
                 signalLost = filter.signalLost,
-                targetDurationMs = goalSnapshot.goal?.durationMs,
+                targetDurationMs = tracker.continuousGoalMs,
+                journeyKind = journeyKind,
+                currentContinuousDistanceMeters = tracker.currentDistanceMeters.takeIf { tracker.distanceEnabled },
+                maxContinuousDistanceMeters = tracker.maxContinuousDistanceMeters,
+                targetDistanceMeters = targetDistance,
             )
         }
 
     fun onLocation(fix: LocationFix) {
         // 일시정지 동안은 위치를 쓰지 않는다.
         if (state == RunSessionState.PAUSED) return
-        fix.speedMps?.let { latestSpeed = fix.elapsedRealtimeNanos to it }
         if (state != RunSessionState.RUNNING) return
         val outcome = filter.accept(fix, stopped = motion.stopped)
         outcome.event?.let { onSignalEvent(it) }
         if (outcome.store) {
+            config.reliableSpeedMps(fix)?.let { latestSpeed = fix.elapsedRealtimeNanos to it }
             routePoints +=
                 RoutePoint(
                     routePoints.size,
@@ -188,6 +199,7 @@ class WearRunEngine(
             distanceMeters += outcome.distanceMeters
             recentDistances.addLast(fix.elapsedRealtimeNanos to distanceMeters)
             doneSplits += splits.add(distanceMeters, movingMs)
+            if (tracker.distanceEnabled) pendingDistances.addLast(fix.elapsedRealtimeNanos to outcome.distanceMeters)
             checkDistanceGoal(fix.elapsedRealtimeNanos)
         }
     }
@@ -215,9 +227,17 @@ class WearRunEngine(
 
     /** 1초마다 부른다. */
     fun tick(nowNanos: Long): TickResult {
+        advance(nowNanos)
+        val haptic = coachTick(nowNanos)
+        val reached = goalAnnouncementPending
+        goalAnnouncementPending = false
+        return TickResult(haptic, reached)
+    }
+
+    /** 명령 직전의 거리·시간도 확정하되 알림은 외부 tick이 한 번만 가져간다. */
+    private fun advance(nowNanos: Long) {
         val dt = ((nowNanos - lastTickNanos) / NANOS_PER_MS).coerceAtLeast(0)
         lastTickNanos = nowNanos
-        var goalReached = false
         if (state == RunSessionState.RUNNING) {
             elapsedMs += dt
             movingMs += dt
@@ -226,29 +246,27 @@ class WearRunEngine(
             val result = motion.update(nowNanos / NANOS_PER_MS, speed, null)
             when (val transition = result.transition) {
                 is MotionDetector.Transition.Stopped -> onStopped(transition.startedAtMs, nowNanos)
-                is MotionDetector.Transition.Resumed -> onMoving(nowNanos)
+                is MotionDetector.Transition.Resumed -> onMoving(transition.resumedAtMs * NANOS_PER_MS)
                 null -> Unit
             }
-            if (!motion.stopped && tracker.add(dt) && goalCompletedAt == null) {
-                goalCompletedAt = wallAt(nowNanos)
-                goalReached = true
-            }
+            confirmContinuousDistance(nowNanos, speed)
+            if (!motion.stopped && tracker.add(dt)) reachGoal(nowNanos)
         } else if (state == RunSessionState.PAUSED) {
             elapsedMs += dt
         }
         recordSensors(nowNanos)
-        val haptic = coachTick(nowNanos)
-        return TickResult(haptic, goalReached)
     }
 
     /** 사용자가 직접 멈춘다. */
     fun pause(nowNanos: Long) {
         if (state != RunSessionState.RUNNING) return
+        advance(nowNanos)
         openPause(nowNanos)
     }
 
     fun resume(nowNanos: Long) {
         if (state != RunSessionState.PAUSED) return
+        advance(nowNanos)
         resumeInternal(nowNanos)
     }
 
@@ -257,15 +275,8 @@ class WearRunEngine(
         nowNanos: Long,
         reason: FinishReason,
     ): Tracking {
-        if (state == RunSessionState.RUNNING) {
-            val dt = ((nowNanos - lastTickNanos) / NANOS_PER_MS).coerceAtLeast(0)
-            elapsedMs += dt
-            movingMs += dt
-        } else if (state == RunSessionState.PAUSED) {
-            elapsedMs += ((nowNanos - lastTickNanos) / NANOS_PER_MS).coerceAtLeast(0)
-        }
-        lastTickNanos = nowNanos
-        recordHeartRates(nowNanos)
+        // 마지막 fix 직후의 종료도 tick과 같은 이동 확인·목표 판정을 거친다.
+        advance(nowNanos)
         state = RunSessionState.FINISHING
         val endedAt = wallAt(nowNanos)
         return finalize(current(), endedAt, reason)
@@ -277,6 +288,7 @@ class WearRunEngine(
             elapsedMs = elapsedMs,
             movingMs = movingMs,
             maxContinuousMovingMs = tracker.maxContinuousMovingMs,
+            maxContinuousDistanceMeters = tracker.maxContinuousDistanceMeters,
             durationGoalAchieved = tracker.goalAchieved,
             distanceMeters = distanceMeters,
             averagePaceSecPerKm = if (distanceMeters > 0 && movingMs > 0) movingMs / distanceMeters else null,
@@ -305,6 +317,8 @@ class WearRunEngine(
             goalCompletedAt = goalCompletedAt,
             pauseKind = pauseKind.takeIf { state == RunSessionState.PAUSED },
             paceCoachState = coach.encode(),
+            currentContinuousDistanceMeters = tracker.currentDistanceMeters.takeIf { tracker.distanceEnabled },
+            maxContinuousDistanceMeters = tracker.maxContinuousDistanceMeters,
         )
 
     private fun restore(restored: Restored) {
@@ -322,6 +336,10 @@ class WearRunEngine(
         segments += tracking.segments.filter { it.endedAt != null }
         splits.restore(checkpoint.nextSplitIndex, checkpoint.splitStartMovingMs, checkpoint.distanceMeters, checkpoint.movingMs)
         tracker.restore(checkpoint.currentContinuousMs, checkpoint.maxContinuousMovingMs, checkpoint.durationGoalAchieved)
+        tracker.restoreDistance(
+            checkpoint.currentContinuousDistanceMeters,
+            checkpoint.maxContinuousDistanceMeters ?: tracking.maxContinuousDistanceMeters,
+        )
         coach.restore(checkpoint.paceCoachState)
         // 중간 저장 뒤 앱이 꺼져 있던 시간은 공백 구간으로 남기고 이동 시간에 넣지 않는다. 연속 이동 구간도 끝낸다.
         // 재개 시각은 [markResumedAt]으로 받는다. 그때까지는 중간 저장 시각을 기준으로 둔다.
@@ -359,12 +377,15 @@ class WearRunEngine(
         val overcount = (nowNanos / NANOS_PER_MS - startedAtMs).coerceAtLeast(0)
         movingMs = (movingMs - overcount).coerceAtLeast(0)
         tracker.retract(overcount)
+        commitDistancesBefore(startedAtMs * NANOS_PER_MS)
         tracker.breakSegment()
+        clearPendingDistances()
         lastMotionStopped = true
         openSegment(TrackSegmentKind.STOPPED_EXCLUDED, wallAt(startedAtMs * NANOS_PER_MS))
     }
 
     private fun onMoving(nowNanos: Long) {
+        discardDistancesBefore(nowNanos)
         lastMotionStopped = false
         closeSegment(TrackSegmentKind.STOPPED_EXCLUDED, wallAt(nowNanos))
     }
@@ -374,6 +395,7 @@ class WearRunEngine(
         pauseKind = PauseKind.MANUAL
         pauses += Pause(wallAt(atNanos), null, PauseKind.MANUAL)
         tracker.breakSegment()
+        clearPendingDistances()
         recentDistances.clear()
     }
 
@@ -392,17 +414,56 @@ class WearRunEngine(
     }
 
     private fun checkDistanceGoal(nowNanos: Long) {
+        if (journeyKind == JourneyKind.EXTEND || tracker.distanceEnabled) return
+        if (targetDistance?.let { distanceMeters >= it } == true) reachGoal(nowNanos)
+    }
+
+    private fun reachGoal(nowNanos: Long) {
         if (goalCompletedAt != null) return
-        val done =
-            CompletionEvaluator.evaluate(
-                kind,
-                goalSnapshot,
-                prep.request.start.startSnapshot
-                    ?.targetDistanceMeters,
-                tracker.goalAchieved,
-                distanceMeters,
-            )
-        if (done == true && targetDistance != null) goalCompletedAt = wallAt(nowNanos)
+        goalCompletedAt = wallAt(nowNanos)
+        goalAnnouncementPending = true
+    }
+
+    private fun clearPendingDistances() {
+        pendingDistances.clear()
+        firstSlowDistanceNanos = null
+    }
+
+    private fun discardDistancesBefore(atNanos: Long) {
+        while (pendingDistances.firstOrNull()?.let { it.first < atNanos } == true) pendingDistances.removeFirst()
+    }
+
+    private fun commitDistancesBefore(exclusiveNanos: Long? = null) {
+        while (pendingDistances.firstOrNull()?.let { exclusiveNanos == null || it.first < exclusiveNanos } == true) {
+            val (at, meters) = pendingDistances.removeFirst()
+            if (tracker.addDistance(meters)) reachGoal(at)
+        }
+    }
+
+    /** 006과 같은 보류 정책. 멈춤 후보의 GPS 잡음으로 완료·최장값을 먼저 확정하지 않는다. */
+    private fun confirmContinuousDistance(
+        nowNanos: Long,
+        speedMps: Double?,
+    ) {
+        if (!tracker.distanceEnabled) return
+        if (speedMps == null) {
+            discardDistancesBefore(nowNanos - config.stopHoldMs * NANOS_PER_MS + 1)
+            if (pendingDistances.isEmpty()) firstSlowDistanceNanos = null
+            return
+        }
+        if (motion.stopped) {
+            firstSlowDistanceNanos = null
+            val resumeSince = motion.pendingResumeSinceMs
+            if (resumeSince == null) pendingDistances.clear() else discardDistancesBefore(resumeSince * NANOS_PER_MS)
+            return
+        }
+        motion.pendingStopSinceMs?.let {
+            commitDistancesBefore(it * NANOS_PER_MS)
+            return
+        }
+        firstSlowDistanceNanos =
+            if (speedMps < config.stopSpeedKmh / 3.6) firstSlowDistanceNanos ?: latestSpeed?.first ?: nowNanos else null
+        commitDistancesBefore(firstSlowDistanceNanos)
     }
 
     private fun recordSensors(nowNanos: Long) {
@@ -489,10 +550,11 @@ class WearRunEngine(
                 CompletionEvaluator.evaluate(
                     kind,
                     goalSnapshot,
-                    prep.request.start.startSnapshot
-                        ?.targetDistanceMeters,
+                    targetDistanceInput,
                     base.durationGoalAchieved,
                     base.distanceMeters,
+                    journeyKind,
+                    base.maxContinuousDistanceMeters,
                 ),
         )
     }

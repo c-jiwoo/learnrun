@@ -164,6 +164,8 @@ data class ProfileFieldsDto(
     // 1.3.0 선택 필드. 이전 서버 응답에는 없으므로 null로 읽는다.
     val heightCm: Double? = null,
     val sex: String? = null,
+    // 1.5.0(018) 선택 필드. 이전 서버 응답에는 없으므로 기본값(켜짐)으로 읽는다.
+    val weeklyReportNotificationReceive: Boolean = true,
 )
 
 @Serializable
@@ -344,6 +346,7 @@ fun ProfileViewDto.toDomain(
                     friendSharePromptedAt = fields.friendSharePromptedAt,
                     heightCm = fields.heightCm,
                     sex = codeOrNull<Sex>(fields.sex, "sex"),
+                    weeklyReportNotificationReceive = fields.weeklyReportNotificationReceive,
                 ).let { valid(it.validate(currentYear)) }
             }
         RestoredProfile(user, restored, profile.revision, profile.updatedAt)
@@ -379,6 +382,7 @@ fun ProfilePatch.toPatchDto(mutationId: UUID): ProfilePatchDto {
     put("friendSharePromptedAt", friendSharePromptedAt, InstantSerializer)
     put("heightCm", heightCm, Double.serializer().nullable)
     put("sex", sex.map { it?.name }, String.serializer().nullable)
+    put("weeklyReportNotificationReceive", weeklyReportNotificationReceive, Boolean.serializer())
     // openapi에서는 ProfileFields로 보내지만 응답은 ProfileDto.watchConnected로 돌아온다.
     put("watchConnected", watchConnected, Boolean.serializer())
     return ProfilePatchDto(mutationId, JsonObject(fields))

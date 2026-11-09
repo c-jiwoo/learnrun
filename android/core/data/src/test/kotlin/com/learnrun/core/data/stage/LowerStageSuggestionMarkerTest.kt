@@ -295,6 +295,7 @@ class LowerStageSuggestionMarkerTest {
                 db.stageDao().upsertMeasurements(sample.measurements.map { it.toEntity() })
                 db.stageDao().upsertReservations(sample.ladderReservations.map { it.toEntity() })
                 db.stageLadderDao().insert(sample.stageLadders.single().toEntity())
+                db.journeyDao().upsertJourneys(sample.journeys.map { it.toEntity() })
                 db.stageDao().upsertStage(state.toEntity())
                 db.weeklyRunGuideDao().merge(guide.toEntity())
                 assertTrue(reader(provider).observe().first().lowerStageSuggestion)

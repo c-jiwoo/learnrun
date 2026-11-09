@@ -14,6 +14,7 @@ import com.learnrun.shared.sync.ChangeEntityType;
 import com.learnrun.shared.sync.ChangeLogService;
 import com.learnrun.shared.sync.LedgerResult;
 import com.learnrun.shared.sync.MutationLedger;
+import com.learnrun.stage.JourneyKind;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -206,6 +207,8 @@ public class RunSyncService {
           details("section", RunSection.START.getWire(), "currentRevision", 0));
     }
     RunStart start = payload.value();
+    validator.checkNewStart(start);
+    validator.checkJourney(start, journeysFor(userId, start));
     startVerifiers.forEach(it -> it.verify(userId, m.runId(), start));
     RunEntity run =
         new RunEntity(
@@ -283,12 +286,16 @@ public class RunSyncService {
     return true;
   }
 
-  // 1.1.0 선택 필드가 payload에 없으면 저장된 값을 그대로 둔다. 1.0.0 클라이언트의 재전송이 1.1.0 값을 지우지 않게 한다.
+  // 1.1.0·1.6.0 선택 필드가 payload에 없으면 저장된 값을 그대로 둔다. 이전 클라이언트의 재전송이 새 값을 지우지 않게 한다.
   static Tracking keepStored(TrackingPayload payload, @Nullable Tracking before) {
     Tracking t = payload.value();
     if (before == null) return t;
     Set<String> present = payload.present();
-    return t.withSegments(present.contains("segments") ? t.segments() : before.segments())
+    return t.withMaxContinuousDistanceMeters(
+            present.contains("maxContinuousDistanceMeters")
+                ? t.maxContinuousDistanceMeters()
+                : before.maxContinuousDistanceMeters())
+        .withSegments(present.contains("segments") ? t.segments() : before.segments())
         .withCompleted(present.contains("completed") ? t.completed() : before.completed())
         .withGoalCompletedAt(
             present.contains("goalCompletedAt") ? t.goalCompletedAt() : before.goalCompletedAt())
@@ -308,8 +315,18 @@ public class RunSyncService {
     Report r = payload.value();
     if (before == null) return r;
     Set<String> present = payload.present();
-    return r.withSplitPaceCv(
-            present.contains("splitPaceCv") ? r.splitPaceCv() : before.splitPaceCv())
+    Recommendation recommendation = r.recommendation();
+    if (recommendation != null
+        && before.recommendation() != null
+        && !present.contains(RunPayloadValidator.RECOMMENDATION_LEVEL_GUIDANCE)) {
+      recommendation = recommendation.withLevelGuidance(before.recommendation().levelGuidance());
+    }
+    return r.withRecommendation(recommendation)
+        .withFixedTimeDistanceMeasurement(
+            present.contains("fixedTimeDistanceMeasurement")
+                ? r.fixedTimeDistanceMeasurement()
+                : before.fixedTimeDistanceMeasurement())
+        .withSplitPaceCv(present.contains("splitPaceCv") ? r.splitPaceCv() : before.splitPaceCv())
         .withImprovement(present.contains("improvement") ? r.improvement() : before.improvement())
         .withGapSource(present.contains("gapSource") ? r.gapSource() : before.gapSource())
         .withElevationProfile(
@@ -345,6 +362,21 @@ public class RunSyncService {
         null);
   }
 
+  // 시작 조건의 사다리나 journeyId에 해당하는 이 계정 여정(journeys는 기반 상태 동기화가 쓴다).
+  private List<RunPayloadValidator.LadderJourney> journeysFor(UUID userId, RunStart start) {
+    if (start.ladderId() == null) return List.of();
+    return jdbc.query(
+        "SELECT id, ladder_id, kind FROM journeys WHERE user_id = ? AND (ladder_id = ? OR id = CAST(? AS uuid))",
+        (rs, i) ->
+            new RunPayloadValidator.LadderJourney(
+                rs.getObject("id", UUID.class),
+                rs.getObject("ladder_id", UUID.class),
+                JourneyKind.valueOf(rs.getString("kind"))),
+        userId,
+        start.ladderId(),
+        start.journeyId());
+  }
+
   // check_ins는 run과 1:1이고 start와 함께 한 번만 쓴다(data-model 12절).
   private void insertCheckIn(UUID runId, CheckIn c) {
     jdbc.update(
@@ -361,7 +393,7 @@ public class RunSyncService {
         });
   }
 
-  // 칼로리 근거·목표 거리 실측은 계산했을 때만 행이 있다(data-model 7·8절). report는 비어 있던 값만 채우므로 지우지 않는다.
+  // 칼로리 근거·목표 거리 실측·고정 시간 안 거리는 계산했을 때만 행이 있다(data-model 7·8·8-1절). report는 비어 있던 값만 채우므로 지우지 않는다.
   private void upsertReportRows(UUID runId, Report r) {
     CalorieEstimate c = r.calories();
     if (c != null) {
@@ -401,6 +433,24 @@ public class RunSyncService {
           t.reachedAt().atOffset(ZoneOffset.UTC),
           t.calculatedAt().atOffset(ZoneOffset.UTC),
           t.ruleVersion());
+    }
+    FixedTimeDistanceMeasurement f = r.fixedTimeDistanceMeasurement();
+    if (f != null) {
+      jdbc.update(
+          """
+          INSERT INTO run_fixed_time_distance_measurements
+              (run_id, fixed_duration_ms, distance_meters, reached_at, calculated_at, rule_version)
+          VALUES (?, ?, ?, ?, ?, ?)
+          ON CONFLICT (run_id) DO UPDATE SET
+              fixed_duration_ms = EXCLUDED.fixed_duration_ms, distance_meters = EXCLUDED.distance_meters,
+              reached_at = EXCLUDED.reached_at, calculated_at = EXCLUDED.calculated_at, rule_version = EXCLUDED.rule_version
+          """,
+          runId,
+          f.fixedDurationMs(),
+          f.distanceMeters(),
+          f.reachedAt().atOffset(ZoneOffset.UTC),
+          f.calculatedAt().atOffset(ZoneOffset.UTC),
+          f.ruleVersion());
     }
   }
 

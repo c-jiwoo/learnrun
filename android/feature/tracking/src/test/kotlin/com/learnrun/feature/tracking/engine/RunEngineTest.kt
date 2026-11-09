@@ -128,6 +128,13 @@ class RunEngineTest {
                 h.holder.snapshot.value!!
                     .remaining as Remaining.Distance
             assertEquals(4_000.0, remaining.meters, 40.0)
+            // 목표 도달 카드가 목표 거리를 말할 수 있게 snapshot에 싣는다(S15P31E104-488).
+            assertEquals(
+                5_000.0,
+                h.holder.snapshot.value!!
+                    .goalDistanceMeters!!,
+                0.0,
+            )
             assertNull(
                 h.holder.snapshot.value!!
                     .continuousGoalMs,

@@ -103,7 +103,7 @@ class FeedbackInputAssemblerTest {
     assertEquals(RunKind.CHALLENGE, input.runKind());
     assertEquals(3, input.stageNumber());
     assertEquals(12, input.stageRunOrdinal());
-    assertEquals(Axis.RECORD, input.axis());
+    assertEquals(Axis.DISTANCE, input.axis());
     assertEquals(1_750_000L, input.goalTargetTimeMs());
     assertEquals(5000.0, input.goalDistanceMeters());
     assertEquals(0.82, input.inRangeTimeRatio());

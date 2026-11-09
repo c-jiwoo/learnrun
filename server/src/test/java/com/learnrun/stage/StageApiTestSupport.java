@@ -24,8 +24,15 @@ abstract class StageApiTestSupport extends ApiIntegrationTest {
   static final Instant RUN_START = APPLIED.plusSeconds(60);
   static final Instant RUN_END = RUN_START.plusSeconds(1800);
   static final LocalDate WEEK = LocalDate.parse("2026-10-12");
-  static final Goal GOAL = new Goal(Axis.DURATION, 60000L, null, null, null, null);
-  static final PaceRange PACE = new PaceRange(345, 375);
+
+  /** 3km/20분 측정(research §13)으로 만든 30분 늘리기 첫 여정. 1단계 3.97km, 최종 목표 5km. */
+  static final long FIXED_MS = 1_800_000L;
+
+  static final Goal GOAL = new Goal(Axis.DURATION, FIXED_MS, 3970.0, null, null, null);
+  static final Goal JOURNEY_GOAL = new Goal(Axis.DURATION, FIXED_MS, 5000.0, null, null, null);
+  // 1단계 목표 페이스(30분 ÷ 3.97km) ± 15초/km.
+  static final PaceRange PACE =
+      new PaceRange((double) FIXED_MS / 3970.0 - 15, (double) FIXED_MS / 3970.0 + 15);
   final OpenApiContractValidator stageContract =
       new OpenApiContractValidator(
           Path.of(
@@ -93,37 +100,22 @@ abstract class StageApiTestSupport extends ApiIntegrationTest {
 
   Bootstrap prepare(TestAccount account, boolean storePrerequisites) {
     UUID run = UUID.randomUUID();
-    var start =
-        RunSamples.start(RunKind.ASSESSMENT)
-            .withAxis(Axis.DURATION)
-            .withTargetDistanceMeters(null)
-            .withLadderId(null)
-            .withCurrentStageNumber(null)
-            .withSelectedStageNumber(null)
-            .withChallengeStageNumber(null)
-            .withChallengeGoal(null)
-            .withTargetPace(null)
-            .withGoalSnapshot(
-                new GoalSnapshot(
-                    GoalSnapshotKind.ASSESSMENT,
-                    null,
-                    null,
-                    null,
-                    MeasurementConfiguration.COMFORTABLE,
-                    1200000L));
-    assertRunApplied(account, run, "start", start);
+    assertRunApplied(account, run, "start", assessmentStart());
     assertRunApplied(account, run, "tracking", RunSamples.tracking());
     MeasurementResult m =
         FoundationSamples.measurement(run)
             .withAxis(Axis.DURATION)
-            .withGoal(GOAL)
+            .withSustainedMs(1_200_000)
+            .withDistanceMeters(3000.0)
+            .withGoal(new Goal(Axis.DURATION, FIXED_MS, null, null, null, null))
             .withEstimatedTargetTimeMs(null);
     LadderReservation r =
         FoundationSamples.awaiting(m.id())
             .withAxis(Axis.DURATION)
-            .withGoal(GOAL)
+            .withGoal(new Goal(Axis.DURATION, FIXED_MS, null, null, null, null))
             .withRecommendedFirstGoal(GOAL)
-            .withRecommendedPace(PACE);
+            .withRecommendedPace(PACE)
+            .withJourneyKind(JourneyKind.EXTEND);
     if (storePrerequisites) {
       var prepared =
           post(
@@ -135,12 +127,25 @@ abstract class StageApiTestSupport extends ApiIntegrationTest {
       assertEquals(200, prepared.getResponse().getStatus());
     }
     UUID ladder = StageIds.ladder(account.userId(), r.id());
+    var plan =
+        JourneyLadder.create(
+            new JourneyLadder.Input(
+                JourneyKind.EXTEND, Axis.DURATION, FIXED_MS, null, GOAL, JOURNEY_GOAL, PACE));
     var l =
         new StageLadderCreate(
             ladder,
+            UUID.nameUUIDFromBytes(("journey:" + ladder).getBytes()),
+            1,
             Axis.DURATION,
+            JourneyKind.EXTEND,
+            FIXED_MS,
             null,
+            JOURNEY_GOAL.distanceMeters(),
+            null,
+            JOURNEY_GOAL,
+            false,
             StageLadderCreate.Source.FIRST_ASSESSMENT,
+            null,
             r.id(),
             null,
             null,
@@ -149,25 +154,29 @@ abstract class StageApiTestSupport extends ApiIntegrationTest {
             m.id(),
             1,
             GOAL,
+            plan.startVdot(),
+            plan.firstGap(),
             PACE,
-            30,
+            plan.maxStageNumber(),
             StageRules.VERSION,
             APPLIED,
             APPLIED);
     var stage =
         new StageState(
-            1,
-            APPLIED,
-            Axis.DURATION,
-            GOAL,
-            StageRules.next(GOAL),
-            PACE,
-            ladder,
-            1,
-            GOAL,
-            m.id(),
-            0,
-            WEEK);
+                1,
+                APPLIED,
+                Axis.DURATION,
+                GOAL,
+                StageRules.step(l, 1).challengeGoal(),
+                PACE,
+                ladder,
+                1,
+                GOAL,
+                m.id(),
+                0,
+                WEEK)
+            .withJourneyId(l.journeyId())
+            .withJourneyKind(l.kind());
     return new Bootstrap(account, run, m, r, l, stage);
   }
 
@@ -181,9 +190,30 @@ abstract class StageApiTestSupport extends ApiIntegrationTest {
         post(
             b.account(),
             "/api/v1/me/foundation:sync",
-            FoundationSamples.mutation(1).withLadderReservations(List.of(r)).withStage(b.stage()));
+            FoundationSamples.mutation(1)
+                .withLadderReservations(List.of(r))
+                .withStage(b.stage())
+                .withJourneys(List.of(journey(b))));
     assertEquals(200, result.getResponse().getStatus(), json(result).toString());
     return b;
+  }
+
+  /** 사다리와 1:1인 001 여정 머리. 종류·축·고정값·여정 목표·단계 수가 사다리와 같다. */
+  static Journey journey(Bootstrap b) {
+    var l = b.ladder();
+    return new Journey(
+        l.journeyId(),
+        l.kind(),
+        l.axis(),
+        new Goal(Axis.DURATION, l.fixedDurationMs(), null, null, null, null),
+        l.journeyGoal(),
+        l.id(),
+        l.maxStageNumber(),
+        JourneyStartBasis.MEASUREMENT,
+        l.basisMeasurementId(),
+        l.appliedAt(),
+        null,
+        null);
   }
 
   JsonNode runSync(TestAccount account, UUID id, String section, Object value) {
@@ -206,6 +236,8 @@ abstract class StageApiTestSupport extends ApiIntegrationTest {
         .withAxis(Axis.DURATION)
         .withTargetDistanceMeters(null)
         .withLadderId(b.ladder().id())
+        .withJourneyId(b.ladder().journeyId())
+        .withJourneyKind(b.ladder().kind())
         .withCurrentStageNumber(1)
         .withSelectedStageNumber(1)
         .withChallengeStageNumber(target.challengeStageNumber())
@@ -263,10 +295,24 @@ abstract class StageApiTestSupport extends ApiIntegrationTest {
         completed ? RUN_END.minusSeconds(10) : null,
         true,
         "006-1",
+        null,
         null);
   }
 
+  /** RUN_START에 출발한 러닝의 report. 늘리기 여정이라 고정 시간 안 거리(tracking 거리 전체)를 함께 보낸다(FR-037). */
   Report report(boolean passed) {
+    return report(passed, RUN_START.plus(Duration.ofMillis(FIXED_MS)));
+  }
+
+  /** 고정 시간(30분)에 닿은 시각이 {@code reachedAt}인 report. 고정 시간 안 거리는 tracking 거리 5km다. */
+  Report report(boolean passed, Instant reachedAt) {
+    return report(
+        passed,
+        new FixedTimeDistanceMeasurement(
+            FIXED_MS, 5000.0, reachedAt, reachedAt.plusSeconds(10), "009-1"));
+  }
+
+  Report report(boolean passed, FixedTimeDistanceMeasurement fixedTimeDistance) {
     return new Report(
         null,
         passed ? 0.82 : 0.5,
@@ -279,6 +325,136 @@ abstract class StageApiTestSupport extends ApiIntegrationTest {
         null,
         null,
         null,
-        null);
+        null,
+        fixedTimeDistance);
+  }
+
+  /** 지금 여정을 끝내고 새 여정으로 바꾸는 데 필요한 값. {@code next}는 새 여정의 Bootstrap이다. */
+  record JourneySwitch(
+      Bootstrap previous,
+      Bootstrap next,
+      LadderReservation applied,
+      LadderHistory history,
+      Journey closed,
+      Journey opened) {}
+
+  /**
+   * 재측정으로 여정을 바꿀 준비를 한다(FR-034, 001 T227). 측정·예약을 foundation에 올리고 새 여정(직전 + 1번, 스테이지 1)을 만든다. 측정 값이
+   * 같아 1단계·칸도 첫 여정과 같다. 사다리 동기화와 스테이지 전환은 {@link #syncLadder}·{@link #switchMutation}으로 따로 보낸다.
+   */
+  JourneySwitch reassessment(Bootstrap b, Instant appliedAt, long baseRevision) {
+    UUID measuredRun = UUID.randomUUID();
+    assertRunApplied(b.account(), measuredRun, "start", assessmentStart());
+    assertRunApplied(b.account(), measuredRun, "tracking", RunSamples.tracking());
+    var m =
+        b.measurement()
+            .withId(UUID.randomUUID())
+            .withRunId(measuredRun)
+            .withType(MeasurementType.REASSESSMENT);
+    var r = b.reservation().withId(UUID.randomUUID()).withMeasurementId(m.id());
+    var prepared =
+        post(
+            b.account(),
+            "/api/v1/me/foundation:sync",
+            FoundationSamples.mutation(baseRevision)
+                .withMeasurements(List.of(m))
+                .withLadderReservations(List.of(r)));
+    assertEquals(200, prepared.getResponse().getStatus(), json(prepared).toString());
+    UUID id = StageIds.ladder(b.account().userId(), r.id());
+    var ladder =
+        b.ladder()
+            .withId(id)
+            .withJourneyId(UUID.nameUUIDFromBytes(("journey:" + id).getBytes()))
+            .withJourneyIndex(b.ladder().journeyIndex() + 1)
+            .withSource(StageLadderCreate.Source.REASSESSMENT)
+            .withPreviousLadderId(b.ladder().id())
+            .withLadderReservationId(r.id())
+            .withBasisRunId(measuredRun)
+            .withBasisMeasurementId(m.id())
+            .withCreatedAt(appliedAt)
+            .withAppliedAt(appliedAt);
+    var stage =
+        b.stage()
+            .withLadderId(id)
+            .withJourneyId(ladder.journeyId())
+            .withAssessmentId(m.id())
+            .withCurrentStageNumber(1)
+            .withMaintenanceGoal(GOAL)
+            .withChallengeGoal(StageRules.step(ladder, 1).challengeGoal())
+            .withTargetPace(PACE)
+            .withReachedAt(appliedAt);
+    var next = new Bootstrap(b.account(), measuredRun, m, r, ladder, stage);
+    var opened = journey(next);
+    var closed = journey(b).withEndedAt(appliedAt).withEndReason(JourneyEndReason.REASSESSMENT);
+    var history =
+        new LadderHistory(
+            UUID.randomUUID(),
+            b.ladder().id(),
+            id,
+            LadderReplacementReason.REASSESSMENT,
+            measuredRun,
+            null,
+            appliedAt,
+            appliedAt,
+            WEEK,
+            b.stage().currentStageNumber(),
+            1,
+            Axis.DURATION,
+            GOAL,
+            null,
+            closed.id(),
+            opened.id(),
+            JourneyKind.EXTEND,
+            m.id());
+    var applied =
+        FoundationSamples.applied(r, id, 1, appliedAt)
+            .withSelectedAt(appliedAt)
+            .withAppliedJourneyId(opened.id());
+    return new JourneySwitch(b, next, applied, history, closed, opened);
+  }
+
+  void syncLadder(JourneySwitch s) {
+    var result = ladderSync(s.next().account(), UUID.randomUUID(), s.next().ladder());
+    assertEquals("APPLIED", result.at("/results/0/status").asText(), result.toString());
+  }
+
+  /** 예약 적용·이전 여정 종료·새 여정·전환 이력·새 스테이지 1을 한 번에 보내는 mutation. */
+  FoundationMutation switchMutation(JourneySwitch s, long baseRevision, boolean bindReservation) {
+    return FoundationSamples.mutation(baseRevision)
+        .withStage(s.next().stage())
+        .withLadderReservations(bindReservation ? List.of(s.applied()) : List.of())
+        .withLadderHistory(List.of(s.history()))
+        .withJourneys(List.of(s.closed(), s.opened()));
+  }
+
+  /** 사다리를 올리고 여정을 바꾼다. 응답 200을 확인한다. */
+  void switchJourney(JourneySwitch s, long baseRevision) {
+    syncLadder(s);
+    var result =
+        post(
+            s.next().account(),
+            "/api/v1/me/foundation:sync",
+            switchMutation(s, baseRevision, true));
+    assertEquals(200, result.getResponse().getStatus(), json(result).toString());
+  }
+
+  static RunStart assessmentStart() {
+    return RunSamples.start(RunKind.ASSESSMENT)
+        .withAxis(Axis.DURATION)
+        .withTargetDistanceMeters(null)
+        .withLadderId(null)
+        .withCurrentStageNumber(null)
+        .withSelectedStageNumber(null)
+        .withChallengeStageNumber(null)
+        .withChallengeGoal(null)
+        .withTargetPace(null)
+        .withGoalSnapshot(
+            new GoalSnapshot(
+                GoalSnapshotKind.ASSESSMENT,
+                null,
+                null,
+                null,
+                MeasurementConfiguration.COMFORTABLE,
+                1200000L));
   }
 }

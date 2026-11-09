@@ -80,6 +80,65 @@ private fun PausedPreview() {
     }
 }
 
+@Preview(device = "id:wearos_small_round", showSystemUi = true)
+@Preview(device = "id:wearos_large_round", showSystemUi = true)
+@Composable
+private fun ExtendJourneyPreview() {
+    MaterialTheme {
+        WearRunScreen(
+            WearRunUiState.Running(
+                runningSnapshot().copy(
+                    journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.EXTEND,
+                    remainingMs = 900_000,
+                    targetDurationMs = 1_800_000,
+                    remainingMeters = 1700.0,
+                ),
+                durationAxis = true,
+            ),
+            {},
+        )
+    }
+}
+
+@Preview(device = "id:wearos_small_round", showSystemUi = true)
+@Preview(device = "id:wearos_large_round", showSystemUi = true)
+@Composable
+private fun HoldDistanceJourneyPreview() {
+    MaterialTheme {
+        WearRunScreen(
+            WearRunUiState.Running(
+                runningSnapshot().copy(
+                    journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.HOLD,
+                    currentContinuousDistanceMeters = 250.0,
+                    maxContinuousDistanceMeters = 800.0,
+                    targetDistanceMeters = 1000.0,
+                    remainingMeters = 750.0,
+                ),
+                durationAxis = false,
+            ),
+            {},
+        )
+    }
+}
+
+@Preview(device = "id:wearos_small_round", showSystemUi = true)
+@Preview(device = "id:wearos_large_round", showSystemUi = true)
+@Composable
+private fun ReduceJourneyPreview() {
+    MaterialTheme {
+        WearRunScreen(
+            WearRunUiState.Running(
+                runningSnapshot().copy(
+                    journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.REDUCE,
+                    targetDistanceMeters = 2000.0,
+                ),
+                durationAxis = false,
+            ),
+            {},
+        )
+    }
+}
+
 private fun runningSnapshot() =
     WearRunSnapshot(
         state = RunSessionState.RUNNING,

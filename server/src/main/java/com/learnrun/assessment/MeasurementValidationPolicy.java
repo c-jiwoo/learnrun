@@ -36,8 +36,7 @@ public class MeasurementValidationPolicy implements FoundationSyncHook {
       checkFirstBeforeStage(before, m);
       checkInvalidReason(m);
     }
-    checkOnePerStatus(plan, LadderReservationStatus.AWAITING_SELECTION);
-    checkOnePerStatus(plan, LadderReservationStatus.RESERVED);
+    checkOneAwaiting(plan);
   }
 
   // 첫 측정은 첫 사다리(StageState)가 생기기 전에만 온다. 그 뒤는 재측정이다.
@@ -54,17 +53,18 @@ public class MeasurementValidationPolicy implements FoundationSyncHook {
     }
   }
 
-  // 사용자당 고르기 전 제안과 교체 예약은 하나씩이다(data-model 3절). 새 제안·새 선택은 앞선 것의 취소와 함께 와야 한다.
-  private static void checkOnePerStatus(FoundationPlan plan, LadderReservationStatus status) {
+  // 사용자당 고르기 전 제안은 하나다(data-model 3절). 새 제안은 앞선 제안의 취소와 함께 와야 한다. 교체 예약(RESERVED)은 1.6.0부터
+  // 001이 새로 쓰지 못하게 막으므로 여기서 세지 않는다.
+  private static void checkOneAwaiting(FoundationPlan plan) {
     List<LadderReservation> same =
         plan.after().ladderReservations().values().stream()
-            .filter(it -> it.status() == status)
+            .filter(it -> it.status() == LadderReservationStatus.AWAITING_SELECTION)
             .toList();
     if (same.size() > 1) {
       throw reject(
           same.get(same.size() - 1).id(),
           "RESERVATION_TRANSITION_INVALID",
-          "고르기 전 제안과 교체 예약은 하나씩만 둘 수 있어요.");
+          "고르기 전 제안은 하나만 둘 수 있어요.");
     }
   }
 

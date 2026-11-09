@@ -32,6 +32,74 @@ import java.util.UUID
 
 /** 전송·보관·ACK를 실제 codec으로 왕복시킨다. 센서나 Data Layer 라디오만 대역으로 바꾼다. */
 class WatchPrepTransferTest {
+    @Test fun `요청에 붙은 여정과 준비 완료 여정이 다르면 보완하지 않고 거절한다`() {
+        val snapshot =
+            envelope.snapshot.copy(
+                journeyId = envelope.snapshot.ladderId,
+                journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.HOLD,
+                stageRuleVersion = "stage-2.0.0",
+            )
+        val wrong =
+            envelope.copy(
+                snapshot = snapshot,
+                request = envelope.request.copy(start = envelope.request.start.copy(startSnapshot = envelope.snapshot)),
+            )
+        assertTrue(wrong.validate() is DomainResult.Failure)
+        assertTrue(snapshot.copy(journeyKind = null).validate() is DomainResult.Failure)
+    }
+
+    @Test fun `여정과 규칙 버전 및 늘리기 줄이기 목표가 준비값 왕복에서 보존된다`() {
+        val journey = com.learnrun.core.domain.model.stage.JourneyKind.EXTEND
+        for ((kind, goal) in listOf(
+            journey to
+                com.learnrun.core.domain.model.Goal(
+                    com.learnrun.core.domain.model.Axis.DURATION,
+                    durationMs = 1_800_000,
+                    distanceMeters = 3970.0,
+                ),
+            com.learnrun.core.domain.model.stage.JourneyKind.REDUCE to
+                com.learnrun.core.domain.model.Goal(
+                    com.learnrun.core.domain.model.Axis.DISTANCE,
+                    distanceMeters = 5000.0,
+                    targetTimeMs = 1_800_000,
+                ),
+        )) {
+            val snapshot =
+                envelope.snapshot.copy(
+                    axis = goal.axis,
+                    journeyId = envelope.snapshot.ladderId,
+                    journeyKind = kind,
+                    stageRuleVersion = "stage-2.0.0",
+                    preparedGoalSnapshot =
+                        envelope.request.start.goalSnapshot!!
+                            .copy(goal = goal),
+                )
+            val full =
+                envelope.copy(
+                    snapshot = snapshot,
+                    request =
+                        envelope.request.copy(
+                            start =
+                                envelope.request.start.copy(
+                                    goalSnapshot = snapshot.preparedGoalSnapshot,
+                                    startSnapshot = snapshot,
+                                ),
+                        ),
+                )
+            assertEquals(full, roundTrip(full))
+        }
+    }
+
+    @Test fun `여정 필드가 없는 이전 준비값은 null이고 잘못된 여정 종류는 거절한다`() {
+        val bytes = requireNotNull(WatchMessageCodec.encode(envelope)).decodeToString()
+        val legacy = bytes.replace(Regex(",?\"(?:journeyId|journeyKind|stageRuleVersion)\":(?:null|\"[^\"]*\")"), "")
+        val decoded = WatchMessageCodec.decode(legacy.toByteArray()) as WatchPrepEnvelope
+        assertNull(decoded.snapshot.journeyId)
+        assertNull(decoded.snapshot.journeyKind)
+        val invalid = bytes.replace("\"axis\":", "\"journeyKind\":\"UNKNOWN\",\"axis\":")
+        assertNull(WatchMessageCodec.decode(invalid.toByteArray()))
+    }
+
     private val prep = WatchScenarios.watchPrep()
     private val clock = FixedClock(WatchScenarios.STARTED_AT, ZoneId.of("Asia/Seoul"))
     private val envelope = WatchPrepEnvelope(prep.request, prep.snapshot, clock.now())

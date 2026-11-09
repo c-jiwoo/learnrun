@@ -10,7 +10,6 @@ import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.prerun.model.PreRunScreenMode
 import com.learnrun.core.domain.prerun.model.PreRunState
-import com.learnrun.core.domain.stage.model.PendingReplacement
 import com.learnrun.core.fixtures.SampleRunGenerator
 import com.learnrun.core.fixtures.SampleScenario
 import com.learnrun.core.fixtures.fake.FixedClock
@@ -40,20 +39,17 @@ class TodayRunCardTest {
         )
     private val target = requireNotNull(plan.maintenance)
 
-    private fun show(
-        goal: Goal,
-        replacement: PendingReplacement? = null,
-    ) {
+    private fun show(goal: Goal) {
         composeRule.setContent {
             LearnRunTheme(darkTheme = false) {
                 val state =
                     PreRunState(
                         PreRunScreenMode.STAGE,
-                        todayPlan = plan.copy(pendingReplacement = replacement),
+                        todayPlan = plan,
                         resolvedTarget = target.copy(axis = goal.axis, goal = goal),
                         weekOrdinal = 1,
                     )
-                // 헤더는 단계만, 목표·회차·페이스와 예약 교체 안내는 카드가 보여 준다.
+                // 헤더는 단계만, 목표·회차·페이스는 카드가 보여 준다.
                 Column {
                     PreRunHeader(state, onBack = {})
                     TodayRunCard(state) {}
@@ -63,14 +59,15 @@ class TodayRunCardTest {
     }
 
     @Test
-    fun `헤더 제목은 단계만 보이고 카드에 이번 주 회차가 보인다`() {
+    fun `헤더 제목은 단계만 보이고 카드 제목은 스테이지 정보이며 회차 줄은 없다`() {
         show(Goal(Axis.DISTANCE, distanceMeters = 1500.0))
         composeRule.onNodeWithText("스테이지 ${target.selectedStageNumber}").assertIsDisplayed()
         composeRule.onNodeWithText("스테이지 ${target.selectedStageNumber} · ", substring = true).assertDoesNotExist()
-        composeRule.onNodeWithText("이번 주 1번째 러닝").assertIsDisplayed()
+        composeRule.onNodeWithText("스테이지 정보").assertIsDisplayed()
+        composeRule.onNodeWithText("이번 주 1번째 러닝").assertDoesNotExist()
     }
 
-    // 목표·목표 페이스는 단계 선택(004 RunSelectionPanel)이 보여 준다. 여기서는 예약 교체 미리보기에 쓰는 목표 문구만 확인한다.
+    // 목표·목표 페이스는 단계 선택(004 RunSelectionPanel)이 보여 준다. 여기서는 목표 문구만 확인한다.
     @Test
     fun `거리 목표는 소수 킬로미터를 잘라내지 않는다`() {
         assertEquals("1.5km 달리기", goalText(Goal(Axis.DISTANCE, distanceMeters = 1500.0), TimeFormatter()))
@@ -82,14 +79,5 @@ class TodayRunCardTest {
             "5km · 목표 25:00",
             goalText(Goal(Axis.RECORD, distanceMeters = 5000.0, targetTimeMs = 1_500_000L), TimeFormatter()),
         )
-    }
-
-    @Test
-    fun `예약 교체의 단계 목표 페이스를 현재 목표와 구분해서 미리 보여준다`() {
-        val replacement = PendingReplacement(3, Goal(Axis.DURATION, durationMs = 900_000L), target.paceRange)
-        show(target.goal, replacement)
-        composeRule.onNodeWithText("다음 러닝부터 스테이지 3 목표로 바뀌어요").assertIsDisplayed()
-        composeRule.onNodeWithText("새 목표 15:00 이어 달리기").assertIsDisplayed()
-        composeRule.onNodeWithText("새 목표 페이스", substring = true).assertIsDisplayed()
     }
 }

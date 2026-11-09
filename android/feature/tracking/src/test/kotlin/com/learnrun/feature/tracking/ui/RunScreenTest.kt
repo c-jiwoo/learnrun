@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import com.learnrun.core.domain.assessment.AssessmentRules
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.CadenceSource
@@ -33,6 +34,7 @@ import com.learnrun.core.fixtures.tracking.TrackingStarts
 import com.learnrun.feature.tracking.engine.RunSessionControllerImpl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -68,6 +70,8 @@ class RunScreenTest {
             cadenceSource = CadenceSource.PHONE,
             heartRateBpm = null,
             remaining = Remaining.Time(24 * 60_000L - 1_000),
+            // 엔진은 시간 축 기록 유지에 연속 목표를 늘 싣는다.
+            continuousGoalMs = 24 * 60_000L,
             goalCompleted = false,
             currentSplitIndex = 1,
             firstKilometer = false,
@@ -274,8 +278,36 @@ class RunScreenTest {
         )
 
         compose.onNodeWithTag(RunScreenTags.GOAL_CARD).assertIsDisplayed()
+        compose.onNodeWithText("6분을 한 번에 이어 달렸어요. 끝낼 때까지 기록은 계속 남아요.").assertExists()
         compose.onNodeWithText("06:00").assertExists()
+        compose.onNodeWithText("연속 달성").assertExists()
         compose.onNodeWithText("22:00").assertDoesNotExist()
+    }
+
+    // S15P31E104-488: 거리를 채우는 달리기는 연속 목표가 없다. 화면 뼈대용 22분 연속 달성을 보이면 안 된다.
+    @Test
+    fun `거리 축 목표 도달 카드는 목표 거리와 이동 시간을 보이고 연속 시간을 말하지 않는다`() {
+        show(
+            RunUiState(
+                running.copy(
+                    remaining = Remaining.Distance(0.0),
+                    goalCompleted = true,
+                    goalDistanceMeters = 500.0,
+                    distanceMeters = 540.0,
+                    elapsedMs = 196_000,
+                    movingMs = 190_000,
+                ),
+            ),
+        )
+
+        compose.onNodeWithTag(RunScreenTags.GOAL_CARD).assertIsDisplayed()
+        compose.onNodeWithText("목표 0.50 km를 채웠어요. 끝낼 때까지 기록은 계속 남아요.").assertExists()
+        compose.onNodeWithText("이동 시간").assertExists()
+        compose.onNodeWithText("03:10").assertExists()
+        compose.onNodeWithText("더 달려도 통과 판정은 0.50 km 지점까지만 해요.").assertExists()
+        compose.onNodeWithText("연속 달성").assertDoesNotExist()
+        compose.onNodeWithText("22:00").assertDoesNotExist()
+        compose.onNodeWithText("22분", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -289,7 +321,7 @@ class RunScreenTest {
                 currentContinuousMs = 0,
                 maxContinuousMs = 6 * 60_000L,
             )
-        val streak = streakOf(broken, runExtrasOf(broken, RunDemo.extras))!!
+        val streak = streakOf(broken, RunDemo.extras)!!
         assertEquals(6 * 60_000L, streak.currentMs)
         assertEquals(6 * 60_000L, streak.bestMs)
 
@@ -314,13 +346,57 @@ class RunScreenTest {
                 currentContinuousMs = 17_000,
                 maxContinuousMs = 90_000,
             )
-        val streak = streakOf(snapshot, runExtrasOf(snapshot, RunDemo.extras))!!
+        val streak = streakOf(snapshot, RunDemo.extras)!!
 
         assertEquals(6 * 60_000L, streak.goalMs)
         assertEquals(17_000L, streak.currentMs)
         assertEquals(90_000L, streak.bestMs)
-        // 엔진 값이 없으면(화면 뼈대) 지금처럼 테스트용 값을 쓴다.
-        assertEquals(RunDemo.extras, runExtrasOf(running, RunDemo.extras))
+        // 엔진이 연속 목표를 주지 않으면 화면 뼈대용 값으로 채우지 않고 연속 조건이 없는 달리기로 본다(S15P31E104-488).
+        assertNull(streakOf(running.copy(continuousGoalMs = null), RunDemo.extras))
+    }
+
+    @Test
+    fun `시간 축인데 연속 목표가 없는 목표 도달 카드는 22분을 보이지 않는다`() {
+        show(
+            RunUiState(
+                running.copy(
+                    remaining = Remaining.Time(0),
+                    goalCompleted = true,
+                    continuousGoalMs = null,
+                    elapsedMs = 196_000,
+                    movingMs = 190_000,
+                ),
+            ),
+        )
+
+        compose.onNodeWithTag(RunScreenTags.GOAL_CARD).assertIsDisplayed()
+        compose.onNodeWithText("22:00").assertDoesNotExist()
+        compose.onNodeWithText("22분", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("연속 달성").assertDoesNotExist()
+    }
+
+    @Test
+    fun `연속 목표도 목표 거리도 없는 목표 도달 카드는 숫자 없는 문구와 이동 시간을 보인다`() {
+        show(
+            RunUiState(
+                running.copy(
+                    remaining = Remaining.Distance(0.0),
+                    goalCompleted = true,
+                    continuousGoalMs = null,
+                    goalDistanceMeters = null,
+                    elapsedMs = 196_000,
+                    movingMs = 190_000,
+                ),
+            ),
+        )
+
+        compose.onNodeWithTag(RunScreenTags.GOAL_CARD).assertIsDisplayed()
+        compose.onNodeWithText("끝낼 때까지 기록은 계속 남아요.").assertExists()
+        compose.onNodeWithText("이동 시간").assertExists()
+        compose.onNodeWithText("03:10").assertExists()
+        compose.onNodeWithText("목표를 채운 뒤에 달린 구간은 통과 판정에 넣지 않아요.").assertExists()
+        compose.onNodeWithText("연속 달성").assertDoesNotExist()
+        compose.onNodeWithText("km를 채웠어요", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -430,6 +506,78 @@ class RunScreenTest {
     private val timeAxis = running.copy(remaining = Remaining.Time(10 * 60_000L), continuousGoalMs = 18 * 60_000L)
 
     @Test
+    fun `늘리기 유지 종료 안내는 시간 조건만 말한다`() {
+        showEndConfirm(
+            timeAxis.copy(
+                journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.EXTEND,
+                goalDistanceMeters = 3970.0,
+            ),
+        )
+        compose.onNodeWithText("18분을 한 번에 채워야 완료돼요.", substring = true).assertExists()
+        compose.onNodeWithText("승급", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `늘리기는 남은 시간과 남은 거리를 함께 보여 준다`() {
+        show(
+            RunUiState(
+                timeAxis.copy(
+                    journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.EXTEND,
+                    goalDistanceMeters = 3970.0,
+                    remainingDistanceMeters = 2736.0,
+                ),
+            ),
+        )
+        compose.onNodeWithTag(RunScreenTags.REMAINING).assertExists()
+        compose.onNodeWithTag("run_remaining_distance").assertExists()
+        compose.onNodeWithText("남은 거리").assertExists()
+    }
+
+    @Test
+    fun `늘리기 도전 종료 확인에는 고정 시간과 목표 거리를 함께 안내한다`() {
+        showEndConfirm(
+            timeAxis.copy(
+                kind = RunKind.CHALLENGE,
+                journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.EXTEND,
+                goalDistanceMeters = 3970.0,
+            ),
+        )
+        compose.onNodeWithText("18분을 한 번에 채우고 그 안에 3.97km를 달려야 승급해요.", substring = true).assertExists()
+        compose.onNodeWithText("지금까지 1.23km · 목표 3.97km").assertExists()
+    }
+
+    @Test
+    fun `거리 버티기 종료 확인은 최고 연속 거리와 목표를 보여 준다`() {
+        showEndConfirm(
+            running.copy(
+                journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.HOLD,
+                remaining = Remaining.Distance(2000.0),
+                continuousGoalMs = null,
+                goalDistanceMeters = 3000.0,
+                maxContinuousDistanceMeters = 1500.0,
+            ),
+        )
+        compose.onNodeWithText("3.00km를 한 번에 이어 달려야 완료돼요.", substring = true).assertExists()
+        compose.onNodeWithText("최고 연속 1.50km · 목표 3.00km").assertExists()
+        compose.onNodeWithText("승급", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `줄이기 여정 종료 확인에는 최고 연속 거리가 없다`() {
+        showEndConfirm(
+            running.copy(
+                kind = RunKind.CHALLENGE,
+                journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.REDUCE,
+                remaining = Remaining.Distance(2000.0),
+                continuousGoalMs = null,
+                goalDistanceMeters = 3000.0,
+            ),
+        )
+        compose.onNodeWithText("이번 기록 도전으로는 승급하지 않아요.", substring = true).assertExists()
+        compose.onNodeWithText("최고 연속", substring = true).assertDoesNotExist()
+    }
+
+    @Test
     fun `기록 유지 종료 확인은 미완료와 기록 유지 연속 조건을 말하고 승급 문구를 쓰지 않는다`() {
         showEndConfirm(timeAxis.copy(kind = RunKind.MAINTENANCE))
 
@@ -472,7 +620,12 @@ class RunScreenTest {
     @Test
     fun `측정 종료 확인은 여기까지 잰 값과 무효 기준만 말하고 승급·XP·최고 연속은 보여 주지 않는다`() {
         showEndConfirm(timeAxis.copy(kind = RunKind.ASSESSMENT))
-        compose.onNodeWithText("지금 끝내면 여기까지 잰 값으로 측정이 끝나요. 이동 시간 3분, 거리 300m를 못 채우면 무효라 다시 재야 해요.").assertExists()
+        val minimumMinutes = AssessmentRules.MIN_MOVING_MS / 60_000
+        val minimumMeters = AssessmentRules.MIN_DISTANCE_METERS.toInt()
+        compose
+            .onNodeWithText(
+                "지금 끝내면 여기까지 잰 값으로 측정이 끝나요. 이동 시간 ${minimumMinutes}분, 거리 ${minimumMeters}m를 못 채우면 무효라 다시 재야 해요.",
+            ).assertExists()
         compose.onNodeWithText("확인하는 동안에도 기록은 이어져요.").assertExists()
         compose.onNodeWithText("승급", substring = true).assertDoesNotExist()
         compose.onNodeWithText("XP", substring = true).assertDoesNotExist()

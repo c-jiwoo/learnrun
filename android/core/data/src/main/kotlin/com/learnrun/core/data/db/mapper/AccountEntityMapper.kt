@@ -58,6 +58,7 @@ fun UserProfile.toEntity(
         friendSharePromptedAt = friendSharePromptedAt,
         heightCm = heightCm,
         sex = sex,
+        weeklyReportNotificationReceive = weeklyReportNotificationReceive,
         revision = revision,
         updatedAt = updatedAt,
     )
@@ -83,6 +84,7 @@ fun UserProfileEntity.toDomain(): UserProfile =
         friendSharePromptedAt = friendSharePromptedAt,
         heightCm = heightCm,
         sex = sex,
+        weeklyReportNotificationReceive = weeklyReportNotificationReceive,
     )
 
 fun GoalChangeReservation.toEntity(): GoalChangeReservationEntity =
@@ -167,6 +169,8 @@ fun StageState.toEntity(): StageStateEntity =
         assessmentId = assessmentId.toString(),
         weeklyCompletedRuns = weeklyCompletedRuns,
         belongingWeek = belongingWeek,
+        journeyId = journeyId?.toString(),
+        journeyKind = journeyKind,
     )
 
 fun StageStateEntity.toDomain(): StageState =
@@ -184,6 +188,8 @@ fun StageStateEntity.toDomain(): StageState =
         assessmentId = assessmentId.toId(),
         weeklyCompletedRuns = weeklyCompletedRuns,
         belongingWeek = belongingWeek,
+        journeyId = journeyId?.toId(),
+        journeyKind = journeyKind,
     )
 
 fun MeasurementResult.toEntity(): MeasurementResultEntity =
@@ -204,6 +210,7 @@ fun MeasurementResult.toEntity(): MeasurementResultEntity =
         axis = axis,
         goal = goal?.toColumns(),
         estimatedTargetTimeMs = estimatedTargetTimeMs,
+        stageRuleVersion = stageRuleVersion,
     )
 
 fun MeasurementResultEntity.toDomain(): MeasurementResult =
@@ -224,6 +231,7 @@ fun MeasurementResultEntity.toDomain(): MeasurementResult =
         axis = axis,
         goal = goal?.toDomain(),
         estimatedTargetTimeMs = estimatedTargetTimeMs,
+        stageRuleVersion = stageRuleVersion,
     )
 
 fun LadderReservation.toEntity(): LadderReservationEntity =
@@ -245,6 +253,8 @@ fun LadderReservation.toEntity(): LadderReservationEntity =
         startStageNumber = startStageNumber,
         appliedAt = appliedAt,
         appliedWeek = appliedWeek,
+        appliedJourneyId = appliedJourneyId?.toString(),
+        journeyKind = journeyKind,
     )
 
 fun LadderReservationEntity.toDomain(): LadderReservation =
@@ -266,6 +276,8 @@ fun LadderReservationEntity.toDomain(): LadderReservation =
         startStageNumber = startStageNumber,
         appliedAt = appliedAt,
         appliedWeek = appliedWeek,
+        appliedJourneyId = appliedJourneyId?.toId(),
+        journeyKind = journeyKind,
     )
 
 fun LadderReplacementHistory.toEntity(): LadderReplacementHistoryEntity =
@@ -285,6 +297,10 @@ fun LadderReplacementHistory.toEntity(): LadderReplacementHistoryEntity =
         newAxis = newAxis,
         newGoal = newGoal.toColumns(),
         profileChangeId = profileChangeId?.toString(),
+        previousJourneyId = previousJourneyId?.toString(),
+        newJourneyId = newJourneyId?.toString(),
+        newJourneyKind = newJourneyKind,
+        referenceMeasurementId = referenceMeasurementId?.toString(),
     )
 
 fun LadderReplacementHistoryEntity.toDomain(): LadderReplacementHistory =
@@ -304,4 +320,8 @@ fun LadderReplacementHistoryEntity.toDomain(): LadderReplacementHistory =
         newAxis = newAxis,
         newGoal = newGoal.toDomain(),
         profileChangeId = profileChangeId?.toId(),
+        previousJourneyId = previousJourneyId?.toId(),
+        newJourneyId = newJourneyId?.toId(),
+        newJourneyKind = newJourneyKind,
+        referenceMeasurementId = referenceMeasurementId?.toId(),
     )

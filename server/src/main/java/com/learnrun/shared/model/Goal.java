@@ -10,8 +10,8 @@ import lombok.With;
 import org.springframework.lang.Nullable;
 
 /**
- * 축에 맞는 값만 채운다(data-model 공통 타입 Goal, 1.1.0). schema가 additionalProperties=false이고 하위 값이 null을 허용하지
- * 않아 null 필드는 직렬화하지 않는다.
+ * 축에 맞는 값만 채운다(data-model 공통 타입 Goal, 1.1.0·1.6.0). schema가 additionalProperties=false이고 하위 값이
+ * null을 허용하지 않아 null 필드는 직렬화하지 않는다.
  */
 @With
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -43,8 +43,9 @@ public record Goal(
     }
     Set<String> allowed =
         switch (axis) {
-          case DURATION -> Set.of("durationMs");
-          case DISTANCE -> Set.of("distanceMeters");
+          // 1.6.0: 시간 고정은 그 시간 안 목표 거리, 거리 고정은 목표 기록을 선택으로 더 둘 수 있다.
+          case DURATION -> Set.of("durationMs", "distanceMeters");
+          case DISTANCE -> Set.of("distanceMeters", "targetTimeMs");
           case RECORD -> Set.of("distanceMeters", "targetTimeMs");
           case WEIGHT -> Set.of("targetWeightKg", "periodWeeks");
         };

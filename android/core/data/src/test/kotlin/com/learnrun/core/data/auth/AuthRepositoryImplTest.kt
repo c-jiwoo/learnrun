@@ -7,6 +7,7 @@ import com.learnrun.core.data.db.LearnRunDatabase
 import com.learnrun.core.data.db.RunFixtures
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.db.entity.SyncCursorEntity
+import com.learnrun.core.data.db.mapper.toDomain
 import com.learnrun.core.data.network.FoundationApi
 import com.learnrun.core.data.network.NetworkJson
 import com.learnrun.core.data.network.dto.AuthChallengeDto
@@ -49,6 +50,7 @@ import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.data.sync.SessionRefresher
 import com.learnrun.core.data.sync.SyncCoordinatorImpl
 import com.learnrun.core.data.sync.SyncScheduler
+import com.learnrun.core.data.sync.journeyFixture
 import com.learnrun.core.data.watch.PendingHeartRateBackfillStore
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
@@ -609,6 +611,26 @@ class AuthRepositoryImplTest {
         }
 
     @Test
+    fun `초기 복원은 기반 상태의 journeys를 stage와 함께 Room에 받는다`() =
+        runTest {
+            val (journey, stage) = journeyFixture(USER_A)
+            api.foundation = FoundationStateDto(2, RunFixtures.START, stage.toDto(), journeys = listOf(journey.toDto()))
+
+            signIn()
+
+            val db = databases.require()
+            assertEquals(listOf(journey), db.journeyDao().listJourneys(USER_A.toString()).map { it.toDomain() })
+            assertEquals(
+                journey.id,
+                db
+                    .stageDao()
+                    .getStage(USER_A.toString())
+                    ?.toDomain()
+                    ?.journeyId,
+            )
+        }
+
+    @Test
     fun `초기 복원으로 처음 저장한 완료 run마다 RunCompleted(SYNC_RESTORE)를 한 번 낸다`() =
         runTest {
             api.runsByUser[USER_A.value] = listOf(completedRun(1), inProgressRun(2), completedRun(3))
@@ -886,6 +908,9 @@ class AuthRepositoryImplTest {
         // 서버는 초기화를 커밋했지만 응답이 오지 않는 상황.
         var loseResetResponse = false
 
+        // GET /me/foundation 응답. 기본은 빈 기반 상태다.
+        var foundation = FoundationStateDto(2, RunFixtures.START, null)
+
         private fun <T> call(
             name: String,
             block: () -> Response<T>,
@@ -1007,8 +1032,7 @@ class AuthRepositoryImplTest {
             }
         }
 
-        override suspend fun getFoundation(): Response<FoundationStateDto> =
-            call("getFoundation") { Response.success(FoundationStateDto(2, RunFixtures.START, null)) }
+        override suspend fun getFoundation(): Response<FoundationStateDto> = call("getFoundation") { Response.success(foundation) }
 
         override suspend fun syncFoundation(body: FoundationMutationDto): Response<FoundationStateDto> = unsupported()
 

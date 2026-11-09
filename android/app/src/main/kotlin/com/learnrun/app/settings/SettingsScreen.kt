@@ -84,6 +84,7 @@ enum class SettingsItem(
     WEEKLY_FREQUENCY(SettingsGroup.GOAL_RUNNING, R.string.settings_item_weekly_frequency, "weekly-frequency"), // 002
     VOICE_GUIDE(SettingsGroup.GOAL_RUNNING, R.string.settings_item_voice_guide, "voice-guide", toggle = true), // 006
     NOTIFICATION(SettingsGroup.NOTIFICATION, R.string.settings_item_run_reminder, "notification"), // 012
+    WEEKLY_REPORT(SettingsGroup.NOTIFICATION, R.string.settings_item_weekly_report, "weekly-report", toggle = true), // 018
     WATCH(SettingsGroup.CONNECTION, R.string.settings_item_watch, "watch"), // 013
     PERMISSION(SettingsGroup.PERMISSION_RELIABILITY, R.string.settings_item_permission, "permission"), // FR-009·FR-012
     BATTERY(SettingsGroup.PERMISSION_RELIABILITY, R.string.settings_item_battery, "battery"), // FR-011
@@ -115,14 +116,23 @@ fun SettingsScreen(
     voiceGuideOn: Boolean? = null,
     onVoiceGuideChange: (Boolean) -> Unit = {},
     appVersion: String = BuildConfig.VERSION_NAME,
+    // 018 "주간 리포트 알림"을 프로필에 저장한다. 없으면 화면 안 상태로만 바뀐다.
+    onWeeklyReportChange: ((Boolean) -> Unit)? = null,
 ) {
     val values = summary
     val spacing = LearnRunTheme.spacing
     var localVoice by rememberSaveable { mutableStateOf(true) }
+    var localWeeklyReport by rememberSaveable { mutableStateOf(true) }
     val toggles =
         mapOf(
             SettingsItem.VOICE_GUIDE to
                 ((voiceGuideOn ?: localVoice) to { on: Boolean -> if (voiceGuideOn == null) localVoice = on else onVoiceGuideChange(on) }),
+            SettingsItem.WEEKLY_REPORT to
+                (
+                    (values.weeklyReportOn ?: localWeeklyReport) to { on: Boolean ->
+                        if (onWeeklyReportChange != null) onWeeklyReportChange(on) else localWeeklyReport = on
+                    }
+                ),
         )
     val items = visibleSettingsItems().groupBy { it.group }
     // 항목 수가 적어 LazyColumn 대신 모두 그린다.
@@ -302,6 +312,14 @@ private fun SettingsItem.description(values: SettingsSummary): String? =
                 } else {
                     stringResource(R.string.settings_desc_run_reminder_off)
                 }
+            }
+        }
+
+        SettingsItem.WEEKLY_REPORT -> {
+            if (values.weeklyReportBlocked == true) {
+                stringResource(R.string.settings_desc_weekly_report_blocked)
+            } else {
+                stringResource(R.string.settings_desc_weekly_report)
             }
         }
 

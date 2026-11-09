@@ -5,29 +5,40 @@ import androidx.lifecycle.viewModelScope
 import com.learnrun.core.domain.weeklyreport.WeeklyReport
 import com.learnrun.core.domain.weeklyreport.WeeklyReportListItem
 import com.learnrun.core.domain.weeklyreport.WeeklyReportRepository
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
-/** 목록 화면 상태. [items]가 null이면 아직 Room을 읽는 중이다. */
+/**
+ * 목록 화면 상태. [items]가 null이면 아직 Room을 읽는 중이다.
+ *
+ * @property consentOff AI 피드백 동의가 꺼졌거나 재동의가 필요하다. 목록 위에 동의 안내를 보인다(018 US5)
+ */
 data class WeeklyReportListState(
     val items: List<WeeklyReportListItem>? = null,
+    val consentOff: Boolean = false,
 )
 
-/** 018 주간 리포트 목록(FR-028). 들어올 때 서버 변경분을 한 번 받는다. 화면은 Room 값만 그린다. */
+/**
+ * 018 주간 리포트 목록(FR-028). 들어올 때 서버 변경분을 한 번 받는다. 화면은 Room 값만 그린다.
+ *
+ * @param aiFeedbackConsentOn 기기에 저장된 AI 피드백 동의가 지금 유효한지(010 동의 상태). 꺼지면 목록 위에 안내를 보이고 이전 리포트는 그대로 둔다
+ */
 class WeeklyReportListViewModel(
     private val reports: WeeklyReportRepository,
+    aiFeedbackConsentOn: Flow<Boolean> = flowOf(true),
 ) : ViewModel() {
     val state: StateFlow<WeeklyReportListState> =
-        reports
-            .observeList()
-            .map { WeeklyReportListState(it) }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), WeeklyReportListState())
+        combine(reports.observeList(), aiFeedbackConsentOn) { items, consentOn ->
+            WeeklyReportListState(items, consentOff = !consentOn)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), WeeklyReportListState())
 
     init {
         viewModelScope.launch { reports.syncChanges() }

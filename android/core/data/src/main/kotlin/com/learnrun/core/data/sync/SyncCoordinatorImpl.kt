@@ -128,6 +128,8 @@ class SyncBackoff(
  *   네트워크 오류(OFFLINE) 행뿐이다. 연결 복구는 [ConnectivitySyncTrigger]가 새 연결이 검증될 때 한 번만 보내므로
  *   연결된 채 Timeout이 반복되면 backoff를 그대로 지킨다(SC-006).
  * - payload를 못 읽는 행은 그 행만 REJECTED로 격리하고 다음 행을 보낸다.
+ * - stageSync가 있으면 기반 상태 행과 그 선행 run 행이 끝날 때까지 뒤 순서를 기다린다. 거절이 확정된(REJECTED) 행은 다시 보내지
+ *   않으므로 기다리지 않는다. 1.6.0 전 outbox 변경(RECORD 축·EASIER·KEEP)이 422로 거절돼도 다음 행을 보낸다(T238).
  * - 등록한 종류가 [RegisteredMutation.deferredErrorCodes]로 정한 "선행 데이터 없음" 응답은 그 행만 PENDING·행 nextAttemptAt으로
  *   늦추고(DEFERRED) 다른 행은 계속 보낸다. RETRY가 아니라 계정 전체 backoff를 만들지 않는다. 정한 횟수를 넘으면 행을 지운다.
  *   [RegisteredMutation.isObsolete]가 true인 행은 보내지 않고 지운다.
@@ -293,7 +295,8 @@ class SyncCoordinatorImpl(
                         ?: return sent.also { result.awaitPrerequisite() }
                 }
                 if (!current.isSendable()) {
-                    if (stageSync != null && current.kind == OutboxKind.FOUNDATION) {
+                    // 거절이 확정된 행은 다시 보내지 않으므로 기다리지 않고 다음 상태 전이로 넘어간다(T238).
+                    if (stageSync != null && current.kind == OutboxKind.FOUNDATION && !current.isFinallyRejected()) {
                         return sent.also { result.awaitPrerequisite() }
                     }
                     continue
@@ -346,7 +349,7 @@ class SyncCoordinatorImpl(
                     val remaining = db.outboxDao().get(current.mutationId)
                     // 새 요청도 원본 델타 자리에 보낸 뒤 다음 상태 전이로 넘어간다.
                     if (remaining?.section == StageSyncHandler.CANONICAL_SOURCE) return sent
-                    if (remaining != null) {
+                    if (remaining != null && !remaining.isFinallyRejected()) {
                         result.awaitPrerequisite()
                         return sent
                     }
@@ -387,7 +390,23 @@ class SyncCoordinatorImpl(
         for (section in listOf(OutboxSections.START, OutboxSections.TRACKING, OutboxSections.REPORT, OutboxSections.JUDGEMENT)) {
             sendRuns(db, result) { it.entityId in ids && it.section == section }
             if (result.stopped || !opened(db, userId)) return false
-            if (db.outboxDao().listHeaders().any { it.kind == OutboxKind.RUN && it.entityId in ids && it.section == section }) return false
+            // 거절이 확정된 run 행은 기다려도 오지 않는다. 뒤 행을 보내고 서버 판단에 맡긴다(T238).
+            // start가 거절된 run은 서버에 없어서 tracking·report도 409로 남는다. 이 행들도 다시 오지 않으므로 기다리지 않는다.
+            val headers = db.outboxDao().listHeaders()
+            val rejectedStarts =
+                headers
+                    .filter { it.kind == OutboxKind.RUN && it.section == OutboxSections.START && it.isFinallyRejected() }
+                    .map { it.entityId }
+                    .toSet()
+            val waiting =
+                headers.any {
+                    it.kind == OutboxKind.RUN &&
+                        it.entityId in ids &&
+                        it.section == section &&
+                        !it.isFinallyRejected() &&
+                        it.entityId !in rejectedStarts
+                }
+            if (waiting) return false
         }
         return true
     }
@@ -783,6 +802,7 @@ class SyncCoordinatorImpl(
         // 남은 변경이 없으면 서버가 반영한 상태를 그대로 받는다. stage=null은 유지다.
         val snapshot = body.toDomain(userId).getOrNull() ?: return
         val stage = db.stageDao()
+        db.journeyDao().upsertJourneys(snapshot.journeys.map { it.toEntity() })
         snapshot.stage?.let { stage.upsertStage(it.toEntity()) }
         db.goalChangeReservationDao().upsertAll(snapshot.goalChanges.map { it.toEntity() })
         stage.upsertMeasurements(snapshot.measurements.map { it.toEntity() })
@@ -1154,6 +1174,9 @@ class SyncCoordinatorImpl(
     // backoff(nextAttemptAt)는 행마다 보지 않고 sendRound 앞에서 전송 전체를 멈춘다.
     private fun OutboxRow.isSendable(): Boolean = state == SyncState.PENDING || state == SyncState.RETRY
 
+    /** 4xx(422 등)·로컬 격리로 거절이 확정된 행. 409 CONFLICT와 달리 병합이나 재시도로 다시 보내지 않는다. */
+    private fun OutboxRow.isFinallyRejected(): Boolean = state == SyncState.CONFLICT && lastError?.startsWith(REJECTED_PREFIX) == true
+
     private enum class FailureKind {
         RETRY,
         AUTH,
@@ -1288,6 +1311,7 @@ class SyncCoordinatorImpl(
         private const val OFFLINE_ERROR = "RETRY:$OFFLINE_CODE"
         private val SKIPS_OFFLINE_BACKOFF = setOf(SyncReason.MANUAL, SyncReason.CONNECTIVITY_RESTORED)
         private const val BLOCKED_PREFIX = "BLOCKED:"
+        private const val REJECTED_PREFIX = "REJECTED:"
         private const val DEFERRED_PREFIX = "DEFERRED:"
         private const val LOCAL_ERROR = "LOCAL_APPLY_FAILED"
         private const val LOCAL_INVALID_ROW = "LOCAL_INVALID_ROW"

@@ -3,6 +3,7 @@ package com.learnrun.core.domain.tracking
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.fixtures.tracking.TrackingStarts
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -12,6 +13,52 @@ import org.junit.jupiter.api.Test
 
 // T026: 최대 연속 이동 시간(FR-038)과 축별 완료(FR-039).
 class ContinuousAndCompletionTest {
+    @Test
+    fun `거리 버티기의 tracker와 완료 판정은 같은 fallback 목표를 쓴다`() {
+        val snapshot = TrackingStarts.distance5Km().goalSnapshot!!.copy(goal = Goal(Axis.DISTANCE))
+        val tracker = ContinuousMovingTracker.forRun(RunKind.MAINTENANCE, snapshot, JourneyKind.HOLD, targetDistanceMeters = 80.0)
+        assertTrue(tracker.distanceEnabled)
+        assertFalse(tracker.addDistance(40.0))
+        tracker.breakSegment()
+        assertFalse(tracker.addDistance(40.0))
+        assertEquals(
+            false,
+            CompletionEvaluator.evaluate(
+                RunKind.MAINTENANCE,
+                snapshot,
+                80.0,
+                null,
+                80.0,
+                JourneyKind.HOLD,
+                tracker.maxContinuousDistanceMeters,
+            ),
+        )
+        assertTrue(tracker.addDistance(40.0))
+        assertEquals(
+            true,
+            CompletionEvaluator.evaluate(
+                RunKind.MAINTENANCE,
+                snapshot,
+                80.0,
+                null,
+                120.0,
+                JourneyKind.HOLD,
+                tracker.maxContinuousDistanceMeters,
+            ),
+        )
+        val noTarget = ContinuousMovingTracker.forRun(RunKind.MAINTENANCE, snapshot, JourneyKind.HOLD)
+        assertFalse(noTarget.distanceEnabled)
+        assertNull(CompletionEvaluator.evaluate(RunKind.MAINTENANCE, snapshot, null, null, 120.0, JourneyKind.HOLD))
+    }
+
+    @Test
+    fun `거리 버티기는 시작 조건의 fallback보다 러닝 목표 거리를 먼저 쓴다`() {
+        val snapshot = TrackingStarts.distance5Km().goalSnapshot!!.copy(goal = Goal(Axis.DISTANCE, distanceMeters = 100.0))
+        val tracker = ContinuousMovingTracker.forRun(RunKind.MAINTENANCE, snapshot, JourneyKind.HOLD, targetDistanceMeters = 80.0)
+        assertFalse(tracker.addDistance(90.0))
+        assertEquals(10.0, tracker.remainingDistanceMeters())
+    }
+
     private val minute = 60_000L
     private val twentyMinutes = TrackingStarts.maintenance25Min().goalSnapshot!!.copy(goal = Goal(Axis.DURATION, durationMs = 20 * minute))
 
@@ -140,5 +187,105 @@ class ContinuousAndCompletionTest {
         assertTrue(tracker.currentMs == 15 * minute)
         tracker.onAppGap(gapMs = 35_000, assessment = true, limitMs = 20_000)
         assertFalse(tracker.currentMs > 0)
+    }
+
+    @Test
+    fun `늘리기는 거리와 무관하게 연속 시간을 채우면 완료다`() {
+        val goal = twentyMinutes.copy(goal = Goal(Axis.DURATION, durationMs = 20 * minute, distanceMeters = 5000.0))
+        val t = ContinuousMovingTracker.forRun(RunKind.CHALLENGE, goal, com.learnrun.core.domain.model.stage.JourneyKind.EXTEND)
+        t.add(20 * minute)
+        assertEquals(
+            true,
+            CompletionEvaluator.evaluate(
+                RunKind.CHALLENGE,
+                goal,
+                null,
+                t.goalAchieved,
+                3000.0,
+                journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.EXTEND,
+            ),
+        )
+        assertEquals(
+            5000.0,
+            CompletionEvaluator.targetDistance(
+                RunKind.CHALLENGE,
+                goal,
+                null,
+                com.learnrun.core.domain.model.stage.JourneyKind.EXTEND,
+            ),
+        )
+    }
+
+    @Test
+    fun `거리 버티기는 누적 대신 최장 연속 거리로 완료한다`() {
+        val goal = TrackingStarts.distance5Km().goalSnapshot!!.copy(goal = Goal(Axis.DISTANCE, distanceMeters = 2000.0))
+        val t = ContinuousMovingTracker.forRun(RunKind.MAINTENANCE, goal, com.learnrun.core.domain.model.stage.JourneyKind.HOLD)
+        assertFalse(t.addDistance(1200.0))
+        t.breakSegment()
+        assertFalse(t.addDistance(800.0))
+        assertEquals(1200.0, t.maxContinuousDistanceMeters)
+        assertEquals(1200.0, t.remainingDistanceMeters())
+        assertNull(t.maxContinuousMovingMs)
+        assertNull(t.goalAchieved)
+        assertEquals(
+            false,
+            CompletionEvaluator.evaluate(
+                RunKind.MAINTENANCE,
+                goal,
+                null,
+                null,
+                2000.0,
+                journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.HOLD,
+                maxContinuousDistanceMeters = t.maxContinuousDistanceMeters,
+            ),
+        )
+        assertTrue(t.addDistance(1200.0))
+        t.breakSegment()
+        assertEquals(0.0, t.remainingDistanceMeters())
+        assertEquals(
+            true,
+            CompletionEvaluator.evaluate(
+                RunKind.MAINTENANCE,
+                goal,
+                null,
+                null,
+                3200.0,
+                journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.HOLD,
+                maxContinuousDistanceMeters = t.maxContinuousDistanceMeters,
+            ),
+        )
+    }
+
+    @Test
+    fun `줄이기는 총 거리로 완료하며 연속 값이 없다`() {
+        val goal =
+            TrackingStarts.distance5Km().goalSnapshot!!.copy(
+                goal = Goal(Axis.DISTANCE, distanceMeters = 5000.0, targetTimeMs = 1800000),
+            )
+        val t = ContinuousMovingTracker.forRun(RunKind.CHALLENGE, goal, com.learnrun.core.domain.model.stage.JourneyKind.REDUCE)
+        t.addDistance(5000.0)
+        assertNull(t.maxContinuousDistanceMeters)
+        assertNull(t.maxContinuousMovingMs)
+        assertEquals(
+            true,
+            CompletionEvaluator.evaluate(
+                RunKind.CHALLENGE,
+                goal,
+                null,
+                null,
+                5000.0,
+                journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.REDUCE,
+            ),
+        )
+        assertNull(
+            CompletionEvaluator.evaluate(
+                RunKind.ASSESSMENT,
+                goal,
+                null,
+                null,
+                5000.0,
+                journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.HOLD,
+            ),
+        )
     }
 }

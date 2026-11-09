@@ -10,6 +10,8 @@ import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.RunCalendar
+import com.learnrun.core.domain.model.stage.Journey
+import com.learnrun.core.domain.model.stage.JourneyKind
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -42,6 +44,10 @@ data class RunStartSnapshot(
     val trainingConsentId: Id?,
     // prepareStart → RunRepository.start 사이에서만 쓰고 저장·전송 전 제거한다.
     val preparedGoalSnapshot: GoalSnapshot? = null,
+    val journeyId: Id? = null,
+    val journeyKind: JourneyKind? = null,
+    // 이전 run은 null. 새 계약인지 판단하고 011 성장 계열을 구분하는 시작 당시 규칙 버전이다.
+    val stageRuleVersion: String? = null,
 ) {
     val startWeight: StartWeight get() = StartWeight(runId, weightKg, weightSource)
 
@@ -49,6 +55,16 @@ data class RunStartSnapshot(
         validated {
             number(targetDistanceMeters, "targetDistanceMeters", exclusiveMin = 0.0)
             if (axis == Axis.RECORD) required(targetDistanceMeters, "targetDistanceMeters")
+            check((journeyId == null) == (journeyKind == null), "journeyKind", ValidationCodes.MISMATCH)
+            stageRuleVersion?.let { check(it.isNotBlank(), "stageRuleVersion", ValidationCodes.INVALID_FORMAT) }
+            if (journeyId != null) {
+                check(journeyKind?.accepts(axis) == true, "axis", ValidationCodes.MISMATCH)
+                required(stageRuleVersion, "stageRuleVersion")
+                if (axis == Axis.DISTANCE) required(targetDistanceMeters, "targetDistanceMeters")
+                inRange(currentStageNumber, 1..Journey.MAX_STAGE_COUNT, "currentStageNumber")
+                inRange(selectedStageNumber, 1..Journey.MAX_STAGE_COUNT, "selectedStageNumber")
+                inRange(challengeStageNumber, 1..Journey.MAX_STAGE_COUNT, "challengeStageNumber")
+            }
             atLeast(currentStageNumber, 1, "currentStageNumber")
             atLeast(selectedStageNumber, 1, "selectedStageNumber")
             atLeast(challengeStageNumber, 1, "challengeStageNumber")

@@ -57,7 +57,6 @@ import com.learnrun.core.domain.stage.model.RunSlotKind
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.feature.stage.R
 import com.learnrun.feature.stage.runKindText
-import com.learnrun.feature.stage.stageGoalText
 import com.learnrun.core.designsystem.R as DesignR
 
 private enum class SheetKind { CURRENT, CHALLENGE, LOWER }
@@ -66,7 +65,7 @@ private enum class SheetKind { CURRENT, CHALLENGE, LOWER }
  * 단계 시트. 누른 섬 단계의 회차 종류·목표·페이스와 그 회차의 규칙, 이번 주 몇 번째인지를 보이고 출발 버튼을 둔다.
  * 지금 단계는 기록 유지, 지난 단계는 가볍게 달리는 기록 유지, 그 위 단계는 모두 그 단계 기록 도전을 보인다(FR-019).
  * 바로 위 단계가 아니어도 잠긴 단계를 골라 바로 도전할 수 있다. 기록 도전 출발은 [onStartChallenge]에 도전 단계를 넘기고,
- * 나머지 출발은 [onStartRun]으로 간다. 원본 홈 4안 단계 시트다. 잠긴 단계 기록 도전은 시안이 없어 199:2 기록 도전 시트를 따른다.
+ * 지금·지난 단계 출발은 [onStartRun]에 지난 단계 번호(지금 단계면 null)를 넘긴다. 시작 화면에서는 스테이지를 바꾸지 않는다(2026-11-06). 원본 홈 4안 단계 시트다. 잠긴 단계 기록 도전은 시안이 없어 199:2 기록 도전 시트를 따른다.
  */
 @Composable
 internal fun StageSheet(
@@ -74,9 +73,10 @@ internal fun StageSheet(
     plan: TodayRunPlan,
     stage: Int,
     onClose: () -> Unit,
-    onStartRun: () -> Unit,
+    onStartRun: (lowerStage: Int?) -> Unit,
     onStartChallenge: (Int) -> Unit,
     onOpenStage: (Int) -> Unit,
+    onSetNextGoal: () -> Unit = {},
     scrim: (DrawScope.(Color) -> Unit)? = null,
 ) {
     // 어느 단계를 열어도 시트 높이는 같다. 가장 긴 내용(기록 도전·잠긴 단계 기록 도전)이 스크롤 없이 들어가는 높이에 맞추고,
@@ -97,7 +97,7 @@ internal fun StageSheet(
             extra = LearnRunTheme.sizes.primaryButtonHeight + LearnRunTheme.spacing.md,
             modifier = Modifier.weight(1f, fill = false),
         ) {
-            if (unavailable) LockedStageBody(plan, stage) else SheetContent(plan, stage, onOpenStage)
+            if (unavailable) LockedStageBody(plan, stage) else SheetContent(plan, stage, onOpenStage, onSetNextGoal)
         }
         if (!unavailable) SheetButton(plan, stage, onStartRun, onStartChallenge)
     }
@@ -139,7 +139,7 @@ private fun SameHeightBody(
 private fun SheetButton(
     plan: TodayRunPlan,
     stage: Int,
-    onStartRun: () -> Unit,
+    onStartRun: (lowerStage: Int?) -> Unit,
     onStartChallenge: (Int) -> Unit,
 ) {
     val current = plan.current()
@@ -150,7 +150,7 @@ private fun SheetButton(
                 stage == current -> stringResource(R.string.stage_home_sheet_start_current)
                 else -> stringResource(R.string.stage_home_sheet_start_lower, stage)
             },
-        onClick = { if (stage > current) onStartChallenge(stage) else onStartRun() },
+        onClick = { if (stage > current) onStartChallenge(stage) else onStartRun(stage.takeIf { it < current }) },
         modifier = Modifier.padding(top = LearnRunTheme.spacing.md).testTag("stage_start_run"),
     )
 }
@@ -160,6 +160,7 @@ private fun ColumnScope.SheetContent(
     plan: TodayRunPlan,
     stage: Int,
     onOpenStage: (Int) -> Unit,
+    onSetNextGoal: () -> Unit = {},
 ) {
     val spacing = LearnRunTheme.spacing
     val colors = LearnRunTheme.colors
@@ -240,7 +241,7 @@ private fun ColumnScope.SheetContent(
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                 Text(
-                    numberText(stageGoalText(goal)),
+                    numberText(plan.goalText(goal)),
                     color = goalColor,
                     style = LearnRunTheme.typography.numberBig,
                     // 시안 숫자 줄 높이(글자 크기와 같음)에 맞춰 상자를 줄이고 글자는 넘치게 그린다.
@@ -281,7 +282,7 @@ private fun ColumnScope.SheetContent(
             SheetKind.CURRENT -> {
                 if (plan.maxReached()) {
                     stringResource(
-                        R.string.stage_max_reached,
+                        if (plan.nextGoalOnChallengeTurn()) R.string.stage_next_goal_challenge_turn else R.string.stage_max_reached,
                     )
                 } else {
                     stringResource(R.string.stage_home_sheet_current_desc)
@@ -306,9 +307,25 @@ private fun ColumnScope.SheetContent(
     }
 
     when (kind) {
-        SheetKind.CURRENT -> if (challengeNext) RecommendLink(slot, current + 1) { onOpenStage(current + 1) }
-        SheetKind.CHALLENGE -> ChallengeRules(goal = stageGoalText(goal))
-        SheetKind.LOWER -> PassedNote(stage + 1)
+        SheetKind.CURRENT -> {
+            if (challengeNext) {
+                RecommendLink(slot, current + 1) { onOpenStage(current + 1) }
+            } else if (plan.maxReached()) {
+                LearnRunTextLink(
+                    text = stringResource(R.string.stage_set_next_goal),
+                    onClick = onSetNextGoal,
+                    modifier = Modifier.padding(top = spacing.md).testTag("stage_sheet_next_goal"),
+                )
+            }
+        }
+
+        SheetKind.CHALLENGE -> {
+            ChallengeRules(goal = plan.goalText(goal))
+        }
+
+        SheetKind.LOWER -> {
+            PassedNote(stage + 1)
+        }
     }
 }
 

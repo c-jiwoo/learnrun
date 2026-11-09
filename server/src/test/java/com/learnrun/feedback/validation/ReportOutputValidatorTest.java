@@ -277,6 +277,22 @@ class ReportOutputValidatorTest {
   }
 
   /** 5km 기록 유지 통과(범위 안 82%, 체크인 있음), 고칠 점 VARIATION, 추천 MAINTENANCE. */
+  @Test
+  void 반올림한_초와_소수_한_자리_비율은_입력과_같은_숫자로_본다() {
+    // 018 T030 실측: 187.745초를 "3분 8초"로, 0.6468을 "64.7%"로 쓴 정상 응답이 숫자 검사에서 떨어졌다.
+    FeedbackInput input = base().movingMs(187_745L).inRangeTimeRatio(0.6468).build();
+
+    assertPassed(validate(sections("달리기를 3분 8초 이어갔어요.", SHORTFALL, NEXT, null), input));
+    assertPassed(validate(sections("달리기를 3분 7초 이어갔어요.", SHORTFALL, NEXT, null), input));
+    assertPassed(validate(sections("목표 페이스 범위에서 달린 시간이 64.7%였어요.", SHORTFALL, NEXT, null), input));
+    assertPassed(validate(sections("목표 페이스 범위에서 65%를 달렸어요.", SHORTFALL, NEXT, null), input));
+    assertRejected(
+        validate(sections("달리기를 3분 9초 이어갔어요.", SHORTFALL, NEXT, null), input), "NUMBER_MISMATCH");
+    assertRejected(
+        validate(sections("목표 페이스 범위에서 달린 시간이 64.9%였어요.", SHORTFALL, NEXT, null), input),
+        "NUMBER_MISMATCH");
+  }
+
   private static Builder base() {
     return new Builder();
   }
@@ -287,6 +303,7 @@ class ReportOutputValidatorTest {
     private double distanceMeters = 5000.0;
     @Nullable private Double inRangeTimeRatio = 0.82;
     @Nullable private Boolean passed = true;
+    private long movingMs = 1_790_000L;
 
     @Nullable
     private FeedbackInput.CheckIn checkIn = new FeedbackInput.CheckIn(false, List.of(), 2);
@@ -310,6 +327,11 @@ class ReportOutputValidatorTest {
 
     Builder inRangeTimeRatio(@Nullable Double value) {
       inRangeTimeRatio = value;
+      return this;
+    }
+
+    Builder movingMs(long value) {
+      movingMs = value;
       return this;
     }
 
@@ -344,7 +366,7 @@ class ReportOutputValidatorTest {
           null,
           null,
           distanceMeters,
-          1_790_000L,
+          movingMs,
           inRangeTimeRatio,
           passed,
           null,

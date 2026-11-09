@@ -450,6 +450,7 @@ private fun Tracking.merge(patch: TrackingPatch): Tracking =
         elapsedMs = patch.elapsedMs,
         movingMs = patch.movingMs,
         maxContinuousMovingMs = patch.maxContinuousMovingMs,
+        maxContinuousDistanceMeters = patch.maxContinuousDistanceMeters,
         durationGoalAchieved = patch.durationGoalAchieved,
         distanceMeters = patch.distanceMeters,
         averagePaceSecPerKm = patch.averagePaceSecPerKm,

@@ -1,5 +1,6 @@
 package com.learnrun.core.data.weeklyreport
 
+import android.content.Context
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.data.sync.RegisteredMutation
@@ -9,6 +10,7 @@ import com.learnrun.core.domain.weeklyreport.WeeklyReportRepository
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import kotlinx.coroutines.CoroutineScope
@@ -23,6 +25,11 @@ object WeeklyReportDataModule {
     @Provides
     @IntoSet
     fun readMutation(mutation: WeeklyReportReadMutation): RegisteredMutation<*> = mutation
+
+    @Provides
+    fun weeklyReportRefreshScheduler(
+        @ApplicationContext context: Context,
+    ): WeeklyReportRefreshScheduler = WorkManagerWeeklyReportRefreshScheduler(context)
 
     @Provides
     @Singleton

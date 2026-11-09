@@ -52,9 +52,8 @@ import com.learnrun.core.designsystem.component.LearnRunStatusPillTone
 import com.learnrun.core.designsystem.component.LearnRunTextButton
 import com.learnrun.core.designsystem.component.LearnRunTextLink
 import com.learnrun.core.designsystem.component.LocalNavIslandInset
-import com.learnrun.core.designsystem.component.diorama.Island
-import com.learnrun.core.designsystem.component.diorama.IslandDetail
 import com.learnrun.core.designsystem.component.diorama.MiniIslandTile
+import com.learnrun.core.designsystem.component.diorama.SettingsKey
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.records.RecordListItem
@@ -68,6 +67,7 @@ import com.learnrun.feature.records.distance.CumulativeDistanceViewModel
 import com.learnrun.feature.records.distanceText
 import com.learnrun.feature.records.durationText
 import com.learnrun.feature.records.kindText
+import com.learnrun.feature.records.recordIcon
 import com.learnrun.feature.records.recordsSky
 import com.learnrun.feature.records.recordsZone
 import com.learnrun.feature.records.summary.SummaryState
@@ -140,10 +140,10 @@ fun RecordsListScreen(
 }
 
 /**
- * 기록 탭. 지형 하늘 바탕에 제목·보상 세 칸·누적 거리·최근 7일 요약·성장세와 칼로리·체중 바로가기·앨범·지난 러닝을 차례로 쌓는다.
+ * 기록 탭. 지형 하늘 바탕에 제목·보상 세 칸·누적 거리·최근 7일 요약·성장세와 칼로리·체중 바로가기·앨범·최근 러닝을 차례로 쌓는다.
  * 첫 유효 측정·시작 강도 선택 전에도 같은 구성으로 보여 주고, 미완료 절차 안내는 스테이지 탭(003 잠금 화면)에 맡긴다.
  * 실력 측정(003 재측정)은 스테이지 탭과 설정의 운동 목표에서 연다.
- * 지난 러닝은 [RECENT_RUNS]개만 먼저 보이고 "더보기"를 누를 때마다 [MORE_RUNS]개씩 펼친다.
+ * 최근 러닝은 [RECENT_RUNS]개만 먼저 보이고 "더보기"를 누를 때마다 [MORE_RUNS]개씩 펼친다.
  */
 @Composable
 fun RecordsListScreen(
@@ -201,7 +201,7 @@ fun RecordsListScreen(
             records.itemCount == 0 && records.loadState.refresh is LoadState.NotLoading -> spaced { RecordsMessage("아직 러닝 기록이 없어요") }
         }
         if (records.itemCount > 0) {
-            recordRows(records, shownRuns, hasMoreRuns, entry?.currentStageNumber, onOpenDetail) { visibleRuns += MORE_RUNS }
+            recordRows(records, shownRuns, hasMoreRuns, onOpenDetail) { visibleRuns += MORE_RUNS }
         }
         // 펼친 개수가 불러온 기록보다 많을 때만 다음 page 상태를 보인다. 미리 불러오는 동안에는 안내하지 않는다.
         if (visibleRuns > records.itemCount) {
@@ -235,19 +235,18 @@ private fun RecordsTitleText(modifier: Modifier = Modifier) {
     }
 }
 
-/** 지난 러닝. 앞에서 [count]개를 위·가운데·아래 조각으로 이어 한 장의 카드처럼 그리고, 남은 기록이 있으면 아래 조각에 "더보기"를 둔다. */
+/** 최근 러닝(2026-11-06까지 "지난 러닝"). 앞에서 [count]개를 위·가운데·아래 조각으로 이어 한 장의 카드처럼 그리고, 남은 기록이 있으면 아래 조각에 "더보기"를 둔다. */
 private fun LazyListScope.recordRows(
     records: LazyPagingItems<RecordListItem>,
     count: Int,
     hasMore: Boolean,
-    stage: Int?,
     onOpenDetail: (Id) -> Unit,
     onMore: () -> Unit,
 ) {
     item(key = "records_rows_top") {
         LearnRunCardSegment(LearnRunCardSegmentPosition.TOP, Modifier.fillMaxWidth()) {
             Text(
-                "지난 러닝",
+                "최근 러닝",
                 style = LearnRunTheme.typography.title,
                 color = LearnRunTheme.colors.textPrimary,
                 modifier = Modifier.padding(top = LearnRunTheme.spacing.cardPadding, bottom = LearnRunTheme.spacing.sm),
@@ -258,7 +257,7 @@ private fun LazyListScope.recordRows(
         val record = records[index]
         LearnRunCardSegment(LearnRunCardSegmentPosition.MIDDLE, Modifier.fillMaxWidth()) {
             HorizontalDivider(color = LearnRunTheme.colors.line)
-            record?.let { RecordRow(it, stage) { onOpenDetail(it.runId) } }
+            record?.let { RecordRow(it) { onOpenDetail(it.runId) } }
         }
     }
     item(key = "records_rows_bottom") {
@@ -279,14 +278,15 @@ private val dateFormat = DateTimeFormatter.ofPattern("M월 d일 EEEE", Locale.KO
 
 internal fun dateText(date: LocalDate): String = date.format(dateFormat)
 
+/** 최근 러닝 한 줄. 앞에 종류·판정에 맞는 색 아이콘 키, 가운데에 날짜·종류와 판정 배지, 오른쪽에 거리·이동 시간을 둔다(DEC-011-14). */
 @Composable
 private fun RecordRow(
     item: RecordListItem,
-    stage: Int?,
     onClick: () -> Unit,
 ) {
     val spacing = LearnRunTheme.spacing
     val colors = LearnRunTheme.colors
+    val icon = recordIcon(item.kind, item.verdict, item.promoted)
     Row(
         Modifier
             .fillMaxWidth()
@@ -296,29 +296,26 @@ private fun RecordRow(
         horizontalArrangement = Arrangement.spacedBy(spacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Island(stage = stage ?: 1, detail = IslandDetail.MINI, modifier = Modifier.size(LearnRunTheme.sizes.iconTile))
+        // 설정 그룹 머리와 같은 색 아이콘 키. 장식이라 접근성 문구는 없고 테스트용 tag만 둔다.
+        Box(Modifier.testTag("record_icon_${icon.name}")) { SettingsKey(icon.icon, icon.tone) }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
             Text(dateText(item.localDate), style = LearnRunTheme.typography.caption, color = colors.textSecondary)
-            if (item.isNewResult || item.notUploaded) {
-                Row(horizontalArrangement = Arrangement.spacedBy(spacing.xxs)) {
-                    if (item.isNewResult) RecordBadge("새 결과", LearnRunStatusPillTone.VIOLET)
-                    if (item.notUploaded) RecordBadge("아직 올라가지 않음", LearnRunStatusPillTone.ORANGE)
-                }
+            Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                Text(kindText(item.kind), style = LearnRunTheme.typography.title, color = colors.textPrimary)
+                // 판정 배지는 종류 제목 옆에 붙인다. 서버 미반영 배지는 상세 머리에만 둔다(DEC-011-14).
+                item.verdict?.let { RecordBadge(stringResource(verdictTextRes(it)), verdictTone(it)) }
+                if (item.isNewResult) RecordBadge("새 결과", LearnRunStatusPillTone.VIOLET)
             }
-            Text(kindText(item.kind), style = LearnRunTheme.typography.title, color = colors.textPrimary)
             item.assessment?.let {
                 Text(assessmentText(it), style = LearnRunTheme.typography.caption, color = colors.textSecondary)
             }
         }
-        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-            Text(
-                "${distanceText(item.distanceMeters)} · ${durationText(item.movingMs)}",
-                style = LearnRunTheme.typography.numberSmall,
-                color = colors.textPrimary,
-                textAlign = TextAlign.End,
-            )
-            item.verdict?.let { RecordBadge(stringResource(verdictTextRes(it)), verdictTone(it)) }
-        }
+        Text(
+            "${distanceText(item.distanceMeters)} · ${durationText(item.movingMs)}",
+            style = LearnRunTheme.typography.numberSmall,
+            color = colors.textPrimary,
+            textAlign = TextAlign.End,
+        )
     }
 }
 
@@ -376,7 +373,7 @@ private fun AlbumEntryCard(
 private const val ALBUM_PREVIEW = 4
 private const val STAGES_PER_ZONE = 3
 
-/** 지난 러닝을 처음 보이는 개수와 "더보기" 한 번에 더 펼치는 개수. */
+/** 최근 러닝을 처음 보이는 개수와 "더보기" 한 번에 더 펼치는 개수. */
 internal const val RECENT_RUNS = 5
 internal const val MORE_RUNS = 10
 

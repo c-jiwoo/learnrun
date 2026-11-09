@@ -26,6 +26,7 @@ import com.learnrun.app.map.RecordedRouteMap
 import com.learnrun.app.navigation.FriendsScreens
 import com.learnrun.app.navigation.LearnRunNavHost
 import com.learnrun.app.navigation.LearnRunOnboardingGraph
+import com.learnrun.app.navigation.OpenWeeklyReportSignal
 import com.learnrun.app.records.RecordFatigueCard
 import com.learnrun.app.settings.SettingsSummaryViewModel
 import com.learnrun.app.watch.WatchResultCoordinator
@@ -34,6 +35,7 @@ import com.learnrun.app.watch.WatchSettingsDestination
 import com.learnrun.core.data.engagement.reminder.ReminderNotifications
 import com.learnrun.core.data.friends.FriendLinks
 import com.learnrun.core.data.friends.FriendNotificationPublisher
+import com.learnrun.core.data.weeklyreport.WeeklyReportNotificationPublisher
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.assessment.AssessmentRepository
 import com.learnrun.core.domain.common.Clock
@@ -76,6 +78,8 @@ import com.learnrun.feature.report.UpdatePerceivedExertionUseCase
 import com.learnrun.feature.report.card.RecordCardHost
 import com.learnrun.feature.report.charts.MetricDetailRoute
 import com.learnrun.feature.stage.usecase.MarkLowerStageSuggested
+import com.learnrun.feature.stage.usecase.PreviewNextJourney
+import com.learnrun.feature.stage.usecase.StartNextJourney
 import com.learnrun.feature.tracking.engine.ActiveRunSessionHolder
 import com.learnrun.feature.tracking.engine.RunSessionControllerImpl
 import com.learnrun.feature.tracking.service.RunNotification
@@ -84,6 +88,7 @@ import com.learnrun.feature.tracking.ui.RunRoute
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import java.util.Optional
 import javax.inject.Inject
 
@@ -134,6 +139,12 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var markLowerStageSuggested: MarkLowerStageSuggested
+
+    @Inject
+    lateinit var previewNextJourney: PreviewNextJourney
+
+    @Inject
+    lateinit var startNextJourney: StartNextJourney
 
     @Inject
     lateinit var runController: RunSessionControllerImpl
@@ -195,6 +206,10 @@ class MainActivity : ComponentActivity() {
     // 014 친구 알림을 눌러 열 때마다 1씩 오른다(FriendNotificationPublisher). 친구 탭으로 간다.
     private val openFriendsSignal = MutableStateFlow(0)
 
+    // 018 주간 리포트 알림을 눌러 열 때마다 바뀐다(WeeklyReportNotificationPublisher). 그 주 리포트 상세로 간다.
+    private val openWeeklyReportSignal = MutableStateFlow<OpenWeeklyReportSignal?>(null)
+    private var weeklyReportTaps = 0
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // 디오라마 바탕은 다크 모드에서도 밝아서 내비게이션 버튼은 항상 어둡게 그린다.
@@ -231,6 +246,8 @@ class MainActivity : ComponentActivity() {
                             LearnRunNavHost(
                                 todayRunPlanReader = todayRunPlanReader,
                                 markLowerStageSuggested = markLowerStageSuggested,
+                                previewNextJourney = previewNextJourney,
+                                startNextJourney = startNextJourney,
                                 stageAccountId = currentAccountId,
                                 signedIn = isSignedIn,
                                 signupScreen = { onFinished -> SignupDestination(foundation, onFinished) },
@@ -254,6 +271,7 @@ class MainActivity : ComponentActivity() {
                                 weightRecords = weightRecords,
                                 weightNotices = weightNotices,
                                 weeklyReports = weeklyReports,
+                                weeklyConsents = consents,
                                 distanceMilestones = distanceMilestones,
                                 albumCards = albumCards,
                                 resultSeen = resultSeen.orElse(null),
@@ -336,6 +354,8 @@ class MainActivity : ComponentActivity() {
                                     ),
                                 pendingFriendCodes = pendingFriendCodes,
                                 openFriendsSignal = openFriendsSignal.collectAsStateWithLifecycle().value,
+                                openWeeklyReportSignal = openWeeklyReportSignal.collectAsStateWithLifecycle().value,
+                                onWeeklyReportSignalHandled = { openWeeklyReportSignal.value = null },
                             )
                         }
                     }
@@ -379,6 +399,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun onOpenRunIntent(intent: Intent?) {
+        if (onWeeklyReportIntent(intent)) return
         if (intent?.getStringExtra(FriendNotificationPublisher.EXTRA_DESTINATION) == FriendNotificationPublisher.DESTINATION_FRIENDS) {
             intent.removeExtra(FriendNotificationPublisher.EXTRA_DESTINATION)
             openFriendsSignal.value += 1
@@ -393,5 +414,24 @@ class MainActivity : ComponentActivity() {
         // 한 번 읽은 진입 신호는 지워 다시 발동하지 않게 한다.
         intent.removeExtra(RunNotification.EXTRA_OPEN_RUN)
         openRunSignal.value += 1
+    }
+
+    // 같은 extra key(destination)를 014와 같이 쓰므로 친구 분기보다 먼저 본다.
+    private fun onWeeklyReportIntent(intent: Intent?): Boolean {
+        if (intent?.getStringExtra(WeeklyReportNotificationPublisher.EXTRA_DESTINATION) !=
+            WeeklyReportNotificationPublisher.DESTINATION_WEEKLY_REPORT
+        ) {
+            return false
+        }
+        val week =
+            intent.getStringExtra(WeeklyReportNotificationPublisher.EXTRA_WEEK_START)?.let {
+                runCatching { LocalDate.parse(it) }.getOrNull()
+            }
+        intent.removeExtra(WeeklyReportNotificationPublisher.EXTRA_DESTINATION)
+        intent.removeExtra(WeeklyReportNotificationPublisher.EXTRA_WEEK_START)
+        if (week != null) {
+            openWeeklyReportSignal.value = OpenWeeklyReportSignal(week, ++weeklyReportTaps)
+        }
+        return true
     }
 }

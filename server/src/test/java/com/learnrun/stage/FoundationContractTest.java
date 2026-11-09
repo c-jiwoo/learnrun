@@ -19,7 +19,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MvcResult;
 
-/** T078: 기반 endpoint를 openapi.yaml 1.1.0과 대조한다. */
+/** T078·T225: 기반 endpoint를 openapi.yaml 1.6.0과 대조한다. */
 class FoundationContractTest extends PostgresIntegrationTest {
   @Test
   @DisplayName("GET consent-documents는 인증 없이 종류별 현재 문구를 돌려준다")
@@ -57,6 +57,53 @@ class FoundationContractTest extends PostgresIntegrationTest {
     assertEquals(0, state.get("revision").asLong());
     assertTrue(state.get("stage").isNull());
     assertTrue(state.get("measurements").isEmpty());
+    assertTrue(state.get("journeys").isArray());
+    assertTrue(state.get("journeys").isEmpty());
+  }
+
+  @Test
+  @DisplayName("POST foundation sync는 1_6_0 여정과 측정 stageRuleVersion을 왕복한다")
+  @SneakyThrows
+  void roundTripsJourneys() {
+    TestAccount account = createAccount();
+    UUID runId = insertRun(account.userId());
+    MeasurementResult m = measurement(runId).withStageRuleVersion("stage-2.0.0");
+    Journey journey = FoundationSamples.journey(UUID.randomUUID()).withStartBasisId(m.id());
+    FoundationMutation body =
+        mutation(0).withMeasurements(List.of(m)).withJourneys(List.of(journey));
+
+    MvcResult synced = post(account, "/api/v1/me/foundation:sync", body);
+    assertEquals(200, synced.getResponse().getStatus(), synced.getResponse().getContentAsString());
+
+    JsonNode state = json(get(account, "/api/v1/me/foundation"));
+    JsonNode saved = state.get("journeys").get(0);
+    assertEquals(journey.id().toString(), saved.get("id").asText());
+    assertEquals("HOLD", saved.get("kind").asText());
+    assertEquals("DISTANCE", saved.get("axis").asText());
+    assertEquals(10, saved.get("stageCount").asInt());
+    assertEquals("MEASUREMENT", saved.get("startBasis").asText());
+    assertTrue(saved.get("endedAt").isNull());
+    assertTrue(saved.get("endReason").isNull());
+    assertEquals(journey, objectMapper.treeToValue(saved, Journey.class));
+    assertEquals("stage-2.0.0", state.get("measurements").get(0).get("stageRuleVersion").asText());
+  }
+
+  @Test
+  @DisplayName("1_5_0 payload처럼 journeys와 stageRuleVersion이 없으면 빈 목록과 null로 읽는다")
+  @SneakyThrows
+  void readsMissingJourneyFields() {
+    TestAccount account = createAccount();
+    UUID runId = insertRun(account.userId());
+    ObjectNode body =
+        objectMapper.valueToTree(mutation(0).withMeasurements(List.of(measurement(runId))));
+    body.remove("journeys");
+    ((ObjectNode) body.get("measurements").get(0)).remove("stageRuleVersion");
+
+    MvcResult result = post(account, "/api/v1/me/foundation:sync", body.toString());
+
+    assertEquals(200, result.getResponse().getStatus(), result.getResponse().getContentAsString());
+    assertTrue(json(result).get("journeys").isEmpty());
+    assertTrue(json(result).get("measurements").get(0).get("stageRuleVersion").isNull());
   }
 
   @Test
@@ -77,7 +124,7 @@ class FoundationContractTest extends PostgresIntegrationTest {
     MeasurementResult m = measurement(runId).withEstimatedTargetTimeMs(1_950_000L);
     var waiting =
         StageRegressionFixtures.awaiting(m.id(), LadderBoundary.INITIAL_SELECTION)
-            .withRecommendedFirstGoal(FoundationSamples.RECORD_GOAL.withTargetTimeMs(1000L));
+            .withRecommendedFirstGoal(FoundationSamples.FIRST_GOAL.withDistanceMeters(42195.0));
     UUID ladderId = com.learnrun.stage.rule.StageIds.ladder(account.userId(), waiting.id());
     var ladder =
         StageRegressionFixtures.seedLadder(

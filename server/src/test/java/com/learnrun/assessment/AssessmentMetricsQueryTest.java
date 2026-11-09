@@ -18,6 +18,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import lombok.SneakyThrows;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MvcResult;
@@ -77,6 +78,8 @@ class AssessmentMetricsQueryTest extends EmbeddedPostgresIntegrationTest {
   }
 
   @Test
+  @Disabled(
+      "[1.6.0-보류] 재측정 RESERVED 전이 전제(001 T227에서 새 RESERVED 거절). 003 T109에서 새 여정 시작·계속 흐름으로 다시 씀")
   @DisplayName("SC-003: 유효 측정 뒤 1분 안에 시작 강도까지 고른 비율")
   void selectionWithinOneMinuteRate() {
     TestAccount fast = createAccount();

@@ -70,26 +70,22 @@ class PreRunDraftSession(
         }
 
     /**
-     * 홈에서 고른 기록 도전으로 들어오면 그 도전이 초안에 남은 선택보다 먼저다(004 FR-019·FR-020).
-     * 도전 단계 없이 들어왔는데 초안에 홈에서 고른 도전이 남아 있으면 지운다. 오늘의 러닝으로 들어와 예전에 고른 높은 단계로 출발하지 않게 한다.
+     * 스테이지와 기록 도전은 홈에서만 고르므로(004 FR-019·FR-028, 2026-11-06) 초안의 선택은 들어올 때 진입 경로 값으로 맞춘다.
+     * 도전 단계·지난 단계 없이 들어오면 초안에 남은 선택을 지워 현재 스테이지 기록 유지(기본 선택)로 연다. 체크인 답은 그대로 둔다.
      */
     private fun withEntrySelection(draft: PreRunDraft): PreRunDraft {
-        val target = (entry as? PreRunEntry.Stage)?.challengeTarget
+        val stage = entry as? PreRunEntry.Stage ?: return draft
         return when {
-            entry !is PreRunEntry.Stage -> {
-                draft
+            stage.challengeTarget != null -> {
+                draft.copy(selectionKind = RunKind.CHALLENGE, selectionLowerStage = null, selectionChallengeTarget = stage.challengeTarget)
             }
 
-            target != null -> {
-                draft.copy(selectionKind = RunKind.CHALLENGE, selectionLowerStage = null, selectionChallengeTarget = target)
-            }
-
-            draft.selectionChallengeTarget != null -> {
-                draft.copy(selectionKind = null, selectionLowerStage = null, selectionChallengeTarget = null)
+            stage.lowerStage != null -> {
+                draft.copy(selectionKind = RunKind.MAINTENANCE, selectionLowerStage = stage.lowerStage, selectionChallengeTarget = null)
             }
 
             else -> {
-                draft
+                draft.copy(selectionKind = null, selectionLowerStage = null, selectionChallengeTarget = null)
             }
         }
     }

@@ -26,6 +26,22 @@ class LearnRunDatabaseMigrationTest {
     val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), LearnRunDatabase::class.java)
 
     @Test
+    fun migrate23To24AddsJourneyContract() {
+        helper.createDatabase(DB_NAME, 23).close()
+        helper.runMigrationsAndValidate(DB_NAME, 24, true, *MIGRATIONS).use { db ->
+            db.query("SELECT journey_id, journey_kind, stage_rule_version, max_continuous_distance_meters FROM runs").close()
+            db.query("SELECT COUNT(*) FROM journeys").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(0, cursor.getInt(0))
+            }
+            db.query("SELECT COUNT(*) FROM run_fixed_time_distance_measurements").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(0, cursor.getInt(0))
+            }
+        }
+    }
+
+    @Test
     fun schema1OpensWithAppBuilder() {
         helper.createDatabase(DB_NAME, 1).use { db ->
             db.execSQL(

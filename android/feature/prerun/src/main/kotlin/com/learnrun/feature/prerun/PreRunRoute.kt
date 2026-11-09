@@ -20,11 +20,12 @@ import com.learnrun.feature.prerun.section.PreRunMapSlot
 /** 시작 화면 진입 경로(prerun-handoff §1). route 문자열은 app 모듈 `LearnRunRoutes`가 갖는다. */
 sealed interface PreRunEntry {
     /**
-     * 스테이지 홈·알림(012)에서 진입. [challengeTarget]은 홈에서 고른 기록 도전 단계다(004 FR-019).
-     * null이면 오늘의 기본 선택(주간 기본 배치)을 쓴다. 시작 화면에서는 기록 도전을 새로 고르지 않는다.
+     * 스테이지 홈·알림(012)에서 진입. [challengeTarget]은 홈에서 고른 기록 도전 단계(004 FR-019), [lowerStage]는 홈에서 고른 지난 단계다(004 FR-028).
+     * 둘 다 null이면 현재 스테이지 기록 유지(오늘의 기본 선택)다. 시작 화면에서는 스테이지도 기록 도전도 새로 고르지 않는다(2026-11-06).
      */
     data class Stage(
         val challengeTarget: Int? = null,
+        val lowerStage: Int? = null,
     ) : PreRunEntry
 
     /** 003 잠금 화면(FIRST)·재측정(REASSESSMENT)에서 진입. */
@@ -34,7 +35,10 @@ sealed interface PreRunEntry {
 }
 
 object PreRunRoute {
-    fun stage(challengeTarget: Int? = null): PreRunEntry = PreRunEntry.Stage(challengeTarget)
+    fun stage(
+        challengeTarget: Int? = null,
+        lowerStage: Int? = null,
+    ): PreRunEntry = PreRunEntry.Stage(challengeTarget, lowerStage)
 
     fun assessment(type: MeasurementType): PreRunEntry = PreRunEntry.Assessment(type)
 }
@@ -83,7 +87,6 @@ fun PreRunDestination(
         onPain = viewModel::onPain,
         onPainArea = viewModel::onPainArea,
         onFatigue = viewModel::onFatigue,
-        onConfirmCheckIn = viewModel::confirmCheckIn,
         onPrimaryAction = viewModel::start,
         checkInAdvance = checkInAdvance,
         gpsJumpNotice = gpsJumpNotice,
