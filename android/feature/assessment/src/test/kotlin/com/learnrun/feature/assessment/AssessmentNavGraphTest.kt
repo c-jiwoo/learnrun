@@ -138,6 +138,39 @@ class AssessmentNavGraphTest {
     }
 
     @Test
+    fun reassessmentWhileAwaitingNextGoalHandsMeasurementToNextGoal() {
+        val measurementId = id(9)
+        repository.outcome = DomainResult.Success(AssessmentOutcome(runId, MeasurementType.REASSESSMENT, computation(), null))
+        repository.saveValidResult = DomainResult.Success(null)
+        repository.reassessmentOutcomes.value = mapOf(runId to ReassessmentOutcome.AwaitingNextGoal(measurementId))
+        val handed = mutableListOf<Id>()
+        composeRule.setContent {
+            val nav = rememberNavController()
+            LearnRunTheme(darkTheme = false) {
+                NavHost(navController = nav, startDestination = START) {
+                    composable(START) { LaunchedEffect(Unit) { nav.navigate(AssessmentRoutes.result(runId)) } }
+                    assessmentGraph(
+                        repository = repository,
+                        navigation =
+                            AssessmentNavigation(
+                                toProposal = {},
+                                toMeasurementStart = {},
+                                onFinished = {},
+                                toNextGoal = { handed += it },
+                            ),
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("적당해요", substring = true).performScrollTo().performClick()
+        composeRule.onNodeWithTag(AssessmentResultTestTags.NEXT).performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(listOf(measurementId), handed)
+    }
+
+    @Test
     fun levelRouteIsRegistered() {
         assertEquals("assessment/level/$runId", AssessmentRoutes.level(runId))
         assertEquals("assessment/level/{runId}", AssessmentRoutes.LEVEL)

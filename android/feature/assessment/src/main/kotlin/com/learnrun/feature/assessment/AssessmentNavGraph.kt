@@ -67,6 +67,8 @@ class AssessmentNavigation(
     val runRouteMap: (@Composable (runId: Id, modifier: Modifier) -> Unit)? = null,
     // 재측정이 지금 여정 1단계 이상 → 수준 안내 화면. null이면 [onFinished]로 돌아간다.
     val toLevel: ((runId: Id) -> Unit)? = null,
+    // 004 다음 목표 대기 중 재측정 → 004 다음 목표 정하기(측정 id를 넘긴다). null이면 [onFinished]로 돌아간다.
+    val toNextGoal: ((measurementId: Id) -> Unit)? = null,
 )
 
 /**
@@ -91,6 +93,7 @@ fun NavGraphBuilder.assessmentGraph(
                 routeMap = navigation.runRouteMap?.let { map -> { modifier -> map(runId, modifier) } },
                 onFinished = navigation.onFinished,
                 onLevel = { navigation.toLevel?.invoke(runId) ?: navigation.onFinished() },
+                onNextGoal = { measurementId -> navigation.toNextGoal?.invoke(measurementId) ?: navigation.onFinished() },
             )
         }
     }

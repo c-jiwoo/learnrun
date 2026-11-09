@@ -44,6 +44,7 @@ import com.learnrun.core.domain.stage.DefaultReassessmentLevelRule
 import com.learnrun.core.domain.stage.JourneyGoalUnreachableException
 import com.learnrun.core.domain.stage.JourneyRules
 import com.learnrun.core.domain.stage.JourneyValidationException
+import com.learnrun.core.domain.stage.NextJourneyRule
 import com.learnrun.core.domain.stage.ProfileStageTarget
 import com.learnrun.core.domain.stage.ReassessmentJourneyRepository
 import com.learnrun.core.domain.stage.ReassessmentLevelRule
@@ -74,6 +75,7 @@ class AssessmentRepositoryImpl(
     private val journeyRules: JourneyRules,
     private val reassessmentJourneys: ReassessmentJourneyRepository? = null,
     private val levelRule: ReassessmentLevelRule = DefaultReassessmentLevelRule(),
+    private val nextJourneyRule: NextJourneyRule = NextJourneyRule(),
 ) : AssessmentRepository {
     // 결과 없는 종료 측정 run을 찾을 때 볼 최근 측정 run 수.
     private val pendingScanLimit = 20
@@ -336,7 +338,7 @@ class AssessmentRepositoryImpl(
                             return@mapLatest proposal.toRecommendation(journeyRules)?.let { ReassessmentOutcome.ProposeNewJourney(it) }
                         }
                         val computation = computationOf(db, userId, measurement) ?: measurement.storedComputation()
-                        reassessmentOutcome(db, userId, measurement, computation) as? ReassessmentOutcome.Level
+                        reassessmentOutcome(db, userId, measurement, computation)?.takeIf { it !is ReassessmentOutcome.ProposeNewJourney }
                     }
             }.distinctUntilChanged()
 
@@ -474,6 +476,8 @@ class AssessmentRepositoryImpl(
                 .get(state.ladderId.toString())
                 ?.toDomain()
                 ?.takeIf { it.isJourney } ?: return Judged.NoJourney
+        // 여정 마지막 단계에서 다음 목표를 기다리는 중이면 수준을 판단하지 않는다. 004 다음 목표 정하기가 이 측정을 쓴다.
+        if (nextJourneyRule.awaiting(state, ladder)) return Judged.Outcome(ReassessmentOutcome.AwaitingNextGoal(measurement.id))
         return try {
             Judged.Outcome(ReassessmentEvaluator.evaluate(measurement, computation, ladder, state, levelRule))
         } catch (_: JourneyValidationException) {
