@@ -4,7 +4,6 @@ import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.run.RunRecord
-import com.learnrun.core.domain.model.stage.ContinuousSegment
 import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.MeasurementResult
 import com.learnrun.core.domain.stage.JourneyBasis
@@ -25,7 +24,6 @@ class FakeJourneyRules(
     data class FirstJourneyCall(
         val measurement: MeasurementResult,
         val target: ProfileStageTarget,
-        val longestContinuous: ContinuousSegment?,
     )
 
     val firstJourneyCalls = mutableListOf<FirstJourneyCall>()
@@ -43,9 +41,8 @@ class FakeJourneyRules(
     override fun firstJourney(
         measurement: MeasurementResult,
         target: ProfileStageTarget,
-        longestContinuous: ContinuousSegment?,
     ): JourneyPreview {
-        firstJourneyCalls += FirstJourneyCall(measurement, target, longestContinuous)
+        firstJourneyCalls += FirstJourneyCall(measurement, target)
         return preview ?: defaultPreview(target)
     }
 

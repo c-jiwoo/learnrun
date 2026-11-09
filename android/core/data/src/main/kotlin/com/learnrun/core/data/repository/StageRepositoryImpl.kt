@@ -35,7 +35,6 @@ import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunStartSnapshot
 import com.learnrun.core.domain.model.run.SyncState
 import com.learnrun.core.domain.model.run.WeightSource
-import com.learnrun.core.domain.model.stage.ContinuousSegment
 import com.learnrun.core.domain.model.stage.Journey
 import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.LadderReservation
@@ -135,7 +134,6 @@ class StageRepositoryImpl(
         reservationId: Id,
         choice: LadderChoice,
         journeyGoal: Goal?,
-        longestContinuous: ContinuousSegment?,
     ): DomainResult<StageState?> =
         databases.write { db, userId ->
             db.transact {
@@ -164,7 +162,7 @@ class StageRepositoryImpl(
                 if (frequency !in UserProfile.WEEKLY_FREQUENCY) {
                     return@transact validationFailure(ValidationCodes.OUT_OF_RANGE, "weeklyFrequency")
                 }
-                firstSelection(userId, reservation, choice, frequency, journeyGoal, longestContinuous).flatMap { selection ->
+                firstSelection(userId, reservation, choice, frequency, journeyGoal).flatMap { selection ->
                     val initial = selection.initial
                     // 사다리·여정·첫 guide·예약 APPLIED·StageState·outbox를 한 트랜잭션에 저장한다.
                     db.stageLadderDao().insert(initial.ladder.toEntity())
@@ -474,7 +472,6 @@ class StageRepositoryImpl(
     override suspend fun acceptReassessmentJourney(
         reservationId: Id,
         journeyGoal: Goal?,
-        longestContinuous: ContinuousSegment?,
     ): DomainResult<StageState> =
         databases.write { db, userId ->
             db.transact {
@@ -507,7 +504,6 @@ class StageRepositoryImpl(
                                     reservation,
                                     measurement,
                                     journeyGoal,
-                                    longestContinuous,
                                     clock,
                                 )
                             }
@@ -619,10 +615,9 @@ class StageRepositoryImpl(
         choice: LadderChoice,
         weeklyFrequency: Int,
         journeyGoal: Goal?,
-        longestContinuous: ContinuousSegment?,
     ): DomainResult<FirstSelection> {
         val engine = ruleEngine ?: return DomainResult.Failure(DomainError.Unavailable())
-        val ladder = engine.createInitialLadder(reservation, choice, weeklyFrequency, clock, journeyGoal, longestContinuous)
+        val ladder = engine.createInitialLadder(reservation, choice, weeklyFrequency, clock, journeyGoal)
         val journey = ladder.journey
         if (journey != null) {
             val checked = journey.validate().flatMap { it.checkFirstOf(userId, ladder, reservation) }
