@@ -66,7 +66,7 @@ ResolveRunSelection(plan: TodayRunPlan, selection: RunSelection): DomainResult<R
 | version | Long | 상태가 바뀔 때마다 증가. `prepareStart`에서 비교용 |
 | readiness | `NEEDS_ONBOARDING` / `NEEDS_FIRST_ASSESSMENT` / `NEEDS_LADDER_SELECTION` / `READY` | READY가 아니면 아래 stage 필드는 null. `NEEDS_LADDER_SELECTION`은 첫 여정 "시작" 미확정이다. 스테이지 화면 잠금(FR-004)과 005 FR-004 분기에 쓴다 |
 | axis, currentStageNumber, ladderId | Axis?, Int?, Id? | 현재 상태 |
-| journey | `JourneySummary`? | `{journeyId, journeyIndex, kind, fixedGoal, journeyGoal, intermediateGoal, stageCount}`. 홈의 "○번째 여정 · 늘리기 30분 · 3/17단계" 표시(FR-004) |
+| journey | `JourneySummary`? | `{journeyId, journeyIndex, kind, fixedGoal, journeyGoal, intermediateGoal, stageCount}`. 여정 데이터로 유지한다. 홈 요약 카드의 여정 정보·여정 목표 줄과 전체 여정 지도의 여정 정보 부제에는 표시하지 않는다. `stageCount`에 따른 섬 수, 여정 종류별 목표 문구와 실제 목표값 표시는 유지한다(FR-004, 2026-11-10 변경) |
 | weekStart, weeklyFrequency, completedRuns | LocalDate?, Int?, Int? | 완료 수/N. 005 "이번 주 몇 번째" = completedRuns + 1 |
 | nextSlotIndex, defaultKind | Int?, RunSlotKind? | 다음 러닝과 기본 종류(FR-002). 다음 목표 대기 중 CHALLENGE 차례면 MAINTENANCE로 내리고 `challenge = AwaitingNextGoal`(FR-044) |
 | defaultSelection | RunSelection? | 항상 `stage = Current`(FR-029) |

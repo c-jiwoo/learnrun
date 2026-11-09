@@ -33,8 +33,6 @@ import com.learnrun.core.designsystem.component.diorama.StageNodeState
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.feature.stage.R
-import com.learnrun.feature.stage.journeyKindText
-import com.learnrun.feature.stage.stageGoalText
 import kotlin.math.min
 import com.learnrun.core.designsystem.R as DesignR
 
@@ -54,7 +52,6 @@ internal fun StageJourneyScreen(
     val density = LocalDensity.current
     val current = plan.current()
     val stageCount = plan.stageCount()
-    val journey = plan.journey
     // 섬이 있는 지형만 이름표를 달고, 마지막 지형의 범위는 여정 마지막 단계에서 끝낸다.
     val zones = LearnRunTheme.zones.all.take(zoneOf(stageCount) + 1)
     val zoneTexts =
@@ -140,24 +137,7 @@ internal fun StageJourneyScreen(
                         modifier = Modifier.semantics { heading() },
                     )
                     Text(
-                        if (journey != null) {
-                            val goal = stageGoalText(journey.journeyGoal, journey.kind)
-                            stringResource(
-                                R.string.stage_journey_subtitle_journey,
-                                journey.journeyIndex,
-                                journeyKindText(journey.kind),
-                                stringResource(
-                                    if (journey.intermediateGoal) {
-                                        R.string.stage_home_journey_intermediate_goal
-                                    } else {
-                                        R.string.stage_home_journey_goal
-                                    },
-                                    goal,
-                                ),
-                            )
-                        } else {
-                            stringResource(R.string.stage_journey_subtitle, LAST_STAGE)
-                        },
+                        stringResource(R.string.stage_journey_subtitle, stageCount),
                         color = colors.textSecondary,
                         style = LearnRunTheme.typography.micro,
                         maxLines = 1,

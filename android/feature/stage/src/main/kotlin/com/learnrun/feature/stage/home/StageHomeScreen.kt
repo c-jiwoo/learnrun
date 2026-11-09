@@ -93,10 +93,7 @@ import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.feature.stage.R
 import com.learnrun.feature.stage.distanceText
 import com.learnrun.feature.stage.durationText
-import com.learnrun.feature.stage.fixedGoalText
-import com.learnrun.feature.stage.journeyKindText
 import com.learnrun.feature.stage.stageAxisText
-import com.learnrun.feature.stage.stageGoalText
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.util.Locale
@@ -716,31 +713,7 @@ private fun SummaryBanner(
     val goal = target.goal
     val distance = goal.distanceMeters?.let { distanceText(it) } ?: kilometersText(summary.distanceKm)
     val time = (goal.durationMs ?: goal.targetTimeMs)?.let { durationText(it) } ?: minutesText(summary.minutes)
-    val journey = plan.journey
-    val journeyLine =
-        journey?.let {
-            stringResource(
-                R.string.stage_home_journey,
-                it.journeyIndex,
-                journeyKindText(it.kind),
-                fixedGoalText(it.fixedGoal),
-                stage,
-                it.stageCount,
-            )
-        }
-    val journeyGoal =
-        journey?.let {
-            stringResource(
-                if (it.intermediateGoal) R.string.stage_home_journey_intermediate_goal else R.string.stage_home_journey_goal,
-                stageGoalText(it.journeyGoal, it.kind),
-            )
-        }
-    val description =
-        listOfNotNull(
-            journeyLine,
-            journeyGoal,
-            stringResource(R.string.stage_home_banner_description, stage, distance, time, pace),
-        ).joinToString(". ")
+    val description = stringResource(R.string.stage_home_banner_description, stage, distance, time, pace)
     LearnRunCard(
         modifier =
             modifier
@@ -753,23 +726,6 @@ private fun SummaryBanner(
                 },
         contentPadding = PaddingValues(start = spacing.xl, end = spacing.xl, top = spacing.section, bottom = spacing.lg),
     ) {
-        // 여정 한 줄("2번째 여정 · 늘리기 30분 · 3/17단계")과 여정 목표. 여정이 없는 stage-1.x 사다리는 시안 그대로 수치만 둔다.
-        if (journeyLine != null && journeyGoal != null) {
-            Text(
-                journeyLine,
-                color = LearnRunTheme.colors.textStrong,
-                style = LearnRunTheme.typography.labelSmall,
-                maxLines = 1,
-                modifier = Modifier.testTag("stage_home_journey"),
-            )
-            Text(
-                journeyGoal,
-                color = LearnRunTheme.colors.textSecondary,
-                style = LearnRunTheme.typography.micro,
-                maxLines = 1,
-                modifier = Modifier.padding(bottom = spacing.sm).testTag("stage_home_journey_goal"),
-            )
-        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
