@@ -36,10 +36,12 @@ internal class PhoneWatchDisplayPublisher(
             var previous: RunSessionSnapshot? = null
             var generatedAt = 0L
             while (isActive) {
+                val cycleStartedAt = nowNanos()
                 val snapshot = reader.snapshot.value
                 val clock = snapshot?.let { clockForRun(it.runId) }
-                if (snapshot !== previous) {
-                    generatedAt = nowNanos()
+                // 일시정지는 고정된 값이 정상이다. 실행 중 갱신이 멎은 값만 만료시킨다.
+                if (snapshot !== previous || snapshot?.state == RunSessionState.PAUSED) {
+                    generatedAt = cycleStartedAt
                     previous = snapshot
                 }
                 if (snapshot != null && clock != null && snapshot.runId == runId &&
@@ -59,7 +61,8 @@ internal class PhoneWatchDisplayPublisher(
                         logger.warning("워치 표시 전송 실패: ${e.javaClass.simpleName}")
                     }
                 }
-                delay(INTERVAL_MS)
+                val elapsedMs = (nowNanos() - cycleStartedAt) / NANOS_PER_MS
+                delay((INTERVAL_MS - elapsedMs).coerceAtLeast(0))
             }
         }
     }
@@ -67,6 +70,7 @@ internal class PhoneWatchDisplayPublisher(
     private companion object {
         // 실기기에서 통신 지연·배터리를 확인한 뒤 조정할 잠정 주기다.
         const val INTERVAL_MS = 1_000L
+        const val NANOS_PER_MS = 1_000_000L
         val logger: Logger = Logger.getLogger(PhoneWatchDisplayPublisher::class.java.name)
     }
 }

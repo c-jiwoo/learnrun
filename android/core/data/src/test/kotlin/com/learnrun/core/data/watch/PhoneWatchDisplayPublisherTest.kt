@@ -13,6 +13,7 @@ import com.learnrun.core.domain.watch.WatchRunDisplaySnapshot
 import com.learnrun.core.fixtures.fatigue.FakeRunSessionReader
 import com.learnrun.core.fixtures.watch.WatchScenarios
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
@@ -137,6 +138,104 @@ class PhoneWatchDisplayPublisherTest {
             runCurrent()
             assertEquals(6, sent.size)
             assertTrue(sent.all { it.watchGeneratedAtNanos == 0L })
+        }
+
+    @Test
+    fun `값이 고정된 일시정지도 최신 전송 시각으로 표시를 유지한다`() =
+        runTest {
+            val fixture = FakeRunSessionReader()
+            fixture.start(WatchScenarios.RUN_ID, mode = RunMode.PHONE_WATCH)
+            val snapshot = MutableStateFlow(fixture.snapshot.value!!.copy(state = RunSessionState.PAUSED))
+            val reader =
+                object : RunSessionReader by fixture {
+                    override val snapshot = snapshot
+                }
+            val sent = mutableListOf<WatchRunDisplaySnapshot>()
+            val active = MutableStateFlow<RunId?>(WatchScenarios.RUN_ID)
+            PhoneWatchDisplayPublisher(
+                WatchMessageOutbox {
+                    sent += it as WatchRunDisplaySnapshot
+                    DomainResult.Success(Unit)
+                },
+                { currentTime * 1_000_000 },
+                { WatchClockSync(2_000_000_000, 0) },
+            ).start(reader, active, backgroundScope)
+            runCurrent()
+            advanceTimeBy(12_000)
+            runCurrent()
+            assertEquals(13, sent.size)
+            assertEquals(14_000_000_000L, sent.last().watchGeneratedAtNanos)
+            assertTrue(sent.last().isFresh(currentTime * 1_000_000 + 2_000_000_000))
+            assertTrue(sent.all { it.state == RunSessionState.PAUSED && it.elapsedMs == snapshot.value.elapsedMs })
+            snapshot.value = snapshot.value.copy(state = RunSessionState.RUNNING)
+            advanceTimeBy(1_000)
+            runCurrent()
+            assertEquals(RunSessionState.RUNNING, sent.last().state)
+            advanceTimeBy(7_000)
+            runCurrent()
+            assertEquals(13_000_000_000L + 2_000_000_000, sent.last().watchGeneratedAtNanos)
+            assertEquals(19, sent.size)
+            active.value = null
+            runCurrent()
+            advanceTimeBy(5_000)
+            runCurrent()
+            assertEquals(19, sent.size)
+        }
+
+    @Test
+    fun `전송이 느려도 전송 시작 주기에 지연을 더하지 않는다`() =
+        runTest {
+            val reader = FakeRunSessionReader()
+            reader.start(WatchScenarios.RUN_ID, mode = RunMode.PHONE_WATCH)
+            val starts = mutableListOf<Long>()
+            PhoneWatchDisplayPublisher(
+                WatchMessageOutbox {
+                    starts += currentTime
+                    delay(900)
+                    DomainResult.Success(Unit)
+                },
+                { currentTime * 1_000_000 },
+                { WatchClockSync(0, 0) },
+            ).start(reader, MutableStateFlow(WatchScenarios.RUN_ID), backgroundScope)
+            runCurrent()
+            advanceTimeBy(3_500)
+            runCurrent()
+            assertEquals(listOf(0L, 1_000L, 2_000L, 3_000L), starts)
+        }
+
+    @Test
+    fun `전송 제한 시간을 넘겨도 다음 주기에 최신 값만 보낸다`() =
+        runTest {
+            val fixture = FakeRunSessionReader()
+            fixture.start(WatchScenarios.RUN_ID, mode = RunMode.PHONE_WATCH)
+            val snapshot = MutableStateFlow(fixture.snapshot.value)
+            val reader =
+                object : RunSessionReader by fixture {
+                    override val snapshot = snapshot
+                }
+            val starts = mutableListOf<Long>()
+            val sent = mutableListOf<WatchRunDisplaySnapshot>()
+            var slow = true
+            PhoneWatchDisplayPublisher(
+                WatchMessageOutbox {
+                    starts += currentTime
+                    if (slow) delay(1_500)
+                    sent += it as WatchRunDisplaySnapshot
+                    DomainResult.Success(Unit)
+                },
+                { currentTime * 1_000_000 },
+                { WatchClockSync(0, 0) },
+            ).start(reader, MutableStateFlow(WatchScenarios.RUN_ID), backgroundScope)
+            runCurrent()
+            advanceTimeBy(2_500)
+            runCurrent()
+            assertTrue(sent.isEmpty())
+            snapshot.value = snapshot.value!!.copy(distanceMeters = 200.0)
+            slow = false
+            advanceTimeBy(500)
+            runCurrent()
+            assertEquals(listOf(0L, 1_000L, 2_000L, 3_000L), starts)
+            assertEquals(listOf(200.0), sent.map { it.distanceMeters })
         }
 
     @Test

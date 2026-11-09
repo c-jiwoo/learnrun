@@ -36,6 +36,45 @@ class PhoneWatchDisplayTest {
     )
 
     @Test
+    fun `거절한 무효 만료 미래 snapshot은 정상 메시지의 순서 기준을 바꾸지 않는다`() {
+        val rejected =
+            listOf(
+                snapshot(100).copy(goalProgress = 2.0),
+                snapshot(100).copy(state = RunSessionState.FINISHING),
+                snapshot(100).copy(protocolVersion = "2.0"),
+                snapshot(100).copy(runId = Id(UUID.randomUUID())),
+                snapshot(100, -WatchRunDisplaySnapshot.FRESHNESS_NANOS - 1),
+                snapshot(100, WatchRunDisplaySnapshot.FUTURE_TOLERANCE_NANOS + 1),
+            )
+        // 만료 사례도 생성 시각 자체는 유효하도록 현재 워치 시각을 뒤로 옮긴다.
+        now = WatchRunDisplaySnapshot.FRESHNESS_NANOS + 1
+        for (invalid in rejected) {
+            display.start(runId = WatchScenarios.RUN_ID)
+            display.update(snapshot())
+            display.update(invalid.copy(watchGeneratedAtNanos = invalid.watchGeneratedAtNanos + now))
+            assertEquals(
+                1L,
+                display.state.value!!
+                    .display!!
+                    .seq,
+            )
+            display.update(snapshot(2).copy(distanceMeters = 250.0))
+            assertEquals(
+                2L,
+                display.state.value!!
+                    .display!!
+                    .seq,
+            )
+            assertEquals(
+                250.0,
+                display.state.value!!
+                    .display!!
+                    .distanceMeters,
+            )
+        }
+    }
+
+    @Test
     fun `다른 기록과 중복 역순 및 종료 뒤 표시는 무시한다`() {
         display.update(snapshot())
         assertNull(display.state.value)

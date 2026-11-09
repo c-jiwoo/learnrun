@@ -68,8 +68,8 @@ class PhoneWatchDisplay(
     fun update(snapshot: WatchRunDisplaySnapshot) {
         val current = mutable.value ?: return
         if (snapshot.runId != runId || snapshot.seq <= displaySeq || snapshot.validate() is DomainResult.Failure) return
-        displaySeq = snapshot.seq
         if (!snapshot.isFresh(nowNanos())) return
+        displaySeq = snapshot.seq
         mutable.value =
             current.copy(display = snapshot, paused = snapshot.state == RunSessionState.PAUSED)
     }
