@@ -8,11 +8,12 @@
 - **Rationale**: 추적 로직을 003에 복제하지 않으면서 측정 규칙은 한 곳에 둔다. 순수 함수라 006 없이 fixture로 검증한다.
 - **Alternatives considered**: 측정 전용 추적 서비스는 006 FR-005·007·029와 중복된다. 006 안에 측정 규칙을 넣으면 003 변경이 006 배포에 묶인다.
 
-## R2. 측정 구성과 걷기·달리기 일정
+## R2. 측정 구성 (2026-11-09 개정)
 
-- **Decision**: `experience=NEW`면 `WALK_RUN`, 그 외 `COMFORTABLE`(FR-001). `WALK_RUN`은 달리기 1분으로 시작해 걷기 1분과 번갈아 하며, 구간 경계는 출발부터의 경과 시간으로 정한다. 구간이 바뀔 때마다 음성 이벤트를 낸다. 일정은 `AssessmentPlan.segments`로 미리 만들어 재현 가능하게 한다.
-- **Rationale**: 일정이 경과 시간에만 의존하면 같은 샘플에서 같은 구간이 나온다(FR-010). 걷기는 멈춤이 아니므로 이동 시간으로 경계를 정할 이유가 없다.
-- **Alternatives considered**: 속도로 달리기·걷기를 감지하는 방식은 결과가 기기 센서에 따라 달라진다.
+- **Decision**: 새 측정은 경험과 관계없이 `configuration=COMFORTABLE`로 시작한다. `experience=NEW`(처음 달려요)는 구성 대신 측정 계획의 끝을 10분으로 둔다(R3). 걷기·달리기 구간 일정(`AssessmentPlan.segments`)과 구간 전환 음성은 만들지 않는다(빈 목록). `WALK_RUN`은 2026-11-09 전에 저장된 측정 결과·run을 읽기 위해 001 enum에 그대로 남기고 새로 쓰지 않는다. 그 측정은 R7·R8에서 `COMFORTABLE`과 같이 계산한다.
+- **Rationale**: spec FR-001·FR-013(2026-11-09)으로 처음 달려요도 쉬지 않고 달리고 여정 규칙도 같아져서, 구성 값으로 계산을 나눌 이유가 없다. 새 enum 값을 만들면 001 계약·서버·Room·011 계열 키를 함께 바꿔야 하지만, 10분 끝은 이미 계약에 있는 `RunStart.safetyLimitMs`로 표현된다.
+- **Alternatives considered**: 처음 달려요용 새 구성 값(예: `TEN_MINUTES`)은 001 계약 개정이 필요하고 계산이 같아 얻는 것이 없다. `WALK_RUN`을 지우면 이전 측정 행을 읽지 못한다.
+- **이전 결정(2026-10-19~11-08)**: `experience=NEW`면 `WALK_RUN`(달리기 1분·걷기 1분을 출발부터의 경과 시간으로 번갈아 하고 구간마다 음성 이벤트), 그 외 `COMFORTABLE`이었다.
 
 ## R3. 종료 목표·안전 상한 확정과 `GoalSnapshot`
 
@@ -25,7 +26,7 @@
   | RECORD | `targetDistanceMeters` | `{RECORD, distanceMeters, targetTimeMs?}` |
   | WEIGHT | 없음 | 과거 측정 run의 snapshot에 프로필 `goal`을 그대로 보존(`{WEIGHT, targetWeightKg?, periodWeeks?}` 또는 null). 새 측정은 `ProfileStageTarget`으로 DURATION·목표 없음으로 시작한다(2026-10-29) |
 
-  안전 상한은 NEW 30분, 그 외 90분이고 `safetyLimitMs`에 넣는다. 시간 목표는 쉬지 않고 버틴 시간(R4)으로, 거리 목표는 누적 거리로, 안전 상한은 경과 시간으로 판단한다.
+  안전 상한은 NEW 10분(2026-11-09 변경, 이전 30분), 그 외 90분이고 `safetyLimitMs`에 넣는다. NEW 측정은 종료 목표를 두지 않고 10분 상한으로만 끝낸다. 축·목표는 위 표대로 `goalSnapshot`과 `MeasurementResult.axis`·`goal`에 기록하지만 `AssessmentEndPolicy`는 NEW의 목표 도달을 보지 않는다(spec FR-002). NEW의 10분은 경과 시간이 아니라 이동 시간(R4의 20초 미만 짧은 멈춤과 R5의 앱 공백을 뺀 시간)으로 판단해, 10분에 끝난 측정이 무효 기준(이동 10분)에 걸리지 않게 한다. 10분에 닿으면 `endReason=SAFETY_LIMIT`이다(001 enum을 바꾸지 않는다). 시간 목표는 쉬지 않고 버틴 시간(R4)으로, 거리 목표는 누적 거리로, 안전 상한은 경과 시간으로 판단한다.
 - **Rationale**: FR-002는 시작 때 축·목표·상한을 고정한다. 재측정도 시작 시점에 적용 중인 값을 쓴다.
 - **001 계약 1.1.0**: `GoalSnapshot.goal`은 nullable이고 `Goal` 하위 필드(RECORD `targetTimeMs`, WEIGHT `targetWeightKg`·`periodWeeks`)는 선택이다. 목표가 없거나 일부만 있는 러닝 기록과 과거 WEIGHT 측정 run·결과도 서버 `POST /me/runs:sync`·`foundation:sync`에서 받아야 한다. 신규 측정 계획은 러닝 목표 종류 세 가지(DURATION·DISTANCE·RECORD)만 종료 목표로 쓰고 WEIGHT 프로필은 목표 없는 DURATION 측정으로 해석한다. 스테이지 축은 이와 별개로 시간 고정·거리 고정 둘이다(002 FR-027·FR-028). 과거 WEIGHT run의 사다리 제안은 만들지 않는다.
 - **Alternatives considered**: 목표가 없을 때 안전 상한을 시간 목표로 넣는 방식은 목표 도달과 안전 상한 종료 사유를 구분하지 못한다.
@@ -60,18 +61,18 @@
 
 ## R7. 편한 페이스
 
-- **Decision**: `COMFORTABLE`은 이동 시간 ÷ 거리(초/km). `WALK_RUN`은 R2 일정의 달리기 구간에 속한 이동 시간과 거리만 쓴다. 거리 0이면 null(유효 측정은 300m 이상이라 실제로는 값이 있다). GAP 보정은 하지 않는다.
-- **Rationale**: FR-008과 Assumptions(GAP 미적용 초안).
+- **Decision**: 구성과 관계없이 이동 시간 ÷ 거리(초/km)다(2026-11-09 변경: `WALK_RUN`의 달리기 구간만 쓰던 계산 폐기). 이전 `WALK_RUN` 측정도 다시 계산하면 같은 식을 쓴다. 거리 0이면 null(유효 측정은 300m 이상이라 실제로는 값이 있다). GAP 보정은 하지 않는다. `MeasurementComputation`에 가장 긴 달리기 구간(`longestRun*`)은 두지 않는다.
+- **Rationale**: FR-008과 Assumptions(GAP 미적용 초안). 처음 달려요도 쉬지 않고 달리므로 달리기 구간을 따로 고를 이유가 없다.
 - **확인 필요(후속: 003 clarify, checklist 후보 3)**: 편한 페이스에 GAP를 적용할지. 확정 전까지 미적용.
-- **Alternatives considered**: 전체 평균(걷기 포함)은 NEW 사용자의 러닝 페이스를 과소평가한다.
+- **Alternatives considered**: 달리기 구간만 쓰는 이전 방식은 일정 구간이 없는 새 측정에 적용할 수 없다.
 - **예상 기록 저장**: 프로필 목표가 RECORD(거리 고정 + 목표 기록)인 유효 측정에서 측정 거리가 목표 거리보다 짧으면 `ExpectedRecord`(측정 기록의 VDOT로 환산한 목표 거리 예상 기록, 초 단위 올림, 2026-11-06 변경)를 001 계약 1.1.0 `MeasurementResult.estimatedTargetTimeMs`에 측정 때 저장한다. 목표 거리에 닿은 측정은 009 목표 거리 실측 기록을 쓰므로 null이다(spec Edge Case). 다른 축·무효 측정도 null이다. 011과 002 설정 화면은 이 값을 다시 계산하지 않고 읽는다. VDOT 식은 004 `JourneyRules.vdot` 하나만 쓰고 003에 복제하지 않는다(거리 고정 1단계 계산과 같은 구현).
 
 ## R8. 첫 여정 1단계 계산 (2026-11-06 개편)
 
-- **Decision**: 004 `JourneyRules.firstJourney`가 아래 순서로 계산한다(2026-11-06 결정: 계산은 004 한 곳). 003 `LadderRecommender`는 그 결과(`JourneyPreview`)에 이유 한 줄을 붙여 `LadderRecommendation`으로 옮기기만 하고 VDOT·0.9 환산·걷기 판별을 다시 하지 않는다. 입력은 측정 결과·`MeasurementComputation`(`longestRun*`)과 002 `ProfileStageTarget`(스테이지 축, 고정값, 목표 기록)이다. 체감 강도는 입력으로 받지 않는다. 0.9·1km당 8분 30초·±15초/km는 004 `StageRuleConfig`에 있다.
+- **Decision**: 004 `JourneyRules.firstJourney`가 아래 순서로 계산한다(2026-11-06 결정: 계산은 004 한 곳). 003 `LadderRecommender`는 그 결과(`JourneyPreview`)에 이유 한 줄을 붙여 `LadderRecommendation`으로 옮기기만 하고 VDOT·0.9 환산·걷기 판별을 다시 하지 않는다. 입력은 측정 결과와 002 `ProfileStageTarget`(스테이지 축, 고정값, 목표 기록)이다(2026-11-09: 가장 긴 달리기 구간 입력 폐기). 체감 강도는 입력으로 받지 않는다. 0.9·1km당 8분 30초·±15초/km는 004 `StageRuleConfig`에 있다.
   1. VDOT: 측정 기록(`distanceMeters`, `sustainedMs`)으로 Daniels–Gilbert 식의 VDOT를 구한다(v = d/t m/min, VO2 = −4.60 + 0.182258v + 0.000104v², pct = 0.8 + 0.1894393e^(−0.012778t) + 0.2989558e^(−0.1932605t), VDOT = VO2/pct). 식은 004의 여정 규칙과 같은 구현 하나만 쓴다.
   2. 기본 경로: 시간 고정은 고정 시간에 대한 VDOT 예상 거리 × 0.9를 10m 단위로 내려 늘리기 여정 1단계 거리로, 거리 고정은 고정 거리에 대한 VDOT 예상 기록 ÷ 0.9를 1초 단위로 올려 줄이기 여정 1단계 기록으로 정한다.
-  3. 걷기 판별: 2의 1단계 목표 페이스가 1km당 8분 30초보다 느리면 버티기 여정으로 간다. 1단계는 `sustainedMs`(시간 고정) 또는 `distanceMeters`(거리 고정) × 0.9, 마지막 단계는 고정값이다. `WALK_RUN` 측정은 페이스와 관계없이 버티기 여정이고 1단계는 `longestRunMs`·`longestRunMeters` × 0.9다. 버티기 1단계가 이미 고정값 이상이면 2의 기본 경로를 쓴다(spec Edge Case).
+  3. 걷기 판별: 2의 1단계 목표 페이스가 1km당 8분 30초보다 느리면 버티기 여정으로 간다. 1단계는 `sustainedMs`(시간 고정) 또는 `distanceMeters`(거리 고정) × 0.9, 마지막 단계는 고정값이다. 처음 달려요 측정과 이전 `WALK_RUN` 측정도 같은 판별을 쓰고, 구성만으로 버티기 여정을 고르지 않는다(2026-11-09 변경). 버티기 1단계가 이미 고정값 이상이면 2의 기본 경로를 쓴다(spec Edge Case).
   4. 004 상한(고정 시간 120분, 고정 거리 42.195km)과 단위(거리 10m 내림, 기록 1초 올림, 버티기 시간 1초 내림)로 맞춘다.
   5. 30단계로 최종 목표(버티기는 고정값)에 닿지 못하면 `JourneyPreview.intermediateOptions`에 004 FR-010 이정표 후보를 담는다(기본 선택 = 가장 큰 값). 003 첫 여정 화면은 이 후보가 있을 때만 004 다음 목표 정하기와 같은 선택 UI로 보여 주고, 고른 값을 "시작" 때 여정 목표(`journeyGoal`)로 001 `selectLadder` → 004 `createInitialLadder`에 넘긴다(spec FR-024).
 
@@ -109,13 +110,12 @@
 
 ## R12. 3회 연속 무효 안내
 
-- **Decision**: `InvalidStreakAdvisor`가 측정 시각 순으로 마지막 유효 측정 이후의 무효 결과를 센다. 3회 이상이면 가장 많이 나온 사유에 맞는 안내를 강조한다. `POOR_GPS`는 하늘이 트인 장소 안내, `endReason=STOP`이면서 `SHORT_MOVING_TIME`·`SHORT_DISTANCE`면 "걷기는 멈춤이 아니에요"와 걷기·달리기 섞기(1분/1분) 권유. 구성은 사용자가 바꾸지 않으며 안내만 한다. 첫 유효 측정 전에는 임시 사다리를 만들지 않는다.
-- **Rationale**: FR-021. 별도 저장 없이 측정 이력에서 계산한다.
-- **확인 필요(후속: 003 clarify)**: 걷기·달리기 섞기를 "권한다"가 NEW가 아닌 사용자의 측정 구성을 바꾸는 선택지를 뜻하는지. 임시로 안내 문구만 보여 주고 구성은 FR-001대로 둔다.
+- **Decision**: `InvalidStreakAdvisor`가 측정 시각 순으로 마지막 유효 측정 이후의 무효 결과를 센다. 3회 이상이면 가장 많이 나온 사유에 맞는 안내를 강조한다. `POOR_GPS`는 하늘이 트인 장소 안내, `endReason=STOP`이면서 `SHORT_MOVING_TIME`·`SHORT_DISTANCE`면 "걷기는 멈춤이 아니에요"와 "힘들면 속도를 줄이거나 걸어서라도 10분 동안 멈추지 말아요" 안내(2026-11-09 변경: 걷기·달리기 섞기 권유 폐기). 구성은 바꾸지 않으며 안내만 한다. 첫 유효 측정 전에는 임시 사다리를 만들지 않는다.
+- **Rationale**: FR-021. 별도 저장 없이 측정 이력에서 계산한다. 걷기·달리기 섞기 구성이 없어져 이전 "권한다"의 뜻을 따질 필요가 없다.
 
 ## R13. 음성 문구
 
-- **Decision**: phrase key `assessment.start`("편하게 달려요, 숨이 차면 속도를 줄여요"), `assessment.segment.run`, `assessment.segment.walk`, `assessment.goal_reached`, `assessment.safety_limit`, `assessment.stopped`와 추천 이유 문구 key를 001 `PhraseRegistry`에 등록해 `checkCoachPhrases` 검사 대상에 넣는다. `shared/coach/coach-rules.json`은 규칙 원본이라 003이 고치지 않는다. 006 TTS가 재생한다. 시작 문구는 20자를 넘어 TTS 실측 검사가 필요하다.
+- **Decision**: phrase key `assessment.start`("편하게 달려요, 숨이 차면 속도를 줄여요"), `assessment.segment.run`, `assessment.segment.walk`(2026-11-09부터 새 측정에서 재생하지 않음), `assessment.goal_reached`, `assessment.safety_limit`, `assessment.stopped`와 추천 이유 문구 key를 001 `PhraseRegistry`에 등록해 `checkCoachPhrases` 검사 대상에 넣는다. `shared/coach/coach-rules.json`은 규칙 원본이라 003이 고치지 않는다. 006 TTS가 재생한다. 시작 문구는 20자를 넘어 TTS 실측 검사가 필요하다.
 - **Rationale**: 001 FR-023. 측정 문구도 같은 checker를 통과해야 한다.
 - **확인 필요(후속: 001 코치 규칙)**: 시작 문구가 실측 3초를 넘거나 쉼표로 이어진 두 절을 "한 문장"으로 인정하지 않으면 spec FR-003 문구를 고쳐야 한다.
 
@@ -136,8 +136,8 @@
 
 | 항목 | 임시 기본값 | 근거 |
 | --- | --- | --- |
-| 측정 구성 | NEW 달리기 1분·걷기 1분, 그 외 편한 페이스 | FR-001 |
-| 안전 상한 | NEW 30분, 그 외 90분 | FR-002 |
+| 측정 구성 | 모두 쉬지 않고 달리기(`COMFORTABLE`). NEW는 10분에 끝남(2026-11-09 변경, 이전 달리기 1분·걷기 1분) | FR-001 |
+| 안전 상한 | NEW 10분(종료 목표 없음), 그 외 90분 | FR-002 |
 | 멈춤 종료 | 20초 | FR-006 |
 | 무효 기준 | 이동 10분·거리 300m 미만, 신호 불량 50% 이상, 권한 회수 | FR-009 |
 | 신호 불량 판정 | 006 기준, 확정 전 정확도 20m 초과 | R6 |
