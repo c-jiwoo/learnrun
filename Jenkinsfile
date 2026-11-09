@@ -194,7 +194,40 @@ def androidBuild(String gradleArgs) {
     }
     if (isDevPush) {
         archiveArtifacts artifacts: 'android/app/build/outputs/apk/**/*.apk, android/wear/build/outputs/apk/**/*.apk', fingerprint: true
+        // 노트북 agent에서 빌드했으면 controller가 publishApk로 올릴 수 있게 넘긴다.
+        stash name: 'apk', includes: 'android/app/build/outputs/apk/**/*.apk, android/wear/build/outputs/apk/**/*.apk', allowEmpty: true
     }
+}
+
+// dev push로 만든 APK를 호스트 /srv/learnrun/apk(컨테이너 /srv/learnrun-apk)에 올린다. nginx가 https://learn-run.run/download/로
+// 공개한다(infra/README.md). 빌드마다 번호 폴더를 만들고 latest 링크를 바꿔, 받는 도중에 파일이 바뀌지 않게 한다. 최근 5개만 남긴다.
+// 범위 빌드라 fake APK가 없으면 server APK만 올린다. controller에서 부른다.
+def publishApk() {
+    sh '''#!/bin/bash
+        set -eo pipefail
+        root=/srv/learnrun-apk
+        dir="$root/builds/$BUILD_NUMBER"
+        rm -rf "$dir" && mkdir -p "$dir"
+        # 증분 빌드라 예전 빌드의 APK가 출력 폴더에 남아 있을 수 있다. 이번 Android 단계 뒤에 만든 것만 올린다.
+        put() {
+            f=$(find "$1" -maxdepth 1 -name '*.apk' -newer .android-start 2>/dev/null | head -1 || true)
+            if [ -n "$f" ]; then cp "$f" "$dir/$2"; fi
+        }
+        put android/app/build/outputs/apk/server/debug learnrun-app.apk
+        put android/wear/build/outputs/apk/server/debug learnrun-wear.apk
+        put android/app/build/outputs/apk/fake/debug learnrun-app-fake.apk
+        put android/wear/build/outputs/apk/fake/debug learnrun-wear-fake.apk
+        if [ ! -f "$dir/learnrun-app.apk" ]; then
+            echo "올릴 APK가 없다."
+            rm -rf "$dir"
+            exit 1
+        fi
+        printf 'build #%s\\ncommit %s\\nbuilt %s\\n' "$BUILD_NUMBER" "$GIT_COMMIT" "$(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M KST')" > "$dir/build.txt"
+        chmod -R a+rX "$dir"
+        ln -sfn "builds/$BUILD_NUMBER" "$root/latest.new" && mv -T "$root/latest.new" "$root/latest"
+        ls -1 "$root/builds" | sort -n | head -n -5 | while read -r old; do rm -rf "$root/builds/$old"; done
+        ls -l "$dir"
+    '''
 }
 
 // 키가 비면 지도가 단색인 APK가 조용히 나오므로 빌드를 실패시킨다. androidBuild의 dir('android') 안에서 부른다.
@@ -460,6 +493,8 @@ pipeline {
                     when { expression { runAndroid } }
                     steps {
                         script {
+                            // publishApk가 이번 빌드에서 만든 APK만 고르는 기준 시각이다.
+                            sh 'touch .android-start'
                             if (androidAgentReady()) {
                                 try {
                                     node('android') {
@@ -475,6 +510,11 @@ pipeline {
                                 } finally {
                                     unstash 'android-log'
                                 }
+                                if (isDevPush) {
+                                    // controller에 남은 예전 EC2 빌드 APK가 섞이지 않게 지우고 받는다.
+                                    sh 'rm -rf android/app/build/outputs/apk android/wear/build/outputs/apk'
+                                    unstash 'apk'
+                                }
                             } else {
                                 try {
                                     androidBuild('--max-workers=2 -Pkotlin.compiler.execution.strategy=in-process')
@@ -484,6 +524,12 @@ pipeline {
                                     dir('android') {
                                         sh './gradlew --stop || true'
                                     }
+                                }
+                            }
+                            if (isDevPush) {
+                                // 다운로드 경로에 못 올려도 빌드·배포는 그대로 성공으로 둔다.
+                                catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE') {
+                                    publishApk()
                                 }
                             }
                         }

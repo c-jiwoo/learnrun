@@ -17,7 +17,7 @@
   - `k15e104.p.ssafy.io`: SSAFY 주소. SSH, GitLab webhook(`/jenkins/project/`), Mattermost 알림 GIF(`/static/ci/`)가 쓴다. `/api/`도 그대로 열어 둔다.
 - SSH는 SSAFY가 준 주소(`ssh K15E104`, `k15e104.p.ssafy.io:22`)로 접속한다.
 - Tailscale은 관리 콘솔 전용이다. Jenkins UI, PostgreSQL, 앞으로 붙일 Redis·Grafana는 tailnet에서만 열고 공개 nginx에 올리지 않는다.
-- 공개는 nginx(80·443)의 `/api/`와 GitLab webhook 경로(`/jenkins/project/`, POST만)뿐이다.
+- 공개는 nginx(80·443)의 `/api/`, GitLab webhook 경로(`/jenkins/project/`, POST만), dev 빌드 APK 다운로드(`learn-run.run/download/`)뿐이다.
 - ufw: 기본 차단(`default deny incoming`)에 공개 인터페이스는 22·80·443, `tailscale0`은 전부 허용한다. Jenkins는 ufw와 별개로 Tailscale IP에만 listen한다.
 - Docker가 publish한 포트는 ufw를 거치지 않는다. 그래서 기본 publish 주소를 `127.0.0.1`로 두고(`/etc/docker/daemon.json`의 `"ip"`), 관리 포트는 Tailscale IP(`100.117.255.125`)에만 publish한다. 부팅 때 그 IP가 먼저 있어야 하므로 Docker는 tailscaled 다음에 뜬다(`systemd/docker-after-tailscale.conf`).
 - 서버에서만 만드는 파일: `jenkins/jenkins.env`, `dev-server/server.env`, `observability/observability.env`, `observability/postgres-exporter.env`, `admin-web/admin-web.env`. 각 `.example`을 복사해 채운다.
@@ -69,6 +69,29 @@ cd jenkins && docker compose up -d --build
 ```
 
 인증서 갱신은 certbot 패키지의 systemd timer가 같은 webroot로 한다. 갱신 뒤 nginx reload는 `/etc/letsencrypt/renewal-hooks/deploy/`에 `systemctl reload nginx` 스크립트를 둔다.
+
+## dev 빌드 APK 다운로드
+
+dev push 빌드가 성공하면 Jenkinsfile `publishApk`가 APK를 호스트 `/srv/learnrun/apk/builds/<빌드 번호>/`에 올리고 `latest` 링크를 바꾼다. nginx가 이 폴더를 `https://learn-run.run/download/`로 공개한다. 링크만 알면 누구나 받는다(2026-11-09 결정).
+
+| 주소 | 내용 |
+| --- | --- |
+| `/download/latest/learnrun-app.apk` | 앱, 개발 서버(server flavor) |
+| `/download/latest/learnrun-wear.apk` | 워치, 개발 서버 |
+| `/download/latest/learnrun-app-fake.apk`, `learnrun-wear-fake.apk` | fake flavor. 그 빌드에서 앱·워치 모듈이 바뀌었을 때만 있다 |
+| `/download/latest/build.txt` | 빌드 번호·커밋·빌드 시각(KST) |
+| `/download/builds/` | 최근 5개 빌드 |
+
+- Android가 바뀌지 않은 dev push는 APK를 만들지 않아 `latest`가 그대로다.
+- 올리기가 실패해도 빌드 결과는 성공으로 두고 Android 단계만 UNSTABLE로 표시한다.
+
+처음 한 번(서버):
+
+```bash
+sudo install -d -o 1000 -g 1000 -m 755 /srv/learnrun/apk   # Jenkins 컨테이너 사용자(uid 1000)가 쓴다
+cd /home/ubuntu/workspace/S15P31E104/infra/jenkins && docker compose up -d   # 새 mount 반영. 도는 빌드가 없을 때
+sudo nginx -t && sudo systemctl reload nginx
+```
 
 ## DEM 고도 타일(009)
 
