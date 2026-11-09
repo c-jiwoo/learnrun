@@ -321,6 +321,7 @@ private fun figmaRecommend(name: String) =
                     pace = PaceRange(438.0, 468.0),
                     intermediateOptions = emptyList(),
                     selectedIntermediate = null,
+                    finalGoal = Goal(Axis.DURATION, durationMs = 30 * 60_000L),
                     reassessment = false,
                     applyAxis = Axis.DURATION,
                     applyGoal = null,

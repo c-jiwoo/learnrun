@@ -36,6 +36,8 @@ sealed interface LadderRecommendUiState {
         val pace: PaceRange,
         val intermediateOptions: List<Goal>,
         val selectedIntermediate: Goal?,
+        // 중간 목표를 고를 때 보여 주는 최종 목표(범위로 자른 값, 없으면 고정값).
+        val finalGoal: Goal?,
         val reassessment: Boolean,
         val applyAxis: Axis,
         val applyGoal: Goal?,
@@ -108,6 +110,7 @@ class LadderRecommendViewModel(
             intermediateOptions = options,
             // 다시 그려도 사용자가 고른 값을 지키고, 처음에는 가장 어려운 값을 골라 둔다.
             selectedIntermediate = keptSelection?.takeIf { it in options } ?: recommendation?.defaultIntermediate,
+            finalGoal = recommendation?.let { it.finalTarget ?: it.fixedValue },
             reassessment = measurement.type == MeasurementType.REASSESSMENT,
             applyAxis = reservation.axis,
             applyGoal = reservation.goal,

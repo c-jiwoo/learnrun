@@ -124,6 +124,7 @@ private fun recommend(
                 pace = sample.expected.pace,
                 intermediateOptions = sample.expected.intermediateOptions,
                 selectedIntermediate = sample.expected.defaultIntermediate,
+                finalGoal = sample.expected.finalTarget ?: sample.expected.fixedValue,
                 reassessment = reassessment,
                 applyAxis = sample.expected.fixedValue.axis,
                 applyGoal = sample.expected.finalTarget ?: sample.expected.fixedValue,

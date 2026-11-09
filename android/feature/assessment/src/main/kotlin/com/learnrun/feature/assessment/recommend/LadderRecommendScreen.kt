@@ -26,6 +26,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.learnrun.core.designsystem.component.JourneyGoalOption
+import com.learnrun.core.designsystem.component.JourneyGoalPicker
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
 import com.learnrun.core.designsystem.component.LearnRunTag
@@ -50,10 +52,15 @@ import com.learnrun.feature.assessment.assessmentTopBarGap
 import com.learnrun.feature.assessment.durationText
 import com.learnrun.feature.assessment.firstZoneSky
 import com.learnrun.feature.assessment.goalText
+import com.learnrun.feature.assessment.journeyGoalText
+import com.learnrun.feature.assessment.journeyKindText
 import com.learnrun.feature.assessment.sceneGlow
 
 object LadderRecommendTestTags {
     const val START = "assessment_recommend_start"
+    const val INTERMEDIATE = "assessment_recommend_intermediate"
+
+    fun intermediateOption(index: Int) = "assessment_recommend_intermediate_$index"
 }
 
 /** 제안 화면 route. 고르면 [onDone]으로 스테이지 홈에 돌아간다. [onBack]이 있으면 왼쪽 위 뒤로 키를 보인다. */
@@ -66,7 +73,12 @@ fun LadderRecommendRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val done by viewModel.done.collectAsStateWithLifecycle()
     LaunchedEffect(done) { if (done) onDone() }
-    LadderRecommendScreen(state = state, onStart = viewModel::onStart, onBack = onBack)
+    LadderRecommendScreen(
+        state = state,
+        onStart = viewModel::onStart,
+        onSelectIntermediate = viewModel::onSelectIntermediate,
+        onBack = onBack,
+    )
 }
 
 @Composable
@@ -74,6 +86,7 @@ fun LadderRecommendScreen(
     state: LadderRecommendUiState,
     onStart: () -> Unit,
     modifier: Modifier = Modifier,
+    onSelectIntermediate: (Goal) -> Unit = {},
     onBack: (() -> Unit)? = null,
 ) {
     when (state) {
@@ -98,7 +111,7 @@ fun LadderRecommendScreen(
         }
 
         is LadderRecommendUiState.Ready -> {
-            Proposal(state, onStart, onBack, modifier)
+            Proposal(state, onStart, onSelectIntermediate, onBack, modifier)
         }
     }
 }
@@ -107,6 +120,7 @@ fun LadderRecommendScreen(
 private fun Proposal(
     state: LadderRecommendUiState.Ready,
     onStart: () -> Unit,
+    onSelectIntermediate: (Goal) -> Unit,
     onBack: (() -> Unit)?,
     modifier: Modifier,
 ) {
@@ -148,11 +162,16 @@ private fun Proposal(
                 },
         )
         StageCard(
-            eyebrow = AnnotatedText(stringResource(R.string.assessment_recommend_first_goal)),
+            eyebrow =
+                AnnotatedText(
+                    state.kind?.let { stringResource(R.string.assessment_recommend_first_goal_kind, journeyKindText(it)) }
+                        ?: stringResource(R.string.assessment_recommend_first_goal),
+                ),
             goal = state.firstGoal,
             state = state,
             reason = state.reason,
         )
+        IntermediatePicker(state, onSelectIntermediate)
         if (state.reassessment) {
             // 재측정은 선택 전 자동 적용하지 않고 다음 스테이지 달리기부터 적용한다(FR-019·020).
             AssessmentNote(modifier = Modifier.padding(horizontal = spacing.screenHorizontal).padding(top = spacing.lg)) {
@@ -243,11 +262,13 @@ private fun StageCard(
     val time = LocalTimeFormatter.current
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
+    // 여정 종류가 있으면 004 홈과 같은 단계 목표 글을 쓴다. 여정 종류가 없는 이전 제안만 축별 글로 남는다.
     val goalLine =
-        stringResource(
-            if (goal.axis == Axis.DURATION) R.string.assessment_goal_duration_line else R.string.assessment_goal_distance_line,
-            goalText(goal),
-        )
+        state.kind?.let { journeyGoalText(goal, it) }
+            ?: stringResource(
+                if (goal.axis == Axis.DURATION) R.string.assessment_goal_duration_line else R.string.assessment_goal_distance_line,
+                goalText(goal),
+            )
     LearnRunCard(
         modifier =
             Modifier
@@ -320,6 +341,32 @@ private fun StageCard(
         Spacer(Modifier.height(spacing.section))
         Text(text = reason, style = LearnRunTheme.typography.bodySmall, color = colors.textStrong)
     }
+}
+
+/** 30단계로 최종 목표에 못 닿을 때만 중간 목표를 고른다. 기본은 가장 어려운 값이다(FR-024, US2 AS10). */
+@Composable
+private fun IntermediatePicker(
+    state: LadderRecommendUiState.Ready,
+    onSelect: (Goal) -> Unit,
+) {
+    val kind = state.kind ?: return
+    val options = state.intermediateOptions
+    val selected = options.indexOf(state.selectedIntermediate)
+    if (options.isEmpty() || selected < 0) return
+    val finalGoal = state.finalGoal ?: options.last()
+    JourneyGoalPicker(
+        title = stringResource(R.string.assessment_recommend_intermediate_title),
+        description = stringResource(R.string.assessment_recommend_intermediate_body, journeyGoalText(finalGoal, kind)),
+        options = options.map { JourneyGoalOption(journeyGoalText(it, kind)) },
+        selectedIndex = selected,
+        onSelect = { index -> onSelect(options[index]) },
+        modifier =
+            Modifier
+                .padding(horizontal = LearnRunTheme.spacing.screenHorizontal)
+                .padding(top = LearnRunTheme.spacing.lg)
+                .testTag(LadderRecommendTestTags.INTERMEDIATE),
+        optionModifier = { Modifier.testTag(LadderRecommendTestTags.intermediateOption(it)) },
+    )
 }
 
 @Composable

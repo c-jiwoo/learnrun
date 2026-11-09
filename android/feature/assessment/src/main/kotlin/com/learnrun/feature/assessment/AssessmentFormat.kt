@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.model.stage.JourneyKind
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.util.Locale
@@ -21,6 +22,51 @@ internal object AssessmentFormat {
         if (meters < 1_000) return "${meters.toLong()}m"
         val km = BigDecimal(meters / 1_000).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros()
         return "${km.toPlainString()}km"
+    }
+}
+
+/** 여정 종류 이름(늘리기·줄이기·버티기). 004 홈과 같은 말을 쓴다. */
+@Composable
+internal fun journeyKindText(kind: JourneyKind): String =
+    stringResource(
+        when (kind) {
+            JourneyKind.EXTEND -> R.string.assessment_journey_kind_extend
+            JourneyKind.REDUCE -> R.string.assessment_journey_kind_reduce
+            JourneyKind.HOLD -> R.string.assessment_journey_kind_hold
+        },
+    )
+
+/**
+ * 여정 단계 목표 글. 004 홈과 같이 늘리기 "30분 동안 3.97km", 줄이기 "10km 75분 59초", 버티기 "쉬지 않고 9분"으로 쓴다.
+ * 값이 하나뿐이면(고정값·최종 목표) 그 값만 쓴다.
+ */
+@Composable
+internal fun journeyGoalText(
+    goal: Goal,
+    kind: JourneyKind,
+): String {
+    val duration = goal.durationMs
+    val distance = goal.distanceMeters
+    val record = goal.targetTimeMs
+    return when {
+        kind == JourneyKind.HOLD -> {
+            stringResource(
+                R.string.assessment_journey_goal_hold,
+                duration?.let { durationText(it) } ?: AssessmentFormat.goalDistance(distance ?: 0.0),
+            )
+        }
+
+        duration != null && distance != null -> {
+            stringResource(R.string.assessment_journey_goal_extend, durationText(duration), AssessmentFormat.goalDistance(distance))
+        }
+
+        distance != null && record != null -> {
+            stringResource(R.string.assessment_journey_goal_reduce, AssessmentFormat.goalDistance(distance), durationText(record))
+        }
+
+        else -> {
+            goalText(goal)
+        }
     }
 }
 
