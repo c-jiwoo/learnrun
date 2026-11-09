@@ -50,7 +50,8 @@ public final class ProviderOutputParser {
   }
 
   /**
-   * {@code {sections: {good, shortfall, next}, nextAction}}. 다른 이름의 키도 키 집합에 남겨 validator가 보게 한다.
+   * {@code {sections: {good, shortfall, next}, nextAction, recommendationReason?}}. 다른 이름의 키도 키 집합에
+   * 남겨 validator가 보게 한다.
    */
   @Nullable
   private static ProviderOutput.Sections sections(JsonNode root) {
@@ -77,7 +78,15 @@ public final class ProviderOutputParser {
         text(sections, "shortfall"),
         text(sections, "next"),
         nextAction.value(),
-        keys);
+        keys,
+        optionalText(root, "recommendationReason"));
+  }
+
+  /** 문자열이면 그 값, 없거나 null이거나 다른 타입이면 null. 선택 항목이라 모양 오류로 보지 않는다. */
+  @Nullable
+  private static String optionalText(JsonNode object, String key) {
+    JsonNode value = object.get(key);
+    return value != null && value.isTextual() ? value.asText() : null;
   }
 
   /**

@@ -49,6 +49,8 @@ class InputItemsConsentTextTest {
           Map.entry("improvementKind", "고칠 점"),
           Map.entry("improvementEvidence", "근거 숫자"),
           Map.entry("recommendationKind", "추천 종류"),
+          Map.entry("recommendationReasons", "추천 종류"),
+          Map.entry("challengeThresholdPercent", "추천 종류"),
           Map.entry("experience", "러닝 경험"));
 
   private static final Pattern AI_DOCUMENT =

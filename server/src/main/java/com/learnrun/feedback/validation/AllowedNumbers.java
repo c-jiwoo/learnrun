@@ -80,6 +80,16 @@ final class AllowedNumbers {
       allowed.duration(signal.startOffsetSec() * 1000L);
     }
     allowed.count(input.fatigueSignals().size());
+    // 018 US7 추천 이유: 도전 기준 비율과 "체감 강도 4~5" 같은 억제 기준 숫자
+    if (input.challengeThresholdPercent() != null) {
+      allowed.add(Kind.PERCENT, BigDecimal.valueOf(input.challengeThresholdPercent()));
+      allowed.count(input.challengeThresholdPercent());
+    }
+    if (input.recommendationReasons().contains("RPE_HIGH")
+        || input.recommendationReasons().contains("CHECKIN_FATIGUE_HIGH")) {
+      allowed.count(4);
+      allowed.count(5);
+    }
     input
         .improvementEvidence()
         .values()

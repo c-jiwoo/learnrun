@@ -1,0 +1,200 @@
+package com.learnrun.feedback.validation;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.learnrun.feedback.input.FeedbackInput;
+import com.learnrun.run.ImprovementKind;
+import com.learnrun.run.RecommendationKind;
+import com.learnrun.shared.coach.CoachRules;
+import com.learnrun.shared.model.Axis;
+import com.learnrun.stage.RunKind;
+import com.learnrun.support.TestObjectMapper;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.springframework.core.io.DefaultResourceLoader;
+import org.springframework.lang.Nullable;
+
+/** T100: 결과 화면 추천 이유 검사 표본(018 US7, research R19, quickstart R1~R3). 처음 실패한 사유만 남긴다. */
+class RecommendationReasonValidatorTest {
+  private final RecommendationReasonValidator validator =
+      RecommendationReasonValidator.standard(
+          TestObjectMapper.instance,
+          new CoachRules(new DefaultResourceLoader(), "classpath:" + CoachRules.RESOURCE_PATH));
+
+  @Test
+  void 기록_도전_추천의_정상_이유는_통과한다() {
+    FeedbackInput input = input(RecommendationKind.CHALLENGE, List.of(), 0.97);
+
+    ValidationOutcome outcome = validator.validate("목표 페이스를 97% 지켰고 피로 신호가 없었어요.", true, input);
+
+    ValidationOutcome.Passed passed =
+        assertInstanceOf(ValidationOutcome.Passed.class, outcome, outcome.toString());
+    assertEquals(List.of("목표 페이스를 97% 지켰고 피로 신호가 없었어요."), passed.sentences());
+    assertEquals(
+        List.of(
+            "reason-shape",
+            "reason-length",
+            "reason-language",
+            "reason-coach",
+            "reason-painCause",
+            "reason-number",
+            "reason-action",
+            "reason-basis"),
+        passed.passedSteps());
+  }
+
+  @Test
+  void 기록_유지_추천은_사유_목록에_있는_사유를_말하면_통과한다() {
+    FeedbackInput input = input(RecommendationKind.MAINTENANCE, List.of("RPE_HIGH"), 0.96);
+
+    assertPassed(validator.validate("체감 강도를 5로 골라 이번엔 한 번 더 같은 단계로 가요.", true, input));
+  }
+
+  @Test
+  void 기준_비율_95는_입력에_없어도_허용한다() {
+    FeedbackInput input = input(RecommendationKind.MAINTENANCE, List.of("BELOW_THRESHOLD"), 0.82);
+
+    assertPassed(validator.validate("목표 페이스 범위 안 비율이 82%로 기준 95%보다 낮았어요.", true, input));
+    assertRejected(
+        validator.validate("목표 페이스 범위 안 비율이 82%로 기준 90%보다 낮았어요.", true, input),
+        "REASON_NUMBER_MISMATCH");
+  }
+
+  @Test
+  void 받아야_할_이유가_없거나_비면_REASON_EMPTY() {
+    FeedbackInput input = input(RecommendationKind.CHALLENGE, List.of(), 0.97);
+
+    assertRejected(validator.validate(null, true, input), "REASON_EMPTY");
+    assertRejected(validator.validate("   ", true, input), "REASON_EMPTY");
+  }
+
+  @Test
+  void 받지_않을_run에_이유가_오면_REASON_UNEXPECTED() {
+    FeedbackInput input = input(null, List.of(), null);
+
+    assertFalse(RecommendationReasonValidator.expects(input));
+    assertRejected(validator.validate("피로 신호가 없었어요.", false, input), "REASON_UNEXPECTED");
+  }
+
+  @Test
+  void 두_문장이나_91자는_탈락한다() {
+    FeedbackInput input = input(RecommendationKind.CHALLENGE, List.of(), 0.97);
+
+    assertRejected(
+        validator.validate("목표 페이스를 97% 지켰어요. 피로 신호도 없었어요.", true, input), "REASON_MULTI_SENTENCE");
+    assertRejected(validator.validate("가".repeat(90) + "요", true, input), "REASON_TOO_LONG");
+  }
+
+  @Test
+  void 입력에_없는_숫자는_탈락한다() {
+    FeedbackInput input = input(RecommendationKind.CHALLENGE, List.of(), 0.97);
+
+    assertRejected(
+        validator.validate("목표 페이스를 99% 지켰고 피로 신호가 없었어요.", true, input), "REASON_NUMBER_MISMATCH");
+  }
+
+  @Test
+  void 기록_유지에_도전을_권하면_REASON_ACTION_MISMATCH() {
+    FeedbackInput input = input(RecommendationKind.MAINTENANCE, List.of("RPE_HIGH"), 0.96);
+
+    assertRejected(
+        validator.validate("체감 강도는 높았지만 다음엔 도전해 봐요.", true, input), "REASON_ACTION_MISMATCH");
+  }
+
+  @Test
+  void 기록_도전에_쉬어_가라고_하면_REASON_ACTION_MISMATCH() {
+    FeedbackInput input = input(RecommendationKind.CHALLENGE, List.of(), 0.97);
+
+    assertRejected(
+        validator.validate("97%를 지켰지만 한 번 쉬어 가요.", true, input), "REASON_ACTION_MISMATCH");
+  }
+
+  @Test
+  void 사유에_없는_피로_신호를_말하면_REASON_BASIS_MISMATCH() {
+    FeedbackInput input = input(RecommendationKind.MAINTENANCE, List.of("RPE_HIGH"), 0.96);
+
+    assertRejected(validator.validate("후반에 피로 신호가 있었어요.", true, input), "REASON_BASIS_MISMATCH");
+  }
+
+  @Test
+  void 기록_유지인데_사유를_하나도_말하지_않으면_REASON_BASIS_MISMATCH() {
+    FeedbackInput input = input(RecommendationKind.MAINTENANCE, List.of("FATIGUE_SIGNAL"), 0.96);
+
+    assertRejected(validator.validate("오늘도 잘 달렸어요.", true, input), "REASON_BASIS_MISMATCH");
+  }
+
+  @Test
+  void 부정으로_말한_억제_사유는_사유로_세지_않는다() {
+    FeedbackInput maintenance = input(RecommendationKind.MAINTENANCE, List.of("RPE_HIGH"), 0.96);
+    FeedbackInput challenge = input(RecommendationKind.CHALLENGE, List.of(), 0.97);
+
+    assertPassed(validator.validate("피로 신호는 없었지만 체감 강도가 높았어요.", true, maintenance));
+    assertRejected(
+        validator.validate("97%를 지켰지만 피로 신호가 보였어요.", true, challenge), "REASON_BASIS_MISMATCH");
+  }
+
+  @Test
+  void 사유를_알_수_없는_기록_유지는_말할_사유를_강제하지_않는다() {
+    FeedbackInput input = input(RecommendationKind.MAINTENANCE, List.of(), 0.82);
+
+    assertPassed(validator.validate("이번 단계를 한 번 더 같은 페이스로 다져 봐요.", true, input));
+  }
+
+  @Test
+  void 기록_도전과_기록_유지만_이유를_받는다() {
+    assertTrue(
+        RecommendationReasonValidator.expects(input(RecommendationKind.CHALLENGE, List.of(), 0.9)));
+    assertTrue(
+        RecommendationReasonValidator.expects(
+            input(RecommendationKind.MAINTENANCE, List.of(), 0.9)));
+    assertFalse(
+        RecommendationReasonValidator.expects(input(RecommendationKind.NONE, List.of(), 0.9)));
+  }
+
+  private static void assertPassed(ValidationOutcome outcome) {
+    assertInstanceOf(ValidationOutcome.Passed.class, outcome, outcome.toString());
+  }
+
+  private static void assertRejected(ValidationOutcome outcome, String reason) {
+    ValidationOutcome.Rejected rejected =
+        assertInstanceOf(ValidationOutcome.Rejected.class, outcome, outcome.toString());
+    assertEquals(reason, rejected.reason(), rejected.detail());
+  }
+
+  private static FeedbackInput input(
+      @Nullable RecommendationKind kind, List<String> reasons, @Nullable Double inRangeTimeRatio) {
+    return new FeedbackInput(
+        RunKind.MAINTENANCE,
+        3,
+        12,
+        Axis.DURATION,
+        1_200_000L,
+        null,
+        null,
+        385.0,
+        415.0,
+        List.of(400.0, 398.0),
+        172.0,
+        174.0,
+        169.0,
+        3_100.0,
+        1_200_000L,
+        inRangeTimeRatio,
+        true,
+        5,
+        new FeedbackInput.CheckIn(false, List.of(), 2),
+        List.of(),
+        null,
+        null,
+        ImprovementKind.NONE,
+        Map.of(),
+        kind,
+        reasons,
+        kind == null ? null : 95,
+        FeedbackInput.Experience.CURRENT);
+  }
+}

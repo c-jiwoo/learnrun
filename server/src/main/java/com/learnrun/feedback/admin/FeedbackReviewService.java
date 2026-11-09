@@ -90,7 +90,9 @@ public class FeedbackReviewService {
                     rs.getString("coach_rules_version"),
                     rs.getString("status"),
                     rs.getString("sentences"),
-                    rs.getString("sections")),
+                    rs.getString("sections"),
+                    rs.getString("recommendation_reason"),
+                    rs.getString("recommendation_basis")),
             args.toArray());
     List<ReviewItem> items = new ArrayList<>();
     for (Snapshot row : selected) {
@@ -100,9 +102,9 @@ public class FeedbackReviewService {
           """
           INSERT INTO feedback_review_items(id, sample_id, kind, sentences, sections, weekly_sections,
               input_summary, prompt_version, validator_version, status, latency_ms, failure_reason,
-              coach_rules_version)
+              coach_rules_version, recommendation_reason, recommendation_basis)
           VALUES (?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb), CAST(? AS jsonb), CAST(? AS jsonb),
-              ?, ?, ?, ?, ?, ?)
+              ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb))
           """,
           itemId,
           sampleId,
@@ -116,7 +118,9 @@ public class FeedbackReviewService {
           row.status(),
           row.latency(),
           row.failure(),
-          row.coach());
+          row.coach(),
+          row.reason(),
+          row.basis());
       jdbc.update(
           kind == Kind.RUN_REPORT
               ? "INSERT INTO feedback_review_links(review_item_id, request_id) VALUES (?, ?)"
@@ -132,7 +136,8 @@ public class FeedbackReviewService {
   private static final String RUN_SNAPSHOTS =
       """
       SELECT r.id AS request_id, r.input_summary, r.latency_ms, r.failure_reason, r.prompt_version,
-          r.validator_version, r.coach_rules_version, result.status, result.sentences, result.sections
+          r.validator_version, r.coach_rules_version, result.status, result.sentences, result.sections,
+          result.recommendation_reason, result.recommendation_basis
       FROM feedback_requests r JOIN feedback_results result ON result.run_id = r.run_id
       WHERE r.created_at >= ? AND r.created_at < ? AND r.created_at >= ?
         AND r.purged_at IS NULL AND r.input_summary IS NOT NULL AND result.status IN (
@@ -143,7 +148,7 @@ public class FeedbackReviewService {
       """
       SELECT r.id AS request_id, r.input_summary, r.latency_ms, r.failure_reason, r.prompt_version,
           r.validator_version, r.coach_rules_version, w.ai_status AS status, '[]' AS sentences,
-          w.ai_sections AS sections
+          w.ai_sections AS sections, NULL AS recommendation_reason, NULL AS recommendation_basis
       FROM weekly_report_requests r
       JOIN weekly_reports w ON w.user_id = r.user_id AND w.week_start = r.week_start
       WHERE r.created_at >= ? AND r.created_at < ? AND r.created_at >= ?
@@ -161,6 +166,7 @@ public class FeedbackReviewService {
         || (input.note() != null && input.note().codePointCount(0, input.note().length()) > 500))
       throw invalid();
     Kind kind = kind(itemId);
+    if (input.target() == Target.RECOMMENDATION_REASON && kind != Kind.RUN_REPORT) throw invalid();
     if (input.hide()) lockLinkedAccount(itemId, kind);
     item(itemId, true);
     if (input.hide()) {
@@ -169,7 +175,14 @@ public class FeedbackReviewService {
       if (kind == Kind.RUN_REPORT) {
         List<Link> links = links(itemId);
         if (links.isEmpty()) throw expiredLink();
-        for (Link link : links) results.hide(link.runId(), link.userId(), now);
+        for (Link link : links) {
+          if (input.target() == Target.RECOMMENDATION_REASON) {
+            // 018 US7 FR-042: 추천 이유만 감추고 세 칸은 남긴다.
+            results.hideRecommendationReason(link.runId(), link.userId(), now);
+          } else {
+            results.hide(link.runId(), link.userId(), now);
+          }
+        }
       } else {
         List<WeeklyLink> links = weeklyLinks(itemId);
         if (links.isEmpty()) throw expiredLink();
@@ -280,7 +293,9 @@ public class FeedbackReviewService {
         row.getString("validator_version"),
         row.getString("coach_rules_version"),
         row.getString("verdict"),
-        row.getString("reason"));
+        row.getString("reason"),
+        row.getString("recommendation_reason"),
+        tree(row.getString("recommendation_basis")));
   }
 
   @Nullable
@@ -321,7 +336,9 @@ public class FeedbackReviewService {
       String coach,
       String status,
       String sentences,
-      @Nullable String sections) {}
+      @Nullable String sections,
+      @Nullable String reason,
+      @Nullable String basis) {}
 
   public record SampleRequest(
       @Nullable Instant from,
@@ -350,11 +367,29 @@ public class FeedbackReviewService {
     OTHER
   }
 
+  /**
+   * @param target 감출 대상(018 US7). 없으면 리포트 전체, {@code RECOMMENDATION_REASON}이면 러닝 리포트의 추천 이유만
+   */
   public record ReviewJudgement(
       @Nullable Verdict verdict,
       @Nullable Reason reason,
       @Nullable String note,
-      @Nullable Boolean hide) {}
+      @Nullable Boolean hide,
+      @Nullable Target target) {
+    public ReviewJudgement(
+        @Nullable Verdict verdict,
+        @Nullable Reason reason,
+        @Nullable String note,
+        @Nullable Boolean hide) {
+      this(verdict, reason, note, hide, null);
+    }
+  }
+
+  /** 판정 PUT의 감춤 대상(018 research R22). */
+  public enum Target {
+    REPORT,
+    RECOMMENDATION_REASON
+  }
 
   public record ReviewSample(UUID sampleId, Instant drawnAt, List<ReviewItem> items) {}
 
@@ -381,5 +416,7 @@ public class FeedbackReviewService {
       String validatorVersion,
       String coachRulesVersion,
       @Nullable String verdict,
-      @Nullable String reason) {}
+      @Nullable String reason,
+      @Nullable String recommendationReason,
+      @Nullable JsonNode recommendationBasis) {}
 }

@@ -79,6 +79,7 @@ class FeedbackFlowIntegrationTest extends EmbeddedPostgresIntegrationTest {
                 "sentences",
                 "formatVersion",
                 "sections",
+                "recommendationReason",
                 "displayOnResult",
                 "requestedAt",
                 "generatedAt",

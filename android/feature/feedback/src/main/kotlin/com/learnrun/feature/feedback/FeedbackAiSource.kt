@@ -86,6 +86,7 @@ class FeedbackAiSource
                                     runId,
                                     helpful = view.helpful,
                                     sections = view.sections,
+                                    recommendationReason = view.recommendationReason,
                                 )
                             } else {
                                 slot(AiFeedbackState.EXPIRED)

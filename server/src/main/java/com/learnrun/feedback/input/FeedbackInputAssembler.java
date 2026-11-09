@@ -14,8 +14,10 @@ import com.learnrun.shared.model.PaceRange;
 import com.learnrun.stage.RunKind;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 
@@ -26,6 +28,14 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class FeedbackInputAssembler {
+  /** 009 FR-019 기록 도전 추천 기준 비율(초안 값 95%). 앱 RecommendationRules와 같은 값이다. */
+  static final int CHALLENGE_THRESHOLD_PERCENT = 95;
+
+  /** 앱 RecommendationPolicy가 {@code Recommendation.reason}에 쉼표로 잇는 억제 사유 코드(009 data-model 1절). */
+  static final Set<String> RECOMMENDATION_REASONS =
+      Set.of(
+          "BELOW_THRESHOLD", "FATIGUE_SIGNAL", "RPE_HIGH", "CHECKIN_FATIGUE_HIGH", "NOT_CHALLENGE");
+
   /** 1km 완주 구간으로 보는 최소 거리. GPS 반올림 오차를 1m 허용한다. */
   private static final double FULL_SPLIT_METERS = 999.0;
 
@@ -65,7 +75,27 @@ public class FeedbackInputAssembler {
             ? Map.of()
             : nonNull(result.improvement().numbers()),
         result == null || result.recommendation() == null ? null : result.recommendation().kind(),
+        recommendationReasons(result),
+        result == null || result.recommendation() == null ? null : CHALLENGE_THRESHOLD_PERCENT,
         experience(extras.experience()));
+  }
+
+  // 기록 유지 추천의 억제 사유(018 US7, FR-038). 알 수 없는 코드는 빼서 모델에 넘기지 않는다.
+  private static List<String> recommendationReasons(@Nullable Report result) {
+    if (result == null
+        || result.recommendation() == null
+        || result.recommendation().reason() == null
+        || result.recommendation().kind() != com.learnrun.run.RecommendationKind.MAINTENANCE) {
+      return List.of();
+    }
+    List<String> reasons = new ArrayList<>();
+    for (String code : result.recommendation().reason().split(",")) {
+      String trimmed = code.strip();
+      if (RECOMMENDATION_REASONS.contains(trimmed) && !reasons.contains(trimmed)) {
+        reasons.add(trimmed);
+      }
+    }
+    return reasons;
   }
 
   // 도전 달리기는 도전 목표를, 그 밖의 스테이지 달리기는 단계 목표를 쓴다. 측정은 목표가 없다.

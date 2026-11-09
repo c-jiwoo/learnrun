@@ -1,6 +1,8 @@
 package com.learnrun.core.data.feedback
 
+import com.learnrun.core.domain.model.run.RecommendationKind
 import com.learnrun.core.domain.port.FeedbackView
+import com.learnrun.core.domain.port.RecommendationReasonText
 import com.learnrun.core.domain.port.ReportSections
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -83,6 +85,37 @@ class FeedbackApiTest {
             assertEquals(sections, entity.sections)
             assertEquals(sections, view.sections)
             assertEquals(emptyList<String>(), view.sentences)
+        }
+
+    @Test
+    fun `추천 이유는 basis와 함께 Room과 도메인으로 옮기고 감춘 결과에는 남기지 않는다`() =
+        runTest {
+            server.enqueue(
+                MockResponse
+                    .Builder()
+                    .body(
+                        """
+                        {"runId":"$runId","status":"GENERATED","sentences":[],"formatVersion":"SECTIONS_V1",
+                         "sections":{"good":"a","shortfall":"b","next":"c"},
+                         "recommendationReason":{"text":"체감 강도가 높았어요.",
+                           "basis":{"kind":"MAINTENANCE","reasons":["RPE_HIGH","BELOW_THRESHOLD"]}},
+                         "displayOnResult":true,"requestedAt":"2026-10-22T06:30:00Z","generatedAt":"2026-10-22T06:30:05Z",
+                         "revision":2,"updatedAt":"2026-10-22T06:30:05Z"}
+                        """.trimIndent(),
+                    ).build(),
+            )
+
+            val dto = api.getRunFeedback(runId).body()!!
+            val entity = dto.toEntity()!!
+            val view = toView(entity, null) as FeedbackView.Ready
+
+            assertEquals("RPE_HIGH,BELOW_THRESHOLD", entity.recommendationBasisReasons)
+            assertEquals(
+                RecommendationReasonText("체감 강도가 높았어요.", RecommendationKind.MAINTENANCE, setOf("RPE_HIGH", "BELOW_THRESHOLD")),
+                view.recommendationReason,
+            )
+            assertNull(dto.copy(status = "HIDDEN").toEntity()!!.recommendationReason)
+            assertNull(dto.copy(recommendationReason = null).toEntity()!!.recommendationReason)
         }
 
     @Test

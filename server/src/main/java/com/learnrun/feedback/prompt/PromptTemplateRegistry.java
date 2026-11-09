@@ -44,6 +44,8 @@ public class PromptTemplateRegistry {
           "feedback-v1",
           new Shape(ResponseFormat.JSON_SENTENCES, SENTENCES_MAX_OUTPUT_TOKENS),
           "report-v1",
+          new Shape(ResponseFormat.JSON_SECTIONS, SECTIONS_MAX_OUTPUT_TOKENS),
+          "report-v2",
           new Shape(ResponseFormat.JSON_SECTIONS, SECTIONS_MAX_OUTPUT_TOKENS));
 
   private final ObjectMapper objectMapper;
@@ -88,6 +90,13 @@ public class PromptTemplateRegistry {
     return new RenderedPrompt(
         promptVersion, system, user.replace(INPUT, json), shape.format(), shape.maxOutputTokens());
   }
+
+  /** 활성 템플릿이 추천 이유(018 US7)를 함께 받는지. report-v2부터다. */
+  public boolean asksRecommendationReason() {
+    return REASON_VERSIONS.contains(promptVersion);
+  }
+
+  private static final java.util.Set<String> REASON_VERSIONS = java.util.Set.of("report-v2");
 
   /** 활성 템플릿이 요구하는 응답 모양. worker가 이 값으로 검사를 고른다. */
   public ResponseFormat responseFormat() {
