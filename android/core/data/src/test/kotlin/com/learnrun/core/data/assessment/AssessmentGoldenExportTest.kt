@@ -6,6 +6,8 @@ import com.learnrun.core.data.db.mapper.toAggregate
 import com.learnrun.core.data.db.mapper.toEntity
 import com.learnrun.core.data.repository.StageRepositoryImpl
 import com.learnrun.core.data.repository.TestAccount
+import com.learnrun.core.data.stage.remote.StageOutbox
+import com.learnrun.core.data.stage.remote.StageSyncHandler
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.getOrNull
@@ -27,7 +29,6 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -59,7 +60,8 @@ class AssessmentGoldenExportTest {
             )
         }
         val outbox = OutboxWriter(ids)
-        val stages = StageRepositoryImpl(account.databases, outbox, clock, StageRuleEngineImpl(), ids)
+        // 첫 여정 사다리는 stage-ladders:sync로 따로 보낸다. 서버 재생이 같은 사다리를 먼저 넣도록 함께 내보낸다.
+        val stages = StageRepositoryImpl(account.databases, outbox, clock, StageRuleEngineImpl(), ids, stageOutbox = StageOutbox(outbox))
         repository =
             AssessmentRepositoryImpl(account.databases, outbox, ids, stages, DefaultJourneyRules())
     }
@@ -88,7 +90,6 @@ class AssessmentGoldenExportTest {
     }
 
     @Test
-    @Ignore("[1.6.0-보류] 1.5.0 RECORD 축 golden 표본 전제(004 T108에서 RECORD 예약 거절). 003 T119에서 새 golden 표본으로 다시 씀")
     fun `golden 표본의 foundation sync 본문이 공유 파일과 같다`() =
         runTest {
             // 1. 첫 유효 측정 전 무효 측정들. 예약을 만들지 않는다.
@@ -121,11 +122,17 @@ class AssessmentGoldenExportTest {
                 .outbox()
                 .filter { it.kind == OutboxKind.FOUNDATION }
                 .map { Json.parseToJsonElement(it.payload) }
+        val ladderBatches =
+            account
+                .outbox()
+                .filter { it.kind == OutboxKind.REGISTERED && it.section == StageSyncHandler.LADDER }
+                .map { Json.parseToJsonElement(it.payload) }
         val root =
             JsonObject(
                 mapOf(
                     "description" to
                         JsonPrimitive("003 golden 표본을 Android 저장 흐름에 넣어 만든 foundation:sync 본문. AssessmentGoldenExportTest가 만든다."),
+                    "userId" to JsonPrimitive(account.userId.toString()),
                     "runs" to
                         JsonArray(
                             runs.map {
@@ -138,6 +145,7 @@ class AssessmentGoldenExportTest {
                             },
                         ),
                     "mutations" to JsonArray(mutations),
+                    "ladderBatches" to JsonArray(ladderBatches),
                 ),
             )
         return PRETTY.encodeToString(JsonObject.serializer(), root) + "\n"
