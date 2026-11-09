@@ -131,4 +131,12 @@
     <string name="growth_transition_reason_goal_change">목표 변경</string>
     <string name="growth_transition_axis_goal">%1$s · %2$s</string>
     <string name="growth_fixed_duration_title">고정 시간</string>
+    <!-- 늘리기 여정 고정 시간 안 거리 계열(009 FR-042 저장값, FR-012·FR-013) -->
+    <string name="growth_fixed_time_distance_title">고정 시간 안 거리</string>
+    <string name="growth_fixed_time_distance_series">%1$s 안 거리</string>
+    <string name="growth_fixed_time_distance_note">늘리기 여정에서 고정 시간 안에 달린 거리예요. 계산 중이거나 고정 시간을 못 채운 기록은 선에 잇지 않아요</string>
+    <string name="growth_fixed_time_distance_empty">고정 시간 안 거리 기록이 없어요</string>
+    <string name="growth_value_calculating">계산 중</string>
+    <string name="growth_value_fixed_duration_not_reached">고정 시간 미달</string>
+    <string name="growth_previous_distance_note">새 스테이지 규칙 전에 달리는 거리로 남긴 기록이에요</string>
 </resources>

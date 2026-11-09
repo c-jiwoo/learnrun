@@ -41,10 +41,10 @@ import com.learnrun.core.domain.records.GrowthSeries
 import com.learnrun.core.domain.records.GrowthValueState
 import com.learnrun.core.domain.records.GrowthView
 import com.learnrun.core.domain.records.SeriesKey
+import com.learnrun.feature.records.R
 import com.learnrun.feature.records.distanceText
 import com.learnrun.feature.records.durationText
 import com.learnrun.feature.records.fixedDurationText
-import com.learnrun.feature.records.R
 import com.learnrun.feature.records.goalText
 import com.learnrun.feature.records.journeyStageText
 import com.learnrun.feature.records.judgementTextRes
@@ -148,7 +148,15 @@ fun GrowthScreen(
                     val challenges = view.series.filter { it.key.metric == GrowthMetric.CHALLENGE_MOVING }
                     if (challenges.isEmpty()) RecordsMessage("도전 기록이 없어요")
                     challenges.forEach { GrowthSeriesCard(it) }
+                    val fixed = view.series.filter { it.key.metric == GrowthMetric.FIXED_TIME_DISTANCE }
+                    if (fixed.isNotEmpty() || view.availableFixedDurationsMs.isNotEmpty()) {
+                        GrowthTitle(stringResource(R.string.growth_fixed_time_distance_title))
+                        RecordsMessage(stringResource(R.string.growth_fixed_time_distance_note))
+                        if (fixed.isEmpty()) RecordsMessage(stringResource(R.string.growth_fixed_time_distance_empty))
+                        fixed.forEach { GrowthSeriesCard(it) }
+                    }
                 } else {
+                    if (view.axis == Axis.DISTANCE) RecordsMessage(stringResource(R.string.growth_previous_distance_note))
                     view.series.forEach { GrowthSeriesCard(it) }
                 }
                 if (view.axis == Axis.RECORD &&
@@ -183,6 +191,7 @@ private fun stageText(
     stage: Int?,
 ): String = stage?.let { journeyStageText(point.journeyKind, it) } ?: stringResource(R.string.growth_stage_unknown)
 
+@Composable
 private fun seriesLabel(series: GrowthSeries): String =
     when (series.key.metric) {
         GrowthMetric.ASSESSMENT_SUSTAINED -> {
@@ -199,7 +208,7 @@ private fun seriesLabel(series: GrowthSeries): String =
         }
 
         GrowthMetric.FIXED_TIME_DISTANCE -> {
-            "고정 시간 안 거리"
+            stringResource(R.string.growth_fixed_time_distance_series, fixedDurationText(series.key.fixedDurationMs))
         }
 
         GrowthMetric.DISTANCE -> {
@@ -215,14 +224,23 @@ private fun seriesLabel(series: GrowthSeries): String =
         }
     }
 
+/** 거리 값을 쓰는 지표. 나머지는 시간(ms)이다. */
+private fun GrowthMetric.isDistance(): Boolean = this == GrowthMetric.DISTANCE || this == GrowthMetric.FIXED_TIME_DISTANCE
+
+@Composable
 private fun valueText(point: GrowthPoint): String =
     when (point.valueState) {
         GrowthValueState.CALCULATING -> {
-            "계산 중"
+            stringResource(R.string.growth_value_calculating)
         }
 
+        // 고정 시간 안 거리는 행이 없으면 이동 시간이 고정 시간에 못 닿은 것이다. 총 거리로 채우지 않는다.
         GrowthValueState.INCOMPLETE -> {
-            "미완주"
+            if (point.metric == GrowthMetric.FIXED_TIME_DISTANCE) {
+                stringResource(R.string.growth_value_fixed_duration_not_reached)
+            } else {
+                "미완주"
+            }
         }
 
         GrowthValueState.MISSING_MEASUREMENT_INFO -> {
@@ -231,7 +249,7 @@ private fun valueText(point: GrowthPoint): String =
 
         GrowthValueState.VALUE -> {
             point.value?.let {
-                if (point.metric == GrowthMetric.DISTANCE) distanceText(it) else durationText(it.toLong())
+                if (point.metric.isDistance()) distanceText(it) else durationText(it.toLong())
             } ?: "정보 없음"
         }
     }
@@ -302,9 +320,7 @@ private fun GrowthSeriesCard(series: GrowthSeries) {
                 }),
             yAxis =
                 ChartAxis(formatter = {
-                    if (series.key.metric ==
-                        GrowthMetric.DISTANCE
-                    ) {
+                    if (series.key.metric.isDistance()) {
                         distanceText(it)
                     } else {
                         durationText(it.toLong())
@@ -315,7 +331,7 @@ private fun GrowthSeriesCard(series: GrowthSeries) {
             val key = "${point.sourceRunId}_${point.measurementId}"
             val judgement = judgementTextRes(point.judgementState)?.let { stringResource(it) }
             LearnRunTextButton(
-                listOfNotNull(savedDateText(point), pointLabel(point), valueText(point), judgement).joinToString(" · "),
+                listOfNotNull(savedDateText(point), pointLabel(point).ifEmpty { null }, valueText(point), judgement).joinToString(" · "),
                 { selected = if (selected == key) null else key },
                 Modifier.testTag("growth_point_${point.sourceRunId}_${point.metric}"),
             )
@@ -389,6 +405,31 @@ private fun MissingMeasurementPreview() {
     val series = view.series.single()
     val missing = series.copy(points = series.points.map { it.copy(value = null, valueState = GrowthValueState.MISSING_MEASUREMENT_INFO) })
     LearnRunTheme { GrowthScreen(GrowthState(view.copy(series = listOf(missing))), {}, {}, {}) }
+}
+
+@Preview(name = "성장세 · 고정 시간 안 거리")
+@Composable
+private fun FixedTimeDistancePreview() {
+    val view = previewDurationView()
+    val base =
+        view.series
+            .single()
+            .points
+            .single()
+    val key = SeriesKey(Axis.DURATION, GrowthMetric.FIXED_TIME_DISTANCE, null, null, 1_800_000L)
+    val points =
+        listOf(
+            base.copy(seriesKey = key, measurementId = null, value = 4_200.0, isFirstValid = false, isLatestValid = false),
+            base.copy(seriesKey = key, measurementId = null, value = null, valueState = GrowthValueState.CALCULATING),
+            base.copy(seriesKey = key, measurementId = null, value = null, valueState = GrowthValueState.INCOMPLETE),
+        ).mapIndexed { index, point -> point.copy(at = point.at.plusSeconds(86_400L * index), isFirstValid = false, isLatestValid = false) }
+    val fixed =
+        view.copy(
+            series = listOf(GrowthSeries(key, points, true)),
+            fixedDurationMs = 1_800_000L,
+            availableFixedDurationsMs = listOf(1_800_000L),
+        )
+    LearnRunTheme { GrowthScreen(GrowthState(fixed), {}, {}, {}) }
 }
 
 private fun previewDurationView(separated: Boolean = false): GrowthView {

@@ -35,6 +35,7 @@ import com.learnrun.core.fixtures.records.RecordsScenario
 import com.learnrun.core.fixtures.records.RecordsScenarios
 import com.learnrun.feature.records.growth.GrowthScreen
 import com.learnrun.feature.records.growth.GrowthState
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -460,6 +461,98 @@ class GrowthScreenTest {
         compose.onNodeWithTag("growth_point_${challenge.id}_${GrowthMetric.CHALLENGE_MOVING}").performScrollTo().performClick()
         visible("당시 현재 늘리기 여정 스테이지 3 · 선택 늘리기 여정 스테이지 3")
         visible("도전 대상 늘리기 여정 스테이지 4")
+    }
+
+    @Test
+    fun `fixed time distance series carries its fixed duration name and keeps pending points off the line`() {
+        val challenge =
+            RecordsScenarios
+                .generate(RecordsScenario.DURATION_SPLIT)
+                .foundation.runs
+                .single { it.kind == RunKind.CHALLENGE }
+        val key = SeriesKey(Axis.DURATION, GrowthMetric.FIXED_TIME_DISTANCE, null, null, FIXED_30)
+        val base = growthPoint(challenge, key, null)
+        val points =
+            listOf(4_200.0, 4_400.0, null, null, 4_500.0).mapIndexed { index, value ->
+                base.copy(
+                    sourceRunId = Id(UUID.fromString("0b000000-0000-4000-8000-00000000000$index")),
+                    at = challenge.startedAt.plusSeconds(86_400L * index),
+                    value = value,
+                    valueState =
+                        when (index) {
+                            2 -> GrowthValueState.CALCULATING
+                            3 -> GrowthValueState.INCOMPLETE
+                            else -> GrowthValueState.VALUE
+                        },
+                    journeyKind = JourneyKind.EXTEND,
+                )
+            }
+        var picked: Long? = null
+        val view =
+            growthView(Axis.DURATION, listOf(GrowthSeries(key, points, true)))
+                .copy(fixedDurationMs = FIXED_30, availableFixedDurationsMs = listOf(FIXED_20, FIXED_30))
+        compose.setContent {
+            LearnRunTheme { GrowthScreen(GrowthState(view), {}, {}, {}, onSelectFixedDuration = { picked = it }) }
+        }
+        visible("고정 시간 안 거리")
+        visible("30분 안 거리")
+        chart(GrowthMetric.FIXED_TIME_DISTANCE, points = 3, segments = 1)
+        compose.onNodeWithText("· 계산 중", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("· 고정 시간 미달", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("미완주", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("· 4.50 km", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("30분").performScrollTo().assertIsSelected()
+        compose
+            .onNodeWithText("20분")
+            .performScrollTo()
+            .assertIsNotSelected()
+            .performClick()
+        compose.runOnIdle { assertEquals(FIXED_20, picked) }
+    }
+
+    @Test
+    fun `previous running distance axis stays selectable apart from the fixed axes`() {
+        var picked: Axis? = null
+        val view = mutableStateOf(growthView(Axis.DURATION))
+        compose.setContent { LearnRunTheme { GrowthScreen(GrowthState(view.value), {}, { picked = it }, {}) } }
+        compose
+            .onNodeWithText("이전 축 · 달리는 거리")
+            .performScrollTo()
+            .assertIsNotSelected()
+            .performClick()
+        compose.runOnIdle { assertEquals(Axis.DISTANCE, picked) }
+        val bundle = RecordsScenarios.generate(RecordsScenario.DISTANCE_LINE).foundation
+        val key = SeriesKey(Axis.DISTANCE, GrowthMetric.DISTANCE, null, null)
+        compose.runOnIdle {
+            view.value =
+                growthView(
+                    Axis.DISTANCE,
+                    listOf(GrowthSeries(key, bundle.runs.map { growthPoint(it, key, it.tracking.distanceMeters) }, true)),
+                )
+        }
+        compose.onNodeWithText("이전 축 · 달리는 거리").performScrollTo().assertIsSelected()
+        visible("새 스테이지 규칙 전에 달리는 거리로 남긴 기록이에요")
+        chart(GrowthMetric.DISTANCE, points = 4, segments = 3)
+        compose.onNodeWithText("고정 시간 안 거리").assertDoesNotExist()
+    }
+
+    @Test
+    fun `history before journeys keeps its stored start number without a journey kind`() {
+        val legacy =
+            RecordsScenarios
+                .generate(RecordsScenario.CONFIG_SPLIT)
+                .foundation.ladderReplacements
+                .single()
+        assertTrue(legacy.newJourneyKind == null)
+        show(growthView(Axis.DURATION).copy(ladderHistory = listOf(legacy)))
+        visible("시작 스테이지 ${legacy.newStartStageNumber}")
+        compose.onNodeWithText("여정 스테이지", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("→", substring = true).assertDoesNotExist()
+    }
+
+    private companion object {
+        const val FIXED_20 = 1_200_000L
+        const val FIXED_30 = 1_800_000L
     }
 }
 

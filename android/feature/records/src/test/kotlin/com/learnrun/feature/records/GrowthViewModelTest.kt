@@ -229,12 +229,20 @@ class GrowthViewModelTest {
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect() }
             runCurrent()
             assertEquals(listOf<Long?>(null), repository.fixedCalls)
-            assertEquals(FIXED_30, vm.state.value.view!!.fixedDurationMs)
+            assertEquals(
+                FIXED_30,
+                vm.state.value.view!!
+                    .fixedDurationMs,
+            )
             vm.selectFixedDuration(FIXED_20)
             runCurrent()
             assertEquals(Axis.DURATION to null, repository.calls.last())
             assertEquals(FIXED_20, repository.fixedCalls.last())
-            assertEquals(FIXED_20, vm.state.value.view!!.fixedDurationMs)
+            assertEquals(
+                FIXED_20,
+                vm.state.value.view!!
+                    .fixedDurationMs,
+            )
             // 저장된 계열에 없는 고정 시간은 고르지 않는다.
             val count = repository.calls.size
             vm.selectFixedDuration(2_700_000L)
@@ -243,7 +251,11 @@ class GrowthViewModelTest {
             applied.value = applied.value.copy(availableFixedDurationsMs = listOf(FIXED_30))
             runCurrent()
             assertEquals(null, repository.fixedCalls.last())
-            assertEquals(FIXED_30, vm.state.value.view!!.fixedDurationMs)
+            assertEquals(
+                FIXED_30,
+                vm.state.value.view!!
+                    .fixedDurationMs,
+            )
             vm.selectFixedDuration(FIXED_30)
             runCurrent()
             vm.selectAxis(Axis.RECORD)
@@ -268,7 +280,11 @@ class GrowthViewModelTest {
             runCurrent()
             assertEquals(Axis.RECORD to 3_000.0, repository.calls.last())
             assertEquals(null, repository.fixedCalls.last())
-            assertEquals(3_000.0, vm.state.value.view!!.targetDistanceMeters)
+            assertEquals(
+                3_000.0,
+                vm.state.value.view!!
+                    .targetDistanceMeters,
+            )
         }
 
     private companion object {
