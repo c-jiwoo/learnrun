@@ -104,6 +104,25 @@ abstract class StageApiTestSupport extends ApiIntegrationTest {
 
   Bootstrap prepare(
       TestAccount account, boolean storePrerequisites, MeasurementConfiguration configuration) {
+    return prepare(account, storePrerequisites, configuration, LadderShape.EXTEND);
+  }
+
+  /** 첫 여정 사다리 모양. 기본은 3km/20분 측정의 30분 동안 3.97km 늘리기다. */
+  record LadderShape(
+      JourneyKind kind,
+      Goal firstGoal,
+      Goal journeyGoal,
+      boolean intermediateGoal,
+      PaceRange pace) {
+    static final LadderShape EXTEND =
+        new LadderShape(JourneyKind.EXTEND, GOAL, JOURNEY_GOAL, false, PACE);
+  }
+
+  Bootstrap prepare(
+      TestAccount account,
+      boolean storePrerequisites,
+      MeasurementConfiguration configuration,
+      LadderShape shape) {
     UUID run = UUID.randomUUID();
     assertRunApplied(account, run, "start", assessmentStart());
     assertRunApplied(account, run, "tracking", RunSamples.tracking());
@@ -119,9 +138,9 @@ abstract class StageApiTestSupport extends ApiIntegrationTest {
         FoundationSamples.awaiting(m.id())
             .withAxis(Axis.DURATION)
             .withGoal(new Goal(Axis.DURATION, FIXED_MS, null, null, null, null))
-            .withRecommendedFirstGoal(GOAL)
-            .withRecommendedPace(PACE)
-            .withJourneyKind(JourneyKind.EXTEND);
+            .withRecommendedFirstGoal(shape.firstGoal())
+            .withRecommendedPace(shape.pace())
+            .withJourneyKind(shape.kind());
     if (storePrerequisites) {
       var prepared =
           post(
@@ -136,20 +155,26 @@ abstract class StageApiTestSupport extends ApiIntegrationTest {
     var plan =
         JourneyLadder.create(
             new JourneyLadder.Input(
-                JourneyKind.EXTEND, Axis.DURATION, FIXED_MS, null, GOAL, JOURNEY_GOAL, PACE));
+                shape.kind(),
+                Axis.DURATION,
+                FIXED_MS,
+                null,
+                shape.firstGoal(),
+                shape.journeyGoal(),
+                shape.pace()));
     var l =
         new StageLadderCreate(
             ladder,
             UUID.nameUUIDFromBytes(("journey:" + ladder).getBytes()),
             1,
             Axis.DURATION,
-            JourneyKind.EXTEND,
+            shape.kind(),
             FIXED_MS,
             null,
-            JOURNEY_GOAL.distanceMeters(),
+            shape.kind() == JourneyKind.HOLD ? null : shape.journeyGoal().distanceMeters(),
             null,
-            JOURNEY_GOAL,
-            false,
+            shape.journeyGoal(),
+            shape.intermediateGoal(),
             StageLadderCreate.Source.FIRST_ASSESSMENT,
             null,
             r.id(),
@@ -159,10 +184,10 @@ abstract class StageApiTestSupport extends ApiIntegrationTest {
             run,
             m.id(),
             1,
-            GOAL,
+            shape.firstGoal(),
             plan.startVdot(),
             plan.firstGap(),
-            PACE,
+            shape.pace(),
             plan.maxStageNumber(),
             StageRules.VERSION,
             APPLIED,
@@ -172,12 +197,12 @@ abstract class StageApiTestSupport extends ApiIntegrationTest {
                 1,
                 APPLIED,
                 Axis.DURATION,
-                GOAL,
+                shape.firstGoal(),
                 StageRules.step(l, 1).challengeGoal(),
-                PACE,
+                shape.pace(),
                 ladder,
                 1,
-                GOAL,
+                shape.firstGoal(),
                 m.id(),
                 0,
                 WEEK)

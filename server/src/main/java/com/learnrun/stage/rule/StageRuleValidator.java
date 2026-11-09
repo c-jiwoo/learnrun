@@ -462,9 +462,11 @@ public class StageRuleValidator {
   /**
    * 측정 근거 1단계(FR-008·FR-036, research §9·§12). VDOT 환산값 × 0.9(시간 고정, 10m 내림)·÷ 0.9(거리 고정, 1초 올림)이고
    * 목표 페이스가 걷기 기준보다 느리면 버티기이고 버티기 1단계는 측정의 쉬지 않고 달린 값 × 0.9다. 2026-11-09부터 처음 달려요(이전 WALK_RUN 측정
-   * 포함)도 같은 규칙이다(003 FR-013, 004 T167).
+   * 포함)도 같은 규칙이다(003 FR-013, 004 T167). 업데이트 전 앱이 만든 처음 달려요 버티기 사다리는 {@link #legacyWalkRunHold}로
+   * 받는다.
    */
   private static void measuredFirstStage(StageLadderCreate l, MeasurementResult m) {
+    if (legacyWalkRunHold(l, m)) return;
     var scored = scoredFirstGoals(l, m.distanceMeters(), m.sustainedMs(), FIRST_STAGE_RATIO);
     boolean walking =
         scored.isEmpty()
@@ -477,6 +479,23 @@ public class StageRuleValidator {
     }
     Goal hold = holdFirstGoal(l, m.distanceMeters(), m.sustainedMs());
     if (!hold.equals(l.firstStageGoal())) throw violation("FIRST_STAGE_GOAL");
+  }
+
+  /**
+   * 2026-11-09 전 앱은 처음 달려요(WALK_RUN) 측정을 페이스와 관계없이 버티기로 보고 가장 긴 연속 구간 × 0.9로 1단계를 정했다. 서버는 그 구간을
+   * 모르므로 그때와 같이 1단계가 측정 전체 값 × 0.9보다 어렵지 않은지만 본다. 업데이트 전에 만들어 둔 사다리가 동기화에서 거절되지 않게 하는 호환 분기이고, 새 앱은
+   * 처음 달려요도 다른 측정과 같은 규칙으로 만든다(003 FR-013, 004 T167).
+   */
+  private static boolean legacyWalkRunHold(StageLadderCreate l, MeasurementResult m) {
+    if (!legacyWalkRunHoldKind(l, m)) return false;
+    Goal hold = holdFirstGoal(l, m.distanceMeters(), m.sustainedMs());
+    if (harderOrEqual(JourneyKind.HOLD, l.axis(), l.firstStageGoal(), hold)
+        && !hold.equals(l.firstStageGoal())) throw violation("FIRST_STAGE_GOAL");
+    return true;
+  }
+
+  private static boolean legacyWalkRunHoldKind(StageLadderCreate l, MeasurementResult m) {
+    return m.configuration() == MeasurementConfiguration.WALK_RUN && l.kind() == JourneyKind.HOLD;
   }
 
   /**
@@ -528,7 +547,8 @@ public class StageRuleValidator {
     var ratio = scoredFirstGoals(l, distance, duration, FIRST_STAGE_RATIO);
     var tried = scoredFirstGoals(l, distance, duration, 1.0);
     boolean walking =
-        ratio.isEmpty()
+        (measurement != null && legacyWalkRunHoldKind(l, measurement))
+            || ratio.isEmpty()
             || pace(l.axis(), l.fixedDurationMs(), l.targetDistanceMeters(), ratio.get(0))
                 > WALKING_PACE_SEC_PER_KM;
     if (l.kind() == JourneyKind.HOLD) {
