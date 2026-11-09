@@ -105,7 +105,7 @@ class MeasurementCalculatorTest {
     fun `예상 기록은 기록 줄이기 축에서 목표 거리보다 짧게 잰 유효 측정에만 남긴다`() {
         assertEquals(30L * 60_000, compute(run(AssessmentFixtures.RECORD_3KM.spec)).estimatedTargetTimeMs)
         assertNull(compute(run(AssessmentFixtures.RECORD_5KM_REACHED.spec)).estimatedTargetTimeMs)
-        assertNull(compute(run(AssessmentFixtures.USER_8MIN.spec)).estimatedTargetTimeMs)
+        assertNull(compute(run(AssessmentFixtures.USER_12MIN.spec)).estimatedTargetTimeMs)
         val shortRecord = AssessmentFixtures.RECORD_3KM.spec.copy(legs = listOf(Leg.Move(150_000, 360.0)))
         assertNull(compute(run(shortRecord)).estimatedTargetTimeMs)
     }
@@ -119,7 +119,7 @@ class MeasurementCalculatorTest {
             )
         val poorGps = AssessmentRunSpec(legs = listOf(Leg.Move(60_000, 900.0, accuracyMeters = 40.0)))
         val shortBoth = AssessmentRunSpec(legs = listOf(Leg.Move(60_000, 900.0)))
-        val shortDistance = AssessmentRunSpec(legs = listOf(Leg.Move(240_000, 900.0)))
+        val shortDistance = AssessmentRunSpec(legs = listOf(Leg.Move(600_000, 2_400.0)))
 
         assertEquals(InvalidReason.PERMISSION_REVOKED, compute(run(permission)).invalidReason)
         assertEquals(InvalidReason.POOR_GPS, compute(run(poorGps)).invalidReason)
@@ -134,9 +134,9 @@ class MeasurementCalculatorTest {
 
     @Test
     fun `신호 불량은 이동 시간 기준 절반 이상일 때만 무효다`() {
-        val half = AssessmentRunSpec(legs = listOf(Leg.Move(200_000, 400.0), Leg.Move(200_000, 400.0, accuracyMeters = 30.0)))
-        val less = AssessmentRunSpec(legs = listOf(Leg.Move(220_000, 400.0), Leg.Move(180_000, 400.0, accuracyMeters = 30.0)))
-        val lost = AssessmentRunSpec(legs = listOf(Leg.Move(200_000, 400.0), Leg.Move(200_000, 400.0, signalLost = true)))
+        val half = AssessmentRunSpec(legs = listOf(Leg.Move(300_000, 400.0), Leg.Move(300_000, 400.0, accuracyMeters = 30.0)))
+        val less = AssessmentRunSpec(legs = listOf(Leg.Move(330_000, 400.0), Leg.Move(270_000, 400.0, accuracyMeters = 30.0)))
+        val lost = AssessmentRunSpec(legs = listOf(Leg.Move(300_000, 400.0), Leg.Move(300_000, 400.0, signalLost = true)))
 
         assertEquals(InvalidReason.POOR_GPS, compute(run(half)).invalidReason)
         assertEquals(true, compute(run(less)).valid)

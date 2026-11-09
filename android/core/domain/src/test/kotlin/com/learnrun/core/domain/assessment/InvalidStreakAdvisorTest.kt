@@ -24,13 +24,15 @@ class InvalidStreakAdvisorTest {
         valid: Boolean = false,
         reason: String? = InvalidReason.SHORT_DISTANCE.name,
         endReason: MeasurementEndReason = MeasurementEndReason.USER,
+        // 거리 부족은 이동 10분을 채운 뒤에만 나온다(FR-009).
+        sustainedMs: Long = 600_000,
     ) = MeasurementResult(
         id = Id(UUID.fromString("ffffffff-ffff-4fff-8fff-%012d".format(n))),
         userId = Id(UUID.fromString("ffffffff-ffff-4fff-8fff-000000000999")),
         runId = Id(UUID.fromString("ffffffff-ffff-4fff-8fff-%012d".format(100 + n))),
         type = MeasurementType.FIRST,
         configuration = AssessmentConfiguration.COMFORTABLE,
-        sustainedMs = 200_000,
+        sustainedMs = sustainedMs,
         distanceMeters = 250.0,
         comfortablePaceSecPerKm = 800.0,
         endReason = endReason,
@@ -55,7 +57,10 @@ class InvalidStreakAdvisorTest {
             InvalidAdvice(streak = 1, dominantReason = InvalidReason.SHORT_DISTANCE, emphasis = false, tip = InvalidTip.RUN_FARTHER),
             InvalidStreakAdvisor.advise(listOf(result(1))),
         )
-        assertEquals(InvalidTip.RUN_LONGER, InvalidStreakAdvisor.advise(listOf(result(1, reason = "SHORT_MOVING_TIME")))?.tip)
+        assertEquals(
+            InvalidTip.RUN_LONGER,
+            InvalidStreakAdvisor.advise(listOf(result(1, reason = "SHORT_MOVING_TIME", sustainedMs = 590_000)))?.tip,
+        )
         assertEquals(InvalidTip.ENABLE_PERMISSION, InvalidStreakAdvisor.advise(listOf(result(1, reason = "PERMISSION_REVOKED")))?.tip)
     }
 
@@ -71,6 +76,24 @@ class InvalidStreakAdvisorTest {
         val advice = InvalidStreakAdvisor.advise((1..3).map { result(it, endReason = MeasurementEndReason.STOP) })
 
         assertEquals(InvalidAdvice(3, InvalidReason.SHORT_DISTANCE, emphasis = true, tip = InvalidTip.WALKING_IS_NOT_STOP), advice)
+    }
+
+    @Test
+    fun `9분 50초에 멈춰 이동 시간이 모자란 일이 세 번 이어지면 걷기는 멈춤이 아니라고 강조한다`() {
+        val shortTime =
+            (1..3).map {
+                result(it, reason = "SHORT_MOVING_TIME", endReason = MeasurementEndReason.STOP, sustainedMs = 590_000)
+            }
+
+        assertEquals(
+            InvalidAdvice(3, InvalidReason.SHORT_MOVING_TIME, emphasis = true, tip = InvalidTip.WALKING_IS_NOT_STOP),
+            InvalidStreakAdvisor.advise(shortTime),
+        )
+        // 멈추지 않고 스스로 끝낸 9분 50초는 더 오래 달리라는 안내다.
+        assertEquals(
+            InvalidTip.RUN_LONGER,
+            InvalidStreakAdvisor.advise((1..3).map { result(it, reason = "SHORT_MOVING_TIME", sustainedMs = 590_000) })?.tip,
+        )
     }
 
     @Test

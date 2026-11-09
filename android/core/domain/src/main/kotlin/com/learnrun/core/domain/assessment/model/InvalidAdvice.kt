@@ -22,7 +22,7 @@ enum class InvalidTip {
     // 걷기는 멈춤이 아니에요. 달리기 1분·걷기 1분을 섞어 봐요.
     WALKING_IS_NOT_STOP,
 
-    // 3분 이상 달려요.
+    // 10분 이상 달려요.
     RUN_LONGER,
 
     // 300m 이상 달려요.
