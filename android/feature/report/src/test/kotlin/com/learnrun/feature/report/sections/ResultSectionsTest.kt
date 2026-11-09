@@ -1,6 +1,7 @@
 package com.learnrun.feature.report.sections
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.rememberScrollState
@@ -25,6 +26,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import com.learnrun.core.designsystem.theme.LearnRunMotion
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.port.ReportSections
 import com.learnrun.core.domain.report.slot.AiFeedbackSlot
@@ -254,6 +257,48 @@ class ResultSectionsTest {
     ) {
         assertEquals(waiting.top, ready.top)
         assertTrue("완료 카드가 대기보다 커졌다: $ready > $waiting", ready.bottom <= waiting.bottom)
+    }
+
+    @Test
+    fun `처음부터 완료면 대기 높이를 거치지 않고 바로 내용 높이로 그린다`() {
+        composeRule.mainClock.autoAdvance = false
+        show {
+            Column(Modifier.requiredWidth(320.dp)) {
+                Box(Modifier.testTag("waiting_card")) { AiFeedbackSlotSection(AiFeedbackSlot(AiFeedbackState.WAITING, emptyList(), null)) }
+                Box(Modifier.testTag("ready_card")) { AiFeedbackSlotSection(sectionsSlot(SECTIONS)) }
+            }
+        }
+        composeRule.mainClock.advanceTimeByFrame()
+        val waiting = composeRule.onNodeWithTag("waiting_card").getUnclippedBoundsInRoot()
+        val first = composeRule.onNodeWithTag("ready_card").getUnclippedBoundsInRoot()
+        composeRule.mainClock.autoAdvance = true
+        val settled = composeRule.onNodeWithTag("ready_card").getUnclippedBoundsInRoot()
+
+        assertTrue("처음부터 완료인데 대기 높이로 그렸다", first.height < waiting.height)
+        assertEquals(settled.height, first.height)
+    }
+
+    @Test
+    fun `대기에서 완료로 바뀌면 대기 높이와 내용 높이 사이를 거쳐 줄어든다`() {
+        val slot = mutableStateOf(AiFeedbackSlot(AiFeedbackState.WAITING, emptyList(), null))
+        showAi(slot, 320.dp, mutableStateOf(1f))
+        val waiting = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
+
+        composeRule.mainClock.autoAdvance = false
+        composeRule.runOnIdle { slot.value = sectionsSlot(SECTIONS) }
+        // 프레임마다 카드 아래 끝을 모은다. 애니메이션 길이(motion.medium)보다 넉넉히 본다.
+        val frames =
+            (0 until 2 * LearnRunMotion().medium.durationMillis / 16).map {
+                composeRule.mainClock.advanceTimeByFrame()
+                composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot().bottom
+            }
+        composeRule.mainClock.autoAdvance = true
+        val settled = composeRule.onNodeWithTag(ResultSectionTestTags.AI_FEEDBACK).getUnclippedBoundsInRoot()
+
+        assertEquals(waiting.top, settled.top)
+        assertTrue("중간 높이 프레임이 없다: $frames", frames.any { it < waiting.bottom && it > settled.bottom })
+        assertTrue("줄어드는 중에 커졌다: $frames", frames.zipWithNext().all { (a, b) -> b <= a })
+        assertTrue("완료 높이가 대기보다 작지 않다", settled.bottom < waiting.bottom)
     }
 
     private fun sectionsSlot(sections: ReportSections) =
