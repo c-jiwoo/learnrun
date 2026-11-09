@@ -7,6 +7,7 @@ import com.learnrun.core.data.db.mapper.toEntity
 import com.learnrun.core.data.repository.observeAccount
 import com.learnrun.core.data.repository.transact
 import com.learnrun.core.data.repository.write
+import com.learnrun.core.data.stage.RunFinalizedHook
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.assessment.AssessmentOutcome
 import com.learnrun.core.domain.assessment.AssessmentPlanFactory
@@ -76,6 +77,8 @@ class AssessmentRepositoryImpl(
     private val reassessmentJourneys: ReassessmentJourneyRepository? = null,
     private val levelRule: ReassessmentLevelRule = DefaultReassessmentLevelRule(),
     private val nextJourneyRule: NextJourneyRule = NextJourneyRule(),
+    // 측정 결과를 저장한 트랜잭션 안에서 012 XP·연속 기록이 이어서 쓴다(012 T021). 판정 확정 때는 측정 결과가 아직 없어 여기서 불러야 한다.
+    private val finalizedHooks: Set<RunFinalizedHook> = emptySet(),
 ) : AssessmentRepository {
     // 결과 없는 종료 측정 run을 찾을 때 볼 최근 측정 run 수.
     private val pendingScanLimit = 20
@@ -136,6 +139,7 @@ class AssessmentRepositoryImpl(
                         .map { measurement ->
                             db.stageDao().upsertMeasurements(listOf(measurement.toEntity()))
                             outbox.foundation(db, userId, measurement.id, measurements = listOf(measurement))
+                            notifyMeasurementSaved(db, run, measurement)
                             measurement
                         }
                 }
@@ -174,7 +178,7 @@ class AssessmentRepositoryImpl(
                         val draft = measurement(run, userId, type, computation, perceivedExertion, invalidReason = null)
                         draft.validate().flatMap { measurement ->
                             if (type == MeasurementType.REASSESSMENT) {
-                                return@flatMap saveReassessment(db, userId, reservations, measurement, computation) {
+                                return@flatMap saveReassessment(db, userId, run, reservations, measurement, computation) {
                                     journeyUnavailable = true
                                 }
                             }
@@ -191,6 +195,7 @@ class AssessmentRepositoryImpl(
                                         ReservationPolicy.onNewProposal(reservations, proposal),
                                         measurement,
                                     )
+                                    notifyMeasurementSaved(db, run, measurement)
                                     DomainResult.Success(proposal)
                                 }
 
@@ -198,6 +203,7 @@ class AssessmentRepositoryImpl(
                                     if (created.error != JOURNEY_UNAVAILABLE) return@flatMap created
                                     db.stageDao().upsertMeasurements(listOf(measurement.toEntity()))
                                     outbox.foundation(db, userId, measurement.id, measurements = listOf(measurement))
+                                    notifyMeasurementSaved(db, run, measurement)
                                     journeyUnavailable = true
                                     DomainResult.Success(null)
                                 }
@@ -433,6 +439,7 @@ class AssessmentRepositoryImpl(
     private suspend fun saveReassessment(
         db: LearnRunDatabase,
         userId: Id,
+        run: RunRecord,
         reservations: List<LadderReservation>,
         measurement: MeasurementResult,
         computation: MeasurementComputation,
@@ -444,12 +451,24 @@ class AssessmentRepositoryImpl(
         if (recommendation == null) {
             db.stageDao().upsertMeasurements(listOf(measurement.toEntity()))
             outbox.foundation(db, userId, measurement.id, measurements = listOf(measurement))
+            notifyMeasurementSaved(db, run, measurement)
             return DomainResult.Success(null)
         }
         val writer = ProposalWriter(outbox, ids, journeyRules)
         val proposal = writer.reservation(userId, measurement, recommendation)
         writer.save(db, userId, measurement.id, ReservationPolicy.onNewProposal(reservations, proposal), measurement)
+        notifyMeasurementSaved(db, run, measurement)
         return DomainResult.Success(proposal)
+    }
+
+    // 004 판정 확정은 측정 결과 저장보다 먼저 끝나 그때는 측정 결과 없이 불린다. 결과를 처음 저장한 지금 다시 불러 XP를 남긴다.
+    // hook은 같은 run으로 여러 번 불려도 멱등이다(RunFinalizedHook).
+    private suspend fun notifyMeasurementSaved(
+        db: LearnRunDatabase,
+        run: RunRecord,
+        measurement: MeasurementResult,
+    ) {
+        finalizedHooks.forEach { it.onFinalized(db, run, measurement) }
     }
 
     /** 재측정 판단 결과. 여정이 없는 것(스테이지 1.x 사다리 등)과 004 규칙이 입력을 받지 못한 것을 나눈다. */
