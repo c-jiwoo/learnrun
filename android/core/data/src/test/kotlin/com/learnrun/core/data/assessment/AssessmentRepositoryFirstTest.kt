@@ -87,7 +87,7 @@ class AssessmentRepositoryFirstTest {
     @Test
     fun `체감 강도 저장 전 바뀐 목표로 제안하고 측정 시작 조건은 보존한다`() =
         runTest {
-            val run = insertRun(AssessmentFixtures.USER_8MIN.spec)
+            val run = insertRun(AssessmentFixtures.USER_12MIN.spec)
             val goal = Goal(Axis.DISTANCE, distanceMeters = 3_000.0)
             account.db.userProfileDao().upsert(
                 UserProfile.initial(account.userId).copy(axis = Axis.DISTANCE, goal = goal, weeklyFrequency = 3).toEntity(null, null),
@@ -103,7 +103,7 @@ class AssessmentRepositoryFirstTest {
                     .getMeasurementByRun(run.id.toString())!!
                     .toDomain()
             assertEquals(Axis.DURATION, measurement.axis)
-            assertEquals(480_000L, measurement.sustainedMs)
+            assertEquals(720_000L, measurement.sustainedMs)
             assertEquals(run.goalSnapshot.goal, measurement.goal)
         }
 
@@ -138,7 +138,7 @@ class AssessmentRepositoryFirstTest {
     @Test
     fun `제안 후 바뀐 목표와 맞지 않으면 선택을 거절하고 스테이지를 만들지 않는다`() =
         runTest {
-            val run = insertRun(AssessmentFixtures.USER_8MIN.spec)
+            val run = insertRun(AssessmentFixtures.USER_12MIN.spec)
             val proposal = repository.saveValid(run.id, 3).getOrNull()!!
             account.db.userProfileDao().upsert(
                 UserProfile.initial(account.userId).copy(axis = Axis.DISTANCE, weeklyFrequency = 3).toEntity(null, null),
@@ -162,7 +162,7 @@ class AssessmentRepositoryFirstTest {
     @Test
     fun `선택 규칙이 없으면 첫 사다리를 만들지 않는다`() =
         runTest {
-            val run = insertRun(AssessmentFixtures.USER_8MIN.spec)
+            val run = insertRun(AssessmentFixtures.USER_12MIN.spec)
             val proposal = repository.saveValid(run.id, 3).getOrNull()!!
             val outbox = OutboxWriter(ids)
             val withoutRule =
@@ -186,7 +186,7 @@ class AssessmentRepositoryFirstTest {
     @Test
     fun `프로필이 없으면 예약 값으로 대신 선택하지 않는다`() =
         runTest {
-            val run = insertRun(AssessmentFixtures.USER_8MIN.spec)
+            val run = insertRun(AssessmentFixtures.USER_12MIN.spec)
             val proposal = repository.saveValid(run.id, 3).getOrNull()!!
             account.db.openHelper.writableDatabase
                 .execSQL("DELETE FROM user_profiles WHERE user_id = ?", arrayOf(account.userId.toString()))
@@ -202,7 +202,7 @@ class AssessmentRepositoryFirstTest {
     @Test
     fun `프로필 축이 없으면 선택을 거절한다`() =
         runTest {
-            val run = insertRun(AssessmentFixtures.USER_8MIN.spec)
+            val run = insertRun(AssessmentFixtures.USER_12MIN.spec)
             val proposal = repository.saveValid(run.id, 3).getOrNull()!!
             account.db.userProfileDao().upsert(UserProfile.initial(account.userId).copy(weeklyFrequency = 3).toEntity(null, null))
 
@@ -242,7 +242,7 @@ class AssessmentRepositoryFirstTest {
     @Test
     fun `주간 빈도만 바뀌면 제안을 선택하고 새 빈도로 첫 주를 만든다`() =
         runTest {
-            val run = insertRun(AssessmentFixtures.USER_8MIN.spec)
+            val run = insertRun(AssessmentFixtures.USER_12MIN.spec)
             val proposal = repository.saveValid(run.id, 3).getOrNull()!!
             val profile =
                 account.db
@@ -266,7 +266,7 @@ class AssessmentRepositoryFirstTest {
     @Test
     fun `첫 사다리 저장 실패는 예약과 스테이지와 outbox를 모두 되돌린다`() =
         runTest {
-            val run = insertRun(AssessmentFixtures.USER_8MIN.spec)
+            val run = insertRun(AssessmentFixtures.USER_12MIN.spec)
             val proposal = repository.saveValid(run.id, 3).getOrNull()!!
             val before = account.outbox()
             account.failOn("stage_ladders")
@@ -281,7 +281,7 @@ class AssessmentRepositoryFirstTest {
     @Test
     fun `현재 프로필이 체중 줄이기면 목표 없는 이어 달리는 시간 사다리를 제안한다`() =
         runTest {
-            val run = insertRun(AssessmentFixtures.USER_8MIN.spec)
+            val run = insertRun(AssessmentFixtures.USER_12MIN.spec)
             val profile =
                 UserProfile.initial(account.userId).copy(
                     axis = Axis.WEIGHT,
@@ -306,7 +306,7 @@ class AssessmentRepositoryFirstTest {
     @Test
     fun `saveValid는 측정 결과와 대기 제안을 한 변경으로 저장한다`() =
         runTest {
-            val run = insertRun(AssessmentFixtures.USER_8MIN.spec)
+            val run = insertRun(AssessmentFixtures.USER_12MIN.spec)
             val outboxBefore = account.outbox().size
 
             val reservation = repository.saveValid(run.id, perceivedExertion = 3).getOrNull()!!
@@ -315,12 +315,12 @@ class AssessmentRepositoryFirstTest {
             assertNotNull(measurement)
             assertEquals(3, measurement!!.perceivedExertion)
             assertEquals(MeasurementType.FIRST, measurement.type)
-            assertEquals(480_000L, measurement.sustainedMs)
+            assertEquals(720_000L, measurement.sustainedMs)
             assertEquals(LadderReservationStatus.AWAITING_SELECTION, reservation.status)
             assertEquals(ReservationBoundary.INITIAL_SELECTION, reservation.boundary)
             assertEquals(measurement.id, reservation.measurementId.toString())
-            // 8분 × 0.8 = 6분 24초 → 6분
-            assertEquals(Goal(Axis.DURATION, durationMs = 360_000), reservation.recommendedFirstGoal)
+            // 12분 × 0.8 = 9분 36초 → 9분
+            assertEquals(Goal(Axis.DURATION, durationMs = 540_000), reservation.recommendedFirstGoal)
             val outbox = account.outbox().drop(outboxBefore)
             assertEquals(listOf(OutboxKind.FOUNDATION), outbox.map { it.kind })
             assertTrue(outbox.single().payload.contains(measurement.id))
@@ -346,7 +346,7 @@ class AssessmentRepositoryFirstTest {
     @Test
     fun `첫 측정에서 기본으로 시작을 고르면 1단계 StageState와 APPLIED 예약을 함께 저장한다`() =
         runTest {
-            val run = insertRun(AssessmentFixtures.USER_8MIN.spec)
+            val run = insertRun(AssessmentFixtures.USER_12MIN.spec)
             val reservation = repository.saveValid(run.id, perceivedExertion = 3).getOrNull()!!
 
             val result = repository.choose(reservation.id, LadderChoice.DEFAULT)
@@ -354,7 +354,7 @@ class AssessmentRepositoryFirstTest {
             assertEquals(DomainResult.Success(Unit), result)
             val stage = stages.observe().first()!!
             assertEquals(1, stage.currentStageNumber)
-            assertEquals(Goal(Axis.DURATION, durationMs = 360_000), stage.maintenanceGoal)
+            assertEquals(Goal(Axis.DURATION, durationMs = 540_000), stage.maintenanceGoal)
             assertEquals(reservation.recommendedPace, stage.targetPace)
             assertEquals(reservation.measurementId, stage.assessmentId)
             val applied = stages.observeReservations().first().single()
@@ -383,13 +383,13 @@ class AssessmentRepositoryFirstTest {
     @Ignore("[1.6.0-보류] 첫 측정 EASIER 거절(001 T222). 003 T098·T099에서 조금 쉽게를 지울 때 함께 정리")
     fun `첫 측정에서 조금 쉽게를 고르면 한 칸 더 쉬운 목표로 시작한다`() =
         runTest {
-            val run = insertRun(AssessmentFixtures.USER_8MIN.spec)
+            val run = insertRun(AssessmentFixtures.USER_12MIN.spec)
             val reservation = repository.saveValid(run.id, perceivedExertion = 3).getOrNull()!!
 
             repository.choose(reservation.id, LadderChoice.EASIER)
 
             val stage = stages.observe().first()!!
-            assertEquals(Goal(Axis.DURATION, durationMs = 240_000), stage.maintenanceGoal)
+            assertEquals(Goal(Axis.DURATION, durationMs = 420_000), stage.maintenanceGoal)
             assertEquals(
                 stage.maintenanceGoal,
                 account.db
@@ -403,7 +403,7 @@ class AssessmentRepositoryFirstTest {
     @Test
     fun `첫 측정 선택에서 지금 스테이지 유지는 고를 수 없다`() =
         runTest {
-            val run = insertRun(AssessmentFixtures.USER_8MIN.spec)
+            val run = insertRun(AssessmentFixtures.USER_12MIN.spec)
             val reservation = repository.saveValid(run.id, perceivedExertion = 3).getOrNull()!!
 
             val result = repository.choose(reservation.id, LadderChoice.KEEP)
@@ -415,11 +415,11 @@ class AssessmentRepositoryFirstTest {
     @Test
     fun `결과가 없는 종료된 측정 run은 체감 강도 대기로 돌아오고 고르면 사라진다`() =
         runTest {
-            val run = insertRun(AssessmentFixtures.USER_8MIN.spec)
+            val run = insertRun(AssessmentFixtures.USER_12MIN.spec)
 
             assertEquals(PendingAssessment.AwaitingResult(run.id), repository.observePending().first())
             val outcome = repository.evaluate(run.id).getOrNull()!!
-            assertEquals(480_000L, outcome.computation.sustainedMs)
+            assertEquals(720_000L, outcome.computation.sustainedMs)
             assertNull(outcome.saved)
 
             val reservation = repository.saveValid(run.id, perceivedExertion = 3).getOrNull()!!
@@ -452,7 +452,7 @@ class AssessmentRepositoryFirstTest {
     @Test
     fun `새 유효 측정이 생기면 이전 대기 제안을 취소한다`() =
         runTest {
-            val firstRun = insertRun(AssessmentFixtures.USER_8MIN.spec, seed = 1)
+            val firstRun = insertRun(AssessmentFixtures.USER_12MIN.spec, seed = 1)
             val secondRun = insertRun(AssessmentFixtures.SHORT_STOP_10S.spec, seed = 2)
             val first = repository.saveValid(firstRun.id, perceivedExertion = 3).getOrNull()!!
 
@@ -466,7 +466,7 @@ class AssessmentRepositoryFirstTest {
     @Test
     fun `같은 run으로 saveValid를 다시 부르면 처음 만든 제안을 돌려준다`() =
         runTest {
-            val run = insertRun(AssessmentFixtures.USER_8MIN.spec)
+            val run = insertRun(AssessmentFixtures.USER_12MIN.spec)
             val first = repository.saveValid(run.id, perceivedExertion = 3).getOrNull()!!
 
             val again = repository.saveValid(run.id, perceivedExertion = 3)
@@ -478,7 +478,7 @@ class AssessmentRepositoryFirstTest {
     @Test
     fun `004 규칙이 없으면 추천이 필요한 저장은 Unavailable이다`() =
         runTest {
-            val run = insertRun(AssessmentFixtures.USER_8MIN.spec)
+            val run = insertRun(AssessmentFixtures.USER_12MIN.spec)
             val outbox = OutboxWriter(ids)
             val withoutRules =
                 AssessmentRepositoryImpl(
@@ -499,7 +499,7 @@ class AssessmentRepositoryFirstTest {
     fun `이전 체중 목표 측정 run은 남기고 사다리 추천과 재개는 막는다`() =
         runTest {
             val goal = Goal(Axis.WEIGHT, targetWeightKg = 63.0)
-            val run = insertRun(AssessmentFixtures.USER_8MIN.spec.copy(axis = Axis.WEIGHT, goal = goal))
+            val run = insertRun(AssessmentFixtures.USER_12MIN.spec.copy(axis = Axis.WEIGHT, goal = goal))
 
             val storedRun =
                 account.db
@@ -518,7 +518,7 @@ class AssessmentRepositoryFirstTest {
     @Test
     fun `측정 이력은 저장한 결과를 최근 순으로 준다`() =
         runTest {
-            val run = insertRun(AssessmentFixtures.USER_8MIN.spec)
+            val run = insertRun(AssessmentFixtures.USER_12MIN.spec)
             repository.saveValid(run.id, perceivedExertion = 3)
 
             val history = repository.observeHistory().first()
