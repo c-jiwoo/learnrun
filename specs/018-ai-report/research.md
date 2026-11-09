@@ -237,7 +237,7 @@
 
 - `FeedbackInput`에 `recommendationReasons`(문자열 목록: `BELOW_THRESHOLD`·`FATIGUE_SIGNAL`·`RPE_HIGH`·`CHECKIN_FATIGUE_HIGH`·`NOT_CHALLENGE`)와 `challengeThresholdPercent`(95)를 더한다. 값은 worker 시점 `run.getReport().recommendation()`의 `kind`와 `reason`(앱 `RecommendationPolicy`가 쉼표로 이은 값)에서 만든다. 알 수 없는 사유 코드는 빼고 로그에 남긴다.
 - 입력 항목 목록은 `input-items-v2.json`으로 새로 만든다. `consentTextVersion`은 v1과 같게 둬서 `InputItemsVersionGuard`가 생성을 멈추지 않는다(가드는 동의 문구 버전만 비교한다). 두 항목은 추천 종류에서 나온 코칭 기준 값이라 동의 문구를 바꾸지 않는다(FR-038, FR-023과 같은 판단).
-- `PromptTemplateRegistry.Versions`가 `report-v2`일 때 `input-items-v2`를 쓰게 묶는다. `report-v1`은 v1 그대로다.
+- 입력 항목 파일은 템플릿과 상관없이 `input-items-v2` 하나를 쓴다(`InputItemsFile`이 한 파일만 읽는다). `report-v1`에도 두 항목이 들어가지만 v1 프롬프트는 쓰지 않는다. 010 `FeedbackInput` 계약(010 contracts/openapi.yaml)에도 두 필드를 더했다.
 
 **검사** — `RecommendationReasonValidator`를 세 칸 검사(`ReportOutputValidator`) 뒤에 따로 돌린다. 세 칸이 `Rejected`면 돌리지 않는다. 처음 실패한 사유만 남긴다.
 
@@ -247,7 +247,7 @@
 | 2 | 두 문장 이상, 90자 초과 | `REASON_MULTI_SENTENCE`, `REASON_TOO_LONG` |
 | 3 | 010 `LanguageCheck`·`CoachRuleCheck`·`PainCauseCheck` | 010과 같음 앞에 `REASON_` |
 | 4 | 010 `NumberCheck`(허용 집합에 `challengeThresholdPercent` 더함) | `REASON_NUMBER_MISMATCH` |
-| 5 | 행동 일치: `report-lexicon-v2.json`의 추천 종류별 금지 표현(MAINTENANCE에 "도전해", CHALLENGE에 "쉬어 가요"·"유지로 가요" 등) | `REASON_ACTION_MISMATCH` |
+| 5 | 행동 일치: `recommendation-reason-lexicon-v1.json`의 추천 종류별 금지 표현(MAINTENANCE에 "도전해", CHALLENGE에 "쉬어 가요"·"유지로 가요" 등) | `REASON_ACTION_MISMATCH` |
 | 6 | 사유 일치: MAINTENANCE면 문장이 `recommendationReasons` 중 하나의 lexicon 표현을 담아야 하고, 목록에 없는 사유의 표현(예: 사유에 FATIGUE_SIGNAL이 없는데 "피로 신호")을 담으면 탈락. CHALLENGE면 억제 사유 표현이 있으면 탈락 | `REASON_BASIS_MISMATCH` |
 
 - 결과는 세 칸 결과와 따로 저장한다(R20). 세 칸 `GENERATED` + 이유 탈락이면 결과 상태는 `GENERATED`이고 이유 상태만 `REJECTED`다.

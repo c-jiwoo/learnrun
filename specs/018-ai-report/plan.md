@@ -103,7 +103,7 @@ server/src/main/java/com/learnrun/
 server/src/main/resources/
 ├── feedback/prompts/report-v1/{system.txt,user.txt}
 ├── feedback/prompts/report-v2/{system.txt,user.txt}                 # US7
-├── feedback/{input-items-v2.json,report-lexicon-v2.json}            # US7
+├── feedback/{input-items-v2.json,recommendation-reason-lexicon-v1.json}            # US7
 ├── feedback/prompts/weekly-v1/{system.txt,user.txt}
 ├── feedback/{report-lexicon-v1.json,weekly-lexicon-v1.json,weekly-input-items-v1.json}
 └── db/migration/V42__ai_report.sql
