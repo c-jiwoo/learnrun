@@ -1,0 +1,207 @@
+package com.learnrun.feedback.validation;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.learnrun.feedback.FeedbackProperties;
+import com.learnrun.feedback.input.FeedbackInput;
+import com.learnrun.run.RecommendationKind;
+import com.learnrun.shared.coach.CoachRules;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.lang.Nullable;
+import org.springframework.stereotype.Component;
+
+/**
+ * 결과 화면 추천에 붙는 AI 이유 한 문장을 본다(018 US7, FR-039, research R19). 세 칸 검사를 통과한 응답에만 돌리고, 탈락해도 세 칸은 그대로
+ * 둔다. 아래 순서로 보고 처음 실패한 사유만 남긴다.
+ *
+ * <ol>
+ *   <li>있어야 할 때 없음({@code REASON_EMPTY}), 없어야 할 때 있음({@code REASON_UNEXPECTED})
+ *   <li>한 문장({@code REASON_MULTI_SENTENCE}), 길이({@code REASON_TOO_LONG})
+ *   <li>언어·코치 규칙·통증 원인·숫자 일치(010 검사, 사유 코드 앞에 {@code REASON_})
+ *   <li>행동 일치({@code REASON_ACTION_MISMATCH})
+ *   <li>사유 일치({@code REASON_BASIS_MISMATCH})
+ * </ol>
+ */
+@Component
+public class RecommendationReasonValidator {
+  static final String PREFIX = "REASON_";
+  static final String EMPTY = "REASON_EMPTY";
+  static final String UNEXPECTED = "REASON_UNEXPECTED";
+  static final String MULTI_SENTENCE = "REASON_MULTI_SENTENCE";
+  static final String ACTION_MISMATCH = "REASON_ACTION_MISMATCH";
+  static final String BASIS_MISMATCH = "REASON_BASIS_MISMATCH";
+
+  private static final String CLASSPATH = "/feedback/recommendation-reason-lexicon-v1.json";
+  private static final int NEGATION_WINDOW = 6;
+
+  private final List<SentenceCheck> textChecks;
+  private final Lexicon lexicon;
+
+  @Autowired
+  public RecommendationReasonValidator(
+      ObjectMapper objectMapper, CoachRules coachRules, FeedbackProperties properties) {
+    this(objectMapper, coachRules, properties.report().maxSectionLength());
+  }
+
+  RecommendationReasonValidator(ObjectMapper objectMapper, CoachRules coachRules, int maxLength) {
+    this.textChecks =
+        List.of(
+            new LengthCheck(maxLength),
+            new LanguageCheck(),
+            new CoachRuleCheck(coachRules.getCharacter()),
+            PainCauseCheck.load(objectMapper),
+            new NumberCheck());
+    this.lexicon = Lexicon.load(objectMapper);
+  }
+
+  /** 칸당 90자 기본값으로 만든다. 테스트에서 쓴다. */
+  public static RecommendationReasonValidator standard(
+      ObjectMapper objectMapper, CoachRules coachRules) {
+    return new RecommendationReasonValidator(
+        objectMapper, coachRules, ReportOutputValidator.DEFAULT_MAX_SECTION_LENGTH);
+  }
+
+  /** 이 run에 추천 이유를 받아야 하는지. 기록 도전·기록 유지 추천일 때만이다(측정·추천 없음·NONE은 아님). */
+  public static boolean expects(FeedbackInput input) {
+    return input.recommendationKind() == RecommendationKind.MAINTENANCE
+        || input.recommendationKind() == RecommendationKind.CHALLENGE;
+  }
+
+  /**
+   * @param raw 모델이 낸 {@code recommendationReason}. 없으면 null
+   * @param expected 이 run에 이유를 받아야 하는지({@link #expects}와 결과 수준 안내 여부로 부르는 쪽이 정한다)
+   */
+  public ValidationOutcome validate(@Nullable String raw, boolean expected, FeedbackInput input) {
+    List<String> passed = new ArrayList<>();
+    String text = raw == null ? "" : Normalizer.normalize(raw, Normalizer.Form.NFC).strip();
+    if (!expected) {
+      return text.isEmpty()
+          ? new ValidationOutcome.Rejected(UNEXPECTED, "이유를 받지 않는 run", passed)
+          : new ValidationOutcome.Rejected(UNEXPECTED, "추천이 없는데 이유가 옴", passed);
+    }
+    if (text.isEmpty()) {
+      return new ValidationOutcome.Rejected(EMPTY, "추천 이유 없음", passed);
+    }
+    if (SectionShapeCheck.multiSentence(text)) {
+      return new ValidationOutcome.Rejected(MULTI_SENTENCE, text, passed);
+    }
+    passed.add("reason-shape");
+    for (SentenceCheck check : textChecks) {
+      SentenceCheck.Failure failure = check.check(List.of(text), null, input);
+      if (failure != null) {
+        return new ValidationOutcome.Rejected(PREFIX + failure.reason(), failure.detail(), passed);
+      }
+      passed.add("reason-" + check.name());
+    }
+    String compact = text.replaceAll("\\s+", "");
+    RecommendationKind kind = input.recommendationKind();
+    for (String phrase : lexicon.actionConflicts().getOrDefault(kind.name(), List.of())) {
+      if (compact.contains(phrase)) {
+        return new ValidationOutcome.Rejected(ACTION_MISMATCH, phrase, passed);
+      }
+    }
+    passed.add("reason-action");
+    String basis = basisFailure(compact, kind, input.recommendationReasons());
+    if (basis != null) {
+      return new ValidationOutcome.Rejected(BASIS_MISMATCH, basis, passed);
+    }
+    passed.add("reason-basis");
+    return new ValidationOutcome.Passed(List.of(text), null, passed);
+  }
+
+  /**
+   * 기록 유지면 사유 목록 중 하나를 말해야 하고 목록에 없는 억제 사유를 말하면 안 된다. 기록 도전이면 억제 사유를 긍정으로 말하면 안 된다("피로 신호가 없었어요"는
+   * 통과).
+   */
+  @Nullable
+  private String basisFailure(String compact, RecommendationKind kind, List<String> reasons) {
+    Set<String> mentioned = new TreeSet<>();
+    lexicon
+        .reasonPhrases()
+        .forEach(
+            (code, phrases) -> {
+              if (phrases.stream().anyMatch(phrase -> affirmed(compact, phrase))) {
+                mentioned.add(code);
+              }
+            });
+    if (kind == RecommendationKind.CHALLENGE) {
+      for (String code : lexicon.suppressionCodes()) {
+        if (mentioned.contains(code)) {
+          return "도전 추천에 억제 사유 " + code;
+        }
+      }
+      return null;
+    }
+    // 사유를 알 수 없는 기록 유지(구 버전 앱의 사유 코드)는 말할 사유를 강제하지 않는다.
+    if (!reasons.isEmpty() && reasons.stream().noneMatch(mentioned::contains)) {
+      return "사유 " + reasons + " 중 어느 것도 말하지 않음";
+    }
+    for (String code : lexicon.suppressionCodes()) {
+      if (mentioned.contains(code) && !reasons.contains(code)) {
+        return "사유에 없는 " + code;
+      }
+    }
+    return null;
+  }
+
+  // 표현이 있고, 그 뒤 몇 글자 안에 부정('없'·'않')이 오지 않은 곳이 한 군데라도 있으면 긍정으로 본다.
+  private static boolean affirmed(String compact, String phrase) {
+    int from = 0;
+    while (true) {
+      int at = compact.indexOf(phrase, from);
+      if (at < 0) {
+        return false;
+      }
+      int end = at + phrase.length();
+      String tail = compact.substring(end, Math.min(compact.length(), end + NEGATION_WINDOW));
+      if (!tail.contains("없") && !tail.contains("않")) {
+        return true;
+      }
+      from = at + 1;
+    }
+  }
+
+  record Lexicon(
+      Map<String, List<String>> actionConflicts,
+      Map<String, List<String>> reasonPhrases,
+      List<String> suppressionCodes) {
+    static Lexicon load(ObjectMapper objectMapper) {
+      try (InputStream in = RecommendationReasonValidator.class.getResourceAsStream(CLASSPATH)) {
+        if (in == null) {
+          throw new IllegalStateException(CLASSPATH + "가 없다");
+        }
+        JsonNode root = objectMapper.readTree(in);
+        List<String> suppression = new ArrayList<>();
+        root.get("suppressionCodes").forEach(code -> suppression.add(code.asText()));
+        return new Lexicon(
+            lists(root.get("actionConflicts")), lists(root.get("reasonPhrases")), suppression);
+      } catch (IOException e) {
+        throw new UncheckedIOException(CLASSPATH + "를 읽지 못했다", e);
+      }
+    }
+
+    private static Map<String, List<String>> lists(JsonNode node) {
+      Map<String, List<String>> map = new HashMap<>();
+      node.fields()
+          .forEachRemaining(
+              entry -> {
+                List<String> values = new ArrayList<>();
+                entry
+                    .getValue()
+                    .forEach(value -> values.add(value.asText().replaceAll("\\s+", "")));
+                map.put(entry.getKey(), List.copyOf(values));
+              });
+      return Map.copyOf(map);
+    }
+  }
+}

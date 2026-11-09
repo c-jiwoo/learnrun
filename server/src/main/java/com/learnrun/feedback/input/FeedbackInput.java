@@ -23,6 +23,8 @@ import org.springframework.lang.Nullable;
  * @param heartRateDriftPercent 워치 기록만(FR-006)
  * @param overloadMs 워치 기록만(FR-006)
  * @param improvementEvidence 009 고칠 점의 근거 숫자. 고칠 점이 없으면 빈 객체
+ * @param recommendationReasons 009 추천의 억제 사유 코드(018 US7, FR-038). 기록 유지 추천일 때만 값이 있고 그 밖에는 빈 목록
+ * @param challengeThresholdPercent 009 FR-019 기록 도전 추천 기준 비율(%). 추천이 없으면 null
  */
 @JsonInclude(JsonInclude.Include.ALWAYS)
 public record FeedbackInput(
@@ -51,12 +53,15 @@ public record FeedbackInput(
     @Nullable ImprovementKind improvementKind,
     Map<String, Double> improvementEvidence,
     @Nullable RecommendationKind recommendationKind,
+    List<String> recommendationReasons,
+    @Nullable Integer challengeThresholdPercent,
     @Nullable Experience experience) {
 
   public FeedbackInput {
     gapSplitPacesSecPerKm = List.copyOf(gapSplitPacesSecPerKm);
     fatigueSignals = List.copyOf(fatigueSignals);
     improvementEvidence = Map.copyOf(improvementEvidence);
+    recommendationReasons = List.copyOf(recommendationReasons);
   }
 
   /**

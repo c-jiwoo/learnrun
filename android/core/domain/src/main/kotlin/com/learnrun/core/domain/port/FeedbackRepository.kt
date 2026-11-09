@@ -2,6 +2,7 @@ package com.learnrun.core.domain.port
 
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.model.run.RecommendationKind
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -68,6 +69,18 @@ interface FeedbackRepository {
 }
 
 /**
+ * 018 US7 결과 화면 추천에 붙는 AI 이유. 서버가 이유를 만들 때 본 추천([basisKind]·[basisReasons])을 같이 내려준다. 화면은 지금 추천과
+ * 같을 때만 그린다([com.learnrun.core.domain.report.coaching.RecommendationReasonMatcher]).
+ *
+ * @property basisReasons 009 억제 사유 코드(`RecommendationReason` 이름). 기록 도전이면 비어 있다.
+ */
+data class RecommendationReasonText(
+    val text: String,
+    val basisKind: RecommendationKind,
+    val basisReasons: Set<String>,
+)
+
+/**
  * 018 세 칸 러닝 리포트. 화면은 "잘한 점 → 아쉬운 점 → 다음엔" 순서로만 그린다(018 FR-006·FR-007).
  *
  * @property good 잘한 점
@@ -99,6 +112,7 @@ sealed interface FeedbackView {
         val helpful: Boolean,
         val shownOnResultAt: Instant? = null,
         val sections: ReportSections? = null,
+        val recommendationReason: RecommendationReasonText? = null,
     ) : FeedbackView
 
     /** NO_CONSENT, 시작 snapshot에 AI 동의 참조가 없음, 또는 로컬 동의가 GRANTED가 아님. */

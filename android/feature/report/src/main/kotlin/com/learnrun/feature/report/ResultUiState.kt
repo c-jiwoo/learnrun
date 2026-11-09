@@ -20,9 +20,11 @@ import com.learnrun.core.domain.report.ShortRunPolicy
 import com.learnrun.core.domain.report.ShortRunRules
 import com.learnrun.core.domain.report.card.CardContent
 import com.learnrun.core.domain.report.card.CardContentBuilder
+import com.learnrun.core.domain.report.coaching.RecommendationReasonMatcher
 import com.learnrun.core.domain.report.coaching.ReportPhrases
 import com.learnrun.core.domain.report.judge.PaceJudgementChartBuilder
 import com.learnrun.core.domain.report.slot.AiFeedbackSlot
+import com.learnrun.core.domain.report.slot.AiFeedbackState
 import com.learnrun.core.domain.report.slot.FatigueSectionModel
 import com.learnrun.core.domain.report.slot.ResultSlot
 import com.learnrun.core.domain.report.slot.SlotModel
@@ -197,11 +199,15 @@ data class ImprovementLine(
     val text: String,
 )
 
-/** 다음 달리기 추천(FR-019~021). 문구는 [ReportPhrases]의 [phraseKey]. [acknowledged]면 "알겠어요"를 이미 눌렀다. */
+/**
+ * 다음 달리기 추천(FR-019~021). 문구는 [ReportPhrases]의 [phraseKey]. [acknowledged]면 "알겠어요"를 이미 눌렀다. [aiReason]은 018 US7
+ * AI 추천 이유로, AI 카드가 15초 안에 READY가 됐고 이유를 만들 때 본 추천이 지금 추천과 같을 때만 있다(018 FR-040).
+ */
 data class RecommendationLine(
     val kind: RecommendationKind,
     val phraseKey: String,
     val acknowledged: Boolean,
+    val aiReason: String? = null,
 )
 
 /** 짧은 기록 질문에 답한 결과. 프로세스가 다시 만들어져도 묻지 않게 저장한다. */
@@ -239,7 +245,7 @@ object ResultUiStateFactory {
                     ResultSlot.XP to xp?.takeIf { it.amount > 0 },
                 ),
             improvement = improvement(record, fatigue),
-            recommendation = recommendation(record),
+            recommendation = recommendation(record, aiFeedback),
             perceivedExertion = record.report?.perceivedExertion,
             asksPerceivedExertion = record.report != null,
             finalize = finalize,
@@ -470,10 +476,22 @@ object ResultUiStateFactory {
         )
     }
 
-    private fun recommendation(record: RunRecord): RecommendationLine? {
+    private fun recommendation(
+        record: RunRecord,
+        aiFeedback: AiFeedbackSlot,
+    ): RecommendationLine? {
         val saved = record.report?.recommendation ?: return null
         val phraseKey = ReportPhrases.recommendationKey(saved.kind) ?: return null
-        return RecommendationLine(kind = saved.kind, phraseKey = phraseKey, acknowledged = saved.userChoice != null)
+        val aiReason =
+            aiFeedback.recommendationReason
+                ?.takeIf { aiFeedback.state == AiFeedbackState.READY && RecommendationReasonMatcher.matches(it, saved) }
+                ?.text
+        return RecommendationLine(
+            kind = saved.kind,
+            phraseKey = phraseKey,
+            acknowledged = saved.userChoice != null,
+            aiReason = aiReason,
+        )
     }
 
     private fun floorPercent(ratio: Double): Int = floor(ratio * PERCENT + EPSILON).toInt()

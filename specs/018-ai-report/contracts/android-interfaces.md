@@ -33,6 +33,35 @@ data class AiFeedbackSlot(
 - 칸 이름 문구는 "잘한 점", "아쉬운 점", "다음엔"이고 이 순서로만 그린다(FR-006·FR-007). `sections`가 있으면 칸형, 없고 `sentences`만 있으면 010 문장형으로 그린다(FR-008).
 - 009 `AiFeedbackSlotSection`의 고정 높이는 세 칸 기준이다(research R3). 011 `FeedbackContent`는 높이를 고정하지 않는다.
 
+## 추천 이유 (US7, 2026-11-09)
+
+```kotlin
+// core/domain/.../port/FeedbackRepository.kt
+data class RecommendationReasonText(
+    val text: String,
+    val basisKind: RecommendationKind,       // MAINTENANCE | CHALLENGE
+    val basisReasons: Set<String>,           // RecommendationReason 코드
+)
+// FeedbackView.Ready에 val recommendationReason: RecommendationReasonText? = null 을 더한다.
+
+// core/domain/.../report/coaching/RecommendationReasonMatcher.kt
+object RecommendationReasonMatcher {
+    /** 이유를 만들 때 본 추천과 지금 추천(kind, reason 쉼표 목록)이 같을 때만 true. */
+    fun matches(reason: RecommendationReasonText, current: Recommendation?): Boolean
+}
+
+// feature/report ResultUiState.kt
+data class RecommendationLine(
+    val kind: RecommendationKind,
+    val phraseKey: String,
+    val acknowledged: Boolean,
+    val aiReason: String? = null,            // 새 필드. 15초 안에 왔고 matches일 때만
+)
+```
+
+- `RecommendationBlock`은 추천 문구 아래에 `aiReason`을 한 줄 그린다. 로딩·고정 높이는 없다(research R21).
+- 011 상세·`AiFeedbackDetailSection`은 바꾸지 않는다(FR-041).
+
 ## 주간 리포트
 
 ```kotlin

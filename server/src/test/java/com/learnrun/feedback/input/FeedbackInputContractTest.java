@@ -32,7 +32,7 @@ import org.springframework.boot.context.properties.source.MapConfigurationProper
 import org.springframework.core.io.DefaultResourceLoader;
 
 /**
- * T019(SC-002): 입력 요약의 key 집합이 input-items-v1.json과 같고, 좌표·이메일·전화번호·UUID·날짜가 입력과 provider가 받은
+ * T019(SC-002): 입력 요약의 key 집합이 input-items-v2.json과 같고, 좌표·이메일·전화번호·UUID·날짜가 입력과 provider가 받은
  * prompt에 하나도 없다. 표본 run에는 경로 좌표·동의 id·체크인 시각이 실제로 들어 있다.
  */
 class FeedbackInputContractTest {
