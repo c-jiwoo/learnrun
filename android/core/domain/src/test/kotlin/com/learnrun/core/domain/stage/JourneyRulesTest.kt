@@ -1,5 +1,6 @@
 package com.learnrun.core.domain.stage
 
+import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
@@ -282,6 +283,214 @@ class JourneyRulesTest {
         assertEquals(inRange, rules.clampToLimits(inRange))
         assertNull(rules.clampToLimits(Goal(Axis.WEIGHT, targetWeightKg = 60.0)))
     }
+
+    // T177: 늘리기·줄이기는 30단계로 닿아도 후보 하나와 직접 입력 범위를 늘 둔다(004 FR-010, 2026-11-09).
+    @Test
+    fun `줄이기 최종 목표가 30단계로 닿으면 그 값 하나가 후보이고 단위를 맞추지 않는다`() {
+        // 4km/26분 → 10km 1단계 75분 59초. 첫 칸 1.0으로 47분 45초까지 닿는다. 최종 목표 60분 30초는 닿는다.
+        val final = record(60 * MINUTE + 30_000)
+        val preview = rules.firstJourney(measurement(4_000.0, 1_560_000), distance(10_000.0, finalRecordMs = final.targetTimeMs))
+
+        assertEquals(JourneyKind.REDUCE, preview.kind)
+        assertTrue(preview.showsGoalPicker)
+        assertEquals(listOf(final), preview.intermediateOptions)
+        assertEquals(final, preview.defaultIntermediate)
+        assertEquals(final, preview.journeyGoal)
+        assertEquals(final, preview.finalTarget)
+        assertTrue(!preview.intermediateGoal)
+        // 닿을 수 있는 가장 빠른 기록 47분 45초를 1분 올린 48분이다.
+        assertEquals(record(48 * MINUTE), preview.reachableGoal)
+        assertEquals(JourneyGoalRange(record(75 * MINUTE), record(48 * MINUTE), JourneyGoalUnit.MINUTE), preview.goalInputRange)
+    }
+
+    @Test
+    fun `줄이기 최종 목표가 30단계로 못 닿으면 가장 빠른 기록을 1분 올린 값 하나가 후보다`() {
+        val preview = rules.firstJourney(measurement(4_000.0, 1_560_000), distance(10_000.0, finalRecordMs = 40 * MINUTE))
+
+        assertEquals(listOf(record(48 * MINUTE)), preview.intermediateOptions)
+        assertEquals(record(48 * MINUTE), preview.defaultIntermediate)
+        assertEquals(record(48 * MINUTE), preview.journeyGoal)
+        assertEquals(record(48 * MINUTE), preview.reachableGoal)
+        // 고르기 전에는 넣은 최종 목표를 그대로 보여 주고 여정 목표와 다르다.
+        assertEquals(record(40 * MINUTE), preview.finalTarget)
+        assertTrue(preview.intermediateGoal)
+        assertEquals(JourneyGoalRange(record(75 * MINUTE), record(48 * MINUTE), JourneyGoalUnit.MINUTE), preview.goalInputRange)
+        assertEquals(30, preview.maxStageNumber)
+    }
+
+    @Test
+    fun `줄이기 최종 목표가 비면 가장 빠른 기록을 1분 올린 값 하나가 후보이고 추천 최종 목표는 그대로다`() {
+        val preview = rules.firstJourney(measurement(4_000.0, 1_560_000), distance(10_000.0))
+
+        assertEquals(listOf(record(48 * MINUTE)), preview.intermediateOptions)
+        assertEquals(record(48 * MINUTE), preview.journeyGoal)
+        assertNull(preview.finalTarget)
+        assertTrue(!preview.intermediateGoal)
+        assertEquals(record(68 * MINUTE + 23_000), preview.recommendedFinalTarget)
+        assertEquals(JourneyGoalRange(record(75 * MINUTE), record(48 * MINUTE), JourneyGoalUnit.MINUTE), preview.goalInputRange)
+    }
+
+    @Test
+    fun `닿을 수 있는 기록은 쉬운 쪽으로 1분 올림하고 거리는 0_1km 내림한다`() {
+        // 예: 28분 13초까지 닿으면 29분, 6.26km까지 닿으면 6.2km다. 이미 단위에 맞으면 그대로 둔다.
+        var reduceCount = 0
+        var extendCount = 0
+        for (meters in listOf(2_000.0, 3_000.0, 4_000.0, 5_000.0, 8_000.0)) {
+            for (sustained in listOf(1_200_000L, 1_500_000L, 1_800_000L, 2_400_000L)) {
+                val measured = measurement(meters, sustained)
+                for (target in listOf(distance(5_000.0), distance(10_000.0), distance(21_097.5))) {
+                    val preview = rules.firstJourney(measured, target)
+                    if (preview.kind != JourneyKind.REDUCE) continue
+                    val raw = requireNotNull(calculator.reachableGoal(inputOf(preview)).targetTimeMs)
+                    val rounded = requireNotNull(preview.reachableGoal?.targetTimeMs)
+                    assertEquals(0L, rounded % MINUTE, "$meters/$sustained")
+                    assertTrue(rounded - raw in 0 until MINUTE, "$raw → $rounded")
+                    assertTrue(rounded < requireNotNull(preview.firstStageGoal.targetTimeMs))
+                    assertEquals(preview.reachableGoal, preview.goalInputRange?.hardest)
+                    reduceCount++
+                }
+                for (target in listOf(duration(20), duration(30), duration(60))) {
+                    val preview = rules.firstJourney(measured, target)
+                    if (preview.kind != JourneyKind.EXTEND) continue
+                    val raw = requireNotNull(calculator.reachableGoal(inputOf(preview)).distanceMeters)
+                    val rounded = requireNotNull(preview.reachableGoal?.distanceMeters)
+                    assertEquals(0.0, rounded % 100.0, 1e-6, "$meters/$sustained")
+                    assertTrue(raw - rounded in 0.0..99.999, "$raw → $rounded")
+                    assertTrue(rounded > requireNotNull(preview.firstStageGoal.distanceMeters))
+                    assertEquals(preview.reachableGoal, preview.goalInputRange?.hardest)
+                    extendCount++
+                }
+            }
+        }
+        assertTrue(reduceCount > 10 && extendCount > 10)
+    }
+
+    @Test
+    fun `늘리기 최종 목표가 못 닿거나 비면 가장 먼 거리를 0_1km 내림한 값 하나가 후보다`() {
+        for (target in listOf(duration(30), duration(30, finalDistance = 9_000.0))) {
+            val preview = rules.firstJourney(measurement(3_000.0, 1_200_000), target)
+
+            // 1단계 3.97km에서 첫 칸 1.0으로 6.26km까지 닿는다.
+            assertEquals(listOf(extend(6_200.0)), preview.intermediateOptions)
+            assertEquals(extend(6_200.0), preview.journeyGoal)
+            assertEquals(extend(6_200.0), preview.reachableGoal)
+            assertEquals(JourneyGoalRange(extend(4_000.0), extend(6_200.0), JourneyGoalUnit.TENTH_KM), preview.goalInputRange)
+        }
+        // 닿는 최종 목표는 그대로 후보다.
+        val reachable = rules.firstJourney(measurement(3_000.0, 1_200_000), duration(30, finalDistance = 5_000.0))
+        assertEquals(listOf(extend(5_000.0)), reachable.intermediateOptions)
+        assertEquals(extend(6_200.0), reachable.reachableGoal)
+    }
+
+    @Test
+    fun `selectJourneyGoal은 범위 안이고 단위에 맞는 직접 입력을 받고 늘리기·줄이기는 그 값을 최종 목표로 둔다`() {
+        val unreachable = rules.firstJourney(measurement(4_000.0, 1_560_000), distance(10_000.0, finalRecordMs = 40 * MINUTE))
+        for (goal in listOf(record(75 * MINUTE), record(60 * MINUTE), record(48 * MINUTE))) {
+            val chosen = rules.selectJourneyGoal(unreachable, goal)
+            assertEquals(goal, chosen.journeyGoal)
+            assertEquals(goal, chosen.finalTarget)
+            assertTrue(!chosen.intermediateGoal)
+            assertEquals(chosen.plan, calculator.create(inputOf(chosen).copy(journeyGoal = goal)))
+        }
+        // 비우면 기본 후보다.
+        val byDefault = rules.selectJourneyGoal(unreachable, null)
+        assertEquals(record(48 * MINUTE), byDefault.journeyGoal)
+        assertEquals(record(48 * MINUTE), byDefault.finalTarget)
+
+        val reachable = rules.firstJourney(measurement(3_000.0, 1_200_000), duration(30, finalDistance = 5_000.0))
+        val chosen = rules.selectJourneyGoal(reachable, extend(5_800.0))
+        assertEquals(extend(5_800.0), chosen.journeyGoal)
+        assertEquals(extend(5_800.0), chosen.finalTarget)
+        assertTrue(!chosen.intermediateGoal)
+        // 후보는 단위에 맞지 않아도 받는다.
+        val final = record(60 * MINUTE + 30_000)
+        val unaligned = rules.firstJourney(measurement(4_000.0, 1_560_000), distance(10_000.0, finalRecordMs = final.targetTimeMs))
+        assertEquals(final, rules.selectJourneyGoal(unaligned, final).journeyGoal)
+    }
+
+    @Test
+    fun `selectJourneyGoal은 범위 밖이나 단위에 맞지 않는 직접 입력을 거절한다`() {
+        val reduce = rules.firstJourney(measurement(4_000.0, 1_560_000), distance(10_000.0))
+        val longer = rules.firstJourney(measurement(3_000.0, 1_200_000), duration(30))
+        val cases =
+            listOf(
+                // 닿을 수 있는 48분보다 빠르다.
+                Triple(reduce, record(47 * MINUTE), ValidationCodes.OUT_OF_RANGE),
+                // 1단계 75분 59초보다 어렵지 않다.
+                Triple(reduce, record(76 * MINUTE), ValidationCodes.OUT_OF_RANGE),
+                // 기록은 분 단위만 받는다.
+                Triple(reduce, record(60 * MINUTE + 30_000), ValidationCodes.OUT_OF_RANGE),
+                Triple(reduce, Goal(Axis.DISTANCE, distanceMeters = 5_000.0, targetTimeMs = 30 * MINUTE), ValidationCodes.MISMATCH),
+                Triple(longer, extend(6_300.0), ValidationCodes.OUT_OF_RANGE),
+                Triple(longer, extend(3_900.0), ValidationCodes.OUT_OF_RANGE),
+                // 거리는 0.1km 단위만 받는다.
+                Triple(longer, extend(5_050.0), ValidationCodes.OUT_OF_RANGE),
+                Triple(longer, Goal(Axis.DURATION, durationMs = 1_200_000, distanceMeters = 5_000.0), ValidationCodes.MISMATCH),
+            )
+        for ((preview, goal, code) in cases) {
+            val error = assertThrows(JourneyValidationException::class.java) { rules.selectJourneyGoal(preview, goal) }
+            assertEquals(code, error.error.code, "$goal")
+            assertEquals("journeyGoal", error.error.field)
+        }
+    }
+
+    @Test
+    fun `버티기는 이정표 후보를 그대로 두고 1분 단위 직접 입력 범위를 더한다`() {
+        val preview = rules.firstJourney(measurement(300.0, 180_000), duration(30))
+
+        assertEquals(listOf(minutes(5), minutes(10)), preview.intermediateOptions)
+        assertEquals(minutes(10), preview.defaultIntermediate)
+        assertEquals(Goal(Axis.DURATION, durationMs = 918_000), preview.reachableGoal)
+        // 2분 42초보다 긴 첫 정분 3분부터 15분 18초를 내린 15분까지다.
+        assertEquals(JourneyGoalRange(minutes(3), minutes(15), JourneyGoalUnit.MINUTE), preview.goalInputRange)
+
+        val chosen = rules.selectJourneyGoal(preview, minutes(7))
+        assertEquals(minutes(7), chosen.journeyGoal)
+        assertTrue(chosen.intermediateGoal)
+        // 버티기 중간 목표는 여정에만 두고 최종 목표는 바꾸지 않는다.
+        assertEquals(preview.finalTarget, chosen.finalTarget)
+        for (goal in listOf(minutes(16), minutes(2), Goal(Axis.DURATION, durationMs = 450_000))) {
+            val error = assertThrows(JourneyValidationException::class.java) { rules.selectJourneyGoal(preview, goal) }
+            assertEquals(ValidationCodes.OUT_OF_RANGE, error.error.code, "$goal")
+        }
+    }
+
+    @Test
+    fun `거리 버티기 직접 입력은 0_1km 단위다`() {
+        // 300m를 3분에 달려 걷기 기준보다 느리다. 42.195km 고정에는 30단계로 못 닿는다.
+        val preview = rules.firstJourney(measurement(300.0, 180_000), distance(42_195.0))
+
+        assertEquals(JourneyKind.HOLD, preview.kind)
+        assertEquals(Goal(Axis.DISTANCE, distanceMeters = 270.0), preview.firstStageGoal)
+        val range = requireNotNull(preview.goalInputRange)
+        assertEquals(JourneyGoalUnit.TENTH_KM, range.unit)
+        assertEquals(Goal(Axis.DISTANCE, distanceMeters = 300.0), range.easiest)
+        val hardest = requireNotNull(range.hardest.distanceMeters)
+        assertEquals(0.0, hardest % 100.0, 1e-6)
+        assertTrue(requireNotNull(preview.reachableGoal?.distanceMeters) - hardest in 0.0..99.999)
+        val half = Goal(Axis.DISTANCE, distanceMeters = 500.0)
+        assertEquals(half, rules.selectJourneyGoal(preview, half).journeyGoal)
+        val error =
+            assertThrows(JourneyValidationException::class.java) {
+                rules.selectJourneyGoal(preview, Goal(Axis.DISTANCE, distanceMeters = 450.0))
+            }
+        assertEquals(ValidationCodes.OUT_OF_RANGE, error.error.code)
+    }
+
+    private fun record(ms: Long): Goal = Goal(Axis.DISTANCE, distanceMeters = 10_000.0, targetTimeMs = ms)
+
+    private fun extend(meters: Double): Goal = Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = meters)
+
+    private fun inputOf(preview: JourneyPreview): JourneyLadderInput =
+        JourneyLadderInput(
+            kind = preview.kind,
+            axis = preview.axis,
+            fixedDurationMs = preview.fixedDurationMs,
+            targetDistanceMeters = preview.targetDistanceMeters,
+            firstStageGoal = preview.firstStageGoal,
+            journeyGoal = null,
+            firstPaceRange = preview.firstPaceRange,
+        )
 
     private fun evaluate(event: JsonObject): JsonElement =
         when (val type = event.text("type")) {
@@ -605,3 +814,5 @@ class JourneyRulesTest {
 
     private fun id(n: Int): Id = Id(UUID(0, n.toLong()))
 }
+
+private const val MINUTE = 60_000L
