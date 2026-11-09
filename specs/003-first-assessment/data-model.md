@@ -9,7 +9,7 @@
 | 필드 | 값 |
 | --- | --- |
 | `kind` | `ASSESSMENT`(첫 측정·재측정 공통) |
-| `goalSnapshot` | `kind=ASSESSMENT`, `goal`(research R3 표. 목표가 없으면 null, 001 계약 1.1.0), `assessmentConfiguration`, `safetyLimitMs`, `ladderId=null`, `stageNumber=null` |
+| `goalSnapshot` | `kind=ASSESSMENT`, `goal`(research R3 표. 목표가 없으면 null, 001 계약 1.1.0), `assessmentConfiguration`(새 측정은 `COMFORTABLE`), `safetyLimitMs`(NEW 10분·이동 시간 기준, 그 외 90분·경과 시간 기준, research R3), `ladderId=null`, `stageNumber=null` |
 | `mode` | `PHONE` 또는 `PHONE_WATCH`. `WATCH`는 거절(FR-007) |
 | `axis`, `targetDistanceMeters` | 시작 시 프로필 값 복사. 프로필 목표가 RECORD면 목표 거리 필수 |
 | `ladderId`, `currentStageNumber`, `selectedStageNumber`, `challengeStageNumber`, `challengeGoal`, `targetPace` | null |
@@ -25,7 +25,7 @@
 | 필드 | 채우는 규칙 |
 | --- | --- |
 | `type` | 측정 시작 시 `StageState`가 없으면 `FIRST`, 있으면 `REASSESSMENT` |
-| `configuration` | `experience=NEW`면 `WALK_RUN`, 그 외 `COMFORTABLE`(FR-001). 재측정도 시작 시점의 경험으로 정한다 |
+| `configuration` | 새 측정은 경험과 관계없이 `COMFORTABLE`(FR-001, research R2, 2026-11-09 변경). 처음 달려요는 구성이 아니라 `safetyLimitMs` 10분(이동 시간 기준)으로 구분한다. `WALK_RUN`은 2026-11-09 전 행에만 있고 새로 쓰지 않으며, 계산은 `COMFORTABLE`과 같다 |
 | `sustainedMs` | 출발부터 종료 기준 시각까지 이동 시간. 20초 미만 멈춤과 20초 이하 앱 종료 공백(`Tracking.segments`의 `APP_GAP`)은 시간을 빼되 연속은 끊지 않는다(research R4·R5) |
 | `distanceMeters` | 종료 기준 시각까지의 누적 거리 |
 | `comfortablePaceSecPerKm` | research R7. 거리 0이면 null |
@@ -80,11 +80,11 @@
 
 | 이름 | 필드 | 쓰임 |
 | --- | --- | --- |
-| `AssessmentPlan` | `type`, `configuration`, `axis`, `endGoal: Goal?`, `safetyLimitMs`, `segments: List<Segment(kind RUN/WALK, startMs, endMs)>`, `voiceCues`, `rulesVersion` | 005 시작·006 추적 입력. run `goalSnapshot`의 원본 |
+| `AssessmentPlan` | `type`, `configuration`, `axis`, `endGoal: Goal?`, `safetyLimitMs`, `segments: List<Segment(kind RUN/WALK, startMs, endMs)>`, `voiceCues`, `rulesVersion` | 005 시작·006 추적 입력. run `goalSnapshot`의 원본. NEW는 `endGoal=null`, `safetyLimitMs`=10분(이동 시간 기준). 2026-11-09부터 `segments`는 항상 빈 목록이고 구간 전환 `voiceCues`도 없다(research R2) |
 | `AssessmentLiveState` | `elapsedMs`, `movingMs`, `distanceMeters`, `stoppedSinceMs?`, `permissionRevoked`, `resumedGapMs?` | 006이 매 갱신마다 넘김 |
 | `EndDecision` | `Continue(hud)` / `End(endReason, cutoffAt, cue?)` | `AssessmentEndPolicy` 결과 |
 | `AssessmentHudState` | `elapsedMs`, `distanceMeters`, `currentPaceSecPerKm?`, `remainingToGoal`(거리 또는 시간) 또는 `remainingToSafetyLimitMs`, `segment` | FR-004 화면 표시 |
-| `MeasurementComputation` | `sustainedMs`, `distanceMeters`, `comfortablePaceSecPerKm?`, `endReason`, `valid`, `invalidReason?`, `estimatedTargetTimeMs?`, `longestRunMs?`, `longestRunMeters?` | `MeasurementCalculator` 결과. 같은 run이면 항상 같음. `longestRun*`은 `WALK_RUN`에서 가장 길게 쉬지 않고 달린 달리기 구간(FR-013), 그 밖에는 null |
+| `MeasurementComputation` | `sustainedMs`, `distanceMeters`, `comfortablePaceSecPerKm?`, `endReason`, `valid`, `invalidReason?`, `estimatedTargetTimeMs?` | `MeasurementCalculator` 결과. 같은 run이면 항상 같음. 가장 긴 달리기 구간(`longestRun*`)은 두지 않는다(2026-11-09, FR-013). 이전 `WALK_RUN` 측정도 같은 필드로 계산한다 |
 | `LadderRecommendation` | `kind`(001 `JourneyKind`: EXTEND 늘리기 / REDUCE 줄이기 / HOLD 버티기), `fixedValue`, `finalTarget?`(범위로 자른 최종 목표. 추천 기록 `goal`에 고정값과 함께 남겨 004가 "시작" 때 같은 여정을 다시 푼다), `firstGoal`, `reason`, `pace`, `intermediateOptions: List<Goal>`, `defaultIntermediate: Goal?` | 004 `JourneyPreview`를 그대로 옮기고 `reason`만 003이 붙인다. 첫 여정·새 여정 화면, 추천 기록 저장. `intermediateOptions`는 30단계로 최종 목표에 못 닿을 때만 차 있고 기본 선택은 가장 큰 값이다(spec FR-024). 체감 강도 보정 값과 시작 강도별 값은 없다(2026-11-06) |
 | `ReassessmentOutcome` | `Level(stageNumber)` / `ProposeNewJourney(recommendation: LadderRecommendation)` | 재측정 결과 화면(FR-019). 004 `ReassessmentLevelRule`의 `AtStage(n)` → `Level(n)`, `BelowFirstStage(preview)` → `ProposeNewJourney`(이유 한 줄을 붙인 값)로 옮긴다. 003은 수준을 다시 계산하지 않는다. `Level`은 "지금은 ○단계 수준이에요" 안내만 |
 | `InvalidAdvice` | `streak`, `dominantReason`, `emphasis` | 무효 결과 화면(FR-021) |

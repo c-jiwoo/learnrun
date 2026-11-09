@@ -1,9 +1,11 @@
 package com.learnrun.feature.tracking.engine
 
+import android.util.Log
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.model.run.Tracking
+import com.learnrun.core.domain.tracking.CadenceDiagnostics
 import com.learnrun.core.domain.tracking.LocationUpdates
 import com.learnrun.core.domain.tracking.MonotonicClock
 import com.learnrun.core.domain.tracking.PolicyInput
@@ -75,6 +77,12 @@ class RunEngineFactory
                     voiceUnavailable = { tts.unavailable.value },
                     onPauseLong = { notification.notify(RunNotification.PAUSE_LONG_ID, notification.pauseLong()) },
                     onPauseLongDismiss = { notification.cancel(RunNotification.PAUSE_LONG_ID) },
+                    cadenceDiagnostics =
+                        CadenceDiagnostics { message ->
+                            if (Log.isLoggable(CADENCE_TRACE_TAG, Log.DEBUG)) {
+                                Log.d(CADENCE_TRACE_TAG, "run=${context.runId.value} mode=${context.mode} $message")
+                            }
+                        },
                 )
             return RunEngineRunner(
                 engine = engine,
@@ -98,6 +106,7 @@ class RunEngineFactory
         }
 
         private companion object {
+            const val CADENCE_TRACE_TAG = "CadenceTrace"
             const val VOICE_WAIT_MS = 3_000L
         }
     }
