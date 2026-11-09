@@ -14,6 +14,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -76,6 +77,7 @@ class ScenarioOutcomeTest {
         assertEquals(scenario.endAtMs, applied.endAtMs)
         assertEquals(scenario.events, applied.events)
         assertEquals(scenario.runner, applied.runner)
+        assertEquals(scenario.course, applied.course)
         assertEquals(scenario.expected, applied.expected)
         assertEquals(scenario.endAtMs, finishAt(scenario))
         outcome.lengthRatio?.let { assertEquals(Math.round(600_000 * it), scenario.endAtMs) }
@@ -193,7 +195,7 @@ class ScenarioOutcomeTest {
         val control = RunnerControl(applied, InputGenerator(applied, watchEnabled = false))
 
         val exported =
-            ScenarioExporter.export(source("result-pass"), control.applied, false, applied.runner, timing = applied)
+            ScenarioExporter.export(source("result-pass"), control.applied, false, applied.runner, applied.course, timing = applied)
                 as ScenarioExporter.Result.Exported
 
         assertEquals(2_160_000L, exported.scenario.endAtMs)
@@ -204,7 +206,70 @@ class ScenarioOutcomeTest {
                 .all { it.atMs == 2_160_000L },
         )
         // 비율은 그대로 남아 다시 읽은 시나리오도 계정 목표에 맞출 수 있다.
-        assertEquals(load("result-pass").outcome, exported.scenario.outcome)
+        // 계정 목표에 맞춘 값이 파일에 그대로 적혔으므로 outcome은 빼서 다시 맞추지 않는다.
+        assertNull(exported.scenario.outcome)
+        assertTrue("outcome" !in exported.json)
+        assertEquals(applied.course.repeatCount, exported.scenario.course.repeatCount)
+    }
+
+    @Test
+    fun `비율로 맞춰 내보낸 파일을 다시 읽어 재생하면 같은 입력이 나온다`() {
+        val applied = OutcomeScaling.apply(load("result-pass-swing"), goal30, range)!!.scenario
+        val control = RunnerControl(applied, InputGenerator(applied, watchEnabled = false))
+        val exported =
+            ScenarioExporter.export(source("result-pass-swing"), control.applied, false, applied.runner, applied.course, timing = applied)
+                as ScenarioExporter.Result.Exported
+
+        val replay = ScenarioParser.parse(CanonicalJson.write(exported.json)) as ScenarioParseResult.Valid
+
+        val digest = { s: Scenario ->
+            InputGenerator.digest(
+                InputGenerator(s, watchEnabled = false).generateAll().flatMap { it.envelopes },
+            )
+        }
+        assertEquals(digest(applied), digest(replay.scenario))
+        assertEquals(
+            exported.json
+                .getValue("expected")
+                .jsonObject
+                .getValue("inputDigest")
+                .jsonPrimitive.content,
+            digest(replay.scenario),
+        )
+        assertEquals(applied.endAtMs, replay.scenario.endAtMs)
+        assertEquals(applied.events, replay.scenario.events)
+    }
+
+    @Test
+    fun `코스는 종료 시각까지 달릴 거리에 여유를 더한 바퀴 수로 바꾼다`() {
+        listOf("result-pass", "result-pass-swing", "result-overpace", "result-late-fatigue", "result-level-up").forEach { name ->
+            val applied = OutcomeScaling.apply(load(name), goal30, range)!!.scenario
+            val meters = OutcomeScaling.distanceMeters(applied.runner, applied.events, applied.endAtMs, applied.inputIntervalMs)
+            val total = applied.course.totalDistanceMeters * applied.course.repeatCount
+            assertTrue(total >= meters * (1 + OutcomeScaling.COURSE_MARGIN_RATIO), "$name: 코스 ${total}m < 필요 ${meters}m")
+            // 바퀴를 하나 덜 돌면 여유가 모자라다(필요 이상으로 늘리지 않는다).
+            assertTrue(total - applied.course.totalDistanceMeters < meters * (1 + OutcomeScaling.COURSE_MARGIN_RATIO), name)
+        }
+        // 36분 × 6:15/km = 5.76km. 400m 트랙 15.84바퀴 → 16바퀴.
+        val pass = OutcomeScaling.apply(load("result-pass"), goal30, range)!!.scenario
+        assertEquals("track-400m", pass.course.courseId)
+        assertEquals(5_760.0, OutcomeScaling.distanceMeters(pass.runner, pass.events, pass.endAtMs, pass.inputIntervalMs), 1.0)
+        assertEquals(16, pass.course.repeatCount)
+    }
+
+    @Test
+    fun `반복할 수 없는 코스가 짧거나 종료 시각이 입력 간격보다 짧으면 거절한다`() {
+        // 4.4km 직선(폐경로가 아님)에 결과 비율을 붙이면 36분 5.76km를 덮지 못한다.
+        val straight = load("result-pass").copy(course = load("normal-run").course)
+        val rejected = OutcomeScaling.scale(straight, goal30, range)
+        assertTrue(rejected is OutcomeScaling.Result.Rejected, "$rejected")
+        assertTrue((rejected as OutcomeScaling.Result.Rejected).reason.contains("반복할 수 없다"))
+        assertNull(OutcomeScaling.apply(straight, goal30, range))
+        // 짧은 목표면 같은 직선도 덮는다.
+        assertNotNull(OutcomeScaling.apply(straight, Goal(Axis.DURATION, durationMs = 600_000), range))
+
+        val tiny = OutcomeScaling.scale(load("result-pass"), Goal(Axis.DURATION, durationMs = 400), range)
+        assertTrue(tiny is OutcomeScaling.Result.Rejected && tiny.reason.contains("입력 간격"), "$tiny")
     }
 
     @Test

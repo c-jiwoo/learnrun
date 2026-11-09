@@ -123,8 +123,9 @@ class ResultOutcomeScenarioTest {
         assertEquals(LevelGuidanceKind.TRY_AGAIN, result.recommendation.levelGuidance!!.kind)
     }
 
-    // 1단계(10:00) 기록 유지를 15분 쉬지 않고 범위 안으로 달렸다. 같은 여정에서 15분 이하인 가장 높은 단계는 8단계라
-    // "오늘 기록이면 8단계도 깰 수 있어요"가 추천 자리에 들어간다(009 FR-044).
+    // 1단계(10:00) 기록 유지를 빠른 쪽 경계 × 0.92(6:26.4/km)로 15분 쉬지 않고 달렸다. 빠른 쪽은 판정하지 않아 범위 안 100%로 통과하고,
+    // 같은 여정에서 15분 이하인 가장 높은 단계는 8단계라 "오늘 기록이면 8단계도 깰 수 있어요"가 추천 자리에 들어간다(009 FR-044).
+    // 페이스를 빠르게 둔 것은 늘리기 여정(고정 시간 안 거리) 계정에서도 높은 단계 거리에 닿게 하려는 것이다(아래 늘리기 여정 테스트).
     @Test
     fun `더 높은 단계 안내`() {
         val result = outcome("result-level-up")
@@ -135,6 +136,57 @@ class ResultOutcomeScenarioTest {
         assertEquals(8, result.recommendation.levelGuidance!!.stageNumber)
         assertEquals(900_000L, result.level.basis!!.durationMs)
     }
+
+    /**
+     * Z플립3 테스트 계정과 같은 늘리기 여정(고정 30분, 30단계, 1단계 3,590m, 범위 8:06.4~8:36.4/km) 1단계에서
+     * result-level-up을 지금 계정 상태로 맞춰 달린다. 45분을 7:27.5/km(빠른 쪽 경계 × 0.92)로 달려 처음 30분 거리 약 4.02km가
+     * 1단계 목표를 넘어 통과하고, 같은 여정의 더 높은 단계 거리에도 닿는다.
+     */
+    @Test
+    fun `늘리기 여정 계정에서도 더 높은 단계 안내`() {
+        val account = ExtendAccount.scenario(ScenarioResources.load("result-level-up").valid())
+        // 실기기 계정과 같은 단계 거리다.
+        assertEquals(listOf(3_590.0, 3_720.0, 3_850.0, 3_970.0), (1..4).map(account::stageDistance))
+        val result = ResultOutcomeEvaluator.evaluate(account.scenario)
+
+        assertEquals(true, result.passed)
+        assertEquals(ResultLevelKind.CAN_CLEAR_HIGHER, result.level.kind)
+        val stage = result.level.levelStageNumber!!
+        // 30분 거리 약 4.02km로 4단계(3,970m)까지 닿는다.
+        assertEquals(4, stage)
+        // 처음 30분 거리로 닿는 가장 높은 단계다.
+        assertEquals(account.highestStageWithin(result.level.basis!!.distanceMeters!!), stage)
+        assertEquals(LevelGuidanceKind.CAN_CLEAR_HIGHER, result.recommendation.levelGuidance!!.kind)
+    }
+
+    // 계정 목표 30분·범위 6:00~6:30이면 result-pass는 36분이다. 코스 끝에 닿아 멈추지 않고 끝까지 달려 예상 거리와 같다.
+    @Test
+    fun `30분 계정으로 맞춘 시나리오를 끝까지 달린다`() {
+        val scenario = ScenarioResources.load("result-pass").valid()
+        val applied =
+            com.learnrun.core.simulator.scenario.OutcomeScaling
+                .apply(
+                    scenario,
+                    com.learnrun.core.domain.model
+                        .Goal(com.learnrun.core.domain.model.Axis.DURATION, durationMs = 1_800_000),
+                    com.learnrun.core.domain.model
+                        .PaceRange(360.0, 390.0),
+                )!!
+                .scenario
+        val harness = SimulationHarness(applied).run()
+        val tracking = harness.store.finished.single()
+
+        assertTrue(harness.engine.finished)
+        assertEquals(2_160_000L, tracking.movingMs)
+        // 36분 × 6:15/km = 5.76km. 트랙 곡선 보간 오차만 받아 준다.
+        assertEquals(5_760.0, tracking.distanceMeters, 5_760.0 * 0.01)
+        assertTrue(tracking.pauses.isEmpty())
+        // 마지막 1분도 같은 페이스로 달렸다(코스 끝에서 멈추면 0이 된다).
+        val lastKm = tracking.splits.last { it.distanceMeters >= 999.0 }
+        assertEquals(375.0, lastKm.paceSecPerKm!!, 5.0)
+    }
+
+    private fun ScenarioParseResult.valid() = (this as ScenarioParseResult.Valid).scenario
 
     // 2:30·0.34km라 0.5km·3분보다 짧고 목표를 채우지 않았다. 통과를 판정하지 않고 저장 여부를 묻도록 전송을 보류한다(009 FR-006).
     @Test

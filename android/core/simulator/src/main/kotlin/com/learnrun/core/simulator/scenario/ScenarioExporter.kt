@@ -21,6 +21,7 @@ import kotlinx.serialization.json.long
  * 입력이 바뀌므로 expected.inputDigest는 내보낸 시나리오로 다시 생성해 계산한다. assertion은 원본 그대로 둔다.
  * 지금 계정 상태에서 `outcome` 비율로 종료 시각·이벤트를 다시 정해 실행했으면 [timing]으로 그 시나리오를 넘긴다.
  * endAtMs와 events는 [timing] 값으로 바꾸고, 원래 끝 시각에 보던 assertion은 새 끝 시각으로 옮긴다([OutcomeScaling]과 같다).
+ * 이때 `outcome`은 빼서 내보낸 파일을 그 값 그대로 재생한다. 코스 바퀴 수도 바뀌었으므로 [course]로 실행한 코스를 넘긴다.
  */
 object ScenarioExporter {
     sealed interface Result {
@@ -59,7 +60,9 @@ object ScenarioExporter {
                     timing?.let { "endAtMs" to JsonPrimitive(it.endAtMs) },
                     timing?.let { "expected" to timedExpected(source, it.endAtMs) },
                 )
-        val draft = JsonObject(source + changes)
+        // 비율로 다시 정한 실행은 결과가 이미 그 계정 목표에 맞춰져 있다. outcome을 남기면 다시 읽을 때 시나리오 초기 상태 목표로
+        // 또 맞춰질 수 있어 빼고, 내보낸 파일은 적힌 값 그대로 재생한다.
+        val draft = JsonObject(source + changes).let { if (timing != null) JsonObject(it - "outcome") else it }
 
         val parsed = ScenarioParser.parse(CanonicalJson.write(draft))
         if (parsed is ScenarioParseResult.Invalid) return Result.Invalid(parsed.errors)

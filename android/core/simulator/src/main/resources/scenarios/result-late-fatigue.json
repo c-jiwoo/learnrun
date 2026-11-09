@@ -260,27 +260,238 @@
     }
   },
   "course": {
-    "courseId": "han-river-east",
+    "courseId": "track-400m",
     "revision": 1,
-    "name": "한강 동쪽 직선 4.4km",
+    "name": "400m 트랙",
     "points": [
       {
-        "lat": 37.5,
-        "lon": 127.0,
+        "lat": 37.5279699,
+        "lon": 126.9325189,
         "altitudeMeters": 10.0
       },
       {
-        "lat": 37.5,
-        "lon": 127.025,
+        "lat": 37.5279699,
+        "lon": 126.9327594,
         "altitudeMeters": 10.0
       },
       {
-        "lat": 37.5,
-        "lon": 127.05,
+        "lat": 37.5279699,
+        "lon": 126.933,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5279699,
+        "lon": 126.9332406,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5279699,
+        "lon": 126.9334811,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.527975,
+        "lon": 126.9335534,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5279898,
+        "lon": 126.9336235,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5280142,
+        "lon": 126.9336892,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5280472,
+        "lon": 126.9337486,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5280878,
+        "lon": 126.9337999,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.528135,
+        "lon": 126.9338415,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5281871,
+        "lon": 126.9338722,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5282427,
+        "lon": 126.933891,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5283,
+        "lon": 126.9338973,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5283573,
+        "lon": 126.933891,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5284129,
+        "lon": 126.9338722,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.528465,
+        "lon": 126.9338415,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5285122,
+        "lon": 126.9337999,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5285528,
+        "lon": 126.9337486,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5285858,
+        "lon": 126.9336892,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5286102,
+        "lon": 126.9336235,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.528625,
+        "lon": 126.9335534,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5286301,
+        "lon": 126.9334811,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5286301,
+        "lon": 126.9332406,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5286301,
+        "lon": 126.933,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5286301,
+        "lon": 126.9327594,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5286301,
+        "lon": 126.9325189,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.528625,
+        "lon": 126.9324466,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5286102,
+        "lon": 126.9323765,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5285858,
+        "lon": 126.9323108,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5285528,
+        "lon": 126.9322514,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5285122,
+        "lon": 126.9322001,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.528465,
+        "lon": 126.9321585,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5284129,
+        "lon": 126.9321278,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5283573,
+        "lon": 126.932109,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5283,
+        "lon": 126.9321027,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5282427,
+        "lon": 126.932109,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5281871,
+        "lon": 126.9321278,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.528135,
+        "lon": 126.9321585,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5280878,
+        "lon": 126.9322001,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5280472,
+        "lon": 126.9322514,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5280142,
+        "lon": 126.9323108,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5279898,
+        "lon": 126.9323765,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.527975,
+        "lon": 126.9324466,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5279699,
+        "lon": 126.9325189,
         "altitudeMeters": 10.0
       }
     ],
-    "repeatCount": 1,
+    "totalDistanceMeters": 400.0053581679397,
+    "repeatCount": 5,
     "sections": []
   },
   "events": [
@@ -305,7 +516,7 @@
     "recordIdentity": "logical-mapping"
   },
   "expected": {
-    "inputDigest": "d5c17d4850e170c08b639c5641dbca3704b6745f5e61fc8415aa3f408f0559b3",
+    "inputDigest": "83222d264f3bba84319da0291eceee7524394be364438eac34992081dd350b42",
     "assertions": [
       {
         "id": "end-by-user",

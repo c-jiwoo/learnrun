@@ -2,6 +2,7 @@ package com.learnrun.core.simulator.scenario
 
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.PaceRange
+import com.learnrun.core.simulator.runner.RunnerModel
 import kotlin.math.ceil
 
 // 결과별 시나리오(FR-039)의 비율 정의. 시나리오 파일의 선택 필드 `outcome`이다.
@@ -66,24 +67,56 @@ object OutcomeScaling {
     const val SWING_EVENT_PREFIX = "outcome-swing-"
     const val FINISH_EVENT_ID = "finish"
 
-    /**
-     * [scenario]의 `outcome`을 [goal]·[range]에 적용한다. outcome이 없거나 목표에 시간·거리가 없으면 null이다.
-     * 종료 명령(RUN_COMMAND FINISH)과 흔들림 이벤트만 다시 만들고, 다른 이벤트는 새 종료 시각 전 것만 남긴다.
-     * 같은 목표·범위로 다시 적용하면 같은 시나리오가 나온다(기본 시나리오 파일이 이 값으로 만들어졌다).
-     */
+    /** 적용 결과. 적용할 수 없으면 [Rejected]에 화면·로그에 보일 이유를 둔다. */
+    sealed interface Result {
+        data class Applied(
+            val applied: OutcomeApplied,
+        ) : Result
+
+        data class Rejected(
+            val reason: String,
+        ) : Result
+    }
+
+    /** 코스 길이 여유. 예상 이동 거리의 이 비율만큼 더 길게 둔다. */
+    const val COURSE_MARGIN_RATIO = 0.1
+
+    /** [scale]과 같고 적용할 수 없으면 null이다. */
     fun apply(
         scenario: Scenario,
         goal: Goal,
         range: PaceRange,
-    ): OutcomeApplied? {
-        val outcome = scenario.outcome ?: return null
+    ): OutcomeApplied? = (scale(scenario, goal, range) as? Result.Applied)?.applied
+
+    /**
+     * [scenario]의 `outcome`을 [goal]·[range]에 적용한다. outcome이 없거나 목표에 시간·거리가 없거나 종료 시각이 입력 간격보다 짧으면 거절한다.
+     * 종료 명령(RUN_COMMAND FINISH)과 흔들림 이벤트만 다시 만들고, 다른 이벤트는 새 종료 시각 전 것만 남긴다.
+     * 코스는 종료 시각까지 달릴 거리(흔들림·피로 곡선 포함)에 여유를 더한 만큼 바퀴 수를 다시 정한다. 코스 끝에 닿으면 러너가 멈춰 결과가 바뀌기 때문이다.
+     * 폐경로가 아니라 반복할 수 없는 코스가 그보다 짧으면 거절한다.
+     * 같은 목표·범위로 다시 적용하면 같은 시나리오가 나온다(기본 시나리오 파일이 이 값으로 만들어졌다).
+     */
+    fun scale(
+        scenario: Scenario,
+        goal: Goal,
+        range: PaceRange,
+    ): Result {
+        val outcome = scenario.outcome ?: return Result.Rejected("시나리오에 결과 비율(outcome)이 없다")
         val base = outcome.pace.resolve(range)
         val swing = outcome.swing?.let { it.pace.resolve(range) to it.everyMeters }
         val endAtMs =
             when (val ratio = outcome.lengthRatio) {
-                null -> scenario.endAtMs
-                else -> lengthMs(goal, ratio, base, swing, scenario.inputIntervalMs) ?: return null
+                null -> {
+                    scenario.endAtMs
+                }
+
+                else -> {
+                    lengthMs(goal, ratio, base, swing, scenario.inputIntervalMs)
+                        ?: return Result.Rejected("이번 러닝 목표에 시간·거리가 없어 길이 비율을 적용하지 못했다: $goal")
+                }
             }
+        if (endAtMs < scenario.inputIntervalMs) {
+            return Result.Rejected("비율로 정한 종료 시각(${endAtMs}ms)이 입력 간격(${scenario.inputIntervalMs}ms)보다 짧다")
+        }
         val swingEvents = swing?.let { (pace, every) -> swingEvents(base, pace, every, endAtMs, scenario.inputIntervalMs) }.orEmpty()
         val kept =
             scenario.events
@@ -100,14 +133,75 @@ object OutcomeScaling {
                 scenario.runner.fatigueCurve.copy(enabled = true, startAtMs = start, endPaceSecPerKm = it.endPace.resolve(range))
             } ?: scenario.runner.fatigueCurve
         val runner = scenario.runner.copy(basePaceSecPerKm = base, fatigueCurve = curve)
+        val course =
+            when (val fitted = fitCourse(scenario.course, distanceMeters(runner, events, endAtMs, scenario.inputIntervalMs))) {
+                is Fitted.Course -> fitted.course
+                is Fitted.TooShort -> return Result.Rejected(fitted.reason)
+            }
         val scaled =
             scenario.copy(
                 endAtMs = endAtMs,
                 runner = runner,
+                course = course,
                 events = events,
                 expected = scenario.expected.copy(assertions = scenario.expected.assertions.map { it.atEnd(scenario.endAtMs, endAtMs) }),
             )
-        return OutcomeApplied(scaled, goal, range, base, swing?.first, curve.startAtMs.takeIf { outcome.fatigue != null })
+        return Result.Applied(OutcomeApplied(scaled, goal, range, base, swing?.first, curve.startAtMs.takeIf { outcome.fatigue != null }))
+    }
+
+    /** 러너 모델로 종료 시각까지 실제로 달릴 거리(m). 입력 생성기와 같은 간격·같은 이벤트 적용 순서로 적분한다. */
+    fun distanceMeters(
+        runner: VirtualRunner,
+        events: List<ScheduledEvent>,
+        endAtMs: Long,
+        intervalMs: Long,
+    ): Double {
+        val model = RunnerModel(runner)
+        val pending = events.sortedWith(compareBy<ScheduledEvent> { it.atMs }.thenBy { it.order }).toMutableList()
+        var atMs = 0L
+        while (atMs < endAtMs) {
+            while (pending.isNotEmpty() && pending.first().atMs <= atMs) model.apply(pending.removeAt(0).payload)
+            val next = minOf(atMs + intervalMs, endAtMs)
+            model.advance(atMs, next)
+            atMs = next
+        }
+        return model.trueDistanceMeters
+    }
+
+    private sealed interface Fitted {
+        data class Course(
+            val course: VirtualCourse,
+        ) : Fitted
+
+        data class TooShort(
+            val reason: String,
+        ) : Fitted
+    }
+
+    // 폐경로면 필요한 거리 + 여유를 덮는 바퀴 수로 바꾸고, 아니면 지금 길이로 덮는지만 본다.
+    private fun fitCourse(
+        course: VirtualCourse,
+        meters: Double,
+    ): Fitted {
+        val needed = meters * (1 + COURSE_MARGIN_RATIO)
+        val closed =
+            course.points.size >= 2 &&
+                course.points.first().let { it.lat == course.points.last().lat && it.lon == course.points.last().lon }
+        if (!closed) {
+            val total = course.totalDistanceMeters * course.repeatCount
+            return if (total >= needed) {
+                Fitted.Course(course)
+            } else {
+                Fitted.TooShort("코스 ${course.courseId}(${total.toLong()}m)가 예상 이동 거리 ${meters.toLong()}m보다 짧고 폐경로가 아니라 반복할 수 없다")
+            }
+        }
+        val laps = ceil(needed / course.totalDistanceMeters).toLong().coerceAtLeast(1)
+        if (laps > ScenarioParser.MAX_REPEAT) {
+            return Fitted.TooShort(
+                "예상 이동 거리 ${meters.toLong()}m를 덮으려면 코스 ${course.courseId}를 ${laps}바퀴 돌아야 해 상한 ${ScenarioParser.MAX_REPEAT}바퀴를 넘는다",
+            )
+        }
+        return Fitted.Course(course.copy(repeatCount = laps.toInt()))
     }
 
     // 끝 시각에 보던 기대 결과는 새 끝 시각으로 옮긴다. 다른 시각은 그대로 둔다.

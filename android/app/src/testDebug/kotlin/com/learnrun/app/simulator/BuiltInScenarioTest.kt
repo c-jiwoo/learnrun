@@ -63,7 +63,7 @@ import org.robolectric.annotation.Config
  * - start-cue-once: assessment.start 한 번. no-goal-reached·no-stopped-cue·no-split-cue: 15분 < 30분, 멈춤 없음, SPLIT_KM 꺼짐.
  * - 유효 측정: MeasurementCalculator로 이동 15분 ≥ 10분, 거리 약 2.07km ≥ 300m라 valid, 종료 이유 USER.
  *
- * 결과별 시나리오 10종(T128, FR-039. 목표 10분 버티기, 범위 7:00~7:30/km, 기본 6종 집계 밖). 009 판정·고칠 점·추천은 ResultOutcomeScenarioTest가 본다.
+ * 결과별 시나리오 10종(T128, FR-039. 목표 10분 버티기, 범위 7:00~7:30/km, 400m 트랙을 달릴 거리 + 10%만큼 돈다, 기본 6종 집계 밖). 009 판정·고칠 점·추천은 ResultOutcomeScenarioTest가 본다.
  * - 공통: 종료 명령(USER)으로 끝나고 늘 달리는 페이스라 멈춤이 없다. goal-achieved는 이동 시간 ≥ 10분인지다(실패 8분·짧은 기록 2:30은 false, 목표 안내도 없다).
  * - result-pass·result-challenge-pass: 7:15/km로 12분, 1km(7:15)만 목표(10:00) 전에 닿아 km 안내 1번.
  * - result-pass-swing: 1km마다 7:15 → 5:36 → 7:15/km로 15분, 2.38km라 split은 1km 2개와 잔여 1개. 5:36/km 구간(7:15~12:51)의 빠름 확정과
@@ -72,7 +72,7 @@ import org.robolectric.annotation.Config
  * - result-too-slow: 8:15/km로 12분. 이동 시간은 채워 goal-achieved이고 빠름 안내는 없다.
  * - result-late-fatigue: 6:30.6/km·170spm으로 달리다 8:00부터 30초 동안 7:30/km·155spm으로 떨어진다. 기준(3~8분) 대비 케이던스 ≤ 95%와
  *   페이스 ≥ 110%가 1분 평균으로 8:4x에 넘고 2분 이어져 10:30에 FATIGUE 하나가 열린다. 목표(10:00) 전에는 신호가 없다.
- * - result-level-up: 7:15/km로 15분, 2.07km라 split 3개.
+ * - result-level-up: 6:26.4/km(빠른 쪽 경계 × 0.92)로 15분, 2.33km라 split 3개.
  * - result-short: 7:15/km로 2:30, 0.34km라 잔여 split 1개뿐이고 km 안내가 없다.
  */
 @RunWith(RobolectricTestRunner::class)
