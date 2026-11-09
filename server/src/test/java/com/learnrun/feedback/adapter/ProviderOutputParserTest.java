@@ -82,6 +82,24 @@ class ProviderOutputParserTest {
   }
 
   @Test
+  void report_v2의_추천_이유를_읽고_없거나_다른_타입이면_null이다() {
+    String sections =
+        "\"sections\":{\"good\":\"a\",\"shortfall\":\"b\",\"next\":\"c\"},\"nextAction\":null";
+
+    assertEquals(
+        "피로 신호가 없었어요.",
+        sections("{" + sections + ",\"recommendationReason\":\"피로 신호가 없었어요.\"}")
+            .recommendationReason());
+    // 018 T102: 이유가 없거나 null이거나 문자열이 아니어도 세 칸 파싱은 그대로다.
+    for (String tail :
+        new String[] {"", ",\"recommendationReason\":null", ",\"recommendationReason\":3"}) {
+      ProviderOutput.Sections output = sections("{" + sections + tail + "}");
+      assertEquals("a", output.good());
+      assertNull(output.recommendationReason(), tail);
+    }
+  }
+
+  @Test
   void 세_칸_모양이_다르면_null이다() {
     for (String raw :
         new String[] {
