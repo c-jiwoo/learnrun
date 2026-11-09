@@ -10,6 +10,8 @@
 
 주간 리포트는 `com.learnrun.feedback.weekly`에 새로 둔다. 10분 주기 scheduler가 사용자 시간대(최근 run의 `zone_id`, 2026-11-05 확정) 기준 월요일 03:00부터 지난주 리포트 행을 사용자·주당 하나 만들고, 서버가 한 주 요약과 짚어보기 run을 계산해 저장한다. 동의가 유효하면 별도 worker가 허용 항목만 담은 `WeeklyReportInput`을 같은 GMS provider(별도 limiter bean)로 보내고, 섹션 구성·숫자 일치·비교·심박·계획 검사를 통과한 AI 글만 붙인다. 실패해도 수치 요약과 카드는 남는다. 매일 03:00 확인으로 주가 끝난 뒤 7일 안에 늦게 들어온 run이 있으면 한 번 다시 만들고, 리포트가 없던 주에 늦게 들어온 run은 다음 tick에 처음 만든다. 09:00 뒤에 만든 리포트의 AI 시도 마감은 만든 뒤 30분이다. 알림은 014 FCM 경로(`FcmSender`를 `PushMessage`로 일반화)로 사용자 시간대 09:00(늦으면 즉시, 21:00 이후는 생략)에 한 번 보낸다. 설정은 001 프로필 선택 필드 `weeklyReportNotificationReceive`(001 공통 계약 1.5.0)다. 앱은 011에 주간 리포트 목록·상세를 두고 푸시 탭으로 상세를 연다.
 
+**US7 추천 이유(2026-11-09 추가)**: 새 템플릿 `report-v2`가 세 칸 JSON에 `recommendationReason` 한 문장을 같이 받는다(요청 수 그대로). 입력에는 009 억제 사유 목록과 도전 기준 비율만 더한다(`input-items-v2`, 동의 문구 버전 유지). 이유는 세 칸 뒤 `RecommendationReasonValidator`로 따로 검사해 탈락해도 세 칸은 남긴다. 결과 행에 이유·이유 상태·이유를 만들 때 본 추천(`recommendation_basis`)을 남기고, 앱은 지금 추천과 같을 때만 009 추천 문구 아래 한 줄로 그린다. 결과 수준 안내(009 FR-044)는 앱 표시와 001 근거 값이 들어온 뒤 별도 phase로 더한다. 상세는 [research.md](research.md) R18~R22.
+
 ## Technical Context
 
 **Language/Version**: 001·010과 같다. 앱 Kotlin + Jetpack Compose, 서버 Java 21 + Spring Boot 3.5.x(Lombok, DTO는 `record`).
@@ -28,7 +30,7 @@
 
 **Constraints**: 외부 LLM 호출은 서버에서만. 주간 입력에 날짜·요일·run id·좌표·이름·닉네임·연락처·계정 식별자를 담을 필드가 없다. 동의 문구 버전은 올리지 않는다(FR-023). 외부 호출 직전 동의 재확인. 010 결과 화면 경로의 GMS limiter와 주간 limiter를 나눈다. 어드민 웹은 바꾸지 않는다(research R16).
 
-**Scale/Scope**: User Story 6개, FR-001~035, SC-001~011. 단일 서버·단일 DB. 주간 리포트 공유·반응·음성, 달 단위 리포트는 범위 밖.
+**Scale/Scope**: User Story 7개, FR-001~042, SC-001~013(US7은 2026-11-09 추가, 결과 수준 안내 제외). 단일 서버·단일 DB. 주간 리포트 공유·반응·음성, 달 단위 리포트는 범위 밖.
 
 ## 지연 위험 (SC-001)
 
@@ -83,6 +85,7 @@ server/src/main/java/com/learnrun/
 │   ├── application/{FeedbackResultEntity,FeedbackResultWriter,FeedbackWorker}.java  # format_version·sections
 │   ├── api/FeedbackView.java                                        # formatVersion·sections
 │   ├── validation/{SectionShapeCheck,ShortfallCheck,GoodFactCheck,ReportOutputValidator}.java
+│   ├── validation/RecommendationReasonValidator.java                # US7 이유 검사(R19)
 │   ├── admin/                                                       # kind·weekly pause
 │   ├── retention/                                                   # 주간 요청 정리 포함
 │   └── weekly/
@@ -99,6 +102,8 @@ server/src/main/java/com/learnrun/
 └── profile/{ProfileFields,ProfileService,AccountResetService}.java  # 새 선택 필드·초기화 표
 server/src/main/resources/
 ├── feedback/prompts/report-v1/{system.txt,user.txt}
+├── feedback/prompts/report-v2/{system.txt,user.txt}                 # US7
+├── feedback/{input-items-v2.json,report-lexicon-v2.json}            # US7
 ├── feedback/prompts/weekly-v1/{system.txt,user.txt}
 ├── feedback/{report-lexicon-v1.json,weekly-lexicon-v1.json,weekly-input-items-v1.json}
 └── db/migration/V42__ai_report.sql
@@ -112,6 +117,8 @@ android/
 ├── core/designsystem/.../component/LearnRunNewBadge.kt
 ├── feature/feedback/.../{FeedbackAiSource,AiFeedbackDetailSection}.kt
 ├── feature/report/.../sections/ResultSections.kt               # 세 칸 고정 높이
+├── feature/report/.../{ResultScreen,ResultUiState}.kt          # US7 추천 문구 아래 이유
+├── core/domain/.../report/coaching/RecommendationReasonMatcher.kt  # US7
 ├── feature/records/.../detail/RecordDetailScreen.kt            # 세 칸
 ├── feature/records/.../weekly/                                 # 목록·상세·ViewModel
 ├── feature/records/.../navigation/RecordsDestinations.kt

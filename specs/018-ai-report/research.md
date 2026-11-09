@@ -217,3 +217,64 @@
 - 화면은 011이 소유하므로 `feature/records`에 `weekly/` 패키지를 두고 route `records/weekly`(목록)·`records/weekly/{weekStart}`(상세)를 더한다. 진입점은 기록 메인의 체중 버튼과 같은 방식의 "주간 리포트" 줄이다.
 - "새 리포트" 표시용 공용 컴포넌트가 designsystem에 없어 `LearnRunNewBadge`를 designsystem에 먼저 더하고 상태별 `@Preview`를 붙인다(DESIGN.md 공용 UI 우선). 색은 기존 강조 토큰을 쓴다.
 - 설정 토글은 `app/settings/SettingsScreen.kt`의 `SettingsGroup.NOTIFICATION`에 `WEEKLY_REPORT` 항목을 012 항목 아래 더하고, 014 `FriendSettingsViewModel`처럼 `profiles.patch(ProfilePatch(weeklyReportNotificationReceive = ...))`로 저장한다. 권한이 없으면 행 설명에 "알림 권한이 없어 받을 수 없어요"를 보인다.
+
+## R18. 추천 이유 출력 형식과 프롬프트 `report-v2` (US7, 2026-11-09)
+
+**결정**
+
+- 새 템플릿 `report-v2`(`server/src/main/resources/feedback/prompts/report-v2/`)를 두고 `PromptTemplateRegistry.SHAPES`에 `report-v2 → JSON_SECTIONS`로 등록한다. 응답은 `report-v1` JSON에 `recommendationReason` 키 하나를 더한 모양이다: `{"sections": {...}, "nextAction": "...", "recommendationReason": "문장" | null}`.
+- 형식 버전(`SECTIONS_V1`)은 올리지 않는다. 세 칸 모양이 그대로라 앱이 형식으로 분기할 일이 없고, 추천 이유는 결과 행의 별도 열과 API 별도 필드로 둔다(R20). 구 버전 앱은 모르는 필드를 무시한다(`NetworkJson` `ignoreUnknownKeys`).
+- `recommendationKind`가 null(측정 run)이면 프롬프트가 `recommendationReason`을 null로 내라고 지시하고, 값이 와도 버린다(FR-036).
+- 기본 템플릿 전환은 `report-v1` 때처럼 실측 뒤 한다(R21). 되돌릴 때는 `LEARNRUN_FEEDBACK_PROMPT_VERSION=report-v1`이다.
+
+**이유**: 요청 한 번에 같이 받아야 지연·비용이 그대로다(FR-037). 템플릿 버전으로 켜고 끌 수 있어 SC-012를 넘으면 설정만 바꿔 되돌린다.
+
+**대안**: (a) 추천 이유용 요청을 따로 보내기 — 요청 수·크레딧이 두 배이고 15초 안에 두 응답을 기다려야 한다. (b) `SECTIONS_V2` 형식으로 네 번째 칸 — DB CHECK·앱 분기·세 렌더러(009·011·feedback)를 모두 바꿔야 하고, 추천 이유는 AI 카드가 아니라 추천 자리에 붙으므로 칸으로 볼 이유가 없다.
+
+## R19. 추천 이유 입력과 검사 (FR-038·FR-039)
+
+**입력**
+
+- `FeedbackInput`에 `recommendationReasons`(문자열 목록: `BELOW_THRESHOLD`·`FATIGUE_SIGNAL`·`RPE_HIGH`·`CHECKIN_FATIGUE_HIGH`·`NOT_CHALLENGE`)와 `challengeThresholdPercent`(95)를 더한다. 값은 worker 시점 `run.getReport().recommendation()`의 `kind`와 `reason`(앱 `RecommendationPolicy`가 쉼표로 이은 값)에서 만든다. 알 수 없는 사유 코드는 빼고 로그에 남긴다.
+- 입력 항목 목록은 `input-items-v2.json`으로 새로 만든다. `consentTextVersion`은 v1과 같게 둬서 `InputItemsVersionGuard`가 생성을 멈추지 않는다(가드는 동의 문구 버전만 비교한다). 두 항목은 추천 종류에서 나온 코칭 기준 값이라 동의 문구를 바꾸지 않는다(FR-038, FR-023과 같은 판단).
+- `PromptTemplateRegistry.Versions`가 `report-v2`일 때 `input-items-v2`를 쓰게 묶는다. `report-v1`은 v1 그대로다.
+
+**검사** — `RecommendationReasonValidator`를 세 칸 검사(`ReportOutputValidator`) 뒤에 따로 돌린다. 세 칸이 `Rejected`면 돌리지 않는다. 처음 실패한 사유만 남긴다.
+
+| 순서 | 검사 | 사유 코드 |
+| --- | --- | --- |
+| 1 | 추천이 없는데 값이 옴 / 추천이 있는데 null·빈 문자열 | `REASON_UNEXPECTED` / `REASON_EMPTY` |
+| 2 | 두 문장 이상, 90자 초과 | `REASON_MULTI_SENTENCE`, `REASON_TOO_LONG` |
+| 3 | 010 `LanguageCheck`·`CoachRuleCheck`·`PainCauseCheck` | 010과 같음 앞에 `REASON_` |
+| 4 | 010 `NumberCheck`(허용 집합에 `challengeThresholdPercent` 더함) | `REASON_NUMBER_MISMATCH` |
+| 5 | 행동 일치: `report-lexicon-v2.json`의 추천 종류별 금지 표현(MAINTENANCE에 "도전해", CHALLENGE에 "쉬어 가요"·"유지로 가요" 등) | `REASON_ACTION_MISMATCH` |
+| 6 | 사유 일치: MAINTENANCE면 문장이 `recommendationReasons` 중 하나의 lexicon 표현을 담아야 하고, 목록에 없는 사유의 표현(예: 사유에 FATIGUE_SIGNAL이 없는데 "피로 신호")을 담으면 탈락. CHALLENGE면 억제 사유 표현이 있으면 탈락 | `REASON_BASIS_MISMATCH` |
+
+- 결과는 세 칸 결과와 따로 저장한다(R20). 세 칸 `GENERATED` + 이유 탈락이면 결과 상태는 `GENERATED`이고 이유 상태만 `REJECTED`다.
+- `ValidatorVersion.CURRENT`를 `validator-v3`으로 올린다. 세 칸 검사는 바뀌지 않는다.
+
+**대안**: 사유 일치를 모델이 낸 사유 코드로 검사(`reasonCodes` 필드를 더 받기) — 출력이 길어지고 모델이 코드를 지어낼 수 있다. 문장 lexicon으로 잡히지 않는 어긋남은 운영자 표본(FR-042)으로 본다.
+
+## R20. 추천이 바뀌는 경우와 저장 (FR-040)
+
+**사실(2026-11-09 dev 코드)**: 결과 화면에서 체감 강도를 나중에 고르면 `ResultViewModel`이 `RecommendationUpdates.recalculated`로 추천을 다시 계산하고 REPORT 영역을 outbox로 다시 올린다. 서버 `FeedbackRequestService.ensure`는 이미 요청이 있으면 다시 만들지 않고, worker는 처리 시점의 `run.getReport()`를 읽는다. 그래서 이유가 바뀌기 전 추천으로 만들어질 수 있다(기존 "다음엔" 행동 검사도 같은 경쟁이 있다).
+
+**결정**
+
+- 결과 행에 이유를 만들 때 쓴 추천을 `recommendation_basis`(`{"kind": "...", "reasons": [...]}`)로 함께 남긴다. API `FeedbackView.recommendationReason`이 `{text, basis}`를 내려주고, 앱은 지금 화면의 `RecommendationLine`(kind)과 로컬 추천의 `reason`을 정렬한 집합으로 비교해 같을 때만 그린다.
+- 다르면 그리지 않고, 다시 만들지 않는다(spec FR-040). 추천이 바뀐 run의 비율은 SC-013 표본과 함께 본다.
+- 앱 비교는 순수 함수(`RecommendationReasonMatcher`, core/domain)로 두고 JVM 테스트한다.
+
+**대안**: 추천이 바뀌면 이유만 다시 생성 — 요청이 늘고 15초 안에 다시 오기 어렵다. 추천 확정(`recommendationClosedAt`) 뒤에만 생성 — 결과 화면에서 이유를 볼 수 없게 된다.
+
+## R21. 표시와 실측 (FR-040, SC-012)
+
+- 009 `ResultScreen`의 `RecommendationBlock` 안, 추천 문구 아래에 이유 한 줄을 그린다. 로딩 표시와 고정 높이는 두지 않는다. 결과 화면 AI 카드와 같은 `FeedbackPoller` 결과(15초 polling)를 써서 15초 안에 온 경우에만 붙인다. 글자·색은 기존 본문 보조 토큰(`LearnRunTheme`)을 쓰고 새 컴포넌트는 만들지 않는다(designsystem `LearnRunLabeledText`가 맞지 않으면 그때 designsystem에 더한다).
+- 011 상세와 `feature/feedback` `AiFeedbackDetailSection`은 바꾸지 않는다(FR-041).
+- 실측: quickstart Q3. 로컬 서버에서 `report-v1`과 `report-v2`를 같은 샘플 20개로 각각 재서 p90 차이 ≤ 2초, 세 칸 통과율이 v1 이상이면 기본값을 `report-v2`로 바꾼다(SC-012). 넘으면 이유 최대 길이 90 → 60자, 그다음 지시 축약 순서로 줄인다.
+
+## R22. 운영자 점검 (FR-042)
+
+- `feedback_review_items`에 `recommendation_reason text NULL`, `recommendation_basis jsonb NULL` 복사본을 더한다. 표본 응답에 추천 종류·사유·이유를 같이 내린다.
+- 판정 PUT에 `target`(`REPORT` 기본 | `RECOMMENDATION_REASON`)을 더한다. `RECOMMENDATION_REASON`으로 UNSUITABLE + hide면 결과 행의 이유만 비우고 이유 상태를 `HIDDEN`으로 바꾼다. 세 칸은 그대로다.
+- 어드민 웹은 바꾸지 않는다(R16과 같음).

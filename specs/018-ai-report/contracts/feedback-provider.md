@@ -95,3 +95,21 @@ public sealed interface ProviderOutput {
 ## 계약 테스트
 
 010 `FeedbackProviderContractTest`를 세 형식으로 매개변수화한다: timeout 준수, 예외 대신 `Failure`, 4xx/5xx/429 분류, 형식별 파싱 실패 시 `parsed=null`, 로그에 본문 없음, `max_output_tokens`가 prompt 값과 같음.
+
+## 러닝 리포트 프롬프트 `report-v2` (US7, 2026-11-09)
+
+입력은 `report-v1` 입력에 `recommendationReasons`·`challengeThresholdPercent`를 더한 것이다(research R19). system 지시는 `report-v1` 1~6에 다음을 더한다.
+
+7. `recommendationKind`가 있으면 그 추천이 나온 이유를 한 문장, 공백 포함 90자 이하로 `recommendationReason`에 쓴다. 추천을 바꾸거나 다른 행동을 권하지 않는다.
+8. MAINTENANCE면 `recommendationReasons`에 있는 사유만 말한다. CHALLENGE면 범위 안 시간 비율이 `challengeThresholdPercent` 이상이었고 피로 신호·높은 체감 강도·체크인 피로가 없었다는 사실만 말한다.
+9. `recommendationKind`가 null이면 `recommendationReason`은 null이다.
+
+응답 JSON:
+
+```json
+{"sections": {"good": "문장", "shortfall": "문장", "next": "문장"},
+ "nextAction": "...",
+ "recommendationReason": "문장 또는 null"}
+```
+
+`ProviderOutput.Sections`에 `@Nullable String recommendationReason`을 더한다. `recommendationReason` 키는 `sections` 밖이라 `SectionShapeCheck`의 키 검사에 들어가지 않는다. 검사 순서와 사유 코드는 research R19 표를 따른다. 계약 테스트는 `report-v2`를 형식 매개변수에 더하고, `recommendationReason` 누락·null·비문자열 응답을 파싱한다(세 칸 파싱은 실패시키지 않는다).

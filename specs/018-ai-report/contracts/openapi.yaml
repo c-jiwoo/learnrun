@@ -133,10 +133,30 @@ components:
             - {$ref: '#/components/schemas/ReportSections'}
             - {type: 'null'}
         displayOnResult: {type: boolean}
+        recommendationReason:
+          description: (US7) 결과 화면 추천에 붙는 AI 이유. report-v2로 만들고 이유 검사를 통과했을 때만 값이 있다. 앱은 basis가 지금 추천과 같을 때만 그린다.
+          oneOf:
+            - {$ref: '#/components/schemas/RecommendationReason'}
+            - {type: 'null'}
         requestedAt: {type: [string, 'null'], format: date-time}
         generatedAt: {type: [string, 'null'], format: date-time}
         revision: {type: integer, minimum: 0}
         updatedAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+    RecommendationReason:
+      type: object
+      additionalProperties: false
+      required: [text, basis]
+      properties:
+        text: {type: string, minLength: 1, maxLength: 90}
+        basis:
+          type: object
+          additionalProperties: false
+          required: [kind, reasons]
+          properties:
+            kind: {type: string, enum: [MAINTENANCE, CHALLENGE]}
+            reasons:
+              type: array
+              items: {type: string, enum: [BELOW_THRESHOLD, FATIGUE_SIGNAL, RPE_HIGH, CHECKIN_FATIGUE_HIGH, NOT_CHALLENGE]}
     WeeklyAiStatus:
       type: string
       enum: [PENDING, REQUESTING, GENERATED, FAILED, TIMED_OUT, REJECTED, NO_CONSENT, PAUSED, HIDDEN]

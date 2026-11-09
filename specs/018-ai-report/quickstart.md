@@ -93,4 +93,18 @@ cd ../android
 | O3 | `weeklyGenerationEnabled=false` 뒤 월요일 | 수치·카드는 생성, `ai_status=PAUSED`, 러닝 리포트는 정상. 다시 켜도 그 주 소급 0 |
 | O4 | 91일 지난 주간 요청 | 입력 요약 등 정리, `purge_reason=RETENTION`, 리포트 내용 유지 |
 
+## 추천 이유 (US7)
+
+| # | 시나리오 | 기대 |
+| --- | --- | --- |
+| Q3 | 로컬 서버에서 실제 GMS로 같은 샘플 run 20개(기록 도전 추천 10·기록 유지 10)를 `report-v1`, `report-v2`로 각각 sync | p90 차이 ≤ 2초, `report-v2` 세 칸 통과율 ≥ `report-v1`, 이유 통과율 기록. 통과하면 기본값을 `report-v2`로(SC-012) |
+| R1 | fake provider로 기록 도전 추천 run에 "목표 페이스를 97% 지켰고 피로 신호가 없었어요" | 결과 화면 추천 문구 아래 이유 한 줄. `recommendation_reason_status=GENERATED` |
+| R2 | 체감 강도 5로 기록 유지가 된 run에 "다음엔 도전해 봐요" 이유 | 이유만 `REJECTED`(`REASON_ACTION_MISMATCH`), 세 칸은 보임 |
+| R3 | 사유에 FATIGUE_SIGNAL이 없는 기록 유지 run에 "피로 신호가 있었어요" | `REASON_BASIS_MISMATCH`, 추천 문구만 |
+| R4 | 결과 화면에서 이유가 붙은 뒤 체감 강도를 바꿔 추천 종류가 바뀜 | 이유가 사라지고 다시 요청하지 않음 |
+| R5 | 세 칸 탈락 응답(칸 누락)에 정상 이유 | 이유도 안 보임 |
+| R6 | 측정 run | `recommendationReason` 요청·저장 없음 |
+| R7 | 결과 화면 15초 뒤 도착 | 결과 화면·011 상세 모두 이유 없음 |
+| R8 | 표본 `target=RECOMMENDATION_REASON` UNSUITABLE+hide | 이유만 `HIDDEN`, 세 칸 유지 |
+
 결과는 `specs/018-ai-report/verification.md`에 시나리오별로 남긴다.
