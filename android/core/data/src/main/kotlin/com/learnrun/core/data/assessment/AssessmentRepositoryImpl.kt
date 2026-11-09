@@ -41,6 +41,7 @@ import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.core.domain.stage.DefaultReassessmentLevelRule
 import com.learnrun.core.domain.stage.JourneyGoalUnreachableException
+import com.learnrun.core.domain.stage.JourneyPreview
 import com.learnrun.core.domain.stage.JourneyRules
 import com.learnrun.core.domain.stage.JourneyValidationException
 import com.learnrun.core.domain.stage.NextJourneyRule
@@ -267,8 +268,8 @@ class AssessmentRepositoryImpl(
                                 DomainResult.Failure(DomainError.Conflict(ASSESSMENT_PROPOSAL_STALE))
                             }
 
-                            // 중간 목표는 이 여정의 후보에서만 고른다. 후보가 없는 여정에는 넘기지 않는다(FR-024).
-                            journeyGoal != null && journeyGoal !in current.intermediateOptions -> {
+                            // 여정 목표는 후보나 직접 입력 범위 안의 값만 받는다. 범위 검사는 004 selectJourneyGoal이 한다(FR-024).
+                            journeyGoal != null && !accepts(reservation, journeyGoal) -> {
                                 validationFailure(ValidationCodes.NOT_ALLOWED, "journeyGoal")
                             }
 
@@ -486,8 +487,13 @@ class AssessmentRepositoryImpl(
     ): ReassessmentOutcome? = (judgeReassessment(db, userId, measurement) as? Judged.Outcome)?.value
 
     /** 재측정 제안을 "시작"할 때 쓸 값. 첫 측정 제안이거나 찾지 못하면 null이라 첫 측정 경로가 처리한다. */
+    private fun accepts(
+        reservation: LadderReservation,
+        journeyGoal: Goal,
+    ): Boolean = reservation.toPreview(journeyRules)?.let { journeyRules.acceptsJourneyGoal(it, journeyGoal) } == true
+
     private class ReassessmentStart(
-        val intermediateOptions: List<Goal>,
+        val preview: JourneyPreview?,
     )
 
     private suspend fun reassessmentStart(
@@ -507,7 +513,7 @@ class AssessmentRepositoryImpl(
                 .getMeasurement(reservation.measurementId.toString())
                 ?.toDomain()
                 ?.takeIf { it.type == MeasurementType.REASSESSMENT } ?: return null
-        return ReassessmentStart(intermediateOptions = reservation.toRecommendation(journeyRules)?.intermediateOptions.orEmpty())
+        return ReassessmentStart(preview = reservation.toPreview(journeyRules))
     }
 
     // 004가 수준을 다시 판단해 여전히 1단계보다 낮고 보여 준 제안과 같을 때만 새 여정을 만든다. 아니면 004 Validation을 그대로 돌려준다.
@@ -517,9 +523,9 @@ class AssessmentRepositoryImpl(
         start: ReassessmentStart,
     ): DomainResult<Unit> {
         val journeys = reassessmentJourneys ?: return DomainResult.Failure(DomainError.Unavailable())
-        // 중간 목표는 이 여정의 후보에서만 고른다(FR-024).
+        // 여정 목표는 후보나 직접 입력 범위 안의 값만 받는다. 범위 검사는 004 selectJourneyGoal이 한다(FR-024).
         if (journeyGoal != null &&
-            journeyGoal !in start.intermediateOptions
+            start.preview?.let { journeyRules.acceptsJourneyGoal(it, journeyGoal) } != true
         ) {
             return validationFailure(ValidationCodes.NOT_ALLOWED, "journeyGoal")
         }

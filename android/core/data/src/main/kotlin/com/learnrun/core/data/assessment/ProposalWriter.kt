@@ -9,12 +9,14 @@ import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.IdGenerator
 import com.learnrun.core.domain.common.ValidationCodes
+import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.MeasurementResult
 import com.learnrun.core.domain.model.stage.ReservationBoundary
 import com.learnrun.core.domain.stage.JourneyGoalUnreachableException
+import com.learnrun.core.domain.stage.JourneyPreview
 import com.learnrun.core.domain.stage.JourneyRules
 import com.learnrun.core.domain.stage.JourneyValidationException
 import com.learnrun.core.domain.stage.ProfileStageTarget
@@ -98,25 +100,48 @@ internal fun LadderRecommendation.storedGoal() = finalTarget ?: fixedValue
  * 지금 규칙으로 풀 수 없는 기록이면 null이다.
  */
 internal fun LadderReservation.toRecommendation(rules: JourneyRules): LadderRecommendation? {
+    val preview = toPreview(rules) ?: return null
+    return LadderRecommendation(
+        kind = preview.kind,
+        fixedValue = preview.fixedGoal,
+        finalTarget = preview.finalTarget,
+        firstGoal = preview.firstStageGoal,
+        reason = reason,
+        pace = preview.firstPaceRange,
+        intermediateOptions = preview.intermediateOptions,
+        defaultIntermediate = preview.defaultIntermediate,
+        goalInputRange = preview.goalInputRange,
+    )
+}
+
+/** 추천 기록으로 004 여정 미리보기를 다시 푼다. 1.6.0 전 추천 기록(여정 종류 없음)이나 지금 규칙으로 풀 수 없으면 null이다. */
+internal fun LadderReservation.toPreview(rules: JourneyRules): JourneyPreview? {
     val kind = journeyKind ?: return null
     return try {
-        val preview = rules.fromFirstStage(kind, recommendedFirstGoal, recommendedPace, ProfileStageTarget.of(axis, goal, null))
-        LadderRecommendation(
-            kind = preview.kind,
-            fixedValue = preview.fixedGoal,
-            finalTarget = preview.finalTarget,
-            firstGoal = preview.firstStageGoal,
-            reason = reason,
-            pace = preview.firstPaceRange,
-            intermediateOptions = preview.intermediateOptions,
-            defaultIntermediate = preview.defaultIntermediate,
-        )
+        rules.fromFirstStage(kind, recommendedFirstGoal, recommendedPace, ProfileStageTarget.of(axis, goal, null))
     } catch (_: JourneyValidationException) {
         null
     } catch (_: JourneyGoalUnreachableException) {
         null
     }
 }
+
+/**
+ * 고른 여정 목표를 004 [JourneyRules.selectJourneyGoal]로 검사한다(004 FR-010, 003 FR-024). 후보나 직접 입력 범위 안의
+ * 단위에 맞는 값이면 true다. 선택 UI가 없는 여정에는 미리보기 여정 목표만 받는다.
+ */
+internal fun JourneyRules.acceptsJourneyGoal(
+    preview: JourneyPreview,
+    journeyGoal: Goal,
+): Boolean =
+    try {
+        selectJourneyGoal(preview, journeyGoal)
+        true
+    } catch (_: JourneyValidationException) {
+        false
+    } catch (_: JourneyGoalUnreachableException) {
+        false
+    }
 
 /** 바뀐 예약 행과(있으면) 새 측정 결과를 Room에 쓰고 foundation 변경 하나로 outbox에 넣는다. 바깥 트랜잭션 안에서 부른다. */
 internal suspend fun saveFoundationRows(

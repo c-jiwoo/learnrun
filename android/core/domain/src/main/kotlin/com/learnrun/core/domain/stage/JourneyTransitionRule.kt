@@ -145,11 +145,15 @@ class JourneyTransitionRule(
         val basis = basisOf(state, context, now)
         val journeyProfile = AppliedProfileGoal.forJourney(target, config)
         val journeyTarget = ProfileStageTarget(journeyProfile.axis, journeyProfile.goal, null)
+        // 목표 변경은 고르는 화면 없이 기본 여정 목표로 만든다. 늘리기·줄이기는 그 값이 사다리 최종 목표가 된다(FR-010, 2026-11-09).
         val preview =
-            journeyRules.goalChangeJourney(
-                basis.journeyBasis,
-                hasDoneFixedValue = hasDone(context.runs, owner, journeyProfile, now),
-                target = journeyTarget,
+            journeyRules.selectJourneyGoal(
+                journeyRules.goalChangeJourney(
+                    basis.journeyBasis,
+                    hasDoneFixedValue = hasDone(context.runs, owner, journeyProfile, now),
+                    target = journeyTarget,
+                ),
+                null,
             )
         val change = due.lastOrNull { it.field != GoalChangeField.WEEKLY_FREQUENCY }
         val ladder =
@@ -267,6 +271,9 @@ class JourneyTransitionRule(
     ): Boolean {
         val profile = requireNotNull(AppliedProfileGoal.forJourney(target, config).goal)
         if (profile.axis != saved.axis) return false
+        // 2026-11-09부터 늘리기·줄이기 사다리의 최종 목표는 고른 여정 목표라 프로필 최종 목표와 다를 수 있다.
+        // 사다리를 만들 때 남긴 프로필 목표가 지금 프로필과 같으면 같은 여정이다.
+        if (saved.appliedProfileGoal?.goal == profile) return true
         return when (saved.axis) {
             Axis.DURATION -> {
                 val fixed = profile.durationMs

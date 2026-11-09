@@ -340,7 +340,9 @@ class JourneyTransitionRuleTest {
         val result = prepare(state(sixty), sixty, weight, runs = listOf(passed))
         val next = requireNotNull(result.ladder)
         assertEquals(1_800_000L, next.fixedDurationMs)
-        assertNull(next.finalTargetDistanceMeters)
+        // 2026-11-09: 최종 목표가 없으면 기본 여정 목표(닿을 수 있는 가장 먼 거리를 0.1km 내림)가 사다리 최종 목표다.
+        assertEquals(next.journeyGoal?.distanceMeters, next.finalTargetDistanceMeters)
+        assertEquals(false, next.intermediateGoal)
         assertEquals(JourneyKind.EXTEND, next.kind)
         assertEquals(AppliedProfileGoal.forJourney(ProfileStageTarget.of(Axis.WEIGHT, null, null)), next.appliedProfileGoal)
         assertTransition(state(sixty), sixty, result)
@@ -361,7 +363,7 @@ class JourneyTransitionRuleTest {
         // 최종 목표를 비워도 여정 값이 바뀐 것이다.
         val cleared =
             prepare(state(saved), saved, profile(Axis.DURATION, Goal(Axis.DURATION, durationMs = 1_800_000)), runs = listOf(passed))
-        assertNull(cleared.ladder?.finalTargetDistanceMeters)
+        assertEquals(cleared.ladder?.journeyGoal?.distanceMeters, cleared.ladder?.finalTargetDistanceMeters)
         assertNotEquals(next.id, cleared.ladder?.id)
     }
 

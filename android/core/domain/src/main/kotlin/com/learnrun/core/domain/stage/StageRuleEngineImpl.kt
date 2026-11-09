@@ -275,7 +275,11 @@ class StageRuleEngineImpl(
         // 2026-11-09: 처음 달려요(WALK_RUN) 측정도 측정 결과 값으로 첫 여정을 만든다. 측정 run의 최대 연속 이동 값은 읽지 않는다(T168).
         val preview =
             try {
-                journeyRules.firstJourney(measurement, ProfileStageTarget(profileGoal.axis, profileGoal.goal, null))
+                // 고르는 화면 없이 기본 여정 목표로 만든다. 늘리기·줄이기는 그 값이 사다리 최종 목표가 된다(FR-010, 2026-11-09).
+                journeyRules.selectJourneyGoal(
+                    journeyRules.firstJourney(measurement, ProfileStageTarget(profileGoal.axis, profileGoal.goal, null)),
+                    null,
+                )
             } catch (_: JourneyValidationException) {
                 return needsAssessment
             }

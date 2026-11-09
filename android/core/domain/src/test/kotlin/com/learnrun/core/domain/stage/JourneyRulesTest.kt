@@ -88,7 +88,8 @@ class JourneyRulesTest {
         assertEquals(0.592, preview.firstGap, 0.001)
         assertEquals(Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 5_000.0), preview.journeyGoal)
         assertNull(preview.holdReason)
-        assertTrue(preview.intermediateOptions.isEmpty())
+        // 2026-11-09: 30단계로 닿아도 늘리기는 넣은 최종 목표 하나를 후보로 둔다.
+        assertEquals(listOf(preview.journeyGoal), preview.intermediateOptions)
         assertNull(preview.recommendedFinalTarget)
     }
 
@@ -99,10 +100,12 @@ class JourneyRulesTest {
         assertEquals(JourneyKind.REDUCE, preview.kind)
         assertEquals(Goal(Axis.DISTANCE, distanceMeters = 10_000.0, targetTimeMs = 75L * 60_000 + 59_000), preview.firstStageGoal)
         assertEquals(Goal(Axis.DISTANCE, distanceMeters = 10_000.0, targetTimeMs = 68L * 60_000 + 23_000), preview.recommendedFinalTarget)
+        // 2026-11-09: 최종 목표가 비었으면 첫 칸 1.0으로 닿는 47:45를 1분 올린 48:00까지 푼다. 열린 여정(73:31)보다 2단계가 2초 느리다.
+        assertEquals(Goal(Axis.DISTANCE, distanceMeters = 10_000.0, targetTimeMs = 48L * 60_000), preview.journeyGoal)
         val second = requireNotNull(calculator.stepAt(preview.plan, 2))
-        assertEquals(73L * 60_000 + 31_000, second.maintenanceGoal.targetTimeMs)
+        assertEquals(73L * 60_000 + 33_000, second.maintenanceGoal.targetTimeMs)
         assertEquals(30, preview.maxStageNumber)
-        assertEquals(1.0, preview.firstGap)
+        assertTrue(preview.firstGap < 1.0)
     }
 
     @Test
@@ -150,29 +153,33 @@ class JourneyRulesTest {
     }
 
     @Test
-    fun `30단계로 여정 목표에 닿으면 중간 목표 후보와 닿을 수 있는 최대값이 비어 있다`() {
+    fun `버티기가 30단계로 고정값에 닿으면 중간 목표 후보와 닿을 수 있는 최대값과 직접 입력 범위가 비어 있다`() {
         for (preview in listOf(
-            rules.firstJourney(measurement(3_000.0, 1_200_000), duration(30, finalDistance = 5_000.0)),
             rules.firstJourney(measurement(1_100.0, 600_000), duration(30)),
             rules.firstJourney(measurement(900.0, 600_000), distance(3_000.0)),
         )) {
+            assertEquals(JourneyKind.HOLD, preview.kind)
             assertTrue(preview.intermediateOptions.isEmpty())
+            assertTrue(!preview.showsGoalPicker)
             assertNull(preview.reachableGoal)
             assertNull(preview.defaultIntermediate)
+            assertNull(preview.goalInputRange)
             assertTrue(!preview.intermediateGoal)
         }
     }
 
     @Test
-    fun `늘리기가 30단계로 최종 목표에 못 닿으면 최대값과 한두 칸 작은 값을 후보로 주고 가장 큰 값이 기본이다`() {
+    fun `늘리기가 30단계로 최종 목표에 못 닿으면 가장 먼 거리를 0_1km 내림한 값 하나를 후보이자 기본으로 둔다`() {
         val preview = rules.firstJourney(measurement(3_000.0, 1_200_000), duration(30, finalDistance = 9_000.0))
 
-        val expected = listOf(6_180.0, 6_220.0, 6_260.0).map { Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = it) }
-        assertEquals(expected, preview.intermediateOptions)
-        assertEquals(expected.last(), preview.reachableGoal)
-        assertEquals(expected.last(), preview.defaultIntermediate)
-        assertEquals(expected.last(), preview.journeyGoal)
+        // 첫 칸 1.0으로 30단계를 쌓으면 6.26km다(2026-11-09 전에는 6.18·6.22·6.26km 세 후보).
+        val expected = Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 6_200.0)
+        assertEquals(listOf(expected), preview.intermediateOptions)
+        assertEquals(expected, preview.reachableGoal)
+        assertEquals(expected, preview.defaultIntermediate)
+        assertEquals(expected, preview.journeyGoal)
         assertEquals(Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 9_000.0), preview.finalTarget)
+        assertTrue(preview.intermediateGoal)
         assertEquals(30, preview.maxStageNumber)
     }
 
