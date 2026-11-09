@@ -5,8 +5,10 @@ import com.learnrun.core.data.repository.StageRepositoryImpl
 import com.learnrun.core.data.stage.usecase.ObserveTodayRunPlan
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.port.StageRuleEngine
+import com.learnrun.core.domain.stage.DefaultJourneyRules
 import com.learnrun.core.domain.stage.DefaultLadderReplacementRule
 import com.learnrun.core.domain.stage.DefaultLadderRules
+import com.learnrun.core.domain.stage.JourneyRules
 import com.learnrun.core.domain.stage.LadderReplacementRule
 import com.learnrun.core.domain.stage.LadderRules
 import com.learnrun.core.domain.stage.LowerStageSuggestionMarker
@@ -49,6 +51,11 @@ object StageDataModule {
     @Provides
     @Singleton
     fun stageRuleEngine(rules: LadderRules): StageRuleEngine = StageRuleEngineImpl(rules)
+
+    // 003 첫 여정 추천·대기 제안 갱신이 쓴다. StageRuleEngineImpl 안의 기본 구현과 같은 규칙이다.
+    @Provides
+    @Singleton
+    fun journeyRules(): JourneyRules = DefaultJourneyRules()
 
     @Provides
     @Singleton
