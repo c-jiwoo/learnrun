@@ -1,5 +1,6 @@
 package com.learnrun.wear.sensor
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
@@ -49,12 +50,90 @@ class RealtimeWearSensorLifecycleTest {
         }
 
     @Test
-    fun `직접 센서 등록 일부 실패도 정리한다`() =
+    fun `직접 센서 등록 일부 실패를 정리하고 Health Services로 측정을 시작한다`() =
         runTest {
+            client.onEnd = { sensor.onEnded() }
             direct.fail = true
-            assertTrue(runCatching { sensor.start() }.isFailure)
+            val received = mutableListOf<WearSensorSample>()
+            val collector = launch(start = CoroutineStart.UNDISPATCHED) { sensor.samples().collect { received += it } }
+
+            sensor.start()
             assertEquals(listOf("start", "stop"), direct.calls)
+            assertTrue("start" in client.calls)
+            val heart = WearSensorSample(1, 120, null, true)
+            sensor.emitHealthSamples(listOf(heart))
+            sensor.end()
+            collector.join()
+            assertEquals(listOf(heart), received)
+        }
+
+    @Test
+    fun `직접 수집 재개가 실패해도 Health Services의 새 심박을 바로 받는다`() =
+        runTest {
+            client.onEnd = { sensor.onEnded() }
+            val received = mutableListOf<WearSensorSample>()
+            val collector = launch(start = CoroutineStart.UNDISPATCHED) { sensor.samples().collect { received += it } }
+            sensor.start()
+            val first = WearSensorSample(1, 120, null, true)
+            direct.emit(first)
+            sensor.pause()
+            direct.fail = true
+
+            sensor.resume()
+            val second = WearSensorSample(2, 121, null, true)
+            sensor.emitHealthSamples(listOf(second))
+            sensor.end()
+            collector.join()
+            assertEquals(listOf(first, second), received)
+        }
+
+    @Test
+    fun `Health Services 일시정지가 실패해도 직접 센서를 정리하고 실패를 전달한다`() =
+        runTest {
+            client.onEnd = { sensor.onEnded() }
+            sensor.start()
+            client.pauseError = IllegalStateException("pause failed")
+
+            assertTrue(runCatching { sensor.pause() }.isFailure)
+            assertEquals(listOf("start", "stop"), direct.calls)
+            sensor.end()
+        }
+
+    @Test
+    fun `Health Services 재개가 실패하면 새로 시작한 직접 센서도 정리한다`() =
+        runTest {
+            client.onEnd = { sensor.onEnded() }
+            sensor.start()
+            sensor.pause()
+            client.resumeError = IllegalStateException("resume failed")
+
+            assertTrue(runCatching { sensor.resume() }.isFailure)
+            assertEquals(listOf("start", "stop", "start", "stop"), direct.calls)
+            sensor.end()
+        }
+
+    @Test
+    fun `직접 센서 시작 취소는 Health Services로 삼키지 않고 전달한다`() =
+        runTest {
+            direct.startError = CancellationException("cancelled")
+
+            val failure = runCatching { sensor.start() }.exceptionOrNull()
+            assertTrue(failure is CancellationException)
+            assertTrue("stop" in direct.calls)
             assertTrue("start" !in client.calls)
+        }
+
+    @Test
+    fun `보조 센서 정리가 실패해도 Health Services 시작과 종료를 막지 않는다`() =
+        runTest {
+            client.onEnd = { sensor.onEnded() }
+            direct.fail = true
+            direct.stopError = IllegalStateException("cleanup failed")
+
+            sensor.start()
+            assertTrue("start" in client.calls)
+            sensor.end()
+            assertTrue("end" in client.calls)
         }
 
     @Test
@@ -78,16 +157,20 @@ class RealtimeWearSensorLifecycleTest {
     private class FakeRealtimeSensors : RealtimeSensorSource {
         val calls = mutableListOf<String>()
         var fail = false
+        var startError: Exception? = null
+        var stopError: Exception? = null
         lateinit var emit: (WearSensorSample) -> Unit
 
         override fun start(emit: (WearSensorSample) -> Unit) {
             calls += "start"
             this.emit = emit
+            startError?.let { throw it }
             check(!fail)
         }
 
         override fun stop() {
             calls += "stop"
+            stopError?.let { throw it }
         }
     }
 }

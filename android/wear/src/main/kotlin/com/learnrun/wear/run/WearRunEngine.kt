@@ -150,7 +150,6 @@ class WearRunEngine(
     val snapshot: WearRunSnapshot
         get() {
             val now = lastTickNanos
-            cadenceDiagnostics.decision(now, latestCadence?.elapsedRealtimeNanos, config.heartRateRecentMs)
             val heartRate = latestHeartRate?.takeIf { now - it.elapsedRealtimeNanos in 0..config.heartRateRecentMs * NANOS_PER_MS }
             val cadence = latestCadence?.takeIf { now - it.elapsedRealtimeNanos in 0..config.heartRateRecentMs * NANOS_PER_MS }
             return WearRunSnapshot(
@@ -228,6 +227,7 @@ class WearRunEngine(
     /** 1초마다 부른다. */
     fun tick(nowNanos: Long): TickResult {
         advance(nowNanos)
+        cadenceDiagnostics.decision(nowNanos, latestCadence?.elapsedRealtimeNanos, config.heartRateRecentMs)
         val haptic = coachTick(nowNanos)
         val reached = goalAnnouncementPending
         goalAnnouncementPending = false

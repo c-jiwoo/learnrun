@@ -39,6 +39,15 @@ class WearSensorSampleSelectorTest {
     }
 
     @Test
+    fun `직접 수집 종료 뒤에는 5초 안이어도 Health Services의 새 심박을 받는다`() {
+        selector.select(WearSensorSample(1, 120, null, true), direct = true, nowNanos = 1)
+        selector.stopDirect()
+        val heart = WearSensorSample(2, 121, null, true)
+        assertEquals(listOf(heart), selector.select(heart, direct = false, nowNanos = 2))
+        assertTrue(selector.select(heart.copy(elapsedRealtimeNanos = 1), direct = false, nowNanos = 2).isEmpty())
+    }
+
+    @Test
     fun `새 세션에서는 이전 심박 시각을 지운다`() {
         selector.select(WearSensorSample(100, 120, null, true), direct = true, nowNanos = 100)
         selector.reset()

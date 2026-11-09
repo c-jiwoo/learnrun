@@ -13,6 +13,12 @@ internal class WearSensorSampleSelector {
         directHeart = Long.MIN_VALUE
     }
 
+    /** 직접 수집이 멈추면 기존 심박의 시각 순서는 유지하면서 Health Services 우선 제외만 해제한다. */
+    @Synchronized
+    fun stopDirect() {
+        directHeart = Long.MIN_VALUE
+    }
+
     @Synchronized
     fun select(
         sample: WearSensorSample,

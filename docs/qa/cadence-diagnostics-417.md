@@ -51,7 +51,16 @@ adb -s <기기주소> shell setprop log.tag.CadenceTrace INFO
 ## 2026-11-09 최신 dev 통합 검증
 
 - 전체 JDK 21과 `--no-configuration-cache -Pkotlin.incremental=false`로 검증했다. 로컬 실행 옵션이며 공용 Gradle 설정은 바꾸지 않았다.
-- `:core:domain:test :core:data:testFakeDebugUnitTest :feature:tracking:testDebugUnitTest :wear:testFakeDebugUnitTest` 성공. 전체 3,514개 중 3,496개 통과, 18개 건너뜀, 실패 0개다. 로그 태그를 상수로 통일한 뒤 tracking 248개·wear 210개를 다시 통과했다.
+- `:core:domain:test :core:data:testFakeDebugUnitTest :feature:tracking:testDebugUnitTest :wear:testFakeDebugUnitTest` 성공. dev ec2bfc864 통합 후 전체 검증과 아래 리뷰 수정을 합쳐 3,535개 중 3,517개 통과, 18개 건너뜀, 실패 0개다. 리뷰 수정 후에는 영향받은 wear 219개를 다시 통과했다.
 - 변경한 네 모듈의 `ktlintCheck`와 `:core:domain:lintJvm :core:data:lintFakeDebug :feature:tracking:lintDebug :wear:lintFakeDebug`를 각각 통과했다. 기존 경고는 남아 있다.
 - `:app:assembleFakeDebug :wear:assembleFakeDebug` 성공. 두 APK에서 가속도 추정·진단 수집·실험 마이그레이션 클래스가 제외됐고, 워치의 직접 심박 수집 클래스는 포함된 것을 확인했다.
 - dev 대비 DB·스키마·서버 DTO·워치 프로토콜 변경은 없다. APK 설치·기기 DB 변경·운동 시작은 하지 않았다. 최신 dev 통합 후 실기기 재검증과 장시간 배터리 확인은 남아 있다.
+
+## MR !479 리뷰 반영
+
+- 직접 심박 등록 실패는 정리·로그 후 Health Services로 계속한다. 보조 수집 정리 오류도 운동 시작·종료를 막지 않되 취소는 전파한다. 직접 수집 종료 시 기존 측정 시각 순서는 유지하고 Health Services 우선 제외만 해제한다.
+- NO_CONTACT·UNRELIABLE 정확도는 양수 심박도 trusted=false로 보존한다.
+- snapshot getter의 진단 상태 변경을 없애고, controller mutex 아래에서 실행되는 tick의 현재 시각으로 판정 진단을 기록한다.
+- pause·resume 실패 때 직접 수집을 정리하고 원래 운동 명령 실패는 호출자에게 전달한다. 관련 실패·취소·접촉 상태·진단 경계 회귀 테스트를 추가했다.
+- 2시간 CPU 유지 보호 상한을 자동 연장하지 않는다. 만료 시 경고를 남기고 리스너·정리 예약을 해제하며, Health Services 복귀는 기존 5초 신선도 기준을 따른다. 종료·재시작 때 이전 예약이 새 세션을 정리하지 않도록 리스너 정체성을 확인한다.
+- 실기기 QA에는 2시간 초과 운동에서 만료 경고, 직접 센서 해제, Health Services 복귀, 화면 꺼짐 중 전달 상태를 확인하는 항목을 추가한다. 이 장시간 실기기 검증은 실행하지 않았다.

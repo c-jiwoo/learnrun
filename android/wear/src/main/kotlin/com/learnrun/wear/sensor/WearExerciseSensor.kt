@@ -520,8 +520,11 @@ class WearExerciseSensor internal constructor(
 
     override suspend fun pause() {
         sessionMutex.withLock {
-            client.pauseExercise()
-            stopRealtime()
+            try {
+                client.pauseExercise()
+            } finally {
+                stopRealtime()
+            }
         }
     }
 
@@ -538,17 +541,32 @@ class WearExerciseSensor internal constructor(
     }
 
     private fun startRealtime(attempt: Long) {
-        realtimeSensors?.start { sample ->
-            if (session == attempt) {
-                sampleSelector.select(sample, direct = true, nowNanos = nowNanos()).forEach { selected ->
-                    if (!updates.tryEmit(SensorEvent.Sample(selected, attempt))) logger.warning("직접 센서 샘플 버퍼가 가득 차 버림")
+        try {
+            realtimeSensors?.start { sample ->
+                if (session == attempt) {
+                    sampleSelector.select(sample, direct = true, nowNanos = nowNanos()).forEach { selected ->
+                        if (!updates.tryEmit(SensorEvent.Sample(selected, attempt))) logger.warning("직접 센서 샘플 버퍼가 가득 차 버림")
+                    }
                 }
             }
+        } catch (error: Exception) {
+            stopRealtime()
+            if (error is CancellationException) throw error
+            // 직접 심박은 보조 경로다. 등록 실패가 Health Services 운동 시작·재개를 막지 않게 한다.
+            logger.log(java.util.logging.Level.WARNING, "직접 심박 수집 시작 실패, Health Services 수집 유지", error)
         }
     }
 
     private fun stopRealtime() {
-        realtimeSensors?.stop()
+        try {
+            realtimeSensors?.stop()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            logger.log(java.util.logging.Level.WARNING, "직접 심박 수집 정리 실패", error)
+        } finally {
+            sampleSelector.stopDirect()
+        }
     }
 
     /**
