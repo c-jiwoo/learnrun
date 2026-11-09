@@ -18,7 +18,10 @@ import org.junit.jupiter.api.Test
 class AssessmentRunPolicyTest {
     private val request = TrackingStarts.firstAssessment()
     private val snapshot = requireNotNull(request.startSnapshot)
-    private val goal = requireNotNull(request.goalSnapshot).copy(goal = Goal(Axis.DURATION, durationMs = 10_000))
+
+    // 목표 도달은 이동 10분 뒤에만 종료라(FR-002) 시간은 이동 10분(M) 기준으로 적는다.
+    private val m = AssessmentRules.MIN_MOVING_MS
+    private val goal = requireNotNull(request.goalSnapshot).copy(goal = Goal(Axis.DURATION, durationMs = m + 10_000))
 
     private fun input(walkRun: Boolean = false) =
         AssessmentRunPolicy.Input(
@@ -57,18 +60,18 @@ class AssessmentRunPolicyTest {
     )
 
     @Test fun `목표에 닿으면 종료하고 페이스 안내를 켜지 않는다`() {
-        val decision = AssessmentRunPolicy.onTick(initial(), tick(10_000))
+        val decision = AssessmentRunPolicy.onTick(initial(), tick(m + 10_000))
         assertEquals(FinishReason.GOAL, decision.finish)
         assertTrue(decision.paceCues.isEmpty())
         assertNull(decision.targetPace)
     }
 
     @Test fun `멈춤 시간은 목표 이동 시간에서 제외한다`() {
-        val stopped = AssessmentRunPolicy.onTick(initial(), tick(10_000, 5_000))
+        val stopped = AssessmentRunPolicy.onTick(initial(), tick(m + 10_000, 5_000))
         assertNull(stopped.finish)
-        val resumed = AssessmentRunPolicy.onTick(stopped.state, tick(12_000, moving = 5_000))
+        val resumed = AssessmentRunPolicy.onTick(stopped.state, tick(m + 12_000, moving = m + 5_000))
         assertNull(resumed.finish)
-        assertEquals(FinishReason.GOAL, AssessmentRunPolicy.onTick(resumed.state, tick(17_000, moving = 10_000)).finish)
+        assertEquals(FinishReason.GOAL, AssessmentRunPolicy.onTick(resumed.state, tick(m + 17_000, moving = m + 10_000)).finish)
     }
 
     @Test fun `멈춤 20초는 목표보다 먼저 종료한다`() {
@@ -104,21 +107,25 @@ class AssessmentRunPolicyTest {
     }
 
     @Test fun `복구 후에도 저장된 제외 구간을 반영한 이동 시간을 쓴다`() {
-        val stopped = AssessmentRunPolicy.onTick(initial(), tick(10_000, 5_000))
+        val stopped = AssessmentRunPolicy.onTick(initial(), tick(m + 10_000, 5_000))
         val restored = AssessmentRunPolicy.decodeState(AssessmentRunPolicy.encodeState(stopped.state), input(), snapshot)
-        val resumed = AssessmentRunPolicy.onTick(restored, tick(12_000, moving = 5_000))
+        val resumed = AssessmentRunPolicy.onTick(restored, tick(m + 12_000, moving = m + 5_000))
         assertNull(resumed.finish)
-        assertEquals(FinishReason.GOAL, AssessmentRunPolicy.onTick(resumed.state, tick(17_000, moving = 10_000)).finish)
+        assertEquals(FinishReason.GOAL, AssessmentRunPolicy.onTick(resumed.state, tick(m + 17_000, moving = m + 10_000)).finish)
     }
 
     @Test fun `앱 공백과 수동 일시정지 시간을 멈춤에서 두 번 빼지 않는다`() {
-        val stopped = AssessmentRunPolicy.onTick(initial(), tick(10_000, 5_000))
-        val gap = AssessmentRunPolicy.onTick(stopped.state, tick(15_000, 10_000).copy(movingMs = 10_000, paused = true, appGapMs = 5_000))
-        val resumed = AssessmentRunPolicy.onTick(gap.state, tick(17_000, moving = 5_000).copy(movingMs = 12_000))
+        val stopped = AssessmentRunPolicy.onTick(initial(), tick(m + 10_000, 5_000))
+        val gap =
+            AssessmentRunPolicy.onTick(
+                stopped.state,
+                tick(m + 15_000, 10_000).copy(movingMs = m + 10_000, paused = true, appGapMs = 5_000),
+            )
+        val resumed = AssessmentRunPolicy.onTick(gap.state, tick(m + 17_000, moving = m + 5_000).copy(movingMs = m + 12_000))
         assertNull(resumed.finish)
         assertEquals(
             FinishReason.GOAL,
-            AssessmentRunPolicy.onTick(resumed.state, tick(22_000, moving = 10_000).copy(movingMs = 17_000)).finish,
+            AssessmentRunPolicy.onTick(resumed.state, tick(m + 22_000, moving = m + 10_000).copy(movingMs = m + 17_000)).finish,
         )
     }
 
@@ -131,8 +138,21 @@ class AssessmentRunPolicyTest {
                 ),
             )
         val state = AssessmentRunPolicy.initialState(config, snapshot)
-        assertNull(AssessmentRunPolicy.onTick(state, tick(1_000).copy(distanceMeters = 99.0)).finish)
-        assertEquals(FinishReason.GOAL, AssessmentRunPolicy.onTick(state, tick(1_000).copy(distanceMeters = 100.0)).finish)
+        assertNull(AssessmentRunPolicy.onTick(state, tick(m + 1_000).copy(distanceMeters = 99.0)).finish)
+        assertEquals(FinishReason.GOAL, AssessmentRunPolicy.onTick(state, tick(m + 1_000).copy(distanceMeters = 100.0)).finish)
+    }
+
+    @Test fun `목표에 이동 10분 전에 닿으면 이동 10분까지 잰다`() {
+        val config =
+            AssessmentRunPolicy.Input(
+                AssessmentPlanFactory.fromStart(
+                    goal.copy(goal = Goal(Axis.DISTANCE, distanceMeters = 100.0)),
+                    snapshot.copy(axis = Axis.DISTANCE),
+                ),
+            )
+        val state = AssessmentRunPolicy.initialState(config, snapshot)
+        assertNull(AssessmentRunPolicy.onTick(state, tick(m - 1_000).copy(distanceMeters = 100.0)).finish)
+        assertEquals(FinishReason.GOAL, AssessmentRunPolicy.onTick(state, tick(m).copy(distanceMeters = 100.0)).finish)
     }
 
     @Test fun `tick 사이의 이벤트에서도 마지막 HUD 값을 지우지 않는다`() {
