@@ -26,7 +26,7 @@
   | RECORD | `targetDistanceMeters` | `{RECORD, distanceMeters, targetTimeMs?}` |
   | WEIGHT | 없음 | 과거 측정 run의 snapshot에 프로필 `goal`을 그대로 보존(`{WEIGHT, targetWeightKg?, periodWeeks?}` 또는 null). 새 측정은 `ProfileStageTarget`으로 DURATION·목표 없음으로 시작한다(2026-10-29) |
 
-  안전 상한은 NEW 10분(2026-11-09 변경, 이전 30분), 그 외 90분이고 `safetyLimitMs`에 넣는다. NEW 측정은 종료 목표를 두지 않고 10분 상한으로만 끝낸다. 축·목표는 위 표대로 `goalSnapshot`과 `MeasurementResult.axis`·`goal`에 기록하지만 `AssessmentEndPolicy`는 NEW의 목표 도달을 보지 않는다(spec FR-002). NEW의 10분은 경과 시간이 아니라 이동 시간(R4의 20초 미만 짧은 멈춤과 R5의 앱 공백을 뺀 시간)으로 판단해, 10분에 끝난 측정이 무효 기준(이동 10분)에 걸리지 않게 한다. 10분에 닿으면 `endReason=SAFETY_LIMIT`이다(001 enum을 바꾸지 않는다). 시간 목표는 쉬지 않고 버틴 시간(R4)으로, 거리 목표는 누적 거리로, 안전 상한은 경과 시간으로 판단한다.
+  안전 상한은 경험과 관계없이 90분(2026-11-09 변경, 이전 NEW 30분)이고 `safetyLimitMs`에 넣는다. 축·목표는 위 표대로 `goalSnapshot`과 `MeasurementResult.axis`·`goal`에 기록하고 `AssessmentEndPolicy`가 종료 목표로 쓴다. 다만 목표 도달은 이동 시간(R4의 20초 미만 짧은 멈춤과 R5의 앱 공백을 뺀 시간)이 10분 이상일 때만 끝낸다. 목표 거리가 1km처럼 짧아 10분 전에 닿아도 바로 끝내면 무효 기준(이동 10분)에 걸리기 때문이다(spec FR-002). 시간 목표는 쉬지 않고 버틴 시간(R4)으로, 거리 목표는 누적 거리로, 안전 상한은 경과 시간으로 판단한다.
 - **Rationale**: FR-002는 시작 때 축·목표·상한을 고정한다. 재측정도 시작 시점에 적용 중인 값을 쓴다.
 - **001 계약 1.1.0**: `GoalSnapshot.goal`은 nullable이고 `Goal` 하위 필드(RECORD `targetTimeMs`, WEIGHT `targetWeightKg`·`periodWeeks`)는 선택이다. 목표가 없거나 일부만 있는 러닝 기록과 과거 WEIGHT 측정 run·결과도 서버 `POST /me/runs:sync`·`foundation:sync`에서 받아야 한다. 신규 측정 계획은 러닝 목표 종류 세 가지(DURATION·DISTANCE·RECORD)만 종료 목표로 쓰고 WEIGHT 프로필은 목표 없는 DURATION 측정으로 해석한다. 스테이지 축은 이와 별개로 시간 고정·거리 고정 둘이다(002 FR-027·FR-028). 과거 WEIGHT run의 사다리 제안은 만들지 않는다.
 - **Alternatives considered**: 목표가 없을 때 안전 상한을 시간 목표로 넣는 방식은 목표 도달과 안전 상한 종료 사유를 구분하지 못한다.
@@ -136,8 +136,8 @@
 
 | 항목 | 임시 기본값 | 근거 |
 | --- | --- | --- |
-| 측정 구성 | 모두 쉬지 않고 달리기(`COMFORTABLE`). NEW는 10분에 끝남(2026-11-09 변경, 이전 달리기 1분·걷기 1분) | FR-001 |
-| 안전 상한 | NEW 10분(종료 목표 없음), 그 외 90분 | FR-002 |
+| 측정 구성 | 모두 쉬지 않고 달리기(`COMFORTABLE`)(2026-11-09 변경, 이전 NEW 달리기 1분·걷기 1분) | FR-001 |
+| 안전 상한 | 모든 경험 90분. 목표 도달은 이동 10분 뒤에만 종료 | FR-002 |
 | 멈춤 종료 | 20초 | FR-006 |
 | 무효 기준 | 이동 10분·거리 300m 미만, 신호 불량 50% 이상, 권한 회수 | FR-009 |
 | 신호 불량 판정 | 006 기준, 확정 전 정확도 20m 초과 | R6 |
