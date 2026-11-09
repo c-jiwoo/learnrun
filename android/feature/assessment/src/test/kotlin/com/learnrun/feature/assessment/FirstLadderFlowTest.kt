@@ -113,7 +113,7 @@ class FirstLadderFlowTest {
             }
         }
 
-        composeRule.onNodeWithText("첫 여정을 만들 수 없어요", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("여정을 정할 수 없어요", substring = true).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag(AssessmentResultTestTags.NEXT).assertDoesNotExist()
         composeRule.onNodeWithTag(AssessmentResultTestTags.RETRY_MEASURE).performScrollTo().performClick()
         assertEquals(1, retried)

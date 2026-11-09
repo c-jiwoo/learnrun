@@ -9,6 +9,7 @@ import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.assessment.model.ReassessmentOutcome
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
@@ -19,6 +20,7 @@ import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.model.stage.StageState
 import com.learnrun.core.domain.stage.DefaultJourneyRules
+import com.learnrun.core.domain.stage.JourneyValidationException
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.fixtures.assessment.AssessmentFixtures
 import com.learnrun.core.fixtures.assessment.AssessmentRunSpec
@@ -184,6 +186,39 @@ class AssessmentRepositoryReassessTest {
                     .single { it.id == proposal.id }
                     .status,
             )
+        }
+
+    @Test
+    fun `004 규칙이 지금 여정과 측정값을 받지 못하면 측정만 남기고 다시 재기를 안내한다`() =
+        runTest {
+            val failing =
+                AssessmentRepositoryImpl(
+                    account.databases,
+                    outbox,
+                    ids,
+                    stages,
+                    DefaultJourneyRules(),
+                    reassessmentJourneys = stages,
+                    levelRule = { _, _, _, _ -> throw JourneyValidationException(ValidationCodes.MISMATCH, "ladder") },
+                )
+            val before = stage()
+            val run = insertRun(low, seed = 8)
+
+            assertEquals(
+                DomainResult.Failure(AssessmentRepositoryImpl.JOURNEY_UNAVAILABLE),
+                failing.saveValid(run.id, perceivedExertion = 3),
+            )
+
+            assertEquals(
+                MeasurementType.REASSESSMENT,
+                account.db
+                    .stageDao()
+                    .getMeasurementByRun(run.id.toString())!!
+                    .type,
+            )
+            assertTrue(stages.observeReservations().first().none { it.status == LadderReservationStatus.AWAITING_SELECTION })
+            assertEquals(before, stage())
+            assertNull(failing.observeReassessmentOutcome(run.id).first())
         }
 
     private suspend fun stage(): StageState = stages.observe().first()!!

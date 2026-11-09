@@ -13,6 +13,7 @@ import com.learnrun.core.domain.model.Experience
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.stage.JourneyKind
+import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.stage.DefaultJourneyRules
 import com.learnrun.core.fixtures.assessment.AssessmentFixtures
@@ -151,20 +152,44 @@ class PendingProposalRefresherTest {
         }
 
     @Test
-    fun `측정 run이 없으면 판단하지 않고 제안을 그대로 둔다`() =
+    fun `측정 run이 없으면 축이 같을 때는 판단하지 않고 제안을 그대로 둔다`() =
         runTest {
             val old = savedProposal()
-            account.db.runDao().deleteRun(
-                account.db
-                    .stageDao()
-                    .getMeasurement(old.measurementId.toString())!!
-                    .runId,
+            deleteRunOf(old)
+
+            assertEquals(
+                DomainResult.Success(null),
+                refresher.refresh(profile(Axis.DURATION, Goal(Axis.DURATION, durationMs = 40 * 60_000L))),
             )
+            assertEquals(listOf(old), stages.observeReservations().first())
+        }
+
+    @Test
+    fun `측정 run이 없어도 축이 바뀌었으면 첫 측정 제안을 닫는다`() =
+        runTest {
+            val old = savedProposal()
+            deleteRunOf(old)
 
             assertEquals(
                 DomainResult.Success(null),
                 refresher.refresh(profile(Axis.DISTANCE, Goal(Axis.DISTANCE, distanceMeters = 3_000.0))),
             )
-            assertEquals(listOf(old), stages.observeReservations().first())
+            assertEquals(
+                LadderReservationStatus.CANCELLED,
+                stages
+                    .observeReservations()
+                    .first()
+                    .single { it.id == old.id }
+                    .status,
+            )
         }
+
+    private suspend fun deleteRunOf(reservation: LadderReservation) {
+        account.db.runDao().deleteRun(
+            account.db
+                .stageDao()
+                .getMeasurement(reservation.measurementId.toString())!!
+                .runId,
+        )
+    }
 }

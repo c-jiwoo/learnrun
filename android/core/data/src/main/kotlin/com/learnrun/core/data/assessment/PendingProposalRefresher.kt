@@ -76,7 +76,7 @@ class PendingProposalRefresher(
                 val measurement =
                     db.stageDao().getMeasurement(pending.measurementId.toString())?.toDomain()
                         ?: return@transact DomainResult.Success(null)
-                // 측정 run이 없으면 가장 긴 연속 달리기를 다시 구할 수 없어 비교 값이 달라진다. 그때는 판단하지 않는다.
+                // 측정 run이 없으면 여정을 다시 풀 수 없다. 첫 측정 제안은 축이 바뀌었을 때만 닫고, 그 밖에는 판단하지 않는다.
                 val computation =
                     db
                         .runDao()
@@ -84,7 +84,14 @@ class PendingProposalRefresher(
                         ?.toDomain()
                         ?.takeIf { it.userId == userId && it.kind == RunKind.ASSESSMENT && it.endedAt != null }
                         ?.let { MeasurementCalculator.compute(it, AssessmentPlanFactory.fromRun(it, measurement.type)) }
-                        ?: return@transact DomainResult.Success(null)
+                        ?: return@transact if (measurement.type == MeasurementType.FIRST && target.axis != pending.axis) {
+                            ReservationPolicy.onCancel(reservations, pending.id).map { cancelled ->
+                                writer.save(db, userId, cancelled.id, listOf(cancelled))
+                                null
+                            }
+                        } else {
+                            DomainResult.Success(null)
+                        }
                 if (measurement.type == MeasurementType.REASSESSMENT) {
                     val state = db.stageDao().getStage(userId.toString())?.toDomain()
                     val ladder =

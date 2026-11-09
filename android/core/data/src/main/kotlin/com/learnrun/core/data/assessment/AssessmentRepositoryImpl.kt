@@ -172,7 +172,9 @@ class AssessmentRepositoryImpl(
                         val draft = measurement(run, userId, type, computation, perceivedExertion, invalidReason = null)
                         draft.validate().flatMap { measurement ->
                             if (type == MeasurementType.REASSESSMENT) {
-                                return@flatMap saveReassessment(db, userId, reservations, measurement, computation)
+                                return@flatMap saveReassessment(db, userId, reservations, measurement, computation) {
+                                    journeyUnavailable = true
+                                }
                             }
                             // 측정값은 시작 당시 조건으로 계산하되, 첫 여정은 지금 적용 중인 목표로 제안한다.
                             val target = currentTarget(db, userId) ?: ProfileStageTarget.of(plan.axis, plan.goal, plan.targetDistanceMeters)
@@ -255,7 +257,10 @@ class AssessmentRepositoryImpl(
                     // 측정 run이 없으면 가장 긴 연속 달리기를 다시 구할 수 없어 재계산 값이 달라진다. 그때는 추천 기록을 그대로 쓴다.
                     val computation =
                         computationOf(db, userId, measurement)
-                            ?: return@flatMap if (journeyGoal != null &&
+                            ?: return@flatMap if (target.axis != reservation.axis) {
+                                // run이 없어 여정을 다시 풀 수 없어도 축이 바뀌었으면 오래된 제안이다.
+                                DomainResult.Failure(DomainError.Conflict(ASSESSMENT_PROPOSAL_STALE))
+                            } else if (journeyGoal != null &&
                                 journeyGoal !in reservation.toRecommendation(journeyRules)?.intermediateOptions.orEmpty()
                             ) {
                                 validationFailure(ValidationCodes.NOT_ALLOWED, "journeyGoal")
@@ -287,6 +292,19 @@ class AssessmentRepositoryImpl(
         databases.write { db, userId ->
             db.transact {
                 val reservations = db.stageDao().listReservations(userId.toString()).map { it.toDomain() }
+                // "지금 여정 계속"은 재측정 제안에만 있다. 첫 측정 제안을 닫으면 스테이지 없이 시작할 길이 없어진다.
+                val target = reservations.firstOrNull { it.id == reservationId }
+                val type =
+                    target?.let {
+                        db
+                            .stageDao()
+                            .getMeasurement(it.measurementId.toString())
+                            ?.toDomain()
+                            ?.type
+                    }
+                if (target != null && type != MeasurementType.REASSESSMENT) {
+                    return@transact validationFailure(ValidationCodes.NOT_ALLOWED, "measurement.type")
+                }
                 ReservationPolicy.onCancel(reservations, reservationId).map { cancelled ->
                     saveFoundationRows(db, outbox, userId, cancelled.id, listOf(cancelled))
                 }
@@ -408,15 +426,18 @@ class AssessmentRepositoryImpl(
         }
 
     // 재측정 유효 결과 저장. 1단계 이상이면 측정 결과만, 1단계보다 낮으면 새 여정 제안까지 한 foundation 변경으로 남긴다(FR-019).
+    // 004 규칙이 지금 여정과 측정값을 받지 못하면 측정 결과만 남기고 [onUnavailable]을 불러 첫 측정과 같이 "다시 재기"를 안내한다.
     private suspend fun saveReassessment(
         db: LearnRunDatabase,
         userId: Id,
         reservations: List<LadderReservation>,
         measurement: MeasurementResult,
         computation: MeasurementComputation,
+        onUnavailable: () -> Unit,
     ): DomainResult<LadderReservation?> {
-        val outcome = reassessmentOutcome(db, userId, measurement, computation)
-        val recommendation = (outcome as? ReassessmentOutcome.ProposeNewJourney)?.recommendation
+        val judged = judgeReassessment(db, userId, measurement, computation)
+        if (judged is Judged.RuleFailed) onUnavailable()
+        val recommendation = ((judged as? Judged.Outcome)?.value as? ReassessmentOutcome.ProposeNewJourney)?.recommendation
         if (recommendation == null) {
             db.stageDao().upsertMeasurements(listOf(measurement.toEntity()))
             outbox.foundation(db, userId, measurement.id, measurements = listOf(measurement))
@@ -428,28 +449,46 @@ class AssessmentRepositoryImpl(
         return DomainResult.Success(proposal)
     }
 
-    // 지금 스테이지와 여정으로 004 수준 규칙을 돌린다. 여정이 없거나 004 규칙에 맞지 않는 입력이면 null이다(수준 안내 없이 측정만 남긴다).
-    private suspend fun reassessmentOutcome(
+    /** 재측정 판단 결과. 여정이 없는 것(스테이지 1.x 사다리 등)과 004 규칙이 입력을 받지 못한 것을 나눈다. */
+    private sealed interface Judged {
+        data class Outcome(
+            val value: ReassessmentOutcome,
+        ) : Judged
+
+        data object NoJourney : Judged
+
+        data object RuleFailed : Judged
+    }
+
+    // 지금 스테이지와 여정으로 004 수준 규칙을 돌린다.
+    private suspend fun judgeReassessment(
         db: LearnRunDatabase,
         userId: Id,
         measurement: MeasurementResult,
         computation: MeasurementComputation,
-    ): ReassessmentOutcome? {
-        val state = db.stageDao().getStage(userId.toString())?.toDomain() ?: return null
+    ): Judged {
+        val state = db.stageDao().getStage(userId.toString())?.toDomain() ?: return Judged.NoJourney
         val ladder =
             db
                 .stageLadderDao()
                 .get(state.ladderId.toString())
                 ?.toDomain()
-                ?.takeIf { it.isJourney } ?: return null
+                ?.takeIf { it.isJourney } ?: return Judged.NoJourney
         return try {
-            ReassessmentEvaluator.evaluate(measurement, computation, ladder, state, levelRule)
+            Judged.Outcome(ReassessmentEvaluator.evaluate(measurement, computation, ladder, state, levelRule))
         } catch (_: JourneyValidationException) {
-            null
+            Judged.RuleFailed
         } catch (_: JourneyGoalUnreachableException) {
-            null
+            Judged.RuleFailed
         }
     }
+
+    private suspend fun reassessmentOutcome(
+        db: LearnRunDatabase,
+        userId: Id,
+        measurement: MeasurementResult,
+        computation: MeasurementComputation,
+    ): ReassessmentOutcome? = (judgeReassessment(db, userId, measurement, computation) as? Judged.Outcome)?.value
 
     /** 재측정 제안을 "시작"할 때 쓸 값. 첫 측정 제안이거나 찾지 못하면 null이라 첫 측정 경로가 처리한다. */
     private class ReassessmentStart(

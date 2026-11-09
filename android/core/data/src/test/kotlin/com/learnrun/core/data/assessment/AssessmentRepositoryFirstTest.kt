@@ -216,6 +216,40 @@ class AssessmentRepositoryFirstTest {
         }
 
     @Test
+    fun `측정 run이 없어도 축이 바뀌었으면 오래된 제안으로 거절한다`() =
+        runTest {
+            val run = insertRun(AssessmentFixtures.USER_12MIN.spec)
+            val reservation = repository.saveValid(run.id, perceivedExertion = 3).getOrNull()!!
+            account.db.runDao().deleteRun(run.id.toString())
+            saveProfile(Axis.DISTANCE, Goal(Axis.DISTANCE, distanceMeters = 5_000.0))
+
+            assertEquals(
+                DomainResult.Failure(DomainError.Conflict(AssessmentRepositoryImpl.ASSESSMENT_PROPOSAL_STALE)),
+                repository.start(reservation.id),
+            )
+            assertNull(stages.observe().first())
+        }
+
+    @Test
+    fun `첫 측정 제안은 지금 여정 계속으로 닫지 않는다`() =
+        runTest {
+            val reservation = repository.saveValid(insertRun(AssessmentFixtures.USER_12MIN.spec).id, perceivedExertion = 3).getOrNull()!!
+
+            assertEquals(
+                DomainResult.Failure(DomainError.Validation(ValidationCodes.NOT_ALLOWED, "measurement.type")),
+                repository.dismiss(reservation.id),
+            )
+            assertEquals(
+                LadderReservationStatus.AWAITING_SELECTION,
+                stages
+                    .observeReservations()
+                    .first()
+                    .single()
+                    .status,
+            )
+        }
+
+    @Test
     fun `004가 여정을 풀지 못하면 측정만 남기고 제안 없이 실패를 돌려준다`() =
         runTest {
             // 처음 달려요의 가장 긴 연속 달리기가 1분이면 시간 고정 30분 버티기를 004가 30단계 안에 풀지 못한다(004 확인 필요).
