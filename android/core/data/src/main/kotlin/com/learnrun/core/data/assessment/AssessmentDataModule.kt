@@ -7,6 +7,7 @@ import com.learnrun.core.domain.common.IdGenerator
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.core.domain.stage.JourneyRules
+import com.learnrun.core.domain.stage.ReassessmentJourneyRepository
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -29,7 +30,8 @@ object AssessmentDataModule {
         ids: IdGenerator,
         stages: StageRepository,
         journeyRules: JourneyRules,
-    ): AssessmentRepositoryImpl = AssessmentRepositoryImpl(databases, outbox, ids, stages, journeyRules)
+        reassessmentJourneys: ReassessmentJourneyRepository,
+    ): AssessmentRepositoryImpl = AssessmentRepositoryImpl(databases, outbox, ids, stages, journeyRules, reassessmentJourneys)
 
     // app의 Application이 install해야 답하기 전 목표 변경을 감지한다(T040·T101).
     @Provides

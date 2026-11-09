@@ -57,7 +57,8 @@ internal class ProposalWriter(
             DomainResult.Failure(DomainError.Validation(ValidationCodes.OUT_OF_RANGE, "journeyGoal"))
         }
 
-    private fun reservation(
+    /** [recommendation]으로 대기 제안을 만든다. 재측정 새 여정 제안(004 수준 규칙 결과)도 같은 모양으로 남긴다. */
+    fun reservation(
         userId: Id,
         measurement: MeasurementResult,
         recommendation: LadderRecommendation,
