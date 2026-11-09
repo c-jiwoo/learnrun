@@ -161,10 +161,46 @@ object AssessmentFixtures {
                     distanceMeters = 1_266.7,
                     pace = 400.0,
                     endReason = MeasurementEndReason.STOP,
+                    longestRunMs = MIN,
+                    // 달리기 1분은 150m지만 경로 점 좌표를 소수 6자리로 남기고 전체를 기록 거리에 맞춰 0.1m 짧게 나온다.
+                    longestRunMeters = 149.9,
                 ),
         )
 
-    /** 2-5: 기록 줄이기 5km 목표에 3km 측정. 편한 페이스 6:00/km로 5km 예상 기록 30:00을 남긴다. */
+    /**
+     * 1-11: 처음 달려요에서 달리기 구간마다 5초씩 멈춰 달리기가 두 조각으로 끊긴다. 가장 긴 연속 달리기는 4번째 달리기 구간
+     * 앞 조각 40초(100m)다. 6번째 구간 뒤 조각도 40초지만 먼저 달린 조각을 쓴다(FR-013).
+     */
+    val WALK_RUN_RUN_INTERRUPTED =
+        GoldenSample(
+            name = "WALK_RUN_RUN_INTERRUPTED",
+            experience = Experience.NEW,
+            spec =
+                AssessmentRunSpec(
+                    legs =
+                        listOf(20, 25, 30, 40, 35, 15).flatMap { first ->
+                            listOf(
+                                Leg.Move(first * SEC, PACE_400),
+                                Leg.Stop(5 * SEC),
+                                Leg.Move((55 - first) * SEC, PACE_400),
+                                Leg.Move(MIN, PACE_WALK),
+                            )
+                        },
+                    configuration = AssessmentConfiguration.WALK_RUN,
+                    safetyLimitMs = 30 * MIN,
+                ),
+            expected =
+                valid(
+                    sustainedMs = 11 * MIN + 30 * SEC,
+                    distanceMeters = 1_225.0,
+                    pace = 400.0,
+                    endReason = MeasurementEndReason.USER,
+                    longestRunMs = 40 * SEC,
+                    longestRunMeters = 100.0,
+                ),
+        )
+
+    /** 2-5: 기록 줄이기 5km 목표에 3km를 18분에 측정. VDOT 환산 5km 예상 기록 30분 48초를 남긴다(research R7). */
     val RECORD_3KM =
         GoldenSample(
             name = "RECORD_3KM",
@@ -181,7 +217,28 @@ object AssessmentFixtures {
                     distanceMeters = 3_000.0,
                     pace = 360.0,
                     endReason = MeasurementEndReason.USER,
-                    estimatedTargetTimeMs = 30 * MIN,
+                    estimatedTargetTimeMs = 30 * MIN + 48 * SEC,
+                ),
+        )
+
+    /** 1-13: 기록 줄이기 10km 목표에 4km를 26분에 측정. VDOT 환산 10km 예상 기록은 68분 23초다(research R7). */
+    val RECORD_4KM_FOR_10KM =
+        GoldenSample(
+            name = "RECORD_4KM_FOR_10KM",
+            spec =
+                AssessmentRunSpec(
+                    legs = listOf(Leg.Move(26 * MIN, 390.0)),
+                    axis = Axis.RECORD,
+                    goal = Goal(Axis.RECORD, distanceMeters = 10_000.0),
+                    targetDistanceMeters = 10_000.0,
+                ),
+            expected =
+                valid(
+                    sustainedMs = 26 * MIN,
+                    distanceMeters = 4_000.0,
+                    pace = 390.0,
+                    endReason = MeasurementEndReason.USER,
+                    estimatedTargetTimeMs = 68 * MIN + 23 * SEC,
                 ),
         )
 
@@ -424,7 +481,9 @@ object AssessmentFixtures {
             APP_GAP_40S,
             WALK_RUN_STOP_IN_WALK,
             RECORD_3KM,
+            RECORD_4KM_FOR_10KM,
             RECORD_5KM_REACHED,
+            WALK_RUN_RUN_INTERRUPTED,
         )
     }
 
@@ -506,6 +565,8 @@ private fun valid(
     pace: Double,
     endReason: MeasurementEndReason,
     estimatedTargetTimeMs: Long? = null,
+    longestRunMs: Long? = null,
+    longestRunMeters: Double? = null,
 ) = MeasurementComputation(
     sustainedMs = sustainedMs,
     distanceMeters = distanceMeters,
@@ -514,6 +575,8 @@ private fun valid(
     valid = true,
     invalidReason = null,
     estimatedTargetTimeMs = estimatedTargetTimeMs,
+    longestRunMs = longestRunMs,
+    longestRunMeters = longestRunMeters,
 )
 
 private fun invalid(

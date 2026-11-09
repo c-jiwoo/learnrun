@@ -76,7 +76,7 @@ object LadderRecommender {
 
             Axis.RECORD -> {
                 val distance = requireNotNull(target) { "기록 줄이기는 목표 거리가 있어야 한다" }
-                val expected = ExpectedRecord.of(pace, distance)
+                val expected = expectedRecord(measurement, pace, distance)
                 Goal(Axis.RECORD, distanceMeters = distance, targetTimeMs = (expected * AssessmentRules.RECORD_MARGIN_RATIO).roundToLong())
             }
         }
@@ -167,7 +167,7 @@ object LadderRecommender {
                         .text(AssessmentPhrases.REASON_RECORD)
                         .replace("{distance}", distance)
                         .replace("{을/를}", AssessmentText.eulReul(distance))
-                        .replace("{expected}", AssessmentText.duration(ExpectedRecord.of(pace, target ?: 0.0)))
+                        .replace("{expected}", AssessmentText.duration(expectedRecord(measurement, pace, target ?: 0.0)))
                         .replace("{goal}", AssessmentText.duration(first.targetTimeMs ?: 0))
                 }
             }
@@ -195,6 +195,19 @@ object LadderRecommender {
     ): Long = ceil(value.toDouble() / unit).toLong() * unit
 
     private const val UNIT_M = AssessmentRules.DISTANCE_UNIT_METERS
+
+    // 기록 줄이기 기본값의 예상 기록. 저장된 VDOT 예상 기록([MeasurementResult.estimatedTargetTimeMs])을 먼저 써서 결과 화면과 같은 값을 낸다.
+    // 측정이 목표 거리에 닿아 예상 기록이 없을 때만 이전 식(편한 페이스 × 목표 거리)을 쓴다. 추천 전체를 004 JourneyRules로 바꾸는 T097에서 지운다.
+    private fun expectedRecord(
+        measurement: MeasurementResult,
+        paceSecPerKm: Double,
+        targetDistanceMeters: Double,
+    ): Long = measurement.estimatedTargetTimeMs ?: expectedByPace(paceSecPerKm, targetDistanceMeters)
+
+    private fun expectedByPace(
+        paceSecPerKm: Double,
+        targetDistanceMeters: Double,
+    ): Long = ceil(paceSecPerKm * targetDistanceMeters / 1_000.0 - 1e-6).toLong() * 1_000
 }
 
 /** 추천 이유에 넣는 값 표시. 화면 표시와 같은 형식이다. */

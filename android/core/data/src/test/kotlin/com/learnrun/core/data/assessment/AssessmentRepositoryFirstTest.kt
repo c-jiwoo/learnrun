@@ -132,7 +132,7 @@ class AssessmentRepositoryFirstTest {
                     .getMeasurementByRun(run.id.toString())!!
                     .toDomain()
             assertEquals(run.goalSnapshot.goal, measured.goal)
-            assertEquals(1_800_000L, measured.estimatedTargetTimeMs)
+            assertEquals(AssessmentFixtures.RECORD_3KM.expected.estimatedTargetTimeMs, measured.estimatedTargetTimeMs)
         }
 
     @Test
@@ -335,7 +335,7 @@ class AssessmentRepositoryFirstTest {
             repository.saveValid(run.id, perceivedExertion = 2)
 
             assertEquals(
-                1_800_000L,
+                AssessmentFixtures.RECORD_3KM.expected.estimatedTargetTimeMs,
                 account.db
                     .stageDao()
                     .getMeasurementByRun(run.id.toString())!!
