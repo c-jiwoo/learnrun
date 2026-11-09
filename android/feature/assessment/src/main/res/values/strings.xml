@@ -126,6 +126,13 @@
     <string name="assessment_journey_goal_hold">쉬지 않고 %1$s</string>
     <string name="assessment_recommend_intermediate_title">이번 여정의 중간 목표</string>
     <string name="assessment_recommend_intermediate_body">30단계로는 최종 목표 %1$s까지 닿지 않아요. 이번 여정에서 닿을 목표를 골라요.</string>
+    <string name="assessment_recommend_goal_title">내 목표</string>
+    <string name="assessment_recommend_goal_unreachable">넣은 목표는 이번 여정에서 닿기 어려워요</string>
+    <string name="assessment_recommend_goal_input_label">직접 넣기</string>
+    <string name="assessment_recommend_goal_range_minutes">%1$s~%2$s분 사이로 넣어 주세요</string>
+    <string name="assessment_recommend_goal_range_km">%1$s~%2$skm 사이로 넣어 주세요</string>
+    <string name="assessment_recommend_goal_error_range">이번 여정에서 닿을 수 있는 범위 밖이에요</string>
+    <string name="assessment_recommend_goal_error_number">숫자로 넣어 주세요</string>
     <!-- 조금 쉽게 시작 확인(216). 조사는 목표 값 끝소리에 맞춘 으로/로 -->
     <!-- 무효 측정 설명과 다시 잴 때 팁(217) -->
     <string name="assessment_invalid_jumps">위치가 튄 곳 %1$d번</string>

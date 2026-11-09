@@ -32,6 +32,15 @@
     <string name="next_goal_preview_recommended">추천 최종 목표 %1$s</string>
     <string name="next_goal_preview_loading">미리보기를 계산하는 중</string>
     <string name="next_goal_intermediate_title">이번 여정의 중간 목표</string>
+    <string name="next_goal_my_goal_title">내 목표</string>
+    <string name="next_goal_achieved_title">목표를 이뤘어요! 새 목표를 정해요</string>
+    <string name="next_goal_unreachable_notice">넣은 목표는 이번 여정에서 닿기 어려워요</string>
+    <string name="next_goal_direct_label">직접 넣기</string>
+    <string name="next_goal_direct_range_minutes">%1$s~%2$s분 사이로 넣어 주세요</string>
+    <string name="next_goal_direct_range_km">%1$s~%2$skm 사이로 넣어 주세요</string>
+    <string name="next_goal_direct_invalid">숫자로 넣어 주세요</string>
+    <string name="next_goal_direct_out_of_range">이번 여정에서 닿을 수 있는 범위 밖이에요</string>
+    <string name="next_goal_final_optional_picker">비워 두면 아래에서 고른 목표로 시작해요</string>
     <string name="next_goal_intermediate_body">30단계로는 최종 목표 %1$s까지 닿지 않아요. 이번 여정에서 닿을 목표를 골라요.</string>
     <string name="next_goal_error_range">목표가 정할 수 있는 범위를 벗어났어요. 시간은 120분, 거리는 42.195km까지이고 기록은 세계 기록보다 느려야 해요.</string>
     <string name="next_goal_error_not_awaiting">이미 새 여정을 시작했거나 여정 마지막 단계를 아직 깨지 않았어요.</string>

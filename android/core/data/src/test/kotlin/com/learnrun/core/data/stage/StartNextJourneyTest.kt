@@ -145,10 +145,10 @@ class StartNextJourneyTest {
     }
 
     @Test
-    fun `기본 입력은 지금 고정값과 최종 목표다`() =
+    fun `늘리기 여정을 끝냈으면 기본 입력은 지금 고정값이고 최종 목표는 비운다`() =
         runTest {
             seedCleared()
-            assertEquals(DomainResult.Success(input(5_000.0)), next.defaultNextGoal())
+            assertEquals(DomainResult.Success(input(null)), next.defaultNextGoal())
         }
 
     @Test

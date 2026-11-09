@@ -26,6 +26,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.learnrun.core.designsystem.component.JourneyGoalDirectInput
+import com.learnrun.core.designsystem.component.JourneyGoalInputUnit
 import com.learnrun.core.designsystem.component.JourneyGoalOption
 import com.learnrun.core.designsystem.component.JourneyGoalPicker
 import com.learnrun.core.designsystem.component.LearnRunCard
@@ -42,6 +44,8 @@ import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.designsystem.theme.LearnRunZones
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.model.stage.JourneyKind
+import com.learnrun.core.domain.stage.JourneyGoalUnit
 import com.learnrun.feature.assessment.AssessmentDioramaFrame
 import com.learnrun.feature.assessment.AssessmentFormat
 import com.learnrun.feature.assessment.AssessmentNote
@@ -61,6 +65,7 @@ object LadderRecommendTestTags {
     const val START = "assessment_recommend_start"
     const val KEEP = "assessment_recommend_keep"
     const val INTERMEDIATE = "assessment_recommend_intermediate"
+    const val INTERMEDIATE_INPUT = "assessment_recommend_intermediate_input"
 
     fun intermediateOption(index: Int) = "assessment_recommend_intermediate_$index"
 }
@@ -81,6 +86,7 @@ fun LadderRecommendRoute(
         onSelectIntermediate = viewModel::onSelectIntermediate,
         onKeepCurrent = viewModel::onKeepCurrent,
         onBack = onBack,
+        onDirectInputChange = viewModel::onDirectInputChange,
     )
 }
 
@@ -92,6 +98,7 @@ fun LadderRecommendScreen(
     onSelectIntermediate: (Goal) -> Unit = {},
     onKeepCurrent: () -> Unit = {},
     onBack: (() -> Unit)? = null,
+    onDirectInputChange: (String) -> Unit = {},
 ) {
     when (state) {
         LadderRecommendUiState.Loading -> {
@@ -115,7 +122,7 @@ fun LadderRecommendScreen(
         }
 
         is LadderRecommendUiState.Ready -> {
-            Proposal(state, onStart, onSelectIntermediate, onKeepCurrent, onBack, modifier)
+            Proposal(state, onStart, onSelectIntermediate, onDirectInputChange, onKeepCurrent, onBack, modifier)
         }
     }
 }
@@ -125,6 +132,7 @@ private fun Proposal(
     state: LadderRecommendUiState.Ready,
     onStart: () -> Unit,
     onSelectIntermediate: (Goal) -> Unit,
+    onDirectInputChange: (String) -> Unit,
     onKeepCurrent: () -> Unit,
     onBack: (() -> Unit)?,
     modifier: Modifier,
@@ -143,7 +151,8 @@ private fun Proposal(
                         if (state.reassessment) R.string.assessment_recommend_reassess_default else R.string.assessment_recommend_default,
                     ),
                 onClick = onStart,
-                enabled = !state.choosing,
+                // 직접 넣은 여정 목표가 범위 밖이면 시작하지 않는다(FR-024).
+                enabled = state.canStart,
                 modifier = Modifier.testTag(LadderRecommendTestTags.START),
             )
             // 재측정 새 여정 제안은 받지 않고 지금 여정을 이어 갈 수 있다(FR-019, US3 AS5).
@@ -186,7 +195,7 @@ private fun Proposal(
             state = state,
             reason = state.reason,
         )
-        IntermediatePicker(state, onSelectIntermediate)
+        IntermediatePicker(state, onSelectIntermediate, onDirectInputChange)
         if (state.reassessment) {
             // 1.6.0부터 새 여정은 "새 여정 시작"을 누르면 바로 1단계부터다. 다음 러닝부터 적용하는 예약은 없다(FR-019·020).
             AssessmentNote(modifier = Modifier.padding(horizontal = spacing.screenHorizontal).padding(top = spacing.lg)) {
@@ -358,29 +367,75 @@ private fun StageCard(
     }
 }
 
-/** 30단계로 최종 목표에 못 닿을 때만 중간 목표를 고른다. 기본은 가장 어려운 값이다(FR-024, US2 AS10). */
+/**
+ * 이번 여정 목표 선택(FR-024, 2026-11-09).
+ *
+ * - 늘리기·줄이기: 늘 "내 목표"로 후보 하나(넣은 목표가 닿으면 그 값, 아니면 닿을 수 있는 가장 어려운 값)를 골라 두고 직접 입력을 둔다.
+ *   넣은 목표가 닿지 않으면 경고 한 줄을 보인다(US2 AS11·AS12).
+ * - 버티기: 30단계로 고정값에 못 닿을 때만 이정표를 고르고 기본은 가장 어려운 값이다(US2 AS10). 범위가 있으면 직접 입력도 둔다.
+ *
+ * 직접 입력을 쓰는 중이면 후보 선택을 푼다(`selectedIndex = -1`).
+ */
 @Composable
 private fun IntermediatePicker(
     state: LadderRecommendUiState.Ready,
     onSelect: (Goal) -> Unit,
+    onDirectInputChange: (String) -> Unit,
 ) {
     val kind = state.kind ?: return
     val options = state.intermediateOptions
-    val selected = options.indexOf(state.selectedIntermediate)
-    if (options.isEmpty() || selected < 0) return
+    if (options.isEmpty()) return
+    val selected = if (state.directInput.isNotBlank()) -1 else options.indexOf(state.selectedIntermediate)
+    val hold = kind == JourneyKind.HOLD
     val finalGoal = state.finalGoal ?: options.last()
     JourneyGoalPicker(
-        title = stringResource(R.string.assessment_recommend_intermediate_title),
-        description = stringResource(R.string.assessment_recommend_intermediate_body, journeyGoalText(finalGoal, kind)),
+        title =
+            stringResource(
+                if (hold) R.string.assessment_recommend_intermediate_title else R.string.assessment_recommend_goal_title,
+            ),
+        description =
+            if (hold) stringResource(R.string.assessment_recommend_intermediate_body, journeyGoalText(finalGoal, kind)) else null,
+        notice = if (!hold && state.unreachableNotice) stringResource(R.string.assessment_recommend_goal_unreachable) else null,
         options = options.map { JourneyGoalOption(journeyGoalText(it, kind)) },
         selectedIndex = selected,
         onSelect = { index -> onSelect(options[index]) },
+        directInput = directInput(state, onDirectInputChange),
         modifier =
             Modifier
                 .padding(horizontal = LearnRunTheme.spacing.screenHorizontal)
                 .padding(top = LearnRunTheme.spacing.lg)
                 .testTag(LadderRecommendTestTags.INTERMEDIATE),
         optionModifier = { Modifier.testTag(LadderRecommendTestTags.intermediateOption(it)) },
+        inputModifier = Modifier.testTag(LadderRecommendTestTags.INTERMEDIATE_INPUT),
+    )
+}
+
+/** 004 범위가 있을 때 직접 입력 칸. 기록·시간은 분, 거리는 0.1km다. */
+@Composable
+private fun directInput(
+    state: LadderRecommendUiState.Ready,
+    onValueChange: (String) -> Unit,
+): JourneyGoalDirectInput? {
+    val range = state.goalInputRange ?: return null
+    val (low, high) = JourneyGoalInputParser.bounds(range) ?: return null
+    val minutes = range.unit == JourneyGoalUnit.MINUTE
+    return JourneyGoalDirectInput(
+        value = state.directInput,
+        onValueChange = onValueChange,
+        unit = if (minutes) JourneyGoalInputUnit.MINUTES else JourneyGoalInputUnit.KILOMETERS,
+        rangeText =
+            stringResource(
+                if (minutes) R.string.assessment_recommend_goal_range_minutes else R.string.assessment_recommend_goal_range_km,
+                low,
+                high,
+            ),
+        label = stringResource(R.string.assessment_recommend_goal_input_label),
+        errorText =
+            when (state.directInputError) {
+                JourneyGoalInputError.OUT_OF_RANGE -> stringResource(R.string.assessment_recommend_goal_error_range)
+                JourneyGoalInputError.NOT_A_NUMBER -> stringResource(R.string.assessment_recommend_goal_error_number)
+                null -> null
+            },
     )
 }
 

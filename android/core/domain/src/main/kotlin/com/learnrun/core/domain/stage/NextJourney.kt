@@ -64,7 +64,10 @@ data class NextGoalInput(
  * `PreviewNextJourney`·`StartNextJourney`가 부른다. 다음 목표 대기가 아니면 `Validation(NOT_AWAITING_NEXT_GOAL)`이다.
  */
 interface NextJourneyRepository {
-    /** 지금 여정의 기본 입력. 버티기를 끝냈으면 프로필 고정값의 늘리기·줄이기, 중간 목표 여정이면 최종 목표를 향한 다음 여정이다. */
+    /**
+     * 지금 여정의 기본 입력. 버티기를 끝냈으면 프로필 고정값·최종 목표의 늘리기·줄이기이고,
+     * 늘리기·줄이기를 끝냈으면 최종 목표를 이룬 것이라 지금 고정값만 채우고 최종 목표는 비운다(FR-039, 2026-11-09).
+     */
     suspend fun defaultNextGoal(): DomainResult<NextGoalInput>
 
     suspend fun previewNextJourney(input: NextGoalInput): DomainResult<JourneyPreview>
@@ -134,21 +137,12 @@ class NextJourneyRule(
                 )
             }
         }
-        // 지금 고정값·최종 목표. 중간 목표 여정도 최종 목표를 향한다.
+        // 늘리기·줄이기 여정을 끝까지 깼으면 최종 목표를 이미 이뤘다(목표 하나로 합치기, 2026-11-09).
+        // 고정값만 채우고 최종 목표 칸은 비워 새 목표를 받는다.
         return if (ladder.axis == Axis.DURATION) {
-            val fixed = requireNotNull(ladder.fixedDurationMs)
-            NextGoalInput(
-                Axis.DURATION,
-                Goal(Axis.DURATION, durationMs = fixed),
-                ladder.finalTargetDistanceMeters?.let { Goal(Axis.DURATION, durationMs = fixed, distanceMeters = it) },
-            )
+            NextGoalInput(Axis.DURATION, Goal(Axis.DURATION, durationMs = requireNotNull(ladder.fixedDurationMs)))
         } else {
-            val fixed = requireNotNull(ladder.targetDistanceMeters)
-            NextGoalInput(
-                Axis.DISTANCE,
-                Goal(Axis.DISTANCE, distanceMeters = fixed),
-                ladder.finalTargetRecordMs?.let { Goal(Axis.DISTANCE, distanceMeters = fixed, targetTimeMs = it) },
-            )
+            NextGoalInput(Axis.DISTANCE, Goal(Axis.DISTANCE, distanceMeters = requireNotNull(ladder.targetDistanceMeters)))
         }
     }
 
@@ -186,7 +180,14 @@ class NextJourneyRule(
         val owner = state.userId
         val solved = preview(ladder, basis, input)
         val chosen = journeyRules.selectJourneyGoal(solved, journeyGoal ?: solved.defaultIntermediate)
-        val target = input.target()
+        // 늘리기·줄이기는 정한 여정 목표가 곧 프로필 최종 목표다(목표 하나로 합치기, FR-039, 2026-11-09).
+        // 버티기 중간 목표는 고정값과 다른 값이라 여정에만 두고 프로필에는 입력한 고정값·최종 목표를 그대로 둔다.
+        val target =
+            if (chosen.kind == JourneyKind.HOLD) {
+                input.target()
+            } else {
+                NextGoalInput(input.axis, input.fixedGoal, chosen.finalTarget).target()
+            }
         val profileGoal = AppliedProfileGoal.forJourney(target)
         // 입력에 측정을 주었거나 깬 run이 없으면 측정 근거다(긴 휴식 뒤 다시 잰 경우).
         val measured = (input.measurementId != null || basis.clearedRun == null).let { if (it) basis.measurement else null }
