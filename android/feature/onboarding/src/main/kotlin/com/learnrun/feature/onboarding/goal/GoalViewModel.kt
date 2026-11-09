@@ -32,7 +32,8 @@ import javax.inject.Inject
 
 /**
  * 목표 화면 입력. 텍스트 칸 값을 그대로 들고 있다가 저장할 때만 001 Goal 단위로 바꾼다.
- * [distanceKm]는 달리는 거리·기록 줄이기의 목표 거리(km), [recordMinutes]·[recordSeconds]는 기록 줄이기의 목표 기록이다.
+ * [durationMinutes]는 시간 고정의 고정 시간, [targetDistanceKm]는 시간 고정의 선택 최종 목표 거리(km, 온보딩만 쓴다)다.
+ * [distanceKm]는 거리 고정의 고정 거리(설정에서는 기록 줄이기의 목표 거리도), [recordMinutes]·[recordSeconds]는 목표 기록이다.
  */
 data class GoalUiState(
     val loaded: Boolean = false,
@@ -40,6 +41,7 @@ data class GoalUiState(
     val recommendedAxis: Axis = Axis.DURATION,
     val durationMinutes: String = "",
     val distanceKm: String = "",
+    val targetDistanceKm: String = "",
     val recordMinutes: String = "",
     val recordSeconds: String = "",
     val violations: List<GoalViolation> = emptyList(),
@@ -48,9 +50,10 @@ data class GoalUiState(
 )
 
 /**
- * 온보딩 GOAL 단계(T041, research R3·R4·R8). 아직 이 단계를 저장하지 않았으면 경험별 추천 축을 미리 고르고,
- * 저장했으면 프로필 값을 보여 준다. 체중 줄이기는 목표로 고르지 않는다(2026-10-30). 예전에 체중 줄이기를 저장한
- * 사용자는 스테이지가 이미 목표 없는 이어 달리는 시간으로 진행하므로(003·004 `ProfileStageTarget`) 시간을 고른 것으로 보여 준다.
+ * 온보딩 GOAL 단계(T041·T181, research R3·R4·R8). 아직 이 단계를 저장하지 않았으면 경험별 추천 축을 미리 고르고,
+ * 저장했으면 프로필 값을 보여 준다. 목표 종류는 시간 고정·거리 고정 두 개다(2026-11-09, FR-004).
+ * 예전 체중 줄이기는 목표 값 없는 시간 고정으로, 예전 기록 줄이기는 거리 고정 + 목표 기록으로 보여 주고
+ * 다시 저장하면 그 축으로 바뀐다(FR-005). 측정 전이라 추천 기록은 보여 주지 않는다(FR-029).
  */
 @HiltViewModel
 class GoalViewModel
@@ -73,7 +76,7 @@ class GoalViewModel
                 val goalSaved = progress.lastSavedStep?.let { it >= OnboardingStep.GOAL } == true
                 _state.value =
                     if (goalSaved && profile.axis != null) {
-                        GoalUiState(loaded = true, recommendedAxis = recommended).withProfile(profile)
+                        GoalUiState(loaded = true, recommendedAxis = recommended).withFixedGoalProfile(profile)
                     } else {
                         GoalUiState(loaded = true, axis = recommended, recommendedAxis = recommended)
                     }
@@ -86,6 +89,8 @@ class GoalViewModel
 
         fun changeDistance(text: String) = edit { it.withDistance(text) }
 
+        fun changeTargetDistance(text: String) = edit { it.withTargetDistance(text) }
+
         fun choosePreset(meters: Double) = edit { it.copy(distanceKm = kmText(meters)) }
 
         fun changeRecordMinutes(text: String) = edit { it.withRecordMinutes(text) }
@@ -94,14 +99,14 @@ class GoalViewModel
 
         fun submit() {
             val current = _state.value
-            val axis = current.axis ?: return
+            val axis = current.axis?.fixedGoalAxis() ?: return
             if (!current.loaded || current.saving) return
-            val violations = current.goalViolations()
+            val violations = current.fixedGoalViolations()
             if (violations.isNotEmpty()) {
                 _state.update { it.copy(violations = violations) }
                 return
             }
-            val input = current.toGoalInput()
+            val input = current.toFixedGoalInput()
             _state.update { it.copy(saving = true, saveFailed = false) }
             viewModelScope.launch {
                 val patch = GoalProfileMapper.toPatch(axis, input)
@@ -118,8 +123,8 @@ class GoalViewModel
         }
 
         companion object {
-            /** 고를 수 있는 목표 축. 온보딩·설정이 같이 쓴다. 체중 줄이기는 고르지 않는다(2026-10-30). */
-            val RUNNING_AXES = listOf(Axis.DURATION, Axis.DISTANCE, Axis.RECORD)
+            /** 온보딩에서 고를 수 있는 목표 축. 시간 고정·거리 고정 두 개다(2026-11-09, FR-004). */
+            val FIXED_GOAL_AXES = listOf(Axis.DURATION, Axis.DISTANCE)
         }
     }
 
@@ -130,11 +135,28 @@ private const val MINUTES_DIGITS = 3
 private const val SECONDS_DIGITS = 2
 private const val DISTANCE_CHARS = 7
 
+// 시간 고정 목표 거리는 0.1km 단위라 소수 한 자리까지만 받는다(FR-029). 정수부는 세 자리면 충분하다.
+private const val TARGET_DISTANCE_INT_DIGITS = 3
+private const val TARGET_DISTANCE_FRACTION_DIGITS = 1
+
 internal fun GoalUiState.withAxis(axis: Axis): GoalUiState = copy(axis = axis)
 
 internal fun GoalUiState.withDuration(text: String): GoalUiState = copy(durationMinutes = text.filter(Char::isDigit).take(MINUTES_DIGITS))
 
 internal fun GoalUiState.withDistance(text: String): GoalUiState = copy(distanceKm = decimalText(text).take(DISTANCE_CHARS))
+
+internal fun GoalUiState.withTargetDistance(text: String): GoalUiState {
+    val decimal = decimalText(text)
+    val dot = decimal.indexOf('.')
+    val kept =
+        if (dot < 0) {
+            decimal.take(TARGET_DISTANCE_INT_DIGITS)
+        } else {
+            decimal.substring(0, dot).take(TARGET_DISTANCE_INT_DIGITS) + "." +
+                decimal.substring(dot + 1).take(TARGET_DISTANCE_FRACTION_DIGITS)
+        }
+    return copy(targetDistanceKm = kept)
+}
 
 internal fun GoalUiState.withRecordMinutes(text: String): GoalUiState =
     copy(recordMinutes = text.filter(Char::isDigit).take(MINUTES_DIGITS))
@@ -204,6 +226,121 @@ internal fun GoalUiState.toGoalInput(): GoalInput {
         Axis.WEIGHT, null -> GoalInput()
     }
 }
+
+/**
+ * 온보딩 목표 단계 검사(T181). 숫자로 못 바꾸는 칸, 최종 목표만 넣고 고정값을 비운 경우(FR-005), 범위 규칙 순서로 본다.
+ * 설정은 아직 [goalViolations]를 쓴다(T182).
+ */
+internal fun GoalUiState.fixedGoalViolations(): List<GoalViolation> {
+    val axis = axis?.fixedGoalAxis() ?: return emptyList()
+    val input = toFixedGoalInput()
+    return fixedGoalInputViolations(axis).ifEmpty {
+        listOfNotNull(GoalInputValidator.fixedValueViolation(axis, input)).ifEmpty {
+            GoalInputValidator.validate(axis, input, null)
+        }
+    }
+}
+
+private fun GoalUiState.fixedGoalInputViolations(axis: Axis): List<GoalViolation> {
+    fun unreadable(text: String) = text.isNotBlank() && text.toBigDecimalOrNull() == null
+    val recordTimeInvalid = unreadable(recordMinutes) || unreadable(recordSeconds) || (recordSeconds.toIntOrNull() ?: 0) > MAX_SECONDS
+    return when (axis) {
+        Axis.DURATION -> {
+            listOfNotNull(
+                GoalViolation(GoalValidationCode.DURATION_OUT_OF_RANGE, "goal.durationMs").takeIf { unreadable(durationMinutes) },
+                GoalViolation(GoalValidationCode.TARGET_TIME_OUT_OF_RANGE, "goal.distanceMeters").takeIf { unreadable(targetDistanceKm) },
+            )
+        }
+
+        Axis.DISTANCE -> {
+            listOfNotNull(
+                GoalViolation(GoalValidationCode.DISTANCE_OUT_OF_RANGE, "goal.distanceMeters").takeIf { unreadable(distanceKm) },
+                GoalViolation(GoalValidationCode.TARGET_TIME_OUT_OF_RANGE, "goal.targetTimeMs").takeIf { recordTimeInvalid },
+            )
+        }
+
+        Axis.RECORD, Axis.WEIGHT -> {
+            emptyList()
+        }
+    }
+}
+
+/** 온보딩 화면 입력을 001 Goal 단위로 바꾼다. 시간 고정은 고정 시간 + 목표 거리, 거리 고정은 고정 거리 + 목표 기록이다. */
+internal fun GoalUiState.toFixedGoalInput(): GoalInput =
+    when (axis?.fixedGoalAxis()) {
+        Axis.DURATION -> {
+            GoalInput(
+                durationMs = durationMinutes.toLongOrNull()?.times(60_000),
+                distanceMeters = targetDistanceKm.toMetersOrNull(),
+            )
+        }
+
+        Axis.DISTANCE -> {
+            GoalInput(distanceMeters = distanceKm.toMetersOrNull(), targetTimeMs = recordTimeMs())
+        }
+
+        else -> {
+            GoalInput()
+        }
+    }
+
+/** 시간 고정 목표 거리 위반이 0 이하 거리 때문인지 본다. 아니면 세계 기록보다 먼 쪽 위반이다(FR-029). */
+internal fun GoalUiState.targetDistanceTooShort(): Boolean = targetDistanceKm.toBigDecimalOrNull()?.let { it.signum() <= 0 } ?: false
+
+/** 온보딩 거리 고정 목표 기록이 1km당 상한보다 느린지 본다([targetTimeTooSlow]와 같은 기준). */
+internal fun GoalUiState.fixedGoalTargetTimeTooSlow(): Boolean {
+    if (axis?.fixedGoalAxis() != Axis.DISTANCE) return false
+    val input = toFixedGoalInput()
+    val distance = input.distanceMeters?.takeIf { it > 0 } ?: return false
+    val targetTimeMs = input.targetTimeMs ?: return false
+    return targetTimeMs / 1_000.0 / (distance / 1_000.0) > OnboardingRules.TARGET_TIME_MAX_SEC_PER_KM
+}
+
+/** 온보딩에서 저장할 축. 예전 기록 줄이기는 거리 고정으로 저장한다(FR-005, 2026-11-09). */
+internal fun Axis.fixedGoalAxis(): Axis = if (this == Axis.RECORD) Axis.DISTANCE else this
+
+/**
+ * 저장한 프로필을 온보딩 화면 칸으로(T181). 예전 체중 줄이기는 목표 값 없는 시간 고정, 예전 기록 줄이기는 거리 고정 +
+ * 목표 기록으로 보여 준다(FR-005). 시간 고정의 goal.distanceMeters는 최종 목표 거리 칸에 넣는다.
+ */
+internal fun GoalUiState.withFixedGoalProfile(profile: UserProfile): GoalUiState {
+    val goal = profile.goal
+    return when (profile.axis) {
+        Axis.WEIGHT, null -> {
+            copy(axis = Axis.DURATION)
+        }
+
+        Axis.DURATION -> {
+            copy(
+                axis = Axis.DURATION,
+                durationMinutes = goal?.durationMs?.div(60_000)?.toString().orEmpty(),
+                targetDistanceKm = goal?.distanceMeters?.let(::kmText).orEmpty(),
+            )
+        }
+
+        Axis.DISTANCE, Axis.RECORD -> {
+            val distance = goal?.distanceMeters ?: profile.targetDistanceMeters
+            copy(axis = Axis.DISTANCE, distanceKm = distance?.let(::kmText).orEmpty()).withRecordMs(goal?.targetTimeMs)
+        }
+    }
+}
+
+private fun GoalUiState.withRecordMs(ms: Long?): GoalUiState {
+    val seconds = ms?.div(1_000)
+    return copy(
+        recordMinutes = seconds?.div(60)?.toString().orEmpty(),
+        recordSeconds = seconds?.rem(60)?.toString()?.padStart(2, '0').orEmpty(),
+    )
+}
+
+private fun GoalUiState.recordTimeMs(): Long? =
+    if (recordMinutes.isBlank() && recordSeconds.isBlank()) {
+        null
+    } else {
+        ((recordMinutes.toLongOrNull() ?: 0) * 60 + (recordSeconds.toLongOrNull() ?: 0)) * 1_000
+    }
+
+private fun String.toMetersOrNull(): Double? = toBigDecimalOrNull()?.movePointRight(3)?.toDouble()
 
 /** 저장한 프로필을 화면 칸으로. 예전 체중 줄이기 목표는 목표 값 없는 시간으로 보여 준다. */
 internal fun GoalUiState.withProfile(profile: UserProfile): GoalUiState {

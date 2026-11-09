@@ -25,12 +25,14 @@ object GoalProfileMapper {
         input: GoalInput,
     ): Goal? =
         when (axis) {
+            // 고정 시간 + 선택 최종 목표 거리(FR-029). 고정값이 없으면 최종 목표도 남기지 않는다(FR-005).
             Axis.DURATION -> {
-                input.durationMs?.let { Goal(axis, durationMs = it) }
+                input.durationMs?.let { Goal(axis, durationMs = it, distanceMeters = input.distanceMeters) }
             }
 
+            // 고정 거리 + 선택 최종 목표 기록(FR-008). 고정값이 없으면 최종 목표도 남기지 않는다(FR-005).
             Axis.DISTANCE -> {
-                input.distanceMeters?.let { Goal(axis, distanceMeters = it) }
+                input.distanceMeters?.let { Goal(axis, distanceMeters = it, targetTimeMs = input.targetTimeMs) }
             }
 
             // 목표 기록을 비워도 목표 거리만 담은 goal을 둔다(001 계약 1.1.0).

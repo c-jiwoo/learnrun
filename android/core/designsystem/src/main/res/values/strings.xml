@@ -53,6 +53,9 @@
     <string name="chart_cursor_no_value">값 없음</string>
     <!-- 상단 바(LearnRunTopBar) 뒤로 버튼 -->
     <string name="top_bar_back">뒤로</string>
+    <!-- 여정 목표 직접 입력 칸 단위(JourneyGoalPicker) -->
+    <string name="journey_goal_unit_minutes">분</string>
+    <string name="journey_goal_unit_kilometers">km</string>
     <string name="heart_rate_sparse">심박이 드문드문 들어왔어요</string>
     <string name="chart_interruption_summary">%1$s–%2$s · %3$s · %4$d초</string>
     <string name="chart_interruption_paused">일시정지</string>
