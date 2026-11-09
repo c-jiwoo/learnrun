@@ -40,6 +40,10 @@ class AssessmentResultViewModel(
     private val mutableProposal = MutableStateFlow<Id?>(null)
     val proposal: StateFlow<Id?> = mutableProposal.asStateFlow()
 
+    // 재측정을 제안 없이 저장했다. 수준 안내 화면(T127) 전까지는 스테이지 홈으로 돌아간다.
+    private val mutableFinished = MutableStateFlow(false)
+    val finished: StateFlow<Boolean> = mutableFinished.asStateFlow()
+
     init {
         viewModelScope.launch { load() }
     }
@@ -62,7 +66,8 @@ class AssessmentResultViewModel(
             when (val saved = repository.saveValid(runId, exertion)) {
                 is DomainResult.Success -> {
                     mutableState.value = current.copy(saving = false)
-                    mutableProposal.value = saved.value.id
+                    val proposal = saved.value
+                    if (proposal != null) mutableProposal.value = proposal.id else mutableFinished.value = true
                 }
 
                 is DomainResult.Failure -> {

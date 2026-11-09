@@ -62,17 +62,23 @@ private val MEASURED_GLOW = SceneGlow(centerX = 0.85f, centerY = 0.73f, radius =
 // 버틴 시간 칸은 다른 두 칸보다 넓다(원본 grid 1.2fr 1fr 1fr).
 private const val SUSTAINED_WEIGHT = 1.2f
 
-/** 결과 화면 route. 체감 강도까지 저장하면 [onProposal]로 제안 화면에 보낸다. 무효면 [onRetry]로 다시 잰다. */
+/**
+ * 결과 화면 route. 체감 강도까지 저장하면 [onProposal]로 첫 여정 화면에 보낸다. 제안 없이 저장한 재측정이면 [onFinished]로 돌아간다.
+ * 무효면 [onRetry]로 다시 잰다.
+ */
 @Composable
 fun AssessmentResultRoute(
     viewModel: AssessmentResultViewModel,
     onProposal: (Id) -> Unit,
     onRetry: () -> Unit,
     routeMap: (@Composable (Modifier) -> Unit)? = null,
+    onFinished: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val proposal by viewModel.proposal.collectAsStateWithLifecycle()
+    val finished by viewModel.finished.collectAsStateWithLifecycle()
     LaunchedEffect(proposal) { proposal?.let(onProposal) }
+    LaunchedEffect(finished) { if (finished) onFinished() }
     AssessmentResultScreen(
         state = state,
         onExertionSelected = viewModel::onExertionSelected,

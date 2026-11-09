@@ -76,26 +76,20 @@
     <string name="assessment_recommend_pace">목표 페이스 %1$s ~ %2$s</string>
     <string name="assessment_recommend_pace_label">편한 페이스 범위</string>
     <string name="assessment_recommend_pace_range">%1$s ~ %2$s</string>
-    <string name="assessment_recommend_default">이 스테이지로 시작</string>
-    <string name="assessment_recommend_easier">조금 쉽게 시작</string>
+    <string name="assessment_recommend_default">시작</string>
     <string name="assessment_recommend_unavailable">이 제안은 더 이상 고를 수 없어요.</string>
     <string name="assessment_recommend_failed">지금은 고르지 못했어요. 잠시 뒤 다시 눌러 주세요.</string>
     <!-- 재측정 제안(US3 AS4~AS7, FR-019) -->
     <string name="assessment_recommend_reassess_title">새 스테이지 구성 제안</string>
     <string name="assessment_recommend_apply">적용할 목표: %1$s</string>
     <string name="assessment_recommend_apply_when">선택 후 다음 러닝부터 적용해요</string>
-    <string name="assessment_recommend_reassess_default">새로 짜기 · 기본으로 시작</string>
-    <string name="assessment_recommend_reassess_easier">새로 짜기 · 조금 쉽게 · %1$s</string>
-    <string name="assessment_recommend_keep">지금 스테이지 유지</string>
+    <string name="assessment_recommend_reassess_default">새 여정 시작</string>
     <string name="assessment_axis_duration">이어 달리는 시간</string>
     <string name="assessment_axis_distance">달리는 거리</string>
     <string name="assessment_axis_record">기록 줄이기</string>
     <string name="assessment_axis_weight">체중 줄이기</string>
 
     <!-- 예약 취소 뒤 재선택 안내(US3 AS8, FR-020) -->
-    <string name="assessment_reselect_message">목표가 바뀌어 예약한 새 스테이지 구성을 취소했어요. 바뀐 목표로 다시 골라요</string>
-    <string name="assessment_reselect_action">다시 고르기</string>
-    <string name="assessment_reselect_failed">지금은 새 제안을 만들지 못했어요. 잠시 뒤 다시 눌러 주세요.</string>
 
     <!-- 측정 결과·추천 Figma 화면(214~217). 테스트용 흐름이라 spec 문구와 다를 수 있다 -->
     <string name="assessment_result_first_done">첫 측정 완료</string>
@@ -121,16 +115,6 @@
     <string name="assessment_goal_distance_line">%1$s 달리기</string>
     <string name="assessment_recommend_pace_middle">가운데 %1$s</string>
     <!-- 조금 쉽게 시작 확인(216). 조사는 목표 값 끝소리에 맞춘 으로/로 -->
-    <string name="assessment_easier_eyebrow">조금 쉽게 시작</string>
-    <string name="assessment_easier_title">스테이지 %1$d을 %2$s%3$s\n시작해요</string>
-    <string name="assessment_easier_fog">안개 너머는 달리며 열려요</string>
-    <string name="assessment_easier_reduced">%1$s 줄였어요</string>
-    <string name="assessment_easier_instead">기본 %1$s 대신 %2$s</string>
-    <string name="assessment_easier_reason">%1$s에서 %2$s 줄여 시작해요. 편한 페이스 범위는 그대로고, 편하게 끝나면 다음 기록 도전에서 다시 늘려요.</string>
-    <string name="assessment_easier_confirm">%1$s%2$s 시작</string>
-    <string name="assessment_easier_revert">기본 %1$s%2$s 되돌리기</string>
-    <string name="assessment_particle_euro">으로</string>
-    <string name="assessment_particle_ro">로</string>
     <!-- 무효 측정 설명과 다시 잴 때 팁(217) -->
     <string name="assessment_invalid_jumps">위치가 튄 곳 %1$d번</string>
     <string name="assessment_invalid_map_jumps">지도 위 측정 기록. 강변 물가 길을 따라 달렸는데 위치가 %1$d번 강 건너와 주택가로 튀어 있어요</string>

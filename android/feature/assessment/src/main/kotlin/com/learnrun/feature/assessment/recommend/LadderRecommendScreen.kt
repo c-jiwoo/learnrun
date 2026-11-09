@@ -1,7 +1,5 @@
 package com.learnrun.feature.assessment.recommend
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,9 +16,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,9 +28,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
-import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
 import com.learnrun.core.designsystem.component.LearnRunTag
-import com.learnrun.core.designsystem.component.LearnRunTextLink
 import com.learnrun.core.designsystem.component.diorama.CityIslandScene
 import com.learnrun.core.designsystem.component.diorama.CityIslandSceneKind
 import com.learnrun.core.designsystem.component.diorama.ZoneEmblem
@@ -46,7 +39,6 @@ import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.designsystem.theme.LearnRunZones
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
-import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.feature.assessment.AssessmentDioramaFrame
 import com.learnrun.feature.assessment.AssessmentFormat
 import com.learnrun.feature.assessment.AssessmentNote
@@ -61,11 +53,7 @@ import com.learnrun.feature.assessment.goalText
 import com.learnrun.feature.assessment.sceneGlow
 
 object LadderRecommendTestTags {
-    const val DEFAULT = "assessment_recommend_default"
-    const val EASIER = "assessment_recommend_easier"
-    const val KEEP = "assessment_recommend_keep"
-    const val EASIER_CONFIRM = "assessment_recommend_easier_confirm"
-    const val EASIER_REVERT = "assessment_recommend_easier_revert"
+    const val START = "assessment_recommend_start"
 }
 
 /** 제안 화면 route. 고르면 [onDone]으로 스테이지 홈에 돌아간다. [onBack]이 있으면 왼쪽 위 뒤로 키를 보인다. */
@@ -78,13 +66,13 @@ fun LadderRecommendRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val done by viewModel.done.collectAsStateWithLifecycle()
     LaunchedEffect(done) { if (done) onDone() }
-    LadderRecommendScreen(state = state, onChoose = viewModel::onChoose, onBack = onBack)
+    LadderRecommendScreen(state = state, onStart = viewModel::onStart, onBack = onBack)
 }
 
 @Composable
 fun LadderRecommendScreen(
     state: LadderRecommendUiState,
-    onChoose: (LadderChoice) -> Unit,
+    onStart: () -> Unit,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
 ) {
@@ -110,41 +98,7 @@ fun LadderRecommendScreen(
         }
 
         is LadderRecommendUiState.Ready -> {
-            Ready(state, onChoose, onBack, modifier)
-        }
-    }
-}
-
-/**
- * 첫 측정 제안은 "조금 쉽게 시작"을 누르면 바로 정하지 않고 쉬운 목표를 한 번 더 보여 준다(Figma 216, 테스트용 흐름).
- * 재측정 제안은 기존처럼 세 선택지(기본·조금 쉽게·유지)를 바로 고른다.
- */
-@Composable
-private fun Ready(
-    state: LadderRecommendUiState.Ready,
-    onChoose: (LadderChoice) -> Unit,
-    onBack: (() -> Unit)?,
-    modifier: Modifier,
-) {
-    var easierAsked by rememberSaveable { mutableStateOf(false) }
-    val confirming = easierAsked && !state.reassessment
-    BackHandler(enabled = confirming) { easierAsked = false }
-    Crossfade(targetState = confirming, animationSpec = LearnRunTheme.motion.medium.tween(), label = "easierConfirm") { easier ->
-        if (easier) {
-            EasierConfirm(
-                state = state,
-                onConfirm = { onChoose(LadderChoice.EASIER) },
-                onRevert = { easierAsked = false },
-                modifier = modifier,
-            )
-        } else {
-            Proposal(
-                state = state,
-                onChoose = onChoose,
-                onEasier = { if (state.reassessment) onChoose(LadderChoice.EASIER) else easierAsked = true },
-                onBack = onBack,
-                modifier = modifier,
-            )
+            Proposal(state, onStart, onBack, modifier)
         }
     }
 }
@@ -152,8 +106,7 @@ private fun Ready(
 @Composable
 private fun Proposal(
     state: LadderRecommendUiState.Ready,
-    onChoose: (LadderChoice) -> Unit,
-    onEasier: () -> Unit,
+    onStart: () -> Unit,
     onBack: (() -> Unit)?,
     modifier: Modifier,
 ) {
@@ -164,37 +117,16 @@ private fun Proposal(
         background = firstZoneSky(),
         modifier = modifier,
         bottom = {
+            // "시작" 하나로 여정을 정한다. "조금 쉽게"·"지금 스테이지 유지"는 2026-11-06에 없앴다(FR-015).
             LearnRunKeycapButton(
                 text =
                     stringResource(
                         if (state.reassessment) R.string.assessment_recommend_reassess_default else R.string.assessment_recommend_default,
                     ),
-                onClick = { onChoose(LadderChoice.DEFAULT) },
+                onClick = onStart,
                 enabled = !state.choosing,
-                modifier = Modifier.testTag(LadderRecommendTestTags.DEFAULT),
+                modifier = Modifier.testTag(LadderRecommendTestTags.START),
             )
-            LearnRunKeycapButton(
-                text =
-                    if (state.reassessment) {
-                        stringResource(R.string.assessment_recommend_reassess_easier, goalText(state.easierGoal))
-                    } else {
-                        stringResource(R.string.assessment_recommend_easier)
-                    },
-                onClick = onEasier,
-                style = LearnRunKeycapStyle.SECONDARY,
-                enabled = !state.choosing,
-                modifier = Modifier.testTag(LadderRecommendTestTags.EASIER),
-            )
-            // "지금 스테이지 유지"는 재측정에서만 고른다. 사다리는 그대로 두고 측정 기록만 남긴다(FR-019).
-            if (state.reassessment) {
-                LearnRunTextLink(
-                    text = stringResource(R.string.assessment_recommend_keep),
-                    onClick = { onChoose(LadderChoice.KEEP) },
-                    enabled = !state.choosing,
-                    color = colors.textSecondary,
-                    modifier = Modifier.fillMaxWidth().testTag(LadderRecommendTestTags.KEEP),
-                )
-            }
         },
     ) {
         SceneHeader(
@@ -236,54 +168,6 @@ private fun Proposal(
                 )
             }
         }
-        FailedNote(state)
-    }
-}
-
-/** "조금 쉽게 시작" 확인(Figma 216). 쉬운 목표로 정하거나 기본 목표로 되돌린다. */
-@Composable
-private fun EasierConfirm(
-    state: LadderRecommendUiState.Ready,
-    onConfirm: () -> Unit,
-    onRevert: () -> Unit,
-    modifier: Modifier,
-) {
-    val defaultValue = goalText(state.firstGoal)
-    val easierValue = goalText(state.easierGoal)
-    val reduced = goalDelta(state.firstGoal, state.easierGoal)
-    AssessmentDioramaFrame(
-        background = firstZoneSky(),
-        modifier = modifier,
-        bottom = {
-            LearnRunKeycapButton(
-                text = stringResource(R.string.assessment_easier_confirm, easierValue, particle(easierValue)),
-                onClick = onConfirm,
-                enabled = !state.choosing,
-                modifier = Modifier.testTag(LadderRecommendTestTags.EASIER_CONFIRM),
-            )
-            LearnRunKeycapButton(
-                text = stringResource(R.string.assessment_easier_revert, defaultValue, particle(defaultValue)),
-                onClick = onRevert,
-                style = LearnRunKeycapStyle.SECONDARY,
-                enabled = !state.choosing,
-                modifier = Modifier.testTag(LadderRecommendTestTags.EASIER_REVERT),
-            )
-        },
-    ) {
-        SceneHeader(
-            onBack = onRevert,
-            nodeLabel = stringResource(R.string.assessment_easier_reduced, reduced),
-            eyebrow = stringResource(R.string.assessment_easier_eyebrow),
-            title = stringResource(R.string.assessment_easier_title, FIRST_STAGE, easierValue, particle(easierValue)),
-            leadingTag = stringResource(R.string.assessment_easier_fog),
-        )
-        val instead = stringResource(R.string.assessment_easier_instead, defaultValue, easierValue)
-        StageCard(
-            eyebrow = AnnotatedText(instead, struck = defaultValue),
-            goal = state.easierGoal,
-            state = state,
-            reason = stringResource(R.string.assessment_easier_reason, defaultValue, reduced),
-        )
         FailedNote(state)
     }
 }
@@ -449,33 +333,6 @@ private fun FailedNote(state: LadderRecommendUiState.Ready) {
         )
     }
 }
-
-/** 기본 목표에서 쉬운 목표까지 줄어든 양(2분, 100m). */
-@Composable
-private fun goalDelta(
-    first: Goal,
-    easier: Goal,
-): String =
-    if (first.axis == Axis.DURATION) {
-        durationText(((first.durationMs ?: 0) - (easier.durationMs ?: 0)).coerceAtLeast(0))
-    } else {
-        AssessmentFormat.goalDistance(((first.distanceMeters ?: 0.0) - (easier.distanceMeters ?: 0.0)).coerceAtLeast(0.0))
-    }
-
-/** [word] 끝소리에 맞춘 조사 으로/로. 받침이 없거나 ㄹ 받침, 영문 단위(km·m)는 "로"다. */
-@Composable
-private fun particle(word: String): String {
-    val last = word.lastOrNull()
-    val finalConsonant = if (last != null && last in HANGUL_FIRST..HANGUL_LAST) (last - HANGUL_FIRST) % JONG_COUNT else 0
-    val euro = finalConsonant != 0 && finalConsonant != RIEUL
-    return stringResource(if (euro) R.string.assessment_particle_euro else R.string.assessment_particle_ro)
-}
-
-// 한글 음절 블록: 받침 28개(0은 받침 없음, 8은 ㄹ)
-private const val HANGUL_FIRST = '가'
-private const val HANGUL_LAST = '힣'
-private const val JONG_COUNT = 28
-private const val RIEUL = 8
 
 @Composable
 private fun applyText(state: LadderRecommendUiState.Ready): String {

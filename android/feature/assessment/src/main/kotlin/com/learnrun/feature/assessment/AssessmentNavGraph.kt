@@ -82,6 +82,7 @@ fun NavGraphBuilder.assessmentGraph(
                 onProposal = navigation.toProposal,
                 onRetry = navigation.toMeasurementStart,
                 routeMap = navigation.runRouteMap?.let { map -> { modifier -> map(runId, modifier) } },
+                onFinished = navigation.onFinished,
             )
         }
     }
