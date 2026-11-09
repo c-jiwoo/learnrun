@@ -56,11 +56,14 @@ class GoldenSyncAcceptanceTest extends EmbeddedPostgresIntegrationTest {
     Map<UUID, LadderReservation> reservations = new LinkedHashMap<>();
     StageState stage = null;
     long revision = 0;
+    // golden에는 첫 여정 하나만 있어 사다리 배치는 첫 stage 변경 전에 한 번만 보낸다.
+    boolean laddersSent = false;
     for (JsonNode mutation : golden.get("mutations")) {
       // 기기는 보낼 때 baseRevision을 붙인다. 순서대로 보내므로 앞 응답의 revision을 쓴다.
       ObjectNode body = mutation.deepCopy();
       body.put("baseRevision", revision);
-      if (body.hasNonNull("stage")) {
+      if (body.hasNonNull("stage") && !laddersSent) {
+        laddersSent = true;
         // 1.6.0: 첫 StageState는 먼저 올린 여정 사다리를 참조한다. Android가 stage-ladders:sync로 보낸 본문을 그대로 먼저 재생한다.
         for (JsonNode batch : golden.get("ladderBatches")) {
           MvcResult ladders = postLadders(account, batch.toString());

@@ -76,7 +76,9 @@ class AssessmentMetricsQueryTest extends EmbeddedPostgresIntegrationTest {
   }
 
   @Test
-  @DisplayName("SC-003: 유효 측정 뒤 1분 안에 제안에 답한 비율")
+  // SC-003 지표는 "첫 여정 시작"(APPLIED)이지만 집계 SQL은 상태와 관계없이 selected_at만 본다. 이 테스트는 SQL만 확인하므로
+  // 서버에서 첫 여정 생성까지 재현하지 않고, 재측정 제안에 답한 시각(CANCELLED)으로 selected_at을 남긴다.
+  @DisplayName("SC-003 집계 SQL: 유효 측정 뒤 1분 안에 selected_at이 남은 비율")
   void selectionWithinOneMinuteRate() {
     TestAccount fast = createAccount();
     TestAccount slow = createAccount();
