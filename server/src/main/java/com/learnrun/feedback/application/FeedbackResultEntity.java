@@ -54,6 +54,22 @@ public class FeedbackResultEntity {
   @Column(name = "sections")
   private ReportSections sections;
 
+  /** 결과 화면 추천에 붙는 AI 이유(018 US7). GENERATED 결과이고 이유 검사를 통과했을 때만 있다. */
+  @Nullable
+  @Column(name = "recommendation_reason")
+  private String recommendationReason;
+
+  /** GENERATED | REJECTED | HIDDEN. report-v2로 만든 기록 도전·기록 유지 추천 결과에서만 값이 있다. */
+  @Nullable
+  @Column(name = "recommendation_reason_status")
+  private String recommendationReasonStatus;
+
+  /** 이유를 만들 때 본 추천. */
+  @Nullable
+  @JdbcTypeCode(SqlTypes.JSON)
+  @Column(name = "recommendation_basis")
+  private RecommendationReasonResult.Basis recommendationBasis;
+
   /** 보조 지표. 서버 생성 지연이 15초 이내였는지. 결과 화면 표시는 앱이 결과 화면 진입 시각으로 판단한다(research R7). */
   @Column(name = "display_on_result", nullable = false)
   private boolean displayOnResult;

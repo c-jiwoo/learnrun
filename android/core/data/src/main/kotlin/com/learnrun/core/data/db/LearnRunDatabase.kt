@@ -131,9 +131,11 @@ import com.learnrun.core.data.weeklyreport.WeeklyReportEntity
  *   weekly_report_notification_receive(기본 1) 열, 주간 리포트 weekly_reports 표 추가(AutoMigration).
  * - 22: 007 인터벌 러닝 제거. 인터벌 표·runs.intervals_present 열을 지우고 저장된 인터벌을 기록 유지로 바꾼다(AutoMigration + [IntervalRemovalMigrationSpec]).
  * - 23: 자동 일시정지 제거. user_profiles.auto_pause·runs.auto_pause·run_sessions.auto_pause_enabled 열을 지우고 저장된 AUTO 일시정지를 MANUAL로 바꾼다(AutoMigration + [AutoPauseRemovalMigrationSpec]).
+ * - 25: 018 US7 feedback_results에 recommendation_reason·recommendation_basis_kind·recommendation_basis_reasons 열 추가
+ *   (nullable 열만 늘어 AutoMigration).
  */
 @Database(
-    version = 24,
+    version = 25,
     exportSchema = true,
     views = [CompletedRecordView::class],
     autoMigrations = [
@@ -152,6 +154,7 @@ import com.learnrun.core.data.weeklyreport.WeeklyReportEntity
         AutoMigration(from = 20, to = 21),
         AutoMigration(from = 21, to = 22, spec = IntervalRemovalMigrationSpec::class),
         AutoMigration(from = 22, to = 23, spec = AutoPauseRemovalMigrationSpec::class),
+        AutoMigration(from = 24, to = 25),
     ],
     entities = [
         UserEntity::class,

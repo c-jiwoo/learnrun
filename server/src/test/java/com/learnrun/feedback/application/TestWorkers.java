@@ -5,6 +5,7 @@ import com.learnrun.feedback.FeedbackProperties;
 import com.learnrun.feedback.input.FeedbackInputAssembler;
 import com.learnrun.feedback.port.FeedbackProvider;
 import com.learnrun.feedback.prompt.PromptTemplateRegistry;
+import com.learnrun.feedback.validation.RecommendationReasonValidator;
 import com.learnrun.feedback.validation.ReportOutputValidator;
 import com.learnrun.run.RunEntityRepository;
 import java.time.Clock;
@@ -44,6 +45,7 @@ public final class TestWorkers {
         prompts,
         provider,
         context.getBean(ReportOutputValidator.class),
+        context.getBean(RecommendationReasonValidator.class),
         context.getBean(ObjectMapper.class),
         clock);
   }

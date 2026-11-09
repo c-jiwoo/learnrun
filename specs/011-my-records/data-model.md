@@ -155,7 +155,7 @@
 
 계열 구성 규칙:
 
-- 시간 고정(`DURATION`): `ASSESSMENT_SUSTAINED`는 configuration(`WALK_RUN`/`COMFORTABLE`)별로 따로(2026-11-09부터 003 처음 달려요 10분 측정도 `COMFORTABLE`이라 같은 계열에 들어가고, `WALK_RUN` 계열은 이전 측정만 남는다), `CHALLENGE_MOVING`은 별도 영역. (1.6.0) 늘리기 여정 기록 도전은 fixedDuration별 `FIXED_TIME_DISTANCE` 계열을 더하고 값은 001 `FixedTimeDistanceMeasurement.distanceMeters`를 그대로 쓴다. 행이 없으면 report 유무에 따라 `CALCULATING`·`INCOMPLETE`다.
+- 시간 고정(`DURATION`): `ASSESSMENT_SUSTAINED`는 configuration(`WALK_RUN`/`COMFORTABLE`)별로 따로(2026-11-09부터 003 처음 달려요 측정도 `COMFORTABLE`이라 같은 계열에 들어가고, `WALK_RUN` 계열은 이전 측정만 남는다), `CHALLENGE_MOVING`은 별도 영역. (1.6.0) 늘리기 여정 기록 도전은 fixedDuration별 `FIXED_TIME_DISTANCE` 계열을 더하고 값은 001 `FixedTimeDistanceMeasurement.distanceMeters`를 그대로 쓴다. 행이 없으면 report 유무에 따라 `CALCULATING`·`INCOMPLETE`다.
 - 거리 고정(`ruleVersion`이 새 스테이지 규칙 버전(`stage-2.0.0`) 이상인 `DISTANCE` run·측정과 1.6.0 전 `RECORD` run): targetDistance별 `RECORD_ACTUAL` 계열과 `RECORD_ESTIMATE` 점.
 - 이전 달리는 거리 축(`ruleVersion`이 새 스테이지 규칙 버전보다 낮거나 없는 `DISTANCE` run·측정): 측정·도전 모두 `DISTANCE` 한 계열로 이전 축 추이에 남긴다. 날짜나 `journeyId` 유무로 가르지 않는다(2026-11-06 사용자 결정). 체중 기록은 별도 추이로 다룬다.
 - 무효 측정·기록 유지는 점을 만들지 않는다. 축·고정값·목표 거리가 바뀌면 key가 달라져 이전 계열이 따로 남는다.

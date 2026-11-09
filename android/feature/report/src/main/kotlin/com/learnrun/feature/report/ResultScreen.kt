@@ -88,6 +88,7 @@ enum class ResultBlock {
 
 object ResultTestTags {
     const val SCREEN = "report_result_screen"
+    const val RECOMMENDATION_AI_REASON = "report_recommendation_ai_reason"
     const val VERDICT = "report_verdict"
     const val SHORT_KEEP = "report_short_keep"
     const val SHORT_DISCARD = "report_short_discard"
@@ -790,6 +791,15 @@ private fun RecommendationBlock(
         tone = CoachTone.BLUE,
     ) {
         SectionBody(line.levelGuidance?.let(ReportPhrases::levelText) ?: ReportPhrases.text(line.phraseKey))
+        line.aiReason?.let { reason ->
+            // 018 US7: 로딩 표시·고정 높이 없이 도착하면 추천 문구 아래에 붙인다(research R21).
+            Text(
+                text = reason,
+                style = LearnRunTheme.typography.bodySmall,
+                color = LearnRunTheme.colors.textSecondary,
+                modifier = Modifier.padding(top = LearnRunTheme.spacing.xxs).testTag(ResultTestTags.RECOMMENDATION_AI_REASON),
+            )
+        }
         if (!line.acknowledged && line.levelGuidance == null) {
             LearnRunKeycapButton(
                 text = stringResource(R.string.report_recommendation_acknowledge),

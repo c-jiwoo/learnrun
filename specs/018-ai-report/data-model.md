@@ -142,3 +142,20 @@ PENDING → NO_CONSENT | PAUSED (생성 시점 판정)
 | updated_at | INTEGER | |
 
 Room version 20 → 21(AutoMigration). 계정별 DB라 탈퇴·초기화 때 함께 지워진다.
+
+## 8. 추천 이유 — `feedback_results`·표본 변경 (US7, 2026-11-09)
+
+migration은 dev 마지막 다음 번호(2026-11-09 기준 V48) 한 파일이다.
+
+| 표 | 열 | 타입 | 규칙 |
+| --- | --- | --- | --- |
+| feedback_results | recommendation_reason | text NULL | 이유 한 문장. `status='GENERATED'`이고 이유 상태가 `GENERATED`일 때만 값 |
+| feedback_results | recommendation_reason_status | text NULL | `GENERATED`\|`REJECTED`\|`HIDDEN`. `report-v2`로 만든 결과에서만 값. 추천이 없는 run(측정)은 null |
+| feedback_results | recommendation_basis | jsonb NULL | 이유를 만들 때 본 추천 `{"kind": "MAINTENANCE"\|"CHALLENGE", "reasons": [코드...]}` |
+| feedback_review_items | recommendation_reason, recommendation_basis | text NULL, jsonb NULL | 표본 복사본 |
+
+CHECK: `recommendation_reason IS NULL OR (status = 'GENERATED' AND recommendation_reason_status = 'GENERATED')`. 결과 전체를 감추면(`HIDDEN`) 이유도 비운다. 이유 검사 상세(사유 코드·통과 단계)는 요청 행의 기존 검사 report map에 `recommendationReason` 키로 남긴다.
+
+`FeedbackInput` 추가 필드(외부로 보내는 값): `recommendationReasons: List<String>`, `challengeThresholdPercent: Integer`. 추천이 없으면 빈 목록과 null이다. 목록은 `input-items-v2.json`에 "코칭 기준" 그룹으로 적는다.
+
+앱 Room `feedback_results`: `recommendation_reason TEXT NULL`, `recommendation_basis_kind TEXT NULL`, `recommendation_basis_reasons TEXT NULL`(쉼표 목록). 2026-11-09 dev 버전 24 → 25 AutoMigration(번호는 구현 때 다시 확인). 도메인 `FeedbackView.Ready`에 `recommendationReason: RecommendationReasonText?`를 더한다.

@@ -76,6 +76,7 @@ interface FeedbackApi {
  * @property displayOnResult 서버 보조 지표(생성 지연 15초 이내). 결과 화면 표시는 앱이 결과 화면 진입 시각으로 판단한다.
  * @property formatVersion 018 출력 형식. 필드가 없는 구 서버 응답은 SENTENCES_V1로 본다.
  * @property sections 018 세 칸. SECTIONS_V1이고 GENERATED일 때만 온다.
+ * @property recommendationReason 018 US7 추천 이유. 필드가 없는 구 서버 응답은 null로 본다.
  */
 @Serializable
 data class FeedbackViewDto(
@@ -89,6 +90,20 @@ data class FeedbackViewDto(
     val updatedAt: Instant,
     val formatVersion: String = FeedbackFormatCode.SENTENCES_V1.name,
     val sections: ReportSectionsDto? = null,
+    val recommendationReason: RecommendationReasonDto? = null,
+)
+
+/** 018 openapi RecommendationReason(US7). */
+@Serializable
+data class RecommendationReasonDto(
+    val text: String,
+    val basis: RecommendationBasisDto,
+)
+
+@Serializable
+data class RecommendationBasisDto(
+    val kind: String,
+    val reasons: List<String> = emptyList(),
 )
 
 /** 018 openapi ReportSections. */

@@ -377,6 +377,8 @@ class ReportOutputValidatorTest {
           improvement,
           improvement == ImprovementKind.NONE ? Map.of() : Map.of("cv", 0.04),
           RecommendationKind.MAINTENANCE,
+          List.of(),
+          95,
           FeedbackInput.Experience.CURRENT);
     }
   }

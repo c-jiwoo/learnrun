@@ -9,7 +9,7 @@
 | 필드 | 값 |
 | --- | --- |
 | `kind` | `ASSESSMENT`(첫 측정·재측정 공통) |
-| `goalSnapshot` | `kind=ASSESSMENT`, `goal`(research R3 표. 목표가 없으면 null, 001 계약 1.1.0), `assessmentConfiguration`(새 측정은 `COMFORTABLE`), `safetyLimitMs`(NEW 10분·이동 시간 기준, 그 외 90분·경과 시간 기준, research R3), `ladderId=null`, `stageNumber=null` |
+| `goalSnapshot` | `kind=ASSESSMENT`, `goal`(research R3 표. 목표가 없으면 null, 001 계약 1.1.0), `assessmentConfiguration`(새 측정은 `COMFORTABLE`), `safetyLimitMs`(경험과 관계없이 90분·경과 시간 기준, research R3, 2026-11-09 변경), `ladderId=null`, `stageNumber=null` |
 | `mode` | `PHONE` 또는 `PHONE_WATCH`. `WATCH`는 거절(FR-007) |
 | `axis`, `targetDistanceMeters` | 시작 시 프로필 값 복사. 프로필 목표가 RECORD면 목표 거리 필수 |
 | `ladderId`, `currentStageNumber`, `selectedStageNumber`, `challengeStageNumber`, `challengeGoal`, `targetPace` | null |
@@ -25,7 +25,7 @@
 | 필드 | 채우는 규칙 |
 | --- | --- |
 | `type` | 측정 시작 시 `StageState`가 없으면 `FIRST`, 있으면 `REASSESSMENT` |
-| `configuration` | 새 측정은 경험과 관계없이 `COMFORTABLE`(FR-001, research R2, 2026-11-09 변경). 처음 달려요는 구성이 아니라 `safetyLimitMs` 10분(이동 시간 기준)으로 구분한다. `WALK_RUN`은 2026-11-09 전 행에만 있고 새로 쓰지 않으며, 계산은 `COMFORTABLE`과 같다 |
+| `configuration` | 새 측정은 경험과 관계없이 `COMFORTABLE`(FR-001, research R2, 2026-11-09 변경). 처음 달려요도 다른 경험과 같은 구성·종료 조건이다. `WALK_RUN`은 2026-11-09 전 행에만 있고 새로 쓰지 않으며, 계산은 `COMFORTABLE`과 같다 |
 | `sustainedMs` | 출발부터 종료 기준 시각까지 이동 시간. 20초 미만 멈춤과 20초 이하 앱 종료 공백(`Tracking.segments`의 `APP_GAP`)은 시간을 빼되 연속은 끊지 않는다(research R4·R5) |
 | `distanceMeters` | 종료 기준 시각까지의 누적 거리 |
 | `comfortablePaceSecPerKm` | research R7. 거리 0이면 null |
@@ -80,7 +80,7 @@
 
 | 이름 | 필드 | 쓰임 |
 | --- | --- | --- |
-| `AssessmentPlan` | `type`, `configuration`, `axis`, `endGoal: Goal?`, `safetyLimitMs`, `segments: List<Segment(kind RUN/WALK, startMs, endMs)>`, `voiceCues`, `rulesVersion` | 005 시작·006 추적 입력. run `goalSnapshot`의 원본. NEW는 `endGoal=null`, `safetyLimitMs`=10분(이동 시간 기준). 2026-11-09부터 `segments`는 항상 빈 목록이고 구간 전환 `voiceCues`도 없다(research R2) |
+| `AssessmentPlan` | `type`, `configuration`, `axis`, `endGoal: Goal?`, `safetyLimitMs`, `segments: List<Segment(kind RUN/WALK, startMs, endMs)>`, `voiceCues`, `rulesVersion` | 005 시작·006 추적 입력. run `goalSnapshot`의 원본. 경험과 관계없이 `endGoal`은 프로필 목표, `safetyLimitMs`=90분(경과 시간 기준)이다. 2026-11-09부터 `segments`는 항상 빈 목록이고 구간 전환 `voiceCues`도 없다(research R2) |
 | `AssessmentLiveState` | `elapsedMs`, `movingMs`, `distanceMeters`, `stoppedSinceMs?`, `permissionRevoked`, `resumedGapMs?` | 006이 매 갱신마다 넘김 |
 | `EndDecision` | `Continue(hud)` / `End(endReason, cutoffAt, cue?)` | `AssessmentEndPolicy` 결과 |
 | `AssessmentHudState` | `elapsedMs`, `distanceMeters`, `currentPaceSecPerKm?`, `remainingToGoal`(거리 또는 시간) 또는 `remainingToSafetyLimitMs`, `segment` | FR-004 화면 표시 |
