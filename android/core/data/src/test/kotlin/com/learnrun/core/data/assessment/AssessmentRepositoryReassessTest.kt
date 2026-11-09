@@ -13,6 +13,7 @@ import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.stage.JourneyKind
@@ -219,6 +220,30 @@ class AssessmentRepositoryReassessTest {
             assertTrue(stages.observeReservations().first().none { it.status == LadderReservationStatus.AWAITING_SELECTION })
             assertEquals(before, stage())
             assertNull(failing.observeReassessmentOutcome(run.id).first())
+        }
+
+    @Test
+    fun `여정 마지막 단계에서 다음 목표를 기다리는 중이면 수준을 판단하지 않고 측정을 다음 목표 정하기로 넘긴다`() =
+        runTest {
+            val current = stage()
+            val ladder =
+                account.db
+                    .stageLadderDao()
+                    .get(current.ladderId.toString())!!
+                    .toDomain()
+            account.db.stageDao().upsertStage(current.copy(currentStageNumber = ladder.maxStageNumber).toEntity())
+            val awaiting = stage()
+            val run = insertRun(low, seed = 9)
+
+            assertEquals(DomainResult.Success(null), repository.saveValid(run.id, perceivedExertion = 3))
+
+            val measurement = account.db.stageDao().getMeasurementByRun(run.id.toString())!!
+            assertTrue(stages.observeReservations().first().none { it.status == LadderReservationStatus.AWAITING_SELECTION })
+            assertEquals(awaiting, stage())
+            assertEquals(
+                ReassessmentOutcome.AwaitingNextGoal(Id.parse(measurement.id).getOrNull()!!),
+                repository.observeReassessmentOutcome(run.id).filterNotNull().first(),
+            )
         }
 
     private suspend fun stage(): StageState = stages.observe().first()!!

@@ -1198,6 +1198,12 @@ fun LearnRunNavHost(
                                 popUpTo(AssessmentRoutes.RESULT) { inclusive = true }
                             }
                         },
+                        // 004 다음 목표 대기 중 재측정은 수준 판단 없이 다음 목표 정하기로 측정을 넘긴다(003 T115, 004 contracts §6).
+                        toNextGoal = { measurementId ->
+                            navController.navigate(LearnRunRoutes.nextGoal(measurementId)) {
+                                popUpTo(AssessmentRoutes.RESULT) { inclusive = true }
+                            }
+                        },
                         // 실력 측정 진입(assessment/reassess)은 뒤로 가기에 남기지 않는다.
                         toMeasurementStart = {
                             val type =

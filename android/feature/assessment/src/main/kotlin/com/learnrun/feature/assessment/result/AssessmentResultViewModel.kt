@@ -52,6 +52,10 @@ class AssessmentResultViewModel(
     private val mutableLevel = MutableStateFlow(false)
     val level: StateFlow<Boolean> = mutableLevel.asStateFlow()
 
+    // 004 다음 목표 대기 중 재측정이다. 004 다음 목표 정하기로 이 측정을 넘긴다(T115).
+    private val mutableNextGoal = MutableStateFlow<Id?>(null)
+    val nextGoal: StateFlow<Id?> = mutableNextGoal.asStateFlow()
+
     init {
         viewModelScope.launch { load() }
     }
@@ -76,10 +80,14 @@ class AssessmentResultViewModel(
                 is DomainResult.Success -> {
                     mutableState.value = current.copy(saving = false)
                     val proposal = saved.value
-                    when {
-                        proposal != null -> mutableProposal.value = proposal.id
-                        repository.observeReassessmentOutcome(runId).first() is ReassessmentOutcome.Level -> mutableLevel.value = true
-                        else -> mutableFinished.value = true
+                    if (proposal != null) {
+                        mutableProposal.value = proposal.id
+                    } else {
+                        when (val outcome = repository.observeReassessmentOutcome(runId).first()) {
+                            is ReassessmentOutcome.Level -> mutableLevel.value = true
+                            is ReassessmentOutcome.AwaitingNextGoal -> mutableNextGoal.value = outcome.measurementId
+                            else -> mutableFinished.value = true
+                        }
                     }
                 }
 
