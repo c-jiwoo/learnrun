@@ -105,7 +105,8 @@ object AssessmentPlanFactory {
         goal: Goal?,
         safetyLimitMs: Long,
     ): AssessmentPlan {
-        val segments = segments(configuration, safetyLimitMs)
+        // 걷기·달리기 구간은 없다. 2026-11-09 전에 시작한 WALK_RUN run도 구간 없이 다시 읽는다(T141).
+        val segments = emptyList<Segment>()
         return AssessmentPlan(
             type = type,
             configuration = configuration,
@@ -144,27 +145,6 @@ object AssessmentPlanFactory {
             Axis.RECORD -> (targetDistanceMeters ?: goal?.distanceMeters)?.let { EndTarget.Distance(it) }
             Axis.WEIGHT -> null
         }
-
-    // 새 측정은 구간을 나누지 않는다(빈 목록, research R2). 2026-11-09 전에 시작한 WALK_RUN run을 다시 읽을 때만
-    // 그때의 달리기 1분·걷기 1분 구간을 되살린다. 그 run의 편한 페이스·가장 긴 달리기 계산이 이 구간을 쓴다(T141에서 함께 지운다).
-    private fun segments(
-        configuration: AssessmentConfiguration,
-        safetyLimitMs: Long,
-    ): List<Segment> {
-        if (configuration == AssessmentConfiguration.COMFORTABLE) return emptyList()
-        return buildList {
-            var start = 0L
-            var kind = SegmentKind.RUN
-            while (start < safetyLimitMs) {
-                val end = minOf(start + LEGACY_WALK_RUN_SEGMENT_MS, safetyLimitMs)
-                add(Segment(kind, start, end))
-                start = end
-                kind = if (kind == SegmentKind.RUN) SegmentKind.WALK else SegmentKind.RUN
-            }
-        }
-    }
-
-    private const val LEGACY_WALK_RUN_SEGMENT_MS = 60_000L
 
     // 출발 직후 시작 안내 한 번, 그 뒤 구간이 바뀔 때마다 한 번.
     private fun voiceCues(segments: List<Segment>): List<VoiceCue> =

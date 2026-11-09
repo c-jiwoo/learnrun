@@ -105,12 +105,13 @@ class MeasurementCalculatorTest {
         assertEquals(true, long.valid)
     }
 
+    // T141: 2026-11-09 전 처음 달려요(WALK_RUN) 측정도 구간을 나누지 않고 이동 시간 ÷ 거리로 편한 페이스를 낸다.
     @Test
-    fun `처음 달려요의 편한 페이스는 달리기 구간만 본다`() {
+    fun `이전 처음 달려요 측정의 편한 페이스도 이동 시간 나누기 거리다`() {
         val result = compute(run(AssessmentFixtures.WALK_RUN_STOP_IN_WALK.spec))
 
-        // 걷기(900초/km)를 섞어 전체 평균은 535초/km지만 달리기 구간만 보면 400초/km다.
-        assertEquals(400.0, result.comfortablePaceSecPerKm)
+        // 11분 30초 동안 1266.7m(걷기 900초/km가 섞임).
+        assertEquals(545.0, result.comfortablePaceSecPerKm)
     }
 
     @Test
@@ -121,49 +122,6 @@ class MeasurementCalculatorTest {
         assertNull(compute(run(AssessmentFixtures.USER_12MIN.spec)).estimatedTargetTimeMs)
         val shortRecord = AssessmentFixtures.RECORD_3KM.spec.copy(legs = listOf(Leg.Move(150_000, 360.0)))
         assertNull(compute(run(shortRecord)).estimatedTargetTimeMs)
-    }
-
-    // T085: 가장 긴 연속 달리기는 처음 달려요에서만 내고 걷기 구간은 넣지 않는다(FR-013).
-    @Test
-    fun `가장 긴 연속 달리기는 처음 달려요에서 멈춤으로 끊긴 달리기 조각 중 가장 긴 것이다`() {
-        val interrupted = compute(run(AssessmentFixtures.WALK_RUN_RUN_INTERRUPTED.spec))
-        val full = compute(run(AssessmentFixtures.WALK_RUN_STOP_IN_WALK.spec))
-
-        assertEquals(40_000L, interrupted.longestRunMs)
-        assertEquals(100.0, interrupted.longestRunMeters)
-        // 달리기 1분 구간이 끊기지 않으면 그 1분이 가장 길고, 이어진 걷기 1분은 더하지 않는다.
-        assertEquals(60_000L, full.longestRunMs)
-        assertEquals(AssessmentFixtures.WALK_RUN_STOP_IN_WALK.expected.longestRunMeters, full.longestRunMeters)
-    }
-
-    @Test
-    fun `20초 이하 앱 공백도 가장 긴 연속 달리기를 끊는다`() {
-        // 첫 달리기 1분 가운데 15초 앱 공백. 측정은 이어 재지만 연속 달리기는 25초·20초 두 조각이 되고, 두 번째 달리기 1분이 가장 길다.
-        val spec =
-            AssessmentFixtures.WALK_RUN_STOP_IN_WALK.spec.copy(
-                legs =
-                    listOf(
-                        Leg.Move(25_000, 400.0),
-                        Leg.AppGap(15_000),
-                        Leg.Move(20_000, 400.0),
-                        Leg.Move(60_000, 900.0),
-                        Leg.Move(60_000, 400.0),
-                        Leg.Move(30_000, 900.0),
-                    ),
-                endReason = TrackingEndReason.USER,
-            )
-        val firstOnly = spec.copy(legs = spec.legs.take(3))
-
-        assertEquals(60_000L, compute(run(spec)).longestRunMs)
-        assertEquals(25_000L, compute(run(firstOnly)).longestRunMs)
-    }
-
-    @Test
-    fun `편한 페이스 측정에는 가장 긴 연속 달리기를 남기지 않는다`() {
-        val result = compute(run(AssessmentFixtures.USER_12MIN.spec))
-
-        assertNull(result.longestRunMs)
-        assertNull(result.longestRunMeters)
     }
 
     @Test
