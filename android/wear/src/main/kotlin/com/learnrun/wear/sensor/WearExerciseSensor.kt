@@ -99,7 +99,7 @@ class WearExerciseSensor internal constructor(
         nowNanos = SystemClock::elapsedRealtimeNanos,
         realtimeSensors = RealtimeWearSensors(context.applicationContext),
         diagnosticLog = { message ->
-            if (Log.isLoggable("CadenceTrace", Log.DEBUG)) Log.d("CadenceTrace", message)
+            if (Log.isLoggable(CADENCE_TRACE_TAG, Log.DEBUG)) Log.d(CADENCE_TRACE_TAG, message)
         },
         trace = trace,
     )
@@ -629,6 +629,8 @@ class WearExerciseSensor internal constructor(
     }
 
     private companion object {
+        const val CADENCE_TRACE_TAG = "CadenceTrace"
+
         val logger: java.util.logging.Logger =
             java.util.logging.Logger
                 .getLogger(WearExerciseSensor::class.java.name)

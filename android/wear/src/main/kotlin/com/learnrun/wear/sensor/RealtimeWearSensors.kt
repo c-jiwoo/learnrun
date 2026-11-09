@@ -49,9 +49,9 @@ internal class RealtimeWearSensors(
                         val bpm = event.values[0].roundToInt()
                         val trusted = HeartRatePolicy.isTrusted(bpm, event.accuracy != SensorManager.SENSOR_STATUS_UNRELIABLE)
                         emit(WearSensorSample(event.timestamp, bpm.takeIf { it > 0 }, null, trusted))
-                        if (Log.isLoggable("CadenceTrace", Log.DEBUG)) {
+                        if (Log.isLoggable(CADENCE_TRACE_TAG, Log.DEBUG)) {
                             Log.d(
-                                "CadenceTrace",
+                                CADENCE_TRACE_TAG,
                                 "stage=direct_sensor type=${event.sensor.type} ageMs=${(SystemClock.elapsedRealtimeNanos() - event.timestamp) / 1_000_000} interactive=${power.isInteractive} wakeHeld=${wakeLock?.isHeld == true}",
                             )
                         }
@@ -94,6 +94,8 @@ internal class RealtimeWearSensors(
     }
 
     private companion object {
+        const val CADENCE_TRACE_TAG = "CadenceTrace"
+
         // 비정상 종료에 대비한 잠정 상한. 장시간 사용 시 배터리 검증이 필요하다.
         const val MAX_LOCK_MS = 2 * 60 * 60 * 1_000L
     }

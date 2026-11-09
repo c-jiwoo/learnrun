@@ -47,3 +47,11 @@ adb -s <기기주소> logcat -v threadtime -s CadenceTrace:D WatchLatency:D
 ```powershell
 adb -s <기기주소> shell setprop log.tag.CadenceTrace INFO
 ```
+
+## 2026-11-09 최신 dev 통합 검증
+
+- 전체 JDK 21과 `--no-configuration-cache -Pkotlin.incremental=false`로 검증했다. 로컬 실행 옵션이며 공용 Gradle 설정은 바꾸지 않았다.
+- `:core:domain:test :core:data:testFakeDebugUnitTest :feature:tracking:testDebugUnitTest :wear:testFakeDebugUnitTest` 성공. 전체 3,514개 중 3,496개 통과, 18개 건너뜀, 실패 0개다. 로그 태그를 상수로 통일한 뒤 tracking 248개·wear 210개를 다시 통과했다.
+- 변경한 네 모듈의 `ktlintCheck`와 `:core:domain:lintJvm :core:data:lintFakeDebug :feature:tracking:lintDebug :wear:lintFakeDebug`를 각각 통과했다. 기존 경고는 남아 있다.
+- `:app:assembleFakeDebug :wear:assembleFakeDebug` 성공. 두 APK에서 가속도 추정·진단 수집·실험 마이그레이션 클래스가 제외됐고, 워치의 직접 심박 수집 클래스는 포함된 것을 확인했다.
+- dev 대비 DB·스키마·서버 DTO·워치 프로토콜 변경은 없다. APK 설치·기기 DB 변경·운동 시작은 하지 않았다. 최신 dev 통합 후 실기기 재검증과 장시간 배터리 확인은 남아 있다.

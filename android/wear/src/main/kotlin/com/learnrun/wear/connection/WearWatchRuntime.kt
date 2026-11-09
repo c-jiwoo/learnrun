@@ -110,7 +110,7 @@ class WearWatchRuntime private constructor(
             onFinished = { transfer.flushQuietly(force = true) },
             cadenceDiagnostics = {
                 CadenceDiagnostics { message ->
-                    if (Log.isLoggable("CadenceTrace", Log.DEBUG)) Log.d("CadenceTrace", "mode=WATCH $message")
+                    if (Log.isLoggable(CADENCE_TRACE_TAG, Log.DEBUG)) Log.d(CADENCE_TRACE_TAG, "mode=WATCH $message")
                 }
             },
         )
@@ -371,6 +371,8 @@ class WearWatchRuntime private constructor(
     }
 
     companion object {
+        private const val CADENCE_TRACE_TAG = "CadenceTrace"
+
         private val logger = Logger.getLogger(WearWatchRuntime::class.java.name)
         private const val RETRY_INTERVAL_MS = 30_000L
 

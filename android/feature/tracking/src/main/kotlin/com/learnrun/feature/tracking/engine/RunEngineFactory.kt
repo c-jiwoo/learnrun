@@ -79,12 +79,8 @@ class RunEngineFactory
                     onPauseLongDismiss = { notification.cancel(RunNotification.PAUSE_LONG_ID) },
                     cadenceDiagnostics =
                         CadenceDiagnostics { message ->
-                            if (Log.isLoggable(
-                                    "CadenceTrace",
-                                    Log.DEBUG,
-                                )
-                            ) {
-                                Log.d("CadenceTrace", "run=${context.runId.value} mode=${context.mode} $message")
+                            if (Log.isLoggable(CADENCE_TRACE_TAG, Log.DEBUG)) {
+                                Log.d(CADENCE_TRACE_TAG, "run=${context.runId.value} mode=${context.mode} $message")
                             }
                         },
                 )
@@ -110,6 +106,7 @@ class RunEngineFactory
         }
 
         private companion object {
+            const val CADENCE_TRACE_TAG = "CadenceTrace"
             const val VOICE_WAIT_MS = 3_000L
         }
     }
