@@ -9,6 +9,7 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.run.Tracking
+import com.learnrun.core.domain.tracking.CadenceDiagnostics
 import com.learnrun.core.domain.tracking.FinishReason
 import com.learnrun.core.domain.tracking.LocationFix
 import com.learnrun.core.domain.tracking.RunSessionState
@@ -155,6 +156,7 @@ class WearRunController(
     private val scope: CoroutineScope,
     private val onFinished: suspend () -> Unit = {},
     private val config: TrackingRuleConfig = TrackingRuleConfig.DEFAULT,
+    private val cadenceDiagnostics: () -> CadenceDiagnostics = { CadenceDiagnostics() },
 ) {
     private val mutex = Mutex()
     private val recovery = WearRunRecovery(store)
@@ -373,7 +375,7 @@ class WearRunController(
                 return@withLock valid
             }
             val startNanos = device.elapsedRealtimeNanos()
-            val fresh = WearRunEngine(envelope, startedAt, startNanos, config)
+            val fresh = WearRunEngine(envelope, startedAt, startNanos, config, cadenceDiagnostics = cadenceDiagnostics())
             val stored = StoredWatchRun(envelope, startedAt, StoredWatchRunState.RECORDING, fresh.current(), fresh.checkpoint(startNanos))
             if (!store.create(stored)) {
                 recompute()
@@ -443,6 +445,7 @@ class WearRunController(
                     resumeNanos,
                     config,
                     WearRunEngine.Restored(pending.tracking, checkpoint, resumeNanos),
+                    cadenceDiagnostics = cadenceDiagnostics(),
                 )
             active = pending
             if (!continueRun) {
@@ -484,7 +487,7 @@ class WearRunController(
             scope.launch {
                 launch { device.locations().collect { fix -> mutex.withLock { engine?.onLocation(fix) } } }
                 launch { device.speeds().collect { (nanos, speed) -> mutex.withLock { engine?.onSpeed(nanos, speed) } } }
-                launch { device.samples().collect { sample -> mutex.withLock { engine?.onSample(sample) } } }
+                launch { device.samples().collect { sample -> mutex.withLock { engine?.onSample(sample, device.elapsedRealtimeNanos()) } } }
                 while (isActive) {
                     delay(TICK_MS)
                     mutex.withLock {

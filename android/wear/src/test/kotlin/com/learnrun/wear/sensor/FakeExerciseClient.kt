@@ -25,6 +25,8 @@ internal class FakeExerciseClient : ExerciseClient {
     val calls = mutableListOf<String>()
     var callback: ExerciseUpdateCallback? = null
     var startFailures = 0
+    var pauseError: Exception? = null
+    var resumeError: Exception? = null
     var tracked = ExerciseTrackedStatus.NO_EXERCISE_IN_PROGRESS
     var onFlush: () -> Unit = {}
 
@@ -54,9 +56,9 @@ internal class FakeExerciseClient : ExerciseClient {
 
     override fun startExerciseAsync(configuration: ExerciseConfig): ListenableFuture<Void> = error("시작은 newSensor의 대역으로 한다")
 
-    override fun pauseExerciseAsync(): ListenableFuture<Void> = done()
+    override fun pauseExerciseAsync(): ListenableFuture<Void> = Immediate<Void>(null, pauseError)
 
-    override fun resumeExerciseAsync(): ListenableFuture<Void> = done()
+    override fun resumeExerciseAsync(): ListenableFuture<Void> = Immediate<Void>(null, resumeError)
 
     override fun endExerciseAsync(): ListenableFuture<Void> {
         calls += "end"

@@ -8,6 +8,7 @@ import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.TrackSegmentKind
 import com.learnrun.core.domain.model.run.TrackingEndReason
 import com.learnrun.core.domain.port.StartRequest
+import com.learnrun.core.domain.tracking.CadenceDiagnostics
 import com.learnrun.core.domain.tracking.FinishReason
 import com.learnrun.core.domain.tracking.LocationFix
 import com.learnrun.core.domain.tracking.RunStartRequest
@@ -44,6 +45,27 @@ class WearRunEngineTest {
         prep: WatchPrepEnvelope = prep(),
         startNanos: Long = 0,
     ) = WearRunEngine(prep, startedAt, startNanos)
+
+    @Test
+    fun `snapshot 조회는 진단 상태를 바꾸지 않고 tick이 현재 시각의 만료를 기록한다`() {
+        val lines = mutableListOf<String>()
+        val engine = WearRunEngine(prep(), startedAt, 0, cadenceDiagnostics = CadenceDiagnostics(lines::add))
+        engine.onSample(WearSensorSample(0, null, 170.0, true))
+        val received = lines.toList()
+
+        repeat(2) { engine.snapshot }
+        assertEquals(received, lines)
+        engine.tick(5 * second)
+        assertEquals(170.0, engine.snapshot.cadenceSpm)
+        val afterTick = lines.toList()
+        repeat(2) { engine.snapshot }
+        assertEquals(afterTick, lines)
+        engine.tick(5 * second + 1_000_000)
+        assertNull(engine.snapshot.cadenceSpm)
+        val decisions = lines.filter { it.startsWith("stage=display_candidate") }
+        assertEquals(listOf("available", "expired"), decisions.map { it.substringAfter("reason=") })
+        assertTrue(decisions.last().contains("nowMs=5001"))
+    }
 
     @Test
     fun `직접 센서 입력의 0 이하 심박은 비우고 양수 이상치는 종료 기록에 보존한다`() {

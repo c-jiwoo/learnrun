@@ -98,7 +98,7 @@ class PhoneWatchDisplayTest {
     }
 
     @Test
-    fun `휴대폰 지표는 생성 시각으로 만료되고 최신 로컬 심박은 남는다`() {
+    fun `휴대폰 지표는 생성 시각으로 만료되고 시각 보정한 로컬 심박은 남는다`() {
         display.start(runId = WatchScenarios.RUN_ID)
         display.update(snapshot())
         now = WatchRunDisplaySnapshot.FRESHNESS_NANOS
@@ -110,7 +110,7 @@ class PhoneWatchDisplayTest {
                 .goalProgress,
         )
         now += 1
-        display.sample(heartRate(now, 150))
+        display.sample(heartRate(now + 9_000_000L, 150))
         assertNull(display.state.value!!.display)
         assertEquals(150, bpm)
         display.update(snapshot(2, 0))
@@ -257,6 +257,68 @@ class PhoneWatchDisplayTest {
         assertTrue(display.state.value!!.paused)
         display.pause(false)
         assertFalse(display.state.value!!.paused)
+    }
+
+    @Test
+    fun `미세하게 앞선 센서 시각은 수신 직후에도 심박과 링을 지우지 않는다`() {
+        for (skewMs in listOf(1L, 9L, 10L)) {
+            now = 1_000_000_000L
+            display.start(200)
+            display.sample(heartRate(now - 1_000_000L, 140))
+
+            display.sample(heartRate(now + skewMs * 1_000_000L, 150))
+            assertEquals(150, bpm)
+            assertEquals(0.75f, display.state.value!!.heartRateProgress)
+            display.tick()
+            assertEquals(150, bpm)
+        }
+    }
+
+    @Test
+    fun `앞선 시각을 보정해도 수신 후 5초를 넘겨 심박을 유지하지 않는다`() {
+        display.start()
+        display.sample(heartRate(9_000_000L, 150))
+
+        now = recentNanos
+        display.tick()
+        assertEquals(150, bpm)
+        now++
+        display.tick()
+        assertNull(bpm)
+    }
+
+    @Test
+    fun `허용 오차를 넘는 미래 표본은 정상 심박을 지우거나 후속 수신을 막지 않는다`() {
+        display.start()
+        display.sample(heartRate(0, 140))
+        now = 1_000_000_000L
+
+        display.sample(heartRate(now + 10_000_001L, 180))
+        assertEquals(140, bpm)
+        display.sample(heartRate(now, 150))
+        assertEquals(150, bpm)
+    }
+
+    @Test
+    fun `큰 미래 표본을 거절해도 이전 심박의 만료를 늦추지 않는다`() {
+        display.start()
+        display.sample(heartRate(0, 140))
+        now = recentNanos + 1
+
+        display.sample(heartRate(now + 1_000_000_000L, 180))
+        assertNull(bpm)
+        display.sample(heartRate(now, 150))
+        assertEquals(150, bpm)
+    }
+
+    @Test
+    fun `표시 시각 보정 후에도 원래 센서 시각보다 오래된 표본은 무시한다`() {
+        display.start()
+        display.sample(heartRate(9_000_000L, 150))
+        now = 10_000_000L
+
+        display.sample(heartRate(8_000_000L, 120))
+        assertEquals(150, bpm)
     }
 
     @Test
