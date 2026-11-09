@@ -70,6 +70,7 @@ class RecordsGraphIntegrationTest {
                 override fun observeGrowth(
                     axis: Axis?,
                     targetDistanceMeters: Double?,
+                    fixedDurationMs: Long?,
                 ): Flow<GrowthView> = error("Growth is not opened")
 
                 override fun observeAlbumMonths(): Flow<List<YearMonth>> = error("Album is not opened")

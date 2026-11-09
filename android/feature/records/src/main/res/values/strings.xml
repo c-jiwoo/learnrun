@@ -96,4 +96,47 @@
     <string name="weekly_report_plan_title">다음 주 계획</string>
     <string name="weekly_report_aggregated_at">%1$s 기준</string>
     <string name="weekly_report_later_runs">이후 들어온 러닝은 이 리포트에 없어요</string>
+    <!-- 스테이지 규칙 개편(2026-11-06): 스테이지 번호는 여정마다 1부터라 여정 종류와 함께 보인다(FR-014) -->
+    <string name="record_journey_extend">늘리기</string>
+    <string name="record_journey_reduce">줄이기</string>
+    <string name="record_journey_hold">버티기</string>
+    <string name="record_stage_number">스테이지 %1$d</string>
+    <string name="record_journey_stage_number">%1$s 여정 스테이지 %2$d</string>
+    <string name="record_journey_prefix">%1$s 여정 · %2$s</string>
+    <string name="record_minutes">%1$d분</string>
+    <string name="record_fixed_duration_unknown">고정 시간</string>
+    <!-- 009 결과 화면의 고정 시간 안 거리 줄과 같은 형식(FR-002) -->
+    <string name="record_fixed_distance_value">%1$s 안에 %2$skm · 목표 %3$skm</string>
+    <string name="record_fixed_distance_value_no_target">%1$s 안에 %2$skm</string>
+    <string name="record_fixed_distance_calculating">%1$s 안 거리 계산 중</string>
+    <string name="record_fixed_duration_not_reached">%1$s 안 거리 · 고정 시간 미달</string>
+    <string name="record_hold_distance">가장 긴 연속 구간 %1$s</string>
+    <string name="record_value_missing">정보 없음</string>
+    <!-- 성장세 스테이지 규칙 개편(2026-11-06): 축 이름과 여정 전환 이력(FR-012·FR-014) -->
+    <string name="growth_axis_duration">시간 고정</string>
+    <string name="growth_axis_distance_fixed">거리 고정</string>
+    <string name="growth_axis_previous_distance">이전 축 · 달리는 거리</string>
+    <string name="growth_axis_weight">체중</string>
+    <string name="growth_point_stage">당시 현재 %1$s · 선택 %2$s</string>
+    <string name="growth_point_challenge_stage">도전 대상 %1$s</string>
+    <string name="growth_stage_unknown">스테이지 정보 없음</string>
+    <string name="growth_transition_title">여정 전환 이력</string>
+    <string name="growth_transition_kept">전환 전 기록도 그대로 남아 있어요</string>
+    <string name="growth_transition_empty">여정 전환 이력이 없어요</string>
+    <string name="growth_transition_stages">%1$s → %2$s</string>
+    <string name="growth_transition_legacy_start">시작 스테이지 %1$d</string>
+    <string name="growth_transition_reason_week">%1$s · 적용 주 %2$s</string>
+    <string name="growth_transition_reason_next_journey">다음 여정</string>
+    <string name="growth_transition_reason_reassessment">재측정</string>
+    <string name="growth_transition_reason_goal_change">목표 변경</string>
+    <string name="growth_transition_axis_goal">%1$s · %2$s</string>
+    <string name="growth_fixed_duration_title">고정 시간</string>
+    <!-- 늘리기 여정 고정 시간 안 거리 계열(009 FR-042 저장값, FR-012·FR-013) -->
+    <string name="growth_fixed_time_distance_title">고정 시간 안 거리</string>
+    <string name="growth_fixed_time_distance_series">%1$s 안 거리</string>
+    <string name="growth_fixed_time_distance_note">늘리기 여정에서 고정 시간 안에 달린 거리예요. 계산 중이거나 고정 시간을 못 채운 기록은 선에 잇지 않아요</string>
+    <string name="growth_fixed_time_distance_empty">고정 시간 안 거리 기록이 없어요</string>
+    <string name="growth_value_calculating">계산 중</string>
+    <string name="growth_value_fixed_duration_not_reached">고정 시간 미달</string>
+    <string name="growth_previous_distance_note">새 스테이지 규칙 전에 달리는 거리로 남긴 기록이에요</string>
 </resources>

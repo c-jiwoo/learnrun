@@ -7,6 +7,8 @@ import com.learnrun.profile.AccountDeletionService;
 import com.learnrun.profile.AccountPurgeJob;
 import com.learnrun.run.*;
 import com.learnrun.shared.event.RunSection;
+import com.learnrun.shared.model.Axis;
+import com.learnrun.stage.JourneyKind;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -304,5 +306,94 @@ class TrainingPurgeTest extends TrainingTestSupport {
     collector.run();
     assertEquals(
         record(next).get("source_ref_key"), record(first).path("next_run").get("sourceRefKey"));
+  }
+
+  @Test
+  void TR_JOURNEY_LINK_isDeletedWithRunLinksAndRenewedOnReconsent() {
+    var account = createAccount();
+    UUID oldConsent = consent(account);
+    UUID journeyId = UUID.randomUUID();
+    UUID before =
+        run(
+            account,
+            journeyStart(STARTED_AT, JourneyKind.REDUCE, Axis.DISTANCE, journeyId)
+                .withTrainingConsentId(oldConsent));
+    collector.run();
+    String oldKey = record(before).path("start_conditions").path("journeyRefKey").asText();
+    assertEquals(1, count("training_link.pseudonym_journey_links"));
+    consents.withdraw(account.userId(), oldConsent, new ConsentWithdraw(UUID.randomUUID(), NOW));
+    purge.run();
+    assertEquals(0, count("training_link.pseudonym_run_links"));
+    assertEquals(0, count("training_link.pseudonym_journey_links"));
+    clock.setNow(NOW.plusSeconds(60));
+    UUID renewed =
+        consents
+            .record(
+                account.userId(),
+                new ConsentCreate(UUID.randomUUID(), ConsentKind.TRAINING, "1.0.0", null))
+            .id();
+    // 재동의 뒤 같은 여정이라도 새 가명 키 안에서 새 여정 구분 키를 쓴다.
+    UUID after =
+        run(
+            account,
+            journeyStart(NOW.plusSeconds(120), JourneyKind.REDUCE, Axis.DISTANCE, journeyId)
+                .withTrainingConsentId(renewed));
+    collector.run();
+    String newKey = record(after).path("start_conditions").path("journeyRefKey").asText();
+    UUID.fromString(newKey);
+    assertNotEquals(oldKey, newKey);
+    assertEquals(1, count("training_link.pseudonym_journey_links"));
+
+    var challenge = deletion.createChallenge(account.userId());
+    var receipt = deletion.confirm(account.userId(), challenge.confirmationToken());
+    clock.setNow(receipt.purgeAt().plusSeconds(1));
+    purge.run();
+    assertEquals(0, count("training.training_records"));
+    assertEquals(0, count("training_link.pseudonym_run_links"));
+    assertEquals(0, count("training_link.pseudonym_journey_links"));
+  }
+
+  @Test
+  void TR_EXPIRE_keepsJourneyLinkSoLateRunOfSameJourneyReusesKey() {
+    var account = createAccount();
+    UUID consent = consent(account);
+    UUID journeyId = UUID.randomUUID();
+    UUID first =
+        run(
+            account,
+            journeyStart(STARTED_AT, JourneyKind.HOLD, Axis.DISTANCE, journeyId)
+                .withTrainingConsentId(consent));
+    UUID second =
+        run(
+            account,
+            journeyStart(STARTED_AT.plusSeconds(86400), JourneyKind.HOLD, Axis.DISTANCE, journeyId)
+                .withTrainingConsentId(consent));
+    collector.run();
+    String key = record(second).path("start_conditions").path("journeyRefKey").asText();
+    assertEquals(key, record(first).path("start_conditions").path("journeyRefKey").asText());
+    clock.setNow(NOW.atZone(ZoneOffset.UTC).plusYears(2).plusSeconds(1).toInstant());
+    purge.run();
+    // 여정 J의 기록이 모두 만료돼도 여정 대응은 run 링크처럼 가명 링크가 지워질 때까지 남는다.
+    assertEquals(0, count("training.training_records"));
+    assertEquals(2, count("training_link.pseudonym_run_links"));
+    assertEquals(
+        key,
+        jdbc.queryForObject(
+            "SELECT journey_ref_key::text FROM training_link.pseudonym_journey_links",
+            String.class));
+
+    // 늦게 동기화된 같은 여정의 새 run은 run 링크가 없어 새로 수집되고, 같은 여정 구분 키를 쓴다.
+    UUID late =
+        run(
+            account,
+            journeyStart(STARTED_AT.plusSeconds(172800), JourneyKind.HOLD, Axis.DISTANCE, journeyId)
+                .withTrainingConsentId(consent));
+    collector.run();
+    assertEquals(1, count("training.training_records"));
+    assertEquals(key, record(late).path("start_conditions").path("journeyRefKey").asText());
+    // 수집 직후 purge가 돌아도 대응과 기록의 키가 그대로 남는다.
+    purge.run();
+    assertEquals(1, count("training_link.pseudonym_journey_links"));
+    assertEquals(key, record(late).path("start_conditions").path("journeyRefKey").asText());
   }
 }

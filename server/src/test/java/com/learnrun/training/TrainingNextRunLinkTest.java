@@ -3,6 +3,8 @@ package com.learnrun.training;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.learnrun.run.*;
+import com.learnrun.shared.model.Axis;
+import com.learnrun.stage.JourneyKind;
 import com.learnrun.stage.RunKind;
 import java.time.OffsetDateTime;
 import java.util.UUID;
@@ -98,5 +100,30 @@ class TrainingNextRunLinkTest extends TrainingTestSupport {
     clock.setNow(NOW.plusSeconds(180));
     purge.run();
     assertEquals(supplemented, record(earlier));
+  }
+
+  @Test
+  void TR_NEXT_LINK_carriesActualNextJourneyKindAndNullBefore160() {
+    var account = createAccount();
+    UUID consent = consent(account);
+    UUID legacy = run(account, start().withTrainingConsentId(consent));
+    UUID hold =
+        run(
+            account,
+            journeyStart(
+                    STARTED_AT.plusSeconds(86400),
+                    JourneyKind.HOLD,
+                    Axis.DISTANCE,
+                    UUID.randomUUID())
+                .withTrainingConsentId(consent));
+    UUID after = run(account, start(STARTED_AT.plusSeconds(172800)).withTrainingConsentId(consent));
+    collector.run();
+    var first = record(legacy).path("next_run");
+    assertEquals(record(hold).get("source_ref_key"), first.get("sourceRefKey"));
+    assertEquals("HOLD", first.path("journeyKind").asText());
+    var second = record(hold).path("next_run");
+    assertEquals(record(after).get("source_ref_key"), second.get("sourceRefKey"));
+    assertTrue(second.has("journeyKind"));
+    assertTrue(second.path("journeyKind").isNull());
   }
 }
