@@ -65,7 +65,7 @@
     <string name="assessment_invalid_tip_permission">위치 권한을 켜고 다시 재요</string>
     <string name="assessment_invalid_tip_open_sky">하늘이 트인 공원이나 강변에서 달려요</string>
     <string name="assessment_invalid_tip_open_sky_emphasis">하늘이 트인 곳으로 옮겨서 다시 재 봐요. 높은 건물이나 나무 사이는 신호가 약해요.</string>
-    <string name="assessment_invalid_tip_walking">걷기는 멈춤이 아니에요. 힘들면 서지 말고 걸어요. 달리기 1분·걷기 1분을 섞어 봐도 좋아요.</string>
+    <string name="assessment_invalid_tip_walking">걷기는 멈춤이 아니에요. 힘들면 속도를 줄이거나 걸어서라도 10분 동안 멈추지 말아요.</string>
     <string name="assessment_invalid_tip_run_longer">10분 이상 달려요</string>
     <string name="assessment_invalid_tip_run_farther">300m 이상 달려요</string>
     <string name="assessment_invalid_streak">%1$d번 이어서 측정이 안 됐어요</string>

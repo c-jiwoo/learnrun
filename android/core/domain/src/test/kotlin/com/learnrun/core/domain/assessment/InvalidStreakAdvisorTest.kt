@@ -71,6 +71,7 @@ class InvalidStreakAdvisorTest {
         assertEquals(InvalidAdvice(3, InvalidReason.POOR_GPS, emphasis = true, tip = InvalidTip.OPEN_SKY), advice)
     }
 
+    // 강조 문구는 걷기·달리기 섞기를 권하지 않고 "걸어서라도 10분 동안 멈추지 말아요"다(T140). 측정 구성은 바꾸지 않는다.
     @Test
     fun `멈춰서 시간이나 거리가 모자란 일이 세 번 이어지면 걷기는 멈춤이 아니라고 강조한다`() {
         val advice = InvalidStreakAdvisor.advise((1..3).map { result(it, endReason = MeasurementEndReason.STOP) })

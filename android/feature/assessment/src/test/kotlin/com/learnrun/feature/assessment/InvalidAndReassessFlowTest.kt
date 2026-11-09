@@ -118,7 +118,8 @@ class InvalidAndReassessFlowTest {
 
         composeRule.onNodeWithText("3번 이어서", substring = true).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("걷기는 멈춤이 아니에요", substring = true).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("달리기 1분·걷기 1분", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("걸어서라도 10분 동안 멈추지 말아요", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("달리기 1분·걷기 1분", substring = true).assertDoesNotExist()
     }
 
     // T115 전까지는 재측정 새 여정 제안도 같은 화면에서 "새 여정 시작" 하나만 준다. "새로 짜기"·"지금 스테이지 유지"는 없다.
