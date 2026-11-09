@@ -95,7 +95,7 @@ class AssessmentNavGraphTest {
             LearnRunTheme(darkTheme = false) { StageLockedContent(onStart = {}, onContinueSelection = { continued++ }) }
         }
 
-        composeRule.onNodeWithText("이어서 시작 강도 고르기").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("이어서 첫 여정 시작하기").assertIsDisplayed().performClick()
         composeRule.onNodeWithTag(StageLockedTestTags.START).assertIsDisplayed()
         assertEquals(1, continued)
     }

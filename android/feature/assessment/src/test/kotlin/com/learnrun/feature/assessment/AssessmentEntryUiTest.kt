@@ -57,6 +57,25 @@ class AssessmentEntryUiTest {
         assertEquals(1, started)
     }
 
+    // T122: 측정은 끝났지만 첫 여정을 시작하지 않았으면 이어서 시작하는 키와 다시 재기를 보인다(FR-016).
+    @Test
+    fun lockedContentAfterMeasurementOffersFirstJourney() {
+        var continued = 0
+        var restarted = 0
+        composeRule.setContent {
+            LearnRunTheme(darkTheme = false) {
+                StageLockedContent(onStart = { restarted++ }, onContinueSelection = { continued++ })
+            }
+        }
+
+        composeRule.onNodeWithText("측정은 끝났어요. 이어서 첫 여정을 시작하면 스테이지가 열려요.").assertIsDisplayed()
+        composeRule.onNodeWithText("시작 강도", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("이어서 첫 여정 시작하기").performClick()
+        composeRule.onNodeWithText("다시 재기").performClick()
+        assertEquals(1, continued)
+        assertEquals(1, restarted)
+    }
+
     @Test
     fun guideCardForNewRunnerWithoutGoal() {
         val plan = plan(Experience.NEW, Axis.DURATION, goal = null)

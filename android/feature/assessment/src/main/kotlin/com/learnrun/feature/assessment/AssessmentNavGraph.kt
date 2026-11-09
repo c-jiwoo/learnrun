@@ -37,7 +37,7 @@ object AssessmentRoutes {
 
     fun recommend(reservationId: Id) = "assessment/recommend/$reservationId"
 
-    /** 측정 뒤 이어서 갈 화면. 체감 강도 전이면 결과 화면, 시작 강도·교체 전이면 제안 화면이다. */
+    /** 측정 뒤 이어서 갈 화면. 체감 강도 전이면 결과 화면, 첫 여정을 시작하기 전이면 첫 여정 화면이다. */
     fun pending(pending: PendingAssessment): String =
         when (pending) {
             is PendingAssessment.AwaitingResult -> result(pending.runId)
@@ -55,7 +55,7 @@ class AssessmentNavigation(
     val toProposal: (Id) -> Unit,
     // 무효 측정의 "다시 재기"·실력 측정 → 005 측정 모드 시작 화면
     val toMeasurementStart: () -> Unit,
-    // 시작 강도·교체를 고른 뒤 → 스테이지 홈
+    // 첫 여정을 시작한 뒤 → 스테이지 홈
     val onFinished: () -> Unit,
     // 무효 측정 결과 지도(017 US4). app이 이 run의 저장 경로를 카카오맵(못 쓰면 지도 배경 없는 경로)으로 그린다.
     // null이면 지금처럼 가상 지도를 그린다(화면 뼈대 테스트).

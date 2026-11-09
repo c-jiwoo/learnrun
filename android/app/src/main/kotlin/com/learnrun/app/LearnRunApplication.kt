@@ -52,7 +52,7 @@ class LearnRunApplication :
     @Inject
     lateinit var outboxSyncTrigger: OutboxSyncTrigger
 
-    // 003: 시작 강도·교체를 고르기 전에 축·목표가 바뀌면 같은 측정값으로 제안을 다시 만든다(FR-002).
+    // 003: 첫 여정을 시작하기 전에 축·목표가 바뀌면 같은 측정값으로 제안을 다시 만든다(FR-002).
     @Inject
     lateinit var pendingProposalRefresher: PendingProposalRefresher
 
