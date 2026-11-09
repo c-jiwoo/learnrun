@@ -207,3 +207,45 @@ gradlew.bat test --tests com.learnrun.weight.* --tests com.learnrun.milestone.* 
 - 생성한 fakeDebug APK를 별도 에뮬레이터에 설치하고 실제 `RecordsDebugActivity`를 실행했다. 전용 `:records_debug` 프로세스의 기록 화면과 fixture 주간 요약 표시를 확인했다. 이는 한 기기의 debug 시작 확인이며 일반 로그인·워치·서버 전체 E2E나 사용자 이해도 검증은 아니다.
 - 제품 전체 CI·Android lint 전체·성능 벤치마크·실물 기기/워치·실제 Health Connect 제공자·SC-005의 5명 응답 시간 측정은 이번 실행 범위 밖이다. T046 과거 결측 DB 호환과 002 T079 체중 목표 UI는 각각 기존 보류/후속 조건을 유지한다.
 - T099·T103을 포함한 Phase 10 구현 체크는 로컬에서 완료했다. 이 기록과 체크가 push·새 MR·CI·병합이나 Jira 완료를 대신하지 않는다. 원격 게시·통합은 담당 CI 세션에 인계하고 기존 확인 조건을 따른다. 새 MR의 최초 `/review`는 한 번만 요청하고 재리뷰는 요청하지 않는다.
+
+## 여정 규칙 개편 통합 검증 — 2026-11-09
+
+- 대상: `011-my-records/spec`, 최신 `origin/dev`(`1c164d9d4`)에서 U1·U3·U7을 merge한 `7c5bead5c`. 기존 태스크별 커밋을 유지했고 T119~T133은 모두 완료 상태다.
+- MR: https://lab.ssafy.com/s15-final/S15P31E104/-/merge_requests/474. 사용자 요청으로 세 phase를 한 MR에 모았으며, 기존 U7 전용 MR !473은 통합 MR 생성 후 닫았다.
+- 환경: Windows, JDK 21, Android SDK 37, Gradle 9.8.1. 서버 테스트는 Docker의 PostgreSQL 16 Testcontainers를 사용했다.
+
+### 테스트·스타일 검사
+
+Android에서 실행한 명령:
+
+```powershell
+.\gradlew.bat :core:domain:test --tests 'com.learnrun.core.domain.records.*' :core:data:testFakeDebugUnitTest --tests 'com.learnrun.core.data.records.*' :feature:records:testDebugUnitTest :app:testFakeDebugUnitTest --tests 'com.learnrun.app.records.*' :core:domain:ktlintCheck :core:data:ktlintCheck :feature:records:ktlintCheck :app:ktlintCheck --continue --console=plain
+```
+
+서버에서 실행한 명령:
+
+```powershell
+.\gradlew.bat spotlessCheck test --tests 'com.learnrun.training.*' --console=plain
+```
+
+두 명령 모두 `BUILD SUCCESSFUL`. XML 집계는 다음과 같고 실패·오류·건너뜀은 전부 0건이다. Gradle의 유효한 빌드 캐시 재사용 결과를 포함한다.
+
+| 범위 | 테스트 수 |
+| --- | ---: |
+| records 도메인 | 49 |
+| records Room·조회 | 124 |
+| feature:records 단위·Robolectric Compose | 93 |
+| app records 연동 | 14 |
+| 서버 학습용 기록 | 31 |
+| 합계 | 311 |
+
+- core:domain·core:data·feature:records·app `ktlintCheck`, 서버 `spotlessCheck`, `git diff --check origin/dev...HEAD` 통과.
+- T132의 고정 시간 거리 계열·이전 축 선택·계산 중/고정 시간 미달 지점·이전 전환 이력은 `GrowthScreenTest`를 포함한 JVM Compose 테스트로 검증했다.
+- 실기기, Figma 원본 픽셀 대조, 전체 서비스 E2E와 전체 CI suite는 이번 로컬 검증에 포함하지 않았다. Figma MCP는 연결되지 않았고 기존 공용 차트·테마를 유지했다. CI 결과는 MR에서 별도로 확인한다.
+
+### lint? ?? dev ?? ??
+
+- `:feature:records:lintDebug :core:data:lintFakeDebug :core:domain:lintJvm --continue --console=plain`: BUILD SUCCESSFUL.
+- ?? ? dev? 003 ? ?? ??? ??? `origin/dev`(`495a84c7e`)? merge??(`14e7f7212`). 011 ?? ??? ??? ??? ??? ???.
+- ?? ? `:core:domain:test --tests 'com.learnrun.core.domain.records.*' --tests 'com.learnrun.core.domain.assessment.AssessmentPlanFactoryTest' --console=plain` ???: 63? ??, ????????? 0?.
+- ? 311? ?? ??? ??? ??? ?? ?? `7c5bead5c`??, ?? dev ?? ??? ? ??? ??? ?? ????. ?? ?? ?? ??? MR Jenkins?? ????.
