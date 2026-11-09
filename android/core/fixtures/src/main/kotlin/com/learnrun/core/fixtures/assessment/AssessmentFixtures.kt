@@ -27,9 +27,11 @@ import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.run.TrackingEndReason
 import com.learnrun.core.domain.model.run.WeightSource
 import com.learnrun.core.domain.model.stage.AssessmentConfiguration
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.MeasurementEndReason
 import com.learnrun.core.domain.model.stage.MeasurementResult
 import com.learnrun.core.domain.model.stage.MeasurementType
+import com.learnrun.core.domain.stage.ProfileStageTarget
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import java.time.Instant
 import kotlin.math.roundToLong
@@ -250,96 +252,80 @@ object AssessmentFixtures {
             expected = valid(sustainedMs = 30 * MIN, distanceMeters = 5_000.0, pace = 360.0, endReason = MeasurementEndReason.GOAL),
         )
 
-    // quickstart US2 추천 표본(T031). 증가분·범위는 FakeLadderRules(004 초안 값)를 쓴다.
+    // quickstart US2 첫 여정 표본(T091). 기대값은 004 DefaultJourneyRules(stage-2.0.0)로 계산한 값이다.
+    // 003 단위 테스트는 FakeJourneyRules로 옮기기만 확인하고, 이 수치는 T120이 실제 규칙으로 다시 확인한다.
 
-    /** 2-2: 시간 축, 20분을 쉬지 않고 달림, 체감 3, 편한 페이스 7:00/km. */
-    val RECOMMEND_DURATION_20MIN_EX3 =
+    /** 2-2: 시간 고정 30분, 3km를 20분에 달림 → 늘리기 1단계 "30분 동안 3.97km". */
+    val JOURNEY_EXTEND_30MIN =
         RecommendSample(
-            name = "RECOMMEND_DURATION_20MIN_EX3",
+            name = "JOURNEY_EXTEND_30MIN",
             axis = Axis.DURATION,
             goal = Goal(Axis.DURATION, durationMs = 30 * MIN),
             sustainedMs = 20 * MIN,
-            distanceMeters = 2_857.1,
-            paceSecPerKm = 420.0,
-            perceivedExertion = 3,
-            expected =
-                LadderRecommendation(
-                    firstGoal = Goal(Axis.DURATION, durationMs = 16 * MIN),
-                    reason = "20분을 쉬지 않고 달렸으니 16분부터 시작해요",
-                    pace = PaceRange(405.0, 435.0),
-                    easedByExertion = false,
-                    easierGoal = Goal(Axis.DURATION, durationMs = 14 * MIN),
-                ),
-        )
-
-    /** 2-3: 2-2와 같고 체감 4라 한 칸 쉽게 잡는다. */
-    val RECOMMEND_DURATION_20MIN_EX4 =
-        RECOMMEND_DURATION_20MIN_EX3.copy(
-            name = "RECOMMEND_DURATION_20MIN_EX4",
-            perceivedExertion = 4,
-            expected =
-                LadderRecommendation(
-                    firstGoal = Goal(Axis.DURATION, durationMs = 14 * MIN),
-                    reason = "20분을 쉬지 않고 달렸으니 14분부터 시작해요. 힘들었다고 해서 한 칸 쉽게 잡았어요",
-                    pace = PaceRange(405.0, 435.0),
-                    easedByExertion = true,
-                    easierGoal = Goal(Axis.DURATION, durationMs = 12 * MIN),
-                ),
-        )
-
-    /**
-     * 2-4: 거리 축 300m, 체감 5. 240m에서 300m를 줄이면 최저 100m로 맞춘다.
-     * 추천 입력으로만 쓰는 표본이라 무효 판정(이동 10분)을 거치지 않는다. T091에서 VDOT 표본으로 바꾼다.
-     */
-    val RECOMMEND_DISTANCE_300M_EX5 =
-        RecommendSample(
-            name = "RECOMMEND_DISTANCE_300M_EX5",
-            axis = Axis.DISTANCE,
-            goal = Goal(Axis.DISTANCE, distanceMeters = 3_000.0),
-            sustainedMs = 3 * MIN,
-            distanceMeters = 300.0,
-            paceSecPerKm = 600.0,
-            perceivedExertion = 5,
-            expected =
-                LadderRecommendation(
-                    firstGoal = Goal(Axis.DISTANCE, distanceMeters = 100.0),
-                    reason = "300m를 쉬지 않고 달렸으니 100m부터 시작해요. 힘들었다고 해서 한 칸 쉽게 잡았어요",
-                    pace = PaceRange(585.0, 615.0),
-                    easedByExertion = true,
-                    easierGoal = Goal(Axis.DISTANCE, distanceMeters = 100.0),
-                ),
-        )
-
-    /** 2-5: 기록 줄이기 5km, 3km를 6:00/km로 측정, 체감 2. 예상 30:00 × 1.05 = 31:30. */
-    val RECOMMEND_RECORD_3KM_EX2 =
-        RecommendSample(
-            name = "RECOMMEND_RECORD_3KM_EX2",
-            axis = Axis.RECORD,
-            goal = Goal(Axis.RECORD, distanceMeters = 5_000.0),
-            targetDistanceMeters = 5_000.0,
-            sustainedMs = 18 * MIN,
             distanceMeters = 3_000.0,
-            paceSecPerKm = 360.0,
-            perceivedExertion = 2,
-            estimatedTargetTimeMs = 30 * MIN,
-            expected =
-                LadderRecommendation(
-                    firstGoal = Goal(Axis.RECORD, distanceMeters = 5_000.0, targetTimeMs = 31 * MIN + 30 * SEC),
-                    reason = "편한 페이스로 5km를 달리면 30분쯤 걸려서 31분 30초부터 시작해요",
-                    pace = PaceRange(345.0, 375.0),
-                    easedByExertion = false,
-                    easierGoal = Goal(Axis.RECORD, distanceMeters = 5_000.0, targetTimeMs = 32 * MIN + 30 * SEC),
-                ),
+            paceSecPerKm = 400.0,
+            perceivedExertion = 3,
+            expected = EXPECTED_EXTEND_30MIN,
         )
 
-    /** quickstart US2 추천 표본 전체. */
-    val US2: List<RecommendSample> by lazy {
-        listOf(
-            RECOMMEND_DURATION_20MIN_EX3,
-            RECOMMEND_DURATION_20MIN_EX4,
-            RECOMMEND_DISTANCE_300M_EX5,
-            RECOMMEND_RECORD_3KM_EX2,
+    /** 2-3: 거리 고정 10km, 4km를 26분에 달림 → 줄이기 1단계 "10km 75:59". */
+    val JOURNEY_REDUCE_10KM =
+        RecommendSample(
+            name = "JOURNEY_REDUCE_10KM",
+            axis = Axis.DISTANCE,
+            goal = Goal(Axis.DISTANCE, distanceMeters = 10_000.0),
+            sustainedMs = 26 * MIN,
+            distanceMeters = 4_000.0,
+            paceSecPerKm = 390.0,
+            perceivedExertion = 5,
+            expected = EXPECTED_REDUCE_10KM,
         )
+
+    /** 2-4: 시간 고정 30분, 1.1km를 10분에 달림. 1단계 페이스가 1km당 8분 30초보다 느려 버티기(10분 × 0.9)로 시작한다. */
+    val JOURNEY_HOLD_SLOW =
+        RecommendSample(
+            name = "JOURNEY_HOLD_SLOW",
+            axis = Axis.DURATION,
+            goal = Goal(Axis.DURATION, durationMs = 30 * MIN),
+            sustainedMs = 10 * MIN,
+            distanceMeters = 1_100.0,
+            paceSecPerKm = 545.0,
+            perceivedExertion = 2,
+            expected = EXPECTED_HOLD_SLOW,
+        )
+
+    /** 2-5: 처음 달려요. 페이스와 관계없이 가장 긴 연속 달리기 3분(450m) × 0.9로 버티기를 시작한다. */
+    val JOURNEY_HOLD_WALK_RUN =
+        RecommendSample(
+            name = "JOURNEY_HOLD_WALK_RUN",
+            axis = Axis.DURATION,
+            goal = Goal(Axis.DURATION, durationMs = 30 * MIN),
+            sustainedMs = 15 * MIN,
+            distanceMeters = 1_800.0,
+            paceSecPerKm = 400.0,
+            perceivedExertion = 4,
+            configuration = AssessmentConfiguration.WALK_RUN,
+            longestRunMs = 3 * MIN,
+            longestRunMeters = 450.0,
+            expected = EXPECTED_HOLD_WALK_RUN,
+        )
+
+    /** 2-6: 체중 줄이기 프로필은 목표 없는 시간 고정 30분으로 첫 여정을 만든다. */
+    val JOURNEY_WEIGHT =
+        RecommendSample(
+            name = "JOURNEY_WEIGHT",
+            axis = Axis.WEIGHT,
+            goal = Goal(Axis.WEIGHT, targetWeightKg = 63.0, periodWeeks = 8),
+            sustainedMs = 20 * MIN,
+            distanceMeters = 3_000.0,
+            paceSecPerKm = 400.0,
+            perceivedExertion = 3,
+            expected = EXPECTED_EXTEND_30MIN,
+        )
+
+    /** quickstart US2 첫 여정 표본 전체. 체감 강도는 1~5를 섞어 두었고 결과에 쓰이지 않는다(US2 AS7). */
+    val US2: List<RecommendSample> by lazy {
+        listOf(JOURNEY_EXTEND_30MIN, JOURNEY_REDUCE_10KM, JOURNEY_HOLD_SLOW, JOURNEY_HOLD_WALK_RUN, JOURNEY_WEIGHT)
     }
 
     /** 추천 표본의 유효 측정 결과. id·시각은 표본 값이다. */
@@ -356,7 +342,7 @@ object AssessmentFixtures {
             userId = owner,
             runId = runId,
             type = type,
-            configuration = AssessmentConfiguration.COMFORTABLE,
+            configuration = sample.configuration,
             sustainedMs = sample.sustainedMs,
             distanceMeters = sample.distanceMeters,
             comfortablePaceSecPerKm = sample.paceSecPerKm,
@@ -615,7 +601,29 @@ data class RecommendSample(
     val expected: LadderRecommendation,
     val targetDistanceMeters: Double? = null,
     val estimatedTargetTimeMs: Long? = null,
-)
+    val configuration: AssessmentConfiguration = AssessmentConfiguration.COMFORTABLE,
+    val longestRunMs: Long? = null,
+    val longestRunMeters: Double? = null,
+) {
+    /** 표본 측정의 계산 결과. 추천에는 처음 달려요의 가장 긴 연속 달리기만 쓰인다. */
+    val computation: MeasurementComputation
+        get() =
+            MeasurementComputation(
+                sustainedMs = sustainedMs,
+                distanceMeters = distanceMeters,
+                comfortablePaceSecPerKm = paceSecPerKm,
+                endReason = MeasurementEndReason.USER,
+                valid = true,
+                invalidReason = null,
+                estimatedTargetTimeMs = estimatedTargetTimeMs,
+                longestRunMs = longestRunMs,
+                longestRunMeters = longestRunMeters,
+            )
+
+    /** 표본 프로필의 스테이지 목표. 체중 줄이기는 ProfileStageTarget대로 목표 없는 시간 고정이다. */
+    val target: ProfileStageTarget
+        get() = ProfileStageTarget.of(axis, goal, targetDistanceMeters)
+}
 
 /** 측정 run 표본 입력. [legs]를 순서대로 이어 붙인 것이 출발부터 종료까지의 시간 축이다. */
 data class AssessmentRunSpec(
@@ -770,3 +778,47 @@ internal object AssessmentFixturesGeo {
 
     fun round6(value: Double): Double = Math.round(value * 1_000_000) / 1_000_000.0
 }
+
+// 004 DefaultJourneyRules(stage-2.0.0)로 계산한 첫 여정 기대값(T091). 표본 정의에서 참조한다.
+private val EXPECTED_EXTEND_30MIN =
+    LadderRecommendation(
+        kind = JourneyKind.EXTEND,
+        fixedValue = Goal(Axis.DURATION, durationMs = 30 * MIN),
+        finalTarget = null,
+        firstGoal = Goal(Axis.DURATION, durationMs = 30 * MIN, distanceMeters = 3_970.0),
+        reason = "3km를 20분에 달렸으니 30분 동안 3.97km부터 시작해요",
+        pace = PaceRange(438.4005037783375, 468.4005037783375),
+    )
+
+private val EXPECTED_REDUCE_10KM =
+    LadderRecommendation(
+        kind = JourneyKind.REDUCE,
+        fixedValue = Goal(Axis.DISTANCE, distanceMeters = 10_000.0),
+        finalTarget = null,
+        firstGoal = Goal(Axis.DISTANCE, distanceMeters = 10_000.0, targetTimeMs = 75 * MIN + 59 * SEC),
+        reason = "4km를 26분에 달렸으니 10km 75분 59초부터 시작해요",
+        pace = PaceRange(440.9, 470.9),
+    )
+
+private val EXPECTED_HOLD_SLOW =
+    LadderRecommendation(
+        kind = JourneyKind.HOLD,
+        fixedValue = Goal(Axis.DURATION, durationMs = 30 * MIN),
+        finalTarget = null,
+        firstGoal = Goal(Axis.DURATION, durationMs = 9 * MIN),
+        reason = "10분을 쉬지 않고 달렸으니 9분부터 늘려 가요",
+        pace = PaceRange(530.4545454545455, 560.4545454545455),
+    )
+
+// 30단계로 30분에 못 닿아 중간 목표 5분·10분을 고를 수 있다. 기본은 가장 어려운 10분이다(FR-024).
+private val EXPECTED_HOLD_WALK_RUN =
+    LadderRecommendation(
+        kind = JourneyKind.HOLD,
+        fixedValue = Goal(Axis.DURATION, durationMs = 30 * MIN),
+        finalTarget = null,
+        firstGoal = Goal(Axis.DURATION, durationMs = 2 * MIN + 42 * SEC),
+        reason = "3분을 쉬지 않고 달렸으니 2분 42초부터 늘려 가요",
+        pace = PaceRange(385.0, 415.0),
+        intermediateOptions = listOf(Goal(Axis.DURATION, durationMs = 5 * MIN), Goal(Axis.DURATION, durationMs = 10 * MIN)),
+        defaultIntermediate = Goal(Axis.DURATION, durationMs = 10 * MIN),
+    )
