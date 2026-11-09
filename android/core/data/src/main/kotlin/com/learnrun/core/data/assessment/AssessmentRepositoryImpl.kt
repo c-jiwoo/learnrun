@@ -32,6 +32,7 @@ import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.model.stage.ContinuousSegment
 import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.LadderReservationStatus
@@ -208,19 +209,25 @@ class AssessmentRepositoryImpl(
                     if (measurement.type == MeasurementType.REASSESSMENT) return@flatMap DomainResult.Failure(DomainError.Unavailable())
                     // 검사에 필요한 값이 없으면 시작하지 않는다. 추천 기록 값으로 대신하면 오래된 목표를 승인할 수 있다.
                     val target = currentTarget(db, userId) ?: return@flatMap validationFailure(ValidationCodes.REQUIRED, "axis")
-                    val computation = computationOf(db, userId, measurement)
+                    // 측정 run이 없으면 가장 긴 연속 달리기를 다시 구할 수 없어 재계산 값이 달라진다. 그때는 추천 기록을 그대로 쓴다.
+                    val computation =
+                        computationOf(db, userId, measurement)
+                            ?: return@flatMap startAsRecorded(reservation, journeyGoal, longest = null)
                     ProposalWriter(outbox, ids, journeyRules).recommend(measurement, computation, target).flatMap { current ->
-                        if (current.fixedValue.axis != reservation.axis || current.storedGoal() != reservation.goal) {
-                            DomainResult.Failure(DomainError.Conflict(ASSESSMENT_PROPOSAL_STALE))
-                        } else {
+                        when {
+                            current.fixedValue.axis != reservation.axis || current.storedGoal() != reservation.goal -> {
+                                DomainResult.Failure(DomainError.Conflict(ASSESSMENT_PROPOSAL_STALE))
+                            }
+
+                            // 중간 목표는 이 여정의 후보에서만 고른다. 후보가 없는 여정에는 넘기지 않는다(FR-024).
+                            journeyGoal != null && journeyGoal !in current.intermediateOptions -> {
+                                validationFailure(ValidationCodes.NOT_ALLOWED, "journeyGoal")
+                            }
+
                             // 목표 재검사와 첫 여정 생성을 같은 Room 트랜잭션에 묶는다.
-                            stages
-                                .selectLadder(
-                                    reservationId,
-                                    LadderChoice.DEFAULT,
-                                    journeyGoal,
-                                    LadderRecommender.longestContinuous(computation),
-                                ).map { }
+                            else -> {
+                                startAsRecorded(reservation, journeyGoal, LadderRecommender.longestContinuous(computation))
+                            }
                         }
                     }
                 }
@@ -314,16 +321,22 @@ class AssessmentRepositoryImpl(
             ?.toDomain()
             ?.let { ProfileStageTarget.of(it) }
 
-    // 측정 run이 있으면 다시 계산해 처음 달려요의 가장 긴 연속 달리기까지 얻는다. run이 없으면 저장값만 쓴다.
+    // 측정 run으로 다시 계산해 처음 달려요의 가장 긴 연속 달리기까지 얻는다. run이 없으면 null이다.
     private suspend fun computationOf(
         db: LearnRunDatabase,
         userId: Id,
         measurement: MeasurementResult,
-    ): MeasurementComputation =
+    ): MeasurementComputation? =
         when (val run = loadRun(db, userId, measurement.runId)) {
             is DomainResult.Success -> compute(run.value, measurement.type)
-            is DomainResult.Failure -> measurement.storedComputation()
+            is DomainResult.Failure -> null
         }
+
+    private suspend fun startAsRecorded(
+        reservation: LadderReservation,
+        journeyGoal: Goal?,
+        longest: ContinuousSegment?,
+    ): DomainResult<Unit> = stages.selectLadder(reservation.id, LadderChoice.DEFAULT, journeyGoal, longest).map { }
 
     private fun alreadySaved(): DomainResult.Failure = DomainResult.Failure(DomainError.Conflict(ASSESSMENT_ALREADY_SAVED))
 

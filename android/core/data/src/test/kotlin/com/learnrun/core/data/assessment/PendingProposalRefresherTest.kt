@@ -132,4 +132,39 @@ class PendingProposalRefresherTest {
             assertEquals(longer.measurementId, renewed.measurementId)
             assertEquals(Goal(Axis.DURATION, durationMs = 1_800_000), renewed.goal)
         }
+
+    @Test
+    fun `바뀐 목표로 여정을 풀 수 없으면 오래된 제안을 닫는다`() =
+        runTest {
+            val old = savedProposal()
+
+            // 002 T170 전에는 거리 고정에 거리 값이 없으면 004가 여정을 풀지 못한다.
+            assertEquals(DomainResult.Success(null), refresher.refresh(profile(Axis.DISTANCE, null)))
+            assertEquals(
+                LadderReservationStatus.CANCELLED,
+                stages
+                    .observeReservations()
+                    .first()
+                    .single { it.id == old.id }
+                    .status,
+            )
+        }
+
+    @Test
+    fun `측정 run이 없으면 판단하지 않고 제안을 그대로 둔다`() =
+        runTest {
+            val old = savedProposal()
+            account.db.runDao().deleteRun(
+                account.db
+                    .stageDao()
+                    .getMeasurement(old.measurementId.toString())!!
+                    .runId,
+            )
+
+            assertEquals(
+                DomainResult.Success(null),
+                refresher.refresh(profile(Axis.DISTANCE, Goal(Axis.DISTANCE, distanceMeters = 3_000.0))),
+            )
+            assertEquals(listOf(old), stages.observeReservations().first())
+        }
 }

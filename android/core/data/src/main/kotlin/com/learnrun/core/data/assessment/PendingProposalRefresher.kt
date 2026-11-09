@@ -65,23 +65,38 @@ class PendingProposalRefresher(
                 val measurement =
                     db.stageDao().getMeasurement(pending.measurementId.toString())?.toDomain()
                         ?: return@transact DomainResult.Success(null)
-                val run = db.runDao().getAggregate(measurement.runId.toString())?.toDomain()
+                // 측정 run이 없으면 가장 긴 연속 달리기를 다시 구할 수 없어 비교 값이 달라진다. 그때는 판단하지 않는다.
                 val computation =
-                    run
+                    db
+                        .runDao()
+                        .getAggregate(measurement.runId.toString())
+                        ?.toDomain()
                         ?.takeIf { it.userId == userId && it.kind == RunKind.ASSESSMENT && it.endedAt != null }
                         ?.let { MeasurementCalculator.compute(it, AssessmentPlanFactory.fromRun(it, measurement.type)) }
-                        ?: measurement.storedComputation()
-                writer.recommend(measurement, computation, target).flatMap { renewedRecommendation ->
-                    if (renewedRecommendation.fixedValue.axis == pending.axis && renewedRecommendation.storedGoal() == pending.goal) {
-                        return@flatMap DomainResult.Success(null)
-                    }
-                    ReservationPolicy.onCancel(reservations, pending.id).flatMap { cancelled ->
-                        writer.create(userId, measurement, computation, target).map { renewed ->
-                            val updated = reservations.map { if (it.id == cancelled.id) cancelled else it }
-                            val rows = listOf(cancelled) + ReservationPolicy.onNewProposal(updated, renewed)
-                            writer.save(db, userId, renewed.id, rows)
-                            renewed
+                        ?: return@transact DomainResult.Success(null)
+                val renewedRecommendation =
+                    when (val result = writer.recommend(measurement, computation, target)) {
+                        is DomainResult.Success -> {
+                            result.value
                         }
+
+                        is DomainResult.Failure -> {
+                            // 지금 목표로는 여정을 풀 수 없다. 옛 목표 제안을 남기면 "시작"이 계속 실패하므로 닫는다.
+                            return@transact ReservationPolicy.onCancel(reservations, pending.id).map { cancelled ->
+                                writer.save(db, userId, cancelled.id, listOf(cancelled))
+                                null
+                            }
+                        }
+                    }
+                if (renewedRecommendation.fixedValue.axis == pending.axis && renewedRecommendation.storedGoal() == pending.goal) {
+                    return@transact DomainResult.Success(null)
+                }
+                ReservationPolicy.onCancel(reservations, pending.id).flatMap { cancelled ->
+                    writer.create(userId, measurement, computation, target).map { renewed ->
+                        val updated = reservations.map { if (it.id == cancelled.id) cancelled else it }
+                        val rows = listOf(cancelled) + ReservationPolicy.onNewProposal(updated, renewed)
+                        writer.save(db, userId, renewed.id, rows)
+                        renewed
                     }
                 }
             }
@@ -89,7 +104,7 @@ class PendingProposalRefresher(
     }
 }
 
-// 측정 run이 없을 때 저장된 측정값만으로 만든 계산 결과. 가장 긴 연속 달리기는 없다.
+// 저장된 측정값으로 만든 계산 결과. 결과 화면 재열람에 쓰고, 가장 긴 연속 달리기는 없다.
 internal fun MeasurementResult.storedComputation() =
     MeasurementComputation(
         sustainedMs = sustainedMs,

@@ -183,6 +183,39 @@ class AssessmentRepositoryFirstTest {
         }
 
     @Test
+    fun `후보에 없는 중간 목표나 후보가 없는 여정의 중간 목표는 거절한다`() =
+        runTest {
+            val withOptions = insertRun(AssessmentRunSpec(legs = listOf(Leg.Move(10 * MIN, 600_000.0 / 1_100))), seed = 1)
+            saveProfile(Axis.DISTANCE, Goal(Axis.DISTANCE, distanceMeters = 42_195.0))
+            val reservation = repository.saveValid(withOptions.id, perceivedExertion = 3).getOrNull()!!
+            val notAnOption = Goal(Axis.DISTANCE, distanceMeters = 4_000.0)
+
+            assertEquals(
+                DomainResult.Failure(DomainError.Validation(ValidationCodes.NOT_ALLOWED, "journeyGoal")),
+                repository.start(reservation.id, notAnOption),
+            )
+            assertNull(stages.observe().first())
+
+            saveProfile(Axis.DURATION, Goal(Axis.DURATION, durationMs = 30 * MIN))
+            val plain = repository.saveValid(insertRun(AssessmentFixtures.USER_12MIN.spec, seed = 2).id, 3).getOrNull()!!
+            assertEquals(
+                DomainResult.Failure(DomainError.Validation(ValidationCodes.NOT_ALLOWED, "journeyGoal")),
+                repository.start(plain.id, Goal(Axis.DURATION, durationMs = 20 * MIN)),
+            )
+        }
+
+    @Test
+    fun `측정 run이 없으면 재계산 없이 추천 기록대로 시작한다`() =
+        runTest {
+            val run = insertRun(AssessmentFixtures.USER_12MIN.spec)
+            val reservation = repository.saveValid(run.id, perceivedExertion = 3).getOrNull()!!
+            account.db.runDao().deleteRun(run.id.toString())
+
+            assertEquals(DomainResult.Success(Unit), repository.start(reservation.id))
+            assertEquals(reservation.recommendedFirstGoal, stages.observe().first()!!.maintenanceGoal)
+        }
+
+    @Test
     fun `004가 여정을 풀지 못하면 앱을 멈추지 않고 제안 없이 실패를 돌려준다`() =
         runTest {
             // 처음 달려요의 가장 긴 연속 달리기가 1분이면 시간 고정 30분 버티기를 004가 30단계 안에 풀지 못한다(004 확인 필요).
