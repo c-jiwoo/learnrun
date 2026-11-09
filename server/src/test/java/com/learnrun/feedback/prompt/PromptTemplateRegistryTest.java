@@ -68,6 +68,29 @@ class PromptTemplateRegistryTest {
   }
 
   @Test
+  void report_v3은_결과_수준_안내_이유를_받고_출력_토큰_1600을_쓴다() {
+    PromptTemplateRegistry registry =
+        registry(Map.of("learnrun.feedback.prompt-version", "report-v3"));
+
+    RenderedPrompt prompt =
+        registry.render(
+            new FeedbackInputAssembler()
+                .assemble(
+                    RunSamples.start(),
+                    RunSamples.tracking(),
+                    RunSamples.report(),
+                    new FeedbackInputAssembler.Extras(12, "CURRENT")));
+
+    assertEquals("report-v3", prompt.promptVersion());
+    assertEquals(ResponseFormat.JSON_SECTIONS, prompt.responseFormat());
+    assertEquals(1600, prompt.maxOutputTokens());
+    assertTrue(prompt.system().contains("levelGuidance"));
+    assertTrue(prompt.user().contains("\"levelGuidance\""));
+    assertTrue(registry.asksRecommendationReason());
+    assertTrue(registry.explainsLevelGuidance());
+  }
+
+  @Test
   void 요청에_남길_판정_기준_버전을_묶는다() {
     var versions = registry(Map.of()).versions();
 
