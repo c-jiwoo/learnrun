@@ -1,5 +1,7 @@
 # Quickstart: 갤럭시 워치·Health Connect 검증
 
+2026-11-07 여정 연동(T054~T061)의 자동 검증 결과는 [verification.md](verification.md)를 참고한다. 실기기 완료 여부는 [field-test-results.md](field-test-results.md)에서 관리한다.
+
 ## 1. 공통 계약과 Fake
 
 실기기 없이 먼저 검증한다.

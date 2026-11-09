@@ -38,6 +38,15 @@ data class WatchPrepEnvelope(
             required(start.runId, "request.start.runId")
             if (start.runId != null) check(start.runId == snapshot.runId, "snapshot.runId", ValidationCodes.MISMATCH)
             nested("snapshot", snapshot.validate())
+            start.startSnapshot?.let {
+                nested("request.start.startSnapshot", it.validate())
+                check(
+                    it.journeyId == snapshot.journeyId && it.journeyKind == snapshot.journeyKind &&
+                        it.stageRuleVersion == snapshot.stageRuleVersion,
+                    "snapshot.journeyKind",
+                    ValidationCodes.MISMATCH,
+                )
+            }
         }
 
     /** [validate]에 더해 [startedAt]을 snapshot의 zoneId로 바꾼 날짜가 snapshot 날짜와 같은지 본다. 날짜를 다시 계산하지 않는다. */
