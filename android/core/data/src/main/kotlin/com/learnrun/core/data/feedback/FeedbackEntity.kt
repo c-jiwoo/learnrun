@@ -34,6 +34,9 @@ enum class FeedbackFormatCode {
  * @property displayOnResult 서버 보조 지표(생성 지연 15초 이내). 결과 화면 표시 판단에는 쓰지 않는다.
  * @property formatVersion 018 출력 형식. DB version 21에서 추가했고 이전 행은 기본값 SENTENCES_V1이다.
  * @property sections 018 세 칸(JSON TEXT). SECTIONS_V1이고 GENERATED일 때만 있다.
+ * @property recommendationReason 018 US7 추천 이유. DB version 25에서 추가했다. GENERATED일 때만 있다.
+ * @property recommendationBasisKind 이유를 만들 때 본 추천 종류(MAINTENANCE | CHALLENGE)
+ * @property recommendationBasisReasons 이유를 만들 때 본 억제 사유 코드를 쉼표로 이은 값. 기록 도전이면 빈 문자열
  */
 @Entity(
     tableName = "feedback_results",
@@ -51,6 +54,9 @@ data class FeedbackEntity(
     @ColumnInfo(name = "format_version", defaultValue = "SENTENCES_V1") val formatVersion: FeedbackFormatCode =
         FeedbackFormatCode.SENTENCES_V1,
     val sections: ReportSections? = null,
+    @ColumnInfo(name = "recommendation_reason") val recommendationReason: String? = null,
+    @ColumnInfo(name = "recommendation_basis_kind") val recommendationBasisKind: String? = null,
+    @ColumnInfo(name = "recommendation_basis_reasons") val recommendationBasisReasons: String? = null,
 )
 
 /**

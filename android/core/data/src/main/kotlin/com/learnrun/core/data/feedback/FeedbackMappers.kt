@@ -1,7 +1,9 @@
 package com.learnrun.core.data.feedback
 
+import com.learnrun.core.domain.model.run.RecommendationKind
 import com.learnrun.core.domain.port.FeedbackEmptyReason
 import com.learnrun.core.domain.port.FeedbackView
+import com.learnrun.core.domain.port.RecommendationReasonText
 import com.learnrun.core.domain.port.ReportSections
 
 /** 서버가 더 바꾸지 않는 상태. polling은 이 상태를 받으면 멈춘다. */
@@ -37,7 +39,31 @@ internal fun FeedbackViewDto.toEntity(): FeedbackEntity? {
             sections
                 ?.takeIf { generated && format == FeedbackFormatCode.SECTIONS_V1 }
                 ?.let { ReportSections(it.good, it.shortfall, it.next) },
+        // 018 US7: 이유는 GENERATED이고 basis 종류를 아는 값일 때만 둔다.
+        recommendationReason = recommendationReason?.takeIf { generated && knownKind(it.basis.kind) }?.text,
+        recommendationBasisKind = recommendationReason?.takeIf { generated && knownKind(it.basis.kind) }?.basis?.kind,
+        recommendationBasisReasons =
+            recommendationReason
+                ?.takeIf { generated && knownKind(it.basis.kind) }
+                ?.basis
+                ?.reasons
+                ?.joinToString(","),
     )
+}
+
+private fun knownKind(kind: String): Boolean = kind == RecommendationKind.MAINTENANCE.name || kind == RecommendationKind.CHALLENGE.name
+
+private fun FeedbackEntity.reasonText(): RecommendationReasonText? {
+    val text = recommendationReason ?: return null
+    val kind = RecommendationKind.entries.firstOrNull { it.name == recommendationBasisKind } ?: return null
+    val reasons =
+        recommendationBasisReasons
+            ?.split(',')
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            ?.toSet()
+            .orEmpty()
+    return RecommendationReasonText(text, kind, reasons)
 }
 
 /** Room 결과와 반응을 화면 상태로 바꾼다(010 android-interfaces FeedbackView). 행이 없으면 Waiting. */
@@ -58,6 +84,7 @@ internal fun toView(
                 helpful = reaction?.helpfulAt != null,
                 shownOnResultAt = reaction?.shownOnResultAt,
                 sections = result.sections,
+                recommendationReason = result.reasonText(),
             )
         }
 
