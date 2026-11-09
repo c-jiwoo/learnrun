@@ -1,6 +1,10 @@
 package com.learnrun.wear.run
 
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.tracking.RunSessionState
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
+import com.learnrun.core.domain.watch.WatchRunDisplaySnapshot
+import com.learnrun.core.fixtures.watch.WatchScenarios
 import com.learnrun.wear.connection.WearStartFailure
 import com.learnrun.wear.sensor.WearSensorSample
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -8,8 +12,134 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.util.UUID
 
 class PhoneWatchDisplayTest {
+    private fun snapshot(
+        seq: Long = 1,
+        at: Long = now,
+    ) = WatchRunDisplaySnapshot(
+        WatchScenarios.RUN_ID,
+        seq,
+        at,
+        RunSessionState.RUNNING,
+        60_000,
+        200.0,
+        300.0,
+        null,
+        170.0,
+        null,
+        800.0,
+        false,
+        0.2,
+        false,
+    )
+
+    @Test
+    fun `거절한 무효 만료 미래 snapshot은 정상 메시지의 순서 기준을 바꾸지 않는다`() {
+        val rejected =
+            listOf(
+                snapshot(100).copy(goalProgress = 2.0),
+                snapshot(100).copy(state = RunSessionState.FINISHING),
+                snapshot(100).copy(protocolVersion = "2.0"),
+                snapshot(100).copy(runId = Id(UUID.randomUUID())),
+                snapshot(100, -WatchRunDisplaySnapshot.FRESHNESS_NANOS - 1),
+                snapshot(100, WatchRunDisplaySnapshot.FUTURE_TOLERANCE_NANOS + 1),
+            )
+        // 만료 사례도 생성 시각 자체는 유효하도록 현재 워치 시각을 뒤로 옮긴다.
+        now = WatchRunDisplaySnapshot.FRESHNESS_NANOS + 1
+        for (invalid in rejected) {
+            display.start(runId = WatchScenarios.RUN_ID)
+            display.update(snapshot())
+            display.update(invalid.copy(watchGeneratedAtNanos = invalid.watchGeneratedAtNanos + now))
+            assertEquals(
+                1L,
+                display.state.value!!
+                    .display!!
+                    .seq,
+            )
+            display.update(snapshot(2).copy(distanceMeters = 250.0))
+            assertEquals(
+                2L,
+                display.state.value!!
+                    .display!!
+                    .seq,
+            )
+            assertEquals(
+                250.0,
+                display.state.value!!
+                    .display!!
+                    .distanceMeters,
+            )
+        }
+    }
+
+    @Test
+    fun `다른 기록과 중복 역순 및 종료 뒤 표시는 무시한다`() {
+        display.update(snapshot())
+        assertNull(display.state.value)
+        display.start(runId = WatchScenarios.RUN_ID)
+        display.update(snapshot().copy(runId = Id(UUID.randomUUID())))
+        assertNull(display.state.value!!.display)
+        display.update(snapshot(2))
+        display.update(snapshot(1).copy(distanceMeters = 1.0))
+        display.update(snapshot(2).copy(distanceMeters = 2.0))
+        assertEquals(
+            200.0,
+            display.state.value!!
+                .display!!
+                .distanceMeters,
+        )
+        display.finish()
+        display.update(snapshot(3))
+        assertNull(display.state.value)
+        display.start(runId = WatchScenarios.RUN_ID)
+        assertNull(display.state.value!!.display)
+    }
+
+    @Test
+    fun `휴대폰 지표는 생성 시각으로 만료되고 시각 보정한 로컬 심박은 남는다`() {
+        display.start(runId = WatchScenarios.RUN_ID)
+        display.update(snapshot())
+        now = WatchRunDisplaySnapshot.FRESHNESS_NANOS
+        display.tick()
+        assertEquals(
+            0.2,
+            display.state.value!!
+                .display!!
+                .goalProgress,
+        )
+        now += 1
+        display.sample(heartRate(now + 9_000_000L, 150))
+        assertNull(display.state.value!!.display)
+        assertEquals(150, bpm)
+        display.update(snapshot(2, 0))
+        assertNull(display.state.value!!.display)
+        display.update(snapshot(3))
+        assertEquals(
+            200.0,
+            display.state.value!!
+                .display!!
+                .distanceMeters,
+        )
+    }
+
+    @Test
+    fun `잘못된 값과 너무 먼 미래는 표시하지 않고 일시정지는 휴대폰을 따른다`() {
+        display.start(runId = WatchScenarios.RUN_ID)
+        display.update(snapshot().copy(goalProgress = 2.0))
+        assertNull(display.state.value!!.display)
+        display.update(snapshot(2, WatchRunDisplaySnapshot.FUTURE_TOLERANCE_NANOS + 1))
+        assertNull(display.state.value!!.display)
+        display.update(snapshot(3).copy(state = RunSessionState.PAUSED))
+        assertTrue(display.state.value!!.paused)
+        display.pause(false)
+        assertFalse(display.state.value!!.paused)
+        display.fail(WearStartFailure.SENSOR_START)
+        display.update(snapshot(4))
+        assertNull(display.state.value)
+    }
+
     @Test
     fun `시작 ACK 실패 안내가 켜져도 심박 게이지와 기준을 유지한다`() {
         display.start(200)

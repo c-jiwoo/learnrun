@@ -9,7 +9,7 @@
     <string name="run_exercise_settings_open">앱 설정 열기</string>
     <string name="run_exercise_settings_dismiss">돌아가기</string>
     <string name="run_phone_watch_title">휴대폰과 함께</string>
-    <string name="run_phone_paused">일시정지 중 · 휴대폰에서 다시 시작해 주세요</string>
+    <string name="run_phone_paused">휴대폰에서 재개</string>
     <string name="run_heart_rate_unit">현재 심박 · bpm</string>
     <string name="run_kind_challenge">도전</string>
     <string name="run_kind_maintenance">기록 유지</string>
@@ -37,7 +37,10 @@
     <!-- 휴대폰+워치 측정 중 알림(013 T017) -->
     <string name="measuring_channel">러닝 측정</string>
     <string name="measuring_title">휴대폰과 함께 심박을 재고 있어요</string>
-    <string name="run_phone_controls">러닝 조작은 휴대폰에서 해 주세요</string>
+    <string name="run_phone_controls">휴대폰에서 조작</string>
+    <string name="run_phone_data_waiting">휴대폰 지표 수신을 기다리고 있어요</string>
+    <string name="run_cadence">케이던스 %1$s spm</string>
+    <string name="run_cadence_value">%1$s spm</string>
     <!-- 워치만 달리기(013 US6) -->
     <string name="standalone_title">워치로 기록하고 있어요</string>
     <string name="run_no_prep">휴대폰에서 러닝이나 측정을 시작해 주세요. 워치만 쓰려면 시작 화면에서 \"워치만\"을 골라 준비해 주세요.</string>

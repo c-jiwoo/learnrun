@@ -16,6 +16,7 @@ import com.learnrun.core.domain.tracking.RunSessionState
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.domain.watch.HeartRatePolicy
 import com.learnrun.core.domain.watch.WatchPrepEnvelope
+import com.learnrun.core.domain.watch.WatchRunDisplaySnapshot
 import com.learnrun.wear.connection.WearStartFailure
 import com.learnrun.wear.sensor.WearGpsState
 import com.learnrun.wear.sensor.WearSensorSample
@@ -57,6 +58,7 @@ sealed interface WearRunUiState {
         val startAckFailed: Boolean = false,
         val maxHeartRateBpm: Int? = null,
         val heartRateTrusted: Boolean = true,
+        val display: WatchRunDisplaySnapshot? = null,
     ) : WearRunUiState {
         val heartRateProgress: Float?
             get() = HeartRatePolicy.gaugeProgress(heartRateBpm, maxHeartRateBpm, heartRateTrusted)

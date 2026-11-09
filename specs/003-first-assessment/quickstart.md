@@ -33,17 +33,17 @@ golden fixture는 같은 seed·clock이면 같은 run을 만든다. 같은 run�
 
 | # | 대상 | 입력 | 기대 결과 |
 | --- | --- | --- | --- |
-| 1-1 | AS1, FR-001·002 | NEW·DURATION 목표 없음 / CURRENT·DISTANCE 5km로 005 측정 모드 진입 | 안내 카드: "걷고 달리기를 번갈아 해요", 안전 상한 30분, 목표 없음 안내 / "편한 속도로 쉬지 않고 달려요", 5km 도달 또는 90분. 둘 다 "첫 측정을 해야 스테이지가 만들어져요" |
+| 1-1 | AS1, FR-001·002 | NEW·DURATION 목표 없음 / CURRENT·DISTANCE 5km로 005 측정 모드 진입 | 안내 카드: "뛸 수 있는 속도로 10분 동안 쉬지 않고 달려요", 이동 10분에 끝남(목표 도달 조건 없음) / "편한 속도로 쉬지 않고 달려요", 5km 도달 또는 90분. 둘 다 "첫 측정을 해야 스테이지가 만들어져요" |
 | 1-2 | FR-007 | 기본 러닝 방식이 워치만인 계정 | 워치만 잠김, 휴대폰만·휴대폰+워치로만 시작. 체크인 없음. run `kind=ASSESSMENT`, `checkIn=null` |
 | 1-3 | AS2, FR-003 | 출발 | `assessment.start` cue 한 번 |
-| 1-4 | AS3 | NEW 계획의 segment 목록 | 0~1분 RUN, 1~2분 WALK, … 경계마다 cue |
-| 1-5 | AS4, FR-004 | `AssessmentEndPolicy`에 진행 상태 주입 | HUD에 경과·거리·페이스·목표까지 남은 거리(목표 없으면 안전 상한까지 남은 시간) |
+| 1-4 | AS3, FR-002 | NEW 계획, 이동 10분 도달(중간에 15초 정지 포함) | `segments` 빈 목록·구간 cue 없음, 정지 시간을 뺀 이동 10분에 `SAFETY_LIMIT`로 끝남, 목표 거리에 먼저 닿아도 끝나지 않음 |
+| 1-5 | AS4, FR-004 | `AssessmentEndPolicy`에 진행 상태 주입 | HUD에 경과·거리·페이스·남은 값(NEW는 이동 10분까지 남은 시간, 그 외 목표까지 남은 거리, 목표 없으면 안전 상한까지 남은 시간) |
 | 1-6 | AS5, FR-005 | 8분 지점 "더 이상 못 뛰겠어요" | `endReason=USER`, 세 측정값 표시 |
 | 1-7 | AS6 | 5km 도달 표본 / 90분 경과 표본 | 확인 없이 자동 종료, `GOAL` / `SAFETY_LIMIT`, 해당 cue |
 | 1-8 | AS7, FR-006 | 12분 지점부터 25초 정지 표본 | 정지 20초 시점에 종료, `endReason=STOP`, `sustainedMs`는 12분 지점까지의 이동 시간(2026-11-06 자동 일시정지 제거로 켜짐·꺼짐 비교는 삭제) |
 | 1-9 | research R4 | 5분 지점 10초 정지 후 재개, 15분에 USER 종료 | 측정 계속, `sustainedMs`=15분−10초 |
 | 1-10 | Edge, FR-009 | 앱 종료 공백(`APP_GAP`) 15초 후 재개 / 40초 후 재실행 | 이어서 측정, 버틴 시간 연속 유지·공백 15초는 더하지 않음 / 마지막 중간 저장 시각에 `APP_EXIT` 종료 후 유효 기준 판정 |
-| 1-11 | Edge | NEW 걷기 구간에서 25초 정지 | 정지 시점까지 버틴 시간, 걷기 자체는 멈춤 아님 |
+| 1-11 | Edge | NEW 측정 중 걷다가 25초 정지 | 정지 시점까지 버틴 시간, 걷기 자체는 멈춤 아님. 이동 10분 전이라 무효 `SHORT_MOVING_TIME` |
 | 1-12 | AS8, FR-016, SC-004 | 첫 유효 측정 전 004 홈 | 잠금 화면 문구와 측정 시작 버튼, 나의 기록·설정 탭 사용 가능, 자유 러닝 진입점 없음 |
 | 1-13 | FR-002, research R3 | DURATION 목표 없음 / 과거 WEIGHT / RECORD 목표 기록 없음 측정 run을 `POST /me/runs:sync` | 모두 수용. `goalSnapshot.goal`은 null / 시작 당시 WEIGHT 목표 복사(없으면 null) / `{RECORD, distanceMeters}` (001 계약 1.1.0). WEIGHT 프로필의 새 측정은 DURATION·`goal` null로 시작 |
 
@@ -70,7 +70,7 @@ golden fixture는 같은 seed·clock이면 같은 run을 만든다. 같은 run�
 | 3-1 | AS1, FR-009·017 | 이동 2분 50초 / 거리 280m 표본 | 무효 `SHORT_MOVING_TIME` / `SHORT_DISTANCE`, 체감 강도 질문 없음, "다시 재기"만, 잠금 유지 |
 | 3-2 | AS2 | 정확도 30m 점이 이동 시간 60% | `POOR_GPS`, "신호가 좋은 곳에서 다시 재 봐요" |
 | 3-3 | Edge | 측정 중 위치 권한 회수(`PERMISSION_REVOKED` fixture) | 기록 저장, 무효 `PERMISSION_REVOKED` |
-| 3-4 | Edge, FR-021 | 무효 3회 연속(STOP + SHORT_DISTANCE) | "걷기는 멈춤이 아니에요"와 걷기·달리기 섞기 권유 강조, 임시 사다리 없음 |
+| 3-4 | Edge, FR-021 | 무효 3회 연속(STOP + SHORT_DISTANCE) | "걷기는 멈춤이 아니에요"와 "걸어서라도 10분 동안 멈추지 말아요" 안내 강조, 임시 사다리 없음 |
 | 3-5 | AS3, FR-018 | stage 있는 계정에서 설정·나의 기록 "실력 재기" | 첫 측정과 같은 방식, 결과 `type=REASSESSMENT`. 재측정 권유 알림 없음 |
 | 3-6 | AS4, FR-019 | 유효 재측정 + 체감 강도 | 새 1단계 목표·이유·페이스와 "선택 후 다음 러닝부터 적용", 새로 짜기(기본/조금 쉽게)·지금 스테이지 유지. 선택 전 stage 불변 |
 | 3-7 | AS5·9, FR-020 | 현재 스테이지 8, 스테이지 9 도전 실패 후 새로 짜기 → 같은 주 다음 스테이지 러닝 출발(004 실제 규칙) | 예약 `RESERVED` → `APPLIED`, 새 사다리 시작 9, 교체 이력 생성. 이전 run·XP·연속 기록 그대로 |

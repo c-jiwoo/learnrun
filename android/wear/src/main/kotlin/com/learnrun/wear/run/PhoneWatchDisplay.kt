@@ -1,6 +1,10 @@
 package com.learnrun.wear.run
 
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.tracking.RunSessionState
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
+import com.learnrun.core.domain.watch.WatchRunDisplaySnapshot
 import com.learnrun.wear.connection.WearStartFailure
 import com.learnrun.wear.sensor.WearSensorSample
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,9 +23,16 @@ class PhoneWatchDisplay(
     val failure = startFailure.asStateFlow()
     private var latest: WearSensorSample? = null
     private var latestDisplayNanos = 0L
+    private var runId: RunId? = null
+    private var displaySeq = 0L
 
     @Synchronized
-    fun start(maxHeartRateBpm: Int? = null) {
+    fun start(
+        maxHeartRateBpm: Int? = null,
+        runId: RunId? = null,
+    ) {
+        this.runId = runId
+        displaySeq = 0
         startFailure.value = null
         latest = null
         mutable.value = WearRunUiState.PhoneWatch(null, paused = false, maxHeartRateBpm = maxHeartRateBpm?.takeIf { it > 0 })
@@ -53,7 +64,23 @@ class PhoneWatchDisplay(
                 ?.takeIf {
                     now - latestDisplayNanos in 0..TrackingRuleConfig.DEFAULT.heartRateRecentMs * NANOS_PER_MS
                 }?.heartRateBpm
-        mutable.value = current.copy(heartRateBpm = bpm, heartRateTrusted = latest?.trusted == true)
+        mutable.value =
+            current.copy(
+                heartRateBpm = bpm,
+                heartRateTrusted = latest?.trusted == true,
+                display = current.display?.takeIf { it.isFresh(now) },
+            )
+    }
+
+    /** 표시로 측정을 시작하지 않는다. 이미 열린 run의 최신·유효한 값만 반영한다. */
+    @Synchronized
+    fun update(snapshot: WatchRunDisplaySnapshot) {
+        val current = mutable.value ?: return
+        if (snapshot.runId != runId || snapshot.seq <= displaySeq || snapshot.validate() is DomainResult.Failure) return
+        if (!snapshot.isFresh(nowNanos())) return
+        displaySeq = snapshot.seq
+        mutable.value =
+            current.copy(display = snapshot, paused = snapshot.state == RunSessionState.PAUSED)
     }
 
     @Synchronized
@@ -63,6 +90,8 @@ class PhoneWatchDisplay(
 
     @Synchronized
     fun finish() {
+        runId = null
+        displaySeq = 0
         latest = null
         mutable.value = null
     }
