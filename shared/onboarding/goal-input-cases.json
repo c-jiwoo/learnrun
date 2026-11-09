@@ -227,16 +227,6 @@
       "expected": []
     },
     {
-      "name": "기록 5km 1km당 2분",
-      "axis": "RECORD",
-      "input": {
-        "distanceMeters": 5000.0,
-        "targetTimeMs": 600000
-      },
-      "currentWeightKg": null,
-      "expected": []
-    },
-    {
       "name": "기록 5km 1km당 15분",
       "axis": "RECORD",
       "input": {
@@ -452,6 +442,474 @@
         {
           "code": "PERIOD_OUT_OF_RANGE",
           "field": "goal.periodWeeks"
+        }
+      ]
+    },
+    {
+      "name": "기록 5km 12분",
+      "axis": "RECORD",
+      "input": {
+        "distanceMeters": 5000.0,
+        "targetTimeMs": 720000
+      },
+      "currentWeightKg": null,
+      "expected": [
+        {
+          "code": "TARGET_TIME_OUT_OF_RANGE",
+          "field": "goal.targetTimeMs"
+        }
+      ]
+    },
+    {
+      "name": "기록 세계 한계 1000m 133295ms",
+      "axis": "RECORD",
+      "input": {
+        "distanceMeters": 1000.0,
+        "targetTimeMs": 133295
+      },
+      "currentWeightKg": null,
+      "expected": [
+        {
+          "code": "TARGET_TIME_OUT_OF_RANGE",
+          "field": "goal.targetTimeMs"
+        }
+      ]
+    },
+    {
+      "name": "기록 세계 한계 1000m 133296ms",
+      "axis": "RECORD",
+      "input": {
+        "distanceMeters": 1000.0,
+        "targetTimeMs": 133296
+      },
+      "currentWeightKg": null,
+      "expected": [
+        {
+          "code": "TARGET_TIME_OUT_OF_RANGE",
+          "field": "goal.targetTimeMs"
+        }
+      ]
+    },
+    {
+      "name": "기록 세계 한계 1000m 133297ms",
+      "axis": "RECORD",
+      "input": {
+        "distanceMeters": 1000.0,
+        "targetTimeMs": 133297
+      },
+      "currentWeightKg": null,
+      "expected": []
+    },
+    {
+      "name": "기록 세계 한계 1500m 205999ms",
+      "axis": "RECORD",
+      "input": {
+        "distanceMeters": 1500.0,
+        "targetTimeMs": 205999
+      },
+      "currentWeightKg": null,
+      "expected": [
+        {
+          "code": "TARGET_TIME_OUT_OF_RANGE",
+          "field": "goal.targetTimeMs"
+        }
+      ]
+    },
+    {
+      "name": "기록 세계 한계 1500m 206000ms",
+      "axis": "RECORD",
+      "input": {
+        "distanceMeters": 1500.0,
+        "targetTimeMs": 206000
+      },
+      "currentWeightKg": null,
+      "expected": [
+        {
+          "code": "TARGET_TIME_OUT_OF_RANGE",
+          "field": "goal.targetTimeMs"
+        }
+      ]
+    },
+    {
+      "name": "기록 세계 한계 1500m 206001ms",
+      "axis": "RECORD",
+      "input": {
+        "distanceMeters": 1500.0,
+        "targetTimeMs": 206001
+      },
+      "currentWeightKg": null,
+      "expected": []
+    },
+    {
+      "name": "기록 세계 한계 3000m 437549ms",
+      "axis": "RECORD",
+      "input": {
+        "distanceMeters": 3000.0,
+        "targetTimeMs": 437549
+      },
+      "currentWeightKg": null,
+      "expected": [
+        {
+          "code": "TARGET_TIME_OUT_OF_RANGE",
+          "field": "goal.targetTimeMs"
+        }
+      ]
+    },
+    {
+      "name": "기록 세계 한계 3000m 437550ms",
+      "axis": "RECORD",
+      "input": {
+        "distanceMeters": 3000.0,
+        "targetTimeMs": 437550
+      },
+      "currentWeightKg": null,
+      "expected": [
+        {
+          "code": "TARGET_TIME_OUT_OF_RANGE",
+          "field": "goal.targetTimeMs"
+        }
+      ]
+    },
+    {
+      "name": "기록 세계 한계 3000m 437551ms",
+      "axis": "RECORD",
+      "input": {
+        "distanceMeters": 3000.0,
+        "targetTimeMs": 437551
+      },
+      "currentWeightKg": null,
+      "expected": []
+    },
+    {
+      "name": "기록 세계 한계 5000m 755359ms",
+      "axis": "RECORD",
+      "input": {
+        "distanceMeters": 5000.0,
+        "targetTimeMs": 755359
+      },
+      "currentWeightKg": null,
+      "expected": [
+        {
+          "code": "TARGET_TIME_OUT_OF_RANGE",
+          "field": "goal.targetTimeMs"
+        }
+      ]
+    },
+    {
+      "name": "기록 세계 한계 5000m 755360ms",
+      "axis": "RECORD",
+      "input": {
+        "distanceMeters": 5000.0,
+        "targetTimeMs": 755360
+      },
+      "currentWeightKg": null,
+      "expected": [
+        {
+          "code": "TARGET_TIME_OUT_OF_RANGE",
+          "field": "goal.targetTimeMs"
+        }
+      ]
+    },
+    {
+      "name": "기록 세계 한계 5000m 755361ms",
+      "axis": "RECORD",
+      "input": {
+        "distanceMeters": 5000.0,
+        "targetTimeMs": 755361
+      },
+      "currentWeightKg": null,
+      "expected": []
+    },
+    {
+      "name": "기록 세계 한계 7500m 1162120ms",
+      "axis": "RECORD",
+      "input": {
+        "distanceMeters": 7500.0,
+        "targetTimeMs": 1162120
+      },
+      "currentWeightKg": null,
+      "expected": [
+        {
+          "code": "TARGET_TIME_OUT_OF_RANGE",
+          "field": "goal.targetTimeMs"
+        }
+      ]
+    },
+    {
+      "name": "기록 세계 한계 7500m 1162121ms",
+      "axis": "RECORD",
+      "input": {
+        "distanceMeters": 7500.0,
+        "targetTimeMs": 1162121
+      },
+      "currentWeightKg": null,
+      "expected": [
+        {
+          "code": "TARGET_TIME_OUT_OF_RANGE",
+          "field": "goal.targetTimeMs"
+        }
+      ]
+    },
+    {
+      "name": "기록 세계 한계 7500m 1162122ms",
+      "axis": "RECORD",
+      "input": {
+        "distanceMeters": 7500.0,
+        "targetTimeMs": 1162122
+      },
+      "currentWeightKg": null,
+      "expected": []
+    },
+    {
+      "name": "기록 세계 한계 10000m 1570999ms",
+      "axis": "RECORD",
+      "input": {
+        "distanceMeters": 10000.0,
+        "targetTimeMs": 1570999
+      },
+      "currentWeightKg": null,
+      "expected": [
+        {
+          "code": "TARGET_TIME_OUT_OF_RANGE",
+          "field": "goal.targetTimeMs"
+        }
+      ]
+    },
+    {
+      "name": "기록 세계 한계 10000m 1571000ms",
+      "axis": "RECORD",
+      "input": {
+        "distanceMeters": 10000.0,
+        "targetTimeMs": 1571000
+      },
+      "currentWeightKg": null,
+      "expected": [
+        {
+          "code": "TARGET_TIME_OUT_OF_RANGE",
+          "field": "goal.targetTimeMs"
+        }
+      ]
+    },
+    {
+      "name": "기록 세계 한계 10000m 1571001ms",
+      "axis": "RECORD",
+      "input": {
+        "distanceMeters": 10000.0,
+        "targetTimeMs": 1571001
+      },
+      "currentWeightKg": null,
+      "expected": []
+    },
+    {
+      "name": "기록 세계 한계 15000m 2386436ms",
+      "axis": "RECORD",
+      "input": {
+        "distanceMeters": 15000.0,
+        "targetTimeMs": 2386436
+      },
+      "currentWeightKg": null,
+      "expected": [
+        {
+          "code": "TARGET_TIME_OUT_OF_RANGE",
+          "field": "goal.targetTimeMs"
+        }
+      ]
+    },
+    {
+      "name": "기록 세계 한계 15000m 2386437ms",
+      "axis": "RECORD",
+      "input": {
+        "distanceMeters": 15000.0,
+        "targetTimeMs": 2386437
+      },
+      "currentWeightKg": null,
+      "expected": [
+        {
+          "code": "TARGET_TIME_OUT_OF_RANGE",
+          "field": "goal.targetTimeMs"
+        }
+      ]
+    },
+    {
+      "name": "기록 세계 한계 15000m 2386438ms",
+      "axis": "RECORD",
+      "input": {
+        "distanceMeters": 15000.0,
+        "targetTimeMs": 2386438
+      },
+      "currentWeightKg": null,
+      "expected": []
+    },
+    {
+      "name": "기록 세계 한계 21097.5m 3401999ms",
+      "axis": "RECORD",
+      "input": {
+        "distanceMeters": 21097.5,
+        "targetTimeMs": 3401999
+      },
+      "currentWeightKg": null,
+      "expected": [
+        {
+          "code": "TARGET_TIME_OUT_OF_RANGE",
+          "field": "goal.targetTimeMs"
+        }
+      ]
+    },
+    {
+      "name": "기록 세계 한계 21097.5m 3402000ms",
+      "axis": "RECORD",
+      "input": {
+        "distanceMeters": 21097.5,
+        "targetTimeMs": 3402000
+      },
+      "currentWeightKg": null,
+      "expected": [
+        {
+          "code": "TARGET_TIME_OUT_OF_RANGE",
+          "field": "goal.targetTimeMs"
+        }
+      ]
+    },
+    {
+      "name": "기록 세계 한계 21097.5m 3402001ms",
+      "axis": "RECORD",
+      "input": {
+        "distanceMeters": 21097.5,
+        "targetTimeMs": 3402001
+      },
+      "currentWeightKg": null,
+      "expected": []
+    },
+    {
+      "name": "기록 세계 한계 42195m 7234999ms",
+      "axis": "RECORD",
+      "input": {
+        "distanceMeters": 42195.0,
+        "targetTimeMs": 7234999
+      },
+      "currentWeightKg": null,
+      "expected": [
+        {
+          "code": "TARGET_TIME_OUT_OF_RANGE",
+          "field": "goal.targetTimeMs"
+        }
+      ]
+    },
+    {
+      "name": "기록 세계 한계 42195m 7235000ms",
+      "axis": "RECORD",
+      "input": {
+        "distanceMeters": 42195.0,
+        "targetTimeMs": 7235000
+      },
+      "currentWeightKg": null,
+      "expected": [
+        {
+          "code": "TARGET_TIME_OUT_OF_RANGE",
+          "field": "goal.targetTimeMs"
+        }
+      ]
+    },
+    {
+      "name": "기록 세계 한계 42195m 7235001ms",
+      "axis": "RECORD",
+      "input": {
+        "distanceMeters": 42195.0,
+        "targetTimeMs": 7235001
+      },
+      "currentWeightKg": null,
+      "expected": []
+    },
+    {
+      "name": "DURATION 선택 목표 66",
+      "axis": "DURATION",
+      "input": {
+        "durationMs": 600000,
+        "distanceMeters": 5000.0
+      },
+      "currentWeightKg": null,
+      "expected": [
+        {
+          "code": "TARGET_TIME_OUT_OF_RANGE",
+          "field": "goal.distanceMeters"
+        }
+      ]
+    },
+    {
+      "name": "DURATION 선택 목표 67",
+      "axis": "DURATION",
+      "input": {
+        "durationMs": 1800000,
+        "distanceMeters": 5000.0
+      },
+      "currentWeightKg": null,
+      "expected": []
+    },
+    {
+      "name": "DURATION 선택 목표 68",
+      "axis": "DURATION",
+      "input": {
+        "distanceMeters": 15000.0
+      },
+      "currentWeightKg": null,
+      "expected": [
+        {
+          "code": "TARGET_TIME_OUT_OF_RANGE",
+          "field": "goal.distanceMeters"
+        }
+      ]
+    },
+    {
+      "name": "DISTANCE 선택 목표 69",
+      "axis": "DISTANCE",
+      "input": {
+        "distanceMeters": 5000.0,
+        "targetTimeMs": 720000
+      },
+      "currentWeightKg": null,
+      "expected": [
+        {
+          "code": "TARGET_TIME_OUT_OF_RANGE",
+          "field": "goal.targetTimeMs"
+        }
+      ]
+    },
+    {
+      "name": "DISTANCE 선택 목표 70",
+      "axis": "DISTANCE",
+      "input": {
+        "distanceMeters": 5000.0,
+        "targetTimeMs": 1800000
+      },
+      "currentWeightKg": null,
+      "expected": []
+    },
+    {
+      "name": "DISTANCE 선택 목표 71",
+      "axis": "DISTANCE",
+      "input": {
+        "targetTimeMs": 720000
+      },
+      "currentWeightKg": null,
+      "expected": [
+        {
+          "code": "TARGET_TIME_OUT_OF_RANGE",
+          "field": "goal.targetTimeMs"
+        }
+      ]
+    },
+    {
+      "name": "DISTANCE 선택 목표 72",
+      "axis": "DISTANCE",
+      "input": {
+        "distanceMeters": 5000.0,
+        "targetTimeMs": 4560000
+      },
+      "currentWeightKg": null,
+      "expected": [
+        {
+          "code": "TARGET_TIME_OUT_OF_RANGE",
+          "field": "goal.targetTimeMs"
         }
       ]
     }

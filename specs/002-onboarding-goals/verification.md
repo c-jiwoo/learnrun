@@ -274,3 +274,76 @@ T089는 실패 항목이 있어 미완료로 둔다.
 세 경우 모두 "처음이라면 3번을 권해요" 문구는 없고, 범위 안내는 "2번에서 5번 사이로 정할 수 있어요"다. spec US3 AS1·FR-015(NEW·PAST 2회, CURRENT 3회)와 quickstart 3-1 기대와 같아 3-1은 통과다.
 
 2026-10-30에 실패였던 3-4·2-7·계측 테스트와 3-1(Bug S15P31E104-408, !385)은 이제 통과다. 남은 사유는 6-3 알림 값 유실(실기기 확인 대기) 하나뿐이라 T089는 아직 완료하지 않는다.
+
+
+## 2026-11-09: 세계 기록 기준 목표 입력 검증(T165·T167~T169·T173·T174)
+
+기준 dev는 `1c164d9d4`(004·006·013 병합 포함)다. 작업 브랜치는 `002-onboarding-goals/u2`, 별도 작업 폴더는 `spec002-validation`이다. 같은 폴더에서 진행 중인 009 작업과 섞이지 않게 분리했다.
+
+### 변경과 경계 표본
+
+- 앱 `GoalInputValidator`와 서버 `GoalInputPolicy`가 각각 004의 `WorldRecordLimit`을 호출한다. 세계 기록표·VDOT 식은 복제하지 않았다.
+- RECORD 목표 기록은 세계 기록보다 느리고 1km당 15분 이하여야 한다. DURATION 최종 목표 거리와 DISTANCE 목표 기록도 같은 한계를 검사한다.
+- 공용 JSON·Kotlin 표본은 73개다. 5km 12분 거절, 30분 허용, 15분/km 초과 거절, 표준 거리 6개와 외삽 1km·보간 7.5km·15km의 경계 앞뒤를 포함한다.
+- 경계 27개는 004 Java `WorldRecordLimit.minRecordMs`를 실행해 산출했다. 아래 도구는 현재 004 구현으로 다시 계산해 JSON 표본의 수치와 기대 판정을 대조한다. Kotlin 표본과 JSON의 일치는 `GoalInputCasesParityTest`가 확인한다.
+
+```powershell
+# 저장소 루트. JDK 21 이상(java·javac)이 필요하다.
+python shared/onboarding/check-world-record-boundaries.py
+```
+
+### 검사 순서
+
+새 표본으로 기존 앱 검증기를 실행했을 때 75개 중 24개가 실패했고, 구현 후 온보딩 도메인 160개·화면 모델 35개가 모두 통과했다. 서버 정책 단위 테스트는 선택 필드를 버리지 않고 입력하며, 실제 PATCH 통합 테스트도 같은 표본을 쓴다. 최종 목표만 넣고 고정값을 빠뜨린 두 표본은 001 구조 검증이 먼저 400으로 거절한다. 이 경우는 범위 정책의 422와 구분해 검사하고, 실패 시 프로필이 유지되는지도 확인한다.
+
+### 보류 범위
+
+- 사용자의 2026-11-08 결정에 따라 003 호출부와 이에 연결된 T166·T170은 수정하지 않았다. `ProfileStageTarget`의 기존 동작도 유지했다. 003 T090·T101 연동 후 고정값·축 변환 및 보류된 StageSync 테스트를 마저 확인해야 한다.
+- T089는 전체 완료로 표시하지 않는다. 기존 검증 기록의 6-3 알림 값 유실에 대한 실기기 확인이 남아 있고, 새 목표 변환을 포함하는 003·004 연동 시나리오도 보류다. 이번 자동 테스트 결과를 실제 기기·실행 서버의 전체 시나리오 통과로 해석하지 않는다.
+
+
+### 실행 명령
+
+아래는 검증 대상을 나눠 적은 명령이다. 확장 재검증에서는 도메인·data·두 앱 variant·계측·ktlint 대상을 한 Gradle 호출로 실행했다. 화면 모델 단위 테스트는 앞선 별도 실행에서 통과했다.
+
+아래 Android 확장 검증은 기본 Kotlin 힙 1GB에서 `core:data` 컴파일이 `OutOfMemoryError`로 실패해, 저장소 설정을 바꾸지 않고 명령행에 `-Pkotlin.daemon.jvmargs=-Xmx4g --max-workers=1`을 붙여 재실행했다.
+
+```powershell
+# android/에서 실행. 확장 재검증에만 위 힙·작업자 옵션을 적용했다.
+.\gradlew.bat :core:domain:test --tests 'com.learnrun.core.domain.onboarding.*'
+.\gradlew.bat :feature:onboarding:testDebugUnitTest
+.\gradlew.bat :core:data:testFakeDebugUnitTest --tests '*Onboarding*' --tests '*WeightGoalSaveTest'
+.\gradlew.bat :app:testFakeDebugUnitTest --tests '*OnboardingExternalIntegrationTest' --tests '*OnboardingGateNavigationTest'
+.\gradlew.bat :app:testServerDebugUnitTest --tests '*OnboardingExternalIntegrationTest' --tests '*OnboardingGateNavigationTest'
+.\gradlew.bat :feature:onboarding:connectedDebugAndroidTest '-Pandroid.testInstrumentationRunnerArguments.class=com.learnrun.feature.onboarding.goal.GoalScreenTest,com.learnrun.feature.onboarding.settings.GoalSettingsScreenTest'
+.\gradlew.bat :core:domain:ktlintCheck :core:fixtures:ktlintCheck :feature:onboarding:ktlintCheck
+# server/에서 실행
+.\gradlew.bat spotlessApply test --tests 'com.learnrun.onboarding.*'
+```
+
+화면 테스트 대상은 API 37 `Medium_Phone_API_37.0` 에뮬레이터다. 서버 통합 테스트는 실행 중인 원격 서버 대신 embedded PostgreSQL과 Spring 전체 컨텍스트를 사용한다.
+
+
+### serverDebug 검증 보류 사유
+
+`:app:compileServerDebugKotlin`이 `InitialDataSeeder.kt:127`에서 `Cannot access 'RoomDatabase' which is a supertype of 'LearnRunDatabase'`로 실패해 해당 variant의 앱 통합 테스트를 실행하지 못했다. `app/build.gradle.kts:136`은 Room을 `fakeDebugImplementation`에만 넣고 있고, `src/debug/.../InitialDataSeeder.kt`는 두 debug variant에서 함께 컴파일된다. 이 두 파일은 기준 dev와 같으며 이번 변경에 포함하지 않았다. Room 의존성 선언도 `git blame` 기준 `7cfd1ccb41`부터 존재한다. 해당 앱 빌드 문제를 고친 뒤 serverDebug 통합 테스트를 다시 실행해야 한다.
+
+
+### 최종 결과
+
+| 대상 | 결과 | 범위·제약 |
+| --- | --- | --- |
+| 온보딩 도메인 | 통과 160개 | 공용 표본 73개와 JSON 일치 검사 포함 |
+| 온보딩 화면 모델 | 통과 35개 | 목표 입력·저장 분기 및 오류 문구 선택 |
+| Room·온보딩 저장소(fakeDebug) | 통과 75개 | `*Onboarding*`·`*WeightGoalSaveTest` |
+| 앱 내비게이션·외부 연동(fakeDebug) | 통과 11개 | `OnboardingExternalIntegrationTest`·`OnboardingGateNavigationTest` |
+| 앱 내비게이션·외부 연동(serverDebug) | 실행 보류 | 위 Room 의존성 누락으로 앱 컴파일 실패 |
+| 서버 온보딩 | 통과 181개 | 정책·공용 표본·실제 PATCH·DB 저장 원자성 |
+| 세계 기록 수치 대조 | 통과 27개 | Java 004 구현으로 공용 JSON 경계 재계산 |
+| 목표·설정 화면 계측 | 실행 실패(환경) | API 37 Espresso 초기화 오류. 동작 검증 통과로 계산하지 않음 |
+| Kotlin 스타일 | 통과 | domain·fixtures·feature/onboarding `ktlintCheck` |
+| Java 스타일 | 통과 | 서버 `spotlessCheck` |
+
+JVM 자동 테스트 합계는 462개(281개 Android + 181개 서버)이며 실패·오류·건너뜀은 없다. 계측 테스트는 이 합계에 넣지 않았다. API 37에서 시작된 11개가 모두 `NoSuchMethodException: android.hardware.input.InputManager.getInstance []`로 실패했고 소요 시간이 0으로 기록돼, 화면 동작 단언에 도달하지 못했다. 두 화면 테스트 클래스의 컴파일·APK 생성은 통과했다. 새로 추가한 여섯 화면 테스트는 세계 기록 거절·15분/km 상한 안내·옛 힌트 부재를 각각 확인하며, API 36 등 호환 환경에서 다시 실행해야 한다. API 36 시스템 이미지가 로컬에 없어 추가 계측 실행은 보류했다.
+
+확장 Gradle 호출 전체는 serverDebug 컴파일과 계측 환경 오류 두 항목 때문에 실패로 끝났다. 위 개별 통과 결과를 전체 빌드 성공으로 표시하지 않는다. T167 체크는 테스트 추가·컴파일 완료를 뜻하며 계측 실행 통과를 뜻하지 않는다. T166·T170·T089는 미완료로 유지한다.
