@@ -77,6 +77,7 @@ import com.learnrun.feature.report.ResultScreenSlots
 import com.learnrun.feature.report.UpdatePerceivedExertionUseCase
 import com.learnrun.feature.report.card.RecordCardHost
 import com.learnrun.feature.report.charts.MetricDetailRoute
+import com.learnrun.feature.stage.home.HomeProgress
 import com.learnrun.feature.stage.usecase.MarkLowerStageSuggested
 import com.learnrun.feature.stage.usecase.PreviewNextJourney
 import com.learnrun.feature.stage.usecase.StartNextJourney
@@ -312,6 +313,12 @@ class MainActivity : ComponentActivity() {
                                 detailRecordCard = { _, content -> RecordCardHost(viewModel = hiltViewModel(), content = content) },
                                 voiceGuidance = voiceGuidance,
                                 homeTopBar = { HomeEngagementBarRoute(viewModel = hiltViewModel()) },
+                                homeProgress = {
+                                    val summary: EngagementSummaryViewModel = hiltViewModel()
+                                    val total by summary.totalXp.collectAsStateWithLifecycle()
+                                    val streak by summary.streakSummary.collectAsStateWithLifecycle()
+                                    HomeProgress(xp = total, streakWeeks = streak?.currentStreak ?: 0)
+                                },
                                 homeBottomCard = {
                                     val summary: EngagementSummaryViewModel = hiltViewModel()
                                     val reminderEnabled by summary.reminderEnabled.collectAsStateWithLifecycle()
