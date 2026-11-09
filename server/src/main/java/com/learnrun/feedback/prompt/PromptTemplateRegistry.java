@@ -36,6 +36,12 @@ public class PromptTemplateRegistry {
   static final int SECTIONS_MAX_OUTPUT_TOKENS = 1000;
 
   /**
+   * report-v3의 GMS {@code max_output_tokens}(018 T121). 결과 수준 안내 이유까지 쓰면 추론 토큰이 500~770개라 1000이면 가끔
+   * 응답이 끊겨 비었다. 실측에서 1600이면 끊기지 않았다.
+   */
+  static final int LEVEL_SECTIONS_MAX_OUTPUT_TOKENS = 1600;
+
+  /**
    * 템플릿 버전마다 정한 응답 모양과 출력 토큰 한도(018 research R1). 목록에 없는 버전은 템플릿 파일이 없을 때처럼 기동 때 실패한다. 새 템플릿을 더하면
    * 여기에 형식을 등록한다.
    */
@@ -46,7 +52,9 @@ public class PromptTemplateRegistry {
           "report-v1",
           new Shape(ResponseFormat.JSON_SECTIONS, SECTIONS_MAX_OUTPUT_TOKENS),
           "report-v2",
-          new Shape(ResponseFormat.JSON_SECTIONS, SECTIONS_MAX_OUTPUT_TOKENS));
+          new Shape(ResponseFormat.JSON_SECTIONS, SECTIONS_MAX_OUTPUT_TOKENS),
+          "report-v3",
+          new Shape(ResponseFormat.JSON_SECTIONS, LEVEL_SECTIONS_MAX_OUTPUT_TOKENS));
 
   private final ObjectMapper objectMapper;
   private final String promptVersion;
@@ -96,7 +104,15 @@ public class PromptTemplateRegistry {
     return REASON_VERSIONS.contains(promptVersion);
   }
 
-  private static final java.util.Set<String> REASON_VERSIONS = java.util.Set.of("report-v2");
+  /** 활성 템플릿이 결과 수준 안내 이유(018 T119)까지 받는지. report-v3부터다. */
+  public boolean explainsLevelGuidance() {
+    return LEVEL_VERSIONS.contains(promptVersion);
+  }
+
+  private static final java.util.Set<String> REASON_VERSIONS =
+      java.util.Set.of("report-v2", "report-v3");
+
+  private static final java.util.Set<String> LEVEL_VERSIONS = java.util.Set.of("report-v3");
 
   /** 활성 템플릿이 요구하는 응답 모양. worker가 이 값으로 검사를 고른다. */
   public ResponseFormat responseFormat() {

@@ -9,14 +9,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * {@code feedback/input-items-v2.json}(010 research R3·R4, 018 research R19). 입력 항목 목록과 그 항목을 고지한
- * 001 {@code AI_FEEDBACK} 동의 문구 버전, 아직 동의 문구에 들어가지 않은 항목({@code pendingConsentUpdate})을 담는다.
+ * {@code feedback/input-items-v3.json}(010 research R3·R4, 018 research R19·T118). 입력 항목 목록과 그 항목을
+ * 고지한 001 {@code AI_FEEDBACK} 동의 문구 버전, 아직 동의 문구에 들어가지 않은 항목({@code pendingConsentUpdate})을 담는다.
  *
  * @param pendingConsentKeys 동의 문구 반영을 기다리는 항목. 비어 있지 않으면 외부 provider로 보내지 않는다(spec FR-008).
  */
 public record InputItemsFile(
     String version, String consentTextVersion, List<String> keys, List<String> pendingConsentKeys) {
-  public static final String CLASSPATH = "/feedback/input-items-v2.json";
+  public static final String CLASSPATH = "/feedback/input-items-v3.json";
 
   public InputItemsFile {
     keys = List.copyOf(keys);

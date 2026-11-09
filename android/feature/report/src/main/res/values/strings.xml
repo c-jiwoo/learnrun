@@ -104,7 +104,6 @@
     <!-- 다음에 고칠 점·다음 달리기 추천(FR-017·FR-020·FR-021). 문구(report.fix.*·report.recommend.*)는 checkCoachPhrases가 검사하는 core:domain ReportPhrases에 있다. -->
     <string name="report_improvement_title">다음에 고칠 점</string>
     <string name="report_recommendation_title">다음 러닝 추천</string>
-    <string name="report_recommendation_acknowledge">알겠어요</string>
 
     <!-- 체감 강도 토끼 표정 5단계(FR-014). 값 1~5 순서 -->
     <string name="report_exertion_title">얼마나 힘들었나요?</string>
