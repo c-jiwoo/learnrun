@@ -136,42 +136,65 @@ class AssessmentRepositoryImpl(
         if (perceivedExertion !in AssessmentRules.EXERTION_SCALE) {
             return validationFailure(ValidationCodes.OUT_OF_RANGE, "perceivedExertion")
         }
-        return databases.write { db, userId ->
-            db.transact {
-                loadRun(db, userId, runId).flatMap { run ->
-                    if (run.start.axis == Axis.WEIGHT) return@transact validationFailure(ValidationCodes.NOT_ALLOWED, "axis")
-                    val reservations = db.stageDao().listReservations(userId.toString()).map { it.toDomain() }
-                    db.stageDao().getMeasurementByRun(runId.toString())?.toDomain()?.let { saved ->
-                        // 두 번 누른 저장은 처음 만든 제안을 돌려준다. 제안 없이 저장한 재측정은 null이다.
-                        val proposal = reservations.lastOrNull { it.measurementId == saved.id }
-                        return@transact when {
-                            proposal != null -> DomainResult.Success(proposal)
-                            saved.valid && saved.type == MeasurementType.REASSESSMENT -> DomainResult.Success(null)
-                            else -> alreadySaved()
+        // 004가 첫 여정을 풀지 못해도 측정 결과는 남긴다. 남기지 않으면 앱을 열 때마다 같은 결과 화면으로 돌아온다.
+        var journeyUnavailable = false
+        val result =
+            databases.write { db, userId ->
+                db.transact {
+                    loadRun(db, userId, runId).flatMap { run ->
+                        if (run.start.axis == Axis.WEIGHT) return@transact validationFailure(ValidationCodes.NOT_ALLOWED, "axis")
+                        val reservations = db.stageDao().listReservations(userId.toString()).map { it.toDomain() }
+                        db.stageDao().getMeasurementByRun(runId.toString())?.toDomain()?.let { saved ->
+                            // 두 번 누른 저장은 처음 만든 제안을 돌려준다. 제안 없이 저장한 재측정은 null이다.
+                            val proposal = reservations.lastOrNull { it.measurementId == saved.id }
+                            return@transact when {
+                                proposal != null -> DomainResult.Success(proposal)
+                                saved.valid && saved.type == MeasurementType.REASSESSMENT -> DomainResult.Success(null)
+                                saved.valid -> DomainResult.Failure(JOURNEY_UNAVAILABLE)
+                                else -> alreadySaved()
+                            }
                         }
-                    }
-                    val type = typeNow(db, userId)
-                    val plan = AssessmentPlanFactory.fromRun(run, type)
-                    val computation = MeasurementCalculator.compute(run, plan)
-                    if (!computation.valid) return@transact validationFailure(ValidationCodes.NOT_ALLOWED, "valid")
-                    measurement(run, userId, type, computation, perceivedExertion, invalidReason = null).validate().flatMap { measurement ->
-                        if (type == MeasurementType.REASSESSMENT) {
-                            // 재측정 수준 판단(ReassessmentEvaluator)은 U3에서 붙인다. 그 전까지는 측정 결과만 남긴다.
-                            db.stageDao().upsertMeasurements(listOf(measurement.toEntity()))
-                            outbox.foundation(db, userId, measurement.id, measurements = listOf(measurement))
-                            return@flatMap DomainResult.Success(null)
-                        }
-                        // 측정값은 시작 당시 조건으로 계산하되, 첫 여정은 지금 적용 중인 목표로 제안한다.
-                        val target = currentTarget(db, userId) ?: ProfileStageTarget.of(plan.axis, plan.goal, plan.targetDistanceMeters)
-                        val writer = ProposalWriter(outbox, ids, journeyRules)
-                        writer.create(userId, measurement, computation, target).map { proposal ->
-                            writer.save(db, userId, measurement.id, ReservationPolicy.onNewProposal(reservations, proposal), measurement)
-                            proposal
+                        val type = typeNow(db, userId)
+                        val plan = AssessmentPlanFactory.fromRun(run, type)
+                        val computation = MeasurementCalculator.compute(run, plan)
+                        if (!computation.valid) return@transact validationFailure(ValidationCodes.NOT_ALLOWED, "valid")
+                        val draft = measurement(run, userId, type, computation, perceivedExertion, invalidReason = null)
+                        draft.validate().flatMap { measurement ->
+                            if (type == MeasurementType.REASSESSMENT) {
+                                // 재측정 수준 판단(ReassessmentEvaluator)은 U3에서 붙인다. 그 전까지는 측정 결과만 남긴다.
+                                db.stageDao().upsertMeasurements(listOf(measurement.toEntity()))
+                                outbox.foundation(db, userId, measurement.id, measurements = listOf(measurement))
+                                return@flatMap DomainResult.Success(null)
+                            }
+                            // 측정값은 시작 당시 조건으로 계산하되, 첫 여정은 지금 적용 중인 목표로 제안한다.
+                            val target = currentTarget(db, userId) ?: ProfileStageTarget.of(plan.axis, plan.goal, plan.targetDistanceMeters)
+                            val writer = ProposalWriter(outbox, ids, journeyRules)
+                            when (val created = writer.create(userId, measurement, computation, target)) {
+                                is DomainResult.Success -> {
+                                    val proposal = created.value
+                                    writer.save(
+                                        db,
+                                        userId,
+                                        measurement.id,
+                                        ReservationPolicy.onNewProposal(reservations, proposal),
+                                        measurement,
+                                    )
+                                    DomainResult.Success(proposal)
+                                }
+
+                                is DomainResult.Failure -> {
+                                    if (created.error != JOURNEY_UNAVAILABLE) return@flatMap created
+                                    db.stageDao().upsertMeasurements(listOf(measurement.toEntity()))
+                                    outbox.foundation(db, userId, measurement.id, measurements = listOf(measurement))
+                                    journeyUnavailable = true
+                                    DomainResult.Success(null)
+                                }
+                            }
                         }
                     }
                 }
             }
-        }
+        return if (journeyUnavailable) DomainResult.Failure(JOURNEY_UNAVAILABLE) else result
     }
 
     override fun observeProposal(reservationId: Id): Flow<LadderProposal?> =
@@ -212,7 +235,13 @@ class AssessmentRepositoryImpl(
                     // 측정 run이 없으면 가장 긴 연속 달리기를 다시 구할 수 없어 재계산 값이 달라진다. 그때는 추천 기록을 그대로 쓴다.
                     val computation =
                         computationOf(db, userId, measurement)
-                            ?: return@flatMap startAsRecorded(reservation, journeyGoal, longest = null)
+                            ?: return@flatMap if (journeyGoal != null &&
+                                journeyGoal !in reservation.toRecommendation(journeyRules)?.intermediateOptions.orEmpty()
+                            ) {
+                                validationFailure(ValidationCodes.NOT_ALLOWED, "journeyGoal")
+                            } else {
+                                startAsRecorded(reservation, journeyGoal, longest = null)
+                            }
                     ProposalWriter(outbox, ids, journeyRules).recommend(measurement, computation, target).flatMap { current ->
                         when {
                             current.fixedValue.axis != reservation.axis || current.storedGoal() != reservation.goal -> {
@@ -345,5 +374,8 @@ class AssessmentRepositoryImpl(
         const val ASSESSMENT_ALREADY_SAVED = "ASSESSMENT_ALREADY_SAVED"
         const val MEASUREMENT_NOT_FOUND = "MEASUREMENT_NOT_FOUND"
         const val ASSESSMENT_PROPOSAL_STALE = "ASSESSMENT_PROPOSAL_STALE"
+
+        /** 004가 지금 측정값과 목표로 첫 여정을 풀지 못했다. 측정 결과만 남기고 다시 재게 한다. */
+        val JOURNEY_UNAVAILABLE = DomainError.Validation(ValidationCodes.OUT_OF_RANGE, "journeyGoal")
     }
 }

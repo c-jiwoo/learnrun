@@ -216,16 +216,18 @@ class AssessmentRepositoryFirstTest {
         }
 
     @Test
-    fun `004가 여정을 풀지 못하면 앱을 멈추지 않고 제안 없이 실패를 돌려준다`() =
+    fun `004가 여정을 풀지 못하면 측정만 남기고 제안 없이 실패를 돌려준다`() =
         runTest {
             // 처음 달려요의 가장 긴 연속 달리기가 1분이면 시간 고정 30분 버티기를 004가 30단계 안에 풀지 못한다(004 확인 필요).
             val run = insertRun(AssessmentFixtures.WALK_RUN_STOP_IN_WALK.spec)
+            val unavailable = DomainResult.Failure(AssessmentRepositoryImpl.JOURNEY_UNAVAILABLE)
 
-            assertEquals(
-                DomainResult.Failure(DomainError.Validation(ValidationCodes.OUT_OF_RANGE, "journeyGoal")),
-                repository.saveValid(run.id, perceivedExertion = 3),
-            )
-            assertNull(account.db.stageDao().getMeasurementByRun(run.id.toString()))
+            assertEquals(unavailable, repository.saveValid(run.id, perceivedExertion = 3))
+            // 측정은 남겨 앱을 다시 열어도 같은 결과 화면에 갇히지 않고, 다시 눌러도 같은 안내다.
+            assertNotNull(account.db.stageDao().getMeasurementByRun(run.id.toString()))
+            assertEquals(emptyList<Any>(), stages.observeReservations().first())
+            assertNull(repository.observePending().first())
+            assertEquals(unavailable, repository.saveValid(run.id, perceivedExertion = 3))
         }
 
     @Test
