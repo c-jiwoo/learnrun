@@ -7,11 +7,17 @@ import com.learnrun.core.data.db.mapper.toEntity
 import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.run.FixedTimeDistanceMeasurement
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.TargetDistanceMeasurement
+import com.learnrun.core.domain.model.stage.Journey
+import com.learnrun.core.domain.model.stage.JourneyKind
+import com.learnrun.core.domain.model.stage.JourneyStartBasis
 import com.learnrun.core.domain.records.GrowthMetric
 import com.learnrun.core.domain.records.GrowthValueState
+import com.learnrun.core.domain.stage.StageRuleConfig
 import com.learnrun.core.fixtures.records.FakeRecordsFeedbackRepository
 import com.learnrun.core.fixtures.records.RecordsScenario
 import com.learnrun.core.fixtures.records.RecordsScenarios
@@ -27,6 +33,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.util.Optional
+import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -228,4 +235,68 @@ class GrowthReaderTest {
                 cancelAndIgnoreRemainingEvents()
             }
         }
+
+    @Test fun `reader uses the active journey axis and stored fixed time distance rows with journey fields`() =
+        runTest {
+            val fixture = RecordsScenarios.generate(RecordsScenario.DURATION_SPLIT)
+            account.db.seedRecords(fixture)
+            val base = fixture.foundation.runs.single { it.kind == RunKind.CHALLENGE }
+            val journeyId = Id(UUID.fromString("0a000000-0000-4000-8000-000000000001"))
+            val fixed = Goal(Axis.DURATION, durationMs = FIXED_30)
+            val extend =
+                base.copy(
+                    start =
+                        base.start.copy(
+                            journeyId = journeyId,
+                            journeyKind = JourneyKind.EXTEND,
+                            stageRuleVersion = StageRuleConfig.RULE_VERSION,
+                            currentStageNumber = 3,
+                            selectedStageNumber = 3,
+                            challengeStageNumber = 4,
+                        ),
+                    goalSnapshot = base.goalSnapshot.copy(goal = fixed.copy(distanceMeters = 4_600.0)),
+                    report =
+                        base.report!!.copy(
+                            fixedTimeDistanceMeasurement =
+                                FixedTimeDistanceMeasurement(base.id, FIXED_30, 4_400.0, base.endedAt!!, base.endedAt!!, "report-1.3.0"),
+                        ),
+                )
+            account.db.runDao().upsertAggregate(extend.toAggregate())
+            val journey =
+                Journey(
+                    journeyId,
+                    RecordsScenarios.OWNER,
+                    JourneyKind.EXTEND,
+                    Axis.DURATION,
+                    fixed,
+                    fixed.copy(distanceMeters = 5_000.0),
+                    fixture.foundation.stageState!!.ladderId,
+                    30,
+                    JourneyStartBasis.MEASUREMENT,
+                    null,
+                    base.startedAt.minusSeconds(86_400),
+                    null,
+                    null,
+                )
+            account.db.journeyDao().upsertJourneys(listOf(journey.toEntity()))
+            val view = repository().observeGrowth(null, null).first()
+            assertEquals(Axis.DURATION, view.axis)
+            assertEquals(FIXED_30, view.fixedDurationMs)
+            assertEquals(listOf(FIXED_30), view.availableFixedDurationsMs)
+            assertEquals(JourneyKind.EXTEND, view.journeyKinds[journeyId])
+            val point =
+                view.series
+                    .single { it.key.metric == GrowthMetric.FIXED_TIME_DISTANCE }
+                    .points
+                    .single()
+            assertEquals(4_400.0, point.value)
+            assertEquals(journeyId, point.journeyId)
+            assertEquals(JourneyKind.EXTEND, point.journeyKind)
+            assertEquals(StageRuleConfig.RULE_VERSION, point.ruleVersion)
+            assertTrue(account.outbox().isEmpty())
+        }
+
+    private companion object {
+        const val FIXED_30 = 1_800_000L
+    }
 }

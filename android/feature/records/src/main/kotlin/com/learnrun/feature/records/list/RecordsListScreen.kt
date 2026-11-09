@@ -56,6 +56,7 @@ import com.learnrun.core.designsystem.component.diorama.MiniIslandTile
 import com.learnrun.core.designsystem.component.diorama.SettingsKey
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.records.RecordListItem
 import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.feature.records.R
@@ -66,6 +67,7 @@ import com.learnrun.feature.records.distance.CumulativeDistanceState
 import com.learnrun.feature.records.distance.CumulativeDistanceViewModel
 import com.learnrun.feature.records.distanceText
 import com.learnrun.feature.records.durationText
+import com.learnrun.feature.records.journeyStageText
 import com.learnrun.feature.records.kindText
 import com.learnrun.feature.records.recordIcon
 import com.learnrun.feature.records.recordsSky
@@ -305,6 +307,12 @@ private fun RecordRow(
                 // 판정 배지는 종류 제목 옆에 붙인다. 서버 미반영 배지는 상세 머리에만 둔다(DEC-011-14).
                 item.verdict?.let { RecordBadge(stringResource(verdictTextRes(it)), verdictTone(it)) }
                 if (item.isNewResult) RecordBadge("새 결과", LearnRunStatusPillTone.VIOLET)
+            }
+            // 측정은 스테이지 기록이 아니라 번호를 붙이지 않는다. 기록 유지·도전은 여정 종류와 함께 보인다(FR-014).
+            if (item.kind != RunKind.ASSESSMENT) {
+                item.stageNumber?.let {
+                    Text(journeyStageText(item.journeyKind, it), style = LearnRunTheme.typography.caption, color = colors.textSecondary)
+                }
             }
             item.assessment?.let {
                 Text(assessmentText(it), style = LearnRunTheme.typography.caption, color = colors.textSecondary)

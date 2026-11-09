@@ -14,9 +14,14 @@ interface RecordsReadRepository {
 
     fun observeWeeklySummary(): Flow<WeeklySummary>
 
+    /**
+     * [axis]는 성장세 축(`DURATION` 시간 고정, `RECORD` 거리 고정, `DISTANCE` 이전 달리는 거리)이다. null이면 지금 여정의 축이다.
+     * [targetDistanceMeters]는 거리 고정의 목표 거리, [fixedDurationMs]는 시간 고정 늘리기 계열의 고정 시간이다(1.6.0).
+     */
     fun observeGrowth(
         axis: Axis?,
         targetDistanceMeters: Double?,
+        fixedDurationMs: Long? = null,
     ): Flow<GrowthView>
 
     fun observeAlbumMonths(): Flow<List<YearMonth>>
