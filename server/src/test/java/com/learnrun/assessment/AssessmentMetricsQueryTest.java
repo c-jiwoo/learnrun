@@ -6,7 +6,6 @@ import static com.learnrun.stage.FoundationSamples.measurement;
 import static com.learnrun.stage.FoundationSamples.mutation;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.learnrun.stage.LadderBoundary;
 import com.learnrun.stage.LadderChoice;
 import com.learnrun.stage.LadderReservation;
 import com.learnrun.stage.LadderReservationStatus;
@@ -18,7 +17,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import lombok.SneakyThrows;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MvcResult;
@@ -78,9 +76,9 @@ class AssessmentMetricsQueryTest extends EmbeddedPostgresIntegrationTest {
   }
 
   @Test
-  @Disabled(
-      "[1.6.0-보류] 재측정 RESERVED 전이 전제(001 T227에서 새 RESERVED 거절). 003 T109에서 새 여정 시작·계속 흐름으로 다시 씀")
-  @DisplayName("SC-003: 유효 측정 뒤 1분 안에 시작 강도까지 고른 비율")
+  // SC-003 지표는 "첫 여정 시작"(APPLIED)이지만 집계 SQL은 상태와 관계없이 selected_at만 본다. 이 테스트는 SQL만 확인하므로
+  // 서버에서 첫 여정 생성까지 재현하지 않고, 재측정 제안에 답한 시각(CANCELLED)으로 selected_at을 남긴다.
+  @DisplayName("SC-003 집계 SQL: 유효 측정 뒤 1분 안에 selected_at이 남은 비율")
   void selectionWithinOneMinuteRate() {
     TestAccount fast = createAccount();
     TestAccount slow = createAccount();
@@ -99,22 +97,26 @@ class AssessmentMetricsQueryTest extends EmbeddedPostgresIntegrationTest {
     assertEquals(200, result.getResponse().getStatus(), body(result));
   }
 
-  // 측정 결과·대기 제안을 올린 뒤 재측정 "새로 짜기"를 고른다. 첫 stage 생성 없이 선택 시각만 남기려고 재측정 예약을 쓴다.
+  // 측정 결과·대기 제안을 올린 뒤 답한 시각을 남긴다. 1.6.0에서 답은 "시작"(APPLIED, 여정 생성 동반)이나 재측정 "지금 여정
+  // 계속"(CANCELLED)이다. 첫 여정 생성 없이 선택 시각만 남기려고 재측정 제안을 "지금 여정 계속"으로 닫는다(003 T109).
   private void syncSelection(TestAccount account, Instant measuredAt, Instant selectedAt) {
     MeasurementResult m =
         measurement(insertRun(account.userId()), MeasurementType.REASSESSMENT, null)
             .withMeasuredAt(measuredAt);
-    LadderReservation reserved =
-        awaiting(m.id(), LadderBoundary.NEXT_STAGE_RUN)
-            .withChoice(LadderChoice.DEFAULT)
-            .withSelectedFirstGoal(FIRST_GOAL)
-            .withSelectedAt(selectedAt)
-            .withStatus(LadderReservationStatus.RESERVED);
-    MvcResult result =
+    LadderReservation waiting = awaiting(m.id());
+    MvcResult saved =
         post(
             account,
             SYNC,
-            mutation(0).withMeasurements(List.of(m)).withLadderReservations(List.of(reserved)));
+            mutation(0).withMeasurements(List.of(m)).withLadderReservations(List.of(waiting)));
+    assertEquals(200, saved.getResponse().getStatus(), body(saved));
+    LadderReservation answered =
+        waiting
+            .withChoice(LadderChoice.DEFAULT)
+            .withSelectedFirstGoal(FIRST_GOAL)
+            .withSelectedAt(selectedAt)
+            .withStatus(LadderReservationStatus.CANCELLED);
+    MvcResult result = post(account, SYNC, mutation(1).withLadderReservations(List.of(answered)));
     assertEquals(200, result.getResponse().getStatus(), body(result));
   }
 

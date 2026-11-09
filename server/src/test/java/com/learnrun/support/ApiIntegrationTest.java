@@ -54,7 +54,11 @@ public abstract class ApiIntegrationTest {
   }
 
   protected TestAccount createAccount() {
-    UUID userId = UUID.randomUUID();
+    return createAccount(UUID.randomUUID());
+  }
+
+  /** 기기에서 만든 id(사용자 id에서 만든 사다리 id 등)를 그대로 재생할 때 같은 사용자 id로 계정을 만든다. */
+  protected TestAccount createAccount(UUID userId) {
     UUID sessionId = UUID.randomUUID();
     Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
     jdbc.update(
