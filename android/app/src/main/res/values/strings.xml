@@ -61,12 +61,13 @@
     <string name="settings_desc_watch">워치 심박 · Health Connect 체중</string>
     <string name="settings_desc_battery">배터리 최적화에서 런런 빼기</string>
     <string name="settings_desc_consent">AI 피드백 · 개인화 학습</string>
-    <string name="settings_value_goal">이어 달리는 시간 · %1$d분</string>
-    <string name="settings_value_goal_duration_none">이어 달리는 시간 · 목표 없음</string>
-    <string name="settings_value_goal_distance">달리는 거리 · %1$skm</string>
-    <string name="settings_value_goal_distance_none">달리는 거리 · 목표 없음</string>
-    <string name="settings_value_goal_record">기록 줄이기 · %1$skm</string>
-    <string name="settings_value_goal_record_none">기록 줄이기</string>
+    <!-- 운동 목표 행: 온보딩 카드 이름 · 고정값 · 최종 목표(002 FR-028·029) -->
+    <string name="settings_value_goal_fixed_duration">시간 고정</string>
+    <string name="settings_value_goal_fixed_distance">거리 고정</string>
+    <string name="settings_value_goal_minutes">%1$d분</string>
+    <string name="settings_value_goal_minutes_seconds">%1$d분 %2$d초</string>
+    <string name="settings_value_goal_km">%1$skm</string>
+    <string name="settings_value_goal_separator">" · "</string>
     <string name="settings_value_weekly_frequency">주 %1$d회</string>
     <string name="settings_value_no_days">요일 없음</string>
     <string name="settings_value_days">주 %1$d일</string>
@@ -96,6 +97,4 @@
     <string name="watch_result_channel">워치 러닝 결과</string>
     <string name="watch_result_title">워치 러닝 결과가 도착했어요</string>
     <string name="watch_result_body">눌러서 결과를 확인해 보세요</string>
-    <string name="settings_value_goal_weight">체중 줄이기</string>
-    <string name="settings_value_goal_weight_target">체중 줄이기 · 목표 %1$skg</string>
 </resources>
