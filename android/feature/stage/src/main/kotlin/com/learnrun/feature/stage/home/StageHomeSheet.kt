@@ -247,17 +247,19 @@ private fun ColumnScope.SheetContent(
                     // 시안 숫자 줄 높이(글자 크기와 같음)에 맞춰 상자를 줄이고 글자는 넘치게 그린다.
                     modifier = Modifier.testTag("stage_next_goal").numberLine(LearnRunTheme.typography.numberBig),
                 )
-                // 여정 목표 글("30분 동안 3.97km", "10km 75분 59초", "쉬지 않고 9분")은 그 자체로 끝나 꼬리를 붙이지 않는다.
-                // 여정이 없는 stage-1.x 사다리만 "16분 이어 달리기"처럼 꼬리를 쓴다.
-                if (plan.journey == null) {
-                    Text(
-                        stringResource(
-                            if (goal.axis == Axis.RECORD) R.string.stage_home_sheet_suffix_record else R.string.stage_home_sheet_suffix,
-                        ),
-                        color = colors.textPrimary,
-                        style = LearnRunTheme.typography.headlineSmall,
-                    )
-                }
+                Text(
+                    stringResource(
+                        if (goal.axis ==
+                            Axis.RECORD
+                        ) {
+                            R.string.stage_home_sheet_suffix_record
+                        } else {
+                            R.string.stage_home_sheet_suffix
+                        },
+                    ),
+                    color = colors.textPrimary,
+                    style = LearnRunTheme.typography.headlineSmall,
+                )
             }
             Row(
                 modifier = Modifier.padding(top = spacing.xxs),
