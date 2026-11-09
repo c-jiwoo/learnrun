@@ -33,10 +33,17 @@ private fun PhoneWatchStalePreview() {
 }
 
 @Preview(device = "id:wearos_small_round", showSystemUi = true)
+@Preview(device = "id:wearos_large_round", showSystemUi = true)
 @Composable
 private fun PhoneWatchPausedPreview() {
     val state = phoneWatchState()
     MaterialTheme { WearRunScreen(state.copy(paused = true, display = state.display!!.copy(state = RunSessionState.PAUSED)), {}) }
+}
+
+@Preview(device = "id:wearos_small_round", showSystemUi = true, fontScale = 1.3f)
+@Composable
+private fun PhoneWatchLargeTextPreview() {
+    MaterialTheme { WearRunScreen(phoneWatchState(), {}) }
 }
 
 private fun phoneWatchState() =

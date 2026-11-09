@@ -11,6 +11,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import com.learnrun.core.domain.model.run.PauseKind
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.Tracking
@@ -253,24 +255,18 @@ private fun Running(
 /** 표시 배치는 공유하고 조작 권한은 각 모드의 프레임에 둔다. */
 @Composable
 private fun RunningMetrics(metrics: WearRunningMetrics) {
-    if (metrics.paused) WearLabel(stringResource(R.string.run_pause), WearScreenTokens.title, WearScreenTokens.text)
     WearLabel(stringResource(if (metrics.remainingMs != null) R.string.run_remaining_label else R.string.run_elapsed_label))
     WearLabel((metrics.remainingMs ?: metrics.elapsedMs)?.let(::formatElapsed) ?: "--:--", WearScreenTokens.timer, WearScreenTokens.text)
-    if (metrics.goalCompleted) {
-        WearLabel(stringResource(R.string.run_goal_done), color = WearScreenTokens.success)
-    } else {
-        WearLabel(
-            paceLabel(metrics.paceState),
-            color =
-                if (metrics.paceState ==
-                    PaceState.FAST
-                ) {
-                    WearScreenTokens.heart
-                } else {
-                    WearScreenTokens.pace
-                },
-        )
-    }
+    WearLabel(
+        stringResource(runningStatusMessage(metrics)),
+        color =
+            when {
+                metrics.paused -> WearScreenTokens.warning
+                metrics.goalCompleted -> WearScreenTokens.success
+                metrics.paceState == PaceState.FAST -> WearScreenTokens.heart
+                else -> WearScreenTokens.pace
+            },
+    )
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(WearScreenTokens.gap)) {
         Metric(
             metrics.distanceMeters?.let(::formatDistance) ?: "--",
@@ -279,8 +275,18 @@ private fun RunningMetrics(metrics: WearRunningMetrics) {
         )
         Metric(formatPace(metrics.currentPaceSecPerKm), stringResource(R.string.run_pace_label), WearScreenTokens.pace, Modifier.weight(1f))
     }
-    WearLabel(stringResource(R.string.run_heart_rate, metrics.heartRateBpm?.toString() ?: "--"))
-    WearLabel(stringResource(R.string.run_cadence, metrics.cadenceSpm?.let { String.format(Locale.KOREA, "%.0f", it) } ?: "--"))
+    val cadence = metrics.cadenceSpm?.let { String.format(Locale.KOREA, "%.0f", it) } ?: "--"
+    val cadenceDescription = stringResource(R.string.run_cadence, cadence)
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(WearScreenTokens.gap)) {
+        WearLabel(
+            stringResource(R.string.run_heart_rate, metrics.heartRateBpm?.toString() ?: "--"),
+            modifier = Modifier.weight(1f),
+        )
+        WearLabel(
+            stringResource(R.string.run_cadence_value, cadence),
+            modifier = Modifier.weight(1f).clearAndSetSemantics { contentDescription = cadenceDescription },
+        )
+    }
     metrics.remainingMeters?.let { WearLabel(stringResource(R.string.run_remaining_distance, formatDistance(it))) }
     if (metrics.signalLost) WearLabel(stringResource(R.string.run_signal_lost), color = WearScreenTokens.warning)
 }
@@ -349,13 +355,15 @@ internal fun runProgress(
     return if (total > 0) (done / total).toFloat().coerceIn(0f, 1f) else 0f
 }
 
-@Composable
-private fun paceLabel(state: PaceState?): String =
-    when (state) {
-        PaceState.FAST -> stringResource(R.string.run_pace_fast)
-        PaceState.IN_RANGE -> stringResource(R.string.run_pace_in_range)
-        PaceState.SLOW -> stringResource(R.string.run_pace_slow)
-        null -> stringResource(R.string.run_pace_waiting)
+/** 정지 중에는 마지막 페이스 판정이나 목표 달성 안내보다 현재 조작 상태를 우선한다. */
+internal fun runningStatusMessage(metrics: WearRunningMetrics): Int =
+    when {
+        metrics.paused -> R.string.run_pause
+        metrics.goalCompleted -> R.string.run_goal_done
+        metrics.paceState == PaceState.FAST -> R.string.run_pace_fast
+        metrics.paceState == PaceState.IN_RANGE -> R.string.run_pace_in_range
+        metrics.paceState == PaceState.SLOW -> R.string.run_pace_slow
+        else -> R.string.run_pace_waiting
     }
 
 @Composable

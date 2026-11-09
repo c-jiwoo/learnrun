@@ -1,9 +1,11 @@
 package com.learnrun.wear.ui
 
 import com.learnrun.core.domain.model.run.Tracking
+import com.learnrun.core.domain.tracking.PaceState
 import com.learnrun.core.domain.tracking.RunSessionState
 import com.learnrun.core.domain.watch.WatchPrepEnvelope
 import com.learnrun.core.fixtures.watch.WatchScenarios
+import com.learnrun.wear.R
 import com.learnrun.wear.connection.WearStartFailure
 import com.learnrun.wear.run.WearRecoveryPrompt
 import com.learnrun.wear.run.WearRunSnapshot
@@ -17,6 +19,19 @@ import org.junit.jupiter.api.Test
 
 /** 워치 시안의 진행 링·누락 데이터 표시가 실제 측정 의미를 바꾸지 않는지 확인한다. */
 class WearScreenPresentationTest {
+    @Test
+    fun `일시정지는 마지막 페이스나 목표 달성 문구와 함께 표시하지 않는다`() {
+        for (pace in PaceState.entries) {
+            val metrics =
+                WearRunningMetrics.standalone(
+                    snapshot.copy(state = RunSessionState.PAUSED, paceState = pace, goalCompleted = true),
+                    durationAxis = true,
+                )
+            assertEquals(R.string.run_pause, runningStatusMessage(metrics))
+            assertEquals(R.string.run_goal_done, runningStatusMessage(metrics.copy(paused = false)))
+        }
+    }
+
     @Test
     fun `휴대폰 지표가 없으면 가짜 거리 시간 케이던스 링을 만들지 않고 로컬 심박을 유지한다`() {
         val metrics = WearRunningMetrics.phone(WearRunUiState.PhoneWatch(150, false))
