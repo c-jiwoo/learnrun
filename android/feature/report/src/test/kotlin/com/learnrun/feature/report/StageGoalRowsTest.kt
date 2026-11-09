@@ -14,6 +14,53 @@ class StageGoalRowsTest {
         (ResultFixtures.ready(record = record) as ResultUiState.Ready).header
 
     @Test
+    fun `거리 고정 줄이기는 목표 기록 줄을 보이고 시간 목표 줄은 숨긴다`() {
+        val base = ResultFixtures.record(axis = Axis.DISTANCE)
+        val measured = TargetDistanceMeasurement(base.id, 5000.0, 1_880_000, base.startedAt, base.startedAt, "report-1.3.0")
+        val run =
+            base.copy(
+                start = base.start.copy(journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.REDUCE),
+                goalSnapshot = base.goalSnapshot.copy(goal = base.goalSnapshot.goal!!.copy(targetTimeMs = 1_860_000)),
+                report = ResultFixtures.report(passed = false, measurement = measured),
+            )
+        assertEquals(1_860_000L, (header(run).record as RecordLine.Measured).targetMs)
+        assertNull(header(run).durationGoalAchieved)
+        assertFalse(header(run).paceCollapsed)
+    }
+
+    @Test
+    fun `늘리기 거리 미달은 깊이 가드 실패로 표시하지 않는다`() {
+        val base = ResultFixtures.record(axis = Axis.DURATION)
+        val run =
+            base.copy(
+                start = base.start.copy(journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.EXTEND),
+                goalSnapshot =
+                    base.goalSnapshot.copy(
+                        goal =
+                            com.learnrun.core.domain.model
+                                .Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 4600.0),
+                    ),
+                report =
+                    ResultFixtures.report(passed = false).copy(
+                        fixedTimeDistanceMeasurement =
+                            com.learnrun.core.domain.model.run.FixedTimeDistanceMeasurement(
+                                base.id,
+                                1_800_000,
+                                4500.0,
+                                base.startedAt,
+                                base.startedAt,
+                                "report-1.3.0",
+                            ),
+                    ),
+            )
+        val line = header(run).fixedTimeDistance as FixedTimeDistanceLine.Measured
+        assertFalse(line.met)
+        assertFalse(header(run).paceCollapsed)
+        assertNull(header(run).record)
+        assertEquals(FixedTimeDistanceLine.Calculating, header(run.copy(report = null)).fixedTimeDistance)
+    }
+
+    @Test
     fun `거리 축 기록 유지는 목표 거리를 채웠는지 줄로 보인다`() {
         val done = ResultFixtures.record(axis = Axis.DISTANCE, tracking = ResultFixtures.tracking(completed = true))
         val stopped =

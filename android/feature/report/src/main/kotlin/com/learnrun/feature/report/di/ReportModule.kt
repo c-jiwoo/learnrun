@@ -7,6 +7,8 @@ import com.learnrun.core.domain.report.ReportRuleSet
 import com.learnrun.core.domain.report.ReportRules
 import com.learnrun.core.domain.report.coaching.ImprovementHintProvider
 import com.learnrun.core.domain.report.judge.ReportJudgementEngine
+import com.learnrun.feature.report.usecase.LevelGuidanceUpdater
+import com.learnrun.feature.report.usecase.ReportLevelGuidanceUpdater
 import com.learnrun.feature.report.usecase.RunResultFinalizer
 import com.learnrun.feature.report.usecase.StageJudgementRequest
 import com.learnrun.feature.report.usecase.WatchReceiptStatus
@@ -44,9 +46,14 @@ object ReportModule {
     @Provides
     fun watchReceiptStatus(): WatchReceiptStatus = WatchReceiptStatus { true }
 
-    /** 004 `JudgementApplier`가 report 저장을 Room으로 감시해 판정을 확정하므로 따로 부를 것이 없다. */
+    /** 004 판정·승급이 반영된 뒤 009가 결과 수준 안내를 만든다. Room 감시와 겹쳐도 판정은 한 번만 적용한다. */
     @Provides
-    fun stageJudgementRequest(): StageJudgementRequest = StageJudgementRequest { }
+    fun stageJudgementRequest(applier: com.learnrun.core.domain.report.ReportStageFinalizer): StageJudgementRequest =
+        StageJudgementRequest { applier.finalizeRun(it) }
+
+    /** 종료 처리와 결과 화면이 수준 안내·근거를 한 트랜잭션으로 보충한다. */
+    @Provides
+    fun levelGuidanceUpdater(impl: ReportLevelGuidanceUpdater): LevelGuidanceUpdater = impl
 
     /** 앱 시작 때 core:data가 끊긴 종료 처리를 이 앱 범위 실행기로 마무리한다. */
     @Provides

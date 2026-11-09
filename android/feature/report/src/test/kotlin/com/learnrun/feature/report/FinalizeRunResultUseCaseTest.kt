@@ -31,6 +31,7 @@ import com.learnrun.core.domain.report.FinalReportWriter
 import com.learnrun.core.domain.report.ReportDetail
 import com.learnrun.core.domain.report.ReportRuleSet
 import com.learnrun.core.domain.report.ReportRules
+import com.learnrun.core.domain.report.StageFinalizeResult
 import com.learnrun.core.domain.report.StoredGapSource
 import com.learnrun.core.domain.report.coaching.ImprovementSelector
 import com.learnrun.core.domain.report.elevation.ElevationRepository
@@ -45,9 +46,11 @@ import com.learnrun.core.fixtures.report.ReportGoldenSamples
 import com.learnrun.core.fixtures.report.ReportStarts
 import com.learnrun.feature.report.usecase.FinalizeOutcome
 import com.learnrun.feature.report.usecase.FinalizeRunResultUseCase
+import com.learnrun.feature.report.usecase.ReportLevelGuidanceUpdater
 import com.learnrun.feature.report.usecase.StageJudgementRequest
 import com.learnrun.feature.report.usecase.WatchReceiptStatus
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertInstanceOf
@@ -73,6 +76,12 @@ class FinalizeRunResultUseCaseTest {
     private var receiptComplete = true
     private var fatigueFinishes = 0
     private val judgementRequests = mutableListOf<RunId>()
+
+    // 004 판정 요청 결과. 일시 실패 경로 테스트가 바꾼다.
+    private var stageResult = StageFinalizeResult.PROCESSED
+
+    // 기기 보조값. 종료 처리 writer가 쓰고 수준 안내 보충이 읽고 바꾼다.
+    private val details = InMemoryDetails()
 
     // Room이 GAP 묶음과 함께 저장한 고도 출처. report가 없어도 남는다.
     private var storedGapSource: GapSource? = null
@@ -114,6 +123,9 @@ class FinalizeRunResultUseCaseTest {
                 }
             },
         engine: ReportJudgementEngine = ReportJudgementEngine(clock, ReportRules.from(rules)),
+        levelGuides: com.learnrun.core.domain.report.ResultLevelGuideSource = com.learnrun.core.domain.report.ResultLevelGuideSource.None,
+        finalizeStage: Boolean = false,
+        levelGuidance: com.learnrun.feature.report.usecase.LevelGuidanceUpdater? = null,
     ) = FinalizeRunResultUseCase(
         runs = runs,
         watchReceipt =
@@ -128,20 +140,76 @@ class FinalizeRunResultUseCaseTest {
             FinalReportWriter { id, report, detail ->
                 calls += "report"
                 writes += report to detail
+                details.save(detail)
                 store.supplementReport(id, report)
             },
         stageJudgement =
             StageJudgementRequest { id ->
                 calls += "judgement"
                 judgementRequests += id
+                if (finalizeStage) {
+                    val latest = stored()
+                    store.restore(latest.copy(judgement = Judgement(JudgementStatus.NOT_APPLICABLE, clock.now(), false, true)))
+                }
+                stageResult
             },
         storedGap = StoredGapSource { DomainResult.Success(storedGapSource) },
         rules = rules,
+        levelGuidance =
+            levelGuidance ?: ReportLevelGuidanceUpdater(
+                RecordingReportUpdateWriter(),
+                details,
+                ReportRules.from(rules),
+                levelGuides,
+            ),
     )
+
+    // 수준 안내 보충의 report 쓰기를 기록한다.
+    private val guidanceWrites = mutableListOf<com.learnrun.core.domain.model.run.Report>()
+
+    private inner class RecordingReportUpdateWriter : com.learnrun.core.domain.report.ReportUpdateWriter {
+        private val delegate =
+            com.learnrun.core.fixtures.fake
+                .RunRepositoryReportUpdateWriter(store)
+
+        override suspend fun update(
+            runId: RunId,
+            change: suspend (RunRecord) -> com.learnrun.core.domain.model.run.Report?,
+        ): DomainResult<Unit> =
+            delegate.update(runId) { record ->
+                change(record)?.also {
+                    calls += "guidance"
+                    guidanceWrites += it
+                }
+            }
+    }
+
+    private class InMemoryDetails : com.learnrun.core.domain.report.ReportDetailRepository {
+        val rows = kotlinx.coroutines.flow.MutableStateFlow<Map<RunId, ReportDetail>>(emptyMap())
+
+        override fun observe(runId: RunId) = rows.map { it[runId] }
+
+        override suspend fun get(runId: RunId): DomainResult<ReportDetail?> = DomainResult.Success(rows.value[runId])
+
+        override suspend fun save(detail: ReportDetail): DomainResult<Unit> {
+            rows.value = rows.value + (detail.runId to detail)
+            return DomainResult.Success(Unit)
+        }
+
+        override suspend fun closeRecommendation(
+            runId: RunId,
+            closedAt: java.time.Instant,
+        ): DomainResult<Unit> {
+            val row = rows.value[runId] ?: return DomainResult.Failure(DomainError.Validation(ValidationCodes.REQUIRED, "runId"))
+            rows.value = rows.value + (runId to row.copy(recommendationClosedAt = row.recommendationClosedAt ?: closedAt))
+            return DomainResult.Success(Unit)
+        }
+    }
 
     private suspend fun saveRun(
         mode: RunMode = RunMode.PHONE,
         tracking: Tracking = ReportGoldenSamples.noDemTrack(),
+        extend: Boolean = false,
     ): RunRecord {
         val record =
             RunRecord(
@@ -151,7 +219,16 @@ class FinalizeRunResultUseCaseTest {
                 goalSnapshot =
                     GoalSnapshot(
                         kind = GoalSnapshotKind.STAGE,
-                        goal = Goal(Axis.DISTANCE, distanceMeters = 3_000.0),
+                        goal =
+                            if (extend) {
+                                Goal(
+                                    Axis.DURATION,
+                                    durationMs = 1_800_000,
+                                    distanceMeters = 4600.0,
+                                )
+                            } else {
+                                Goal(Axis.DISTANCE, distanceMeters = 3_000.0)
+                            },
                         ladderId = ReportStarts.LADDER_ID,
                         stageNumber = ReportStarts.STAGE,
                         assessmentConfiguration = null,
@@ -159,7 +236,16 @@ class FinalizeRunResultUseCaseTest {
                     ),
                 mode = mode,
                 startedAt = ReportGoldenSamples.RUN_START,
-                start = ReportStarts.start(RunKind.MAINTENANCE),
+                start =
+                    if (extend) {
+                        ReportStarts.start(RunKind.MAINTENANCE, Axis.DURATION).copy(
+                            journeyId = ReportStarts.LADDER_ID,
+                            stageRuleVersion = "stage-2.0.0",
+                            journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.EXTEND,
+                        )
+                    } else {
+                        ReportStarts.start(RunKind.MAINTENANCE)
+                    },
                 phonePosition = if (mode == RunMode.PHONE) PhonePosition.ARMBAND else null,
                 checkIn = null,
                 tracking = tracking,
@@ -181,6 +267,147 @@ class FinalizeRunResultUseCaseTest {
         )
 
     private suspend fun stored(): RunRecord = store.observe(runId).first()!!
+
+    @Test
+    fun `화면을 열지 않아도 판정 뒤 수준 안내와 근거를 저장한다`() =
+        runTest {
+            val route =
+                com.learnrun.core.fixtures.report.ReportTracks.route(
+                    ReportGoldenSamples.RUN_START,
+                    listOf(
+                        com.learnrun.core.fixtures.report.ReportTracks
+                            .Leg(1200, 390.0),
+                    ),
+                    null,
+                )
+            saveRun(
+                tracking =
+                    com.learnrun.core.fixtures.report.ReportTracks
+                        .tracking(route)
+                        .copy(completed = true),
+            )
+            val source =
+                com.learnrun.core.domain.report.ResultLevelGuideSource { _, paceMet ->
+                    calls += "level"
+                    assertTrue(paceMet)
+                    DomainResult.Success(
+                        com.learnrun.core.domain.stage.ResultLevelGuide(
+                            com.learnrun.core.domain.stage.ResultLevelKind.CAN_CLEAR_HIGHER,
+                            7,
+                            com.learnrun.core.domain.stage
+                                .ResultLevelBasis(distanceMeters = 4700.0),
+                        ),
+                    )
+                }
+            useCase(levelGuides = source, finalizeStage = true)(runId)
+            assertTrue(calls.indexOf("judgement") < calls.indexOf("level"))
+            assertEquals(
+                7,
+                stored()
+                    .report!!
+                    .recommendation!!
+                    .levelGuidance!!
+                    .stageNumber,
+            )
+            assertEquals(
+                4700.0,
+                details.rows.value[runId]!!
+                    .levelBasis!!
+                    .value,
+            )
+            // 보충은 종료 처리 저장을 다시 쓰지 않고, 최신 report 위에 한 번만 쓴다.
+            assertEquals(1, writes.size)
+            assertEquals(1, guidanceWrites.size)
+            assertEquals(FinalizeOutcome.AlreadyFinalized, useCase(levelGuides = source)(runId))
+            assertEquals(1, calls.count { it == "level" })
+        }
+
+    @Test
+    fun `수준 안내 보충이 실패해도 저장된 결과는 성공으로 끝낸다`() =
+        runTest {
+            saveRun()
+
+            val outcome =
+                useCase(
+                    finalizeStage = true,
+                    levelGuidance = { DomainResult.Failure(DomainError.Unavailable()) },
+                )(runId)
+
+            assertInstanceOf(FinalizeOutcome.Finalized::class.java, outcome)
+            assertNotNull(stored().report)
+        }
+
+    @Test
+    fun `004 판정이 일시 실패로 끝나면 수준 안내를 건너뛰고 결과는 저장한다`() =
+        runTest {
+            saveRun()
+            stageResult = StageFinalizeResult.RETRY_NEEDED
+            var requested = false
+
+            val outcome =
+                useCase(
+                    levelGuides =
+                        com.learnrun.core.domain.report.ResultLevelGuideSource { _, _ ->
+                            requested = true
+                            DomainResult.Success(null)
+                        },
+                    finalizeStage = true,
+                )(runId)
+
+            assertInstanceOf(FinalizeOutcome.Finalized::class.java, outcome)
+            assertEquals(false, requested)
+            assertTrue(guidanceWrites.isEmpty())
+            assertNull(details.rows.value[runId]!!.levelBasis)
+        }
+
+    @Test
+    fun `판정이 PENDING이면 수준 안내를 계산하지 않는다`() =
+        runTest {
+            saveRun()
+            var requested = false
+            useCase(
+                levelGuides =
+                    com.learnrun.core.domain.report.ResultLevelGuideSource { _, _ ->
+                        requested = true
+                        DomainResult.Success(null)
+                    },
+            )(runId)
+            assertEquals(false, requested)
+            assertNull(stored().report!!.recommendation!!.levelGuidance)
+        }
+
+    @Test
+    fun `워치 수신 뒤 고정 시간 안 거리를 한 번 저장하고 재열람은 저장값만 읽는다`() =
+        runTest {
+            val route =
+                com.learnrun.core.fixtures.report.ReportTracks.route(
+                    ReportGoldenSamples.RUN_START,
+                    listOf(
+                        com.learnrun.core.fixtures.report.ReportTracks
+                            .Leg(1920, 1_800_000.0 / 4700),
+                    ),
+                    null,
+                )
+            saveRun(
+                RunMode.WATCH,
+                com.learnrun.core.fixtures.report.ReportTracks
+                    .tracking(route)
+                    .copy(completed = true),
+                extend = true,
+            )
+            receiptComplete = false
+            assertEquals(FinalizeOutcome.AwaitingWatchData, useCase()(runId))
+            assertNull(stored().report)
+            assertTrue(writes.isEmpty())
+            receiptComplete = true
+            assertInstanceOf(FinalizeOutcome.Finalized::class.java, useCase()(runId))
+            val measured = stored().report!!.fixedTimeDistanceMeasurement!!
+            assertEquals(4700.0, measured.distanceMeters, 0.01)
+            assertEquals(1, writes.size)
+            assertEquals(FinalizeOutcome.AlreadyFinalized, useCase()(runId))
+            assertEquals(1, writes.size)
+            assertEquals(measured, stored().report!!.fixedTimeDistanceMeasurement)
+        }
 
     @Test
     fun `DEM이 있으면 정해진 순서로 한 번씩 부르고 확정 gapSplits를 DEM으로 쓴다`() =
@@ -445,7 +672,10 @@ class FinalizeRunResultUseCaseTest {
                     fatigueFinalizer = fatigueOf(DomainResult.Success(fatigueEvaluation)),
                     engine = ReportJudgementEngine(clock, ReportRules.from(rules)),
                     writer = { _, _, _ -> DomainResult.Failure(DomainError.Unavailable()) },
-                    stageJudgement = { judgementRequests += it },
+                    stageJudgement = {
+                        judgementRequests += it
+                        com.learnrun.core.domain.report.StageFinalizeResult.PROCESSED
+                    },
                     storedGap = { DomainResult.Success(null) },
                     rules = rules,
                 )

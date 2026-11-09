@@ -74,6 +74,21 @@ class ReportDetailRepositoryTest {
     }
 
     @Test
+    fun `수준 안내 근거 종류와 값을 Room version 24 기존 열로 왕복한다`() =
+        runTest {
+            for (kind in com.learnrun.core.domain.report.LevelBasisKind.entries) {
+                val row =
+                    detail.copy(
+                        levelBasis =
+                            com.learnrun.core.domain.report
+                                .LevelBasis(kind, 4700.0),
+                    )
+                assertEquals(DomainResult.Success(Unit), repository.save(row))
+                assertEquals(DomainResult.Success(row), repository.get(runId))
+            }
+        }
+
+    @Test
     fun `저장한 보조값을 그대로 읽고 관찰한다`() =
         runTest {
             assertEquals(DomainResult.Success(Unit), repository.save(detail))

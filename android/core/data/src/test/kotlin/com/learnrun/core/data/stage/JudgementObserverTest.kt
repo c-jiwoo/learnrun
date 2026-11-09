@@ -23,6 +23,7 @@ import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.run.TrackingEndReason
 import com.learnrun.core.domain.port.StageDecision
 import com.learnrun.core.domain.port.StageRepository
+import com.learnrun.core.domain.report.StageFinalizeResult
 import com.learnrun.core.domain.stage.LadderCalculator
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.fixtures.SampleBundle
@@ -523,6 +524,50 @@ class JudgementObserverTest {
             assertEquals(2, calls.get())
             assertTrue(waits.tryReceive().isFailure)
             assertEquals(1, judgementWrites(run.id))
+        }
+
+    @Test
+    fun `009 종료 처리 판정은 일시 실패를 한 번 다시 하고 그래도 안 되면 재시도 필요를 알린다`() =
+        runBlocking {
+            seed()
+            val run = stageRun(100)
+            store(run)
+            val failures = AtomicInteger(1)
+            val waits = mutableListOf<Long>()
+            val wrapped =
+                object : StageRepository by repository {
+                    override suspend fun finalizeJudgement(
+                        runId: Id,
+                        result: StageDecision,
+                    ): DomainResult<Unit> {
+                        if (runId == run.id && failures.getAndDecrement() > 0) return DomainResult.Failure(DomainError.Unavailable())
+                        return repository.finalizeJudgement(runId, result)
+                    }
+                }
+            val failing =
+                object : StageRepository by repository {
+                    override suspend fun finalizeJudgement(
+                        runId: Id,
+                        result: StageDecision,
+                    ): DomainResult<Unit> = DomainResult.Failure(DomainError.Unavailable())
+                }
+            // 감시를 설치하지 않고 종료 처리 진입점만 부른다. 두 번 모두 실패하면 재시도가 필요하다고 알린다.
+            assertEquals(
+                StageFinalizeResult.RETRY_NEEDED,
+                JudgementApplier(account.databases, engine, failing, clock, scope) { waits += it }.finalizeRun(run.id),
+            )
+            assertEquals(listOf(2_000L), waits)
+            assertEquals(JudgementStatus.PENDING, stored(run.id).judgement.status)
+
+            // 한 번 실패한 뒤 성공하면 처리했다고 알린다.
+            waits.clear()
+            val applier = JudgementApplier(account.databases, engine, wrapped, clock, scope) { waits += it }
+            assertEquals(StageFinalizeResult.PROCESSED, applier.finalizeRun(run.id))
+            assertEquals(listOf(2_000L), waits)
+            assertTrue(stored(run.id).judgement.status != JudgementStatus.PENDING)
+
+            account.databases.lock()
+            assertEquals(StageFinalizeResult.NO_DATABASE, applier.finalizeRun(run.id))
         }
 
     @Test
