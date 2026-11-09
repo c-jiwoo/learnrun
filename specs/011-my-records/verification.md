@@ -243,9 +243,9 @@ Android에서 실행한 명령:
 - T132의 고정 시간 거리 계열·이전 축 선택·계산 중/고정 시간 미달 지점·이전 전환 이력은 `GrowthScreenTest`를 포함한 JVM Compose 테스트로 검증했다.
 - 실기기, Figma 원본 픽셀 대조, 전체 서비스 E2E와 전체 CI suite는 이번 로컬 검증에 포함하지 않았다. Figma MCP는 연결되지 않았고 기존 공용 차트·테마를 유지했다. CI 결과는 MR에서 별도로 확인한다.
 
-### lint? ?? dev ?? ??
+### lint와 최신 dev 추가 확인
 
 - `:feature:records:lintDebug :core:data:lintFakeDebug :core:domain:lintJvm --continue --console=plain`: BUILD SUCCESSFUL.
-- ?? ? dev? 003 ? ?? ??? ??? `origin/dev`(`495a84c7e`)? merge??(`14e7f7212`). 011 ?? ??? ??? ??? ??? ???.
-- ?? ? `:core:domain:test --tests 'com.learnrun.core.domain.records.*' --tests 'com.learnrun.core.domain.assessment.AssessmentPlanFactoryTest' --console=plain` ???: 63? ??, ????????? 0?.
-- ? 311? ?? ??? ??? ??? ?? ?? `7c5bead5c`??, ?? dev ?? ??? ? ??? ??? ?? ????. ?? ?? ?? ??? MR Jenkins?? ????.
+- 검증 중 dev에 003 첫 측정 변경이 들어와 `origin/dev`(`495a84c7e`)를 merge했다(`14e7f7212`). 011 제품 코드는 바뀌지 않았고 충돌은 없었다.
+- 병합 후 `:core:domain:test --tests 'com.learnrun.core.domain.records.*' --tests 'com.learnrun.core.domain.assessment.AssessmentPlanFactoryTest' --console=plain` 재실행: 63개 통과, 실패·오류·건너뜀 0건.
+- 위 311개 통합 테스트 결과의 대상은 앞서 적은 `7c5bead5c`이며, 최신 dev 병합 뒤에는 이 도메인 검사만 추가 실행했다. 최신 통합 전체 검사는 MR Jenkins에서 확인한다.
