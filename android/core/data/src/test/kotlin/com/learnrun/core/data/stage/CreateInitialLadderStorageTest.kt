@@ -18,7 +18,6 @@ import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.run.Judgement
 import com.learnrun.core.domain.model.stage.AssessmentConfiguration
-import com.learnrun.core.domain.model.stage.ContinuousSegment
 import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.LadderReservationStatus
@@ -273,7 +272,6 @@ class CreateInitialLadderStorageTest {
                             weeklyFrequency: Int,
                             clock: Clock,
                             journeyGoal: Goal?,
-                            longestContinuous: ContinuousSegment?,
                         ): InitialLadder {
                             suppliedFrequency = weeklyFrequency
                             return engine.createInitialLadder(reservation, choice, weeklyFrequency, clock)

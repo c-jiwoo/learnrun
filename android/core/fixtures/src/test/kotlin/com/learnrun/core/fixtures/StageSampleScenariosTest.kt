@@ -13,8 +13,6 @@ import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.LevelGuidance
 import com.learnrun.core.domain.model.run.LevelGuidanceKind
 import com.learnrun.core.domain.model.run.RunKind
-import com.learnrun.core.domain.model.stage.AssessmentConfiguration
-import com.learnrun.core.domain.model.stage.ContinuousSegment
 import com.learnrun.core.domain.model.stage.JourneyEndReason
 import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.JourneyStartBasis
@@ -683,15 +681,15 @@ class StageSampleScenariosTest {
     }
 
     @Test
-    fun `처음 달려요 중간 목표 샘플은 버티기 1단계 2분42초와 가장 큰 중간 목표를 담는다`() {
+    fun `중간 목표 샘플은 쉬지 않고 3분 측정의 버티기 1단계 2분42초와 가장 큰 중간 목표를 담는다`() {
         val bundle = sample(SampleScenario.STAGE_FIRST_JOURNEY_INTERMEDIATE)
         assertTrue(bundle.validate() is DomainResult.Success, "${bundle.validate().errorOrNull()}")
         val ladder = bundle.stageLadders.single()
         val journey = bundle.journeys.single()
         val measurement = bundle.measurements.single()
-        assertEquals(AssessmentConfiguration.WALK_RUN, measurement.configuration)
-        val segment = ContinuousSegment(durationMs = 180_000L, distanceMeters = 400.0)
-        val preview = DefaultJourneyRules().firstJourney(measurement, requireNotNull(ProfileStageTarget.of(bundle.profile)), segment)
+        // 004 T169: 처음 달려요 최장 연속 구간 입력 없이 쉬지 않고 달린 3분(걷기 기준보다 느림)으로 만든다.
+        assertEquals(300.0 to 180_000L, measurement.distanceMeters to measurement.sustainedMs)
+        val preview = DefaultJourneyRules().firstJourney(measurement, requireNotNull(ProfileStageTarget.of(bundle.profile)))
         assertEquals(JourneyKind.HOLD, ladder.kind)
         assertEquals(Goal(Axis.DURATION, durationMs = 162_000), ladder.firstStageGoal)
         assertTrue(preview.intermediateOptions.isNotEmpty())
@@ -700,8 +698,6 @@ class StageSampleScenariosTest {
         assertTrue(ladder.journeyGoal!!.durationMs!! < 30L * 60_000)
         // 001 Journey의 버티기 finalGoal은 고정값이고 중간 목표는 사다리에만 있다.
         assertEquals(Goal(Axis.DURATION, durationMs = 30L * 60_000), journey.finalGoal)
-        val run = bundle.runs.single { it.id == measurement.runId }
-        assertEquals(180_000L, run.tracking.maxContinuousMovingMs)
     }
 
     @Test

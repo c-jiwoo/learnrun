@@ -8,8 +8,6 @@ import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.run.RunRecord
-import com.learnrun.core.domain.model.stage.AssessmentConfiguration
-import com.learnrun.core.domain.model.stage.ContinuousSegment
 import com.learnrun.core.domain.model.stage.Journey
 import com.learnrun.core.domain.model.stage.JourneyEndReason
 import com.learnrun.core.domain.model.stage.JourneyKind
@@ -165,7 +163,7 @@ class NextJourneyRule(
         return when {
             input.measurementId != null || basis.clearedRun == null -> {
                 val measured = measurement ?: throw JourneyValidationException(ValidationCodes.REQUIRED, "measurementId")
-                journeyRules.firstJourney(measured, target, longestContinuous(measured, basis.measurementRun))
+                journeyRules.firstJourney(measured, target)
             }
 
             else -> {
@@ -278,17 +276,5 @@ class NextJourneyRule(
                 ),
             profileGoal = profileGoal.takeIf { it != currentProfile },
         )
-    }
-
-    /** 처음 달려요 측정은 측정 run의 최대 연속 이동 시간·거리를 가장 긴 연속 구간으로 쓴다. 일반 측정은 null이다. */
-    private fun longestContinuous(
-        measurement: MeasurementResult,
-        run: RunRecord?,
-    ): ContinuousSegment? {
-        if (measurement.configuration != AssessmentConfiguration.WALK_RUN) return null
-        val tracking = run?.takeIf { it.id == measurement.runId }?.tracking ?: return null
-        val durationMs = tracking.maxContinuousMovingMs ?: return null
-        val distance = tracking.maxContinuousDistanceMeters ?: return null
-        return ContinuousSegment(durationMs, distance).takeIf { durationMs > 0L && distance > 0.0 }
     }
 }

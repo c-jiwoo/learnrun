@@ -5,7 +5,6 @@ import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.run.RunRecord
-import com.learnrun.core.domain.model.stage.ContinuousSegment
 import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.MeasurementResult
 import com.learnrun.core.domain.stage.model.StageLadder
@@ -28,13 +27,11 @@ interface JourneyRules {
 
     /**
      * 첫 여정(FR-008·036). 측정 VDOT로 고정값 예상 기록을 구해 시간 고정은 × 0.9(10m 내림), 거리 고정은 ÷ 0.9(1초 올림)를
-     * 1단계로 쓰고, 1단계 페이스가 걷기 기준보다 느리거나 처음 달려요 측정이면 버티기로 시작한다.
-     * 처음 달려요는 [longestContinuous](003이 측정 run에서 다시 구한 가장 긴 연속 구간)가 있어야 한다.
+     * 1단계로 쓰고, 1단계 페이스가 걷기 기준보다 느리면 버티기로 시작한다. 처음 달려요 측정도 같은 규칙이다(2026-11-09).
      */
     fun firstJourney(
         measurement: MeasurementResult,
         target: ProfileStageTarget,
-        longestContinuous: ContinuousSegment? = null,
     ): JourneyPreview
 
     /**
@@ -92,10 +89,9 @@ interface JourneyRules {
     fun clampToLimits(goal: Goal): Goal?
 }
 
-/** [JourneyRules.firstJourney]에서 걷기 속도 때문에 버티기가 됐는지, 처음 달려요 측정이라 버티기가 됐는지. */
+/** [JourneyRules.firstJourney]에서 버티기가 된 이유. 2026-11-09부터 걷기 속도 하나다(처음 달려요 예외 삭제). */
 enum class HoldReason {
     WALKING_PACE,
-    WALK_RUN,
 }
 
 /** 목표 변경 여정의 근거 기록(research §9). 가장 최근 통과한 기록 도전 run 또는 마지막 적용 측정이다. */
@@ -106,7 +102,6 @@ sealed interface JourneyBasis {
 
     data class Measurement(
         val measurement: MeasurementResult,
-        val longestContinuous: ContinuousSegment? = null,
     ) : JourneyBasis
 }
 

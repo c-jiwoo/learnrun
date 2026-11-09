@@ -6,7 +6,6 @@ import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.RunRecord
-import com.learnrun.core.domain.model.stage.ContinuousSegment
 import com.learnrun.core.domain.model.stage.Journey
 import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.JourneyStartBasis
@@ -52,7 +51,6 @@ class FakeStageRuleEngine(
         weeklyFrequency: Int,
         clock: Clock,
         journeyGoal: Goal?,
-        longestContinuous: ContinuousSegment?,
     ): InitialLadder {
         val initial = StageRuleEngineImpl().createInitialLadder(reservation, choice, weeklyFrequency, clock)
         val id = idGenerator.newId()
