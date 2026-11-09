@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Learn Run 001 공통 API
-  version: 1.6.0
+  version: 1.7.0
   description: >-
     FOUNDATION 계약. 업무 검증은 ../data-model.md를 함께 따른다. JSON camelCase,
     UTC RFC3339, UUID. me 경로는 JWT subject 계정에만 접근한다. 로컬 외에는 TLS 필수.
@@ -49,6 +49,9 @@ info:
     Axis(프로필 목표 종류)는 바꾸지 않는다. 1.6.0 서버와 앱은 같이 배포하고 서버만 먼저 올려 두는 기간은 없다.
     서버는 배포 첫날부터 위 값을 새 행에서 거절하고, 1.5.0 앱 요청을 위한 예외는 두지 않는다. 이전 규칙으로 스테이지가
     있던 테스트 계정은 다음 조회 때 004 FR-043으로 첫 여정을 만든다.
+    1.7.0(2026-11-09)은 FixedTimeDistanceMeasurement.gapDistanceMeters와 Report.paceCollapsed를
+    nullable 선택 필드로 더한다. 이전 클라이언트가 생략한 값과 기존 기록은 null로 읽고 다시 계산하지 않는다.
+    계산·판정은 009가 맡는다. run contractVersion은 기존 1.1.0을 유지한다.
 servers:
   - url: https://learn-run.run/api/v1
     description: 개발 서버(EC2)
@@ -795,6 +798,7 @@ components:
       properties:
         fixedDurationMs: {type: integer, minimum: 1}
         distanceMeters: {type: number, minimum: 0}
+        gapDistanceMeters: {type: [number, 'null'], minimum: 0, description: '1.7.0. distanceMeters와 같은 구간의 경사 보정(GAP) 거리. 고도 자료가 없어 GAP을 구하지 못하거나 이전 기록이면 null. 생략해도 null로 읽으며 저장 후 다시 계산하지 않는다.'}
         reachedAt: {$ref: '#/components/schemas/Instant'}
         calculatedAt: {$ref: '#/components/schemas/Instant'}
         ruleVersion: {type: string}
@@ -826,11 +830,12 @@ components:
         splitPaceVariationSecPerKm: {type: [number, 'null'], minimum: 0, deprecated: true, description: 1.0.0 필드. 1.1.0부터 splitPaceCv를 쓰고 이 필드는 null로 보낸다.}
         splitPaceCv: {type: [number, 'null'], minimum: 0, maximum: 1, description: 1.1.0. 1km GAP 구간 페이스 변동계수(0~1). 완주 구간 2개 미만이면 null. 통과에 쓰지 않는다.}
         passed: {type: [boolean, 'null']}
+        paceCollapsed: {type: [boolean, 'null'], description: '1.7.0. 깊이 가드(009 FR-003)에 걸렸는지. passed=null인 미판정 report와 이전 report는 null이며 생략해도 null로 읽는다. 판정해 걸리지 않았으면 false. true면 passed=false여야 하고 위반하면 422다. 결과 화면은 저장값을 읽는다.'}
         calories: {anyOf: [{$ref: '#/components/schemas/CalorieEstimate'}, {type: 'null'}]}
         targetDistanceMeasurement: {anyOf: [{$ref: '#/components/schemas/TargetDistanceMeasurement'}, {type: 'null'}]}
         fixedTimeDistanceMeasurement:
           anyOf: [{$ref: '#/components/schemas/FixedTimeDistanceMeasurement'}, {type: 'null'}]
-          description: '1.6.0. 늘리기 여정만. passed=true인 EXTEND run은 이 값이 있고 distanceMeters가 목표 거리 이상이어야 하며, 어긋나면 422 INVALID_TRANSITION(REPORT_INCONSISTENT)이다.'
+          description: '1.6.0. 늘리기 여정만. passed=true인 EXTEND run은 이 값이 있고 판정 거리(1.7.0부터 gapDistanceMeters가 있으면 그 값, null이면 distanceMeters)가 목표 거리 × 0.99 이상(report-1.4.0부터, 그 전 report는 목표 거리 이상)이어야 하며, 어긋나면 422 INVALID_TRANSITION(REPORT_INCONSISTENT)이다.'
         recommendation: {anyOf: [{$ref: '#/components/schemas/Recommendation'}, {type: 'null'}]}
         ruleVersion: {type: string}
         improvement:
