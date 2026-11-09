@@ -238,7 +238,7 @@ Epic: S15P31E104-446
 
 ---
 
-## Phase 10: User Story 7 - 결과 화면 추천에 AI가 이유를 붙인다 (Priority: P2)
+## Phase 10: User Story 7 - 결과 화면 추천에 AI가 이유를 붙인다 (Priority: P2) (S15P31E104-493)
 
 **Goal**: 활성 템플릿을 `report-v2`로 바꾸면 기록 도전·기록 유지 추천(009 FR-019·FR-020) 아래에 AI 이유 한 문장이 붙는다. 이유가 탈락하거나 추천이 바뀌면 추천 문구만 남고 세 칸 리포트는 영향받지 않는다. 결과 수준 안내(009 FR-044)는 이 phase 범위 밖이다(spec Clarifications 2026-11-09).
 
