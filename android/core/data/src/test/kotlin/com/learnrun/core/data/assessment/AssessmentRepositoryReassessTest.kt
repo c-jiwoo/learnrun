@@ -22,7 +22,6 @@ import com.learnrun.core.domain.stage.DefaultJourneyRules
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.fixtures.assessment.AssessmentFixtures
 import com.learnrun.core.fixtures.assessment.AssessmentRunSpec
-import com.learnrun.core.fixtures.assessment.Leg
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import kotlinx.coroutines.CoroutineScope
@@ -55,11 +54,8 @@ class AssessmentRepositoryReassessTest {
     private lateinit var stages: StageRepositoryImpl
     private lateinit var repository: AssessmentRepositoryImpl
 
-    // 높은 수준: 30분에 5km(1단계 목표 거리보다 길다).
-    private val high = AssessmentRunSpec(legs = listOf(Leg.Move(30 * MIN, 360.0)))
-
-    // 1단계보다 낮은 수준: 10분에 1km(1km당 10분).
-    private val low = AssessmentRunSpec(legs = listOf(Leg.Move(10 * MIN, 600.0)))
+    private val high = AssessmentFixtures.REASSESS_ABOVE_FIRST.spec
+    private val low = AssessmentFixtures.REASSESS_BELOW_FIRST.spec
 
     @Before
     fun setUp() {

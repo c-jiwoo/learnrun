@@ -479,6 +479,36 @@ object AssessmentFixtures {
         )
     }
 
+    // quickstart US3 재측정 표본(T104). 수준·새 여정은 004 ReassessmentLevelRule이 정하고, 여기서는 측정값만 고정한다.
+    // 첫 측정 USER_12MIN(12분 1.8km)으로 만든 늘리기 30분 여정 기준이다.
+
+    /** 3-4: 30분에 5km. 지금 여정 1단계 목표 거리보다 길어 수준 안내만 한다. */
+    val REASSESS_ABOVE_FIRST =
+        GoldenSample(
+            name = "REASSESS_ABOVE_FIRST",
+            spec = AssessmentRunSpec(legs = listOf(Leg.Move(30 * MIN, 360.0))),
+            expected = valid(sustainedMs = 30 * MIN, distanceMeters = 5_000.0, pace = 360.0, endReason = MeasurementEndReason.USER),
+        )
+
+    /** 3-5: 10분에 1km(1km당 10분). 지금 여정 1단계보다 낮아 측정 기준 버티기 새 여정을 제안한다. */
+    val REASSESS_BELOW_FIRST =
+        GoldenSample(
+            name = "REASSESS_BELOW_FIRST",
+            spec = AssessmentRunSpec(legs = listOf(Leg.Move(10 * MIN, 600.0))),
+            expected = valid(sustainedMs = 10 * MIN, distanceMeters = 1_000.0, pace = 600.0, endReason = MeasurementEndReason.USER),
+        )
+
+    /** 3-4: 버티기 여정(쉬지 않고 9분) 중 재측정. 쉬지 않고 15분 1.5km를 달려 버티기 단계 목표를 시간으로 견준다. */
+    val REASSESS_IN_HOLD =
+        GoldenSample(
+            name = "REASSESS_IN_HOLD",
+            spec = AssessmentRunSpec(legs = listOf(Leg.Move(15 * MIN, 600.0))),
+            expected = valid(sustainedMs = 15 * MIN, distanceMeters = 1_500.0, pace = 600.0, endReason = MeasurementEndReason.USER),
+        )
+
+    /** quickstart US3 재측정 표본 전체. */
+    val US3_REASSESS: List<GoldenSample> by lazy { listOf(REASSESS_ABOVE_FIRST, REASSESS_BELOW_FIRST, REASSESS_IN_HOLD) }
+
     /** quickstart US1 표본 전체. */
     val US1: List<GoldenSample> by lazy {
         listOf(
