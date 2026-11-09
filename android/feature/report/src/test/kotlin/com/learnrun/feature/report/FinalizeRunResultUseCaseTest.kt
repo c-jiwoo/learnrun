@@ -289,11 +289,13 @@ class FinalizeRunResultUseCaseTest {
                 com.learnrun.core.domain.report.ResultLevelGuideSource { _, paceMet ->
                     calls += "level"
                     assertTrue(paceMet)
-                    com.learnrun.core.domain.stage.ResultLevelGuide(
-                        com.learnrun.core.domain.stage.ResultLevelKind.CAN_CLEAR_HIGHER,
-                        7,
-                        com.learnrun.core.domain.stage
-                            .ResultLevelBasis(distanceMeters = 4700.0),
+                    DomainResult.Success(
+                        com.learnrun.core.domain.stage.ResultLevelGuide(
+                            com.learnrun.core.domain.stage.ResultLevelKind.CAN_CLEAR_HIGHER,
+                            7,
+                            com.learnrun.core.domain.stage
+                                .ResultLevelBasis(distanceMeters = 4700.0),
+                        ),
                     )
                 }
             useCase(levelGuides = source, finalizeStage = true)(runId)
@@ -331,7 +333,7 @@ class FinalizeRunResultUseCaseTest {
                     levelGuides =
                         com.learnrun.core.domain.report.ResultLevelGuideSource { _, _ ->
                             requested = true
-                            null
+                            DomainResult.Success(null)
                         },
                     finalizeStage = true,
                 )(runId)
@@ -351,7 +353,7 @@ class FinalizeRunResultUseCaseTest {
                 levelGuides =
                     com.learnrun.core.domain.report.ResultLevelGuideSource { _, _ ->
                         requested = true
-                        null
+                        DomainResult.Success(null)
                     },
             )(runId)
             assertEquals(false, requested)

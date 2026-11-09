@@ -14,6 +14,7 @@ import com.learnrun.core.data.stage.room.toEntity
 import com.learnrun.core.data.sync.OutboxSections
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.GoalSnapshot
 import com.learnrun.core.domain.model.run.GoalSnapshotKind
@@ -114,6 +115,9 @@ class StageJudgementIntegrationTest {
             assertEquals(JudgementStatus.PENDING, stored(run.id).judgement.status)
             assertEquals(5, stageNumber())
 
+            // 판정 전(PENDING)에는 안내를 계산할 수 없다. "안내 없음"과 구분해 실패로 돌려준다.
+            assertTrue(ResultLevelGuideSourceImpl(account.databases).evaluate(run, true) is DomainResult.Failure)
+
             finalizeReport(run.id)
 
             val saved = awaitFinal(run.id)
@@ -121,7 +125,7 @@ class StageJudgementIntegrationTest {
             assertEquals(JudgementStatus.PASSED, saved.judgement.status)
             assertTrue(saved.judgement.promotionApplied)
             assertEquals(6, stageNumber())
-            val guide = ResultLevelGuideSourceImpl(account.databases).evaluate(saved, true)
+            val guide = ResultLevelGuideSourceImpl(account.databases).evaluate(saved, true).getOrNull()
             if (run.start.journeyKind == com.learnrun.core.domain.model.stage.JourneyKind.EXTEND) {
                 val measured = requireNotNull(saved.report!!.fixedTimeDistanceMeasurement)
                 assertTrue(measured.distanceMeters >= requireNotNull(run.goalSnapshot.goal!!.distanceMeters))

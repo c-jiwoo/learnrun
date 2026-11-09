@@ -3,6 +3,8 @@ package com.learnrun.feature.report.usecase
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.model.run.LevelGuidance
+import com.learnrun.core.domain.model.run.LevelGuidanceKind
 import com.learnrun.core.domain.report.ReportDetailRepository
 import com.learnrun.core.domain.report.ReportRuleSet
 import com.learnrun.core.domain.report.ReportRules
@@ -10,6 +12,8 @@ import com.learnrun.core.domain.report.ReportUpdateWriter
 import com.learnrun.core.domain.report.ResultLevelGuideSource
 import com.learnrun.core.domain.report.levelBasisOf
 import com.learnrun.core.domain.report.paceCriteriaMet
+import com.learnrun.core.domain.stage.ResultLevelGuide
+import com.learnrun.core.domain.stage.ResultLevelKind
 import javax.inject.Inject
 
 /**
@@ -32,6 +36,7 @@ fun interface LevelGuidanceUpdater {
  * - 억제(피로·체감 강도 등)를 거쳐 `levelGuidance`가 없으면 `levelBasis`도 비운다.
  * - 안내는 있는데 근거를 만들 수 없으면(`levelBasisOf`가 null) 저장된 근거를 덮어쓰지 않는다.
  * - 보조값 행이 없거나(다른 기기) 추천을 확정했으면(`recommendationClosedAt`) 바꾸지 않는다.
+ * - 004 안내를 계산하지 못하면 저장된 안내를 그대로 쓴다. 일시 실패로 안내·근거가 지워지지 않는다.
  */
 class ReportLevelGuidanceUpdater(
     private val reportUpdates: ReportUpdateWriter,
@@ -65,7 +70,15 @@ class ReportLevelGuidanceUpdater(
                 val detail = details.get(runId).getOrNull()
                 if (detail == null || detail.recommendationClosedAt != null) return@update null
                 if (onlyMissingGuidance && record.report?.recommendation?.levelGuidance != null) return@update null
-                val guide = levelGuides.evaluate(record, record.paceCriteriaMet(rules))
+                val stored = record.report?.recommendation?.levelGuidance
+                val guide =
+                    when (val evaluated = levelGuides.evaluate(record, record.paceCriteriaMet(rules))) {
+                        is DomainResult.Success -> evaluated.value
+
+                        // 지금 계산할 수 없다(DB 실패, 판정 PENDING 등). "안내 없음"으로 보지 않고 저장된 안내를 그대로 쓴다.
+                        // 억제 조건(체감 강도·피로)은 그대로 반영되고, 근거는 만들 수 없으니 저장된 값을 둔다.
+                        is DomainResult.Failure -> stored?.asGuide()
+                    }
                 if (onlyMissingGuidance && guide?.toLevelGuidance() == null) return@update null
                 val updated = RecommendationUpdates.recalculated(record, rules, guide) ?: return@update null
                 val basis =
@@ -86,3 +99,15 @@ class ReportLevelGuidanceUpdater(
         return detailFailure ?: written
     }
 }
+
+/** 저장된 안내를 004 안내 모양으로 되돌린다. 근거는 report에 없어 비워 둔다. */
+private fun LevelGuidance.asGuide(): ResultLevelGuide =
+    ResultLevelGuide(
+        kind =
+            when (kind) {
+                LevelGuidanceKind.CAN_CLEAR_HIGHER -> ResultLevelKind.CAN_CLEAR_HIGHER
+                LevelGuidanceKind.TRY_AGAIN -> ResultLevelKind.TRY_AGAIN
+            },
+        levelStageNumber = stageNumber,
+        basis = null,
+    )

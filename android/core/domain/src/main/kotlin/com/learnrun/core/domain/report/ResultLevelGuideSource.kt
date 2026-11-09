@@ -1,18 +1,24 @@
 package com.learnrun.core.domain.report
 
+import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.report.judge.PaceJudgementChartBuilder
 import com.learnrun.core.domain.stage.ResultLevelGuide
 
-/** 004가 최신 여정·승급 상태로 계산한 안내. 009는 스테이지 목표를 다시 비교하지 않는다. */
+/**
+ * 004가 최신 여정·승급 상태로 계산한 안내. 009는 스테이지 목표를 다시 비교하지 않는다.
+ *
+ * `Success(null)`은 안내할 것이 없다는 계산 결과다. 지금 계산할 수 없으면(DB 실패, 판정이 아직 PENDING, 스테이지 상태·사다리 없음)
+ * `Failure`다. 호출자는 실패를 "안내 없음"으로 보지 않고 저장된 안내를 그대로 둔다.
+ */
 fun interface ResultLevelGuideSource {
     suspend fun evaluate(
         run: RunRecord,
         paceCriteriaMet: Boolean,
-    ): ResultLevelGuide?
+    ): DomainResult<ResultLevelGuide?>
 
     companion object {
-        val None = ResultLevelGuideSource { _, _ -> null }
+        val None = ResultLevelGuideSource { _, _ -> DomainResult.Success(null) }
     }
 }
 

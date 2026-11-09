@@ -47,12 +47,15 @@ class LevelGuidanceUpdaterTest {
     private val details = FakeDetails()
     private var guide: ResultLevelGuide? = guide(7, ResultLevelBasis(distanceMeters = 4700.0))
 
+    // 004 안내를 계산하지 못한 경우(DB 실패, 판정 PENDING 등).
+    private var guideFailure: DomainError? = null
+
     private val updater =
         ReportLevelGuidanceUpdater(
             RunRepositoryReportUpdateWriter(runs),
             details,
             ReportRules.from(ReportRuleSet.Default),
-            ResultLevelGuideSource { _, _ -> guide },
+            ResultLevelGuideSource { _, _ -> guideFailure?.let { DomainResult.Failure(it) } ?: DomainResult.Success(guide) },
         )
 
     private val oldBasis = LevelBasis(LevelBasisKind.TARGET_DISTANCE_TIME, 4500.0)
@@ -143,6 +146,52 @@ class LevelGuidanceUpdaterTest {
                     .stageNumber,
             )
             assertEquals(oldBasis, details.row.value!!.levelBasis)
+        }
+
+    @Test
+    fun `안내를 계산하지 못하면 저장된 안내와 근거를 지우지 않는다`() =
+        runTest {
+            runs.restore(challenge(perceivedExertion = 3, guidance = LevelGuidance(LevelGuidanceKind.CAN_CLEAR_HIGHER, 7)))
+            details.row.value = details.row.value!!.copy(levelBasis = oldBasis)
+            guideFailure = DomainError.Unavailable()
+
+            assertEquals(DomainResult.Success(Unit), updater.update(ResultFixtures.RUN_ID))
+
+            assertEquals(
+                7,
+                stored()
+                    .report!!
+                    .recommendation!!
+                    .levelGuidance!!
+                    .stageNumber,
+            )
+            assertEquals(oldBasis, details.row.value!!.levelBasis)
+        }
+
+    @Test
+    fun `안내를 계산하지 못해도 억제 조건은 반영한다`() =
+        runTest {
+            runs.restore(challenge(perceivedExertion = 5, guidance = LevelGuidance(LevelGuidanceKind.CAN_CLEAR_HIGHER, 7)))
+            details.row.value = details.row.value!!.copy(levelBasis = oldBasis)
+            guideFailure = DomainError.Unavailable()
+
+            updater.update(ResultFixtures.RUN_ID)
+
+            assertNull(stored().report!!.recommendation!!.levelGuidance)
+            assertNull(details.row.value!!.levelBasis)
+        }
+
+    @Test
+    fun `판정 뒤 보충은 안내를 계산하지 못하면 아무것도 쓰지 않는다`() =
+        runTest {
+            runs.restore(challenge())
+            guideFailure = DomainError.Unavailable()
+            val before = stored().report
+
+            updater.fillMissing(ResultFixtures.RUN_ID)
+
+            assertEquals(before, stored().report)
+            assertEquals(0, details.saves)
         }
 
     @Test
