@@ -61,7 +61,7 @@ import org.robolectric.annotation.Config
  * 003 측정 정책(AssessmentRunPolicy): 시작 안내를 한 번 하고, 006 목표 달성·km 안내는 끈다. 목표 30분·20초 멈춤 전에 사용자가 끝낸다.
  * - end-by-user·no-pause: 15:00 종료 명령, 늘 달리는 페이스.
  * - start-cue-once: assessment.start 한 번. no-goal-reached·no-stopped-cue·no-split-cue: 15분 < 30분, 멈춤 없음, SPLIT_KM 꺼짐.
- * - 유효 측정: MeasurementCalculator로 이동 15분 ≥ 3분, 거리 약 2.07km ≥ 300m라 valid, 종료 이유 USER.
+ * - 유효 측정: MeasurementCalculator로 이동 15분 ≥ 10분, 거리 약 2.07km ≥ 300m라 valid, 종료 이유 USER.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = android.app.Application::class)

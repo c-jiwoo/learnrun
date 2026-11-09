@@ -88,8 +88,8 @@ class InvalidAndReassessFlowTest {
             onRetry = { retried++ },
         )
 
-        composeRule.onNodeWithText("달린 시간이 3분이 안 돼요").assertIsDisplayed()
-        composeRule.onNodeWithText("3분 이상 달려요", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("달린 시간이 10분이 안 돼요").assertIsDisplayed()
+        composeRule.onNodeWithText("10분 이상 달려요", substring = true).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("얼마나 힘들었나요?").assertDoesNotExist()
         composeRule.onNodeWithText("다음").assertDoesNotExist()
         composeRule.onNodeWithTag(InvalidResultTestTags.RETRY).performScrollTo().performClick()

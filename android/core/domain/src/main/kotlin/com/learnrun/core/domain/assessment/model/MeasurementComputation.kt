@@ -12,6 +12,9 @@ data class MeasurementComputation(
     val invalidReason: InvalidReason?,
     // RECORD 축 유효 측정에서 측정 거리 < 목표 거리일 때만(research R7).
     val estimatedTargetTimeMs: Long?,
+    // WALK_RUN에서 멈춤 없이 이어 달린 가장 긴 달리기 조각(FR-013). 걷기 구간은 넣지 않고, 그 밖의 구성은 null이다.
+    val longestRunMs: Long? = null,
+    val longestRunMeters: Double? = null,
 )
 
 /**

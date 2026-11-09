@@ -46,12 +46,12 @@ object AssessmentFixtures {
 
     // quickstart US1 표본(T018). 페이스 400초/km는 초당 2.5m라 거리가 딱 떨어진다.
 
-    /** 1-6: 8분 지점 "더 이상 못 뛰겠어요". */
-    val USER_8MIN =
+    /** 1-6: 12분 지점 "더 이상 못 뛰겠어요". 이동 10분 기준을 넘긴 유효 측정이다. */
+    val USER_12MIN =
         GoldenSample(
-            name = "USER_8MIN",
-            spec = AssessmentRunSpec(legs = listOf(Leg.Move(8 * MIN, PACE_400))),
-            expected = valid(sustainedMs = 8 * MIN, distanceMeters = 1_200.0, pace = 400.0, endReason = MeasurementEndReason.USER),
+            name = "USER_12MIN",
+            spec = AssessmentRunSpec(legs = listOf(Leg.Move(12 * MIN, PACE_400))),
+            expected = valid(sustainedMs = 12 * MIN, distanceMeters = 1_800.0, pace = 400.0, endReason = MeasurementEndReason.USER),
         )
 
     /** 1-7: 거리 축 5km 목표 도달. */
@@ -135,7 +135,7 @@ object AssessmentFixtures {
         )
 
     /**
-     * 1-11: 처음 달려요(달리기 1분·걷기 1분)에서 걷기 구간 5분 30초 지점에 25초 정지.
+     * 1-11: 처음 달려요(달리기 1분·걷기 1분)에서 걷기 구간 11분 30초 지점에 25초 정지.
      * 걷기는 멈춤이 아니고, 편한 페이스는 달리기 구간만 본다.
      */
     val WALK_RUN_STOP_IN_WALK =
@@ -145,23 +145,62 @@ object AssessmentFixtures {
             spec =
                 AssessmentRunSpec(
                     legs =
-                        listOf(
-                            Leg.Move(MIN, PACE_400),
-                            Leg.Move(MIN, PACE_WALK),
-                            Leg.Move(MIN, PACE_400),
-                            Leg.Move(MIN, PACE_WALK),
-                            Leg.Move(MIN, PACE_400),
-                            Leg.Move(30 * SEC, PACE_WALK),
-                            Leg.Stop(25 * SEC),
-                        ),
+                        List(5) { listOf(Leg.Move(MIN, PACE_400), Leg.Move(MIN, PACE_WALK)) }.flatten() +
+                            listOf(
+                                Leg.Move(MIN, PACE_400),
+                                Leg.Move(30 * SEC, PACE_WALK),
+                                Leg.Stop(25 * SEC),
+                            ),
                     configuration = AssessmentConfiguration.WALK_RUN,
                     safetyLimitMs = 30 * MIN,
                     endReason = TrackingEndReason.STOP,
                 ),
-            expected = valid(sustainedMs = 5 * MIN + 30 * SEC, distanceMeters = 616.7, pace = 400.0, endReason = MeasurementEndReason.STOP),
+            expected =
+                valid(
+                    sustainedMs = 11 * MIN + 30 * SEC,
+                    distanceMeters = 1_266.7,
+                    pace = 400.0,
+                    endReason = MeasurementEndReason.STOP,
+                    longestRunMs = MIN,
+                    // 달리기 1분은 150m지만 경로 점 좌표를 소수 6자리로 남기고 전체를 기록 거리에 맞춰 0.1m 짧게 나온다.
+                    longestRunMeters = 149.9,
+                ),
         )
 
-    /** 2-5: 기록 줄이기 5km 목표에 3km 측정. 편한 페이스 6:00/km로 5km 예상 기록 30:00을 남긴다. */
+    /**
+     * 1-11: 처음 달려요에서 달리기 구간마다 5초씩 멈춰 달리기가 두 조각으로 끊긴다. 가장 긴 연속 달리기는 4번째 달리기 구간
+     * 앞 조각 40초(100m)다. 6번째 구간 뒤 조각도 40초지만 먼저 달린 조각을 쓴다(FR-013).
+     */
+    val WALK_RUN_RUN_INTERRUPTED =
+        GoldenSample(
+            name = "WALK_RUN_RUN_INTERRUPTED",
+            experience = Experience.NEW,
+            spec =
+                AssessmentRunSpec(
+                    legs =
+                        listOf(20, 25, 30, 40, 35, 15).flatMap { first ->
+                            listOf(
+                                Leg.Move(first * SEC, PACE_400),
+                                Leg.Stop(5 * SEC),
+                                Leg.Move((55 - first) * SEC, PACE_400),
+                                Leg.Move(MIN, PACE_WALK),
+                            )
+                        },
+                    configuration = AssessmentConfiguration.WALK_RUN,
+                    safetyLimitMs = 30 * MIN,
+                ),
+            expected =
+                valid(
+                    sustainedMs = 11 * MIN + 30 * SEC,
+                    distanceMeters = 1_225.0,
+                    pace = 400.0,
+                    endReason = MeasurementEndReason.USER,
+                    longestRunMs = 40 * SEC,
+                    longestRunMeters = 100.0,
+                ),
+        )
+
+    /** 2-5: 기록 줄이기 5km 목표에 3km를 18분에 측정. VDOT 환산 5km 예상 기록 30분 48초를 남긴다(research R7). */
     val RECORD_3KM =
         GoldenSample(
             name = "RECORD_3KM",
@@ -178,7 +217,28 @@ object AssessmentFixtures {
                     distanceMeters = 3_000.0,
                     pace = 360.0,
                     endReason = MeasurementEndReason.USER,
-                    estimatedTargetTimeMs = 30 * MIN,
+                    estimatedTargetTimeMs = 30 * MIN + 48 * SEC,
+                ),
+        )
+
+    /** 1-13: 기록 줄이기 10km 목표에 4km를 26분에 측정. VDOT 환산 10km 예상 기록은 68분 23초다(research R7). */
+    val RECORD_4KM_FOR_10KM =
+        GoldenSample(
+            name = "RECORD_4KM_FOR_10KM",
+            spec =
+                AssessmentRunSpec(
+                    legs = listOf(Leg.Move(26 * MIN, 390.0)),
+                    axis = Axis.RECORD,
+                    goal = Goal(Axis.RECORD, distanceMeters = 10_000.0),
+                    targetDistanceMeters = 10_000.0,
+                ),
+            expected =
+                valid(
+                    sustainedMs = 26 * MIN,
+                    distanceMeters = 4_000.0,
+                    pace = 390.0,
+                    endReason = MeasurementEndReason.USER,
+                    estimatedTargetTimeMs = 68 * MIN + 23 * SEC,
                 ),
         )
 
@@ -227,7 +287,10 @@ object AssessmentFixtures {
                 ),
         )
 
-    /** 2-4: 거리 축 300m, 체감 5. 240m에서 300m를 줄이면 최저 100m로 맞춘다. */
+    /**
+     * 2-4: 거리 축 300m, 체감 5. 240m에서 300m를 줄이면 최저 100m로 맞춘다.
+     * 추천 입력으로만 쓰는 표본이라 무효 판정(이동 10분)을 거치지 않는다. T091에서 VDOT 표본으로 바꾼다.
+     */
     val RECOMMEND_DISTANCE_300M_EX5 =
         RecommendSample(
             name = "RECOMMEND_DISTANCE_300M_EX5",
@@ -309,31 +372,31 @@ object AssessmentFixtures {
 
     // quickstart US3 무효 표본(T045).
 
-    /** 3-1: 이동 2분 50초. */
+    /** 3-1: 이동 9분 50초. 10분 기준 바로 아래 경계다. */
     val INVALID_SHORT_TIME =
         GoldenSample(
             name = "INVALID_SHORT_TIME",
-            spec = AssessmentRunSpec(legs = listOf(Leg.Move(2 * MIN + 50 * SEC, PACE_400))),
+            spec = AssessmentRunSpec(legs = listOf(Leg.Move(9 * MIN + 50 * SEC, PACE_400))),
             expected =
                 invalid(
-                    sustainedMs = 2 * MIN + 50 * SEC,
-                    distanceMeters = 425.0,
+                    sustainedMs = 9 * MIN + 50 * SEC,
+                    distanceMeters = 1_475.0,
                     pace = 400.0,
                     endReason = MeasurementEndReason.USER,
                     reason = InvalidReason.SHORT_MOVING_TIME,
                 ),
         )
 
-    /** 3-1: 4분 동안 280m. */
+    /** 3-1: 10분 동안 280m. 이동 시간은 채웠고 거리만 모자란다. */
     val INVALID_SHORT_DISTANCE =
         GoldenSample(
             name = "INVALID_SHORT_DISTANCE",
-            spec = AssessmentRunSpec(legs = listOf(Leg.Move(4 * MIN, 240_000.0 / 280))),
+            spec = AssessmentRunSpec(legs = listOf(Leg.Move(10 * MIN, 600_000.0 / 280))),
             expected =
                 invalid(
-                    sustainedMs = 4 * MIN,
+                    sustainedMs = 10 * MIN,
                     distanceMeters = 280.0,
-                    pace = 857.0,
+                    pace = 2_143.0,
                     endReason = MeasurementEndReason.USER,
                     reason = InvalidReason.SHORT_DISTANCE,
                 ),
@@ -376,20 +439,20 @@ object AssessmentFixtures {
                 ),
         )
 
-    /** 3-4: 걷듯이 4분 266.7m를 가다 25초 멈춤. STOP + SHORT_DISTANCE. 세 번 이어지면 안내를 강조한다. */
+    /** 3-4: 아주 느리게 10분 270m를 가다 25초 멈춤. STOP + SHORT_DISTANCE. 세 번 이어지면 안내를 강조한다. */
     val INVALID_STOP_SHORT_DISTANCE =
         GoldenSample(
             name = "INVALID_STOP_SHORT_DISTANCE",
             spec =
                 AssessmentRunSpec(
-                    legs = listOf(Leg.Move(4 * MIN, PACE_WALK), Leg.Stop(25 * SEC)),
+                    legs = listOf(Leg.Move(10 * MIN, 600_000.0 / 270), Leg.Stop(25 * SEC)),
                     endReason = TrackingEndReason.STOP,
                 ),
             expected =
                 invalid(
-                    sustainedMs = 4 * MIN,
-                    distanceMeters = 266.7,
-                    pace = 900.0,
+                    sustainedMs = 10 * MIN,
+                    distanceMeters = 270.0,
+                    pace = 2_222.0,
                     endReason = MeasurementEndReason.STOP,
                     reason = InvalidReason.SHORT_DISTANCE,
                 ),
@@ -409,7 +472,7 @@ object AssessmentFixtures {
     /** quickstart US1 표본 전체. */
     val US1: List<GoldenSample> by lazy {
         listOf(
-            USER_8MIN,
+            USER_12MIN,
             GOAL_5KM,
             SAFETY_90MIN,
             STOP_12MIN,
@@ -418,7 +481,9 @@ object AssessmentFixtures {
             APP_GAP_40S,
             WALK_RUN_STOP_IN_WALK,
             RECORD_3KM,
+            RECORD_4KM_FOR_10KM,
             RECORD_5KM_REACHED,
+            WALK_RUN_RUN_INTERRUPTED,
         )
     }
 
@@ -500,6 +565,8 @@ private fun valid(
     pace: Double,
     endReason: MeasurementEndReason,
     estimatedTargetTimeMs: Long? = null,
+    longestRunMs: Long? = null,
+    longestRunMeters: Double? = null,
 ) = MeasurementComputation(
     sustainedMs = sustainedMs,
     distanceMeters = distanceMeters,
@@ -508,6 +575,8 @@ private fun valid(
     valid = true,
     invalidReason = null,
     estimatedTargetTimeMs = estimatedTargetTimeMs,
+    longestRunMs = longestRunMs,
+    longestRunMeters = longestRunMeters,
 )
 
 private fun invalid(
