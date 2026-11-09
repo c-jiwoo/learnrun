@@ -10,8 +10,8 @@
 
 ## R2. 측정 구성 (2026-11-09 개정)
 
-- **Decision**: 새 측정은 경험과 관계없이 `configuration=COMFORTABLE`로 시작한다. `experience=NEW`(처음 달려요)는 구성 대신 측정 계획의 끝을 10분으로 둔다(R3). 걷기·달리기 구간 일정(`AssessmentPlan.segments`)과 구간 전환 음성은 만들지 않는다(빈 목록). `WALK_RUN`은 2026-11-09 전에 저장된 측정 결과·run을 읽기 위해 001 enum에 그대로 남기고 새로 쓰지 않는다. 그 측정은 R7·R8에서 `COMFORTABLE`과 같이 계산한다.
-- **Rationale**: spec FR-001·FR-013(2026-11-09)으로 처음 달려요도 쉬지 않고 달리고 여정 규칙도 같아져서, 구성 값으로 계산을 나눌 이유가 없다. 새 enum 값을 만들면 001 계약·서버·Room·011 계열 키를 함께 바꿔야 하지만, 10분 끝은 이미 계약에 있는 `RunStart.safetyLimitMs`로 표현된다.
+- **Decision**: 새 측정은 경험과 관계없이 `configuration=COMFORTABLE`로 시작한다. `experience=NEW`(처음 달려요)도 다른 경험과 같은 종료 목표와 안전 상한 90분을 쓰고, 경험으로 나누는 값은 없다(R3). 걷기·달리기 구간 일정(`AssessmentPlan.segments`)과 구간 전환 음성은 만들지 않는다(빈 목록). `WALK_RUN`은 2026-11-09 전에 저장된 측정 결과·run을 읽기 위해 001 enum에 그대로 남기고 새로 쓰지 않는다. 그 측정은 R7·R8에서 `COMFORTABLE`과 같이 계산한다.
+- **Rationale**: spec FR-001·FR-013(2026-11-09)으로 처음 달려요도 쉬지 않고 달리고 여정 규칙도 같아져서, 구성 값으로 계산을 나눌 이유가 없다. 새 enum 값을 만들면 001 계약·서버·Room·011 계열 키를 함께 바꿔야 하고, 안전 상한도 이미 계약에 있는 `RunStart.safetyLimitMs`에 같은 90분을 넣으면 된다.
 - **Alternatives considered**: 처음 달려요용 새 구성 값(예: `TEN_MINUTES`)은 001 계약 개정이 필요하고 계산이 같아 얻는 것이 없다. `WALK_RUN`을 지우면 이전 측정 행을 읽지 못한다.
 - **이전 결정(2026-10-19~11-08)**: `experience=NEW`면 `WALK_RUN`(달리기 1분·걷기 1분을 출발부터의 경과 시간으로 번갈아 하고 구간마다 음성 이벤트), 그 외 `COMFORTABLE`이었다.
 
@@ -26,7 +26,7 @@
   | RECORD | `targetDistanceMeters` | `{RECORD, distanceMeters, targetTimeMs?}` |
   | WEIGHT | 없음 | 과거 측정 run의 snapshot에 프로필 `goal`을 그대로 보존(`{WEIGHT, targetWeightKg?, periodWeeks?}` 또는 null). 새 측정은 `ProfileStageTarget`으로 DURATION·목표 없음으로 시작한다(2026-10-29) |
 
-  안전 상한은 경험과 관계없이 90분(2026-11-09 변경, 이전 NEW 30분)이고 `safetyLimitMs`에 넣는다. 축·목표는 위 표대로 `goalSnapshot`과 `MeasurementResult.axis`·`goal`에 기록하고 `AssessmentEndPolicy`가 종료 목표로 쓴다. 다만 목표 도달은 이동 시간(R4의 20초 미만 짧은 멈춤과 R5의 앱 공백을 뺀 시간)이 10분 이상일 때만 끝낸다. 목표 거리가 1km처럼 짧아 10분 전에 닿아도 바로 끝내면 무효 기준(이동 10분)에 걸리기 때문이다(spec FR-002). 시간 목표는 쉬지 않고 버틴 시간(R4)으로, 거리 목표는 누적 거리로, 안전 상한은 경과 시간으로 판단한다.
+  안전 상한은 경험과 관계없이 90분(2026-11-09 변경, 이전 NEW 30분)이고 `safetyLimitMs`에 넣는다. 축·목표는 위 표대로 `goalSnapshot`과 `MeasurementResult.axis`·`goal`에 기록하고 `AssessmentEndPolicy`가 종료 목표로 쓴다. 다만 목표 도달은 이동 시간(R4의 20초 미만 짧은 멈춤과 R5의 앱 공백을 뺀 시간)이 10분 이상일 때만 끝낸다. 목표 거리가 1km처럼 짧아 10분 전에 닿아도 바로 끝내면 무효 기준(이동 10분)에 걸리기 때문이다(spec FR-002). 시간 목표는 쉬지 않고 버틴 시간(R4)으로, 거리 목표는 누적 거리로, 안전 상한은 경과 시간으로 판단한다. 종료 판정은 경험·축과 관계없이 "목표 도달 AND 이동 시간 ≥ 10분"이다. 예: 거리 1km 목표를 이동 6분에 채우면 이동 10분에 `GOAL`로 끝나고, 시간 5분 목표는 버틴 시간 5분에 닿아도 이동 10분에 끝난다. 시간 20분 목표처럼 목표가 10분보다 길면 목표 도달 시점에 끝난다. 목표에 닿은 순간에는 음성을 내지 않고, "목표 도달" 음성은 실제로 끝나는 시점에 한 번만 낸다(새 cue 종류를 만들지 않는다). 그사이 HUD의 남은 값은 이동 10분까지 남은 시간을 보여 준다(FR-004).
 - **Rationale**: FR-002는 시작 때 축·목표·상한을 고정한다. 재측정도 시작 시점에 적용 중인 값을 쓴다.
 - **001 계약 1.1.0**: `GoalSnapshot.goal`은 nullable이고 `Goal` 하위 필드(RECORD `targetTimeMs`, WEIGHT `targetWeightKg`·`periodWeeks`)는 선택이다. 목표가 없거나 일부만 있는 러닝 기록과 과거 WEIGHT 측정 run·결과도 서버 `POST /me/runs:sync`·`foundation:sync`에서 받아야 한다. 신규 측정 계획은 러닝 목표 종류 세 가지(DURATION·DISTANCE·RECORD)만 종료 목표로 쓰고 WEIGHT 프로필은 목표 없는 DURATION 측정으로 해석한다. 스테이지 축은 이와 별개로 시간 고정·거리 고정 둘이다(002 FR-027·FR-028). 과거 WEIGHT run의 사다리 제안은 만들지 않는다.
 - **Alternatives considered**: 목표가 없을 때 안전 상한을 시간 목표로 넣는 방식은 목표 도달과 안전 상한 종료 사유를 구분하지 못한다.
