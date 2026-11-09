@@ -75,7 +75,16 @@ public class CoachRules {
   private static CoachCharacterRules parse(byte[] bytes, String location) {
     CoachCharacterRules rules;
     try {
-      rules = MAPPER.readValue(bytes, CoachCharacterRules.class);
+      var root = MAPPER.readTree(bytes);
+      var templates = root.get("screenPhraseTemplates");
+      if (templates != null) {
+        check(templates.isObject(), "screenPhraseTemplates는 객체여야 한다");
+        templates
+            .elements()
+            .forEachRemaining(value -> check(value.isTextual(), "안내 문구는 문자열이어야 한다"));
+        ((com.fasterxml.jackson.databind.node.ObjectNode) root).remove("screenPhraseTemplates");
+      }
+      rules = MAPPER.treeToValue(root, CoachCharacterRules.class);
     } catch (Exception e) {
       throw new IllegalStateException("코치 규칙 형식이 틀렸다(" + location + "): " + e.getMessage(), e);
     }

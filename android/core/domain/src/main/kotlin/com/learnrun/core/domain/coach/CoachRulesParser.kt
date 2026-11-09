@@ -50,5 +50,6 @@ object CoachRulesParser {
         val textWarningLength: Int,
         val forbiddenExpressions: List<String>,
         val safeStopPhrase: String,
+        val screenPhraseTemplates: Map<String, String> = emptyMap(),
     )
 }

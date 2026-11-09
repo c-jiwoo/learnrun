@@ -14,6 +14,7 @@ import com.learnrun.core.data.stage.room.toEntity
 import com.learnrun.core.data.sync.OutboxSections
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.GoalSnapshot
 import com.learnrun.core.domain.model.run.GoalSnapshotKind
@@ -114,6 +115,9 @@ class StageJudgementIntegrationTest {
             assertEquals(JudgementStatus.PENDING, stored(run.id).judgement.status)
             assertEquals(5, stageNumber())
 
+            // 판정 전(PENDING)에는 안내를 계산할 수 없다. "안내 없음"과 구분해 실패로 돌려준다.
+            assertTrue(ResultLevelGuideSourceImpl(account.databases).evaluate(run, true) is DomainResult.Failure)
+
             finalizeReport(run.id)
 
             val saved = awaitFinal(run.id)
@@ -121,6 +125,13 @@ class StageJudgementIntegrationTest {
             assertEquals(JudgementStatus.PASSED, saved.judgement.status)
             assertTrue(saved.judgement.promotionApplied)
             assertEquals(6, stageNumber())
+            val guide = ResultLevelGuideSourceImpl(account.databases).evaluate(saved, true).getOrNull()
+            if (run.start.journeyKind == com.learnrun.core.domain.model.stage.JourneyKind.EXTEND) {
+                val measured = requireNotNull(saved.report!!.fixedTimeDistanceMeasurement)
+                assertTrue(measured.distanceMeters >= requireNotNull(run.goalSnapshot.goal!!.distanceMeters))
+                assertEquals(measured.distanceMeters, requireNotNull(guide).basis!!.distanceMeters!!, 0.001)
+            }
+            guide?.levelStageNumber?.let { assertTrue(it > requireNotNull(stageNumber())) }
             // 확정 뒤 같은 기록에 두 번째 쓰기가 없는지는 표식 run이 확정될 때까지 기다린 뒤 본다.
             marker()
             assertEquals(1, judgementWrites(run.id))
@@ -231,7 +242,7 @@ class StageJudgementIntegrationTest {
     }
 
     /**
-     * report가 없는 종료 기록 도전. 경로는 009 표본(ReportTracks)으로 25분 동안 도전 단계 목표 페이스 범위의 가운데로 달린다.
+     * report가 없는 종료 기록 도전. 경로는 009 표본(ReportTracks)으로 해당 단계의 목표 시간·거리를 실제로 채운다.
      * 사다리·시작 영역은 004 판정 테스트와 같게 맞춘다(004는 시작 영역 목표 페이스가 승급 단계와 같아야 승급한다).
      */
     private fun challengeRun(number: Int): RunRecord {
@@ -241,8 +252,12 @@ class StageJudgementIntegrationTest {
         val ladder = sample.stageLadders.single()
         val target = state.currentStageNumber + 1
         val step = LadderCalculator().stepAt(ladder, target)!!
-        val pace = (step.paceRange.fastSecPerKm + step.paceRange.slowSecPerKm) / 2
-        val route = ReportTracks.route(startedAt, List(25) { ReportTracks.Leg(60, pace) }, 100.0)
+        val goal = step.maintenanceGoal
+        val durationMs = goal.durationMs ?: goal.targetTimeMs ?: 1_500_000L
+        val center = (step.paceRange.fastSecPerKm + step.paceRange.slowSecPerKm) / 2
+        val goalPace = goal.distanceMeters?.let { durationMs / it }
+        val pace = minOf(center, goalPace ?: center) * 0.99
+        val route = ReportTracks.route(startedAt, listOf(ReportTracks.Leg((durationMs / 1000).toInt(), pace)), 100.0)
         return base.copy(
             userId = account.userId,
             kind = RunKind.CHALLENGE,

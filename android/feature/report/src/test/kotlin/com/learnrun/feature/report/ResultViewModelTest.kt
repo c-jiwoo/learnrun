@@ -174,7 +174,11 @@ class ResultViewModelTest {
                     runs.value = runs.value?.copy(report = report(ratio = 0.8, passed = true))
                     DomainResult.Success(Unit)
                 },
-            stageJudgement = StageJudgementRequest { judgementRequests += it },
+            stageJudgement =
+                StageJudgementRequest {
+                    judgementRequests += it
+                    com.learnrun.core.domain.report.StageFinalizeResult.PROCESSED
+                },
             storedGap = StoredGapSource { DomainResult.Success(null) },
             rules = ReportRuleSet.Default,
         )

@@ -66,7 +66,7 @@ class ReportJudgementEngineTest {
             .PaceRange(fastSecPerKm = 435.0, slowSecPerKm = 465.0)
 
     // 30초마다 [paceAt](분 → 초/km)으로 30분 달린 기록.
-    // 목표 30분을 채운 기록이다. 009 통과는 목표 양 완료를 전제로 한다(FR-003, report-1.2.0).
+    // 목표 30분을 채운 기록이다. 009 통과는 목표 양 완료를 전제로 한다(FR-003, report-1.3.0).
     private fun thirtyMinutes(paceAt: (Double) -> Double): Tracking =
         track(List(60) { i -> Leg(30, paceAt(i * 0.5 + 0.25)) }).copy(completed = true)
 
@@ -113,6 +113,193 @@ class ReportJudgementEngineTest {
 
         assertEquals(0.0, result.inRangeTimeRatio!!, 1e-9)
         assertEquals(false, result.passed)
+    }
+
+    @Test
+    fun `늘리기는 30분 안 실측 거리를 목표 거리와 비교한다`() {
+        val start =
+            ReportStarts.start(RunKind.CHALLENGE, Axis.DURATION).copy(
+                journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.EXTEND,
+            )
+        val tracking = track(listOf(Leg(1920, 1_800_000.0 / 4700)), baseAltitude = null).copy(completed = true)
+
+        fun result(target: Double) =
+            engine.evaluate(
+                start,
+                TrackingResult(tracking),
+                null,
+                null,
+                goal =
+                    com.learnrun.core.domain.model
+                        .Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = target),
+            )
+        assertEquals(true, result(4600.0).passed)
+        assertEquals(false, result(4800.0).passed)
+        assertEquals(4700.0, result(4600.0).fixedTimeDistanceMeasurement!!.distanceMeters, 0.01)
+        assertEquals("report-1.3.0", result(4600.0).ruleVersion)
+        assertNull(result(4600.0).targetDistanceMeasurement)
+    }
+
+    @Test
+    fun `늘리기 고정 시간 거리는 보간 오차가 있어도 저장된 총 거리를 넘지 않는다`() {
+        val start =
+            ReportStarts.start(RunKind.CHALLENGE, Axis.DURATION).copy(
+                journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.EXTEND,
+            )
+        val route = track(listOf(Leg(1800, 1_800_000.0 / 4700)), baseAltitude = null)
+        val measured =
+            FixedTimeDistanceMeasurer()
+                .measure(RUN_START, route.routePoints, route.pauses, route.segments, 1_800_000)!!
+                .distanceMeters
+        // 고정 시간이 이동 시간 전체이면 두 값은 같아야 하지만, 구간별 보간 합이 총 거리보다 아주 조금 클 수 있다.
+        val tracking = route.copy(distanceMeters = measured - 1e-9, completed = true)
+        val result =
+            engine.evaluate(
+                start,
+                TrackingResult(tracking),
+                null,
+                null,
+                goal =
+                    com.learnrun.core.domain.model
+                        .Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 4600.0),
+            )
+        assertEquals(tracking.distanceMeters, result.fixedTimeDistanceMeasurement!!.distanceMeters)
+        assertEquals(true, result.passed)
+    }
+
+    @Test
+    fun `늘리기는 고정 시간에 못 닿으면 완료 플래그가 있어도 실패다`() {
+        val start =
+            ReportStarts.start(RunKind.CHALLENGE, Axis.DURATION).copy(
+                journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.EXTEND,
+            )
+        val result =
+            engine.evaluate(
+                start,
+                TrackingResult(track(listOf(Leg(1700, IN))).copy(completed = true)),
+                null,
+                null,
+                goal =
+                    com.learnrun.core.domain.model
+                        .Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 4600.0),
+            )
+        assertEquals(false, result.passed)
+        assertNull(result.fixedTimeDistanceMeasurement)
+    }
+
+    @Test
+    fun `거리 고정 줄이기와 거리 측정도 목표 거리 기록을 만든다`() {
+        for (kind in listOf(RunKind.MAINTENANCE, RunKind.CHALLENGE, RunKind.ASSESSMENT)) {
+            val start =
+                ReportStarts.start(kind, Axis.DISTANCE, targetDistanceMeters = 1000.0).copy(
+                    journeyKind = if (kind == RunKind.ASSESSMENT) null else com.learnrun.core.domain.model.stage.JourneyKind.REDUCE,
+                )
+            val result =
+                engine.evaluate(
+                    start,
+                    TrackingResult(track(listOf(Leg(600, 390.0))).copy(completed = true)),
+                    null,
+                    null,
+                    kind = kind,
+                    goal =
+                        com.learnrun.core.domain.model
+                            .Goal(Axis.DISTANCE, distanceMeters = 1000.0, targetTimeMs = 400_000),
+                )
+            assertNotNull(result.targetDistanceMeasurement)
+            assertNull(result.fixedTimeDistanceMeasurement)
+            assertEquals(if (kind == RunKind.ASSESSMENT) null else true, result.passed)
+        }
+    }
+
+    @Test
+    fun `거리 고정이 아닌 DISTANCE 축 기록에는 목표 거리 기록을 만들지 않는다`() {
+        // 버티기 여정과 1.6.0 전 거리 축 기록은 같은 DISTANCE 축이어도 FR-034 대상이 아니다.
+        for (journeyKind in listOf(com.learnrun.core.domain.model.stage.JourneyKind.HOLD, null)) {
+            val start =
+                ReportStarts.start(RunKind.MAINTENANCE, Axis.DISTANCE, targetDistanceMeters = 1000.0).copy(
+                    journeyKind = journeyKind,
+                )
+            val result =
+                engine.evaluate(
+                    start,
+                    TrackingResult(track(listOf(Leg(600, 390.0))).copy(completed = true)),
+                    null,
+                    null,
+                    kind = RunKind.MAINTENANCE,
+                    goal =
+                        com.learnrun.core.domain.model
+                            .Goal(Axis.DISTANCE, distanceMeters = 1000.0),
+                )
+            assertNull(result.targetDistanceMeasurement, "journeyKind=$journeyKind")
+        }
+    }
+
+    @Test
+    fun `줄이기는 기록 유지와 도전 모두 challengeGoal 대신 해당 러닝 목표 기록을 쓴다`() {
+        for (axis in listOf(Axis.DISTANCE, Axis.RECORD)) {
+            for (kind in listOf(RunKind.MAINTENANCE, RunKind.CHALLENGE)) {
+                val start =
+                    ReportStarts.start(kind, axis, targetDistanceMeters = 1000.0).copy(
+                        journeyKind = if (axis == Axis.RECORD) null else com.learnrun.core.domain.model.stage.JourneyKind.REDUCE,
+                        challengeGoal =
+                            com.learnrun.core.domain.model
+                                .Goal(axis, distanceMeters = 1000.0, targetTimeMs = 100_000),
+                    )
+                val tracking = track(listOf(Leg(600, 390.0))).copy(completed = true)
+
+                fun result(limit: Long) =
+                    engine.evaluate(
+                        start,
+                        TrackingResult(tracking),
+                        null,
+                        null,
+                        kind = kind,
+                        goal =
+                            com.learnrun.core.domain.model
+                                .Goal(axis, distanceMeters = 1000.0, targetTimeMs = limit),
+                    )
+                assertEquals(true, result(400_000).passed)
+                assertEquals(false, result(380_000).passed)
+            }
+        }
+    }
+
+    @Test
+    fun `늘리기는 합계 30분이어도 최대 연속 15분이면 실패다`() {
+        val route = ReportTracks.route(RUN_START, listOf(Leg(900, IN), Leg(180, null), Leg(900, IN)), null)
+        val pauses =
+            listOf(
+                com.learnrun.core.domain.model.run.Pause(
+                    RUN_START.plusSeconds(900),
+                    RUN_START.plusSeconds(1080),
+                    com.learnrun.core.domain.model.run.PauseKind.MANUAL,
+                ),
+            )
+        val tracking =
+            ReportTracks
+                .tracking(
+                    route,
+                    pauses = pauses,
+                ).copy(completed = false, durationGoalAchieved = true, maxContinuousMovingMs = 900_000)
+        val start =
+            ReportStarts
+                .start(
+                    RunKind.CHALLENGE,
+                    Axis.DURATION,
+                ).copy(journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.EXTEND)
+        val result =
+            engine.evaluate(
+                start,
+                TrackingResult(tracking),
+                null,
+                null,
+                goal =
+                    com.learnrun.core.domain.model
+                        .Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 4600.0),
+            )
+        assertNotNull(result.fixedTimeDistanceMeasurement)
+        assertEquals(false, result.passed)
+        assertEquals(true, result.durationGoalAchieved)
     }
 
     // 일반 판정
@@ -393,7 +580,7 @@ class ReportJudgementEngineTest {
     fun `결과에는 규칙 버전과 판정 시각과 첫 추천을 남긴다`() {
         val result = evaluate(RunKind.MAINTENANCE, track(minutes(*DoubleArray(10) { IN })))
 
-        assertEquals("report-1.2.0", result.ruleVersion)
+        assertEquals("report-1.3.0", result.ruleVersion)
         assertEquals(clock.now(), result.finalizedAt)
         assertEquals(ReportStarts.RUN_ID, result.runId)
         assertEquals(Recommendation(RecommendationKind.MAINTENANCE, "NOT_CHALLENGE", null, null), result.recommendation)
@@ -429,7 +616,7 @@ class ReportJudgementEngineTest {
         assertNull(report.splitPaceVariationSecPerKm)
         assertEquals(GapSource.DEVICE, report.gapSource)
         assertNotNull(report.improvement)
-        assertEquals("report-1.2.0", report.ruleVersion)
+        assertEquals("report-1.3.0", report.ruleVersion)
         assertTrue(report.validate() is com.learnrun.core.domain.common.DomainResult.Success)
     }
 
