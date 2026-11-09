@@ -90,6 +90,12 @@ object MeasurementCalculator {
                 AssessmentConfiguration.WALK_RUN -> runSegmentPace(plan, moving, profile)
             }
 
+        val longestRun =
+            when (plan.configuration) {
+                AssessmentConfiguration.COMFORTABLE -> null
+                AssessmentConfiguration.WALK_RUN -> longestRunPiece(plan, moving)
+            }
+
         val poorGps = sustainedMs > 0 && poorSignalMs(run, endMs, signalLost, moving) >= sustainedMs * AssessmentRules.POOR_GPS_RATIO
         val invalidReason =
             listOfNotNull(
@@ -102,7 +108,7 @@ object MeasurementCalculator {
         val target = plan.targetDistanceMeters
         val estimated =
             if (valid && plan.axis == Axis.RECORD && target != null && distance < target && pace != null) {
-                ExpectedRecord.of(pace, target)
+                ExpectedRecord.of(distance, sustainedMs, target)
             } else {
                 null
             }
@@ -114,6 +120,8 @@ object MeasurementCalculator {
             valid = valid,
             invalidReason = invalidReason,
             estimatedTargetTimeMs = estimated,
+            longestRunMs = longestRun?.length,
+            longestRunMeters = longestRun?.let { round1(profile.at(it.to) - profile.at(it.from)) },
         )
     }
 
@@ -165,6 +173,15 @@ object MeasurementCalculator {
         val runMs = pieces.sumOf { it.length }
         val runMeters = pieces.sumOf { profile.at(it.to) - profile.at(it.from) }
         return pace(runMs, runMeters)
+    }
+
+    // 처음 달려요의 가장 긴 연속 달리기는 달리기 구간 안에서 멈춤·앱 공백 없이 이어진 조각이다. 같으면 먼저 달린 조각이다(FR-013).
+    private fun longestRunPiece(
+        plan: AssessmentPlan,
+        moving: List<Span>,
+    ): Span? {
+        val runSpans = plan.segments.filter { it.kind == SegmentKind.RUN }.map { Span(it.startMs, it.endMs) }
+        return moving.overlapWith(runSpans).maxWithOrNull(compareBy<Span> { it.length }.thenByDescending { it.from })
     }
 
     private fun pace(
