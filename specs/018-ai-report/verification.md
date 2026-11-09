@@ -80,6 +80,28 @@ GROUP BY failure_reason ORDER BY count(*) DESC;
 - 배포 뒤 첫 이틀(2026-11-06~07) 동안 하루 한 번 018 담당(김륜영)이 `metrics.sql` SC-001과 `report-v1` 요청의 상태·탈락 사유 분포(위 집계 SQL)를 본다.
 - 검사 통과율(`GENERATED / (GENERATED + REJECTED)`)이 70% 아래거나, 결과 화면 15초 안 표시 비율이 010 기준보다 10%p 넘게 떨어지면 `LEARNRUN_FEEDBACK_PROMPT_VERSION=feedback-v1`로 되돌리고 탈락 사유를 보고 프롬프트·lexicon을 고친다.
 
+## T115 — `report-v1` 대 `report-v2` 실제 GMS 실측(quickstart Q3)
+
+상태: **통과(2026-11-09 12:20 KST)**. T030과 같은 방식으로 dev 서버에서 직접 GMS(`gpt-6-luna`, `max_output_tokens=1000`)를 불렀다. dev DB `feedback_requests`의 실제 입력 요약(run별 최신) 중 run 추천이 기록 도전·기록 유지이고 수준 안내가 없는 최근 20건을 골라, 같은 입력을 `report-v1`과 `report-v2`로 한 번씩 번갈아 보냈다. `report-v2` 입력에는 run 추천의 `reason`에서 만든 `recommendationReasons`와 `challengeThresholdPercent=95`를 worker와 같은 규칙으로 더했다.
+
+표본 한계: quickstart는 기록 도전 10·기록 유지 10을 잡았지만 dev DB에 기록 도전 추천 run이 3건뿐이라 기록 유지 17(사유 `NOT_CHALLENGE` 12, `BELOW_THRESHOLD` 5)·기록 도전 3으로 쟀다. 억제 사유(`FATIGUE_SIGNAL`·`RPE_HIGH`·`CHECKIN_FATIGUE_HIGH`) 기록 유지는 표본에 없어서 단위 테스트(`RecommendationReasonValidatorTest`)로만 본다.
+
+| 버전 | 건수 | 오류 | p50 | p90 | 세 칸 형식 통과 | 이유 형식 통과 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `report-v1` | 20 | 0 | 7.1초 | 10.0초 | 20/20 | - |
+| `report-v2` | 20 | 0 | 6.6초 | 9.0초 | 20/20 | 20/20 |
+
+- p90 차이 -1.0초(기준 ≤ 2초), 세 칸 형식 통과율 같음. 기준(SC-012)을 넘어 기본값을 `report-v2`로 바꿨다(`application.yml`, 되돌리는 방법은 `infra/dev-server/server.env.example`).
+- 형식 통과는 T030과 같은 간이 검사(칸·이유마다 한 문장, 90자 이하)다.
+
+#### 서버 검사기 결과(`report-v2` 이유 원문 20건)
+
+이유 20건을 `RecommendationReasonValidator`(validator-v3)에 run과 같은 추천 종류·사유·비율로 넣었다. 처음에는 17건 통과, 기록 도전 3건이 모두 `REASON_BASIS_MISMATCH`였고 셋 다 오탐이었다.
+
+- 원문: "목표 페이스 범위 안에서 100% 달렸고, 피로 신호와 높은 체감 강도·체크인 피로도가 없었어요." 사유를 나열하고 끝에서 한 번에 부정했는데, 부정을 "표현 뒤 6글자" 안에서만 찾아 "피로 신호"를 긍정으로 셌다.
+- 억제 사유의 부정을 찾는 범위를 표현이 속한 절 끝까지로 바꿨다(lexicon `clauseBreaks`, research R19). 기록 유지가 말해야 할 사유는 6글자 그대로다. 고친 뒤 같은 20건은 20/20 통과다. "피로 신호가 보였지만 페이스는 문제없었어요", "피로 신호가 보이고 무리하지 않게 지켰어요"처럼 절이 바뀐 뒤의 부정은 여전히 탈락한다(단위 테스트, MR !486 리뷰 반영).
+- 기록 유지 이유는 대부분 "이번 달리기는 기록 도전이 아닌 기록 유지 달리기였어요"(`NOT_CHALLENGE`)였다. 맞는 말이지만 정보가 적다. 실사용에서 이 문장이 많으면 `NOT_CHALLENGE`일 때 이유를 받지 않을지 따로 정한다.
+
 ## T098 — quickstart R·W·N·C·O 실행(로컬 서버·fake provider)
 
 ### 환경
