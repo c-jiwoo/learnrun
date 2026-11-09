@@ -42,7 +42,6 @@ public class RecommendationReasonValidator {
   static final String BASIS_MISMATCH = "REASON_BASIS_MISMATCH";
 
   private static final String CLASSPATH = "/feedback/recommendation-reason-lexicon-v1.json";
-  private static final int NEGATION_WINDOW = 6;
 
   private final List<SentenceCheck> textChecks;
   private final Lexicon lexicon;
@@ -130,7 +129,8 @@ public class RecommendationReasonValidator {
         .reasonPhrases()
         .forEach(
             (code, phrases) -> {
-              if (phrases.stream().anyMatch(phrase -> affirmed(compact, phrase))) {
+              if (phrases.stream()
+                  .anyMatch(phrase -> affirmed(compact, phrase, lexicon.clauseBreaks()))) {
                 mentioned.add(code);
               }
             });
@@ -154,8 +154,9 @@ public class RecommendationReasonValidator {
     return null;
   }
 
-  // 표현이 있고, 그 뒤 몇 글자 안에 부정('없'·'않')이 오지 않은 곳이 한 군데라도 있으면 긍정으로 본다.
-  private static boolean affirmed(String compact, String phrase) {
+  // 표현이 있고, 그 뒤로 절이 끝나기 전까지 부정('없'·'않')이 오지 않은 곳이 한 군데라도 있으면 긍정으로 본다.
+  // "피로 신호와 높은 체감 강도가 없었어요"처럼 나열한 뒤 끝에서 한 번에 부정하는 문장을 부정으로 읽기 위해서다.
+  private static boolean affirmed(String compact, String phrase, List<String> clauseBreaks) {
     int from = 0;
     while (true) {
       int at = compact.indexOf(phrase, from);
@@ -163,7 +164,7 @@ public class RecommendationReasonValidator {
         return false;
       }
       int end = at + phrase.length();
-      String tail = compact.substring(end, Math.min(compact.length(), end + NEGATION_WINDOW));
+      String tail = clause(compact.substring(end), clauseBreaks);
       if (!tail.contains("없") && !tail.contains("않")) {
         return true;
       }
@@ -171,10 +172,23 @@ public class RecommendationReasonValidator {
     }
   }
 
+  // 가장 먼저 나오는 절 경계("지만", "었고" 등) 앞까지. 경계가 없으면 문장 끝까지다.
+  private static String clause(String tail, List<String> clauseBreaks) {
+    int cut = tail.length();
+    for (String mark : clauseBreaks) {
+      int at = tail.indexOf(mark);
+      if (at >= 0 && at < cut) {
+        cut = at;
+      }
+    }
+    return tail.substring(0, cut);
+  }
+
   record Lexicon(
       Map<String, List<String>> actionConflicts,
       Map<String, List<String>> reasonPhrases,
-      List<String> suppressionCodes) {
+      List<String> suppressionCodes,
+      List<String> clauseBreaks) {
     static Lexicon load(ObjectMapper objectMapper) {
       try (InputStream in = RecommendationReasonValidator.class.getResourceAsStream(CLASSPATH)) {
         if (in == null) {
@@ -183,8 +197,13 @@ public class RecommendationReasonValidator {
         JsonNode root = objectMapper.readTree(in);
         List<String> suppression = new ArrayList<>();
         root.get("suppressionCodes").forEach(code -> suppression.add(code.asText()));
+        List<String> clauseBreaks = new ArrayList<>();
+        root.get("clauseBreaks").forEach(mark -> clauseBreaks.add(mark.asText()));
         return new Lexicon(
-            lists(root.get("actionConflicts")), lists(root.get("reasonPhrases")), suppression);
+            lists(root.get("actionConflicts")),
+            lists(root.get("reasonPhrases")),
+            suppression,
+            clauseBreaks);
       } catch (IOException e) {
         throw new UncheckedIOException(CLASSPATH + "를 읽지 못했다", e);
       }

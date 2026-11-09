@@ -248,10 +248,11 @@
 | 3 | 010 `LanguageCheck`·`CoachRuleCheck`·`PainCauseCheck` | 010과 같음 앞에 `REASON_` |
 | 4 | 010 `NumberCheck`(허용 집합에 `challengeThresholdPercent` 더함) | `REASON_NUMBER_MISMATCH` |
 | 5 | 행동 일치: `recommendation-reason-lexicon-v1.json`의 추천 종류별 금지 표현(MAINTENANCE에 "도전해", CHALLENGE에 "쉬어 가요"·"유지로 가요" 등) | `REASON_ACTION_MISMATCH` |
-| 6 | 사유 일치: MAINTENANCE면 문장이 `recommendationReasons` 중 하나의 lexicon 표현을 담아야 하고, 목록에 없는 사유의 표현(예: 사유에 FATIGUE_SIGNAL이 없는데 "피로 신호")을 담으면 탈락. CHALLENGE면 억제 사유 표현이 있으면 탈락 | `REASON_BASIS_MISMATCH` |
+| 6 | 사유 일치: MAINTENANCE면 문장이 `recommendationReasons` 중 하나의 lexicon 표현을 담아야 하고, 목록에 없는 사유의 표현(예: 사유에 FATIGUE_SIGNAL이 없는데 "피로 신호")을 담으면 탈락. CHALLENGE면 억제 사유 표현이 있으면 탈락. 표현 뒤로 절 경계(lexicon `clauseBreaks`: "지만"·"었고" 등) 전까지 '없'·'않'이 있으면 부정으로 보고 세지 않는다 | `REASON_BASIS_MISMATCH` |
 
 - 결과는 세 칸 결과와 따로 저장한다(R20). 세 칸 `GENERATED` + 이유 탈락이면 결과 상태는 `GENERATED`이고 이유 상태만 `REJECTED`다.
 - `ValidatorVersion.CURRENT`를 `validator-v3`으로 올린다. 세 칸 검사는 바뀌지 않는다.
+- 부정 범위는 처음에 "표현 뒤 6글자"였는데, T115 실측에서 모델이 "피로 신호와 높은 체감 강도, 높은 체크인 피로도가 없었어요"처럼 사유를 나열하고 끝에서 한 번에 부정해 기록 도전 이유 3건이 모두 떨어졌다. 그래서 절 끝까지로 넓혔다. "피로 신호가 보였지만 페이스는 문제없었어요"처럼 절이 바뀐 뒤의 부정은 여전히 세지 않는다.
 
 **대안**: 사유 일치를 모델이 낸 사유 코드로 검사(`reasonCodes` 필드를 더 받기) — 출력이 길어지고 모델이 코드를 지어낼 수 있다. 문장 lexicon으로 잡히지 않는 어긋남은 운영자 표본(FR-042)으로 본다.
 

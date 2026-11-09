@@ -138,6 +138,20 @@ class RecommendationReasonValidatorTest {
   }
 
   @Test
+  void 나열한_사유를_끝에서_한_번에_부정하면_사유로_세지_않는다() {
+    FeedbackInput challenge = input(RecommendationKind.CHALLENGE, List.of(), 1.0);
+
+    // T115 실측에서 모델이 실제로 쓴 모양이다.
+    assertPassed(
+        validator.validate(
+            "목표 페이스 범위 안에서 100% 달렸고 피로 신호와 높은 체감 강도, 높은 체크인 피로도가 없었어요.", true, challenge));
+    assertRejected(
+        validator.validate("피로 신호가 보였고 체감 강도는 높지 않았어요.", true, challenge), "REASON_BASIS_MISMATCH");
+    assertRejected(
+        validator.validate("피로 신호가 보였지만 페이스는 문제없었어요.", true, challenge), "REASON_BASIS_MISMATCH");
+  }
+
+  @Test
   void 사유를_알_수_없는_기록_유지는_말할_사유를_강제하지_않는다() {
     FeedbackInput input = input(RecommendationKind.MAINTENANCE, List.of(), 0.82);
 
