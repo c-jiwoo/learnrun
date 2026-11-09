@@ -127,6 +127,8 @@ class FeedbackInputShapeTest {
         null,
         Map.of(),
         null,
+        List.of(),
+        null,
         FeedbackInput.Experience.CURRENT);
   }
 
