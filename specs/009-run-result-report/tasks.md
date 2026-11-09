@@ -137,6 +137,19 @@ Epic: S15P31E104-180
 - [x] T126 [US1] 고정 시간 안 거리 계산 시점을 종료 처리 순서 테스트로 고정한다. "워치만" 기록은 013 수신 완료 뒤에만 계산하고, 결과·상세 재열람(011·알림)이나 다른 기기에서 run을 받을 때는 `FixedTimeDistanceMeasurer`를 부르지 않고 저장값만 읽는다 (FR-042) (T117 보완) (`android/feature/report/src/test/kotlin/com/learnrun/feature/report/FinalizeRunResultUseCaseTest.kt`, `android/feature/report/src/main/kotlin/com/learnrun/feature/report/usecase/FinalizeRunResultUseCase.kt`) (S15P31E104-479)
 - [x] T127 [US1] 결과 화면의 줄이기 판별을 `Axis.RECORD` 대신 시작 조건 `journeyKind`(없으면 저장된 축, 1.6.0 전 `RECORD`)로 바꿔 거리 고정 줄이기(axis `DISTANCE`) 기록에도 목표 거리 기록 줄을 보이고, 시간 고정 목표 달성 줄은 늘리기·버티기 여정(1.6.0 전 `DURATION`)에서만 보인다. ViewModel·Compose UI 테스트를 더한다 (FR-007, FR-036) (T115·T119 보완) (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultUiState.kt`, `android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultParts.kt`, `android/feature/report/src/test/kotlin/com/learnrun/feature/report/ResultViewModelTest.kt`, `android/feature/report/src/test/kotlin/com/learnrun/feature/report/StageGoalRowsTest.kt`) (S15P31E104-479)
 
+### 완료 후 늘리기 거리·실패 이유 변경 (2026-11-09, C3)
+
+001 계약 1.7.0 뒤에 테스트(T131~T134)를 먼저 쓰고, GAP 거리 계산(T135) → 판정·저장(T136) → 서버 검사(T137) → 화면(T138) 순서로 구현한다. 완료된 T112~T127은 당시 구현 이력으로 남긴다.
+
+- [ ] T131 [US1] 판정 엔진 테스트: 목표 × 0.99 경계(5km 목표에 4.95km 통과·바로 아래 실패, 4.97km 통과), 판정 거리 = gapDistanceMeters ?: distanceMeters, 경사 보정 통과, 기록 유지·도전 같은 기준, paceCollapsed true·false·미판정 null 저장, 줄이기·버티기 회귀와 report-1.4.0을 확인한다 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/judge/ReportJudgementEngineTest.kt`) (T113 변경)
+- [ ] T132 [US1] FixedTimeDistanceMeasurer 테스트: 같은 이동 시간 구간의 실제·GAP 거리와 끝점 보간, 일시정지·멈춤 제외, 32분 종료여도 30분까지만 계산, DEM → 기기 고도 → 없음(null), 재열람·다른 기기 수신에서 재계산하지 않음을 확인한다 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/judge/FixedTimeDistanceMeasurerTest.kt`, `android/feature/report/src/test/kotlin/com/learnrun/feature/report/FinalizeRunResultUseCaseTest.kt`) (T112·T126 변경)
+- [ ] T133 [US1] 서버 일관성 테스트: report-1.4.0의 EXTEND 통과는 판정 거리 ≥ 목표 × 0.99, GAP null이면 실제 거리, paceCollapsed=true이면 passed=false, gapDistanceMeters 음수 거절·0 허용, 이전 버전은 예전 규칙으로 검사하며 재판정하지 않음을 확인한다. ReportRulesParityTest에 버전·0.99 일치를 고정한다 (`server/src/test/java/com/learnrun/run/report/ReportConsistencyValidatorTest.java`, `server/src/test/java/com/learnrun/run/report/ReportRulesParityTest.java`) (T114·T118 변경)
+- [ ] T134 [US1] 결과 화면 테스트: 실패 이유 미완료 → 처짐 → 범위 70% 미달 → 거리 부족 또는 목표 기록 미달, 처짐·거리 부족 동시 실패, 이유와 무관한 거리·기록 줄, 경사 반영 거리, 거리만 부족한 문구, paceCollapsed 저장값 우선과 1.7.0 전 null의 기존 소거법을 확인한다 (`android/feature/report/src/test/kotlin/com/learnrun/feature/report/ResultViewModelTest.kt`, `android/feature/report/src/test/kotlin/com/learnrun/feature/report/StageGoalRowsTest.kt`, `android/feature/report/src/androidTest/kotlin/com/learnrun/feature/report/ResultScreenTest.kt`) (T115·T127 변경)
+- [ ] T135 [US1] FixedTimeDistanceMeasurer가 페이스 판정과 같은 FinalGap의 점 사이 GAP 거리로 같은 구간의 gapDistanceMeters를 계산하게 한다. 고도 자료가 없으면 null이며 고정 시간 끝점까지 보간한다 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/judge/FixedTimeDistanceMeasurer.kt`) (T116 변경)
+- [ ] T136 [US1] 판정 엔진을 목표 거리 × 0.99와 판정 거리 기준으로 바꾸고 paceCollapsed를 true·false·미판정 null로 남긴다. ReportResult·ReportRecordMapper·종료 저장 경로에 두 선택 필드를 전달해 한 트랜잭션으로 저장하고 공통 규칙 버전을 report-1.4.0으로 올린다 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/judge/ReportJudgementEngine.kt`, `android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/ReportModels.kt`, `android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/ReportRecordMapper.kt`, `android/core/data/src/main/kotlin/com/learnrun/core/data/report/FinalReportWriterImpl.kt`, `android/feature/report/src/main/kotlin/com/learnrun/feature/report/usecase/FinalizeRunResultUseCase.kt`, `shared/rules/report-rules.json`) (T117 변경)
+- [ ] T137 [US1] 서버 ReportConsistencyValidator에 report-1.4.0의 판정 거리 ≥ 목표 × 0.99 조건·처짐 결과·GAP 거리 0 이상 검사를 넣고 ReportRulesParityTest의 버전·거리 여유를 공통 규칙과 맞춘다. 이전 report는 해당 버전의 검사 규칙을 유지한다 (`server/src/main/java/com/learnrun/run/report/ReportConsistencyValidator.java`, `server/src/test/java/com/learnrun/run/report/ReportRulesParityTest.java`) (T118·T125 변경)
+- [ ] T138 [US1] 결과 화면이 저장된 paceCollapsed를 읽고 1.7.0 전 null만 기존 소거법으로 처리하게 한다. 실패 이유 우선순위를 적용하고 실제 거리·목표 기록 줄을 항상 보이며 판정 거리가 실제 거리와 다르면 경사 반영 거리를 함께 표시한다. 거리만 부족하면 원래 목표와 판정 거리의 차이로 이유를 표시한다 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultUiState.kt`, `android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultParts.kt`, `android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultScreen.kt`, `android/feature/report/src/main/res/values/strings.xml`) (T119·T127 변경)
+
 **Checkpoint**: 샘플 기록으로 판정 값이 손계산과 일치하고 결과 화면 블록이 순서대로 보인다. 확정 `gapSplits`가 한 번만 쓰이고 004가 `passed`를 읽을 수 있다. 경로 지도는 카카오맵 플래그가 꺼져 있거나 키가 없으면 `RouteCanvas`로 그려지고, 짧은 기록은 사용자가 답할 때까지 서버로 나가지 않는다. DEM은 로컬 서버·Testcontainers로 확인한다.
 
 ---
@@ -308,6 +321,8 @@ Epic: S15P31E104-180
 - Setup의 T082는 다른 Setup task와 병렬로 할 수 있다.
 
 ### 다른 spec·계약 의존
+
+- 001 계약 1.7.0의 선택 필드 `FixedTimeDistanceMeasurement.gapDistanceMeters`·`Report.paceCollapsed`가 먼저 들어와야 T131~T138을 시작한다. 필드 정의는 001, 계산·저장·판정·표시는 009가 맡는다.
 
 - 004: `StageRepository.finalizeJudgement`, `judgement.status`. 그 전에는 fake로 검증하고 T080에서 실제 연동.
 - 006: tracking 영역(경로·`pauses`·`segments`·기기 고도 `gapSplits`·`durationGoalAchieved`), `GapCalculator`(GAP 식은 이것 하나), `DistanceAccumulator`. 확정 `gapSplits`는 009 종료 처리만 다시 쓴다. 006 종료 저장(`RunEngine`·`RunRecovery`)은 이미 dev에 머지돼 있어 T086·T088이 그 코드를 고친다(짧은 기록 hold). 006 담당과 MR 리뷰로 맞춘다.

@@ -134,3 +134,18 @@ curl -s -X POST http://localhost:8080/api/v1/elevation:lookup \
 ```
 
 기대: `200`, `dataset="copernicus-glo30"`, 첫 값은 숫자(샘플 타일 범위 안), 바다 점은 null. 샘플 타일 밖 점도 null이다. 4,001개 점은 `400`. `learnrun.elevation.tile-dir`를 비우거나 빈 디렉터리로 띄우면 `503`, `error.code="ELEVATION_UNAVAILABLE"`. 서버 로그에 좌표가 없다. `ReportConsistencyValidator` 테스트는 비율 0.69 + `passed=true`, RECORD 도전 실측 null + `passed=true`, 확정 비율 변경 mutation을 각각 422로 거절한다.
+
+## report-1.4.0 변경 검증 (T131~T138, 구현 뒤 실행)
+
+001 계약 1.7.0 필드가 들어온 뒤 검증한다. 아래는 새 검증 항목이며 기존 실행 결과를 뜻하지 않는다.
+
+| 대상 | 입력·기대 결과 |
+| --- | --- |
+| 판정 엔진 | 완료·범위 85%·깊이 가드 통과, 목표 5km에서 판정 거리 4.97km·4.95km는 통과, 4.95km 바로 아래는 실패. 기록 유지·도전 동일 |
+| GAP 거리 | 실제 4.88km·GAP 5.02km면 통과, 고도 없음이면 null·실제 거리로 실패. DEM → 기기 고도 → 없음 순서, 정지 제외·끝점 보간·30분 이후 제외 확인 |
+| 처짐 저장 | 가드 실패 true, 통과 false, 미판정 null. 종료 저장 후 재열람·다른 기기 수신에서도 값 보존·재계산 없음 |
+| 서버 | EXTEND 통과의 판정 거리 ≥ 목표 × 0.99, paceCollapsed=true이면 passed=false, GAP 음수 거절·0 허용. ReportRulesParityTest 버전·0.99 일치 |
+| 이전 report | report-1.4.0 전은 예전 규칙으로 검사하고 재판정하지 않음. 1.7.0 전 paceCollapsed null은 기존 소거법 표시 |
+| 결과 화면 | 미완료 → 처짐 → 범위 70% 미달 → 거리 부족 또는 목표 기록 미달 순서. 처짐·거리 부족 동시 실패는 처짐 이유. 실제 거리·기록 줄 항상 표시, 판정 거리가 다르면 "경사 반영 5.02km" 추가 |
+| 거리만 부족 | 목표 5km·판정 거리 4.88km는 "페이스는 지켰지만 목표까지 120m 모자라요". 99% 통과 기준과 별개로 부족 거리는 원래 목표와 비교 |
+| 회귀 | 줄이기 목표 기록, 버티기, 범위 폭 ±15초, 범위 안 70%, 깊이 가드 +30초 유지 |
