@@ -47,38 +47,43 @@ golden fixture는 같은 seed·clock이면 같은 run을 만든다. 같은 run�
 | 1-12 | AS8, FR-016, SC-004 | 첫 유효 측정 전 004 홈 | 잠금 화면 문구와 측정 시작 버튼, 나의 기록·설정 탭 사용 가능, 자유 러닝 진입점 없음 |
 | 1-13 | FR-002, research R3 | DURATION 목표 없음 / 과거 WEIGHT / RECORD 목표 기록 없음 측정 run을 `POST /me/runs:sync` | 모두 수용. `goalSnapshot.goal`은 null / 시작 당시 WEIGHT 목표 복사(없으면 null) / `{RECORD, distanceMeters}` (001 계약 1.1.0). WEIGHT 프로필의 새 측정은 DURATION·`goal` null로 시작 |
 
-### US2 체감 강도와 첫 사다리
+### US2 체감 강도와 첫 여정
+
+2026-11-06 규칙 개편: 첫 여정은 004 `JourneyRules.firstJourney`(VDOT, × 0.9)가 정하고 003은 이유 한 줄만 붙인다. 체감 강도는 결과를 바꾸지 않고 "시작" 하나로 정한다.
 
 | # | 대상 | 입력 | 기대 결과 |
 | --- | --- | --- | --- |
 | 2-1 | AS1, FR-011 | 유효 측정 종료 | 측정값 셋 + 토끼 표정 5단계. 고르기 전 다음 불가 |
-| 2-2 | AS2, FR-012·013 | DURATION, 버틴 시간 20분, 체감 3, 편한 페이스 7:00/km | 1단계 16분, 이유 "20분을 쉬지 않고 달렸으니 16분부터 시작해요", 페이스 6:45~7:15 |
-| 2-3 | AS3 | DURATION 20분, 체감 4 | 14분, 이유에 체감 강도로 쉽게 잡았다는 내용 |
-| 2-4 | AS3, Edge | DISTANCE 300m, 체감 5 | 240m − 300m → 최저 100m |
-| 2-5 | FR-012, research R7 | RECORD 5km, 3km 측정·편한 페이스 6:00/km, 체감 2 | 예상 30:00 × 1.05 = 31:30. `MeasurementResult.estimatedTargetTimeMs`=30:00 저장. 5km 이상 달린 측정이면 null |
-| 2-6 | FR-002, FR-012 | WEIGHT 프로필 목표로 새 측정 시작·추천 저장, 과거 `start.axis=WEIGHT` 측정 run의 추천·재제안 시도 | WEIGHT 프로필은 목표 없는 DURATION 측정(`goal` null, 종료 목표 없이 안전 상한)으로 시작하고 목표 없는 이어 달리는 시간 사다리를 제안. 과거 WEIGHT run은 추천을 `NOT_ALLOWED(axis)`로 거절하고 run과 시작 당시 목표 snapshot은 유지, 결과 재개 후보에서 제외 |
-| 2-7 | AS4, FR-015 | 2-2에서 "기본으로 시작" | `LadderReservation` `DEFAULT`·`APPLIED`, `StageState` 현재 1·목표 16분·페이스 범위·`assessmentId` 저장 |
-| 2-8 | AS5, FR-014 | 2-2에서 "조금 쉽게" | 14분, `EASIER`·`APPLIED` |
-| 2-9 | AS6 | 저장 후 004 홈 | 현재 스테이지 1과 저장한 목표 |
+| 2-2 | AS2, FR-012·013 | 시간 고정 30분, 3km를 20분 | 늘리기 여정, 1단계 "30분 동안 3.97km", 이유 "3km를 20분에 달렸으니 30분 동안 3.97km부터 시작해요", 페이스 1km당 7분 33초 ±15초 |
+| 2-3 | AS2, FR-012 | 거리 고정 10km, 4km를 26분 | 줄이기 여정, 1단계 "10km 75분 59초" |
+| 2-4 | AS2, FR-012 | 시간 고정 30분, 10분에 1.1km(1km당 9분 5초) | 1단계 페이스가 1km당 8분 30초보다 느려 버티기 여정, 1단계 "쉬지 않고 9분" |
+| 2-5 | AS7, FR-012 | 2-2와 같은 측정에 체감 1 / 5 | 두 경우 모두 같은 여정·1단계·이유 |
+| 2-6 | FR-002, FR-012 | WEIGHT 프로필 목표로 새 측정 시작·추천 저장, 과거 `start.axis=WEIGHT` 측정 run의 추천·재제안 시도 | WEIGHT 프로필은 목표 없는 DURATION 측정(`goal` null, 종료 목표 없이 안전 상한)으로 시작하고 시간 고정 30분 여정을 제안. 과거 WEIGHT run은 추천을 `NOT_ALLOWED(axis)`로 거절하고 run과 시작 당시 목표 snapshot은 유지, 결과 재개 후보에서 제외 |
+| 2-7 | AS8, FR-015 | 2-2에서 "시작" | `LadderReservation` `APPLIED`·`INITIAL_SELECTION`, `StageState` 현재 1·1단계 목표·페이스·여정 종류·`assessmentId` 저장. "조금 쉽게"·확인 화면 없음 |
+| 2-8 | AS10, FR-024 | 시간 고정 30분 동안 8km, 3km를 20분 | 30단계로 최종 목표에 못 닿아 중간 목표 후보를 보이고 가장 큰 값이 기본. 고른 값이 여정 목표(`intermediateGoal=true`)로 저장 |
+| 2-9 | AS6 | 저장 후 004 홈 | 현재 스테이지 1과 저장한 목표, 여정 종류 |
 | 2-10 | Edge, R11 | 체감 강도 고르기 전 앱 종료 → 재실행 | 체감 강도 입력부터, 값은 run으로 다시 계산해 같음 |
-| 2-11 | Edge, 002 FR-019 | 결과 저장 후 선택 전 설정에서 축 변경 | 기존 제안 `CANCELLED`, 같은 측정값으로 새 축 제안 표시 |
+| 2-11 | Edge, 002 FR-019 | 결과 저장 후 "시작" 전 설정에서 축 변경 | 기존 제안 `CANCELLED`, 같은 측정값으로 새 축 제안 표시. 측정 run이 없어도 축이 바뀌면 "시작"을 오래된 제안으로 거절 |
+| 2-12 | Edge | 004가 지금 목표로 첫 여정을 풀지 못하는 측정 | 측정 결과는 남기고 "여정을 정할 수 없어요. 다시 재 주세요"와 "다시 재기" |
 
 ### US3 무효·재측정
 
+1.6.0부터 재측정 새 여정은 확인 즉시 단계 1부터 시작한다. 교체 예약(`RESERVED`)·유지(`KEPT`)·번호 잇기·`ReselectionNotice`는 없다.
+
 | # | 대상 | 입력 | 기대 결과 |
 | --- | --- | --- | --- |
-| 3-1 | AS1, FR-009·017 | 이동 2분 50초 / 거리 280m 표본 | 무효 `SHORT_MOVING_TIME` / `SHORT_DISTANCE`, 체감 강도 질문 없음, "다시 재기"만, 잠금 유지 |
+| 3-1 | AS1, FR-009·017 | 이동 9분 50초 / 10분 동안 280m 표본 | 무효 `SHORT_MOVING_TIME` / `SHORT_DISTANCE`, 체감 강도 질문 없음, "다시 재기"만, 잠금 유지 |
 | 3-2 | AS2 | 정확도 30m 점이 이동 시간 60% | `POOR_GPS`, "신호가 좋은 곳에서 다시 재 봐요" |
 | 3-3 | Edge | 측정 중 위치 권한 회수(`PERMISSION_REVOKED` fixture) | 기록 저장, 무효 `PERMISSION_REVOKED` |
 | 3-4 | Edge, FR-021 | 무효 3회 연속(STOP + SHORT_DISTANCE) | "걷기는 멈춤이 아니에요"와 "걸어서라도 10분 동안 멈추지 말아요" 안내 강조, 임시 사다리 없음 |
 | 3-5 | AS3, FR-018 | stage 있는 계정에서 설정·나의 기록 "실력 재기" | 첫 측정과 같은 방식, 결과 `type=REASSESSMENT`. 재측정 권유 알림 없음 |
-| 3-6 | AS4, FR-019 | 유효 재측정 + 체감 강도 | 새 1단계 목표·이유·페이스와 "선택 후 다음 러닝부터 적용", 새로 짜기(기본/조금 쉽게)·지금 스테이지 유지. 선택 전 stage 불변 |
-| 3-7 | AS5·9, FR-020 | 현재 스테이지 8, 스테이지 9 도전 실패 후 새로 짜기 → 같은 주 다음 스테이지 러닝 출발(004 실제 규칙) | 예약 `RESERVED` → `APPLIED`, 새 사다리 시작 9, 교체 이력 생성. 이전 run·XP·연속 기록 그대로 |
-| 3-8 | AS6 | 지금 스테이지 유지 | `KEPT`, stage 불변, 측정 결과는 이력에 남음 |
-| 3-9 | AS7 | `RESERVED` 상태에서 재측정 후 유지 / 무효 / 선택 안 함 | 앞 예약 `CANCELLED` / 유지 / 유지 |
-| 3-10 | AS8, 002 FR-022 | `RESERVED` 후 축 변경 예약 → 월요일 적용 뒤 다음 스테이지 러닝 | 004 `LadderReplacementRule.checkReservation`=`Cancel`, 예약 `CANCELLED`, 004 홈에 `ReselectionNotice`. "다시 고르기"를 누르면 같은 측정값·바뀐 목표로 새 제안 |
-| 3-11 | research R9 | `RESERVED` 후 주간 빈도만 변경 | 예약 유지 |
-| 3-12 | Edge | 재측정 두 번 연속 새로 짜기 | 마지막 선택만 `RESERVED`, 앞 예약 `CANCELLED` |
+| 3-6 | AS4, FR-019 | 늘리기 여정 중 30분에 5km 재측정 | "지금은 n단계 수준이에요" 안내만, 추천 기록 없음, 스테이지 그대로 |
+| 3-7 | AS5, FR-019·020 | 같은 여정 중 10분에 1km 재측정 → "새 여정 시작" | 측정 기준 버티기 새 여정 제안. 시작하면 지금 여정은 `REASSESSMENT`로 끝나고 단계 1인 새 여정, 교체 이력 생성. 이전 run·사다리·측정 이력·XP·연속 기록 그대로 |
+| 3-8 | AS5 | 3-7 제안에서 "지금 여정 계속" | 제안만 `CANCELLED`, 스테이지 그대로. 첫 측정 제안에는 이 키가 없고 닫히지 않음 |
+| 3-9 | FR-019 | 3-7 제안 대기 중 다시 유효 재측정 | 앞 제안 `CANCELLED`, 마지막 제안만 대기 |
+| 3-10 | 004 contracts §6 | 여정 마지막 단계에서 다음 목표 대기 중 재측정 | 수준 판단 없이 측정만 남기고 004 다음 목표 정하기로 `measurementId`를 넘김 |
+| 3-11 | FR-018·022 | 마지막 러닝에서 14일 뒤 004 다음 목표 정하기 | 004 긴 휴식 안내와 "실력 다시 재기" 키(→ 003 재측정). 푸시 없음 |
+| 3-12 | Edge | 004 규칙이 지금 여정과 측정값을 받지 못함 | 측정 결과는 남기고 "여정을 정할 수 없어요. 다시 재 주세요" |
 
 ### 서버 검증
 
@@ -89,6 +94,7 @@ golden fixture는 같은 seed·clock이면 같은 run을 만든다. 같은 run�
 | 4-3 | 첫 측정 예약에 `choice=KEEP` | 422 `KEEP_NOT_ALLOWED` |
 | 4-4 | golden fixture 출력 전체 sync 후 `GET /me/foundation` | 모두 수용, Room 값과 일치 |
 | 4-5 | `goal=null`인 측정 결과·`estimatedTargetTimeMs`가 있는 RECORD 결과 `foundation:sync` | 모두 수용(001 계약 1.1.0) |
+| 4-6 | 재측정 예약을 `RESERVED`로 보내거나 `choice=KEEP`·`KEPT` | 422 `RESERVATION_TRANSITION_INVALID`(1.6.0) |
 
 ## 3. 지표 확인
 
