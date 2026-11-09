@@ -31,6 +31,7 @@ import com.learnrun.core.domain.report.FinalReportWriter
 import com.learnrun.core.domain.report.ReportDetail
 import com.learnrun.core.domain.report.ReportRuleSet
 import com.learnrun.core.domain.report.ReportRules
+import com.learnrun.core.domain.report.StageFinalizeResult
 import com.learnrun.core.domain.report.StoredGapSource
 import com.learnrun.core.domain.report.coaching.ImprovementSelector
 import com.learnrun.core.domain.report.elevation.ElevationRepository
@@ -45,9 +46,11 @@ import com.learnrun.core.fixtures.report.ReportGoldenSamples
 import com.learnrun.core.fixtures.report.ReportStarts
 import com.learnrun.feature.report.usecase.FinalizeOutcome
 import com.learnrun.feature.report.usecase.FinalizeRunResultUseCase
+import com.learnrun.feature.report.usecase.ReportLevelGuidanceUpdater
 import com.learnrun.feature.report.usecase.StageJudgementRequest
 import com.learnrun.feature.report.usecase.WatchReceiptStatus
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertInstanceOf
@@ -73,6 +76,12 @@ class FinalizeRunResultUseCaseTest {
     private var receiptComplete = true
     private var fatigueFinishes = 0
     private val judgementRequests = mutableListOf<RunId>()
+
+    // 004 판정 요청 결과. 일시 실패 경로 테스트가 바꾼다.
+    private var stageResult = StageFinalizeResult.PROCESSED
+
+    // 기기 보조값. 종료 처리 writer가 쓰고 수준 안내 보충이 읽고 바꾼다.
+    private val details = InMemoryDetails()
 
     // Room이 GAP 묶음과 함께 저장한 고도 출처. report가 없어도 남는다.
     private var storedGapSource: GapSource? = null
@@ -130,6 +139,7 @@ class FinalizeRunResultUseCaseTest {
             FinalReportWriter { id, report, detail ->
                 calls += "report"
                 writes += report to detail
+                details.save(detail)
                 store.supplementReport(id, report)
             },
         stageJudgement =
@@ -140,11 +150,60 @@ class FinalizeRunResultUseCaseTest {
                     val latest = stored()
                     store.restore(latest.copy(judgement = Judgement(JudgementStatus.NOT_APPLICABLE, clock.now(), false, true)))
                 }
+                stageResult
             },
         storedGap = StoredGapSource { DomainResult.Success(storedGapSource) },
         rules = rules,
-        levelGuides = levelGuides,
+        levelGuidance =
+            ReportLevelGuidanceUpdater(
+                RecordingReportUpdateWriter(),
+                details,
+                ReportRules.from(rules),
+                levelGuides,
+            ),
     )
+
+    // 수준 안내 보충의 report 쓰기를 기록한다.
+    private val guidanceWrites = mutableListOf<com.learnrun.core.domain.model.run.Report>()
+
+    private inner class RecordingReportUpdateWriter : com.learnrun.core.domain.report.ReportUpdateWriter {
+        private val delegate =
+            com.learnrun.core.fixtures.fake
+                .RunRepositoryReportUpdateWriter(store)
+
+        override suspend fun update(
+            runId: RunId,
+            change: suspend (RunRecord) -> com.learnrun.core.domain.model.run.Report?,
+        ): DomainResult<Unit> =
+            delegate.update(runId) { record ->
+                change(record)?.also {
+                    calls += "guidance"
+                    guidanceWrites += it
+                }
+            }
+    }
+
+    private class InMemoryDetails : com.learnrun.core.domain.report.ReportDetailRepository {
+        val rows = kotlinx.coroutines.flow.MutableStateFlow<Map<RunId, ReportDetail>>(emptyMap())
+
+        override fun observe(runId: RunId) = rows.map { it[runId] }
+
+        override suspend fun get(runId: RunId): DomainResult<ReportDetail?> = DomainResult.Success(rows.value[runId])
+
+        override suspend fun save(detail: ReportDetail): DomainResult<Unit> {
+            rows.value = rows.value + (detail.runId to detail)
+            return DomainResult.Success(Unit)
+        }
+
+        override suspend fun closeRecommendation(
+            runId: RunId,
+            closedAt: java.time.Instant,
+        ): DomainResult<Unit> {
+            val row = rows.value[runId] ?: return DomainResult.Failure(DomainError.Validation(ValidationCodes.REQUIRED, "runId"))
+            rows.value = rows.value + (runId to row.copy(recommendationClosedAt = row.recommendationClosedAt ?: closedAt))
+            return DomainResult.Success(Unit)
+        }
+    }
 
     private suspend fun saveRun(
         mode: RunMode = RunMode.PHONE,
@@ -249,14 +308,38 @@ class FinalizeRunResultUseCaseTest {
             )
             assertEquals(
                 4700.0,
-                writes
-                    .last()
-                    .second.levelBasis!!
+                details.rows.value[runId]!!
+                    .levelBasis!!
                     .value,
             )
-            assertEquals(2, writes.size)
+            // 보충은 종료 처리 저장을 다시 쓰지 않고, 최신 report 위에 한 번만 쓴다.
+            assertEquals(1, writes.size)
+            assertEquals(1, guidanceWrites.size)
             assertEquals(FinalizeOutcome.AlreadyFinalized, useCase(levelGuides = source)(runId))
             assertEquals(1, calls.count { it == "level" })
+        }
+
+    @Test
+    fun `004 판정이 일시 실패로 끝나면 수준 안내를 건너뛰고 결과는 저장한다`() =
+        runTest {
+            saveRun()
+            stageResult = StageFinalizeResult.RETRY_NEEDED
+            var requested = false
+
+            val outcome =
+                useCase(
+                    levelGuides =
+                        com.learnrun.core.domain.report.ResultLevelGuideSource { _, _ ->
+                            requested = true
+                            null
+                        },
+                    finalizeStage = true,
+                )(runId)
+
+            assertInstanceOf(FinalizeOutcome.Finalized::class.java, outcome)
+            assertEquals(false, requested)
+            assertTrue(guidanceWrites.isEmpty())
+            assertNull(details.rows.value[runId]!!.levelBasis)
         }
 
     @Test
@@ -571,7 +654,10 @@ class FinalizeRunResultUseCaseTest {
                     fatigueFinalizer = fatigueOf(DomainResult.Success(fatigueEvaluation)),
                     engine = ReportJudgementEngine(clock, ReportRules.from(rules)),
                     writer = { _, _, _ -> DomainResult.Failure(DomainError.Unavailable()) },
-                    stageJudgement = { judgementRequests += it },
+                    stageJudgement = {
+                        judgementRequests += it
+                        com.learnrun.core.domain.report.StageFinalizeResult.PROCESSED
+                    },
                     storedGap = { DomainResult.Success(null) },
                     rules = rules,
                 )

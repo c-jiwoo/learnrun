@@ -143,7 +143,7 @@ class RecommendationTest {
                     },
                 engine = ReportJudgementEngine(clock, ReportRules.from(ReportRuleSet.Default)),
                 writer = FinalReportWriter { _, _, _ -> DomainResult.Success(Unit) },
-                stageJudgement = StageJudgementRequest { },
+                stageJudgement = StageJudgementRequest { com.learnrun.core.domain.report.StageFinalizeResult.PROCESSED },
                 storedGap = StoredGapSource { DomainResult.Success(null) },
                 rules = ReportRuleSet.Default,
             )

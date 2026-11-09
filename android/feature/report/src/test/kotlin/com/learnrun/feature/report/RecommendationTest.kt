@@ -141,7 +141,7 @@ class RecommendationTest {
                     },
                 engine = ReportJudgementEngine(clock, ReportRules.from(ReportRuleSet.Default)),
                 writer = FinalReportWriter { _, _, _ -> DomainResult.Success(Unit) },
-                stageJudgement = StageJudgementRequest { },
+                stageJudgement = StageJudgementRequest { com.learnrun.core.domain.report.StageFinalizeResult.PROCESSED },
                 storedGap = StoredGapSource { DomainResult.Success(null) },
                 rules = ReportRuleSet.Default,
             )
@@ -214,6 +214,33 @@ class RecommendationTest {
                 .levelGuidance!!
                 .stageNumber,
         )
+    }
+
+    @Test
+    fun `판정이 PENDING이던 기록은 화면에서 판정이 확정되면 수준 안내를 한 번 채운다`() {
+        levelGuide =
+            com.learnrun.core.domain.stage.ResultLevelGuide(
+                com.learnrun.core.domain.stage.ResultLevelKind.CAN_CLEAR_HIGHER,
+                7,
+                com.learnrun.core.domain.stage
+                    .ResultLevelBasis(distanceMeters = 4700.0),
+            )
+        val pending = challenge.copy(judgement = challenge.judgement.copy(status = JudgementStatus.PENDING, finalizedAt = null))
+        show(pending)
+        assertEquals(null, stored().report!!.recommendation!!.levelGuidance)
+
+        runBlocking { runs.restore(stored().copy(judgement = challenge.judgement)) }
+        composeRule.waitForIdle()
+
+        assertEquals(
+            7,
+            stored()
+                .report!!
+                .recommendation!!
+                .levelGuidance!!
+                .stageNumber,
+        )
+        composeRule.onNodeWithText("오늘 기록이면 7단계도 깰 수 있어요").performScrollTo().assertIsDisplayed()
     }
 
     @Test

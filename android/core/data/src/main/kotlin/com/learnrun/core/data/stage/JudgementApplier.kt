@@ -19,6 +19,7 @@ import com.learnrun.core.domain.model.stage.StageState
 import com.learnrun.core.domain.port.StageDecision
 import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.core.domain.port.StageRuleEngine
+import com.learnrun.core.domain.report.StageFinalizeResult
 import com.learnrun.core.domain.stage.JudgementRule
 import com.learnrun.core.domain.stage.LadderCalculator
 import com.learnrun.core.domain.stage.WeekCalendar
@@ -98,10 +99,24 @@ class JudgementApplier(
             }.also { installed = it }
     }
 
-    /** 009 종료 처리에서 승급을 반영한 뒤 수준 안내를 계산할 때 쓴다. 최종 판정은 저장소가 한 번만 적용한다. */
-    suspend fun finalizeRun(runId: com.learnrun.core.domain.model.RunId) {
-        val opened = databases.current.value ?: return
-        process(opened, runId.toString())
+    /**
+     * 009 종료 처리에서 승급을 반영한 뒤 수준 안내를 계산할 때 쓴다. 최종 판정은 저장소가 한 번만 적용한다.
+     * 일시 실패(Unavailable 등)면 스캔과 같은 간격으로 한 번만 다시 하고, 그래도 안 되면 [StageFinalizeResult.RETRY_NEEDED]를 돌려준다.
+     * 결과 화면이 오래 기다리지 않게 그 뒤 재시도는 Room 감시 스캔에 맡긴다.
+     */
+    suspend fun finalizeRun(runId: com.learnrun.core.domain.model.RunId): StageFinalizeResult {
+        val opened = databases.current.value ?: return StageFinalizeResult.NO_DATABASE
+        val id = runId.toString()
+        var retry = process(opened, id)
+        if (retry && databases.current.value === opened) {
+            retryDelay(RETRY_DELAY_MS)
+            retry = process(opened, id)
+        }
+        return when {
+            databases.current.value !== opened -> StageFinalizeResult.NO_DATABASE
+            retry -> StageFinalizeResult.RETRY_NEEDED
+            else -> StageFinalizeResult.PROCESSED
+        }
     }
 
     /** 한 페이지까지만 처리하는 내부 진입점. UI 호출 없이 테스트에서 스캔을 끝낼 수 있다. */
