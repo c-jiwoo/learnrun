@@ -21,6 +21,7 @@ UTF-8 JSON 객체 하나다. 앱과 JVM이 같은 parser/validator를 사용한�
 | course | Y | 아래 코스 객체 전체. 외부 URL 참조 금지. |
 | events | Y | 아래 이벤트 배열, 없으면 빈 배열. |
 | recovery | N | resumeAtMs. 0 이상 endAtMs 미만, 해당 실행의 origin/bootCount 사용. |
+| outcome | N | 결과별 시나리오의 목표 대비 비율(2026-11-09, FR-039). 아래 "결과별 비율" 절. 없거나 null이면 지금 계정 상태에서도 시나리오 값을 그대로 쓴다. |
 | capabilities | Y | tracking/fatigue/report/watch 각각 REQUIRED/UNUSED/SAMPLE. |
 | comparison | Y | precisionVersion=`simulator-1`, recordIdentity=`logical-mapping`. |
 | expected | Y | 입력 digest 및 기존 기능 출력의 기대 fixture. SAMPLE/미사용 범위 표시. |
@@ -90,6 +91,35 @@ GPX는 브라우저에서 trkseg와 rte를 각각 후보로 읽는다. 여러 �
 | first-assessment.json (2026-10-29 추가) | kind=ASSESSMENT, profile만 있고 stage=null. 편한 페이스로 003 최소 측정 시간을 넘겨 달린 뒤 종료. 003 규칙의 유효 측정·종료 이유. 반영 모드에서 본 앱 첫 측정 흐름 확인용(US5, FR-035) |
 
 기본 검증 시나리오 5종(SC-009)은 위 앞의 5개다. first-assessment.json은 SC-014용이며 5종 집계에 넣지 않는다.
+
+결과별 시나리오 10종(2026-11-09, FR-039)은 결과 화면의 경우마다 하나씩 보는 용도라 5종 집계에 넣지 않는다. 모두 `outcome`이 있고, 초기 상태는 목표 10분 버티기 여정에 범위 7:00~7:30/km다.
+기록 유지는 9:00 → 10:00 여정(4단계)의 마지막 4단계(10:00)에서, 기록 도전은 3단계(9:40)에서 4단계(10:00)로 달린다. result-level-up만 10:00 → 30:00 여정의 1단계다.
+
+| 파일명 | outcome | 결과(시나리오 초기 상태) |
+| --- | --- | --- |
+| result-pass.json | 1.2배, 범위 가운데 | 12분. 통과, 고칠 점 없음, 기록 유지 추천 |
+| result-fail.json | 0.8배, 범위 가운데 | 8분. 목표 미달 실패, 고칠 점 없음 |
+| result-pass-swing.json | 1.5배, 범위 가운데, 1km마다 빠른 쪽 경계 × 0.8과 번갈아 | 15분. 통과, 구간 변동계수 ≥ 0.08이라 고칠 점 VARIATION. 1km 구간이 2개 이상이어야 변동계수를 내서 1.5배다 |
+| result-overpace.json | 1.2배, 빠른 쪽 경계 × 0.9 | 12분. 빠른 쪽은 판정하지 않아 통과, 고칠 점 FAST |
+| result-too-slow.json | 1.2배, 느린 쪽 경계 × 1.1 | 12분. 범위 안 0%·깊이 가드로 실패, 고칠 점 SLOW |
+| result-late-fatigue.json | 1.2배, 빠른 쪽 경계 × 0.93, 종료 시각의 2/3부터 30초 동안 느린 쪽 경계·155spm으로 | 12분. 10:30에 008 FATIGUE, 통과, 고칠 점 FATIGUE, 피로 신호로 도전 추천 억제 |
+| result-challenge-pass.json | 1.2배, 범위 가운데, kind=CHALLENGE | 12분. 도전 통과, 다음에도 기록 도전 추천 |
+| result-challenge-fail.json | 0.8배, 범위 가운데, kind=CHALLENGE | 8분. 도전 실패, "다시 도전해 볼까요?"(TRY_AGAIN) |
+| result-level-up.json | 1.5배, 범위 가운데 | 15분. 통과, "오늘 기록이면 8단계도 깰 수 있어요"(CAN_CLEAR_HIGHER 8) |
+| result-short.json | 길이 null(endAtMs 2분 30초 그대로), 범위 가운데 | 0.34km. 짧은 기록이라 통과 판정 없이 저장 여부를 묻는다(009 FR-006) |
+
+### 결과별 비율(outcome)
+
+`{lengthRatio, pace, swing, fatigue}`이고 네 키를 모두 적는다. 쓰지 않는 값은 null이다.
+
+- lengthRatio: 양수 또는 null. 시간 목표면 endAtMs = 목표 시간 × 비율(inputIntervalMs 단위 반올림), 거리 목표면 목표 거리 × 비율을 정한 페이스(흔들림 포함)로 달리는 시간(올림)이다. null이면 endAtMs를 그대로 둔다.
+- pace: `{anchor, offsetRatio}`. anchor는 MIDDLE(범위 가운데)·FAST(빠른 쪽 경계)·SLOW(느린 쪽 경계), 러너 평소 페이스 = 기준점 × (1 + offsetRatio)이고 0.1초/km로 반올림한다. offsetRatio는 -1보다 크다.
+- swing: null 또는 `{pace, everyMeters}`. 처음 everyMeters는 평소 페이스, 다음 everyMeters는 swing.pace로 번갈아 달린다. 경계마다 `outcome-swing-N` RUNNER_OVERRIDE(pace) 이벤트를 둔다.
+- fatigue: null 또는 `{startRatio, endPace}`. fatigueCurve를 켜고 startAtMs = endAtMs × startRatio(0 초과 1 미만), endPaceSecPerKm = endPace로 둔다. 곡선 길이·심박·케이던스 끝값은 runner.fatigueCurve 값을 쓴다.
+
+파일의 endAtMs·종료 명령·runner·swing 이벤트는 이 비율을 시작 조건(startCondition.start)의 goalSnapshot.goal과 targetPace에 적용한 값과 같아야 한다. 반영 모드 "지금 계정 상태"로 시작하면 앱이 준비한 이번 러닝 목표(기록 도전이면 도전 목표)와 목표 페이스 범위에 같은 비율을 적용해 endAtMs·종료 명령·러너 평소 페이스·흔들림 이벤트·피로 곡선을 다시 정한다. 원래 endAtMs에 보던 assertion은 새 endAtMs로 옮긴다. 이때 "목표 페이스에 맞춤"(FR-037)을 켜도 outcome 페이스를 쓴다. 바꾼 값은 실행 로그 StartChoice 이벤트의 `outcome`(목표 시간·거리, 비율, 범위, endAtMs, 평소·흔들림 페이스, 피로 시작 시각)에 남기고, 내보내기는 다시 정한 endAtMs와 이벤트를 쓴다.
+
+계정 목표가 달라도 같은 결과가 나오도록 비율로 정하지만 그대로 옮겨지지 않는 값이 있다. 008 피로 기준 구간(3~8분)·최소 평가 시간(10분)과 009 짧은 기록 기준(0.5km·3분)은 절대값이라 목표가 아주 짧으면 후반 피로가 열리지 않을 수 있다. 더 높은 단계 안내는 계정 여정에 그 길이로 닿는 높은 단계가 있어야 나오고, 버티기 여정 칸은 최대 10%라 통과(1.2배)도 계정이 여정 마지막 단계가 아니면 더 높은 단계 안내가 함께 나온다.
 
 기대 결과는 실제 구현을 실행한 값을 그대로 승인하는 방식으로 만들지 않는다. 각 소유 spec 규칙과 기존 테스트 fixture를 근거로 리뷰한다. 의존 기능이 미완성이면 SAMPLE로 명시한 별도 실행 결과를 내며 원래 REQUIRED 검증을 성공으로 바꾸지 않는다.
 ## 생성 규약과 기존 데이터 매핑
