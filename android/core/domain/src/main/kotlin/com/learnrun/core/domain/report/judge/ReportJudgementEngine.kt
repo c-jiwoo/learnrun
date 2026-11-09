@@ -125,6 +125,8 @@ class ReportJudgementEngine(
                 goal?.durationMs?.let { duration ->
                     fixedTimeDistanceMeasurer
                         .measure(startedAt, t.routePoints, t.pauses, t.segments, duration)
+                        // 구간을 나눠 보간하며 더한 값이라 부동소수 오차로 총 거리를 넘을 수 있다. 001 RunRecord 검증이 총 거리 이하를 요구한다.
+                        ?.let { it.copy(distanceMeters = minOf(it.distanceMeters, t.distanceMeters)) }
                         ?.toMeasurement(start.runId, now, rules.version)
                 }
             } else {

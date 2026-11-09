@@ -141,6 +141,33 @@ class ReportJudgementEngineTest {
     }
 
     @Test
+    fun `늘리기 고정 시간 거리는 보간 오차가 있어도 저장된 총 거리를 넘지 않는다`() {
+        val start =
+            ReportStarts.start(RunKind.CHALLENGE, Axis.DURATION).copy(
+                journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.EXTEND,
+            )
+        val route = track(listOf(Leg(1800, 1_800_000.0 / 4700)), baseAltitude = null)
+        val measured =
+            FixedTimeDistanceMeasurer()
+                .measure(RUN_START, route.routePoints, route.pauses, route.segments, 1_800_000)!!
+                .distanceMeters
+        // 고정 시간이 이동 시간 전체이면 두 값은 같아야 하지만, 구간별 보간 합이 총 거리보다 아주 조금 클 수 있다.
+        val tracking = route.copy(distanceMeters = measured - 1e-9, completed = true)
+        val result =
+            engine.evaluate(
+                start,
+                TrackingResult(tracking),
+                null,
+                null,
+                goal =
+                    com.learnrun.core.domain.model
+                        .Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 4600.0),
+            )
+        assertEquals(tracking.distanceMeters, result.fixedTimeDistanceMeasurement!!.distanceMeters)
+        assertEquals(true, result.passed)
+    }
+
+    @Test
     fun `늘리기는 고정 시간에 못 닿으면 완료 플래그가 있어도 실패다`() {
         val start =
             ReportStarts.start(RunKind.CHALLENGE, Axis.DURATION).copy(
