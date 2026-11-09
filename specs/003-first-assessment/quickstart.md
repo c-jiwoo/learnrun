@@ -100,7 +100,7 @@ SELECT avg((EXISTS (
     AND m.measured_at <= o.completed_at + interval '7 days'))::int)
 FROM onboarding_progress o WHERE o.completed_at IS NOT NULL;
 
--- SC-003: 유효 측정 후 1분 안에 시작 강도까지 고른 비율
+-- SC-003: 유효 측정 후 1분 안에 제안에 답한 비율(첫 측정 "시작" APPLIED, 재측정 "새 여정 시작"·"지금 여정 계속")
 SELECT avg((r.selected_at - m.measured_at <= interval '1 minute')::int)
 FROM ladder_reservations r JOIN measurement_results m ON m.id = r.measurement_id
 WHERE m.valid AND r.selected_at IS NOT NULL;
