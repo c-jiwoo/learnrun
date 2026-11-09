@@ -8,10 +8,12 @@ import com.learnrun.feedback.input.FeedbackInputAssembler;
 import com.learnrun.feedback.port.FeedbackProvider;
 import com.learnrun.feedback.port.ProviderOutcome;
 import com.learnrun.feedback.port.ProviderOutcome.FailureKind;
+import com.learnrun.feedback.port.ProviderOutput;
 import com.learnrun.feedback.port.ProviderRequest;
 import com.learnrun.feedback.port.RenderedPrompt;
 import com.learnrun.feedback.port.ResponseFormat;
 import com.learnrun.feedback.prompt.PromptTemplateRegistry;
+import com.learnrun.feedback.validation.RecommendationReasonValidator;
 import com.learnrun.feedback.validation.ReportOutputValidator;
 import com.learnrun.feedback.validation.ValidationOutcome;
 import com.learnrun.run.Report;
@@ -78,6 +80,7 @@ public class FeedbackWorker {
   private final PromptTemplateRegistry prompts;
   private final FeedbackProvider provider;
   private final ReportOutputValidator validator;
+  private final RecommendationReasonValidator reasonValidator;
   private final ObjectMapper objectMapper;
   private final Clock clock;
   private final ExecutorService executor;
@@ -97,6 +100,7 @@ public class FeedbackWorker {
       PromptTemplateRegistry prompts,
       FeedbackProvider provider,
       ReportOutputValidator validator,
+      RecommendationReasonValidator reasonValidator,
       ObjectMapper objectMapper,
       Clock clock) {
     this.properties = properties;
@@ -113,6 +117,7 @@ public class FeedbackWorker {
     this.prompts = prompts;
     this.provider = provider;
     this.validator = validator;
+    this.reasonValidator = reasonValidator;
     this.objectMapper = objectMapper;
     this.clock = clock;
     this.executor = Executors.newFixedThreadPool(properties.worker().concurrency());
@@ -285,11 +290,12 @@ public class FeedbackWorker {
       return;
     }
 
+    Report runReport = read(run.getReport(), Report.class);
     FeedbackInput input =
         assembler.assemble(
             read(run.getStartSnapshot(), RunStart.class),
             read(run.getTracking(), Tracking.class),
-            read(run.getReport(), Report.class),
+            runReport,
             new FeedbackInputAssembler.Extras(stageRunOrdinal(run), experience(run.getUserId())));
     RenderedPrompt prompt = prompts.render(input);
     // 재배포 전부터 대기하던 요청도 실제 호출·검사에 사용하는 버전을 남긴다.
@@ -343,13 +349,15 @@ public class FeedbackWorker {
                 id,
                 FeedbackStatus.GENERATED,
                 null,
-                new Content(format, passed.sentences(), null),
+                new Content(format, passed.sentences(), null, null),
                 success,
                 report,
                 success.model());
           }
           case ValidationOutcome.SectionsPassed passed -> {
             report.put("passed", passed.passedSteps());
+            RecommendationReasonResult reason =
+                recommendationReason(success.parsed(), input, runReport, report);
             finish(
                 id,
                 FeedbackStatus.GENERATED,
@@ -357,7 +365,8 @@ public class FeedbackWorker {
                 new Content(
                     format,
                     List.of(),
-                    new ReportSections(passed.good(), passed.shortfall(), passed.next())),
+                    new ReportSections(passed.good(), passed.shortfall(), passed.next()),
+                    reason),
                 success,
                 report,
                 success.model());
@@ -370,7 +379,7 @@ public class FeedbackWorker {
                 id,
                 FeedbackStatus.REJECTED,
                 rejected.reason(),
-                new Content(format, List.of(), null),
+                new Content(format, List.of(), null, null),
                 success,
                 report,
                 success.model());
@@ -378,6 +387,51 @@ public class FeedbackWorker {
         }
       }
     }
+  }
+
+  /**
+   * 세 칸이 통과한 응답에서 추천 이유를 검사한다(018 US7, research R19). 템플릿이 이유를 받지 않거나, 기록 도전·기록 유지 추천이 아니거나, 결과 수준
+   * 안내가 있는 run이면 저장하지 않는다(결과 수준 안내 이유는 이 phase 범위 밖). 검사 결과는 요청 행 검사 map에 남긴다.
+   */
+  @Nullable
+  private RecommendationReasonResult recommendationReason(
+      @Nullable ProviderOutput parsed,
+      FeedbackInput input,
+      @Nullable Report runReport,
+      Map<String, Object> report) {
+    if (!prompts.asksRecommendationReason()) {
+      return null;
+    }
+    String raw =
+        parsed instanceof ProviderOutput.Sections sections ? sections.recommendationReason() : null;
+    boolean levelGuidance =
+        runReport != null
+            && runReport.recommendation() != null
+            && runReport.recommendation().levelGuidance() != null;
+    boolean expected = RecommendationReasonValidator.expects(input) && !levelGuidance;
+    if (!expected) {
+      if (raw != null && !raw.isBlank()) {
+        report.put("recommendationReason", Map.of("failed", "REASON_UNEXPECTED"));
+      }
+      return null;
+    }
+    RecommendationReasonResult.Basis basis =
+        new RecommendationReasonResult.Basis(
+            input.recommendationKind().name(), input.recommendationReasons());
+    ValidationOutcome checked = reasonValidator.validate(raw, true, input);
+    Map<String, Object> detail = new LinkedHashMap<>();
+    if (checked instanceof ValidationOutcome.Passed passed) {
+      detail.put("passed", passed.passedSteps());
+      report.put("recommendationReason", detail);
+      return new RecommendationReasonResult(
+          RecommendationReasonResult.Status.GENERATED, passed.sentences().get(0), basis);
+    }
+    ValidationOutcome.Rejected rejected = (ValidationOutcome.Rejected) checked;
+    detail.put("passed", rejected.passedSteps());
+    detail.put("failed", rejected.reason());
+    detail.put("detail", rejected.detail());
+    report.put("recommendationReason", detail);
+    return new RecommendationReasonResult(RecommendationReasonResult.Status.REJECTED, null, basis);
   }
 
   private static FeedbackFormatVersion formatOf(ResponseFormat format) {
@@ -392,8 +446,12 @@ public class FeedbackWorker {
    * @param format 이번 호출에 쓴 템플릿의 출력 형식
    */
   private record Content(
-      FeedbackFormatVersion format, List<String> sentences, @Nullable ReportSections sections) {
-    static final Content NONE = new Content(FeedbackFormatVersion.SENTENCES_V1, List.of(), null);
+      FeedbackFormatVersion format,
+      List<String> sentences,
+      @Nullable ReportSections sections,
+      @Nullable RecommendationReasonResult reason) {
+    static final Content NONE =
+        new Content(FeedbackFormatVersion.SENTENCES_V1, List.of(), null, null);
   }
 
   // 재시도할 수 있으면 대기로 되돌리고, 아니면 최종 상태로 닫는다. 두 시도 모두 timeout일 때만 TIMED_OUT이다.
@@ -472,6 +530,7 @@ public class FeedbackWorker {
               content.format(),
               generated ? content.sentences() : List.of(),
               generated ? content.sections() : null,
+              generated ? content.reason() : null,
               generated
                   && latencyMs != null
                   && latencyMs <= properties.displayDeadline().toMillis(),
