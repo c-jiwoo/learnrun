@@ -136,8 +136,32 @@ object AssessmentFixtures {
             expected = valid(sustainedMs = 10 * MIN, distanceMeters = 1_500.0, pace = 400.0, endReason = MeasurementEndReason.APP_EXIT),
         )
 
+    /** 1-1: 처음 달려요도 다른 경험과 같이 편한 속도로 쉬지 않고 달린다(2026-11-09). 10분에 1.1km, 앞 5분은 조금 천천히. */
+    val NEW_COMFORTABLE_10MIN =
+        GoldenSample(
+            name = "NEW_COMFORTABLE_10MIN",
+            experience = Experience.NEW,
+            spec = AssessmentRunSpec(legs = listOf(Leg.Move(5 * MIN, 600.0), Leg.Move(5 * MIN, 500.0))),
+            expected = valid(sustainedMs = 10 * MIN, distanceMeters = 1_100.0, pace = 545.0, endReason = MeasurementEndReason.USER),
+        )
+
+    /** 1-4: 거리 1km 목표를 이동 10분 전에 넘겨도 이동 10분까지 재고 GOAL로 끝난다(FR-002). */
+    val GOAL_1KM_AT_10MIN =
+        GoldenSample(
+            name = "GOAL_1KM_AT_10MIN",
+            experience = Experience.NEW,
+            spec =
+                AssessmentRunSpec(
+                    legs = listOf(Leg.Move(10 * MIN, 375.0)),
+                    axis = Axis.DISTANCE,
+                    goal = Goal(Axis.DISTANCE, distanceMeters = 1_000.0),
+                    endReason = TrackingEndReason.GOAL,
+                ),
+            expected = valid(sustainedMs = 10 * MIN, distanceMeters = 1_600.0, pace = 375.0, endReason = MeasurementEndReason.GOAL),
+        )
+
     /**
-     * 1-11: 처음 달려요(달리기 1분·걷기 1분)에서 걷기 구간 11분 30초 지점에 25초 정지.
+     * 1-11: 2026-11-09 전 처음 달려요 측정(달리기 1분·걷기 1분) 표본. 걷기 구간 11분 30초 지점에 25초 정지.
      * 걷기는 멈춤이 아니고, 편한 페이스는 달리기 구간만 본다.
      */
     val WALK_RUN_STOP_IN_WALK =
@@ -170,7 +194,7 @@ object AssessmentFixtures {
         )
 
     /**
-     * 1-11: 처음 달려요에서 달리기 구간마다 5초씩 멈춰 달리기가 두 조각으로 끊긴다. 가장 긴 연속 달리기는 4번째 달리기 구간
+     * 1-11: 2026-11-09 전 처음 달려요 측정 표본. 달리기 구간마다 5초씩 멈춰 달리기가 두 조각으로 끊긴다. 가장 긴 연속 달리기는 4번째 달리기 구간
      * 앞 조각 40초(100m)다. 6번째 구간 뒤 조각도 40초지만 먼저 달린 조각을 쓴다(FR-013).
      */
     val WALK_RUN_RUN_INTERRUPTED =
@@ -470,6 +494,8 @@ object AssessmentFixtures {
             RECORD_4KM_FOR_10KM,
             RECORD_5KM_REACHED,
             WALK_RUN_RUN_INTERRUPTED,
+            NEW_COMFORTABLE_10MIN,
+            GOAL_1KM_AT_10MIN,
         )
     }
 
