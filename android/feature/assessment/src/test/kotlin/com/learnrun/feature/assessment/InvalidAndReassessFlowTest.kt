@@ -14,11 +14,10 @@ import com.learnrun.core.domain.assessment.model.InvalidTip
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.PaceRange
-import com.learnrun.core.domain.model.stage.LadderChoice
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.feature.assessment.recommend.LadderRecommendScreen
 import com.learnrun.feature.assessment.recommend.LadderRecommendTestTags
 import com.learnrun.feature.assessment.recommend.LadderRecommendUiState
-import com.learnrun.feature.assessment.reselect.ReselectionNotice
 import com.learnrun.feature.assessment.result.AssessmentResultScreen
 import com.learnrun.feature.assessment.result.AssessmentResultUiState
 import com.learnrun.feature.assessment.result.InvalidResultTestTags
@@ -122,57 +121,46 @@ class InvalidAndReassessFlowTest {
         composeRule.onNodeWithText("달리기 1분·걷기 1분", substring = true).performScrollTo().assertIsDisplayed()
     }
 
+    // T115 전까지는 재측정 새 여정 제안도 같은 화면에서 "새 여정 시작" 하나만 준다. "새로 짜기"·"지금 스테이지 유지"는 없다.
     @Test
-    fun reassessProposalShowsApplyGoalAndThreeChoices() {
-        val chosen = mutableListOf<LadderChoice>()
-        val state =
-            LadderRecommendUiState.Ready(
-                firstGoal = Goal(Axis.DURATION, durationMs = 16 * 60_000L),
-                easierGoal = Goal(Axis.DURATION, durationMs = 14 * 60_000L),
-                reason = "20분을 쉬지 않고 달렸으니 16분부터 시작해요",
-                pace = PaceRange(405.0, 435.0),
-                reassessment = true,
-                applyAxis = Axis.DURATION,
-                applyGoal = Goal(Axis.DURATION, durationMs = 30 * 60_000L),
-                choosing = false,
-            )
-        composeRule.setContent { LearnRunTheme(darkTheme = false) { LadderRecommendScreen(state = state, onChoose = { chosen += it }) } }
+    fun reassessProposalHasOnlyStartNewJourney() {
+        var started = 0
+        composeRule.setContent {
+            LearnRunTheme(darkTheme = false) { LadderRecommendScreen(state = proposal(reassessment = true), onStart = { started++ }) }
+        }
 
-        composeRule.onNodeWithText("선택 후 다음 러닝부터 적용", substring = true).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("이어 달리는 시간 30분", substring = true).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag(LadderRecommendTestTags.DEFAULT).performScrollTo().performClick()
-        composeRule.onNodeWithTag(LadderRecommendTestTags.EASIER).performScrollTo().performClick()
-        composeRule.onNodeWithTag(LadderRecommendTestTags.KEEP).performScrollTo().performClick()
-        assertEquals(2, composeRule.onAllNodesWithText("새로 짜기", substring = true).fetchSemanticsNodes().size)
-        assertEquals(listOf(LadderChoice.DEFAULT, LadderChoice.EASIER, LadderChoice.KEEP), chosen)
+        composeRule.onNodeWithTag(LadderRecommendTestTags.START).performScrollTo().performClick()
+        composeRule.onNodeWithText("새 여정 시작", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("새로 짜기", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("지금 스테이지 유지").assertDoesNotExist()
+        assertEquals(1, started)
     }
 
     @Test
-    fun firstProposalHasNoKeepChoice() {
-        val state =
-            LadderRecommendUiState.Ready(
-                firstGoal = Goal(Axis.DURATION, durationMs = 16 * 60_000L),
-                easierGoal = Goal(Axis.DURATION, durationMs = 14 * 60_000L),
-                reason = "20분을 쉬지 않고 달렸으니 16분부터 시작해요",
-                pace = PaceRange(405.0, 435.0),
-                reassessment = false,
-                applyAxis = Axis.DURATION,
-                applyGoal = null,
-                choosing = false,
-            )
-        composeRule.setContent { LearnRunTheme(darkTheme = false) { LadderRecommendScreen(state = state, onChoose = {}) } }
+    fun firstProposalHasOnlyStart() {
+        composeRule.setContent {
+            LearnRunTheme(
+                darkTheme = false,
+            ) { LadderRecommendScreen(state = proposal(reassessment = false), onStart = {}) }
+        }
 
-        composeRule.onNodeWithTag(LadderRecommendTestTags.KEEP).assertDoesNotExist()
+        composeRule.onNodeWithTag(LadderRecommendTestTags.START).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("시작", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("조금 쉽게", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("선택 후 다음 러닝부터 적용", substring = true).assertDoesNotExist()
     }
 
-    @Test
-    fun reselectionNoticeGoesToNewProposal() {
-        var reselected = 0
-        composeRule.setContent { LearnRunTheme(darkTheme = false) { ReselectionNotice(onReselect = { reselected++ }) } }
-
-        composeRule.onNodeWithText("목표가 바뀌어 예약한 새 스테이지 구성을 취소했어요. 바뀐 목표로 다시 골라요").assertIsDisplayed()
-        composeRule.onNodeWithText("다시 고르기").performClick()
-        assertEquals(1, reselected)
-    }
+    private fun proposal(reassessment: Boolean) =
+        LadderRecommendUiState.Ready(
+            kind = JourneyKind.EXTEND,
+            firstGoal = Goal(Axis.DURATION, durationMs = 30 * 60_000L, distanceMeters = 3_970.0),
+            reason = "3km를 20분에 달렸으니 30분 동안 3.97km부터 시작해요",
+            pace = PaceRange(438.0, 468.0),
+            intermediateOptions = emptyList(),
+            selectedIntermediate = null,
+            reassessment = reassessment,
+            applyAxis = Axis.DURATION,
+            applyGoal = Goal(Axis.DURATION, durationMs = 30 * 60_000L),
+            choosing = false,
+        )
 }

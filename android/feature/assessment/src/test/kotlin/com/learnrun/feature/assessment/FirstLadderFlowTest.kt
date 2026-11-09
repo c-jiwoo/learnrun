@@ -16,8 +16,9 @@ import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.PaceRange
-import com.learnrun.core.domain.model.stage.LadderChoice
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.feature.assessment.recommend.LadderRecommendScreen
+import com.learnrun.feature.assessment.recommend.LadderRecommendTestTags
 import com.learnrun.feature.assessment.recommend.LadderRecommendUiState
 import com.learnrun.feature.assessment.result.AssessmentResultScreen
 import com.learnrun.feature.assessment.result.AssessmentResultTestTags
@@ -98,34 +99,31 @@ class FirstLadderFlowTest {
         assertEquals(1, next)
     }
 
+    // T096: 체감 강도 뒤 첫 여정 화면은 1단계 목표·이유·페이스와 "시작" 하나만 준다. "조금 쉽게"와 확인 화면은 없다(US2 AS2·AS8).
     @Test
-    fun recommendShowsFirstGoalReasonAndPaceAndLetsChoose() {
-        val chosen = mutableListOf<LadderChoice>()
+    fun recommendShowsFirstGoalReasonAndPaceAndOnlyStart() {
+        var started = 0
         val state =
             LadderRecommendUiState.Ready(
-                firstGoal = Goal(Axis.DURATION, durationMs = 16 * 60_000L),
-                easierGoal = Goal(Axis.DURATION, durationMs = 14 * 60_000L),
-                reason = "20분을 쉬지 않고 달렸으니 16분부터 시작해요",
+                kind = JourneyKind.HOLD,
+                firstGoal = Goal(Axis.DURATION, durationMs = 9 * 60_000L),
+                reason = "10분을 쉬지 않고 달렸으니 9분부터 늘려 가요",
                 pace = PaceRange(405.0, 435.0),
+                intermediateOptions = emptyList(),
+                selectedIntermediate = null,
                 reassessment = false,
                 applyAxis = Axis.DURATION,
-                applyGoal = null,
+                applyGoal = Goal(Axis.DURATION, durationMs = 30 * 60_000L),
                 choosing = false,
             )
-        composeRule.setContent { LearnRunTheme(darkTheme = false) { LadderRecommendScreen(state = state, onChoose = { chosen += it }) } }
+        composeRule.setContent { LearnRunTheme(darkTheme = false) { LadderRecommendScreen(state = state, onStart = { started++ }) } }
 
-        composeRule.onNodeWithText("추천 시작 스테이지").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("스테이지 1 · 16분 이어 달리기").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("20분을 쉬지 않고 달렸으니 16분부터 시작해요").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("스테이지 1 · 9분 이어 달리기").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("10분을 쉬지 않고 달렸으니 9분부터 늘려 가요").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("6'45\" ~ 7'15\"", substring = true).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("이 스테이지로 시작").performScrollTo().performClick()
-        // "조금 쉽게 시작"은 확인 화면을 한 번 거친다. 되돌리면 다시 제안 화면이다.
-        composeRule.onNodeWithText("조금 쉽게 시작").performScrollTo().performClick()
-        composeRule.onNodeWithText("스테이지 1 · 14분 이어 달리기").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("기본 16분으로 되돌리기").performScrollTo().performClick()
-        composeRule.onNodeWithText("조금 쉽게 시작").performScrollTo().performClick()
-        composeRule.onNodeWithText("14분으로 시작").performScrollTo().performClick()
+        composeRule.onNodeWithText("조금 쉽게", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithTag(LadderRecommendTestTags.START).performScrollTo().performClick()
 
-        assertEquals(listOf(LadderChoice.DEFAULT, LadderChoice.EASIER), chosen)
+        assertEquals(1, started)
     }
 }

@@ -21,7 +21,6 @@ import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.stage.AssessmentConfiguration
-import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.MeasurementEndReason
@@ -30,6 +29,7 @@ import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.model.stage.ReservationBoundary
 import com.learnrun.feature.assessment.locked.StageLockedContent
 import com.learnrun.feature.assessment.locked.StageLockedTestTags
+import com.learnrun.feature.assessment.recommend.LadderRecommendTestTags
 import com.learnrun.feature.assessment.result.AssessmentResultTestTags
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -58,7 +58,7 @@ class AssessmentNavGraphTest {
         repository.outcome = DomainResult.Success(AssessmentOutcome(runId, MeasurementType.FIRST, computation(), null))
         repository.saveValidResult = DomainResult.Success(reservation)
         repository.proposals.value =
-            mapOf(reservation.id to LadderProposal(reservation, measurement(), reservation.recommendedFirstGoal, null))
+            mapOf(reservation.id to LadderProposal(reservation, measurement(), recommendation = null, currentStage = null))
         var finished = 0
         composeRule.setContent {
             val nav = rememberNavController()
@@ -80,11 +80,11 @@ class AssessmentNavGraphTest {
 
         composeRule.onNodeWithText("적당해요", substring = true).performScrollTo().performClick()
         composeRule.onNodeWithTag(AssessmentResultTestTags.NEXT).performScrollTo().performClick()
-        composeRule.onNodeWithText("이 스테이지로 시작").performScrollTo().performClick()
+        composeRule.onNodeWithTag(LadderRecommendTestTags.START).performScrollTo().performClick()
         composeRule.waitForIdle()
 
         assertEquals(listOf(runId to 3), repository.savedValid)
-        assertEquals(listOf(reservation.id to LadderChoice.DEFAULT), repository.chosen)
+        assertEquals(listOf(reservation.id to null), repository.started)
         assertEquals(1, finished)
     }
 
