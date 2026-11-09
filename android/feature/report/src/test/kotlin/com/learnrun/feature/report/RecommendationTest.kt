@@ -167,7 +167,7 @@ class RecommendationTest {
                         cardMaker = RecordCardMaker(runs, FakeRecordCards(), FakeCardImages(), SeededIdGenerator(2), clock),
                         levelGuides =
                             com.learnrun.core.domain.report
-                                .ResultLevelGuideSource { _, _ -> levelGuide },
+                                .ResultLevelGuideSource { _, _ -> DomainResult.Success(levelGuide) },
                     )
                 }
             }
@@ -241,6 +241,26 @@ class RecommendationTest {
                 .stageNumber,
         )
         composeRule.onNodeWithText("오늘 기록이면 7단계도 깰 수 있어요").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `판정 확정 전에 화면을 닫으면 확정 뒤에도 수준 안내를 채우지 않는다`() {
+        levelGuide =
+            com.learnrun.core.domain.stage.ResultLevelGuide(
+                com.learnrun.core.domain.stage.ResultLevelKind.CAN_CLEAR_HIGHER,
+                7,
+                com.learnrun.core.domain.stage
+                    .ResultLevelBasis(distanceMeters = 4700.0),
+            )
+        show(challenge.copy(judgement = challenge.judgement.copy(status = JudgementStatus.PENDING, finalizedAt = null)))
+        composeRule.runOnUiThread { store.clear() }
+        composeRule.waitForIdle()
+        assertEquals(1, details.closed.size)
+
+        runBlocking { runs.restore(stored().copy(judgement = challenge.judgement)) }
+        composeRule.waitForIdle()
+
+        assertEquals(null, stored().report!!.recommendation!!.levelGuidance)
     }
 
     @Test

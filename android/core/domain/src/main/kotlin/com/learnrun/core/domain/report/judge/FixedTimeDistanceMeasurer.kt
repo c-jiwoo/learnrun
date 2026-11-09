@@ -25,7 +25,14 @@ data class FixedTimeDistanceRecord(
     ) = FixedTimeDistanceMeasurement(runId, fixedDurationMs, distanceMeters, reachedAt, calculatedAt, ruleVersion)
 }
 
-/** 006 위치 필터의 누적 거리를 사용하고, 점 사이 시간·거리는 선형 보간한다(FR-042). */
+/**
+ * 006 위치 필터의 누적 거리를 사용하고, 점 사이 시간·거리는 선형 보간한다(FR-042).
+ * 시간 규칙은 [TargetDistanceMeasurer]와 같다.
+ * - 이동 시간은 일시정지·`STOPPED_EXCLUDED`·`APP_GAP`을 뺀 시간이다. 신호 불량(`SIGNAL_LOST`)은 이동 시간에 들어간다.
+ * - 신호 불량·앱 공백 뒤에는 필터를 다시 시작한다. 공백 뒤 첫 채택 점은 거리 0인 새 기준점이라 공백 사이 거리를 메우지 않는다.
+ * - 채택하지 않은 점은 건너뛰고, 앞뒤 채택 점 사이 거리를 시간 비율로 나눈다. 거부가 10초를 넘으면 필터가 신호 불량으로 본다.
+ * 경로별 동작은 FixedTimeDistanceMeasurerTest가 두 측정기 결과를 대조해 고정한다.
+ */
 class FixedTimeDistanceMeasurer(
     private val config: TrackingRuleConfig = TrackingRuleConfig.DEFAULT,
 ) {
