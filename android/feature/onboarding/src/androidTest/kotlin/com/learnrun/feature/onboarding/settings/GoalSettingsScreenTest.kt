@@ -299,6 +299,35 @@ class GoalSettingsScreenTest {
         composeRule.onNodeWithTag(GoalTestTags.RECORD_SUGGESTION).assertDoesNotExist()
     }
 
+    @Test
+    fun worldRecordTimeIsRejected() {
+        open(axis = Axis.RECORD)
+        val before = storedProfile()
+        tag(GoalTestTags.RECORD_MINUTES).performTextReplacement("12")
+        tag(GoalSettingsTestTags.SAVE).performClick()
+
+        tag(GoalTestTags.ERROR).assertTextContains(string(R.string.onboarding_goal_error_target_time_world_record))
+        assertEquals(before, storedProfile())
+    }
+
+    @Test
+    fun slowerThanFifteenMinutesPerKmIsRejected() {
+        open(axis = Axis.RECORD)
+        val before = storedProfile()
+        tag(GoalTestTags.RECORD_MINUTES).performTextReplacement("76")
+        tag(GoalSettingsTestTags.SAVE).performClick()
+
+        tag(GoalTestTags.ERROR).assertTextContains(string(R.string.onboarding_goal_error_target_time_too_slow))
+        assertEquals(before, storedProfile())
+    }
+
+    @Test
+    fun recordHintDoesNotUseOldTwoMinuteLowerBound() {
+        open(axis = Axis.RECORD)
+        tag(GoalTestTags.RECORD_MINUTES).assertExists()
+        composeRule.onNodeWithText("1km당 2~15분", substring = true).assertDoesNotExist()
+    }
+
     private fun measurement(
         estimatedTargetTimeMs: Long,
         distanceMeters: Double = 5_000.0,
