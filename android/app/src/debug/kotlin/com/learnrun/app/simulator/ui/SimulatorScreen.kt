@@ -339,7 +339,8 @@ fun SimulatorScreen(
                                     (outcome.lengthRatio?.let { " × $it" } ?: "") +
                                     " → 종료 ${time.elapsed(outcome.endAtMs)}" +
                                     " · 범위 ${time.pace(outcome.fastSecPerKm)}~${time.pace(outcome.slowSecPerKm)}" +
-                                    " · 러너 평소 페이스 ${time.pace(outcome.basePaceSecPerKm)}(결과 비율)"
+                                    " · 러너 평소 페이스 ${time.pace(outcome.basePaceSecPerKm)}(결과 비율)" +
+                                    (outcome.swingPaceSecPerKm?.let { " · 흔들림 페이스 ${time.pace(it)}" } ?: "")
                             } else {
                                 state.matchedPaceSecPerKm?.let { " · 러너 평소 페이스 ${time.pace(it)}(목표 페이스 가운데)" } ?: ""
                             },

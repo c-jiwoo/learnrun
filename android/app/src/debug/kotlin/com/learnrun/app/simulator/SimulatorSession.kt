@@ -566,8 +566,10 @@ class SimulatorSession(
             }
         if (scaled) {
             val applied =
-                OutcomeScaling.apply(scenario, target.goal, target.paceRange)
-                    ?: return failed("이번 러닝 목표(${target.goal})에 시간·거리가 없어 시나리오 비율을 적용하지 못했다")
+                when (val result = OutcomeScaling.scale(scenario, target.goal, target.paceRange)) {
+                    is OutcomeScaling.Result.Applied -> result.applied
+                    is OutcomeScaling.Result.Rejected -> return failed("시나리오 비율을 이번 러닝 목표에 적용하지 못했다: ${result.reason}")
+                }
             val view =
                 OutcomeView(
                     goalDurationMs = target.goal.durationMs,
