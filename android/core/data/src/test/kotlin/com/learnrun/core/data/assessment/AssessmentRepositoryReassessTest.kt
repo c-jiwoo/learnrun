@@ -200,7 +200,7 @@ class AssessmentRepositoryReassessTest {
                     stages,
                     DefaultJourneyRules(),
                     reassessmentJourneys = stages,
-                    levelRule = { _, _, _, _ -> throw JourneyValidationException(ValidationCodes.MISMATCH, "ladder") },
+                    levelRule = { _, _, _ -> throw JourneyValidationException(ValidationCodes.MISMATCH, "ladder") },
                 )
             val before = stage()
             val run = insertRun(low, seed = 8)

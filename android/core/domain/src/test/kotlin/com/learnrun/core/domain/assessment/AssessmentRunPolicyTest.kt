@@ -86,12 +86,13 @@ class AssessmentRunPolicyTest {
         assertEquals(FinishReason.SAFETY_LIMIT, AssessmentRunPolicy.onTick(state, tick(config.plan.safetyLimitMs)).finish)
     }
 
-    @Test fun `복구하면 시작과 이미 재생한 구간 안내를 반복하지 않는다`() {
+    // 2026-11-09 전 WALK_RUN run도 구간 없이 다시 읽어 구간 전환 안내를 내지 않는다(T141).
+    @Test fun `복구하면 시작 안내를 반복하지 않고 이전 걷고 달리기 run에도 구간 안내가 없다`() {
         val config = input(walkRun = true)
         val started = AssessmentRunPolicy.onEvent(AssessmentRunPolicy.initialState(config, snapshot), RunEvent.Started(snapshot.runId))
         assertEquals(listOf(AssessmentPhrases.START), started.voice.map { it.phraseKey })
         val walk = AssessmentRunPolicy.onTick(started.state, tick(60_000, moving = 0))
-        assertEquals(listOf(AssessmentPhrases.SEGMENT_WALK), walk.voice.map { it.phraseKey })
+        assertTrue(walk.voice.isEmpty())
         val restored = AssessmentRunPolicy.decodeState(AssessmentRunPolicy.encodeState(walk.state), config, snapshot)
         assertTrue(AssessmentRunPolicy.onEvent(restored, RunEvent.Started(snapshot.runId)).voice.isEmpty())
         assertTrue(AssessmentRunPolicy.onTick(restored, tick(60_000, moving = 0)).voice.isEmpty())

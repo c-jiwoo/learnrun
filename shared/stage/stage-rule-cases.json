@@ -7740,7 +7740,7 @@
     },
     {
       "id": "journey-rule-first-walk-run-intermediate",
-      "description": "처음 달려요 최장 연속 3분, 30분 고정. 버티기 1단계 2분 42초이고 30단계로 15분 18초까지만 닿아 이정표 5분·10분이 중간 목표 후보, 기본 선택은 10분이다.",
+      "description": "2026-11-09 전 처음 달려요(WALK_RUN) 측정도 다른 측정과 같은 규칙이다. 쉬지 않고 3분(300m, 걷기 기준보다 느림), 30분 고정이면 버티기 1단계 2분 42초이고 30단계로 15분 18초까지만 닿아 이정표 5분·10분이 중간 목표 후보, 기본 선택은 10분이다.",
       "fr": [
         "FR-010",
         "FR-036"
@@ -7750,8 +7750,8 @@
           "type": "firstJourney",
           "measurement": {
             "configuration": "WALK_RUN",
-            "distanceMeters": 800,
-            "sustainedMs": 600000
+            "distanceMeters": 300,
+            "sustainedMs": 180000
           },
           "target": {
             "axis": "DURATION",
@@ -7760,24 +7760,20 @@
               "durationMs": 1800000
             },
             "targetDistanceMeters": null
-          },
-          "longestContinuous": {
-            "durationMs": 180000,
-            "distanceMeters": 450
           }
         }
       ],
       "expected": {
         "result": {
           "kind": "HOLD",
-          "holdReason": "WALK_RUN",
+          "holdReason": "WALKING_PACE",
           "firstStageGoal": {
             "axis": "DURATION",
             "durationMs": 162000
           },
           "firstPaceRange": {
-            "fastSecPerKm": 385.0,
-            "slowSecPerKm": 415.0
+            "fastSecPerKm": 585.0,
+            "slowSecPerKm": 615.0
           },
           "journeyGoal": {
             "axis": "DURATION",
@@ -8460,8 +8456,8 @@
       }
     },
     {
-      "id": "journey-rule-first-walk-run-requires-longest-continuous",
-      "description": "처음 달려요 측정인데 가장 긴 연속 구간을 넘기지 않으면 Validation이다.",
+      "id": "journey-rule-first-walk-run-same-as-comfortable",
+      "description": "2026-11-09 전 처음 달려요(WALK_RUN) 측정도 가장 긴 연속 구간 없이 측정 결과 값으로 판단한다. journey-rule-first-hold-walking-pace와 같은 측정값이면 같은 첫 여정이다.",
       "fr": [
         "FR-036"
       ],
@@ -8470,7 +8466,7 @@
           "type": "firstJourney",
           "measurement": {
             "configuration": "WALK_RUN",
-            "distanceMeters": 800,
+            "distanceMeters": 1100,
             "sustainedMs": 600000
           },
           "target": {
@@ -8480,14 +8476,33 @@
               "durationMs": 1800000
             },
             "targetDistanceMeters": null
-          },
-          "longestContinuous": null
+          }
         }
       ],
       "expected": {
-        "rejected": {
-          "code": "REQUIRED",
-          "field": "longestContinuous"
+        "result": {
+          "kind": "HOLD",
+          "holdReason": "WALKING_PACE",
+          "firstStageGoal": {
+            "axis": "DURATION",
+            "durationMs": 540000
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 530.4545454545455,
+            "slowSecPerKm": 560.4545454545455
+          },
+          "journeyGoal": {
+            "axis": "DURATION",
+            "durationMs": 1800000
+          },
+          "maxStageNumber": 30,
+          "startVdot": null,
+          "firstGap": 0.06868627544908179,
+          "intermediateGoal": false,
+          "reachableGoal": null,
+          "intermediateOptions": [],
+          "defaultIntermediate": null,
+          "recommendedFinalTarget": null
         }
       }
     },

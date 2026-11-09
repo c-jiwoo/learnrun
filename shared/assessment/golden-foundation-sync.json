@@ -940,7 +940,7 @@
           "configuration": "WALK_RUN",
           "sustainedMs": 690000,
           "distanceMeters": 1266.7,
-          "comfortablePaceSecPerKm": 400.0,
+          "comfortablePaceSecPerKm": 545.0,
           "endReason": "STOP",
           "perceivedExertion": 3,
           "valid": true,
@@ -993,12 +993,12 @@
           },
           "recommendedFirstGoal": {
             "axis": "DISTANCE",
-            "distanceMeters": 130.0
+            "distanceMeters": 1140.0
           },
-          "reason": "149m를 쉬지 않고 달렸으니 130m부터 늘려 가요",
+          "reason": "1.27km를 쉬지 않고 달렸으니 1.14km부터 늘려 가요",
           "recommendedPace": {
-            "fastSecPerKm": 385.266844563042,
-            "slowSecPerKm": 415.266844563042
+            "fastSecPerKm": 529.7225073024393,
+            "slowSecPerKm": 559.7225073024393
           },
           "choice": null,
           "selectedFirstGoal": null,
@@ -1093,7 +1093,7 @@
           "configuration": "WALK_RUN",
           "sustainedMs": 690000,
           "distanceMeters": 1225.0,
-          "comfortablePaceSecPerKm": 400.0,
+          "comfortablePaceSecPerKm": 563.0,
           "endReason": "USER",
           "perceivedExertion": 3,
           "valid": true,
@@ -1116,12 +1116,12 @@
           },
           "recommendedFirstGoal": {
             "axis": "DISTANCE",
-            "distanceMeters": 130.0
+            "distanceMeters": 1140.0
           },
-          "reason": "149m를 쉬지 않고 달렸으니 130m부터 늘려 가요",
+          "reason": "1.27km를 쉬지 않고 달렸으니 1.14km부터 늘려 가요",
           "recommendedPace": {
-            "fastSecPerKm": 385.266844563042,
-            "slowSecPerKm": 415.266844563042
+            "fastSecPerKm": 529.7225073024393,
+            "slowSecPerKm": 559.7225073024393
           },
           "choice": null,
           "selectedFirstGoal": null,
@@ -1145,12 +1145,12 @@
           },
           "recommendedFirstGoal": {
             "axis": "DISTANCE",
-            "distanceMeters": 100.0
+            "distanceMeters": 1100.0
           },
-          "reason": "100m를 쉬지 않고 달렸으니 100m부터 늘려 가요",
+          "reason": "1.23km를 쉬지 않고 달렸으니 1.1km부터 늘려 가요",
           "recommendedPace": {
-            "fastSecPerKm": 385.0,
-            "slowSecPerKm": 415.0
+            "fastSecPerKm": 548.265306122449,
+            "slowSecPerKm": 578.265306122449
           },
           "choice": null,
           "selectedFirstGoal": null,
@@ -1204,12 +1204,12 @@
           },
           "recommendedFirstGoal": {
             "axis": "DISTANCE",
-            "distanceMeters": 100.0
+            "distanceMeters": 1100.0
           },
-          "reason": "100m를 쉬지 않고 달렸으니 100m부터 늘려 가요",
+          "reason": "1.23km를 쉬지 않고 달렸으니 1.1km부터 늘려 가요",
           "recommendedPace": {
-            "fastSecPerKm": 385.0,
-            "slowSecPerKm": 415.0
+            "fastSecPerKm": 548.265306122449,
+            "slowSecPerKm": 578.265306122449
           },
           "choice": null,
           "selectedFirstGoal": null,

@@ -81,7 +81,7 @@ class AssessmentTrackingIntegrationTest {
         }
 
     @Test
-    fun `2026-11-09 전에 시작한 걷고 달리기 run은 구간 cue를 그대로 내고 사용자 종료도 보존한다`() =
+    fun `2026-11-09 전에 시작한 걷고 달리기 run은 구간 cue 없이 시작 안내만 내고 사용자 종료도 보존한다`() =
         runTest(UnconfinedTestDispatcher()) {
             val base = TrackingStarts.firstAssessment()
             val request =
@@ -98,9 +98,9 @@ class AssessmentTrackingIntegrationTest {
             assertEquals(65_000L, walking.elapsedMs)
             assertTrue(walking.distanceMeters > 0)
             h.replay(track, fromSecond = 66, toSecond = 125)
+            // 걷기·달리기 구간을 되살리지 않으므로(003 T141) 구간 전환 안내는 없다.
             assertEquals(1, h.voice.requests.count { it.phraseKey == AssessmentPhrases.START })
-            assertEquals(1, h.voice.requests.count { it.phraseKey == AssessmentPhrases.SEGMENT_WALK })
-            assertEquals(1, h.voice.requests.count { it.phraseKey == AssessmentPhrases.SEGMENT_RUN })
+            assertTrue(h.voice.requests.none { it.phraseKey.startsWith("assessment.segment") })
             h.engine.finish(FinishReason.USER)
             assertEquals(
                 TrackingEndReason.USER,

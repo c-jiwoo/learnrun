@@ -20,8 +20,13 @@ import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.LadderReservationStatus
+import com.learnrun.core.domain.model.stage.MeasurementResult
 import com.learnrun.core.domain.model.stage.ReservationBoundary
 import com.learnrun.core.domain.stage.DefaultJourneyRules
+import com.learnrun.core.domain.stage.JourneyGoalUnreachableException
+import com.learnrun.core.domain.stage.JourneyPreview
+import com.learnrun.core.domain.stage.JourneyRules
+import com.learnrun.core.domain.stage.ProfileStageTarget
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.fixtures.assessment.AssessmentFixtures
 import com.learnrun.core.fixtures.assessment.AssessmentRunSpec
@@ -252,8 +257,16 @@ class AssessmentRepositoryFirstTest {
     @Test
     fun `004가 여정을 풀지 못하면 측정만 남기고 제안 없이 실패를 돌려준다`() =
         runTest {
-            // 처음 달려요의 가장 긴 연속 달리기가 1분이면 시간 고정 30분 버티기를 004가 30단계 안에 풀지 못한다(004 확인 필요).
-            val run = insertRun(AssessmentFixtures.WALK_RUN_STOP_IN_WALK.spec)
+            // 004가 중간 목표로도 30단계 안에 닿는 여정을 풀지 못하는 경우를 규칙 대역으로 만든다.
+            val unsolvable =
+                object : JourneyRules by DefaultJourneyRules() {
+                    override fun firstJourney(
+                        measurement: MeasurementResult,
+                        target: ProfileStageTarget,
+                    ): JourneyPreview = throw JourneyGoalUnreachableException("unreachable")
+                }
+            val repository = AssessmentRepositoryImpl(account.databases, OutboxWriter(ids), ids, stages, unsolvable)
+            val run = insertRun(AssessmentFixtures.USER_12MIN.spec)
             val unavailable = DomainResult.Failure(AssessmentRepositoryImpl.JOURNEY_UNAVAILABLE)
 
             assertEquals(unavailable, repository.saveValid(run.id, perceivedExertion = 3))
