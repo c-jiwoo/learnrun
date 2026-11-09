@@ -60,14 +60,14 @@
     <string name="assessment_invalid_retry_save">저장 다시 시도</string>
     <string name="assessment_invalid_reason_permission">위치 권한이 꺼져 측정이 멈췄어요</string>
     <string name="assessment_invalid_reason_poor_gps">신호가 약해 기록이\n고르지 않았어요</string>
-    <string name="assessment_invalid_reason_short_time">달린 시간이 3분이 안 돼요</string>
+    <string name="assessment_invalid_reason_short_time">달린 시간이 10분이 안 돼요</string>
     <string name="assessment_invalid_reason_short_distance">달린 거리가 300m가 안 돼요</string>
     <string name="assessment_invalid_reason_unknown">측정값이 모자라요</string>
     <string name="assessment_invalid_tip_permission">위치 권한을 켜고 다시 재요</string>
     <string name="assessment_invalid_tip_open_sky">하늘이 트인 공원이나 강변에서 달려요</string>
     <string name="assessment_invalid_tip_open_sky_emphasis">하늘이 트인 곳으로 옮겨서 다시 재 봐요. 높은 건물이나 나무 사이는 신호가 약해요.</string>
     <string name="assessment_invalid_tip_walking">걷기는 멈춤이 아니에요. 힘들면 서지 말고 걸어요. 달리기 1분·걷기 1분을 섞어 봐도 좋아요.</string>
-    <string name="assessment_invalid_tip_run_longer">3분 이상 달려요</string>
+    <string name="assessment_invalid_tip_run_longer">10분 이상 달려요</string>
     <string name="assessment_invalid_tip_run_farther">300m 이상 달려요</string>
     <string name="assessment_invalid_streak">%1$d번 이어서 측정이 안 됐어요</string>
     <string name="assessment_invalid_locked">첫 유효 측정 전까지 스테이지는 잠겨 있어요.</string>
@@ -135,7 +135,7 @@
     <string name="assessment_invalid_jumps">위치가 튄 곳 %1$d번</string>
     <string name="assessment_invalid_map_jumps">지도 위 측정 기록. 강변 물가 길을 따라 달렸는데 위치가 %1$d번 강 건너와 주택가로 튀어 있어요</string>
     <string name="assessment_invalid_detail_poor_gps">위치가 자주 튀어서 거리와 페이스를 믿기 어려워요. 이 기록으로는 시작 스테이지를 정하지 않아요.</string>
-    <string name="assessment_invalid_detail_short_time">3분은 달려야 실력을 잴 수 있어요. 이 기록으로는 시작 스테이지를 정하지 않아요.</string>
+    <string name="assessment_invalid_detail_short_time">10분은 달려야 실력을 잴 수 있어요. 이 기록으로는 시작 스테이지를 정하지 않아요.</string>
     <string name="assessment_invalid_detail_short_distance">300m는 달려야 실력을 잴 수 있어요. 이 기록으로는 시작 스테이지를 정하지 않아요.</string>
     <string name="assessment_invalid_detail_permission">위치를 받지 못해 거리와 페이스를 잴 수 없었어요. 이 기록으로는 시작 스테이지를 정하지 않아요.</string>
     <string name="assessment_invalid_detail_unknown">기록이 모자라 실력을 잴 수 없었어요. 이 기록으로는 시작 스테이지를 정하지 않아요.</string>
