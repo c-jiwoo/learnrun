@@ -233,7 +233,7 @@ class RecommendationTest {
             ),
         )
         composeRule.onNodeWithText("오늘 기록이면 7단계도 깰 수 있어요").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag(ResultTestTags.RECOMMENDATION_ACKNOWLEDGE).assertDoesNotExist()
+        composeRule.onAllNodesWithText(ACKNOWLEDGE).assertCountEquals(0)
         composeRule.onNodeWithText(ReportPhrases.text(ReportPhrases.RECOMMEND_CHALLENGE)).assertDoesNotExist()
         choosePerceivedExertion(5)
         assertEquals(RecommendationKind.MAINTENANCE, stored().report!!.recommendation!!.kind)
@@ -258,7 +258,7 @@ class RecommendationTest {
             ),
         )
         composeRule.onNodeWithText("다시 도전해 볼까요?").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag(ResultTestTags.RECOMMENDATION_ACKNOWLEDGE).assertDoesNotExist()
+        composeRule.onAllNodesWithText(ACKNOWLEDGE).assertCountEquals(0)
     }
 
     @Test
@@ -274,13 +274,12 @@ class RecommendationTest {
     }
 
     @Test
-    fun `추천_문구와_알겠어요_버튼_하나가_보인다`() {
+    fun `추천_문구만_보이고_알겠어요_버튼은_없다`() {
         show()
 
         composeRule.onNodeWithTag(ResultTestTags.block(ResultBlock.RECOMMENDATION)).assertExists()
         composeRule.onNodeWithText(ReportPhrases.text(ReportPhrases.RECOMMEND_CHALLENGE)).assertExists()
-        composeRule.onAllNodesWithText(ACKNOWLEDGE).assertCountEquals(1)
-        composeRule.onAllNodesWithTag(ResultTestTags.RECOMMENDATION_ACKNOWLEDGE).assertCountEquals(1)
+        composeRule.onAllNodesWithText(ACKNOWLEDGE).assertCountEquals(0)
     }
 
     @Test
@@ -299,14 +298,12 @@ class RecommendationTest {
     }
 
     @Test
-    fun `알겠어요를_누르면_응답을_저장하고_닫을_때_recommendationClosedAt을_확정한다`() {
+    fun `응답_없이_닫으면_userChoice는_비운_채_recommendationClosedAt을_확정한다`() {
         show()
 
-        composeRule.onNodeWithTag(ResultTestTags.RECOMMENDATION_ACKNOWLEDGE).performScrollTo().performClick()
         composeRule.waitForIdle()
 
-        assertEquals(Recommendation(RecommendationKind.CHALLENGE, null, "ACKNOWLEDGED", now), stored().report?.recommendation)
-        composeRule.onAllNodesWithTag(ResultTestTags.RECOMMENDATION_ACKNOWLEDGE).assertCountEquals(0)
+        assertEquals(Recommendation(RecommendationKind.CHALLENGE, null, null, null), stored().report?.recommendation)
         assertTrue(details.closed.isEmpty())
 
         composeRule.runOnUiThread { store.clear() }
@@ -319,11 +316,10 @@ class RecommendationTest {
     }
 
     @Test
-    fun `추천에_응답해도_004_예약이나_판정은_생기지_않는다`() {
+    fun `추천이_바뀌어도_004_예약이나_판정은_생기지_않는다`() {
         show()
 
         choosePerceivedExertion(5)
-        composeRule.onNodeWithTag(ResultTestTags.RECOMMENDATION_ACKNOWLEDGE).performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.runOnUiThread { store.clear() }
         composeRule.waitForIdle()
