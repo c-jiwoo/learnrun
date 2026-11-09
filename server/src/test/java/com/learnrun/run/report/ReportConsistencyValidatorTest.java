@@ -60,6 +60,11 @@ class ReportConsistencyValidatorTest extends EmbeddedPostgresIntegrationTest {
       assertInconsistent(
           () -> validator.check(start, base.withTargetDistanceMeasurement(measurement(1_810_000))));
       assertInconsistent(() -> validator.check(start, base.withTargetDistanceMeasurement(null)));
+      // journeyKind가 있어도 업데이트 전 report-1.2.0으로 저장한 결과는 이전 조건으로 본다.
+      assertDoesNotThrow(
+          () ->
+              validator.check(
+                  start, base.withRuleVersion("report-1.2.0").withTargetDistanceMeasurement(null)));
     }
     RunStart legacy = RunSamples.legacyRecordStart(RunKind.MAINTENANCE);
     assertInconsistent(
@@ -95,7 +100,8 @@ class ReportConsistencyValidatorTest extends EmbeddedPostgresIntegrationTest {
         new com.learnrun.run.FixedTimeDistanceMeasurement(
             1_800_000L, 5100.0, RunSamples.ENDED_AT, RunSamples.ENDED_AT, "report-1.3.0");
     assertInconsistent(() -> validator.check(start, base));
-    assertInconsistent(() -> validator.check(start, base.withRuleVersion("report-1.2.0")));
+    // 업데이트 전 report-1.2.0으로 저장한 늘리기 통과는 실측 거리 없이도 받는다.
+    assertDoesNotThrow(() -> validator.check(start, base.withRuleVersion("report-1.2.0")));
     assertDoesNotThrow(
         () -> validator.check(start, base.withFixedTimeDistanceMeasurement(measured)));
     assertInconsistent(

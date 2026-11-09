@@ -47,6 +47,9 @@ public class ReportConsistencyValidator {
   /** 깊이 가드가 들어간 report 규칙 버전. 이 버전 이상이면 비율이 기준 이상이어도 실패를 받는다. */
   public static final String DEPTH_GUARD_SINCE = "report-1.1.0";
 
+  /** 여정별 통과 조건이 들어간 report 규칙 버전. 이보다 낮으면 journeyKind가 있어도 이전 조건으로 본다. */
+  public static final String JOURNEY_RULES_SINCE = "report-1.3.0";
+
   private final ReportValidationRules rules;
 
   public ReportConsistencyValidator(ReportValidationRules rules) {
@@ -98,8 +101,9 @@ public class ReportConsistencyValidator {
     }
     boolean ratioPassed = ratio >= PASS_RATIO;
     boolean failureAllowed = !passed && hasDepthGuard(report.ruleVersion());
-    boolean journeyRules =
-        start.journeyKind() != null || atLeast(report.ruleVersion(), "report-1.3.0");
+    // 여정별 조건(늘리기 실측 거리, 줄이기 기록 유지)은 report-1.3.0부터다. journeyKind가 있어도 업데이트 전에 이전 규칙으로
+    // 저장한 결과는 다시 판정하지 않고 이전 조건으로 본다.
+    boolean journeyRules = atLeast(report.ruleVersion(), JOURNEY_RULES_SINCE);
     if (journeyRules
         && start.journeyKind() == JourneyKind.EXTEND
         && passed
