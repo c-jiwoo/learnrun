@@ -71,12 +71,12 @@ class RecordsNavigationTest {
         // 목록 끝에 걸치면 하단 메뉴 아일랜드에 가려지므로 좌표 대신 클릭 동작을 보낸다.
         compose.onNodeWithTag("records_open_growth").performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithTag("records_growth").assertIsDisplayed()
-        compose.onNodeWithText("달리는 거리").assertIsDisplayed()
+        compose.onNodeWithText("이전 축 · 달리는 거리").assertIsDisplayed()
         compose.runOnIdle { account.value = 1 }
         compose.waitForIdle()
         compose.waitUntil { repositories[0].views.subscriptionCount.value == 0 && repositories[1].views.subscriptionCount.value > 0 }
-        compose.onNodeWithText("이어 달리는 시간").assertIsDisplayed()
-        compose.onNodeWithText("달리는 거리").assertDoesNotExist()
+        compose.onNodeWithText("시간 고정").assertIsDisplayed()
+        compose.onNodeWithText("이전 축 · 달리는 거리").assertDoesNotExist()
         compose.runOnIdle { assertEquals(listOf(null to null), repositories[1].queries) }
         compose.onNodeWithText("뒤로").performClick()
         compose.runOnIdle { assertEquals(RecordsDestinations.LIST, nav.currentDestination?.route) }
@@ -94,6 +94,7 @@ private class GrowthNavigationRepository(
     override fun observeGrowth(
         axis: Axis?,
         targetDistanceMeters: Double?,
+        fixedDurationMs: Long?,
     ): Flow<GrowthView> {
         queries += axis to targetDistanceMeters
         return views

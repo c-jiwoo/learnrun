@@ -78,7 +78,8 @@ public class TrainingPurgeJob {
             "DELETE FROM training.training_records WHERE pseudonym_key = ? AND expires_at <= ?",
             pseudonym,
             now);
-        // run 링크는 만료된 원본의 재수집 방지 표식으로 남긴다.
+        // run 링크는 만료된 원본의 재수집 방지 표식으로 남긴다. 여정 대응도 남겨 같은 여정의 늦은 run이
+        // 같은 여정 구분 키를 쓰게 한다. 둘 다 가명 링크가 지워질 때 함께 지워진다.
         linker.relink(pseudonym);
       }
     }

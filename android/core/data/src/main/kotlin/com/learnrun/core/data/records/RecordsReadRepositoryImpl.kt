@@ -93,7 +93,8 @@ class RecordsReadRepositoryImpl
         override fun observeGrowth(
             axis: Axis?,
             targetDistanceMeters: Double?,
-        ): Flow<GrowthView> = GrowthReader(databases).observe(axis, targetDistanceMeters)
+            fixedDurationMs: Long?,
+        ): Flow<GrowthView> = GrowthReader(databases).observe(axis, targetDistanceMeters, fixedDurationMs)
 
         override fun observeAlbumMonths(): Flow<List<YearMonth>> = flow { emitAll(checkNotNull(albums).months()) }
 

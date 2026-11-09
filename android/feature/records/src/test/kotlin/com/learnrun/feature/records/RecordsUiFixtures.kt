@@ -101,6 +101,7 @@ internal class UiRecordsRepository(
     override fun observeGrowth(
         axis: Axis?,
         targetDistanceMeters: Double?,
+        fixedDurationMs: Long?,
     ): Flow<GrowthView> = error("US3 is outside this test")
 
     override fun observeAlbumMonths(): Flow<List<YearMonth>> = error("US5 is outside this test")

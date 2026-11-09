@@ -103,12 +103,18 @@ public class TrainingCollectorWorker {
       }
     }
     if (changed || previous == null) {
+      // 여정 구분 키는 가명 링크마다 따로 만들어 재동의 전후 여정을 잇지 않는다.
+      UUID journeyRefKey =
+          start.journeyId() == null
+              ? null
+              : links.journeyRefKey((UUID) link.get("id"), start.journeyId(), now);
       var values =
           recordMapper.map(
               start,
               read(run.getTracking(), Tracking.class),
               read(run.getReport(), Report.class),
-              read(run.getJudgement(), Judgement.class));
+              read(run.getJudgement(), Judgement.class),
+              journeyRefKey);
       var heartRate = values.outcome().get("heartRate");
       if (!heartRate.isNull()
           && (previous == null || !heartRate.equals(previous.path("outcome").get("heartRate"))))

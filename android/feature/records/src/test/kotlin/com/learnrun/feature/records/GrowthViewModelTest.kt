@@ -216,6 +216,81 @@ class GrowthViewModelTest {
                     .axis,
             )
         }
+
+    @Test
+    fun `fixed duration choice goes to observeGrowth only on the duration axis and resets when it disappears`() =
+        runTest(dispatcher) {
+            val applied =
+                MutableStateFlow(
+                    growthView(Axis.DURATION).copy(fixedDurationMs = FIXED_30, availableFixedDurationsMs = listOf(FIXED_20, FIXED_30)),
+                )
+            val repository = GrowthRepository(applied)
+            val vm = model(repository)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect() }
+            runCurrent()
+            assertEquals(listOf<Long?>(null), repository.fixedCalls)
+            assertEquals(
+                FIXED_30,
+                vm.state.value.view!!
+                    .fixedDurationMs,
+            )
+            vm.selectFixedDuration(FIXED_20)
+            runCurrent()
+            assertEquals(Axis.DURATION to null, repository.calls.last())
+            assertEquals(FIXED_20, repository.fixedCalls.last())
+            assertEquals(
+                FIXED_20,
+                vm.state.value.view!!
+                    .fixedDurationMs,
+            )
+            // 저장된 계열에 없는 고정 시간은 고르지 않는다.
+            val count = repository.calls.size
+            vm.selectFixedDuration(2_700_000L)
+            runCurrent()
+            assertEquals(count, repository.calls.size)
+            applied.value = applied.value.copy(availableFixedDurationsMs = listOf(FIXED_30))
+            runCurrent()
+            assertEquals(null, repository.fixedCalls.last())
+            assertEquals(
+                FIXED_30,
+                vm.state.value.view!!
+                    .fixedDurationMs,
+            )
+            vm.selectFixedDuration(FIXED_30)
+            runCurrent()
+            vm.selectAxis(Axis.RECORD)
+            runCurrent()
+            assertEquals(Axis.RECORD to null, repository.calls.last())
+            assertEquals(null, repository.fixedCalls.last())
+            val beforeRecord = repository.calls.size
+            vm.selectFixedDuration(FIXED_30)
+            runCurrent()
+            assertEquals(beforeRecord, repository.calls.size)
+        }
+
+    @Test
+    fun `target distance choice stays open for the whole fixed distance axis`() =
+        runTest(dispatcher) {
+            val applied = MutableStateFlow(growthView(Axis.RECORD))
+            val repository = GrowthRepository(applied)
+            val vm = model(repository)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect() }
+            runCurrent()
+            vm.selectTargetDistance(3_000.0)
+            runCurrent()
+            assertEquals(Axis.RECORD to 3_000.0, repository.calls.last())
+            assertEquals(null, repository.fixedCalls.last())
+            assertEquals(
+                3_000.0,
+                vm.state.value.view!!
+                    .targetDistanceMeters,
+            )
+        }
+
+    private companion object {
+        const val FIXED_20 = 1_200_000L
+        const val FIXED_30 = 1_800_000L
+    }
 }
 
 private class GrowthRepository(
@@ -223,13 +298,16 @@ private class GrowthRepository(
     val initialDelayMs: Long = 0,
 ) : RecordsReadRepository by UiRecordsRepository(null) {
     val calls = mutableListOf<Pair<Axis?, Double?>>()
+    val fixedCalls = mutableListOf<Long?>()
     var unavailable = false
 
     override fun observeGrowth(
         axis: Axis?,
         targetDistanceMeters: Double?,
+        fixedDurationMs: Long?,
     ): Flow<GrowthView> {
         calls += axis to targetDistanceMeters
+        fixedCalls += fixedDurationMs
         if (unavailable) throw UnsupportedOperationException("growth data pending")
         return applied
             .map { view ->
@@ -242,6 +320,7 @@ private class GrowthRepository(
                         } else {
                             null
                         },
+                    fixedDurationMs = if (selectedAxis == Axis.DURATION) fixedDurationMs ?: view.fixedDurationMs else null,
                 )
             }.onStart { delay(initialDelayMs) }
     }
