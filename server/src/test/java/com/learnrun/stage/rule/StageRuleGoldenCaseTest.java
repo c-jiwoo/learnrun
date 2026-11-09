@@ -35,7 +35,7 @@ class StageRuleGoldenCaseTest {
                     System.getProperty(
                         "learnrun.stage.cases.path", "../shared/stage/stage-rule-cases.json"))));
     assertEquals("1.0.0", root.path("schemaVersion").asText());
-    assertEquals(StageRules.VERSION, root.path("ruleVersion").asText());
+    assertEquals(StageRules.LEGACY_VERSION, root.path("ruleVersion").asText());
     return StreamSupport.stream(root.path("cases").spliterator(), false)
         .map(
             c ->
@@ -56,6 +56,179 @@ class StageRuleGoldenCaseTest {
                       expected(c.path("expected"), actual, c.path("id").asText());
                     }))
         .toList();
+  }
+
+  /**
+   * stage-2.0.0 케이스(vdotCases·worldRecordCases·journeyLadderCases). 앱 {@code
+   * LadderCalculator}·{@code Vdot}·{@code WorldRecordLimit}과 같은 공용 파일을 읽고 같은 결과를 내야 한다.
+   */
+  @TestFactory
+  @SneakyThrows
+  List<DynamicTest> journeyCases() {
+    var root = M.readTree(Files.readString(casesPath()));
+    List<DynamicTest> tests = new ArrayList<>();
+    for (String group : List.of("vdotCases", "worldRecordCases", "journeyLadderCases")) {
+      assertFalse(root.path(group).isEmpty(), group);
+      for (JsonNode c : root.path(group))
+        tests.add(
+            DynamicTest.dynamicTest(
+                group + ":" + c.path("id").asText(),
+                () -> {
+                  assertFalse(c.path("fr").isEmpty());
+                  String id = c.path("id").asText();
+                  if (group.equals("journeyLadderCases")) journey(c.path("inputEvents"), c, id);
+                  else results(c.path("inputEvents"), c.path("expected").path("results"), id);
+                }));
+    }
+    return tests;
+  }
+
+  /** 서버 세계 기록표가 폰 표(공용 케이스의 표준 거리 한계)와 같고, 공용 케이스가 네 검사 종류를 모두 다룬다(T162). */
+  @Test
+  @SneakyThrows
+  void worldRecordTableMatchesPhoneGolden() {
+    var root = M.readTree(Files.readString(casesPath()));
+    Set<String> types = new HashSet<>();
+    JsonNode standard = null;
+    for (var c : root.path("worldRecordCases")) {
+      c.path("inputEvents").forEach(e -> types.add(e.path("type").asText()));
+      if (c.path("id").asText().equals("world-record-standard-distances")) standard = c;
+    }
+    assertEquals(
+        Set.of("minRecordMs", "maxDistanceMeters", "recordInRange", "distanceInRange"), types);
+    assertNotNull(standard);
+    var events = standard.path("inputEvents");
+    var results = standard.path("expected").path("results");
+    assertEquals(WorldRecordLimit.RECORDS.size(), events.size());
+    for (int i = 0; i < events.size(); i++) {
+      var record = WorldRecordLimit.RECORDS.get(i);
+      assertEquals(events.get(i).path("distanceMeters").asDouble(), record.distanceMeters());
+      assertEquals(results.get(i).asLong(), record.recordMs());
+    }
+  }
+
+  private static void results(JsonNode events, JsonNode expected, String id) {
+    assertEquals(expected.size(), events.size(), id);
+    for (int i = 0; i < events.size(); i++) {
+      var e = events.get(i);
+      String path = id + "[" + i + "]";
+      double tolerance = e.path("tolerance").asDouble(0);
+      switch (e.path("type").asText()) {
+        case "vdot" ->
+            assertEquals(
+                expected.get(i).asDouble(),
+                Vdot.of(e.path("distanceMeters").asDouble(), e.path("durationMs").asDouble()),
+                tolerance,
+                path);
+        case "distanceForVdot" -> {
+          double vdot = e.path("vdot").asDouble();
+          double duration = e.path("durationMs").asDouble();
+          double distance = Vdot.distanceFor(vdot, duration);
+          assertEquals(expected.get(i).asDouble(), distance, tolerance, path);
+          assertEquals(vdot, Vdot.of(distance, duration), Vdot.TOLERANCE, path);
+        }
+        case "durationForVdot" -> {
+          double vdot = e.path("vdot").asDouble();
+          double distance = e.path("distanceMeters").asDouble();
+          double duration = Vdot.durationFor(vdot, distance);
+          assertEquals(expected.get(i).asDouble(), duration, tolerance, path);
+          assertEquals(vdot, Vdot.of(distance, duration), Vdot.TOLERANCE, path);
+        }
+        case "minRecordMs" ->
+            assertEquals(
+                expected.get(i).asDouble(),
+                WorldRecordLimit.minRecordMs(e.path("distanceMeters").asDouble()),
+                tolerance,
+                path);
+        case "maxDistanceMeters" ->
+            assertEquals(
+                expected.get(i).asDouble(),
+                WorldRecordLimit.maxDistanceMeters(e.path("durationMs").asDouble()),
+                tolerance,
+                path);
+        case "recordInRange" ->
+            assertEquals(
+                expected.get(i).asBoolean(),
+                WorldRecordLimit.recordInRange(
+                    e.path("distanceMeters").asDouble(), e.path("recordMs").asDouble()),
+                path);
+        case "distanceInRange" ->
+            assertEquals(
+                expected.get(i).asBoolean(),
+                WorldRecordLimit.distanceInRange(
+                    e.path("durationMs").asDouble(), e.path("distanceMeters").asDouble()),
+                path);
+        default -> throw new AssertionError("지원하지 않는 Golden 입력: " + e);
+      }
+    }
+  }
+
+  @SneakyThrows
+  private static void journey(JsonNode events, JsonNode c, String id) {
+    var e = events.get(0);
+    assertEquals("createJourney", e.path("type").asText(), id);
+    var input =
+        new JourneyLadder.Input(
+            com.learnrun.stage.JourneyKind.valueOf(e.path("kind").asText()),
+            Axis.valueOf(e.path("axis").asText()),
+            e.path("fixedDurationMs").isNull() ? null : e.path("fixedDurationMs").asLong(),
+            e.path("targetDistanceMeters").isNull()
+                ? null
+                : e.path("targetDistanceMeters").asDouble(),
+            M.treeToValue(e.path("firstStageGoal"), Goal.class),
+            e.path("journeyGoal").isNull()
+                ? null
+                : M.treeToValue(e.path("journeyGoal"), Goal.class),
+            M.treeToValue(e.path("firstPaceRange"), PaceRange.class));
+    var expected = c.path("expected");
+    if (expected.has("rejected")) {
+      assertEquals("INTERMEDIATE_GOAL_REQUIRED", expected.path("rejected").asText(), id);
+      assertThrows(JourneyLadder.UnreachableException.class, () -> JourneyLadder.create(input), id);
+      return;
+    }
+    var plan = JourneyLadder.create(input);
+    var actual = M.createObjectNode().put("maxStageNumber", plan.maxStageNumber());
+    actual.put("firstGap", plan.firstGap());
+    actual.set("startVdot", M.valueToTree(plan.startVdot()));
+    actual.set("journeyGoal", M.valueToTree(plan.journeyGoal()));
+    ArrayNode steps = actual.putArray("steps");
+    for (int i = 1; i < events.size(); i++) {
+      assertEquals("stepAt", events.get(i).path("type").asText(), id);
+      steps.add(M.valueToTree(JourneyLadder.step(plan, events.get(i).path("stageNumber").asInt())));
+    }
+    approximately(expected, actual, id, false);
+  }
+
+  /** 목표는 그대로, firstGap·startVdot·paceRange는 1e-6 안에서 비교한다(schemaNotes.journeyLadderCases). */
+  private static void approximately(
+      JsonNode expected, JsonNode actual, String path, boolean loose) {
+    assertNotNull(actual, path);
+    if (expected.isObject())
+      expected
+          .properties()
+          .forEach(
+              p ->
+                  approximately(
+                      p.getValue(),
+                      actual.get(p.getKey()),
+                      path + "." + p.getKey(),
+                      loose || LOOSE.contains(p.getKey())));
+    else if (expected.isArray()) {
+      assertEquals(expected.size(), actual.size(), path);
+      for (int i = 0; i < expected.size(); i++)
+        approximately(expected.get(i), actual.get(i), path + "[" + i + "]", loose);
+    } else if (expected.isNumber()) {
+      assertTrue(actual.isNumber(), path);
+      if (loose) assertEquals(expected.asDouble(), actual.asDouble(), 1e-6, path);
+      else assertEquals(0, expected.decimalValue().compareTo(actual.decimalValue()), path);
+    } else assertEquals(expected, actual, path);
+  }
+
+  private static final Set<String> LOOSE = Set.of("firstGap", "startVdot", "paceRange");
+
+  private static Path casesPath() {
+    return Path.of(
+        System.getProperty("learnrun.stage.cases.path", "../shared/stage/stage-rule-cases.json"));
   }
 
   private JsonNode creation(JsonNode events) {
@@ -225,11 +398,20 @@ class StageRuleGoldenCaseTest {
     var pace = M.treeToValue(e.path("firstPace"), PaceRange.class);
     return new StageLadderCreate(
         LADDER,
+        null,
+        null,
         goal.axis(),
+        null,
+        null,
         goal.axis() == Axis.RECORD ? goal.distanceMeters() : null,
+        null,
+        null,
+        null,
+        false,
         first == 1
             ? StageLadderCreate.Source.FIRST_ASSESSMENT
             : StageLadderCreate.Source.REASSESSMENT,
+        null,
         new UUID(0, 4),
         null,
         null,
@@ -238,9 +420,11 @@ class StageRuleGoldenCaseTest {
         new UUID(0, 3),
         first,
         goal,
+        null,
+        null,
         pace,
         StageRules.maximum(goal, first),
-        StageRules.VERSION,
+        StageRules.LEGACY_VERSION,
         EPOCH,
         EPOCH);
   }

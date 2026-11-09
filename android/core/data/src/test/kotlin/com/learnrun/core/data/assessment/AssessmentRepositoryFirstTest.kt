@@ -24,6 +24,7 @@ import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.model.stage.ReservationBoundary
 import com.learnrun.core.domain.stage.DefaultLadderReplacementRule
 import com.learnrun.core.domain.stage.DefaultLadderRules
+import com.learnrun.core.domain.stage.LadderCalculator
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.fixtures.assessment.AssessmentFixtures
 import com.learnrun.core.fixtures.assessment.AssessmentRunSpec
@@ -38,6 +39,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -370,12 +372,15 @@ class AssessmentRepositoryFirstTest {
                     .get(account.userId.toString(), stage.belongingWeek)!!
                     .toDomain()
             assertEquals(stage.maintenanceGoal, ladder.firstStageGoal)
-            assertEquals(stage.challengeGoal, rules.nextStageGoal(stage.axis, ladder.firstStageGoal, ladder.targetDistanceMeters))
+            // stage-2.0.0 여정의 도전 목표는 고정 폭 nextStageGoal이 아니라 같은 여정 사다리의 2단계 목표다.
+            assertTrue(ladder.isJourney)
+            assertEquals(stage.challengeGoal, LadderCalculator().stepAt(ladder, 2)!!.maintenanceGoal)
             assertEquals(5, guide.weeklyFrequency)
             assertEquals(0, guide.completedRuns)
         }
 
     @Test
+    @Ignore("[1.6.0-보류] 첫 측정 EASIER 거절(001 T222). 003 T098·T099에서 조금 쉽게를 지울 때 함께 정리")
     fun `첫 측정에서 조금 쉽게를 고르면 한 칸 더 쉬운 목표로 시작한다`() =
         runTest {
             val run = insertRun(AssessmentFixtures.USER_8MIN.spec)

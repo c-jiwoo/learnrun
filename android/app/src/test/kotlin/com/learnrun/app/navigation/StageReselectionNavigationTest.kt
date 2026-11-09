@@ -6,7 +6,6 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import com.learnrun.core.designsystem.theme.LearnRunTheme
@@ -96,27 +95,15 @@ class StageReselectionNavigationTest {
         assertEquals(renewed.id.toString(), reservationArgument())
     }
 
+    // 004 2.0.0: 재측정 교체 예약과 재선택 안내(FR-033)를 없앴다. 취소된 예약이 남아 있어도 홈은 안내를 그리지 않는다.
     @Test
-    fun `취소된 교체 예약이 있으면 재선택 안내를 보이고 다시 고르기는 새 제안 화면으로 간다`() {
+    fun `취소된 교체 예약이 남아 있어도 스테이지 홈에 재선택 안내가 없다`() {
         stages.put(null, listOf(reservation(2, LadderReservationStatus.CANCELLED, selectedAt = clock.now())), emptyList())
         setShell()
 
-        composeRule.onNodeWithTag(NavigationTestTags.STAGE_RESELECT).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("다시 고르기").performClick()
-        composeRule.waitForIdle()
-
-        assertEquals(listOf(id(102)), assessment.reproposed)
-        assertEquals(AssessmentRoutes.RECOMMEND, currentRoute())
-        assertEquals(renewed.id.toString(), reservationArgument())
-    }
-
-    @Test
-    fun `교체 예약이 살아 있으면 재선택 안내가 없다`() {
-        stages.put(null, listOf(reservation(2, LadderReservationStatus.RESERVED, selectedAt = clock.now())), emptyList())
-        setShell()
-
         composeRule.onNodeWithTag(NavigationTestTags.STAGE_HOME).assertIsDisplayed()
-        composeRule.onNodeWithTag(NavigationTestTags.STAGE_RESELECT).assertDoesNotExist()
+        composeRule.onNodeWithText("다시 고르기").assertDoesNotExist()
+        assertEquals(emptyList<Any>(), assessment.reproposed)
     }
 
     @Test

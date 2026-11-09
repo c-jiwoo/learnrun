@@ -42,7 +42,8 @@ class ReportTargetTimeRuleTest {
     ReportConsistencyValidator validator =
         new ReportConsistencyValidator(
             rules("{\"recordChallengeRequiresTargetTime\":" + requiresTime + "}"));
-    RunStart start = RunSamples.start(RunKind.CHALLENGE);
+    // 1.6.0 전 RECORD 기록 도전 규칙을 본다.
+    RunStart start = RunSamples.legacyRecordStart(RunKind.CHALLENGE);
     if (missingTarget)
       start = start.withChallengeGoal(start.challengeGoal().withTargetTimeMs(null));
     TargetDistanceMeasurement base = RunSamples.report().targetDistanceMeasurement();

@@ -37,6 +37,92 @@ import java.util.UUID
 
 /** 013 US6 T037(phone 쪽): 같은 runId 저장, 중복 수신, 저장 뒤 SAVED ACK. 워치 쪽 순차 전송·ACK 뒤 삭제는 wear WearRunTransferSenderTest에 있다. */
 class WatchRecordTransferTest {
+    @Test
+    fun `늘리기 기록은 고정 시간 안 거리를 보내지 않고 저장 후 휴대폰 후처리를 요청한다`() =
+        runTest {
+            val source = record()
+            val goals =
+                source.prep.request.start.goalSnapshot!!.copy(
+                    goal =
+                        com.learnrun.core.domain.model.Goal(
+                            com.learnrun.core.domain.model.Axis.DURATION,
+                            durationMs = 1_800_000,
+                            distanceMeters = 3970.0,
+                        ),
+                )
+            val snapshot =
+                source.prep.snapshot.copy(
+                    journeyId = source.prep.snapshot.ladderId,
+                    journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.EXTEND,
+                    stageRuleVersion = "stage-2.0.0",
+                    preparedGoalSnapshot = goals,
+                )
+            val full =
+                source.copy(
+                    prep =
+                        source.prep.copy(
+                            snapshot = snapshot,
+                            request =
+                                source.prep.request.copy(
+                                    start =
+                                        source.prep.request.start
+                                            .copy(goalSnapshot = goals, startSnapshot = snapshot),
+                                ),
+                        ),
+                )
+            val decoded = WatchMessageCodec.decode(requireNotNull(WatchMessageCodec.encode(full))) as WatchRunRecord
+            assertTrue(importer.import(decoded) is DomainResult.Success)
+            val saved = runs.observe(full.runId).first()!!
+            assertEquals(snapshot.journeyId, saved.start.journeyId)
+            assertEquals(null, saved.report)
+            assertEquals(listOf(full.runId), imported)
+        }
+
+    @Test
+    fun `거리 버티기의 여정과 최장 연속 거리를 왕복해 저장한다`() =
+        runTest {
+            val source = record()
+            val goal =
+                com.learnrun.core.domain.model
+                    .Goal(com.learnrun.core.domain.model.Axis.DISTANCE, distanceMeters = 2000.0)
+            val goals =
+                source.prep.request.start.goalSnapshot!!
+                    .copy(goal = goal)
+            val snapshot =
+                source.prep.snapshot.copy(
+                    axis = goal.axis,
+                    targetDistanceMeters = 2000.0,
+                    preparedGoalSnapshot = goals,
+                    journeyId = source.prep.snapshot.ladderId,
+                    journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.HOLD,
+                    stageRuleVersion = "stage-2.0.0",
+                )
+            val full =
+                source.copy(
+                    prep =
+                        source.prep.copy(
+                            snapshot = snapshot,
+                            request =
+                                source.prep.request.copy(
+                                    start =
+                                        source.prep.request.start
+                                            .copy(startSnapshot = snapshot, goalSnapshot = goals),
+                                ),
+                        ),
+                    tracking = source.tracking.copy(maxContinuousDistanceMeters = 1750.0),
+                )
+            val received = WatchMessageCodec.decode(requireNotNull(WatchMessageCodec.encode(full))) as WatchRunRecord
+            assertEquals(full, received)
+            assertTrue(importer.import(received) is DomainResult.Success)
+            val saved = runs.observe(full.runId).first()!!
+            assertEquals(snapshot.journeyId, saved.start.journeyId)
+            assertEquals(snapshot.journeyKind, saved.start.journeyKind)
+            assertEquals(snapshot.stageRuleVersion, saved.start.stageRuleVersion)
+            assertEquals(1750.0, saved.tracking.maxContinuousDistanceMeters)
+            assertEquals(null, saved.report)
+            assertEquals(listOf(full.runId), imported)
+        }
+
     private val owner = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000637"))
     private val startedAt: Instant = WatchScenarios.STARTED_AT
     private val clock = FixedClock(startedAt.plusSeconds(3_600), ZoneId.of("Asia/Seoul"))

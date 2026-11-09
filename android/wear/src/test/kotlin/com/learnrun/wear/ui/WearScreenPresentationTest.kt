@@ -42,6 +42,33 @@ class WearScreenPresentationTest {
         assertEquals(150, metrics.heartRateBpm)
     }
 
+    @Test
+    fun `늘리기는 시간 축이어도 남은 거리를 함께 보이고 다른 시간 여정은 숨긴다`() {
+        val extend = snapshot.copy(journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.EXTEND)
+        assertTrue(showRemainingDistance(extend, durationAxis = true))
+        assertEquals(extend.remainingMeters, WearRunningMetrics.standalone(extend, durationAxis = true).remainingMeters)
+        assertFalse(showRemainingDistance(extend.copy(remainingMeters = null), durationAxis = true))
+        assertFalse(
+            showRemainingDistance(snapshot.copy(journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.HOLD), durationAxis = true),
+        )
+        assertTrue(showRemainingDistance(snapshot, durationAxis = false))
+    }
+
+    @Test
+    fun `거리 버티기 링은 휴식 전 총 거리가 아닌 현재 구간 진행률이다`() {
+        val hold =
+            snapshot.copy(
+                journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.HOLD,
+                distanceMeters = 1250.0,
+                currentContinuousDistanceMeters = 250.0,
+                remainingMeters = 750.0,
+                targetDistanceMeters = 1000.0,
+            )
+        assertEquals(0.25f, runProgress(hold, durationAxis = false))
+        assertEquals(0.25f, WearRunningMetrics.standalone(hold, durationAxis = false).progress)
+        assertEquals(0f, runProgress(hold.copy(currentContinuousDistanceMeters = 0.0, remainingMeters = 1000.0), durationAxis = false))
+    }
+
     private val snapshot =
         WearRunSnapshot(
             state = RunSessionState.RUNNING,

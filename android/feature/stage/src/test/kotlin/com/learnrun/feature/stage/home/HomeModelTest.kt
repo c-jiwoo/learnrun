@@ -13,6 +13,7 @@ import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.Duration
@@ -55,9 +56,46 @@ class HomeModelTest {
 
     @Test
     fun `최고 단계면 위로 고를 도전이 없다`() {
-        val plan = plan().copy(challenge = ChallengeAvailability.MaxStageReached, challengeTargets = emptyMap())
+        val plan = plan().copy(challenge = ChallengeAvailability.AwaitingNextGoal(longBreak = false), challengeTargets = emptyMap())
 
         assertFalse(plan.canChallenge(6))
+    }
+
+    @Test
+    fun `다음 단계와의 차이는 고정 폭이 아니라 실제 다음 단계 목표와의 차이다`() {
+        // 지금 20분, 바로 위 22분이면 고정 폭과 상관없이 2분 늘어난다.
+        assertEquals(StageStep(minutes(2), shrinks = false), plan().nextStageStep())
+    }
+
+    @Test
+    fun `줄이기 여정은 목표 기록이 줄어든 시간을 차이로 낸다`() {
+        val from = Goal(axis = Axis.DISTANCE, distanceMeters = 5_000.0, targetTimeMs = 1_800_000)
+        val to = Goal(axis = Axis.DISTANCE, distanceMeters = 5_000.0, targetTimeMs = 1_783_000)
+
+        assertEquals(StageStep(Goal(axis = Axis.DURATION, durationMs = 17_000), shrinks = true), stepBetween(from, to))
+    }
+
+    @Test
+    fun `늘리기 여정은 같은 시간 안에 늘어난 거리를 차이로 낸다`() {
+        val from = Goal(axis = Axis.DURATION, durationMs = 1_800_000, distanceMeters = 3_970.0)
+        val to = Goal(axis = Axis.DURATION, durationMs = 1_800_000, distanceMeters = 4_030.0)
+
+        assertEquals(StageStep(Goal(axis = Axis.DISTANCE, distanceMeters = 60.0), shrinks = false), stepBetween(from, to))
+    }
+
+    @Test
+    fun `여정 마지막 단계면 다음 단계와의 차이가 없다`() {
+        val plan = plan().copy(challenge = ChallengeAvailability.AwaitingNextGoal(longBreak = false), challengeTargets = emptyMap())
+
+        assertNull(plan.nextStageStep())
+    }
+
+    @Test
+    fun `계획에 없는 위 단계는 고정 폭으로 셈하지 않고 가장 높은 실제 단계 목표를 쓴다`() {
+        val plan = plan().copy(challengeTargets = plan().challengeTargets.filterKeys { it <= 10 })
+
+        assertEquals(plan.goalFor(10), plan.goalFor(15))
+        assertEquals(minutes(30), plan.goalFor(30))
     }
 
     private fun plan(): TodayRunPlan {

@@ -8,6 +8,7 @@ import androidx.compose.ui.text.withStyle
 import com.learnrun.core.designsystem.theme.WhiteGlassStyle
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.stage.model.RunSlotKind
 import java.text.NumberFormat
 import java.util.Locale
@@ -32,29 +33,65 @@ internal fun runKindText(kind: RunSlotKind): String =
         },
     )
 
+/**
+ * 단계·여정 목표 글. 여정 종류별로 "30분 동안 3.97km"(늘리기), "10km 75분 59초"(줄이기), "쉬지 않고 9분"(버티기)로 쓴다(FR-004).
+ * 늘리기·줄이기는 목표 모양(고정 시간 + 거리, 고정 거리 + 기록)으로 알 수 있고, 버티기는 모양이 stage-1.x 시간·거리 목표와 같아
+ * [kind]로 구분한다. 여정이 없는 stage-1.x 사다리는 [kind] 없이 예전 글을 쓴다.
+ */
 @Composable
-internal fun stageGoalText(goal: Goal): String =
-    when (goal.axis) {
-        Axis.DURATION -> {
-            durationText(requireNotNull(goal.durationMs))
+internal fun stageGoalText(
+    goal: Goal,
+    kind: JourneyKind? = null,
+): String {
+    val duration = goal.durationMs
+    val distance = goal.distanceMeters
+    val record = goal.targetTimeMs
+    return when {
+        kind == JourneyKind.HOLD -> {
+            stringResource(R.string.stage_goal_hold, fixedGoalText(goal))
         }
 
-        Axis.DISTANCE -> {
-            distanceText(requireNotNull(goal.distanceMeters))
+        goal.axis == Axis.DURATION && duration != null && distance != null -> {
+            stringResource(R.string.stage_goal_extend, durationText(duration), distanceText(distance))
         }
 
-        Axis.RECORD -> {
-            stringResource(
-                R.string.stage_goal_record,
-                distanceText(requireNotNull(goal.distanceMeters)),
-                durationText(requireNotNull(goal.targetTimeMs)),
-            )
+        goal.axis == Axis.DISTANCE && distance != null && record != null -> {
+            stringResource(R.string.stage_goal_reduce, distanceText(distance), durationText(record))
         }
 
-        Axis.WEIGHT -> {
+        goal.axis == Axis.DURATION -> {
+            durationText(requireNotNull(duration))
+        }
+
+        goal.axis == Axis.DISTANCE -> {
+            distanceText(requireNotNull(distance))
+        }
+
+        goal.axis == Axis.RECORD -> {
+            stringResource(R.string.stage_goal_record, distanceText(requireNotNull(distance)), durationText(requireNotNull(record)))
+        }
+
+        else -> {
             error("체중 목표는 스테이지 목표가 아니다")
         }
     }
+}
+
+/** 여정 종류 이름(늘리기·줄이기·버티기). */
+@Composable
+internal fun journeyKindText(kind: JourneyKind): String =
+    stringResource(
+        when (kind) {
+            JourneyKind.EXTEND -> R.string.stage_journey_kind_extend
+            JourneyKind.REDUCE -> R.string.stage_journey_kind_reduce
+            JourneyKind.HOLD -> R.string.stage_journey_kind_hold
+        },
+    )
+
+/** 여정 고정값 글("30분", "10km"). 고정값은 시간이나 거리 하나만 담는다. */
+@Composable
+internal fun fixedGoalText(fixed: Goal): String =
+    fixed.durationMs?.let { durationText(it) } ?: distanceText(requireNotNull(fixed.distanceMeters))
 
 @Composable
 internal fun stageGoalAnnotatedText(goal: Goal): AnnotatedString {
@@ -71,10 +108,10 @@ internal fun stageGoalAnnotatedText(goal: Goal): AnnotatedString {
 }
 
 @Composable
-private fun distanceText(meters: Double): String = stringResource(R.string.stage_goal_kilometers, number(meters / 1_000))
+internal fun distanceText(meters: Double): String = stringResource(R.string.stage_goal_kilometers, number(meters / 1_000))
 
 @Composable
-private fun durationText(milliseconds: Long): String {
+internal fun durationText(milliseconds: Long): String {
     val seconds = milliseconds / 1_000
     val minutes = seconds / 60
     val remainder = seconds % 60

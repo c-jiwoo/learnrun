@@ -18,7 +18,6 @@ import com.learnrun.core.domain.model.run.RunStartSnapshot
 import com.learnrun.core.domain.model.stage.AssessmentConfiguration
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.model.stage.StageState
-import com.learnrun.core.domain.stage.ProfileStageTarget
 
 /**
  * 측정 시작 때 구성·종료 목표·안전 상한·음성 일정을 확정한다(FR-001·002, research R2·R3).
@@ -27,13 +26,13 @@ import com.learnrun.core.domain.stage.ProfileStageTarget
 object AssessmentPlanFactory {
     /**
      * [stage]가 없으면 첫 측정, 있으면 재측정이다. 축·경험이 없으면 Validation(REQUIRED)이다.
-     * 프로필 축은 [ProfileStageTarget]으로 읽는다. 체중 줄이기는 목표 없는 이어 달리는 시간 측정이다.
+     * 종료 목표는 프로필 축·목표에서 바로 만든다. 체중 줄이기는 목표 없는 이어 달리는 시간 측정이다.
      */
     fun create(
         profile: UserProfile,
         stage: StageState?,
     ): DomainResult<AssessmentPlan> {
-        val target = ProfileStageTarget.of(profile) ?: return validationFailure(ValidationCodes.REQUIRED, "axis")
+        val target = measurementTarget(profile) ?: return validationFailure(ValidationCodes.REQUIRED, "axis")
         val axis = target.axis
         val experience = profile.experience ?: return validationFailure(ValidationCodes.REQUIRED, "experience")
         if (axis == Axis.RECORD && target.targetDistanceMeters == null) {
@@ -87,10 +86,24 @@ object AssessmentPlanFactory {
 
     /**
      * 프로필의 지금 축·목표를 측정·추천에 쓰는 목표로 바꾼다(research R3 표). 축이 없으면 null.
-     * 체중 줄이기는 [ProfileStageTarget]대로 목표 없는 이어 달리는 시간이라 null이다.
+     * 체중 줄이기는 목표 없는 이어 달리는 시간이라 null이다.
      */
-    fun goalOf(profile: UserProfile): Goal? =
-        ProfileStageTarget.of(profile)?.let { snapshotGoal(it.axis, it.goal, it.targetDistanceMeters) }
+    fun goalOf(profile: UserProfile): Goal? = measurementTarget(profile)?.let { snapshotGoal(it.axis, it.goal, it.targetDistanceMeters) }
+
+    private data class MeasurementTarget(
+        val axis: Axis,
+        val goal: Goal?,
+        val targetDistanceMeters: Double?,
+    )
+
+    // 측정 종료 목표는 프로필에 적은 값만 쓴다(FR-002, research R3). 스테이지 고정값([com.learnrun.core.domain.stage.ProfileStageTarget])은
+    // 002 T170 뒤 빈 값을 30분·5km로 채우고 기록 줄이기를 거리 고정으로 바꾸므로, 그대로 쓰면 목표 없는 측정이 30분에 끝난다.
+    private fun measurementTarget(profile: UserProfile): MeasurementTarget? =
+        when (val axis = profile.axis) {
+            null -> null
+            Axis.WEIGHT -> MeasurementTarget(Axis.DURATION, goal = null, targetDistanceMeters = null)
+            else -> MeasurementTarget(axis, profile.goal, profile.targetDistanceMeters)
+        }
 
     private fun plan(
         type: MeasurementType,

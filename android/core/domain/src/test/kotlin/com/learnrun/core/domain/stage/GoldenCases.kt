@@ -99,11 +99,37 @@ internal object GoldenCases {
                         "$id: 선택 이벤트와 expected.selections 개수가 다르다"
                     }
                 }
-                GoldenCase(id, entry.string("description"), fr, events, expected, entry["replacementInput"]?.jsonObject)
+                GoldenCase(id, entry.string("description"), fr, events, expected)
             }
         require(cases.isNotEmpty()) { "golden case가 비어 있다" }
         require(cases.map { it.id }.distinct().size == cases.size) { "golden case id가 중복됐다" }
         return GoldenCaseFile(schemaVersion, ruleVersion, cases)
+    }
+
+    /**
+     * `cases` 밖에 둔 stage-2.0.0 케이스 묶음(vdotCases·worldRecordCases 등)을 읽는다.
+     * 서버의 stage-1.0.0 로더는 `cases`만 읽으므로 이 묶음과 섞이지 않는다. 이벤트 해석은 각 테스트가 맡는다.
+     */
+    fun loadSection(
+        key: String,
+        file: File = locateFile(),
+    ): List<GoldenSectionCase> {
+        val root = Json.parseToJsonElement(file.readText(Charsets.UTF_8)).jsonObject
+        val cases =
+            root.required(key).jsonArray.map { element ->
+                val entry = element.jsonObject
+                val id = entry.string("id")
+                val fr = entry.required("fr").jsonArray.map { it.jsonPrimitive.content }
+                require(fr.isNotEmpty() && fr.all { it.matches(Regex("FR-\\d{3}")) }) { "$id: 근거 FR이 필요하다" }
+                val events = entry.required("inputEvents").jsonArray.map { it.jsonObject }
+                require(events.isNotEmpty()) { "$id: 입력 이벤트가 비어 있다" }
+                val expected = entry.required("expected").jsonObject
+                require(expected.isNotEmpty()) { "$id: 기대 결과가 비어 있다" }
+                GoldenSectionCase(id, entry.string("description"), fr, events, expected)
+            }
+        require(cases.isNotEmpty()) { "$key golden case가 비어 있다" }
+        require(cases.map { it.id }.distinct().size == cases.size) { "$key golden case id가 중복됐다" }
+        return cases
     }
 
     /** 명시한 필드만 비교한다. 배열은 길이·순서를 지키고 숫자는 3000과 3000.0을 같은 값으로 본다. */
@@ -225,6 +251,15 @@ internal object GoldenCases {
     private fun JsonElement.nullablePrimitive(): JsonPrimitive? = if (this == JsonNull) null else jsonPrimitive
 }
 
+/** `cases` 밖 묶음의 케이스 하나. inputEvents의 type별 해석은 읽는 테스트가 맡는다. */
+internal data class GoldenSectionCase(
+    val id: String,
+    val description: String,
+    val fr: List<String>,
+    val inputEvents: List<JsonObject>,
+    val expected: JsonObject,
+)
+
 internal data class GoldenCaseFile(
     val schemaVersion: String,
     val ruleVersion: String,
@@ -278,8 +313,6 @@ internal data class GoldenCase(
     val fr: List<String>,
     val inputEvents: List<GoldenInputEvent>,
     val expected: JsonObject,
-    // T066 교체 규칙 입력. 기존 createLadder·stepAt 이벤트와 서버 로더의 해석은 유지한다.
-    val replacementInput: JsonObject? = null,
 ) {
     /** steps는 inputEvents의 stepAt 순서대로 계산한 결과다. 범위 밖 조회의 null도 그대로 넘긴다. */
     fun assertResult(

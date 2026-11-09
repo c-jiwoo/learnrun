@@ -33,7 +33,7 @@ internal data class WearRunningMetrics(
             snapshot.heartRateBpm,
             snapshot.cadenceSpm,
             snapshot.remainingMs.takeIf { durationAxis },
-            snapshot.remainingMeters.takeUnless { durationAxis },
+            snapshot.remainingMeters.takeIf { showRemainingDistance(snapshot, durationAxis) },
             snapshot.goalCompleted,
             runProgress(snapshot, durationAxis),
             snapshot.signalLost,

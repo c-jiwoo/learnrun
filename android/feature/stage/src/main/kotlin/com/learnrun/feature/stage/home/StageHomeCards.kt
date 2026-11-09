@@ -44,7 +44,6 @@ import com.learnrun.core.designsystem.component.LearnRunTextKeyRow
 import com.learnrun.core.designsystem.component.diorama.WeekFlags
 import com.learnrun.core.designsystem.component.diorama.ZoneEmblem
 import com.learnrun.core.designsystem.theme.LearnRunTheme
-import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.feature.stage.R
 import com.learnrun.feature.stage.stageGoalText
@@ -60,8 +59,8 @@ internal enum class HomeCardKind {
     /** 이번 주 목표 횟수를 채웠다. */
     WEEK_DONE,
 
-    /** 사다리 맨 위 단계에 올랐다. */
-    TOP,
+    /** 여정 마지막 단계를 깨 다음 목표를 기다린다(FR-039). */
+    NEXT_GOAL,
 
     /** 지형이 바뀐 첫 단계에 들어왔다. */
     NEW_ZONE,
@@ -78,10 +77,18 @@ internal fun homeCardKind(plan: TodayRunPlan): HomeCardKind? {
     val frequency = requireNotNull(plan.weeklyFrequency)
     return when {
         current == 1 && completed == 0 && plan.lowerStageTargets.isEmpty() -> HomeCardKind.FIRST
+
+        // 다음 목표를 정해야 새 여정이 열리므로 이번 주 목표 달성보다 먼저 안내한다.
+        plan.maxReached() -> HomeCardKind.NEXT_GOAL
+
         completed >= frequency -> HomeCardKind.WEEK_DONE
-        plan.maxReached() -> HomeCardKind.TOP
-        current > 1 && current == zoneFirstStage(zoneOf(current)) -> HomeCardKind.NEW_ZONE
-        zoneOf(current) == SUMMIT_ZONE && current < zoneLastStage(SUMMIT_ZONE) -> HomeCardKind.SUMMIT
+
+        current > 1 && current == zoneFirstStage(zoneOf(current)) && plan.nextStageStep() != null -> HomeCardKind.NEW_ZONE
+
+        zoneOf(
+            current,
+        ) == SUMMIT_ZONE && current < zoneLastStage(SUMMIT_ZONE) && zoneLastStage(SUMMIT_ZONE) <= plan.stageCount() -> HomeCardKind.SUMMIT
+
         else -> null
     }
 }
@@ -94,6 +101,7 @@ internal fun HomeStatusCard(
     progress: HomeProgress,
     onMinimize: () -> Unit,
     onPickStage: (Int) -> Unit,
+    onSetNextGoal: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val spacing = LearnRunTheme.spacing
@@ -104,7 +112,7 @@ internal fun HomeStatusCard(
     val zoneName = zones.forStage(current).name
     val completed = requireNotNull(plan.completedRuns)
     val frequency = requireNotNull(plan.weeklyFrequency)
-    val goal = stageGoalText(requireNotNull(plan.maintenance).goal)
+    val goal = plan.goalText(requireNotNull(plan.maintenance).goal)
     val (cap, tone) =
         when (kind) {
             HomeCardKind.FIRST -> {
@@ -116,14 +124,19 @@ internal fun HomeStatusCard(
                     LearnRunStatusPillTone.ORANGE
             }
 
-            HomeCardKind.TOP -> {
+            HomeCardKind.NEXT_GOAL -> {
                 stringResource(R.string.stage_home_card_top_cap, zoneName, current, goal) to LearnRunStatusPillTone.VIOLET
             }
 
             HomeCardKind.NEW_ZONE -> {
                 val first = zoneFirstStage(zone)
-                val last = zoneLastStage(zone)
-                stringResource(R.string.stage_home_card_zone_cap, first, last, goalRangeText(plan.goalFor(first), plan.goalFor(last))) to
+                val last = min(zoneLastStage(zone), plan.stageCount())
+                stringResource(
+                    R.string.stage_home_card_zone_cap,
+                    first,
+                    last,
+                    plan.goalRangeText(plan.goalFor(first), plan.goalFor(last)),
+                ) to
                     LearnRunStatusPillTone.GREEN
             }
 
@@ -136,7 +149,7 @@ internal fun HomeStatusCard(
         when (kind) {
             HomeCardKind.FIRST -> stringResource(R.string.stage_home_card_first_title)
             HomeCardKind.WEEK_DONE -> stringResource(R.string.stage_home_card_week_done_title)
-            HomeCardKind.TOP -> stringResource(R.string.stage_home_card_top_title)
+            HomeCardKind.NEXT_GOAL -> stringResource(R.string.stage_home_card_top_title)
             HomeCardKind.NEW_ZONE -> stringResource(R.string.stage_home_card_zone_title, zoneName)
             HomeCardKind.SUMMIT -> stringResource(R.string.stage_home_card_summit_title, zoneName, zoneLastStage(zone) - current)
         }
@@ -150,26 +163,29 @@ internal fun HomeStatusCard(
                 stringResource(R.string.stage_home_card_week_done_body, progress.streakWeeks + 1)
             }
 
-            HomeCardKind.TOP -> {
-                stringResource(R.string.stage_home_card_top_body)
+            HomeCardKind.NEXT_GOAL -> {
+                stringResource(
+                    if (plan.nextGoalOnChallengeTurn()) R.string.stage_next_goal_challenge_turn else R.string.stage_home_card_top_body,
+                )
             }
 
             HomeCardKind.NEW_ZONE -> {
                 val nextZone = zones.all[min(zone + 1, zones.all.lastIndex)].name
-                val axis = requireNotNull(plan.axis)
+                // homeCardKind가 다음 단계가 있을 때만 NEW_ZONE을 고른다.
+                val step = requireNotNull(plan.nextStageStep())
                 stringResource(
                     R.string.stage_home_card_zone_body,
                     zoneName,
                     STAGES_PER_ZONE,
                     nextZone + if (hasFinalConsonant(nextZone)) "이에요" else "예요",
-                    stageGoalText(stepOf(axis)),
-                    stringResource(if (axis == Axis.RECORD) R.string.stage_home_card_zone_shrink else R.string.stage_home_card_zone_grow),
+                    stageGoalText(step.amount),
+                    stringResource(if (step.shrinks) R.string.stage_home_card_zone_shrink else R.string.stage_home_card_zone_grow),
                 )
             }
 
             HomeCardKind.SUMMIT -> {
                 val top = zoneLastStage(zone)
-                val topGoal = stageGoalText(plan.goalFor(top))
+                val topGoal = plan.goalText(plan.goalFor(top))
                 stringResource(R.string.stage_home_card_summit_body, top, topGoal + if (hasFinalConsonant(topGoal)) "이" else "가")
             }
         }
@@ -231,20 +247,21 @@ internal fun HomeStatusCard(
                 ZoneSteps(zone, Modifier.padding(top = spacing.sm))
             }
 
-            HomeCardKind.TOP -> {
+            HomeCardKind.NEXT_GOAL -> {
                 LearnRunTextKeyRow(
                     labels =
                         listOf(
+                            stringResource(R.string.stage_set_next_goal),
                             stringResource(R.string.stage_home_card_top_keep),
-                            stringResource(R.string.stage_home_card_top_lower),
                         ),
                     primaryIndex = 0,
                     onClick = { index ->
                         when (index) {
-                            0 -> onPickStage(current)
-                            else -> onPickStage(current - 1)
+                            0 -> onSetNextGoal()
+                            else -> onPickStage(current)
                         }
                     },
+                    keyModifier = { index -> Modifier.testTag(if (index == 0) "stage_home_next_goal" else "stage_home_keep_current") },
                     modifier = Modifier.padding(top = spacing.md),
                 )
             }

@@ -60,6 +60,7 @@
 | `LearnRunStepProgress` | 첫 실행 진행 막대와 단계 수 알약 | 있음 |
 | `LearnRunChoiceCard` / `LearnRunChoiceRow` / `LearnRunRadioMark` / `LearnRunCheckBox` / `LearnRunChoiceChip` | 하나만 고르는 선택 카드·줄, 라디오·체크 표시, 작은 선택 칩 | 있음 |
 | `LearnRunTextField` | 한 줄 입력 칸: 쉴 때 오목, 초점이면 테두리·lip·바깥 링 | 있음 |
+| `JourneyGoalPicker` | 30단계로 못 닿을 때 이번 여정의 중간 목표 하나 고르기(004 다음 목표 정하기, 003 측정 결과). 제목·설명과 `LearnRunChoiceRow` 후보 줄 | 있음 |
 | `LearnRunSquareKey` | 아이콘만 있는 네모 키캡(주간 빈도 −/+) | 있음 |
 | `LearnRunIconTile` | 그라데이션 아이콘 타일(권한·배터리 안내) | 있음 |
 | `FirstRunScaffold` / `FirstRunHeading` / `FirstRunSceneArt` / `MiniIslandTile` | 첫 실행 화면 틀(하늘·디오라마·진행 막대·CTA), Jua 제목, 화면별 도시 섬 소품, 지형 미니 섬 타일 | 있음 |

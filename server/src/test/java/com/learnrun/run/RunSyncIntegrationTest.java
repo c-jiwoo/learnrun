@@ -11,6 +11,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.learnrun.shared.event.RunAreaApplied;
 import com.learnrun.shared.event.RunSection;
+import com.learnrun.shared.model.Axis;
+import com.learnrun.stage.JourneyKind;
+import com.learnrun.stage.RunKind;
 import com.learnrun.support.EmbeddedPostgresIntegrationTest;
 import com.learnrun.support.TestAccount;
 import java.sql.Timestamp;
@@ -557,6 +560,141 @@ class RunSyncIntegrationTest extends EmbeddedPostgresIntegrationTest {
     assertEquals("CONFLICT", reset.get("status").asText());
     assertEquals(
         "REPORT_FINALIZED", reset.get("error").get("error").get("details").get("reason").asText());
+  }
+
+  @Test
+  @DisplayName("고정 시간 안 거리는 report와 함께 하위 표에 한 행으로 남고 확정 뒤 바꾸면 409다")
+  void storesFixedTimeDistanceRowAndKeepsItFinal() throws Exception {
+    TestAccount account = createAccount();
+    UUID runId = UUID.randomUUID();
+    RunStart start =
+        RunSamples.journeyStart(
+            RunKind.MAINTENANCE,
+            JourneyKind.EXTEND,
+            Axis.DURATION,
+            UUID.randomUUID(),
+            UUID.randomUUID());
+    Report report =
+        RunSamples.report()
+            .withTargetDistanceMeasurement(null)
+            .withFixedTimeDistanceMeasurement(RunSamples.fixedTimeDistance());
+    List<JsonNode> applied =
+        sync(
+            account,
+            item(objectMapper, runId, "start", start),
+            item(objectMapper, runId, "report", report));
+    assertTrue(applied.stream().allMatch(it -> it.get("status").asText().equals("APPLIED")));
+
+    Map<String, Object> row =
+        jdbc.queryForMap(
+            "SELECT fixed_duration_ms, distance_meters, rule_version"
+                + " FROM run_fixed_time_distance_measurements WHERE run_id = ?",
+            runId);
+    assertEquals(RunSamples.FIXED_DURATION_MS, row.get("fixed_duration_ms"));
+    assertEquals(5050.0, row.get("distance_meters"));
+    assertEquals("009-1", row.get("rule_version"));
+    assertEquals(
+        0,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM run_target_distance_measurements WHERE run_id = ?",
+            Integer.class,
+            runId));
+
+    JsonNode changed =
+        single(
+            sync(
+                account,
+                item(
+                    objectMapper,
+                    runId,
+                    "report",
+                    report.withFixedTimeDistanceMeasurement(
+                        RunSamples.fixedTimeDistance().withDistanceMeters(4000.0)),
+                    1)));
+    assertEquals("CONFLICT", changed.get("status").asText());
+    assertEquals(
+        "REPORT_FINALIZED",
+        changed.get("error").get("error").get("details").get("reason").asText());
+    assertEquals(
+        5050.0,
+        jdbc.queryForObject(
+            "SELECT distance_meters FROM run_fixed_time_distance_measurements WHERE run_id = ?",
+            Double.class,
+            runId));
+  }
+
+  @Test
+  @DisplayName("새 run start의 축 RECORD는 422이고 저장된 이전 RECORD run은 그대로 받는다")
+  void newRecordStartIsRejectedButStoredRecordRunIsKept() throws Exception {
+    TestAccount account = createAccount();
+    RunStart record = RunSamples.legacyRecordStart(RunKind.CHALLENGE);
+
+    JsonNode rejected =
+        single(sync(account, item(objectMapper, UUID.randomUUID(), "start", record)));
+    assertEquals("REJECTED", rejected.get("status").asText());
+    assertEquals("INVALID_TRANSITION", rejected.get("error").get("error").get("code").asText());
+    assertEquals(
+        "LEGACY_VALUE", rejected.get("error").get("error").get("details").get("reason").asText());
+    assertEquals(0, count(account));
+
+    // 1.6.0 전에 저장된 RECORD run: 같은 시작 조건 재전송과 나머지 영역은 그대로 받는다.
+    UUID legacy = UUID.randomUUID();
+    sync(account, item(objectMapper, legacy, "start", RunSamples.start(RunKind.CHALLENGE)));
+    RunSamples.storeLegacyStart(jdbc, objectMapper, legacy, record);
+
+    JsonNode again = single(sync(account, item(objectMapper, legacy, "start", record)));
+    assertEquals("APPLIED", again.get("status").asText());
+    assertEquals(1, again.get("revision").asLong());
+    List<JsonNode> rest =
+        sync(
+            account,
+            item(objectMapper, legacy, "tracking", RunSamples.tracking()),
+            // 기록 도전 실측(1,790,000ms)이 목표 기록(1,750,000ms)보다 길어 통과가 아니다.
+            item(objectMapper, legacy, "report", RunSamples.report().withPassed(false)));
+    assertEquals(
+        List.of("APPLIED", "APPLIED"),
+        rest.stream().map(it -> it.get("status").asText()).toList(),
+        rest.toString());
+  }
+
+  @Test
+  @DisplayName("여정 사다리의 새 run은 그 여정의 journeyId·journeyKind를 써야 하고 어긋나면 422다")
+  void stageRunMustUseLadderJourney() throws Exception {
+    TestAccount account = createAccount();
+    UUID journeyId = UUID.randomUUID();
+    UUID ladderId = UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO journeys (id, user_id, kind, axis, fixed_goal, final_goal, ladder_id, stage_count,
+            start_basis, start_basis_id, started_at, ended_at, end_reason, revision, updated_at)
+        VALUES (?, ?, 'REDUCE', 'DISTANCE', CAST(? AS jsonb), CAST(? AS jsonb), ?, 10, 'MEASUREMENT',
+            NULL, now(), NULL, NULL, 0, now())
+        """,
+        journeyId,
+        account.userId(),
+        "{\"axis\":\"DISTANCE\",\"distanceMeters\":5000}",
+        "{\"axis\":\"DISTANCE\",\"distanceMeters\":5000,\"targetTimeMs\":1500000}",
+        ladderId);
+    RunStart reduce =
+        RunSamples.journeyStart(
+            RunKind.MAINTENANCE, JourneyKind.REDUCE, Axis.DISTANCE, journeyId, ladderId);
+
+    JsonNode applied =
+        single(sync(account, item(objectMapper, UUID.randomUUID(), "start", reduce)));
+    assertEquals("APPLIED", applied.get("status").asText(), applied.toString());
+
+    for (RunStart wrong :
+        List.of(
+            reduce.withJourneyId(null).withJourneyKind(null),
+            reduce.withJourneyKind(JourneyKind.HOLD))) {
+      JsonNode rejected =
+          single(sync(account, item(objectMapper, UUID.randomUUID(), "start", wrong)));
+      assertEquals("REJECTED", rejected.get("status").asText());
+      assertEquals(
+          "JOURNEY_MISMATCH",
+          rejected.get("error").get("error").get("details").get("reason").asText());
+    }
+    assertEquals(1, count(account));
   }
 
   private List<JsonNode> sync(TestAccount account, ObjectNode... items) throws Exception {

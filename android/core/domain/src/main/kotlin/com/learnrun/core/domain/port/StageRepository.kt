@@ -1,9 +1,11 @@
 package com.learnrun.core.domain.port
 
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.run.RunStartSnapshot
+import com.learnrun.core.domain.model.stage.ContinuousSegment
 import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.MeasurementResult
@@ -20,12 +22,15 @@ interface StageRepository {
     suspend fun saveAssessment(result: MeasurementResult): DomainResult<Unit>
 
     /**
-     * 1.1.0. 첫 측정 선택이면 예약 APPLIED·첫 StageState·outbox를 한 트랜잭션에 저장하고 상태를 돌려준다.
-     * 재측정 선택은 RESERVED(KEEP은 KEPT)로만 바꾸고 null을 돌려준다.
+     * 1.6.0. 첫 측정의 "시작"이면 예약 APPLIED·여정·첫 StageState·첫 주 guide·outbox를 한 트랜잭션에 저장하고 상태를 돌려준다.
+     * choice는 DEFAULT만 받는다. EASIER·KEEP과 재측정 예약(NEXT_STAGE_RUN)은 Validation이다.
+     * [journeyGoal]·[longestContinuous]는 004 createInitialLadder로 그대로 넘기고 범위 검사는 004가 한다.
      */
     suspend fun selectLadder(
         reservationId: Id,
         choice: LadderChoice,
+        journeyGoal: Goal? = null,
+        longestContinuous: ContinuousSegment? = null,
     ): DomainResult<StageState?>
 
     /** 예약 적용·이력 생성·snapshot 저장을 한 로컬 트랜잭션으로 처리한다. */

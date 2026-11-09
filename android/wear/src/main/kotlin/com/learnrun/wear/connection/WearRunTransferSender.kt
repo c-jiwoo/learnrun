@@ -43,6 +43,7 @@ class WearRunTransferSender(
             val now = clock.now()
             for (run in pending()) {
                 if (!force && run.nextTransferAt?.isAfter(now) == true) return@withLock sent
+                // 공용 Tracking DTO가 maxContinuousDistanceMeters까지 전달한다. 결과 판정 자료를 여기서 다시 계산하지 않는다.
                 val record = run.toRecord() ?: continue
                 val ok =
                     try {

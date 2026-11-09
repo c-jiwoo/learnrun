@@ -121,6 +121,29 @@ class AssessmentPlanFactoryTest {
         assertNull(AssessmentPlanFactory.goalOf(profile(axis = Axis.WEIGHT, goal = weightGoal)))
     }
 
+    // T087: 측정 종료 목표는 프로필 값만 쓴다. 스테이지 고정값의 기본값(30분·5km)은 측정에 들어오지 않는다(FR-002, research R3).
+    // 002 T170 전에는 ProfileStageTarget도 프로필 값을 그대로 넘겨서, 측정이 ProfileStageTarget을 다시 써도 이 테스트는 통과한다.
+    // T170이 빈 목표를 30분·5km로 채우고 기록 줄이기를 거리 고정으로 바꾸면 그때부터 이 테스트가 그런 회귀를 잡는다.
+    @Test
+    fun `측정 종료 목표는 스테이지 기본 고정값을 쓰지 않고 프로필 목표만 쓴다`() {
+        listOf(Axis.DURATION, Axis.DISTANCE).forEach { axis ->
+            val plan = plan(profile(axis = axis, goal = null))
+
+            assertEquals(axis, plan.axis)
+            assertNull(plan.goal)
+            assertNull(plan.endTarget)
+            assertEquals(90L * 60_000, plan.safetyLimitMs)
+            assertNull(AssessmentPlanFactory.goalOf(profile(axis = axis, goal = null)))
+        }
+
+        val record = plan(profile(axis = Axis.RECORD, goal = null, targetDistanceMeters = 10_000.0))
+
+        assertEquals(Axis.RECORD, record.axis)
+        assertEquals(Goal(Axis.RECORD, distanceMeters = 10_000.0), record.goal)
+        assertEquals(EndTarget.Distance(10_000.0), record.endTarget)
+        assertEquals(10_000.0, record.targetDistanceMeters)
+    }
+
     @Test
     fun `걷기 달리기 섞기는 달리기 1분부터 걷기 1분과 번갈아 안전 상한까지 이어진다`() {
         val plan = plan(profile(experience = Experience.NEW))

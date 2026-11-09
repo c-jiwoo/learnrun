@@ -28,9 +28,9 @@ import org.springframework.test.web.servlet.MvcResult;
 /**
  * T035: 첫 측정 결과·예약 구조 검증(research R14, quickstart 4-1~4-3).
  *
- * <p>체감 강도 조합과 KEEP 검사는 001 {@code FoundationTransitions}가 먼저 막아 001 코드({@code
- * MEASUREMENT_VALIDITY}, {@code KEEP_NOT_ALLOWED})로 확인한다. stage가 있는데 첫 측정이 오는 경우는 003 hook이 {@code
- * FIRST_AFTER_STAGE}로 막는다.
+ * <p>체감 강도 조합과 1.6.0에서 없앤 예약 값(KEEP 등)은 001 {@code FoundationTransitions}가 먼저 막아 001 코드({@code
+ * MEASUREMENT_VALIDITY}, {@code RESERVATION_TRANSITION_INVALID})로 확인한다. stage가 있는데 첫 측정이 오는 경우는 003
+ * hook이 {@code FIRST_AFTER_STAGE}로 막는다.
  */
 class FirstAssessmentValidationTest extends EmbeddedPostgresIntegrationTest {
   private static final String SYNC = "/api/v1/me/foundation:sync";
@@ -85,14 +85,31 @@ class FirstAssessmentValidationTest extends EmbeddedPostgresIntegrationTest {
     assertEquals(200, result.getResponse().getStatus(), body(result));
   }
 
+  // T095: 첫 측정은 "시작" 하나라 choice=KEEP과 status=KEPT를 새로 쓰지 않는다(contracts/README.md).
   @Test
-  @DisplayName("첫 측정 예약에 지금 스테이지 유지를 고르면 422 KEEP_NOT_ALLOWED다")
+  @DisplayName("첫 측정 예약에 지금 스테이지 유지(choice=KEEP)를 고르면 422 RESERVATION_TRANSITION_INVALID다")
   void rejectsKeepOnFirst() {
     TestAccount account = createAccount();
     MeasurementResult m = measurement(insertRun(account.userId()));
-    LadderReservation keep =
+    LadderReservation keep = awaiting(m.id()).withChoice(LadderChoice.KEEP);
+
+    MvcResult result =
+        post(
+            account,
+            SYNC,
+            mutation(0).withMeasurements(List.of(m)).withLadderReservations(List.of(keep)));
+
+    assertRejected(result, "RESERVATION_TRANSITION_INVALID");
+  }
+
+  @Test
+  @DisplayName("첫 측정 예약을 유지 상태(status=KEPT)로 보내면 422 RESERVATION_TRANSITION_INVALID다")
+  void rejectsKeptOnFirst() {
+    TestAccount account = createAccount();
+    MeasurementResult m = measurement(insertRun(account.userId()));
+    LadderReservation kept =
         awaiting(m.id())
-            .withChoice(LadderChoice.KEEP)
+            .withChoice(LadderChoice.DEFAULT)
             .withSelectedFirstGoal(FIRST_GOAL)
             .withSelectedAt(SELECTED_AT)
             .withStatus(LadderReservationStatus.KEPT);
@@ -101,9 +118,9 @@ class FirstAssessmentValidationTest extends EmbeddedPostgresIntegrationTest {
         post(
             account,
             SYNC,
-            mutation(0).withMeasurements(List.of(m)).withLadderReservations(List.of(keep)));
+            mutation(0).withMeasurements(List.of(m)).withLadderReservations(List.of(kept)));
 
-    assertRejected(result, "KEEP_NOT_ALLOWED");
+    assertRejected(result, "RESERVATION_TRANSITION_INVALID");
   }
 
   // 첫 측정 → 기본으로 시작까지 마친 계정. 다음 baseRevision을 돌려준다.

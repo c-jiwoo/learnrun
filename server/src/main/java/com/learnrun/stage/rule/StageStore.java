@@ -31,9 +31,19 @@ public class StageStore {
           StageLadderCreate v =
               new StageLadderCreate(
                   rs.getObject("id", UUID.class),
+                  uuid(rs, "journey_id"),
+                  (Integer) rs.getObject("journey_index"),
                   com.learnrun.shared.model.Axis.valueOf(rs.getString("axis")),
+                  journeyKind(rs.getString("kind")),
+                  (Long) rs.getObject("fixed_duration_ms"),
                   (Double) rs.getObject("target_distance_meters"),
+                  (Double) rs.getObject("final_target_distance_meters"),
+                  (Long) rs.getObject("final_target_record_ms"),
+                  read(rs.getString("journey_goal"), com.learnrun.shared.model.Goal.class),
+                  // stage-1.x 행은 null로 저장돼 있고 계약상 false로 돌려준다.
+                  Boolean.TRUE.equals(rs.getObject("intermediate_goal")),
                   StageLadderCreate.Source.valueOf(rs.getString("source")),
+                  uuid(rs, "previous_ladder_id"),
                   uuid(rs, "ladder_reservation_id"),
                   uuid(rs, "goal_change_reservation_id"),
                   uuid(rs, "profile_change_id"),
@@ -44,6 +54,8 @@ public class StageStore {
                   uuid(rs, "basis_measurement_id"),
                   rs.getInt("first_stage_number"),
                   read(rs.getString("first_stage_goal"), com.learnrun.shared.model.Goal.class),
+                  (Double) rs.getObject("start_vdot"),
+                  (Double) rs.getObject("first_gap"),
                   read(rs.getString("first_pace_range"), com.learnrun.shared.model.PaceRange.class),
                   rs.getInt("max_stage_number"),
                   rs.getString("rule_version"),
@@ -68,8 +80,11 @@ public class StageStore {
         """
         INSERT INTO stage_ladders (id,user_id,axis,target_distance_meters,source,ladder_reservation_id,goal_change_reservation_id,
         profile_change_id,applied_profile_goal,basis_run_id,basis_measurement_id,first_stage_number,first_stage_goal,first_pace_range,
-        max_stage_number,rule_version,created_at,applied_at,revision,updated_at)
-        VALUES (?,?,?,?,?,?,?,?,CAST(? AS jsonb),?,?,?,CAST(? AS jsonb),CAST(? AS jsonb),?,?,?,?,1,?)
+        max_stage_number,rule_version,created_at,applied_at,revision,updated_at,journey_id,journey_index,kind,
+        fixed_duration_ms,final_target_distance_meters,final_target_record_ms,journey_goal,intermediate_goal,
+        previous_ladder_id,start_vdot,first_gap)
+        VALUES (?,?,?,?,?,?,?,?,CAST(? AS jsonb),?,?,?,CAST(? AS jsonb),CAST(? AS jsonb),?,?,?,?,1,?,?,?,?,?,?,?,
+        CAST(? AS jsonb),?,?,?,?)
         """,
         v.id(),
         user,
@@ -89,7 +104,19 @@ public class StageStore {
         v.ruleVersion(),
         offset(v.createdAt()),
         offset(v.appliedAt()),
-        offset(now));
+        offset(now),
+        v.journeyId(),
+        v.journeyIndex(),
+        v.kind() == null ? null : v.kind().name(),
+        v.fixedDurationMs(),
+        v.finalTargetDistanceMeters(),
+        v.finalTargetRecordMs(),
+        json(v.journeyGoal()),
+        // stage-1.x 행은 여정 열을 모두 비워 둔다(V46).
+        v.journeyId() == null ? null : v.intermediateGoal(),
+        v.previousLadderId(),
+        v.startVdot(),
+        v.firstGap());
     return new StageLadder(v, user, 1, now);
   }
 
@@ -172,6 +199,10 @@ public class StageStore {
   @SneakyThrows
   public String json(Object value) {
     return value == null ? null : mapper.writeValueAsString(value);
+  }
+
+  private static com.learnrun.stage.JourneyKind journeyKind(String kind) {
+    return kind == null ? null : com.learnrun.stage.JourneyKind.valueOf(kind);
   }
 
   private static UUID uuid(ResultSet rs, String column) throws SQLException {

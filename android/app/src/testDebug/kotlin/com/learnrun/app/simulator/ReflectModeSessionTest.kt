@@ -413,6 +413,9 @@ class ReflectModeSessionTest {
         val stage = runBlocking { stages.observe().first() }!!
         assertEquals(ladders[1], stage.ladderId)
         assertTrue(stage.assessmentId.toString() in ids("measurement_results"))
+        // 여정도 실행마다 새 ID로 쌓이고, 앞선 반영의 여정은 끝나 진행 중인 여정은 지금 상태가 가리키는 하나다.
+        assertEquals(2, ids("journeys").size)
+        assertEquals(setOf(stage.journeyId.toString()), ids("journeys WHERE ended_at IS NULL"))
     }
 
     // 스테이지가 있는 계정의 주간 횟수가 시나리오와 다르면 시나리오 초기 상태를 만들 수 없다. 백업·계정 변경 없이 이유를 보이고 멈춘다.

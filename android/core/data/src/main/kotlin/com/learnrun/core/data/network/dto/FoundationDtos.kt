@@ -14,6 +14,10 @@ import com.learnrun.core.domain.model.GoalChangeValue
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.stage.AssessmentConfiguration
+import com.learnrun.core.domain.model.stage.Journey
+import com.learnrun.core.domain.model.stage.JourneyEndReason
+import com.learnrun.core.domain.model.stage.JourneyKind
+import com.learnrun.core.domain.model.stage.JourneyStartBasis
 import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.LadderReplacementHistory
 import com.learnrun.core.domain.model.stage.LadderReplacementReason
@@ -90,6 +94,8 @@ data class StageStateDto(
     val assessmentId: UUID,
     val weeklyCompletedRuns: Int,
     val belongingWeek: LocalDate,
+    val journeyId: UUID? = null,
+    val journeyKind: String? = null,
 )
 
 @Serializable
@@ -110,6 +116,7 @@ data class MeasurementResultDto(
     val goal: GoalDto?,
     // 1.1.0. 1.0.0 payload에는 없다.
     val estimatedTargetTimeMs: Long? = null,
+    val stageRuleVersion: String? = null,
 )
 
 @Serializable
@@ -130,6 +137,8 @@ data class LadderReservationDto(
     val startStageNumber: Int?,
     val appliedAt: Instant?,
     val appliedWeek: LocalDate?,
+    val appliedJourneyId: UUID? = null,
+    val journeyKind: String? = null,
 )
 
 @Serializable
@@ -149,6 +158,10 @@ data class LadderHistoryDto(
     val newGoal: GoalDto,
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(NEVER) val profileChangeId: UUID? = null,
+    val previousJourneyId: UUID? = null,
+    val newJourneyId: UUID? = null,
+    val newJourneyKind: String? = null,
+    val referenceMeasurementId: UUID? = null,
 )
 
 @Serializable
@@ -160,6 +173,7 @@ data class FoundationStateDto(
     val measurements: List<MeasurementResultDto> = emptyList(),
     val ladderReservations: List<LadderReservationDto> = emptyList(),
     val ladderHistory: List<LadderHistoryDto> = emptyList(),
+    val journeys: List<JourneyDto> = emptyList(),
 )
 
 /** 목록은 id 기준 upsert이고 stage=null은 유지다. */
@@ -172,6 +186,7 @@ data class FoundationMutationDto(
     val measurements: List<MeasurementResultDto>,
     val ladderReservations: List<LadderReservationDto>,
     val ladderHistory: List<LadderHistoryDto>,
+    val journeys: List<JourneyDto> = emptyList(),
 )
 
 /** 서버 기반 상태. 각 DTO에 없는 userId는 로그인 계정 값을 쓴다. */
@@ -183,6 +198,7 @@ data class FoundationSnapshot(
     val measurements: List<MeasurementResult>,
     val ladderReservations: List<LadderReservation>,
     val ladderHistory: List<LadderReplacementHistory>,
+    val journeys: List<Journey> = emptyList(),
 )
 
 // 도메인 → DTO
@@ -227,6 +243,8 @@ fun StageState.toDto(): StageStateDto =
         assessmentId = assessmentId.value,
         weeklyCompletedRuns = weeklyCompletedRuns,
         belongingWeek = belongingWeek,
+        journeyId = journeyId?.value,
+        journeyKind = journeyKind?.name,
     )
 
 fun MeasurementResult.toDto(): MeasurementResultDto =
@@ -246,6 +264,7 @@ fun MeasurementResult.toDto(): MeasurementResultDto =
         axis = axis.name,
         goal = goal?.toDto(),
         estimatedTargetTimeMs = estimatedTargetTimeMs,
+        stageRuleVersion = stageRuleVersion,
     )
 
 fun LadderReservation.toDto(): LadderReservationDto =
@@ -266,6 +285,8 @@ fun LadderReservation.toDto(): LadderReservationDto =
         startStageNumber = startStageNumber,
         appliedAt = appliedAt,
         appliedWeek = appliedWeek,
+        appliedJourneyId = appliedJourneyId?.value,
+        journeyKind = journeyKind?.name,
     )
 
 fun LadderReplacementHistory.toDto(): LadderHistoryDto =
@@ -284,6 +305,10 @@ fun LadderReplacementHistory.toDto(): LadderHistoryDto =
         newAxis = newAxis.name,
         newGoal = newGoal.toDto(),
         profileChangeId = profileChangeId?.value,
+        previousJourneyId = previousJourneyId?.value,
+        newJourneyId = newJourneyId?.value,
+        newJourneyKind = newJourneyKind?.name,
+        referenceMeasurementId = referenceMeasurementId?.value,
     )
 
 // DTO → 도메인. 알 수 없는 코드와 도메인 검증 실패는 Validation으로 돌려준다.
@@ -394,6 +419,8 @@ internal fun WireScope.stage(
             assessmentId = dto.assessmentId.toId(),
             weeklyCompletedRuns = dto.weeklyCompletedRuns,
             belongingWeek = dto.belongingWeek,
+            journeyId = dto.journeyId?.toId(),
+            journeyKind = codeOrNull<JourneyKind>(dto.journeyKind, "journeyKind"),
         ).validate(),
     )
 
@@ -419,6 +446,7 @@ internal fun WireScope.measurement(
             axis = code<Axis>(dto.axis, "axis"),
             goal = goalOrNull(dto.goal, "goal"),
             estimatedTargetTimeMs = dto.estimatedTargetTimeMs,
+            stageRuleVersion = dto.stageRuleVersion,
         ).validate(),
     )
 
@@ -445,6 +473,8 @@ internal fun WireScope.ladderReservation(
             startStageNumber = dto.startStageNumber,
             appliedAt = dto.appliedAt,
             appliedWeek = dto.appliedWeek,
+            appliedJourneyId = dto.appliedJourneyId?.toId(),
+            journeyKind = codeOrNull<JourneyKind>(dto.journeyKind, "journeyKind"),
         ).validate(),
     )
 
@@ -469,6 +499,10 @@ internal fun WireScope.ladderHistory(
             newAxis = code<Axis>(dto.newAxis, "newAxis"),
             newGoal = nested("newGoal") { goal(dto.newGoal) },
             profileChangeId = dto.profileChangeId?.toId(),
+            previousJourneyId = dto.previousJourneyId?.toId(),
+            newJourneyId = dto.newJourneyId?.toId(),
+            newJourneyKind = codeOrNull<JourneyKind>(dto.newJourneyKind, "newJourneyKind"),
+            referenceMeasurementId = dto.referenceMeasurementId?.toId(),
         ).validate(),
     )
 
@@ -482,6 +516,7 @@ fun FoundationStateDto.toDomain(userId: Id): DomainResult<FoundationSnapshot> =
             measurements = each("measurements", measurements) { measurement(it, userId) },
             ladderReservations = each("ladderReservations", ladderReservations) { ladderReservation(it, userId) },
             ladderHistory = each("ladderHistory", ladderHistory) { ladderHistory(it, userId) },
+            journeys = each("journeys", journeys) { journey(it, userId) },
         )
     }
 
@@ -497,4 +532,59 @@ fun FoundationSnapshot.toMutationDto(
         measurements = measurements.map { it.toDto() },
         ladderReservations = ladderReservations.map { it.toDto() },
         ladderHistory = ladderHistory.map { it.toDto() },
+        journeys = journeys.map { it.toDto() },
+    )
+
+@Serializable
+data class JourneyDto(
+    val id: UUID,
+    val kind: String,
+    val axis: String,
+    val fixedGoal: GoalDto,
+    val finalGoal: GoalDto,
+    val ladderId: UUID,
+    val stageCount: Int,
+    val startBasis: String,
+    val startBasisId: UUID?,
+    val startedAt: Instant,
+    val endedAt: Instant?,
+    val endReason: String?,
+)
+
+fun Journey.toDto(): JourneyDto =
+    JourneyDto(
+        id.value,
+        kind.name,
+        axis.name,
+        fixedGoal.toDto(),
+        finalGoal.toDto(),
+        ladderId.value,
+        stageCount,
+        startBasis.name,
+        startBasisId?.value,
+        startedAt,
+        endedAt,
+        endReason?.name,
+    )
+
+internal fun WireScope.journey(
+    dto: JourneyDto,
+    userId: Id,
+): Journey =
+    valid(
+        Journey(
+            dto.id.toId(),
+            userId,
+            code<JourneyKind>(dto.kind, "kind"),
+            code<Axis>(dto.axis, "axis"),
+            nested("fixedGoal") { goal(dto.fixedGoal) },
+            nested("finalGoal") { goal(dto.finalGoal) },
+            dto.ladderId.toId(),
+            dto.stageCount,
+            code<JourneyStartBasis>(dto.startBasis, "startBasis"),
+            dto.startBasisId?.toId(),
+            dto.startedAt,
+            dto.endedAt,
+            codeOrNull<JourneyEndReason>(dto.endReason, "endReason"),
+        ).validate(),
     )

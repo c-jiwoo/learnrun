@@ -47,6 +47,7 @@
 - snapshot 날짜·시간대·소속 주를 별도 값으로 다시 계산하지 않는다.
 - ID가 없거나 다르면 watch는 저장·시작하지 않는다.
 - 첫 측정·재측정 요청은 WATCH 준비로 보내지 않는다.
+- snapshot의 `journeyId`·`journeyKind`·`stageRuleVersion`과 목표의 시간·거리·목표 기록을 그대로 직렬화한다. 여정 없는 이전 payload는 null을 유지한다.
 
 ## 4. WatchLivePacket
 
@@ -166,6 +167,8 @@ PREPARED → RECORDING ↔ PAUSED → COMPLETED → TRANSFER_PENDING → TRANSFE
 - 시작한 `runId`는 원본과 별도로 사용 표시를 남긴다. 사용 표시는 원본 삭제 뒤에도 유지하고 탈퇴 때 원본과 함께 지운다.
 - 전송 실패는 `TRANSFER_PENDING`을 유지한다.
 - phone의 001 저장 성공 확인 뒤에만 `TRANSFERRED`로 바꾸고 원본을 삭제할 수 있다.
+- `WearCheckpoint`에 선택 필드 `currentContinuousDistanceMeters`·`maxContinuousDistanceMeters`를 보관한다. 필드 없는 이전 파일도 읽는다. 앱 공백 뒤 이어 달리기는 현재 구간을 끝내고 최장값은 보존하며, 이어 가지 않으면 마지막 저장 지점의 최장값으로 완료를 확정한다.
+- 미확정 거리는 체크포인트에 넣지 않는다. 프로세스 종료 시 마지막 성공한 저장 이후 진행분(기본 10초)과 보류 중 거리 일부는 복구되지 않을 수 있다. 속도 결측 중 보류는 정상 tick 기준 최근 최대 5초이며, 저장 실패·프로세스 정지에서는 복구 손실 범위가 더 길 수 있다.
 
 ## 12. Fake 모델
 

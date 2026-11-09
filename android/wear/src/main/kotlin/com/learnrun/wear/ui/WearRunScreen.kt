@@ -350,10 +350,16 @@ internal fun runProgress(
     }
     val remaining = snapshot.remainingMeters
     if (remaining == null) return null
-    val done = snapshot.distanceMeters
-    val total = done + remaining
+    val done = snapshot.currentContinuousDistanceMeters ?: snapshot.distanceMeters
+    val total = snapshot.targetDistanceMeters ?: (done + remaining)
     return if (total > 0) (done / total).toFloat().coerceIn(0f, 1f) else 0f
 }
+
+internal fun showRemainingDistance(
+    snapshot: WearRunSnapshot,
+    durationAxis: Boolean,
+): Boolean =
+    snapshot.remainingMeters != null && (!durationAxis || snapshot.journeyKind == com.learnrun.core.domain.model.stage.JourneyKind.EXTEND)
 
 /** 정지 중에는 마지막 페이스 판정이나 목표 달성 안내보다 현재 조작 상태를 우선한다. */
 internal fun runningStatusMessage(metrics: WearRunningMetrics): Int =

@@ -5,6 +5,7 @@
 - phone은 [watch-prerun.md](watch-prerun.md)의 요청과 snapshot을 하나의 versioned envelope로 보낸다.
 - watch는 mode, 종류, 날짜, protocol version, `request.start.runId == snapshot.runId`를 확인한 뒤 원자적으로 저장한다.
 - 정상 envelope의 ID 누락·불일치는 다른 시작 경로로 바꾸지 않고 거절한다.
+- `snapshot`과 요청 안의 선택적 `startSnapshot`에 `journeyId`·`journeyKind`·`stageRuleVersion`을 함께 보존한다. 두 snapshot의 여정이 다르거나 여정 식별자·종류 중 하나만 있으면 거절한다. 이 필드가 없는 이전 준비값은 null로 읽고 기존 축 기준으로 처리한다.
 
 ## 2. 유효하지 않은 준비 처리
 
@@ -20,6 +21,7 @@ watch가 phone으로 보내는 기록은 다음을 포함한다.
 - 시작·종료 시각, 경로, 거리, split, pause, segment
 - 심박·케이던스 시계열과 출처
 - tracking rule version과 완료 상태
+- 거리 버티기의 `maxContinuousDistanceMeters`. 총 거리로 대체하지 않으며 체크포인트에도 현재·최장 연속 거리를 보관한다. 멈춤 판정 대기 중 거리는 이동 확인 전까지 반영하지 않고, 속도 결측 상태에서는 각 표본이 `stopHoldMs`(현재 5초)를 넘으면 폐기한다.
 
 phone은 001 `RunRepository.start`에 같은 `runId`와 snapshot을 넘기고 tracking을 저장한 뒤 `CompletionOrigin.WATCH_TRANSFER`로 완료한다. 같은 ID를 다시 받으면 새 기록을 만들지 않고 이미 반영한 영역·seq를 중복 적용하지 않는다.
 
@@ -33,6 +35,8 @@ phone은 001 `RunRepository.start`에 같은 `runId`와 snapshot을 넘기고 tr
 ## 5. 후처리
 
 phone 저장 뒤 008 피로, 009 GAP·통과 판정, 004 주간 진행, 012 연속 기록을 snapshot의 소속 주 기준으로 실행한다. 복구 화면이나 측정 후 선택이 대기 중이면 그것을 먼저 보여 준 뒤 WATCH 결과를 연다.
+
+늘리기의 고정 시간 안 거리는 워치가 계산하거나 전송하지 않는다. 013이 001 저장을 끝낸 뒤 009 종료 처리에 넘기며, 009 구현 전에는 report가 없는 상태를 유지한다. 결과 화면의 "계산 중" 표시와 한 번만 계산하는 처리는 009 T117·T126의 책임이다.
 
 ## 6. 탈퇴
 

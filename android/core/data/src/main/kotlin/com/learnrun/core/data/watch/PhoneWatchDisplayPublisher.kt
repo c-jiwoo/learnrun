@@ -76,12 +76,16 @@ internal fun RunSessionSnapshot.toWatchDisplay(
     watchGeneratedAtNanos: Long,
 ): WatchRunDisplaySnapshot {
     val time = (remaining as? Remaining.Time)?.ms
-    val meters = (remaining as? Remaining.Distance)?.meters
+    val distanceRemaining = (remaining as? Remaining.Distance)?.meters
+    val meters = remainingDistanceMeters ?: distanceRemaining
+    val continuousDistance = currentContinuousDistanceMeters ?: distanceMeters
     val progress =
         when {
             goalCompleted -> 1.0
             time != null -> continuousGoalMs?.takeIf { it > 0 }?.let { (1.0 - time.toDouble() / it).coerceIn(0.0, 1.0) }
-            meters != null -> (distanceMeters + meters).takeIf { it > 0 }?.let { distanceMeters / it } ?: 0.0
+            distanceRemaining != null ->
+                (goalDistanceMeters ?: (continuousDistance + distanceRemaining)).takeIf { it > 0 }
+                    ?.let { (continuousDistance / it).coerceIn(0.0, 1.0) } ?: 0.0
             else -> null
         }
     return WatchRunDisplaySnapshot(

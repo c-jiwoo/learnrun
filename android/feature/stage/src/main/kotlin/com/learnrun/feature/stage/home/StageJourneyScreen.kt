@@ -33,11 +33,13 @@ import com.learnrun.core.designsystem.component.diorama.StageNodeState
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.feature.stage.R
+import com.learnrun.feature.stage.journeyKindText
 import com.learnrun.feature.stage.stageGoalText
+import kotlin.math.min
 import com.learnrun.core.designsystem.R as DesignR
 
 /**
- * 전체 여정: 1~30단계 섬을 세로로 쌓은 지도. 처음 열면 지금 단계 섬이 화면 가운데 오도록 내려 둔다.
+ * 전체 여정: 1~이번 여정 단계 수(stage-1.x 사다리는 30)의 섬을 세로로 쌓은 지도. 처음 열면 지금 단계 섬이 화면 가운데 오도록 내려 둔다.
  * 노드를 누르면 [onStageTap]으로 그 단계를 홈에서 연다(잠긴 단계는 승급 안내). 위 막대의 뒤로 키는 [onBack].
  */
 @Composable
@@ -51,7 +53,10 @@ internal fun StageJourneyScreen(
     val colors = LearnRunTheme.colors
     val density = LocalDensity.current
     val current = plan.current()
-    val zones = LearnRunTheme.zones.all
+    val stageCount = plan.stageCount()
+    val journey = plan.journey
+    // 섬이 있는 지형만 이름표를 달고, 마지막 지형의 범위는 여정 마지막 단계에서 끝낸다.
+    val zones = LearnRunTheme.zones.all.take(zoneOf(stageCount) + 1)
     val zoneTexts =
         zones.mapIndexed { z, palette ->
             val first = zoneFirstStage(z)
@@ -63,7 +68,7 @@ internal fun StageJourneyScreen(
                 }
             JourneyZoneText(
                 name = palette.name,
-                range = stringResource(R.string.stage_journey_zone_range, first, zoneLastStage(z)),
+                range = stringResource(R.string.stage_journey_zone_range, first, min(zoneLastStage(z), stageCount)),
                 status = stringResource(status),
             )
         }
@@ -75,7 +80,7 @@ internal fun StageJourneyScreen(
         LaunchedEffect(current) {
             withFrameNanos { }
             // 지금 단계 섬 높이(원본 지도 좌표 300 + 단계 간격 170)를 화면 가운데로
-            val y = with(density) { ((MAP_TOP + (LAST_STAGE - current) * MAP_STEP) * width.value / MAP_WIDTH).dp.roundToPx() }
+            val y = with(density) { ((MAP_TOP + (stageCount - current) * MAP_STEP) * width.value / MAP_WIDTH).dp.roundToPx() }
             scroll.scrollTo((y - viewport / 2).coerceAtLeast(0))
         }
         Column(Modifier.verticalScroll(scroll)) {
@@ -83,15 +88,16 @@ internal fun StageJourneyScreen(
                 currentStage = current,
                 zones = zoneTexts,
                 startLabel = stringResource(R.string.stage_journey_start),
+                stageCount = stageCount,
                 maxReached = plan.maxReached(),
                 pickText = stringResource(R.string.stage_home_pick_today),
                 contentDescription =
-                    stringResource(R.string.stage_journey_description, LAST_STAGE, LearnRunTheme.zones.forStage(current).name, current),
+                    stringResource(R.string.stage_journey_description, stageCount, LearnRunTheme.zones.forStage(current).name, current),
                 onNodeClick = onStageTap,
                 nodeModifier = { stage -> Modifier.testTag("stage_journey_node_$stage") },
                 modifier = Modifier.fillMaxWidth(),
             ) { stage, state ->
-                val goal = stageGoalText(plan.goalFor(stage))
+                val goal = plan.goalText(plan.goalFor(stage))
                 Text(
                     if (state == StageNodeState.CURRENT) {
                         stringResource(R.string.stage_current_stage, stage)
@@ -134,7 +140,24 @@ internal fun StageJourneyScreen(
                         modifier = Modifier.semantics { heading() },
                     )
                     Text(
-                        stringResource(R.string.stage_journey_subtitle, LAST_STAGE),
+                        if (journey != null) {
+                            val goal = stageGoalText(journey.journeyGoal, journey.kind)
+                            stringResource(
+                                R.string.stage_journey_subtitle_journey,
+                                journey.journeyIndex,
+                                journeyKindText(journey.kind),
+                                stringResource(
+                                    if (journey.intermediateGoal) {
+                                        R.string.stage_home_journey_intermediate_goal
+                                    } else {
+                                        R.string.stage_home_journey_goal
+                                    },
+                                    goal,
+                                ),
+                            )
+                        } else {
+                            stringResource(R.string.stage_journey_subtitle, LAST_STAGE)
+                        },
                         color = colors.textSecondary,
                         style = LearnRunTheme.typography.micro,
                         maxLines = 1,
@@ -145,11 +168,13 @@ internal fun StageJourneyScreen(
                         stringResource(R.string.stage_journey_count, current),
                         color = colors.primaryText,
                         style = LearnRunTheme.typography.numberStat,
+                        modifier = Modifier.testTag("stage_journey_count"),
                     )
                     Text(
-                        stringResource(R.string.stage_journey_count_total, LAST_STAGE),
+                        stringResource(R.string.stage_journey_count_total, stageCount),
                         color = colors.textSecondary,
                         style = LearnRunTheme.typography.caption,
+                        modifier = Modifier.testTag("stage_journey_count_total"),
                     )
                 }
             }

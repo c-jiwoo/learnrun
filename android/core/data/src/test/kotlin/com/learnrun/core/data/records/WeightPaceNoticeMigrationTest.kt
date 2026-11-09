@@ -8,9 +8,8 @@ import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
 import com.learnrun.core.data.db.LearnRunDatabase
+import com.learnrun.core.data.db.LearnRunMigrations
 import com.learnrun.core.data.db.UserDatabaseProvider
-import com.learnrun.core.data.prerun.room.PRE_RUN_MIGRATION_2_3
-import com.learnrun.core.data.stage.room.StageMigrations
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Id
@@ -88,7 +87,7 @@ class WeightPaceNoticeMigrationTest {
                         snapshot(old, tables, columns)
                     }
                 val db = provider.open(userId)
-                assertEquals(23, db.openHelper.writableDatabase.version)
+                assertEquals(24, db.openHelper.writableDatabase.version)
                 assertEquals(before, snapshot(db.openHelper.readableDatabase, tables, columns))
                 assertTrue(snapshot(db.openHelper.readableDatabase, listOf("weight_pace_notices")).values.single().isEmpty())
                 db.weightPaceNoticeDao().insert(
@@ -118,15 +117,8 @@ class WeightPaceNoticeMigrationTest {
             Room
                 .databaseBuilder(ctx, LearnRunDatabase::class.java, name)
                 .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
-                .addMigrations(
-                    PRE_RUN_MIGRATION_2_3,
-                    StageMigrations.MIGRATION_4_5,
-                    StageMigrations.MIGRATION_8_9,
-                    RecordsMigrations.MIGRATION_10_11,
-                    RecordsMigrations.MIGRATION_11_12,
-                    RecordsMigrations.MIGRATION_12_13,
-                    StageMigrations.MIGRATION_18_19,
-                ).build()
+                .addMigrations(*LearnRunMigrations.ALL)
+                .build()
         }
 
     private fun oldDatabase(

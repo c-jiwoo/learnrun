@@ -37,10 +37,11 @@ class ReportConsistencyValidatorTest extends EmbeddedPostgresIntegrationTest {
 
   @Autowired private ReportConsistencyValidator validator;
 
-  // RunSamples 기본: MAINTENANCE, RECORD 축, 목표 페이스 360~420, 비율 0.82·통과, 실측 1,790,000ms.
+  // RunSamples 기본: MAINTENANCE, DISTANCE 축, 목표 페이스 360~420, 비율 0.82·통과, 실측 1,790,000ms.
   private final RunStart maintenance = RunSamples.start();
-  // 기록 도전 목표 기록은 1,750,000ms라 기본 실측(1,790,000ms)은 목표보다 길다.
-  private final RunStart challenge = RunSamples.start(RunKind.CHALLENGE);
+  // 1.6.0 전 RECORD 기록 도전. 목표 기록은 1,750,000ms라 기본 실측(1,790,000ms)은 목표보다 길다. 001 T229부터 새 run
+  // start로는 422라 동기화 테스트는 저장된 이전 run으로 만든다(startLegacyChallenge).
+  private final RunStart challenge = RunSamples.legacyRecordStart(RunKind.CHALLENGE);
 
   @Test
   @DisplayName("일반 달리기는 passed가 ratio ≥ 0.70과 같아야 한다")
@@ -128,7 +129,7 @@ class ReportConsistencyValidatorTest extends EmbeddedPostgresIntegrationTest {
   void syncRejectsChallengeWithoutMeasurement() {
     TestAccount account = createAccount();
     UUID runId = UUID.randomUUID();
-    sync(account, item(objectMapper, runId, "start", challenge));
+    startLegacyChallenge(account, runId);
 
     JsonNode result =
         single(
@@ -171,7 +172,7 @@ class ReportConsistencyValidatorTest extends EmbeddedPostgresIntegrationTest {
   void syncAcceptsConsistentReport() {
     TestAccount account = createAccount();
     UUID runId = UUID.randomUUID();
-    sync(account, item(objectMapper, runId, "start", challenge));
+    startLegacyChallenge(account, runId);
 
     JsonNode result =
         single(
@@ -185,6 +186,11 @@ class ReportConsistencyValidatorTest extends EmbeddedPostgresIntegrationTest {
 
     assertEquals("APPLIED", result.get("status").asText(), result.toString());
     assertEquals(1, reportRevision(runId));
+  }
+
+  private void startLegacyChallenge(TestAccount account, UUID runId) {
+    sync(account, item(objectMapper, runId, "start", RunSamples.start(RunKind.CHALLENGE)));
+    RunSamples.storeLegacyStart(jdbc, objectMapper, runId, challenge);
   }
 
   private static Report report(Double ratio, Boolean passed) {

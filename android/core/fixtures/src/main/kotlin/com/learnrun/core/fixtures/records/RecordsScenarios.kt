@@ -46,6 +46,7 @@ import com.learnrun.core.fixtures.SampleScenario
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.InMemoryRepositories
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
+import com.learnrun.core.fixtures.withoutJourneys
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -186,7 +187,8 @@ object RecordsScenarios {
         private val ids = SeededIdGenerator(seed xor owner.value.leastSignificantBits)
 
         // 001의 공개 generator API와 원본 snapshot·동의·판정 모델을 재사용한다.
-        private val base = SampleRunGenerator.generate(SampleScenario.CHALLENGE_PASS, seed, clock(), owner)
+        // 수치는 1.6.0 전 기록 기준이라 여정 필드를 뗀다.
+        private val base = SampleRunGenerator.generate(SampleScenario.CHALLENGE_PASS, seed, clock(), owner).withoutJourneys()
         private val template = base.runs.last { it.kind == RunKind.CHALLENGE }
         private val weights = mutableListOf<WeightRecord>()
         private val weeklyAssessment by lazy {

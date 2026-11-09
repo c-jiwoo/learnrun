@@ -44,8 +44,9 @@ data class MeasurementResult(
     val measuredAt: Instant,
     val axis: Axis,
     val goal: Goal?,
-    // 1.1.0. RECORD 축 유효 측정에서 측정 거리가 목표보다 짧을 때 003이 계산한 예상 기록. 그 밖에는 null.
+    // 거리 고정(이전 RECORD 포함) 유효 측정에서 목표 거리보다 짧을 때 003이 계산한 예상 기록.
     val estimatedTargetTimeMs: Long?,
+    val stageRuleVersion: String? = null,
 ) {
     fun validate(): DomainResult<MeasurementResult> =
         validated {
@@ -65,6 +66,6 @@ data class MeasurementResult(
                 check(it.axis == axis, "goal.axis", ValidationCodes.MISMATCH)
             }
             atLeast(estimatedTargetTimeMs, 1, "estimatedTargetTimeMs")
-            if (!valid || axis != Axis.RECORD) absent(estimatedTargetTimeMs, "estimatedTargetTimeMs")
+            if (!valid || axis !in setOf(Axis.DISTANCE, Axis.RECORD)) absent(estimatedTargetTimeMs, "estimatedTargetTimeMs")
         }
 }

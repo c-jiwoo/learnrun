@@ -33,7 +33,9 @@ import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.stage.model.ChallengeAvailability
+import com.learnrun.core.domain.stage.model.JourneySummary
 import com.learnrun.core.domain.stage.model.ResolvedRunTarget
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.RunSlotKind
@@ -268,7 +270,7 @@ class StageHomeScreenTest {
             plan.copy(
                 currentStageNumber = 30,
                 maintenance = requireNotNull(plan.maintenance).copy(currentStageNumber = 30, selectedStageNumber = 30, goal = maximumGoal),
-                challenge = ChallengeAvailability.MaxStageReached,
+                challenge = ChallengeAvailability.AwaitingNextGoal(longBreak = false),
             ),
         )
 
@@ -276,8 +278,49 @@ class StageHomeScreenTest {
         openSheet("stage_node_current")
         composeRule.onNodeWithTag("stage_next_kind").assertTextContains("기록 유지", substring = true)
         composeRule.onNodeWithTag("stage_next_goal").assertTextContains("120", substring = true)
-        composeRule.onNodeWithText("최고 스테이지에 도달했어요").assertIsDisplayed()
+        composeRule.onNodeWithTag("stage_sheet_next_goal").assertIsDisplayed()
         composeRule.onAllNodesWithText("31", substring = true).assertCountEquals(0)
+    }
+
+    // T124: FR-039·FR-044. 여정 마지막 단계를 깼으면 홈 안내 카드와 지금 단계 시트에 "다음 목표 정하기"를 두고,
+    // 도전 차례여도 기록 유지로 달린다고 안내한다.
+    @Test
+    fun awaitingNextGoalOffersNextGoalOnCardAndSheetAndKeepsMaintenanceOnChallengeTurn() {
+        val plan = readyPlan(completedRuns = 2)
+        var nextGoals = 0
+        val lowerStarts = mutableListOf<Int?>()
+        composeRule.setContent {
+            LearnRunTheme(darkTheme = false) {
+                StageHomeScreen(
+                    plan =
+                        plan.copy(
+                            defaultKind = RunSlotKind.MAINTENANCE,
+                            defaultSelection = RunSelection(RunSlotKind.MAINTENANCE),
+                            challenge = ChallengeAvailability.AwaitingNextGoal(longBreak = false),
+                        ),
+                    lockedContent = {},
+                    onStartRun = { lowerStarts += it },
+                    onSetNextGoal = { nextGoals++ },
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("stage_home_card").performScrollTo().assertIsDisplayed()
+        composeRule
+            .onAllNodesWithText("기록 도전 차례지만 다음 목표를 정하기 전이라 기록 유지로 달려요")
+            .assertCountEquals(1)
+        composeRule.onNodeWithTag("stage_home_next_goal").performScrollTo().performClick()
+        composeRule.runOnIdle { assertEquals(1, nextGoals) }
+
+        openSheet("stage_node_current")
+        composeRule.onNodeWithTag("stage_next_kind").assertTextContains("기록 유지", substring = true)
+        composeRule.onNodeWithTag("stage_sheet_next_goal").performClick()
+        composeRule.onNodeWithTag("stage_start_run").performClick()
+        composeRule.runOnIdle {
+            assertEquals(2, nextGoals)
+            assertEquals(listOf<Int?>(null), lowerStarts)
+        }
+        composeRule.onNodeWithTag("stage_node_next").assertDoesNotExist()
     }
 
     @Test
@@ -325,8 +368,98 @@ class StageHomeScreenTest {
         composeRule.onNodeWithTag("stage_next_goal").assertTextContains("5km · 31분 20초", substring = true)
     }
 
+    // T112: FR-004·SC-001. 홈 요약 카드에서 여정 번호·종류·고정값·현재/단계 수와 여정 목표를 바로 본다.
     @Test
-    fun reselectionSlotIsShownOnlyWhenRequestedByReadyPlan() {
+    fun homeShowsJourneyNumberKindFixedValueGoalAndStageCount() {
+        show(
+            journeyPlan(
+                kind = JourneyKind.EXTEND,
+                fixedGoal = Goal(axis = Axis.DURATION, durationMs = THIRTY_MINUTES),
+                journeyGoal = Goal(axis = Axis.DURATION, durationMs = THIRTY_MINUTES, distanceMeters = 5_000.0),
+                currentGoal = Goal(axis = Axis.DURATION, durationMs = THIRTY_MINUTES, distanceMeters = 3_970.0),
+            ),
+        )
+
+        composeRule
+            .onNodeWithTag("stage_home_journey", useUnmergedTree = true)
+            .assertIsDisplayed()
+            .assertTextContains("2번째 여정", substring = true)
+            .assertTextContains("늘리기 30분", substring = true)
+            .assertTextContains("3/17", substring = true)
+        composeRule
+            .onNodeWithTag("stage_home_journey_goal", useUnmergedTree = true)
+            .assertTextContains("30분 동안 5km", substring = true)
+        openSheet("stage_node_current")
+        composeRule.onNodeWithTag("stage_next_goal").assertTextContains("30분 동안 3.97km", substring = true)
+    }
+
+    @Test
+    fun reduceJourneyGoalShowsDistanceAndTargetTime() {
+        val fixed = Goal(axis = Axis.DISTANCE, distanceMeters = 10_000.0)
+        show(
+            journeyPlan(
+                kind = JourneyKind.REDUCE,
+                fixedGoal = fixed,
+                journeyGoal = fixed.copy(targetTimeMs = Duration.ofMinutes(60).toMillis()),
+                currentGoal = fixed.copy(targetTimeMs = Duration.ofMinutes(75).plusSeconds(59).toMillis()),
+            ),
+        )
+
+        composeRule
+            .onNodeWithTag("stage_home_journey", useUnmergedTree = true)
+            .assertTextContains("줄이기 10km", substring = true)
+        composeRule
+            .onNodeWithTag("stage_home_journey_goal", useUnmergedTree = true)
+            .assertTextContains("10km 60분", substring = true)
+        openSheet("stage_node_current")
+        composeRule.onNodeWithTag("stage_next_goal").assertTextContains("10km 75분 59초", substring = true)
+    }
+
+    @Test
+    fun holdJourneyGoalSaysWithoutStopping() {
+        val fixed = Goal(axis = Axis.DURATION, durationMs = THIRTY_MINUTES)
+        show(
+            journeyPlan(
+                kind = JourneyKind.HOLD,
+                fixedGoal = fixed,
+                journeyGoal = fixed,
+                currentGoal = Goal(axis = Axis.DURATION, durationMs = Duration.ofMinutes(9).toMillis()),
+            ),
+        )
+
+        composeRule
+            .onNodeWithTag("stage_home_journey", useUnmergedTree = true)
+            .assertTextContains("버티기 30분", substring = true)
+        composeRule
+            .onNodeWithTag("stage_home_journey_goal", useUnmergedTree = true)
+            .assertTextContains("쉬지 않고 30분", substring = true)
+        openSheet("stage_node_current")
+        composeRule.onNodeWithTag("stage_next_goal").assertTextContains("쉬지 않고 9분", substring = true)
+    }
+
+    // T112: 전체 여정 지도의 섬은 30개가 아니라 이번 여정 단계 수만큼이다.
+    @Test
+    fun journeyMapDrawsOneIslandPerJourneyStage() {
+        show(
+            journeyPlan(
+                kind = JourneyKind.EXTEND,
+                fixedGoal = Goal(axis = Axis.DURATION, durationMs = THIRTY_MINUTES),
+                journeyGoal = Goal(axis = Axis.DURATION, durationMs = THIRTY_MINUTES, distanceMeters = 5_000.0),
+                currentGoal = Goal(axis = Axis.DURATION, durationMs = THIRTY_MINUTES, distanceMeters = 3_970.0),
+            ),
+        )
+
+        composeRule.onNodeWithTag("stage_home_banner").performClick()
+        composeRule.onNodeWithTag("stage_journey").assertIsDisplayed()
+        (1..JOURNEY_STAGES).forEach { composeRule.onNodeWithTag("stage_journey_node_$it").assertExists() }
+        composeRule.onNodeWithTag("stage_journey_node_${JOURNEY_STAGES + 1}").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_journey_node_30").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_journey_count", useUnmergedTree = true).assertTextContains("3", substring = true)
+        composeRule.onNodeWithTag("stage_journey_count_total", useUnmergedTree = true).assertTextContains("17", substring = true)
+    }
+
+    @Test
+    fun lockedSlotReplacesReadyHomeWhenPlanIsNotReady() {
         val plan = mutableStateOf(readyPlan())
         composeRule.setContent {
             LearnRunTheme(darkTheme = false) {
@@ -334,16 +467,12 @@ class StageHomeScreenTest {
                     plan = plan.value,
                     lockedContent = { Text("잠금 slot") },
                     onStartRun = {},
-                    reselectionContent = { Text("재선택 slot") },
                 )
             }
         }
-        composeRule.onNodeWithText("재선택 slot").assertDoesNotExist()
-        composeRule.runOnIdle { plan.value = plan.value.copy(reselectionRequired = true) }
-        composeRule.onNodeWithText("재선택 slot").assertIsDisplayed()
+        composeRule.onNodeWithText("잠금 slot").assertDoesNotExist()
         composeRule.runOnIdle { plan.value = TodayRunPlan(version = 2L, readiness = StageReadiness.NEEDS_LADDER_SELECTION) }
         composeRule.onNodeWithText("잠금 slot").assertIsDisplayed()
-        composeRule.onNodeWithText("재선택 slot").assertDoesNotExist()
     }
 
     @Test
@@ -534,7 +663,47 @@ class StageHomeScreenTest {
         )
     }
 
+    private fun journeyPlan(
+        kind: JourneyKind,
+        fixedGoal: Goal,
+        journeyGoal: Goal,
+        currentGoal: Goal,
+    ): TodayRunPlan {
+        val plan = readyPlan()
+        val axis = fixedGoal.axis
+        val target = requireNotNull(plan.maintenance)
+        return plan.copy(
+            axis = axis,
+            currentStageNumber = JOURNEY_CURRENT,
+            selectableStages = 1..JOURNEY_CURRENT,
+            journey =
+                JourneySummary(
+                    journeyId = Id(UUID(0, 9)),
+                    journeyIndex = 2,
+                    kind = kind,
+                    fixedGoal = fixedGoal,
+                    journeyGoal = journeyGoal,
+                    intermediateGoal = false,
+                    stageCount = JOURNEY_STAGES,
+                ),
+            maintenance =
+                target.copy(
+                    axis = axis,
+                    currentStageNumber = JOURNEY_CURRENT,
+                    selectedStageNumber = JOURNEY_CURRENT,
+                    goal = currentGoal,
+                ),
+            lowerStageTargets = emptyMap(),
+            challenge = ChallengeAvailability.Available(targetStage = JOURNEY_CURRENT + 1, goal = currentGoal, paceRange = paceRange),
+            challengeTargets = emptyMap(),
+        )
+    }
+
     private companion object {
+        const val JOURNEY_CURRENT = 3
+        const val JOURNEY_STAGES = 17
+        val THIRTY_MINUTES = Duration.ofMinutes(30).toMillis()
+
         // 어떤 기기 창보다 긴 여백
         val BELOW_WINDOW = 3_000.dp
         val HOME_HEIGHT = 480.dp

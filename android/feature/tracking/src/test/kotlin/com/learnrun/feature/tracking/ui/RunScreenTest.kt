@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import com.learnrun.core.domain.assessment.AssessmentRules
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.CadenceSource
@@ -505,6 +506,78 @@ class RunScreenTest {
     private val timeAxis = running.copy(remaining = Remaining.Time(10 * 60_000L), continuousGoalMs = 18 * 60_000L)
 
     @Test
+    fun `늘리기 유지 종료 안내는 시간 조건만 말한다`() {
+        showEndConfirm(
+            timeAxis.copy(
+                journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.EXTEND,
+                goalDistanceMeters = 3970.0,
+            ),
+        )
+        compose.onNodeWithText("18분을 한 번에 채워야 완료돼요.", substring = true).assertExists()
+        compose.onNodeWithText("승급", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `늘리기는 남은 시간과 남은 거리를 함께 보여 준다`() {
+        show(
+            RunUiState(
+                timeAxis.copy(
+                    journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.EXTEND,
+                    goalDistanceMeters = 3970.0,
+                    remainingDistanceMeters = 2736.0,
+                ),
+            ),
+        )
+        compose.onNodeWithTag(RunScreenTags.REMAINING).assertExists()
+        compose.onNodeWithTag("run_remaining_distance").assertExists()
+        compose.onNodeWithText("남은 거리").assertExists()
+    }
+
+    @Test
+    fun `늘리기 도전 종료 확인에는 고정 시간과 목표 거리를 함께 안내한다`() {
+        showEndConfirm(
+            timeAxis.copy(
+                kind = RunKind.CHALLENGE,
+                journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.EXTEND,
+                goalDistanceMeters = 3970.0,
+            ),
+        )
+        compose.onNodeWithText("18분을 한 번에 채우고 그 안에 3.97km를 달려야 승급해요.", substring = true).assertExists()
+        compose.onNodeWithText("지금까지 1.23km · 목표 3.97km").assertExists()
+    }
+
+    @Test
+    fun `거리 버티기 종료 확인은 최고 연속 거리와 목표를 보여 준다`() {
+        showEndConfirm(
+            running.copy(
+                journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.HOLD,
+                remaining = Remaining.Distance(2000.0),
+                continuousGoalMs = null,
+                goalDistanceMeters = 3000.0,
+                maxContinuousDistanceMeters = 1500.0,
+            ),
+        )
+        compose.onNodeWithText("3.00km를 한 번에 이어 달려야 완료돼요.", substring = true).assertExists()
+        compose.onNodeWithText("최고 연속 1.50km · 목표 3.00km").assertExists()
+        compose.onNodeWithText("승급", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `줄이기 여정 종료 확인에는 최고 연속 거리가 없다`() {
+        showEndConfirm(
+            running.copy(
+                kind = RunKind.CHALLENGE,
+                journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.REDUCE,
+                remaining = Remaining.Distance(2000.0),
+                continuousGoalMs = null,
+                goalDistanceMeters = 3000.0,
+            ),
+        )
+        compose.onNodeWithText("이번 기록 도전으로는 승급하지 않아요.", substring = true).assertExists()
+        compose.onNodeWithText("최고 연속", substring = true).assertDoesNotExist()
+    }
+
+    @Test
     fun `기록 유지 종료 확인은 미완료와 기록 유지 연속 조건을 말하고 승급 문구를 쓰지 않는다`() {
         showEndConfirm(timeAxis.copy(kind = RunKind.MAINTENANCE))
 
@@ -547,7 +620,12 @@ class RunScreenTest {
     @Test
     fun `측정 종료 확인은 여기까지 잰 값과 무효 기준만 말하고 승급·XP·최고 연속은 보여 주지 않는다`() {
         showEndConfirm(timeAxis.copy(kind = RunKind.ASSESSMENT))
-        compose.onNodeWithText("지금 끝내면 여기까지 잰 값으로 측정이 끝나요. 이동 시간 3분, 거리 300m를 못 채우면 무효라 다시 재야 해요.").assertExists()
+        val minimumMinutes = AssessmentRules.MIN_MOVING_MS / 60_000
+        val minimumMeters = AssessmentRules.MIN_DISTANCE_METERS.toInt()
+        compose
+            .onNodeWithText(
+                "지금 끝내면 여기까지 잰 값으로 측정이 끝나요. 이동 시간 ${minimumMinutes}분, 거리 ${minimumMeters}m를 못 채우면 무효라 다시 재야 해요.",
+            ).assertExists()
         compose.onNodeWithText("확인하는 동안에도 기록은 이어져요.").assertExists()
         compose.onNodeWithText("승급", substring = true).assertDoesNotExist()
         compose.onNodeWithText("XP", substring = true).assertDoesNotExist()

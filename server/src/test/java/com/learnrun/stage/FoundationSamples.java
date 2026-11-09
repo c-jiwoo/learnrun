@@ -14,7 +14,18 @@ import org.springframework.lang.Nullable;
 public final class FoundationSamples {
   public static final Goal RECORD_GOAL =
       new Goal(Axis.RECORD, null, 5000.0, 1_800_000L, null, null);
-  public static final Goal FIRST_GOAL = new Goal(Axis.RECORD, null, 3000.0, null, null, null);
+
+  /** 1.6.0 전 기록 줄이기 목표. 이전 행을 읽는 테스트만 쓴다. */
+  public static final Goal LEGACY_FIRST_GOAL =
+      new Goal(Axis.RECORD, null, 3000.0, null, null, null);
+
+  /** 1.6.0 거리 고정 + 목표 기록. */
+  public static final Goal TARGET_GOAL =
+      new Goal(Axis.DISTANCE, null, 5000.0, 1_800_000L, null, null);
+
+  public static final Goal FIRST_GOAL = new Goal(Axis.DISTANCE, null, 3000.0, null, null, null);
+  public static final Goal DURATION_GOAL =
+      new Goal(Axis.DURATION, 1_800_000L, null, null, null, null);
   public static final PaceRange PACE = new PaceRange(360.0, 420.0);
   public static final Instant MEASURED_AT = Instant.parse("2026-10-12T01:00:00Z");
   public static final Instant SELECTED_AT = Instant.parse("2026-10-12T02:00:00Z");
@@ -42,8 +53,8 @@ public final class FoundationSamples {
         true,
         null,
         MEASURED_AT,
-        Axis.RECORD,
-        RECORD_GOAL,
+        Axis.DISTANCE,
+        TARGET_GOAL,
         estimatedTargetTimeMs);
   }
 
@@ -55,8 +66,8 @@ public final class FoundationSamples {
     return new LadderReservation(
         UUID.randomUUID(),
         measurementId,
-        Axis.RECORD,
-        RECORD_GOAL,
+        Axis.DISTANCE,
+        TARGET_GOAL,
         FIRST_GOAL,
         "COMFORTABLE_PACE",
         PACE,
@@ -105,7 +116,7 @@ public final class FoundationSamples {
     return new StageState(
         1,
         SELECTED_AT,
-        Axis.RECORD,
+        Axis.DISTANCE,
         FIRST_GOAL,
         challengeGoal,
         PACE,
@@ -115,6 +126,30 @@ public final class FoundationSamples {
         assessmentId,
         0,
         MONDAY);
+  }
+
+  /** 측정으로 만든 진행 중 버티기 여정(거리 고정 5km, 10단계). */
+  public static Journey journey(UUID ladderId) {
+    return new Journey(
+        UUID.randomUUID(),
+        JourneyKind.HOLD,
+        Axis.DISTANCE,
+        new Goal(Axis.DISTANCE, null, 5000.0, null, null, null),
+        new Goal(Axis.DISTANCE, null, 5000.0, null, null, null),
+        ladderId,
+        10,
+        JourneyStartBasis.MEASUREMENT,
+        UUID.randomUUID(),
+        SELECTED_AT,
+        null,
+        null);
+  }
+
+  /** {@code journey}의 첫 스테이지. 여정 id와 종류를 채운다. */
+  public static StageState journeyStage(Journey journey, UUID assessmentId) {
+    return firstStage(journey.ladderId(), assessmentId)
+        .withJourneyId(journey.id())
+        .withJourneyKind(journey.kind());
   }
 
   public static GoalChange weeklyFrequencyChange() {

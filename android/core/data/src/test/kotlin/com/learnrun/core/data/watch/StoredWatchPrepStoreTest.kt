@@ -21,6 +21,30 @@ import java.time.ZoneId
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class StoredWatchPrepStoreTest {
+    @Test fun `여정 준비를 파일에서 다시 읽어도 시작 당시 목표와 여정이 보존된다`() =
+        runTest {
+            val directory = Files.createTempDirectory("watch-journey-prep").toFile()
+            try {
+                val prep = WatchScenarios.watchPrep()
+                val snapshot =
+                    prep.snapshot.copy(
+                        journeyId = prep.snapshot.ladderId,
+                        journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.HOLD,
+                        stageRuleVersion = "stage-2.0.0",
+                    )
+                val envelope =
+                    WatchPrepEnvelope(
+                        prep.request.copy(start = prep.request.start.copy(startSnapshot = snapshot)),
+                        snapshot,
+                        WatchScenarios.STARTED_AT,
+                    )
+                assertEquals(DomainResult.Success(Unit), StoredWatchPrepStore(directory).write(envelope))
+                assertEquals(envelope, StoredWatchPrepStore(directory).read().getOrNull())
+            } finally {
+                directory.deleteRecursively()
+            }
+        }
+
     @Test fun `빈 저장소는 null이고 저장 후 새 인스턴스에서도 같은 준비값을 읽는다`() =
         runTest {
             val directory = Files.createTempDirectory("watch-prep-test").toFile()

@@ -41,6 +41,7 @@ import com.learnrun.core.designsystem.component.keycap
 import com.learnrun.core.designsystem.theme.Keycap
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** 전체 여정 지도에서 지형 하나의 상태. */
@@ -59,8 +60,10 @@ data class JourneyZoneText(
 )
 
 /**
- * 전체 여정 지도. 1단계(도시)를 맨 아래, [STAGE_COUNT]단계(우주)를 맨 위에 두고 단계마다 섬 하나씩 지그재그로 쌓아 하늘길로 잇는다.
- * 폭에 맞춰 원본(390 × 5420) 비율로 높이를 정하므로 바깥에서 세로 스크롤 안에 넣는다. 지형마다 첫 섬 반대편에 이름표를 단다.
+ * 전체 여정 지도. 1단계(도시)를 맨 아래, [stageCount]단계를 맨 위에 두고 단계마다 섬 하나씩 지그재그로 쌓아 하늘길로 잇는다.
+ * [stageCount]는 이번 여정의 단계 수(최대 [MAX_STAGE_COUNT])이며 섬은 그 수만큼만 그린다. 30단계면 원본(390 × 5420)과 같다.
+ * 폭에 맞춰 원본 비율로 높이를 정하므로 바깥에서 세로 스크롤 안에 넣는다. 지형마다 첫 섬 반대편에 이름표를 달고, [zones]는
+ * 섬이 있는 지형 수만큼만 쓴다.
  * [currentStage] 위 다음 단계는 기록 도전, 그 위는 잠김이다([maxReached]면 다음 단계도 잠김). 노드를 누르면 [onNodeClick]에 단계를 넘긴다.
  * 원본은 홈 4안 `전체 여정` 화면 소스다.
  */
@@ -70,6 +73,7 @@ fun StageJourneyMap(
     zones: List<JourneyZoneText>,
     startLabel: String,
     modifier: Modifier = Modifier,
+    stageCount: Int = MAX_STAGE_COUNT,
     maxReached: Boolean = false,
     pickText: String? = null,
     contentDescription: String? = null,
@@ -77,21 +81,26 @@ fun StageJourneyMap(
     nodeModifier: (Int) -> Modifier = { Modifier },
     label: @Composable (stage: Int, state: StageNodeState) -> Unit,
 ) {
-    val scene = remember(currentStage, maxReached) { journeyScene(currentStage, maxReached) }
+    val count = stageCount.coerceIn(1, MAX_STAGE_COUNT)
+    val scene = remember(currentStage, maxReached, count) { journeyScene(currentStage, maxReached, count) }
     val palettes = LearnRunTheme.zones.all
+    val zoneCount = zoneCountOf(count)
     BoxWithConstraints(modifier) {
         val scale = maxWidth.value / MAP_WIDTH
+        // 맨 위 지형의 하늘에서 시작해 지형마다 가운데 섬 높이에 그 지형 하늘색을 둔다.
         val skyStops =
-            remember(palettes) {
-                val stops = mutableListOf<Pair<Float, Color>>(0f to palettes.last().skyTop)
-                for (z in ZONE_COUNT - 1 downTo 0) stops += (scene.at[z * 3 + 2].y / MAP_HEIGHT).toFloat() to palettes[z].skyMiddle
+            remember(palettes, scene) {
+                val stops = mutableListOf<Pair<Float, Color>>(0f to palettes[zoneCount - 1].skyTop)
+                for (z in zoneCount - 1 downTo 0) {
+                    stops += (scene.at[min(z * 3 + 2, count)].y / scene.height).toFloat() to palettes[z].skyMiddle
+                }
                 stops += 1f to palettes.first().skyHorizon
                 stops.toTypedArray()
             }
         Box(
             Modifier
                 .width(maxWidth)
-                .height((MAP_HEIGHT * scale).dp)
+                .height((scene.height * scale).dp)
                 .semantics { if (contentDescription != null) this.contentDescription = contentDescription },
         ) {
             Canvas(Modifier.fillMaxSize()) {
@@ -137,7 +146,7 @@ fun StageJourneyMap(
                         )
                         MapChip(slot.state, Modifier.layoutId(MapPart(slot.stage, MapPartKind.CHIP))) { label(slot.stage, slot.state) }
                     }
-                    zones.take(ZONE_COUNT).forEachIndexed { zone, text ->
+                    zones.take(zoneCount).forEachIndexed { zone, text ->
                         ZoneTag(zone, text, zoneStatus(zone, currentStage), Modifier.layoutId(MapPart(zone, MapPartKind.ZONE)))
                     }
                     if (pickText != null && scene.slots.any { it.state == StageNodeState.NEXT }) {
@@ -182,7 +191,7 @@ fun StageJourneyMap(
                                 }
 
                                 MapPartKind.START -> {
-                                    (MAP_WIDTH / 2 - w / 2) to (MAP_HEIGHT - START_DY)
+                                    (MAP_WIDTH / 2 - w / 2) to (scene.height - START_DY)
                                 }
                             }
                         placeable.place((x * unit).roundToInt(), (y * unit).roundToInt())
@@ -304,6 +313,7 @@ private class JourneySlot(
 )
 
 private class JourneyScene(
+    val height: Double,
     val at: List<GenPt>,
     val stars: List<JourneyStar>,
     val shapes: List<IslandShape>,
@@ -321,40 +331,47 @@ private fun journeyState(
     else -> StageNodeState.LOCKED
 }
 
+/** 섬이 하나라도 있는 지형 수. */
+private fun zoneCountOf(stageCount: Int): Int = (stageCount + 2) / 3
+
 private fun journeyScene(
     current: Int,
     maxReached: Boolean,
+    count: Int,
 ): JourneyScene {
+    // 맨 위 섬은 늘 MAP_TOP에 두고 아래로 단계 간격만큼 내려가므로, 높이는 단계 수에 따라 줄어든다.
+    val mapHeight = MAP_TOP + (count - 1) * STEP + MAP_BOTTOM
     // 섬 자리: 홀수 단계는 왼쪽, 짝수 단계는 오른쪽. 단계 시드로 조금씩 흔든다. 원본 `pos`
     val at =
-        List(STAGE_COUNT + 1) { n ->
+        List(count + 1) { n ->
             if (n == 0) {
                 GenPt(0.0, 0.0)
             } else {
                 val j = GenRng(seedOf(n + POS_SEED))
                 val x = (if (n % 2 == 1) LEFT_X else RIGHT_X) + j.rg(-X_JITTER, X_JITTER)
-                val y = MAP_TOP + (STAGE_COUNT - n) * STEP + j.rg(-Y_JITTER, Y_JITTER)
+                val y = MAP_TOP + (count - n) * STEP + j.rg(-Y_JITTER, Y_JITTER)
                 GenPt(x, y)
             }
         }
+    // 별은 우주 지형까지 이어진 여정에서만 뿌린다.
     val sr = GenRng(seedOf(STAR_SEED))
     val stars =
-        List(STAR_TOTAL) {
+        List(if (zoneCountOf(count) == ZONE_COUNT) STAR_TOTAL else 0) {
             val x = sr.next() * MAP_WIDTH
-            val y = STAR_TOP + sr.next() * (at[STAGE_COUNT - 3].y + STAR_BELOW)
+            val y = STAR_TOP + sr.next() * (at[count - 3].y + STAR_BELOW)
             val r = 0.6 + sr.next() * 1.3
             val o = 0.35 + sr.next() * 0.6
             JourneyStar(x.toFloat(), y.toFloat(), r.toFloat(), o.toFloat())
         }
     val shapes = mutableListOf<IslandShape>()
-    val drawings = arrayOfNulls<IslandDrawing>(STAGE_COUNT + 1)
+    val drawings = arrayOfNulls<IslandDrawing>(count + 1)
     val slots = mutableListOf<JourneySlot>()
-    for (n in STAGE_COUNT downTo 1) {
+    for (n in count downTo 1) {
         val q = at[n]
         val model = islandModel(n)
         val state = journeyState(n, current, maxReached)
         val prev = if (n > 1) at[n - 1] else null
-        val next = if (n < STAGE_COUNT) at[n + 1] else null
+        val next = if (n < count) at[n + 1] else null
         val drawing =
             drawIsland(
                 model,
@@ -377,20 +394,23 @@ private fun journeyScene(
         slots += JourneySlot(n, state, drawing, GenPt(drawing.top.x, drawing.top.y - d / 2 + 3))
     }
     // 하늘길: 아래 섬의 나가는 곳 → 위 섬의 들어오는 곳. 지나온 길은 진하게
-    shapes += skyPathShape(GenPt(MAP_WIDTH / 2 + 1, MAP_HEIGHT - START_PATH_DY), requireNotNull(drawings[1]?.entry), WALKED)
-    for (n in 1 until STAGE_COUNT) {
+    shapes += skyPathShape(GenPt(MAP_WIDTH / 2 + 1, mapHeight - START_PATH_DY), requireNotNull(drawings[1]?.entry), WALKED)
+    for (n in 1 until count) {
         val from = drawings[n]?.exit ?: continue
         val to = drawings[n + 1]?.entry ?: continue
         shapes += skyPathShape(from, to, if (n + 1 <= current) WALKED else AHEAD)
     }
-    return JourneyScene(at, stars, shapes, slots)
+    return JourneyScene(mapHeight, at, stars, shapes, slots)
 }
 
-private const val STAGE_COUNT = 30
+/** 한 여정의 최대 단계 수(004 FR-010). */
+const val MAX_STAGE_COUNT = 30
 private const val ZONE_COUNT = 10
 private const val MAP_WIDTH = 390.0
-private const val MAP_HEIGHT = 5420.0
+
+// 원본 지도(30단계, 높이 5420)의 맨 위·맨 아래 여백
 private const val MAP_TOP = 300.0
+private const val MAP_BOTTOM = 190.0
 private const val STEP = 170.0
 private const val ISLAND_UNIT = 10.5
 private const val LEFT_X = 122.0
@@ -456,6 +476,23 @@ private fun StageJourneyMapPreview() {
         StageJourneyMap(
             currentStage = 5,
             zones = names.mapIndexed { z, name -> JourneyZoneText(name, "스테이지 ${z * 3 + 1}~${z * 3 + 3}", "잠김") },
+            startLabel = "출발",
+            pickText = "오늘 추천",
+            modifier = Modifier.fillMaxWidth(),
+            label = { stage, _ -> Text("스테이지 $stage", style = LearnRunTheme.typography.micro) },
+        )
+    }
+}
+
+@Preview(name = "전체 여정 · 17단계 여정의 3단계", widthDp = 390, heightDp = 1400)
+@Composable
+private fun StageJourneyMapShortPreview() {
+    PreviewScreen {
+        val names = listOf("도시", "강변", "숲", "바다", "사막", "협곡")
+        StageJourneyMap(
+            currentStage = 3,
+            stageCount = 17,
+            zones = names.mapIndexed { z, name -> JourneyZoneText(name, "스테이지 ${z * 3 + 1}~${minOf(z * 3 + 3, 17)}", "잠김") },
             startLabel = "출발",
             pickText = "오늘 추천",
             modifier = Modifier.fillMaxWidth(),

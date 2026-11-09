@@ -56,8 +56,8 @@ enum class PhonePosition {
 }
 
 /**
- * 목표. 축에 맞는 값만 채운다(1.1.0).
- * RECORD는 distanceMeters 필수·targetTimeMs 선택, WEIGHT는 두 값 모두 선택, DURATION·DISTANCE는 해당 값 하나.
+ * 목표. 축에 맞는 값만 채운다(1.6.0).
+ * 시간 고정은 목표 거리를, 거리 고정은 목표 기록을 선택으로 더 둔다. 프로필 RECORD·WEIGHT는 유지한다.
  */
 data class Goal(
     val axis: Axis,
@@ -77,8 +77,8 @@ data class Goal(
 
             val allowed =
                 when (axis) {
-                    Axis.DURATION -> setOf("durationMs")
-                    Axis.DISTANCE -> setOf("distanceMeters")
+                    Axis.DURATION -> setOf("durationMs", "distanceMeters")
+                    Axis.DISTANCE -> setOf("distanceMeters", "targetTimeMs")
                     Axis.RECORD -> setOf("distanceMeters", "targetTimeMs")
                     Axis.WEIGHT -> setOf("targetWeightKg", "periodWeeks")
                 }
