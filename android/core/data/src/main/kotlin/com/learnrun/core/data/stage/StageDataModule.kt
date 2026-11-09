@@ -1,9 +1,11 @@
 package com.learnrun.core.data.stage
 
 import android.content.Context
+import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.repository.StageRepositoryImpl
 import com.learnrun.core.data.stage.usecase.ObserveTodayRunPlan
 import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.StageRuleEngine
 import com.learnrun.core.domain.stage.DefaultJourneyRules
 import com.learnrun.core.domain.stage.DefaultLadderReplacementRule
@@ -24,6 +26,9 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import javax.inject.Singleton
 
 @Module
@@ -43,6 +48,15 @@ object StageDataModule {
     @Provides
     @Singleton
     fun ladderRules(): LadderRules = DefaultLadderRules()
+
+    // 002 T187: app의 Application이 install해 예전 여정의 목표를 프로필 최종 목표로 한 번 맞춘다.
+    @Provides
+    @Singleton
+    fun journeyGoalProfileReconciler(
+        databases: UserDatabaseProvider,
+        profiles: ProfileRepository,
+    ): JourneyGoalProfileReconciler =
+        JourneyGoalProfileReconciler(databases, profiles, CoroutineScope(SupervisorJob() + Dispatchers.IO))
 
     @Provides
     @Singleton

@@ -15,6 +15,7 @@ import com.learnrun.core.data.records.RunCompletedSubscriber
 import com.learnrun.core.data.report.PendingReportStartup
 import com.learnrun.core.data.report.RecordCardImageStartup
 import com.learnrun.core.data.report.UploadHoldStartup
+import com.learnrun.core.data.stage.JourneyGoalProfileReconciler
 import com.learnrun.core.data.stage.JudgementApplier
 import com.learnrun.core.data.sync.ConnectivitySyncTrigger
 import com.learnrun.core.data.sync.OutboxSyncTrigger
@@ -55,6 +56,10 @@ class LearnRunApplication :
     // 003: 첫 여정을 시작하기 전에 축·목표가 바뀌면 같은 측정값으로 제안을 다시 만든다(FR-002).
     @Inject
     lateinit var pendingProposalRefresher: PendingProposalRefresher
+
+    // 002 T187: 2026-11-09 이전에 만든 늘리기·줄이기 여정의 목표를 비어 있는 프로필 최종 목표로 한 번 맞춘다.
+    @Inject
+    lateinit var journeyGoalProfileReconciler: JourneyGoalProfileReconciler
 
     @Inject
     lateinit var judgementApplier: JudgementApplier
@@ -135,6 +140,7 @@ class LearnRunApplication :
         connectivitySyncTrigger.install()
         outboxSyncTrigger.install()
         pendingProposalRefresher.install()
+        journeyGoalProfileReconciler.install()
         judgementApplier.install()
         uploadHoldStartup.install()
         pendingReportStartup.install()

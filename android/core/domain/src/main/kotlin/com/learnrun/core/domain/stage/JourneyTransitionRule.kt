@@ -271,12 +271,21 @@ class JourneyTransitionRule(
         // 2026-11-09부터 늘리기·줄이기 사다리의 최종 목표는 고른 여정 목표라 프로필 최종 목표와 다를 수 있다.
         // 사다리를 만들 때 남긴 프로필 목표가 지금 프로필과 같으면 같은 여정이다.
         if (saved.appliedProfileGoal?.goal == profile) return true
+        // 002 T187: 늘리기·줄이기 여정은 프로필 최종 목표가 여정 목표(journeyGoal)와 같으면 같은 여정이다(목표 하나로 합치기).
+        // 2026-11-09 이전에 만든 여정은 최종 목표 없이 journeyGoal만 있어, 앱이 프로필 최종 목표를 그 값으로 채워도 여정을 바꾸지 않는다.
+        val sameAsJourneyGoal =
+            when (saved.kind) {
+                JourneyKind.EXTEND -> profile.distanceMeters != null && profile.distanceMeters == saved.journeyGoal?.distanceMeters
+                JourneyKind.REDUCE -> profile.targetTimeMs != null && profile.targetTimeMs == saved.journeyGoal?.targetTimeMs
+                else -> false
+            }
         return when (saved.axis) {
             Axis.DURATION -> {
                 val fixed = profile.durationMs
                 fixed == saved.fixedDurationMs &&
                     (
                         weight ||
+                            sameAsJourneyGoal ||
                             profile.distanceMeters?.let { journeyRules.clampToLimits(profile)?.distanceMeters } ==
                             saved.finalTargetDistanceMeters
                     )
@@ -284,7 +293,10 @@ class JourneyTransitionRule(
 
             Axis.DISTANCE -> {
                 profile.distanceMeters == saved.targetDistanceMeters &&
-                    profile.targetTimeMs?.let { journeyRules.clampToLimits(profile)?.targetTimeMs } == saved.finalTargetRecordMs
+                    (
+                        sameAsJourneyGoal ||
+                            profile.targetTimeMs?.let { journeyRules.clampToLimits(profile)?.targetTimeMs } == saved.finalTargetRecordMs
+                    )
             }
 
             else -> {
