@@ -64,7 +64,7 @@ internal object WearScreenTokens {
     val body = TextStyle(fontSize = 11.sp)
     val number = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum")
     val goal = TextStyle(fontSize = 32.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum")
-    val timer = TextStyle(fontSize = 38.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum")
+    val timer = TextStyle(fontSize = 32.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum")
     val heartNumber = TextStyle(fontSize = 46.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum")
 }
 

@@ -5,6 +5,8 @@ import com.learnrun.core.data.network.dto.toDomainTracking
 import com.learnrun.core.data.network.dto.toDto
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.tracking.PaceState
+import com.learnrun.core.domain.tracking.RunSessionState
 import com.learnrun.core.domain.watch.AccountDeletionAck
 import com.learnrun.core.domain.watch.DeleteAccountData
 import com.learnrun.core.domain.watch.WatchAccountState
@@ -20,6 +22,7 @@ import com.learnrun.core.domain.watch.WatchPrepEnvelope
 import com.learnrun.core.domain.watch.WatchRecordAckResult
 import com.learnrun.core.domain.watch.WatchRunCommand
 import com.learnrun.core.domain.watch.WatchRunCommandType
+import com.learnrun.core.domain.watch.WatchRunDisplaySnapshot
 import com.learnrun.core.domain.watch.WatchRunRecord
 import com.learnrun.core.domain.watch.WatchRunRecordAck
 import com.learnrun.core.domain.watch.WatchRunRecordPart
@@ -69,6 +72,26 @@ object WatchMessageCodec {
     @Serializable
     private sealed interface WireMessage {
         val protocolVersion: String
+
+        @Serializable
+        @SerialName("runDisplay")
+        data class RunDisplay(
+            val runId: String,
+            val seq: Long,
+            val watchGeneratedAtNanos: Long,
+            val state: RunSessionState,
+            val elapsedMs: Long,
+            val distanceMeters: Double,
+            val currentPaceSecPerKm: Double?,
+            val paceState: PaceState?,
+            val cadenceSpm: Double?,
+            val remainingMs: Long?,
+            val remainingMeters: Double?,
+            val goalCompleted: Boolean,
+            val goalProgress: Double?,
+            val signalLost: Boolean,
+            override val protocolVersion: String,
+        ) : WireMessage
 
         @Serializable
         @SerialName("prep")
@@ -190,6 +213,30 @@ object WatchMessageCodec {
 
     private fun WatchMessage.toWire(): WireMessage? =
         when (this) {
+            is WatchRunDisplaySnapshot -> {
+                if (validate() is DomainResult.Failure) {
+                    null
+                } else {
+                    WireMessage.RunDisplay(
+                        runId.toString(),
+                        seq,
+                        watchGeneratedAtNanos,
+                        state,
+                        elapsedMs,
+                        distanceMeters,
+                        currentPaceSecPerKm,
+                        paceState,
+                        cadenceSpm,
+                        remainingMs,
+                        remainingMeters,
+                        goalCompleted,
+                        goalProgress,
+                        signalLost,
+                        protocolVersion,
+                    )
+                }
+            }
+
             is WatchPrepEnvelope -> {
                 WireMessage.Prep(WatchPrepPayload.encode(this), protocolVersion)
             }
@@ -261,6 +308,26 @@ object WatchMessageCodec {
 
     private fun WireMessage.toDomain(): WatchMessage =
         when (this) {
+            is WireMessage.RunDisplay -> {
+                WatchRunDisplaySnapshot(
+                    id(runId),
+                    seq,
+                    watchGeneratedAtNanos,
+                    state,
+                    elapsedMs,
+                    distanceMeters,
+                    currentPaceSecPerKm,
+                    paceState,
+                    cadenceSpm,
+                    remainingMs,
+                    remainingMeters,
+                    goalCompleted,
+                    goalProgress,
+                    signalLost,
+                    protocolVersion,
+                ).also { require(it.validate() is DomainResult.Success) }
+            }
+
             is WireMessage.Prep -> {
                 WatchPrepPayload.decode(payload, protocolVersion)
             }
