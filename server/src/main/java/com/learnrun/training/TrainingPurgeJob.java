@@ -78,7 +78,15 @@ public class TrainingPurgeJob {
             "DELETE FROM training.training_records WHERE pseudonym_key = ? AND expires_at <= ?",
             pseudonym,
             now);
-        // run 링크는 만료된 원본의 재수집 방지 표식으로 남긴다.
+        // run 링크는 만료된 원본의 재수집 방지 표식으로 남긴다. 여정 대응은 남은 기록이 쓰지 않으면 지운다.
+        jdbc.update(
+            """
+            DELETE FROM training_link.pseudonym_journey_links j WHERE j.pseudonym_link_id = ?
+            AND NOT EXISTS (SELECT FROM training.training_records t WHERE t.pseudonym_key = ?
+              AND t.start_conditions ->> 'journeyRefKey' = j.journey_ref_key::text)
+            """,
+            link.get("id"),
+            pseudonym);
         linker.relink(pseudonym);
       }
     }
