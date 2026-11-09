@@ -168,6 +168,10 @@ def checkoutForAndroid() {
 // 키는 Groovy가 아니라 bash가 펼친다. sh는 #!/bin/bash로 시작해 -x가 없으므로 키가 든 명령줄이 콘솔이나 build-android.log에 찍히지 않는다.
 def androidBuild(String gradleArgs) {
     sh 'rm -f build-android.log'
+    if (isDevPush) {
+        // collectApk가 이번 빌드에서 만든 fake APK를 고르는 기준 시각이다.
+        sh 'rm -rf apk-out && touch .android-start'
+    }
     def kakaoArgs = '-Plearnrun.kakaoMapEnabled=true "-Plearnrun.kakaoNativeAppKey=$KAKAO_NATIVE_APP_KEY"'
     dir('android') {
         for (phase in androidPhases(androidModules)) {
@@ -194,38 +198,63 @@ def androidBuild(String gradleArgs) {
     }
     if (isDevPush) {
         archiveArtifacts artifacts: 'android/app/build/outputs/apk/**/*.apk, android/wear/build/outputs/apk/**/*.apk', fingerprint: true
+        collectApk()
         // 노트북 agent에서 빌드했으면 controller가 publishApk로 올릴 수 있게 넘긴다.
-        stash name: 'apk', includes: 'android/app/build/outputs/apk/**/*.apk, android/wear/build/outputs/apk/**/*.apk', allowEmpty: true
+        stash name: 'apk', includes: 'apk-out/*', allowEmpty: true
     }
 }
 
-// dev push로 만든 APK를 호스트 /srv/learnrun/apk(컨테이너 /srv/learnrun-apk)에 올린다. nginx가 https://learn-run.run/download/로
-// 공개한다(infra/README.md). 빌드마다 번호 폴더를 만들고 latest 링크를 바꿔, 받는 도중에 파일이 바뀌지 않게 한다. 최근 5개만 남긴다.
-// 범위 빌드라 fake APK가 없으면 server APK만 올린다. controller에서 부른다.
+// 올릴 APK를 apk-out/에 공개 이름으로 모은다. 빌드한 곳(노트북 agent 또는 EC2)에서 부른다.
+// server APK는 dev push마다 assemble하므로, 다시 만들었든 up-to-date든 지금 소스와 맞다. 그래서 시각과 상관없이 모은다.
+// fake APK는 그 모듈이 범위에 들 때만 만든다. 출력 폴더에 예전 빌드의 것이 남아 있을 수 있어 .android-start보다 새것만 모은다.
+def collectApk() {
+    sh '''#!/bin/bash
+        set -eo pipefail
+        mkdir -p apk-out
+        pick() {
+            local f
+            f=$(find "$1" -maxdepth 1 -name '*.apk' $3 2>/dev/null | head -1 || true)
+            if [ -n "$f" ]; then cp "$f" "apk-out/$2"; fi
+        }
+        pick android/app/build/outputs/apk/server/debug learnrun-app.apk
+        pick android/wear/build/outputs/apk/server/debug learnrun-wear.apk
+        pick android/app/build/outputs/apk/fake/debug learnrun-app-fake.apk '-newer .android-start'
+        pick android/wear/build/outputs/apk/fake/debug learnrun-wear-fake.apk '-newer .android-start'
+        ls -l apk-out
+    '''
+}
+
+// apk-out/의 APK를 호스트 /srv/learnrun/apk(컨테이너 /srv/learnrun-apk)에 올린다. nginx가 https://learn-run.run/download/로
+// 공개한다(infra/README.md). 빌드마다 번호 폴더를 만들고 latest 링크를 바꿔, 받는 도중에 파일이 바뀌지 않게 한다.
+// 이번 빌드에 없는 APK(범위 밖이라 만들지 않은 fake)는 이전 latest에서 이어 받는다. controller에서 부른다.
 def publishApk() {
     sh '''#!/bin/bash
         set -eo pipefail
         root=/srv/learnrun-apk
         dir="$root/builds/$BUILD_NUMBER"
-        rm -rf "$dir" && mkdir -p "$dir"
-        # 증분 빌드라 예전 빌드의 APK가 출력 폴더에 남아 있을 수 있다. 이번 Android 단계 뒤에 만든 것만 올린다.
-        put() {
-            f=$(find "$1" -maxdepth 1 -name '*.apk' -newer .android-start 2>/dev/null | head -1 || true)
-            if [ -n "$f" ]; then cp "$f" "$dir/$2"; fi
-        }
-        put android/app/build/outputs/apk/server/debug learnrun-app.apk
-        put android/wear/build/outputs/apk/server/debug learnrun-wear.apk
-        put android/app/build/outputs/apk/fake/debug learnrun-app-fake.apk
-        put android/wear/build/outputs/apk/fake/debug learnrun-wear-fake.apk
-        if [ ! -f "$dir/learnrun-app.apk" ]; then
+        if [ ! -f apk-out/learnrun-app.apk ]; then
             echo "올릴 APK가 없다."
-            rm -rf "$dir"
             exit 1
         fi
-        printf 'build #%s\\ncommit %s\\nbuilt %s\\n' "$BUILD_NUMBER" "$GIT_COMMIT" "$(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M KST')" > "$dir/build.txt"
+        rm -rf "$dir" && mkdir -p "$dir"
+        cp apk-out/*.apk "$dir/"
+        carried=""
+        if [ -d "$root/latest/" ]; then
+            for f in "$root"/latest/*.apk; do
+                [ -e "$f" ] || continue
+                n=$(basename "$f")
+                if [ ! -e "$dir/$n" ]; then cp "$f" "$dir/$n" && carried="$carried $n"; fi
+            done
+        fi
+        {
+            printf 'build #%s\ncommit %s\nbuilt %s\n' "$BUILD_NUMBER" "$GIT_COMMIT" "$(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M KST')"
+            if [ -n "$carried" ]; then printf 'from previous build:%s\n' "$carried"; fi
+        } > "$dir/build.txt"
         chmod -R a+rX "$dir"
         ln -sfn "builds/$BUILD_NUMBER" "$root/latest.new" && mv -T "$root/latest.new" "$root/latest"
-        ls -1 "$root/builds" | sort -n | head -n -5 | while read -r old; do rm -rf "$root/builds/$old"; done
+        # 빌드 번호 이름의 폴더만 정리한다. 최근 5개를 남긴다.
+        find "$root/builds" -mindepth 1 -maxdepth 1 -type d -regex '.*/[0-9]+' -printf '%f\n' | sort -n | head -n -5 \
+            | while read -r old; do rm -rf "${root:?}/builds/$old"; done
         ls -l "$dir"
     '''
 }
@@ -493,8 +522,6 @@ pipeline {
                     when { expression { runAndroid } }
                     steps {
                         script {
-                            // publishApk가 이번 빌드에서 만든 APK만 고르는 기준 시각이다.
-                            sh 'touch .android-start'
                             if (androidAgentReady()) {
                                 try {
                                     node('android') {
@@ -511,8 +538,8 @@ pipeline {
                                     unstash 'android-log'
                                 }
                                 if (isDevPush) {
-                                    // controller에 남은 예전 EC2 빌드 APK가 섞이지 않게 지우고 받는다.
-                                    sh 'rm -rf android/app/build/outputs/apk android/wear/build/outputs/apk'
+                                    // controller에 남은 예전 EC2 빌드의 apk-out이 섞이지 않게 지우고 받는다.
+                                    sh 'rm -rf apk-out'
                                     unstash 'apk'
                                 }
                             } else {

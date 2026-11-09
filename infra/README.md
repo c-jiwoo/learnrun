@@ -72,13 +72,13 @@ cd jenkins && docker compose up -d --build
 
 ## dev 빌드 APK 다운로드
 
-dev push 빌드가 성공하면 Jenkinsfile `publishApk`가 APK를 호스트 `/srv/learnrun/apk/builds/<빌드 번호>/`에 올리고 `latest` 링크를 바꾼다. nginx가 이 폴더를 `https://learn-run.run/download/`로 공개한다. 링크만 알면 누구나 받는다(2026-11-09 결정).
+dev push 빌드가 성공하면 Jenkinsfile `collectApk`·`publishApk`가 APK를 호스트 `/srv/learnrun/apk/builds/<빌드 번호>/`에 올리고 `latest` 링크를 바꾼다. nginx가 이 폴더를 `https://learn-run.run/download/`로 공개한다. 링크만 알면 누구나 받는다(2026-11-09 결정).
 
 | 주소 | 내용 |
 | --- | --- |
 | `/download/latest/learnrun-app.apk` | 앱, 개발 서버(server flavor) |
 | `/download/latest/learnrun-wear.apk` | 워치, 개발 서버 |
-| `/download/latest/learnrun-app-fake.apk`, `learnrun-wear-fake.apk` | fake flavor. 그 빌드에서 앱·워치 모듈이 바뀌었을 때만 있다 |
+| `/download/latest/learnrun-app-fake.apk`, `learnrun-wear-fake.apk` | fake flavor. 그 빌드에서 앱·워치 모듈이 범위에 들지 않아 만들지 않았으면 이전 빌드의 것을 이어 받는다(`build.txt`의 `from previous build`) |
 | `/download/latest/build.txt` | 빌드 번호·커밋·빌드 시각(KST) |
 | `/download/builds/` | 최근 5개 빌드 |
 
