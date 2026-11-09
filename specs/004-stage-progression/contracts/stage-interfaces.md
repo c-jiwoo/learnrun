@@ -10,7 +10,7 @@
 | --- | --- |
 | `StageRuleEngine.prepare(state, reservations, clock): StartDecision` | 저장된 프로필·여정·근거 기록을 받는 확장 입력으로 축·고정값·최종 목표 변경을 계산한다(spec FR-042). 주 전환·주간 빈도와 기존 만기 예약도 평가한다. 순수 함수이며 기존 세 인자 호출은 호환용으로 유지한다. |
 | `StageRuleEngine.applyJudgement(state, run): StageDecision` | research §4 규칙. 결과에 run 판정 영역·StageState 변경·guide 추가를 담는다. |
-| `StageRuleEngine.createInitialLadder(reservation: LadderReservation, choice: LadderChoice, weeklyFrequency: Int, clock: Clock, journeyGoal: Goal? = null, longestContinuous: ContinuousSegment? = null): InitialLadder` | 첫 측정 결과의 "시작" 확정용. `JourneyRules.firstJourney`로 만든 첫 여정(`journeyIndex = 1`, 1단계 목표·목표 페이스, 도전 목표), 001 `Journey`, `WeeklyPlanner`로 계산한 적용 주 첫 guide를 돌려준다. `choice`는 2.0.0부터 항상 기본값이며 다른 값은 `Validation`이다. `journeyGoal`은 30단계로 최종 목표에 못 닿을 때 003 측정 결과 화면에서 사용자가 고른 중간 목표다. 004가 `firstJourney`의 범위 안인지 다시 검사하고, 중간 목표가 필요한데 비었거나 범위 밖이거나 닿는 여정에 최종 목표와 다른 값이 오면 `Validation`이다. `longestContinuous`는 처음 달려요 측정일 때 003이 측정 결과 화면과 같은 값을 넘긴다(§5). 두 인자 모두 001 port(`createInitialLadder`·`selectLadder`) 개정이 필요하다. 순수 함수. 저장은 001 `StageRepository.selectLadder`가 하고 004는 `selectLadder`를 구현하지 않는다(§5). |
+| `StageRuleEngine.createInitialLadder(reservation: LadderReservation, choice: LadderChoice, weeklyFrequency: Int, clock: Clock, journeyGoal: Goal? = null): InitialLadder` | 첫 측정 결과의 "시작" 확정용. `JourneyRules.firstJourney`로 만든 첫 여정(`journeyIndex = 1`, 1단계 목표·목표 페이스, 도전 목표), 001 `Journey`, `WeeklyPlanner`로 계산한 적용 주 첫 guide를 돌려준다. `choice`는 2.0.0부터 항상 기본값이며 다른 값은 `Validation`이다. `journeyGoal`은 30단계로 최종 목표에 못 닿을 때 003 측정 결과 화면에서 사용자가 고른 중간 목표다. 004가 `firstJourney`의 범위 안인지 다시 검사하고, 중간 목표가 필요한데 비었거나 범위 밖이거나 닿는 여정에 최종 목표와 다른 값이 오면 `Validation`이다. 이 인자는 001 port(`createInitialLadder`·`selectLadder`) 개정이 필요하다. 처음 달려요 측정의 `longestContinuous` 인자는 2026-11-09에 없앴다(§5). 순수 함수. 저장은 001 `StageRepository.selectLadder`가 하고 004는 `selectLadder`를 구현하지 않는다(§5). |
 | `StageRepository.prepareStart(StartRequest): RunStartSnapshot` | 001 `StageRepositoryImpl`(`android/core/data/.../repository/`)에 004가 규칙 연결을 더한다. 한 Room 트랜잭션에서 현재 프로필·기존 만기 예약 평가 → 목표 변경 여정 생성(필요할 때) → `RunSelection` 재해석 → snapshot 반환. 측정 출발은 stage 값을 비운 snapshot을 돌려준다. 006 `RunSessionController.start`가 부르고, 005가 "워치만"으로 넘길 때도 `mode = WATCH`로 직접 부른다(아래). |
 | `StageRepository.finalizeJudgement(runId, result)` | `JudgementApplier`가 호출. 최신 Room 값으로 재계산해 저장하며, 반환형은 `DomainResult<Unit>`이다. 이미 최종 상태이거나 아직 확정할 수 없으면 저장 없이 성공할 수 있다. 실제 확정 여부는 저장된 `judgement.status`로 확인한다. |
 
@@ -167,14 +167,14 @@ LadderCalculator.stepAt(ladder: StageLadder, n: Int): LadderStep?
 
 ```text
 JourneyRules.vdot(distanceMeters: Double, durationMs: Long): Double
-JourneyRules.firstJourney(measurement: MeasurementResult, target: ProfileStageTarget, longestContinuous: ContinuousSegment?): JourneyPreview   // FR-008, FR-036
+JourneyRules.firstJourney(measurement: MeasurementResult, target: ProfileStageTarget): JourneyPreview   // FR-008, FR-036
 JourneyRules.nextJourney(previous: StageLadder, clearedRun: RunRecord, target: ProfileStageTarget): JourneyPreview   // FR-039
 JourneyRules.goalChangeJourney(basis: RunRecord or MeasurementResult, hasDoneFixedValue: Boolean, target: ProfileStageTarget): JourneyPreview   // FR-042
 JourneyRules.recommendedFinalTarget(vdot: Double, target: ProfileStageTarget): Goal   // 최종 목표를 비웠을 때의 추천값
 JourneyRules.clampToLimits(goal: Goal): Goal?   // FR-010. 범위를 벗어나 더 어려운 값이 없으면 null
 ```
 
-`longestContinuous`는 `ContinuousSegment{durationMs, distanceMeters}`이고, 처음 달려요(`WALK_RUN`) 측정에서 실제로 가장 길게 쉬지 않고 달린 구간이다. 이 값은 저장하지 않으므로 003이 측정 run에서 `MeasurementComputation`으로 다시 구해 넘긴다. 004는 run 구간을 다시 읽지 않고 이 값을 버티기 1단계(× 0.9) 계산에만 쓴다. 처음 달려요 측정인데 null이면 `Validation`이고, 일반 측정에서는 null을 넘기며 쉬지 않고 달린 거리·시간은 `measurement`에서 읽는다. 재측정 경로(`ReassessmentLevelRule`, 긴 휴식 뒤 `PreviewNextJourney(measurementId)`)도 같은 값을 받는다.
+(2026-11-09 변경) `longestContinuous: ContinuousSegment?` 인자는 없앤다. 처음 달려요 측정(003 FR-001)도 쉬지 않고 달리므로 버티기 1단계는 모든 측정에서 `measurement`의 쉬지 않고 달린 시간·거리(`sustainedMs`·`distanceMeters`) × 0.9이고, 이전 `WALK_RUN` 측정도 같다(spec FR-036). 004는 run 구간을 읽지 않는다. 재측정 경로(`ReassessmentLevelRule`, 긴 휴식 뒤 `PreviewNextJourney(measurementId)`), 기존 계정 처리(FR-043)와 `createInitialLadder`·`acceptReassessmentJourney`도 이 값을 받지 않는다. 이전에는 처음 달려요(`WALK_RUN`) 측정에서 003이 다시 구한 가장 긴 달리기 구간을 이 인자로 받았다.
 
 `JourneyPreview`는 측정 결과 화면(003)과 다음 목표 정하기(004)가 함께 쓰는 미리보기 값이다. `kind`, 1단계 목표·페이스 범위, 여정 목표, 단계 수, 걷기 기준으로 버티기가 됐는지와 중간 목표 값을 담는다. 중간 목표 값은 30단계로 닿을 수 있는 최대값 `reachableGoal`, 후보 `intermediateOptions`(spec FR-010), 기본 선택 `defaultIntermediate`(후보 중 가장 큰 값)이고, 30단계로 닿으면 후보가 비어 있어 화면이 선택 UI를 보여 주지 않는다. 003 측정 결과 화면과 004 다음 목표 정하기는 같은 선택 UI(`core/designsystem` 공용 컴포넌트)를 쓴다.
 
@@ -188,7 +188,7 @@ WorldRecordLimit.maxDistanceMeters(durationMs: Long): Double      // 이 거리�
 ## 6. 여정 중간 재측정 수준(FR-041) — 003·011
 
 ```text
-ReassessmentLevelRule.evaluate(ladder: StageLadder, state: StageState, measurement: MeasurementResult, longestContinuous: ContinuousSegment?): ReassessmentLevel
+ReassessmentLevelRule.evaluate(ladder: StageLadder, state: StageState, measurement: MeasurementResult): ReassessmentLevel
 // AtStage(n) / BelowFirstStage(proposal: JourneyPreview)
 ```
 
@@ -227,5 +227,5 @@ feature/stage는 다른 feature 모듈을 참조하지 않는다. app 모듈 `Le
 | `STAGE_JOURNEY_COMPLETE` | 여정 마지막 단계 통과 → 도전 불가, 다음 목표 정하기, 도전 차례는 기록 유지 |
 | `STAGE_NEXT_JOURNEY` | 30분 여정 마지막 단계 5.08km로 통과 → 다음 목표 6km → 2번째 여정 1단계 5.08km |
 | `STAGE_NEXT_GOAL_LONG_BREAK` | 다음 목표 대기, 마지막 완료 러닝이 20일 전(그 뒤 중단한 러닝 하나는 기준에서 뺌) → `longBreak = true`, 실력 재기 안내 |
-| `STAGE_FIRST_JOURNEY_INTERMEDIATE` | 처음 달려요 최장 연속 3분, 30분 고정 → 버티기 1단계 2분 42초, 중간 목표 후보와 기본 선택(가장 큰 값) |
+| `STAGE_FIRST_JOURNEY_INTERMEDIATE` | 쉬지 않고 달린 시간 3분(걷기 기준보다 느린 측정), 30분 고정 → 버티기 1단계 2분 42초, 중간 목표 후보와 기본 선택(가장 큰 값) |
 | `STAGE_GOAL_CHANGE_IMMEDIATE` | 시간 고정 30분 스테이지 6(최근 통과 4.35km) → 거리 고정 5km → 새 줄이기 여정 1단계 38:35 |

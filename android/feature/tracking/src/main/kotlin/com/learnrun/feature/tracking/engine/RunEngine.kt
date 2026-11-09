@@ -21,6 +21,7 @@ import com.learnrun.core.domain.port.TrackingPatch
 import com.learnrun.core.domain.port.TrackingResult
 import com.learnrun.core.domain.report.ShortRunPolicy
 import com.learnrun.core.domain.tracking.AltitudeSource
+import com.learnrun.core.domain.tracking.CadenceDiagnostics
 import com.learnrun.core.domain.tracking.CompletionEvaluator
 import com.learnrun.core.domain.tracking.ContinuousMovingTracker
 import com.learnrun.core.domain.tracking.EngineTick
@@ -103,6 +104,7 @@ class RunEngine(
     private val onPauseLong: () -> Unit = {},
     // 재개·종료 때 30분 알림을 지운다.
     private val onPauseLongDismiss: () -> Unit = {},
+    private val cadenceDiagnostics: CadenceDiagnostics = CadenceDiagnostics(),
 ) {
     private var session = session
     private var state = session.state
@@ -140,7 +142,7 @@ class RunEngine(
     private var firstSlowDistanceNanos: Long? = null
     private val gapWindow = LiveGapWindow(config)
     private val smoother = AltitudeSmoother()
-    private val cadence = CadenceTracker(context.mode, phoneCadenceAvailable, config, restored, session.stepCounterBase)
+    private val cadence = CadenceTracker(context.mode, phoneCadenceAvailable, config, restored, session.stepCounterBase, cadenceDiagnostics)
     private val paceCoach = PaceCoach(config).also { it.restore(session.paceCoachState) }
     private val headwind = HeadwindDetector(context.weather, config)
     private val targetDistance =
@@ -321,6 +323,11 @@ class RunEngine(
 
     /** 013 워치 실시간 케이던스·심박. */
     fun onWatch(sample: WatchLiveSample) {
+        if (sample.cadenceSpm !=
+            null
+        ) {
+            cadenceDiagnostics.received("phone_engine", monotonic.elapsedRealtimeNanos(), sample.elapsedRealtimeNanos)
+        }
         cadence.onWatch(sample)
     }
 

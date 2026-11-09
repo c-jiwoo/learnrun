@@ -10,11 +10,13 @@ import com.learnrun.core.data.watch.WatchPrepReceiver
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.tracking.CadenceDiagnostics
 import com.learnrun.core.domain.tracking.LocationFix
 import com.learnrun.core.domain.watch.DeleteAccountData
 import com.learnrun.core.domain.watch.WatchCommandApplier
 import com.learnrun.core.domain.watch.WatchMeasurementStarter
 import com.learnrun.core.domain.watch.WatchMessage
+import com.learnrun.core.domain.watch.WatchRunDisplaySnapshot
 import com.learnrun.core.domain.watch.WatchRunRecordAck
 import com.learnrun.wear.run.PhoneWatchDisplay
 import com.learnrun.wear.run.WearHaptic
@@ -107,6 +109,11 @@ class WearWatchRuntime private constructor(
             clock = DomainSystemClock as Clock,
             scope = scope,
             onFinished = { transfer.flushQuietly(force = true) },
+            cadenceDiagnostics = {
+                CadenceDiagnostics { message ->
+                    if (Log.isLoggable(CADENCE_TRACE_TAG, Log.DEBUG)) Log.d(CADENCE_TRACE_TAG, "mode=WATCH $message")
+                }
+            },
         )
 
     private val router =
@@ -173,6 +180,11 @@ class WearWatchRuntime private constructor(
     }
 
     fun receive(message: WatchMessage) {
+        // 표시는 최신 값만 즉시 반영한다. 명령 큐·센서 재전송·종료 기록 송신을 매초 깨우지 않는다.
+        if (message is WatchRunDisplaySnapshot) {
+            phoneWatchDisplay.update(message)
+            return
+        }
         queue.trySend(message)
         // phone에서 메시지가 왔으면 연결된 것이다. 끊긴 동안 남은 packet을 보낸다. 계정 삭제 요청은 지울 데이터라 보내지 않는다.
         if (message is DeleteAccountData) return
@@ -319,7 +331,7 @@ class WearWatchRuntime private constructor(
             check(runController.enterPhoneWatch() is DomainResult.Success) { "기존 워치 준비를 정리하지 못했다" }
             onAcquired()
             val runId = checkNotNull(applier.runId)
-            phoneWatchDisplay.start(maxHeartRateBpm)
+            phoneWatchDisplay.start(maxHeartRateBpm, runId)
             // 센서가 첫 값을 내기 전에 구독을 마친다.
             stream.start(runId, sensor.samples())
         }
@@ -365,6 +377,8 @@ class WearWatchRuntime private constructor(
     }
 
     companion object {
+        private const val CADENCE_TRACE_TAG = "CadenceTrace"
+
         private val logger = Logger.getLogger(WearWatchRuntime::class.java.name)
         private const val RETRY_INTERVAL_MS = 30_000L
 

@@ -12,7 +12,7 @@ import com.learnrun.core.domain.model.RunId
  * 필드를 지우거나 의미를 바꾸면 major를, 읽지 않아도 되는 필드를 더하면 minor를 올린다.
  */
 object WatchProtocol {
-    const val VERSION = "1.1"
+    const val VERSION = "1.2"
 
     private val FORMAT = Regex("^(\\d+)\\.(\\d+)$")
 

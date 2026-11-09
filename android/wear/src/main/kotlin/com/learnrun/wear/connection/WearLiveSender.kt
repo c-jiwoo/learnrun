@@ -34,6 +34,11 @@ class WearLiveSender(
             for (packet in pending) {
                 sender.transmit(packet)
                 trace.sent(runId, packet.seq, packet.watchElapsedRealtimeNanos)
+                if (packet.cadenceSpm !=
+                    null
+                ) {
+                    trace.cadencePacket(runId, packet.seq, packet.watchElapsedRealtimeNanos, "watch_send_complete")
+                }
             }
         }
         var seq = sender.nextSeq(runId)

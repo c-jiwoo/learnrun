@@ -77,6 +77,9 @@ class PhoneWatchSessionBridge(
     private val sequencer = WatchCommandSequencer()
     private var sessionReader: RunSessionReader? = null
 
+    @Volatile
+    private var displayClock: Pair<RunId, WatchClockSync>? = null
+
     private val measuring = MutableStateFlow<RunId?>(null)
 
     /** 지금 워치와 함께 측정 중인 run. 없으면 null이다. US5 [WatchAvailabilityObserver]가 측정 중에만 연결 상태를 폴링한다. */
@@ -104,6 +107,7 @@ class PhoneWatchSessionBridge(
                 throw e
             }
         if (clock != null) {
+            displayClock = runId to clock
             live.open(runId, clock)
             onClockSynced(runId, clock)
             watchRun = runId
@@ -122,18 +126,21 @@ class PhoneWatchSessionBridge(
         outbox.sendQuietly(sequencer.next(runId, WatchRunCommandType.FINISH))
         live.close(runId)
         if (watchRun == runId) {
+            displayClock = null
             watchRun = null
             watchPaused = false
         }
     }
 
     override suspend fun reattach(runId: RunId) {
+        displayClock = null
         sequencer.raiseTo(runId, elapsedMillis())
         watchRun = runId
         watchPaused = false
         // 워치가 아직 측정 중이면 시작 명령 없이 수신만 다시 연다. 보정하지 못하면 샘플은 받지 않고 종료 명령만 보낸다.
         val clock = withTimeoutOrNull(timeout.toMillis()) { syncClock() }
         if (clock != null && watchRun == runId) {
+            displayClock = runId to clock
             live.open(runId, clock)
             onClockSynced(runId, clock)
         }
@@ -150,6 +157,9 @@ class PhoneWatchSessionBridge(
         scope: CoroutineScope,
     ) {
         sessionReader = reader
+        PhoneWatchDisplayPublisher(outbox, elapsedRealtimeNanos) { runId ->
+            displayClock?.takeIf { it.first == runId }?.second
+        }.start(reader, activeRun, scope)
         reader.events
             .onEach { event ->
                 val runId = watchRun ?: return@onEach
@@ -167,12 +177,14 @@ class PhoneWatchSessionBridge(
                     }
 
                     is RunEvent.Finishing -> {
+                        displayClock = null
                         // 저장 성공과 무관하게 획득부터 멈춘다. 수신·재전송 버퍼는 확정까지 유지하고 ACK는 저장소가 맡는다.
                         outbox.sendQuietly(sequencer.next(runId, WatchRunCommandType.FINISH))
                     }
 
                     is RunEvent.Finished -> {
                         if (event.runId == runId) {
+                            displayClock = null
                             outbox.sendQuietly(sequencer.next(runId, WatchRunCommandType.FINISH))
                             live.close(runId)
                             watchRun = null

@@ -69,11 +69,33 @@ interface WatchLatencyTrace {
         /** debug 빌드에서만 logcat에 남긴다. release 빌드는 아무것도 하지 않는다. */
         fun forBuild(): WatchLatencyTrace = if (BuildConfig.DEBUG) LogcatWatchLatencyTrace else None
     }
+
+    /** 기존 지연 로그에서 케이던스 packet을 구분한다. 값은 기록하지 않는다. */
+    fun cadencePacket(
+        runId: RunId,
+        seq: Long,
+        sampleNanos: Long,
+        stage: String,
+    ) = Unit
 }
 
 /** `adb logcat -s WatchLatency`로 모은다. 형식은 field-test-results.md 5절과 맞춘다. */
 internal object LogcatWatchLatencyTrace : WatchLatencyTrace {
     const val TAG = "WatchLatency"
+
+    override fun cadencePacket(
+        runId: RunId,
+        seq: Long,
+        sampleNanos: Long,
+        stage: String,
+    ) {
+        if (!Log.isLoggable("CadenceTrace", Log.DEBUG)) return
+        val now = SystemClock.elapsedRealtimeNanos()
+        Log.d(
+            "CadenceTrace",
+            "stage=$stage run=${runId.value} seq=$seq sampleMs=${sampleNanos.ms()} nowMs=${now.ms()} ageMs=${(now - sampleNanos).ms()}",
+        )
+    }
 
     override fun opened(
         runId: RunId,
