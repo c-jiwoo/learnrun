@@ -130,6 +130,7 @@ v3 실패 3건은 모두 안내 run이고 응답이 비었다. 같은 입력을 
 - p90 차이 2.07초(회차별 1.1초·2.4초). 기준을 0.07초 넘는다. AI 카드 접힘 한도 15초보다는 4초 여유가 있다.
 - `report-v3` 이유를 서버 `RecommendationReasonValidator`(validator-v4, `expectsWithLevel`)에 넣었다: 받아야 할 22건 모두 통과(안내 20, BELOW_THRESHOLD 2), 받지 않을 NOT_CHALLENGE 8건은 모두 null로 왔다.
 - 안내 이유 예: "오늘 30분 동안 4.21km를 달려 6단계 목표 4.20km를 넘었으니 다음엔 6단계까지 도전해 봐도 괜찮아요", "오늘 5km를 33분 39초에 달려 3단계 목표 33분 45초보다 빨랐으니 다음엔 3단계까지 도전해 봐도 괜찮아요", "오늘 11분 52초 동안 이어 달려 3단계 목표 11분 15초를 채웠으니 다음엔 3단계까지 도전해 봐도 괜찮아요".
+- 다시 볼 조건: dev 실사용 run 20건이 쌓이면 `feedback_requests` 처리 시간 p90과 세 칸 통과율을 `report-v2` 기간과 비교한다(spec SC-012 예외).
 - 되돌리기: `LEARNRUN_FEEDBACK_PROMPT_VERSION=report-v2`(수준 안내 이유만 끔)로 서버를 다시 띄운다(`infra/dev-server/server.env.example`).
 
 ## T098 — quickstart R·W·N·C·O 실행(로컬 서버·fake provider)

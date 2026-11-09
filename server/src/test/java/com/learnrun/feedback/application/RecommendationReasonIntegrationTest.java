@@ -273,6 +273,9 @@ class RecommendationReasonIntegrationTest extends EmbeddedPostgresIntegrationTes
 
     assertEquals("GENERATED", requestValue(runId, "status"));
     assertNull(resultValue(runId, "recommendation_reason_status"));
+    // report-v2는 안내 이유를 받지 않으므로 입력에 안내를 넣지 않는다.
+    JsonNode input = objectMapper.readTree(requestValue(runId, "input_summary::text"));
+    assertTrue(input.get("levelGuidance").isNull());
     JsonNode validation = objectMapper.readTree(requestValue(runId, "validation::text"));
     assertEquals(
         "REASON_UNEXPECTED", validation.get("recommendationReason").get("failed").asText());

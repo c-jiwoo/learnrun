@@ -151,7 +151,7 @@ public class RecommendationReasonValidator {
 
   /**
    * 결과 수준 안내 이유(018 T119). 더 높은 단계에 도전해도 된다는 방향이라 기록 도전과 같은 반대 행동 표현(쉬기·유지·단계 낮추기)을 막고, 안내 단계를
-   * "N단계"로 말해야 하며 안내 단계와 지금 단계 말고 다른 단계를 말하면 안 된다.
+   * "N단계"로 말해야 하며 안내 단계와 지금 단계 말고 다른 단계를 말하면 안 된다. 단계 번호 말고 근거 숫자(오늘 값·단계 목표)가 하나는 있어야 한다.
    */
   private ValidationOutcome levelOutcome(
       String compact, FeedbackInput input, List<String> passed, String text) {
@@ -177,6 +177,10 @@ public class RecommendationReasonValidator {
     if (!saidLevel) {
       return new ValidationOutcome.Rejected(
           BASIS_MISMATCH, "안내 단계 " + level + "단계를 말하지 않음", passed);
+    }
+    // 근거 숫자(오늘 값이나 단계 목표)가 하나는 있어야 한다. 숫자가 맞는지는 앞의 숫자 검사가 이미 봤다.
+    if (!compact.replaceAll("\\d+단계", "").matches(".*\\d.*")) {
+      return new ValidationOutcome.Rejected(BASIS_MISMATCH, "근거 숫자 없음", passed);
     }
     passed.add("reason-basis");
     return new ValidationOutcome.Passed(List.of(text), null, passed);

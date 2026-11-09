@@ -305,7 +305,10 @@ public class FeedbackWorker {
             new FeedbackInputAssembler.Extras(
                 stageRunOrdinal(run),
                 experience(run.getUserId()),
-                levelGuidance.read(run.getUserId(), start, tracking, runReport)));
+                // 결과 수준 안내는 그 이유를 받는 템플릿(report-v3)에만 보낸다. 쓰지 않는 템플릿에 값을 더 보내지 않는다.
+                prompts.explainsLevelGuidance()
+                    ? levelGuidance.read(run.getUserId(), start, tracking, runReport)
+                    : null));
     RenderedPrompt prompt = prompts.render(input);
     // 재배포 전부터 대기하던 요청도 실제 호출·검사에 사용하는 버전을 남긴다.
     FeedbackRequestEntity.Versions versions = prompts.versions();
@@ -366,7 +369,7 @@ public class FeedbackWorker {
           case ValidationOutcome.SectionsPassed passed -> {
             report.put("passed", passed.passedSteps());
             RecommendationReasonResult reason =
-                recommendationReason(success.parsed(), input, report);
+                recommendationReason(success.parsed(), input, runReport, report);
             finish(
                 id,
                 FeedbackStatus.GENERATED,
@@ -405,16 +408,24 @@ public class FeedbackWorker {
    */
   @Nullable
   private RecommendationReasonResult recommendationReason(
-      @Nullable ProviderOutput parsed, FeedbackInput input, Map<String, Object> report) {
+      @Nullable ProviderOutput parsed,
+      FeedbackInput input,
+      @Nullable Report runReport,
+      Map<String, Object> report) {
     if (!prompts.asksRecommendationReason()) {
       return null;
     }
     String raw =
         parsed instanceof ProviderOutput.Sections sections ? sections.recommendationReason() : null;
+    // report-v2 입력에는 결과 수준 안내를 넣지 않으므로 안내가 있는 run인지는 report에서 본다.
+    boolean levelGuidance =
+        runReport != null
+            && runReport.recommendation() != null
+            && runReport.recommendation().levelGuidance() != null;
     boolean expected =
         prompts.explainsLevelGuidance()
             ? RecommendationReasonValidator.expectsWithLevel(input)
-            : RecommendationReasonValidator.expects(input);
+            : RecommendationReasonValidator.expects(input) && !levelGuidance;
     if (!expected) {
       if (raw != null && !raw.isBlank()) {
         report.put("recommendationReason", Map.of("failed", "REASON_UNEXPECTED"));

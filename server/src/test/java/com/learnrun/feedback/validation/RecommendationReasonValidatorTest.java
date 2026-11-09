@@ -238,6 +238,8 @@ class RecommendationReasonValidatorTest {
         "REASON_BASIS_MISMATCH");
     assertRejected(
         validator.validate("오늘 4.32km를 달려 2단계 목표를 넘었어요.", true, input), "REASON_BASIS_MISMATCH");
+    assertRejected(
+        validator.validate("오늘 기록이 좋아서 7단계까지 도전해 봐도 괜찮아요.", true, input), "REASON_BASIS_MISMATCH");
   }
 
   @Test
