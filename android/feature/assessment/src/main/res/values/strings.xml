@@ -13,7 +13,7 @@
     <string name="assessment_guide_end_title">이럴 때 측정이 끝나요</string>
     <string name="assessment_guide_end_user">\"더 이상 못 뛰겠어요\"를 누르면</string>
     <string name="assessment_guide_end_stop">20초 넘게 멈추면</string>
-    <string name="assessment_guide_end_goal">목표 %1$s에 닿으면</string>
+    <string name="assessment_guide_end_goal">목표 %1$s에 닿으면(%2$d분은 달린 뒤)</string>
     <string name="assessment_guide_end_safety">안전 상한 %1$d분이 되면</string>
     <string name="assessment_guide_no_goal">목표에 거리·시간이 없어 목표 도달 조건 없이 안전 상한까지 재요</string>
     <string name="assessment_guide_first">첫 측정을 해야 스테이지가 만들어져요</string>
@@ -24,7 +24,7 @@
     <string name="assessment_hud_pace">현재 페이스</string>
     <string name="assessment_hud_remaining_goal">목표까지 %1$s 남았어요</string>
     <string name="assessment_hud_remaining_safety">안전 상한까지 %1$s 남았어요</string>
-    <string name="assessment_hud_remaining_minimum">목표에 닿았어요. 10분까지 %1$s 더 달려요</string>
+    <string name="assessment_hud_remaining_minimum">목표에 닿았어요. %1$d분까지 %2$s 더 달려요</string>
     <string name="assessment_hud_stop">더 이상 못 뛰겠어요</string>
 
     <!-- 004 스테이지 홈 잠금(FR-016) -->

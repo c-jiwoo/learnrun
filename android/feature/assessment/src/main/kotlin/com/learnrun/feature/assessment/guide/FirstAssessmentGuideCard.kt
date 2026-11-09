@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import com.learnrun.core.domain.assessment.AssessmentRules
 import com.learnrun.core.domain.assessment.model.AssessmentPlan
 import com.learnrun.core.domain.assessment.model.EndTarget
 import com.learnrun.core.domain.model.stage.MeasurementType
@@ -64,7 +65,7 @@ fun FirstAssessmentGuideCard(
                         is EndTarget.Duration -> durationText(target.durationMs)
                         is EndTarget.Distance -> AssessmentFormat.goalDistance(target.distanceMeters)
                     }
-                EndCondition(stringResource(R.string.assessment_guide_end_goal, value))
+                EndCondition(stringResource(R.string.assessment_guide_end_goal, value, (AssessmentRules.MIN_MOVING_MS / 60_000).toInt()))
             }
             EndCondition(stringResource(R.string.assessment_guide_end_safety, (plan.safetyLimitMs / 60_000).toInt()))
             if (plan.endTarget == null) {

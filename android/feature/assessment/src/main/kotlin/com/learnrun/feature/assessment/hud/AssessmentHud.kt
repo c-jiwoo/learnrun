@@ -16,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
 import com.learnrun.core.designsystem.format.LocalTimeFormatter
 import com.learnrun.core.designsystem.theme.LearnRunTextStyles
+import com.learnrun.core.domain.assessment.AssessmentRules
 import com.learnrun.core.domain.assessment.model.AssessmentHudState
 import com.learnrun.core.domain.assessment.model.Remaining
 import com.learnrun.feature.assessment.AssessmentDimens
@@ -65,7 +66,11 @@ fun AssessmentHud(
                     }
 
                     is Remaining.MinimumMoving -> {
-                        stringResource(R.string.assessment_hud_remaining_minimum, durationText(remaining.remainingMs))
+                        stringResource(
+                            R.string.assessment_hud_remaining_minimum,
+                            (AssessmentRules.MIN_MOVING_MS / 60_000).toInt(),
+                            durationText(remaining.remainingMs),
+                        )
                     }
                 },
             style = MaterialTheme.typography.titleMedium,
