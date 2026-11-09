@@ -95,7 +95,6 @@ object ResultTestTags {
     const val CLOSE = "report_close"
     const val DETAILS = "report_details"
     const val CELEBRATION = "report_celebration"
-    const val RECOMMENDATION_ACKNOWLEDGE = "report_recommendation_acknowledge"
     const val SHARE_CARD = "report_share_card"
 
     fun block(block: ResultBlock): String = "report_block_${block.name}"
@@ -193,7 +192,6 @@ fun ResultRoute(
         onClose = onClose,
         onOpenAssessment = onOpenAssessment,
         onCelebrationShown = viewModel::onCelebrationShown,
-        onAcknowledgeRecommendation = viewModel::acknowledgeRecommendation,
         onPerceivedExertion = viewModel::selectPerceivedExertion,
         onAiFeedbackHelpful = viewModel::markAiFeedbackHelpful,
         modifier = modifier,
@@ -210,7 +208,6 @@ fun ResultScreen(
     onOpenAssessment: (runId: String) -> Unit,
     modifier: Modifier = Modifier,
     onCelebrationShown: () -> Unit = {},
-    onAcknowledgeRecommendation: () -> Unit = {},
     onPerceivedExertion: (Int) -> Unit = {},
     onAiFeedbackHelpful: () -> Unit = {},
     slots: ResultScreenSlots = ResultScreenSlots(),
@@ -253,7 +250,6 @@ fun ResultScreen(
                 onDiscard = onDiscard,
                 onClose = onClose,
                 onCelebrationShown = onCelebrationShown,
-                onAcknowledgeRecommendation = onAcknowledgeRecommendation,
                 onPerceivedExertion = onPerceivedExertion,
                 onAiFeedbackHelpful = onAiFeedbackHelpful,
                 slots = slots,
@@ -270,7 +266,6 @@ private fun ReadyContent(
     onDiscard: () -> Unit,
     onClose: () -> Unit,
     onCelebrationShown: () -> Unit,
-    onAcknowledgeRecommendation: () -> Unit,
     onPerceivedExertion: (Int) -> Unit,
     onAiFeedbackHelpful: () -> Unit,
     slots: ResultScreenSlots,
@@ -306,7 +301,7 @@ private fun ReadyContent(
                     )
                 }
                 state.fatigue?.let { model -> Block(ResultBlock.FATIGUE, cardModifier) { FatigueSlotSection(model) } }
-                CoachCard(state, onAcknowledgeRecommendation, onAiFeedbackHelpful, slots.aiFeedbackConsentNotice, cardModifier)
+                CoachCard(state, onAiFeedbackHelpful, slots.aiFeedbackConsentNotice, cardModifier)
                 // 고를 때마다 저장한다. 고르지 않고 닫으면 비어 있고 011 상세에서 나중에 고른다(FR-015).
                 if (state.asksPerceivedExertion) {
                     Block(ResultBlock.PERCEIVED_EXERTION, cardModifier) {
@@ -753,7 +748,6 @@ private fun SummaryBlock(summary: ResultSummary) {
 @Composable
 private fun CoachCard(
     state: ResultUiState.Ready,
-    onAcknowledgeRecommendation: () -> Unit,
     onAiFeedbackHelpful: () -> Unit,
     aiFeedbackConsentNotice: (@Composable () -> Unit)?,
     modifier: Modifier,
@@ -761,7 +755,7 @@ private fun CoachCard(
     LearnRunCard(modifier = modifier, verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xl)) {
         Block(ResultBlock.IMPROVEMENT) { ImprovementBlock(state.improvement) }
         state.recommendation?.let { line ->
-            Block(ResultBlock.RECOMMENDATION) { RecommendationBlock(line, onAcknowledgeRecommendation) }
+            Block(ResultBlock.RECOMMENDATION) { RecommendationBlock(line) }
         }
         if (state.aiFeedback?.state == AiFeedbackState.CONSENT_OFF) {
             aiFeedbackConsentNotice?.let { notice -> Block(ResultBlock.AI_FEEDBACK) { notice() } }
@@ -781,10 +775,7 @@ private fun ImprovementBlock(improvement: ImprovementLine) {
 
 /** 추천 문구와 "알겠어요" 버튼 하나(FR-021). 누른 뒤에는 버튼을 거둔다. 004에는 아무것도 넘기지 않는다. */
 @Composable
-private fun RecommendationBlock(
-    line: RecommendationLine,
-    onAcknowledge: () -> Unit,
-) {
+private fun RecommendationBlock(line: RecommendationLine) {
     CoachRow(
         icon = DesignR.drawable.ic_lucide_arrow_right,
         label = stringResource(R.string.report_coach_recommendation),
@@ -798,14 +789,6 @@ private fun RecommendationBlock(
                 style = LearnRunTheme.typography.bodySmall,
                 color = LearnRunTheme.colors.textSecondary,
                 modifier = Modifier.padding(top = LearnRunTheme.spacing.xxs).testTag(ResultTestTags.RECOMMENDATION_AI_REASON),
-            )
-        }
-        if (!line.acknowledged && line.levelGuidance == null) {
-            LearnRunKeycapButton(
-                text = stringResource(R.string.report_recommendation_acknowledge),
-                onClick = onAcknowledge,
-                style = LearnRunKeycapStyle.SECONDARY,
-                modifier = Modifier.padding(top = LearnRunTheme.spacing.sm).testTag(ResultTestTags.RECOMMENDATION_ACKNOWLEDGE),
             )
         }
     }

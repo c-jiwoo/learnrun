@@ -73,11 +73,13 @@ interface FeedbackRepository {
  * 같을 때만 그린다([com.learnrun.core.domain.report.coaching.RecommendationReasonMatcher]).
  *
  * @property basisReasons 009 억제 사유 코드(`RecommendationReason` 이름). 기록 도전이면 비어 있다.
+ * @property basisLevelStage 결과 수준 안내(009 FR-044) 이유면 이유를 만들 때 본 안내 단계(018 T120). 추천 이유면 null
  */
 data class RecommendationReasonText(
     val text: String,
     val basisKind: RecommendationKind,
     val basisReasons: Set<String>,
+    val basisLevelStage: Int? = null,
 )
 
 /**
