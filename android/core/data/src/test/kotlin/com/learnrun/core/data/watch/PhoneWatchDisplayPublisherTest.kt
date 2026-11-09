@@ -152,15 +152,21 @@ class PhoneWatchDisplayPublisherTest {
         }
 
     @Test
-    fun `휴식 뒤 거리 링과 시간 늘리기의 남은 거리도 최신 목표 계약을 따른다`() = runTest {
-        val reader = FakeRunSessionReader()
-        reader.start(WatchScenarios.RUN_ID)
-        val base = reader.snapshot.value!!
-        val hold = base.copy(distanceMeters = 1250.0, currentContinuousDistanceMeters = 250.0,
-            goalDistanceMeters = 1000.0, remaining = Remaining.Distance(750.0))
-        assertEquals(0.25, hold.toWatchDisplay(1, 0).goalProgress)
-        val extend = base.copy(continuousGoalMs = 100_000, remaining = Remaining.Time(75_000), remainingDistanceMeters = 500.0)
-        assertEquals(0.25, extend.toWatchDisplay(1, 0).goalProgress)
-        assertEquals(500.0, extend.toWatchDisplay(1, 0).remainingMeters)
-    }
+    fun `휴식 뒤 거리 링과 시간 늘리기의 남은 거리도 최신 목표 계약을 따른다`() =
+        runTest {
+            val reader = FakeRunSessionReader()
+            reader.start(WatchScenarios.RUN_ID)
+            val base = reader.snapshot.value!!
+            val hold =
+                base.copy(
+                    distanceMeters = 1250.0,
+                    currentContinuousDistanceMeters = 250.0,
+                    goalDistanceMeters = 1000.0,
+                    remaining = Remaining.Distance(750.0),
+                )
+            assertEquals(0.25, hold.toWatchDisplay(1, 0).goalProgress)
+            val extend = base.copy(continuousGoalMs = 100_000, remaining = Remaining.Time(75_000), remainingDistanceMeters = 500.0)
+            assertEquals(0.25, extend.toWatchDisplay(1, 0).goalProgress)
+            assertEquals(500.0, extend.toWatchDisplay(1, 0).remainingMeters)
+        }
 }

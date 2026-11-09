@@ -81,12 +81,23 @@ internal fun RunSessionSnapshot.toWatchDisplay(
     val continuousDistance = currentContinuousDistanceMeters ?: distanceMeters
     val progress =
         when {
-            goalCompleted -> 1.0
-            time != null -> continuousGoalMs?.takeIf { it > 0 }?.let { (1.0 - time.toDouble() / it).coerceIn(0.0, 1.0) }
-            distanceRemaining != null ->
-                (goalDistanceMeters ?: (continuousDistance + distanceRemaining)).takeIf { it > 0 }
+            goalCompleted -> {
+                1.0
+            }
+
+            time != null -> {
+                continuousGoalMs?.takeIf { it > 0 }?.let { (1.0 - time.toDouble() / it).coerceIn(0.0, 1.0) }
+            }
+
+            distanceRemaining != null -> {
+                (goalDistanceMeters ?: (continuousDistance + distanceRemaining))
+                    .takeIf { it > 0 }
                     ?.let { (continuousDistance / it).coerceIn(0.0, 1.0) } ?: 0.0
-            else -> null
+            }
+
+            else -> {
+                null
+            }
         }
     return WatchRunDisplaySnapshot(
         runId,
