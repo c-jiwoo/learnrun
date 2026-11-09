@@ -264,7 +264,7 @@ Epic: S15P31E104-446
 - [x] T112 [US7] 앱 data: `FeedbackViewDto`·`FeedbackEntity`(Room AutoMigration)·mapper에 이유·basis 추가, 도메인 `RecommendationReasonText`·`FeedbackView.Ready.recommendationReason`. fake API는 run의 추천을 몰라 basis를 맞출 수 없어 이유 시나리오를 두지 않는다(검증은 T104·서버 fake provider) (android/core/data/src/main/kotlin/com/learnrun/core/data/feedback/, core/data/.../db/LearnRunDatabase.kt, core/domain/.../port/FeedbackRepository.kt)
 - [x] T113 [US7] `RecommendationReasonMatcher` 구현. T103 통과 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/coaching/RecommendationReasonMatcher.kt)
 - [x] T114 [US7] `ResultUiState.RecommendationLine.aiReason`을 15초 polling 결과와 matcher로 채우고 `RecommendationBlock`이 추천 문구 아래 한 줄로 그림. 색·글자·간격은 `LearnRunTheme` 토큰만. T104 통과 (android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultScreen.kt, ResultUiState.kt, ResultViewModel.kt)
-- [ ] T115 [US7] 로컬 서버 실제 GMS로 quickstart Q3 실측(`report-v1`·`report-v2` 같은 샘플 20개), p90 차이·세 칸 통과율·이유 통과율 기록. 기준(SC-012) 통과 시 기본값을 `report-v2`로 바꾸고 `infra/dev-server/server.env.example`에 되돌리는 방법 적기 (specs/018-ai-report/verification.md, server/src/main/resources/application.yml)
+- [x] T115 [US7] 로컬 서버 실제 GMS로 quickstart Q3 실측(`report-v1`·`report-v2` 같은 샘플 20개), p90 차이·세 칸 통과율·이유 통과율 기록. 기준(SC-012) 통과 시 기본값을 `report-v2`로 바꾸고 `infra/dev-server/server.env.example`에 되돌리는 방법 적기 (specs/018-ai-report/verification.md, server/src/main/resources/application.yml)
 
 **Checkpoint**: 기록 도전·기록 유지 추천 아래 AI 이유가 붙고, 이유가 없어도 추천과 세 칸 리포트는 그대로 보인다.
 

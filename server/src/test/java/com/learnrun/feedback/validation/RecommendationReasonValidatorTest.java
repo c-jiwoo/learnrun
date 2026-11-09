@@ -138,6 +138,40 @@ class RecommendationReasonValidatorTest {
   }
 
   @Test
+  void 나열한_사유를_끝에서_한_번에_부정하면_사유로_세지_않는다() {
+    FeedbackInput challenge = input(RecommendationKind.CHALLENGE, List.of(), 1.0);
+
+    // T115 실측에서 모델이 실제로 쓴 모양이다.
+    assertPassed(
+        validator.validate(
+            "목표 페이스 범위 안에서 100% 달렸고 피로 신호와 높은 체감 강도, 높은 체크인 피로도가 없었어요.", true, challenge));
+    assertRejected(
+        validator.validate("피로 신호가 보였고 체감 강도는 높지 않았어요.", true, challenge), "REASON_BASIS_MISMATCH");
+    assertRejected(
+        validator.validate("피로 신호가 보였지만 페이스는 문제없었어요.", true, challenge), "REASON_BASIS_MISMATCH");
+    // 다른 절의 부정이 앞 절의 억제 사유를 가리지 않는다.
+    assertRejected(
+        validator.validate("피로 신호가 보이고 페이스를 무리하지 않게 지켰어요.", true, challenge),
+        "REASON_BASIS_MISMATCH");
+    assertRejected(
+        validator.validate("체감 강도가 높았으며 페이스는 흔들리지 않았어요.", true, challenge),
+        "REASON_BASIS_MISMATCH");
+  }
+
+  @Test
+  void 기록_유지가_말할_사유는_뒤쪽_부정에_가려지지_않는다() {
+    FeedbackInput notChallenge =
+        input(RecommendationKind.MAINTENANCE, List.of("NOT_CHALLENGE"), 0.9);
+    FeedbackInput below = input(RecommendationKind.MAINTENANCE, List.of("BELOW_THRESHOLD"), 0.82);
+
+    assertPassed(validator.validate("기록 유지 달리기라 부담 없이 달린 날이에요.", true, notChallenge));
+    assertPassed(validator.validate("목표 페이스 범위 안 비율이 82%로 기준 95%에 미치지 않았어요.", true, below));
+    assertRejected(
+        validator.validate("기록 유지 달리기였고 피로 신호가 보였어요.", true, notChallenge),
+        "REASON_BASIS_MISMATCH");
+  }
+
+  @Test
   void 사유를_알_수_없는_기록_유지는_말할_사유를_강제하지_않는다() {
     FeedbackInput input = input(RecommendationKind.MAINTENANCE, List.of(), 0.82);
 

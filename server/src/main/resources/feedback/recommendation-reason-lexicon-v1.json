@@ -1,6 +1,6 @@
 {
   "version": "recommendation-reason-lexicon-v1",
-  "description": "018 US7 추천 이유 검사 표(specs/018-ai-report research R19). actionConflicts는 추천 종류와 반대 행동을 권하는 표현, reasonPhrases는 009 억제 사유 코드별 표현이다. 비교할 때 공백을 지운다. 표현 뒤 6글자 안에 '없'·'않'이 있으면 부정으로 보고 그 표현을 셈하지 않는다.",
+  "description": "018 US7 추천 이유 검사 표(specs/018-ai-report research R19). actionConflicts는 추천 종류와 반대 행동을 권하는 표현, reasonPhrases는 009 억제 사유 코드별 표현이다. 비교할 때 공백을 지운다. 억제 사유 표현은 뒤로 clauseBreaks 중 하나가 나오기 전까지(없으면 문장 끝까지) '없'·'않'이 있으면 부정으로 보고 셈하지 않는다(사유를 나열하고 끝에서 한 번에 부정하는 문장 때문). 기록 유지가 말해야 할 사유는 표현 뒤 6글자 안만 본다.",
   "actionConflicts": {
     "MAINTENANCE": ["도전해봐", "도전해요", "도전해보", "도전할때", "도전하기좋", "도전하세", "단계를올", "단계올려", "올려봐요"],
     "CHALLENGE": ["쉬어가", "유지로가", "유지해요", "유지해봐", "낮은단계", "단계를낮", "쉬는게"]
@@ -12,5 +12,6 @@
     "CHECKIN_FATIGUE_HIGH": ["피로도", "체크인"],
     "NOT_CHALLENGE": ["기록유지", "유지러닝", "유지달리기", "도전러닝이아니", "도전이아니", "도전달리기가아니"]
   },
-  "suppressionCodes": ["FATIGUE_SIGNAL", "RPE_HIGH", "CHECKIN_FATIGUE_HIGH"]
+  "suppressionCodes": ["FATIGUE_SIGNAL", "RPE_HIGH", "CHECKIN_FATIGUE_HIGH"],
+  "clauseBreaks": ["지만", "는데", "으나", "면서", "며", "고", "어서", "아서", "여서", "해서", "라서"]
 }
