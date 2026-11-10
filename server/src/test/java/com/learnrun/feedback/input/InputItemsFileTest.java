@@ -14,8 +14,8 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
- * input-items-v3.json(018 US7에서 v1에 추천 사유 두 항목, T118에서 결과 수준 안내를 더함)이 FeedbackInput 필드와 하나씩 맞고, 동의
- * 문구 반영을 기다리는 항목이 목록 안에 있는지 본다(research R4).
+ * input-items-v4.json(018 US7에서 v1에 추천 사유 두 항목, T118에서 결과 수준 안내, T128에서 배치 근거를 더함)이 FeedbackInput
+ * 필드와 하나씩 맞고, 동의 문구 반영을 기다리는 항목이 목록 안에 있는지 본다(research R4).
  */
 class InputItemsFileTest {
   @Test
@@ -28,7 +28,7 @@ class InputItemsFileTest {
             .map(component -> component.getName())
             .toList();
 
-    assertEquals("input-items-v3", file.get("version").asText());
+    assertEquals("input-items-v4", file.get("version").asText());
     assertEquals("AI_FEEDBACK", file.get("consentKind").asText());
     assertEquals(fields, keys);
     assertEquals(keys.size(), new LinkedHashSet<>(keys).size());
@@ -50,7 +50,7 @@ class InputItemsFileTest {
 
   private static JsonNode read() throws Exception {
     try (InputStream in =
-        InputItemsFileTest.class.getResourceAsStream("/feedback/input-items-v3.json")) {
+        InputItemsFileTest.class.getResourceAsStream("/feedback/input-items-v4.json")) {
       return TestObjectMapper.instance.readTree(in);
     }
   }

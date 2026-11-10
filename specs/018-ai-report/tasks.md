@@ -295,7 +295,7 @@ Epic: S15P31E104-446
 
 ### Implementation for User Story 8
 
-- [ ] T128 [US8] `PlacementReader`와 `FeedbackInput.placement`, `input-items-v4.json`: 측정 결과(FIRST·valid)와 `journeys.start_basis_id`로 이어진 여정, 사다리 1단계 목표·범위, `Vdot`으로 갈 수 있는 거리·기록, 여유 0.9, 버티기면 걷기 기준 510초/km (server/src/main/java/com/learnrun/feedback/input/, server/src/main/resources/feedback/input-items-v4.json)
+- [x] T128 [US8] `PlacementReader`와 `FeedbackInput.placement`, `input-items-v4.json`: 측정 결과(FIRST·valid)와 `journeys.start_basis_id`로 이어진 여정, 사다리 1단계 목표·범위, `Vdot`으로 갈 수 있는 거리·기록, 여유 0.9, 버티기면 걷기 기준 510초/km (server/src/main/java/com/learnrun/feedback/input/, server/src/main/resources/feedback/input-items-v4.json)
 - [ ] T129 [US8] worker claim: FIRST 측정 run은 연결된 여정이 생기거나 요청 뒤 10분이 지나야 집는다. `FeedbackView`·openapi에 `placement` boolean (server/src/main/java/com/learnrun/feedback/application/FeedbackWorker.java, api/FeedbackView.java, specs/018-ai-report/contracts/openapi.yaml)
 - [ ] T130 [US8] 프롬프트 `report-v5`(report-v4 + 배치 요약 지시), `PlacementCheck`, 숫자 허용 집합에 placement 값, `validator-v6`. T125·T126 통과 (server/src/main/resources/feedback/prompts/report-v5/, server/src/main/java/com/learnrun/feedback/validation/)
 - [ ] T131 [US8] 앱 data·domain: `FeedbackViewDto.placement`, Room `feedback_results.placement` 열(AutoMigration), `FeedbackView.Ready.placement` (android/core/data/src/main/kotlin/com/learnrun/core/data/feedback/, android/core/domain/src/main/kotlin/com/learnrun/core/domain/port/FeedbackRepository.kt)
