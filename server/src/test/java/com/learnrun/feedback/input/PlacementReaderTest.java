@@ -3,6 +3,7 @@ package com.learnrun.feedback.input;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.learnrun.shared.model.Axis;
 import com.learnrun.stage.JourneyKind;
@@ -41,7 +42,11 @@ class PlacementReaderTest {
     assertNull(placement.fixedDistanceMeters());
     assertEquals(1_200_000L, placement.measuredSustainedMs());
     assertEquals(3_000.0, placement.measuredDistanceMeters());
-    assertEquals(Vdot.distanceFor(22.95, 1_800_000), placement.reachableDistanceMeters());
+    // 갈 수 있는 거리는 측정(3km/20분) VDOT으로 구한다. 사다리의 start_vdot(1단계 3.97km의 VDOT)을 쓰면 1단계 거리와 같아진다.
+    assertEquals(
+        Vdot.distanceFor(Vdot.of(3_000, 1_200_000), 1_800_000),
+        placement.reachableDistanceMeters());
+    assertTrue(placement.reachableDistanceMeters() > 4_300);
     assertNull(placement.reachableTimeMs());
     assertEquals(0.9, placement.marginRatio());
     assertEquals(3_970.0, placement.stage1DistanceMeters());
@@ -75,7 +80,7 @@ class PlacementReaderTest {
             '{"axis": "DURATION", "durationMs": 1800000, "distanceMeters": 3970}', %s::jsonb, 17,
             'stage-2.0.0', now(), now(), 0, now(), ?, 1, 'EXTEND', 1800000, 5000, NULL,
             '{"axis": "DURATION", "durationMs": 1800000, "distanceMeters": 5000}', false, NULL,
-            22.95, 0.53)
+            20.43, 0.53)
         """
             .formatted(PACE),
         UUID.randomUUID(),
