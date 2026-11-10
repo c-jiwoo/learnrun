@@ -21,7 +21,6 @@ import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.feature.stage.usecase.PreviewNextJourney
 import com.learnrun.feature.stage.usecase.StartNextJourney
-import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -38,6 +37,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.util.UUID
 
 // T157·T189: FR-039·FR-040. 다음 목표 정하기는 지금 고정값과 넘겨받은 최종 목표로 채우고, 고른 중간 목표와 다시 잰 측정으로 "시작"한다.
 @OptIn(ExperimentalCoroutinesApi::class)

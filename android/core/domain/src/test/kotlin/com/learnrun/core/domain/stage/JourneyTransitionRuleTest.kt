@@ -542,6 +542,22 @@ class JourneyTransitionRuleTest {
         assertNull(JourneyGoalProfileSync.patchFor(noFinal, null))
     }
 
+    @Test
+    fun `T187 줄이기 여정은 목표 기록이 비고 고정 거리가 같을 때만 한 번 채운다`() {
+        // 리뷰 반영: 줄이기 분기(이미 채움, 고정 거리 다름, 중간 목표, 축 다름)를 따로 확인한다.
+        val empty = profile(Axis.DISTANCE, Goal(Axis.DISTANCE, distanceMeters = 5_000.0))
+        val reduce = journey(target = target(empty)).copy(finalTargetRecordMs = null, intermediateGoal = false)
+        assertEquals(JourneyKind.REDUCE, reduce.kind)
+        val filled = empty.applied(requireNotNull(JourneyGoalProfileSync.patchFor(empty, reduce)))
+        assertEquals(Goal(Axis.DISTANCE, distanceMeters = 5_000.0, targetTimeMs = reduce.journeyGoal?.targetTimeMs), filled.goal)
+        assertUnchanged(prepare(state(reduce), reduce, filled))
+
+        assertNull(JourneyGoalProfileSync.patchFor(filled, reduce))
+        assertNull(JourneyGoalProfileSync.patchFor(profile(Axis.DISTANCE, Goal(Axis.DISTANCE, distanceMeters = 10_000.0)), reduce))
+        assertNull(JourneyGoalProfileSync.patchFor(empty, reduce.copy(intermediateGoal = true)))
+        assertNull(JourneyGoalProfileSync.patchFor(profile(Axis.DURATION, Goal(Axis.DURATION, durationMs = 1_800_000)), reduce))
+    }
+
     private fun UserProfile.applied(patch: ProfilePatch): UserProfile =
         copy(
             axis = (patch.axis as Patch.Set).value,

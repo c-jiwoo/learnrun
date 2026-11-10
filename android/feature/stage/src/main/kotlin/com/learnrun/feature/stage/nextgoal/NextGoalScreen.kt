@@ -19,7 +19,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.learnrun.core.designsystem.R as DesignR
 import com.learnrun.core.designsystem.component.JourneyGoalDirectInput
 import com.learnrun.core.designsystem.component.JourneyGoalInputUnit
 import com.learnrun.core.designsystem.component.JourneyGoalOption
@@ -52,6 +51,7 @@ import com.learnrun.feature.stage.durationText
 import com.learnrun.feature.stage.fixedGoalText
 import com.learnrun.feature.stage.journeyKindText
 import com.learnrun.feature.stage.stageGoalText
+import com.learnrun.core.designsystem.R as DesignR
 
 /**
  * 다음 목표 정하기 화면 진입점. "시작"으로 새 여정을 만들면 [onStarted]로 홈에 돌아간다.

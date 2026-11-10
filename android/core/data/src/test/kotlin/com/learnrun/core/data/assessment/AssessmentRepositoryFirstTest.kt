@@ -5,6 +5,7 @@ import com.learnrun.core.data.db.entity.OutboxKind
 import com.learnrun.core.data.db.mapper.toAggregate
 import com.learnrun.core.data.db.mapper.toDomain
 import com.learnrun.core.data.db.mapper.toEntity
+import com.learnrun.core.data.repository.ProfileRepositoryImpl
 import com.learnrun.core.data.repository.StageRepositoryImpl
 import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.data.sync.OutboxWriter
@@ -65,7 +66,14 @@ class AssessmentRepositoryFirstTest {
         runBlocking { saveProfile(Axis.DURATION, Goal(Axis.DURATION, durationMs = 30 * MIN), weeklyFrequency = 5) }
         val outbox = OutboxWriter(ids)
         stages = StageRepositoryImpl(account.databases, outbox, clock, StageRuleEngineImpl())
-        repository = AssessmentRepositoryImpl(account.databases, outbox, ids, stages, DefaultJourneyRules())
+        repository = AssessmentRepositoryImpl(
+            account.databases,
+            outbox,
+            ids,
+            stages,
+            DefaultJourneyRules(),
+            profiles = ProfileRepositoryImpl(account.databases, outbox, clock, ids),
+        )
     }
 
     @After
@@ -269,7 +277,7 @@ class AssessmentRepositoryFirstTest {
                         target: ProfileStageTarget,
                     ): JourneyPreview = throw JourneyGoalUnreachableException("unreachable")
                 }
-            val repository = AssessmentRepositoryImpl(account.databases, OutboxWriter(ids), ids, stages, unsolvable)
+            val repository = AssessmentRepositoryImpl(account.databases, OutboxWriter(ids), ids, stages, unsolvable, profiles = ProfileRepositoryImpl(account.databases, OutboxWriter(ids), clock, ids))
             val run = insertRun(AssessmentFixtures.USER_12MIN.spec)
             val unavailable = DomainResult.Failure(AssessmentRepositoryImpl.JOURNEY_UNAVAILABLE)
 

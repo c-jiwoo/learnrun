@@ -36,7 +36,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.learnrun.core.designsystem.R as DesignR
 import com.learnrun.core.designsystem.component.JourneyGoalDirectInput
 import com.learnrun.core.designsystem.component.JourneyGoalInputUnit
 import com.learnrun.core.designsystem.component.JourneyGoalOption
@@ -85,6 +84,7 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
+import com.learnrun.core.designsystem.R as DesignR
 
 object GoalSettingsTestTags {
     const val AXIS = "settings_goal_axis"

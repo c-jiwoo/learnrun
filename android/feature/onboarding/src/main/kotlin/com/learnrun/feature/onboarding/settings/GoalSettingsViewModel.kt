@@ -41,13 +41,13 @@ import com.learnrun.feature.onboarding.goal.withRecordMs
 import com.learnrun.feature.onboarding.goal.withRecordSeconds
 import com.learnrun.feature.onboarding.goal.withTargetDistance
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.time.LocalDate
-import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import javax.inject.Inject
 
 /** 저장 결과 안내. [Reserved]면 적용일을 보여 준다. [Unchanged]는 바뀐 것이 없어 저장하지 않았다. */
 sealed interface GoalSettingsSaved {

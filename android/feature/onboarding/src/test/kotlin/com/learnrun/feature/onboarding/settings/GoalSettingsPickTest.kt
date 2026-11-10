@@ -164,6 +164,30 @@ class GoalSettingsPickTest {
         }
 
     @Test
+    fun `1단계보다 쉬운 목표 기록을 넣으면 기본 여정 목표로 채워 확인을 받고 취소하면 넣었던 값으로 되돌린다`() =
+        runTest {
+            // 리뷰 반영: 자동 채우기 분기(1단계보다 쉬운 최종 목표, T191). 고르기 창 없이 여정 종료 확인으로 이어 간다.
+            val vm = given()
+            val preview =
+                requireNotNull(
+                    GoalReachability().preview(basis, ProfileStageTarget(Axis.DISTANCE, Goal(Axis.DISTANCE, distanceMeters = 10_000.0), null)),
+                )
+            val first = requireNotNull(preview.firstStageGoal.targetTimeMs)
+            val expected = requireNotNull(preview.defaultIntermediate?.targetTimeMs)
+            val typed = (first / 60_000 + 5).toString()
+            vm.changeRecordMinutes(typed)
+
+            vm.submit()
+            assertNull(vm.state.value.goalPick)
+            assertTrue(vm.state.value.confirmJourneyEnd)
+            assertEquals((expected / 60_000).toString(), vm.state.value.goal.recordMinutes)
+
+            vm.dismissJourneyEnd()
+            assertFalse(vm.state.value.confirmJourneyEnd)
+            assertEquals(typed, vm.state.value.goal.recordMinutes)
+        }
+
+    @Test
     fun `고르기 창을 취소해도 최종 목표 칸은 넣었던 값이다`() =
         runTest {
             val vm = given()

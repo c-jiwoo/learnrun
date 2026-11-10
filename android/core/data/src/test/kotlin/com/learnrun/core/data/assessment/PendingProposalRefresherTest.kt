@@ -57,7 +57,7 @@ class PendingProposalRefresherTest {
         val outbox = OutboxWriter(ids)
         val profiles = ProfileRepositoryImpl(account.databases, outbox, clock, ids)
         stages = StageRepositoryImpl(account.databases, outbox, clock, FakeStageRuleEngine(SeededIdGenerator(7)))
-        repository = AssessmentRepositoryImpl(account.databases, outbox, ids, stages, rules)
+        repository = AssessmentRepositoryImpl(account.databases, outbox, ids, stages, rules, profiles = profiles)
         refresher = PendingProposalRefresher(account.databases, outbox, ids, profiles, rules, CoroutineScope(Dispatchers.Unconfined))
     }
 

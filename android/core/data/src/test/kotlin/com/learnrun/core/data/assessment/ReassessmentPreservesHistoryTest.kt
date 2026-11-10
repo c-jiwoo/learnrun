@@ -5,6 +5,7 @@ import com.learnrun.core.data.db.mapper.toAggregate
 import com.learnrun.core.data.db.mapper.toEntity
 import com.learnrun.core.data.engagement.room.StreakStateEntity
 import com.learnrun.core.data.engagement.room.XpAwardEntity
+import com.learnrun.core.data.repository.ProfileRepositoryImpl
 import com.learnrun.core.data.repository.StageRepositoryImpl
 import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.data.sync.OutboxWriter
@@ -63,7 +64,15 @@ class ReassessmentPreservesHistoryTest {
         }
         val outbox = OutboxWriter(ids)
         stages = StageRepositoryImpl(account.databases, outbox, clock, StageRuleEngineImpl())
-        repository = AssessmentRepositoryImpl(account.databases, outbox, ids, stages, DefaultJourneyRules(), reassessmentJourneys = stages)
+        repository = AssessmentRepositoryImpl(
+            account.databases,
+            outbox,
+            ids,
+            stages,
+            DefaultJourneyRules(),
+            reassessmentJourneys = stages,
+            profiles = ProfileRepositoryImpl(account.databases, outbox, clock, ids),
+        )
         runBlocking {
             firstRun = insertRun(AssessmentFixtures.USER_12MIN.spec, seed = 1)
             val first = repository.saveValid(firstRun.id, perceivedExertion = 3).getOrNull()!!

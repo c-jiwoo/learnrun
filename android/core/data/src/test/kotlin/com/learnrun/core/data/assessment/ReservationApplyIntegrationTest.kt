@@ -2,10 +2,13 @@ package com.learnrun.core.data.assessment
 
 import com.learnrun.core.data.db.RunFixtures
 import com.learnrun.core.data.db.mapper.toAggregate
+import com.learnrun.core.data.db.mapper.toDomain
 import com.learnrun.core.data.db.mapper.toEntity
+import com.learnrun.core.data.repository.ProfileRepositoryImpl
 import com.learnrun.core.data.repository.StageRepositoryImpl
 import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.data.sync.OutboxWriter
+import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Axis
@@ -13,7 +16,10 @@ import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.stage.JourneyKind
+import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.StageState
+import com.learnrun.core.domain.port.ProfilePatch
+import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.stage.DefaultJourneyRules
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.domain.stage.model.StageLadder
@@ -26,6 +32,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -53,7 +60,15 @@ class ReservationApplyIntegrationTest {
         account = TestAccount.open()
         val outbox = OutboxWriter(ids)
         stages = StageRepositoryImpl(account.databases, outbox, clock, StageRuleEngineImpl())
-        repository = AssessmentRepositoryImpl(account.databases, outbox, ids, stages, DefaultJourneyRules(), reassessmentJourneys = stages)
+        repository = AssessmentRepositoryImpl(
+            account.databases,
+            outbox,
+            ids,
+            stages,
+            DefaultJourneyRules(),
+            reassessmentJourneys = stages,
+            profiles = ProfileRepositoryImpl(account.databases, outbox, clock, ids),
+        )
     }
 
     @After
@@ -133,6 +148,88 @@ class ReservationApplyIntegrationTest {
             // 서버 profileMatches: 사다리에 남기는 적용 프로필도 고른 값으로 합친 목표여야 서버가 받는다.
             assertEquals(Goal(Axis.DURATION, durationMs = 30 * MIN, distanceMeters = chosen.distanceMeters), ladder.appliedProfileGoal?.goal)
         }
+
+    @Test
+    fun `첫 측정 시작은 고른 여정 목표를 프로필 최종 목표로 저장한다`() =
+        runTest {
+            // 리뷰 반영: 목표 하나로 합치기는 실제 ProfileRepositoryImpl로 프로필까지 바뀌는지 본다(002 FR-029).
+            saveProfile(Axis.DURATION, Goal(Axis.DURATION, durationMs = 30 * MIN, distanceMeters = 8_000.0))
+            val proposal = repository.saveValid(insertRun(run(20 * MIN, 3_000.0), seed = 6).id, perceivedExertion = 3).getOrNull()!!
+            val chosen =
+                repository
+                    .observeProposal(proposal.id)
+                    .first()!!
+                    .recommendation!!
+                    .intermediateOptions
+                    .single()
+
+            assertEquals(DomainResult.Success(Unit), repository.start(proposal.id, chosen))
+
+            assertEquals(Goal(Axis.DURATION, durationMs = 30 * MIN, distanceMeters = chosen.distanceMeters), profile().goal)
+            assertEquals(Axis.DURATION, profile().axis)
+        }
+
+    @Test
+    fun `재측정 새 여정 시작도 새 여정 목표를 프로필 최종 목표로 저장한다`() =
+        runTest {
+            saveProfile(Axis.DURATION, Goal(Axis.DURATION, durationMs = 30 * MIN))
+            val first = repository.saveValid(insertRun(run(20 * MIN, 3_000.0), seed = 7).id, perceivedExertion = 3).getOrNull()!!
+            assertEquals(DomainResult.Success(Unit), repository.start(first.id))
+            val firstGoal = profile().goal
+
+            // 3km/20분 뒤 30분 동안 3.94km는 지금 1단계(3.97km)보다 낮아 새 여정을 제안하고, 새 1단계(3.54km, 1km당 8분 28초)는 걷기 기준보다 빨라 늘리기다.
+            val saved = repository.saveValid(insertRun(run(30 * MIN, 3_940.0), seed = 8).id, perceivedExertion = 3)
+            val low = requireNotNull(saved.getOrNull()) { "saveValid: $saved" }
+            assertEquals(DomainResult.Success(Unit), repository.start(low.id))
+
+            val renewed = ladder(stage())
+            assertEquals(JourneyKind.EXTEND, renewed.kind)
+            assertEquals(renewed.journeyGoal?.distanceMeters, profile().goal?.distanceMeters)
+            assertEquals(firstGoal?.durationMs, profile().goal?.durationMs)
+        }
+
+    @Test
+    fun `프로필 저장이 실패하면 첫 여정도 만들지 않는다`() =
+        runTest {
+            saveProfile(Axis.DURATION, Goal(Axis.DURATION, durationMs = 30 * MIN))
+            val real = ProfileRepositoryImpl(account.databases, OutboxWriter(ids), clock, ids)
+            val failingProfiles =
+                object : ProfileRepository by real {
+                    override suspend fun patch(patch: ProfilePatch): DomainResult<UserProfile> =
+                        DomainResult.Failure(DomainError.Validation("PROFILE_WRITE_FAILED"))
+                }
+            val failing =
+                AssessmentRepositoryImpl(
+                    account.databases,
+                    OutboxWriter(ids),
+                    ids,
+                    stages,
+                    DefaultJourneyRules(),
+                    reassessmentJourneys = stages,
+                    profiles = failingProfiles,
+                )
+            val proposal = failing.saveValid(insertRun(run(20 * MIN, 3_000.0), seed = 9).id, perceivedExertion = 3).getOrNull()!!
+            val before = profile()
+
+            assertTrue(failing.start(proposal.id) is DomainResult.Failure)
+
+            assertNull(stages.observe().first())
+            assertEquals(before, profile())
+            assertEquals(
+                LadderReservationStatus.AWAITING_SELECTION,
+                failing
+                    .observeProposal(proposal.id)
+                    .first()
+                    ?.reservation
+                    ?.status,
+            )
+        }
+
+    private suspend fun profile(): UserProfile =
+        account.db
+            .userProfileDao()
+            .get(account.userId.toString())!!
+            .toDomain()
 
     private suspend fun stage(): StageState = stages.observe().first()!!
 

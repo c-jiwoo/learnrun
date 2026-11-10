@@ -19,8 +19,6 @@ import com.learnrun.core.domain.model.stage.ReservationBoundary
 import com.learnrun.core.domain.stage.JourneyGoalRange
 import com.learnrun.core.domain.stage.JourneyGoalUnit
 import com.learnrun.feature.assessment.FakeAssessmentRepository
-import java.time.Instant
-import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -31,6 +29,8 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.time.Instant
+import java.util.UUID
 
 // T042·T096·T123: 첫 여정 화면 ViewModel. 대기 제안만 "시작"할 수 있고, 중간 목표는 가장 어려운 값을 기본으로 골라 둔다(US2 AS2·AS10).
 @OptIn(ExperimentalCoroutinesApi::class)

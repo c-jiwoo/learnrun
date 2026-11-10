@@ -85,8 +85,8 @@ class AssessmentRepositoryImpl(
     private val nextJourneyRule: NextJourneyRule = NextJourneyRule(),
     // 측정 결과를 저장한 트랜잭션 안에서 012 XP·연속 기록이 이어서 쓴다(012 T021). 판정 확정 때는 측정 결과가 아직 없어 여기서 불러야 한다.
     private val finalizedHooks: Set<RunFinalizedHook> = emptySet(),
-    // 늘리기·줄이기 여정 목표를 프로필 최종 목표로 저장할 때 쓴다(002 FR-029). 없으면(테스트) 프로필은 그대로 둔다.
-    private val profiles: ProfileRepository? = null,
+    // 늘리기·줄이기 여정 목표를 프로필 최종 목표로 저장할 때 쓴다(002 FR-029). 빠지면 목표 하나로 합치기가 조용히 꺼지므로 필수다.
+    private val profiles: ProfileRepository,
 ) : AssessmentRepository {
     // 결과 없는 종료 측정 run을 찾을 때 볼 최근 측정 run 수.
     private val pendingScanLimit = 20
@@ -562,7 +562,6 @@ class AssessmentRepositoryImpl(
         preview: JourneyPreview?,
         journeyGoal: Goal?,
     ): DomainResult<Unit> {
-        val profiles = profiles ?: return DomainResult.Success(Unit)
         if (preview == null || preview.kind == JourneyKind.HOLD) return DomainResult.Success(Unit)
         val confirmed =
             try {
