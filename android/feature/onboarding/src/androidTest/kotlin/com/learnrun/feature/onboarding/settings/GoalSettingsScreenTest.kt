@@ -34,7 +34,6 @@ import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.fixtures.onboarding.FakeGoalSettingsRepository
 import com.learnrun.core.fixtures.onboarding.OnboardingFixtures
 import com.learnrun.feature.onboarding.R
-import com.learnrun.feature.onboarding.assertHasDescendantText
 import com.learnrun.feature.onboarding.goal.GoalTestTags
 import com.learnrun.feature.onboarding.scrollToIfNeeded
 import kotlinx.coroutines.flow.first
@@ -52,8 +51,6 @@ import java.util.UUID
 
 // T073·T103. quickstart US5 5-1·5-2·5-4·5-5·5-6·5-7·5-10. 고정 clock 2026-10-21(수), 다음 주 월요일은 10월 26일이다.
 // 체중 줄이기는 목표로 고르지 않는다(2026-10-30).
-// 빈 거리("목표 없음")에서 +로 1km를 넣고 0.5km씩 올려 5km로 만드는 횟수.
-private const val DISTANCE_STEPS_TO_5KM = 9
 
 @RunWith(AndroidJUnit4::class)
 class GoalSettingsScreenTest {
@@ -125,7 +122,7 @@ class GoalSettingsScreenTest {
         tag(GoalSettingsTestTags.NOTICE).assertTextContains("다음 주 월요일(10월 26일)", substring = true)
         tag(GoalSettingsTestTags.axis(Axis.DURATION)).assertIsSelected()
         composeRule.onNodeWithTag(GoalSettingsTestTags.axis(Axis.WEIGHT)).assertDoesNotExist()
-        tag(GoalSettingsTestTags.AXIS_DESCRIPTION).assertTextEquals(string(R.string.settings_goal_axis_duration_note))
+        tag(GoalSettingsTestTags.AXIS_DESCRIPTION).assertTextEquals(string(R.string.onboarding_goal_howto_duration))
     }
 
     @Test
@@ -144,7 +141,8 @@ class GoalSettingsScreenTest {
         open(section = GoalSettingsSection.WEEKLY_FREQUENCY)
 
         composeRule.onNodeWithText(string(R.string.settings_goal_title_frequency)).assertExists()
-        tag(GoalSettingsTestTags.WEEKLY_FREQUENCY).assertTextContains("3", substring = true)
+        tag(GoalSettingsTestTags.WEEKLY_FREQUENCY).assertExists()
+        tag(GoalSettingsTestTags.frequencyStepper.count).assertTextContains("3", substring = true)
         tag(GoalSettingsTestTags.NOTICE).assertTextContains("다음 주 월요일(10월 26일)", substring = true)
         composeRule.onNodeWithTag(GoalSettingsTestTags.AXIS).assertDoesNotExist()
         composeRule.onNodeWithTag(GoalSettingsTestTags.MEASUREMENT).assertDoesNotExist()
@@ -154,7 +152,7 @@ class GoalSettingsScreenTest {
     fun changingAxisWithStageAppliesImmediately() {
         open()
         tag(GoalSettingsTestTags.axis(Axis.DISTANCE)).performClick()
-        repeat(DISTANCE_STEPS_TO_5KM) { tag(GoalSettingsTestTags.stepper.plus).performClick() }
+        tag(GoalTestTags.DISTANCE_INPUT).performTextReplacement("5")
         tag(GoalSettingsTestTags.SAVE).performClick()
         composeRule.waitUntil { storedProfile().axis == Axis.DISTANCE }
         assertTrue(pending().isEmpty())
@@ -208,7 +206,7 @@ class GoalSettingsScreenTest {
     fun savingGoalAndFrequencyShowsBothOutcomes() {
         open()
         tag(GoalSettingsTestTags.axis(Axis.DISTANCE)).performClick()
-        repeat(DISTANCE_STEPS_TO_5KM) { tag(GoalSettingsTestTags.stepper.plus).performClick() }
+        tag(GoalTestTags.DISTANCE_INPUT).performTextReplacement("5")
         tag(GoalSettingsTestTags.frequencyStepper.plus).performClick()
         tag(GoalSettingsTestTags.SAVE).performClick()
         composeRule.waitUntil { storedProfile().axis == Axis.DISTANCE && pending().size == 1 }
@@ -227,7 +225,7 @@ class GoalSettingsScreenTest {
     fun cancellingFrequencyKeepsAppliedGoal() {
         open()
         tag(GoalSettingsTestTags.axis(Axis.DISTANCE)).performClick()
-        repeat(DISTANCE_STEPS_TO_5KM) { tag(GoalSettingsTestTags.stepper.plus).performClick() }
+        tag(GoalTestTags.DISTANCE_INPUT).performTextReplacement("5")
         tag(GoalSettingsTestTags.frequencyStepper.plus).performClick()
         tag(GoalSettingsTestTags.SAVE).performClick()
         composeRule.waitUntil { pending().size == 1 }
@@ -239,7 +237,7 @@ class GoalSettingsScreenTest {
         assertEquals(Axis.DISTANCE, storedProfile().axis)
         tag(GoalSettingsTestTags.SAVED).assertTextEquals(string(R.string.settings_goal_saved_cancelled))
         // 예약만 취소되고 바로 적용한 5km 목표와 주간 빈도 3회는 그대로다.
-        tag(GoalSettingsTestTags.stepper.count).assertHasDescendantText("5")
+        tag(GoalTestTags.DISTANCE_INPUT).assertTextContains("5", substring = true)
         tag(GoalSettingsTestTags.frequencyStepper.count).assertTextContains("3", substring = true)
     }
 
@@ -247,8 +245,7 @@ class GoalSettingsScreenTest {
     fun blankGoalWithStageIsSavedImmediately() {
         open()
         tag(GoalSettingsTestTags.axis(Axis.DISTANCE)).performClick()
-        // 저장할 값과 같게 스테퍼도 최솟값 대신 "목표 없음"을 보인다.
-        composeRule.onNodeWithText(string(R.string.settings_goal_none)).assertExists()
+        // 고정 거리 칸을 비워 두면 5km로 본다는 안내만 보이고 값은 비운 채 저장한다(FR-028).
         tag(GoalSettingsTestTags.SAVE).performClick()
         composeRule.waitUntil { storedProfile().axis == Axis.DISTANCE }
         assertEquals(null, storedProfile().goal)
@@ -263,7 +260,7 @@ class GoalSettingsScreenTest {
 
         tag(GoalSettingsTestTags.NOTICE).assertTextEquals(string(R.string.settings_goal_notice_immediate))
         tag(GoalSettingsTestTags.axis(Axis.DISTANCE)).performClick()
-        repeat(DISTANCE_STEPS_TO_5KM) { tag(GoalSettingsTestTags.stepper.plus).performClick() }
+        tag(GoalTestTags.DISTANCE_INPUT).performTextReplacement("5")
         tag(GoalSettingsTestTags.frequencyStepper.plus).performClick()
         tag(GoalSettingsTestTags.SAVE).performClick()
         composeRule.waitUntil { storedProfile().axis == Axis.DISTANCE }
@@ -278,13 +275,13 @@ class GoalSettingsScreenTest {
         settings.lastValidMeasurement.value = measurement(estimatedTargetTimeMs = Duration.ofMinutes(31).plusSeconds(30).toMillis())
         open(axis = Axis.RECORD)
         tag(GoalTestTags.RECORD_MINUTES).performTextReplacement("")
-        tag(GoalTestTags.RECORD_SECONDS).performTextReplacement("")
 
         tag(GoalTestTags.RECORD_SUGGESTION).assertTextContains("31:30", substring = true)
         tag(GoalTestTags.RECORD_SUGGESTION).performClick()
 
-        tag(GoalTestTags.RECORD_MINUTES).assertTextContains("31")
-        tag(GoalTestTags.RECORD_SECONDS).assertTextContains("30")
+        // 목표 기록은 분만 받는다(2026-11-09, FR-008). 31분 30초는 32분으로 올려 넣는다.
+        tag(GoalTestTags.RECORD_MINUTES).assertTextContains("32")
+        composeRule.onNodeWithTag(GoalTestTags.RECORD_SECONDS).assertDoesNotExist()
         composeRule.onNodeWithTag(GoalTestTags.RECORD_SUGGESTION).assertDoesNotExist()
     }
 
@@ -294,7 +291,6 @@ class GoalSettingsScreenTest {
             measurement(estimatedTargetTimeMs = Duration.ofMinutes(31).toMillis(), distanceMeters = 10_000.0)
         open(axis = Axis.RECORD)
         tag(GoalTestTags.RECORD_MINUTES).performTextReplacement("")
-        tag(GoalTestTags.RECORD_SECONDS).performTextReplacement("")
 
         composeRule.onNodeWithTag(GoalTestTags.RECORD_SUGGESTION).assertDoesNotExist()
     }
