@@ -38,6 +38,7 @@ enum class FeedbackFormatCode {
  * @property recommendationBasisKind 이유를 만들 때 본 추천 종류(MAINTENANCE | CHALLENGE)
  * @property recommendationBasisReasons 이유를 만들 때 본 억제 사유 코드를 쉼표로 이은 값. 기록 도전이면 빈 문자열
  * @property recommendationBasisLevelStage 결과 수준 안내 이유면 이유를 만들 때 본 안내 단계(018 T120, DB version 26). 추천 이유면 null
+ * @property placement 첫 측정 배치 요약(018 T131, DB version 27). GENERATED일 때만 true가 될 수 있다.
  */
 @Entity(
     tableName = "feedback_results",
@@ -59,6 +60,7 @@ data class FeedbackEntity(
     @ColumnInfo(name = "recommendation_basis_kind") val recommendationBasisKind: String? = null,
     @ColumnInfo(name = "recommendation_basis_reasons") val recommendationBasisReasons: String? = null,
     @ColumnInfo(name = "recommendation_basis_level_stage") val recommendationBasisLevelStage: Int? = null,
+    @ColumnInfo(defaultValue = "0") val placement: Boolean = false,
 )
 
 /**

@@ -128,8 +128,8 @@ class PromptTemplateRegistryTest {
     var versions = registry(Map.of()).versions();
 
     assertEquals("feedback-v1", versions.prompt());
-    assertEquals("input-items-v3", versions.inputItems());
-    assertEquals("validator-v5", versions.validator());
+    assertEquals("input-items-v4", versions.inputItems());
+    assertEquals("validator-v6", versions.validator());
     assertEquals(coachRules.getVersion(), versions.coachRules());
   }
 

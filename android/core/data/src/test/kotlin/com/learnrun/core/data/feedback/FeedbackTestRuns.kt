@@ -46,13 +46,15 @@ internal object FeedbackTestRuns {
         account: TestAccount,
         runId: String,
         valid: Boolean,
+        type: String = "FIRST",
+        measuredAt: Long = 1792369200000,
     ) {
         account.db.openHelper.writableDatabase.execSQL(
             """
             INSERT INTO measurement_results (id, user_id, run_id, type, configuration, sustained_ms, distance_meters,
                 end_reason, valid, invalid_reason, measured_at, axis)
-            VALUES ('m-$runId', '${account.userId}', '$runId', 'FIRST', 'COMFORTABLE', 600000, 1500,
-                'USER', ${if (valid) 1 else 0}, ${if (valid) "NULL" else "'TOO_SHORT'"}, 1792369200000, 'DURATION')
+            VALUES ('m-$runId', '${account.userId}', '$runId', '$type', 'COMFORTABLE', 600000, 1500,
+                'USER', ${if (valid) 1 else 0}, ${if (valid) "NULL" else "'TOO_SHORT'"}, $measuredAt, 'DURATION')
             """.trimIndent(),
         )
     }

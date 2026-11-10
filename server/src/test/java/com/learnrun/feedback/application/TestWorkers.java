@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnrun.feedback.FeedbackProperties;
 import com.learnrun.feedback.input.FeedbackInputAssembler;
 import com.learnrun.feedback.input.LevelGuidanceReader;
+import com.learnrun.feedback.input.PlacementReader;
 import com.learnrun.feedback.port.FeedbackProvider;
 import com.learnrun.feedback.prompt.PromptTemplateRegistry;
 import com.learnrun.feedback.validation.RecommendationReasonValidator;
@@ -54,6 +55,7 @@ public final class TestWorkers {
         context.getBean(InputItemsVersionGuard.class),
         context.getBean(FeedbackInputAssembler.class),
         levelGuidance,
+        context.getBean(PlacementReader.class),
         prompts,
         provider,
         context.getBean(ReportOutputValidator.class),

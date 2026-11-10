@@ -587,6 +587,66 @@ class RecordsListDetailTest {
         assertEquals(0, callbacks)
     }
 
+    // 018 T127: 첫 측정 배치 요약은 같은 세 칸을 "측정 결과 / 이렇게 정했어요 / 1단계는"으로 보인다.
+    @Test
+    fun `배치 요약이면 칸 이름이 측정 결과 이렇게 정했어요 1단계는 순서로 보인다`() {
+        val sections =
+            ReportSections(
+                "쉬지 않고 20분 동안 3km를 달렸어요.",
+                "이 페이스면 30분에 4.4km쯤 갈 수 있어요. 처음이라 조금 여유를 두고 3.97km로 시작해요.",
+                "1km당 7분 33초 안팎으로 30분을 채워 봐요.",
+            )
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) {
+                RecordDetailScreen(
+                    RecordDetailState(
+                        detailOf(fixture()).copy(
+                            feedback =
+                                FeedbackView.Ready(emptyList(), false, RecordsScenarios.NOW, false, sections = sections, placement = true),
+                        ),
+                        false,
+                    ),
+                    {},
+                    {},
+                    {},
+                    {},
+                    {},
+                )
+            }
+        }
+
+        val labels = listOf("측정 결과", sections.good, "이렇게 정했어요", sections.shortfall, "1단계는", sections.next)
+        labels.forEach { visible(it) }
+        val tops = labels.map { compose.onNodeWithText(it).getUnclippedBoundsInRoot().top }
+        assertTrue(tops.zipWithNext().all { (a, b) -> a < b })
+        listOf("잘한 점", "아쉬운 점", "다음엔").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+    }
+
+    @Test
+    fun `배치 요약이 아닌 세 칸은 배치 요약 칸 이름을 쓰지 않는다`() {
+        val sections = ReportSections("끝까지 완주했어요.", "중간에 페이스가 조금 흔들렸어요.", "다음에도 같은 페이스를 지켜 봐요.")
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) {
+                RecordDetailScreen(
+                    RecordDetailState(
+                        detailOf(fixture()).copy(
+                            feedback = FeedbackView.Ready(emptyList(), false, RecordsScenarios.NOW, false, sections = sections),
+                        ),
+                        false,
+                    ),
+                    {},
+                    {},
+                    {},
+                    {},
+                    {},
+                )
+            }
+        }
+
+        visible("잘한 점")
+        listOf("측정 결과", "이렇게 정했어요", "1단계는").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+    }
+
     @Test
     fun `018 전 문장형 결과는 칸 이름 없이 문장만 보이고 감추면 카드가 없다`() {
         val sentence = "오늘 목표 페이스 안에서 82% 달렸어요."

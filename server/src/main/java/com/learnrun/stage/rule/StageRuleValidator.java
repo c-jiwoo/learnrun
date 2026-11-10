@@ -20,10 +20,10 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class StageRuleValidator {
   /** FR-008 측정 근거 1단계 비율. 시간 고정 거리 × 0.9, 거리 고정 기록 ÷ 0.9. */
-  static final double FIRST_STAGE_RATIO = 0.9;
+  public static final double FIRST_STAGE_RATIO = 0.9;
 
   /** FR-036 걷기 기준. 1단계 목표 페이스가 1km당 8분 30초보다 느리면 버티기다. */
-  static final double WALKING_PACE_SEC_PER_KM = 510;
+  public static final double WALKING_PACE_SEC_PER_KM = 510;
 
   /** FR-007 1단계 페이스 범위 폭(중심 ± 15초/km). */
   static final double PACE_HALF_WIDTH = 15;

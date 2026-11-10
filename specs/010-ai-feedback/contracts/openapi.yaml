@@ -225,7 +225,7 @@ components:
       description: >-
         provider로 보내는 입력 요약. contracts/feedback-provider.md와 같다. 위치·경로·이름·닉네임·연락처·
         계정 식별자·날짜 필드는 없다. 시각은 달리기 시작 기준 offset 초다.
-      required: [runKind, stageNumber, stageRunOrdinal, axis, goalDurationMs, goalDistanceMeters, goalTargetTimeMs, targetPaceFastSecPerKm, targetPaceSlowSecPerKm, gapSplitPacesSecPerKm, cadenceAvgSpm, cadenceEarlySpm, cadenceLateSpm, distanceMeters, movingMs, inRangeTimeRatio, passed, perceivedExertion, checkIn, fatigueSignals, heartRateDriftPercent, overloadMs, improvementKind, improvementEvidence, recommendationKind, recommendationReasons, challengeThresholdPercent, levelGuidance, experience]
+      required: [runKind, stageNumber, stageRunOrdinal, axis, goalDurationMs, goalDistanceMeters, goalTargetTimeMs, targetPaceFastSecPerKm, targetPaceSlowSecPerKm, gapSplitPacesSecPerKm, cadenceAvgSpm, cadenceEarlySpm, cadenceLateSpm, distanceMeters, movingMs, inRangeTimeRatio, passed, perceivedExertion, checkIn, fatigueSignals, heartRateDriftPercent, overloadMs, improvementKind, improvementEvidence, recommendationKind, recommendationReasons, challengeThresholdPercent, levelGuidance, placement, experience]
       properties:
         runKind: {type: string, enum: [ASSESSMENT, MAINTENANCE, CHALLENGE]}
         stageNumber: {type: [integer, 'null'], minimum: 1}
@@ -293,4 +293,27 @@ components:
             stageGoalDurationMs: {type: [integer, 'null'], minimum: 0}
             stageGoalDistanceMeters: {type: [number, 'null'], minimum: 0}
             stageGoalTargetTimeMs: {type: [integer, 'null'], minimum: 0}
+        placement:
+          description: >-
+            (018 US8 T128) 첫 측정 배치 요약의 근거. 첫 여정이 만들어진 유효한 첫 측정 run만 값이 있고 그 밖에는 null이다. 004 여정 규칙이
+            1단계를 정한 값을 그대로 옮긴다. reachable 값은 측정 VDOT로 고정 시간 동안 갈 수 있는 거리 또는 고정 거리 기록이다.
+          type: [object, 'null']
+          additionalProperties: false
+          required: [journeyKind, axis, fixedDurationMs, fixedDistanceMeters, measuredSustainedMs, measuredDistanceMeters, reachableDistanceMeters, reachableTimeMs, marginRatio, stage1DurationMs, stage1DistanceMeters, stage1TargetTimeMs, stage1PaceFastSecPerKm, stage1PaceSlowSecPerKm, walkingPaceSecPerKm]
+          properties:
+            journeyKind: {type: string, enum: [HOLD, EXTEND, REDUCE]}
+            axis: {type: string, enum: [DURATION, DISTANCE]}
+            fixedDurationMs: {type: [integer, 'null'], minimum: 0}
+            fixedDistanceMeters: {type: [number, 'null'], minimum: 0}
+            measuredSustainedMs: {type: integer, minimum: 0}
+            measuredDistanceMeters: {type: number, minimum: 0}
+            reachableDistanceMeters: {type: [number, 'null'], minimum: 0}
+            reachableTimeMs: {type: [integer, 'null'], minimum: 0}
+            marginRatio: {type: number, exclusiveMinimum: 0, maximum: 1}
+            stage1DurationMs: {type: [integer, 'null'], minimum: 0}
+            stage1DistanceMeters: {type: [number, 'null'], minimum: 0}
+            stage1TargetTimeMs: {type: [integer, 'null'], minimum: 0}
+            stage1PaceFastSecPerKm: {type: number, exclusiveMinimum: 0}
+            stage1PaceSlowSecPerKm: {type: number, exclusiveMinimum: 0}
+            walkingPaceSecPerKm: {type: [number, 'null'], exclusiveMinimum: 0}
         experience: {type: [string, 'null'], enum: [NEW, PAST, CURRENT, null]}

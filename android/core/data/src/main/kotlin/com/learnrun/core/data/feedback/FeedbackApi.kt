@@ -91,6 +91,7 @@ data class FeedbackViewDto(
     val formatVersion: String = FeedbackFormatCode.SENTENCES_V1.name,
     val sections: ReportSectionsDto? = null,
     val recommendationReason: RecommendationReasonDto? = null,
+    val placement: Boolean = false,
 )
 
 /** 018 openapi RecommendationReason(US7). */

@@ -449,12 +449,19 @@ private fun FeedbackContent(feedback: FeedbackView) {
                     is FeedbackView.Ready -> {
                         val sections = feedback.sections
                         // 018 세 칸은 칸 이름과 함께, 018 전에 만든 문장형은 칸 이름 없이 문장만 그린다(018 FR-007·FR-008).
+                        // 첫 측정 배치 요약이면 같은 세 칸을 "측정 결과 / 이렇게 정했어요 / 1단계는"으로 읽는다(018 FR-047).
                         if (sections != null) {
+                            val labels =
+                                if (feedback.placement) {
+                                    PLACEMENT_SECTION_LABELS
+                                } else {
+                                    REPORT_SECTION_LABELS
+                                }
                             LearnRunLabeledTexts(
                                 listOf(
-                                    LearnRunLabeledText(stringResource(R.string.record_feedback_section_good), sections.good),
-                                    LearnRunLabeledText(stringResource(R.string.record_feedback_section_shortfall), sections.shortfall),
-                                    LearnRunLabeledText(stringResource(R.string.record_feedback_section_next), sections.next),
+                                    LearnRunLabeledText(stringResource(labels[0]), sections.good),
+                                    LearnRunLabeledText(stringResource(labels[1]), sections.shortfall),
+                                    LearnRunLabeledText(stringResource(labels[2]), sections.next),
                                 ),
                             )
                         } else {
@@ -478,6 +485,20 @@ private fun FeedbackContent(feedback: FeedbackView) {
         }
     }
 }
+
+private val REPORT_SECTION_LABELS =
+    listOf(
+        R.string.record_feedback_section_good,
+        R.string.record_feedback_section_shortfall,
+        R.string.record_feedback_section_next,
+    )
+
+private val PLACEMENT_SECTION_LABELS =
+    listOf(
+        R.string.record_feedback_section_measured,
+        R.string.record_feedback_section_placement,
+        R.string.record_feedback_section_stage1,
+    )
 
 @Composable
 private fun FeedbackText(text: String) {
