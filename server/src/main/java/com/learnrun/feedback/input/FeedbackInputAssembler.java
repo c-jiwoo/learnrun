@@ -77,6 +77,7 @@ public class FeedbackInputAssembler {
         result == null || result.recommendation() == null ? null : result.recommendation().kind(),
         recommendationReasons(result),
         result == null || result.recommendation() == null ? null : CHALLENGE_THRESHOLD_PERCENT,
+        result == null ? null : extras.levelGuidance(),
         experience(extras.experience()));
   }
 
@@ -214,8 +215,16 @@ public class FeedbackInputAssembler {
    *
    * @param stageRunOrdinal 같은 계정의 스테이지 달리기(유지·도전) 중 몇 번째인지. 측정이면 쓰지 않는다
    * @param experience 001 profile의 러닝 경험(NEW·PAST·CURRENT)
+   * @param levelGuidance {@link LevelGuidanceReader}가 읽은 결과 수준 안내와 근거. 없으면 null
    */
-  public record Extras(@Nullable Integer stageRunOrdinal, @Nullable String experience) {}
+  public record Extras(
+      @Nullable Integer stageRunOrdinal,
+      @Nullable String experience,
+      @Nullable FeedbackInput.LevelGuidance levelGuidance) {
+    public Extras(@Nullable Integer stageRunOrdinal, @Nullable String experience) {
+      this(stageRunOrdinal, experience, null);
+    }
+  }
 
   private record Cadence(@Nullable Double average, @Nullable Double early, @Nullable Double late) {}
 

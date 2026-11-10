@@ -7,9 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.learnrun.feedback.input.FeedbackInput;
 import com.learnrun.run.ImprovementKind;
+import com.learnrun.run.LevelGuidanceKind;
 import com.learnrun.run.RecommendationKind;
 import com.learnrun.shared.coach.CoachRules;
 import com.learnrun.shared.model.Axis;
+import com.learnrun.stage.JourneyKind;
 import com.learnrun.stage.RunKind;
 import com.learnrun.support.TestObjectMapper;
 import java.util.List;
@@ -187,6 +189,134 @@ class RecommendationReasonValidatorTest {
             input(RecommendationKind.MAINTENANCE, List.of(), 0.9)));
     assertFalse(
         RecommendationReasonValidator.expects(input(RecommendationKind.NONE, List.of(), 0.9)));
+  }
+
+  @Test
+  void 사유가_NOT_CHALLENGE_하나뿐인_기록_유지는_v3에서_이유를_받지_않는다() {
+    FeedbackInput only = input(RecommendationKind.MAINTENANCE, List.of("NOT_CHALLENGE"), 0.97);
+    FeedbackInput mixed =
+        input(RecommendationKind.MAINTENANCE, List.of("NOT_CHALLENGE", "RPE_HIGH"), 0.97);
+
+    assertTrue(RecommendationReasonValidator.expects(only));
+    assertFalse(RecommendationReasonValidator.expectsWithLevel(only));
+    assertTrue(RecommendationReasonValidator.expectsWithLevel(mixed));
+    assertTrue(
+        RecommendationReasonValidator.expectsWithLevel(
+            input(RecommendationKind.CHALLENGE, List.of(), 0.97)));
+  }
+
+  @Test
+  void 결과_수준_안내는_더_높은_단계이고_근거가_있을_때만_v3에서_받는다() {
+    assertTrue(RecommendationReasonValidator.expectsWithLevel(levelInput(extend())));
+    assertFalse(RecommendationReasonValidator.expects(levelInput(extend())));
+    assertFalse(
+        RecommendationReasonValidator.expectsWithLevel(
+            levelInput(
+                FeedbackInput.LevelGuidance.withoutBasis(LevelGuidanceKind.TRY_AGAIN, null))));
+    assertFalse(
+        RecommendationReasonValidator.expectsWithLevel(
+            levelInput(
+                FeedbackInput.LevelGuidance.withoutBasis(LevelGuidanceKind.CAN_CLEAR_HIGHER, 7))));
+  }
+
+  @Test
+  void 결과_수준_안내_이유는_오늘_값과_안내_단계_목표를_소수_2자리_km로_말해도_통과한다() {
+    FeedbackInput input = levelInput(extend());
+
+    assertPassed(
+        validator.validate(
+            "오늘 30분 동안 4.32km를 달려 7단계 목표 4.30km를 넘었으니 다음엔 7단계까지 도전해 봐도 괜찮아요.", true, input));
+    assertPassed(validator.validate("지금 3단계지만 오늘 4.32km로 7단계 목표 4.3km를 채웠어요.", true, input));
+  }
+
+  @Test
+  void 결과_수준_안내_이유가_안내_단계를_말하지_않거나_다른_단계를_말하면_REASON_BASIS_MISMATCH() {
+    FeedbackInput input = levelInput(extend());
+
+    assertRejected(
+        validator.validate("오늘 30분 동안 4.32km를 달려 목표 4.30km를 넘었어요.", true, input),
+        "REASON_BASIS_MISMATCH");
+    assertRejected(
+        validator.validate("오늘 4.32km를 달려 2단계 목표를 넘었어요.", true, input), "REASON_BASIS_MISMATCH");
+    assertRejected(
+        validator.validate("오늘 기록이 좋아서 7단계까지 도전해 봐도 괜찮아요.", true, input), "REASON_BASIS_MISMATCH");
+  }
+
+  @Test
+  void 결과_수준_안내_이유가_근거에_없는_숫자를_쓰면_REASON_NUMBER_MISMATCH() {
+    assertRejected(
+        validator.validate("오늘 4.35km를 달려 7단계 목표 4.30km를 넘었어요.", true, levelInput(extend())),
+        "REASON_NUMBER_MISMATCH");
+  }
+
+  @Test
+  void 결과_수준_안내_이유가_쉬어_가라고_하면_REASON_ACTION_MISMATCH() {
+    assertRejected(
+        validator.validate("7단계 목표를 넘었지만 이번엔 쉬어 가요.", true, levelInput(extend())),
+        "REASON_ACTION_MISMATCH");
+  }
+
+  @Test
+  void 줄이기_안내_이유는_목표_거리_기록과_단계_목표_기록을_분_초로_말한다() {
+    FeedbackInput.LevelGuidance reduce =
+        new FeedbackInput.LevelGuidance(
+            LevelGuidanceKind.CAN_CLEAR_HIGHER,
+            6,
+            JourneyKind.REDUCE,
+            1_745_000L,
+            null,
+            null,
+            5_000.0,
+            1_750_000L);
+
+    assertPassed(
+        validator.validate("오늘 5km를 29분 5초에 달려 6단계 목표 29분 10초보다 빨랐어요.", true, levelInput(reduce)));
+  }
+
+  private static FeedbackInput.LevelGuidance extend() {
+    return new FeedbackInput.LevelGuidance(
+        LevelGuidanceKind.CAN_CLEAR_HIGHER,
+        7,
+        JourneyKind.EXTEND,
+        null,
+        4_321.0,
+        1_800_000L,
+        4_300.0,
+        null);
+  }
+
+  private static FeedbackInput levelInput(FeedbackInput.LevelGuidance level) {
+    FeedbackInput base = input(RecommendationKind.MAINTENANCE, List.of("NOT_CHALLENGE"), 0.97);
+    return new FeedbackInput(
+        base.runKind(),
+        base.stageNumber(),
+        base.stageRunOrdinal(),
+        base.axis(),
+        base.goalDurationMs(),
+        base.goalDistanceMeters(),
+        base.goalTargetTimeMs(),
+        base.targetPaceFastSecPerKm(),
+        base.targetPaceSlowSecPerKm(),
+        base.gapSplitPacesSecPerKm(),
+        base.cadenceAvgSpm(),
+        base.cadenceEarlySpm(),
+        base.cadenceLateSpm(),
+        base.distanceMeters(),
+        base.movingMs(),
+        base.inRangeTimeRatio(),
+        base.passed(),
+        base.perceivedExertion(),
+        base.checkIn(),
+        base.fatigueSignals(),
+        base.heartRateDriftPercent(),
+        base.overloadMs(),
+        base.improvementKind(),
+        base.improvementEvidence(),
+        base.recommendationKind(),
+        base.recommendationReasons(),
+        base.challengeThresholdPercent(),
+        level,
+        base.experience());
   }
 
   private static void assertPassed(ValidationOutcome outcome) {

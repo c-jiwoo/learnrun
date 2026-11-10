@@ -1,0 +1,153 @@
+{
+  "version": "input-items-v3",
+  "description": "AI 피드백 입력 요약 항목과 그 항목을 고지한 001 AI_FEEDBACK 동의 문구 버전(specs/010-ai-feedback research R3·R4). 키는 FeedbackInput 필드 이름과 같다. 항목을 늘리면 001 동의 문구 버전도 올린다. v2(018 US7): 추천 이유용으로 추천 종류에서 나온 억제 사유 목록과 도전 기준 비율을 더했다. 둘 다 동의 문구의 \"추천 종류\"로 고지된 값이라 동의 문구 버전은 그대로다. v3(018 T118): 결과 수준 안내 이유용으로 안내 종류·단계와 그 근거(오늘 기록 값, 안내 단계 목표)를 더했다. 오늘 값은 동의 문구의 \"달린 시간·거리\"이고 안내 단계와 그 목표는 v1부터 보내던 스테이지 번호·목표와 같은 종류라 동의 문구 버전은 그대로다.",
+  "consentKind": "AI_FEEDBACK",
+  "consentTextVersion": "1.1.0",
+  "items": [
+    {
+      "key": "runKind",
+      "group": "달리기",
+      "label": "달리기 종류"
+    },
+    {
+      "key": "stageNumber",
+      "group": "달리기",
+      "label": "스테이지 번호"
+    },
+    {
+      "key": "stageRunOrdinal",
+      "group": "달리기",
+      "label": "몇 번째 스테이지 달리기인지"
+    },
+    {
+      "key": "axis",
+      "group": "달리기",
+      "label": "목표 축"
+    },
+    {
+      "key": "goalDurationMs",
+      "group": "목표",
+      "label": "목표 시간"
+    },
+    {
+      "key": "goalDistanceMeters",
+      "group": "목표",
+      "label": "목표 거리"
+    },
+    {
+      "key": "goalTargetTimeMs",
+      "group": "목표",
+      "label": "목표 기록"
+    },
+    {
+      "key": "targetPaceFastSecPerKm",
+      "group": "목표",
+      "label": "목표 페이스 범위(빠른 쪽)"
+    },
+    {
+      "key": "targetPaceSlowSecPerKm",
+      "group": "목표",
+      "label": "목표 페이스 범위(느린 쪽)"
+    },
+    {
+      "key": "gapSplitPacesSecPerKm",
+      "group": "수행",
+      "label": "1km 구간 GAP 페이스"
+    },
+    {
+      "key": "cadenceAvgSpm",
+      "group": "수행",
+      "label": "평균 케이던스"
+    },
+    {
+      "key": "cadenceEarlySpm",
+      "group": "수행",
+      "label": "초반 케이던스"
+    },
+    {
+      "key": "cadenceLateSpm",
+      "group": "수행",
+      "label": "후반 케이던스"
+    },
+    {
+      "key": "distanceMeters",
+      "group": "수행",
+      "label": "거리"
+    },
+    {
+      "key": "movingMs",
+      "group": "수행",
+      "label": "이동 시간"
+    },
+    {
+      "key": "inRangeTimeRatio",
+      "group": "결과",
+      "label": "목표 범위 안 시간 비율"
+    },
+    {
+      "key": "passed",
+      "group": "결과",
+      "label": "통과 여부"
+    },
+    {
+      "key": "perceivedExertion",
+      "group": "결과",
+      "label": "체감 강도"
+    },
+    {
+      "key": "checkIn",
+      "group": "체크인",
+      "label": "통증 여부·통증 부위·피로도"
+    },
+    {
+      "key": "fatigueSignals",
+      "group": "피로",
+      "label": "피로 신호 시작 시점과 원인"
+    },
+    {
+      "key": "heartRateDriftPercent",
+      "group": "심박(워치)",
+      "label": "심박 드리프트"
+    },
+    {
+      "key": "overloadMs",
+      "group": "심박(워치)",
+      "label": "과강도 누적 시간"
+    },
+    {
+      "key": "improvementKind",
+      "group": "코칭 기준",
+      "label": "다음에 고칠 점 종류"
+    },
+    {
+      "key": "improvementEvidence",
+      "group": "코칭 기준",
+      "label": "다음에 고칠 점 근거 숫자"
+    },
+    {
+      "key": "recommendationKind",
+      "group": "코칭 기준",
+      "label": "다음 달리기 추천 종류"
+    },
+    {
+      "key": "recommendationReasons",
+      "group": "코칭 기준",
+      "label": "다음 달리기 추천 사유"
+    },
+    {
+      "key": "challengeThresholdPercent",
+      "group": "코칭 기준",
+      "label": "기록 도전 추천 기준 비율"
+    },
+    {
+      "key": "levelGuidance",
+      "group": "코칭 기준",
+      "label": "결과 수준 안내와 근거(오늘 기록·안내 단계 목표)"
+    },
+    {
+      "key": "experience",
+      "group": "사용자",
+      "label": "러닝 경험"
+    }
+  ]
+}

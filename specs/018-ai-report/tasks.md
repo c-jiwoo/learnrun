@@ -268,6 +268,12 @@ Epic: S15P31E104-446
 - [x] T114 [US7] `ResultUiState.RecommendationLine.aiReason`을 15초 polling 결과와 matcher로 채우고 `RecommendationBlock`이 추천 문구 아래 한 줄로 그림. 색·글자·간격은 `LearnRunTheme` 토큰만. T104 통과 (android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultScreen.kt, ResultUiState.kt, ResultViewModel.kt)
 - [x] T115 [US7] 로컬 서버 실제 GMS로 quickstart Q3 실측(`report-v1`·`report-v2` 같은 샘플 20개), p90 차이·세 칸 통과율·이유 통과율 기록. 기준(SC-012) 통과 시 기본값을 `report-v2`로 바꾸고 `infra/dev-server/server.env.example`에 되돌리는 방법 적기 (specs/018-ai-report/verification.md, server/src/main/resources/application.yml)
 
+- [x] T117 [US7] 결과 수준 안내(009 FR-044)에도 AI 이유를 붙이고, 사유가 NOT_CHALLENGE 하나뿐인 기록 유지와 "알겠어요" 버튼은 뺀다 (T100·T105·T114 변경) (server/src/main/java/com/learnrun/feedback/, android/feature/report/src/, specs/018-ai-report/, specs/009-run-result-report/spec.md) (S15P31E104-499)
+- [x] T118 [US7] 서버 입력에 `levelGuidance`(kind, stageNumber)와 근거(오늘 고정 시간 안 거리 또는 기록, N단계 목표)를 더한다. N단계 목표는 run의 사다리로 `JourneyLadder.step`에서 구한다. 근거를 못 구하면 이유를 요청하지 않는다 (server/src/main/java/com/learnrun/feedback/input/, server/src/main/resources/feedback/input-items-v3.json) (S15P31E104-499)
+- [x] T119 [US7] `report-v3` 프롬프트와 검사: 결과 수준 안내면 단계 번호와 근거 숫자만 쓰고, CAN_CLEAR_HIGHER에 쉬어 가라는 말·TRY_AGAIN에 단계를 올리라는 말은 탈락. NOT_CHALLENGE 하나뿐인 기록 유지는 이유를 받지 않는다 (server/src/main/resources/feedback/prompts/report-v3/, server/src/main/java/com/learnrun/feedback/validation/RecommendationReasonValidator.java) (S15P31E104-499)
+- [x] T120 [US7] 앱: 결과 수준 안내 문구 아래에도 이유를 보이고(근거 대조는 kind·stageNumber), 추천 블록의 "알겠어요" 버튼을 지운다. 009 FR-021은 응답을 항상 "응답 없음"으로 저장하도록 고친다 (android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultScreen.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/coaching/RecommendationReasonMatcher.kt) (S15P31E104-499)
+- [x] T121 [US7] 실제 GMS로 `report-v2`·`report-v3` 같은 샘플 실측(결과 수준 안내가 있는 run 포함), 기준(SC-012) 통과 시 기본값을 `report-v3`로 바꾼다 (specs/018-ai-report/verification.md, server/src/main/resources/application.yml) (S15P31E104-499)
+
 **Checkpoint**: 기록 도전·기록 유지 추천 아래 AI 이유가 붙고, 이유가 없어도 추천과 세 칸 리포트는 그대로 보인다.
 
 ---

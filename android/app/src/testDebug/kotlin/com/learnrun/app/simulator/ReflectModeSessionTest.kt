@@ -11,6 +11,7 @@ import com.learnrun.app.simulator.storage.ExecutionLogStore
 import com.learnrun.app.simulator.storage.InitialDataSeeder
 import com.learnrun.app.simulator.storage.OperationalBackup
 import com.learnrun.app.simulator.storage.SimulatorStorage
+import com.learnrun.app.simulator.storage.StageLadderJson
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.repository.ProfileRepositoryImpl
 import com.learnrun.core.data.repository.StageRepositoryImpl
@@ -26,6 +27,7 @@ import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.TrackingSupplementGroup
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.report.PendingReportFinalizer
+import com.learnrun.core.domain.stage.LadderCalculator
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.model.ChallengeAvailability
@@ -61,11 +63,15 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.double
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -589,6 +595,163 @@ class ReflectModeSessionTest {
         }
         assertTrue(controller.starts.isEmpty())
         assertNull(backup.info(account))
+    }
+
+    /**
+     * 목표 30분·범위 6:00~6:30/km인 계정. normal-run 여정(17단계, 30분까지)의 [stage]단계에 두고 범위만 바꾼다.
+     * 17단계면 기록 유지 목표가 30분이고, 16단계면 기록 도전 목표가 30분이다.
+     */
+    private fun account30(stage: Int): Scenario {
+        val base = load("normal-run")
+        val range = JsonObject(mapOf("fastSecPerKm" to JsonPrimitive(360.0), "slowSecPerKm" to JsonPrimitive(390.0)))
+        val stageJson = base.initialData.getValue("stage").jsonObject
+        val ladderJson =
+            JsonObject(
+                stageJson
+                    .getValue("ladders")
+                    .jsonArray
+                    .single()
+                    .jsonObject + ("firstPaceRange" to range),
+            )
+        val ladder = (StageLadderJson.decode(ladderJson, account, now) as DomainResult.Success).value
+        val step = LadderCalculator().stepAt(ladder, stage)!!
+
+        fun goal(ms: Long?) =
+            ms?.let { JsonObject(mapOf("axis" to JsonPrimitive("DURATION"), "durationMs" to JsonPrimitive(it))) } ?: JsonNull
+        val foundation = stageJson.getValue("foundation").jsonObject
+        val state =
+            JsonObject(
+                foundation.getValue("stage").jsonObject +
+                    mapOf(
+                        "currentStageNumber" to JsonPrimitive(stage),
+                        "maintenanceGoal" to goal(step.maintenanceGoal.durationMs),
+                        "challengeGoal" to goal(step.challengeGoal?.durationMs),
+                        "targetPace" to range,
+                    ),
+            )
+        val stageData =
+            JsonObject(
+                mapOf(
+                    "foundation" to JsonObject(foundation + ("stage" to state)),
+                    "ladders" to JsonArray(listOf(ladderJson)),
+                ),
+            )
+        return base.copy(initialData = JsonObject(base.initialData + ("stage" to stageData)))
+    }
+
+    private fun source(name: String): JsonObject = Json.parseToJsonElement(ScenarioResources.text(name)).jsonObject
+
+    // T128: 결과별 시나리오는 지금 계정 상태에서 이번 러닝 목표·범위에 비율을 적용한다(FR-039). 10분 목표 12분 시나리오가 30분 목표면 36분이다.
+    @Test
+    fun `결과 비율 맞춤`() {
+        val session = session(realPlans = true)
+        assertTrue(runBlocking { seeder.restore(account30(17)) } is DomainResult.Success)
+        val maintenance = runBlocking { plans.observe().first() }.maintenance!!
+        assertEquals(1_800_000L, maintenance.goal.durationMs)
+        assertEquals(360.0, maintenance.paceRange.fastSecPerKm, 0.0)
+
+        val scenario = load("result-pass")
+        runBlocking { session.start(scenario, speed = 60, source = source("result-pass"), options = reflect(StartState.CURRENT_ACCOUNT)) }
+
+        assertEquals(session.status.value.message, State.PLAYING, session.status.value.state)
+        assertEquals(
+            RunKind.MAINTENANCE,
+            controller.starts
+                .single()
+                .start.kind,
+        )
+        // 종료 시각은 30분 × 1.2, 러너 평소 페이스는 범위 가운데 6:15/km다. 화면 상태에 남는다.
+        val status = session.status.value
+        assertEquals(2_160_000L, status.endAtMs)
+        assertEquals(375.0, status.matchedPaceSecPerKm!!, 0.0)
+        assertEquals(1_800_000L, status.outcome!!.goalDurationMs)
+        assertEquals(2_160_000L, status.outcome!!.endAtMs)
+        // 가상 시계는 옮긴 종료 시각에 맞춰 지금 끝나도록 옮겨진다.
+        assertEquals(now.minusMillis(2_160_000), controller.clockAtStart)
+        // 실행 로그에 이번 러닝 목표·범위와 다시 정한 값이 남는다.
+        val choice = startChoice(session)
+        assertEquals("MAINTENANCE", choice["kind"]!!.jsonPrimitive.content)
+        assertEquals(375.0, choice["basePaceSecPerKm"]!!.jsonPrimitive.double, 0.0)
+        val logged = choice.getValue("outcome").jsonObject
+        assertEquals(1_800_000L, logged.getValue("goalDurationMs").jsonPrimitive.long)
+        assertEquals(2_160_000L, logged.getValue("endAtMs").jsonPrimitive.long)
+        assertEquals(390.0, logged.getValue("slowSecPerKm").jsonPrimitive.double, 0.0)
+        // 내보낸 시나리오도 옮긴 종료 명령을 쓴다.
+        val exported = runBlocking { session.export(status.simulationId!!) }!!.getValue("scenario").jsonObject
+        assertEquals(2_160_000L, exported.getValue("endAtMs").jsonPrimitive.long)
+        val finish =
+            exported.getValue("events").jsonArray.single {
+                it.jsonObject
+                    .getValue("payload")
+                    .jsonObject["action"]
+                    ?.jsonPrimitive
+                    ?.content == "FINISH"
+            }
+        assertEquals(
+            2_160_000L,
+            finish.jsonObject
+                .getValue("atMs")
+                .jsonPrimitive.long,
+        )
+
+        runBlocking { session.stop() }
+        awaitState(session, State.STOPPED)
+    }
+
+    // 목표 페이스에 맞춤을 켜도 outcome 페이스가 우선한다. 오버페이스는 범위 가운데(6:15)가 아니라 빠른 쪽 경계 × 0.9(5:24)다.
+    @Test
+    fun `결과 비율이 페이스 맞춤보다 우선`() {
+        val session = session(realPlans = true)
+        assertTrue(runBlocking { seeder.restore(account30(17)) } is DomainResult.Success)
+
+        runBlocking { session.start(load("result-overpace"), speed = 60, options = reflect(StartState.CURRENT_ACCOUNT, matchPace = true)) }
+
+        assertEquals(session.status.value.message, State.PLAYING, session.status.value.state)
+        assertEquals(324.0, session.status.value.matchedPaceSecPerKm!!, 0.0)
+        assertEquals(324.0, startChoice(session)["basePaceSecPerKm"]!!.jsonPrimitive.double, 0.0)
+        assertEquals(2_160_000L, session.status.value.endAtMs)
+
+        runBlocking { session.stop() }
+        awaitState(session, State.STOPPED)
+    }
+
+    // 기록 도전 시나리오는 FR-036 도전 경로로 바로 다음 단계 목표를 받고, 그 목표에 비율을 적용한다.
+    @Test
+    fun `결과 비율 기록 도전`() {
+        val session = session(realPlans = true)
+        assertTrue(runBlocking { seeder.restore(account30(16)) } is DomainResult.Success)
+        val challenge = runBlocking { plans.observe().first() }.challenge as ChallengeAvailability.Available
+        assertEquals(1_800_000L, challenge.goal.durationMs)
+
+        runBlocking { session.start(load("result-challenge-fail"), speed = 60, options = reflect(StartState.CURRENT_ACCOUNT)) }
+
+        assertEquals(session.status.value.message, State.PLAYING, session.status.value.state)
+        val start = controller.starts.single().start
+        assertEquals(RunKind.CHALLENGE, start.kind)
+        assertEquals(17, start.startSnapshot!!.challengeStageNumber)
+        // 도전 목표 30분 × 0.8.
+        assertEquals(1_440_000L, session.status.value.endAtMs)
+        assertEquals("CHALLENGE", startChoice(session)["kind"]!!.jsonPrimitive.content)
+
+        runBlocking { session.stop() }
+        awaitState(session, State.STOPPED)
+    }
+
+    // 시나리오 초기 상태로 반영하면 비율을 다시 적용하지 않고, 앱이 준비한 시작 조건이 10종 모두 시나리오와 같다.
+    @Test
+    fun `결과별 시나리오 초기 상태 반영`() {
+        val session = session()
+        for (name in ScenarioResources.OUTCOMES) {
+            val scenario = load(name)
+            runBlocking { session.start(scenario, speed = 60, options = reflect(overwrite = true)) }
+
+            assertEquals("$name: ${session.status.value.message}", State.PLAYING, session.status.value.state)
+            assertEquals(name, scenario.endAtMs, session.status.value.endAtMs)
+            assertNull(name, session.status.value.outcome)
+
+            runBlocking { session.stop() }
+            awaitState(session, State.STOPPED)
+        }
     }
 
     private fun startChoice(session: SimulatorSession): JsonObject =

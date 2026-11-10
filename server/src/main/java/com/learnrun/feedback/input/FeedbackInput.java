@@ -3,8 +3,10 @@ package com.learnrun.feedback.input;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.learnrun.run.FatigueSignalKind;
 import com.learnrun.run.ImprovementKind;
+import com.learnrun.run.LevelGuidanceKind;
 import com.learnrun.run.RecommendationKind;
 import com.learnrun.shared.model.Axis;
+import com.learnrun.stage.JourneyKind;
 import com.learnrun.stage.RunKind;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +27,7 @@ import org.springframework.lang.Nullable;
  * @param improvementEvidence 009 고칠 점의 근거 숫자. 고칠 점이 없으면 빈 객체
  * @param recommendationReasons 009 추천의 억제 사유 코드(018 US7, FR-038). 기록 유지 추천일 때만 값이 있고 그 밖에는 빈 목록
  * @param challengeThresholdPercent 009 FR-019 기록 도전 추천 기준 비율(%). 추천이 없으면 null
+ * @param levelGuidance 009 FR-044 결과 수준 안내와 그 근거(018 T118). 안내가 없는 run이면 null
  */
 @JsonInclude(JsonInclude.Include.ALWAYS)
 public record FeedbackInput(
@@ -55,6 +58,7 @@ public record FeedbackInput(
     @Nullable RecommendationKind recommendationKind,
     List<String> recommendationReasons,
     @Nullable Integer challengeThresholdPercent,
+    @Nullable LevelGuidance levelGuidance,
     @Nullable Experience experience) {
 
   public FeedbackInput {
@@ -62,6 +66,110 @@ public record FeedbackInput(
     fatigueSignals = List.copyOf(fatigueSignals);
     improvementEvidence = Map.copyOf(improvementEvidence);
     recommendationReasons = List.copyOf(recommendationReasons);
+  }
+
+  /** 결과 수준 안내가 없는 입력. input-items-v2까지의 필드만 채우는 테스트에서 쓴다. */
+  public FeedbackInput(
+      RunKind runKind,
+      @Nullable Integer stageNumber,
+      @Nullable Integer stageRunOrdinal,
+      Axis axis,
+      @Nullable Long goalDurationMs,
+      @Nullable Double goalDistanceMeters,
+      @Nullable Long goalTargetTimeMs,
+      @Nullable Double targetPaceFastSecPerKm,
+      @Nullable Double targetPaceSlowSecPerKm,
+      List<Double> gapSplitPacesSecPerKm,
+      @Nullable Double cadenceAvgSpm,
+      @Nullable Double cadenceEarlySpm,
+      @Nullable Double cadenceLateSpm,
+      double distanceMeters,
+      long movingMs,
+      @Nullable Double inRangeTimeRatio,
+      @Nullable Boolean passed,
+      @Nullable Integer perceivedExertion,
+      @Nullable CheckIn checkIn,
+      List<FatigueSignal> fatigueSignals,
+      @Nullable Double heartRateDriftPercent,
+      @Nullable Long overloadMs,
+      @Nullable ImprovementKind improvementKind,
+      Map<String, Double> improvementEvidence,
+      @Nullable RecommendationKind recommendationKind,
+      List<String> recommendationReasons,
+      @Nullable Integer challengeThresholdPercent,
+      @Nullable Experience experience) {
+    this(
+        runKind,
+        stageNumber,
+        stageRunOrdinal,
+        axis,
+        goalDurationMs,
+        goalDistanceMeters,
+        goalTargetTimeMs,
+        targetPaceFastSecPerKm,
+        targetPaceSlowSecPerKm,
+        gapSplitPacesSecPerKm,
+        cadenceAvgSpm,
+        cadenceEarlySpm,
+        cadenceLateSpm,
+        distanceMeters,
+        movingMs,
+        inRangeTimeRatio,
+        passed,
+        perceivedExertion,
+        checkIn,
+        fatigueSignals,
+        heartRateDriftPercent,
+        overloadMs,
+        improvementKind,
+        improvementEvidence,
+        recommendationKind,
+        recommendationReasons,
+        challengeThresholdPercent,
+        null,
+        experience);
+  }
+
+  /**
+   * 결과 수준 안내(009 FR-044)와 004 ResultLevelRule이 본 값(018 T118). 단계는 규칙이 정하고 모델은 그 이유만 숫자로 말한다. 오늘 값과
+   * 단계 목표는 여정 종류에 따라 하나만 쓴다.
+   *
+   * <ul>
+   *   <li>HOLD 시간: 최대 연속 이동 시간 {@code todayDurationMs} ↔ {@code stageGoalDurationMs}
+   *   <li>HOLD 거리: 쉬지 않고 이어 간 거리 {@code todayDistanceMeters} ↔ {@code stageGoalDistanceMeters}
+   *   <li>EXTEND: 고정 시간({@code stageGoalDurationMs}) 안 거리 {@code todayDistanceMeters} ↔ {@code
+   *       stageGoalDistanceMeters}
+   *   <li>REDUCE: 고정 거리({@code stageGoalDistanceMeters}) 기록 {@code todayDurationMs} ↔ {@code
+   *       stageGoalTargetTimeMs}
+   * </ul>
+   *
+   * @param stageNumber 오늘 기록으로 유지 목표를 채우는 가장 높은 단계. TRY_AGAIN이면 null
+   * @param journeyKind 여정 종류. 근거를 못 읽으면 null이고 그때 아래 값도 모두 null이다
+   */
+  @JsonInclude(JsonInclude.Include.ALWAYS)
+  public record LevelGuidance(
+      LevelGuidanceKind kind,
+      @Nullable Integer stageNumber,
+      @Nullable JourneyKind journeyKind,
+      @Nullable Long todayDurationMs,
+      @Nullable Double todayDistanceMeters,
+      @Nullable Long stageGoalDurationMs,
+      @Nullable Double stageGoalDistanceMeters,
+      @Nullable Long stageGoalTargetTimeMs) {
+
+    /** 근거 없이 단계만 아는 안내. */
+    public static LevelGuidance withoutBasis(
+        LevelGuidanceKind kind, @Nullable Integer stageNumber) {
+      return new LevelGuidance(kind, stageNumber, null, null, null, null, null, null);
+    }
+
+    /** 더 높은 단계 안내이고 오늘 값과 단계 목표가 모두 있어 이유를 숫자로 말할 수 있는지. */
+    public boolean explainable() {
+      return kind == LevelGuidanceKind.CAN_CLEAR_HIGHER
+          && stageNumber != null
+          && journeyKind != null
+          && (todayDurationMs != null || todayDistanceMeters != null);
+    }
   }
 
   /**
