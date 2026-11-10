@@ -116,7 +116,7 @@ Epic: S15P31E104-122
 
 2026-11-10 홈 여정 표시 제거(C3):
 
-- [x] T172 [US1] 홈 요약 카드의 여정 줄·여정 목표 줄과 전체 여정 지도 부제를 지우고, 홈 마지막 단계 섬 라벨을 "마지막 단계 · 기록 유지"에서 "최고 스테이지 · 기록 유지"로 되돌린다. 여정 단계 수만큼 섬을 그리는 것, 여정 종류별 목표 문구, 요약 카드 거리·시간의 실제 목표값과 `TodayRunPlan.journey` 데이터는 유지하고 UI 테스트를 맞춘다(FR-004) (T114 변경) (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageHomeScreen.kt, android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageJourneyScreen.kt, android/feature/stage/src/main/res/values/strings_home.xml, android/feature/stage/src/androidTest/kotlin/com/learnrun/feature/stage/home/StageHomeScreenTest.kt)
+- [x] T172 [US1] 홈 요약 카드의 여정 줄·여정 목표 줄과 전체 여정 지도 부제를 지우고, 홈 마지막 단계 섬 라벨을 "마지막 단계 · 기록 유지"에서 "최고 스테이지 · 기록 유지"로 되돌린다. 여정 단계 수만큼 섬을 그리는 것, 여정 종류별 목표 문구, 요약 카드 거리·시간의 실제 목표값과 `TodayRunPlan.journey` 데이터는 유지하고 UI 테스트를 맞춘다(FR-004) (T114 변경) (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageHomeScreen.kt, android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageJourneyScreen.kt, android/feature/stage/src/main/res/values/strings_home.xml, android/feature/stage/src/androidTest/kotlin/com/learnrun/feature/stage/home/StageHomeScreenTest.kt) (S15P31E104-505)
 
 **Checkpoint**: 스테이지 홈과 선택 패널로 오늘의 러닝을 확인하고 기록 도전을 고를 수 있다. MVP 시연 가능
 
