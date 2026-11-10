@@ -179,6 +179,9 @@ class ScenarioOutcomeTest {
         // 2% 빠르게 하면 범위를 벗어나면 빠른 쪽 경계에서 멈춘다.
         val tight = PaceRange(480.0, 490.0)
         assertEquals(480.0, OutcomeScaling.apply(load("result-pass"), extend, tight)!!.basePaceSecPerKm)
+        // offsetRatio는 보정한 기준점에 곱한다. MIDDLE에 +5%면 474.2보다 5% 느리다.
+        val slower = load("result-pass").let { it.copy(outcome = it.outcome!!.copy(pace = OutcomePace(PaceAnchor.MIDDLE, 0.05))) }
+        assertEquals(497.9, OutcomeScaling.apply(slower, extend, extendRange)!!.basePaceSecPerKm)
         // 거리가 없는 시간 목표는 가운데 그대로다.
         assertEquals(375.0, OutcomeScaling.apply(load("result-pass"), goal30, range)!!.basePaceSecPerKm)
     }

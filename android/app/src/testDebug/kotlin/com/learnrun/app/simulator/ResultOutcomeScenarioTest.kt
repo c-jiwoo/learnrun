@@ -175,6 +175,19 @@ class ResultOutcomeScenarioTest {
         assertTrue("${result.level.basis}", result.level.basis!!.distanceMeters!! >= 3_590.0)
     }
 
+    // 같은 계정에서 실패 계열은 페이스가 빨라져도 그대로 실패하고, 짧은 기록은 판정 없이 저장 여부를 묻는다.
+    // 실패는 고정 시간 30분의 0.8배(24분)에서 멈춰 고정 시간 거리를 재지 못하기 때문이다.
+    @Test
+    fun `늘리기 여정 계정에서 실패와 짧은 기록은 그대로다`() {
+        val fail = ResultOutcomeEvaluator.evaluate(ExtendAccount.scenario(ScenarioResources.load("result-fail").valid()).scenario)
+        assertEquals(false, fail.passed)
+        assertEquals(1_440_000L, fail.movingMs)
+
+        val short = ResultOutcomeEvaluator.evaluate(ExtendAccount.scenario(ScenarioResources.load("result-short").valid()).scenario)
+        assertNull(short.passed)
+        assertTrue(short.heldAsShort)
+    }
+
     // 계정 목표 30분·범위 6:00~6:30이면 result-pass는 36분이다. 코스 끝에 닿아 멈추지 않고 끝까지 달려 예상 거리와 같다.
     @Test
     fun `30분 계정으로 맞춘 시나리오를 끝까지 달린다`() {
