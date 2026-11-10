@@ -66,7 +66,7 @@ ResolveRunSelection(plan: TodayRunPlan, selection: RunSelection): DomainResult<R
 | version | Long | 상태가 바뀔 때마다 증가. `prepareStart`에서 비교용 |
 | readiness | `NEEDS_ONBOARDING` / `NEEDS_FIRST_ASSESSMENT` / `NEEDS_LADDER_SELECTION` / `READY` | READY가 아니면 아래 stage 필드는 null. `NEEDS_LADDER_SELECTION`은 첫 여정 "시작" 미확정이다. 스테이지 화면 잠금(FR-004)과 005 FR-004 분기에 쓴다 |
 | axis, currentStageNumber, ladderId | Axis?, Int?, Id? | 현재 상태 |
-| journey | `JourneySummary`? | `{journeyId, journeyIndex, kind, fixedGoal, journeyGoal, intermediateGoal, stageCount}`. 홈의 "○번째 여정 · 늘리기 30분 · 3/17단계" 표시(FR-004) |
+| journey | `JourneySummary`? | `{journeyId, journeyIndex, kind, fixedGoal, journeyGoal, intermediateGoal, stageCount}`. 여정 데이터로 유지한다. 홈 요약 카드의 여정 정보·여정 목표 줄과 전체 여정 지도의 여정 정보 부제에는 표시하지 않는다. `stageCount`에 따른 섬 수, 여정 종류별 목표 문구와 실제 목표값 표시는 유지한다(FR-004, 2026-11-10 변경) |
 | weekStart, weeklyFrequency, completedRuns | LocalDate?, Int?, Int? | 완료 수/N. 005 "이번 주 몇 번째" = completedRuns + 1 |
 | nextSlotIndex, defaultKind | Int?, RunSlotKind? | 다음 러닝과 기본 종류(FR-002). 다음 목표 대기 중 CHALLENGE 차례면 MAINTENANCE로 내리고 `challenge = AwaitingNextGoal`(FR-044) |
 | defaultSelection | RunSelection? | 항상 `stage = Current`(FR-029) |
@@ -135,7 +135,7 @@ WeeklyRunGuideRepository.observeWeeklyGuide(week: LocalDate): Flow<WeeklyRunGuid
 | 012 XP | 001 계약 1.1.0 `Tracking.completed`와 kind, `promotionApplied` | 완료 XP는 완료 여부로(인정·승급 반영과 별개, 새 여정 뒤 늦게 온 이전 여정 기록 포함, FR-016), 통과 보너스는 승급 반영된 통과만 |
 | 011 기록 상세 | `journeyId`, `selectedStageNumber`, `challengeStageNumber`, `judgementStatus` | 여정 번호·스테이지·판정 표시 |
 
-009는 `report`(늘리기의 고정 시간 안 거리 포함, spec FR-037)를 쓰고, 판정·승급은 004 `JudgementApplier`가 report를 관찰해 처리한다. 009가 부르는 004 함수는 `ResultLevelRule.evaluate` 하나이며, 이 함수는 `core/domain/stage/`의 순수 함수라 상태를 바꾸지 않는다. 수준 계산은 004가 하고 009는 체감 강도·피로 억제 조건으로 보여 줄지만 정한다. 004는 `report.passed`를 다시 계산하지 않는다(FR-011).
+009는 `report`(늘리기의 고정 시간 안 거리 포함, spec FR-037)를 쓰고, 판정·승급은 004 `JudgementApplier`가 report를 관찰해 처리한다. 009가 부르는 004 함수는 `ResultLevelRule.evaluate` 하나이며, 이 함수는 `core/domain/stage/`의 순수 함수라 상태를 바꾸지 않는다. 수준 계산은 004가 하고 009는 체감 강도·피로 억제 조건으로 보여 줄지만 정한다. 004는 `report.passed`를 다시 계산하지 않는다(FR-011). 늘리기 유지·도전 모두 판정 거리 ≥ 그 러닝 목표 거리 × 0.99(초안, GPS 편향 여유) 조건을 쓰며 세부 판정은 009 FR-043을 따른다. 판정 거리는 `Report.fixedTimeDistanceMeasurement.gapDistanceMeters ?: distanceMeters`다(001 1.7.0 선택 필드, 경사 보정 우선). `ResultLevelRule`의 늘리기 수준 값도 이 판정 거리를 쓴다. 단계 목표 거리(사다리)는 깎지 않고 화면과 판정에서 같은 목표 거리를 쓴다.
 
 ## 4. 주간 러닝 안내 — 011·012
 
@@ -175,6 +175,8 @@ JourneyRules.clampToLimits(goal: Goal): Goal?   // FR-010. 범위를 벗어나 �
 ```
 
 (2026-11-09 변경) `longestContinuous: ContinuousSegment?` 인자는 없앤다. 처음 달려요 측정(003 FR-001)도 쉬지 않고 달리므로 버티기 1단계는 모든 측정에서 `measurement`의 쉬지 않고 달린 시간·거리(`sustainedMs`·`distanceMeters`) × 0.9이고, 이전 `WALK_RUN` 측정도 같다(spec FR-036). 004는 run 구간을 읽지 않는다. 재측정 경로(`ReassessmentLevelRule`, 긴 휴식 뒤 `PreviewNextJourney(measurementId)`), 기존 계정 처리(FR-043)와 `createInitialLadder`·`acceptReassessmentJourney`도 이 값을 받지 않는다. 이전에는 처음 달려요(`WALK_RUN`) 측정에서 003이 다시 구한 가장 긴 달리기 구간을 이 인자로 받았다.
+
+`JourneyRules.nextJourney`는 직전 여정 마지막 단계를 깬 run을 근거로 삼는다. 늘리기는 위 판정 거리(`gapDistanceMeters ?: distanceMeters`)를 같은 고정값의 1단계에 그대로 쓰고, 고정값이 다르면 이 거리와 고정 시간의 VDOT로 환산한다. 0.9는 적용하지 않는다.
 
 `JourneyPreview`는 측정 결과 화면(003)과 다음 목표 정하기(004)가 함께 쓰는 미리보기 값이다. `kind`, 1단계 목표·페이스 범위, 여정 목표, 단계 수, 걷기 기준으로 버티기가 됐는지와 중간 목표 값을 담는다. 중간 목표 값은 30단계로 닿을 수 있는 최대값 `reachableGoal`, 후보 `intermediateOptions`(spec FR-010), 기본 선택 `defaultIntermediate`(후보 중 가장 큰 값)이고, 30단계로 닿으면 후보가 비어 있어 화면이 선택 UI를 보여 주지 않는다. 003 측정 결과 화면과 004 다음 목표 정하기는 같은 선택 UI(`core/designsystem` 공용 컴포넌트)를 쓴다.
 
@@ -221,8 +223,8 @@ feature/stage는 다른 feature 모듈을 참조하지 않는다. app 모듈 `Le
 | `STAGE_FIRST_JOURNEY_REDUCE` | 4km/26분 측정, 10km 고정 → 1단계 75:59, 2단계 73:31 |
 | `STAGE_FIRST_JOURNEY_HOLD` | 1.1km/10분 측정, 30분 고정 → 버티기 9분 → 30분, 2단계 9분 37초 |
 | `STAGE_REDUCE_PENDING` | 줄이기 도전 종료, report 없음 → 판정 중, 선택 허용 |
-| `STAGE_EXTEND_COMPLETE_NOT_PASSED` | 늘리기 30분 채움, 고정 시간 안 거리 < 목표 → 완료·실패, 판정 중 없음 |
-| `STAGE_RESULT_LEVEL_HIGHER` | 2단계 도전 통과, 고정 시간 안 거리 4.25km → 현재 2, "3단계도 깰 수 있어요" |
+| `STAGE_EXTEND_COMPLETE_NOT_PASSED` | 늘리기 30분 채움, 판정 거리 < 목표 거리 × 0.99 → 완료·실패, 판정 중 없음. 목표 4.10km·경사 보정값 없음·실제 4.05km면 4.059km 미만이라 기존 결론 유지 |
+| `STAGE_RESULT_LEVEL_HIGHER` | 2단계 도전 통과, 판정 거리 4.25km(경사 보정값이 없으면 실제 거리) → 현재 2, "3단계도 깰 수 있어요" |
 | `STAGE_LATE_OLD_JOURNEY_PASS` | 새 여정 뒤 이전 여정 도전 통과 도착 → 새 여정 변화 없음, promotionApplied=false |
 | `STAGE_JOURNEY_COMPLETE` | 여정 마지막 단계 통과 → 도전 불가, 다음 목표 정하기, 도전 차례는 기록 유지 |
 | `STAGE_NEXT_JOURNEY` | 30분 여정 마지막 단계 5.08km로 통과 → 다음 목표 6km → 2번째 여정 1단계 5.08km |

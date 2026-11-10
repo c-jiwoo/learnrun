@@ -114,6 +114,10 @@ Epic: S15P31E104-122
 - [x] T114 [US1] 스테이지 홈과 전체 여정 지도에 여정 번호·종류·고정값·여정 목표와 "현재/단계 수"를 보여 주고, 지도의 섬을 1~`stageCount`로 그린다. 목표 문구는 여정 종류별("30분 동안 3.97km", "10km 75분 59초", "쉬지 않고 9분")로 맞춘다(FR-004) (T033·T099 변경) (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageHomeScreen.kt, android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageJourneyScreen.kt, android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/HomeModel.kt, android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/StageFormat.kt) (S15P31E104-473)
 - [x] T153 [US1] `HomeModel`·`StageFormat`이 고정 폭 증가분(`recordStepMs` 등)과 RECORD 분기로 다음 단계와의 차이를 만들던 계산을 지우고 `LadderCalculator.stepAt`의 실제 단계 목표 차이로 바꾼다(FR-004) (T033 변경) (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/HomeModel.kt, android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/StageFormat.kt) (S15P31E104-473)
 
+2026-11-10 홈 여정 표시 제거(C3):
+
+- [x] T172 [US1] 홈 요약 카드의 여정 줄·여정 목표 줄과 전체 여정 지도 부제를 지우고, 홈 마지막 단계 섬 라벨을 "마지막 단계 · 기록 유지"에서 "최고 스테이지 · 기록 유지"로 되돌린다. 여정 단계 수만큼 섬을 그리는 것, 여정 종류별 목표 문구, 요약 카드 거리·시간의 실제 목표값과 `TodayRunPlan.journey` 데이터는 유지하고 UI 테스트를 맞춘다(FR-004) (T114 변경) (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageHomeScreen.kt, android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageJourneyScreen.kt, android/feature/stage/src/main/res/values/strings_home.xml, android/feature/stage/src/androidTest/kotlin/com/learnrun/feature/stage/home/StageHomeScreenTest.kt) (S15P31E104-505)
+
 **Checkpoint**: 스테이지 홈과 선택 패널로 오늘의 러닝을 확인하고 기록 도전을 고를 수 있다. MVP 시연 가능
 
 ---
@@ -153,6 +157,11 @@ Epic: S15P31E104-122
 - [x] T124 [US2] 홈과 `RunSelectionPanel`의 최고 단계 안내·실력 재기 버튼(`MaxStageContent`, `onReassess`)을 "다음 목표 정하기"(`onSetNextGoal`)로 바꾸고, 도전 차례면 다음 목표 정하기를 안내하면서 기록 유지로 시작하게 한다(FR-039, FR-044) (T045 변경) (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/selection/RunSelectionPanel.kt, android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageHomeScreen.kt, android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/HomeModel.kt, android/feature/stage/src/androidTest/kotlin/com/learnrun/feature/stage/selection/RunSelectionPanelTest.kt) (S15P31E104-474)
 - [x] T125 [P] [US2] 샘플 시나리오 `STAGE_REDUCE_PENDING`, `STAGE_EXTEND_COMPLETE_NOT_PASSED`, `STAGE_RESULT_LEVEL_HIGHER`, `STAGE_JOURNEY_COMPLETE`를 추가하고 `STAGE_RECORD_PENDING`·`STAGE_MAX_DURATION`·`STAGE_MAX_LADDER`를 대체한다(stage-interfaces §8) (T046 변경) (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/stage/StageSampleScenarios.kt) (S15P31E104-474)
 - [x] T154 [P] [US2] 긴 휴식의 "마지막 러닝"을 FR-040 정의대로 계산하고 테스트한다: 완료한 러닝 전부(기록 도전·기록 유지·인터벌은 `Tracking.completed = true`, 측정·재측정은 유효 측정) 중 가장 늦은 `tracking.endedAt`을 쓰고, 중단한 러닝(`completed = false`)과 무효 측정은 뺀다. 14일 정각은 긴 휴식이 아니고 넘으면 `longBreak = true`다. 완료한 러닝이 측정 하나뿐이면 그 측정이 기준이다(FR-040, research §10) (android/core/data/src/main/kotlin/com/learnrun/core/data/stage/usecase/ObserveTodayRunPlan.kt, android/core/data/src/test/kotlin/com/learnrun/core/data/stage/LongBreakTest.kt) (S15P31E104-474)
+
+2026-11-09 늘리기 판정 거리 정합성(C3):
+
+- [x] T170 [US2] 유지·도전의 같은 통과 기준, 판정 거리의 경사 보정 우선, 0.99 여유와 사다리 목표 유지 결정을 문서에 맞추고 결과 수준 안내·다음 여정 1단계·실패 시나리오를 정리한다 (specs/004-stage-progression/spec.md, specs/004-stage-progression/research.md, specs/004-stage-progression/data-model.md, specs/004-stage-progression/contracts/stage-interfaces.md, specs/004-stage-progression/tasks.md) (T117·T121·T125 변경) (S15P31E104-503)
+- [ ] T171 [US2] `ResultLevelRule`과 `DefaultJourneyRules.nextJourney`가 늘리기 판정 거리(`gapDistanceMeters ?: distanceMeters`)를 쓰도록 테스트를 먼저 쓰고 구현한다. 유지·도전 모두 경사 보정값 우선·null이면 실제 거리 사용을 확인하고, 다음 여정은 같은 고정값의 1단계와 다른 고정값의 VDOT 환산이 같은 판정 거리를 쓰는지 검증한다. 사다리 목표 거리는 깎지 않는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/DefaultJourneyRules.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/ResultLevelRule.kt, android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/JourneyRulesTest.kt, android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/ResultLevelRuleTest.kt) (T102·T107·T117·T121 변경) (S15P31E104-503)
 
 **Checkpoint**: 009 report만 넣으면 승급·완료 수가 반영되고 다음 러닝 목표가 바뀐다
 
@@ -328,6 +337,8 @@ Epic: S15P31E104-122
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
+
+- **2026-11-09 판정 거리 통일(T171)**: 001 1.7.0의 `Report.fixedTimeDistanceMeasurement.gapDistanceMeters` 선택 필드가 먼저 필요하다. 009 FR-043의 판정·거리 저장과 같은 거리 정의를 쓰며, 004는 통과를 다시 계산하지 않는다.
 
 - **001 선행**: 001 Setup·Foundational(모노레포, Room DB·outbox, 001 엔티티와 port, `SampleRunGenerator`·debug 메뉴, `LearnRunNavHost`, 서버 공통 패키지·Flyway)이 끝나야 Phase 1을 시작한다.
 - **Setup (Phase 1)** → **Foundational (Phase 2)** → User Story phase. Foundational이 끝나기 전에는 User Story를 시작하지 않는다. `WeeklyPlanner` 기본 배치(T013·T014)는 `createInitialLadder`(T020)가 첫 주 guide를 만들 때 필요해 Foundational에 둔다. 011·012가 읽는 주간 진행 port(T021·T022)도 guide 저장소 뒤 Foundational에서 만든다.

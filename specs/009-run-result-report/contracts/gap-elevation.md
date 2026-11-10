@@ -24,3 +24,7 @@
 ## ElevationRepository
 
 `lookup(samples: List<LatLng>): DomainResult<ElevationProfile>`. 10m 간격 최대 4,000점, timeout 1.5초, 재시도 없음. 오프라인·timeout·5xx(타일 미설정 503 `ELEVATION_UNAVAILABLE` 포함)와 값이 모두 null인 응답은 `Unavailable`. 요청 좌표를 로그에 남기지 않는다. 결과는 따로 캐시하지 않고 `FinalizeRunResultUseCase`가 001 1.1.0 `Report.elevationProfile`로 저장한다. report가 이미 있는 기록(재열람·다른 기기)은 저장된 `elevationProfile`을 읽고 다시 조회하지 않는다.
+
+## 고정 시간 안 GAP 거리 (2026-11-09)
+
+001 계약 1.7.0의 `FixedTimeDistanceMeasurement.gapDistanceMeters?`는 실제 거리와 같은 구간(출발부터 일시정지·멈춤을 뺀 이동 시간이 고정 시간에 처음 닿을 때까지)의 경사 보정 거리다. 009 `FixedTimeDistanceMeasurer`가 페이스 판정에 쓰는 `FinalGap`의 점 사이 GAP 거리로 계산하고 끝점은 같은 비율로 보간한다. 출처는 DEM → 기기 고도 → 없음 순서이며 고도 자료가 없으면 null이다. 실제 거리에 적용하는 총 실제 거리 상한으로 GAP 거리를 잘라서는 안 된다. 두 거리는 종료 때 함께 저장하며 재열람·동기화 수신에서 다시 계산하지 않는다. 판정 거리는 `gapDistanceMeters ?: distanceMeters`다(FR-042·FR-043).

@@ -1,10 +1,10 @@
 # 009 기술 결정
 
-기준일: 2026-10-19(2026-10-21 clarify 반영: 5·6·12·15절). 공통 스택·동기화·시간 규칙은 001 [research.md](../001-foundation/research.md)를 따른다. 초안 값은 `shared/rules/report-rules.json`(`version: "report-1.0.0"`)에 두고 팀 확정 전 임시 값이다. 버전 관리 방식은 008 research 10절과 같다.
+기준일: 2026-10-19(2026-10-21 clarify 반영: 5·6·12·15절). 공통 스택·동기화·시간 규칙은 001 [research.md](../001-foundation/research.md)를 따른다. 초안 값은 `shared/rules/report-rules.json`(`version: "report-1.4.0"`, 2026-11-09 변경 예정)에 두고 팀 확정 전 임시 값이다. 버전 관리 방식은 008 research 10절과 같다.
 
 ## 1. 판정 위치와 서버 역할
 
-- **Decision**: 휴대폰 `core/domain/report`의 `ReportJudgementEngine`(001 `JudgementEngine` 구현)이 종료 직후 계산하고 001 report 영역에 한 번 쓴다. 서버는 다시 계산하지 않고 `ReportConsistencyValidator`로 관계만 검사한다: `passed`는 `inRangeTimeRatio ≥ 0.70`과 같아야 하고, RECORD 축 기록 도전은 실측 기록이 있고 `movingMs ≤ challengeGoal.targetTimeMs`여야 하며, 목표 페이스가 없으면 비율·통과가 null이어야 한다. 이미 저장된 비율·변동계수·통과·실측 기록을 바꾸는 mutation은 001 계약대로 409 `INVALID_TRANSITION`(reason `REPORT_FINALIZED`)으로 거절한다. 비율·통과 관계가 어긋나면 422 `INVALID_TRANSITION`(reason `REPORT_INCONSISTENT`)이다. `REPORT_INCONSISTENT`를 001 reason 목록에 넣을지는 001 담당과 맞춘다.
+- **Decision**: 휴대폰 `core/domain/report`의 `ReportJudgementEngine`(001 `JudgementEngine` 구현)이 종료 직후 계산하고 001 report 영역에 한 번 쓴다. 서버는 다시 계산하지 않고 `ReportConsistencyValidator`로 관계만 검사한다. `report-1.4.0`에서 통과는 완료·비율 70% 이상·깊이 가드 통과와 여정별 조건을 만족해야 한다. 늘리기는 판정 거리(`gapDistanceMeters ?: distanceMeters`) ≥ 그 러닝 목표 거리 × 0.99, 줄이기는 기록 유지·도전 모두 실측 기록이 있고 그 러닝 목표 기록 이하여야 한다(목표 기록이 없으면 실측 기록 존재만). 버티기는 공통 조건만 쓴다. 서버는 EXTEND 통과의 거리 조건, `paceCollapsed=true`이면 `passed=false`, `gapDistanceMeters`가 있으면 0 이상인지 검사한다. 목표 페이스가 없으면 비율·통과는 null이다. 이전 report는 해당 버전의 규칙으로 검사하고 재판정하지 않는다. 이미 저장된 비율·변동계수·통과·실측 기록을 바꾸는 mutation은 001 계약대로 409 `INVALID_TRANSITION`(reason `REPORT_FINALIZED`)으로 거절한다. 비율·통과 관계가 어긋나면 422 `INVALID_TRANSITION`(reason `REPORT_INCONSISTENT`)이다. `REPORT_INCONSISTENT`를 001 reason 목록에 넣을지는 001 담당과 맞춘다.
 - **Rationale**: SC-001 3초와 오프라인 표시에는 기기 계산이 필요하다. 001은 서버가 Android 모듈을 가져오지 않으므로 시계열 계산을 서버에 다시 구현하면 두 벌을 유지해야 한다. 값의 정확도는 손계산 golden 표본(SC-002)으로 CI에서 지키고, 서버는 승급과 바로 이어지는 관계만 지킨다. 대상은 본인 기록이라 조작 이득이 본인에게만 돌아간다.
 - **Alternatives considered**: 서버 전체 재계산은 DEM·GAP·멈춤 처리까지 두 번 구현해야 하고 오프라인 결과와 달라질 수 있다. 서버 판정만 쓰면 오프라인에서 결과를 못 보여 준다.
 
@@ -106,6 +106,7 @@
 | 키 | 값 | 출처 |
 | --- | --- | --- |
 | `passRatio` | 0.70 | spec |
+| 늘리기 목표 거리 배율 | 0.99 | spec FR-043, 2026-11-09 초안 |
 | `recordChallengeRequiresTargetTime` | true | spec(FR-035 초안) |
 | `largeVariationCv` | 0.08 | spec |
 | `variationBands` | 0.04 / 0.08 | plan 초안 |
@@ -155,3 +156,9 @@
 - **Alternatives considered**: outbox `state`에 `HELD`를 더하면 run 하나에 행이 여러 개 생길 때마다 상태를 맞춰야 하고 001 상태 전이(`PENDING → SYNCING → SYNCED`)를 바꿔야 한다. 결과 화면에서 일정 시간(예: 5분) 뒤 자동 해제는 clarify 결정에 없는 규칙을 더한다. `ProcessLifecycleOwner` `ON_STOP`에서 푸는 방식은 앱을 잠깐 내려도 풀려 버려 "버리기"를 못 하게 된다. WorkManager 지연 작업으로 푸는 방식은 프로세스가 죽어도 돌지만 결과 화면이 열려 있는지 알 수 없다.
 - **결정(001 담당, 2026-10-26)**: 서버는 시작한 지 24시간이 지나도 종료되지 않은 run(`ended_at` 없음)을 만료로 표시한다(001 T179·T180, S15P31E104-264). 행은 지우지 않고 `expiredAt`을 붙여 다른 기기에 알리며, 다른 기기는 보낼 outbox 행이 없으면 그 run을 로컬에서 지운다. 만료 뒤 종료 tracking이 올라오면 서버는 받아서 만료를 푼다(오프라인으로 늦게 올라오는 "보관" 기록 보호). 009는 따로 구현하지 않는다. 만료 전 24시간 동안은 서버에 시작 영역이 남고, 001 `InitialRestore`는 `endedAt`이 없는 서버 run을 완료 기록으로 보지 않는다.
 
+
+## 16. 늘리기 거리 여유·경사 보정·처짐 저장 (2026-11-09)
+
+- **Decision**: 001 계약 1.7.0이 `FixedTimeDistanceMeasurement.gapDistanceMeters?`·`Report.paceCollapsed?`를 추가하고 009가 계산·저장·판정·표시한다. 같은 고정 시간 구간의 GAP 거리는 페이스 판정과 같은 DEM → 기기 고도 → 없음 순서로 계산하며 고도 자료가 없으면 null이다. 판정 거리는 GAP 거리 우선, 없으면 실제 거리다. 기록 유지·도전 모두 목표 거리 × 0.99 이상이어야 한다.
+- **Rationale**: 30분 누적 거리는 1~3분 창의 GPS 흔들림이 상쇄되고 한쪽 편향(1~3%)이 남는다는 팀 판단으로 1% 여유를 초안으로 둔다. 70%·처짐의 페이스 여유를 거리에 다시 주면 거리 조건이 페이스 판정과 같아져 의미가 없어진다. GAP 거리로 판정하면 언덕이라는 이유만으로 거리 조건에서 실패하는 문제도 줄인다.
+- **Decision**: `paceCollapsed`는 true·false·미판정 null로 저장한다. 화면은 저장값을 읽고 1.7.0 전 null만 기존 소거법을 쓴다. 실패 이유는 미완료 → 처짐 → 범위 70% 미달 → 거리 부족 또는 목표 기록 미달 순서다. 실제 거리·기록 줄은 항상 보이고 판정 거리가 다르면 경사 반영 거리를 덧붙인다. 거리 부족 문구는 원래 목표와 판정 거리의 차이를 쓴다. 규칙 버전은 `report-1.4.0`이며 이전 결과를 다시 판정하지 않는다.
