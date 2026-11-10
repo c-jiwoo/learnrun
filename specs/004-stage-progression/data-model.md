@@ -24,7 +24,7 @@
 | id | Id | UUIDv5(userId + 근거 id). research §2 |
 | userId | Id | 소유자 |
 | journeyId | Id? | 001 `Journey.id`. `stage-1.x` 사다리는 null |
-| journeyIndex | Int? | ≥1. 사용자별 1부터 1씩 증가(화면 "○번째 여정"). `stage-1.x` 사다리는 null. 001 `Journey`에 같은 필드를 두는 것은 001 개정 후보 |
+| journeyIndex | Int? | ≥1. 사용자별 1부터 1씩 증가. 홈 요약 카드와 전체 여정 지도 부제에는 표시하지 않는다(2026-11-10 변경). `stage-1.x` 사다리는 null. 001 `Journey`에 같은 필드를 두는 것은 001 개정 후보 |
 | axis | StageAxis | DURATION(시간 고정)·DISTANCE(거리 고정)만 허용. RECORD는 `stage-1.x` 사다리 읽기 전용 |
 | kind | `EXTEND` / `REDUCE` / `HOLD` | 늘리기(DURATION 기본) / 줄이기(DISTANCE 기본) / 버티기(spec FR-036) |
 | fixedDurationMs | Long? | DURATION이면 필수, 1분~120분. DISTANCE면 null |

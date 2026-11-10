@@ -114,6 +114,10 @@ Epic: S15P31E104-122
 - [x] T114 [US1] 스테이지 홈과 전체 여정 지도에 여정 번호·종류·고정값·여정 목표와 "현재/단계 수"를 보여 주고, 지도의 섬을 1~`stageCount`로 그린다. 목표 문구는 여정 종류별("30분 동안 3.97km", "10km 75분 59초", "쉬지 않고 9분")로 맞춘다(FR-004) (T033·T099 변경) (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageHomeScreen.kt, android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageJourneyScreen.kt, android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/HomeModel.kt, android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/StageFormat.kt) (S15P31E104-473)
 - [x] T153 [US1] `HomeModel`·`StageFormat`이 고정 폭 증가분(`recordStepMs` 등)과 RECORD 분기로 다음 단계와의 차이를 만들던 계산을 지우고 `LadderCalculator.stepAt`의 실제 단계 목표 차이로 바꾼다(FR-004) (T033 변경) (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/HomeModel.kt, android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/StageFormat.kt) (S15P31E104-473)
 
+2026-11-10 홈 여정 표시 제거(C3):
+
+- [x] T172 [US1] 홈 요약 카드의 여정 줄·여정 목표 줄과 전체 여정 지도 부제를 지우고, 홈 마지막 단계 섬 라벨을 "마지막 단계 · 기록 유지"에서 "최고 스테이지 · 기록 유지"로 되돌린다. 여정 단계 수만큼 섬을 그리는 것, 여정 종류별 목표 문구, 요약 카드 거리·시간의 실제 목표값과 `TodayRunPlan.journey` 데이터는 유지하고 UI 테스트를 맞춘다(FR-004) (T114 변경) (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageHomeScreen.kt, android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageJourneyScreen.kt, android/feature/stage/src/main/res/values/strings_home.xml, android/feature/stage/src/androidTest/kotlin/com/learnrun/feature/stage/home/StageHomeScreenTest.kt) (S15P31E104-505)
+
 **Checkpoint**: 스테이지 홈과 선택 패널로 오늘의 러닝을 확인하고 기록 도전을 고를 수 있다. MVP 시연 가능
 
 ---

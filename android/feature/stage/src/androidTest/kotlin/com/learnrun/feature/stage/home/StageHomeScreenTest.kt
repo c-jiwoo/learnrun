@@ -368,9 +368,9 @@ class StageHomeScreenTest {
         composeRule.onNodeWithTag("stage_next_goal").assertTextContains("5km · 31분 20초", substring = true)
     }
 
-    // T112: FR-004·SC-001. 홈 요약 카드에서 여정 번호·종류·고정값·현재/단계 수와 여정 목표를 바로 본다.
+    // T172(T114 변경): FR-004. 홈 요약 카드에는 여정 번호·종류·여정 목표 줄을 두지 않고, 단계 목표는 여정 종류에 맞춘 문구로 보인다.
     @Test
-    fun homeShowsJourneyNumberKindFixedValueGoalAndStageCount() {
+    fun homeHidesJourneyLineAndShowsKindSpecificStageGoal() {
         show(
             journeyPlan(
                 kind = JourneyKind.EXTEND,
@@ -380,15 +380,9 @@ class StageHomeScreenTest {
             ),
         )
 
-        composeRule
-            .onNodeWithTag("stage_home_journey", useUnmergedTree = true)
-            .assertIsDisplayed()
-            .assertTextContains("2번째 여정", substring = true)
-            .assertTextContains("늘리기 30분", substring = true)
-            .assertTextContains("3/17", substring = true)
-        composeRule
-            .onNodeWithTag("stage_home_journey_goal", useUnmergedTree = true)
-            .assertTextContains("30분 동안 5km", substring = true)
+        composeRule.onNodeWithTag("stage_home_journey", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_home_journey_goal", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onAllNodesWithText("2번째 여정", substring = true, useUnmergedTree = true).assertCountEquals(0)
         openSheet("stage_node_current")
         composeRule.onNodeWithTag("stage_next_goal").assertTextContains("30분 동안 3.97km", substring = true)
     }
@@ -405,12 +399,6 @@ class StageHomeScreenTest {
             ),
         )
 
-        composeRule
-            .onNodeWithTag("stage_home_journey", useUnmergedTree = true)
-            .assertTextContains("줄이기 10km", substring = true)
-        composeRule
-            .onNodeWithTag("stage_home_journey_goal", useUnmergedTree = true)
-            .assertTextContains("10km 60분", substring = true)
         openSheet("stage_node_current")
         composeRule.onNodeWithTag("stage_next_goal").assertTextContains("10km 75분 59초", substring = true)
     }
@@ -427,12 +415,6 @@ class StageHomeScreenTest {
             ),
         )
 
-        composeRule
-            .onNodeWithTag("stage_home_journey", useUnmergedTree = true)
-            .assertTextContains("버티기 30분", substring = true)
-        composeRule
-            .onNodeWithTag("stage_home_journey_goal", useUnmergedTree = true)
-            .assertTextContains("쉬지 않고 30분", substring = true)
         openSheet("stage_node_current")
         composeRule.onNodeWithTag("stage_next_goal").assertTextContains("쉬지 않고 9분", substring = true)
     }
