@@ -138,6 +138,10 @@ components:
           oneOf:
             - {$ref: '#/components/schemas/RecommendationReason'}
             - {type: 'null'}
+        placement:
+          type: boolean
+          default: false
+          description: (US8) 첫 측정 배치 요약이면 true다. 세 칸 뜻이 "측정 결과 / 이렇게 정했어요 / 1단계는"이라 앱이 칸 이름을 바꾼다. GENERATED일 때만 true이고, 이 필드가 없는 응답은 false로 읽는다.
         requestedAt: {type: [string, 'null'], format: date-time}
         generatedAt: {type: [string, 'null'], format: date-time}
         revision: {type: integer, minimum: 0}

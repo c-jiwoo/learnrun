@@ -88,7 +88,7 @@ class ReportFormatIntegrationTest extends EmbeddedPostgresIntegrationTest {
 
     assertEquals("GENERATED", requestValue(runId, "status"), requestValue(runId, "failure_reason"));
     assertEquals("report-v1", requestValue(runId, "prompt_version"));
-    assertEquals("validator-v5", requestValue(runId, "validator_version"));
+    assertEquals("validator-v6", requestValue(runId, "validator_version"));
     assertEquals("SECTIONS_V1", resultValue(runId, "format_version"));
     assertEquals("[]", resultValue(runId, "sentences::text"));
     JsonNode view = getFeedback(account, runId);

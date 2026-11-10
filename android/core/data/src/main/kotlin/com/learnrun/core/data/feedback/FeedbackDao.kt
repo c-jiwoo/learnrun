@@ -34,6 +34,22 @@ interface FeedbackDao {
     @Query("SELECT * FROM feedback_results WHERE run_id = :runId")
     suspend fun getResult(runId: String): FeedbackEntity?
 
+    /** 018 US8 홈 배치 요약 카드 대상. 가장 최근 유효한 첫 측정 run과, 끝난 기록 유지·기록 도전 run이 있는지. */
+    @Query(
+        """
+        SELECT m.run_id AS runId,
+          EXISTS(
+            SELECT 1 FROM runs r
+            WHERE r.user_id = m.user_id AND r.ended_at IS NOT NULL AND r.kind IN ('MAINTENANCE', 'CHALLENGE')
+          ) AS stageRunSaved
+        FROM measurement_results m
+        WHERE m.user_id = :userId AND m.type = 'FIRST' AND m.valid = 1
+        ORDER BY m.measured_at DESC, m.id
+        LIMIT 1
+        """,
+    )
+    fun observePlacementCandidate(userId: String): Flow<PlacementCandidateRow?>
+
     @Query("SELECT * FROM feedback_results WHERE run_id = :runId")
     fun observeResult(runId: String): Flow<FeedbackEntity?>
 
@@ -118,3 +134,9 @@ interface FeedbackDao {
     @Query("SELECT EXISTS(SELECT 1 FROM runs WHERE id = :runId AND sync_state = 'SYNCED')")
     suspend fun isRunSynced(runId: String): Boolean
 }
+
+/** [FeedbackDao.observePlacementCandidate] 결과 행. */
+data class PlacementCandidateRow(
+    val runId: String,
+    val stageRunSaved: Boolean,
+)

@@ -17,6 +17,7 @@ import org.springframework.lang.Nullable;
  *
  * @param displayOnResult 서버 생성 지연 15초 이내 여부(보조 지표). 결과 화면 표시는 앱이 결과 화면 진입 시각으로 판단한다
  * @param recommendationReason 결과 화면 추천에 붙는 AI 이유(018 US7). 생성됐고 이유 검사를 통과했을 때만 값이 있다
+ * @param placement 첫 측정 배치 요약(018 US8)이면 true. 생성됐을 때만 true다
  */
 @JsonInclude(JsonInclude.Include.ALWAYS)
 public record FeedbackView(
@@ -30,7 +31,8 @@ public record FeedbackView(
     @Nullable Instant generatedAt,
     long revision,
     Instant updatedAt,
-    @Nullable RecommendationReasonView recommendationReason) {
+    @Nullable RecommendationReasonView recommendationReason,
+    boolean placement) {
 
   /** 018 contracts/openapi.yaml {@code RecommendationReason}. */
   public record RecommendationReasonView(String text, RecommendationReasonResult.Basis basis) {}
@@ -48,7 +50,8 @@ public record FeedbackView(
         result.getGeneratedAt(),
         result.getRevision(),
         result.getUpdatedAt(),
-        reason(result, generated));
+        reason(result, generated),
+        generated && result.isPlacement());
   }
 
   @Nullable

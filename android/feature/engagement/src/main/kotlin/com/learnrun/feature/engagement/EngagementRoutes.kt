@@ -5,6 +5,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.feature.engagement.home.HomeEngagementBar
+import com.learnrun.feature.engagement.home.PlacementSummaryCard
+import com.learnrun.feature.engagement.home.PlacementSummaryViewModel
 import com.learnrun.feature.engagement.home.WeeklyGoalCard
 
 /** 004 홈 `topBarContent` slot에 넣는 상태 연결 화면. app 모듈이 hiltViewModel로 [viewModel]을 넘긴다. */
@@ -47,4 +49,19 @@ fun EngagementSummaryHeaderRoute(
     val total by viewModel.totalXp.collectAsStateWithLifecycle()
     val streak by viewModel.streakSummary.collectAsStateWithLifecycle()
     EngagementSummaryHeader(totalXp = total, streak = streak, modifier = modifier)
+}
+
+/** 004 홈 `bottomCardContent` slot의 첫 측정 배치 요약 카드(018 FR-047). 보일 조건은 [PlacementSummaryViewModel]이 정한다. */
+@Composable
+fun PlacementSummaryCardRoute(
+    viewModel: PlacementSummaryViewModel,
+    modifier: Modifier = Modifier,
+) {
+    val card by viewModel.card.collectAsStateWithLifecycle()
+    val state = card ?: return
+    PlacementSummaryCard(
+        sections = state.sections,
+        onDismiss = { viewModel.dismiss(state.runId) },
+        modifier = modifier,
+    )
 }

@@ -57,6 +57,9 @@ public class PromptTemplateRegistry {
           new Shape(ResponseFormat.JSON_SECTIONS, LEVEL_SECTIONS_MAX_OUTPUT_TOKENS),
           // report-v4(018 T123): report-v3에서 지시 4만 바꿔, 목표를 못 채운 실패 러닝은 고칠 점이 NONE이어도 못 채운 사실을 쓴다.
           "report-v4",
+          new Shape(ResponseFormat.JSON_SECTIONS, LEVEL_SECTIONS_MAX_OUTPUT_TOKENS),
+          // report-v5(018 T130): report-v4에 첫 측정 배치 요약 지시를 더했다.
+          "report-v5",
           new Shape(ResponseFormat.JSON_SECTIONS, LEVEL_SECTIONS_MAX_OUTPUT_TOKENS));
 
   private final ObjectMapper objectMapper;
@@ -107,16 +110,23 @@ public class PromptTemplateRegistry {
     return REASON_VERSIONS.contains(promptVersion);
   }
 
-  /** 활성 템플릿이 결과 수준 안내 이유(018 T119)까지 받는지. report-v3·report-v4다. */
+  /** 활성 템플릿이 결과 수준 안내 이유(018 T119)까지 받는지. report-v3부터다. */
   public boolean explainsLevelGuidance() {
     return LEVEL_VERSIONS.contains(promptVersion);
   }
 
   private static final java.util.Set<String> REASON_VERSIONS =
-      java.util.Set.of("report-v2", "report-v3", "report-v4");
+      java.util.Set.of("report-v2", "report-v3", "report-v4", "report-v5");
 
   private static final java.util.Set<String> LEVEL_VERSIONS =
-      java.util.Set.of("report-v3", "report-v4");
+      java.util.Set.of("report-v3", "report-v4", "report-v5");
+
+  private static final java.util.Set<String> PLACEMENT_VERSIONS = java.util.Set.of("report-v5");
+
+  /** 활성 템플릿이 첫 측정 배치 요약(018 US8)을 쓰는지. report-v5부터다. */
+  public boolean explainsPlacement() {
+    return PLACEMENT_VERSIONS.contains(promptVersion);
+  }
 
   /** 활성 템플릿이 요구하는 응답 모양. worker가 이 값으로 검사를 고른다. */
   public ResponseFormat responseFormat() {

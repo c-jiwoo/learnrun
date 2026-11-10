@@ -10,6 +10,7 @@ import com.learnrun.feedback.adapter.fake.FakeFeedbackProvider;
 import com.learnrun.feedback.adapter.fake.FakeScript;
 import com.learnrun.feedback.input.FeedbackInputAssembler;
 import com.learnrun.feedback.input.LevelGuidanceReader;
+import com.learnrun.feedback.input.PlacementReader;
 import com.learnrun.feedback.port.FeedbackProvider;
 import com.learnrun.feedback.port.ProviderOutcome;
 import com.learnrun.feedback.port.ProviderOutcome.FailureKind;
@@ -54,6 +55,7 @@ class FeedbackWorkerRetryTest extends EmbeddedPostgresIntegrationTest {
   @Autowired InputItemsVersionGuard versionGuard;
   @Autowired FeedbackInputAssembler assembler;
   @Autowired LevelGuidanceReader levelGuidance;
+  @Autowired PlacementReader placements;
   @Autowired PromptTemplateRegistry prompts;
   @Autowired ReportOutputValidator validator;
   @Autowired RecommendationReasonValidator reasonValidator;
@@ -102,6 +104,7 @@ class FeedbackWorkerRetryTest extends EmbeddedPostgresIntegrationTest {
             versionGuard,
             assembler,
             levelGuidance,
+            placements,
             prompts,
             counting,
             validator,

@@ -63,7 +63,8 @@ public class ReportOutputValidator {
             new NumberCheck());
     this.actionCheck = new ActionCheck(ActionLexicon.load(objectMapper));
     ReportLexicon lexicon = ReportLexicon.load(objectMapper);
-    this.crossChecks = List.of(new ShortfallCheck(lexicon), new GoodFactCheck(lexicon));
+    this.crossChecks =
+        List.of(new ShortfallCheck(lexicon), new GoodFactCheck(lexicon), new PlacementCheck());
   }
 
   /** 칸당 90자 기본값으로 만든다. 테스트에서 쓴다. */

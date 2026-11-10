@@ -12,6 +12,7 @@ import mockwebserver3.MockWebServer
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -142,6 +143,43 @@ class FeedbackApiTest {
 
             assertEquals(7, entity.recommendationBasisLevelStage)
             assertEquals(7, view.recommendationReason?.basisLevelStage)
+        }
+
+    @Test
+    fun `첫 측정 배치 요약 표시는 Room과 도메인으로 옮기고 키가 없는 구 서버 응답은 false다`() =
+        runTest {
+            server.enqueue(
+                MockResponse
+                    .Builder()
+                    .body(
+                        """
+                        {"runId":"$runId","status":"GENERATED","sentences":[],"formatVersion":"SECTIONS_V1",
+                         "sections":{"good":"a","shortfall":"b","next":"c"},"placement":true,
+                         "displayOnResult":true,"requestedAt":"2026-10-22T06:30:00Z","generatedAt":"2026-10-22T06:30:05Z",
+                         "revision":2,"updatedAt":"2026-10-22T06:30:05Z"}
+                        """.trimIndent(),
+                    ).build(),
+            )
+            server.enqueue(
+                MockResponse
+                    .Builder()
+                    .body(
+                        """
+                        {"runId":"$runId","status":"GENERATED","sentences":[],"formatVersion":"SECTIONS_V1",
+                         "sections":{"good":"a","shortfall":"b","next":"c"},
+                         "displayOnResult":true,"requestedAt":"2026-10-22T06:30:00Z","generatedAt":"2026-10-22T06:30:05Z",
+                         "revision":3,"updatedAt":"2026-10-22T06:30:06Z"}
+                        """.trimIndent(),
+                    ).build(),
+            )
+
+            val placed = api.getRunFeedback(runId).body()!!.toEntity()!!
+            val legacy = api.getRunFeedback(runId).body()!!.toEntity()!!
+
+            assertTrue(placed.placement)
+            assertTrue((toView(placed, null) as FeedbackView.Ready).placement)
+            assertFalse(legacy.placement)
+            assertFalse((toView(legacy, null) as FeedbackView.Ready).placement)
         }
 
     @Test

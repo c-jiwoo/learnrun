@@ -53,6 +53,8 @@ internal fun FeedbackViewDto.toEntity(): FeedbackEntity? {
                 ?.takeIf { generated && knownKind(it.basis.kind) }
                 ?.basis
                 ?.levelStageNumber,
+        // 018 US8: 배치 요약 표시는 세 칸이 있을 때만 의미가 있다.
+        placement = placement && generated && format == FeedbackFormatCode.SECTIONS_V1,
     )
 }
 
@@ -90,6 +92,7 @@ internal fun toView(
                 shownOnResultAt = reaction?.shownOnResultAt,
                 sections = result.sections,
                 recommendationReason = result.reasonText(),
+                placement = result.placement,
             )
         }
 
