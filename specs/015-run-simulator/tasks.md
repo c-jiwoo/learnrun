@@ -257,6 +257,11 @@ Phase 7~9는 2026-10-29 spec 갱신(US4·US5, FR-024 수정·FR-025~035, SC-010~
 - [x] T126 [US5] debug `@ElevationLookupOverride` 바인딩으로 가상 입력이 설치된 동안 DEM 조회를 Unavailable로 대신하고, `SimulatorSession`은 Finished 뒤 009 결과 확정(`PendingReportFinalizer`)을 직접 시작하고 종료 기록에 GAP 보충이 생길 때까지 기다린 다음 판정하고 가상 입력을 걷는다. 결과 확정은 결과 화면·앱 시작 때만 돌아 시뮬레이터 실행 중에는 저절로 시작되지 않는다(FR-038) (android/app/src/debug/kotlin/com/learnrun/app/simulator/di/SimulatorElevationModule.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulatorSession.kt) (S15P31E104-401)
 - [x] T124 [US5] 실기기 serverDebug에서 스테이지가 있는 테스트 계정으로 normal-run을 "본 앱에 반영 + 지금 계정 상태 + 기록 도전 + 목표 페이스에 맞춤"으로 실행해 본 앱 기록 도전 통과와 스테이지 상승을 확인하고, quickstart 8절에 이 절차와 결과(SC-015), 2026-11-02 serverDebug 반영 확인 결과(8절 7번)를 적는다 (specs/015-run-simulator/quickstart.md) (T112 변경) (S15P31E104-401)
 
+- [x] T127 [US5] 결과별 시나리오 묶음 10종과 "지금 계정 상태"의 목표 대비 길이·페이스 맞춤(FR-039) (T105·T122 변경) (android/core/simulator/, android/app/src/debug/kotlin/com/learnrun/app/simulator/, specs/015-run-simulator/) (S15P31E104-500)
+- [x] T128 [P] [US5] 결과별 시나리오 테스트: 10종이 파서를 통과하고 harness의 시나리오 초기 상태로 돌리면 각자 기대한 판정·고칠 점·추천(더 높은 단계 안내 포함)이 나온다. 지금 계정 상태에서 목표 30분·목표 페이스 범위가 달라도 종료 시각과 페이스가 비율대로 바뀌고 로그에 남는다 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/, android/core/simulator/src/test/) (S15P31E104-500)
+- [x] T129 [US5] 시나리오 리소스 10종(10분 목표, 통과 계열 12분)과 시나리오 `outcome` 비율 필드(목표 대비 길이, 목표 페이스 범위 대비 페이스·흔들림), 파서·내보내기 반영. T128 통과 (android/core/simulator/src/main/) (S15P31E104-500)
+- [x] T130 [US5] 지금 계정 상태 시작에서 비율을 이번 러닝 목표·목표 페이스 범위에 적용해 종료 시각·FINISH 이벤트·러너 페이스를 다시 정하고 화면·실행 로그에 남긴다. 시뮬레이터 목록에 10종을 보인다 (android/app/src/debug/kotlin/com/learnrun/app/simulator/) (S15P31E104-500)
+
 **Checkpoint**: 테스트 저장 공간 기본값은 그대로이고, 반영 모드는 백업·되돌리기와 함께 본 앱 화면에서 확인된다.
 
 ---

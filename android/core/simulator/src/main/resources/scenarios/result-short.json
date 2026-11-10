@@ -1,0 +1,582 @@
+{
+  "schemaVersion": "1.0.0",
+  "scenarioId": "result-short",
+  "revision": 1,
+  "name": "결과 · 짧은 기록 (2분 30초)",
+  "seed": "1",
+  "generatorVersion": "simulator-1",
+  "baseline": {
+    "appVersion": "0.1.0",
+    "ruleVersions": {
+      "tracking": "tracking-2"
+    },
+    "initialDataHash": "664223dbd691f31c4af24e349e09e3b9558f6b6791091e3993036f9cba116b36"
+  },
+  "initialData": {
+    "profile": {
+      "user": {
+        "id": "00000000-0015-4000-8000-000000000001",
+        "provider": "GOOGLE",
+        "nickname": "러너",
+        "createdAt": "2026-10-01T00:00:00Z",
+        "deletionRequestedAt": null,
+        "status": "ACTIVE"
+      },
+      "profile": {
+        "userId": "00000000-0015-4000-8000-000000000001",
+        "fields": {
+          "nickname": "러너",
+          "experience": "CURRENT",
+          "continuousRunAnswerMinutes": null,
+          "axis": "DURATION",
+          "targetDistanceMeters": null,
+          "goal": {
+            "axis": "DURATION",
+            "durationMs": 600000
+          },
+          "weeklyFrequency": 3,
+          "currentWeightKg": 65.0,
+          "birthYear": 1995,
+          "defaultRunMode": "PHONE",
+          "defaultPhonePosition": "POCKET",
+          "notificationTime": null,
+          "notificationDays": [],
+          "friendNotificationPublic": false
+        },
+        "watchConnected": false,
+        "revision": 1,
+        "updatedAt": "2026-10-13T07:00:00Z"
+      }
+    },
+    "history": [],
+    "checkIn": null,
+    "weather": [],
+    "startCondition": {
+      "start": {
+        "kind": "MAINTENANCE",
+        "goalSnapshot": {
+          "kind": "STAGE",
+          "goal": {
+            "axis": "DURATION",
+            "durationMs": 600000
+          },
+          "ladderId": "6f0c2c1e-5a43-4b5e-9b3f-0d6a1c0e0006",
+          "stageNumber": 4,
+          "assessmentConfiguration": null,
+          "safetyLimitMs": null
+        },
+        "mode": "PHONE",
+        "startedAt": "2026-10-20T06:00:00Z",
+        "axis": "DURATION",
+        "targetDistanceMeters": null,
+        "ladderId": "6f0c2c1e-5a43-4b5e-9b3f-0d6a1c0e0006",
+        "currentStageNumber": 4,
+        "selectedStageNumber": 4,
+        "challengeStageNumber": null,
+        "challengeGoal": null,
+        "targetPace": {
+          "fastSecPerKm": 420.0,
+          "slowSecPerKm": 450.0
+        },
+        "zoneId": "Asia/Seoul",
+        "localDate": "2026-10-20",
+        "belongingWeek": "2026-10-19",
+        "weightKg": 65.0,
+        "weightSource": "DEFAULT",
+        "phonePosition": "POCKET",
+        "checkIn": null,
+        "aiConsentId": null,
+        "trainingConsentId": null,
+        "journeyId": "fc826597-1157-50a2-83ac-387f39c29f9a",
+        "journeyKind": "HOLD",
+        "stageRuleVersion": "stage-2.0.0"
+      },
+      "policyInput": null
+    },
+    "stage": {
+      "foundation": {
+        "revision": 1,
+        "updatedAt": "2026-10-13T07:00:00Z",
+        "stage": {
+          "currentStageNumber": 4,
+          "reachedAt": "2026-10-16T06:00:00Z",
+          "axis": "DURATION",
+          "maintenanceGoal": {
+            "axis": "DURATION",
+            "durationMs": 600000
+          },
+          "challengeGoal": null,
+          "targetPace": {
+            "fastSecPerKm": 420.0,
+            "slowSecPerKm": 450.0
+          },
+          "ladderId": "6f0c2c1e-5a43-4b5e-9b3f-0d6a1c0e0006",
+          "firstStageNumber": 1,
+          "firstStageGoal": {
+            "axis": "DURATION",
+            "durationMs": 540000
+          },
+          "assessmentId": "00000000-0015-4000-8000-0000000000a1",
+          "weeklyCompletedRuns": 0,
+          "belongingWeek": "2026-10-19",
+          "journeyId": "fc826597-1157-50a2-83ac-387f39c29f9a",
+          "journeyKind": "HOLD"
+        },
+        "goalChanges": [],
+        "measurements": [
+          {
+            "id": "00000000-0015-4000-8000-0000000000a1",
+            "runId": "00000000-0015-4000-8000-0000000000b1",
+            "type": "FIRST",
+            "configuration": "COMFORTABLE",
+            "sustainedMs": 540000,
+            "distanceMeters": 1241.0,
+            "comfortablePaceSecPerKm": 435.0,
+            "endReason": "GOAL",
+            "perceivedExertion": 3,
+            "valid": true,
+            "invalidReason": null,
+            "measuredAt": "2026-10-13T06:00:00Z",
+            "axis": "DURATION",
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 600000
+            },
+            "estimatedTargetTimeMs": null
+          }
+        ],
+        "ladderReservations": [],
+        "ladderHistory": [],
+        "journeys": [
+          {
+            "id": "fc826597-1157-50a2-83ac-387f39c29f9a",
+            "kind": "HOLD",
+            "axis": "DURATION",
+            "fixedGoal": {
+              "axis": "DURATION",
+              "durationMs": 600000
+            },
+            "finalGoal": {
+              "axis": "DURATION",
+              "durationMs": 600000
+            },
+            "ladderId": "6f0c2c1e-5a43-4b5e-9b3f-0d6a1c0e0006",
+            "stageCount": 4,
+            "startBasis": "MEASUREMENT",
+            "startBasisId": "00000000-0015-4000-8000-0000000000a1",
+            "startedAt": "2026-10-13T07:00:00Z",
+            "endedAt": null,
+            "endReason": null
+          }
+        ]
+      },
+      "ladders": [
+        {
+          "id": "6f0c2c1e-5a43-4b5e-9b3f-0d6a1c0e0006",
+          "axis": "DURATION",
+          "targetDistanceMeters": null,
+          "source": "FIRST_ASSESSMENT",
+          "ladderReservationId": "00000000-0015-4000-8000-0000000000c1",
+          "goalChangeReservationId": null,
+          "basisRunId": null,
+          "basisMeasurementId": "00000000-0015-4000-8000-0000000000a1",
+          "profileChangeId": null,
+          "firstStageNumber": 1,
+          "firstStageGoal": {
+            "axis": "DURATION",
+            "durationMs": 540000
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 420.0,
+            "slowSecPerKm": 450.0
+          },
+          "maxStageNumber": 4,
+          "ruleVersion": "stage-2.0.0",
+          "createdAt": "2026-10-13T07:00:00Z",
+          "appliedAt": "2026-10-13T07:00:00Z",
+          "appliedProfileGoal": {
+            "axis": "DURATION",
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 600000
+            },
+            "targetDistanceMeters": null
+          },
+          "journeyId": "fc826597-1157-50a2-83ac-387f39c29f9a",
+          "journeyIndex": 1,
+          "kind": "HOLD",
+          "fixedDurationMs": 600000,
+          "finalTargetDistanceMeters": null,
+          "finalTargetRecordMs": null,
+          "journeyGoal": {
+            "axis": "DURATION",
+            "durationMs": 600000
+          },
+          "intermediateGoal": false,
+          "previousLadderId": null,
+          "startVdot": null,
+          "firstGap": 0.03710710666578131
+        }
+      ]
+    },
+    "externalResponses": {
+      "weather": null,
+      "dem": null,
+      "watchRetry": null,
+      "healthConnect": null
+    }
+  },
+  "clock": {
+    "startedAt": "2026-10-20T15:00:00+09:00",
+    "zoneId": "Asia/Seoul",
+    "monotonicOriginNanos": "1000000000000",
+    "bootCount": 3
+  },
+  "endAtMs": 150000,
+  "inputIntervalMs": 1000,
+  "initialSpeed": 60,
+  "runner": {
+    "fitness": "NORMAL",
+    "basePaceSecPerKm": 435.0,
+    "baseHeartRateBpm": 150.0,
+    "maxHeartRateBpm": 190.0,
+    "baseCadenceSpm": 170.0,
+    "movement": "RUN",
+    "walkPaceSecPerKm": 720.0,
+    "walkCadenceSpm": 100.0,
+    "overrides": {
+      "pace": null,
+      "heartRate": null,
+      "cadence": null
+    },
+    "fatigueCurve": {
+      "enabled": false,
+      "startAtMs": 0,
+      "durationMs": 60000,
+      "endPaceSecPerKm": 435.0,
+      "endHeartRateBpm": 150.0,
+      "endCadenceSpm": null
+    }
+  },
+  "course": {
+    "courseId": "track-400m",
+    "revision": 1,
+    "name": "400m 트랙",
+    "points": [
+      {
+        "lat": 37.5279699,
+        "lon": 126.9325189,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5279699,
+        "lon": 126.9327594,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5279699,
+        "lon": 126.933,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5279699,
+        "lon": 126.9332406,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5279699,
+        "lon": 126.9334811,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.527975,
+        "lon": 126.9335534,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5279898,
+        "lon": 126.9336235,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5280142,
+        "lon": 126.9336892,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5280472,
+        "lon": 126.9337486,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5280878,
+        "lon": 126.9337999,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.528135,
+        "lon": 126.9338415,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5281871,
+        "lon": 126.9338722,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5282427,
+        "lon": 126.933891,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5283,
+        "lon": 126.9338973,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5283573,
+        "lon": 126.933891,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5284129,
+        "lon": 126.9338722,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.528465,
+        "lon": 126.9338415,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5285122,
+        "lon": 126.9337999,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5285528,
+        "lon": 126.9337486,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5285858,
+        "lon": 126.9336892,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5286102,
+        "lon": 126.9336235,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.528625,
+        "lon": 126.9335534,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5286301,
+        "lon": 126.9334811,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5286301,
+        "lon": 126.9332406,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5286301,
+        "lon": 126.933,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5286301,
+        "lon": 126.9327594,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5286301,
+        "lon": 126.9325189,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.528625,
+        "lon": 126.9324466,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5286102,
+        "lon": 126.9323765,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5285858,
+        "lon": 126.9323108,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5285528,
+        "lon": 126.9322514,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5285122,
+        "lon": 126.9322001,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.528465,
+        "lon": 126.9321585,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5284129,
+        "lon": 126.9321278,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5283573,
+        "lon": 126.932109,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5283,
+        "lon": 126.9321027,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5282427,
+        "lon": 126.932109,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5281871,
+        "lon": 126.9321278,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.528135,
+        "lon": 126.9321585,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5280878,
+        "lon": 126.9322001,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5280472,
+        "lon": 126.9322514,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5280142,
+        "lon": 126.9323108,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5279898,
+        "lon": 126.9323765,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.527975,
+        "lon": 126.9324466,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5279699,
+        "lon": 126.9325189,
+        "altitudeMeters": 10.0
+      }
+    ],
+    "totalDistanceMeters": 400.0053581679397,
+    "repeatCount": 1,
+    "sections": []
+  },
+  "events": [
+    {
+      "eventId": "finish",
+      "atMs": 150000,
+      "order": 0,
+      "kind": "RUN_COMMAND",
+      "payload": {
+        "action": "FINISH"
+      }
+    }
+  ],
+  "capabilities": {
+    "tracking": "REQUIRED",
+    "fatigue": "UNUSED",
+    "report": "UNUSED",
+    "watch": "UNUSED"
+  },
+  "comparison": {
+    "precisionVersion": "simulator-1",
+    "recordIdentity": "logical-mapping"
+  },
+  "expected": {
+    "inputDigest": "4708ed125ae82f1636f3a2f2c5fea18f5feabb23054dd3ec4a9ed3564531bf11",
+    "assertions": [
+      {
+        "id": "end-by-user",
+        "feature": "tracking",
+        "atMs": 150000,
+        "target": "record",
+        "path": "/trackingEndReason",
+        "operator": "equals",
+        "value": "USER"
+      },
+      {
+        "id": "no-pause",
+        "feature": "tracking",
+        "atMs": 150000,
+        "target": "record",
+        "path": "/pauses",
+        "operator": "absent"
+      },
+      {
+        "id": "goal-not-achieved",
+        "feature": "tracking",
+        "atMs": 150000,
+        "target": "record",
+        "path": "/durationGoalAchieved",
+        "operator": "equals",
+        "value": false
+      },
+      {
+        "id": "no-goal-cue",
+        "feature": "tracking",
+        "atMs": 150000,
+        "target": "coaching",
+        "path": "/goal.completed",
+        "operator": "absent"
+      },
+      {
+        "id": "splits",
+        "feature": "tracking",
+        "atMs": 150000,
+        "target": "record",
+        "path": "/splits",
+        "operator": "count",
+        "value": 1
+      },
+      {
+        "id": "no-split-cue",
+        "feature": "tracking",
+        "atMs": 150000,
+        "target": "coaching",
+        "path": "/split.km",
+        "operator": "absent"
+      }
+    ]
+  },
+  "outcome": {
+    "lengthRatio": null,
+    "pace": {
+      "anchor": "MIDDLE",
+      "offsetRatio": 0.0
+    },
+    "swing": null,
+    "fatigue": null
+  }
+}

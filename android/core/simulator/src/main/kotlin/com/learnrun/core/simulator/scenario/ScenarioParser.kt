@@ -151,6 +151,7 @@ object ScenarioParser {
             val capabilities = obj(root, "capabilities")?.let { capabilities(it) }
             val comparison = obj(root, "comparison")?.let { comparison(it) }
             val expected = obj(root, "expected")?.let { expected(it, endAtMs, capabilities) }
+            val outcome = optionalObj(root, "outcome")?.let { outcome(it) }
             finish(root)
             if (errors.isNotEmpty()) return null
             return Scenario(
@@ -173,7 +174,46 @@ object ScenarioParser {
                 capabilities = capabilities!!,
                 comparison = comparison!!,
                 expected = expected!!,
+                outcome = outcome,
             )
+        }
+
+        // 결과별 시나리오 비율(FR-039). 키는 모두 적고, 쓰지 않는 lengthRatio·swing·fatigue는 null로 둔다.
+        private fun outcome(node: Node): ScenarioOutcome? {
+            val lengthRatio =
+                if (require(node, "lengthRatio") && node.obj["lengthRatio"] !is JsonNull) positiveDouble(node, "lengthRatio") else null
+            val pace = obj(node, "pace")?.let { outcomePace(it) }
+            val swing =
+                optionalObj(node, "swing", presenceRequired = true)?.let { swing ->
+                    val swingPace = obj(swing, "pace")?.let { outcomePace(it) }
+                    val every = positiveDouble(swing, "everyMeters")
+                    finish(swing)
+                    if (swingPace != null && every != null) OutcomeSwing(swingPace, every) else null
+                }
+            val fatigue =
+                optionalObj(node, "fatigue", presenceRequired = true)?.let { fatigue ->
+                    val start =
+                        double(fatigue, "startRatio")?.also {
+                            if (it <= 0.0 || it >= 1.0) {
+                                error(fatigue.at("startRatio"), ScenarioErrorCode.OUT_OF_RANGE, "startRatio는 0보다 크고 1보다 작다")
+                            }
+                        }
+                    val endPace = obj(fatigue, "endPace")?.let { outcomePace(it) }
+                    finish(fatigue)
+                    if (start != null && endPace != null && !fatigue.hasError()) OutcomeFatigue(start, endPace) else null
+                }
+            finish(node)
+            return if (pace != null && !node.hasError()) ScenarioOutcome(lengthRatio, pace, swing, fatigue) else null
+        }
+
+        private fun outcomePace(node: Node): OutcomePace? {
+            val anchor = enum<PaceAnchor>(node, "anchor")
+            val offset =
+                double(node, "offsetRatio")?.also {
+                    if (it <= -1.0) error(node.at("offsetRatio"), ScenarioErrorCode.OUT_OF_RANGE, "offsetRatio는 -1보다 커야 한다")
+                }
+            finish(node)
+            return if (anchor != null && offset != null && !node.hasError()) OutcomePace(anchor, offset) else null
         }
 
         private fun initialData(node: Node): JsonObject? {

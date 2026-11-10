@@ -116,6 +116,32 @@ class FeedbackApiTest {
             )
             assertNull(dto.copy(status = "HIDDEN").toEntity()!!.recommendationReason)
             assertNull(dto.copy(recommendationReason = null).toEntity()!!.recommendationReason)
+            assertNull(entity.recommendationBasisLevelStage)
+        }
+
+    @Test
+    fun `결과 수준 안내 이유는 안내 단계까지 Room과 도메인으로 옮긴다`() =
+        runTest {
+            server.enqueue(
+                MockResponse
+                    .Builder()
+                    .body(
+                        """
+                        {"runId":"$runId","status":"GENERATED","sentences":[],"formatVersion":"SECTIONS_V1",
+                         "sections":{"good":"a","shortfall":"b","next":"c"},
+                         "recommendationReason":{"text":"오늘 4.32km로 7단계 목표 4.30km를 넘었어요.",
+                           "basis":{"kind":"MAINTENANCE","reasons":["NOT_CHALLENGE"],"levelStageNumber":7}},
+                         "displayOnResult":true,"requestedAt":"2026-10-22T06:30:00Z","generatedAt":"2026-10-22T06:30:05Z",
+                         "revision":2,"updatedAt":"2026-10-22T06:30:05Z"}
+                        """.trimIndent(),
+                    ).build(),
+            )
+
+            val entity = api.getRunFeedback(runId).body()!!.toEntity()!!
+            val view = toView(entity, null) as FeedbackView.Ready
+
+            assertEquals(7, entity.recommendationBasisLevelStage)
+            assertEquals(7, view.recommendationReason?.basisLevelStage)
         }
 
     @Test

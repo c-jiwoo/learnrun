@@ -51,6 +51,8 @@ class InputItemsConsentTextTest {
           Map.entry("recommendationKind", "추천 종류"),
           Map.entry("recommendationReasons", "추천 종류"),
           Map.entry("challengeThresholdPercent", "추천 종류"),
+          // 안내 단계·그 단계 목표와, 오늘 달린 시간·거리에서 고른 근거 값(018 T118)
+          Map.entry("levelGuidance", "스테이지 단계와 목표"),
           Map.entry("experience", "러닝 경험"));
 
   private static final Pattern AI_DOCUMENT =
