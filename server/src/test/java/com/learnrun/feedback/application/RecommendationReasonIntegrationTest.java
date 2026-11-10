@@ -9,6 +9,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.learnrun.feedback.FeedbackProperties;
 import com.learnrun.feedback.adapter.fake.FakeFeedbackProvider;
 import com.learnrun.feedback.adapter.fake.FakeScript;
+import com.learnrun.feedback.input.FeedbackInput;
+import com.learnrun.feedback.input.LevelGuidanceReader;
 import com.learnrun.feedback.port.FeedbackProvider;
 import com.learnrun.feedback.prompt.PromptTemplateRegistry;
 import com.learnrun.run.LevelGuidance;
@@ -17,8 +19,11 @@ import com.learnrun.run.Recommendation;
 import com.learnrun.run.RecommendationKind;
 import com.learnrun.run.Report;
 import com.learnrun.run.RunSamples;
+import com.learnrun.run.RunStart;
 import com.learnrun.run.RunSyncService;
+import com.learnrun.run.Tracking;
 import com.learnrun.shared.coach.CoachRules;
+import com.learnrun.stage.JourneyKind;
 import com.learnrun.support.EmbeddedPostgresIntegrationTest;
 import com.learnrun.support.OpenApiContractValidator;
 import com.learnrun.support.TestAccount;
@@ -60,6 +65,31 @@ class RecommendationReasonIntegrationTest extends EmbeddedPostgresIntegrationTes
   private FeedbackRunFixture fixture;
   private FeedbackWorker v2Worker;
   private FeedbackWorker v1Worker;
+  private FeedbackWorker v3Worker;
+  private FeedbackWorker v3PlainWorker;
+
+  /** 사다리 대신 정해 둔 근거를 돌려주는 읽기. report에 안내가 없으면 null이다. */
+  private static final LevelGuidanceReader EXTEND_LEVEL =
+      new LevelGuidanceReader(null) {
+        @Override
+        public FeedbackInput.LevelGuidance read(
+            UUID userId, RunStart start, Tracking tracking, @Nullable Report report) {
+          if (report == null
+              || report.recommendation() == null
+              || report.recommendation().levelGuidance() == null) {
+            return null;
+          }
+          return new FeedbackInput.LevelGuidance(
+              LevelGuidanceKind.CAN_CLEAR_HIGHER,
+              report.recommendation().levelGuidance().stageNumber(),
+              JourneyKind.EXTEND,
+              null,
+              4_321.0,
+              1_800_000L,
+              4_300.0,
+              null);
+        }
+      };
 
   @BeforeEach
   void setUp() {
@@ -68,12 +98,84 @@ class RecommendationReasonIntegrationTest extends EmbeddedPostgresIntegrationTes
     fake.reset();
     v2Worker = TestWorkers.create(context, provider, serverClock, prompts("report-v2"));
     v1Worker = TestWorkers.create(context, provider, serverClock, prompts("report-v1"));
+    v3Worker =
+        TestWorkers.create(context, provider, serverClock, prompts("report-v3"), EXTEND_LEVEL);
+    v3PlainWorker = TestWorkers.create(context, provider, serverClock, prompts("report-v3"));
   }
 
   @AfterEach
   void tearDown() {
     TestWorkers.close(v2Worker);
     TestWorkers.close(v1Worker);
+    TestWorkers.close(v3Worker);
+    TestWorkers.close(v3PlainWorker);
+  }
+
+  @Test
+  void report_v3는_결과_수준_안내_이유를_검사해_안내_단계와_함께_저장한다() throws Exception {
+    TestAccount account = createAccount();
+    UUID runId = syncRun(account, levelReport(7));
+    String reason = "오늘 30분 동안 4.32km를 달려 7단계 목표 4.30km를 넘었으니 다음엔 7단계까지 도전해 봐도 괜찮아요.";
+    fake.enqueue(response(reason, null));
+
+    v3Worker.runOnce();
+
+    assertEquals("GENERATED", requestValue(runId, "status"), requestValue(runId, "failure_reason"));
+    assertEquals("report-v3", requestValue(runId, "prompt_version"));
+    JsonNode input = objectMapper.readTree(requestValue(runId, "input_summary::text"));
+    assertEquals(7, input.get("levelGuidance").get("stageNumber").asInt());
+    assertEquals(4_321.0, input.get("levelGuidance").get("todayDistanceMeters").asDouble());
+    assertEquals("GENERATED", resultValue(runId, "recommendation_reason_status"));
+    JsonNode view = getFeedback(account, runId);
+    JsonNode saved = view.get("recommendationReason");
+    assertEquals(reason, saved.get("text").asText());
+    assertEquals(7, saved.get("basis").get("levelStageNumber").asInt());
+  }
+
+  @Test
+  void report_v3에서_안내_단계를_말하지_않은_이유는_REJECTED() throws Exception {
+    TestAccount account = createAccount();
+    UUID runId = syncRun(account, levelReport(7));
+    fake.enqueue(response("오늘 30분 동안 4.32km를 달려 목표 4.30km를 넘었어요.", null));
+
+    v3Worker.runOnce();
+
+    assertEquals("REJECTED", resultValue(runId, "recommendation_reason_status"));
+    JsonNode validation = objectMapper.readTree(requestValue(runId, "validation::text"));
+    assertEquals(
+        "REASON_BASIS_MISMATCH", validation.get("recommendationReason").get("failed").asText());
+  }
+
+  @Test
+  void report_v3에서_근거를_못_읽은_안내와_NOT_CHALLENGE만인_기록_유지는_이유를_받지_않는다() throws Exception {
+    TestAccount account = createAccount();
+    UUID levelRun = syncRun(account, levelReport(7));
+    fake.enqueue(response("7단계도 깰 수 있어요.", null));
+    v3PlainWorker.runOnce();
+
+    JsonNode input = objectMapper.readTree(requestValue(levelRun, "input_summary::text"));
+    assertTrue(input.get("levelGuidance").get("journeyKind").isNull());
+    assertNull(resultValue(levelRun, "recommendation_reason_status"));
+
+    UUID plainRun = syncRun(createAccount(), maintenance("NOT_CHALLENGE"));
+    fake.enqueue(response("기록 유지 달리기였어요."));
+    v3PlainWorker.runOnce();
+
+    assertNull(resultValue(plainRun, "recommendation_reason_status"));
+    JsonNode validation = objectMapper.readTree(requestValue(plainRun, "validation::text"));
+    assertEquals(
+        "REASON_UNEXPECTED", validation.get("recommendationReason").get("failed").asText());
+  }
+
+  private static Report levelReport(int stage) {
+    return RunSamples.report()
+        .withRecommendation(
+            new Recommendation(
+                RecommendationKind.CHALLENGE,
+                null,
+                null,
+                null,
+                new LevelGuidance(LevelGuidanceKind.CAN_CLEAR_HIGHER, stage)));
   }
 
   @Test
@@ -86,8 +188,8 @@ class RecommendationReasonIntegrationTest extends EmbeddedPostgresIntegrationTes
 
     assertEquals("GENERATED", requestValue(runId, "status"), requestValue(runId, "failure_reason"));
     assertEquals("report-v2", requestValue(runId, "prompt_version"));
-    assertEquals("input-items-v2", requestValue(runId, "input_items_version"));
-    assertEquals("validator-v3", requestValue(runId, "validator_version"));
+    assertEquals("input-items-v3", requestValue(runId, "input_items_version"));
+    assertEquals("validator-v5", requestValue(runId, "validator_version"));
     JsonNode input = objectMapper.readTree(requestValue(runId, "input_summary::text"));
     assertEquals("BELOW_THRESHOLD", input.get("recommendationReasons").get(0).asText());
     assertEquals("RPE_HIGH", input.get("recommendationReasons").get(1).asText());
@@ -171,6 +273,9 @@ class RecommendationReasonIntegrationTest extends EmbeddedPostgresIntegrationTes
 
     assertEquals("GENERATED", requestValue(runId, "status"));
     assertNull(resultValue(runId, "recommendation_reason_status"));
+    // report-v2는 안내 이유를 받지 않으므로 입력에 안내를 넣지 않는다.
+    JsonNode input = objectMapper.readTree(requestValue(runId, "input_summary::text"));
+    assertTrue(input.get("levelGuidance").isNull());
     JsonNode validation = objectMapper.readTree(requestValue(runId, "validation::text"));
     assertEquals(
         "REASON_UNEXPECTED", validation.get("recommendationReason").get("failed").asText());

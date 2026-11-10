@@ -281,3 +281,21 @@
 - `feedback_review_items`에 `recommendation_reason text NULL`, `recommendation_basis jsonb NULL` 복사본을 더한다. 표본 응답에 추천 종류·사유·이유를 같이 내린다.
 - 판정 PUT에 `target`(`REPORT` 기본 | `RECOMMENDATION_REASON`)을 더한다. `RECOMMENDATION_REASON`으로 UNSUITABLE + hide면 결과 행의 이유만 비우고 이유 상태를 `HIDDEN`으로 바꾼다. 세 칸은 그대로다.
 - 어드민 웹은 바꾸지 않는다(R16과 같음).
+
+## R23. 결과 수준 안내 이유 `report-v3` (FR-036·FR-038·FR-040, T117~T121, 2026-11-09)
+
+- 사용자가 원한 피드백은 "지금 달리기 수준을 보면 다음엔 N단계까지 도전해 봐도 괜찮아요"였다. 그래서 결과 수준 안내(009 FR-044)에 이유를 붙이고, 이유가 늘 "기록 유지 달리기였어요"뿐인 NOT_CHALLENGE 단독 기록 유지는 이유를 받지 않는다. 화면의 "알겠어요" 버튼도 없앤다(009 FR-021 개정).
+- 입력: `FeedbackInput.levelGuidance`(kind, stageNumber, journeyKind, today 값, 안내 단계 목표). `LevelGuidanceReader`가 run 시작 조건의 사다리(`StageStore.ladder`)를 `JourneyLadder.step`으로 다시 풀어 안내 단계 유지 목표를 얻고, 오늘 값은 앱 `ResultLevelRule.basisOf`와 같이 고른다(HOLD 시간·거리는 최대 연속 값, EXTEND는 고정 시간 안 거리, REDUCE는 목표 거리 기록). 사다리·측정이 맞지 않으면 단계만 남기고 이유를 받지 않는다. 단계는 report 값 그대로이며 모델이 정하지 않는다.
+- 입력 항목 파일은 `input-items-v3`. 오늘 값은 동의 문구의 "달린 시간·거리", 안내 단계와 목표는 v1부터 보내던 스테이지 단계·목표라 동의 문구 버전 1.1.0을 유지한다.
+- 검사(validator-v4): 안내 단계를 "N단계"로 말해야 하고, 안내 단계·지금 단계 말고 다른 단계 번호를 말하면 탈락(`REASON_BASIS_MISMATCH`). 반대 행동은 기록 도전과 같은 표현(쉬기·유지·단계 낮추기)을 막는다. 근거 거리는 차이가 수십 m라 km 소수 2자리까지 허용한다.
+- 저장·표시: 결과 basis에 `levelStageNumber`를 더한다(추천 이유면 키 없음). 앱은 지금 안내가 CAN_CLEAR_HIGHER이고 단계가 같을 때만 안내 문구 아래 이유를 그린다. 체감 강도를 바꿔 안내가 사라지면 숨긴다.
+- 켜기 판단: p90 차이 2.07초로 SC-012를 0.07초 넘었지만 사용자 확인 뒤 기본값으로 켰다(spec SC-012 예외). dev 실사용 run 20건이 쌓이면 처리 시간 p90과 세 칸 통과율을 다시 보고, 기준을 넘으면 `report-v2`로 되돌린다.
+- `report-v3`의 `max_output_tokens`는 1600이다. 1000이면 안내 이유까지 쓰는 응답의 추론 토큰이 500~770개라 30건 중 3건이 끊겨 비었다(T121).
+
+
+## R24. 실패 러닝의 "아쉬운 점" `report-v4` (FR-003, T122~T124, 2026-11-10)
+
+- 009 고칠 점은 페이스 계열(FATIGUE·VARIATION·FAST·SLOW)과 NONE뿐이라, 목표 시간·거리를 못 채워 실패한 러닝도 페이스가 범위 안이면 NONE이다. `report-v3` 지시 4는 NONE이면 중립 문장을 쓰라고 해서, 실기기에서 30분 도전을 24분에 멈춘 실패에 "이번엔 크게 아쉬운 점이 없었어요"가 나왔다.
+- 009 고칠 점에 목표 미달 종류를 더하는 안은 001 계약·앱·서버·Room이 함께 바뀌어 고르지 않았다. AI 규칙만 바꾼다.
+- 프롬프트 `report-v4`: `report-v3`에서 지시 4 한 줄만 바꿔, `passed=false`이고 고칠 점이 NONE이면 목표를 못 채운 사실을 오늘 값(`movingMs`·`distanceMeters`)과 목표 값으로 쓰게 한다. 입력·출력 모양·토큰 한도(1600)는 `report-v3`와 같다.
+- 검사(validator-v5): `ShortfallCheck`가 `passed=false`이고 고칠 점이 NONE·없음이면 칸 전체가 중립 문장일 때 `SHORTFALL_MISMATCH`(`GOAL_MISSED:<표현>`)로 버린다. 판정이 없는 러닝(`passed=null`)은 전처럼 중립 문장을 받는다. 검사는 프롬프트 버전과 상관없이 적용해서, `report-v3` 이하로 되돌리면 실패+NONE 러닝은 중립 문장이 와서 AI 카드가 접힐 수 있다(틀린 문장을 보이는 것보다 낫다).

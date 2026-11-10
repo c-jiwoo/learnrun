@@ -79,8 +79,8 @@ sealed interface ResultEvent {
  * 체감 강도(T052)는 [selectPerceivedExertion]으로 고를 때마다 저장하고, 저장에 성공하면 추천을 다시 계산한다(US2-4).
  * 종료 처리가 끝나면 Room의 report가 바뀌어 화면이 다시 그려진다.
  *
- * 고칠 점·추천(T059): 체감 강도를 저장한 바로 뒤 추천을 다시 계산해 저장하고, "알겠어요"는
- * `userChoice=ACKNOWLEDGED`·`chosenAt`만 저장한다. 화면을 떠나면 `recommendationClosedAt`을 확정하고 그 뒤로는 다시 계산하지 않는다.
+ * 고칠 점·추천(T059): 체감 강도를 저장한 바로 뒤 추천을 다시 계산해 저장한다. 응답 버튼은 없어 `userChoice`·`chosenAt`은
+ * 쓰지 않는다(FR-021, 2026-11-09). 화면을 떠나면 `recommendationClosedAt`을 확정하고 그 뒤로는 다시 계산하지 않는다.
  * 확정 여부는 기기 보조값에만 있어서, 이 행이 없는 기록(다른 기기)은 다시 계산하지 않는다. 004 port는 받지 않는다(FR-021).
  * report를 바꾸는 일은 모두 저장 port([UpdatePerceivedExertionUseCase], [ReportUpdateWriter])가 한 트랜잭션 안에서 최신 report를
  * 읽고 쓴다. 이 화면 안의 순서(저장 → 재계산 → 확정)는 앱 범위에서 [reportWriteLock] 하나로 지킨다.
@@ -304,22 +304,6 @@ class ResultViewModel
                 if (aiFeedbackSource.markHelpful(id) is DomainResult.Failure) {
                     eventChannel.send(ResultEvent.AiReactionNotSaved)
                 }
-            }
-        }
-
-        /**
-         * "알겠어요". `userChoice=ACKNOWLEDGED`·`chosenAt`을 저장한다. 이미 눌렀으면 아무것도 하지 않는다.
-         * 누르고 바로 떠나도 저장되게 앱 범위에서 한다.
-         */
-        fun acknowledgeRecommendation() {
-            val id = runId ?: return
-            val at = clock.now()
-            backgroundScope.launch {
-                val result =
-                    reportWriteLock.withLock {
-                        reportUpdates.update(id) { record -> RecommendationUpdates.acknowledged(record, at) }
-                    }
-                if (result is DomainResult.Failure) Log.w(TAG, "recommendation acknowledge failed: ${result.error}")
             }
         }
 

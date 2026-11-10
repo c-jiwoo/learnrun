@@ -48,6 +48,11 @@ internal fun FeedbackViewDto.toEntity(): FeedbackEntity? {
                 ?.basis
                 ?.reasons
                 ?.joinToString(","),
+        recommendationBasisLevelStage =
+            recommendationReason
+                ?.takeIf { generated && knownKind(it.basis.kind) }
+                ?.basis
+                ?.levelStageNumber,
     )
 }
 
@@ -63,7 +68,7 @@ private fun FeedbackEntity.reasonText(): RecommendationReasonText? {
             ?.filter { it.isNotEmpty() }
             ?.toSet()
             .orEmpty()
-    return RecommendationReasonText(text, kind, reasons)
+    return RecommendationReasonText(text, kind, reasons, recommendationBasisLevelStage)
 }
 
 /** Room 결과와 반응을 화면 상태로 바꾼다(010 android-interfaces FeedbackView). 행이 없으면 Waiting. */

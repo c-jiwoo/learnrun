@@ -91,7 +91,8 @@ public final class ProviderOutputParser {
 
   /**
    * {@code {summary, picks: {best, worst}, trends, plan}}. picks가 없거나 null이면 {@code
-   * picksPresent=false}이고, picks 안의 best·worst는 없으면 null이다.
+   * picksPresent=false}이고, picks 안의 best·worst는 없거나 빈 배열이면 null이다. 둘 다 null이면 {@code
+   * picksPresent=false}다.
    */
   @Nullable
   private static ProviderOutput.Weekly weekly(JsonNode root) {
@@ -124,6 +125,11 @@ public final class ProviderOutputParser {
         }
       }
     }
+    // 모델은 후보가 없는 칸을 빈 배열로 보내기도 한다("worst": []). 빈 배열은 칸이 없는 것과 같게 보고, 두 칸이 다 비면 picks도
+    // 없는 것으로 본다(S15P31E104-501).
+    if (best != null && best.isEmpty()) best = null;
+    if (worst != null && worst.isEmpty()) worst = null;
+    if (best == null && worst == null) picksPresent = false;
     return new ProviderOutput.Weekly(summary, best, worst, picksPresent, trends, plan);
   }
 

@@ -225,7 +225,7 @@ components:
       description: >-
         provider로 보내는 입력 요약. contracts/feedback-provider.md와 같다. 위치·경로·이름·닉네임·연락처·
         계정 식별자·날짜 필드는 없다. 시각은 달리기 시작 기준 offset 초다.
-      required: [runKind, stageNumber, stageRunOrdinal, axis, goalDurationMs, goalDistanceMeters, goalTargetTimeMs, targetPaceFastSecPerKm, targetPaceSlowSecPerKm, gapSplitPacesSecPerKm, cadenceAvgSpm, cadenceEarlySpm, cadenceLateSpm, distanceMeters, movingMs, inRangeTimeRatio, passed, perceivedExertion, checkIn, fatigueSignals, heartRateDriftPercent, overloadMs, improvementKind, improvementEvidence, recommendationKind, recommendationReasons, challengeThresholdPercent, experience]
+      required: [runKind, stageNumber, stageRunOrdinal, axis, goalDurationMs, goalDistanceMeters, goalTargetTimeMs, targetPaceFastSecPerKm, targetPaceSlowSecPerKm, gapSplitPacesSecPerKm, cadenceAvgSpm, cadenceEarlySpm, cadenceLateSpm, distanceMeters, movingMs, inRangeTimeRatio, passed, perceivedExertion, checkIn, fatigueSignals, heartRateDriftPercent, overloadMs, improvementKind, improvementEvidence, recommendationKind, recommendationReasons, challengeThresholdPercent, levelGuidance, experience]
       properties:
         runKind: {type: string, enum: [ASSESSMENT, MAINTENANCE, CHALLENGE]}
         stageNumber: {type: [integer, 'null'], minimum: 1}
@@ -275,4 +275,22 @@ components:
         challengeThresholdPercent:
           description: (018 US7) 009 FR-019 기록 도전 추천 기준 비율(%). 추천이 없으면 null이다.
           type: [integer, 'null']
+        levelGuidance:
+          description: >-
+            (018 T118) 009 FR-044 결과 수준 안내와 004 ResultLevelRule이 본 근거. 안내가 없으면 null이다. 근거를 못 읽으면
+            journeyKind와 today·stageGoal 값이 모두 null이다. HOLD 시간은 todayDurationMs↔stageGoalDurationMs, HOLD 거리는
+            todayDistanceMeters↔stageGoalDistanceMeters, EXTEND는 stageGoalDurationMs 안 todayDistanceMeters↔stageGoalDistanceMeters,
+            REDUCE는 stageGoalDistanceMeters 기록 todayDurationMs↔stageGoalTargetTimeMs다.
+          type: [object, 'null']
+          additionalProperties: false
+          required: [kind, stageNumber, journeyKind, todayDurationMs, todayDistanceMeters, stageGoalDurationMs, stageGoalDistanceMeters, stageGoalTargetTimeMs]
+          properties:
+            kind: {type: string, enum: [CAN_CLEAR_HIGHER, TRY_AGAIN]}
+            stageNumber: {type: [integer, 'null'], minimum: 1}
+            journeyKind: {type: [string, 'null'], enum: [HOLD, EXTEND, REDUCE, null]}
+            todayDurationMs: {type: [integer, 'null'], minimum: 0}
+            todayDistanceMeters: {type: [number, 'null'], minimum: 0}
+            stageGoalDurationMs: {type: [integer, 'null'], minimum: 0}
+            stageGoalDistanceMeters: {type: [number, 'null'], minimum: 0}
+            stageGoalTargetTimeMs: {type: [integer, 'null'], minimum: 0}
         experience: {type: [string, 'null'], enum: [NEW, PAST, CURRENT, null]}

@@ -19,6 +19,9 @@ import kotlinx.serialization.json.long
  * 원본 JSON은 그대로 두고 events에 실제 적용한 명령만 적용 시각·order로 끼워 넣는다. 거절·미적용 명령과 배속·정지는 넣지 않는다.
  * 앱에서 러너 기본값을 고쳐 실행했으면 [runner]로 runner를, 준비한 코스로 실행했으면 [course]로 course를 바꾼다.
  * 입력이 바뀌므로 expected.inputDigest는 내보낸 시나리오로 다시 생성해 계산한다. assertion은 원본 그대로 둔다.
+ * 지금 계정 상태에서 `outcome` 비율로 종료 시각·이벤트를 다시 정해 실행했으면 [timing]으로 그 시나리오를 넘긴다.
+ * endAtMs와 events는 [timing] 값으로 바꾸고, 원래 끝 시각에 보던 assertion은 새 끝 시각으로 옮긴다([OutcomeScaling]과 같다).
+ * 이때 `outcome`은 빼서 내보낸 파일을 그 값 그대로 재생한다. 코스 바퀴 수도 바뀌었으므로 [course]로 실행한 코스를 넘긴다.
  */
 object ScenarioExporter {
     sealed interface Result {
@@ -39,8 +42,9 @@ object ScenarioExporter {
         watchEnabled: Boolean,
         runner: VirtualRunner? = null,
         course: VirtualCourse? = null,
+        timing: Scenario? = null,
     ): Result {
-        val sourceEvents = (source["events"] as JsonArray).map { it.jsonObject }
+        val sourceEvents = timing?.events?.map(::eventJson) ?: (source["events"] as JsonArray).map { it.jsonObject }
         val ids = sourceEvents.mapTo(mutableSetOf()) { it.getValue("eventId").jsonPrimitive.content }
         val added = applied.map { eventJson(it.event.copy(eventId = uniqueId(it.event.eventId, ids))) }
         val events =
@@ -50,16 +54,40 @@ object ScenarioExporter {
         val revision = source.getValue("revision").jsonPrimitive.int + 1
         val changes =
             mapOf("revision" to JsonPrimitive(revision), "events" to JsonArray(events)) +
-                listOfNotNull(runner?.let { "runner" to runnerJson(it) }, course?.let { "course" to CourseValidator.toJson(it) })
-        val draft = JsonObject(source + changes)
+                listOfNotNull(
+                    runner?.let { "runner" to runnerJson(it) },
+                    course?.let { "course" to CourseValidator.toJson(it) },
+                    timing?.let { "endAtMs" to JsonPrimitive(it.endAtMs) },
+                    timing?.let { "expected" to timedExpected(source, it.endAtMs) },
+                )
+        // 비율로 다시 정한 실행은 결과가 이미 그 계정 목표에 맞춰져 있다. outcome을 남기면 다시 읽을 때 시나리오 초기 상태 목표로
+        // 또 맞춰질 수 있어 빼고, 내보낸 파일은 적힌 값 그대로 재생한다.
+        val draft = JsonObject(source + changes).let { if (timing != null) JsonObject(it - "outcome") else it }
 
         val parsed = ScenarioParser.parse(CanonicalJson.write(draft))
         if (parsed is ScenarioParseResult.Invalid) return Result.Invalid(parsed.errors)
         val scenario = (parsed as ScenarioParseResult.Valid).scenario
         val digest = InputGenerator.digest(InputGenerator(scenario, watchEnabled).generateAll().flatMap { it.envelopes })
-        val expected = JsonObject(source.getValue("expected").jsonObject + ("inputDigest" to JsonPrimitive(digest)))
+        val expected = JsonObject(draft.getValue("expected").jsonObject + ("inputDigest" to JsonPrimitive(digest)))
         val json = JsonObject(draft + ("expected" to expected))
         return Result.Exported(json, scenario.copy(expected = scenario.expected.copy(inputDigest = digest)))
+    }
+
+    // 원래 끝 시각의 assertion은 새 끝 시각으로, 새 끝 시각을 넘는 assertion은 끝 시각으로 옮긴다.
+    private fun timedExpected(
+        source: JsonObject,
+        endAtMs: Long,
+    ): JsonObject {
+        val expected = source.getValue("expected").jsonObject
+        val oldEnd = source.getValue("endAtMs").jsonPrimitive.long
+        val assertions =
+            (expected.getValue("assertions") as JsonArray).map { element ->
+                val assertion = element.jsonObject
+                val at = assertion.getValue("atMs").jsonPrimitive.long
+                val moved = if (at == oldEnd) endAtMs else minOf(at, endAtMs)
+                JsonObject(assertion + ("atMs" to JsonPrimitive(moved)))
+            }
+        return JsonObject(expected + ("assertions" to JsonArray(assertions)))
     }
 
     private fun uniqueId(
@@ -139,7 +167,7 @@ object ScenarioExporter {
             }
         }
 
-    private fun runnerJson(runner: VirtualRunner): JsonObject =
+    fun runnerJson(runner: VirtualRunner): JsonObject =
         obj(
             "fitness" to JsonPrimitive(runner.fitness.name),
             "basePaceSecPerKm" to JsonPrimitive(runner.basePaceSecPerKm),
@@ -157,6 +185,28 @@ object ScenarioExporter {
                 ),
             "fatigueCurve" to curveJson(runner.fatigueCurve),
         )
+
+    /** 시나리오 `outcome` 필드 값. 기본 시나리오 파일과 내보내기가 같은 모양으로 쓴다. */
+    fun outcomeJson(outcome: ScenarioOutcome): JsonObject =
+        obj(
+            "lengthRatio" to (outcome.lengthRatio?.let(::JsonPrimitive) ?: JsonNull),
+            "pace" to paceJson(outcome.pace),
+            "swing" to (
+                outcome.swing?.let {
+                    obj(
+                        "pace" to paceJson(it.pace),
+                        "everyMeters" to JsonPrimitive(it.everyMeters),
+                    )
+                } ?: JsonNull
+            ),
+            "fatigue" to (
+                outcome.fatigue?.let { obj("startRatio" to JsonPrimitive(it.startRatio), "endPace" to paceJson(it.endPace)) }
+                    ?: JsonNull
+            ),
+        )
+
+    private fun paceJson(pace: OutcomePace): JsonObject =
+        obj("anchor" to JsonPrimitive(pace.anchor.name), "offsetRatio" to JsonPrimitive(pace.offsetRatio))
 
     private fun curveJson(curve: FatigueCurve): JsonObject =
         obj(
