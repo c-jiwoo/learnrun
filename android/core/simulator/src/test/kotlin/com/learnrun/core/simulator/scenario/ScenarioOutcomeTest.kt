@@ -163,6 +163,30 @@ class ScenarioOutcomeTest {
     }
 
     @Test
+    fun `시간 목표에 거리도 있으면 가운데 페이스를 목표 거리 페이스보다 2% 빠르게 둔다`() {
+        // 늘리기 여정 2단계 도전: 30분 안 3,720m, 범위 7:48.9~8:18.9/km. 가운데 483.9초/km가 곧 목표 거리 페이스(1800/3.72)라
+        // 그대로 달리면 몇 m 모자라 실패한다(Jira S15P31E104-506). 483.9 × 0.98 = 474.2초/km.
+        val extend = Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 3_720.0)
+        val extendRange = PaceRange(468.9, 498.9)
+        listOf("result-pass", "result-challenge-pass", "result-pass-swing").forEach {
+            assertEquals(474.2, OutcomeScaling.apply(load(it), extend, extendRange)!!.basePaceSecPerKm, it)
+        }
+        // 길이는 그대로 목표 시간 × 비율이다.
+        assertEquals(2_160_000L, OutcomeScaling.apply(load("result-pass"), extend, extendRange)!!.scenario.endAtMs)
+        // 빠른 쪽·느린 쪽 기준점은 바꾸지 않는다.
+        assertEquals(548.8, OutcomeScaling.apply(load("result-too-slow"), extend, extendRange)!!.basePaceSecPerKm, 0.1)
+        assertEquals(422.0, OutcomeScaling.apply(load("result-overpace"), extend, extendRange)!!.basePaceSecPerKm, 0.1)
+        // 2% 빠르게 하면 범위를 벗어나면 빠른 쪽 경계에서 멈춘다.
+        val tight = PaceRange(480.0, 490.0)
+        assertEquals(480.0, OutcomeScaling.apply(load("result-pass"), extend, tight)!!.basePaceSecPerKm)
+        // offsetRatio는 보정한 기준점에 곱한다. MIDDLE에 +5%면 474.2보다 5% 느리다.
+        val slower = load("result-pass").let { it.copy(outcome = it.outcome!!.copy(pace = OutcomePace(PaceAnchor.MIDDLE, 0.05))) }
+        assertEquals(497.9, OutcomeScaling.apply(slower, extend, extendRange)!!.basePaceSecPerKm)
+        // 거리가 없는 시간 목표는 가운데 그대로다.
+        assertEquals(375.0, OutcomeScaling.apply(load("result-pass"), goal30, range)!!.basePaceSecPerKm)
+    }
+
+    @Test
     fun `거리 목표면 목표 거리 × 비율을 정한 페이스로 달리는 시간이다`() {
         val distance = Goal(Axis.DISTANCE, distanceMeters = 5_000.0)
         // 6km × 375초/km = 2,250초.
