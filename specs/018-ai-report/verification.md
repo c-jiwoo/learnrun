@@ -133,6 +133,23 @@ v3 실패 3건은 모두 안내 run이고 응답이 비었다. 같은 입력을 
 - 다시 볼 조건: dev 실사용 run 20건이 쌓이면 `feedback_requests` 처리 시간 p90과 세 칸 통과율을 `report-v2` 기간과 비교한다(spec SC-012 예외).
 - 되돌리기: `LEARNRUN_FEEDBACK_PROMPT_VERSION=report-v2`(수준 안내 이유만 끔)로 서버를 다시 띄운다(`infra/dev-server/server.env.example`).
 
+## T124 — `report-v3` 대 `report-v4` 실제 GMS 실측(실패 러닝의 아쉬운 점)
+
+상태: **기본값 `report-v4`로 전환(2026-11-10 KST)**.
+
+방법: T121과 같이 dev 서버에서 직접 GMS(`gpt-6-luna`, `max_output_tokens` 1600)를 불렀다. dev DB에서 `input-items-v3` 입력 요약이 있는 기록 유지·기록 도전 run 9건(run별 최신)을 골라, 같은 입력을 `report-v3`·`report-v4`로 번갈아 두 회차 보냈다(버전별 18건). 9건 중 4건이 통과하지 못했고 고칠 점이 NONE인 run이다(11/09 Z플립3 결과별 시나리오: 기록 유지 실패 24분, 기록 도전 실패 24분, 늘리기 여정 30분 거리 미달 2건).
+
+| 버전 | 건수 | 오류 | p50 | p90 | 세 칸 형식 통과 | 실패+NONE에 중립 문장 | 그 밖에 중립 문장 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `report-v3` | 18 | 1(시간 초과) | 6.3초 | 10.4초 | 16/17 | 8/8 | 0/8 |
+| `report-v4` | 18 | 0 | 8.8초 | 10.3초 | 18/18 | 0/8 | 0/10 |
+
+- `report-v4`의 실패+NONE "아쉬운 점" 예: "목표 30분 중 24분을 달리고 멈췄어요", "목표 30분 중 24분을 달렸어요", "목표 30분에 비해 36분을 달렸지만 통과하지 못했어요".
+- 늘리기 여정 거리 미달 2건은 입력에 고정 시간 안 거리가 없어 "36분을 달렸지만 통과하지 못했어요"처럼 이유 없이 실패만 말한다. 사실과 어긋나지는 않아 그대로 둔다.
+- 고칠 점이 있는 run(FATIGUE·SLOW·FAST·VARIATION)의 "아쉬운 점"은 두 버전 모두 고칠 점을 말했다.
+- p90 차이 -0.1초로 기준(SC-012, ≤ 2초) 안이다.
+- 되돌리기: `LEARNRUN_FEEDBACK_PROMPT_VERSION=report-v3`로 서버를 다시 띄운다. 검사(validator-v5)는 그대로라 실패+NONE run은 중립 문장이면 AI 카드가 접힌다(research R24).
+
 ## T098 — quickstart R·W·N·C·O 실행(로컬 서버·fake provider)
 
 ### 환경
