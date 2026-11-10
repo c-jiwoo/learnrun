@@ -91,12 +91,45 @@ class PromptTemplateRegistryTest {
   }
 
   @Test
+  void report_v4는_v3에_실패_러닝의_아쉬운_점_지시만_바꾼다() {
+    PromptTemplateRegistry v3 = registry(Map.of("learnrun.feedback.prompt-version", "report-v3"));
+    PromptTemplateRegistry v4 = registry(Map.of("learnrun.feedback.prompt-version", "report-v4"));
+    var input =
+        new FeedbackInputAssembler()
+            .assemble(
+                RunSamples.start(),
+                RunSamples.tracking(),
+                RunSamples.report(),
+                new FeedbackInputAssembler.Extras(12, "CURRENT"));
+
+    RenderedPrompt prompt = v4.render(input);
+    RenderedPrompt before = v3.render(input);
+
+    assertEquals("report-v4", prompt.promptVersion());
+    assertEquals(ResponseFormat.JSON_SECTIONS, prompt.responseFormat());
+    assertEquals(1600, prompt.maxOutputTokens());
+    assertTrue(v4.asksRecommendationReason());
+    assertTrue(v4.explainsLevelGuidance());
+    assertEquals(before.user(), prompt.user());
+    assertTrue(prompt.system().contains("passed가 false면 목표를 채우지 못한 사실"));
+    // 지시 4 줄만 다르다.
+    var v3Lines = before.system().lines().toList();
+    var v4Lines = prompt.system().lines().toList();
+    assertEquals(v3Lines.size(), v4Lines.size());
+    long changed =
+        java.util.stream.IntStream.range(0, v3Lines.size())
+            .filter(i -> !v3Lines.get(i).equals(v4Lines.get(i)))
+            .count();
+    assertEquals(1, changed);
+  }
+
+  @Test
   void 요청에_남길_판정_기준_버전을_묶는다() {
     var versions = registry(Map.of()).versions();
 
     assertEquals("feedback-v1", versions.prompt());
     assertEquals("input-items-v3", versions.inputItems());
-    assertEquals("validator-v4", versions.validator());
+    assertEquals("validator-v5", versions.validator());
     assertEquals(coachRules.getVersion(), versions.coachRules());
   }
 
