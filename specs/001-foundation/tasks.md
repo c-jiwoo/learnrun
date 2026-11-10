@@ -431,6 +431,7 @@ Epic: S15P31E104-82
 ### Phase 의존성
 
 - **계약 1.7.0(US4)**: T242(테스트 먼저) → T243 → T244 → T245 → T246 순서다. 009의 GAP 거리·깊이 가드 판정과 결과 표시, 004의 해당 판정값 사용은 T242~T246이 끝난 뒤 진행한다.
+- **계약 1.7.0 배포 순서**: 서버는 모르는 필드를 거절하므로(`fail-on-unknown-properties`) 두 필드를 받는 T246을 앱이 보내기 시작하는 T245보다 먼저 배포하거나 같은 MR로 머지한다.
 
 - **Setup (Phase 1)**: 의존성 없음. 002~014 전체의 Setup이 이 phase를 전제로 한다.
 - **Foundational (Phase 2)**: Setup 완료 후. 001의 모든 User Story와 002~014의 Foundational·User Story를 막는다.
