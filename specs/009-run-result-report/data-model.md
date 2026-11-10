@@ -34,7 +34,7 @@
 | `inRangeMs`, `judgedMs` | Long?, Long? | 비율의 분자·분모. 손계산 검증용. |
 | `fastOutMs`, `slowOutMs` | Long?, Long? | 범위보다 빠른·느린 시간. 고칠 점 선택에 쓴다. |
 | `durationGoalAchieved?` | Boolean | 시간 고정(늘리기·버티기 여정, 1.6.0 전 `DURATION` 축)에서 006 값을 복사해 화면에 따로 보인다(FR-007). |
-| `levelBasis?` | `{kind: CONTINUOUS_TIME / CONTINUOUS_DISTANCE / FIXED_TIME_DISTANCE / TARGET_DISTANCE_TIME, value: Double}` | (1.6.0) 결과 수준 안내 계산에 쓴 값(FR-044, 004 `ResultLevelGuide.basisValue` 복사). 손계산 검증용. 버티기 시간·거리, 늘리기 고정 시간 안 거리, 줄이기 목표 거리 실측 기록 순. |
+| `levelBasis?` | `{kind: CONTINUOUS_TIME / CONTINUOUS_DISTANCE / FIXED_TIME_DISTANCE / TARGET_DISTANCE_TIME, value: Double}` | (1.6.0) 결과 수준 안내 계산에 쓴 값(FR-044, 004 `ResultLevelGuide.basisValue` 복사). 손계산 검증용. 버티기 시간·거리, 늘리기 판정 거리(FR-042, 경사 보정 거리 우선), 줄이기 목표 거리 실측 기록 순. |
 | `finalizedAt` | Instant | 비율·통과·실측 기록을 쓴 시각. |
 | `recommendationClosedAt?` | Instant | 결과 화면을 떠나 추천을 확정한 시각. |
 
