@@ -5,7 +5,7 @@ package com.learnrun.feedback.validation;
  * v1과 같다.
  */
 public final class ValidatorVersion {
-  public static final String CURRENT = "validator-v4";
+  public static final String CURRENT = "validator-v5";
 
   private ValidatorVersion() {}
 }
