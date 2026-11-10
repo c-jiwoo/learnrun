@@ -299,3 +299,12 @@
 - 009 고칠 점에 목표 미달 종류를 더하는 안은 001 계약·앱·서버·Room이 함께 바뀌어 고르지 않았다. AI 규칙만 바꾼다.
 - 프롬프트 `report-v4`: `report-v3`에서 지시 4 한 줄만 바꿔, `passed=false`이고 고칠 점이 NONE이면 목표를 못 채운 사실을 오늘 값(`movingMs`·`distanceMeters`)과 목표 값으로 쓰게 한다. 입력·출력 모양·토큰 한도(1600)는 `report-v3`와 같다.
 - 검사(validator-v5): `ShortfallCheck`가 `passed=false`이고 고칠 점이 NONE·없음이면 칸 전체가 중립 문장일 때 `SHORTFALL_MISMATCH`(`GOAL_MISSED:<표현>`)로 버린다. 판정이 없는 러닝(`passed=null`)은 전처럼 중립 문장을 받는다. 검사는 프롬프트 버전과 상관없이 적용해서, `report-v3` 이하로 되돌리면 실패+NONE 러닝은 중립 문장이 와서 AI 카드가 접힐 수 있다(틀린 문장을 보이는 것보다 낫다).
+
+## R25. 첫 측정 배치 요약 `report-v5` (FR-043~FR-047, User Story 8, 2026-11-10)
+
+- 출력 모양: 세 칸 키(good·shortfall·next)를 그대로 쓰고 뜻만 "측정 결과 / 이렇게 정했어요 / 1단계는"으로 바꾼다. 새 키를 만들면 파서·검사·`sections` 저장·앱 DTO·Room이 모두 바뀌는데, 칸 수와 길이 규칙이 같아 얻는 것이 없다. 앱은 응답의 `placement` 표시를 보고 칸 이름만 바꾼다.
+- 입력(`input-items-v4`): `FeedbackInput.placement` = {journeyKind, axis, fixedDurationMs·fixedDistanceMeters, measuredSustainedMs, measuredDistanceMeters, reachableDistanceMeters 또는 reachableTimeMs, marginRatio(0.9), stage1Goal(durationMs·distanceMeters·targetTimeMs), stage1PaceFastSecPerKm·SlowSecPerKm, walkingPaceSecPerKm(버티기만, 510)}. `PlacementReader`가 측정 run의 `measurement_results`(type FIRST, valid)와 `journeys.start_basis_id`로 이어진 여정을 찾고, 사다리를 `JourneyLadder.step(plan, 1)`로 풀어 1단계 목표·범위를 얻는다. 갈 수 있는 거리·기록은 서버 `Vdot.of`·`distanceFor`·`durationFor`로 004와 같게 계산한다. 하나라도 못 구하면 null이고 지금 세 칸을 만든다.
+- 기다리기: 측정 결과는 체감 강도를 고른 뒤 저장되고, 여정은 첫 여정 화면에서 "시작"을 눌러야 생긴다. worker는 FIRST 측정 run이면 연결된 여정이 생기거나 요청 뒤 10분이 지날 때까지 집어 가지 않는다(claim 조건). 10분이 지나면 placement 없이 만든다.
+- 프롬프트 `report-v5`: `report-v4` + 지시 하나. `placement`가 있으면 세 칸을 배치 요약으로 쓰고, 칸마다 따로 읽혀도 자연스럽게 쓰며("그 기록이면" 금지), VDOT·예상 거리 같은 용어 대신 "이 페이스면 30분에 4.4km쯤 갈 수 있어요"처럼 풀어 쓴다. 여유 비율은 "조금 여유를 두고"처럼 말한다.
+- 검사(`validator-v6`, `PlacementCheck`): placement가 있을 때만 돈다. "이렇게 정했어요"와 "1단계는" 중 하나 이상에 1단계 목표 값(거리 km 소수 2자리·시간 분)이 있어야 하고, 1이 아닌 단계 번호, 칸 첫머리의 지시 표현("그 기록이면", "그래서", "이 기록으로", "그러니")은 탈락. 숫자 허용 집합에 placement 값을 더한다. 고칠 점·행동 일치 검사는 측정 run에 대상이 없어 그대로 지나간다.
+- 앱: `FeedbackView.Ready.placement`(서버 `placement` boolean, Room 열)로 011 상세 칸 이름을 바꾸고, 홈 카드는 첫 측정 run의 피드백이 placement이고 GENERATED이며 기록 유지·기록 도전 run이 없고 닫지 않았을 때만 보인다. 닫힘은 DataStore에 run id로 남긴다.
