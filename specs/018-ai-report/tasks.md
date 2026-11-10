@@ -301,7 +301,7 @@ Epic: S15P31E104-446
 - [x] T131 [US8] 앱 data·domain: `FeedbackViewDto.placement`, Room `feedback_results.placement` 열(AutoMigration), `FeedbackView.Ready.placement` (android/core/data/src/main/kotlin/com/learnrun/core/data/feedback/, android/core/domain/src/main/kotlin/com/learnrun/core/domain/port/FeedbackRepository.kt)
 - [x] T132 [US8] 011 상세 `FeedbackContent`가 placement면 배치 요약 칸 이름을 쓴다. T127 통과 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/detail/RecordDetailScreen.kt, android/feature/records/src/main/res/values/strings.xml)
 - [x] T133 [US8] 홈 배치 요약 카드: 주간 목표 카드처럼 홈 슬롯에 두고 닫힘을 기기에 저장, 색·글자·간격은 `LearnRunTheme` 토큰만, 상태별 `@Preview`. T127 통과 (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/home/, android/app/src/main/kotlin/com/learnrun/app/MainActivity.kt)
-- [ ] T134 [US8] 실제 GMS로 `report-v4`·`report-v5` 같은 샘플 실측(첫 측정 placement 입력 포함), 배치 요약 검사 통과율·p90 기록, 기준(SC-012·SC-014) 통과 시 기본값을 `report-v5`로 바꾼다 (specs/018-ai-report/verification.md, server/src/main/resources/application.yml, infra/dev-server/server.env.example)
+- [x] T134 [US8] 실제 GMS로 `report-v4`·`report-v5` 같은 샘플 실측(첫 측정 placement 입력 포함), 배치 요약 검사 통과율·p90 기록, 기준(SC-012·SC-014) 통과 시 기본값을 `report-v5`로 바꾼다 (specs/018-ai-report/verification.md, server/src/main/resources/application.yml, infra/dev-server/server.env.example)
 
 **Checkpoint**: 첫 여정을 시작한 첫 측정 기록의 011 상세와 홈 카드에 배치 요약이 보이고, 요약이 없어도 첫 여정 화면의 이유 한 줄과 일반 흐름은 그대로다.
 
