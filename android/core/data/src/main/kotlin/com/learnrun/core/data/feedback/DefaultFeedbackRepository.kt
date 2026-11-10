@@ -18,6 +18,7 @@ import com.learnrun.core.domain.port.ConsentRepository
 import com.learnrun.core.domain.port.FeedbackEmptyReason
 import com.learnrun.core.domain.port.FeedbackRepository
 import com.learnrun.core.domain.port.FeedbackView
+import com.learnrun.core.domain.port.PlacementCandidate
 import com.learnrun.core.domain.port.SyncCoordinator
 import com.learnrun.core.domain.port.SyncReason
 import kotlinx.coroutines.CancellationException
@@ -96,6 +97,14 @@ class DefaultFeedbackRepository(
 
                         else -> view
                     }
+                }
+            }.distinctUntilChanged()
+
+    override fun observePlacementCandidate(): Flow<PlacementCandidate?> =
+        databases
+            .observeAccount(flowOf(null)) { db, userId ->
+                db.feedbackDao().observePlacementCandidate(userId.toString()).map { row ->
+                    row?.let { PlacementCandidate(RunId(UUID.fromString(it.runId)), it.stageRunSaved) }
                 }
             }.distinctUntilChanged()
 

@@ -90,7 +90,7 @@ class StageMigrationsTest {
                 }
                 val database = provider.open(userId)
                 val ladder = requireNotNull(database.stageLadderDao().get("legacy-ladder"))
-                assertEquals(26, database.openHelper.readableDatabase.version)
+                assertEquals(27, database.openHelper.readableDatabase.version)
                 assertEquals(7L, ladder.revision)
                 assertEquals(1200000L, ladder.firstStageGoal.durationMs)
                 assertNull(ladder.profileChangeId)
@@ -140,7 +140,7 @@ class StageMigrationsTest {
                     )
                 }
                 val database = provider.open(userId)
-                assertEquals(26, database.openHelper.readableDatabase.version)
+                assertEquals(27, database.openHelper.readableDatabase.version)
 
                 // stage-1.x 행은 여정 열이 모두 null인 채로 도메인 값이 된다.
                 val legacy = requireNotNull(database.stageLadderDao().get(legacyId.toString())).toDomain()
@@ -252,7 +252,7 @@ class StageMigrationsTest {
                 // 실제 앱 builder를 통과해야 migration 누락과 Room의 entity 불일치를 함께 잡는다.
                 val database = provider.open(userId)
                 val migrated = database.openHelper.writableDatabase
-                assertEquals(26, migrated.version)
+                assertEquals(27, migrated.version)
                 assertEquals(before, snapshots(migrated, oldVersion))
                 val emptyTables =
                     buildList {
@@ -535,7 +535,8 @@ class StageMigrationsTest {
         // 21: feedback_results.format_version(기본 SENTENCES_V1)·sections(018)
         // 24: 공통 계약 1.6.0 여정 열. stage_states·runs의 journey_*, runs의 stage_rule_version·연속 거리·수준 안내,
         //     run_sessions 연속 거리(006), run_report_details 수준 근거(009). 기존 행은 null로 남는다.
-        // 25: feedback_results의 추천 이유와 근거(018 US7). 26: 결과 수준 안내 이유의 안내 단계(018 T120). 기존 행은 null로 남는다.
+        // 25: feedback_results의 추천 이유와 근거(018 US7). 26: 결과 수준 안내 이유의 안내 단계(018 T120).
+        // 27: 첫 측정 배치 요약 표시(018 T131). 기존 행은 null 또는 기본값으로 남는다.
         val LATER_COLUMNS =
             setOf(
                 "selection_challenge_target",
@@ -554,6 +555,7 @@ class StageMigrationsTest {
                 "recommendation_basis_kind",
                 "recommendation_basis_reasons",
                 "recommendation_basis_level_stage",
+                "placement",
             )
 
         // 22: 007 인터벌 제거로 지운 runs.intervals_present. 23: 자동 일시정지 제거로 지운 auto_pause·auto_pause_enabled

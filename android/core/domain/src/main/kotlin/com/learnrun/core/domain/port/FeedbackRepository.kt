@@ -6,6 +6,7 @@ import com.learnrun.core.domain.model.run.RecommendationKind
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import java.time.Instant
 
 /**
@@ -66,7 +67,23 @@ interface FeedbackRepository {
 
     /** `GET /me/feedback?cursor` 증분 조회로 Room을 채운다. 001 SyncCoordinator가 run 동기화 뒤에 부른다. */
     suspend fun syncChanges(): DomainResult<Unit>
+
+    /**
+     * 018 US8 홈 배치 요약 카드의 대상. 지금 계정의 가장 최근 유효한 첫 측정(003, FIRST) run과 저장된 기록 유지·기록 도전 run이 있는지를
+     * 내보낸다. 첫 측정이 없으면 null이다. 요약 자체는 [observe]로 읽고, 이 흐름은 생성 요청을 보내지 않는다(018 FR-047).
+     */
+    fun observePlacementCandidate(): Flow<PlacementCandidate?> = flowOf(null)
 }
+
+/**
+ * 018 US8 배치 요약을 홈에 보일 수 있는 첫 측정 run.
+ *
+ * @property stageRunSaved 기록 유지·기록 도전 run이 하나라도 저장됐는지. true면 홈 카드를 다시 보이지 않는다(018 FR-047).
+ */
+data class PlacementCandidate(
+    val runId: RunId,
+    val stageRunSaved: Boolean,
+)
 
 /**
  * 018 US7 결과 화면 추천에 붙는 AI 이유. 서버가 이유를 만들 때 본 추천([basisKind]·[basisReasons])을 같이 내려준다. 화면은 지금 추천과
@@ -106,6 +123,7 @@ sealed interface FeedbackView {
      * @property displayOnResult 서버 보조 지표(생성 지연 15초 이내). 결과 화면 표시 판단에는 쓰지 않는다.
      * @property shownOnResultAt 결과 화면에서 처음 보인 시각. 다시 열면 이 값이 있는 run만 결과 화면에 문장을 보여 준다.
      * @property sections 세 칸 리포트(018 contracts/android-interfaces.md). 문장형 결과면 null이다.
+     * @property placement 첫 측정 배치 요약(018 FR-043). true면 세 칸을 "측정 결과 / 이렇게 정했어요 / 1단계는"으로 읽는다.
      */
     data class Ready(
         val sentences: List<String>,
@@ -115,6 +133,7 @@ sealed interface FeedbackView {
         val shownOnResultAt: Instant? = null,
         val sections: ReportSections? = null,
         val recommendationReason: RecommendationReasonText? = null,
+        val placement: Boolean = false,
     ) : FeedbackView
 
     /** NO_CONSENT, 시작 snapshot에 AI 동의 참조가 없음, 또는 로컬 동의가 GRANTED가 아님. */

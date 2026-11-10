@@ -134,9 +134,10 @@ import com.learnrun.core.data.weeklyreport.WeeklyReportEntity
  * - 25: 018 US7 feedback_results에 recommendation_reason·recommendation_basis_kind·recommendation_basis_reasons 열 추가
  *   (nullable 열만 늘어 AutoMigration).
  * - 26: 018 T120 feedback_results에 결과 수준 안내 이유의 안내 단계 recommendation_basis_level_stage 열 추가(nullable, AutoMigration).
+ * - 27: 018 T131 feedback_results에 첫 측정 배치 요약 표시 placement 열 추가(기본 0, AutoMigration).
  */
 @Database(
-    version = 26,
+    version = 27,
     exportSchema = true,
     views = [CompletedRecordView::class],
     autoMigrations = [
@@ -157,6 +158,7 @@ import com.learnrun.core.data.weeklyreport.WeeklyReportEntity
         AutoMigration(from = 22, to = 23, spec = AutoPauseRemovalMigrationSpec::class),
         AutoMigration(from = 24, to = 25),
         AutoMigration(from = 25, to = 26),
+        AutoMigration(from = 26, to = 27),
     ],
     entities = [
         UserEntity::class,
