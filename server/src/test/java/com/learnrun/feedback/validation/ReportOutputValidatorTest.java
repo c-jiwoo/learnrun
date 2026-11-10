@@ -155,6 +155,11 @@ class ReportOutputValidatorTest {
     assertRejected(
         validate(sections(good, "아쉬운 부분은 없었던 것 같아요!", NEXT, "MAINTENANCE"), failed),
         "SHORTFALL_MISMATCH");
+    // 고칠 점이 비어 있어도(null) 같다.
+    FeedbackInput noKind = base().improvement(null).passed(false).movingMs(1_440_000L).build();
+    assertRejected(
+        validate(sections(good, "이번엔 크게 아쉬운 점이 없었어요.", NEXT, "MAINTENANCE"), noKind),
+        "SHORTFALL_MISMATCH");
     // 목표를 못 채운 사실은 통과한다.
     assertPassed(validate(sections(good, "목표 30분 중 24분에서 멈췄어요.", NEXT, "MAINTENANCE"), failed));
     // 판정이 없는 러닝은 전처럼 중립 문장을 받는다.
