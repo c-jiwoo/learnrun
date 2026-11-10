@@ -143,6 +143,26 @@ class ReportOutputValidatorTest {
   }
 
   @Test
+  void 목표를_못_채운_실패_러닝은_고칠_점_NONE이어도_중립_아쉬운_점이_탈락한다() {
+    // T122: 30분 도전을 24분에 멈춘 실패. 009 고칠 점은 페이스 계열만 있어 NONE이다.
+    FeedbackInput failed =
+        base().improvement(ImprovementKind.NONE).passed(false).movingMs(1_440_000L).build();
+    String good = "목표 페이스 범위 안에서 달렸어요.";
+
+    assertRejected(
+        validate(sections(good, "이번엔 크게 아쉬운 점이 없었어요.", NEXT, "MAINTENANCE"), failed),
+        "SHORTFALL_MISMATCH");
+    assertRejected(
+        validate(sections(good, "아쉬운 부분은 없었던 것 같아요!", NEXT, "MAINTENANCE"), failed),
+        "SHORTFALL_MISMATCH");
+    // 목표를 못 채운 사실은 통과한다.
+    assertPassed(validate(sections(good, "목표 30분 중 24분에서 멈췄어요.", NEXT, "MAINTENANCE"), failed));
+    // 판정이 없는 러닝은 전처럼 중립 문장을 받는다.
+    FeedbackInput unjudged = base().improvement(ImprovementKind.NONE).passed(null).build();
+    assertPassed(validate(sections(good, "이번엔 크게 아쉬운 점이 없었어요.", NEXT, "MAINTENANCE"), unjudged));
+  }
+
+  @Test
   void 고칠_점_VARIATION에_고르게_유지는_SHORTFALL_MISMATCH다() {
     FeedbackInput input = base().build();
 
