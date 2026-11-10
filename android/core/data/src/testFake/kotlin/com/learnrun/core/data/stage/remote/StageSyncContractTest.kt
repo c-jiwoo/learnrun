@@ -1452,6 +1452,21 @@ class StageSyncContractTest {
             )
             val reservation = assessment(reassessment = false)
             success(stages.selectLadder(reservation, LadderChoice.DEFAULT))
+            // 003 AssessmentRepositoryImpl처럼 늘리기·줄이기 첫 여정의 목표를 프로필 최종 목표로 저장한다(목표 하나로 합치기).
+            val stage = requireNotNull(account.db.stageDao().getStage(account.userId.toString())).toDomain()
+            val applied =
+                requireNotNull(
+                    account.db
+                        .stageLadderDao()
+                        .get(stage.ladderId.toString()),
+                ).toDomain().appliedProfileGoal
+            if (applied?.goal != null && applied.goal != sample.profile.goal) {
+                success(
+                    ProfileRepositoryImpl(account.databases, outbox, clock, ids).patch(
+                        ProfilePatch(axis = Patch.Set(applied.axis), targetDistanceMeters = Patch.Set(null), goal = Patch.Set(applied.goal)),
+                    ),
+                )
+            }
         }
 
         private suspend fun assessment(reassessment: Boolean): Id {

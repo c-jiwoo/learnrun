@@ -188,17 +188,21 @@ class AssessmentRepositoryFirstTest {
         }
 
     @Test
-    fun `후보에 없는 중간 목표나 후보가 없는 여정의 중간 목표는 거절한다`() =
+    fun `직접 입력 범위 밖이거나 단위에 맞지 않는 중간 목표, 후보가 없는 여정의 중간 목표는 거절한다`() =
         runTest {
             val withOptions = insertRun(AssessmentRunSpec(legs = listOf(Leg.Move(10 * MIN, 600_000.0 / 1_100))), seed = 1)
             saveProfile(Axis.DISTANCE, Goal(Axis.DISTANCE, distanceMeters = 42_195.0))
             val reservation = repository.saveValid(withOptions.id, perceivedExertion = 3).getOrNull()!!
-            val notAnOption = Goal(Axis.DISTANCE, distanceMeters = 4_000.0)
+            // 2026-11-09부터 범위 안이고 단위에 맞으면 후보에 없어도 받는다(003 FR-024). 범위 밖·단위 어긋남만 거절한다.
+            val outOfRange = Goal(Axis.DISTANCE, distanceMeters = 40_000.0)
+            val offUnit = Goal(Axis.DISTANCE, distanceMeters = 2_050.0)
 
-            assertEquals(
-                DomainResult.Failure(DomainError.Validation(ValidationCodes.NOT_ALLOWED, "journeyGoal")),
-                repository.start(reservation.id, notAnOption),
-            )
+            for (goal in listOf(outOfRange, offUnit)) {
+                assertEquals(
+                    DomainResult.Failure(DomainError.Validation(ValidationCodes.NOT_ALLOWED, "journeyGoal")),
+                    repository.start(reservation.id, goal),
+                )
+            }
             assertNull(stages.observe().first())
 
             saveProfile(Axis.DURATION, Goal(Axis.DURATION, durationMs = 30 * MIN))

@@ -388,11 +388,12 @@ class StartNextJourneyTest {
         }
 
     @Test
-    fun `중간 목표 후보 중 고른 값으로 여정을 만든다`() =
+    fun `중간 목표 후보로 여정을 만들면 그 값이 최종 목표가 된다`() =
         runTest {
             seedCleared()
             val preview = next.previewNextJourney(input(10_000.0)).getOrNull()!!
-            val chosen = preview.intermediateOptions.first()
+            // 늘리기·줄이기 후보는 하나다(2026-11-09, 004 FR-010).
+            val chosen = preview.intermediateOptions.single()
             assertEquals(DomainResult.Success(Unit), next.startNextJourney(input(10_000.0), chosen))
             val state =
                 account.db
@@ -405,7 +406,8 @@ class StartNextJourneyTest {
                     .get(state.ladderId.toString())!!
                     .toDomain()
             assertEquals(chosen, ladder.journeyGoal)
-            assertEquals(true, ladder.intermediateGoal)
-            assertEquals(10_000.0, ladder.finalTargetDistanceMeters)
+            // 고른 값이 곧 최종 목표라 중간 목표가 아니다(목표 하나로 합치기, 002 FR-029).
+            assertEquals(false, ladder.intermediateGoal)
+            assertEquals(chosen.distanceMeters, ladder.finalTargetDistanceMeters)
         }
 }

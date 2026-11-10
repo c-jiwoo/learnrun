@@ -238,14 +238,35 @@ class GoalSettingsViewModel
             val current = _state.value
             if (current.saving || current.goalPick != null || current.confirmJourneyEnd) return
             val prepared = prepareSave() ?: return
-            // 첫 유효 측정 전이거나 최종 목표가 없으면 범위·세계 기록 검사만 한다(FR-029).
-            if (!prepared.journeyChanged || !prepared.hasFinalTarget || prepared.snapshot.lastValidMeasurement == null) {
+            // 첫 유효 측정 전이면 범위·세계 기록 검사만 한다(FR-029).
+            if (!prepared.journeyChanged || prepared.snapshot.lastValidMeasurement == null) {
+                confirmOrSave(prepared)
+                return
+            }
+            // 최종 목표를 비우면 여정 도중일 때만 새 여정의 기본 여정 목표를 최종 목표로 채운다(아래).
+            if (!prepared.hasFinalTarget && prepared.snapshot.stage?.journeyId == null) {
                 confirmOrSave(prepared)
                 return
             }
             _state.update { it.copy(saving = true, saveFailed = false, saved = null) }
             viewModelScope.launch {
                 val preview = settings.journeyBasis()?.let { reachability.preview(it, prepared.target) }
+                val defaultGoal = preview?.takeIf { it.kind != JourneyKind.HOLD }?.defaultIntermediate
+                if (preview != null && defaultGoal != null && !reachability.needsPick(preview) && preview.finalTarget != defaultGoal) {
+                    // 최종 목표가 비었거나 1단계보다 쉬우면 새 여정은 기본 여정 목표로 만들고, 그 값이 곧 최종 목표다(목표 하나로 합치기,
+                    // FR-029). 프로필에도 같은 값을 저장해야 서버가 새 여정을 받는다. 고르기 창 없이 여정 종료 확인으로 이어 가며,
+                    // 취소하면 넣었던 값으로 되돌린다.
+                    _state.update {
+                        it.copy(
+                            saving = false,
+                            goal = it.goal.withJourneyGoal(preview.kind, defaultGoal).copy(violations = emptyList()),
+                            goalBeforePick = it.goal,
+                        )
+                    }
+                    val filled = prepareSave()
+                    if (filled == null) restoreGoalBeforePick() else confirmOrSave(filled)
+                    return@launch
+                }
                 if (preview != null && reachability.needsPick(preview)) {
                     _state.update { it.copy(saving = false, goalPick = GoalPickUiState(preview)) }
                 } else {

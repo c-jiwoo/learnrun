@@ -107,7 +107,7 @@ class ReservationApplyIntegrationTest {
         }
 
     @Test
-    fun `30단계로 최종 목표에 못 닿을 때 고른 중간 목표가 여정 목표로 저장된다`() =
+    fun `30단계로 최종 목표에 못 닿을 때 고른 중간 목표가 여정 목표이자 최종 목표로 저장된다`() =
         runTest {
             // 30분 동안 8km는 3km/20분 1단계(3.97km)에서 30단계로 닿지 않는다.
             saveProfile(Axis.DURATION, Goal(Axis.DURATION, durationMs = 30 * MIN, distanceMeters = 8_000.0))
@@ -119,14 +119,19 @@ class ReservationApplyIntegrationTest {
                     .first()!!
                     .recommendation!!
                     .intermediateOptions
-            assertTrue("중간 목표 후보가 있어야 한다", options.size >= 2)
-            val chosen = options.first()
+            // 늘리기·줄이기 후보는 닿을 수 있는 가장 어려운 값 하나다(2026-11-09, 004 FR-010).
+            assertEquals(1, options.size)
+            val chosen = options.single()
 
             assertEquals(DomainResult.Success(Unit), repository.start(proposal.id, chosen))
 
             val ladder = ladder(stage())
-            assertEquals(true, ladder.intermediateGoal)
+            // 고른 값이 곧 최종 목표라 중간 목표가 아니다(목표 하나로 합치기).
+            assertEquals(false, ladder.intermediateGoal)
             assertEquals(chosen, ladder.journeyGoal)
+            assertEquals(chosen.distanceMeters, ladder.finalTargetDistanceMeters)
+            // 서버 profileMatches: 사다리에 남기는 적용 프로필도 고른 값으로 합친 목표여야 서버가 받는다.
+            assertEquals(Goal(Axis.DURATION, durationMs = 30 * MIN, distanceMeters = chosen.distanceMeters), ladder.appliedProfileGoal?.goal)
         }
 
     private suspend fun stage(): StageState = stages.observe().first()!!

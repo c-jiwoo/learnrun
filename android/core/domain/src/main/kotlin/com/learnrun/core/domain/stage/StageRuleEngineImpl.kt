@@ -187,7 +187,12 @@ class StageRuleEngineImpl(
                     ),
                 clock = applicationClock,
                 // 서버 profileMatches와 같이 여정 축·고정값·최종 목표를 남긴다(목표 변경 판단과 같은 값).
-                appliedProfileGoal = AppliedProfileGoal.forJourney(ProfileStageTarget.of(reservation.axis, reservation.goal, null)),
+                // 늘리기·줄이기는 고른 여정 목표가 곧 최종 목표다. 003이 같은 트랜잭션에서 프로필도 이 값으로 저장한다.
+                appliedProfileGoal =
+                    AppliedProfileGoal.forJourney(
+                        preview,
+                        AppliedProfileGoal.forJourney(ProfileStageTarget.of(reservation.axis, reservation.goal, null)),
+                    ),
             )
         val step = checkNotNull(calculator.stepAt(ladder, 1))
         val journey =

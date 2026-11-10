@@ -457,22 +457,22 @@ class JourneyRulesTest {
 
     @Test
     fun `거리 버티기 직접 입력은 0_1km 단위다`() {
-        // 300m를 3분에 달려 걷기 기준보다 느리다. 42.195km 고정에는 30단계로 못 닿는다.
-        val preview = rules.firstJourney(measurement(300.0, 180_000), distance(42_195.0))
+        // 10분 동안 1.1km를 달려 걷기 기준보다 느리다. 42.195km 고정에는 30단계로 못 닿는다.
+        val preview = rules.firstJourney(measurement(1_100.0, 600_000), distance(42_195.0))
 
         assertEquals(JourneyKind.HOLD, preview.kind)
-        assertEquals(Goal(Axis.DISTANCE, distanceMeters = 270.0), preview.firstStageGoal)
+        assertEquals(Goal(Axis.DISTANCE, distanceMeters = 990.0), preview.firstStageGoal)
         val range = requireNotNull(preview.goalInputRange)
         assertEquals(JourneyGoalUnit.TENTH_KM, range.unit)
-        assertEquals(Goal(Axis.DISTANCE, distanceMeters = 300.0), range.easiest)
+        assertEquals(Goal(Axis.DISTANCE, distanceMeters = 1_000.0), range.easiest)
         val hardest = requireNotNull(range.hardest.distanceMeters)
         assertEquals(0.0, hardest % 100.0, 1e-6)
         assertTrue(requireNotNull(preview.reachableGoal?.distanceMeters) - hardest in 0.0..99.999)
-        val half = Goal(Axis.DISTANCE, distanceMeters = 500.0)
-        assertEquals(half, rules.selectJourneyGoal(preview, half).journeyGoal)
+        val aligned = Goal(Axis.DISTANCE, distanceMeters = 1_500.0)
+        assertEquals(aligned, rules.selectJourneyGoal(preview, aligned).journeyGoal)
         val error =
             assertThrows(JourneyValidationException::class.java) {
-                rules.selectJourneyGoal(preview, Goal(Axis.DISTANCE, distanceMeters = 450.0))
+                rules.selectJourneyGoal(preview, Goal(Axis.DISTANCE, distanceMeters = 1_450.0))
             }
         assertEquals(ValidationCodes.OUT_OF_RANGE, error.error.code)
     }

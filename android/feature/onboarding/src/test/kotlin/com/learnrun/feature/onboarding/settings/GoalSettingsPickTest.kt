@@ -138,6 +138,27 @@ class GoalSettingsPickTest {
         }
 
     @Test
+    fun `여정 도중 최종 목표를 비우고 바꾸면 기본 여정 목표를 최종 목표로 채워 확인을 받고 취소하면 비운다`() =
+        runTest {
+            val vm = given()
+            val expected =
+                GoalReachability()
+                    .preview(basis, ProfileStageTarget(Axis.DISTANCE, Goal(Axis.DISTANCE, distanceMeters = 5_000.0), null))
+                    ?.defaultIntermediate
+                    ?.targetTimeMs
+            vm.changeDistance("5")
+            assertEquals("", vm.state.value.goal.recordMinutes)
+
+            vm.submit()
+            assertNull(vm.state.value.goalPick)
+            assertTrue(vm.state.value.confirmJourneyEnd)
+            assertEquals((requireNotNull(expected) / 60_000).toString(), vm.state.value.goal.recordMinutes)
+
+            vm.dismissJourneyEnd()
+            assertEquals("", vm.state.value.goal.recordMinutes)
+        }
+
+    @Test
     fun `고르기 창을 취소해도 최종 목표 칸은 넣었던 값이다`() =
         runTest {
             val vm = given()
