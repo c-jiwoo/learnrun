@@ -47,7 +47,7 @@ public class PlacementReader {
         jdbc.query(
             "SELECT m.sustained_ms, m.distance_meters, l.kind, l.axis, l.fixed_duration_ms,"
                 + " l.target_distance_meters, l.first_stage_goal::text AS goal,"
-                + " l.first_pace_range::text AS pace, l.start_vdot "
+                + " l.first_pace_range::text AS pace "
                 + LADDER_JOIN
                 + " ORDER BY l.applied_at DESC LIMIT 1",
             (rs, rowNum) ->
@@ -59,8 +59,7 @@ public class PlacementReader {
                     (Long) rs.getObject("fixed_duration_ms", Long.class),
                     (Double) rs.getObject("target_distance_meters", Double.class),
                     rs.getString("goal"),
-                    rs.getString("pace"),
-                    (Double) rs.getObject("start_vdot", Double.class)),
+                    rs.getString("pace")),
             runId);
     if (rows.isEmpty()) {
       return null;
@@ -88,10 +87,9 @@ public class PlacementReader {
     if (fixedMs == null && fixedMeters == null) {
       return null;
     }
-    double vdot =
-        row.startVdot() != null
-            ? row.startVdot()
-            : Vdot.of(row.measuredDistanceMeters(), row.measuredSustainedMs());
+    // 갈 수 있는 거리·기록은 측정 값의 VDOT으로 구한다. stage_ladders.start_vdot은 여유를 둔 1단계 목표의 VDOT이라 쓰지 않는다(004
+    // data-model).
+    double vdot = Vdot.of(row.measuredDistanceMeters(), row.measuredSustainedMs());
     Double reachableMeters = fixedMs == null ? null : Vdot.distanceFor(vdot, fixedMs);
     Long reachableMs = fixedMeters == null ? null : Math.round(Vdot.durationFor(vdot, fixedMeters));
     return new FeedbackInput.Placement(
@@ -128,6 +126,5 @@ public class PlacementReader {
       @Nullable Long fixedDurationMs,
       @Nullable Double targetDistanceMeters,
       String goal,
-      String pace,
-      @Nullable Double startVdot) {}
+      String pace) {}
 }
