@@ -72,7 +72,12 @@ class JourneyGoalSteps private constructor(
                 grid += next
                 next += step
             }
-            val all = (listOf(easy) + grid + hard).fold(mutableListOf<Double>()) { acc, v -> acc.apply { if (none { abs(it - v) < EPSILON }) add(v) } }
+            val all =
+                (
+                    listOf(
+                        easy,
+                    ) + grid + hard
+                ).fold(mutableListOf<Double>()) { acc, v -> acc.apply { if (none { abs(it - v) < EPSILON }) add(v) } }
             val values = all.map { goalOf(kind, default, it) }
             return JourneyGoalSteps(
                 kind = kind,

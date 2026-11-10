@@ -198,6 +198,7 @@ private fun JourneyGoalStepperCard(stepper: JourneyGoalStepper) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
     val typography = LearnRunTheme.typography
+
     fun tag(suffix: String): Modifier = stepper.testTagPrefix?.let { Modifier.testTag("${it}_$suffix") } ?: Modifier
     LearnRunCard(modifier = Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {

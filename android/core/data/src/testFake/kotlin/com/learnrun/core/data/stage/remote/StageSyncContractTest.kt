@@ -1463,7 +1463,11 @@ class StageSyncContractTest {
             if (applied?.goal != null && applied.goal != sample.profile.goal) {
                 success(
                     ProfileRepositoryImpl(account.databases, outbox, clock, ids).patch(
-                        ProfilePatch(axis = Patch.Set(applied.axis), targetDistanceMeters = Patch.Set(null), goal = Patch.Set(applied.goal)),
+                        ProfilePatch(
+                            axis = Patch.Set(applied.axis),
+                            targetDistanceMeters = Patch.Set(null),
+                            goal = Patch.Set(applied.goal),
+                        ),
                     ),
                 )
             }

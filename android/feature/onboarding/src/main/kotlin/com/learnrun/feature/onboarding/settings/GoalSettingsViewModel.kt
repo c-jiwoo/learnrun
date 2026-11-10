@@ -296,13 +296,13 @@ class GoalSettingsViewModel
             _state.update { it.copy(goalPick = pick.withOption(index)) }
         }
 
-        /** 직접 입력. 넣는 순간 범위를 검사하고 오류면 "이 목표로 저장"을 끈다(T188). 비우면 기본 후보로 돌아간다. */
         /** 조절기로 닿는 목표를 고른다(T192). */
         fun stepPick(goal: Goal) {
             val pick = _state.value.goalPick ?: return
             _state.update { it.copy(goalPick = pick.withStep(goal)) }
         }
 
+        /** 직접 입력. 넣는 순간 범위를 검사하고 오류면 "이 목표로 저장"을 끈다(T188). 비우면 기본 후보로 돌아간다. */
         fun changePickInput(text: String) {
             val pick = _state.value.goalPick ?: return
             _state.update { it.copy(goalPick = pick.withDirectText(text, reachability)) }

@@ -32,7 +32,10 @@ class JourneyGoalProfileReconciler(
         scope.launch {
             databases
                 .observeAccount { db, userId ->
-                    combine(db.userProfileDao().observe(userId.toString()), db.stageDao().observeStage(userId.toString())) { profile, stage ->
+                    combine(
+                        db.userProfileDao().observe(userId.toString()),
+                        db.stageDao().observeStage(userId.toString()),
+                    ) { profile, stage ->
                         Triple(profile?.axis, profile?.goal, stage?.ladderId)
                     }
                 }.distinctUntilChanged()

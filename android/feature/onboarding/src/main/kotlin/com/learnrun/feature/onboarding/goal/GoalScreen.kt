@@ -512,10 +512,22 @@ private fun errorText(
     state: GoalUiState,
 ): Int =
     when (violation.code) {
-        GoalValidationCode.DURATION_OUT_OF_RANGE -> R.string.onboarding_goal_error_duration_range
-        GoalValidationCode.DURATION_STEP_MISMATCH -> R.string.onboarding_goal_error_duration_step
-        GoalValidationCode.DISTANCE_OUT_OF_RANGE -> R.string.onboarding_goal_error_distance_range
-        GoalValidationCode.DISTANCE_STEP_MISMATCH -> R.string.onboarding_goal_error_distance_step
+        GoalValidationCode.DURATION_OUT_OF_RANGE -> {
+            R.string.onboarding_goal_error_duration_range
+        }
+
+        GoalValidationCode.DURATION_STEP_MISMATCH -> {
+            R.string.onboarding_goal_error_duration_step
+        }
+
+        GoalValidationCode.DISTANCE_OUT_OF_RANGE -> {
+            R.string.onboarding_goal_error_distance_range
+        }
+
+        GoalValidationCode.DISTANCE_STEP_MISMATCH -> {
+            R.string.onboarding_goal_error_distance_step
+        }
+
         GoalValidationCode.TARGET_TIME_OUT_OF_RANGE -> {
             when {
                 violation.field != TARGET_DISTANCE_FIELD -> targetTimeErrorText(state.fixedGoalTargetTimeTooSlow())
@@ -532,7 +544,9 @@ private fun errorText(
             }
         }
 
-        else -> R.string.onboarding_save_failed
+        else -> {
+            R.string.onboarding_save_failed
+        }
     }
 
 // 시간 고정에서는 목표 거리, 거리 고정에서는 고정 거리 칸이다. 목표 기록 위반은 goal.targetTimeMs다.

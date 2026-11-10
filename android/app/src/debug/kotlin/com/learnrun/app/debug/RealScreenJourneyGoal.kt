@@ -80,7 +80,14 @@ internal fun finalGoalFor(
         JourneyKind.REDUCE -> {
             val firstMs = first.targetTimeMs ?: return null
             val reachableMs = reachable.targetTimeMs ?: return null
-            val ms = if (case == FinalGoalCase.REACHABLE) ceilToMinute((firstMs + reachableMs) / 2) else floorToMinute(reachableMs - 5 * MINUTE_MS)
+            val ms =
+                if (case ==
+                    FinalGoalCase.REACHABLE
+                ) {
+                    ceilToMinute((firstMs + reachableMs) / 2)
+                } else {
+                    floorToMinute(reachableMs - 5 * MINUTE_MS)
+                }
             fixed.copy(targetTimeMs = ms)
         }
 
@@ -126,7 +133,8 @@ internal fun journeyRecommend(
             val range = recommendation.goalInputRange?.takeIf { options.isNotEmpty() }
             // 늘리기·줄이기는 +/− 조절기(T192). 시작 값은 조절기 시작 값이다.
             val steps =
-                JourneyGoalSteps.of(recommendation.kind, recommendation.defaultIntermediate, range, recommendation.finalTarget)
+                JourneyGoalSteps
+                    .of(recommendation.kind, recommendation.defaultIntermediate, range, recommendation.finalTarget)
                     .takeIf { options.isNotEmpty() }
             mutableStateOf(
                 LadderRecommendUiState.Ready(
@@ -165,7 +173,9 @@ private fun LadderRecommendUiState.Ready.withDirectInput(
 ): LadderRecommendUiState.Ready {
     val range = goalInputRange ?: return this
     if (text.isBlank()) return copy(directInput = text, directInputError = null, selectedIntermediate = preview.defaultIntermediate)
-    val goal = parseDirectGoal(range, text) ?: return copy(directInput = text, directInputError = JourneyGoalInputError.NOT_A_NUMBER, selectedIntermediate = null)
+    val goal =
+        parseDirectGoal(range, text)
+            ?: return copy(directInput = text, directInputError = JourneyGoalInputError.NOT_A_NUMBER, selectedIntermediate = null)
     return try {
         debugJourneyRules.selectJourneyGoal(preview, goal)
         copy(directInput = text, directInputError = null, selectedIntermediate = goal)
@@ -249,7 +259,13 @@ private fun awaitingNextGoalPlan(
 ): TodayRunPlan {
     val fixed = requireNotNull(cleared.goal)
     val journeyGoal =
-        if (cleared.axis == Axis.DURATION) fixed.copy(distanceMeters = cleared.distanceMeters) else fixed.copy(targetTimeMs = cleared.sustainedMs)
+        if (cleared.axis ==
+            Axis.DURATION
+        ) {
+            fixed.copy(distanceMeters = cleared.distanceMeters)
+        } else {
+            fixed.copy(targetTimeMs = cleared.sustainedMs)
+        }
     return TodayRunPlan(
         version = 1L,
         readiness = StageReadiness.READY,

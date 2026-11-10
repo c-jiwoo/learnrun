@@ -55,8 +55,7 @@ object StageDataModule {
     fun journeyGoalProfileReconciler(
         databases: UserDatabaseProvider,
         profiles: ProfileRepository,
-    ): JourneyGoalProfileReconciler =
-        JourneyGoalProfileReconciler(databases, profiles, CoroutineScope(SupervisorJob() + Dispatchers.IO))
+    ): JourneyGoalProfileReconciler = JourneyGoalProfileReconciler(databases, profiles, CoroutineScope(SupervisorJob() + Dispatchers.IO))
 
     @Provides
     @Singleton

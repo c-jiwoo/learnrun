@@ -313,7 +313,12 @@ internal fun GoalUiState.withFixedGoalProfile(profile: UserProfile): GoalUiState
         Axis.DURATION -> {
             copy(
                 axis = Axis.DURATION,
-                durationMinutes = goal?.durationMs?.div(60_000)?.toString().orEmpty(),
+                durationMinutes =
+                    goal
+                        ?.durationMs
+                        ?.div(60_000)
+                        ?.toString()
+                        .orEmpty(),
                 targetDistanceKm = goal?.distanceMeters?.let(::kmText).orEmpty(),
             )
         }
@@ -330,7 +335,12 @@ internal fun GoalUiState.withRecordMs(ms: Long?): GoalUiState {
     val seconds = ms?.div(1_000)
     return copy(
         recordMinutes = seconds?.div(60)?.toString().orEmpty(),
-        recordSeconds = seconds?.rem(60)?.toString()?.padStart(2, '0').orEmpty(),
+        recordSeconds =
+            seconds
+                ?.rem(60)
+                ?.toString()
+                ?.padStart(2, '0')
+                .orEmpty(),
     )
 }
 

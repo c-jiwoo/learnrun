@@ -60,15 +60,16 @@ class ReservationApplyIntegrationTest {
         account = TestAccount.open()
         val outbox = OutboxWriter(ids)
         stages = StageRepositoryImpl(account.databases, outbox, clock, StageRuleEngineImpl())
-        repository = AssessmentRepositoryImpl(
-            account.databases,
-            outbox,
-            ids,
-            stages,
-            DefaultJourneyRules(),
-            reassessmentJourneys = stages,
-            profiles = ProfileRepositoryImpl(account.databases, outbox, clock, ids),
-        )
+        repository =
+            AssessmentRepositoryImpl(
+                account.databases,
+                outbox,
+                ids,
+                stages,
+                DefaultJourneyRules(),
+                reassessmentJourneys = stages,
+                profiles = ProfileRepositoryImpl(account.databases, outbox, clock, ids),
+            )
     }
 
     @After
@@ -146,7 +147,10 @@ class ReservationApplyIntegrationTest {
             assertEquals(chosen, ladder.journeyGoal)
             assertEquals(chosen.distanceMeters, ladder.finalTargetDistanceMeters)
             // 서버 profileMatches: 사다리에 남기는 적용 프로필도 고른 값으로 합친 목표여야 서버가 받는다.
-            assertEquals(Goal(Axis.DURATION, durationMs = 30 * MIN, distanceMeters = chosen.distanceMeters), ladder.appliedProfileGoal?.goal)
+            assertEquals(
+                Goal(Axis.DURATION, durationMs = 30 * MIN, distanceMeters = chosen.distanceMeters),
+                ladder.appliedProfileGoal?.goal,
+            )
         }
 
     @Test

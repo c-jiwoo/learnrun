@@ -486,7 +486,18 @@ internal fun goalActions(
     changeRecordMinutes = { update(state.copy(recordMinutes = it.filter(Char::isDigit).take(3), violations = emptyList())) },
     changeRecordSeconds = { update(state.copy(recordSeconds = it.filter(Char::isDigit).take(2), violations = emptyList())) },
     submit = {},
-    changeTargetDistance = { update(state.copy(targetDistanceKm = it.filter { c -> c.isDigit() || c == '.' }.take(5), violations = emptyList())) },
+    changeTargetDistance = {
+        update(
+            state.copy(
+                targetDistanceKm =
+                    it
+                        .filter { c ->
+                            c.isDigit() || c == '.'
+                        }.take(5),
+                violations = emptyList(),
+            ),
+        )
+    },
 )
 
 private fun kmText(meters: Double): String {

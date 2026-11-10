@@ -103,11 +103,19 @@ class GoalSettingsPickTest {
 
             val easier = steps.values[steps.values.lastIndex - 1]
             vm.stepPick(easier)
-            assertEquals(easier, vm.state.value.goalPick?.stepped)
+            assertEquals(
+                easier,
+                vm.state.value.goalPick
+                    ?.stepped,
+            )
 
             // 조절기 값이 아니면 바꾸지 않는다.
             vm.stepPick(easier.copy(targetTimeMs = easier.targetTimeMs!! + 30_000))
-            assertEquals(easier, vm.state.value.goalPick?.stepped)
+            assertEquals(
+                easier,
+                vm.state.value.goalPick
+                    ?.stepped,
+            )
 
             vm.confirmPick()
             assertEquals((easier.targetTimeMs!! / 60_000).toString(), vm.state.value.goal.recordMinutes)
@@ -170,7 +178,10 @@ class GoalSettingsPickTest {
             val vm = given()
             val preview =
                 requireNotNull(
-                    GoalReachability().preview(basis, ProfileStageTarget(Axis.DISTANCE, Goal(Axis.DISTANCE, distanceMeters = 10_000.0), null)),
+                    GoalReachability().preview(
+                        basis,
+                        ProfileStageTarget(Axis.DISTANCE, Goal(Axis.DISTANCE, distanceMeters = 10_000.0), null),
+                    ),
                 )
             val first = requireNotNull(preview.firstStageGoal.targetTimeMs)
             val expected = requireNotNull(preview.defaultIntermediate?.targetTimeMs)

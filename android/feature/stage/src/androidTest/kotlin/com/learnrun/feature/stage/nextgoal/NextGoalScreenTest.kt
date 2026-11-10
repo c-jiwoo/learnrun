@@ -67,7 +67,11 @@ class NextGoalScreenTest {
         composeRule.onNodeWithText("넣은 목표 6km는", substring = true, useUnmergedTree = true).assertExists()
         // 늘리기·줄이기 후보는 닿을 수 있는 가장 어려운 값 하나다(004 FR-010, 2026-11-09).
         composeRule.onNodeWithTag("next_goal_intermediate_1").assertDoesNotExist()
-        composeRule.onNodeWithTag("next_goal_intermediate_0").performScrollTo().assertIsSelected().performClick()
+        composeRule
+            .onNodeWithTag("next_goal_intermediate_0")
+            .performScrollTo()
+            .assertIsSelected()
+            .performClick()
         composeRule.runOnIdle { assertEquals(listOf("intermediate 0"), calls) }
     }
 

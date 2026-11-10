@@ -66,14 +66,15 @@ class AssessmentRepositoryFirstTest {
         runBlocking { saveProfile(Axis.DURATION, Goal(Axis.DURATION, durationMs = 30 * MIN), weeklyFrequency = 5) }
         val outbox = OutboxWriter(ids)
         stages = StageRepositoryImpl(account.databases, outbox, clock, StageRuleEngineImpl())
-        repository = AssessmentRepositoryImpl(
-            account.databases,
-            outbox,
-            ids,
-            stages,
-            DefaultJourneyRules(),
-            profiles = ProfileRepositoryImpl(account.databases, outbox, clock, ids),
-        )
+        repository =
+            AssessmentRepositoryImpl(
+                account.databases,
+                outbox,
+                ids,
+                stages,
+                DefaultJourneyRules(),
+                profiles = ProfileRepositoryImpl(account.databases, outbox, clock, ids),
+            )
     }
 
     @After
@@ -277,7 +278,15 @@ class AssessmentRepositoryFirstTest {
                         target: ProfileStageTarget,
                     ): JourneyPreview = throw JourneyGoalUnreachableException("unreachable")
                 }
-            val repository = AssessmentRepositoryImpl(account.databases, OutboxWriter(ids), ids, stages, unsolvable, profiles = ProfileRepositoryImpl(account.databases, OutboxWriter(ids), clock, ids))
+            val repository =
+                AssessmentRepositoryImpl(
+                    account.databases,
+                    OutboxWriter(ids),
+                    ids,
+                    stages,
+                    unsolvable,
+                    profiles = ProfileRepositoryImpl(account.databases, OutboxWriter(ids), clock, ids),
+                )
             val run = insertRun(AssessmentFixtures.USER_12MIN.spec)
             val unavailable = DomainResult.Failure(AssessmentRepositoryImpl.JOURNEY_UNAVAILABLE)
 

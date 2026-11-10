@@ -67,7 +67,11 @@ class JourneyGoalProfileReconcilerTest {
             // 2026-11-09 이전 규칙처럼 프로필 최종 목표를 비운다.
             saveProfile(Goal(Axis.DURATION, durationMs = 30 * MIN))
             val before = stages.observe().first()!!
-            val ladder = account.db.stageLadderDao().get(before.ladderId.toString())!!.toDomain()
+            val ladder =
+                account.db
+                    .stageLadderDao()
+                    .get(before.ladderId.toString())!!
+                    .toDomain()
 
             assertEquals(DomainResult.Success(true), reconciler.reconcile())
             assertEquals(Goal(Axis.DURATION, durationMs = 30 * MIN, distanceMeters = ladder.journeyGoal?.distanceMeters), profile().goal)

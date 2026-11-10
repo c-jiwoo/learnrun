@@ -139,18 +139,36 @@ class NextGoalViewModelTest {
             val viewModel = viewModel(repository)
             advanceUntilIdle()
 
-            val start = viewModel.state.value.shownPreview?.journeyGoal
+            val start =
+                viewModel.state.value.shownPreview
+                    ?.journeyGoal
             assertEquals(6_000.0, start?.distanceMeters)
             val easier = start!!.copy(distanceMeters = 5_500.0)
             viewModel.onStepGoal(easier)
-            assertEquals(5_500.0, viewModel.state.value.shownPreview?.journeyGoal?.distanceMeters)
+            assertEquals(
+                5_500.0,
+                viewModel.state.value.shownPreview
+                    ?.journeyGoal
+                    ?.distanceMeters,
+            )
             // 조절기 값이 아니면 그대로다.
             viewModel.onStepGoal(start.copy(distanceMeters = 5_300.0))
-            assertEquals(5_500.0, viewModel.state.value.shownPreview?.journeyGoal?.distanceMeters)
+            assertEquals(
+                5_500.0,
+                viewModel.state.value.shownPreview
+                    ?.journeyGoal
+                    ?.distanceMeters,
+            )
 
             viewModel.onStart()
             advanceUntilIdle()
-            assertEquals(5_500.0, repository.starts.single().second?.distanceMeters)
+            assertEquals(
+                5_500.0,
+                repository.starts
+                    .single()
+                    .second
+                    ?.distanceMeters,
+            )
         }
 
     @Test

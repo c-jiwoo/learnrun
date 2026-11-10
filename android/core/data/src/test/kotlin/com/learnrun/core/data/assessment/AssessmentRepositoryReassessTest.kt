@@ -66,15 +66,16 @@ class AssessmentRepositoryReassessTest {
         runBlocking { saveProfile(Goal(Axis.DURATION, durationMs = 30 * MIN)) }
         outbox = OutboxWriter(ids)
         stages = StageRepositoryImpl(account.databases, outbox, clock, StageRuleEngineImpl())
-        repository = AssessmentRepositoryImpl(
-            account.databases,
-            outbox,
-            ids,
-            stages,
-            DefaultJourneyRules(),
-            reassessmentJourneys = stages,
-            profiles = ProfileRepositoryImpl(account.databases, outbox, clock, ids),
-        )
+        repository =
+            AssessmentRepositoryImpl(
+                account.databases,
+                outbox,
+                ids,
+                stages,
+                DefaultJourneyRules(),
+                reassessmentJourneys = stages,
+                profiles = ProfileRepositoryImpl(account.databases, outbox, clock, ids),
+            )
         runBlocking {
             val first =
                 repository
