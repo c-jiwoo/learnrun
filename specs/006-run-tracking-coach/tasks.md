@@ -114,6 +114,10 @@ Epic: S15P31E104-134
 - [x] T197 [US1] `RunScreen`·`RunCards`·`RunViewModel`을 여정 종류별 큰 숫자 영역과 끝내기 확인·일시정지 안내 문구로 바꾸고 문구는 strings에 둔다 (T047 변경) (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunScreen.kt, android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunCards.kt, android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunViewModel.kt, android/feature/tracking/src/main/res/values/strings.xml) (S15P31E104-478)
 - [x] T198 [US1] 구현 전에 `docs/design/screens.md`에서 러닝 화면 노드를 찾아 Figma와 대조하고, 여정 종류별 상태(늘리기·줄이기·버티기 시간·버티기 거리의 큰 숫자 영역, 끝내기 확인 세 가지)의 `@Preview`를 더한다. 시안과 다른 점은 `docs/design/screens.md`에 적는다 (FR-002·FR-040) (T047 변경) (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunScreen.kt, android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunCards.kt, docs/design/screens.md) (S15P31E104-478)
 
+### 2026-11-10 남은 거리와 최종 판정 거리 구분(C3):
+
+- [x] T199 [US1] 달리는 중 남은 거리는 실제 거리로 계산하고 최종 통과는 종료 뒤 009의 판정 거리로 정한다는 차이와 이유를 명세에 적는다. 기존 남은 거리 계산 규칙은 유지한다 (specs/006-run-tracking-coach/spec.md, specs/006-run-tracking-coach/tasks.md) (T194 변경) (S15P31E104-510)
+
 **Checkpoint**: 기록·멈춤 감지·종료·복구가 동작하고 001 tracking 영역이 채워진다. 이 상태로 MVP 데모 가능.
 
 ---

@@ -10,6 +10,14 @@
 
 고도는 GPS 고도 대신 우리 서버가 들고 있는 수치표고모델(DEM)에서 조회한다. 종료 직후 한 번 1.5초 안에 조회해 006 `GapCalculator`로 1km `gapSplits`를 확정하고(이 use case가 유일한 최종 writer), 실패하면 006이 기기 고도로 쓴 값을 그대로 둔다. DEM 조회 API와 앱 연동은 이번에 만들고 로컬 서버·Testcontainers로 검증하며, 실제 DEM 데이터 적재와 배포는 개발 서버(learn-run.run)에서 한다(tasks Phase 9 T089, 2026-11-03에 새 EC2를 기다리지 않기로 정함). 경로 지도는 `RouteMapRenderer` 뒤의 카카오맵 SDK 위에 그리고, 카카오맵 플래그(`learnrun.kakaoMapEnabled`, 기본 off)가 꺼져 있거나 앱 키가 없거나 SDK를 못 쓰는 환경(테스트·에뮬레이터·키 미설정)에서는 지도 배경 없는 `RouteCanvas`로 그린다. 001이 카카오맵 사용을 정하기 전까지 release 빌드는 플래그를 켜지 않는다. 지표 그래프는 011이 만든 `LineChart` 기본형을 확장해 같은 시간축을 공유하는 `SyncedMetricCharts`로 그린다. 기록 카드는 Compose 화면을 Bitmap으로 떠서 Android 공유 시트로 보낸다. 피로(008)·AI 피드백(010) 섹션은 고정 자리에 각 스펙이 넘긴 모델을 그린다. 짧은 기록은 006 종료 처리에서 서버 전송을 보류하고, "보관"·응답 없이 이탈·다음 앱 실행 때 보내며 "버리기"면 로컬에서만 지운다. "워치만" 짧은 기록은 013이 정하기 전까지 보류 없이 저장 여부만 묻고 "버리기"를 골라도 판정 없이 보관한다([research.md](research.md) 15절).
 
+## 2026-11-09 늘리기 거리·실패 이유 변경
+
+001 계약 1.7.0의 선택 필드 `FixedTimeDistanceMeasurement.gapDistanceMeters`·`Report.paceCollapsed`가 먼저 들어온 뒤 009가 계산·저장·판정·표시를 구현한다(tasks T131~T138). 고정 시간 안 실제 거리와 같은 구간의 GAP 거리를 페이스 판정과 같은 출처(DEM → 기기 고도 → 없음)로 계산하고, 고도 자료가 없으면 null로 저장한다. 판정 거리는 `gapDistanceMeters ?: distanceMeters`, 늘리기 거리 조건은 그 러닝 목표 거리 × 0.99 이상(초안 값)이다. 완료·70%·깊이 가드와 줄이기·버티기 조건은 유지하며 기록 유지·도전은 같은 기준이다.
+
+깊이 가드 결과는 `paceCollapsed`에 저장한다(true: 처짐, false: 가드 통과, null: 미판정). 화면은 저장값을 읽되 1.7.0 전 null은 기존 소거법을 쓴다. 실패 이유는 미완료 → 처짐 → 범위 70% 미달 → 거리 부족 또는 목표 기록 미달 순서로 고른다. 실제 거리·목표 기록 줄은 항상 보이고 판정 거리가 다르면 경사 반영 거리도 보인다.
+
+규칙 버전은 `report-1.4.0`이다. 서버는 EXTEND 통과의 판정 거리 ≥ 목표 × 0.99, paceCollapsed=true이면 passed=false, gapDistanceMeters가 있으면 0 이상인지 검사한다. 이전 report는 예전 규칙으로 검사하고 재판정하지 않는다. 아래의 과거 변경 버전은 당시 이력이다.
+
 ## Technical Context
 
 **Language/Version**: 001 [plan.md](../001-foundation/plan.md)를 따른다(앱 Kotlin 2.2.20, Compose, minSdk 28, 서버 Java 21 + Spring Boot 3.5 + PostgreSQL 16).

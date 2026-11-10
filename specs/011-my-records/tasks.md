@@ -191,6 +191,12 @@ Epic: S15P31E104-217
 
 - [x] T114 [US3] 성장세·칼로리·체중 진입을 기록 탭 안 바로가기 카드 두 장으로 옮긴다 (T047·T080 변경) (android/feature/records/src/main/kotlin/com/learnrun/feature/records/list/RecordsListScreen.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt) (S15P31E104-457)
 
+### 2026-11-10 늘리기 성장선 판정 거리(C3):
+
+- [x] T134 [US3] 늘리기 성장선을 같은 고정 시간의 판정 거리로 잇고 점 상세에 실제 거리를 함께 보여 주도록 명세·의존 관계·후속 작업을 정리한다 (specs/011-my-records/spec.md, specs/011-my-records/tasks.md) (T123 변경) (S15P31E104-509)
+- [ ] T135 [US3] 테스트를 먼저 쓴다: 성장 계열은 저장된 `gapDistanceMeters`로 점을 만들고 null이면 `distanceMeters`를 쓴다. 점 상세는 실제 거리와 판정 거리가 다르면 "실제 4.88km · 경사 반영 5.02km"처럼 함께 보이고, 경사 보정 거리가 null이면 실제 거리를 보인다. 계산 중·고정 시간 미달은 선에 잇지 않는다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/records/GrowthSeriesBuilderTest.kt, android/feature/records/src/test/kotlin/com/learnrun/feature/records/GrowthScreenTest.kt) (T123·T124 변경) (S15P31E104-509)
+- [ ] T136 [US3] T135 뒤 `GrowthSeriesBuilder`가 `gapDistanceMeters ?: distanceMeters`로 늘리기 성장점을 만들게 하고, 성장 비교점에 실제 거리도 담아 점 상세 UI·문자열에서 실제·경사 반영 거리를 함께 보여 준다. 009의 저장값만 읽고 다시 계산하지 않는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/GrowthSeriesBuilder.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/RecordsModels.kt, android/feature/records/src/main/kotlin/com/learnrun/feature/records/growth/GrowthScreen.kt, android/feature/records/src/main/res/values/strings.xml) (T125·T132 변경) (S15P31E104-509)
+
 **Checkpoint**: 성장세가 독립적으로 동작하고 US1·US2에 영향이 없다.
 
 ---
@@ -325,6 +331,8 @@ Epic: S15P31E104-217
 ---
 
 ## Dependencies & Execution Order
+
+- **늘리기 성장선 판정 거리**: 001 S15P31E104-502(T242~T246) 뒤에 T135~T136을 진행한다. 계약 1.7.0의 `FixedTimeDistanceMeasurement.gapDistanceMeters`와 기존 `distanceMeters`를 읽는다.
 
 ### Phase 의존성
 
