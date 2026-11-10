@@ -289,7 +289,7 @@ Epic: S15P31E104-446
 
 ### Tests for User Story 8 ⚠️
 
-- [ ] T125 [P] [US8] 배치 요약 검사 표본 테스트: 1단계 목표 값 없음 탈락, 다른 단계 번호 탈락, 칸 첫머리 "그 기록이면"·"그래서" 탈락, 입력에 없는 거리 탈락, 갈 수 있는 거리(소수 1자리)·1단계 목표(소수 2자리)·여유 표현 통과, placement 없는 측정 run은 검사하지 않음 (server/src/test/java/com/learnrun/feedback/validation/PlacementCheckTest.java)
+- [x] T125 [P] [US8] 배치 요약 검사 표본 테스트: 1단계 목표 값 없음 탈락, 다른 단계 번호 탈락, 칸 첫머리 "그 기록이면"·"그래서" 탈락, 입력에 없는 거리 탈락, 갈 수 있는 거리(소수 1자리)·1단계 목표(소수 2자리)·여유 표현 통과, placement 없는 측정 run은 검사하지 않음 (server/src/test/java/com/learnrun/feedback/validation/PlacementCheckTest.java)
 - [ ] T126 [P] [US8] 배치 요약 통합 테스트(embedded PostgreSQL): 늘리기·줄이기·버티기 첫 측정 + 여정이면 입력 `placement` 값이 004 계산과 같고 `input-items-v4` 기록, 여정이 아직 없으면 claim하지 않다가 10분 뒤 placement 없이 생성, 재측정은 placement 없음, `FeedbackView.placement` true/false (server/src/test/java/com/learnrun/feedback/application/PlacementIntegrationTest.java)
 - [ ] T127 [P] [US8] 앱 테스트: 011 상세가 placement면 칸 이름 "측정 결과 / 이렇게 정했어요 / 1단계는", 아니면 지금 이름. 홈 카드는 첫 측정 피드백이 placement·Ready이고 기록 유지·기록 도전 run이 없고 닫지 않았을 때만 보이며 닫으면 다시 안 보임 (feature/records/src/test/, feature/engagement/src/test/)
 
