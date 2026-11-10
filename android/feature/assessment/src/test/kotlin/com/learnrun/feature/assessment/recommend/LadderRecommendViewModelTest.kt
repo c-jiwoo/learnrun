@@ -16,7 +16,11 @@ import com.learnrun.core.domain.model.stage.MeasurementEndReason
 import com.learnrun.core.domain.model.stage.MeasurementResult
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.model.stage.ReservationBoundary
+import com.learnrun.core.domain.stage.JourneyGoalRange
+import com.learnrun.core.domain.stage.JourneyGoalUnit
 import com.learnrun.feature.assessment.FakeAssessmentRepository
+import java.time.Instant
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -27,8 +31,6 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import java.time.Instant
-import java.util.UUID
 
 // T042·T096·T123: 첫 여정 화면 ViewModel. 대기 제안만 "시작"할 수 있고, 중간 목표는 가장 어려운 값을 기본으로 골라 둔다(US2 AS2·AS10).
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -94,6 +96,42 @@ class LadderRecommendViewModelTest {
         assertTrue(state.failed)
         assertEquals(false, state.choosing)
         assertEquals(false, vm.done.value)
+    }
+
+    @Test
+    fun `늘리기는 가장 먼 거리를 0_5km 내린 값에서 시작하는 조절기로 고르고 고른 값으로 시작한다`() {
+        // T192: 004 FR-010(2026-11-10). 닿을 수 있는 가장 먼 거리 6.2km는 6km로 내려 시작한다.
+        val extend = { meters: Double -> Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = meters) }
+        val range = JourneyGoalRange(extend(4_300.0), extend(6_200.0), JourneyGoalUnit.TENTH_KM)
+        repository.proposals.value =
+            mapOf(
+                reservationId to
+                    proposal(listOf(extend(6_200.0))).let {
+                        it.copy(
+                            recommendation =
+                                it.recommendation!!.copy(
+                                    kind = JourneyKind.EXTEND,
+                                    finalTarget = extend(10_000.0),
+                                    goalInputRange = range,
+                                ),
+                        )
+                    },
+            )
+        val vm = LadderRecommendViewModel(repository, reservationId)
+
+        val state = vm.state.value as LadderRecommendUiState.Ready
+        val steps = requireNotNull(state.goalSteps)
+        assertEquals(listOf(4_500.0, 5_000.0, 5_500.0, 6_000.0), steps.values.map { it.distanceMeters })
+        assertEquals(extend(6_000.0), state.selectedIntermediate)
+
+        vm.onStepGoal(extend(5_500.0))
+        assertEquals(extend(5_500.0), (vm.state.value as LadderRecommendUiState.Ready).selectedIntermediate)
+        // 조절기 값이 아니면 무시한다.
+        vm.onStepGoal(extend(5_300.0))
+        assertEquals(extend(5_500.0), (vm.state.value as LadderRecommendUiState.Ready).selectedIntermediate)
+
+        vm.onStart()
+        assertEquals(listOf(reservationId to extend(5_500.0)), repository.started)
     }
 
     @Test

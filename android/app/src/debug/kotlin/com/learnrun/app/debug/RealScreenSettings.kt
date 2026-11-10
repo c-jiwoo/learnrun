@@ -442,6 +442,7 @@ private fun goalPickActions(
     return GoalPickActions(
         select = { index -> update(state.copy(goalPick = pick.withOption(index))) },
         changeInput = { text -> update(state.copy(goalPick = pick.withDirectText(text, reachability))) },
+        step = { goal -> update(state.copy(goalPick = pick.withStep(goal))) },
         confirm = {
             if (pick.chosenGoal(reachability) == null) {
                 update(state.copy(goalPick = pick.withDirectText(pick.directText, reachability)))

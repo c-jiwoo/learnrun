@@ -14,6 +14,7 @@ import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.MeasurementResult
 import com.learnrun.core.domain.stage.DefaultJourneyRules
 import com.learnrun.core.domain.stage.JourneyBasis
+import com.learnrun.core.domain.stage.JourneyGoalSteps
 import com.learnrun.core.domain.stage.JourneyPreview
 import com.learnrun.core.domain.stage.JourneyRules
 import com.learnrun.core.domain.stage.JourneyValidationException
@@ -122,6 +123,11 @@ internal fun journeyRecommend(
         var state by remember {
             val recommendation = LadderRecommender.wrap(preview, measurement)
             val options = recommendation.intermediateOptions
+            val range = recommendation.goalInputRange?.takeIf { options.isNotEmpty() }
+            // 늘리기·줄이기는 +/− 조절기(T192). 시작 값은 조절기 시작 값이다.
+            val steps =
+                JourneyGoalSteps.of(recommendation.kind, recommendation.defaultIntermediate, range, recommendation.finalTarget)
+                    .takeIf { options.isNotEmpty() }
             mutableStateOf(
                 LadderRecommendUiState.Ready(
                     kind = recommendation.kind,
@@ -129,14 +135,15 @@ internal fun journeyRecommend(
                     reason = recommendation.reason,
                     pace = recommendation.pace,
                     intermediateOptions = options,
-                    selectedIntermediate = recommendation.defaultIntermediate,
+                    selectedIntermediate = steps?.start ?: recommendation.defaultIntermediate,
                     finalGoal = recommendation.finalTarget ?: recommendation.fixedValue,
                     reassessment = false,
                     applyAxis = sample.axis,
                     applyGoal = preview.finalTarget ?: preview.fixedGoal,
                     choosing = false,
-                    goalInputRange = recommendation.goalInputRange?.takeIf { options.isNotEmpty() },
+                    goalInputRange = range,
                     unreachableNotice = finalTargetUnreachable(preview),
+                    goalSteps = steps,
                 ),
             )
         }
@@ -148,6 +155,7 @@ internal fun journeyRecommend(
                 state = state.copy(selectedIntermediate = goal, directInput = "", directInputError = null)
             },
             onDirectInputChange = { text -> state = state.withDirectInput(preview, text) },
+            onStepGoal = { goal -> state = state.copy(selectedIntermediate = goal) },
         )
     }
 
@@ -204,6 +212,7 @@ internal fun nextGoal(
             onStart = {},
             onRetry = viewModel::load,
             onDirectGoalChange = viewModel::onDirectGoalChange,
+            onStepGoal = viewModel::onStepGoal,
             modifier = modifier,
         )
     }

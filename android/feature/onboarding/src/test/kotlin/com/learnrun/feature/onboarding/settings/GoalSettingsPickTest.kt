@@ -89,23 +89,28 @@ class GoalSettingsPickTest {
     }
 
     @Test
-    fun `직접 입력은 넣는 순간 검사하고 오류면 저장 버튼을 끈다`() =
+    fun `닿지 않는 목표는 가장 빠른 기록에서 시작하는 조절기로 1분씩 고르고 고른 값을 최종 목표 칸에 넣는다`() =
         runTest {
+            // T192: 늘리기·줄이기 고르기 창은 후보·직접 입력 대신 +/− 조절기다(004 FR-010, 2026-11-10).
             val vm = given()
             openPick(vm)
-            assertTrue(vm.state.value.goalPick!!.canConfirm)
+            val pick = vm.state.value.goalPick!!
+            val steps = requireNotNull(pick.steps)
+            assertEquals(steps.hardest, pick.stepped)
+            assertTrue(pick.canConfirm)
+            assertTrue(steps.values.size >= 2)
+            assertTrue(steps.values.zipWithNext().all { (easier, harder) -> easier.targetTimeMs!! - harder.targetTimeMs!! <= 60_000 })
 
-            vm.changePickInput("abc")
-            assertEquals(GoalPickDirectError.INVALID, vm.state.value.goalPick?.directError)
-            assertFalse(vm.state.value.goalPick!!.canConfirm)
+            val easier = steps.values[steps.values.lastIndex - 1]
+            vm.stepPick(easier)
+            assertEquals(easier, vm.state.value.goalPick?.stepped)
 
-            vm.changePickInput("1")
-            assertEquals(GoalPickDirectError.OUT_OF_RANGE, vm.state.value.goalPick?.directError)
-            assertFalse(vm.state.value.goalPick!!.canConfirm)
+            // 조절기 값이 아니면 바꾸지 않는다.
+            vm.stepPick(easier.copy(targetTimeMs = easier.targetTimeMs!! + 30_000))
+            assertEquals(easier, vm.state.value.goalPick?.stepped)
 
-            vm.changePickInput("")
-            assertNull(vm.state.value.goalPick?.directError)
-            assertTrue(vm.state.value.goalPick!!.canConfirm)
+            vm.confirmPick()
+            assertEquals((easier.targetTimeMs!! / 60_000).toString(), vm.state.value.goal.recordMinutes)
         }
 
     @Test

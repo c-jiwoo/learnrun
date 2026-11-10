@@ -78,6 +78,13 @@ internal fun assessmentGroup() =
                             ),
                             journeyRecommend("줄이기 · 최종 목표 비움", AssessmentFixtures.JOURNEY_REDUCE_10KM, FinalGoalCase.EMPTY),
                             journeyRecommend("늘리기 · 최종 목표 닿음", AssessmentFixtures.JOURNEY_EXTEND_30MIN, FinalGoalCase.REACHABLE),
+                            // +/− 조절기(T192). 가장 먼 거리는 0.5km 단위로 내려 시작한다.
+                            journeyRecommend(
+                                "늘리기 · 최종 목표 못 닿음 (경고)",
+                                AssessmentFixtures.JOURNEY_EXTEND_30MIN,
+                                FinalGoalCase.UNREACHABLE,
+                            ),
+                            journeyRecommend("늘리기 · 최종 목표 비움", AssessmentFixtures.JOURNEY_EXTEND_30MIN, FinalGoalCase.EMPTY),
                         ),
                 ),
                 // 시안 없음. 재측정이 지금 여정 1단계 이상일 때(003 T115).
