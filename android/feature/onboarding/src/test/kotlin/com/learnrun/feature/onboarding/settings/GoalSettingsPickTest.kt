@@ -123,6 +123,21 @@ class GoalSettingsPickTest {
         }
 
     @Test
+    fun `여정 종료에 동의해 저장하면 홈으로 보내는 신호를 한 번만 낸다`() =
+        runTest {
+            val vm = given()
+            openPick(vm)
+            vm.confirmPick()
+            assertFalse(vm.state.value.journeyReplaced)
+
+            vm.confirmJourneyEnd()
+            assertTrue(vm.state.value.journeyReplaced)
+
+            vm.consumeJourneyReplaced()
+            assertFalse(vm.state.value.journeyReplaced)
+        }
+
+    @Test
     fun `고르기 창을 취소해도 최종 목표 칸은 넣었던 값이다`() =
         runTest {
             val vm = given()

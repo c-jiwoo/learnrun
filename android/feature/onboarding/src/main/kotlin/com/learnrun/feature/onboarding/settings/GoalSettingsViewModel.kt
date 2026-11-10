@@ -132,6 +132,8 @@ data class GoalSettingsUiState(
     val confirmJourneyEnd: Boolean = false,
     // 닿는 목표를 골라 최종 목표 칸을 바꾸기 전 사용자가 넣었던 목표 입력. 여정 종료 확인을 취소하면 되돌린다(T188).
     val goalBeforePick: GoalUiState? = null,
+    // 여정 종료에 동의하고 저장해 새 여정이 생겼다. 화면은 홈으로 보낸 뒤 [GoalSettingsViewModel.consumeJourneyReplaced]로 지운다.
+    val journeyReplaced: Boolean = false,
 ) {
     val loaded: Boolean get() = snapshot != null
     val hasStage: Boolean get() = snapshot?.stage != null
@@ -303,8 +305,11 @@ class GoalSettingsViewModel
             if (!_state.value.confirmJourneyEnd) return
             _state.update { it.copy(confirmJourneyEnd = false) }
             val prepared = prepareSave() ?: return
-            save(prepared.plan)
+            save(prepared.plan, replacesJourney = true)
         }
+
+        /** 홈으로 보냈으면 신호를 지워 다시 열었을 때 또 보내지 않게 한다. */
+        fun consumeJourneyReplaced() = _state.update { it.copy(journeyReplaced = false) }
 
         /** 여정 종료 확인을 취소하면 닿는 목표로 바꿨던 최종 목표 칸을 사용자가 넣었던 값으로 되돌린다(T188). */
         fun dismissJourneyEnd() {
@@ -402,7 +407,10 @@ class GoalSettingsViewModel
             }
         }
 
-        private fun save(plan: GoalChangePlan) {
+        private fun save(
+            plan: GoalChangePlan,
+            replacesJourney: Boolean = false,
+        ) {
             if (_state.value.saving) return
             _state.update { it.copy(saving = true, saveFailed = false, saved = null, goalBeforePick = null) }
             viewModelScope.launch {
@@ -412,6 +420,7 @@ class GoalSettingsViewModel
                         saving = false,
                         saveFailed = result is DomainResult.Failure,
                         saved = plan.toSaved().takeIf { result is DomainResult.Success },
+                        journeyReplaced = replacesJourney && result is DomainResult.Success,
                     )
                 }
             }

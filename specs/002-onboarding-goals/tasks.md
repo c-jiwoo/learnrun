@@ -140,6 +140,7 @@ Epic: S15P31E104-111
 - [x] T187 [US2] 진행 중인 늘리기·줄이기 여정이 있는데 프로필 최종 목표가 비어 있으면(2026-11-09 이전 규칙으로 만든 여정) 앱이 열릴 때 프로필 최종 목표를 여정 목표로 한 번 맞춘다. 이 맞춤은 목표 변경(004 FR-042)으로 보지 않아 여정을 새로 만들지 않는다(FR-029)
 - [x] T188 [US2] 설정 닿는 목표 고르기 창의 직접 입력을 입력하는 순간 검사(측정 결과·다음 목표 정하기와 같게)하고 범위 밖이면 저장 버튼을 끈다. 여정 종료 확인이나 고르기 창을 취소하면 최종 목표 칸을 사용자가 넣었던 원래 값으로 되돌린다(FR-018·029) (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/)
 - [x] T189 [US2] 실기기 검증 의견을 반영한다: 다음 목표 정하기에서 위쪽 최종 목표 칸을 없애고 고정값과 `JourneyGoalPicker`(후보 하나 + 직접 넣기)로만 목표를 정한다. 늘리기·줄이기를 끝냈으면 "목표를 이뤘어요! 새 목표를 정해요"를 화면 첫 안내 자리에 두고 picker 제목은 "내 목표"로 바꾼다. "넣은 목표는 이번 여정에서 닿기 어려워요" 경고에 넣은 값을 함께 보여 준다(예: "넣은 목표 40분은 …", "넣은 목표 8km는 …"; 측정 결과·설정 고르기 창·버티기 뒤 다음 목표 정하기)(004 FR-039, 003 FR-024) (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/nextgoal/, android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/recommend/, android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/, android/app/src/debug/kotlin/com/learnrun/app/debug/)
+- [x] T190 [US2] 설정에서 목표를 바꿔 여정 종료를 확인하고 저장에 성공하면 홈으로 이동한다. 여정이 바뀌지 않는 저장은 설정 화면에 남는다. 화면 모양과 문구는 바꾸지 않는다(FR-018) (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 
 **Checkpoint**: 세 가지 축의 목표가 범위 검사를 거쳐 저장되고 설정에서 같은 값이 보인다
 

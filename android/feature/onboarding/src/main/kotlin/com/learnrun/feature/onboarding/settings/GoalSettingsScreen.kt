@@ -21,6 +21,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -125,8 +126,16 @@ fun GoalSettingsRoute(
     onBack: (() -> Unit)? = null,
     onReassess: () -> Unit = {},
     section: GoalSettingsSection? = null,
+    onJourneyReplaced: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // 목표를 바꿔 새 여정이 생기면 홈으로 보내 새 여정을 바로 보게 한다(FR-018).
+    LaunchedEffect(state.journeyReplaced) {
+        if (state.journeyReplaced) {
+            viewModel.consumeJourneyReplaced()
+            onJourneyReplaced()
+        }
+    }
     if (!state.loaded) return
     val today = remember(viewModel) { viewModel.today() }
     GoalSettingsScreen(
