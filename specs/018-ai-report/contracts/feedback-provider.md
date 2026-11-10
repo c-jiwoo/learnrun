@@ -16,7 +16,7 @@ public record RenderedPrompt(
     String system,
     String user,
     ResponseFormat responseFormat,
-    int maxOutputTokens            // 새 필드. GMS max_output_tokens. report-v1·report-v2 1000, report-v3 1600(T121), weekly-v1 3000(초안)
+    int maxOutputTokens            // 새 필드. GMS max_output_tokens. report-v1·report-v2 1000, report-v3·report-v4 1600(T121·T123), weekly-v1 3000(초안)
 ) {}
 
 public sealed interface ProviderOutput {
