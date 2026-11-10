@@ -6,6 +6,7 @@ import com.learnrun.feedback.FeedbackProperties;
 import com.learnrun.feedback.input.FeedbackInput;
 import com.learnrun.feedback.input.FeedbackInputAssembler;
 import com.learnrun.feedback.input.LevelGuidanceReader;
+import com.learnrun.feedback.input.PlacementReader;
 import com.learnrun.feedback.port.FeedbackProvider;
 import com.learnrun.feedback.port.ProviderOutcome;
 import com.learnrun.feedback.port.ProviderOutcome.FailureKind;
@@ -58,6 +59,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class FeedbackWorker {
   private static final int DRAIN_LIMIT = 50;
   private static final int CLAIM_CANDIDATES = 10;
+
+  /** 첫 측정 배치 요약(018 FR-046)을 위해 첫 여정이 만들어지기를 기다리는 최대 시간(초안 값). 지나면 배치 근거 없이 만든다. */
+  static final Duration PLACEMENT_WAIT = Duration.ofMinutes(10);
+
   private static final int MAX_ATTEMPTS = 2;
   static final String LEASE_EXPIRED = "LEASE_EXPIRED";
   private static final Set<FailureKind> RETRYABLE =
@@ -79,6 +84,7 @@ public class FeedbackWorker {
   private final InputItemsVersionGuard versionGuard;
   private final FeedbackInputAssembler assembler;
   private final LevelGuidanceReader levelGuidance;
+  private final PlacementReader placements;
   private final PromptTemplateRegistry prompts;
   private final FeedbackProvider provider;
   private final ReportOutputValidator validator;
@@ -100,6 +106,7 @@ public class FeedbackWorker {
       InputItemsVersionGuard versionGuard,
       FeedbackInputAssembler assembler,
       LevelGuidanceReader levelGuidance,
+      PlacementReader placements,
       PromptTemplateRegistry prompts,
       FeedbackProvider provider,
       ReportOutputValidator validator,
@@ -118,6 +125,7 @@ public class FeedbackWorker {
     this.versionGuard = versionGuard;
     this.assembler = assembler;
     this.levelGuidance = levelGuidance;
+    this.placements = placements;
     this.prompts = prompts;
     this.provider = provider;
     this.validator = validator;
@@ -193,6 +201,15 @@ public class FeedbackWorker {
                          OR (r.status = 'REQUESTING' AND r.lease_until < ?))
                     AND (run.kind <> 'ASSESSMENT'
                          OR EXISTS (SELECT 1 FROM measurement_results m WHERE m.run_id = r.run_id))
+                    AND (run.kind <> 'ASSESSMENT' OR NOT ?
+                         OR NOT EXISTS (SELECT 1 FROM measurement_results m
+                                        WHERE m.run_id = r.run_id AND m.type = 'FIRST' AND m.valid)
+                         OR EXISTS (SELECT 1 """
+                      + " "
+                      + PlacementReader.LADDER_JOIN.replace("m.run_id = ?", "m.run_id = r.run_id")
+                      + """
+                         )
+                         OR r.created_at <= ?)
                     AND NOT EXISTS (
                         SELECT 1 FROM feedback_requests other
                         WHERE other.user_id = r.user_id AND other.id <> r.id
@@ -208,6 +225,8 @@ public class FeedbackWorker {
                           rs.getInt("attempts")),
                   at,
                   at,
+                  prompts.explainsPlacement(),
+                  now.minus(PLACEMENT_WAIT).atOffset(ZoneOffset.UTC),
                   at,
                   CLAIM_CANDIDATES);
           for (Claimed candidate : candidates) {
@@ -308,6 +327,10 @@ public class FeedbackWorker {
                 // 결과 수준 안내는 그 이유를 받는 템플릿(report-v3)에만 보낸다. 쓰지 않는 템플릿에 값을 더 보내지 않는다.
                 prompts.explainsLevelGuidance()
                     ? levelGuidance.read(run.getUserId(), start, tracking, runReport)
+                    : null,
+                // 첫 측정 배치 요약(018 US8)도 그 지시가 있는 템플릿(report-v5)에만 보낸다.
+                prompts.explainsPlacement() && RunKind.ASSESSMENT.name().equals(run.getKind())
+                    ? placements.read(run.getId())
                     : null));
     RenderedPrompt prompt = prompts.render(input);
     // 재배포 전부터 대기하던 요청도 실제 호출·검사에 사용하는 버전을 남긴다.
@@ -378,7 +401,8 @@ public class FeedbackWorker {
                     format,
                     List.of(),
                     new ReportSections(passed.good(), passed.shortfall(), passed.next()),
-                    reason),
+                    reason,
+                    input.placement() != null),
                 success,
                 report,
                 success.model());
@@ -468,9 +492,18 @@ public class FeedbackWorker {
       FeedbackFormatVersion format,
       List<String> sentences,
       @Nullable ReportSections sections,
-      @Nullable RecommendationReasonResult reason) {
+      @Nullable RecommendationReasonResult reason,
+      boolean placement) {
     static final Content NONE =
-        new Content(FeedbackFormatVersion.SENTENCES_V1, List.of(), null, null);
+        new Content(FeedbackFormatVersion.SENTENCES_V1, List.of(), null, null, false);
+
+    Content(
+        FeedbackFormatVersion format,
+        List<String> sentences,
+        @Nullable ReportSections sections,
+        @Nullable RecommendationReasonResult reason) {
+      this(format, sentences, sections, reason, false);
+    }
   }
 
   // 재시도할 수 있으면 대기로 되돌리고, 아니면 최종 상태로 닫는다. 두 시도 모두 timeout일 때만 TIMED_OUT이다.
@@ -556,6 +589,11 @@ public class FeedbackWorker {
               request.getCreatedAt(),
               generated ? now : null,
               now);
+          // 배치 요약(018 US8)이면 앱이 칸 이름을 바꾸도록 표시한다. 같은 트랜잭션이라 change_seq는 위에서 올린 값을 쓴다.
+          jdbc.update(
+              "UPDATE feedback_results SET placement = ? WHERE run_id = ?",
+              generated && content.placement(),
+              request.getRunId());
         });
   }
 
