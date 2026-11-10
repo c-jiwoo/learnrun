@@ -54,6 +54,9 @@ public class PromptTemplateRegistry {
           "report-v2",
           new Shape(ResponseFormat.JSON_SECTIONS, SECTIONS_MAX_OUTPUT_TOKENS),
           "report-v3",
+          new Shape(ResponseFormat.JSON_SECTIONS, LEVEL_SECTIONS_MAX_OUTPUT_TOKENS),
+          // report-v4(018 T123): report-v3에서 지시 4만 바꿔, 목표를 못 채운 실패 러닝은 고칠 점이 NONE이어도 못 채운 사실을 쓴다.
+          "report-v4",
           new Shape(ResponseFormat.JSON_SECTIONS, LEVEL_SECTIONS_MAX_OUTPUT_TOKENS));
 
   private final ObjectMapper objectMapper;
@@ -104,15 +107,16 @@ public class PromptTemplateRegistry {
     return REASON_VERSIONS.contains(promptVersion);
   }
 
-  /** 활성 템플릿이 결과 수준 안내 이유(018 T119)까지 받는지. report-v3부터다. */
+  /** 활성 템플릿이 결과 수준 안내 이유(018 T119)까지 받는지. report-v3·report-v4다. */
   public boolean explainsLevelGuidance() {
     return LEVEL_VERSIONS.contains(promptVersion);
   }
 
   private static final java.util.Set<String> REASON_VERSIONS =
-      java.util.Set.of("report-v2", "report-v3");
+      java.util.Set.of("report-v2", "report-v3", "report-v4");
 
-  private static final java.util.Set<String> LEVEL_VERSIONS = java.util.Set.of("report-v3");
+  private static final java.util.Set<String> LEVEL_VERSIONS =
+      java.util.Set.of("report-v3", "report-v4");
 
   /** 활성 템플릿이 요구하는 응답 모양. worker가 이 값으로 검사를 고른다. */
   public ResponseFormat responseFormat() {
