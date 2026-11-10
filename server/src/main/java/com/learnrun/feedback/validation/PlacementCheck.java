@@ -59,10 +59,17 @@ final class PlacementCheck implements SectionCheck {
     String body =
         ActionLexicon.compact(sections.shortfall()) + "|" + ActionLexicon.compact(sections.next());
     Set<String> goal = stage1Tokens(placement);
-    if (goal.stream().noneMatch(body::contains)) {
+    if (goal.stream().noneMatch(token -> mentions(body, token))) {
       return new SentenceCheck.Failure(PLACEMENT_MISMATCH, "1단계 목표 없음:" + goal);
     }
     return null;
+  }
+
+  // 숫자 경계를 본다. 목표가 4km일 때 "14km"·"0.4km"를, 4분일 때 "24분"·"4분30초"를 목표로 치지 않는다.
+  static boolean mentions(String body, String token) {
+    return Pattern.compile("(?<![0-9.:])" + Pattern.quote(token) + "(?![0-9])")
+        .matcher(body)
+        .find();
   }
 
   // 1단계 목표를 문장에 쓸 수 있는 모양들(공백 없음).

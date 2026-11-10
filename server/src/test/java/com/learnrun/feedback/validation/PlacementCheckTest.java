@@ -1,7 +1,9 @@
 package com.learnrun.feedback.validation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.learnrun.feedback.input.FeedbackInput;
 import com.learnrun.feedback.port.ProviderOutput;
@@ -213,6 +215,17 @@ class PlacementCheckTest {
         validate(
             input(extend()), GOOD, "이 페이스면 30분에 5.2km쯤 갈 수 있어서, 조금 여유를 두고 3.97km부터 시작해요.", NEXT),
         "NUMBER_MISMATCH");
+  }
+
+  @Test
+  void 목표_값은_숫자_경계로_찾는다() {
+    assertTrue(PlacementCheck.mentions("3.97km부터시작해요", "3.97km"));
+    assertTrue(PlacementCheck.mentions("1단계는4분을채워봐요", "4분"));
+    assertFalse(PlacementCheck.mentions("14km를달려봐요", "4km"));
+    assertFalse(PlacementCheck.mentions("0.4km를달려봐요", "4km"));
+    assertFalse(PlacementCheck.mentions("24분을달려봐요", "4분"));
+    assertFalse(PlacementCheck.mentions("4분30초를달려봐요", "4분"));
+    assertFalse(PlacementCheck.mentions("13.97km를채워봐요", "3.97km"));
   }
 
   @Test

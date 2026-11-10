@@ -9,6 +9,8 @@ import com.learnrun.stage.rule.StageRuleValidator;
 import com.learnrun.stage.rule.Vdot;
 import java.util.List;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
@@ -20,6 +22,8 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class PlacementReader {
+  private static final Logger log = LoggerFactory.getLogger(PlacementReader.class);
+
   /** 사다리를 찾는 조건. worker의 claim 대기 조건과 같아야 한다. */
   public static final String LADDER_JOIN =
       """
@@ -64,7 +68,8 @@ public class PlacementReader {
     try {
       return placement(rows.get(0));
     } catch (RuntimeException e) {
-      // 저장된 사다리를 읽지 못하면 배치 요약을 만들지 않는다.
+      // 저장된 사다리를 읽지 못하면 배치 요약 없이 기존 세 칸으로 만든다.
+      log.warn("placement unreadable runId={}", runId, e);
       return null;
     }
   }
