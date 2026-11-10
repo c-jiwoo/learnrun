@@ -78,6 +78,9 @@ Epic: S15P31E104-446
 - [x] T029 [P] [US1] 011 `FeedbackContent`와 010 `AiFeedbackDetailSection`이 세 칸을 칸 이름과 함께, 문장형은 그대로 그리도록 변경. T020 통과 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/detail/RecordDetailScreen.kt, android/feature/feedback/src/main/kotlin/com/learnrun/feature/feedback/AiFeedbackDetailSection.kt)
 - [x] T030 [US1] 로컬 서버에 실제 GMS(`provider=gms`, 모델 `gpt-6-luna`, `prompt-version=report-v1`)를 연결해 quickstart Q1 20회 실측: `latency_ms` p50·p90과 검사 통과율을 결과 기록 파일에 남긴다. p90 > 10초면 research R14 순서로 줄이고 다시 잰다 (specs/018-ai-report/verification.md)
 - [x] T031 [US1] T030 통과 뒤 `learnrun.feedback.prompt-version` 기본값을 `report-v1`로 바꾸고 `infra/dev-server/server.env.example` 주석에 전환 사실과 되돌리는 방법(`LEARNRUN_FEEDBACK_PROMPT_VERSION=feedback-v1`)을 적는다 (server/src/main/resources/application.yml, infra/dev-server/server.env.example)
+- [ ] T122 [US1] 목표를 못 채운 실패 러닝이면 "아쉬운 점"에 중립 문장을 받지 않는다. 고칠 점이 NONE이어도 `SHORTFALL_MISMATCH`로 버리고 `validator-v5`로 올린다 (T016·T024 변경) (server/src/main/java/com/learnrun/feedback/validation/ShortfallCheck.java) (S15P31E104-507)
+- [ ] T123 [US1] 프롬프트 `report-v4`: `report-v3`에서 지시 4만 바꿔, 통과하지 못했고 고칠 점이 NONE이면 목표를 못 채운 사실을 오늘 값과 목표 값으로 쓰게 한다. `PromptTemplateRegistry`에 등록(추천·수준 안내 이유 포함, 1600) (T021 변경) (server/src/main/resources/feedback/prompts/report-v4/, server/src/main/java/com/learnrun/feedback/prompt/PromptTemplateRegistry.java) (S15P31E104-507)
+- [ ] T124 [US1] 실제 GMS로 `report-v3`·`report-v4` 같은 샘플 실측(실패+NONE run 포함), 세 칸 통과율·p90을 기록하고 기준(SC-012) 통과 시 기본값을 `report-v4`로 바꾼다 (T031 변경) (specs/018-ai-report/verification.md, server/src/main/resources/application.yml, infra/dev-server/server.env.example) (S15P31E104-507)
 
 - [x] T116 [US1] 결과 화면 AI 카드는 기다리는 동안만 최대 높이로 자리를 잡고, 도착하면 내용 높이로 줄여 빈 공간을 없앤다(010 FR-016·018 R3 개정) (T019·T028 변경) (android/feature/report/src/, specs/010-ai-feedback/spec.md, specs/018-ai-report/) (S15P31E104-498)
 
