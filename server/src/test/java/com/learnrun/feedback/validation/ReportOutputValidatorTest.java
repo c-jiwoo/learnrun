@@ -55,7 +55,8 @@ class ReportOutputValidatorTest {
             "number",
             "action",
             "shortfall",
-            "goodFact"),
+            "goodFact",
+            "placement"),
         passed.passedSteps());
   }
 

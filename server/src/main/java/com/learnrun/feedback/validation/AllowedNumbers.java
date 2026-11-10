@@ -100,6 +100,22 @@ final class AllowedNumbers {
       allowed.preciseDistance(level.todayDistanceMeters());
       allowed.preciseDistance(level.stageGoalDistanceMeters());
     }
+    // 018 US8 첫 측정 배치 요약: 측정 값, 갈 수 있는 거리·기록, 1단계 목표와 범위, 걷기 기준. 1단계 거리는 km 소수 2자리로 말한다(3.97km).
+    FeedbackInput.Placement placement = input.placement();
+    if (placement != null) {
+      allowed.duration(placement.fixedDurationMs());
+      allowed.duration(placement.measuredSustainedMs());
+      allowed.duration(placement.reachableTimeMs());
+      allowed.duration(placement.stage1DurationMs());
+      allowed.duration(placement.stage1TargetTimeMs());
+      allowed.preciseDistance(placement.fixedDistanceMeters());
+      allowed.preciseDistance(placement.measuredDistanceMeters());
+      allowed.preciseDistance(placement.reachableDistanceMeters());
+      allowed.preciseDistance(placement.stage1DistanceMeters());
+      allowed.pace(placement.stage1PaceFastSecPerKm());
+      allowed.pace(placement.stage1PaceSlowSecPerKm());
+      allowed.pace(placement.walkingPaceSecPerKm());
+    }
     input
         .improvementEvidence()
         .values()
