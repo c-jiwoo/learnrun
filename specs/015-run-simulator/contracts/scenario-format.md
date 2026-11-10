@@ -113,7 +113,7 @@ GPX는 브라우저에서 trkseg와 rte를 각각 후보로 읽는다. 여러 �
 `{lengthRatio, pace, swing, fatigue}`이고 네 키를 모두 적는다. 쓰지 않는 값은 null이다.
 
 - lengthRatio: 양수 또는 null. 시간 목표면 endAtMs = 목표 시간 × 비율(inputIntervalMs 단위 반올림), 거리 목표면 목표 거리 × 비율을 정한 페이스(흔들림 포함)로 달리는 시간(올림)이다. null이면 endAtMs를 그대로 둔다.
-- pace: `{anchor, offsetRatio}`. anchor는 MIDDLE(범위 가운데)·FAST(빠른 쪽 경계)·SLOW(느린 쪽 경계), 러너 평소 페이스 = 기준점 × (1 + offsetRatio)이고 0.1초/km로 반올림한다. offsetRatio는 -1보다 크다.
+- pace: `{anchor, offsetRatio}`. anchor는 MIDDLE(범위 가운데)·FAST(빠른 쪽 경계)·SLOW(느린 쪽 경계), 러너 평소 페이스 = 기준점 × (1 + offsetRatio)이고 0.1초/km로 반올림한다. offsetRatio는 -1보다 크다. 목표가 시간이고 거리도 있으면(늘리기 여정처럼 고정 시간 안 목표 거리) MIDDLE은 범위 가운데와 목표 거리 페이스(목표 시간 ÷ 목표 거리) × 0.98 중 빠른 값을 쓰되 빠른 쪽 경계보다 빠르게 두지 않는다. 늘리기 여정은 범위 가운데가 곧 목표 거리 페이스라 가운데로 달리면 측정 손실만큼 몇 m 모자라 통과 계열이 실패로 바뀌기 때문이다(2026-11-10, S15P31E104-506). 시나리오 초기 상태의 목표에는 거리가 없어 파일 값은 그대로다.
 - swing: null 또는 `{pace, everyMeters}`. 처음 everyMeters는 평소 페이스, 다음 everyMeters는 swing.pace로 번갈아 달린다. 경계마다 `outcome-swing-N` RUNNER_OVERRIDE(pace) 이벤트를 둔다.
 - fatigue: null 또는 `{startRatio, endPace}`. fatigueCurve를 켜고 startAtMs = endAtMs × startRatio(0 초과 1 미만), endPaceSecPerKm = endPace로 둔다. 곡선 길이·심박·케이던스 끝값은 runner.fatigueCurve 값을 쓴다.
 

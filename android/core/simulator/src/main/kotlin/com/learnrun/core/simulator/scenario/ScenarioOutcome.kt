@@ -78,6 +78,29 @@ object OutcomeScaling {
         ) : Result
     }
 
+    /** 시간 목표에 거리도 있을 때 가운데 페이스를 목표 거리 페이스보다 이 비율만큼 빠르게 둔다. */
+    const val GOAL_DISTANCE_MARGIN_RATIO = 0.02
+
+    /**
+     * 러너 평소 페이스. 늘리기 여정처럼 시간 목표에 거리도 있으면(고정 시간 안에 목표 거리) 범위 가운데가 곧 목표 거리 페이스라,
+     * 가운데로 달리면 측정 손실만큼 거리가 모자라 통과형 결과가 실패로 바뀐다. 그래서 MIDDLE 기준점은
+     * 목표 거리 페이스보다 [GOAL_DISTANCE_MARGIN_RATIO]만큼 빠르게 두되 범위의 빠른 쪽 경계보다 빠르게는 두지 않는다.
+     * 시나리오 자신의 목표에는 거리가 없어 파일 값은 그대로다.
+     */
+    private fun basePace(
+        pace: OutcomePace,
+        goal: Goal,
+        range: PaceRange,
+    ): Double {
+        val resolved = pace.resolve(range)
+        val durationMs = goal.durationMs ?: return resolved
+        val distance = goal.distanceMeters ?: return resolved
+        if (pace.anchor != PaceAnchor.MIDDLE || distance <= 0) return resolved
+        val goalPace = durationMs / 1_000.0 / (distance / 1_000.0)
+        val margined = Math.round(goalPace * (1 - GOAL_DISTANCE_MARGIN_RATIO) * 10) / 10.0
+        return minOf(resolved, maxOf(margined, range.fastSecPerKm))
+    }
+
     /** 코스 길이 여유. 예상 이동 거리의 이 비율만큼 더 길게 둔다. */
     const val COURSE_MARGIN_RATIO = 0.1
 
@@ -101,7 +124,7 @@ object OutcomeScaling {
         range: PaceRange,
     ): Result {
         val outcome = scenario.outcome ?: return Result.Rejected("시나리오에 결과 비율(outcome)이 없다")
-        val base = outcome.pace.resolve(range)
+        val base = basePace(outcome.pace, goal, range)
         val swing = outcome.swing?.let { it.pace.resolve(range) to it.everyMeters }
         val endAtMs =
             when (val ratio = outcome.lengthRatio) {
