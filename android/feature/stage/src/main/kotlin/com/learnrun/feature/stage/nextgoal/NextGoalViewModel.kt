@@ -115,6 +115,22 @@ class NextGoalViewModel(
         }
     }
 
+    /** +/− 조절기로 여정 목표를 고른다(T192). 조절기 값이 아니거나 004 규칙이 받지 않으면 그대로다. */
+    fun onStepGoal(goal: Goal) {
+        mutableState.update { state ->
+            val preview = state.preview ?: return@update state
+            val steps = goalSteps(preview) ?: return@update state
+            if (steps.indexOf(goal) < 0) return@update state
+            val chosen = select(preview, goal) ?: return@update state
+            state.copy(
+                selectedIntermediate = preview.intermediateOptions.indexOf(goal),
+                shownPreview = chosen,
+                directText = "",
+                directError = null,
+            )
+        }
+    }
+
     /**
      * 여정 목표 직접 입력(FR-010). 범위 안이고 단위에 맞으면 후보 선택을 풀고(-1) 그 값으로 다시 푼다.
      * 숫자가 아니거나 범위 밖이면 칸 아래에 오류를 두고 "시작"을 막는다. 비우면 기본 후보로 돌아간다.
@@ -236,7 +252,8 @@ class NextGoalViewModel(
      * 버티기는 저장소가 이미 기본 이정표로 푼 값이다.
      */
     private fun defaultShown(preview: JourneyPreview): JourneyPreview {
-        val goal = preview.defaultIntermediate
+        // 조절기가 있으면 조절기 시작 값(거리는 0.5km 단위로 내린 값)으로 푼다(T192).
+        val goal = goalSteps(preview)?.start ?: preview.defaultIntermediate
         if (preview.kind == JourneyKind.HOLD || goal == null) return preview
         return select(preview, goal) ?: preview
     }

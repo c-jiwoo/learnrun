@@ -19,10 +19,13 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.learnrun.core.designsystem.R as DesignR
 import com.learnrun.core.designsystem.component.JourneyGoalDirectInput
 import com.learnrun.core.designsystem.component.JourneyGoalInputUnit
 import com.learnrun.core.designsystem.component.JourneyGoalOption
 import com.learnrun.core.designsystem.component.JourneyGoalPicker
+import com.learnrun.core.designsystem.component.JourneyGoalStepTag
+import com.learnrun.core.designsystem.component.JourneyGoalStepper
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
 import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
@@ -40,6 +43,7 @@ import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.stage.JourneyGoalRange
+import com.learnrun.core.domain.stage.JourneyGoalSteps
 import com.learnrun.core.domain.stage.JourneyGoalUnit
 import com.learnrun.core.domain.stage.JourneyPreview
 import com.learnrun.feature.stage.R
@@ -48,7 +52,6 @@ import com.learnrun.feature.stage.durationText
 import com.learnrun.feature.stage.fixedGoalText
 import com.learnrun.feature.stage.journeyKindText
 import com.learnrun.feature.stage.stageGoalText
-import com.learnrun.core.designsystem.R as DesignR
 
 /**
  * 다음 목표 정하기 화면 진입점. "시작"으로 새 여정을 만들면 [onStarted]로 홈에 돌아간다.
@@ -74,6 +77,7 @@ fun NextGoalRoute(
         onStart = viewModel::onStart,
         onRetry = viewModel::load,
         onDirectGoalChange = viewModel::onDirectGoalChange,
+        onStepGoal = viewModel::onStepGoal,
         modifier = modifier,
     )
 }
@@ -96,6 +100,7 @@ fun NextGoalScreen(
     onStart: () -> Unit,
     onRetry: () -> Unit,
     onDirectGoalChange: (String) -> Unit = {},
+    onStepGoal: (Goal) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colors = LearnRunTheme.colors
@@ -135,7 +140,7 @@ fun NextGoalScreen(
         val preview = state.preview
         val selected = state.selectedIntermediate
         if (preview != null && preview.showsGoalPicker && selected != null) {
-            GoalPicker(state, preview, selected, onSelectIntermediate, onDirectGoalChange)
+            GoalPicker(state, preview, selected, onSelectIntermediate, onDirectGoalChange, onStepGoal)
         }
     }
 }
@@ -152,9 +157,11 @@ private fun GoalPicker(
     selected: Int,
     onSelect: (Int) -> Unit,
     onDirectGoalChange: (String) -> Unit,
+    onStepGoal: (Goal) -> Unit,
 ) {
     val hold = preview.kind == JourneyKind.HOLD
     val range = preview.goalInputRange
+    val steps = goalSteps(preview)
     JourneyGoalPicker(
         title =
             stringResource(
@@ -170,12 +177,54 @@ private fun GoalPicker(
         options = preview.intermediateOptions.map { JourneyGoalOption(stageGoalText(it, preview.kind)) },
         selectedIndex = selected,
         onSelect = onSelect,
-        directInput = range?.let { directInput(state, it, onDirectGoalChange) },
+        directInput = range?.takeIf { steps == null }?.let { directInput(state, it, onDirectGoalChange) },
+        stepper = steps?.let { stepper(it, state.shownPreview?.journeyGoal, onStepGoal) },
         modifier = Modifier.testTag("next_goal_intermediate"),
         optionModifier = { Modifier.testTag("next_goal_intermediate_$it") },
         inputModifier = Modifier.testTag("next_goal_direct"),
     )
 }
+
+/** 늘리기·줄이기 +/− 조절기(T192). 지금 값은 고른 여정 목표로 다시 푼 미리보기의 여정 목표다. */
+@Composable
+private fun stepper(
+    steps: JourneyGoalSteps,
+    current: Goal?,
+    onStepGoal: (Goal) -> Unit,
+): JourneyGoalStepper {
+    val index = steps.indexOf(current).takeIf { it >= 0 } ?: steps.startIndex
+    val goal = steps.values[index]
+    val reduce = steps.kind == JourneyKind.REDUCE
+    return JourneyGoalStepper(
+        value = stepValueText(goal, reduce),
+        prefix =
+            if (reduce) {
+                goal.distanceMeters?.let { stringResource(R.string.next_goal_step_distance, distanceText(it)) }
+            } else {
+                goal.durationMs?.let { stringResource(R.string.next_goal_step_duration, durationText(it)) }
+            },
+        easyEnd = stepValueText(steps.easiest, reduce),
+        hardEnd = stepValueText(steps.hardest, reduce),
+        tag =
+            when {
+                steps.ownGoal -> JourneyGoalStepTag.MY_GOAL
+                reduce -> JourneyGoalStepTag.FASTEST
+                else -> JourneyGoalStepTag.FARTHEST
+            },
+        showTag = index == steps.startIndex,
+        canEasier = index > 0,
+        canHarder = index < steps.values.lastIndex,
+        onEasier = { steps.values.getOrNull(index - 1)?.let(onStepGoal) },
+        onHarder = { steps.values.getOrNull(index + 1)?.let(onStepGoal) },
+        testTagPrefix = "next_goal_step",
+    )
+}
+
+@Composable
+private fun stepValueText(
+    goal: Goal,
+    reduce: Boolean,
+): String = if (reduce) durationText(goal.targetTimeMs ?: 0) else distanceText(goal.distanceMeters ?: 0.0)
 
 /** 닿지 않는 최종 목표 경고. 넣은 값과 조사를 맞춘다(예: "넣은 목표 40분은", "넣은 목표 8km는"). */
 @Composable

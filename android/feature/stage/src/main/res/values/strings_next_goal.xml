@@ -30,6 +30,9 @@
     <!-- %1$s 넣은 목표 값(40분, 8km), %2$s 은/는 -->
     <string name="next_goal_unreachable_notice">넣은 목표 %1$s%2$s 이번 여정에서 닿기 어려워요</string>
     <string name="next_goal_direct_label">직접 넣기</string>
+    <!-- 늘리기·줄이기 여정 목표 +/− 조절기 값 위 작은 글(T192, 004 FR-010 2026-11-10) -->
+    <string name="next_goal_step_duration">%1$s 동안</string>
+    <string name="next_goal_step_distance">%1$s를</string>
     <string name="next_goal_direct_range_minutes">%1$s~%2$s분 사이로 넣어 주세요</string>
     <string name="next_goal_direct_range_km">%1$s~%2$skm 사이로 넣어 주세요</string>
     <string name="next_goal_direct_invalid">숫자로 넣어 주세요</string>

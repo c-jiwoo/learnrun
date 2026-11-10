@@ -13,6 +13,7 @@ import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.stage.JourneyGoalRange
+import com.learnrun.core.domain.stage.JourneyGoalSteps
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -51,6 +52,8 @@ sealed interface LadderRecommendUiState {
         val directInput: String = "",
         val directInputError: JourneyGoalInputError? = null,
         val unreachableNotice: Boolean = false,
+        // 늘리기·줄이기 여정 목표 +/− 조절기 값(004 FR-010, 2026-11-10). 있으면 후보·직접 입력 대신 이 값 중에서 고른다.
+        val goalSteps: JourneyGoalSteps? = null,
     ) : LadderRecommendUiState {
         /** 직접 입력이 비었거나 유효할 때만 시작할 수 있다. */
         val canStart: Boolean
@@ -84,6 +87,18 @@ class LadderRecommendViewModel(
     fun onSelectIntermediate(goal: Goal) {
         mutableState.update { current ->
             if (current is LadderRecommendUiState.Ready && goal in current.intermediateOptions) {
+                current.copy(selectedIntermediate = goal, directInput = "", directInputError = null)
+            } else {
+                current
+            }
+        }
+    }
+
+    /** +/− 조절기로 여정 목표를 고른다(2026-11-10). 조절기 값이 아니면 무시한다. */
+    fun onStepGoal(goal: Goal) {
+        mutableState.update { current ->
+            val steps = (current as? LadderRecommendUiState.Ready)?.goalSteps
+            if (current is LadderRecommendUiState.Ready && steps != null && !current.choosing && steps.indexOf(goal) >= 0) {
                 current.copy(selectedIntermediate = goal, directInput = "", directInputError = null)
             } else {
                 current
@@ -151,6 +166,8 @@ class LadderRecommendViewModel(
         val options = recommendation?.intermediateOptions.orEmpty()
         val default = recommendation?.defaultIntermediate
         val range = recommendation?.goalInputRange?.takeIf { options.isNotEmpty() }
+        val steps =
+            recommendation?.takeIf { options.isNotEmpty() }?.let { JourneyGoalSteps.of(it.kind, default, range, it.finalTarget) }
         val ready =
             LadderRecommendUiState.Ready(
                 kind = reservation.journeyKind,
@@ -159,7 +176,9 @@ class LadderRecommendViewModel(
                 pace = reservation.recommendedPace,
                 intermediateOptions = options,
                 // 다시 그려도 사용자가 고른 값을 지키고, 처음에는 가장 어려운 값을 골라 둔다.
-                selectedIntermediate = previous?.selectedIntermediate?.takeIf { it in options } ?: default,
+                // 조절기가 있으면 조절기 시작 값(거리는 0.5km 단위로 내린 값)을 골라 둔다.
+                selectedIntermediate =
+                    previous?.selectedIntermediate?.takeIf { it in options || (steps?.indexOf(it) ?: -1) >= 0 } ?: steps?.start ?: default,
                 finalGoal = recommendation?.let { it.finalTarget ?: it.fixedValue },
                 reassessment = measurement.type == MeasurementType.REASSESSMENT,
                 applyAxis = reservation.axis,
@@ -167,10 +186,11 @@ class LadderRecommendViewModel(
                 choosing = false,
                 goalInputRange = range,
                 unreachableNotice = recommendation?.let { unreachable(it.kind, it.finalTarget, default) } == true,
+                goalSteps = steps,
             )
         // 넣던 직접 입력은 새 범위로 다시 검사한다.
         val typed = previous?.directInput.orEmpty()
-        return if (range != null && typed.isNotBlank()) ready.withDirectInput(typed, fallback = default) else ready
+        return if (steps == null && range != null && typed.isNotBlank()) ready.withDirectInput(typed, fallback = default) else ready
     }
 
     private fun LadderRecommendUiState.Ready.withDirectInput(

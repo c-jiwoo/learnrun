@@ -134,6 +134,14 @@
     <string name="assessment_recommend_goal_range_km">%1$s~%2$skm 사이로 넣어 주세요</string>
     <string name="assessment_recommend_goal_error_range">이번 여정에서 닿을 수 있는 범위 밖이에요</string>
     <string name="assessment_recommend_goal_error_number">숫자로 넣어 주세요</string>
+    <!-- 늘리기·줄이기 여정 목표 +/− 조절기(T192, 004 FR-010 2026-11-10) -->
+    <string name="assessment_recommend_goal_pick_title">이번 여정 목표를 골라요</string>
+    <string name="assessment_recommend_goal_confirm_title">내 목표를 확인해요</string>
+    <string name="assessment_recommend_goal_reachable_body">이번 여정 30단계 안에 닿을 수 있어요. %1$s까지 높일 수 있어요.</string>
+    <string name="assessment_recommend_goal_reachable_max">이번 여정 30단계 안에 닿을 수 있어요.</string>
+    <string name="assessment_recommend_goal_empty_body">고른 값이 내 목표가 돼요</string>
+    <string name="assessment_recommend_goal_step_duration">%1$s 동안</string>
+    <string name="assessment_recommend_goal_step_distance">%1$s를</string>
     <!-- 조금 쉽게 시작 확인(216). 조사는 목표 값 끝소리에 맞춘 으로/로 -->
     <!-- 무효 측정 설명과 다시 잴 때 팁(217) -->
     <string name="assessment_invalid_jumps">위치가 튄 곳 %1$d번</string>

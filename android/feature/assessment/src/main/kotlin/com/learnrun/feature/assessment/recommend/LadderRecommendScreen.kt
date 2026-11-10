@@ -30,6 +30,8 @@ import com.learnrun.core.designsystem.component.JourneyGoalDirectInput
 import com.learnrun.core.designsystem.component.JourneyGoalInputUnit
 import com.learnrun.core.designsystem.component.JourneyGoalOption
 import com.learnrun.core.designsystem.component.JourneyGoalPicker
+import com.learnrun.core.designsystem.component.JourneyGoalStepTag
+import com.learnrun.core.designsystem.component.JourneyGoalStepper
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
 import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
@@ -46,6 +48,7 @@ import com.learnrun.core.designsystem.theme.LearnRunZones
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.stage.JourneyKind
+import com.learnrun.core.domain.stage.JourneyGoalSteps
 import com.learnrun.core.domain.stage.JourneyGoalUnit
 import com.learnrun.feature.assessment.AssessmentDioramaFrame
 import com.learnrun.feature.assessment.AssessmentFormat
@@ -67,6 +70,7 @@ object LadderRecommendTestTags {
     const val KEEP = "assessment_recommend_keep"
     const val INTERMEDIATE = "assessment_recommend_intermediate"
     const val INTERMEDIATE_INPUT = "assessment_recommend_intermediate_input"
+    const val GOAL_STEP = "assessment_recommend_goal_step"
 
     fun intermediateOption(index: Int) = "assessment_recommend_intermediate_$index"
 }
@@ -88,6 +92,7 @@ fun LadderRecommendRoute(
         onKeepCurrent = viewModel::onKeepCurrent,
         onBack = onBack,
         onDirectInputChange = viewModel::onDirectInputChange,
+        onStepGoal = viewModel::onStepGoal,
     )
 }
 
@@ -100,6 +105,7 @@ fun LadderRecommendScreen(
     onKeepCurrent: () -> Unit = {},
     onBack: (() -> Unit)? = null,
     onDirectInputChange: (String) -> Unit = {},
+    onStepGoal: (Goal) -> Unit = {},
 ) {
     when (state) {
         LadderRecommendUiState.Loading -> {
@@ -123,7 +129,7 @@ fun LadderRecommendScreen(
         }
 
         is LadderRecommendUiState.Ready -> {
-            Proposal(state, onStart, onSelectIntermediate, onDirectInputChange, onKeepCurrent, onBack, modifier)
+            Proposal(state, onStart, onSelectIntermediate, onDirectInputChange, onStepGoal, onKeepCurrent, onBack, modifier)
         }
     }
 }
@@ -134,6 +140,7 @@ private fun Proposal(
     onStart: () -> Unit,
     onSelectIntermediate: (Goal) -> Unit,
     onDirectInputChange: (String) -> Unit,
+    onStepGoal: (Goal) -> Unit,
     onKeepCurrent: () -> Unit,
     onBack: (() -> Unit)?,
     modifier: Modifier,
@@ -196,7 +203,7 @@ private fun Proposal(
             state = state,
             reason = state.reason,
         )
-        IntermediatePicker(state, onSelectIntermediate, onDirectInputChange)
+        IntermediatePicker(state, onSelectIntermediate, onDirectInputChange, onStepGoal)
         if (state.reassessment) {
             // 1.6.0부터 새 여정은 "새 여정 시작"을 누르면 바로 1단계부터다. 다음 러닝부터 적용하는 예약은 없다(FR-019·020).
             AssessmentNote(modifier = Modifier.padding(horizontal = spacing.screenHorizontal).padding(top = spacing.lg)) {
@@ -382,10 +389,16 @@ private fun IntermediatePicker(
     state: LadderRecommendUiState.Ready,
     onSelect: (Goal) -> Unit,
     onDirectInputChange: (String) -> Unit,
+    onStepGoal: (Goal) -> Unit,
 ) {
     val kind = state.kind ?: return
     val options = state.intermediateOptions
     if (options.isEmpty()) return
+    val steps = state.goalSteps
+    if (steps != null) {
+        GoalStepPicker(state, steps, onStepGoal)
+        return
+    }
     val selected = if (state.directInput.isNotBlank()) -1 else options.indexOf(state.selectedIntermediate)
     val hold = kind == JourneyKind.HOLD
     val finalGoal = state.finalGoal ?: options.last()
@@ -410,6 +423,98 @@ private fun IntermediatePicker(
         inputModifier = Modifier.testTag(LadderRecommendTestTags.INTERMEDIATE_INPUT),
     )
 }
+
+/**
+ * 늘리기·줄이기 여정 목표 +/− 조절기(T192, 004 FR-010 2026-11-10). 넣은 목표가 닿으면 "내 목표를 확인해요"와 높일 수 있는 끝 값을,
+ * 못 닿으면 "이번 여정 목표를 골라요"와 경고 한 줄을, 비웠으면 같은 제목과 "고른 값이 내 목표가 돼요"를 둔다.
+ */
+@Composable
+private fun GoalStepPicker(
+    state: LadderRecommendUiState.Ready,
+    steps: JourneyGoalSteps,
+    onStepGoal: (Goal) -> Unit,
+) {
+    val kind = steps.kind
+    val index = steps.indexOf(state.selectedIntermediate).takeIf { it >= 0 } ?: steps.startIndex
+    val current = steps.values[index]
+    val notice = if (state.unreachableNotice) unreachableNotice(kind, state.finalGoal) else null
+    JourneyGoalPicker(
+        title =
+            stringResource(
+                if (steps.ownGoal) R.string.assessment_recommend_goal_confirm_title else R.string.assessment_recommend_goal_pick_title,
+            ),
+        description =
+            when {
+                steps.ownGoal && steps.values.size > 1 -> {
+                    stringResource(R.string.assessment_recommend_goal_reachable_body, stepValueText(steps.hardest, kind))
+                }
+
+                steps.ownGoal -> {
+                    stringResource(R.string.assessment_recommend_goal_reachable_max)
+                }
+
+                notice == null -> {
+                    stringResource(R.string.assessment_recommend_goal_empty_body)
+                }
+
+                else -> {
+                    null
+                }
+            },
+        notice = notice,
+        options = emptyList(),
+        selectedIndex = -1,
+        onSelect = {},
+        stepper =
+            JourneyGoalStepper(
+                value = stepValueText(current, kind),
+                prefix = stepPrefixText(current, kind),
+                easyEnd = stepValueText(steps.easiest, kind),
+                hardEnd = stepValueText(steps.hardest, kind),
+                tag =
+                    when {
+                        steps.ownGoal -> JourneyGoalStepTag.MY_GOAL
+                        kind == JourneyKind.REDUCE -> JourneyGoalStepTag.FASTEST
+                        else -> JourneyGoalStepTag.FARTHEST
+                    },
+                showTag = index == steps.startIndex,
+                canEasier = index > 0 && !state.choosing,
+                canHarder = index < steps.values.lastIndex && !state.choosing,
+                onEasier = { steps.values.getOrNull(index - 1)?.let(onStepGoal) },
+                onHarder = { steps.values.getOrNull(index + 1)?.let(onStepGoal) },
+                testTagPrefix = LadderRecommendTestTags.GOAL_STEP,
+            ),
+        modifier =
+            Modifier
+                .padding(horizontal = LearnRunTheme.spacing.screenHorizontal)
+                .padding(top = LearnRunTheme.spacing.lg)
+                .testTag(LadderRecommendTestTags.INTERMEDIATE),
+    )
+}
+
+/** 조절기 큰 글 값. 늘리기는 거리("6.5km"), 줄이기는 기록("23분"). */
+@Composable
+private fun stepValueText(
+    goal: Goal,
+    kind: JourneyKind,
+): String =
+    if (kind == JourneyKind.REDUCE) {
+        durationText(goal.targetTimeMs ?: 0)
+    } else {
+        AssessmentFormat.goalDistance(goal.distanceMeters ?: 0.0)
+    }
+
+/** 조절기 값 위 작은 글. 늘리기는 "30분 동안", 줄이기는 "5km를". */
+@Composable
+private fun stepPrefixText(
+    goal: Goal,
+    kind: JourneyKind,
+): String? =
+    if (kind == JourneyKind.REDUCE) {
+        goal.distanceMeters?.let { stringResource(R.string.assessment_recommend_goal_step_distance, AssessmentFormat.goalDistance(it)) }
+    } else {
+        goal.durationMs?.let { stringResource(R.string.assessment_recommend_goal_step_duration, durationText(it)) }
+    }
 
 /** 닿지 않는 넣은 목표 경고. 넣은 값과 조사를 맞춘다(예: "넣은 목표 25분은", "넣은 목표 8km는", T189). */
 @Composable

@@ -36,10 +36,13 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.learnrun.core.designsystem.R as DesignR
 import com.learnrun.core.designsystem.component.JourneyGoalDirectInput
 import com.learnrun.core.designsystem.component.JourneyGoalInputUnit
 import com.learnrun.core.designsystem.component.JourneyGoalOption
 import com.learnrun.core.designsystem.component.JourneyGoalPicker
+import com.learnrun.core.designsystem.component.JourneyGoalStepTag
+import com.learnrun.core.designsystem.component.JourneyGoalStepper
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunChoiceChip
 import com.learnrun.core.designsystem.component.LearnRunConfirmDialog
@@ -63,6 +66,7 @@ import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.onboarding.OnboardingRules
 import com.learnrun.core.domain.stage.JourneyGoalRange
+import com.learnrun.core.domain.stage.JourneyGoalSteps
 import com.learnrun.core.domain.stage.JourneyGoalUnit
 import com.learnrun.core.domain.stage.JourneyPreview
 import com.learnrun.feature.onboarding.R
@@ -81,7 +85,6 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
-import com.learnrun.core.designsystem.R as DesignR
 
 object GoalSettingsTestTags {
     const val AXIS = "settings_goal_axis"
@@ -95,6 +98,7 @@ object GoalSettingsTestTags {
     const val MEASUREMENT = "settings_goal_measurement"
     const val PICK = "settings_goal_pick"
     const val PICK_INPUT = "settings_goal_pick_input"
+    const val PICK_STEP = "settings_goal_pick_step"
     const val JOURNEY_END = "settings_goal_journey_end"
 
     val stepper = StepperTags("settings_goal_minus", "settings_goal_count", "settings_goal_plus")
@@ -163,6 +167,7 @@ fun GoalSettingsRoute(
             GoalPickActions(
                 select = viewModel::selectPickOption,
                 changeInput = viewModel::changePickInput,
+                step = viewModel::stepPick,
                 confirm = viewModel::confirmPick,
                 dismiss = viewModel::dismissPick,
             ),
@@ -175,6 +180,7 @@ fun GoalSettingsRoute(
 class GoalPickActions(
     val select: (Int) -> Unit = {},
     val changeInput: (String) -> Unit = {},
+    val step: (Goal) -> Unit = {},
     val confirm: () -> Unit = {},
     val dismiss: () -> Unit = {},
 )
@@ -328,8 +334,9 @@ private fun GoalPickDialog(
             onSelect = actions.select,
             modifier = Modifier.testTag(GoalSettingsTestTags.PICK),
             notice = pickNotice(preview),
+            stepper = pick.steps?.let { pickStepper(it, pick.stepped, actions.step) },
             directInput =
-                range?.let {
+                range?.takeIf { pick.steps == null }?.let {
                     JourneyGoalDirectInput(
                         value = pick.directText,
                         onValueChange = actions.changeInput,
@@ -352,6 +359,54 @@ private fun GoalPickDialog(
         )
     }
 }
+
+/** 늘리기·줄이기 +/− 조절기(T192, 004 FR-010 2026-11-10). 고르기 창은 넣은 목표가 닿지 않을 때만 열려 시작 값은 어려운 쪽 끝이다. */
+@Composable
+private fun pickStepper(
+    steps: JourneyGoalSteps,
+    current: Goal?,
+    onStep: (Goal) -> Unit,
+): JourneyGoalStepper {
+    val index = steps.indexOf(current).takeIf { it >= 0 } ?: steps.startIndex
+    val goal = steps.values[index]
+    val reduce = steps.kind == JourneyKind.REDUCE
+    return JourneyGoalStepper(
+        value = stepValueText(goal, reduce),
+        prefix =
+            if (reduce) {
+                goal.distanceMeters?.let {
+                    stringResource(R.string.settings_goal_pick_step_distance, stringResource(R.string.settings_goal_pick_km, kmText(it)))
+                }
+            } else {
+                goal.durationMs?.let { stringResource(R.string.settings_goal_pick_step_duration, minutesText(it)) }
+            },
+        easyEnd = stepValueText(steps.easiest, reduce),
+        hardEnd = stepValueText(steps.hardest, reduce),
+        tag =
+            when {
+                steps.ownGoal -> JourneyGoalStepTag.MY_GOAL
+                reduce -> JourneyGoalStepTag.FASTEST
+                else -> JourneyGoalStepTag.FARTHEST
+            },
+        showTag = index == steps.startIndex,
+        canEasier = index > 0,
+        canHarder = index < steps.values.lastIndex,
+        onEasier = { steps.values.getOrNull(index - 1)?.let(onStep) },
+        onHarder = { steps.values.getOrNull(index + 1)?.let(onStep) },
+        testTagPrefix = GoalSettingsTestTags.PICK_STEP,
+    )
+}
+
+@Composable
+private fun stepValueText(
+    goal: Goal,
+    reduce: Boolean,
+): String =
+    if (reduce) {
+        minutesText(goal.targetTimeMs ?: 0)
+    } else {
+        stringResource(R.string.settings_goal_pick_km, kmText(goal.distanceMeters ?: 0.0))
+    }
 
 /** 닿지 않는 넣은 목표 경고. 넣은 값과 조사를 맞춘다(예: "넣은 목표 40분은", "넣은 목표 8km는", T189). */
 @Composable

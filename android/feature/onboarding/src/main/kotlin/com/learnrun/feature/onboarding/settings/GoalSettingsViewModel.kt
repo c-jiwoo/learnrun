@@ -23,6 +23,7 @@ import com.learnrun.core.domain.onboarding.OnboardingRules
 import com.learnrun.core.domain.onboarding.RecordGoalSuggestion
 import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
+import com.learnrun.core.domain.stage.JourneyGoalSteps
 import com.learnrun.core.domain.stage.JourneyPreview
 import com.learnrun.core.domain.stage.ProfileStageTarget
 import com.learnrun.core.domain.stage.model.AppliedProfileGoal
@@ -40,13 +41,13 @@ import com.learnrun.feature.onboarding.goal.withRecordMs
 import com.learnrun.feature.onboarding.goal.withRecordSeconds
 import com.learnrun.feature.onboarding.goal.withTargetDistance
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.LocalDate
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import javax.inject.Inject
 
 /** 저장 결과 안내. [Reserved]면 적용일을 보여 준다. [Unchanged]는 바뀐 것이 없어 저장하지 않았다. */
 sealed interface GoalSettingsSaved {
@@ -80,10 +81,22 @@ data class GoalPickUiState(
     val selectedIndex: Int = preview.intermediateOptions.lastIndex,
     val directText: String = "",
     val directError: GoalPickDirectError? = null,
+    // 늘리기·줄이기 +/− 조절기 값과 고른 값(T192, 004 FR-010 2026-11-10). 조절기가 있으면 후보·직접 입력 대신 쓴다.
+    val steps: JourneyGoalSteps? =
+        JourneyGoalSteps.of(preview.kind, preview.defaultIntermediate, preview.goalInputRange, preview.finalTarget),
+    val stepped: Goal? = steps?.start,
 ) {
     /** "이 목표로 저장"을 누를 수 있는지. 직접 입력이 오류면 끈다. */
     val canConfirm: Boolean
-        get() = directError == null && (selectedIndex in preview.intermediateOptions.indices || directText.isNotBlank())
+        get() =
+            if (steps != null) {
+                stepped != null
+            } else {
+                directError == null && (selectedIndex in preview.intermediateOptions.indices || directText.isNotBlank())
+            }
+
+    /** 조절기로 값을 고른다. 조절기 값이 아니면 그대로다. */
+    fun withStep(goal: Goal): GoalPickUiState = if (steps != null && steps.indexOf(goal) >= 0) copy(stepped = goal) else this
 
     /**
      * 직접 입력 글을 넣는 순간 검사한다(T188, 003 측정 결과·004 다음 목표 정하기와 같음). 글이 있으면 후보 선택을 풀고,
@@ -110,6 +123,7 @@ data class GoalPickUiState(
 
     /** 고른 후보나 직접 입력 값을 [reachability]로 다시 검사한 여정 목표. 받을 수 없으면 null이다. */
     fun chosenGoal(reachability: GoalReachability): Goal? {
+        if (steps != null) return stepped?.let { reachability.accept(preview, it) }
         if (directError != null) return null
         val chosen = preview.intermediateOptions.getOrNull(selectedIndex) ?: reachability.directGoal(preview, directText)
         return chosen?.let { reachability.accept(preview, it) }
@@ -283,6 +297,12 @@ class GoalSettingsViewModel
         }
 
         /** 직접 입력. 넣는 순간 범위를 검사하고 오류면 "이 목표로 저장"을 끈다(T188). 비우면 기본 후보로 돌아간다. */
+        /** 조절기로 닿는 목표를 고른다(T192). */
+        fun stepPick(goal: Goal) {
+            val pick = _state.value.goalPick ?: return
+            _state.update { it.copy(goalPick = pick.withStep(goal)) }
+        }
+
         fun changePickInput(text: String) {
             val pick = _state.value.goalPick ?: return
             _state.update { it.copy(goalPick = pick.withDirectText(text, reachability)) }

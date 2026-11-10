@@ -190,6 +190,9 @@
     <string name="settings_goal_pick_confirm">이 목표로 저장</string>
     <string name="settings_goal_pick_dismiss">취소</string>
     <string name="settings_goal_pick_direct">직접 넣기</string>
+    <!-- 늘리기·줄이기 여정 목표 +/− 조절기 값 위 작은 글(T192, 004 FR-010 2026-11-10) -->
+    <string name="settings_goal_pick_step_duration">%1$s 동안</string>
+    <string name="settings_goal_pick_step_distance">%1$s를</string>
     <string name="settings_goal_pick_extend">%1$d분 동안 %2$skm</string>
     <string name="settings_goal_pick_reduce">%1$skm %2$s</string>
     <string name="settings_goal_pick_minutes">%1$d분</string>

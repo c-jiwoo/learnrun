@@ -4,6 +4,7 @@ import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.stage.JourneyGoalRange
+import com.learnrun.core.domain.stage.JourneyGoalSteps
 import com.learnrun.core.domain.stage.JourneyGoalUnit
 import com.learnrun.core.domain.stage.JourneyPreview
 import com.learnrun.core.domain.stage.NextGoalInput
@@ -72,6 +73,10 @@ data class NextGoalUiState(
     val goalAchieved: Boolean
         get() = finishedKind == JourneyKind.EXTEND || finishedKind == JourneyKind.REDUCE
 }
+
+/** 늘리기·줄이기 여정 목표 +/− 조절기 값(T192, 004 FR-010 2026-11-10). 버티기는 null이다. */
+fun goalSteps(preview: JourneyPreview): JourneyGoalSteps? =
+    JourneyGoalSteps.of(preview.kind, preview.defaultIntermediate, preview.goalInputRange, preview.finalTarget)
 
 /**
  * 직접 입력 글을 [range]와 같은 모양의 여정 목표로 바꾼다(004 FR-010). 기록·시간은 분 정수, 거리는 0.1km 단위다.
