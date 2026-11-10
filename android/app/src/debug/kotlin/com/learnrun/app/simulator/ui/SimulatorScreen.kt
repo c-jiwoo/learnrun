@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import com.learnrun.app.simulator.SimulatorSession.OutcomeView
 import com.learnrun.app.simulator.SimulatorSession.StartState
 import com.learnrun.app.simulator.SimulatorSession.State
 import com.learnrun.app.simulator.SimulatorSession.StorageMode
@@ -93,6 +94,10 @@ data class SimulatorUiState(
     // 지금(또는 마지막) 실행의 달리기 종류와 목표 페이스에 맞춘 러너 평소 페이스.
     val runKind: RunKind? = null,
     val matchedPaceSecPerKm: Double? = null,
+    // 고른 시나리오에 결과별 비율(outcome)이 있다. 지금 계정 상태로 시작하면 이번 러닝 목표·범위에 맞춰 다시 정한다(FR-039).
+    val scenarioHasOutcome: Boolean = false,
+    // 지금(또는 마지막) 실행에서 비율로 다시 정한 목표·종료 시각·페이스.
+    val outcome: OutcomeView? = null,
     val dialog: SimulatorDialog? = null,
 ) {
     val running: Boolean get() = playback == State.PLAYING || playback == State.PAUSED
@@ -187,6 +192,7 @@ object SimulatorTestTags {
     const val KIND_CHALLENGE = "simulator_kind_challenge"
     const val MATCH_PACE = "simulator_match_pace"
     const val RUN_CHOICE = "simulator_run_choice"
+    const val OUTCOME_NOTE = "simulator_outcome_note"
 
     fun scenario(name: String) = "simulator_scenario_$name"
 }
@@ -324,10 +330,20 @@ fun SimulatorScreen(
                 Text(text = "본 앱에 반영 중이다. 이 실행은 운영 계정에 기록된다.", style = typography.bodySmall, color = colors.cautionText)
             }
             if (state.running && (state.runKind == RunKind.CHALLENGE || state.matchedPaceSecPerKm != null)) {
+                val outcome = state.outcome
                 Text(
                     text =
                         (if (state.runKind == RunKind.CHALLENGE) "기록 도전" else "기록 유지") +
-                            (state.matchedPaceSecPerKm?.let { " · 러너 평소 페이스 ${time.pace(it)}(목표 페이스 가운데)" } ?: ""),
+                            if (outcome != null) {
+                                " · 목표 ${outcome.goalLabel(time)}" +
+                                    (outcome.lengthRatio?.let { " × $it" } ?: "") +
+                                    " → 종료 ${time.elapsed(outcome.endAtMs)}" +
+                                    " · 범위 ${time.pace(outcome.fastSecPerKm)}~${time.pace(outcome.slowSecPerKm)}" +
+                                    " · 러너 평소 페이스 ${time.pace(outcome.basePaceSecPerKm)}(결과 비율)" +
+                                    (outcome.swingPaceSecPerKm?.let { " · 흔들림 페이스 ${time.pace(it)}" } ?: "")
+                            } else {
+                                state.matchedPaceSecPerKm?.let { " · 러너 평소 페이스 ${time.pace(it)}(목표 페이스 가운데)" } ?: ""
+                            },
                     style = typography.bodySmall,
                     color = colors.textSecondary,
                     modifier = Modifier.testTag(SimulatorTestTags.RUN_CHOICE),
@@ -523,6 +539,16 @@ private fun StorageCard(
                     style = typography.bodySmall,
                     color = colors.cautionText,
                     modifier = Modifier.testTag(SimulatorTestTags.STAGE_WARNING),
+                )
+            }
+            if (state.startState == StartState.CURRENT_ACCOUNT && state.scenarioHasOutcome) {
+                Text(
+                    text =
+                        "결과별 시나리오다. 이번 러닝 목표와 목표 페이스 범위에 시나리오 비율을 적용해 종료 시각과 러너 페이스를 다시 정한다." +
+                            " 목표 페이스에 맞춤을 켜도 비율로 정한 페이스를 쓴다.",
+                    style = typography.caption,
+                    color = colors.textSecondary,
+                    modifier = Modifier.testTag(SimulatorTestTags.OUTCOME_NOTE),
                 )
             }
             if (state.runKindChoosable) {
@@ -735,3 +761,7 @@ private fun State.label(): String =
 private val SPEEDS = listOf(1, 10, 60)
 private const val PACE_STEP = 5.0
 private const val CADENCE_STEP = 2.0
+
+// 이번 러닝 목표. 시간 목표는 경과 시간으로, 거리 목표는 km로 쓴다.
+private fun OutcomeView.goalLabel(time: TimeFormatter): String =
+    goalDurationMs?.let(time::elapsed) ?: goalDistanceMeters?.let { "${"%.2f".format(it / 1_000)}km" } ?: "-"

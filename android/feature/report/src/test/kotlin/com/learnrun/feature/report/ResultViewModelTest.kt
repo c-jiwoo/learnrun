@@ -774,7 +774,7 @@ class ResultViewModelTest {
             assertEquals(ImprovementKind.SLOW, state.improvement.kind)
             assertEquals(ReportPhrases.text(ReportPhrases.FIX_SLOW), state.improvement.text)
             assertEquals(
-                RecommendationLine(RecommendationKind.MAINTENANCE, ReportPhrases.RECOMMEND_MAINTENANCE, false),
+                RecommendationLine(RecommendationKind.MAINTENANCE, ReportPhrases.RECOMMEND_MAINTENANCE),
                 state.recommendation,
             )
         }
@@ -796,7 +796,7 @@ class ResultViewModelTest {
             assertEquals(RecommendationKind.MAINTENANCE, saved?.kind)
             assertEquals("RPE_HIGH", saved?.reason)
             assertEquals(
-                RecommendationLine(RecommendationKind.MAINTENANCE, ReportPhrases.RECOMMEND_MAINTENANCE, false),
+                RecommendationLine(RecommendationKind.MAINTENANCE, ReportPhrases.RECOMMEND_MAINTENANCE),
                 vm.ready().recommendation,
             )
 
@@ -830,24 +830,6 @@ class ResultViewModelTest {
 
             assertEquals(2, runs.value?.report?.perceivedExertion)
             assertTrue(recommendationWrites().isEmpty())
-        }
-
-    @Test
-    fun `알겠어요를 누르면 userChoice와 chosenAt만 저장하고 버튼을 거둔다`() =
-        runTest(dispatcher) {
-            runs.value = strongChallenge
-            detail.value = savedDetail()
-            val vm = viewModel()
-
-            vm.acknowledgeRecommendation()
-            vm.acknowledgeRecommendation()
-            advanceUntilIdle()
-
-            val saved = runs.value?.report?.recommendation
-            assertEquals(Recommendation(RecommendationKind.CHALLENGE, null, "ACKNOWLEDGED", now), saved)
-            assertEquals(1, reportWrites.size)
-            assertEquals(strongChallenge.report?.copy(recommendation = saved), runs.value?.report)
-            assertEquals(true, vm.ready().recommendation?.acknowledged)
         }
 
     @Test
@@ -902,14 +884,13 @@ class ResultViewModelTest {
         }
 
     @Test
-    fun `추천에 응답하거나 다시 계산해도 004 기록 판정과 시작 조건은 그대로다`() =
+    fun `추천을 다시 계산하고 떠나도 004 기록 판정과 시작 조건은 그대로다`() =
         runTest(dispatcher) {
             runs.value = strongChallenge
             detail.value = savedDetail()
             val vm = viewModel(background = this)
 
             vm.choosePerceivedExertion(5)
-            vm.acknowledgeRecommendation()
             store.clear()
             advanceUntilIdle()
 
@@ -918,8 +899,8 @@ class ResultViewModelTest {
             assertEquals(strongChallenge.copy(report = after.report), after)
             assertEquals(strongChallenge.report?.copy(perceivedExertion = 5, recommendation = after.report?.recommendation), after.report)
             assertTrue(judgementRequests.isEmpty())
-            // 고른 직후 떠나도 재계산·응답이 확정보다 먼저 끝난다(같은 잠금 순서).
-            assertEquals(Recommendation(RecommendationKind.MAINTENANCE, "RPE_HIGH", "ACKNOWLEDGED", now), after.report?.recommendation)
+            // 고른 직후 떠나도 재계산이 확정보다 먼저 끝난다(같은 잠금 순서). 응답 버튼이 없어 userChoice는 비어 있다.
+            assertEquals(Recommendation(RecommendationKind.MAINTENANCE, "RPE_HIGH", null, null), after.report?.recommendation)
             assertEquals(listOf(ResultFixtures.RUN_ID to now), closedRecommendations)
         }
 
@@ -938,7 +919,7 @@ class ResultViewModelTest {
             assertEquals(strongChallenge.report?.recommendation, reportWrites.first().recommendation)
             assertEquals(Recommendation(RecommendationKind.MAINTENANCE, "RPE_HIGH", null, null), runs.value?.report?.recommendation)
             assertEquals(
-                RecommendationLine(RecommendationKind.MAINTENANCE, ReportPhrases.RECOMMEND_MAINTENANCE, false),
+                RecommendationLine(RecommendationKind.MAINTENANCE, ReportPhrases.RECOMMEND_MAINTENANCE),
                 vm.ready().recommendation,
             )
         }

@@ -110,9 +110,6 @@ private fun result(
         onClose = {},
         onOpenAssessment = {},
         onPerceivedExertion = { current = current.copy(perceivedExertion = it) },
-        onAcknowledgeRecommendation = {
-            current = current.copy(recommendation = current.recommendation?.copy(acknowledged = true))
-        },
         slots =
             ResultScreenSlots(
                 onOpenDetails = if (state.header.verdict == Verdict.PENDING) null else ({}),
@@ -199,7 +196,7 @@ private val passed =
         hero = ResultHero(RunKind.CHALLENGE, stage = 6, goalMinutes = 22, targetPace = demoPace),
         summary = fullSummary,
         improvement = ImprovementLine(ImprovementKind.SLOW, ReportPhrases.FIX_SLOW, ReportPhrases.text(ReportPhrases.FIX_SLOW)),
-        recommendation = RecommendationLine(RecommendationKind.MAINTENANCE, ReportPhrases.RECOMMEND_MAINTENANCE, acknowledged = true),
+        recommendation = RecommendationLine(RecommendationKind.MAINTENANCE, ReportPhrases.RECOMMEND_MAINTENANCE),
         ai = ai("마지막 5분이 조금 느려졌지만 끝까지 잘 버텼어요."),
         xp = 20,
         exertion = 3,
@@ -213,7 +210,7 @@ private val kept =
         hero = ResultHero(RunKind.MAINTENANCE, stage = 5, goalMinutes = 20, targetPace = demoPace),
         summary = fullSummary.copy(distanceMeters = 2_660.0, movingMs = 1_250_000, averagePaceSecPerKm = 470.0),
         improvement = null,
-        recommendation = RecommendationLine(RecommendationKind.MAINTENANCE, ReportPhrases.RECOMMEND_MAINTENANCE, acknowledged = true),
+        recommendation = RecommendationLine(RecommendationKind.MAINTENANCE, ReportPhrases.RECOMMEND_MAINTENANCE),
         ai = ai("처음부터 끝까지 범위 안에서 고르게 달렸어요."),
         xp = 10,
         exertion = 2,
@@ -227,7 +224,7 @@ private val failed =
         hero = ResultHero(RunKind.CHALLENGE, stage = 6, goalMinutes = 22, targetPace = demoPace),
         summary = fullSummary.copy(distanceMeters = 2_310.0, movingMs = 1_090_000, averagePaceSecPerKm = 472.0),
         improvement = ImprovementLine(ImprovementKind.FAST, ReportPhrases.FIX_FAST, ReportPhrases.text(ReportPhrases.FIX_FAST)),
-        recommendation = RecommendationLine(RecommendationKind.MAINTENANCE, ReportPhrases.RECOMMEND_MAINTENANCE, acknowledged = true),
+        recommendation = RecommendationLine(RecommendationKind.MAINTENANCE, ReportPhrases.RECOMMEND_MAINTENANCE),
         ai = AiFeedbackSlot.HIDDEN,
         xp = null,
         exertion = 4,

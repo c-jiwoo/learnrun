@@ -136,10 +136,14 @@ class ObservationPublisher(
         )
     }
 
-    /** 지금 계정 상태에서 고른 달리기 종류와 목표 페이스에 맞춘 러너 평소 페이스(FR-036·037). 시작 전에 한 번 남긴다. */
+    /**
+     * 지금 계정 상태에서 고른 달리기 종류와 목표 페이스에 맞춘 러너 평소 페이스(FR-036·037). 시작 전에 한 번 남긴다.
+     * 결과별 시나리오 비율을 적용했으면 [outcome]에 이번 러닝 목표·범위와 다시 정한 종료 시각·페이스를 함께 남긴다(FR-039).
+     */
     fun startChoice(
         kind: String,
         basePaceSecPerKm: Double?,
+        outcome: JsonObject? = null,
     ) = synchronized(lock) {
         publish(
             "run.event",
@@ -149,6 +153,7 @@ class ObservationPublisher(
                     "type" to JsonPrimitive("StartChoice"),
                     "kind" to JsonPrimitive(kind),
                     "basePaceSecPerKm" to (basePaceSecPerKm?.let(::JsonPrimitive) ?: JsonNull),
+                    "outcome" to (outcome ?: JsonNull),
                 ),
             ),
         )

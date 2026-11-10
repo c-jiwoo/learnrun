@@ -217,14 +217,13 @@ data class ImprovementLine(
 )
 
 /**
- * 다음 달리기 추천(FR-019~021). 문구는 [ReportPhrases]의 [phraseKey]. [acknowledged]면 "알겠어요"를 이미 눌렀다. [aiReason]은 018 US7
- * AI 추천 이유로, AI 카드가 15초 안에 READY가 됐고 이유를 만들 때 본 추천이 지금 추천과 같을 때만 있다(018 FR-040).
- * [levelGuidance]가 있으면 추천 문구 대신 결과 수준 안내 문구를 보이고 "알겠어요" 버튼은 두지 않는다(009 FR-044).
+ * 다음 달리기 추천(FR-019~021). 문구는 [ReportPhrases]의 [phraseKey]. 응답 버튼은 없다(009 FR-021, 2026-11-09). [aiReason]은 018 US7
+ * AI 이유로, AI 카드가 15초 안에 READY가 됐고 이유를 만들 때 본 추천(또는 결과 수준 안내)이 지금과 같을 때만 있다(018 FR-040, T120).
+ * [levelGuidance]가 있으면 추천 문구 대신 결과 수준 안내 문구를 보인다(009 FR-044).
  */
 data class RecommendationLine(
     val kind: RecommendationKind,
     val phraseKey: String,
-    val acknowledged: Boolean,
     val levelGuidance: com.learnrun.core.domain.model.run.LevelGuidance? = null,
     val aiReason: String? = null,
 )
@@ -525,7 +524,6 @@ object ResultUiStateFactory {
         return RecommendationLine(
             kind = saved.kind,
             phraseKey = phraseKey,
-            acknowledged = saved.userChoice != null,
             levelGuidance = saved.levelGuidance,
             aiReason = aiReason,
         )

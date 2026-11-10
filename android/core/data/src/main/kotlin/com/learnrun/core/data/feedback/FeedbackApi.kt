@@ -100,10 +100,12 @@ data class RecommendationReasonDto(
     val basis: RecommendationBasisDto,
 )
 
+/** @property levelStageNumber 결과 수준 안내 이유면 안내 단계(018 T118). 추천 이유와 구 서버 응답은 키가 없다. */
 @Serializable
 data class RecommendationBasisDto(
     val kind: String,
     val reasons: List<String> = emptyList(),
+    val levelStageNumber: Int? = null,
 )
 
 /** 018 openapi ReportSections. */

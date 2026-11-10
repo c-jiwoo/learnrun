@@ -31,6 +31,8 @@ data class Scenario(
     val capabilities: Map<Feature, Capability>,
     val comparison: Comparison,
     val expected: Expected,
+    /** 결과별 시나리오의 목표 대비 비율(FR-039). 없으면 지금 계정 상태에서도 시나리오 값을 그대로 쓴다. */
+    val outcome: ScenarioOutcome? = null,
 ) {
     companion object {
         const val SCHEMA_VERSION = "1.0.0"

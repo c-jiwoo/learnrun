@@ -90,6 +90,16 @@ final class AllowedNumbers {
       allowed.count(4);
       allowed.count(5);
     }
+    // 018 T118 결과 수준 안내 이유: 안내 단계, 오늘 값과 그 단계 목표. 근거 거리는 차이가 작아 km 소수 2자리도 받는다(4.32km·4.30km).
+    FeedbackInput.LevelGuidance level = input.levelGuidance();
+    if (level != null) {
+      allowed.count(level.stageNumber());
+      allowed.duration(level.todayDurationMs());
+      allowed.duration(level.stageGoalDurationMs());
+      allowed.duration(level.stageGoalTargetTimeMs());
+      allowed.preciseDistance(level.todayDistanceMeters());
+      allowed.preciseDistance(level.stageGoalDistanceMeters());
+    }
     input
         .improvementEvidence()
         .values()
@@ -182,6 +192,17 @@ final class AllowedNumbers {
     add(Kind.KILOMETER, km.setScale(0, RoundingMode.DOWN));
     add(Kind.KILOMETER, km.setScale(0, RoundingMode.HALF_UP));
     add(Kind.METER, BigDecimal.valueOf(Math.round(meters)));
+  }
+
+  // km 소수 1자리·정수에 더해 소수 2자리(내림·반올림)까지.
+  private void preciseDistance(@Nullable Double meters) {
+    if (meters == null) {
+      return;
+    }
+    distance(meters);
+    BigDecimal km = BigDecimal.valueOf(meters / 1000.0);
+    add(Kind.KILOMETER, km.setScale(2, RoundingMode.HALF_UP));
+    add(Kind.KILOMETER, km.setScale(2, RoundingMode.DOWN));
   }
 
   // 1km당 초 → 분:초, 분, 초.

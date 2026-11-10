@@ -80,7 +80,7 @@ learnrun:
     provider: fake
     # 활성 프롬프트 템플릿(resources/feedback/prompts/{버전}/). 바꾸면 요청 행에 새 버전이 남는다.
     # 018부터 세 칸 리포트(report-v1). 전환 근거와 되돌리는 기준은 specs/018-ai-report/verification.md T030.
-    prompt-version: ${LEARNRUN_FEEDBACK_PROMPT_VERSION:report-v2}
+    prompt-version: ${LEARNRUN_FEEDBACK_PROMPT_VERSION:report-v3}
     # 서버 생성 지연 15초 이내 여부(보조 지표 displayOnResult). 결과 화면 표시 한도는 앱이 결과 화면 진입부터 센다.
     display-deadline: 15s
     # 외부 호출 시도 수. 재시도 1회.

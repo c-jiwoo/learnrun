@@ -83,11 +83,11 @@ AI 미동의 기록은 010의 "설정에서 AI 피드백을 켤 수 있어요" �
 | 008 `CADENCE_DROP_15MIN` 기록 | 고칠 점 하나 "15분부터 케이던스가 떨어졌어요" | US3-1, FR-018 |
 | `G03_UNEVEN_SPLITS` | "페이스를 고르게 가요" 하나 | US3-2 |
 | 피로 없음, 변동 작음, 범위 밖 시간 10% 미만 | `report.fix.none` "지금처럼 달려요" 하나 | FR-017 |
-| CHALLENGE, 비율 0.96, 억제 없음 | `CHALLENGE` 추천, "알겠어요" 하나, 004 예약 없음 | US3-3, SC-004 |
+| CHALLENGE, 비율 0.96, 억제 없음 | `CHALLENGE` 추천, 응답 버튼 없음, 004 예약 없음 | US3-3, SC-004 |
 | 같은 조건 + 체감 5 | `MAINTENANCE`, reason `RPE_HIGH`, 다음 러닝 기록 도전 선택 가능 | US3-4, SC-004 |
 | MAINTENANCE 기록 | `MAINTENANCE`, reason `NOT_CHALLENGE` | US3-5 |
 | 010 fake 문장이 "다음엔 기록 도전" | 추천이 `MAINTENANCE`면 010이 버림, 고칠 점만 보임 | US3-6 |
-| "알겠어요" 누르고 닫기 | `userChoice=ACKNOWLEDGED`, `chosenAt` 저장 | US3-7, FR-021 |
+| 추천을 보고 닫기 | `userChoice`·`chosenAt` null(응답 없음), 추천 내용 저장 | US3-7, FR-021 |
 | 모든 표본 | 고칠 점이 정확히 1개 | SC-003 |
 
 ## US4 지표 그래프

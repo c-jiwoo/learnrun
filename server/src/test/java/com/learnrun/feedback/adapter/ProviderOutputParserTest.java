@@ -138,12 +138,33 @@ class ProviderOutputParserTest {
     assertTrue(bestOnly.picksPresent());
     assertEquals(List.of("b"), bestOnly.best());
     assertNull(bestOnly.worst());
-    assertTrue(emptyPicks.picksPresent());
+    // 칸이 하나도 없는 picks는 picks가 없는 것과 같다(S15P31E104-501).
+    assertFalse(emptyPicks.picksPresent());
     assertNull(emptyPicks.best());
     assertEquals(List.of("s1", "s2"), full.summary());
     assertEquals(List.of("w1", "w2"), full.worst());
     assertEquals(List.of("t1", "t2", "t3"), full.trends());
     assertEquals(List.of("p1", "p2"), full.plan());
+  }
+
+  @Test
+  void 주간_짚어보기의_빈_배열은_칸이_없는_것과_같다() {
+    // dev 실제 응답(2026-11-09, S15P31E104-501): 후보가 없는 주에 빈 배열을 보낸다.
+    ProviderOutput.Weekly none =
+        weekly(
+            "{\"summary\":[\"s\"],\"picks\":{\"best\":[],\"worst\":[]},\"trends\":[\"t1\",\"t2\"],"
+                + "\"plan\":[\"p1\",\"p2\"]}");
+    ProviderOutput.Weekly only =
+        weekly(
+            "{\"summary\":[\"s\"],\"picks\":{\"best\":[\"b\"],\"worst\":[]},\"trends\":[\"t1\",\"t2\"],"
+                + "\"plan\":[\"p1\",\"p2\"]}");
+
+    assertFalse(none.picksPresent());
+    assertNull(none.best());
+    assertNull(none.worst());
+    assertTrue(only.picksPresent());
+    assertEquals(List.of("b"), only.best());
+    assertNull(only.worst());
   }
 
   @Test

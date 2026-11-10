@@ -133,9 +133,10 @@ import com.learnrun.core.data.weeklyreport.WeeklyReportEntity
  * - 23: 자동 일시정지 제거. user_profiles.auto_pause·runs.auto_pause·run_sessions.auto_pause_enabled 열을 지우고 저장된 AUTO 일시정지를 MANUAL로 바꾼다(AutoMigration + [AutoPauseRemovalMigrationSpec]).
  * - 25: 018 US7 feedback_results에 recommendation_reason·recommendation_basis_kind·recommendation_basis_reasons 열 추가
  *   (nullable 열만 늘어 AutoMigration).
+ * - 26: 018 T120 feedback_results에 결과 수준 안내 이유의 안내 단계 recommendation_basis_level_stage 열 추가(nullable, AutoMigration).
  */
 @Database(
-    version = 25,
+    version = 26,
     exportSchema = true,
     views = [CompletedRecordView::class],
     autoMigrations = [
@@ -155,6 +156,7 @@ import com.learnrun.core.data.weeklyreport.WeeklyReportEntity
         AutoMigration(from = 21, to = 22, spec = IntervalRemovalMigrationSpec::class),
         AutoMigration(from = 22, to = 23, spec = AutoPauseRemovalMigrationSpec::class),
         AutoMigration(from = 24, to = 25),
+        AutoMigration(from = 25, to = 26),
     ],
     entities = [
         UserEntity::class,
