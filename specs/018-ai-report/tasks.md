@@ -291,7 +291,7 @@ Epic: S15P31E104-446
 
 - [x] T125 [P] [US8] 배치 요약 검사 표본 테스트: 1단계 목표 값 없음 탈락, 다른 단계 번호 탈락, 칸 첫머리 "그 기록이면"·"그래서" 탈락, 입력에 없는 거리 탈락, 갈 수 있는 거리(소수 1자리)·1단계 목표(소수 2자리)·여유 표현 통과, placement 없는 측정 run은 검사하지 않음 (server/src/test/java/com/learnrun/feedback/validation/PlacementCheckTest.java)
 - [x] T126 [P] [US8] 배치 요약 통합 테스트(embedded PostgreSQL): 늘리기·줄이기·버티기 첫 측정 + 여정이면 입력 `placement` 값이 004 계산과 같고 `input-items-v4` 기록, 여정이 아직 없으면 claim하지 않다가 10분 뒤 placement 없이 생성, 재측정은 placement 없음, `FeedbackView.placement` true/false (server/src/test/java/com/learnrun/feedback/application/PlacementIntegrationTest.java)
-- [ ] T127 [P] [US8] 앱 테스트: 011 상세가 placement면 칸 이름 "측정 결과 / 이렇게 정했어요 / 1단계는", 아니면 지금 이름. 홈 카드는 첫 측정 피드백이 placement·Ready이고 기록 유지·기록 도전 run이 없고 닫지 않았을 때만 보이며 닫으면 다시 안 보임 (feature/records/src/test/, feature/engagement/src/test/)
+- [x] T127 [P] [US8] 앱 테스트: 011 상세가 placement면 칸 이름 "측정 결과 / 이렇게 정했어요 / 1단계는", 아니면 지금 이름. 홈 카드는 첫 측정 피드백이 placement·Ready이고 기록 유지·기록 도전 run이 없고 닫지 않았을 때만 보이며 닫으면 다시 안 보임 (feature/records/src/test/, feature/engagement/src/test/)
 
 ### Implementation for User Story 8
 
@@ -300,7 +300,7 @@ Epic: S15P31E104-446
 - [x] T130 [US8] 프롬프트 `report-v5`(report-v4 + 배치 요약 지시), `PlacementCheck`, 숫자 허용 집합에 placement 값, `validator-v6`. T125·T126 통과 (server/src/main/resources/feedback/prompts/report-v5/, server/src/main/java/com/learnrun/feedback/validation/)
 - [x] T131 [US8] 앱 data·domain: `FeedbackViewDto.placement`, Room `feedback_results.placement` 열(AutoMigration), `FeedbackView.Ready.placement` (android/core/data/src/main/kotlin/com/learnrun/core/data/feedback/, android/core/domain/src/main/kotlin/com/learnrun/core/domain/port/FeedbackRepository.kt)
 - [x] T132 [US8] 011 상세 `FeedbackContent`가 placement면 배치 요약 칸 이름을 쓴다. T127 통과 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/detail/RecordDetailScreen.kt, android/feature/records/src/main/res/values/strings.xml)
-- [ ] T133 [US8] 홈 배치 요약 카드: 주간 목표 카드처럼 홈 슬롯에 두고 닫힘을 기기에 저장, 색·글자·간격은 `LearnRunTheme` 토큰만, 상태별 `@Preview`. T127 통과 (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/home/, android/app/src/main/kotlin/com/learnrun/app/MainActivity.kt)
+- [x] T133 [US8] 홈 배치 요약 카드: 주간 목표 카드처럼 홈 슬롯에 두고 닫힘을 기기에 저장, 색·글자·간격은 `LearnRunTheme` 토큰만, 상태별 `@Preview`. T127 통과 (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/home/, android/app/src/main/kotlin/com/learnrun/app/MainActivity.kt)
 - [ ] T134 [US8] 실제 GMS로 `report-v4`·`report-v5` 같은 샘플 실측(첫 측정 placement 입력 포함), 배치 요약 검사 통과율·p90 기록, 기준(SC-012·SC-014) 통과 시 기본값을 `report-v5`로 바꾼다 (specs/018-ai-report/verification.md, server/src/main/resources/application.yml, infra/dev-server/server.env.example)
 
 **Checkpoint**: 첫 여정을 시작한 첫 측정 기록의 011 상세와 홈 카드에 배치 요약이 보이고, 요약이 없어도 첫 여정 화면의 이유 한 줄과 일반 흐름은 그대로다.

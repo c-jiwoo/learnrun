@@ -63,6 +63,10 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.activity.compose)
     implementation(libs.kotlinx.coroutines.android)
+    // 018 US8 홈 배치 요약 카드 닫힘(기기 값).
+    implementation(libs.androidx.datastore.preferences)
+    implementation(libs.compose.ui.tooling.preview)
+    debugImplementation(libs.compose.ui.tooling)
 
     testImplementation(project(":core:fixtures"))
     testImplementation(platform(libs.junit5.bom))

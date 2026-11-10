@@ -63,6 +63,7 @@ import com.learnrun.feature.assessment.hud.AssessmentHud
 import com.learnrun.feature.engagement.EngagementSummaryHeaderRoute
 import com.learnrun.feature.engagement.EngagementSummaryViewModel
 import com.learnrun.feature.engagement.HomeEngagementBarRoute
+import com.learnrun.feature.engagement.PlacementSummaryCardRoute
 import com.learnrun.feature.engagement.WeeklyGoalCardRoute
 import com.learnrun.feature.engagement.settings.NotificationSettingsRoute
 import com.learnrun.feature.feedback.AiFeedbackConsentNotice
@@ -320,6 +321,8 @@ class MainActivity : ComponentActivity() {
                                     HomeProgress(xp = total, streakWeeks = streak?.currentStreak ?: 0)
                                 },
                                 homeBottomCard = {
+                                    // 018 US8 첫 측정 배치 요약. 첫 기록 유지·기록 도전 러닝 전까지, 닫기 전까지만 보인다.
+                                    PlacementSummaryCardRoute(viewModel = hiltViewModel())
                                     val summary: EngagementSummaryViewModel = hiltViewModel()
                                     val reminderEnabled by summary.reminderEnabled.collectAsStateWithLifecycle()
                                     WeeklyGoalCardRoute(viewModel = summary, reminderEnabled = reminderEnabled)
