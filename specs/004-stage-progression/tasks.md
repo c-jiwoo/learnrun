@@ -156,8 +156,8 @@ Epic: S15P31E104-122
 
 2026-11-09 늘리기 판정 거리 정합성(C3):
 
-- [x] T170 [US2] 유지·도전의 같은 통과 기준, 판정 거리의 경사 보정 우선, 0.99 여유와 사다리 목표 유지 결정을 문서에 맞추고 결과 수준 안내·다음 여정 1단계·실패 시나리오를 정리한다 (specs/004-stage-progression/spec.md, specs/004-stage-progression/research.md, specs/004-stage-progression/data-model.md, specs/004-stage-progression/contracts/stage-interfaces.md, specs/004-stage-progression/tasks.md) (T117·T121·T125 변경)
-- [ ] T171 [US2] `ResultLevelRule`과 `DefaultJourneyRules.nextJourney`가 늘리기 판정 거리(`gapDistanceMeters ?: distanceMeters`)를 쓰도록 테스트를 먼저 쓰고 구현한다. 유지·도전 모두 경사 보정값 우선·null이면 실제 거리 사용을 확인하고, 다음 여정은 같은 고정값의 1단계와 다른 고정값의 VDOT 환산이 같은 판정 거리를 쓰는지 검증한다. 사다리 목표 거리는 깎지 않는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/DefaultJourneyRules.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/ResultLevelRule.kt, android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/JourneyRulesTest.kt, android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/ResultLevelRuleTest.kt) (T102·T107·T117·T121 변경)
+- [x] T170 [US2] 유지·도전의 같은 통과 기준, 판정 거리의 경사 보정 우선, 0.99 여유와 사다리 목표 유지 결정을 문서에 맞추고 결과 수준 안내·다음 여정 1단계·실패 시나리오를 정리한다 (specs/004-stage-progression/spec.md, specs/004-stage-progression/research.md, specs/004-stage-progression/data-model.md, specs/004-stage-progression/contracts/stage-interfaces.md, specs/004-stage-progression/tasks.md) (T117·T121·T125 변경) (S15P31E104-503)
+- [ ] T171 [US2] `ResultLevelRule`과 `DefaultJourneyRules.nextJourney`가 늘리기 판정 거리(`gapDistanceMeters ?: distanceMeters`)를 쓰도록 테스트를 먼저 쓰고 구현한다. 유지·도전 모두 경사 보정값 우선·null이면 실제 거리 사용을 확인하고, 다음 여정은 같은 고정값의 1단계와 다른 고정값의 VDOT 환산이 같은 판정 거리를 쓰는지 검증한다. 사다리 목표 거리는 깎지 않는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/DefaultJourneyRules.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/ResultLevelRule.kt, android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/JourneyRulesTest.kt, android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/ResultLevelRuleTest.kt) (T102·T107·T117·T121 변경) (S15P31E104-503)
 
 **Checkpoint**: 009 report만 넣으면 승급·완료 수가 반영되고 다음 러닝 목표가 바뀐다
 
