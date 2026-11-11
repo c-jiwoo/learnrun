@@ -75,6 +75,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Duration
 import java.time.Instant
+import kotlin.math.ceil
 import kotlin.math.exp
 
 /**
@@ -202,6 +203,10 @@ class RunEngine(
     private val finishLock = Mutex()
     private var finishSaveError: DomainError? = null
 
+    // 목표 절반 안내·마지막 10초 카운트다운(FR-043). 절반은 저장된 최장값으로 판단해 이어 달리기 뒤 다시 내지 않는다.
+    private var halfAnnounced = false
+    private var lastCountdown: Int? = null
+
     /** 종료 확정까지 끝났으면 true. */
     var finished: Boolean = false
         private set
@@ -218,6 +223,7 @@ class RunEngine(
         val splitStart = allSplits.sumOf { it.movingMs }
         splits.restore(session.nextSplitIndex, splitStart, distanceMeters, movingMs)
         policyState = decision.state
+        halfAnnounced = goalCompletedAt != null || halfReached()
     }
 
     // ---------- 시작·이어 가기 ----------
@@ -397,6 +403,8 @@ class RunEngine(
         // 1초 tick에는 이번 초 샘플을 넘긴다. 예약 tick(wake)은 샘플 없이 부른다.
         val measured = sampleAt(nowNanos)
         apply(policy.onTick(policyState, engineTick(nowNanos, measured)))
+        announceHalf()
+        announceCountdown()
         coachPace(nowNanos)
         checkPauseTimeout(nowNanos)
         // 측정값은 정책 호출 전과 같다. 정책·페이스 코치가 바꾼 구간 태그와 페이스 상태만 새로 채운다.
@@ -415,17 +423,30 @@ class RunEngine(
         val nowNanos = now()
         advance(nowNanos)
         apply(policy.onTick(policyState, engineTick(nowNanos)))
+        // 숫자는 바뀌는 순간에 맞춰 읽는다. 절반 안내는 1초 tick으로 충분해 여기서 부르지 않는다.
+        announceCountdown()
         publish(sampleAt(nowNanos))
         pendingFinish?.let { finish(it) }
     }
 
-    /** 다음 1초 tick 전에 [wake]를 불러야 하면 그때까지 ms. */
+    /** 다음 1초 tick 전에 [wake]를 불러야 하면 그때까지 ms. 정책 예약과 카운트다운 숫자가 바뀌는 순간 중 이른 쪽이다. */
     fun nextWakeDelayMs(): Long? {
         if (state != RunSessionState.RUNNING) return null
-        val wakeAt = decision.wakeAtMovingMs ?: return null
         val sinceTick = (now() - lastTickNanos) / NANOS_PER_MS
-        val delay = wakeAt - movingMs - sinceTick
-        return delay.takeIf { it in 1 until SECOND_MS }
+        val policyDelay = decision.wakeAtMovingMs?.let { it - movingMs - sinceTick }
+        val countdownDelay = countdownRemainingMs()?.let { nextCountdownDelay(it - sinceTick) }
+        return listOfNotNull(policyDelay, countdownDelay).filter { it in 1 until SECOND_MS }.minOrNull()
+    }
+
+    /**
+     * 남은 시간 [remainingMs]에서 다음 카운트다운 숫자(또는 0초 목표 달성)까지 ms. 화면 남은 시간(초 올림)이 바뀌는 순간과 같다.
+     * 이동이 이어진다고 보고 계산하며, 그 사이 멈추면 깨어나서 다시 판단한다.
+     */
+    private fun nextCountdownDelay(remainingMs: Long): Long? {
+        if (remainingMs <= 0) return null
+        val windowMs = TrackingPhrases.COUNTDOWN_FROM * SECOND_MS
+        if (remainingMs > windowMs) return remainingMs - windowMs
+        return remainingMs - (ceil(remainingMs / SECOND_MS.toDouble()).toLong() - 1) * SECOND_MS
     }
 
     private fun advance(nowNanos: Long) {
@@ -817,6 +838,70 @@ class RunEngine(
         voice.request(GuidanceRequest(TrackingPhrases.GOAL_COMPLETED, GuidanceSource.TRACKING, expiresAfterMs = config.defaultCueExpiresMs))
     }
 
+    // ---------- 절반 안내·카운트다운(FR-043) ----------
+
+    /** 완료 판정 값과 목표. 연속 시간 → 연속 거리 → 달린 거리 순으로 완료 판정과 같은 값을 쓴다. */
+    private fun goalProgress(): Pair<Double, Double>? {
+        if (!context.kind.isStageRun) return null
+        tracker.continuousGoalMs?.let { return (tracker.maxContinuousMovingMs ?: 0L).toDouble() to it.toDouble() }
+        tracker.continuousDistanceGoalMeters?.let { return (tracker.maxContinuousDistanceMeters ?: 0.0) to it }
+        return targetDistance?.let { distanceMeters to it }
+    }
+
+    private fun halfReached(): Boolean = goalProgress()?.let { (done, goal) -> goal > 0 && done * 2 >= goal } == true
+
+    // 처음 절반을 넘을 때 한 번. 카운트다운 직전에 넘으면 말하지 않고 넘긴다.
+    private fun announceHalf() {
+        if (halfAnnounced || goalCompletedAt != null || !halfReached()) return
+        halfAnnounced = true
+        if (countdownQuiet()) return
+        val remainingNow = remaining() ?: return
+        val args = TrackingPhrases.halfArgs(remainingNow)
+        voice.request(
+            GuidanceRequest(
+                phraseKey = TrackingPhrases.GOAL_HALF,
+                source = GuidanceSource.TRACKING,
+                args = args,
+                expiresAfterMs = config.defaultCueExpiresMs,
+                isStillValid = { goalCompletedAt == null },
+                refreshArgs = { remaining()?.let(TrackingPhrases::halfArgs) ?: args },
+            ),
+        )
+    }
+
+    /** 시간 고정 스테이지 러닝을 이어 달리는 중이면 지금 연속 구간 기준 남은 시간. 멈춤·일시정지·완료 뒤에는 null. */
+    private fun countdownRemainingMs(): Long? {
+        if (!context.kind.isStageRun || goalCompletedAt != null || state != RunSessionState.RUNNING || motion.stopped) return null
+        return tracker.remainingMs()?.takeIf { it > 0 }
+    }
+
+    private fun countdownNumber(): Int? =
+        countdownRemainingMs()
+            ?.let { ceil(it / SECOND_MS.toDouble()).toInt() }
+            ?.takeIf { it <= TrackingPhrases.COUNTDOWN_FROM }
+
+    // 숫자가 바뀌면 그 숫자만 요청한다. 재생할 때 이미 지난 숫자는 STALE로 버려 몰아서 읽지 않는다.
+    private fun announceCountdown() {
+        val number = countdownNumber()
+        if (number == null) {
+            lastCountdown = null
+            return
+        }
+        if (lastCountdown?.let { number >= it } == true) return
+        lastCountdown = number
+        voice.request(
+            GuidanceRequest(
+                phraseKey = TrackingPhrases.countdown(number),
+                source = GuidanceSource.TRACKING,
+                expiresAfterMs = SECOND_MS,
+                isStillValid = { countdownNumber() == number },
+            ),
+        )
+    }
+
+    // 카운트다운 앞 한 발화 길이(001 최대 3초)부터 끝날 때까지 다른 006 코칭 안내를 새로 내지 않는다. 카운트다운과 같은 조건(이어 달리는 중)에서만 막는다.
+    private fun countdownQuiet(): Boolean = countdownRemainingMs()?.let { it <= COUNTDOWN_QUIET_MS } == true
+
     private fun onSplit(split: Split) {
         allSplits += split
         livePoints.lastOrNull()?.let { liveKilometers += LiveRouteKilometer(split.index + 1, it, split.paceSecPerKm) }
@@ -827,7 +912,7 @@ class RunEngine(
 
     // 1km 구간 안내(FR-016). 밀려도 버리지 않고 재생 직전 남은 값으로 문장을 다시 만든다(FR-020). 목표를 채운 뒤에는 하지 않는다(FR-025).
     private fun announceSplit(split: Split) {
-        if (goalCompletedAt != null || TrackingCue.SPLIT_KM in decision.disableCues) return
+        if (goalCompletedAt != null || TrackingCue.SPLIT_KM in decision.disableCues || countdownQuiet()) return
         val remainingNow = remaining() ?: return
         val km = split.index + 1
         val args = TrackingPhrases.splitArgs(km, split.paceSecPerKm, remainingNow)
@@ -851,7 +936,7 @@ class RunEngine(
     ) {
         when (event) {
             is HeadwindDetector.Event.Entered -> {
-                val announced = event.announce && speak
+                val announced = event.announce && speak && !countdownQuiet()
                 segments +=
                     TrackSegment(
                         nextSegmentSeq(),
@@ -867,7 +952,7 @@ class RunEngine(
             }
 
             is HeadwindDetector.Event.Announce -> {
-                if (!speak) return
+                if (!speak || countdownQuiet()) return
                 val index = segments.indexOfLast { it.kind == TrackSegmentKind.HEADWIND && it.endedAt == null }
                 if (index >= 0) segments[index] = segments[index].copy(announced = true)
                 requestHeadwind()
@@ -916,7 +1001,7 @@ class RunEngine(
                 movingMs,
             )
         out.newlyConfirmed?.let { emitAndDecide(RunEvent.PaceStateConfirmed(it)) }
-        out.requests.forEach { voice.request(it) }
+        if (!countdownQuiet()) out.requests.forEach { voice.request(it) }
     }
 
     // ---------- 저장 ----------
@@ -1238,6 +1323,9 @@ class RunEngine(
 
         // 맞바람·배터리 안내 우선순위(contracts/voice-guidance.md).
         const val LOW_PRIORITY = 4
+
+        // 카운트다운 10초 + 001 한 발화 최대 3초.
+        const val COUNTDOWN_QUIET_MS = 13_000L
 
         // 지도 진행 방향을 바꿀 최소 이동 거리(m). GPS 흔들림보다 크게 둔다.
         const val HEADING_MIN_METERS = 3.0

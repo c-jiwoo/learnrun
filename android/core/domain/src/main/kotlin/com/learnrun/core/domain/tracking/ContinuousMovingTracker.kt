@@ -24,6 +24,9 @@ class ContinuousMovingTracker(
     val distanceEnabled: Boolean get() = distanceGoalMeters != null
     val maxContinuousDistanceMeters: Double? get() = distanceGoalMeters?.let { maxDistance }
 
+    /** 거리 버티기의 한 번에 이어 달려야 하는 거리. 거리 버티기가 아니면 null. */
+    val continuousDistanceGoalMeters: Double? get() = distanceGoalMeters
+
     /** 거리 버티기에 채택된 이동 거리만 더한다. 걷기도 연속 이동이다. */
     fun addDistance(meters: Double): Boolean {
         if (distanceGoalMeters == null || !meters.isFinite() || meters <= 0) return false

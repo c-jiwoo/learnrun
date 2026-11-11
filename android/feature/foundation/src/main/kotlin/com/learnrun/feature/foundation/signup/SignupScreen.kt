@@ -46,9 +46,9 @@ import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
 import com.learnrun.core.designsystem.component.LearnRunStepProgress
 import com.learnrun.core.designsystem.component.LearnRunTextField
 import com.learnrun.core.designsystem.component.LearnRunTextLink
+import com.learnrun.core.designsystem.component.diorama.CrowdLoginScaffold
 import com.learnrun.core.designsystem.component.diorama.FirstRunScaffold
 import com.learnrun.core.designsystem.component.diorama.FirstRunScene
-import com.learnrun.core.designsystem.component.diorama.TerrainLoginScaffold
 import com.learnrun.core.designsystem.component.enterUp
 import com.learnrun.core.designsystem.theme.IconTileColors
 import com.learnrun.core.designsystem.theme.LearnRunTheme
@@ -166,7 +166,7 @@ private fun LoginStep(
 ) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
-    TerrainLoginScaffold(
+    CrowdLoginScaffold(
         modifier = modifier,
         sceneDescription = stringResource(R.string.signup_login_scene),
         logoDescription = stringResource(R.string.signup_login_logo),

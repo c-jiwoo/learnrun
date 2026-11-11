@@ -247,6 +247,7 @@ Epic: S15P31E104-82
 - [x] T196 [US1] 로그인 단계를 지형 카드 10장이 넘어가며 카드마다 지형 복장 러너가 달리는 화면으로 바꾼다 (T096 변경) (android/feature/foundation/.../signup/) (S15P31E104-367)
 - [x] T209 [US1] 프로필에 키(`heightCm`, 100~250cm·0.1cm)와 성별(`sex`, MALE·FEMALE·UNSPECIFIED)을 선택 필드로 더한다. 앱 모델·Room 18·DTO, 서버 `ProfileService`·Flyway, openapi `ProfileFields`, data-model을 함께 고친다(FR-005a) (T089·T096 변경) (android/core/, server/src/main/java/com/learnrun/profile/, specs/001-foundation/contracts/openapi.yaml) (S15P31E104-361)
 - [x] T210 [US1] 생년월일 단계에 체중·키·성별 선택 입력을 붙이고, 가입을 마치면 체중은 011 체중 기록(ONBOARDING)으로, 키·성별은 프로필로 저장한다. 동의 화면 "보내지 않는 것"에 키·체중·성별을 더한다(FR-005a) (T096·T097 변경) (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/signup/, android/app/src/main/kotlin/com/learnrun/app/foundation/FoundationDestinations.kt) (S15P31E104-361)
+- [x] T249 [US1] 로그인 배경을 지형 넘기기에서 러너 무리 영상으로 바꾼다. 무리가 화면 가운데를 크게 가로지르고, 홀수 번째 재생은 왼쪽에서 오른쪽으로, 짝수 번째는 좌우를 뒤집어 오른쪽에서 왼쪽으로 달린다. 쓰지 않는 지형 넘기기 컴포넌트는 지운다 (T196 변경) (android/core/designsystem/.../component/diorama/, android/feature/foundation/.../signup/) (S15P31E104-535)
 
 **Checkpoint**: `fakeDebug`로 가입·로그아웃·삭제가 되고, `serverDebug`로 quickstart 1-1·1-2·1-4~1-8이 통과한다. 1-3(재설치 복원)은 US4 서버 동기화 endpoint까지 끝나야 최종 확인된다.
 
@@ -392,6 +393,10 @@ Epic: S15P31E104-82
 2026-11-11 글자 줄바꿈(C3):
 
 - [x] T247 공용 글자 스타일 줄바꿈을 어절 단위(`WordBreak.Phrase`)로 바꿔 단어 중간에서 끊기지 않게 하고, 한 줄 라벨은 넘치면 말줄임한다. `DESIGN.md`에 규칙을 적는다 (android/core/designsystem/.../theme/LearnRunTypography.kt, DESIGN.md) (S15P31E104-528)
+
+2026-11-11 마스코트 속도(C3):
+
+- [x] T248 홈 마스코트·지형 연출 루프를 시스템 애니메이터 배율로 나눠 폰 설정(0.5배 등)과 상관없이 실제 시간 속도로 돌린다. 배율 0(애니메이션 끄기)이면 멈춘 첫 프레임을 그린다 (android/core/designsystem/.../component/diorama/) (S15P31E104-536)
 
 ---
 

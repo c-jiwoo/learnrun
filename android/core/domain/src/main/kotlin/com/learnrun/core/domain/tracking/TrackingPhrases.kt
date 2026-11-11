@@ -21,9 +21,15 @@ object TrackingPhrases : PhraseSource {
     const val BACK_IN_RANGE = "pace.back_in_range"
     const val SPLIT_KM = "split.km"
     const val GOAL_COMPLETED = "goal.completed"
+    const val GOAL_HALF = "goal.half"
     const val CADENCE_UNAVAILABLE = "cadence.unavailable"
     const val HEADWIND = "wind.headwind"
     const val BATTERY_LOW = "battery.low"
+
+    /** 마지막 10초 카운트다운 숫자(FR-043). 숫자만 읽어 1초 안에 끝낸다. */
+    const val COUNTDOWN_FROM = 10
+
+    fun countdown(number: Int): String = "goal.countdown.$number"
 
     /** 008이 처음 1km 안에 보내면 006이 [FIRST_KM_OVERLOAD]로 바꿔 재생하는 키(contracts/voice-guidance.md). */
     const val FATIGUE_OVERLOAD = "fatigue.overload"
@@ -40,10 +46,14 @@ object TrackingPhrases : PhraseSource {
             BACK_IN_RANGE to "좋아요, 다시 알맞은 속도로 돌아왔어요",
             SPLIT_KM to "{km}킬로 달렸어요, {pace}앞으로 {remaining} 남았어요",
             GOAL_COMPLETED to "목표를 달성해서 러닝을 마칠게요",
+            GOAL_HALF to "절반을 달렸어요, 앞으로 {remaining} 남았어요",
             CADENCE_UNAVAILABLE to "이번에는 케이던스를 기록할 수 없어요",
             HEADWIND to "지금은 맞바람이 불어요",
             BATTERY_LOW to "배터리가 부족해요",
-        )
+        ) + (COUNTDOWN_FROM downTo 1).associate { countdown(it) to it.toString() }
+
+    /** 절반 안내 자리 값. 남은 양은 1km 구간 안내와 같은 표기다. */
+    fun halfArgs(remaining: Remaining): Map<String, String> = mapOf("remaining" to remaining(remaining))
 
     fun text(phraseKey: String): String = VOICE.getValue(phraseKey)
 

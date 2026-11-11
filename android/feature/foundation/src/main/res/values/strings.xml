@@ -40,7 +40,7 @@
     <!-- 가입·로그인 (US1, T096) -->
     <string name="signup_login_brand_learn" translatable="false">Learn</string>
     <string name="signup_login_brand_run" translatable="false">Run</string>
-    <string name="signup_login_scene">달리는 사람 뒤로 런런의 지형 열 곳이 도시부터 우주까지 차례로 지나가요</string>
+    <string name="signup_login_scene">러너 한 명이 달려가고 그 뒤를 러너 무리와 코치들이 쫓아가요</string>
     <string name="signup_login_logo">Learn Run 로고</string>
     <string name="signup_login_google">Google로 계속하기</string>
     <string name="signup_login_age">만 14세 이상만 가입할 수 있어요</string>
