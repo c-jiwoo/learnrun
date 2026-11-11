@@ -74,7 +74,7 @@ class RunEngineCadenceTest {
         }
 
     @Test
-    fun `휴대폰+워치는 워치 값만 남기고 워치가 3분 끊긴 구간은 비운다`() =
+    fun `휴대폰+워치는 워치 케이던스만 남기고 워치가 3분 끊긴 구간은 비우며 걸음 수는 휴대폰 센서로 센다`() =
         runTest(UnconfinedTestDispatcher()) {
             val h = EngineHarness(TrackingStarts.maintenance25Min(mode = RunMode.PHONE_WATCH), backgroundScope)
             h.engine.begin()
@@ -90,6 +90,53 @@ class RunEngineCadenceTest {
                 tracking.cadenceSamples.zipWithNext().maxOf { (a, b) -> Duration.between(a.at, b.at) }
             assertTrue(gap >= Duration.ofMinutes(3), "가장 긴 빈 구간 $gap")
             assertTrue(tracking.heartRateSamples!!.all { it.source == HeartRateSource.WATCH_LIVE && it.bpm == 150 })
+            // 워치는 걸음 수를 보내지 않아 휴대폰 걸음 센서로 센다(006 FR-012, T221). 400초 × 170spm
+            assertEquals(1133.0, tracking.stepCount!!.toDouble(), 3.0)
+        }
+
+    @Test
+    fun `휴대폰+워치 이어 달리기는 저장한 걸음 기준점으로 처음부터 센다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val start = TrackingStarts.maintenance25Min(mode = RunMode.PHONE_WATCH)
+            val h = EngineHarness(start, backgroundScope)
+            h.engine.begin()
+            h.replay(track, toSecond = 120) { second -> h.engine.onWatch(WatchLiveSample(second * EngineHarness.SECOND, 176.0, 150)) }
+            val session = h.store.row!!
+            assertTrue(session.stepCounterBase != null)
+
+            val resumed = EngineHarness(start, backgroundScope, session = session, clock = h.clock, store = h.store)
+            resumed.engine.resumeAfterGap(5_000)
+            resumed.replay(track, fromSecond = 121, toSecond = 240) { second ->
+                resumed.engine.onWatch(WatchLiveSample(second * EngineHarness.SECOND, 176.0, 150))
+            }
+            resumed.engine.finish(FinishReason.USER)
+
+            // 240초 × 170spm. 기준점을 새로 잡았다면 120초 뒤 걸음만 남는다.
+            assertEquals(
+                680.0,
+                h.store.finished
+                    .single()
+                    .stepCount!!
+                    .toDouble(),
+                3.0,
+            )
+        }
+
+    @Test
+    fun `휴대폰+워치인데 휴대폰 걸음 센서·권한이 없으면 걸음 수를 비운다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val h =
+                EngineHarness(
+                    TrackingStarts.maintenance25Min(mode = RunMode.PHONE_WATCH),
+                    backgroundScope,
+                    phoneCadenceAvailable = false,
+                )
+            h.engine.begin()
+            h.replay(track, toSecond = 60) { second -> h.engine.onWatch(WatchLiveSample(second * EngineHarness.SECOND, 176.0, 150)) }
+            h.engine.finish(FinishReason.USER)
+
+            val tracking = h.store.finished.single()
+            assertTrue(tracking.cadenceSamples.all { it.source == CadenceSource.WATCH })
             assertNull(tracking.stepCount)
         }
 
