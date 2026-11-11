@@ -463,24 +463,70 @@ class StageSampleScenariosTest {
     }
 
     @Test
-    fun `도전 통과 샘플은 seed와 소유자가 달라도 통과하고 6단계로 승급한다`() {
+    fun `단계 샘플은 seed와 소유자가 달라도 시나리오의 통과 실패 판정 대기를 보존한다`() {
         // 페이스 난수로 30분 거리가 4,330m 대신 4,312.2m가 되어 실패했던 계정을 포함한다.
         val owners = listOf(Id(UUID.fromString("d2db29f3-4e3f-4c70-ac31-dd15b28f4343")), owner)
-        for (userId in owners) {
-            for (seed in listOf(42L, 0L, 43L)) {
-                val bundle = SampleRunGenerator.generate(SampleScenario.STAGE_SECOND_RUN_CHALLENGE_PASS, seed, clock, userId)
-                val context = "$seed/$userId"
-                val challenge = bundle.runs.single { it.kind == RunKind.CHALLENGE }
-                val goal = requireNotNull(challenge.goalSnapshot.goal)
-                val report = requireNotNull(challenge.report)
-                val measurement = requireNotNull(report.fixedTimeDistanceMeasurement)
-                assertTrue(bundle.validate() is DomainResult.Success, context)
-                assertTrue(measurement.distanceMeters >= requireNotNull(goal.distanceMeters), context)
-                assertTrue(report.passed == true, context)
-                assertEquals(JudgementStatus.PASSED, challenge.judgement.status, context)
-                assertTrue(challenge.judgement.promotionApplied, context)
-                assertEquals(6, bundle.stageState?.currentStageNumber, context)
-                assertEquals(2, bundle.weeklyRunGuides.single().completedRuns, context)
+        for (scenario in SampleScenario.entries.filter { it.name.startsWith("STAGE_") }) {
+            val expectedChallenge =
+                when (scenario) {
+                    SampleScenario.STAGE_SECOND_RUN_CHALLENGE_PASS,
+                    SampleScenario.STAGE_RESULT_LEVEL_HIGHER,
+                    SampleScenario.STAGE_JOURNEY_COMPLETE,
+                    SampleScenario.STAGE_NEXT_JOURNEY,
+                    SampleScenario.STAGE_NEXT_GOAL_LONG_BREAK,
+                    SampleScenario.STAGE_GOAL_CHANGE_IMMEDIATE,
+                    -> JudgementStatus.PASSED to true
+
+                    SampleScenario.STAGE_LATE_OLD_JOURNEY_PASS,
+                    SampleScenario.STAGE_STREAK_LADDER_REPLACED,
+                    -> JudgementStatus.PASSED to false
+
+                    SampleScenario.STAGE_EXTEND_COMPLETE_NOT_PASSED,
+                    SampleScenario.STAGE_STREAK_5TH_WEEK_DONE,
+                    -> JudgementStatus.FAILED to false
+
+                    SampleScenario.STAGE_REDUCE_PENDING -> JudgementStatus.PENDING to false
+
+                    else -> null
+                }
+            for (userId in owners) {
+                for (seed in listOf(42L, 0L, 43L)) {
+                    val bundle = SampleRunGenerator.generate(scenario, seed, clock, userId)
+                    val context = "$scenario/$seed/$userId"
+                    val runs = bundle.runs.filter { it.kind.isStageRun }
+                    assertTrue(bundle.validate() is DomainResult.Success, context)
+                    assertEquals(if (expectedChallenge == null) 0 else 1, runs.count { it.kind == RunKind.CHALLENGE }, context)
+                    for (run in runs) {
+                        val (status, promotion) =
+                            if (run.kind == RunKind.MAINTENANCE) {
+                                JudgementStatus.NOT_APPLICABLE to false
+                            } else {
+                                requireNotNull(expectedChallenge)
+                            }
+                        val completed = !(scenario == SampleScenario.STAGE_NEXT_GOAL_LONG_BREAK && run.kind == RunKind.MAINTENANCE)
+                        val passed =
+                            when {
+                                status == JudgementStatus.PENDING -> null
+                                status == JudgementStatus.FAILED || !completed -> false
+                                else -> true
+                            }
+                        assertEquals(completed, run.tracking.completed, context)
+                        assertEquals(status, run.judgement.status, context)
+                        assertEquals(promotion, run.judgement.promotionApplied, context)
+                        assertEquals(if (status == JudgementStatus.PENDING) null else completed, run.judgement.stageRunRecognized, context)
+                        assertEquals(passed, run.report?.passed, context)
+                        if (status == JudgementStatus.PENDING) assertNull(run.report, context)
+                        if (passed == true && run.start.journeyKind == JourneyKind.EXTEND) {
+                            val goal = requireNotNull(run.goalSnapshot.goal)
+                            val measurement = requireNotNull(run.report?.fixedTimeDistanceMeasurement)
+                            assertTrue(measurement.distanceMeters >= requireNotNull(goal.distanceMeters), context)
+                        }
+                    }
+                    if (scenario == SampleScenario.STAGE_SECOND_RUN_CHALLENGE_PASS) {
+                        assertEquals(6, bundle.stageState?.currentStageNumber, context)
+                        assertEquals(2, bundle.weeklyRunGuides.single().completedRuns, context)
+                    }
+                }
             }
         }
     }

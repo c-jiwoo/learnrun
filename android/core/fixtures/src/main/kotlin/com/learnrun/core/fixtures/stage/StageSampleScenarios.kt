@@ -670,7 +670,11 @@ internal object StageSampleScenarios {
         )
     }
 
-    /** 001의 표본 궤적을 재사용하고 시작 목표·페이스·연속 완료 근거를 저장된 사다리에 맞춘다. */
+    /**
+     * 001의 표본 궤적을 재사용하고 시작 목표·페이스·연속 완료 근거를 저장된 사다리에 맞춘다.
+     * 이 함수를 쓰는 모든 단계 샘플은 일정한 페이스로 달린다. 실패·미완료 시나리오는 입력이나 report로 조건을 명시하며,
+     * km별 페이스 난수로 통과·실패가 뒤집히지 않게 한다.
+     */
     private fun completedRun(
         f: SampleFactory,
         saved: SavedSetup,
