@@ -45,7 +45,7 @@ class StageSheetChallengeTest {
 
         composeRule.onNodeWithTag("stage_next_kind").assertTextContains("기록 도전", substring = true)
         composeRule.onNodeWithTag("stage_sheet_locked").assertIsDisplayed()
-        composeRule.onNodeWithTag("stage_next_goal").assertTextContains("27", substring = true)
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("27", substring = true)
         // 목표 아래 페이스와 아래 목표 줄(T174)의 목표 페이스에 같은 범위가 보인다.
         composeRule.onAllNodesWithText("7'10\"", substring = true).onFirst().assertIsDisplayed()
         composeRule.onNodeWithTag("stage_selection_pace").assertTextContains("7'10\"", substring = true)
@@ -63,7 +63,7 @@ class StageSheetChallengeTest {
         val starts = mutableListOf<Int>()
         show(stage = 6, onStartChallenge = { starts += it })
 
-        composeRule.onNodeWithTag("stage_next_goal").assertTextContains("22", substring = true)
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("22", substring = true)
         composeRule.onNodeWithTag("stage_sheet_locked").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_start_run").performClick()
 

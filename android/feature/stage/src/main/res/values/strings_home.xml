@@ -7,7 +7,6 @@
     <string name="stage_home_banner_pace">페이스</string>
     <string name="stage_home_banner_description">현재 스테이지 %1$d, 거리 약 %2$s, 시간 %3$s, 페이스 %4$s. 누르면 전체 여정을 봐요</string>
     <string name="stage_home_stage_number">스테이지 %1$d</string>
-    <string name="stage_home_pace_range">%1$s~%2$s</string>
     <string name="stage_home_xp_unit">XP</string>
     <string name="stage_home_xp_description">누적 XP %1$s</string>
     <string name="stage_home_streak_weeks">%1$d주</string>
@@ -67,9 +66,6 @@
     <string name="stage_home_sheet_lower_tag">지난 스테이지 · 기록 유지</string>
     <string name="stage_home_sheet_label_current">스테이지 %1$d · 현재 스테이지</string>
     <string name="stage_home_sheet_label">스테이지 %1$d</string>
-    <string name="stage_home_sheet_suffix">이어 달리기</string>
-    <string name="stage_home_sheet_suffix_record">안에 달리기</string>
-    <string name="stage_home_sheet_pace">페이스</string>
     <string name="stage_home_sheet_current_desc">지금 스테이지를 한 번 더 다져요. 끝까지 달리면 이번 주 횟수에 들어가요.</string>
     <string name="stage_home_sheet_lower_desc">오늘은 가볍게 달려요. 낮은 스테이지로 달려도 현재 스테이지는 %1$d 그대로예요.</string>
     <string name="stage_home_sheet_recommend_prefix">이번 주 %1$d번째는 </string>

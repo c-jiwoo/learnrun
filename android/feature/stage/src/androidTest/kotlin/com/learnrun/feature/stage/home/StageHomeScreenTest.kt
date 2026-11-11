@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -87,7 +88,7 @@ class StageHomeScreenTest {
         composeRule.onNodeWithTag("stage_current_stage").assertTextContains("5", substring = true)
         openSheet("stage_node_current")
         composeRule.onNodeWithTag("stage_next_kind").assertTextContains("기록 유지", substring = true)
-        composeRule.onNodeWithTag("stage_next_goal").assertTextContains("20", substring = true)
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("20", substring = true)
         composeRule.runOnIdle { assertEquals(listOf(displayed), shown) }
     }
 
@@ -108,28 +109,27 @@ class StageHomeScreenTest {
         }
         composeRule.onNodeWithTag("stage_sheet_extra").assertDoesNotExist()
         openSheet("stage_node_current")
-        val goal = composeRule.onNodeWithTag("stage_next_goal").getUnclippedBoundsInRoot().top
+        val goal = composeRule.onNodeWithTag("stage_selection_goal").getUnclippedBoundsInRoot().top
         val extra = composeRule.onNodeWithTag("stage_sheet_extra").getUnclippedBoundsInRoot().top
         val button = composeRule.onNodeWithTag("stage_start_run").getUnclippedBoundsInRoot().top
-        assertTrue("목표 $goal < slot $extra", goal < extra)
+        assertTrue("목표 줄 $goal < slot $extra", goal < extra)
         assertTrue("slot $extra < 버튼 $button", extra < button)
         composeRule.runOnIdle { assertTrue(opened.isNotEmpty() && opened.all { it == 5 }) }
     }
 
-    // 004 T174·T175: 단계 시트에도 시작 화면과 같은 목표 줄이 설명 아래, 출발 버튼 위에 있고, "이어 달리기"는 한 줄이다.
+    // 004 T174·T176: 단계 시트에는 시작 화면과 같은 목표 줄이 알약 줄 아래, 출발 버튼 위에 있고 큰 목표 숫자는 없다.
     @Test
-    fun stageSheetShowsGoalRowsAboveStartButtonAndSuffixInOneLine() {
+    fun stageSheetShowsGoalRowsAboveStartButtonWithoutBigGoal() {
         composeRule.setContent { StageHomeScreen(readyPlan(completedRuns = 0), lockedContent = {}, onStartRun = {}) }
         openSheet("stage_node_current")
-        val goal = composeRule.onNodeWithTag("stage_next_goal").getUnclippedBoundsInRoot().top
+        val kind = composeRule.onNodeWithTag("stage_next_kind").getUnclippedBoundsInRoot().top
         val rows = composeRule.onNodeWithTag("stage_sheet_goal_rows").getUnclippedBoundsInRoot().top
         val button = composeRule.onNodeWithTag("stage_start_run").getUnclippedBoundsInRoot().top
-        assertTrue("목표 $goal < 목표 줄 $rows", goal < rows)
+        assertTrue("알약 줄 $kind < 목표 줄 $rows", kind < rows)
         assertTrue("목표 줄 $rows < 버튼 $button", rows < button)
-        val suffix = composeRule.onNodeWithTag("stage_next_goal_suffix").getUnclippedBoundsInRoot()
-        val width = suffix.right - suffix.left
-        val height = suffix.bottom - suffix.top
-        assertTrue("이어 달리기 폭 $width 가 높이 $height 보다 넓다", width > height)
+        // T176: 큰 목표 숫자·"이어 달리기"·페이스 줄은 없다. 목표 값은 아래 목표 줄에만 있다.
+        composeRule.onNodeWithTag("stage_next_goal").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_next_goal_suffix").assertDoesNotExist()
     }
 
     // 012 T028·T045: 상단 보상·하단 카드 slot은 READY 홈에만 그리고 잠금 화면에는 그리지 않는다.
@@ -260,7 +260,7 @@ class StageHomeScreenTest {
         openSheet("stage_node_current")
         composeRule.onNodeWithTag("stage_next_kind").assertIsDisplayed().assertTextContains("기록 유지", substring = true)
         composeRule
-            .onNodeWithTag("stage_next_goal")
+            .onNodeWithTag("stage_selection_goal")
             .assertIsDisplayed()
             .assertTextContains("20", substring = true)
             .assertTextContains("분", substring = true)
@@ -284,7 +284,7 @@ class StageHomeScreenTest {
         composeRule.onNodeWithTag("stage_current_goal", useUnmergedTree = true).assertTextContains("20", substring = true)
         openSheet("stage_node_current")
         composeRule.onNodeWithTag("stage_next_kind").assertTextContains("기록 유지", substring = true)
-        composeRule.onNodeWithTag("stage_next_goal").assertTextContains("20", substring = true)
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("20", substring = true)
         // 시트에는 닫기 링크가 없어 시트의 닫기 동작(바깥 누르기·뒤로 키와 같다)으로 닫는다.
         composeRule.onNodeWithTag("stage_sheet").performSemanticsAction(SemanticsActions.Dismiss)
 
@@ -296,7 +296,7 @@ class StageHomeScreenTest {
         openSheet("stage_node_next")
         composeRule.onNodeWithTag("stage_next_kind").assertIsDisplayed().assertTextContains("기록 도전", substring = true)
         composeRule
-            .onNodeWithTag("stage_next_goal")
+            .onNodeWithTag("stage_selection_goal")
             .assertIsDisplayed()
             .assertTextContains("22", substring = true)
             .assertTextContains("분", substring = true)
@@ -320,7 +320,7 @@ class StageHomeScreenTest {
         composeRule.onNodeWithTag("stage_current_stage").assertTextContains("30", substring = true)
         openSheet("stage_node_current")
         composeRule.onNodeWithTag("stage_next_kind").assertTextContains("기록 유지", substring = true)
-        composeRule.onNodeWithTag("stage_next_goal").assertTextContains("120", substring = true)
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("120", substring = true)
         composeRule.onNodeWithTag("stage_sheet_next_goal").assertIsDisplayed()
         composeRule.onAllNodesWithText("31", substring = true).assertCountEquals(0)
     }
@@ -385,7 +385,7 @@ class StageHomeScreenTest {
 
         composeRule.onNodeWithTag("stage_axis", useUnmergedTree = true).assertTextContains("거리", substring = true)
         openSheet("stage_node_next")
-        composeRule.onNodeWithTag("stage_next_goal").assertTextContains("3.3km", substring = true)
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("3.3km", substring = true)
     }
 
     @Test
@@ -408,7 +408,7 @@ class StageHomeScreenTest {
         // 요약 줄은 거리와 시간을 나눠 보여 주고, 시트는 두 값을 함께 쓴다.
         composeRule.onNodeWithTag("stage_current_goal", useUnmergedTree = true).assertTextContains("32분", substring = true)
         openSheet("stage_node_next")
-        composeRule.onNodeWithTag("stage_next_goal").assertTextContains("5km · 31분 20초", substring = true)
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("5km · 31분 20초", substring = true)
     }
 
     // T172(T114 변경): FR-004. 홈 요약 카드에는 여정 번호·종류·여정 목표 줄을 두지 않고, 단계 목표는 여정 종류에 맞춘 문구로 보인다.
@@ -427,7 +427,8 @@ class StageHomeScreenTest {
         composeRule.onNodeWithTag("stage_home_journey_goal", useUnmergedTree = true).assertDoesNotExist()
         composeRule.onAllNodesWithText("2번째 여정", substring = true, useUnmergedTree = true).assertCountEquals(0)
         openSheet("stage_node_current")
-        composeRule.onNodeWithTag("stage_next_goal").assertTextContains("30분 동안 3.97km", substring = true)
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextEquals("30분")
+        composeRule.onNodeWithTag("stage_selection_target").assertTextEquals("3.97km")
     }
 
     @Test
@@ -443,7 +444,8 @@ class StageHomeScreenTest {
         )
 
         openSheet("stage_node_current")
-        composeRule.onNodeWithTag("stage_next_goal").assertTextContains("10km 75분 59초", substring = true)
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextEquals("10km")
+        composeRule.onNodeWithTag("stage_selection_target").assertTextEquals("75분 59초")
     }
 
     @Test
@@ -459,7 +461,7 @@ class StageHomeScreenTest {
         )
 
         openSheet("stage_node_current")
-        composeRule.onNodeWithTag("stage_next_goal").assertTextContains("쉬지 않고 9분", substring = true)
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("쉬지 않고 9분", substring = true)
     }
 
     // T112: 전체 여정 지도의 섬은 30개가 아니라 이번 여정 단계 수만큼이다.
@@ -552,7 +554,7 @@ class StageHomeScreenTest {
 
         composeRule.onNodeWithTag("stage_judgement_pending").assertIsDisplayed().assertTextContains("판정 중")
         composeRule.onAllNodesWithText("판정 중").assertCountEquals(1)
-        composeRule.onNodeWithTag("stage_next_goal").assertTextContains("20분")
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("20분")
         composeRule
             .onNodeWithTag("stage_start_run")
             .assertIsEnabled()
@@ -606,7 +608,7 @@ class StageHomeScreenTest {
             "stage_axis",
             "stage_weekly_progress",
             "stage_next_kind",
-            "stage_next_goal",
+            "stage_selection_goal",
             "stage_start_run",
             "stage_judgement_pending",
         ).forEach { composeRule.onNodeWithTag(it, useUnmergedTree = true).assertDoesNotExist() }
