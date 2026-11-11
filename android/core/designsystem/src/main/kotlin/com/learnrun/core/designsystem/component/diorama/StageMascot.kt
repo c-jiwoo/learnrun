@@ -10,7 +10,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
@@ -21,6 +22,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.learnrun.core.designsystem.R
 import com.learnrun.core.designsystem.component.PreviewScreen
+import com.learnrun.core.designsystem.component.animatorDurationScale
+import com.learnrun.core.designsystem.component.contentLoopMillis
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 
 /**
@@ -73,17 +76,22 @@ fun StageMascot(
     val sheet = ImageBitmap.imageResource(motion.sheet)
     val fps = LearnRunTheme.motion.mascotFps
     // 무한 전환으로 돌려야 테스트가 이 애니메이션을 기다리지 않는다. 값은 그리기 단계에서만 읽는다.
-    val loop = rememberInfiniteTransition(label = "mascot")
-    val position by loop.animateFloat(
-        initialValue = 0f,
-        targetValue = motion.frames.toFloat(),
-        animationSpec =
-            infiniteRepeatable(tween(durationMillis = motion.frames * MILLIS_PER_SECOND / fps, easing = LinearEasing)),
-        label = "mascotFrame",
-    )
+    // 내용 루프라 시스템 애니메이션 배율을 상쇄해 폰 설정과 상관없이 같은 속도로 뛴다. 애니메이션 끄기면 첫 프레임에 멈춘다.
+    val cycle = contentLoopMillis(motion.frames * MILLIS_PER_SECOND / fps, animatorDurationScale())
+    val position =
+        if (cycle == null) {
+            remember { mutableFloatStateOf(0f) }
+        } else {
+            rememberInfiniteTransition(label = "mascot").animateFloat(
+                initialValue = 0f,
+                targetValue = motion.frames.toFloat(),
+                animationSpec = infiniteRepeatable(tween(durationMillis = cycle, easing = LinearEasing)),
+                label = "mascotFrame",
+            )
+        }
     Canvas(modifier) {
         val side = sheet.width / motion.columns
-        val f = position.toInt().coerceIn(0, motion.frames - 1)
+        val f = position.value.toInt().coerceIn(0, motion.frames - 1)
         drawImage(
             image = sheet,
             srcOffset = IntOffset((f % motion.columns) * side, (f / motion.columns) * side),
