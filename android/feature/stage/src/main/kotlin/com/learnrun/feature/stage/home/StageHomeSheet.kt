@@ -50,7 +50,6 @@ import com.learnrun.core.designsystem.component.diorama.StageNodeState
 import com.learnrun.core.designsystem.component.diorama.ZoneEmblem
 import com.learnrun.core.designsystem.theme.IconTileColors
 import com.learnrun.core.designsystem.theme.LearnRunTheme
-import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.stage.model.ChallengeAvailability
 import com.learnrun.core.domain.stage.model.RunSlotKind
 import com.learnrun.core.domain.stage.model.TodayRunPlan

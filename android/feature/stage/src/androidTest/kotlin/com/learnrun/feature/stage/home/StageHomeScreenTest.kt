@@ -109,10 +109,10 @@ class StageHomeScreenTest {
         }
         composeRule.onNodeWithTag("stage_sheet_extra").assertDoesNotExist()
         openSheet("stage_node_current")
-        val goal = composeRule.onNodeWithTag("stage_next_kind").getUnclippedBoundsInRoot().top
+        val goal = composeRule.onNodeWithTag("stage_selection_goal").getUnclippedBoundsInRoot().top
         val extra = composeRule.onNodeWithTag("stage_sheet_extra").getUnclippedBoundsInRoot().top
         val button = composeRule.onNodeWithTag("stage_start_run").getUnclippedBoundsInRoot().top
-        assertTrue("목표 $goal < slot $extra", goal < extra)
+        assertTrue("목표 줄 $goal < slot $extra", goal < extra)
         assertTrue("slot $extra < 버튼 $button", extra < button)
         composeRule.runOnIdle { assertTrue(opened.isNotEmpty() && opened.all { it == 5 }) }
     }
@@ -122,10 +122,10 @@ class StageHomeScreenTest {
     fun stageSheetShowsGoalRowsAboveStartButtonWithoutBigGoal() {
         composeRule.setContent { StageHomeScreen(readyPlan(completedRuns = 0), lockedContent = {}, onStartRun = {}) }
         openSheet("stage_node_current")
-        val goal = composeRule.onNodeWithTag("stage_next_kind").getUnclippedBoundsInRoot().top
+        val kind = composeRule.onNodeWithTag("stage_next_kind").getUnclippedBoundsInRoot().top
         val rows = composeRule.onNodeWithTag("stage_sheet_goal_rows").getUnclippedBoundsInRoot().top
         val button = composeRule.onNodeWithTag("stage_start_run").getUnclippedBoundsInRoot().top
-        assertTrue("목표 $goal < 목표 줄 $rows", goal < rows)
+        assertTrue("알약 줄 $kind < 목표 줄 $rows", kind < rows)
         assertTrue("목표 줄 $rows < 버튼 $button", rows < button)
         // T176: 큰 목표 숫자·"이어 달리기"·페이스 줄은 없다. 목표 값은 아래 목표 줄에만 있다.
         composeRule.onNodeWithTag("stage_next_goal").assertDoesNotExist()
