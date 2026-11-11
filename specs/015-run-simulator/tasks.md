@@ -262,6 +262,10 @@ Phase 7~9는 2026-10-29 spec 갱신(US4·US5, FR-024 수정·FR-025~035, SC-010~
 - [x] T129 [US5] 시나리오 리소스 10종(10분 목표, 통과 계열 12분)과 시나리오 `outcome` 비율 필드(목표 대비 길이, 목표 페이스 범위 대비 페이스·흔들림), 파서·내보내기 반영. T128 통과 (android/core/simulator/src/main/) (S15P31E104-500)
 - [x] T130 [US5] 지금 계정 상태 시작에서 비율을 이번 러닝 목표·목표 페이스 범위에 적용해 종료 시각·FINISH 이벤트·러너 페이스를 다시 정하고 화면·실행 로그에 남긴다. 시뮬레이터 목록에 10종을 보인다 (android/app/src/debug/kotlin/com/learnrun/app/simulator/) (S15P31E104-500)
 
+2026-11-11 동의 직후 반영 실행의 AI 리포트(C3):
+
+- [x] T131 [US5] 반영 모드 가상 시작 시각을 계정의 가장 늦은 유효 동의 + 1초보다 앞에 두지 않아, 동의 직후 실행해도 AI 리포트가 `CONSENT_AGREED_AFTER_START`로 빠지지 않게 한다 (T102 변경) (android/core/simulator/, android/app/src/debug/.../simulator/) (S15P31E104-530)
+
 **Checkpoint**: 테스트 저장 공간 기본값은 그대로이고, 반영 모드는 백업·되돌리기와 함께 본 앱 화면에서 확인된다.
 
 ---

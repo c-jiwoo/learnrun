@@ -171,6 +171,7 @@ class ReflectModeSessionTest {
         // 판정·결과 확정 대기용 종료 기록 저장소. 없으면 기다리지 않는다.
         runs: RunRepository? = null,
         finalizer: PendingReportFinalizer? = null,
+        latestConsentAt: Instant? = null,
         checkpointAt: () -> Instant? = { null },
     ): SimulatorSession {
         val clock = FixedClock(now, java.time.ZoneId.of("Asia/Seoul"))
@@ -220,6 +221,7 @@ class ReflectModeSessionTest {
                     now = { now },
                     elapsedRealtimeNanos = { elapsedNanos },
                     bootCount = { 9 },
+                    latestConsentAt = { latestConsentAt },
                     profiles = profiles,
                     plans =
                         if (realPlans) {
@@ -290,6 +292,21 @@ class ReflectModeSessionTest {
             .openHelper.readableDatabase
             .query("SELECT $column FROM $table")
             .use { cursor -> buildSet { while (cursor.moveToNext()) add(cursor.getString(0)) } }
+
+    // T131: 동의 직후 실행하면 가상 시작은 동의 1초 뒤다. 서버가 동의보다 먼저 시작한 run의 AI 리포트를 거절하지 않게 한다.
+    @Test
+    fun `동의가 T 빼기 시나리오 길이보다 늦으면 가상 시작은 동의 1초 뒤다`() {
+        val scenario = load("normal-run")
+        val consent = now.minusSeconds(30)
+        val session = session(SimulatorRecovery(File(root, "recovery")), latestConsentAt = consent)
+
+        runBlocking { session.start(scenario, speed = 60, options = reflect()) }
+
+        assertEquals(session.status.value.message, State.PLAYING, session.status.value.state)
+        assertEquals(consent.plusSeconds(1), controller.clockAtStart)
+        runBlocking { session.stop() }
+        awaitState(session, State.STOPPED)
+    }
 
     @Test
     fun `반영 시작`() {

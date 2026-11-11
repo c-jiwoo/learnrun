@@ -21,6 +21,10 @@ import java.time.temporal.TemporalAdjusters
  * monotonic 원점은 `elapsedRealtime(T) − endAtMs`, bootCount는 기기 값이다. [shiftInitialData]면 initialData의 시각을
  * 같은 Δ만큼 옮기고 날짜 값(localDate·belongingWeek 등)은 옮긴 시각과 시나리오 zoneId로 다시 계산한다.
  * events·expected의 atMs는 실행 기준 상대 시각이라 그대로이고, 원본 시나리오는 바꾸지 않는다.
+ *
+ * [notBefore]가 있으면 시작 시각을 그보다 앞으로 두지 않는다(T131). 서버는 동의보다 먼저 시작한 러닝에 AI 리포트를 만들지 않아
+ * (`CONSENT_AGREED_AFTER_START`), 동의 직후 실행하면 `T − endAtMs`가 동의 앞이 되어 리포트를 확인할 수 없었다.
+ * 이때 기록은 실제 시각보다 늦게 끝난다. monotonic 원점도 같은 만큼 옮긴다.
  */
 object ScenarioClockShift {
     sealed interface Result {
@@ -40,11 +44,14 @@ object ScenarioClockShift {
         elapsedRealtimeNanos: Long,
         bootCount: Int,
         shiftInitialData: Boolean,
+        notBefore: Instant? = null,
     ): Result {
-        val origin = elapsedRealtimeNanos - scenario.endAtMs * NANOS_PER_MS
+        val earliest = now.minusMillis(scenario.endAtMs)
+        val start = if (notBefore != null && notBefore.isAfter(earliest)) notBefore else earliest
+        val origin = elapsedRealtimeNanos - Duration.between(start, now).toNanos()
         if (origin < 0) return Result.Rejected("기기를 켠 지 시나리오 길이보다 짧아 가상 시계를 옮길 수 없다. 잠시 뒤 다시 시작한다")
         val zone = scenario.clock.zoneId
-        val startedAt = OffsetDateTime.ofInstant(now.minusMillis(scenario.endAtMs), zone)
+        val startedAt = OffsetDateTime.ofInstant(start, zone)
         val delta = Duration.between(scenario.clock.startedAt.toInstant(), startedAt.toInstant())
         val initialData = if (shiftInitialData) shiftInitialData(scenario.initialData, delta, zone) else scenario.initialData
         val shifted =
