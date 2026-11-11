@@ -3,8 +3,10 @@ package com.learnrun.feature.tracking.engine
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.LocationPermission
+import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.port.StartRequest
+import com.learnrun.core.domain.report.DiscardOutcome
 import com.learnrun.core.domain.tracking.FinishReason
 import com.learnrun.core.domain.tracking.PolicyResult
 import com.learnrun.core.domain.tracking.PolicyState
@@ -41,12 +43,13 @@ class ShortRunHoldTest {
         request: StartRequest,
         scope: CoroutineScope,
         policy: RunPolicy = StageRunPolicy,
+        discard: (suspend (RunId) -> DomainResult<DiscardOutcome>)? = null,
     ) {
         val clock = ReplayClock()
         val runs = InMemoryRunRepository(Id(UUID.fromString("11111111-1111-4111-8111-000000000086")), clock, SeededIdGenerator(86))
         val store = FakeRunSessionStore(runs)
         val policies: Map<String, RunPolicy> = mapOf("STAGE" to policy, "ASSESSMENT" to RecordingPolicy())
-        val harness = EngineHarness(request, scope, policy = policy, clock = clock, store = store)
+        val harness = EngineHarness(request, scope, policy = policy, clock = clock, store = store, discardShortRun = discard)
 
         suspend fun start(request: StartRequest) {
             runs.start(request)
@@ -76,7 +79,40 @@ class ShortRunHoldTest {
         scope: CoroutineScope,
         request: StartRequest = TrackingStarts.maintenance25Min(),
         policy: RunPolicy = StageRunPolicy,
-    ): Wired = Wired(request, scope, policy).also { it.start(request) }
+        discard: (suspend (RunId) -> DomainResult<DiscardOutcome>)? = null,
+    ): Wired = Wired(request, scope, policy, discard).also { it.start(request) }
+
+    // 2026-11-06: 워밍업 3분을 못 채운 기록은 hold와 함께 쓴 직후 지우고 결과 화면 대신 홈으로 보낸다(009 FR-006).
+    @Test
+    fun `워밍업 3분을 못 채운 기록은 지우고 결과 화면으로 보내지 않는다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val discarded = mutableListOf<RunId>()
+            val w =
+                wired(backgroundScope) {
+                    discarded += it
+                    DomainResult.Success(DiscardOutcome.DISCARDED)
+                }
+            w.harness.replay(track, toSecond = 30)
+
+            assertEquals(DomainResult.Success(Unit), w.harness.engine.finish(FinishReason.USER))
+
+            assertEquals(listOf(true), w.store.holdUploads)
+            assertEquals(listOf(TrackingStarts.RUN_ID), discarded)
+            assertEquals(TrackingStarts.RUN_ID, w.harness.holder.discardedRun.value)
+            assertEquals(null, w.harness.holder.finishedRun.value)
+        }
+
+    @Test
+    fun `지우지 못한 짧은 기록은 평소처럼 결과 화면으로 보낸다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val w = wired(backgroundScope) { DomainResult.Success(DiscardOutcome.KEPT) }
+            w.harness.replay(track, toSecond = 30)
+
+            assertEquals(DomainResult.Success(Unit), w.harness.engine.finish(FinishReason.USER))
+
+            assertEquals(null, w.harness.holder.discardedRun.value)
+            assertEquals(TrackingStarts.RUN_ID, w.harness.holder.finishedRun.value)
+        }
 
     @Test
     fun `짧은 기록을 끝내면 종료 tracking과 hold를 한 번의 finish로 쓴다`() =

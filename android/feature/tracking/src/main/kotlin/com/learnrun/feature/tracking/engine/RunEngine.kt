@@ -6,6 +6,7 @@ import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.PaceRange
+import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.model.run.Pause
 import com.learnrun.core.domain.model.run.PauseKind
@@ -19,6 +20,7 @@ import com.learnrun.core.domain.model.run.VoiceLog
 import com.learnrun.core.domain.model.run.WeatherHour
 import com.learnrun.core.domain.port.TrackingPatch
 import com.learnrun.core.domain.port.TrackingResult
+import com.learnrun.core.domain.report.DiscardOutcome
 import com.learnrun.core.domain.report.ShortRunPolicy
 import com.learnrun.core.domain.tracking.AltitudeSource
 import com.learnrun.core.domain.tracking.CadenceDiagnostics
@@ -105,6 +107,8 @@ class RunEngine(
     // 재개·종료 때 30분 알림을 지운다.
     private val onPauseLongDismiss: () -> Unit = {},
     private val cadenceDiagnostics: CadenceDiagnostics = CadenceDiagnostics(),
+    // 워밍업 3분을 못 채운 기록을 종료 저장 직후 지운다(009 FR-006, 2026-11-06). null이면 지우지 않고 결과 화면으로 보낸다.
+    private val discardShortRun: (suspend (RunId) -> DomainResult<DiscardOutcome>)? = null,
 ) {
     private var session = session
     private var state = session.state
@@ -653,13 +657,33 @@ class RunEngine(
             finished = true
             emit(RunEvent.Finished(context.runId))
             // 시작 실패는 시작한 쪽이 실패로 받는다. 결과 화면으로 보내지 않는다.
-            if (reason != FinishReason.START_FAILED) holder.markFinished(context.runId)
+            if (reason != FinishReason.START_FAILED) {
+                if (discardIfTooShort(tracking)) holder.markDiscarded(context.runId) else holder.markFinished(context.runId)
+            }
             holder.clear()
         } else if (result is DomainResult.Failure) {
             finishSaveError = result.error
             publish(sampleAt(now()))
         }
         return result
+    }
+
+    /**
+     * 워밍업(3분)을 못 채운 기록은 저장하지 않는다(009 FR-006, 2026-11-06). hold 행과 함께 쓴 직후 로컬에서 지운다.
+     * 지우지 못했으면(이미 서버 반영·hold 없음) 평소처럼 결과 화면으로 보내 저장 여부를 묻는다.
+     */
+    private suspend fun discardIfTooShort(tracking: Tracking): Boolean {
+        val discard = discardShortRun ?: return false
+        if (!ShortRunPolicy.shouldDiscard(context.kind, tracking)) return false
+        val outcome =
+            try {
+                discard(context.runId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+        return outcome is DomainResult.Success && outcome.value == DiscardOutcome.DISCARDED
     }
 
     private suspend fun guarded(block: suspend () -> DomainResult<Unit>): DomainResult<Unit> =
