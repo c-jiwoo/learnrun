@@ -56,7 +56,11 @@ internal data class TrackSpec(
     val completed: Boolean? = true,
     val goalDistanceMeters: Double? = null,
     val inProgress: Boolean = false,
+    // km마다 페이스를 이 비율 안에서 흔든다. 여정 판정 표본은 결과가 owner 난수에 따라 바뀌지 않게 좁힌다.
+    val paceNoiseRatio: Double = DEFAULT_PACE_NOISE_RATIO,
 )
+
+internal const val DEFAULT_PACE_NOISE_RATIO = 0.04
 
 /** [TrackSpec]으로 만든 tracking과 이동 시간 ↔ 시각·거리 변환. */
 internal class SampleTrack private constructor(
@@ -231,7 +235,7 @@ internal class SampleTrack private constructor(
             random: Random,
         ): SampleTrack {
             val kmCount = floor(spec.distanceMeters / 1_000).toInt()
-            val paces = List(kmCount) { round1(spec.paceSecPerKm * (1 + (random.nextDouble() * 2 - 1) * 0.04)) }
+            val paces = List(kmCount) { round1(spec.paceSecPerKm * (1 + (random.nextDouble() * 2 - 1) * spec.paceNoiseRatio)) }
             return SampleTrack(spec, paces).also { it.tracking = it.build(random) }
         }
     }
