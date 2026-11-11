@@ -44,6 +44,8 @@
     <string name="stage_selection_pace_label">목표 페이스</string>
     <string name="stage_selection_expected_distance_label">예상 거리</string>
     <string name="stage_selection_expected_time_label">예상 시간</string>
+    <string name="stage_selection_target_distance_label">목표 거리</string>
+    <string name="stage_selection_target_record_label">목표 기록</string>
     <string name="stage_selection_expected_km">약 %1$skm</string>
     <string name="stage_selection_expected_km_range">약 %1$s~%2$skm</string>
     <string name="stage_selection_expected_minutes">약 %1$d분</string>

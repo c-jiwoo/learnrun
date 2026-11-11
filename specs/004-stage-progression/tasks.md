@@ -118,6 +118,12 @@ Epic: S15P31E104-122
 
 - [x] T172 [US1] 홈 요약 카드의 여정 줄·여정 목표 줄과 전체 여정 지도 부제를 지우고, 홈 마지막 단계 섬 라벨을 "마지막 단계 · 기록 유지"에서 "최고 스테이지 · 기록 유지"로 되돌린다. 여정 단계 수만큼 섬을 그리는 것, 여정 종류별 목표 문구, 요약 카드 거리·시간의 실제 목표값과 `TodayRunPlan.journey` 데이터는 유지하고 UI 테스트를 맞춘다(FR-004) (T114 변경) (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageHomeScreen.kt, android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageJourneyScreen.kt, android/feature/stage/src/main/res/values/strings_home.xml, android/feature/stage/src/androidTest/kotlin/com/learnrun/feature/stage/home/StageHomeScreenTest.kt) (S15P31E104-505)
 
+2026-11-11 단계 시트 러닝 목표(C3):
+
+- [x] T173 [US1] `RunSelectionPanel` 목표 줄을 나눈다: 러닝 시간은 시간만("30분"), "예상 거리"는 "목표 거리"로 바꿔 단계 목표 거리를 넣는다. 거리 고정은 러닝 거리·목표 기록으로 같게 나눈다 (T034 변경) (android/feature/stage/.../selection/RunSelectionPanel.kt) (S15P31E104-529)
+- [ ] T174 [US1] 홈 단계 시트 아래 빈 칸에 시작 화면과 같은 러닝 목표 줄(러닝 시간·목표 페이스·목표 거리)을 보인다. 두 화면이 같은 컴포저블을 쓴다 (T033 변경) (android/feature/stage/.../home/StageHomeSheet.kt) (S15P31E104-529)
+- [ ] T175 [US1] 단계 시트 목표 숫자 옆 "이어 달리기"가 좁은 폭에서 세로로 깨지지 않게 자리가 모자라면 다음 줄로 내린다 (T033 변경) (android/feature/stage/.../home/StageHomeSheet.kt) (S15P31E104-529)
+
 **Checkpoint**: 스테이지 홈과 선택 패널로 오늘의 러닝을 확인하고 기록 도전을 고를 수 있다. MVP 시연 가능
 
 ---
