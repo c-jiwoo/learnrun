@@ -16,7 +16,6 @@ import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -50,14 +49,17 @@ class PrefsLastShownDistanceStore
             withContext(Dispatchers.IO) { prefs.edit().putLong(key, meters.toRawBits()).apply() }
         }
 
-        // 세션 대기는 짧게 제한한다. 이번 진입은 달려오기 없이 보여 준다.
+        // 세션 초기화가 끝나기 전에 저장값이 없다고 판단하지 않는다.
         private suspend fun key(): String? =
-            withTimeoutOrNull(SESSION_WAIT_MILLIS) { auth.observeSession().first() }?.userId?.let { "$KEY_PREFIX$it" }
+            auth
+                .observeSession()
+                .first()
+                ?.userId
+                ?.let { "$KEY_PREFIX$it" }
 
         private companion object {
             const val PREFS_NAME = "records_distance_last_shown"
             const val KEY_PREFIX = "meters_"
-            const val SESSION_WAIT_MILLIS = 100L
         }
     }
 

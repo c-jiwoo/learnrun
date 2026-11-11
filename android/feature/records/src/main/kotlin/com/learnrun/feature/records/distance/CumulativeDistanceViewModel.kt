@@ -4,12 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.learnrun.core.domain.records.CumulativeDistanceCard
 import com.learnrun.core.domain.records.DistanceMilestoneRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * [runFromMeters]는 장면을 지난번에 보여 줬을 때의 누적 거리다. 지금 거리보다 작을 때만 채우고, 카드가 그 위치에서
@@ -46,7 +46,16 @@ class CumulativeDistanceViewModel(
         observation =
             viewModelScope.launch {
                 // 화면을 보는 동안 거리가 늘면(동기화 완료 등) 직전 값에서 달려온다.
-                val saved = withTimeoutOrNull(100L) { lastShown?.read() }
+                // 늦은 조회를 '저장값 없음'으로 취급하면 아직 못 본 구간을 덮어쓰게 된다.
+                val saved =
+                    try {
+                        lastShown?.read()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        mutableState.value = CumulativeDistanceState(failed = true)
+                        return@launch
+                    }
                 repository
                     .observeCumulative()
                     .catch {
