@@ -116,6 +116,22 @@ class StageHomeScreenTest {
         composeRule.runOnIdle { assertTrue(opened.isNotEmpty() && opened.all { it == 5 }) }
     }
 
+    // 004 T174·T175: 단계 시트에도 시작 화면과 같은 목표 줄이 설명 아래, 출발 버튼 위에 있고, "이어 달리기"는 한 줄이다.
+    @Test
+    fun stageSheetShowsGoalRowsAboveStartButtonAndSuffixInOneLine() {
+        composeRule.setContent { StageHomeScreen(readyPlan(completedRuns = 0), lockedContent = {}, onStartRun = {}) }
+        openSheet("stage_node_current")
+        val goal = composeRule.onNodeWithTag("stage_next_goal").getUnclippedBoundsInRoot().top
+        val rows = composeRule.onNodeWithTag("stage_sheet_goal_rows").getUnclippedBoundsInRoot().top
+        val button = composeRule.onNodeWithTag("stage_start_run").getUnclippedBoundsInRoot().top
+        assertTrue("목표 $goal < 목표 줄 $rows", goal < rows)
+        assertTrue("목표 줄 $rows < 버튼 $button", rows < button)
+        val suffix = composeRule.onNodeWithTag("stage_next_goal_suffix").getUnclippedBoundsInRoot()
+        val width = suffix.right - suffix.left
+        val height = suffix.bottom - suffix.top
+        assertTrue("이어 달리기 폭 $width 가 높이 $height 보다 넓다", width > height)
+    }
+
     // 012 T028·T045: 상단 보상·하단 카드 slot은 READY 홈에만 그리고 잠금 화면에는 그리지 않는다.
     @Test
     fun topBarSlotShowsOnReadyHomeOnly() {

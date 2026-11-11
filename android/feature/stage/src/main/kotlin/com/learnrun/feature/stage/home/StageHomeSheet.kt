@@ -247,7 +247,13 @@ private fun ColumnScope.SheetContent(
         verticalAlignment = Alignment.Bottom,
     ) {
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+            // 목표 숫자가 길어 옆에 자리가 모자라면 "이어 달리기"를 다음 줄로 내린다. 한 줄 폭에 끼워 세로로 깨지지 않게 한다.
+            // 목표 숫자 상자는 줄 높이만큼 줄여 글자가 아래로 넘치므로, 다음 줄로 내려갈 때는 간격을 둔다.
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(spacing.md),
+                itemVerticalAlignment = Alignment.Bottom,
+            ) {
                 Text(
                     numberText(plan.goalText(goal)),
                     color = goalColor,
@@ -267,6 +273,8 @@ private fun ColumnScope.SheetContent(
                     ),
                     color = colors.textPrimary,
                     style = LearnRunTheme.typography.headlineSmall,
+                    maxLines = 1,
+                    modifier = Modifier.testTag("stage_next_goal_suffix"),
                 )
             }
             Row(
