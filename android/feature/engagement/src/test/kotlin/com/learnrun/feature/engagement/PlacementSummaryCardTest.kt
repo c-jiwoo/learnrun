@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -31,7 +32,7 @@ import java.time.Instant
 import java.util.UUID
 
 // 018 T127·T137: 1단계 시트 배치 요약은 첫 측정 피드백이 배치 요약·생성됨이고 기록 유지·기록 도전 run이 없을 때만 보인다(FR-047).
-// 생성 요청은 보내지 않는다.
+// 결과가 기다리는 중이면 그 run 결과만 다시 받고(refreshPending), 생성 요청은 보내지 않는다.
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlacementSummaryCardTest {
     private val runId: RunId = Id(UUID.fromString("7a1b7a2e-4a0b-4c8d-9e0f-1a2b3c4d5e6f"))
@@ -74,6 +75,23 @@ class PlacementSummaryCardTest {
             val card = viewModel.card.value
             assertEquals(runId, card?.runId)
             assertEquals(sections, card?.sections)
+            assertEquals(0, feedback.requests)
+            assertEquals(0, feedback.refreshes)
+        }
+
+    @Test
+    fun `기다리는 중이면 그 run 결과를 다시 받고 생성되면 멈춘다`() =
+        runCard { viewModel ->
+            feedback.view.value = FeedbackView.Waiting
+            feedback.candidate.value = PlacementCandidate(runId, stageRunSaved = false)
+            assertEquals(1, feedback.refreshes)
+            advanceTimeBy(PlacementSummaryViewModel.REFRESH_EVERY.inWholeMilliseconds + 1)
+            assertEquals(2, feedback.refreshes)
+
+            feedback.view.value = ready(placement = true)
+            assertEquals(runId, viewModel.card.value?.runId)
+            advanceTimeBy(PlacementSummaryViewModel.REFRESH_EVERY.inWholeMilliseconds * 3)
+            assertEquals(2, feedback.refreshes)
             assertEquals(0, feedback.requests)
         }
 

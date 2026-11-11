@@ -305,7 +305,7 @@ Epic: S15P31E104-446
 - [x] T135 [US8] 홈 배치 요약 카드를 004 홈 상태 카드보다 위 슬롯에 두어 첫 측정 직후 스크롤 없이 보이게 한다 (T133 변경) (android/feature/stage/.../home/StageHomeScreen.kt, android/app/.../MainActivity.kt, docs/design/screens.md) (S15P31E104-516)
 - [x] T136 [US8] `PlacementCheck`: 늘리기·줄이기 배치 요약이 "갈 수 있는 거리·기록" 자리에 1단계 값을 말하면(갈 수 있는 값이 입력에 있는데 문장에 없고 1단계 값만 있으면) `PLACEMENT_MISMATCH`로 버린다(Bug 513 재발 방지) (T125·T130 변경) (server/src/main/java/com/learnrun/feedback/validation/PlacementCheck.java, server/src/test/java/com/learnrun/feedback/validation/PlacementCheckTest.java) (S15P31E104-516)
 - [x] T137 [US8] 배치 요약을 홈 카드에서 1단계 단계 시트의 출발 버튼 위로 옮기고 홈 카드·닫힘을 없앤다. 004 `StageSheet`에 `stageSheetContent` 슬롯 (T133·T135 변경) (android/feature/stage/.../home/, android/feature/engagement/.../home/, android/app/.../MainActivity.kt) (S15P31E104-520)
-- [ ] T138 [US8] 배치 요약을 보는 동안 결과가 기다리는 중이면 그 run 결과만 다시 받는다(`refreshPending`, 생성 요청 없음). 앱을 다시 켜야 보이던 문제 (T133 변경) (android/feature/engagement/.../home/PlacementSummaryViewModel.kt) (S15P31E104-520)
+- [x] T138 [US8] 배치 요약을 보는 동안 결과가 기다리는 중이면 그 run 결과만 다시 받는다(`refreshPending`, 생성 요청 없음). 앱을 다시 켜야 보이던 문제 (T133 변경) (android/feature/engagement/.../home/PlacementSummaryViewModel.kt) (S15P31E104-520)
 
 **Checkpoint**: 첫 여정을 시작한 첫 측정 기록의 011 상세와 홈 카드에 배치 요약이 보이고, 요약이 없어도 첫 여정 화면의 이유 한 줄과 일반 흐름은 그대로다.
 
