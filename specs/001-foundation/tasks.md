@@ -248,6 +248,7 @@ Epic: S15P31E104-82
 - [x] T209 [US1] 프로필에 키(`heightCm`, 100~250cm·0.1cm)와 성별(`sex`, MALE·FEMALE·UNSPECIFIED)을 선택 필드로 더한다. 앱 모델·Room 18·DTO, 서버 `ProfileService`·Flyway, openapi `ProfileFields`, data-model을 함께 고친다(FR-005a) (T089·T096 변경) (android/core/, server/src/main/java/com/learnrun/profile/, specs/001-foundation/contracts/openapi.yaml) (S15P31E104-361)
 - [x] T210 [US1] 생년월일 단계에 체중·키·성별 선택 입력을 붙이고, 가입을 마치면 체중은 011 체중 기록(ONBOARDING)으로, 키·성별은 프로필로 저장한다. 동의 화면 "보내지 않는 것"에 키·체중·성별을 더한다(FR-005a) (T096·T097 변경) (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/signup/, android/app/src/main/kotlin/com/learnrun/app/foundation/FoundationDestinations.kt) (S15P31E104-361)
 - [x] T249 [US1] 로그인 배경을 지형 넘기기에서 러너 무리 영상으로 바꾼다. 무리가 화면 가운데를 크게 가로지르고, 홀수 번째 재생은 왼쪽에서 오른쪽으로, 짝수 번째는 좌우를 뒤집어 오른쪽에서 왼쪽으로 달린다. 쓰지 않는 지형 넘기기 컴포넌트는 지운다 (T196 변경) (android/core/designsystem/.../component/diorama/, android/feature/foundation/.../signup/) (S15P31E104-535)
+- [x] T250 [US1] 로그인 러너 무리 재생 부하를 줄인다. 화면에 보이는 가운데 부분만 남겨 그림 크기를 절반으로 줄이고, 프레임 수를 원본과 같은 24fps로 올리고, 화면에 보이지 않을 때는 재생을 멈춘다 (T249 변경) (android/core/designsystem/.../component/diorama/RunnerCrowd.kt) (S15P31E104-538)
 
 **Checkpoint**: `fakeDebug`로 가입·로그아웃·삭제가 되고, `serverDebug`로 quickstart 1-1·1-2·1-4~1-8이 통과한다. 1-3(재설치 복원)은 US4 서버 동기화 endpoint까지 끝나야 최종 확인된다.
 
