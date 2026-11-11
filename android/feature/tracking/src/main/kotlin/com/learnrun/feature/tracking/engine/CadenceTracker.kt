@@ -19,10 +19,11 @@ import java.time.Instant
  * 엔진의 케이던스·심박 기록(FR-012~014, research 10절, T054~T056).
  * 출처는 달리기 시작 때 정하고 바꾸지 않는다. 휴대폰만이면 걸음 센서(PHONE), 휴대폰+워치면 013 실시간 값(WATCH)만 쓴다.
  * 워치가 끊긴 구간은 휴대폰 값으로 메우지 않고 비운다. 휴대폰만인데 센서·권한이 없으면 출처가 없다(null).
+ * 걸음 수 누적은 워치가 보내지 않으므로 러닝 방식과 관계없이 휴대폰 걸음 센서로 센다(006 FR-012, T221).
  */
 internal class CadenceTracker(
     mode: RunMode,
-    phoneSensorAvailable: Boolean,
+    private val phoneSensorAvailable: Boolean,
     private val config: TrackingRuleConfig,
     restored: Tracking?,
     stepBase: Double?,
@@ -84,10 +85,11 @@ internal class CadenceTracker(
     }
 
     fun onSteps(reading: StepReading) {
-        if (source != CadenceSource.PHONE) return
+        if (!phoneSensorAvailable) return
         if (stepCounterBase == null) stepCounterBase = reading.totalSteps
         lastSteps = reading.totalSteps
-        calculator.add(reading)
+        // 케이던스는 출처 하나만 쓴다. 워치 달리기는 걸음 수만 세고 케이던스 계산에는 넣지 않는다.
+        if (source == CadenceSource.PHONE) calculator.add(reading)
     }
 
     fun onWatch(sample: WatchLiveSample) {
@@ -168,7 +170,7 @@ internal class CadenceTracker(
         lastHeartRateNanos = received.elapsedRealtimeNanos
     }
 
-    /** 휴대폰 걸음 수. 휴대폰 센서가 없거나 워치 달리기면 null. */
+    /** 휴대폰 걸음 수. 휴대폰 걸음 센서·권한이 없어 값을 한 번도 받지 못했으면 null. 워치 달리기도 휴대폰 센서로 센다. */
     val stepCount: Long?
         get() {
             val base = stepCounterBase ?: return null
