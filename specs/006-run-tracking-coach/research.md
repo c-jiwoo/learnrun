@@ -105,7 +105,10 @@ Play Console의 위치 FGS 사용 신고(용도 설명·영상)는 출시 체크
 
 ## 11. 음성 안내 (FR-016~024)
 
-- **Decision**: `TextToSpeech`를 서비스 시작 때 초기화하고 한국어(`Locale.KOREAN`) 가능 여부를 확인한다. 발화마다 `AudioFocusRequest(AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)`와 `AudioAttributes(USAGE_ASSISTANCE_NAVIGATION_GUIDANCE, CONTENT_TYPE_SPEECH)`를 쓰고 `UtteranceProgressListener.onDone`에서 포커스를 놓는다. 큐는 우선순위 순서로 한 번에 하나만 재생한다.
+- **Decision**: 기기에 설치된 삼성 TTS 한국어 음성1(`ko-KR-SMTl05`, 오프라인)을 우선 사용하고, 연결·초기화·음성 선택·발화 시작 전 실패 시 `TextToSpeech`의 휴대폰 기본 엔진(`Locale.KOREAN`)으로 전환한다(FR-042). 이미 시작한 문장을 다시 읽지 않고 다음 안내부터 기본 엔진을 사용한다. 발화마다 `AudioFocusRequest(AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)`와 `AudioAttributes(USAGE_ASSISTANCE_NAVIGATION_GUIDANCE, CONTENT_TYPE_SPEECH)`를 쓰고 완료·실패·취소 시 포커스를 놓는다. 큐는 우선순위 순서로 한 번에 하나만 재생한다.
+  - 삼성의 프레임워크 자동 연결은 이 기기에서 `not allowed [-4]`로 거절됐지만, 내보낸 `SamsungTTSService`에 직접 연결하면 실제 앱 패키지에서 음성1을 오프라인 재생할 수 있었다. AOSP [ITextToSpeechService](https://android.googlesource.com/platform/frameworks/base/+/master/core/java/android/speech/tts/ITextToSpeechService.aidl)·[ITextToSpeechCallback](https://android.googlesource.com/platform/frameworks/base/+/master/core/java/android/speech/tts/ITextToSpeechCallback.aidl)의 Binder 계약을 `SamsungTtsVoiceOutput`에 격리한다. 루팅·시스템 설정 변경·모델 내장은 필요하지 않다.
+  - 이 계약은 공개 SDK가 아니다. 삼성/Android 버전에 따라 서비스·음성 ID·거래 코드·접근 정책이 달라질 수 있으므로 연결 실패는 로그와 기본 엔진 전환으로 처리하며 모든 삼성 기기의 호환성을 보장하지 않는다. 검증 기준은 SM-F711N / Android 15 / One UI 7 / 삼성 TTS 3.5.02.16이다.
+  - 초기화 대기는 5초, 콜백 대기는 30초로 제한한다(초안 값, 느린 기기·긴 문장으로 추가 조정 필요). 원격 Binder 호출 자체의 실행 시간은 이 제한으로 강제 중단되지 않는다. `stop`·서비스 종료 시 대기 중 발화를 완료하고 연결·콜백을 해제한다. `streamType`으로 안내 오디오 속성을 덮어쓰지 않는다.
   - 우선순위: 안전·종료(측정 자동 종료, 위치 잃음) > 008 상태 안내 > 006 페이스·구간·목표 안내 > 맞바람·배터리
   - 밀린 요청은 종류별로 다르게 처리한다(FR-020, 2026-10-20 clarify). 버린 요청은 로그에 남기지 않는다.
     - 페이스 상태 안내(`pace.*`): 7초 넘게 기다렸거나 재생 직전 다시 확인한 페이스 상태가 요청 때와 다르면 버린다(`EXPIRED`, `STALE`).

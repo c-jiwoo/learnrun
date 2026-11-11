@@ -7,16 +7,24 @@ import android.media.AudioManager
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.util.Log
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 
 /**
- * 시스템 TTS 출력(research 11절). 서비스 시작 때 만들어 미리 초기화해 첫 안내가 늦지 않게 한다.
+ * 삼성 음성1 우선 출력(research 11절). 사용할 수 없으면 기기 기본 TTS로 전환한다.
  * 한국어 음성이 없으면 [unavailable]이 true가 되고 모든 발화를 TTS_UNAVAILABLE로 돌려준다. 기록은 계속한다.
  *
  * 오디오(T063): 발화마다 `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK`으로 음악을 잠깐 낮추고 끝나면 돌려준다(FR-021).
@@ -46,9 +54,29 @@ class TtsVoiceOutput(
             .setOnAudioFocusChangeListener { }
             .build()
     private val ready = CompletableDeferred<Boolean>()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val samsung = SamsungTtsVoiceOutput(context, attributes)
     private val utterances = ConcurrentHashMap<String, Utterance>()
     private val unavailableFlow = MutableStateFlow(false)
     private lateinit var tts: TextToSpeech
+
+    @Volatile private var closed = false
+    private val defaultGeneration = AtomicLong()
+
+    private val defaultOutput =
+        object : VoiceOutput {
+            override suspend fun speak(
+                text: String,
+                onStarted: () -> Unit,
+            ): SpeakOutcome = speakDefault(text, onStarted)
+
+            override fun stop() {
+                defaultGeneration.incrementAndGet()
+                if (ready.isCompleted && ::tts.isInitialized) tts.stop()
+                utterances.values.forEach { it.done.complete(SpeakOutcome.INTERRUPTED) }
+            }
+        }
+    private val output = FallbackVoiceOutput(samsung, defaultOutput)
 
     /** 한국어 TTS를 쓸 수 없으면 true. 화면에 한 번 알린다. */
     val unavailable: StateFlow<Boolean> = unavailableFlow.asStateFlow()
@@ -86,24 +114,48 @@ class TtsVoiceOutput(
     init {
         tts =
             TextToSpeech(context.applicationContext) { status ->
-                val korean = status == TextToSpeech.SUCCESS && tts.isLanguageAvailable(Locale.KOREAN) >= TextToSpeech.LANG_AVAILABLE
+                val korean =
+                    !closed && status == TextToSpeech.SUCCESS && tts.isLanguageAvailable(Locale.KOREAN) >= TextToSpeech.LANG_AVAILABLE
                 if (korean) {
                     tts.language = Locale.KOREAN
                     tts.setAudioAttributes(attributes)
                     tts.setOnUtteranceProgressListener(listener)
                 }
-                unavailableFlow.value = !korean
                 ready.complete(korean)
             }
+        scope.launch {
+            val samsungReady = samsung.ready.await()
+            unavailableFlow.value = !samsungReady && withTimeoutOrNull(5_000L) { ready.await() } != true
+        }
     }
 
     override suspend fun speak(
         text: String,
         onStarted: () -> Unit,
     ): SpeakOutcome {
-        if (!ready.await()) return SpeakOutcome.TTS_UNAVAILABLE
+        val requestedGeneration = defaultGeneration.get()
+        if (closed) return SpeakOutcome.TTS_UNAVAILABLE
+        if (!samsung.ready.await() && withTimeoutOrNull(5_000L) { ready.await() } != true) return SpeakOutcome.TTS_UNAVAILABLE
+        if (closed || requestedGeneration != defaultGeneration.get()) return SpeakOutcome.INTERRUPTED
         if (audio.mode == AudioManager.MODE_IN_CALL || audio.mode == AudioManager.MODE_IN_COMMUNICATION) return SpeakOutcome.IN_CALL
         if (audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return SpeakOutcome.FOCUS_DENIED
+        return try {
+            output.speak(text, onStarted).also {
+                if (it == SpeakOutcome.TTS_UNAVAILABLE) unavailableFlow.value = true
+            }
+        } finally {
+            audio.abandonAudioFocusRequest(focus)
+        }
+    }
+
+    private suspend fun speakDefault(
+        text: String,
+        onStarted: () -> Unit,
+    ): SpeakOutcome {
+        val requestedGeneration = defaultGeneration.get()
+        if (closed || withTimeoutOrNull(5_000L) { ready.await() } != true) return SpeakOutcome.TTS_UNAVAILABLE
+        if (requestedGeneration != defaultGeneration.get()) return SpeakOutcome.INTERRUPTED
+        Log.i("LearnRunTts", "Using framework TTS (configured default: ${tts.defaultEngine})")
         val id = UUID.randomUUID().toString()
         val utterance = Utterance(onStarted, CompletableDeferred())
         utterances[id] = utterance
@@ -111,21 +163,29 @@ class TtsVoiceOutput(
             if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, params(), id) != TextToSpeech.SUCCESS) {
                 SpeakOutcome.TTS_UNAVAILABLE
             } else {
-                utterance.done.await()
+                withTimeoutOrNull(30_000L) { utterance.done.await() } ?: run {
+                    Log.w("LearnRunTts", "Default TTS callback timed out")
+                    tts.stop()
+                    SpeakOutcome.TTS_UNAVAILABLE
+                }
             }
         } finally {
             utterances.remove(id)
-            audio.abandonAudioFocusRequest(focus)
         }
     }
 
     override fun stop() {
-        if (ready.isCompleted) tts.stop()
+        output.stop()
     }
 
     /** 서비스가 끝날 때 부른다. */
     fun shutdown() {
-        tts.stop()
+        if (closed) return
+        closed = true
+        output.stop()
+        samsung.shutdown()
+        scope.cancel()
+        ready.complete(false)
         tts.shutdown()
         utterances.values.forEach { it.done.complete(SpeakOutcome.INTERRUPTED) }
     }
