@@ -104,7 +104,10 @@ Debug UI 측정은 병목 조사에만 쓰고 위 성능 판정과 구분한다.
 | `MILESTONE_ORIGIN` | 누적 10km에서 휴대폰으로 끝낸 3km run(`LOCAL_FINISH`), 같은 조건에서 워치에서 넘어온 3km run(`WATCH_TRANSFER`) | 각 경우 `MARIANA_TRENCH` 이정표 1개 |
 | `OTHER_USER` | 내 run 10km + 같은 기기 Room에 남은 다른 userId run 50km | 누적 10km, 다른 사용자 run으로 이정표·문구가 바뀌지 않음(FR-020) |
 | `ZERO` | 누적 0 | "첫 러닝을 하면 비교가 시작돼요" |
-| `CATALOG_18` | 카탈로그 | 버전 `2026-11-11`, 18개 key·거리·순서가 spec Assumptions 표와 같음. 서버 허용 목록도 같음 |
+| `CATALOG_18` | 카탈로그 | 버전 `2026-11-11`, 18개 key·거리·순서가 spec Assumptions 표와 같음. 서버의 현재 버전 허용 목록도 같음. 구버전 outbox 호환은 DEC-011-15 예외로 별도 검증 |
+| `LEGACY_OUTBOX` | `draft-2026-10-19`, `FULL_MARATHON`, 누적 40→43km | 허용. 미도달 거리·버전과 key 혼용은 거부. 종료일은 미정이며 구버전 앱 강제 업데이트와 대기 outbox 처리 확인 후 별도 변경으로 종료 |
+| `SCENE_SLOW_READ` | 저장값 76km 조회가 2초 지연되고 현재 84km | 조회가 끝난 뒤 76→84km 연출. 조회 전·실패 시 저장값을 덮어쓰지 않음 |
+| `SCENE_CANCEL` | 76→84km 연출 도중 취소 | `fresh` 비움, `celebrating=false`, 표시줄 복구. 저장 완료 콜백 없이 취소되며 다음 진입에서 재생 |
 | `SCENE_HOME` | 누적 37.42km | 마스코트가 마리아나 해구와 파나마 운하 사이, 처음 문구 "마리아나 해구 깊이 3개만큼 달렸어요", 아래 "다음 목표까지 44.6km" |
 | `SCENE_FOCUS` | 누적 37.42km에서 제주 올레길·에베레스트를 누름 | "400km 남았어요" / "28.6km 더 달렸어요"(막대 가득) |
 | `SCENE_TAP_HOME` | 내 위치에서 카드를 두 번 누름 | 장면 위치 그대로, 문구가 마리아나 해구 ↔ 파나마 운하로 바뀜 |
