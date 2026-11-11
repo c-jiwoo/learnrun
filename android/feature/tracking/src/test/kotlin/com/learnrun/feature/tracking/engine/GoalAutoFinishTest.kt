@@ -91,6 +91,29 @@ class GoalAutoFinishTest {
         }
 
     @Test
+    fun `사용자 종료 중에 목표가 확정되면 완료 시각만 남기고 안내 없이 USER로 끝낸다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val h = EngineHarness(oneMinute(RunKind.MAINTENANCE), backgroundScope)
+            h.engine.begin()
+            h.replay(track, toSecond = 59)
+            assertFalse(
+                h.holder.snapshot.value!!
+                    .goalCompleted,
+            )
+
+            // 다음 tick 전에 길게 눌러 끝냈다. 종료 직전 advance에서 60초 목표가 처음 확정된다.
+            h.clock.advanceTo(60 * EngineHarness.SECOND + EngineHarness.SECOND / 2)
+            h.engine.finish(FinishReason.USER)
+
+            val tracking = h.store.finished.single()
+            assertEquals(TrackingEndReason.USER, tracking.trackingEndReason)
+            assertEquals(true, tracking.completed)
+            assertNotNull(tracking.goalCompletedAt)
+            assertEquals(0, h.voice.requests.count { it.phraseKey == TrackingPhrases.GOAL_COMPLETED })
+            assertEquals(listOf(RunEvent.Finishing(FinishReason.USER)), h.events.filterIsInstance<RunEvent.Finishing>())
+        }
+
+    @Test
     fun `자동 종료 저장이 실패하면 FINISHING으로 남고 재시도도 GOAL로 저장한다`() =
         runTest(UnconfinedTestDispatcher()) {
             val h = EngineHarness(oneMinute(RunKind.MAINTENANCE), backgroundScope)

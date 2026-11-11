@@ -739,6 +739,12 @@ class RunEngine(
     private fun reachGoal(nowNanos: Long) {
         if (goalCompletedAt != null) return
         goalCompletedAt = wallAt(nowNanos)
+        // 다른 사유로 종료를 시작한 뒤(종료 직전 advance)에 확정된 목표는 완료 시각만 남긴다.
+        // 정책을 다시 불러 GOAL 종료를 예약하거나 "마칠게요" 안내를 내지 않는다(FR-025).
+        if (finishReason != null) {
+            emit(RunEvent.GoalCompleted)
+            return
+        }
         emitAndDecide(RunEvent.GoalCompleted)
         onGoalCompleted()
     }

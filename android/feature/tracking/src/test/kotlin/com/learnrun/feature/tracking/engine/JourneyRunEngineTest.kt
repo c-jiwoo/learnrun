@@ -2,6 +2,7 @@ package com.learnrun.feature.tracking.engine
 
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.model.run.TrackingEndReason
 import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.tracking.FinishReason
 import com.learnrun.core.domain.tracking.Remaining
@@ -68,6 +69,45 @@ class JourneyRunEngineTest {
                     .single()
                     .goalCompletedAt,
             )
+            assertEquals(1, h.events.count { it == RunEvent.GoalCompleted })
+        }
+
+    @Test
+    fun `늘리기는 고정 시간을 채운 순간 거리가 모자라도 GOAL로 자동 종료한다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            // 목표 거리는 완료 조건이 아니라 009 통과 조건이다(FR-039). 종료 시점까지의 거리로 통과를 판정한다.
+            val h =
+                EngineHarness(
+                    request(JourneyKind.EXTEND, Goal(Axis.DURATION, durationMs = 60_000, distanceMeters = 5000.0)),
+                    backgroundScope,
+                )
+            h.engine.begin()
+
+            h.replay(track, toSecond = 120)
+
+            assertTrue(h.engine.finished)
+            val tracking = h.store.finished.single()
+            assertEquals(TrackingEndReason.GOAL, tracking.trackingEndReason)
+            assertEquals(true, tracking.completed)
+            assertEquals(true, tracking.durationGoalAchieved)
+            assertEquals(TrackReplaySource.DEFAULT_START.plusSeconds(60), tracking.goalCompletedAt)
+            assertTrue(tracking.distanceMeters < 5000.0)
+        }
+
+    @Test
+    fun `거리 버티기는 연속 거리를 채운 순간 GOAL로 자동 종료한다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val h = EngineHarness(request(JourneyKind.HOLD, Goal(Axis.DISTANCE, distanceMeters = 80.0)), backgroundScope)
+            h.engine.begin()
+
+            h.replay(track, toSecond = 120)
+
+            assertTrue(h.engine.finished)
+            val tracking = h.store.finished.single()
+            assertEquals(TrackingEndReason.GOAL, tracking.trackingEndReason)
+            assertEquals(true, tracking.completed)
+            assertTrue(tracking.maxContinuousDistanceMeters!! >= 80.0)
+            assertNotNull(tracking.goalCompletedAt)
             assertEquals(1, h.events.count { it == RunEvent.GoalCompleted })
         }
 
