@@ -56,6 +56,8 @@ internal data class TrackSpec(
     val completed: Boolean? = true,
     val goalDistanceMeters: Double? = null,
     val inProgress: Boolean = false,
+    // 통과·실패가 정해진 시나리오는 0으로 두어 페이스 난수가 판정을 바꾸지 않게 한다.
+    val paceVariationRatio: Double = 0.04,
 )
 
 /** [TrackSpec]으로 만든 tracking과 이동 시간 ↔ 시각·거리 변환. */
@@ -231,7 +233,7 @@ internal class SampleTrack private constructor(
             random: Random,
         ): SampleTrack {
             val kmCount = floor(spec.distanceMeters / 1_000).toInt()
-            val paces = List(kmCount) { round1(spec.paceSecPerKm * (1 + (random.nextDouble() * 2 - 1) * 0.04)) }
+            val paces = List(kmCount) { round1(spec.paceSecPerKm * (1 + (random.nextDouble() * 2 - 1) * spec.paceVariationRatio)) }
             return SampleTrack(spec, paces).also { it.tracking = it.build(random) }
         }
     }

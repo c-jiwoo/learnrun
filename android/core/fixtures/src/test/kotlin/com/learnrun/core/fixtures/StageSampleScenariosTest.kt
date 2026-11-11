@@ -463,6 +463,29 @@ class StageSampleScenariosTest {
     }
 
     @Test
+    fun `도전 통과 샘플은 seed와 소유자가 달라도 통과하고 6단계로 승급한다`() {
+        // 페이스 난수로 30분 거리가 4,330m 대신 4,312.2m가 되어 실패했던 계정을 포함한다.
+        val owners = listOf(Id(UUID.fromString("d2db29f3-4e3f-4c70-ac31-dd15b28f4343")), owner)
+        for (userId in owners) {
+            for (seed in listOf(42L, 0L, 43L)) {
+                val bundle = SampleRunGenerator.generate(SampleScenario.STAGE_SECOND_RUN_CHALLENGE_PASS, seed, clock, userId)
+                val context = "$seed/$userId"
+                val challenge = bundle.runs.single { it.kind == RunKind.CHALLENGE }
+                val goal = requireNotNull(challenge.goalSnapshot.goal)
+                val report = requireNotNull(challenge.report)
+                val measurement = requireNotNull(report.fixedTimeDistanceMeasurement)
+                assertTrue(bundle.validate() is DomainResult.Success, context)
+                assertTrue(measurement.distanceMeters >= requireNotNull(goal.distanceMeters), context)
+                assertTrue(report.passed == true, context)
+                assertEquals(JudgementStatus.PASSED, challenge.judgement.status, context)
+                assertTrue(challenge.judgement.promotionApplied, context)
+                assertEquals(6, bundle.stageState?.currentStageNumber, context)
+                assertEquals(2, bundle.weeklyRunGuides.single().completedRuns, context)
+            }
+        }
+    }
+
+    @Test
     fun `줄이기 도전 판정 중 샘플은 종료와 완료만 있고 다음 선택을 막지 않는다`() {
         val bundle = sample(SampleScenario.STAGE_REDUCE_PENDING)
         val state = requireNotNull(bundle.stageState)

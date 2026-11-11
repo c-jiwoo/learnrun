@@ -705,7 +705,14 @@ internal object StageSampleScenarios {
                     setup = saved.setup,
                     kind = kind,
                     stage = target.selectedStageNumber,
-                    spec = TrackSpec(startedAt = startedAt, distanceMeters = distance, paceSecPerKm = pace, withGap = false),
+                    spec =
+                        TrackSpec(
+                            startedAt = startedAt,
+                            distanceMeters = distance,
+                            paceSecPerKm = pace,
+                            withGap = false,
+                            paceVariationRatio = 0.0,
+                        ),
                 ).run
         return run.copy(
             start =
