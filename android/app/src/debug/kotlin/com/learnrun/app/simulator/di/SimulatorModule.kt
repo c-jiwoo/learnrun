@@ -112,6 +112,19 @@ object SimulatorModule {
                     bootCount = { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0) },
                     profiles = profiles,
                     plans = plans,
+                    latestConsentAt = {
+                        val userId = databases.currentUserId()
+                        val db = databases.currentOrNull()
+                        if (userId == null || db == null) {
+                            null
+                        } else {
+                            db
+                                .consentRecordDao()
+                                .listAll(userId.toString())
+                                .filter { it.withdrawnAt == null }
+                                .maxOfOrNull { it.agreedAt }
+                        }
+                    },
                 ),
             suppressFinished = holder::suppressFinished,
         )

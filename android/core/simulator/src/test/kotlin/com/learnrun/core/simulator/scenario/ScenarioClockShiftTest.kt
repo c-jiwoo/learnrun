@@ -35,6 +35,32 @@ class ScenarioClockShiftTest {
     }
 
     @Test
+    fun `동의가 T 빼기 시나리오 길이보다 늦으면 동의 시각부터 시작하고 monotonic 원점도 같이 옮긴다`() {
+        val consent = now.minusSeconds(10)
+        val clock =
+            (
+                ScenarioClockShift.shift(scenario, now, elapsedNanos, bootCount = 7, shiftInitialData = false, notBefore = consent)
+                    as ScenarioClockShift.Result.Shifted
+            ).scenario.clock
+
+        assertEquals(consent, clock.startedAt.toInstant())
+        assertEquals(elapsedNanos - 10_000_000_000L, clock.monotonicOriginNanos)
+    }
+
+    @Test
+    fun `동의가 충분히 앞이면 지금처럼 T 빼기 시나리오 길이에서 시작한다`() {
+        val consent = now.minusMillis(scenario.endAtMs).minusSeconds(1)
+        val clock =
+            (
+                ScenarioClockShift.shift(scenario, now, elapsedNanos, bootCount = 7, shiftInitialData = false, notBefore = consent)
+                    as ScenarioClockShift.Result.Shifted
+            ).scenario.clock
+
+        assertEquals(now.minusMillis(scenario.endAtMs), clock.startedAt.toInstant())
+        assertEquals(elapsedNanos - scenario.endAtMs * 1_000_000, clock.monotonicOriginNanos)
+    }
+
+    @Test
     fun `부팅 뒤 경과 시간이 시나리오 길이보다 짧으면 거절한다`() {
         val result = ScenarioClockShift.shift(scenario, now, scenario.endAtMs * 1_000_000 - 1, bootCount = 7, shiftInitialData = true)
 
