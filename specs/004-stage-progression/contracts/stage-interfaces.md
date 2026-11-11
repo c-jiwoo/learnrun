@@ -207,7 +207,7 @@ feature/stage는 다른 feature 모듈을 참조하지 않는다. app 모듈 `Le
 | `StageHomeScreen` | `lockedContent: @Composable () -> Unit`, `onStartRun: () -> Unit` | READY가 아닐 때 003 `StageLockedContent(onStart = { PreRunRoute.assessment(FIRST) 이동 })`, 출발은 005 `PreRunRoute.stage()` 이동 |
 | `StageHomeScreen` 다음 목표 정하기 | `onSetNextGoal: () -> Unit`, `onReassess: () -> Unit` | `challenge = AwaitingNextGoal`이면 004 `NextGoalScreen`으로 이동. `longBreak`면 그 화면에서 003 `assessment/reassess`로 연결 |
 | `StageHomeScreen` 상단 보상 표시 | `topBarContent: @Composable (() -> Unit)?` | 012 `HomeEngagementBar`(누적 XP, "N주 연속", 012 FR-005·FR-011). null이면 그리지 않는다 |
-| `StageHomeScreen` 상태 카드 앞 카드 | `leadingCardContent: @Composable (() -> Unit)?` | 018 `PlacementSummaryCard`(첫 측정 배치 요약, 018 FR-047). 하단 안내 영역에서 하위 단계 제안 다음, 홈 상태 카드("여정이 시작됐어요" 등)보다 먼저 그린다. 카드가 없을 때 018이 아무것도 그리지 않는다 |
+| `StageHomeScreen` 단계 시트 추가 내용 | `stageSheetContent: @Composable ((stage: Int) -> Unit)?` | 연 단계 번호를 받아 시트 설명 아래·출발 버튼 위에 그린다. 018은 1단계에 `PlacementSummaryCard`(첫 측정 배치 요약, 018 FR-047)를 넣는다. 그릴 것이 없으면 아무것도 그리지 않는다. 시트 높이 기준에는 넣지 않고 길면 시트 본문 안에서 스크롤한다 |
 | `StageHomeScreen` 하단 알림 카드 | `bottomCardContent: @Composable (() -> Unit)?` | 012 `WeeklyGoalCard`(이번 주 목표 달성 카드, 012 FR-025). 카드가 없을 때 012가 아무것도 그리지 않는다 |
 | `RunSelectionPanel` | `plan: TodayRunPlan`, `selection: RunSelection`, `onSelectionChange` | 005 시작 화면의 선택 slot에 꽂는다 |
 
