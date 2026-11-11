@@ -423,6 +423,7 @@ class RunEngine(
         val nowNanos = now()
         advance(nowNanos)
         apply(policy.onTick(policyState, engineTick(nowNanos)))
+        // 숫자는 바뀌는 순간에 맞춰 읽는다. 절반 안내는 1초 tick으로 충분해 여기서 부르지 않는다.
         announceCountdown()
         publish(sampleAt(nowNanos))
         pendingFinish?.let { finish(it) }
@@ -891,11 +892,8 @@ class RunEngine(
         )
     }
 
-    // 카운트다운 앞 한 발화 길이(001 최대 3초)부터 끝날 때까지 다른 006 코칭 안내를 새로 내지 않는다.
-    private fun countdownQuiet(): Boolean =
-        context.kind.isStageRun &&
-            goalCompletedAt == null &&
-            tracker.remainingMs()?.let { it in 1..COUNTDOWN_QUIET_MS } == true
+    // 카운트다운 앞 한 발화 길이(001 최대 3초)부터 끝날 때까지 다른 006 코칭 안내를 새로 내지 않는다. 카운트다운과 같은 조건(이어 달리는 중)에서만 막는다.
+    private fun countdownQuiet(): Boolean = countdownRemainingMs()?.let { it <= COUNTDOWN_QUIET_MS } == true
 
     private fun onSplit(split: Split) {
         allSplits += split

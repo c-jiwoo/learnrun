@@ -46,10 +46,11 @@ class RunEngineGoalCueTest {
     private suspend fun EngineHarness.keysBySecond(
         fromSecond: Long,
         toSecond: Long,
+        stream: com.learnrun.core.fixtures.tracking.ReplayTrack = track,
     ): Map<Long, List<String>> =
         (fromSecond..toSecond).associateWith { second ->
             val before = voice.requests.size
-            replay(track, fromSecond = second, toSecond = second)
+            replay(stream, fromSecond = second, toSecond = second)
             voice.requests.drop(before).map { it.phraseKey }
         }
 
@@ -176,5 +177,86 @@ class RunEngineGoalCueTest {
             assertTrue(half.args.getValue("remaining").endsWith("미터"), half.args.toString())
             assertTrue(h.voice.requests.none { it.phraseKey in countdownKeys })
             assertTrue(h.voice.requests.any { it.phraseKey == TrackingPhrases.GOAL_COMPLETED })
+        }
+
+    @Test
+    fun `멈춤이 감지되면 카운트다운을 멈추고 다시 달려 10초가 되면 10부터 센다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val wait = TrackReplaySource.load(ReplayStream.SIGNAL_WAIT_30S)
+            // 같은 기록을 긴 목표로 돌려 멈춤 직전 연속 시간을 찾는다.
+            val probe = EngineHarness(extend(30 * 60_000L), backgroundScope)
+            probe.engine.begin()
+            var stopSecond = 0L
+            var continuousBeforeStop = 0L
+            for (second in 1L..wait.durationMs / 1_000) {
+                val before =
+                    probe.holder.snapshot.value!!
+                        .currentContinuousMs ?: 0L
+                probe.replay(wait, fromSecond = second, toSecond = second)
+                if (probe.holder.snapshot.value!!
+                        .stopped
+                ) {
+                    stopSecond = second
+                    continuousBeforeStop = before
+                    break
+                }
+            }
+            assertTrue(stopSecond > 0 && continuousBeforeStop > 10_000, "$stopSecond $continuousBeforeStop")
+
+            // 멈춤 직전 남은 시간이 5초가 되게 목표를 잡는다.
+            val h = EngineHarness(extend(continuousBeforeStop + 5_000), backgroundScope)
+            h.engine.begin()
+            val keys = h.keysBySecond(1, wait.durationMs / 1_000, wait)
+            val cues = keys.entries.sortedBy { it.key }.flatMap { (second, list) -> list.filter { it in goalCueKeys }.map { second to it } }
+            val beforeStop = cues.filter { it.first < stopSecond }.map { it.second }.filter { it in countdownKeys }
+            assertEquals(countdownKeys.take(6), beforeStop, cues.toString())
+
+            // 멈춘 뒤 다음 숫자는 이어 세지 않고 10부터다. 목표 달성은 다시 10초를 센 뒤에만 나온다.
+            val after = cues.filter { it.first >= stopSecond }.map { it.second }
+            after.firstOrNull { it in countdownKeys }?.let { assertEquals(TrackingPhrases.countdown(10), it, cues.toString()) }
+            val completedAt = after.indexOf(TrackingPhrases.GOAL_COMPLETED)
+            if (completedAt >= 0) assertEquals(countdownKeys, after.subList(0, completedAt).filter { it in countdownKeys })
+        }
+
+    @Test
+    fun `앱 공백 뒤 이어 달리면 남은 숫자를 이어 세지 않고 10부터 센다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val req = extend(60_000)
+            val h = EngineHarness(req, backgroundScope)
+            h.engine.begin()
+            h.replay(track, toSecond = 55)
+            assertEquals(
+                TrackingPhrases.countdown(5),
+                h.voice.requests
+                    .last()
+                    .phraseKey,
+            )
+
+            // 50초 중간 저장(남은 10초)에서 이어 간다. 앱 공백은 연속 구간을 끊는다.
+            val restored = EngineHarness(req, backgroundScope, session = h.store.row!!, clock = h.clock)
+            restored.engine.resumeAfterGap(3_000)
+            restored.replay(track, fromSecond = 57, toSecond = 130)
+
+            val cues =
+                restored.voice.requests
+                    .map { it.phraseKey }
+                    .filter { it in goalCueKeys }
+            assertEquals(countdownKeys + TrackingPhrases.GOAL_COMPLETED, cues)
+        }
+
+    @Test
+    fun `목표가 짧아 절반이 카운트다운 직전 구간에 들어가면 절반 안내를 생략한다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val h = EngineHarness(extend(20_000), backgroundScope)
+            h.engine.begin()
+            h.replay(track, toSecond = 25)
+
+            assertTrue(h.voice.requests.none { it.phraseKey == TrackingPhrases.GOAL_HALF })
+            assertEquals(
+                countdownKeys + TrackingPhrases.GOAL_COMPLETED,
+                h.voice.requests
+                    .map { it.phraseKey }
+                    .filter { it in goalCueKeys },
+            )
         }
 }
