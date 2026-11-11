@@ -238,22 +238,24 @@ class MetricDetailScreenTest {
         show(paceOnly { 458.1 + (it.toInt() % 2) * 0.5 })
         val labels = yLabels(Metric.PACE)
         assertEquals(3, labels.distinct().size)
-        assertEquals("7'38\"", labels[1])
+        // 7'23"~7'53" 축을 30초 눈금으로 맞춰 7'00"~8'00", 가운데 7'30"(009 FR-025, T139)
+        assertEquals("7'30\"", labels[1])
     }
 
     @Test
     fun `값이 모두 같아도 축 글자가 서로 다르다`() {
         show(paceOnly { 458.0 })
-        assertEquals(listOf("7'23\"", "7'38\"", "7'53\""), yLabels(Metric.PACE))
+        assertEquals(listOf("7'00\"", "7'30\"", "8'00\""), yLabels(Metric.PACE))
         assertEquals(3, yLabels(Metric.CADENCE).distinct().size)
     }
 
     @Test
-    fun `정상 범위면 값 범위 그대로 축 글자를 보인다`() {
+    fun `정상 범위면 값 범위를 30초 눈금으로 넓혀 축 글자를 보인다`() {
         show(paceOnly { 330.0 + it * 2.25 })
         val labels = yLabels(Metric.PACE)
         assertEquals(3, labels.distinct().size)
         assertEquals("5'30\"", labels.first())
-        assertEquals("7'00\"", labels.last())
+        // 5'30"~7'00"은 3칸이라 한 칸 넓혀 가운데가 6'30"에 오게 한다.
+        assertEquals("7'30\"", labels.last())
     }
 }
