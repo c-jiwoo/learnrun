@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -133,47 +134,65 @@ internal class DistanceSceneState(
     suspend fun enter() {
         if (started) return
         started = true
-        when {
-            reduced || total <= 0 -> {
-                scroll.scrollTo(px(layout.homeScroll(total, viewport)))
-                displayMeters = total
-                reelLines = listOf(phraseOf(total, layout.homeKey(total)))
-            }
+        var completed = false
+        try {
+            when {
+                reduced || total <= 0 -> {
+                    scroll.scrollTo(px(layout.homeScroll(total, viewport)))
+                    displayMeters = total
+                    reelLines = listOf(phraseOf(total, layout.homeKey(total)))
+                }
 
-            runFrom != null -> {
-                runFromLastShown(runFrom)
-            }
+                runFrom != null -> {
+                    runFromLastShown(runFrom)
+                }
 
-            else -> {
-                fullEntry()
+                else -> {
+                    fullEntry()
+                }
+            }
+            rollJob?.join()
+            completed = true
+        } finally {
+            if (!completed) {
+                rollJob?.cancel()
+                reelSpinning = false
+                fresh.clear()
+                celebrating = false
+                goalVisible = true
+                started = false
             }
         }
-        rollJob?.join()
     }
 
     /** 숫자 0에서 올라가기 + 문구 슬롯 + 마스코트 달려 들어오기 + 표시줄 떠오르며 막대 채우기. */
-    private suspend fun fullEntry() {
-        scroll.scrollTo(px(layout.homeScroll(total, viewport)))
-        phraseKey = layout.homeKey(total)
-        goalEnters++
-        val countJob =
-            scope.launch {
-                animate(0f, 1f, animationSpec = tween(COUNT_UP_MILLIS, easing = EaseOutCubic)) { v, _ -> displayMeters = total * v }
-                displayMeters = total
+    private suspend fun fullEntry() =
+        coroutineScope {
+            scroll.scrollTo(px(layout.homeScroll(total, viewport)))
+            phraseKey = layout.homeKey(total)
+            goalEnters++
+            val countJob =
+                launch {
+                    animate(0f, 1f, animationSpec = tween(COUNT_UP_MILLIS, easing = EaseOutCubic)) { v, _ -> displayMeters = total * v }
+                    displayMeters = total
+                }
+            launch {
+                delay(ENTRY_ROLL_DELAY_MILLIS)
+                roll(phraseOf(total, layout.homeKey(total)), spins = 8, durationMillis = 1_100, from = "")
             }
-        scope.launch {
-            delay(ENTRY_ROLL_DELAY_MILLIS)
-            roll(phraseOf(total, layout.homeKey(total)), spins = 8, durationMillis = 1_100, from = "")
+            val target = layout.markerX(total)
+            if (!layout.isFlying(target)) {
+                val from = layout.runInStartX(total)
+                mascotX = from
+                animate(
+                    from,
+                    target,
+                    animationSpec = tween(DistanceSceneLayout.RUN_IN_MILLIS, easing = RunInEasing),
+                ) { v, _ -> mascotX = v }
+            }
+            mascotX = target
+            countJob.join()
         }
-        val target = layout.markerX(total)
-        if (!layout.isFlying(target)) {
-            val from = layout.runInStartX(total)
-            mascotX = from
-            animate(from, target, animationSpec = tween(DistanceSceneLayout.RUN_IN_MILLIS, easing = RunInEasing)) { v, _ -> mascotX = v }
-        }
-        mascotX = target
-        countJob.join()
-    }
 
     /** 지난번 보여 준 위치에서 지금 위치까지 길을 따라 달린다. 처음 지나는 대상마다 빛나고 튀며 불꽃이 터진다. */
     private suspend fun runFromLastShown(from: Double) {
