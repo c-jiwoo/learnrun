@@ -178,7 +178,7 @@ Doze·강제 중지 상태의 지연은 SC-006과 따로 기록한다(research �
 | # | 대상 | 절차 | 기대 결과 |
 | --- | --- | --- | --- |
 | 6-1 | AS1, FR-023, SC-008 | `./gradlew checkCoachPhrases` | 006·008·010·012가 `CoachPhraseSources.ALL`에 등록한 phrase key 전부 통과, 이름·해요체 불일치 0. 등록이 0개면 `문구 0개`로 통과하므로 문구 수를 같이 본다 |
-| 6-2 | AS2, FR-024 | `HIGH_HEART_RATE` fixture의 voice log 검사 | `멈추고 쉬어요`만 사용, 질환명·원인 단정 없음 |
+| 6-2 | AS2, FR-024 | `HIGH_HEART_RATE` fixture의 voice log 검사 | `잠시 멈추고 쉬세요`만 사용, 질환명·원인 단정 없음 |
 | 6-3 | AS3 | 20자 초과 문구 TTS 실측(`checkSpeech`) | 한 문장, 실측 3초 이하. 초과 시 실패 |
 
 ## 5. 다른 spec이 이 결과를 쓰는 방법

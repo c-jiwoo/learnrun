@@ -8,6 +8,14 @@
 - 재생 스트림(`TrackReplaySource`): `TRACK_400M_5LAPS`, `TUNNEL_60S`, `SIGNAL_WAIT_30S`, `WEST_WIND_6MPS`, `SPRINT_THEN_EASY`, `SWAY_1MIN`, `CADENCE_LOW_40PCT`.
 - 실기기: Galaxy S 시리즈 1대(One UI, 배터리 최적화 제외 완료), Pixel 1대. 블루투스 이어폰, 음악 앱.
 
+### 안내 문구 변경의 머지 전 확인 (S15P31E104-518)
+
+길이 경고가 있는 `assessment.start`, `fatigue.cadence`, `fatigue.overload`, `fatigue.walk`,
+`tracking.location_lost`, `pace.first_km_overload`, `pace.back_in_range`, `split.km`은 실기기 청취와 재생 시간 확인을 마친 뒤 머지한다.
+삼성 오프라인 한국어 음성1과 기본 TTS 전환 경로에서 각각 발음·기기·엔진·재생 시간을 기록하고, 한 발화 3초 기준을 확인한다.
+`split.km`은 페이스 유무와 남은 시간·거리의 실제 숫자를 채워 확인한다. 기준을 넘으면 문구를 줄인 뒤 다시 측정한다.
+자동 테스트의 길이 경고는 실측 통과를 의미하지 않으며, 실측 전에는 Draft를 유지한다.
+
 ## 1. 자동 테스트 (JUnit5, fake clock)
 
 | 시나리오 | 기대 결과 | 근거 |
@@ -33,7 +41,7 @@
 | 1km 구간 안내가 008 안내 뒤로 밀림 | 재생 직전 남은 시간으로 다시 만든 문장 재생 | FR-020 |
 | 25분 목표 달성 뒤 10분 더 달림 | `goal.completed` 1회 뒤 `pace.*`·`split.km` 요청 0건, `goalCompletedAt`=25분 지점 | FR-025 |
 | 빠름 상태 90초 유지 | `pace.fast` 2회, 간격 60초 이상 | US3-6, FR-020 |
-| `SWAY_1MIN` | `pace.sway` 1회, 문구 "페이스를 고르게 가요" | US3-4 |
+| `SWAY_1MIN` | `pace.sway` 1회, 문구 "일정한 속도로 달리세요" | US3-4 |
 | 008·006 요청을 같은 tick에 주입 | 재생 순서 008 → 페이스 | Edge Case |
 | `WEST_WIND_6MPS` 서쪽 100m / 동쪽 | 안내 1회·`HEADWIND` 구간 / 안내 없음·구간 닫힘 | US6-1·2 |
 | 맞바람 4분 지속 | 안내 1회(3분 안 반복 없음), 3분 뒤 다시 1회 | US6-3 |
@@ -51,8 +59,8 @@
 3. 종료 버튼 짧게 누름 → 종료 안 됨, 1.5초 누름 → 009 결과 화면, Room `runs.endedAt` 채워짐, outbox에 tracking 1건(US1-5, FR-004).
 4. 달리는 중 `adb shell am force-stop com.learnrun`으로 강제 종료한 뒤 앱 실행 → "이어서 달릴까요?" → 이어 가기. 잃은 기록 10초 이내, 같은 runId, `APP_GAP` 1개(US1-6, SC-007, FR-037).
 5. 측정 모드에서 4번을 공백 15초로 → 이어서 측정, 공백 35초로 → 묻지 않고 종료, `trackingEndReason=APP_EXIT`, 이동 3분·300m 이상이면 003 유효(FR-005).
-6. 달리는 중 설정에서 위치 권한 회수 → 앱 재실행 시 묻지 않고 종료, `PERMISSION_REVOKED`. 빠른 설정에서 위치 끔 → "위치를 잃어 기록을 멈췄어요", `LOCATION_OFF`(FR-008).
-7. 동작·피트니스 권한 거절 후 시작 → "케이던스는 기록되지 않아요" 1회, `cadenceSamples=[]`, 기록 정상(US2-3).
+6. 달리는 중 설정에서 위치 권한 회수 → 앱 재실행 시 묻지 않고 종료, `PERMISSION_REVOKED`. 빠른 설정에서 위치 끔 → "위치를 확인할 수 없어 기록을 멈췄어요", `LOCATION_OFF`(FR-008).
+7. 동작·피트니스 권한 거절 후 시작 → "이번에는 케이던스를 기록할 수 없어요" 1회, `cadenceSamples=[]`, 기록 정상(US2-3).
 8. `adb shell dumpsys deviceidle force-idle` 상태로 10분 → 위치 점 간격 1초 유지.
 9. `adb shell dumpsys battery set level 14` → 배터리 안내 1회(FR-009). 직접 일시정지 30분 유지(fake clock) → 종료 묻는 알림(US5-4). 30분 더 두면 자동 종료, `endedAt`=일시정지 시작 시각(US5-5).
 10. 측정 모드, 안전 상한을 debug 값 1분으로 → 음성 안내 뒤 확인 없이 종료(US1-7, FR-025).

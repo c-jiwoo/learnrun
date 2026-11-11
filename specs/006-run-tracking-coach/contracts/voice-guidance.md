@@ -30,7 +30,7 @@
 
 ### 처음 1km 과강도 대체
 
-008은 과강도 신호가 나면 거리와 관계없이 `source=FATIGUE`, `phraseKey=fatigue.overload` 요청을 보낸다. 러닝 거리가 1km 미만이면 006이 그 요청을 `pace.first_km_overload`("처음부터 너무 빨라요, 늦춰요")로 바꿔 한 번 재생하고 `triggerSignalId`를 유지한다(006 FR-019, 008 FR-025). 008은 처음 1km 여부를 따로 판단하지 않는다. 1km 이후에는 `fatigue.overload`를 그대로 재생한다. 결과는 원래 ticket에 `Spoken`으로 돌아간다.
+008은 과강도 신호가 나면 거리와 관계없이 `source=FATIGUE`, `phraseKey=fatigue.overload` 요청을 보낸다. 러닝 거리가 1km 미만이면 006이 그 요청을 `pace.first_km_overload`("처음부터 너무 빨라요, 속도를 줄이세요")로 바꿔 한 번 재생하고 `triggerSignalId`를 유지한다(006 FR-019, 008 FR-025). 008은 처음 1km 여부를 따로 판단하지 않는다. 1km 이후에는 `fatigue.overload`를 그대로 재생한다. 결과는 원래 ticket에 `Spoken`으로 돌아간다.
 
 ### 재생 규칙
 

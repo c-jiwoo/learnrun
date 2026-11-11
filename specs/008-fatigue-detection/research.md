@@ -59,9 +59,9 @@
 - **Decision**: `CoachingPolicy`는 신호 갱신을 받아 안내 결정(`CoachingDecision`)을 하나씩 내고, `FatigueSession`이 006 `VoiceGuidance.request`(`source=FATIGUE`)로 보낸다([contracts/live-coaching.md](contracts/live-coaching.md)).
   - 우선순위: 멈춤 > 과강도 > 피로 > 걷기 권유. 같은 tick에 여럿이면 가장 높은 하나만 내고 나머지는 다음 간격에 다시 평가한다(문장 이어 붙이기 없음).
   - 같은 `phraseKey`는 90초 간격, 한 러닝 3회까지. 4회째부터는 신호만 기록하고 `spoken=false`로 둔다. 멈춤은 한 번만.
-  - 피로 문구: 원인에 `CADENCE_DROP` 또는 `PACE_SLOWDOWN`이 있으면(케이던스 없이 `PACE_SLOWDOWN`만 있는 경우 포함, FR-018) `fatigue.cadence`("발걸음이 느려졌어요, 박자에 맞춰요") + 006 `MetronomeRequests.requestOn(FATIGUE, signalId)`, `PACE_UNSTABLE`뿐이면 `fatigue.unstable`("호흡을 고르고 가요")이고 메트로놈 요청 없음.
-  - 걷기 권유: `UserProfile.experience == NEW`이고 첫 피로 안내 뒤 신호가 2분 이상 열려 있으면 `fatigue.walk`("1분 걸어도 괜찮아요").
-  - 처음 1km 안 과강도도 008은 평소처럼 `fatigue.overload`를 요청한다. 거리 1km 전이면 006이 "처음부터 너무 빨라요, 늦춰요"(`pace.first_km_overload`)로 바꿔 말한다(006 FR-019, FR-025).
+  - 피로 문구: 원인에 `CADENCE_DROP` 또는 `PACE_SLOWDOWN`이 있으면(케이던스 없이 `PACE_SLOWDOWN`만 있는 경우 포함, FR-018) `fatigue.cadence`("발걸음이 느려졌어요, 박자에 맞춰 달리세요") + 006 `MetronomeRequests.requestOn(FATIGUE, signalId)`, `PACE_UNSTABLE`뿐이면 `fatigue.unstable`("숨을 고르면서 달리세요")이고 메트로놈 요청 없음.
+  - 걷기 권유: `UserProfile.experience == NEW`이고 첫 피로 안내 뒤 신호가 2분 이상 열려 있으면 `fatigue.walk`("잠깐 속도를 낮추고, 1분 동안 걸으세요").
+  - 처음 1km 안 과강도도 008은 평소처럼 `fatigue.overload`를 요청한다. 거리 1km 전이면 006이 "처음부터 너무 빨라요, 속도를 줄이세요"(`pace.first_km_overload`)로 바꿔 말한다(006 FR-019, FR-025).
   - 요청의 `expiresAfterMs`는 신호 판정 시각 + 10초까지 남은 시간이다. 006 `VoiceGuidance.results`가 `Spoken(at)`을 돌려주면 그 `at`으로 90초 간격·3회 상한을 세고, `VoiceLog`는 006이 남긴다. `Skipped`는 발화로 세지 않는다. 이어폰 없음·음악에 묻힘도 006이 재생했으면 `Spoken`이다.
 - **Rationale**: FR-018~FR-025. 우선순위는 FR-022 순서 앞에 FR-023 안전 문구를 둔다. 006과 겹칠 때 재생 순서(008 → 페이스)는 006 큐가 정한다. 처음 1km 판단을 006에 두면 008이 거리 상태를 따로 들고 있지 않아도 된다.
 - **Alternatives considered**: 008이 TTS를 직접 호출하면 006의 음악 낮추기·메트로놈 낮추기와 겹친다. 008 전용 출력 port(`CoachOutputPort`)는 006 `VoiceGuidance`와 같은 일을 두 번 정의한다.

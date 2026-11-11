@@ -25,7 +25,7 @@ import java.time.Instant
 /** 008·009·010이 읽는 피로·고심박 표본. 수치는 표본 값이며 008 판정 규칙이 아니다. */
 internal object FatigueSampleScenarios {
     // 기본 안전 문구(coach-rules.json safeStopPhrase)와 속도 조절 문구.
-    private const val SAFE_STOP = "멈추고 쉬어요"
+    private const val SAFE_STOP = "잠시 멈추고 쉬세요"
     private const val EASE_UP = "속도를 조금 줄여요"
 
     fun fatigue(f: SampleFactory): SampleBundle {

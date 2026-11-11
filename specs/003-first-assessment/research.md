@@ -115,7 +115,7 @@
 
 ## R13. 음성 문구
 
-- **Decision**: phrase key `assessment.start`("편하게 달려요, 숨이 차면 속도를 줄여요"), `assessment.segment.run`, `assessment.segment.walk`(2026-11-09부터 새 측정에서 재생하지 않음), `assessment.goal_reached`, `assessment.safety_limit`, `assessment.stopped`와 추천 이유 문구 key를 001 `PhraseRegistry`에 등록해 `checkCoachPhrases` 검사 대상에 넣는다. `shared/coach/coach-rules.json`은 규칙 원본이라 003이 고치지 않는다. 006 TTS가 재생한다. 시작 문구는 20자를 넘어 TTS 실측 검사가 필요하다.
+- **Decision**: phrase key `assessment.start`("편하게 달리세요, 숨이 차면 속도를 줄이세요"), `assessment.segment.run`, `assessment.segment.walk`(2026-11-09부터 새 측정에서 재생하지 않음), `assessment.goal_reached`, `assessment.safety_limit`, `assessment.stopped`와 추천 이유 문구 key를 001 `PhraseRegistry`에 등록해 `checkCoachPhrases` 검사 대상에 넣는다. `shared/coach/coach-rules.json`은 규칙 원본이라 003이 고치지 않는다. 006 TTS가 재생한다. 시작 문구는 20자를 넘어 TTS 실측 검사가 필요하다.
 - **Rationale**: 001 FR-023. 측정 문구도 같은 checker를 통과해야 한다.
 - **확인 필요(후속: 001 코치 규칙)**: 시작 문구가 실측 3초를 넘거나 쉼표로 이어진 두 절을 "한 문장"으로 인정하지 않으면 spec FR-003 문구를 고쳐야 한다.
 

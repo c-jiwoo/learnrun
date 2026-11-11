@@ -6,7 +6,7 @@ import com.learnrun.core.domain.port.PhraseRegistry
 
 /**
  * 008 코치 음성 문구(FR-018~FR-023). `CoachPhraseSources.ALL`에 등록해 `checkCoachPhrases`가 001 코치 규칙으로 검사한다.
- * `shared/coach/coach-rules.json`은 규칙 원본이라 문구를 넣지 않는다. 원인·질환·의료 판단을 말하지 않는다.
+ * 멈춤 안내는 `shared/coach/coach-rules.json`의 `safeStopPhrase`와 맞춘다. 원인·질환·의료 판단을 말하지 않는다.
  */
 object FatiguePhrases : PhraseSource {
     const val CADENCE = "fatigue.cadence"
@@ -17,11 +17,11 @@ object FatiguePhrases : PhraseSource {
 
     val VOICE: Map<String, String> =
         linkedMapOf(
-            CADENCE to "발걸음이 느려졌어요, 박자에 맞춰요",
-            UNSTABLE to "호흡을 고르고 가요",
-            OVERLOAD to "심박이 올라가요, 조금만 늦춰요",
-            WALK to "1분 걸어도 괜찮아요",
-            STOP to "멈추고 쉬어요",
+            CADENCE to "발걸음이 느려졌어요, 박자에 맞춰 달리세요",
+            UNSTABLE to "숨을 고르면서 달리세요",
+            OVERLOAD to "심박이 높아졌어요, 속도를 조금 줄이세요",
+            WALK to "잠깐 속도를 낮추고, 1분 동안 걸으세요",
+            STOP to "잠시 멈추고 쉬세요",
         )
 
     const val SECTION_CADENCE = "fatigue.section.cadence"

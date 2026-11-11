@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "rulesVersion": "1.0.0",
+  "rulesVersion": "1.0.1",
   "description": "앱 DefaultCoachPhraseRuleChecker(NOTIFICATION 채널)와 서버 CoachRuleCheck가 같은 판정을 내는지 보는 공용 사례(S15P31E104-280). 세 규칙(이름·해요체·금지 표현)만 비교한다. expected는 앱이 내는 위반 종류이고 서버는 그중 첫 번째를 낸다(검사 순서: 이름 → 해요체 → 금지 표현). forbiddenExpression은 금지 표현 사례가 걸려야 하는 규칙 파일의 표현이다.",
   "cases": [
     {
-      "text": "멈추고 쉬어요",
+      "text": "잠시 멈추고 쉬세요",
       "expected": [],
       "note": "안전 멈춤 문구"
     },

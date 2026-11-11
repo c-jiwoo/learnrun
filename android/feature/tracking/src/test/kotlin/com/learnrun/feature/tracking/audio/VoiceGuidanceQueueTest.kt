@@ -6,7 +6,9 @@ import com.learnrun.core.domain.tracking.GuidanceRequest
 import com.learnrun.core.domain.tracking.GuidanceResult
 import com.learnrun.core.domain.tracking.GuidanceSource
 import com.learnrun.core.domain.tracking.GuidanceTicket
+import com.learnrun.core.domain.tracking.Remaining
 import com.learnrun.core.domain.tracking.SkipReason
+import com.learnrun.core.domain.tracking.TrackingPhrases
 import com.learnrun.core.fixtures.tracking.ReplayClock
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -74,7 +76,9 @@ class VoiceGuidanceQueueTest {
                     "assessment.start",
                     "wind.headwind",
                     "battery.low",
-                ).forEach { register(it, if (it == "split.km") "{km}킬로, 남은 {remaining}이에요" else "$it 이에요", CoachChannel.VOICE) }
+                ).forEach {
+                    register(it, if (it == TrackingPhrases.SPLIT_KM) TrackingPhrases.text(it) else "$it 이에요", CoachChannel.VOICE)
+                }
             }
         var active = true
 
@@ -179,19 +183,27 @@ class VoiceGuidanceQueueTest {
         }
 
     @Test
-    fun `1km 구간 안내는 버리지 않고 재생 직전 값으로 문장을 다시 만든다`() =
-        harness { h ->
-            h.output.durationMs = 30_000
-            h.request("assessment.start", GuidanceSource.ASSESSMENT)
-            runCurrent()
-            var remaining = "20분"
-            val split = h.request("split.km", GuidanceSource.TRACKING, refreshArgs = { mapOf("km" to "1", "remaining" to remaining) })
-            remaining = "19분"
-            advanceTimeBy(31_000)
+    fun `1km 구간 안내는 버리지 않고 재생 직전 값으로 문장을 다시 만든다`() {
+        listOf(425.0 to "페이스는 7분 5초, ", null to "").forEach { (pace, paceClause) ->
+            harness { h ->
+                h.output.durationMs = 30_000
+                h.request("assessment.start", GuidanceSource.ASSESSMENT)
+                runCurrent()
+                var remaining = Remaining.Time(20 * 60_000L)
+                val split =
+                    h.request(
+                        TrackingPhrases.SPLIT_KM,
+                        GuidanceSource.TRACKING,
+                        refreshArgs = { TrackingPhrases.splitArgs(1, pace, remaining) },
+                    )
+                remaining = Remaining.Time(19 * 60_000L)
+                advanceTimeBy(31_000)
 
-            val result = h.results[split] as GuidanceResult.Spoken
-            assertEquals("1킬로, 남은 19분이에요", result.text)
+                val result = h.results[split] as GuidanceResult.Spoken
+                assertEquals("1킬로 달렸어요, ${paceClause}앞으로 19분 남았어요", result.text)
+            }
         }
+    }
 
     @Test
     fun `008 요청은 요청에 담긴 만료만 따르고 null이면 오래 기다려도 재생한다`() =

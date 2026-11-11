@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.0.1",
   "displayName": "코치",
   "speechLevel": "HAEYO",
   "maxSentencesPerUtterance": 1,
@@ -21,7 +21,7 @@
     "병원에 갈 필요 없어요",
     "괜찮을 거예요"
   ],
-  "safeStopPhrase": "멈추고 쉬어요",
+  "safeStopPhrase": "잠시 멈추고 쉬세요",
   "screenPhraseTemplates": {
     "report.level.higher": "오늘 기록이면 {stage}단계도 깰 수 있어요",
     "report.level.retry": "다시 도전해 볼까요?"

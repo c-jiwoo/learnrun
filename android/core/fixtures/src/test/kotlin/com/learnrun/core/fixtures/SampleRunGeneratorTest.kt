@@ -249,7 +249,7 @@ class SampleRunGeneratorTest {
             val logs = run.tracking.voiceLogs
             assertTrue(logs.isNotEmpty())
             logs.forEach {
-                assertEquals("멈추고 쉬어요", it.text)
+                assertEquals("잠시 멈추고 쉬세요", it.text)
                 assertTrue(it.triggerSignalId in signalIds)
             }
             assertNotNull(run.tracking.fatigueEvaluation?.hrLimitBpm)

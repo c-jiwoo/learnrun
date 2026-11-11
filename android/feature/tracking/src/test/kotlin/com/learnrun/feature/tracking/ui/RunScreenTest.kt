@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import com.learnrun.core.domain.assessment.AssessmentRules
 import com.learnrun.core.domain.common.DomainError
+import com.learnrun.core.domain.fatigue.FatiguePhrases
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.CadenceSource
 import com.learnrun.core.domain.model.run.PauseKind
@@ -28,6 +29,7 @@ import com.learnrun.core.domain.tracking.RecoveryPrompt
 import com.learnrun.core.domain.tracking.Remaining
 import com.learnrun.core.domain.tracking.RunSessionSnapshot
 import com.learnrun.core.domain.tracking.RunSessionState
+import com.learnrun.core.domain.tracking.TrackingPhrases
 import com.learnrun.core.domain.watch.WatchStatus
 import com.learnrun.core.fixtures.tracking.TrackReplaySource
 import com.learnrun.core.fixtures.tracking.TrackingStarts
@@ -233,11 +235,20 @@ class RunScreenTest {
     }
 
     @Test
+    fun `빠름과 케이던스 화면 안내가 음성 문구와 일치한다`() {
+        show(RunUiState(running.copy(paceState = PaceState.FAST)))
+        compose.onNodeWithText(TrackingPhrases.text(TrackingPhrases.FAST)).assertIsDisplayed()
+
+        show(RunUiState(running.copy(metronome = MetronomeView(true, 170)), metronomeSuggested = true))
+        compose.onNodeWithText(FatiguePhrases.VOICE.getValue(FatiguePhrases.CADENCE)).assertIsDisplayed()
+    }
+
+    @Test
     fun `목표를 채우면 목표 도달 카드를 보이고, 계속 달리면 조작 독으로 돌아간다`() {
         show(RunUiState(running.copy(remaining = Remaining.Time(0), goalCompleted = true)))
 
         compose.onNodeWithTag(RunScreenTags.GOAL_CARD).assertIsDisplayed()
-        compose.onNodeWithText("목표를 채웠어요!").assertIsDisplayed()
+        compose.onNodeWithText("오늘 목표를 달성했어요!").assertIsDisplayed()
         compose.onNodeWithText("계속 달리기").performClick()
 
         compose.onNodeWithTag(RunScreenTags.GOAL_CARD).assertDoesNotExist()

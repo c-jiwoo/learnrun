@@ -68,17 +68,17 @@ FINISHING ──tracking 확정·outbox 추가──▶ (행 삭제) ──▶ 0
 
 | phraseKey | 문구(요지) | 우선순위 | 최소 반복 | 만료 |
 | --- | --- | --- | --- | --- |
-| `tracking.location_lost` | 위치를 잃어 기록을 멈췄어요 | 0 안전 | — | 10초 |
+| `tracking.location_lost` | 위치를 확인할 수 없어 기록을 멈췄어요 | 0 안전 | — | 10초 |
 | `assessment.*` | 003 문구(시작·목표 도달·안전 상한) | 0 안전 | — | 10초 |
 | `fatigue.*` | 008 상태 안내 | 2 | 008이 관리 | 008이 정함(신호 판정 뒤 10초) |
-| `pace.first_km` / `pace.first_km_overload` | 처음 1km는 참아요 / 처음부터 너무 빨라요, 늦춰요 | 3 | 60초 | 7초, 상태가 바뀌면 버림 |
-| `pace.fast` / `pace.in_range` / `pace.sway` | 조금 빨라요 / 목표 페이스예요 / 페이스를 고르게 가요 | 3 | 60초 | 7초, 상태가 바뀌면 버림 |
+| `pace.first_km` / `pace.first_km_overload` | 초반에는 조금 천천히 달리세요 / 처음부터 너무 빨라요, 속도를 줄이세요 | 3 | 60초 | 7초, 상태가 바뀌면 버림 |
+| `pace.fast` / `pace.in_range` / `pace.sway` | 속도를 조금 줄이세요 / 좋아요, 지금 속도를 유지하세요 / 일정한 속도로 달리세요 | 3 | 60초 | 7초, 상태가 바뀌면 버림 |
 | `split.km` | N킬로 구간 페이스와 남은 시간(거리) | 3 | — | 없음, 재생 직전 다시 만듦 |
-| `goal.completed` | 목표를 채웠어요 | 3 | 러닝당 1회 | 10초 |
-| `cadence.unavailable` | 케이던스는 기록되지 않아요 | 4 | 러닝당 1회 | 10초 |
-| `wind.headwind` | 맞바람 구간이에요 | 4 | 3분 | 10초 |
+| `goal.completed` | 오늘 목표를 달성했어요 | 3 | 러닝당 1회 | 10초 |
+| `cadence.unavailable` | 이번에는 케이던스를 기록할 수 없어요 | 4 | 러닝당 1회 | 10초 |
+| `wind.headwind` | 지금은 맞바람이 불어요 | 4 | 3분 | 10초 |
 | `battery.low` | 배터리 안내 | 4 | 러닝당 1회 | 10초 |
-| `metronome.cadence_drop` | 발걸음이 느려졌어요, 박자에 맞춰요 | 2(008 소유) | 008이 관리 | 008이 정함(신호 판정 뒤 10초) |
+| `metronome.cadence_drop` | 발걸음이 느려졌어요, 박자에 맞춰 달리세요 | 2(008 소유) | 008이 관리 | 008이 정함(신호 판정 뒤 10초) |
 
 느림(`SLOW`)은 게이지에만 보이고 문구가 없다. `goalCompletedAt`이 생긴 뒤에는 `pace.*`·`split.km`을 요청하지 않는다(spec FR-018·025, 2026-10-20 clarify).
 

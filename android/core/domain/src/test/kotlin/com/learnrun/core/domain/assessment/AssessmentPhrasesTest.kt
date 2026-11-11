@@ -33,6 +33,6 @@ class AssessmentPhrasesTest {
 
     @Test
     fun `시작 문구는 spec FR-003과 같다`() {
-        assertEquals("편하게 달려요, 숨이 차면 속도를 줄여요", AssessmentPhrases.VOICE[AssessmentPhrases.START])
+        assertEquals("편하게 달리세요, 숨이 차면 속도를 줄이세요", AssessmentPhrases.VOICE[AssessmentPhrases.START])
     }
 }
