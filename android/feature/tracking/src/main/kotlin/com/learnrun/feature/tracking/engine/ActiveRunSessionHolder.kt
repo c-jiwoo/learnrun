@@ -91,6 +91,23 @@ class ActiveRunSessionHolder
             finishedFlow.compareAndSet(runId, null)
         }
 
+        private val discardedFlow = MutableStateFlow<RunId?>(null)
+
+        /**
+         * 워밍업 3분을 못 채워 저장하지 않고 지운 run(009 FR-006, 2026-11-06). 결과 화면 대신 홈으로 보내고 안내한다.
+         * [finishedRun]과 같은 이유로 값을 남겨 두고, 보낸 뒤 [consumeDiscarded]로 지운다.
+         */
+        val discardedRun: StateFlow<RunId?> = discardedFlow.asStateFlow()
+
+        fun markDiscarded(runId: RunId) {
+            if (silentRuns.remove(runId)) return
+            discardedFlow.value = runId
+        }
+
+        fun consumeDiscarded(runId: RunId) {
+            discardedFlow.compareAndSet(runId, null)
+        }
+
         /** 달리기가 끝나면 snapshot과 경로를 비운다. 아직 알리지 못한 버린 샘플 수가 있으면 먼저 알린다. */
         fun clear() {
             if (dropped > 0) eventFlow.tryEmit(RunEvent.SamplesDropped(dropped))

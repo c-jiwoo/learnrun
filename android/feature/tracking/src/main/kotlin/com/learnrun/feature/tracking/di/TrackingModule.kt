@@ -6,6 +6,7 @@ import com.learnrun.core.domain.coach.CoachPhraseSources
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.port.PhraseRegistry
+import com.learnrun.core.domain.report.UploadHoldRepository
 import com.learnrun.core.domain.tracking.LiveRouteReader
 import com.learnrun.core.domain.tracking.MetronomeRequests
 import com.learnrun.core.domain.tracking.MonotonicClock
@@ -174,6 +175,10 @@ abstract class TrackingBindings {
 
     @BindsOptionalOf
     abstract fun watchStatusProvider(): WatchStatusProvider
+
+    // 009 core/data가 provide한다. 워밍업 3분 미만 기록을 종료 직후 지울 때 쓴다(FR-006, 2026-11-06).
+    @BindsOptionalOf
+    abstract fun uploadHoldRepository(): UploadHoldRepository
 
     // 013이 provide하면 휴대폰+워치 기록을 만들기 전에 워치 시작을 확인한다(013 FR-012).
     @BindsOptionalOf

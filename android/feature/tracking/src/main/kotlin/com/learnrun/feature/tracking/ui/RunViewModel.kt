@@ -81,6 +81,9 @@ class RunViewModel
         /** 확정했지만 아직 결과 화면으로 보내지 않은 run. 구독 전에 끝났어도 다시 준다. 보낸 뒤 [onFinishedShown]을 부른다. */
         val finished: Flow<RunId> = reader.finishedRun.filterNotNull()
 
+        /** 워밍업 3분을 못 채워 저장하지 않은 run. 결과 화면 대신 홈으로 보낸 뒤 [onDiscardedShown]을 부른다(009 FR-006). */
+        val discarded: Flow<RunId> = reader.discardedRun.filterNotNull()
+
         // 같은 run의 경로만 지도 모델로 바꾼다. 긴 달리기에서도 메인 스레드를 막지 않게 Default에서 바꾼다.
         private val route: Flow<Pair<LiveRouteMapData, LiveRouteCurrent?>> =
             combine(reader.snapshot, routes.liveRoute, ::routeOfRun)
@@ -110,6 +113,8 @@ class RunViewModel
         }
 
         fun onFinishedShown(runId: RunId) = reader.consumeFinished(runId)
+
+        fun onDiscardedShown(runId: RunId) = reader.consumeDiscarded(runId)
 
         /** 카카오맵 오류. 이번 run이 끝날 때까지 지도 자리를 대체 화면으로 그린다. 기록·코칭은 그대로다. */
         fun onMapError() {
