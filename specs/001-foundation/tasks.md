@@ -394,6 +394,10 @@ Epic: S15P31E104-82
 
 - [x] T247 공용 글자 스타일 줄바꿈을 어절 단위(`WordBreak.Phrase`)로 바꿔 단어 중간에서 끊기지 않게 하고, 한 줄 라벨은 넘치면 말줄임한다. `DESIGN.md`에 규칙을 적는다 (android/core/designsystem/.../theme/LearnRunTypography.kt, DESIGN.md) (S15P31E104-528)
 
+2026-11-11 마스코트 속도(C3):
+
+- [x] T248 홈 마스코트·지형 연출 루프를 시스템 애니메이터 배율로 나눠 폰 설정(0.5배 등)과 상관없이 실제 시간 속도로 돌린다. 배율 0(애니메이션 끄기)이면 멈춘 첫 프레임을 그린다 (android/core/designsystem/.../component/diorama/) (S15P31E104-536)
+
 ---
 
 ## Phase 10: User Story 7 - 계정은 그대로 두고 기록을 처음부터 다시 시작한다 (Priority: P2) (S15P31E104-354)

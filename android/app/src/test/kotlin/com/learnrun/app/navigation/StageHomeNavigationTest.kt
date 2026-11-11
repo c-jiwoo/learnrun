@@ -101,7 +101,7 @@ class StageHomeNavigationTest {
         composeRule.runOnIdle { reader.publish(readyStagePlan()) }
         composeRule.onNodeWithTag("stage_current_stage").assertTextContains("5", substring = true)
         openSheet("stage_node_current")
-        composeRule.onNodeWithTag("stage_next_goal").assertTextContains("20", substring = true)
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("20", substring = true)
     }
 
     @Test
@@ -114,7 +114,7 @@ class StageHomeNavigationTest {
         // 오늘 추천 회차(기록 도전) 섬을 눌러 단계 시트를 연다.
         openSheet("stage_node_next")
         composeRule.onNodeWithTag("stage_next_kind").assertTextContains("기록 도전", substring = true)
-        composeRule.onNodeWithTag("stage_next_goal").assertTextContains("24", substring = true)
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("24", substring = true)
     }
 
     @Test

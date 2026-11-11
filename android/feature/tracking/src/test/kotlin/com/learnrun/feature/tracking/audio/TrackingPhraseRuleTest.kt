@@ -68,6 +68,21 @@ class TrackingPhraseRuleTest {
     }
 
     @Test
+    fun `절반 안내는 남은 양을 채운 해요체 한 문장이고 카운트다운은 10부터 1까지 숫자만 읽는다`() {
+        val half =
+            TrackingPhrases
+                .halfArgs(
+                    Remaining.Time(15 * 60_000L),
+                ).entries
+                .fold(TrackingPhrases.text(TrackingPhrases.GOAL_HALF)) { text, (key, value) ->
+                    text.replace("{$key}", value)
+                }
+        assertEquals("절반을 달렸어요, 앞으로 15분 남았어요", half)
+        assertEquals(emptyList<Any>(), checker.check(half, CoachChannel.VOICE, rules).filter { it.severity == RuleSeverity.ERROR })
+        assertEquals((10 downTo 1).map { it.toString() }, (10 downTo 1).map { TrackingPhrases.text(TrackingPhrases.countdown(it)) })
+    }
+
+    @Test
     fun `페이스가 없는 구간은 페이스 설명을 생략하고 거리와 남은 양만 읽는다`() {
         val text = fill(TrackingPhrases.splitArgs(1, null, Remaining.Time(20 * 60_000L)))
 
