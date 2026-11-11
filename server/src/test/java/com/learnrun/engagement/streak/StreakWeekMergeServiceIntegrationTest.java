@@ -29,12 +29,14 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /**
  * T032: 주 결과는 success OR·completedCount max·state max·best max로 합치고(research R3), 성공 주는 서버에 동기화된 인정
- * run이 빈도 이상일 때만 받는다. 실제 PostgreSQL 16(embedded)에서 012 계약과 대조한다.
+ * run이 빈도 이상일 때만 받는다. T089: 2026-11-09 주부터는 인정 run 1개면 받는다(FR-006, 2026-11-11). 실제 PostgreSQL
+ * 16(embedded)에서 012 계약과 대조한다.
  */
 class StreakWeekMergeServiceIntegrationTest extends EmbeddedPostgresIntegrationTest {
   private static final String SYNC = "/api/v1/me/engagement/streak-weeks:sync";
   private static final String LIST = "/api/v1/me/streak-weeks";
   private static final LocalDate WEEK = RunSamples.MONDAY;
+  private static final LocalDate ONE_RUN_WEEK = LocalDate.parse("2026-11-09");
   private final OpenApiContractValidator contract =
       OpenApiContractValidator.forSpec("012-streak-xp-notifications");
 
@@ -86,6 +88,28 @@ class StreakWeekMergeServiceIntegrationTest extends EmbeddedPostgresIntegrationT
   }
 
   @Test
+  @DisplayName("2026-11-09 주부터는 인정 run이 1개면 빈도가 3이어도 성공 주를 받는다")
+  void oneRunWeekAcceptsSingleRun() {
+    TestAccount account = createAccount();
+    recognizedRuns(account, 1, Instant.parse("2026-11-08T22:00:00Z"));
+
+    JsonNode result = sync(account, 1, week(ONE_RUN_WEEK, 1, true, "OPEN"));
+
+    assertEquals("MERGED", result.get("results").get(0).get("outcome").asText());
+    assertEquals(true, result.get("results").get(0).get("stored").get("success").asBoolean());
+  }
+
+  @Test
+  @DisplayName("2026-11-09 주라도 서버에 인정 run이 없으면 RUNS_NOT_SYNCED다")
+  void oneRunWeekRejectsWithoutRuns() {
+    TestAccount account = createAccount();
+
+    JsonNode result = sync(account, 1, week(ONE_RUN_WEEK, 1, true, "OPEN"));
+
+    assertEquals("RUNS_NOT_SYNCED", result.get("results").get(0).get("outcome").asText());
+  }
+
+  @Test
   @DisplayName("저장된 주와 빈도가 다르면 FREQUENCY_MISMATCH이고 FINAL 주는 잠근다")
   void frequencyMismatchAndFinalLock() {
     TestAccount account = createAccount();
@@ -122,23 +146,35 @@ class StreakWeekMergeServiceIntegrationTest extends EmbeddedPostgresIntegrationT
   }
 
   private Map<String, Object> week(int completed, @Nullable Boolean success, String state) {
+    return week(WEEK, completed, success, state);
+  }
+
+  private Map<String, Object> week(
+      LocalDate weekStart, int completed, @Nullable Boolean success, String state) {
     Map<String, Object> week = new LinkedHashMap<>();
-    week.put("weekStart", WEEK.toString());
+    week.put("weekStart", weekStart.toString());
     week.put("weeklyFrequency", 3);
     week.put("completedCount", completed);
     week.put("success", success);
     week.put("state", state);
     week.put("zoneId", "Asia/Seoul");
-    week.put("closesAt", "2026-10-25T15:00:00Z");
-    week.put("evaluatedAt", "OPEN".equals(state) ? null : "2026-10-18T15:00:00Z");
+    week.put("closesAt", weekStart.plusDays(14).atStartOfDay().minusHours(9) + ":00Z");
+    week.put(
+        "evaluatedAt",
+        "OPEN".equals(state) ? null : weekStart.plusDays(7).atStartOfDay().minusHours(9) + ":00Z");
     return week;
   }
 
   @SneakyThrows
   private void recognizedRuns(TestAccount account, int count) {
+    recognizedRuns(account, count, RunSamples.STARTED_AT);
+  }
+
+  @SneakyThrows
+  private void recognizedRuns(TestAccount account, int count, Instant firstStart) {
     for (int i = 0; i < count; i++) {
       UUID runId = UUID.randomUUID();
-      Instant startedAt = RunSamples.STARTED_AT.plusSeconds(3600L * i);
+      Instant startedAt = firstStart.plusSeconds(3600L * i);
       Instant endedAt = startedAt.plusSeconds(1800);
       ObjectNode[] items = {
         item(objectMapper, runId, "start", RunSamples.start(startedAt)),
