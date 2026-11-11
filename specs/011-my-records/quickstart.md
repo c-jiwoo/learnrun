@@ -94,16 +94,22 @@ Debug UI 측정은 병목 조사에만 쓰고 위 성능 판정과 구분한다.
 | 시나리오 | 입력 | 기대 결과 |
 | --- | --- | --- |
 | `PHRASE_EIFFEL` | 누적 3km, 대상 에펠탑 0.33km | "에펠탑 높이 9개만큼 달렸어요" |
-| `PHRASE_HALF` | 누적 200km, 대상 서울–부산 400km | "서울에서 부산까지의 절반" |
+| `PHRASE_HALF` | 누적 218.5km, 대상 제주 올레길 완주 437km | "제주 올레길 완주의 절반" |
 | `PHRASE_TABLE_20` | 누적 0, 0.03, 0.5, 1, 1.5, 3, 4, 8, 12, 21.1, 30, 40, 42.195, 60, 100, 140, 200, 300, 600, 6,000km | 각 문구가 범위·범위 밖 대체·0km 안내·반올림 규칙과 일치(SC-004) |
-| `FALLBACK_NEAREST` | 누적 6,000km(표 최대 494km의 10배 초과) | 가장 가까운 한강 길이 하나 |
+| `FALLBACK_NEAREST` | 누적 5,000,000km(표 최대 384,400km의 10배 초과) | 가장 가까운 달까지 거리 하나 |
 | `ROTATE` | 누적 4km, 고정 Random | 다시 열면 첫 대상이 바뀜. 후보 1개면 유지 |
 | `SUM_ALL` | 스테이지 10km + 측정 5km | 15km |
-| `MILESTONE_ONCE` | 누적 40km에서 3km run 완료 | `FULL_MARATHON` 이정표 1개, 009 축하 1회 후 celebratedAt 채움. 재열람·재전송·복원 후 재축하 0건 |
+| `MILESTONE_ONCE` | 누적 10km에서 3km run 완료 | `MARIANA_TRENCH` 이정표 1개, 009 축하 1회 후 celebratedAt 채움. 재열람·재전송·복원 후 재축하 0건 |
 | `MILESTONE_RESTORE` | 서버 전체 복원으로 run 50km 수신(`RunCompleted` origin `SYNC_RESTORE`), 이정표 없음 | 이정표 생성 0건, `RESTORE` 열람 표시 |
-| `MILESTONE_ORIGIN` | 누적 40km에서 휴대폰으로 끝낸 3km run(`LOCAL_FINISH`), 같은 조건에서 워치에서 넘어온 3km run(`WATCH_TRANSFER`) | 각 경우 `FULL_MARATHON` 이정표 1개 |
+| `MILESTONE_ORIGIN` | 누적 10km에서 휴대폰으로 끝낸 3km run(`LOCAL_FINISH`), 같은 조건에서 워치에서 넘어온 3km run(`WATCH_TRANSFER`) | 각 경우 `MARIANA_TRENCH` 이정표 1개 |
 | `OTHER_USER` | 내 run 10km + 같은 기기 Room에 남은 다른 userId run 50km | 누적 10km, 다른 사용자 run으로 이정표·문구가 바뀌지 않음(FR-020) |
 | `ZERO` | 누적 0 | "첫 러닝을 하면 비교가 시작돼요" |
+| `CATALOG_18` | 카탈로그 | 버전 `2026-11-11`, 18개 key·거리·순서가 spec Assumptions 표와 같음. 서버 허용 목록도 같음 |
+| `SCENE_HOME` | 누적 37.42km | 마스코트가 마리아나 해구와 파나마 운하 사이, 처음 문구 "마리아나 해구 깊이 3개만큼 달렸어요", 아래 "다음 목표까지 44.6km" |
+| `SCENE_FOCUS` | 누적 37.42km에서 제주 올레길·에베레스트를 누름 | "400km 남았어요" / "28.6km 더 달렸어요"(막대 가득) |
+| `SCENE_TAP_HOME` | 내 위치에서 카드를 두 번 누름 | 장면 위치 그대로, 문구가 마리아나 해구 ↔ 파나마 운하로 바뀜 |
+| `SCENE_NEW_PASS` | 마지막으로 보여 준 76km, 지금 84km | 76km 위치에서 84km까지 이동하며 `PANAMA_CANAL` 강조 1회, 다시 들어오면 연출 없음 |
+| `SCENE_SPACE` | 누적 38,000km | 마스코트가 우주 구간에서 비행 자세, 아래 "다음 목표까지 2,075km" |
 
 ## 5. 앨범 (US5, FR-021~023, SC-009)
 
