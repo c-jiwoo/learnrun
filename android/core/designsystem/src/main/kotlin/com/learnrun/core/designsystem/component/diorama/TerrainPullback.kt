@@ -30,6 +30,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.learnrun.core.designsystem.component.PreviewScreen
+import com.learnrun.core.designsystem.component.animatorDurationScale
+import com.learnrun.core.designsystem.component.contentLoopMillis
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.designsystem.theme.ZonePalette
 
@@ -88,10 +90,12 @@ fun TerrainPullback(
 @Composable
 private fun pullbackClock(): State<Float> {
     if (LocalInspectionMode.current) return remember { mutableFloatStateOf(STILL_MS) }
+    // 내용 루프라 시스템 애니메이션 배율을 상쇄해 실제 시간으로 돈다. 애니메이션 끄기면 미리보기처럼 도시 카드에서 멈춘다.
+    val cycle = contentLoopMillis(CYCLE_MS.toInt(), animatorDurationScale()) ?: return remember { mutableFloatStateOf(STILL_MS) }
     return rememberInfiniteTransition(label = "terrainPullback").animateFloat(
         initialValue = 0f,
         targetValue = CYCLE_MS,
-        animationSpec = infiniteRepeatable(tween(CYCLE_MS.toInt(), easing = LinearEasing), RepeatMode.Restart),
+        animationSpec = infiniteRepeatable(tween(cycle, easing = LinearEasing), RepeatMode.Restart),
         label = "terrainPullbackClock",
     )
 }

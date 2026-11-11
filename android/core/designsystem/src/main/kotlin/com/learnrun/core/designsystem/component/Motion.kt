@@ -1,5 +1,10 @@
 package com.learnrun.core.designsystem.component
 
+import android.content.ContentResolver
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -17,9 +22,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
@@ -32,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
@@ -40,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import kotlinx.coroutines.flow.first
 import kotlin.math.PI
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 // DESIGN.md `모션`. 화면은 여기 helper와 LearnRunTheme.motion 토큰으로 움직임을 넣는다.
@@ -180,6 +189,41 @@ fun animatedProgress(
     LaunchedEffect(clamped) { progress.animateTo(clamped, motion.medium.tween()) }
     return progress.asState()
 }
+
+/**
+ * 시스템 "애니메이터 길이 배율"(개발자 옵션·접근성의 애니메이션 배율). Compose 애니메이션은 이 값을 길이에 곱한다.
+ * 마스코트·지형 연출처럼 화면 전환이 아닌 내용 루프는 [contentLoopMillis]로 이 값을 상쇄해 실제 시간 속도로 돌린다.
+ * 설정이 바뀌면 다시 읽는다. 미리보기는 1이다.
+ */
+@Composable
+fun animatorDurationScale(): Float {
+    if (LocalInspectionMode.current) return 1f
+    val resolver = LocalContext.current.contentResolver
+    val scale = remember { mutableFloatStateOf(readAnimatorDurationScale(resolver)) }
+    DisposableEffect(resolver) {
+        val observer =
+            object : ContentObserver(Handler(Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean) {
+                    scale.floatValue = readAnimatorDurationScale(resolver)
+                }
+            }
+        resolver.registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, observer)
+        onDispose { resolver.unregisterContentObserver(observer) }
+    }
+    return scale.floatValue
+}
+
+private fun readAnimatorDurationScale(resolver: ContentResolver): Float =
+    Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+
+/**
+ * 실제 [realMillis] 동안 한 바퀴 돌게 시스템 배율 [durationScale]을 상쇄한 tween 길이. 배율이 0(애니메이션 끄기)이면 null이고,
+ * 쓰는 쪽은 루프를 돌리지 않고 멈춘 그림을 그린다(움직임 줄이기 존중).
+ */
+fun contentLoopMillis(
+    realMillis: Int,
+    durationScale: Float,
+): Int? = if (durationScale <= 0f) null else (realMillis / durationScale).roundToInt().coerceAtLeast(1)
 
 @Preview(name = "enterUp")
 @Composable
