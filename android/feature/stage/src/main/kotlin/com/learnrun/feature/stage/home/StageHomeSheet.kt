@@ -77,6 +77,7 @@ internal fun StageSheet(
     onStartChallenge: (Int) -> Unit,
     onOpenStage: (Int) -> Unit,
     onSetNextGoal: () -> Unit = {},
+    stageContent: @Composable ((stage: Int) -> Unit)? = null,
     scrim: (DrawScope.(Color) -> Unit)? = null,
 ) {
     // 어느 단계를 열어도 시트 높이는 같다. 가장 긴 내용(기록 도전·잠긴 단계 기록 도전)이 스크롤 없이 들어가는 높이에 맞추고,
@@ -97,7 +98,13 @@ internal fun StageSheet(
             extra = LearnRunTheme.sizes.primaryButtonHeight + LearnRunTheme.spacing.md,
             modifier = Modifier.weight(1f, fill = false),
         ) {
-            if (unavailable) LockedStageBody(plan, stage) else SheetContent(plan, stage, onOpenStage, onSetNextGoal)
+            if (unavailable) {
+                LockedStageBody(plan, stage)
+            } else {
+                SheetContent(plan, stage, onOpenStage, onSetNextGoal)
+                // 단계마다 다른 모듈이 붙이는 내용(018 1단계 배치 요약 등). 시트 높이 기준에는 넣지 않고, 길면 이 칸 안에서 스크롤한다.
+                stageContent?.invoke(stage)
+            }
         }
         if (!unavailable) SheetButton(plan, stage, onStartRun, onStartChallenge)
     }

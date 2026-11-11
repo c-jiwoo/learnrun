@@ -384,7 +384,7 @@ fun LearnRunNavHost(
     notificationSettings: (@Composable (onBack: () -> Unit) -> Unit)? = null,
     // 012 홈 상단 누적 XP·연속 표시, 홈 이번 주 목표 달성 카드, 기록 탭 상단 요약. null이면 그리지 않는다.
     homeTopBar: (@Composable () -> Unit)? = null,
-    homeLeadingCard: (@Composable () -> Unit)? = null,
+    homeStageSheetContent: (@Composable (stage: Int) -> Unit)? = null,
     homeBottomCard: (@Composable () -> Unit)? = null,
     // 012 누적 XP·연속 주. 홈 안내 카드의 "연속 N주"가 위 줄과 같은 값을 쓰게 넘긴다(012 FR-011). null이면 004 테스트용 값을 쓴다.
     homeProgress: (@Composable () -> HomeProgress)? = null,
@@ -635,7 +635,7 @@ fun LearnRunNavHost(
                                 modifier = Modifier.testTag(NavigationTestTags.STAGE_HOME),
                                 topBarContent = homeTopBar,
                                 progress = homeProgress?.invoke(),
-                                leadingCardContent = homeLeadingCard,
+                                stageSheetContent = homeStageSheetContent,
                                 bottomCardContent = homeBottomCard,
                             )
                         }

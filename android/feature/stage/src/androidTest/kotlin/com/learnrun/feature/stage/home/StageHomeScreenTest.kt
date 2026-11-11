@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -43,6 +44,7 @@ import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 import kotlinx.coroutines.awaitCancellation
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -87,6 +89,31 @@ class StageHomeScreenTest {
         composeRule.onNodeWithTag("stage_next_kind").assertTextContains("기록 유지", substring = true)
         composeRule.onNodeWithTag("stage_next_goal").assertTextContains("20", substring = true)
         composeRule.runOnIdle { assertEquals(listOf(displayed), shown) }
+    }
+
+    // 018 T137: 단계 시트 slot은 연 단계 번호를 받아 설명 아래, 출발 버튼 위에 그린다. 홈 아래 안내에는 그리지 않는다.
+    @Test
+    fun stageSheetSlotDrawsBetweenGoalAndStartButton() {
+        val opened = mutableListOf<Int>()
+        composeRule.setContent {
+            StageHomeScreen(
+                readyPlan(completedRuns = 0),
+                lockedContent = {},
+                onStartRun = {},
+                stageSheetContent = { stage ->
+                    opened += stage
+                    Text("단계 $stage 요약", modifier = Modifier.testTag("stage_sheet_extra"))
+                },
+            )
+        }
+        composeRule.onNodeWithTag("stage_sheet_extra").assertDoesNotExist()
+        openSheet("stage_node_current")
+        val goal = composeRule.onNodeWithTag("stage_next_goal").getUnclippedBoundsInRoot().top
+        val extra = composeRule.onNodeWithTag("stage_sheet_extra").getUnclippedBoundsInRoot().top
+        val button = composeRule.onNodeWithTag("stage_start_run").getUnclippedBoundsInRoot().top
+        assertTrue("목표 $goal < slot $extra", goal < extra)
+        assertTrue("slot $extra < 버튼 $button", extra < button)
+        composeRule.runOnIdle { assertTrue(opened.isNotEmpty() && opened.all { it == 5 }) }
     }
 
     // 012 T028·T045: 상단 보상·하단 카드 slot은 READY 홈에만 그리고 잠금 화면에는 그리지 않는다.

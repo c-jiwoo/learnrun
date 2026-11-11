@@ -51,7 +51,7 @@ fun EngagementSummaryHeaderRoute(
     EngagementSummaryHeader(totalXp = total, streak = streak, modifier = modifier)
 }
 
-/** 004 홈 `bottomCardContent` slot의 첫 측정 배치 요약 카드(018 FR-047). 보일 조건은 [PlacementSummaryViewModel]이 정한다. */
+/** 004 1단계 시트 `stageSheetContent` slot의 첫 측정 배치 요약(018 FR-047). 보일 조건은 [PlacementSummaryViewModel]이 정한다. */
 @Composable
 fun PlacementSummaryCardRoute(
     viewModel: PlacementSummaryViewModel,
@@ -59,9 +59,5 @@ fun PlacementSummaryCardRoute(
 ) {
     val card by viewModel.card.collectAsStateWithLifecycle()
     val state = card ?: return
-    PlacementSummaryCard(
-        sections = state.sections,
-        onDismiss = { viewModel.dismiss(state.runId) },
-        modifier = modifier,
-    )
+    PlacementSummaryCard(sections = state.sections, modifier = modifier)
 }
