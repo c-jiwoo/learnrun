@@ -320,9 +320,10 @@ class MainActivity : ComponentActivity() {
                                     val streak by summary.streakSummary.collectAsStateWithLifecycle()
                                     HomeProgress(xp = total, streakWeeks = streak?.currentStreak ?: 0)
                                 },
+                                // 018 US8 첫 측정 배치 요약. 상태 카드보다 위에 두어 첫 측정 직후 스크롤 없이 보인다(T135).
+                                // 첫 기록 유지·기록 도전 러닝 전까지, 닫기 전까지만 보인다.
+                                homeLeadingCard = { PlacementSummaryCardRoute(viewModel = hiltViewModel()) },
                                 homeBottomCard = {
-                                    // 018 US8 첫 측정 배치 요약. 첫 기록 유지·기록 도전 러닝 전까지, 닫기 전까지만 보인다.
-                                    PlacementSummaryCardRoute(viewModel = hiltViewModel())
                                     val summary: EngagementSummaryViewModel = hiltViewModel()
                                     val reminderEnabled by summary.reminderEnabled.collectAsStateWithLifecycle()
                                     WeeklyGoalCardRoute(viewModel = summary, reminderEnabled = reminderEnabled)
