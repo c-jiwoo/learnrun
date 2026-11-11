@@ -218,6 +218,24 @@ class PlacementCheckTest {
   }
 
   @Test
+  void 늘리기_줄이기는_갈_수_있는_거리와_기록을_말해야_한다() {
+    // Bug 513: 갈 수 있는 거리 자리에 1단계 거리를 쓰면 여유를 둔 이유가 사라진다.
+    assertRejected(
+        validate(
+            input(extend()), GOOD, "이 페이스면 30분에 3.97km쯤 갈 수 있어서, 조금 여유를 두고 3.97km부터 시작해요.", NEXT),
+        PlacementCheck.PLACEMENT_MISMATCH);
+    assertRejected(
+        validate(
+            input(reduce()),
+            "쉬지 않고 26분 동안 4km를 달렸어요.",
+            "조금 여유를 두고 1단계 기록을 75분 59초로 정했어요.",
+            "1단계는 1km당 7분 21초~7분 51초로 10km를 75분 59초 안에 달려 봐요."),
+        PlacementCheck.PLACEMENT_MISMATCH);
+    // 버티기는 갈 수 있는 값이 없어 이 검사를 하지 않는다.
+    assertTrue(PlacementCheck.reachableTokens(hold()).isEmpty());
+  }
+
+  @Test
   void 목표_값은_숫자_경계로_찾는다() {
     assertTrue(PlacementCheck.mentions("3.97km부터시작해요", "3.97km"));
     assertTrue(PlacementCheck.mentions("1단계는4분을채워봐요", "4분"));

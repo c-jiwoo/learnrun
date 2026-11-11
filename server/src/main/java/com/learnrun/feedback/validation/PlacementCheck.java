@@ -1,6 +1,7 @@
 package com.learnrun.feedback.validation;
 
 import com.learnrun.feedback.input.FeedbackInput;
+import com.learnrun.stage.JourneyKind;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.LinkedHashSet;
@@ -17,6 +18,7 @@ import org.springframework.lang.Nullable;
  *   <li>"이렇게 정했어요"(shortfall)와 "1단계는"(next) 어디에도 1단계 목표 값이 없다. 거리는 km 소수 1·2자리, 시간·기록은 분이나 분 초로 본다.
  *   <li>1이 아닌 단계 번호를 말한다.
  *   <li>칸이 앞 칸을 가리키는 말("그 기록이면", "그래서" 등)로 시작한다. 칸마다 따로 읽혀야 한다.
+ *   <li>늘리기·줄이기인데 "이렇게 정했어요"에 갈 수 있는 거리·기록이 없다(1단계 값만 말한 경우 포함).
  * </ul>
  *
  * 입력에 없는 숫자는 {@link NumberCheck}가 {@link AllowedNumbers}의 placement 값으로 본다.
@@ -62,7 +64,36 @@ final class PlacementCheck implements SectionCheck {
     if (goal.stream().noneMatch(token -> mentions(body, token))) {
       return new SentenceCheck.Failure(PLACEMENT_MISMATCH, "1단계 목표 없음:" + goal);
     }
+    // 늘리기·줄이기는 "이렇게 정했어요"에 갈 수 있는 거리·기록을 말해야 한다. 그 자리에 1단계 값을 쓰면 여유를 둔 이유가 사라진다(Bug 513).
+    Set<String> reachable = reachableTokens(placement);
+    if (!reachable.isEmpty()) {
+      String shortfall = ActionLexicon.compact(sections.shortfall());
+      if (reachable.stream().noneMatch(token -> mentions(shortfall, token))) {
+        return new SentenceCheck.Failure(PLACEMENT_MISMATCH, "갈 수 있는 값 없음:" + reachable);
+      }
+    }
     return null;
+  }
+
+  // 갈 수 있는 거리(늘리기)·기록(줄이기)을 쓸 수 있는 모양들. 버티기는 비어 있다.
+  static Set<String> reachableTokens(FeedbackInput.Placement placement) {
+    Set<String> tokens = new LinkedHashSet<>();
+    if (placement.journeyKind() == JourneyKind.EXTEND
+        && placement.reachableDistanceMeters() != null) {
+      distance(tokens, placement.reachableDistanceMeters());
+    } else if (placement.journeyKind() == JourneyKind.REDUCE
+        && placement.reachableTimeMs() != null) {
+      long millis = placement.reachableTimeMs();
+      duration(tokens, millis);
+      // "68분쯤"처럼 어림한 분도 받는다.
+      for (long minutes : new long[] {millis / 60_000, Math.round(millis / 60_000.0)}) {
+        tokens.add(minutes + "분");
+        if (minutes >= 60) {
+          tokens.add(minutes / 60 + "시간" + (minutes % 60 == 0 ? "" : minutes % 60 + "분"));
+        }
+      }
+    }
+    return tokens;
   }
 
   // 숫자 경계를 본다. 목표가 4km일 때 "14km"·"0.4km"를, 4분일 때 "24분"·"4분30초"를 목표로 치지 않는다.
@@ -82,19 +113,24 @@ final class PlacementCheck implements SectionCheck {
     }
     Double meters = placement.stage1DistanceMeters();
     if (meters != null) {
-      BigDecimal km = BigDecimal.valueOf(meters / 1000.0);
-      for (int scale = 1; scale <= 2; scale++) {
-        for (RoundingMode mode : List.of(RoundingMode.HALF_UP, RoundingMode.DOWN)) {
-          String text = km.setScale(scale, mode).toPlainString();
-          tokens.add(text + "km");
-          tokens.add(new BigDecimal(text).stripTrailingZeros().toPlainString() + "km");
-        }
-      }
-      tokens.add(Math.round(meters) + "m");
+      distance(tokens, meters);
       return tokens;
     }
     duration(tokens, placement.stage1DurationMs());
     return tokens;
+  }
+
+  // 거리: km 소수 1·2자리(반올림·내림)와 m 정수.
+  private static void distance(Set<String> tokens, double meters) {
+    BigDecimal km = BigDecimal.valueOf(meters / 1000.0);
+    for (int scale = 1; scale <= 2; scale++) {
+      for (RoundingMode mode : List.of(RoundingMode.HALF_UP, RoundingMode.DOWN)) {
+        String text = km.setScale(scale, mode).toPlainString();
+        tokens.add(text + "km");
+        tokens.add(new BigDecimal(text).stripTrailingZeros().toPlainString() + "km");
+      }
+    }
+    tokens.add(Math.round(meters) + "m");
   }
 
   private static void duration(Set<String> tokens, @Nullable Long millis) {

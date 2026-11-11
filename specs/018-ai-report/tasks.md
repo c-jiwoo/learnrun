@@ -303,7 +303,7 @@ Epic: S15P31E104-446
 - [x] T133 [US8] 홈 배치 요약 카드: 주간 목표 카드처럼 홈 슬롯에 두고 닫힘을 기기에 저장, 색·글자·간격은 `LearnRunTheme` 토큰만, 상태별 `@Preview`. T127 통과 (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/home/, android/app/src/main/kotlin/com/learnrun/app/MainActivity.kt)
 - [x] T134 [US8] 실제 GMS로 `report-v4`·`report-v5` 같은 샘플 실측(첫 측정 placement 입력 포함), 배치 요약 검사 통과율·p90 기록, 기준(SC-012·SC-014) 통과 시 기본값을 `report-v5`로 바꾼다 (specs/018-ai-report/verification.md, server/src/main/resources/application.yml, infra/dev-server/server.env.example)
 - [x] T135 [US8] 홈 배치 요약 카드를 004 홈 상태 카드보다 위 슬롯에 두어 첫 측정 직후 스크롤 없이 보이게 한다 (T133 변경) (android/feature/stage/.../home/StageHomeScreen.kt, android/app/.../MainActivity.kt, docs/design/screens.md) (S15P31E104-516)
-- [ ] T136 [US8] `PlacementCheck`: 늘리기·줄이기 배치 요약이 "갈 수 있는 거리·기록" 자리에 1단계 값을 말하면(갈 수 있는 값이 입력에 있는데 문장에 없고 1단계 값만 있으면) `PLACEMENT_MISMATCH`로 버린다(Bug 513 재발 방지) (T125·T130 변경) (server/src/main/java/com/learnrun/feedback/validation/PlacementCheck.java, server/src/test/java/com/learnrun/feedback/validation/PlacementCheckTest.java) (S15P31E104-516)
+- [x] T136 [US8] `PlacementCheck`: 늘리기·줄이기 배치 요약이 "갈 수 있는 거리·기록" 자리에 1단계 값을 말하면(갈 수 있는 값이 입력에 있는데 문장에 없고 1단계 값만 있으면) `PLACEMENT_MISMATCH`로 버린다(Bug 513 재발 방지) (T125·T130 변경) (server/src/main/java/com/learnrun/feedback/validation/PlacementCheck.java, server/src/test/java/com/learnrun/feedback/validation/PlacementCheckTest.java) (S15P31E104-516)
 
 **Checkpoint**: 첫 여정을 시작한 첫 측정 기록의 011 상세와 홈 카드에 배치 요약이 보이고, 요약이 없어도 첫 여정 화면의 이유 한 줄과 일반 흐름은 그대로다.
 

@@ -129,7 +129,7 @@ class PromptTemplateRegistryTest {
 
     assertEquals("feedback-v1", versions.prompt());
     assertEquals("input-items-v4", versions.inputItems());
-    assertEquals("validator-v6", versions.validator());
+    assertEquals("validator-v7", versions.validator());
     assertEquals(coachRules.getVersion(), versions.coachRules());
   }
 
