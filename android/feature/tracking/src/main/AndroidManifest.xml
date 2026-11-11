@@ -15,6 +15,13 @@
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <package android:name="com.samsung.SMT" />
+    </queries>
+
     <application>
         <!-- 프로세스가 죽은 뒤 시스템이 다시 띄우지 않는다(START_NOT_STICKY). 앱을 다시 열 때 이어 간다(FR-005). -->
         <service
