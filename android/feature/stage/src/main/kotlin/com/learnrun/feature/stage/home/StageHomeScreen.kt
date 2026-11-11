@@ -111,6 +111,7 @@ fun StageHomeRoute(
     modifier: Modifier = Modifier,
     isHomeVisible: Boolean = true,
     topBarContent: @Composable (() -> Unit)? = null,
+    leadingCardContent: @Composable (() -> Unit)? = null,
     bottomCardContent: @Composable (() -> Unit)? = null,
     onSetNextGoal: () -> Unit = {},
 ) {
@@ -127,6 +128,7 @@ fun StageHomeRoute(
             isHomeVisible = isHomeVisible,
             onLowerStageSuggestionShown = { viewModel.onLowerStageSuggestionShown(it) },
             topBarContent = topBarContent,
+            leadingCardContent = leadingCardContent,
             bottomCardContent = bottomCardContent,
             onStartChallenge = onStartChallenge,
             onSetNextGoal = onSetNextGoal,
@@ -155,6 +157,8 @@ fun StageHomeScreen(
     offlinePendingUploads: Int? = null,
     // 012 홈 상단 누적 XP·연속 표시(contracts/stage-interfaces.md 7절). null이면 그리지 않는다.
     topBarContent: @Composable (() -> Unit)? = null,
+    // 018 첫 측정 배치 요약처럼 홈 상태 카드보다 먼저 보일 카드(contracts/stage-interfaces.md 7절). 없으면 아무것도 그리지 않는다.
+    leadingCardContent: @Composable (() -> Unit)? = null,
     // 012 이번 주 목표 달성 카드(contracts/stage-interfaces.md 7절). 카드가 없을 때는 012가 아무것도 그리지 않는다.
     bottomCardContent: @Composable (() -> Unit)? = null,
     onStartChallenge: (Int) -> Unit = {},
@@ -225,6 +229,7 @@ fun StageHomeScreen(
             onSetNextGoal = onSetNextGoal,
             onLowerStageSuggestionShown = onLowerStageSuggestionShown,
             topBarContent = topBarContent,
+            leadingCardContent = leadingCardContent,
             bottomCardContent = bottomCardContent,
         )
         AnimatedVisibility(
@@ -269,6 +274,7 @@ private fun HomeScene(
     onSetNextGoal: () -> Unit,
     onLowerStageSuggestionShown: suspend (TodayRunPlan) -> Unit,
     topBarContent: @Composable (() -> Unit)?,
+    leadingCardContent: @Composable (() -> Unit)?,
     bottomCardContent: @Composable (() -> Unit)?,
 ) {
     val current = plan.current()
@@ -470,6 +476,7 @@ private fun HomeScene(
                 verticalArrangement = Arrangement.spacedBy(spacing.md),
             ) {
                 if (isHomeVisible) LowerStageSuggestion(plan, onLowerStageSuggestionShown)
+                leadingCardContent?.invoke()
                 if (statusCard != null && !cardMinimized) {
                     HomeStatusCard(
                         kind = statusCard,

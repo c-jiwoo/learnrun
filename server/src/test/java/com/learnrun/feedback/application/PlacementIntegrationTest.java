@@ -82,7 +82,9 @@ class PlacementIntegrationTest extends EmbeddedPostgresIntegrationTest {
     assertEquals("PENDING", requestValue(runId, "status"));
 
     insertFirstJourney(account.userId(), runId);
-    String reachable = String.format("%.1f", Vdot.distanceFor(22.95, 1_800_000) / 1000);
+    // 갈 수 있는 거리는 측정(3km/20분) VDOT으로 구한다(Bug 513).
+    String reachable =
+        String.format("%.1f", Vdot.distanceFor(Vdot.of(3_000, 1_200_000), 1_800_000) / 1000);
     fake.enqueue(
         FakeScript.sections(
             "쉬지 않고 20분 동안 3km를 달렸어요.",
