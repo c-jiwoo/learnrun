@@ -1,6 +1,11 @@
 # API base는 /api/v1이다. server.servlet.context-path는 쓰지 않고 컨트롤러 @RequestMapping("/api/v1/...")에 붙인다.
 server:
   port: 8080
+  # 운영은 nginx → docker-proxy를 거쳐 들어와 getRemoteAddr()가 모두 docker 게이트웨이가 된다. Tomcat RemoteIpValve로
+  # X-Forwarded-For를 오른쪽부터 읽어 신뢰 대역(127/8, 10/8, 172.16/12, 192.168/16 등 Boot 기본값) 밖의 첫 주소를 쓴다.
+  # framework(ForwardedHeaderFilter)는 첫 값을 써서 클라이언트가 위조할 수 있으므로 쓰지 않는다(S15P31E104-537).
+  # nginx 앞에 로드밸런서·CDN을 더하면 server.tomcat.remoteip.internal-proxies도 같이 본다.
+  forward-headers-strategy: native
 
 # 016 관측(specs/016-admin-console research R9). 관리 포트는 compose에서 publish하지 않고 docker 네트워크의 Prometheus만 긁는다.
 management:
