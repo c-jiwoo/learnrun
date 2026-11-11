@@ -52,7 +52,8 @@ paths:
       description: >-
         항목별 트랜잭션. 같은 주는 success OR, completedCount max, state max로 합치고 FINAL 주는 바꾸지 않는다.
         weeklyFrequency가 서버 계산과 다르면 항목 결과 FREQUENCY_MISMATCH, success=true인데 서버에 동기화된
-        그 주 인정 run 수가 부족하면 RUNS_NOT_SYNCED(앱은 run 동기화 뒤 다시 보낸다). bestStreak는 max로 합친다.
+        그 주 인정 run 수가 2026-11-09 이후 주는 1보다 적거나 그 전 주는 weeklyFrequency보다 적으면 RUNS_NOT_SYNCED(앱은 run 동기화 뒤 다시 보낸다). bestStreak는 max로 합친다.
+        weeklyFrequency 필드와 전송 값은 그 주 월요일 기준 빈도를 유지한다. 이전 주의 기존 결과는 이번 변경으로 다시 판정하지 않으며 7일 재판정 창에서도 빈도 기준을 쓴다(2026-11-11).
         부분 실패는 HTTP 200 results에 표시한다.
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/StreakWeekBatch'}}}}
       responses:
@@ -134,7 +135,7 @@ components:
         weekStart: {$ref: '#/components/schemas/LocalDate'}
         weeklyFrequency: {type: integer, minimum: 1, maximum: 7}
         completedCount: {type: integer, minimum: 0}
-        success: {type: [boolean, 'null'], description: OPEN 주는 목표 전 null, 목표에 닿으면 true(FR-007)}
+        success: {type: [boolean, 'null'], description: "OPEN 주는 성공 전 null, 2026-11-09 이후 주는 첫 인정 run 저장 즉시 true이며 그 전 주는 완료 수 ≥ weeklyFrequency일 때 true(FR-007, 2026-11-11)"}
         state: {type: string, enum: [OPEN, EVALUATED, FINAL]}
         zoneId: {type: string, description: IANA zone id}
         closesAt: {$ref: '#/components/schemas/Instant'}
@@ -148,7 +149,7 @@ components:
         weekStart: {$ref: '#/components/schemas/LocalDate'}
         weeklyFrequency: {type: integer, minimum: 1, maximum: 7}
         completedCount: {type: integer, minimum: 0}
-        success: {type: [boolean, 'null'], description: OPEN 주는 목표 전 null, 목표에 닿으면 true(FR-007)}
+        success: {type: [boolean, 'null'], description: "OPEN 주는 성공 전 null, 2026-11-09 이후 주는 첫 인정 run 저장 즉시 true이며 그 전 주는 완료 수 ≥ weeklyFrequency일 때 true(FR-007, 2026-11-11)"}
         state: {type: string, enum: [OPEN, EVALUATED, FINAL]}
         zoneId: {type: string, description: IANA zone id}
         closesAt: {$ref: '#/components/schemas/Instant'}

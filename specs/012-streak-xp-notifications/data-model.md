@@ -32,9 +32,9 @@
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
 | userId, weekStart | Id, LocalDate | weekStart는 월요일. 004 첫 판정 주 이상. |
-| weeklyFrequency | Int | 1~7(2026-11-03, 002 FR-014 변경). 그 주 월요일 적용 값(FR-009). 처음 쓴 뒤 바꾸지 않는다. |
+| weeklyFrequency | Int | 1~7(2026-11-03, 002 FR-014 변경). 그 주 월요일 적용 값(FR-009). 처음 쓴 뒤 바꾸지 않는다. 새 규칙에서도 필드·계약과 전송 값은 유지한다(2026-11-11). |
 | completedCount | Int | ≥0. 004 인정 run 중 `firstSeenAt < closesAt`인 수. 줄지 않는다. |
-| success | Boolean? | OPEN 주는 목표 전 null, 완료 수가 빈도에 닿는 순간 true(FR-007). 주가 끝나면 true/false. null→true, false→true만 가능. |
+| success | Boolean? | OPEN 주는 성공 전 null, 성공 조건을 채운 기록 저장 즉시 true(FR-007). 2026-11-09 이후 주는 완료 수 ≥ 1, 그 전 주는 완료 수 ≥ 그 주 주간 빈도(2026-11-11). 주가 끝나면 true/false. null→true, false→true만 가능. |
 | state | `OPEN/EVALUATED/FINAL` | 아래 전이. |
 | zoneId | ZoneId | 판정 시점 사용자 시간대. closesAt 계산 근거. |
 | closesAt | Instant | 다음 주 월요일 0시(zoneId) + 7일. |
@@ -45,15 +45,16 @@
 전이:
 
 ```text
-OPEN(success=null) ──(완료 수 ≥ 빈도)──▶ OPEN(success=true)
+OPEN(success=null) ──(해당 주 성공 조건 충족)──▶ OPEN(success=true)
    │                                          │
    └──(주 종료)──▶ EVALUATED(success=false)    └──(주 종료)──▶ EVALUATED(success=true)
                        └─ false → true (늦게 온 인정 run, closesAt 전)
 EVALUATED ──(closesAt 경과)──▶ FINAL
 ```
 
+- 성공 조건은 2026-11-09 이후 주는 완료 수 ≥ 1, 그 전 주는 완료 수 ≥ 그 주 주간 빈도다. 이번 변경으로 이전 주를 다시 판정하지 않으며 7일 재판정 창에서도 소속 주의 기준을 유지한다(2026-11-11).
 - FINAL 이후 completedCount·success는 바뀌지 않는다. 늦은 run은 XP만 적립한다.
-- 서버 병합: `success = old OR new`, `completedCount = max`, `state = max(OPEN<EVALUATED<FINAL)`, weeklyFrequency가 서버 계산과 다르면 422 `FREQUENCY_MISMATCH`. `success=true`인데 서버에 동기화된 그 주 인정 run 수가 빈도보다 적으면 422 `RUNS_NOT_SYNCED`.
+- 서버 병합: `success = old OR new`, `completedCount = max`, `state = max(OPEN<EVALUATED<FINAL)`, weeklyFrequency가 서버 계산과 다르면 422 `FREQUENCY_MISMATCH`. `success=true`인데 서버에 동기화된 그 주 인정 run 수가 2026-11-09 이후 주는 1보다 적거나, 그 전 주는 weeklyFrequency보다 적으면 422 `RUNS_NOT_SYNCED`(2026-11-11).
 
 ## 3. 연속 기록 상태 — StreakState
 
@@ -64,7 +65,7 @@ EVALUATED ──(closesAt 경과)──▶ FINAL
 | userId | Id | |
 | unit | `WEEK` | spec 초안. |
 | currentStreak | Int | ≥0. 주 결과로 다시 계산하는 파생 값. 이번 주가 success=true면 이번 주를 포함한다(FR-007). |
-| bestStreak | Int | ≥ currentStreak. max로만 갱신(FR-008). 이번 주 목표 달성으로 currentStreak가 늘면 바로 갱신. 서버와 max 병합. |
+| bestStreak | Int | ≥ currentStreak. max로만 갱신(FR-008). 이번 주 첫 인정 러닝으로 currentStreak가 늘면 바로 갱신(2026-11-11). 서버와 max 병합. |
 | lastEvaluatedWeek | LocalDate? | 마지막으로 EVALUATED가 된 주. |
 | lastSuccessWeek | LocalDate? | 마지막 성공 주. |
 | thisWeekStart | LocalDate | 현재 시간대 기준 이번 주 월요일. |

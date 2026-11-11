@@ -25,8 +25,8 @@ EvaluateReason = APP_START | RUN_FINALIZED | RUN_ARRIVED | DATE_CHANGED | RESTOR
 
 - `save`는 enabled=true인데 시간이 없거나 요일이 비면 `Validation(DAYS_REQUIRED|TIME_REQUIRED)`를 돌려주고 저장하지 않는다(FR-021, US4-5). 저장 성공 시 Room·outbox 한 트랜잭션 후 `reschedule`.
 - `thisWeekCompleted`와 `thisWeekFrequency`는 004 값을 그대로 옮긴다. 011 FR-009와 같은 숫자다.
-- `currentStreak`는 이번 주 목표를 채운 순간 늘어난 값이다(FR-007). 004 홈·011 상단이 같은 값을 읽는다. 009 결과 화면에는 연속 기록을 넣지 않는다.
-- `goalCardPending`은 `thisWeekSuccess && goalCardShownWeek != thisWeekStart`다. 카드가 실제로 보인 뒤(1초 이어서 보임 또는 닫기) 카드 쪽이 `markGoalCardShown(thisWeekStart)`를 부른다(research R17).
+- `currentStreak`는 2026-11-09 이후 주는 첫 인정 러닝 저장 즉시 늘어난 값이다(FR-007). 그 전 주는 기존 결과와 빈도 기준을 유지하고, 7일 재판정 창에서도 같은 기준을 쓴다(2026-11-11). 004 홈·011 상단이 같은 값을 읽는다. 009 결과 화면에는 연속 기록을 넣지 않는다.
+- `goalCardPending`은 `thisWeekCompleted >= thisWeekFrequency && goalCardShownWeek != thisWeekStart`다. 연속 기록 성공 여부와 별개로 빈도를 채워야 카드를 띄운다(2026-11-11). 카드가 실제로 보인 뒤(1초 이어서 보임 또는 닫기) 카드 쪽이 `markGoalCardShown(thisWeekStart)`를 부른다(research R17).
 - 001 `ProfileRepository.patch`로 알림 시간·요일을 바꾸지 않는다. 012 `save`만 쓴다.
 
 ## 순수 규칙 (core/domain)
