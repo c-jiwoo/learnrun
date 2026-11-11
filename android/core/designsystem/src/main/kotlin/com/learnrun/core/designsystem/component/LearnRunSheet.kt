@@ -3,13 +3,17 @@ package com.learnrun.core.designsystem.component
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.DraggableState
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -23,25 +27,38 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.dismiss
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * 화면 아래에서 올라온 흰 시트와 뒤 어둠막. 시트 위쪽에 lip과 그림자를 올리고 가운데에 손잡이를 둔다.
@@ -160,11 +177,20 @@ private fun SheetBody(
     val spacing = LearnRunTheme.spacing
     val shape = LearnRunTheme.shapes.sheet
     val keycap = LearnRunTheme.elevation.sheet
+    val drag = rememberSheetDrag(onDismissRequest)
     Column(
         modifier =
             modifier
                 .fillMaxWidth()
-                .semantics {
+                .onSizeChanged { drag.heightPx = it.height }
+                .graphicsLayer { translationY = drag.offset.value }
+                // 손잡이나 시트를 끌어내리면 따라 내려오고, 충분히 끌거나 빠르게 튕기면 닫는다. 안쪽 스크롤이 맨 위면 남은 끌기를 받는다.
+                .nestedScroll(drag.connection)
+                .draggable(
+                    state = drag.draggable,
+                    orientation = Orientation.Vertical,
+                    onDragStopped = { velocity -> drag.settle(velocity) },
+                ).semantics {
                     dismiss {
                         onDismissRequest()
                         true
@@ -201,6 +227,74 @@ private fun SheetBody(
         content()
     }
 }
+
+/** 시트 끌어내리기 상태. [offset]만큼 아래로 밀어 그리고, 손을 떼면 [settle]이 닫을지 되돌릴지 정한다. */
+private class SheetDrag(
+    private val scope: CoroutineScope,
+    private val flingThreshold: Float,
+    private val onDismissRequest: () -> Unit,
+) {
+    val offset = Animatable(0f)
+    var heightPx = 0
+
+    val draggable = DraggableState { delta -> scope.launch { offset.snapTo((offset.value + delta).coerceAtLeast(0f)) } }
+
+    val connection =
+        object : NestedScrollConnection {
+            // 내려온 시트를 다시 올릴 때는 안쪽 스크롤보다 먼저 시트를 올린다.
+            override fun onPreScroll(
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                if (available.y >= 0f || offset.value <= 0f) return Offset.Zero
+                val used = maxOf(available.y, -offset.value)
+                scope.launch { offset.snapTo(offset.value + used) }
+                return Offset(0f, used)
+            }
+
+            // 안쪽 스크롤이 맨 위라 남은 아래 끌기는 시트를 내린다.
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                if (source != NestedScrollSource.UserInput || available.y <= 0f) return Offset.Zero
+                scope.launch { offset.snapTo(offset.value + available.y) }
+                return Offset(0f, available.y)
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (offset.value <= 0f) return Velocity.Zero
+                settle(available.y)
+                return available
+            }
+        }
+
+    suspend fun settle(velocity: Float) {
+        if (offset.value > heightPx * DISMISS_FRACTION || (offset.value > 0f && velocity > flingThreshold)) {
+            onDismissRequest()
+        } else {
+            offset.animateTo(0f)
+        }
+    }
+
+    private companion object {
+        // 시트 높이의 이 비율보다 더 끌면 닫는다.
+        const val DISMISS_FRACTION = 0.25f
+    }
+}
+
+@Composable
+private fun rememberSheetDrag(onDismissRequest: () -> Unit): SheetDrag {
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val dismiss by rememberUpdatedState(onDismissRequest)
+    // 손을 뗄 때 이 속도(초당)보다 빠르게 아래로 튕기면 끈 거리가 짧아도 닫는다. Material 시트와 같은 값이다.
+    val flingThreshold = with(density) { SHEET_FLING_THRESHOLD.toPx() }
+    return remember(scope, flingThreshold) { SheetDrag(scope, flingThreshold) { dismiss() } }
+}
+
+private val SHEET_FLING_THRESHOLD = 125.dp
 
 @Preview(name = "손잡이 있음", heightDp = 420)
 @Composable
