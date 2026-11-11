@@ -125,6 +125,8 @@ Play Console의 위치 FGS 사용 신고(용도 설명·영상)는 출시 체크
 
 ### 삼성 우선 출력 검증 (2026-11-11, S15P31E104-514)
 
+MR !509 리뷰 보완(T219): 동기 AIDL 계약의 응답 형식을 유지하기 위해 임의로 oneway로 바꾸지 않는다. 발화·stop·콜백 해제 요청을 IO의 FIFO 채널에서 처리한다. stop·shutdown은 세대 번호 증가와 대기 중 발화 완료만 즉시 처리하고 원격 응답을 기다리지 않는다. shutdown의 binding 해제는 원격 요청 완료와 별개로 IO에서 처리한다. 원격 Binder 자체가 멈추면 해당 IO 작업은 남을 수 있지만 호출 스레드·음성 큐는 기다리지 않는다. bind가 false를 반환하거나 SecurityException을 던진 경우도 한 번 해제한다([Context 계약](https://developer.android.com/reference/android/content/Context#bindService(android.content.Intent,%20android.content.ServiceConnection,%20int))). `SamsungTtsVoiceOutputTest` 8개로 멈춘 speak/stop과 로컬 중단·종료, false/예외 시 해제, 시작·성공·중단·오류 콜백의 Parcel 매핑을 확인했다.
+
 설치된 `com.learnrun`의 `TtsVoiceOutput`을 별도 instrumentation에서 호출했다. 실패 전환은 테스트용 Context에서 삼성 서비스의 bind만 false로 반환해 확인했다. APK에 진단 화면이나 테스트 설정은 추가하지 않았다.
 
 | 조건 | 결과 |

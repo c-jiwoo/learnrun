@@ -20,6 +20,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -50,14 +51,20 @@ internal class SamsungTtsVoiceOutput(
     private val connected = CompletableDeferred<IBinder?>()
     val ready = CompletableDeferred<Boolean>()
     private val caller = Binder()
-    private val requestLock = Any()
+
+    // 동기 Binder 계약을 IO에서 순서대로 실행한다. 호출자는 stop/해제 요청의 원격 응답을 기다리지 않는다.
+    private val requests = Channel<() -> Unit>(Channel.UNLIMITED)
+    private val requestWorker =
+        scope.launch {
+            for (request in requests) request()
+        }
     private val utterances = ConcurrentHashMap<String, Utterance>()
     private val closed = AtomicBoolean(false)
     private val generation = AtomicLong()
 
     @Volatile private var remote: IBinder? = null
 
-    @Volatile private var bound = false
+    private val bindingAttempted = AtomicBoolean(false)
 
     @Volatile private var usable = false
 
@@ -120,14 +127,15 @@ internal class SamsungTtsVoiceOutput(
             }
         }
 
-    init {
+    private val initialization =
         scope.launch {
             try {
                 val initialized =
                     withTimeoutOrNull(CONNECT_TIMEOUT_MS) {
                         withContext(Dispatchers.Main.immediate) {
                             if (!closed.get()) {
-                                bound =
+                                bindingAttempted.set(true)
+                                val accepted =
                                     this@SamsungTtsVoiceOutput.context.bindService(
                                         Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE).setComponent(
                                             ComponentName("com.samsung.SMT", "com.samsung.SMT.SamsungTTSService"),
@@ -135,9 +143,10 @@ internal class SamsungTtsVoiceOutput(
                                         connection,
                                         Context.BIND_AUTO_CREATE,
                                     )
+                                if (!accepted) connected.complete(null)
                             }
                         }
-                        if (!bound) return@withTimeoutOrNull false
+                        if (!bindingAttempted.get()) return@withTimeoutOrNull false
                         remote = connected.await() ?: return@withTimeoutOrNull false
                         if (remote?.interfaceDescriptor != SERVICE) return@withTimeoutOrNull false
                         val voices = transaction(13) { createTypedArrayList(Voice.CREATOR).orEmpty() }
@@ -171,7 +180,6 @@ internal class SamsungTtsVoiceOutput(
                 if (!usable) releaseConnection()
             }
         }
-    }
 
     override suspend fun speak(
         text: String,
@@ -184,37 +192,47 @@ internal class SamsungTtsVoiceOutput(
         val utterance = Utterance(onStarted)
         utterances[id] = utterance
         return try {
-            val status =
-                withContext(Dispatchers.IO) {
-                    synchronized(requestLock) {
-                        if (closed.get() || requestedGeneration != generation.get()) return@synchronized null
-                        transaction(1, {
-                            writeStrongBinder(caller)
-                            writeInt(1)
-                            TextUtils.writeToParcel(text, this, 0)
-                            writeInt(TextToSpeech.QUEUE_FLUSH)
-                            writeTypedObject(
-                                Bundle().apply {
-                                    putString("language", "kor")
-                                    putString("country", "KOR")
-                                    putString("variant", "l05")
-                                    putString("voiceName", VOICE)
-                                    putInt("rate", 100)
-                                    putInt("pitch", 100)
-                                    // streamType를 주면 navigation 속성을 덮어쓰므로 넣지 않는다.
-                                    putParcelable("audioAttributes", attributes)
-                                },
-                                0,
-                            )
-                            writeString(id)
-                        }) { readInt() }
-                    }
-                }
-            if (status == null) {
-                SpeakOutcome.INTERRUPTED
-            } else if (status != TextToSpeech.SUCCESS) {
-                usable = false
-                Log.w(TAG, "Samsung speak rejected: $status")
+            val accepted =
+                requests
+                    .trySend {
+                        if (closed.get() || requestedGeneration != generation.get()) {
+                            utterance.done.complete(SpeakOutcome.INTERRUPTED)
+                        } else {
+                            try {
+                                val status =
+                                    transaction(1, {
+                                        writeStrongBinder(caller)
+                                        writeInt(1)
+                                        TextUtils.writeToParcel(text, this, 0)
+                                        writeInt(TextToSpeech.QUEUE_FLUSH)
+                                        writeTypedObject(
+                                            Bundle().apply {
+                                                putString("language", "kor")
+                                                putString("country", "KOR")
+                                                putString("variant", "l05")
+                                                putString("voiceName", VOICE)
+                                                putInt("rate", 100)
+                                                putInt("pitch", 100)
+                                                // streamType를 주면 navigation 속성을 덮어쓰므로 넣지 않는다.
+                                                putParcelable("audioAttributes", attributes)
+                                            },
+                                            0,
+                                        )
+                                        writeString(id)
+                                    }) { readInt() }
+                                if (status != TextToSpeech.SUCCESS) {
+                                    usable = false
+                                    Log.w(TAG, "Samsung speak rejected: $status")
+                                    utterance.done.complete(SpeakOutcome.TTS_UNAVAILABLE)
+                                }
+                            } catch (error: Exception) {
+                                Log.w(TAG, "Samsung speak failed; using default TTS", error)
+                                usable = false
+                                utterance.done.complete(SpeakOutcome.TTS_UNAVAILABLE)
+                            }
+                        }
+                    }.isSuccess
+            if (!accepted) {
                 SpeakOutcome.TTS_UNAVAILABLE
             } else {
                 // 콜백을 잃어도 안내 큐가 영구 정지하지 않도록 제한한다. 30초는 실기기 검증이 필요한 초안 값이다.
@@ -238,9 +256,10 @@ internal class SamsungTtsVoiceOutput(
     }
 
     override fun stop() {
-        synchronized(requestLock) {
-            generation.incrementAndGet()
-            utterances.values.forEach { it.done.complete(SpeakOutcome.INTERRUPTED) }
+        generation.incrementAndGet()
+        utterances.values.forEach { it.done.complete(SpeakOutcome.INTERRUPTED) }
+        if (closed.get()) return
+        requests.trySend {
             try {
                 if (remote != null) transaction(6, { writeStrongBinder(caller) }) { readInt() }
             } catch (error: Exception) {
@@ -252,21 +271,30 @@ internal class SamsungTtsVoiceOutput(
     fun shutdown() {
         if (!closed.compareAndSet(false, true)) return
         usable = false
+        generation.incrementAndGet()
         ready.complete(false)
         utterances.values.forEach { it.done.complete(SpeakOutcome.INTERRUPTED) }
-        scope.cancel()
-        try {
-            if (remote != null) {
-                transaction(6, { writeStrongBinder(caller) }) { readInt() }
-                transaction(12, {
-                    writeStrongBinder(caller)
-                    writeStrongBinder(null)
-                }) { Unit }
+        initialization.cancel()
+        val service = remote
+        requests.trySend {
+            try {
+                if (service != null) {
+                    transaction(6, { writeStrongBinder(caller) }, service) { readInt() }
+                    transaction(12, {
+                        writeStrongBinder(caller)
+                        writeStrongBinder(null)
+                    }, service) { Unit }
+                }
+            } catch (error: Exception) {
+                Log.w(TAG, "Samsung shutdown failed", error)
             }
-        } catch (error: Exception) {
-            Log.w(TAG, "Samsung shutdown failed", error)
-        } finally {
+        }
+        requests.close()
+        scope.launch {
+            // 응답 없는 원격 요청과 무관하게 binding은 반환한다. 원격 정리만 IO에 남을 수 있다.
             releaseConnection()
+            requestWorker.join()
+            scope.cancel()
         }
     }
 
@@ -277,11 +305,14 @@ internal class SamsungTtsVoiceOutput(
         Log.w(TAG, "Samsung service disconnected; using default TTS")
     }
 
-    @Synchronized
     private fun releaseConnection() {
-        if (bound) {
-            context.unbindService(connection)
-            bound = false
+        if (bindingAttempted.compareAndSet(true, false)) {
+            try {
+                // bindService가 false를 반환하거나 SecurityException을 던진 경우도 해제한다(Context 계약).
+                context.unbindService(connection)
+            } catch (error: IllegalArgumentException) {
+                Log.w(TAG, "Samsung binding was already released", error)
+            }
         }
         remote = null
     }
@@ -289,6 +320,7 @@ internal class SamsungTtsVoiceOutput(
     private fun <T> transaction(
         code: Int,
         write: Parcel.() -> Unit = {},
+        service: IBinder? = remote,
         read: Parcel.() -> T,
     ): T {
         val data = Parcel.obtain()
@@ -296,7 +328,7 @@ internal class SamsungTtsVoiceOutput(
         try {
             data.writeInterfaceToken(SERVICE)
             data.write()
-            val service = remote ?: throw RemoteException("Samsung service is unavailable")
+            val service = service ?: throw RemoteException("Samsung service is unavailable")
             if (!service.transact(code, data, reply, 0)) throw RemoteException("Unsupported TTS transaction: $code")
             reply.readException()
             return reply.read()
