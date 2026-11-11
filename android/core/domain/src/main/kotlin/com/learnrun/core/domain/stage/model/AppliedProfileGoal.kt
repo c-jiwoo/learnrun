@@ -5,6 +5,8 @@ import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.validated
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.model.stage.JourneyKind
+import com.learnrun.core.domain.stage.JourneyPreview
 import com.learnrun.core.domain.stage.ProfileStageTarget
 import com.learnrun.core.domain.stage.StageRuleConfig
 
@@ -87,6 +89,28 @@ data class AppliedProfileGoal(
                     }
                 }
             return AppliedProfileGoal(canonical.axis, canonical, null).also {
+                require(it.validate() is DomainResult.Success) { "Invalid journey profile goal" }
+            }
+        }
+
+        /**
+         * 여정 목표를 고른 뒤([JourneyRules.selectJourneyGoal]) 여정이 적용한 프로필 값.
+         * 늘리기·줄이기는 고른 여정 목표가 곧 프로필 최종 목표라(목표 하나로 합치기, 002 FR-029) 고정값 + [JourneyPreview.finalTarget]으로
+         * 남긴다. 서버 `profileMatches`가 이 값의 최종 목표를 사다리 최종 목표와 견주므로 예전 프로필 값을 남기면 사다리를 거절한다.
+         * 버티기는 프로필을 바꾸지 않으므로 [profile]을 그대로 쓴다.
+         */
+        fun forJourney(
+            preview: JourneyPreview,
+            profile: AppliedProfileGoal,
+        ): AppliedProfileGoal {
+            if (preview.kind == JourneyKind.HOLD) return profile
+            val goal =
+                if (preview.axis == Axis.DURATION) {
+                    Goal(Axis.DURATION, durationMs = preview.fixedDurationMs, distanceMeters = preview.finalTarget?.distanceMeters)
+                } else {
+                    Goal(Axis.DISTANCE, distanceMeters = preview.targetDistanceMeters, targetTimeMs = preview.finalTarget?.targetTimeMs)
+                }
+            return AppliedProfileGoal(goal.axis, goal, null).also {
                 require(it.validate() is DomainResult.Success) { "Invalid journey profile goal" }
             }
         }

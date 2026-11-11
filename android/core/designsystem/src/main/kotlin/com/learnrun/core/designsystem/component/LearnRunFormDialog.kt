@@ -14,13 +14,15 @@ fun LearnRunFormDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     enabled: Boolean = true,
+    // 입력이 맞지 않을 때 확인 버튼만 끈다. 취소는 [enabled]만 따른다.
+    confirmEnabled: Boolean = enabled,
     content: @Composable () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = { if (enabled) onDismiss() },
         title = { Text(title, style = LearnRunTheme.typography.title, color = LearnRunTheme.colors.textPrimary) },
         text = content,
-        confirmButton = { LearnRunTextButton(confirmText, onConfirm, enabled = enabled) },
+        confirmButton = { LearnRunTextButton(confirmText, onConfirm, enabled = enabled && confirmEnabled) },
         dismissButton = { LearnRunTextButton(dismissText, onDismiss, enabled = enabled) },
         shape = LearnRunTheme.shapes.card,
         containerColor = LearnRunTheme.colors.surface,
@@ -42,6 +44,16 @@ private fun FormPreview() {
 private fun FormErrorPreview() {
     LearnRunTheme {
         LearnRunFormDialog("체중 기록", "저장", "취소", {}, {}) {
+            LearnRunTextField("29.9", {}, label = "체중 (kg)", errorText = "30~200kg 범위에서 0.1kg 단위로 입력해 주세요")
+        }
+    }
+}
+
+@Preview(name = "확인 끔")
+@Composable
+private fun FormConfirmDisabledPreview() {
+    LearnRunTheme {
+        LearnRunFormDialog("체중 기록", "저장", "취소", {}, {}, confirmEnabled = false) {
             LearnRunTextField("29.9", {}, label = "체중 (kg)", errorText = "30~200kg 범위에서 0.1kg 단위로 입력해 주세요")
         }
     }

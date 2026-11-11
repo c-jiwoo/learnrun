@@ -141,7 +141,9 @@ class StageReplacementPrepareTest {
             assertNull(result.replacementFailure)
             assertEquals(1, result.stageState?.currentStageNumber)
             assertEquals(goal.durationMs, result.newLadder?.fixedDurationMs)
-            assertEquals(goal.distanceMeters, result.newLadder?.finalTargetDistanceMeters)
+            // 최종 목표가 없으면 기본 여정 목표가 사다리 최종 목표다(2026-11-09).
+            val expectedFinal = goal.distanceMeters ?: result.newLadder?.journeyGoal?.distanceMeters
+            assertEquals(expectedFinal, result.newLadder?.finalTargetDistanceMeters)
             assertEquals(JourneyKind.EXTEND, result.newLadder?.kind)
         }
     }

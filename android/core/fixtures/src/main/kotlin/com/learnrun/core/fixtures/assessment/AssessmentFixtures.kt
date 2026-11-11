@@ -31,6 +31,8 @@ import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.MeasurementEndReason
 import com.learnrun.core.domain.model.stage.MeasurementResult
 import com.learnrun.core.domain.model.stage.MeasurementType
+import com.learnrun.core.domain.stage.JourneyGoalRange
+import com.learnrun.core.domain.stage.JourneyGoalUnit
 import com.learnrun.core.domain.stage.ProfileStageTarget
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import java.time.Instant
@@ -852,6 +854,15 @@ private val EXPECTED_EXTEND_30MIN =
         firstGoal = Goal(Axis.DURATION, durationMs = 30 * MIN, distanceMeters = 3_970.0),
         reason = "3km를 20분에 달렸으니 30분 동안 3.97km부터 시작해요",
         pace = PaceRange(438.4005037783375, 468.4005037783375),
+        // 2026-11-09: 최종 목표가 비어도 닿을 수 있는 가장 먼 6.26km를 0.1km 내림한 6.2km 하나를 후보로 둔다(004 FR-010).
+        intermediateOptions = listOf(Goal(Axis.DURATION, durationMs = 30 * MIN, distanceMeters = 6_200.0)),
+        defaultIntermediate = Goal(Axis.DURATION, durationMs = 30 * MIN, distanceMeters = 6_200.0),
+        goalInputRange =
+            JourneyGoalRange(
+                easiest = Goal(Axis.DURATION, durationMs = 30 * MIN, distanceMeters = 4_000.0),
+                hardest = Goal(Axis.DURATION, durationMs = 30 * MIN, distanceMeters = 6_200.0),
+                unit = JourneyGoalUnit.TENTH_KM,
+            ),
     )
 
 private val EXPECTED_REDUCE_10KM =
@@ -862,6 +873,15 @@ private val EXPECTED_REDUCE_10KM =
         firstGoal = Goal(Axis.DISTANCE, distanceMeters = 10_000.0, targetTimeMs = 75 * MIN + 59 * SEC),
         reason = "4km를 26분에 달렸으니 10km 75분 59초부터 시작해요",
         pace = PaceRange(440.9, 470.9),
+        // 2026-11-09: 닿을 수 있는 가장 빠른 47분 45초를 1분 올린 48분 하나를 후보로 둔다(004 FR-010).
+        intermediateOptions = listOf(Goal(Axis.DISTANCE, distanceMeters = 10_000.0, targetTimeMs = 48 * MIN)),
+        defaultIntermediate = Goal(Axis.DISTANCE, distanceMeters = 10_000.0, targetTimeMs = 48 * MIN),
+        goalInputRange =
+            JourneyGoalRange(
+                easiest = Goal(Axis.DISTANCE, distanceMeters = 10_000.0, targetTimeMs = 75 * MIN),
+                hardest = Goal(Axis.DISTANCE, distanceMeters = 10_000.0, targetTimeMs = 48 * MIN),
+                unit = JourneyGoalUnit.MINUTE,
+            ),
     )
 
 private val EXPECTED_HOLD_SLOW =
@@ -885,4 +905,11 @@ private val EXPECTED_HOLD_INTERMEDIATE =
         pace = PaceRange(585.0, 615.0),
         intermediateOptions = listOf(Goal(Axis.DURATION, durationMs = 5 * MIN), Goal(Axis.DURATION, durationMs = 10 * MIN)),
         defaultIntermediate = Goal(Axis.DURATION, durationMs = 10 * MIN),
+        // 직접 입력은 2분 42초보다 긴 첫 정분 3분부터 닿을 수 있는 15분 18초를 내린 15분까지다(2026-11-09).
+        goalInputRange =
+            JourneyGoalRange(
+                easiest = Goal(Axis.DURATION, durationMs = 3 * MIN),
+                hardest = Goal(Axis.DURATION, durationMs = 15 * MIN),
+                unit = JourneyGoalUnit.MINUTE,
+            ),
     )

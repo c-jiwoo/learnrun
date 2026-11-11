@@ -22,6 +22,7 @@ import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.stage.model.ChallengeAvailability
 import com.learnrun.core.domain.stage.model.ResolvedRunTarget
 import com.learnrun.core.domain.stage.model.RunSelection
@@ -68,6 +69,22 @@ internal fun assessmentGroup() =
                             recommend("첫 여정 · 늘리기", AssessmentFixtures.JOURNEY_EXTEND_30MIN, reassessment = false),
                             recommend("새 여정 · 줄이기", AssessmentFixtures.JOURNEY_REDUCE_10KM, reassessment = true),
                             recommend("첫 여정 · 버티기 중간 목표", AssessmentFixtures.JOURNEY_HOLD_INTERMEDIATE, reassessment = false),
+                            // 002 목표 하나로 합치기(T179). 실제 004 규칙으로 푼 후보·직접 입력 범위·닿지 않음 경고.
+                            journeyRecommend("줄이기 · 최종 목표 닿음", AssessmentFixtures.JOURNEY_REDUCE_10KM, FinalGoalCase.REACHABLE),
+                            journeyRecommend(
+                                "줄이기 · 최종 목표 못 닿음 (경고)",
+                                AssessmentFixtures.JOURNEY_REDUCE_10KM,
+                                FinalGoalCase.UNREACHABLE,
+                            ),
+                            journeyRecommend("줄이기 · 최종 목표 비움", AssessmentFixtures.JOURNEY_REDUCE_10KM, FinalGoalCase.EMPTY),
+                            journeyRecommend("늘리기 · 최종 목표 닿음", AssessmentFixtures.JOURNEY_EXTEND_30MIN, FinalGoalCase.REACHABLE),
+                            // +/− 조절기(T192). 가장 먼 거리는 0.5km 단위로 내려 시작한다.
+                            journeyRecommend(
+                                "늘리기 · 최종 목표 못 닿음 (경고)",
+                                AssessmentFixtures.JOURNEY_EXTEND_30MIN,
+                                FinalGoalCase.UNREACHABLE,
+                            ),
+                            journeyRecommend("늘리기 · 최종 목표 비움", AssessmentFixtures.JOURNEY_EXTEND_30MIN, FinalGoalCase.EMPTY),
                         ),
                 ),
                 // 시안 없음. 재측정이 지금 여정 1단계 이상일 때(003 T115).
@@ -263,6 +280,17 @@ internal fun homeGroup() =
                                 homePlan(stage = 8, completedRuns = 1).copy(lowerStageSuggestion = true),
                                 HomeProgress(1_400, 6),
                             ),
+                        ),
+                ),
+                // 시안 없음. 여정 마지막 단계를 깬 뒤 다음 목표 정하기(004 FR-039, 002 T180).
+                PrototypeScreen(
+                    title = R.string.debug_screens_next_goal,
+                    figmaNodes = emptyList(),
+                    states =
+                        listOf(
+                            nextGoal("줄이기 끝 · 목표를 이뤘어요", JourneyKind.REDUCE, CLEARED_REDUCE_10KM, FinalGoalCase.EMPTY),
+                            nextGoal("늘리기 끝 · 목표를 이뤘어요", JourneyKind.EXTEND, CLEARED_EXTEND_30MIN, FinalGoalCase.EMPTY),
+                            nextGoal("줄이기 끝 · 넣은 최종 목표 못 닿음 (경고)", JourneyKind.REDUCE, CLEARED_REDUCE_10KM, FinalGoalCase.UNREACHABLE),
                         ),
                 ),
             ),

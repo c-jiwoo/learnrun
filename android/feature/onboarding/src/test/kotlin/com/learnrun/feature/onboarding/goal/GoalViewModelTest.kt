@@ -3,6 +3,7 @@ package com.learnrun.feature.onboarding.goal
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Experience
 import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.onboarding.GoalInputValidator
 import com.learnrun.core.domain.onboarding.GoalValidationCode
 import com.learnrun.core.domain.onboarding.GoalViolation
 import com.learnrun.core.domain.onboarding.OnboardingStep
@@ -79,7 +80,7 @@ class GoalViewModelTest {
     fun `기록 분 칸은 세 자리까지만 받아 곱셈이 넘치지 않는다`() =
         runTest {
             val viewModel = viewModel()
-            viewModel.selectAxis(Axis.RECORD)
+            viewModel.selectAxis(Axis.DISTANCE)
             viewModel.choosePreset(5_000.0)
 
             viewModel.changeRecordMinutes("153722867280912930")
@@ -94,7 +95,7 @@ class GoalViewModelTest {
     fun `기록 초가 59를 넘으면 받지 않는다`() =
         runTest {
             val viewModel = viewModel()
-            viewModel.selectAxis(Axis.RECORD)
+            viewModel.selectAxis(Axis.DISTANCE)
             viewModel.choosePreset(5_000.0)
 
             viewModel.changeRecordMinutes("30")
@@ -118,7 +119,7 @@ class GoalViewModelTest {
         }
 
     @Test
-    fun `저장한 기록 줄이기 값을 다시 열면 거리와 분·초를 그대로 보여 준다`() =
+    fun `예전 기록 줄이기 프로필은 거리 고정 + 목표 기록으로 보여 주고 다시 저장하면 거리 고정이다`() =
         runTest {
             profiles.patch(
                 ProfilePatch(
@@ -129,13 +130,164 @@ class GoalViewModelTest {
                 ),
             )
             val savedGoal = FakeOnboardingRepository(profiles, OnboardingFixtures.interruptedAt(OnboardingStep.GOAL).progress)
+            val viewModel = GoalViewModel(savedGoal, profiles)
 
-            val state = GoalViewModel(savedGoal, profiles).state.value
-
-            assertEquals(Axis.RECORD, state.axis)
+            val state = viewModel.state.value
+            assertEquals(Axis.DISTANCE, state.axis)
             assertEquals("21.0975", state.distanceKm)
             assertEquals("118", state.recordMinutes)
             assertEquals("05", state.recordSeconds)
+
+            viewModel.submit()
+
+            val saved = savedGoal.saved.single() as OnboardingStepInput.GoalAnswer
+            assertEquals(Axis.DISTANCE, saved.axis)
+            assertEquals(Patch.Set(Axis.DISTANCE), saved.goal.axis)
+            assertEquals(Patch.Set(null), saved.goal.targetDistanceMeters)
+            assertEquals(
+                Patch.Set(Goal(Axis.DISTANCE, distanceMeters = 21_097.5, targetTimeMs = (118L * 60 + 5) * 1_000)),
+                saved.goal.goal,
+            )
+        }
+
+    @Test
+    fun `목표 종류는 시간 고정·거리 고정 두 개다`() {
+        assertEquals(listOf(Axis.DURATION, Axis.DISTANCE), GoalViewModel.FIXED_GOAL_AXES)
+    }
+
+    @Test
+    fun `시간 고정은 고정 시간과 목표 거리를 함께 저장한다`() =
+        runTest {
+            val viewModel = viewModel()
+
+            viewModel.changeDuration("30")
+            viewModel.changeTargetDistance("5.5")
+            viewModel.submit()
+
+            val saved = onboarding.saved.single() as OnboardingStepInput.GoalAnswer
+            assertEquals(Axis.DURATION, saved.axis)
+            assertEquals(Patch.Set(Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 5_500.0)), saved.goal.goal)
+            assertEquals(Patch.Set(null), saved.goal.targetDistanceMeters)
+        }
+
+    @Test
+    fun `시간 고정 목표 거리는 소수 한 자리까지만 받는다`() =
+        runTest {
+            val viewModel = viewModel()
+
+            viewModel.changeTargetDistance("12.345")
+
+            assertEquals("12.3", viewModel.state.value.targetDistanceKm)
+        }
+
+    @Test
+    fun `고정 시간 안에 세계 기록보다 먼 목표 거리는 받지 않는다`() =
+        runTest {
+            val viewModel = viewModel()
+
+            viewModel.changeDuration("30")
+            viewModel.changeTargetDistance("15")
+            viewModel.submit()
+
+            assertEquals(listOf(GoalViolation(GoalValidationCode.TARGET_TIME_OUT_OF_RANGE, "goal.distanceMeters")), viewModel.violations())
+            assertEquals(emptyList<OnboardingStepInput>(), onboarding.saved)
+        }
+
+    @Test
+    fun `목표 거리 0은 받지 않는다`() =
+        runTest {
+            val viewModel = viewModel()
+
+            viewModel.changeDuration("30")
+            viewModel.changeTargetDistance("0")
+            viewModel.submit()
+
+            assertEquals(listOf(GoalViolation(GoalValidationCode.TARGET_TIME_OUT_OF_RANGE, "goal.distanceMeters")), viewModel.violations())
+            assertTrue(viewModel.state.value.targetDistanceTooShort())
+        }
+
+    @Test
+    fun `거리 고정은 고정 거리와 목표 기록을 함께 저장한다`() =
+        runTest {
+            val viewModel = viewModel(Experience.CURRENT)
+
+            viewModel.choosePreset(5_000.0)
+            viewModel.changeRecordMinutes("28")
+            viewModel.submit()
+
+            val saved = onboarding.saved.single() as OnboardingStepInput.GoalAnswer
+            assertEquals(Axis.DISTANCE, saved.axis)
+            assertEquals(Patch.Set(Goal(Axis.DISTANCE, distanceMeters = 5_000.0, targetTimeMs = 28L * 60_000)), saved.goal.goal)
+            assertEquals(Patch.Set(null), saved.goal.targetDistanceMeters)
+        }
+
+    @Test
+    fun `고정 시간을 비우고 목표 거리만 넣으면 고정값을 정하라고 막는다`() =
+        runTest {
+            val viewModel = viewModel()
+
+            viewModel.changeTargetDistance("5")
+            viewModel.submit()
+
+            assertEquals(listOf(GoalViolation(GoalInputValidator.FIXED_VALUE_REQUIRED, "goal.durationMs")), viewModel.violations())
+            assertEquals(emptyList<OnboardingStepInput>(), onboarding.saved)
+        }
+
+    @Test
+    fun `고정 거리를 비우고 목표 기록만 넣으면 고정값을 정하라고 막는다`() =
+        runTest {
+            val viewModel = viewModel(Experience.CURRENT)
+
+            viewModel.changeRecordMinutes("28")
+            viewModel.submit()
+
+            assertEquals(listOf(GoalViolation(GoalInputValidator.FIXED_VALUE_REQUIRED, "goal.distanceMeters")), viewModel.violations())
+            assertEquals(emptyList<OnboardingStepInput>(), onboarding.saved)
+        }
+
+    @Test
+    fun `고정값과 최종 목표를 모두 비우면 goal 없이 저장한다`() =
+        runTest {
+            val viewModel = viewModel(Experience.CURRENT)
+
+            viewModel.submit()
+
+            val saved = onboarding.saved.single() as OnboardingStepInput.GoalAnswer
+            assertEquals(Axis.DISTANCE, saved.axis)
+            assertEquals(Patch.Set(null), saved.goal.goal)
+        }
+
+    @Test
+    fun `다른 축 칸에 남은 값은 저장하지 않는다`() =
+        runTest {
+            val viewModel = viewModel()
+
+            viewModel.changeTargetDistance("5")
+            viewModel.selectAxis(Axis.DISTANCE)
+            viewModel.choosePreset(10_000.0)
+            viewModel.submit()
+
+            val saved = onboarding.saved.single() as OnboardingStepInput.GoalAnswer
+            assertEquals(Patch.Set(Goal(Axis.DISTANCE, distanceMeters = 10_000.0)), saved.goal.goal)
+        }
+
+    @Test
+    fun `저장한 시간 고정 값을 다시 열면 고정 시간과 목표 거리를 보여 준다`() =
+        runTest {
+            profiles.patch(
+                ProfilePatch(
+                    experience = Patch.Set(Experience.NEW),
+                    axis = Patch.Set(Axis.DURATION),
+                    goal = Patch.Set(Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 5_500.0)),
+                ),
+            )
+            val savedGoal = FakeOnboardingRepository(profiles, OnboardingFixtures.interruptedAt(OnboardingStep.GOAL).progress)
+
+            val state = GoalViewModel(savedGoal, profiles).state.value
+
+            assertEquals(Axis.DURATION, state.axis)
+            assertEquals("30", state.durationMinutes)
+            assertEquals("5.5", state.targetDistanceKm)
         }
 
     @Test

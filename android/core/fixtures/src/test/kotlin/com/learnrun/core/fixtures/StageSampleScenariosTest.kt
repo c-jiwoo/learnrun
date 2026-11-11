@@ -548,7 +548,7 @@ class StageSampleScenariosTest {
         val guide = bundle.weeklyRunGuides.single()
         assertEquals(JourneyKind.EXTEND, ladder.kind)
         assertEquals(Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 3_970.0), ladder.firstStageGoal)
-        assertEquals(Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 4_100.0), run.goalSnapshot.goal)
+        assertEquals(Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 4_090.0), run.goalSnapshot.goal)
         assertEquals(2, run.start.challengeStageNumber)
         assertTrue(run.tracking.completed == true)
         assertTrue(run.tracking.maxContinuousMovingMs!! >= 1_800_000)
@@ -571,7 +571,7 @@ class StageSampleScenariosTest {
         val ladder = bundle.stageLadders.single()
         val run = bundle.runs.single { it.kind == RunKind.CHALLENGE }
         val calculator = LadderCalculator()
-        assertEquals(4_100.0, calculator.stepAt(ladder, 2)!!.maintenanceGoal.distanceMeters)
+        assertEquals(4_090.0, calculator.stepAt(ladder, 2)!!.maintenanceGoal.distanceMeters)
         assertEquals(4_220.0, calculator.stepAt(ladder, 3)!!.maintenanceGoal.distanceMeters)
         assertEquals(4_250.0, run.report?.fixedTimeDistanceMeasurement?.distanceMeters)
         assertEquals(JudgementStatus.PASSED, run.judgement.status)
@@ -730,7 +730,7 @@ class StageSampleScenariosTest {
         val reduceLadder = reduce.stageLadders.single()
         assertEquals(JourneyKind.REDUCE, reduceLadder.kind)
         assertEquals(75L * 60_000 + 59_000, reduceLadder.firstStageGoal.targetTimeMs)
-        assertEquals(73L * 60_000 + 31_000, calculator.stepAt(reduceLadder, 2)!!.maintenanceGoal.targetTimeMs)
+        assertEquals(73L * 60_000 + 33_000, calculator.stepAt(reduceLadder, 2)!!.maintenanceGoal.targetTimeMs)
 
         val holdLadder = hold.stageLadders.single()
         assertEquals(JourneyKind.HOLD, holdLadder.kind)
