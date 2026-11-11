@@ -74,7 +74,7 @@ FINISHING ──tracking 확정·outbox 추가──▶ (행 삭제) ──▶ 0
 | `pace.first_km` / `pace.first_km_overload` | 초반에는 조금 천천히 달리세요 / 처음부터 너무 빨라요, 속도를 줄이세요 | 3 | 60초 | 7초, 상태가 바뀌면 버림 |
 | `pace.fast` / `pace.in_range` / `pace.sway` | 속도를 조금 줄이세요 / 좋아요, 지금 속도를 유지하세요 / 일정한 속도로 달리세요 | 3 | 60초 | 7초, 상태가 바뀌면 버림 |
 | `split.km` | N킬로 구간 페이스와 남은 시간(거리) | 3 | — | 없음, 재생 직전 다시 만듦 |
-| `goal.completed` | 오늘 목표를 달성했어요 | 3 | 러닝당 1회 | 10초 |
+| `goal.completed` | 목표를 달성해서 러닝을 마칠게요 | 3 | 러닝당 1회 | 10초 |
 | `cadence.unavailable` | 이번에는 케이던스를 기록할 수 없어요 | 4 | 러닝당 1회 | 10초 |
 | `wind.headwind` | 지금은 맞바람이 불어요 | 4 | 3분 | 10초 |
 | `battery.low` | 배터리 안내 | 4 | 러닝당 1회 | 10초 |

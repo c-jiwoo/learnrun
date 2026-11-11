@@ -71,6 +71,8 @@ data class EngineTick(
     val sample: RunSample?,
     // 003 측정용. 멈춤·일시정지·앱 공백 구간의 합집합을 뺀 시간이며 일반 달리기는 null이다.
     val assessmentMovingMs: Long? = null,
+    // FR-039 완료 기준을 이미 채웠으면 true. 복구한 세션도 저장된 완료 시각으로 채운다.
+    val goalCompleted: Boolean = false,
 )
 
 /** 정책 결정. 매 호출 전체 값을 돌려준다. */
@@ -79,7 +81,7 @@ data class PolicyDecision(
     val targetPace: PaceRange?,
     val paceCues: Set<PaceCue>,
     val voice: List<GuidanceRequest> = emptyList(),
-    // 003 목표 도달·안전 상한·멈춤 20초. 확인 없이 종료한다.
+    // 확인 없이 종료한다. 003 목표 도달·안전 상한·멈춤 20초, 스테이지 러닝 목표 달성(FR-025).
     val finish: FinishReason? = null,
     val suggestFinish: Boolean = false,
     val view: PolicyView? = null,
@@ -140,6 +142,7 @@ interface RunPolicy {
 
 /**
  * 스테이지 달리기 기본 정책. 시작 조건의 목표 페이스로 모든 페이스 안내를 켜고, 완료 여부는 엔진 계산(FR-039)을 그대로 쓴다.
+ * 완료 기준을 채우면 확인 없이 [FinishReason.GOAL]로 끝낸다(FR-025, 2026-11-11). 완료한 채 복구한 세션도 다음 tick에 끝낸다.
  */
 object StageRunPolicy : RunPolicy {
     private data class State(
@@ -154,12 +157,12 @@ object StageRunPolicy : RunPolicy {
     override fun onTick(
         state: PolicyState,
         tick: EngineTick,
-    ): PolicyDecision = decide(state)
+    ): PolicyDecision = decide(state, goalCompleted = tick.goalCompleted)
 
     override fun onEvent(
         state: PolicyState,
         event: RunEvent,
-    ): PolicyDecision = decide(state)
+    ): PolicyDecision = decide(state, goalCompleted = event is RunEvent.GoalCompleted)
 
     override fun onExternalSignal(
         state: PolicyState,
@@ -172,10 +175,14 @@ object StageRunPolicy : RunPolicy {
         reason: FinishReason,
     ): PolicyResult = PolicyResult(tracking)
 
-    private fun decide(state: PolicyState): PolicyDecision =
+    private fun decide(
+        state: PolicyState,
+        goalCompleted: Boolean = false,
+    ): PolicyDecision =
         PolicyDecision(
             targetPace = (state as? State)?.targetPace,
             paceCues = PaceCue.entries.toSet(),
+            finish = if (goalCompleted) FinishReason.GOAL else null,
             state = state,
         )
 }

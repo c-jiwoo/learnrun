@@ -720,6 +720,7 @@ class RunEngine(
                 } else {
                     null
                 },
+            goalCompleted = goalCompletedAt != null,
         )
     }
 
@@ -804,7 +805,7 @@ class RunEngine(
         commitDistancesBefore(firstSlowDistanceNanos)
     }
 
-    /** "오늘 목표를 달성했어요" 한 번(FR-025). 정책이 끈 달리기는 말하지 않는다. */
+    /** "목표를 달성해서 러닝을 마칠게요" 한 번(FR-025). 정책이 이어서 GOAL로 끝낸다. 정책이 끈 달리기는 말하지 않는다. */
     private fun onGoalCompleted() {
         if (TrackingCue.GOAL_COMPLETED in decision.disableCues) return
         voice.request(GuidanceRequest(TrackingPhrases.GOAL_COMPLETED, GuidanceSource.TRACKING, expiresAfterMs = config.defaultCueExpiresMs))

@@ -34,7 +34,7 @@ internal fun runGroup() =
             listOf(
                 PrototypeScreen(
                     title = R.string.debug_screens_run,
-                    figmaNodes = listOf("221:2", "222:2", "224:2", "225:2", "226:2", "227:2", "228:2", "229:2", "230:2", "231:2"),
+                    figmaNodes = listOf("221:2", "222:2", "224:2", "225:2", "226:2", "227:2", "229:2", "230:2", "231:2"),
                     states =
                         listOf(
                             run("범위 안 · 코칭 음소거 (221:2)", RunUiState(inRange), coachingMuted = true),
@@ -43,7 +43,7 @@ internal fun runGroup() =
                             run("느림", RunUiState(inRange.copy(currentPaceSecPerKm = 497.0, paceState = PaceState.SLOW))),
                             run("일시정지 (225:2)", RunUiState(paused(PauseKind.MANUAL)), RunDemo.extras.copy(pausedForMs = 42_000)),
                             run("지도 펼침 (227:2)", RunUiState(mapView), panel = RunPanel.MAP),
-                            run("목표 도달 (228:2)", RunUiState(goal)),
+                            run("목표 달성 · 자동 종료 저장 중", RunUiState(goal)),
                             run("목표 전 종료 확인 (229:2)", RunUiState(endConfirm), panel = RunPanel.END_CONFIRM),
                             run("GPS 약함 (230:2)", RunUiState(gpsWeak)),
                             run("GPS 끊김 (231:2)", RunUiState(gpsLost, locationLost = true)),
@@ -141,11 +141,12 @@ private val mapView =
         remaining = Remaining.Time(ms(3, 55)),
     )
 
-// 228: 22분 연속을 채웠다. 기록은 22분 8초째 이어지고 있다.
+// 22분 연속을 채워 자동 종료를 저장하고 있다(006 FR-025). 228:2 목표 도달 카드는 쓰지 않는다.
 private val goal =
     inRange.copy(
-        elapsedMs = ms(22, 8),
-        movingMs = ms(22, 8),
+        state = RunSessionState.FINISHING,
+        elapsedMs = ms(22, 0),
+        movingMs = ms(22, 0),
         distanceMeters = 2_800.0,
         remaining = Remaining.Time(0),
         goalCompleted = true,

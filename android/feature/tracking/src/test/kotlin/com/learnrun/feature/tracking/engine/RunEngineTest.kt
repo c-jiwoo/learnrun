@@ -82,7 +82,7 @@ class RunEngineTest {
                     RunMode.PHONE,
                     emptyList(),
                 )
-            val h = EngineHarness(oneMinute, backgroundScope)
+            val h = EngineHarness(oneMinute, backgroundScope, policy = KeepRecordingStagePolicy)
             h.engine.begin()
             h.replay(track400, toSecond = 20)
             assertEquals(

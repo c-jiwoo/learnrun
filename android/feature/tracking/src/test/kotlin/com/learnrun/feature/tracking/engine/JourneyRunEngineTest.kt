@@ -47,6 +47,7 @@ class JourneyRunEngineTest {
                 EngineHarness(
                     request(JourneyKind.EXTEND, Goal(Axis.DURATION, durationMs = 60_000, distanceMeters = 5000.0)),
                     backgroundScope,
+                    policy = KeepRecordingStagePolicy,
                 )
             h.engine.begin()
             h.replay(track, toSecond = 60)
@@ -105,7 +106,12 @@ class JourneyRunEngineTest {
     @Test
     fun `거리 버티기는 목표를 채운 순간 한 번만 완료를 알리고 이후 휴식에도 완료 시각을 유지한다`() =
         runTest(UnconfinedTestDispatcher()) {
-            val h = EngineHarness(request(JourneyKind.HOLD, Goal(Axis.DISTANCE, distanceMeters = 80.0)), backgroundScope)
+            val h =
+                EngineHarness(
+                    request(JourneyKind.HOLD, Goal(Axis.DISTANCE, distanceMeters = 80.0)),
+                    backgroundScope,
+                    policy = KeepRecordingStagePolicy,
+                )
             h.engine.begin()
             h.replay(track, toSecond = 20)
             assertFalse(

@@ -63,6 +63,8 @@ class RunRecovery(
         val session = store.active() ?: return Plan.None
         if (session.state == RunSessionState.FINISHING) return Plan.Close(session, session.finishReason ?: FinishReason.APP_EXIT)
         val record = runs.observe(session.runId).first() ?: return Plan.None
+        // 목표를 채운 스테이지 러닝은 자동 종료 직전에 끊긴 것이다. 이어 달리기를 묻지 않고 목표 달성으로 닫는다(FR-025).
+        if (session.kind.isStageRun && session.goalCompletedAt != null) return Plan.Close(session, FinishReason.GOAL)
         if (permissions?.refresh()?.location == LocationPermission.NONE) return Plan.Close(session, FinishReason.PERMISSION_REVOKED)
         val gap = gapMs(session)
         val sinceSaved = Duration.between(session.lastCheckpointAt, clock.now()).toMillis()
