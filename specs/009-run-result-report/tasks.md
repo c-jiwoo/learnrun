@@ -281,7 +281,7 @@ Epic: S15P31E104-180
 - [x] T074 [US5] 공유 실행 구현: `FileProvider` URI로 `ACTION_SEND` + `Intent.createChooser`, `sharedAt` 갱신, manifest에 `FileProvider` 등록 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/card/ShareLauncher.kt`)
 - [x] T075 [US5] 결과 화면 이탈 때 사진 카드가 없으면 `AUTO` 카드를 만들어 저장하도록 `ResultViewModel`에 연결 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultViewModel.kt`)
 
-- [ ] T141 [US5] "인증하기"·"오늘의 한 장"이 시스템 카메라(`TakePicture`)를 먼저 열고, 자동 카드 미리보기와 카드 시트에 "앨범에서 고르기"·카드 시트에 "다시 찍기"를 둔다. 찍은 사진은 캐시에만 두고 카메라 앱이 없으면 앨범을 연다. 카메라·앨범 취소·실패 처리와 화면 테스트로 확인한다 (`android/feature/report/`) (T073 변경) (S15P31E104-522)
+- [x] T141 [US5] "인증하기"·"오늘의 한 장"이 시스템 카메라(`TakePicture`)를 먼저 열고, 자동 카드 미리보기와 카드 시트에 "앨범에서 고르기"·카드 시트에 "다시 찍기"를 둔다. 찍은 사진은 캐시에만 두고 카메라 앱이 없으면 앨범을 연다. 카메라·앨범 취소·실패 처리와 화면 테스트로 확인한다 (`android/feature/report/`) (T073 변경) (S15P31E104-522)
 
 **Checkpoint**: 모든 User Story가 각자 동작한다.
 

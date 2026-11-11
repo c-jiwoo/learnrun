@@ -121,9 +121,12 @@
     <!-- 오늘의 한 장·기록 카드(FR-029~FR-032). 카드에는 위치·경로·이름을 넣지 않는다. -->
     <string name="report_card_title">인증하기</string>
     <string name="report_card_auto_title">자동 기록 카드</string>
-    <!-- 누르면 사진 선택기가 열린다. 탭 수는 오늘의 한 장 → 사진 선택 → 공유 3번(SC-008) -->
+    <!-- 누르면 카메라가 열린다(T141). 탭 수는 오늘의 한 장 → 촬영 → 공유 3번(SC-008) -->
     <string name="report_card_pick">오늘의 한 장</string>
-    <string name="report_card_auto_notice">사진을 고르지 않으면 이 카드가 앨범에 들어가요.</string>
+    <!-- 카메라 대신 앨범에서 고른다. 자동 카드 미리보기 아래와 카드 시트에 둔다(T141). -->
+    <string name="report_card_pick_album">앨범에서 고르기</string>
+    <string name="report_card_retake">다시 찍기</string>
+    <string name="report_card_auto_notice">사진을 찍거나 고르지 않으면 이 카드가 앨범에 들어가요.</string>
     <string name="report_card_stage">스테이지 %1$d</string>
     <string name="report_card_elapsed">달린 시간</string>
     <string name="report_card_ratio">목표 페이스를 지킨 시간 %1$d%%</string>
