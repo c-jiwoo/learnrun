@@ -20,8 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -33,16 +31,15 @@ import com.learnrun.core.designsystem.component.LearnRunKeycapButton
 import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 
-// 원본 화면 844 중 지형이 600을 차지하고, 그 아래 100에서 바탕색으로 흐려진다.
-private const val SCENE_RATIO = 600f / 844f
-private const val FADE_RATIO = 100f / 600f
+// 러너 무리는 내용 위에 남는 높이의 46%를 차지하고 그 한가운데에 선다.
+private const val CROWD_RATIO = 0.46f
 
 /**
- * 로그인 첫 화면 틀. 위쪽에 [TerrainPullback]을 깔고 아래 끝을 바탕색으로 흐리게 이은 뒤, 왼쪽 위에 앱 로고, 화면 아래에 [content]를 가운데 정렬로 쌓는다.
- * [sceneDescription]이 null이면 배경을 장식으로 보고 접근성 트리에서 뺀다.
+ * 로그인 첫 화면 틀. 내용 위에 남는 자리 가운데에 [RunnerCrowd]를 크게 깔고, 왼쪽 위에 앱 로고, 화면 아래에 [content]를 가운데 정렬로 쌓는다.
+ * [sceneDescription]이 null이면 러너 무리를 장식으로 보고 접근성 트리에서 뺀다.
  */
 @Composable
-fun TerrainLoginScaffold(
+fun CrowdLoginScaffold(
     modifier: Modifier = Modifier,
     sceneDescription: String? = null,
     logoDescription: String? = null,
@@ -52,17 +49,22 @@ fun TerrainLoginScaffold(
     val spacing = LearnRunTheme.spacing
     val sizes = LearnRunTheme.sizes
     val shapes = LearnRunTheme.shapes
-    BoxWithConstraints(modifier.fillMaxSize().background(colors.surface)) {
-        val sceneHeight = maxHeight * SCENE_RATIO
-        val fadeHeight = sceneHeight * FADE_RATIO
-        TerrainPullback(Modifier.fillMaxWidth().height(sceneHeight), sceneDescription)
-        Box(
-            Modifier
-                .offset(y = sceneHeight - fadeHeight)
-                .fillMaxWidth()
-                .height(fadeHeight)
-                .background(Brush.verticalGradient(listOf(Color.Transparent, colors.surface))),
-        )
+    Box(modifier.fillMaxSize().background(colors.surface)) {
+        Column(Modifier.fillMaxSize()) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                RunnerCrowd(Modifier.fillMaxWidth().height(maxHeight * CROWD_RATIO), sceneDescription)
+            }
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = spacing.xxl)
+                        .padding(bottom = spacing.xxl),
+                verticalArrangement = Arrangement.spacedBy(spacing.md),
+                content = content,
+            )
+        }
         // 로고는 키캡처럼 아래에 lip을 깐다.
         Box(Modifier.statusBarsPadding().padding(start = spacing.xxl, top = spacing.xxl)) {
             Box(
@@ -78,25 +80,14 @@ fun TerrainLoginScaffold(
                 modifier = Modifier.size(sizes.controlButton).clip(shapes.iconTile),
             )
         }
-        Column(
-            modifier =
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = spacing.xxl)
-                    .padding(bottom = spacing.xxl),
-            verticalArrangement = Arrangement.spacedBy(spacing.md),
-            content = content,
-        )
     }
 }
 
 @Preview(name = "로그인 틀", widthDp = 390, heightDp = 844)
 @Composable
-private fun TerrainLoginScaffoldPreview() {
+private fun CrowdLoginScaffoldPreview() {
     LearnRunTheme {
-        TerrainLoginScaffold {
+        CrowdLoginScaffold {
             Text(
                 text =
                     buildAnnotatedString {
