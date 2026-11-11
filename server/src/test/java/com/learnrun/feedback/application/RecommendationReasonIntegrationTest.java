@@ -189,7 +189,7 @@ class RecommendationReasonIntegrationTest extends EmbeddedPostgresIntegrationTes
     assertEquals("GENERATED", requestValue(runId, "status"), requestValue(runId, "failure_reason"));
     assertEquals("report-v2", requestValue(runId, "prompt_version"));
     assertEquals("input-items-v4", requestValue(runId, "input_items_version"));
-    assertEquals("validator-v6", requestValue(runId, "validator_version"));
+    assertEquals("validator-v7", requestValue(runId, "validator_version"));
     JsonNode input = objectMapper.readTree(requestValue(runId, "input_summary::text"));
     assertEquals("BELOW_THRESHOLD", input.get("recommendationReasons").get(0).asText());
     assertEquals("RPE_HIGH", input.get("recommendationReasons").get(1).asText());
