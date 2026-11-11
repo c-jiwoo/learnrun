@@ -389,6 +389,10 @@ Epic: S15P31E104-82
 - [x] T193 debug 빌드에만 network security config를 넣어 `10.0.2.2`·`localhost`·`127.0.0.1` cleartext를 허용한다. 에뮬레이터 `serverDebug`가 로컬 서버(`http://10.0.2.2:8080`)에 붙지 못했다. release·benchmark에는 넣지 않는다 (android/app/src/debug/, specs/001-foundation/quickstart.md) (S15P31E104-352)
 - [x] T194 로컬 서버용 access JWT를 발급하는 `scripts/dev_token.py`를 만든다. 로컬 DB에 테스트 사용자·세션 행을 넣고 `LEARNRUN_JWT_SIGNING_KEY`로 서버 `JwtService`와 같은 HS256·claim으로 서명한다. 다른 spec quickstart의 `$TOKEN`·`$DEV_TOKEN` 발급 방법이 없었다 (scripts/dev_token.py, specs/001-foundation/quickstart.md) (S15P31E104-352)
 
+2026-11-11 글자 줄바꿈(C3):
+
+- [x] T247 공용 글자 스타일 줄바꿈을 어절 단위(`WordBreak.Phrase`)로 바꿔 단어 중간에서 끊기지 않게 하고, 한 줄 라벨은 넘치면 말줄임한다. `DESIGN.md`에 규칙을 적는다 (android/core/designsystem/.../theme/LearnRunTypography.kt, DESIGN.md) (S15P31E104-528)
+
 ---
 
 ## Phase 10: User Story 7 - 계정은 그대로 두고 기록을 처음부터 다시 시작한다 (Priority: P2) (S15P31E104-354)

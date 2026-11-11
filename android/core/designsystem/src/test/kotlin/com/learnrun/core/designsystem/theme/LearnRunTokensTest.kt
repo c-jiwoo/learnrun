@@ -2,6 +2,7 @@ package com.learnrun.core.designsystem.theme
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.style.LineBreak
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -59,5 +60,34 @@ class LearnRunTokensTest {
         assertEquals("우주", zones.forStage(30).name)
         assertEquals("우주", zones.forStage(31).name)
         assertEquals("도시", zones.forStage(0).name)
+    }
+
+    @Test
+    fun `영문 brand 말고 모든 글자 토큰은 어절 단위로 줄을 바꾼다`() {
+        val t = DioramaTypography
+        val body = listOf(t.body, t.bodySmall, t.caption)
+        val heading =
+            listOf(
+                t.countdown,
+                t.display,
+                t.headlineLarge,
+                t.headline,
+                t.headlineSmall,
+                t.title,
+                t.label,
+                t.labelSmall,
+                t.micro,
+                t.numberHero,
+                t.numberBig,
+                t.numberLarge,
+                t.numberTitle,
+                t.numberCard,
+                t.numberMedium,
+                t.numberStat,
+                t.numberSmall,
+            )
+        for (style in body + heading) assertEquals(LineBreak.WordBreak.Phrase, style.lineBreak.wordBreak, "$style")
+        for (style in body) assertEquals(LineBreak.Strategy.HighQuality, style.lineBreak.strategy, "$style")
+        for (style in heading) assertEquals(LineBreak.Heading, style.lineBreak, "$style")
     }
 }
