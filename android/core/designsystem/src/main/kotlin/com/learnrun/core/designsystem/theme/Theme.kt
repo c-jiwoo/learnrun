@@ -27,6 +27,7 @@ fun LearnRunTheme(
         LocalLearnRunDimens provides LearnRunDimens(),
         LocalLearnRunZones provides DioramaZones,
         LocalLearnRunMotion provides LearnRunMotion(),
+        LocalLearnRunDistanceScene provides LearnRunDistanceScene(),
     ) {
         MaterialTheme(
             colorScheme = if (darkTheme) DarkColors else LightColors,
@@ -70,4 +71,8 @@ object LearnRunTheme {
     val motion: LearnRunMotion
         @Composable @ReadOnlyComposable
         get() = LocalLearnRunMotion.current
+
+    val distanceScene: LearnRunDistanceScene
+        @Composable @ReadOnlyComposable
+        get() = LocalLearnRunDistanceScene.current
 }
