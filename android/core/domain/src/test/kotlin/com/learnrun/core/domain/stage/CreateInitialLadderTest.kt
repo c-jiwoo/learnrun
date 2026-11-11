@@ -88,7 +88,7 @@ class CreateInitialLadderTest {
     }
 
     @Test
-    fun `줄이기 예약은 10km 75분 59초에서 2단계 73분 31초로 간다`() {
+    fun `줄이기 예약은 10km 75분 59초에서 2단계 73분 33초로 간다`() {
         val first = Goal(Axis.DISTANCE, distanceMeters = 10_000.0, targetTimeMs = 4_559_000)
         val reservation =
             reservation(
@@ -104,9 +104,13 @@ class CreateInitialLadderTest {
         assertEquals(JourneyKind.REDUCE, initial.ladder.kind)
         assertEquals(10_000.0, initial.ladder.targetDistanceMeters)
         assertEquals(first, initial.firstStageGoal)
-        assertEquals(73L * 60_000 + 31_000, initial.challengeGoal?.targetTimeMs)
+        // 2026-11-09: 최종 목표가 비었으면 닿을 수 있는 가장 빠른 기록을 1분 올린 값까지 푼다. 첫 칸이 상한 1.0보다 조금 작아
+        // 2단계가 열린 여정(73:31)보다 2초 느리다. 고른 여정 목표가 곧 최종 목표다.
+        assertEquals(73L * 60_000 + 33_000, initial.challengeGoal?.targetTimeMs)
         assertEquals(30, initial.ladder.maxStageNumber)
-        assertNull(initial.ladder.finalTargetRecordMs)
+        assertEquals(48L * 60_000, initial.ladder.journeyGoal?.targetTimeMs)
+        assertEquals(48L * 60_000, initial.ladder.finalTargetRecordMs)
+        assertEquals(false, initial.ladder.intermediateGoal)
     }
 
     @Test
@@ -156,13 +160,15 @@ class CreateInitialLadderTest {
     }
 
     @Test
-    fun `최종 목표가 없으면 30단계 열린 여정을 만든다`() {
+    fun `최종 목표가 없으면 닿을 수 있는 가장 먼 거리를 0_1km 내림한 값까지 30단계 여정을 만들고 최종 목표로 남긴다`() {
         val initial = engine.createInitialLadder(extendReservation(finalDistance = null), LadderChoice.DEFAULT, 3, clock())
 
+        // 2026-11-09: 첫 칸 1.0으로 30단계를 쌓으면 6.26km다. 0.1km 내림한 6.2km가 여정 목표이자 최종 목표다.
         assertEquals(30, initial.ladder.maxStageNumber)
-        assertEquals(1.0, initial.ladder.firstGap)
-        assertNull(initial.ladder.finalTargetDistanceMeters)
-        assertEquals(Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 6_260.0), initial.ladder.journeyGoal)
+        assertTrue(requireNotNull(initial.ladder.firstGap) < 1.0)
+        assertEquals(6_200.0, initial.ladder.finalTargetDistanceMeters)
+        assertEquals(Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 6_200.0), initial.ladder.journeyGoal)
+        assertEquals(false, initial.ladder.intermediateGoal)
     }
 
     @Test
@@ -317,7 +323,7 @@ class CreateInitialLadderTest {
     }
 
     @Test
-    fun `범위 안이면 기본 선택이 아닌 후보도 받는다`() {
+    fun `범위 안이면 기본 선택이 아닌 후보나 단위에 맞는 직접 입력도 받는다`() {
         val five = engine.createInitialLadder(walkRunReservation(), LadderChoice.DEFAULT, 3, clock(), journeyGoal = minutes(5))
         val extend =
             engine.createInitialLadder(
@@ -325,25 +331,29 @@ class CreateInitialLadderTest {
                 LadderChoice.DEFAULT,
                 3,
                 clock(),
-                journeyGoal = extendGoal(6_220.0),
+                journeyGoal = extendGoal(6_100.0),
             )
 
         assertEquals(minutes(5), five.ladder.journeyGoal)
-        assertEquals(extendGoal(6_220.0), extend.ladder.journeyGoal)
-        assertEquals(true, extend.ladder.intermediateGoal)
-        assertEquals(9_000.0, extend.ladder.finalTargetDistanceMeters)
+        assertEquals(true, five.ladder.intermediateGoal)
+        // 늘리기는 고른 값이 곧 최종 목표라 중간 목표 사다리가 아니다(2026-11-09).
+        assertEquals(extendGoal(6_100.0), extend.ladder.journeyGoal)
+        assertEquals(false, extend.ladder.intermediateGoal)
+        assertEquals(6_100.0, extend.ladder.finalTargetDistanceMeters)
     }
 
     @Test
-    fun `중간 목표가 필요한데 비었거나 범위 밖이면 Validation이다`() {
+    fun `여정 목표가 범위 밖이거나 단위에 맞지 않으면 Validation이다`() {
         val cases =
             listOf(
-                Triple(walkRunReservation(), null, "REQUIRED"),
                 // 2분 42초에서 30단계로 15분 18초까지만 닿는다.
                 Triple(walkRunReservation(), minutes(20), "OUT_OF_RANGE"),
                 Triple(walkRunReservation(), Goal(Axis.DURATION, durationMs = 120_000), "OUT_OF_RANGE"),
-                Triple(extendReservation(9_000.0), null, "REQUIRED"),
+                // 후보가 아닌 직접 입력은 1분 단위여야 한다.
+                Triple(walkRunReservation(), Goal(Axis.DURATION, durationMs = 450_000), "OUT_OF_RANGE"),
                 Triple(extendReservation(9_000.0), extendGoal(6_300.0), "OUT_OF_RANGE"),
+                // 후보가 아닌 직접 입력은 0.1km 단위여야 한다.
+                Triple(extendReservation(9_000.0), extendGoal(6_150.0), "OUT_OF_RANGE"),
                 Triple(extendReservation(9_000.0), extendGoal(3_900.0), "OUT_OF_RANGE"),
                 Triple(extendReservation(9_000.0), Goal(Axis.DURATION, durationMs = 1_200_000, distanceMeters = 5_000.0), "MISMATCH"),
             )
@@ -358,20 +368,37 @@ class CreateInitialLadderTest {
     }
 
     @Test
-    fun `30단계로 닿는 여정에 최종 목표와 다른 여정 목표를 넘기면 Validation이다`() {
+    fun `30단계로 닿아도 늘리기는 범위 안 직접 입력을 받고 그 값이 최종 목표다`() {
         val reservation = extendReservation(5_000.0)
 
-        val error =
-            assertThrows(JourneyValidationException::class.java) {
-                engine.createInitialLadder(reservation, LadderChoice.DEFAULT, 3, clock(), journeyGoal = extendGoal(4_900.0))
-            }
-        assertEquals("MISMATCH", error.error.code)
-        assertEquals("journeyGoal", error.error.field)
+        val chosen = engine.createInitialLadder(reservation, LadderChoice.DEFAULT, 3, clock(), journeyGoal = extendGoal(4_900.0)).ladder
+        assertEquals(extendGoal(4_900.0), chosen.journeyGoal)
+        assertEquals(4_900.0, chosen.finalTargetDistanceMeters)
+        assertEquals(false, chosen.intermediateGoal)
         assertEquals(
             engine.createInitialLadder(reservation, LadderChoice.DEFAULT, 3, clock()).ladder,
             engine.createInitialLadder(reservation, LadderChoice.DEFAULT, 3, clock(), journeyGoal = extendGoal(5_000.0)).ladder,
         )
         assertEquals(false, engine.createInitialLadder(reservation, LadderChoice.DEFAULT, 3, clock()).ladder.intermediateGoal)
+    }
+
+    @Test
+    fun `30단계로 고정값에 닿는 버티기에 다른 여정 목표를 넘기면 Validation이다`() {
+        val reservation =
+            reservation(
+                axis = Axis.DURATION,
+                goal = Goal(Axis.DURATION, durationMs = 1_800_000),
+                first = Goal(Axis.DURATION, durationMs = 540_000),
+                pace = PaceRange(530.0, 560.0),
+                kind = JourneyKind.HOLD,
+            )
+
+        val error =
+            assertThrows(JourneyValidationException::class.java) {
+                engine.createInitialLadder(reservation, LadderChoice.DEFAULT, 3, clock(), journeyGoal = minutes(20))
+            }
+        assertEquals("MISMATCH", error.error.code)
+        assertEquals("journeyGoal", error.error.field)
     }
 
     /** 쉬지 않고 3분을 느리게 달린 측정, 30분 고정의 `firstJourney` 결과(버티기 2분 42초)를 담은 예약. */

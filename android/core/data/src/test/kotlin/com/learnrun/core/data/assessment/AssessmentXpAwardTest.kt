@@ -6,6 +6,7 @@ import com.learnrun.core.data.db.mapper.toAggregate
 import com.learnrun.core.data.db.mapper.toEntity
 import com.learnrun.core.data.engagement.XpAwardStore
 import com.learnrun.core.data.engagement.XpAwardWriter
+import com.learnrun.core.data.repository.ProfileRepositoryImpl
 import com.learnrun.core.data.repository.StageRepositoryImpl
 import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.data.stage.RunFinalizedHook
@@ -82,6 +83,7 @@ class AssessmentXpAwardTest {
             rules,
             reassessmentJourneys = stages,
             finalizedHooks = setOf(xp, recorder),
+            profiles = ProfileRepositoryImpl(account.databases, outbox, clock, ids),
         )
 
     // 첫 측정을 저장하고 첫 여정을 시작해 재측정할 수 있는 상태로 만든다. 첫 측정 hook 호출은 지운다.

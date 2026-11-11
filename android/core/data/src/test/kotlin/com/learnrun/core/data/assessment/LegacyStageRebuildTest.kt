@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.learnrun.core.data.db.RunFixtures
 import com.learnrun.core.data.engagement.room.XpAwardEntity
+import com.learnrun.core.data.repository.ProfileRepositoryImpl
 import com.learnrun.core.data.repository.StageRepositoryImpl
 import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.data.stage.ClockTicker
@@ -93,6 +94,7 @@ class LegacyStageRebuildTest {
                     ids,
                     StageRepositoryImpl(account.databases, outbox, clock, engine, ids),
                     DefaultJourneyRules(),
+                    profiles = ProfileRepositoryImpl(account.databases, outbox, clock, ids),
                 )
             val historyBefore = assessments.observeHistory().first()
             val xpBefore =

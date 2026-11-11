@@ -184,14 +184,14 @@ internal object StageSampleScenarios {
     }
 
     /**
-     * 최종 목표 없는 30분 늘리기 여정(1단계 3.97km, 2단계 4.10km) 1단계에서 2단계에 도전해 쉬지 않고 30분을 채웠지만
+     * 최종 목표 없는 30분 늘리기 여정(1단계 3.97km, 2단계 4.09km) 1단계에서 2단계에 도전해 쉬지 않고 30분을 채웠지만
      * 고정 시간 안 거리 4.05km로 목표에 못 미쳤다(US2-11). 완료로 인정하고 실패로 판정하며 판정 중이 아니다(FR-037).
      */
     fun extendCompleteNotPassed(f: SampleFactory): SampleBundle =
         fixedTimeChallenge(f, fixedTimeDistanceMeters = 4_050.0, inRangeTimeRatio = 0.75)
 
     /**
-     * 최종 목표 없는 30분 늘리기 여정 1단계에서 2단계(4.10km)에 도전해 고정 시간 안 거리 4.25km로 통과했다(US2-12).
+     * 최종 목표 없는 30분 늘리기 여정 1단계에서 2단계(4.09km)에 도전해 고정 시간 안 거리 4.25km로 통과했다(US2-12).
      * 현재 2단계가 되고 결과 수준 안내는 "3단계(4.22km)도 깰 수 있어요"다(FR-038).
      */
     fun resultLevelHigher(f: SampleFactory): SampleBundle = fixedTimeChallenge(f, fixedTimeDistanceMeters = 4_250.0, inRangeTimeRatio = 0.8)

@@ -9,10 +9,7 @@ import com.learnrun.core.domain.model.GoalChangeStatus
 import com.learnrun.core.domain.model.GoalChangeValue
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.UserProfile
-import com.learnrun.core.domain.model.run.JudgementStatus
-import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
-import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.stage.Journey
 import com.learnrun.core.domain.model.stage.JourneyEndReason
 import com.learnrun.core.domain.model.stage.JourneyKind
@@ -145,11 +142,15 @@ class JourneyTransitionRule(
         val basis = basisOf(state, context, now)
         val journeyProfile = AppliedProfileGoal.forJourney(target, config)
         val journeyTarget = ProfileStageTarget(journeyProfile.axis, journeyProfile.goal, null)
+        // 목표 변경은 고르는 화면 없이 기본 여정 목표로 만든다. 늘리기·줄이기는 그 값이 사다리 최종 목표가 된다(FR-010, 2026-11-09).
         val preview =
-            journeyRules.goalChangeJourney(
-                basis.journeyBasis,
-                hasDoneFixedValue = hasDone(context.runs, owner, journeyProfile, now),
-                target = journeyTarget,
+            journeyRules.selectJourneyGoal(
+                journeyRules.goalChangeJourney(
+                    basis.journeyBasis,
+                    hasDoneFixedValue = hasDone(context.runs, owner, journeyProfile, now),
+                    target = journeyTarget,
+                ),
+                null,
             )
         val change = due.lastOrNull { it.field != GoalChangeField.WEEKLY_FREQUENCY }
         val ladder =
@@ -267,12 +268,24 @@ class JourneyTransitionRule(
     ): Boolean {
         val profile = requireNotNull(AppliedProfileGoal.forJourney(target, config).goal)
         if (profile.axis != saved.axis) return false
+        // 2026-11-09부터 늘리기·줄이기 사다리의 최종 목표는 고른 여정 목표라 프로필 최종 목표와 다를 수 있다.
+        // 사다리를 만들 때 남긴 프로필 목표가 지금 프로필과 같으면 같은 여정이다.
+        if (saved.appliedProfileGoal?.goal == profile) return true
+        // 002 T187: 늘리기·줄이기 여정은 프로필 최종 목표가 여정 목표(journeyGoal)와 같으면 같은 여정이다(목표 하나로 합치기).
+        // 2026-11-09 이전에 만든 여정은 최종 목표 없이 journeyGoal만 있어, 앱이 프로필 최종 목표를 그 값으로 채워도 여정을 바꾸지 않는다.
+        val sameAsJourneyGoal =
+            when (saved.kind) {
+                JourneyKind.EXTEND -> profile.distanceMeters != null && profile.distanceMeters == saved.journeyGoal?.distanceMeters
+                JourneyKind.REDUCE -> profile.targetTimeMs != null && profile.targetTimeMs == saved.journeyGoal?.targetTimeMs
+                else -> false
+            }
         return when (saved.axis) {
             Axis.DURATION -> {
                 val fixed = profile.durationMs
                 fixed == saved.fixedDurationMs &&
                     (
                         weight ||
+                            sameAsJourneyGoal ||
                             profile.distanceMeters?.let { journeyRules.clampToLimits(profile)?.distanceMeters } ==
                             saved.finalTargetDistanceMeters
                     )
@@ -280,7 +293,10 @@ class JourneyTransitionRule(
 
             Axis.DISTANCE -> {
                 profile.distanceMeters == saved.targetDistanceMeters &&
-                    profile.targetTimeMs?.let { journeyRules.clampToLimits(profile)?.targetTimeMs } == saved.finalTargetRecordMs
+                    (
+                        sameAsJourneyGoal ||
+                            profile.targetTimeMs?.let { journeyRules.clampToLimits(profile)?.targetTimeMs } == saved.finalTargetRecordMs
+                    )
             }
 
             else -> {
@@ -308,13 +324,7 @@ class JourneyTransitionRule(
         context: ReplacementPreparationContext,
         now: Instant,
     ): Basis {
-        context.runs
-            .filter {
-                it.userId == state.userId && it.kind == RunKind.CHALLENGE && it.judgement.status == JudgementStatus.PASSED &&
-                    it.tracking.endedAt?.let { end -> !end.isAfter(now) } == true &&
-                    it.judgement.finalizedAt?.isAfter(now) != true
-            }.maxWithOrNull(compareBy({ it.tracking.endedAt }, { it.id.toString() }))
-            ?.let { return Basis(run = it) }
+        JourneyBasisRules.latestPassedChallenge(context.runs, state.userId, now)?.let { return Basis(run = it) }
         val measurement =
             context.measurements.firstOrNull {
                 it.id == state.assessmentId && it.userId == state.userId && it.valid && it.validate() is DomainResult.Success &&
@@ -323,34 +333,13 @@ class JourneyTransitionRule(
         return Basis(measurement = measurement)
     }
 
-    /**
-     * 새 고정값을 쉬지 않고 달려 본 기록이 있는지(research §9). 시간 고정 T면 최대 연속 이동 시간 ≥ T,
-     * 거리 고정 D면 연속 이동 거리 ≥ D인 끝난 기록이 하나라도 있으면 해 본 것으로 본다.
-     * 연속 값을 저장하지 않은 기록은 `JourneyRules`의 근거 계산과 같이 전체 이동 값·평균 페이스로 대신한다.
-     */
+    /** 새 고정값을 쉬지 않고 달려 본 기록이 있는지(research §9). 규칙은 [JourneyBasisRules.hasDoneFixedValue]에 있다. */
     private fun hasDone(
         runs: List<RunRecord>,
         owner: Id,
         profile: AppliedProfileGoal,
         now: Instant,
-    ): Boolean {
-        val goal = requireNotNull(profile.goal)
-        return runs.any { run ->
-            val tracking = run.tracking
-            run.userId == owner && tracking.endedAt?.let { !it.isAfter(now) } == true && tracking.movingMs > 0L &&
-                tracking.distanceMeters > 0.0 &&
-                when (profile.axis) {
-                    Axis.DURATION -> (tracking.maxContinuousMovingMs ?: tracking.movingMs) >= requireNotNull(goal.durationMs)
-                    else -> continuousDistance(tracking) >= requireNotNull(goal.distanceMeters) - config.tolerance
-                }
-        }
-    }
-
-    private fun continuousDistance(tracking: Tracking): Double =
-        tracking.maxContinuousDistanceMeters ?: run {
-            val continuousMs = tracking.maxContinuousMovingMs ?: tracking.movingMs
-            if (continuousMs == tracking.movingMs) tracking.distanceMeters else tracking.distanceMeters * continuousMs / tracking.movingMs
-        }
+    ): Boolean = JourneyBasisRules.hasDoneFixedValue(runs, owner, profile, now, config)
 
     private class MissingInput(
         val reason: ReplacementFailure,

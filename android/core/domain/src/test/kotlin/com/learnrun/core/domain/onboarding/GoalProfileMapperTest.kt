@@ -1,5 +1,6 @@
 package com.learnrun.core.domain.onboarding
 
+import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.port.Patch
@@ -58,12 +59,39 @@ class GoalProfileMapperTest {
 
     @Test
     fun `축을 바꾸면 다른 축 입력값은 버린다`() {
-        // RECORD에서 넣던 거리·기록이 남아 있어도 DURATION으로 바꾸면 목표 거리와 기록을 지운다.
+        // 거리 고정에서 넣던 기록이 남아 있어도 시간 고정으로 바꾸면 기록을 지운다.
         val leftover = GoalInput(durationMs = thirtyMinutes, distanceMeters = 5_000.0, targetTimeMs = thirtyMinutes)
 
-        val result = GoalProfileMapper.toPatch(Axis.DURATION, leftover)
+        assertEquals(
+            patch(Axis.DURATION, null, Goal(Axis.DURATION, durationMs = thirtyMinutes, distanceMeters = 5_000.0)),
+            GoalProfileMapper.toPatch(Axis.DURATION, leftover),
+        )
+        assertEquals(
+            patch(Axis.DISTANCE, null, Goal(Axis.DISTANCE, distanceMeters = 5_000.0, targetTimeMs = thirtyMinutes)),
+            GoalProfileMapper.toPatch(Axis.DISTANCE, leftover),
+        )
+    }
 
-        assertEquals(patch(Axis.DURATION, null, Goal(Axis.DURATION, durationMs = thirtyMinutes)), result)
+    @Test
+    fun `DURATION은 고정 시간과 최종 목표 거리를 goal에 담는다`() {
+        val result = GoalProfileMapper.toPatch(Axis.DURATION, GoalInput(durationMs = thirtyMinutes, distanceMeters = 5_500.0))
+
+        assertEquals(patch(Axis.DURATION, null, Goal(Axis.DURATION, durationMs = thirtyMinutes, distanceMeters = 5_500.0)), result)
+        assertTrue((result.goal as Patch.Set).value!!.validate() is DomainResult.Success)
+    }
+
+    @Test
+    fun `DISTANCE는 고정 거리와 최종 목표 기록을 goal에 담고 targetDistanceMeters는 비운다`() {
+        val result = GoalProfileMapper.toPatch(Axis.DISTANCE, GoalInput(distanceMeters = 5_000.0, targetTimeMs = thirtyMinutes))
+
+        assertEquals(patch(Axis.DISTANCE, null, Goal(Axis.DISTANCE, distanceMeters = 5_000.0, targetTimeMs = thirtyMinutes)), result)
+        assertTrue((result.goal as Patch.Set).value!!.validate() is DomainResult.Success)
+    }
+
+    @Test
+    fun `고정값 없이 최종 목표만 있으면 goal을 남기지 않는다`() {
+        assertEquals(patch(Axis.DURATION, null, null), GoalProfileMapper.toPatch(Axis.DURATION, GoalInput(distanceMeters = 5_000.0)))
+        assertEquals(patch(Axis.DISTANCE, null, null), GoalProfileMapper.toPatch(Axis.DISTANCE, GoalInput(targetTimeMs = thirtyMinutes)))
     }
 
     @Test

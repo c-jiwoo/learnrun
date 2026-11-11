@@ -7,6 +7,8 @@ import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.MeasurementResult
 import com.learnrun.core.domain.stage.JourneyBasis
+import com.learnrun.core.domain.stage.JourneyGoalRange
+import com.learnrun.core.domain.stage.JourneyGoalUnit
 import com.learnrun.core.domain.stage.JourneyPreview
 import com.learnrun.core.domain.stage.JourneyRules
 import com.learnrun.core.domain.stage.ProfileStageTarget
@@ -73,10 +75,17 @@ class FakeJourneyRules(
         preview ?: defaultPreview(target).copy(kind = kind, firstStageGoal = firstStageGoal, firstPaceRange = firstPaceRange)
 
     // 고른 값을 범위 검사 없이 여정 목표로 쓴다. 범위 검사는 DefaultJourneyRules 테스트가 맡는다.
+    // 늘리기·줄이기는 실제 규칙처럼 고른 값을 최종 목표로도 둔다(목표 하나로 합치기).
     override fun selectJourneyGoal(
         preview: JourneyPreview,
         journeyGoal: Goal?,
-    ): JourneyPreview = journeyGoal?.let { preview.copy(journeyGoal = it) } ?: preview
+    ): JourneyPreview {
+        val goal = journeyGoal ?: preview.defaultIntermediate ?: return preview
+        return preview.copy(
+            journeyGoal = goal,
+            finalTarget = if (preview.kind == JourneyKind.HOLD) preview.finalTarget else goal,
+        )
+    }
 
     override fun recommendedFinalTarget(
         vdot: Double,
@@ -86,7 +95,10 @@ class FakeJourneyRules(
     // 범위를 자르지 않고 그대로 돌려준다. 체중 목표만 여정 대상이 아니다.
     override fun clampToLimits(goal: Goal): Goal? = goal.takeIf { it.axis != Axis.WEIGHT }
 
-    /** 시간 고정은 늘리기 3km → 4km, 거리 고정은 줄이기 30분 → 25분, 10단계로 고정한 미리보기다. */
+    /**
+     * 시간 고정은 늘리기 3km → 4km, 거리 고정은 줄이기 30분 → 25분, 10단계로 고정한 미리보기다.
+     * 실제 규칙처럼 마지막 값을 후보 하나·기본값·닿을 수 있는 값으로 두고, 직접 입력 범위는 늘리기 3.1~4km, 줄이기 29~25분이다.
+     */
     fun defaultPreview(target: ProfileStageTarget): JourneyPreview =
         if (target.axis == Axis.DURATION) {
             val fixed = target.goal?.durationMs ?: DEFAULT_DURATION_MS
@@ -97,6 +109,8 @@ class FakeJourneyRules(
                 targetDistanceMeters = null,
                 first = Goal(Axis.DURATION, durationMs = fixed, distanceMeters = 3_000.0),
                 last = Goal(Axis.DURATION, durationMs = fixed, distanceMeters = 4_000.0),
+                easiest = Goal(Axis.DURATION, durationMs = fixed, distanceMeters = 3_100.0),
+                unit = JourneyGoalUnit.TENTH_KM,
             )
         } else {
             val fixed = target.goal?.distanceMeters ?: target.targetDistanceMeters ?: DEFAULT_DISTANCE_METERS
@@ -107,6 +121,8 @@ class FakeJourneyRules(
                 targetDistanceMeters = fixed,
                 first = Goal(Axis.DISTANCE, distanceMeters = fixed, targetTimeMs = 1_800_000),
                 last = Goal(Axis.DISTANCE, distanceMeters = fixed, targetTimeMs = 1_500_000),
+                easiest = Goal(Axis.DISTANCE, distanceMeters = fixed, targetTimeMs = 1_740_000),
+                unit = JourneyGoalUnit.MINUTE,
             )
         }
 
@@ -117,6 +133,8 @@ class FakeJourneyRules(
         targetDistanceMeters: Double?,
         first: Goal,
         last: Goal,
+        easiest: Goal,
+        unit: JourneyGoalUnit,
     ): JourneyPreview =
         JourneyPreview(
             kind = kind,
@@ -131,11 +149,12 @@ class FakeJourneyRules(
             startVdot = 30.0,
             firstGap = 0.5,
             holdReason = null,
-            reachableGoal = null,
-            intermediateOptions = emptyList(),
-            defaultIntermediate = null,
+            reachableGoal = last,
+            intermediateOptions = listOf(last),
+            defaultIntermediate = last,
             recommendedFinalTarget = null,
             ruleVersion = RULE_VERSION,
+            goalInputRange = JourneyGoalRange(easiest, last, unit),
         )
 
     companion object {

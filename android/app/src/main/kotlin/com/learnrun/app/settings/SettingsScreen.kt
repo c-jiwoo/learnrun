@@ -48,7 +48,6 @@ import com.learnrun.core.designsystem.component.StaggeredColumn
 import com.learnrun.core.designsystem.component.diorama.SettingsKeyTone
 import com.learnrun.core.designsystem.component.settingsBackdrop
 import com.learnrun.core.designsystem.theme.LearnRunTheme
-import com.learnrun.core.domain.model.Axis
 import java.math.BigDecimal
 import java.text.NumberFormat
 import java.time.LocalTime
@@ -340,43 +339,57 @@ private fun SettingsItem.description(values: SettingsSummary): String? =
         }
     }
 
-/** 운동 목표 행 값. 시간·거리 목표가 비어 있으면 편집 화면과 같게 "목표 없음"을 쓴다. */
+/**
+ * 운동 목표 행 값. 온보딩 카드 이름(시간 고정·거리 고정)과 고정값, 최종 목표가 있으면 최종 목표를 " · "로 잇는다(002 FR-028·029).
+ * 예: "시간 고정 · 30분 · 5.9km", "거리 고정 · 5km · 28분". 예전에 초까지 넣은 목표 기록은 "28분 30초"로 그대로 보인다.
+ */
 @Composable
 private fun goalValue(values: SettingsSummary): String? {
+    @Composable
     fun km(meters: Double) =
-        BigDecimal
-            .valueOf(meters)
-            .movePointLeft(3)
-            .stripTrailingZeros()
-            .toPlainString()
-    return when {
-        values.weightLoss || values.goalAxis == Axis.WEIGHT -> {
-            values.targetWeightKg?.let {
-                stringResource(R.string.settings_value_goal_weight_target, BigDecimal.valueOf(it).stripTrailingZeros().toPlainString())
-            } ?: stringResource(R.string.settings_value_goal_weight)
-        }
+        stringResource(
+            R.string.settings_value_goal_km,
+            BigDecimal
+                .valueOf(meters)
+                .movePointLeft(3)
+                .stripTrailingZeros()
+                .toPlainString(),
+        )
 
-        values.goalAxis == Axis.DISTANCE -> {
-            values.goalDistanceMeters?.let { stringResource(R.string.settings_value_goal_distance, km(it)) }
-                ?: stringResource(R.string.settings_value_goal_distance_none)
-        }
-
-        values.goalAxis == Axis.RECORD -> {
-            values.goalDistanceMeters?.let { stringResource(R.string.settings_value_goal_record, km(it)) }
-                ?: stringResource(R.string.settings_value_goal_record_none)
-        }
-
-        values.goalAxis == Axis.DURATION -> {
-            values.goalMinutes?.let { stringResource(R.string.settings_value_goal, it) }
-                ?: stringResource(R.string.settings_value_goal_duration_none)
-        }
-
-        // 목표 종류를 아직 읽지 못했으면 시간 목표만 보인다.
-        else -> {
-            values.goalMinutes?.let { stringResource(R.string.settings_value_goal, it) }
+    @Composable
+    fun record(ms: Long): String {
+        val totalSeconds = ms / MS_PER_SECOND
+        val minutes = (totalSeconds / SECONDS_PER_MINUTE).toInt()
+        val seconds = (totalSeconds % SECONDS_PER_MINUTE).toInt()
+        return if (seconds == 0) {
+            stringResource(R.string.settings_value_goal_minutes, minutes)
+        } else {
+            stringResource(R.string.settings_value_goal_minutes_seconds, minutes, seconds)
         }
     }
+    val parts =
+        when (val goal = values.goal ?: return null) {
+            is GoalSummary.FixedDuration -> {
+                listOfNotNull(
+                    stringResource(R.string.settings_value_goal_fixed_duration),
+                    stringResource(R.string.settings_value_goal_minutes, goal.fixedMinutes),
+                    goal.finalDistanceMeters?.let { km(it) },
+                )
+            }
+
+            is GoalSummary.FixedDistance -> {
+                listOfNotNull(
+                    stringResource(R.string.settings_value_goal_fixed_distance),
+                    km(goal.fixedDistanceMeters),
+                    goal.finalTimeMs?.let { record(it) },
+                )
+            }
+        }
+    return parts.joinToString(stringResource(R.string.settings_value_goal_separator))
 }
+
+private const val MS_PER_SECOND = 1_000L
+private const val SECONDS_PER_MINUTE = 60L
 
 /** 행 오른쪽 현재 값과 색. 없으면 null. */
 @Composable

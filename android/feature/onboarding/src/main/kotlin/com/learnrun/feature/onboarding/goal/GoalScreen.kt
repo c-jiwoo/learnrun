@@ -37,17 +37,15 @@ import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunChoiceCard
 import com.learnrun.core.designsystem.component.LearnRunChoiceChip
 import com.learnrun.core.designsystem.component.LearnRunIconTile
-import com.learnrun.core.designsystem.component.LearnRunRadioMark
 import com.learnrun.core.designsystem.component.LearnRunTextField
-import com.learnrun.core.designsystem.component.LearnRunTextLink
 import com.learnrun.core.designsystem.component.diorama.FirstRunScene
-import com.learnrun.core.designsystem.component.diorama.MiniIslandTile
 import com.learnrun.core.designsystem.component.enterUp
 import com.learnrun.core.designsystem.theme.IconTileColors
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
-import com.learnrun.core.domain.onboarding.GoalChangePlanner
+import com.learnrun.core.domain.onboarding.GoalInputValidator
 import com.learnrun.core.domain.onboarding.GoalValidationCode
+import com.learnrun.core.domain.onboarding.GoalViolation
 import com.learnrun.core.domain.onboarding.OnboardingRules
 import com.learnrun.core.domain.onboarding.OnboardingStep
 import com.learnrun.feature.onboarding.OnboardingFrame
@@ -60,18 +58,20 @@ import com.learnrun.core.designsystem.R as DesignR
 object GoalTestTags {
     const val DURATION_INPUT = "onboarding_goal_duration"
     const val DISTANCE_INPUT = "onboarding_goal_distance"
+    const val TARGET_DISTANCE = "onboarding_goal_target_distance"
     const val RECORD_MINUTES = "onboarding_goal_record_minutes"
     const val RECORD_SECONDS = "onboarding_goal_record_seconds"
     const val NEXT = "onboarding_goal_next"
     const val ERROR = "onboarding_goal_error"
     const val RECORD_SUGGESTION = "onboarding_goal_record_suggestion"
+    const val RECORD_LEGACY = "onboarding_goal_record_legacy"
 
     fun axis(axis: Axis) = "onboarding_goal_axis_${axis.name}"
 
     fun preset(meters: Double) = "onboarding_goal_preset_${kmText(meters)}"
 }
 
-/** "어떤 목표로 달릴까요?" 단계(T042). 저장을 마치면 [onNext]로 주간 빈도로 넘어간다. */
+/** "어떤 목표로 달릴까요?" 단계(T042·T181). 저장을 마치면 [onNext]로 주간 빈도로 넘어간다. */
 @Composable
 fun GoalRoute(
     viewModel: GoalViewModel,
@@ -93,6 +93,7 @@ fun GoalRoute(
                 changeRecordMinutes = viewModel::changeRecordMinutes,
                 changeRecordSeconds = viewModel::changeRecordSeconds,
                 submit = viewModel::submit,
+                changeTargetDistance = viewModel::changeTargetDistance,
             ),
         onBack = onBack,
     )
@@ -106,6 +107,8 @@ class GoalActions(
     val changeRecordMinutes: (String) -> Unit,
     val changeRecordSeconds: (String) -> Unit,
     val submit: () -> Unit,
+    // 시간 고정의 최종 목표 거리. 온보딩과 설정(T182)이 넘긴다.
+    val changeTargetDistance: (String) -> Unit = {},
 )
 
 @Composable
@@ -132,7 +135,7 @@ fun GoalScreen(
             modifier = Modifier.enterUp(delayMillis = motion.staggerMillis),
         )
         AnimatedContent(
-            targetState = state.axis,
+            targetState = state.axis?.fixedGoalAxis(),
             transitionSpec = { fadeIn(motion.medium.tween()) togetherWith fadeOut(motion.short.tween()) },
             label = "goalInput",
             modifier = Modifier.enterUp(delayMillis = motion.staggerMillis * 2),
@@ -159,9 +162,12 @@ private fun AxisHowTo(axis: Axis) {
     )
 }
 
-/** 고른 축의 온보딩 입력 카드. */
+/**
+ * 고른 축의 목표 입력 카드. 고정값 칸과 선택 최종 목표 칸을 같이 받는다(FR-005). 설정 목표 화면(T182)도 같은 카드를 쓴다.
+ * 온보딩은 측정 전이라 추천 기록을 보여 주지 않는다(FR-029).
+ */
 @Composable
-private fun GoalAxisInput(
+internal fun GoalAxisInput(
     axis: Axis?,
     state: GoalUiState,
     actions: GoalActions,
@@ -174,7 +180,26 @@ private fun GoalAxisInput(
                 contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.section),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                    OnboardingDurationInput(state, actions)
+                    OnboardingOptionalField(
+                        title = R.string.onboarding_goal_duration_title,
+                        value = state.durationMinutes,
+                        onChange = actions.changeDuration,
+                        placeholder = R.string.onboarding_goal_duration_placeholder,
+                        unit = R.string.onboarding_goal_duration_unit,
+                        help = R.string.onboarding_goal_duration_help,
+                        tag = GoalTestTags.DURATION_INPUT,
+                    )
+                    Spacer(Modifier.height(spacing.sm))
+                    OnboardingOptionalField(
+                        title = R.string.onboarding_goal_target_distance_title,
+                        value = state.targetDistanceKm,
+                        onChange = actions.changeTargetDistance,
+                        placeholder = R.string.onboarding_goal_target_distance_placeholder,
+                        unit = R.string.onboarding_goal_target_distance_unit,
+                        help = R.string.onboarding_goal_target_distance_help,
+                        tag = GoalTestTags.TARGET_DISTANCE,
+                        decimal = true,
+                    )
                     GoalError(state)
                 }
             }
@@ -183,7 +208,8 @@ private fun GoalAxisInput(
         Axis.DISTANCE, Axis.RECORD -> {
             LearnRunCard(Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
-                    GoalInputs(state, actions, recordSuggestionMs = null, onUseSuggestion = {})
+                    DistanceInput(state, actions)
+                    RecordTimeInput(state, actions)
                     GoalError(state)
                 }
             }
@@ -196,7 +222,7 @@ private fun GoalAxisInput(
     }
 }
 
-/** 온보딩 목표 축 카드. 시간·거리·기록 줄이기를 한 줄에 놓는다. 체중 줄이기는 고르지 않는다(2026-10-30). */
+/** 온보딩 목표 축 카드. 시간 고정·거리 고정 두 개를 한 줄에 놓는다(2026-11-09, FR-004). 기록·체중 줄이기는 고르지 않는다. */
 @Composable
 private fun OnboardingGoalAxes(
     selected: Axis?,
@@ -206,12 +232,12 @@ private fun OnboardingGoalAxes(
 ) {
     val spacing = LearnRunTheme.spacing
     Column(modifier = modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
-        GoalViewModel.RUNNING_AXES.chunked(ONBOARDING_AXIS_COLUMNS).forEach { row ->
+        GoalViewModel.FIXED_GOAL_AXES.chunked(ONBOARDING_AXIS_COLUMNS).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 row.forEach { axis ->
                     OnboardingAxisCard(
                         axis = axis,
-                        selected = selected == axis,
+                        selected = selected?.fixedGoalAxis() == axis,
                         enabled = enabled,
                         onClick = { onSelect(axis) },
                         modifier = Modifier.weight(1f).testTag(GoalTestTags.axis(axis)),
@@ -222,7 +248,7 @@ private fun OnboardingGoalAxes(
     }
 }
 
-/** 축 카드 하나: 축 아이콘 타일과 이름. 고른 카드는 [LearnRunChoiceCard]의 면 색과 테두리로만 구분한다. */
+/** 축 카드 하나: 축 아이콘 타일, 이름, 한 줄 설명. 고른 카드는 [LearnRunChoiceCard]의 면 색과 테두리로만 구분한다. */
 @Composable
 private fun OnboardingAxisCard(
     axis: Axis,
@@ -258,20 +284,32 @@ private fun OnboardingAxisCard(
                 textAlign = TextAlign.Center,
                 maxLines = 1,
             )
+            Text(
+                text = stringResource(axis.cardDescription()),
+                style = LearnRunTheme.typography.caption,
+                color = if (enabled) colors.textSecondary else colors.textDisabled,
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }
 
-/** 온보딩 목표 시간 입력(Figma 208): "목표 시간 · 선택" 머리, 칸 안 단위, 아래 도움말. */
+/** 시간 고정 입력 한 칸(Figma 208): "고정 시간 · 선택" 머리, 칸 안 단위, 아래 도움말. 고정 시간과 목표 거리가 같이 쓴다. */
 @Composable
-private fun OnboardingDurationInput(
-    state: GoalUiState,
-    actions: GoalActions,
+private fun OnboardingOptionalField(
+    @StringRes title: Int,
+    value: String,
+    onChange: (String) -> Unit,
+    @StringRes placeholder: Int,
+    @StringRes unit: Int,
+    @StringRes help: Int,
+    tag: String,
+    decimal: Boolean = false,
 ) {
     val colors = LearnRunTheme.colors
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            text = stringResource(R.string.onboarding_goal_duration_title),
+            text = stringResource(title),
             style = LearnRunTheme.typography.label,
             color = colors.textPrimary,
             modifier = Modifier.weight(1f),
@@ -288,130 +326,22 @@ private fun OnboardingDurationInput(
         )
     }
     LearnRunTextField(
-        value = state.durationMinutes,
-        onValueChange = actions.changeDuration,
-        placeholder = stringResource(R.string.onboarding_goal_duration_placeholder),
-        suffix = stringResource(R.string.onboarding_goal_duration_unit),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        modifier = Modifier.fillMaxWidth().testTag(GoalTestTags.DURATION_INPUT),
+        value = value,
+        onValueChange = onChange,
+        placeholder = stringResource(placeholder),
+        suffix = stringResource(unit),
+        keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
+        modifier = Modifier.fillMaxWidth().testTag(tag),
         minHeight = LearnRunTheme.sizes.touchTarget,
     )
-    Hint(R.string.onboarding_goal_duration_help)
-}
-
-/**
- * 축 선택과 축별 목표 입력, 첫 번째 위반 문구. 온보딩 목표 단계와 설정(US5)이 같이 쓴다.
- * [recordSuggestionMs]가 있으면 기록 줄이기 목표 기록 칸 아래에 예상 기록 추천을 보여 주고, 고르면 [onUseSuggestion]을 부른다.
- */
-@Composable
-internal fun GoalEditor(
-    state: GoalUiState,
-    actions: GoalActions,
-    recordSuggestionMs: Long? = null,
-    onUseSuggestion: () -> Unit = {},
-) {
-    GoalAxisChoices(state, actions)
-    GoalInputs(state, actions, recordSuggestionMs, onUseSuggestion)
-    GoalError(state)
-}
-
-/** 목표 축 카드. 두 칸씩 놓고, 카드 머리에 축마다 다른 지형의 미니 섬을 그린다. */
-@Composable
-private fun GoalAxisChoices(
-    state: GoalUiState,
-    actions: GoalActions,
-) {
-    val spacing = LearnRunTheme.spacing
-    Column(modifier = Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
-        GoalViewModel.RUNNING_AXES.chunked(AXIS_COLUMNS).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
-                row.forEach { axis ->
-                    GoalAxisCard(
-                        axis = axis,
-                        selected = state.axis == axis,
-                        enabled = state.loaded,
-                        onClick = { actions.selectAxis(axis) },
-                        modifier = Modifier.weight(1f).testTag(GoalTestTags.axis(axis)),
-                    )
-                }
-                repeat(AXIS_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
-    }
+    Hint(help)
 }
 
 @Composable
-private fun GoalAxisCard(
-    axis: Axis,
-    selected: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = LearnRunTheme.colors
-    val spacing = LearnRunTheme.spacing
-    LearnRunChoiceCard(
-        selected = selected,
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier,
-        contentPadding = PaddingValues(),
-    ) {
-        Column {
-            MiniIslandTile(
-                zone = axis.zone(),
-                fullSky = true,
-                modifier = Modifier.fillMaxWidth().height(LearnRunTheme.sizes.choiceTile),
-            )
-            Text(
-                text = stringResource(axis.label()),
-                style = LearnRunTheme.typography.title,
-                color =
-                    when {
-                        !enabled -> colors.textDisabled
-                        selected -> colors.primaryText
-                        else -> colors.textPrimary
-                    },
-                modifier = Modifier.padding(horizontal = spacing.md, vertical = spacing.md),
-            )
-        }
-        LearnRunRadioMark(selected = selected, modifier = Modifier.align(Alignment.TopEnd).padding(spacing.sm))
-    }
-}
-
-/** 고른 축의 입력 칸. */
-@Composable
-private fun GoalInputs(
-    state: GoalUiState,
-    actions: GoalActions,
-    recordSuggestionMs: Long?,
-    onUseSuggestion: () -> Unit,
-) {
-    when (state.axis) {
-        Axis.DURATION -> {
-            DurationInput(state, actions)
-        }
-
-        Axis.DISTANCE -> {
-            DistanceInput(state, actions, required = false)
-        }
-
-        Axis.RECORD -> {
-            DistanceInput(state, actions, required = true)
-            RecordTimeInput(state, actions, recordSuggestionMs, onUseSuggestion)
-        }
-
-        Axis.WEIGHT, null -> {
-            Unit
-        }
-    }
-}
-
-@Composable
-private fun GoalError(state: GoalUiState) {
+internal fun GoalError(state: GoalUiState) {
     state.violations.firstOrNull()?.let {
         Text(
-            text = stringResource(errorText(it.code, state.targetTimeTooSlow())),
+            text = stringResource(errorText(it, state)),
             color = LearnRunTheme.colors.cautionText,
             style = LearnRunTheme.typography.bodySmall,
             modifier = Modifier.testTag(GoalTestTags.ERROR),
@@ -420,26 +350,9 @@ private fun GoalError(state: GoalUiState) {
 }
 
 @Composable
-private fun DurationInput(
-    state: GoalUiState,
-    actions: GoalActions,
-) {
-    NumberField(
-        value = state.durationMinutes,
-        onChange = actions.changeDuration,
-        label = R.string.onboarding_goal_duration_label,
-        placeholder = R.string.onboarding_goal_duration_placeholder,
-        tag = GoalTestTags.DURATION_INPUT,
-        modifier = Modifier.fillMaxWidth(),
-    )
-    Hint(R.string.onboarding_goal_duration_hint)
-}
-
-@Composable
 private fun DistanceInput(
     state: GoalUiState,
     actions: GoalActions,
-    required: Boolean,
 ) {
     // 거리 프리셋은 입력 칸 바로 아래에 붙인다.
     Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
@@ -466,17 +379,15 @@ private fun DistanceInput(
             }
         }
     }
-    Hint(if (required) R.string.onboarding_goal_distance_hint_required else R.string.onboarding_goal_distance_hint)
+    Hint(R.string.onboarding_goal_distance_hint)
 }
 
 @Composable
 private fun RecordTimeInput(
     state: GoalUiState,
     actions: GoalActions,
-    suggestionMs: Long?,
-    onUseSuggestion: () -> Unit,
 ) {
-    // 목표 기록은 분 단위로만 받는다. 저장돼 있던 초는 분을 고치면 지운다.
+    // 목표 기록은 분 단위로만 받는다. 저장돼 있던 초는 분을 고치면 지운다(FR-008).
     NumberField(
         value = state.recordMinutes,
         onChange = {
@@ -489,12 +400,14 @@ private fun RecordTimeInput(
         modifier = Modifier.fillMaxWidth(),
     )
     Hint(R.string.onboarding_goal_record_hint)
-    suggestionMs?.let { ms ->
-        val seconds = ms / 1_000
-        LearnRunTextLink(
-            text = stringResource(R.string.settings_goal_record_suggestion, seconds / 60, seconds % 60),
-            onClick = onUseSuggestion,
-            modifier = Modifier.testTag(GoalTestTags.RECORD_SUGGESTION),
+    // 예전에 초까지 저장한 목표 기록은 칸에 분만 보이므로 저장된 값을 그대로 한 줄 더 보여 준다.
+    val legacySeconds = state.recordSeconds.toIntOrNull()?.takeIf { it > 0 }
+    if (legacySeconds != null) {
+        Text(
+            text = stringResource(R.string.onboarding_goal_record_legacy, state.recordMinutes.toIntOrNull() ?: 0, legacySeconds),
+            style = LearnRunTheme.typography.caption,
+            color = LearnRunTheme.colors.textSecondary,
+            modifier = Modifier.testTag(GoalTestTags.RECORD_LEGACY),
         )
     }
 }
@@ -537,11 +450,8 @@ private fun presetLabel(meters: Double): String =
 // 거리 프리셋. 1km·3km는 목표로 고르기에 짧아 버튼에서 빼고, 직접 입력으로는 받는다.
 private val SHOWN_DISTANCE_PRESETS = OnboardingRules.DISTANCE_PRESETS_METERS.filter { it >= 5_000.0 }
 
-// 목표 축 카드는 두 칸씩 놓는다.
-private const val AXIS_COLUMNS = 2
-
-// 온보딩 목표 카드는 시간·거리·기록 줄이기 세 개를 한 줄에 놓는다.
-private const val ONBOARDING_AXIS_COLUMNS = 3
+// 온보딩 목표 카드는 시간 고정·거리 고정 두 개를 한 줄에 놓는다.
+private const val ONBOARDING_AXIS_COLUMNS = 2
 
 // 축 아이콘은 설정 목표 화면과 같다.
 @DrawableRes
@@ -562,23 +472,28 @@ private fun Axis.tileColors(): IconTileColors =
         Axis.WEIGHT -> LearnRunTheme.colors.tileViolet
     }
 
+// 온보딩 카드는 시간 고정·거리 고정만 그린다. 기록 줄이기는 거리 고정으로 보여 준다([fixedGoalAxis]).
 @StringRes
 private fun Axis.cardLabel(): Int =
     when (this) {
         Axis.DURATION -> R.string.onboarding_goal_card_duration
-        Axis.DISTANCE -> R.string.onboarding_goal_card_distance
-        Axis.RECORD -> R.string.onboarding_goal_card_record
+        Axis.DISTANCE, Axis.RECORD -> R.string.onboarding_goal_card_distance
         Axis.WEIGHT -> R.string.onboarding_goal_axis_weight
     }
 
-// 고른 축 아래 설명. 고른 축이 스테이지(004)에서 늘릴 축이 된다.
+@StringRes
+private fun Axis.cardDescription(): Int =
+    when (this) {
+        Axis.DISTANCE, Axis.RECORD -> R.string.onboarding_goal_card_distance_desc
+        Axis.DURATION, Axis.WEIGHT -> R.string.onboarding_goal_card_duration_desc
+    }
+
+// 고른 축 아래 설명. 여정이 어떻게 바뀌는지 한 줄로 알려 준다(FR-004).
 @StringRes
 private fun Axis.howTo(): Int =
     when (this) {
-        Axis.DURATION -> R.string.onboarding_goal_howto_duration
-        Axis.DISTANCE -> R.string.onboarding_goal_howto_distance
-        Axis.RECORD -> R.string.onboarding_goal_howto_record
-        Axis.WEIGHT -> R.string.onboarding_goal_axis_weight
+        Axis.DISTANCE, Axis.RECORD -> R.string.onboarding_goal_howto_distance
+        Axis.DURATION, Axis.WEIGHT -> R.string.onboarding_goal_howto_duration
     }
 
 @StringRes
@@ -590,30 +505,52 @@ internal fun Axis.label(): Int =
         Axis.WEIGHT -> R.string.onboarding_goal_axis_weight
     }
 
-// 축 카드 머리의 미니 섬 지형: 시간은 강변, 거리는 바다, 기록은 협곡, 체중은 하늘이다.
-private fun Axis.zone(): Int =
-    when (this) {
-        Axis.DURATION -> 1
-        Axis.DISTANCE -> 3
-        Axis.RECORD -> 5
-        Axis.WEIGHT -> 8
-    }
-
+// 온보딩 목표 위반 문구. 시간 고정 목표 거리(goal.distanceMeters)는 기록과 같은 코드라 필드로 가른다.
 @StringRes
 private fun errorText(
-    code: String,
-    targetTimeTooSlow: Boolean,
+    violation: GoalViolation,
+    state: GoalUiState,
 ): Int =
-    when (code) {
-        GoalValidationCode.DURATION_OUT_OF_RANGE -> R.string.onboarding_goal_error_duration_range
-        GoalValidationCode.DURATION_STEP_MISMATCH -> R.string.onboarding_goal_error_duration_step
-        GoalValidationCode.DISTANCE_OUT_OF_RANGE -> R.string.onboarding_goal_error_distance_range
-        GoalValidationCode.DISTANCE_STEP_MISMATCH -> R.string.onboarding_goal_error_distance_step
-        GoalValidationCode.TARGET_DISTANCE_REQUIRED -> R.string.onboarding_goal_error_target_distance
-        GoalValidationCode.TARGET_TIME_OUT_OF_RANGE -> targetTimeErrorText(targetTimeTooSlow)
-        GoalChangePlanner.GOAL_REQUIRED_WITH_STAGE -> R.string.settings_goal_error_goal_required
-        else -> R.string.onboarding_save_failed
+    when (violation.code) {
+        GoalValidationCode.DURATION_OUT_OF_RANGE -> {
+            R.string.onboarding_goal_error_duration_range
+        }
+
+        GoalValidationCode.DURATION_STEP_MISMATCH -> {
+            R.string.onboarding_goal_error_duration_step
+        }
+
+        GoalValidationCode.DISTANCE_OUT_OF_RANGE -> {
+            R.string.onboarding_goal_error_distance_range
+        }
+
+        GoalValidationCode.DISTANCE_STEP_MISMATCH -> {
+            R.string.onboarding_goal_error_distance_step
+        }
+
+        GoalValidationCode.TARGET_TIME_OUT_OF_RANGE -> {
+            when {
+                violation.field != TARGET_DISTANCE_FIELD -> targetTimeErrorText(state.fixedGoalTargetTimeTooSlow())
+                state.targetDistanceTooShort() -> R.string.onboarding_goal_error_target_distance_too_short
+                else -> R.string.onboarding_goal_error_target_distance_world_record
+            }
+        }
+
+        GoalInputValidator.FIXED_VALUE_REQUIRED -> {
+            if (violation.field == TARGET_DISTANCE_FIELD) {
+                R.string.onboarding_goal_error_fixed_distance_required
+            } else {
+                R.string.onboarding_goal_error_fixed_duration_required
+            }
+        }
+
+        else -> {
+            R.string.onboarding_save_failed
+        }
     }
+
+// 시간 고정에서는 목표 거리, 거리 고정에서는 고정 거리 칸이다. 목표 기록 위반은 goal.targetTimeMs다.
+private const val TARGET_DISTANCE_FIELD = "goal.distanceMeters"
 
 /** 목표 기록 위반 문구. 1km당 상한보다 느리면 상한 안내, 아니면 세계 기록 안내다(FR-008, AS7). 설정 화면도 같이 쓴다. */
 @StringRes
@@ -631,12 +568,40 @@ private fun GoalScreenPreview() {
     }
 }
 
-@Preview(name = "목표 · 기록 줄이기", widthDp = 390, heightDp = 1200)
+@Preview(name = "목표 · 시간 고정 + 목표 거리", widthDp = 390, heightDp = 1100)
 @Composable
-private fun GoalScreenRecordPreview() {
+private fun GoalScreenDurationTargetPreview() {
     LearnRunTheme {
         GoalScreen(
-            state = GoalUiState(loaded = true, axis = Axis.RECORD, distanceKm = "5"),
+            state = GoalUiState(loaded = true, axis = Axis.DURATION, durationMinutes = "30", targetDistanceKm = "5.5"),
+            actions = GoalActions({}, {}, {}, {}, {}, {}, {}),
+        )
+    }
+}
+
+@Preview(name = "목표 · 거리 고정 + 목표 기록", widthDp = 390, heightDp = 1200)
+@Composable
+private fun GoalScreenDistancePreview() {
+    LearnRunTheme {
+        GoalScreen(
+            state = GoalUiState(loaded = true, axis = Axis.DISTANCE, distanceKm = "5", recordMinutes = "28"),
+            actions = GoalActions({}, {}, {}, {}, {}, {}, {}),
+        )
+    }
+}
+
+@Preview(name = "목표 · 고정값 없이 최종 목표만", widthDp = 390, heightDp = 1200)
+@Composable
+private fun GoalScreenFixedRequiredPreview() {
+    LearnRunTheme {
+        GoalScreen(
+            state =
+                GoalUiState(
+                    loaded = true,
+                    axis = Axis.DISTANCE,
+                    recordMinutes = "28",
+                    violations = listOf(GoalViolation(GoalInputValidator.FIXED_VALUE_REQUIRED, TARGET_DISTANCE_FIELD)),
+                ),
             actions = GoalActions({}, {}, {}, {}, {}, {}, {}),
         )
     }
