@@ -25,7 +25,7 @@ import java.util.concurrent.atomic.AtomicLong
 
 /**
  * 삼성 음성1 우선 출력(research 11절). 사용할 수 없으면 기기 기본 TTS로 전환한다.
- * 한국어 음성이 없으면 [unavailable]이 true가 되고 모든 발화를 TTS_UNAVAILABLE로 돌려준다. 기록은 계속한다.
+ * 두 엔진 모두 한국어 초기화에 실패하면 [unavailable]이 true가 된다. 문장 하나의 출력 실패와는 구분한다.
  *
  * 오디오(T063): 발화마다 `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK`으로 음악을 잠깐 낮추고 끝나면 돌려준다(FR-021).
  * 통화 중이거나 포커스를 못 받으면 건너뛴다(FR-023). 출력 장치는 시스템 경로를 따른다. 이어폰이 없으면 스피커로 나가고,
@@ -140,9 +140,7 @@ class TtsVoiceOutput(
         if (audio.mode == AudioManager.MODE_IN_CALL || audio.mode == AudioManager.MODE_IN_COMMUNICATION) return SpeakOutcome.IN_CALL
         if (audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return SpeakOutcome.FOCUS_DENIED
         return try {
-            output.speak(text, onStarted).also {
-                if (it == SpeakOutcome.TTS_UNAVAILABLE) unavailableFlow.value = true
-            }
+            output.speak(text, onStarted)
         } finally {
             audio.abandonAudioFocusRequest(focus)
         }
