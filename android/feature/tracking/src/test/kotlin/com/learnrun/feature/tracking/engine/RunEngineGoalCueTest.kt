@@ -3,6 +3,7 @@ package com.learnrun.feature.tracking.engine
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.stage.JourneyKind
+import com.learnrun.core.domain.tracking.Remaining
 import com.learnrun.core.domain.tracking.TrackingPhrases
 import com.learnrun.core.fixtures.tracking.ReplayStream
 import com.learnrun.core.fixtures.tracking.TrackReplaySource
@@ -180,7 +181,7 @@ class RunEngineGoalCueTest {
         }
 
     @Test
-    fun `멈춤이 감지되면 카운트다운을 멈추고 다시 달려 10초가 되면 10부터 센다`() =
+    fun `멈춤이 감지되면 남은 숫자를 읽지 않고 남은 시간을 목표로 되돌린다`() =
         runTest(UnconfinedTestDispatcher()) {
             val wait = TrackReplaySource.load(ReplayStream.SIGNAL_WAIT_30S)
             // 같은 기록을 긴 목표로 돌려 멈춤 직전 연속 시간을 찾는다.
@@ -204,18 +205,40 @@ class RunEngineGoalCueTest {
             assertTrue(stopSecond > 0 && continuousBeforeStop > 10_000, "$stopSecond $continuousBeforeStop")
 
             // 멈춤 직전 남은 시간이 5초가 되게 목표를 잡는다.
-            val h = EngineHarness(extend(continuousBeforeStop + 5_000), backgroundScope)
+            val goalMs = continuousBeforeStop + 5_000
+            val h = EngineHarness(extend(goalMs), backgroundScope)
             h.engine.begin()
-            val keys = h.keysBySecond(1, wait.durationMs / 1_000, wait)
-            val cues = keys.entries.sortedBy { it.key }.flatMap { (second, list) -> list.filter { it in goalCueKeys }.map { second to it } }
-            val beforeStop = cues.filter { it.first < stopSecond }.map { it.second }.filter { it in countdownKeys }
-            assertEquals(countdownKeys.take(6), beforeStop, cues.toString())
+            val beforeStop =
+                h
+                    .keysBySecond(
+                        1,
+                        stopSecond - 1,
+                        wait,
+                    ).values
+                    .flatten()
+                    .filter { it in goalCueKeys - TrackingPhrases.GOAL_HALF }
+            assertEquals(countdownKeys.take(6), beforeStop)
 
-            // 멈춘 뒤 다음 숫자는 이어 세지 않고 10부터다. 목표 달성은 다시 10초를 센 뒤에만 나온다.
-            val after = cues.filter { it.first >= stopSecond }.map { it.second }
-            after.firstOrNull { it in countdownKeys }?.let { assertEquals(TrackingPhrases.countdown(10), it, cues.toString()) }
-            val completedAt = after.indexOf(TrackingPhrases.GOAL_COMPLETED)
-            if (completedAt >= 0) assertEquals(countdownKeys, after.subList(0, completedAt).filter { it in countdownKeys })
+            // 멈춤을 감지한 순간 연속 구간이 끊겨 남은 시간이 목표로 돌아가고, 남은 숫자와 깨울 예약이 사라진다.
+            val atStop = h.keysBySecond(stopSecond, stopSecond, wait).values.flatten()
+            val snapshot = h.holder.snapshot.value!!
+            assertTrue(snapshot.stopped)
+            assertEquals(Remaining.Time(goalMs), snapshot.remaining)
+            assertEquals(null, h.engine.nextWakeDelayMs())
+            assertTrue(atStop.none { it in goalCueKeys }, atStop.toString())
+
+            // 남은 기록에서 다시 달려도 새 연속 구간이 10초 전까지 오지 않으므로 이어 세거나 목표 달성을 알리지 않는다.
+            val after =
+                h
+                    .keysBySecond(stopSecond + 1, wait.durationMs / 1_000, wait)
+                    .values
+                    .flatten()
+                    .filter { it in goalCueKeys }
+            assertEquals(emptyList<String>(), after)
+            val remaining =
+                h.holder.snapshot.value!!
+                    .remaining as Remaining.Time
+            assertTrue(remaining.ms > TrackingPhrases.COUNTDOWN_FROM * 1_000L, remaining.toString())
         }
 
     @Test
