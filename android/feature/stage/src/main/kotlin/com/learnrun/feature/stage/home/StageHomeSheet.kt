@@ -57,6 +57,7 @@ import com.learnrun.core.domain.stage.model.RunSlotKind
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.feature.stage.R
 import com.learnrun.feature.stage.runKindText
+import com.learnrun.feature.stage.selection.StageGoalRows
 import com.learnrun.core.designsystem.R as DesignR
 
 private enum class SheetKind { CURRENT, CHALLENGE, LOWER }
@@ -334,6 +335,9 @@ private fun ColumnScope.SheetContent(
             PassedNote(stage + 1)
         }
     }
+
+    // 시작 화면과 같은 이번 러닝 목표 줄(러닝 시간·목표 페이스·목표 거리). 시트 아래 빈 칸을 채운다(2026-11-11).
+    StageGoalRows(goal, pace, plan.journey?.kind, Modifier.padding(top = spacing.md).testTag("stage_sheet_goal_rows"))
 }
 
 /** 옅은 회색 상자. 시트 안에서 규칙·안내를 묶는다. */
