@@ -236,6 +236,24 @@ class PlacementCheckTest {
   }
 
   @Test
+  void 갈_수_있는_거리와_기록은_어림한_모양도_통과한다() {
+    // 늘리기 4,420m → 4.4km·4.42km·4420m.
+    assertTrue(
+        PlacementCheck.reachableTokens(extend()).containsAll(Set.of("4.4km", "4.42km", "4420m")));
+    // 줄이기 4,103,000ms(68분 23초) → 분 초와 내림·반올림 분.
+    assertTrue(PlacementCheck.reachableTokens(reduce()).containsAll(Set.of("68분23초", "68분")));
+    assertPassed(
+        validate(
+            input(extend()), GOOD, "이 페이스면 30분에 4.42km쯤 갈 수 있어서, 조금 여유를 두고 3.97km부터 시작해요.", NEXT));
+    assertPassed(
+        validate(
+            input(reduce()),
+            "쉬지 않고 26분 동안 4km를 달렸어요.",
+            "이 페이스면 10km를 68분 23초쯤에 달릴 수 있어서, 조금 여유를 두고 75분 59초부터 시작해요.",
+            "1단계는 1km당 7분 21초~7분 51초로 10km를 75분 59초 안에 달려 봐요."));
+  }
+
+  @Test
   void 목표_값은_숫자_경계로_찾는다() {
     assertTrue(PlacementCheck.mentions("3.97km부터시작해요", "3.97km"));
     assertTrue(PlacementCheck.mentions("1단계는4분을채워봐요", "4분"));

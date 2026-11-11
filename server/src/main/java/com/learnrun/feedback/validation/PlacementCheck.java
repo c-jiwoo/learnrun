@@ -88,9 +88,6 @@ final class PlacementCheck implements SectionCheck {
       // "68분쯤"처럼 어림한 분도 받는다.
       for (long minutes : new long[] {millis / 60_000, Math.round(millis / 60_000.0)}) {
         tokens.add(minutes + "분");
-        if (minutes >= 60) {
-          tokens.add(minutes / 60 + "시간" + (minutes % 60 == 0 ? "" : minutes % 60 + "분"));
-        }
       }
     }
     return tokens;
