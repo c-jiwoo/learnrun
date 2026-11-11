@@ -129,7 +129,7 @@ enum class RunPanel {
 }
 
 /**
- * app 모듈이 쓰는 달리기 화면 진입점. [onFinished]로 009 결과 화면에 runId를 넘긴다.
+ * app 모듈이 쓰는 달리기 화면 진입점. [onFinished]로 009 결과 화면에 runId를 넘기고, 워밍업 3분을 못 채워 저장하지 않은 run은 [onDiscarded]로 알린다.
  * [assessmentSlot]은 003 측정 정보와 단일 탭 종료를 연결하며, 다른 feature 모듈을 직접 참조하지 않는다.
  */
 @Composable
@@ -137,6 +137,7 @@ fun RunRoute(
     viewModel: RunViewModel,
     onFinished: (RunId) -> Unit,
     modifier: Modifier = Modifier,
+    onDiscarded: () -> Unit = {},
     policySlot: @Composable (PolicyView) -> Unit = {},
     assessmentSlot: (@Composable (AssessmentHudState, onStop: () -> Unit) -> Unit)? = null,
 ) {
@@ -148,6 +149,12 @@ fun RunRoute(
         viewModel.finished.collect {
             onFinished(it)
             viewModel.onFinishedShown(it)
+        }
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.discarded.collect {
+            onDiscarded()
+            viewModel.onDiscardedShown(it)
         }
     }
     RunScreen(
