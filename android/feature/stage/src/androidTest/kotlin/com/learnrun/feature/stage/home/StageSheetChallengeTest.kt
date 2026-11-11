@@ -3,6 +3,8 @@ package com.learnrun.feature.stage.home
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -44,7 +46,9 @@ class StageSheetChallengeTest {
         composeRule.onNodeWithTag("stage_next_kind").assertTextContains("기록 도전", substring = true)
         composeRule.onNodeWithTag("stage_sheet_locked").assertIsDisplayed()
         composeRule.onNodeWithTag("stage_next_goal").assertTextContains("27", substring = true)
-        composeRule.onNodeWithText("7'10\"", substring = true).assertIsDisplayed()
+        // 목표 아래 페이스와 아래 목표 줄(T174)의 목표 페이스에 같은 범위가 보인다.
+        composeRule.onAllNodesWithText("7'10\"", substring = true).onFirst().assertIsDisplayed()
+        composeRule.onNodeWithTag("stage_selection_pace").assertTextContains("7'10\"", substring = true)
         composeRule.onNodeWithText("통과하면 스테이지 8까지 한 번에 열려요", substring = true).assertIsDisplayed()
         composeRule.onNodeWithTag("stage_start_run").assertTextContains("기록 도전 준비").performClick()
 
