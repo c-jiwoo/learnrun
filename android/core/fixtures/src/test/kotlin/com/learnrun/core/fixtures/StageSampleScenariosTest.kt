@@ -898,4 +898,23 @@ class StageSampleScenariosTest {
                     .isEmpty(),
             )
         }
+
+    // 2026-11-11 StageDebugSessionTest flaky: 표본 난수가 owner마다 달라 두 번째 도전 통과 표본이 6명에 1명꼴로 실패 판정이었다.
+    // owner가 달라도 스테이지·판정 결과는 같아야 한다.
+    @Test
+    fun `owner가 달라도 표본의 현재 스테이지와 run 판정은 같다`() {
+        val failures = mutableListOf<String>()
+        for (scenario in SampleScenario.entries) {
+            val expected = outcome(sample(scenario))
+            for (index in 1..60) {
+                val other = Id(UUID.nameUUIDFromBytes("owner-$index".toByteArray()))
+                val actual = outcome(SampleRunGenerator.generate(scenario, 42, clock, other))
+                if (actual != expected) failures += "$scenario owner-$index: $actual != $expected"
+            }
+        }
+        assertEquals(emptyList<String>(), failures.take(5))
+    }
+
+    private fun outcome(bundle: SampleBundle): Pair<Int?, List<Pair<RunKind, JudgementStatus?>>> =
+        bundle.stageState?.currentStageNumber to bundle.runs.sortedBy { it.startedAt }.map { it.kind to it.judgement?.status }
 }
