@@ -27,7 +27,7 @@ import javax.inject.Inject
 
 /** 카드 화면 안내 문구. */
 enum class CardMessage {
-    // 사진 선택기를 열 수 없다(US5-5). 자동 카드만 만든다.
+    // 카메라·사진 선택기를 열 수 없다(US5-5). 자동 카드만 만든다.
     PICKER_UNAVAILABLE,
 
     // 고른 사진을 읽지 못했다. 자동 카드만 만든다.

@@ -154,122 +154,14 @@ private fun ChallengeSwitch(
     }
 }
 
-/**
- * 이번 러닝 목표. 스테이지 줄 아래 한 영역에 러닝 시간(거리·목표 기록), 목표 페이스, 환산한 예상 거리(시간)를 한 줄씩 둔다.
- * 예상 값은 목표와 목표 페이스 범위로만 계산하며 저장하지 않는다. 기록 줄이기는 목표에 거리·시간이 다 있어 환산 줄을 두지 않는다.
- */
+/** 이번 러닝 목표 줄. 홈 단계 시트와 같은 [StageGoalRows]를 쓴다. */
 @Composable
 private fun TargetRows(
     target: ResolvedRunTarget,
     kind: JourneyKind?,
 ) {
-    val colors = LearnRunTheme.colors
-    val spacing = LearnRunTheme.spacing
-    val goalLabel =
-        when (target.goal.axis) {
-            Axis.DURATION -> R.string.stage_selection_goal_duration_label
-            Axis.DISTANCE -> R.string.stage_selection_goal_distance_label
-            Axis.RECORD -> R.string.stage_selection_goal_record_label
-            Axis.WEIGHT -> error("체중 목표는 스테이지 목표가 아니다")
-        }
-    Column(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clip(LearnRunTheme.shapes.inset)
-                .background(colors.field)
-                .padding(horizontal = spacing.lg, vertical = spacing.md),
-        verticalArrangement = Arrangement.spacedBy(spacing.sm),
-    ) {
-        GoalLine(stringResource(goalLabel), AnnotatedString(stageGoalText(target.goal, kind)), colors.textPrimary, "stage_selection_goal")
-        GoalLine(stringResource(R.string.stage_selection_pace_label), paceText(target), colors.primaryText, "stage_selection_pace")
-        expectedLine(target)?.let { (label, value) ->
-            GoalLine(stringResource(label), AnnotatedString(value), colors.textPrimary, "stage_selection_expected")
-        }
-    }
+    StageGoalRows(target.goal, target.paceRange, kind)
 }
-
-@Composable
-private fun GoalLine(
-    label: String,
-    value: AnnotatedString,
-    color: Color,
-    tag: String,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, style = LearnRunTheme.typography.labelSmall, color = LearnRunTheme.colors.textStrong, modifier = Modifier.weight(1f))
-        Text(value, style = LearnRunTheme.typography.numberMedium, color = color, modifier = Modifier.testTag(tag))
-    }
-}
-
-@Composable
-private fun paceText(target: ResolvedRunTarget): AnnotatedString {
-    val time = LocalTimeFormatter.current
-    val range =
-        stringResource(
-            R.string.stage_selection_pace_range,
-            time.pace(target.paceRange.fastSecPerKm),
-            time.pace(target.paceRange.slowSecPerKm),
-        )
-    val unit = stringResource(R.string.stage_selection_pace_unit)
-    val unitStyle = LearnRunTheme.typography.caption.toSpanStyle()
-    return buildAnnotatedString {
-        append(range)
-        withStyle(unitStyle) { append(unit) }
-    }
-}
-
-/** 시간 목표는 목표 페이스 범위로 달렸을 때의 거리, 거리 목표는 걸리는 시간을 "약 a~b"로 환산한다. 같은 값이면 하나만 쓴다. */
-@Composable
-private fun expectedLine(target: ResolvedRunTarget): Pair<Int, String>? {
-    val fast = target.paceRange.fastSecPerKm
-    val slow = target.paceRange.slowSecPerKm
-    return when (target.goal.axis) {
-        Axis.DURATION -> {
-            val seconds = requireNotNull(target.goal.durationMs) / MILLIS_PER_SECOND
-            val low = kilometers(seconds / slow)
-            val high = kilometers(seconds / fast)
-            val text =
-                if (low == high) {
-                    stringResource(R.string.stage_selection_expected_km, low)
-                } else {
-                    stringResource(R.string.stage_selection_expected_km_range, low, high)
-                }
-            R.string.stage_selection_expected_distance_label to text
-        }
-
-        Axis.DISTANCE -> {
-            val km = requireNotNull(target.goal.distanceMeters) / METERS_PER_KM
-            val low = (km * fast / SECONDS_PER_MINUTE).roundToInt()
-            val high = (km * slow / SECONDS_PER_MINUTE).roundToInt()
-            val text =
-                if (low == high) {
-                    stringResource(R.string.stage_selection_expected_minutes, low)
-                } else {
-                    stringResource(R.string.stage_selection_expected_minutes_range, low, high)
-                }
-            R.string.stage_selection_expected_time_label to text
-        }
-
-        Axis.RECORD -> {
-            null
-        }
-
-        Axis.WEIGHT -> {
-            null
-        }
-    }
-}
-
-private fun kilometers(value: Double): String = String.format(Locale.KOREA, "%.1f", value)
-
-private const val MILLIS_PER_SECOND = 1_000.0
-private const val METERS_PER_KM = 1_000.0
-private const val SECONDS_PER_MINUTE = 60.0
 
 /** 시안의 안쪽 줄: 왼쪽에 라벨·설명, 오른쪽에 값. 스테이지·시간·페이스·예상 거리 줄이 모두 같은 모양이다. */
 @Composable

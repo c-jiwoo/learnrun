@@ -277,6 +277,8 @@ LearnRunTheme {
 - `number*`는 모두 Manrope 800과 `fontFeatureSettings = "tnum"`을 쓴다. 시간·거리·페이스가 바뀔 때 숫자 폭을 고정한다.
 - `brand`는 로그인 화면의 영문 서비스 이름 "Learn Run"에만 쓴다. 로고 글자처럼 둥근 Fredoka를 `skewX = -0.12`(약 7°)로 앞으로 기울이고, "Run"만 `primary.start`로 칠한다.
 - 글자는 11sp 미만으로 줄이지 않는다.
+- 줄바꿈은 어절(띄어쓰기) 단위다. 모든 토큰에 `WordBreak.Phrase`를 넣어 폰 너비에 따라 "달리/기"처럼 단어 가운데서 줄이 넘어가지 않게 한다(Android 13 이상, 그 아래는 기본 줄바꿈). 본문(`body`·`bodySmall`·`caption`)은 `LineBreak.Strategy.HighQuality`, 제목·라벨·숫자(`display`~`headlineSmall`, `title`, `label`·`labelSmall`·`micro`, `number*`)는 줄 길이를 고르게 나누는 `LineBreak.Heading`이다.
+- 버튼(`LearnRunKeycapButton`)·알약(`LearnRunStatusPill`)·태그(`LearnRunTag`) 글자는 한 줄이다. 넘치면 줄을 바꾸지 않고 말줄임(`…`)한다. 화면에서는 이런 라벨이 들어갈 폭을 먼저 확보하고, 좁으면 옆 요소를 다음 줄로 내린다(`FlowRow`).
 - 글꼴은 `android/core/designsystem/src/main/res/font/`의 `jua_regular.ttf`, `noto_sans_kr_variable.ttf`, `manrope_variable.ttf`다.
 - 라이선스는 `android/core/designsystem/src/main/assets/font_licenses/`, 출처는 같은 디렉터리의 `sources.json`에 둔다.
 

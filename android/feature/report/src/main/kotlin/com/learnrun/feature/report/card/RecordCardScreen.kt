@@ -6,6 +6,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
+import androidx.activity.result.contract.ActivityResultContracts.TakePicture
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +47,7 @@ import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
 import com.learnrun.core.designsystem.component.LearnRunSecondaryButton
 import com.learnrun.core.designsystem.component.LearnRunSheet
 import com.learnrun.core.designsystem.component.LearnRunSwitch
+import com.learnrun.core.designsystem.component.LearnRunTextButton
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.report.card.CardContent
 import com.learnrun.feature.report.R
@@ -59,8 +62,9 @@ import com.learnrun.core.designsystem.R as DesignR
 
 /**
  * 결과 화면 맨 아래 블록의 "오늘의 한 장"(T073). 자동 카드 미리보기를 그리고, 그린 이미지를 [onAutoCardRendered]로 넘긴다.
- * 사진 카드 없이 결과 화면을 떠나면 이 이미지가 `AUTO` 카드로 저장된다(T075). [onPick]은 사진 선택기를 연다.
+ * 사진 카드 없이 결과 화면을 떠나면 이 이미지가 `AUTO` 카드로 저장된다(T075).
  * [onAutoCardRendered]가 null이면(011 기록 상세) 이미지를 꺼내지 않는다. 자동 카드 저장은 결과 화면이 이미 했다.
+ * [onPick]은 카메라를 열고, [onPickFromAlbum]이 있으면 그 아래 "앨범에서 고르기"를 둔다(T141).
  */
 @Composable
 fun RecordCardSection(
@@ -69,6 +73,7 @@ fun RecordCardSection(
     onPick: () -> Unit,
     onAutoCardRendered: ((CardImage) -> Unit)?,
     modifier: Modifier = Modifier,
+    onPickFromAlbum: (() -> Unit)? = null,
 ) {
     val layer = rememberGraphicsLayer()
     val rendered by rememberUpdatedState(onAutoCardRendered)
@@ -93,6 +98,13 @@ fun RecordCardSection(
             onClick = onPick,
             modifier = Modifier.fillMaxWidth().testTag(RecordCardTestTags.PICK),
         )
+        onPickFromAlbum?.let {
+            LearnRunTextButton(
+                text = stringResource(R.string.report_card_pick_album),
+                onClick = it,
+                modifier = Modifier.align(Alignment.CenterHorizontally).testTag(RecordCardTestTags.PICK_ALBUM),
+            )
+        }
     }
 }
 
@@ -100,6 +112,7 @@ fun RecordCardSection(
  * 사진 카드 화면(T073, "인증하기" 시트). 사진 위에 값을 얹은 미리보기, 비교 문구 켜고 끄기, 공유. 공유를 누르면 미리보기를 기록해 [onShare]로 넘긴다.
  * 미리보기를 이미지로 바꾸지 못하면 [onShareFailed]를 부른다.
  * 뒤로 가기·닫기 키·바깥 어둠막은 [onBack]으로 결과 화면에 돌아간다.
+ * [onRetake]·[onPickFromAlbum]이 있으면 미리보기 아래에 "다시 찍기"·"앨범에서 고르기"를 둬 사진을 바꾼다(T141).
  */
 @Composable
 fun RecordCardScreen(
@@ -110,6 +123,8 @@ fun RecordCardScreen(
     onBack: () -> Unit,
     onShareFailed: () -> Unit,
     modifier: Modifier = Modifier,
+    onRetake: (() -> Unit)? = null,
+    onPickFromAlbum: (() -> Unit)? = null,
 ) {
     val spacing = LearnRunTheme.spacing
     val colors = LearnRunTheme.colors
@@ -147,6 +162,26 @@ fun RecordCardScreen(
                 }
                 if (content != null) {
                     RecordCardPreview(content = content, photo = photo, modifier = Modifier.recordInto(layer))
+                }
+                if (onRetake != null || onPickFromAlbum != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                        onRetake?.let {
+                            LearnRunSecondaryButton(
+                                text = stringResource(R.string.report_card_retake),
+                                onClick = it,
+                                enabled = !state.sharing,
+                                modifier = Modifier.weight(1f).testTag(RecordCardTestTags.RETAKE),
+                            )
+                        }
+                        onPickFromAlbum?.let {
+                            LearnRunSecondaryButton(
+                                text = stringResource(R.string.report_card_pick_album),
+                                onClick = it,
+                                enabled = !state.sharing,
+                                modifier = Modifier.weight(1f).testTag(RecordCardTestTags.PICK_ALBUM),
+                            )
+                        }
+                    }
                 }
                 state.comparison?.let {
                     LearnRunCard(modifier = Modifier.fillMaxWidth()) {
@@ -240,22 +275,36 @@ fun RecordCardHost(
             onBack = viewModel::closeEditor,
             onShareFailed = viewModel::onShareFailed,
             modifier = modifier,
+            onRetake = card.pick,
+            onPickFromAlbum = card.pickFromAlbum,
         )
         return
     }
     val auto by viewModel.autoContent.collectAsStateWithLifecycle()
     val section: (@Composable () -> Unit)? =
         auto?.let { value ->
-            { RecordCardSection(content = value, message = card.state.message, onPick = card.pick, onAutoCardRendered = null) }
+            {
+                RecordCardSection(
+                    content = value,
+                    message = card.state.message,
+                    onPick = card.pick,
+                    onAutoCardRendered = null,
+                    onPickFromAlbum = card.pickFromAlbum,
+                )
+            }
         }
     content(section, card.pick)
 }
 
-/** 사진 선택기·사진 읽기·공유 시트 실행을 [RecordCardViewModel]과 잇는다. `ResultRoute`·[RecordCardHost]가 쓴다. */
+/**
+ * 카메라·사진 선택기·사진 읽기·공유 시트 실행을 [RecordCardViewModel]과 잇는다. `ResultRoute`·[RecordCardHost]가 쓴다.
+ * [pick]은 시스템 카메라를 먼저 열고(009 FR-029, T141), 카메라 앱이 없으면 앨범을 연다. [pickFromAlbum]은 앨범을 바로 연다.
+ */
 class RecordCardController internal constructor(
     val state: RecordCardUiState,
     val photo: ImageBitmap?,
     val pick: () -> Unit,
+    val pickFromAlbum: () -> Unit,
 )
 
 @Composable
@@ -263,6 +312,15 @@ fun rememberRecordCardController(viewModel: RecordCardViewModel): RecordCardCont
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri -> viewModel.onPhotoPicked(uri?.toString()) }
+    // 카메라가 사진을 써 넣을 URI. 카메라 앱에 다녀오는 동안 화면이 다시 만들어져도 잃지 않게 저장한다.
+    var pendingCapture by rememberSaveable { mutableStateOf<String?>(null) }
+    val camera =
+        rememberLauncherForActivityResult(TakePicture()) { saved ->
+            val uri = pendingCapture
+            pendingCapture = null
+            // 취소하면 아무것도 바꾸지 않는다. 이미 고른 사진이 있으면 그대로 둔다.
+            if (saved && uri != null) viewModel.onPhotoPicked(uri)
+        }
     var photo by remember { mutableStateOf<Pair<String, ImageBitmap>?>(null) }
 
     val uri = state.photoUri
@@ -279,15 +337,31 @@ fun rememberRecordCardController(viewModel: RecordCardViewModel): RecordCardCont
             if (ShareLauncher.launch(context, request.imagePath)) viewModel.onShareOpened(request.cardId) else viewModel.onShareFailed()
         }
     }
+    val pickFromAlbum = {
+        try {
+            picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+        } catch (e: ActivityNotFoundException) {
+            viewModel.onPickerUnavailable()
+        }
+    }
     return RecordCardController(
         state = state,
         photo = photo?.takeIf { it.first == uri }?.second,
         pick = {
-            try {
-                picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
-            } catch (e: ActivityNotFoundException) {
-                viewModel.onPickerUnavailable()
+            val target = runCatching { CardCameraCapture.newPhotoUri(context, keep = uri) }.getOrNull()
+            if (target == null) {
+                pickFromAlbum()
+            } else {
+                try {
+                    pendingCapture = target.toString()
+                    camera.launch(target)
+                } catch (e: ActivityNotFoundException) {
+                    // 카메라 앱이 없는 기기는 앨범으로 고른다.
+                    pendingCapture = null
+                    pickFromAlbum()
+                }
             }
         },
+        pickFromAlbum = pickFromAlbum,
     )
 }

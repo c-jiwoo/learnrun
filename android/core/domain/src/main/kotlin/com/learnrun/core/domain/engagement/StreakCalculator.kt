@@ -39,13 +39,23 @@ data class StreakResult(
 
 /**
  * 주 단위 연속 기록(research R4·R5). 같은 입력이면 같은 결과를 낸다(FR-012).
- * - 이번 주(OPEN)는 완료 수가 빈도에 닿는 순간 성공이고 연속 기록이 바로 1 는다(FR-007). 목표 전이면 success=null이다.
+ * - 이번 주(OPEN)는 완료 수가 [requiredRuns]에 닿는 순간 성공이고 연속 기록이 바로 1 는다(FR-007). 닿기 전이면 success=null이다.
+ * - [ONE_RUN_FROM] 주부터는 인정 run 1개면 성공이다. 그 전 주는 그 주 빈도를 채워야 성공이다(FR-006, 2026-11-11).
  * - 끝난 주는 EVALUATED로 true/false가 정해지고, 마감(다음 주 월요일 0시 + 7일)이 지나면 FINAL로 더 바뀌지 않는다(FR-024).
  * - 완료 수에는 마감 전에 이 기기에 들어온 run만 센다. 012가 004 값에 거는 필터는 이것뿐이다.
  * - success는 null·false에서 true로만, 완료 수는 줄지 않고, 최고 기록은 max로만 바뀐다(FR-008).
  */
 object StreakCalculator {
     private const val DAYS_TO_REJUDGE = 7L
+
+    /** 이 주부터 주에 인정 run 1개면 연속 기록이 이어진다(FR-006, 2026-11-11). 그 전 주는 다시 판정하지 않고 빈도 기준을 유지한다. */
+    val ONE_RUN_FROM: LocalDate = LocalDate.of(2026, 11, 9)
+
+    /** [week]가 성공하려면 필요한 인정 run 수. 서버 주 병합 검사도 같은 기준을 쓴다. */
+    fun requiredRuns(
+        week: LocalDate,
+        weeklyFrequency: Int,
+    ): Int = if (week.isBefore(ONE_RUN_FROM)) weeklyFrequency else 1
 
     fun evaluate(input: StreakInput): StreakResult {
         val thisWeek = RunCalendar.belongingWeekOf(RunCalendar.localDateOf(input.now, input.zone))
@@ -102,7 +112,7 @@ object StreakCalculator {
         val counted =
             input.completedByWeek[week].orEmpty().count { runId -> (input.arrivals[runId] ?: input.now).isBefore(closesAt) }
         val completed = maxOf(before?.completedCount ?: 0, counted)
-        val reached = completed >= frequency || before?.success == true
+        val reached = completed >= requiredRuns(week, frequency) || before?.success == true
 
         val state =
             when {

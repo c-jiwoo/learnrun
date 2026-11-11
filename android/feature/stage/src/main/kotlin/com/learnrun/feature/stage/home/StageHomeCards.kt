@@ -222,7 +222,7 @@ internal fun HomeStatusCard(
                 val done = min(completed, frequency)
                 val note =
                     if (kind == HomeCardKind.FIRST) {
-                        stringResource(R.string.stage_home_card_first_week, frequency, progress.streakWeeks + 1)
+                        stringResource(R.string.stage_home_card_first_week, progress.streakWeeks + 1)
                     } else {
                         stringResource(R.string.stage_home_card_week_done_flags, done)
                     }

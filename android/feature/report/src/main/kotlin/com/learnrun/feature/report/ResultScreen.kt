@@ -105,7 +105,7 @@ object ResultTestTags {
  * - [recordCard]: US5 오늘의 한 장. [ResultRoute]가 `RecordCardViewModel`을 받으면 자동 카드와 "오늘의 한 장" 버튼으로 채운다.
  * - [onOpenDetails]: US4 지표 그래프("자세히 보기", FR-012).
  * - [routeMap]: 경로 블록. 기본은 [RouteMap](카카오맵 또는 RouteCanvas).
- * - [onShareCard]: 아래 "인증하기" 키. 오늘의 한 장 사진 선택기를 연다. 없으면 닫기 키만 둔다.
+ * - [onShareCard]: 아래 "인증하기" 키. 오늘의 한 장 카메라를 연다(T141). 없으면 닫기 키만 둔다.
  * 비교 대상 축하(T046)는 자리가 아니라 상태([ResultUiState.Ready.celebration])로 받아 [CelebrationBanner]로 그린다.
  * 체감 강도(T052)도 상태([ResultUiState.Ready.asksPerceivedExertion])로 정해 [PerceivedExertionPicker]로 그린다.
  */
@@ -151,7 +151,7 @@ fun ResultRoute(
             }
         }
     }
-    // 오늘의 한 장(US5). 사진을 고르면 카드 화면을 결과 화면 대신 그리고, 뒤로 가면 결과 화면으로 돌아온다.
+    // 오늘의 한 장(US5). 사진을 찍거나 고르면 카드 화면을 결과 화면 대신 그리고, 뒤로 가면 결과 화면으로 돌아온다.
     val card = recordCard?.let { rememberRecordCardController(it) }
     if (recordCard != null && card != null && card.state.editing) {
         RecordCardScreen(
@@ -162,6 +162,8 @@ fun ResultRoute(
             onBack = recordCard::closeEditor,
             onShareFailed = recordCard::onShareFailed,
             modifier = modifier,
+            onRetake = card.pick,
+            onPickFromAlbum = card.pickFromAlbum,
         )
         return
     }
@@ -177,6 +179,7 @@ fun ResultRoute(
                         message = card.state.message,
                         onPick = card.pick,
                         onAutoCardRendered = viewModel::onAutoCardRendered,
+                        onPickFromAlbum = card.pickFromAlbum,
                     )
                 },
                 onOpenDetails = slots.onOpenDetails,

@@ -53,6 +53,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 
@@ -278,5 +279,72 @@ class RecordCardScreenTest {
 
         composeRule.onNodeWithTag(RecordCardTestTags.PICK).assertExists()
         assertTrue(cards.cards.value.isEmpty())
+    }
+
+    @Test
+    fun `자동 카드 블록에 앨범에서 고르기가 있고 누르면 앨범을 연다`() {
+        var camera = 0
+        var album = 0
+        composeRule.setContent {
+            LearnRunTheme(darkTheme = false) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    RecordCardSection(
+                        content = content,
+                        message = null,
+                        onPick = { camera += 1 },
+                        onAutoCardRendered = null,
+                        onPickFromAlbum = { album += 1 },
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag(RecordCardTestTags.PICK).performScrollTo().performClick()
+        composeRule.onNodeWithText("앨범에서 고르기").performScrollTo().performClick()
+
+        assertEquals(1, camera)
+        assertEquals(1, album)
+    }
+
+    @Test
+    fun `카드 시트에서 다시 찍기와 앨범에서 고르기로 사진을 바꾼다`() {
+        var retake = 0
+        var album = 0
+        composeRule.setContent {
+            LearnRunTheme(darkTheme = false) {
+                RecordCardScreen(
+                    state = RecordCardUiState(content = content, photoUri = "content://cards/photo.jpg"),
+                    photo = photo.asImageBitmap(),
+                    onToggleComparison = {},
+                    onShare = {},
+                    onBack = {},
+                    onShareFailed = {},
+                    onRetake = { retake += 1 },
+                    onPickFromAlbum = { album += 1 },
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag(RecordCardTestTags.RETAKE).performScrollTo().performClick()
+        composeRule.onNodeWithTag(RecordCardTestTags.PICK_ALBUM).performScrollTo().performClick()
+
+        assertEquals(1, retake)
+        assertEquals(1, album)
+    }
+
+    @Test
+    fun `새 촬영 파일을 만들 때 지금 쓰는 사진만 남기고 이전 촬영 파일을 지운다`() {
+        val cacheDir = composeRule.activity.cacheDir
+
+        // 카메라가 사진을 써 넣은 것처럼 파일을 만든다. 카드에는 FileProvider URI로 들어가 마지막 경로가 파일 이름이다.
+        fun capture(keep: String?) = CardCameraCapture.newPhotoFile(cacheDir, keep).apply { writeText("photo") }
+
+        val first = capture(keep = null)
+        Thread.sleep(2)
+        val second = capture(keep = "content://com.learnrun.cards/card_photos/${first.name}")
+        Thread.sleep(2)
+        CardCameraCapture.newPhotoFile(cacheDir, keep = "content://com.learnrun.cards/card_photos/${second.name}")
+
+        assertEquals(listOf(second.name), File(cacheDir, CardCameraCapture.DIRECTORY).listFiles()!!.map { it.name })
     }
 }

@@ -93,7 +93,8 @@ public class StreakWeekMergeService {
     }
     if (Boolean.TRUE.equals(input.success())
         && !(stored != null && Boolean.TRUE.equals(stored.getSuccess()))
-        && recognizedRuns(userId, input.weekStart()) < input.weeklyFrequency()) {
+        && recognizedRuns(userId, input.weekStart())
+            < requiredRuns(input.weekStart(), input.weeklyFrequency())) {
       return new WeekResult(input.weekStart(), Outcome.RUNS_NOT_SYNCED, stored);
     }
 
@@ -149,6 +150,14 @@ public class StreakWeekMergeService {
             userId,
             week);
     return rows.isEmpty() ? null : rows.get(0);
+  }
+
+  /** 이 주부터 인정 run 1개면 성공 주다(012 FR-006, 2026-11-11). 앱 StreakCalculator.ONE_RUN_FROM과 같은 날이다. */
+  static final LocalDate ONE_RUN_FROM = LocalDate.of(2026, 11, 9);
+
+  /** 성공 주로 받으려면 서버에 있어야 하는 인정 run 수. 그 전 주는 그 주 빈도를 그대로 쓴다. */
+  static int requiredRuns(LocalDate week, int weeklyFrequency) {
+    return week.isBefore(ONE_RUN_FROM) ? weeklyFrequency : 1;
   }
 
   // 서버에 동기화된 그 주 인정 run 수. 004가 판정 영역에 남긴 인정 여부를 그대로 센다.

@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.learnrun.core.designsystem.R
@@ -146,7 +147,8 @@ fun LearnRunKeycapButton(
                     modifier = Modifier.size(LearnRunTheme.sizes.icon),
                 )
             }
-            Text(text = text, color = contentColor, style = LearnRunTheme.typography.title)
+            // 버튼 글자는 한 줄이다. 좁은 폰에서 넘치면 줄을 바꾸지 않고 말줄임한다.
+            Text(text = text, color = contentColor, style = LearnRunTheme.typography.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

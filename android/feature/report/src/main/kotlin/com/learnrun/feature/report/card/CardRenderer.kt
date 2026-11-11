@@ -62,6 +62,8 @@ object RecordCardTestTags {
     const val PREVIEW = "report_card_preview"
     const val PHOTO = "report_card_photo"
     const val PICK = "report_card_pick"
+    const val PICK_ALBUM = "report_card_pick_album"
+    const val RETAKE = "report_card_retake"
     const val COMPARISON = "report_card_comparison"
     const val SHARE = "report_card_share"
     const val BACK = "report_card_back"
