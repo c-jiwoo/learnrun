@@ -136,7 +136,7 @@ class RecordsReportIntegrationTest {
             val milestones = DistanceMilestoneRepositoryImpl(databases, clock, ids, Random(1197))
             val celebration = MilestoneCelebration(milestones)
             val pending = requireNotNull(celebration.find(run.id))
-            assertEquals("FULL_MARATHON", pending.shown.targetKey)
+            assertEquals("MARIANA_TRENCH", pending.shown.targetKey)
             val before = db.outboxDao().listAll().filter { it.kind == OutboxKind.MILESTONE }
             assertEquals(DomainResult.Success(Unit), celebration.markShown(run.id, pending))
             val row = db.distanceMilestoneDao().get(run.userId.toString(), pending.shown.targetKey)!!

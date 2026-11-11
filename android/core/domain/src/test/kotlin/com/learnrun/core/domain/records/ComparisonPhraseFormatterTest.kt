@@ -11,7 +11,7 @@ import kotlin.random.Random
 class ComparisonPhraseFormatterTest {
     @Test fun `PHRASE_EIFFEL and PHRASE_HALF use the draft acceptance phrases`() {
         assertEquals("에펠탑 높이 9개만큼 달렸어요", phrase(3_000.0, "EIFFEL_TOWER").displayValue)
-        assertEquals("서울에서 부산까지의 절반", phrase(200_000.0, "SEOUL_BUSAN").displayValue)
+        assertEquals("제주 올레길 완주의 절반", phrase(218_500.0, "JEJU_OLLE").displayValue)
     }
 
     @Test fun `PHRASE_TABLE_20 follows the quickstart candidate and rounding expectations`() {
@@ -85,7 +85,8 @@ class ComparisonPhraseFormatterTest {
                 }
             }
         }
-        assertEquals("HAN_RIVER", ComparisonPhraseFormatter.select(6_000_000.0, null, Random(11)).single().targetKey)
+        // FALLBACK_NEAREST: 표 최대 달까지 거리(384,400km)의 10배를 넘으면 가장 가까운 달 하나
+        assertEquals("MOON", ComparisonPhraseFormatter.select(5_000_000_000.0, null, Random(11)).single().targetKey)
     }
 
     @Test fun `PHRASE rounding is half up across integer decimal and percent forms`() {
@@ -99,8 +100,8 @@ class ComparisonPhraseFormatterTest {
         assertEquals(ComparisonForm.HALF, phrase(163.35).form)
         assertEquals(ComparisonForm.ONE_THIRD, phrase(107.25).form)
         assertEquals("에펠탑 높이의 34%", phrase(110.55).displayValue)
-        assertEquals("마라톤 풀코스 2번만큼 달렸어요", phrase(84_390.0, "FULL_MARATHON").displayValue)
-        assertEquals("서울 둘레길 한 바퀴 2바퀴만큼 달렸어요", phrase(314_000.0, "SEOUL_DULLE_GIL").displayValue)
+        assertEquals("파나마 운하 2번만큼 달렸어요", phrase(164_000.0, "PANAMA_CANAL").displayValue)
+        assertEquals("대한민국 둘레 2바퀴만큼 달렸어요", phrase(9_088_000.0, "KOREA_COASTLINE").displayValue)
     }
 
     @Test fun `ROTATE excludes the previous first only from the first position`() {
@@ -109,9 +110,9 @@ class ComparisonPhraseFormatterTest {
         val next = ComparisonPhraseFormatter.select(total, first.first().targetKey, Random(11))
         assertNotEquals(first.first().targetKey, next.first().targetKey)
         assertEquals(next, ComparisonPhraseFormatter.select(total, first.first().targetKey, Random(11)))
-        // 56m는 상한 560m를 포함한다. 직전 첫 대상도 두 번째 자리에는 남는다.
-        val pair = ComparisonPhraseFormatter.select(56.0, "EIFFEL_TOWER", Random(11))
-        assertEquals(listOf("LOTTE_WORLD_TOWER", "EIFFEL_TOWER"), pair.map { it.targetKey })
+        // 195m는 상한 1,950m(한라산)를 포함한다. 직전 첫 대상도 두 번째 자리에는 남는다.
+        val pair = ComparisonPhraseFormatter.select(195.0, "EIFFEL_TOWER", Random(11))
+        assertEquals(listOf("HALLASAN", "EIFFEL_TOWER"), pair.map { it.targetKey })
         assertEquals("EIFFEL_TOWER", ComparisonPhraseFormatter.select(33.0, "EIFFEL_TOWER", Random(11)).single().targetKey)
         val lowerBoundarySelections = (0..20).flatMap { ComparisonPhraseFormatter.select(3_300.0, null, Random(it)) }
         assertTrue(lowerBoundarySelections.any { it.targetKey == "EIFFEL_TOWER" })
