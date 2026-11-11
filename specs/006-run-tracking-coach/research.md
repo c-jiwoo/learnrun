@@ -123,6 +123,22 @@ Play Console의 위치 FGS 사용 신고(용도 설명·영상)는 출시 체크
 
 한국어 음성이 없으면 화면에 한 번 알리고 기록은 계속한다. 음성 안내 켜기·끄기(FR-022)는 001 프로필에 필드가 없어 기기 DataStore `voiceGuidanceEnabled`(기본 true)에 둔다. 다른 기기로 복원되지 않는다.
 
+### 삼성 우선 출력 검증 (2026-11-11, S15P31E104-514)
+
+설치된 `com.learnrun`의 `TtsVoiceOutput`을 별도 instrumentation에서 호출했다. 실패 전환은 테스트용 Context에서 삼성 서비스의 bind만 false로 반환해 확인했다. APK에 진단 화면이나 테스트 설정은 추가하지 않았다.
+
+| 조건 | 결과 |
+| --- | --- |
+| 기기 기본 엔진이 Supertonic인 상태에서 삼성 우선 재생 | `ko-KR-SMTl05` 준비, `DONE`, 시작 콜백 1회 |
+| Wi-Fi·모바일 데이터 없이 삼성 음성1 재생 | `DONE`, 시작 콜백 1회 |
+| 삼성 bind 거부 + 기본 엔진 Google + 오프라인 | Google 경로로 전환, `DONE`, 시작 콜백 1회 |
+| 삼성 재생 시작 뒤 stop | `INTERRUPTED`, 시작 콜백 1회 |
+| 삼성 bind 거부 + 기본 엔진 Supertonic + 오프라인 | 기본 엔진 요청·시작 콜백까지 확인. 삼성 FreecessController가 외부 엔진을 `Frozen`으로 바꾸고 완료 콜백이 오지 않아 30초 뒤 `TTS_UNAVAILABLE`. 성공으로 간주하지 않는다. |
+
+- `FallbackVoiceOutputTest` 7개, 기존 `VoiceGuidanceQueueTest` 10개·`MetronomePlayerTest` 8개 통과. 삼성에서 시작한 문장의 오류·중단·코루틴 취소는 기본 엔진으로 중복 재생하지 않는다.
+- tracking의 ktlint·Android lint 통과(기존 코드 경고 2건). `serverDebug` APK 업데이트 설치 후 DB 26→27 마이그레이션과 61개 테이블의 기존 기본 키 보존 확인. DB 27은 최신 dev에 포함된 018 변경이며 이 TTS 작업에는 스키마·API·의존성·음성 모델 추가가 없다.
+- 테스트 뒤 기본 엔진 Supertonic, Wi-Fi 켜짐·모바일 데이터 꺼짐으로 복원했다. 기본 엔진 전환은 외부 엔진의 절전 정책·설치된 한국어 음성·엔진 자체의 정상 동작까지 보장하지 않는다. 삼성 미설치 단말·다른 삼성/Android 버전·장시간 러닝·실제 음악/통화/이어폰 전환은 추가 기기 QA 대상이다.
+
 ## 12. 메트로놈 (FR-026~028)
 
 - **Decision**: `AudioTrack`(`MODE_STREAM`, 48kHz mono PCM16, `PERFORMANCE_MODE_LOW_LATENCY`)에 전용 스레드가 클릭 샘플과 무음을 프레임 단위로 써 넣는다. 다음 비트 위치를 프레임 수로 계산하므로 누적 드리프트가 없다. `AudioAttributes(USAGE_MEDIA, CONTENT_TYPE_SONIFICATION)`로 재생하고 메트로놈 자체는 오디오 포커스를 요청하지 않는다(음악과 같이 들림). 음성 코칭의 `USAGE_ASSISTANCE_NAVIGATION_GUIDANCE`와 `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK` 처리는 유지한다. TTS `onStart`~`onDone` 동안 메트로놈 gain을 0.3으로 낮췄다가 1.0으로 복원한다.
