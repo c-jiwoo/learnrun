@@ -7,18 +7,15 @@ import android.graphics.ImageDecoder
 import android.graphics.drawable.Animatable2
 import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.Drawable
-import android.provider.Settings
 import android.view.View
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -28,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.learnrun.core.designsystem.R
 import com.learnrun.core.designsystem.component.PreviewScreen
+import com.learnrun.core.designsystem.component.animatorDurationScale
 
 // 그림은 가로로 긴 띠(4:1)다. 높이를 맞추고 가운데를 보여 주므로 좁은 화면에서는 양옆이 잘린다.
 private const val CROWD_ASPECT = 4f
@@ -50,8 +48,8 @@ fun RunnerCrowd(
         } else {
             Modifier.clearAndSetSemantics { this.contentDescription = contentDescription }
         }
-    val context = LocalContext.current
-    val still = LocalInspectionMode.current || remember(context) { !animationsEnabled(context) }
+    // 내용 루프라 시스템 애니메이션 배율과 상관없이 실제 시간으로 돈다. 애니메이션 끄기(배율 0)면 멈춘 그림을 보여 준다.
+    val still = LocalInspectionMode.current || animatorDurationScale() <= 0f
     if (still) {
         Image(
             painter = painterResource(R.drawable.runner_crowd_still),
@@ -70,9 +68,6 @@ fun RunnerCrowd(
 
 /** 재생 횟수 [play](1부터)가 짝수면 좌우를 뒤집는다. */
 internal fun crowdFlipped(play: Int): Boolean = play % 2 == 0
-
-private fun animationsEnabled(context: Context): Boolean =
-    Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f
 
 /** 애니메이션 WebP를 한 번씩 재생하고, 끝날 때마다 방향을 바꿔 다시 튼다. 화면에서 떨어지면 멈춘다. */
 @SuppressLint("ViewConstructor")
