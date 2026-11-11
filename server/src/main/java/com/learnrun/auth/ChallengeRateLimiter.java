@@ -8,7 +8,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * 인증 없이 부르는 {@code POST /auth/challenges}의 발급 횟수를 주소별 토큰 버킷으로 막는다. 서버 한 대 메모리에만 두는 간단한 제한이다. 여러 대로
- * 늘리거나 프록시 뒤에 두면 공용 저장소·실제 client 주소로 바꾼다.
+ * 늘리면 공용 저장소로 바꾼다. 주소는 {@code server.forward-headers-strategy: native}가 nginx의 X-Forwarded-For에서 고른
+ * 실제 client 주소다(application.yml).
  */
 @Component
 public class ChallengeRateLimiter {
