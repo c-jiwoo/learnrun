@@ -26,7 +26,7 @@
     <string name="run_paused">일시정지 중</string>
     <string name="run_stopped">멈춤(판정 제외)</string>
     <string name="run_signal_lost">위치 신호가 약해요</string>
-    <string name="run_goal_completed">오늘 목표를 달성했어요</string>
+    <string name="run_goal_completed">목표를 달성해서 러닝을 마칠게요</string>
     <string name="run_pause">일시정지</string>
     <string name="run_resume">다시 달리기</string>
     <string name="run_finish_hold">길게 눌러 종료</string>
@@ -83,20 +83,7 @@
     <string name="run_rule_challenge_streak">기록 도전은 %1$d분을 한 번에 이어 달려야 승급해요.</string>
     <string name="run_rule_maintenance_streak">기록 유지는 %1$d분을 한 번에 이어 달려야 완료돼요.</string>
     <string name="run_rule_challenge_no_promotion">이번 기록 도전으로는 승급하지 않아요.</string>
-    <!-- 목표 도달 카드. -->
-    <string name="run_goal_tag">목표 달성</string>
-    <string name="run_goal_title">오늘 목표를 달성했어요!</string>
-    <string name="run_goal_body">%1$d분을 한 번에 이어 달렸어요. 끝낼 때까지 기록은 계속 남아요.</string>
-    <!-- 연속 조건이 없는 달리기(거리를 채우는 달리기 등). 연속 시간을 말하지 않는다(006 FR-038·FR-039). -->
-    <string name="run_goal_body_distance">목표 %1$s km를 채웠어요. 끝낼 때까지 기록은 계속 남아요.</string>
-    <string name="run_goal_body_plain">끝낼 때까지 기록은 계속 남아요.</string>
-    <string name="run_goal_streak">연속 달성</string>
     <string name="run_distance_km">거리 km</string>
-    <string name="run_goal_recording">지금도 기록 중 · 경과</string>
-    <string name="run_goal_note">더 달려도 통과 판정은 %1$d분 구간까지만 해요.</string>
-    <string name="run_goal_note_distance">더 달려도 통과 판정은 %1$s km 지점까지만 해요.</string>
-    <string name="run_goal_note_plain">목표를 채운 뒤에 달린 구간은 통과 판정에 넣지 않아요.</string>
-    <string name="run_goal_finish">길게 눌러 끝내고 결과 보기</string>
     <string name="run_continue">계속 달리기</string>
     <!-- 목표 전 종료 확인. -->
     <string name="run_end_title">아직 목표 전이에요</string>

@@ -2,7 +2,7 @@
   "schemaVersion": "1.0.0",
   "scenarioId": "gps-outage",
   "revision": 1,
-  "name": "GPS 60초 끊김과 복구 26분",
+  "name": "GPS 60초 끊김과 복구 25분",
   "seed": "1",
   "generatorVersion": "simulator-1",
   "baseline": {
@@ -314,7 +314,7 @@
     "recordIdentity": "logical-mapping"
   },
   "expected": {
-    "inputDigest": "ae628a1c0d445e5c4835c871751ad97730d505a28606a31ffa0bf8b4c1ec2e92",
+    "inputDigest": "b55b4678964de66a5b86e3e09767bafc174d303b0adb532ce666bdd10220a587",
     "assertions": [
       {
         "id": "no-lost-before-10s",
@@ -379,13 +379,13 @@
         "operator": "absent"
       },
       {
-        "id": "end-by-user",
+        "id": "end-by-goal",
         "feature": "tracking",
         "atMs": 1560000,
         "target": "record",
         "path": "/trackingEndReason",
         "operator": "equals",
-        "value": "USER"
+        "value": "GOAL"
       }
     ]
   }

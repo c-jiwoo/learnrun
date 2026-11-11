@@ -23,7 +23,7 @@ class LongRunReplayTest {
     fun `6시간 기록을 재생해도 엔진 힙이 상한 안이고 종료 기록이 온전하다`() =
         runTest(UnconfinedTestDispatcher()) {
             val track = TrackReplaySource.load(ReplayStream.LONG_RUN_6H)
-            val h = EngineHarness(TrackingStarts.maintenance25Min(), backgroundScope)
+            val h = EngineHarness(TrackingStarts.maintenance25Min(), backgroundScope, policy = KeepRecordingStagePolicy)
             val before = usedHeapAfterGc()
             h.engine.begin()
 

@@ -2,7 +2,7 @@
   "schemaVersion": "1.0.0",
   "scenarioId": "result-late-fatigue",
   "revision": 1,
-  "name": "결과 · 후반 피로 (끝 무렵 케이던스·페이스 저하)",
+  "name": "결과 · 후반 피로 (11분 목표, 끝 무렵 케이던스·페이스 저하)",
   "seed": "1",
   "generatorVersion": "simulator-1",
   "baseline": {
@@ -11,7 +11,7 @@
       "fatigue": "fatigue-1.2.0",
       "tracking": "tracking-2"
     },
-    "initialDataHash": "664223dbd691f31c4af24e349e09e3b9558f6b6791091e3993036f9cba116b36"
+    "initialDataHash": "bcf6fbe7a57887640474f225d8f7a32fedbde0df8d15ee442199955974b4c1f6"
   },
   "initialData": {
     "profile": {
@@ -33,7 +33,7 @@
           "targetDistanceMeters": null,
           "goal": {
             "axis": "DURATION",
-            "durationMs": 600000
+            "durationMs": 660000
           },
           "weeklyFrequency": 3,
           "currentWeightKg": 65.0,
@@ -59,7 +59,7 @@
           "kind": "STAGE",
           "goal": {
             "axis": "DURATION",
-            "durationMs": 600000
+            "durationMs": 660000
           },
           "ladderId": "6f0c2c1e-5a43-4b5e-9b3f-0d6a1c0e0006",
           "stageNumber": 4,
@@ -104,7 +104,7 @@
           "axis": "DURATION",
           "maintenanceGoal": {
             "axis": "DURATION",
-            "durationMs": 600000
+            "durationMs": 660000
           },
           "challengeGoal": null,
           "targetPace": {
@@ -115,7 +115,7 @@
           "firstStageNumber": 1,
           "firstStageGoal": {
             "axis": "DURATION",
-            "durationMs": 540000
+            "durationMs": 600000
           },
           "assessmentId": "00000000-0015-4000-8000-0000000000a1",
           "weeklyCompletedRuns": 0,
@@ -130,8 +130,8 @@
             "runId": "00000000-0015-4000-8000-0000000000b1",
             "type": "FIRST",
             "configuration": "COMFORTABLE",
-            "sustainedMs": 540000,
-            "distanceMeters": 1241.0,
+            "sustainedMs": 600000,
+            "distanceMeters": 1379.0,
             "comfortablePaceSecPerKm": 435.0,
             "endReason": "GOAL",
             "perceivedExertion": 3,
@@ -141,7 +141,7 @@
             "axis": "DURATION",
             "goal": {
               "axis": "DURATION",
-              "durationMs": 600000
+              "durationMs": 660000
             },
             "estimatedTargetTimeMs": null
           }
@@ -155,11 +155,11 @@
             "axis": "DURATION",
             "fixedGoal": {
               "axis": "DURATION",
-              "durationMs": 600000
+              "durationMs": 660000
             },
             "finalGoal": {
               "axis": "DURATION",
-              "durationMs": 600000
+              "durationMs": 660000
             },
             "ladderId": "6f0c2c1e-5a43-4b5e-9b3f-0d6a1c0e0006",
             "stageCount": 4,
@@ -185,7 +185,7 @@
           "firstStageNumber": 1,
           "firstStageGoal": {
             "axis": "DURATION",
-            "durationMs": 540000
+            "durationMs": 600000
           },
           "firstPaceRange": {
             "fastSecPerKm": 420.0,
@@ -199,19 +199,19 @@
             "axis": "DURATION",
             "goal": {
               "axis": "DURATION",
-              "durationMs": 600000
+              "durationMs": 660000
             },
             "targetDistanceMeters": null
           },
           "journeyId": "fc826597-1157-50a2-83ac-387f39c29f9a",
           "journeyIndex": 1,
           "kind": "HOLD",
-          "fixedDurationMs": 600000,
+          "fixedDurationMs": 660000,
           "finalTargetDistanceMeters": null,
           "finalTargetRecordMs": null,
           "journeyGoal": {
             "axis": "DURATION",
-            "durationMs": 600000
+            "durationMs": 660000
           },
           "intermediateGoal": false,
           "previousLadderId": null,
@@ -233,7 +233,7 @@
     "monotonicOriginNanos": "1000000000000",
     "bootCount": 3
   },
-  "endAtMs": 720000,
+  "endAtMs": 792000,
   "inputIntervalMs": 1000,
   "initialSpeed": 60,
   "runner": {
@@ -491,13 +491,13 @@
       }
     ],
     "totalDistanceMeters": 400.0053581679397,
-    "repeatCount": 5,
+    "repeatCount": 6,
     "sections": []
   },
   "events": [
     {
       "eventId": "finish",
-      "atMs": 720000,
+      "atMs": 792000,
       "order": 0,
       "kind": "RUN_COMMAND",
       "payload": {
@@ -516,21 +516,21 @@
     "recordIdentity": "logical-mapping"
   },
   "expected": {
-    "inputDigest": "83222d264f3bba84319da0291eceee7524394be364438eac34992081dd350b42",
+    "inputDigest": "1a34a156f54e60ca48688cf315753ef50cb32b4c3d4816b42776d9887e4e5ee6",
     "assertions": [
       {
-        "id": "end-by-user",
+        "id": "end-by-goal",
         "feature": "tracking",
-        "atMs": 720000,
+        "atMs": 792000,
         "target": "record",
         "path": "/trackingEndReason",
         "operator": "equals",
-        "value": "USER"
+        "value": "GOAL"
       },
       {
         "id": "no-pause",
         "feature": "tracking",
-        "atMs": 720000,
+        "atMs": 792000,
         "target": "record",
         "path": "/pauses",
         "operator": "absent"
@@ -538,14 +538,14 @@
       {
         "id": "goal-achieved",
         "feature": "tracking",
-        "atMs": 720000,
+        "atMs": 792000,
         "target": "record",
         "path": "/durationGoalAchieved",
         "operator": "equals",
         "value": true
       },
       {
-        "id": "no-signal-before-goal",
+        "id": "no-signal-before-10min",
         "feature": "fatigue",
         "atMs": 600000,
         "target": "fatigue",
@@ -556,7 +556,7 @@
       {
         "id": "one-signal",
         "feature": "fatigue",
-        "atMs": 720000,
+        "atMs": 792000,
         "target": "fatigue",
         "path": "",
         "operator": "count",
@@ -565,7 +565,7 @@
       {
         "id": "signal-kind",
         "feature": "fatigue",
-        "atMs": 720000,
+        "atMs": 792000,
         "target": "fatigue",
         "path": "/0/kind",
         "operator": "equals",
@@ -581,7 +581,7 @@
     },
     "swing": null,
     "fatigue": {
-      "startRatio": 0.6666666666666666,
+      "startRatio": 0.6060606060606061,
       "endPace": {
         "anchor": "SLOW",
         "offsetRatio": 0.0

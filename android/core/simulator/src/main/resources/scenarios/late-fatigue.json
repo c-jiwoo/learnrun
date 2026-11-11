@@ -2,7 +2,7 @@
   "schemaVersion": "1.0.0",
   "scenarioId": "late-fatigue",
   "revision": 1,
-  "name": "후반 페이스 저하·케이던스 하락 30분",
+  "name": "후반 페이스 저하·케이던스 하락 25분",
   "seed": "1",
   "generatorVersion": "simulator-1",
   "baseline": {
@@ -305,7 +305,7 @@
     "recordIdentity": "logical-mapping"
   },
   "expected": {
-    "inputDigest": "14013cd660c25b56c109d586b55ef3898e06503284bcbfb2466c1fcf75e9c5d8",
+    "inputDigest": "a3ac1bcd1e1603c35fc3115a846c2c0301b8215656d685b35eaad351d16bd8b2",
     "assertions": [
       {
         "id": "no-signal-before-20min",
@@ -352,13 +352,13 @@
         "operator": "absent"
       },
       {
-        "id": "end-by-user",
+        "id": "end-by-goal",
         "feature": "tracking",
         "atMs": 1800000,
         "target": "record",
         "path": "/trackingEndReason",
         "operator": "equals",
-        "value": "USER"
+        "value": "GOAL"
       }
     ]
   }

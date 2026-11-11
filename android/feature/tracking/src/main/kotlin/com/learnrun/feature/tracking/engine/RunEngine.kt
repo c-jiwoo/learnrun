@@ -741,6 +741,7 @@ class RunEngine(
                 } else {
                     null
                 },
+            goalCompleted = goalCompletedAt != null,
         )
     }
 
@@ -759,6 +760,12 @@ class RunEngine(
     private fun reachGoal(nowNanos: Long) {
         if (goalCompletedAt != null) return
         goalCompletedAt = wallAt(nowNanos)
+        // 다른 사유로 종료를 시작한 뒤(종료 직전 advance)에 확정된 목표는 완료 시각만 남긴다.
+        // 정책을 다시 불러 GOAL 종료를 예약하거나 "마칠게요" 안내를 내지 않는다(FR-025).
+        if (finishReason != null) {
+            emit(RunEvent.GoalCompleted)
+            return
+        }
         emitAndDecide(RunEvent.GoalCompleted)
         onGoalCompleted()
     }
@@ -825,7 +832,7 @@ class RunEngine(
         commitDistancesBefore(firstSlowDistanceNanos)
     }
 
-    /** "오늘 목표를 달성했어요" 한 번(FR-025). 정책이 끈 달리기는 말하지 않는다. */
+    /** "목표를 달성해서 러닝을 마칠게요" 한 번(FR-025). 정책이 이어서 GOAL로 끝낸다. 정책이 끈 달리기는 말하지 않는다. */
     private fun onGoalCompleted() {
         if (TrackingCue.GOAL_COMPLETED in decision.disableCues) return
         voice.request(GuidanceRequest(TrackingPhrases.GOAL_COMPLETED, GuidanceSource.TRACKING, expiresAfterMs = config.defaultCueExpiresMs))

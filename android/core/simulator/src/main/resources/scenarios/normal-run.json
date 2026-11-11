@@ -2,7 +2,7 @@
   "schemaVersion": "1.0.0",
   "scenarioId": "normal-run",
   "revision": 1,
-  "name": "정상 유지 달리기 26분",
+  "name": "정상 유지 달리기 25분",
   "seed": "1",
   "generatorVersion": "simulator-1",
   "baseline": {
@@ -304,7 +304,7 @@
     "recordIdentity": "logical-mapping"
   },
   "expected": {
-    "inputDigest": "faed27de0e9bd903f16c66e1f881f2725ce195987f47dd77141c5de4d267ce76",
+    "inputDigest": "86afb8bbf4201b0feddcf750bc9fb5328b148a42ad78b35f7379f8b618d54cfb",
     "assertions": [
       {
         "id": "goal-achieved",
@@ -333,13 +333,13 @@
         "value": 4
       },
       {
-        "id": "end-by-user",
+        "id": "end-by-goal",
         "feature": "tracking",
         "atMs": 1560000,
         "target": "record",
         "path": "/trackingEndReason",
         "operator": "equals",
-        "value": "USER"
+        "value": "GOAL"
       },
       {
         "id": "goal-cue-once",

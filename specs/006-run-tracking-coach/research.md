@@ -85,7 +85,7 @@ Play Console의 위치 FGS 사용 신고(용도 설명·영상)는 출시 체크
 - **Rationale**: spec 예시(10분·5분 휴식·10분 = 최대 10분)를 그대로 재현한다. `SIGNAL_LOST`는 사용자가 멈춘 게 아니므로 연속 구간을 끊지 않는다. `APP_GAP`은 일반 러닝에서 연속 구간을 끊는다. 첫 측정·재측정의 20초 이하 공백은 연속을 끊지 않고 이어 세지만 공백 시간 자체는 버틴 시간에 더하지 않는다(spec Edge Case).
 - **Alternatives considered**: 누적 이동 시간으로 완료를 보는 방식은 FR-039가 명시적으로 막는다.
 
-"오늘 목표를 달성했어요" 뒤 계속 달리면 `goalCompletedAt`을 남겨 009가 판정 구간을 목표 시점까지로 자르게 한다(spec FR-025, 2026-10-20 clarify). 그 뒤로는 페이스 상태 안내와 1km 구간 안내를 하지 않는다. 009 FR-003의 판정 구간도 이 값에 맞춰야 한다.
+완료하면 `goalCompletedAt`을 남기고 "목표를 달성해서 러닝을 마칠게요" 안내 뒤 `GOAL`로 자동 종료한다(spec FR-025, 2026-11-11 S15P31E104-533. 이전 2026-10-20 clarify는 계속 기록). 종료는 새 경로를 만들지 않고 003 측정 자동 종료와 같은 `PolicyDecision.finish`를 쓴다. `StageRunPolicy`가 `GoalCompleted` 이벤트와 완료한 뒤의 tick(복구 포함)에 `FinishReason.GOAL`을 돌려준다. 009 FR-003의 판정 구간은 그대로 이 값에 맞춘다.
 
 ## 9. 1km 구간과 GAP (FR-006)
 

@@ -244,14 +244,12 @@ class RunScreenTest {
     }
 
     @Test
-    fun `목표를 채우면 목표 도달 카드를 보이고, 계속 달리면 조작 독으로 돌아간다`() {
+    fun `목표를 채워도 목표 도달 카드와 계속 달리기 키 없이 조작 독을 유지한다`() {
+        // 스테이지 러닝은 목표를 채우면 엔진이 GOAL로 바로 끝낸다(FR-025, 2026-11-11). 화면은 저장 중 카드로 넘어간다.
         show(RunUiState(running.copy(remaining = Remaining.Time(0), goalCompleted = true)))
 
-        compose.onNodeWithTag(RunScreenTags.GOAL_CARD).assertIsDisplayed()
-        compose.onNodeWithText("오늘 목표를 달성했어요!").assertIsDisplayed()
-        compose.onNodeWithText("계속 달리기").performClick()
-
-        compose.onNodeWithTag(RunScreenTags.GOAL_CARD).assertDoesNotExist()
+        compose.onNodeWithText("오늘 목표를 달성했어요!").assertDoesNotExist()
+        compose.onNodeWithText("계속 달리기").assertDoesNotExist()
         compose.onNodeWithTag(RunScreenTags.FINISH).assertIsDisplayed()
     }
 
@@ -275,53 +273,6 @@ class RunScreenTest {
     }
 
     @Test
-    fun `목표 도달 카드는 실제 연속 목표 시간을 달성 값으로 보인다`() {
-        show(
-            RunUiState(
-                running.copy(
-                    remaining = Remaining.Time(0),
-                    goalCompleted = true,
-                    continuousGoalMs = 6 * 60_000L,
-                    currentContinuousMs = 6 * 60_000L + 30_000,
-                    maxContinuousMs = 6 * 60_000L + 30_000,
-                ),
-            ),
-        )
-
-        compose.onNodeWithTag(RunScreenTags.GOAL_CARD).assertIsDisplayed()
-        compose.onNodeWithText("6분을 한 번에 이어 달렸어요. 끝낼 때까지 기록은 계속 남아요.").assertExists()
-        compose.onNodeWithText("06:00").assertExists()
-        compose.onNodeWithText("연속 달성").assertExists()
-        compose.onNodeWithText("22:00").assertDoesNotExist()
-    }
-
-    // S15P31E104-488: 거리를 채우는 달리기는 연속 목표가 없다. 화면 뼈대용 22분 연속 달성을 보이면 안 된다.
-    @Test
-    fun `거리 축 목표 도달 카드는 목표 거리와 이동 시간을 보이고 연속 시간을 말하지 않는다`() {
-        show(
-            RunUiState(
-                running.copy(
-                    remaining = Remaining.Distance(0.0),
-                    goalCompleted = true,
-                    goalDistanceMeters = 500.0,
-                    distanceMeters = 540.0,
-                    elapsedMs = 196_000,
-                    movingMs = 190_000,
-                ),
-            ),
-        )
-
-        compose.onNodeWithTag(RunScreenTags.GOAL_CARD).assertIsDisplayed()
-        compose.onNodeWithText("목표 0.50 km를 채웠어요. 끝낼 때까지 기록은 계속 남아요.").assertExists()
-        compose.onNodeWithText("이동 시간").assertExists()
-        compose.onNodeWithText("03:10").assertExists()
-        compose.onNodeWithText("더 달려도 통과 판정은 0.50 km 지점까지만 해요.").assertExists()
-        compose.onNodeWithText("연속 달성").assertDoesNotExist()
-        compose.onNodeWithText("22:00").assertDoesNotExist()
-        compose.onNodeWithText("22분", substring = true).assertDoesNotExist()
-    }
-
-    @Test
     fun `목표를 채운 뒤 일시정지로 구간이 끊겨도 달성 상태를 유지해 보인다`() {
         // 6분을 채운 뒤 일시정지로 지금 구간이 0이 됐다. 엔진의 남은 시간은 달성 뒤 0이다.
         val broken =
@@ -336,13 +287,8 @@ class RunScreenTest {
         assertEquals(6 * 60_000L, streak.currentMs)
         assertEquals(6 * 60_000L, streak.bestMs)
 
-        // 목표 도달 카드는 실제 목표를 달성 값으로 보인다.
+        // 달성한 뒤에도 연속 구간 카드의 이어 달린 시간이 0으로 돌아가지 않는다.
         show(RunUiState(broken))
-        compose.onNodeWithTag(RunScreenTags.GOAL_CARD).assertIsDisplayed()
-        compose.onNodeWithText("06:00").assertExists()
-
-        // 계속 달리면 연속 구간 카드로 돌아오고, 이어 달린 시간이 0으로 돌아가지 않는다.
-        compose.onNodeWithText("계속 달리기").performClick()
         compose.onNodeWithText("연속 구간 1 · 목표 6분 연속").assertExists()
         compose.onNodeWithText("이어 달린 시간 06:00").assertExists()
         compose.onNodeWithText("이어 달린 시간 00:00").assertDoesNotExist()
@@ -364,50 +310,6 @@ class RunScreenTest {
         assertEquals(90_000L, streak.bestMs)
         // 엔진이 연속 목표를 주지 않으면 화면 뼈대용 값으로 채우지 않고 연속 조건이 없는 달리기로 본다(S15P31E104-488).
         assertNull(streakOf(running.copy(continuousGoalMs = null), RunDemo.extras))
-    }
-
-    @Test
-    fun `시간 축인데 연속 목표가 없는 목표 도달 카드는 22분을 보이지 않는다`() {
-        show(
-            RunUiState(
-                running.copy(
-                    remaining = Remaining.Time(0),
-                    goalCompleted = true,
-                    continuousGoalMs = null,
-                    elapsedMs = 196_000,
-                    movingMs = 190_000,
-                ),
-            ),
-        )
-
-        compose.onNodeWithTag(RunScreenTags.GOAL_CARD).assertIsDisplayed()
-        compose.onNodeWithText("22:00").assertDoesNotExist()
-        compose.onNodeWithText("22분", substring = true).assertDoesNotExist()
-        compose.onNodeWithText("연속 달성").assertDoesNotExist()
-    }
-
-    @Test
-    fun `연속 목표도 목표 거리도 없는 목표 도달 카드는 숫자 없는 문구와 이동 시간을 보인다`() {
-        show(
-            RunUiState(
-                running.copy(
-                    remaining = Remaining.Distance(0.0),
-                    goalCompleted = true,
-                    continuousGoalMs = null,
-                    goalDistanceMeters = null,
-                    elapsedMs = 196_000,
-                    movingMs = 190_000,
-                ),
-            ),
-        )
-
-        compose.onNodeWithTag(RunScreenTags.GOAL_CARD).assertIsDisplayed()
-        compose.onNodeWithText("끝낼 때까지 기록은 계속 남아요.").assertExists()
-        compose.onNodeWithText("이동 시간").assertExists()
-        compose.onNodeWithText("03:10").assertExists()
-        compose.onNodeWithText("목표를 채운 뒤에 달린 구간은 통과 판정에 넣지 않아요.").assertExists()
-        compose.onNodeWithText("연속 달성").assertDoesNotExist()
-        compose.onNodeWithText("km를 채웠어요", substring = true).assertDoesNotExist()
     }
 
     @Test

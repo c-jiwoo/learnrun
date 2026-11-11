@@ -19,13 +19,15 @@ import org.robolectric.annotation.Config
 /**
  * T033~T036·T053·T054: 기본 시나리오를 실제 엔진으로 재생해 기대 결과(expected.assertions)와 입력 digest를 확인한다.
  * 기대값은 엔진을 돌린 값을 옮긴 것이 아니라 006 규칙에서 정했다. 근거:
+ * 스테이지 러닝은 목표를 채우면 GOAL로 자동 종료한다(006 FR-025, 2026-11-11). 시나리오 파일은 endAtMs에 종료 명령이 있어야 해서
+ * 목표 뒤 시각에 두지만, 목표를 지나는 시나리오는 그 명령이 오기 전에 끝난다. 입력 digest도 종료까지 만든 입력으로 센다.
  *
- * normal-run(목표 7:00~7:30/km, 25분 유지, 7:15/km로 26분, 오차·바람 없음)
- * - goal-achieved: 이동 26분 ≥ 목표 25분.
+ * normal-run(목표 7:00~7:30/km, 25분 유지, 7:15/km, 26:00 종료 명령 전에 25:00 목표에서 자동 종료, 오차·바람 없음)
+ * - goal-achieved: 이동 25분 = 목표 25분.
  * - no-pause: 페이스가 멈춤 기준(1.5km/h 미만 5초)보다 늘 빠르다.
- * - four-splits: 1,560초 ÷ 435초/km = 3.586km. 기록 split은 1km 구간 3개와 마지막 잔여 구간 1개다(FR-006, SplitCalculator.finish).
+ * - four-splits: 1,500초 ÷ 435초/km = 3.448km. 기록 split은 1km 구간 3개와 마지막 잔여 구간 1개다(FR-006, SplitCalculator.finish).
  * - split-cues: 안내는 1km를 채운 구간만 한다. 3km는 21:45에 닿아 목표(25:00) 전이라 3번(목표 뒤에는 split 안내를 하지 않는다).
- * - end-by-user: 26:00 저장된 종료 명령 → FinishReason.USER → trackingEndReason USER.
+ * - end-by-goal: 25:00 목표 달성 → FinishReason.GOAL → trackingEndReason GOAL. 26:00 종료 명령은 오지 않는다.
  * - goal-cue-once: 목표 달성 안내는 한 번.
  * - no-fast-cue·no-first-km-cue: 늘 범위 안이라 빠름이 확정되지 않는다.
  *
@@ -36,7 +38,7 @@ import org.robolectric.annotation.Config
  * - no-first-km-cue: 빠름 확정은 1km(7:15) 뒤라 처음 1km 문구가 아니다.
  * - no-sway-cue: 페이스 방향 전환이 150초 떨어져 있어 60초 창 안에 두 번 바뀌지 않는다.
  *
- * late-fatigue(normal-run에 15:00부터 5분 동안 페이스 7:15→8:20/km, 케이던스 170→155spm 피로 곡선, 30분에 종료)
+ * late-fatigue(normal-run에 15:00부터 5분 동안 페이스 7:15→8:20/km, 케이던스 170→155spm 피로 곡선, 25:00 목표에서 자동 종료)
  * 008 휴대폰 조건(research 6절): 최근 1분 케이던스 ≤ 기준×0.95 그리고 최근 1분 GAP 페이스 ≥ 기준×1.10이 2분 이어지면 FATIGUE. 기준은 3~8분.
  * - no-signal-before-20min: 케이던스 161.5spm 이하는 17:51, 페이스 478.5초/km 이상은 18:20부터라 1분 평균과 2분 지속을 더하면 21:20 전에는 열리지 않는다.
  * - one-signal·signal-kind: 곡선이 끝값을 유지해 신호는 하나 열린 채 이어진다.
@@ -52,8 +54,8 @@ import org.robolectric.annotation.Config
  *
  * watch-reconnect(휴대폰+워치, 10:00부터 60초 워치 연결 끊김. 끊긴 동안 측정은 이어 가고 재연결 때 밀린 값을 보낸다)
  * 006 케이던스·심박 규칙(CadenceTracker): 휴대폰+워치면 출처는 WATCH로 고정하고 휴대폰 걸음은 쓰지 않는다. 기록은 tick마다 새로 받은 워치 값이 있을 때만 남긴다.
- * - live-heart-rate-gap: tick은 0:01~25:59의 1,559번(26:00은 종료 명령이 먼저)이다. 10:00~10:59 60번은 새 값이 없고,
- *   재연결 때 한꺼번에 온 60개 중 가장 최근 값만 엔진에 남아 1,559 − 60 = 1,499개다. 밀린 값은 013 종료 뒤 보충(WATCH_RETRY)이 채우는데 harness는 돌리지 않는다.
+ * - live-heart-rate-gap: tick은 0:01~25:00의 1,500번(25:00 목표에서 자동 종료)이다. 10:00~10:59 60번은 새 값이 없고,
+ *   재연결 때 한꺼번에 온 60개 중 가장 최근 값만 엔진에 남아 1,500 − 60 = 1,440개다. 밀린 값은 013 종료 뒤 보충(WATCH_RETRY)이 채우는데 harness는 돌리지 않는다.
  * - heart-rate-value·heart-rate-source: 기본 심박 150bpm을 워치 실시간 값으로 받는다.
  * 013 수신·중복 제거·보충 경계는 harness가 거치지 않아 watch 기능은 SAMPLE이다.
  *
@@ -63,16 +65,18 @@ import org.robolectric.annotation.Config
  * - start-cue-once: assessment.start 한 번. no-goal-reached·no-stopped-cue·no-split-cue: 15분 < 30분, 멈춤 없음, SPLIT_KM 꺼짐.
  * - 유효 측정: MeasurementCalculator로 이동 15분 ≥ 10분, 거리 약 2.07km ≥ 300m라 valid, 종료 이유 USER.
  *
- * 결과별 시나리오 10종(T128, FR-039. 목표 10분 버티기, 범위 7:00~7:30/km, 400m 트랙을 달릴 거리 + 10%만큼 돈다, 기본 6종 집계 밖). 009 판정·고칠 점·추천은 ResultOutcomeScenarioTest가 본다.
- * - 공통: 종료 명령(USER)으로 끝나고 늘 달리는 페이스라 멈춤이 없다. goal-achieved는 이동 시간 ≥ 10분인지다(실패 8분·짧은 기록 2:30은 false, 목표 안내도 없다).
- * - result-pass·result-challenge-pass: 7:15/km로 12분, 1km(7:15)만 목표(10:00) 전에 닿아 km 안내 1번.
- * - result-pass-swing: 1km마다 7:15 → 5:36 → 7:15/km로 15분, 2.38km라 split은 1km 2개와 잔여 1개. 5:36/km 구간(7:15~12:51)의 빠름 확정과
- *   60초마다 다시 하는 안내 중 목표(10:00) 전인 7:2x·8:2x·9:2x 3번만 한다.
- * - result-overpace: 6:18/km로 12분. 처음 1km 안의 첫 빠름 확정은 처음 1km 문구 1번, 이어 60초마다 1:1x~9:1x 9번 "속도를 조금 줄이세요"다.
- * - result-too-slow: 8:15/km로 12분. 이동 시간은 채워 goal-achieved이고 빠름 안내는 없다.
- * - result-late-fatigue: 6:30.6/km·170spm으로 달리다 8:00부터 30초 동안 7:30/km·155spm으로 떨어진다. 기준(3~8분) 대비 케이던스 ≤ 95%와
- *   페이스 ≥ 110%가 1분 평균으로 8:4x에 넘고 2분 이어져 10:30에 FATIGUE 하나가 열린다. 목표(10:00) 전에는 신호가 없다.
- * - result-level-up: 6:26.4/km(빠른 쪽 경계 × 0.92)로 15분, 2.33km라 split 3개.
+ * 결과별 시나리오 10종(T128, FR-039. 목표 10분 버티기(후반 피로만 11분), 범위 7:00~7:30/km, 400m 트랙을 달릴 거리 + 10%만큼 돈다, 기본 6종 집계 밖).
+ * 009 판정·고칠 점·추천은 ResultOutcomeScenarioTest가 본다.
+ * - 공통: 늘 달리는 페이스라 멈춤이 없다. 목표를 채우는 시나리오는 목표 시각에 GOAL로 자동 종료하고(end-by-goal), 실패 8분·짧은 기록 2:30은
+ *   종료 명령(USER)으로 끝난다. goal-achieved는 이동 시간이 목표를 채웠는지다(실패·짧은 기록은 false, 목표 안내도 없다).
+ * - result-pass·result-challenge-pass: 7:15/km로 10분에 자동 종료, 1km(7:15)만 목표 전에 닿아 km 안내 1번.
+ * - result-pass-swing: 1km마다 4:54 → 3:51 → 4:54/km로 바꿔 10분에 2km를 넘는다. split은 1km 2개와 잔여 1개라 변동계수를 낸다.
+ *   처음 1km 안의 첫 빠름 확정은 처음 1km 문구 1번, 이어 60초마다 9번 "속도를 조금 줄이세요"다.
+ * - result-overpace: 6:18/km로 10분. 처음 1km 안의 첫 빠름 확정은 처음 1km 문구 1번, 이어 60초마다 1:1x~9:1x 9번 "속도를 조금 줄이세요"다.
+ * - result-too-slow: 8:15/km로 10분. 이동 시간은 채워 goal-achieved이고 빠름 안내는 없다.
+ * - result-late-fatigue: 11분 목표. 6:30.6/km·170spm으로 달리다 8:00부터 30초 동안 7:30/km·155spm으로 떨어진다. 기준(3~8분) 대비 케이던스 ≤ 95%와
+ *   페이스 ≥ 110%가 1분 평균으로 8:4x에 넘고 2분 이어져 10:30에 FATIGUE 하나가 열린 뒤 11:00에 자동 종료한다. 10:00 전에는 신호가 없다.
+ * - result-level-up: 6:26.4/km(빠른 쪽 경계 × 0.92)로 10분, 1.55km라 split 2개.
  * - result-short: 7:15/km로 2:30, 0.34km라 잔여 split 1개뿐이고 km 안내가 없다.
  */
 @RunWith(RobolectricTestRunner::class)

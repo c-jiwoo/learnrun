@@ -2,7 +2,7 @@
   "schemaVersion": "1.0.0",
   "scenarioId": "pace-excursion",
   "revision": 1,
-  "name": "빠름 확정과 범위 복귀 코칭 26분",
+  "name": "빠름 확정과 범위 복귀 코칭 25분",
   "seed": "1",
   "generatorVersion": "simulator-1",
   "baseline": {
@@ -326,7 +326,7 @@
     "recordIdentity": "logical-mapping"
   },
   "expected": {
-    "inputDigest": "11fe61525a7189aa6ef8efaa550f21856be8a484d76fc89961e8a9c3f3dea73d",
+    "inputDigest": "d2a79849407c195862433a3e19d177b06b014903bb3541f599d0d213a41f260a",
     "assertions": [
       {
         "id": "no-fast-before-excursion",
@@ -389,13 +389,13 @@
         "operator": "absent"
       },
       {
-        "id": "end-by-user",
+        "id": "end-by-goal",
         "feature": "tracking",
         "atMs": 1560000,
         "target": "record",
         "path": "/trackingEndReason",
         "operator": "equals",
-        "value": "USER"
+        "value": "GOAL"
       }
     ]
   }

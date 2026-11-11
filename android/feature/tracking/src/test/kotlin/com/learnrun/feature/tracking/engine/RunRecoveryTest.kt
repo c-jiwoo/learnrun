@@ -10,6 +10,7 @@ import com.learnrun.core.domain.port.StartRequest
 import com.learnrun.core.domain.tracking.FinishReason
 import com.learnrun.core.domain.tracking.RunPolicy
 import com.learnrun.core.domain.tracking.RunPolicyKey
+import com.learnrun.core.domain.tracking.RunSessionState
 import com.learnrun.core.domain.tracking.StageRunPolicy
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.fixtures.fake.FakePermissionStateProvider
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -41,6 +43,8 @@ class RunRecoveryTest {
     private class Crashed(
         val request: StartRequest,
         assessmentPolicy: RunPolicy = RecordingPolicy(),
+        // 달리는 동안 쓸 스테이지 정책. 복구(RunRecovery)는 늘 실제 [StageRunPolicy]를 쓴다.
+        private val stagePolicy: RunPolicy = StageRunPolicy,
     ) {
         val clock = ReplayClock()
         val runs = InMemoryRunRepository(Id(UUID.fromString("11111111-1111-4111-8111-000000000006")), clock, SeededIdGenerator(6))
@@ -64,11 +68,11 @@ class RunRecoveryTest {
                     request,
                     scope,
                     policy =
-                        policies.getValue(
-                            com.learnrun.core.domain.tracking.RunPolicyKey
-                                .of(request.kind)
-                                .name,
-                        ),
+                        if (RunPolicyKey.of(request.kind) == RunPolicyKey.STAGE) {
+                            stagePolicy
+                        } else {
+                            policies.getValue(RunPolicyKey.of(request.kind).name)
+                        },
                     clock = clock,
                     store = store,
                 )
@@ -83,7 +87,8 @@ class RunRecoveryTest {
         request: StartRequest,
         scope: CoroutineScope,
         seconds: Long = 25,
-    ): Crashed = Crashed(request).also { it.crash(scope, seconds, track) }
+        stagePolicy: RunPolicy = StageRunPolicy,
+    ): Crashed = Crashed(request, stagePolicy = stagePolicy).also { it.crash(scope, seconds, track) }
 
     @Test fun `실제 측정 정책도 20초 초과 공백을 마지막 저장 지점에서 닫는다`() =
         runTest(UnconfinedTestDispatcher()) {
@@ -122,32 +127,72 @@ class RunRecoveryTest {
             assertEquals(plan.session.movingMs, record.tracking.movingMs)
         }
 
+    private fun holdDistance80(): StartRequest {
+        val base = TrackingStarts.distance5Km()
+        return base.copy(
+            goalSnapshot =
+                base.goalSnapshot!!.copy(
+                    goal =
+                        com.learnrun.core.domain.model.Goal(
+                            com.learnrun.core.domain.model.Axis.DISTANCE,
+                            distanceMeters = 80.0,
+                        ),
+                ),
+            startSnapshot =
+                base.startSnapshot!!.copy(
+                    journeyId = TrackingStarts.LADDER_ID,
+                    journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.HOLD,
+                    stageRuleVersion = "stage-2.0.0",
+                    targetDistanceMeters = 80.0,
+                ),
+        )
+    }
+
     @Test
-    fun `거리 버티기는 강제 종료 후에도 저장된 최장 거리로 완료를 확정한다`() =
+    fun `목표를 채운 뒤 위치 권한이 회수돼도 복구는 목표 달성 시점의 GOAL로 닫는다`() =
         runTest(UnconfinedTestDispatcher()) {
-            val base = TrackingStarts.distance5Km()
-            val request =
-                base.copy(
-                    goalSnapshot =
-                        base.goalSnapshot!!.copy(
-                            goal =
-                                com.learnrun.core.domain.model.Goal(
-                                    com.learnrun.core.domain.model.Axis.DISTANCE,
-                                    distanceMeters = 80.0,
-                                ),
-                        ),
-                    startSnapshot =
-                        base.startSnapshot!!.copy(
-                            journeyId = TrackingStarts.LADDER_ID,
-                            journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.HOLD,
-                            stageRuleVersion = "stage-2.0.0",
-                            targetDistanceMeters = 80.0,
-                        ),
-                )
-            val c = crashed(request, backgroundScope, seconds = 40)
+            // 기록의 실제 끝은 목표를 채운 때다. 권한 회수 검사보다 GOAL 분기가 먼저다(FR-025).
+            val c = crashed(holdDistance80(), backgroundScope, seconds = 40, stagePolicy = KeepRecordingStagePolicy)
+            c.permissions.updateOs { it.copy(location = LocationPermission.NONE) }
+
+            val plan = c.recovery().assess() as RunRecovery.Plan.Close
+
+            assertEquals(FinishReason.GOAL, plan.reason)
+        }
+
+    @Test
+    fun `목표를 채운 뒤 일시정지 상태로 저장된 세션도 이어 달리기를 묻지 않고 GOAL로 닫는다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val c = crashed(holdDistance80(), backgroundScope, seconds = 40, stagePolicy = KeepRecordingStagePolicy)
+            c.harness.engine.pause()
+            assertEquals(RunSessionState.PAUSED, c.store.active()!!.state)
+
+            val plan = c.recovery().assess() as RunRecovery.Plan.Close
+
+            assertEquals(FinishReason.GOAL, plan.reason)
+            assertEquals(DomainResult.Success(Unit), c.recovery().close(plan.session, plan.reason))
+            assertEquals(
+                TrackingEndReason.GOAL,
+                c.runs
+                    .observe(TrackingStarts.RUN_ID)
+                    .first()!!
+                    .tracking.trackingEndReason,
+            )
+        }
+
+    @Test
+    fun `목표를 채운 직후 강제 종료되면 이어 달리기를 묻지 않고 저장된 최장 거리로 GOAL 종료한다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val request = holdDistance80()
+            // 자동 종료(FR-025)가 저장되기 전에 프로세스가 죽은 상황이다. 달리는 동안은 자동 종료를 끈 정책으로 목표 뒤까지 중간 저장한다.
+            val c = crashed(request, backgroundScope, seconds = 40, stagePolicy = KeepRecordingStagePolicy)
             val session = c.store.active()!!
             assertTrue(session.maxContinuousDistanceMeters!! >= 80.0)
-            assertEquals(DomainResult.Success(Unit), c.recovery().close(session, FinishReason.APP_EXIT))
+            assertNotNull(session.goalCompletedAt)
+
+            val plan = c.recovery().assess() as RunRecovery.Plan.Close
+            assertEquals(FinishReason.GOAL, plan.reason)
+            assertEquals(DomainResult.Success(Unit), c.recovery().close(plan.session, plan.reason))
             val tracking =
                 c.runs
                     .observe(TrackingStarts.RUN_ID)
@@ -155,6 +200,8 @@ class RunRecoveryTest {
                     .tracking
             assertEquals(session.maxContinuousDistanceMeters, tracking.maxContinuousDistanceMeters)
             assertEquals(true, tracking.completed)
+            assertEquals(TrackingEndReason.GOAL, tracking.trackingEndReason)
+            assertEquals(session.goalCompletedAt, tracking.goalCompletedAt)
         }
 
     @Test

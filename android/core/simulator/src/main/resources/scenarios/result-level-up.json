@@ -2,7 +2,7 @@
   "schemaVersion": "1.0.0",
   "scenarioId": "result-level-up",
   "revision": 1,
-  "name": "결과 · 더 높은 단계 안내 (목표 1.5배)",
+  "name": "결과 · 더 높은 단계 안내 (빠른 페이스)",
   "seed": "1",
   "generatorVersion": "simulator-1",
   "baseline": {
@@ -518,16 +518,16 @@
     "recordIdentity": "logical-mapping"
   },
   "expected": {
-    "inputDigest": "d3da212a58d3d0a974c1764f71f15ef77e2823423e4e6e629914f0887f21a809",
+    "inputDigest": "1f61da412514c1e99aa5b788b8835706e15c191a4947ada78a085cb86339ab5a",
     "assertions": [
       {
-        "id": "end-by-user",
+        "id": "end-by-goal",
         "feature": "tracking",
         "atMs": 900000,
         "target": "record",
         "path": "/trackingEndReason",
         "operator": "equals",
-        "value": "USER"
+        "value": "GOAL"
       },
       {
         "id": "no-pause",
@@ -553,7 +553,7 @@
         "target": "record",
         "path": "/splits",
         "operator": "count",
-        "value": 3
+        "value": 2
       }
     ]
   },

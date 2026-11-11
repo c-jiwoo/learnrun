@@ -170,6 +170,22 @@ class RecordingPolicy(
     ) = PolicyResult(tracking.copy(completed = null))
 }
 
+/**
+ * 목표를 채워도 자동 종료(006 FR-025)하지 않는 스테이지 정책. 목표를 채운 뒤의 완료·연속 계산이나 긴 기록만 보는 테스트가 쓴다.
+ * 자동 종료는 [StageRunPolicy]를 그대로 쓰는 테스트에서 따로 검증한다.
+ */
+object KeepRecordingStagePolicy : RunPolicy by StageRunPolicy {
+    override fun onTick(
+        state: PolicyState,
+        tick: EngineTick,
+    ): PolicyDecision = StageRunPolicy.onTick(state, tick).copy(finish = null)
+
+    override fun onEvent(
+        state: PolicyState,
+        event: RunEvent,
+    ): PolicyDecision = StageRunPolicy.onEvent(state, event).copy(finish = null)
+}
+
 /** 시작 요청 하나로 엔진을 만들고 재생 스트림을 1초씩 넣는다. */
 class EngineHarness(
     request: StartRequest,

@@ -45,7 +45,7 @@ object TrackingPhrases : PhraseSource {
             SLOW_EXIT to "속도를 조금만 올리세요",
             BACK_IN_RANGE to "좋아요, 다시 알맞은 속도로 돌아왔어요",
             SPLIT_KM to "{km}킬로 달렸어요, {pace}앞으로 {remaining} 남았어요",
-            GOAL_COMPLETED to "오늘 목표를 달성했어요",
+            GOAL_COMPLETED to "목표를 달성해서 러닝을 마칠게요",
             GOAL_HALF to "절반을 달렸어요, 앞으로 {remaining} 남았어요",
             CADENCE_UNAVAILABLE to "이번에는 케이던스를 기록할 수 없어요",
             HEADWIND to "지금은 맞바람이 불어요",
