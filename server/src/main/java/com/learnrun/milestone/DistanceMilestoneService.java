@@ -44,7 +44,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class DistanceMilestoneService {
   private static final String SCOPE = "distance-milestones:sync";
   // 앱 거리 이정표 카탈로그와 같은 버전·대상이다.
-  // 예전 버전·대상으로 새로 만드는 CREATE는 거절하고, 이미 저장된 행은 조회·축하 표시에 그대로 쓴다.
+  // 업데이트 전에 쌓인 outbox도 생성 당시 카탈로그로 검증한다.
   private static final String VERSION = "2026-11-11";
   private static final Map<String, Double> TARGETS =
       Map.ofEntries(
@@ -66,6 +66,19 @@ public class DistanceMilestoneService {
           Map.entry("GEO_SATELLITE", 35786000.0),
           Map.entry("EARTH_LAP", 40075000.0),
           Map.entry("MOON", 384400000.0));
+
+  private static final Map<String, Double> LEGACY_TARGETS =
+      Map.of(
+          "EIFFEL_TOWER", 330.0,
+          "LOTTE_WORLD_TOWER", 560.0,
+          "HALLASAN", 1950.0,
+          "EVEREST", 8850.0,
+          "HALF_MARATHON", 21100.0,
+          "FULL_MARATHON", 42195.0,
+          "SEOUL_DULLE_GIL", 157000.0,
+          "SEOUL_DAEJEON", 140000.0,
+          "SEOUL_BUSAN", 400000.0,
+          "HAN_RIVER", 494000.0);
 
   private final JdbcTemplate jdbc;
   private final MutationLedger ledger;
@@ -146,9 +159,12 @@ public class DistanceMilestoneService {
     Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
     if (m.action() == Action.CREATE) {
       Create c = m.create();
-      Double target = TARGETS.get(c.targetKey());
-      if (!VERSION.equals(c.catalogVersion())
-          || target == null
+      Map<String, Double> catalog =
+          VERSION.equals(c.catalogVersion())
+              ? TARGETS
+              : "draft-2026-10-19".equals(c.catalogVersion()) ? LEGACY_TARGETS : Map.of();
+      Double target = catalog.get(c.targetKey());
+      if (target == null
           || !Double.isFinite(c.cumulativeBeforeMeters())
           || !Double.isFinite(c.cumulativeAfterMeters())
           || c.cumulativeBeforeMeters() < 0

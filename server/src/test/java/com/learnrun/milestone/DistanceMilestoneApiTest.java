@@ -295,20 +295,30 @@ class DistanceMilestoneApiTest extends PostgresIntegrationTest {
   }
 
   @Test
-  void API_MILESTONE_CATALOG_oldVersionAndOldTargetAreRejected() throws Exception {
+  void API_MILESTONE_CATALOG_pendingLegacyCreatesAreAcceptedOnlyWithLegacyVersion()
+      throws Exception {
     TestAccount account = createAccount();
     UUID run = insertRun(account.userId());
     ObjectNode oldVersion = create(run, "EIFFEL_TOWER", 0, 500);
     oldVersion.withObject("/create").put("catalogVersion", "draft-2026-10-19");
-    assertEquals("INVALID_MILESTONE", errorCode(sync(account, oldVersion)));
+    assertEquals(
+        "APPLIED", sync(account, oldVersion).path("results").get(0).path("status").asText());
     for (String removed : List.of("HAN_RIVER", "FULL_MARATHON", "LOTTE_WORLD_TOWER")) {
       ObjectNode oldTarget = create(run, removed, 0, 600000);
       JsonNode result = sync(account, oldTarget).path("results").get(0);
       assertEquals("REJECTED", result.path("status").asText());
       assertEquals("INVALID_MILESTONE", result.path("error").path("error").path("code").asText());
     }
-    assertEquals(0, page(account, "").path("items").size());
-    assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM distance_milestones", Integer.class));
+    ObjectNode pending = create(run, "FULL_MARATHON", 40000, 43000);
+    pending.withObject("/create").put("catalogVersion", "draft-2026-10-19");
+    assertEquals("APPLIED", sync(account, pending).path("results").get(0).path("status").asText());
+    ObjectNode invalid = create(run, "FULL_MARATHON", 0, 42000);
+    invalid.withObject("/create").put("catalogVersion", "draft-2026-10-19");
+    assertEquals("INVALID_MILESTONE", errorCode(sync(account, invalid)));
+    ObjectNode mixed = create(run, "MARIANA_TRENCH", 0, 12000);
+    mixed.withObject("/create").put("catalogVersion", "draft-2026-10-19");
+    assertEquals("INVALID_MILESTONE", errorCode(sync(account, mixed)));
+    assertEquals(2, page(account, "").path("items").size());
   }
 
   @Test
