@@ -29,7 +29,8 @@
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:screenOrientation="portrait">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -59,7 +60,8 @@
         <!-- Android 13 이하: Health Connect 앱이 이 action으로 연다. -->
         <activity
             android:name=".health.HealthPermissionRationaleActivity"
-            android:exported="true">
+            android:exported="true"
+            android:screenOrientation="portrait">
             <intent-filter>
                 <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
                 <!-- Health Connect는 화면을 찾아 직접 지정해 열지만, 암시적 startActivity로도 열리게 둔다. -->
