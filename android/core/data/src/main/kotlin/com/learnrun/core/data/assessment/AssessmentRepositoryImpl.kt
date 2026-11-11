@@ -33,14 +33,20 @@ import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.MeasurementResult
 import com.learnrun.core.domain.model.stage.MeasurementType
+import com.learnrun.core.domain.onboarding.GoalInput
+import com.learnrun.core.domain.onboarding.GoalProfileMapper
+import com.learnrun.core.domain.port.Patch
+import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.core.domain.stage.DefaultReassessmentLevelRule
 import com.learnrun.core.domain.stage.JourneyGoalUnreachableException
+import com.learnrun.core.domain.stage.JourneyPreview
 import com.learnrun.core.domain.stage.JourneyRules
 import com.learnrun.core.domain.stage.JourneyValidationException
 import com.learnrun.core.domain.stage.NextJourneyRule
@@ -65,6 +71,8 @@ import kotlinx.coroutines.flow.mapLatest
  *   그 전에 추천 기록이 지금 적용 중인 축·고정값·목표 기록과 맞는지 다시 보고, 다르면 오래된 제안으로 거절한다.
  * - 재측정은 004 [levelRule]로 지금 여정 수준을 받는다. 1단계 이상이면 측정 결과만 남기고, 1단계보다 낮으면 새 여정 제안을 같이 남긴다.
  *   "새 여정 시작"은 004 [reassessmentJourneys]가 APPLIED·지금 여정 종료·새 여정·StageState를 한 트랜잭션에서 만든다.
+ * - 늘리기·줄이기 여정을 시작하면 확정한 여정 목표를 [profiles]로 프로필 최종 목표에 같이 저장한다(목표 하나로 합치기, 002 FR-029, 003 FR-024).
+ *   여정 생성과 같은 Room 트랜잭션이라 한쪽이 실패하면 둘 다 되돌린다. 버티기 중간 목표는 프로필에 쓰지 않는다.
  */
 class AssessmentRepositoryImpl(
     private val databases: UserDatabaseProvider,
@@ -77,6 +85,8 @@ class AssessmentRepositoryImpl(
     private val nextJourneyRule: NextJourneyRule = NextJourneyRule(),
     // 측정 결과를 저장한 트랜잭션 안에서 012 XP·연속 기록이 이어서 쓴다(012 T021). 판정 확정 때는 측정 결과가 아직 없어 여기서 불러야 한다.
     private val finalizedHooks: Set<RunFinalizedHook> = emptySet(),
+    // 늘리기·줄이기 여정 목표를 프로필 최종 목표로 저장할 때 쓴다(002 FR-029). 빠지면 목표 하나로 합치기가 조용히 꺼지므로 필수다.
+    private val profiles: ProfileRepository,
 ) : AssessmentRepository {
     // 결과 없는 종료 측정 run을 찾을 때 볼 최근 측정 run 수.
     private val pendingScanLimit = 20
@@ -267,14 +277,16 @@ class AssessmentRepositoryImpl(
                                 DomainResult.Failure(DomainError.Conflict(ASSESSMENT_PROPOSAL_STALE))
                             }
 
-                            // 중간 목표는 이 여정의 후보에서만 고른다. 후보가 없는 여정에는 넘기지 않는다(FR-024).
-                            journeyGoal != null && journeyGoal !in current.intermediateOptions -> {
+                            // 여정 목표는 후보나 직접 입력 범위 안의 값만 받는다. 범위 검사는 004 selectJourneyGoal이 한다(FR-024).
+                            journeyGoal != null && !accepts(reservation, journeyGoal) -> {
                                 validationFailure(ValidationCodes.NOT_ALLOWED, "journeyGoal")
                             }
 
-                            // 목표 재검사와 첫 여정 생성을 같은 Room 트랜잭션에 묶는다.
+                            // 목표 재검사, 첫 여정 생성, 프로필 최종 목표 저장을 같은 Room 트랜잭션에 묶는다.
                             else -> {
-                                startAsRecorded(reservation, journeyGoal)
+                                startAsRecorded(reservation, journeyGoal).flatMap {
+                                    saveJourneyGoalAsProfileGoal(db, userId, reservation.toPreview(journeyRules), journeyGoal)
+                                }
                             }
                         }
                     }
@@ -486,8 +498,13 @@ class AssessmentRepositoryImpl(
     ): ReassessmentOutcome? = (judgeReassessment(db, userId, measurement) as? Judged.Outcome)?.value
 
     /** 재측정 제안을 "시작"할 때 쓸 값. 첫 측정 제안이거나 찾지 못하면 null이라 첫 측정 경로가 처리한다. */
+    private fun accepts(
+        reservation: LadderReservation,
+        journeyGoal: Goal,
+    ): Boolean = reservation.toPreview(journeyRules)?.let { journeyRules.acceptsJourneyGoal(it, journeyGoal) } == true
+
     private class ReassessmentStart(
-        val intermediateOptions: List<Goal>,
+        val preview: JourneyPreview?,
     )
 
     private suspend fun reassessmentStart(
@@ -507,7 +524,7 @@ class AssessmentRepositoryImpl(
                 .getMeasurement(reservation.measurementId.toString())
                 ?.toDomain()
                 ?.takeIf { it.type == MeasurementType.REASSESSMENT } ?: return null
-        return ReassessmentStart(intermediateOptions = reservation.toRecommendation(journeyRules)?.intermediateOptions.orEmpty())
+        return ReassessmentStart(preview = reservation.toPreview(journeyRules))
     }
 
     // 004가 수준을 다시 판단해 여전히 1단계보다 낮고 보여 준 제안과 같을 때만 새 여정을 만든다. 아니면 004 Validation을 그대로 돌려준다.
@@ -517,13 +534,61 @@ class AssessmentRepositoryImpl(
         start: ReassessmentStart,
     ): DomainResult<Unit> {
         val journeys = reassessmentJourneys ?: return DomainResult.Failure(DomainError.Unavailable())
-        // 중간 목표는 이 여정의 후보에서만 고른다(FR-024).
+        // 여정 목표는 후보나 직접 입력 범위 안의 값만 받는다. 범위 검사는 004 selectJourneyGoal이 한다(FR-024).
         if (journeyGoal != null &&
-            journeyGoal !in start.intermediateOptions
+            start.preview?.let { journeyRules.acceptsJourneyGoal(it, journeyGoal) } != true
         ) {
             return validationFailure(ValidationCodes.NOT_ALLOWED, "journeyGoal")
         }
-        return journeys.acceptReassessmentJourney(reservationId, journeyGoal).map { }
+        // 새 여정 생성과 프로필 최종 목표 저장을 한 트랜잭션에 묶는다. 004 저장소도 같은 계정 DB 트랜잭션에 들어온다.
+        return databases.write { db, userId ->
+            db.transact {
+                journeys.acceptReassessmentJourney(reservationId, journeyGoal).flatMap {
+                    saveJourneyGoalAsProfileGoal(db, userId, start.preview, journeyGoal)
+                }
+            }
+        }
+    }
+
+    /**
+     * 늘리기·줄이기 여정의 확정 목표를 프로필 최종 목표로 저장한다(목표 하나로 합치기, 002 FR-029, 003 FR-024).
+     * 시간 고정은 `goal.distanceMeters`, 거리 고정은 `goal.targetTimeMs`를 바꾸고 고정값은 그대로 둔다. 예전 기록 줄이기(RECORD)
+     * 프로필은 거리 고정으로 저장한다(002 FR-005). 버티기나 여정을 다시 풀 수 없는 예전 제안, 이미 같은 값이면 쓰지 않는다.
+     * 프로필 저장은 002 [ProfileRepository.patch]라 PATCH outbox로 서버에 보낸다. 바깥 트랜잭션 안에서 부른다.
+     */
+    private suspend fun saveJourneyGoalAsProfileGoal(
+        db: LearnRunDatabase,
+        userId: Id,
+        preview: JourneyPreview?,
+        journeyGoal: Goal?,
+    ): DomainResult<Unit> {
+        if (preview == null || preview.kind == JourneyKind.HOLD) return DomainResult.Success(Unit)
+        val confirmed =
+            try {
+                journeyRules.selectJourneyGoal(preview, journeyGoal).journeyGoal
+            } catch (_: JourneyValidationException) {
+                return validationFailure(ValidationCodes.NOT_ALLOWED, "journeyGoal")
+            } catch (_: JourneyGoalUnreachableException) {
+                return validationFailure(ValidationCodes.NOT_ALLOWED, "journeyGoal")
+            }
+        val patch =
+            if (preview.axis == Axis.DURATION) {
+                val fixed = preview.fixedDurationMs ?: return DomainResult.Success(Unit)
+                GoalProfileMapper.toPatch(Axis.DURATION, GoalInput(durationMs = fixed, distanceMeters = confirmed.distanceMeters))
+            } else {
+                val fixed = preview.targetDistanceMeters ?: return DomainResult.Success(Unit)
+                GoalProfileMapper.toPatch(Axis.DISTANCE, GoalInput(distanceMeters = fixed, targetTimeMs = confirmed.targetTimeMs))
+            }
+        val current = db.userProfileDao().get(userId.toString())?.toDomain()
+        val newGoal = (patch.goal as? Patch.Set)?.value
+        if (current != null &&
+            current.axis == (patch.axis as? Patch.Set)?.value &&
+            current.goal == newGoal &&
+            current.targetDistanceMeters == null
+        ) {
+            return DomainResult.Success(Unit)
+        }
+        return profiles.patch(patch).map { }
     }
 
     private suspend fun startAsRecorded(

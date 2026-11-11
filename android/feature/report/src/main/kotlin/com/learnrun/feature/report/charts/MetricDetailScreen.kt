@@ -238,7 +238,7 @@ private fun metricChart(
     val stableSource = remember(series, data.bands, data.timeAxis) { series?.let { data.roundedSeries(it) } }
     val stableRange =
         remember(metric, stableSource, focusedRange) {
-            focusedRange ?: stableSource?.display?.map { it.value }?.let(metric::autoAxisRange)
+            (focusedRange ?: stableSource?.display?.map { it.value }?.let(metric::autoAxisRange))?.let(metric::roundedAxisRange)
         }
     return remember(series, rounded, data.timeAxis, interruptions, title, format, stableRange) {
         SyncedMetricChart(

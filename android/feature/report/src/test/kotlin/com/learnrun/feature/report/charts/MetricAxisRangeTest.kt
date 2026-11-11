@@ -39,4 +39,27 @@ class MetricAxisRangeTest {
         assertNull(Metric.PACE.autoAxisRange(emptyList()))
         assertNull(Metric.PACE.autoAxisRange(listOf(Double.NaN)))
     }
+
+    @Test
+    fun `페이스 축은 위 가운데 아래 눈금이 30초 단위에 떨어진다`() {
+        // 5'54"~8'18" → 5'30"~8'30", 가운데 7'00"
+        assertEquals(ChartRange(330.0, 510.0), Metric.PACE.roundedAxisRange(ChartRange(354.0, 498.0)))
+        // 폭이 단위의 홀수 배면 아래쪽을 한 칸 더 넓힌다: 6'00"~7'30" → 6'00"~8'00"
+        assertEquals(ChartRange(360.0, 480.0), Metric.GAP.roundedAxisRange(ChartRange(365.0, 445.0)))
+        // 최소 폭 30초 축도 60초 폭으로 맞춰 가운데가 단위에 떨어진다.
+        assertEquals(ChartRange(420.0, 480.0), Metric.PACE.roundedAxisRange(ChartRange(443.4, 473.4)))
+    }
+
+    @Test
+    fun `페이스 축 폭이 3분을 넘으면 1분 단위로 맞춘다`() {
+        // 5'10"~9'50" → 5'00"~11'00" (5칸이라 한 칸 더해 6칸, 가운데 8'00")
+        assertEquals(ChartRange(300.0, 660.0), Metric.PACE.roundedAxisRange(ChartRange(310.0, 590.0)))
+    }
+
+    @Test
+    fun `페이스 외 지표 축은 바꾸지 않는다`() {
+        val range = ChartRange(163.0, 177.0)
+        assertEquals(range, Metric.CADENCE.roundedAxisRange(range))
+        assertEquals(range, Metric.HEART_RATE.roundedAxisRange(range))
+    }
 }

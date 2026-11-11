@@ -1281,6 +1281,7 @@ fun LearnRunNavHost(
                                 onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
                                 section =
                                     if (item == SettingsItem.GOAL) GoalSettingsSection.GOAL else GoalSettingsSection.WEEKLY_FREQUENCY,
+                                onJourneyReplaced = { navController.goStageHome() },
                             )
                         }
 

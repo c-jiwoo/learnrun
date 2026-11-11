@@ -40,6 +40,7 @@ object LadderRecommender {
             pace = preview.firstPaceRange,
             intermediateOptions = preview.intermediateOptions,
             defaultIntermediate = preview.defaultIntermediate,
+            goalInputRange = preview.goalInputRange,
         )
 
     // 늘리기·줄이기: "4km를 26분에 달렸으니 10km 75분 59초부터 시작해요"

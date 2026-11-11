@@ -7560,16 +7560,30 @@
           "startVdot": 22.94568481743328,
           "firstGap": 0.5922969958888142,
           "intermediateGoal": false,
-          "reachableGoal": null,
-          "intermediateOptions": [],
-          "defaultIntermediate": null,
+          "reachableGoal": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 6200.0
+          },
+          "intermediateOptions": [
+            {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 5000.0
+            }
+          ],
+          "defaultIntermediate": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 5000.0
+          },
           "recommendedFinalTarget": null
         }
       }
     },
     {
       "id": "journey-rule-first-extend-no-final-target",
-      "description": "최종 목표가 비면 첫 칸 1.0점으로 30단계를 만들고 VDOT 예상 거리 4.41km를 추천 최종 목표로 준다.",
+      "description": "최종 목표가 비면 첫 칸 1.0으로 30단계를 쌓은 6.26km를 0.1km 내림한 6.2km 하나를 후보·기본 여정 목표로 두고(2026-11-09), VDOT 예상 거리 4.41km를 추천 최종 목표로 준다.",
       "fr": [
         "FR-008",
         "FR-035"
@@ -7609,15 +7623,29 @@
           "journeyGoal": {
             "axis": "DURATION",
             "durationMs": 1800000,
-            "distanceMeters": 6260.0
+            "distanceMeters": 6200.0
           },
           "maxStageNumber": 30,
           "startVdot": 22.94568481743328,
-          "firstGap": 1.0,
+          "firstGap": 0.9694233991394208,
           "intermediateGoal": false,
-          "reachableGoal": null,
-          "intermediateOptions": [],
-          "defaultIntermediate": null,
+          "reachableGoal": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 6200.0
+          },
+          "intermediateOptions": [
+            {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 6200.0
+            }
+          ],
+          "defaultIntermediate": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 6200.0
+          },
           "recommendedFinalTarget": {
             "axis": "DURATION",
             "durationMs": 1800000,
@@ -7668,15 +7696,29 @@
           "journeyGoal": {
             "axis": "DISTANCE",
             "distanceMeters": 10000.0,
-            "targetTimeMs": 2865000
+            "targetTimeMs": 2880000
           },
           "maxStageNumber": 30,
           "startVdot": 24.30510656087542,
-          "firstGap": 1.0,
+          "firstGap": 0.9851202517567779,
           "intermediateGoal": false,
-          "reachableGoal": null,
-          "intermediateOptions": [],
-          "defaultIntermediate": null,
+          "reachableGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 10000.0,
+            "targetTimeMs": 2880000
+          },
+          "intermediateOptions": [
+            {
+              "axis": "DISTANCE",
+              "distanceMeters": 10000.0,
+              "targetTimeMs": 2880000
+            }
+          ],
+          "defaultIntermediate": {
+            "axis": "DISTANCE",
+            "distanceMeters": 10000.0,
+            "targetTimeMs": 2880000
+          },
           "recommendedFinalTarget": {
             "axis": "DISTANCE",
             "distanceMeters": 10000.0,
@@ -7807,7 +7849,7 @@
     },
     {
       "id": "journey-rule-first-extend-unreachable-intermediate",
-      "description": "3km/20분 측정, 30분 고정, 최종 9km. 30단계로 6.26km까지만 닿아 닿을 수 있는 최대값과 한두 칸 작은 값(6.18·6.22·6.26km)을 후보로 준다.",
+      "description": "3km/20분 측정, 30분 고정, 최종 9km. 30단계로 6.26km까지만 닿아 0.1km 내림한 6.2km 하나를 후보·기본 여정 목표로 둔다(2026-11-09 전에는 6.18·6.22·6.26km 세 후보).",
       "fr": [
         "FR-007",
         "FR-010"
@@ -7848,38 +7890,28 @@
           "journeyGoal": {
             "axis": "DURATION",
             "durationMs": 1800000,
-            "distanceMeters": 6260.0
+            "distanceMeters": 6200.0
           },
           "maxStageNumber": 30,
           "startVdot": 22.94568481743328,
-          "firstGap": 0.9964585032927146,
+          "firstGap": 0.9694233991394208,
           "intermediateGoal": true,
           "reachableGoal": {
             "axis": "DURATION",
             "durationMs": 1800000,
-            "distanceMeters": 6260.0
+            "distanceMeters": 6200.0
           },
           "intermediateOptions": [
             {
               "axis": "DURATION",
               "durationMs": 1800000,
-              "distanceMeters": 6180.0
-            },
-            {
-              "axis": "DURATION",
-              "durationMs": 1800000,
-              "distanceMeters": 6220.0
-            },
-            {
-              "axis": "DURATION",
-              "durationMs": 1800000,
-              "distanceMeters": 6260.0
+              "distanceMeters": 6200.0
             }
           ],
           "defaultIntermediate": {
             "axis": "DURATION",
             "durationMs": 1800000,
-            "distanceMeters": 6260.0
+            "distanceMeters": 6200.0
           },
           "recommendedFinalTarget": null
         }
@@ -7938,9 +7970,23 @@
           "startVdot": 31.444764391955683,
           "firstGap": 0.5696783464835192,
           "intermediateGoal": false,
-          "reachableGoal": null,
-          "intermediateOptions": [],
-          "defaultIntermediate": null,
+          "reachableGoal": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 7300.0
+          },
+          "intermediateOptions": [
+            {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 6000.0
+            }
+          ],
+          "defaultIntermediate": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 6000.0
+          },
           "recommendedFinalTarget": null
         }
       }
@@ -7991,15 +8037,29 @@
           "journeyGoal": {
             "axis": "DISTANCE",
             "distanceMeters": 5000.0,
-            "targetTimeMs": 1210000
+            "targetTimeMs": 1260000
           },
           "maxStageNumber": 30,
           "startVdot": 31.42934376653749,
-          "firstGap": 1.0,
+          "firstGap": 0.8705705964841243,
           "intermediateGoal": false,
-          "reachableGoal": null,
-          "intermediateOptions": [],
-          "defaultIntermediate": null,
+          "reachableGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1260000
+          },
+          "intermediateOptions": [
+            {
+              "axis": "DISTANCE",
+              "distanceMeters": 5000.0,
+              "targetTimeMs": 1260000
+            }
+          ],
+          "defaultIntermediate": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1260000
+          },
           "recommendedFinalTarget": {
             "axis": "DISTANCE",
             "distanceMeters": 5000.0,
@@ -8061,9 +8121,23 @@
           "startVdot": 23.171363974017375,
           "firstGap": 0.575325934664921,
           "intermediateGoal": false,
-          "reachableGoal": null,
-          "intermediateOptions": [],
-          "defaultIntermediate": null,
+          "reachableGoal": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 6200.0
+          },
+          "intermediateOptions": [
+            {
+              "axis": "DURATION",
+              "durationMs": 1800000,
+              "distanceMeters": 5000.0
+            }
+          ],
+          "defaultIntermediate": {
+            "axis": "DURATION",
+            "durationMs": 1800000,
+            "distanceMeters": 5000.0
+          },
           "recommendedFinalTarget": null
         }
       }
@@ -8114,15 +8188,29 @@
           "journeyGoal": {
             "axis": "DISTANCE",
             "distanceMeters": 5000.0,
-            "targetTimeMs": 1414000
+            "targetTimeMs": 1440000
           },
           "maxStageNumber": 30,
           "startVdot": 23.16793796097263,
-          "firstGap": 1.0,
+          "firstGap": 0.9499695410645836,
           "intermediateGoal": false,
-          "reachableGoal": null,
-          "intermediateOptions": [],
-          "defaultIntermediate": null,
+          "reachableGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1440000
+          },
+          "intermediateOptions": [
+            {
+              "axis": "DISTANCE",
+              "distanceMeters": 5000.0,
+              "targetTimeMs": 1440000
+            }
+          ],
+          "defaultIntermediate": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1440000
+          },
           "recommendedFinalTarget": {
             "axis": "DISTANCE",
             "distanceMeters": 5000.0,
@@ -8184,9 +8272,23 @@
           "startVdot": 27.61614213154343,
           "firstGap": 0.47465889867488414,
           "intermediateGoal": false,
-          "reachableGoal": null,
-          "intermediateOptions": [],
-          "defaultIntermediate": null,
+          "reachableGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 10000.0,
+            "targetTimeMs": 2700000
+          },
+          "intermediateOptions": [
+            {
+              "axis": "DISTANCE",
+              "distanceMeters": 10000.0,
+              "targetTimeMs": 3600000
+            }
+          ],
+          "defaultIntermediate": {
+            "axis": "DISTANCE",
+            "distanceMeters": 10000.0,
+            "targetTimeMs": 3600000
+          },
           "recommendedFinalTarget": null
         }
       }
@@ -8231,15 +8333,29 @@
           "journeyGoal": {
             "axis": "DISTANCE",
             "distanceMeters": 5000.0,
-            "targetTimeMs": 1428000
+            "targetTimeMs": 1440000
           },
           "maxStageNumber": 30,
           "startVdot": 22.67251482783913,
-          "firstGap": 1.0,
+          "firstGap": 0.977595269356153,
           "intermediateGoal": false,
-          "reachableGoal": null,
-          "intermediateOptions": [],
-          "defaultIntermediate": null,
+          "reachableGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1440000
+          },
+          "intermediateOptions": [
+            {
+              "axis": "DISTANCE",
+              "distanceMeters": 5000.0,
+              "targetTimeMs": 1440000
+            }
+          ],
+          "defaultIntermediate": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1440000
+          },
           "recommendedFinalTarget": {
             "axis": "DISTANCE",
             "distanceMeters": 5000.0,
@@ -8288,15 +8404,29 @@
           "journeyGoal": {
             "axis": "DISTANCE",
             "distanceMeters": 5000.0,
-            "targetTimeMs": 1341000
+            "targetTimeMs": 1380000
           },
           "maxStageNumber": 30,
           "startVdot": 25.80738131304221,
-          "firstGap": 1.0,
+          "firstGap": 0.9181878653418692,
           "intermediateGoal": false,
-          "reachableGoal": null,
-          "intermediateOptions": [],
-          "defaultIntermediate": null,
+          "reachableGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1380000
+          },
+          "intermediateOptions": [
+            {
+              "axis": "DISTANCE",
+              "distanceMeters": 5000.0,
+              "targetTimeMs": 1380000
+            }
+          ],
+          "defaultIntermediate": {
+            "axis": "DISTANCE",
+            "distanceMeters": 5000.0,
+            "targetTimeMs": 1380000
+          },
           "recommendedFinalTarget": {
             "axis": "DISTANCE",
             "distanceMeters": 5000.0,

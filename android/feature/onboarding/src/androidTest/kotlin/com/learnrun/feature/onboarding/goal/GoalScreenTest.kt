@@ -40,7 +40,7 @@ import org.junit.runner.RunWith
 import java.time.Duration
 import java.time.ZoneId
 
-// T037·T102. quickstart US2 2-1~2-7, US4 4-1·4-2. 체중 줄이기를 고르면 체중 입력이 붙는다.
+// T037·T102·T181. quickstart US2 2-1~2-7. 목표 종류는 시간 고정·거리 고정 두 개다(2026-11-09).
 @RunWith(AndroidJUnit4::class)
 class GoalScreenTest {
     @get:Rule
@@ -70,9 +70,11 @@ class GoalScreenTest {
         setGoal(Experience.CURRENT)
 
         tag(GoalTestTags.axis(Axis.DISTANCE)).assertIsSelected()
-        // 체중 카드는 Figma 208대로 보이지만 경험별 추천으로 미리 고르지는 않는다.
-        // 체중 줄이기는 목표로 고르지 않는다(2026-10-30).
+        tag(GoalTestTags.axis(Axis.DURATION)).assertIsNotSelected()
+        // 기록 줄이기(2026-11-09)와 체중 줄이기(2026-10-30)는 목표로 고르지 않는다.
+        composeRule.onNodeWithTag(GoalTestTags.axis(Axis.RECORD)).assertDoesNotExist()
         composeRule.onNodeWithTag(GoalTestTags.axis(Axis.WEIGHT)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.onboarding_goal_howto_distance)).assertExists()
     }
 
     @Test
@@ -80,6 +82,16 @@ class GoalScreenTest {
         setGoal(Experience.NEW)
 
         tag(GoalTestTags.axis(Axis.DURATION)).assertIsSelected()
+        composeRule.onNodeWithText(string(R.string.onboarding_goal_howto_duration)).assertExists()
+    }
+
+    @Test
+    fun emptyFixedValueShowsDefaultHint() {
+        setGoal(Experience.NEW)
+
+        composeRule.onNodeWithText("비우면 30분으로 시작해요", substring = true).assertExists()
+        tag(GoalTestTags.axis(Axis.DISTANCE)).performClick()
+        composeRule.onNodeWithText("비우면 5km로 시작해요", substring = true).assertExists()
     }
 
     @Test
@@ -119,18 +131,68 @@ class GoalScreenTest {
     }
 
     @Test
-    fun recordWithoutTargetTimeIsSaved() {
+    fun durationWithTargetDistanceIsSaved() {
+        setGoal(Experience.NEW)
+
+        tag(GoalTestTags.DURATION_INPUT).performTextInput("30")
+        tag(GoalTestTags.TARGET_DISTANCE).performTextInput("5.5")
+        tag(GoalTestTags.NEXT).performClick()
+        composeRule.waitUntil { nextCount == 1 }
+
+        val saved = savedGoal()
+        assertEquals(Axis.DURATION, saved.axis)
+        val thirty = Duration.ofMinutes(30).toMillis()
+        assertEquals(Patch.Set(Goal(Axis.DURATION, durationMs = thirty, distanceMeters = 5_500.0)), saved.goal.goal)
+    }
+
+    @Test
+    fun targetDistanceBeyondWorldRecordIsRejected() {
+        setGoal(Experience.NEW)
+
+        tag(GoalTestTags.DURATION_INPUT).performTextInput("30")
+        tag(GoalTestTags.TARGET_DISTANCE).performTextInput("15")
+        tag(GoalTestTags.NEXT).performClick()
+
+        tag(GoalTestTags.ERROR).assertTextContains(string(R.string.onboarding_goal_error_target_distance_world_record))
+        assertEquals(emptyList<OnboardingStepInput>(), onboarding.saved)
+    }
+
+    @Test
+    fun targetWithoutFixedValueIsRejected() {
+        setGoal(Experience.NEW)
+
+        tag(GoalTestTags.TARGET_DISTANCE).performTextInput("5")
+        tag(GoalTestTags.NEXT).performClick()
+
+        tag(GoalTestTags.ERROR).assertTextContains(string(R.string.onboarding_goal_error_fixed_duration_required))
+        assertEquals(emptyList<OnboardingStepInput>(), onboarding.saved)
+        assertEquals(0, nextCount)
+    }
+
+    @Test
+    fun recordWithoutFixedDistanceIsRejected() {
+        setGoal(Experience.CURRENT)
+
+        tag(GoalTestTags.RECORD_MINUTES).performTextInput("28")
+        tag(GoalTestTags.NEXT).performClick()
+
+        tag(GoalTestTags.ERROR).assertTextContains(string(R.string.onboarding_goal_error_fixed_distance_required))
+        assertEquals(emptyList<OnboardingStepInput>(), onboarding.saved)
+    }
+
+    @Test
+    fun distanceWithoutTargetTimeIsSaved() {
         setGoal(Experience.PAST)
 
-        tag(GoalTestTags.axis(Axis.RECORD)).performClick()
+        tag(GoalTestTags.axis(Axis.DISTANCE)).performClick()
         tag(GoalTestTags.preset(10_000.0)).performClick()
         tag(GoalTestTags.NEXT).performClick()
         composeRule.waitUntil { nextCount == 1 }
 
         val saved = savedGoal()
-        assertEquals(Axis.RECORD, saved.axis)
-        assertEquals(Patch.Set(10_000.0), saved.goal.targetDistanceMeters)
-        assertEquals(Patch.Set(Goal(Axis.RECORD, distanceMeters = 10_000.0, targetTimeMs = null)), saved.goal.goal)
+        assertEquals(Axis.DISTANCE, saved.axis)
+        assertEquals(Patch.Set(null), saved.goal.targetDistanceMeters)
+        assertEquals(Patch.Set(Goal(Axis.DISTANCE, distanceMeters = 10_000.0)), saved.goal.goal)
         assertEquals(Axis.DURATION, saved.recommendedAxis)
     }
 
@@ -138,7 +200,7 @@ class GoalScreenTest {
     fun recordTimeIsSavedFromMinutes() {
         setGoal(Experience.PAST)
 
-        tag(GoalTestTags.axis(Axis.RECORD)).performClick()
+        tag(GoalTestTags.axis(Axis.DISTANCE)).performClick()
         tag(GoalTestTags.preset(5_000.0)).performClick()
         tag(GoalTestTags.RECORD_MINUTES).performTextInput("28")
         tag(GoalTestTags.NEXT).performClick()
@@ -147,7 +209,15 @@ class GoalScreenTest {
         // 온보딩은 초 칸 없이 분만 받는다.
         composeRule.onNodeWithTag(GoalTestTags.RECORD_SECONDS).assertDoesNotExist()
         val expected = Duration.ofMinutes(28).toMillis()
-        assertEquals(Patch.Set(Goal(Axis.RECORD, distanceMeters = 5_000.0, targetTimeMs = expected)), savedGoal().goal.goal)
+        assertEquals(Patch.Set(Goal(Axis.DISTANCE, distanceMeters = 5_000.0, targetTimeMs = expected)), savedGoal().goal.goal)
+    }
+
+    @Test
+    fun noRecordSuggestionBeforeMeasurement() {
+        setGoal(Experience.CURRENT)
+
+        tag(GoalTestTags.preset(5_000.0)).performClick()
+        composeRule.onNodeWithTag(GoalTestTags.RECORD_SUGGESTION).assertDoesNotExist()
     }
 
     @Test
@@ -168,15 +238,15 @@ class GoalScreenTest {
         tag(GoalSettingsTestTags.axis(Axis.DURATION))
             .assertIsSelected()
             .assertTextContains(string(R.string.settings_goal_axis_duration), substring = true)
-        // 값 카드·주간 빈도 카드는 자식 글자를 합치지 않으므로 자식에서 찾는다. 주간 빈도는 스테퍼 숫자로 보인다.
-        tag(GoalSettingsTestTags.VALUE).assertHasDescendantText("30")
+        // 설정 값 입력은 온보딩과 같은 고정 시간 칸을 쓴다(T182). 주간 빈도는 스테퍼 숫자로 보인다.
+        tag(GoalTestTags.DURATION_INPUT).assertTextContains("30", substring = true)
         tag(GoalSettingsTestTags.frequencyStepper.count).assertTextContains("2", substring = true)
     }
 
     @Test
     fun worldRecordTimeIsRejected() {
         setGoal(Experience.PAST)
-        tag(GoalTestTags.axis(Axis.RECORD)).performClick()
+        tag(GoalTestTags.axis(Axis.DISTANCE)).performClick()
         tag(GoalTestTags.preset(5_000.0)).performClick()
         tag(GoalTestTags.RECORD_MINUTES).performTextReplacement("12")
         tag(GoalTestTags.NEXT).performClick()
@@ -189,7 +259,7 @@ class GoalScreenTest {
     @Test
     fun slowerThanFifteenMinutesPerKmIsRejected() {
         setGoal(Experience.PAST)
-        tag(GoalTestTags.axis(Axis.RECORD)).performClick()
+        tag(GoalTestTags.axis(Axis.DISTANCE)).performClick()
         tag(GoalTestTags.preset(5_000.0)).performClick()
         tag(GoalTestTags.RECORD_MINUTES).performTextReplacement("76")
         tag(GoalTestTags.NEXT).performClick()
@@ -202,7 +272,7 @@ class GoalScreenTest {
     @Test
     fun recordHintDoesNotUseOldTwoMinuteLowerBound() {
         setGoal(Experience.PAST)
-        tag(GoalTestTags.axis(Axis.RECORD)).performClick()
+        tag(GoalTestTags.axis(Axis.DISTANCE)).performClick()
         tag(GoalTestTags.preset(5_000.0)).performClick()
         tag(GoalTestTags.RECORD_MINUTES).assertExists()
         composeRule.onNodeWithText("1km당 2~15분", substring = true).assertDoesNotExist()

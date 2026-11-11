@@ -19,8 +19,12 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.learnrun.core.designsystem.component.JourneyGoalDirectInput
+import com.learnrun.core.designsystem.component.JourneyGoalInputUnit
 import com.learnrun.core.designsystem.component.JourneyGoalOption
 import com.learnrun.core.designsystem.component.JourneyGoalPicker
+import com.learnrun.core.designsystem.component.JourneyGoalStepTag
+import com.learnrun.core.designsystem.component.JourneyGoalStepper
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
 import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
@@ -31,13 +35,19 @@ import com.learnrun.core.designsystem.component.LearnRunSettingsNote
 import com.learnrun.core.designsystem.component.LearnRunSettingsPage
 import com.learnrun.core.designsystem.component.LearnRunTextField
 import com.learnrun.core.designsystem.component.LearnRunTextLink
+import com.learnrun.core.designsystem.format.topicParticle
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.stage.JourneyKind
+import com.learnrun.core.domain.stage.JourneyGoalRange
+import com.learnrun.core.domain.stage.JourneyGoalSteps
+import com.learnrun.core.domain.stage.JourneyGoalUnit
 import com.learnrun.core.domain.stage.JourneyPreview
 import com.learnrun.feature.stage.R
+import com.learnrun.feature.stage.distanceText
+import com.learnrun.feature.stage.durationText
 import com.learnrun.feature.stage.fixedGoalText
 import com.learnrun.feature.stage.journeyKindText
 import com.learnrun.feature.stage.stageGoalText
@@ -63,17 +73,21 @@ fun NextGoalRoute(
         onReassess = onReassess,
         onAxisChange = viewModel::onAxisChange,
         onFixedChange = viewModel::onFixedChange,
-        onFinalChange = viewModel::onFinalChange,
         onSelectIntermediate = viewModel::onSelectIntermediate,
         onStart = viewModel::onStart,
         onRetry = viewModel::load,
+        onDirectGoalChange = viewModel::onDirectGoalChange,
+        onStepGoal = viewModel::onStepGoal,
         modifier = modifier,
     )
 }
 
 /**
- * 다음 목표 정하기(004 FR-039·FR-040, 시안 없음). 고정값·최종 목표 입력, 1단계·여정 목표·단계 수 미리보기,
- * 30단계로 못 닿을 때의 중간 목표 선택(`JourneyGoalPicker`, 003 측정 결과 화면과 같은 UI), 아래 "시작" 키를 둔다.
+ * 다음 목표 정하기(004 FR-039·FR-040, 시안 없음). 고정값 입력(시간 고정·거리 고정), 1단계·여정 목표·단계 수 미리보기,
+ * 여정 목표 선택(`JourneyGoalPicker`, 003 측정 결과 화면과 같은 UI), 아래 "시작" 키를 둔다. 최종 목표 입력 칸은 없다(T189).
+ * 늘리기·줄이기는 "내 목표" 후보 하나(버티기 뒤 프로필 최종 목표가 닿으면 그 값, 아니면 닿을 수 있는 가장 어려운 값)와 범위 안 직접 입력을
+ * 늘 보인다. 늘리기·줄이기 여정을 끝냈으면 첫 안내 자리에 "목표를 이뤘어요! 새 목표를 정해요"를 쓴다(FR-010·FR-039, 2026-11-09).
+ * 버티기는 30단계로 못 닿을 때만 이정표 후보를 보인다.
  */
 @Composable
 fun NextGoalScreen(
@@ -82,10 +96,11 @@ fun NextGoalScreen(
     onReassess: () -> Unit,
     onAxisChange: (Axis) -> Unit,
     onFixedChange: (String) -> Unit,
-    onFinalChange: (String) -> Unit,
     onSelectIntermediate: (Int) -> Unit,
     onStart: () -> Unit,
     onRetry: () -> Unit,
+    onDirectGoalChange: (String) -> Unit = {},
+    onStepGoal: (Goal) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colors = LearnRunTheme.colors
@@ -104,7 +119,12 @@ fun NextGoalScreen(
             )
         },
     ) {
-        Text(stringResource(R.string.next_goal_intro), color = colors.textStrong, style = LearnRunTheme.typography.body)
+        Text(
+            stringResource(if (state.goalAchieved) R.string.next_goal_achieved_title else R.string.next_goal_intro),
+            color = colors.textStrong,
+            style = LearnRunTheme.typography.body,
+            modifier = Modifier.testTag("next_goal_intro"),
+        )
         if (state.remeasured) {
             LearnRunSettingsNote(
                 text = AnnotatedString(stringResource(R.string.next_goal_remeasured)),
@@ -114,27 +134,134 @@ fun NextGoalScreen(
         } else if (state.longBreak) {
             LongBreakNote(onReassess)
         }
-        GoalInputs(state, onAxisChange, onFixedChange, onFinalChange)
+        GoalInputs(state, onAxisChange, onFixedChange)
         state.error?.let { ErrorNote(it, onRetry) }
         state.shownPreview?.let { PreviewCard(it) }
         val preview = state.preview
         val selected = state.selectedIntermediate
-        if (preview != null && preview.intermediateOptions.isNotEmpty() && selected != null) {
-            JourneyGoalPicker(
-                title = stringResource(R.string.next_goal_intermediate_title),
-                description =
-                    stringResource(
-                        R.string.next_goal_intermediate_body,
-                        stageGoalText(preview.finalTarget ?: preview.fixedGoal, preview.kind),
-                    ),
-                options = preview.intermediateOptions.map { JourneyGoalOption(stageGoalText(it, preview.kind)) },
-                selectedIndex = selected,
-                onSelect = onSelectIntermediate,
-                modifier = Modifier.testTag("next_goal_intermediate"),
-                optionModifier = { Modifier.testTag("next_goal_intermediate_$it") },
-            )
+        if (preview != null && preview.showsGoalPicker && selected != null) {
+            GoalPicker(state, preview, selected, onSelectIntermediate, onDirectGoalChange, onStepGoal)
         }
     }
+}
+
+/**
+ * 여정 목표 선택. 늘리기·줄이기는 "내 목표" 제목에 후보 하나를 두고, 버티기 뒤 넘겨받은 프로필 최종 목표가 닿지 않으면
+ * 그 값을 넣은 경고 한 줄("넣은 목표 40분은 이번 여정에서 닿기 어려워요")을 둔다. 버티기는 중간 목표 제목·설명을 쓴다.
+ * 범위가 있으면 직접 입력 칸을 붙인다.
+ */
+@Composable
+private fun GoalPicker(
+    state: NextGoalUiState,
+    preview: JourneyPreview,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    onDirectGoalChange: (String) -> Unit,
+    onStepGoal: (Goal) -> Unit,
+) {
+    val hold = preview.kind == JourneyKind.HOLD
+    val range = preview.goalInputRange
+    val steps = goalSteps(preview)
+    JourneyGoalPicker(
+        title =
+            stringResource(
+                if (hold) R.string.next_goal_intermediate_title else R.string.next_goal_my_goal_title,
+            ),
+        description =
+            if (hold) {
+                stringResource(R.string.next_goal_intermediate_body, stageGoalText(preview.finalTarget ?: preview.fixedGoal, preview.kind))
+            } else {
+                null
+            },
+        notice = unreachableNotice(preview).takeIf { !hold && finalTargetUnreachable(preview) },
+        options = preview.intermediateOptions.map { JourneyGoalOption(stageGoalText(it, preview.kind)) },
+        selectedIndex = selected,
+        onSelect = onSelect,
+        directInput = range?.takeIf { steps == null }?.let { directInput(state, it, onDirectGoalChange) },
+        stepper = steps?.let { stepper(it, state.shownPreview?.journeyGoal, onStepGoal) },
+        modifier = Modifier.testTag("next_goal_intermediate"),
+        optionModifier = { Modifier.testTag("next_goal_intermediate_$it") },
+        inputModifier = Modifier.testTag("next_goal_direct"),
+    )
+}
+
+/** 늘리기·줄이기 +/− 조절기(T192). 지금 값은 고른 여정 목표로 다시 푼 미리보기의 여정 목표다. */
+@Composable
+private fun stepper(
+    steps: JourneyGoalSteps,
+    current: Goal?,
+    onStepGoal: (Goal) -> Unit,
+): JourneyGoalStepper {
+    val index = steps.indexOf(current).takeIf { it >= 0 } ?: steps.startIndex
+    val goal = steps.values[index]
+    val reduce = steps.kind == JourneyKind.REDUCE
+    return JourneyGoalStepper(
+        value = stepValueText(goal, reduce),
+        prefix =
+            if (reduce) {
+                goal.distanceMeters?.let { stringResource(R.string.next_goal_step_distance, distanceText(it)) }
+            } else {
+                goal.durationMs?.let { stringResource(R.string.next_goal_step_duration, durationText(it)) }
+            },
+        easyEnd = stepValueText(steps.easiest, reduce),
+        hardEnd = stepValueText(steps.hardest, reduce),
+        tag =
+            when {
+                steps.ownGoal -> JourneyGoalStepTag.MY_GOAL
+                reduce -> JourneyGoalStepTag.FASTEST
+                else -> JourneyGoalStepTag.FARTHEST
+            },
+        showTag = index == steps.startIndex,
+        canEasier = index > 0,
+        canHarder = index < steps.values.lastIndex,
+        onEasier = { steps.values.getOrNull(index - 1)?.let(onStepGoal) },
+        onHarder = { steps.values.getOrNull(index + 1)?.let(onStepGoal) },
+        testTagPrefix = "next_goal_step",
+    )
+}
+
+@Composable
+private fun stepValueText(
+    goal: Goal,
+    reduce: Boolean,
+): String = if (reduce) durationText(goal.targetTimeMs ?: 0) else distanceText(goal.distanceMeters ?: 0.0)
+
+/** 닿지 않는 최종 목표 경고. 넣은 값과 조사를 맞춘다(예: "넣은 목표 40분은", "넣은 목표 8km는"). */
+@Composable
+private fun unreachableNotice(preview: JourneyPreview): String? {
+    val final = preview.finalTarget ?: return null
+    val value =
+        when (preview.kind) {
+            JourneyKind.EXTEND -> final.distanceMeters?.let { distanceText(it) }
+            else -> final.targetTimeMs?.let { durationText(it) }
+        } ?: return null
+    return stringResource(R.string.next_goal_unreachable_notice, value, topicParticle(value))
+}
+
+@Composable
+private fun directInput(
+    state: NextGoalUiState,
+    range: JourneyGoalRange,
+    onDirectGoalChange: (String) -> Unit,
+): JourneyGoalDirectInput {
+    val (low, high) = directRangeTexts(range)
+    val minutes = range.unit == JourneyGoalUnit.MINUTE
+    return JourneyGoalDirectInput(
+        value = state.directText,
+        onValueChange = onDirectGoalChange,
+        unit = if (minutes) JourneyGoalInputUnit.MINUTES else JourneyGoalInputUnit.KILOMETERS,
+        rangeText = stringResource(if (minutes) R.string.next_goal_direct_range_minutes else R.string.next_goal_direct_range_km, low, high),
+        label = stringResource(R.string.next_goal_direct_label),
+        errorText =
+            state.directError?.let {
+                stringResource(
+                    when (it) {
+                        NextGoalDirectError.INVALID -> R.string.next_goal_direct_invalid
+                        NextGoalDirectError.OUT_OF_RANGE -> R.string.next_goal_direct_out_of_range
+                    },
+                )
+            },
+    )
 }
 
 /** 긴 휴식 안내와 003 실력 재기 키(FR-040). 푸시 알림은 보내지 않고 이 화면 안에서만 안내한다. */
@@ -163,7 +290,6 @@ private fun GoalInputs(
     state: NextGoalUiState,
     onAxisChange: (Axis) -> Unit,
     onFixedChange: (String) -> Unit,
-    onFinalChange: (String) -> Unit,
 ) {
     val duration = state.axis == Axis.DURATION
     Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md)) {
@@ -185,32 +311,6 @@ private fun GoalInputs(
                 stringResource(R.string.next_goal_fixed_invalid).takeIf { state.inputError == NextGoalInputError.FIXED_INVALID },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             modifier = Modifier.testTag("next_goal_fixed"),
-        )
-        val recommended = state.shownPreview?.recommendedFinalTarget
-        LearnRunTextField(
-            value = state.finalText,
-            onValueChange = onFinalChange,
-            label = stringResource(if (duration) R.string.next_goal_final_distance else R.string.next_goal_final_record),
-            suffix = stringResource(R.string.next_goal_unit_km).takeIf { duration },
-            placeholder =
-                if (duration) {
-                    recommended?.distanceMeters?.let { fixedGoalText(Goal(Axis.DISTANCE, distanceMeters = it)) }
-                } else {
-                    stringResource(R.string.next_goal_final_placeholder_record)
-                },
-            errorText =
-                stringResource(
-                    if (duration) R.string.next_goal_final_invalid_distance else R.string.next_goal_final_invalid_record,
-                ).takeIf { state.inputError == NextGoalInputError.FINAL_INVALID },
-            keyboardOptions = KeyboardOptions(keyboardType = if (duration) KeyboardType.Decimal else KeyboardType.Text),
-            modifier = Modifier.testTag("next_goal_final"),
-        )
-        Text(
-            text =
-                recommended?.let { stringResource(R.string.next_goal_preview_recommended, stageGoalText(it)) }
-                    ?: stringResource(R.string.next_goal_final_optional),
-            color = LearnRunTheme.colors.textSecondary,
-            style = LearnRunTheme.typography.caption,
         )
     }
 }
@@ -298,7 +398,7 @@ internal fun previewJourney(intermediate: Boolean = false): JourneyPreview {
     val fixed = 1_800_000L
     val options =
         if (intermediate) {
-            listOf(4_500.0, 4_800.0, 5_000.0).map { Goal(Axis.DURATION, durationMs = fixed, distanceMeters = it) }
+            listOf(Goal(Axis.DURATION, durationMs = fixed, distanceMeters = 5_000.0))
         } else {
             emptyList()
         }
@@ -320,6 +420,14 @@ internal fun previewJourney(intermediate: Boolean = false): JourneyPreview {
         defaultIntermediate = options.lastOrNull(),
         recommendedFinalTarget = null,
         ruleVersion = "stage-2.0.0",
+        goalInputRange =
+            options.lastOrNull()?.let {
+                JourneyGoalRange(
+                    easiest = Goal(Axis.DURATION, durationMs = fixed, distanceMeters = 4_100.0),
+                    hardest = it,
+                    unit = JourneyGoalUnit.TENTH_KM,
+                )
+            },
     )
 }
 
@@ -334,10 +442,43 @@ private fun NextGoalPreviewFrame(state: NextGoalUiState) {
 @Composable
 private fun NextGoalDefaultPreview() {
     val preview = previewJourney()
-    NextGoalPreviewFrame(NextGoalUiState(loading = false, fixedText = "30", finalText = "5.5", preview = preview, shownPreview = preview))
+    NextGoalPreviewFrame(NextGoalUiState(loading = false, fixedText = "30", preview = preview, shownPreview = preview))
 }
 
-@Preview(name = "중간 목표 고르기", widthDp = 390, heightDp = 1400)
+@Preview(name = "목표를 이뤘어요 · 후보 하나와 직접 입력", widthDp = 390, heightDp = 1400)
+@Composable
+private fun NextGoalAchievedPreview() {
+    val preview = previewJourney(intermediate = true).copy(finalTarget = null)
+    NextGoalPreviewFrame(
+        NextGoalUiState(
+            loading = false,
+            fixedText = "30",
+            preview = preview,
+            shownPreview = preview,
+            selectedIntermediate = 0,
+            finishedKind = JourneyKind.EXTEND,
+        ),
+    )
+}
+
+@Preview(name = "직접 입력 · 범위 밖", widthDp = 390, heightDp = 1400)
+@Composable
+private fun NextGoalDirectErrorPreview() {
+    val preview = previewJourney(intermediate = true)
+    NextGoalPreviewFrame(
+        NextGoalUiState(
+            loading = false,
+            fixedText = "30",
+            preview = preview,
+            shownPreview = preview,
+            selectedIntermediate = -1,
+            directText = "5.5",
+            directError = NextGoalDirectError.OUT_OF_RANGE,
+        ),
+    )
+}
+
+@Preview(name = "넣은 목표가 닿지 않음", widthDp = 390, heightDp = 1400)
 @Composable
 private fun NextGoalIntermediatePreview() {
     val preview = previewJourney(intermediate = true)
@@ -345,7 +486,6 @@ private fun NextGoalIntermediatePreview() {
         NextGoalUiState(
             loading = false,
             fixedText = "30",
-            finalText = "6",
             preview = preview,
             shownPreview = preview,
             selectedIntermediate = preview.intermediateOptions.lastIndex,
@@ -358,7 +498,7 @@ private fun NextGoalIntermediatePreview() {
 private fun NextGoalLongBreakPreview() {
     val preview = previewJourney()
     NextGoalPreviewFrame(
-        NextGoalUiState(loading = false, fixedText = "30", finalText = "", preview = preview, shownPreview = preview, longBreak = true),
+        NextGoalUiState(loading = false, fixedText = "30", preview = preview, shownPreview = preview, longBreak = true),
     )
 }
 

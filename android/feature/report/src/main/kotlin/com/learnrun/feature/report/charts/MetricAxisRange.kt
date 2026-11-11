@@ -2,6 +2,8 @@ package com.learnrun.feature.report.charts
 
 import com.learnrun.core.designsystem.chart.ChartRange
 import com.learnrun.core.domain.report.chart.Metric
+import kotlin.math.ceil
+import kotlin.math.floor
 
 /**
  * 자동 y축 범위(009 FR-025). 값 폭이 지표별 최소 폭보다 좁으면 가운데를 기준으로 최소 폭까지 넓힌다.
@@ -30,3 +32,22 @@ internal fun Metric.minAxisSpan(): Double =
     }
 
 private const val MIN_SPAN_OTHER = 10.0
+
+/**
+ * 페이스·GAP 축 끝을 바깥쪽 눈금 단위로 맞춘다(009 FR-025). 축 글자는 위·가운데·아래 셋이라
+ * 폭을 단위의 짝수 배로 맞춰 가운데 글자도 단위에 떨어지게 한다. 폭이 3분/km 이하이면 30초, 넘으면 1분 단위다.
+ * 다른 지표는 그대로 돌려준다.
+ */
+internal fun Metric.roundedAxisRange(range: ChartRange): ChartRange {
+    if (this != Metric.PACE && this != Metric.GAP) return range
+    val step = if (range.max - range.min <= PACE_FINE_SPAN_SECONDS) PACE_FINE_STEP_SECONDS else PACE_COARSE_STEP_SECONDS
+    val low = (floor(range.min / step) * step).coerceAtLeast(step)
+    var high = ceil(range.max / step) * step
+    if (high <= low) high = low + step
+    if (((high - low) / step).toLong() % 2 == 1L) high += step
+    return ChartRange(low, high)
+}
+
+private const val PACE_FINE_STEP_SECONDS = 30.0
+private const val PACE_COARSE_STEP_SECONDS = 60.0
+private const val PACE_FINE_SPAN_SECONDS = 180.0

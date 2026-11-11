@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
@@ -30,7 +31,7 @@ class NextGoalScreenTest {
     @Test
     fun previewShowsFirstStageJourneyGoalAndStageCountAndStarts() {
         val preview = previewJourney()
-        show(NextGoalUiState(loading = false, fixedText = "30", finalText = "5.5", preview = preview, shownPreview = preview))
+        show(NextGoalUiState(loading = false, fixedText = "30", preview = preview, shownPreview = preview))
 
         composeRule.onNodeWithTag("next_goal_fixed").assertTextContains("30", substring = true)
         composeRule.onNodeWithTag("next_goal_preview_kind").performScrollTo().assertTextContains("늘리기 30분")
@@ -48,13 +49,12 @@ class NextGoalScreenTest {
     }
 
     @Test
-    fun intermediateGoalPickerDefaultsToLargestAndReportsChoice() {
+    fun intermediateGoalPickerShowsSingleCandidateAndReportsChoice() {
         val preview = previewJourney(intermediate = true)
         show(
             NextGoalUiState(
                 loading = false,
                 fixedText = "30",
-                finalText = "6",
                 preview = preview,
                 shownPreview = preview,
                 selectedIntermediate = preview.intermediateOptions.lastIndex,
@@ -62,9 +62,16 @@ class NextGoalScreenTest {
         )
 
         composeRule.onNodeWithTag("next_goal_preview_goal").performScrollTo().assertTextContains("30분 동안 5km")
-        composeRule.onNodeWithTag("next_goal_intermediate").performScrollTo().assertTextContains("30분 동안 6km", substring = true)
-        composeRule.onNodeWithTag("next_goal_intermediate_2").assertIsSelected()
-        composeRule.onNodeWithTag("next_goal_intermediate_0").performScrollTo().performClick()
+        // 경고 문구는 picker 안 자식 글자라 합치지 않은 트리에서 찾는다.
+        composeRule.onNodeWithTag("next_goal_intermediate").performScrollTo()
+        composeRule.onNodeWithText("넣은 목표 6km는", substring = true, useUnmergedTree = true).assertExists()
+        // 늘리기·줄이기 후보는 닿을 수 있는 가장 어려운 값 하나다(004 FR-010, 2026-11-09).
+        composeRule.onNodeWithTag("next_goal_intermediate_1").assertDoesNotExist()
+        composeRule
+            .onNodeWithTag("next_goal_intermediate_0")
+            .performScrollTo()
+            .assertIsSelected()
+            .performClick()
         composeRule.runOnIdle { assertEquals(listOf("intermediate 0"), calls) }
     }
 
@@ -108,7 +115,6 @@ class NextGoalScreenTest {
                     onReassess = {},
                     onAxisChange = { calls += "axis $it" },
                     onFixedChange = { calls += "fixed $it" },
-                    onFinalChange = { calls += "final $it" },
                     onSelectIntermediate = {},
                     onStart = { calls += "start" },
                     onRetry = {},
@@ -118,9 +124,10 @@ class NextGoalScreenTest {
 
         composeRule.onNodeWithTag("next_goal_axis_distance").performClick()
         composeRule.onNodeWithTag("next_goal_fixed").performTextReplacement("45")
-        composeRule.onNodeWithTag("next_goal_final").performTextReplacement("8")
+        composeRule.onNodeWithTag("next_goal_final").assertDoesNotExist()
         composeRule.runOnIdle {
-            assertEquals(listOf("axis ${Axis.DISTANCE}", "fixed 45", "final 8"), calls)
+            // 상태를 바꾸지 않는 테스트라 입력 칸이 원래 값으로 다시 알릴 수 있다. 사용자가 보낸 변경이 순서대로 왔는지만 본다.
+            assertEquals(listOf("axis ${Axis.DISTANCE}", "fixed 45"), calls.take(2))
             state.value = state.value.copy(inputError = NextGoalInputError.FIXED_INVALID)
         }
         composeRule.onNodeWithTag("next_goal_preview").assertDoesNotExist()
@@ -131,7 +138,8 @@ class NextGoalScreenTest {
     fun outOfRangeGoalShowsLimitWithoutRetry() {
         show(NextGoalUiState(loading = false, fixedText = "200", error = NextGoalError.OUT_OF_RANGE))
 
-        composeRule.onNodeWithTag("next_goal_error").assertTextContains("120분", substring = true)
+        composeRule.onNodeWithTag("next_goal_error").assertExists()
+        composeRule.onNodeWithText("120분", substring = true, useUnmergedTree = true).assertExists()
         composeRule.onNodeWithTag("next_goal_retry").assertDoesNotExist()
         composeRule.onNodeWithTag("next_goal_start").performScrollTo().assertIsNotEnabled()
     }
@@ -145,7 +153,6 @@ class NextGoalScreenTest {
                     onReassess = { calls += "reassess" },
                     onAxisChange = { calls += "axis $it" },
                     onFixedChange = { calls += "fixed $it" },
-                    onFinalChange = { calls += "final $it" },
                     onSelectIntermediate = { calls += "intermediate $it" },
                     onStart = { calls += "start" },
                     onRetry = { calls += "retry" },

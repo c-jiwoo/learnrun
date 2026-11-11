@@ -33,6 +33,7 @@ object AssessmentDataModule {
         journeyRules: JourneyRules,
         reassessmentJourneys: ReassessmentJourneyRepository,
         finalizedHooks: Set<@JvmSuppressWildcards RunFinalizedHook>,
+        profiles: ProfileRepository,
     ): AssessmentRepositoryImpl =
         AssessmentRepositoryImpl(
             databases,
@@ -42,6 +43,7 @@ object AssessmentDataModule {
             journeyRules,
             reassessmentJourneys,
             finalizedHooks = finalizedHooks,
+            profiles = profiles,
         )
 
     // app의 Application이 install해야 답하기 전 목표 변경을 감지한다(T040·T101).
