@@ -33,7 +33,7 @@ data class PlacementSummaryCardState(
  *
  * 첫 측정 리포트는 시작 스테이지를 고른 뒤 서버가 만들어 앱의 마지막 동기화보다 늦게 끝난다. 그래서 요약을 보는 동안 결과가 아직 기다리는 중이면
  * 그 run 결과만 [REFRESH_EVERY]마다 [REFRESH_TRIES]번까지 다시 받는다(`refreshPending`, 생성 요청은 보내지 않는다). 저장소가 같은 run을 30초에 한 번만
- * 실제로 조회하므로 서버 호출은 3분에 여섯 번 안쪽이다. 결과가 기다림을 벗어나면 멈춘다.
+ * 실제로 조회하므로 서버 호출은 3분에 여섯 번 안쪽이다. 결과가 기다림을 벗어나면 멈추고, 다시 기다리는 중이 되면 처음부터 다시 센다.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -54,7 +54,7 @@ class PlacementSummaryViewModel
                 var refresh: Job? = null
                 feedback.observe(candidate.runId).collect { view ->
                     if (view is FeedbackView.Waiting) {
-                        if (refresh == null) {
+                        if (refresh?.isActive != true) {
                             refresh =
                                 launch {
                                     repeat(REFRESH_TRIES) {
@@ -65,6 +65,7 @@ class PlacementSummaryViewModel
                         }
                     } else {
                         refresh?.cancel()
+                        refresh = null
                     }
                     send(placementCard(candidate, view))
                 }

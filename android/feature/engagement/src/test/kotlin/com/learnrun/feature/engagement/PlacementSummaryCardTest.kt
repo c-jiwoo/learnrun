@@ -96,6 +96,22 @@ class PlacementSummaryCardTest {
         }
 
     @Test
+    fun `다시 받기는 정한 횟수까지만 하고 다시 기다리는 중이 되면 처음부터 센다`() =
+        runCard { viewModel ->
+            val tries = PlacementSummaryViewModel.REFRESH_TRIES
+            feedback.view.value = FeedbackView.Waiting
+            feedback.candidate.value = PlacementCandidate(runId, stageRunSaved = false)
+            advanceTimeBy(PlacementSummaryViewModel.REFRESH_EVERY.inWholeMilliseconds * (tries + 5))
+            assertEquals(tries, feedback.refreshes)
+
+            feedback.view.value = ready(placement = true)
+            feedback.view.value = FeedbackView.Waiting
+            assertEquals(tries + 1, feedback.refreshes)
+            assertNull(viewModel.card.value)
+            assertEquals(0, feedback.requests)
+        }
+
+    @Test
     fun `배치 요약이 아니거나 생성됨이 아니면 카드가 없다`() =
         runCard { viewModel ->
             feedback.candidate.value = PlacementCandidate(runId, stageRunSaved = false)
