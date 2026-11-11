@@ -53,6 +53,15 @@ class CoachPhraseRuleCheckerTest {
     }
 
     @Test
+    fun `숫자만 읽는 음성 카운트다운만 말투 검사에서 빠진다`() {
+        assertEquals(emptyList<RuleViolationType>(), types("10"))
+        assertEquals(emptyList<RuleViolationType>(), types("1"))
+        assertEquals(listOf(RuleViolationType.SPEECH_LEVEL_MISMATCH), types("10", CoachChannel.NOTIFICATION))
+        assertEquals(listOf(RuleViolationType.SPEECH_LEVEL_MISMATCH), types("10초"))
+        assertEquals(listOf(RuleViolationType.SPEECH_LEVEL_MISMATCH), types("10, 9"))
+    }
+
+    @Test
     fun `해요체가 아니면 실패다`() {
         assertEquals(listOf(RuleViolationType.SPEECH_LEVEL_MISMATCH), types("속도를 줄이십시오"))
         assertEquals(listOf(RuleViolationType.SPEECH_LEVEL_MISMATCH), types("잘했습니다."))

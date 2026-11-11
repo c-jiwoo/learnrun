@@ -18,6 +18,8 @@ class DefaultCoachPhraseRuleChecker : CoachPhraseRuleChecker {
             .forEach { violations += error(RuleViolationType.NAME_MISMATCH, "'$it'(으)로 자신을 부른다. 표시명은 '${rules.displayName}'") }
 
         sentences
+            // 카운트다운처럼 숫자만 읽는 음성은 문장이 아니라 말투 검사에서 뺀다(006 FR-043). 다른 검사는 그대로 건다.
+            .filterNot { channel == CoachChannel.VOICE && it.matches(VOICE_COUNT) }
             .filterNot { isHaeyo(if (channel == CoachChannel.SCREEN) it.replace(SCREEN_NUMBERS, "") else it) }
             .forEach { violations += error(RuleViolationType.SPEECH_LEVEL_MISMATCH, "해요체가 아니다: '$it'") }
 
@@ -92,6 +94,7 @@ class DefaultCoachPhraseRuleChecker : CoachPhraseRuleChecker {
     private companion object {
         // 화면 끝의 수치 비교만 말투 검사에서 뺀다. 금지 표현 검사는 원문 전체에 적용한다.
         val SCREEN_NUMBERS = Regex("""\(초반 (?:\{b\}|\d+(?::\d{2})?) → 후반 (?:\{l\}|\d+(?::\d{2})?) (?:SPM|/km)\)$""")
+        val VOICE_COUNT = Regex("""\d+""")
         const val ROLE_WORD = "코치"
         val WHITESPACE = Regex("\\s+")
         val SENTENCE_BOUNDARY = Regex("(?<=[.!?。…])\\s+|\\n+")
