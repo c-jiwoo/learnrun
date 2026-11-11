@@ -10,6 +10,7 @@ import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.GrantState
 import com.learnrun.core.domain.model.PermissionState
 import com.learnrun.core.domain.model.UserProfile
+import com.learnrun.core.domain.onboarding.OnboardingRules
 import com.learnrun.core.domain.port.PermissionStateProvider
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.stage.TodayRunPlanReader
@@ -56,11 +57,7 @@ class SettingsSummaryViewModel
                     nickname = nickname,
                     stage = stage,
                     totalXp = totalXp,
-                    goalAxis = profile?.axis,
-                    goalMinutes = profile?.goal?.durationMs?.let { (it / MS_PER_MINUTE).toInt() },
-                    goalDistanceMeters = profile?.let(::goalDistanceMeters),
-                    weightLoss = profile?.axis == Axis.WEIGHT,
-                    targetWeightKg = profile?.goal?.targetWeightKg?.takeIf { profile.axis == Axis.WEIGHT },
+                    goal = profile?.let(::goalSummary),
                     weeklyFrequency = profile?.weeklyFrequency,
                     reminder = reminder?.let { RunReminderSettings(it.enabled, it.time, it.days.map(DayOfWeek::of).toSet()) },
                 )
@@ -69,18 +66,47 @@ class SettingsSummaryViewModel
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SettingsSummary())
 
         private companion object {
-            const val MS_PER_MINUTE = 60_000L
             const val STOP_TIMEOUT_MS = 5_000L
         }
     }
 
-// 거리 목표는 목표 거리, 기록 줄이기는 사다리 기준인 목표 거리다.
-private fun goalDistanceMeters(profile: UserProfile): Double? =
-    when (profile.axis) {
-        Axis.DISTANCE -> profile.goal?.distanceMeters
-        Axis.RECORD -> profile.targetDistanceMeters ?: profile.goal?.distanceMeters
-        else -> null
+/**
+ * 프로필 목표를 설정 행에 보일 두 종류로 맞춘다(002 FR-027·028·029). 고정값이 비면 기본값(30분·5km)을 쓴다.
+ * 예전 기록 줄이기(RECORD)는 거리 고정 + 목표 기록, 예전 체중 줄이기(WEIGHT)는 시간 고정 30분이다.
+ * 목표 종류가 아직 없으면 null이다.
+ */
+internal fun goalSummary(profile: UserProfile): GoalSummary? {
+    val goal = profile.goal
+    return when (profile.axis) {
+        Axis.DURATION -> {
+            GoalSummary.FixedDuration(
+                fixedMinutes = ((goal?.durationMs ?: OnboardingRules.DEFAULT_FIXED_DURATION_MS) / MS_PER_MINUTE).toInt(),
+                finalDistanceMeters = goal?.distanceMeters,
+            )
+        }
+
+        Axis.WEIGHT -> {
+            GoalSummary.FixedDuration(fixedMinutes = (OnboardingRules.DEFAULT_FIXED_DURATION_MS / MS_PER_MINUTE).toInt())
+        }
+
+        Axis.DISTANCE -> {
+            GoalSummary.FixedDistance(goal?.distanceMeters ?: OnboardingRules.DEFAULT_FIXED_DISTANCE_METERS, goal?.targetTimeMs)
+        }
+
+        Axis.RECORD -> {
+            GoalSummary.FixedDistance(
+                profile.targetDistanceMeters ?: goal?.distanceMeters ?: OnboardingRules.DEFAULT_FIXED_DISTANCE_METERS,
+                goal?.targetTimeMs,
+            )
+        }
+
+        null -> {
+            null
+        }
     }
+}
+
+private const val MS_PER_MINUTE = 60_000L
 
 // 하나를 아직 못 읽거나 읽다 실패해도 나머지 값은 먼저 보이게 null로 시작한다.
 private fun <T> Flow<T?>.orNullOnStart(): Flow<T?> = onStart { emit(null) }.catch { emit(null) }

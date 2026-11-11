@@ -39,8 +39,30 @@ class ChartDisplaySmootherTest {
         val raw = (0..120).map { point(it * 1_000L, 360.0 + 20.0 * sin(it * Math.PI / 120)) }
         val display = ChartDisplaySmoother.smooth(series(raw), emptyList())
         assertEquals(raw[60].at, display.maxBy { it.value }.at)
-        assertTrue(display[60].value > 379.0)
+        // 4분 주기 봉우리는 페이스 보정(σ 15초)을 거쳐도 진폭의 90% 넘게 남는다.
+        assertTrue(display[60].value > 378.0)
         assertTrue(display[30].value > display[10].value)
+    }
+
+    @Test
+    fun `페이스는 30초 안쪽 GPS 흔들림을 걷어 내고 2분 주기 흐름은 남긴다`() {
+        // 앞뒤 1분은 보정 창이 잘려 빼고 본다.
+        val middle = start.plusSeconds(60)..start.plusSeconds(540)
+
+        fun wave(periodSeconds: Int) = (0..600).map { point(it * 1_000L, 420.0 + 30.0 * sin(it * 2 * Math.PI / periodSeconds)) }
+        val calm = ChartDisplaySmoother.smooth(series(wave(25)), emptyList()).filter { it.at in middle }
+        assertTrue(calm.all { abs(it.value - 420.0) < 3.0 })
+        val kept = ChartDisplaySmoother.smooth(series(wave(120)), emptyList()).filter { it.at in middle }
+        assertTrue(kept.maxOf { it.value } - 420.0 > 30.0 * 0.6)
+    }
+
+    @Test
+    fun `페이스 외 지표는 예전 보정 폭을 그대로 쓴다`() {
+        val raw = (0..120).map { point(it * 1_000L, 170.0 + 10.0 * sin(it * 2 * Math.PI / 25)) }
+        val pace = ChartDisplaySmoother.smooth(series(raw), emptyList())
+        val cadence = ChartDisplaySmoother.smooth(Series(Metric.CADENCE, raw, raw, emptyList()), emptyList())
+        val swing = { points: List<ChartPoint> -> points.subList(40, 80).let { p -> p.maxOf { it.value } - p.minOf { it.value } } }
+        assertTrue(swing(cadence) > swing(pace) * 5)
     }
 
     @Test

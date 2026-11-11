@@ -40,6 +40,9 @@ object GoalValidationCode {
 /** 목표 범위·단위 검사(FR-005~012, research R8~R10). 서버 GoalInputPolicy와 같은 규칙이다. */
 object GoalInputValidator {
     private const val MINUTE_MS = 60_000L
+
+    /** 최종 목표를 넣으려면 고정값도 정해야 한다(FR-005). 서버 계약 코드 목록([GoalValidationCode])에는 아직 없다. */
+    const val FIXED_VALUE_REQUIRED = "FIXED_VALUE_REQUIRED"
     private val worldRecordLimit = WorldRecordLimit()
 
     fun validate(
@@ -52,6 +55,30 @@ object GoalInputValidator {
             Axis.DISTANCE -> distanceViolations(input)
             Axis.RECORD -> recordViolations(input)
             Axis.WEIGHT -> weightViolations(input, currentWeightKg)
+        }
+
+    /**
+     * 최종 목표만 넣고 고정값을 비웠으면 위반이다(FR-005, 2026-11-09). 시간 고정은 목표 거리, 거리 고정은 목표 기록이 최종 목표다.
+     * [validate]와 서버 공용 표(shared/onboarding/goal-input-cases.json)에는 아직 넣지 않아 설정·서버 검사는 그대로다.
+     */
+    fun fixedValueViolation(
+        axis: Axis,
+        input: GoalInput,
+    ): GoalViolation? =
+        when (axis) {
+            Axis.DURATION -> {
+                GoalViolation(FIXED_VALUE_REQUIRED, "goal.durationMs").takeIf { input.durationMs == null && input.distanceMeters != null }
+            }
+
+            Axis.DISTANCE -> {
+                GoalViolation(FIXED_VALUE_REQUIRED, "goal.distanceMeters").takeIf {
+                    input.distanceMeters == null && input.targetTimeMs != null
+                }
+            }
+
+            Axis.RECORD, Axis.WEIGHT -> {
+                null
+            }
         }
 
     /**

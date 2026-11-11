@@ -32,4 +32,11 @@ class TargetTimeMessageTest {
         assertFalse(record("", "30").targetTimeTooSlow())
         assertFalse(record("5", "").targetTimeTooSlow())
     }
+
+    @Test
+    fun `온보딩 거리 고정 목표 기록도 1km당 15분보다 느리면 상한 문구다`() {
+        val distance = GoalUiState(loaded = true, axis = Axis.DISTANCE, distanceKm = "5")
+        assertTrue(distance.copy(recordMinutes = "76").fixedGoalTargetTimeTooSlow())
+        assertFalse(distance.copy(recordMinutes = "12").fixedGoalTargetTimeTooSlow())
+    }
 }

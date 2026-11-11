@@ -31,6 +31,7 @@
     <string name="debug_screens_assessment_invalid">측정 무효</string>
 
     <string name="debug_screens_stage_home">스테이지 홈</string>
+    <string name="debug_screens_next_goal">다음 목표 정하기</string>
 
     <string name="debug_screens_prerun_start">시작 화면</string>
     <string name="debug_screens_run">달리는 중</string>

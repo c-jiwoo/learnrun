@@ -9,6 +9,7 @@ import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.MeasurementResult
 import com.learnrun.core.domain.stage.model.StageLadder
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 
@@ -129,7 +130,7 @@ class DefaultJourneyRules(
         }
         return when (kind) {
             JourneyKind.HOLD -> {
-                preview(kind, fixed, first, firstPaceRange, fixed.goal, holdReason = null, recommended = null)
+                holdPreview(fixed, first, firstPaceRange, holdReason = null)
             }
 
             JourneyKind.EXTEND -> {
@@ -146,12 +147,11 @@ class DefaultJourneyRules(
         preview: JourneyPreview,
         journeyGoal: Goal?,
     ): JourneyPreview {
-        if (!preview.intermediateGoal) {
+        if (!preview.showsGoalPicker) {
             if (journeyGoal != null && journeyGoal != preview.journeyGoal) invalid(ValidationCodes.MISMATCH, "journeyGoal")
             return preview
         }
-        val goal = journeyGoal ?: invalid(ValidationCodes.REQUIRED, "journeyGoal")
-        val reachable = requireNotNull(preview.reachableGoal)
+        val goal = journeyGoal ?: preview.defaultIntermediate ?: invalid(ValidationCodes.REQUIRED, "journeyGoal")
         val first = preview.firstStageGoal
         val sameShape =
             goal.axis == preview.axis &&
@@ -183,13 +183,17 @@ class DefaultJourneyRules(
                     }
                 }
         if (!sameShape) invalid(ValidationCodes.MISMATCH, "journeyGoal")
-        val inRange =
-            if (preview.kind == JourneyKind.HOLD) {
-                holdValue(goal) > holdValue(first) && holdValue(goal) <= holdValue(reachable)
-            } else {
-                isHarder(preview.kind, goal, first) && !isHarder(preview.kind, goal, reachable)
-            }
-        if (!inRange) invalid(ValidationCodes.OUT_OF_RANGE, "journeyGoal")
+        // 후보는 그대로 받고, 직접 입력은 범위 안이고 입력 단위에 맞아야 한다. 단위에 맞지 않는 값도 받을 수 있는 값 밖이라 OUT_OF_RANGE다.
+        val range = preview.goalInputRange
+        val accepted =
+            goal in preview.intermediateOptions ||
+                (
+                    range != null &&
+                        isAligned(preview.kind, goal) &&
+                        difficulty(preview.kind, goal) >= difficulty(preview.kind, range.easiest) - config.tolerance &&
+                        difficulty(preview.kind, goal) <= difficulty(preview.kind, range.hardest) + config.tolerance
+                )
+        if (!accepted) invalid(ValidationCodes.OUT_OF_RANGE, "journeyGoal")
         val plan =
             calculator.create(
                 JourneyLadderInput(
@@ -206,6 +210,8 @@ class DefaultJourneyRules(
             journeyGoal = plan.journeyGoal,
             maxStageNumber = plan.maxStageNumber,
             firstGap = plan.firstGap,
+            // 늘리기·줄이기는 고른 여정 목표가 곧 최종 목표다(목표 하나로 합치기, 2026-11-09). 버티기 고정값은 그대로 둔다.
+            finalTarget = if (preview.kind == JourneyKind.HOLD) preview.finalTarget else plan.journeyGoal,
         )
     }
 
@@ -296,11 +302,55 @@ class DefaultJourneyRules(
         pace: PaceRange? = null,
     ): JourneyPreview {
         val kind = if (fixed.axis == Axis.DURATION) JourneyKind.EXTEND else JourneyKind.REDUCE
-        val final = fixed.finalTarget
-        // 최종 목표가 1단계보다 쉽거나 같으면 1단계 하나로 끝나는 여정이다. 깨면 다음 목표 정하기로 넘어간다.
-        val journeyTarget = final?.let { if (isHarder(kind, it, first)) it else first }
-        val recommended = if (final == null) recommendedFinalTarget(recommendedFrom, fixed) else null
-        return preview(kind, fixed, first, pace ?: paceAround(paceOf(kind, first)), journeyTarget, holdReason = null, recommended)
+        val recommended = if (fixed.finalTarget == null) recommendedFinalTarget(recommendedFrom, fixed) else null
+        return scoredPreview(kind, fixed, first, pace ?: paceAround(paceOf(kind, first)), recommended)
+    }
+
+    /**
+     * 늘리기·줄이기 여정을 푼다(FR-010, 2026-11-09). 30단계로 닿는지와 관계없이 후보 하나와 직접 입력 범위를 늘 둔다.
+     * 후보는 최종 목표가 1단계보다 어렵고 30단계로 닿으면 그 값, 아니면(못 닿거나 비었거나 1단계보다 어렵지 않으면)
+     * 닿을 수 있는 가장 어려운 값을 쉬운 쪽으로 입력 단위에 맞춘 값이다. 맞춘 값이 1단계보다 어렵지 않으면 맞추지 않은 값을 쓴다.
+     */
+    private fun scoredPreview(
+        kind: JourneyKind,
+        fixed: FixedValue,
+        first: Goal,
+        pace: PaceRange,
+        recommended: Goal?,
+    ): JourneyPreview {
+        val input =
+            JourneyLadderInput(
+                kind = kind,
+                axis = fixed.axis,
+                fixedDurationMs = fixed.durationMs,
+                targetDistanceMeters = fixed.distanceMeters,
+                firstStageGoal = first,
+                journeyGoal = null,
+                firstPaceRange = pace,
+            )
+        val raw = calculator.reachableGoal(input)
+        val reachable = alignEasier(kind, raw).takeIf { isHarder(kind, it, first) } ?: raw
+        val finalPlan =
+            fixed.finalTarget?.takeIf { isHarder(kind, it, first) }?.let {
+                try {
+                    calculator.create(input.copy(journeyGoal = it))
+                } catch (_: JourneyGoalUnreachableException) {
+                    null
+                }
+            }
+        val plan = finalPlan ?: calculator.create(input.copy(journeyGoal = reachable))
+        return journeyPreview(
+            kind = kind,
+            fixed = fixed,
+            first = first,
+            pace = pace,
+            plan = plan,
+            holdReason = null,
+            reachable = reachable,
+            options = listOf(plan.journeyGoal),
+            range = inputRange(kind, first, reachable),
+            recommended = recommended,
+        )
     }
 
     /** 버티기 1단계는 쉬지 않고 달린 시간·거리 × 0.9이고 여정 목표는 고정값이다(FR-036, research §12). */
@@ -319,27 +369,24 @@ class DefaultJourneyRules(
             }
         // 버티기 페이스 범위의 중심은 측정에서 쉬지 않고 달린 구간의 평균 페이스다(FR-007).
         val pace = paceAround(effort.durationMs / effort.distanceMeters)
-        return preview(JourneyKind.HOLD, fixed, first, pace, fixed.goal, reason, recommended = null)
+        return holdPreview(fixed, first, pace, reason)
     }
 
-    /** 여정을 푼다. 30단계로 여정 목표에 못 닿으면 중간 목표 후보를 만들고 가장 어려운 후보로 푼 값을 보여 준다(FR-010). */
-    private fun preview(
-        kind: JourneyKind,
+    /** 버티기 여정을 푼다. 30단계로 고정값에 못 닿으면 이정표 후보·직접 입력 범위를 만들고 가장 큰 후보로 푼 값을 보여 준다(FR-010). */
+    private fun holdPreview(
         fixed: FixedValue,
         first: Goal,
         pace: PaceRange,
-        journeyTarget: Goal?,
         holdReason: HoldReason?,
-        recommended: Goal?,
     ): JourneyPreview {
         val input =
             JourneyLadderInput(
-                kind = kind,
+                kind = JourneyKind.HOLD,
                 axis = fixed.axis,
                 fixedDurationMs = fixed.durationMs,
                 targetDistanceMeters = fixed.distanceMeters,
                 firstStageGoal = first,
-                journeyGoal = journeyTarget,
+                journeyGoal = fixed.goal,
                 firstPaceRange = pace,
             )
         var reachable: Goal? = null
@@ -349,10 +396,36 @@ class DefaultJourneyRules(
                 calculator.create(input)
             } catch (_: JourneyGoalUnreachableException) {
                 reachable = calculator.reachableGoal(input)
-                options = intermediateOptions(input, reachable)
+                options = holdMilestones(input, reachable)
                 calculator.create(input.copy(journeyGoal = options.last()))
             }
-        return JourneyPreview(
+        return journeyPreview(
+            kind = JourneyKind.HOLD,
+            fixed = fixed,
+            first = first,
+            pace = pace,
+            plan = plan,
+            holdReason = holdReason,
+            reachable = reachable,
+            options = options,
+            range = reachable?.let { inputRange(JourneyKind.HOLD, first, it) },
+            recommended = null,
+        )
+    }
+
+    private fun journeyPreview(
+        kind: JourneyKind,
+        fixed: FixedValue,
+        first: Goal,
+        pace: PaceRange,
+        plan: JourneyLadderPlan,
+        holdReason: HoldReason?,
+        reachable: Goal?,
+        options: List<Goal>,
+        range: JourneyGoalRange?,
+        recommended: Goal?,
+    ): JourneyPreview =
+        JourneyPreview(
             kind = kind,
             axis = fixed.axis,
             fixedDurationMs = fixed.durationMs,
@@ -370,39 +443,116 @@ class DefaultJourneyRules(
             defaultIntermediate = options.lastOrNull(),
             recommendedFinalTarget = recommended,
             ruleVersion = plan.ruleVersion,
+            goalInputRange = range,
         )
-    }
 
-    /**
-     * FR-010·research §10 중간 목표 후보. 버티기는 1단계보다 크고 닿을 수 있는 범위 안인 이정표, 늘리기·줄이기는 닿을 수 있는
-     * 최대값과 그보다 한두 칸 작은 값(최대값으로 만든 여정의 마지막 세 단계)이다. 쉬운 값에서 어려운 값 순서다.
-     */
-    private fun intermediateOptions(
+    /** FR-010·research §10 버티기 중간 목표 후보. 1단계보다 크고 닿을 수 있는 범위 안인 이정표이고 쉬운 값에서 어려운 값 순서다. */
+    private fun holdMilestones(
         input: JourneyLadderInput,
         reachable: Goal,
     ): List<Goal> {
-        val first = input.firstStageGoal
-        if (input.kind == JourneyKind.HOLD) {
-            val milestones =
-                if (input.axis == Axis.DURATION) {
-                    config.intermediateDurationMilestonesMs.map { Goal(Axis.DURATION, durationMs = it) }
-                } else {
-                    config.intermediateDistanceMilestonesMeters.map { Goal(Axis.DISTANCE, distanceMeters = it) }
-                }
-            val start = holdValue(first)
-            val end = holdValue(reachable)
-            return milestones
-                .filter { holdValue(it) > start && holdValue(it) <= end }
-                .ifEmpty { listOf(reachable) }
-        }
-        val open = calculator.create(input.copy(journeyGoal = null))
-        val last = open.maxStageNumber
-        return (maxOf(2, last - 2)..last)
-            .map { requireNotNull(calculator.stepAt(open, it)).maintenanceGoal }
-            .distinct()
-            .filter { isHarder(input.kind, it, first) }
+        val milestones =
+            if (input.axis == Axis.DURATION) {
+                config.intermediateDurationMilestonesMs.map { Goal(Axis.DURATION, durationMs = it) }
+            } else {
+                config.intermediateDistanceMilestonesMeters.map { Goal(Axis.DISTANCE, distanceMeters = it) }
+            }
+        val start = holdValue(input.firstStageGoal)
+        val end = holdValue(reachable)
+        return milestones
+            .filter { holdValue(it) > start && holdValue(it) <= end }
             .ifEmpty { listOf(reachable) }
     }
+
+    /**
+     * 직접 입력 범위(FR-010, 2026-11-09). 1단계보다 어려운 첫 단위 값부터 [reachable]을 쉬운 쪽으로 단위에 맞춘 값까지다.
+     * 단위는 기록·시간 1분, 거리 0.1km다. 범위 안에 단위에 맞는 값이 없으면 null이다.
+     */
+    private fun inputRange(
+        kind: JourneyKind,
+        first: Goal,
+        reachable: Goal,
+    ): JourneyGoalRange? {
+        val hardest = alignEasier(kind, reachable)
+        return when {
+            kind == JourneyKind.REDUCE -> {
+                val record = requireNotNull(first.targetTimeMs)
+                val easiest = first.copy(targetTimeMs = Math.floorDiv(record - 1, MINUTE_MS) * MINUTE_MS)
+                JourneyGoalRange(easiest, hardest, JourneyGoalUnit.MINUTE).takeIf { hardest.targetTimeMs!! <= easiest.targetTimeMs!! }
+            }
+
+            isHoldDuration(kind, first) -> {
+                val duration = requireNotNull(first.durationMs)
+                val easiest = first.copy(durationMs = (Math.floorDiv(duration, MINUTE_MS) + 1) * MINUTE_MS)
+                JourneyGoalRange(easiest, hardest, JourneyGoalUnit.MINUTE).takeIf { hardest.durationMs!! >= easiest.durationMs!! }
+            }
+
+            // 늘리기와 거리 버티기는 거리를 0.1km 단위로 받는다.
+            else -> {
+                val distance = requireNotNull(first.distanceMeters)
+                val easiest = first.copy(distanceMeters = (floor(distance / TENTH_KM_METERS + config.tolerance) + 1) * TENTH_KM_METERS)
+                JourneyGoalRange(easiest, hardest, JourneyGoalUnit.TENTH_KM).takeIf {
+                    hardest.distanceMeters!! >= easiest.distanceMeters!! - config.tolerance
+                }
+            }
+        }
+    }
+
+    /** 입력 단위에 맞추되 쉬운 쪽으로 옮긴다. 기록은 1분 올림, 버티기 시간은 1분 내림, 거리는 0.1km 내림이다. */
+    private fun alignEasier(
+        kind: JourneyKind,
+        goal: Goal,
+    ): Goal =
+        when {
+            kind == JourneyKind.REDUCE -> {
+                val record = requireNotNull(goal.targetTimeMs)
+                goal.copy(targetTimeMs = Math.floorDiv(record + MINUTE_MS - 1, MINUTE_MS) * MINUTE_MS)
+            }
+
+            isHoldDuration(kind, goal) -> {
+                goal.copy(durationMs = Math.floorDiv(requireNotNull(goal.durationMs), MINUTE_MS) * MINUTE_MS)
+            }
+
+            else -> {
+                goal.copy(distanceMeters = floorTo(requireNotNull(goal.distanceMeters), TENTH_KM_METERS))
+            }
+        }
+
+    /** 직접 입력 단위에 맞는지. 줄이기 기록·시간 버티기는 정분, 늘리기·거리 버티기 거리는 0.1km 배수다. */
+    private fun isAligned(
+        kind: JourneyKind,
+        goal: Goal,
+    ): Boolean =
+        when {
+            kind == JourneyKind.REDUCE -> {
+                requireNotNull(goal.targetTimeMs) % MINUTE_MS == 0L
+            }
+
+            isHoldDuration(kind, goal) -> {
+                requireNotNull(goal.durationMs) % MINUTE_MS == 0L
+            }
+
+            else -> {
+                val steps = requireNotNull(goal.distanceMeters) / TENTH_KM_METERS
+                abs(steps - Math.round(steps)) <= config.tolerance
+            }
+        }
+
+    private fun isHoldDuration(
+        kind: JourneyKind,
+        goal: Goal,
+    ): Boolean = kind == JourneyKind.HOLD && goal.axis == Axis.DURATION
+
+    /** 어려운 정도. 클수록 어렵다. 늘리기는 거리, 줄이기는 기록이 빠를수록, 버티기는 시간·거리다. */
+    private fun difficulty(
+        kind: JourneyKind,
+        goal: Goal,
+    ): Double =
+        when (kind) {
+            JourneyKind.EXTEND -> requireNotNull(goal.distanceMeters)
+            JourneyKind.REDUCE -> -requireNotNull(goal.targetTimeMs).toDouble()
+            JourneyKind.HOLD -> holdValue(goal)
+        }
 
     /** 프로필 목표에서 여정 축·고정값·최종 목표를 읽는다. 이전 RECORD 목표는 거리 고정 + 목표 기록으로 본다. */
     private fun fixedOf(target: ProfileStageTarget): FixedValue {
@@ -588,3 +738,7 @@ private fun invalid(
     code: String,
     field: String,
 ): Nothing = throw JourneyValidationException(code, field)
+
+// 여정 목표 직접 입력 단위(FR-010). 기록·시간 1분, 거리 0.1km.
+private const val MINUTE_MS = 60_000L
+private const val TENTH_KM_METERS = 100.0

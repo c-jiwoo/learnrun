@@ -4,6 +4,7 @@ import com.learnrun.core.data.db.RunFixtures
 import com.learnrun.core.data.db.entity.OutboxKind
 import com.learnrun.core.data.db.mapper.toAggregate
 import com.learnrun.core.data.db.mapper.toEntity
+import com.learnrun.core.data.repository.ProfileRepositoryImpl
 import com.learnrun.core.data.repository.StageRepositoryImpl
 import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.data.stage.remote.StageOutbox
@@ -63,7 +64,15 @@ class AssessmentGoldenExportTest {
         // 첫 여정 사다리는 stage-ladders:sync로 따로 보낸다. 서버 재생이 같은 사다리를 먼저 넣도록 함께 내보낸다.
         val stages = StageRepositoryImpl(account.databases, outbox, clock, StageRuleEngineImpl(), ids, stageOutbox = StageOutbox(outbox))
         repository =
-            AssessmentRepositoryImpl(account.databases, outbox, ids, stages, DefaultJourneyRules())
+            AssessmentRepositoryImpl(
+                account.databases,
+                outbox,
+                ids,
+                stages,
+                DefaultJourneyRules(),
+                // 프로필 PATCH가 같은 id 생성기를 쓰면 foundation sync 본문의 id가 밀려 공유 golden 파일이 바뀐다. 따로 둔다.
+                profiles = ProfileRepositoryImpl(account.databases, OutboxWriter(SeededIdGenerator(6100)), clock, SeededIdGenerator(6101)),
+            )
     }
 
     @After

@@ -15,14 +15,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -36,40 +35,50 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.learnrun.core.designsystem.component.JourneyGoalDirectInput
+import com.learnrun.core.designsystem.component.JourneyGoalInputUnit
+import com.learnrun.core.designsystem.component.JourneyGoalOption
+import com.learnrun.core.designsystem.component.JourneyGoalPicker
+import com.learnrun.core.designsystem.component.JourneyGoalStepTag
+import com.learnrun.core.designsystem.component.JourneyGoalStepper
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunChoiceChip
+import com.learnrun.core.designsystem.component.LearnRunConfirmDialog
+import com.learnrun.core.designsystem.component.LearnRunFormDialog
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
-import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
 import com.learnrun.core.designsystem.component.LearnRunSettingsNote
 import com.learnrun.core.designsystem.component.LearnRunSettingsPage
 import com.learnrun.core.designsystem.component.LearnRunSoftIconTile
-import com.learnrun.core.designsystem.component.LearnRunTextField
 import com.learnrun.core.designsystem.component.LearnRunTextLink
 import com.learnrun.core.designsystem.component.LearnRunToggleKey
 import com.learnrun.core.designsystem.component.diorama.SettingsKey
 import com.learnrun.core.designsystem.component.diorama.SettingsKeyTone
 import com.learnrun.core.designsystem.component.diorama.SettingsObjectKind
+import com.learnrun.core.designsystem.format.topicParticle
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.GoalChangeReservation
 import com.learnrun.core.domain.model.GoalChangeValue
 import com.learnrun.core.domain.model.Id
-import com.learnrun.core.domain.onboarding.GoalChangePlanner
-import com.learnrun.core.domain.onboarding.GoalValidationCode
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.onboarding.OnboardingRules
+import com.learnrun.core.domain.stage.JourneyGoalRange
+import com.learnrun.core.domain.stage.JourneyGoalSteps
+import com.learnrun.core.domain.stage.JourneyGoalUnit
+import com.learnrun.core.domain.stage.JourneyPreview
 import com.learnrun.feature.onboarding.R
 import com.learnrun.feature.onboarding.frequency.FrequencyStepper
 import com.learnrun.feature.onboarding.frequency.StepperTags
 import com.learnrun.feature.onboarding.goal.GoalActions
+import com.learnrun.feature.onboarding.goal.GoalAxisInput
+import com.learnrun.feature.onboarding.goal.GoalError
 import com.learnrun.feature.onboarding.goal.GoalTestTags
 import com.learnrun.feature.onboarding.goal.GoalUiState
+import com.learnrun.feature.onboarding.goal.fixedGoalAxis
 import com.learnrun.feature.onboarding.goal.kmText
 import com.learnrun.feature.onboarding.goal.label
-import com.learnrun.feature.onboarding.goal.targetTimeErrorText
-import com.learnrun.feature.onboarding.goal.targetTimeTooSlow
 import java.math.BigDecimal
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -87,12 +96,18 @@ object GoalSettingsTestTags {
     const val SAVED = "settings_goal_saved"
     const val ERROR = "settings_goal_error"
     const val MEASUREMENT = "settings_goal_measurement"
+    const val PICK = "settings_goal_pick"
+    const val PICK_INPUT = "settings_goal_pick_input"
+    const val PICK_STEP = "settings_goal_pick_step"
+    const val JOURNEY_END = "settings_goal_journey_end"
 
     val stepper = StepperTags("settings_goal_minus", "settings_goal_count", "settings_goal_plus")
 
     val frequencyStepper = StepperTags("settings_goal_frequency_minus", "settings_goal_frequency_count", "settings_goal_frequency_plus")
 
     fun axis(axis: Axis) = "settings_goal_axis_${axis.name}"
+
+    fun pickOption(index: Int) = "settings_goal_pick_option_$index"
 
     fun pending(id: Id) = "settings_goal_pending_$id"
 
@@ -115,8 +130,16 @@ fun GoalSettingsRoute(
     onBack: (() -> Unit)? = null,
     onReassess: () -> Unit = {},
     section: GoalSettingsSection? = null,
+    onJourneyReplaced: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // 목표를 바꿔 새 여정이 생기면 홈으로 보내 새 여정을 바로 보게 한다(FR-018).
+    LaunchedEffect(state.journeyReplaced) {
+        if (state.journeyReplaced) {
+            viewModel.consumeJourneyReplaced()
+            onJourneyReplaced()
+        }
+    }
     if (!state.loaded) return
     val today = remember(viewModel) { viewModel.today() }
     GoalSettingsScreen(
@@ -130,6 +153,7 @@ fun GoalSettingsRoute(
                 changeRecordMinutes = viewModel::changeRecordMinutes,
                 changeRecordSeconds = viewModel::changeRecordSeconds,
                 submit = viewModel::submit,
+                changeTargetDistance = viewModel::changeTargetDistance,
             ),
         onUseSuggestion = viewModel::useRecordSuggestion,
         onDecrease = viewModel::decrease,
@@ -139,12 +163,33 @@ fun GoalSettingsRoute(
         onReassess = onReassess,
         today = today,
         section = section,
+        pickActions =
+            GoalPickActions(
+                select = viewModel::selectPickOption,
+                changeInput = viewModel::changePickInput,
+                step = viewModel::stepPick,
+                confirm = viewModel::confirmPick,
+                dismiss = viewModel::dismissPick,
+            ),
+        onConfirmJourneyEnd = viewModel::confirmJourneyEnd,
+        onDismissJourneyEnd = viewModel::dismissJourneyEnd,
     )
 }
 
+/** 저장 전 닿는 목표 고르기(T182) 동작. 디버그 화면·테스트는 기본값(아무 일도 안 함)을 쓴다. */
+class GoalPickActions(
+    val select: (Int) -> Unit = {},
+    val changeInput: (String) -> Unit = {},
+    val step: (Goal) -> Unit = {},
+    val confirm: () -> Unit = {},
+    val dismiss: () -> Unit = {},
+)
+
 /**
- * 디자인 181 순서: 적용 시점 안내 → 목표 종류 키 → 목표 값 스테퍼 → 주간 빈도 키 → 실력 측정 → 아래 "변경 예약하기".
+ * 디자인 181 순서: 적용 시점 안내 → 목표 종류 키 → 목표 값 → 주간 빈도 키 → 실력 측정 → 아래 "저장".
+ * 목표 값은 온보딩 목표 화면과 같은 카드(고정값 + 선택 최종 목표)다(T182, 2026-11-09).
  * [section]을 주면 그 항목 카드만 남긴다. 운동 목표는 늘 바로 적용돼 적용 시점 안내를 두지 않는다.
+ * 저장 전 닿는 목표 고르기([GoalSettingsUiState.goalPick])와 여정 종료 확인([GoalSettingsUiState.confirmJourneyEnd])은 대화상자로 띄운다.
  */
 @Composable
 fun GoalSettingsScreen(
@@ -159,6 +204,9 @@ fun GoalSettingsScreen(
     onReassess: () -> Unit = {},
     today: LocalDate = LocalDate.now(ZoneId.systemDefault()),
     section: GoalSettingsSection? = null,
+    pickActions: GoalPickActions = GoalPickActions(),
+    onConfirmJourneyEnd: () -> Unit = {},
+    onDismissJourneyEnd: () -> Unit = {},
 ) {
     if (state.snapshot == null) return
     val colors = LearnRunTheme.colors
@@ -190,16 +238,12 @@ fun GoalSettingsScreen(
         if (showFrequency) Notice(state.hasStage, today, frequencyOnly = !showGoal)
         if (showGoal) {
             AxisCard(state.goal, goalActions)
-            ValueCard(state.goal, goalActions, state.recordSuggestionMs, onUseSuggestion)
-        }
-        // 주간 빈도 화면에서도 저장하면 현재 목표를 같이 검사하므로 위반 문구는 두 화면 모두 보인다.
-        state.goal.violations.firstOrNull()?.let {
-            Text(
-                text = stringResource(goalErrorText(it.code, state.goal.targetTimeTooSlow())),
-                style = LearnRunTheme.typography.bodySmall,
-                color = colors.cautionText,
-                modifier = Modifier.padding(horizontal = spacing.xs).testTag(GoalTestTags.ERROR),
-            )
+            // 위반 문구는 온보딩과 같이 입력 카드 안에 보인다.
+            GoalAxisInput(state.goal.axis?.fixedGoalAxis(), state.goal, goalActions)
+            state.recordSuggestionMs?.let { RecordSuggestion(it, onUseSuggestion) }
+        } else {
+            // 주간 빈도 화면에서도 저장하면 현재 목표를 같이 검사하므로 위반 문구를 보인다.
+            Box(Modifier.padding(horizontal = spacing.xs)) { GoalError(state.goal) }
         }
         if (showFrequency) {
             FrequencyCard(
@@ -251,6 +295,192 @@ fun GoalSettingsScreen(
             )
         }
     }
+    state.goalPick?.let { GoalPickDialog(it, pickActions) }
+    if (state.confirmJourneyEnd) {
+        LearnRunConfirmDialog(
+            title = stringResource(R.string.settings_goal_journey_end_title),
+            message = stringResource(R.string.settings_goal_journey_end_message),
+            confirmText = stringResource(R.string.settings_goal_journey_end_confirm),
+            dismissText = stringResource(R.string.settings_goal_journey_end_dismiss),
+            onConfirm = onConfirmJourneyEnd,
+            onDismiss = onDismissJourneyEnd,
+            modifier = Modifier.testTag(GoalSettingsTestTags.JOURNEY_END),
+        )
+    }
+}
+
+/**
+ * 30단계로 닿지 않는 최종 목표를 저장하려 할 때 닿는 목표를 고르게 한다(FR-029, 004 FR-010). 003 측정 결과 화면·004 다음 목표 정하기와
+ * 같은 [JourneyGoalPicker]이고 후보는 닿을 수 있는 가장 어려운 값 하나를 골라 둔다. 고른 값이 프로필 최종 목표가 된다.
+ */
+@Composable
+private fun GoalPickDialog(
+    pick: GoalPickUiState,
+    actions: GoalPickActions,
+) {
+    val preview = pick.preview
+    val range = preview.goalInputRange
+    LearnRunFormDialog(
+        title = stringResource(R.string.settings_goal_pick_title),
+        confirmText = stringResource(R.string.settings_goal_pick_confirm),
+        dismissText = stringResource(R.string.settings_goal_pick_dismiss),
+        onConfirm = actions.confirm,
+        onDismiss = actions.dismiss,
+        confirmEnabled = pick.canConfirm,
+    ) {
+        JourneyGoalPicker(
+            options = preview.intermediateOptions.map { JourneyGoalOption(journeyGoalText(it)) },
+            selectedIndex = pick.selectedIndex,
+            onSelect = actions.select,
+            modifier = Modifier.testTag(GoalSettingsTestTags.PICK),
+            notice = pickNotice(preview),
+            stepper = pick.steps?.let { pickStepper(it, pick.stepped, actions.step) },
+            directInput =
+                range?.takeIf { pick.steps == null }?.let {
+                    JourneyGoalDirectInput(
+                        value = pick.directText,
+                        onValueChange = actions.changeInput,
+                        unit = if (it.unit == JourneyGoalUnit.TENTH_KM) JourneyGoalInputUnit.KILOMETERS else JourneyGoalInputUnit.MINUTES,
+                        rangeText = rangeText(it),
+                        label = stringResource(R.string.settings_goal_pick_direct),
+                        errorText =
+                            pick.directError?.let {
+                                stringResource(
+                                    when (it) {
+                                        GoalPickDirectError.INVALID -> R.string.settings_goal_pick_invalid
+                                        GoalPickDirectError.OUT_OF_RANGE -> R.string.settings_goal_pick_out_of_range
+                                    },
+                                )
+                            },
+                    )
+                },
+            optionModifier = { Modifier.testTag(GoalSettingsTestTags.pickOption(it)) },
+            inputModifier = Modifier.testTag(GoalSettingsTestTags.PICK_INPUT),
+        )
+    }
+}
+
+/** 늘리기·줄이기 +/− 조절기(T192, 004 FR-010 2026-11-10). 고르기 창은 넣은 목표가 닿지 않을 때만 열려 시작 값은 어려운 쪽 끝이다. */
+@Composable
+private fun pickStepper(
+    steps: JourneyGoalSteps,
+    current: Goal?,
+    onStep: (Goal) -> Unit,
+): JourneyGoalStepper {
+    val index = steps.indexOf(current).takeIf { it >= 0 } ?: steps.startIndex
+    val goal = steps.values[index]
+    val reduce = steps.kind == JourneyKind.REDUCE
+    return JourneyGoalStepper(
+        value = stepValueText(goal, reduce),
+        prefix =
+            if (reduce) {
+                goal.distanceMeters?.let {
+                    stringResource(R.string.settings_goal_pick_step_distance, stringResource(R.string.settings_goal_pick_km, kmText(it)))
+                }
+            } else {
+                goal.durationMs?.let { stringResource(R.string.settings_goal_pick_step_duration, minutesText(it)) }
+            },
+        easyEnd = stepValueText(steps.easiest, reduce),
+        hardEnd = stepValueText(steps.hardest, reduce),
+        tag =
+            when {
+                steps.ownGoal -> JourneyGoalStepTag.MY_GOAL
+                reduce -> JourneyGoalStepTag.FASTEST
+                else -> JourneyGoalStepTag.FARTHEST
+            },
+        showTag = index == steps.startIndex,
+        canEasier = index > 0,
+        canHarder = index < steps.values.lastIndex,
+        onEasier = { steps.values.getOrNull(index - 1)?.let(onStep) },
+        onHarder = { steps.values.getOrNull(index + 1)?.let(onStep) },
+        testTagPrefix = GoalSettingsTestTags.PICK_STEP,
+    )
+}
+
+@Composable
+private fun stepValueText(
+    goal: Goal,
+    reduce: Boolean,
+): String =
+    if (reduce) {
+        minutesText(goal.targetTimeMs ?: 0)
+    } else {
+        stringResource(R.string.settings_goal_pick_km, kmText(goal.distanceMeters ?: 0.0))
+    }
+
+/** 닿지 않는 넣은 목표 경고. 넣은 값과 조사를 맞춘다(예: "넣은 목표 40분은", "넣은 목표 8km는", T189). */
+@Composable
+private fun pickNotice(preview: JourneyPreview): String {
+    val final = preview.finalTarget
+    val value =
+        when (preview.kind) {
+            JourneyKind.EXTEND -> final?.distanceMeters?.let { stringResource(R.string.settings_goal_pick_km, kmText(it)) }
+            else -> final?.targetTimeMs?.let { minutesText(it) }
+        } ?: return stringResource(R.string.settings_goal_pick_notice_plain)
+    return stringResource(R.string.settings_goal_pick_notice, value, topicParticle(value))
+}
+
+/** 늘리기 "30분 동안 5km", 줄이기 "5km 28분"(예전처럼 초가 있으면 "28분 30초"). */
+@Composable
+private fun journeyGoalText(goal: Goal): String {
+    val duration = goal.durationMs
+    val distance = goal.distanceMeters
+    val record = goal.targetTimeMs
+    return when {
+        duration != null && distance != null -> {
+            stringResource(R.string.settings_goal_pick_extend, (duration / MS_PER_MINUTE).toInt(), kmText(distance))
+        }
+
+        distance != null && record != null -> {
+            stringResource(R.string.settings_goal_pick_reduce, kmText(distance), minutesText(record))
+        }
+
+        else -> {
+            ""
+        }
+    }
+}
+
+@Composable
+private fun minutesText(ms: Long): String {
+    val seconds = ms / 1_000
+    val minutes = (seconds / SECONDS_PER_MINUTE).toInt()
+    val rest = (seconds % SECONDS_PER_MINUTE).toInt()
+    return if (rest == 0) {
+        stringResource(R.string.settings_goal_pick_minutes, minutes)
+    } else {
+        stringResource(R.string.settings_goal_pick_minutes_seconds, minutes, rest)
+    }
+}
+
+/** 직접 입력 범위 안내. 작은 수부터 쓴다(줄이기는 어려운 값이 작은 기록이다). */
+@Composable
+private fun rangeText(range: JourneyGoalRange): String =
+    if (range.unit == JourneyGoalUnit.TENTH_KM) {
+        val easiest = range.easiest.distanceMeters ?: 0.0
+        val hardest = range.hardest.distanceMeters ?: 0.0
+        stringResource(R.string.settings_goal_pick_range_km, kmText(minOf(easiest, hardest)), kmText(maxOf(easiest, hardest)))
+    } else {
+        val easiest = minutesOf(range.easiest)
+        val hardest = minutesOf(range.hardest)
+        stringResource(R.string.settings_goal_pick_range_minutes, minOf(easiest, hardest), maxOf(easiest, hardest))
+    }
+
+// 분 단위 범위 값. 줄이기는 기록, 시간 버티기는 시간이다.
+private fun minutesOf(goal: Goal): Int = ((goal.targetTimeMs ?: goal.durationMs ?: 0L) / MS_PER_MINUTE).toInt()
+
+/** 거리 고정 목표 기록을 비웠을 때 보이는 예상 기록 참고값(FR-029). 누르면 분 단위로 목표 기록 칸에 넣는다. */
+@Composable
+private fun RecordSuggestion(
+    suggestionMs: Long,
+    onUse: () -> Unit,
+) {
+    val seconds = suggestionMs / 1_000
+    LearnRunTextLink(
+        text = stringResource(R.string.settings_goal_record_suggestion, seconds / SECONDS_PER_MINUTE, seconds % SECONDS_PER_MINUTE),
+        onClick = onUse,
+        modifier = Modifier.padding(horizontal = LearnRunTheme.spacing.xs).testTag(GoalTestTags.RECORD_SUGGESTION),
+    )
 }
 
 /**
@@ -294,29 +524,27 @@ private data class AxisOption(
     @param:DrawableRes val icon: Int,
 )
 
+// 온보딩과 같은 시간 고정·거리 고정 두 개다(2026-11-09, FR-004). 이름·설명도 온보딩 카드와 같은 문구를 쓴다.
 private val axisOptions =
     listOf(
         AxisOption(
             Axis.DURATION,
-            R.string.settings_goal_axis_duration,
-            R.string.settings_goal_axis_duration_note,
+            R.string.onboarding_goal_card_duration,
+            R.string.onboarding_goal_howto_duration,
             DesignR.drawable.ic_lucide_timer,
         ),
         AxisOption(
             Axis.DISTANCE,
-            R.string.settings_goal_axis_distance,
-            R.string.settings_goal_axis_distance_note,
+            R.string.onboarding_goal_card_distance,
+            R.string.onboarding_goal_howto_distance,
             DesignR.drawable.ic_lucide_route,
-        ),
-        AxisOption(
-            Axis.RECORD,
-            R.string.settings_goal_axis_record,
-            R.string.settings_goal_axis_record_note,
-            DesignR.drawable.ic_lucide_zap,
         ),
     )
 
-/** 목표 종류 키 세 개를 한 줄에 두고, 고른 목표의 설명을 바로 아래에 보인다. 체중 줄이기는 설정에서 새로 고르지 않고, 이미 체중 목표면 아래 입력 카드만 보인다. */
+/**
+ * 목표 종류 키 두 개를 한 줄에 두고, 고른 목표가 여정을 어떻게 바꾸는지 바로 아래에 보인다.
+ * 예전 기록 줄이기는 거리 고정, 예전 체중 줄이기는 시간 고정으로 보인다([fixedGoalAxis]).
+ */
 @Composable
 private fun AxisCard(
     goal: GoalUiState,
@@ -335,14 +563,14 @@ private fun AxisCard(
             axisOptions.forEach { option ->
                 AxisKey(
                     option = option,
-                    selected = goal.axis == option.axis,
+                    selected = goal.axis?.fixedGoalAxis() == option.axis,
                     enabled = goal.loaded,
                     onClick = { actions.selectAxis(option.axis) },
                     modifier = Modifier.weight(1f).testTag(GoalSettingsTestTags.axis(option.axis)),
                 )
             }
         }
-        val selected = axisOptions.firstOrNull { it.axis == goal.axis }
+        val selected = axisOptions.firstOrNull { it.axis == goal.axis?.fixedGoalAxis() }
         AnimatedContent(targetState = selected, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "axisDescription") { option ->
             if (option != null) {
                 Text(
@@ -367,7 +595,7 @@ private fun AxisKey(
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
     LearnRunToggleKey(selected = selected, onClick = onClick, modifier = modifier, large = true, enabled = enabled) {
-        // 한 줄에 세 개를 두려고 아이콘 칸 아래에 제목을 쌓는다. 고른 키 위 아이콘 칸은 흰 면만, 나머지는 옅은 면 아래 lip을 깐다.
+        // 한 줄에 여러 개를 두려고 아이콘 칸 아래에 제목을 쌓는다. 고른 키 위 아이콘 칸은 흰 면만, 나머지는 옅은 면 아래 lip을 깐다.
         Column(
             Modifier.weight(1f).padding(vertical = spacing.md),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -384,178 +612,6 @@ private fun AxisKey(
                 style = LearnRunTheme.typography.label,
                 color = LocalContentColor.current,
                 maxLines = 1,
-            )
-        }
-    }
-}
-
-/** 고른 종류의 목표 값. 시간·거리는 −/+ 스테퍼, 기록 줄이기는 거리 스테퍼와 목표 기록 칸이다. */
-@Composable
-private fun ValueCard(
-    goal: GoalUiState,
-    actions: GoalActions,
-    recordSuggestionMs: Long?,
-    onUseSuggestion: () -> Unit,
-) {
-    when (goal.axis) {
-        Axis.DURATION -> {
-            // 비어 있으면 저장 값(목표 없음)대로 "목표 없음"을 보이고, +를 누르면 가장 짧은 시간부터 시작한다.
-            val minutes = goal.durationMinutes.toIntOrNull()
-            val range = OnboardingRules.DURATION_MINUTES
-            val step = OnboardingRules.DURATION_STEP_MINUTES
-            StepperCard(
-                title = stringResource(R.string.settings_goal_duration_title),
-                note = stringResource(R.string.settings_goal_duration_note, range.first, range.last, step),
-                value = minutes?.toString(),
-                unit = stringResource(R.string.settings_goal_unit_minutes),
-                canDecrease = minutes != null && minutes > range.first,
-                canIncrease = minutes == null || minutes < range.last,
-                onDecrease = { minutes?.let { actions.changeDuration((it - step).coerceIn(range).toString()) } },
-                onIncrease = { actions.changeDuration((minutes?.plus(step) ?: range.first).coerceIn(range).toString()) },
-                decreaseLabel = stringResource(R.string.settings_goal_duration_decrease, OnboardingRules.DURATION_STEP_MINUTES),
-                increaseLabel = stringResource(R.string.settings_goal_duration_increase, OnboardingRules.DURATION_STEP_MINUTES),
-            )
-        }
-
-        Axis.DISTANCE, Axis.RECORD -> {
-            DistanceCard(goal, actions)
-            if (goal.axis == Axis.RECORD) RecordTimeCard(goal, actions, recordSuggestionMs, onUseSuggestion)
-        }
-
-        // 체중 줄이기는 목표로 고르지 않는다. 예전 값은 시간으로 보인다(GoalUiState.withProfile).
-        Axis.WEIGHT, null -> {
-            Unit
-        }
-    }
-}
-
-@Composable
-private fun DistanceCard(
-    goal: GoalUiState,
-    actions: GoalActions,
-) {
-    val range = OnboardingRules.DISTANCE_RANGE_METERS
-    val step = OnboardingRules.DISTANCE_STEP_METERS
-    // 비어 있으면 저장 값(목표 없음)대로 "목표 없음"을 보이고, +를 누르면 가장 짧은 거리부터 시작한다.
-    val meters = goal.distanceKm.toDoubleOrNull()?.times(METERS_PER_KM)
-    StepperCard(
-        title = stringResource(R.string.settings_goal_distance_title),
-        note = stringResource(R.string.settings_goal_distance_note),
-        value = meters?.let(::kmText),
-        unit = stringResource(R.string.settings_goal_unit_km),
-        canDecrease = meters != null && meters > range.start,
-        canIncrease = meters == null || meters < range.endInclusive,
-        onDecrease = { meters?.let { actions.choosePreset((it - step).coerceIn(range)) } },
-        onIncrease = { actions.choosePreset((meters?.plus(step) ?: range.start).coerceIn(range)) },
-        decreaseLabel = stringResource(R.string.settings_goal_distance_decrease),
-        increaseLabel = stringResource(R.string.settings_goal_distance_increase),
-    )
-}
-
-private const val METERS_PER_KM = 1_000.0
-
-@Composable
-private fun RecordTimeCard(
-    goal: GoalUiState,
-    actions: GoalActions,
-    recordSuggestionMs: Long?,
-    onUseSuggestion: () -> Unit,
-) {
-    val spacing = LearnRunTheme.spacing
-    SectionCard(title = stringResource(R.string.settings_goal_record_title)) {
-        Row(Modifier.padding(top = spacing.md), horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
-            LearnRunTextField(
-                value = goal.recordMinutes,
-                onValueChange = actions.changeRecordMinutes,
-                suffix = stringResource(R.string.settings_goal_unit_minutes),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.weight(1f).testTag(GoalTestTags.RECORD_MINUTES),
-            )
-            LearnRunTextField(
-                value = goal.recordSeconds,
-                onValueChange = actions.changeRecordSeconds,
-                suffix = stringResource(R.string.settings_goal_unit_seconds),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.weight(1f).testTag(GoalTestTags.RECORD_SECONDS),
-            )
-        }
-        if (recordSuggestionMs != null) {
-            val seconds = recordSuggestionMs / 1_000
-            LearnRunTextLink(
-                text = stringResource(R.string.settings_goal_record_suggestion, seconds / SECONDS_PER_MINUTE, seconds % SECONDS_PER_MINUTE),
-                onClick = onUseSuggestion,
-                modifier = Modifier.testTag(GoalTestTags.RECORD_SUGGESTION),
-            )
-        }
-    }
-}
-
-/** 원본 목표 시간 카드. 왼쪽 제목·범위, 오른쪽 −·값·+ 키. 값이 바뀌면 숫자가 위아래로 넘어간다. [value]가 null이면 "목표 없음"을 보인다. */
-@Composable
-private fun StepperCard(
-    title: String,
-    note: String,
-    value: String?,
-    unit: String,
-    canDecrease: Boolean,
-    canIncrease: Boolean,
-    onDecrease: () -> Unit,
-    onIncrease: () -> Unit,
-    decreaseLabel: String,
-    increaseLabel: String,
-) {
-    val colors = LearnRunTheme.colors
-    val spacing = LearnRunTheme.spacing
-    val tags = GoalSettingsTestTags.stepper
-    LearnRunCard(
-        Modifier.fillMaxWidth().testTag(GoalSettingsTestTags.VALUE),
-        // 둥근 키의 터치 영역(48)이 보이는 크기(44)보다 커서 위아래 여백을 원본보다 조금 줄인다.
-        contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.md),
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(text = title, style = LearnRunTheme.typography.title, color = colors.textPrimary)
-                Text(text = note, style = LearnRunTheme.typography.caption, color = colors.textSecondary)
-            }
-            LearnRunRoundIconButton(
-                icon = DesignR.drawable.ic_lucide_minus,
-                contentDescription = decreaseLabel,
-                onClick = { if (canDecrease) onDecrease() },
-                modifier = Modifier.testTag(tags.minus),
-            )
-            Row(
-                modifier = Modifier.widthIn(min = LearnRunTheme.sizes.choiceTile + spacing.lg).testTag(tags.count),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                AnimatedContent(targetState = value, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "goalValue") {
-                    if (it == null) {
-                        Text(
-                            text = stringResource(R.string.settings_goal_none),
-                            style = LearnRunTheme.typography.label,
-                            color = colors.textSecondary,
-                        )
-                    } else {
-                        Row(verticalAlignment = Alignment.Bottom) {
-                            Text(
-                                text = it,
-                                style = LearnRunTheme.typography.numberLarge.copy(fontSize = LearnRunTheme.typography.display.fontSize),
-                            )
-                            Text(
-                                text = unit,
-                                style = LearnRunTheme.typography.label,
-                                color = colors.textPrimary,
-                                modifier = Modifier.padding(start = spacing.xxs / 2),
-                            )
-                        }
-                    }
-                }
-            }
-            LearnRunRoundIconButton(
-                icon = DesignR.drawable.ic_lucide_plus,
-                contentDescription = increaseLabel,
-                onClick = { if (canIncrease) onIncrease() },
-                modifier = Modifier.testTag(tags.plus),
             )
         }
     }
@@ -759,7 +815,7 @@ private fun stopwatchOf(goal: GoalUiState): SettingsObjectKind.Stopwatch {
     val minutes = stringResource(R.string.settings_goal_unit_minutes)
     val km = stringResource(R.string.settings_goal_unit_km)
     // 목표 값이 비어 있으면 단위도 비운다(단위만 떠 있지 않게).
-    return when (goal.axis) {
+    return when (goal.axis?.fixedGoalAxis()) {
         Axis.DURATION -> SettingsObjectKind.Stopwatch(goal.durationMinutes, minutes.takeIf { goal.durationMinutes.isNotBlank() }.orEmpty())
         Axis.DISTANCE, Axis.RECORD -> SettingsObjectKind.Stopwatch(goal.distanceKm, km.takeIf { goal.distanceKm.isNotBlank() }.orEmpty())
         Axis.WEIGHT, null -> SettingsObjectKind.Stopwatch("", "")
@@ -807,20 +863,3 @@ private fun goalText(
 }
 
 private fun kgText(kg: Double): String = BigDecimal.valueOf(kg).stripTrailingZeros().toPlainString()
-
-// 목표 입력 위반 문구. 온보딩 목표 화면(GoalScreen)과 같은 대응이다.
-@StringRes
-private fun goalErrorText(
-    code: String,
-    targetTimeTooSlow: Boolean,
-): Int =
-    when (code) {
-        GoalValidationCode.DURATION_OUT_OF_RANGE -> R.string.onboarding_goal_error_duration_range
-        GoalValidationCode.DURATION_STEP_MISMATCH -> R.string.onboarding_goal_error_duration_step
-        GoalValidationCode.DISTANCE_OUT_OF_RANGE -> R.string.onboarding_goal_error_distance_range
-        GoalValidationCode.DISTANCE_STEP_MISMATCH -> R.string.onboarding_goal_error_distance_step
-        GoalValidationCode.TARGET_DISTANCE_REQUIRED -> R.string.onboarding_goal_error_target_distance
-        GoalValidationCode.TARGET_TIME_OUT_OF_RANGE -> targetTimeErrorText(targetTimeTooSlow)
-        GoalChangePlanner.GOAL_REQUIRED_WITH_STAGE -> R.string.settings_goal_error_goal_required
-        else -> R.string.onboarding_save_failed
-    }

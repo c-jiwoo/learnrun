@@ -6,44 +6,36 @@ import com.learnrun.core.domain.stage.NextGoalInput
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
-// T157: 다음 목표 정하기 입력 칸 글과 NextGoalInput 사이 변환.
+// T157·T189: 다음 목표 정하기 고정값 칸 글과 NextGoalInput 사이 변환. 최종 목표 칸은 없고 넘겨받은 프로필 최종 목표만 붙인다.
 class NextGoalModelTest {
     private val thirtyMinutes = Goal(Axis.DURATION, durationMs = 1_800_000)
 
     @Test
-    fun `시간 고정은 분과 km로 읽고 최종 목표는 비워도 된다`() {
+    fun `시간 고정은 분으로 읽고 넘겨받은 최종 목표는 고정값이 같을 때만 붙인다`() {
+        val final = thirtyMinutes.copy(distanceMeters = 5_080.0)
+        assertEquals(ParsedNextGoal.Valid(NextGoalInput(Axis.DURATION, thirtyMinutes, final)), parseNextGoal(Axis.DURATION, "30", final))
+        assertEquals(ParsedNextGoal.Valid(NextGoalInput(Axis.DURATION, thirtyMinutes)), parseNextGoal(Axis.DURATION, " 30 "))
+        // 고정값이나 축을 바꾸면 예전 최종 목표는 쓰지 않는다.
         assertEquals(
-            ParsedNextGoal.Valid(NextGoalInput(Axis.DURATION, thirtyMinutes, thirtyMinutes.copy(distanceMeters = 5_080.0))),
-            parseNextGoal(Axis.DURATION, "30", "5.08"),
+            ParsedNextGoal.Valid(NextGoalInput(Axis.DURATION, Goal(Axis.DURATION, durationMs = 2_400_000))),
+            parseNextGoal(Axis.DURATION, "40", final),
         )
-        assertEquals(ParsedNextGoal.Valid(NextGoalInput(Axis.DURATION, thirtyMinutes)), parseNextGoal(Axis.DURATION, " 30 ", " "))
+        assertEquals(
+            ParsedNextGoal.Valid(NextGoalInput(Axis.DISTANCE, Goal(Axis.DISTANCE, distanceMeters = 5_000.0))),
+            parseNextGoal(Axis.DISTANCE, "5", final),
+        )
     }
 
     @Test
-    fun `거리 고정의 최종 목표 기록은 분초와 시분초와 분을 받는다`() {
-        val fixed = Goal(Axis.DISTANCE, distanceMeters = 10_000.0)
-        listOf("75:59" to 4_559_000L, "1:15:59" to 4_559_000L, "76" to 4_560_000L).forEach { (text, ms) ->
-            assertEquals(
-                ParsedNextGoal.Valid(NextGoalInput(Axis.DISTANCE, fixed, fixed.copy(targetTimeMs = ms))),
-                parseNextGoal(Axis.DISTANCE, "10", text),
-            )
-        }
+    fun `고정값이 비었거나 숫자가 아니면 입력 오류다`() {
+        assertEquals(ParsedNextGoal.Invalid(NextGoalInputError.FIXED_INVALID), parseNextGoal(Axis.DURATION, ""))
+        assertEquals(ParsedNextGoal.Invalid(NextGoalInputError.FIXED_INVALID), parseNextGoal(Axis.DURATION, "-3"))
+        assertEquals(ParsedNextGoal.Invalid(NextGoalInputError.FIXED_INVALID), parseNextGoal(Axis.DISTANCE, "5km"))
     }
 
     @Test
-    fun `숫자가 아니거나 60초를 넘는 기록은 입력 오류다`() {
-        assertEquals(ParsedNextGoal.Invalid(NextGoalInputError.FIXED_INVALID), parseNextGoal(Axis.DURATION, "", "5"))
-        assertEquals(ParsedNextGoal.Invalid(NextGoalInputError.FIXED_INVALID), parseNextGoal(Axis.DURATION, "-3", "5"))
-        assertEquals(ParsedNextGoal.Invalid(NextGoalInputError.FINAL_INVALID), parseNextGoal(Axis.DISTANCE, "10", "75:60"))
-        assertEquals(ParsedNextGoal.Invalid(NextGoalInputError.FINAL_INVALID), parseNextGoal(Axis.DURATION, "30", "5km"))
-    }
-
-    @Test
-    fun `저장된 목표를 입력 칸 글로 되돌린다`() {
+    fun `저장된 고정값을 입력 칸 글로 되돌린다`() {
         assertEquals("30", fixedText(thirtyMinutes))
         assertEquals("21.098", fixedText(Goal(Axis.DISTANCE, distanceMeters = 21_097.5)))
-        assertEquals("5.08", finalText(thirtyMinutes.copy(distanceMeters = 5_080.0)))
-        assertEquals("75:59", finalText(Goal(Axis.DISTANCE, distanceMeters = 10_000.0, targetTimeMs = 4_559_000)))
-        assertEquals("", finalText(null))
     }
 }

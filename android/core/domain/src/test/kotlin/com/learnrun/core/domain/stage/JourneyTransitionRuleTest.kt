@@ -36,6 +36,8 @@ import com.learnrun.core.domain.model.stage.MeasurementResult
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.model.stage.ReservationBoundary
 import com.learnrun.core.domain.model.stage.StageState
+import com.learnrun.core.domain.port.Patch
+import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.domain.stage.model.AppliedProfileGoal
 import com.learnrun.core.domain.stage.model.LadderBasis
 import com.learnrun.core.domain.stage.model.LadderSource
@@ -340,7 +342,9 @@ class JourneyTransitionRuleTest {
         val result = prepare(state(sixty), sixty, weight, runs = listOf(passed))
         val next = requireNotNull(result.ladder)
         assertEquals(1_800_000L, next.fixedDurationMs)
-        assertNull(next.finalTargetDistanceMeters)
+        // 2026-11-09: 최종 목표가 없으면 기본 여정 목표(닿을 수 있는 가장 먼 거리를 0.1km 내림)가 사다리 최종 목표다.
+        assertEquals(next.journeyGoal?.distanceMeters, next.finalTargetDistanceMeters)
+        assertEquals(false, next.intermediateGoal)
         assertEquals(JourneyKind.EXTEND, next.kind)
         assertEquals(AppliedProfileGoal.forJourney(ProfileStageTarget.of(Axis.WEIGHT, null, null)), next.appliedProfileGoal)
         assertTransition(state(sixty), sixty, result)
@@ -361,7 +365,7 @@ class JourneyTransitionRuleTest {
         // 최종 목표를 비워도 여정 값이 바뀐 것이다.
         val cleared =
             prepare(state(saved), saved, profile(Axis.DURATION, Goal(Axis.DURATION, durationMs = 1_800_000)), runs = listOf(passed))
-        assertNull(cleared.ladder?.finalTargetDistanceMeters)
+        assertEquals(cleared.ladder?.journeyGoal?.distanceMeters, cleared.ladder?.finalTargetDistanceMeters)
         assertNotEquals(next.id, cleared.ladder?.id)
     }
 
@@ -488,6 +492,78 @@ class JourneyTransitionRuleTest {
         val result = prepare(state(saved), saved, distanceProfile, runs = listOf(foreign, unfinished))
         assertEquals(appliedMeasurement().id, result.ladder?.basisMeasurementId)
     }
+
+    @Test
+    fun `T187 예전 늘리기 여정의 목표로 비어 있던 프로필 최종 목표를 채워도 여정을 바꾸지 않는다`() {
+        val noFinal = profile(Axis.DURATION, Goal(Axis.DURATION, durationMs = 1_800_000))
+        // 2026-11-09 이전 규칙: 최종 목표 없이 여정 목표만 정한 사다리.
+        val saved = journey(target = target(noFinal)).copy(finalTargetDistanceMeters = null, intermediateGoal = false)
+        assertEquals(JourneyKind.EXTEND, saved.kind)
+        val journeyGoal = requireNotNull(saved.journeyGoal?.distanceMeters)
+
+        val patch = requireNotNull(JourneyGoalProfileSync.patchFor(noFinal, saved))
+        val reconciled = noFinal.applied(patch)
+        assertEquals(Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = journeyGoal), reconciled.goal)
+        assertUnchanged(prepare(state(saved), saved, reconciled))
+        // 한 번 채우면 다시 맞추지 않는다.
+        assertNull(JourneyGoalProfileSync.patchFor(reconciled, saved))
+        // 사용자가 다른 최종 목표로 바꾸면 그대로 목표 변경이다.
+        val changed = reconciled.copy(goal = reconciled.goal?.copy(distanceMeters = journeyGoal + 100.0))
+        assertTransition(state(saved), saved, prepare(state(saved), saved, changed))
+    }
+
+    @Test
+    fun `T187 프로필 목표가 비었거나 예전 기록 줄이기면 고정값까지 사다리 값으로 채우고 여정은 그대로다`() {
+        val empty = profile(Axis.DURATION, null)
+        val extend = journey(target = target(empty)).copy(finalTargetDistanceMeters = null, intermediateGoal = false)
+        val filled = empty.applied(requireNotNull(JourneyGoalProfileSync.patchFor(empty, extend)))
+        assertEquals(1_800_000L, filled.goal?.durationMs)
+        assertEquals(extend.journeyGoal?.distanceMeters, filled.goal?.distanceMeters)
+        assertUnchanged(prepare(state(extend), extend, filled))
+
+        val record = profile(Axis.RECORD, Goal(Axis.RECORD, distanceMeters = 5_000.0), distance = 5_000.0)
+        val reduce = journey(target = target(record)).copy(finalTargetRecordMs = null, intermediateGoal = false)
+        assertEquals(JourneyKind.REDUCE, reduce.kind)
+        val reduced = record.applied(requireNotNull(JourneyGoalProfileSync.patchFor(record, reduce)))
+        assertEquals(Axis.DISTANCE, reduced.axis)
+        assertNull(reduced.targetDistanceMeters)
+        assertEquals(Goal(Axis.DISTANCE, distanceMeters = 5_000.0, targetTimeMs = reduce.journeyGoal?.targetTimeMs), reduced.goal)
+        assertUnchanged(prepare(state(reduce), reduce, reduced))
+    }
+
+    @Test
+    fun `T187 최종 목표가 이미 있거나 중간 목표 여정이거나 고정값이 다르면 프로필을 맞추지 않는다`() {
+        val noFinal = profile(Axis.DURATION, Goal(Axis.DURATION, durationMs = 1_800_000))
+        val saved = journey(target = target(noFinal)).copy(finalTargetDistanceMeters = null, intermediateGoal = false)
+        assertNull(JourneyGoalProfileSync.patchFor(durationProfile, saved))
+        assertNull(JourneyGoalProfileSync.patchFor(noFinal, saved.copy(intermediateGoal = true)))
+        assertNull(JourneyGoalProfileSync.patchFor(profile(Axis.DURATION, Goal(Axis.DURATION, durationMs = 2_400_000)), saved))
+        assertNull(JourneyGoalProfileSync.patchFor(distanceProfile, saved))
+        assertNull(JourneyGoalProfileSync.patchFor(noFinal, null))
+    }
+
+    @Test
+    fun `T187 줄이기 여정은 목표 기록이 비고 고정 거리가 같을 때만 한 번 채운다`() {
+        // 리뷰 반영: 줄이기 분기(이미 채움, 고정 거리 다름, 중간 목표, 축 다름)를 따로 확인한다.
+        val empty = profile(Axis.DISTANCE, Goal(Axis.DISTANCE, distanceMeters = 5_000.0))
+        val reduce = journey(target = target(empty)).copy(finalTargetRecordMs = null, intermediateGoal = false)
+        assertEquals(JourneyKind.REDUCE, reduce.kind)
+        val filled = empty.applied(requireNotNull(JourneyGoalProfileSync.patchFor(empty, reduce)))
+        assertEquals(Goal(Axis.DISTANCE, distanceMeters = 5_000.0, targetTimeMs = reduce.journeyGoal?.targetTimeMs), filled.goal)
+        assertUnchanged(prepare(state(reduce), reduce, filled))
+
+        assertNull(JourneyGoalProfileSync.patchFor(filled, reduce))
+        assertNull(JourneyGoalProfileSync.patchFor(profile(Axis.DISTANCE, Goal(Axis.DISTANCE, distanceMeters = 10_000.0)), reduce))
+        assertNull(JourneyGoalProfileSync.patchFor(empty, reduce.copy(intermediateGoal = true)))
+        assertNull(JourneyGoalProfileSync.patchFor(profile(Axis.DURATION, Goal(Axis.DURATION, durationMs = 1_800_000)), reduce))
+    }
+
+    private fun UserProfile.applied(patch: ProfilePatch): UserProfile =
+        copy(
+            axis = (patch.axis as Patch.Set).value,
+            goal = (patch.goal as Patch.Set).value,
+            targetDistanceMeters = (patch.targetDistanceMeters as Patch.Set).value,
+        )
 
     private fun prepare(
         before: StageState,

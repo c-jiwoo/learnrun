@@ -3,7 +3,7 @@
     <!-- 004 다음 목표 정하기(FR-039·FR-040) -->
     <string name="next_goal_title">다음 목표 정하기</string>
     <string name="next_goal_back">돌아가기</string>
-    <string name="next_goal_intro">여정을 끝까지 왔어요. 다음 여정의 고정값과 최종 목표를 정하면 1단계는 마지막으로 깬 기록에서 시작해요.</string>
+    <string name="next_goal_intro">여정을 끝까지 왔어요. 다음 여정의 고정값과 목표를 정하면 1단계는 마지막으로 깬 기록에서 시작해요.</string>
     <string name="next_goal_long_break_title">오랜만에 달려요</string>
     <string name="next_goal_long_break_body">마지막 러닝에서 14일이 넘게 지났어요. 실력을 다시 재면 지금 몸 상태에 맞춰 1단계를 정해요. 재지 않고 시작하면 마지막으로 깬 기록으로 정해요.</string>
     <string name="next_goal_reassess">실력 다시 재기</string>
@@ -12,15 +12,9 @@
     <string name="next_goal_axis_distance">거리 고정</string>
     <string name="next_goal_fixed_duration">고정 시간</string>
     <string name="next_goal_fixed_distance">고정 거리</string>
-    <string name="next_goal_final_distance">최종 목표 거리</string>
-    <string name="next_goal_final_record">최종 목표 기록</string>
     <string name="next_goal_unit_minutes">분</string>
     <string name="next_goal_unit_km">km</string>
-    <string name="next_goal_final_placeholder_record">75:59</string>
-    <string name="next_goal_final_optional">비워 두면 추천 목표로 시작해요</string>
     <string name="next_goal_fixed_invalid">숫자로 입력해 주세요</string>
-    <string name="next_goal_final_invalid_distance">km 숫자로 입력해 주세요</string>
-    <string name="next_goal_final_invalid_record">분:초로 입력해 주세요 (예: 75:59)</string>
     <string name="next_goal_preview_title">다음 여정 미리보기</string>
     <string name="next_goal_preview_journey">여정</string>
     <string name="next_goal_preview_journey_value">%1$s %2$s</string>
@@ -29,9 +23,20 @@
     <string name="next_goal_preview_intermediate">중간 목표</string>
     <string name="next_goal_preview_stages">단계 수</string>
     <string name="next_goal_preview_stage_count">%1$d단계</string>
-    <string name="next_goal_preview_recommended">추천 최종 목표 %1$s</string>
     <string name="next_goal_preview_loading">미리보기를 계산하는 중</string>
     <string name="next_goal_intermediate_title">이번 여정의 중간 목표</string>
+    <string name="next_goal_my_goal_title">내 목표</string>
+    <string name="next_goal_achieved_title">목표를 이뤘어요! 새 목표를 정해요</string>
+    <!-- %1$s 넣은 목표 값(40분, 8km), %2$s 은/는 -->
+    <string name="next_goal_unreachable_notice">넣은 목표 %1$s%2$s 이번 여정에서 닿기 어려워요</string>
+    <string name="next_goal_direct_label">직접 넣기</string>
+    <!-- 늘리기·줄이기 여정 목표 +/− 조절기 값 위 작은 글(T192, 004 FR-010 2026-11-10) -->
+    <string name="next_goal_step_duration">%1$s 동안</string>
+    <string name="next_goal_step_distance">%1$s를</string>
+    <string name="next_goal_direct_range_minutes">%1$s~%2$s분 사이로 넣어 주세요</string>
+    <string name="next_goal_direct_range_km">%1$s~%2$skm 사이로 넣어 주세요</string>
+    <string name="next_goal_direct_invalid">숫자로 넣어 주세요</string>
+    <string name="next_goal_direct_out_of_range">이번 여정에서 닿을 수 있는 범위 밖이에요</string>
     <string name="next_goal_intermediate_body">30단계로는 최종 목표 %1$s까지 닿지 않아요. 이번 여정에서 닿을 목표를 골라요.</string>
     <string name="next_goal_error_range">목표가 정할 수 있는 범위를 벗어났어요. 시간은 120분, 거리는 42.195km까지이고 기록은 세계 기록보다 느려야 해요.</string>
     <string name="next_goal_error_not_awaiting">이미 새 여정을 시작했거나 여정 마지막 단계를 아직 깨지 않았어요.</string>
