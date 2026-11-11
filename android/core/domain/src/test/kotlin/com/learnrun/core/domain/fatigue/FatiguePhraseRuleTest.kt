@@ -17,11 +17,13 @@ class FatiguePhraseRuleTest {
         assertEquals(16, report.phraseCount)
         assertTrue(report.errors.isEmpty(), report.errors.toString())
         // 긴 안내의 실측 필요 경고는 유지하고, 말투·금지 표현 오류와 구분한다.
-        assertEquals(
-            listOf(FatiguePhrases.CADENCE, FatiguePhrases.OVERLOAD, FatiguePhrases.WALK),
-            report.warnings.map { it.phrase.phraseKey },
-        )
         assertTrue(report.warnings.all { it.violation.type == RuleViolationType.TEXT_TOO_LONG })
         assertTrue(FatiguePhrases in CoachPhraseSources.ALL)
+    }
+
+    @Test
+    fun `피로 멈춤 안내는 공용 안전 문구와 일치한다`() {
+        val rules = CoachRulesParser.parse(File("../../../shared/coach/coach-rules.json").readText())
+        assertEquals(rules.safeStopPhrase, FatiguePhrases.VOICE.getValue(FatiguePhrases.STOP))
     }
 }

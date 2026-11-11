@@ -8,6 +8,14 @@
 - 재생 스트림(`TrackReplaySource`): `TRACK_400M_5LAPS`, `TUNNEL_60S`, `SIGNAL_WAIT_30S`, `WEST_WIND_6MPS`, `SPRINT_THEN_EASY`, `SWAY_1MIN`, `CADENCE_LOW_40PCT`.
 - 실기기: Galaxy S 시리즈 1대(One UI, 배터리 최적화 제외 완료), Pixel 1대. 블루투스 이어폰, 음악 앱.
 
+### 안내 문구 변경의 머지 전 확인 (S15P31E104-518)
+
+길이 경고가 있는 `assessment.start`, `fatigue.cadence`, `fatigue.overload`, `fatigue.walk`,
+`tracking.location_lost`, `pace.first_km_overload`, `pace.back_in_range`, `split.km`은 실기기 청취와 재생 시간 확인을 마친 뒤 머지한다.
+삼성 오프라인 한국어 음성1과 기본 TTS 전환 경로에서 각각 발음·기기·엔진·재생 시간을 기록하고, 한 발화 3초 기준을 확인한다.
+`split.km`은 페이스 유무와 남은 시간·거리의 실제 숫자를 채워 확인한다. 기준을 넘으면 문구를 줄인 뒤 다시 측정한다.
+자동 테스트의 길이 경고는 실측 통과를 의미하지 않으며, 실측 전에는 Draft를 유지한다.
+
 ## 1. 자동 테스트 (JUnit5, fake clock)
 
 | 시나리오 | 기대 결과 | 근거 |

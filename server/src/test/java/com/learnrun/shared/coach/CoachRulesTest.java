@@ -72,7 +72,7 @@ class CoachRulesTest {
           CoachRules rules = context.getBean(CoachRules.class);
           assertEquals(sourceVersion, rules.getVersion());
           assertEquals(sourceHash, rules.getSha256());
-          assertEquals("멈추고 쉬어요", rules.getCharacter().safeStopPhrase());
+          assertEquals("잠시 멈추고 쉬세요", rules.getCharacter().safeStopPhrase());
           assertEquals(SpeechLevel.HAEYO, rules.getCharacter().speechLevel());
           assertFalse(rules.getCharacter().forbiddenExpressions().isEmpty());
         });

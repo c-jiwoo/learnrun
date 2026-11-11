@@ -144,7 +144,7 @@ class CoachPhraseRuleCheckerTest {
             assertEquals(1, parsed.maxSentencesPerUtterance)
             assertEquals(3000L, parsed.maxSpeechDurationMs)
             assertEquals(20, parsed.textWarningLength)
-            assertEquals("멈추고 쉬어요", parsed.safeStopPhrase)
+            assertEquals("잠시 멈추고 쉬세요", parsed.safeStopPhrase)
             assertTrue(parsed.forbiddenExpressions.contains("진단"))
             // 기본 안전 문구도 규칙을 통과해야 한다.
             assertEquals(emptyList<RuleViolation>(), checker.check(parsed.safeStopPhrase, CoachChannel.VOICE, parsed))

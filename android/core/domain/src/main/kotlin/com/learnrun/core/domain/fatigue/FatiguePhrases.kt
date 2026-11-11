@@ -6,7 +6,7 @@ import com.learnrun.core.domain.port.PhraseRegistry
 
 /**
  * 008 코치 음성 문구(FR-018~FR-023). `CoachPhraseSources.ALL`에 등록해 `checkCoachPhrases`가 001 코치 규칙으로 검사한다.
- * `shared/coach/coach-rules.json`은 규칙 원본이라 문구를 넣지 않는다. 원인·질환·의료 판단을 말하지 않는다.
+ * 멈춤 안내는 `shared/coach/coach-rules.json`의 `safeStopPhrase`와 맞춘다. 원인·질환·의료 판단을 말하지 않는다.
  */
 object FatiguePhrases : PhraseSource {
     const val CADENCE = "fatigue.cadence"

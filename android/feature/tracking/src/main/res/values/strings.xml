@@ -26,7 +26,7 @@
     <string name="run_paused">일시정지 중</string>
     <string name="run_stopped">멈춤(판정 제외)</string>
     <string name="run_signal_lost">위치 신호가 약해요</string>
-    <string name="run_goal_completed">목표를 채웠어요</string>
+    <string name="run_goal_completed">오늘 목표를 달성했어요</string>
     <string name="run_pause">일시정지</string>
     <string name="run_resume">다시 달리기</string>
     <string name="run_finish_hold">길게 눌러 종료</string>
@@ -67,8 +67,8 @@
     <string name="run_pace_waiting_gauge">신호가 돌아오면 다시 재요</string>
     <!-- 지도 위 마지막 음성 안내 말풍선. -->
     <string name="run_voice_muted">코칭 음성을 껐어요</string>
-    <string name="run_voice_fast">조금 빨라요</string>
-    <string name="run_voice_cadence">발걸음이 느려졌어요, 박자에 맞춰요</string>
+    <string name="run_voice_fast">속도를 조금 줄이세요</string>
+    <string name="run_voice_cadence">발걸음이 느려졌어요, 박자에 맞춰 달리세요</string>
     <string name="run_coaching_mute">코칭 음성 끄기</string>
     <string name="run_coaching_unmute">코칭 음성 켜기, 지금 꺼져 있어요</string>
     <string name="run_gps_weak_title">GPS 신호가 약해요</string>
@@ -85,7 +85,7 @@
     <string name="run_rule_challenge_no_promotion">이번 기록 도전으로는 승급하지 않아요.</string>
     <!-- 목표 도달 카드. -->
     <string name="run_goal_tag">목표 달성</string>
-    <string name="run_goal_title">목표를 채웠어요!</string>
+    <string name="run_goal_title">오늘 목표를 달성했어요!</string>
     <string name="run_goal_body">%1$d분을 한 번에 이어 달렸어요. 끝낼 때까지 기록은 계속 남아요.</string>
     <!-- 연속 조건이 없는 달리기(거리를 채우는 달리기 등). 연속 시간을 말하지 않는다(006 FR-038·FR-039). -->
     <string name="run_goal_body_distance">목표 %1$s km를 채웠어요. 끝낼 때까지 기록은 계속 남아요.</string>

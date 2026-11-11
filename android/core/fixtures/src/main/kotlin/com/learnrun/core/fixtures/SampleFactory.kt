@@ -70,7 +70,7 @@ internal object SampleVersions {
     const val STAGE_RULE = "stage-2.0.0"
 
     // shared/coach/coach-rules.json version
-    const val COACH = "1.0.0"
+    const val COACH = "1.0.1"
 }
 
 /** UUIDv4 비트를 맞춘 결정적 id. */
