@@ -5,8 +5,8 @@ import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.model.run.Tracking
-import com.learnrun.core.domain.tracking.CadenceDiagnostics
 import com.learnrun.core.domain.report.UploadHoldRepository
+import com.learnrun.core.domain.tracking.CadenceDiagnostics
 import com.learnrun.core.domain.tracking.LocationUpdates
 import com.learnrun.core.domain.tracking.MonotonicClock
 import com.learnrun.core.domain.tracking.PolicyInput
