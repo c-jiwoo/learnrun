@@ -164,6 +164,8 @@ class SimulatorSession(
         val bootCount: () -> Int,
         val profiles: ProfileRepository,
         val plans: TodayRunPlanReader,
+        /** 지금 계정의 유효한 AI·학습 동의 가운데 가장 늦은 동의 시각. 가상 시작 시각을 이보다 앞에 두지 않는다(T131). */
+        val latestConsentAt: suspend () -> Instant? = { null },
     )
 
     data class Status(
@@ -444,6 +446,7 @@ class SimulatorSession(
                         support.elapsedRealtimeNanos(),
                         support.bootCount(),
                         shiftInitialData = options.startState == StartState.SCENARIO,
+                        notBefore = support.latestConsentAt()?.plus(CONSENT_MARGIN),
                     )
             ) {
                 is ScenarioClockShift.Result.Rejected -> return failed(result.reason)
@@ -1092,6 +1095,9 @@ class SimulatorSession(
 
         // 시작한 엔진이 첫 가상 대기를 걸 때까지 기다리는 상한(실제 시간)과 확인 간격
         private const val ENGINE_WAITER_MS = 3_000L
+
+        // 동의 시각과 가상 시작 시각이 같으면 서버 비교(동의가 시작보다 뒤인가)에서 경계가 흔들리지 않게 1초 띄운다.
+        private val CONSENT_MARGIN: java.time.Duration = java.time.Duration.ofSeconds(1)
         private const val WAITER_POLL_MS = 10L
         private const val MAX_APP_INTERVAL_MS = 1_000L
 

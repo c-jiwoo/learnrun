@@ -17,6 +17,7 @@ import com.learnrun.app.simulator.storage.ExecutionLogStore
 import com.learnrun.app.simulator.storage.InitialDataSeeder
 import com.learnrun.app.simulator.storage.OperationalBackup
 import com.learnrun.app.simulator.storage.SimulatorStorage
+import com.learnrun.app.simulator.storage.latestActiveConsentAt
 import com.learnrun.app.simulator.ui.AppBaseline
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.domain.model.run.FatigueSignal
@@ -112,6 +113,19 @@ object SimulatorModule {
                     bootCount = { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0) },
                     profiles = profiles,
                     plans = plans,
+                    latestConsentAt = {
+                        val userId = databases.currentUserId()
+                        val db = databases.currentOrNull()
+                        if (userId == null || db == null) {
+                            null
+                        } else {
+                            db
+                                .consentRecordDao()
+                                .listAll(userId.toString())
+                                .filter { it.withdrawnAt == null }
+                                .maxOfOrNull { it.agreedAt }
+                        }
+                    },
                 ),
             suppressFinished = holder::suppressFinished,
         )
