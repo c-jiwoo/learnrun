@@ -3,8 +3,8 @@ package com.learnrun.core.designsystem.component
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -28,9 +28,11 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,6 +60,8 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -183,7 +187,7 @@ private fun SheetBody(
             modifier
                 .fillMaxWidth()
                 .onSizeChanged { drag.heightPx = it.height }
-                .graphicsLayer { translationY = drag.offset.value }
+                .graphicsLayer { translationY = drag.offset }
                 // 손잡이나 시트를 끌어내리면 따라 내려오고, 충분히 끌거나 빠르게 튕기면 닫는다. 안쪽 스크롤이 맨 위면 남은 끌기를 받는다.
                 .nestedScroll(drag.connection)
                 .draggable(
@@ -228,16 +232,31 @@ private fun SheetBody(
     }
 }
 
-/** 시트 끌어내리기 상태. [offset]만큼 아래로 밀어 그리고, 손을 떼면 [settle]이 닫을지 되돌릴지 정한다. */
+/**
+ * 시트 끌어내리기 상태. [offset]만큼 아래로 밀어 그리고, 손을 떼면 [settle]이 닫을지 되돌릴지 정한다.
+ * 끄는 동안의 값은 같은 프레임에 여러 번 와도 바로 쌓이게 상태에 직접 더하고, 되돌리는 움직임만 코루틴으로 돌린다.
+ */
 private class SheetDrag(
     private val scope: CoroutineScope,
     private val flingThreshold: Float,
+    private val exitMillis: Long,
     private val onDismissRequest: () -> Unit,
 ) {
-    val offset = Animatable(0f)
+    var offset by mutableFloatStateOf(0f)
+        private set
     var heightPx = 0
+    private var settling: Job? = null
 
-    val draggable = DraggableState { delta -> scope.launch { offset.snapTo((offset.value + delta).coerceAtLeast(0f)) } }
+    /** [delta]만큼 옮기고 실제로 옮긴 양을 돌려준다. 시트는 제자리보다 위로 올라가지 않는다. */
+    fun dragBy(delta: Float): Float {
+        settling?.cancel()
+        val next = (offset + delta).coerceAtLeast(0f)
+        val used = next - offset
+        offset = next
+        return used
+    }
+
+    val draggable = DraggableState { delta -> dragBy(delta) }
 
     val connection =
         object : NestedScrollConnection {
@@ -246,10 +265,8 @@ private class SheetDrag(
                 available: Offset,
                 source: NestedScrollSource,
             ): Offset {
-                if (available.y >= 0f || offset.value <= 0f) return Offset.Zero
-                val used = maxOf(available.y, -offset.value)
-                scope.launch { offset.snapTo(offset.value + used) }
-                return Offset(0f, used)
+                if (available.y >= 0f || offset <= 0f) return Offset.Zero
+                return Offset(0f, dragBy(available.y))
             }
 
             // 안쪽 스크롤이 맨 위라 남은 아래 끌기는 시트를 내린다.
@@ -259,28 +276,40 @@ private class SheetDrag(
                 source: NestedScrollSource,
             ): Offset {
                 if (source != NestedScrollSource.UserInput || available.y <= 0f) return Offset.Zero
-                scope.launch { offset.snapTo(offset.value + available.y) }
-                return Offset(0f, available.y)
+                return Offset(0f, dragBy(available.y))
             }
 
             override suspend fun onPreFling(available: Velocity): Velocity {
-                if (offset.value <= 0f) return Velocity.Zero
+                if (offset <= 0f) return Velocity.Zero
                 settle(available.y)
                 return available
             }
         }
 
-    suspend fun settle(velocity: Float) {
-        if (offset.value > heightPx * DISMISS_FRACTION || (offset.value > 0f && velocity > flingThreshold)) {
+    fun settle(velocity: Float) {
+        if (offset > heightPx * DISMISS_FRACTION || (offset > 0f && velocity > flingThreshold)) {
             onDismissRequest()
+            // 쓰는 쪽이 닫기를 받아들이면 닫는 움직임이 끝나며 이 scope도 끝난다. 그 뒤에도 남아 있으면 닫기를 거절한 것이라 제자리로 올린다.
+            settling =
+                scope.launch {
+                    delay(exitMillis + REFUSED_GRACE_MILLIS)
+                    animateBack()
+                }
         } else {
-            offset.animateTo(0f)
+            settling = scope.launch { animateBack() }
         }
+    }
+
+    private suspend fun animateBack() {
+        animate(offset, 0f) { value, _ -> offset = value }
     }
 
     private companion object {
         // 시트 높이의 이 비율보다 더 끌면 닫는다.
         const val DISMISS_FRACTION = 0.25f
+
+        // 닫는 움직임(motion.exit)이 끝나고 composition에서 빠지기까지 여유.
+        const val REFUSED_GRACE_MILLIS = 100L
     }
 }
 
@@ -289,9 +318,12 @@ private fun rememberSheetDrag(onDismissRequest: () -> Unit): SheetDrag {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val dismiss by rememberUpdatedState(onDismissRequest)
-    // 손을 뗄 때 이 속도(초당)보다 빠르게 아래로 튕기면 끈 거리가 짧아도 닫는다. Material 시트와 같은 값이다.
+    // 손을 뗄 때 이 속도(초당)보다 빠르게 아래로 튕기면 끈 거리가 짧아도 닫는다. 값은 기기에서 손으로 튕겨 보며 정했다.
     val flingThreshold = with(density) { SHEET_FLING_THRESHOLD.toPx() }
-    return remember(scope, flingThreshold) { SheetDrag(scope, flingThreshold) { dismiss() } }
+    val exitMillis =
+        LearnRunTheme.motion.exit.durationMillis
+            .toLong()
+    return remember(scope, flingThreshold, exitMillis) { SheetDrag(scope, flingThreshold, exitMillis) { dismiss() } }
 }
 
 private val SHEET_FLING_THRESHOLD = 125.dp
