@@ -55,4 +55,27 @@ class StageGoalRowsTest {
         composeRule.onNodeWithTag("stage_selection_expected").assertExists()
         composeRule.onNodeWithTag(TARGET_TAG).assertDoesNotExist()
     }
+
+    @Test
+    fun holdKeepsGoalSentenceEvenWithDurationAndDistance() {
+        show(Goal(Axis.DURATION, durationMs = 30 * 60_000L, distanceMeters = 3_590.0), JourneyKind.HOLD)
+        composeRule.onNodeWithTag(TARGET_TAG).assertDoesNotExist()
+        composeRule.onNodeWithText("목표 거리").assertDoesNotExist()
+    }
+
+    @Test
+    fun recordGoalHasNoTargetOrExpectedRow() {
+        show(Goal(Axis.RECORD, distanceMeters = 5_000.0, targetTimeMs = 36 * 60_000L), null)
+        composeRule.onNodeWithText("목표 기록").assertExists()
+        composeRule.onNodeWithTag(TARGET_TAG).assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_expected").assertDoesNotExist()
+    }
+
+    @Test
+    fun distanceOnlyGoalKeepsExpectedTime() {
+        show(Goal(Axis.DISTANCE, distanceMeters = 5_000.0), null)
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextEquals("5km")
+        composeRule.onNodeWithText("예상 시간").assertExists()
+        composeRule.onNodeWithTag(TARGET_TAG).assertDoesNotExist()
+    }
 }
