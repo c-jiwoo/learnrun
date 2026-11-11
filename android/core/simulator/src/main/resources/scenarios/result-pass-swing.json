@@ -2,7 +2,7 @@
   "schemaVersion": "1.0.0",
   "scenarioId": "result-pass-swing",
   "revision": 1,
-  "name": "결과 · 통과 + 페이스 흔들림 (1km마다 빠르게)",
+  "name": "결과 · 통과 + 페이스 흔들림 (첫 1km 빠르게)",
   "seed": "1",
   "generatorVersion": "simulator-1",
   "baseline": {
@@ -237,7 +237,7 @@
   "initialSpeed": 60,
   "runner": {
     "fitness": "NORMAL",
-    "basePaceSecPerKm": 435.0,
+    "basePaceSecPerKm": 294.0,
     "baseHeartRateBpm": 150.0,
     "maxHeartRateBpm": 190.0,
     "baseCadenceSpm": 170.0,
@@ -490,29 +490,40 @@
       }
     ],
     "totalDistanceMeters": 400.0053581679397,
-    "repeatCount": 7,
+    "repeatCount": 10,
     "sections": []
   },
   "events": [
     {
       "eventId": "outcome-swing-1",
-      "atMs": 435000,
+      "atMs": 294000,
       "order": 0,
       "kind": "RUNNER_OVERRIDE",
       "payload": {
         "field": "pace",
-        "value": 336.0,
+        "value": 231.0,
         "fault": false
       }
     },
     {
       "eventId": "outcome-swing-2",
-      "atMs": 771000,
+      "atMs": 525000,
       "order": 0,
       "kind": "RUNNER_OVERRIDE",
       "payload": {
         "field": "pace",
         "value": null,
+        "fault": false
+      }
+    },
+    {
+      "eventId": "outcome-swing-3",
+      "atMs": 819000,
+      "order": 0,
+      "kind": "RUNNER_OVERRIDE",
+      "payload": {
+        "field": "pace",
+        "value": 231.0,
         "fault": false
       }
     },
@@ -537,16 +548,16 @@
     "recordIdentity": "logical-mapping"
   },
   "expected": {
-    "inputDigest": "383ebe71f5983d7a6b53410a8d2efcc58679e8d098742444b713d31a47f58193",
+    "inputDigest": "9c78911ed76e0f91475a222655ab43a0532986e5853ca570ac8754ecaf773220",
     "assertions": [
       {
-        "id": "end-by-user",
+        "id": "end-by-goal",
         "feature": "tracking",
         "atMs": 900000,
         "target": "record",
         "path": "/trackingEndReason",
         "operator": "equals",
-        "value": "USER"
+        "value": "GOAL"
       },
       {
         "id": "no-pause",
@@ -581,20 +592,20 @@
         "target": "coaching",
         "path": "/pace.fast",
         "operator": "count",
-        "value": 3
+        "value": 9
       }
     ]
   },
   "outcome": {
     "lengthRatio": 1.5,
     "pace": {
-      "anchor": "MIDDLE",
-      "offsetRatio": 0.0
+      "anchor": "FAST",
+      "offsetRatio": -0.3
     },
     "swing": {
       "pace": {
         "anchor": "FAST",
-        "offsetRatio": -0.2
+        "offsetRatio": -0.45
       },
       "everyMeters": 1000.0
     },

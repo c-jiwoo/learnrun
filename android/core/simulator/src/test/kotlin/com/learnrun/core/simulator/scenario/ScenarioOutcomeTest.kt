@@ -70,7 +70,9 @@ class ScenarioOutcomeTest {
     fun `10분 목표이고 비율을 자기 목표·범위에 적용하면 파일 값 그대로다`(name: String) {
         val scenario = load(name)
         val outcome = scenario.outcome!!
-        assertEquals(600_000L, ownGoal(scenario).durationMs)
+        // 후반 피로만 11분 목표다. 008 초반 기준(3~8분) 뒤 2분 이어진 저하로 신호가 열린 다음에 목표 자동 종료(006 FR-025)가 오게 한다.
+        val goalMs = if (name == "result-late-fatigue") 660_000L else 600_000L
+        assertEquals(goalMs, ownGoal(scenario).durationMs)
 
         val applied = OutcomeScaling.apply(scenario, ownGoal(scenario), ownRange(scenario))!!.scenario
 
@@ -80,21 +82,23 @@ class ScenarioOutcomeTest {
         assertEquals(scenario.course, applied.course)
         assertEquals(scenario.expected, applied.expected)
         assertEquals(scenario.endAtMs, finishAt(scenario))
-        outcome.lengthRatio?.let { assertEquals(Math.round(600_000 * it), scenario.endAtMs) }
+        outcome.lengthRatio?.let { assertEquals(Math.round(goalMs * it), scenario.endAtMs) }
     }
 
     @Test
     fun `통과 계열은 12분, 실패는 8분, 짧은 기록은 2분 30초다`() {
         assertEquals(720_000L, load("result-pass").endAtMs)
         assertEquals(720_000L, load("result-overpace").endAtMs)
-        assertEquals(720_000L, load("result-late-fatigue").endAtMs)
         assertEquals(720_000L, load("result-challenge-pass").endAtMs)
         assertEquals(480_000L, load("result-fail").endAtMs)
         assertEquals(480_000L, load("result-challenge-fail").endAtMs)
         assertEquals(150_000L, load("result-short").endAtMs)
-        // 구간 페이스 변동계수는 1km 구간 2개 이상이 있어야 계산해서, 흔들림은 15분(1.5배) 달린다.
+        // 후반 피로는 11분 목표의 1.2배(13분 12초)다.
+        assertEquals(792_000L, load("result-late-fatigue").endAtMs)
+        // 구간 페이스 변동계수는 1km 구간 2개 이상이 있어야 계산한다. 목표(10분)에서 자동 종료하므로 그 전에 2km를 넘게 빠르게 달리고,
+        // 종료 명령은 15분(1.5배)에 둔다.
         assertEquals(900_000L, load("result-pass-swing").endAtMs)
-        // 더 높은 단계 안내는 여정의 여러 단계 위 목표에 닿도록 1.5배 달린다.
+        // 더 높은 단계 안내는 늘리기 여정 계정에 맞출 때 여러 단계 위 거리에 닿도록 1.5배 길이와 빠른 페이스를 둔다.
         assertEquals(900_000L, load("result-level-up").endAtMs)
     }
 
@@ -132,10 +136,11 @@ class ScenarioOutcomeTest {
         assertEquals(429.0, OutcomeScaling.apply(load("result-too-slow"), goal30, range)!!.basePaceSecPerKm)
 
         val fatigue = OutcomeScaling.apply(load("result-late-fatigue"), goal30, range)!!
-        // 빠른 쪽 경계 × 0.93로 달리다 종료 시각의 2/3부터 느린 쪽 경계까지 느려진다.
+        // 빠른 쪽 경계 × 0.93로 달리다 종료 시각의 20/33(11분 목표에서 8:00)부터 느린 쪽 경계까지 느려진다.
+        // 2,160초 × 20/33 = 1,309.09초를 입력 간격 1초로 내린다.
         assertEquals(334.8, fatigue.basePaceSecPerKm)
-        assertEquals(1_440_000L, fatigue.fatigueStartAtMs)
-        assertEquals(1_440_000L, fatigue.scenario.runner.fatigueCurve.startAtMs)
+        assertEquals(1_309_000L, fatigue.fatigueStartAtMs)
+        assertEquals(1_309_000L, fatigue.scenario.runner.fatigueCurve.startAtMs)
         assertEquals(390.0, fatigue.scenario.runner.fatigueCurve.endPaceSecPerKm)
         assertTrue(fatigue.scenario.runner.fatigueCurve.enabled)
     }
@@ -143,12 +148,14 @@ class ScenarioOutcomeTest {
     @Test
     fun `흔들림은 1km마다 평소 페이스와 빠른 페이스를 번갈아 바꾼다`() {
         val swing = OutcomeScaling.apply(load("result-pass-swing"), goal30, range)!!
-        // 평소 375초/km, 흔들림 360 × 0.8 = 288초/km. 경계는 375초, 663초, 1038초 …
-        assertEquals(288.0, swing.swingPaceSecPerKm)
+        // 평소 360 × 0.7 = 252초/km, 흔들림 360 × 0.55 = 198초/km. 경계는 252초, 450초, 702초 …
+        // 목표에서 자동 종료(006 FR-025)하므로 목표 전에 1km 구간 2개가 생기게 빠르게 둔다.
+        assertEquals(252.0, swing.basePaceSecPerKm)
+        assertEquals(198.0, swing.swingPaceSecPerKm)
         val events = swing.scenario.events.filter { it.eventId.startsWith(OutcomeScaling.SWING_EVENT_PREFIX) }
-        assertEquals(listOf(375_000L, 663_000L, 1_038_000L), events.take(3).map { it.atMs })
+        assertEquals(listOf(252_000L, 450_000L, 702_000L), events.take(3).map { it.atMs })
         assertEquals(
-            listOf(288.0, null, 288.0),
+            listOf(198.0, null, 198.0),
             events.take(3).map { (it.payload as EventPayload.RunnerOverride).value },
         )
         assertTrue(events.all { it.atMs < swing.scenario.endAtMs })
@@ -168,9 +175,11 @@ class ScenarioOutcomeTest {
         // 그대로 달리면 몇 m 모자라 실패한다(Jira S15P31E104-506). 483.9 × 0.98 = 474.2초/km.
         val extend = Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 3_720.0)
         val extendRange = PaceRange(468.9, 498.9)
-        listOf("result-pass", "result-challenge-pass", "result-pass-swing").forEach {
+        listOf("result-pass", "result-challenge-pass").forEach {
             assertEquals(474.2, OutcomeScaling.apply(load(it), extend, extendRange)!!.basePaceSecPerKm, it)
         }
+        // 흔들림은 빠른 쪽 기준점이라 보정하지 않는다. 468.9 × 0.7 = 328.2초/km.
+        assertEquals(328.2, OutcomeScaling.apply(load("result-pass-swing"), extend, extendRange)!!.basePaceSecPerKm)
         // 길이는 그대로 목표 시간 × 비율이다.
         assertEquals(2_160_000L, OutcomeScaling.apply(load("result-pass"), extend, extendRange)!!.scenario.endAtMs)
         // 빠른 쪽·느린 쪽 기준점은 바꾸지 않는다.
@@ -191,8 +200,8 @@ class ScenarioOutcomeTest {
         val distance = Goal(Axis.DISTANCE, distanceMeters = 5_000.0)
         // 6km × 375초/km = 2,250초.
         assertEquals(2_250_000L, OutcomeScaling.apply(load("result-pass"), distance, range)!!.scenario.endAtMs)
-        // 흔들림: 7.5km = 375 + 288 + 375 + 288 + 375 + 288 + 375 + 0.5 × 288.
-        assertEquals(2_508_000L, OutcomeScaling.apply(load("result-pass-swing"), distance, range)!!.scenario.endAtMs)
+        // 흔들림: 7.5km = 252 + 198 + 252 + 198 + 252 + 198 + 252 + 0.5 × 198.
+        assertEquals(1_701_000L, OutcomeScaling.apply(load("result-pass-swing"), distance, range)!!.scenario.endAtMs)
         assertNull(OutcomeScaling.apply(load("result-pass"), Goal(Axis.WEIGHT), range))
     }
 

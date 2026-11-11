@@ -515,16 +515,16 @@
     "recordIdentity": "logical-mapping"
   },
   "expected": {
-    "inputDigest": "7088fdfa331495d98b0e3604c98b78acaf7c04f0dc98d0d1412c1d166198c614",
+    "inputDigest": "e19e5f9616af31709c20f54a53f103e8d421222002879a85419d9adc857b1c93",
     "assertions": [
       {
-        "id": "end-by-user",
+        "id": "end-by-goal",
         "feature": "tracking",
         "atMs": 720000,
         "target": "record",
         "path": "/trackingEndReason",
         "operator": "equals",
-        "value": "USER"
+        "value": "GOAL"
       },
       {
         "id": "no-pause",

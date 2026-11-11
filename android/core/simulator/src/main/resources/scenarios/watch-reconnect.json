@@ -2,7 +2,7 @@
   "schemaVersion": "1.0.0",
   "scenarioId": "watch-reconnect",
   "revision": 1,
-  "name": "휴대폰+워치 60초 연결 끊김과 재연결 26분",
+  "name": "휴대폰+워치 60초 연결 끊김과 재연결 25분",
   "seed": "1",
   "generatorVersion": "simulator-1",
   "baseline": {
@@ -314,7 +314,7 @@
     "recordIdentity": "logical-mapping"
   },
   "expected": {
-    "inputDigest": "5a40e621a1aa4b5d9ba88884120e5cfdcc159c81ba0525855848b937bdc1b21a",
+    "inputDigest": "21ddb683db58312692016223d4a3f2ec46e489543f78fd81ff31ebffe085c1b0",
     "assertions": [
       {
         "id": "live-heart-rate-gap",
@@ -323,7 +323,7 @@
         "target": "record",
         "path": "/heartRateSamples",
         "operator": "count",
-        "value": 1499
+        "value": 1440
       },
       {
         "id": "heart-rate-value",
@@ -352,13 +352,13 @@
         "operator": "absent"
       },
       {
-        "id": "end-by-user",
+        "id": "end-by-goal",
         "feature": "tracking",
         "atMs": 1560000,
         "target": "record",
         "path": "/trackingEndReason",
         "operator": "equals",
-        "value": "USER"
+        "value": "GOAL"
       }
     ]
   }
