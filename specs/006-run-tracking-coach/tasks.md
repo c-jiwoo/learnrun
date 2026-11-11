@@ -142,7 +142,7 @@ Epic: S15P31E104-134
 - [x] T056 [US2] 종료 때 `cadenceValid`·`stepCount`·`cadenceSamples`·`heartRateSamples(WATCH_LIVE)` 저장. 001 계약 1.1.0의 `cadenceValid` 필드 필요 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngine.kt)
 - [x] T057 [US2] 러닝 화면에 현재 케이던스와 휴대폰+워치일 때 심박 표시, 케이던스 없음 상태 표시 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunScreen.kt)
 
-- [ ] T221 [US2] "휴대폰+워치" 러닝에서도 걸음 수 누적을 휴대폰 걸음 센서로 세어 저장한다. 케이던스 출처·계산은 워치 값만 쓰고, 휴대폰 센서·권한이 없으면 걸음 수는 비운다. 이어 달리기 기준점 복원과 엔진 테스트로 확인한다 (`android/feature/tracking/`) (T054·T056 변경) (S15P31E104-519)
+- [x] T221 [US2] "휴대폰+워치" 러닝에서도 걸음 수 누적을 휴대폰 걸음 센서로 세어 저장한다. 케이던스 출처·계산은 워치 값만 쓰고, 휴대폰 센서·권한이 없으면 걸음 수는 비운다. 이어 달리기 기준점 복원과 엔진 테스트로 확인한다 (`android/feature/tracking/`) (T054·T056 변경) (S15P31E104-519)
 
 **Checkpoint**: 케이던스 시계열과 무효 표시가 기록돼 008·메트로놈 입력이 준비된다.
 
