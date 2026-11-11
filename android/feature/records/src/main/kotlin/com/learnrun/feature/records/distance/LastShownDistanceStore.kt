@@ -50,14 +50,14 @@ class PrefsLastShownDistanceStore
             withContext(Dispatchers.IO) { prefs.edit().putLong(key, meters.toRawBits()).apply() }
         }
 
-        // 세션이 아직 안 올라왔으면 기다리지 않고 건너뛴다. 이번 진입은 달려오기 없이 보여 준다.
+        // 세션 대기는 짧게 제한한다. 이번 진입은 달려오기 없이 보여 준다.
         private suspend fun key(): String? =
             withTimeoutOrNull(SESSION_WAIT_MILLIS) { auth.observeSession().first() }?.userId?.let { "$KEY_PREFIX$it" }
 
         private companion object {
             const val PREFS_NAME = "records_distance_last_shown"
             const val KEY_PREFIX = "meters_"
-            const val SESSION_WAIT_MILLIS = 1_000L
+            const val SESSION_WAIT_MILLIS = 100L
         }
     }
 

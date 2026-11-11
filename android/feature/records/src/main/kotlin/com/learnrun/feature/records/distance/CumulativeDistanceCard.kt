@@ -100,7 +100,7 @@ fun CumulativeDistanceCard(
             }
 
             else -> {
-                DistanceContent(card.totalMeters, state.runFromMeters, card.emptyGuide, onRotate)
+                DistanceContent(card.totalMeters, state.runFromMeters, card.emptyGuide, onRotate, state.onShown)
             }
         }
     }
@@ -114,6 +114,7 @@ private fun DistanceContent(
     runFrom: Double?,
     empty: Boolean,
     onRotate: () -> Unit,
+    onShown: () -> Unit,
 ) {
     // 움직임 줄이기(애니메이션 끄기)와 미리보기는 연출 없이 끝 상태를 바로 보여 준다.
     val reduced = LocalInspectionMode.current || animatorDurationScale() <= 0f
@@ -149,7 +150,7 @@ private fun DistanceContent(
             PhraseReel(scene)
         }
     }
-    DistanceScene(scene, sceneTexts(), reduced, Modifier.padding(top = spacing.sm))
+    DistanceScene(scene, sceneTexts(), reduced, Modifier.padding(top = spacing.sm), onShown)
 }
 
 /** 카탈로그 이름으로 비교 문구를 만든다. 카탈로그에 아직 없는 키면 장면 표의 이름과 단위를 쓴다. */

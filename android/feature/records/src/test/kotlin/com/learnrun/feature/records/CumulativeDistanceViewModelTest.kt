@@ -12,11 +12,13 @@ import com.learnrun.feature.records.distance.CumulativeDistanceViewModel
 import com.learnrun.feature.records.distance.LastShownDistanceStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -174,15 +176,52 @@ class CumulativeDistanceViewModelTest {
             model.onEnter()
             runCurrent()
             assertEquals(37_420.0, model.state.value.runFromMeters)
+            assertEquals(37_420.0, lastShown.meters)
+            model.state.value.onShown()
+            runCurrent()
             assertEquals(84_000.0, lastShown.meters)
             repository.emit(90_000.0)
             runCurrent()
             assertEquals(84_000.0, model.state.value.runFromMeters)
+            val interrupted = model.state.value.onShown
             model.onExit()
+            interrupted()
+            runCurrent()
+            assertEquals(84_000.0, lastShown.meters)
             model.onEnter()
             runCurrent()
-            assertNull(model.state.value.runFromMeters)
+            assertEquals(84_000.0, model.state.value.runFromMeters)
+            model.state.value.onShown()
+            runCurrent()
             assertEquals(90_000.0, lastShown.meters)
+        }
+
+    @Test
+    fun `session wait is bounded and writes never block displaying the card`() =
+        runTest(dispatcher) {
+            val delayed =
+                object : LastShownDistanceStore {
+                    override suspend fun read(): Double? = awaitCancellation()
+
+                    override suspend fun write(meters: Double) = awaitCancellation()
+                }
+            val model = CumulativeDistanceViewModel(CumulativeRepositoryStub().apply { emit(84_000.0) }, delayed)
+            store.put("distance", model)
+            model.onEnter()
+            advanceTimeBy(100)
+            runCurrent()
+            assertEquals(
+                84_000.0,
+                model.state.value.card
+                    ?.totalMeters,
+            )
+            model.state.value.onShown()
+            runCurrent()
+            assertEquals(
+                84_000.0,
+                model.state.value.card
+                    ?.totalMeters,
+            )
         }
 
     @Test
@@ -194,6 +233,9 @@ class CumulativeDistanceViewModelTest {
             model.onEnter()
             runCurrent()
             assertNull(model.state.value.runFromMeters)
+            assertNull(fresh.meters)
+            model.state.value.onShown()
+            runCurrent()
             assertEquals(5_000.0, fresh.meters)
             store.clear()
             val shrunk = CumulativeDistanceViewModel(CumulativeRepositoryStub().apply { emit(3_000.0) }, MemoryLastShownStore(5_000.0))

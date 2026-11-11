@@ -22,6 +22,7 @@ import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -45,6 +46,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -118,6 +120,7 @@ internal fun DistanceScene(
     texts: SceneTexts,
     reduced: Boolean,
     modifier: Modifier = Modifier,
+    onShown: () -> Unit = {},
 ) {
     val layout = state.layout
     val palette = LearnRunTheme.distanceScene
@@ -131,6 +134,13 @@ internal fun DistanceScene(
     LaunchedEffect(state) {
         snapshotFlow { state.viewportPx > 0 && state.scroll.maxValue != Int.MAX_VALUE }.first { it }
         state.enter()
+        withFrameNanos { }
+        onShown()
+    }
+    LaunchedEffect(state) {
+        state.scroll.interactionSource.interactions.collect { interaction ->
+            if (interaction is DragInteraction.Start) state.onUserScrollStarted()
+        }
     }
     LaunchedEffect(state) {
         snapshotFlow { state.scroll.value to state.scroll.isScrollInProgress }.collectLatest { (_, moving) ->
