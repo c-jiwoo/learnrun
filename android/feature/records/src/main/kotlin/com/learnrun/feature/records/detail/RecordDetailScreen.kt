@@ -83,7 +83,7 @@ import com.learnrun.core.designsystem.R as DesignR
  * 다른 spec이 채우는 상세 화면 자리(2026-11-06). feature 모듈은 서로를 모르니 app이 넘긴다. 비어 있으면 그 카드는 빠진다.
  * - [routeMap]: 009 경로 지도. "달린 경로" 카드 안에 그린다. 경로가 없을 때의 안내는 지도가 맡는다.
  * - [fatigue]: 008 피로도 카드. 저장된 판정이 없는 기록이면 아무것도 그리지 않는다.
- * - [recordCard]: 009 오늘의 한 장 자동 카드 미리보기. [onShareCard]는 아래 "인증하기" 키로 사진 선택기를 연다.
+ * - [recordCard]: 009 오늘의 한 장 자동 카드 미리보기. [onShareCard]는 아래 "인증하기" 키로 카메라를 연다(009 T141).
  */
 class RecordDetailSlots(
     val routeMap: (@Composable (runId: Id, modifier: Modifier) -> Unit)? = null,
@@ -182,7 +182,7 @@ fun RecordDetailScreen(
             RecordsMessage(it)
             if (it.startsWith("열람 표시")) LearnRunTextButton("열람 표시 다시 시도", onRetry)
         }
-        // 결과 화면의 "인증하기" 키와 같다. 오늘의 한 장 사진 선택기를 연다.
+        // 결과 화면의 "인증하기" 키와 같다. 오늘의 한 장 카메라를 연다(009 T141).
         if (detail != null && slots.onShareCard != null) {
             LearnRunKeycapButton(
                 "인증하기",

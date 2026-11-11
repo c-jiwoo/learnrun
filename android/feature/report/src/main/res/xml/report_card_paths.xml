@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 기록 카드 공유용 복사본만 내보낸다. 보관용 files/cards/는 내보내지 않는다(ShareLauncher). -->
+<!-- card-photos/는 시스템 카메라가 오늘의 한 장 사진을 써 넣을 자리다(CardCameraCapture, T141). -->
 <paths>
     <cache-path
         name="cards"
         path="cards/" />
+    <cache-path
+        name="card_photos"
+        path="card-photos/" />
 </paths>
