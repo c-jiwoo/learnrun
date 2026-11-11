@@ -43,7 +43,7 @@ class ResultHomeTabNavigationTest {
                 LearnRunNavHost(
                     hasValidMeasurement = true,
                     navController = navController,
-                    runScreen = { onFinished ->
+                    runScreen = { onFinished, _ ->
                         Text("달리기", modifier = Modifier.testTag(RUN))
                         finishedRunId?.let { LaunchedEffect(it) { onFinished(it) } }
                     },
