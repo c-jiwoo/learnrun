@@ -30,19 +30,19 @@ object TrackingPhrases : PhraseSource {
 
     val VOICE: Map<String, String> =
         linkedMapOf(
-            LOCATION_LOST to "위치를 잃어 기록을 멈췄어요",
-            FIRST_KM to "처음 1km는 참아요",
-            FIRST_KM_OVERLOAD to "처음부터 너무 빨라요, 늦춰요",
-            FAST to "조금 빨라요",
-            IN_RANGE to "목표 페이스예요",
-            SWAY to "페이스를 고르게 가요",
-            SLOW_EXIT to "목표 페이스로 돌아가요",
-            BACK_IN_RANGE to "다시 목표 페이스예요",
-            SPLIT_KM to "{km}킬로 {pace}, {remaining} 남았어요",
-            GOAL_COMPLETED to "목표를 채웠어요",
-            CADENCE_UNAVAILABLE to "케이던스는 기록되지 않아요",
-            HEADWIND to "맞바람 구간이에요",
-            BATTERY_LOW to "배터리가 얼마 남지 않았어요",
+            LOCATION_LOST to "위치를 확인할 수 없어 기록을 멈췄어요",
+            FIRST_KM to "초반에는 조금 천천히 달리세요",
+            FIRST_KM_OVERLOAD to "처음부터 너무 빨라요, 속도를 줄이세요",
+            FAST to "속도를 조금 줄이세요",
+            IN_RANGE to "좋아요, 지금 속도를 유지하세요",
+            SWAY to "일정한 속도로 달리세요",
+            SLOW_EXIT to "속도를 조금만 올리세요",
+            BACK_IN_RANGE to "좋아요, 다시 알맞은 속도로 돌아왔어요",
+            SPLIT_KM to "{km}킬로 달렸어요, {pace}앞으로 {remaining} 남았어요",
+            GOAL_COMPLETED to "오늘 목표를 달성했어요",
+            CADENCE_UNAVAILABLE to "이번에는 케이던스를 기록할 수 없어요",
+            HEADWIND to "지금은 맞바람이 불어요",
+            BATTERY_LOW to "배터리가 부족해요",
         )
 
     fun text(phraseKey: String): String = VOICE.getValue(phraseKey)
@@ -52,7 +52,7 @@ object TrackingPhrases : PhraseSource {
     }
 
     /**
-     * 1km 구간 안내 자리 값. [paceSecPerKm]가 없으면(신호 불량 구간) 페이스 자리는 "기록 없이"로 둔다.
+     * 1km 구간 안내 자리 값. [paceSecPerKm]가 없으면(신호 불량 구간) 페이스 설명을 생략한다.
      * 목표를 채운 뒤에는 부르는 쪽이 구간 안내를 만들지 않는다(FR-025).
      */
     fun splitArgs(
@@ -62,7 +62,7 @@ object TrackingPhrases : PhraseSource {
     ): Map<String, String> =
         mapOf(
             "km" to km.toString(),
-            "pace" to (paceSecPerKm?.let { pace(it) } ?: "기록 없이"),
+            "pace" to (paceSecPerKm?.let { "페이스는 ${pace(it)}, " } ?: ""),
             "remaining" to remaining(remaining),
         )
 

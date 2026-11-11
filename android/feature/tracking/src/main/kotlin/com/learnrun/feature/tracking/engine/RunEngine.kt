@@ -780,7 +780,7 @@ class RunEngine(
         commitDistancesBefore(firstSlowDistanceNanos)
     }
 
-    /** "목표를 채웠어요" 한 번(FR-025). 정책이 끈 달리기는 말하지 않는다. */
+    /** "오늘 목표를 달성했어요" 한 번(FR-025). 정책이 끈 달리기는 말하지 않는다. */
     private fun onGoalCompleted() {
         if (TrackingCue.GOAL_COMPLETED in decision.disableCues) return
         voice.request(GuidanceRequest(TrackingPhrases.GOAL_COMPLETED, GuidanceSource.TRACKING, expiresAfterMs = config.defaultCueExpiresMs))
@@ -812,7 +812,7 @@ class RunEngine(
 
     /**
      * 맞바람 구간 기록과 안내(FR-033~036, T078). 구간은 HEADWIND segment(진행 방위·맞바람 성분·안내 여부)로 남기고,
-     * "맞바람 구간이에요"는 3분 안에 반복하지 않는다. 목표 페이스·판정 범위는 바꾸지 않는다.
+     * "지금은 맞바람이 불어요"는 3분 안에 반복하지 않는다. 목표 페이스·판정 범위는 바꾸지 않는다.
      */
     private fun onHeadwind(
         event: HeadwindDetector.Event,

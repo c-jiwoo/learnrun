@@ -2,7 +2,7 @@
 
 **Branch**: `docs/S15P31E104-73` | **Date**: 2026-10-19 | **Spec**: [spec.md](spec.md)
 
-**Input**: `specs/006-run-tracking-coach/spec.md`(점수·별 삭제, 케이던스 무효와 통과 분리, 흔들림 문구 "페이스를 고르게 가요" 반영본)
+**Input**: `specs/006-run-tracking-coach/spec.md`(점수·별 삭제, 케이던스 무효와 통과 분리, 흔들림 문구 "일정한 속도로 달리세요" 반영본)
 
 ## Summary
 

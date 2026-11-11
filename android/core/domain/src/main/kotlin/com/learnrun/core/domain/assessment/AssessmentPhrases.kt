@@ -19,10 +19,10 @@ object AssessmentPhrases : PhraseSource {
 
     val VOICE: Map<String, String> =
         linkedMapOf(
-            START to "편하게 달려요, 숨이 차면 속도를 줄여요",
-            GOAL_REACHED to "목표에 닿아서 측정을 마쳐요",
-            SAFETY_LIMIT to "오늘 측정은 여기까지 해요",
-            STOPPED to "멈춰서 측정을 마쳐요",
+            START to "편하게 달리세요, 숨이 차면 속도를 줄이세요",
+            GOAL_REACHED to "목표를 달성해서 측정을 마칠게요",
+            SAFETY_LIMIT to "오늘 측정은 여기서 마칠게요",
+            STOPPED to "움직임이 멈춰서 측정을 마칠게요",
         )
 
     // 첫 여정 1단계 이유(FR-013, research R8). 예: "4km를 26분에 달렸으니 10km 75분 59초부터 시작해요",

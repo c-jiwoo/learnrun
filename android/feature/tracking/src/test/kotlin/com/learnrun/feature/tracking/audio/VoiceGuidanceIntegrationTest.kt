@@ -131,11 +131,11 @@ class VoiceGuidanceIntegrationTest {
             replay(rig, 900, loop)
 
             val splits = rig.output.spoken.filter { it.contains("킬로") }
-            assertEquals(listOf("1킬로 7분, 18분 남았어요", "2킬로 7분, 11분 남았어요"), splits)
+            assertEquals(listOf("1킬로 달렸어요, 페이스는 7분, 앞으로 18분 남았어요", "2킬로 달렸어요, 페이스는 7분, 앞으로 11분 남았어요"), splits)
         }
 
     @Test
-    fun `목표를 채우면 목표를 채웠어요를 한 번만 말한다`() =
+    fun `목표를 채우면 오늘 목표를 달성했어요를 한 번만 말한다`() =
         rig(
             TrackingStarts.stage(
                 Goal(Axis.DURATION, durationMs = 60_000),
@@ -207,6 +207,6 @@ class VoiceGuidanceIntegrationTest {
             rig.queue.request(GuidanceRequest(TrackingPhrases.FATIGUE_OVERLOAD, GuidanceSource.FATIGUE, expiresAfterMs = 10_000))
             advanceTimeBy(6_000)
 
-            assertEquals(listOf(TrackingPhrases.text(TrackingPhrases.FIRST_KM_OVERLOAD), "조금 빨라요"), rig.output.spoken)
+            assertEquals(listOf(TrackingPhrases.text(TrackingPhrases.FIRST_KM_OVERLOAD), "속도를 조금 줄이세요"), rig.output.spoken)
         }
 }

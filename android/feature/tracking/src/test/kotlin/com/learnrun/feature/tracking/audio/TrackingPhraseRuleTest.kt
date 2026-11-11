@@ -56,8 +56,8 @@ class TrackingPhraseRuleTest {
                     .map { text to it.detail }
             }
         assertEquals(emptyList<Any>(), errors)
-        assertTrue("1킬로 7분 5초, 18분 남았어요" in texts)
-        assertTrue("3킬로 기록 없이, 4.2킬로 남았어요" in texts)
+        assertTrue("1킬로 달렸어요, 페이스는 7분 5초, 앞으로 18분 남았어요" in texts)
+        assertTrue("3킬로 달렸어요, 앞으로 4.2킬로 남았어요" in texts)
     }
 
     @Test
@@ -65,6 +65,13 @@ class TrackingPhraseRuleTest {
         assertTrue(TrackingPhrases in CoachPhraseSources.ALL)
         val registry = CoachPhraseSources.registry()
         TrackingPhrases.VOICE.keys.forEach { assertNotNull(registry.find(it), it) }
+    }
+
+    @Test
+    fun `페이스가 없는 구간은 페이스 설명을 생략하고 거리와 남은 양만 읽는다`() {
+        val text = fill(TrackingPhrases.splitArgs(1, null, Remaining.Time(20 * 60_000L)))
+
+        assertEquals("1킬로 달렸어요, 앞으로 20분 남았어요", text)
     }
 
     @Test

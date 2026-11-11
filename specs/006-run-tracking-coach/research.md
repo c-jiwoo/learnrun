@@ -50,11 +50,11 @@ Play Console의 위치 FGS 사용 신고(용도 설명·영상)는 출시 체크
 
 | 항목 | 임시 기본값 | 근거·대안 |
 | --- | --- | --- |
-| 1km 구간 안내 | 구간 경계 통과 시 "N킬로 M분 S초, 남은 시간 X분이에요" 한 문장 | 001 코치 규칙(한 문장·3초) 검사 대상. 3초를 넘으면 숫자 표현을 줄인다. |
-| 처음 1km | 거리 1km 전, FAST 확정 시 "처음 1km는 참아요". 008 과강도 신호가 있으면 같은 자리에 "처음부터 너무 빨라요, 늦춰요" | FR-019. 008 요청을 006이 처음 1km 문구로 바꿔 한 번만 말한다([voice-guidance.md](contracts/voice-guidance.md)). |
+| 1km 구간 안내 | 구간 경계 통과 시 "N킬로 달렸어요, 페이스는 M분 S초, 앞으로 X분 남았어요" 한 문장. 페이스가 없으면 페이스 설명만 생략한다. | 001 코치 규칙(한 문장·3초) 검사 대상. 3초를 넘으면 숫자 표현을 줄인다. |
+| 처음 1km | 거리 1km 전, FAST 확정 시 "초반에는 조금 천천히 달리세요". 008 과강도 신호가 있으면 같은 자리에 "처음부터 너무 빨라요, 속도를 줄이세요" | FR-019. 008 요청을 006이 처음 1km 문구로 바꿔 한 번만 말한다([voice-guidance.md](contracts/voice-guidance.md)). |
 | 빠름 | FAST 10초 확정 | spec 초안 그대로 |
 | 범위 안 | 범위 밖 → IN_RANGE 10초 확정 | spec 초안 그대로 |
-| 흔들림 | 최근 60초 안 10초 평균 페이스의 최댓값−최솟값 ≥ 목표 범위 폭 → "페이스를 고르게 가요" | spec 초안. 008의 "호흡을 고르고 가요"와 다른 문구. |
+| 흔들림 | 최근 60초 안 10초 평균 페이스의 최댓값−최솟값 ≥ 목표 범위 폭 → "일정한 속도로 달리세요" | spec 초안. 008의 "숨을 고르면서 달리세요"와 다른 문구. |
 | 같은 문구 간격 | phraseKey별 60초 | spec 초안 |
 | 느림 | 게이지만 "느림" 표시, 음성 없음 | spec FR-018(2026-10-20 clarify). 느림 문구는 만들지 않는다. |
 | 목표 달성 뒤 | `goalCompletedAt`이 생기면 페이스 상태 안내(`pace.*`)와 1km 구간 안내(`split.km`)를 더 만들지 않는다. 008 안내·배터리·위치 상실 알림은 그대로 | spec FR-025(2026-10-20 clarify) |
@@ -85,7 +85,7 @@ Play Console의 위치 FGS 사용 신고(용도 설명·영상)는 출시 체크
 - **Rationale**: spec 예시(10분·5분 휴식·10분 = 최대 10분)를 그대로 재현한다. `SIGNAL_LOST`는 사용자가 멈춘 게 아니므로 연속 구간을 끊지 않는다. `APP_GAP`은 일반 러닝에서 연속 구간을 끊는다. 첫 측정·재측정의 20초 이하 공백은 연속을 끊지 않고 이어 세지만 공백 시간 자체는 버틴 시간에 더하지 않는다(spec Edge Case).
 - **Alternatives considered**: 누적 이동 시간으로 완료를 보는 방식은 FR-039가 명시적으로 막는다.
 
-"목표를 채웠어요" 뒤 계속 달리면 `goalCompletedAt`을 남겨 009가 판정 구간을 목표 시점까지로 자르게 한다(spec FR-025, 2026-10-20 clarify). 그 뒤로는 페이스 상태 안내와 1km 구간 안내를 하지 않는다. 009 FR-003의 판정 구간도 이 값에 맞춰야 한다.
+"오늘 목표를 달성했어요" 뒤 계속 달리면 `goalCompletedAt`을 남겨 009가 판정 구간을 목표 시점까지로 자르게 한다(spec FR-025, 2026-10-20 clarify). 그 뒤로는 페이스 상태 안내와 1km 구간 안내를 하지 않는다. 009 FR-003의 판정 구간도 이 값에 맞춰야 한다.
 
 ## 9. 1km 구간과 GAP (FR-006)
 
@@ -98,7 +98,7 @@ Play Console의 위치 FGS 사용 신고(용도 설명·영상)는 출시 체크
 
 ## 10. 걸음 수·케이던스 (FR-012~014)
 
-- **Decision**: `TYPE_STEP_COUNTER`를 `maxReportLatencyUs=0`으로 등록해 걸음 누적값을 받고, 5초마다 최근 10초 걸음 증가분으로 SPM을 계산해 `CadenceSample(source=PHONE)`으로 저장한다. 시작 시 카운터 값을 기준점으로 잡아 `stepCount`를 계산한다. 휴대폰+워치면 013 실시간 값만 `source=WATCH`로 저장하고 워치가 끊긴 구간은 휴대폰 값으로 메우지 않는다. 센서가 없거나 권한이 없으면 시작 때 "케이던스는 기록되지 않아요"를 한 번 알리고 `cadenceSamples=[]`, `stepCount=null`로 둔다.
+- **Decision**: `TYPE_STEP_COUNTER`를 `maxReportLatencyUs=0`으로 등록해 걸음 누적값을 받고, 5초마다 최근 10초 걸음 증가분으로 SPM을 계산해 `CadenceSample(source=PHONE)`으로 저장한다. 시작 시 카운터 값을 기준점으로 잡아 `stepCount`를 계산한다. 휴대폰+워치면 013 실시간 값만 `source=WATCH`로 저장하고 워치가 끊긴 구간은 휴대폰 값으로 메우지 않는다. 센서가 없거나 권한이 없으면 시작 때 "이번에는 케이던스를 기록할 수 없어요"를 한 번 알리고 `cadenceSamples=[]`, `stepCount=null`로 둔다.
 - **케이던스 무효**: 이동 시간(일시정지·멈춤·신호 불량·워치 끊김 제외) 중 SPM < 120 또는 > 220인 시간이 30% 이상이면 `cadenceValid=false`(spec 초안). 범위 안 시간 비율·통과에는 쓰지 않는다.
 - **Rationale**: 걸음 카운터는 하드웨어 저전력 센서다. 주머니·팔 위치 차이는 하드웨어 알고리즘이 흡수한다.
 - **Alternatives considered**: `TYPE_STEP_DETECTOR`는 이벤트가 걸음마다 와서 wake가 많다. 가속도 원시값 분석은 배터리·튜닝 비용이 크다. 갤럭시 워치 고급 러닝 지표(접지 시간 등)는 spec의 확인 필요 항목으로 013이 확인한다. 그 전까지 006은 SPM만 쓴다.
@@ -146,12 +146,12 @@ Play Console의 위치 FGS 사용 신고(용도 설명·영상)는 출시 체크
 
 ## 14. 권한 회수·위치 꺼짐·배터리 (FR-008·FR-009)
 
-- **Decision**: 위치 서비스 꺼짐은 `LocationAvailability.isLocationAvailable=false` + `LocationManager.isLocationEnabled=false`로 확인하고 기록을 멈춘 뒤 "위치를 잃어 기록을 멈췄어요"를 말하고 저장한다(`LOCATION_OFF`). 배터리는 `ACTION_BATTERY_CHANGED`를 받아 15% 미만 첫 진입 때 한 번 알린다(spec 초안).
+- **Decision**: 위치 서비스 꺼짐은 `LocationAvailability.isLocationAvailable=false` + `LocationManager.isLocationEnabled=false`로 확인하고 기록을 멈춘 뒤 "위치를 확인할 수 없어 기록을 멈췄어요"를 말하고 저장한다(`LOCATION_OFF`). 배터리는 `ACTION_BATTERY_CHANGED`를 받아 15% 미만 첫 진입 때 한 번 알린다(spec 초안).
 - **Rationale**: 위치 서비스 꺼짐은 프로세스가 살아 있으므로 바로 안내할 수 있다. 권한 회수는 프로세스가 죽어 13절 복구에서 처리한다.
 
 ## 15. 맞바람 (FR-033~036)
 
-- **Decision**: 채택 점을 100m 단위로 묶어(마지막 50m 이상 잔여도 포함) 시작점→끝점 방위각을 진행 방향으로 쓴다. 해당 시각에 가장 가까운 이전 시간대 `WeatherHour`의 풍향(바람이 불어오는 방향, 기상 관례)과 비교해 맞바람 성분 `ws·cos(windFrom − heading)`이 5m/s 이상이면 `HEADWIND` 구간으로 기록하고 "맞바람 구간이에요"를 말한다. 같은 안내는 3분 안에 반복하지 않는다. 날씨가 비어 있으면 계산하지 않는다.
+- **Decision**: 채택 점을 100m 단위로 묶어(마지막 50m 이상 잔여도 포함) 시작점→끝점 방위각을 진행 방향으로 쓴다. 해당 시각에 가장 가까운 이전 시간대 `WeatherHour`의 풍향(바람이 불어오는 방향, 기상 관례)과 비교해 맞바람 성분 `ws·cos(windFrom − heading)`이 5m/s 이상이면 `HEADWIND` 구간으로 기록하고 "지금은 맞바람이 불어요"를 말한다. 같은 안내는 3분 안에 반복하지 않는다. 날씨가 비어 있으면 계산하지 않는다.
 - **Rationale**: spec 예시(서풍 6m/s, 서쪽 100m 진행 → 안내)와 그대로 맞는다. 5m/s는 005 바람 안내와 같은 값이다.
 - **Alternatives considered**: 50m 단위는 GPS 방향 잡음이 커서 지그재그 경로에서 오탐이 많다. 바람 판정 보정(RP-08)은 범위 밖이다.
 

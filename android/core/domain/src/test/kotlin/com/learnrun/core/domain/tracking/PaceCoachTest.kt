@@ -53,7 +53,7 @@ class PaceCoachTest {
     private fun keys(spoken: List<Spoken>) = spoken.map { it.request.phraseKey }
 
     @Test
-    fun `처음 1km 안에 빠름이 확정되면 처음 1km는 참아요를 한 번 말한다`() {
+    fun `처음 1km 안에 빠름이 확정되면 초반에는 조금 천천히 달리세요를 한 번 말한다`() {
         val (spoken, confirmed) = run(List(30) { 330.0 }, startDistance = 0.0)
 
         assertEquals(listOf(9 to PaceState.FAST), confirmed)
@@ -63,7 +63,7 @@ class PaceCoachTest {
     }
 
     @Test
-    fun `빠름이 10초 이어지면 조금 빨라요, 90초 이어지면 60초 간격으로 두 번이다`() {
+    fun `빠름이 10초 이어지면 속도를 조금 줄이세요, 90초 이어지면 60초 간격으로 두 번이다`() {
         val (spoken, _) = run(List(90) { 400.0 })
 
         assertEquals(listOf(TrackingPhrases.FAST, TrackingPhrases.FAST), keys(spoken))
@@ -71,14 +71,14 @@ class PaceCoachTest {
     }
 
     @Test
-    fun `범위 밖에서 범위 안으로 10초 머물면 목표 페이스예요`() {
+    fun `범위 밖에서 범위 안으로 10초 머물면 좋아요, 지금 속도를 유지하세요`() {
         val (spoken, _) = run(List(20) { 400.0 } + List(20) { 435.0 })
 
         assertEquals(listOf(TrackingPhrases.FAST, TrackingPhrases.IN_RANGE), keys(spoken))
     }
 
     @Test
-    fun `흔들림 재생 스트림에서 페이스를 고르게 가요가 나온다`() {
+    fun `흔들림 재생 스트림에서 일정한 속도로 달리세요가 나온다`() {
         val track = TrackReplaySource.load(ReplayStream.SWAY_1MIN)
         val paces = track.fixes.map { 1_000 / it.speedMps!! }.toList()
 
@@ -108,7 +108,7 @@ class PaceCoachTest {
     }
 
     @Test
-    fun `느린 쪽 여유 밖이 15초 이어지면 목표 페이스로 돌아가요를 한 번 말한다`() {
+    fun `느린 쪽 여유 밖이 15초 이어지면 속도를 조금만 올리세요를 한 번 말한다`() {
         val (spoken, confirmed) = run(List(120) { 470.0 })
 
         assertEquals(listOf(9 to PaceState.SLOW), confirmed)
@@ -117,7 +117,7 @@ class PaceCoachTest {
     }
 
     @Test
-    fun `이탈 뒤 여유 안쪽으로 10초 돌아오면 다시 목표 페이스예요다`() {
+    fun `이탈 뒤 여유 안쪽으로 10초 돌아오면 복귀를 안내한다`() {
         val (spoken, _) = run(List(30) { 470.0 } + List(30) { 440.0 })
 
         assertEquals(listOf(TrackingPhrases.SLOW_EXIT, TrackingPhrases.BACK_IN_RANGE), keys(spoken))
@@ -136,7 +136,7 @@ class PaceCoachTest {
 
     @Test
     fun `도달 안내는 앞 페이스 안내와 20초 간격을 지킨다`() {
-        // 9초에 조금 빨라요, 24초에 범위 안 확정. 20초 간격 때문에 29초에 목표 페이스예요.
+        // 9초에 속도를 조금 줄이세요, 24초에 범위 안 확정. 20초 간격 때문에 29초에 좋아요, 지금 속도를 유지하세요.
         val (spoken, _) = run(List(15) { 400.0 } + List(30) { 440.0 })
 
         assertEquals(listOf(TrackingPhrases.FAST, TrackingPhrases.IN_RANGE), keys(spoken))

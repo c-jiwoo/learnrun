@@ -177,7 +177,7 @@ class VoiceGuidanceQueue(
         dropped.forEach { emit(GuidanceResult.Skipped(it.ticket, SkipReason.NO_SESSION)) }
     }
 
-    // 처음 1km 안의 008 과강도 안내는 "처음부터 너무 빨라요, 늦춰요"로 바꿔 한 번 재생한다. triggerSignalId와 ticket은 그대로다.
+    // 처음 1km 안의 008 과강도 안내는 "처음부터 너무 빨라요, 속도를 줄이세요"로 바꿔 한 번 재생한다. triggerSignalId와 ticket은 그대로다.
     private fun replaceFirstKilometerOverload(req: GuidanceRequest): GuidanceRequest =
         if (req.source == GuidanceSource.FATIGUE && req.phraseKey == TrackingPhrases.FATIGUE_OVERLOAD && firstKilometer()) {
             req.copy(phraseKey = TrackingPhrases.FIRST_KM_OVERLOAD)

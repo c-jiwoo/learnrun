@@ -57,7 +57,7 @@
 | `Skipped(VOICE_DISABLED)` | 발화로 세지 않고 이번 러닝에서 같은 신호로 다시 요청하지 않는다. 판정·기록은 그대로 한다. |
 | `Skipped(REPEAT_SUPPRESSED / NO_SESSION / UNKNOWN_PHRASE)` | 다시 요청하지 않는다. `UNKNOWN_PHRASE`는 테스트 실패로 본다. |
 
-처음 1km 과강도: 008은 거리와 관계없이 `fatigue.overload`를 요청한다. 거리 1km 전이면 006이 `pace.first_km_overload`("처음부터 너무 빨라요, 늦춰요")로 바꿔 재생하고 결과를 같은 ticket에 `Spoken`으로 돌려준다(006 FR-019, 008 FR-025). 008은 이 경우를 따로 처리하지 않는다.
+처음 1km 과강도: 008은 거리와 관계없이 `fatigue.overload`를 요청한다. 거리 1km 전이면 006이 `pace.first_km_overload`("처음부터 너무 빨라요, 속도를 줄이세요")로 바꿔 재생하고 결과를 같은 ticket에 `Spoken`으로 돌려준다(006 FR-019, 008 FR-025). 008은 이 경우를 따로 처리하지 않는다.
 
 "워치만" 기록은 `FatigueSession`을 만들지 않으므로 이 요청이 없다.
 

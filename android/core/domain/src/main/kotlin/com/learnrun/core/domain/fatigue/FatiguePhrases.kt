@@ -17,11 +17,11 @@ object FatiguePhrases : PhraseSource {
 
     val VOICE: Map<String, String> =
         linkedMapOf(
-            CADENCE to "발걸음이 느려졌어요, 박자에 맞춰요",
-            UNSTABLE to "호흡을 고르고 가요",
-            OVERLOAD to "심박이 올라가요, 조금만 늦춰요",
-            WALK to "1분 걸어도 괜찮아요",
-            STOP to "멈추고 쉬어요",
+            CADENCE to "발걸음이 느려졌어요, 박자에 맞춰 달리세요",
+            UNSTABLE to "숨을 고르면서 달리세요",
+            OVERLOAD to "심박이 높아졌어요, 속도를 조금 줄이세요",
+            WALK to "잠깐 속도를 낮추고, 1분 동안 걸으세요",
+            STOP to "잠시 멈추고 쉬세요",
         )
 
     const val SECTION_CADENCE = "fatigue.section.cadence"
