@@ -48,7 +48,6 @@ import com.learnrun.core.designsystem.component.LearnRunTagTone
 import com.learnrun.core.designsystem.component.LearnRunTextLink
 import com.learnrun.core.designsystem.component.diorama.StageNodeState
 import com.learnrun.core.designsystem.component.diorama.ZoneEmblem
-import com.learnrun.core.designsystem.format.LocalTimeFormatter
 import com.learnrun.core.designsystem.theme.IconTileColors
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
@@ -172,7 +171,6 @@ private fun ColumnScope.SheetContent(
 ) {
     val spacing = LearnRunTheme.spacing
     val colors = LearnRunTheme.colors
-    val time = LocalTimeFormatter.current
     val current = plan.current()
     val kind =
         when {
@@ -188,12 +186,6 @@ private fun ColumnScope.SheetContent(
     val goal = plan.goalFor(stage)
     val pace = plan.paceFor(stage)
     val slot = requireNotNull(plan.nextSlotIndex)
-    val goalColor =
-        when (kind) {
-            SheetKind.CURRENT -> colors.primaryText
-            SheetKind.CHALLENGE -> colors.accentText
-            SheetKind.LOWER -> colors.textPrimary
-        }
 
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(spacing.xs),
@@ -238,57 +230,6 @@ private fun ColumnScope.SheetContent(
                 tone = LearnRunTagTone.WARNING,
                 modifier = Modifier.testTag("stage_judgement_pending").semantics(mergeDescendants = true) {},
             )
-        }
-    }
-
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(top = spacing.sm),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        Column(Modifier.weight(1f)) {
-            // 목표 숫자가 길어 옆에 자리가 모자라면 "이어 달리기"를 다음 줄로 내린다. 한 줄 폭에 끼워 세로로 깨지지 않게 한다.
-            // 목표 숫자 상자는 줄 높이만큼 줄여 글자가 아래로 넘치므로, 다음 줄로 내려갈 때는 간격을 둔다.
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-                verticalArrangement = Arrangement.spacedBy(spacing.md),
-                itemVerticalAlignment = Alignment.Bottom,
-            ) {
-                Text(
-                    numberText(plan.goalText(goal)),
-                    color = goalColor,
-                    style = LearnRunTheme.typography.numberBig,
-                    // 시안 숫자 줄 높이(글자 크기와 같음)에 맞춰 상자를 줄이고 글자는 넘치게 그린다.
-                    modifier = Modifier.testTag("stage_next_goal").numberLine(LearnRunTheme.typography.numberBig),
-                )
-                Text(
-                    stringResource(
-                        if (goal.axis ==
-                            Axis.RECORD
-                        ) {
-                            R.string.stage_home_sheet_suffix_record
-                        } else {
-                            R.string.stage_home_sheet_suffix
-                        },
-                    ),
-                    color = colors.textPrimary,
-                    style = LearnRunTheme.typography.headlineSmall,
-                    maxLines = 1,
-                    modifier = Modifier.testTag("stage_next_goal_suffix"),
-                )
-            }
-            Row(
-                modifier = Modifier.padding(top = spacing.xxs),
-                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(stringResource(R.string.stage_home_sheet_pace), color = colors.textSecondary, style = LearnRunTheme.typography.micro)
-                Text(
-                    stringResource(R.string.stage_home_pace_range, time.pace(pace.fastSecPerKm), time.pace(pace.slowSecPerKm)),
-                    color = colors.primaryText,
-                    style = LearnRunTheme.typography.numberSmall,
-                )
-            }
         }
     }
 
