@@ -37,6 +37,7 @@ import com.learnrun.core.domain.stage.model.StageLadder
 import com.learnrun.core.domain.stage.model.StageSelection
 import com.learnrun.core.domain.stage.model.WeeklyPreparationContext
 import com.learnrun.core.domain.stage.model.WeeklyRunGuide
+import com.learnrun.core.fixtures.DEFAULT_PACE_NOISE_RATIO
 import com.learnrun.core.fixtures.JourneySpec
 import com.learnrun.core.fixtures.SampleBundle
 import com.learnrun.core.fixtures.SampleFactory
@@ -442,6 +443,10 @@ internal object StageSampleScenarios {
     // 여정 표본 run의 페이스를 범위 중심보다 이만큼 빠르게 둔다(초/km). 범위 폭 ±15초 안이다.
     private const val JOURNEY_PACE_MARGIN_SEC_PER_KM = 5.0
 
+    // 여정 표본 km 페이스 흔들림(±1%)과 그 위 여유(0.5%). 흔들림 최대치에서도 목표를 넘긴다.
+    private const val JOURNEY_PACE_NOISE_RATIO = 0.01
+    private const val JOURNEY_PACE_GUARD_RATIO = 0.005
+
     /**
      * 30분 늘리기 여정(최종 5km) 마지막 바로 아래 단계에서 기록 유지 하나를 마치고 마지막 단계 도전을 통과했다(2/3).
      * 도전 대상이 없어 "다음 목표 정하기"를 기다리고, 세 번째 기본 배치인 도전 차례는 기록 유지로 시작한다(FR-039, FR-044).
@@ -691,8 +696,21 @@ internal object StageSampleScenarios {
         val center = (target.paceRange.fastSecPerKm + target.paceRange.slowSecPerKm) / 2.0
         // 여정 표본은 목표 페이스 범위 안에서 조금 빠르게 달려 늘리기는 고정 시간 안 거리, 줄이기는 목표 기록을 넘긴다.
         val journeyRun = saved.setup.journey != null
-        val pace = paceSecPerKm ?: if (journeyRun) center - JOURNEY_PACE_MARGIN_SEC_PER_KM else center
         val goalDistance = goal.distanceMeters
+        // km 페이스가 흔들려도 늘리기는 고정 시간 안 거리, 줄이기는 목표 기록을 넘기는 가장 느린 페이스. owner마다 표본 난수가 달라
+        // 목표 바로 옆 페이스면 통과 표본이 가끔 실패로 판정됐다(StageDebugSessionTest flaky, 2026-11-11).
+        val passingPace =
+            when {
+                durationGoal != null && goalDistance != null -> durationGoal / 1_000.0 / (goalDistance / 1_000.0)
+                goalDistance != null && goal.targetTimeMs != null -> goal.targetTimeMs!! / 1_000.0 / (goalDistance / 1_000.0)
+                else -> null
+            }?.div(1 + JOURNEY_PACE_NOISE_RATIO + JOURNEY_PACE_GUARD_RATIO)
+        val pace =
+            paceSecPerKm ?: if (journeyRun) {
+                minOf(center - JOURNEY_PACE_MARGIN_SEC_PER_KM, passingPace ?: Double.MAX_VALUE)
+            } else {
+                center
+            }
         val distance =
             when {
                 journeyRun && durationGoal != null && goalDistance != null -> goalDistance * distanceFactor
@@ -705,7 +723,14 @@ internal object StageSampleScenarios {
                     setup = saved.setup,
                     kind = kind,
                     stage = target.selectedStageNumber,
-                    spec = TrackSpec(startedAt = startedAt, distanceMeters = distance, paceSecPerKm = pace, withGap = false),
+                    spec =
+                        TrackSpec(
+                            startedAt = startedAt,
+                            distanceMeters = distance,
+                            paceSecPerKm = pace,
+                            withGap = false,
+                            paceNoiseRatio = if (journeyRun) JOURNEY_PACE_NOISE_RATIO else DEFAULT_PACE_NOISE_RATIO,
+                        ),
                 ).run
         return run.copy(
             start =
