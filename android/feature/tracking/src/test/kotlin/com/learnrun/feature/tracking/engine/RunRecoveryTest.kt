@@ -10,6 +10,7 @@ import com.learnrun.core.domain.port.StartRequest
 import com.learnrun.core.domain.tracking.FinishReason
 import com.learnrun.core.domain.tracking.RunPolicy
 import com.learnrun.core.domain.tracking.RunPolicyKey
+import com.learnrun.core.domain.tracking.RunSessionState
 import com.learnrun.core.domain.tracking.StageRunPolicy
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.fixtures.fake.FakePermissionStateProvider
@@ -157,6 +158,26 @@ class RunRecoveryTest {
             val plan = c.recovery().assess() as RunRecovery.Plan.Close
 
             assertEquals(FinishReason.GOAL, plan.reason)
+        }
+
+    @Test
+    fun `목표를 채운 뒤 일시정지 상태로 저장된 세션도 이어 달리기를 묻지 않고 GOAL로 닫는다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val c = crashed(holdDistance80(), backgroundScope, seconds = 40, stagePolicy = KeepRecordingStagePolicy)
+            c.harness.engine.pause()
+            assertEquals(RunSessionState.PAUSED, c.store.active()!!.state)
+
+            val plan = c.recovery().assess() as RunRecovery.Plan.Close
+
+            assertEquals(FinishReason.GOAL, plan.reason)
+            assertEquals(DomainResult.Success(Unit), c.recovery().close(plan.session, plan.reason))
+            assertEquals(
+                TrackingEndReason.GOAL,
+                c.runs
+                    .observe(TrackingStarts.RUN_ID)
+                    .first()!!
+                    .tracking.trackingEndReason,
+            )
         }
 
     @Test
