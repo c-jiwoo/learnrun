@@ -64,7 +64,7 @@
 | `LearnRunSquareKey` | 아이콘만 있는 네모 키캡(주간 빈도 −/+) | 있음 |
 | `LearnRunIconTile` | 그라데이션 아이콘 타일(권한·배터리 안내) | 있음 |
 | `FirstRunScaffold` / `FirstRunHeading` / `FirstRunSceneArt` / `MiniIslandTile` | 첫 실행 화면 틀(하늘·디오라마·진행 막대·CTA), Jua 제목, 화면별 도시 섬 소품, 지형 미니 섬 타일 | 있음 |
-| `TerrainLoginScaffold` / `TerrainPullback` | 로그인 첫 화면 틀(지형 넘기기 배경·아래로 흐려지는 바탕·왼쪽 위 로고·아래 내용), 지형 카드 10장이 넘어가며 지형 복장 러너가 달리는 배경 | 있음 |
+| `CrowdLoginScaffold` / `RunnerCrowd` | 로그인 첫 화면 틀(가운데 러너 무리·왼쪽 위 로고·아래 내용), 러너 한 명 뒤로 무리와 코치들이 화면을 가로지르는 투명 애니메이션. 재생할 때마다 좌우를 바꾼다 | 있음 |
 
 ## 커스텀 테마(LearnRunTheme)
 
@@ -505,7 +505,7 @@ tailnet 전용 어드민 웹(`web/app/(console)/admin`)은 Figma 시안 없이 �
 - 화면 진입은 0.35초(`enter`) 동안 `enterOffset`만큼 아래에서 위로 올라오며 페이드한다. `Modifier.enterUp()`, 여러 요소는 `StaggeredColumn`을 쓴다.
 - 키캡은 lip 변화와 면 이동으로 눌림을 표현하고, 주요·보조 버튼(`LearnRunKeycapButton`)은 `pressScale`(0.97배) 축소를 함께 쓴다.
 - 섬처럼 떠 있는 그림은 `Modifier.floating()`, 현재 스테이지 노드는 `Modifier.pulseRing()`, 진행 값은 `animatedProgress()`를 쓴다(`component/Motion.kt`).
-- 로그인 첫 화면의 지형 넘기기(`TerrainPullback`)는 그림 안 움직임이라 위 토큰 대신 컴포넌트 안 상수를 쓴다. 지형 카드 10장이 2.4초씩 앞에 섰다가 마지막 0.34초에 왼쪽 아래 모서리를 축으로 -30° 돌며 빠지고, 패럴랙스는 먼 겹 24초·중간 8초·가까운 겹 3초에 한 칸씩 흐른다. 러너 한 걸음은 0.6초(우주 3초·0.5g)다. 모든 주기는 24초를 나누어떨어지게 맞춰 한 바퀴 돌 때 끊기지 않는다.
+- 로그인 첫 화면의 러너 무리(`RunnerCrowd`)는 그림 안 움직임이라 위 토큰 대신 컴포넌트 안 상수와 그림 파일(`runner_crowd.webp`, 1280×320·20fps·15초 애니메이션 WebP)을 쓴다. 그림 높이를 내용 위 남는 높이의 46%에 맞추고 가운데를 보여 주므로 양옆은 잘린다. 홀수 번째 재생은 왼쪽에서 오른쪽으로, 짝수 번째는 좌우를 뒤집어 오른쪽에서 왼쪽으로 달린다. 미리보기와 시스템 애니메이션을 끈 기기에서는 정지 그림(`runner_crowd_still.webp`)을 보여 준다.
 - 홈 섬은 왼쪽·아래로 끌면 다음 스테이지, 오른쪽·위로 끌면 지난 스테이지로 옮겨 간다. 처음 움직인 축 하나만 따르고, `stageSwipeDistance`마다 한 스테이지를 넘긴다. 손을 떼면 `stageSnapDamping`·`stageSnapStiffness` 스프링으로 가까운 스테이지에 멈추고, 스테이지를 넘을 때마다 짧은 진동을 준다. 멈추거나 시트를 닫으면 이름표·깃발·추천 알약이 지금 섬, 오른쪽 위 섬, 왼쪽 아래 섬 순서로 `staggerMillis`씩 늦게 `enter` 동안 떠오른다.
 - 시트는 어둠막이 페이드하고 시트가 아래에서 올라온다(`LearnRunSheet`의 `visible`). 스위치·세그먼트·선택 카드·단계 진행 막대는 컴포넌트 안에서 전환 애니메이션을 한다.
 - 모션 값은 화면별로 하드코딩하지 않고 위 토큰을 쓴다. 없는 값은 이 표와 `LearnRunMotion.kt`에 먼저 추가한다.
