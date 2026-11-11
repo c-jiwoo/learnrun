@@ -8,6 +8,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextGeometricTransform
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -58,11 +59,25 @@ internal val JuaFamily = FontFamily(Font(R.font.jua_regular, FontWeight.Normal))
 
 internal val FredokaFamily = FontFamily(variable(R.font.fredoka_variable, FontWeight.Bold))
 
+/**
+ * 한국어는 기본 줄바꿈이 글자마다 끊을 수 있어 폰 너비에 따라 "달리/기"처럼 단어 가운데서 넘어간다. 모든 글자 스타일이
+ * 띄어쓰기(어절) 단위로 줄을 바꾸게 한다(`WordBreak.Phrase`, Android 13+. 그 아래 버전은 기존 줄바꿈). 본문은 [BodyLineBreak],
+ * 제목·라벨처럼 짧은 글은 줄 길이도 고르게 나누는 [LineBreak.Heading]을 쓴다. DESIGN.md `타이포그래피` 절의 줄바꿈 규칙이다.
+ */
+internal val BodyLineBreak = LineBreak(LineBreak.Strategy.HighQuality, LineBreak.Strictness.Normal, LineBreak.WordBreak.Phrase)
+
 private fun noto(
     size: Int,
     weight: FontWeight,
     lineHeight: Float = 1.45f,
-) = TextStyle(fontFamily = NotoSansKrFamily, fontWeight = weight, fontSize = size.sp, lineHeight = (size * lineHeight).sp)
+    lineBreak: LineBreak = BodyLineBreak,
+) = TextStyle(
+    fontFamily = NotoSansKrFamily,
+    fontWeight = weight,
+    fontSize = size.sp,
+    lineHeight = (size * lineHeight).sp,
+    lineBreak = lineBreak,
+)
 
 // 달리는 중 숫자가 바뀌어도 폭이 흔들리지 않게 고정폭 숫자를 쓴다.
 private fun number(
@@ -75,6 +90,7 @@ private fun number(
     lineHeight = size.sp,
     letterSpacing = tracking.em,
     fontFeatureSettings = "tnum",
+    lineBreak = LineBreak.Heading,
 )
 
 internal val DioramaTypography =
@@ -89,18 +105,53 @@ internal val DioramaTypography =
                 letterSpacing = (-0.02).em,
                 textGeometricTransform = TextGeometricTransform(skewX = -0.12f),
             ),
-        countdown = TextStyle(fontFamily = JuaFamily, fontSize = 112.sp, lineHeight = 112.sp, letterSpacing = (-0.01).em),
-        display = TextStyle(fontFamily = JuaFamily, fontSize = 32.sp, lineHeight = 38.sp, letterSpacing = (-0.01).em),
-        headlineLarge = TextStyle(fontFamily = JuaFamily, fontSize = 27.sp, lineHeight = 32.sp, letterSpacing = (-0.01).em),
-        headline = TextStyle(fontFamily = JuaFamily, fontSize = 23.sp, lineHeight = 27.sp, letterSpacing = (-0.01).em),
-        headlineSmall = TextStyle(fontFamily = JuaFamily, fontSize = 19.sp, lineHeight = 22.sp, letterSpacing = (-0.01).em),
-        title = noto(16, FontWeight.Bold, lineHeight = 1.35f),
+        countdown =
+            TextStyle(
+                fontFamily = JuaFamily,
+                fontSize = 112.sp,
+                lineHeight = 112.sp,
+                letterSpacing = (-0.01).em,
+                lineBreak = LineBreak.Heading,
+            ),
+        display =
+            TextStyle(
+                fontFamily = JuaFamily,
+                fontSize = 32.sp,
+                lineHeight = 38.sp,
+                letterSpacing = (-0.01).em,
+                lineBreak = LineBreak.Heading,
+            ),
+        headlineLarge =
+            TextStyle(
+                fontFamily = JuaFamily,
+                fontSize = 27.sp,
+                lineHeight = 32.sp,
+                letterSpacing = (-0.01).em,
+                lineBreak = LineBreak.Heading,
+            ),
+        headline =
+            TextStyle(
+                fontFamily = JuaFamily,
+                fontSize = 23.sp,
+                lineHeight = 27.sp,
+                letterSpacing = (-0.01).em,
+                lineBreak = LineBreak.Heading,
+            ),
+        headlineSmall =
+            TextStyle(
+                fontFamily = JuaFamily,
+                fontSize = 19.sp,
+                lineHeight = 22.sp,
+                letterSpacing = (-0.01).em,
+                lineBreak = LineBreak.Heading,
+            ),
+        title = noto(16, FontWeight.Bold, lineHeight = 1.35f, lineBreak = LineBreak.Heading),
         body = noto(15, FontWeight.Normal),
         bodySmall = noto(13, FontWeight.Normal),
-        label = noto(14, FontWeight.Bold, lineHeight = 1.3f),
-        labelSmall = noto(12, FontWeight.Bold, lineHeight = 1.3f),
+        label = noto(14, FontWeight.Bold, lineHeight = 1.3f, lineBreak = LineBreak.Heading),
+        labelSmall = noto(12, FontWeight.Bold, lineHeight = 1.3f, lineBreak = LineBreak.Heading),
         caption = noto(12, FontWeight.Normal),
-        micro = noto(11, FontWeight.Bold, lineHeight = 1.3f),
+        micro = noto(11, FontWeight.Bold, lineHeight = 1.3f, lineBreak = LineBreak.Heading),
         numberHero = number(64, tracking = -0.05),
         numberBig = number(48, tracking = -0.05),
         numberLarge = number(40, tracking = -0.05),

@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 
@@ -64,7 +65,7 @@ fun LearnRunTag(
                     .background(dot),
             )
         }
-        Text(text = text, color = content, style = LearnRunTheme.typography.labelSmall)
+        Text(text = text, color = content, style = LearnRunTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
