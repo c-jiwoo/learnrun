@@ -90,7 +90,7 @@ class WeeklyReportNavigationTest {
             assertEquals(RecordsDestinations.WEEKLY_DETAIL, nav.currentDestination?.route)
             assertTrue(reports.isRead(week))
         }
-        compose.onNodeWithText("주간 목표 3/3 달성").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("주간 목표 달성").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("아쉬웠던 러닝").performScrollTo().performClick()
         compose.runOnIdle {
             assertEquals(RecordsDestinations.DETAIL, nav.currentDestination?.route)
@@ -125,7 +125,7 @@ class WeeklyReportNavigationTest {
             assertTrue(reports.isRead(week))
             assertEquals(emptyList<LocalDate>(), reports.refreshRequests)
         }
-        compose.onNodeWithText("주간 목표 3/3 달성").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("주간 목표 달성").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun `notification signal for a week not in Room refreshes it and then shows it`() {
@@ -153,7 +153,7 @@ class WeeklyReportNavigationTest {
             assertFalse(reports.isRead(week))
         }
         compose.runOnIdle { reports.put(WeeklyReportScenarios.generate(WeeklyReportScenario.NORMAL, best, worst)) }
-        compose.onNodeWithText("주간 목표 3/3 달성").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("주간 목표 달성").performScrollTo().assertIsDisplayed()
         compose.runOnIdle {
             assertTrue(reports.isRead(week))
             assertEquals(listOf(week), reports.refreshRequests)
