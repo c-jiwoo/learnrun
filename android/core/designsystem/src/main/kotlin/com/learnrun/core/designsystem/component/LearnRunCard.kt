@@ -1,6 +1,7 @@
 package com.learnrun.core.designsystem.component
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -11,15 +12,20 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 
-/** 두꺼운 아랫단(lip)이 있는 흰 toy 카드. lip은 누르기 전후가 같다. 항목 사이 간격은 [verticalArrangement]로 정한다. */
+/**
+ * 두꺼운 아랫단(lip)이 있는 흰 toy 카드. lip은 누르기 전후가 같다. 항목 사이 간격은 [verticalArrangement]로 정한다.
+ * [onClick]이 있으면 카드 전체가 버튼이다(018 주간 리포트 짚어보기 카드). 눌림 표시는 카드 모양 안에만 그린다.
+ */
 @Composable
 fun LearnRunCard(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(LearnRunTheme.spacing.cardPadding),
     verticalArrangement: Arrangement.Vertical = Arrangement.Top,
+    onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = LearnRunTheme.shapes.card
@@ -28,6 +34,7 @@ fun LearnRunCard(
             modifier
                 .keycap(shape, LearnRunTheme.colors.cardLip, LearnRunTheme.elevation.card)
                 .clip(shape)
+                .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
                 .background(LearnRunTheme.colors.surface)
                 .padding(contentPadding),
         verticalArrangement = verticalArrangement,
@@ -42,6 +49,17 @@ private fun LearnRunCardPreview() {
         LearnRunCard(Modifier.fillMaxWidth()) {
             Text("오늘의 달리기", style = LearnRunTheme.typography.title, color = LearnRunTheme.colors.textPrimary)
             Text("22분을 쉬지 않고 이어 달려요", style = LearnRunTheme.typography.caption, color = LearnRunTheme.colors.textSecondary)
+        }
+    }
+}
+
+@Preview(name = "누르기")
+@Composable
+private fun LearnRunCardClickablePreview() {
+    PreviewScreen {
+        LearnRunCard(Modifier.fillMaxWidth(), onClick = {}) {
+            Text("가장 좋았던 러닝", style = LearnRunTheme.typography.title, color = LearnRunTheme.colors.textPrimary)
+            Text("누르면 그 기록 상세가 열려요", style = LearnRunTheme.typography.caption, color = LearnRunTheme.colors.textSecondary)
         }
     }
 }

@@ -63,6 +63,7 @@
 | `JourneyGoalPicker` | 여정 목표 고르기(003 측정 결과, 004 다음 목표 정하기, 002 설정 목표). 제목·설명·경고 한 줄(있을 때만), `LearnRunChoiceRow` 후보 줄(늘리기·줄이기는 하나, 버티기는 이정표 여러 개), 아래 `LearnRunTextField` 직접 입력 칸(기록·시간 분, 거리 0.1km)과 범위 안내 `caption` | 있음 |
 | `LearnRunSquareKey` | 아이콘만 있는 네모 키캡(주간 빈도 −/+) | 있음 |
 | `LearnRunIconTile` | 그라데이션 아이콘 타일(권한·배터리 안내) | 있음 |
+| `LearnRunCoachRow` / `LearnRunCheckRow` | 코치 카드 한 줄(옅은 아이콘 타일·색 있는 작은 이름·본문, 톤 WARM·BLUE·VIOLET), 앞에 작은 원이 붙은 판정·비교 줄(잘됨 체크·아님 빼기·판정 전 시계, 아이콘만 바꿀 수 있음). 결과 화면 코치 카드·판정 카드와 주간 리포트 상세에서 쓴다. `LearnRunCard`는 `onClick`을 주면 카드 전체가 버튼이다(주간 리포트 짚어보기) | 있음 |
 | `FirstRunScaffold` / `FirstRunHeading` / `FirstRunSceneArt` / `MiniIslandTile` | 첫 실행 화면 틀(하늘·디오라마·진행 막대·CTA), Jua 제목, 화면별 도시 섬 소품, 지형 미니 섬 타일 | 있음 |
 | `CrowdLoginScaffold` / `RunnerCrowd` | 로그인 첫 화면 틀(가운데 러너 무리·왼쪽 위 로고·아래 내용), 러너 한 명 뒤로 무리와 코치들이 화면을 가로지르는 투명 애니메이션. 재생할 때마다 좌우를 바꾼다 | 있음 |
 

@@ -17,9 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -27,13 +25,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
-import com.learnrun.core.designsystem.component.LearnRunSoftIconTile
+import com.learnrun.core.designsystem.component.LearnRunCheckRow
+import com.learnrun.core.designsystem.component.LearnRunCoachRow
+import com.learnrun.core.designsystem.component.LearnRunCoachTone
 import com.learnrun.core.designsystem.component.LearnRunTag
 import com.learnrun.core.designsystem.component.diorama.Island
 import com.learnrun.core.designsystem.component.diorama.StageNode
@@ -43,7 +42,6 @@ import com.learnrun.core.designsystem.format.LocalTimeFormatter
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.run.RunKind
 import java.util.Locale
-import com.learnrun.core.designsystem.R as DesignR
 
 // 결과 화면 디오라마 머리와 카드 안 부품. 배치는 ResultScreen이 정한다.
 
@@ -210,36 +208,14 @@ internal fun RatioCaption(
     }
 }
 
-/** 판정 카드의 한 줄. 앞의 작은 원이 이 줄이 잘 됐는지([good]) 보여 준다. */
+/** 판정 카드의 한 줄. 앞의 작은 원이 이 줄이 잘 됐는지([good]) 보여 준다. 모양은 공용 [LearnRunCheckRow]다. */
 @Composable
 internal fun CheckRow(
     good: Boolean?,
     modifier: Modifier = Modifier,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val colors = LearnRunTheme.colors
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val (background, tint, icon) =
-            when (good) {
-                true -> Triple(colors.successBackground, colors.successText, DesignR.drawable.ic_lucide_check)
-                false -> Triple(colors.surfaceSunken, colors.textSecondary, DesignR.drawable.ic_lucide_minus)
-                null -> Triple(colors.surfaceTint, colors.primaryText, DesignR.drawable.ic_lucide_clock)
-            }
-        Box(
-            Modifier
-                .size(LearnRunTheme.sizes.voiceBadge)
-                .clip(LearnRunTheme.shapes.circle)
-                .background(background),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(LearnRunTheme.sizes.iconSmall))
-        }
-        content()
-    }
+    LearnRunCheckRow(good = good, modifier = modifier, content = content)
 }
 
 /** 요약 수치 한 칸. 값 아래에 이름을 작게 쓴다. */
@@ -275,7 +251,7 @@ internal fun numberWithUnit(text: String): AnnotatedString {
     }
 }
 
-/** 코치 카드 한 줄. 옅은 아이콘 타일, 색 있는 작은 이름, 본문 순서다. */
+/** 코치 카드 한 줄. 옅은 아이콘 타일, 색 있는 작은 이름, 본문 순서다. 모양은 공용 [LearnRunCoachRow]다. */
 @Composable
 internal fun CoachRow(
     @DrawableRes icon: Int,
@@ -284,26 +260,15 @@ internal fun CoachRow(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val colors = LearnRunTheme.colors
-    val (background, lip, tint) =
-        when (tone) {
-            CoachTone.WARM -> Triple(colors.cautionBackground, colors.cautionLip, colors.cautionText)
-            CoachTone.BLUE -> Triple(colors.surfaceTint, colors.cardLip, colors.primaryText)
-            CoachTone.VIOLET -> Triple(colors.surfaceTint, colors.cardLip, colors.accentText)
-        }
-    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md)) {
-        LearnRunSoftIconTile(icon = icon, background = background, lip = lip, tint = tint)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs)) {
-            Text(text = label, style = LearnRunTheme.typography.labelSmall, color = tint)
-            content()
-        }
-    }
+    LearnRunCoachRow(icon = icon, label = label, tone = tone.shared, modifier = modifier, content = content)
 }
 
-internal enum class CoachTone {
-    WARM,
-    BLUE,
-    VIOLET,
+internal enum class CoachTone(
+    val shared: LearnRunCoachTone,
+) {
+    WARM(LearnRunCoachTone.WARM),
+    BLUE(LearnRunCoachTone.BLUE),
+    VIOLET(LearnRunCoachTone.VIOLET),
 }
 
 /** 목표 페이스 범위 글. 범위가 없으면 null. */
