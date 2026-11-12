@@ -62,7 +62,12 @@ class RecordsListDaoTest {
                                 .toString()
                         },
                     )
-            assertEquals(expected.map { it.id }, page().map { it.toDomain().runId })
+            val items = page().map { it.toDomain() }
+            assertEquals(expected.map { it.id }, items.map { it.runId })
+            expected.zip(items).forEach { (run, item) ->
+                assertEquals(run.startedAt, item.startedAt)
+                assertEquals(run.start.zoneId, item.zoneId)
+            }
         }
 
     @Test fun `NOT_UPLOADED includes each sync state once and excludes active records`() =
