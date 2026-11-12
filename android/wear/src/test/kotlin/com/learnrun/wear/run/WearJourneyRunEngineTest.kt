@@ -119,20 +119,106 @@ class WearJourneyRunEngineTest {
     }
 
     @Test
-    fun `거리 버티기는 직접 일시정지 전후 거리를 합치지 않는다`() {
+    fun `거리 버티기는 30초 안에 재개하면 직접 일시정지 전후 거리를 이어 센다`() {
+        // 2026-11-12: 일시정지에서 연속 구간을 끊지 않는다(006 FR-038). 30초를 넘기면 FR-044로 끝낸다.
         val engine = WearRunEngine(prep(JourneyKind.HOLD, Goal(Axis.DISTANCE, distanceMeters = 250.0)), at, 0)
         val track = TrackReplaySource.load(ReplayStream.TRACK_400M_5LAPS)
         engine.replay(track, to = 60)
-        val best = engine.current().maxContinuousDistanceMeters
+        val best = engine.current().maxContinuousDistanceMeters!!
+        assertTrue(best in 1.0..249.9)
         engine.pause(60 * second)
-        assertEquals(250.0, engine.snapshot.remainingMeters)
+        assertEquals(250.0 - best, engine.snapshot.remainingMeters!!, 0.001)
         engine.resume(61 * second)
         engine.replay(track, from = 62, to = 120)
         val saved = engine.finish(120 * second, FinishReason.USER)
         assertTrue(saved.distanceMeters > 250.0)
-        assertEquals(false, saved.completed)
-        assertTrue(saved.maxContinuousDistanceMeters!! >= best!!)
-        assertTrue(saved.maxContinuousDistanceMeters!! < 250.0)
+        assertEquals(true, saved.completed)
+        assertTrue(saved.maxContinuousDistanceMeters!! >= 250.0)
+    }
+
+    /** [run]초 달리고 [stop]초 서 있다가 [run]초 더 달린다. */
+    private fun runStopRun(
+        run: Int,
+        stop: Int,
+    ): ReplayTrack =
+        TrackReplaySource.legs(
+            ReplayStream.SIGNAL_WAIT_30S,
+            listOf(
+                TrackReplaySource.Leg(run, 2.5, 90.0),
+                TrackReplaySource.Leg(stop, 0.0, 90.0, spm = 0.0),
+                TrackReplaySource.Leg(run, 2.5, 90.0),
+            ),
+            jitterMeters = 1.0,
+        )
+
+    private fun WearRunEngine.results(
+        track: ReplayTrack,
+        from: Int = 1,
+        to: Int = (track.durationMs / 1_000).toInt(),
+    ): List<WearRunEngine.TickResult> {
+        val fixes = track.fixes.groupBy { it.elapsedRealtimeNanos / second }
+        return (from..to).map { s ->
+            fixes[s.toLong()].orEmpty().forEach(::onLocation)
+            tick(s * second)
+        }
+    }
+
+    @Test
+    fun `늘리기는 멈춤과 일시정지 뒤에도 남은 시간을 이어 세고 쉬는 시간 제한이 없다`() {
+        val engine = WearRunEngine(prep(JourneyKind.EXTEND, Goal(Axis.DURATION, durationMs = 600_000, distanceMeters = 5000.0)), at, 0)
+        val results = engine.results(runStopRun(run = 60, stop = 40))
+
+        // 60초씩 두 번 달렸다. 멈춘 40초는 넣지 않고 남은 시간이 8분 근처까지 이어서 줄었다.
+        assertTrue(engine.snapshot.remainingMs!! in 475_000L..487_000L, "남은 시간 ${engine.snapshot.remainingMs}")
+        assertTrue(results.all { it.restHaptic == null && it.finish == null })
+
+        val before = engine.snapshot.remainingMs!!
+        engine.pause(161 * second)
+        (162..300).forEach { engine.tick(it * second) }
+        engine.resume(301 * second)
+        assertTrue(engine.snapshot.remainingMs!! in before - 2_000..before, "일시정지 뒤 남은 시간 ${engine.snapshot.remainingMs}")
+    }
+
+    @Test
+    fun `시간 버티기는 30초 안에 다시 달리면 한 번만 울리고 남은 시간을 이어 센다`() {
+        val engine = WearRunEngine(prep(JourneyKind.HOLD, Goal(Axis.DURATION, durationMs = 600_000)), at, 0)
+        val results = engine.results(runStopRun(run = 60, stop = 20))
+
+        assertEquals(listOf(WearHaptic.REST_STARTED), results.mapNotNull { it.restHaptic })
+        assertTrue(results.all { it.finish == null })
+        assertTrue(engine.snapshot.remainingMs!! in 475_000L..487_000L, "남은 시간 ${engine.snapshot.remainingMs}")
+        assertNull(engine.restRemainingMs(140 * second))
+    }
+
+    @Test
+    fun `시간 버티기는 30초 넘게 멈추면 남은 5초부터 초마다 울리고 STOP으로 끝내라고 한 번 알린다`() {
+        val engine = WearRunEngine(prep(JourneyKind.HOLD, Goal(Axis.DURATION, durationMs = 600_000)), at, 0)
+        val results = engine.results(runStopRun(run = 60, stop = 60), to = 120)
+
+        assertEquals(
+            listOf(WearHaptic.REST_STARTED) + List(5) { WearHaptic.REST_COUNTDOWN } + WearHaptic.REST_TIMED_OUT,
+            results.mapNotNull { it.restHaptic },
+        )
+        assertEquals(listOf(FinishReason.STOP), results.mapNotNull { it.finish })
+        // 멈춘 시각부터 30초 뒤다. 60초에 멈췄으니 90초 근처에 나온다.
+        val finishedAt = results.indexOfFirst { it.finish != null } + 1
+        assertTrue(finishedAt in 90..92, "종료 알림 ${finishedAt}초")
+    }
+
+    @Test
+    fun `버티기는 일시정지가 30초 이어지면 PAUSE_TIMEOUT으로 끝내라고 알린다`() {
+        val engine = WearRunEngine(prep(JourneyKind.HOLD, Goal(Axis.DURATION, durationMs = 600_000)), at, 0)
+        engine.replay(TrackReplaySource.load(ReplayStream.TRACK_400M_5LAPS), to = 60)
+        engine.pause(60 * second)
+        assertEquals(30_000L, engine.restRemainingMs(60 * second))
+
+        val results = (61..90).map { engine.tick(it * second) }
+
+        assertEquals(WearHaptic.REST_STARTED, results.first().restHaptic)
+        assertEquals(5, results.count { it.restHaptic == WearHaptic.REST_COUNTDOWN })
+        assertTrue(results.dropLast(1).all { it.finish == null })
+        assertEquals(FinishReason.PAUSE_TIMEOUT, results.last().finish)
+        assertEquals(false, engine.finish(90 * second, FinishReason.PAUSE_TIMEOUT).completed)
     }
 
     private val second = 1_000_000_000L
@@ -212,22 +298,25 @@ class WearJourneyRunEngineTest {
     }
 
     @Test
-    fun `거리 버티기는 신호 대기 전후 거리를 이어서 완료하지 않는다`() {
+    fun `거리 버티기는 신호 대기 뒤 30초 안에 다시 달리면 전후 거리를 이어 세어 완료한다`() {
+        // 2026-11-12: 멈춤에서 연속 구간을 끊지 않는다(006 FR-038). 120초 달리고 20초 선 뒤 120초 더 달린다.
         val engine = WearRunEngine(prep(JourneyKind.HOLD, Goal(Axis.DISTANCE, distanceMeters = 500.0)), at, 0)
-        val track = TrackReplaySource.load(ReplayStream.SIGNAL_WAIT_30S)
-        engine.replay(track, to = 140)
-        val best = engine.current().maxContinuousDistanceMeters
-        engine.replay(track, from = 141, to = 270)
-        val saved = engine.finish(270 * second, FinishReason.USER)
-        assertTrue(saved.distanceMeters > 500.0)
+        val track = runStopRun(run = 120, stop = 20)
+        engine.replay(track, to = 135)
+        val best = engine.current().maxContinuousDistanceMeters!!
+        assertTrue(best > 0.0)
         assertFalse(engine.snapshot.goalCompleted)
-        assertEquals(false, saved.completed)
-        assertTrue(saved.maxContinuousDistanceMeters!! >= best!!)
-        assertTrue(saved.maxContinuousDistanceMeters!! < 500.0)
+        assertEquals(500.0 - best, engine.snapshot.remainingMeters!!, 0.001)
+        engine.replay(track, from = 136, to = 260)
+        val saved = engine.finish(260 * second, FinishReason.USER)
+        assertTrue(saved.distanceMeters > 500.0)
+        assertTrue(engine.snapshot.goalCompleted)
+        assertEquals(true, saved.completed)
+        assertTrue(saved.maxContinuousDistanceMeters!! >= 500.0)
     }
 
     @Test
-    fun `중간 저장 복구는 최장 거리를 보존하고 앱 공백 뒤 현재 구간을 새로 센다`() {
+    fun `중간 저장 복구는 최장 거리를 보존하고 30초를 넘는 앱 공백 뒤 현재 구간을 새로 센다`() {
         val prep = prep(JourneyKind.HOLD, Goal(Axis.DISTANCE, distanceMeters = 500.0))
         val first = WearRunEngine(prep, at, 0)
         val track = TrackReplaySource.load(ReplayStream.TRACK_400M_5LAPS)
@@ -236,7 +325,7 @@ class WearJourneyRunEngineTest {
         val best = first.current().maxContinuousDistanceMeters
         assertTrue(best!! > 0)
         val restored = WearRunEngine(prep, at, 60 * second, restored = WearRunEngine.Restored(first.current(), checkpoint, 60 * second))
-        restored.markResumedAt(checkpoint.at.plusSeconds(30))
+        restored.markResumedAt(checkpoint.at.plusSeconds(31))
         assertEquals(500.0, restored.snapshot.remainingMeters)
         assertEquals(best, restored.current().maxContinuousDistanceMeters)
         restored.replay(track, from = 61, to = 80)

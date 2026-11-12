@@ -20,12 +20,14 @@ import com.learnrun.core.domain.tracking.CadenceDiagnostics
 import com.learnrun.core.domain.tracking.CompletionEvaluator
 import com.learnrun.core.domain.tracking.ContinuousMovingTracker
 import com.learnrun.core.domain.tracking.FinishReason
+import com.learnrun.core.domain.tracking.HoldRestLimit
 import com.learnrun.core.domain.tracking.LocationFilter
 import com.learnrun.core.domain.tracking.LocationFix
 import com.learnrun.core.domain.tracking.MotionDetector
 import com.learnrun.core.domain.tracking.PaceCoach
 import com.learnrun.core.domain.tracking.PaceCue
 import com.learnrun.core.domain.tracking.PaceState
+import com.learnrun.core.domain.tracking.RestRule
 import com.learnrun.core.domain.tracking.RunSessionState
 import com.learnrun.core.domain.tracking.SplitCalculator
 import com.learnrun.core.domain.tracking.TrackingPhrases
@@ -36,10 +38,15 @@ import com.learnrun.wear.sensor.WearSensorSample
 import java.time.Duration
 import java.time.Instant
 
-/** 페이스 상태가 바뀌어 울릴 진동(013 FR-024). */
+/** 페이스 상태가 바뀌거나(013 FR-024) 버티기에서 쉬는 시간 제한에 걸려(006 FR-044) 울릴 진동. */
 enum class WearHaptic {
     FAST,
     IN_RANGE,
+
+    // 버티기 쉬는 시간 제한: 쉬기 시작, 남은 5초부터 초마다, 자동 종료.
+    REST_STARTED,
+    REST_COUNTDOWN,
+    REST_TIMED_OUT,
 }
 
 /** 워치 화면이 매초 받는 값(013 FR-024). */
@@ -75,6 +82,7 @@ data class WearRunSnapshot(
  * - 시각은 워치 단조 시각(ns)으로 받고 벽시계는 시작 시각에 경과를 더해 만든다.
  * - 1초마다 [tick]을 부른다. 위치는 [onLocation], 심박·케이던스는 [onSample]로 넣는다.
  * - 멈춤 판정이 나면 시계는 그대로 두고 멈춤 구간을 판정 제외(STOPPED_EXCLUDED)로 남긴다. 일시정지는 사용자 명령으로만 한다.
+ * - 멈춤·일시정지에서 연속 구간을 끊을지는 006과 같은 여정별 규칙을 쓴다. 버티기는 30초 쉬면 [TickResult.finish]로 끝내라고 알린다(006 FR-038·FR-044).
  * - 페이스 판정은 [PaceCoach]가 하고, 빠름·범위 안 확정 요청을 진동으로 바꾼다. 같은 진동은 60초 안에 반복하지 않는다(FR-024).
  * - [checkpoint]로 10초마다 저장할 상태를 내고, [restore]된 엔진은 마지막 중간 저장 지점부터 이어 간다(US6-6).
  */
@@ -96,6 +104,10 @@ class WearRunEngine(
     data class TickResult(
         val haptic: WearHaptic?,
         val goalReached: Boolean,
+        // 버티기 쉬는 시간 제한 진동. 페이스 진동과 같은 초에 겹치면 이쪽을 먼저 울린다.
+        val restHaptic: WearHaptic? = null,
+        // 쉬는 시간 제한이 지나 이 사유로 끝내야 하면 non-null이다. 한 번만 나온다.
+        val finish: FinishReason? = null,
     )
 
     private val kind: RunKind = prep.request.start.kind
@@ -110,6 +122,10 @@ class WearRunEngine(
     private val splits = SplitCalculator()
     private val tracker = ContinuousMovingTracker.forRun(kind, goalSnapshot, journeyKind, targetDistanceInput)
     private val coach = PaceCoach(config)
+
+    // 버티기 쉬는 시간 제한(006 FR-044). 쉬기 시작한 때는 멈춤이 시작된 때와 일시정지한 때 중 먼저다.
+    private val restLimit = HoldRestLimit.forRun(tracker, config)
+    private var restSinceNanos: Long? = null
 
     // 벽시계 = baseWall + (nanos - baseNanos). 이어 달리면 재개 시각으로 다시 잡는다.
     private var baseWall: Instant = startedAt
@@ -231,11 +247,40 @@ class WearRunEngine(
         val haptic = coachTick(nowNanos)
         val reached = goalAnnouncementPending
         goalAnnouncementPending = false
-        return TickResult(haptic, reached)
+        val rest = restLimit.update(restedMs(nowNanos))
+        val restHaptic =
+            when (rest) {
+                HoldRestLimit.Alert.Started -> WearHaptic.REST_STARTED
+                is HoldRestLimit.Alert.Countdown -> WearHaptic.REST_COUNTDOWN
+                HoldRestLimit.Alert.TimedOut -> WearHaptic.REST_TIMED_OUT
+                null -> null
+            }
+        val finish =
+            if (rest == HoldRestLimit.Alert.TimedOut) {
+                if (state == RunSessionState.PAUSED) FinishReason.PAUSE_TIMEOUT else FinishReason.STOP
+            } else {
+                null
+            }
+        return TickResult(haptic, reached, restHaptic, finish)
     }
+
+    /** 버티기에서 멈춤·일시정지로 쉰 시간. 다시 움직이기 시작했으면 재개로 확정될 때까지 더 세지 않는다(006 FR-044). */
+    private fun restedMs(nowNanos: Long): Long? {
+        if (!restLimit.enabled || goalCompletedAt != null) return null
+        val resting = state == RunSessionState.PAUSED || (state == RunSessionState.RUNNING && motion.stopped)
+        if (!resting) return null
+        val since = restSinceNanos ?: return null
+        val resumingAt = motion.pendingResumeSinceMs?.takeIf { state == RunSessionState.RUNNING }?.let { it * NANOS_PER_MS }
+        val until = if (resumingAt != null && resumingAt < nowNanos) resumingAt else nowNanos
+        return ((until - since) / NANOS_PER_MS).coerceAtLeast(0)
+    }
+
+    /** 버티기에서 쉬는 동안 자동 종료까지 남은 시간. 쉬고 있지 않으면 null. */
+    fun restRemainingMs(nowNanos: Long): Long? = restLimit.remainingMs(restedMs(nowNanos))
 
     /** 명령 직전의 거리·시간도 확정하되 알림은 외부 tick이 한 번만 가져간다. */
     private fun advance(nowNanos: Long) {
+        val previousTickNanos = lastTickNanos
         val dt = ((nowNanos - lastTickNanos) / NANOS_PER_MS).coerceAtLeast(0)
         lastTickNanos = nowNanos
         if (state == RunSessionState.RUNNING) {
@@ -245,8 +290,8 @@ class WearRunEngine(
             val speed = latestSpeed?.takeIf { nowNanos - it.first <= SPEED_FRESH_NANOS }?.second
             val result = motion.update(nowNanos / NANOS_PER_MS, speed, null)
             when (val transition = result.transition) {
-                is MotionDetector.Transition.Stopped -> onStopped(transition.startedAtMs, nowNanos)
-                is MotionDetector.Transition.Resumed -> onMoving(transition.resumedAtMs * NANOS_PER_MS)
+                is MotionDetector.Transition.Stopped -> onStopped(transition.startedAtMs, nowNanos, previousTickNanos)
+                is MotionDetector.Transition.Resumed -> onMoving(transition.resumedAtMs * NANOS_PER_MS, previousTickNanos)
                 null -> Unit
             }
             confirmContinuousDistance(nowNanos, speed)
@@ -359,7 +404,7 @@ class WearRunEngine(
         val gapMs = Duration.between(checkpointAt, wallNow).toMillis()
         if (gapMs <= 0) return
         segments += TrackSegment(segments.size, TrackSegmentKind.APP_GAP, checkpointAt, wallNow, null, null, announced = false)
-        tracker.onAppGap(gapMs, assessment = false, limitMs = config.assessmentGapLimitMs)
+        tracker.onAppGap(gapMs, assessment = false, limitMs = config.assessmentGapLimitMs, restLimitMs = config.holdRestLimitMs)
     }
 
     private fun onSignalEvent(event: LocationFilter.SignalEvent) {
@@ -372,30 +417,43 @@ class WearRunEngine(
     private fun onStopped(
         startedAtMs: Long,
         nowNanos: Long,
+        previousTickNanos: Long,
     ) {
         // 느려지기 시작한 때부터 더한 이동 시간은 되돌린다. 시계는 멈추지 않고 STOPPED_EXCLUDED 구간만 연다(006 FR-031).
         val overcount = (nowNanos / NANOS_PER_MS - startedAtMs).coerceAtLeast(0)
         movingMs = (movingMs - overcount).coerceAtLeast(0)
-        tracker.retract(overcount)
+        // 연속 시간에는 이번 tick을 아직 더하지 않았다. 구간을 끊지 않는 여정은 지난 tick까지 더한 만큼만 되돌린다(006 FR-038).
+        val counted = (previousTickNanos / NANOS_PER_MS - startedAtMs).coerceAtLeast(0)
+        tracker.retract(if (tracker.restRule == RestRule.BREAK) overcount else counted)
         commitDistancesBefore(startedAtMs * NANOS_PER_MS)
-        tracker.breakSegment()
+        tracker.onRest()
         clearPendingDistances()
+        if (restSinceNanos == null) restSinceNanos = startedAtMs * NANOS_PER_MS
         lastMotionStopped = true
         openSegment(TrackSegmentKind.STOPPED_EXCLUDED, wallAt(startedAtMs * NANOS_PER_MS))
     }
 
-    private fun onMoving(nowNanos: Long) {
+    private fun onMoving(
+        nowNanos: Long,
+        previousTickNanos: Long,
+    ) {
         discardDistancesBefore(nowNanos)
         lastMotionStopped = false
+        restSinceNanos = null
         closeSegment(TrackSegmentKind.STOPPED_EXCLUDED, wallAt(nowNanos))
+        // 이어 세는 여정은 재개로 확정되기까지 달린 시간도 이어 달린 시간에 넣는다(006 FR-038).
+        if (tracker.restRule != RestRule.BREAK && tracker.add(((previousTickNanos - nowNanos) / NANOS_PER_MS).coerceAtLeast(0))) {
+            reachGoal(previousTickNanos)
+        }
     }
 
     private fun openPause(atNanos: Long) {
         state = RunSessionState.PAUSED
         pauseKind = PauseKind.MANUAL
         pauses += Pause(wallAt(atNanos), null, PauseKind.MANUAL)
-        tracker.breakSegment()
+        tracker.onRest()
         clearPendingDistances()
+        if (restSinceNanos == null) restSinceNanos = atNanos
         recentDistances.clear()
     }
 
@@ -408,6 +466,7 @@ class WearRunEngine(
         closeOpenPause(nowNanos)
         state = RunSessionState.RUNNING
         pauseKind = null
+        restSinceNanos = null
         motion.reset()
         lastMotionStopped = false
         filter.begin(nowNanos)
