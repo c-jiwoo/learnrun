@@ -127,7 +127,7 @@ Epic: S15P31E104-446
 - [x] T057 [US2] route `records/weekly`·`records/weekly/{weekStart}`를 `RecordsDestinations`·`recordsGraph`에 더하고, 기록 메인에 체중 진입과 같은 방식의 "주간 리포트" 진입 줄과 app `LearnRunNavHost` 연결 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/navigation/RecordsDestinations.kt, android/feature/records/src/main/kotlin/com/learnrun/feature/records/list/RecordsListScreen.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 - [x] T142 [US2] 결과 화면 `CoachRow`·`CheckRow`를 designsystem `LearnRunCoachRow`·`LearnRunCheckRow`로 옮기고 `LearnRunCard`에 누르기(`onClick`)를 더한다. 상태별 `@Preview`, `DESIGN.md` 등록 (android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/, android/feature/report/src/main/kotlin/com/learnrun/feature/report/, DESIGN.md) (S15P31E104-541)
 - [x] T143 [US2] 주간 리포트 상세를 기록 탭 하늘 바탕(`recordsSky`)·기간 태그·제목, 2×2 숫자 칸, 비교 줄, 코치 한마디, A안처럼 세로로 쌓은 짚어보기 카드(아이콘 타일·이유 칸), 추세·계획 코치 노트 카드로 바꾼다. AI 글이 없으면 수치·카드만 보인다 (T056·T064 변경) (android/feature/records/src/main/kotlin/com/learnrun/feature/records/weekly/WeeklyReportDetailScreen.kt) (S15P31E104-541)
-- [ ] T144 [US2] 주간 리포트 목록을 하늘 바탕, 가장 최근 리포트 큰 카드(숫자 칸·열기 버튼), 지난 리포트 목록으로 바꾼다. 동의 안내·빈 상태는 그대로. `docs/design/screens.md`에 기록 (T056·T084 변경) (android/feature/records/src/main/kotlin/com/learnrun/feature/records/weekly/WeeklyReportListScreen.kt, docs/design/screens.md) (S15P31E104-541)
+- [x] T144 [US2] 주간 리포트 목록을 하늘 바탕, 가장 최근 리포트 큰 카드(숫자 칸·열기 버튼), 지난 리포트 목록으로 바꾼다. 동의 안내·빈 상태는 그대로. `docs/design/screens.md`에 기록 (T056·T084 변경) (android/feature/records/src/main/kotlin/com/learnrun/feature/records/weekly/WeeklyReportListScreen.kt, docs/design/screens.md) (S15P31E104-541)
 
 **Checkpoint**: 월요일에 지난주 리포트가 만들어지고 011에서 목록·상세를 볼 수 있다.
 

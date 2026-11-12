@@ -78,6 +78,10 @@
     <string name="weekly_report_empty_body">한 주를 달리면 다음 주 월요일 아침에 지난주 리포트가 나와요</string>
     <string name="weekly_report_period">%1$s ~ %2$s</string>
     <string name="weekly_report_list_summary">%1$d회 · %2$s</string>
+    <string name="weekly_report_list_hint">월요일 아침마다 지난주 리포트가 나와요</string>
+    <string name="weekly_report_latest">가장 최근 리포트</string>
+    <string name="weekly_report_older_title">지난 리포트</string>
+    <string name="weekly_report_open">리포트 열기</string>
     <string name="weekly_report_loading">주간 리포트를 불러오는 중이에요</string>
     <string name="weekly_report_summary_title">한 주 요약</string>
     <string name="weekly_report_headline">이 주에 %1$d번 달렸어요</string>

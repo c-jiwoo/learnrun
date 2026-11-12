@@ -60,12 +60,14 @@ class WeeklyReportScreensTest {
         }
 
         compose.onNodeWithText("10월 19일 ~ 10월 25일").assertIsDisplayed()
-        compose.onNodeWithText("3회 · 12.4km").assertIsDisplayed()
-        compose.onNodeWithText("10월 12일 ~ 10월 18일").assertIsDisplayed()
-        compose.onNodeWithText("2회 · 8.0km").assertIsDisplayed()
+        compose.onNodeWithText("3회").assertIsDisplayed()
+        compose.onNodeWithText("12.4km").assertIsDisplayed()
+        compose.onNodeWithText("리포트 열기").assertIsDisplayed()
+        compose.onNodeWithText("10월 12일 ~ 10월 18일").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("2회 · 8.0km").performScrollTo().assertIsDisplayed()
         compose.onAllNodesWithText("새 리포트").assertCountEquals(1)
 
-        compose.onNodeWithText("10월 19일 ~ 10월 25일").performClick()
+        compose.onNodeWithText("10월 19일 ~ 10월 25일").performScrollTo().performClick()
         assertEquals(LocalDate.parse("2026-10-19"), opened)
     }
 
