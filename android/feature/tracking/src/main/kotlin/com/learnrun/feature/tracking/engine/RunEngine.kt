@@ -33,6 +33,7 @@ import com.learnrun.core.domain.tracking.Geo
 import com.learnrun.core.domain.tracking.GuidanceRequest
 import com.learnrun.core.domain.tracking.GuidanceSource
 import com.learnrun.core.domain.tracking.HeadwindDetector
+import com.learnrun.core.domain.tracking.HoldRestLimit
 import com.learnrun.core.domain.tracking.LiveGpsState
 import com.learnrun.core.domain.tracking.LiveRoute
 import com.learnrun.core.domain.tracking.LiveRouteCurrent
@@ -52,6 +53,7 @@ import com.learnrun.core.domain.tracking.PolicyDecision
 import com.learnrun.core.domain.tracking.PolicyInput
 import com.learnrun.core.domain.tracking.PressureAltitude
 import com.learnrun.core.domain.tracking.Remaining
+import com.learnrun.core.domain.tracking.RestRule
 import com.learnrun.core.domain.tracking.RunEvent
 import com.learnrun.core.domain.tracking.RunPolicy
 import com.learnrun.core.domain.tracking.RunSample
@@ -110,6 +112,8 @@ class RunEngine(
     private val cadenceDiagnostics: CadenceDiagnostics = CadenceDiagnostics(),
     // 워밍업 3분을 못 채운 기록을 종료 저장 직후 지운다(009 FR-006, 2026-11-06). null이면 지우지 않고 결과 화면으로 보낸다.
     private val discardShortRun: (suspend (RunId) -> DomainResult<DiscardOutcome>)? = null,
+    // 버티기 쉬는 시간 제한 알림(FR-044). 음성과 따로 진동으로도 알린다.
+    private val onRestAlert: (HoldRestLimit.Alert) -> Unit = {},
 ) {
     private var session = session
     private var state = session.state
@@ -136,6 +140,10 @@ class RunEngine(
             context.start.journeyKind,
             context.start.targetDistanceMeters,
         )
+
+    // 버티기 쉬는 시간 제한(FR-044). 쉬기 시작한 시각은 멈춤이 시작된 때와 일시정지를 누른 때 중 먼저다.
+    private val restLimit = HoldRestLimit.forRun(tracker, config)
+    private var restSince: Instant? = null
 
     // 멈춤 후보의 거리는 완료·최장값·체크포인트에 넣기 전에 이동 여부를 확인한다.
     private data class PendingDistance(
@@ -266,10 +274,17 @@ class RunEngine(
         elapsedMs += gapMs
         session = session.copy(appGapMs = session.appGapMs + gapMs)
         segments += TrackSegment(nextSegmentSeq(), TrackSegmentKind.APP_GAP, gapStart, nowWall, null, null, false)
-        tracker.onAppGap(gapMs, assessment = context.kind == RunKind.ASSESSMENT, limitMs = config.assessmentGapLimitMs)
+        tracker.onAppGap(
+            gapMs,
+            assessment = context.kind == RunKind.ASSESSMENT,
+            limitMs = config.assessmentGapLimitMs,
+            restLimitMs = config.holdRestLimitMs,
+        )
         clearPendingDistances()
         filter.begin(nowNanos)
         motion.reset()
+        // 일시정지한 채 꺼졌으면 일시정지 시각부터 쉰 시간으로 다시 센다.
+        restSince = null
         breakHeadwind(gapStart)
         gapWindow.reset()
         smoother.reset()
@@ -407,6 +422,7 @@ class RunEngine(
         announceCountdown()
         coachPace(nowNanos)
         checkPauseTimeout(nowNanos)
+        checkRestLimit(nowNanos)
         // 측정값은 정책 호출 전과 같다. 정책·페이스 코치가 바꾼 구간 태그와 페이스 상태만 새로 채운다.
         val sample = measured.copy(policyTag = decision.policyTag, paceState = paceState())
         holder.emit(sample)
@@ -450,6 +466,7 @@ class RunEngine(
     }
 
     private fun advance(nowNanos: Long) {
+        val previousTickNanos = lastTickNanos
         val dt = ((nowNanos - lastTickNanos) / NANOS_PER_MS).coerceAtLeast(0)
         lastTickNanos = nowNanos
         elapsedMs += dt
@@ -464,8 +481,8 @@ class RunEngine(
         val result = motion.update(nowNanos / NANOS_PER_MS, speed, latestSteps)
         lastMotion = result
         when (val transition = result.transition) {
-            is MotionDetector.Transition.Stopped -> onStopped(transition.startedAtMs * NANOS_PER_MS)
-            is MotionDetector.Transition.Resumed -> onMoving(transition.resumedAtMs * NANOS_PER_MS)
+            is MotionDetector.Transition.Stopped -> onStopped(transition.startedAtMs * NANOS_PER_MS, previousTickNanos)
+            is MotionDetector.Transition.Resumed -> onMoving(transition.resumedAtMs * NANOS_PER_MS, previousTickNanos)
             null -> Unit
         }
         confirmContinuousDistance(nowNanos, speed)
@@ -491,12 +508,18 @@ class RunEngine(
 
     /**
      * 멈춤 판정(T074). 시계는 멈추지 않고 멈춘 시각부터 STOPPED_EXCLUDED 구간을 열어 판정에서 뺀다(FR-031).
-     * 측정도 같다. 멈춤은 연속 구간을 끝낸다(FR-038).
+     * 측정도 같다. 연속 구간은 여정 종류가 없는 이전 시작 조건에서만 끝낸다. 늘리기·버티기는 이어 세고,
+     * 멈춤으로 확정되기 전에 더한 시간([previousTickNanos]까지)을 되돌려 쉰 시간이 이어 달린 시간에 들어가지 않게 한다(FR-038, 2026-11-12).
      */
-    private fun onStopped(sinceNanos: Long) {
+    private fun onStopped(
+        sinceNanos: Long,
+        previousTickNanos: Long,
+    ) {
         commitDistancesBefore(sinceNanos)
-        tracker.breakSegment()
+        if (tracker.restRule != RestRule.BREAK) tracker.retract(((previousTickNanos - sinceNanos) / NANOS_PER_MS).coerceAtLeast(0))
+        tracker.onRest()
         clearPendingDistances()
+        if (restSince == null) restSince = wallAt(sinceNanos)
         openSegment(TrackSegmentKind.STOPPED_EXCLUDED, wallAt(sinceNanos))
         emitAndDecide(RunEvent.StoppedExcludedStarted)
     }
@@ -530,10 +553,83 @@ class RunEngine(
     private fun freshSpeed(nowNanos: Long): Double? =
         lastFix?.takeIf { nowNanos - it.elapsedRealtimeNanos <= FRESH_FIX_NANOS }?.let(config::reliableSpeedMps)
 
-    private fun onMoving(atNanos: Long) {
+    private fun onMoving(
+        atNanos: Long,
+        previousTickNanos: Long,
+    ) {
         discardDistancesBefore(atNanos)
         closeSegment(TrackSegmentKind.STOPPED_EXCLUDED, wallAt(atNanos))
+        restSince = null
         emitAndDecide(RunEvent.StoppedExcludedEnded)
+        // 이어 세는 여정은 재개로 확정되기까지 달린 시간도 이어 달린 시간에 넣는다. 멈춘 구간이 끝난 시각과 맞춘다.
+        if (tracker.restRule != RestRule.BREAK && tracker.add(((previousTickNanos - atNanos) / NANOS_PER_MS).coerceAtLeast(0))) {
+            reachGoal(previousTickNanos)
+        }
+    }
+
+    // ---------- 버티기 쉬는 시간 제한(FR-044) ----------
+
+    /** 버티기에서 멈춤·일시정지로 쉰 시간. 쉬고 있지 않거나 적용 대상이 아니거나 목표를 채웠으면 null. */
+    private fun restedMs(at: Instant): Long? {
+        if (!restLimit.enabled || goalCompletedAt != null) return null
+        val resting = state == RunSessionState.PAUSED || (state == RunSessionState.RUNNING && motion.stopped)
+        if (!resting) return null
+        val since = restSince ?: pausedAt ?: return null
+        // 다시 움직이기 시작했으면 재개로 확정될 때까지(3초) 쉰 시간을 더 세지 않는다. 30초 직전에 출발한 사람을 끝내지 않기 위해서다.
+        val resumingAt =
+            motion.pendingResumeSinceMs
+                ?.takeIf { state == RunSessionState.RUNNING }
+                ?.let { wallAt(it * NANOS_PER_MS) }
+        val until = if (resumingAt != null && resumingAt < at) resumingAt else at
+        return Duration.between(since, until).toMillis().coerceAtLeast(0)
+    }
+
+    private fun restRemainingMs(at: Instant): Long? = restLimit.remainingMs(restedMs(at))
+
+    /**
+     * 쉬기 시작하면 한 번 알리고, 남은 5초부터 숫자를 읽고, 30초가 되면 끝낸다. 알림마다 진동도 요청한다.
+     * 멈춤은 `STOP`, 일시정지는 일시정지 시작을 끝으로 보는 `PAUSE_TIMEOUT`으로 끝낸다.
+     */
+    private fun checkRestLimit(nowNanos: Long) {
+        val alert = restLimit.update(restedMs(wallAt(nowNanos))) ?: return
+        when (alert) {
+            HoldRestLimit.Alert.Started -> {
+                voice.request(
+                    GuidanceRequest(
+                        phraseKey = TrackingPhrases.HOLD_REST_WARNING,
+                        source = GuidanceSource.TRACKING,
+                        priority = REST_PRIORITY,
+                        expiresAfterMs = config.defaultCueExpiresMs,
+                        isStillValid = { restedMs(wallAt(now())) != null },
+                    ),
+                )
+            }
+
+            is HoldRestLimit.Alert.Countdown -> {
+                voice.request(
+                    GuidanceRequest(
+                        phraseKey = TrackingPhrases.countdown(alert.seconds),
+                        source = GuidanceSource.TRACKING,
+                        priority = REST_PRIORITY,
+                        expiresAfterMs = SECOND_MS,
+                        isStillValid = { restRemainingMs(wallAt(now()))?.let { ceil(it / SECOND_MS.toDouble()).toInt() } == alert.seconds },
+                    ),
+                )
+            }
+
+            HoldRestLimit.Alert.TimedOut -> {
+                voice.request(
+                    GuidanceRequest(
+                        phraseKey = TrackingPhrases.HOLD_REST_TIMEOUT,
+                        source = GuidanceSource.TRACKING,
+                        priority = REST_PRIORITY,
+                        expiresAfterMs = config.defaultCueExpiresMs,
+                    ),
+                )
+                pendingFinish = if (state == RunSessionState.PAUSED) FinishReason.PAUSE_TIMEOUT else FinishReason.STOP
+            }
+        }
+        onRestAlert(alert)
     }
 
     private fun onSignalEvent(event: LocationFilter.SignalEvent) {
@@ -565,8 +661,10 @@ class RunEngine(
         pauseKind = PauseKind.MANUAL
         pausedAt = at
         pauses += Pause(at, null, PauseKind.MANUAL)
-        tracker.breakSegment()
+        // 연속 구간은 이전 시작 조건에서만 끝낸다. 버티기는 쉬는 시간 제한으로 넘긴다(FR-038·FR-044).
+        tracker.onRest()
         clearPendingDistances()
+        if (restSince == null) restSince = at
         emitAndDecide(RunEvent.Paused(PauseKind.MANUAL))
         publish(sampleAt(nowNanos))
         checkpoint(nowNanos)
@@ -581,6 +679,7 @@ class RunEngine(
         state = RunSessionState.RUNNING
         pauseKind = null
         pausedAt = null
+        restSince = null
         dismissPauseLong()
         motion.reset()
         emitAndDecide(RunEvent.Resumed)
@@ -1137,6 +1236,7 @@ class RunEngine(
                 maxContinuousDistanceMeters = tracker.maxContinuousDistanceMeters,
                 remainingDistanceMeters =
                     tracker.remainingDistanceMeters() ?: targetDistance?.let { (it - distanceMeters).coerceAtLeast(0.0) },
+                restRemainingMs = restRemainingMs(sample.at),
                 goalCompleted = goalCompletedAt != null,
                 currentSplitIndex = splits.nextIndex,
                 firstKilometer = distanceMeters < config.firstKilometerMeters,
@@ -1323,6 +1423,9 @@ class RunEngine(
 
         // 맞바람·배터리 안내 우선순위(contracts/voice-guidance.md).
         const val LOW_PRIORITY = 4
+
+        // 버티기 쉬는 시간 제한 안내(FR-044). 곧 러닝이 끝나므로 다른 006·008 안내보다 먼저 말한다.
+        const val REST_PRIORITY = 0
 
         // 카운트다운 10초 + 001 한 발화 최대 3초.
         const val COUNTDOWN_QUIET_MS = 13_000L

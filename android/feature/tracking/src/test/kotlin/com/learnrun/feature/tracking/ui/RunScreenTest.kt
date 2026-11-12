@@ -426,7 +426,8 @@ class RunScreenTest {
                 goalDistanceMeters = 3970.0,
             ),
         )
-        compose.onNodeWithText("18분을 한 번에 채워야 완료돼요.", substring = true).assertExists()
+        compose.onNodeWithText("18분을 채워야 완료돼요.", substring = true).assertExists()
+        compose.onNodeWithText("한 번에", substring = true).assertDoesNotExist()
         compose.onNodeWithText("승급", substring = true).assertDoesNotExist()
     }
 
@@ -455,7 +456,7 @@ class RunScreenTest {
                 goalDistanceMeters = 3970.0,
             ),
         )
-        compose.onNodeWithText("18분을 한 번에 채우고 그 안에 3.97km를 달려야 승급해요.", substring = true).assertExists()
+        compose.onNodeWithText("18분을 채우고 그 안에 3.97km를 달려야 승급해요.", substring = true).assertExists()
         compose.onNodeWithText("지금까지 1.23km · 목표 3.97km").assertExists()
     }
 
@@ -553,5 +554,80 @@ class RunScreenTest {
 
         show(RunUiState(timeAxis.copy(kind = RunKind.CHALLENGE, state = RunSessionState.PAUSED, pauseKind = PauseKind.MANUAL)))
         compose.onNodeWithText("연속 구간 2가 0분부터 다시 시작돼요. 기록 도전은 18분을 한 번에 이어 달려야 승급해요.").assertExists()
+    }
+
+    // 2026-11-12: 멈춤·일시정지에서 남은 시간을 처음부터 다시 세지 않는다(006 FR-038·FR-044).
+    private val pausedTime = timeAxis.copy(state = RunSessionState.PAUSED, pauseKind = PauseKind.MANUAL)
+
+    @Test
+    fun `늘리기 일시정지 안내는 다시 달리면 이어 간다고 말하고 새 구간이라고 하지 않는다`() {
+        show(
+            RunUiState(
+                pausedTime.copy(journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.EXTEND, goalDistanceMeters = 3970.0),
+            ),
+        )
+        compose.onNodeWithText("다시 달리면 기록을 이어 가요. 18분을 채워야 완료돼요.").assertExists()
+        compose.onNodeWithText("다시 달리면 이어서 세요").assertExists()
+        compose.onNodeWithText("다시 달리면 새 구간이에요").assertDoesNotExist()
+        compose.onNodeWithText("0분부터 다시", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("여기서 끝나요", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `버티기 일시정지 안내는 자동 종료까지 남은 초를 올림해 보여 준다`() {
+        show(
+            RunUiState(
+                pausedTime.copy(journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.HOLD, restRemainingMs = 17_400),
+            ),
+        )
+        compose.onNodeWithText("18초 뒤 러닝이 끝나요").assertExists()
+        compose
+            .onNodeWithText(
+                "30초 넘게 멈추면 러닝이 자동으로 끝나요. 그 전에 다시 달리면 이어서 세요. 18분을 한 번에 이어 달려야 완료돼요.",
+            ).assertExists()
+        compose.onNodeWithText("0분부터 다시", substring = true).assertDoesNotExist()
+
+        show(
+            RunUiState(
+                pausedTime.copy(journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.HOLD, restRemainingMs = 3_000),
+            ),
+        )
+        compose.onNodeWithText("3초 뒤 러닝이 끝나요").assertExists()
+    }
+
+    @Test
+    fun `거리 버티기 일시정지 안내도 0km부터 다시 센다고 하지 않는다`() {
+        show(
+            RunUiState(
+                running.copy(
+                    state = RunSessionState.PAUSED,
+                    pauseKind = PauseKind.MANUAL,
+                    journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.HOLD,
+                    remaining = Remaining.Distance(2000.0),
+                    continuousGoalMs = null,
+                    goalDistanceMeters = 3000.0,
+                    restRemainingMs = 30_000,
+                ),
+            ),
+        )
+        compose.onNodeWithText("30초 뒤 러닝이 끝나요").assertExists()
+        compose.onNodeWithText("0km부터 다시", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `버티기는 달리다 멈추면 멈춤 태그에 자동 종료까지 남은 초를 보여 준다`() {
+        show(
+            RunUiState(
+                timeAxis.copy(
+                    journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.HOLD,
+                    stopped = true,
+                    restRemainingMs = 24_100,
+                ),
+            ),
+        )
+        compose.onNodeWithText("멈춤 · 25초 뒤 종료").assertExists()
+
+        show(RunUiState(timeAxis.copy(journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.EXTEND, stopped = true)))
+        compose.onNodeWithText("멈춤(판정 제외)").assertExists()
     }
 }

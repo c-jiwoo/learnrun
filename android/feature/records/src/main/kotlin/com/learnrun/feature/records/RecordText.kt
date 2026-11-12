@@ -15,9 +15,20 @@ import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.records.RecordAssessment
 import com.learnrun.core.domain.records.RecordVerdict
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToLong
 import com.learnrun.core.designsystem.R as DesignR
+
+private val recordStartedAtFormat = DateTimeFormatter.ofPattern("M월 d일 EEEE · a h:mm", Locale.KOREAN)
+
+/** 러닝을 시작한 당시 시간대의 날짜와 시각. 목록과 상세에서 같은 기준으로 표시한다. */
+internal fun recordStartedAtText(
+    startedAt: Instant,
+    zoneId: ZoneId,
+): String = recordStartedAtFormat.format(startedAt.atZone(zoneId))
 
 internal fun distanceText(meters: Double?): String = meters?.let { String.format(Locale.KOREA, "%.2f km", it / 1_000) } ?: "측정 안 됨"
 

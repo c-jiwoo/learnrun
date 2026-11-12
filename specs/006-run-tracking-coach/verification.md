@@ -77,3 +77,18 @@
 .\gradlew.bat :feature:tracking:testDebugUnitTest :feature:tracking:ktlintCheck :feature:tracking:lintDebug --continue --console=plain
 .\gradlew.bat :feature:tracking:testDebugUnitTest --tests '*HoldDistanceSafetyTest' --tests '*RunObjectParticleTest' :feature:tracking:ktlintCheck --continue --console=plain
 ```
+
+## 2026-11-12 멈춤·일시정지 때 남은 시간 초기화 제거와 버티기 쉬는 시간 제한(T224~T231)
+
+- 규칙: 늘리기는 멈춤·일시정지·앱 공백에서 연속 구간을 끊지 않고 이동 시간을 이어 센다. 버티기는 끊지 않되 멈춤·일시정지가 30초 이어지면 자동 종료한다(멈춤 `STOP`, 일시정지 `PAUSE_TIMEOUT`). 여정 종류가 없는 이전 시작 조건은 종전대로 끊는다(FR-038·FR-044).
+- 규칙 버전을 `tracking-3`으로 올렸고 시뮬레이터 시나리오 16개의 기준 버전을 같이 바꿨다. 종료 사유·저장 필드는 새로 만들지 않아 Room·서버 마이그레이션은 없다.
+- 쉰 시간은 멈춤이 시작된 시각부터 센다. 멈춤 확정에 4~5초가 걸려 첫 안내는 남은 시간 25~26초에 나간다. 30초 직전에 출발하면 재개 확정(3초)을 기다리고 끝내지 않는다.
+- 단위 테스트: `RestRuleTest` 12건, `RunEngineRestRuleTest` 10건, `RunScreenTest` 4건, `WearJourneyRunEngineTest` 4건, `WearRunControllerTest` 1건을 추가했다. 예전 규칙(멈추면 처음부터)을 전제한 기존 테스트 14건(`HoldDistanceSafetyTest` 5, `JourneyRunEngineTest` 3, `RunEngineGoalCueTest` 3, `WearJourneyRunEngineTest` 3)은 새 규칙으로 고쳤다.
+- CI와 같은 명령으로 전체를 돌렸다. 코드 스타일·코치 문구(위반 0건), 단위 테스트 5,655건, lint, fakeDebug APK(app·wear), serverDebug 컴파일이 모두 통과했다.
+- 에뮬레이터(galaxy_s24, fakeDebug): 화면 갤러리의 "늘리기 일시정지 · 이어 세기", "버티기 일시정지 · 18초 뒤 자동 종료", "버티기 멈춤 · 24초 뒤 자동 종료" 상태가 문구대로 보이는 것을 확인했다. 실제 달리기 재생(시뮬레이터 시나리오에서 러너를 멈춰 30초 뒤 종료), 음성·진동의 실기기 확인은 하지 않았다.
+- 남은 차이: 종료 확인 카드의 "최고 연속" 칸과 위치 끊김 카드 문구는 늘리기에서도 "연속" 표현을 그대로 쓴다. 버티기의 30초를 넘는 앱 공백은 종료하지 않고 연속 구간만 새로 센다.
+
+```powershell
+.\gradlew.bat ktlintCheck checkCoachPhrases :core:domain:test :core:fixtures:test testFakeDebugUnitTest testDebugUnitTest --continue
+.\gradlew.bat lintFakeDebug lintDebug :core:domain:lintJvm :core:fixtures:lintJvm :core:simulator:lintJvm :app:assembleFakeDebug :wear:assembleFakeDebug :app:compileServerDebugKotlin --continue
+```

@@ -494,8 +494,11 @@ class WearRunController(
                         val current = engine ?: return@withLock
                         val nowNanos = device.elapsedRealtimeNanos()
                         val result = current.tick(nowNanos)
-                        result.haptic?.let { device.vibrate(it) }
+                        // 쉬는 시간 제한 진동이 페이스 진동과 겹치면 곧 끝난다는 쪽을 울린다.
+                        (result.restHaptic ?: result.haptic)?.let { device.vibrate(it) }
                         publish(current)
+                        // 버티기에서 30초 쉬었으면 끝낸다(006 FR-044). 종료는 이 loop를 취소하므로 loop 밖 코루틴에서 한다.
+                        result.finish?.let { reason -> scope.launch { finish(reason) } }
                         if (nowNanos - lastCheckpointNanos >= config.checkpointIntervalMs * NANOS_PER_MS) {
                             lastCheckpointNanos = nowNanos
                             val paused = current.state == RunSessionState.PAUSED

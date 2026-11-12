@@ -78,6 +78,9 @@ FINISHING ──tracking 확정·outbox 추가──▶ (행 삭제) ──▶ 0
 | `cadence.unavailable` | 이번에는 케이던스를 기록할 수 없어요 | 4 | 러닝당 1회 | 10초 |
 | `wind.headwind` | 지금은 맞바람이 불어요 | 4 | 3분 | 10초 |
 | `battery.low` | 배터리 안내 | 4 | 러닝당 1회 | 10초 |
+| `rest.warning` | 30초 넘게 멈추면 러닝을 마쳐요(버티기, FR-044) | 0 | 쉬는 구간마다 1회 | 10초, 다시 움직이면 버림 |
+| `rest.timeout` | 오래 멈춰서 러닝을 마칠게요(버티기, FR-044) | 0 | 러닝당 1회 | 10초 |
+| `goal.countdown.N` | 숫자만(FR-043 목표 10초, FR-044 자동 종료 5초) | 3(자동 종료는 0) | — | 1초, 지난 숫자는 버림 |
 | `metronome.cadence_drop` | 발걸음이 느려졌어요, 박자에 맞춰 달리세요 | 2(008 소유) | 008이 관리 | 008이 정함(신호 판정 뒤 10초) |
 
 느림(`SLOW`)은 게이지에만 보이고 문구가 없다. `goalCompletedAt`이 생긴 뒤에는 `pace.*`·`split.km`을 요청하지 않는다(spec FR-018·025, 2026-10-20 clarify).
