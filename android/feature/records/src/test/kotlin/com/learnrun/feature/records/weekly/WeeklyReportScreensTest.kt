@@ -1,5 +1,8 @@
 package com.learnrun.feature.records.weekly
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -12,6 +15,10 @@ import androidx.compose.ui.test.performScrollTo
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.weeklyreport.WeeklyAi
+import com.learnrun.core.domain.weeklyreport.WeeklyGoal
+import com.learnrun.core.domain.weeklyreport.WeeklyGoalStatus
+import com.learnrun.core.domain.weeklyreport.WeeklyReport
 import com.learnrun.core.domain.weeklyreport.WeeklyReportListItem
 import com.learnrun.core.fixtures.records.FakeWeeklyReportRepository
 import com.learnrun.core.fixtures.records.WeeklyReportScenario
@@ -67,8 +74,10 @@ class WeeklyReportScreensTest {
         compose.onNodeWithText("2회 · 8.0km").performScrollTo().assertIsDisplayed()
         compose.onAllNodesWithText("새 리포트").assertCountEquals(1)
 
-        compose.onNodeWithText("10월 19일 ~ 10월 25일").performScrollTo().performClick()
+        compose.onNodeWithText("리포트 열기").performScrollTo().performClick()
         assertEquals(LocalDate.parse("2026-10-19"), opened)
+        compose.onNodeWithText("10월 12일 ~ 10월 18일").performScrollTo().performClick()
+        assertEquals(LocalDate.parse("2026-10-12"), opened)
     }
 
     @Test
@@ -129,6 +138,34 @@ class WeeklyReportScreensTest {
     }
 
     @Test
+    fun `목표를 못 채운 주는 달성 알약 없이 채운 수와 목표를 숫자 칸에 보인다`() {
+        val report = WeeklyReportScenarios.generate(WeeklyReportScenario.NORMAL, best, worst)
+        showReport(report.copy(summary = report.summary.copy(goal = WeeklyGoal(WeeklyGoalStatus.NOT_ACHIEVED, 2, 3))))
+
+        visible("2/3")
+        compose.onAllNodesWithText("주간 목표 달성").assertCountEquals(0)
+        compose.onAllNodesWithText("해당 없음").assertCountEquals(0)
+    }
+
+    @Test
+    fun `AI 추세만 있거나 계획만 있으면 코치 노트에 있는 쪽만 보인다`() {
+        val report = WeeklyReportScenarios.generate(WeeklyReportScenario.NORMAL, best, worst)
+        val sections = (report.ai as WeeklyAi.Shown).sections
+        var shown by mutableStateOf(report.copy(ai = WeeklyAi.Shown(sections.copy(plan = emptyList()))))
+        showReport { shown }
+
+        compose.onNodeWithTag("weekly_report_trends").performScrollTo().assertIsDisplayed()
+        compose.onAllNodesWithTag("weekly_report_plan").assertCountEquals(0)
+
+        compose.runOnIdle { shown = report.copy(ai = WeeklyAi.Shown(sections.copy(trends = emptyList()))) }
+        compose.onNodeWithTag("weekly_report_plan").performScrollTo().assertIsDisplayed()
+        compose.onAllNodesWithTag("weekly_report_trends").assertCountEquals(0)
+
+        compose.runOnIdle { shown = report.copy(ai = WeeklyAi.Shown(sections.copy(trends = emptyList(), plan = emptyList()))) }
+        compose.onAllNodesWithText("AI가 이 주 기록을 읽고 썼어요").assertCountEquals(0)
+    }
+
+    @Test
     fun `짚어보기가 하나면 지난주 러닝 카드 하나다`() {
         showDetail(WeeklyReportScenario.ONE_PICK)
 
@@ -185,6 +222,16 @@ class WeeklyReportScreensTest {
         compose.setContent {
             LearnRunTheme(darkTheme = false) {
                 WeeklyReportDetailScreen(WeeklyReportDetailState(report, loaded = true), {}, onOpenRun)
+            }
+        }
+    }
+
+    private fun showReport(report: WeeklyReport) = showReport { report }
+
+    private fun showReport(report: () -> WeeklyReport) {
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) {
+                WeeklyReportDetailScreen(WeeklyReportDetailState(report(), loaded = true), {}, {})
             }
         }
     }

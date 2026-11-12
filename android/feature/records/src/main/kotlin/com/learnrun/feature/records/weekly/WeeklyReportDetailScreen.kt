@@ -220,7 +220,8 @@ private fun SummaryCard(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
             StatTile(weeklyDurationText(summary.movingMs), R.string.weekly_report_stat_moving, Modifier.weight(1f))
-            StatTile(goalText(summary.goal), R.string.weekly_report_stat_goal, Modifier.weight(1f), accent = summary.goal.isRatio())
+            val ratio = summary.goal.isRatio()
+            StatTile(goalText(summary.goal), R.string.weekly_report_stat_goal, Modifier.weight(1f), accent = ratio, muted = !ratio)
         }
         Comparisons(summary)
         if (aiSentences.isNotEmpty()) {
@@ -233,15 +234,15 @@ private fun SummaryCard(
     }
 }
 
-// 기록 탭 "최근 7일"과 같은 옅은 숫자 칸. 숫자가 아닌 값("해당 없음")은 작은 글자로 쓴다.
+// 기록 탭 "최근 7일"과 같은 옅은 숫자 칸. 숫자가 없는 값("해당 없음")은 호출부가 [muted]로 알려 작은 회색 글자로 쓴다.
 @Composable
 private fun StatTile(
     value: String,
     @StringRes label: Int,
     modifier: Modifier,
     accent: Boolean = false,
+    muted: Boolean = false,
 ) {
-    val number = value.firstOrNull()?.isDigit() == true
     LearnRunInsetTile(
         modifier,
         contentPadding = PaddingValues(horizontal = LearnRunTheme.spacing.lg, vertical = LearnRunTheme.spacing.md),
@@ -249,10 +250,10 @@ private fun StatTile(
     ) {
         Text(
             value,
-            style = if (number) LearnRunTheme.typography.numberMedium else LearnRunTheme.typography.label,
+            style = if (muted) LearnRunTheme.typography.label else LearnRunTheme.typography.numberMedium,
             color =
                 when {
-                    !number -> LearnRunTheme.colors.textSecondary
+                    muted -> LearnRunTheme.colors.textSecondary
                     accent -> LearnRunTheme.colors.primaryText
                     else -> LearnRunTheme.colors.textPrimary
                 },
