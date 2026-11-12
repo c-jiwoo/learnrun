@@ -39,7 +39,7 @@ data class LearnRunAiSection(
 /**
  * AI가 쓴 글을 담는 옅은 보라 패널(018 결과 화면 "코치 한마디", 011 기록 상세 AI 피드백).
  * 바탕 `selectedSurface`, 모양 `shapes.inset`, 안쪽 여백 `spacing.md`이고, [title]이 있으면 머리에 흰 아이콘 타일(`stepBadge`, lip `focusLip`)·
- * 제목(`label`·`accentText`)·짧은 안내([caption], `micro`·`accentText`)를 둔다. 높이를 고정하지 않으므로 고정 높이 자리는 [content] 안에서 잰다.
+ * 제목(`label`·`accentText`)과 그 아래 줄 짧은 안내([caption], `micro`·`accentText`)를 둔다. 높이를 고정하지 않으므로 고정 높이 자리는 [content] 안에서 잰다.
  */
 @Composable
 fun LearnRunAiReportPanel(
@@ -71,9 +71,12 @@ fun LearnRunAiReportPanel(
                         size = LearnRunTheme.sizes.stepBadge,
                     )
                 }
-                Text(text = title, modifier = Modifier.weight(1f), style = LearnRunTheme.typography.label, color = colors.accentText)
-                if (caption != null) {
-                    Text(text = caption, style = LearnRunTheme.typography.micro, color = colors.accentText)
+                // 안내는 제목 아래 줄에 둔다. 한 줄에 나란히 두면 좁은 폭·큰 글씨에서 안내가 제목 폭을 먼저 차지한다.
+                Column(Modifier.weight(1f)) {
+                    Text(text = title, style = LearnRunTheme.typography.label, color = colors.accentText)
+                    if (caption != null) {
+                        Text(text = caption, style = LearnRunTheme.typography.micro, color = colors.accentText)
+                    }
                 }
             }
         }
