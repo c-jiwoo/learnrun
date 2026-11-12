@@ -136,6 +136,7 @@ class RecordsListDetailTest {
                 )
             }
         }
+        compose.onNodeWithText(recordStartedAtText(detail.startedAt, detail.startConditions.zoneId), substring = true).assertExists()
         visible("달린 경로")
         compose.onNodeWithTag("test_route_map").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("지도 ${detail.runId}").assertExists()
@@ -188,6 +189,8 @@ class RecordsListDetailTest {
         // 서버 미반영 배지는 목록에 없고 상세 머리에만 있다(DEC-011-14).
         compose.onAllNodesWithText("아직 올라가지 않음", useUnmergedTree = true).assertCountEquals(0)
         compose.onNodeWithText("최근 러닝").assertExists()
+        val first = rows.first()
+        compose.onNodeWithText(recordStartedAtText(first.startedAt, first.zoneId), useUnmergedTree = true).assertExists()
     }
 
     @Test

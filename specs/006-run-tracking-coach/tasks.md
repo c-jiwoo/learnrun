@@ -124,6 +124,17 @@ Epic: S15P31E104-134
 
 범위: 기록 유지·기록 도전의 FR-038·FR-039 완료 조건을 따른다. 늘리기의 시간 완료와 거리 기반 통과를 구분하고, 종료 중복·화면 꺼짐·복구·저장 실패 재시도를 검증한다. 첫 측정·재측정은 기존 정책을 유지한다.
 
+### 2026-11-12 멈춤·일시정지 때 남은 시간 초기화 제거와 버티기 쉬는 시간 제한(C3)
+
+- [x] T224 [US1] 늘리기는 멈춤·일시정지 뒤 남은 시간을 이어 세고 버티기는 30초 쉬면 자동 종료한다는 규칙을 명세에 적는다(006 FR-038~040·FR-043·FR-044, 004 FR-011·FR-037, 013 FR-023) (T193 변경) (specs/) (S15P31E104-546)
+- [x] T225 [P] [US1] `ContinuousMovingTracker`의 여정별 쉬는 규칙과 `HoldRestLimit` 단위 테스트를 쓴다(FR-038·FR-044): 늘리기는 멈춤·일시정지·앱 공백에서 끊지 않음, 버티기는 30초 이하 앱 공백만 이어 셈, 여정 없는 이전 시작 조건은 종전대로 끊음, 쉬는 시간 안내·남은 5초 숫자·30초 종료 순서 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/tracking/) (S15P31E104-546)
+- [x] T226 [US1] `ContinuousMovingTracker`에 여정별 쉬는 규칙을 넣고 `HoldRestLimit`과 `TrackingRuleConfig`의 쉬는 시간 제한 30초·카운트다운 5초를 추가한다 (T193 변경) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/) (S15P31E104-546)
+- [x] T227 [P] [US1] `RunEngine` 테스트를 쓴다(FR-038·FR-044): 늘리기는 멈춤·일시정지 뒤 남은 시간이 이어지고, 버티기는 30초 안에 다시 달리면 이어 세며 30초가 지나면 멈춤은 `STOP`·일시정지는 `PAUSE_TIMEOUT`으로 끝나고 안내·숫자·진동 요청이 순서대로 나간다 (android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/engine/) (S15P31E104-546)
+- [x] T228 [US1] `RunEngine`에 쉬는 규칙과 버티기 자동 종료를 붙이고 음성 문구·휴대폰 진동·snapshot의 남은 쉬는 시간을 더한다 (T195 변경) (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/, android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/) (S15P31E104-546)
+- [x] T229 [US1] 러닝 화면의 일시정지 안내·끝내기 확인 문구를 새 규칙에 맞추고 버티기에서 자동 종료까지 남은 초를 보여 준다. 상태별 `@Preview`와 UI 테스트를 맞춘다 (T197 변경) (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/, android/feature/tracking/src/main/res/values/strings.xml) (S15P31E104-546)
+- [x] T230 [US1] "워치만" 엔진에 같은 쉬는 규칙을 적용하고 버티기 자동 종료와 진동 알림을 붙인다(013 FR-023) (android/wear/src/main/kotlin/com/learnrun/wear/run/, android/wear/src/test/kotlin/com/learnrun/wear/run/) (S15P31E104-546)
+- [x] T231 [US1] 규칙 버전·시뮬레이터 시나리오 기준을 확인하고 단위·UI 테스트와 빌드, 에뮬레이터 재생 결과를 기록한다 (specs/006-run-tracking-coach/verification.md) (S15P31E104-546)
+
 **Checkpoint**: 기록·멈춤 감지·종료·복구가 동작하고 001 tracking 영역이 채워진다. 이 상태로 MVP 데모 가능.
 
 ---

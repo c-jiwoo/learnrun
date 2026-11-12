@@ -68,9 +68,9 @@ import com.learnrun.feature.records.journeyStageText
 import com.learnrun.feature.records.kindText
 import com.learnrun.feature.records.list.RecordBadge
 import com.learnrun.feature.records.list.RecordsMessage
-import com.learnrun.feature.records.list.dateText
 import com.learnrun.feature.records.paceText
 import com.learnrun.feature.records.promotionTextRes
+import com.learnrun.feature.records.recordStartedAtText
 import com.learnrun.feature.records.recordsSky
 import com.learnrun.feature.records.recordsZone
 import com.learnrun.feature.records.verdictTextRes
@@ -354,7 +354,7 @@ private fun HeaderCard(detail: RecordDetail) {
     val stage = start.selectedStageNumber ?: start.currentStageNumber
     LearnRunCard(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
         Text(
-            "${dateText(start.localDate)} · ${recordsZone(stage).name} 지형",
+            "${recordStartedAtText(detail.startedAt, start.zoneId)} · ${recordsZone(stage).name} 지형",
             style = LearnRunTheme.typography.caption,
             color = colors.textStrong,
         )

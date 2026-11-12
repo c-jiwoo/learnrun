@@ -26,6 +26,10 @@ object TrackingPhrases : PhraseSource {
     const val HEADWIND = "wind.headwind"
     const val BATTERY_LOW = "battery.low"
 
+    /** 버티기 쉬는 시간 제한 안내(FR-044). 남은 5초부터는 [countdown] 숫자를 같이 쓴다. */
+    const val HOLD_REST_WARNING = "rest.warning"
+    const val HOLD_REST_TIMEOUT = "rest.timeout"
+
     /** 마지막 10초 카운트다운 숫자(FR-043). 숫자만 읽어 1초 안에 끝낸다. */
     const val COUNTDOWN_FROM = 10
 
@@ -50,6 +54,8 @@ object TrackingPhrases : PhraseSource {
             CADENCE_UNAVAILABLE to "이번에는 케이던스를 기록할 수 없어요",
             HEADWIND to "지금은 맞바람이 불어요",
             BATTERY_LOW to "배터리가 부족해요",
+            HOLD_REST_WARNING to "30초 넘게 멈추면 러닝을 마쳐요",
+            HOLD_REST_TIMEOUT to "오래 멈춰서 러닝을 마칠게요",
         ) + (COUNTDOWN_FROM downTo 1).associate { countdown(it) to it.toString() }
 
     /** 절반 안내 자리 값. 남은 양은 1km 구간 안내와 같은 표기다. */

@@ -144,6 +144,8 @@ data class RunSessionSnapshot(
     val currentContinuousDistanceMeters: Double? = null,
     val maxContinuousDistanceMeters: Double? = null,
     val remainingDistanceMeters: Double? = null,
+    // 버티기에서 멈춤·일시정지로 쉬는 동안 자동 종료까지 남은 시간(FR-044). 쉬고 있지 않거나 다른 여정이면 null이다.
+    val restRemainingMs: Long? = null,
 )
 
 /** 지난 이벤트를 다시 주지 않는다. 놓치면 안 되는 값은 snapshot에도 있다. */

@@ -61,8 +61,21 @@ internal class JourneyPreviewProvider : PreviewParameterProvider<JourneyPreviewC
             currentContinuousDistanceMeters = 800.0,
             maxContinuousDistanceMeters = 1000.0,
         )
+
+    // 일시정지와 버티기 쉬는 시간 제한(006 FR-044). 버티기는 자동 종료까지 남은 초를 보인다.
+    private val paused = RunSessionState.PAUSED
+    private val manual = com.learnrun.core.domain.model.run.PauseKind.MANUAL
+    private val extendPaused = base.copy(state = paused, pauseKind = manual)
+    private val holdTimePaused = holdTime.copy(state = paused, pauseKind = manual, restRemainingMs = 18_000)
+    private val holdDistancePaused = holdDistance.copy(state = paused, pauseKind = manual, restRemainingMs = 4_000)
+    private val holdTimeStopped = holdTime.copy(stopped = true, restRemainingMs = 24_000)
+
     override val values =
         sequenceOf(
+            JourneyPreviewCase(extendPaused, RunPanel.LIVE),
+            JourneyPreviewCase(holdTimePaused, RunPanel.LIVE),
+            JourneyPreviewCase(holdDistancePaused, RunPanel.LIVE),
+            JourneyPreviewCase(holdTimeStopped, RunPanel.LIVE),
             JourneyPreviewCase(base, RunPanel.LIVE),
             JourneyPreviewCase(reduce, RunPanel.LIVE),
             JourneyPreviewCase(holdTime, RunPanel.LIVE),

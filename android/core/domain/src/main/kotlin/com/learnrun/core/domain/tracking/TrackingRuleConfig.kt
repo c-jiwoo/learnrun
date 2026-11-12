@@ -7,7 +7,7 @@ import com.learnrun.core.domain.weather.WindRules
  * 워치 단독 기록(013)도 같은 값을 쓴다.
  */
 data class TrackingRuleConfig(
-    val version: String = "tracking-2",
+    val version: String = "tracking-3",
     // 위치 필터(research 4절)
     val maxAccuracyMeters: Double = 20.0,
     val maxSpeedMps: Double = 10.0,
@@ -67,6 +67,9 @@ data class TrackingRuleConfig(
     val batteryLowPercent: Int = 15,
     val pauseLongNoticeMs: Long = 30 * 60_000L,
     val pauseAutoFinishMs: Long = 60 * 60_000L,
+    // 버티기 여정의 쉬는 시간 제한(FR-044, 2026-11-12, tracking-3). 멈춤·일시정지가 이만큼 이어지면 끝내고 남은 5초부터 숫자를 읽는다.
+    val holdRestLimitMs: Long = 30_000,
+    val holdRestCountdownFrom: Int = 5,
     // 밀린 안내(FR-020)
     val paceCueExpiresMs: Long = 7_000,
     val defaultCueExpiresMs: Long = 10_000,

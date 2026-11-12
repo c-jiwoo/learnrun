@@ -84,6 +84,7 @@ internal fun listItem(detail: RecordDetail): RecordListItem =
         detail.assessment,
         detail.verdict,
         promoted = detail.judgement.promotionApplied,
+        zoneId = detail.startConditions.zoneId,
     )
 
 internal class UiRecordsRepository(

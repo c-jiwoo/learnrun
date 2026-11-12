@@ -52,6 +52,8 @@ class RunEngineFactory
         private val watchStatus: Optional<WatchStatusProvider> = Optional.empty(),
         // 009 짧은 기록 보류 저장소. 있으면 워밍업 3분을 못 채운 기록을 종료 직후 지운다(FR-006, 2026-11-06).
         private val holds: Optional<UploadHoldRepository> = Optional.empty(),
+        // 버티기 쉬는 시간 제한 진동(FR-044).
+        private val haptics: RunHaptics = RunHaptics.NONE,
     ) {
         @OptIn(ExperimentalCoroutinesApi::class)
         fun create(
@@ -87,6 +89,7 @@ class RunEngineFactory
                             }
                         },
                     discardShortRun = holds.orElse(null)?.let { repository -> { runId -> repository.discard(runId) } },
+                    onRestAlert = haptics::vibrate,
                 )
             return RunEngineRunner(
                 engine = engine,
