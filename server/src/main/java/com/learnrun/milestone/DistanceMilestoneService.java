@@ -43,29 +43,42 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class DistanceMilestoneService {
   private static final String SCOPE = "distance-milestones:sync";
-  private static final String VERSION = "draft-2026-10-19";
+  // 앱 거리 이정표 카탈로그와 같은 버전·대상이다.
+  // 업데이트 전에 쌓인 outbox도 생성 당시 카탈로그로 검증한다.
+  private static final String VERSION = "2026-11-11";
   private static final Map<String, Double> TARGETS =
+      Map.ofEntries(
+          Map.entry("EIFFEL_TOWER", 330.0),
+          Map.entry("HALLASAN", 1950.0),
+          Map.entry("EVEREST", 8850.0),
+          Map.entry("MARIANA_TRENCH", 10994.0),
+          Map.entry("PANAMA_CANAL", 82000.0),
+          Map.entry("LONGEST_BRIDGE", 164800.0),
+          Map.entry("JEJU_OLLE", 437000.0),
+          Map.entry("CAMINO_DE_SANTIAGO", 800000.0),
+          Map.entry("SAHARA_CROSSING", 1800000.0),
+          Map.entry("USA_CROSSING", 3940000.0),
+          Map.entry("KOREA_COASTLINE", 4544000.0),
+          Map.entry("EARTH_CORE", 6371000.0),
+          Map.entry("GREAT_WALL", 8852000.0),
+          Map.entry("TRANS_SIBERIAN", 9289000.0),
+          Map.entry("POLE_TO_POLE", 20004000.0),
+          Map.entry("GEO_SATELLITE", 35786000.0),
+          Map.entry("EARTH_LAP", 40075000.0),
+          Map.entry("MOON", 384400000.0));
+
+  private static final Map<String, Double> LEGACY_TARGETS =
       Map.of(
-          "EIFFEL_TOWER",
-          330.0,
-          "LOTTE_WORLD_TOWER",
-          560.0,
-          "HALLASAN",
-          1950.0,
-          "EVEREST",
-          8850.0,
-          "HALF_MARATHON",
-          21100.0,
-          "FULL_MARATHON",
-          42195.0,
-          "SEOUL_DULLE_GIL",
-          157000.0,
-          "SEOUL_DAEJEON",
-          140000.0,
-          "SEOUL_BUSAN",
-          400000.0,
-          "HAN_RIVER",
-          494000.0);
+          "EIFFEL_TOWER", 330.0,
+          "LOTTE_WORLD_TOWER", 560.0,
+          "HALLASAN", 1950.0,
+          "EVEREST", 8850.0,
+          "HALF_MARATHON", 21100.0,
+          "FULL_MARATHON", 42195.0,
+          "SEOUL_DULLE_GIL", 157000.0,
+          "SEOUL_DAEJEON", 140000.0,
+          "SEOUL_BUSAN", 400000.0,
+          "HAN_RIVER", 494000.0);
 
   private final JdbcTemplate jdbc;
   private final MutationLedger ledger;
@@ -146,9 +159,12 @@ public class DistanceMilestoneService {
     Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
     if (m.action() == Action.CREATE) {
       Create c = m.create();
-      Double target = TARGETS.get(c.targetKey());
-      if (!VERSION.equals(c.catalogVersion())
-          || target == null
+      Map<String, Double> catalog =
+          VERSION.equals(c.catalogVersion())
+              ? TARGETS
+              : "draft-2026-10-19".equals(c.catalogVersion()) ? LEGACY_TARGETS : Map.of();
+      Double target = catalog.get(c.targetKey());
+      if (target == null
           || !Double.isFinite(c.cumulativeBeforeMeters())
           || !Double.isFinite(c.cumulativeAfterMeters())
           || c.cumulativeBeforeMeters() < 0

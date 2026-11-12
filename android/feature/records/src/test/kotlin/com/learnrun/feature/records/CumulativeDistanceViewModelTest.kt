@@ -9,6 +9,8 @@ import com.learnrun.core.domain.records.CumulativeDistanceCard
 import com.learnrun.core.domain.records.DistanceMilestoneRepository
 import com.learnrun.core.domain.records.MilestoneForRun
 import com.learnrun.feature.records.distance.CumulativeDistanceViewModel
+import com.learnrun.feature.records.distance.LastShownDistanceStore
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +18,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -162,6 +165,152 @@ class CumulativeDistanceViewModelTest {
             runCurrent()
             assertEquals(300.0 to null, second.selections.single())
         }
+
+    @Test
+    fun `RUN FROM uses last shown distance once and follows growth while visible`() =
+        runTest(dispatcher) {
+            val repository = CumulativeRepositoryStub().apply { emit(84_000.0) }
+            val lastShown = MemoryLastShownStore(37_420.0)
+            val model = CumulativeDistanceViewModel(repository).also { store.put("distance", it) }
+            model.attachLastShownStore(lastShown)
+            model.onEnter()
+            runCurrent()
+            assertEquals(37_420.0, model.state.value.runFromMeters)
+            assertEquals(37_420.0, lastShown.meters)
+            model.state.value.onShown()
+            runCurrent()
+            assertEquals(84_000.0, lastShown.meters)
+            repository.emit(90_000.0)
+            runCurrent()
+            assertEquals(84_000.0, model.state.value.runFromMeters)
+            val interrupted = model.state.value.onShown
+            model.onExit()
+            interrupted()
+            runCurrent()
+            assertEquals(84_000.0, lastShown.meters)
+            model.onEnter()
+            runCurrent()
+            assertEquals(84_000.0, model.state.value.runFromMeters)
+            model.state.value.onShown()
+            runCurrent()
+            assertEquals(90_000.0, lastShown.meters)
+        }
+
+    @Test
+    fun `slow read preserves the previous distance until it is actually loaded`() =
+        runTest(dispatcher) {
+            val loaded = CompletableDeferred<Double?>()
+            val writes = mutableListOf<Double>()
+            val delayed =
+                object : LastShownDistanceStore {
+                    override suspend fun read(): Double? = loaded.await()
+
+                    override suspend fun write(meters: Double) {
+                        writes += meters
+                    }
+                }
+            val model = CumulativeDistanceViewModel(CumulativeRepositoryStub().apply { emit(84_000.0) }, delayed)
+            store.put("distance", model)
+            model.onEnter()
+            advanceTimeBy(2_000)
+            runCurrent()
+            assertNull(model.state.value.card)
+            model.state.value.onShown()
+            assertTrue(writes.isEmpty())
+            loaded.complete(76_000.0)
+            runCurrent()
+            assertEquals(76_000.0, model.state.value.runFromMeters)
+            assertTrue(writes.isEmpty())
+            model.state.value.onShown()
+            runCurrent()
+            assertEquals(listOf(84_000.0), writes)
+        }
+
+    @Test
+    fun `read failure allows retry without overwriting the last shown distance`() =
+        runTest(dispatcher) {
+            var fails = true
+            val writes = mutableListOf<Double>()
+            val saved =
+                object : LastShownDistanceStore {
+                    override suspend fun read(): Double? {
+                        if (fails) error("prefs unavailable")
+                        return 76_000.0
+                    }
+
+                    override suspend fun write(meters: Double) {
+                        writes += meters
+                    }
+                }
+            val model = CumulativeDistanceViewModel(CumulativeRepositoryStub().apply { emit(84_000.0) }, saved)
+            store.put("distance", model)
+            model.onEnter()
+            runCurrent()
+            assertTrue(model.state.value.failed)
+            model.state.value.onShown()
+            runCurrent()
+            assertTrue(writes.isEmpty())
+            fails = false
+            model.onEnter()
+            runCurrent()
+            assertEquals(76_000.0, model.state.value.runFromMeters)
+        }
+
+    @Test
+    fun `leaving during a pending read cancels it without saving`() =
+        runTest(dispatcher) {
+            val loaded = CompletableDeferred<Double?>()
+            val writes = mutableListOf<Double>()
+            val saved =
+                object : LastShownDistanceStore {
+                    override suspend fun read(): Double? = loaded.await()
+
+                    override suspend fun write(meters: Double) {
+                        writes += meters
+                    }
+                }
+            val model = CumulativeDistanceViewModel(CumulativeRepositoryStub().apply { emit(84_000.0) }, saved)
+            store.put("distance", model)
+            model.onEnter()
+            runCurrent()
+            model.onExit()
+            loaded.complete(76_000.0)
+            runCurrent()
+            assertNull(model.state.value.card)
+            assertFalse(model.state.value.failed)
+            assertTrue(writes.isEmpty())
+        }
+
+    @Test
+    fun `RUN FROM is empty for a new account and never goes backwards`() =
+        runTest(dispatcher) {
+            val repository = CumulativeRepositoryStub().apply { emit(5_000.0) }
+            val fresh = MemoryLastShownStore(null)
+            val model = CumulativeDistanceViewModel(repository, fresh).also { store.put("distance", it) }
+            model.onEnter()
+            runCurrent()
+            assertNull(model.state.value.runFromMeters)
+            assertNull(fresh.meters)
+            model.state.value.onShown()
+            runCurrent()
+            assertEquals(5_000.0, fresh.meters)
+            store.clear()
+            val shrunk = CumulativeDistanceViewModel(CumulativeRepositoryStub().apply { emit(3_000.0) }, MemoryLastShownStore(5_000.0))
+            store.put("distance", shrunk)
+            shrunk.onEnter()
+            runCurrent()
+            assertNull(shrunk.state.value.runFromMeters)
+        }
+}
+
+private class MemoryLastShownStore(
+    var meters: Double?,
+) : LastShownDistanceStore {
+    override suspend fun read() = meters
+
+    override suspend fun write(meters: Double) {
+        this.meters = meters
+    }
 }
 
 internal class CumulativeRepositoryStub : DistanceMilestoneRepository {

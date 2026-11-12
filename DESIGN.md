@@ -247,6 +247,58 @@ LearnRunTheme {
 | 하늘 | #4F9DF2 / #8CC2F7 / #C4E0FB | #DDEEFF | #3D8BF2 | #FFFFFF / #E8F1FC / #EDF4FD / #D2E1F5 | #141A2E |
 | 우주 | #070A22 / #121641 / #161A4A | #22266A | #7C4DFF | #3A3F8F / #8A63FF / #2D3176 / #1E2155 | #FFFFFF |
 
+## 누적 거리 장면
+
+`LearnRunTheme.distanceScene` 아래 이름이다(`DistanceSceneColors.kt`). 내 기록 > 누적 거리 장면에서만 쓴다.
+
+| 토큰 | 값 | 쓰는 곳 |
+| --- | --- | --- |
+| `spaceSkyDeep` / `spaceSkyMid` | #070A22 / #121641 | 우주 구간 하늘 그라데이션 |
+| `star` / `cloud` | #FFFFFF / #FFFFFF | 별, 구름 |
+| `path` | #5C76FF | 지나온 경로 |
+| `pathTrailDash` | #FFFFFF | 경로 위 점선 |
+| `flightTrail` | #9DB0FF | 하늘 구간 비행 자국 |
+| `flightPostEmpty` | #141A2E | 아직 안 간 비행 구간 표시 |
+| `bridgeRope` / `bridgePlank` | #A8988C / #D9B48F | 섬 사이 밧줄 다리 |
+| `goalBarStart` / `goalBarEnd` | #5C76FF / #7C4DFF | 목표 막대 |
+| `goalBarDoneStart` / `goalBarDoneEnd` | #2FA4D9 / #2F9E5B | 목표를 넘긴 막대 |
+| `flameCore` / `flameMid` / `flameOuter` | #FFFBE6 / #FFD36A / #FF8A4C | 마스코트 불꽃 |
+| `spark` | #FFD36A | 불꽃 튀는 점 |
+| `burstGold` / `burstBlue` / `burstRed` / `burstGreen` | #FFC65C / #5C76FF / #FF7A68 / #5CC9A0 | 도착 축하 조각 |
+| `glowInner` | #FFE07A | 도착 빛 가운데 |
+| `shadow` | #141A2E | 바닥 그림자(투명도와 함께) |
+
+`islandZones`는 떠 있는 섬 5개의 지형 색(`LearnRunDistanceIsland`)이다. 지형 10종 표와 섬 색은 같고, 하늘은 두 단계만 쓴다.
+
+| 순서 | top / lip / soil / rock | sky / horizon |
+| --- | --- | --- |
+| 강변 | #BFE3AE / #8CC377 / #D9B48F / #A8988C | #9CCFF5 / #E1F1DA |
+| 숲 | #A9D899 / #74B262 / #C9A07A / #97887D | #94CBEB / #DDEFD3 |
+| 사막 | #F6E3B9 / #EACB91 / #E4BA84 / #CB9165 | #8FC4F0 / #F7DDAE |
+| 협곡 | #F1D4BA / #E3AA86 / #D98860 / #B66141 | #9A88D8 / #F4C2A6 |
+| 설원 | #F1F6FC / #DCE8F5 / #C4D6EB / #9BA9BF | #3B4A9A / #DCE8F5 |
+
+랜드마크 아이콘 18개(`LandmarkIcons.kt`)는 `icon*` 토큰만 쓴다. 바닥 가운데가 (0,0)이고 1단위가 1dp다. 하늘 아이콘(정지궤도 위성·지구 한 바퀴·달)만 가운데가 (0,0)이다.
+
+| 토큰 | 값 | 토큰 | 값 |
+| --- | --- | --- | --- |
+| `iconWhite` | #FFFFFF | `iconInk` | #3E4660 |
+| `iconShade` | #000000 (투명도와 함께) | `iconRed` / `iconRedDark` | #FF7A68 / #E5483A |
+| `iconBlue` / `iconBlueLip` | #3D5AFE / #2F33B8 | `iconGold` / `iconGoldDark` | #FFC65C / #E09A2B |
+| `iconGreenLight` / `iconGreenDark` / `iconGreenHighlight` | #A9D899 / #74B262 / #C6E4B8 | `iconTealLight` / `iconTealDark` | #5CC9A0 / #2F9E7B |
+| `iconStoneLight` / `iconStoneDark` / `iconStoneTop` | #E4E8EE / #C5CCDC / #F4F6FB | `iconWood` / `iconWoodDark` | #D9B48F / #A8988C |
+| `iconRibbon` / `iconRibbonBlue` | #E8892B / #2FA4D9 | `iconPole` / `iconPoleLight` | #9BA9BF / #C4D6EB |
+| `iconGlass` | #DCE8F5 | `iconWaterLight` / `iconWater` | #8CCBEE / #62B1E2 |
+| `iconEiffelLight` / `iconEiffelDark` / `iconEiffelLine` | #CB9165 / #B66141 / #E3AA86 | `iconLake` | #6FC0F0 |
+| `iconSnowLight` / `iconSnowDark` | #B5C8E2 / #8E9CB6 | `iconDeepSeaTop` / `iconDeepSeaBottom` / `iconSeabed` | #4F9DF2 / #1E2A78 / #141A4E |
+| `iconContainerOrange` / `iconShipWindow` | #FF8A4C / #9DB0FF | `iconWallHill` / `iconWall` / `iconWallTop` | #9BBF8A / #C9B79C / #E4D6BE |
+| `iconWallTower` / `iconWallDoor` / `iconWallWindow` | #B5A28A / #6E5F52 / #5E5146 | `iconSandLight` / `iconSand` | #F6E3B9 / #EACB91 |
+| `iconCamel` / `iconCamelDark` | #D9A066 / #B97A45 | `iconBasaltLight` / `iconBasalt` / `iconBasaltDark` | #9A948E / #78726D / #5E5955 |
+| `iconRail` / `iconTrainRoof` | #8A92A6 / #B8352A | `iconPenguin` / `iconPenguinWing` / `iconPenguinBeak` | #2B3350 / #1F2640 / #FFB24A |
+| `iconEarthCrust` / `iconEarthMantle` | #D9B48F / #E8892B | `iconEarthOuterCore` / `iconEarthInnerCore` | #FFB24A / #FFE07A |
+| `iconOcean` / `iconLand` | #6FC0F0 / #74B262 | `iconSolarPanel` / `iconSolarPanelLine` | #3D5AFE / #9DB0FF |
+| `iconMoon` / `iconMoonDark` | #ECE8DC / #C9C2B0 | | |
+
 ## 타이포그래피
 
 `LearnRunTheme.typography` 아래 이름이다. 줄 높이는 코드의 배수를 그대로 적었다.
