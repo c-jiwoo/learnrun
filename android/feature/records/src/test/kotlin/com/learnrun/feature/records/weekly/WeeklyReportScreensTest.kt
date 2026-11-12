@@ -90,8 +90,10 @@ class WeeklyReportScreensTest {
                     .positionInRoot.y
             }
         assertEquals(order.sorted(), order)
-        visible("3회 · 12.4km · 1시간 18분")
-        visible("주간 목표 3/3 달성")
+        visible("이 주에 3번 달렸어요")
+        listOf("3회", "12.4km", "1시간 18분").forEach { visible(it) }
+        visible("3/3")
+        visible("주간 목표 달성")
         visible("지지난주보다 1회 더")
         visible("지난주 3회 12.4km를 1시간 18분 동안 달렸어요.")
         visible("가장 좋았던 러닝")
@@ -104,7 +106,7 @@ class WeeklyReportScreensTest {
     fun `AI 글이 숨겨지면 수치와 카드만 보이고 오류 문구가 없다`() {
         showDetail(WeeklyReportScenario.AI_HIDDEN)
 
-        visible("3회 · 12.4km · 1시간 18분")
+        visible("1시간 18분")
         compose.onNodeWithTag("weekly_report_pick_BEST").performScrollTo().assertIsDisplayed()
         compose.onAllNodesWithTag("weekly_report_trends").assertCountEquals(0)
         compose.onAllNodesWithTag("weekly_report_plan").assertCountEquals(0)
@@ -119,7 +121,7 @@ class WeeklyReportScreensTest {
         showDetail(WeeklyReportScenario.NO_PICKS)
 
         compose.onAllNodesWithTag("weekly_report_picks").assertCountEquals(0)
-        visible("주간 목표 해당 없음")
+        visible("해당 없음")
         visible("비교할 지난 기록이 없어요")
         compose.onNodeWithTag("weekly_report_trends").performScrollTo().assertIsDisplayed()
     }

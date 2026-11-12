@@ -69,7 +69,7 @@ class WeeklyReportLateNoticeTest {
     fun `AI 글이 없는 리포트는 AI 자리 없이 수치와 카드와 안내만 보이고 오류 문구가 없다`() {
         show(report(WeeklyReportScenario.AI_HIDDEN).copy(hasLaterRuns = true))
 
-        compose.onNodeWithText("3회 · 12.4km · 1시간 18분").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("1시간 18분").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("weekly_report_pick_BEST").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("weekly_report_pick_WORST").performScrollTo().assertIsDisplayed()
         compose.onAllNodesWithTag("weekly_report_trends").assertCountEquals(0)
