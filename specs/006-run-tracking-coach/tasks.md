@@ -133,7 +133,7 @@ Epic: S15P31E104-134
 - [x] T228 [US1] `RunEngine`에 쉬는 규칙과 버티기 자동 종료를 붙이고 음성 문구·휴대폰 진동·snapshot의 남은 쉬는 시간을 더한다 (T195 변경) (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/, android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/)
 - [x] T229 [US1] 러닝 화면의 일시정지 안내·끝내기 확인 문구를 새 규칙에 맞추고 버티기에서 자동 종료까지 남은 초를 보여 준다. 상태별 `@Preview`와 UI 테스트를 맞춘다 (T197 변경) (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/, android/feature/tracking/src/main/res/values/strings.xml)
 - [x] T230 [US1] "워치만" 엔진에 같은 쉬는 규칙을 적용하고 버티기 자동 종료와 진동 알림을 붙인다(013 FR-023) (android/wear/src/main/kotlin/com/learnrun/wear/run/, android/wear/src/test/kotlin/com/learnrun/wear/run/)
-- [ ] T231 [US1] 규칙 버전·시뮬레이터 시나리오 기준을 확인하고 단위·UI 테스트와 빌드, 에뮬레이터 재생 결과를 기록한다 (specs/006-run-tracking-coach/verification.md)
+- [x] T231 [US1] 규칙 버전·시뮬레이터 시나리오 기준을 확인하고 단위·UI 테스트와 빌드, 에뮬레이터 재생 결과를 기록한다 (specs/006-run-tracking-coach/verification.md)
 
 **Checkpoint**: 기록·멈춤 감지·종료·복구가 동작하고 001 tracking 영역이 채워진다. 이 상태로 MVP 데모 가능.
 
