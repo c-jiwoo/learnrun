@@ -179,6 +179,8 @@ data class RecordListItem(
     val journeyKind: JourneyKind? = null,
     /** 시작 당시 선택 스테이지(없으면 현재 스테이지). 여정마다 1부터라 화면에서 [journeyKind]와 함께 보인다. */
     val stageNumber: Int? = null,
+    /** 시작 당시 시간대. 현재 기기 시간대로 과거 기록의 시각을 바꾸지 않는다. */
+    val zoneId: ZoneId,
 )
 
 data class RunCadenceSummary(

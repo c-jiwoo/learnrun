@@ -121,6 +121,10 @@ Epic: S15P31E104-217
 - [x] T122 [US1] 상세·목록에 여정 종류가 붙은 스테이지 번호와 고정 시간 안 거리·최장 연속 거리 줄을 보이고 문구는 strings에 둔다 (T032 변경) (android/feature/records/src/main/kotlin/com/learnrun/feature/records/detail/RecordDetailScreen.kt, android/feature/records/src/main/kotlin/com/learnrun/feature/records/RecordText.kt, android/feature/records/src/main/kotlin/com/learnrun/feature/records/list/RecordsListScreen.kt) (S15P31E104-481)
 - [x] T130 [US1] 1.6.0 전 run(여정 null)은 상세·목록의 스테이지 문구를 여정 종류 없이 지금 문구 그대로 보이고, 고정 시간 안 거리 행이 없을 때 총 거리·평균 페이스로 추정한 값을 보이지 않는다는 케이스를 테스트에 더한다 (FR-002, FR-014) (T120·T122 보완) (android/feature/records/src/test/kotlin/com/learnrun/feature/records/RecordsListDetailTest.kt, android/feature/records/src/main/kotlin/com/learnrun/feature/records/RecordText.kt) (S15P31E104-481)
 
+### 기록 시작 시각 표시 (2026-11-12)
+
+- [x] T256 [US1] 목록·상세 머리에 시작 당시 시간대의 날짜와 시작 시각을 표시한다. 목록 읽기 모델에 저장된 시간대를 전달하고, 오전·오후·자정 전후·같은 날 여러 기록과 목록·상세 연결을 검증한다. DB·API 저장 형식은 유지한다 (T028·T030·T032 변경) (S15P31E104-545)
+
 **Checkpoint**: fakeDebug에서 목록·상세가 독립적으로 동작한다. 이 상태가 MVP다.
 
 **연결 확인 (2026-10-27)**: T031은 012의 실제 누적 XP·연속 기록과 004 주간 안내를 읽는다. T032는 012의 저장된 run별 XP를 `RecordXpReader`로 읽고, 009의 실제 `ReportRoutes.metrics(runId)`로 이동한다. Room 저장·보충·계정 전환과 상세→그래프→동일 상세 복귀를 검증했다. 실행 결과와 한계는 [verification.md](verification.md)에 남겼다.

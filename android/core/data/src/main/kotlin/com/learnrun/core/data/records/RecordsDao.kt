@@ -86,6 +86,7 @@ data class RecordListRow(
             promoted = run.judgement.promotionApplied,
             journeyKind = run.start.journeyKind,
             stageNumber = run.start.selectedStageNumber ?: run.start.currentStageNumber,
+            zoneId = run.start.zoneId,
         )
 }
 

@@ -70,6 +70,7 @@ import com.learnrun.feature.records.durationText
 import com.learnrun.feature.records.journeyStageText
 import com.learnrun.feature.records.kindText
 import com.learnrun.feature.records.recordIcon
+import com.learnrun.feature.records.recordStartedAtText
 import com.learnrun.feature.records.recordsSky
 import com.learnrun.feature.records.recordsZone
 import com.learnrun.feature.records.summary.SummaryState
@@ -78,9 +79,6 @@ import com.learnrun.feature.records.summary.WeeklySummarySection
 import com.learnrun.feature.records.verdictTextRes
 import com.learnrun.feature.records.verdictTone
 import kotlinx.coroutines.flow.Flow
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import com.learnrun.core.designsystem.R as DesignR
 
 @Composable
@@ -276,10 +274,6 @@ private fun LazyListScope.recordRows(
     }
 }
 
-private val dateFormat = DateTimeFormatter.ofPattern("M월 d일 EEEE", Locale.KOREAN)
-
-internal fun dateText(date: LocalDate): String = date.format(dateFormat)
-
 /** 최근 러닝 한 줄. 앞에 종류·판정에 맞는 색 아이콘 키, 가운데에 날짜·종류와 판정 배지, 오른쪽에 거리·이동 시간을 둔다(DEC-011-14). */
 @Composable
 private fun RecordRow(
@@ -301,7 +295,11 @@ private fun RecordRow(
         // 설정 그룹 머리와 같은 색 아이콘 키. 장식이라 접근성 문구는 없고 테스트용 tag만 둔다.
         Box(Modifier.testTag("record_icon_${icon.name}")) { SettingsKey(icon.icon, icon.tone) }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
-            Text(dateText(item.localDate), style = LearnRunTheme.typography.caption, color = colors.textSecondary)
+            Text(
+                recordStartedAtText(item.startedAt, item.zoneId),
+                style = LearnRunTheme.typography.caption,
+                color = colors.textSecondary,
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs), verticalAlignment = Alignment.CenterVertically) {
                 Text(kindText(item.kind), style = LearnRunTheme.typography.title, color = colors.textPrimary)
                 // 판정 배지는 종류 제목 옆에 붙인다. 서버 미반영 배지는 상세 머리에만 둔다(DEC-011-14).
