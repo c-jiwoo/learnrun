@@ -84,7 +84,8 @@ class WeeklyReportNavigationTest {
         compose.onNodeWithTag("records_weekly_entry").performSemanticsAction(SemanticsActions.OnClick)
         compose.runOnIdle { assertEquals(RecordsDestinations.WEEKLY, nav.currentDestination?.route) }
         compose.onNodeWithText("새 리포트").assertIsDisplayed()
-        compose.onNodeWithText("10월 19일 ~ 10월 25일").performClick()
+        compose.onNodeWithText("10월 19일 ~ 10월 25일").assertIsDisplayed()
+        compose.onNodeWithText("리포트 열기").performScrollTo().performClick()
 
         compose.runOnIdle {
             assertEquals(RecordsDestinations.WEEKLY_DETAIL, nav.currentDestination?.route)

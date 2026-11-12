@@ -121,7 +121,7 @@ fun WeeklyReportListScreen(
     }
 }
 
-// 가장 최근 주. 카드 전체와 "리포트 열기" 모두 그 주 상세를 연다.
+// 가장 최근 주. "리포트 열기"가 그 주 상세를 연다. 카드까지 누르게 하면 버튼 안에 버튼이 생겨 TalkBack이 같은 동작을 두 번 읽는다.
 @Composable
 private fun LatestReportCard(
     item: WeeklyReportListItem,
@@ -132,7 +132,6 @@ private fun LatestReportCard(
     LearnRunCard(
         Modifier.fillMaxWidth().testTag("weekly_report_row_${item.weekStart}"),
         verticalArrangement = Arrangement.spacedBy(spacing.md),
-        onClick = { onOpen(item.weekStart) },
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
             LearnRunSoftIconTile(
