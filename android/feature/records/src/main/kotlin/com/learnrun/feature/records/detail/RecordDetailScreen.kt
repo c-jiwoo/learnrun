@@ -26,11 +26,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.chart.ChartPoint
 import com.learnrun.core.designsystem.chart.PaceFlowChart
 import com.learnrun.core.designsystem.chart.PaceFlowChartModel
+import com.learnrun.core.designsystem.component.LearnRunAiReportPanel
+import com.learnrun.core.designsystem.component.LearnRunAiReportSections
+import com.learnrun.core.designsystem.component.LearnRunAiSection
+import com.learnrun.core.designsystem.component.LearnRunAiSectionTone
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
 import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
-import com.learnrun.core.designsystem.component.LearnRunLabeledText
-import com.learnrun.core.designsystem.component.LearnRunLabeledTexts
 import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
 import com.learnrun.core.designsystem.component.LearnRunSoftIconTile
 import com.learnrun.core.designsystem.component.LearnRunStatusPillTone
@@ -442,49 +444,42 @@ private fun FeedbackContent(feedback: FeedbackView) {
     val colors = LearnRunTheme.colors
     LearnRunCard(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md)) {
         RecordsCardTitle("AI 피드백")
-        Row(horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md)) {
-            LearnRunSoftIconTile(DesignR.drawable.ic_lucide_zap, colors.selectedSurface, colors.focusLip, colors.accentText)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs)) {
-                when (feedback) {
-                    is FeedbackView.Ready -> {
-                        val sections = feedback.sections
-                        // 018 세 칸은 칸 이름과 함께, 018 전에 만든 문장형은 칸 이름 없이 문장만 그린다(018 FR-007·FR-008).
-                        // 첫 측정 배치 요약이면 같은 세 칸을 "측정 결과 / 이렇게 정했어요 / 1단계는"으로 읽는다(018 FR-047).
-                        if (sections != null) {
-                            val labels =
-                                if (feedback.placement) {
-                                    PLACEMENT_SECTION_LABELS
-                                } else {
-                                    REPORT_SECTION_LABELS
-                                }
-                            LearnRunLabeledTexts(
-                                listOf(
-                                    LearnRunLabeledText(stringResource(labels[0]), sections.good),
-                                    LearnRunLabeledText(stringResource(labels[1]), sections.shortfall),
-                                    LearnRunLabeledText(stringResource(labels[2]), sections.next),
-                                ),
-                            )
-                        } else {
-                            feedback.sentences.forEach { FeedbackText(it) }
-                        }
-                    }
-
-                    FeedbackView.Waiting -> {
-                        FeedbackText("피드백을 기다리고 있어요")
-                    }
-
-                    FeedbackView.ConsentOff -> {
-                        FeedbackText("AI 피드백 동의가 꺼져 있어요")
-                    }
-
-                    is FeedbackView.Empty -> {
-                        FeedbackText("생성된 피드백이 없어요")
-                    }
-                }
+        // 결과 화면 "코치 한마디"와 같은 AI 패널이다(018 T141). 완료인데 그릴 칸이 없으면 빈 패널 대신 "없어요" 줄을 둔다.
+        val sections = (feedback as? FeedbackView.Ready)?.let { feedbackSections(it) }.orEmpty()
+        if (sections.isNotEmpty()) {
+            LearnRunAiReportPanel { LearnRunAiReportSections(sections) }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md), verticalAlignment = Alignment.CenterVertically) {
+                LearnRunSoftIconTile(DesignR.drawable.ic_lucide_zap, colors.selectedSurface, colors.focusLip, colors.accentText)
+                FeedbackText(
+                    when (feedback) {
+                        FeedbackView.Waiting -> "피드백을 기다리고 있어요"
+                        FeedbackView.ConsentOff -> "AI 피드백 동의가 꺼져 있어요"
+                        else -> "생성된 피드백이 없어요"
+                    },
+                )
             }
         }
     }
 }
+
+/**
+ * 018 세 칸은 칸 이름 알약과 함께(잘한 점 초록·아쉬운 점 노랑·다음엔 파랑, "다음엔" 본문은 굵게), 018 전에 만든 문장형은 이름 없이 문장만 그린다
+ * (018 FR-007·FR-008). 첫 측정 배치 요약이면 같은 세 칸을 "측정 결과 / 이렇게 정했어요 / 1단계는"으로 읽고 이름 알약은 회색이다(018 FR-047).
+ */
+@Composable
+private fun feedbackSections(feedback: FeedbackView.Ready): List<LearnRunAiSection> {
+    val sections = feedback.sections ?: return feedback.sentences.map { LearnRunAiSection(label = null, text = it) }
+    val labels = if (feedback.placement) PLACEMENT_SECTION_LABELS else REPORT_SECTION_LABELS
+    // 이름·색 목록이 세 칸보다 짧으면 칸을 조용히 버리지 않고 바로 실패하게 인덱스로 꺼낸다.
+    return listOf(sections.good, sections.shortfall, sections.next).mapIndexed { index, text ->
+        val tone = if (feedback.placement) LearnRunAiSectionTone.NEUTRAL else REPORT_SECTION_TONES[index]
+        LearnRunAiSection(stringResource(labels[index]), text, tone, emphasized = tone == LearnRunAiSectionTone.NEXT)
+    }
+}
+
+private val REPORT_SECTION_TONES =
+    listOf(LearnRunAiSectionTone.GOOD, LearnRunAiSectionTone.SHORTFALL, LearnRunAiSectionTone.NEXT)
 
 private val REPORT_SECTION_LABELS =
     listOf(

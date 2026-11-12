@@ -198,7 +198,9 @@ class ResultSectionsTest {
     @Test
     fun `좁은 화면에서도 AI 완료로 바뀔 때 다음 항목이 아래로 밀리지 않는다`() = assertStableAiLayout(280.dp, 1f)
 
+    // 2배 글씨에서는 짧은 세 칸도 기본 테스트 창보다 커서, 창을 늘려야 대기·완료 높이가 창에 잘리지 않고 비교된다.
     @Test
+    @Config(qualifiers = "h2400dp")
     fun `큰 글씨에서도 AI 완료로 바뀔 때 다음 항목이 아래로 밀리지 않는다`() = assertStableAiLayout(320.dp, 2f)
 
     @Test
@@ -215,9 +217,9 @@ class ResultSectionsTest {
         assertTrue(composeRule.onNodeWithText(sentences.last()).getUnclippedBoundsInRoot().bottom <= card.bottom)
     }
 
-    // 2배 글씨에서는 카드가 기본 테스트 창보다 커서 창을 늘려 카드 전체가 보이게 한다.
+    // 2배 글씨에서는 카드가 기본 테스트 창보다 커서 창을 늘려 카드 전체가 보이게 한다. 좁은 폭 대기 카드는 약 2100dp다.
     @Test
-    @Config(qualifiers = "h1600dp")
+    @Config(qualifiers = "h3000dp")
     fun `예약 높이를 넘는 내용은 높이를 바꾸지 않고 카드 안에서 마지막 줄까지 스크롤된다`() {
         val sentences = listOf("달".repeat(600), "끝까지 보이는 마지막 문장이에요")
         val slot = mutableStateOf(AiFeedbackSlot(AiFeedbackState.WAITING, emptyList(), null))

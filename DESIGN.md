@@ -35,6 +35,7 @@
 | `LearnRunCard` | toy 카드 | 있음 |
 | `LearnRunNumberKeys` | 큰 숫자와 짧은 라벨 키 한 줄에서 하나 고르기(기록 상세 체감 강도 1~5) | 있음 |
 | `LearnRunInsetTile` / `LearnRunCardSegment` | 카드 안 옅은 숫자 칸(얇은 lip), 여러 줄을 한 카드처럼 잇는 위·가운데·아래 조각 | 있음 |
+| `LearnRunAiReportPanel` / `LearnRunAiReportSections` | AI가 쓴 글 자리: 옅은 보라 패널(머리 아이콘·제목·안내), 칸 이름 알약이 붙은 흰 조각 쌓기(결과 화면 코치 한마디, 기록 상세 AI 피드백) | 있음 |
 | `LearnRunKeycapButton` | 주요·보조·위험 키캡 | 있음 |
 | `LearnRunControlButton` / `LearnRunControlToggle` / `LearnRunPlayButton` / `LearnRunHoldButton` / `LearnRunControlDock` | 러닝 원형 조작: 기본·음소거·메트로놈 토글·재생/일시정지·길게 눌러 종료, 흰 알약 조작 독 | 있음 |
 | `LearnRunSegmented` | 세그먼트·키 선택 | 있음 |
@@ -450,7 +451,7 @@ LearnRunTheme {
 
 공용 차트는 기본 높이 `chartHeight`, 선·0 막대 두께 `chartStroke`, 점 지름 `chartMarker`를 쓴다. 축은 `chartStroke`의 절반 두께이며, 축 여백은 `spacing.lg`, 막대 사이 간격은 `spacing.sm`이다. 축 글자는 `typography.caption`·`colors.textSecondary`, 바탕은 `colors.surface`, 축 선은 `colors.textSecondary`를 쓴다. 계열 색은 기존 `primaryText`·`accentText`·`successText`·`cautionText`·`textSecondary`(`ChartColor.NEUTRAL`, 추세선처럼 측정값이 아닌 보조선)를 재사용한다. 점 모양(원·사각형·마름모)과 각 점의 설명으로 출처를 구분한다.
 
-009 AI 피드백은 018 세 칸 리포트 기준(칸 이름 3개 + 칸당 90자 본문 3개)과 `LearnRunTextButton` 하나를 현재 화면 폭·글꼴 배율로 미리 측정한 높이를 대기·완료 상태에 똑같이 쓴다(018 research R3, 이전에는 010 최대 2문장·각 60자 기준). 세 칸은 공용 `LearnRunLabeledTexts`로 그린다: 칸 이름 `typography.labelSmall`·`textSecondary`, 본문 `typography.body`·`textStrong`, 이름과 본문 사이 `spacing.xxs`, 칸 사이 `spacing.sm`. 010 문장형 결과는 칸 이름 없이 같은 자리에 문장만 그린다. 고정 dp 값을 임의로 추가하지 않는다. `typography.body`, `spacing.sm`, `spacing.cardPadding`, 기존 `LearnRunCard`·`LearnRunTextButton`을 쓰고 문구가 유난히 많이 줄바꿈되면 카드 안에서 스크롤한다. 이 높이는 상태 전환 동안 고정되며 화면 폭·접근성 글꼴 설정이 바뀌면 다시 측정한다(S15P31E104-277, S15P31E104-449).
+009 AI 피드백은 018 세 칸 리포트 기준(칸 이름 3개 + 칸당 90자 본문 3개)과 `LearnRunTextButton` 하나를 현재 화면 폭·글꼴 배율로 미리 측정한 높이를 대기·완료 상태에 똑같이 쓴다(018 research R3, 이전에는 010 최대 2문장·각 60자 기준). 세 칸은 공용 `LearnRunAiReportPanel`·`LearnRunAiReportSections`로 그린다(S15P31E104-540): 패널은 `selectedSurface` 바탕·`shapes.inset`·안쪽 `spacing.md`이고 머리에 흰 아이콘 타일(`stepBadge`, lip `focusLip`, 아이콘 `accentText`)·"코치 한마디"(`typography.label`·`accentText`)와 그 아래 줄 "AI가 기록을 읽고 썼어요"(`typography.micro`·`accentText`)를 둔다. 안내를 제목 옆에 두면 좁은 폭·큰 글씨에서 제목 폭을 먼저 차지해 아래 줄로 내렸다. 칸은 `surface` 흰 조각(`shapes.badge`, 안쪽 `spacing.md`, 조각 사이 `spacing.xxs`)이고 조각마다 칸 이름 `LearnRunStatusPill` small(잘한 점 GREEN, 아쉬운 점 AMBER, 다음엔 BLUE) 아래 본문 `typography.body`·`textStrong`을 둔다. "다음엔" 본문만 `typography.title`·`textPrimary`로 굵게 쓴다. 대기 표시도 같은 흰 조각 안에 둔다. 010 문장형 결과는 칸 이름 없이 문장마다 흰 조각 하나로 그린다. 011 기록 상세 AI 피드백도 같은 칸을 머리 없는 패널로 그리고, 첫 측정 배치 요약 칸 이름은 GRAY다. 고정 dp 값을 임의로 추가하지 않는다. `typography.body`, `spacing.sm`, `spacing.cardPadding`, 기존 `LearnRunCard`·`LearnRunTextButton`을 쓰고 문구가 유난히 많이 줄바꿈되면 카드 안에서 스크롤한다. 이 높이는 상태 전환 동안 고정되며 화면 폭·접근성 글꼴 설정이 바뀌면 다시 측정한다(S15P31E104-277, S15P31E104-449).
 
 009 지표 그래프(`SyncedMetricCharts`)는 같은 차트를 지표별로 위아래로 쌓고, 차트 사이 간격 `spacing.md`, 제목과 차트 사이 `spacing.xs`를 쓴다. 제목은 `typography.label`·`textPrimary`, 커서 시각의 값은 `typography.label`·`textStrong`, 커서 시각 안내는 `typography.caption`·`textSecondary`다. 세로 커서는 `textPrimary` 색에 `chartStroke` 두께다. 값이 없는 지표는 차트 대신 `surface` 바탕에 `spacing.lg` 안쪽 여백으로 "없음"을 쓴다.
 

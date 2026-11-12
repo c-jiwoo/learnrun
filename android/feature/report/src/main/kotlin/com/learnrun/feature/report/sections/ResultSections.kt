@@ -25,9 +25,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.constrainHeight
+import com.learnrun.core.designsystem.component.LearnRunAiReportPanel
+import com.learnrun.core.designsystem.component.LearnRunAiReportSections
+import com.learnrun.core.designsystem.component.LearnRunAiSection
+import com.learnrun.core.designsystem.component.LearnRunAiSectionTone
 import com.learnrun.core.designsystem.component.LearnRunCard
-import com.learnrun.core.designsystem.component.LearnRunLabeledText
-import com.learnrun.core.designsystem.component.LearnRunLabeledTexts
 import com.learnrun.core.designsystem.component.LearnRunTextButton
 import com.learnrun.core.designsystem.component.keycap
 import com.learnrun.core.designsystem.theme.LearnRunTheme
@@ -99,15 +101,22 @@ fun AiFeedbackSlotSection(
         }
 
         AiFeedbackState.WAITING -> {
-            CoachRow(
-                icon = DesignR.drawable.ic_lucide_clock,
-                label = stringResource(R.string.report_coach_ai),
-                tone = CoachTone.VIOLET,
+            LearnRunAiReportPanel(
                 modifier = modifier.testTag(ResultSectionTestTags.AI_FEEDBACK),
+                title = stringResource(R.string.report_coach_ai),
+                icon = DesignR.drawable.ic_lucide_clock,
+                caption = stringResource(R.string.report_ai_caption),
             ) {
                 LaunchedEffect(Unit) { waited.value = true }
                 FixedAiFeedbackContent {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .clip(LearnRunTheme.shapes.badge)
+                            .background(LearnRunTheme.colors.surface)
+                            .padding(LearnRunTheme.spacing.md),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
                         Text(
                             text = stringResource(R.string.report_ai_waiting),
                             style = LearnRunTheme.typography.bodySmall,
@@ -119,11 +128,11 @@ fun AiFeedbackSlotSection(
         }
 
         AiFeedbackState.READY -> {
-            CoachRow(
-                icon = DesignR.drawable.ic_lucide_activity,
-                label = stringResource(R.string.report_coach_ai),
-                tone = CoachTone.VIOLET,
+            LearnRunAiReportPanel(
                 modifier = modifier.testTag(ResultSectionTestTags.AI_FEEDBACK),
+                title = stringResource(R.string.report_coach_ai),
+                icon = DesignR.drawable.ic_lucide_activity,
+                caption = stringResource(R.string.report_ai_caption),
             ) {
                 FixedAiFeedbackContent(fitContent = true, shrinkFromReserved = waited.value) {
                     Column(
@@ -134,11 +143,12 @@ fun AiFeedbackSlotSection(
                         if (sections != null) {
                             AiReportSections(sections)
                         } else {
-                            slot.sentences.forEach { SectionBody(it) }
+                            LearnRunAiReportSections(slot.sentences.map { LearnRunAiSection(label = null, text = it) })
                         }
                         LearnRunTextButton(
                             text = stringResource(R.string.report_ai_helpful),
                             onClick = { onHelpful?.invoke() },
+                            modifier = Modifier.align(Alignment.End),
                             enabled = !slot.helpful && slot.feedbackId != null && onHelpful != null,
                         )
                     }
@@ -148,14 +158,19 @@ fun AiFeedbackSlotSection(
     }
 }
 
-/** 018 세 칸. 칸 이름과 순서는 고정이다(FR-006). */
+/** 018 세 칸. 칸 이름과 순서는 고정이다(FR-006). 이름 알약은 잘한 점 초록, 아쉬운 점 노랑, 다음엔 파랑이고 "다음엔" 본문을 굵게 쓴다. */
 @Composable
 private fun AiReportSections(sections: ReportSections) {
-    LearnRunLabeledTexts(
+    LearnRunAiReportSections(
         listOf(
-            LearnRunLabeledText(stringResource(R.string.report_ai_section_good), sections.good),
-            LearnRunLabeledText(stringResource(R.string.report_ai_section_shortfall), sections.shortfall),
-            LearnRunLabeledText(stringResource(R.string.report_ai_section_next), sections.next),
+            LearnRunAiSection(stringResource(R.string.report_ai_section_good), sections.good, LearnRunAiSectionTone.GOOD),
+            LearnRunAiSection(stringResource(R.string.report_ai_section_shortfall), sections.shortfall, LearnRunAiSectionTone.SHORTFALL),
+            LearnRunAiSection(
+                label = stringResource(R.string.report_ai_section_next),
+                text = sections.next,
+                tone = LearnRunAiSectionTone.NEXT,
+                emphasized = true,
+            ),
         ),
     )
 }
@@ -187,7 +202,12 @@ private fun FixedAiFeedbackContent(
             subcompose("reservation") {
                 Column(Modifier.fillMaxWidth().clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                     AiReportSections(AI_REFERENCE_SECTIONS)
-                    LearnRunTextButton(text = stringResource(R.string.report_ai_helpful), onClick = {}, enabled = false)
+                    LearnRunTextButton(
+                        text = stringResource(R.string.report_ai_helpful),
+                        onClick = {},
+                        modifier = Modifier.align(Alignment.End),
+                        enabled = false,
+                    )
                 }
             }.single().measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
         val height = constraints.constrainHeight(reserved.height)
