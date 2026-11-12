@@ -444,9 +444,10 @@ private fun FeedbackContent(feedback: FeedbackView) {
     val colors = LearnRunTheme.colors
     LearnRunCard(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md)) {
         RecordsCardTitle("AI 피드백")
-        if (feedback is FeedbackView.Ready) {
-            // 결과 화면 "코치 한마디"와 같은 AI 패널이다(018 T141).
-            LearnRunAiReportPanel { LearnRunAiReportSections(feedbackSections(feedback)) }
+        // 결과 화면 "코치 한마디"와 같은 AI 패널이다(018 T141). 완료인데 그릴 칸이 없으면 빈 패널 대신 "없어요" 줄을 둔다.
+        val sections = (feedback as? FeedbackView.Ready)?.let { feedbackSections(it) }.orEmpty()
+        if (sections.isNotEmpty()) {
+            LearnRunAiReportPanel { LearnRunAiReportSections(sections) }
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md), verticalAlignment = Alignment.CenterVertically) {
                 LearnRunSoftIconTile(DesignR.drawable.ic_lucide_zap, colors.selectedSurface, colors.focusLip, colors.accentText)
@@ -469,13 +470,11 @@ private fun FeedbackContent(feedback: FeedbackView) {
 @Composable
 private fun feedbackSections(feedback: FeedbackView.Ready): List<LearnRunAiSection> {
     val sections = feedback.sections ?: return feedback.sentences.map { LearnRunAiSection(label = null, text = it) }
-    val texts = listOf(sections.good, sections.shortfall, sections.next)
-    return if (feedback.placement) {
-        PLACEMENT_SECTION_LABELS.zip(texts) { label, text -> LearnRunAiSection(stringResource(label), text) }
-    } else {
-        REPORT_SECTION_LABELS.zip(texts).zip(REPORT_SECTION_TONES) { (label, text), tone ->
-            LearnRunAiSection(stringResource(label), text, tone, emphasized = tone == LearnRunAiSectionTone.NEXT)
-        }
+    val labels = if (feedback.placement) PLACEMENT_SECTION_LABELS else REPORT_SECTION_LABELS
+    // 이름·색 목록이 세 칸보다 짧으면 칸을 조용히 버리지 않고 바로 실패하게 인덱스로 꺼낸다.
+    return listOf(sections.good, sections.shortfall, sections.next).mapIndexed { index, text ->
+        val tone = if (feedback.placement) LearnRunAiSectionTone.NEUTRAL else REPORT_SECTION_TONES[index]
+        LearnRunAiSection(stringResource(labels[index]), text, tone, emphasized = tone == LearnRunAiSectionTone.NEXT)
     }
 }
 

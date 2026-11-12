@@ -536,6 +536,16 @@ class RecordsListDetailTest {
         compose.onNodeWithText("AI 피드백").assertDoesNotExist()
     }
 
+    // 018 T141: 완료인데 세 칸도 문장도 없으면 빈 AI 패널 대신 "없어요" 줄을 그린다.
+    @Test
+    fun `완료인데 그릴 내용이 없으면 빈 패널 대신 피드백이 없다고 보인다`() {
+        val detail = detailOf(fixture()).copy(feedback = FeedbackView.Ready(emptyList(), false, RecordsScenarios.NOW, false))
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) { RecordDetailScreen(RecordDetailState(detail, false), {}, {}, {}, {}, {}) }
+        }
+        visible("생성된 피드백이 없어요")
+    }
+
     @Test
     fun `valid assessment continues in three and invalid assessment never prompts RPE`() {
         val base = detailOf(fixture()).copy(kind = RunKind.ASSESSMENT)
