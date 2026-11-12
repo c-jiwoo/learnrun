@@ -85,7 +85,7 @@ Epic: S15P31E104-446
 - [x] T116 [US1] 결과 화면 AI 카드는 기다리는 동안만 최대 높이로 자리를 잡고, 도착하면 내용 높이로 줄여 빈 공간을 없앤다(010 FR-016·018 R3 개정) (T019·T028 변경) (android/feature/report/src/, specs/010-ai-feedback/spec.md, specs/018-ai-report/) (S15P31E104-498)
 - [x] T139 [US1] designsystem에 AI 세 칸 패널 `LearnRunAiReportPanel` 추가: 옅은 보라 패널, 흰 칸 세 개, 칸 이름 알약(초록·노랑·파랑, 배치 요약은 회색), 상태별 `@Preview`, `DESIGN.md` 등록 (android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/LearnRunAiReportPanel.kt, DESIGN.md) (S15P31E104-540)
 - [x] T140 [US1] 결과 화면 "코치 한마디"를 `LearnRunAiReportPanel`로 바꾸고 고정 높이 기준도 같은 패널로 잰다. 좁은 화면·큰 글꼴 테스트 통과 (T028·T116 변경) (android/feature/report/src/main/kotlin/com/learnrun/feature/report/sections/ResultSections.kt) (S15P31E104-540)
-- [ ] T141 [US1] 011 기록 상세 `FeedbackContent`도 같은 패널로 그리고, 배치 요약 칸 이름에는 회색 알약을 쓴다. `docs/design/screens.md`에 기록 (T029·T132 변경) (android/feature/records/src/main/kotlin/com/learnrun/feature/records/detail/RecordDetailScreen.kt, docs/design/screens.md) (S15P31E104-540)
+- [x] T141 [US1] 011 기록 상세 `FeedbackContent`도 같은 패널로 그리고, 배치 요약 칸 이름에는 회색 알약을 쓴다. `docs/design/screens.md`에 기록 (T029·T132 변경) (android/feature/records/src/main/kotlin/com/learnrun/feature/records/detail/RecordDetailScreen.kt, docs/design/screens.md) (S15P31E104-540)
 
 **Checkpoint**: 새 러닝은 세 칸, 이전 러닝은 문장형으로 보인다. US1만으로 배포할 수 있다.
 
