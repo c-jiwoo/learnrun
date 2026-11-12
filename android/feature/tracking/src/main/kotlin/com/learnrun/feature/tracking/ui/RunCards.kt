@@ -123,7 +123,14 @@ internal fun PausedCard(
                 Modifier.padding(top = spacing.md),
                 tone = LearnRunProgressTone.PAUSED,
             )
-            ProgressCaption(stringResource(R.string.run_streak_ends, streak.segment), clock(streak.goalMs))
+            // 여정이 있는 러닝은 일시정지에서 구간을 끊지 않는다. 이전 시작 조건만 여기서 구간이 끝난다(006 FR-038).
+            val caption =
+                if (snapshot.journeyKind == null) {
+                    stringResource(R.string.run_streak_ends, streak.segment)
+                } else {
+                    stringResource(R.string.run_streak_continues)
+                }
+            ProgressCaption(caption, clock(streak.goalMs))
         } else {
             NumberText(
                 text = clock(snapshot.movingMs),
@@ -135,7 +142,11 @@ internal fun PausedCard(
     }
 }
 
-/** 다시 달리면 연속 구간이 새로 시작된다는 노란 안내. */
+/**
+ * 일시정지한 동안의 노란 안내(006 FR-040·FR-044, 2026-11-12).
+ * 늘리기·줄이기는 다시 달리면 이어 간다고 알리고, 버티기는 자동 종료까지 남은 초를 보여 준다.
+ * 여정 종류가 없는 이전 시작 조건만 다시 달리면 새 구간이라고 알린다.
+ */
 @Composable
 internal fun PausedNotice(
     snapshot: RunSessionSnapshot,
@@ -143,41 +154,44 @@ internal fun PausedNotice(
     values: RunExtras,
 ) {
     val next = values.streakSegment + 1
+    val restSeconds = restSeconds(snapshot)
     val body =
         listOfNotNull(
-            when {
-                snapshot.journeyKind == JourneyKind.REDUCE -> {
-                    stringResource(R.string.run_paused_resume_notice)
-                }
-
-                snapshot.journeyKind == JourneyKind.HOLD && snapshot.continuousGoalMs == null -> {
-                    stringResource(
-                        R.string.run_paused_distance_notice,
-                    )
-                }
-
-                else -> {
-                    stringResource(R.string.run_paused_manual_notice, next)
-                }
+            when (snapshot.journeyKind) {
+                JourneyKind.REDUCE, JourneyKind.EXTEND -> stringResource(R.string.run_paused_resume_notice)
+                JourneyKind.HOLD -> stringResource(R.string.run_paused_rest_notice)
+                null -> stringResource(R.string.run_paused_manual_notice, next)
             },
             journeyRule(snapshot, streak),
         ).joinToString(" ")
+    val title =
+        when (snapshot.journeyKind) {
+            JourneyKind.REDUCE, JourneyKind.EXTEND -> {
+                stringResource(R.string.run_paused_resume_title)
+            }
+
+            JourneyKind.HOLD -> {
+                restSeconds?.let { stringResource(R.string.run_paused_rest_title, it) }
+                    ?: stringResource(R.string.run_paused_resume_title)
+            }
+
+            null -> {
+                stringResource(R.string.run_paused_notice_title)
+            }
+        }
     LearnRunNoticeCard(
         // 아래 지표 카드와 한 묶음으로 보이지 않게 조금 더 띄운다.
         modifier = Modifier.padding(bottom = LearnRunTheme.spacing.xl),
-        title =
-            stringResource(
-                if (snapshot.journeyKind ==
-                    JourneyKind.REDUCE
-                ) {
-                    R.string.run_paused_resume_title
-                } else {
-                    R.string.run_paused_notice_title
-                },
-            ),
+        title = title,
         body = body,
     )
 }
+
+/** 버티기에서 쉬는 동안 자동 종료까지 남은 초(올림). 쉬는 시간 제한이 없으면 null이다(006 FR-044). */
+internal fun restSeconds(snapshot: RunSessionSnapshot): Int? =
+    snapshot.restRemainingMs?.let { ((it + MS_PER_SECOND - 1) / MS_PER_SECOND).toInt() }
+
+private const val MS_PER_SECOND = 1_000L
 
 /**
  * 이어 달리는 시간 축의 연속 시간 조건 안내(006 FR-040). 기록 도전은 승급, 기록 유지는 완료 조건으로 말한다.
