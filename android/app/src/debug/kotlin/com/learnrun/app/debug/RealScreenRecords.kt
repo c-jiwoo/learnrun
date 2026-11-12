@@ -229,6 +229,7 @@ private fun sampleRows(): List<RecordListItem> {
             assessment = null,
             verdict = judgement,
             promoted = kind == RunKind.CHALLENGE && judgement == RecordVerdict.PASSED,
+            zoneId = SEOUL,
         )
     }
 }
