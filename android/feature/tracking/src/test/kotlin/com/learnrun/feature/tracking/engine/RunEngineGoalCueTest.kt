@@ -43,6 +43,14 @@ class RunEngineGoalCueTest {
     private fun extend(durationMs: Long) =
         request(JourneyKind.EXTEND, Goal(Axis.DURATION, durationMs = durationMs, distanceMeters = 5000.0))
 
+    // 남은 숫자를 큰 수부터 건너뛰지 않고 1까지 읽은 뒤 목표 달성을 알렸는지 본다. 시작 숫자는 그때 남은 시간에 따라 다르다.
+    private fun assertCountsDownToGoal(cues: List<String>) {
+        assertEquals(TrackingPhrases.GOAL_COMPLETED, cues.lastOrNull(), cues.toString())
+        val numbers = cues.dropLast(1)
+        assertTrue(numbers.isNotEmpty(), cues.toString())
+        assertEquals(countdownKeys.takeLast(numbers.size), numbers)
+    }
+
     // 초마다 새로 나온 음성 요청 키.
     private suspend fun EngineHarness.keysBySecond(
         fromSecond: Long,
@@ -102,7 +110,7 @@ class RunEngineGoalCueTest {
         }
 
     @Test
-    fun `일시정지하면 남은 숫자를 버리고 다시 달려도 이어 세지 않는다`() =
+    fun `일시정지하면 남은 숫자를 읽지 않고 다시 달리면 남은 시간에 맞춰 이어 센다`() =
         runTest(UnconfinedTestDispatcher()) {
             val h = EngineHarness(extend(60_000), backgroundScope)
             h.engine.begin()
@@ -116,18 +124,24 @@ class RunEngineGoalCueTest {
             assertEquals(null, h.engine.nextWakeDelayMs())
             val before = h.voice.requests.size
             h.idle(5)
-            h.engine.resume()
-            h.replay(track, fromSecond = 61, toSecond = 80)
-
-            // 연속 구간이 끊겨 남은 시간이 다시 60초부터 줄어든다. 남은 5초를 이어 세거나 목표 달성을 알리지 않는다.
+            // 일시정지 동안에는 숫자를 읽지 않는다.
             assertTrue(
                 h.voice.requests
                     .drop(before)
                     .none { it.phraseKey in goalCueKeys },
+            )
+            h.engine.resume()
+            h.replay(track, fromSecond = 61, toSecond = 80)
+
+            // 2026-11-12: 늘리기는 일시정지에서 끊지 않는다. 남은 5초를 이어 세고 목표 달성으로 끝난다(FR-038·FR-043).
+            val cues =
                 h.voice.requests
                     .drop(before)
-                    .toString(),
-            )
+                    .map { it.phraseKey }
+                    .filter { it in goalCueKeys }
+            assertCountsDownToGoal(cues)
+            assertTrue(cues.size <= 6, cues.toString())
+            assertTrue(h.engine.finished)
         }
 
     @Test
@@ -181,7 +195,7 @@ class RunEngineGoalCueTest {
         }
 
     @Test
-    fun `멈춤이 감지되면 남은 숫자를 읽지 않고 남은 시간을 목표로 되돌린다`() =
+    fun `멈춤이 감지되면 남은 숫자를 읽지 않고 다시 달리면 남은 시간에 맞춰 이어 센다`() =
         runTest(UnconfinedTestDispatcher()) {
             val wait = TrackReplaySource.load(ReplayStream.SIGNAL_WAIT_30S)
             // 같은 기록을 긴 목표로 돌려 멈춤 직전 연속 시간을 찾는다.
@@ -219,30 +233,29 @@ class RunEngineGoalCueTest {
                     .filter { it in goalCueKeys - TrackingPhrases.GOAL_HALF }
             assertEquals(countdownKeys.take(6), beforeStop)
 
-            // 멈춤을 감지한 순간 연속 구간이 끊겨 남은 시간이 목표로 돌아가고, 남은 숫자와 깨울 예약이 사라진다.
+            // 2026-11-12: 멈춤을 감지해도 남은 시간이 목표로 돌아가지 않는다. 멈춤으로 확정되기 전에 센 시간만 되돌려
+            // 남은 시간이 조금 늘고(10초 이내), 멈춘 동안에는 남은 숫자와 깨울 예약이 사라진다.
             val atStop = h.keysBySecond(stopSecond, stopSecond, wait).values.flatten()
             val snapshot = h.holder.snapshot.value!!
             assertTrue(snapshot.stopped)
-            assertEquals(Remaining.Time(goalMs), snapshot.remaining)
+            val stoppedRemaining = (snapshot.remaining as Remaining.Time).ms
+            assertTrue(stoppedRemaining in 5_000L..10_000L, "멈춘 동안 남은 시간 $stoppedRemaining")
             assertEquals(null, h.engine.nextWakeDelayMs())
             assertTrue(atStop.none { it in goalCueKeys }, atStop.toString())
 
-            // 남은 기록에서 다시 달려도 새 연속 구간이 10초 전까지 오지 않으므로 이어 세거나 목표 달성을 알리지 않는다.
+            // 다시 달리면 그때 남은 시간에 맞춰 이어 세고 목표 달성으로 끝난다.
             val after =
                 h
                     .keysBySecond(stopSecond + 1, wait.durationMs / 1_000, wait)
                     .values
                     .flatten()
                     .filter { it in goalCueKeys }
-            assertEquals(emptyList<String>(), after)
-            val remaining =
-                h.holder.snapshot.value!!
-                    .remaining as Remaining.Time
-            assertTrue(remaining.ms > TrackingPhrases.COUNTDOWN_FROM * 1_000L, remaining.toString())
+            assertCountsDownToGoal(after)
+            assertTrue(h.engine.finished)
         }
 
     @Test
-    fun `앱 공백 뒤 이어 달리면 남은 숫자를 이어 세지 않고 10부터 센다`() =
+    fun `늘리기는 앱 공백 뒤 이어 달리면 남은 시간에 맞춰 이어 센다`() =
         runTest(UnconfinedTestDispatcher()) {
             val req = extend(60_000)
             val h = EngineHarness(req, backgroundScope)
@@ -255,9 +268,29 @@ class RunEngineGoalCueTest {
                     .phraseKey,
             )
 
-            // 50초 중간 저장(남은 10초)에서 이어 간다. 앱 공백은 연속 구간을 끊는다.
+            // 50초 중간 저장(남은 10초)에서 이어 간다. 2026-11-12: 늘리기는 앱 공백에서도 끊지 않고 남은 시간을 이어 센다(FR-038).
             val restored = EngineHarness(req, backgroundScope, session = h.store.row!!, clock = h.clock)
             restored.engine.resumeAfterGap(3_000)
+            restored.replay(track, fromSecond = 57, toSecond = 130)
+
+            val cues =
+                restored.voice.requests
+                    .map { it.phraseKey }
+                    .filter { it in goalCueKeys }
+            assertCountsDownToGoal(cues)
+            assertTrue(restored.engine.finished)
+        }
+
+    @Test
+    fun `버티기는 30초를 넘는 앱 공백 뒤 이어 달리면 연속 구간을 새로 세어 10부터 센다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val req = request(JourneyKind.HOLD, Goal(Axis.DURATION, durationMs = 60_000))
+            val h = EngineHarness(req, backgroundScope)
+            h.engine.begin()
+            h.replay(track, toSecond = 55)
+
+            val restored = EngineHarness(req, backgroundScope, session = h.store.row!!, clock = h.clock)
+            restored.engine.resumeAfterGap(31_000)
             restored.replay(track, fromSecond = 57, toSecond = 130)
 
             val cues =

@@ -180,10 +180,10 @@ class HoldDistanceSafetyTest {
                 h.holder.snapshot.value!!
                     .goalCompleted,
             )
-            assertEquals(
-                0.0,
+            // 버티기는 일시정지에서 연속 구간을 끊지 않는다(FR-038, 2026-11-12).
+            assertTrue(
                 h.holder.snapshot.value!!
-                    .currentContinuousDistanceMeters,
+                    .currentContinuousDistanceMeters!! >= target,
             )
             assertEquals(1, h.events.count { it == RunEvent.GoalCompleted })
             h.engine.finish(FinishReason.USER)
@@ -276,7 +276,8 @@ class HoldDistanceSafetyTest {
             val stopped = h.holder.snapshot.value!!
             assertTrue(stopped.stopped)
             assertTrue(stopped.distanceMeters > 90.0)
-            assertEquals(0.0, stopped.currentContinuousDistanceMeters)
+            // 멈춰도 연속 구간을 끊지 않는다(FR-038, 2026-11-12). 흔들린 거리만 들어가지 않는다.
+            assertEquals(before, stopped.currentContinuousDistanceMeters)
             assertEquals(before, stopped.maxContinuousDistanceMeters)
             h.engine.finish(FinishReason.USER)
             val saved = h.store.finished.single()
@@ -298,10 +299,10 @@ class HoldDistanceSafetyTest {
                 h.holder.snapshot.value!!
                     .goalCompleted,
             )
-            assertEquals(
-                0.0,
+            // 멈춰도 연속 구간을 끊지 않는다(FR-038, 2026-11-12).
+            assertTrue(
                 h.holder.snapshot.value!!
-                    .currentContinuousDistanceMeters,
+                    .currentContinuousDistanceMeters!! >= 70.0,
             )
             assertEquals(1, h.events.count { it == RunEvent.GoalCompleted })
             h.engine.finish(FinishReason.USER)
@@ -386,8 +387,9 @@ class HoldDistanceSafetyTest {
                 restored.holder.snapshot.value!!
                     .maxContinuousDistanceMeters,
             )
+            // 30초 이하 앱 공백은 버티기에서 연속 구간을 이어 센다(FR-038, 2026-11-12). 확인된 거리만 이어진다.
             assertEquals(
-                0.0,
+                session.currentContinuousDistanceMeters,
                 restored.holder.snapshot.value!!
                     .currentContinuousDistanceMeters,
             )
@@ -398,23 +400,64 @@ class HoldDistanceSafetyTest {
         }
 
     @Test
-    fun `신호 대기에서 거리 구간을 끝내고 재개한 거리를 앞 구간과 합치지 않는다`() =
+    fun `30초를 넘는 앱 공백 뒤에는 거리 구간을 새로 센다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val req = request(90.0)
+            val h =
+                EngineHarness(
+                    req,
+                    backgroundScope,
+                    policy = KeepRecordingStagePolicy,
+                    config = TrackingRuleConfig.DEFAULT.copy(checkpointIntervalMs = 1_000),
+                )
+            h.engine.begin()
+            h.replay(jitterAtStop(), toSecond = 30)
+            val session = h.store.row!!
+            assertTrue(session.currentContinuousDistanceMeters!! > 0.0)
+            val restored = EngineHarness(req, backgroundScope, policy = KeepRecordingStagePolicy, session = session, clock = h.clock)
+            restored.engine.resumeAfterGap(31_000)
+            assertEquals(
+                0.0,
+                restored.holder.snapshot.value!!
+                    .currentContinuousDistanceMeters,
+            )
+            assertEquals(
+                session.maxContinuousDistanceMeters,
+                restored.holder.snapshot.value!!
+                    .maxContinuousDistanceMeters,
+            )
+        }
+
+    @Test
+    fun `신호 대기 뒤 30초 안에 다시 달리면 재개한 거리를 앞 구간에 이어 센다`() =
         runTest(UnconfinedTestDispatcher()) {
             val h = EngineHarness(request(500.0), backgroundScope, policy = KeepRecordingStagePolicy)
-            val track = TrackReplaySource.load(ReplayStream.SIGNAL_WAIT_30S)
+            // 120초 달리고 20초 신호 대기 뒤 120초 더 달린다.
+            val track =
+                TrackReplaySource.legs(
+                    ReplayStream.SIGNAL_WAIT_30S,
+                    listOf(
+                        TrackReplaySource.Leg(120, 2.5, 90.0),
+                        TrackReplaySource.Leg(20, 0.0, 90.0, spm = 0.0),
+                        TrackReplaySource.Leg(120, 2.5, 90.0),
+                    ),
+                    jitterMeters = 1.0,
+                )
             h.engine.begin()
-            h.replay(track, toSecond = 140)
+            h.replay(track, toSecond = 135)
             val stopped = h.holder.snapshot.value!!
             assertTrue(stopped.stopped)
-            assertEquals(0.0, stopped.currentContinuousDistanceMeters)
+            // 멈춘 동안 연속 거리는 그대로 머문다. 제자리 흔들림은 더하지 않는다.
             val best = stopped.maxContinuousDistanceMeters!!
             assertTrue(best > 0.0)
-            h.replay(track, fromSecond = 141, toSecond = 270)
+            assertEquals(best, stopped.currentContinuousDistanceMeters)
+            assertFalse(stopped.goalCompleted)
+            h.replay(track, fromSecond = 136, toSecond = 260)
             val after = h.holder.snapshot.value!!
             assertTrue(after.distanceMeters > 500.0)
-            assertTrue(after.maxContinuousDistanceMeters!! < 500.0)
-            assertTrue(after.maxContinuousDistanceMeters!! >= best)
-            assertFalse(after.goalCompleted)
+            assertTrue(after.maxContinuousDistanceMeters!! >= 500.0)
+            assertTrue(after.goalCompleted)
+            assertFalse(h.engine.finished)
             assertEquals(1, h.events.count { it == RunEvent.StoppedExcludedStarted })
             assertEquals(1, h.events.count { it == RunEvent.StoppedExcludedEnded })
         }
