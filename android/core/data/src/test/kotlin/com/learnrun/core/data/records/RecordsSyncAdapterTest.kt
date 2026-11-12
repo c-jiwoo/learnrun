@@ -72,7 +72,7 @@ class RecordsSyncAdapterTest {
             clock,
             ids,
         ).apply(account.databases.current.value!!, run.id.toString(), CompletionOrigin.LOCAL_FINISH)
-        return account.db.distanceMilestoneDao().get(account.userId.toString(), "FULL_MARATHON")!!
+        return account.db.distanceMilestoneDao().get(account.userId.toString(), "MARIANA_TRENCH")!!
     }
 
     @Test fun `API_MILESTONE_RACE canonical older row and first celebration reconcile through real wire`() =
@@ -96,7 +96,7 @@ class RecordsSyncAdapterTest {
                     id = canonicalId,
                     runId = canonicalRun,
                     cumulativeBeforeMeters = 3_000.0,
-                    cumulativeAfterMeters = 43_000.0,
+                    cumulativeAfterMeters = 13_000.0,
                     celebratedAt = firstAt,
                     revision = 3,
                 )

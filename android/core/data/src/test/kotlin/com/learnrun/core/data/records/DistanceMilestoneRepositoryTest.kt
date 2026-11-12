@@ -101,7 +101,7 @@ class DistanceMilestoneRepositoryTest {
             val fixture = RecordsScenarios.generate(RecordsScenario.MILESTONE_ONCE)
             val base = fixture.foundation.runs.first()
             val run = fixture.foundation.runs.last()
-            account.db.runDao().upsertAggregate(base.copy(tracking = base.tracking.copy(distanceMeters = 42_000.0)).toAggregate())
+            account.db.runDao().upsertAggregate(base.copy(tracking = base.tracking.copy(distanceMeters = 10_800.0)).toAggregate())
             account.db.runDao().upsertAggregate(run.copy(tracking = run.tracking.copy(endedAt = null)).toAggregate())
             val writer = OutboxWriter(ids)
             val runs =
@@ -113,7 +113,7 @@ class DistanceMilestoneRepositoryTest {
             runCurrent()
             completion.apply(account.databases.current.value!!, run.id.toString(), CompletionOrigin.LOCAL_FINISH)
             assertEquals(
-                42_000.0,
+                10_800.0,
                 account.db
                     .distanceMilestoneDao()
                     .observeTotal(account.userId.toString())
@@ -129,9 +129,9 @@ class DistanceMilestoneRepositoryTest {
             assertTrue(scheduled.isEmpty())
             assertEquals(DomainResult.Success(Unit), holds.release(run.id))
             assertEquals(account.userId, scheduleEvents.awaitItem())
-            val row = account.db.distanceMilestoneDao().get(account.userId.toString(), "FULL_MARATHON")!!
+            val row = account.db.distanceMilestoneDao().get(account.userId.toString(), "MARIANA_TRENCH")!!
             assertEquals(run.id.toString(), row.runId)
-            assertEquals(42_300.0, row.cumulativeAfterMeters, 0.0)
+            assertEquals(11_100.0, row.cumulativeAfterMeters, 0.0)
             assertEquals(listOf(account.userId), scheduled)
             completion.apply(account.databases.current.value!!, run.id.toString(), CompletionOrigin.LOCAL_FINISH)
             assertEquals(listOf(account.userId), scheduled)
@@ -160,7 +160,7 @@ class DistanceMilestoneRepositoryTest {
             val fixture = RecordsScenarios.generate(RecordsScenario.MILESTONE_ONCE)
             val base = fixture.foundation.runs.first()
             val run = fixture.foundation.runs.last()
-            account.db.runDao().upsertAggregate(base.copy(tracking = base.tracking.copy(distanceMeters = 42_000.0)).toAggregate())
+            account.db.runDao().upsertAggregate(base.copy(tracking = base.tracking.copy(distanceMeters = 10_800.0)).toAggregate())
             account.db.runDao().upsertAggregate(run.copy(tracking = run.tracking.copy(endedAt = null)).toAggregate())
             val writer = OutboxWriter(ids)
             val runs =
@@ -198,7 +198,7 @@ class DistanceMilestoneRepositoryTest {
                     tracking = shortTracking(run.startedAt),
                     report = null,
                 )
-            account.db.runDao().upsertAggregate(base.copy(tracking = base.tracking.copy(distanceMeters = 41_600.0)).toAggregate())
+            account.db.runDao().upsertAggregate(base.copy(tracking = base.tracking.copy(distanceMeters = 10_400.0)).toAggregate())
             account.db.runDao().upsertAggregate(held.toAggregate())
             val holds = UploadHoldRepositoryImpl(account.databases, clock, sync)
             assertEquals(DomainResult.Success(Unit), holds.hold(held.id))
@@ -206,7 +206,7 @@ class DistanceMilestoneRepositoryTest {
             account.db.runCompletionOriginDao().insertIfAbsent(RunCompletionOriginEntity(run.id.toString(), CompletionOrigin.LOCAL_FINISH))
             completion.apply(account.databases.current.value!!, run.id.toString(), CompletionOrigin.LOCAL_FINISH)
             assertEquals(
-                42_000.0,
+                10_800.0,
                 account.db
                     .distanceMilestoneDao()
                     .observeTotal(account.userId.toString())
@@ -253,7 +253,7 @@ class DistanceMilestoneRepositoryTest {
             RunCompletedSubscriber(runs, account.databases, clock, backgroundScope, completion).install()
             assertEquals(account.userId, scheduleEvents.awaitItem())
             assertEquals(listOf(account.userId), scheduled)
-            assertEquals(listOf("FULL_MARATHON"), account.db.distanceMilestoneDao().keys(account.userId.toString()))
+            assertEquals(listOf("MARIANA_TRENCH"), account.db.distanceMilestoneDao().keys(account.userId.toString()))
             completion.apply(account.databases.current.value!!, run.id.toString(), CompletionOrigin.LOCAL_FINISH)
             assertEquals(listOf(account.userId), scheduled)
         }
@@ -305,10 +305,10 @@ class DistanceMilestoneRepositoryTest {
                     account.db
                         .distanceMilestoneDao()
                         .observeForRun(account.userId.toString(), run.id.toString())
-                        .first { rows -> rows.any { it.targetKey == "FULL_MARATHON" } }
-                        .single { it.targetKey == "FULL_MARATHON" }
-                assertEquals(40_000.0, row.cumulativeBeforeMeters, 0.0)
-                assertEquals(43_000.0, row.cumulativeAfterMeters, 0.0)
+                        .first { rows -> rows.any { it.targetKey == "MARIANA_TRENCH" } }
+                        .single { it.targetKey == "MARIANA_TRENCH" }
+                assertEquals(10_000.0, row.cumulativeBeforeMeters, 0.0)
+                assertEquals(13_000.0, row.cumulativeAfterMeters, 0.0)
                 val original = account.db.runDao().getRun(run.id.toString())!!
                 assertEquals(run.start.currentStageNumber, original.start.currentStageNumber)
                 assertEquals(run.judgement.promotionApplied, original.judgement.promotionApplied)
@@ -321,7 +321,7 @@ class DistanceMilestoneRepositoryTest {
                         .let { it.copy(userId = account.userId, tracking = it.tracking.copy(distanceMeters = 98_000.0)) }
                 account.db.runDao().upsertAggregate(other.toAggregate())
                 completion.apply(account.databases.current.value!!, run.id.toString(), origin)
-                assertEquals(listOf("FULL_MARATHON"), account.db.distanceMilestoneDao().keys(account.userId.toString()))
+                assertEquals(listOf("MARIANA_TRENCH"), account.db.distanceMilestoneDao().keys(account.userId.toString()))
                 assertEquals(queued, account.outbox())
                 assertEquals(original, account.db.runDao().getRun(run.id.toString()))
                 // 각 origin은 독립 계정 DB에서 검증한다.
@@ -351,10 +351,10 @@ class DistanceMilestoneRepositoryTest {
             RunCompletedSubscriber(runs, account.databases, clock, backgroundScope, completion).install()
             completion.apply(account.databases.current.value!!, second.id.toString(), CompletionOrigin.LOCAL_FINISH)
             runCurrent()
-            val crossing = account.db.distanceMilestoneDao().get(account.userId.toString(), "FULL_MARATHON")!!
+            val crossing = account.db.distanceMilestoneDao().get(account.userId.toString(), "MARIANA_TRENCH")!!
             assertEquals(first.id.toString(), crossing.runId)
-            assertEquals(40_000.0, crossing.cumulativeBeforeMeters, 0.0)
-            assertEquals(43_000.0, crossing.cumulativeAfterMeters, 0.0)
+            assertEquals(10_000.0, crossing.cumulativeBeforeMeters, 0.0)
+            assertEquals(13_000.0, crossing.cumulativeAfterMeters, 0.0)
             val queued = account.outbox()
             completion.apply(account.databases.current.value!!, first.id.toString(), CompletionOrigin.LOCAL_FINISH)
             assertEquals(queued, account.outbox())
@@ -383,10 +383,10 @@ class DistanceMilestoneRepositoryTest {
                     .isEmpty(),
             )
             assertTrue(account.outbox().isEmpty())
-            assertTrue(repository.markCelebrated(foreign.id, "FULL_MARATHON") is DomainResult.Failure)
+            assertTrue(repository.markCelebrated(foreign.id, "MARIANA_TRENCH") is DomainResult.Failure)
             account.databases.lock()
             completion.apply(opened, run.id.toString(), CompletionOrigin.LOCAL_FINISH)
-            assertTrue(repository.markCelebrated(run.id, "FULL_MARATHON") is DomainResult.Failure)
+            assertTrue(repository.markCelebrated(run.id, "MARIANA_TRENCH") is DomainResult.Failure)
             assertTrue(repository.observeForRun(run.id).first().isEmpty())
             assertEquals(0.0, repository.observeCumulative().first().totalMeters, 0.0)
         }
@@ -398,7 +398,7 @@ class DistanceMilestoneRepositoryTest {
             val run = fixture.foundation.runs.last()
             account.db.runCompletionOriginDao().insertIfAbsent(RunCompletionOriginEntity(run.id.toString(), CompletionOrigin.LOCAL_FINISH))
             completion.apply(account.databases.current.value!!, run.id.toString(), CompletionOrigin.LOCAL_FINISH)
-            val row = account.db.distanceMilestoneDao().get(account.userId.toString(), "FULL_MARATHON")!!
+            val row = account.db.distanceMilestoneDao().get(account.userId.toString(), "MARIANA_TRENCH")!!
             val before = account.outbox()
             scheduled.clear()
             account.failOn("outbox")

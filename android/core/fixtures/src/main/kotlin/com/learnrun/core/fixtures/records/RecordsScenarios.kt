@@ -412,7 +412,7 @@ object RecordsScenarios {
                     }
 
                     RecordsScenario.MILESTONE_ONCE, RecordsScenario.MILESTONE_ORIGIN, RecordsScenario.MILESTONE_RESTORE -> {
-                        listOf(run(21, distance = 40_000.0), run(distance = 3_000.0))
+                        listOf(run(21, distance = 10_000.0), run(distance = 3_000.0))
                     }
 
                     RecordsScenario.OTHER_USER -> {
@@ -515,11 +515,11 @@ object RecordsScenarios {
                         DistanceMilestone(
                             ids.newId(),
                             owner,
-                            "FULL_MARATHON",
-                            "draft-2026-10-19",
+                            "MARIANA_TRENCH",
+                            "2026-11-11",
                             milestoneRun.id,
-                            40_000.0,
-                            43_000.0,
+                            10_000.0,
+                            13_000.0,
                             NOW,
                             null,
                             null,

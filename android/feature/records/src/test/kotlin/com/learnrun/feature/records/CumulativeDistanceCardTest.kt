@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -64,7 +66,7 @@ class CumulativeDistanceCardTest {
     }
 
     @Test
-    fun actualListShowsCompletePhrasesAndKeepsRecordNavigation() {
+    fun actualListShowsHomePhraseAndKeepsRecordNavigation() {
         val detail = detailOf(fixture())
         val records = UiRecordsRepository(detail)
         val repository = CumulativeRepositoryStub()
@@ -83,11 +85,49 @@ class CumulativeDistanceCardTest {
             }
         }
         compose.onNodeWithText("4.00 km").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText(repository.first.displayValue).assertIsDisplayed()
-        compose.onNodeWithText(repository.second.displayValue).assertIsDisplayed()
+        // 내 위치 문구는 마지막으로 지난 대상(한라산) 기준 한 줄이다. 저장소가 고른 둘째 줄은 두지 않는다.
+        compose.onNodeWithText("한라산 높이 2개만큼 달렸어요").assertIsDisplayed()
+        compose.onNodeWithText(repository.second.displayValue).assertDoesNotExist()
+        compose.onNodeWithText("다음 목표까지 4.85km").assertExists()
         compose.onNodeWithTag("records_home").performScrollToNode(hasTestTag("record_${detail.runId}"))
         compose.onNodeWithTag("record_${detail.runId}").performClick()
         assertEquals(true, opened)
+    }
+
+    @Test
+    fun labelFocusSwitchesPhraseAndGoalThenCardTapReturnsHome() {
+        compose.setContent {
+            LearnRunTheme {
+                CumulativeDistanceCard(CumulativeDistanceState(DistanceCard(37_420.0, emptyList(), false)), {}, {})
+            }
+        }
+        compose.onNodeWithText("37.42 km").assertIsDisplayed()
+        compose.onNodeWithText("마리아나 해구 깊이 3개만큼 달렸어요").assertIsDisplayed()
+        compose.onNodeWithText("다음 목표까지 44.6km").assertExists()
+        compose.onNodeWithText("한라산").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText("한라산 높이 19개만큼 달렸어요").assertIsDisplayed()
+        compose.onNodeWithText("35.5km 더 달렸어요").assertExists()
+        compose.onNodeWithText("제주 올레길 완주").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText("400km 남았어요").assertExists()
+        compose.onNodeWithTag("records_cumulative_distance_tap").performClick()
+        compose.onNodeWithText("마리아나 해구 깊이 3개만큼 달렸어요").assertIsDisplayed()
+        compose.onNodeWithText("다음 목표까지 44.6km").assertExists()
+    }
+
+    @Test
+    fun runFromLastShownEndsOnNewTotalAndNewlyPassedTarget() {
+        compose.setContent {
+            LearnRunTheme {
+                CumulativeDistanceCard(
+                    CumulativeDistanceState(DistanceCard(84_000.0, emptyList(), false), runFromMeters = 37_420.0),
+                    {},
+                    {},
+                )
+            }
+        }
+        compose.onNodeWithText("84.00 km").assertIsDisplayed()
+        compose.onNodeWithText("파나마 운하 1.0번만큼 달렸어요").assertIsDisplayed()
+        compose.onNodeWithText("다음 목표까지 80.8km").assertExists()
     }
 
     @Test
@@ -119,7 +159,7 @@ class CumulativeDistanceCardTest {
             }
         }
         compose.onNodeWithText("4.00 km").assertIsDisplayed()
-        compose.onNodeWithTag("records_cumulative_distance").performClick()
+        compose.onNodeWithTag("records_cumulative_distance_tap").performClick()
         compose.runOnIdle { assertEquals(4_000.0 to "FIRST", firstRepository.selections.last()) }
         compose.runOnIdle { visible = false }
         compose.runOnIdle {
