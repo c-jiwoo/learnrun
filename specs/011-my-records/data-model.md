@@ -81,7 +81,11 @@
 | unit | `COUNT`(개) / `TIMES`(번) / `LAPS`(바퀴) | |
 | category | `HEIGHT` / `ROUTE` / `COURSE` | |
 
-초안 목록: `EIFFEL_TOWER` 330m, `LOTTE_WORLD_TOWER` 560m, `HALLASAN` 1,950m, `EVEREST` 8,850m, `HALF_MARATHON` 21,100m, `FULL_MARATHON` 42,195m, `SEOUL_DULLE_GIL` 157,000m, `SEOUL_DAEJEON` 140,000m, `SEOUL_BUSAN` 400,000m, `HAN_RIVER` 494,000m.
+목록(버전 `2026-11-11`, DEC-011-15): `EIFFEL_TOWER` 330m, `HALLASAN` 1,950m, `EVEREST` 8,850m, `MARIANA_TRENCH` 10,994m, `PANAMA_CANAL` 82,000m, `LONGEST_BRIDGE` 164,800m, `JEJU_OLLE` 437,000m, `CAMINO_DE_SANTIAGO` 800,000m, `SAHARA_CROSSING` 1,800,000m, `USA_CROSSING` 3,940,000m, `KOREA_COASTLINE` 4,544,000m, `EARTH_CORE` 6,371,000m, `GREAT_WALL` 8,852,000m, `TRANS_SIBERIAN` 9,289,000m, `POLE_TO_POLE` 20,004,000m, `GEO_SATELLITE` 35,786,000m, `EARTH_LAP` 40,075,000m, `MOON` 384,400,000m. 서버 이정표 허용 목록과 같아야 한다. 2026-10-19 초안 key(`LOTTE_WORLD_TOWER`, `HALF_MARATHON`, `FULL_MARATHON`, `SEOUL_DULLE_GIL`, `SEOUL_DAEJEON`, `SEOUL_BUSAN`, `HAN_RIVER`)로 이미 저장된 이정표는 지우지 않는다.
+
+서버의 현재 버전 허용 목록은 위 18개다. 업데이트 전 outbox 호환 예외로 `draft-2026-10-19` CREATE는 당시 고정 key·거리 기준으로 별도 검증한다. 요청 필드로 생성 당시 앱 상태를 증명할 수 없어 구버전 앱이 새로 만든 요청도 받는다. 구버전 key도 원래 `catalogVersion`과 함께 저장·조회하며 새 앱의 비교 문구·장면 대상에는 넣지 않는다. 기존 행이나 outbox를 재작성하지 않고 DB migration도 하지 않는다. 호환 종료일은 현재 미정이고 자동 만료는 없다. 구버전 앱 강제 업데이트와 대기 outbox 처리 확인 후 별도 변경으로 종료한다(DEC-011-15 보완).
+
+장면에 마지막으로 보여 준 누적 거리(`lastShownCumulativeMeters`)는 이 기기 사용자별 설정 값으로만 두고 서버에 올리지 않는다(FR-019a). 세션 초기화와 저장값 조회가 끝나기 전에는 진입 연출과 저장을 시작하지 않는다. 조회 실패는 저장값 없음과 구분해 재시도를 안내하고, 저장값을 덮어쓰지 않는다.
 
 비교 문구 read model `ComparisonPhrase`: `{targetKey, ratio: Double, form: MULTIPLE_INT / MULTIPLE_ONE_DECIMAL / HALF / ONE_THIRD / PERCENT, displayValue: String}`.
 

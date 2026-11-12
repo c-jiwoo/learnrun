@@ -75,6 +75,66 @@ internal fun recordsGroup() =
                                     modifier = modifier,
                                 )
                             },
+                            screenState("누적 37.42km · 섬 2", TopLevelDestination.RECORDS) { modifier ->
+                                RecordsListScreen(
+                                    RecordsListState(
+                                        RecordsEntry(StageReadiness.READY, currentStageNumber = 5),
+                                        RecordsHeaderState(2, 3),
+                                    ),
+                                    flowOf(PagingData.from(sampleRows())),
+                                    summary = SummaryState(sampleSummary()),
+                                    cumulativeDistance = CumulativeDistanceState(sampleCumulative(37_420.0), runFromMeters = null),
+                                    onOpenAlbum = {},
+                                    onOpenGrowth = {},
+                                    onOpenWeight = {},
+                                    modifier = modifier,
+                                )
+                            },
+                            screenState("누적 9,800km · 설원 섬", TopLevelDestination.RECORDS) { modifier ->
+                                RecordsListScreen(
+                                    RecordsListState(
+                                        RecordsEntry(StageReadiness.READY, currentStageNumber = 5),
+                                        RecordsHeaderState(2, 3),
+                                    ),
+                                    flowOf(PagingData.from(sampleRows())),
+                                    summary = SummaryState(sampleSummary()),
+                                    cumulativeDistance = CumulativeDistanceState(sampleCumulative(9_800_000.0), runFromMeters = null),
+                                    onOpenAlbum = {},
+                                    onOpenGrowth = {},
+                                    onOpenWeight = {},
+                                    modifier = modifier,
+                                )
+                            },
+                            screenState("누적 38,000km · 우주 비행", TopLevelDestination.RECORDS) { modifier ->
+                                RecordsListScreen(
+                                    RecordsListState(
+                                        RecordsEntry(StageReadiness.READY, currentStageNumber = 5),
+                                        RecordsHeaderState(2, 3),
+                                    ),
+                                    flowOf(PagingData.from(sampleRows())),
+                                    summary = SummaryState(sampleSummary()),
+                                    cumulativeDistance = CumulativeDistanceState(sampleCumulative(38_000_000.0), runFromMeters = null),
+                                    onOpenAlbum = {},
+                                    onOpenGrowth = {},
+                                    onOpenWeight = {},
+                                    modifier = modifier,
+                                )
+                            },
+                            screenState("새 대상 지남 76→84km (파나마 운하)", TopLevelDestination.RECORDS) { modifier ->
+                                RecordsListScreen(
+                                    RecordsListState(
+                                        RecordsEntry(StageReadiness.READY, currentStageNumber = 5),
+                                        RecordsHeaderState(2, 3),
+                                    ),
+                                    flowOf(PagingData.from(sampleRows())),
+                                    summary = SummaryState(sampleSummary()),
+                                    cumulativeDistance = CumulativeDistanceState(sampleCumulative(84_000.0), runFromMeters = 76_000.0),
+                                    onOpenAlbum = {},
+                                    onOpenGrowth = {},
+                                    onOpenWeight = {},
+                                    modifier = modifier,
+                                )
+                            },
                             screenState("첫 측정 전 (246:2)", TopLevelDestination.RECORDS) { modifier ->
                                 RecordsListScreen(
                                     RecordsListState(RecordsEntry(StageReadiness.NEEDS_FIRST_ASSESSMENT)),
@@ -196,9 +256,9 @@ private fun sampleSummary() =
     )
 
 private fun sampleCumulative(meters: Double): CumulativeDistanceCard {
-    val half = ComparisonTargetCatalog.find("HALF_MARATHON")!!
+    val trench = ComparisonTargetCatalog.find("MARIANA_TRENCH")!!
     val everest = ComparisonTargetCatalog.find("EVEREST")!!
-    return CumulativeDistanceCard(meters, listOf(half, everest).map { ComparisonPhraseFormatter.format(meters, it) }, false)
+    return CumulativeDistanceCard(meters, listOf(trench, everest).map { ComparisonPhraseFormatter.format(meters, it) }, false)
 }
 
 private fun sampleDetail(): RecordDetail {

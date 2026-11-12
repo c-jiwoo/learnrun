@@ -142,4 +142,39 @@
     <string name="growth_value_calculating">계산 중</string>
     <string name="growth_value_fixed_duration_not_reached">고정 시간 미달</string>
     <string name="growth_previous_distance_note">새 스테이지 규칙 전에 달리는 거리로 남긴 기록이에요</string>
+    <!-- 011 US4 누적 거리 카드 -->
+    <string name="distance_title">누적 거리</string>
+    <string name="distance_loading">누적 거리를 불러오고 있어요</string>
+    <string name="distance_failed">누적 거리를 불러오지 못했어요</string>
+    <string name="distance_retry">다시 시도</string>
+    <string name="distance_empty_guide">첫 러닝을 하면 비교가 시작돼요</string>
+    <string name="distance_total_unit">%1$s km</string>
+    <string name="distance_tap_label">비교 대상 바꾸기</string>
+    <string name="distance_goal_next">다음 목표까지 %1$skm</string>
+    <string name="distance_goal_left">%1$skm 남았어요</string>
+    <string name="distance_goal_over">%1$skm 더 달렸어요</string>
+    <string name="distance_goal_all_passed">모든 대상을 지나왔어요</string>
+    <string name="distance_goal_home">내 위치로 돌아가기</string>
+    <string name="distance_label_km">%1$skm</string>
+    <string name="distance_label_next">▶ %1$s</string>
+    <string name="distance_label_move">%1$s로 이동</string>
+    <!-- 장면 아이콘 밑 짧은 이름. 문구에는 카탈로그 이름을 쓴다. -->
+    <string name="distance_target_eiffel_tower">에펠탑</string>
+    <string name="distance_target_hallasan">한라산</string>
+    <string name="distance_target_everest">에베레스트</string>
+    <string name="distance_target_mariana_trench">마리아나 해구</string>
+    <string name="distance_target_panama_canal">파나마 운하</string>
+    <string name="distance_target_longest_bridge">세계에서 가장 긴 다리</string>
+    <string name="distance_target_jeju_olle">제주 올레길 완주</string>
+    <string name="distance_target_camino_de_santiago">산티아고 순례길</string>
+    <string name="distance_target_sahara_crossing">사하라 사막 횡단</string>
+    <string name="distance_target_usa_crossing">미국 대륙 횡단</string>
+    <string name="distance_target_korea_coastline">대한민국 한 바퀴</string>
+    <string name="distance_target_earth_core">지구 중심</string>
+    <string name="distance_target_great_wall">만리장성</string>
+    <string name="distance_target_trans_siberian">시베리아 횡단 열차</string>
+    <string name="distance_target_pole_to_pole">북극에서 남극까지</string>
+    <string name="distance_target_geo_satellite">천리안 위성</string>
+    <string name="distance_target_earth_lap">지구 한 바퀴</string>
+    <string name="distance_target_moon">달</string>
 </resources>

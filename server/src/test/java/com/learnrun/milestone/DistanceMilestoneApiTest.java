@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 class DistanceMilestoneApiTest extends PostgresIntegrationTest {
   private static final String ROOT = "/api/v1/me/distance-milestones";
+  private static final String CATALOG_VERSION = "2026-11-11";
   private final OpenApiContractValidator milestones =
       new OpenApiContractValidator(
           OpenApiContractValidator.defaultSpecPath()
@@ -35,8 +36,8 @@ class DistanceMilestoneApiTest extends PostgresIntegrationTest {
     TestAccount account = createAccount();
     UUID runA = insertRun(account.userId());
     UUID runB = insertRun(account.userId());
-    ObjectNode a = create(runA, "FULL_MARATHON", 40000, 43000);
-    ObjectNode b = create(runB, "FULL_MARATHON", 41000, 44000);
+    ObjectNode a = create(runA, "MARIANA_TRENCH", 10000, 11000);
+    ObjectNode b = create(runB, "MARIANA_TRENCH", 10500, 11500);
     CountDownLatch start = new CountDownLatch(1);
     try (var pool = Executors.newFixedThreadPool(2)) {
       var first =
@@ -117,7 +118,7 @@ class DistanceMilestoneApiTest extends PostgresIntegrationTest {
     TestAccount other = createAccount();
     ObjectNode missing = create(UUID.randomUUID(), "EIFFEL_TOWER", 0, 500);
     ObjectNode foreign = create(insertRun(other.userId()), "EIFFEL_TOWER", 0, 500);
-    ObjectNode good = create(insertRun(owner.userId()), "LOTTE_WORLD_TOWER", 500, 700);
+    ObjectNode good = create(insertRun(owner.userId()), "EVEREST", 500, 9000);
     JsonNode results = sync(owner, missing, foreign, good).path("results");
     for (int i = 0; i < 2; i++) {
       assertEquals("REJECTED", results.get(i).path("status").asText());
@@ -130,7 +131,7 @@ class DistanceMilestoneApiTest extends PostgresIntegrationTest {
     assertEquals(0, page(other, "").path("items").size());
     assertEquals(
         "REJECTED",
-        sync(other, mark("LOTTE_WORLD_TOWER", "2026-10-23T12:00:00Z"))
+        sync(other, mark("EVEREST", "2026-10-23T12:00:00Z"))
             .path("results")
             .get(0)
             .path("status")
@@ -143,15 +144,15 @@ class DistanceMilestoneApiTest extends PostgresIntegrationTest {
     TestAccount owner = createAccount();
     TestAccount other = createAccount();
     UUID run = insertRun(owner.userId());
-    sync(owner, create(run, "EIFFEL_TOWER", 0, 500), create(run, "LOTTE_WORLD_TOWER", 500, 700));
+    sync(owner, create(run, "EIFFEL_TOWER", 0, 500), create(run, "EVEREST", 500, 9000));
     JsonNode first = page(owner, "?limit=1");
     assertTrue(first.path("hasMore").asBoolean());
     String cursor = first.path("nextCursor").asText();
-    sync(owner, mark("LOTTE_WORLD_TOWER", "2026-10-23T12:00:00Z"));
-    sync(owner, create(run, "HALLASAN", 1000, 2000));
+    sync(owner, mark("EVEREST", "2026-10-23T12:00:00Z"));
+    sync(owner, create(run, "MARIANA_TRENCH", 9000, 11000));
     JsonNode second = page(owner, "?limit=1&cursor=" + cursor);
     assertFalse(second.path("hasMore").asBoolean());
-    assertEquals("LOTTE_WORLD_TOWER", second.path("items").get(0).path("targetKey").asText());
+    assertEquals("EVEREST", second.path("items").get(0).path("targetKey").asText());
     JsonNode incremental = page(owner, "?cursor=" + second.path("nextCursor").asText());
     assertEquals(2, incremental.path("items").size());
     assertEquals(
@@ -180,7 +181,7 @@ class DistanceMilestoneApiTest extends PostgresIntegrationTest {
     assertEquals("REJECTED", sync(account, wrong).path("results").get(0).path("status").asText());
     ObjectNode good = create(run, "EIFFEL_TOWER", 0, 500);
     sync(account, good);
-    ObjectNode collision = create(run, "LOTTE_WORLD_TOWER", 0, 600);
+    ObjectNode collision = create(run, "EVEREST", 0, 9000);
     collision.withObject("/create").set("id", good.path("create").path("id"));
     assertEquals(
         "CONFLICT", sync(account, collision).path("results").get(0).path("status").asText());
@@ -256,10 +257,10 @@ class DistanceMilestoneApiTest extends PostgresIntegrationTest {
         jdbc.queryForObject(
             "SELECT row_to_json(r)::text FROM runs r WHERE id=?", String.class, run);
     var rewards = jdbc.queryForList("SELECT * FROM xp_awards WHERE user_id=?", account.userId());
-    ObjectNode milestone = create(run, "FULL_MARATHON", 40000, 45000);
+    ObjectNode milestone = create(run, "MARIANA_TRENCH", 10000, 12000);
     sync(account, milestone);
     sync(account, milestone);
-    sync(account, mark("FULL_MARATHON", "2026-10-23T12:00:00Z"));
+    sync(account, mark("MARIANA_TRENCH", "2026-10-23T12:00:00Z"));
     page(account, "");
     assertEquals(
         before,
@@ -267,6 +268,122 @@ class DistanceMilestoneApiTest extends PostgresIntegrationTest {
             "SELECT row_to_json(r)::text FROM runs r WHERE id=?", String.class, run));
     assertEquals(
         rewards, jdbc.queryForList("SELECT * FROM xp_awards WHERE user_id=?", account.userId()));
+  }
+
+  @Test
+  void API_MILESTONE_CATALOG_newTargetAcceptedOnlyAcrossItsDistance() throws Exception {
+    TestAccount account = createAccount();
+    UUID run = insertRun(account.userId());
+    // MARIANA_TRENCH는 10994m다. 넘어서기 전·딱 그 거리·이미 넘은 뒤를 나눠 본다.
+    assertEquals(
+        "INVALID_MILESTONE", errorCode(sync(account, create(run, "MARIANA_TRENCH", 0, 10993))));
+    assertEquals(
+        "INVALID_MILESTONE", errorCode(sync(account, create(run, "MARIANA_TRENCH", 10994, 12000))));
+    JsonNode applied = sync(account, create(run, "MARIANA_TRENCH", 10000, 10994)).path("results");
+    assertEquals("APPLIED", applied.get(0).path("status").asText());
+    JsonNode row = page(account, "").path("items").get(0);
+    assertEquals("MARIANA_TRENCH", row.path("targetKey").asText());
+    assertEquals(CATALOG_VERSION, row.path("catalogVersion").asText());
+    // 새 목록의 가장 먼 대상도 받는다.
+    assertEquals(
+        "APPLIED",
+        sync(account, create(run, "MOON", 384000000, 384400000))
+            .path("results")
+            .get(0)
+            .path("status")
+            .asText());
+  }
+
+  @Test
+  void API_MILESTONE_CATALOG_pendingLegacyCreatesAreAcceptedOnlyWithLegacyVersion()
+      throws Exception {
+    TestAccount account = createAccount();
+    UUID run = insertRun(account.userId());
+    ObjectNode oldVersion = create(run, "EIFFEL_TOWER", 0, 500);
+    oldVersion.withObject("/create").put("catalogVersion", "draft-2026-10-19");
+    assertEquals(
+        "APPLIED", sync(account, oldVersion).path("results").get(0).path("status").asText());
+    for (String removed : List.of("HAN_RIVER", "FULL_MARATHON", "LOTTE_WORLD_TOWER")) {
+      ObjectNode oldTarget = create(run, removed, 0, 600000);
+      JsonNode result = sync(account, oldTarget).path("results").get(0);
+      assertEquals("REJECTED", result.path("status").asText());
+      assertEquals("INVALID_MILESTONE", result.path("error").path("error").path("code").asText());
+    }
+    ObjectNode pending = create(run, "FULL_MARATHON", 40000, 43000);
+    pending.withObject("/create").put("catalogVersion", "draft-2026-10-19");
+    assertEquals("APPLIED", sync(account, pending).path("results").get(0).path("status").asText());
+    ObjectNode invalid = create(run, "FULL_MARATHON", 0, 42000);
+    invalid.withObject("/create").put("catalogVersion", "draft-2026-10-19");
+    assertEquals("INVALID_MILESTONE", errorCode(sync(account, invalid)));
+    ObjectNode mixed = create(run, "MARIANA_TRENCH", 0, 12000);
+    mixed.withObject("/create").put("catalogVersion", "draft-2026-10-19");
+    assertEquals("INVALID_MILESTONE", errorCode(sync(account, mixed)));
+    assertEquals(2, page(account, "").path("items").size());
+  }
+
+  @Test
+  void API_MILESTONE_CATALOG_storedOldTargetStaysReadableAndCelebratable() throws Exception {
+    TestAccount account = createAccount();
+    UUID run = insertRun(account.userId());
+    UUID legacy = UUID.randomUUID();
+    // 예전 카탈로그로 이미 저장된 행을 그대로 둔다(target_key는 자유 문자열이라 migration이 없다).
+    jdbc.update(
+        """
+        INSERT INTO distance_milestones
+        (id,user_id,target_key,catalog_version,run_id,cumulative_before_meters,cumulative_after_meters,
+         reached_at,revision,updated_at,change_seq)
+        VALUES (?,?,'HAN_RIVER','draft-2026-10-19',?,490000,495000,
+         '2026-10-20T12:00:00Z',1,'2026-10-20T12:00:00Z',1)
+        """,
+        legacy,
+        account.userId(),
+        run);
+    jdbc.update(
+        "INSERT INTO distance_milestone_streams(user_id,last_change_seq) VALUES (?,1)",
+        account.userId());
+    ObjectNode snapshot =
+        objectMapper
+            .createObjectNode()
+            .put("id", legacy.toString())
+            .put("targetKey", "HAN_RIVER")
+            .put("catalogVersion", "draft-2026-10-19")
+            .put("runId", run.toString())
+            .put("cumulativeBeforeMeters", 490000.0)
+            .put("cumulativeAfterMeters", 495000.0)
+            .put("reachedAt", "2026-10-20T12:00:00Z")
+            .putNull("celebratedAt")
+            .put("revision", 1)
+            .put("updatedAt", "2026-10-20T12:00:00Z");
+    jdbc.update(
+        "INSERT INTO distance_milestone_changes(user_id,change_seq,milestone_id,snapshot) VALUES"
+            + " (?,1,?,CAST(? AS jsonb))",
+        account.userId(),
+        legacy,
+        objectMapper.writeValueAsString(snapshot));
+
+    JsonNode row = page(account, "").path("items").get(0);
+    assertEquals("HAN_RIVER", row.path("targetKey").asText());
+    assertEquals("draft-2026-10-19", row.path("catalogVersion").asText());
+    assertEquals(legacy.toString(), row.path("id").asText());
+
+    assertEquals(
+        "APPLIED",
+        sync(account, mark("HAN_RIVER", "2026-10-23T12:00:00Z"))
+            .path("results")
+            .get(0)
+            .path("status")
+            .asText());
+    // 새 이정표를 더해도 예전 행은 남는다.
+    sync(account, create(run, "EIFFEL_TOWER", 0, 500));
+    JsonNode items = page(account, "").path("items");
+    assertEquals(2, items.size());
+    assertEquals("HAN_RIVER", items.get(0).path("targetKey").asText());
+    assertEquals("2026-10-23T12:00:00Z", items.get(0).path("celebratedAt").asText());
+    assertEquals("EIFFEL_TOWER", items.get(1).path("targetKey").asText());
+  }
+
+  private static String errorCode(JsonNode syncResult) {
+    return syncResult.path("results").get(0).path("error").path("error").path("code").asText();
   }
 
   private ObjectNode create(UUID run, String target, double before, double after) {
@@ -278,7 +395,7 @@ class DistanceMilestoneApiTest extends PostgresIntegrationTest {
     m.putObject("create")
         .put("id", UUID.randomUUID().toString())
         .put("targetKey", target)
-        .put("catalogVersion", "draft-2026-10-19")
+        .put("catalogVersion", CATALOG_VERSION)
         .put("runId", run.toString())
         .put("cumulativeBeforeMeters", before)
         .put("cumulativeAfterMeters", after)
