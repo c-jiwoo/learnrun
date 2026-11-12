@@ -27,7 +27,9 @@ import com.learnrun.feature.tracking.audio.MetronomeSound
 import com.learnrun.feature.tracking.audio.TtsVoiceOutput
 import com.learnrun.feature.tracking.audio.VoiceGuidanceQueue
 import com.learnrun.feature.tracking.engine.ActiveRunSessionHolder
+import com.learnrun.feature.tracking.engine.RunHaptics
 import com.learnrun.feature.tracking.engine.RunSessionControllerImpl
+import com.learnrun.feature.tracking.engine.VibratorRunHaptics
 import com.learnrun.feature.tracking.settings.VoiceGuidanceSettings
 import dagger.Binds
 import dagger.BindsOptionalOf
@@ -116,6 +118,12 @@ object TrackingModule {
             firstKilometer = { holder.snapshot.value?.firstKilometer == true },
             waiter = waiter,
         ).also { it.start() }
+
+    @Provides
+    @Singleton
+    fun runHaptics(
+        @ApplicationContext context: Context,
+    ): RunHaptics = VibratorRunHaptics(context)
 
     @Provides
     @Singleton

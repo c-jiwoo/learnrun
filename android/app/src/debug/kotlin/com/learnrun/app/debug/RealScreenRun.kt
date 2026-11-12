@@ -10,6 +10,7 @@ import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.CadenceSource
 import com.learnrun.core.domain.model.run.PauseKind
 import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.tracking.MetronomeView
 import com.learnrun.core.domain.tracking.PaceState
 import com.learnrun.core.domain.tracking.Remaining
@@ -42,6 +43,35 @@ internal fun runGroup() =
                             run("케이던스 떨어짐 (224:2)", RunUiState(cadenceDrop, metronomeSuggested = true)),
                             run("느림", RunUiState(inRange.copy(currentPaceSecPerKm = 497.0, paceState = PaceState.SLOW))),
                             run("일시정지 (225:2)", RunUiState(paused(PauseKind.MANUAL)), RunDemo.extras.copy(pausedForMs = 42_000)),
+                            // 006 FR-038·FR-044(2026-11-12): 멈춤·일시정지에서 남은 시간을 처음부터 다시 세지 않는다.
+                            run(
+                                "늘리기 일시정지 · 이어 세기",
+                                RunUiState(
+                                    paused(PauseKind.MANUAL).copy(
+                                        journeyKind = JourneyKind.EXTEND,
+                                        goalDistanceMeters = 3_970.0,
+                                        remainingDistanceMeters = 2_800.0,
+                                    ),
+                                ),
+                                RunDemo.extras.copy(pausedForMs = 42_000),
+                            ),
+                            run(
+                                "버티기 일시정지 · 18초 뒤 자동 종료",
+                                RunUiState(paused(PauseKind.MANUAL).copy(journeyKind = JourneyKind.HOLD, restRemainingMs = 18_000)),
+                                RunDemo.extras.copy(pausedForMs = 12_000),
+                            ),
+                            run(
+                                "버티기 멈춤 · 24초 뒤 자동 종료",
+                                RunUiState(
+                                    inRange.copy(
+                                        journeyKind = JourneyKind.HOLD,
+                                        stopped = true,
+                                        currentPaceSecPerKm = null,
+                                        paceState = null,
+                                        restRemainingMs = 24_000,
+                                    ),
+                                ),
+                            ),
                             run("지도 펼침 (227:2)", RunUiState(mapView), panel = RunPanel.MAP),
                             run("목표 달성 · 자동 종료 저장 중", RunUiState(goal)),
                             run("목표 전 종료 확인 (229:2)", RunUiState(endConfirm), panel = RunPanel.END_CONFIRM),

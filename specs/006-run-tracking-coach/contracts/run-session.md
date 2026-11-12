@@ -28,7 +28,8 @@
 | targetPace | PaceRange? | 지금 적용 중인 범위. |
 | cadenceSpm, cadenceSource | Double?, `PHONE / WATCH`? | |
 | heartRateBpm | Int? | 휴대폰+워치에서 최근 5초 안 값. |
-| remaining | `Remaining.Time(ms) / Remaining.Distance(m) / null` | FR-002. 시간 축은 현재 연속 구간 기준, 달성 뒤 0. |
+| remaining | `Remaining.Time(ms) / Remaining.Distance(m) / null` | FR-002. 시간 축은 현재 연속 구간 기준, 달성 뒤 0. 늘리기·버티기는 멈춤·일시정지에서 처음으로 돌아가지 않고 이어서 준다(FR-038, 2026-11-12). |
+| restRemainingMs | Long? | 버티기에서 멈춤·일시정지로 쉬는 동안 자동 종료까지 남은 시간(FR-044). 쉬고 있지 않거나 다른 여정·측정이면 null. |
 | journeyKind | `EXTEND / REDUCE / HOLD / null` | 시작 조건의 여정 종류. 이전 기록은 null. |
 | remainingDistanceMeters | Double? | 늘리기는 출발부터 목표 거리까지, 거리 버티기는 현재 연속 구간 기준. 목표를 채우면 0. |
 | currentContinuousDistanceMeters, maxContinuousDistanceMeters | Double? | 거리 버티기의 현재·최장 연속 거리. 이동이 확인된 거리만 포함하며 멈춤·재개 판정 대기 중 거리는 보류한다. 속도 결측 시 보류 표본은 `stopHoldMs`(현재 5초) 뒤 폐기하며 복구하지 않는다. 그 밖에는 null. |

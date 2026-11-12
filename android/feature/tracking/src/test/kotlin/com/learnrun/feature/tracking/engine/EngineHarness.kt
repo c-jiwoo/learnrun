@@ -206,6 +206,9 @@ class EngineHarness(
     var pauseLongNotices = 0
     var pauseLongDismissals = 0
 
+    // 버티기 쉬는 시간 제한 알림(FR-044). 운영에서는 진동으로 나간다.
+    val restAlerts = mutableListOf<com.learnrun.core.domain.tracking.HoldRestLimit.Alert>()
+
     val context =
         RunContext(
             runId = request.runId!!,
@@ -245,6 +248,7 @@ class EngineHarness(
                 onPauseLongDismiss = { pauseLongDismissals += 1 },
                 awaitVoiceStarted = awaitVoiceStarted,
                 discardShortRun = discardShortRun,
+                onRestAlert = { restAlerts += it },
             )
     }
 

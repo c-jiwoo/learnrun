@@ -590,8 +590,12 @@ private fun RemainingCard(
             Text(text = label, color = colors.textSecondary, style = typography.labelSmall, modifier = Modifier.weight(1f))
             when {
                 snapshot.stopped -> {
+                    // 버티기는 멈춘 동안 자동 종료까지 남은 초를 같이 보인다(006 FR-044).
+                    val restSeconds = restSeconds(snapshot)
                     LearnRunTag(
-                        text = stringResource(R.string.run_stopped),
+                        text =
+                            restSeconds?.let { stringResource(R.string.run_stopped_rest, it) }
+                                ?: stringResource(R.string.run_stopped),
                         tone = LearnRunTagTone.NEUTRAL,
                         modifier = Modifier.testTag(RunScreenTags.STATUS),
                     )

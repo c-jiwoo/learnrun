@@ -527,6 +527,48 @@ class WearRunControllerTest {
         }
 
     @Test
+    fun `버티기에서 일시정지가 30초 이어지면 진동으로 알리고 러닝을 끝내 보관한다`() =
+        runTest {
+            // 006 FR-044(2026-11-12): "워치만"은 진동으로만 알리고 30초에 자동 종료한다.
+            val base = envelope()
+            prepStore.saved =
+                base.copy(
+                    snapshot =
+                        base.snapshot.copy(
+                            journeyId = com.learnrun.core.fixtures.tracking.TrackingStarts.LADDER_ID,
+                            journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.HOLD,
+                            stageRuleVersion = "stage-2.0.0",
+                        ),
+                )
+            val device = device()
+            val controller = controller(device)
+            controller.refresh()
+            runCurrent()
+            device.gps.value = WearGpsState.READY
+            runCurrent()
+            val started = controller.start()
+            assertTrue(started is DomainResult.Success, started.toString())
+            advanceTimeBy(5_000)
+            runCurrent()
+
+            controller.pause()
+            advanceTimeBy(29_000)
+            runCurrent()
+            assertEquals(0, finishedCalls)
+            assertEquals(WearHaptic.REST_STARTED, device.haptics.first())
+            advanceTimeBy(2_000)
+            runCurrent()
+
+            val saved = store.get(WatchScenarios.RUN_ID)!!
+            assertEquals(StoredWatchRunState.COMPLETED, saved.state)
+            assertEquals(com.learnrun.core.domain.model.run.TrackingEndReason.PAUSE_TIMEOUT, saved.tracking.trackingEndReason)
+            assertEquals(5, device.haptics.count { it == WearHaptic.REST_COUNTDOWN })
+            assertEquals(WearHaptic.REST_TIMED_OUT, device.haptics.last())
+            assertTrue(controller.state.value is WearRunUiState.Summary, controller.state.value.toString())
+            assertEquals(1, finishedCalls)
+        }
+
+    @Test
     fun `전송 ACK로 원본을 지우고 앱이 다시 떠도 같은 준비는 시작할 수 없다`() =
         runTest {
             prepStore.saved = envelope()

@@ -19,7 +19,15 @@ class WearHaptics(
         val timings =
             when (haptic) {
                 WearHaptic.FAST -> longArrayOf(0, 120, 100, 120, 100, 120)
+
                 WearHaptic.IN_RANGE -> longArrayOf(0, 500)
+
+                // 버티기 쉬는 시간 제한(006 FR-044): 쉬기 시작은 길게 두 번, 남은 5초부터 초마다 짧게, 자동 종료는 길게 한 번.
+                WearHaptic.REST_STARTED -> longArrayOf(0, 400, 150, 400)
+
+                WearHaptic.REST_COUNTDOWN -> longArrayOf(0, 120)
+
+                WearHaptic.REST_TIMED_OUT -> longArrayOf(0, 800)
             }
         vibrator.vibrate(VibrationEffect.createWaveform(timings, -1))
     }
