@@ -65,7 +65,8 @@ internal fun firstZoneSky(): Brush {
 /**
  * 003 결과·추천 화면 뼈대. [background] 위에서 [content]를 세로로 스크롤하고 [bottom] 버튼을 맨 아래에 둔다.
  * 내용이 화면보다 짧으면 버튼을 바닥에 붙이고, 길면 내용 뒤에 이어 스크롤한다.
- * [content]는 보이는 화면 높이를 받아 디오라마 높이를 화면 비율로 정한다.
+ * [pinBottom]이 true면 버튼을 스크롤 밖 화면 아래에 고정하고 그 위 내용만 스크롤한다. 버튼 영역은 화면 높이의 절반까지만 쓴다.
+ * [content]는 보이는 화면 전체 높이(고정 버튼 영역 포함)를 받아 디오라마 높이를 화면 비율로 정한다.
  */
 @Composable
 internal fun AssessmentDioramaFrame(
@@ -130,11 +131,14 @@ private fun PinnedBottomLayout(
                     .background(Brush.verticalGradient(listOf(surface.copy(alpha = 0f), surface))),
             )
         }
+        // 큰 글꼴·가로 화면에서 버튼 영역이 화면을 다 차지해 내용이 사라지지 않게 화면 높이의 절반까지만 쓰고, 넘으면 버튼 영역만 스크롤한다.
         Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
+                    .heightIn(max = viewport * PINNED_BOTTOM_MAX_RATIO)
                     .background(surface)
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = spacing.xl)
                     .padding(bottom = spacing.xxl),
             verticalArrangement = Arrangement.spacedBy(spacing.md),
@@ -142,6 +146,9 @@ private fun PinnedBottomLayout(
         )
     }
 }
+
+// 고정한 버튼 영역이 쓸 수 있는 화면 높이 비율. 나머지는 내용이 쓴다.
+private const val PINNED_BOTTOM_MAX_RATIO = 0.5f
 
 /** 장면 하늘에 번지는 흐린 타원 빛(원본 장면의 흰 블러 원). 값은 모두 장면 너비·높이에 대한 비율이다. */
 internal data class SceneGlow(

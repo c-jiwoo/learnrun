@@ -1,12 +1,19 @@
 package com.learnrun.feature.assessment
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.assessment.model.InvalidAdvice
 import com.learnrun.core.domain.assessment.model.InvalidReason
@@ -25,6 +32,7 @@ import com.learnrun.feature.assessment.result.AssessmentResultScreen
 import com.learnrun.feature.assessment.result.AssessmentResultUiState
 import com.learnrun.feature.assessment.result.InvalidResultTestTags
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -174,6 +182,50 @@ class InvalidAndReassessFlowTest {
         composeRule.onNodeWithTag(LadderRecommendTestTags.KEEP).assertDoesNotExist()
     }
 
+    // S15P31E104-587: 재측정 제안은 버튼이 둘이라 고정 영역이 크다. 작은 화면에서도 두 키가 스크롤 없이 보인다.
+    @Test
+    fun reassessProposalPinsBothKeysOnSmallScreen() {
+        composeRule.setContent {
+            LearnRunTheme(darkTheme = false) {
+                LadderRecommendScreen(
+                    state = proposal(reassessment = true),
+                    onStart = {},
+                    onKeepCurrent = {},
+                    modifier = Modifier.size(360.dp, 640.dp),
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag(LadderRecommendTestTags.START).assertIsDisplayed()
+        composeRule.onNodeWithTag(LadderRecommendTestTags.KEEP).assertIsDisplayed()
+    }
+
+    // S15P31E104-587: 큰 글꼴의 낮은 화면(가로 화면 높이)에서 고정 버튼 영역이 화면을 다 차지하지 않는다. 내용과 두 키 모두 스크롤하면 닿는다.
+    @Test
+    fun pinnedKeysLeaveRoomForContentWithLargeFontInLandscape() {
+        composeRule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = LARGE_FONT_SCALE)) {
+                LearnRunTheme(darkTheme = false) {
+                    LadderRecommendScreen(
+                        state = proposal(reassessment = true),
+                        onStart = {},
+                        onKeepCurrent = {},
+                        modifier = Modifier.size(640.dp, 220.dp),
+                    )
+                }
+            }
+        }
+
+        // 고정 버튼 영역(맨 위가 '시작' 키)은 화면 높이의 절반 아래에서 시작한다. 위 절반은 내용이 쓴다.
+        val root = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+        val start = composeRule.onNodeWithTag(LadderRecommendTestTags.START).fetchSemanticsNode().boundsInRoot
+        assertTrue("시작 키 위치 ${start.top}, 화면 높이 ${root.height}", start.top >= root.top + root.height / 2 - 1f)
+        composeRule.onNodeWithText("3km를 20분에 달렸으니", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag(LadderRecommendTestTags.START).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag(LadderRecommendTestTags.KEEP).performScrollTo().assertIsDisplayed()
+    }
+
     @Test
     fun firstProposalHasOnlyStart() {
         composeRule.setContent {
@@ -186,6 +238,10 @@ class InvalidAndReassessFlowTest {
         composeRule.onNodeWithText("시작", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithText("조금 쉽게", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("선택 후 다음 러닝부터 적용", substring = true).assertDoesNotExist()
+    }
+
+    private companion object {
+        const val LARGE_FONT_SCALE = 2f
     }
 
     private fun proposal(reassessment: Boolean) =
