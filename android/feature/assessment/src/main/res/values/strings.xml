@@ -27,6 +27,11 @@
     <string name="assessment_hud_remaining_safety">안전 상한까지 %1$s 남았어요</string>
     <string name="assessment_hud_remaining_minimum">목표에 닿았어요. %1$d분까지 %2$s 더 달려요</string>
     <string name="assessment_hud_stop">더 이상 못 뛰겠어요</string>
+    <!-- 이동 10분 전에 "더 이상 못 뛰겠어요"를 눌렀을 때 확인(S15P31E104-575). %1$s: 남은 이동 시간 -->
+    <string name="assessment_hud_stop_confirm_title">지금 끝내면 무효예요</string>
+    <string name="assessment_hud_stop_confirm_body">%1$s만 더 달리면 측정이 인정돼요. 걸어도 괜찮아요.</string>
+    <string name="assessment_hud_stop_confirm_continue">계속 달리기</string>
+    <string name="assessment_hud_stop_confirm_end">끝내기</string>
 
     <!-- 004 스테이지 홈 잠금(FR-016) -->
     <string name="assessment_locked_message">첫 측정 후 내 수준과 목표에 맞게 스테이지를 구성합니다</string>

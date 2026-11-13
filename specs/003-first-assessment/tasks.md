@@ -241,6 +241,10 @@ Epic: S15P31E104-96
 
 ---
 
+## 측정을 10분 전에 끝낼 때 확인 (S15P31E104-575)
+
+- [x] T228 [US1] 측정 HUD의 "더 이상 못 뛰겠어요"는 이동 10분 전이면 "지금 끝내면 무효예요"와 남은 이동 시간을 보여 주는 확인 창(계속 달리기·끝내기)을 띄우고, 10분을 넘긴 뒤에는 바로 끝낸다(FR-005). 화면 테스트 포함 (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/hud/AssessmentHud.kt)
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies

@@ -9,10 +9,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import com.learnrun.core.designsystem.component.LearnRunConfirmDialog
 import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
 import com.learnrun.core.designsystem.component.LearnRunTag
 import com.learnrun.core.designsystem.component.LearnRunTagTone
@@ -30,6 +35,7 @@ object AssessmentHudTestTags {
     const val HUD = "assessment_hud"
     const val STOP = "assessment_hud_stop"
     const val STOPPED = "assessment_hud_stopped"
+    const val STOP_CONFIRM = "assessment_hud_stop_confirm"
 }
 
 /**
@@ -86,11 +92,29 @@ fun AssessmentHud(
                 },
             style = MaterialTheme.typography.titleMedium,
         )
+        // 이동 10분 전에 끝내면 무효라(FR-009), 바로 끝내지 않고 한 번 묻는다. 10분이 지나면 지금처럼 바로 끝낸다(S15P31E104-575).
+        var confirmStop by rememberSaveable { mutableStateOf(false) }
+        val shortBy = AssessmentRules.MIN_MOVING_MS - state.movingMs
         LearnRunPrimaryButton(
             text = stringResource(R.string.assessment_hud_stop),
-            onClick = onStop,
+            onClick = { if (shortBy > 0) confirmStop = true else onStop() },
             modifier = Modifier.heightIn(min = AssessmentDimens.primaryButtonHeight).testTag(AssessmentHudTestTags.STOP),
         )
+        if (confirmStop) {
+            LearnRunConfirmDialog(
+                title = stringResource(R.string.assessment_hud_stop_confirm_title),
+                message = stringResource(R.string.assessment_hud_stop_confirm_body, durationText(shortBy.coerceAtLeast(0))),
+                confirmText = stringResource(R.string.assessment_hud_stop_confirm_end),
+                dismissText = stringResource(R.string.assessment_hud_stop_confirm_continue),
+                onConfirm = {
+                    confirmStop = false
+                    onStop()
+                },
+                onDismiss = { confirmStop = false },
+                destructive = true,
+                modifier = Modifier.testTag(AssessmentHudTestTags.STOP_CONFIRM),
+            )
+        }
     }
 }
 

@@ -2,6 +2,7 @@ package com.learnrun.feature.assessment
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.learnrun.core.designsystem.theme.LearnRunTheme
@@ -17,6 +18,7 @@ import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.feature.assessment.guide.FirstAssessmentGuideCard
 import com.learnrun.feature.assessment.hud.AssessmentHud
+import com.learnrun.feature.assessment.hud.AssessmentHudTestTags
 import com.learnrun.feature.assessment.locked.StageLockedContent
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -117,7 +119,36 @@ class AssessmentEntryUiTest {
         composeRule.onNodeWithText("1.20km").assertIsDisplayed()
         composeRule.onNodeWithText("6'55\"").assertIsDisplayed()
         composeRule.onNodeWithText("목표까지 3.80km", substring = true).assertIsDisplayed()
+        // S15P31E104-575: 이동 10분 전이면 바로 끝내지 않고 남은 시간과 함께 묻는다. 계속 달리기는 닫기만 한다.
         composeRule.onNodeWithText("더 이상 못 뛰겠어요").performClick()
+        composeRule.onNodeWithTag(AssessmentHudTestTags.STOP_CONFIRM).assertIsDisplayed()
+        composeRule.onNodeWithText("지금 끝내면 무효예요").assertIsDisplayed()
+        composeRule.onNodeWithText("1분 40초만 더 달리면", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("계속 달리기").performClick()
+        composeRule.onNodeWithTag(AssessmentHudTestTags.STOP_CONFIRM).assertDoesNotExist()
+        assertEquals(0, stopped)
+
+        composeRule.onNodeWithText("더 이상 못 뛰겠어요").performClick()
+        composeRule.onNodeWithText("끝내기").performClick()
+        assertEquals(1, stopped)
+    }
+
+    // S15P31E104-575: 이동 10분을 넘긴 뒤에는 묻지 않고 바로 끝낸다.
+    @Test
+    fun hudStopsRightAwayAfterMinimumMoving() {
+        var stopped = 0
+        val state =
+            AssessmentHudState(
+                movingMs = 600_000,
+                distanceMeters = 1_600.0,
+                currentPaceSecPerKm = 415.0,
+                remaining = Remaining.GoalDistance(3_400.0),
+            )
+        composeRule.setContent { LearnRunTheme(darkTheme = false) { AssessmentHud(state = state, onStop = { stopped++ }) } }
+
+        composeRule.onNodeWithText("더 이상 못 뛰겠어요").performClick()
+
+        composeRule.onNodeWithTag(AssessmentHudTestTags.STOP_CONFIRM).assertDoesNotExist()
         assertEquals(1, stopped)
     }
 
