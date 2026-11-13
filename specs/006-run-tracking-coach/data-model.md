@@ -22,7 +22,7 @@
 | nextSplitIndex, lastPointSeq, lastCadenceSeq | Int | 다음 저장 위치. seq는 0부터, 중복 금지. |
 | stepCounterBase | Double? | 시작 시 `TYPE_STEP_COUNTER` 값. 센서·권한이 없으면 null. |
 | cadenceSource | `PHONE` / `WATCH`? | 한 러닝에서 바뀌지 않는다(FR-012). 케이던스를 못 재면 null. |
-| paceCoachState | JSON | 상태별 확정 시각, phraseKey별 마지막 발화 시각, 처음 1km 여부. 복구 뒤 60초 반복 금지를 이어 지키기 위해 저장한다. |
+| paceCoachState | JSON | 확정 상태, phraseKey별 마지막 실제 발화 시각, 공통 안내 간격, 처음 1km 발화 여부, 음소거, 느림 안내 여부, 열린 피로 신호 id를 보존한다(`tracking-4`, S15P31E104-544). 미재생 요청과 흔들림 창은 저장하지 않고 복구 뒤 유효한 페이스를 새로 확인한다. tracking-3의 느림 안내는 개별 시각이 없으면 마지막 페이스 안내 시각을 보수적으로 이관한다. JSON 내부 상태만 확장하며 DB·API 저장 필드는 추가하지 않는다. |
 | metronome | `{enabled, targetSpm, targetSource: RECENT/DEFAULT, userTurnedOff}` | targetSpm 120~220. userTurnedOff는 이번 러닝에서 사용자가 직접 끈 적이 있으면 true(FR-028). |
 | policyState | JSON? | `RunPolicy`가 소유. |
 | warnings | `{batteryLow:Boolean, pauseLong:Boolean, noCadence:Boolean}` | 한 번만 알리는 안내의 발화 여부. |
