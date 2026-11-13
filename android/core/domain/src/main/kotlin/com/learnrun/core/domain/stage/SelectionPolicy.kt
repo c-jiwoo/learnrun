@@ -141,10 +141,24 @@ class SelectionPolicy(
     ): Boolean =
         goal.axis == maintenance.axis && goal.validate() is DomainResult.Success &&
             when (goal.axis) {
-                Axis.DURATION, Axis.DISTANCE -> maintenance.targetDistanceMeters == null
+                Axis.DURATION -> maintenance.targetDistanceMeters == null
+                Axis.DISTANCE -> distanceJourneyGoal(goal, maintenance.targetDistanceMeters)
                 Axis.RECORD -> goal.targetTimeMs != null && goal.distanceMeters == maintenance.targetDistanceMeters
                 Axis.WEIGHT -> false
             }
+
+    /**
+     * stage-1.x 거리 사다리는 고정 거리가 없다. stage-2.0.0 거리 고정 여정은 고정 거리를 `targetDistanceMeters`에 두므로
+     * 버티기 단계 목표는 고정 거리 이하, 목표 기록이 있는 줄이기 단계 목표는 고정 거리 그대로여야 한다(004 data-model §1).
+     */
+    private fun distanceJourneyGoal(
+        goal: Goal,
+        fixed: Double?,
+    ): Boolean {
+        if (fixed == null) return true
+        val distance = goal.distanceMeters ?: return false
+        return distance <= fixed && (goal.targetTimeMs == null || distance == fixed)
+    }
 
     fun resolve(
         state: StageState?,

@@ -34,18 +34,16 @@ public class AccountResetService {
   private final Clock clock;
 
   /**
-   * 참조하는 쪽부터 지운다. runs 아래 표(check_ins·칼로리·목표 거리 실측·고정 시간 거리 실측·피드백·친구 알림 판정·이정표)는 FK cascade로 함께
-   * 지워지지만, 순서를 분명히 하려고 직접 지운다. feedback_requests·weekly_report_requests 삭제 trigger가 그 요청의 품질 점검 표본을
-   * 지운다. 표본 대응표(feedback_review_links·weekly_report_review_links)는 계정 열이 없고 trigger와 FK cascade로 함께
-   * 지워져 목록에 넣지 않는다. 주간 요청은 리포트를 참조하므로 weekly_reports보다 먼저 지운다(018 FR-035). journeys는 stage_states가
-   * 가리키므로 그 뒤에, 여정이 ladder_id로 가리키는 stage_ladders보다 앞에 지운다. ladder_reservations·
+   * 참조하는 쪽부터 지운다. runs 아래 표(check_ins·칼로리·목표 거리 실측·고정 시간 거리 실측·피드백·이정표)는 FK cascade로 함께 지워지지만, 순서를
+   * 분명히 하려고 직접 지운다. feedback_requests·weekly_report_requests 삭제 trigger가 그 요청의 품질 점검 표본을 지운다. 표본
+   * 대응표(feedback_review_links·weekly_report_review_links)는 계정 열이 없고 trigger와 FK cascade로 함께 지워져 목록에
+   * 넣지 않는다. 주간 요청은 리포트를 참조하므로 weekly_reports보다 먼저 지운다(018 FR-035). journeys는 stage_states가 가리키므로 그
+   * 뒤에, 여정이 ladder_id로 가리키는 stage_ladders보다 앞에 지운다. ladder_reservations·
    * ladder_replacement_history도 여정 id를 갖지만 FK가 없고, stage_ladders가 ladder_reservations를 참조해 그 순서는
    * 바꾸지 않는다.
    */
   private static final List<String> USER_TABLES =
       List.of(
-          "friend_run_checks",
-          "friend_run_daily",
           "feedback_reactions",
           "feedback_results",
           "feedback_requests",
@@ -70,7 +68,6 @@ public class AccountResetService {
           "measurement_results",
           "runs",
           "onboarding_progress",
-          "friend_codes",
           "push_devices",
           "change_log",
           "sync_mutations");
@@ -100,7 +97,7 @@ public class AccountResetService {
    */
   @Transactional
   public DataResetReceipt confirm(UUID userId, UUID sessionId, String confirmationToken) {
-    // 동기화·친구·학습 수집과 같은 계정 → 하위 표 순서로 잠근다.
+    // 동기화·학습 수집과 같은 계정 → 하위 표 순서로 잠근다.
     changeLog.lockAccount(userId);
     Instant now = now();
     OffsetDateTime at = now.atOffset(ZoneOffset.UTC);
@@ -123,11 +120,6 @@ public class AccountResetService {
     }
 
     deleteTrainingData(userId);
-    // 친구 관계·요청·차단은 상대 쪽 행도 지운다(계정 삭제 FriendAccountDeletionHandler와 같다).
-    jdbc.update("DELETE FROM friendships WHERE user_a = ? OR user_b = ?", userId, userId);
-    jdbc.update(
-        "DELETE FROM friend_requests WHERE requester_id = ? OR addressee_id = ?", userId, userId);
-    jdbc.update("DELETE FROM friend_blocks WHERE blocker_id = ? OR blocked_id = ?", userId, userId);
     for (String table : USER_TABLES) {
       jdbc.update("DELETE FROM " + table + " WHERE user_id = ?", userId);
     }

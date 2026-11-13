@@ -43,7 +43,6 @@ private val deletedItems =
         R.string.account_reset_deleted_runs,
         R.string.account_reset_deleted_rewards,
         R.string.account_reset_deleted_profile,
-        R.string.account_reset_deleted_friends,
     )
 
 private val keptItems = listOf(R.string.account_reset_kept_account, R.string.account_reset_kept_consent)

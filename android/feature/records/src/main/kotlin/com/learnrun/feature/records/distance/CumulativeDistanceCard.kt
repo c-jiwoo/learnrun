@@ -100,7 +100,15 @@ fun CumulativeDistanceCard(
             }
 
             else -> {
-                DistanceContent(card.totalMeters, state.runFromMeters, card.emptyGuide, onRotate, state.onShown)
+                DistanceContent(
+                    card.totalMeters,
+                    state.runFromMeters,
+                    card.emptyGuide,
+                    entered = state.entryPlayed,
+                    onRotate = onRotate,
+                    onShown = state.onShown,
+                    onEntryStart = state.onEntryStart,
+                )
             }
         }
     }
@@ -113,17 +121,21 @@ private fun DistanceContent(
     total: Double,
     runFrom: Double?,
     empty: Boolean,
+    entered: Boolean,
     onRotate: () -> Unit,
     onShown: () -> Unit,
+    onEntryStart: () -> Unit,
 ) {
     // 움직임 줄이기(애니메이션 끄기)와 미리보기는 연출 없이 끝 상태를 바로 보여 준다.
     val reduced = LocalInspectionMode.current || animatorDurationScale() <= 0f
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current.density
     val scene =
+        // 목록(LazyColumn)에서 스크롤로 나갔다 돌아오면 다시 만들어진다. 이번 방문에 이미 등장했으면 끝난 모습으로 시작한다.
         remember(total) {
-            DistanceSceneState(SceneLayout, total, runFrom, reduced, scope, density, ::phraseText)
+            DistanceSceneState(SceneLayout, total, runFrom, reduced, scope, density, ::phraseText, entered = entered)
         }
+    LaunchedEffect(scene) { onEntryStart() }
     val spacing = LearnRunTheme.spacing
     Column(
         Modifier

@@ -23,9 +23,6 @@ const RESULT_CLASS: Record<Exclude<ActionState["status"], "idle">, string> = {
 
 const TEST_PUSH_OPTIONS: readonly { value: TestPushType; label: string }[] = [
   { value: "WEEKLY_REPORT_READY", label: "주간 리포트 도착" },
-  { value: "FRIEND_REQUEST_RECEIVED", label: "친구 요청 받음" },
-  { value: "FRIEND_REQUEST_ACCEPTED", label: "친구 요청 수락" },
-  { value: "FRIEND_RUN_FINISHED", label: "친구 러닝 완료" },
 ];
 
 function Result({ state }: { state: ActionState }) {
@@ -187,8 +184,7 @@ export function UserActions({
       <Dialog open={open === "test"} title="테스트 알림 보내기" onClose={() => setOpen(null)}>
         <form onSubmit={submitWith(sendTest)} className="flex flex-col gap-lg">
           <p className="text-body-small text-text-secondary">
-            {nickname}님 기기로 고른 종류의 알림을 보내요. 이름 자리에는 &ldquo;테스트&rdquo;가
-            들어가고 친구 요청·리포트 같은 데이터는 바뀌지 않아요.
+            {nickname}님 기기로 고른 종류의 알림을 보내요. 리포트 같은 데이터는 바뀌지 않아요.
           </p>
           <input type="hidden" name="userId" value={userId} />
           <SelectField

@@ -11,11 +11,7 @@ export type ActionState = { status: "idle" | "done" | "notice" | "error"; messag
 type PushResult =
   "SENT" | "NO_DEVICE" | "RECEIVE_OFF" | "NO_RUNS" | "NO_CONSENT" | "NOT_ACTIVE" | "PUSH_DISABLED";
 
-export type TestPushType =
-  | "WEEKLY_REPORT_READY"
-  | "FRIEND_REQUEST_RECEIVED"
-  | "FRIEND_REQUEST_ACCEPTED"
-  | "FRIEND_RUN_FINISHED";
+export type TestPushType = "WEEKLY_REPORT_READY";
 
 const NOT_SENT: Record<Exclude<PushResult, "SENT">, string> = {
   NO_DEVICE: "등록된 기기가 없어 보내지 못했어요.",

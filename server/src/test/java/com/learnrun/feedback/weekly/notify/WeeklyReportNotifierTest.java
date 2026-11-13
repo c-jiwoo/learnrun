@@ -8,10 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.learnrun.feedback.weekly.WeeklyReportProperties;
 import com.learnrun.feedback.weekly.application.WeeklyNotifyState;
-import com.learnrun.friends.push.FcmSender;
-import com.learnrun.friends.push.FcmTransport;
-import com.learnrun.friends.push.FcmTransport.FcmRequest;
-import com.learnrun.friends.push.PushDeviceService;
+import com.learnrun.push.FcmSender;
+import com.learnrun.push.FcmTransport;
+import com.learnrun.push.FcmTransport.FcmRequest;
+import com.learnrun.push.PushDeviceService;
 import com.learnrun.support.EmbeddedPostgresIntegrationTest;
 import com.learnrun.support.MutableClock;
 import com.learnrun.support.TestAccount;

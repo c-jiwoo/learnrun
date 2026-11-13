@@ -181,4 +181,21 @@ class DistanceSceneStateTest {
             state.onScrollSettled()
             assertNull(state.focusKey)
         }
+
+    @Test
+    fun `이번 방문에 이미 등장했으면 연출 없이 끝난 모습에서 시작한다`() =
+        runTest {
+            val layout = DistanceSceneLayout()
+            val state =
+                DistanceSceneState(layout, 84_000.0, 76_000.0, false, backgroundScope, 1f, { _, key -> key }, entered = true)
+            // 다시 만들어진 첫 프레임부터 숫자·문구가 끝 값이다.
+            assertEquals(84_000.0, state.displayMeters)
+            assertEquals(listOf(layout.homeKey(84_000.0)), state.reelLines)
+            state.attachViewport(390)
+            assertTrue(state.atHome())
+            state.enter()
+            assertTrue(state.atHome())
+            assertFalse(state.celebrating)
+            assertTrue(state.fresh.isEmpty())
+        }
 }

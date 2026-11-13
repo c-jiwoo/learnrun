@@ -41,6 +41,5 @@ include(
     ":feature:feedback",
     ":feature:engagement",
     ":feature:records",
-    ":feature:friends",
     ":benchmark",
 )

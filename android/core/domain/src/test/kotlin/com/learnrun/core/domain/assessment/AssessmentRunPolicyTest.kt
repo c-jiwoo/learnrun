@@ -1,5 +1,6 @@
 package com.learnrun.core.domain.assessment
 
+import com.learnrun.core.domain.assessment.model.AssessmentHudState
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.run.Tracking
@@ -78,6 +79,21 @@ class AssessmentRunPolicyTest {
         val at19 = AssessmentRunPolicy.onTick(initial(), tick(24_000, 19_000))
         assertNull(at19.finish)
         assertEquals(FinishReason.STOP, AssessmentRunPolicy.onTick(at19.state, tick(25_000, 20_000)).finish)
+    }
+
+    // 019 FR-008: 일시정지 중에는 멈춤 시간을 세지 않는다.
+    @Test fun `일시정지 중에는 멈춘 지 20초가 지나도 끝내지 않는다`() {
+        val paused = AssessmentRunPolicy.onTick(initial(), tick(60_000, 30_000).copy(paused = true))
+        assertNull(paused.finish)
+        assertEquals(null, (paused.view as AssessmentHudState).stopEndsInMs)
+    }
+
+    // 019 FR-007·FR-008: HUD 타이머는 006 움직인 시간이고, 멈추면 측정이 끝나기까지 남은 시간을 싣는다.
+    @Test fun `HUD는 움직인 시간과 멈춤 종료까지 남은 시간을 보인다`() {
+        val decision = AssessmentRunPolicy.onTick(initial(), tick(60_000, 8_000).copy(movingMs = 55_000))
+        val hud = decision.view as AssessmentHudState
+        assertEquals(55_000L, hud.movingMs)
+        assertEquals(12_000L, hud.stopEndsInMs)
     }
 
     @Test fun `안전 상한에 닿으면 목표가 없어도 종료한다`() {

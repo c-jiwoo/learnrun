@@ -9,8 +9,7 @@ import com.learnrun.app.watch.WatchBackfillStartup
 import com.learnrun.core.data.assessment.PendingProposalRefresher
 import com.learnrun.core.data.auth.ForegroundActivityTracker
 import com.learnrun.core.data.engagement.EngagementStartup
-import com.learnrun.core.data.friends.FriendNotificationPublisher
-import com.learnrun.core.data.friends.push.PushTokenRegistrar
+import com.learnrun.core.data.push.PushTokenRegistrar
 import com.learnrun.core.data.records.RunCompletedSubscriber
 import com.learnrun.core.data.report.PendingReportStartup
 import com.learnrun.core.data.report.RecordCardImageStartup
@@ -125,11 +124,7 @@ class LearnRunApplication :
     @Inject
     lateinit var watchAccountDeletionCoordinator: WatchAccountDeletionCoordinator
 
-    // 014: 친구 알림 채널은 앱 시작 때 만든다(fcm-messages.md "앱 수신 처리").
-    @Inject
-    lateinit var friendNotifications: FriendNotificationPublisher
-
-    // 014: 로그인 직후·앱 시작 때 FCM token을 등록하고 로그아웃하면 지운다. Firebase가 없으면 아무것도 하지 않는다(T075).
+    // 018: 로그인 직후·앱 시작 때 FCM token을 등록하고 로그아웃하면 지운다. Firebase가 없으면 아무것도 하지 않는다.
     @Inject
     lateinit var pushTokenRegistrar: PushTokenRegistrar
 
@@ -156,7 +151,6 @@ class LearnRunApplication :
         watchAccountStateSender.install(CoroutineScope(SupervisorJob() + Dispatchers.Default))
         watchAvailabilityObserver.install()
         watchAccountDeletionCoordinator.install()
-        friendNotifications.ensureChannel()
         pushTokenRegistrar.install(CoroutineScope(SupervisorJob() + Dispatchers.IO))
         // 009·017: 카카오맵 플래그가 켜져 있고 앱 키가 있을 때만 SDK를 초기화한다. release는 플래그가 false로 고정이다(research 5절).
         KakaoMapInitializer.initialize(this)
