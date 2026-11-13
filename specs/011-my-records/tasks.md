@@ -356,6 +356,10 @@ Epic: S15P31E104-217
 
 ---
 
+## 무효 측정을 누적·평균에서 빼기 (S15P31E104-579)
+
+- [x] T264 [US2] 누적 거리 카드(`DistanceMilestoneDao.observeTotal`)와 최근 7일 집계(`RecordsDao` 7일 쿼리)에서 무효 측정 run을 빼고 기록 목록은 그대로 둔다. 이정표 합계(`processedTotal`)도 같은 기준으로 맞추고, `MilestoneOnRunCompleted`는 무효 측정을 처리만 하고 누적에 더하지 않는다. 판정 행이 아직 없으면 `MeasurementCalculator`로 가린다. DAO·이정표 테스트 포함 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsDao.kt, DistanceMilestoneDao.kt, MilestoneOnRunCompleted.kt)
+
 ## Dependencies & Execution Order
 
 - **늘리기 성장선 판정 거리**: 001 S15P31E104-502(T242~T246) 뒤에 T135~T136을 진행한다. 계약 1.7.0의 `FixedTimeDistanceMeasurement.gapDistanceMeters`와 기존 `distanceMeters`를 읽는다.

@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -142,6 +143,8 @@ fun LearnRunSheet(
 fun LearnRunModalSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
+    // 참이면 반쯤 펼친 상태 없이 열고 닫는다. 끌어내리거나 뒤로 가기를 누르면 중간에 멈추지 않고 바로 닫힌다.
+    skipPartiallyExpanded: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = LearnRunTheme.colors
@@ -149,6 +152,7 @@ fun LearnRunModalSheet(
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         modifier = modifier,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = skipPartiallyExpanded),
         shape = LearnRunTheme.shapes.sheet,
         containerColor = colors.surface,
         contentColor = colors.textPrimary,
