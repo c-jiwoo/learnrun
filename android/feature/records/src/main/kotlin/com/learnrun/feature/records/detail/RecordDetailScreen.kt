@@ -41,6 +41,7 @@ import com.learnrun.core.designsystem.component.LearnRunTag
 import com.learnrun.core.designsystem.component.LearnRunTagTone
 import com.learnrun.core.designsystem.component.LearnRunTextButton
 import com.learnrun.core.designsystem.component.LearnRunTimeSummary
+import com.learnrun.core.designsystem.component.LocalNavIslandInset
 import com.learnrun.core.designsystem.component.diorama.Island
 import com.learnrun.core.designsystem.component.floating
 import com.learnrun.core.designsystem.theme.LearnRunTheme
@@ -158,7 +159,8 @@ fun RecordDetailScreen(
                 .recordsSky(recordsZone(stage), fromTop = true)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = spacing.screenHorizontal)
-                .padding(bottom = spacing.xxl)
+                // 하단 메뉴 아일랜드가 본문 위에 떠 있으므로 마지막 내용이 아일랜드에 가리지 않게 그 높이만큼 더 띄운다.
+                .padding(bottom = spacing.xxl + LocalNavIslandInset.current)
                 .testTag(RecordDetailTestTags.SCREEN),
         verticalArrangement = Arrangement.spacedBy(spacing.section),
     ) {
@@ -383,11 +385,15 @@ private fun HeaderCard(detail: RecordDetail) {
             if (detail.notUploaded) RecordBadge("아직 올라가지 않음", LearnRunStatusPillTone.ORANGE)
         }
         // 한 run의 현재·선택·도전 대상은 같은 여정 안 번호라 여정 종류는 줄 앞에 한 번만 붙인다.
-        val stages = "당시 현재 ${stageText(start.currentStageNumber)} · 선택 ${stageText(start.selectedStageNumber)}"
-        DetailLine(
-            start.journeyKind?.let { stringResource(R.string.record_journey_prefix, stringResource(journeyKindTextRes(it)), stages) }
-                ?: stages,
-        )
+        // 측정은 스테이지 번호가 둘 다 없으면 "정보 없음"만 두 번 나오므로 줄을 숨긴다. 다른 기록은 여정 종류라도 보이게 그대로 둔다.
+        val stagesUnknown = start.currentStageNumber == null && start.selectedStageNumber == null
+        if (!(detail.kind == RunKind.ASSESSMENT && stagesUnknown)) {
+            val stages = "당시 현재 ${stageText(start.currentStageNumber)} · 선택 ${stageText(start.selectedStageNumber)}"
+            DetailLine(
+                start.journeyKind?.let { stringResource(R.string.record_journey_prefix, stringResource(journeyKindTextRes(it)), stages) }
+                    ?: stages,
+            )
+        }
         start.challengeStageNumber?.let { DetailLine("도전 대상 ${journeyStageText(start.journeyKind, it)}") }
         DetailLine("시작 목표 ${goalText(detail.goalSnapshot.goal)}")
         start.challengeGoal?.let { DetailLine("도전 목표 ${goalText(it)}") }
