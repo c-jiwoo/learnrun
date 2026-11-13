@@ -78,7 +78,7 @@
 - 크기·간격·반경은 dp, 글자 크기는 sp로 쓴다.
 - `MaterialTheme`에도 같은 색과 글꼴을 연결해 두었다. 공용 컴포넌트 내부에서 Material을 쓸 때도 같은 테마를 따른다.
 - Android Studio에서 `LearnRunThemeCatalog.kt`의 색·지형·글자 프리뷰를 확인한다.
-- 다크 모드는 디자인 전이다. 어두운 모드에서는 Material 색만 임시 팔레트로 바뀌고 커스텀 토큰은 디오라마 값을 유지한다.
+- 다크 모드는 디자인 전이다. 출시 버전은 기기 다크 모드와 관계없이 라이트로 고정한다(2026-11-13, S15P31E104-578). `LearnRunTheme`의 `darkTheme` 기본값은 `false`이고, 상태바·내비게이션 바 아이콘도 어둡게 고정한다. 임시 다크 팔레트(Material 색만 바뀌고 커스텀 토큰은 디오라마 값 유지)는 `darkTheme = true`로 프리뷰할 때만 쓴다.
 
 ```kotlin
 LearnRunTheme {

@@ -197,8 +197,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // 디오라마 바탕은 다크 모드에서도 밝아서 내비게이션 버튼은 항상 어둡게 그린다.
-        enableEdgeToEdge(navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT))
+        // 앱은 라이트로 고정이라(S15P31E104-578) 기기 다크 모드에서도 상태바 아이콘과 내비게이션 버튼을 어둡게 그린다.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+        )
         // 3버튼 내비게이션에 시스템이 덮는 회색 막을 끈다. 탭 화면 바탕이 하단 메뉴 아일랜드 아래 내비게이션 바까지 그대로 이어진다.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
         // 재생성(회전·다크모드 전환·프로세스 복원) 때는 같은 intent가 다시 오므로 처음 만들 때만 읽는다.
