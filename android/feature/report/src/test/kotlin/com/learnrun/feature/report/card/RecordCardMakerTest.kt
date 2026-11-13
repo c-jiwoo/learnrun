@@ -7,6 +7,7 @@ import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.report.card.CardContent
 import com.learnrun.core.domain.report.card.CardKind
+import com.learnrun.core.domain.report.card.CardPhotoFiles
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.InMemoryRunRepository
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
@@ -77,6 +78,42 @@ class RecordCardMakerTest {
             assertEquals(listOf(second), cards.cards.value)
             assertEquals(listOf(first.imagePath), images.deleted)
             assertEquals(setOf(second.imagePath), images.files.keys)
+        }
+
+    @Test
+    fun `사진만 담은 이미지를 함께 넘기면 카드 id로 정한 cards 경로에 webp로 쓴다`() =
+        runTest {
+            val card = (maker.savePhoto(ResultFixtures.RUN_ID, null, fakeImage("card"), fakePhoto("photo")) as DomainResult.Success).value
+
+            assertEquals("cards/${card.id}-photo.webp", CardPhotoFiles.pathFor(card.id))
+            assertEquals("photo", images.files.getValue("cards/${card.id}-photo.webp").decodeToString())
+            assertEquals("card", images.files.getValue(card.imagePath).decodeToString())
+        }
+
+    @Test
+    fun `사진만 담은 이미지를 쓰지 못해도 카드는 저장한다`() =
+        runTest {
+            images.photoFailure = DomainError.Unavailable()
+
+            val card = (maker.savePhoto(ResultFixtures.RUN_ID, null, fakeImage(), fakePhoto()) as DomainResult.Success).value
+
+            assertEquals(
+                CardKind.PHOTO,
+                cards.cards.value
+                    .single()
+                    .kind,
+            )
+            assertTrue(CardPhotoFiles.pathFor(card.id) !in images.files)
+        }
+
+    @Test
+    fun `사진 카드를 바꾸면 이전 카드의 사진만 담은 이미지도 지우고 기록 삭제용 경로에도 넣는다`() =
+        runTest {
+            val first = (maker.savePhoto(ResultFixtures.RUN_ID, null, fakeImage("a"), fakePhoto("a")) as DomainResult.Success).value
+            val second = (maker.savePhoto(ResultFixtures.RUN_ID, null, fakeImage("b"), fakePhoto("b")) as DomainResult.Success).value
+
+            assertTrue(CardPhotoFiles.pathFor(first.id) in images.deleted)
+            assertEquals(listOf(second.imagePath, CardPhotoFiles.pathFor(second.id)), maker.imagePaths(ResultFixtures.RUN_ID))
         }
 
     @Test

@@ -22,19 +22,21 @@ import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 import java.time.LocalDate
 
+// 그 달 완료 run 전체(DEC-011-16, 페이지 없음). 칸은 날짜별로 묶고, 섬 스테이지와 거리 합에 선택 스테이지·거리를 같이 읽는다.
 internal const val ALBUM_RUNS_QUERY = """
-    SELECT id, start_local_date AS localDate, started_at AS startedAt FROM completed_records
-    WHERE user_id = :userId AND start_local_date IN (
-        SELECT DISTINCT start_local_date FROM completed_records
-        WHERE user_id = :userId AND start_local_date >= :from AND start_local_date < :until
-        ORDER BY start_local_date DESC LIMIT 16 OFFSET :offset
-    ) ORDER BY start_local_date DESC, started_at ASC, id ASC
+    SELECT id, start_local_date AS localDate, started_at AS startedAt,
+        start_selected_stage_number AS selectedStage, distance_meters AS distanceMeters
+    FROM completed_records
+    WHERE user_id = :userId AND start_local_date >= :from AND start_local_date < :until
+    ORDER BY start_local_date DESC, started_at ASC, id ASC
 """
 
 data class AlbumRunRow(
     val id: String,
     val localDate: LocalDate,
     val startedAt: Instant,
+    val selectedStage: Int? = null,
+    val distanceMeters: Double = 0.0,
 )
 
 /** 측정은 run_id unique, 예약은 단일값 하위 query여서 run당 한 행을 유지한다. */
@@ -117,40 +119,12 @@ interface RecordsDao {
     )
     fun observeAlbumMonths(userId: String): Flow<List<String>>
 
-    @Query(
-        "SELECT DISTINCT start_local_date FROM completed_records WHERE user_id = :userId AND start_local_date >= :from AND start_local_date < :until ORDER BY start_local_date DESC LIMIT 16 OFFSET :offset",
-    )
-    fun observeAlbumDates(
-        userId: String,
-        from: LocalDate,
-        until: LocalDate,
-        offset: Int,
-    ): Flow<List<LocalDate>>
-
     @Query(ALBUM_RUNS_QUERY)
     fun observeAlbumRuns(
         userId: String,
         from: LocalDate,
         until: LocalDate,
-        offset: Int,
     ): Flow<List<AlbumRunRow>>
-
-    @Query(ALBUM_RUNS_QUERY)
-    suspend fun getAlbumRuns(
-        userId: String,
-        from: LocalDate,
-        until: LocalDate,
-        offset: Int,
-    ): List<AlbumRunRow>
-
-    @Query(
-        "SELECT COUNT(DISTINCT start_local_date) FROM completed_records WHERE user_id = :userId AND start_local_date >= :from AND start_local_date < :until",
-    )
-    suspend fun countAlbumDays(
-        userId: String,
-        from: LocalDate,
-        until: LocalDate,
-    ): Int
 
     @Transaction
     @Query(

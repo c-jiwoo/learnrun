@@ -37,6 +37,11 @@ public class LoggingWeeklyReportPushPublisher implements WeeklyReportPushPublish
     log.info("weekly push(log only) {}", message);
   }
 
+  @Override
+  public boolean delivers() {
+    return false;
+  }
+
   public List<Sent> sent() {
     synchronized (sent) {
       return List.copyOf(sent);

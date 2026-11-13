@@ -1,47 +1,66 @@
 package com.learnrun.feature.records.album
 
+import android.graphics.BitmapFactory
+import android.util.LruCache
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunInsetTile
 import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
+import com.learnrun.core.designsystem.component.LearnRunSecondaryButton
 import com.learnrun.core.designsystem.component.LearnRunStatusPill
 import com.learnrun.core.designsystem.component.LearnRunStatusPillTone
-import com.learnrun.core.designsystem.component.LearnRunTextButton
 import com.learnrun.core.designsystem.component.LearnRunTopBar
-import com.learnrun.core.designsystem.component.diorama.MiniIslandTile
+import com.learnrun.core.designsystem.component.diorama.Island
+import com.learnrun.core.designsystem.component.diorama.IslandDetail
+import com.learnrun.core.designsystem.component.keycap
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.records.AlbumCardKind
 import com.learnrun.core.domain.records.AlbumDayCell
-import com.learnrun.core.domain.records.AlbumPage
+import com.learnrun.core.domain.records.AlbumMonth
 import com.learnrun.feature.records.R
 import com.learnrun.feature.records.RecordStat
 import com.learnrun.feature.records.recordsSky
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
 import java.time.format.TextStyle
 import java.util.Locale
 import com.learnrun.core.designsystem.R as DesignR
@@ -56,108 +75,139 @@ fun AlbumRoute(
     val day by viewModel.day.collectAsStateWithLifecycle()
     var originalId by remember(day.date) { mutableStateOf<Id?>(null) }
     val original = day.runs?.flatMap { it.cards }?.firstOrNull { it.id == originalId }
-    AlbumScreen(state, onBack, viewModel::moveMonth, viewModel::movePage, viewModel::openDay)
-    if (day.date != null && original == null) {
+    AlbumScreen(state, onBack, viewModel::moveMonth, viewModel::openDay, viewModel::openLatest)
+    // 크게 보기를 닫으면 보던 카드로 돌아가게 하루 시트를 내리지 않고 그 위에 띄운다.
+    if (day.date != null) {
         AlbumDaySheet(day, viewModel::closeDay, onOpenDetail) { originalId = it.id }
     }
-    original?.let { OriginalCardViewer(it) { originalId = null } }
+    original?.let { card ->
+        val index = day.runs?.indexOfFirst { run -> run.cards.any { it.id == card.id } } ?: -1
+        val runId = day.runs?.getOrNull(index)?.id
+        val date = day.date
+        OriginalCardViewer(
+            card,
+            onDismiss = { originalId = null },
+            subtitle =
+                date?.let {
+                    val title = dayTitle(it)
+                    if ((day.runs?.size ?: 0) > 1) stringResource(R.string.album_viewer_sub, title, index + 1) else title
+                },
+            onDetail = runId?.let { id -> { onOpenDetail(id) } },
+        )
+    }
 }
 
-// 카드 종류별 섬 타일 지형. 사진 카드는 강변, 자동 카드·카드 없음은 도시 섬으로 그려 한눈에 구분한다.
-private const val PHOTO_ZONE = 1
-private const val AUTO_ZONE = 0
+// 바탕 하늘 지형. 칸 그림과 겹치지 않게 앨범 화면 전체는 강변 하늘로 둔다.
+private const val SKY_ZONE = 1
 
-// 4×4 격자. 한 페이지에 16일.
+// 4열 격자(DEC-011-16). 그 달 날짜를 모두 이어 세로로 스크롤한다.
 private const val COLUMNS = 4
-private const val ROWS = 4
 
-// 섬 타일 칸의 가로:세로 비율.
-private const val TILE_RATIO = 1.1f
+// 칸 그림 비율(가로:세로). 009 카드(1080×1350)와 같은 4:5라 사진이 잘리지 않는다.
+private const val CELL_RATIO = 4f / 5f
+
+// 칸 안 섬 자리·크기는 고정한다. 기록 판이 없으니 칸 가운데보다 조금 아래(세로 편향 0.25 ≈ 위에서 56%)에 둔다.
+private const val ISLAND_WIDTH_FRACTION = 0.9f
+private const val ISLAND_RATIO = 1.34f
+private const val ISLAND_BIAS_Y = 0.25f
+
+// 칸 썸네일은 원본(1080×1350)을 이만큼 줄여 읽는다. 칸 폭(약 80dp)보다 넉넉하다.
+private const val THUMB_SAMPLE = 4
+
+private const val METERS_PER_KM = 1000.0
+
+// 썸네일 캐시 크기(약 한 달 31칸 + 여유). 칸 하나는 270×337 ARGB라 약 360KB다.
+private const val THUMB_CACHE_BYTES = 16 * 1024 * 1024
+private const val BYTES_PER_PIXEL = 4
 
 /**
- * 러닝 앨범. 위에 뒤로 키와 제목, 달 이동 막대, 카드 종류 범례를 두고 4×4 날짜 칸을 최신순으로 채운다.
- * 칸은 섬 타일과 날짜·요일·카드 종류이고, 하루 여러 번 달린 날은 "N회" 표시, 오늘은 "오늘" 표시를 붙인다.
+ * 러닝 앨범(US5, DEC-011-16). 위에 뒤로 키와 제목, 스크롤해도 위에 붙는 달 카드(달 이동·달린 날·총 거리·사진 카드)를 두고,
+ * 그 달 날짜를 최신순 4열로 이어 붙인다. 칸에는 사진 카드의 사진만 담은 이미지나 그날 스테이지 섬과 날짜만 그린다.
+ * 기록 값은 칸을 눌러 여는 하루 시트([AlbumDaySheet])에서 본다. 기록 없는 달에는 기록이 있는 가장 최근 달로 가는 키([onLatest])를 둔다.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AlbumScreen(
     state: AlbumState,
     onBack: () -> Unit,
     onMonth: (Long) -> Unit,
-    onPage: (Int) -> Unit,
     onDay: (AlbumDayCell) -> Unit,
+    onLatest: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val spacing = LearnRunTheme.spacing
-    Column(
-        modifier
-            .fillMaxSize()
-            .recordsSky(LearnRunTheme.zones.all[PHOTO_ZONE])
-            .verticalScroll(rememberScrollState())
-            .statusBarsPadding()
-            .padding(horizontal = spacing.screenHorizontal)
-            .padding(top = spacing.xxl * 2, bottom = spacing.xxl),
-        verticalArrangement = Arrangement.spacedBy(spacing.section),
+    val album = state.album
+    LazyColumn(
+        modifier =
+            modifier
+                .fillMaxSize()
+                .recordsSky(LearnRunTheme.zones.all[SKY_ZONE])
+                // 위에 붙는 달 카드가 상태바 밑으로 들어가지 않게 목록 전체를 상태바 아래에서 시작한다.
+                .statusBarsPadding()
+                .testTag("album_list"),
+        contentPadding = PaddingValues(start = spacing.screenHorizontal, end = spacing.screenHorizontal, bottom = spacing.xxl),
+        verticalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
-        LearnRunTopBar(
-            title = stringResource(R.string.album_title),
-            onBack = onBack,
-            backContentDescription = stringResource(R.string.album_back),
-            horizontalPadding = spacing.xxs,
-        )
-        MonthBar(state, onMonth)
+        item {
+            LearnRunTopBar(
+                title = stringResource(R.string.album_title),
+                onBack = onBack,
+                backContentDescription = stringResource(R.string.album_back),
+                horizontalPadding = spacing.xxs,
+                modifier = Modifier.padding(top = spacing.xxl),
+            )
+        }
+        stickyHeader {
+            MonthCard(state, album, onMonth, Modifier.padding(vertical = spacing.xs))
+        }
         when {
             state.failed -> {
-                AlbumMessage(stringResource(R.string.album_error))
+                item { AlbumMessage(stringResource(R.string.album_error)) }
             }
 
-            state.album == null -> {
-                AlbumMessage(stringResource(R.string.album_loading))
+            album == null -> {
+                item { AlbumMessage(stringResource(R.string.album_loading)) }
             }
 
-            state.album.totalDays == 0 -> {
-                AlbumMessage(stringResource(R.string.album_empty))
+            album.cells.isEmpty() -> {
+                item { AlbumMessage(stringResource(R.string.album_empty)) }
+                // 기록이 있는 달이 하나라도 있을 때만 그 달로 가는 키를 둔다.
+                if (state.latestMonth != null) {
+                    item { LearnRunSecondaryButton(stringResource(R.string.album_latest_month), onLatest) }
+                }
             }
 
             else -> {
-                val album = state.album
-                AlbumStats(album)
-                Legend()
-                Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                    repeat(ROWS) { row ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                            repeat(COLUMNS) { column ->
-                                val index = row * COLUMNS + column
-                                val cell = album.cells.getOrNull(index)
-                                Box(Modifier.weight(1f).testTag("album_slot_$index")) {
-                                    if (cell != null) AlbumCell(cell) { onDay(cell) }
-                                }
+                items(album.cells.chunked(COLUMNS), key = { row -> row.first().localDate.toString() }) { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                        repeat(COLUMNS) { column ->
+                            val cell = row.getOrNull(column)
+                            Box(Modifier.weight(1f)) {
+                                // 빈 자리는 그리지 않는다(DEC-011-16).
+                                if (cell != null) AlbumCell(cell) { onDay(cell) }
                             }
                         }
                     }
-                }
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    LearnRunTextButton(stringResource(R.string.album_previous_page), { onPage(-1) }, enabled = album.page > 0)
-                    LearnRunStatusPill("${album.page + 1}/${album.totalPages}", tone = LearnRunStatusPillTone.WHITE)
-                    LearnRunTextButton(stringResource(R.string.album_next_page), { onPage(1) }, enabled = album.page + 1 < album.totalPages)
                 }
             }
         }
     }
 }
 
+/** 달 이동과 그 달 통계(달린 날·총 거리·사진 카드)를 한 카드에 모은다. 스크롤해도 위에 붙어 있다. */
 @Composable
-private fun MonthBar(
+private fun MonthCard(
     state: AlbumState,
+    album: AlbumMonth?,
     onMonth: (Long) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val spacing = LearnRunTheme.spacing
     val month = state.selection.month
     LearnRunCard(
-        Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(LearnRunTheme.spacing.xs),
+        modifier.fillMaxWidth().testTag("album_month"),
+        contentPadding = PaddingValues(spacing.md),
+        verticalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             LearnRunRoundIconButton(
@@ -166,7 +216,7 @@ private fun MonthBar(
                 { onMonth(-1) },
             )
             Text(
-                "${month.year}년 ${month.monthValue}월",
+                stringResource(R.string.album_month, month.year, month.monthValue),
                 style = LearnRunTheme.typography.title,
                 color = LearnRunTheme.colors.textPrimary,
                 textAlign = TextAlign.Center,
@@ -176,54 +226,39 @@ private fun MonthBar(
                 DesignR.drawable.ic_lucide_chevron_right,
                 stringResource(R.string.album_next_month),
                 { onMonth(1) },
+                enabled = state.canGoNext,
             )
         }
-    }
-}
-
-/** 이번 달 달린 날 수와, 이 쪽 칸 중 사진 카드·하루 여러 번 달린 날 수. */
-@Composable
-private fun AlbumStats(album: AlbumPage) {
-    val spacing = LearnRunTheme.spacing
-    val stats =
-        listOf(
-            "${album.totalDays}일" to "이번 달 달린 날",
-            "${album.cells.count { it.cardKind == AlbumCardKind.PHOTO }}장" to stringResource(R.string.album_photo),
-            "${album.cells.count { it.runIds.size > 1 }}일" to "하루 여러 번",
-        )
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-        stats.forEach { (value, label) ->
-            LearnRunCard(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = spacing.md, vertical = spacing.sm)) {
-                RecordStat(value, label, valueStyle = LearnRunTheme.typography.numberMedium)
+        if (album != null && album.cells.isNotEmpty()) {
+            val stats =
+                listOf(
+                    stringResource(R.string.album_stat_days_value, album.runDays) to stringResource(R.string.album_stat_days),
+                    stringResource(
+                        R.string.album_stat_distance_value,
+                        String.format(
+                            Locale.KOREA,
+                            "%.1f",
+                            album.totalDistanceMeters / METERS_PER_KM,
+                        ),
+                    ) to
+                        stringResource(R.string.album_stat_distance),
+                    stringResource(R.string.album_stat_photos_value, album.photoCards) to stringResource(R.string.album_photo),
+                )
+            Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                stats.forEach { (value, label) ->
+                    LearnRunInsetTile(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = spacing.md, vertical = spacing.sm)) {
+                        RecordStat(value, label, valueStyle = LearnRunTheme.typography.numberMedium)
+                    }
+                }
             }
         }
     }
 }
 
-@Composable
-private fun Legend() {
-    val spacing = LearnRunTheme.spacing
-    Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalAlignment = Alignment.CenterVertically) {
-        LegendItem(PHOTO_ZONE, stringResource(R.string.album_photo))
-        LegendItem(AUTO_ZONE, stringResource(R.string.album_auto))
-        Row(horizontalArrangement = Arrangement.spacedBy(spacing.xxs), verticalAlignment = Alignment.CenterVertically) {
-            LearnRunStatusPill(stringResource(R.string.album_run_count, 2), tone = LearnRunStatusPillTone.DARK, small = true)
-            Text("하루 여러 번", style = LearnRunTheme.typography.caption, color = LearnRunTheme.colors.textSecondary)
-        }
-    }
-}
-
-@Composable
-private fun LegendItem(
-    zone: Int,
-    label: String,
-) {
-    Row(horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs), verticalAlignment = Alignment.CenterVertically) {
-        MiniIslandTile(zone, Modifier.size(LearnRunTheme.sizes.swatch).clip(LearnRunTheme.shapes.swatch))
-        Text(label, style = LearnRunTheme.typography.caption, color = LearnRunTheme.colors.textSecondary)
-    }
-}
-
+/**
+ * 앨범 칸. 사진 카드 날은 사진만 담은 이미지, 나머지(또는 그 파일이 없는 사진 카드)는 그날 스테이지 섬을 고정 자리·크기로 그리고
+ * 왼쪽 위에 날짜만 둔다. 오늘 칸은 주요색 테두리와 날짜 표시, 여러 번 달린 날은 칸 뒤에 카드를 한 장 겹쳐 그린다.
+ */
 @Composable
 private fun AlbumCell(
     cell: AlbumDayCell,
@@ -231,56 +266,107 @@ private fun AlbumCell(
 ) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
-    LearnRunCard(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).testTag("album_day_${cell.localDate}"),
-        contentPadding = PaddingValues(),
+    val shape = LearnRunTheme.shapes.iconTile
+    val photo = rememberCellPhoto(cell.photoPath)
+    val label =
+        stringResource(
+            R.string.album_cell_label,
+            cell.localDate.monthValue,
+            cell.localDate.dayOfMonth,
+            cell.localDate.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.KOREAN),
+        ) +
+            (if (cell.cardKind == AlbumCardKind.PHOTO) stringResource(R.string.album_cell_photo) else "") +
+            (if (cell.runIds.size > 1) stringResource(R.string.album_cell_runs, cell.runIds.size) else "") +
+            (if (cell.isToday) stringResource(R.string.album_cell_today) else "")
+    // 칸 하나를 한 번에 읽는다. 안쪽 날짜 알약은 라벨에 이미 있어 다시 읽지 않는다.
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .testTag("album_day_${cell.localDate}")
+            .clickable(onClick = onClick)
+            .clearAndSetSemantics { contentDescription = label },
     ) {
-        Box {
-            MiniIslandTile(
-                if (cell.cardKind == AlbumCardKind.PHOTO) PHOTO_ZONE else AUTO_ZONE,
-                Modifier.fillMaxWidth().aspectRatio(TILE_RATIO),
-                fullSky = cell.cardKind == AlbumCardKind.PHOTO,
+        if (cell.runIds.size > 1) {
+            // 하루 여러 번: 뒤에 한 장 더 겹친 카드.
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(CELL_RATIO)
+                    .offset(x = spacing.xxs, y = -spacing.xxs)
+                    .keycap(shape, colors.cardLip, LearnRunTheme.elevation.option)
+                    .clip(shape)
+                    .background(colors.surface)
+                    .testTag("album_stack_${cell.localDate}"),
             )
-            if (cell.runIds.size > 1) {
-                LearnRunStatusPill(
-                    stringResource(R.string.album_run_count, cell.runIds.size),
-                    Modifier.align(Alignment.TopEnd).padding(spacing.xs),
-                    tone = LearnRunStatusPillTone.DARK,
-                    small = true,
-                )
-            }
         }
-        Column(Modifier.padding(horizontal = spacing.sm, vertical = spacing.xxs)) {
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(spacing.xxs)) {
-                Text(
-                    cell.localDate.dayOfMonth.toString(),
-                    style = LearnRunTheme.typography.numberMedium,
-                    color = if (cell.isToday) colors.primaryText else colors.textPrimary,
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(CELL_RATIO)
+                .keycap(shape, colors.cardLip, LearnRunTheme.elevation.option)
+                .then(if (cell.isToday) Modifier.border(LearnRunTheme.sizes.selectionBorder, colors.primary.mid, shape) else Modifier)
+                .clip(shape)
+                .background(LearnRunTheme.zones.forStage(cell.stageNumber).skyBrush()),
+        ) {
+            if (photo != null) {
+                Image(
+                    bitmap = photo,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().testTag("album_photo_${cell.localDate}"),
                 )
-                Text(
-                    if (cell.isToday) {
-                        stringResource(R.string.album_today)
-                    } else {
-                        cell.localDate.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.KOREAN)
-                    },
-                    style = LearnRunTheme.typography.labelSmall,
-                    color = if (cell.isToday) colors.primaryText else colors.textStrong,
+            } else {
+                Island(
+                    stage = cell.stageNumber,
+                    detail = IslandDetail.FULL,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth(ISLAND_WIDTH_FRACTION)
+                            .aspectRatio(ISLAND_RATIO)
+                            .align(BiasAlignment(0f, ISLAND_BIAS_Y))
+                            .testTag("album_island_${cell.localDate}"),
                 )
             }
-            Text(
-                stringResource(
-                    when (cell.cardKind) {
-                        AlbumCardKind.PHOTO -> R.string.album_photo
-                        AlbumCardKind.AUTO -> R.string.album_auto
-                        AlbumCardKind.NONE -> R.string.album_no_card
-                    },
-                ),
-                style = LearnRunTheme.typography.caption,
-                color = colors.textSecondary,
-                maxLines = 1,
+            LearnRunStatusPill(
+                stringResource(R.string.album_cell_date, cell.localDate.monthValue, cell.localDate.dayOfMonth),
+                Modifier.align(Alignment.TopStart).padding(spacing.xs),
+                tone = if (cell.isToday) LearnRunStatusPillTone.PRIMARY else LearnRunStatusPillTone.WHITE,
+                small = true,
             )
         }
     }
+}
+
+// 읽은 칸 썸네일. 경로가 카드 id라 같은 경로는 같은 사진이다. 스크롤로 칸이 다시 들어와도 섬부터 깜빡이지 않게 둔다.
+private val thumbnails =
+    object : LruCache<String, ImageBitmap>(THUMB_CACHE_BYTES) {
+        override fun sizeOf(
+            key: String,
+            value: ImageBitmap,
+        ): Int = value.width * value.height * BYTES_PER_PIXEL
+    }
+
+/** 칸 사진. 파일이 없거나 읽지 못하면 null이라 섬을 그린다. 원본보다 줄여 읽는다. */
+@Composable
+private fun rememberCellPhoto(path: String?): ImageBitmap? {
+    val context = LocalContext.current
+    val photo by produceState(path?.let { thumbnails.get(it) }, path) {
+        // 상태는 path가 바뀌어도 이어지므로, 먼저 지금 path의 캐시(없으면 null = 섬)로 덮어써 이전 칸 사진이 남지 않게 한다.
+        value = path?.let { thumbnails.get(it) }
+        if (path == null || value != null) return@produceState
+        value =
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val file = File(context.filesDir, path)
+                    if (file.isFile) {
+                        BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = THUMB_SAMPLE })?.asImageBitmap()
+                    } else {
+                        null
+                    }
+                }.getOrNull()
+            }?.also { thumbnails.put(path, it) }
+    }
+    return photo
 }
 
 @Composable

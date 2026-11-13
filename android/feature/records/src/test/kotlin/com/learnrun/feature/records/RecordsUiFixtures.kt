@@ -6,7 +6,7 @@ import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.port.FeedbackView
-import com.learnrun.core.domain.records.AlbumPage
+import com.learnrun.core.domain.records.AlbumMonth
 import com.learnrun.core.domain.records.DurationAxisDetail
 import com.learnrun.core.domain.records.GrowthView
 import com.learnrun.core.domain.records.RecordCalories
@@ -107,10 +107,7 @@ internal class UiRecordsRepository(
 
     override fun observeAlbumMonths(): Flow<List<YearMonth>> = error("US5 is outside this test")
 
-    override fun observeAlbumPage(
-        month: YearMonth,
-        page: Int,
-    ): Flow<AlbumPage> = error("US5 is outside this test")
+    override fun observeAlbumMonth(month: YearMonth): Flow<AlbumMonth> = error("US5 is outside this test")
 
     override fun observeWeightTrend(): Flow<WeightTrend> = error("US6 is outside this test")
 }

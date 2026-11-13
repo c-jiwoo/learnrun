@@ -34,6 +34,8 @@ fun LearnRunRoundIconButton(
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    // 막힌 키는 누를 수 없고 아이콘을 흐리게 그린다(앨범의 이번 달 다음 달 키).
+    enabled: Boolean = true,
 ) {
     val shape = LearnRunTheme.shapes.circle
     Box(
@@ -44,13 +46,13 @@ fun LearnRunRoundIconButton(
                 .keycap(shape, LearnRunTheme.colors.keyLip, LearnRunTheme.elevation.key)
                 .clip(shape)
                 .background(LearnRunTheme.colors.surface)
-                .clickable(role = Role.Button, onClick = onClick),
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             painter = painterResource(icon),
             contentDescription = contentDescription,
-            tint = LearnRunTheme.colors.textPrimary,
+            tint = if (enabled) LearnRunTheme.colors.textPrimary else LearnRunTheme.colors.textDisabled,
             modifier = Modifier.size(LearnRunTheme.sizes.icon),
         )
     }
@@ -104,6 +106,12 @@ private fun LearnRunTopBarPreview() {
             trailing = { Text("7'35\"~8'05\"", style = LearnRunTheme.typography.numberSmall, color = LearnRunTheme.colors.primaryText) },
         )
     }
+}
+
+@Preview(name = "원형 키 막힘")
+@Composable
+private fun LearnRunRoundIconButtonDisabledPreview() {
+    PreviewScreen { LearnRunRoundIconButton(R.drawable.ic_lucide_chevron_right, "다음 달", {}, enabled = false) }
 }
 
 @Preview(name = "제목만")

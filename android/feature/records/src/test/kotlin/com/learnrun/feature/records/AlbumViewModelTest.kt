@@ -5,7 +5,7 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.records.AlbumCardKind
 import com.learnrun.core.domain.records.AlbumDayCell
-import com.learnrun.core.domain.records.AlbumPage
+import com.learnrun.core.domain.records.AlbumMonth
 import com.learnrun.core.domain.records.RecordsReadRepository
 import com.learnrun.core.domain.report.card.CardKind
 import com.learnrun.core.domain.report.card.RecordCard
@@ -37,13 +37,11 @@ class AlbumViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val store = ViewModelStore()
     private val month = YearMonth.of(2026, 10)
-    private val pages = mutableMapOf<Pair<YearMonth, Int>, MutableStateFlow<AlbumPage>>()
+    private val months = mutableMapOf<YearMonth, MutableStateFlow<AlbumMonth>>()
     private val records =
         object : RecordsReadRepository by UiRecordsRepository(null) {
-            override fun observeAlbumPage(
-                month: YearMonth,
-                page: Int,
-            ): Flow<AlbumPage> = pages.getOrPut(month to page) { MutableStateFlow(AlbumPage(month, page, emptyList(), 0, 0)) }
+            override fun observeAlbumMonth(month: YearMonth): Flow<AlbumMonth> =
+                months.getOrPut(month) { MutableStateFlow(AlbumMonth(month, emptyList())) }
         }
 
     @BeforeEach fun setUp() {
@@ -55,7 +53,7 @@ class AlbumViewModelTest {
         Dispatchers.resetMain()
     }
 
-    @Test fun `current month stays selected when empty and month change resets page and cancels old results`() =
+    @Test fun `current month stays selected when empty and month change cancels old results`() =
         runTest(dispatcher) {
             val model = AlbumViewModel(records, NoAlbumCards, RecordsScenarios.clock(), RecordsScenarios.OWNER)
             store.put("album", model)
@@ -65,18 +63,14 @@ class AlbumViewModelTest {
             assertEquals(
                 0,
                 model.state.value.album!!
-                    .totalDays,
+                    .runDays,
             )
-            pages.getValue(month to 0).value = AlbumPage(month, 0, emptyList(), 17, 2)
-            runCurrent()
-            model.movePage(1)
-            runCurrent()
-            assertEquals(1, model.state.value.selection.page)
             model.moveMonth(-1)
             runCurrent()
             assertEquals(month.minusMonths(1), model.state.value.selection.month)
-            assertEquals(0, model.state.value.selection.page)
-            pages.getValue(month to 1).value = AlbumPage(month, 1, emptyList(), 17, 2)
+            // 떠난 달의 늦은 결과는 반영하지 않는다.
+            months.getValue(month).value =
+                AlbumMonth(month, listOf(AlbumDayCell(month, month.atDay(1), emptyList(), AlbumCardKind.NONE, false)))
             runCurrent()
             assertEquals(
                 month.minusMonths(1),
@@ -85,11 +79,11 @@ class AlbumViewModelTest {
             )
         }
 
-    @Test fun `leaving selected day clears sheet and rejects next page until loaded`() =
+    @Test fun `leaving selected day clears sheet`() =
         runTest(dispatcher) {
             val id = RecordsScenarios.OWNER
-            val cell = AlbumDayCell(month, 0, month.atDay(23), listOf(id), AlbumCardKind.NONE, true)
-            pages[month to 0] = MutableStateFlow(AlbumPage(month, 0, listOf(cell), 1, 1))
+            val cell = AlbumDayCell(month, month.atDay(23), listOf(id), AlbumCardKind.NONE, true)
+            months[month] = MutableStateFlow(AlbumMonth(month, listOf(cell)))
             val model = AlbumViewModel(records, NoAlbumCards, RecordsScenarios.clock(), id)
             store.put("album", model)
             backgroundScope.launch(dispatcher) { model.state.collect() }
@@ -98,10 +92,7 @@ class AlbumViewModelTest {
             model.openDay(cell)
             runCurrent()
             assertEquals(cell.localDate, model.day.value.date)
-            model.movePage(1)
-            runCurrent()
-            assertEquals(0, model.state.value.selection.page)
-            model.moveMonth(1)
+            model.moveMonth(-1)
             runCurrent()
             assertNull(model.day.value.date)
         }

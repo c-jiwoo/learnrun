@@ -161,7 +161,7 @@ fun ResultRoute(
             state = card.state,
             photo = card.photo,
             onToggleComparison = recordCard::toggleComparison,
-            onShare = recordCard::share,
+            onShare = card.share,
             onBack = recordCard::closeEditor,
             onShareFailed = recordCard::onShareFailed,
             modifier = modifier,
