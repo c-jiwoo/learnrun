@@ -502,6 +502,53 @@ class WatchPrepTransferTest {
             )
         }
 
+    // S15P31E104-598: 휴대폰의 준비 취소. runId가 있으면 그 준비일 때만, 없으면 무엇이든 지운다.
+    @Test fun `준비 취소는 보관한 준비가 없으면 false이고 runId 없이 오면 보관한 준비를 지운다`() =
+        runTest {
+            val store = MemoryStore()
+            val receiver = WatchPrepReceiver(store, clock)
+            assertEquals(DomainResult.Success(false), receiver.cancel(null))
+
+            store.saved = envelope
+            assertEquals(DomainResult.Success(true), receiver.cancel(null))
+            assertNull(store.saved)
+        }
+
+    @Test fun `준비 취소는 다른 runId면 지우지 않고 같은 runId면 지운다`() =
+        runTest {
+            val store = MemoryStore().apply { saved = envelope }
+            val receiver = WatchPrepReceiver(store, clock)
+
+            assertEquals(DomainResult.Success(false), receiver.cancel(Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000598"))))
+            assertEquals(envelope, store.saved)
+
+            assertEquals(DomainResult.Success(true), receiver.cancel(prep.snapshot.runId))
+            assertNull(store.saved)
+        }
+
+    @Test fun `준비 취소 중 보관소를 읽거나 지우지 못하면 실패를 돌려준다`() =
+        runTest {
+            val unreadable =
+                WatchPrepReceiver(
+                    object : WatchPrepStore by MemoryStore() {
+                        override suspend fun read(): DomainResult<WatchPrepEnvelope?> = DomainResult.Failure(DomainError.Unavailable())
+                    },
+                    clock,
+                )
+            assertTrue(unreadable.cancel(null) is DomainResult.Failure)
+
+            val stuck = MemoryStore().apply { saved = envelope }
+            val uncleared =
+                WatchPrepReceiver(
+                    object : WatchPrepStore by stuck {
+                        override suspend fun clear(): DomainResult<Unit> = DomainResult.Failure(DomainError.Unavailable())
+                    },
+                    clock,
+                )
+            assertTrue(uncleared.cancel(null) is DomainResult.Failure)
+            assertEquals(envelope, stuck.saved)
+        }
+
     private class MemoryStore : WatchPrepStore {
         var saved: WatchPrepEnvelope? = null
         var failure = false

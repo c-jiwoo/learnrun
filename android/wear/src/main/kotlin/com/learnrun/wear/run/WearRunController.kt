@@ -341,10 +341,19 @@ class WearRunController(
     suspend fun cancelPrep(runId: RunId?) =
         mutex.withLock {
             if (engine != null || phoneWatchActive) return@withLock
-            val cancelled = prepReceiver.cancel(runId)
-            if (cancelled is DomainResult.Success && cancelled.value) {
-                stopPreparing()
-                recompute()
+            when (val cancelled = prepReceiver.cancel(runId)) {
+                is DomainResult.Success -> {
+                    if (cancelled.value) {
+                        stopPreparing()
+                        recompute()
+                    }
+                }
+
+                // 저장소를 읽거나 지우지 못하면 로그를 남기고, 화면은 저장소에 남은 값 기준으로 다시 맞춘다.
+                is DomainResult.Failure -> {
+                    logger.warning("워치 준비 취소 실패: ${cancelled.error.javaClass.simpleName}")
+                    recompute()
+                }
             }
         }
 

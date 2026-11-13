@@ -878,6 +878,21 @@ class WearRunControllerTest {
         }
 
     @Test
+    fun `다른 기록의 준비 취소는 지금 준비를 지우지 않는다`() =
+        runTest {
+            prepStore.saved = envelope()
+            val controller = controller(device())
+            controller.refresh()
+            runCurrent()
+
+            controller.cancelPrep(Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000598")))
+            runCurrent()
+
+            assertTrue(prepStore.saved != null)
+            assertTrue(controller.state.value is WearRunUiState.Ready)
+        }
+
+    @Test
     fun `달리는 중에는 준비 취소를 무시한다`() =
         runTest {
             prepStore.saved = envelope()
