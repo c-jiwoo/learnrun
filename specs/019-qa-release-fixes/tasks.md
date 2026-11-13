@@ -102,7 +102,7 @@ Epic: S15P31E104-551
 
 **Independent Test**: quickstart Q5.
 
-- [ ] T029 [US5] 서버 V52 `weight_records.entry_point`에 `PROFILE`, 011 계약 1.1.0, 앱 `WeightEntryPoint.PROFILE` (server/src/main/resources/db/migration/, server/src/main/java/com/learnrun/weight/WeightService.java, specs/011-my-records/contracts/openapi.yaml, android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/RecordsModels.kt)
+- [x] T029 [US5] 서버 V52 `weight_records.entry_point`에 `PROFILE`, 011 계약 1.1.0, 앱 `WeightEntryPoint.PROFILE` (server/src/main/resources/db/migration/, server/src/main/java/com/learnrun/weight/WeightService.java, specs/011-my-records/contracts/openapi.yaml, android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/RecordsModels.kt)
 - [ ] T030 [US5] 프로필 `BodyCard`에 체중 줄(휠) 추가, 저장 때 011 체중 기록 한 건, 001 spec FR-005a 개정 표시 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/account/, specs/001-foundation/spec.md)
 - [ ] T031 [US5] 서버 V51 `user_avatars`, `PUT/DELETE /me/avatar`, `GET /users/{id}/avatar`(본인·친구·요청 상대, ETag·304, 탈퇴 대기 404), `UserView`·`ProfileView` `avatarUrl`, multipart 한도, 통합 테스트 (server/src/main/java/com/learnrun/profile/avatar/, server/src/main/resources/application.yml)
 - [ ] T032 [US5] 001 계약 1.8.0에 사진 API·`avatarUrl` 추가(U1에서 올린 버전에 덧붙임) (specs/001-foundation/contracts/openapi.yaml)

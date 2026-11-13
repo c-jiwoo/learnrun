@@ -11,7 +11,7 @@ interface WeightRecordRepository {
 
     fun observeLatest(): Flow<WeightRecord?>
 
-    /** 30~200kg·0.1kg 단위, entryPoint는 ONBOARDING·GOAL_CHANGE·RECORDS만 허용한다. */
+    /** 30~200kg·0.1kg 단위, entryPoint는 ONBOARDING·GOAL_CHANGE·RECORDS·PROFILE만 허용한다. */
     suspend fun addManual(
         input: ManualWeightInput,
         entryPoint: WeightEntryPoint,
