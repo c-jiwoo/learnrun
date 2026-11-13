@@ -76,7 +76,6 @@ import com.learnrun.feature.friends.settings.FriendSettingsRoute
 import com.learnrun.feature.report.ResultRoute
 import com.learnrun.feature.report.ResultScreenSlots
 import com.learnrun.feature.report.UpdatePerceivedExertionUseCase
-import com.learnrun.feature.report.card.RecordCardHost
 import com.learnrun.feature.report.charts.MetricDetailRoute
 import com.learnrun.feature.stage.home.HomeProgress
 import com.learnrun.feature.stage.usecase.MarkLowerStageSuggested
@@ -308,11 +307,10 @@ class MainActivity : ComponentActivity() {
                                 // 009 지표 그래프. runId는 nav 인자라 hiltViewModel의 SavedStateHandle로 들어간다.
                                 metricsScreen = { _, onBack -> MetricDetailRoute(viewModel = hiltViewModel(), onBack = onBack) },
                                 assessmentRouteMap = { runId, mapModifier -> RecordedRouteMap(runs, runId, mapModifier) },
-                                // 011 기록 상세가 결과 화면과 같이 보이는 경로 지도·피로도·오늘의 한 장(2026-11-06).
+                                // 011 기록 상세가 결과 화면과 같이 보이는 경로 지도·피로도(2026-11-06).
                                 detailRouteMap = { runId, mapModifier -> RecordedRouteMap(runs, runId, mapModifier) },
                                 detailFatigue = { runId -> RecordFatigueCard(runs, runId) },
-                                // 상세 nav 항목의 runId 인자가 결과 화면과 같은 이름이라 hiltViewModel이 그 기록의 카드를 만든다.
-                                detailRecordCard = { _, content -> RecordCardHost(viewModel = hiltViewModel(), content = content) },
+                                // 기록 상세에는 자동 기록 카드·오늘의 한 장·인증하기 영역을 두지 않는다(2026-11-13 사용자 결정). 카드는 결과 화면에서 만든다.
                                 voiceGuidance = voiceGuidance,
                                 homeTopBar = { HomeEngagementBarRoute(viewModel = hiltViewModel()) },
                                 homeProgress = {
