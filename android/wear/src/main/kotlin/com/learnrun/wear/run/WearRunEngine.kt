@@ -454,6 +454,8 @@ class WearRunEngine(
         state = RunSessionState.PAUSED
         pauseKind = PauseKind.MANUAL
         pauses += Pause(wallAt(atNanos), null, PauseKind.MANUAL)
+        // 멈춘 채 일시정지하면 멈춤 구간은 여기서 끝낸다. 재개는 멈춤 판정을 지우기만 해서 닫히지 않는다(S15P31E104-569, 휴대폰과 같다).
+        closeSegment(TrackSegmentKind.STOPPED_EXCLUDED, wallAt(atNanos))
         tracker.onRest()
         clearPendingDistances()
         if (restSinceNanos == null) restSinceNanos = atNanos
