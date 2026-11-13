@@ -11,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.InvalidMediaTypeException;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.lang.Nullable;
@@ -39,13 +40,21 @@ public class AvatarController {
   public Map<String, String> put(
       @AuthenticationPrincipal AuthenticatedUser user, HttpServletRequest request)
       throws IOException {
-    String type = request.getContentType();
-    if (type == null || !MediaType.IMAGE_JPEG.isCompatibleWith(MediaType.parseMediaType(type)))
-      throw AvatarService.wrongType();
+    if (!isJpeg(request.getContentType())) throw AvatarService.wrongType();
     if (request.getContentLengthLong() > AvatarService.MAX_BYTES) throw AvatarService.tooLarge();
     // 길이를 알리지 않은 본문도 한도보다 한 바이트만 더 읽고 멈춘다. 넘으면 서비스가 413을 낸다.
     byte[] bytes = request.getInputStream().readNBytes(AvatarService.MAX_BYTES + 1);
     return Map.of("avatarUrl", avatars.put(user.userId(), bytes));
+  }
+
+  // 깨진 Content-Type(foo, image/jpeg;;= 등)은 파싱 예외 대신 415 AVATAR_TYPE으로 돌려준다.
+  private static boolean isJpeg(@Nullable String type) {
+    if (type == null) return false;
+    try {
+      return MediaType.IMAGE_JPEG.isCompatibleWith(MediaType.parseMediaType(type));
+    } catch (InvalidMediaTypeException e) {
+      return false;
+    }
   }
 
   @DeleteMapping

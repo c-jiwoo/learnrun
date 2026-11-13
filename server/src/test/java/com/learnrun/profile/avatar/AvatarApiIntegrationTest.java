@@ -90,6 +90,9 @@ class AvatarApiIntegrationTest extends EmbeddedPostgresIntegrationTest {
     String url = json(upload(account, jpeg, MediaType.IMAGE_JPEG_VALUE)).get("avatarUrl").asText();
 
     assertError(upload(account, jpeg, MediaType.IMAGE_PNG_VALUE), 415, "AVATAR_TYPE");
+    // 깨진 Content-Type도 같은 415다.
+    assertError(upload(account, jpeg, "foo"), 415, "AVATAR_TYPE");
+    assertError(upload(account, jpeg, "image/jpeg;;="), 415, "AVATAR_TYPE");
     assertError(
         upload(account, "not a jpeg".getBytes(), MediaType.IMAGE_JPEG_VALUE), 415, "AVATAR_TYPE");
     byte[] large = Arrays.copyOf(jpeg, AvatarService.MAX_BYTES + 1);
@@ -151,7 +154,8 @@ class AvatarApiIntegrationTest extends EmbeddedPostgresIntegrationTest {
   }
 
   private MvcResult upload(TestAccount owner, byte[] bytes, String type) {
-    return send(owner, put(AVATAR).contentType(type).content(bytes));
+    // contentType(String)은 값을 파싱해 깨진 값을 못 보내므로 헤더로 그대로 넣는다.
+    return send(owner, put(AVATAR).header("Content-Type", type).content(bytes));
   }
 
   @SneakyThrows
