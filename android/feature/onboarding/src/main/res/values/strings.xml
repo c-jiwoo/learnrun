@@ -40,6 +40,7 @@
     <string name="onboarding_goal_howto_duration">매번 같은 시간을 달리고, 단계마다 거리를 조금씩 늘려요.</string>
     <string name="onboarding_goal_howto_distance">매번 같은 거리를 달리고, 단계마다 기록을 조금씩 줄여요.</string>
     <string name="onboarding_goal_optional">선택</string>
+    <string name="onboarding_goal_required">필수</string>
     <!-- 시간 고정 입력: 고정 시간과 선택 최종 목표 거리(FR-006·028·029) -->
     <string name="onboarding_goal_duration_title">고정 시간</string>
     <string name="onboarding_goal_duration_placeholder">예: 30</string>
