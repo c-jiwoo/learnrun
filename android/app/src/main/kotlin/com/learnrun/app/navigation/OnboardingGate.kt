@@ -84,11 +84,15 @@ fun OnboardingGate(
     val scope = rememberCoroutineScope()
     // 앱을 켜면 시작 화면이 홈이라 첫 판정에서 바로 돌려보낸다. 이때는 이어 하기라 안내 없이 연다.
     // 안내는 켠 뒤 막힌 곳으로 가려 할 때만 띄운다. 켤 때마다 "온보딩을 마쳐요"가 떠 끝났다고 읽혔다(S15P31E104-591, QA F36).
+    // 로그인 화면에서 시작하면 로그인을 마치고 처음 들어간 곳의 판정이 "켤 때"다. 기존 계정으로 로그인해 홈에서 돌려보내도 안내 없이 연다.
+    // 앱이 처음부터 다시 그려지면(프로세스 재시작) 다시 "켤 때"로 본다.
     var launchDecided by remember { mutableStateOf(false) }
     LaunchedEffect(completed, stageReady, currentRoute) {
         val route = currentRoute ?: return@LaunchedEffect
         // 온보딩 상태나 홈 계획을 아직 모르면 판정하지 않는다([needsOnboarding]). 첫 판정은 값이 다 온 뒤다.
         if (completed == null || stageReady == null) return@LaunchedEffect
+        // 로그인 화면은 막힌 곳이 아니고 로그인 직후 값이 먼저 와도 여기서 첫 판정을 쓰지 않는다.
+        if (route == LearnRunRoutes.SIGNUP) return@LaunchedEffect
         val atLaunch = !launchDecided
         launchDecided = true
         if (!needsOnboarding(route, completed, stageReady)) return@LaunchedEffect
