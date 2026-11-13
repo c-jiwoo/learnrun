@@ -84,11 +84,23 @@ class OnboardingGateNavigationTest {
 
     private fun route() = navController.currentDestination?.route
 
+    // S15P31E104-591: 앱을 켤 때는 이어 하기라 "온보딩을 마쳐요"를 띄우지 않는다(QA F36: 끝났다고 읽혔다).
     @Test
-    fun `온보딩을 마치지 않았으면 스테이지 홈 대신 온보딩 이어 하기로 보내고 안내를 보여 준다`() {
+    fun `앱을 켤 때 온보딩을 마치지 않았으면 안내 없이 온보딩 이어 하기를 연다`() {
         show()
 
         composeRule.onNodeWithTag(COMPLETE).assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals(OnboardingRoutes.RESUME, route()) }
+        composeRule.onNodeWithText("온보딩을 마쳐요").assertDoesNotExist()
+    }
+
+    @Test
+    fun `켠 뒤 막힌 곳으로 가려 하면 온보딩으로 돌리고 안내를 보여 준다`() {
+        show()
+        composeRule.runOnIdle { assertEquals(OnboardingRoutes.RESUME, route()) }
+
+        composeRule.runOnIdle { navController.navigate(LearnRunRoutes.STAGE_RUN_START) }
+
         composeRule.runOnIdle { assertEquals(OnboardingRoutes.RESUME, route()) }
         composeRule.onNodeWithText("온보딩을 마쳐요").assertIsDisplayed()
     }

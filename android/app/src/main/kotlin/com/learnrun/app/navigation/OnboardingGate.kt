@@ -9,7 +9,11 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -78,13 +82,21 @@ fun OnboardingGate(
 ) {
     val message = stringResource(R.string.onboarding_gate_message)
     val scope = rememberCoroutineScope()
+    // 앱을 켜면 시작 화면이 홈이라 첫 판정에서 바로 돌려보낸다. 이때는 이어 하기라 안내 없이 연다.
+    // 안내는 켠 뒤 막힌 곳으로 가려 할 때만 띄운다. 켤 때마다 "온보딩을 마쳐요"가 떠 끝났다고 읽혔다(S15P31E104-591, QA F36).
+    var launchDecided by remember { mutableStateOf(false) }
     LaunchedEffect(completed, stageReady, currentRoute) {
         val route = currentRoute ?: return@LaunchedEffect
+        // 온보딩 상태나 홈 계획을 아직 모르면 판정하지 않는다([needsOnboarding]). 첫 판정은 값이 다 온 뒤다.
+        if (completed == null || stageReady == null) return@LaunchedEffect
+        val atLaunch = !launchDecided
+        launchDecided = true
         if (!needsOnboarding(route, completed, stageReady)) return@LaunchedEffect
         navController.navigate(LearnRunRoutes.ONBOARDING) {
             popUpTo(route) { inclusive = true }
             launchSingleTop = true
         }
+        if (atLaunch) return@LaunchedEffect
         // 이동하면 이 effect가 취소되므로 안내는 화면 scope에서 띄운다.
         scope.launch { snackbarHostState.showSnackbar(message) }
     }
