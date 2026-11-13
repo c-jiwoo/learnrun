@@ -410,6 +410,7 @@ LearnRunTheme {
 | `switchHeight` | 34 |
 | `switchThumb` | 28 |
 | `navItemHeight` | 52 |
+| `navItemWidth` | 80 |
 | `navIslandPadding` | 7 |
 | `sheetHandleWidth` | 44 |
 | `sheetHandleHeight` | 5 |
@@ -446,7 +447,7 @@ LearnRunTheme {
 | `recordHero` | 300 |
 | `recordBlock` | 56 |
 
-하단 메뉴 아일랜드는 항목(`navItemHeight`) 둘레에 `navIslandPadding`만큼 여백을 둬 66dp 높이가 된다. 아일랜드는 화면 위에 떠 있다. 탭 첫 화면(홈·기록·설정·친구)은 바탕을 화면 끝까지 칠하고, 아일랜드가 가리는 높이 `LocalNavIslandInset`(아래 여백·내비게이션 바 포함)만큼만 피한다. 스크롤 화면은 스크롤 안쪽 끝(`contentPadding.bottom`이나 마지막 여백)에 이 값을 더하고, 스크롤 바깥 틀에는 넣지 않는다. 홈은 섬 띠와 아래 안내만 이 값만큼 올린다. 시트가 덮어 아일랜드가 내려가도 값은 그대로라 화면이 다시 배치되지 않는다. 탭 첫 화면이 아닌 화면은 아일랜드 위에서 끝난다. `roundButton`의 보이는 크기는 44dp지만 터치 영역은 `touchTarget` 이상으로 확보한다. 순서 목록의 번호 칸은 `stepBadge` 크기에 `shapes.badge`를 쓴다.
+하단 메뉴 아일랜드는 항목(`navItemWidth`×`navItemHeight`) 둘레에 `navIslandPadding`만큼 여백을 둬 66dp 높이가 된다. 폭은 화면을 채우지 않고 항목 수만큼만 차지해 가운데에 놓인다(탭 세 개면 262dp). 아일랜드는 화면 위에 떠 있다. 탭 첫 화면(홈·기록·설정)은 바탕을 화면 끝까지 칠하고, 아일랜드가 가리는 높이 `LocalNavIslandInset`(아래 여백·내비게이션 바 포함)만큼만 피한다. 스크롤 화면은 스크롤 안쪽 끝(`contentPadding.bottom`이나 마지막 여백)에 이 값을 더하고, 스크롤 바깥 틀에는 넣지 않는다. 홈은 섬 띠와 아래 안내만 이 값만큼 올린다. 시트가 덮어 아일랜드가 내려가도 값은 그대로라 화면이 다시 배치되지 않는다. 탭 첫 화면이 아닌 화면은 아일랜드 위에서 끝난다. `roundButton`의 보이는 크기는 44dp지만 터치 영역은 `touchTarget` 이상으로 확보한다. 순서 목록의 번호 칸은 `stepBadge` 크기에 `shapes.badge`를 쓴다.
 
 경로 지도(`RouteCanvas`·카카오맵)는 블록 높이 `routeMapHeight`, 경로 선 두께 `routeLine`, 출발·도착 점 지름 `routeMarker`를 쓴다. 색은 새로 만들지 않고 경로 선 `gpsGood`, 끊긴 구간 `gpsLost`(점선), 출발 `success`, 도착 `primaryLip`, 바탕 `surfaceSunken`을 쓴다.
 

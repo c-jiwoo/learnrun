@@ -77,6 +77,7 @@ data class LearnRunSizeScale(
     val switchHeight: Dp = 34.dp,
     val switchThumb: Dp = 28.dp,
     val navItemHeight: Dp = 52.dp,
+    val navItemWidth: Dp = 80.dp,
     val navIslandPadding: Dp = 7.dp,
     val sheetHandleWidth: Dp = 44.dp,
     val sheetHandleHeight: Dp = 5.dp,

@@ -11,7 +11,7 @@
       "fatigue": "fatigue-1.2.0",
       "tracking": "tracking-4"
     },
-    "initialDataHash": "bcf6fbe7a57887640474f225d8f7a32fedbde0df8d15ee442199955974b4c1f6"
+    "initialDataHash": "116037ae6ae989ae65bc8794b836c8fa3c46cfc74c3ce69b33e4afddcacf3daa"
   },
   "initialData": {
     "profile": {
@@ -41,8 +41,7 @@
           "defaultRunMode": "PHONE",
           "defaultPhonePosition": "POCKET",
           "notificationTime": null,
-          "notificationDays": [],
-          "friendNotificationPublic": false
+          "notificationDays": []
         },
         "watchConnected": false,
         "revision": 1,

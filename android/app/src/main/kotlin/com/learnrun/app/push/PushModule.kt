@@ -1,6 +1,6 @@
 package com.learnrun.app.push
 
-import com.learnrun.core.data.friends.push.FcmTokenSource
+import com.learnrun.core.data.push.FcmTokenSource
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
