@@ -310,7 +310,10 @@ class SignupViewModel(
             }
 
             error is DomainError.Validation && error.mentions("NICKNAME") -> {
-                mutableState.update { it.copy(step = SignupStep.NICKNAME, nicknameError = NicknameError.LENGTH) }
+                val violation = User.nicknameViolation(state.value.nickname)
+                mutableState.update {
+                    it.copy(step = SignupStep.NICKNAME, nicknameError = violation?.toNicknameError() ?: NicknameError.LENGTH)
+                }
             }
 
             // 닉네임 단계를 지난 뒤 다른 사람이 먼저 가입했다(019 FR-002).

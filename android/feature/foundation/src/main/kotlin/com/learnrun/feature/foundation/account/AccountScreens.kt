@@ -829,6 +829,7 @@ private fun ProblemDialog(
     val message =
         when (problem ?: return) {
             AccountProblem.OFFLINE -> R.string.account_problem_offline
+            AccountProblem.NICKNAME_UNCHECKED -> R.string.account_problem_nickname_unchecked
             AccountProblem.SERVER_UNAVAILABLE -> R.string.account_problem_server
             AccountProblem.UNKNOWN -> R.string.account_problem_unknown
         }

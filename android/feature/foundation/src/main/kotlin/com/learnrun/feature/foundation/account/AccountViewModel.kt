@@ -54,6 +54,9 @@ enum class DataResetStep {
 
 enum class AccountProblem {
     OFFLINE,
+
+    /** 닉네임이 겹치는지 서버에 확인하지 못했다(오프라인·서버 오류). 겹칠 수 있어 저장하지 않는다(019 FR-002). */
+    NICKNAME_UNCHECKED,
     SERVER_UNAVAILABLE,
     UNKNOWN,
 }
@@ -171,7 +174,7 @@ class AccountViewModel(
 
     /**
      * 글자 규칙을 보고 서버에 중복을 물은 뒤 저장한다. 프로필 변경은 outbox로 나중에 보내므로 겹침은 저장 전에 막는다(019 FR-002·003).
-     * 확인하지 못하면(오프라인 등) 그대로 저장한다.
+     * 확인하지 못하면(오프라인 등) 저장하지 않는다. outbox로 보낸 뒤 409가 나면 되돌릴 방법이 없어서다.
      */
     fun saveNickname() {
         val normalized = User.normalizeNickname(state.value.nickname)
@@ -198,7 +201,12 @@ class AccountViewModel(
                     return@launchAction
                 }
 
-                NicknameAvailability.AVAILABLE, null -> {
+                null -> {
+                    mutableState.update { it.copy(problem = AccountProblem.NICKNAME_UNCHECKED) }
+                    return@launchAction
+                }
+
+                NicknameAvailability.AVAILABLE -> {
                     Unit
                 }
             }
