@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.engagement.NotificationSettingsRepository
+import com.learnrun.core.domain.engagement.NotificationSettingsView
 import com.learnrun.core.domain.engagement.ReminderScheduler
 import com.learnrun.core.domain.engagement.RescheduleReason
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -12,6 +13,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.LocalTime
 import javax.inject.Inject
 
@@ -29,20 +32,25 @@ class NotificationSettingsViewModel
         private val _state = MutableStateFlow(NotificationSettingsUiState.initial())
         val state: StateFlow<NotificationSettingsUiState> = _state.asStateFlow()
 
+        private data class SettingsChange(
+            val enabled: Boolean,
+            val time: LocalTime?,
+            val days: Set<Int>,
+        )
+
+        // 꺼짐은 화면에서 미선택으로 보인다. 기존 profile의 시간·요일 쌍은 시간 보존에만 사용한다.
+        private var retainedDays: Set<Int> = emptySet()
+        private var lastObserved: NotificationSettingsView? = null
+        private var requested: SettingsChange? = null
+        private val saveMutex = Mutex()
+
         init {
             viewModelScope.launch {
                 repository.observe().collect { view ->
-                    _state.update {
-                        it.copy(
-                            enabled = view.enabled,
-                            time = view.time ?: it.time,
-                            days = view.days,
-                            nextAt = view.nextAt,
-                            blockedReason = view.blockedReason,
-                            exactAllowed = view.exactAlarmAllowed,
-                            preview = view.preview,
-                        )
-                    }
+                    lastObserved = view
+                    // 이전 저장의 관찰 값이 빠르게 연속해서 누른 최신 선택을 덮어쓰지 않게 한다.
+                    if (requested?.let { it != SettingsChange(view.enabled, view.time, view.days) } == true) return@collect
+                    applyObserved(view)
                 }
             }
         }
@@ -54,33 +62,35 @@ class NotificationSettingsViewModel
                 _state.update { it.copy(daysRequired = true) }
                 return false
             }
-            _state.update { it.copy(enabled = enabled, daysRequired = false) }
-            save(enabled, current.time, current.days)
-            return enabled
+            if (current.enabled == enabled) return false
+            _state.update { it.copy(enabled = enabled, days = if (enabled) current.days else emptySet(), daysRequired = false) }
+            save(enabled, current.time, if (enabled) current.days else retainedDays)
+            return enabled && !current.enabled
         }
 
-        fun toggleDay(day: Int) {
+        /** 꺼짐에서 켜짐으로 바뀔 때 true. 요일 선택도 스위치와 같은 권한 요청 경로를 쓴다. */
+        fun toggleDay(day: Int): Boolean {
             val current = _state.value
             val days = if (day in current.days) current.days - day else current.days + day
-            if (current.enabled && days.isEmpty()) {
-                _state.update { it.copy(daysRequired = true) }
-                return
-            }
-            _state.update { it.copy(days = days, daysRequired = false) }
-            save(current.enabled, current.time, days)
+            return selectDays(days)
         }
 
-        fun selectEveryDay() {
+        fun selectEveryDay(): Boolean = selectDays(ALL_DAYS)
+
+        private fun selectDays(days: Set<Int>): Boolean {
             val current = _state.value
-            _state.update { it.copy(days = ALL_DAYS, daysRequired = false) }
-            save(current.enabled, current.time, ALL_DAYS)
+            val enabled = days.isNotEmpty()
+            _state.update { it.copy(enabled = enabled, days = days, daysRequired = false) }
+            save(enabled, current.time, if (enabled) days else retainedDays)
+            return enabled && !current.enabled
         }
 
         fun setTime(time: LocalTime) {
             val current = _state.value
             _state.update { it.copy(time = time) }
             // 꺼진 채 요일도 없으면 profile 시간이 비므로 저장하지 않고 화면에만 둔다.
-            if (current.enabled || current.days.isNotEmpty()) save(current.enabled, time, current.days)
+            val days = if (current.enabled) current.days else retainedDays
+            if (days.isNotEmpty()) save(current.enabled, time, days)
         }
 
         /** OS 설정에서 돌아오면 권한·정확한 알람 허용을 다시 읽어 예약과 안내를 맞춘다. */
@@ -93,9 +103,34 @@ class NotificationSettingsViewModel
             time: LocalTime,
             days: Set<Int>,
         ) {
+            val change = SettingsChange(enabled, time.takeIf { days.isNotEmpty() }, days)
+            requested = change
+            retainedDays = days
+            _state.update { it.copy(saveFailed = false, nextAt = null, preview = null) }
             viewModelScope.launch {
-                val result = repository.save(enabled, time, days)
-                _state.update { it.copy(saveFailed = result is DomainResult.Failure) }
+                saveMutex.withLock {
+                    val result = repository.save(change.enabled, change.time, change.days)
+                    if (requested === change) {
+                        requested = null
+                        if (result is DomainResult.Failure) lastObserved?.let(::applyObserved)
+                        _state.update { it.copy(saveFailed = result is DomainResult.Failure) }
+                    }
+                }
+            }
+        }
+
+        private fun applyObserved(view: NotificationSettingsView) {
+            retainedDays = view.days
+            _state.update {
+                it.copy(
+                    enabled = view.enabled,
+                    time = view.time ?: it.time,
+                    days = if (view.enabled) view.days else emptySet(),
+                    nextAt = view.nextAt,
+                    blockedReason = view.blockedReason,
+                    exactAllowed = view.exactAlarmAllowed,
+                    preview = view.preview,
+                )
             }
         }
     }

@@ -1,0 +1,248 @@
+package com.learnrun.feature.engagement
+
+import com.learnrun.core.domain.common.DomainError
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.engagement.NotificationSettingsRepository
+import com.learnrun.core.domain.engagement.NotificationSettingsView
+import com.learnrun.core.domain.engagement.ReminderBlockedReason
+import com.learnrun.core.domain.engagement.ReminderScheduler
+import com.learnrun.core.domain.engagement.RescheduleReason
+import com.learnrun.feature.engagement.settings.ALL_DAYS
+import com.learnrun.feature.engagement.settings.NotificationSettingsViewModel
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import java.time.LocalTime
+
+/** 설정의 선택 상태·권한 요청 신호와 저장 요청을 함께 검증한다. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class NotificationSettingsViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+    private val repository = SettingsRepository()
+    private val scheduler =
+        object : ReminderScheduler {
+            override suspend fun reschedule(reason: RescheduleReason) = Unit
+
+            override suspend fun cancelAll() = Unit
+        }
+
+    @BeforeEach
+    fun setUp() = Dispatchers.setMain(dispatcher)
+
+    @AfterEach
+    fun tearDown() = Dispatchers.resetMain()
+
+    @Test
+    fun `꺼진 알림에서 요일을 고르면 켜고 권한 요청은 최초 켜질 때만 한다`() =
+        runTest(dispatcher) {
+            val model = NotificationSettingsViewModel(repository, scheduler)
+            runCurrent()
+            assertTrue(model.toggleDay(2))
+            assertTrue(model.state.value.enabled)
+            assertEquals(setOf(2), model.state.value.days)
+            assertFalse(model.toggleDay(4))
+            advanceUntilIdle()
+            assertEquals(listOf(setOf(2), setOf(2, 4)), repository.saves.map { it.days })
+            assertTrue(repository.saves.all { it.enabled })
+            assertEquals(setOf(2, 4), model.state.value.days)
+        }
+
+    @Test
+    fun `매일을 고르면 모든 요일을 선택하고 알림을 켠다`() =
+        runTest(dispatcher) {
+            val model = NotificationSettingsViewModel(repository, scheduler)
+            runCurrent()
+            assertTrue(model.selectEveryDay())
+            advanceUntilIdle()
+            assertEquals(ALL_DAYS, model.state.value.days)
+            assertTrue(repository.saves.single().enabled)
+            assertFalse(model.selectEveryDay())
+        }
+
+    @Test
+    fun `마지막 요일을 해제하면 자동으로 끄고 저장 시간은 보존한다`() =
+        runTest(dispatcher) {
+            repository.view.value = view(enabled = true, days = setOf(2), time = LocalTime.of(19, 0))
+            val model = NotificationSettingsViewModel(repository, scheduler)
+            runCurrent()
+            assertFalse(model.toggleDay(2))
+            advanceUntilIdle()
+            assertFalse(model.state.value.enabled)
+            assertTrue(
+                model.state.value.days
+                    .isEmpty(),
+            )
+            assertFalse(model.state.value.daysRequired)
+            assertEquals(LocalTime.of(19, 0), model.state.value.time)
+            assertEquals(Saved(false, LocalTime.of(19, 0), setOf(2)), repository.saves.single())
+        }
+
+    @Test
+    fun `스위치로 끈 뒤 재진입해도 요일은 미선택이고 새로 고른 요일로만 켠다`() =
+        runTest(dispatcher) {
+            repository.view.value = view(enabled = true, days = setOf(2, 4), time = LocalTime.of(19, 0))
+            val model = NotificationSettingsViewModel(repository, scheduler)
+            runCurrent()
+            assertFalse(model.setEnabled(false))
+            advanceUntilIdle()
+            val reopened = NotificationSettingsViewModel(repository, scheduler)
+            runCurrent()
+            assertTrue(
+                reopened.state.value.days
+                    .isEmpty(),
+            )
+            assertEquals(LocalTime.of(19, 0), reopened.state.value.time)
+            assertTrue(reopened.toggleDay(6))
+            advanceUntilIdle()
+            assertEquals(Saved(true, LocalTime.of(19, 0), setOf(6)), repository.saves.last())
+        }
+
+    @Test
+    fun `꺼진 채 시간만 변경하면 켜지지 않고 기존 설정의 시간만 갱신한다`() =
+        runTest(dispatcher) {
+            repository.view.value = view(enabled = false, days = setOf(2), time = LocalTime.of(19, 0))
+            val model = NotificationSettingsViewModel(repository, scheduler)
+            runCurrent()
+            model.setTime(LocalTime.of(20, 30))
+            advanceUntilIdle()
+            assertFalse(model.state.value.enabled)
+            assertTrue(
+                model.state.value.days
+                    .isEmpty(),
+            )
+            assertEquals(Saved(false, LocalTime.of(20, 30), setOf(2)), repository.saves.single())
+        }
+
+    @Test
+    fun `요일 없이 스위치로 켜면 요일 선택을 안내하고 저장하지 않는다`() =
+        runTest(dispatcher) {
+            val model = NotificationSettingsViewModel(repository, scheduler)
+            runCurrent()
+            assertFalse(model.setEnabled(true))
+            advanceUntilIdle()
+            assertTrue(model.state.value.daysRequired)
+            assertFalse(model.state.value.enabled)
+            assertTrue(repository.saves.isEmpty())
+        }
+
+    @Test
+    fun `권한이 없어도 사용자 선택은 저장하고 권한 안내 상태를 유지한다`() =
+        runTest(dispatcher) {
+            repository.view.value = view().copy(blockedReason = ReminderBlockedReason.NO_PERMISSION)
+            val model = NotificationSettingsViewModel(repository, scheduler)
+            runCurrent()
+            assertTrue(model.toggleDay(2))
+            advanceUntilIdle()
+            assertTrue(model.state.value.enabled)
+            assertEquals(ReminderBlockedReason.NO_PERMISSION, model.state.value.blockedReason)
+        }
+
+    @Test
+    fun `이전 저장이 지연돼도 빠르게 고른 최신 요일을 유지하고 순서대로 저장한다`() =
+        runTest(dispatcher) {
+            val gate = CompletableDeferred<Unit>()
+            repository.firstSaveGate = gate
+            val model = NotificationSettingsViewModel(repository, scheduler)
+            runCurrent()
+            model.toggleDay(2)
+            runCurrent()
+            model.toggleDay(4)
+            runCurrent()
+            assertEquals(1, repository.saves.size)
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(listOf(setOf(2), setOf(2, 4)), repository.saves.map { it.days })
+            assertEquals(setOf(2, 4), model.state.value.days)
+            assertTrue(model.state.value.enabled)
+        }
+
+    @Test
+    fun `저장 실패하면 마지막 저장 상태로 되돌리고 실패를 알린다`() =
+        runTest(dispatcher) {
+            repository.fail = true
+            val model = NotificationSettingsViewModel(repository, scheduler)
+            runCurrent()
+            model.toggleDay(2)
+            advanceUntilIdle()
+            assertTrue(model.state.value.saveFailed)
+            assertFalse(model.state.value.enabled)
+            assertTrue(
+                model.state.value.days
+                    .isEmpty(),
+            )
+        }
+
+    @Test
+    fun `저장 관찰값이 합쳐져도 완료 뒤 외부 설정 변경을 막지 않는다`() =
+        runTest(dispatcher) {
+            repository.publishAfterSave = false
+            val model = NotificationSettingsViewModel(repository, scheduler)
+            runCurrent()
+            model.toggleDay(2)
+            advanceUntilIdle()
+            repository.view.value = view(enabled = true, days = setOf(6), time = LocalTime.of(20, 0))
+            advanceUntilIdle()
+            assertEquals(setOf(6), model.state.value.days)
+            assertEquals(LocalTime.of(20, 0), model.state.value.time)
+        }
+
+    private data class Saved(
+        val enabled: Boolean,
+        val time: LocalTime?,
+        val days: Set<Int>,
+    )
+
+    private class SettingsRepository : NotificationSettingsRepository {
+        val view = MutableStateFlow(view())
+        val saves = mutableListOf<Saved>()
+        var firstSaveGate: CompletableDeferred<Unit>? = null
+        var fail = false
+        var publishAfterSave = true
+
+        override fun observe() = view
+
+        override suspend fun save(
+            enabled: Boolean,
+            time: LocalTime?,
+            days: Set<Int>,
+        ): DomainResult<Unit> {
+            saves += Saved(enabled, time, days)
+            if (saves.size == 1) firstSaveGate?.await()
+            if (fail) return DomainResult.Failure(DomainError.Unavailable())
+            if (publishAfterSave) view.value = view.value.copy(enabled = enabled, time = time, days = days)
+            return DomainResult.Success(Unit)
+        }
+
+        override suspend fun refreshFromServer(): DomainResult<Unit> = DomainResult.Success(Unit)
+    }
+
+    private companion object {
+        fun view(
+            enabled: Boolean = false,
+            days: Set<Int> = emptySet(),
+            time: LocalTime? = null,
+        ) = NotificationSettingsView(
+            enabled = enabled,
+            time = time,
+            days = days,
+            isThisDeviceNotificationDevice = true,
+            nextAt = null,
+            blockedReason = null,
+            exactAlarmAllowed = true,
+            preview = null,
+        )
+    }
+}

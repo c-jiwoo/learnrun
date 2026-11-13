@@ -185,6 +185,8 @@ Epic: S15P31E104-241
 - [x] T070 [US4] app 모듈 route 연결: 001 설정 화면의 알림 항목에서 `NotificationSettingsScreen`으로 가는 route를 `LearnRunNavHost`에 추가한다. 온보딩 graph의 알림 slot에 `RunReminderPrompt`를 넘기는 일은 002가 같은 파일에서 한다. 홈 목표 달성 카드(T045)의 알림 켜짐 여부를 `NotificationSettingsRepository.observe()` 값으로 넘긴다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 - [x] T080 (T067 변경) `SyncCoordinator`가 012 동기화 단계를 거쳐 알림 설정 저장소를 다시 받는 Hilt 순환을 끊는다. Hilt 생성자는 `Provider<SyncCoordinator>`로 받아 동기화를 요청할 때 꺼낸다 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/DefaultNotificationSettingsRepository.kt)
 
+- [x] T092 [US4] 러닝 알림 요일 선택 동작 개선: 설정에서 요일·매일 선택 시 자동 켜기와 권한 요청, 마지막 요일 해제·알림 끄기 시 미선택 표시와 예약 취소, 저장 시간 보존을 구현하고 상태 전이·재진입·저장·권한 회귀를 검증한다. 기존 저장 형식과 온보딩 동작은 유지한다 (T063·T068 변경) (S15P31E104-570)
+
 **Checkpoint**: 알림 설정·미리보기·온보딩 알림 단계·재예약·알림 기기 전환이 동작한다
 
 ---

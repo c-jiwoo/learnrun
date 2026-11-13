@@ -33,18 +33,21 @@ fun NotificationSettingsRoute(
     val context = LocalContext.current
     var pickingTime by rememberSaveable { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.resume() }
+    val requestPermissionOnEnable: (Boolean) -> Unit = { becameEnabled ->
+        if (becameEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.resume() }
 
     NotificationSettingsScreen(
         state = state,
         onEnabledChange = { enabled ->
-            if (viewModel.setEnabled(enabled) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
+            requestPermissionOnEnable(viewModel.setEnabled(enabled))
         },
         onTimeClick = { pickingTime = true },
-        onDayToggle = viewModel::toggleDay,
-        onEveryDay = viewModel::selectEveryDay,
+        onDayToggle = { requestPermissionOnEnable(viewModel.toggleDay(it)) },
+        onEveryDay = { requestPermissionOnEnable(viewModel.selectEveryDay()) },
         onOpenNotificationSettings = { context.openAppNotificationSettings() },
         onOpenExactAlarmSettings = { context.openExactAlarmSettings() },
         onBack = onBack,

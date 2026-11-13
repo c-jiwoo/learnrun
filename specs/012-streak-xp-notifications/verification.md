@@ -241,3 +241,27 @@ T076은 Android 14(허용·거부)와 Android 12 기기, 하룻밤 대기가 남
 ## 확인하지 못한 테스트
 
 - `StageHomeScreenTest`(004 홈 slot)는 androidTest라 기기가 없어 돌리지 못했다.
+
+## 러닝 알림 요일 선택 동작 개선 (2026-11-13, S15P31E104-570)
+
+- 범위: T092, 설정 화면의 요일·매일 선택과 켜짐 상태 연동. 요일 선택 시 켜고 마지막 요일 해제·스위치 끄기는 꺼짐과 미선택으로 표시한다. 저장된 시간·요일 쌍은 기존 profile 계약대로 보존하며 재선택 시 새 요일만 저장한다. DB·API와 온보딩의 최종 확인·건너뛰기 동작은 변경하지 않았다.
+- 자동 켜짐도 기존 OS 알림 권한 요청으로 연결한다. 추가 요일 선택은 권한을 반복 요청하지 않는다. 저장 요청을 순서대로 처리하고 이전 저장 관찰값이 최신 선택을 덮어쓰지 않게 했다. 저장 실패는 마지막 관찰 상태로 복구하고 기존 실패 안내를 보인다.
+
+| 검증 | 결과 |
+| --- | --- |
+| `NotificationSettingsViewModelTest` | 10개 통과: 자동 켜짐·꺼짐, 매일, 재진입·시간 보존, 새 요일만 적용, 권한 요청 신호, 연속 선택, 저장 실패, 외부 갱신 |
+| `NotificationSettingsRouteTest` | 2개 통과: 실제 route에서 요일·매일 선택의 권한 요청 연결과 거절 안내 |
+| `NotificationSettingsScreenTest` | 7개 통과: 기존 화면·미리보기·차단 안내와 새 꺼짐 문구 |
+| `RunReminderPromptTest` | 6개 통과: 기존 온보딩 회귀 |
+| `NotificationSettingsRepositoryTest` | 5개 통과: 기존 저장·동기화·시간/요일 보존 계약 |
+| `ReminderAlarmRobolectricTest` | 8개 통과: 단일 예약·꺼짐 취소·재부팅·발송 경로 |
+| 합계 | 38개, 실패·오류·생략 0개 |
+| `feature:engagement:ktlintCheck`·`lintDebug` | 통과 |
+
+최종 실행 명령(`android/`):
+
+```powershell
+.\gradlew.bat :feature:engagement:testDebugUnitTest --tests '*NotificationSettings*' --tests '*RunReminderPromptTest' :core:data:testFakeDebugUnitTest --tests '*NotificationSettingsRepositoryTest' --tests '*ReminderAlarmRobolectricTest' :feature:engagement:ktlintCheck :feature:engagement:lintDebug --offline --console=plain
+```
+
+Figma의 182:2 노드는 세션 생성·디자인 조회·스크린샷 도구가 모두 접근을 거부해 원본 대조를 하지 못했다. 기존 화면 배치와 공용 컴포넌트·토큰을 유지하고 동작·안내 문구만 변경했다. 실기기 APK 설치·실제 OS 권한 팝업·실제 시각의 알림 수신·다른 휴대폰 동기화는 이번 검증에서 수행하지 않았다. Jira는 dev 머지 전까지 진행 중으로 유지한다.
