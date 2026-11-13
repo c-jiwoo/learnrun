@@ -96,4 +96,49 @@ class AlbumScreenTest {
         compose.onAllNodesWithTag("album_stack_2026-10-22", useUnmergedTree = true).assertCountEquals(1)
         compose.onAllNodesWithTag("album_stack_2026-10-23", useUnmergedTree = true).assertCountEquals(0)
     }
+
+    @Test fun `칸 사진은 photoPath가 바뀌거나 사라지면 이전 사진을 남기지 않는다`() {
+        val context =
+            androidx.test.core.app.ApplicationProvider
+                .getApplicationContext<android.content.Context>()
+        val path = "cards/${java.util.UUID.randomUUID()}-photo.webp"
+        java.io.File(context.filesDir, path).apply {
+            parentFile!!.mkdirs()
+            val bitmap = android.graphics.Bitmap.createBitmap(8, 10, android.graphics.Bitmap.Config.ARGB_8888)
+            outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        var current by mutableStateOf(cell(23, AlbumCardKind.PHOTO).copy(photoPath = path))
+        compose.setContent {
+            LearnRunTheme {
+                AlbumScreen(
+                    AlbumState(AlbumSelection(month), AlbumMonth(month, listOf(current))),
+                    {},
+                    {},
+                    {},
+                    {},
+                )
+            }
+        }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("album_photo_2026-10-23", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // 사진 카드가 다른 카드로 바뀌었는데 새 파일이 없으면 이전 사진 대신 섬을 그린다.
+        compose.runOnIdle { current = current.copy(photoPath = "cards/${java.util.UUID.randomUUID()}-photo.webp") }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("album_island_2026-10-23", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onAllNodesWithTag("album_photo_2026-10-23", useUnmergedTree = true).assertCountEquals(0)
+
+        // 다시 원래 사진으로 돌아오면 캐시에서 바로 그리고, 사진 카드가 지워지면(null) 섬으로 돌아간다.
+        compose.runOnIdle { current = current.copy(photoPath = path) }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("album_photo_2026-10-23", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.runOnIdle { current = current.copy(photoPath = null, cardKind = AlbumCardKind.AUTO) }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("album_island_2026-10-23", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onAllNodesWithTag("album_photo_2026-10-23", useUnmergedTree = true).assertCountEquals(0)
+    }
 }

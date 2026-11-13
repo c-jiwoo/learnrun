@@ -351,6 +351,8 @@ private val thumbnails =
 private fun rememberCellPhoto(path: String?): ImageBitmap? {
     val context = LocalContext.current
     val photo by produceState(path?.let { thumbnails.get(it) }, path) {
+        // 상태는 path가 바뀌어도 이어지므로, 먼저 지금 path의 캐시(없으면 null = 섬)로 덮어써 이전 칸 사진이 남지 않게 한다.
+        value = path?.let { thumbnails.get(it) }
         if (path == null || value != null) return@produceState
         value =
             withContext(Dispatchers.IO) {
