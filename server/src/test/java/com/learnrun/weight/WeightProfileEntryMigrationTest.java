@@ -12,13 +12,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** V52 체중 진입 지점 PROFILE(019 FR-018). 기존 규칙은 그대로 두고 직접 입력에만 PROFILE을 더한다. */
+/** V53 체중 진입 지점 PROFILE(019 FR-018). 기존 규칙은 그대로 두고 직접 입력에만 PROFILE을 더한다. */
 class WeightProfileEntryMigrationTest {
   @Test
   void 직접_입력에만_PROFILE_진입_지점을_받는다() {
     DataSource db = EmbeddedPostgresSupport.newDatabase();
     JdbcTemplate jdbc = new JdbcTemplate(db);
-    EmbeddedPostgresSupport.flyway(db, "51").migrate();
+    EmbeddedPostgresSupport.flyway(db, "52").migrate();
     UUID user = insertUser(jdbc);
     assertThrows(
         DataIntegrityViolationException.class,
@@ -26,7 +26,7 @@ class WeightProfileEntryMigrationTest {
 
     var result = EmbeddedPostgresSupport.flyway(db).migrate();
 
-    assertTrue(result.migrations.stream().anyMatch(it -> it.version.equals("52")));
+    assertTrue(result.migrations.stream().anyMatch(it -> it.version.equals("53")));
     assertDoesNotThrow(() -> insert(jdbc, user, "70.5", "MANUAL", "PROFILE", null, 2));
     assertDoesNotThrow(() -> insert(jdbc, user, "71", "MANUAL", "RECORDS", null, 3));
     assertDoesNotThrow(

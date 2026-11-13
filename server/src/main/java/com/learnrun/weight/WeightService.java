@@ -40,7 +40,7 @@ public class WeightService {
           "source",
           "entryPoint",
           "externalRecordId");
-  // 직접 입력 진입 지점. PROFILE은 019 FR-018(V52, 011 계약 1.1.0)에서 더했다.
+  // 직접 입력 진입 지점. PROFILE은 019 FR-018(V53, 011 계약 1.1.0)에서 더했다.
   private static final Set<String> MANUAL_ENTRY_POINTS =
       Set.of("RECORDS", "ONBOARDING", "GOAL_CHANGE", "PROFILE");
   private final JdbcTemplate jdbc;

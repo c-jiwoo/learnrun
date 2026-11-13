@@ -43,7 +43,7 @@ enum class WeightEntryPoint {
     ONBOARDING,
     GOAL_CHANGE,
 
-    // 019 FR-018: 설정 > 프로필 체중 줄. 011 계약 1.1.0, 서버 V52.
+    // 019 FR-018: 설정 > 프로필 체중 줄. 011 계약 1.1.0, 서버 V53.
     PROFILE,
     HEALTH_CONNECT,
 }
