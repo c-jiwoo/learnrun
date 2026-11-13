@@ -58,6 +58,45 @@ class FixedTimeDistanceMeasurerTest {
         assertNull(measurer.measure(RUN_START, emptyList(), emptyList(), emptyList(), 1_800_000))
     }
 
+    // S15P31E104-547: 006이 고정 시간을 채운 tick에 바로 끝내면 마지막 GPS 점이 고정 시간 직전에 남는다(실기기 599.71초 점, 600.31초 종료).
+
+    @Test
+    fun `마지막 점이 고정 시간 직전이면 종료 시각까지 이동 시간을 세고 거리는 마지막 점 값이다`() {
+        val route = ReportTracks.route(RUN_START, listOf(Leg(599, 375.0)), baseAltitude = null)
+        val endedAt = RUN_START.plusMillis(600_314)
+
+        assertNull(measurer.measure(RUN_START, route, emptyList(), emptyList(), 600_000))
+        val result = measurer.measure(RUN_START, route, emptyList(), emptyList(), 600_000, endedAt)!!
+
+        assertEquals(RUN_START.plusSeconds(600), result.reachedAt)
+        // 점이 없는 꼬리 구간은 페이스로 채우지 않는다. 599초까지 1,000m/375초로 달린 거리다.
+        assertEquals(599 * 1000.0 / 375, result.distanceMeters, 0.01)
+    }
+
+    @Test
+    fun `종료 시각까지 세도 고정 시간에 못 닿거나 꼬리 구간이 제외 구간이면 비운다`() {
+        val route = ReportTracks.route(RUN_START, listOf(Leg(599, 375.0)), baseAltitude = null)
+        val endedAt = RUN_START.plusMillis(600_314)
+
+        assertNull(measurer.measure(RUN_START, route, emptyList(), emptyList(), 601_000, endedAt))
+        val pause = Pause(RUN_START.plusMillis(599_500), endedAt, PauseKind.MANUAL)
+        assertNull(measurer.measure(RUN_START, route, listOf(pause), emptyList(), 600_000, endedAt))
+        val stop = TrackSegment(0, TrackSegmentKind.STOPPED_EXCLUDED, RUN_START.plusMillis(599_500), endedAt, null, null, false)
+        assertNull(measurer.measure(RUN_START, route, emptyList(), listOf(stop), 600_000, endedAt))
+        // 종료 시각이 마지막 점보다 앞이면 꼬리 구간이 없다.
+        assertNull(measurer.measure(RUN_START, route, emptyList(), emptyList(), 600_000, RUN_START.plusSeconds(598)))
+    }
+
+    @Test
+    fun `종료 시각 전에 이미 고정 시간에 닿았으면 결과가 같다`() {
+        val route = ReportTracks.route(RUN_START, listOf(Leg(1920, 1_800_000.0 / 4700)), baseAltitude = null)
+
+        assertEquals(
+            measurer.measure(RUN_START, route, emptyList(), emptyList(), 1_800_000),
+            measurer.measure(RUN_START, route, emptyList(), emptyList(), 1_800_000, RUN_START.plusSeconds(1921)),
+        )
+    }
+
     // 신호 끊김·앱 공백·거부된 점은 목표 거리 실측(TargetDistanceMeasurer)과 같은 규칙이다.
     // 신호 불량 시간은 이동 시간에 넣고 앱 공백은 뺀다. 두 경우 모두 공백 사이 거리는 메우지 않고 공백 뒤 첫 점을 새 기준점으로 쓴다.
     // 거부된 점은 건너뛰고 앞뒤 채택 점 사이 거리를 시간 비율로 나눈다.

@@ -123,8 +123,11 @@ class ReportJudgementEngine(
         val fixedMeasurement =
             if (kind != RunKind.ASSESSMENT && start.journeyKind == JourneyKind.EXTEND) {
                 goal?.durationMs?.let { duration ->
+                    // 006이 고정 시간을 채웠다고 본 기록만 마지막 GPS 점 뒤 종료 시각까지 이동 시간을 센다(S15P31E104-547).
+                    // 못 채운 기록에 값이 생기면 001 검증(고정 시간 ≤ 이동 시간)에 걸린다.
+                    val endedAt = t.endedAt?.takeIf { t.movingMs >= duration }
                     fixedTimeDistanceMeasurer
-                        .measure(startedAt, t.routePoints, t.pauses, t.segments, duration)
+                        .measure(startedAt, t.routePoints, t.pauses, t.segments, duration, endedAt)
                         // 구간을 나눠 보간하며 더한 값이라 부동소수 오차로 총 거리를 넘을 수 있다. 001 RunRecord 검증이 총 거리 이하를 요구한다.
                         ?.let { it.copy(distanceMeters = minOf(it.distanceMeters, t.distanceMeters)) }
                         ?.toMeasurement(start.runId, now, rules.version)
