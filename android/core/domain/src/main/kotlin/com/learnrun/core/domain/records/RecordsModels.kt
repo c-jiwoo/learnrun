@@ -18,6 +18,7 @@ import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.LadderReplacementHistory
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.port.FeedbackView
+import com.learnrun.core.domain.report.RunResultSummary
 import com.learnrun.core.domain.report.judge.PaceJudgementChart
 import java.time.Instant
 import java.time.LocalDate
@@ -280,6 +281,8 @@ data class RecordDetail(
     val heartRateSparse: Boolean = false,
     /** 판정 그래프(009 FR-041). 판정 값이 없거나 첫 측정이면 null. */
     val paceChart: PaceJudgementChart? = null,
+    /** 결과 화면과 같은 저장값 기반의 시간·목표·종료 근거(543). */
+    val resultSummary: RunResultSummary? = null,
 )
 
 data class SplitPaceAverage(
@@ -416,23 +419,32 @@ enum class AlbumCardKind {
     NONE,
 }
 
+/**
+ * 앨범 칸 하나(하루). 칸에는 그림과 날짜만 그린다(DEC-011-16).
+ * [photoPath]는 PHOTO 칸의 대표 사진 카드의 사진만 담은 이미지 경로(009 `CardPhotoFiles`)이고, 파일이 없으면 화면이 [stageNumber] 섬을 그린다.
+ */
 data class AlbumDayCell(
     val month: YearMonth,
-    val page: Int,
     val localDate: LocalDate,
     val runIds: List<Id>,
     val cardKind: AlbumCardKind,
     val isToday: Boolean,
+    val photoPath: String? = null,
+    // 그날 첫 run의 선택 스테이지. 측정만 있으면 1.
+    val stageNumber: Int = 1,
+    val distanceMeters: Double = 0.0,
 )
 
-/** page는 0부터 시작한다. cells는 해당 페이지의 날짜만 담고 빈 격자는 화면이 채운다. */
-data class AlbumPage(
+/** 한 달의 앨범. [cells]는 그 달 전체(최신순)이고 월 통계도 그 달 전체 기준이다(DEC-011-16, 페이지 없음). */
+data class AlbumMonth(
     val month: YearMonth,
-    val page: Int,
     val cells: List<AlbumDayCell>,
-    val totalDays: Int,
-    val totalPages: Int,
-)
+    // 그 달 사진 카드 수(카드 기준, 하루 두 장이면 2).
+    val photoCards: Int = 0,
+) {
+    val runDays: Int get() = cells.size
+    val totalDistanceMeters: Double get() = cells.sumOf { it.distanceMeters }
+}
 
 enum class WeightComparisonState {
     OK,

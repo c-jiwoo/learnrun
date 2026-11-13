@@ -20,9 +20,12 @@ import com.learnrun.core.domain.model.run.FixedTimeDistanceMeasurement
 import com.learnrun.core.domain.model.run.HeartRateSample
 import com.learnrun.core.domain.model.run.HeartRateSource
 import com.learnrun.core.domain.model.run.JudgementStatus
+import com.learnrun.core.domain.model.run.Pause
+import com.learnrun.core.domain.model.run.PauseKind
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.TargetDistanceMeasurement
+import com.learnrun.core.domain.model.run.TrackingEndReason
 import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.port.FeedbackEmptyReason
 import com.learnrun.core.domain.port.FeedbackRepository
@@ -133,6 +136,41 @@ class RecordDetailAssemblerTest {
         assertNull(verdict(maintenance.copy(kind = RunKind.ASSESSMENT)))
     }
 
+    @Test fun `DETAIL_RESULT_SUMMARY carries saved rest, goal credit and end reason`() {
+        val base =
+            RecordsScenarios
+                .generate(RecordsScenario.DETAIL_EQUALS)
+                .foundation.runs
+                .last()
+        val at = base.startedAt
+        val run =
+            base.copy(
+                kind = RunKind.MAINTENANCE,
+                goalSnapshot = base.goalSnapshot.copy(goal = Goal(Axis.DURATION, durationMs = 600_000)),
+                tracking =
+                    base.tracking.copy(
+                        elapsedMs = 620_000,
+                        movingMs = 600_000,
+                        endedAt = at.plusSeconds(620),
+                        maxContinuousMovingMs = 600_000,
+                        completed = true,
+                        pauses = listOf(Pause(at.plusSeconds(360), at.plusSeconds(380), PauseKind.MANUAL)),
+                        segments = emptyList(),
+                        trackingEndReason = TrackingEndReason.GOAL,
+                    ),
+            )
+
+        val summary = RecordDetailAssembler().assemble(run, null, null, FeedbackView.Waiting, null).resultSummary!!
+
+        assertEquals(620_000L, summary.elapsedMs)
+        assertEquals(20_000L, summary.restMs)
+        assertTrue(summary.goal!!.isDuration)
+        assertEquals(600_000.0, summary.goal!!.target, 0.0)
+        assertEquals(600_000.0, summary.goal!!.actual!!, 0.0)
+        assertEquals(true, summary.goal!!.achieved)
+        assertEquals(TrackingEndReason.GOAL, summary.endReason)
+    }
+
     @Before fun setUp() {
         account = TestAccount.open(RecordsScenarios.OWNER)
     }
@@ -153,6 +191,11 @@ class RecordDetailAssemblerTest {
             assertEquals(run.tracking.distanceMeters, detail.distanceMeters)
             assertEquals(run.tracking.elapsedMs, detail.elapsedMs)
             assertEquals(run.tracking.movingMs, detail.movingMs)
+            assertEquals(
+                com.learnrun.core.domain.report.RunResultSummary
+                    .from(run),
+                detail.resultSummary,
+            )
             assertEquals(run.tracking.averagePaceSecPerKm, detail.averagePaceSecPerKm)
             assertEquals(run.tracking.splits, detail.splits)
             assertEquals(run.tracking.stepCount, detail.stepCount)

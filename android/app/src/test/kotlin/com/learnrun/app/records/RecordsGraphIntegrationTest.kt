@@ -18,7 +18,7 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.port.FeedbackView
-import com.learnrun.core.domain.records.AlbumPage
+import com.learnrun.core.domain.records.AlbumMonth
 import com.learnrun.core.domain.records.GrowthView
 import com.learnrun.core.domain.records.RecordDetail
 import com.learnrun.core.domain.records.RecordListItem
@@ -75,10 +75,7 @@ class RecordsGraphIntegrationTest {
 
                 override fun observeAlbumMonths(): Flow<List<YearMonth>> = error("Album is not opened")
 
-                override fun observeAlbumPage(
-                    month: YearMonth,
-                    page: Int,
-                ): Flow<AlbumPage> = error("Album is not opened")
+                override fun observeAlbumMonth(month: YearMonth): Flow<AlbumMonth> = error("Album is not opened")
 
                 override fun observeWeightTrend(): Flow<WeightTrend> = error("Weight is not opened")
             }

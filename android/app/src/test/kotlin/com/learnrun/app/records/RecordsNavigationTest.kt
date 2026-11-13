@@ -18,7 +18,7 @@ import com.learnrun.app.navigation.LearnRunNavHost
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Id
-import com.learnrun.core.domain.records.AlbumPage
+import com.learnrun.core.domain.records.AlbumMonth
 import com.learnrun.core.domain.records.GrowthView
 import com.learnrun.core.domain.records.LocalDateRange
 import com.learnrun.core.domain.records.RecordDetail
@@ -127,10 +127,7 @@ private class GrowthNavigationRepository(
 
     override fun observeAlbumMonths(): Flow<List<YearMonth>> = error("album not used")
 
-    override fun observeAlbumPage(
-        month: YearMonth,
-        page: Int,
-    ): Flow<AlbumPage> = error("album not used")
+    override fun observeAlbumMonth(month: YearMonth): Flow<AlbumMonth> = error("album not used")
 
     override fun observeWeightTrend(): Flow<WeightTrend> = error("weight not used")
 }

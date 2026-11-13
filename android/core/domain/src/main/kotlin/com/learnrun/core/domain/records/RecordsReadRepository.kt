@@ -26,10 +26,7 @@ interface RecordsReadRepository {
 
     fun observeAlbumMonths(): Flow<List<YearMonth>>
 
-    fun observeAlbumPage(
-        month: YearMonth,
-        page: Int,
-    ): Flow<AlbumPage>
+    fun observeAlbumMonth(month: YearMonth): Flow<AlbumMonth>
 
     fun observeWeightTrend(): Flow<WeightTrend>
 }

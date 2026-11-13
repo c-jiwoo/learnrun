@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -271,7 +272,7 @@ fun RecordCardHost(
             state = card.state,
             photo = card.photo,
             onToggleComparison = viewModel::toggleComparison,
-            onShare = viewModel::share,
+            onShare = card.share,
             onBack = viewModel::closeEditor,
             onShareFailed = viewModel::onShareFailed,
             modifier = modifier,
@@ -305,6 +306,8 @@ class RecordCardController internal constructor(
     val photo: ImageBitmap?,
     val pick: () -> Unit,
     val pickFromAlbum: () -> Unit,
+    // 미리보기 카드와 함께 사진만 담은 이미지(011 앨범 칸)를 저장한다.
+    val share: (CardImage) -> Unit,
 )
 
 @Composable
@@ -344,9 +347,11 @@ fun rememberRecordCardController(viewModel: RecordCardViewModel): RecordCardCont
             viewModel.onPickerUnavailable()
         }
     }
+    val current = photo?.takeIf { it.first == uri }?.second
     return RecordCardController(
         state = state,
-        photo = photo?.takeIf { it.first == uri }?.second,
+        photo = current,
+        share = { image -> viewModel.share(image, current?.let { PhotoOnlyImage(it.asAndroidBitmap()) }) },
         pick = {
             val target = runCatching { CardCameraCapture.newPhotoUri(context, keep = uri) }.getOrNull()
             if (target == null) {

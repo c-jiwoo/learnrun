@@ -19,7 +19,7 @@
     <string name="run_target_pace">목표 %1$s ~ %2$s</string>
     <string name="run_recovery_saved">%1$s · %2$s까지 저장했어요</string>
     <string name="run_remaining_label">남은 시간</string>
-    <string name="run_elapsed_label">시간</string>
+    <string name="run_elapsed_label">총 소요 시간</string>
     <string name="run_distance_label">거리</string>
     <string name="run_pace_label">페이스</string>
     <string name="run_average_pace_label">평균 페이스</string>
