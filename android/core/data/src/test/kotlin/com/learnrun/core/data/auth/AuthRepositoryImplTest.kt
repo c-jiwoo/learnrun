@@ -1076,7 +1076,6 @@ class AuthRepositoryImplTest {
                 defaultPhonePosition = null,
                 notificationTime = null,
                 notificationDays = emptyList(),
-                friendNotificationPublic = false,
             )
 
         private companion object {

@@ -100,7 +100,9 @@ data class RunSessionSnapshot(
     val pauseKind: PauseKind?,
     val stopped: Boolean,
     val signalLost: Boolean,
+    // 출발부터 흐른 시간. 일시정지·멈춤도 포함한다. 결과 화면·기록의 "총 시간"에만 쓴다.
     val elapsedMs: Long,
+    // 움직인 시간. 멈춤·일시정지 동안 늘지 않는다. 러닝 화면 타이머는 모두 이 값을 쓴다(019 FR-007).
     val movingMs: Long,
     val distanceMeters: Double,
     // 멈춤·신호 불량·거리 0이면 null.
@@ -138,6 +140,10 @@ data class RunSessionSnapshot(
     val continuousGoalMs: Long? = null,
     val currentContinuousMs: Long? = null,
     val maxContinuousMs: Long? = null,
+    // 달리는 중 멈춘 지 얼마나 됐는지. 움직이거나 일시정지 중이면 0이다. 일시정지 동안에는 세지 않는다(019 FR-008).
+    val stoppedForMs: Long = 0,
+    // 지금 일시정지한 지 얼마나 됐는지. 일시정지 중이 아니면 0이다. 움직인 시간과 따로 보인다(019 FR-007).
+    val pausedForMs: Long = 0,
     // 거리 고정과 늘리기의 목표 거리. 늘리기의 완료 기준은 고정 시간이다(FR-039).
     val goalDistanceMeters: Double? = null,
     val journeyKind: com.learnrun.core.domain.model.stage.JourneyKind? = null,

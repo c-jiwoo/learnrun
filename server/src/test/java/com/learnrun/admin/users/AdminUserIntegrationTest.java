@@ -87,18 +87,11 @@ class AdminUserIntegrationTest extends AdminApiTest {
   }
 
   @Test
-  @DisplayName("상세는 동의·스테이지·달리기·스트릭·XP·친구를 모으고 민감한 값은 내보내지 않는다")
+  @DisplayName("상세는 동의·스테이지·달리기·스트릭·XP를 모으고 민감한 값은 내보내지 않는다")
   @SneakyThrows
   void detail() {
     JsonNode pair = signedUp("google-detail");
     UUID userId = UUID.fromString(pair.get("userId").asText());
-    UUID friend = insertUser("친구", "2026-10-01T00:00:00Z");
-    jdbc.update(
-        "INSERT INTO friendships (user_a, user_b, created_at) VALUES (LEAST(?::uuid, ?::uuid), GREATEST(?::uuid, ?::uuid), now())",
-        userId,
-        friend,
-        userId,
-        friend);
     givenStage(userId);
     insertCompletedRun(userId, "2026-10-26T22:00:00Z", 5000.0);
     insertCompletedRun(userId, "2026-10-28T22:00:00Z", 3200.5);
@@ -127,7 +120,7 @@ class AdminUserIntegrationTest extends AdminApiTest {
     assertEquals(2, body.get("engagement").get("currentStreak").asInt());
     assertEquals(5, body.get("engagement").get("bestStreak").asInt());
     assertEquals(42, body.get("engagement").get("totalXp").asInt());
-    assertEquals(1, body.get("friendCount").asInt());
+    assertFalse(body.has("friendCount"));
     String raw = result.getResponse().getContentAsString().toLowerCase();
     for (String needle : List.of("birth", "provider", "google-detail", "routepoints", "latitude")) {
       assertFalse(raw.contains(needle), needle);

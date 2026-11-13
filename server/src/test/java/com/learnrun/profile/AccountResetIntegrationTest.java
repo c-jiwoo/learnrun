@@ -33,25 +33,16 @@ import org.springframework.test.web.servlet.MvcResult;
  * 않았다는 실패가 나므로, 이 테스트·{@link AccountResetService}·data-model 18절 표를 같이 고친다.
  */
 class AccountResetIntegrationTest extends EmbeddedPostgresSpringTest {
-  /** 사용자를 가리키는 열 이름. 친구 표는 양쪽 계정을 다른 이름으로 가진다. */
-  private static final List<String> ACCOUNT_COLUMNS =
-      List.of(
-          "user_id",
-          "requester_id",
-          "addressee_id",
-          "user_a",
-          "user_b",
-          "blocker_id",
-          "blocked_id",
-          "target_user_id");
+  /** 사용자를 가리키는 열 이름. */
+  private static final List<String> ACCOUNT_COLUMNS = List.of("user_id", "target_user_id");
 
   /**
-   * 초기화 뒤에도 남는 표(spec FR-031 "남김"). user_profiles는 기본값 행 하나로 다시 만든다. nickname_migration_v51_backup은
-   * 닉네임(계정 정보)을 V51에서 바꾼 기록이라 초기화 대상이 아니고, 탈퇴하면 FK로 지워진다.
+   * 초기화 뒤에도 남는 표(spec FR-031 "남김"). user_profiles는 기본값 행 하나로 다시 만든다. nickname_migration_v52_backup은
+   * 닉네임(계정 정보)을 V52에서 바꾼 기록이라 초기화 대상이 아니고, 탈퇴하면 FK로 지워진다.
    */
   private static final Set<String> KEPT =
       Set.of(
-          "public.nickname_migration_v51_backup",
+          "public.nickname_migration_v52_backup",
           "public.consent_records",
           "public.auth_sessions",
           "public.deletion_challenges",
@@ -76,10 +67,10 @@ class AccountResetIntegrationTest extends EmbeddedPostgresSpringTest {
     String subject = "google-reset-owner";
     JsonNode phone = signedUp(subject, signup());
     JsonNode tablet = json(signIn(subject, null));
-    JsonNode otherPair = signedUp("google-reset-friend", signup());
+    JsonNode otherPair = signedUp("google-reset-other", signup());
     UUID owner = UUID.fromString(phone.get("userId").asText());
     UUID other = UUID.fromString(otherPair.get("userId").asText());
-    seed(owner, other, "ABCDEFGH");
+    seed(owner);
     UUID otherRun = run(other);
     UUID otherJourney = journey(other, UUID.randomUUID());
     fixedTimeDistance(otherRun);
@@ -163,9 +154,8 @@ class AccountResetIntegrationTest extends EmbeddedPostgresSpringTest {
     assertEquals(401, refresh(tablet.get("refreshToken").asText()).getResponse().getStatus());
     assertEquals(200, refresh(phone.get("refreshToken").asText()).getResponse().getStatus());
 
-    // 친구 상대 계정의 다른 데이터는 남고, 둘 사이 관계·요청·차단은 지워진다.
+    // 다른 계정의 데이터는 남는다.
     assertEquals(1, count("runs", other));
-    assertEquals(1, count("friend_codes", other));
     assertEquals(
         otherJourney,
         jdbc.queryForObject("SELECT id FROM journeys WHERE user_id = ?", UUID.class, other));
@@ -438,8 +428,8 @@ class AccountResetIntegrationTest extends EmbeddedPostgresSpringTest {
         at());
   }
 
-  /** 계정 열이 있는 모든 표에 [owner] 행을 넣는다. 친구 표는 [friend]와의 관계로 넣는다. */
-  private void seed(UUID owner, UUID friend, String friendCode) {
+  /** 계정 열이 있는 모든 표에 [owner] 행을 넣는다. */
+  private void seed(UUID owner) {
     OffsetDateTime at = at();
     UUID runId = run(owner);
     jdbc.update(
@@ -722,63 +712,7 @@ class AccountResetIntegrationTest extends EmbeddedPostgresSpringTest {
         at,
         at.plusDays(365));
 
-    // 014 친구: 관계·요청·차단은 상대 계정과 양방향으로, 코드·알림 판정·push 기기는 이 계정 것만
-    jdbc.update(
-        "INSERT INTO friend_codes (code, user_id, issued_at) VALUES (?, ?, ?)",
-        friendCode,
-        owner,
-        at);
-    jdbc.update(
-        "INSERT INTO friend_codes (code, user_id, issued_at) VALUES ('BCDEFGHJ', ?, ?)",
-        friend,
-        at);
-    jdbc.update(
-        """
-        INSERT INTO friend_requests (id, requester_id, addressee_id, status, created_at, expires_at)
-        VALUES (?, ?, ?, 'PENDING', ?, ?)
-        """,
-        UUID.randomUUID(),
-        owner,
-        friend,
-        at,
-        at.plusDays(7));
-    jdbc.update(
-        """
-        INSERT INTO friend_requests (id, requester_id, addressee_id, status, created_at, expires_at, responded_at)
-        VALUES (?, ?, ?, 'CANCELLED', ?, ?, ?)
-        """,
-        UUID.randomUUID(),
-        friend,
-        owner,
-        at,
-        at.plusDays(7),
-        at);
-    jdbc.update(
-        "INSERT INTO friendships (user_a, user_b, created_at) VALUES (LEAST(?::uuid, ?::uuid), GREATEST(?::uuid, ?::uuid), ?)",
-        owner,
-        friend,
-        owner,
-        friend,
-        at);
-    jdbc.update(
-        "INSERT INTO friend_blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)",
-        friend,
-        owner,
-        at);
-    jdbc.update(
-        "INSERT INTO friend_run_daily (user_id, local_date, run_id, sent_at, recipient_count, today) VALUES (?, DATE '2026-11-02', ?, ?, 1, true)",
-        owner,
-        runId,
-        at);
-    jdbc.update(
-        """
-        INSERT INTO friend_run_checks (run_id, user_id, local_date, outcome, checked_at, ended_at, moving_ms)
-        VALUES (?, ?, DATE '2026-11-02', 'SENT', ?, ?, 1000)
-        """,
-        runId,
-        owner,
-        at,
-        at);
+    // 018 주간 리포트 알림 push 기기
     jdbc.update(
         """
         INSERT INTO push_devices (user_id, device_id, platform, fcm_token, app_version, registered_at, last_seen_at)

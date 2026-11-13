@@ -10,7 +10,7 @@
     "ruleVersions": {
       "tracking": "tracking-4"
     },
-    "initialDataHash": "6b46fe3372149def74775fd484adc8f90955f55a34d2c4bf337842e3fade9bc1"
+    "initialDataHash": "80e80b50a0413722ebd6589ba115514d54270c8fb1f2c1ba310ff86881f578c5"
   },
   "initialData": {
     "profile": {
@@ -40,8 +40,7 @@
           "defaultRunMode": "PHONE",
           "defaultPhonePosition": "POCKET",
           "notificationTime": null,
-          "notificationDays": [],
-          "friendNotificationPublic": false
+          "notificationDays": []
         },
         "watchConnected": false,
         "revision": 1,

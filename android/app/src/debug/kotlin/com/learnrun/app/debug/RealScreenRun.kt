@@ -42,7 +42,7 @@ internal fun runGroup() =
                             run("빠름 · 메트로놈 꺼짐 (222:2)", RunUiState(fast)),
                             run("케이던스 떨어짐 (224:2)", RunUiState(cadenceDrop, metronomeSuggested = true)),
                             run("느림", RunUiState(inRange.copy(currentPaceSecPerKm = 497.0, paceState = PaceState.SLOW))),
-                            run("일시정지 (225:2)", RunUiState(paused(PauseKind.MANUAL)), RunDemo.extras.copy(pausedForMs = 42_000)),
+                            run("일시정지 (225:2)", RunUiState(paused(PauseKind.MANUAL))),
                             // 006 FR-038·FR-044(2026-11-12): 멈춤·일시정지에서 남은 시간을 처음부터 다시 세지 않는다.
                             run(
                                 "늘리기 일시정지 · 이어 세기",
@@ -53,12 +53,14 @@ internal fun runGroup() =
                                         remainingDistanceMeters = 2_800.0,
                                     ),
                                 ),
-                                RunDemo.extras.copy(pausedForMs = 42_000),
                             ),
                             run(
                                 "버티기 일시정지 · 18초 뒤 자동 종료",
-                                RunUiState(paused(PauseKind.MANUAL).copy(journeyKind = JourneyKind.HOLD, restRemainingMs = 18_000)),
-                                RunDemo.extras.copy(pausedForMs = 12_000),
+                                RunUiState(
+                                    paused(
+                                        PauseKind.MANUAL,
+                                    ).copy(journeyKind = JourneyKind.HOLD, restRemainingMs = 18_000, pausedForMs = 12_000),
+                                ),
                             ),
                             run(
                                 "버티기 멈춤 · 24초 뒤 자동 종료",
@@ -155,6 +157,7 @@ private fun paused(kind: PauseKind) =
         pauseKind = kind,
         elapsedMs = ms(9, 54),
         movingMs = ms(9, 12),
+        pausedForMs = 42_000,
         distanceMeters = 1_170.0,
         currentPaceSecPerKm = null,
         paceState = null,

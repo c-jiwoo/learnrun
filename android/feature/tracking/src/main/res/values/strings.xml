@@ -16,7 +16,7 @@
     <!-- 달리기 화면(FR-002·FR-003). -->
     <string name="run_remaining_time">남은 시간</string>
     <string name="run_remaining_distance">남은 거리</string>
-    <string name="run_elapsed">총 소요 시간</string>
+    <string name="run_moving_time">움직인 시간</string>
     <string name="run_distance_unit">km</string>
     <string name="run_current_pace">현재 페이스</string>
     <string name="run_average_pace">평균 페이스</string>
@@ -24,7 +24,7 @@
     <string name="run_heart_rate">심박</string>
     <string name="run_no_value">-</string>
     <string name="run_paused">일시정지 중</string>
-    <string name="run_stopped">멈춤(판정 제외)</string>
+    <string name="run_stopped">멈췄어요</string>
     <string name="run_signal_lost">위치 신호가 약해요</string>
     <string name="run_goal_completed">목표를 달성해서 러닝을 마칠게요</string>
     <string name="run_pause">일시정지</string>
@@ -147,7 +147,7 @@
     <!-- 버티기 쉬는 시간 제한(006 FR-044). 멈춤·일시정지가 30초 이어지면 자동으로 끝난다. -->
     <string name="run_paused_rest_title">%1$d초 뒤 러닝이 끝나요</string>
     <string name="run_paused_rest_notice">30초 넘게 멈추면 러닝이 자동으로 끝나요. 그 전에 다시 달리면 이어서 세요.</string>
-    <string name="run_stopped_rest">멈춤 · %1$d초 뒤 종료</string>
+    <string name="run_stopped_rest">멈췄어요 · %1$d초 뒤 종료</string>
     <string name="run_streak_continues">다시 달리면 이어서 세요</string>
     <string name="run_distance_value">%1$skm</string>
     <string name="run_object_eul">%1$s을</string>

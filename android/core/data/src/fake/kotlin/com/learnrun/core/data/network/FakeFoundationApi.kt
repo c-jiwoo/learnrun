@@ -722,9 +722,6 @@ class FakeFoundationApi(
                 defaultPhonePosition = null,
                 notificationTime = null,
                 notificationDays = emptyList(),
-                friendNotificationPublic = false,
-                friendNotificationReceive = true,
-                friendSharePromptedAt = null,
             )
 
         private val READS =

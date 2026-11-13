@@ -1,7 +1,7 @@
 package com.learnrun.feedback.weekly.notify;
 
-import com.learnrun.friends.notify.FriendPushMessage;
-import com.learnrun.friends.push.PushMessage;
+import com.learnrun.push.PushIds;
+import com.learnrun.push.PushMessage;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -14,7 +14,7 @@ import java.util.UUID;
  * 앱이 {@code phraseKey}로 고른다. 수치 요약·통증·심박·피로 같은 건강 정보와 숫자는 넣지 않고 소속 주만 보낸다(FR-031).
  *
  * @param recipientId 받는 사용자. FCM token을 찾는 데만 쓰고 data에 넣지 않는다.
- * @param accountHint 받는 계정 대조 값(014와 같음). 앱이 로그인 계정과 다르면 버린다.
+ * @param accountHint 받는 계정 대조 값. 앱이 로그인 계정과 다르면 버린다.
  * @param weekStart 소속 주 월요일. 앱이 이 주의 상세를 연다.
  */
 public record WeeklyReportPushMessage(UUID recipientId, String accountHint, LocalDate weekStart)
@@ -63,7 +63,7 @@ public record WeeklyReportPushMessage(UUID recipientId, String accountHint, Loca
     return "WeeklyReportPushMessage[weekStart="
         + weekStart
         + ", recipient="
-        + FriendPushMessage.shortHash(recipientId)
+        + PushIds.shortHash(recipientId)
         + "]";
   }
 }

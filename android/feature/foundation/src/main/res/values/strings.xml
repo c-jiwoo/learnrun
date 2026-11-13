@@ -169,7 +169,6 @@
     <string name="account_reset_deleted_runs">러닝 기록, 스테이지, 측정 결과</string>
     <string name="account_reset_deleted_rewards">XP, 연속 기록, 주간 가이드</string>
     <string name="account_reset_deleted_profile">목표, 체중 기록, 알림 설정, AI 피드백</string>
-    <string name="account_reset_deleted_friends">친구 목록, 친구 요청, 차단 목록</string>
     <string name="account_reset_kept_label">남는 것</string>
     <string name="account_reset_kept_account">로그인 계정과 닉네임</string>
     <string name="account_reset_kept_consent">가입할 때 한 동의</string>

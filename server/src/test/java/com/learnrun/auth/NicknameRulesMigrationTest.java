@@ -17,7 +17,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * V51 닉네임 규칙(019 FR-002, research R3). V50까지 쌓인 닉네임에서 허용 밖 글자를 지우고, 2자 미만은 {@code 러너}, 겹치는 값은 늦게
+ * V52 닉네임 규칙(019 FR-002, research R3). V51까지 쌓인 닉네임에서 허용 밖 글자를 지우고, 2자 미만은 {@code 러너}, 겹치는 값은 늦게
  * 가입한 계정부터 숫자를 붙인 뒤 글자 CHECK와 대소문자 무시 유일 제약을 건다.
  */
 class NicknameRulesMigrationTest {
@@ -27,7 +27,7 @@ class NicknameRulesMigrationTest {
   @Test
   void 기존_닉네임을_정리하고_유일_제약을_건다() {
     DataSource db = EmbeddedPostgresSupport.newDatabase();
-    EmbeddedPostgresSupport.flyway(db, "50").migrate();
+    EmbeddedPostgresSupport.flyway(db, "51").migrate();
     JdbcTemplate jdbc = new JdbcTemplate(db);
     UUID spaced = insertUser(jdbc, "달리는 러너!", 0);
     UUID emoji = insertUser(jdbc, "😀a", 1);
@@ -42,7 +42,7 @@ class NicknameRulesMigrationTest {
 
     var result = EmbeddedPostgresSupport.flyway(db).migrate();
 
-    assertTrue(result.migrations.stream().anyMatch(it -> it.version.equals("51")));
+    assertTrue(result.migrations.stream().anyMatch(it -> it.version.equals("52")));
     assertEquals("달리는러너", nickname(jdbc, spaced));
     // 한 글자만 남으면 기본 닉네임이 된다. 홑자모만 있던 닉네임도 같다. 겹치는 두 번째부터 숫자가 붙는다.
     assertEquals("러너", nickname(jdbc, emoji));
@@ -63,23 +63,23 @@ class NicknameRulesMigrationTest {
     // 바뀐 닉네임만 이전 값과 함께 백업 표에 남는다.
     assertEquals(
         7,
-        jdbc.queryForObject("SELECT count(*) FROM nickname_migration_v51_backup", Integer.class));
+        jdbc.queryForObject("SELECT count(*) FROM nickname_migration_v52_backup", Integer.class));
     assertEquals(
         "달리는 러너!",
         jdbc.queryForObject(
-            "SELECT old_nickname FROM nickname_migration_v51_backup WHERE user_id = ?",
+            "SELECT old_nickname FROM nickname_migration_v52_backup WHERE user_id = ?",
             String.class,
             spaced));
     assertEquals(
         "RUNNER3",
         jdbc.queryForObject(
-            "SELECT new_nickname FROM nickname_migration_v51_backup WHERE user_id = ?",
+            "SELECT new_nickname FROM nickname_migration_v52_backup WHERE user_id = ?",
             String.class,
             upper));
     assertEquals(
         0,
         jdbc.queryForObject(
-            "SELECT count(*) FROM nickname_migration_v51_backup WHERE user_id IN (?, ?, ?)",
+            "SELECT count(*) FROM nickname_migration_v52_backup WHERE user_id IN (?, ?, ?)",
             Integer.class,
             first,
             taken,
@@ -88,7 +88,7 @@ class NicknameRulesMigrationTest {
     assertEquals(
         0,
         jdbc.queryForObject(
-            "SELECT count(*) FROM pg_indexes WHERE indexname = 'users_nickname_lower_v51_tmp'",
+            "SELECT count(*) FROM pg_indexes WHERE indexname = 'users_nickname_lower_v52_tmp'",
             Integer.class));
 
     // 대소문자만 다른 새 닉네임은 유일 제약에 걸린다.

@@ -1,3 +1,5 @@
+> 2026-11-13(S15P31E104-550): 친구 기능 제거로 `friendCount`, 친구 요청 수집 정보, 친구 요청·친구 맺기 활동을 응답에서 뺐다. 기기 등록 정보는 공용 `push_devices`에서 계속 읽는다.
+
 # Data Model: 내부망 전용 어드민 콘솔
 
 새 표는 두 개(`operator_sessions`, `admin_audit_log`)다. 유저 요약과 현황 지표는 기존 표에서 읽기만 하고 저장하지 않는다. migration 번호는 dev 마지막 정수 다음으로 한다. 011이 V31·V32를 먼저 써서 `V33__admin_console.sql`이다(tasks T046·T047).
@@ -67,7 +69,6 @@ learnrun:
 | `stage` (`currentStageNumber`, `axis`, `reachedAt`) | `stage_states`. 없으면 null(온보딩 전) |
 | `runs` (`count`, `completedCount`, `totalDistanceMeters`, `lastStartedAt`) | `runs`. 거리는 `(tracking->>'distanceMeters')::double precision`의 합, `completed IS TRUE`만 |
 | `engagement` (`currentStreak`, `bestStreak`, `totalXp`) | 현재 연속 기록은 `streak_weeks`에서 마지막 닫힌 주부터 거꾸로 이어진 `success IS TRUE` 주 수, 최고는 `streak_best`, XP는 `xp_awards.amount` 합 |
-| `friendCount` | `friendships`에서 `user_a` 또는 `user_b`가 이 유저인 행 수 |
 
 내보내지 않는 것(FR-009): `users.provider_subject`, `age_verified_on`, `user_profiles.birth_year`, `runs.tracking`의 `routePoints` 등 좌표, 토큰·세션 hash.
 
