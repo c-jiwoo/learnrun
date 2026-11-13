@@ -146,31 +146,23 @@ fun WeightScreen(
                         val manual = stringResource(R.string.weight_manual)
                         val health = stringResource(R.string.weight_health)
                         WeightText(stringResource(R.string.weight_legend))
+                        val chartPoints =
+                            trend.points.map { point ->
+                                ChartPoint(
+                                    point.localDate.toEpochDay().toDouble(),
+                                    point.weightKg,
+                                    "${point.localDate} ${if (point.source == WeightRecordSource.MANUAL) manual else health}",
+                                    if (point.source == WeightRecordSource.MANUAL) ChartMarker.CIRCLE else ChartMarker.SQUARE,
+                                )
+                            }
                         LineChart(
-                            series =
-                                listOf(
-                                    LineChartSeries(
-                                        "daily-weight",
-                                        stringResource(R.string.weight_trend),
-                                        trend.points.map { point ->
-                                            ChartPoint(
-                                                point.localDate.toEpochDay().toDouble(),
-                                                point.weightKg,
-                                                "${point.localDate} ${if (point.source == WeightRecordSource.MANUAL) manual else health}",
-                                                if (point.source == WeightRecordSource.MANUAL) ChartMarker.CIRCLE else ChartMarker.SQUARE,
-                                            )
-                                        },
-                                    ),
-                                ),
+                            series = listOf(LineChartSeries("daily-weight", stringResource(R.string.weight_trend), chartPoints)),
                             contentDescription = stringResource(R.string.weight_trend),
                             modifier = Modifier.testTag("weight_chart"),
                             xAxis =
                                 ChartAxis(
-                                    range =
-                                        singleDateRange(
-                                            trend.points.map { it.localDate.toEpochDay().toDouble() },
-                                            SINGLE_DATE_PADDING_DAYS.toDouble(),
-                                        ),
+                                    // 날짜가 하루뿐이면 앞뒤 3일만 보인다(S15P31E104-572).
+                                    range = singleDateRange(chartPoints.map { it.x }, SINGLE_DATE_PADDING_DAYS.toDouble()),
                                     formatter = { LocalDate.ofEpochDay(it.toLong()).toString() },
                                 ),
                             yAxis = ChartAxis(formatter = { "${number(it)} kg" }),
