@@ -14,7 +14,6 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
-import com.learnrun.app.AppFeatureFlags
 import com.learnrun.app.R
 import com.learnrun.app.settings.SettingsItem
 import com.learnrun.app.settings.SettingsTestTags
@@ -39,16 +38,12 @@ class NavigationShellTest {
         @StringRes id: Int,
     ) = composeRule.activity.getString(id)
 
-    private fun setShell(
-        hasValidMeasurement: Boolean = false,
-        flags: AppFeatureFlags = AppFeatureFlags(),
-    ) {
+    private fun setShell(hasValidMeasurement: Boolean = false) {
         val reader = if (hasValidMeasurement) FakeTodayRunPlanReader(readyStagePlan()) else null
         composeRule.setContent {
             LearnRunTheme(darkTheme = false) {
                 LearnRunNavHost(
                     hasValidMeasurement = hasValidMeasurement,
-                    featureFlags = flags,
                     todayRunPlanReader = reader,
                 )
             }
@@ -71,26 +66,11 @@ class NavigationShellTest {
             }
 
     @Test
-    fun `MVP1 하단 탭은 홈·기록·설정 세 개다`() {
+    fun `하단 탭은 홈·기록·설정 세 개다`() {
         setShell()
 
         assertEquals(
             listOf(string(R.string.tab_stage), string(R.string.tab_records), string(R.string.tab_settings)),
-            tabLabels(),
-        )
-    }
-
-    @Test
-    fun `MVP2 플래그를 켜면 친구 탭이 설정 앞에 붙는다`() {
-        setShell(flags = AppFeatureFlags(friendsEnabled = true))
-
-        assertEquals(
-            listOf(
-                string(R.string.tab_stage),
-                string(R.string.tab_records),
-                string(R.string.tab_friends),
-                string(R.string.tab_settings),
-            ),
             tabLabels(),
         )
     }

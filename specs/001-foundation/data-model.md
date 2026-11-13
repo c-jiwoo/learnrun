@@ -1,3 +1,5 @@
+> 2026-11-13(S15P31E104-550): 서버는 새 Flyway 마이그레이션으로 친구 표(`friend_*`, `friendships`)와 `user_profiles.friend_notification_public`·`friend_notification_receive`·`friend_share_prompted_at`을 삭제했다. 앱은 Room 27→28 AutoMigration으로 친구 캐시 표와 프로필의 친구 열을 삭제했다. 구버전 프로필 요청의 세 친구 키는 받아서 무시하고, 응답에는 `friendNotificationPublic: false`만 고정값으로 남긴다. `push_devices`는 018 주간 리포트용으로 유지한다.
+
 ﻿# 공통 데이터 모델 1.1.0
 
 001의 Key Entities 18개 항목을 아래에 모두 매핑한다(2026-11-06에 여정·고정 시간 안 거리 기록을 더했다). 이름·뜻은 spec을 따르고 저장용 식별자·revision만 추가한다. `?`는 null 허용이며 그 외 필드는 필수다. 목록은 기본 `[]`이고 `null`은 미측정·해당 없음·아직 미확정을 뜻한다. 0으로 대체하지 않는다.
@@ -38,7 +40,7 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 | status, purgeAt | `ACTIVE/DELETION_PENDING`, Instant? | 요청 즉시 DELETION_PENDING·session 폐기, purgeAt = 요청 + 30일(FR-004). |
 | ageVerifiedAt, ageVerifiedOn | Instant, LocalDate | 서버 만 14세 검사 통과 증거. 입력 birthDate는 가입 검증 후 폐기한다(FR-005). |
 | dataResetAt | Instant? | (2026-10-30, US7) 마지막 기록 초기화 시각. 초기화한 적이 없으면 null. 로그인 응답 `TokenPair.dataResetAt`으로 내보내 다른 기기가 잠가 둔 이전 DB를 지우게 한다(FR-034, 18절). |
-| accountHint | String | (1.1.0) 서버가 계정마다 만든 무작위 값의 SHA-256 앞 16자(hex). 로그인 응답(`TokenPair.accountHint`)으로 받아 기기에 보관한다. 012 탈퇴 FCM 메시지 대조용으로 더했으나 2026-10-22 012가 서버 푸시(FCM)를 뺐고, 지금은 014 친구 push가 읽는다. 서버가 FCM data에 받는 사람의 accountHint를 넣고, 앱은 기기에 보관한 값과 다르면(로그아웃·계정 전환 뒤 늦게 온 메시지) 표시하지 않는다(014 contracts/fcm-messages.md). 계정 식별자로 쓰지 않는다. |
+| accountHint | String | (1.1.0) 서버가 계정마다 만든 무작위 값의 SHA-256 앞 16자(hex). 로그인 응답(`TokenPair.accountHint`)으로 받아 기기에 보관한다. 012 탈퇴 FCM 메시지 대조용으로 더했으나 2026-10-22 012가 서버 푸시(FCM)를 뺐고, 지금은 018 주간 리포트 push가 읽는다. 서버가 FCM data에 받는 사람의 accountHint를 넣고, 앱은 기기에 보관한 값과 다르면(로그아웃·계정 전환 뒤 늦게 온 메시지) 표시하지 않는다(018 contracts/android-interfaces.md). 계정 식별자로 쓰지 않는다. |
 
 삭제 완료는 행 제거로 표현한다. 30일 내 Google subject 재가입·복구를 막는다. 보관 데이터는 서비스 조회에서 격리하며 기간 종료 시 원본·복제본·개인 로그·백업 복원 절차까지 삭제 정책을 적용한다. 011의 가명 학습 데이터는 별도 보관 정책과 철회 규칙을 따른다. 로그인 실패·가입 취소는 User를 만들지 않는다.
 
@@ -54,9 +56,7 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 | currentWeightKg, birthYear | Kg?, Int? | 체중은 선택. 생년은 현재 연도 이하 양수이며 심박 계산용 선택값이다. 가입 나이 검증을 대체하지 않는다. |
 | defaultRunMode, defaultPhonePosition | RunMode, PhonePosition? | 러닝 방식 기본 PHONE. (1.1.0) 휴대폰 위치는 첫 사용자 null이고 출발에 성공하면 005가 채운다. |
 | notificationTime, notificationDays | LocalTime?, Set<Int> | ISO 요일 1~7, 중복 금지. 알림 선택 시 시간·요일을 함께 저장한다. 켜짐 여부는 012 소유다. |
-| watchConnected, friendNotificationPublic | Boolean, Boolean | 초기 false. watchConnected는 사용자가 워치를 연결했는지 남긴 이력이며 현재 연결 상태(013 `WatchStatus`)를 대신하지 않는다. 013이 연결·해제 때 PATCH로 바꾼다. friendNotificationPublic은 014 "내 러닝 알리기"다(MVP2). |
-| friendNotificationReceive | Boolean | (1.2.0, 014) "친구 러닝 알림 받기". 초기 true. 서버 열 `friend_notification_receive boolean NOT NULL DEFAULT true`. 1.1.0 클라이언트가 PATCH에 넣지 않으면 유지한다. |
-| friendSharePromptedAt | Instant? | (1.2.0, 014) 첫 친구 질문에 답한 시각. 초기 null. 한 번 채우면 null로 되돌리지 않고, PATCH의 명시적 null은 무시한다. |
+| watchConnected | Boolean | 초기 false. watchConnected는 사용자가 워치를 연결했는지 남긴 이력이며 현재 연결 상태(013 `WatchStatus`)를 대신하지 않는다. 013이 연결·해제 때 PATCH로 바꾼다. |
 | heightCm | Double? | (1.3.0) 신장(cm). 선택값이며 초기 null. 100~250, 0.1 단위(초안 값). 서버 열 `height_cm numeric(4,1)`. 범위 밖이나 소수 둘째 자리 값은 거절한다. |
 | sex | `MALE/FEMALE/UNSPECIFIED`? | (1.3.0) 성별. 선택값이며 초기 null. null은 아직 받지 않은 값, UNSPECIFIED는 "선택 안 함"을 고른 값이다. 체중은 기존 currentWeightKg(011 체중 기록)를 쓴다. |
 | weeklyReportNotificationReceive | Boolean | (1.5.0, 018) "주간 리포트 알림". 초기 true. 서버 열 `weekly_report_notification_receive boolean NOT NULL DEFAULT true`. 1.4.0 클라이언트가 PATCH에 넣지 않으면 유지한다. 기록 초기화 뒤 true로 돌아간다. 012 알림 설정과 서로 영향이 없다. |
@@ -317,7 +317,7 @@ Key Entities의 `달리기 기록 식별·시작 조건`과 `달리기 기록`�
 | `auth_sessions` | 001 | 일부 | 요청한 session의 family는 남기고 나머지는 `revoked_at`을 채운다 |
 | `deletion_challenges` | 001 | 남김 | 쓴 token은 `consumed_at`이 채워지고 만료 뒤 `AccountPurgeJob`이 지운다 |
 | `admin_audit_log` | 016 | 남김 | 운영자 감사 기록. FK 없이 `target_user_id`만 가진다 |
-| `user_profiles` | 001·002·014·018 | 기본값 | 행을 지우고 가입 때와 같은 기본 행(`user_id`, `updated_at`)을 다시 넣는다. revision은 0부터. 018 주간 리포트 알림(`weekly_report_notification_receive`)도 기본값(켜짐)이 된다 |
+| `user_profiles` | 001·002·018 | 기본값 | 행을 지우고 가입 때와 같은 기본 행(`user_id`, `updated_at`)을 다시 넣는다. revision은 0부터. 018 주간 리포트 알림(`weekly_report_notification_receive`)도 기본값(켜짐)이 된다 |
 | `onboarding_progress` | 002 | 지움 | 행이 없으면 온보딩 처음부터 |
 | `runs` (+ `check_ins`, `run_calorie_estimates`, `run_target_distance_measurements`, `run_fixed_time_distance_measurements`(1.6.0) cascade) | 001 | 지움 | |
 | `measurement_results`, `ladder_reservations`, `goal_change_reservations`, `stage_states`, `journeys`(1.6.0), `ladder_replacement_history` | 001·003·004 | 지움 | FK에 cascade가 없는 표가 있어 참조하는 쪽부터 지운다 |
@@ -327,8 +327,7 @@ Key Entities의 `달리기 기록 식별·시작 조건`과 `달리기 기록`�
 | `xp_awards`, `streak_weeks`, `streak_best`, `notification_settings`, `reminder_logs` | 012 | 지움 | `engagement_change_seq` sequence는 전역이라 그대로 |
 | `distance_milestone_streams`, `distance_milestones`, `distance_milestone_changes`, `weight_records` | 011 | 지움 | |
 | `training_link.pseudonym_links`(+ `pseudonym_run_links` cascade), `training_link.training_jobs`, `training.training_records` | 011 | 지움 | 이 계정 가명 키의 학습 기록까지 바로 지운다. 초기화 뒤 run은 새 가명 키로 다시 모은다 |
-| `friend_codes`, `friend_requests`, `friendships`, `friend_blocks` | 014 | 지움 | 요청·관계·차단은 이 계정이 어느 쪽이든 지운다 |
-| `friend_run_daily`, `friend_run_checks`, `push_devices` | 014 | 지움 | push 기기는 앱이 다음 실행 때 다시 등록한다 |
+| `push_devices` | 공용 push(018 사용) | 지움 | push 기기는 앱이 다음 실행 때 다시 등록한다 |
 | `change_log`, `sync_mutations` | 001 | 지움 | changeSeq는 1부터 다시 시작한다. 이전 cursor를 가진 기기는 session이 폐기돼 다시 로그인하며, 로그인 때 기기 DB를 지운다 |
 | `auth_challenges`, `operator_sessions`, `feedback_review_samples`, `feedback_settings`, `feedback_settings_history`, `consent_documents` | 001·010·016 | 해당 없음 | 계정 식별자가 없다 |
 
