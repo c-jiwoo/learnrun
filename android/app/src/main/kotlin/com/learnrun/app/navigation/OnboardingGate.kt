@@ -56,28 +56,39 @@ private val GATED_ROUTES =
         LearnRunRoutes.REASSESSMENT_START,
     )
 
-/** 아직 모르면(completed == null) 돌리지 않는다. 계정 DB를 읽기 전에 홈이 온보딩으로 튀지 않게 한다. */
+/**
+ * 아직 모르면(completed == null) 돌리지 않는다. 계정 DB를 읽기 전에 홈이 온보딩으로 튀지 않게 한다.
+ * [stageReady]는 홈 계획이 READY인지다. 스테이지는 온보딩과 첫 측정을 마쳐야 생기므로 true면 온보딩 진행 상태와 관계없이 돌리지 않는다.
+ * 다시 로그인해 새로 받은 계정 DB에는 온보딩 진행 상태 행이 없어 completed가 false로 온다(S15P31E104-549).
+ * 계획을 읽는 중(null)에도 돌리지 않고 값이 온 뒤에 판단한다.
+ */
 fun needsOnboarding(
     route: String?,
     completed: Boolean?,
-): Boolean = completed == false && route in GATED_ROUTES
+    stageReady: Boolean?,
+): Boolean = completed == false && stageReady == false && route in GATED_ROUTES
+
+/** 첫 실행 흐름(온보딩 → 권한 → 배터리 안내)이 끝난 뒤 갈 곳. 스테이지가 이미 있으면 첫 측정 대신 홈이다. */
+fun firstRunFlowExit(stageReady: Boolean?): String = if (stageReady == true) LearnRunRoutes.STAGE else LearnRunRoutes.FIRST_ASSESSMENT_START
 
 /**
  * T157: 002 `OnboardingRepository.observeCompleted()`가 false인데 막힌 곳에 오면 온보딩 이어 하기(`onboarding/resume`)로
  * 보내고 "온보딩을 마쳐요"를 보여 준다. 온보딩 graph route로 가면 002가 이어 할 단계를 고른다.
+ * 스테이지가 이미 있는 계정은 보내지 않는다([needsOnboarding]).
  */
 @Composable
 fun OnboardingGate(
     completed: Boolean?,
+    stageReady: Boolean?,
     currentRoute: String?,
     navController: NavController,
     snackbarHostState: SnackbarHostState,
 ) {
     val message = stringResource(R.string.onboarding_gate_message)
     val scope = rememberCoroutineScope()
-    LaunchedEffect(completed, currentRoute) {
+    LaunchedEffect(completed, stageReady, currentRoute) {
         val route = currentRoute ?: return@LaunchedEffect
-        if (!needsOnboarding(route, completed)) return@LaunchedEffect
+        if (!needsOnboarding(route, completed, stageReady)) return@LaunchedEffect
         navController.navigate(LearnRunRoutes.ONBOARDING) {
             popUpTo(route) { inclusive = true }
             launchSingleTop = true

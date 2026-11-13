@@ -534,11 +534,14 @@ fun LearnRunNavHost(
     // 로그아웃 동안에는 null을 모아 이전 계정 값을 지운다. 다시 로그인하면 새 계정 값이 올 때까지 게이트가 돌지 않는다.
     val completedFlow = remember(onboardingCompleted, signedIn) { onboardingCompleted?.takeIf { signedIn } ?: flowOf(null) }
     val completed by completedFlow.collectAsStateWithLifecycle(initialValue = null)
+    // 스테이지가 준비된 계정은 온보딩과 첫 측정을 이미 마쳤다. 다시 로그인해 받은 계정 DB에는 온보딩 진행 상태 행이 없어도
+    // 온보딩·첫 측정으로 보내지 않는다(S15P31E104-549). 계획을 읽는 중이면 null이다.
+    val stageReady = todayPlan?.let { it.readiness == StageReadiness.READY }
     // 014 링크로 받은 친구 코드는 로그인·온보딩이 끝난 뒤 꺼내 친구 추가 화면을 연다(research R5). 플래그가 꺼져 있으면 꺼내지 않는다.
     if (featureFlags.friendsEnabled && friends != null && pendingFriendCodes != null) {
         val pendingFlow = remember(pendingFriendCodes) { pendingFriendCodes.observe() }
         val pendingCode by pendingFlow.collectAsStateWithLifecycle(initialValue = null)
-        val onboarded = completed ?: (onboardingCompleted == null)
+        val onboarded = stageReady == true || (completed ?: (onboardingCompleted == null))
         LaunchedEffect(signedIn, onboarded, pendingCode) {
             if (signedIn && onboarded && pendingCode != null) {
                 pendingFriendCodes.consume()?.let { navController.navigate(FriendsRoutes.add(it.code)) }
@@ -547,6 +550,7 @@ fun LearnRunNavHost(
     }
     OnboardingGate(
         completed = if (signedIn) completed else null,
+        stageReady = stageReady,
         currentRoute = currentRoute,
         navController = navController,
         snackbarHostState = snackbarHostState,
@@ -1005,8 +1009,10 @@ fun LearnRunNavHost(
                     BatteryGuideRoute(
                         provider = permissionStateProvider,
                         onFinished = {
-                            navController.navigate(LearnRunRoutes.assessmentStart(MeasurementType.FIRST)) {
+                            // 스테이지가 이미 있으면 첫 측정을 다시 권하지 않고 홈으로 보낸다(S15P31E104-549).
+                            navController.navigate(firstRunFlowExit(stageReady)) {
                                 popUpTo(LearnRunRoutes.BATTERY_GUIDE) { inclusive = true }
+                                launchSingleTop = true
                             }
                         },
                         onBack = { navController.popBackOrStageHome() },
