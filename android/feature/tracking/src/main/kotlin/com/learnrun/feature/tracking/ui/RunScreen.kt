@@ -754,11 +754,8 @@ private fun paceGap(snapshot: RunSessionSnapshot): String? {
     val pace = snapshot.currentPaceSecPerKm ?: return null
     // 확정 상태(10초 연속)와 지금 페이스가 어긋나면 차이를 말하지 않는다. 범위 안인데 "1초 늦춰요"가 나오지 않게 한다(S15P31E104-574).
     val gap = paceGapSeconds(pace, target, snapshot.paceState)?.toInt() ?: return null
-    return when (snapshot.paceState) {
-        PaceState.FAST -> stringResource(R.string.run_pace_slow_down, gap)
-        PaceState.SLOW -> stringResource(R.string.run_pace_speed_up, gap)
-        else -> null
-    }
+    // 차이가 있으면 상태는 빠름·느림 중 하나다.
+    return stringResource(if (snapshot.paceState == PaceState.FAST) R.string.run_pace_slow_down else R.string.run_pace_speed_up, gap)
 }
 
 internal class Stat(

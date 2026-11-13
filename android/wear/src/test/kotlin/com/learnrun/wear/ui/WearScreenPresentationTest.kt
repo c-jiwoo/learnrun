@@ -112,6 +112,8 @@ class WearScreenPresentationTest {
         assertEquals("--'--\"", formatPace(null))
         assertEquals("--'--\"", formatPace(Double.NaN))
         assertEquals("7'35\"", formatPace(455.0))
+        // S15P31E104-574: 휴대폰처럼 초를 반올림한다.
+        assertEquals("8'02\"", formatPace(481.6))
         assertEquals("07:48", formatElapsed(468_000))
     }
 

@@ -34,4 +34,10 @@ class PaceSideTest {
         assertNull(paceGapSeconds(400.0, target, PaceState.IN_RANGE))
         assertNull(paceGapSeconds(400.0, target, null))
     }
+
+    @Test
+    fun `값이 아닌 페이스는 빠름으로 판정하지 않고 차이도 없다`() {
+        assertEquals(PaceState.IN_RANGE, paceSide(Double.NaN, target))
+        assertNull(paceGapSeconds(Double.NaN, target, PaceState.FAST))
+    }
 }

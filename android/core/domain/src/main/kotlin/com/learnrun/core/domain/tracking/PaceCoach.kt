@@ -5,6 +5,7 @@ import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.model.run.FatigueSignalKind
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlin.math.roundToLong
 
 /**
  * 페이스 상태 판정과 페이스 안내(FR-017~020, FR-041, research 5·6절, T060·T190·T191). 1초마다 [update]를 부른다.
@@ -354,12 +355,16 @@ class PaceCoach(
         target: PaceRange,
     ) {
         val margin = config.paceSlowMarginSecPerKm
-        if (pace > target.slowSecPerKm + margin) {
+        // 상태 판정([paceSide])과 같이 화면에 보이는 초 단위 값으로 비교한다(S15P31E104-574).
+        val shown = pace.roundToLong().toDouble()
+        val fast = target.fastSecPerKm.roundToLong().toDouble()
+        val slow = target.slowSecPerKm.roundToLong().toDouble()
+        if (shown > slow + margin) {
             if (deepSlowSinceMs == null) deepSlowSinceMs = nowMs
         } else {
             deepSlowSinceMs = null
         }
-        if (pace <= target.slowSecPerKm - margin && pace >= target.fastSecPerKm) {
+        if (shown <= slow - margin && shown >= fast) {
             if (deepInSinceMs == null) deepInSinceMs = nowMs
         } else {
             deepInSinceMs = null

@@ -11,6 +11,8 @@ fun paceSide(
     paceSecPerKm: Double,
     target: PaceRange,
 ): PaceState {
+    // 값이 아니면(NaN·무한) 반올림이 0이 돼 빠름으로 판정되므로 예전 비교처럼 범위 안으로 둔다.
+    if (!paceSecPerKm.isFinite()) return PaceState.IN_RANGE
     val pace = paceSecPerKm.roundToLong()
     return when {
         pace < target.fastSecPerKm.roundToLong() -> PaceState.FAST
@@ -28,6 +30,7 @@ fun paceGapSeconds(
     target: PaceRange,
     state: PaceState?,
 ): Long? {
+    if (!paceSecPerKm.isFinite()) return null
     val pace = paceSecPerKm.roundToLong()
     return when (state) {
         PaceState.FAST -> (target.fastSecPerKm.roundToLong() - pace).takeIf { it > 0 }

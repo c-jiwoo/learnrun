@@ -370,6 +370,10 @@ class RunScreenTest {
         // S15P31E104-574: 확정은 빠름이지만 지금 페이스가 이미 범위 안이면 "1초 늦춰요"를 지어내지 않는다.
         show(RunUiState(running.copy(paceState = PaceState.FAST, currentPaceSecPerKm = 435.0)))
         compose.onNodeWithText("늦춰요", substring = true).assertDoesNotExist()
+        // QA F42의 8'03" 사례처럼 확정은 빠름인데 지금은 느린 쪽이어도 늦추라거나 당기라고 하지 않는다.
+        show(RunUiState(running.copy(paceState = PaceState.FAST, currentPaceSecPerKm = 470.0)))
+        compose.onNodeWithText("늦춰요", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("당겨요", substring = true).assertDoesNotExist()
 
         show(RunUiState(running.copy(targetPace = null, paceState = null)))
         compose.onNodeWithTag(PaceGaugeTags.GAUGE).assertDoesNotExist()
