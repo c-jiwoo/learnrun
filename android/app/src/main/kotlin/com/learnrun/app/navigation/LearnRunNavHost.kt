@@ -222,11 +222,15 @@ object LearnRunRoutes {
     const val RUN_START = "run-start"
 
     // 스테이지 모드 출발 준비(005). challenge는 홈에서 고른 기록 도전 단계, lower는 홈에서 고른 지난 단계다(004 FR-019·FR-028).
-    // 둘 다 없으면 현재 스테이지 기록 유지(오늘의 기본 선택)다. 시작 화면에서는 스테이지를 바꾸지 않는다(2026-11-06).
+    // maintenance는 홈의 현재 스테이지 시트에서 기록 유지를 고른 것이다. 셋 다 없으면(알림 등) 오늘의 기본 선택이고, 도전이 추천인 주에는
+    // 그것이 다음 스테이지 기록 도전이라 현재 스테이지 시트는 maintenance를 꼭 넘긴다(S15P31E104-594). 시작 화면에서는 스테이지를 바꾸지 않는다(2026-11-06).
     const val STAGE_RUN_CHALLENGE = "challenge"
     const val STAGE_RUN_LOWER = "lower"
+    const val STAGE_RUN_MAINTENANCE = "maintenance"
     private const val STAGE_RUN_START_PATH = "run-start/stage"
-    const val STAGE_RUN_START = "$STAGE_RUN_START_PATH?$STAGE_RUN_CHALLENGE={$STAGE_RUN_CHALLENGE}&$STAGE_RUN_LOWER={$STAGE_RUN_LOWER}"
+    const val STAGE_RUN_START =
+        "$STAGE_RUN_START_PATH?$STAGE_RUN_CHALLENGE={$STAGE_RUN_CHALLENGE}&$STAGE_RUN_LOWER={$STAGE_RUN_LOWER}" +
+            "&$STAGE_RUN_MAINTENANCE={$STAGE_RUN_MAINTENANCE}"
     const val FIRST_ASSESSMENT_START = "run-start/assessment/first"
 
     // 004 다음 목표 정하기(FR-039·FR-040). measurementId는 긴 휴식 뒤 003 실력 재기로 다시 잰 측정이다.
@@ -241,11 +245,13 @@ object LearnRunRoutes {
     fun stageRunStart(
         challengeTarget: Int? = null,
         lowerStage: Int? = null,
+        currentMaintenance: Boolean = false,
     ): String {
         val query =
             listOfNotNull(
                 challengeTarget?.let { "$STAGE_RUN_CHALLENGE=$it" },
                 lowerStage?.let { "$STAGE_RUN_LOWER=$it" },
+                "$STAGE_RUN_MAINTENANCE=true".takeIf { currentMaintenance },
             )
         return if (query.isEmpty()) STAGE_RUN_START_PATH else "$STAGE_RUN_START_PATH?${query.joinToString("&")}"
     }
@@ -621,7 +627,16 @@ fun LearnRunNavHost(
                                         onPending = { navController.navigate(AssessmentRoutes.pending(it)) },
                                     )
                                 },
-                                onStartRun = { lower -> navController.navigate(LearnRunRoutes.stageRunStart(lowerStage = lower)) },
+                                // 시트의 출발은 지난 단계(번호) 아니면 현재 스테이지 기록 유지(null)다. 현재 스테이지면 기록 유지를 명시한다(S15P31E104-594).
+                                onStartRun = { lower ->
+                                    navController.navigate(
+                                        LearnRunRoutes.stageRunStart(
+                                            lowerStage = lower,
+                                            currentMaintenance =
+                                                lower == null,
+                                        ),
+                                    )
+                                },
                                 onStartChallenge = { navController.navigate(LearnRunRoutes.stageRunStart(it)) },
                                 onSetNextGoal = { navController.navigate(LearnRunRoutes.nextGoal()) },
                                 isHomeVisible = signedIn && currentRoute == LearnRunRoutes.STAGE,
@@ -944,10 +959,16 @@ fun LearnRunNavHost(
                             nullable = true
                             defaultValue = null
                         },
+                        navArgument(LearnRunRoutes.STAGE_RUN_MAINTENANCE) {
+                            type = NavType.StringType
+                            nullable = true
+                            defaultValue = null
+                        },
                     ),
             ) { backStackEntry ->
                 val challengeTarget = backStackEntry.arguments?.getString(LearnRunRoutes.STAGE_RUN_CHALLENGE)?.toIntOrNull()
                 val lowerStage = backStackEntry.arguments?.getString(LearnRunRoutes.STAGE_RUN_LOWER)?.toIntOrNull()
+                val currentMaintenance = backStackEntry.arguments?.getString(LearnRunRoutes.STAGE_RUN_MAINTENANCE) == "true"
                 val plan = todayPlan
                 when {
                     plan == null -> {
@@ -984,7 +1005,7 @@ fun LearnRunNavHost(
 
                     else -> {
                         PreRunStart(
-                            entry = PreRunRoute.stage(challengeTarget, lowerStage),
+                            entry = PreRunRoute.stage(challengeTarget, lowerStage, currentMaintenance),
                             reader = planReader,
                             profiles = profiles,
                             stages = stages,
