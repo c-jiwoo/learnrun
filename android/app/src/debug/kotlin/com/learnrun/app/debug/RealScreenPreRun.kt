@@ -90,6 +90,7 @@ private object PreRunDemo {
                     WeatherHour(Instant.parse("2026-10-22T09:00:00Z"), windSpeedMps = 4.0, windDirectionDegrees = 270.0),
                 ),
             strongWind = false,
+            fetchedAt = Instant.parse("2026-10-22T08:00:00Z"),
         )
 
     private val allModes =

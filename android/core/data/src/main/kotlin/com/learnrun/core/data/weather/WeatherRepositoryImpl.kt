@@ -1,6 +1,7 @@
 package com.learnrun.core.data.weather
 
 import com.learnrun.core.data.db.UserDatabaseProvider
+import com.learnrun.core.data.network.NetworkAvailability
 import com.learnrun.core.data.prerun.room.WeatherCacheEntity
 import com.learnrun.core.data.repository.write
 import com.learnrun.core.data.weather.remote.WeatherApi
@@ -31,6 +32,7 @@ import javax.inject.Inject
 /**
  * Room `weather_cache`를 먼저 보고 [WeatherFreshnessPolicy]가 다시 묻게 할 때만 서버에 묻는다. 실패 응답은 저장하지 않는다.
  * 006 [LocationUpdates]에는 마지막 위치 조회가 없어 첫 fix를 기다려 묻는다(research 4절).
+ * 인터넷이 없거나 새로 받지 못해 보관본을 보여 줄 때는 `stale`로 내고, 보관본도 없으면 오프라인일 때 [WindForecast.Offline]을 낸다(019 FR-024).
  */
 class WeatherRepositoryImpl
     @Inject
@@ -39,6 +41,7 @@ class WeatherRepositoryImpl
         private val locations: LocationUpdates,
         private val api: WeatherApi,
         private val clock: Clock,
+        private val network: NetworkAvailability,
     ) : WeatherRepository {
         override fun forecasts(): Flow<WindForecast> =
             flow {
@@ -50,15 +53,20 @@ class WeatherRepositoryImpl
                 }
                 show(WindForecast.Loading)
                 var cache = readCache()
-                WeatherFreshnessPolicy.cached(cache, clock.now())?.let { show(it) }
+                val offlineAtStart = !network.isOnline()
+                when (val cached = WeatherFreshnessPolicy.cached(cache, clock.now(), stale = offlineAtStart)) {
+                    null -> if (offlineAtStart) show(WindForecast.Offline)
+                    else -> show(cached)
+                }
                 // 성공한 질의만 1시간·10km 재사용 판단에 쓴다. 실패는 시각만 기억해 짧게 기다린 뒤 다시 묻는다.
+                // 인터넷 없이 시작하면 실패로 치고, 연결되면 1시간 안 보관본이라도 다시 받아 "오프라인" 표시를 걷어 낸다.
                 var lastQuery: CachedWind? = cache
-                var lastFailure: Instant? = null
+                var lastFailure: Instant? = if (offlineAtStart) clock.now() else null
                 var firstFix = true
                 locationEvents().collect { event ->
                     if (event !is LocationEvent.Fix) {
                         // 위치를 다시 구독하는 동안 보이던 예보는 그대로 둔다.
-                        if (shown !is WindForecast.Loaded) show(WindForecast.Unavailable)
+                        if (shown !is WindForecast.Loaded && shown != WindForecast.Offline) show(WindForecast.Unavailable)
                         return@collect
                     }
                     val fix = event.fix
@@ -75,7 +83,8 @@ class WeatherRepositoryImpl
                         }
                     firstFix = false
                     if (!request) return@collect
-                    val response = fetch(latitude, longitude)
+                    // 인터넷이 없으면 요청 시간 제한까지 기다리지 않고 바로 실패로 본다.
+                    val response = if (network.isOnline()) fetch(latitude, longitude) else null
                     val hours =
                         response
                             ?.hours
@@ -85,14 +94,14 @@ class WeatherRepositoryImpl
                     if (response == null || hours.isEmpty()) {
                         // 빈 응답도 실패로 보고 캐시하지 않는다.
                         lastFailure = now
-                        show(WeatherFreshnessPolicy.onRefreshFailed(cache, now, latitude, longitude))
+                        show(WeatherFreshnessPolicy.onRefreshFailed(cache, now, latitude, longitude, offline = !network.isOnline()))
                     } else {
                         val fetched = CachedWind(now, latitude, longitude, hours)
                         cache = fetched
                         lastQuery = fetched
                         lastFailure = null
                         saveCache(fetched, response)
-                        show(WeatherFreshnessPolicy.forecast(hours, now))
+                        show(WeatherFreshnessPolicy.forecast(hours, now, fetchedAt = now))
                     }
                 }
             }.catch { emit(WindForecast.Unavailable) } // 위치 권한이 없는 경우

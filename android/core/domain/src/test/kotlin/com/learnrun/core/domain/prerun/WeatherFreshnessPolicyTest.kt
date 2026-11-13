@@ -46,9 +46,12 @@ class WeatherFreshnessPolicyTest {
     }
 
     @Test
-    fun `다시 받지 못했을 때 1시간·10km 안 값만 보여 주고 아니면 Unavailable이다`() {
+    fun `다시 받지 못했을 때 1시간·10km 안 값만 보관본으로 보여 주고 아니면 Unavailable이다`() {
         val kept = WeatherFreshnessPolicy.onRefreshFailed(cache(Duration.ofMinutes(30)), now, queryLat, queryLon)
         assertEquals(hours, (kept as WindForecast.Loaded).hours)
+        // 새로 받지 못한 보관본이라 받은 시각과 함께 stale로 낸다(019 FR-024).
+        assertTrue(kept.stale)
+        assertEquals(now.minus(Duration.ofMinutes(30)), kept.fetchedAt)
 
         val stale = WeatherFreshnessPolicy.onRefreshFailed(cache(Duration.ofMinutes(61)), now, queryLat, queryLon)
         assertEquals(WindForecast.Unavailable, stale)
@@ -59,8 +62,23 @@ class WeatherFreshnessPolicyTest {
     }
 
     @Test
+    fun `인터넷이 없어 받지 못했고 쓸 보관본도 없으면 Offline이다`() {
+        assertEquals(WindForecast.Offline, WeatherFreshnessPolicy.onRefreshFailed(null, now, queryLat, queryLon, offline = true))
+        assertEquals(
+            WindForecast.Offline,
+            WeatherFreshnessPolicy.onRefreshFailed(cache(Duration.ofMinutes(61)), now, queryLat, queryLon, offline = true),
+        )
+        val kept = WeatherFreshnessPolicy.onRefreshFailed(cache(Duration.ofMinutes(30)), now, queryLat, queryLon, offline = true)
+        assertTrue((kept as WindForecast.Loaded).stale)
+    }
+
+    @Test
     fun `위치를 알기 전에는 1시간 안에 받은 값만 먼저 보여 준다`() {
-        assertEquals(hours, WeatherFreshnessPolicy.cached(cache(Duration.ofMinutes(59)), now)?.hours)
+        val shown = WeatherFreshnessPolicy.cached(cache(Duration.ofMinutes(59)), now)
+        assertEquals(hours, shown?.hours)
+        assertEquals(now.minus(Duration.ofMinutes(59)), shown?.fetchedAt)
+        assertFalse(shown!!.stale)
+        assertTrue(WeatherFreshnessPolicy.cached(cache(Duration.ofMinutes(59)), now, stale = true)!!.stale)
         assertEquals(null, WeatherFreshnessPolicy.cached(cache(Duration.ofMinutes(61)), now))
         assertEquals(null, WeatherFreshnessPolicy.cached(null, now))
     }
@@ -68,7 +86,7 @@ class WeatherFreshnessPolicyTest {
     @Test
     fun `지난 정시는 빼고 지금 정시부터 3개만 보여 준다`() {
         val later = now.plus(Duration.ofMinutes(55)) // 06:05Z
-        val shown = WeatherFreshnessPolicy.forecast(hours + hour("2026-10-23T08:00:00Z", 1.0), later)
+        val shown = WeatherFreshnessPolicy.forecast(hours + hour("2026-10-23T08:00:00Z", 1.0), later, later)
 
         assertEquals(
             listOf("2026-10-23T06:00:00Z", "2026-10-23T07:00:00Z", "2026-10-23T08:00:00Z").map(Instant::parse),
@@ -79,7 +97,7 @@ class WeatherFreshnessPolicyTest {
     @Test
     fun `풍속 3_2·5_0·4_1 중 하나라도 5m·s 이상이면 강풍이다`() {
         assertTrue(WindRules.isStrong(hours))
-        assertTrue((WeatherFreshnessPolicy.forecast(hours, now) as WindForecast.Loaded).strongWind)
+        assertTrue((WeatherFreshnessPolicy.forecast(hours, now, now) as WindForecast.Loaded).strongWind)
         assertFalse(WindRules.isStrong(listOf(hour("2026-10-23T05:00:00Z", 4.9))))
         assertFalse(WindRules.isStrong(emptyList()))
     }

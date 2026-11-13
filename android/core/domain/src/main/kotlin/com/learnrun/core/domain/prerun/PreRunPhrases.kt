@@ -24,6 +24,7 @@ object PreRunPhrases : PhraseSource {
     const val WATCH_START = "prerun.watch_start"
     const val WATCH_START_WAIT = "prerun.watch_start_wait"
     const val WEATHER_UNAVAILABLE = "prerun.weather.unavailable"
+    const val WEATHER_OFFLINE = "prerun.weather.offline"
 
     val SCREEN: Map<String, String> =
         linkedMapOf(
@@ -40,6 +41,7 @@ object PreRunPhrases : PhraseSource {
             WATCH_START to "워치에서 시작해 주세요",
             WATCH_START_WAIT to "워치 연결을 확인하고 있어요",
             WEATHER_UNAVAILABLE to "날씨를 못 가져왔어요",
+            WEATHER_OFFLINE to "인터넷에 연결되면 날씨를 보여 드려요",
         )
 
     fun text(phraseKey: String): String = SCREEN.getValue(phraseKey)

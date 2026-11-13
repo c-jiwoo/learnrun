@@ -45,6 +45,7 @@ class WeatherRepositoryTest {
     private val clock = FixedClock(now, ZoneId.of("Asia/Seoul"))
     private val locations = FakeLocationUpdates()
     private val api = StubWeatherApi(clock)
+    private var online = true
     private lateinit var account: TestAccount
     private lateinit var repository: WeatherRepositoryImpl
 
@@ -58,7 +59,7 @@ class WeatherRepositoryTest {
     @Before
     fun setUp() {
         account = TestAccount.open()
-        repository = WeatherRepositoryImpl(account.databases, locations, api, clock)
+        repository = WeatherRepositoryImpl(account.databases, locations, api, clock) { online }
     }
 
     @After
@@ -72,7 +73,7 @@ class WeatherRepositoryTest {
 
                 sendFix(accuracy = 150.0, latitude = 37.56789, longitude = 126.97812)
 
-                assertEquals(WindForecast.Loaded(hours, strongWind = true), awaitItem())
+                assertEquals(loaded(fetchedAt = now), awaitItem())
                 assertEquals(listOf(37.57 to 126.98), api.queries)
                 assertEquals(now, cached()?.fetchedAt)
                 assertEquals(37.57, cached()?.queryLatitude)
@@ -125,14 +126,15 @@ class WeatherRepositoryTest {
         }
 
     @Test
-    fun `오프라인에서 다시 들어와도 1시간 안에 받은 값은 바로 보여 주고 다시 묻지 않는다`() =
+    fun `1시간 안에 받은 값은 바로 보여 주고 다시 묻지 않는다`() =
         runTest {
             api.status = 503
             storeCache(fetchedAgo = Duration.ofMinutes(30))
 
             repository.forecasts().test {
                 assertEquals(WindForecast.Loading, awaitItem())
-                assertEquals(WindForecast.Loaded(hours, strongWind = true), awaitItem())
+                // 일부러 다시 묻지 않은 값이라 보관본(stale) 표시를 붙이지 않는다.
+                assertEquals(loaded(fetchedAt = now.minus(Duration.ofMinutes(30))), awaitItem())
 
                 sendFix(accuracy = 5.0)
                 expectNoEvents()
@@ -172,13 +174,13 @@ class WeatherRepositoryTest {
                         }
                 }
 
-            WeatherRepositoryImpl(account.databases, flaky, api, clock).forecasts().test {
+            WeatherRepositoryImpl(account.databases, flaky, api, clock) { online }.forecasts().test {
                 assertEquals(WindForecast.Loading, awaitItem())
                 assertEquals(WindForecast.Unavailable, awaitItem())
 
                 sendFix(accuracy = 150.0)
 
-                assertEquals(WindForecast.Loaded(hours, strongWind = true), awaitItem())
+                assertEquals(loaded(fetchedAt = now), awaitItem())
             }
         }
 
@@ -198,7 +200,7 @@ class WeatherRepositoryTest {
                 clock.advance(Duration.ofSeconds(31))
                 sendFix(accuracy = 150.0)
 
-                assertEquals(WindForecast.Loaded(hours, strongWind = true), awaitItem())
+                assertEquals(loaded(fetchedAt = now.plus(Duration.ofSeconds(61))), awaitItem())
                 assertEquals(2, api.queries.size)
             }
         }
@@ -225,13 +227,88 @@ class WeatherRepositoryTest {
 
             repository.forecasts().test {
                 assertEquals(WindForecast.Loading, awaitItem())
-                assertEquals(WindForecast.Loaded(hours, strongWind = true), awaitItem())
+                assertEquals(loaded(fetchedAt = now.minus(Duration.ofMinutes(30))), awaitItem())
 
                 sendFix(accuracy = 5.0, latitude = QUERY_LAT + 0.2)
 
                 assertEquals(WindForecast.Unavailable, awaitItem())
             }
         }
+
+    @Test
+    fun `인터넷 없이 열면 1시간 안 보관본을 받은 시각과 함께 stale로 보여 준다`() =
+        runTest {
+            online = false
+            storeCache(fetchedAgo = Duration.ofMinutes(12))
+
+            repository.forecasts().test {
+                assertEquals(WindForecast.Loading, awaitItem())
+                assertEquals(loaded(fetchedAt = now.minus(Duration.ofMinutes(12)), stale = true), awaitItem())
+
+                sendFix(accuracy = 5.0)
+                expectNoEvents()
+                assertEquals(emptyList<Pair<Double, Double>>(), api.queries)
+            }
+        }
+
+    @Test
+    fun `인터넷 없이 열었고 보관본이 없으면 Offline이다`() =
+        runTest {
+            online = false
+            storeCache(fetchedAgo = Duration.ofMinutes(61))
+
+            repository.forecasts().test {
+                assertEquals(WindForecast.Loading, awaitItem())
+                assertEquals(WindForecast.Offline, awaitItem())
+
+                sendFix(accuracy = 5.0)
+                assertEquals(WindForecast.Offline, awaitItem())
+                // 인터넷이 없으면 서버에 묻지 않는다.
+                assertEquals(emptyList<Pair<Double, Double>>(), api.queries)
+            }
+        }
+
+    @Test
+    fun `인터넷 없이 보관본을 보여 주다가 연결되면 1분 뒤 다시 받아 stale을 걷어 낸다`() =
+        runTest {
+            online = false
+            storeCache(fetchedAgo = Duration.ofMinutes(12))
+
+            repository.forecasts().test {
+                skipItems(2)
+                sendFix(accuracy = 5.0)
+
+                online = true
+                clock.advance(Duration.ofSeconds(61))
+                sendFix(accuracy = 5.0)
+
+                assertEquals(loaded(fetchedAt = now.plus(Duration.ofSeconds(61))), awaitItem())
+                assertEquals(1, api.queries.size)
+            }
+        }
+
+    @Test
+    fun `1분 뒤 다시 물을 때도 인터넷이 없으면 보관본을 stale로 그대로 둔다`() =
+        runTest {
+            online = false
+            storeCache(fetchedAgo = Duration.ofMinutes(12))
+
+            repository.forecasts().test {
+                skipItems(2)
+                sendFix(accuracy = 5.0)
+
+                clock.advance(Duration.ofSeconds(61))
+                sendFix(accuracy = 5.0)
+
+                assertEquals(loaded(fetchedAt = now.minus(Duration.ofMinutes(12)), stale = true), awaitItem())
+                assertEquals(emptyList<Pair<Double, Double>>(), api.queries)
+            }
+        }
+
+    private fun loaded(
+        fetchedAt: Instant,
+        stale: Boolean = false,
+    ) = WindForecast.Loaded(hours, strongWind = true, fetchedAt = fetchedAt, stale = stale)
 
     private suspend fun ReceiveTurbine<WindForecast>.sendFix(
         accuracy: Double,

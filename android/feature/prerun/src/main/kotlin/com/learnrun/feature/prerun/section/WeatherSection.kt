@@ -3,6 +3,7 @@ package com.learnrun.feature.prerun.section
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,11 +39,15 @@ import com.learnrun.core.domain.tracking.LocationFix
 import com.learnrun.feature.prerun.R
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.time.Duration
+import java.time.Instant
 import com.learnrun.core.designsystem.R as DesignR
 
 object WeatherSectionTags {
     const val LOADING = "weather_loading"
     const val UNAVAILABLE = "weather_unavailable"
+    const val OFFLINE = "weather_offline"
+    const val STALE = "weather_stale"
     const val NOW = "weather_now"
     const val LOCATION_MAP = "prerun_location_map"
     const val ATTRIBUTION = "weather_attribution"
@@ -124,11 +130,14 @@ fun PreRunMapCard(
 /**
  * 지도 위 날씨 칩. 지금 정시의 풍향·풍속만 보여 준다(FR-023). 이후 시간 줄은 2026-11-06에 뺐다.
  * 못 받으면 "날씨를 못 가져왔어요"만 보여 주고 시작은 막지 않는다(FR-026). 출처는 지도 오른쪽 아래에 작게 둔다(research 3절).
+ * 새로 받지 못한 보관본이면 바람 아래에 "N분 전 기준 · 오프라인"을 붙이고, 인터넷이 없고 보관본도 없으면 연결되면 보여 준다고 알린다(019 FR-024).
+ * [now]는 보관본이 몇 분 전 값인지 셀 때만 쓴다. 예보가 바뀔 때 다시 잰다.
  */
 @Composable
 fun WeatherSection(
     forecast: WindForecast,
     modifier: Modifier = Modifier,
+    now: Instant = remember(forecast) { Instant.now() },
 ) {
     val colors = LearnRunTheme.colors
     val typography = LearnRunTheme.typography
@@ -144,7 +153,7 @@ fun WeatherSection(
         horizontalArrangement = Arrangement.spacedBy(spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val now = (forecast as? WindForecast.Loaded)?.hours?.firstOrNull()
+        val current = (forecast as? WindForecast.Loaded)?.hours?.firstOrNull()
         when {
             forecast == WindForecast.Loading -> {
                 Text(
@@ -155,7 +164,16 @@ fun WeatherSection(
                 )
             }
 
-            forecast !is WindForecast.Loaded || now == null -> {
+            forecast == WindForecast.Offline -> {
+                Text(
+                    PreRunPhrases.text(PreRunPhrases.WEATHER_OFFLINE),
+                    Modifier.testTag(WeatherSectionTags.OFFLINE),
+                    style = typography.caption,
+                    color = colors.textSecondary,
+                )
+            }
+
+            forecast !is WindForecast.Loaded || current == null -> {
                 Text(
                     PreRunPhrases.text(PreRunPhrases.WEATHER_UNAVAILABLE),
                     Modifier.testTag(WeatherSectionTags.UNAVAILABLE),
@@ -171,15 +189,30 @@ fun WeatherSection(
                         painter = painterResource(DesignR.drawable.ic_lucide_arrow_up),
                         contentDescription = null,
                         tint = colors.primaryText,
-                        modifier = Modifier.size(LearnRunTheme.sizes.icon).rotate(((now.windDirectionDegrees + 180) % 360).toFloat()),
+                        modifier = Modifier.size(LearnRunTheme.sizes.icon).rotate(((current.windDirectionDegrees + 180) % 360).toFloat()),
                     )
                 }
-                Text(
-                    stringResource(R.string.start_wind_now, directionName(now.windDirectionDegrees), speed(now)),
-                    Modifier.testTag(WeatherSectionTags.NOW),
-                    style = typography.label,
-                    color = colors.textPrimary,
-                )
+                Column {
+                    Text(
+                        stringResource(R.string.start_wind_now, directionName(current.windDirectionDegrees), speed(current)),
+                        Modifier.testTag(WeatherSectionTags.NOW),
+                        style = typography.label,
+                        color = colors.textPrimary,
+                    )
+                    if (forecast.stale) {
+                        val minutes = minutesAgo(forecast.fetchedAt, now)
+                        Text(
+                            if (minutes < 1) {
+                                stringResource(R.string.start_weather_stale_just_now)
+                            } else {
+                                stringResource(R.string.start_weather_stale, minutes)
+                            },
+                            Modifier.testTag(WeatherSectionTags.STALE),
+                            style = typography.micro,
+                            color = colors.textSecondary,
+                        )
+                    }
+                }
             }
         }
     }
@@ -218,6 +251,12 @@ private val DIRECTIONS = listOf("북풍", "북동풍", "동풍", "남동풍", "�
 // 8방위 이름을 쓴다. 각 방위는 중심에서 ±22.5도다.
 internal fun directionName(degrees: Double): String = DIRECTIONS[(((degrees % 360) + 360 + 22.5) / 45).toInt() % DIRECTIONS.size]
 
+// 시계가 받은 시각보다 앞서 있어도 음수로 보이지 않게 0으로 둔다.
+internal fun minutesAgo(
+    fetchedAt: Instant,
+    now: Instant,
+): Long = Duration.between(fetchedAt, now).toMinutes().coerceAtLeast(0)
+
 private fun speed(hour: WeatherHour): String = BigDecimal.valueOf(hour.windSpeedMps).setScale(1, RoundingMode.HALF_UP).toPlainString()
 
 @Preview(name = "지도 · GPS 찾는 중 · 날씨 불러오는 중", widthDp = 390)
@@ -230,4 +269,24 @@ private fun PreRunMapCardSearchingPreview() {
 @Composable
 private fun PreRunMapCardReadyPreview() {
     LearnRunTheme(darkTheme = false) { PreRunMapCard(WindForecast.Unavailable, GpsStatus.READY) }
+}
+
+@Preview(name = "날씨 · 인터넷 없음 · 보관본 없음", widthDp = 390)
+@Composable
+private fun WeatherOfflinePreview() {
+    LearnRunTheme(darkTheme = false) { WeatherSection(WindForecast.Offline) }
+}
+
+@Preview(name = "날씨 · 인터넷 없음 · 12분 전 보관본", widthDp = 390)
+@Composable
+private fun WeatherStalePreview() {
+    val now = Instant.parse("2026-10-23T05:12:00Z")
+    val stale =
+        WindForecast.Loaded(
+            hours = listOf(WeatherHour(Instant.parse("2026-10-23T05:00:00Z"), 3.2, 270.0)),
+            strongWind = false,
+            fetchedAt = now.minus(Duration.ofMinutes(12)),
+            stale = true,
+        )
+    LearnRunTheme(darkTheme = false) { WeatherSection(stale, now = now) }
 }
