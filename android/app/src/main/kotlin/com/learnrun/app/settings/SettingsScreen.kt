@@ -262,30 +262,17 @@ private fun LinkRow(
     divider: Boolean,
     onClick: () -> Unit,
 ) {
-    val colors = LearnRunTheme.colors
-    val external = item == SettingsItem.PRIVACY_POLICY
     LearnRunSettingsRow(
         title = stringResource(item.title),
         description = item.description(values),
         divider = divider,
-        // 바깥 문서로 가는 행은 꺾쇠 대신 바깥 링크 표시를 둔다.
-        onClick = onClick.takeUnless { external },
-        modifier =
-            Modifier
-                .then(if (external) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-                .testTag(SettingsTestTags.item(item)),
+        // 개인정보 처리방침도 앱 안 화면(019 FR-012)이라 다른 행처럼 꺾쇠를 둔다.
+        onClick = onClick,
+        modifier = Modifier.testTag(SettingsTestTags.item(item)),
         trailing = {
             val value = item.value(values)
             if (value != null) {
                 Text(text = value.first, style = LearnRunTheme.typography.bodySmall, color = value.second)
-            }
-            if (external) {
-                Icon(
-                    painter = painterResource(DesignR.drawable.ic_lucide_external_link),
-                    contentDescription = null,
-                    tint = colors.textSecondary,
-                    modifier = Modifier.size(LearnRunTheme.sizes.iconSmall),
-                )
             }
         },
     )

@@ -78,6 +78,7 @@ import androidx.navigation.navArgument
 import com.learnrun.app.AppFeatureFlags
 import com.learnrun.app.R
 import com.learnrun.app.map.PreRunLocationMap
+import com.learnrun.app.settings.PrivacyPolicyScreen
 import com.learnrun.app.settings.SettingsGroup
 import com.learnrun.app.settings.SettingsItem
 import com.learnrun.app.settings.SettingsScreen
@@ -1318,6 +1319,11 @@ fun LearnRunNavHost(
                         // 013 워치·Health Connect 연결(US1).
                         item == SettingsItem.WATCH && watchSettings != null -> {
                             watchSettings(onBack)
+                        }
+
+                        // 019 FR-012: 앱 안 처리방침 화면. 권한 저장소 없이도 그린다.
+                        item == SettingsItem.PRIVACY_POLICY -> {
+                            PrivacyPolicyScreen(onBack = onBack)
                         }
 
                         permissionStateProvider == null -> {
