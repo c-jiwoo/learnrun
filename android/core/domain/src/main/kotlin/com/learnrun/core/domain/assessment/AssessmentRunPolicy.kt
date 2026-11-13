@@ -20,6 +20,7 @@ import com.learnrun.core.domain.tracking.RunPolicy
 import com.learnrun.core.domain.tracking.TrackingCue
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.time.Duration
 
 /** 003의 계획·종료 규칙을 006에 연결한다. 추적 원본은 유지하고 측정값의 절단은 MeasurementCalculator가 맡는다. */
 object AssessmentRunPolicy : RunPolicy {
@@ -57,6 +58,13 @@ object AssessmentRunPolicy : RunPolicy {
         if (run.broken) return decide(run, finish = FinishReason.APP_EXIT)
         val prior = run.progress
         val rawStop = tick.stoppedForMs.coerceAtMost(tick.elapsedMs)
+        // 직접 일시정지도 멈춤으로 본다(FR-006, 2026-11-13). 멈춘 뒤 이어 눌렀으면 더 이른 멈춤 시작부터 센다.
+        val pausedFor =
+            tick.pausedSince
+                ?.takeIf { tick.paused }
+                ?.let { Duration.between(it, tick.at).toMillis().coerceIn(0, tick.elapsedMs) }
+                ?: 0
+        val restedFor = maxOf(rawStop, pausedFor)
         val moving = requireNotNull(tick.assessmentMovingMs) { "006이 측정 제외 구간을 반영한 이동 시간을 제공해야 한다" }
         val live =
             AssessmentLiveState(
@@ -64,7 +72,7 @@ object AssessmentRunPolicy : RunPolicy {
                 movingMs = moving,
                 distanceMeters = tick.distanceMeters,
                 currentPaceSecPerKm = tick.sample?.paceSecPerKm?.takeIf { rawStop == 0L && !tick.paused },
-                stoppedSinceMs = if (rawStop > 0) tick.elapsedMs - rawStop else null,
+                stoppedSinceMs = if (restedFor > 0) tick.elapsedMs - restedFor else null,
                 permissionRevoked = false,
                 resumedGapMs = null,
             )

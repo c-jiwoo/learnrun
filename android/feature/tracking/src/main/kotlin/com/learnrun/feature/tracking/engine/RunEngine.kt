@@ -866,6 +866,7 @@ class RunEngine(
             movingMs = movingMs,
             distanceMeters = distanceMeters,
             paused = state == RunSessionState.PAUSED,
+            pausedSince = pausedAt.takeIf { state == RunSessionState.PAUSED },
             stoppedForMs = stoppedSinceMs?.let { nowNanos / NANOS_PER_MS - it } ?: 0,
             stoppedSince = stoppedSinceMs?.let { wallAt(it * NANOS_PER_MS) },
             currentContinuousMs = tracker.currentMs,
