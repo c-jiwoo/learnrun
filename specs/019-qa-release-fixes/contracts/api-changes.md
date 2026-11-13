@@ -6,7 +6,7 @@
 
 | 변경 | 내용 |
 | --- | --- |
-| `GET /nicknames/availability?nickname=` | 인증 없음, IP당 분당 30회. `200 {available: boolean, reason: "TAKEN"\|"INVALID"\|null}` |
+| `GET /nicknames/availability?nickname=` | 인증 없음, IP당 분당 30회. `200 {available: boolean, reason: "TAKEN"\|"INVALID"\|null}`. 인증 없이 닉네임 존재 여부를 알 수 있지만, 분당 30회로 제한하고 닉네임은 공개 정보라 허용한다 |
 | `Signup.nickname`, `ProfilePatch.nickname` | `pattern: '^[가-힣A-Za-z0-9]{2,12}$'` |
 | `POST /auth/google`, `PATCH /me/profile` | 409 `NICKNAME_TAKEN` 추가 |
 | `PUT /me/avatar` | body `image/jpeg`(≤512KB). `200 {avatarUrl}`. 413 `AVATAR_TOO_LARGE`, 415 `AVATAR_TYPE` |

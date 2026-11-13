@@ -54,7 +54,9 @@ info:
     계산·판정은 009가 맡는다. run contractVersion은 기존 1.1.0을 유지한다.
     1.8.0(2026-11-13, 019 FR-002·FR-003)은 닉네임을 한글(완성형)·영문·숫자 2~12자로 좁히고(Signup·ProfileFields
     nickname pattern) 영문 대소문자를 구분하지 않고 겹치지 않게 한다. 가입과 PATCH /me/profile은 겹치면 409 NICKNAME_TAKEN이다.
-    인증 없는 GET /nicknames/availability(주소별 분당 30회)를 더했다. 기존 닉네임은 서버 V51 마이그레이션이 규칙에 맞게 고친다.
+    인증 없는 GET /nicknames/availability(주소별 분당 30회)를 더했다. 인증 없이 열려 있어 닉네임 존재 여부를 알 수 있지만,
+    주소별 분당 30회로 제한하고 닉네임은 친구 목록·요청에서 다른 사용자에게 원래 보이는 공개 정보라 허용한다.
+    기존 닉네임은 서버 V51 마이그레이션이 규칙에 맞게 고치고, 바뀐 값은 nickname_migration_v51_backup에 남긴다.
     run contractVersion은 바꾸지 않는다.
 servers:
   - url: https://learn-run.run/api/v1
@@ -192,6 +194,7 @@ paths:
         가입 전에도 부르므로 인증 없이 연다. 주소별 분당 30회다. 규칙(한글·영문·숫자 2~12자)에 어긋나면 INVALID,
         영문 대소문자를 무시하고 다른 계정과 겹치면 TAKEN이다. bearer token을 함께 보내면 본인이 지금 쓰는 닉네임은
         쓸 수 있다고 답한다. 저장 때 가입·프로필 수정이 다시 확인한다(409 NICKNAME_TAKEN).
+        인증 없이 열려 있어 닉네임 존재 여부를 알 수 있다. 주소별 분당 30회로 제한하고, 닉네임은 공개 정보라 허용한다.
       security: []
       parameters:
         - {name: nickname, in: query, required: true, schema: {type: string}}
