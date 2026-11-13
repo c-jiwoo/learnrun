@@ -81,6 +81,36 @@ class PaceCoachDeliveryTest {
     }
 
     @Test
+    fun `결과 없는 요청도 멈춤에서 폐기하고 재출발 확정 직후 다시 안내한다`() {
+        val coach = PaceCoach()
+        val request = (0..9).flatMap { tick(coach, it) }.single()
+        tick(coach, 10, null)
+        assertTrue((11..19).flatMap { tick(coach, it) }.isEmpty())
+        assertEquals(TrackingPhrases.FAST, tick(coach, 20).single().phraseKey)
+        assertFalse(request.isStillValid!!.invoke())
+    }
+
+    @Test
+    fun `큐 스레드는 엔진의 재생 허용 스냅샷으로 음소거와 신호 공백을 확인한다`() {
+        val coach = PaceCoach()
+        val request = (0..9).flatMap { tick(coach, it) }.single()
+        val queue =
+            java.util.concurrent.Executors
+                .newSingleThreadExecutor()
+        try {
+            assertTrue(queue.submit<Boolean> { request.isStillValid!!.invoke() }.get())
+            coach.muted = true
+            assertFalse(queue.submit<Boolean> { request.isStillValid!!.invoke() }.get())
+            coach.muted = false
+            assertTrue(queue.submit<Boolean> { request.isStillValid!!.invoke() }.get())
+            tick(coach, 10, null)
+            assertFalse(queue.submit<Boolean> { request.isStillValid!!.invoke() }.get())
+        } finally {
+            queue.shutdownNow()
+        }
+    }
+
+    @Test
     fun `느린 상태의 큰 흔들림보다 느림 교정을 우선하고 60초마다 반복한다`() {
         val coach = PaceCoach()
         val keys = mutableListOf<Pair<Int, String>>()

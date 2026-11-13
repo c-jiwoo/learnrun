@@ -20,6 +20,8 @@ import com.learnrun.core.domain.tracking.CadenceDiagnostics
 import com.learnrun.core.domain.tracking.CompletionEvaluator
 import com.learnrun.core.domain.tracking.ContinuousMovingTracker
 import com.learnrun.core.domain.tracking.FinishReason
+import com.learnrun.core.domain.tracking.GuidanceResult
+import com.learnrun.core.domain.tracking.GuidanceTicket
 import com.learnrun.core.domain.tracking.HoldRestLimit
 import com.learnrun.core.domain.tracking.LocationFilter
 import com.learnrun.core.domain.tracking.LocationFix
@@ -29,6 +31,7 @@ import com.learnrun.core.domain.tracking.PaceCue
 import com.learnrun.core.domain.tracking.PaceState
 import com.learnrun.core.domain.tracking.RestRule
 import com.learnrun.core.domain.tracking.RunSessionState
+import com.learnrun.core.domain.tracking.SkipReason
 import com.learnrun.core.domain.tracking.SplitCalculator
 import com.learnrun.core.domain.tracking.TrackingPhrases
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
@@ -564,6 +567,15 @@ class WearRunEngine(
             // 워치 단독은 TTS 대신 진동을 선택한 시각을 같은 코칭 반복 기준에 반영한다.
             if (haptic != null) {
                 coach.onStarted(request, nowNanos / NANOS_PER_MS)
+            } else {
+                coach.onGuidanceResult(
+                    request,
+                    GuidanceResult.Skipped(
+                        GuidanceTicket(0),
+                        SkipReason.UNKNOWN_PHRASE,
+                    ),
+                    nowNanos / NANOS_PER_MS,
+                )
             }
             haptic
         }

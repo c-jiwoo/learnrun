@@ -76,15 +76,12 @@ class VoiceGuidanceIntegrationTest {
                 register(TrackingPhrases.FATIGUE_OVERLOAD, "속도를 조금 줄여요", CoachChannel.VOICE)
             }
         lateinit var harness: EngineHarness
+        val clock = ReplayClock()
         val queue =
             VoiceGuidanceQueue(
                 phrases = registry,
                 output = output,
-                clock =
-                    TrackReplaySource.DEFAULT_START.let {
-                        com.learnrun.core.fixtures.tracking
-                            .ReplayClock()
-                    },
+                clock = clock,
                 elapsedMs = { test.testScheduler.currentTime },
                 scope = loop,
                 sessionActive = { true },
@@ -101,7 +98,7 @@ class VoiceGuidanceIntegrationTest {
         init {
             queue.results.onEach { results += it }.launchIn(loop)
             queue.start()
-            harness = EngineHarness(request, loop, guidance = queue, drainLogs = queue::drainVoiceLogs)
+            harness = EngineHarness(request, loop, clock = clock, guidance = queue, drainLogs = queue::drainVoiceLogs)
             queue.results.onEach { harness.engine.onGuidanceResult(it) }.launchIn(loop)
         }
 

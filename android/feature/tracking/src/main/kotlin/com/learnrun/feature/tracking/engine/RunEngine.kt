@@ -162,6 +162,9 @@ class RunEngine(
     private var paceTicket: Pair<GuidanceTicket, GuidanceRequest>? = null
     private var requestingPace = false
     private val immediateGuidanceResults = mutableListOf<GuidanceResult>()
+
+    // 큐 스레드는 엔진 필드를 직접 조합하지 않고 엔진이 갱신한 재생 허용 값만 읽는다.
+    @Volatile private var pacePlaybackAllowed = false
     internal val guidanceResults get() = voice.results
     private val headwind = HeadwindDetector(context.weather, config)
     private val targetDistance =
@@ -381,7 +384,13 @@ class RunEngine(
             immediateGuidanceResults += result
             return
         }
-        val atMs = now() / NANOS_PER_MS
+        val receivedMs = now() / NANOS_PER_MS
+        val atMs =
+            if (result is GuidanceResult.Spoken) {
+                receivedMs - Duration.between(result.at, clock.now()).toMillis().coerceAtLeast(0)
+            } else {
+                receivedMs
+            }
         val current = paceTicket
         if (current?.first == result.ticket) {
             paceCoach.onGuidanceResult(current.second, result, atMs)
@@ -539,6 +548,7 @@ class RunEngine(
         sinceNanos: Long,
         previousTickNanos: Long,
     ) {
+        interruptPace()
         commitDistancesBefore(sinceNanos)
         if (tracker.restRule != RestRule.BREAK) tracker.retract(((previousTickNanos - sinceNanos) / NANOS_PER_MS).coerceAtLeast(0))
         tracker.onRest()
@@ -659,6 +669,7 @@ class RunEngine(
     private fun onSignalEvent(event: LocationFilter.SignalEvent) {
         when (event) {
             is LocationFilter.SignalEvent.Lost -> {
+                interruptPace()
                 breakHeadwind(wallAt(event.sinceNanos))
                 openSegment(TrackSegmentKind.SIGNAL_LOST, wallAt(event.sinceNanos))
                 emitAndDecide(RunEvent.SignalLost)
@@ -682,7 +693,7 @@ class RunEngine(
         advance(nowNanos)
         val at = wallAt(nowNanos)
         state = RunSessionState.PAUSED
-        paceCoach.interrupt()
+        interruptPace()
         pauseKind = PauseKind.MANUAL
         pausedAt = at
         pauses += Pause(at, null, PauseKind.MANUAL)
@@ -736,6 +747,7 @@ class RunEngine(
         // advance는 거리 보류분 확인도 수행한다. 확인된 최장값·완료를 저장한 뒤 종료한다.
         advance(nowNanos)
         state = RunSessionState.FINISHING
+        interruptPace()
         // 끝난 달리기를 두고 끝낼지 묻는 알림이 남지 않게 한다.
         if (session.warnings.pauseLong) onPauseLongDismiss()
         emit(RunEvent.Finishing(reason))
@@ -884,6 +896,7 @@ class RunEngine(
     private fun reachGoal(nowNanos: Long) {
         if (goalCompletedAt != null) return
         goalCompletedAt = wallAt(nowNanos)
+        interruptPace()
         // 다른 사유로 종료를 시작한 뒤(종료 직전 advance)에 확정된 목표는 완료 시각만 남긴다.
         // 정책을 다시 불러 GOAL 종료를 예약하거나 "마칠게요" 안내를 내지 않는다(FR-025).
         if (finishReason != null) {
@@ -1114,6 +1127,7 @@ class RunEngine(
     // 페이스 상태 확정과 안내는 같은 tick에서 낸다(contracts/run-session.md 보장).
     private fun coachPace(nowNanos: Long) {
         if (state != RunSessionState.RUNNING) return
+        refreshPacePlayback()
         val out =
             paceCoach.update(
                 nowNanos / NANOS_PER_MS,
@@ -1122,15 +1136,14 @@ class RunEngine(
                 distanceMeters,
                 decision.paceCues,
                 goalCompletedAt != null,
-                allowRequests = !countdownQuiet(),
+                allowRequests = pacePlaybackAllowed,
             )
         out.newlyConfirmed?.let { emitAndDecide(RunEvent.PaceStateConfirmed(it)) }
         out.requests.forEach { request ->
             val queued =
                 request.copy(
                     isStillValid = {
-                        state == RunSessionState.RUNNING && !countdownQuiet() && currentPace() != null &&
-                            request.isStillValid?.invoke() != false
+                        pacePlaybackAllowed && request.isStillValid?.invoke() != false
                     },
                 )
             requestingPace = true
@@ -1146,6 +1159,16 @@ class RunEngine(
     }
 
     // ---------- 저장 ----------
+
+    private fun interruptPace() {
+        pacePlaybackAllowed = false
+        paceCoach.interrupt()
+    }
+
+    private fun refreshPacePlayback() {
+        pacePlaybackAllowed =
+            state == RunSessionState.RUNNING && goalCompletedAt == null && !countdownQuiet() && currentPace() != null
+    }
 
     /** 저장에 성공하면 true. */
     private suspend fun checkpoint(nowNanos: Long): Boolean {
@@ -1249,6 +1272,7 @@ class RunEngine(
 
     private fun publish(sample: RunSample) {
         if (finished) return
+        refreshPacePlayback()
         holder.publish(
             RunSessionSnapshot(
                 runId = context.runId,

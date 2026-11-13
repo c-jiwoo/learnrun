@@ -119,3 +119,12 @@
 - 코칭에서만 쓰던 이동 시간 인자와 초반 억제 설정을 제거했다. 아직 배포하지 않은 544의 `tracking-4` 변경에 포함한다.
 - `PaceCoachTest` 18개·`PaceCoachDeliveryTest` 16개, `VoiceGuidanceIntegrationTest` 7개·`PaceGuidanceEngineTest` 1개가 통과했다. 시작 후 14·74·134초의 느림 안내 요청과 첫 110초 안의 실제 음성 큐 발화 2회를 검증했다.
 - `core:domain`·`feature:tracking` ktlint와 `wear:compileFakeDebugKotlin`이 통과했다. APK 설치와 실기기 청취는 진행하지 않았다.
+
+### MR !537 리뷰 반영 (2026-11-13, S15P31E104-544)
+
+- 권장 5건을 코드와 대조했다. 큐의 재생 유효성 검사는 엔진이 발행한 불변 스냅샷만 읽게 바꾸고, 멈춤·신호 끊김·수동 일시정지·목표 달성·종료에서는 미재생 요청을 폐기한다. 워치 진동으로 처리하지 못하는 요청도 생략 처리한다.
+- 결과 수신 지연을 `Spoken.at`으로 보정해 실제 발화부터 반복 간격을 센다. 음성 큐 통합 테스트도 엔진과 같은 가상 시계를 쓴다.
+- 자동 일시정지는 기존에 제거된 상태다. 현재 사용하는 멈춤·신호 공백 경로를 보강했다. 결과 순서 관련 지적은 factory의 `limitedParallelism(1)`과 runner의 dispatcher 상속으로 이미 직렬 처리됨을 확인했고, 기존 동기 생략 테스트도 통과했다.
+- 추가 회귀: 결과 없는 요청을 중단 때 폐기한 뒤 재출발 확정 직후 재안내, 별도 큐 스레드에서 음소거·신호 공백 확인, 늦게 받은 발화 결과의 60초 재안내 기준.
+- 최종 검증: domain 추적·피로 코칭 135개, tracking 전체 308개, WearRunEngineTest 14개, BuiltInScenarioTest 8개(시나리오 16종), 합계 465개가 실패·오류·생략 없이 통과했다. domain·tracking·wear ktlint도 통과했다. 명령은 최초 544 검증과 같다.
+- 실기기 테스트는 dev 머지 후 Jenkins APK로 진행한다. 이 검증에서 전체 앱 테스트·전체 Android lint·APK 조립은 실행하지 않았다.

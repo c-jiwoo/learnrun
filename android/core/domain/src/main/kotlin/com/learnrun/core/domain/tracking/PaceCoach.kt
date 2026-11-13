@@ -47,6 +47,10 @@ class PaceCoach(
 
     /** 코칭 음소거(FR-041). 켜져 있으면 상태 확정은 하고 안내 요청만 내지 않는다. 다시 켰을 때 밀린 안내를 몰아 말하지 않게 반복 간격 기록도 남기지 않는다. */
     var muted: Boolean = false
+        set(value) {
+            field = value
+            refreshPlayback()
+        }
     private var raw: PaceState? = null
     private var rawSinceMs = 0L
     private var firstKmSpoken = false
@@ -72,9 +76,19 @@ class PaceCoach(
     private var currentCues: Set<PaceCue> = emptySet()
     private var guidanceAllowed = false
 
+    private data class PlaybackSnapshot(
+        val request: GuidanceRequest?,
+        val state: PaceState?,
+        val allowed: Boolean,
+    )
+
+    // 큐 스레드는 컬렉션·가변 판정 상태를 읽지 않고 엔진이 발행한 불변 값만 읽는다.
+    @Volatile private var playback = PlaybackSnapshot(null, null, false)
+
     /** 피로·과강도 신호의 열림·종료 뒤 [TrackingRuleConfig.paceExitAfterFatigueQuietMs] 동안 가속 안내를 하지 않는다. */
     fun noteFatigue(nowMs: Long) {
         lastFatigueMs = nowMs
+        refreshPlayback()
     }
 
     /** 008이 신호를 열고 닫는 동안 가속 안내를 막는다. 재시작 때는 저장된 신호로 다시 맞춘다. */
@@ -90,11 +104,13 @@ class PaceCoach(
     fun restoreFatigue(signals: List<FatigueSignal>) {
         activeFatigueIds.clear()
         signals.filter { it.endedAt == null && it.kind != FatigueSignalKind.DRIFT }.forEach { activeFatigueIds += it.id.toString() }
+        refreshPlayback()
     }
 
     /** 구간·목표 등 다른 안내 직후에도 일반 페이스 안내가 연달아 나오지 않게 한다. */
     fun noteOtherGuidance(atMs: Long) {
         lastPaceCueMs = atMs
+        refreshPlayback()
     }
 
     /** 실제 재생을 시작했을 때만 반복 간격과 복귀 상태를 기록한다. 만료·재생 실패는 횟수에 넣지 않는다. */
@@ -111,6 +127,7 @@ class PaceCoach(
         if (pending !== request) return
         pending = null
         retryAtMs = atMs + config.paceCueMinGapMs
+        refreshPlayback()
     }
 
     /** 휴대폰 발화 시작 또는 워치 단독 진동 전달을 확인한 시각. 음성 로그를 새로 만들지는 않는다. */
@@ -137,10 +154,13 @@ class PaceCoach(
                 slowExitSpoken = false
             }
         }
+        refreshPlayback()
     }
 
     /** 멈춤·일시정지·신호 공백 전후를 이어서 상태나 흔들림을 확정하지 않는다. */
     fun interrupt() {
+        pending = null
+        retryAtMs = 0L
         raw = null
         currentPace = null
         arrivalPending = false
@@ -148,6 +168,7 @@ class PaceCoach(
         deepInSinceMs = null
         paces.clear()
         averages.clear()
+        refreshPlayback()
     }
 
     /**
@@ -162,84 +183,88 @@ class PaceCoach(
         goalCompleted: Boolean,
         allowRequests: Boolean = true,
     ): Output {
-        this.nowMs = nowMs
-        currentPace = paceSecPerKm
-        currentTarget = target
-        currentCues = cues
-        guidanceAllowed = allowRequests && !goalCompleted
-        if (target == null) {
-            reset()
-            return Output(null, null, emptyList())
-        }
-        if (paceSecPerKm == null) {
-            interrupt()
-            return Output(confirmed, null, emptyList())
-        }
-        val state = classify(paceSecPerKm, target)
-        if (state != raw) {
-            raw = state
-            rawSinceMs = nowMs
-        }
-        trackSway(nowMs, paceSecPerKm)
-        trackSlowSide(nowMs, paceSecPerKm, target)
-        val previous = confirmed
-        val newly =
-            if (state != previous && nowMs - rawSinceMs + SECOND_MS >= config.paceConfirmMs) {
-                confirmed = state
-                state
-            } else {
-                null
+        try {
+            this.nowMs = nowMs
+            currentPace = paceSecPerKm
+            currentTarget = target
+            currentCues = cues
+            guidanceAllowed = allowRequests && !goalCompleted
+            if (target == null) {
+                reset()
+                return Output(null, null, emptyList())
             }
-        when {
-            newly == PaceState.IN_RANGE && previous != null -> {
-                arrivalPending = true
-                arrivalFromFast = previous == PaceState.FAST
+            if (paceSecPerKm == null) {
+                interrupt()
+                return Output(confirmed, null, emptyList())
             }
-
-            newly != null -> {
-                arrivalPending = false
+            val state = classify(paceSecPerKm, target)
+            if (state != raw) {
+                raw = state
+                rawSinceMs = nowMs
             }
-        }
-        // 빠름으로 넘어갔으면 느린 쪽 이탈은 끝난 것이다. 빠름 안내가 대신한다.
-        if (newly == PaceState.FAST) slowExitSpoken = false
-        // 결과를 잃은 큐에 영구히 묶이지 않는다. 같은 요청은 유효성 검사에서도 즉시 만료된다.
-        if (pending != null && nowMs - requestedAtMs > config.paceCueExpiresMs) {
-            pending = null
-            retryAtMs = nowMs + config.paceCueMinGapMs
-        }
-        if (!guidanceAllowed || cues.isEmpty() || muted || pending != null || !gapDue(nowMs) || nowMs < retryAtMs || !stable()) {
-            return Output(confirmed, newly, emptyList())
-        }
-        val key =
+            trackSway(nowMs, paceSecPerKm)
+            trackSlowSide(nowMs, paceSecPerKm, target)
+            val previous = confirmed
+            val newly =
+                if (state != previous && nowMs - rawSinceMs + SECOND_MS >= config.paceConfirmMs) {
+                    confirmed = state
+                    state
+                } else {
+                    null
+                }
             when {
-                confirmed == PaceState.FAST && repeatDue(TrackingPhrases.FAST, nowMs) -> {
-                    when {
-                        distanceMeters < config.firstKilometerMeters && PaceCue.FIRST_KM in cues && !firstKmSpoken -> {
-                            TrackingPhrases.FIRST_KM
-                        }
+                newly == PaceState.IN_RANGE && previous != null -> {
+                    arrivalPending = true
+                    arrivalFromFast = previous == PaceState.FAST
+                }
 
-                        PaceCue.FAST in cues -> {
-                            TrackingPhrases.FAST
-                        }
+                newly != null -> {
+                    arrivalPending = false
+                }
+            }
+            // 빠름으로 넘어갔으면 느린 쪽 이탈은 끝난 것이다. 빠름 안내가 대신한다.
+            if (newly == PaceState.FAST) slowExitSpoken = false
+            // 결과를 잃은 큐에 영구히 묶이지 않는다. 같은 요청은 유효성 검사에서도 즉시 만료된다.
+            if (pending != null && nowMs - requestedAtMs > config.paceCueExpiresMs) {
+                pending = null
+                retryAtMs = nowMs + config.paceCueMinGapMs
+            }
+            if (!guidanceAllowed || cues.isEmpty() || muted || pending != null || !gapDue(nowMs) || nowMs < retryAtMs || !stable()) {
+                return Output(confirmed, newly, emptyList())
+            }
+            val key =
+                when {
+                    confirmed == PaceState.FAST && repeatDue(TrackingPhrases.FAST, nowMs) -> {
+                        when {
+                            distanceMeters < config.firstKilometerMeters && PaceCue.FIRST_KM in cues && !firstKmSpoken -> {
+                                TrackingPhrases.FIRST_KM
+                            }
 
-                        else -> {
-                            null
+                            PaceCue.FAST in cues -> {
+                                TrackingPhrases.FAST
+                            }
+
+                            else -> {
+                                null
+                            }
                         }
                     }
-                }
 
-                else -> {
-                    boundaryCue(nowMs, cues)
-                        ?: TrackingPhrases.SWAY.takeIf {
-                            confirmed == PaceState.IN_RANGE && PaceCue.SWAY in cues && swaying(target) &&
-                                repeatDue(it, nowMs)
-                        }
+                    else -> {
+                        boundaryCue(nowMs, cues)
+                            ?: TrackingPhrases.SWAY.takeIf {
+                                confirmed == PaceState.IN_RANGE && PaceCue.SWAY in cues && swaying(target) &&
+                                    repeatDue(it, nowMs)
+                            }
+                    }
                 }
-            }
-        val request = key?.let(::request)
-        pending = request
-        requestedAtMs = nowMs
-        return Output(confirmed, newly, listOfNotNull(request))
+            val request = key?.let(::request)
+            pending = request
+            requestedAtMs = nowMs
+            return Output(confirmed, newly, listOfNotNull(request))
+        } finally {
+            refreshPlayback()
+        }
     }
 
     /** 이어 달리기용 직렬화. 실제 발화 간격·음소거·열린 피로 신호를 보존하고 미재생 요청은 저장하지 않는다. */
@@ -282,6 +307,7 @@ class PaceCoach(
         lastPaceCueMs = lastPaceCueMs?.plus(byMs)
         lastFatigueMs = lastFatigueMs?.plus(byMs)
         retryAtMs += byMs
+        refreshPlayback()
     }
 
     // 도달·복귀는 범위 안 확정 뒤 기다리는 안내, 이탈은 느린 쪽 여유 밖이 이어질 때의 안내다. 말할 게 없으면 null.
@@ -333,24 +359,35 @@ class PaceCoach(
 
     private fun request(key: String): GuidanceRequest {
         val state = confirmed
-        val atMs = nowMs
-        return GuidanceRequest(
-            phraseKey = key,
-            source = GuidanceSource.TRACKING,
-            expiresAfterMs = config.paceCueExpiresMs,
-            isStillValid = {
-                pending != null && requestedAtMs == atMs && guidanceAllowed && !muted && currentPace != null &&
-                    stable() && confirmed == state && gapDue(nowMs) && cueEnabled(key) &&
-                    (
-                        key != TrackingPhrases.SLOW_EXIT || (
-                            activeFatigueIds.isEmpty() &&
-                                lastFatigueMs?.let { nowMs - it < config.paceExitAfterFatigueQuietMs } != true && deepSlowSinceMs != null
-                        )
-                    ) &&
-                    (key != TrackingPhrases.SWAY || currentTarget?.let(::swaying) == true)
-            },
-            dedupeKey = "pace.state",
-        )
+        lateinit var request: GuidanceRequest
+        request =
+            GuidanceRequest(
+                phraseKey = key,
+                source = GuidanceSource.TRACKING,
+                expiresAfterMs = config.paceCueExpiresMs,
+                isStillValid = {
+                    val snapshot = playback
+                    snapshot.request === request && snapshot.state == state && snapshot.allowed
+                },
+                dedupeKey = "pace.state",
+            )
+        return request
+    }
+
+    private fun refreshPlayback() {
+        val request = pending
+        val key = request?.phraseKey
+        val allowed =
+            request != null && nowMs - requestedAtMs <= config.paceCueExpiresMs &&
+                guidanceAllowed && !muted && currentPace != null && stable() && gapDue(nowMs) && cueEnabled(request.phraseKey) &&
+                (
+                    key != TrackingPhrases.SLOW_EXIT || (
+                        activeFatigueIds.isEmpty() &&
+                            lastFatigueMs?.let { nowMs - it < config.paceExitAfterFatigueQuietMs } != true && deepSlowSinceMs != null
+                    )
+                ) &&
+                (key != TrackingPhrases.SWAY || currentTarget?.let(::swaying) == true)
+        playback = PlaybackSnapshot(request, confirmed, allowed)
     }
 
     private fun stable(): Boolean = raw != null && raw == confirmed && nowMs - rawSinceMs + SECOND_MS >= config.paceConfirmMs
@@ -427,12 +464,7 @@ class PaceCoach(
 
     private fun reset() {
         confirmed = null
-        raw = null
-        arrivalPending = false
-        deepSlowSinceMs = null
-        deepInSinceMs = null
-        paces.clear()
-        averages.clear()
+        interrupt()
     }
 
     private companion object {

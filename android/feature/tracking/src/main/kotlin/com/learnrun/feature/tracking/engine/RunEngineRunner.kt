@@ -86,6 +86,7 @@ class RunEngineRunner(
                 launch { watchStatus.catch { }.collect { engine.onWatchStatus(it) } }
                 launch { weather.catch { }.collect { engine.onWeather(it) } }
                 launch { fatigueSignals.catch { }.collect { engine.onFatigueSignal(it) } }
+                // 센서·tick과 같은 직렬 dispatcher를 상속한다. 요청 연결 전 동기 결과는 엔진에서 잠시 보관한다.
                 launch { engine.guidanceResults.collect { engine.onGuidanceResult(it) } }
                 var retry = 0
                 while (isActive && !engine.finished) {
