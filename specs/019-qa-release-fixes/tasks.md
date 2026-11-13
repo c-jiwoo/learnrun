@@ -1,3 +1,5 @@
+Epic: S15P31E104-551
+
 # Tasks: 출시 기준 QA 지적사항 반영
 
 **Input**: `specs/019-qa-release-fixes/`의 spec.md, plan.md, research.md, data-model.md, contracts/api-changes.md, quickstart.md
@@ -16,7 +18,7 @@
 
 ---
 
-## Phase 1: Setup
+## Phase 1: Setup (S15P31E104-552)
 
 **Purpose**: 공용 UI 토큰과 점검 목록을 먼저 정한다.
 
@@ -25,7 +27,7 @@
 
 ---
 
-## Phase 2: Foundational
+## Phase 2: Foundational (S15P31E104-553)
 
 **Purpose**: US1·US3·US5가 같이 쓰는 입력 칸·휠 피커·뒤로가기 규칙. 끝나야 US1·US3·US5를 시작한다.
 
@@ -37,7 +39,7 @@
 
 ---
 
-## Phase 3: User Story 1 - 잘못된 값은 입력부터 막는다 (Priority: P1) 🎯 MVP
+## Phase 3: User Story 1 - 잘못된 값은 입력부터 막는다 (Priority: P1) 🎯 MVP (S15P31E104-554)
 
 **Goal**: QA-01·03·09·22·24·26·27. 모든 입력 칸이 입력 순간 범위·글자를 막고, 닉네임은 한글·영문·숫자에 중복 금지.
 
@@ -55,7 +57,7 @@
 
 ---
 
-## Phase 4: User Story 2 - 러닝 중 타이머와 지도가 믿을 만하다 (Priority: P1)
+## Phase 4: User Story 2 - 러닝 중 타이머와 지도가 믿을 만하다 (Priority: P1) (S15P31E104-555)
 
 **Goal**: QA-05·06·07·13. 모든 타이머가 움직인 시간, 멈춤·일시정지에 같이 멈춤, 지도 카메라 부드럽게.
 
@@ -68,7 +70,7 @@
 
 ---
 
-## Phase 5: User Story 3 - 어느 화면에서든 돌아갈 길이 있다 (Priority: P1)
+## Phase 5: User Story 3 - 어느 화면에서든 돌아갈 길이 있다 (Priority: P1) (S15P31E104-556)
 
 **Goal**: QA-02·08·12·19·21.
 
@@ -82,7 +84,7 @@
 
 ---
 
-## Phase 6: User Story 4 - 화면 움직임이 매끄럽다 (Priority: P2)
+## Phase 6: User Story 4 - 화면 움직임이 매끄럽다 (Priority: P2) (S15P31E104-557)
 
 **Goal**: QA-10·11·14.
 
@@ -94,7 +96,7 @@
 
 ---
 
-## Phase 7: User Story 5 - 프로필에서 체중과 사진을 고친다 (Priority: P2)
+## Phase 7: User Story 5 - 프로필에서 체중과 사진을 고친다 (Priority: P2) (S15P31E104-558)
 
 **Goal**: QA-18·20.
 
@@ -108,7 +110,7 @@
 
 ---
 
-## Phase 8: User Story 6 - 친구 요청이 바로 보이고 두 번 보내지 않는다 (Priority: P2)
+## Phase 8: User Story 6 - 친구 요청이 바로 보이고 두 번 보내지 않는다 (Priority: P2) (S15P31E104-559)
 
 **Goal**: QA-16·17.
 
@@ -121,7 +123,7 @@
 
 ---
 
-## Phase 9: User Story 7 - 오프라인과 GPS 상태를 정확히 알린다 (Priority: P2)
+## Phase 9: User Story 7 - 오프라인과 GPS 상태를 정확히 알린다 (Priority: P2) (S15P31E104-560)
 
 **Goal**: QA-23·25.
 
@@ -132,7 +134,7 @@
 
 ---
 
-## Phase 10: User Story 8 - 운영자가 푸시 알림을 직접 보낸다 (Priority: P3)
+## Phase 10: User Story 8 - 운영자가 푸시 알림을 직접 보낸다 (Priority: P3) (S15P31E104-561)
 
 **Goal**: QA-15.
 
@@ -144,7 +146,7 @@
 
 ---
 
-## Phase 11: User Story 9 - 출시 기준 엣지 케이스 점검 (Priority: P3)
+## Phase 11: User Story 9 - 출시 기준 엣지 케이스 점검 (Priority: P3) (S15P31E104-562)
 
 **Goal**: QA-04.
 
@@ -153,7 +155,7 @@
 
 ---
 
-## Phase 12: Polish & Cross-Cutting Concerns
+## Phase 12: Polish & Cross-Cutting Concerns (S15P31E104-563)
 
 - [ ] T045 quickstart Q1~Q8 실기기·에뮬레이터 최종 검증, qa.md 전 항목 상태·검증 기록 (specs/019-qa-release-fixes/checklists/qa.md)
 - [ ] T046 `docs/design/screens.md`에 019로 바뀐 화면(휠 피커, 처리방침, 결과 뒤로가기) 기록 (docs/design/screens.md)
