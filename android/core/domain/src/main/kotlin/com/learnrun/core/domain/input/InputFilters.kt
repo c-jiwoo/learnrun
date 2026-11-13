@@ -38,25 +38,15 @@ object InputFilters {
     /** 친구 코드: 영문 대문자와 숫자 [FRIEND_CODE_LENGTH]자. 소문자는 대문자로 바꾸고 그 밖의 글자는 지운다. */
     val friendCode: TextInputFilter = upperCode(FRIEND_CODE_LENGTH)
 
-    /** 알림 시각 직접 입력의 시(12시간제). 빈 칸, 한 자리 0~9, 두 자리 01~12만 받는다. "13", "00"은 들어가지 않는다. */
-    val hour12: TextInputFilter = { _, new ->
-        val digits = new.filter(::isDigitChar)
-        when (digits.length) {
-            0, 1 -> digits
-            2 -> digits.takeIf { it.toInt() in 1..12 }
-            else -> null
-        }
-    }
+    /**
+     * 알림 시각 직접 입력의 시(12시간제). 빈 칸, 한 자리 0~9, 두 자리 01~12만 받는다. "13", "00"은 들어가지 않는다.
+     * 두 자리가 찬 칸에 숫자 하나를 더 치면 버리지 않고 새로 친 숫자 하나로 바꾼다("12"에 5 → "5"). 시트가 직접 입력 탭을 열 때
+     * 지금 값을 미리 채우므로, 지우지 않고 바로 고쳐 칠 수 있게 한다.
+     */
+    val hour12: TextInputFilter = twoDigitField(1..12)
 
-    /** 알림 시각 직접 입력의 분. 빈 칸, 한 자리 0~9, 두 자리 00~59만 받는다. "6" 다음 "61"은 들어가지 않는다. */
-    val minute: TextInputFilter = { _, new ->
-        val digits = new.filter(::isDigitChar)
-        when (digits.length) {
-            0, 1 -> digits
-            2 -> digits.takeIf { it.toInt() in 0..59 }
-            else -> null
-        }
-    }
+    /** 알림 시각 직접 입력의 분. 빈 칸, 한 자리 0~9, 두 자리 00~59만 받는다. "6" 다음 "61"은 들어가지 않는다. 두 자리가 찬 칸은 [hour12]처럼 바꿔 친다. */
+    val minute: TextInputFilter = twoDigitField(0..59)
 
     /** 숫자만 [maxDigits]자리까지. 자리를 넘으면 입력을 버린다. */
     fun digits(maxDigits: Int): TextInputFilter {
@@ -121,6 +111,45 @@ object InputFilters {
 
     /** 호환 자모 자음(ㄱ-ㅎ)·모음(ㅏ-ㅣ). 저장 검증에서 이 글자가 남아 있으면 막는다. */
     fun isCompatibilityJamo(c: Char): Boolean = c in 'ㄱ'..'ㅎ' || c in 'ㅏ'..'ㅣ'
+
+    private fun twoDigitField(range: IntRange): TextInputFilter =
+        filter@{ old, new ->
+            val digits = new.filter(::isDigitChar)
+            val oldDigits = old.filter(::isDigitChar)
+            when (digits.length) {
+                0, 1 -> {
+                    digits
+                }
+
+                2 -> {
+                    digits.takeIf { it.toInt() in range }
+                }
+
+                // 두 자리가 찬 칸에 한 글자를 더 쳤으면 그 글자만 남긴다. 붙여넣기처럼 여러 글자가 늘면 버린다.
+                3 -> {
+                    if (oldDigits.length == 2 &&
+                        new.length == old.length + 1
+                    ) {
+                        insertedChar(old, new)?.takeIf(::isDigitChar)?.toString()
+                    } else {
+                        null
+                    }
+                }
+
+                else -> {
+                    null
+                }
+            }
+        }
+
+    /** [new]가 [old]에 한 글자를 끼워 넣은 값이면 그 글자. 맨 앞부터 처음 달라지는 자리를 본다. */
+    private fun insertedChar(
+        old: String,
+        new: String,
+    ): Char? {
+        val at = old.indices.firstOrNull { old[it] != new[it] } ?: old.length
+        return new.getOrNull(at)?.takeIf { new.removeRange(at, at + 1) == old }
+    }
 
     private fun isDigitChar(c: Char): Boolean = c in '0'..'9'
 

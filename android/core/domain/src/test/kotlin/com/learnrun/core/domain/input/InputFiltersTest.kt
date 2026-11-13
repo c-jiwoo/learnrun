@@ -104,7 +104,13 @@ class InputFiltersTest {
         assertEquals("09", type(h, "09"))
         assertEquals("0", type(h, "00"))
         assertEquals("7", type(h, "7"))
-        assertNull(h("12", "123"))
+        // 두 자리가 찬 칸에 한 글자를 더 치면 새 글자로 바꾼다. 커서가 가운데여도 끼운 글자를 쓴다.
+        assertEquals("5", h("12", "125"))
+        assertEquals("5", h("12", "152"))
+        assertEquals("1", h("07", "071"))
+        assertEquals("07", h("07", "07a"))
+        // 붙여넣기로 여러 글자가 늘면 버린다.
+        assertNull(h("1", "123"))
     }
 
     @Test
@@ -114,6 +120,8 @@ class InputFiltersTest {
         assertEquals("59", type(m, "59"))
         assertEquals("00", type(m, "00"))
         assertEquals("5", type(m, "5a"))
-        assertNull(m("59", "590"))
+        assertEquals("7", m("00", "007"))
+        assertEquals("0", m("59", "590"))
+        assertNull(m("5", "590"))
     }
 }

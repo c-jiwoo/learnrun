@@ -76,6 +76,24 @@ class LearnRunTextFieldFilterTest {
     }
 
     @Test
+    fun `필터가 값을 바꾸면 바꾼 값이 칸에 보인다`() {
+        show(filter = { _, new -> new.uppercase() })
+        compose.onNodeWithTag("field").performTextInput("ab")
+        compose.runOnIdle { assertEquals("AB", text) }
+        compose.onNodeWithTag("field").assertTextEquals("AB")
+    }
+
+    @Test
+    fun `밖에서 값을 바꾸면 칸도 따라간다`() {
+        show()
+        compose.onNodeWithTag("field").performTextInput("abc")
+        compose.runOnIdle { text = "" }
+        compose.onNodeWithTag("field").assertTextEquals("")
+        compose.onNodeWithTag("field").performTextInput("x")
+        compose.runOnIdle { assertEquals("x", text) }
+    }
+
+    @Test
     fun `acceptInput은 필터 결과와 최대 길이를 함께 적용한다`() {
         assertNull(acceptInput("ab", "abc", maxLength = 2, filter = null))
         assertEquals("ab", acceptInput("", "abcdef", maxLength = 2, filter = null))
