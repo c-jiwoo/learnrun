@@ -22,6 +22,7 @@ import com.learnrun.feature.records.album.AlbumDayState
 import com.learnrun.feature.records.album.AlbumRun
 import com.learnrun.feature.records.album.OriginalCardViewer
 import com.learnrun.feature.records.album.runTitle
+import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -170,6 +171,7 @@ class AlbumDaySheetTest {
                     onDismiss = { dismissed++ },
                     subtitle = "11월 9일 월요일 · 러닝 2",
                     onDetail = { details++ },
+                    readDispatcher = Dispatchers.Unconfined,
                 )
             }
         }
@@ -188,7 +190,7 @@ class AlbumDaySheetTest {
     @Test fun `viewer without a file hides save and detail when there is no run`() {
         val only = detail(stage = 2, meters = 4_000.0)
         val missing = card(only.runId, CardKind.AUTO)
-        compose.setContent { LearnRunTheme { OriginalCardViewer(missing, onDismiss = {}) } }
+        compose.setContent { LearnRunTheme { OriginalCardViewer(missing, onDismiss = {}, readDispatcher = Dispatchers.Unconfined) } }
         compose.waitUntil(5_000) { compose.onAllNodesWithText("앨범을 불러오고 있어요").fetchSemanticsNodes().isEmpty() }
 
         compose.onNodeWithText("자동 카드").assertIsDisplayed()
