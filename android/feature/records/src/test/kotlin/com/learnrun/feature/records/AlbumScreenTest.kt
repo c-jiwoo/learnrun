@@ -60,7 +60,7 @@ class AlbumScreenTest {
         var state by mutableStateOf(AlbumState(AlbumSelection(month), AlbumMonth(month, cells, photoCards = 2)))
         var requestedMonth = 0L
         var selected: AlbumDayCell? = null
-        compose.setContent { LearnRunTheme { AlbumScreen(state, {}, { requestedMonth = it }, { selected = it }) } }
+        compose.setContent { LearnRunTheme { AlbumScreen(state, {}, { requestedMonth = it }, { selected = it }, {}) } }
 
         compose.onNodeWithText("17일").assertIsDisplayed()
         compose.onNodeWithText("34.0km").assertIsDisplayed()
@@ -84,7 +84,7 @@ class AlbumScreenTest {
     @Test fun `ALBUM_KIND cell shows only the picture and date chip, today and two runs`() {
         val cells =
             listOf(cell(23, AlbumCardKind.PHOTO, today = true), cell(22, AlbumCardKind.AUTO, runs = 2), cell(21, AlbumCardKind.NONE))
-        compose.setContent { LearnRunTheme { AlbumScreen(AlbumState(AlbumSelection(month), AlbumMonth(month, cells)), {}, {}, {}) } }
+        compose.setContent { LearnRunTheme { AlbumScreen(AlbumState(AlbumSelection(month), AlbumMonth(month, cells)), {}, {}, {}, {}) } }
 
         // 사진 파일이 없으면 섬, 자동·카드 없음도 섬. 칸에 기록 글자(거리·카드 종류)는 없다.
         listOf(23, 22, 21).forEach { compose.onNodeWithTag("album_island_2026-10-$it", useUnmergedTree = true).assertIsDisplayed() }

@@ -43,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunInsetTile
 import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
+import com.learnrun.core.designsystem.component.LearnRunSecondaryButton
 import com.learnrun.core.designsystem.component.LearnRunStatusPill
 import com.learnrun.core.designsystem.component.LearnRunStatusPillTone
 import com.learnrun.core.designsystem.component.LearnRunTopBar
@@ -74,8 +75,9 @@ fun AlbumRoute(
     val day by viewModel.day.collectAsStateWithLifecycle()
     var originalId by remember(day.date) { mutableStateOf<Id?>(null) }
     val original = day.runs?.flatMap { it.cards }?.firstOrNull { it.id == originalId }
-    AlbumScreen(state, onBack, viewModel::moveMonth, viewModel::openDay)
-    if (day.date != null && original == null) {
+    AlbumScreen(state, onBack, viewModel::moveMonth, viewModel::openDay, viewModel::openLatest)
+    // 크게 보기를 닫으면 보던 카드로 돌아가게 하루 시트를 내리지 않고 그 위에 띄운다.
+    if (day.date != null) {
         AlbumDaySheet(day, viewModel::closeDay, onOpenDetail) { originalId = it.id }
     }
     original?.let { card ->
@@ -121,7 +123,7 @@ private const val BYTES_PER_PIXEL = 4
 /**
  * 러닝 앨범(US5, DEC-011-16). 위에 뒤로 키와 제목, 스크롤해도 위에 붙는 달 카드(달 이동·달린 날·총 거리·사진 카드)를 두고,
  * 그 달 날짜를 최신순 4열로 이어 붙인다. 칸에는 사진 카드의 사진만 담은 이미지나 그날 스테이지 섬과 날짜만 그린다.
- * 기록 값은 칸을 눌러 여는 하루 시트([AlbumDaySheet])에서 본다.
+ * 기록 값은 칸을 눌러 여는 하루 시트([AlbumDaySheet])에서 본다. 기록 없는 달에는 기록이 있는 가장 최근 달로 가는 키([onLatest])를 둔다.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -130,6 +132,7 @@ fun AlbumScreen(
     onBack: () -> Unit,
     onMonth: (Long) -> Unit,
     onDay: (AlbumDayCell) -> Unit,
+    onLatest: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val spacing = LearnRunTheme.spacing
@@ -151,7 +154,7 @@ fun AlbumScreen(
                 onBack = onBack,
                 backContentDescription = stringResource(R.string.album_back),
                 horizontalPadding = spacing.xxs,
-                modifier = Modifier.padding(top = spacing.xxl * 2),
+                modifier = Modifier.padding(top = spacing.xxl),
             )
         }
         stickyHeader {
@@ -168,6 +171,10 @@ fun AlbumScreen(
 
             album.cells.isEmpty() -> {
                 item { AlbumMessage(stringResource(R.string.album_empty)) }
+                // 기록이 있는 달이 하나라도 있을 때만 그 달로 가는 키를 둔다.
+                if (state.latestMonth != null) {
+                    item { LearnRunSecondaryButton(stringResource(R.string.album_latest_month), onLatest) }
+                }
             }
 
             else -> {
@@ -219,6 +226,7 @@ private fun MonthCard(
                 DesignR.drawable.ic_lucide_chevron_right,
                 stringResource(R.string.album_next_month),
                 { onMonth(1) },
+                enabled = state.canGoNext,
             )
         }
         if (album != null && album.cells.isNotEmpty()) {

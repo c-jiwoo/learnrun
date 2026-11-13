@@ -188,12 +188,18 @@ internal fun recordsGroup() =
                     states =
                         listOf(
                             screenState("10월 · 11일 (245:2)") { modifier ->
-                                AlbumScreen(sampleAlbum(), {}, {}, {}, modifier = modifier)
+                                AlbumScreen(sampleAlbum(), {}, {}, {}, {}, modifier = modifier)
                             },
                             screenState("기록 없는 달") { modifier ->
                                 val month = YearMonth.of(2026, 11)
                                 AlbumScreen(
-                                    AlbumState(AlbumSelection(month), AlbumMonth(month, emptyList())),
+                                    AlbumState(
+                                        AlbumSelection(month),
+                                        AlbumMonth(month, emptyList()),
+                                        canGoNext = false,
+                                        latestMonth = month.minusMonths(1),
+                                    ),
+                                    {},
                                     {},
                                     {},
                                     {},

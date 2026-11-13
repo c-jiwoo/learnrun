@@ -92,7 +92,7 @@ class AlbumViewModelTest {
             model.openDay(cell)
             runCurrent()
             assertEquals(cell.localDate, model.day.value.date)
-            model.moveMonth(1)
+            model.moveMonth(-1)
             runCurrent()
             assertNull(model.day.value.date)
         }
