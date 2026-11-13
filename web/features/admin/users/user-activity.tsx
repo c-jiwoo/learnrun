@@ -24,9 +24,6 @@ const KINDS: Record<ActivityKind, { label: string; tone: BadgeTone }> = {
   CHECK_IN: { label: "체크인", tone: "neutral" },
   WEIGHT_RECORDED: { label: "체중 기록", tone: "neutral" },
   FEEDBACK_REQUESTED: { label: "AI 피드백", tone: "neutral" },
-  FRIEND_REQUEST_SENT: { label: "친구 요청 보냄", tone: "neutral" },
-  FRIEND_REQUEST_RECEIVED: { label: "친구 요청 받음", tone: "neutral" },
-  FRIEND_ADDED: { label: "친구 맺음", tone: "neutral" },
   GOAL_CHANGED: { label: "목표 변경", tone: "neutral" },
   DEVICE_REGISTERED: { label: "기기 등록", tone: "neutral" },
 };

@@ -60,12 +60,6 @@ import com.learnrun.core.data.engagement.room.XpAwardEntity
 import com.learnrun.core.data.feedback.FeedbackDao
 import com.learnrun.core.data.feedback.FeedbackEntity
 import com.learnrun.core.data.feedback.FeedbackReactionEntity
-import com.learnrun.core.data.friends.FriendDao
-import com.learnrun.core.data.friends.entity.FriendBlockEntity
-import com.learnrun.core.data.friends.entity.FriendCodeEntity
-import com.learnrun.core.data.friends.entity.FriendEntity
-import com.learnrun.core.data.friends.entity.FriendRequestEntity
-import com.learnrun.core.data.friends.entity.FriendSyncStateEntity
 import com.learnrun.core.data.onboarding.OnboardingProgressDao
 import com.learnrun.core.data.onboarding.OnboardingProgressEntity
 import com.learnrun.core.data.prerun.room.PreRunDraftDao
@@ -135,9 +129,10 @@ import com.learnrun.core.data.weeklyreport.WeeklyReportEntity
  *   (nullable 열만 늘어 AutoMigration).
  * - 26: 018 T120 feedback_results에 결과 수준 안내 이유의 안내 단계 recommendation_basis_level_stage 열 추가(nullable, AutoMigration).
  * - 27: 018 T131 feedback_results에 첫 측정 배치 요약 표시 placement 열 추가(기본 0, AutoMigration).
+ * - 28: 014 친구 기능 제거. 친구 캐시 표와 user_profiles의 친구 알림 열을 지운다(AutoMigration + [FriendsRemovalMigrationSpec]).
  */
 @Database(
-    version = 27,
+    version = 28,
     exportSchema = true,
     views = [CompletedRecordView::class],
     autoMigrations = [
@@ -159,6 +154,7 @@ import com.learnrun.core.data.weeklyreport.WeeklyReportEntity
         AutoMigration(from = 24, to = 25),
         AutoMigration(from = 25, to = 26),
         AutoMigration(from = 26, to = 27),
+        AutoMigration(from = 27, to = 28, spec = FriendsRemovalMigrationSpec::class),
     ],
     entities = [
         UserEntity::class,
@@ -214,11 +210,6 @@ import com.learnrun.core.data.weeklyreport.WeeklyReportEntity
         ReminderScheduleEntity::class,
         ReminderLogEntity::class,
         RunArrivalEntity::class,
-        FriendCodeEntity::class,
-        FriendEntity::class,
-        FriendRequestEntity::class,
-        FriendBlockEntity::class,
-        FriendSyncStateEntity::class,
         DistanceMilestoneEntity::class,
         MilestoneCompletionEntity::class,
         WeeklyReportEntity::class,
@@ -309,8 +300,6 @@ abstract class LearnRunDatabase : RoomDatabase() {
     abstract fun reminderDao(): ReminderDao
 
     abstract fun runArrivalDao(): RunArrivalDao
-
-    abstract fun friendDao(): FriendDao
 }
 
 /** 닫힌 DB에 닿은 쿼리가 끝나는 예외인지. 시점에 따라 IllegalStateException이나 SQLException(SQLiteException 포함)이다. */

@@ -13,15 +13,11 @@ import com.learnrun.feedback.weekly.WeeklyReportFixture;
 import com.learnrun.feedback.weekly.notify.LoggingWeeklyReportPushPublisher;
 import com.learnrun.feedback.weekly.notify.WeeklyReportNotifier;
 import com.learnrun.feedback.weekly.notify.WeeklyReportPushPublisher;
-import com.learnrun.friends.notify.FriendPushMessage;
-import com.learnrun.friends.notify.FriendPushPublisher;
-import com.learnrun.friends.notify.LoggingFriendPushPublisher;
-import com.learnrun.friends.push.PushDeviceService;
+import com.learnrun.push.PushDeviceService;
 import com.learnrun.run.RunSyncService;
 import com.learnrun.support.TestAccount;
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,17 +39,13 @@ class AdminPushActionIntegrationTest extends AdminApiTest {
   @Autowired WeeklyReportNotifier notifier;
   // 기본은 로그 publisher 그대로 동작하고, 실제 발송 경로는 테스트마다 delivers()만 true로 바꿔 본다.
   @MockitoSpyBean WeeklyReportPushPublisher weeklyPublisher;
-  @MockitoSpyBean FriendPushPublisher friendPublisher;
 
   private LoggingWeeklyReportPushPublisher weeklySent;
-  private LoggingFriendPushPublisher friendSent;
 
   @BeforeEach
   void prepare() {
     weeklySent = (LoggingWeeklyReportPushPublisher) weeklyPublisher;
-    friendSent = (LoggingFriendPushPublisher) friendPublisher;
     weeklySent.clear();
-    friendSent.clear();
     // 가입·운영자 토큰도 이 시각에 만든다.
     clock.setNow(SEOUL_MONDAY_NOON);
   }
@@ -142,24 +134,16 @@ class AdminPushActionIntegrationTest extends AdminApiTest {
   @DisplayName("push provider가 실제로 보내는 구현이면 주간 리포트 보내기와 테스트 알림 결과는 SENT다")
   void sentWhenProviderDelivers() {
     doReturn(true).when(weeklyPublisher).delivers();
-    doReturn(true).when(friendPublisher).delivers();
     UUID weeklyUser = userWithRuns(true);
     UUID testUser = userWithDevice();
     String token = operatorToken();
 
     assertEquals("SENT", json(sendWeekly(token, weeklyUser, "실제 발송 확인")).get("result").asText());
     assertEquals(1, weeklySent.sent().size());
-    for (String type :
-        List.of(
-            "WEEKLY_REPORT_READY",
-            "FRIEND_REQUEST_RECEIVED",
-            "FRIEND_REQUEST_ACCEPTED",
-            "FRIEND_RUN_FINISHED")) {
-      assertEquals(
-          "SENT", json(sendTest(token, testUser, type, "실제 발송 확인")).get("result").asText());
-    }
+    assertEquals(
+        "SENT",
+        json(sendTest(token, testUser, "WEEKLY_REPORT_READY", "실제 발송 확인")).get("result").asText());
     assertEquals(2, weeklySent.sent().size());
-    assertEquals(3, friendSent.sent().size());
   }
 
   @Test
@@ -184,64 +168,39 @@ class AdminPushActionIntegrationTest extends AdminApiTest {
   }
 
   @Test
-  @DisplayName("테스트 알림은 네 종류 모두 '테스트' 이름으로 보내고 친구 요청·리포트를 만들지 않는다")
+  @DisplayName("주간 리포트 테스트 알림은 리포트를 만들지 않고 지난주를 담아 보낸다")
   void sendTestPush() {
     UUID userId = userWithDevice();
     String token = operatorToken();
 
-    for (String type :
-        List.of(
-            "WEEKLY_REPORT_READY",
-            "FRIEND_REQUEST_RECEIVED",
-            "FRIEND_REQUEST_ACCEPTED",
-            "FRIEND_RUN_FINISHED")) {
-      MvcResult result = sendTest(token, userId, type, "QA 알림 확인");
-      assertEquals(200, result.getResponse().getStatus());
-      assertEquals("PUSH_DISABLED", json(result).get("result").asText());
-    }
+    MvcResult result = sendTest(token, userId, "WEEKLY_REPORT_READY", "QA 알림 확인");
+    assertEquals(200, result.getResponse().getStatus());
+    assertEquals("PUSH_DISABLED", json(result).get("result").asText());
 
     assertEquals(1, weeklySent.sent().size());
     // 리포트가 없으면 지난주를 담는다.
     assertEquals(
         WeeklyReportFixture.WEEK.toString(), weeklySent.sent().getFirst().data().get("weekStart"));
-    List<FriendPushMessage.Type> types =
-        friendSent.sent().stream().map(sent -> sent.message().type()).toList();
-    assertEquals(
-        List.of(
-            FriendPushMessage.Type.FRIEND_REQUEST_RECEIVED,
-            FriendPushMessage.Type.FRIEND_REQUEST_ACCEPTED,
-            FriendPushMessage.Type.FRIEND_RUN_FINISHED),
-        types);
-    assertTrue(
-        friendSent.sent().stream().allMatch(sent -> "테스트".equals(sent.message().nickname())));
     assertEquals(0, count("weekly_reports", userId));
-    assertEquals(0, count("friend_requests"));
     assertEquals(
-        4,
+        1,
         jdbc.queryForObject(
             "SELECT count(*) FROM admin_audit_log WHERE kind = 'SEND_TEST_PUSH' AND reason = 'QA 알림 확인'",
             Integer.class));
   }
 
   @Test
-  @DisplayName("친구 알림을 꺼 두면 러닝 완료 테스트는 RECEIVE_OFF이고 요청 알림은 실제처럼 보낸다")
+  @DisplayName("주간 리포트 알림을 꺼 두면 테스트 알림은 RECEIVE_OFF다")
   void testPushReceiveOff() {
     UUID userId = userWithDevice();
     jdbc.update(
-        "UPDATE user_profiles SET friend_notification_receive = false, weekly_report_notification_receive = false WHERE user_id = ?",
+        "UPDATE user_profiles SET weekly_report_notification_receive = false WHERE user_id = ?",
         userId);
     String token = operatorToken();
 
     assertEquals(
         "RECEIVE_OFF",
-        json(sendTest(token, userId, "FRIEND_RUN_FINISHED", "QA")).get("result").asText());
-    assertEquals(
-        "RECEIVE_OFF",
         json(sendTest(token, userId, "WEEKLY_REPORT_READY", "QA")).get("result").asText());
-    assertEquals(
-        "PUSH_DISABLED",
-        json(sendTest(token, userId, "FRIEND_REQUEST_RECEIVED", "QA")).get("result").asText());
-    assertEquals(1, friendSent.sent().size());
     assertTrue(weeklySent.sent().isEmpty());
   }
 
@@ -252,14 +211,14 @@ class AdminPushActionIntegrationTest extends AdminApiTest {
     UUID noDevice = UUID.fromString(signedUp().get("userId").asText());
     assertEquals(
         "NO_DEVICE",
-        json(sendTest(token, noDevice, "FRIEND_REQUEST_ACCEPTED", "QA")).get("result").asText());
+        json(sendTest(token, noDevice, "WEEKLY_REPORT_READY", "QA")).get("result").asText());
 
     UUID pending = userWithDevice();
     pending(pending);
     assertEquals(
         "NOT_ACTIVE",
-        json(sendTest(token, pending, "FRIEND_REQUEST_ACCEPTED", "QA")).get("result").asText());
-    assertTrue(friendSent.sent().isEmpty());
+        json(sendTest(token, pending, "WEEKLY_REPORT_READY", "QA")).get("result").asText());
+    assertTrue(weeklySent.sent().isEmpty());
   }
 
   @Test
@@ -268,7 +227,7 @@ class AdminPushActionIntegrationTest extends AdminApiTest {
     String token = operatorToken();
     UUID missing = UUID.randomUUID();
 
-    MvcResult notFound = sendTest(token, missing, "FRIEND_REQUEST_RECEIVED", "QA");
+    MvcResult notFound = sendTest(token, missing, "WEEKLY_REPORT_READY", "QA");
     assertEquals(404, notFound.getResponse().getStatus());
     assertEquals("USER_NOT_FOUND", errorCode(notFound));
     Map<String, Object> audit =
@@ -289,7 +248,14 @@ class AdminPushActionIntegrationTest extends AdminApiTest {
             Map.of("type", "MARKETING", "reason", "QA"),
             token);
     assertEquals(400, wrongType.getResponse().getStatus());
-    assertTrue(friendSent.sent().isEmpty());
+    // 친구 기능(014)을 지워 친구 알림 종류는 더 받지 않는다.
+    MvcResult friendType =
+        adminInvalidRequest(
+            post(ADMIN + "/users/" + userId + ":send-test-push"),
+            Map.of("type", "FRIEND_REQUEST_RECEIVED", "reason", "QA"),
+            token);
+    assertEquals(400, friendType.getResponse().getStatus());
+    assertTrue(weeklySent.sent().isEmpty());
   }
 
   private MvcResult sendWeekly(String token, UUID userId, String reason) {

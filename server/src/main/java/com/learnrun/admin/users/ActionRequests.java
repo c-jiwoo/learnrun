@@ -35,10 +35,7 @@ public final class ActionRequests {
 
   /** 테스트로 보낼 수 있는 앱 푸시 종류. */
   public enum TestPushType {
-    WEEKLY_REPORT_READY,
-    FRIEND_REQUEST_RECEIVED,
-    FRIEND_REQUEST_ACCEPTED,
-    FRIEND_RUN_FINISHED
+    WEEKLY_REPORT_READY
   }
 
   /**
