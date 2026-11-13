@@ -373,7 +373,7 @@ internal fun EndConfirmCard(
                         modifier = Modifier.weight(1f),
                     )
                     Text(
-                        text = stringResource(R.string.run_end_goal, clock(goal)),
+                        text = stringResource(R.string.run_end_confirm_goal, clock(goal)),
                         color = colors.textSecondary,
                         style = typography.labelSmall,
                     )
