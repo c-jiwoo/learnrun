@@ -5,7 +5,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -143,7 +142,7 @@ class AlbumScreenTest {
         compose.onAllNodesWithTag("album_photo_2026-10-23", useUnmergedTree = true).assertCountEquals(0)
     }
 
-    @Test fun `T263 tapping the month title opens the picker limited to 2026-01 through this month`() {
+    @Test fun `T263 tapping the month title opens a month wheel dialog limited to 2026-01 through this month`() {
         var picked: YearMonth? = null
         val state =
             AlbumState(
@@ -157,8 +156,13 @@ class AlbumScreenTest {
         compose.setContent { LearnRunTheme { AlbumScreen(state, {}, {}, {}, {}, onSelectMonth = { picked = it }) } }
         compose.onNodeWithTag("album_month_title").performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag("album_pick_2026-11", useUnmergedTree = true).assertIsNotEnabled()
+        // 이번 달(10월) 뒤 달은 띠에 없다. 앞의 달은 띠를 넘겨 고른다.
+        compose.onNodeWithTag("album_pick_2026-11", useUnmergedTree = true).assertDoesNotExist()
+        // 휠을 굴려 3월을 가운데로 가져온 뒤 "이 달 보기"로 고른다.
+        compose.onNodeWithTag("album_month_wheel").performScrollToNode(hasTestTag("album_pick_2026-03"))
         compose.onNodeWithTag("album_pick_2026-03", useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("album_pick_confirm").performClick()
         compose.runOnIdle { assertEquals(YearMonth.of(2026, 3), picked) }
     }
 }
