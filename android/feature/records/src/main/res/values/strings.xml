@@ -69,9 +69,11 @@
     <string name="weight_expand">체중 추이 펼치기</string>
     <string name="weight_collapse">체중 추이 접기</string>
     <string name="weight_input_title">체중 기록</string>
-    <string name="weight_date">측정 날짜 (YYYY-MM-DD)</string>
-    <string name="weight_time">측정 시각 (HH:mm, 24시간)</string>
-    <string name="weight_kg">체중 (kg)</string>
+    <string name="weight_date">측정 날짜</string>
+    <string name="weight_time">측정 시각</string>
+    <string name="weight_kg">체중</string>
+    <string name="weight_kg_unit">kg</string>
+    <string name="weight_kg_placeholder">눌러서 골라요</string>
     <string name="weight_save">저장</string>
     <string name="weight_saving">저장 중</string>
     <string name="weight_cancel">취소</string>

@@ -52,7 +52,7 @@ Epic: S15P31E104-551
 - [x] T012 [US1] 가입 생년월일 단계와 프로필 `BodyCard`의 키·몸무게 칸을 T005 휠 시트로 교체 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/signup/SignupScreen.kt, account/AccountScreens.kt)
 - [x] T013 [US1] 온보딩·목표 설정 입력: 시간 120 초과·자릿수 차단, 기록 줄이기 거리 "필수" 태그, 단위 맞춤(포커스 해제), 다음 버튼은 필수 누락만 잠금, 테스트 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/goal/GoalScreen.kt, GoalViewModel.kt, android/app/src/main/kotlin/com/learnrun/app/settings/GoalSettingsScreen.kt)
 - [x] T014 [US1] 알림 시간(설정·온보딩)을 T006 시간 시트로 교체, 012 spec FR-020·021 개정 표시 (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/settings/ReminderControls.kt, specs/012-streak-xp-notifications/spec.md)
-- [ ] T015 [US1] 011 체중 기록 입력 창의 체중을 T005 휠로, 날짜·시각을 선택기로 교체 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/weight/WeightInputDialog.kt, WeightViewModel.kt)
+- [x] T015 [US1] 011 체중 기록 입력 창의 체중을 T005 휠로, 날짜·시각을 선택기로 교체 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/weight/WeightInputDialog.kt, WeightViewModel.kt)
 - [ ] T016 [US1] 친구 코드 칸에 T004 필터(8자, A-Z0-9), 남은 입력 칸 전수 점검 결과를 qa.md에 기록 (android/feature/friends/src/main/kotlin/com/learnrun/feature/friends/add/, specs/019-qa-release-fixes/checklists/qa.md)
 
 ---
