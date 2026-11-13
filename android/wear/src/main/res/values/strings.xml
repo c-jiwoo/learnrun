@@ -13,7 +13,7 @@
     <string name="run_heart_rate_unit">현재 심박 · bpm</string>
     <string name="run_kind_challenge">도전</string>
     <string name="run_kind_maintenance">기록 유지</string>
-    <string name="run_stage">%1$s · %2$d단계</string>
+    <string name="run_stage">%1$s · 스테이지 %2$d</string>
     <string name="run_goal_minutes">%1$d분</string>
     <string name="run_prepared_goal">준비된 달리기</string>
     <string name="run_target_pace">목표 %1$s ~ %2$s</string>
