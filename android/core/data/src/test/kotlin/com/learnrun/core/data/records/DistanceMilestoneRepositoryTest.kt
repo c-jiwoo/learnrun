@@ -305,24 +305,49 @@ class DistanceMilestoneRepositoryTest {
             assertEquals(after, dao.processedTotal(account.userId.toString()), 0.001)
         }
 
-    // S15P31E104-579: 측정 run은 판정 행이 생기기 전에는 이정표 처리 목록에 넣지 않는다. 판정이 저장되면 목록에 들어온다.
-    @Test fun `UNJUDGED_ASSESSMENT waits for its measurement row before milestone processing`() =
+    // S15P31E104-579: 무효 측정은 이정표 처리만 끝내고 누적에 더하지 않아 이정표가 열리지 않는다.
+    @Test fun `INVALID_MEASUREMENT is processed without opening a milestone`() =
         runTest {
-            val fixture = RecordsScenarios.generate(RecordsScenario.SUM_ALL)
+            val fixture = RecordsScenarios.generate(RecordsScenario.MILESTONE_ONCE)
             account.db.seedRecords(fixture)
-            val target = fixture.foundation.runs.first { it.userId == account.userId && it.kind == RunKind.ASSESSMENT }
-            val id = target.id.toString()
+            val run = fixture.foundation.runs.last()
+            val id = run.id.toString()
             val user = account.userId.toString()
-            val sql = account.db.openHelper.writableDatabase
-            sql.execSQL("DELETE FROM measurement_results WHERE run_id = ?", arrayOf(id))
-            sql.execSQL("INSERT OR REPLACE INTO run_completion_origins (run_id, origin) VALUES (?, 'LOCAL_FINISH')", arrayOf(id))
-            sql.execSQL("DELETE FROM milestone_completions WHERE run_id = ?", arrayOf(id))
-            val dao = account.db.distanceMilestoneDao()
-            assertTrue(id !in dao.unprocessed(user))
-
             account.db.markInvalidMeasurement(id, user)
+            account.db.runCompletionOriginDao().insertIfAbsent(RunCompletionOriginEntity(id, CompletionOrigin.LOCAL_FINISH))
 
+            completion.apply(account.databases.current.value!!, id, CompletionOrigin.LOCAL_FINISH)
+
+            val dao = account.db.distanceMilestoneDao()
+            assertTrue(dao.keys(user).isEmpty())
+            assertTrue(id !in dao.unprocessed(user))
+            assertTrue(scheduled.isEmpty())
+        }
+
+    // S15P31E104-579: 판정 행이 아직 없는 측정 run도 기다리지 않고 순서대로 처리한다. 무효인지는 결과 화면과 같은 계산으로 가린다.
+    @Test fun `UNJUDGED_ASSESSMENT is judged on the spot instead of waiting for its measurement row`() =
+        runTest {
+            val fixture = RecordsScenarios.generate(RecordsScenario.MILESTONE_ONCE)
+            account.db.seedRecords(fixture)
+            val run = fixture.foundation.runs.last()
+            val id = run.id.toString()
+            val user = account.userId.toString()
+            // 이동 2분이라 10분 기준에 못 미치는 무효 측정이다. 거리는 이정표를 넘길 만큼 그대로 둔다.
+            val invalid =
+                run.copy(
+                    kind = RunKind.ASSESSMENT,
+                    tracking = shortTracking(run.startedAt).copy(distanceMeters = run.tracking.distanceMeters),
+                )
+            account.db.runDao().upsertAggregate(invalid.toAggregate())
+            account.db.runCompletionOriginDao().insertIfAbsent(RunCompletionOriginEntity(id, CompletionOrigin.LOCAL_FINISH))
+            val dao = account.db.distanceMilestoneDao()
+            assertNull(account.db.stageDao().getMeasurementByRun(id))
             assertTrue(id in dao.unprocessed(user))
+
+            completion.apply(account.databases.current.value!!, id, CompletionOrigin.LOCAL_FINISH)
+
+            assertTrue(dao.keys(user).isEmpty())
+            assertTrue(id !in dao.unprocessed(user))
         }
 
     @Test fun `MILESTONE_ORIGIN live finish and watch events create once without changing source data`() =

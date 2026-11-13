@@ -8,14 +8,14 @@ import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 
-// 이정표를 아직 처리하지 않은 완료 run(별칭 `r`). 측정은 판정 행이 있어야 넣는다.
+// 이정표를 아직 처리하지 않은 완료 run(별칭 `r`). 측정 run도 판정 행을 기다리지 않고 시작 순서대로 넣는다.
+// 무효 측정은 MilestoneOnRunCompleted가 처리만 하고 누적에 더하지 않는다(S15P31E104-579).
 internal const val UNPROCESSED_RUNS = """
     JOIN run_completion_origins o ON r.id = o.run_id
     LEFT JOIN milestone_completions m ON m.run_id = r.id
     LEFT JOIN run_upload_holds h ON h.run_id = r.id
     WHERE r.user_id = :userId AND r.ended_at IS NOT NULL AND o.origin IN ('LOCAL_FINISH', 'WATCH_TRANSFER')
         AND m.run_id IS NULL AND h.run_id IS NULL
-        AND (r.kind != 'ASSESSMENT' OR EXISTS (SELECT 1 FROM measurement_results mr WHERE mr.run_id = r.id AND mr.user_id = r.user_id))
     ORDER BY r.started_at, r.id
 """
 
@@ -75,7 +75,6 @@ interface DistanceMilestoneDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun markProcessed(row: MilestoneCompletionEntity): Long
 
-    // 측정 run은 유효·무효 판정 행이 생긴 뒤에 처리한다. 판정 행이 저장되면 measurement_results가 바뀌어 이 Flow가 다시 내보낸다(S15P31E104-579).
     @Query("SELECT r.id FROM runs r $UNPROCESSED_RUNS")
     fun observeUnprocessed(userId: String): Flow<List<String>>
 
