@@ -4,10 +4,12 @@ import androidx.activity.ComponentDialog
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -16,7 +18,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import com.learnrun.core.domain.assessment.AssessmentRules
-import com.learnrun.core.domain.assessment.model.AssessmentHudState
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.fatigue.FatiguePhrases
 import com.learnrun.core.domain.model.RunMode
@@ -45,7 +46,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
-import com.learnrun.core.domain.assessment.model.Remaining as AssessmentRemaining
 
 // T045: 달리기 화면. 남은 값을 가장 크게, 보조 지표, 1.5초 길게 눌러 종료, 이어 달리기 응답(FR-002·FR-003·FR-005).
 @RunWith(RobolectricTestRunner::class)
@@ -597,24 +597,6 @@ class RunScreenTest {
         compose.onNodeWithText("3초 뒤 러닝이 끝나요").assertExists()
     }
 
-    // 003 FR-006(2026-11-13): 측정은 일시정지도 20초 멈춤으로 끝나므로 연속 구간 대신 남은 초를 보인다.
-    @Test
-    fun `측정 일시정지 안내는 측정이 끝나기까지 남은 초를 보여 주고 새 구간이라고 하지 않는다`() {
-        val hud =
-            AssessmentHudState(
-                elapsedMs = 300_000,
-                distanceMeters = 1_000.0,
-                currentPaceSecPerKm = null,
-                remaining = AssessmentRemaining.SafetyLimit(60 * 60_000L),
-                stopEndRemainingMs = 12_300,
-            )
-        show(RunUiState(pausedTime.copy(kind = RunKind.ASSESSMENT, policyView = hud)))
-        compose.onNodeWithText("13초 뒤 측정이 끝나요").assertExists()
-        compose.onNodeWithText("20초 넘게 쉬면 측정이 끝나요. 그 전에 다시 달리면 이어서 재요.").assertExists()
-        compose.onNodeWithText("다시 달리면 새 구간이에요").assertDoesNotExist()
-        compose.onNodeWithText("0분부터 다시", substring = true).assertDoesNotExist()
-    }
-
     @Test
     fun `거리 버티기 일시정지 안내도 0km부터 다시 센다고 하지 않는다`() {
         show(
@@ -645,9 +627,32 @@ class RunScreenTest {
                 ),
             ),
         )
-        compose.onNodeWithText("멈춤 · 25초 뒤 종료").assertExists()
+        compose.onNodeWithText("멈췄어요 · 25초 뒤 종료").assertExists()
 
         show(RunUiState(timeAxis.copy(journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.EXTEND, stopped = true)))
-        compose.onNodeWithText("멈춤(판정 제외)").assertExists()
+        compose.onNodeWithText("멈췄어요").assertExists()
+    }
+
+    // 019 FR-007·FR-008: 큰 숫자·지도 말풍선·아래 지표가 모두 움직인 시간이고, 경과 시간(01:35)은 보이지 않는다.
+    private val untimed =
+        running.copy(remaining = null, continuousGoalMs = null, elapsedMs = 95_000, movingMs = 61_000)
+
+    @Test
+    fun `멈추면 멈췄어요와 함께 모든 타이머가 움직인 시간을 보인다`() {
+        show(RunUiState(untimed.copy(stopped = true, stoppedForMs = 8_000)))
+
+        compose.onNodeWithText("멈췄어요").assertExists()
+        compose.onNodeWithTag(RunScreenTags.REMAINING).assertTextEquals("01:01")
+        compose.onAllNodesWithText("움직인 시간").assertCountEquals(2)
+        compose.onAllNodesWithText("01:35", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun `일시정지하면 타이머는 움직인 시간에 멈추고 일시정지한 시간은 따로 보인다`() {
+        show(RunUiState(untimed.copy(state = RunSessionState.PAUSED, pauseKind = PauseKind.MANUAL, pausedForMs = 34_000)))
+
+        compose.onNodeWithTag(RunScreenTags.REMAINING).assertTextEquals("01:01")
+        compose.onNodeWithText("00:34").assertExists()
+        compose.onAllNodesWithText("01:35", substring = true).assertCountEquals(0)
     }
 }

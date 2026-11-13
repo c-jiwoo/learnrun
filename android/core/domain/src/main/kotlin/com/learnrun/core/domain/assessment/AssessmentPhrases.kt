@@ -14,7 +14,6 @@ object AssessmentPhrases : PhraseSource {
     const val GOAL_REACHED = "assessment.goal_reached"
     const val SAFETY_LIMIT = "assessment.safety_limit"
     const val STOPPED = "assessment.stopped"
-    const val PAUSED = "assessment.paused"
     const val REASON_MEASURED = "assessment.reason.measured"
     const val REASON_HOLD = "assessment.reason.hold"
 
@@ -24,8 +23,6 @@ object AssessmentPhrases : PhraseSource {
             GOAL_REACHED to "목표를 달성해서 측정을 마칠게요",
             SAFETY_LIMIT to "오늘 측정은 여기서 마칠게요",
             STOPPED to "움직임이 멈춰서 측정을 마칠게요",
-            // 측정 중 직접 일시정지(FR-006, 2026-11-13).
-            PAUSED to "20초 넘게 쉬면 측정이 끝나요",
         )
 
     // 첫 여정 1단계 이유(FR-013, research R8). 예: "4km를 26분에 달렸으니 10km 75분 59초부터 시작해요",

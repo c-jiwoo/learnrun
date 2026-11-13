@@ -3,7 +3,6 @@ package com.learnrun.core.domain.assessment
 import com.learnrun.core.domain.assessment.model.AssessmentHudState
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
-import com.learnrun.core.domain.model.run.PauseKind
 import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.stage.AssessmentConfiguration
 import com.learnrun.core.domain.tracking.EngineTick
@@ -82,42 +81,19 @@ class AssessmentRunPolicyTest {
         assertEquals(FinishReason.STOP, AssessmentRunPolicy.onTick(at19.state, tick(25_000, 20_000)).finish)
     }
 
-    // 2026-11-13: 직접 일시정지도 멈춤과 같이 20초에 끝낸다. 결과 계산(MeasurementCalculator)이 일시정지 시작에서 자르는 것과 맞춘다.
-    private fun paused(
-        elapsed: Long,
-        pausedFor: Long,
-        stopped: Long = 0,
-    ) = tick(elapsed, stopped).copy(paused = true, pausedSince = tick(elapsed - pausedFor).at)
-
-    @Test fun `일시정지 20초는 일시정지를 누른 시각에 멈춤으로 끝낸다`() {
-        val at19 = AssessmentRunPolicy.onTick(initial(), paused(5 * 60_000 + 19_000, 19_000))
-        assertNull(at19.finish)
-        val at20 = AssessmentRunPolicy.onTick(at19.state, paused(5 * 60_000 + 20_000, 20_000))
-        assertEquals(FinishReason.STOP, at20.finish)
-        assertEquals(listOf(AssessmentPhrases.STOPPED), at20.voice.map { it.phraseKey })
+    // 019 FR-008: 일시정지 중에는 멈춤 시간을 세지 않는다.
+    @Test fun `일시정지 중에는 멈춘 지 20초가 지나도 끝내지 않는다`() {
+        val paused = AssessmentRunPolicy.onTick(initial(), tick(60_000, 30_000).copy(paused = true))
+        assertNull(paused.finish)
+        assertEquals(null, (paused.view as AssessmentHudState).stopEndsInMs)
     }
 
-    @Test fun `멈춘 뒤 이어 일시정지하면 멈춤이 시작된 시각부터 센다`() {
-        // 6초 멈춘 뒤 일시정지를 눌러 14초가 지났다. 멈춤 시작부터 20초다.
-        val decision = AssessmentRunPolicy.onTick(initial(), paused(5 * 60_000 + 20_000, 14_000, stopped = 20_000))
-        assertEquals(FinishReason.STOP, decision.finish)
-        assertNull(AssessmentRunPolicy.onTick(initial(), paused(5 * 60_000 + 19_000, 13_000, stopped = 19_000)).finish)
-    }
-
-    @Test fun `일시정지를 누르면 한 번 알리고 측정이 끝나기까지 남은 시간을 보인다`() {
-        val pausedEvent = AssessmentRunPolicy.onEvent(initial(), RunEvent.Paused(PauseKind.MANUAL))
-        assertEquals(listOf(AssessmentPhrases.PAUSED), pausedEvent.voice.map { it.phraseKey })
-        val hud = AssessmentRunPolicy.onTick(pausedEvent.state, paused(5 * 60_000 + 7_600, 7_600)).view as AssessmentHudState
-        assertEquals(12_400L, hud.stopEndRemainingMs)
-        val running = AssessmentRunPolicy.onTick(initial(), tick(5 * 60_000)).view as AssessmentHudState
-        assertNull(running.stopEndRemainingMs)
-    }
-
-    @Test fun `20초 안에 다시 시작하면 측정을 이어 간다`() {
-        val pausedTick = AssessmentRunPolicy.onTick(initial(), paused(5 * 60_000 + 10_000, 10_000))
-        assertNull(pausedTick.finish)
-        val resumed = AssessmentRunPolicy.onTick(pausedTick.state, tick(5 * 60_000 + 40_000, moving = 5 * 60_000 + 30_000))
-        assertNull(resumed.finish)
+    // 019 FR-007·FR-008: HUD 타이머는 006 움직인 시간이고, 멈추면 측정이 끝나기까지 남은 시간을 싣는다.
+    @Test fun `HUD는 움직인 시간과 멈춤 종료까지 남은 시간을 보인다`() {
+        val decision = AssessmentRunPolicy.onTick(initial(), tick(60_000, 8_000).copy(movingMs = 55_000))
+        val hud = decision.view as AssessmentHudState
+        assertEquals(55_000L, hud.movingMs)
+        assertEquals(12_000L, hud.stopEndsInMs)
     }
 
     @Test fun `안전 상한에 닿으면 목표가 없어도 종료한다`() {

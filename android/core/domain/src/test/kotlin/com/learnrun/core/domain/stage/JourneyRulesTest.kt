@@ -23,6 +23,7 @@ import com.learnrun.core.domain.model.stage.JourneyKind
 import com.learnrun.core.domain.model.stage.MeasurementEndReason
 import com.learnrun.core.domain.model.stage.MeasurementResult
 import com.learnrun.core.domain.model.stage.MeasurementType
+import com.learnrun.core.domain.stage.model.AppliedProfileGoal
 import com.learnrun.core.domain.stage.model.LadderSource
 import com.learnrun.core.domain.stage.model.StageLadder
 import kotlinx.serialization.json.JsonArray
@@ -39,6 +40,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import kotlinx.serialization.json.put
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -238,6 +240,23 @@ class JourneyRulesTest {
         assertEquals(Goal(Axis.DURATION, durationMs = 1_800_000, distanceMeters = 4_000.0), extend.firstStageGoal)
         assertEquals(JourneyKind.REDUCE, reduce.kind)
         assertEquals(Goal(Axis.DISTANCE, distanceMeters = 5_000.0, targetTimeMs = 2_275_000), reduce.firstStageGoal)
+    }
+
+    // 019 R5: 이동 시간은 멈춘 시간을 뺀 값이다. 연속 거리 환산(거리 × 연속/이동)도 멈춘 시간을 빼야 실제로 달린 비율이 된다.
+    @Test
+    fun `연속 거리가 없는 기록은 멈춘 시간을 뺀 이동 시간 비율로 연속 거리를 환산한다`() {
+        val previous = ladder(JourneyKind.EXTEND, Axis.DURATION, fixedDurationMs = 1_800_000)
+        val base = clearedRun(previous, distanceMeters = 4_350.0, durationMs = 1_800_000)
+        // 30분 움직이며 4.35km, 그중 쉬지 않고 이은 것은 15분이다. 신호 대기로 5분 멈췄다(경과 35분).
+        val stoppedExcluded =
+            base.copy(tracking = base.tracking.copy(elapsedMs = 2_100_000, movingMs = 1_800_000, maxContinuousMovingMs = 900_000))
+        val stoppedIncluded = base.copy(tracking = stoppedExcluded.tracking.copy(movingMs = 2_100_000))
+        val target = AppliedProfileGoal(Axis.DISTANCE, Goal(Axis.DISTANCE, distanceMeters = 2_150.0), null)
+        val now = epoch.plusSeconds(3_600)
+
+        // 4350 × 15/30 = 2175m라 2.15km를 이어 달린 것으로 본다. 멈춘 시간을 넣으면 4350 × 15/35 = 1864m로 모자란다.
+        assertTrue(JourneyBasisRules.hasDoneFixedValue(listOf(stoppedExcluded), previous.userId, target, now))
+        assertFalse(JourneyBasisRules.hasDoneFixedValue(listOf(stoppedIncluded), previous.userId, target, now))
     }
 
     @Test
