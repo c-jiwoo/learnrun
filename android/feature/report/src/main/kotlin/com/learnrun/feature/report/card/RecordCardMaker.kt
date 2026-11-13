@@ -12,6 +12,7 @@ import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.report.card.CardContent
 import com.learnrun.core.domain.report.card.CardContentBuilder
 import com.learnrun.core.domain.report.card.CardKind
+import com.learnrun.core.domain.report.card.CardPhotoFiles
 import com.learnrun.core.domain.report.card.RecordCard
 import com.learnrun.core.domain.report.card.RecordCardRepository
 import kotlinx.coroutines.flow.Flow
@@ -25,6 +26,11 @@ fun interface CardImage {
     fun writePng(out: OutputStream)
 }
 
+/** 사진 카드의 사진만 담은 이미지(011 DEC-011-16). 기록 글자 없이 카드 비율로 다시 그려 WebP로 쓴다([PhotoOnlyImage]). */
+fun interface CardPhoto {
+    fun writeWebp(out: OutputStream)
+}
+
 /**
  * 보관용 카드 이미지 파일(data-model 3절). 앱 내부 저장소 `files/cards/{id}.png`에 쓰고 [RecordCard.imagePath]에 넣을
  * 상대 경로 `cards/{id}.png`를 돌려준다. 공유할 때는 [ShareLauncher]가 `cacheDir`로 복사한 파일을 넘긴다.
@@ -33,6 +39,12 @@ interface CardImageStore {
     suspend fun write(
         cardId: Id,
         image: CardImage,
+    ): DomainResult<String>
+
+    /** 사진만 담은 이미지를 [CardPhotoFiles.pathFor] 경로(`files/cards/{id}-photo.webp`)에 쓰고 그 상대 경로를 돌려준다. */
+    suspend fun writePhoto(
+        cardId: Id,
+        photo: CardPhoto,
     ): DomainResult<String>
 
     /** [write]가 돌려준 경로의 파일이 지금 있는지. */
@@ -71,14 +83,18 @@ class RecordCardMaker
         fun observeContent(runId: RunId): Flow<CardContent?> =
             runs.observe(runId).map { record -> record?.let { CardContentBuilder.build(it, comparisonText = null) } }
 
-        /** "오늘의 한 장" 사진 카드. 같은 기록의 이전 사진 카드는 바꾼다. */
+        /**
+         * "오늘의 한 장" 사진 카드. 같은 기록의 이전 사진 카드는 바꾼다. [photo]가 있으면 사진만 담은 이미지도 함께 쓴다(011 앨범 칸).
+         * 그 이미지를 쓰지 못해도 카드는 저장하고, 앨범은 합성 카드를 대신 보여 준다.
+         */
         suspend fun savePhoto(
             runId: RunId,
             comparisonText: String?,
             image: CardImage,
+            photo: CardPhoto? = null,
         ): DomainResult<RecordCard> {
             val run = runs.observe(runId).first() ?: return missingRun()
-            return save(run, CardKind.PHOTO, CardContentBuilder.build(run, comparisonText), image)
+            return save(run, CardKind.PHOTO, CardContentBuilder.build(run, comparisonText), image, photo)
         }
 
         /**
@@ -110,7 +126,7 @@ class RecordCardMaker
         }
 
         /** 그 기록의 카드 이미지 경로. run을 지우기 전에 읽어 두었다가 지운 뒤 [deleteImages]로 지운다(행은 CASCADE로 지워진다). */
-        suspend fun imagePaths(runId: RunId): List<String> = cards.observe(runId).first().map { it.imagePath }
+        suspend fun imagePaths(runId: RunId): List<String> = cards.observe(runId).first().flatMap { it.files() }
 
         suspend fun deleteImages(paths: List<String>) {
             paths.forEach { images.delete(it) }
@@ -124,6 +140,7 @@ class RecordCardMaker
             kind: CardKind,
             content: CardContent,
             image: CardImage,
+            photo: CardPhoto? = null,
         ): DomainResult<RecordCard> {
             val id = ids.newId()
             val path =
@@ -131,6 +148,8 @@ class RecordCardMaker
                     is DomainResult.Failure -> return written
                     is DomainResult.Success -> written.value
                 }
+            // 사진만 담은 이미지는 쓰지 못해도 카드는 저장한다. 앨범은 파일이 없으면 섬을 그린다.
+            photo?.let { images.writePhoto(id, it) }
             val card =
                 RecordCard(
                     id = id,
@@ -144,16 +163,20 @@ class RecordCardMaker
                 )
             return when (val saved = cards.save(card)) {
                 is DomainResult.Failure -> {
-                    images.delete(path)
+                    card.files().forEach { images.delete(it) }
                     saved
                 }
 
                 is DomainResult.Success -> {
-                    saved.value?.let { replaced -> images.delete(replaced.imagePath) }
+                    saved.value?.let { replaced -> replaced.files().forEach { images.delete(it) } }
                     DomainResult.Success(card)
                 }
             }
         }
+
+        // 사진 카드는 합성 이미지와, 있으면 사진만 담은 이미지까지 두 파일이다.
+        private suspend fun RecordCard.files(): List<String> =
+            listOfNotNull(imagePath, CardPhotoFiles.pathFor(id).takeIf { kind == CardKind.PHOTO && images.exists(it) })
 
         private fun missingRun(): DomainResult<RecordCard> = validationFailure(ValidationCodes.REQUIRED, "runId")
     }

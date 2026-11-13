@@ -7,6 +7,7 @@ import android.graphics.ImageDecoder
 import android.graphics.Paint
 import android.graphics.Rect
 import android.net.Uri
+import android.os.Build
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -182,6 +183,57 @@ class BitmapCardImage(
     private companion object {
         // PNG는 무손실이라 무시되는 값이다.
         const val PNG_QUALITY = 100
+    }
+}
+
+/**
+ * 사진 카드의 사진만 담은 이미지(011 DEC-011-16). [source]를 카드와 같은 1080×1350에 가운데 맞춰 잘라(미리보기의 Crop과 같다)
+ * 새 Bitmap에 다시 그리고 WebP로 쓴다. 픽셀만 옮기므로 원본 사진의 EXIF·위치 메타데이터가 따라오지 않는다.
+ */
+class PhotoOnlyImage(
+    private val source: Bitmap,
+) : CardPhoto {
+    override fun writeWebp(out: OutputStream) {
+        val readable = if (source.config == Bitmap.Config.HARDWARE) source.copy(Bitmap.Config.ARGB_8888, false) else source
+        val card = Bitmap.createBitmap(CardRenderer.WIDTH_PX, CardRenderer.HEIGHT_PX, Bitmap.Config.ARGB_8888)
+        try {
+            Canvas(card).drawBitmap(
+                readable,
+                centerCrop(readable.width, readable.height),
+                Rect(0, 0, CardRenderer.WIDTH_PX, CardRenderer.HEIGHT_PX),
+                Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG),
+            )
+            check(card.compress(webpFormat(), WEBP_QUALITY, out)) { "사진 이미지를 쓰지 못했다" }
+        } finally {
+            card.recycle()
+            if (readable !== source) readable.recycle()
+        }
+    }
+
+    companion object {
+        private const val WEBP_QUALITY = 85
+
+        // API 30 전에는 WEBP 하나뿐이고 quality가 100 미만이면 손실 압축이다.
+        @Suppress("DEPRECATION")
+        private fun webpFormat(): Bitmap.CompressFormat =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
+
+        /** [width]×[height] 사진에서 카드 비율(4:5)로 가운데를 자른 영역. */
+        fun centerCrop(
+            width: Int,
+            height: Int,
+        ): Rect {
+            val target = CardRenderer.WIDTH_PX.toFloat() / CardRenderer.HEIGHT_PX
+            return if (width.toFloat() / height > target) {
+                val w = (height * target).toInt()
+                val left = (width - w) / 2
+                Rect(left, 0, left + w, height)
+            } else {
+                val h = (width / target).toInt()
+                val top = (height - h) / 2
+                Rect(0, top, width, top + h)
+            }
+        }
     }
 }
 

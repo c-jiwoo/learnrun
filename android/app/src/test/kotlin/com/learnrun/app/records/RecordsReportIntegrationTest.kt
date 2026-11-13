@@ -37,6 +37,7 @@ import com.learnrun.core.fixtures.records.RecordsScenario
 import com.learnrun.core.fixtures.records.RecordsScenarios
 import com.learnrun.feature.report.card.CardImage
 import com.learnrun.feature.report.card.CardImageStore
+import com.learnrun.feature.report.card.CardPhoto
 import com.learnrun.feature.report.card.RecordCardMaker
 import com.learnrun.feature.report.card.RecordCardViewModel
 import com.learnrun.feature.report.navigation.ReportRoutes
@@ -159,6 +160,11 @@ class RecordsReportIntegrationTest {
                         cardId: Id,
                         image: CardImage,
                     ): DomainResult<String> = DomainResult.Success("cards/$cardId.png")
+
+                    override suspend fun writePhoto(
+                        cardId: Id,
+                        photo: CardPhoto,
+                    ): DomainResult<String> = DomainResult.Success("cards/$cardId-photo.webp")
 
                     override suspend fun exists(path: String) = true
 

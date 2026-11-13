@@ -5,17 +5,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.records.AlbumCardKind
 import com.learnrun.core.domain.records.AlbumDayCell
-import com.learnrun.core.domain.records.AlbumPage
+import com.learnrun.core.domain.records.AlbumMonth
 import com.learnrun.core.fixtures.records.RecordsScenarios
 import com.learnrun.feature.records.album.AlbumScreen
 import com.learnrun.feature.records.album.AlbumSelection
@@ -28,29 +30,115 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.time.YearMonth
 
+// T259 (DEC-011-16): 4열 세로 스크롤, 달 카드 통계, 칸에는 그림과 날짜만, 빈 칸·페이지 이동 없음.
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = android.app.Application::class)
 class AlbumScreenTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun `sixteen grid positions month and page controls retain distinct empty and loading states`() {
-        val month = YearMonth.of(2026, 10)
-        val cell = AlbumDayCell(month, 1, month.atDay(7), listOf(RecordsScenarios.OWNER), AlbumCardKind.NONE, false)
-        var state by mutableStateOf(AlbumState(AlbumSelection(month, 1), AlbumPage(month, 1, listOf(cell), 17, 2)))
+    private val month = YearMonth.of(2026, 10)
+
+    private fun cell(
+        day: Int,
+        kind: AlbumCardKind = AlbumCardKind.AUTO,
+        runs: Int = 1,
+        today: Boolean = false,
+    ) = AlbumDayCell(
+        month = month,
+        localDate = month.atDay(day),
+        runIds = List(runs) { RecordsScenarios.OWNER },
+        cardKind = kind,
+        isToday = today,
+        // 사진 파일이 없는 사진 카드도 섬을 그린다.
+        photoPath = if (kind == AlbumCardKind.PHOTO) "cards/missing-photo.webp" else null,
+        stageNumber = 3,
+        distanceMeters = 2_000.0,
+    )
+
+    @Test fun `ALBUM_17 shows every day in one scroll with month stats and no page controls`() {
+        val cells = (31 downTo 15).map { cell(it, runs = if (it == 21) 2 else 1, today = it == 31) }
+        var state by mutableStateOf(AlbumState(AlbumSelection(month), AlbumMonth(month, cells, photoCards = 2)))
         var requestedMonth = 0L
-        var requestedPage = 0
         var selected: AlbumDayCell? = null
-        compose.setContent { LearnRunTheme { AlbumScreen(state, {}, { requestedMonth = it }, { requestedPage = it }, { selected = it }) } }
-        (0..15).forEach { compose.onAllNodesWithTag("album_slot_$it").assertCountEquals(1) }
-        compose.onNodeWithTag("album_day_2026-10-07").performClick()
-        assertEquals(cell, selected)
-        compose.onNodeWithText("이전 페이지").performScrollTo().performClick()
-        assertEquals(-1, requestedPage)
+        compose.setContent { LearnRunTheme { AlbumScreen(state, {}, { requestedMonth = it }, { selected = it }, {}) } }
+
+        compose.onNodeWithText("17일").assertIsDisplayed()
+        compose.onNodeWithText("34.0km").assertIsDisplayed()
+        compose.onNodeWithText("2장").assertIsDisplayed()
+        compose.onAllNodesWithText("이전 페이지").assertCountEquals(0)
+        compose.onAllNodesWithText("다음 페이지").assertCountEquals(0)
+
+        // 마지막 날까지 스크롤로 연다(SC-009).
+        compose.onNodeWithTag("album_list").performScrollToNode(hasTestTag("album_day_2026-10-15"))
+        compose.onNodeWithTag("album_day_2026-10-15").performClick()
+        assertEquals(month.atDay(15), selected?.localDate)
+
         compose.onNodeWithContentDescription("다음 달").performClick()
         assertEquals(1L, requestedMonth)
         compose.runOnIdle { state = AlbumState(AlbumSelection(month.plusMonths(1))) }
         compose.onNodeWithText("앨범을 불러오고 있어요").assertIsDisplayed()
-        compose.runOnIdle { state = state.copy(album = AlbumPage(month.plusMonths(1), 0, emptyList(), 0, 0)) }
+        compose.runOnIdle { state = state.copy(album = AlbumMonth(month.plusMonths(1), emptyList())) }
         compose.onNodeWithText("이번 달에는 달린 기록이 없어요").assertIsDisplayed()
+    }
+
+    @Test fun `ALBUM_KIND cell shows only the picture and date chip, today and two runs`() {
+        val cells =
+            listOf(cell(23, AlbumCardKind.PHOTO, today = true), cell(22, AlbumCardKind.AUTO, runs = 2), cell(21, AlbumCardKind.NONE))
+        compose.setContent { LearnRunTheme { AlbumScreen(AlbumState(AlbumSelection(month), AlbumMonth(month, cells)), {}, {}, {}, {}) } }
+
+        // 사진 파일이 없으면 섬, 자동·카드 없음도 섬. 칸에 기록 글자(거리·카드 종류)는 없다.
+        listOf(23, 22, 21).forEach { compose.onNodeWithTag("album_island_2026-10-$it", useUnmergedTree = true).assertIsDisplayed() }
+        compose.onAllNodesWithText("자동 카드").assertCountEquals(0)
+        compose.onAllNodesWithText("카드 없음").assertCountEquals(0)
+        compose.onAllNodesWithText("2회").assertCountEquals(0)
+        compose.onNodeWithContentDescription("10월 23일 금요일, 사진 카드, 오늘").assertIsDisplayed()
+        compose.onNodeWithContentDescription("10월 22일 목요일, 2회").assertIsDisplayed()
+        compose.onAllNodesWithTag("album_stack_2026-10-22", useUnmergedTree = true).assertCountEquals(1)
+        compose.onAllNodesWithTag("album_stack_2026-10-23", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test fun `칸 사진은 photoPath가 바뀌거나 사라지면 이전 사진을 남기지 않는다`() {
+        val context =
+            androidx.test.core.app.ApplicationProvider
+                .getApplicationContext<android.content.Context>()
+        val path = "cards/${java.util.UUID.randomUUID()}-photo.webp"
+        java.io.File(context.filesDir, path).apply {
+            parentFile!!.mkdirs()
+            val bitmap = android.graphics.Bitmap.createBitmap(8, 10, android.graphics.Bitmap.Config.ARGB_8888)
+            outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        var current by mutableStateOf(cell(23, AlbumCardKind.PHOTO).copy(photoPath = path))
+        compose.setContent {
+            LearnRunTheme {
+                AlbumScreen(
+                    AlbumState(AlbumSelection(month), AlbumMonth(month, listOf(current))),
+                    {},
+                    {},
+                    {},
+                    {},
+                )
+            }
+        }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("album_photo_2026-10-23", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // 사진 카드가 다른 카드로 바뀌었는데 새 파일이 없으면 이전 사진 대신 섬을 그린다.
+        compose.runOnIdle { current = current.copy(photoPath = "cards/${java.util.UUID.randomUUID()}-photo.webp") }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("album_island_2026-10-23", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onAllNodesWithTag("album_photo_2026-10-23", useUnmergedTree = true).assertCountEquals(0)
+
+        // 다시 원래 사진으로 돌아오면 캐시에서 바로 그리고, 사진 카드가 지워지면(null) 섬으로 돌아간다.
+        compose.runOnIdle { current = current.copy(photoPath = path) }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("album_photo_2026-10-23", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.runOnIdle { current = current.copy(photoPath = null, cardKind = AlbumCardKind.AUTO) }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("album_island_2026-10-23", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onAllNodesWithTag("album_photo_2026-10-23", useUnmergedTree = true).assertCountEquals(0)
     }
 }

@@ -7,6 +7,7 @@ import com.learnrun.core.domain.common.validationFailure
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.report.card.CardKind
+import com.learnrun.core.domain.report.card.CardPhotoFiles
 import com.learnrun.core.domain.report.card.RecordCard
 import com.learnrun.core.domain.report.card.RecordCardRepository
 import kotlinx.coroutines.flow.Flow
@@ -63,6 +64,18 @@ class FakeCardImages : CardImageStore {
         return DomainResult.Success(path)
     }
 
+    var photoFailure: DomainError? = null
+
+    override suspend fun writePhoto(
+        cardId: Id,
+        photo: CardPhoto,
+    ): DomainResult<String> {
+        photoFailure?.let { return DomainResult.Failure(it) }
+        val path = CardPhotoFiles.pathFor(cardId)
+        files[path] = ByteArrayOutputStream().also(photo::writeWebp).toByteArray()
+        return DomainResult.Success(path)
+    }
+
     override suspend fun exists(path: String): Boolean = path in files
 
     override suspend fun delete(path: String) {
@@ -70,6 +83,9 @@ class FakeCardImages : CardImageStore {
         deleted += path
     }
 }
+
+/** 내용이 [bytes]인 가짜 사진만 담은 이미지. */
+fun fakePhoto(bytes: String = "webp"): CardPhoto = CardPhoto { it.write(bytes.toByteArray()) }
 
 /** 내용이 [bytes]인 가짜 PNG. */
 fun fakeImage(bytes: String = "png"): CardImage = CardImage { it.write(bytes.toByteArray()) }

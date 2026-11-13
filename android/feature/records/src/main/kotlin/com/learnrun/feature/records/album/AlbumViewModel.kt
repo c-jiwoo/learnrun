@@ -5,7 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.records.AlbumDayCell
-import com.learnrun.core.domain.records.AlbumPage
+import com.learnrun.core.domain.records.AlbumMonth
 import com.learnrun.core.domain.records.RecordDetail
 import com.learnrun.core.domain.records.RecordsReadRepository
 import com.learnrun.core.domain.report.card.RecordCard
@@ -15,24 +15,29 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.transform
 import java.time.LocalDate
 import java.time.YearMonth
 
 data class AlbumSelection(
     val month: YearMonth,
-    val page: Int = 0,
 )
 
+/**
+ * [canGoNext]는 고른 달이 이번 달보다 앞일 때만 참이다. [latestMonth]는 기록이 있는 가장 최근 달이고, 기록이 하나도 없으면 null이다.
+ */
 data class AlbumState(
     val selection: AlbumSelection,
-    val album: AlbumPage? = null,
+    val album: AlbumMonth? = null,
     val failed: Boolean = false,
+    val canGoNext: Boolean = true,
+    val latestMonth: YearMonth? = null,
 )
 
 data class AlbumRun(
@@ -55,23 +60,34 @@ class AlbumViewModel(
     private val owner: Id,
     initialMonth: YearMonth = YearMonth.from(clock.now().atZone(clock.zoneId())),
 ) : ViewModel() {
+    private val currentMonth = YearMonth.from(clock.now().atZone(clock.zoneId()))
     private val selection = MutableStateFlow(AlbumSelection(initialMonth))
     private val selectedDate = MutableStateFlow<LocalDate?>(null)
+
+    // 기록 있는 달 목록은 최신순이라 첫 달이 가장 최근 달이다. 못 읽으면 바로가기 키만 숨긴다.
+    private val latestMonth =
+        flow { emitAll(records.observeAlbumMonths()) }
+            .map { it.firstOrNull() }
+            .onStart { emit(null) }
+            .catch { emit(null) }
+
     val state =
-        selection
-            .flatMapLatest { selected ->
+        combine(
+            selection.flatMapLatest { selected ->
                 records
-                    .observeAlbumPage(selected.month, selected.page)
-                    .transform { album ->
-                        val lastPage = (album.totalPages - 1).coerceAtLeast(0)
-                        if (selected.page > lastPage && album.totalDays > 0) {
-                            selection.value = selected.copy(page = lastPage)
-                        } else {
-                            emit(AlbumState(selected, album))
-                        }
-                    }.onStart { emit(AlbumState(selected)) }
+                    .observeAlbumMonth(selected.month)
+                    .map { album -> AlbumState(selected, album) }
+                    .onStart { emit(AlbumState(selected)) }
                     .catch { emit(AlbumState(selected, failed = true)) }
-            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AlbumState(selection.value))
+            },
+            latestMonth,
+        ) { current, latest ->
+            current.copy(canGoNext = current.selection.month < currentMonth, latestMonth = latest)
+        }.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            AlbumState(selection.value, canGoNext = selection.value.month < currentMonth),
+        )
 
     val day =
         combine(state, selectedDate) { current, date ->
@@ -92,18 +108,21 @@ class AlbumViewModel(
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AlbumDayState())
 
+    /** 이번 달 뒤로는 넘어가지 않는다. */
     fun moveMonth(delta: Long) {
-        selectedDate.value = null
-        selection.value = AlbumSelection(selection.value.month.plusMonths(delta))
+        val target = selection.value.month.plusMonths(delta)
+        if (target > currentMonth) return
+        openMonth(target)
     }
 
-    fun movePage(delta: Int) {
-        val current = state.value
-        val target = current.selection.page + delta
-        if (current.selection == selection.value && target >= 0 && target < (current.album?.totalPages ?: 0)) {
-            selectedDate.value = null
-            selection.value = current.selection.copy(page = target)
-        }
+    /** 기록이 있는 가장 최근 달을 연다. 그런 달이 없으면 그대로 둔다. */
+    fun openLatest() {
+        state.value.latestMonth?.let(::openMonth)
+    }
+
+    private fun openMonth(month: YearMonth) {
+        selectedDate.value = null
+        selection.value = AlbumSelection(month)
     }
 
     fun openDay(cell: AlbumDayCell) {
