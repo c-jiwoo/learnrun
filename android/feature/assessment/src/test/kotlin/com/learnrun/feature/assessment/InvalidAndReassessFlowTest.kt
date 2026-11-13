@@ -79,20 +79,36 @@ class InvalidAndReassessFlowTest {
         composeRule.onNodeWithText("다시 재기").assertDoesNotExist()
     }
 
-    // S15P31E104-576: 무효 결과에 판정에 쓴 이동 시간·거리와 10분까지 남은 시간을 보인다. 값이 없는 예전 기록은 줄을 그리지 않는다.
+    // S15P31E104-576: 무효 결과에 판정에 쓴 버틴 시간·거리와 10분까지 남은 시간을 보인다. 둘을 더하면 정확히 10분이다.
     @Test
     fun invalidShowsMeasuredValuesAndMovingLeft() {
+        setInvalid(shortTime(sustainedMs = 583_400))
+
+        composeRule.onNodeWithText("버틴 시간 9분 43초 · 거리 1.37km").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("10분까지 17초 남았어요").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun underOneSecondShortShowsOneSecondNotZero() {
+        setInvalid(shortTime(sustainedMs = 599_500))
+
+        composeRule.onNodeWithText("버틴 시간 9분 59초", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("10분까지 1초 남았어요").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun locationProblemsAndMissingValuesHideTheLine() {
+        // 신호가 약하면 더 달린다고 풀리지 않고 거리도 믿기 어려워 줄을 그리지 않는다.
         setInvalid(
             AssessmentResultUiState.Invalid(
-                reason = InvalidReason.SHORT_MOVING_TIME,
-                advice = InvalidAdvice(1, InvalidReason.SHORT_MOVING_TIME, emphasis = false, tip = InvalidTip.RUN_LONGER),
-                movingMs = 583_000,
-                distanceMeters = 1_370.0,
+                reason = InvalidReason.POOR_GPS,
+                advice = InvalidAdvice(1, InvalidReason.POOR_GPS, emphasis = false, tip = InvalidTip.OPEN_SKY),
+                sustainedMs = 240_000,
+                distanceMeters = 600.0,
             ),
         )
-
-        composeRule.onNodeWithText("움직인 시간 9분 43초 · 거리 1.37km").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("10분까지 17초 남았어요").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag(InvalidResultTestTags.MEASURED).assertDoesNotExist()
+        composeRule.onNodeWithTag(InvalidResultTestTags.MOVING_LEFT).assertDoesNotExist()
     }
 
     @Test
@@ -107,6 +123,14 @@ class InvalidAndReassessFlowTest {
         composeRule.onNodeWithTag(InvalidResultTestTags.MEASURED).assertDoesNotExist()
         composeRule.onNodeWithTag(InvalidResultTestTags.MOVING_LEFT).assertDoesNotExist()
     }
+
+    private fun shortTime(sustainedMs: Long) =
+        AssessmentResultUiState.Invalid(
+            reason = InvalidReason.SHORT_MOVING_TIME,
+            advice = InvalidAdvice(1, InvalidReason.SHORT_MOVING_TIME, emphasis = false, tip = InvalidTip.RUN_LONGER),
+            sustainedMs = sustainedMs,
+            distanceMeters = 1_370.0,
+        )
 
     @Test
     fun invalidShowsReasonSolutionAndOnlyRetry() {

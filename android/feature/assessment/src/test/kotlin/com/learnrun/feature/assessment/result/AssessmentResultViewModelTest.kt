@@ -143,7 +143,7 @@ class AssessmentResultViewModelTest {
             AssessmentResultUiState.Invalid(
                 InvalidReason.SHORT_DISTANCE,
                 InvalidStreakAdvisor.single(InvalidReason.SHORT_DISTANCE),
-                movingMs = invalid.sustainedMs,
+                sustainedMs = invalid.sustainedMs,
                 distanceMeters = invalid.distanceMeters,
             ),
             vm.state.value,

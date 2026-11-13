@@ -57,10 +57,10 @@
     <string name="assessment_result_missing">측정 기록을 찾지 못했어요.</string>
     <!-- 무효 측정(FR-017) -->
     <string name="assessment_invalid_retry">다시 재기</string>
-    <!-- 무효 결과에 판정에 쓴 값(S15P31E104-576). %1$s: 움직인 시간, %2$s: 거리 -->
-    <string name="assessment_invalid_measured">움직인 시간 %1$s · 거리 %2$s</string>
-    <!-- %1$d: 최소 이동 시간(분), %2$s: 남은 시간 -->
-    <string name="assessment_invalid_moving_left">%1$d분까지 %2$s 남았어요</string>
+    <!-- 무효 결과에 판정에 쓴 값(S15P31E104-576). %1$s: 쉬지 않고 버틴 시간(유효 결과의 "버틴 시간"과 같은 값), %2$s: 거리 -->
+    <string name="assessment_invalid_measured">버틴 시간 %1$s · 거리 %2$s</string>
+    <!-- %1$s: 최소 이동 시간(10분), %2$s: 남은 시간 -->
+    <string name="assessment_invalid_moving_left">%1$s까지 %2$s 남았어요</string>
     <string name="assessment_invalid_retry_save">저장 다시 시도</string>
     <string name="assessment_invalid_reason_permission">위치 권한이 꺼져 측정이 멈췄어요</string>
     <string name="assessment_invalid_reason_poor_gps">신호가 약해 기록이\n고르지 않았어요</string>

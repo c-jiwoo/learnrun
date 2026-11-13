@@ -62,6 +62,8 @@ private const val MAP_ASPECT = 390f / 220f
 // 지도 위 문제 아이콘 타일은 살짝 기울어 있다(원본 rotate(-6deg)).
 private const val ICON_TILT = -6f
 
+private const val MS_PER_SECOND = 1_000L
+
 /**
  * 무효 측정 결과(FR-017·021, research R6·R12). 체감 강도를 묻지 않고 이유·해결 방법과 "다시 재기"만 준다.
  * 마지막 유효 측정 뒤 3회 이상 이어지면 반복된 사유의 해결 방법을 강조한다. [onClose]가 있으면 왼쪽 위 닫기 키를 보인다.
@@ -137,26 +139,30 @@ fun InvalidResultScreen(
                 color = colors.textSecondary,
             )
             // 판정에 쓴 값과 10분까지 남은 시간을 보여 왜 무효인지 알 수 있게 한다(S15P31E104-576).
-            val moving = state.movingMs
+            // 위치 문제(신호 약함·권한 꺼짐)는 더 달린다고 풀리지 않고 거리도 믿기 어려워 시간·거리 부족일 때만 보인다.
+            val sustained = state.sustainedMs
             val distance = state.distanceMeters
-            if (moving != null && distance != null) {
+            val shortRun = state.reason == InvalidReason.SHORT_MOVING_TIME || state.reason == InvalidReason.SHORT_DISTANCE
+            if (sustained != null && distance != null && shortRun) {
                 Spacer(Modifier.height(spacing.sm))
+                // 버틴 시간과 남은 시간을 같은 초 단위에서 계산해 둘을 더하면 정확히 10분이 되게 한다.
+                val shownMs = sustained / MS_PER_SECOND * MS_PER_SECOND
                 val km = AssessmentFormat.kilometers(distance)
-                val measured = stringResource(R.string.assessment_invalid_measured, durationText(moving), km)
+                val measured = stringResource(R.string.assessment_invalid_measured, durationText(shownMs), km)
                 Text(
                     text = measured,
                     style = LearnRunTheme.typography.label,
                     color = colors.textPrimary,
                     modifier = Modifier.testTag(InvalidResultTestTags.MEASURED),
                 )
-                val shortBy = AssessmentRules.MIN_MOVING_MS - moving
-                if (shortBy > 0) {
+                val leftMs = AssessmentRules.MIN_MOVING_MS - shownMs
+                if (state.reason == InvalidReason.SHORT_MOVING_TIME && leftMs > 0) {
                     Text(
                         text =
                             stringResource(
                                 R.string.assessment_invalid_moving_left,
-                                (AssessmentRules.MIN_MOVING_MS / 60_000).toInt(),
-                                durationText(shortBy),
+                                durationText(AssessmentRules.MIN_MOVING_MS),
+                                durationText(leftMs),
                             ),
                         style = LearnRunTheme.typography.label,
                         color = colors.cautionText,
