@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -62,9 +63,13 @@ internal object WearScreenTokens {
     val bottom = 48.dp
 
     // 어절 단위 줄바꿈(WordBreak.Phrase)은 API 33부터 동작한다. 그보다 낮은 기기에서는 Balanced만 걸리면 낱말 중간에서 더 끊길 수 있어 원래 줄바꿈을 그대로 쓴다.
+    // Phrase는 글의 locale이 한국어일 때만 동작해서, 앱 문구가 한국어뿐인 점에 맞춰 기기 언어와 상관없이 ko로 둔다.
     val lineBreak: TextStyle? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            TextStyle(lineBreak = LineBreak(LineBreak.Strategy.Balanced, LineBreak.Strictness.Strict, LineBreak.WordBreak.Phrase))
+            TextStyle(
+                lineBreak = LineBreak(LineBreak.Strategy.Balanced, LineBreak.Strictness.Strict, LineBreak.WordBreak.Phrase),
+                localeList = LocaleList("ko"),
+            )
         } else {
             null
         }
