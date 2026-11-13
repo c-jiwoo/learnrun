@@ -5,26 +5,29 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.records.AlbumCardKind
 import com.learnrun.core.domain.records.AlbumDayCell
-import com.learnrun.core.domain.records.AlbumPage
+import com.learnrun.core.domain.records.AlbumMonth
 import com.learnrun.core.domain.report.card.CardContent
 import com.learnrun.core.domain.report.card.CardKind
+import com.learnrun.core.domain.report.card.CardPhotoFiles
 import com.learnrun.core.domain.report.card.RecordCard
 import com.learnrun.feature.records.album.AlbumDaySheet
 import com.learnrun.feature.records.album.AlbumDayState
@@ -75,48 +78,41 @@ class AlbumScreenTest {
                 bitmap.recycle()
             }
             val selected = mutableListOf<Id>()
-            val cell = AlbumDayCell(month, 0, month.atDay(23), listOf(first, second), AlbumCardKind.PHOTO, true)
+            // 사진 카드 칸은 사진만 담은 이미지(T257)를 그린다.
+            val photoPath = CardPhotoFiles.pathFor(cards[0].id)
+            val photoFile = File(context.filesDir, photoPath)
+            Bitmap.createBitmap(8, 10, Bitmap.Config.ARGB_8888).also { bitmap ->
+                photoFile.outputStream().use { bitmap.compress(Bitmap.CompressFormat.WEBP_LOSSY, 80, it) }
+                bitmap.recycle()
+            }
+            val cell =
+                AlbumDayCell(
+                    month,
+                    month.atDay(23),
+                    listOf(first, second),
+                    AlbumCardKind.PHOTO,
+                    true,
+                    photoPath = photoPath,
+                    stageNumber = 4,
+                )
+            val older = AlbumDayCell(month, month.atDay(7), listOf(second), AlbumCardKind.AUTO, false, stageNumber = 3)
             compose.setContent {
                 var open by remember { mutableStateOf(false) }
                 var original by remember { mutableStateOf<RecordCard?>(null) }
                 var displayedMonth by remember { mutableStateOf(month) }
-                var page by remember { mutableStateOf(0) }
                 LearnRunTheme {
                     val cells =
-                        if (displayedMonth !=
+                        if (displayedMonth ==
                             month
                         ) {
-                            emptyList()
-                        } else if (page ==
-                            0
-                        ) {
-                            listOf(cell)
+                            listOf(cell) + List(14) { older.copy(localDate = month.atDay(22 - it)) } + older
                         } else {
-                            listOf(cell.copy(localDate = month.atDay(7), page = 1, isToday = false))
+                            emptyList()
                         }
                     AlbumScreen(
-                        AlbumState(
-                            AlbumSelection(displayedMonth, page),
-                            AlbumPage(
-                                displayedMonth,
-                                page,
-                                cells,
-                                if (displayedMonth ==
-                                    month
-                                ) {
-                                    17
-                                } else {
-                                    0
-                                },
-                                2,
-                            ),
-                        ),
+                        AlbumState(AlbumSelection(displayedMonth), AlbumMonth(displayedMonth, cells, photoCards = 1)),
                         {},
-                        {
-                            displayedMonth = displayedMonth.plusMonths(it)
-                            page = 0
-                        },
-                        { page += it },
+                        { displayedMonth = displayedMonth.plusMonths(it) },
                         { open = true },
                     )
                     if (open && original == null) {
@@ -133,13 +129,11 @@ class AlbumScreenTest {
                     original?.let { OriginalCardViewer(it) { original = null } }
                 }
             }
-            compose
-                .onNodeWithTag("album_day_2026-10-23")
-                .performScrollTo()
-                .assertIsDisplayed()
-                .assert(hasText("사진 카드"))
-                .assert(hasText("오늘"))
-                .assert(hasText("2회"))
+            compose.onNodeWithContentDescription("10월 23일 금요일, 2회, 오늘").assertIsDisplayed()
+            compose.waitUntil(5_000) {
+                compose.onAllNodesWithTag("album_photo_2026-10-23", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onAllNodesWithText("사진 카드 원본 보기").assertCountEquals(0)
             compose.onNodeWithTag("album_day_2026-10-23").performClick()
             compose.onNodeWithText("러닝 1").assertIsDisplayed()
             compose.onAllNodesWithText("기록 상세")[0].performClick()
@@ -153,12 +147,14 @@ class AlbumScreenTest {
             compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("저장된 카드 원본").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("닫기").performClick()
             compose.onNodeWithText("닫기").performScrollTo().performClick()
-            compose.onNodeWithText("다음 페이지").performScrollTo().performClick()
-            compose.onNodeWithTag("album_day_2026-10-07").performScrollTo().assertIsDisplayed()
-            compose.onNodeWithContentDescription("다음 달").performScrollTo().performClick()
+            // 페이지 없이 스크롤로 그 달 마지막 칸까지 간다(DEC-011-16).
+            compose.onNodeWithTag("album_list").performScrollToNode(hasTestTag("album_day_2026-10-07"))
+            compose.onNodeWithTag("album_day_2026-10-07").assertIsDisplayed()
+            compose.onNodeWithContentDescription("다음 달").performClick()
             compose.onNodeWithText("이번 달에는 달린 기록이 없어요").assertIsDisplayed()
         } finally {
             files.forEach { it.delete() }
+            File(context.filesDir, CardPhotoFiles.pathFor(cards[0].id)).delete()
         }
     }
 }
