@@ -264,4 +264,6 @@ T076은 Android 14(허용·거부)와 Android 12 기기, 하룻밤 대기가 남
 .\gradlew.bat :feature:engagement:testDebugUnitTest --tests '*NotificationSettings*' --tests '*RunReminderPromptTest' :core:data:testFakeDebugUnitTest --tests '*NotificationSettingsRepositoryTest' --tests '*ReminderAlarmRobolectricTest' :feature:engagement:ktlintCheck :feature:engagement:lintDebug --offline --console=plain
 ```
 
-Figma의 182:2 노드는 세션 생성·디자인 조회·스크린샷 도구가 모두 접근을 거부해 원본 대조를 하지 못했다. 기존 화면 배치와 공용 컴포넌트·토큰을 유지하고 동작·안내 문구만 변경했다. 실기기 APK 설치·실제 OS 권한 팝업·실제 시각의 알림 수신·다른 휴대폰 동기화는 이번 검증에서 수행하지 않았다. Jira는 dev 머지 전까지 진행 중으로 유지한다.
+Figma의 182:2 노드는 세션 생성·디자인 조회·스크린샷 도구가 모두 접근을 거부해 원본 대조를 하지 못했다. 기존 화면 배치와 공용 컴포넌트·토큰을 유지하고 동작·안내 문구만 변경했다.
+
+SM-S926N에 수정이 포함된 `serverDebug` APK를 기존 앱 데이터 유지 방식으로 설치하고 실행을 확인했다. 설치 전 기존 앱과 서명·지도 키가 같은지 확인했다. 2026-11-13 15:20 실제 예약 시각에 receiver가 실행됐으며 `reminder_logs`에 `SKIPPED_RAN_TODAY`가 기록됐다. 오늘 시작한 러닝이 있어 발송을 생략한 것으로, 실제 알림 게시·수신 성공을 확인한 결과는 아니다. 발송 조건은 변경하지 않았다. 실제 OS 권한 팝업·다른 휴대폰 동기화는 확인하지 않았다. Jira는 dev 머지 전까지 진행 중으로 유지한다.
