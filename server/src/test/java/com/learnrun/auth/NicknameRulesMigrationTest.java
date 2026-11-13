@@ -60,6 +60,36 @@ class NicknameRulesMigrationTest {
         "runner4",
         jdbc.queryForObject("SELECT nickname_key FROM users WHERE id = ?", String.class, lower));
 
+    // 바뀐 닉네임만 이전 값과 함께 백업 표에 남는다.
+    assertEquals(
+        7, jdbc.queryForObject("SELECT count(*) FROM nickname_migration_v51_backup", Integer.class));
+    assertEquals(
+        "달리는 러너!",
+        jdbc.queryForObject(
+            "SELECT old_nickname FROM nickname_migration_v51_backup WHERE user_id = ?",
+            String.class,
+            spaced));
+    assertEquals(
+        "RUNNER3",
+        jdbc.queryForObject(
+            "SELECT new_nickname FROM nickname_migration_v51_backup WHERE user_id = ?",
+            String.class,
+            upper));
+    assertEquals(
+        0,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM nickname_migration_v51_backup WHERE user_id IN (?, ?, ?)",
+            Integer.class,
+            first,
+            taken,
+            longName));
+    // 임시 인덱스는 남지 않는다.
+    assertEquals(
+        0,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM pg_indexes WHERE indexname = 'users_nickname_lower_v51_tmp'",
+            Integer.class));
+
     // 대소문자만 다른 새 닉네임은 유일 제약에 걸린다.
     assertThrows(DuplicateKeyException.class, () -> insertUser(jdbc, "rUnNeR", 10));
     // 허용 밖 글자는 CHECK에 걸린다.
