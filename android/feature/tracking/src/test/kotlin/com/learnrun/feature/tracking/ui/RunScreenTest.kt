@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import com.learnrun.core.domain.assessment.AssessmentRules
+import com.learnrun.core.domain.assessment.model.AssessmentHudState
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.fatigue.FatiguePhrases
 import com.learnrun.core.domain.model.RunMode
@@ -44,6 +45,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
+import com.learnrun.core.domain.assessment.model.Remaining as AssessmentRemaining
 
 // T045: 달리기 화면. 남은 값을 가장 크게, 보조 지표, 1.5초 길게 눌러 종료, 이어 달리기 응답(FR-002·FR-003·FR-005).
 @RunWith(RobolectricTestRunner::class)
@@ -593,6 +595,24 @@ class RunScreenTest {
             ),
         )
         compose.onNodeWithText("3초 뒤 러닝이 끝나요").assertExists()
+    }
+
+    // 003 FR-006(2026-11-13): 측정은 일시정지도 20초 멈춤으로 끝나므로 연속 구간 대신 남은 초를 보인다.
+    @Test
+    fun `측정 일시정지 안내는 측정이 끝나기까지 남은 초를 보여 주고 새 구간이라고 하지 않는다`() {
+        val hud =
+            AssessmentHudState(
+                elapsedMs = 300_000,
+                distanceMeters = 1_000.0,
+                currentPaceSecPerKm = null,
+                remaining = AssessmentRemaining.SafetyLimit(60 * 60_000L),
+                stopEndRemainingMs = 12_300,
+            )
+        show(RunUiState(pausedTime.copy(kind = RunKind.ASSESSMENT, policyView = hud)))
+        compose.onNodeWithText("13초 뒤 측정이 끝나요").assertExists()
+        compose.onNodeWithText("20초 넘게 쉬면 측정이 끝나요. 그 전에 다시 달리면 이어서 재요.").assertExists()
+        compose.onNodeWithText("다시 달리면 새 구간이에요").assertDoesNotExist()
+        compose.onNodeWithText("0분부터 다시", substring = true).assertDoesNotExist()
     }
 
     @Test

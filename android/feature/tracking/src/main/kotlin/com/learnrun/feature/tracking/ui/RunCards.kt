@@ -54,6 +54,7 @@ import com.learnrun.core.designsystem.component.RunPillTone
 import com.learnrun.core.designsystem.component.enterUp
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.assessment.AssessmentRules
+import com.learnrun.core.domain.assessment.model.AssessmentHudState
 import com.learnrun.core.domain.model.run.PauseKind
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.stage.JourneyKind
@@ -153,6 +154,18 @@ internal fun PausedNotice(
     streak: Streak?,
     values: RunExtras,
 ) {
+    // 측정은 일시정지도 20초 멈춤으로 끝난다(003 FR-006, 2026-11-13). 연속 구간 안내 대신 남은 초를 보인다.
+    (snapshot.policyView as? AssessmentHudState)?.let { hud ->
+        val seconds = hud.stopEndRemainingMs?.let { ((it + MS_PER_SECOND - 1) / MS_PER_SECOND).toInt() }
+        LearnRunNoticeCard(
+            modifier = Modifier.padding(bottom = LearnRunTheme.spacing.xl),
+            title =
+                seconds?.let { stringResource(R.string.run_paused_assessment_title, it) }
+                    ?: stringResource(R.string.run_paused_resume_title),
+            body = stringResource(R.string.run_paused_assessment_notice),
+        )
+        return
+    }
     val next = values.streakSegment + 1
     val restSeconds = restSeconds(snapshot)
     val body =

@@ -1,7 +1,9 @@
 package com.learnrun.core.domain.assessment
 
+import com.learnrun.core.domain.assessment.model.AssessmentHudState
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.model.run.PauseKind
 import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.stage.AssessmentConfiguration
 import com.learnrun.core.domain.tracking.EngineTick
@@ -100,6 +102,15 @@ class AssessmentRunPolicyTest {
         val decision = AssessmentRunPolicy.onTick(initial(), paused(5 * 60_000 + 20_000, 14_000, stopped = 20_000))
         assertEquals(FinishReason.STOP, decision.finish)
         assertNull(AssessmentRunPolicy.onTick(initial(), paused(5 * 60_000 + 19_000, 13_000, stopped = 19_000)).finish)
+    }
+
+    @Test fun `일시정지를 누르면 한 번 알리고 측정이 끝나기까지 남은 시간을 보인다`() {
+        val pausedEvent = AssessmentRunPolicy.onEvent(initial(), RunEvent.Paused(PauseKind.MANUAL))
+        assertEquals(listOf(AssessmentPhrases.PAUSED), pausedEvent.voice.map { it.phraseKey })
+        val hud = AssessmentRunPolicy.onTick(pausedEvent.state, paused(5 * 60_000 + 7_600, 7_600)).view as AssessmentHudState
+        assertEquals(12_400L, hud.stopEndRemainingMs)
+        val running = AssessmentRunPolicy.onTick(initial(), tick(5 * 60_000)).view as AssessmentHudState
+        assertNull(running.stopEndRemainingMs)
     }
 
     @Test fun `20초 안에 다시 시작하면 측정을 이어 간다`() {

@@ -110,6 +110,8 @@ object AssessmentRunPolicy : RunPolicy {
         if (event is RunEvent.Started && run.progress.nextCue == 0) {
             return decide(run.copy(progress = run.progress.copy(nextCue = 1)), listOf(cue(AssessmentPhrases.START)))
         }
+        // 일시정지를 누르면 20초 넘게 쉬면 끝난다고 한 번 알린다(FR-006, 2026-11-13).
+        if (event is RunEvent.Paused) return decide(run, listOf(cue(AssessmentPhrases.PAUSED)))
         return decide(run)
     }
 

@@ -52,6 +52,7 @@ object AssessmentEndPolicy {
                 distanceMeters = live.distanceMeters,
                 currentPaceSecPerKm = live.currentPaceSecPerKm,
                 remaining = if (reached) remainingMinimum(live) else remaining(plan, live),
+                stopEndRemainingMs = stoppedSince?.let { (AssessmentRules.STOP_END_MS - (elapsed - it)).coerceAtLeast(0) },
             ),
         )
     }

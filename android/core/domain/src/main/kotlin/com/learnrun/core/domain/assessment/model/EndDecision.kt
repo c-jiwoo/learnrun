@@ -25,6 +25,8 @@ data class AssessmentHudState(
     val distanceMeters: Double,
     val currentPaceSecPerKm: Double?,
     val remaining: Remaining,
+    // 멈춤·일시정지로 측정이 끝나기까지 남은 시간(FR-006, 2026-11-13). 쉬고 있지 않으면 null.
+    val stopEndRemainingMs: Long? = null,
 ) : com.learnrun.core.domain.tracking.PolicyView
 
 /**
