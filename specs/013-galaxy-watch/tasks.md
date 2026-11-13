@@ -201,6 +201,10 @@ Epic: S15P31E104-166
 
 ---
 
+## 워치 준비 취소 (S15P31E104-598)
+
+- [x] T067 [US6] 휴대폰에서 워치 연결을 끊으면 워치에 보관된 "워치만" 준비값을 거두게 한다. `WatchPrepCancel`(프로토콜 1.3)과 Data Layer 코덱을 더하고, 휴대폰 `WatchPrepCanceller`가 연결 의도가 켜짐→꺼짐으로 바뀔 때 한 번 보내며, 워치 `WearRunController.cancelPrep`이 달리는 중이 아니면 준비값을 지우고 대기 화면으로 돌아간다(contracts/watch-prerun.md 2절, QA 5차 F62) (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/watch/`, `android/core/data/src/main/kotlin/com/learnrun/core/data/watch/`, `android/wear/`, `android/app/`, 관련 테스트) (S15P31E104-598)
+
 ## Dependencies & Execution Order
 
 ### Phase 의존성

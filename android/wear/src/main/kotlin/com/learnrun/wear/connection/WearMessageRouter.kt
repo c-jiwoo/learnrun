@@ -10,6 +10,7 @@ import com.learnrun.core.domain.watch.WatchCommandApplier
 import com.learnrun.core.domain.watch.WatchCommandResult
 import com.learnrun.core.domain.watch.WatchMessage
 import com.learnrun.core.domain.watch.WatchPacketAck
+import com.learnrun.core.domain.watch.WatchPrepCancel
 import com.learnrun.core.domain.watch.WatchPrepEnvelope
 import com.learnrun.core.domain.watch.WatchRunCommand
 import com.learnrun.core.domain.watch.WatchRunCommandType
@@ -66,6 +67,8 @@ class WearMessageRouter(
     private val onPrepStored: () -> Unit = {},
     private val onStartAckDelivered: (Boolean) -> Unit = {},
     private val onAccountState: suspend (WatchAccountState) -> Unit = {},
+    // 휴대폰이 워치 연결을 끊어 "워치만" 준비를 거둔다(S15P31E104-598).
+    private val onPrepCancel: suspend (WatchPrepCancel) -> Unit = {},
 ) {
     // 시작이 끝나기 전에 일시정지가 오는 식으로 명령이 겹치지 않게 적용과 센서 조작을 한 번에 하나씩 한다.
     private val mutex = Mutex()
@@ -117,6 +120,10 @@ class WearMessageRouter(
 
                 is WatchAccountState -> {
                     onAccountState(message)
+                }
+
+                is WatchPrepCancel -> {
+                    onPrepCancel(message)
                 }
 
                 else -> {
