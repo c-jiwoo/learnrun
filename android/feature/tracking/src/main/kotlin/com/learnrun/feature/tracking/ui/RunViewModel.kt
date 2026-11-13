@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.learnrun.core.designsystem.route.LiveRouteMapData
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.model.RunId
-import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.tracking.LiveRoute
 import com.learnrun.core.domain.tracking.LiveRouteCurrent
 import com.learnrun.core.domain.tracking.LiveRouteReader
@@ -109,19 +108,12 @@ class RunViewModel
                 base.copy(route = mapData, routeCurrent = current, mapFailed = failedRun != null && failedRun == base.snapshot?.runId)
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), RunUiState())
 
-        // 이 화면에서 본 측정 run. 종료되면 snapshot이 비워지므로 달리는 동안 기억해 두고, 끝났을 때 갈 결과 화면을 고른다(019 FR-013).
-        // viewModelScope(메인)에서만 읽고 쓴다.
-        private val assessmentRuns = mutableSetOf<RunId>()
-
         init {
             viewModelScope.launch { controller.checkRecovery() }
-            viewModelScope.launch {
-                reader.snapshot.filterNotNull().collect { if (it.kind == RunKind.ASSESSMENT) assessmentRuns += it.runId }
-            }
         }
 
-        /** 이 화면이 달리는 동안 본 측정 run이면 true다. 화면을 열기 전에 끝난 run은 모르므로 false다. */
-        fun isAssessmentRun(runId: RunId): Boolean = runId in assessmentRuns
+        /** 끝난 측정 run이면 true다. 종료를 알린 쪽(엔진·크래시 복구)이 kind를 같이 남긴다. [onFinishedShown] 전에 읽는다(019 FR-013). */
+        fun isAssessmentRun(runId: RunId): Boolean = reader.isFinishedAssessment(runId)
 
         fun onFinishedShown(runId: RunId) = reader.consumeFinished(runId)
 

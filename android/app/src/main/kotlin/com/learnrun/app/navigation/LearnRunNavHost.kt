@@ -569,6 +569,11 @@ fun LearnRunNavHost(
     }
     // 하단 탭을 숨기는 첫 실행·달리기 전 화면은 "다음"·"건너뛰기" 같은 CTA가 화면 아래에 고정돼 있다.
     // 스낵바가 그 위를 덮어 터치를 가로채지 않게 이 화면들에서는 상태 표시줄 아래 위쪽에 띄운다(DESIGN.md 공용 UI 우선).
+    // 006 종료 직후 결과를 처음 본 것으로 남긴다(011 새 결과 표시). 009 결과 화면과, 009를 거치지 않는 측정 결과 경로가 같이 쓴다.
+    val markResultSeen: suspend (runId: String) -> Unit = { runId ->
+        val id = Id.parse(runId).getOrNull()
+        if (signedIn && stageAccountId != null && id != null) resultSeen?.markSeen(id, ViewOrigin.RESULT_SCREEN)
+    }
     Scaffold(
         modifier = modifier,
         // 화면이 바뀌는 사이 NavHost가 비는 프레임에도 기본 검은 바탕 대신 앱 화면 바탕이 보이게 한다(019 FR-013).
@@ -1222,10 +1227,9 @@ fun LearnRunNavHost(
                         { runId ->
                             // 측정은 009 결과를 거치면 그 화면이 하단 탭 있는 화면이라 한 프레임 탭과 아래 여백이 생겨 검게 깜빡인다(019 FR-013, QA-08).
                             // 003 결과로 바로 가고, 009가 하던 결과 열람 기록만 남긴다.
+                            scope.launch { markResultSeen(runId) }
                             val id = Id.parse(runId).getOrNull()
-                            if (signedIn && stageAccountId != null && id != null && resultSeen != null) {
-                                scope.launch { resultSeen.markSeen(id, ViewOrigin.RESULT_SCREEN) }
-                            }
+                            // runId는 006이 만든 값이라 늘 읽힌다. 못 읽으면 009가 "기록을 찾을 수 없어요"로 받아 주도록 예전 경로로 보낸다.
                             navController.navigate(id?.let(AssessmentRoutes::result) ?: LearnRunRoutes.runResult(runId)) {
                                 popUpTo(LearnRunRoutes.RUN) { inclusive = true }
                             }
@@ -1241,12 +1245,7 @@ fun LearnRunNavHost(
                 resultScreen =
                     resultScreen?.let { screen ->
                         { runId ->
-                            LaunchedEffect(runId, recordsOwner, resultSeen) {
-                                val id = Id.parse(runId).getOrNull()
-                                if (signedIn && stageAccountId != null && id != null) {
-                                    resultSeen?.markSeen(id, ViewOrigin.RESULT_SCREEN)
-                                }
-                            }
+                            LaunchedEffect(runId, recordsOwner, resultSeen) { markResultSeen(runId) }
                             screen(
                                 runId,
                                 { navController.closeReport(runId, isAssessment = false, routes = reportExitRoutes) },

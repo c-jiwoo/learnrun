@@ -1,6 +1,7 @@
 package com.learnrun.feature.tracking.engine
 
 import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.tracking.LiveRoute
 import com.learnrun.core.domain.tracking.LiveRouteReader
 import com.learnrun.core.domain.tracking.RunEvent
@@ -82,13 +83,25 @@ class ActiveRunSessionHolder
             silentRuns += runId
         }
 
-        fun markFinished(runId: RunId) {
+        // 끝난 측정 run. 종료되면 snapshot이 비워지므로 종료를 알릴 때 kind를 같이 받아 둔다. 달리기 화면이 결과 화면을 고른다(019 FR-013).
+        private val finishedAssessments = ConcurrentHashMap.newKeySet<RunId>()
+
+        /** [kind]는 결과 화면을 고르는 데 쓴다. 모르면(워치 결과 등) null이고 일반 run처럼 009 결과로 보낸다. */
+        fun markFinished(
+            runId: RunId,
+            kind: RunKind? = null,
+        ) {
             if (silentRuns.remove(runId)) return
+            if (kind == RunKind.ASSESSMENT) finishedAssessments += runId
             finishedFlow.value = runId
         }
 
+        /** [markFinished]에서 측정으로 알린 run이면 true다. 크래시 뒤 복구로 닫은 run도 포함한다. */
+        fun isFinishedAssessment(runId: RunId): Boolean = runId in finishedAssessments
+
         fun consumeFinished(runId: RunId) {
             finishedFlow.compareAndSet(runId, null)
+            finishedAssessments -= runId
         }
 
         private val discardedFlow = MutableStateFlow<RunId?>(null)
