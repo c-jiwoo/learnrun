@@ -9,6 +9,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -30,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -41,7 +44,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunChoiceChip
 import com.learnrun.core.designsystem.component.LearnRunInsetTile
+import com.learnrun.core.designsystem.component.LearnRunModalSheet
 import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
 import com.learnrun.core.designsystem.component.LearnRunSecondaryButton
 import com.learnrun.core.designsystem.component.LearnRunStatusPill
@@ -61,6 +66,7 @@ import com.learnrun.feature.records.recordsSky
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 import com.learnrun.core.designsystem.R as DesignR
@@ -75,7 +81,7 @@ fun AlbumRoute(
     val day by viewModel.day.collectAsStateWithLifecycle()
     var originalId by remember(day.date) { mutableStateOf<Id?>(null) }
     val original = day.runs?.flatMap { it.cards }?.firstOrNull { it.id == originalId }
-    AlbumScreen(state, onBack, viewModel::moveMonth, viewModel::openDay, viewModel::openLatest)
+    AlbumScreen(state, onBack, viewModel::moveMonth, viewModel::openDay, viewModel::openLatest, onSelectMonth = viewModel::selectMonth)
     // 크게 보기를 닫으면 보던 카드로 돌아가게 하루 시트를 내리지 않고 그 위에 띄운다.
     if (day.date != null) {
         AlbumDaySheet(day, viewModel::closeDay, onOpenDetail) { originalId = it.id }
@@ -134,9 +140,17 @@ fun AlbumScreen(
     onDay: (AlbumDayCell) -> Unit,
     onLatest: () -> Unit,
     modifier: Modifier = Modifier,
+    onSelectMonth: (YearMonth) -> Unit = {},
 ) {
     val spacing = LearnRunTheme.spacing
     val album = state.album
+    var picking by remember { mutableStateOf(false) }
+    if (picking) {
+        MonthPickerSheet(state, onSelect = {
+            onSelectMonth(it)
+            picking = false
+        }, onDismiss = { picking = false })
+    }
     LazyColumn(
         modifier =
             modifier
@@ -158,7 +172,7 @@ fun AlbumScreen(
             )
         }
         stickyHeader {
-            MonthCard(state, album, onMonth, Modifier.padding(vertical = spacing.xs))
+            MonthCard(state, album, onMonth, Modifier.padding(vertical = spacing.xs), onPick = { picking = true })
         }
         when {
             state.failed -> {
@@ -201,6 +215,7 @@ private fun MonthCard(
     album: AlbumMonth?,
     onMonth: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    onPick: () -> Unit = {},
 ) {
     val spacing = LearnRunTheme.spacing
     val month = state.selection.month
@@ -214,13 +229,22 @@ private fun MonthCard(
                 DesignR.drawable.ic_lucide_chevron_left,
                 stringResource(R.string.album_previous_month),
                 { onMonth(-1) },
+                enabled = state.canGoPrevious,
             )
+            // 달 이름을 누르면 월 선택 캘린더가 열린다(T263).
+            val pickLabel = stringResource(R.string.album_pick_month)
             Text(
                 stringResource(R.string.album_month, month.year, month.monthValue),
                 style = LearnRunTheme.typography.title,
                 color = LearnRunTheme.colors.textPrimary,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f),
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .clip(LearnRunTheme.shapes.pill)
+                        .clickable(onClickLabel = pickLabel, onClick = onPick)
+                        .padding(vertical = spacing.sm)
+                        .testTag("album_month_title"),
             )
             LearnRunRoundIconButton(
                 DesignR.drawable.ic_lucide_chevron_right,
@@ -368,6 +392,76 @@ private fun rememberCellPhoto(path: String?): ImageBitmap? {
     }
     return photo
 }
+
+/**
+ * 월 선택 캘린더(T263). 연도를 넘기고 1~12월 중 하나를 고른다. [AlbumState.minMonth](2026년 1월)~[AlbumState.maxMonth](이번 달) 밖은 막고,
+ * 지금 보는 달은 고른 상태, 기록이 있는 달은 아래에 점을 붙인다.
+ */
+@Composable
+private fun MonthPickerSheet(
+    state: AlbumState,
+    onSelect: (YearMonth) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val spacing = LearnRunTheme.spacing
+    val colors = LearnRunTheme.colors
+    var year by remember { mutableStateOf(state.selection.month.year) }
+    LearnRunModalSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag("album_month_picker")) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.lg), modifier = Modifier.padding(bottom = spacing.lg)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LearnRunRoundIconButton(
+                    DesignR.drawable.ic_lucide_chevron_left,
+                    stringResource(R.string.album_previous_year),
+                    { year-- },
+                    enabled = year > state.minMonth.year,
+                )
+                Text(
+                    stringResource(R.string.album_year, year),
+                    style = LearnRunTheme.typography.title,
+                    color = colors.textPrimary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f),
+                )
+                LearnRunRoundIconButton(
+                    DesignR.drawable.ic_lucide_chevron_right,
+                    stringResource(R.string.album_next_year),
+                    { year++ },
+                    enabled = year < state.maxMonth.year,
+                )
+            }
+            (1..12).chunked(MONTH_COLUMNS).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                    row.forEach { m ->
+                        val target = YearMonth.of(year, m)
+                        Column(
+                            Modifier.weight(1f),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(spacing.xxs),
+                        ) {
+                            LearnRunChoiceChip(
+                                stringResource(R.string.album_month_short, m),
+                                selected = target == state.selection.month,
+                                onClick = { onSelect(target) },
+                                enabled = target >= state.minMonth && target <= state.maxMonth,
+                                modifier = Modifier.fillMaxWidth().testTag("album_pick_$target"),
+                            )
+                            // 기록이 있는 달 표시
+                            Box(
+                                Modifier
+                                    .size(spacing.xs)
+                                    .clip(LearnRunTheme.shapes.circle)
+                                    .background(if (target in state.runMonths) colors.primary.mid else Color.Transparent),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// 월 선택 캘린더 한 줄에 놓는 달 수(4줄 × 3달).
+private const val MONTH_COLUMNS = 3
 
 @Composable
 internal fun AlbumMessage(message: String) {

@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -140,5 +141,24 @@ class AlbumScreenTest {
             compose.onAllNodesWithTag("album_island_2026-10-23", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onAllNodesWithTag("album_photo_2026-10-23", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test fun `T263 tapping the month title opens the picker limited to 2026-01 through this month`() {
+        var picked: YearMonth? = null
+        val state =
+            AlbumState(
+                AlbumSelection(month),
+                AlbumMonth(month, listOf(cell(23))),
+                canGoNext = false,
+                minMonth = YearMonth.of(2026, 1),
+                maxMonth = month,
+                runMonths = setOf(month),
+            )
+        compose.setContent { LearnRunTheme { AlbumScreen(state, {}, {}, {}, {}, onSelectMonth = { picked = it }) } }
+        compose.onNodeWithTag("album_month_title").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("album_pick_2026-11", useUnmergedTree = true).assertIsNotEnabled()
+        compose.onNodeWithTag("album_pick_2026-03", useUnmergedTree = true).performClick()
+        compose.runOnIdle { assertEquals(YearMonth.of(2026, 3), picked) }
     }
 }
