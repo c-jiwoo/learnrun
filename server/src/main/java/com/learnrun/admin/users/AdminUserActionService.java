@@ -22,8 +22,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 운영자 조치(spec US4, FR-021~025). 성공은 조치와 같은 트랜잭션에서 감사 로그를 쓰고, 실패는 따로 커밋해 남긴다. 사유가 없거나 길면 요청이 성립하지 않아
- * 400으로 끝내고 감사 로그에는 남기지 않는다(감사 행은 조치 사유가 필수다).
+ * 운영자 조치(spec US4, FR-021~025)와 푸시 조작(019 FR-026~028). 성공은 조치와 같은 트랜잭션에서 감사 로그를 쓰고, 실패는 따로 커밋해 남긴다.
+ * 사유가 없거나 길면 요청이 성립하지 않아 400으로 끝내고 감사 로그에는 남기지 않는다(감사 행은 조치 사유가 필수다).
  */
 @Service
 @RequiredArgsConstructor
@@ -34,6 +34,7 @@ public class AdminUserActionService {
   private final SessionService sessions;
   private final AccountDeletionService deletions;
   private final AdminAuditService audit;
+  private final AdminPushSender push;
   private final Clock clock;
 
   private record Target(String nickname) {}
@@ -77,6 +78,45 @@ public class AdminUserActionService {
           audit.record(operator, AuditKind.REQUEST_DELETION, userId, checked);
           return new ActionRequests.DeletionResult(
               receipt.deletionRequestedAt(), receipt.purgeAt());
+        });
+  }
+
+  /** 지난주 주간 리포트를 만들고 바로 알림을 보낸다(019 FR-026). 발송은 커밋 뒤라 감사 로그를 못 남기면 나가지 않는다. */
+  @Transactional
+  public ActionRequests.WeeklyReportResult sendWeeklyReport(
+      AuthenticatedOperator operator, UUID userId, String reason) {
+    String checked = reason(reason);
+    return audited(
+        operator,
+        AuditKind.SEND_WEEKLY_REPORT,
+        userId,
+        checked,
+        () -> {
+          target(userId);
+          ActionRequests.WeeklyReportResult result = push.sendWeeklyReport(userId);
+          audit.record(operator, AuditKind.SEND_WEEKLY_REPORT, userId, checked);
+          return result;
+        });
+  }
+
+  /** 고른 종류의 테스트 알림을 보낸다(019 FR-027). 데이터는 바꾸지 않는다. */
+  @Transactional
+  public ActionRequests.TestPushResult sendTestPush(
+      AuthenticatedOperator operator,
+      UUID userId,
+      ActionRequests.TestPushType type,
+      String reason) {
+    String checked = reason(reason);
+    return audited(
+        operator,
+        AuditKind.SEND_TEST_PUSH,
+        userId,
+        checked,
+        () -> {
+          target(userId);
+          ActionRequests.TestPushResult result = push.sendTestPush(userId, type);
+          audit.record(operator, AuditKind.SEND_TEST_PUSH, userId, checked);
+          return result;
         });
   }
 
