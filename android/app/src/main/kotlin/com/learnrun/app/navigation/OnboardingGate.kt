@@ -30,15 +30,11 @@ typealias OnboardingGraph = NavGraphBuilder.(
 
 /**
  * 앱이 쓰는 002 온보딩 graph(T154). 화면이 hiltViewModel을 써서 Hilt 없이 그리는 테스트는 넘기지 않는다.
- * 첫 질문에서 뒤로 가면 뒤에 쌓인 화면이 없어 홈으로 보낸다(019 FR-010). 온보딩을 마치지 않았으면 [OnboardingGate]가 다시 온보딩으로 돌린다.
+ * 첫 질문(EXPERIENCE)은 가입 LOGIN처럼 뒤로 키 예외로 두고 시스템 뒤로가기는 앱을 닫는다(019 FR-010).
+ * 홈으로 보내도 온보딩을 마치지 않았으면 [OnboardingGate]가 곧바로 온보딩으로 돌려 제자리를 맴돈다.
  */
 val LearnRunOnboardingGraph: OnboardingGraph = { navController, reminderContent, onCompleted ->
-    onboardingGraph(
-        navController,
-        onCompleted = onCompleted,
-        reminderContent = reminderContent,
-        onExit = { navController.popBackOrStageHome() },
-    )
+    onboardingGraph(navController, onCompleted = onCompleted, reminderContent = reminderContent)
 }
 
 object OnboardingGateTestTags {
