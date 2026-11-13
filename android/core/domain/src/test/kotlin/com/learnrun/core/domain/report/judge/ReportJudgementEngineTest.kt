@@ -188,6 +188,47 @@ class ReportJudgementEngineTest {
     }
 
     @Test
+    fun `늘리기는 목표 시각 직후 자동 종료돼 마지막 GPS 점이 고정 시간 전이어도 실측 거리로 판정한다`() {
+        // S15P31E104-547 실기기 기록 모양: 10분 목표, 마지막 점 599초, 종료 600.314초, 006 이동 시간 600,007ms.
+        val start =
+            ReportStarts.start(RunKind.CHALLENGE, Axis.DURATION).copy(
+                journeyKind = com.learnrun.core.domain.model.stage.JourneyKind.EXTEND,
+            )
+        val route = track(listOf(Leg(599, IN)), baseAltitude = null)
+        val autoFinished =
+            route.copy(
+                endedAt = RUN_START.plusMillis(600_314),
+                elapsedMs = 600_314,
+                movingMs = 600_007,
+                completed = true,
+            )
+
+        fun result(
+            tracking: Tracking,
+            target: Double,
+        ) = engine.evaluate(
+            start,
+            TrackingResult(tracking),
+            null,
+            null,
+            goal =
+                com.learnrun.core.domain.model
+                    .Goal(Axis.DURATION, durationMs = 600_000, distanceMeters = target),
+        )
+        // 599초까지 6:30/km로 달린 거리는 약 1,536m다.
+        val passed = result(autoFinished, 1500.0)
+        assertEquals(true, passed.passed)
+        assertEquals(599 * 1000.0 / IN, passed.fixedTimeDistanceMeasurement!!.distanceMeters, 0.01)
+        assertEquals(RUN_START.plusSeconds(600), passed.fixedTimeDistanceMeasurement!!.reachedAt)
+        assertEquals(false, result(autoFinished, 1550.0).passed)
+        assertNotNull(result(autoFinished, 1550.0).fixedTimeDistanceMeasurement)
+
+        // 006이 고정 시간을 못 채웠다고 본 기록은 종료 시각까지 세지 않는다. 001 검증(고정 시간 ≤ 이동 시간)에 걸리기 때문이다.
+        val short = autoFinished.copy(movingMs = 599_900, completed = false)
+        assertNull(result(short, 1500.0).fixedTimeDistanceMeasurement)
+    }
+
+    @Test
     fun `거리 고정 줄이기와 거리 측정도 목표 거리 기록을 만든다`() {
         for (kind in listOf(RunKind.MAINTENANCE, RunKind.CHALLENGE, RunKind.ASSESSMENT)) {
             val start =
