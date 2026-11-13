@@ -1,13 +1,32 @@
 package com.learnrun.core.data.records
 
+import com.learnrun.core.data.db.LearnRunDatabase
 import com.learnrun.core.data.db.entity.MeasurementResultEntity
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.stage.AssessmentConfiguration
 import com.learnrun.core.domain.model.stage.MeasurementEndReason
 import com.learnrun.core.domain.model.stage.MeasurementType
+import org.junit.Assert.assertEquals
 import java.time.Instant
 
-/** 기존 run을 무효 측정으로 표시하는 측정 결과 행(S15P31E104-579). */
+/**
+ * run을 측정으로 바꾸고 무효 판정 행을 둔다(S15P31E104-579). 이미 측정 행이 있으면 그 행을 무효로 바꾼다.
+ * run_id가 unique라 새 id로 upsert하면 아무 일도 일어나지 않을 수 있어서다.
+ */
+internal suspend fun LearnRunDatabase.markInvalidMeasurement(
+    runId: String,
+    userId: String,
+) {
+    openHelper.writableDatabase.execSQL("UPDATE runs SET kind = 'ASSESSMENT' WHERE id = ?", arrayOf(runId))
+    if (stageDao().getMeasurementByRun(runId) == null) {
+        stageDao().upsertMeasurements(listOf(invalidMeasurementFor(runId, userId)))
+    } else {
+        openHelper.writableDatabase.execSQL("UPDATE measurement_results SET valid = 0 WHERE run_id = ?", arrayOf(runId))
+    }
+    assertEquals(false, stageDao().getMeasurementByRun(runId)?.valid)
+}
+
+/** 기존 run을 무효 측정으로 표시하는 측정 결과 행. */
 internal fun invalidMeasurementFor(
     runId: String,
     userId: String,

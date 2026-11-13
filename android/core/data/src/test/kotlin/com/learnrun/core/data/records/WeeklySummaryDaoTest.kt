@@ -86,7 +86,7 @@ class WeeklySummaryDaoTest {
             val dao = account.db.recordsDao()
             val before = dao.observeSevenDayRuns(owner.toString(), today.minusDays(6), today).first()
             val target = before.first().run
-            account.db.stageDao().upsertMeasurements(listOf(invalidMeasurementFor(target.id, target.userId)))
+            account.db.markInvalidMeasurement(target.id, target.userId)
 
             val after = dao.observeSevenDayRuns(owner.toString(), today.minusDays(6), today).first()
             assertEquals(before.size - 1, after.size)

@@ -31,16 +31,18 @@ internal const val ALBUM_RUNS_QUERY = """
     ORDER BY start_local_date DESC, started_at ASC, id ASC
 """
 
-/** 무효로 판정된 측정 run. 기록 목록에는 남기고 누적 거리·최근 7일 집계에서만 뺀다(S15P31E104-579). */
-internal const val INVALID_MEASUREMENT_OF_RUNS = """
-    EXISTS (SELECT 1 FROM measurement_results m WHERE m.run_id = runs.id AND m.user_id = runs.user_id AND m.valid = 0)
+/**
+ * 거리·횟수 집계에 넣는 run 조건(별칭 `r`). 무효로 판정된 측정은 기록 목록에는 남기고 누적 거리·이정표·최근 7일 집계에서 뺀다(S15P31E104-579).
+ * 집계 쿼리는 이 조건 하나를 같이 써서 기준이 어긋나지 않게 한다.
+ */
+internal const val COUNTS_TOWARD_TOTALS = """
+    NOT EXISTS (SELECT 1 FROM measurement_results mr WHERE mr.run_id = r.id AND mr.user_id = r.user_id AND mr.valid = 0)
 """
 
-// 최근 7일 요약에 넣을 run. 끝난 run 가운데 무효 측정은 뺀다.
+// 최근 7일 요약에 넣을 run의 WHERE 조건(별칭 `r`). 정렬은 쓰는 쪽에서 붙인다.
 internal const val SEVEN_DAY_RUNS = """
-    user_id = :userId AND ended_at IS NOT NULL AND start_local_date BETWEEN :from AND :to
-    AND NOT $INVALID_MEASUREMENT_OF_RUNS
-    ORDER BY started_at, id
+    r.user_id = :userId AND r.ended_at IS NOT NULL AND r.start_local_date BETWEEN :from AND :to
+    AND $COUNTS_TOWARD_TOTALS
 """
 
 data class AlbumRunRow(
@@ -146,7 +148,7 @@ interface RecordsDao {
 
     // 무효 측정은 기록 목록에는 남기고 최근 7일 횟수·평균에서는 뺀다(S15P31E104-579).
     @Transaction
-    @Query("SELECT * FROM runs WHERE $SEVEN_DAY_RUNS")
+    @Query("SELECT r.* FROM runs r WHERE $SEVEN_DAY_RUNS ORDER BY r.started_at, r.id")
     fun observeSevenDayRuns(
         userId: String,
         from: LocalDate,
@@ -154,7 +156,7 @@ interface RecordsDao {
     ): Flow<List<SevenDayRunRow>>
 
     @Transaction
-    @Query("SELECT * FROM runs WHERE $SEVEN_DAY_RUNS")
+    @Query("SELECT r.* FROM runs r WHERE $SEVEN_DAY_RUNS ORDER BY r.started_at, r.id")
     suspend fun getSevenDayRuns(
         userId: String,
         from: LocalDate,

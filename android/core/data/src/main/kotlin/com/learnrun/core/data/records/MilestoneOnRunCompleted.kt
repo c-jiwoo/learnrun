@@ -5,6 +5,7 @@ import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.sync.SyncScheduler
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.IdGenerator
+import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.SyncState
 import com.learnrun.core.domain.port.CompletionOrigin
 import com.learnrun.core.domain.records.ComparisonTargetCatalog
@@ -40,6 +41,8 @@ class MilestoneOnRunCompleted
                     val pending = db.runDao().getRun(pendingId) ?: continue
                     val before = dao.processedTotal(run.userId)
                     if (dao.markProcessed(MilestoneCompletionEntity(pendingId)) == -1L) continue
+                    // 무효 측정은 처리만 하고 누적 거리에 더하지 않는다. 카드 누적 거리와 같은 기준이다(S15P31E104-579).
+                    if (pending.kind == RunKind.ASSESSMENT && db.stageDao().getMeasurementByRun(pendingId)?.valid == false) continue
                     val after = before + pending.tracking.distanceMeters
                     for (key in MilestoneDetector.detect(before, after, ComparisonTargetCatalog, dao.keys(run.userId).toSet())) {
                         val row =

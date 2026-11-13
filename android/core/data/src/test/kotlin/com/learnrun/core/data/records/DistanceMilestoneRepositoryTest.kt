@@ -295,13 +295,34 @@ class DistanceMilestoneRepositoryTest {
             account.db.seedRecords(fixture)
             val dao = account.db.distanceMilestoneDao()
             val before = dao.observeTotal(account.userId.toString()).first()
-            // 이 픽스처의 측정 run에는 이미 유효 측정 행이 있어, 그 행을 무효로 바꾼다.
             val target = fixture.foundation.runs.first { it.userId == account.userId && it.kind == RunKind.ASSESSMENT }
-            account.db.openHelper.writableDatabase
-                .execSQL("UPDATE measurement_results SET valid = 0 WHERE run_id = ?", arrayOf(target.id.toString()))
+            account.db.markInvalidMeasurement(target.id.toString(), account.userId.toString())
 
             val after = dao.observeTotal(account.userId.toString()).first()
+            assertTrue(target.tracking.distanceMeters > 0)
             assertEquals(before - target.tracking.distanceMeters, after, 0.001)
+            // 이정표 합계도 같은 기준이다.
+            assertEquals(after, dao.processedTotal(account.userId.toString()), 0.001)
+        }
+
+    // S15P31E104-579: 측정 run은 판정 행이 생기기 전에는 이정표 처리 목록에 넣지 않는다. 판정이 저장되면 목록에 들어온다.
+    @Test fun `UNJUDGED_ASSESSMENT waits for its measurement row before milestone processing`() =
+        runTest {
+            val fixture = RecordsScenarios.generate(RecordsScenario.SUM_ALL)
+            account.db.seedRecords(fixture)
+            val target = fixture.foundation.runs.first { it.userId == account.userId && it.kind == RunKind.ASSESSMENT }
+            val id = target.id.toString()
+            val user = account.userId.toString()
+            val sql = account.db.openHelper.writableDatabase
+            sql.execSQL("DELETE FROM measurement_results WHERE run_id = ?", arrayOf(id))
+            sql.execSQL("INSERT OR REPLACE INTO run_completion_origins (run_id, origin) VALUES (?, 'LOCAL_FINISH')", arrayOf(id))
+            sql.execSQL("DELETE FROM milestone_completions WHERE run_id = ?", arrayOf(id))
+            val dao = account.db.distanceMilestoneDao()
+            assertTrue(id !in dao.unprocessed(user))
+
+            account.db.markInvalidMeasurement(id, user)
+
+            assertTrue(id in dao.unprocessed(user))
         }
 
     @Test fun `MILESTONE_ORIGIN live finish and watch events create once without changing source data`() =
