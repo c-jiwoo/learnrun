@@ -14,7 +14,7 @@ QA 지적 27건을 User Story 9개로 나눠 고친다. 공통 기반으로 디�
 
 **Primary Dependencies**: Kakao Maps SDK 2.15.2(`CameraAnimation`), Credential Manager, Photo Picker(`PickVisualMedia`), WorkManager, FCM(014 `FcmSender`), 018 `WeeklyReportService`.
 
-**Storage**: PostgreSQL V50~V53(번호는 머지 순서대로), Room 27 → 28. [data-model.md](data-model.md).
+**Storage**: PostgreSQL V50~V54(번호는 머지 순서대로, V51은 dev 친구 표 삭제), Room 28 → 29. [data-model.md](data-model.md).
 
 **Testing**: 앱 JVM 단위 테스트, Robolectric Compose 테스트(`@Config(sdk = [36])`), core/data `testFake`·MockWebServer. 서버 JUnit + embedded PostgreSQL, 계약 검사(`OpenApiContractValidatorTest`). 어드민 웹 lint·tsc. 실기기(Z플립3 SM-F711N, 무선 adb)와 에뮬레이터(`learnrun_s25plus`, arm64 ABI 설치)로 quickstart 검증.
 
@@ -64,7 +64,7 @@ specs/019-qa-release-fixes/
 android/
 ├── core/designsystem/.../component/   # LearnRunTextField 필터, LearnRunWheelPicker, 시간 휠
 ├── core/domain/.../                   # InputFilters, User 닉네임 규칙, WindForecast, RunSessionSnapshot
-├── core/data/.../                     # AuthRepositoryImpl, WeatherRepositoryImpl, FriendPushHandler, 사진 업로드, Room 28
+├── core/data/.../                     # AuthRepositoryImpl, WeatherRepositoryImpl, FriendPushHandler, 사진 업로드, Room 29
 ├── feature/foundation/                # 가입·프로필(닉네임, 키·몸무게·체중 휠, 사진)
 ├── feature/onboarding/                # 목표 입력
 ├── feature/engagement/                # 알림 시간 휠·직접 입력
@@ -93,7 +93,7 @@ web/features/admin/users/              # 푸시 버튼
 | U2 타이머·지도 | movingMs, 타이머 통일, 첫 측정 멈춤 표시, 카메라 | — | — |
 | U3 뒤로가기 | 화면 안 뒤로가기, 첫 측정 결과, 처리방침, 검은 깜빡임, 로그인 한 번 | P2 | — |
 | U4 모션 | 스와이프, 누적 거리 카드, 그림자 | — | — |
-| U5 프로필 | 체중, 사진(본인 계정만, 2026-11-13 범위 축소) | P2, U1(닉네임 계약 1.8.0을 같이 올림) | V52, V53 |
+| U5 프로필 | 체중, 사진(본인 계정만, 2026-11-13 범위 축소) | P2, U1(닉네임 계약 1.8.0을 같이 올림) | V53, V54 |
 | U6 친구 | 보류: 친구 기능 제거(팀 결정, 2026-11-13) | — | — |
 | U7 날씨·GPS | stale 표시, 문구 | — | — |
 | U8 운영자 푸시 | API, 웹 | — | V53 |
