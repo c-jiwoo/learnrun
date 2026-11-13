@@ -1385,7 +1385,7 @@ private fun LearnRunBottomBar(
             onSelect = { index ->
                 val tab = tabs[index]
                 // 이미 탭 첫 화면에서 같은 탭을 다시 누르면 맨 위로 올린다. 하위 화면이면 지금처럼 첫 화면으로 돌아간다.
-                if (index == selectedIndex && navController.currentDestination?.route == tab.rootRoute) onReselectRoot()
+                if (isRootReselect(index, selectedIndex, navController.currentDestination?.route, tab.rootRoute)) onReselectRoot()
                 navController.selectTab(tab, reselected = index == selectedIndex, tabSwitch = tabSwitch)
             },
             modifier =
@@ -1419,6 +1419,15 @@ private class TabSwitch {
 }
 
 // 탭 첫 화면. 기록 탭은 nested graph라 graph route가 아니라 시작 화면 route다.
+
+/** 지금 탭의 첫 화면에서 같은 탭을 다시 눌렀을 때만 참이다. 하위 화면에서 누르면 첫 화면으로 돌아가므로 맨 위로 신호를 보내지 않는다. */
+internal fun isRootReselect(
+    index: Int,
+    selectedIndex: Int,
+    currentRoute: String?,
+    rootRoute: String,
+): Boolean = index == selectedIndex && currentRoute == rootRoute
+
 private val TopLevelDestination.rootRoute: String
     get() = if (this == TopLevelDestination.RECORDS) RecordsDestinations.LIST else route
 

@@ -48,7 +48,8 @@ class RecordsListViewModel(
 ) : ViewModel() {
     val pages: Flow<PagingData<RecordListItem>> = records.pagedList().cachedIn(viewModelScope)
 
-    // 앨범을 못 읽어도 기록 탭은 그대로 보이게 빈 목록으로 둔다.
+    // 앨범을 못 읽어도 기록 탭은 그대로 보이게 빈 목록으로 둔다(카드는 예전처럼 날짜 섬 타일). Room 구독은 일시 오류를 내지 않아
+    // 다시 구독하지 않는다. 오류가 나면 이 VM이 살아 있는 동안 앨범 카드는 섬 타일로 남는다.
     private val album: Flow<List<AlbumDayCell>> =
         flow { emitAll(records.observeAlbumMonths()) }
             .map { it.firstOrNull() }
