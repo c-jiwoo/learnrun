@@ -87,7 +87,11 @@ data class RecordListRow(
             ),
             promoted = run.judgement.promotionApplied,
             journeyKind = run.start.journeyKind,
-            stageNumber = run.start.selectedStageNumber ?: run.start.currentStageNumber,
+            // 기록 도전은 선택 스테이지에 당시 현재 스테이지가 들어 있다. 제목은 도전한 스테이지로 보인다(S15P31E104-595).
+            stageNumber =
+                run.start.challengeStageNumber?.takeIf { run.kind == RunKind.CHALLENGE }
+                    ?: run.start.selectedStageNumber
+                    ?: run.start.currentStageNumber,
             zoneId = run.start.zoneId,
         )
 }

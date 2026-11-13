@@ -609,6 +609,21 @@ class RecordsListDetailTest {
         visible("당시 현재 스테이지 3 · 선택 정보 없음")
     }
 
+    // S15P31E104-595: 기록 도전은 선택 스테이지에 당시 현재 스테이지가 들어 있다. 제목은 도전한 스테이지로 보인다(QA 5차 F65).
+    @Test
+    fun `기록 도전 상세 제목은 도전 대상 스테이지를 보인다`() {
+        val base = journeyDetail(JourneyKind.EXTEND)
+        val detail =
+            base.copy(
+                startConditions = base.startConditions.copy(currentStageNumber = 1, selectedStageNumber = 1, challengeStageNumber = 2),
+            )
+        showDetail(detail)
+        visible("기록 도전 · 늘리기 여정 스테이지 2")
+        compose.onNodeWithText("기록 도전 · 늘리기 여정 스테이지 1").assertDoesNotExist()
+        // 저장값 줄은 그대로다.
+        compose.onNodeWithText("당시 현재 스테이지 1 · 선택 스테이지 1", substring = true).performScrollTo().assertIsDisplayed()
+    }
+
     @Test
     fun `측정이 아닌 기록은 스테이지 번호가 없어도 여정 종류가 붙은 스테이지 줄을 남긴다`() {
         val base = journeyDetail(JourneyKind.EXTEND)
