@@ -116,4 +116,12 @@
     <string name="run_end_location">위치를 기록할 수 없어 러닝을 마쳤어요</string>
     <string name="run_end_safety">안전 상한에 도달해 러닝을 마쳤어요</string>
     <string name="run_end_start_failed">러닝을 시작하지 못했어요</string>
+
+    <!-- 휠 피커(LearnRunWheelPicker) 접근성 동작 -->
+    <string name="wheel_increase">다음 값</string>
+    <string name="wheel_decrease">이전 값</string>
+    <!-- 숫자 휠(LearnRunNumberWheel). %1$s는 칸 이름(키·몸무게) -->
+    <string name="number_wheel_integer">%1$s 정수 부분</string>
+    <string name="number_wheel_fraction">%1$s 소수 부분</string>
+    <string name="number_wheel_confirm">확인</string>
 </resources>
