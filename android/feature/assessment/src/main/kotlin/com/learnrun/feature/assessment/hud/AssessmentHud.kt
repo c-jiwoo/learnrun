@@ -14,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
+import com.learnrun.core.designsystem.component.LearnRunTag
+import com.learnrun.core.designsystem.component.LearnRunTagTone
 import com.learnrun.core.designsystem.format.LocalTimeFormatter
 import com.learnrun.core.designsystem.theme.LearnRunTextStyles
 import com.learnrun.core.domain.assessment.AssessmentRules
@@ -27,6 +29,7 @@ import com.learnrun.feature.assessment.durationText
 object AssessmentHudTestTags {
     const val HUD = "assessment_hud"
     const val STOP = "assessment_hud_stop"
+    const val STOPPED = "assessment_hud_stopped"
 }
 
 /**
@@ -45,7 +48,15 @@ fun AssessmentHud(
         verticalArrangement = Arrangement.spacedBy(AssessmentDimens.sectionGap),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Metric(label = stringResource(R.string.assessment_hud_elapsed), value = time.elapsed(state.elapsedMs), large = true)
+        Metric(label = stringResource(R.string.assessment_hud_moving), value = time.elapsed(state.movingMs), large = true)
+        // 멈추면 20초 멈춤으로 측정이 끝나기까지 남은 초를 보인다(019 FR-008). 일시정지 중에는 세지 않아 보이지 않는다.
+        state.stopEndsInMs?.let { endsIn ->
+            LearnRunTag(
+                text = stringResource(R.string.assessment_hud_stopped, ((endsIn + MS_PER_SECOND - 1) / MS_PER_SECOND).toInt()),
+                tone = LearnRunTagTone.NEUTRAL,
+                modifier = Modifier.testTag(AssessmentHudTestTags.STOPPED),
+            )
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(AssessmentDimens.sectionGap)) {
             Metric(label = stringResource(R.string.assessment_hud_distance), value = AssessmentFormat.kilometers(state.distanceMeters))
             Metric(label = stringResource(R.string.assessment_hud_pace), value = time.pace(state.currentPaceSecPerKm))
@@ -94,3 +105,5 @@ private fun Metric(
         Text(text = label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+
+private const val MS_PER_SECOND = 1_000L

@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 28,
-    "identityHash": "b4e7e299804a3f3ad35ef29c7160beeb",
+    "identityHash": "231b1577d5707e7c9003c1e69adcd452",
     "entities": [
       {
         "tableName": "users",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `provider` TEXT NOT NULL, `nickname` TEXT NOT NULL, `created_at` INTEGER NOT NULL, `deletion_requested_at` INTEGER, `status` TEXT NOT NULL, `purge_at` INTEGER, `account_hint` TEXT, `avatar_url` TEXT, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `provider` TEXT NOT NULL, `nickname` TEXT NOT NULL, `created_at` INTEGER NOT NULL, `deletion_requested_at` INTEGER, `status` TEXT NOT NULL, `purge_at` INTEGER, `account_hint` TEXT, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -52,11 +52,6 @@
             "fieldPath": "accountHint",
             "columnName": "account_hint",
             "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "avatarUrl",
-            "columnName": "avatar_url",
-            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -68,7 +63,7 @@
       },
       {
         "tableName": "user_profiles",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` TEXT NOT NULL, `experience` TEXT, `continuous_run_answer_minutes` INTEGER, `axis` TEXT, `target_distance_meters` REAL, `weekly_frequency` INTEGER, `current_weight_kg` REAL, `birth_year` INTEGER, `default_run_mode` TEXT NOT NULL, `default_phone_position` TEXT, `notification_time` TEXT, `notification_days` TEXT NOT NULL, `watch_connected` INTEGER NOT NULL, `friend_notification_public` INTEGER NOT NULL, `friend_notification_receive` INTEGER NOT NULL DEFAULT 1, `friend_share_prompted_at` INTEGER, `height_cm` REAL, `sex` TEXT, `weekly_report_notification_receive` INTEGER NOT NULL DEFAULT 1, `revision` INTEGER, `updated_at` INTEGER, `goal_axis` TEXT, `goal_duration_ms` INTEGER, `goal_distance_meters` REAL, `goal_target_time_ms` INTEGER, `goal_target_weight_kg` REAL, `goal_period_weeks` INTEGER, PRIMARY KEY(`user_id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` TEXT NOT NULL, `experience` TEXT, `continuous_run_answer_minutes` INTEGER, `axis` TEXT, `target_distance_meters` REAL, `weekly_frequency` INTEGER, `current_weight_kg` REAL, `birth_year` INTEGER, `default_run_mode` TEXT NOT NULL, `default_phone_position` TEXT, `notification_time` TEXT, `notification_days` TEXT NOT NULL, `watch_connected` INTEGER NOT NULL, `height_cm` REAL, `sex` TEXT, `weekly_report_notification_receive` INTEGER NOT NULL DEFAULT 1, `revision` INTEGER, `updated_at` INTEGER, `goal_axis` TEXT, `goal_duration_ms` INTEGER, `goal_distance_meters` REAL, `goal_target_time_ms` INTEGER, `goal_target_weight_kg` REAL, `goal_period_weeks` INTEGER, PRIMARY KEY(`user_id`))",
         "fields": [
           {
             "fieldPath": "userId",
@@ -138,24 +133,6 @@
             "columnName": "watch_connected",
             "affinity": "INTEGER",
             "notNull": true
-          },
-          {
-            "fieldPath": "friendNotificationPublic",
-            "columnName": "friend_notification_public",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "friendNotificationReceive",
-            "columnName": "friend_notification_receive",
-            "affinity": "INTEGER",
-            "notNull": true,
-            "defaultValue": "1"
-          },
-          {
-            "fieldPath": "friendSharePromptedAt",
-            "columnName": "friend_share_prompted_at",
-            "affinity": "INTEGER"
           },
           {
             "fieldPath": "heightCm",
@@ -5001,198 +4978,6 @@
         }
       },
       {
-        "tableName": "friend_code",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `code` TEXT NOT NULL, `share_url` TEXT NOT NULL, `issued_at` INTEGER NOT NULL, `fetched_at` INTEGER NOT NULL, PRIMARY KEY(`id`))",
-        "fields": [
-          {
-            "fieldPath": "id",
-            "columnName": "id",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "code",
-            "columnName": "code",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "shareUrl",
-            "columnName": "share_url",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "issuedAt",
-            "columnName": "issued_at",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "fetchedAt",
-            "columnName": "fetched_at",
-            "affinity": "INTEGER",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "id"
-          ]
-        }
-      },
-      {
-        "tableName": "friends",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`peer_id` TEXT NOT NULL, `nickname` TEXT NOT NULL, `since` INTEGER NOT NULL, PRIMARY KEY(`peer_id`))",
-        "fields": [
-          {
-            "fieldPath": "peerId",
-            "columnName": "peer_id",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "nickname",
-            "columnName": "nickname",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "since",
-            "columnName": "since",
-            "affinity": "INTEGER",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "peer_id"
-          ]
-        }
-      },
-      {
-        "tableName": "friend_requests",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`request_id` TEXT NOT NULL, `direction` TEXT NOT NULL, `peer_id` TEXT NOT NULL, `nickname` TEXT NOT NULL, `requested_at` INTEGER NOT NULL, `expires_at` INTEGER NOT NULL, PRIMARY KEY(`request_id`))",
-        "fields": [
-          {
-            "fieldPath": "requestId",
-            "columnName": "request_id",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "direction",
-            "columnName": "direction",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "peerId",
-            "columnName": "peer_id",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "nickname",
-            "columnName": "nickname",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "requestedAt",
-            "columnName": "requested_at",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "expiresAt",
-            "columnName": "expires_at",
-            "affinity": "INTEGER",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "request_id"
-          ]
-        },
-        "indices": [
-          {
-            "name": "index_friend_requests_direction_requested_at",
-            "unique": false,
-            "columnNames": [
-              "direction",
-              "requested_at"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_friend_requests_direction_requested_at` ON `${TABLE_NAME}` (`direction`, `requested_at`)"
-          }
-        ]
-      },
-      {
-        "tableName": "friend_blocks",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`peer_id` TEXT NOT NULL, `nickname` TEXT NOT NULL, `blocked_at` INTEGER NOT NULL, PRIMARY KEY(`peer_id`))",
-        "fields": [
-          {
-            "fieldPath": "peerId",
-            "columnName": "peer_id",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "nickname",
-            "columnName": "nickname",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "blockedAt",
-            "columnName": "blocked_at",
-            "affinity": "INTEGER",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "peer_id"
-          ]
-        }
-      },
-      {
-        "tableName": "friend_sync_state",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `last_synced_at` INTEGER NOT NULL, `friend_limit` INTEGER NOT NULL, PRIMARY KEY(`id`))",
-        "fields": [
-          {
-            "fieldPath": "id",
-            "columnName": "id",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "lastSyncedAt",
-            "columnName": "last_synced_at",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "friendLimit",
-            "columnName": "friend_limit",
-            "affinity": "INTEGER",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "id"
-          ]
-        }
-      },
-      {
         "tableName": "distance_milestones",
         "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `user_id` TEXT NOT NULL, `target_key` TEXT NOT NULL, `catalog_version` TEXT NOT NULL, `run_id` TEXT NOT NULL, `cumulative_before_meters` REAL NOT NULL, `cumulative_after_meters` REAL NOT NULL, `reached_at` INTEGER NOT NULL, `celebrated_at` INTEGER, `revision` INTEGER, `updated_at` INTEGER, `change_seq` INTEGER, `sync_state` TEXT NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
@@ -5422,7 +5207,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'b4e7e299804a3f3ad35ef29c7160beeb')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '231b1577d5707e7c9003c1e69adcd452')"
     ]
   }
 }

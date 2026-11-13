@@ -155,7 +155,7 @@ class JourneyContractMigrationTest {
         val database = Room.databaseBuilder(context, LearnRunDatabase::class.java, name).addMigrations(*LearnRunMigrations.ALL).build()
         try {
             val db = database.openHelper.writableDatabase
-            assertEquals(27, db.version)
+            assertEquals(28, db.version)
             db
                 .query(
                     "SELECT moving_ms, distance_meters, journey_id, journey_kind, stage_rule_version, max_continuous_distance_meters FROM runs WHERE id = 'old-run'",

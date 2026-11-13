@@ -55,10 +55,6 @@ data class UserProfileEntity(
     @ColumnInfo(name = "notification_time") val notificationTime: LocalTime?,
     @ColumnInfo(name = "notification_days") val notificationDays: Set<Int>,
     @ColumnInfo(name = "watch_connected") val watchConnected: Boolean,
-    @ColumnInfo(name = "friend_notification_public") val friendNotificationPublic: Boolean,
-    // 1.2.0(014). DB version 15에서 추가했다.
-    @ColumnInfo(name = "friend_notification_receive", defaultValue = "1") val friendNotificationReceive: Boolean,
-    @ColumnInfo(name = "friend_share_prompted_at") val friendSharePromptedAt: Instant?,
     // 1.3.0. DB version 18에서 추가했다.
     @ColumnInfo(name = "height_cm") val heightCm: Double? = null,
     @ColumnInfo(name = "sex") val sex: Sex? = null,

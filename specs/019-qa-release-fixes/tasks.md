@@ -45,7 +45,7 @@ Epic: S15P31E104-551
 
 **Independent Test**: quickstart Q1.
 
-- [x] T008 [US1] 서버 V51 닉네임 정리 마이그레이션(허용 밖 글자 삭제, 2자 미만 `러너`, 겹침 숫자 붙이기, `nickname_key` 유일 인덱스, 글자 CHECK)과 마이그레이션 테스트 (server/src/main/resources/db/migration/V51__nickname_rules.sql, server/src/test/java/com/learnrun/auth/)
+- [x] T008 [US1] 서버 V52 닉네임 정리 마이그레이션(허용 밖 글자 삭제, 2자 미만 `러너`, 겹침 숫자 붙이기, `nickname_key` 유일 인덱스, 글자 CHECK)과 마이그레이션 테스트 (server/src/main/resources/db/migration/V52__nickname_rules.sql, server/src/test/java/com/learnrun/auth/)
 - [x] T009 [US1] 서버 `Nicknames.normalize` 글자 규칙, 가입·프로필 수정의 유일 위반을 409 `NICKNAME_TAKEN`으로, `GET /api/v1/nicknames/availability`(인증 없음, IP당 분당 30회) 추가와 통합 테스트 (server/src/main/java/com/learnrun/auth/Nicknames.java, SignupService.java, server/src/main/java/com/learnrun/profile/ProfileService.java, server/src/main/java/com/learnrun/auth/NicknameController.java)
 - [x] T010 [US1] 001 계약 1.8.0(닉네임 pattern, availability, 409 `NICKNAME_TAKEN`)과 `OpenApiContractValidatorTest` 버전, 001 spec FR-002·data-model "중복 허용" 개정 표시 (specs/001-foundation/contracts/openapi.yaml, specs/001-foundation/spec.md, specs/001-foundation/data-model.md, server/src/test/java/com/learnrun/support/OpenApiContractValidatorTest.java)
 - [x] T011 [US1] 앱 `User` 닉네임 규칙(`CHARSET`·`TAKEN` 오류)과 availability API·repository, 가입·프로필 닉네임 칸에 T004 필터와 0.5초 debounce 중복 확인 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/model/User.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/network/FoundationApi.kt, android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/signup/, android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/account/)
@@ -63,10 +63,10 @@ Epic: S15P31E104-551
 
 **Independent Test**: quickstart Q2.
 
-- [ ] T017 [US2] `RunEngine.advance`에서 멈춤 동안 `movingMs` 증가 중지, `stoppedForMs`를 snapshot에 추가(일시정지 중 증가 안 함), 008·009·004의 `movingMs` 사용처 영향 테스트 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngine.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/RunSessionState.kt, android/feature/tracking/src/test/)
-- [ ] T018 [US2] 러닝 화면 큰 숫자·`liveStats`·`pausedStats`·`ExpandedMap` 큰 숫자·통계를 `movingMs`로 통일, 남은 시간 기준 확인, 멈춤 때 "멈췄어요", 006 spec FR-002 개정 표시, Compose 테스트 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunScreen.kt, RunCards.kt, specs/006-run-tracking-coach/spec.md)
-- [ ] T019 [US2] 첫 측정 HUD 시간을 `movingMs`로, 멈춤 때 "N초 뒤 측정이 끝나요" 카운트다운, `AssessmentEndPolicy` 일시정지 중 멈춤 시간 제외, 003 spec FR-006 개정 표시 (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/hud/AssessmentHud.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/assessment/AssessmentEndPolicy.kt, specs/003-first-assessment/spec.md)
-- [ ] T020 [US2] `KakaoRunMap` FOLLOW 카메라를 위치당 한 번 애니메이션 이동(중심 보정 미리 계산), 정확도 20m 초과·반경 안 흔들림 무시, 017 spec FR-006 개정 표시 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/map/KakaoRunMap.kt, specs/017-run-map-kakao/spec.md)
+- [x] T017 [US2] `RunEngine.advance`에서 멈춤 동안 `movingMs` 증가 중지, `stoppedForMs`를 snapshot에 추가(일시정지 중 증가 안 함), 008·009·004의 `movingMs` 사용처 영향 테스트 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngine.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/RunSessionState.kt, android/feature/tracking/src/test/)
+- [x] T018 [US2] 러닝 화면 큰 숫자·`liveStats`·`pausedStats`·`ExpandedMap` 큰 숫자·통계를 `movingMs`로 통일, 남은 시간 기준 확인, 멈춤 때 "멈췄어요", 006 spec FR-002 개정 표시, Compose 테스트 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunScreen.kt, RunCards.kt, specs/006-run-tracking-coach/spec.md)
+- [x] T019 [US2] 첫 측정 HUD 시간을 `movingMs`로, 멈춤 때 "N초 뒤 측정이 끝나요" 카운트다운, `AssessmentEndPolicy` 일시정지 중 멈춤 시간 제외, 003 spec FR-006 개정 표시 (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/hud/AssessmentHud.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/assessment/AssessmentEndPolicy.kt, specs/003-first-assessment/spec.md)
+- [x] T020 [US2] `KakaoRunMap` FOLLOW 카메라를 위치당 한 번 애니메이션 이동(중심 보정 미리 계산), 정확도 20m 초과·반경 안 흔들림 무시, 017 spec FR-006 개정 표시 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/map/KakaoRunMap.kt, specs/017-run-map-kakao/spec.md)
 
 ---
 

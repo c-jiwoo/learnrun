@@ -34,6 +34,17 @@ class ShortRunPolicyTest {
         assertTrue(ShortRunPolicy.shouldDiscard(RunKind.CHALLENGE, ended(100.0, 30_000)))
     }
 
+    // 019 R5: 이동 시간은 멈춘 시간을 뺀 값이다. 워밍업 3분은 실제로 움직인 시간으로 센다(008 워밍업 제외와 같은 기준).
+    @Test
+    fun `멈춘 시간을 빼고 이동 3분이 안 되면 경과가 길어도 저장하지 않는다`() {
+        val waited = ended(400.0, 150_000).copy(elapsedMs = 330_000)
+        assertTrue(ShortRunPolicy.shouldDiscard(RunKind.MAINTENANCE, waited))
+
+        val ran = ended(800.0, 180_000).copy(elapsedMs = 360_000)
+        assertFalse(ShortRunPolicy.shouldDiscard(RunKind.MAINTENANCE, ran))
+        assertFalse(ShortRunPolicy.shouldHold(RunKind.MAINTENANCE, ran))
+    }
+
     @Test
     fun `이동 3분 경계와 거리만 짧은 기록은 지우지 않고 보류한다`() {
         assertFalse(ShortRunPolicy.shouldDiscard(RunKind.MAINTENANCE, ended(300.0, 180_000)))

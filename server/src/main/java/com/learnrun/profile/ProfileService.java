@@ -21,7 +21,6 @@ import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Clock;
-import java.time.Instant;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -55,8 +54,7 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>축·목표·목표 거리를 바꾸면 저장 전에 002 GoalInputPolicy로 범위를 검사한다. 위반은 422이고 error.code·details.code는
  *       GoalValidationCode, details.field는 프로필 필드 경로다(T156).
  *   <li>같은 mutationId 재전송은 MutationLedger가 원래 응답을 돌려준다.
- *   <li>{@code friendSharePromptedAt}(1.2.0)은 한 번 채우면 null로 되돌리지 않는다. 명시적 null은 무시한다(014 data-model
- *       7절).
+ *   <li>친구 기능(014)을 지우면서 뺀 {@link #RETIRED_FIELDS}는 이미 설치된 구버전 앱이 보낼 수 있어 400 없이 무시한다. 응답에는 넣지 않는다.
  *   <li>{@code heightCm}(1.3.0)은 100~250cm, 0.1cm 단위다. {@code sex}는 MALE·FEMALE·UNSPECIFIED이고 null은
  *       아직 받지 않은 값이다.
  *   <li>{@code weeklyReportNotificationReceive}(1.5.0, 018)는 012 {@code notification_settings}와 따로
@@ -70,6 +68,11 @@ public class ProfileService {
   public static final String RESERVATION_REQUIRED = "RESERVATION_REQUIRED";
   private static final String WEEKLY_FREQUENCY = "weeklyFrequency";
   private static final Set<String> GOAL_FIELDS = Set.of("axis", "goal", "targetDistanceMeters");
+
+  /** 지운 친구 기능(014)의 필드. 구버전 앱이 보내도 받기만 하고 버린다. */
+  static final Set<String> RETIRED_FIELDS =
+      Set.of("friendNotificationPublic", "friendNotificationReceive", "friendSharePromptedAt");
+
   private static final String CURRENT_WEIGHT = "currentWeightKg";
   private static final Set<String> EXPERIENCES = Set.of("NEW", "PAST", "CURRENT");
   private static final Set<String> RUN_MODES = Set.of("PHONE", "PHONE_WATCH", "WATCH");
@@ -135,8 +138,7 @@ public class ProfileService {
                     experience = ?, continuous_run_answer_minutes = ?, axis = ?, target_distance_meters = ?,
                     goal = CAST(? AS jsonb), weekly_frequency = ?, current_weight_kg = ?, birth_year = ?,
                     default_run_mode = ?, default_phone_position = ?, notification_time = ?,
-                    notification_days = CAST(? AS smallint[]), friend_notification_public = ?,
-                    friend_notification_receive = ?, friend_share_prompted_at = ?, height_cm = ?, sex = ?,
+                    notification_days = CAST(? AS smallint[]), height_cm = ?, sex = ?,
                     weekly_report_notification_receive = ?,
                     watch_connected = COALESCE(CAST(? AS boolean), watch_connected),
                     revision = revision + 1, updated_at = ?
@@ -162,11 +164,6 @@ public class ProfileService {
                 merged.notificationDays().stream()
                     .map(String::valueOf)
                     .collect(Collectors.joining(",", "{", "}")),
-                merged.friendNotificationPublic(),
-                merged.friendNotificationReceive(),
-                merged.friendSharePromptedAt() == null
-                    ? null
-                    : merged.friendSharePromptedAt().atOffset(ZoneOffset.UTC),
                 merged.heightCm() == null ? null : BigDecimal.valueOf(merged.heightCm()),
                 merged.sex(),
                 merged.weeklyReportNotificationReceive(),
@@ -225,7 +222,6 @@ public class ProfileService {
     String goal = rs.getString("goal");
     BigDecimal currentWeightKg = rs.getBigDecimal("current_weight_kg");
     LocalTime notificationTime = rs.getObject("notification_time", LocalTime.class);
-    OffsetDateTime sharePromptedAt = rs.getObject("friend_share_prompted_at", OffsetDateTime.class);
     BigDecimal heightCm = rs.getBigDecimal("height_cm");
     ProfileFields fields =
         new ProfileFields(
@@ -242,9 +238,6 @@ public class ProfileService {
             rs.getString("default_phone_position"),
             notificationTime == null ? null : notificationTime.format(TIME_FORMAT),
             days,
-            rs.getBoolean("friend_notification_public"),
-            rs.getBoolean("friend_notification_receive"),
-            sharePromptedAt == null ? null : sharePromptedAt.toInstant(),
             heightCm == null ? null : heightCm.doubleValue(),
             rs.getString("sex"),
             rs.getBoolean("weekly_report_notification_receive"));
@@ -268,8 +261,7 @@ public class ProfileService {
       String name = entry.getKey();
       JsonNode node = entry.getValue();
       JsonNode value = nullable(node);
-      if (name.equals("friendSharePromptedAt") && value == null) {
-        // 한 번 답한 질문을 다시 묻게 되돌리지 않는다. 다른 기기의 늦은 null도 무시한다.
+      if (RETIRED_FIELDS.contains(name)) {
         continue;
       }
       Object parsed =
@@ -293,14 +285,10 @@ public class ProfileService {
             case "defaultRunMode" -> enumOf(required(name, node), name, RUN_MODES);
             case "defaultPhonePosition" ->
                 value == null ? null : enumOf(value, name, PHONE_POSITIONS);
-            case "friendNotificationPublic",
-                "friendNotificationReceive",
-                "weeklyReportNotificationReceive",
-                "watchConnected" ->
+            case "weeklyReportNotificationReceive", "watchConnected" ->
                 booleanOf(required(name, node), name);
             case "notificationTime" -> value == null ? null : timeOf(value, name);
             case "notificationDays" -> days(required(name, node));
-            case "friendSharePromptedAt" -> instantOf(value, name);
             case "heightCm" -> value == null ? null : heightOf(value, name);
             case "sex" -> value == null ? null : enumOf(value, name, SEXES);
             default -> throw new ValidationException("알 수 없는 프로필 필드예요.", Map.of("field", name));
@@ -325,9 +313,6 @@ public class ProfileService {
         pick(changes, "defaultPhonePosition", current.defaultPhonePosition()),
         pick(changes, "notificationTime", current.notificationTime()),
         pick(changes, "notificationDays", current.notificationDays()),
-        pick(changes, "friendNotificationPublic", current.friendNotificationPublic()),
-        pick(changes, "friendNotificationReceive", current.friendNotificationReceive()),
-        pick(changes, "friendSharePromptedAt", current.friendSharePromptedAt()),
         pick(changes, "heightCm", current.heightCm()),
         pick(changes, "sex", current.sex()),
         pick(
@@ -501,16 +486,6 @@ public class ProfileService {
       return text;
     }
     throw invalid(name);
-  }
-
-  /** RFC3339 시각. 저장 정밀도에 맞춰 밀리초로 자른다. */
-  private static Instant instantOf(JsonNode node, String name) {
-    String text = textOrFail(node, name);
-    try {
-      return OffsetDateTime.parse(text).toInstant().truncatedTo(ChronoUnit.MILLIS);
-    } catch (RuntimeException e) {
-      throw invalid(name);
-    }
   }
 
   private static boolean parsesAsTime(String text) {

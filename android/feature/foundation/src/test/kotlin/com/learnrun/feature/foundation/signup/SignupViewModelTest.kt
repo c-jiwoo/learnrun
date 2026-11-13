@@ -136,6 +136,28 @@ class SignupViewModelTest {
     }
 
     @Test
+    fun `가입 요청이 닉네임 검증 오류면 닉네임 규칙에 맞는 오류를 보여 준다`() {
+        val vm = viewModel()
+        vm.toConsentStep()
+        vm.setAiFeedbackAgreed(true)
+        auth.nextFailure = DomainError.Validation("VALIDATION_FAILED", "signup.nickname")
+
+        vm.submitConsent()
+
+        // 앱 규칙으로는 맞는 값이면 서버 길이 규칙에 걸린 것으로 본다.
+        assertEquals(SignupStep.NICKNAME, vm.state.value.step)
+        assertEquals(NicknameError.LENGTH, vm.state.value.nicknameError)
+
+        // 보낸 닉네임이 허용 밖 글자를 담고 있으면 글자 규칙 오류를 보여 준다.
+        vm.onNicknameChange("러ㄴ")
+        auth.nextFailure = DomainError.Validation("VALIDATION_FAILED", "signup.nickname")
+        vm.submitConsent()
+
+        assertEquals(SignupStep.NICKNAME, vm.state.value.step)
+        assertEquals(NicknameError.CHARSET, vm.state.value.nicknameError)
+    }
+
+    @Test
     fun `생년월일은 날짜 형식과 만 14세 이상을 확인한다`() {
         val vm = viewModel()
         vm.signInWithGoogle()

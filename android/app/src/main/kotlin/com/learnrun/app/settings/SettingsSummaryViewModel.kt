@@ -35,7 +35,7 @@ import javax.inject.Inject
 /**
  * 설정 메인의 계정 카드와 행 값(FR-027). 계정 DB·스테이지·XP·프로필·알림 설정에서 읽는다.
  * 워치는 005와 같은 현재 연결 상태를 읽는다. 마지막 측정일·Health Connect·권한·배터리·동의 수는 아직 null이다.
- * 018 주간 리포트 알림은 프로필 값과 알림 권한을 읽는다. 저장은 설정 화면이 프로필 patch로 한다(014 FriendSettingsViewModel과 같음).
+ * 018 주간 리포트 알림은 프로필 값과 알림 권한을 읽는다. 저장은 설정 화면이 프로필 patch로 한다.
  */
 @HiltViewModel
 class SettingsSummaryViewModel

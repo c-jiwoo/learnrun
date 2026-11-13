@@ -4,13 +4,14 @@
 
 마이그레이션 번호는 phase 머지 순서대로 다음 빈 번호를 쓴다. 2026-11-13 U5 기준으로 V50 운영자 푸시(U8), V51 닉네임(U1), V52 체중 진입 지점, V53 프로필 사진(U5)이다. 아래 V53 운영자 감사 종류는 U8이 V50으로 먼저 머지했다.
 
-### V51 닉네임 규칙 (US1)
+### V52 닉네임 규칙 (US1)
 
 | 표 | 바뀌는 것 |
 | --- | --- |
 | `users` | `nickname_key text NOT NULL` 추가 = `lower(normalize(nickname, NFC))`. 기존 행은 R3 규칙으로 정리한 뒤 채운다. `UNIQUE (nickname_key)`. `CHECK (nickname ~ '^[가-힣A-Za-z0-9]{2,12}$')` |
 
 - 정리 순서: 허용 밖 글자 삭제 → 2자 미만이면 `러너` → `created_at`, `id` 순서로 겹치는 두 번째부터 뒤에 `2`, `3`…을 붙이고 12자를 넘으면 앞을 자른다.
+- 바뀐 닉네임은 `nickname_migration_v52_backup`(`user_id` PK·FK `users(id) ON DELETE CASCADE`, `old_nickname`, `new_nickname`, `changed_at`)에 남긴다. 문의가 오면 이전 닉네임을 찾아볼 수 있게 하려는 것이고, 데이터 초기화 대상이 아니며 탈퇴로 계정이 지워지면 함께 지워진다. 겹침 확인 루프가 행마다 전수 스캔하지 않도록 `lower(nickname)` 임시 인덱스를 썼다가 지운다.
 - 가입·프로필 수정은 `Nicknames.normalize()`가 글자 규칙을 검사하고, 유일 인덱스 위반을 409 `NICKNAME_TAKEN`으로 바꾼다.
 
 ### V53 프로필 사진 (US5)

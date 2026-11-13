@@ -37,6 +37,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -127,6 +128,26 @@ class AccountViewModelTest {
         vm.saveNickname()
         assertEquals(listOf("러너02"), asked)
         assertEquals(listOf(ProfilePatch(nickname = Patch.Set("RUNNER01"))), profiles.patches)
+    }
+
+    @Test
+    fun `닉네임 중복을 확인하지 못하면 저장하지 않고 연결 뒤 다시 하라고 알린다`() {
+        account.value = AccountSnapshot(nickname = "러너01")
+        var result: DomainResult<NicknameAvailability> = DomainResult.Failure(DomainError.Offline)
+        val vm = AccountViewModel(auth, profiles, sync, account, nicknames = { result })
+
+        vm.onNicknameChange("러너02")
+        vm.saveNickname()
+        assertEquals(AccountProblem.NICKNAME_UNCHECKED, vm.state.value.problem)
+        assertTrue(profiles.patches.isEmpty())
+        assertFalse(vm.state.value.nicknameSaved)
+
+        // 연결되면 다시 확인하고 저장한다.
+        vm.dismissProblem()
+        result = DomainResult.Success(NicknameAvailability.AVAILABLE)
+        vm.saveNickname()
+        assertEquals(listOf(ProfilePatch(nickname = Patch.Set("러너02"))), profiles.patches)
+        assertNull(vm.state.value.problem)
     }
 
     private val bodySaves = mutableListOf<ProfileBodyChange>()

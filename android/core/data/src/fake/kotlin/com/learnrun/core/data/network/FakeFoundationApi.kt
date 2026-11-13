@@ -755,9 +755,6 @@ class FakeFoundationApi(
                 defaultPhonePosition = null,
                 notificationTime = null,
                 notificationDays = emptyList(),
-                friendNotificationPublic = false,
-                friendNotificationReceive = true,
-                friendSharePromptedAt = null,
             )
 
         private const val AVATAR_MAX_BYTES = 512 * 1024

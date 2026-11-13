@@ -32,7 +32,6 @@ const COLLECTED_LABELS: Record<CollectedKind, string> = {
   MEASUREMENT: "측정",
   WEIGHT_RECORD: "체중 기록",
   FEEDBACK_REQUEST: "AI 피드백 요청",
-  FRIEND_REQUEST: "친구 요청",
   GOAL_CHANGE: "목표 변경",
   XP_AWARD: "XP 적립",
 };
@@ -193,11 +192,6 @@ export async function UserDetail({ userId }: { userId: string }) {
             <Fact label="현재 연속 기록">{user.engagement.currentStreak}주</Fact>
             <Fact label="최고 연속 기록">{user.engagement.bestStreak}주</Fact>
             <Fact label="누적 XP">{user.engagement.totalXp.toLocaleString("ko-KR")}</Fact>
-          </dl>
-        </Section>
-        <Section title="친구">
-          <dl>
-            <Fact label="친구 수">{user.friendCount}명</Fact>
           </dl>
         </Section>
       </div>

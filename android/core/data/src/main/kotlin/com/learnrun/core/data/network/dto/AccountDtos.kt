@@ -168,10 +168,6 @@ data class ProfileFieldsDto(
     val defaultPhonePosition: String?,
     val notificationTime: LocalTime?,
     val notificationDays: List<Int>,
-    val friendNotificationPublic: Boolean,
-    // 1.2.0(014) 선택 필드. 1.1.0 서버 응답에는 없으므로 기본값을 둔다.
-    val friendNotificationReceive: Boolean = true,
-    val friendSharePromptedAt: Instant? = null,
     // 1.3.0 선택 필드. 이전 서버 응답에는 없으므로 null로 읽는다.
     val heightCm: Double? = null,
     val sex: String? = null,
@@ -359,9 +355,6 @@ fun ProfileViewDto.toDomain(
                     notificationTime = fields.notificationTime,
                     notificationDays = fields.notificationDays.toSet(),
                     watchConnected = profile.watchConnected,
-                    friendNotificationPublic = fields.friendNotificationPublic,
-                    friendNotificationReceive = fields.friendNotificationReceive,
-                    friendSharePromptedAt = fields.friendSharePromptedAt,
                     heightCm = fields.heightCm,
                     sex = codeOrNull<Sex>(fields.sex, "sex"),
                     weeklyReportNotificationReceive = fields.weeklyReportNotificationReceive,
@@ -395,9 +388,6 @@ fun ProfilePatch.toPatchDto(mutationId: UUID): ProfilePatchDto {
     put("defaultPhonePosition", defaultPhonePosition.map { it?.name }, String.serializer().nullable)
     put("notificationTime", notificationTime, LocalTimeSerializer.nullable)
     put("notificationDays", notificationDays.map { it.toSortedSet() }, SetSerializer(Int.serializer()))
-    put("friendNotificationPublic", friendNotificationPublic, Boolean.serializer())
-    put("friendNotificationReceive", friendNotificationReceive, Boolean.serializer())
-    put("friendSharePromptedAt", friendSharePromptedAt, InstantSerializer)
     put("heightCm", heightCm, Double.serializer().nullable)
     put("sex", sex.map { it?.name }, String.serializer().nullable)
     put("weeklyReportNotificationReceive", weeklyReportNotificationReceive, Boolean.serializer())

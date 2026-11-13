@@ -181,7 +181,6 @@
     <string name="account_reset_deleted_runs">러닝 기록, 스테이지, 측정 결과</string>
     <string name="account_reset_deleted_rewards">XP, 연속 기록, 주간 가이드</string>
     <string name="account_reset_deleted_profile">목표, 체중 기록, 알림 설정, AI 피드백</string>
-    <string name="account_reset_deleted_friends">친구 목록, 친구 요청, 차단 목록</string>
     <string name="account_reset_kept_label">남는 것</string>
     <string name="account_reset_kept_account">로그인 계정과 닉네임</string>
     <string name="account_reset_kept_consent">가입할 때 한 동의</string>
@@ -196,6 +195,7 @@
     <string name="account_cancel">취소</string>
     <string name="account_problem_title">진행하지 못했어요</string>
     <string name="account_problem_offline">인터넷에 연결되어 있지 않아요. 연결한 뒤 다시 시도해 주세요.</string>
+    <string name="account_problem_nickname_unchecked">인터넷에 연결되면 닉네임을 바꿀 수 있어요. 연결한 뒤 다시 저장해 주세요.</string>
     <string name="account_problem_server">지금은 서버에 연결할 수 없어요. 잠시 뒤 다시 시도해 주세요.</string>
     <string name="account_problem_unknown">문제가 생겨 진행하지 못했어요. 다시 시도해 주세요.</string>
     <string name="account_ok">확인</string>

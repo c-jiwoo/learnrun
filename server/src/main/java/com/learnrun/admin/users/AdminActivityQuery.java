@@ -63,15 +63,6 @@ public class AdminActivityQuery {
         SELECT created_at, 'FEEDBACK_REQUESTED', status, run_id, id::text
         FROM feedback_requests WHERE user_id = :userId
         UNION ALL
-        SELECT created_at, 'FRIEND_REQUEST_SENT', status, NULL, id::text
-        FROM friend_requests WHERE requester_id = :userId
-        UNION ALL
-        SELECT created_at, 'FRIEND_REQUEST_RECEIVED', status, NULL, id::text
-        FROM friend_requests WHERE addressee_id = :userId
-        UNION ALL
-        SELECT created_at, 'FRIEND_ADDED', NULL, NULL, user_a::text || user_b::text
-        FROM friendships WHERE user_a = :userId OR user_b = :userId
-        UNION ALL
         SELECT changed_at, 'GOAL_CHANGED', field || ' · ' || status, NULL, id::text
         FROM goal_change_reservations WHERE user_id = :userId
         UNION ALL
