@@ -279,12 +279,13 @@ class MainActivity : ComponentActivity() {
                                 resultSeen = resultSeen.orElse(null),
                                 recordsWeekly = recordsWeekly,
                                 updateRecordRpe = { runId, level -> updateRecordRpe(runId, level) },
-                                runScreen = { onFinished, onDiscarded ->
+                                runScreen = { onFinished, onDiscarded, onAssessmentFinished ->
                                     RunRoute(
                                         viewModel = hiltViewModel(),
                                         onFinished = { onFinished(it.toString()) },
                                         onDiscarded = onDiscarded,
                                         assessmentSlot = { state, onStop -> AssessmentHud(state = state, onStop = onStop) },
+                                        onAssessmentFinished = { onAssessmentFinished(it.toString()) },
                                     )
                                 },
                                 resultScreen = { _, onClose, onOpenAssessment, onOpenDetails, onOpenConsentSettings ->
