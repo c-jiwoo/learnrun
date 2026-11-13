@@ -201,6 +201,7 @@ class AuthRepositoryImplTest {
                         },
                     ),
                 resetMarkers = resetMarkers,
+                clock = clock,
             )
     }
 
@@ -276,6 +277,54 @@ class AuthRepositoryImplTest {
 
             assertEquals(Session(USER_A, HINT_A), signIn(signup = signupInput(aiAgreed = true)).getOrNull())
             assertEquals("러너01", api.lastSignIn?.signup?.nickname)
+        }
+
+    // 019 FR-014: 409 SIGNUP_REQUIRED면 서버 트랜잭션이 롤백돼 challenge가 남는다. 계정 선택 창을 다시 띄우지 않고 같은 credential로 가입한다.
+    @Test
+    fun `SIGNUP_REQUIRED 뒤 같은 credential과 challenge로 가입을 확정한다`() =
+        runTest {
+            api.signupRequired = true
+            val credential = auth.requestGoogleCredential().getOrNull()!!
+            assertEquals(DomainError.Conflict(AuthRepositoryImpl.SIGNUP_REQUIRED), auth.signIn(credential, null).errorOrNull())
+
+            assertEquals(Session(USER_A, HINT_A), auth.signIn(credential, signupInput(aiAgreed = true)).getOrNull())
+
+            assertEquals(1, api.calls.count { it == "createAuthChallenge" })
+            assertEquals(CHALLENGE_ID, api.lastSignIn?.challengeId)
+            assertNotNull(api.lastSignIn?.signup)
+        }
+
+    @Test
+    fun `가입을 마친 challenge와 SIGNUP_REQUIRED가 아닌 응답을 받은 challenge는 다시 쓰지 않는다`() =
+        runTest {
+            api.signupRequired = true
+            val credential = auth.requestGoogleCredential().getOrNull()!!
+            auth.signIn(credential, null)
+            auth.signIn(credential, signupInput(aiAgreed = true))
+            val calls = api.calls.count { it == "signInGoogle" }
+
+            assertEquals(
+                DomainError.Validation("REQUIRED", AuthRepositoryImpl.CHALLENGE_FIELD),
+                auth.signIn(credential, signupInput(aiAgreed = true)).errorOrNull(),
+            )
+            assertEquals(calls, api.calls.count { it == "signInGoogle" })
+        }
+
+    @Test
+    fun `만료된 challenge는 서버에 보내지 않고 credential을 새로 받으라고 알린다`() =
+        runTest {
+            api.signupRequired = true
+            val credential = auth.requestGoogleCredential().getOrNull()!!
+            auth.signIn(credential, null)
+            val calls = api.calls.count { it == "signInGoogle" }
+            // 대역 challenge는 5분 뒤 만료된다.
+            clock.advance(Duration.ofMinutes(5))
+
+            assertEquals(
+                DomainError.Validation("REQUIRED", AuthRepositoryImpl.CHALLENGE_FIELD),
+                auth.signIn(credential, signupInput(aiAgreed = true)).errorOrNull(),
+            )
+            assertEquals(calls, api.calls.count { it == "signInGoogle" })
         }
 
     @Test

@@ -163,15 +163,16 @@ class SignupViewModelTest {
     }
 
     @Test
-    fun `가입 확정은 새 Google credential로 두 동의를 따로 보낸다`() {
+    fun `가입 확정은 로그인에서 받은 credential을 다시 써서 두 동의를 따로 보낸다`() {
         val vm = viewModel()
         vm.toConsentStep()
         vm.setAiFeedbackAgreed(true)
 
         vm.submitConsent()
 
-        assertEquals(2, credentials.requests)
-        assertEquals("token-2", auth.credentials.last().idToken)
+        // 019 FR-014: 계정 선택 창은 로그인 때 한 번만 뜬다.
+        assertEquals(1, credentials.requests)
+        assertEquals("token-1", auth.credentials.last().idToken)
         assertEquals(
             SignupInput(
                 nickname = "러너01",
@@ -185,6 +186,63 @@ class SignupViewModelTest {
             auth.signIns.last(),
         )
         assertEquals(SignupResult.SIGNED_UP, vm.state.value.finished)
+    }
+
+    @Test
+    fun `보관한 challenge가 만료됐으면 그때만 credential을 새로 받는다`() {
+        val vm = viewModel()
+        vm.toConsentStep()
+        vm.setAiFeedbackAgreed(true)
+        auth.nextFailure = DomainError.Validation("REQUIRED", "challengeId")
+
+        vm.submitConsent()
+
+        assertEquals(2, credentials.requests)
+        assertEquals(listOf("token-1", "token-1", "token-2"), auth.credentials.map { it.idToken })
+        assertEquals(SignupResult.SIGNED_UP, vm.state.value.finished)
+    }
+
+    @Test
+    fun `서버가 보관한 challenge를 거절하면 credential을 새로 받아 다시 보낸다`() {
+        val vm = viewModel()
+        vm.toConsentStep()
+        vm.setAiFeedbackAgreed(true)
+        auth.nextFailure = DomainError.Unauthenticated
+
+        vm.submitConsent()
+
+        assertEquals(2, credentials.requests)
+        assertEquals("token-2", auth.credentials.last().idToken)
+        assertEquals(SignupResult.SIGNED_UP, vm.state.value.finished)
+    }
+
+    @Test
+    fun `가입 확정 실패 뒤 다시 누르면 같은 credential을 다시 쓴다`() {
+        val vm = viewModel()
+        vm.toConsentStep()
+        vm.setAiFeedbackAgreed(true)
+        auth.nextFailure = DomainError.Offline
+
+        vm.submitConsent()
+        assertEquals(SignupProblem.OFFLINE, vm.state.value.problem)
+        vm.retry()
+
+        assertEquals(1, credentials.requests)
+        assertEquals(SignupResult.SIGNED_UP, vm.state.value.finished)
+    }
+
+    @Test
+    fun `가입을 취소하고 다시 로그인하면 credential을 새로 받는다`() {
+        val vm = viewModel()
+        vm.toConsentStep()
+        vm.cancelSignup()
+
+        vm.toConsentStep()
+        vm.setAiFeedbackAgreed(true)
+        vm.submitConsent()
+
+        assertEquals(2, credentials.requests)
+        assertEquals("token-2", auth.credentials.last().idToken)
     }
 
     @Test
