@@ -75,8 +75,10 @@ import com.learnrun.core.domain.tracking.gap.GapPoint
 import com.learnrun.core.domain.tracking.gap.LiveGapWindow
 import com.learnrun.core.domain.watch.WatchStatus
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.time.Duration
 import java.time.Instant
 import kotlin.math.ceil
@@ -834,11 +836,15 @@ class RunEngine(
         if (result is DomainResult.Success) {
             finished = true
             emit(RunEvent.Finished(context.runId))
-            // 시작 실패는 시작한 쪽이 실패로 받는다. 결과 화면으로 보내지 않는다.
-            if (reason != FinishReason.START_FAILED) {
-                if (discardIfTooShort(tracking)) holder.markDiscarded(context.runId) else holder.markFinished(context.runId)
+            // finished가 서면 runner 루프가 끝나며 자식 코루틴을 취소한다. 위치가 꺼져 자식에서 끝낸 경우에도
+            // 짧은 기록 지우기와 세션 정리가 끊기지 않게 한다(S15P31E104-582).
+            withContext(NonCancellable) {
+                // 시작 실패는 시작한 쪽이 실패로 받는다. 결과 화면으로 보내지 않는다.
+                if (reason != FinishReason.START_FAILED) {
+                    if (discardIfTooShort(tracking)) holder.markDiscarded(context.runId) else holder.markFinished(context.runId)
+                }
+                holder.clear()
             }
-            holder.clear()
         } else if (result is DomainResult.Failure) {
             finishSaveError = result.error
             publish(sampleAt(now()))
