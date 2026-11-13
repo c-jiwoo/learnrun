@@ -6,6 +6,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.learnrun.core.designsystem.component.LearnRunStatusPillTone
 import com.learnrun.core.designsystem.component.diorama.SettingsKeyTone
+import com.learnrun.core.domain.assessment.AssessmentRules
+import com.learnrun.core.domain.assessment.model.InvalidReason
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.run.JudgementStatus
@@ -136,7 +138,7 @@ internal fun goalText(goal: Goal?): String =
 
 internal fun assessmentText(assessment: RecordAssessment): String {
     val type = if (assessment.type == MeasurementType.FIRST) "첫 측정" else "재측정"
-    val validity = if (assessment.valid) "유효" else "무효 · ${assessment.invalidReason ?: "사유 정보 없음"}"
+    val validity = if (assessment.valid) "유효" else "무효 · ${invalidReasonText(assessment.invalidReason)}"
     val choice =
         when (assessment.ladderChoice) {
             LadderChoice.DEFAULT -> "기본으로 시작"
@@ -145,6 +147,21 @@ internal fun assessmentText(assessment: RecordAssessment): String {
             null -> if (assessment.valid) "선택 전" else null
         }
     return listOfNotNull(type, validity, choice).joinToString(" · ")
+}
+
+/**
+ * 003 무효 사유 코드(001 MeasurementResult.invalidReason)를 사용자 말로 바꾼다. 코드를 그대로 보이지 않는다.
+ * 003 코드가 아닌 값(001 샘플의 `APP_EXIT` 등)은 일반 문구로, 값이 없으면 "사유 정보 없음"으로 보인다.
+ */
+internal fun invalidReasonText(code: String?): String {
+    if (code == null) return "사유 정보 없음"
+    return when (InvalidReason.parse(code)) {
+        InvalidReason.PERMISSION_REVOKED -> "위치 권한 꺼짐"
+        InvalidReason.POOR_GPS -> "GPS 신호 약함"
+        InvalidReason.SHORT_MOVING_TIME -> "달린 시간 ${AssessmentRules.MIN_MOVING_MS / 60_000}분 미만"
+        InvalidReason.SHORT_DISTANCE -> "달린 거리 ${AssessmentRules.MIN_DISTANCE_METERS.roundToLong()}m 미만"
+        null -> "측정값 부족"
+    }
 }
 
 @StringRes
