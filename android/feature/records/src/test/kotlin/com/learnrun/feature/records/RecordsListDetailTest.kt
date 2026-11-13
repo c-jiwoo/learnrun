@@ -47,6 +47,8 @@ import com.learnrun.core.domain.records.TargetDistanceState
 import com.learnrun.core.domain.report.PerceivedExertionRule
 import com.learnrun.core.domain.report.ReportRecordMapper
 import com.learnrun.core.domain.report.ReportRules
+import com.learnrun.core.domain.report.RunGoalProgress
+import com.learnrun.core.domain.report.RunResultSummary
 import com.learnrun.core.domain.report.judge.JudgementWindowRules
 import com.learnrun.core.domain.report.judge.ReportJudgementEngine
 import com.learnrun.core.domain.stage.model.StageReadiness
@@ -504,11 +506,19 @@ class RecordsListDetailTest {
 
     @Test
     fun `DURATION_CONTINUOUS shows twenty moving ten continuous and unmet`() {
-        val detail = detailOf(fixture(RecordsScenario.DURATION_CONTINUOUS))
+        val detail =
+            detailOf(fixture(RecordsScenario.DURATION_CONTINUOUS)).copy(
+                resultSummary =
+                    RunResultSummary(
+                        1_500_000,
+                        300_000,
+                        RunGoalProgress(true, 1_200_000.0, 600_000.0, false),
+                        null,
+                    ),
+            )
         showDetail(detail)
-        visible("전체 이동 20:00")
-        visible("최대 연속 10:00")
-        visible("연속 시간 실패")
+        visible("목표 시간 20:00 · 미달")
+        visible("목표에 인정된 시간 10:00")
     }
 
     @Test
@@ -702,22 +712,34 @@ class RecordsListDetailTest {
             LearnRunTheme(darkTheme = false) { RecordDetailScreen(RecordDetailState(detail, false), {}, {}, {}, {}, {}) }
         }
         visible("기록 도전 · 버티기 여정 스테이지 3")
-        visible("가장 긴 연속 구간 3.20 km")
-        compose.runOnIdle { detail = detail.copy(holdDistance = HoldDistanceDetail(null)) }
-        visible("가장 긴 연속 구간 정보 없음")
+        visible("목표에 인정된 거리 3.20 km")
+        compose.runOnIdle {
+            detail =
+                detail.copy(resultSummary = detail.resultSummary!!.copy(goal = detail.resultSummary!!.goal!!.copy(actual = null)))
+        }
+        compose.onNodeWithText("목표에 인정된 거리", substring = true).assertDoesNotExist()
+        visible("목표 거리 5.00 km · 정보 없음")
     }
 
     @Test
-    fun `JOURNEY_DETAIL 고정 시간 20분에 10분 이동 5분 휴식 10분 이동이면 전체 이동 20분 최대 연속 10분 실패로 보인다`() {
+    fun `JOURNEY_DETAIL 이전 규칙의 시간 목표 실패는 인정 시간과 총 시간을 구분해 보인다`() {
         val detail =
             journeyDetail(JourneyKind.HOLD).copy(
                 durationAxis = DurationAxisDetail(movingMs = 1_200_000, maxContinuousMovingMs = 600_000, durationGoalAchieved = false),
                 holdDistance = null,
+                resultSummary =
+                    RunResultSummary(
+                        1_500_000,
+                        300_000,
+                        RunGoalProgress(true, 1_200_000.0, 600_000.0, false),
+                        com.learnrun.core.domain.model.run.TrackingEndReason.USER,
+                    ),
             )
         showDetail(detail)
-        visible("전체 이동 20:00")
-        visible("최대 연속 10:00")
-        visible("연속 시간 실패")
+        visible("목표 시간 20:00 · 미달")
+        visible("목표에 인정된 시간 10:00")
+        visible("멈춤·일시정지 5:00")
+        visible("직접 러닝을 마쳤어요")
     }
 
     @Test
@@ -836,6 +858,18 @@ class RecordsListDetailTest {
             targetDistance = null,
             fixedTimeDistance = fixed,
             holdDistance = hold,
+            resultSummary =
+                RunResultSummary(
+                    base.elapsedMs ?: 0,
+                    null,
+                    RunGoalProgress(
+                        axis == Axis.DURATION,
+                        if (axis == Axis.DURATION) 1_800_000.0 else 5_000.0,
+                        if (axis == Axis.DURATION) 1_800_000.0 else hold?.maxContinuousDistanceMeters,
+                        null,
+                    ),
+                    null,
+                ),
         )
     }
 }
