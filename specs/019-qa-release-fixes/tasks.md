@@ -23,7 +23,7 @@ Epic: S15P31E104-551
 **Purpose**: 공용 UI 토큰과 점검 목록을 먼저 정한다.
 
 - [x] T001 DESIGN.md에 휠 피커 토큰(`sizes.wheelRow` 44dp, 보이는 줄 5, 선택 줄 `surfaceSunken`, 위아래 페이드)과 입력 칸 글자 수 표시 규칙 추가, `LearnRunTheme` sizes에 `wheelRow` 추가 (DESIGN.md, android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/theme/)
-- [ ] T002 [P] checklists/qa.md "하단 탭 없는 화면 목록"을 research R7 기준으로 채우고 예외 화면(RUN, 가입 LOGIN) 사유 기록 (specs/019-qa-release-fixes/checklists/qa.md)
+- [x] T002 [P] checklists/qa.md "하단 탭 없는 화면 목록"을 research R7 기준으로 채우고 예외 화면(RUN, 가입 LOGIN) 사유 기록 (specs/019-qa-release-fixes/checklists/qa.md)
 
 ---
 
