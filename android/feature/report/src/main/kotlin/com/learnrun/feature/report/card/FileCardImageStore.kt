@@ -7,6 +7,7 @@ import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.report.card.CardImageSweeper
 import com.learnrun.core.domain.report.card.CardPhotoFiles
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -58,10 +59,17 @@ class FileCardImageStore
                     file.parentFile?.mkdirs()
                     file.outputStream().use(photo::writeWebp)
                     DomainResult.Success(path)
+                } catch (e: CancellationException) {
+                    file.delete()
+                    throw e
                 } catch (e: IOException) {
                     file.delete()
                     DomainResult.Failure(DomainError.Unavailable())
-                } catch (e: IllegalStateException) {
+                } catch (e: RuntimeException) {
+                    // 사진만 담은 이미지는 앨범 칸용 부가 파일이라, 어떤 실패도 카드 저장을 막지 않게 받는다.
+                    file.delete()
+                    DomainResult.Failure(DomainError.Unavailable())
+                } catch (e: OutOfMemoryError) {
                     file.delete()
                     DomainResult.Failure(DomainError.Unavailable())
                 }
