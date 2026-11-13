@@ -76,7 +76,7 @@ Epic: S15P31E104-551
 
 **Independent Test**: quickstart Q3.
 
-- [ ] T021 [US3] 첫 측정 결과(유효·무효)·재측정 단계 화면에 `onClose`/뒤로가기와 `BackHandler`, 홈으로 이동 (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/result/AssessmentResultScreen.kt, level/ReassessmentLevelScreen.kt, navigation/AssessmentNavGraph.kt)
+- [x] T021 [US3] 첫 측정 결과(유효·무효)·재측정 단계 화면에 `onClose`/뒤로가기와 `BackHandler`, 홈으로 이동 (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/result/AssessmentResultScreen.kt, level/ReassessmentLevelScreen.kt, navigation/AssessmentNavGraph.kt)
 - [ ] T022 [US3] 권한 안내·배터리 안내(첫 흐름·설정)·온보딩 EXPERIENCE에 뒤로가기 연결 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt, android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/)
 - [ ] T023 [US3] 설정 > 개인정보 처리방침 화면(`LearnRunSettingsPage(onBack)`, 초안 본문 문자열) 추가 (android/app/src/main/kotlin/com/learnrun/app/settings/PrivacyPolicyScreen.kt, android/app/src/main/res/values/strings.xml)
 - [ ] T024 [US3] 첫 측정·재측정 run 종료 때 RUN에서 바로 첫 측정 결과로 이동, Scaffold `containerColor` 지정으로 검은 깜빡임 제거 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt, android/feature/report/src/main/kotlin/com/learnrun/feature/report/navigation/ReportNavigation.kt)

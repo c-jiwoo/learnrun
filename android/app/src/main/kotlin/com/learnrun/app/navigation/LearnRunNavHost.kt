@@ -1285,6 +1285,8 @@ fun LearnRunNavHost(
                             }
                         },
                         runRouteMap = assessmentRouteMap,
+                        // 결과·수준 안내를 그냥 닫으면 홈으로 간다(019 FR-011). 첫 실행 흐름은 앞 화면을 모두 지우고 와서 뒤에 화면이 없다.
+                        onClose = { navController.goStageHome() },
                     ),
             )
             // 스위치 항목(음성 안내)은 메인에서 바로 바꿔 따로 route가 없다.
