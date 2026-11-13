@@ -17,7 +17,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -45,9 +50,13 @@ import com.learnrun.feature.prerun.section.PreRunMapCard
 import com.learnrun.feature.prerun.section.PreRunMapSlot
 import com.learnrun.feature.prerun.section.RunModeSummary
 import com.learnrun.feature.prerun.section.TodayRunCard
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 object PreRunTestTags {
     const val SCREEN = "prerun_screen"
+    const val PHONE_POSITION_REQUIRED = "prerun_phone_position_required"
+    const val BLOCKED_START = "prerun_blocked_start"
     const val LOADING = "prerun_loading"
     const val ASSESSMENT_GUIDE = "prerun_assessment_guide"
     const val MAP = "prerun_section_map"
@@ -85,6 +94,16 @@ fun PreRunScreen(
 ) {
     val spacing = LearnRunTheme.spacing
     val runMode = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
+    // 휴대폰 위치 때문에 잠긴 시작 키를 누른 횟수. 누를 때마다 이유를 잠깐 보이고 위치 선택으로 옮긴다(S15P31E104-586).
+    var blockedStarts by remember { mutableIntStateOf(0) }
+    var phonePositionHint by remember { mutableStateOf(false) }
+    LaunchedEffect(blockedStarts) {
+        if (blockedStarts == 0) return@LaunchedEffect
+        phonePositionHint = true
+        delay(PHONE_POSITION_HINT_MS)
+        phonePositionHint = false
+    }
     val context = LocalContext.current
     val debuggable = remember(context) { context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 }
     Column(
@@ -153,6 +172,11 @@ fun PreRunScreen(
                     watchSent = watchSent,
                     onLeave = onHome,
                     needsPhonePosition = state.runModeSummary?.let { it.mode == RunMode.PHONE && it.phonePosition == null } == true,
+                    showPhonePositionHint = phonePositionHint,
+                    onBlockedStart = {
+                        blockedStarts += 1
+                        scope.launch { runMode.bringIntoView() }
+                    },
                     contentPadding = PaddingValues(vertical = spacing.lg),
                 )
             }
@@ -286,3 +310,6 @@ private fun DomainError.debugCode(): String =
         DomainError.Offline -> "OFFLINE"
         DomainError.Unauthenticated -> "UNAUTHENTICATED"
     }
+
+/** 잠긴 시작 키를 눌렀을 때 휴대폰 위치 안내를 보이는 시간. */
+private const val PHONE_POSITION_HINT_MS = 3_000L

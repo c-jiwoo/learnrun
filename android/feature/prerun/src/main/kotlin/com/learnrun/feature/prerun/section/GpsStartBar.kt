@@ -1,12 +1,20 @@
 package com.learnrun.feature.prerun.section
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -37,6 +45,10 @@ fun GpsStartBar(
     onLeave: () -> Unit = {},
     // 휴대폰만으로 달리는데 휴대폰 위치를 아직 안 골라 시작 키가 잠겼다(005 FR-012).
     needsPhonePosition: Boolean = false,
+    // 잠긴 시작 키를 눌러 이유 안내를 잠깐 띄우는 중이다. 호출자가 몇 초 뒤 끈다.
+    showPhonePositionHint: Boolean = false,
+    // 휴대폰 위치 때문에 잠긴 시작 키를 눌렀다. 호출자가 안내를 띄우고 위치 선택으로 화면을 옮긴다.
+    onBlockedStart: () -> Unit = {},
     contentPadding: PaddingValues = PaddingValues(horizontal = LearnRunTheme.spacing.xl, vertical = LearnRunTheme.spacing.lg),
 ) {
     Column(
@@ -99,23 +111,44 @@ fun GpsStartBar(
         val button = Modifier.testTag(PreRunTestTags.PRIMARY_ACTION)
         when (action) {
             is PreRunPrimaryAction.Start -> {
-                // GPS가 잡혀도 휴대폰 위치를 고르기 전에는 키가 잠긴다. 회색 키만 보고 헤매지 않게 이유를 바로 위에 둔다(S15P31E104-586).
-                if (needsPhonePosition && !action.enabled) {
+                // GPS가 잡혀도 휴대폰 위치를 고르기 전에는 키가 잠긴다. 늘 보이는 문구는 두지 않고, 잠긴 키를 누를 때만
+                // 이유를 잠깐 보인다(S15P31E104-586, 화면 문구 원칙 2026-11-13).
+                val blocked = needsPhonePosition && !action.enabled && !waitingForWatchStart
+                AnimatedVisibility(
+                    visible = blocked && showPhonePositionHint,
+                    enter = fadeIn(LearnRunTheme.motion.enter.tween()),
+                    exit = fadeOut(LearnRunTheme.motion.exit.tween()),
+                ) {
                     Text(
                         PreRunPhrases.text(PreRunPhrases.PHONE_POSITION_REQUIRED),
-                        Modifier.testTag("prerun_phone_position_required"),
+                        Modifier.testTag(PreRunTestTags.PHONE_POSITION_REQUIRED),
                         color = LearnRunTheme.colors.cautionText,
                         style = LearnRunTheme.typography.labelSmall,
                         textAlign = TextAlign.Center,
                     )
                 }
-                LearnRunKeycapButton(
-                    stringResource(R.string.prerun_start),
-                    onStart,
-                    button,
-                    enabled = action.enabled && !waitingForWatchStart,
-                    leadingIcon = DesignR.drawable.ic_lucide_play,
-                )
+                // 꺼진 키는 누름을 받지 않으므로, 잠긴 동안에만 키 위에 투명한 칸을 겹쳐 누름을 대신 받는다.
+                Box {
+                    LearnRunKeycapButton(
+                        stringResource(R.string.prerun_start),
+                        onStart,
+                        button,
+                        enabled = action.enabled && !waitingForWatchStart,
+                        leadingIcon = DesignR.drawable.ic_lucide_play,
+                    )
+                    if (blocked) {
+                        Spacer(
+                            Modifier
+                                .matchParentSize()
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClickLabel = PreRunPhrases.text(PreRunPhrases.PHONE_POSITION_REQUIRED),
+                                    onClick = onBlockedStart,
+                                ).testTag(PreRunTestTags.BLOCKED_START),
+                        )
+                    }
+                }
             }
 
             is PreRunPrimaryAction.SendToWatch -> {
@@ -155,7 +188,15 @@ private fun GpsReadyPreview() {
 @Composable
 private fun PhonePositionRequiredPreview() {
     LearnRunTheme {
-        GpsStartBar(GpsStatus.READY, PreRunPrimaryAction.Start(false), false, {}, {}, needsPhonePosition = true)
+        GpsStartBar(
+            GpsStatus.READY,
+            PreRunPrimaryAction.Start(false),
+            false,
+            {},
+            {},
+            needsPhonePosition = true,
+            showPhonePositionHint = true,
+        )
     }
 }
 

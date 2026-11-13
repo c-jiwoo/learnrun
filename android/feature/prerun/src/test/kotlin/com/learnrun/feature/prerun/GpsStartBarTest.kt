@@ -15,7 +15,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.common.DomainError
-import com.learnrun.core.domain.model.PhonePosition
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.prerun.PreRunValidator
 import com.learnrun.core.domain.prerun.model.GpsStatus
@@ -95,9 +94,9 @@ class GpsStartBarTest {
         composeRule.onNodeWithTag(PreRunTestTags.PRIMARY_ACTION).assertIsNotEnabled()
     }
 
-    // S15P31E104-586: GPS가 잡혀도 휴대폰 위치를 고르기 전에는 시작 키가 잠긴다. 잠긴 이유를 키 위에 보인다(005 FR-012).
+    // S15P31E104-586: 휴대폰 위치를 고르기 전에는 시작 키가 잠긴다. 이유는 늘 보이지 않고, 잠긴 키를 누를 때만 잠깐 보인다(005 FR-012).
     @Test
-    fun `휴대폰 위치를 고르기 전에는 시작 키가 잠긴 이유를 보인다`() {
+    fun `휴대폰 위치를 고르기 전 잠긴 시작 키를 누르면 이유를 잠깐 보인다`() {
         state =
             state.copy(
                 gps = GpsStatus.READY,
@@ -105,22 +104,21 @@ class GpsStartBarTest {
                 runModeSummary = RunModeSummary(RunMode.PHONE, phonePosition = null, expanded = true),
             )
         show()
-        composeRule.onNodeWithText("휴대폰을 어디에 둘지 골라 주세요").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag(PreRunTestTags.PRIMARY_ACTION).assertIsNotEnabled()
+        composeRule.onNodeWithText(PHONE_POSITION_HINT).assertDoesNotExist()
+        composeRule.onNodeWithTag(PreRunTestTags.PRIMARY_ACTION).performScrollTo().assertIsNotEnabled()
 
-        composeRule.runOnIdle {
-            state =
-                state.copy(
-                    primaryAction = PreRunPrimaryAction.Start(true),
-                    runModeSummary = RunModeSummary(RunMode.PHONE, PhonePosition.POCKET, expanded = true),
-                )
-        }
-        composeRule.onNodeWithText("휴대폰을 어디에 둘지 골라 주세요").assertDoesNotExist()
-        composeRule.onNodeWithTag(PreRunTestTags.PRIMARY_ACTION).performScrollTo().assertIsEnabled()
+        composeRule.mainClock.autoAdvance = false
+        composeRule.onNodeWithTag(PreRunTestTags.PRIMARY_ACTION).performClick()
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.onNodeWithText(PHONE_POSITION_HINT).assertExists()
+        assertEquals(0, starts)
+
+        composeRule.mainClock.advanceTimeBy(3_000)
+        composeRule.onNodeWithText(PHONE_POSITION_HINT).assertDoesNotExist()
     }
 
     @Test
-    fun `워치와 함께 달리면 휴대폰 위치 안내를 보이지 않는다`() {
+    fun `워치와 함께 달리면 잠긴 시작 키를 눌러도 휴대폰 위치 안내를 보이지 않는다`() {
         state =
             state.copy(
                 gps = GpsStatus.SEARCHING,
@@ -128,7 +126,8 @@ class GpsStartBarTest {
                 runModeSummary = RunModeSummary(RunMode.PHONE_WATCH, phonePosition = null, expanded = false),
             )
         show()
-        composeRule.onNodeWithText("휴대폰을 어디에 둘지 골라 주세요").assertDoesNotExist()
+        composeRule.onNodeWithTag(PreRunTestTags.PRIMARY_ACTION).performScrollTo().performClick()
+        composeRule.onNodeWithText(PHONE_POSITION_HINT).assertDoesNotExist()
     }
 
     @Test
@@ -177,5 +176,9 @@ class GpsStartBarTest {
             assertEquals(PermissionCardKind.LOCATION_OFF, resolved)
         }
         assertEquals(2, backs)
+    }
+
+    private companion object {
+        const val PHONE_POSITION_HINT = "휴대폰을 어디에 둘지 골라 주세요"
     }
 }
